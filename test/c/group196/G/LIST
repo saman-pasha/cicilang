@@ -43,3 +43,24 @@ anbits|r|anbits7.cpp|-std=c++20
 strmem|r|strmem1.cpp|
 strmem|r|strmem2.cpp|
 asmref|r|asmref1.cpp|
+closure|r|closure1.cpp|closure1b.cpp -lc++abi
+closure|r|closure2.cpp
+closure|r|closure3.cpp|-lc++abi
+closure|r|closure4.cpp
+closure|r|closure5.cpp
+twolocal|r|twolocal1.cpp|-lc++abi
+typeid|r|typeid1.cpp|-lc++abi
+typeid|r|typeid2.cpp|-lc++abi
+reftarg|r|reftarg1.cpp
+reftarg|r|reftarg2.cpp
+mangle|r|mangle1.cpp|-std=c++20 mangle1b.cpp
+mangle|r|mangle2.cpp|-std=c++20 mangle2b.cpp
+mangle|r|mangle3.cpp|-std=c++20 mangle3b.cpp
+closure|r|closure7.cpp|closure7b.cpp
+thunk|r|thunk1.cpp|thunk1b.cpp -lc++abi
+maxalign|r|maxalign1.c
+maxalign|r|maxalign2.cpp|-lc++abi
+anonname|r|anonname1.cpp
+anonname|r|anonname2.cpp|-lc++abi
+anonname|r|anonname3.cpp
+veccond|r|veccond1.cpp

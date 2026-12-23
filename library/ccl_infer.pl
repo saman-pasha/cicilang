@@ -1195,6 +1195,9 @@ ccl_type_of(call(id(B), _), T) :- ccl_coro_builtin_type(B, T), !.   % C++20's co
 %% THE VECTOR BUILTINS (0.162): a conversion is its type, a shuffle a vector of its first operand's element counted by its indices, a
 %% reduction the element
 ccl_type_of(call(id('__builtin_convertvector'), [_, type(T0)]), T) :- !, ccl_unref(T0, T).
+ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT),   % C++'s conditional over a vector (1.6.196, cpp_expr/3): the arms' vector type, or a vector of the scalars' type in the condition's lanes
+    (   ccl_vector_type(AT) -> ccl_strip_quals(AT, T) ; ccl_vector_type(BT) -> ccl_strip_quals(BT, T)
+    ;   ccl_type_of(C, CT), ccl_vector_parts(CT, K, N, _), ccl_cond_arith(AT, BT, E), T = base([], [vec(K, N, E)]) ).
 ccl_type_of(call(id('__builtin_shufflevector'), [A, _|Is]), T) :- ccl_type_of(A, AT), ccl_vector_parts(AT, K, _, E), !, length(Is, N), T = base([], [vec(K, N, E)]).
 ccl_type_of(call(id(B), [A]), T) :- ccl_vec_reduce(B, _), !, ( ccl_type_of(A, AT), ccl_vector_parts(AT, _, _, E) -> T = E ; T = unknown ).
 ccl_type_of(braced_temp(E), T) :- !, ccl_type_of(E, T).   % `T{a, b}' (reader version 113): the call it was before
@@ -1261,6 +1264,7 @@ ccl_type_of(dyncast_ref(_, _, _, T), T) :- !.
 ccl_type_of(va_arg(_, T0), T) :- !, T = T0.
 ccl_type_of(alignof_type(_), T) :- !, ccl_size_type(T).
 ccl_type_of(alignof_expr(_), T) :- !, ccl_size_type(T).
+ccl_type_of(cast(memptr(C, Q0, T), _), memptr(C, Q, T)) :- select(mname(_), Q0, Q), !.   % the member that a template's argument names is no part of the type (1.6.196, cpp_member_targ/2)
 ccl_type_of(cast(T, _), T) :- !.
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.

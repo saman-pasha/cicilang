@@ -141,9 +141,12 @@ cpp_static_array_dtor(_, _, _, _).
 %% unit's initialization function tests and sets, and they run before the unit's ordered initializations, as clang runs them (the
 %% partially-ordered and unordered initialization of [basic.start.dynamic]/1, each in a `llvm.global_ctors' entry of its own ahead
 %% of the unit's). Two units that include one header's `inline Cnt gc(5);' each constructed the one object and registered it.
-cpp_ginit_add(Sto, N, Ss) :- cpp_once_storage(Sto), !, atom_concat('$gv.', N, G), GT = base([], [char]), nb_getval('$cpp_ginit_fns', Fs0),
+%% The guard is the Itanium ABI's (1.6.196; 5.1.6 <special-name> ::= GV <object name>, 3.3.3: eight bytes, the first the mark): `_ZGV2iv' and
+%% `_ZGVN1S2siE' (cpp_member_itas/0), which clang++'s unit of the same header tests and sets too; under this compiler's name
+%% each compiler's first unit made the object, `inline C c(5);' constructed twice and destroyed twice in a program of the two
+cpp_ginit_add(Sto, N, Ss) :- cpp_once_storage(Sto), !, atom_concat('$gv.', N, G), GT = base([], [long]), nb_getval('$cpp_ginit_fns', Fs0),
     (   memberchk(declaration(_, linkonce, _, [var(G, _, _)]), Fs0) -> true
-    ;   ccl_gdeclare([G-GT]), ccl_tables_changed, append(Fs0, [declaration(0, linkonce, GT, [var(G, GT, none)])], Fs1), nb_setval('$cpp_ginit_fns', Fs1) ),
+    ;   ccl_gdeclare([G-GT]), ccl_tables_changed, assertz('$cpp_gvguard'(N, G)), append(Fs0, [declaration(0, linkonce, GT, [var(G, GT, none)])], Fs1), nb_setval('$cpp_ginit_fns', Fs1) ),
     nb_getval('$cpp_ginit_pre', P0), append(P0, [if(0, not(id(G)), block([expr(0, assign('=', id(G), int(1)))|Ss]), none)], P1), nb_setval('$cpp_ginit_pre', P1).
 cpp_ginit_add(_, _, Ss) :- cpp_ginit_add(Ss).
 cpp_once_storage(inline).

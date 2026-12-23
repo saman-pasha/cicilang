@@ -2585,7 +2585,7 @@ ccl_tt_inner(Env0, Inner, S0, S) :- ccl_env_mark(G0), nb_getval('$ccl_vhead', VH
     nb_setval('$ccl_vhead', VH), nb_getval('$ccl_tt_pending', TP), ccl_unnote_templates(TP), nb_setval('$ccl_tt_pending', TP0),
     R = ok(Inner, S).
 ccl_ttp_entries(N, D, Inner, Ts) :-
-    (   atom(N), N \== anon, is_list(Inner), member(tparam(_, _, DI), Inner), DI \== none -> Ts = [tparam(template, N, D), ttp(N, Inner)]
+    (   atom(N), N \== anon, is_list(Inner), ( member(tparam(_, _, DI), Inner), DI \== none -> true ; Inner \== [], \+ nb_current('$ccl_lib_unit', yes) ) -> Ts = [tparam(template, N, D), ttp(N, Inner)]   % the program's every one, which the mangler asks (1.6.196, cpp_ita_ttp_decl/3)
     ;   Ts = [tparam(template, N, D)] ).
 ccl_concept_name(Q, Q, []) :- atom(Q), ccl_known_template(Q), \+ ccl_typedef_of(Q, _), \+ ccl_tag(Q, _), !.   % a tag or a typedef is no concept: `template <_Trait _DestructibleTrait, ...>' is a value parameter of enum type
 ccl_concept_name(tmpl(C, As), C, As) :- atom(C).
@@ -4020,7 +4020,8 @@ ccl_abi_tag_word(abi_tag).
 ccl_abi_tag_word('__abi_tag__').
 ccl_abi_tags([T|Ts]) --> [tok(str, Cs, _)], !, { atom_codes(T, Cs) }, ( ccl_p(',') -> ccl_abi_tags(Ts) ; { Ts = [] } ).
 ccl_abi_tags([]) --> [].
-ccl_abi_tag_note(Ts) :- ( nb_current('$ccl_abitag', T0), is_list(T0) -> true ; T0 = [] ), append(T0, Ts, T1), nb_setval('$ccl_abitag', T1).
+ccl_abi_tag_note(Ts) :- ( nb_current('$ccl_abitag', T0), is_list(T0) -> true ; T0 = [] ), append(T0, Ts, T1), nb_setval('$ccl_abitag', T1),
+    ( ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_in_block -> sort(Ts, Ts1), ccl_gattr_note(abi_tag(Ts1)) ; true ).   % ... a function's of the program too (1.6.196), whose symbol it is in (cpp_note_ita/6): a clang++ caller did not link
 ccl_layout_clear :- nb_setval('$ccl_packed', no), nb_setval('$ccl_galign', none), nb_setval('$ccl_abitag', []), nb_setval('$ccl_packn', none), nb_setval('$ccl_transparent', no).
 %% AN ATTRIBUTE BEFORE A STRUCT'S, A UNION'S OR AN ENUM'S KEY IS THE DECLARATION'S, NOT THE TYPE'S (0.203; clang: `attribute ignored,
 %% place it after "struct"'): the note is set aside at the key and put back after the specifier, for the declarators -- a member's
@@ -4115,7 +4116,7 @@ ccl_struct_spec(Env, T) --> ccl_kw(K), { K == struct ; K == union ; K == class }
     ( ccl_struct_body(Env, K, T) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
 ccl_struct_body(Env, K, T) --> { ccl_dep_mark(DG0) }, ccl_attrs_align(A0), { ccl_layout_grab(A0, A), ccl_dep_split(DG0, D1) }, ccl_id(N), !, { ccl_own_not(N) }, ( ccl_peek(p, '::') -> [] ; { ( ccl_lang(cpp) -> ccl_add_env(N), ccl_note_if_template(N) ; true ) } ), ccl_class_targs(Env, N, Name),   % the head's first name is the class's own only where no `::' follows it (0.109): `friend struct std::__segmented_iterator_traits;' made `std' a type name for the rest of the header
     ( ccl_cpp, ccl_class_tail(Env, K, Name, A, T), ! ; ccl_p('{'), !, { ccl_gattrs_saved(GS) }, ccl_members(Env, Ms0), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_dep_split(DG1, D2), ccl_tagdep_note(N, D1, D2), ccl_layout_grab(none, A2), append(A, A2, A3), ccl_align_members(A3, Ms0, Ms), T =.. [K, N, Ms] } ; { T =.. [K, N, none], ccl_tagdep_note(N, D1, none) } ).   % GCC's `packed' and `aligned' before the name and after the brace (0.203, ccl_layout_grab/2)
-ccl_struct_body(Env, K, T) --> ccl_attrs_align(A0), { ccl_layout_grab(A0, A) }, ccl_p('{'), { ccl_gattrs_saved(GS) }, ccl_class_members(Env, anon, [], Ms), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, A2), append(A, A2, A3), ccl_make_class(K, anon, [], Ms, A3, T) }.
+ccl_struct_body(Env, K, T) --> ccl_attrs_align(A0), { ccl_layout_grab(A0, A) }, ccl_p('{'), { ccl_gattrs_saved(GS) }, ccl_class_members(Env, anon, [], Ms), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, A2), append(A, A2, A3) }, ccl_class_twin(K, anon, Ms, Ms1), { ccl_make_class(K, anon, [], Ms1, A3, T) }.
 %% C'S `deprecated' ON A TAG, AN ENUMERATOR AND A MEMBER (1.6.125; GCC's manual, the common type attributes and the enumerator
 %% attributes; C23 6.7.12.3): the attribute after the key, `struct __attribute__((deprecated)) T {', and after the closing brace,
 %% `} __attribute__((deprecated("m")));', is the tag's -- the note is taken out of the declarator's (ccl_dep_split/2), so that
@@ -4197,7 +4198,15 @@ ccl_class_head_words([]) --> [].
 %% A CLASS'S `final' IS KEPT, the layout marker `final_class' among its members (0.206; [class.pre]/3): `__is_final' asks it,
 %% where it was read and dropped and `std::is_final_v' was false for every class
 ccl_class_tail(Env, K, N, A, T) --> ccl_class_head_words(F), ( ccl_p(':'), !, ccl_bases(Env, Bs) ; { Bs = [] } ),
-    ( ccl_p('{'), !, ccl_class_members(Env, N, Bs, Ms), { ccl_layout_clear }, ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, A2), append(A, A2, A30), append(A30, F, A3), ccl_make_class(K, N, Bs, Ms, A3, T) } ; { Bs == [], T =.. [K, N, none] } ).
+    ( ccl_p('{'), !, ccl_class_members(Env, N, Bs, Ms), { ccl_layout_clear }, ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, A2), append(A, A2, A30), append(A30, F, A3) }, ccl_class_twin(K, N, Ms, Ms1), { ccl_make_class(K, N, Bs, Ms1, A3, T) } ; { Bs == [], T =.. [K, N, none] } ).
+%% TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local], [basic.link]/8): the desugaring keys a local class by its
+%% line, its function and its text (cpp_local_key/2), so `{ struct S { ... }; ... } { struct S { ... }; ... }' of one text on one line -- a
+%% macro's two uses -- was one class, one static local in its member functions and one type. The second on a line, and each after it,
+%% holds an empty typedef of its rank among its members, so its text is its own; the place is the tokens left after its brace
+ccl_class_twin(K, N, Ms, Ms1, S, S) :- K \== union, ccl_lang(cpp), ccl_in_block, \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, _, L)|_], !, length(S, P),
+    ( nb_current('$ccl_twins', twins(L, N, Ps0)) -> true ; Ps0 = [] ), ( memberchk(P, Ps0) -> Ps = Ps0 ; append(Ps0, [P], Ps) ), nb_setval('$ccl_twins', twins(L, N, Ps)),
+    nth1(I, Ps, P), ( I =:= 1 -> Ms1 = Ms ; append(Ms, [typedef(I, [])], Ms1) ).
+ccl_class_twin(_, _, Ms, Ms, S, S).
 ccl_base_virtual(virtual) --> ccl_kw(virtual), !.
 ccl_base_virtual(none) --> [].
 ccl_bases(Env, [base(A1, Q)|Bs]) --> ccl_base_virtual(V1), ( ccl_kw(A), { memberchk(A, [public, private, protected]) }, ! ; { A = none } ), ccl_base_virtual(V2), ccl_qname(Env, type, Q0), ccl_targ_pack(Q0, Q),

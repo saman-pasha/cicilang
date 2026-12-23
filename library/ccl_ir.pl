@@ -283,7 +283,7 @@ ir_hdr_grow(Cands, Own, Ds, T0, R, T) :-
     ( New == [] -> T = T0 ; ir_hdr_take(New, Ds, T0, T1, R, R1), ir_hdr_grow(Cands, Own, Ds, T1, R1, T) ).
 ir_hdr_take([], _, T, T, R0, R) :- sort(R0, R).
 ir_hdr_take([C|Cs], Ds, T0, T, R0, R) :- C = c(X, N, K, _, Lib, s(_, _, P)),
-    ir_hdr_resolve(C, I0), ir_hdr_link(I0, Ds, I), ( Lib == yes, K == fn -> assertz('$ir_hlib'(N)) ; true ), assertz('$ir_hfile'(N, P)),
+    ir_hdr_resolve(C, I0), ir_hdr_link(I0, Ds, I), ( K == fn, ( Lib == yes -> true ; I0 =.. [_, HL|_], ccl_sys_place(P, HL) ) -> assertz('$ir_hlib'(N)) ; true ), assertz('$ir_hfile'(N, P)),   % a system directory's header's too (1.6.196, ck_sys_fns/1)
     ir_refs(I, R0, R1), ir_hdr_take(Cs, Ds, [X-I|T0], T, R1, R).
 %% A RAW READ'S DEFINITION IS TAKEN FROM THE HEADER THE PROGRAM INCLUDES, READ PREPROCESSED (ccl_pp_parse/4, once a process
 %% and level): raw, a body keeps the lines of an `#if' as statements and its macros unexpanded -- glibc's `__bswap_16'
@@ -5521,6 +5521,12 @@ ir_call(id(B), Args, _, _) :- ccl_builtin_count(B, Lo, Hi, F), length(Args, M), 
     ;   ir_fail(too_many_args_at_most(Hi, M)) ).
 ir_call(id('__builtin_convertvector'), [X, type(T0)], V, T) :- !, ir_expr(X, XV, XT, XL), ccl_resolve_type(T0, T), ir_type(T, TL),
     ( ir_vec_ll(XL), ir_vec_ll(TL) -> ir_vec_elem_convert(XV, XT, XL, T, TL, V) ; ir_fail(vector_conversion(XT, T)) ).
+%% ... and C++'s conditional over a vector, `m ? a : b' (1.6.196, cpp_expr/3): the lanes of m that are not zero, an ext vector's whose
+%% top bit is set (clang's EmitVectorSelect), choose a's, the others b's; an arm that is a scalar is made a vector of it
+ir_call(id('__builtin_ccl_select'), [C, A, B], V, T) :- !, ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T0), ccl_resolve_type(T0, T), ir_type(T, LL),
+    ir_expr(C, CV, CT, CL), ir_expr(A, AV0, AT, AL), ir_convert(AV0, AT, AL, T, LL, AV), ir_expr(B, BV0, BT, BL), ir_convert(BV0, BT, BL, T, LL, BV),
+    ccl_vector_parts(CT, K, N, _), ( K == ext -> Op = slt ; Op = ne ), ir_fresh(M), ir_ins([M, ' = icmp ', Op, ' ', CL, ' ', CV, ', zeroinitializer']),
+    ir_fresh(V), ir_ins([V, ' = select <', N, ' x i1> ', M, ', ', LL, ' ', AV, ', ', LL, ' ', BV]).
 ir_call(id('__builtin_shufflevector'), [A, B|Is], V, T) :- !, ir_expr(A, AV, AT, AL), ir_expr(B, BV, _, BL),
     ( ir_vec_ll(AL), AL == BL -> true ; ir_fail(vector_shuffle(A, B)) ),
     ccl_resolve_type(AT, AT1), ccl_vector_parts(AT1, K, _, E), length(Is, M), T = base([], [vec(K, M, E)]),
@@ -9103,6 +9109,8 @@ ir_odr_link(_, linkonce_odr).
 %% a symbol that names what is its unit's own: a reference to a name of internal linkage, which the mangler noted
 %% (`'$cpp_ita_lref'', cpp_ita_extname/2), and an unnamed namespace's segment, `12_GLOBAL__N_1', the same text in every unit --
 %% `namespace { template<class T> int at(T) ... }' in two units was one weak instance, and the second unit ran the first's body
+%% ... and a closure's `$_N' and a local class's local name in a function that no other unit holds (1.6.196, cpp_lown_note/2): `call([] {
+%% return 3; })' in two units, at file scope or in two `static int late()', was one `_Z4callI3$_0EiT_', and each unit ran the first's
 ir_sym_unit_own(S) :- sub_atom(S, _, _, _, '12_GLOBAL__N_1'), !.
 ir_sym_unit_own(S) :- catch('$cpp_ita_lref'(F), _, fail), sub_atom(S, _, _, _, F), !.
 %% A VARIABLY MODIFIED PARAMETER'S BOUNDS ARE EVALUATED ON ENTRY (C 6.9.1/10; 0.197): `int a[n][n]' is the pointer `int (*a)[n]', whose

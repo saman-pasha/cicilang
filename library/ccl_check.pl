@@ -143,8 +143,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units) :- nb_setval('$ck_return_warns', []), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units) :- nb_setval('$ck_return_warns', []), ck_sys_fns(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % on the table the caller built
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
 ck_units([]).
@@ -250,7 +250,14 @@ ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
 ck_program_globals(Units) :- findall(N, ( ck_unit_item(Units, declaration(_, Sto, _, Vs)), Sto \== extern, member(var(N, _, _), Vs), atom(N) ), Ns0), sort(Ns0, Ns), nb_setval('$ck_own_globals', Ns).
 %% a library's function, its code not the program's: C++'s (cpp_library_function/1), and in C one that a library's header
 %% defines and the unit uses, lowered with it (ir_header_defs/2, '$ir_hlib'/1; 0.212)
-ck_library_fn(Name) :- ( ccl_lang(cpp) -> cpp_library_function(Name) ; catch('$ir_hlib'(Name), _, fail) ).
+ck_library_fn(Name) :- ( ccl_lang(cpp) -> ( cpp_library_function(Name) -> true ; nb_current('$ck_sys_fns', [_|_]), catch('$ir_hlib'(Name), _, fail) ) ; catch('$ir_hlib'(Name), _, fail) ).
+%% A SYSTEM DIRECTORY'S HEADER IS NO PROGRAM'S OWN (1.6.196; ccl_sys_place/2): the functions of a header that -isystem, -iframework, a root
+%% or a header's own mark gives are a third party's, as a library header's are, and the safe part does not walk them: `static inline
+%% int leak(int n) { int *p = malloc(4); ... }' in a header of -isystem was `plain pointer not consumed', and the program's file that
+%% includes it did not build. In C++ each is found by its line, which names its file; in C the lowering notes them as it takes them
+ck_sys_fns(Units) :- ccl_lang(cpp), ( ccl_sys_dirs([_|_]) -> true ; nb_current('$pp_syssegs', [_|_]) -> true ; nb_current('$ccl_sysprefix', [_|_]) ), !, catch(retractall('$ir_hlib'(_)), _, true),
+    findall(N, ( ck_unit_item(Units, function(L, _, _, N, _, _, B)), atom(N), B \== none, ccl_line_plain(L, P, HL), ccl_sys_place(P, HL) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), assertz('$ir_hlib'(N))), nb_setval('$ck_sys_fns', Ns).
+ck_sys_fns(_) :- nb_setval('$ck_sys_fns', []).
 %% A FUNCTION OF AN INSTANCE WHOSE ELEMENTS OWN (1.6.141; the owner's decision of 2026-12-14, CCLLIB.md's decision 2): the
 %% type macro's C text is trusted for its elements, and the check does not walk it -- its store of an element into the
 %% buffer is a move, its read of one by value a move out, its drop drops each element (ccllib_element/3 marks the
@@ -1022,6 +1029,7 @@ ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain sl
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
 ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a static compound literal's address (1.6.31)
+ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(global_fn(_)) :- !.   % the file's function that a qualified name gives beside a local (1.6.34)
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), !.   % a local record copied from static storage (1.6.35, ck_note_static_copy/3)
@@ -1040,7 +1048,7 @@ ck_static_value(call(id(F), As)) :- atom(F), ck_library_place(F, As, A), !, ck_s
 ck_static_value(call(id(F), _)) :- atom(F), nb_current('$ck_static_fns', Fs), Fs \== [], memberchk(F, Fs), !.
 ck_static_value(call(id(F), As)) :- ccl_lang(cpp), atom(F), cpp_library_function(F),   % A POINTER TO CONST THAT A C++ LIBRARY FUNCTION RETURNS FROM NO POINTER ARGUMENT is the library's storage (0.138): libc++'s `locate_zone' answers a zone of the database it keeps for the whole run; a pointer to const cannot be freed, and what the function does is the library's discipline (its functions are not checked)
     catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, _))), _, fail), memberchk(const, Q),
-    \+ ( member(A, As), A \== nullptr, ck_pointer_arg(A) ), !.
+    ( sub_atom(F, _, _, _, 'type_info.name.') -> true ; \+ ( member(A, As), A \== nullptr, ck_pointer_arg(A) ) ), !.
 ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STATEMENT EXPRESSION WHOSE VALUE IS A PLACE OF ITS OWN STATIC LOCAL (1.6.36, below)
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
 ck_static_value(stmt_expr(B)) :- ck_block_value(B, E), !, ck_static_value(E).   % a block of declarations alone, then its value (1.6.22, ck_block_value/2)
