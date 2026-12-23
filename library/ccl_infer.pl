@@ -1211,6 +1211,11 @@ ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( 
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
 ccl_type_of(scoped(P, N), T) :- atom(N), ccl_lang(cpp), ( cpp_hidden_global(P, N, T0) ; cpp_hidden_through(P, N, T0) ; cpp_hidden_function(P, N), ccl_gdeclared(N, T0) ), !, T = T0.   % `n::t' beside a local t (1.6.193)
+%% A QUALIFIED NAME NAMES NO LOCAL (1.6.196; [basic.lookup.qual]/1): `int f = 1; auto p = n::f;' and `auto a = n::arr;' beside a local
+%% arr gave the auto the local's type in the reader, and the initializer was refused for it; the type is not known there, and
+%% the desugaring deduces it, where the namespaces' names are. A class's data member that a method's body names by its class
+%% stands in a frame of its own ('$ccl_cls_frame'), and keeps its type
+ccl_type_of(scoped(_, N), T) :- ccl_lang(cpp), atom(N), ccl_locals(Fs), Fs \== [], ccl_frame_with(Fs, N, _), \+ ( nb_current('$ccl_cls_frame', f(Cs)), memberchk(N, Cs) ), !, T = unknown.
 ccl_type_of(scoped(_, N), T) :- !, ccl_type_of(id(N), T).
 ccl_type_of(ccast(_, T0, _), T) :- !, ccl_unref(T0, T).   % a C++ cast to a REFERENCE type names the object, as every other lvalue does: `const_cast<value_type &>(*p)' has the value's type here (deduction took the reference as the argument's type and addressof's `_Tp &' became a reference to a reference)
 ccl_type_of(new(T, _), ptr([], T)) :- !.
