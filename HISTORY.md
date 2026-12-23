@@ -520,6 +520,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.201 | a stage of the whole Not done list (areas A, F), saved while the work goes on, each change named in its entry | each line of the lists of areas A, F and P (201) and 60 of the other areas' by chance, all against clang 23, a sample of the run fixtures, 44 C and 17 C++ programs, and five programs of std::format and enumerations, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.202 | a stage of the whole Not done list (areas D, P), saved while the work goes on, each change named in its entry | probes: the 437 lines of area D's lists and 110 others by chance, 65 C and 17 C++ run fixtures, each as clang or its .expect has it (three of area D's lines differed first: two for a library that the probe did not link, one mended here); the reader gate's three checks of the lexers alone; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.203 | a stage of the whole Not done list (areas B, D), saved while the work goes on, each change named in its entry | probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each as clang or its .expect has it; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.204 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -40222,3 +40223,49 @@ first, whichever stage brought it to main. This stage holds what areas B, D gave
 What was seen of it: probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each
 as clang or its .expect has it. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they
 run once, over the finished list.
+
+## 1.6.204 — the Not done list, a stage
+
+**1.6.204: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area A gave:
+
+1. area A: a pack cap left by a header of a header, the read's types in a stop's words, a dependent argument that a
+   format does not name, the notes of a header included twice
+2. area A: a name declared twice in a block, a class or a namespace is refused, in C and C++; the members of one
+   declaration hold its type each; a header with no guard included twice has clang's notes
+3. area A: a call of an undeclared function declares it for its later declaration; a block's using-declaration hides the
+   class's member
+4. area A: a using-directive is transitive; stale records leave the Not done list
+5. area A: the versions of this round's rules
+6. area A: a for's enumeration in its own declarators; each declaration's two parameters of one name
+7. area A: a directive inside a macro's arguments; the preprocessor's words of #line, #include, the pragmas and a guard;
+   a character that begins no token
+8. area A: fixtures of the preprocessor's words
+9. area A: literals whose escapes are none, an address for a narrower integer; the rules of the round
+10. area A: the stray character's stops in a parameter list, an enumeration, a record and a subscript
+11. area A: a stray character's stop in C++, by the walk of the lexical stops
+12. area A: a stray character in a conditional, a case and an initializer's braces
+13. area A: the rules' lines
+14. area A: -E says the preprocessor's errors and has their exit status
+15. area A: the notes of a macro's text, whose place asks the file's own codes
+16. area A: the stray character's fixtures, less than twenty errors each
+17. area A: a header's chain once; -E's fixtures
+18. area A: the two walks of a name declared again in C++ are one word; the round's version 1.6.203
+19. area A: a predicate's clauses together
+20. area A: a tag that an expression's type name defines is declared before its statement; C++'s type defined in a type
+    specifier or a parameter
+21. area A: the merge with area B's literals; C++'s declaration as a statement's part, an object of a record of no name,
+    a result type that defines a type
+22. area A: RULES of the round's last rules
+23. area A: area B's literals stand for this area's own
+24. area A: the round's version is 1.6.204 (main's 1.6.203 is published)
+25. area A: -E's fixtures with -Qunused-arguments
+
+What was seen of it: probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each
+as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's
+stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on. No gate, no broken copy and
+no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
