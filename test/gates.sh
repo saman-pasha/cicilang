@@ -15,7 +15,7 @@
 # as C and by cicilang++ as C++, over the summaries that the library read left warm, and its twin over
 # std:: by the tree's clang++ (test/ccllib.sh).
 #
-#   sh test/gates.sh                     # the toolchain check, then all ten, in one chain
+#   sh test/gates.sh                     # the toolchain check, then all eleven, in one chain
 #   GATES_JOBS=3 sh test/gates.sh        # narrower parallelism (a smaller box)
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/config.sh"
@@ -33,6 +33,7 @@ run flow     sh "$HERE/flow.sh"    || exit 1   # first (0.144): the library read
 run reader   sh "$HERE/reader.sh"  || exit 1
 run compile  sh "$HERE/compile.sh" || exit 1
 run driver   sh "$HERE/driver.sh"  || exit 1
+run lists    sh "$HERE/lists.sh"   || exit 1   # a program a line, held to clang's own run (1.6.196)
 run objects  sh "$HERE/objects.sh" || exit 1
 run proof    sh "$HERE/../proof/run.sh" || exit 1
 run cross    sh "$HERE/cross.sh"   || exit 1   # another machine (0.131): aarch64 Linux under qemu, a SKIP without the cross tools

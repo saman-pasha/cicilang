@@ -1,0 +1,1 @@
+nest11.c:5: error: goto over a defer (or a local with a destructor) to label 'case 1' in case(int(1),expr(5,postdec(id(x)))) (function f)
