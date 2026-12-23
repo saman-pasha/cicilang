@@ -109,6 +109,7 @@ cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
 %% initialization function of their priority, `$cpp_ginit.P', an entry of `llvm.global_ctors' at P of its own, which runs before
 %% the unit's `$cpp_ginit' (65535) and the lower priority first, as clang orders them (cpp_ginit_items/2, ir_item/1). The
 %% attribute was dropped, and the globals were constructed in the order of their definitions
+cpp_ginit_put(_, N, T0, Ss) :- cpp_thread_typed(T0), !, cpp_tinit_add(N, Ss).   % a thread's object (1.6.196, below)
 cpp_ginit_put(Sto, N, T0, Ss) :- \+ cpp_once_storage(Sto), catch(ccl_gattr_of(T0, init_priority(P)), _, fail), integer(P), !,
     ( nb_current('$cpp_ginit_prio', Ps0) -> true ; Ps0 = [] ), append(Ps0, [P-Ss], Ps1), nb_setval('$cpp_ginit_prio', Ps1), cpp_trace(init_priority(N, P)).
 cpp_ginit_put(Sto, N, _, Ss) :- cpp_ginit_add(Sto, N, Ss).
@@ -252,7 +253,7 @@ cpp_dynamic_scalars(_, _, _, _, [], [], []).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, none)|Ws]) :- cpp_dyn_array(L, Ctx, Sto, B, R, N, T, I, Ss), !,   % an array's items (1.6.74, cpp_dyn_array/9)
     cpp_ginit_add(Sto, N, Ss), cpp_trace(dynamic_array_init(N)), cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
-    (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I), cpp_at_line(L, cpp_in_class_if(Ctx, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none   % a class's value for a scalar (1.6.98)
+    (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I), cpp_at_line(L, cpp_in_class_if(Ctx, cpp_dyn_init_fits(T, E))), ( ( cpp_thread_typed(T) ; cpp_thread_typed(B) ) -> TSto = thread ; TSto = Sto ), cpp_dynamic_assign(L, Ctx, TSto, N, E), I1 = none   % a class's value for a scalar (1.6.98)
     ;   I1 = I ),
     cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 %% A CONSTEXPR VARIABLE WHOSE INITIALIZER CALLS A FUNCTION THAT IS NOT CONSTEXPR IS REFUSED ([dcl.constexpr]/10: its
@@ -265,7 +266,7 @@ cpp_constexpr_folds(L, base(Q, _), N, I) :- memberchk(constexpr, Q), !, nb_setva
     ( catch(cpp_with_ce(cpp_const_value(I, _)), _, fail) -> true ; nb_getval('$cpp_eval_why', Why), ( Why = nce(_) ; Why = trap(_) ) -> ( L == 0 -> cpp_refuse_stmt(constexpr_not_constant(N)) ; cpp_refuse(L, constexpr_not_constant(N)) ) ; true ).
 cpp_constexpr_folds(_, _, _, _).
 cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
-    atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
+    atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q), ( T = ref(_, _) ; T = rref(_, _) ) ),
     cpp_in_class_if(Ctx, cpp_dyn_scalar_type(T)),
     cpp_unbrace(I, IV), cpp_runtime_init(IV), cpp_unbrace(I0, E).
 %% ... AND A PLAIN STRUCT OR UNION, C'S RECORD, GIVEN A VALUE OR A BRACED LIST THAT THE RUN TIME MAKES ([basic.start.dynamic]/1;
@@ -338,7 +339,7 @@ cpp_unbrace(ctor([X]), X) :- !.
 cpp_unbrace(X, X).
 cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
     S0 = expr(L, assign('=', id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),
-    cpp_ginit_add(Sto, N, [S]), cpp_trace(dynamic_scalar_init(N)).
+    ( Sto == thread -> cpp_tinit_add(N, [S]) ; cpp_ginit_add(Sto, N, [S]) ), cpp_trace(dynamic_scalar_init(N)).
 %% A CLASS'S VALUE FOR A SCALAR GLOBAL OR A SCALAR ELEMENT THAT THE RUN TIME INITIALIZES ([dcl.init]/17.7, [over.match.conv]; 1.6.98) is
 %% clang++'s `no viable conversion from 'P' to 'int'' where the class converts to nothing: the initialization is made an
 %% assignment in the unit's initialization function, and its words were an assignment's, `assigning to 'int' from incompatible
@@ -390,7 +391,65 @@ cpp_ginit_items(Is0, Is) :- ( nb_current('$cpp_ginit', Ss1) -> true ; Ss1 = [] )
     findall(function(0, static, base([], [void]), F, [], false, B), ( member(P, Ps), atom_concat('$cpp_ginit.', P, F), findall(S, ( member(P-PS, PSs), member(S, PS) ), PB),
         ccl_declare(F, fn(base([], [void]), [], false)), cpp_ginit_walk(PB, base([], [void]), B) ), PFns),
     ( nb_current('$cpp_ginit_fns', Fs) -> true ; Fs = [] ),                       % the wrappers a static local array registers (0.117) stand without the unit's initialization function; read after its walk
-    append(Is0, Fs, Is1), append(Is1, PFns, Is2), append(Is2, Fn, Is), cpp_ginit_reset.   % ... and the lists emptied for the next unit (0.192)
+    cpp_tinit_items(TFs), append(Is0, Fs, Is0a), append(Is0a, TFs, Is1), append(Is1, PFns, Is2), append(Is2, Fn, Is), cpp_ginit_reset.   % ... and the lists emptied for the next unit (0.192)
+%% A THREAD'S OBJECT OF NAMESPACE SCOPE THAT THE RUN TIME MAKES IS MADE IN EACH THREAD (1.6.196; [basic.start.dynamic]/7, [basic.stc.thread];
+%% the Itanium ABI's 2.8 and clang's emitThreadLocalInitFuncs): `thread_local S s(4);' of a class was made once, before main, in the
+%% first thread alone -- another thread's was zero bytes, no constructor's, and destroyed by nobody, with no word --, `thread_local
+%% int t = h();' was `not lowered yet: global_init(...)', and an array of objects `undeclared('$tmp_1')'. The unit's such objects are
+%% made in order by `$cpp_tls_init', under a guard that is the thread's own, and destroyed as the thread ends
+%% (`__cxa_thread_atexit'); each use of one goes through its accessor, clang's `_ZTW1s', which asks for that first, and
+%% another unit's use through its own accessor, which calls this unit's `_ZTH1s' where there is one
+cpp_thread_typed(T) :- nonvar(T), ( T = arr(_, E) -> cpp_thread_typed(E) ; T = ptr(Q, E) -> ( memberchk(thread_local, Q) -> true ; cpp_thread_typed(E) ) ; cpp_thread_local_q(T) ), !.
+cpp_tinit_add(N, Ss0) :- findall(S, ( member(S0, Ss0), cpp_tinit_stmt(S0, S) ), Ss), ( '$cpp_tls_dyn'(N) -> true ; assertz('$cpp_tls_dyn'(N)) ),
+    ( nb_current('$cpp_tinit', T0) -> true ; T0 = [] ), append(T0, Ss, T1), nb_setval('$cpp_tinit', T1).
+cpp_tinit_stmt(expr(L, call(id(atexit), [id(W)])), expr(L, call(id(F), [cast(FT, id(W)), cast(VP, int(0))|As]))) :- !,
+    VP = ptr([], base([], [void])), FT = ptr([], fn(base([], [void]), [param(VP, p)], false)),
+    (   pp_os(OS), OS == darwin -> F = '_tlv_atexit', As = [], cpp_math_declared(F, base([], [void]), [param(FT, f), param(VP, p)])
+    ;   F = '__cxa_thread_atexit', As = [addr(id('__dso_handle'))], cpp_dso_handle, cpp_math_declared(F, base([], [int]), [param(FT, f), param(VP, p), param(VP, d)]) ).
+cpp_tinit_stmt(S, S).
+cpp_tinit_items([]) :- \+ ( nb_current('$cpp_tinit', Ss), Ss \== [] ), !.
+cpp_tinit_items([declaration(0, static, GT, [var('$cpp_tls_guard', GT, none)]), function(0, static, Void, '$cpp_tls_init', [], false, block([if(0, not(id('$cpp_tls_guard')), block([expr(0, assign('=', id('$cpp_tls_guard'), int(1))), Body]), none)]))]) :-
+    nb_getval('$cpp_tinit', Ss), GT = base([thread_local], [char]), Void = base([], [void]), ccl_gdeclare(['$cpp_tls_guard'-GT, '$cpp_tls_init'-fn(Void, [], false)]), ccl_tables_changed,
+    cpp_ginit_walk(Ss, Void, Body), nb_setval('$cpp_tinit', []).
+%% ... each use of such an object, and of one that another unit defines, through its accessor: the desugared units walked once, where the
+%% program has any, a local or a parameter of the name left alone
+cpp_tls_units(Us0, Us) :- findall(N-T-W, cpp_tls_object(Us0, N, T, W), Os0), sort(Os0, Os), ( Os == [] -> Us = Us0 ; findall(N, member(N-_-_, Os), Ns), maplist(cpp_tls_unit(Os, Ns), Us0, Us) ).
+cpp_tls_object(Us, N, T, dyn(Sto)) :- '$cpp_tls_dyn'(N), once(( member(unit(Is), Us), cpp_tls_decl(Is, N, Sto, T), Sto \== extern )).
+cpp_tls_object(Us, N, T, extern) :- member(unit(Is), Us), cpp_tls_decl(Is, N, extern, T), cpp_thread_typed(T), \+ '$cpp_tls_dyn'(N), \+ ( member(unit(Js), Us), cpp_tls_decl(Js, N, S2, _), S2 \== extern ).
+cpp_tls_decl(Is, N, Sto, T) :- member(I, Is), ( I = declaration(_, Sto, _, Vs) -> member(var(N, T, _), Vs) ; I = namespace(_, _, Js) -> cpp_tls_decl(Js, N, Sto, T) ; I = extern_c(_, Js), is_list(Js) -> cpp_tls_decl(Js, N, Sto, T) ).
+cpp_tls_unit(Os, Ns, unit(Is0), unit(Is)) :- !, cpp_tls_items(Is0, Ns, Is1), findall(A, ( member(O, Os), cpp_tls_accessor(O, As), member(A, As) ), As1), append(Is1, As1, Is).
+cpp_tls_unit(_, _, U, U).
+cpp_tls_items([], _, []).
+cpp_tls_items([I0|Is0], Ns, [I|Is]) :-
+    (   I0 = function(L, Sto, R, F, Ps, V, B0), B0 \== none, \+ F == '$cpp_tls_init', \+ ( atom(F), sub_atom(F, 0, _, _, '$cpp_gdtor.') ) -> findall(N, ( member(N, Ns), \+ member(param(_, N), Ps) ), Ns1), cpp_tls_subst(B0, Ns1, B), I = function(L, Sto, R, F, Ps, V, B)
+    ;   I0 = namespace(L, N, Js0) -> cpp_tls_items(Js0, Ns, Js), I = namespace(L, N, Js)
+    ;   I0 = extern_c(L, Js0), is_list(Js0) -> cpp_tls_items(Js0, Ns, Js), I = extern_c(L, Js)
+    ;   I = I0 ), cpp_tls_items(Is0, Ns, Is).
+cpp_tls_subst(X, _, X) :- \+ compound(X), !.
+cpp_tls_subst(id(N), Ns, E) :- !, ( atom(N), memberchk(N, Ns) -> cpp_tls_name(N, A), E = call(id(A), []) ; E = id(N) ).
+cpp_tls_subst(scoped(P, N), Ns, E) :- atom(N), catch(cpp_ns_only(P), _, fail), !, ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), ( memberchk(K, Ns) -> cpp_tls_name(K, A), E = call(id(A), []) ; E = scoped(P, N) ).
+cpp_tls_subst(block(Ss0), Ns, block(Ss)) :- is_list(Ss0), !, cpp_tls_stmts(Ss0, Ns, Ss).
+cpp_tls_subst(for(L, decl(B, Vs0), C0, S0, X0), Ns, for(L, decl(B, Vs), C, S, X)) :- !, cpp_tls_subst(Vs0, Ns, Vs), cpp_tls_less(Vs0, Ns, Ns1), cpp_tls_subst(C0, Ns1, C), cpp_tls_subst(S0, Ns1, S), cpp_tls_subst(X0, Ns1, X).
+cpp_tls_subst(catch(K, T, N, B0), Ns, catch(K, T, N, B)) :- !, findall(M, ( member(M, Ns), M \== N ), Ns1), cpp_tls_subst(B0, Ns1, B).
+cpp_tls_subst(X, Ns, Y) :- X =.. [F|As], cpp_tls_subst_l(As, Ns, Bs), Y =.. [F|Bs].
+cpp_tls_subst_l([], _, []).
+cpp_tls_subst_l([A|As], Ns, [B|Bs]) :- cpp_tls_subst(A, Ns, B), cpp_tls_subst_l(As, Ns, Bs).
+cpp_tls_stmts([], _, []).
+cpp_tls_stmts([S0|Ss0], Ns, [S|Ss]) :- ( S0 = declaration(_, _, _, Vs) -> cpp_tls_less(Vs, Ns, Ns1) ; S0 = '$splice'(Is) -> findall(V, ( member(declaration(_, _, _, Vs), Is), member(V, Vs) ), Vs1), cpp_tls_less(Vs1, Ns, Ns1) ; Ns1 = Ns ),
+    cpp_tls_subst(S0, Ns1, S), cpp_tls_stmts(Ss0, Ns1, Ss).
+cpp_tls_less(Vs, Ns, Ns1) :- findall(N, ( member(N, Ns), \+ member(var(N, _, _), Vs) ), Ns1).
+%% the accessor's name, `_ZTW' and the object's mangled name, and the initialization's, `_ZTH'
+cpp_tls_name(N, A) :- cpp_tls_suffix(N, S), atom_concat('_ZTW', S, A).
+cpp_tls_suffix(N, S) :- ( catch(ccl_gdeclared(N, T), _, fail) -> true ; T = base([], [int]) ), ( catch(ir_gname(N, T, S0), _, fail) -> true ; S0 = N ), ( atom_concat('_Z', S1, S0) -> S = S1 ; atom_length(S0, K), atomic_list_concat([K, S0], S) ).
+cpp_tls_accessor(N-T0-dyn(Sto), Fs) :- cpp_tls_name(N, A), cpp_tls_plain(T0, T), RT = ref([], T), ccl_gdeclare([A-fn(RT, [], false)]), ccl_tables_changed, Init = expr(0, call(id('$cpp_tls_init'), [])),
+    ( Sto == static -> ASto = static, Fs = [F] ; ASto = linkonce, cpp_tls_suffix(N, S), atom_concat('_ZTH', S, H), Fs = [function(0, none, base([], [void]), H, [], false, block([Init])), F] ),
+    F = function(0, ASto, RT, A, [], false, block([Init, return(0, id(N))])).
+cpp_tls_accessor(N-T0-extern, [declaration(0, extern, base([], [void]), [var(H, fn(base([gattr(weak)], [void]), [], false), none)]), function(0, linkonce, RT, A, [], false, block([if(0, addr(id(H)), expr(0, call(id(H), [])), none), return(0, id(N))]))]) :-
+    cpp_tls_name(N, A), cpp_tls_plain(T0, T), RT = ref([], T), cpp_tls_suffix(N, S), atom_concat('_ZTH', S, H), ccl_gdeclare([A-fn(RT, [], false), H-fn(base([], [void]), [], false)]), ccl_tables_changed.
+cpp_tls_plain(base(Q0, S), base(Q, S)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q).
+cpp_tls_plain(ptr(Q0, E0), ptr(Q, E)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q), cpp_tls_plain(E0, E).
+cpp_tls_plain(arr(B, E0), arr(B, E)) :- !, cpp_tls_plain(E0, E).
+cpp_tls_plain(T, T).
 %% the walk of its statements marked (1.6.22): a const global's dynamic initialization is an assignment of the
 %% desugaring's own, `ch = h()' for `const int ch = h();', which the rule of a const place (cpp_const_assign/2) passes over
 cpp_ginit_walk(Ss, Void, Body) :- nb_setval('$cpp_in_ginit', yes),

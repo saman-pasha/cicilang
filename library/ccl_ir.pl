@@ -9637,7 +9637,7 @@ ir_declares([N-T|Es], Ds, [D|Decls]) :-
     (   T1 = fn(RT, Ps, Var) -> ir_fn_sig(RT, Ps, Var, RL, RA, PLs), ir_join(PLs, ', ', PL), ( ir_returns_twice(N) -> Attr = ' returns_twice' ; Attr = '' ),
             ( RA == scalar -> ir_ext(RT, RL, RE) ; RE = none ), ir_ext_ret(RE, RL, RLA),
             ( ccl_gattr_of(T1, weak) -> Dk = 'declare extern_weak ' ; Dk = 'declare ' ), atomic_list_concat([Dk, RLA, ' @', N, '(', PL, ')', Attr], D)   % GCC's weak (1.6.40)
-    ;   ir_type(T, LL), ( ccl_gattr_of(T1, weak) -> Ek = ' = extern_weak global ' ; Ek = ' = external global ' ), atomic_list_concat(['@', N, Ek, LL], D) ),
+    ;   ir_type(T, LL), ( ccl_gattr_of(T1, weak) -> Ek = ' = extern_weak global ' ; ( ir_tls(T1) ; ir_tls(T) ) -> Ek = ' = external thread_local global ' ; Ek = ' = external global ' ), atomic_list_concat(['@', N, Ek, LL], D) ),
     ir_declares(Es, Ds, Decls).
 %% A VOID VARIABLE OF A `typeof' TYPE NAMES THE TYPE AS WRITTEN (1.6.41), as clang's words do: `'typeof (f())' (aka 'void')',
 %% `typeof' and `__typeof__' alike, where they said `'void''. The reader keeps a void operand's spelling, typeof(spelled(S, T))
