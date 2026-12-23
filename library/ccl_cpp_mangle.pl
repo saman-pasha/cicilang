@@ -676,7 +676,6 @@ cpp_lo_value(lambda(Caps, _, _, _), At) :- !, is_list(Caps), member(At0, Caps), 
 cpp_lo_value(id(N), At) :- !, nb_getval('$cpp_lo_env', E), memberchk(N-At0, E), At0 \== none, At = At0.
 cpp_lo_value(addr(E), At) :- !, cpp_lo_value(E, At).
 cpp_lo_value(deref(E), At) :- !, cpp_lo_value(E, At).
-cpp_lo_value(call(F, [E|_]), At) :- ( F = id(M) ; F = scoped(_, M) ; F = id(scoped(_, M)) ; F = member(id(std), M) ), nonvar(M), ( M = tmpl(M1, _) -> true ; M1 = M ), memberchk(M1, [move, forward, as_const, addressof, exchange]), !, cpp_lo_value(E, At).
 %% a function whose definition other units may hold, so its closures are named alike in each (Itanium 5.1.8)
 cpp_lstable(fsig(free, _, _, _, _, _, Qs, TA)) :- !, ( TA \== none -> true ; memberchk(inline, Qs) ).
 cpp_lstable(fsig(member, C, _, _, _, _, Qs, TA)) :- !,

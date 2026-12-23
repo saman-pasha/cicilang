@@ -1308,8 +1308,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   where only `.c` and `.ll` were taken away; the driver gate holds seven sources' names to clang's. (M4, 0.44, 1.6.164,
   1.6.165)
 - `--target=TRIPLE` and `-target TRIPLE`, clang's spellings, are `target(T)` (0.131): another machine (`dr_set_target/1`,
-  the Driver topic below). A run with one keeps no C store (`--local`): another machine reads this compiler's own
-  headers (`float.h`, `limits.h`) under its own macros, and the store keys a header by its path.
+  the Driver topic below). A run with one keeps the C store since 1.6.196: another machine reads this compiler's own
+  headers (`float.h`, `limits.h`) under its own macros, and each key holds the target (`ccl_target_key/1`).
 - `-march=NAME` and `-mcpu=NAME` are `cpu(F)` and `link(F)` (1.6.46; they were `link(F)` alone): the object's CPU and
   its features, as clang reads them (`dr_cpu_flags/2`, `dr_cpu_x86/0`; 1.6.48). Where the architecture is x86 -- the
   triple's under `--target`, else the host's -- the last `-march=` names the CPU (`x86-64-v3`, `skylake`; `native` the
@@ -1434,8 +1434,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   other dash argument is `unknown argument`. `-fexperimental-library` acts (0.138), as clang++'s does: libc++ asks
   `__has_feature(experimental_library)`, which answers 0 here, so the command defines what that answer defines,
   `define('_LIBCPP_ENABLE_EXPERIMENTAL')`, and links `-lc++experimental` -- the archive of the tree the program was read
-  from, by its path (0.251, Compile and link) -- and `-lc++abi` (the archive names libc++abi's symbols directly); a run
-  with it keeps no C store, as with `-D`. libc++'s time zones (`tzone.cpp`, libc++ 21; libc++ 18 has none,
+  from, by its path (0.251, Compile and link) -- and `-lc++abi` (the archive names libc++abi's symbols directly).
+  libc++'s time zones (`tzone.cpp`, libc++ 21; libc++ 18 has none,
   `tzone.needs`), syncstream and the rest of its experimental part. `--version` prints the versions of cicilang, cocolog
   and LLVM -- cicilang's MAJOR.MINOR.PATCH since 1.1.0, `0.N` before it --; `-h` prints the help. (M4, 0.108, 0.251,
   1.1.0)
@@ -1500,9 +1500,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `-D N`, `-DN=v`, `-D'F(x)=...'` and `-U N` are `define(Text)` and `undef(N)` options (0.112): the driver makes the
   list `'$pp_cmdline'` (`ccl_pp_cmdline/1`, the later of a -D and a -U of one name winning), and `pp_outer_macro/3`
   asks it before the predefined macros, so every file and every header's macro table made in the process reads them
-  (`<assert.h>` under `-DNDEBUG`); a `-U` takes away a predefined macro and leaves a header free to define it. A run
-  with either keeps no C store (`--local`: the store keys a header by its path), and a C++ summary's fold takes the
-  list (`ccl_cmdline_key/1` in `ccl_sum_file/2`). The driver gate's `-D and -U` check. (0.112)
+  (`<assert.h>` under `-DNDEBUG`); a `-U` takes away a predefined macro and leaves a header free to define it. A HEADER
+  INCLUDED SO FAR THAT DEFINES THE NAME ITSELF HAS THE LAST WORD (1.6.196; C17 6.10.3.5): `-DBUFSIZ=4` was 4 after
+  `<stdio.h>`, whose `#define BUFSIZ 8192` clang takes, and `-DINT_MAX=4` after `<limits.h>`; a header's `#ifndef N`
+  leaves the command line's (`cmdmac1.c` in `test/c/group196/G`). A run with either runs over the C store since 1.6.196,
+  its rows keyed by the names that they ask (the C store's topic), as a C++ summary is (`ccl_sum_file/2`). The driver
+  gate's `-D and -U` check. (0.112, 1.6.196)
 - `-std=` names the level of both languages:
 
   | Flag | Option |
@@ -7208,6 +7211,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   part on both trees, each a C++ header or an inner header that is not included alone), and 25 differ, each for a reason
   above -- `<sys/cdefs.h>` and twenty headers that hold it, `<netdb.h>` and `<db.h>`, and `<getopt.h>` and `<z3.h>`,
   whose inner headers were read apart. (M1, M5, 0.290)
+- A LIBRARY HEADER WHOSE RAW READ WOULD NOT BE KEPT IS READ PREPROCESSED FIRST (1.6.196; in C; `ccl_lib_not_raw/1`, a
+  clause of `ccl_read_unit/3` before the raw one): one whose lines, comments aside, have an item or an `#include` in a
+  conditional's arm past its include guard, or a line of one word alone, `__BEGIN_DECLS`, which no declaration begins.
+  The raw read of `<openssl/ssl.h>` read each of its forty headers, and each of them theirs, every one preprocessed with
+  all that it includes, and was then thrown away for the header's one preprocessed read, whose text holds them all: a
+  cold unit over it took 294 million steps and 57 s of processor time, 57 million steps and 12 s now; four headers of
+  glibc 14.7 million steps, 13.2 now. The read is taken where it is whole and no `#error` ended it; one that is not goes
+  the old way, below. A warm store builds the unit in under a second either way.
 - A LIBRARY HEADER'S RAW READ THAT IS NOT ITS TEXT IS READ PREPROCESSED (1.6.166; in C; reader 294; `ccl_raw_lib_arms/2`,
   `ccl_raw_lib_names/2`, `ccl_raw_cut_inside/1`'s second clause and `ccl_pp_errored/0`, in `ccl_read_unit/3`): the raw read
   runs no directive and expands no macro, and a library header's raw read that was whole was taken as it stood -- the
@@ -7746,8 +7757,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   Why: cocolog's store takes one writer at a time (the Findings) -- four builds at once over one fresh store, and three
   died of a bus error and every later build over that store failed (`dynamic: out of memory`) until it was removed;
   under the lock the four build one after another, each program prints what it should, and the store stays sound (the
-  driver gate's check). A build under `--no-kb` (`cicilang++`), `-D` or `--target` runs `--local` and takes no lock; the
-  gates' own cocolog runs over the store take none, since they run one at a time. (0.240)
+  driver gate's check). A build under `--no-kb` (`cicilang++`) runs `--local` and takes no lock; the
+  gates' own cocolog runs over the store take none, since they run one at a time. (0.240, 1.6.196)
+- A BUILD WITH A `-D`, A `-U` OR A TARGET RUNS OVER THE STORE TOO (1.6.196). It ran `--local`, since the store's key of a
+  file was its path: every build of a project that passes a `-D` read every header again, 3 s for four headers of glibc,
+  97 s for `<openssl/ssl.h>`. The keys hold the command line's macros and the target since 1.6.161
+  (`ccl_kb_macros_key/3`). A LIBRARY HEADER'S KEY HOLDS THOSE NAMES ALONE THAT ITS TEXT ASKS (`ccl_cmdline_key/2`,
+  `ccl_cmdline_asked/3`): the names that the header, or a header that its `#include` lines name at any depth, holds as a
+  word (`ccl_text_tree/5`, `pp_texts_ask/2`), and those that their definitions name (`pp_prog_bodies/4`: `-Dmalloc=mine
+  -Dmine=x`). So `-DHAVE_CONFIG_H` and `-DVERSION="1.2"` read no header again, `-D_GNU_SOURCE` reads those that ask
+  `<features.h>` once, and a file of the program's own is keyed by every name. A text that names a file by a macro,
+  `#include FT_FREETYPE_H`, asks every name. A C++ SUMMARY IS SHARED ALIKE (`ccl_sum_plain/3`, `ccl_sum_file_out/4`): the
+  summary under no `-D` names the files that its read took in, and where none of their texts holds a name of the command
+  line, the read under those `-D` is that read, line for line; the answer is kept beside the summary that the names
+  would have, `.use`, under the plain one's stamp. A program over `<vector>`, `<string>`, `<cassert>` and `<cstdio>`,
+  read once in 28.7 s, builds under `-DZED=4` in 9.1 s with no summary written and under `-DNDEBUG` with one,
+  `<cassert>`'s. `test/c/group196/G/dstore1.c` and `dstore2.c`, each under several sets of names over one store.
 - BUILDS THAT MEET AT THE STORE RUN SIDE BY SIDE (1.6.196; `kb_open` and `kb_close` in `bin/cicilang`). `make -j4` of
   twelve C files took 47.7 s where `make` took 24.9 s over the same warm store: each build held the lock to its end, and
   the others slept in turns. A build that had to wait marks `KB.busy`. For two minutes after a mark a build holds the
@@ -14794,7 +14819,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   walked before its desugaring in the order in which clang writes its code (`cpp_lorder/2`, `cpp_lo/1`): a call of the
   closure, `typeid` of it, an instance over it -- the callee's name before its arguments, a constructor's after them --,
   its conversion, the right side of an assignment first, a `for`'s step after its body; a variable of `auto` type holds
-  its closure (`cpp_lo_var/1`), and so do its address, a pointer to it and `std::move` of it (`cpp_lo_value/2`). What the
+  its closure (`cpp_lo_var/1`), and so do its address and a pointer to it (`cpp_lo_value/2`). What the
   function itself does not name follows by the bodies of the closures that it names, then as it stands
   (`cpp_lo_bodies/2`). A lambda is known by its place, `at(Line, I)`; an unnamed class and a closure that the body does
   not show take the numbers after them (`cpp_lorder_of/3`). LEFT: a branch that clang drops by its constant condition is
@@ -26727,12 +26752,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the generated tables (`ccl_bidrt.pl`, `ccl_uninames.pl`, `ccl_xid.pl`, `ccl_wgroups.pl`, `ccl_cpus.pl`, `ccl_cpumacros.pl`,
   `ccl_cpuflags.pl`, `ccl_cpuexts.pl`, `ccl_libattrs.pl`, `ccl_attrs.pl` and, since 1.6.179, `ccl_predeforder.pl`) are loaded,
   not charted -- a table that the gate does not load is a name `defined nowhere` at each call. `test/why.sh` is no gate.
-- THE COLD READ OF A TREE OF HEADERS IS ITS HEADERS' PREPROCESSED READS, EACH WITH ITS WHOLE TREE (measured at 0.294,
-  the Ambitious session's finding 18): a unit that includes `<openssl/ssl.h>` takes 26 s on a cold store, 294 million
-  steps, seven times the 41 million of a unit of 27 glibc headers for 1.4 times its text. The reads are as many in both
-  (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
-  6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
-  headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
+- THE COLD READ OF HEADERS OF ONE TREE THAT A UNIT NAMES EACH: every one is preprocessed and read with all that it
+  includes, so a unit of `<openssl/ssl.h>` and `<openssl/err.h>` reads the headers of both twice (measured at 0.294, the
+  Ambitious session's finding 18; since 1.6.196 a header that is read so reads none of its own apart, the Includes
+  topic). A warm store builds either in under a second. A read that the headers of one tree share is a change of the
+  read's design.
 - THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
   s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
   stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.

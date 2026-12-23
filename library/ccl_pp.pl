@@ -504,7 +504,7 @@ pp_defined_(_, G, N) :- ( pp_outer_macro(N, _, _) -> true ; pp_key(N, K), pp_not
 %% a header's table is the header's own)
 pp_outer_macro(N, Ps, Cs) :-                                                       % the predefined first: no header redefines one
     (   ( \+ nb_getval('$pp_top', yes) ; nb_current('$pp_own_read', yes) ), nb_current('$pp_ftm', F), F \== [], memberchk(N-D, F) -> ( D = def(Ps, Cs) -> pp_set_macro(N, Ps, Cs) ; pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs) )   % THE PROGRAM'S FEATURE-TEST MACROS (0.214, pp_ftm_find/1) in a header's run, the file's after the command line's
-    ;   pp_cmdline(N, D), \+ pp_ndebug_hidden(N) -> ( D = def(Ps, Cs) -> pp_set_macro(N, Ps, Cs) ; pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs), pp_note_hdr_name(N) )   % THE COMMAND LINE'S FIRST (0.112): `-DN=v' defines N before every file, `-UN' takes away a predefined one (a header may still define it)
+    ;   pp_cmdline(N, D), \+ pp_ndebug_hidden(N) -> ( pp_header_macro(N, Ps, Cs) -> pp_define(N, Ps, Cs), pp_note_hdr_name(N) ; D = def(Ps, Cs), pp_set_macro(N, Ps, Cs), pp_note_hdr_name(N) )   % THE COMMAND LINE'S FIRST (0.112): `-DN=v' defines N before every file, `-UN' takes away a predefined one; ... but a header included so far that defines N itself has the last word (1.6.196; C17 6.10.3.5): `-DBUFSIZ=4' was 4 after <stdio.h>, whose `#define BUFSIZ 8192' clang takes
     ;   pp_predef_macro(N, Ps, Cs) -> pp_set_macro(N, Ps, Cs)
     ;   pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs), pp_note_hdr_name(N) ).
 %% ... BUT NOT NDEBUG IN THE READ OF <assert.h>'S OWN TABLE (0.221; C17 7.2/1: assert is defined by NDEBUG as it stands at each

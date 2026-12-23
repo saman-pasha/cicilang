@@ -194,3 +194,15 @@ autoparen|w|autoparen2.cpp|
 autoparen|w|autoparen3.cpp|
 movclos|r|movclos1.cpp|
 closnum|r|closnum2.cpp|-Wl,--no-as-needed -lc++abi
+dstore|k|dstore1.c|
+dstore|k|dstore1.c|-DZED=5
+dstore|k|dstore1.c|-DNDEBUG -DFOO=77
+dstore|k|dstore1.c|-D_GNU_SOURCE -DZED=BUFSIZ
+dstore|k|dstore1.c|-D_GNU_SOURCE
+dstore|k|dstore1.c|-U__linux__ -DFOO=3
+dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z1 -DNAME=z1
+dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z2 -DNAME=z2
+cmdmac|r|cmdmac1.c|-w
+cmdmac|r|cmdmac1.c|-w -DBUFSIZ=4
+cmdmac|r|cmdmac1.c|-w -DINT_MAX=4 -DBUFSIZ=1 -DEOF=2
+cmdmac|r|cmdmac1.c|-w -DOWN2=5 -DDEFLT=7 -UBUFSIZ

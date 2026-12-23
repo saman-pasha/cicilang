@@ -17,4 +17,5 @@ int (*given())() { THREE; if (zero) return c; SHOW; return b; }
 void loops() { THREE; for (int i = 0; i < 1; i += a()) b(); while (c() < 3) {} SHOW; }
 void inner() { THREE; { auto c = [] { return 4; }; c(); } b(); SHOW; auto d = [] {}; auto e = [] {}; std::printf("%s %s\n", typeid(e).name(), typeid(d).name()); }
 void bodies() { auto a = [] {}; auto b = [] {}; auto c = [&] { std::printf("%s %s\n", typeid(b).name(), typeid(a).name()); }; c(); }
-int main() { bodies(); assigned(); ccast(); plus(); made(); types(); pointed(); std::printf("%d\n", given()()); loops(); inner(); }
+void moved() { THREE; auto d = std::move(c); b(); d(); nm(std::move(a)); SHOW; }
+int main() { bodies(); moved(); assigned(); ccast(); plus(); made(); types(); pointed(); std::printf("%d\n", given()()); loops(); inner(); }

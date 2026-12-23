@@ -791,7 +791,7 @@ ir_xopen('(', ')').  ir_xopen('[', ']').  ir_xopen('{', '}').
 %% clang counts; Kind id, num, str, chr or punct; a comment, `//' or `/* */' across lines, is no token
 ir_xtoks_ready :- ir_dbg_on(F), ( nb_current('$ir_xtoked', F) -> true ; ir_xtokenize(F) ).
 ir_xtokenize(F) :- nb_setval('$ir_xtoked', F), ( nb_current('$ir_dbg_srcf', F) -> true ; ir_dbg_load_src(F) ), ir_xlines(1, out),
-    ( nb_current('$ir_xmgen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$ir_xmgen', G), nb_getval('$ir_xmax', Mx), ( nb_current('$pp_skipped_of', SF), SF == F, nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), ir_xexpand(1, Mx, F, Sk).
+    ( nb_current('$ir_xmgen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$ir_xmgen', G), nb_getval('$ir_xmax', Mx), ( nb_current('$pp_skipped_of', SF), atom(SF), ( SF == F -> true ; catch(absolute_file_name(SF, SA), _, fail), SA == F ), nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), ir_xexpand(1, Mx, F, Sk).
 ir_xlines(N, St) :- atom_concat('$ir_dbg_l:', N, K),
     (   nb_current(K, Text) -> atom_codes(Text, Cs), ir_xlex(Cs, 1, N, St, St1, Ts), atom_concat('$ir_xl:', N, KT), nb_setval(KT, Ts), N1 is N + 1, ir_xlines(N1, St1)
     ;   M is N - 1, nb_setval('$ir_xmax', M) ).
@@ -823,7 +823,7 @@ ir_xparams([x(_, _, id, P)|R], [P|Ps], B) :- ir_xparams(R, Ps, B).
 ir_xmacro_put(N, V) :- nb_getval('$ir_xmgen', G), atom_concat('$ir_xm:', N, K), nb_setval(K, g(G, V)).
 ir_xmacro(N, F, Ps, Body) :- nb_getval('$ir_xmgen', G), atom_concat('$ir_xm:', N, K),
     ( nb_current(K, g(G0, V0)), G0 == G -> V = V0 ; ( catch(ir_xmacro_run(N, F, V1), _, fail) -> V = V1 ; V = none ), nb_setval(K, g(G, V)) ), V = m(Ps, Body).
-ir_xmacro_run(N, F, m(Ps, Body)) :- pp_key(N, K), nb_getval('$pp_gen', G), nb_current(K, mac(G0, Ps, codes(Cs), _)), G0 == G, \+ pp_macro_place(N, F, _), ir_xlex(Cs, 1, 0, out, _, Body).
+ir_xmacro_run(N, F, m(Ps, Body)) :- pp_key(N, K), nb_getval('$pp_gen', G), nb_current(K, mac(G0, Ps, codes(Cs), _)), G0 == G, ( nb_current('$pp_skipped_of', F1) -> true ; F1 = F ), \+ pp_macro_place(N, F1, _), ir_xlex(Cs, 1, 0, out, _, Body).
 %% the tokens of a text with the macros in place; Act the macros being expanded; LT the line whose list it is, none within a macro
 ir_xexp([], _, _, _, []) :- !.
 ir_xexp([x(L, C, id, N)|Ts], Act, F, LT, Xs) :- \+ memberchk(N, Act), ir_xmacro(N, F, Ps, Body),
@@ -9833,7 +9833,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
 %% brace had no row. One return alone stays where it is written, as clang's
 ir_ret_join(RL) :- ccl_log_back('$ir_body', B0), findall(x, ( member(X, B0), sub_atom(X, 0, 6, _, '  ret ') ), Rs), Rs = [_, _|_], \+ ( member(X, B0), sub_atom(X, _, _, _, ' musttail call ') ), !,
     ir_ret_joined(B0, RL, B), reverse(B, B1), ccl_log_open('$ir_body'), forall(member(X1, B1), ccl_log_add('$ir_body', X1)), ir_emit(['ccl.ret:']), ir_set_term(no),
-    ( RL == void -> ir_end(['ret void']) ; nb_getval('$ir_allocas', As), atomic_list_concat(['  %ccl.retval = alloca ', RL], A), append(As, [A], As1), nb_setval('$ir_allocas', As1), ir_ins(['%ccl.rv = load ', RL, ', ptr %ccl.retval']), ir_end(['ret ', RL, ' %ccl.rv']) ).
+    ( RL == void -> ir_end(['ret void']) ; atomic_list_concat(['  %ccl.retval = alloca ', RL], A), ccl_log_add('$ir_allocas', A), ir_ins(['%ccl.rv = load ', RL, ', ptr %ccl.retval']), ir_end(['ret ', RL, ' %ccl.rv']) ).
 ir_ret_join(_).
 ir_ret_joined([], _, []).
 ir_ret_joined([X|Xs], RL, Ys) :- atom_concat('  ret ', R, X), !, ( findall(P, sub_atom(R, P, _, _, ', !dbg '), Ps), Ps \== [] -> last(Ps, P1), sub_atom(R, 0, P1, _, V), sub_atom(R, P1, _, 0, D) ; V = R, D = '' ), atom_concat('  br label %ccl.ret', D, J),
