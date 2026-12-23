@@ -1594,6 +1594,7 @@ ccl_undecl_attr(E) :- ccl_lang(c), \+ nb_current('$ccl_in_param', yes), compound
     ccl_undecl_here(F, L), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_rc_throw(error(refusal(M, here(F, L)), early)).
 ccl_undecl_attr(E) :- ccl_undecl_operand(E).
 %% ... an enumerator's: the value that names it is none, as clang goes on (1.6.196)
+ccl_undecl_value(V, V) :- \+ ccl_prog_text, !, ccl_undecl_operand(V).   % a library header's read has not every name
 ccl_undecl_value(V0, V) :- ccl_undecl_attr(V0), ( ccl_rc_on, ccl_lang(c), ccl_undecl_in(V0) -> V = none ; V = V0 ).
 ccl_undecl_in(E) :- compound(E), ( ccl_named_in(X, E), ( X = id(N) ; X = sizeof(id(N)) ; X = alignof_expr(id(N)) ), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ccl_use_known(N)
     ; ck_sub_term(X, E), compound(X), ( X = sizeof_type(T) ; X = alignof_type(T) ; X = cast(T, _), T = ptr(_, _) ), catch(ir_undeclared_tname(T, _), _, fail) ), !.
@@ -2041,6 +2042,7 @@ ccl_use_known_as(q(_), N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es), !.
 ccl_use_known_as(_, N) :- ccl_use_known(N).
 ccl_use_ns_only(N) :- \+ nb_current('$ccl_prog_using', yes), nb_current('$ccl_prog_nsdecl', Ds), member(_-N, Ds), !, \+ ( nb_current('$ccl_prog_names', Ns), memberchk(N, Ns) ), \+ ( member(Q0-N, Ds), ccl_ns_open_path(Q0, []) ).
 ccl_use_known(N) :- catch(ccl_declared(N, _), _, fail), !.
+ccl_use_known(N) :- nb_current('$ccl_enum_open', Ons), is_list(Ons), memberchk(N, Ons), !.   % an enumerator of the enumeration that is read, in a header's read too (1.6.196)
 ccl_use_known(N) :- nb_current('$ccl_use_pending', p(Ps)), memberchk(N, Ps), \+ ( nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds) ), !.   % ... a block's enumerator after its block is none (1.6.30)
 ccl_use_known(N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es), \+ ( ccl_lang(cpp), ccl_scoped_enumerator(N) ), !.   % ... a scoped enumeration's is no name of its scope (1.6.196; [dcl.enum]/11): `return t;' built as `enum class E { t = 5 };'s
 ccl_use_known(N) :- ccl_lang(cpp), nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs), !.   % C++: a member of the class whose body is read, in its complete class (1.6.70)
@@ -3490,7 +3492,7 @@ ccl_specs(_, _, St, Q0, S0, St, Q, S) --> { S0 \== [] }, [], { reverse(Q0, Q), r
 %% next declaration's, and in C++ a `}' ends the class around it -- `struct S { int a; }' and then `int main(void)', `enum E
 %% { A }' and then `typedef int T;': clang's `expected ';' after struct' (`union', `class', `enum') at the line of the
 %% definition's last token, where the two declarations' specifiers were read as one and the program built
-ccl_after_def(T, R0, S, S) :- ccl_after_def_key(T, W), S = [N1|Ns], ccl_after_def_bad(N1, Ns), !, ccl_after_def_last(R0, S, L), ccl_here(F, _), ccl_refuse_at(F, L, ['expected \';\' after ', W]).
+ccl_after_def(T, R0, S, [tok(p, ';', L)|S]) :- ccl_after_def_key(T, W), S = [N1|Ns], ccl_after_def_bad(N1, Ns), !, ccl_after_def_last(R0, S, L), ccl_here(F, _), ccl_refuse_on(F, L, ['expected \';\' after ', W]).   % ... and the read goes on as if it stood there, as clang's does (1.6.196)
 ccl_after_def(_, _, S, S).
 ccl_after_def_key(T, W) :- compound(T), T =.. [K|As], ( K == class -> As = [W, _, _, Ms] ; memberchk(K-W, [struct-struct, union-union, enum-enum, enum_class-enum]), As = [_, Ms] ), Ms \== none, !.
 ccl_after_def_bad(tok(kw, W, _), _) :- ccl_after_def_type(W), !.
@@ -5670,7 +5672,7 @@ ccl_static_assert(L, E, M) --> ccl_p('('), ccl_assign_expr(E), ( ccl_p(','), !, 
 %% ... AND IN C ONE THAT DOES NOT FOLD IS REFUSED (0.257; C17 6.7.10/2: the expression is an integer constant expression), in
 %% clang's words: `int n = 1; _Static_assert(n == 1, "")' was taken, where clang refuses it.
 ccl_assert_holds(L, E, M) :- ccl_lang(c), once(ccl_const_eval(E, V)), V =:= 0, !, ccl_here(F, _), ccl_assert_text(M, Text), dr_assert_note(E, L, Text), ccl_rc_throw(error(static_assert_failed(Text), here(F, L))).   % IN C ONLY: a C++ template may write `static_assert(false, ...)' in a branch no instantiation takes, which C++23 allows and this reader would refuse at the read
-ccl_assert_holds(L, E, _) :- nb_setval('$ccl_undecl_line', L), ( catch(ccl_undecl_attr(E), X, ( nb_setval('$ccl_undecl_line', none), throw(X) )) -> true ; true ), nb_setval('$ccl_undecl_line', none), fail.   % an undeclared name in an operand's type (1.6.183, ccl_undecl_operand/1)
+ccl_assert_holds(L, E, _) :- nb_setval('$ccl_undecl_line', L), ( catch(( ccl_prog_text -> ccl_undecl_attr(E) ; ccl_undecl_operand(E) ), X, ( nb_setval('$ccl_undecl_line', none), throw(X) )) -> true ; true ), nb_setval('$ccl_undecl_line', none), fail.   % an undeclared name in an operand's type (1.6.183, ccl_undecl_operand/1)
 ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_eval(E, _)), !, ccl_here(F, _), ( ccl_rc_on, nb_getval('$ccl_soft', Sf), member(error(refusal(_, here(F0, L0)), _), Sf), F0 == F, L0 == L -> true ; ccl_rc_throw(error(static_assert_unfolded, here(F, L))) ).   % ... an undeclared name's error of its line said already (1.6.196)
 ccl_assert_holds(_, _, _).
 ccl_assert_text(none, '') :- !.
