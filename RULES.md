@@ -21590,6 +21590,21 @@ in the first topic (The ccllib gate).
   THAT BEGINS ON THE LINE IS ASKED, in its order (1.6.122, `dr_line_stmt/3`): the line's first statement alone was, and
   `c = (a & b) == 1; c = a & b == 1;` said no word, the second statement's operator never asked and the first's in its
   parentheses. `test/c/run/loopprec.c`; the driver gate's checks of 1.6.108 and 1.6.122. (1.6.108, 1.6.122)
+- A CONDITIONAL WHOSE CONDITION IS AN ARITHMETIC OPERATOR OVER A TRUTH VALUE (1.6.196; clang's DiagnoseConditionalPrecedence; `ir_cond_prec/2`, `ir_looks_bool/1`, the driver's
+  `dr_cond_match/4`): `k + b ? 2 : 3` over a `bool b` is `operator '?:' has lower precedence than '+'; '+' will be evaluated first [-Wparentheses]` at the `?` with
+  clang's two notes, in C and in C++; `&` and `|` have the group -Wbitwise-conditional-parentheses and `^` none. The operator's right operand is of type bool, a comparison, a
+  logical operator, a `!`, or a pointer that no operator makes. It is said after the arms' own words, the conditionals of a statement in the order in which they end; not where
+  the operator stands in parentheses. An overloaded operator is one, `cout << b ? "y" : "n"` (the desugaring's word, `cpp_warn_nth/1`); a template says it at its definition
+  where the operand's type is known there, and each instance again. It said nothing. `test/c/group196/B/condprec1.c` to `condprec4.cpp`. (1.6.196)
+- THE PRECEDENCE WORDS IN A CONSTANT THAT THE READ FOLDS, AND THE WORDS OF A CONSTANT INITIALIZER'S LIST (1.6.196): an enumerator, an array's bound, a bit-field's width, a
+  case's value, a static assertion, and a file's and a static object's initializer say the words of an operator's and a conditional's precedence as a statement does
+  (`ccl_comma_walk/2`, `ccl_prec_nth/5`). The items of a file's and a static object's list say them too, with the constants of logical operators and the commas of no effect, each at
+  its item's line, the commas after the others as clang says them (`ccl_init_leaf/3`, `ccl_init_notes/2`); a C++ list that the run time makes is the lowering's. A comma of no
+  effect in a global's floating value is its right operand, where `double d[] = { (1.5, 2.5) };` was `not lowered yet: global_init`. Each said nothing.
+  `test/c/group196/B/constprec1.c`, `constprec2.cpp`, `initwords1.c`, `initwords2.cpp`, `initcomma1.c`. (1.6.196)
+- A COMMA'S VALUE IS CONVERTED AS ITS RIGHT OPERAND (1.6.196; `ir_const_conv_warn/3`): `signed char c = (k, 300);` says clang's -Wconstant-conversion, and C's `int i = (k, 1.5);` its
+  -Wliteral-conversion; C++'s floating literal there, a conditional or a comma under the comma, and a comma that is a conditional's arm say none, as clang has it. It said nothing.
+  `test/c/group196/B/commaconv1.c`, `commaconv2.cpp`. (1.6.196)
 - ... A SWITCH'S WARNINGS (1.6.123; clang's `ActOnFinishSwitchStmt`; `ir_switch_warns/4`, `ir_bool_valued/2`,
   `ir_case_all/3`, `ir_switch_overflow/3`, `ir_switch_enum/3`, `ir_switch_missing/3`): said at the switch's end, in
   clang's order. A condition known to have a boolean value -- a `_Bool`'s, a comparison's, a logical operator's, a
@@ -26573,7 +26588,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wself-assign-field`
-  of `m = m;` in a member function, `-Wunsequenced`, and `'?:' has lower precedence than '+'`. An unnamed enumeration of a
+  of `m = m;` in a member function, and `-Wunsequenced`. The words of a constant that the read folds in a compound literal at file scope and in a class's `static constexpr`
+  list are not said; a file's comma is said before its declaration's integer conversion. An unnamed enumeration of a
   function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit
   stand by their lines.
   The safe part refuses `return &x;` of a local

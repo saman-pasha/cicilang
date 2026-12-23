@@ -1231,8 +1231,23 @@ ccl_block_folds(L, Ds) :- ccl_fold_notes(L, Ds).
 %% ... AND A STATIC OBJECT'S INITIALIZER IN A BLOCK (1.6.185): the lowering folds it and says no word of it, so the read notes its
 %% commas and its logical operators' constants as a file's object's (ccl_comma_at/4); its `_Alignof' the lowering's walk says. In
 %% C++ one that folds alone: another is the run time's, which the lowering lowers and says
-ccl_static_notes(static, L, Ds) :- !, forall(( member(var(_, _, I), Ds), I \== none, ccl_folded_init(I) ), ccl_comma_at(L, I, none, lowered)).
+ccl_static_notes(static, L, Ds) :- !, forall(( member(var(_, _, I), Ds), I \== none, ccl_folded_init(I) ), ccl_comma_at(L, I, none, lowered)), ccl_init_notes(lowered, Ds).
 ccl_static_notes(_, _, _).
+%% ... AND THE ITEMS OF A FILE'S AND A STATIC OBJECT'S INITIALIZER LIST (1.6.196): `int t[] = { (1, 2), 3 && 4, 1 << 2 + 1 };' said none of its
+%% words. Each is noted at its item's line as the read makes the item ('$ccl_init_leaves', ccl_init_leaf/3), and joins the notes at the
+%% declaration's end, what clang says at once before the commas; a C++ list that the run time makes is the lowering's, which says them
+ccl_init_notes(Mode, Ds) :- nb_current('$ccl_init_leaves', Ls0), Ls0 = [_|_], !, nb_setval('$ccl_init_leaves', []),
+    (   nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ( ccl_lang(c) -> true ; forall(( member(var(_, _, I), Ds), I \== none ), ccl_init_folds(I)) )
+    ->  reverse(Ls0, Ls), forall(( member(When, [now, late]), member(leaf(L, P, Ns0), Ls) ), ( ccl_init_when(Ns0, Mode, Now, Late), ( When == now -> ccl_comma_put(Now, F, L, P, 0) ; length(Now, I0), ccl_comma_put(Late, F, L, P, I0) ) ))
+    ;   true ).
+ccl_init_notes(_, _).
+ccl_init_when(Ns0, Mode, Now, Late) :- findall(N, ( member(N, Ns0), \+ ( Mode == lowered, N = alignof(_) ) ), Ns), findall(N, ( member(N, Ns), \+ N == pure, N \= cmp(_) ), Now), findall(N, ( member(N, Ns), ( N == pure ; N = cmp(_) ) ), Late).
+ccl_init_folds(init(Is)) :- !, forall(member(item(_, V), Is), ccl_init_folds(V)).
+ccl_init_folds(V) :- ccl_fold_folds(V).
+ccl_init_leaf(V, L, S) :- compound(V), functor(V, K, _), \+ memberchk(K, [int, id, str, init, float, neg, chr, uint, long, addr]), ccl_init_static, integer(L), findall(N, ccl_comma_walk(V, N), Ns), Ns \== [], !,
+    length(S, P), ( nb_current('$ccl_init_leaves', Ls) -> true ; Ls = [] ), nb_setval('$ccl_init_leaves', [leaf(L, P, Ns)|Ls]).
+ccl_init_leaf(_, _, _).
+ccl_init_static :- nb_getval('$ccl_scope', S), ( S == [] -> nb_current('$ccl_ext_sto', X), X \== off ; nb_current('$ccl_blocksto', static) ).
 %% ... an initializer that the read folds: C's every one, a C++ one that the evaluator folds -- another C++ initializer is the run
 %% time's, which the lowering lowers and says (1.6.185: `int g = (f(), 1 && 2);' said its operator's word twice)
 ccl_folded_init(I) :- ( ccl_lang(c) -> true ; catch(ccl_const_eval(I, V), _, fail), integer(V) ), !.
@@ -1292,11 +1307,14 @@ ccl_dep_type(base(_, Ss), W) :- member(S, Ss), compound(S), ( S = typedef(N) -> 
 ccl_comma_put([], _, _, _, _).
 ccl_comma_put([N|Ns], F, L, P, I) :- ( P == none -> K = none ; K = F-P-I ), ( nb_getval('$ccl_scope', []) -> Sc = file ; Sc = block ),
     ( Sc == block, nb_current('$ccl_top_line', TL), integer(TL) -> At = TL ; At = file ),   % a word that clang says at once: in a block before the function's commas, which it says at the body's end (1.6.185)
-    ( N = cmp(Kd) -> ccl_gnu_note(k(F, L, Kd, K, Sc)) ; N = logic(Op) -> ccl_gnu_note(l(F, L, logic_const(Op), K, At)) ; N = alignof(Sp) -> ccl_gnu_note(l(F, L, alignof_gnu(Sp), K, At)) ; ccl_gnu_note(c(F, L, K, Sc)) ), I1 is I + 1, ccl_comma_put(Ns, F, L, P, I1).
+    ( N = cmp(Kd) -> ccl_gnu_note(k(F, L, Kd, K, Sc)) ; N = logic(Op) -> ccl_gnu_note(l(F, L, logic_const(Op), K, At)) ; N = alignof(Sp) -> ccl_gnu_note(l(F, L, alignof_gnu(Sp), K, At)) ; N = prec(W0) -> ccl_prec_nth(W0, F, L, K, W), ccl_gnu_note(l(F, L, W, K, At)) ; ccl_gnu_note(c(F, L, K, Sc)) ), I1 is I + 1, ccl_comma_put(Ns, F, L, P, I1).
 ccl_comma_walk(comma(A, B), N) :- !, ( ccl_comma_walk(A, N) ; ccl_comma_left(A, N) ; ccl_comma_walk(B, N) ).
 ccl_comma_walk(bin(Op, A, B), N) :- memberchk(Op, ['&&', '||']), !, ( ccl_comma_walk(A, N) ; ccl_comma_walk(B, N) ; catch(( ccl_const_eval(bin(Op, A, B), V), integer(V), ir_logic_const(A, B) ), _, fail), N = logic(Op) ).   % ... a logical operator's constant where the read folds it, the lowering's where it lowers it (1.6.185, ir_logic_const/2)
 ccl_comma_walk(alignof_expr(X), N) :- ccl_marked(alignof(Sp), alignof_expr(X)), ( compound(X), ccl_comma_walk(X, N) ; N = alignof(Sp) ).   % ... C's `_Alignof' of an expression (1.6.185)
 ccl_comma_walk(X, N) :- compound(X), \+ ( functor(X, K, _), memberchk(K, [str, wstr, base, ptr, fn, init, arr, sizeof_type, alignof_type]) ), \+ ( X = alignof_expr(_), ccl_marked(alignof(_), X) ), X =.. [_|As], member(A, As), compound(A), ccl_comma_walk(A, N).
+ccl_comma_walk(bin(Op, A, B), N) :- memberchk(Op, ['&', '|', '^', '<<', '>>']), ir_prec_form(Op, A, B, W), N = prec(W).   % ... AND AN OPERATOR'S PRECEDENCE (1.6.196; ir_prec_form/4, ir_cond_prec/2), the W-th of its form at the line, which the file's tokens confirm (dr_token_line/4): `enum { F = 1 << 2 + 1 };', `int m[2 | K == 3];' and `int x = 1 + !K ? 2 : 3;' said none
+ccl_comma_walk(cond(C, _, _), N) :- ir_cond_prec(C, Op), N = prec(prec_cond(Op)).
+ccl_prec_nth(W0, F, L, K, W) :- W0 =.. As0, append(As0, [N], As), W1 =.. As, ( nb_current('$ccl_gnu_folds', Fs) -> true ; Fs = [] ), findall(K1, ( member(l(F, L, W1, K1, _), Fs), ( K1 == none ; K1 \== K ) ), Ks), length(Ks, N0), N is N0 + 1, W =.. As.
 ccl_comma_left(A, cmp(K)) :- A = bin(Op, _, _), ccl_comma_cmp(Op, K), \+ ccl_marked(paren, A), !.   % a comparison in parentheses has no word of its own (1.6.185)
 ccl_comma_left(A, pure) :- \+ ( A = bin(Op, _, _), ccl_comma_cmp(Op, _), \+ ccl_marked(paren, A) ), ccl_comma_pure(A).
 ccl_comma_pure(X) :- compound(X), functor(X, K, 1), memberchk(K, [int, float, ldbl, quad, chr, id, sizeof, sizeof_type, alignof_type, alignof_expr]), !.
@@ -2451,7 +2469,7 @@ ccl_externals(Env, Items, S0, S) :-
         ;   nb_setval('$ccl_hoist', H0), ( S0 \== [], ccl_rc_on, ccl_rc_item_stop(S0, S1) -> ccl_externals(Env, Items, S1, S) ; Items = [], S = S0 ) ) ).   % the read goes on after an error, as clang's parser does (1.6.196, library(ccl_recover))
 %% a file-scope item's calls are noted at its first line, the line at which the desugaring walks it (1.6.74, cpp_at_line/2): a
 %% global's initializer over two lines noted its call at the call's line, which no walk named, and called the later overload
-ccl_item_line_at(S0) :- ( S0 = [tok(_, _, L)|_], integer(L) -> b_setval('$ccl_stmt_line', L), b_setval('$ccl_top_line', L) ; true ).   % and the item's, a block's fold's (1.6.184, ccl_block_folds/2)
+ccl_item_line_at(S0) :- ( S0 = [tok(_, _, L)|_], integer(L) -> b_setval('$ccl_stmt_line', L), b_setval('$ccl_top_line', L) ; true ), nb_setval('$ccl_init_leaves', []).   % and the item's, a block's fold's (1.6.184, ccl_block_folds/2)
 ccl_hoist_open(H0) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), nb_setval('$ccl_hoist', []).
 ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H), nb_setval('$ccl_hoist', H0), ( H == [] -> I = I0 ; reverse(H, Hs), ( I0 = '$splice'(Is0) -> append(Hs, Is0, Is) ; append(Hs, [I0], Is) ), I = '$splice'(Is) ).
 %% a macro's items for file scope, before the item that the reader reads now (the newest last)
@@ -2998,7 +3016,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
     ccl_push_scope, { ccl_declare_params(Shown) }, ccl_compound(Env, Body0), ccl_pop_scope, !, { ( Pre \== [], Body0 = block(Is0) -> append(Pre, Is0, Is), Body = block(Is) ; Body = Body0 ) }.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
-    ccl_attrs, ccl_p(';'), !, { ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ccl_comma_notes(L, I0)), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
+    ccl_attrs, ccl_p(';'), !, { ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ccl_comma_notes(L, I0)), ccl_init_notes(all, Ds0), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
     { Sto == typedef -> ccl_typedef_aligns(Ds, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
@@ -5797,8 +5815,8 @@ ccl_range_sub(X, T) :- compound(T), T =.. [_|As], member(A, As), ccl_range_sub(X
 %% of them: the top run puts its file's text in place, and a raw read stops at it
 ccl_init_pp --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_pp.
 ccl_init_pp --> [].
-ccl_init_item(item(Ds, V)) --> ccl_designators(Ds), { Ds \== [] }, ( ccl_p('='), !, ccl_initializer(V) ; ccl_cpp, { \+ memberchk(at(_), Ds) }, ccl_peek(p, '{'), !, ccl_initializer(V) ).   % C++20's designated initializer takes a BRACED form too, `.__width_{__get_width(__ctx)}' -- a field's alone: `[k] { return k; }' is a LAMBDA, the item below (0.206: it read as the designator `[k]' and the list failed) (libc++ 18's <format>, in the C++20 closure of <set>; 0.93)
-ccl_init_item(item([], V)) --> ccl_line(IL), ccl_initializer(V0), ccl_targ_pack(V0, V), { ccl_item_line_note(V, IL) }.                       % { xs[Is]... }: the pack expanded
+ccl_init_item(item(Ds, V)) --> ccl_designators(Ds), { Ds \== [] }, ( ccl_p('='), !, ccl_line(DL), ccl_comma_here(DS), ccl_initializer(V), { ccl_init_leaf(V, DL, DS) } ; ccl_cpp, { \+ memberchk(at(_), Ds) }, ccl_peek(p, '{'), !, ccl_initializer(V) ).   % C++20's designated initializer takes a BRACED form too, `.__width_{__get_width(__ctx)}' -- a field's alone: `[k] { return k; }' is a LAMBDA, the item below (0.206: it read as the designator `[k]' and the list failed) (libc++ 18's <format>, in the C++20 closure of <set>; 0.93)
+ccl_init_item(item([], V)) --> ccl_line(IL), ccl_comma_here(IS), ccl_initializer(V0), ccl_targ_pack(V0, V), { ccl_item_line_note(V, IL), ccl_init_leaf(V, IL, IS) }.                       % { xs[Is]... }: the pack expanded
 ccl_designators([D|Ds]) --> ccl_designator(D), !, ccl_designators(Ds).
 ccl_designators([]) --> [].
 ccl_designator(field(N)) --> ccl_p('.'), ccl_id(N).

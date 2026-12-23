@@ -204,3 +204,15 @@ clsorder|w|clsorder1.cpp|
 clsorder|w|clsorder2.cpp|
 clsorder|w|clsorder3.cpp|
 clsorder|w|clsorder4.cpp|
+condprec|w|condprec1.c|
+condprec|w|condprec2.c|
+condprec|w|condprec3.cpp|
+condprec|w|condprec4.cpp|
+constprec|w|constprec1.c|
+constprec|w|constprec2.cpp|
+initwords|w|initwords1.c|
+initwords|w|initwords2.cpp|-isystem initsys
+initcomma|r|initcomma1.c|
+commaconv|w|commaconv1.c|
+commaconv|w|commaconv2.cpp|
+cearg|w|cearg3.cpp|

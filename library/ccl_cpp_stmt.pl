@@ -2044,6 +2044,8 @@ cpp_brace_strip(X, Y) :- ( nonvar(X), X = init([item([], X1)]) -> cpp_warn(many_
 cpp_braced_warn(_, init(_)) :- !.   % `return {{1}};' is the lowering's `too many braces' alone, and an argument's its list's (1.6.196)
 cpp_braced_warn(K, X) :- ( nb_current('$cpp_making', Ms), Ms \== [] -> true ; cpp_warn(braced_scalar(K, X)) ).
 cpp_warn(W) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L), L > 0 -> ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), ( cpp_warn_fn(P) -> W1 = inst(P, W) ; W1 = W ), nb_setval('$cpp_warns', [w(W1, none, L)|Ws]) ; true ).
+cpp_warn_nth(W0) :- W0 =.. As0, ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), append(As0, [_], As1), W1 =.. As1, ( cpp_warn_fn(P) -> X = inst(P, W1) ; X = W1 ), findall(x, member(w(X, none, L), Ws), Xs), length(Xs, N0), N is N0 + 1,
+    append(As0, [N], As), W =.. As, cpp_warn(W).   % the N-th of its form at its line, which the file's tokens confirm (dr_token_line/4)
 %% ... the template's instance or the template's own text whose body is walked (1.6.196): its word stands among its own (ir_tdef_cpp/3)
 cpp_warn_fn(P) :- ( nb_current('$cpp_tdef_now', P0), P0 \== none -> P = P0 ; nb_current('$cpp_making', Ms), is_list(Ms), member(P, Ms), atom(P), catch('$cpp_inst_at'(P, _, _), _, fail) ), !.
 %% A DESIGNATED TEMPORARY OF AN AGGREGATE CLASS, `T{.a = 1}' (0.112): built member by member over its zero bytes
