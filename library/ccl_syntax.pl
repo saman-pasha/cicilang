@@ -1149,6 +1149,27 @@ ccl_fold_folds(B) :- \+ catch(ck_runtime_term(B, []), _, fail).
 %% it (ir_item/1) as ir_say/2's
 ccl_say_note(L, W, K, Ns) :- ccl_here(F, _), ccl_gnu_note(w(F, L, W, K, Ns)).
 ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = w(_, _, _, _, _-_), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196)
+%% AN ALIGNMENT OF AN ENUMERATOR'S VALUE THAT IS NO POWER OF 2, AND ONE BELOW THE TYPE'S OWN (1.6.196; C17 6.7.5/4, [dcl.align]/5, clang's
+%% AddAlignedAttr and CheckAlignasUnderalignment): the read has the enumerators of the library's headers, which a build that the store
+%% serves has not, so its word is the unit's own note -- the scan of the file's tokens says the rest, and a word of both once
+%% (dr_align_said/2) --: `_Alignas(PTHREAD_MUTEX_ERRORCHECK_NP + 1) int b;' said it in the first build and built in the second. And the
+%% greatest alignment that a declaration asks, an `_Alignas' or an `alignas' among them, is not less than its type's: `_Alignas(1) int a;' is
+%% `requested alignment is less than minimum alignment of 4 for type 'int'', and it was taken with no word
+ccl_alignas_note(E, AL) :- ( nb_current('$ccl_alignas', As) -> true ; As = [] ), nb_setval('$ccl_alignas', [a(E, AL)|As]), ccl_align_enum_note(alignas, E, AL).
+ccl_align_enum_note(K, E, L) :- ccl_lang(c), \+ E = int(_), once(( ck_sub_term(X, E), compound(X), X = id(N), atom(N), catch(ccl_enum_value(N, _), _, fail) )),
+    catch(ccl_const_eval(E, V), _, fail), integer(V), dr_align_value(K, V, M), !, ccl_say_note(L, M, error, none-none).
+ccl_align_enum_note(_, _, _).
+ccl_underaligned(T) :- nb_current('$ccl_alignas', As), As = [_|_], ccl_base_quals(T, Q), memberchk(aligned(_), Q), findall(E, member(aligned(E), Q), Es), once(( member(E1, Es), memberchk(a(E1, AL), As) )),
+    findall(V, ( member(E, Es), catch(ccl_const_eval(E, V), _, fail), integer(V) ), Vs), length(Es, N), length(Vs, N), \+ ( member(V, Vs), V /\ (V - 1) =\= 0 ), max_list(Vs, A), A > 0,
+    ccl_unaligned(T, T1), catch(ccl_size_align(T1, _, A1), _, fail), integer(A1), A1 > A, catch(ir_type_aka(T1, S), _, fail), atom(S), !,
+    atomic_list_concat(['requested alignment is less than minimum alignment of ', A1, ' for type \'', S, '\''], M), ccl_say_note(AL, M, error, none-none).
+ccl_underaligned(_).
+ccl_base_quals(base(Q, _), Q) :- !.
+ccl_base_quals(ptr(_, T), Q) :- !, ccl_base_quals(T, Q).
+ccl_base_quals(arr(_, T), Q) :- ccl_base_quals(T, Q).
+ccl_unaligned(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), \+ X = aligned(_) ), Q1).
+ccl_unaligned(ptr(Q, T), ptr(Q, T1)) :- !, ccl_unaligned(T, T1).
+ccl_unaligned(arr(N, T), arr(N, T1)) :- ccl_unaligned(T, T1).
 %% A COMMA IN A CONSTANT THAT THE READ FOLDS (1.6.184; clang's DiagnoseCommaOperator, `left operand of comma operator has no effect'
 %% [-Wunused-value]), in C and in C++: an array's bound in every declarator and type's name, a bit-field's width, a case's value,
 %% an alignment's argument, an enumerator's value, a static assertion's condition and a file's object's initializer -- the read
@@ -2275,7 +2296,7 @@ ccl_externals(Env, Items, S0, S) :-
     (   S0 = [tok(pp, T, _)|S1], ccl_line_marker(T) -> ccl_externals(Env, Items, S1, S)   % clang -E's `# 93 "file"', dropped
     ;   S0 = [tok(pragma, D, PgL)|S1], D = dst(_) -> ccl_pa_ended(D, PgL), nb_setval('$ccl_dst', D), ccl_externals(Env, Items, S1, S)   % the pragmas that the items after it take (1.6.196, ccl_dst_pass/3)
     ;   ccl_hoist_open(H0),
-        (   nb_setval('$ccl_vec', none), nb_setval('$ccl_as', []), nb_setval('$ccl_mode', none), ccl_layout_clear, nb_setval('$ccl_envlog', []), \+ \+ ( ccl_item_line_at(S0), phrase(ccl_external(Env, Env1, I), S0, S2), ccl_env_sync(Env, Env1), ccl_item_length(S0, S2, N), nb_setval('$ccl_item', item(I, N)), ccl_uses_keep )
+        (   nb_setval('$ccl_vec', none), nb_setval('$ccl_as', []), nb_setval('$ccl_mode', none), nb_setval('$ccl_alignas', []), ccl_layout_clear, nb_setval('$ccl_envlog', []), \+ \+ ( ccl_item_line_at(S0), phrase(ccl_external(Env, Env1, I), S0, S2), ccl_env_sync(Env, Env1), ccl_item_length(S0, S2, N), nb_setval('$ccl_item', item(I, N)), ccl_uses_keep )
         ->  nb_getval('$ccl_item', item(I0, N)), nb_setval('$ccl_item', none), ccl_hoist_close(H0, I0, I), ccl_skip(N, S0, S1),
             ccl_externals(genv, More, S1, S), ccl_splice(I, More, Items)
         ;   nb_setval('$ccl_hoist', H0), Items = [], S = S0 ) ).
@@ -2948,7 +2969,7 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% Scope is file or block: at file scope `name * x;' is a declaration, so an
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
 ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
-    { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs),   % a cleanup's and a constructor's notes start empty (1.6.8)
+    { ccl_vec_open(Scope, VO), ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs00), { ccl_vec_specs(VO, Specs00, Specs) },   % a cleanup's and a constructor's notes start empty (1.6.8)
     { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in
@@ -3046,9 +3067,9 @@ ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_BitInt'), ccl_p('('), ccl
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_peek(id, V), { ccl_gnu_word(V, K) }, !, ccl_id(_), ccl_gnu_spec(Env, Sc, K, St0, Q0, S0, St, Q, S).
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_lex_point(R0), ccl_struct_spec(Env, T), !, ccl_after_def(T, R0), ccl_specs(Env, Sc, St0, Q0, [T|S0], St, Q, S).   % a definition that no `;' ends (1.6.87, ccl_after_def/4)
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_lex_point(R0), ccl_enum_spec(T), !, ccl_after_def(T, R0), ccl_specs(Env, Sc, St0, Q0, [T|S0], St, Q, S).
-ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_Alignas'), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).   % `_Alignas(16) int x', `_Alignas(T)' ON AN OBJECT is KEPT as the qualifier aligned(E) (0.99; the layout, the alloca and the global read it), where it was dropped with the attributes
-ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_c23, ccl_id(alignas), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).
-ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_cpp, ccl_kw(alignas), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_line(AL), ccl_id('_Alignas'), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, { ccl_alignas_note(E, AL) }, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).   % `_Alignas(16) int x', `_Alignas(T)' ON AN OBJECT is KEPT as the qualifier aligned(E) (0.99; the layout, the alloca and the global read it), where it was dropped with the attributes
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_c23, ccl_line(AL), ccl_id(alignas), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, { ccl_alignas_note(E, AL) }, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_cpp, ccl_line(AL), ccl_kw(alignas), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, { ccl_alignas_note(E, AL) }, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).
 ccl_specs(Env, Sc, St0, Q0, [], St, Q, S) --> { ccl_specs_begun(Q0, St0), ccl_prog_text }, ccl_line(AL), ccl_peek_brackets, !, ccl_brackets_misplaced(AL), ccl_type_attrs(none), ccl_specs(Env, Sc, St0, Q0, [], St, Q, S).   % before one, after a qualifier or a storage word (1.6.196)
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> { S0 \== [] }, ccl_peek_brackets, !, ccl_type_attrs(spec), ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S).   % the brackets' after a type specifier (1.6.196)
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_gnu_attr, !, ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S).
@@ -3634,9 +3655,14 @@ ccl_paren_declarator_ahead(S, S) :- S = [tok(p, '(', _), tok(p, V, _)|_], member
 ccl_qname(Env, Mode, Q) --> ccl_p('::'), !, ccl_qseg(Env, Mode, S0), ccl_qrest(Env, Mode, [S0], global, Q).
 ccl_qname(Env, Mode, Q) --> ccl_qseg(Env, Mode, S0), ccl_qrest(Env, Mode, [S0], none, Q).
 ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_kw(template), !, ccl_id(N), ( ccl_targs(Env, As), !, { Seg = tmpl(N, As) } ; { Seg = N } ), ccl_qrest(Env, Mode, [Seg|Acc], Lead, Q).   % X<T>::template f<U>: a dependent template; `X<T>::template f' alone names the member template (C++20's common_reference hands `__xref<_Tp>::template __apply' as a template template argument)
-ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_qseg(Env, Mode, S), !, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
+ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_qseg(Env, Mode, S), !, { ccl_std_ns_level(Acc, S) }, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
 ccl_qrest(_, _, [S], none, S) --> !.
 ccl_qrest(_, _, [Last|Rev], Lead, scoped(Path, Last)) --> { reverse(Rev, P0), ( Lead == global -> Path = [global|P0] ; Path = P0 ) }.
+%% A NAMESPACE OF std THAT THE LEVEL HAS NOT (1.6.196; [ranges.syn], [numbers.syn], C++20's): libc++'s headers declare it under C++20 alone, so
+%% `std::ranges::sort(v)' at C++17 is clang++'s `no member named 'ranges' in namespace 'std''. A qualified name is its last here, and
+%% std::sort was taken for it -- with no word where its arguments fit
+ccl_std_ns_level([std], S) :- memberchk(S, [ranges, views, numbers]), \+ ccl_std_at_least(20), nb_getval('$ccl_file', F), ccl_prog_file(F), !, ccl_refuse(['no member named \'', S, '\' in namespace \'std\'']).
+ccl_std_ns_level(_, _).
 ccl_qseg(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')').   % decltype(e)::value
 ccl_qseg(_, _, operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).                        % ::operator new(n), std::operator+(a, b)
 ccl_qseg(Env, Mode, S) --> ccl_id(N), ( ccl_targs_start(N, Mode), ccl_targs(Env, As), { S = tmpl(N, As) }, ! ; { S = N } ).
@@ -3927,14 +3953,38 @@ ccl_hidden_note(S, S) :- ( S = [tok(id, V, _), tok(p, '(', _), tok(str, [104, 10
 %% A VECTOR TYPE'S ATTRIBUTE (0.162): GCC's `vector_size(Bytes)' and clang's `ext_vector_type(N)', in either spelling, are read and
 %% KEPT for the declarator or the alias they stand on (ccl_vec_take/2), where every other attribute is dropped: the declared type
 %% becomes `base(Q, [vector(size | ext, E, Element)])' (the Vector types topic). The note is the item's (reset per item, ccl_externals/4).
-ccl_vec_note(S, S) :- ( S = [tok(id, W, _), tok(p, '(', _)|R], ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|_]), E \= str(_), E \= float(_) -> nb_setval('$ccl_vec', vec(K, E)) ; true ).   % a string or a floating number is no count: clang's `vector_size attribute requires an integer constant', said of the tokens (1.6.169; the lowering refused the type, `not lowered yet')
+ccl_vec_note(S, S) :- ( S = [tok(id, W, _), tok(p, '(', _)|R], ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|_]) -> ( ( E = str(_) ; E = float(_) ) -> ( K == ext -> ccl_refuse(['ext_vector_type attribute requires an integer constant']) ; true ) ; ccl_undecl_attr(E), nb_setval('$ccl_vec', vec(K, E)) ) ; true ).   % a string or a floating number is no count: clang's `vector_size attribute requires an integer constant', said of the tokens (1.6.169; the lowering refused the type, `not lowered yet')
 ccl_vec_word(vector_size, size).
 ccl_vec_word('__vector_size__', size).
 ccl_vec_word(ext_vector_type, ext).
 ccl_vec_word('__ext_vector_type__', ext).
 ccl_vec_take(T000, T) :- ccl_as_take(T000, T00), ccl_mode_take(T00, T0), ( nb_current('$ccl_vec', vec(K, E)) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, T0, T) ; T = T0 ).   % GCC's mode first, as GCC takes `mode(SI), vector_size(16)' (1.6.103)
-ccl_vec_type(K, E, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !.
+ccl_vec_type(K, E, T0, _) :- ccl_vec_fault(K, E, T0, W), !, ccl_refuse(W).
+ccl_vec_type(K, E, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !, nb_setval('$ccl_vecs', yes).
 ccl_vec_type(_, _, T, T).
+%% AMONG THE SPECIFIERS IT IS THE BASE TYPE'S (1.6.196; GCC's manual, Attribute Syntax: an attribute of the specifiers relates to the
+%% declaration, each declarator of it, and clang applies it to the type that they name): `int __attribute__((vector_size(16))) a, b, *p;'
+%% are two vectors and a pointer to one, and a type name has one too, `(int __attribute__((vector_size(16)))){1, 2, 3, 4}'. The note was
+%% the first declarator's, and none of a pointer's: b was an int, with no word, and p an int's pointer. The specifiers of a type name
+%% or of a parameter inside another declaration keep that one's note apart
+ccl_vec_open(Scope, V) :- ( nb_current('$ccl_vec', V0) -> true ; V0 = none ), ( memberchk(Scope, [typename, param]) -> V = held(V0), nb_setval('$ccl_vec', none) ; V = own ).
+ccl_vec_specs(VO, S0, S) :- ( nb_current('$ccl_vec', vec(K, E)), S0 \== [], S0 \= [auto|_], \+ ( S0 = [D], compound(D), arg(_, D, Ms), is_list(Ms) ) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, base([], S0), base(_, S)) ; S = S0 ), ( VO = held(V0) -> nb_setval('$ccl_vec', V0) ; true ).
+%% A VECTOR TYPE'S FAULTS, IN CLANG'S WORDS (1.6.196; Sema::BuildVectorType and BuildExtVectorType): an element that is no integer or
+%% floating type, a count that is no constant, that is negative, zero or past what a vector holds, and bytes that no whole number of
+%% elements fills. Each was a type that the reader took -- an int, with no word -- or the lowering's own words at its first use. A
+%% count or an element of a template's parameter is not asked until the instance
+ccl_vec_fault(K, _, T, ['invalid vector element type ''', A, '''']) :- catch(ccl_resolve_type(T, R), _, fail), ccl_vec_bad_elem(R, K), !, ir_type_aka(T, A).
+ccl_vec_fault(K, E, _, [N, ' attribute requires an integer constant']) :- \+ ( catch(ccl_const_eval(E, V), _, fail), integer(V) ), ccl_vec_no_constant(E), !, ( K == ext -> N = ext_vector_type ; N = vector_size ).
+ccl_vec_fault(K, E, T, [W]) :- catch(ccl_const_eval(E, V), _, fail), integer(V),
+    (   V < 0 -> W = 'vector must have non-negative size'
+    ;   ( K == ext -> V >= 1 << 32 ; V >= 1 << 50 ) -> W = 'vector size too large'
+    ;   V =:= 0 -> W = 'zero vector size'
+    ;   K == size, catch(ccl_resolve_type(T, R), _, fail), ccl_vec_scalar(R), catch(ccl_size_of(R, S), _, fail), integer(S), S > 0, V mod S =\= 0 -> W = 'vector size not an integral multiple of component size' ), !.
+ccl_vec_bad_elem(R, K) :- ( R = ptr(_, _) ; R = arr(_, _) ; R = fn(_, _, _) ; R = base(_, [S]), compound(S), ( functor(S, F, _), memberchk(F, [struct, union, vec]) ; K == size, functor(S, enum, _) )
+    ; R = base(_, Ss), is_list(Ss), ( memberchk(void, Ss) ; memberchk('_Complex', Ss) ; K == size, ( memberchk(bool, Ss) ; memberchk('_Bool', Ss) ) ) ), !.
+ccl_vec_scalar(base(_, Ss)) :- is_list(Ss), Ss \== [], \+ ( member(S, Ss), compound(S), S \= enum(_, _) ).
+%% an object's value, which no constant expression reads: a name that the program declares, not one of a template's
+ccl_vec_no_constant(id(N)) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), R = base(Q, _), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
 %% GCC'S `packed' AND `aligned' ATTRIBUTES (0.203; GCC's manual, Common Type and Variable Attributes, which clang reads) are
 %% NOTED as the attribute goes past, as `vector_size' is, and taken where they stand: on a struct or a union, before its name or
 %% after its closing brace, the layout markers `packed(1)' -- its members aligned at one, a bitfield at the next bit -- and
@@ -3952,7 +4002,7 @@ ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_struct__'-attr, gcc_struct-gcc, '__gcc_struct__'-gcc]), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_ms', K), ccl_layout_scan(R).   % (1.6.196, ccl_ms_record/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- memberchk(W, [address_space, '__address_space__']), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), catch(ccl_const_eval(E, N), _, fail), integer(N), !, ccl_as_note(N, L), ccl_layout_scan(R1).   % clang's address_space (1.6.196, ccl_as_take/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
-ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, ccl_undecl_attr(E), nb_setval('$ccl_galign', E), ( R = [tok(_, _, GL)|_] -> ccl_comma_at(GL, E, R) ; true ), ccl_layout_scan(R1).   % its commas (1.6.184)
+ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, ccl_undecl_attr(E), nb_setval('$ccl_galign', E), ( R = [tok(_, _, GL)|_] -> ccl_align_enum_note(gnu, E, GL), ccl_comma_at(GL, E, R) ; true ), ccl_layout_scan(R1).   % its commas (1.6.184)
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_aligned_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_galign', int(16)), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_abi_tag_word(W), phrase(ccl_abi_tags(Ts), R, [tok(p, ')', _)|R1]), !, ccl_abi_tag_note(Ts), ccl_layout_scan(R1).
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- ccl_cleanup_word(W), ccl_attr_args(R0, Ts, R), !, b_setval('$ccl_cleanup', cl(c(Ts, L))), ccl_layout_scan(R).   % GCC's cleanup (1.6.8, ccl_cleanup_take/1)
@@ -4885,7 +4935,7 @@ ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !,
 ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, []) --> [].
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
-ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_cond_expr(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_undecl_operand(Bits0) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
+ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_as_object(T0a, ML, field, N), ccl_underaligned(T0a), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_cond_expr(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_undecl_operand(Bits0) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_cond_expr(Bits).
 
 %% AN ATTRIBUTE AFTER `enum' AND ITS KEY IS THE ENUM'S (0.201; [dcl.enum]/1: enum-key attribute-specifier-seq(opt)
@@ -4936,7 +4986,7 @@ ccl_fix_enumerators_(Es, _, _, Es).
 %% `__copy_loop<_AlgPolicy>()(first, last, result)' so, and nothing was copied. `tempcallstmt.cpp'.
 ccl_init_declarators(Env, Base, Ds) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_declarators(Env, Base, Ds).   % (an #include stops a raw read, 0.310)
 ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, ccl_attrs, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).   % GCC's attributes before a declarator past the first, `int a, __attribute__((unused)) b;' (1.6.181)
-ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_in(N0, T0, Init00), { ccl_paren_auto(Init00, Init0, T1, T1n), ccl_braced_string(T1n, Init0, Init1), ccl_prior_bound(N0, T1n, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
+ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0), ccl_underaligned(T00) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_in(N0, T0, Init00), { ccl_paren_auto(Init00, Init0, T1, T1n), ccl_braced_string(T1n, Init0, Init1), ccl_prior_bound(N0, T1n, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
 %% A STRING LITERAL IN BRACES FOR AN ARRAY OF A CHARACTER TYPE IS THE LITERAL (1.6.39, reader 219; C17 6.7.9/14, [dcl.init.string]/1:
 %% "optionally enclosed in braces"): `static const char b[] = { "braced" };' was one item, a bound of 1, and `initializer-string
 %% for char array is too long', where clang reads the string; an array of pointers, `const char *a[] = { "x" }', keeps its items

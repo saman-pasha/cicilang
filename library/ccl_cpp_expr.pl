@@ -340,6 +340,7 @@ cpp_expr(Ctx, cond(C, A, B), E) :- cpp_expr(Ctx, C, C1), !, cpp_expr_cond(Ctx, C
 %% type 'int'' and `expression is not assignable'; the assignment and the step ran on a temporary, and the address was the
 %% safe part's `plain pointer not consumed'. A call whose result is a reference is a place, and a class's prvalue takes its
 %% own operators. C's are the check's and the lowering's (ccl_c_no_lvalue/1)
+cpp_expr(_, addr(X), _) :- cpp_swizzle_addr(X), fail.
 cpp_expr(Ctx, addr(X), _) :- \+ nb_current('$cpp_in_lib', yes), cpp_cxx_strict, cpp_prvalue_scalar_form(X), cpp_expr(Ctx, X, X1), cpp_prvalue_scalar_form(X1), catch(ccl_type_of(X1, T), _, fail), nonvar(T), T \== unknown, \+ cpp_class_of_type(T, _), !,   % ... A LITERAL'S, AN ARITHMETIC RESULT'S (1.6.76; [expr.unary.op]/3)
     ( catch(ir_type_text(T, A), _, fail) -> true ; A = '?' ), cpp_refuse_stmt(address_of_rvalue(A)).
 cpp_expr(Ctx, addr(X), E) :- X = call(_, _), !, cpp_expr(Ctx, X, X1),
@@ -352,7 +353,7 @@ cpp_expr(Ctx, addr(X), E) :- X = call(_, _), !, cpp_expr(Ctx, X, X1),
 cpp_expr(Ctx, addr(X), E) :- X = compound_lit(T, _), \+ nb_current('$cpp_in_lib', yes), catch(cpp_complit_addr_words(T, W), _, fail), !, cpp_expr(Ctx, X, X1), cpp_refuse_stmt(W), E = addr(X1).
 cpp_expr(Ctx, E, E1) :- E =.. [F|As], cpp_exprs(Ctx, As, Bs), E1 =.. [F|Bs].
 %% the helpers of the conditional and of && and || (1.6.196, above): a vector operand lane by lane, else as before
-cpp_expr_logic(Ctx, Op, A1, B, bin(BOp, bin('!=', A1, int(0)), bin('!=', B1, int(0)))) :- cpp_vector_operand(A1), !, cpp_expr(Ctx, B, B1), ( Op == '&&' -> BOp = '&' ; BOp = '|' ).
+cpp_expr_logic(Ctx, Op, A1, B, bin(Op, A1, B1)) :- nb_current('$ccl_vecs', yes), ( cpp_vector_operand(A1) -> true ; cpp_vector_operand(B) ), !, cpp_expr(Ctx, B, B1).   % ... the lowering's (ir_vec_logic/6), a scalar beside the vector in each lane
 cpp_expr_logic(Ctx, Op, A1, B, E) :- cpp_cond_branch(Ctx, B, B0, Tb), cpp_cond_flag(Tb, B0, B1), cpp_logic_bool(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).   % the right operand's temporaries flagged (cpp_cond_branch, 0.201)
 cpp_expr_cond(Ctx, C1, A, B, call(id('__builtin_ccl_select'), [C1, A1, B1])) :- cpp_vector_operand(C1), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).
 cpp_expr_cond(Ctx, C1, A, B, cond(C2, A1, B1)) :- cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A0, Ta0), cpp_cond_branch(Ctx, B, B0, Tb0), cpp_cond_classes_check(A0, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0c, Ta0c, B0c, Tb0c),
@@ -361,6 +362,9 @@ cpp_vector_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, nonva
 %% a scalar's prvalue as the program wrote it, its address no place: a number's or a character's literal, an arithmetic, a
 %% comparison's or a logical operator's result over scalars, a unary minus, plus, not or complement (1.6.76); `&5' and `&(x + 1)'
 %% were the safe part's `plain pointer not consumed'
+%% ... and the address of an ext vector's components, no place (1.6.196; clang's words, as C's lowering has them): it was the initializer's
+%% mismatch with a pointer to the swizzle's type
+cpp_swizzle_addr(X) :- nb_current('$ccl_vecs', yes), ( X = member(E, N) -> true ; X = arrow(E0, N), E = deref(E0) ), atom(N), ir_ext_swizzle(E, N, _, _), !, cpp_refuse_stmt(address_of_vector_element).
 cpp_prvalue_scalar_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V), !.
 cpp_prvalue_scalar_form(bin(Op, _, _)) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', '&&', '||']), !.
 cpp_prvalue_scalar_form(X) :- compound(X), functor(X, F, 1), memberchk(F, [neg, pos, not, bitnot]), !.
@@ -1024,14 +1028,16 @@ cpp_static_through_object(C, N, id(Name)) :- cpp_static_use(C, N, Name).
 %% `std::strong_ordering' for integers and pointers, `std::partial_ordering' for floating operands, each libc++'s own
 %% class -- one `signed char' holding -1, 0, 1, and -127 for unordered (`_NCmpResult::__unordered') -- built as the
 %% aggregate its private constructor would build, so `o < 0', `o == 0', `std::is_lt(o)' and `o == strong_ordering::
-%% greater' go to the hidden friends the header writes. A program that writes `<=>' without <compare> keeps the
-%% int of 0.42 (C++ calls it ill-formed; the int is what those programs printed).
+%% greater' go to the hidden friends the header writes. A program that writes `<=>' without <compare> is refused in
+%% clang++'s words since 1.6.196 ([expr.spaceship]/8), `cannot use builtin operator '<=>' because type
+%% 'std::strong_ordering' was not found; include <compare>'; it kept the int of 0.42.
 cpp_scalar_ordering(A, B, E) :-
     ( ( cpp_arg_type(A, AT), ccl_is_float(AT) ; cpp_arg_type(B, BT), ccl_is_float(BT) ) -> Kind = partial ; Kind = strong ),
     cpp_ordering_class(Kind, C), !,
     Sign = bin('-', bin('>', A, B), bin('<', A, B)),
     ( Kind == partial -> V = cond(bin('&&', bin('==', A, A), bin('==', B, B)), Sign, int(-127)) ; V = Sign ),
     cpp_ordering_value(C, V, E).
+cpp_scalar_ordering(A, B, _) :- nb_getval('$cpp_in_lib', no), !, ( ( cpp_arg_type(A, AT), ccl_is_float(AT) ; cpp_arg_type(B, BT), ccl_is_float(BT) ) -> Kind = partial ; Kind = strong ), cpp_refuse_stmt(no_ordering(use, Kind)).
 cpp_scalar_ordering(A, B, bin('-', bin('>', A, B), bin('<', A, B))).
 cpp_ordering_class(Kind, C) :- ( Kind == partial -> C = partial_ordering ; Kind == weak -> C = weak_ordering ; C = strong_ordering ),
     ( cpp_class_l(C, _) -> true ; cpp_hdr_item(C, _), cpp_hdr_join(C), cpp_class_l(C, _) ).
@@ -2266,8 +2272,11 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
         ( K = fntype(D) -> cpp_fntype_words(D, DW), W = fn_mismatch(passing, RS, Cat, AS, DW) ; K == nx -> W = nx_mismatch(passing, RS, Cat, AS) ; W = param_mismatch(RS, Cat, AS) )
     ;   RT = ptr(_, P0), A \= str(_), \+ cpp_void_null(A), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) )
     ->  ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
+    ;   nb_current('$ccl_vecs', yes), cpp_vec_misfit(RT, RA)   % ... A VECTOR (1.6.196; clang's IsVectorConversion): one of another size, a scalar for GCC's, and a vector for a scalar
+    ->  ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
     ;   cpp_enum_place(RT, EP), \+ cpp_enum_kept(A, RT, RA), cpp_enum_misfit(A, RA, EP, AT, AT1)   % ... AN INTEGER FOR AN ENUMERATION'S PARAMETER (1.6.106), cpp_enum_misfit/5's rule
     ->  ir_type_aka(PT, RS0), ir_type_aka(AT1, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), cpp_enum_words_value(A, A1), ( cpp_lvalue(A1) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS) ).
+cpp_vec_misfit(RT, RA) :- ( ccl_vector_type(RT) -> ( ccl_vector_type(RA) -> ccl_size_of(RT, N), ccl_size_of(RA, M), N =\= M ; ccl_vector_parts(RT, size, _, _) -> cpp_scalar_kind(RA) ; ir_vec_real(RA) -> fail ; cpp_scalar_kind(RA) ) ; ccl_vector_type(RA), cpp_scalar_kind(RT) ).
 %% ... a nested class of the class whose member the call stands in by its own name, as the program names it there: clang++'s
 %% `no viable conversion from 'N' to 'int *'' in O's member, where the spelling is `O::N'
 cpp_ctx_short(S0, S) :- nb_current('$cpp_class_ctx', C), atom(C), C \== none, catch(dr_class_spelled(C, CS), _, fail), atom_concat(CS, '::', Pre), atom_concat(Pre, S1, S0), S1 \== '', !, S = S1.

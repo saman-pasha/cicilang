@@ -64,3 +64,101 @@ anonname|r|anonname1.cpp
 anonname|r|anonname2.cpp|-lc++abi
 anonname|r|anonname3.cpp
 veccond|r|veccond1.cpp
+sysown|r|sysown1.c|-isystem sysg
+sysown|r|sysown2.c|-iframework fwg
+sysown|w|sysown3.c|--sysroot=rootg
+sysown|r|sysown4.cpp|-isystem sysg
+missinc|w|missinc1.c|-isystem sysg
+missinc|w|missinc2.cpp|-isystem sysg
+missinc|w|missinc3.c|-isystem sysg
+missinc|w|missinc4.c|-iframework fwg
+missinc|w|missinc5.c|-nobuiltininc
+missinc|w|missinc6.c
+missinc|w|missinc7.c
+missinc|w|missinc8.c
+missinc|w|missinc9.c
+libcfg|r|libcfg1.c|-isystem sysg
+libcfg|r|libcfg2.c|-isystem sysg
+libcfg|r|libcfg3.c|-isystem sysg
+libcfg|r|libcfg4.c|-isystem sysg
+libcfg|w|libcfg5.c|-isystem sysg
+libcfg|r|libcfg6.c|-isystem sysg -DLIB_SMALL=9
+libcfg|r|libcfg7.cpp|-isystem sysg
+incnext|r|incnext1.c|-isystem sysg/compat
+decnan|e|decnan1.c|-std=c23
+alignenum|k|alignenum1.c
+alignunder|w|alignunder1.c
+alignunder|w|alignunder2.cpp
+aligninst|f|aligninst1.cpp
+aligninst|f|aligninst2.cpp
+aligninst|f|aligninst3.cpp
+aligninst|f|aligninst4.cpp
+cmpnone|w|cmpnone1.cpp|-std=c++20
+cmpnone|w|cmpnone2.cpp|-std=c++20
+cmpnone|w|cmpnone3.cpp|-std=c++20
+cmpnone|w|cmpnone4.cpp|-std=c++20
+friendcmp|r|friendcmp1.cpp|-std=c++20
+ranges17|w|ranges17a.cpp|-std=c++17
+ranges17|w|ranges17b.cpp|-std=c++17
+vecwords|w|vecw01.c
+vecwords|w|vecw02.c
+vecwords|w|vecw03.c
+vecwords|w|vecw04.c
+vecwords|w|vecw05.c
+vecwords|w|vecw06.c
+vecwords|w|vecw07.c
+vecwords|w|vecw08.c
+vecwords|w|vecw09.c
+vecwords|w|vecw10.c
+vecwords|w|vecw11.c
+vecwords|w|vecw12.c
+vecwords|w|vecw13.c
+vecwords|w|vecw14.c
+vecwords|w|vecw15.c
+vecwords|w|vecw16.c
+vecwords|w|vecw17.c
+vecwords|w|vecw18.c
+vecwords|w|vecw19.c
+vecwords|w|vecw20.c
+vecwords|w|vecw21.c
+vecwords|w|vecw22.c
+vecwords|w|vecw23.c
+vecwords|w|vecw24.c
+vecwords|w|vecw25.c
+vecwords|w|vecw26.c
+vecwords|w|vecw27.c
+vecwords|w|vecw28.c
+vecwords|w|vecw29.c
+vecwords|w|vecwx01.cpp
+vecwords|w|vecwx02.cpp
+vecwords|w|vecwx03.cpp
+vecwords|w|vecwx04.cpp
+vecwords|w|vecwx05.cpp
+vecwords|w|vecwx06.cpp
+vecwords|w|vecwx07.cpp
+vecwords|w|vecwx08.cpp
+vecbad|w|vecbad01.c
+vecbad|w|vecbad02.c
+vecbad|w|vecbad03.c
+vecbad|w|vecbad04.c
+vecbad|w|vecbad05.c
+vecbad|w|vecbad06.c
+vecbad|w|vecbad07.c
+vecbad|w|vecbad08.c
+vecbad|w|vecbad09.c
+vecbad|w|vecbad10.c
+vecbad|w|vecbad11.c
+vecbad|w|vecbad12.c
+vecbad|w|vecbad13.c
+vecbad|w|vecbad14.c
+vecbad|w|vecbad20.cpp
+vecspec|r|vecspec1.c
+veclane|r|veclane1.c
+veclane|r|veclane2.cpp
+vecavx|l|vecavx1.c
+vecavx|l|vecavx1.c|-mavx
+vecwords|w|vecw30.c
+vecwords|w|vecw31.c
+vecwords|w|vecw32.c
+vecwords|w|vecwx09.cpp
+arm64e|f|arm64e1.cpp|--target=arm64e-apple-macos15

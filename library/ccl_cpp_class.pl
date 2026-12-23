@@ -218,6 +218,14 @@ cpp_friend_item(method(L, _, _, operator('=='), [P1, P2], V, default), All, func
     cpp_friend_param(P1, '$a', T1, A), cpp_friend_param(P2, '$b', T2, B),
     findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_type(MT, _), cpp_cmp_pieces(MT, member(id(A), N), member(id(B), N), Pcs), member(Pc, Pcs) ), Pieces),
     cpp_eq_conj(Pieces, Cond).
+%% ... AND A DEFAULTED FRIEND `operator<=>' (1.6.196; [class.compare.default]/1, /4): the members' first difference, as a defaulted member's
+%% answers, and with it the `==' that a class with no `==' of its own is given, a friend too. It was dropped, and `a < b' was
+%% `no_operator(==)'
+cpp_friend_item(method(L, _, Ret0, operator('<=>'), [P1, P2], V, default), All, F) :- !,
+    cpp_friend_param(P1, '$a', T1, A), cpp_friend_param(P2, '$b', T2, B), Ps = [param(T1, A), param(T2, B)],
+    findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_type(MT, _), cpp_cmp_pieces(MT, member(id(A), N), member(id(B), N), Pcs), member(Pc, Pcs) ), Pieces),
+    (   cpp_defaulted_ordering(L, Ret0, Pieces, Ret, RetC), cpp_ordering_body(L, Pieces, RetC, Body), F = function(L, none, Ret, operator('<=>'), Ps, V, Body)
+    ;   \+ ( ( member(X, All) ; member(friend(_, Fs), All), member(X, Fs) ), X = method(_, _, _, operator('=='), _, _, _) ), cpp_eq_conj(Pieces, Cond), F = function(L, none, base([], [bool]), operator('=='), Ps, V, block([return(L, Cond)])) ).
 cpp_friend_item(method(L, Qs, Ret, M, Ps, V, Body), _, function(L, Sto, Ret, M, Ps, V, Body)) :- Body \== none, Body \== default,   % a friend DECLARED only names a function defined elsewhere: nothing here
     ( memberchk(noexcept, Qs) -> Sto = nxif(bool(true), none) ; memberchk(noexcept(E), Qs) -> Sto = nxif(E, none) ; Sto = none ),   % ITS NOEXCEPT KEPT (0.199): `friend void swap(A &, A &) noexcept' was dropped, and `noexcept(swap(a, b))' answered false
     ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ).

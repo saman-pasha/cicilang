@@ -614,7 +614,7 @@ cpp_inst_fault_at(N, Args, E0, E) :- ( cpp_inst_fault_placed(E0) -> E = E0 ; cpp
     ( '$cpp_iname'(N, A, Inm), A == Args, \+ catch('$cpp_inst_fault_at'(Inm), _, fail) -> assertz('$cpp_inst_fault_at'(Inm)) ; true ).   % each instance on the way out is marked: its kept fault has its place
 cpp_inst_fault_at(_, _, E, E).
 cpp_inst_fault_placed(E) :- nb_current('$cpp_inst_fault_fixed', Fx), Fx == E, !.
-cpp_inst_fault_placed(error(not_lowered(neg_array(_)), where(_, line(L)))) :- integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1)
+cpp_inst_fault_placed(error(not_lowered(W), where(_, line(L)))) :- ( W = neg_array(_) ; W = align_fault(_) ; W = no_ordering(_, _) ), !, integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1), and an alignment's and a defaulted comparison's
 cpp_inst_fault_place(N, error(not_lowered(W), where(F, line(_))), error(not_lowered(W), where(F, line(ML)))) :- W = no_member_type(T, Nm), T = base(_, Sp), Sp \= [typedef(_)], atom(Nm), nb_getval('$cpp_in_lib', no),
     cpp_template_member_asks(N, Nm, ML).
 cpp_template_member_asks(N, Nm, ML) :- catch(cpp_template(N, _, Item), _, fail), Item =.. [_, L|_], integer(L), nb_current('$ccl_mlines', Ls),
@@ -669,7 +669,7 @@ cpp_incomplete_instance(_, Name) :- cpp_trace(incomplete(Name)).
 %% definition of a pointee, and this refused base_not_registered. The registration is deferred ('$cpp_deferred') and runs when the class
 %% is first looked up (cpp_class/2), by which time the base is registered. `std::list' (`__list_imp', `__list_node_base'). `stdlist.cpp'.
 cpp_instance_body(N, Name, FullArgs, Item1) :-
-    cpp_instance_bounds_check(Item1),
+    cpp_instance_bounds_check(Item1), cpp_instance_align_check(Item1),
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred(Name))
     ;   cpp_sig_waits(N, FullArgs) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred_sig(Name))
     ;   cpp_with_sigdecl(none, cpp_instance_body_(N, Name, FullArgs, Item1)) ).   % a registration of its own: the signatures being declared outside it are not its
@@ -680,6 +680,13 @@ cpp_instance_body(N, Name, FullArgs, Item1) :-
 cpp_instance_bounds_check(Item) :- nb_getval('$cpp_in_lib', no), cpp_instance_class(Item, L, _, _, Ms), is_list(Ms), member(member(T, Nm, _), Ms), atom(Nm), cpp_neg_bound_type(T), !,
     ( integer(L), nb_current('$ccl_mlines', Ls), findall(X, ( member(m(Nm, _, X), Ls), X >= L ), Xs), Xs \== [] -> min_list(Xs, ML) ; ML = L ), cpp_refuse(ML, neg_array(Nm)).
 cpp_instance_bounds_check(_).
+%% ... NOR AN ALIGNMENT THAT IS NO POWER OF 2 (1.6.196; [dcl.align]/2): `template <int N> struct T { alignas(N) int a; };' made over 5, a
+%% member's `aligned(N)' and the class's own `struct alignas(N) T'; it was taken with no word. A function template's local is the
+%% lowering's (ir_align_inst/1)
+cpp_instance_align_check(Item) :- nb_getval('$cpp_in_lib', no), cpp_instance_class(Item, L, _, _, Ms), is_list(Ms), member(M, Ms),
+    ( M = align_as(E) -> Nm = none ; M = member(T, Nm, _), ccl_base_quals(T, Q), member(aligned(E), Q) ), catch(ccl_const_eval(E, V), _, fail), integer(V), ( V < 0 ; V /\ (V - 1) =\= 0 ), !,
+    ( Nm \== none, integer(L), nb_current('$ccl_mlines', Ls), findall(X, ( member(m(Nm, _, X), Ls), X >= L ), Xs), Xs \== [] -> min_list(Xs, ML) ; ML = L ), cpp_refuse(ML, align_fault('requested alignment is not a power of 2')).
+cpp_instance_align_check(_).
 cpp_neg_bound_type(arr(B, E)) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; cpp_neg_bound_type(E) ).
 %% A SIGNATURE NAMES A CLASS AND DOES NOT COMPLETE IT (0.136; [temp.inst]/2: a class template specialization is instantiated
 %% where a complete type is needed, and a function's declaration needs none of its parameter and result types). The
