@@ -9,3 +9,8 @@ visib|r|sym3.cpp|-rdynamic -Wl,--no-as-needed -lc++abi
 visib|r|sym3.cpp|-rdynamic -Wl,--no-as-needed -lc++abi -fvisibility=hidden
 visib|w|symw3.c
 visib|w|symw4.c
+cconv|r|cconv1.c
+cconv|r|cconv1.c|-O2
+cconv|r|cconv2.cpp|-rdynamic -Wl,--no-as-needed -lc++abi
+cconv|r|cconv3.c
+cconv|r|cconv4.c

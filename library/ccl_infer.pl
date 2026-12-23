@@ -91,6 +91,7 @@ ccl_in_frames([F|Fs], N, T) :- ( memberchk(N-T0, F) -> T = T0 ; ccl_in_frames(Fs
 %% ccl_tables_changed/0 wherever a table is written
 ccl_typedef_of(N, T) :- atom(N), ccl_builtin_typedef(N, T0), !, T = T0.
 ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_tab_find('$ccl_typedefs', N, T)).
+ccl_builtin_typedef('__builtin_ms_va_list', ptr([], base([], [char]))).       % an ms_abi function's list (1.6.196)
 ccl_builtin_typedef('__int128_t', base([], ['__int128'])).                   % the compiler's own 128-bit typedefs, which clang predefines (0.117)
 ccl_builtin_typedef('__uint128_t', base([], [unsigned, '__int128'])).
 ccl_tag(Tag, Ms) :- ccl_cached_named('$ccl_tag:', Tag, Ms, ccl_tab_find('$ccl_tags', Tag, Ms)).
@@ -1780,11 +1781,20 @@ ccl_add_asm(N, S, arr(K, T0), arr(K, T)) :- !, ccl_add_asm(N, S, T0, T).
 ccl_add_asm(N, S, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_asm(N, S, R0, R).
 ccl_add_asm(_, _, T, T).
 %% GCC's weak, alias and section where the asm label stands (1.6.40, ccl_gattr_take/2), and read back by the lowering
+ccl_add_gattr(cc(K), T0, T) :- !, ( ccl_add_cc(K, T0, T1) -> T = T1 ; T = T0 ).   % a calling convention is the function type's (1.6.196)
 ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
 ccl_add_gattr(_, T, T).
+ccl_add_cc(K, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ( ccl_gattr_of(R0, cc(_)) -> R = R0 ; ccl_add_cc_q(R0, K, R) ).
+ccl_add_cc(K, ptr(Q, T0), ptr(Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, ref(Q, T0), ref(Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, rref(Q, T0), rref(Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, memptr(C, Q, T0), memptr(C, Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, arr(N, T0), arr(N, T)) :- ccl_add_cc(K, T0, T).
+ccl_add_cc_q(base(Q, B), K, base([gattr(cc(K))|Q], B)).
+ccl_add_cc_q(ptr(Q, T), K, ptr([gattr(cc(K))|Q], T)).
 %% AN OPERAND SPELLED AS CLANG'S WORDS PRINT IT (1.6.41; a typeof's and a decltype's in a void variable's words): a name, an integer
 %% literal, a call of a name over such operands; no other form
 ccl_spell_operand(id(N), N) :- atom(N), !.

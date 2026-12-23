@@ -360,7 +360,7 @@ ir_item_name(declare(_, base(_, [S])), declare(W)) :- !, ( S =.. [K, N|_] -> W =
 ir_item_name(I, W) :- ( compound(I) -> functor(I, F, A), W = F/A ; W = I ).
 
 %% ---- state -----------------------------------------------------------------------
-ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_unit_folds', []), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_sections', []), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
+ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_unit_folds', []), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_sections', []), nb_setval('$ir_cc', none), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
     ccl_ensure_globals, ( once(catch(os_env('CCL_IR_TRACE', Tr), _, fail)), Tr \== '' -> nb_setval('$ir_trace', yes) ; nb_setval('$ir_trace', no) ),
     nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []), nb_setval('$ir_reg', 0), nb_setval('$ir_anons', []), nb_setval('$ir_fn', file), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_ret', none), nb_setval('$ir_sret_into', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no), nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_loops', []), nb_setval('$ir_strings', []), nb_setval('$ir_structs', []),
     nb_setval('$ir_externs', []), nb_setval('$ir_implicit_lib', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
@@ -1899,6 +1899,7 @@ ir_nontrivial_class(C) :- atom(C), nb_current('$cpp_nontrivial', L), memberchk(C
 %% A RESULT HOLDING X87 CLASSES COMES BACK ON THE x87 STACK (SysV 3.2.3, 0.108): a struct of one long double in %st0, a
 %% complex long double in %st0 and %st1 -- as LLVM's x86_fp80 and { x86_fp80, x86_fp80 } returned directly; any other
 %% result with an X87 class is returned in memory, as an argument always is
+ir_ret_abi(T, Abi) :- nb_current('$ir_cc', win64), !, ir_win64_abi(ret, T, Abi).   % an ms_abi function's (1.6.196)
 ir_ret_abi(T, Abi) :- ccl_resolve_type(T, T1), T1 = base(_, [vec(_, VN, _)]), !, ir_type(T1, LL), ccl_size_align(T1, N, A), ir_arch(Arch), ir_vec_abi(Arch, return, T1, LL, VN, N, A, Abi).   % a vector's result (0.162): ir_vec_abi/8
 ir_ret_abi(T, Abi) :- ir_abi(T, A0),
     (   A0 = memory(_, _), ir_arch(sysv), ir_x87_ret(T, RLL) -> Abi = direct([piece(RLL, 0)])
@@ -1998,7 +1999,7 @@ ir_piece_lls([piece(P, _)|Ps], [P|Ls]) :- ir_piece_lls(Ps, Ls).
 ir_sret_attr(memory(LL, A), S) :- atomic_list_concat(['ptr sret(', LL, ') align ', A], S).
 ir_sret_attr(indirect(LL, A), S) :- atomic_list_concat(['ptr sret(', LL, ') align ', A], S).
 %% a parameter's type (an array decays) and its ABI
-ir_param_abi(T, PT, Abi) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> PT = ptr([], E) ; PT = T ), ir_abi(PT, Abi).
+ir_param_abi(T, PT, Abi) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> PT = ptr([], E) ; PT = T ), ( nb_current('$ir_cc', win64) -> ir_win64_abi(param, PT, Abi) ; ir_abi(PT, Abi) ).
 %% a parameter's LLVM types with their attributes (a define, a declare), and plain (a call's type list)
 ir_abi_lls(scalar, T, [LLA]) :- ir_scalar_abi_ll(T, LL), ir_ext(T, LL, E), ir_ext_param(E, LL, LLA).
 ir_abi_lls(direct(Pcs), _, LLs) :- ir_piece_lls(Pcs, LLs).
@@ -2011,6 +2012,7 @@ ir_abi_lls(indirect(_, _), _, [ptr]).
 %% bits") and clang's code does on x86-64; Linux's AAPCS64 leaves the bits above undefined, and clang marks nothing there. A
 %% `_BOOL' CROSSES AS `i1' (0.244), as clang passes it on every machine: a byte in memory and in every value here, its call's
 %% argument and result truncated to it, its parameter and the result of its call widened back (ir_scalar_abi_ll/2)
+ir_ext(_, LL, E) :- nb_current('$ir_cc', win64), !, ( LL == i1 -> E = zeroext ; E = none ).   % an ms_abi function's bool alone (1.6.196)
 ir_ext(T, LL, E) :- ir_ext_target, ir_int_ll(LL), atom_codes(LL, [_|Ds]), number_codes(N, Ds), N < 32, !, ( ir_signed(T) -> E = signext ; E = zeroext ).
 ir_ext(_, _, none).
 ir_ext_target :- ir_arch(sysv), !.
@@ -2027,7 +2029,8 @@ ir_from_abi(LL, LL, V, V) :- !.
 ir_from_abi(LL, AL, V, W) :- ir_fresh(W), ir_ins([W, ' = zext ', AL, ' ', V, ' to ', LL]).
 %% a function type's signature: the return LL (void, with an sret parameter
 %% first, when the struct is returned in memory) and the parameters' LLs
-ir_fn_sig(RT, Ps, Var, RetLL, RetAbi, ParamLLs) :-
+ir_fn_sig(RT, Ps, Var, RetLL, RetAbi, ParamLLs) :- ir_cc_in(RT, CC0), ir_fn_sig_(RT, Ps, Var, RetLL, RetAbi, ParamLLs), ir_cc_out(CC0).
+ir_fn_sig_(RT, Ps, Var, RetLL, RetAbi, ParamLLs) :-
     ir_ret_abi(RT, RetAbi),
     (   RetAbi = scalar -> ir_scalar_abi_ll(RT, RetLL), Lead = []
     ;   RetAbi = direct(Pcs) -> ir_pieces_type(Pcs, RetLL), Lead = []
@@ -2039,6 +2042,28 @@ ir_variadic(V) :- V == true, !.
 ir_variadic(V) :- nonvar(V), V = q(W, _), W == true.
 ir_params_lls([], _, []).
 ir_params_lls([param(T, _)|Ps], R0, LLs) :- ir_param_abi(T, PT, Abi, R0, R1), ir_abi_lls(Abi, PT, L1), ir_params_lls(Ps, R1, L2), append(L1, L2, LLs).
+%% A CALLING CONVENTION'S WORDS (1.6.196): the result type's gattr(cc(K)), LLVM's name of it before the result of a definition, a
+%% declaration and a call. `ms_abi' on x86-64 Linux is `win64cc' with the Windows ABI's classes, as clang's WinX86_64ABIInfo has
+%% them (ir_win64_abi/3): an aggregate of 1, 2, 4 or 8 bytes an integer of its size, any other a pointer to a copy, an __int128 so
+%% too and `<2 x i64>' as a result, no extension but a bool's; the others keep the machine's own classes. '$ir_cc' is the
+%% convention of the signature that is written or of the call whose arguments are evaluated
+ir_cc_of(RT, K) :- nonvar(RT), ccl_gattr_of(RT, cc(K)), !.
+ir_cc_ll(RT, W) :- ( ir_cc_of(RT, K), ir_cc_word(K, W0) -> atom_concat(W0, ' ', W) ; W = '' ).
+ir_cc_word(ms_abi, win64cc).
+ir_cc_word(regcall, x86_regcallcc) :- ir_arch(sysv).
+ir_cc_word(vectorcall, x86_vectorcallcc) :- ir_arch(sysv).
+ir_cc_word(preserve_most, preserve_mostcc).
+ir_cc_word(preserve_all, preserve_allcc).
+ir_cc_word(preserve_none, preserve_nonecc).
+ir_cc_word(swiftcall, swiftcc).
+ir_cc_word(swiftasynccall, swifttailcc).
+ir_cc_word(aarch64_vector_pcs, aarch64_vector_pcs) :- ir_arch(aapcs).
+ir_cc_in(RT, Old) :- ( nb_current('$ir_cc', Old) -> true ; Old = none ), ( ir_cc_of(RT, ms_abi), ir_arch(sysv) -> nb_setval('$ir_cc', win64) ; nb_setval('$ir_cc', none) ).
+ir_cc_out(Old) :- nb_setval('$ir_cc', Old).
+ir_win64_abi(How, T, Abi) :- ccl_resolve_type(T, T1),
+    (   ir_is_aggregate(T1) -> ir_type(T1, LL), ccl_size_align(T1, N, A), ( memberchk(N, [1, 2, 4, 8]) -> Bits is N * 8, atomic_list_concat([i, Bits], P), Abi = direct([piece(P, 0)]) ; Abi = indirect(LL, A) )
+    ;   ir_type(T1, SL), SL == i128 -> ( How == ret -> Abi = direct([piece('<2 x i64>', 0)]) ; Abi = indirect(i128, 16) )
+    ;   Abi = scalar ).
 %% THE REGISTER BUDGET (SysV 3.2.3, 0.117). A struct is passed in registers only when the registers still FREE hold every
 %% one of its eightbytes: "if there are no registers available for any eightbyte of an argument, the whole argument is
 %% passed on the stack", and the registers taken for it are given back. ir_abi/2 classifies a type alone, so the
@@ -2051,7 +2076,7 @@ ir_params_lls([param(T, _)|Ps], R0, LLs) :- ir_param_abi(T, PT, Abi, R0, R1), ir
 %% reads the area by the ABI's rule read the wrong place. AAPCS64's rule differs and is not modelled.
 ir_regs_start(RetAbi, regs(I, 8)) :- ( ( RetAbi = memory(_, _) ; RetAbi = indirect(_, _) ) -> I = 5 ; I = 6 ).
 ir_param_abi(T, PT, Abi, R0, R) :- ir_param_abi(T, PT, Abi0), ir_regs_take(R0, PT, Abi0, Abi, R).
-ir_regs_take(R0, PT, Abi0, Abi, R) :- ir_arch(sysv), !, ir_regs_take_(Abi0, PT, R0, Abi, R).
+ir_regs_take(R0, PT, Abi0, Abi, R) :- ir_arch(sysv), \+ nb_current('$ir_cc', win64), !, ir_regs_take_(Abi0, PT, R0, Abi, R).
 ir_regs_take(R, _, Abi, Abi, R).
 ir_regs_take_(direct(Pcs), PT, regs(I0, S0), Abi, regs(I, S)) :- !,
     ir_piece_classes(Pcs, 0, 0, NG, NS),
@@ -3657,6 +3682,9 @@ ir_expr_(sizeof(E), N, T, i64) :- !, ccl_size_type(T), ccl_type_of(E, ET),
     ;   E = id(X), atom(X), \+ ir_lookup(X, _), \+ ccl_enum_value(X, _) -> ir_undeclared(X)   % sizeof of a name that nothing declares, its words (1.6.27): it was `not lowered yet: sizeof(id(nowhere))'
     ;   ir_fail(sizeof(E)) ).
 
+ir_expr_(va_arg(AP, T0), V, T, LL) :- ir_ms_list(AP), !, ccl_resolve_type(T0, T), ir_type(T, LL), ir_lval(AP, P, _, _),   % an ms_abi function's list, a pointer into eight-byte slots (1.6.196)
+    ir_win64_abi(param, T, Abi), ir_fresh(C), ir_ins([C, ' = load ptr, ptr ', P]), ir_fresh(N), ir_ins([N, ' = getelementptr i8, ptr ', C, ', i64 8']), ir_ins(['store ptr ', N, ', ptr ', P]),
+    ( Abi = indirect(_, _) -> ir_fresh(A), ir_ins([A, ' = load ptr, ptr ', C]) ; A = C ), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', A]).
 ir_expr_(va_arg(AP, T0), V, T, LL) :- !, ccl_resolve_type(T0, T), ir_type(T, LL), ir_va_list_addr(AP, P),
     (   ir_arch(aapcs), \+ catch(pp_os(darwin), _, fail) -> ir_va_arg_aapcs(P, T, LL, V)   % Linux aarch64: every type expanded by AAPCS64's own rules (0.131)
     ;   ir_arch(aapcs), ir_is_aggregate(T) -> ir_va_arg_darwin(P, T, LL, V)                   % Apple's arm64: an aggregate expanded as clang expands it (0.160); a scalar, __int128 among them, is LLVM's own va_arg there, as clang has it
@@ -6084,7 +6112,7 @@ ir_widen128(V, T, LL, W) :- ( LL == i128 -> W = V ; ir_is_bool(T) -> ir_op1(zext
 %% THE ADDRESS OF A va_list (0.160), which `va_arg' and the intrinsics take: an array va_list (x86-64's, AAPCS64's on Linux) is its
 %% address as a value, and so is the pointer a parameter of that type decayed to; Apple's arm64 has a `char *', an object, whose
 %% address is its variable's place -- its value had been taken for the address, and `va_arg' read through the char pointer
-ir_va_list_addr(AP, P) :- ( ir_arch(aapcs), catch(pp_os(darwin), _, fail) -> ir_lval(AP, P, _, _) ; ir_expr(AP, P, _, _) ).
+ir_va_list_addr(AP, P) :- ( ir_ms_list(AP) -> ir_lval(AP, P, _, _) ; ir_arch(aapcs), catch(pp_os(darwin), _, fail) -> ir_lval(AP, P, _, _) ; ir_expr(AP, P, _, _) ).
 %% LLVM's `va_arg' IN A BLOCK OF ITS OWN WHERE THE LIST'S ADDRESS IS A VALUE (1.6.171). On x86-64 LLVM expands the instruction
 %% into three blocks (X86's EmitVAARGWithCustomInserter), and at -O0 its fast register allocator keeps no copy of an address
 %% that the SAME block computed: `static int sum(int n, va_list ap) { ... va_arg(ap, int) ... }' loaded the parameter's
@@ -6093,6 +6121,10 @@ ir_va_list_addr(AP, P) :- ( ir_arch(aapcs), catch(pp_os(darwin), _, fail) -> ir_
 %% where -O2 (another allocator) ran. An address that an earlier block computed is live across blocks, which that allocator
 %% does store, so the block ends before the instruction; an alloca's or a global's address is no register
 ir_va_arg_block(P) :- ( atom(P), sub_atom(P, 0, 2, _, '%t'), sub_atom(P, 2, _, 0, D), catch(atom_number(D, N), _, fail), integer(N) -> ir_label(L), ir_block(L) ; true ).
+ir_ms_list(AP) :- ir_arch(sysv), catch(ccl_type_of(AP, T0), _, fail), nonvar(T0), ccl_resolve_type(T0, ptr(_, base(_, [char]))), !.
+ir_va_intrinsic('__builtin_ms_va_start', 'llvm.va_start', 1).
+ir_va_intrinsic('__builtin_ms_va_end', 'llvm.va_end', 1).
+ir_va_intrinsic('__builtin_ms_va_copy', 'llvm.va_copy', 2).
 ir_va_intrinsic('__builtin_va_start', 'llvm.va_start', 1).
 ir_va_intrinsic('__builtin_va_end', 'llvm.va_end', 1).
 ir_va_intrinsic('__builtin_va_copy', 'llvm.va_copy', 2).
@@ -6311,7 +6343,8 @@ ir_bits_to(LL, IL, V, W) :- ir_fresh(W), ir_ins([W, ' = bitcast ', LL, ' ', V, '
 %% a call under the ABI: a struct returned in memory gets a temporary as its
 %% sret argument, one returned in pieces is stored to a temporary and loaded
 %% back as the struct; a struct argument is handed over the same way
-ir_call_(Callee, RT, Ps, Var, Args, V) :-
+ir_call_(Callee, RT, Ps, Var, Args, V) :- ir_cc_in(RT, CC0), ir_call_cc(Callee, RT, Ps, Var, Args, V), ir_cc_out(CC0).
+ir_call_cc(Callee, RT, Ps, Var, Args, V) :-
     ir_ret_abi(RT, RetAbi),
     nb_getval('$ir_sret_into', Into), nb_setval('$ir_sret_into', none),   % THE DESTINATION OF THIS CALL'S RESULT, if its consumer named one (ir_init, the return of a call): read first, so that no call in the arguments takes it
     (   ( RetAbi = memory(_, _) ; RetAbi = indirect(_, _) )
@@ -6319,7 +6352,7 @@ ir_call_(Callee, RT, Ps, Var, Args, V) :-
     ;   Lead = [], LeadLL = [], ( RetAbi = direct(Pcs) -> ir_pieces_type(Pcs, CL) ; ir_scalar_abi_ll(RT, CL) ) ),
     ir_regs_start(RetAbi, R0), ir_args_noted(Callee, Ps, ir_args_(Args, Ps, R0, Parts0, PLLs0)), append(Lead, Parts0, Parts), append(LeadLL, PLLs0, PLLs), ir_join(Parts, ', ', ArgTxt),
     ( RetAbi == scalar, CL \== void -> ir_ext(RT, CL, RE) ; RE = none ), ir_ext_ret(RE, CL, CLA),
-    ( ir_variadic(Var) -> ( PLLs == [] -> PL = '...' ; ir_join(PLLs, ', ', PL0), atom_concat(PL0, ', ...', PL) ), atomic_list_concat([CLA, ' (', PL, ')'], Sig) ; Sig = CLA ),
+    ( ir_variadic(Var) -> ( PLLs == [] -> PL = '...' ; ir_join(PLLs, ', ', PL0), atom_concat(PL0, ', ...', PL) ), atomic_list_concat([CLA, ' (', PL, ')'], Sig0) ; Sig0 = CLA ), ir_cc_ll(RT, CCW), ( CCW == '' -> Sig = Sig0 ; atom_concat(CCW, Sig0, Sig) ),
     (   CL == void
     ->  ir_emit_call(none, Sig, Callee, ArgTxt),
         ( RetAbi == scalar -> V = none ; Into \== none -> V = Sret ; ir_fresh(V), ir_ins([V, ' = load ', RLL, ', ptr ', Sret]) )
@@ -6445,7 +6478,7 @@ ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
 %% clang has it, and the backend passes what follows them as variadic -- on Apple's arm64 on the stack, where they had gone in
 %% registers, listed as fixed parameters, and printf read what the registers held
 ir_args_([A|As], [], R0, Parts, []) :-
-    ir_expr(A, V0, T0), ir_void_vararg(A, T0), ir_promote_arg(V0, T0, V, T), ir_abi(T, Abi0), ir_regs_take(R0, T, Abi0, Abi, R1),
+    ir_expr(A, V0, T0), ir_void_vararg(A, T0), ir_promote_arg(V0, T0, V, T), ( nb_current('$ir_cc', win64) -> ir_win64_abi(param, T, Abi0) ; ir_abi(T, Abi0) ), ir_regs_take(R0, T, Abi0, Abi, R1),
     ir_arg_parts(Abi, T, V, P1, _), ir_args_(As, [], R1, P2, _), append(P1, P2, Parts).
 %% ON AAPCS64 LINUX A `va_list' ARGUMENT IS A COPY OF THE CALLER'S LIST (1.6.171; the AAPCS64's `va_list' is a struct of 32
 %% bytes, passed by a pointer to a copy that the caller makes, clang's `ptr align 8 dead_on_return'): the callee's `va_arg' moves
@@ -8801,13 +8834,13 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     nb_getval('$ir_fn_line', FL), ir_dbg_begin(Name, FL, Ret, Params, DbgAtt), ir_xbegin(FL),
     nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_autodrops', []), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), nb_setval('$ir_labels', []), nb_setval('$ir_fwd', []), nb_setval('$ir_fwdk', []), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_reg', 0),
     nb_setval('$ir_tries', []), nb_setval('$ir_unreached', no), nb_setval('$ir_quiet', no), nb_setval('$ir_ldecl', []), nb_setval('$ir_lfmt', []), nb_setval('$ir_lcobj', []), nb_setval('$ir_personality', no), nb_setval('$ir_ehslots', none), nb_setval('$ir_unwinding', no), nb_setval('$ir_coro', none),
-    ir_ret_abi(Ret, RetAbi), nb_setval('$ir_ret_abi', RetAbi),
+    ir_cc_in(Ret, _), ir_ret_abi(Ret, RetAbi), nb_setval('$ir_ret_abi', RetAbi),
     ccl_scope_push, ir_addr_labels(Body), findall(N-GL, ( ck_sub_term(X, Body), nonvar(X), X = goto(GL, N) ), Gs), nb_setval('$ir_gotos', Gs), ir_gr_labels(Body, Gs),   % the gotos, for a label in code that no path reaches (ir_reached_label/1)
     ir_regs_start(RetAbi, R0), ir_params(Params, 0, R0, Sigs0, Stores),
     (   RetAbi = scalar -> ir_scalar_abi_ll(Ret, RL), ir_ext(Ret, RL, RE), Sigs = Sigs0
     ;   RetAbi = direct(Pcs) -> ir_pieces_type(Pcs, RL), RE = none, Sigs = Sigs0
     ;   ir_sret_attr(RetAbi, SA), atom_concat(SA, ' %agg.result', S0), RL = void, RE = none, Sigs = [S0|Sigs0] ),
-    ir_join(Sigs, ', ', SigTxt),
+    ir_cc_out(none), ir_cc_ll(Ret, CCW), ir_join(Sigs, ', ', SigTxt),
     ( ir_variadic(Var) -> ( Sigs == [] -> Sig = '...' ; atom_concat(SigTxt, ', ...', Sig) ) ; Sig = SigTxt ),
     findall(PN-K, ( nth1(K, Params, P), ( P = param(_, PN) ; P = param(_, PN, _) ), atom(PN), PN \== anon ), PArgs), nb_setval('$ir_dbg_args', PArgs),   % -g: the parameters' numbers, and no location in the prologue (0.130)
     ( ir_gattr_any(Name, Ret, naked(NkL)) -> Naked = yes, ir_naked_body(Body, Params, NkL), findall(St, ( member(St, Stores), St = local(_, _, _) ), Stores1) ; Naked = no, Stores1 = Stores ), ir_section_note(Name, Ret, fn), ir_sym_faults(Name, Ret, Sto),   % GCC's naked (1.6.196): no slot of a parameter, no prologue
@@ -8828,7 +8861,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ir_fn_sym(Name, Sym),
     ( RL == void, Sigs == Sigs0, Sigs0 = [S1|_], ir_this_ret(Sym), atomic_list_concat(Ws1, ' ', S1), last(Ws1, TA) -> maplist(ir_ret_this(TA), B, B1), RetA = ptr([], base([], [void])), RLA = ptr   % Apple arm64's C1, C2, D1 and D2 return `this' (1.6.177, ir_this_ret/1)
     ; B1 = B, RetA = Ret, ir_ext_ret(RE, RL, RLA) ),
-    ir_ita_alias(Name, Sto, RetA, Params, Var, Sym), atomic_list_concat([Link, Vis, RLA, ' @', Sym, '(', Sig, ')', NkA, Coro, Sec, Pers, DbgAtt, ' {'], Head), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_xcols', off),
+    ir_ita_alias(Name, Sto, RetA, Params, Var, Sym), atomic_list_concat([Link, Vis, CCW, RLA, ' @', Sym, '(', Sig, ')', NkA, Coro, Sec, Pers, DbgAtt, ' {'], Head), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_xcols', off),
     append([Head, 'entry:'|As], B1, Lines0), append(Lines0, ['}', ''], Lines),
     ir_join(Lines, '\n', Text).
 %% THE BASE OBJECT'S CONSTRUCTOR AND DESTRUCTOR OF A CLASS WITH NO VIRTUAL BASE (1.6.147): `C2' and `D2' are aliases of the
@@ -9617,8 +9650,8 @@ ir_declares([N-_|Es], Ds, Decls) :- memberchk(N, Ds), !, ir_declares(Es, Ds, Dec
 ir_declares([N-T|Es], Ds, [D|Decls]) :-
     ccl_resolve_type(T, T1),
     (   T1 = fn(RT, Ps, Var) -> ir_fn_sig(RT, Ps, Var, RL, RA, PLs), ir_join(PLs, ', ', PL), ( ir_returns_twice(N) -> Attr = ' returns_twice' ; Attr = '' ),
-            ( RA == scalar -> ir_ext(RT, RL, RE) ; RE = none ), ir_ext_ret(RE, RL, RLA),
-            ( ( ccl_gattr_of(T1, weak) ; ccl_gattr_of(T1, weakref(_)) ) -> Dk = 'declare extern_weak ' ; Dk = 'declare ' ), ir_vis_word(decl, N, T1, Dk, Vis), atomic_list_concat([Dk, Vis, RLA, ' @', N, '(', PL, ')', Attr], D)   % GCC's weak (1.6.40)
+            ir_cc_in(RT, CC0), ( RA == scalar -> ir_ext(RT, RL, RE) ; RE = none ), ir_cc_out(CC0), ir_ext_ret(RE, RL, RLA), ir_cc_ll(RT, CCW),
+            ( ( ccl_gattr_of(T1, weak) ; ccl_gattr_of(T1, weakref(_)) ) -> Dk = 'declare extern_weak ' ; Dk = 'declare ' ), ir_vis_word(decl, N, T1, Dk, Vis), atomic_list_concat([Dk, Vis, CCW, RLA, ' @', N, '(', PL, ')', Attr], D)   % GCC's weak (1.6.40)
     ;   ir_type(T, LL), ( ( ccl_gattr_of(T1, weak) ; ccl_gattr_of(T1, weakref(_)) ) -> Ek = ' = extern_weak ' ; Ek = ' = external ' ), ir_vis_word(decl, N, T1, Ek, Vis), ( ir_tls(T1) -> ir_tls_word(N, T1, Tls) ; Tls = '' ), atomic_list_concat(['@', N, Ek, Vis, Tls, 'global ', LL], D) ),
     ir_declares(Es, Ds, Decls).
 %% A VOID VARIABLE OF A `typeof' TYPE NAMES THE TYPE AS WRITTEN (1.6.41), as clang's words do: `'typeof (f())' (aka 'void')',
