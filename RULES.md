@@ -3948,7 +3948,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   where it was an `int` on every machine until 1.6.181, and C's `L'a'` and `L"x"`'s elements are of that type too, `ccl_type_of/2`
   and `ir_expr_/4` by `ir_wchar_words/1`, where they were `wchar_t` of no integer that `_Generic` took; fixtures
   `test/c/run/widechars.c` and `widechars2.c`, a file that declares no `wchar_t`, the compile gate's and the cross gate's),
-  `max_align_t`, `NULL` as `((void *)0)` in both languages (C++'s `NULL` reads as C's cast), `offsetof` over `__builtin_offsetof`;
+  `max_align_t`, clang's struct of a `long long` and a `long double`, 32 bytes, and a `long double` on Apple alone
+  (1.6.196: it was one on every machine, 16 bytes, its symbol `e` for `11max_align_t`, and an overload over both an
+  `invalid redefinition`; `maxalign1.c`, `maxalign2.cpp`), `NULL` as `((void *)0)` in both languages (C++'s `NULL` reads
+  as C's cast), `offsetof` over `__builtin_offsetof`;
   at C23 `nullptr_t` and `unreachable()`. It CLEARS A REQUEST of one piece, glibc's `#define __need_size_t` before `#include
   <stddef.h>` and the others clang's header names, on every inclusion, as clang's header clears it (0.179): left defined, it made
   every later inclusion one more request, which libc++ 18's `<stddef.h>` answers by `#include_next` alone -- so at C++23, whose
@@ -4215,7 +4218,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   element, through a function to its result). The label names its OWNER: a type taken from the declaration (`auto g =
   strtol(s, 0, 10);`, `__typeof__ (strtol) h;`) carries the qualifier and is no label of the new name (`ccl_asm_of/3`
   matches the name). A name's label comes from ANY of its declarations at file scope, a prototype's being its
-  definition's (`ccl_asm_label/2` over the file scope, kept per name in `'$ccl_asm:'`, a named cache with misses), and
+  definition's (`ccl_asm_label/2` over the file scope, kept per name in `'$ccl_asm:'`, a named cache with misses; of a
+  function that returns a reference too, whose label was lost, `asmref1.cpp`, 1.6.196), and
   the lowering spells it wherever it spells the name (`ir_gname/3`, `ir_fn_sym/2`: a definition, a declare line, a call,
   an address in a constant). It was dropped: glibc's C23 and GNU redirects were not taken -- `strtol` is
   `__isoc23_strtol` at C23 and in C++ (`_GNU_SOURCE`), which reads a `0b` prefix -- and a program's own label did not
@@ -6671,7 +6675,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - Attributes are read anywhere and dropped (`ccl_attrs`, `ccl_gnu_attr`, `ccl_skip_attr`), except GCC's `packed` and
   `aligned` (0.203, the C reader's Declarators topic) and four:
   - `alignas` on an object: the qualifier `aligned(E)` (C++'s, C23's `alignas`, C11's `_Alignas`); before a file-scope
-    declaration or a member it is the specifiers', never an attribute to drop (0.194; `ccl_not_alignas//0` in the two
+    declaration or a member it is the specifiers', never an attribute to drop (0.194, `_Alignas` in C++ 1.6.196, which
+    clang++ takes; `ccl_not_alignas//0` in the two
     rules that drop a leading attribute): `alignas(8) char c;` was a member of alignment 1 and `alignas(32) char g[3];` a
     global of alignment 1 -- libc++'s `std::array<T, 0>`, libc++ 21's `make_shared` block, `no_destroy` and
     `small_buffer`, atomic_ref's aligner among them;
@@ -7913,6 +7918,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   road; a member the class declares itself with the same parameter types hides the base's ([namespace.udecl]/15,
   `cpp_fwd_hidden`). `p->A::operator()(x)` reads an operator after the qualifier (`cpp_qual_name`), and a later EMPTY
   base has no sub-object and no hop (`cpp_base_hops`). `usingbase.cpp`, `overloaded.cpp`. (0.121)
+- TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local]; the reader's `ccl_class_twin/6`): a local
+  class is keyed by its line, its function and its text (`cpp_local_key/2`), and `{ struct S { ... }; ... } { struct S {
+  ... }; ... }` of one text on one line, a macro's two uses, was one class: one static local, one type. The second on a
+  line holds an empty typedef of its rank, so its text is its own. `twolocal1.cpp`. (1.6.196)
+- A LAMBDA'S AND AN `auto` FUNCTION'S FIRST RETURN IS TYPED WITH THE BLOCK'S OWN TYPES DECLARED (1.6.196;
+  `cpp_first_return_plain/3`): a plain struct, a union and an enumeration of the block, and a class of its object's
+  declaration, under the names that `cpp_stmts/3` gives them: `[](int t) { struct Q { int t; }; Q q{t}; return q.t;
+  }(1)` was `not lowered yet: lambda_result_type`. `closure4.cpp`, `closure5.cpp`. (1.6.196)
 - A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int v) { ... } } o;` (1.6.22), is the
   class and then the declaration of its objects by its name, each object's type too, by its elaborated name since 1.6.71
   (`cpp_subst_term/4` in `cpp_stmts/3`, `cpp_sco_tag/3`), as an unnamed one was: `o.m(1)` was `not lowered yet:
@@ -8726,13 +8739,26 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   destructor no implicit move is declared, and the rvalue takes the copy -- it took the move whatever the class
   declared. `implicitcopymove.cpp`, `stdregex.cpp`. (0.82, 0.84, 0.93, 0.201)
 - The implicit memberwise assignment ([class.copy.assign]; `cpp_implicit_assign`, `'$cpp_implicit_assign'`) serves a
-  class with a destructor, or with a table pointer or a virtual base (`cpp_dynamic_class/1`, 0.135), and no written
+  class with a destructor, or with a table pointer or a virtual base (`cpp_dynamic_class/1`, 0.135), or a base or a
+  member -- an array's element too -- whose own class writes its assignment (`cpp_assigns_parts/1`, 1.6.196), and no
+  written
   `operator=`: the BASE SUB-OBJECTS first, each through its own assignment (`cpp_assign_base_slot/3`, 0.135), then each
-  member through its own, a string through basic_string's, an array as bytes, the move form moving each; the table pointer
-  is never copied. It is made once per class and kind, never for a class holding owners. Why (0.135): the bases were left
+  member through its own, a string through basic_string's, an array ELEMENT BY ELEMENT (`cpp_memberwise_assign/5`,
+  [class.copy.assign]/12.2; 1.6.196), one of trivial elements as bytes, the move form moving each; the table pointer
+  is never copied. Until 1.6.196 `struct P { M arr[2]; } p, q; p = q;` copied the array's bytes and M's `operator=`
+  never ran, with no word, and with a destructor in P it was `array type 'M[2]' is not assignable`, `struct {
+  std::string a[2]; }` among them. Its symbol is clang++'s, `_ZN1IaSERKS_` and `_ZN1IaSEOS_`, `linkonce_odr`
+  (`cpp_ita_assign_ps/3`), and the safe part takes its body as the compiler's and its call as an assignment
+  (`ck_implicit_assign_fn/1`): a pointer that the member holds was an owner's copy with no move. `assign1.cpp` to
+  `assign9.cpp` in `test/c/group196/G`. It is made once per class and kind, never for a class holding owners. Why
+  (0.135): the bases were left
   out, so `a = b` of `struct SD : SB { std::string t; }` copied `t` and never the base's string; and a class with a table
   assigned as its bytes, so `B &r = d; r = b;` gave d B's table and `r.f()` called B::f, defects since 0.84 and 0.34.
-  `assignbase.cpp`. (0.84, 0.135)
+  `assignbase.cpp`. (0.84, 0.135, 1.6.196)
+- A CHARACTER ARRAY MEMBER TAKES A STRING LITERAL, bare or in braces ([dcl.init.string]; 1.6.196; the first clause of
+  `cpp_member_from/6`): the array of the literal, zeros past it, copied into the member -- an aggregate's item, a
+  mem-initializer `s("xyz")` and a default member initializer `char s[6] = "ab";` were `not lowered yet:
+  lvalue(str(...))`. `strmem1.cpp` and `strmem2.cpp` in `test/c/group196/G`.
 - The implicit copy and move assignment exist unless a COPY or MOVE `operator=` is written ([class.copy.assign]/1;
   `cpp_written_copy_assign/1`): an `operator=` from another type does not suppress them. A value of the class itself
   assigned (`cpp_assign_from_own/3`, through a `move`) takes that road first, the exact match: memberwise for a class
@@ -13521,7 +13547,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `packed`, an array of such a class being packed (`packnonpod.cpp`). Each was dropped (the C reader's Declarators
   topic). (0.203)
 - The LLVM shape follows the layout (`ir_struct_shape/3`): one element per plain member, one `[K x i8]` per bitfield
-  run (split where no byte is shared), and padding where C's offset passes LLVM's and up to `ccl_tag_size`. The map
+  run (split where no byte is shared), and padding where C's offset passes LLVM's and up to `ccl_tag_size` -- BEFORE A
+  BITFIELD RUN TOO (1.6.196; SysV 3.1.2, AAPCS64 10.1.8): the run's bytes stood at the running position, where LLVM lays
+  an `[K x i8]`, so `struct { char c; int a : 30; }` had a at byte 1 where the ABI has it at 4, `struct { int a : 20;
+  int b : 20; }` b at 3, and what follows an `int : 0` with them; a unit of cicilang's alone never told, clang's code
+  read other bytes (`bits1.c` in `test/c/group196/G`). The map
   `m(Name, Index, T, none | bf(RunLL, BitOff, Width, Signed))` goes to `'$ir_maps'`. A struct is named once
   (`%struct.Tag`, `'$ir_structs'`); an anonymous one is keyed by its members (`'$ir_anons'`). (M2b, 0.89)
 - A STRUCT THAT A DECLARATION ALONE NAMES IS DEFINED (0.250): `ir_assemble/1` spells the module's declarations
@@ -13545,7 +13575,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   unaligned read). A union's LLVM type has the size `ccl_size_align/3` gives it, an `alignas` or `aligned` union's too
   (it was the members' alone); an object's `aligned(E)`, a pointer object's own and an array's element's are the `align`
   of its alloca and its global (`ir_aligned_q/2`: `_Alignas(16) char g[24]` had none). On SysV an unaligned field's
-  eightbytes are MEMORY, as clang classifies them (`ir_leaves/3`): a struct with one crosses a call in memory. A
+  eightbytes are MEMORY, as clang classifies them (`ir_xfields/9`): a struct with one crosses a call in memory. A
   member's initializer is stored through its slot's type (`ir_init_slot/5`). Lowering 116. `packed.c`, `packattr.c`,
   `packunion.c`, `aligntd.c`. (0.203)
 - A GLOBAL ARRAY'S ALIGNMENT IS CLANG'S (1.6.119; `ir_galign/2`): the IR writes it, on x86-64 at least 16 for an array
@@ -13647,11 +13677,40 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 - A struct by value crosses a call as the platform ABI says (`ir_abi/2`, cached in `'$ir_abicache'`): `scalar`,
   `direct([piece(LL, Off)...])`, `memory(LL, Align)` (SysV byval and sret) or `indirect(LL, Align)` (AAPCS64's copy).
-  SysV: over 16 bytes in memory, else each eightbyte `iN` when an integer or pointer lies in it, else `double`, `float`
-  or `<2 x float>`. AAPCS64: an HFA `[k x float|double|fp128]` (k up to 4) FIRST, whatever its size (three doubles go
+  AAPCS64: an HFA `[k x half|float|double|fp128]` (k up to 4) FIRST, whatever its size (three doubles go
   in v0-v2, never by reference: the order was the other way round and `d24` crashed), else over 16 bytes indirect,
   else `i64`, `i128` for a 16-aligned value (an even register pair), or `[2 x i64]` (`ir_abi_/6`). Proven against
   aarch64-linux-gnu-gcc under qemu both ways by the cross gate (0.131). (M3, 0.131)
+- AN UNNAMED BIT-FIELD TAKES NO PART IN AN INITIALIZATION, A COPY OR A BINDING (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8,
+  [dcl.struct.bind]/5; `ccl_init_at/3`, `ccl_init_left/3`, asked by `ir_init_items/4`, `ir_gelide/4`, `ir_gvalues/4`,
+  `ir_ginit_rec/4`, `ccl_init_place/5`, `ck_slot/6`, `cpp_agg_inits/6`, `cpp_agg_values/3`): `struct { int a; int : 4;
+  int b; } z = { k, k + 1 };` in a function gave the second item to the bit-field and b was 0, with no word, and `int :
+  0` was `no member named 'anon'`, which the copy of any C++ class with a constructor and an unnamed bit-field was too.
+  AN ANONYMOUS STRUCT OF A C++ CLASS, whose members are the class's own, KEEPS ITS BOUNDS (`cpp_anon_bounds/2`): a
+  zero-width bit-field of its alignment stands before it where its first member is less aligned than it or a bit-field,
+  and after it where its tail is padding or a bit-field -- `struct S { int a; struct { long x; char c; }; char d; };`
+  was 24 bytes with d at 17, where clang++'s has 32 and 24. Its own braces in a list, `S s = { 1, { 2, 3 }, 4 };`, are
+  refused still (Not done). `test/c/group196/G`'s `anbits1.cpp` to `anbits7.cpp`, `anstruct1.cpp`. (1.6.196)
+- **x86-64's CLASSES ARE THE psABI's, AS CLANG WRITES THEM** (1.6.196; SysV 3.2.3, clang's `X86_64ABIInfo::classify`;
+  `ir_xclass/4`, `ir_xclass_/4`, `ir_xelems/8`, `ir_xfields/9`, `ir_xmerge/3`, `ir_xpost/5`): each of the two eightbytes
+  has a class, merged member by member, and one that nothing lies in has NONE and takes no register -- alignment padding
+  (`struct { _Alignas(16) long a; }`), an unnamed bit-field, an empty class. The first form took each eightbyte's leaves
+  by themselves and gave an empty one an INTEGER register, so what followed was read from the wrong one: `f(x, 5)` over
+  the struct above, and `f(Em(), 1)` over an empty class -- std::allocator, a tag, a comparator --, linked with clang's
+  code. An `_Atomic` member and a struct with a flexible array are class MEMORY, as clang has them; a Mac keeps the
+  psABI's older rule of an X87UP after no X87 (a union of a long double and an int in `(i64, double)`), and a `<1 x
+  long>` is INTEGER there. THE PIECES' TYPES ARE CLANG'S TOO (`ir_xpieces/5`, `ir_xint/4`, `ir_xsse/4`, `ir_xleaf/3`,
+  `ir_xpad/3`, `ir_xvecty/3`): the member's own `ptr`, `i64` or narrower integer where nothing of the record follows it
+  in its eightbyte, `{ ptr, i64 }`, `{ i64, i32 }`, an `i128`, else an integer of what is left; a floating eightbyte its
+  floats or halves. A `byval` is aligned eight at least, and one of eight bytes or fewer that finds no integer register
+  is an integer (`ir_regs_take_/5`). ON AAPCS64 (`ir_hfa_of/3`, `ir_aapcs_align/3`, `ir_empty_rec/1`,
+  `ir_all_pointers/1`): a `_Float16` makes an HFA and an `_Atomic` member none; the alignment that makes an even pair is
+  the members', each with the one that its declaration raises, on Linux, and the type's on a Mac; an empty record takes
+  no register, but in Linux's C++ one; `ptr` and `[2 x ptr]` where every member is a pointer; an HFA's place on Linux's
+  stack is `alignstack(8)`, or 16. A POINTER TO MEMBER FUNCTION goes as the record of two words that it is
+  (`ir_memfn_type/1`): its halves took the last register and the stack, and `va_arg` of one stopped LLVM. Every function
+  of 34 records in C and 52 in C++ has clang's convention on four targets. `test/c/run/abiwords.c`, which reads the
+  registers by functions of plain words, on aarch64 too, `abi1.c` to `abi4.cpp` in `test/c/group196/G`. (1.6.196)
 - AS CLANG LOWERS IT, ON THREE MACHINES (0.244): a narrow integer -- a `_Bool`, a char, a short, an enumeration over one
   and a `_BitInt` below 32 bits -- is `signext` where it is signed and `zeroext` where not, on a parameter, an argument
   and a result, on x86-64 and on Apple's arm64, whose ABI asks it of the caller ("the caller of a function is
@@ -13707,21 +13766,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   its tail (`packed.c`). The temporary is `[E x i8]` where the pieces' extent E passes the struct's size
   (`ir_cover_ll/4`, `ir_pieces_extent/2`, `ir_piece_bytes/2`); a piece of no known size leaves the struct's own type,
   and x86-64's pieces never pass it (an eightbyte's piece is as long as the bytes it holds). (0.248)
-- `ir_leaves/3` gives the leaves from the same layout. A pointer to member function is two INTEGER eightbytes, and a
-  complex its two components. On SysV an aggregate with a long double (`x87`) leaf goes in memory; a result of one long
-  double or one complex long double comes back on the x87 stack, `%st0` or `%st0` and `%st1` (`ir_ret_abi/2`,
-  `ir_x87_ret/2`). (0.100, 0.108)
+- A pointer to member function is two INTEGER eightbytes, and a
+  complex its two components. On SysV an aggregate with a long double (`x87`) class goes in memory; a result of one long
+  double or one complex long double comes back on the x87 stack, `%st0` or `%st0` and `%st1` (`ir_ret_abi/2`).
+  (0.100, 0.108)
 - A class that is not trivially copyable or destructible crosses a call by invisible reference and returns through a
   hidden pointer, whatever its size (the Itanium C++ ABI). `cpp_note_nontrivial` marks it in `'$cpp_nontrivial'`: a
   destructor, a written copy or move constructor, a virtual function, a virtual base (0.160: its copy constructor is
   never trivial, [class.copy.ctor]/11), or such a base or member. `ir_nontrivial_class` makes it `indirect` (`ir_abi_`),
   the program's classes too. Else `ios_base::getloc()`'s `locale` came back in a register. (0.73)
-- `ir_leaves` resolves an array member's ELEMENT type first (`once(ccl_resolve_type(E0, E))`): `unsigned long
+- The classification resolves an array member's ELEMENT type first (`once(ccl_resolve_type(E0, E))`): `unsigned long
   __first_[2]` of a bitset's base held `typedef(size_t)`, which has no size, so the ABI of `bitset<70>` failed -- and a
   failure in the lowering backtracks into the resolver and every statement before it, which are emitted AGAIN (nothing
   undoes an emitted line): the body of `main` came out twice, a duplicate alloca LLVM refused. (0.117)
-- An empty class crosses a call as one byte, one `i8` piece on SysV. A zero-size aggregate takes `ir_abi_`'s size-0
-  clause, also `i8` (`ir_pieces_type([], i8)`). (0.54, 0.89)
+- An empty class crosses a call in no piece, and its result is `void` (`ir_pieces_type([], void)`; 1.6.196, above): it
+  was one `i8`, a register. `va_arg` of one takes no place. (0.54, 0.89, 1.6.196)
 - `ir_fn_sig/6` spells a define, a call and a declare alike. A define stores the pieces in an alloca aligned 16 and uses
   byval and indirect parameters in place (`ir_params/4`). A call goes through a temporary, sret first, and reloads a
   direct return (`ir_call_/6`, `ir_arg_parts/5`). Variadic arguments take the default promotions
@@ -14587,6 +14646,45 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `t<arr>' of `template <int *P>' is the array's first element's address, a subobject of the array by its element's type,
   `_Z1tIXadsoiL_Z3arrEEEEvv', and a namespace's array `XadsolL_ZN1n2laEEEE' (cpp_ita_value/3); the instance kept this
   compiler's name, `t.arr'. Gated by the driver gate's check of `test/cpp/arrargs.cpp` against clang++'s symbols. (1.6.159)
+- A CLOSURE THAT A HEADER GIVES TO MORE THAN ONE UNIT IS ONE DEFINITION, UNDER CLANG++'S NAME, WHEREVER IT STANDS
+  (1.6.196; Itanium 5.1.8 <closure-type-name>, clang's getCurrentMangleNumberContext): in an inline variable's
+  initializer, `_ZNK3lamMUliE_clEi`; in a default member initializer, `_ZNK1S1aMUlvE_clEv`; in a default argument of a
+  member function, `d_`, counted from the last parameter, `_ZZN1S1mEiEd_NKUlvE_clEv`; in a `constexpr` function, which
+  is inline (`cpp_cx_fn/1`); and what a generic lambda's body holds, by the operator's instance,
+  `_ZZZ3genvENK3$_0clIiEEDaT_EN1L1gEv`. A default argument's and a default member initializer's lambda is marked where
+  the function and the class note it (`cpp_dctx_mark/3`, among its captures; `cpp_dctx_encl/2`), and a free function's
+  default argument is a closure of file scope, as clang++'s. Each was named in the function whose call or constructor
+  evaluated it, `internal` or under the unit's tag: linked with a clang++ unit of the same header a static local of the
+  lambda was two objects, and the caller's own closures took the next numbers, so that two units' one symbol was two
+  bodies. A GENERIC LAMBDA'S INSTANCE HAS CLOSURES AND LOCAL CLASSES OF ITS OWN (`cpp_fsig_root/2`, `cpp_lctx/2`): over
+  an int and over a double they were one class. ONE OF NO LINKAGE, in a function that no other unit holds up to the
+  outermost (`cpp_lodr/1`), AND EACH INSTANCE OVER IT IS ITS UNIT'S OWN (`cpp_lown_note/2`, `ir_sym_unit_own/1`): two
+  units' `static int g = call([] { return 3; });` with 3 and 4 were one `_Z4callI3$_0EiT_`, and so were two `static int
+  late()` through theirs: both read the first's, with no word. Gated by the C++ gate's pair
+  `test/cpp/link/closures_*.cpp`, both ways with clang++'s, and `closure1.cpp` to `closure7.cpp` in `test/c/group196/G`.
+  AN INLINE VARIABLE'S GUARD is the ABI's too, `_ZGV2iv`, eight bytes (`cpp_ita_guard_of/2`): under a name of this
+  compiler's each compiler's first unit made the object, constructed twice in a program of the two;
+  `test/cpp/link/inlinevars_*.cpp`. (1.6.196)
+- A TEMPLATE ARGUMENT OF EVERY KIND IS SPELLED (1.6.196; Itanium 5.1.5.4 <template-arg>; `cpp_ita_value/6`,
+  `cpp_ita_ext/4`): a pointer to member by the member's name, `XadL_ZN1A1aEEE`, which a template's argument keeps
+  (`cpp_member_targ/2`, the qualifier `mname(N)`) -- `t<&U::p>` and `t<&U::q>` over a union's members at one offset were
+  one instance, and `M<&A::f>()` was refused --; a function by its encoding once (`XadL_Z6_Z2gfiiEE` before); an object
+  that a reference parameter names, `L_Z1kE`, converted to the reference's const type `XcvRKiL_ZN1n2obEEE`; a value of
+  class type, `Xtl1KLi1EEE`, the zeros at its end left out (`cpp_ita_agg/3`); a null pointer by its parameter's type,
+  `LDn0E` of a placeholder; a template, `1VE`, with the parameter's own list before it where the argument's is another,
+  `TtTyTpTyE` (`cpp_ita_ttp_same/2`; the reader keeps the list of each template template parameter of the program). A
+  parameter's dependent type is declared before its value, `TnRKT_`; the pattern's `typename T::type` is `NT_4typeE`,
+  `V<V<T>>` and `C<int>` over a template parameter theirs; a conversion function template `_ZN1Ocv1VIT_EIiEEv` and an
+  operator template. Each name inside is read against the symbol's own substitutions. A vector of GCC's `vector_size`
+  and clang's `ext_vector_type` are two types, and a function's `abi_tag` stands after its name, `_Z3u18B5cxx11v`. Each
+  kept a name of this compiler's, which no unit of clang++'s finds. `mangle1.cpp` to `mangle3.cpp` in
+  `test/c/group196/G`, each linked with a unit that names clang++'s symbols. (1.6.196)
+- THE ARGUMENT OF A REFERENCE PARAMETER IS THE OBJECT, NOT ITS VALUE (1.6.196; [temp.arg.nontype]/2, [temp.type]/2.7;
+  `cpp_ref_targs/2`, `cpp_ref_targ/2`, `cpp_targ_bound/3`): over `const int k = 3; static const int s = 3;` a `template
+  <const int &R> int &cnt() { static int n; return n; }` had one instance for k and s, `cnt.3`, by the constant that
+  each name folds to, so the two shared n, with no word, and `&R` was `cannot take the address of an rvalue`. Where the
+  program has such a template each argument written for the parameter is marked before anything folds it.
+  `reftarg1.cpp`, `reftarg2.cpp`. (1.6.196)
 - A TEMPLATE'S INSTANCE OVER A NAME OF INTERNAL LINKAGE IS ITS UNIT'S OWN (1.6.165; [basic.link]/3, [temp.arg.nontype];
   `cpp_note_internal_names/2`, `cpp_ita_extname/2`, `cpp_ita_scoped_name/3`, `cpp_ita_lref/2`, `ir_sym_unit_own/1`,
   `ir_odr_link/2`): a `static` object, array or function at file scope or in a namespace, and a const object that no
@@ -17781,6 +17879,10 @@ in the first topic (The ccllib gate).
   was `no owner behind`, and so were `g = end + 1` into a global, `*rest = end` through a parameter and `c->at = end`
   into a parameter's struct. `test/c/run/outparam.c`, in C and as C++; `test/c/safe/sum_of_loose.c`, the sum of a loose
   pointer whose memory is never freed, refused. (0.99, 0.100, 0.299)
+- A `std::type_info` LIVES AS LONG AS THE PROGRAM ([expr.typeid]/1, /7; 1.6.196): `&typeid(X)` and the result of its
+  `name()` are static storage (`ck_static_value/1`), `const std::type_info *a; { a = &typeid(S); }` was `plain pointer
+  not consumed`; and `typeid` is an lvalue (`cpp_lvalue/1`), so a reference binds it, which was refused. `typeid1.cpp`,
+  `typeid2.cpp`. (1.6.196)
 - A value that lives as long as the program is never fresh (`ck_static_value/1`): a narrow or wide string literal,
   `&global`, a global array or function, arithmetic on one, a conditional of two. So a vtable store is no fresh value.
   So is a pointer that the C library answers from its own static storage (C17 7.11.1.1, 7.11.2.1, 7.22.4.6, 7.24.6.2,
@@ -21460,7 +21562,11 @@ in the first topic (The ccllib gate).
   name the body of the last before the use's line, read from its line, a function-like one's parameters with it; a use under
   an `#undef` is no macro's; a use before the file's first such line, and a macro of a header, the run's table's. A macro that
   the file `#undef`s before its end is walked too, and a macro's use in another's body by the outer use's line, as clang
-  expands it. `test/c/laterwords/mc1.c` to `mc4.c`, `me1.c` to `me13.c`. (1.6.188)
+  expands it. `test/c/laterwords/mc1.c` to `mc4.c`, `me1.c` to `me13.c`. ONE WALK OF THE LINES KEEPS EVERY
+  NAME'S (1.6.196, `dr_defs_walk/3`, `dr_defs_keep/2`): the memo kept the last name's lines alone, so once a macro that the
+  file uses held a specifier every identifier that was not the one before walked the whole file, and `-fsyntax-only` was
+  quadratic in the file's length -- `#define CTX const int *p, int n` over 400 functions, 1,600 lines, 16 s where it is
+  2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. (1.6.188, 1.6.196)
 - ... AND THE TEXT OF THE PROGRAM'S OWN HEADERS HAS ITS WORDS (1.6.196; clang reads a header as it reads the file;
   `dr_own_text/1`, `dr_own_words/3`, `dr_own_lits/3`, `dr_own_key/5`): a comment's `/*`, a trigraph, a literal's escapes,
   characters and bounds, at the header's line -- each header at each `#include` that the run ran, less the groups that the run
@@ -22418,7 +22524,7 @@ in the first topic (The ccllib gate).
   standard floating type (`ccl_is_float/1` stays false); the usual arithmetic conversions take the wider decimal type
   where either operand is decimal, an integer converted to it (C23 6.3.1.8; `ccl_decimal_usual/3`); a decimal is never
   promoted. A decimal member of an aggregate is an SSE leaf, a `_Decimal128` SSE and SSEUP, one `fp128` piece in one
-  register (`ir_leaves/3`, `ir_eightbytes/4`, the register budget and `va_arg`'s register area): the driver gate passes
+  register (`ir_xclass_/4`, `ir_xpieces/5`, the register budget and `va_arg`'s register area): the driver gate passes
   values, structs and a variadic call both ways against gcc-built code. `test/c/run/decimal.c` (gcc's output; clang has no
   decimal types). (0.129)
 
@@ -22448,7 +22554,9 @@ in the first topic (The ccllib gate).
   usual arithmetic conversions give the complex of the common real type (`ccl_complex_usual/3`). (0.100, 0.103)
 - A complex conversion is decided by the C types (`ccl_is_complex/1` in `ir_complex_convert/6`), never by the LLVM
   shape: an ABI piece `{ i64, i64 }` is no complex. A real becomes a complex with a zero imaginary part; a complex
-  becomes a real by its real part. (0.100, 0.103)
+  becomes a real by its real part, and a truth value by either part (1.6.196; C17 6.3.1.2: `_Bool b = 2i` was 0). A value
+  that is no arithmetic one is refused by the complex's own name, `_Complex double` as clang spells it. (0.100, 0.103,
+  1.6.196)
 - `+` and `-` work per component, `==` and `!=` compare both components, and negation negates both. A floating `*` or
   `/` calls the Annex G runtime, which recovers the infinities (`ir_complex_rt/8`). An integer one uses the textbook
   formulas and divides with `sdiv` or `udiv` (`ir_complex_op/9`), as clang does:
@@ -22461,13 +22569,29 @@ in the first topic (The ccllib gate).
 
   (0.101, 0.103, 0.108)
 - An imaginary literal (`imag`, `imagf`, `imagi(Specs, N)`) is the constant `{ 0, F }` of its type. A global's
-  complex constant is spelled per component (`ir_complex_text/3`, `ir_imag_const/2`; a `big(A)` through
-  `ir_big_text/2`). `__builtin_complex(x, y)`, C11's `CMPLX`, builds one. `test/c/run/complex.c`, `complex2.c`,
-  `complex3.c`. (0.100, 0.101, 0.104)
+  complex constant is spelled per component (`ir_complex_text/3`; a `big(A)` through
+  `ir_big_text/2`), each component a real constant expression made of the complex one by the operators' own rules
+  (1.6.196; C17 6.6/8; `ir_complex_tree/3`, `ir_complex_num/4`): `1 + 2 * I`, `I * I`, `(1 + 2 * I) / 2` and a cast at
+  file scope were `not lowered yet: item(declaration(z))`, four forms aside. `__builtin_complex(x, y)`, C11's `CMPLX`,
+  builds one. `test/c/run/complex.c`, `complex2.c`, `complex3.c`, `test/c/group196/G/cplx3.c`. (0.100, 0.101, 0.104,
+  1.6.196)
+- **A COMPLEX VALUE WHERE ANY ARITHMETIC ONE STANDS** (1.6.196; C17 6.3.1.2, 6.5.9/4, 6.5.16.2, 6.5.2.2/6 and /7, 6.8.6.4/3,
+  and clang's GNU forms): as a truth value it is true where either part is not zero (`ir_complex_neq/6`, in `ir_cond_/2`);
+  two of them compare in a condition as in a value (`ir_complex_cmp/8`); a compound assignment, `z += w`, `z *= l`, `d += z`,
+  takes the binary operator's road (`ir_complex_binary/10`, in `ir_binary_v/10`); `~z` is the conjugate; `z++` steps the
+  real part; an argument and a return are converted to the complex type; an argument of `...` is not promoted; a
+  conditional with one complex arm, whichever, is complex (`ccl_complex_arms/2`); and `{re, im}` is clang's list of the
+  two parts, at file scope too, a third item its excess (`ir_complex_items/4`). A REAL OPERAND KEEPS ITS DOMAIN (6.3.1.8/1,
+  G.5.1): `z + d` keeps z's imaginary part, `z * d` and `z / d` scale both, and only `d / z` takes a zero one, as clang
+  does; brought to a complex first, `z + 1.0` over an imaginary part of -0.0 gave 0.0. `z += 2.0` dropped the imaginary
+  part and `c ? 1.0 : z` too, a `float _Complex` through `...` came back as rubbish, each with no word; `if (z)`, `z--`,
+  `~z` and `return a` of an int were LLVM's `ir_parse_failed`, `if (a == b)`, `z += w` and `{3, 4}` `not lowered yet`. A
+  complex beside a pointer, a record or an operator that takes none is clang's `invalid operands to binary expression`
+  (`ir_operand_kind/3`'s `cx`). `test/c/group196/G/cplx1.c`, `cplx2.cpp`, `cplx4.c` to `cplx9.c`. (1.6.196)
 - `__real__ z` and `__imag__ z` are values and places: a component's address inside the complex (`ir_complex_slot/5`).
   The imaginary part of a real as a place is `imaginary_part_of_a_real_as_a_place`, as clang refuses it (`expression is
   not assignable`). A complex crosses a call as its
-  components (`ir_leaves/3`): SSE leaves for a floating one, INTEGER for an integer one, X87 and X87UP for a long
+  components (`ir_xclass_/4`): SSE classes for a floating one, INTEGER for an integer one, X87 and X87UP for a long
   double one. (0.100, 0.101, 0.108)
 - `_BitInt(N)` is exactly `iN` (`ir_base`), sized by the psABI: the smallest of 1, 2, 4 or 8 bytes up to 64 bits, and
   whole eightbytes aligned 8 past that -- on x86-64. ON ARM64, Linux's and Apple's, a `_BitInt` past 64 bits is AAPCS64's
@@ -22623,6 +22747,12 @@ in the first topic (The ccllib gate).
   i32 2, i32 0, i32 0>` (`ir_vec_gconst/3`). A vector converts to a vector of the same size by its bits and a scalar to
   a vector by a splat (`ir_vec_convert/6`); anything else is `vector_conversion(From, To)`, and a vector used as a
   condition `vector_condition(Op)`. (0.162)
+- C++: A VECTOR AS A CONDITION, UNDER `!` AND BETWEEN `&&` AND `||` GOES LANE BY LANE (1.6.196; clang's vector
+  extensions, GCC's in C++; `cpp_expr_cond/5`, `cpp_expr_logic/5`, `cpp_vector_operand/1`, the builtin
+  `__builtin_ccl_select` of `ir_call/4`): `m ? a : b` is LLVM's `select` over the lanes of m that are not zero, an ext
+  vector's whose top bit is set, a scalar arm made a vector of it; `!v` is `v == 0`, `a && b` `(a != 0) & (b != 0)`,
+  both operands made. `a < b ? a : b` over two vectors, in a template too, was `not lowered yet: vector_condition(<)`,
+  and `!k` LLVM's error. C refuses each, as clang does. `veccond1.cpp`. (1.6.196)
 - The vector builtins (0.162): `__builtin_convertvector(v, T)` converts lane by lane, a bool lane from its truth and to
   0 or 1 (`ir_vec_elem_convert/6`); `__builtin_shufflevector(a, b, i...)` is `shufflevector` over folded indices, -1 a
   `poison` lane (`vector_shuffle_index` for another); `__builtin_reduce_add`, `mul`, `and`, `or`, `xor`, `max` and `min`
@@ -22630,7 +22760,7 @@ in the first topic (The ccllib gate).
   a floating one (`ir_vec_reduce_name/4`; `vector_reduce(Op, T)` for an integer reduction of floats), a bool vector's
   answer a `bool`. libc++ 21's `__all_of` is `__builtin_reduce_and(__builtin_convertvector(v, __simd_vector<bool, N>))`.
   (0.162)
-- A vector crosses a call as clang passes it, measured on both machines (`ir_vec_abi/8`, `ir_vec_leaves/5`): on SysV one
+- A vector crosses a call as clang passes it, measured on both machines (`ir_vec_abi/8`, `ir_xclass_/4`): on SysV one
   of 4 bytes or fewer in an INTEGER register as `iN`, one of 8 in an SSE register as a `double` -- a `<1 x double>` in
   memory as an argument and in `xmm0` as a result --, one of 16 in one SSE register as itself (`<1 x i128>` as `<2 x
   i64>`), a larger one in memory as an argument and as itself as a result; as a member of an aggregate its eightbytes
@@ -22638,7 +22768,16 @@ in the first topic (The ccllib gate).
   16 with more than one lane, lanes a power of two, no bool -- in a SIMD register as itself, any other of 4 bytes or
   fewer as `i32`, of 8 as `<2 x i32>`, of 16 as `<4 x i32>`, a larger one by reference; a result of 16 bytes or fewer as
   itself, a larger one through the hidden pointer; a struct of up to four vectors of one type is an HVA in SIMD
-  registers (`ir_hfa/3`). `va_arg` of a vector takes the same classes (the SSE area on SysV, the SIMD area on AAPCS64).
+  registers (`ir_hfa_of/3`). `va_arg` of a vector takes the same classes (the SSE area on SysV, the SIMD area on
+  AAPCS64). PAST SIXTEEN BYTES A REGISTER HOLDS IT WHERE THE CPU HAS ONE (1.6.196; `ir_xnative/1`): 32 bytes under AVX
+  and 64 under AVX-512, a record of one such vector too, but for an argument of `...`, which goes on the stack
+  (`ir_abi_unnamed/2`) at the vector's own alignment, where `va_arg` rounded the place to sixteen and read other bytes
+  (`ir_va_overflow/4`). Every one went in memory, which no code that clang built with `-mavx` reads. A temporary is
+  aligned by the widest vector of the unit (`ir_tmp/2`, `'$ir_wide_vec'`): at sixteen a `vmovaps` of a ymm register was
+  a segmentation fault. THE ALIGNMENT IS CAPPED BY THE MACHINE (`ccl_vector_align/2`, clang's MaxVectorAlign): sixteen
+  on aarch64, and on an x86-64 Mac but under AVX, 32, and AVX-512, 64 -- `struct { int a; V8 v; }` was 64 bytes there
+  where clang's is 48 --, its loads and stores at that alignment (`ir_ualign_q/2`). `abi5.c` to `abi7.c` in
+  `test/c/group196/G`.
   gcc and clang differ on aarch64 for a 4-byte vector RESULT, and this is clang's; the gates' link checks use the
   vectors on which both agree. The driver gate and the cross gate (`test/c/link/vec_*.c`). (0.162)
 - The debug information describes a vector as DWARF's `DW_TAG_array_type` with `DIFlagVector` over its lanes, as clang
@@ -25734,23 +25873,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a variadic call's function type among them) and ran first on the CI's Apple silicon job at 0.246's push, whose
   findings 0.247 corrects; the smoke job's runs from 0.247's push to 0.270's were GREEN there, and since 1.6.158 the CI's mac job runs the reader, compile, driver and objects gates, the proof and the Mac's gate there on request: run 49873367167 on 1.6.158's commit `96fb73e`, the first job on a Mac since 0.270, set up GREEN (the neighbours at their pins, the modules and the toolchain, 14 minutes) and ran the objects gate, the proof and 47 of the Mac's gate's 48 checks GREEN -- the 36 C++ fixtures but `stdunorderedmap`, whose link misses a symbol, and the twelve ABI pairs --; the reader (9 failures, 8 of them one read of `tvhdr2.h`), the compile gate (stopped where LLVM's Mach-O writer refuses GCC's section `.text.hot`; `formatkept.c` and `fortkept.c` name what Apple's headers do not declare) and the driver (75 failures) are RED, their checks since 0.270 proved on Linux alone, and until they are GREEN no C program is proven to run there; 1.6.160 mends the causes that the run's logs name; run 49950651706 on 1.6.161's commit failed by 1.6.161's own
   availability features (1.6.162's entry), the reads of Apple's <stdlib.h> stopped, which 1.6.163 mends, and the job's
-  run on 1.6.163's commit is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this host alone (0.160). On x86-64
-  the IR spells some aggregates otherwise than clang's, with the same registers and slots: an eightbyte of one pointer
-  as `i64` (clang's `ptr`), an `int` with only padding after it in its eightbyte as `i64` (clang's `i32`), a `byval`
-  struct's tail padding, an `__int128` in registers as `i128` (clang's two `i64`) -- 25 of 867 conventions over 128 C
-  run fixtures (0.244).
+  run on 1.6.163's commit is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this
+  host alone (0.160; 1.6.196 holds a vector's and a _BitInt's to clang's there too, 41 types walked).
 - The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
   `libc++.so.1` and `libc++abi.so.1`, and the 27 symbols libc++ 21's `libc++experimental.a` defines strongly), and since
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
-  -- as clang++ 18 spells them. What it does not spell keeps this compiler's name: a const object for a
-  reference parameter, which is named by its value, `LRKi3E`, where clang++ names the object, `L_ZL1kE` (found by 1.6.165's
-  probes, which gave a name of internal linkage clang++'s `L_ZL` and its instance a local symbol); a lambda in a default
-  argument (`d_`) and in a default member
-  initializer (clang's `N1D2fpMUliE_E`; this compiler names it in the constructor whose walk makes it), the local entities of a generic lambda's call
-  operator, a closure made in a library's walk. The `$_N` numbers are the order the walk makes the closures, where
-  clang's are the order its code generation first names them. Two local classes of one text on one line of one function
-  are one class (a local class keeps its line, no place in it). The reader drops `constexpr` on a free function, so a
-  closure there is `$_N` where clang's is `Ul`.
+  -- as clang++ 18 spells them, and since 1.6.196 a program's template's every argument. A closure made in a library's
+  walk keeps this compiler's name with its unit's tag, and so do its instances, which no other unit names; the `$_N`
+  numbers, of names that no other unit sees, are the order the walk makes the closures, where clang's are the order its
+  code generation first names them (`typeid(l).name()` of two lambdas of one function used in the other order shows it).
 - On a Mac a C++ program is linked by `c++` against the system's libc++, not the tree whose headers it was read from
   (`ccl_link_libs/1` names no library there), its experimental archive alone the tree's (0.251); the headers'
   availability marks, which read the deployment target (`pp_macos_min/1`), keep the program to what the system's library
@@ -26298,10 +26429,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- AN EXT VECTOR'S SWIZZLE, WHAT 1.6.165 LEAVES (the C reader's topic of a vector type): a compound assignment to a swizzle of
-  several elements whose vector's place has a side effect, `f()->v.xy += w`, is refused by name, `not lowered yet: the swizzle
-  'xy' of several elements as a place`, where clang takes it; a bool ext vector's elements are not named, and `.hi` and `.lo`
-  of an odd count, which clang takes as the next power of two's, are no member.
+- THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
+  s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
+  stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
