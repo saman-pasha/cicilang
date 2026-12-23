@@ -205,7 +205,7 @@ ir_rc_redo(for(L, Init, C, Step, S), _, Sn) :- !, ir_rc_drop(Sn), ir_env_push,
     ( Step == none -> true ; ir_stmt(expr(L, Step)) ), ir_rc_body(S, le), ir_env_pop.
 ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !, ir_line(L), ir_where(W), ir_rc_head(error(X, W), [R]), ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), ir_env_push, forall(( member(N1, Ns), atom(N1) ), ir_rc_poison(N1, base([], [int]))), ir_rc_body(S, le), ir_env_pop.   % C++'s, over a range that has no type
 ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true ; Is = [S] ),
-    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ir_expr(X, _, T0, L0), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
+    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ir_expr(X, _, T0, L0), ( ir_vec_ll(L0) -> ir_vec_shown(X, T0, TS) ; TS = T0 ), ir_switch_operand(TS, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
     ( nb_getval('$ir_rc_pt', PT1), PT1 \== none -> ir_rc_case_dups(Is, PT1), ir_rc_part(ir_case_ranges(Is, PT1), []) ; true ),
     ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop.
 ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).

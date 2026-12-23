@@ -160,7 +160,7 @@ vecavx|l|vecavx1.c|-mavx
 vecwords|w|vecw30.c
 vecwords|w|vecw31.c
 vecwords|w|vecw32.c
-vecwords|w|vecwx09.cpp
+vecwords|f|vecwx09.cpp|
 arm64e|f|arm64e1.cpp|--target=arm64e-apple-macos15
 vmtype|r|vmtype1.c|
 vmtype|r|vmtype2.c|
@@ -168,18 +168,22 @@ vmtype|r|vmtype3.c|
 vmtype|r|vmtype4.c|
 vmtype|r|vmtype5.c|
 vmtype|r|vmtype1.c|-g
-packsym|r|packsym1.cpp|
+packsym|r|packsym1.cpp|-Wl,--no-as-needed -lc++abi
 dies|l|dies1.c|-g
+dlines|l|gcol1.c|-g -std=c17
+dlines|l|gcol2.c|-g
+dlines|l|gcol1.cpp|-g
+conds|r|conds1.c|-std=gnu17
 dies|l|dies2.c|-g
 dies|l|dies1.cpp|-g
 dies|l|dies2.cpp|-g
-noexc|r|noexc1.cpp|
+noexc|r|noexc1.cpp|-Wl,--no-as-needed -lc++abi
 noexc|l|noexc2.cpp|
-noexc|r|nxswap1.cpp|
+noexc|r|nxswap1.cpp|-Wl,--no-as-needed -lc++abi
 alignnew|l|alignnew1.cpp|--target=x86_64-apple-macos10.12 -std=c++17
 alignnew|l|alignnew2.cpp|--target=x86_64-apple-macos10.12 -std=c++17
 rootsum|w|rootsum1.cpp|--sysroot=rootsum/A
 rootsum|w|rootsum1.cpp|--sysroot=rootsum/B
 rootsum|w|rootsum1.cpp|--sysroot=rootsum/A -DAGAIN
-typekey|r|typekey1.cpp|
-typekey|r|typekey2.cpp|
+typekey|r|typekey1.cpp|-Wl,--no-as-needed -lc++abi
+typekey|r|typekey2.cpp|-Wl,--no-as-needed -lc++abi

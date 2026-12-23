@@ -23244,7 +23244,7 @@ in the first topic (The ccllib gate).
   `ir_cond/2` are wrappers under `-g` (their clauses are `ir_expr_/4`, `ir_lval_/4` and `ir_cond_/2`): each takes its
   node from the top frame and sets its place (`ir_xenter/2`), and gives the parent's back after (`ir_xleave/1`); a node
   the lowering made has no place and leaves the parent's. A do-while's condition is aligned when it is lowered, after
-  the body (`ir_xlazy/4`). A cast has no place of its own, nor has a constant -- a literal, an enumerator, `sizeof`, an
+  the body (`ir_xlazy/4`). A constant has no place of its own -- a literal, an enumerator, `sizeof`, an
   operator over constants (`ir_xconst/1`) --, since clang's builder folds it; in C an instruction whose operands are all
   constants (`sext i32 0 to i64`, a `getelementptr` of a global by constant indices) takes its statement's place
   (`ir_dbg_const_ins/1`, `ir_dbg_loc_of/4`). IN C THE STATEMENT'S OWN PLACES are clang's too: what follows an expression
@@ -23252,14 +23252,36 @@ in the first topic (The ccllib gate).
   (`ir_xkey/1`), the branch back of a for with no step at the `for`, and what follows a block or a switch's body -- a
   loop's branch, a destructor, the last `ret` -- at its `}`, where clang ends its lexical block (`ir_xblock_end/2`: the
   `}` after the cursor where every statement of the block aligned, else the one `}` of the closing line the reader
-  noted, `b(First, Close)`); clang++'s rows there differ, and C++ keeps 0.161's. A declarator's store is at its name in
-  both (`ir_xvar/1`). A statement that does not align -- a macro's expansion, a form the desugaring made -- keeps
-  0.161's column (`'$ir_xmiss'` counts it, and a block with one such statement takes its `}` from the line the reader
-  noted). Against clang 18 over 128 C run fixtures (`HISTORY.md`): of clang's 5237 pairs of a line and a column this
+  noted, `b(First, Close)`), in C++ too since 1.6.196 but for a block that the desugaring writes (`ir_xhidden/1`). A
+  declarator's store is at its name in both (`ir_xvar/1`). A statement that does not align keeps 0.161's column
+  (`'$ir_xmiss'` counts it, and a block with one such statement takes its `}` from the line the reader noted). Against
+  clang 18 over 128 C run fixtures (`HISTORY.md`): of clang's 5237 pairs of a line and a column this
   lowering lacked 3172 and lacks 886; its 221 pairs outside clang's are differences of the lowering, at their
   expressions' right places (a constant global's member load clang folds, `creal`, a bit-field's no-op `getelementptr`,
   a `ret` after a `noreturn` call); the instructions are the same, their `!dbg` moved. The driver gate holds a program's
   twenty rows to clang's table. Lowering 142. (0.242)
+- WHAT A MACRO WRITES, A CONVERSION, A LIST AND THE C++ FORMS HAVE THEIR PLACES TOO (1.6.196; clang 23's line table).
+  The tokens that a statement is aligned with are the file's with the macros' bodies in place (`ir_xexpand/4`): a token
+  of a body has the place of the macro's name in the file and one of an argument its own (clang's getFileLoc); the
+  file's own `#define` and `#undef` lines are taken as the walk meets them, a header's and the command line's from the
+  run's table (`ir_xmacro_run/3`), an argument over several lines is taken from them (`ir_xmargs/7`), and a directive's
+  line and a skipped group's have no token. A cast that the text spells is at its parenthesis, a conversion that nothing
+  spells at its operand's first token (`ir_xmade/2`, `ir_xconv/2`: the value's register names the operand), a list's
+  stores at its brace and its items at their own places (`ir_xinit/5`, `ir_xplace/2`), an `if`'s branch at its
+  condition's place, and a function that returns from two places has one `ret` at its closing brace (`ir_ret_join/1`).
+  In C++ a call is aligned by the name that its callee has in the source (`ir_xsrc/3`, `ir_xcall/7`): `o.m(...)` at the
+  member's name, an operator at itself, a conversion, `a[i]` and `a(...)` at the first token; a constructor at the
+  object's name or the class's, a member's initializer at the member's, a destructor at the brace that ends its scope, a
+  handler's begin and end at the braces about it (`ir_xcatch/0`), a closure's body at its own lines -- its subprogram
+  had line 0 (`ir_dbg_fn_line/3`) --, and a statement of no line that the desugaring makes stays where the one before it
+  was. The sets of the line tables' rows are clang's own for `test/c/group196/G/gcol1.c`, `gcol2.c` and, one row aside,
+  `gcol1.cpp`.
+- A CONDITION, A NULL POINTER AND A CONST OBJECT ARE LOWERED AS CLANG'S -O0 CODE HAS THEM (1.6.196). An `if` over `!`,
+  `&&` and `||` is its branches (`ir_if_jump/3`, clang's EmitBranchOnBoolExpr); each of the three where a truth value is
+  taken is an i1, never widened and compared again (`ir_cond_/2`); an integer constant zero converted to a pointer is
+  `null`; in C an integer object of static storage, or a member of one, that is const and whose value the file gives is
+  read as the value (`ir_const_read/3`; neither weak nor volatile, an array's element a load, as clang's); and `creal`,
+  `cimag` and `conj` take their argument's parts with no call (`ir_cplx_part/2`). `test/c/group196/G/conds1.c`.
 - THE PROLOGUE HAS NO LOCATION (0.130): the parameters' stores (`ir_run_lines/1` under `'$ir_dbg_prologue'`) carry no
   `!dbg`, as clang's have none, since LLVM puts the prologue's end, where a debugger stops at a breakpoint on the
   function, at the first instruction with a location: with the function's line on the stores, gdb stopped before them
