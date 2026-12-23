@@ -1196,14 +1196,9 @@ pp_args_line('too many arguments provided to function-like macro invocation', Ps
 pp_args_line(_, _, _, _, _, L, L).
 pp_tok_line(X, L) :- pp_unwrap(X, tok(_, _, L), _), integer(L).
 %% ... the arguments with those that a brace runs over joined, each in parentheses; init where one of them starts with its brace
-pp_brace_fix('too many arguments provided to function-like macro invocation', Ps, Args, RSeps, L, Fix) :- reverse(RSeps, Ss), pp_nested_right(Args, []), pp_brace_join(Args, Ss, L, As, Ss1, Js), memberchk(j(_), Js), !,
+pp_brace_fix('too many arguments provided to function-like macro invocation', Ps, Args, RSeps, L, Fix) :- reverse(RSeps, Ss), pp_brace_join(Args, Ss, L, As, Ss1, Js), memberchk(j(_), Js), !,
     ( memberchk(j(brace), Js) -> Fix = init ; length(Ps, NP), length(As, NP) -> reverse(Ss1, RS), Fix = fixed(As, RS) ; Fix = none ).
 pp_brace_fix(_, _, _, _, _, none).
-pp_nested_right([], []).
-pp_nested_right([A|As], Bs) :- pp_nested_arg(A, Bs, Bs1), pp_nested_right(As, Bs1).
-pp_nested_arg([], Bs, Bs).
-pp_nested_arg([X|Xs], Bs, Bs2) :- ( pp_unwrap(X, tok(p, P, _), _) -> true ; P = none ),
-    ( ( P == '(' ; P == '{' ) -> Bs1 = [P|Bs] ; P == ')' -> Bs = ['('|Bs1] ; P == '}' -> Bs = ['{'|Bs1] ; Bs1 = Bs ), pp_nested_arg(Xs, Bs1, Bs2).
 pp_brace_join([], _, _, [], [], []).
 pp_brace_join([A|As], Ss, L, [B|Bs], Ss2, Js) :- pp_brace_depth(A, 0, D),
     (   D =< 0 -> B = A, Js = Js1, pp_brace_sep(Ss, Ss1, Ss2, Ss3), pp_brace_join(As, Ss1, L, Bs, Ss3, Js1)
