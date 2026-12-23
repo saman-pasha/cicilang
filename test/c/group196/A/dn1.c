@@ -1,4 +1,4 @@
-/* a name declared twice in a block (1.6.201; C17 6.7/3, 6.7.2.3/1) */
+/* a name declared twice in a block (1.6.202; C17 6.7/3, 6.7.2.3/1) */
 void a(int P) { enum { d = 1 }; enum { d = 2 }; }
 void b(int P) { int g; enum { g = 1 }; }
 void c(int P) {

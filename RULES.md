@@ -1787,11 +1787,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   includer's, and `gave up near line 1` stood for a later line. All were `syntax error: could not read this item`. A
   FUNCTION DEFINED IN A BLOCK is its declaration for the read that goes on, so each one has its error, and the open block
   its own at the file's end (`ccl_rc_fndef/4`). `test/c/group196/A/sm1.c` to `sm4.cpp`, `ob1.c` to `ob3.c`. (1.6.199)
-- THE TYPES THAT A STOPPED ITEM NAMES ARE THE READ'S (1.6.201; C17 6.7.8/3; `dr_syn_item_types/1` in `dr_syn_file_types/2`):
+- THE TYPES THAT A STOPPED ITEM NAMES ARE THE READ'S (1.6.202; C17 6.7.8/3; `dr_syn_item_types/1` in `dr_syn_file_types/2`):
   the walks of a stop's words knew the typedefs that the item's own file writes, so `static size_t f(void) { return 0 }` and,
   in the program's own header, a typedef of its includer's were `expected ';' after top level declarator` for clang's
   `expected ';' after return statement`. Each name of the stopped item that the read's table holds as a type is one of
-  them. `test/c/group196/A/sy1.c` to `sy4.cpp`. (1.6.201)
+  them. `test/c/group196/A/sy1.c` to `sy4.cpp`. (1.6.202)
 - A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2; `dr_fndef_stop/3`,
   `dr_fd_walk/5`): GNU C's nested function, which clang refuses, was `syntax error: could not read this item`; it is
   clang's `function definition is not allowed here` at its `{`, in C and C++. The stopped read's tokens are walked with
@@ -5044,7 +5044,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   is C's, and C++'s is the desugaring's (below). `test/c/kind_*.c` (the reader gate's `k164`), `test/c/run/samenames.c`.
   Reader 193. (0.298)
 - IN C++ A NAME OF THE FILE SCOPE OR OF A NAMESPACE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL IS REFUSED TOO (1.6.24,
-  1.6.28, 1.6.201; [basic.scope.scope]/4, [dcl.typedef]; `ccl_scope_dups/3`, the next rule's walk, before the
+  1.6.28, 1.6.202; [basic.scope.scope]/4, [dcl.typedef]; `ccl_scope_dups/3`, the next rule's walk, before the
   desugaring): an object and a function of one name, a typedef's name and either, an enumerator and either are clang++'s
   `redefinition of 't' as different kind of symbol` at the later one's line, with its note -- `int t(void); int t;` was
   built --, and an enumerator that comes second `redefinition of 'g'`. A function's overloads and its templates are one
@@ -5052,8 +5052,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   block is the namespace's ([namespace.def]/2). A header of the program's own is walked where its `#include` stands, a
   clash in it refused at the header's line; one that the run did not run -- a macro file's C header -- is no text of the
   program's, as in C. The driver gate's ten bodies and ten. Through 1.6.200 it was a walk of the desugaring's
-  (`cpp_kind_walk/3`), with no note. (1.6.24, 1.6.28, 1.6.42, 1.6.201)
-- A NAME DECLARED TWICE IN A BLOCK, A CLASS OR A NAMESPACE IS REFUSED (1.6.201; C17 6.7/3 and 6.7.2.3/1,
+  (`cpp_kind_walk/3`), with no note. (1.6.24, 1.6.28, 1.6.42, 1.6.202)
+- A NAME DECLARED TWICE IN A BLOCK, A CLASS OR A NAMESPACE IS REFUSED (1.6.202; C17 6.7/3 and 6.7.2.3/1,
   [basic.scope.scope]/4, [class.mem.general]/5; `ccl_scd_items/4` and the clauses after it, in C from each function
   that `ccl_redefinitions/3` walks, in C++ from `ccl_scope_dups/3` at the end of the file's read). In a function's body
   `struct s { int a; }; struct s { int b; };`, `enum { d = 1 }; enum { d = 2 };`, `int g; enum { g };`, `typedef int t;
@@ -5071,14 +5071,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_en_own_line/2`, `sd(Name, Place, ...)`). THE MEMBERS OF ONE DECLARATION HOLD ITS TYPE EACH: `struct s { enum { A }
   m, n; };` and `struct t { int a; } p, *q;` among a struct's members were `redefinition of enumerator 'A'` and
   `redefinition of 't'` in C since 1.6.7, valid programs refused (`ccl_scd_joint_note/1`). `test/c/group196/A/dn1.c` to
-  `dn9.c`. (1.6.201)
-- A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE, HAS CLANG'S NOTES (1.6.201; its
+  `dn9.c`. (1.6.202)
+- A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE, HAS CLANG'S NOTES (1.6.202; its
   `Sema::notePreviousDefinition`; `dr_en_twice/4`): the second definition is the first one's own text, so the notes name
   the two `#include` lines, `'./h.h' included multiple times, additional include site here`, and `unguarded header;
   consider using #ifdef guards or #pragma once` at the definition where the header has neither; a function's and a
   template's note is the plain one. No note was said in C, and in C++ the line itself was its own previous definition.
   Its errors stand where the second `#include` does (`ir_rc_top_line/3`). `iw1.c` to `iw4.cpp` of
-  `test/c/group196/A`. (1.6.201)
+  `test/c/group196/A`. (1.6.202)
 - IN C++ A SECOND DEFINITION AT FILE SCOPE IS REFUSED (1.6.24; [basic.def.odr]/1; `cpp_redef_walk/3`), in clang++'s words at the second one's line, among the program's own items of the global scope and of its
   `extern "C"` blocks: a function of one name and one list of parameter types (`cpp_redef_sig/3`: each type adjusted as
   [dcl.fct]/5 adjusts it -- an array or a function a pointer, a top-level qualifier off --, then each level's typedefs
@@ -5209,14 +5209,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no word and printed the first one's value, or went to LLVM's parser. Reader `k170`; `test/c/run/redefok.c` and
   `redefok23.c`. In C, where a file scope is one namespace of the reader's; C++'s is the desugaring's (the C++ reader's
   topic). (1.6.7, 1.6.24)
-- ... AND A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()`, for what comes after (1.6.201; C90
+- ... AND A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()`, for what comes after (1.6.202; C90
   6.3.2.2; `ccl_redef_implicit/0`, `ccl_redef_implicit_at/2`): below C23 clang goes on so after `call to undeclared
   function 'g'`, and the function's own later declaration is `conflicting types for 'g'` where its type is not
   compatible with that one's -- a `double` result, a `char` or `float` parameter -- and a static one `static declaration
   of 'g' follows non-static declaration`, each with `previous implicit declaration is here` at the first call. The call's
   error alone was said, and the call's arguments and value were held to the type that the later line gives: each call
   before the declaration is one of `int $implicit(...)` in the tree (`ccl_implicit_calls/2`), so its value is an `int`
-  where a pointer stands. `test/c/group196/A/im1.c`, `im2.c`. (1.6.201)
+  where a pointer stands. `test/c/group196/A/im1.c`, `im2.c`. (1.6.202)
 - ... AND A `static` FUNCTION THAT A LIBRARY HEADER DEFINES, DEFINED AGAIN BY THE PROGRAM'S FILE (1.6.156; C17 6.9/3,
   6.7/3; `ir_hdr_lib_redef/2` in `ir_header_defs/2`, over the candidates of the headers' definitions), clang's
   `redefinition of '__bswap_32'` at the program's line: `static __inline __uint32_t __bswap_32(...)` after
@@ -6470,7 +6470,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macro's argument has clang's note of its header (`ccl_fmt_unknown/1`). `test/c/group196/A/ft1.cpp` to `ft3.cpp`, `ml1.cpp`,
   `ml2.cpp`. AN ARGUMENT OF A DEPENDENT TYPE THAT THE FORMAT DOES NOT NAME makes the call the instance's too, and so does a
   call that the macro takes not at all: `print("a", t)` over a namespace's own `print(F, s)` printed the macro's `a`, a
-  silent wrong answer (`ft5.cpp`). (1.6.196, 1.6.201)
+  silent wrong answer (`ft5.cpp`). (1.6.196, 1.6.202)
 
 ## The C++ reader
 
@@ -15554,12 +15554,12 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   wins; where the bare one does, the call takes its road as before. A PARENTHESIZED NAME CALLED, `(g)(a)`, looks in no
   argument's namespace (/1): the reader keeps it, `paren_callee(id(N))` (reader 211), and the desugaring calls it with
   no such road. `test/cpp/run/adljoin.cpp`. (1.6.22)
-- A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME (1.6.201; [basic.lookup.unqual]/1; `cpp_block_used/2`): `void
+- A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME (1.6.202; [basic.lookup.unqual]/1; `cpp_block_used/2`): `void
   swap(T &o) { using std::swap; swap(b, o.b); }` in a class, the usual way to write its swap, was `too many arguments to
   function call, expected single argument 'o'`, the member called, a valid program refused. The name stands in the block's
   frame as `$use'(N)`, so it goes where the block ends and an instance made meanwhile does not see it; a call and a use
   of the name after it look in no class, and a lambda in the block has the block's using-declarations in its own body
-  (`cpp_lambda_uses/3`). `test/c/group196/A/bu1.cpp`. (1.6.201)
+  (`cpp_lambda_uses/3`). `test/c/group196/A/bu1.cpp`. (1.6.202)
 - A FUNCTION THAT A BLOCK DECLARES HIDES THE NAME'S OUTER OVERLOADS TO THE BLOCK'S END ([basic.lookup]/1, [over.dcl];
   1.6.22; `'$cpp_blkfns'`, `cpp_blk_hidden/2` in `cpp_fn_exact/4`, `cpp_fn_best/4` and `cpp_adl_joined/4`):
   `{ void ov(int); ov(2.5); }` calls ov(int), the 2.5 converted, where the file's ov(double) was the best of every
@@ -15639,12 +15639,12 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   name's, the set C++ joins (`cpp_conv_to/4`); and a using-DECLARATION of a keyed type at namespace scope (`using
   std::ranges::greater;`, `cpp_hdr_type_using/2`), which a block takes by 0.121's substitution. Each was the bare
   name's: `less l;` a std::less that deduced nothing. `usingnamed.cpp` (C++20). (0.139, 0.160, 0.161)
-- A USING-DIRECTIVE IS TRANSITIVE (1.6.201; [namespace.udir]/4, [namespace.qual]/2; `'$cpp_ns_dir'/2`, `cpp_ns_dirs/2`,
+- A USING-DIRECTIVE IS TRANSITIVE (1.6.202; [namespace.udir]/4, [namespace.qual]/2; `'$cpp_ns_dir'/2`, `cpp_ns_dirs/2`,
   `cpp_dir_closure/3` in `cpp_using_map/4` and `cpp_abs_ns_path/5`): the directives that the nominated namespace holds are in
   force too, an unnamed namespace's own among them, and a qualified name is looked up in the namespaces that its path's
   directives nominate where the path declares no such name. `namespace q { namespace { int qh; } } namespace o { using
   namespace q; } using namespace o;` and `namespace { namespace deep { int dd; } using namespace deep; }` were `use of
-  undeclared identifier 'qh'` and `'dd'`, valid programs refused. `test/c/group196/A/na1.cpp`. (1.6.201)
+  undeclared identifier 'qh'` and `'dd'`, valid programs refused. `test/c/group196/A/na1.cpp`. (1.6.202)
 - AN UNNAMED NAMESPACE IS ITS UNIT'S OWN ([namespace.unnamed]/1: `inline namespace unique {} using namespace unique;
   namespace unique { body }`; 0.192; `cpp_anon_ns_units/2` at the head of `cpp_ns_resolve/2`): it is named
   `_GLOBAL__N_<tag>` (the unit's tag, the Lambdas topic), a using-directive of it stands after its block -- and, for one

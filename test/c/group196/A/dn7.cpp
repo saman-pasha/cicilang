@@ -1,4 +1,4 @@
-// what C++ takes (1.6.201)
+// what C++ takes (1.6.202)
 #include <cstdio>
 struct K { enum { A = 1 } m, n; struct s { int a; } p, *q; int g(); int g(int); typedef int t; static int st; void A2() { enum { A = 9 }; typedef long t; r = A + (int) sizeof(t); } int r; };
 struct s { int v; }; int s2; typedef struct s s; int stat; struct stat { int k; };

@@ -356,7 +356,7 @@ cpp_ea_cv(X0, S) :- cpp_ea_res(X0, X), ( X = base(Q, Sp) -> cpp_ea_base_text(Sp,
 cpp_ea_quals(Q, S0, S) :- ( memberchk(const, Q) -> atom_concat(S0, ' const', S1) ; S1 = S0 ), ( memberchk(volatile, Q) -> atom_concat(S1, ' volatile', S) ; S = S1 ).
 cpp_ea_base_text(Sp, S) :- member(X, Sp), compound(X), ( X = struct(Tag, _) ; X = union(Tag, _) ; X = class(_, Tag, _, _) ; X = enum(Tag, _) ; X = enum_class(Tag, _) ), atom(Tag), !, S = Tag.
 cpp_ea_base_text(Sp, S) :- ir_type_text(base([], Sp), S0), atom(S0), S = S0.
-%% A NAME OF THE FILE SCOPE OR OF A NAMESPACE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL is the reader's in C++ too since 1.6.201
+%% A NAME OF THE FILE SCOPE OR OF A NAMESPACE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL is the reader's in C++ too since 1.6.202
 %% (ccl_scope_dups/3), with clang++'s note and its words of an enumerator
 %% A SECOND DEFINITION (1.6.24; [basic.def.odr]/1: no translation unit holds two definitions of a variable, a
 %% function, a class or an enumeration), in clang++'s words, `redefinition of 'f'': a function of one name and one list of

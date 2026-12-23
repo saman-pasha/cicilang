@@ -1,4 +1,4 @@
-/* a call declares its function, `int g()', for its own later declaration (1.6.201; C90 6.3.2.2) */
+/* a call declares its function, `int g()', for its own later declaration (1.6.202; C90 6.3.2.2) */
 #include "im1.h"
 void f(void) { g(1); h(); g(2); }
 double g(int a) { return a; }

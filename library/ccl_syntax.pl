@@ -1856,7 +1856,7 @@ ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('
     forall(member(T, [fn, obj, ot, ft, st, tag, td, en, im]), ( ccl_redef_table(T, P), ccl_nm_open(P) )), ccl_redef_implicit,
     catch(ccl_redef_items(Is, File), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
-%% A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()', for what comes after it (1.6.201; C90 6.3.2.2, as clang goes on
+%% A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()', for what comes after it (1.6.202; C90 6.3.2.2, as clang goes on
 %% below C23 after its error): the function's own declaration later is `conflicting types for 'g'' where its type is not that one's, and a
 %% static one `static declaration of 'g' follows non-static declaration', with the note `previous implicit declaration is here' at the
 %% call's line. Neither was said. The table im holds the first call of each such name; a library function's call declares the library's
@@ -2033,7 +2033,7 @@ ccl_redef_enum_values([E|Es], Next, Sofar, [E|Vs]) :- ccl_redef_enum_values(Es, 
 ccl_redef_enumerators([], _, _).
 ccl_redef_enumerators([enumerator(N, _)|Es], F, L) :- !,
     ( ccl_redef_seen(en, N, at(F0, L0)) -> ccl_refuse_on(F, L, ['redefinition of enumerator \'', N, '\''], sd(N, here(F0, L0), scope, 'previous definition is here', none))
-    ; member(K, [ot, ft, td]), ccl_redef_seen(K, N, _) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\''], prev(kind, N, L))   % `int g; enum { g };' (1.6.201)
+    ; member(K, [ot, ft, td]), ccl_redef_seen(K, N, _) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\''], prev(kind, N, L))   % `int g; enum { g };' (1.6.202)
     ; ccl_redef_see(en, N, at(F, L)) ), ccl_redef_enumerators(Es, F, L).
 ccl_redef_enumerators([_|Es], F, L) :- ccl_redef_enumerators(Es, F, L).
 %% a typedef again names the same type (C17 6.7/3) -- the types compared resolved; a struct, a union or an enum of no tag
@@ -2055,7 +2055,7 @@ ccl_redef_canon(T, K) :- ( catch(ccl_type_canon(T, K0), _, fail) -> K = K0 ; K =
 ccl_redef_type_words(base(_, [Sp]), N, A) :- ( Sp = struct(anon, B), K = struct ; Sp = union(anon, B), K = union ; Sp = enum(anon, B), K = enum ), B \== none, !, atomic_list_concat([K, ' ', N], A).
 ccl_redef_type_words(T, _, A) :- ccl_redef_words(T, A).
 ccl_redef_words(T, A) :- ( catch(ir_type_aka(T, A0), _, fail), atom(A0) -> A = A0 ; format(atom(A), '~w', [T]) ).
-%% A SECOND DECLARATION OF A NAME IN A BLOCK, A CLASS OR A NAMESPACE (1.6.201; C17 6.7/3, a constraint: "If an identifier has no linkage,
+%% A SECOND DECLARATION OF A NAME IN A BLOCK, A CLASS OR A NAMESPACE (1.6.202; C17 6.7/3, a constraint: "If an identifier has no linkage,
 %% there shall be no more than one declaration of the identifier in the same scope and in the same name space", but a typedef again as
 %% the same type; 6.7.2.3/1, a tag's content once; [basic.scope.scope]/4, [class.mem.general]/5): `struct s { int a; }; struct s { int b;
 %% };', `enum { d = 1 }; enum { d = 2 };', `int g; enum { g };' and `typedef int t; int t;' in a function's body, in C and in C++, were

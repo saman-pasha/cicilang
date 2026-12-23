@@ -478,11 +478,11 @@ dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), dr_note_line(F, L0, ['candidate function not viable: ', T])).
 dr_en(_, ctors(C, Ws), F) :- !, dr_en_class_line(F, C, CL), forall(member(c(L0, K, T), Ws), ( ( L0 == class -> L = CL ; L = L0 ), ( K == copy -> Kw = ' (the implicit copy constructor)' ; K == move -> Kw = ' (the implicit move constructor)' ; Kw = '' ), dr_note_line(F, L, ['candidate constructor', Kw, ' not viable: ', T]) )).
 dr_en(_, member_at(M, L), F) :- !, dr_note_line(F, L, ['''', M, ''' declared here']).
-dr_en(error(not_lowered(redefinition(N)), where(_, line(L))), prev_at(definition, here(P, L)), F) :- P == F, dr_en_twice(def, N, L, P), !.   % C++'s own line, a header's twice (1.6.201)
+dr_en(error(not_lowered(redefinition(N)), where(_, line(L))), prev_at(definition, here(P, L)), F) :- P == F, dr_en_twice(def, N, L, P), !.   % C++'s own line, a header's twice (1.6.202)
 dr_en(_, prev_at(K, here(F0, L)), F) :- !, ( F0 == none -> F1 = F ; F1 = F0 ), dr_note_line(F1, L, ['previous ', K, ' is here']).
 dr_en(_, case(L), F) :- !, dr_note_line(F, L, ['previous case defined here']).
 dr_en(error(refusal(_, here(_, _)), Pv), _, F) :- nonvar(Pv), Pv = prev(K, N, L), !, dr_en_prev(K, N, L, F).
-dr_en(error(refusal(_, here(F, L)), Pv), _, _) :- nonvar(Pv), Pv = sd(N, here(F0, L0), Wh, Nt, Fl), !,   % a second declaration in a scope (1.6.201, ccl_scope_dups/3)
+dr_en(error(refusal(_, here(F, L)), Pv), _, _) :- nonvar(Pv), Pv = sd(N, here(F0, L0), Wh, Nt, Fl), !,   % a second declaration in a scope (1.6.202, ccl_scope_dups/3)
     ( F0 == F, L0 == L, Wh == scope, dr_en_many(F) -> dr_en_twice(sd, N, L, F) ; dr_note_line(F0, L0, [Nt]) ),
     ( Fl = nodecl -> dr_ir_warnings_([w(tokw('declaration does not declare anything', ' [-Wmissing-declarations]'), none, L)], F, F) ; true ).
 dr_en(error(refusal(_, here(F0, L)), Pv), _, F) :- nonvar(Pv), Pv = nearest(C), !, ( ccl_lang(cpp) -> true ; dr_note_line(F0, L, ['did you mean ''', C, '''?']) ),   % clang's correction (1.6.199, ccl_use_nearest/6)
@@ -562,7 +562,7 @@ dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), ( 
     ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), nb_setval('$dr_en_in', P), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W, _) ), !,
     ( K == kind -> W1 = 'previous definition is here' ; W1 = W ), dr_note_line(P, L0, [W1]).
 dr_en_prev(K, N, L, F) :- dr_en_twice(K, N, L, F).
-%% ... A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE (1.6.201; clang's Sema::notePreviousDefinition: the one place of the text
+%% ... A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE (1.6.202; clang's Sema::notePreviousDefinition: the one place of the text
 %% under two #includes): the definition is its own previous one, and clang names the two #include lines, `'./h.h' included multiple times,
 %% additional include site here', and `unguarded header; consider using #ifdef guards or #pragma once' where the header has neither -- a
 %% function's and a template's note is the plain one. No note was said in C, and in C++ the line itself as the previous definition

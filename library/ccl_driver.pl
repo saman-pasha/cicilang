@@ -5048,7 +5048,7 @@ dr_warn_key(w(tent_array, _, _), _, _, 1000000) :- !.   % said at the unit's end
 dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
     (   P \== F -> ( dr_warn_top(W, P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
     ;   W = w(_, _, L), findall(I, ( member(I, ILs), I < L ), Is), length(Is, C), B is 2 * C + 1 ).
-dr_warn_top(W, P, IL) :- ( W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ; dr_top_include_line(P, IL) ).   % a second definition's in a header included twice, at the second #include (1.6.201)
+dr_warn_top(W, P, IL) :- ( W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ; dr_top_include_line(P, IL) ).   % a second definition's in a header included twice, at the second #include (1.6.202)
 dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ).
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 %% ... AND A BOUND'S FOLD AT ITS LINE (1.6.183): the read's notes come to the lowering with the unit's last item (ir_fold_warn/3),

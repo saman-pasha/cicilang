@@ -22,7 +22,7 @@ cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- atom(Ctx), '$cpp_closure_made'(Ctx,
 cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This),
     cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]),
     cpp_lambda_root_key(Ctx, Key, RKey), assertz('$cpp_lambda_cls'(RKey, Name, T, Captures, This)).
-%% THE USING-DECLARATIONS OF THE BLOCKS AROUND A LAMBDA STAND IN ITS BODY TOO (1.6.201, cpp_block_used/2): the closure's body is walked in frames
+%% THE USING-DECLARATIONS OF THE BLOCKS AROUND A LAMBDA STAND IN ITS BODY TOO (1.6.202, cpp_block_used/2): the closure's body is walked in frames
 %% of its own, and `f(k)' in it under the block's `using n::f;' was the enclosing class's member f
 cpp_lambda_uses(Ctx, block(Is), block(Js)) :- Ctx \== none, nb_getval('$ccl_scope', S), S \== [], findall(using(0, name(scoped(P, N))), ( member(F, S), ccl_fr_list(F, Es), member('$use'(N)-P, Es) ), Us), Us \== [], !, append(Us, Is, Js).
 cpp_lambda_uses(_, B, B).
