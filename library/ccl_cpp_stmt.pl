@@ -210,7 +210,13 @@ cpp_stmt_(_, '$anon_bits'(Obj, Ns), empty) :- !, nb_setval('$cpp_anon_bits', yes
 cpp_stmt_(Ctx, expr(L, call(id(B), [A, C])), expr(L, call(id(B), [A1, C1]))) :- memberchk(B, ['__builtin_expect']), nb_getval('$cpp_in_lib', no), \+ cpp_local(B), !,   % A STATEMENT OF __builtin_expect (1.6.115):
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, C, C1).   % the call kept, whose value the lowering says thrown away in clang++'s const words; the call folded to its first argument (cpp_builtin_call/3)
 cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % the value of a statement expression
-cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1).
+cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- !, cpp_expr(Ctx, E, E0), cpp_thrown_away(E, E0, E2), cpp_dropped(E2, E1).
+%% ... `std::move(x);', a cast that the call is written as, has its function's word, `ignoring return value of function declared with
+%% 'nodiscard' attribute', and `static_cast<C>(3);' of a class the cast's own, `expression result unused' (1.6.196; clang's
+%% isUnusedResultAWarning, which asks a functional cast's constructor alone)
+cpp_thrown_away(call(_, _), E0, cast(base([], [void]), E0)) :- E0 = ccast(static, _, _), !, cpp_warn(nd(none, fattr_unused(nodiscard(none)))).
+cpp_thrown_away(ccast(static, T, _), E0, comma(cast(base([], [void]), E0), ccast(static, base([], [int]), int(0)))) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, _), !.   % a value thrown away beside it, which the lowering says in the body's order
+cpp_thrown_away(_, E0, E0).
 %% (cpp_dropped/2: A CLASS'S VALUE THAT IS THROWN AWAY IS DESTROYED, 1.6.196; [class.temporary]/2, /4, [expr.context]/2)
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
 cpp_stmt_(Ctx, assume(L, E), assume(L, E1)) :- !, cpp_expr(Ctx, E, E1).                       % C++23's [[assume(e)]]

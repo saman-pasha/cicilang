@@ -7638,6 +7638,7 @@ ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, i
 ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- !.
 ir_unused_res(cond(_, A, B), W) :- !, ir_unused_res(A, _), ir_unused_res(B, W).
 ir_unused_res(cast(T, X), W) :- !, \+ catch(ccl_resolve_type(T, base(_, [void])), _, fail), ( X = call(_, _), catch(( ccl_type_of(X, XT), ccl_is_integer(T), ccl_is_integer(XT), ccl_resolve_type(T, base(_, Ss)), \+ memberchk('_Bool', Ss) ), _, fail), ir_unused_res(X, W0) -> W = W0 ; W = cast(T, X) ).
+ir_unused_res(ccast(K, T, X), ccast(K, T, X)) :- !, \+ catch(ccl_resolve_type(T, base(_, [void])), _, fail).   % C++'s named and functional casts, `static_cast<int>(x);', a reference's and a call's too (1.6.196)
 %% ... A CALL THAT ITS FUNCTION'S ATTRIBUTE, ITS POINTER'S OR ITS RESULT'S TYPE BIDS TO USE, WHEREVER THE RULE REACHES IT (1.6.196): the right
 %% operand of a comma, a statement expression's last, `({ f(); });', under an integer's cast, `(char)f();', a conditional's arm --
 %% `c ? 2 : f();' has the last arm's words, `c ? f() : 2;' the value's --, and both operands of `&&' and `||', `c && f();' the
@@ -7645,7 +7646,7 @@ ir_unused_res(cast(T, X), W) :- !, \+ catch(ccl_resolve_type(T, base(_, [void]))
 ir_unused_res(call(F, _), fcall(A, F)) :- !, catch(ir_call_fattr(F, A), _, fail).
 ir_unused_res(E, E) :- ( E = neg(_) ; E = pos(_) ; E = not(_) ; E = bitnot(_) ; E = addr(_) ), !.
 ir_unused_res(E, E) :- ( E = deref(_) ; E = member(_, _) ; E = arrow(_, _) ; E = index(_, _) ; E = id(_) ), !, catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ir_volatile_type(T).
-ir_unused_res(E, E) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = llong(_) ; E = ullong(_) ; E = float(_) ; E = chr(_) ; E = str(_) ; E = sizeof(_) ; E = sizeof_type(_) ; E = compound_lit(_, _) ), !.
+ir_unused_res(E, E) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = llong(_) ; E = ullong(_) ; E = float(_) ; E = chr(_) ; E = str(_) ; E = sizeof(_) ; E = sizeof_type(_) ; E = compound_lit(CT, _), \+ ( ccl_lang(cpp), catch(( cpp_class_of_type(CT, Cl), cpp_dtor(Cl, _) ), _, fail) ) ), !.   % a temporary with a destructor is no value thrown away (1.6.196)
 ir_volatile_type(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(Q, _) ; R = ptr(Q, _) ), is_list(Q), memberchk(volatile, Q), !.
 %% an assignment's place, the store made as ir_expr_/4 makes it: an object that its scope drops is dropped first, and
 %% its name is its place again, which takes nothing twice; an own array's element is freed in a block of its own
