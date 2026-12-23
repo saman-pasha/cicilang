@@ -444,7 +444,7 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
     ;   ( ( E0 = move(_) ; Cat == rvalue ) -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, Name) ).
 cpp_ctor(C, Args, Name) :-
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
-    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !,   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
+    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !, nb_setval('$cpp_copy_init', none),   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
     cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, Args, Name) :- \+ ( Args = [E], cpp_class_of_type_of(E, C) ), cpp_member_template_ctor(C, Args, Name), !.   % a constructor template, deduced -- never for the class's own value: that is the copy (implicit, or the class's own), as C++ prefers the non-template
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ; E = E0, Kind = copy ), cpp_class_of_type_of(E, C), \+ cpp_written_copy_ctor(C), !,   % THE IMPLICIT COPY (OR MOVE) CONSTRUCTOR, memberwise, made on demand ([class.copy.ctor]): optional's `__optional_iterator_base' inherits its base's constructors, which brings no copy constructor, and the memberwise copy of `optional' asked its base for one
@@ -457,9 +457,31 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_class_of_type_
     cpp_not_abstract(C), ( E0 = move(_) -> cpp_implicit_rvalue_kind(C, Kind) ; cpp_arg_lvalue(E) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_copy_ctor(C, Kind, Name).
 cpp_ctor(C, Args, Name) :-                                                                      % nothing fitted, no template held: the arity alone, as it always was
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
-    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !,
+    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !, nb_setval('$cpp_copy_init', none),
     cpp_pick(Cands, Args, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_mangle(C, C, [], Name).
+%% A COPY-INITIALIZATION AND AN IMPLICIT CONVERSION ASK NO EXPLICIT CONSTRUCTOR ([over.match.copy]/1.1, [class.conv.ctor]/2; 1.6.196):
+%% `A a = 1;', an argument, a return, a member's `= 7' and an item, over `explicit A(int)' beside `A(long)', take the second, as
+%% clang++ does; each took the exact one, the explicit, with no word, and with the explicit one alone each was built. The class
+%% whose constructor is asked so is '$cpp_copy_init', set around the choice alone (cpp_copy_ctor/3) and put back where a candidate is
+%% chosen: a constructor template's body, made by the choice, has direct-initializations of its own
+cpp_ctor_open(C, Qs) :- ( nb_current('$cpp_copy_init', C) -> \+ cpp_is_explicit(C, Qs) ; true ).
+cpp_implicit_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), Args = [A], ( A = move(X) -> true ; X = A ), \+ catch(cpp_own_value(X, C, _), _, fail), !,
+    ( nb_current('$cpp_copy_init', W) -> true ; W = none ), nb_setval('$cpp_copy_init', C),
+    ( catch(cpp_ctor(C, Args, Name), E, ( nb_setval('$cpp_copy_init', W), throw(E) )) -> nb_setval('$cpp_copy_init', W) ; nb_setval('$cpp_copy_init', W), fail ).
+cpp_implicit_ctor(C, Args, Name) :- cpp_ctor(C, Args, Name).
+%% ... an object's constructor by its initializer's form: `= E' is a copy-initialization, `(...)' and `{...}' a direct one
+cpp_init_ctor(I, C, Args, Name) :- ( I \= ctor(_), I \= init(_), I \== none -> cpp_implicit_ctor(C, Args, Name) ; cpp_ctor(C, Args, Name) ).
+%% ... and the temporary that an implicit conversion makes of a value (cpp_temporary/4)
+cpp_implicit_temp(T, C, A, E) :- nb_getval('$cpp_in_lib', no), !, ( nb_current('$cpp_copy_init', W) -> true ; W = none ), nb_setval('$cpp_copy_init', C),
+    ( catch(cpp_temporary(T, C, [A], E), X, ( nb_setval('$cpp_copy_init', W), throw(X) )) -> nb_setval('$cpp_copy_init', W) ; nb_setval('$cpp_copy_init', W), fail ).
+cpp_implicit_temp(T, C, A, E) :- cpp_temporary(T, C, [A], E).
+%% ... and where none is left, a copy-initialization's words are of the conversion, `no viable conversion from 'int' to 'A'', a
+%% direct one's `no matching constructor for initialization of 'A'' (1.6.196)
+cpp_no_init_ctor(L, I, T, _, [A], _) :- I \= ctor(_), I \= init(_), I \== none, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_refuse(L, cpp_no_conversion(initializing, AS, TS)).
+cpp_no_init_ctor(L, _, _, C, _, NA) :- cpp_refuse(L, no_constructor(C, NA)).
+%% an argument's type in clang++'s words: a string literal's is its array, `const char[2]', and a null pointer's `std::nullptr_t'
+cpp_arg_words(A, S) :- ( cpp_string_literal(A, T) -> true ; catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, \+ cpp_auto_result(T0), ccl_unref(T0, T) ), cpp_null_aka(T, S), !.
 %% A CONSTRUCTOR WITH AN ELLIPSIS ([dcl.fct]/3, [over.match.viable]/2.2; 1.6.155): `W(...)' and `X(int c, ...)' take as
 %% many arguments as their named parameters ask and more; its function is variadic, `va_start' reads its arguments, and its
 %% symbol is clang++'s, `_ZN1XC1Eiz'. `W b(1, 2.0);' was `no matching constructor for initialization of 'W''

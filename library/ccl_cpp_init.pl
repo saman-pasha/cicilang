@@ -100,9 +100,8 @@ cpp_born_arm(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(_), cpp_cla
 cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
     ( T0 = base(_, TS0), memberchk(auto, TS0) -> TN = base([], [typedef(C)]) ; TN = T0 ),   % `auto w = B(7);' constructs its class (1.6.113): it was `not lowered yet: auto'
-    (   I0 \= ctor(_), I0 \= init(_), I0 \== none, nb_getval('$cpp_in_lib', no), catch(cpp_member_conv_fits(copy, TN, C, I0), _, fail)   % a COPY-initialization by the
-    ->  S0 = expr(0, assign('=', id(N), '$cpp_conv_init'(TN, I0)))                                                                         % value's own conversion function (1.6.115)
-    ;   S0 = expr(0, new_at([addr(id(N))], new(TN, As))) ), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
+    S0 = expr(0, new_at([addr(id(N))], new(TN, As))),   % a copy-initialization by the value's own conversion function too (1.6.115; since 1.6.196 by cpp_new_at/5)
+    ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
     cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
 %% A GLOBAL OF GCC'S `init_priority(P)' (1.6.103; GCC's manual, C++ attributes; clang's CodeGenModule): its statements stand in an
@@ -883,12 +882,10 @@ cpp_dmi_users(MT, E, L) :- nb_getval('$cpp_in_lib', no), ( cpp_class_ctx(Cx) -> 
 cpp_dmi_users(_, _, _).
 %% ... and the member's value that its conversion function alone makes (above): of another class, which no constructor of the member's
 %% class takes as it is, nor a constructor template, nor -- the direct road -- a converting constructor through a conversion
-cpp_member_conv_fits(K, MT, MC, A) :- \+ cpp_dtor(MC, _), \+ '$cpp_mt'(MC, ctor, _, _),
-    \+ ( cpp_class(MC, cls(_, _, Ms0, _, _, _)), member(ctor(_, _, [P], _, _), Ms0), ( P = param(RT, _) ; P = param(RT, _, _) ), RT =.. [_, _, base(_, [typedef(MC)])] ),   % the program's own copy constructor; the implicit one, once made, is no copy's
-    \+ ( cpp_class(MC, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), _, _, _), Ms) ),
+cpp_member_conv_fits(K, MT, MC, A) :- \+ '$cpp_mt'(MC, ctor, _, _),   % ... a class with a copy constructor, an assignment or a destructor of its own too, the conversion's value the member itself (1.6.196)
     ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, A, A1)), _, fail),
     cpp_class_of_type_of(A1, D), D \== MC, \+ cpp_derives(D, MC), \+ cpp_ctor_takes_class(MC, D),
-    ( K == direct -> \+ catch(cpp_converting_ctor(MC, A1), _, fail) ; true ), catch(cpp_conv_result(D, MT, _), _, fail), !.
+    ( K == direct -> catch(cpp_no_ctor_converts(MC, A1, D), _, fail) ; true ), catch(cpp_conv_result(D, MT, _), _, fail), !.
 %% A MEMBER THAT ITS DEFAULT MEMBER INITIALIZER INITIALIZES IS INITIALIZED AT THE INITIALIZER'S LINE (1.6.65; the reader's
 %% `dmi_line(N, L)', '$cpp_dmi_line'/3): `X x{};' over `X() = delete' is clang++'s `call to deleted constructor of 'X'' at
 %% the member's line, where its refusal named no line (the implicit constructor's statements have none)
@@ -1227,6 +1224,9 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ( MT =
     ;   memberchk(N-E, Defaults) -> Pre = [expr(L, bind_ref(arrow(this, N), E))|Pre1]
     ;   cpp_trace(reference_member_unbound(N)), Pre = Pre1 ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
+cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),   % ... a value whose conversion function to the member's class makes it: the member is the conversion's value, or its copy where the function gives a reference (1.6.196, cpp_new_at/5)
+    ( memberchk(init(N, Args0), Inits) -> Args0 = [A0], K = direct ; memberchk(N-A0, Defaults) -> true ), ( A0 = init([item([], A)]) -> K = direct ; A = A0, ( K = copy -> true ; true ) ), cpp_member_conv_fits(K, MT, MC, A), !,
+    Pre = [expr(L, new_at([addr(arrow(this, N))], new(MT, [A])))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- \+ memberchk(init(N, _), Inits), memberchk(N-init(Items), Defaults), cpp_class_of_type(MT, _), !,   % A BRACED DEFAULT MEMBER INITIALIZER OF A CLASS MEMBER IS LIST-INITIALIZATION (0.112): an aggregate from its items, its own default member initializers for the rest; a class with constructors through them. Handed over as ONE argument, the braced list itself, libc++'s `__code_point<_CharT> __fill_{}' left std::format's spec parser unregistered (member_not_constructed)
     cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, [init(Items)]), Inits), cpp_designated_items(Items), !,   % A DESIGNATED BRACED LIST, `: m{.a = x, .b = y}' (C++20; the reader's one argument, ccl_designated_list//1, 0.201): the aggregate road, each designator naming its member's place (cpp_agg_values/3)
@@ -1240,14 +1240,11 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- member
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),   % a member that a call's prvalue of its class is (1.6.196, cpp_born_value/2)
     ( memberchk(init(N, Args0), Inits) -> Args0 = [A] ; memberchk(N-A, Defaults) ), nonvar(A), A \= init(_), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_made_by(Cx, A, MC), !,
     Pre = [expr(L, '$cpp_make'(arrow(this, N), MT, A))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
-cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),
-    ( memberchk(init(N, Args0), Inits) -> Args0 = [A], K = direct ; memberchk(N-A, Defaults) -> K = copy ), cpp_member_conv_fits(K, MT, MC, A), !,
-    Pre = [expr(L, assign('=', arrow(this, N), '$cpp_conv_init'(MT, A)))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,   % a member of a class with constructors: constructed
-    ( memberchk(init(N, Args0), Inits) -> cpp_void_ctor_check(MC, Args0, L) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), cpp_dmi_users(MT, E, L), Args0 = [E] ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
+    ( memberchk(init(N, Args0), Inits) -> cpp_void_ctor_check(MC, Args0, L) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), cpp_dmi_users(MT, E, L), Args0 = [E], How = E ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
     ( Args0 = [call(id(TN), TArgs)], atom(TN), cpp_class_of_type(base([], [typedef(TN)]), MC) -> Args = TArgs ; Args = Args0 ),   % A PRVALUE OF THE MEMBER'S OWN CLASS INITIALIZES THE MEMBER IN PLACE ([class.copy.elision]/1; 0.122): `H() : m_(S(5))' is `m_(5)', the S constructed once in the member -- no move constructor runs, and a class that holds its own address stays whole
     length(Args, NA),
-    (   cpp_ctor(MC, Args, CName) -> cpp_fill_defaults(CName, Args, Args1),
+    (   ( nonvar(How), Args = [_] -> cpp_init_ctor(How, MC, Args, CName) ; cpp_ctor(MC, Args, CName) ) -> cpp_fill_defaults(CName, Args, Args1),
         ( Args == [], memberchk(init(N, []), Inits), cpp_value_zeroes(MC) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre0) ; Pre = Pre0 ),   % `m()' of a class whose default constructor is not user-provided: zeroed, then constructed (0.127)
         Pre0 = [expr(L, call(id(CName), [addr(arrow(this, N))|Args1]))|Pre1]
     ;   Args == [], cpp_trivial_default(MC)                                                        % nothing to construct: libc++'s allocator, `allocator() = default' and a converting template
@@ -1256,6 +1253,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_cl
     ->  ( cpp_dtor(MC, _) -> cpp_refuse(L, copy_of_a_class_with_destructor(MC)) ; cpp_empty_class(MC) -> Pre = Pre1 ; Pre = [expr(L, assign('=', arrow(this, N), E))|Pre1] )   % ... and a member with NO BYTES copies none (cpp_zero_fill's rule, from the other side)
     ;   ( Args \== Args0 ; ccl_std_at_least(20) ), cpp_paren_aggregate(MT, Args)                % AN AGGREGATE MEMBER FROM PARENTHESES (C++20; cpp_paren_aggregate/2, 0.197), or from a prvalue of its class handed on above
     ->  findall(item([], A), member(A, Args), Items), cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1)
+    ;   nonvar(How) -> cpp_no_item_ctor(L, MT, MC, E)
     ;   cpp_refuse(L, member_not_constructed(N, MC, NA)) ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 %% AN ARRAY MEMBER (0.41's "array member of objects"): `: cells()' zeroes it (it was `cells = 0', an int into an
