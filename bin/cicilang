@@ -260,6 +260,8 @@ while [ $# -gt 0 ]; do
     -fvisibility=default|-fvisibility=hidden|-fvisibility=internal|-fvisibility=protected) opts="$opts visibility(${1#-fvisibility=})," ;;   # a definition's visibility where nothing says one (1.6.196)
     -fno-c++-static-destructors) opts="$opts static_dtors(no)," ;;   # no object of static storage is destroyed but one of always_destroy (1.6.196)
     -fc++-static-destructors) opts="$opts static_dtors(yes)," ;;
+    -fno-builtin|-ffreestanding) opts="$opts no_builtin(all)," ;;   # the C library's names are no builtins (1.6.196): their declarations have no word
+    -fno-builtin-?*) opts="$opts no_builtin($(q "${1#-fno-builtin-}"))," ;;
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
@@ -323,7 +325,7 @@ res=$("$C" $store query "use_module(library(cicilang)), ccl_drive($inputs, $opts
 # one pass over the answer: diagnostics on stderr, as clang; `cicilang: ...' and `unit(...)' lines on stdout
 case "$opts" in
   *preprocess*) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
-  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
+  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: |^error: |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
 esac
 # THE VERDICT IS THE DRIVER'S OWN LINE (0.302): a line that ends with it, and no line of cocolog's ERROR report, whose
 # trace lists the goals that were left to run -- `write('cicilang: ok')' among them, so an error raised past the inputs
