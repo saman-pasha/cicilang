@@ -5324,9 +5324,22 @@ ccl_cr_item(include(_, _, file(F1, raw, unit(Js))), P, _) :- !, ccl_cr_items(Js,
 ccl_cr_item('$splice'(Js), P, F) :- !, ccl_cr_items(Js, P, F).
 ccl_cr_item(extern_c(_, Js), P, F) :- !, ccl_cr_items(Js, P, F).
 ccl_cr_item(namespace(L, N0, Js), P, F) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon -> ccl_cr_name(N, ns, P, L, F), P1 = [N|P] ; P1 = ['$anon'|P] ), ccl_cr_items(Js, P1, F).
-ccl_cr_item(function(L, _, _, N, _, _, B), P, F) :- !, ( atom(N) -> ccl_cr_name(N, obj, P, L, F) ; true ), ccl_cr_blocks(B, F).
+ccl_cr_item(function(L, _, _, N, Ps, V, B), P, F) :- !, ( atom(N) -> ccl_cr_name(N, obj, P, L, F), ccl_cr_defaults(N, Ps, P, L, F) ; N = operator(Op) -> ( ccl_op_free(Op, Ps, V, L) -> true ; true ) ; true ), ccl_cr_blocks(B, F).
 ccl_cr_item(template(L, TPs, I), P, F) :- !, ccl_cr_tparams(TPs, L, F), ( TPs \== [], ccl_cr_tdef(I, TPs, N, K) -> ccl_cr_name(N, K, P, L, F) ; true ), ( I = function(_, _, _, _, _, _, B) -> ccl_cr_blocks(B, F) ; I = declare(_, base(_, Ss)) -> ccl_cr_bodies(Ss, F) ; true ).
-ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es), forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
+ccl_cr_item(declaration(L, _, _, [var(N, fn(_, Ps, V), _)]), P, F) :- !, ( atom(N) -> ccl_cr_name(N, obj, P, L, F), ccl_cr_defaults(N, Ps, P, L, F) ; N = operator(Op) -> ( ccl_op_free(Op, Ps, V, L) -> true ; true ) ; true ).
+ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es), ( I = declare(_, base(_, [class(_, _, Bs, _)])) -> ccl_cr_bases(Bs, L, F) ; true ), forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
+%% a direct base twice ([class.mi]/3)
+ccl_cr_bases(Bs, L, F) :- ( is_list(Bs), findall(B, ( member(X, Bs), ccl_cr_base(X, B) ), Ns), append(_, [B|R], Ns), memberchk(B, R) -> ccl_refuse_on(F, L, ['base class \'', B, '\' specified more than once as a direct base class']) ; true ).
+ccl_cr_base(base(_, virtual(B)), B) :- !, atom(B).
+ccl_cr_base(base(_, B), B) :- atom(B).
+%% A FUNCTION'S DEFAULT ARGUMENTS OVER ITS DECLARATIONS ([dcl.fct.default]/4): one given twice, and one missing that no earlier declaration gives. The entry holds, of the parameters' types, the line of each default
+ccl_cr_defaults(N, Ps, P, L, F) :- ( member(param(_, _, _), Ps) -> true ; fail ), !, ccl_ool_types_plain(Ps, Ts), ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(P, dflt(Ts, Ds0), _, _), Es) -> true ; findall(none, member(_, Ps), Ds0) ),
+    ccl_cr_dflts(Ps, Ds0, L, F, Ds), ( append(_, [at(_, _)|R], Ds), nth1(I, Ps, param(T, X)), length(Ds, K), length(R, K1), I > K - K1, nth1(I, Ds, none), \+ ccl_ool_pack(T) -> ( X == anon -> W = ['missing default argument on parameter'] ; W = ['missing default argument on parameter \'', X, '\''] ), ccl_refuse_on(F, L, W) ; true ),
+    ccl_nm_put('$ccl_crs', N, [e(P, dflt(Ts, Ds), L, F)|Es]).
+ccl_cr_defaults(_, _, _, _, _).
+ccl_ool_types_plain(Ps, Ts) :- findall(T, ( member(P, Ps), ccl_ool_ptype(P, T) ), Ts).
+ccl_cr_dflts([], [], _, _, []).
+ccl_cr_dflts([Q|Ps], [D0|Ds0], L, F, [D|Ds]) :- ( Q = param(_, _, _) -> ( D0 = at(L0, F0) -> ccl_refuse_noted_on(F, L, ['redefinition of default argument'], [n(F0, L0, ['previous definition is here'])]) ; true ), D = at(L, F) ; D = D0 ), ccl_cr_dflts(Ps, Ds0, L, F, Ds).
 %% the blocks of a class's members' bodies, its nested classes' too
 ccl_cr_bodies([], _).
 ccl_cr_bodies([S|Ss], F) :- ( compound(S), ( S = class(_, _, _, Ms) ; S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms) -> forall(( member(M, Ms), ( M = template(_, _, M1) -> true ; M1 = M ) ), ccl_cr_body(M1, F)) ; true ), ccl_cr_bodies(Ss, F).
@@ -5368,7 +5381,7 @@ ccl_cr_block_again(K0, K, N, W, Nt) :- ccl_cr_again(K0, K, N, W, Nt).
 ccl_cr_member(M, _) :- ( nb_current('$ccl_lib_unit', yes) ; \+ is_list(M) ), !.
 ccl_cr_member(M, Sp) :- ccl_cr_member_(M, Sp).
 ccl_cr_member_([], _).
-ccl_cr_member_([X|Xs], Sp) :- findall(m(N, K, L), ( ccl_cr_entry(X, N, K), ( N = '$ctor' -> Sp = s(L, _, _) ; N = '$dtor' -> Sp = s(L, _, _) ; atom(N) -> ccl_member_line(Sp, N, L) ; Sp = s(L, _, _) ) ), Es), ccl_cr_entries(Es), ccl_cr_member_(Xs, Sp).
+ccl_cr_member_([X|Xs], Sp) :- ( ccl_cr_member_form(X, Sp) -> true ; true ), findall(m(N, K, L), ( ccl_cr_entry(X, N, K), ( N = '$ctor' -> Sp = s(L, _, _) ; N = '$dtor' -> Sp = s(L, _, _) ; atom(N) -> ccl_member_line(Sp, N, L) ; Sp = s(L, _, _) ) ), Es), ccl_cr_entries(Es), ccl_cr_member_(Xs, Sp).
 ccl_cr_entries([]).
 ccl_cr_entries([m(N, K, L)|Es]) :- nb_current('$ccl_cr_ms', Ms), ( member(m(N, K0, L0), Ms), ccl_cr_fault(K0, K, N, W, Nt) -> ccl_here(F, _), ccl_refuse_noted_on(F, L, W, [n(F, L0, Nt)]) ; b_setval('$ccl_cr_ms', [m(N, K, L)|Ms]) ), ccl_cr_entries(Es).
 ccl_cr_entry(typedef(_, Vs), N, td(T)) :- member(var(N, T, _), Vs), atom(N).
@@ -5378,6 +5391,25 @@ ccl_cr_entry(template(_, TPs, method(_, Qs, R, N, Ps, V, B)), N, fn(TPs, Qs, R, 
 ccl_cr_entry(ctor(_, Qs, Ps, _, B), '$ctor', fn(none, Qs, none, Ps, false, D)) :- ccl_cr_defined(B, D).
 ccl_cr_entry(dtor(_, _, B), '$dtor', fn(none, [], none, [], false, D)) :- ccl_cr_defined(B, D).
 ccl_cr_entry(nested(base(_, Ss)), N, K) :- member(S, Ss), ccl_cr_spec(S, N, K).
+%% ... the form of one member: an operator's count, a default that is missing, a member or a base that a constructor initializes twice
+ccl_cr_member_form(method(_, Qs, _, N, Ps, V, _), Sp) :- ( N = operator(Op) -> Sp = s(L, _, _), ( memberchk(static, Qs) -> K = 0 ; K = 1 ), ccl_op_form(Op, Ps, V, K, L) ; Sp = s(L, _, _), ccl_defaults_form(Ps, L) ).
+ccl_cr_member_form(ctor(_, _, Ps, Is, _), s(L, _, _)) :- ccl_defaults_form(Ps, L), is_list(Is), ccl_inits_twice(Is, L).
+ccl_inits_twice(Is, L) :- findall(N, ( member(I, Is), compound(I), arg(1, I, N), atom(N) ), Ns), append(_, [N|R], Ns), memberchk(N, R), !, ccl_here(F, _), ( nb_current('$ccl_cr_ms', Ms), member(m(N, data, _), Ms) -> Wd = 'non-static member \'' ; Wd = 'base \'' ),
+    ccl_refuse_noted_on(F, L, ['multiple initializations given for ', Wd, N, '\''], [n(F, L, ['previous initialization is here'])]).
+%% AN OPERATOR'S PARAMETERS (1.6.196; [over.oper.general]/7, [over.binary], [over.unary]): their count, a member's object among them, and of a function that is no member one of a class or an
+%% enumeration; `=', `[]', `->' and `()' are members. K is 1 for a member of an object, 0 for a static one and a free function
+ccl_op_form(Op, Ps, V, K, L) :- \+ ( member(P, Ps), ( ccl_ool_pack(P) ; P = param(this(_), _) ) ), V == false, ccl_op_arity(Op, Ns, Wd), length(Ps, N0), N is N0 + K, \+ memberchk(N, Ns), !,
+    ( N =:= 1 -> S = '' ; S = s ), ccl_here(F, _), ccl_refuse_on(F, L, ['overloaded \'operator', Op, '\' must be a ', Wd, ' operator (has ', N, ' parameter', S, ')']).
+ccl_op_form(_, _, _, _, _).
+ccl_op_arity(Op, [1], unary) :- memberchk(Op, ['!', '~', '->']), !.
+ccl_op_arity(Op, [1, 2], 'unary or binary') :- memberchk(Op, ['+', '-', '*', '&', '++', '--']), !.
+ccl_op_arity(Op, [2], binary) :- memberchk(Op, ['/', '%', '^', '|', '&&', '||', '==', '!=', '<', '>', '<=', '>=', '<=>', '<<', '>>', '=', '+=', '-=', '*=', '/=', '%=', '^=', '&=', '|=', '<<=', '>>=', '->*']).
+ccl_op_free(Op, Ps, V, L) :- ccl_here(F, _),
+    (   memberchk(Op, ['=', '[]', '->', '()']) -> ccl_refuse_on(F, L, ['overloaded \'operator', Op, '\' must be a non-static member function'])
+    ;   ccl_op_arity(Op, _, _), Ps \== [], \+ ( member(P, Ps), \+ ( ( P = param(T, _) ; P = param(T, _, _) ), ccl_ool_plain(T) ) ) -> ccl_refuse_on(F, L, ['overloaded \'operator', Op, '\' must have at least one parameter of class or enumeration type'])
+    ;   ccl_op_form(Op, Ps, V, 0, L) ).
+%% a parameter with no default after one that has it ([dcl.fct.default]/4), where no declaration before gives it one
+ccl_defaults_form(Ps, L) :- ( append(_, [param(_, _, _)|R], Ps), member(param(T, N), R), \+ ccl_ool_pack(T) -> ccl_here(F, _), ( N == anon -> ccl_refuse_on(F, L, ['missing default argument on parameter']) ; ccl_refuse_on(F, L, ['missing default argument on parameter \'', N, '\'']) ) ; true ).
 %% a type's definition and, of an enumeration that is not scoped, its enumerators
 ccl_cr_spec(S, N, tag) :- compound(S), ( S = struct(N, Ms) ; S = union(N, Ms) ; S = class(_, N, _, Ms) ; S = enum(N, Ms) ; S = enum_class(N, Ms) ), atom(N), N \== anon, is_list(Ms), Ms \= [enum_base(_)].
 ccl_cr_spec(enum(_, Es), N, enr) :- is_list(Es), member(enumerator(N, _), Es).
@@ -6839,8 +6871,11 @@ ccl_range_stmt(L, Decl, R, S, for_each(L, Decl, R, S)).
 ccl_range_decl(_, bindings(Ref, Ns)) --> ccl_line(L), ccl_binding_head(Ref), ccl_p('['), !, ccl_pattern(Ps), ccl_p(']'), { ccl_own_bound(L, Ps), ccl_bind_names(Ps, Ns), ccl_declare_autos(Ns) }.   % `for (auto &[k, v] : m)': a structured binding as the declaration, deferred to the desugaring as bindings/4 (the element's type is the iterator's)
 ccl_range_decl(_, var(N, T, none)) --> ( ccl_kw(const) ; [] ), ccl_kw(auto), !, ( ccl_p('&&'), !, { T = rref([], base([], [auto])) } ; ccl_p('&'), !, { T = ref([], base([], [auto])) } ; ccl_p('*'), !, { T = ptr([], base([], [auto])) } ; { T = base([], [auto]) } ), ccl_id(N).
 ccl_range_decl(Env, var(N, T, none)) --> ccl_decl_specs(Env, block, _, Base), ccl_declarator(Env, Base, N, T).
-ccl_catches(Env, [catch(P, B)|Cs]) --> ccl_kw(catch), !, ccl_p('('), ( ccl_p('...'), !, { P = any } ; ccl_param(Env, P) ), ccl_p(')'), ccl_compound(Env, B), ccl_catches(Env, Cs).
-ccl_catches(_, []) --> [].
+ccl_catches(Env, Cs) --> ccl_comma_here(S0), ccl_catches_(Env, Cs), { ccl_catches_form(Cs, S0) }.
+%% a try with no handler and one after a catch-all are errors ([except.pre]/1, [except.handle]/5; 1.6.196): both were taken
+ccl_catches_form(Cs, S0) :- ( nb_current('$ccl_lib_unit', yes) -> true ; S0 = [tok(_, _, L)|_], ccl_here(F, _), ( Cs == [] -> ccl_refuse_on(F, L, ['expected catch']) ; append(_, [catch(any, _), _|_], Cs) -> findall(L1, append(_, [tok(kw, catch, L1), tok(p, '(', _), tok(p, '...', _)|_], S0), [L2|_]), ccl_refuse_on(F, L2, ['catch-all handler must come last']) ; true ) ).
+ccl_catches_(Env, [catch(P, B)|Cs]) --> ccl_kw(catch), !, ccl_p('('), ( ccl_p('...'), !, { P = any } ; ccl_param(Env, P) ), ccl_p(')'), ccl_compound(Env, B), ccl_catches_(Env, Cs).
+ccl_catches_(_, []) --> [].
 ccl_label_body(_, empty) --> ccl_peek(p, '}'), !, ccl_line(L), ccl_comma_here(S0), { ( ccl_lang(cpp) -> \+ ccl_std_at_least(23) ; \+ ccl_c23_ ) -> ccl_ext_word(label_end, L, S0, 5100) ; true }.                                              % C++23 (and C23): a label at the end of a block
 ccl_label_body(Env, S) --> ccl_statement(Env, S), !.
 ccl_label_body(Env, S) --> ccl_block_item(Env, _, S).
