@@ -4883,6 +4883,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `redefinition of parameter 'a'` with the note `previous declaration is here`, in a prototype and a pointer to a
   function too, which were taken (`ccl_param_dups/2` at the read; a definition's was refused with no note).
   (`group196/D` redefparam.)
+- THE TYPE SPECIFIERS THAT MAKE NO TYPE (1.6.196; C17 6.7.2/2, [dcl.type]/2; clang's DeclSpec, `ccl_spec_combo/1` where
+  the specifiers end): `int int x;`, `char int`, `long short`, `signed unsigned`, `long long long`, `struct S int` are
+  `cannot combine with previous 'int' declaration specifier`, `unsigned double` is `'double' cannot be signed or
+  unsigned`, `short double` `'short double' is invalid`, in C and C++, by a walk of the words in their order over the
+  state of one type, one width and one sign. Each was taken, one of the words deciding the type. A library's text is
+  asked nothing. (`group196/D` speccombo.)
 
 ### Initializers and objects
 
