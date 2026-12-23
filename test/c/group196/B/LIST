@@ -147,3 +147,4 @@ dmi|w|dmi2.cpp|
 instnote|w|instnote3.cpp|
 memaccess|w|dynmem1.cpp|
 traits|r|trivcopy1.cpp|
+hdrword|w|hdrtwice.c|

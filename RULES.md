@@ -21622,7 +21622,8 @@ in the first topic (The ccllib gate).
   `dr_own_text/1`, `dr_own_words/3`, `dr_own_lits/3`, `dr_own_key/5`): a comment's `/*`, a trigraph, a literal's escapes,
   characters and bounds, at the header's line -- each header at each `#include` that the run ran, less the groups that the run
   skipped in it (`pp_own_entry/1`, `pp_skip_note/2`) --, placed by the lines of the `#include`s that brought it (`'$pp_own_ents'`)
-  among the preprocessor's words, from the store or not. They were the file's own alone. A literal's error in a header is said so, and with
+  among the preprocessor's words, from the store or not. A header that the file reads twice says its words twice, each run of them
+  after the `#include` lines of its own inclusion (`dr_own_again/3`, `dr_inc_again/2`; `hdrtwice.c`). They were the file's own alone. A literal's error in a header is said so, and with
   `-w` too, as the file's (`dr_hard_word/1`: `-w` lost it, and the program was built). THE WORDS PAST AN `#include` THAT FINDS NO FILE
   are none (`dr_pp_past_stop/1`), the file's literals after it said theirs before clang's fatal error. TWO FORMS OF THE FILE'S OWN
   TEXT: a block comment's end that a backslash splits is `escaped newline between */ characters at block comment end [-Wcomment]`

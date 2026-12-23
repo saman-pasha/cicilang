@@ -2682,14 +2682,26 @@ dr_pp_warnings :-
 %% (dr_sp_xtoks/2) -- among the preprocessor's words, after `In file included from'. The words were the file's own alone, and a
 %% header's `"\q"', `'ab'', `1e-400' and `/* /*' said none
 dr_own_text(F) :- ( catch(dr_own_text_(F), _, fail) -> true ; true ).
-dr_own_text_(F) :- nb_current('$pp_own_ents', Es0), Es0 \== [], reverse(Es0, Es1), findall(e(P, K, Sk), ( member(o(E, P, _), Es1), atom_concat('$pp_own_sk:', E, KS), nb_getval(KS, Sk0), sort(Sk0, Sk), atom_concat('$pp_stoks:', E, K) ), Es), findall(Ch, member(o(_, _, Ch), Es1), Chs),
-    dr_own_texts(Es, Chs, Os), Os \== [], ( nb_current('$pp_warnings', Ws0) -> true ; Ws0 = [] ), reverse(Ws0, Ws1),
-    findall(K-W, ( member(W, Ws1), dr_own_key(W, F, Es, Chs, K) ), K1), append(K1, Os, K2), keysort(K2, K3), findall(W, member(_-W, K3), Ws2), reverse(Ws2, Ws3), nb_setval('$pp_warnings', Ws3).
+dr_own_text_(F) :- nb_current('$pp_own_ents', Es0), Es0 \== [], reverse(Es0, Es1), findall(e(P, K, Sk), ( member(o(E, P, _, _), Es1), atom_concat('$pp_own_sk:', E, KS), nb_getval(KS, Sk0), sort(Sk0, Sk), atom_concat('$pp_stoks:', E, K) ), Es), dr_own_again(Es1, [], Chs),
+    dr_own_texts(Es, Chs, Os), ( Os \== [] -> true ; member(ch(_, [_|_]), Chs) -> true ), ( nb_current('$pp_warnings', Ws0) -> true ; Ws0 = [] ), reverse(Ws0, Ws1), dr_own_keys(Ws1, F, Es, Chs, [], K1), append(K1, Os, K2), keysort(K2, K3), findall(W, member(_-W, K3), Ws2), reverse(Ws2, Ws3), nb_setval('$pp_warnings', Ws3).
 dr_own_texts([], _, []).
-dr_own_texts([e(P, _, Sk)|Es], [Ch|Chs], Os) :- ( catch(dr_own_words(P, Sk, O0), _, fail) -> true ; O0 = [] ), findall(K-W, ( member(k(L, C)-W, O0), append(Ch, [L, C], K) ), O1), append(O1, Os1, Os), dr_own_texts(Es, Chs, Os1).
+dr_own_texts([e(P, _, Sk)|Es], [ch(Ch, In)|Chs], Os) :- ( catch(dr_own_words(P, Sk, O0), _, fail) -> true ; O0 = [] ), findall(K-W, ( member(k(L, C)-W0, O0), append(Ch, [L, C], K), W0 = warning(P1, L1, M, Fl, own(Ns)), append(In, Ns, Ns1), W = warning(P1, L1, M, Fl, own(Ns1)) ), O1), append(O1, Os1, Os), dr_own_texts(Es, Chs, Os1).
 %% ... a word's place in the unit's order: the lines of the #includes that brought its file, its line, its column
+%% ... AND A HEADER READ TWICE SAYS ITS WORDS TWICE, each run of them after the #include lines of its own inclusion: the lines of a
+%% later inclusion go with its words, inc(P, Ch) at the head of their notes (dr_inc_again/1), and the K-th word of one place of the
+%% preprocessor's is the K-th inclusion's that did not skip the line
+dr_own_again([], _, []).
+dr_own_again([o(_, P, Ls, Ch)|Es], Seen, [ch(Ls, In)|Cs]) :- ( memberchk(P, Seen) -> In = [inc(P, Ch)] ; In = [] ), dr_own_again(Es, [P|Seen], Cs).
+dr_own_keys([], _, _, _, _, []).
+dr_own_keys([W|Ws], F, Es, Chs, Seen, [K-W1|Ks]) :- arg(1, W, P), arg(2, W, L), findall(x, ( member(q(P1, L1), Seen), P1 == P, L1 == L ), Xs), length(Xs, N),
+    (   P \== F, integer(L), findall(C, ( nth1(I, Es, e(P, _, Sk)), \+ dr_skipped_tok(Sk, tok(p, x, L)), nth1(I, Chs, C) ), Cs), nth0(N, Cs, ch(Ls, In)), In \== [], dr_own_marked(W, In, W1) -> append(Ls, [L, 0], K)
+    ;   W1 = W, dr_own_key(W, F, Es, Chs, K) ), dr_own_keys(Ws, F, Es, Chs, [q(P, L)|Seen], Ks).
+dr_own_marked(warning(P, L, M), In, warning(P, L, M, ' [-W#warnings]', pown(In))).
+dr_own_marked(warning(P, L, M, Fl), In, warning(P, L, M, Fl, pown(In))).
+%% the chain of a later inclusion of the header, said once at its first word
+dr_inc_again(Ns0, Ns) :- ( Ns0 = [inc(P, Ch)|Ns] -> ( nb_current('$dr_inc_chains', Cs), memberchk(P-Ch0, Cs), Ch0 == Ch -> true ; ( nb_current('$dr_inc_chains', Cs1) -> true ; Cs1 = [] ), nb_setval('$dr_inc_chains', [P-Ch|Cs1]), nb_setval('$dr_chain_owed', P) ) ; Ns = Ns0 ).
 dr_own_key(W, F, Es, Chs, K) :- arg(1, W, P), arg(2, W, L0), ( integer(L0) -> L = L0 ; L = 0 ), ( W = warning(_, _, _, _, lex(C0)) -> ( C0 = lit(C) -> true ; C = C0 ) ; C = 0 ),
-    ( P == F -> K = [L, C] ; nth1(I, Es, e(P, _, _)), nth1(I, Chs, Ch) -> append(Ch, [L, C], K) ; K = [0, L] ).
+    ( P == F -> K = [L, C] ; nth1(I, Es, e(P, _, _)), nth1(I, Chs, ch(Ch, _)) -> append(Ch, [L, C], K) ; K = [0, L] ).
 dr_own_words(P, Sk, Os) :- dr_file_lines(P, Ss), findall(A, ( member(S, Ss), atom_string(A, S) ), Phys),
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes ; Tri = no ), pp_rawl(Phys, 1, out, Tri, Sk, E3), findall(k(L, C)-warning(P, L, M, Fl, own([])), member(e(L, C, M, Fl), E3), O1),
     nb_setval('$dr_sp', yes), ( catch(dr_own_lits(P, Sk, O2), _, fail) -> true ; O2 = [] ), nb_setval('$dr_sp', no), ( catch(dr_own_chains(P, Sk, O4), _, fail) -> true ; O4 = [] ), ( catch(dr_own_specs(P, Sk, O5), _, fail) -> true ; O5 = [] ), append([O1, O2, O4, O5], O3), keysort(O3, Os).
@@ -3026,7 +3038,7 @@ dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, 
 %% header's stop -- and a read that stops say them first, as before
 dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
 dr_pp_pending(F, PWs) :- ( nb_current('$pp_warnings', Ws0), Ws0 \== [] -> nb_setval('$pp_warnings', []), reverse(Ws0, Ws1),
-    findall(w(PW, P, L), ( member(W, Ws1), ( W = warning(Q, L, M) -> PW = ppw(M, ' [-W#warnings]') ; W = warning(Q, L, M, Fl) -> PW = ppw(M, Fl) ; W = warning(Q, L, M, Fl, own(Ns)) -> ( Ns == [] -> PW = lexw(M, Fl) ; PW = mnoted(lexw(M, Fl), Ns) ) ; W = warning(Q, L, M, Fl, Nt), PW = ppw(M, Fl, Nt) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).   % ... one with its note (1.6.123, pp_warn_note/5)
+    findall(w(PW, P, L), ( member(W, Ws1), ( W = warning(Q, L, M) -> PW = ppw(M, ' [-W#warnings]') ; W = warning(Q, L, M, Fl) -> PW = ppw(M, Fl) ; W = warning(Q, L, M, Fl, own(Ns)) -> ( Ns == [] -> PW = lexw(M, Fl) ; PW = mnoted(lexw(M, Fl), Ns) ) ; W = warning(Q, L, M, Fl, pown(Ns)) -> PW = mnoted(ppw(M, Fl), Ns) ; W = warning(Q, L, M, Fl, Nt), PW = ppw(M, Fl, Nt) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).   % ... one with its note (1.6.123, pp_warn_note/5)
 %% ... THE WORDS OF THE FILE'S TEXT (1.6.124, the preprocessor's pp_warn_lex/4) are no directive's: clang's lexer and its literal
 %% parsers say them as the token is read, so each stands first on its line, in the preprocessor's order of them, and before a
 %% word of an earlier line that its body keeps to its end (dr_late_in_body/2)
@@ -3138,7 +3150,7 @@ dr_block_open(tok(kw, K, _)) :- memberchk(K, [else, do]).
 dr_pp_merge([], Ws, _, Ws) :- !.
 dr_pp_merge(Ps, [], _, Ps) :- !.
 dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
-dr_pp_before([P|Ps], F, EK, [P|Bs], Rest) :- P = w(_, Q, L), dr_pos_key(F, Q, L, K), dr_key_less(K, EK), !, dr_pp_before(Ps, F, EK, Bs, Rest).
+dr_pp_before([P|Ps], F, EK, [P|Bs], Rest) :- P = w(W0, Q, L), ( W0 = mnoted(_, [inc(_, Ch)|_]) -> findall(I, member(_-I, Ch), Is), append(Is, [L], K) ; dr_pos_key(F, Q, L, K) ), dr_key_less(K, EK), !, dr_pp_before(Ps, F, EK, Bs, Rest).
 dr_pp_before(Ps, _, _, [], Ps).
 dr_pos_key(F, Q, L, K) :- ( Q == none -> P = F ; P = Q ), ( P \== F, nb_current('$dr_inc_chains', Cs), memberchk(P-Ch, Cs) -> findall(I, member(_-I, Ch), Is) ; Is = [] ), append(Is, [L], K).
 dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
@@ -3239,7 +3251,7 @@ dr_ptr_warn_tail(nested, ' discards qualifiers in nested pointer types', ' [-Win
 dr_ir_warnings_([], _, _).
 dr_ir_warnings_(Ws, F0, _) :- nb_current('$dr_dry', D), D \== no, !, ( D == collect -> nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [warns(Ws, F0)|Cs]) ; true ).   % words about a stop, asked and not said (1.6.196, dr_collect/3)
 dr_ir_warnings_([w(err(E, Nt), P, _)|Ws], F0, _) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$ir_fail_file', P), dr_report(F0, E), dr_error_note(F0, E, Nt), nb_setval('$ir_fail_file', none), dr_ir_warnings_(Ws, F0, F).   % an error that the build went on from (1.6.196, library(ccl_recover))
-dr_ir_warnings_([w(mnoted(X, Ns), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).   % a word of the tokens with the bodies in place, its macro's note with it (1.6.167, dr_xscan_new/4)
+dr_ir_warnings_([w(mnoted(X, Ns0), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), dr_inc_again(Ns0, Ns), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).   % a word of the tokens with the bodies in place, its macro's note with it (1.6.167, dr_xscan_new/4)
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_bf_true(X, Nm), ( P == none -> F = F0 ; F = P ), catch(dr_true_start(F, L, Nm), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % stdbool's `true' for a one-bit field (1.6.121)
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_op_word(X, _), ( P == none -> F = F0 ; F = P ), catch(dr_op_place(X, F, L, R), _, fail), !,   % an operator's word at its operator (1.6.196)
     (   R == drop -> dr_ir_warnings_(Ws, F0, Last)
@@ -5878,7 +5890,7 @@ dr_fmt_field(width, '*', 'field width').
 dr_fmt_field(precision, '.*', 'field precision').
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M, Fl, lex(_))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
-dr_pp_warnings_([warning(F, L, M, Fl, own(Ns))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl, mnotes(Ns))|Ws]).
+dr_pp_warnings_([warning(F, L, M, Fl, O)|Ws]) :- ( O = own(Ns0) ; O = pown(Ns0) ), !, dr_inc_again(Ns0, Ns), dr_pp_warnings_([warning(F, L, M, Fl, mnotes(Ns))|Ws]).
 dr_pp_warnings_([warning(F, L, M, Fl, mnotes(Ns))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)]), ( dr_warn_off(Fl) -> true ; nb_setval('$dr_mnote', Ns), dr_mnote_say, nb_setval('$dr_mnote', none) ), dr_pp_warnings_(Ws).   % ... and its macros' notes (1.6.196)
 dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)

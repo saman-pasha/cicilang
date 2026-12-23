@@ -1789,7 +1789,7 @@ pp_skip_note(_, _).
 %% that the driver says of the header's text (dr_own_text/1)
 pp_own_entry(E) :- nb_current('$pp_own_text', yes), nb_getval('$pp_top', yes), nb_current('$pp_sent', E), E > 0, nb_getval('$pp_stack', [F|_]), atom_concat('$pp_spath:', E, K), nb_getval(K, P), P == F.
 pp_own_entry_begin :- pp_own_entry(E), !, nb_getval('$pp_stack', [P|_]), atom_concat('$pp_own_sk:', E, K), nb_setval(K, []),
-    nb_getval('$pp_own_chain', Ch0), findall(L, member(_-L, Ch0), Ls), reverse(Ls, Ch), nb_getval('$pp_own_ents', Es), nb_setval('$pp_own_ents', [o(E, P, Ch)|Es]).
+    nb_getval('$pp_own_chain', Ch0), findall(L, member(_-L, Ch0), Ls), reverse(Ls, Ch), nb_getval('$pp_own_ents', Es), reverse(Ch0, Ch1), nb_setval('$pp_own_ents', [o(E, P, Ch, Ch1)|Es]).
 pp_own_entry_begin.
 pp_lit_warns(A, T) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), atom(A), ( atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] -> true ; memberchk(tok(other, _, _), T) -> true ; memberchk(h(tok(other, _, _), _), T) ), !, pp_lit_toks(T, F).
 pp_lit_warns(_, _).
