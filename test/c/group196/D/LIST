@@ -262,3 +262,5 @@ depcpp|w|depcpp8.cpp|
 depcpp|w|depcpp9.cpp|
 typeidref|w|typeidref1.cpp|
 typeidref|w|typeidref2.cpp|
+bitintconst|r|bitintconst1.c|-w
+bitintconst|r|bitintconst2.c|
