@@ -761,11 +761,11 @@ cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,     
         append(Inits0, EInits, Inits1), append(VInits, Inits1, Inits),
         cpp_memberwise_making(cpp_ctor_body(L, C, B, Defaults, Inits, block([]), Out)) ).   % its parts asked nothing: a defaulted copy whose part does not copy is deleted, no error (0.257)
 cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [id(this)|DArgs1]))|Body1])) :-
-    cpp_norm_inits(Inits0, Inits), member(init(N, DArgs), Inits), atom(N), cpp_own_name(C, N), !,   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
+    cpp_norm_inits(Inits0, Inits), member(init(N, DArgs0), Inits), atom(N), cpp_own_name(C, N), !, ( cpp_il_marked(DArgs0, DVs) -> cpp_il_args(C, DVs, DArgs) ; DArgs = DArgs0 ),   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
     ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body])) :-   % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
-    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits), cpp_inits_known(L, C, B, Inits), cpp_ctor_parts_check(L, C, B, Inits),
+    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), cpp_il_inits(C, Inits2, Inits), cpp_inits_known(L, C, B, Inits), cpp_ctor_parts_check(L, C, B, Inits),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
     ->  cpp_vb_build_all(C, B, Vs), cpp_vb_calls_all(Vs, L, C, B, Inits, VCall),   % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
         cpp_vptr_store(L, C, VStore), append(VCall, VStore, VPre), append(VPre, Pre00, Pre)
@@ -986,8 +986,24 @@ cpp_norm_inits([I|Is], [I|Js]) :- cpp_norm_inits(Is, Js).
 %% over `int m' built, the reader keeping it as `m(2.5)'; the reader marks `m{x}' (`'$braced'(X)') and its item is asked as a
 %% braced scalar's is, clang++'s `type 'double' cannot be narrowed to 'int' in initializer list'. A base's or a class
 %% member's braces keep their road, the mark taken off
-cpp_braced_args(N, ['$braced'(X)], [A]) :- !, ( nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT) -> A = '$narrow_checked'(MT, X) ; A = X ).
+cpp_braced_args(N, ['$bracedl'([X])], As) :- !, cpp_braced_args(N, ['$braced'(X)], As).
+cpp_braced_args(N, ['$braced'(X)], [A]) :- nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT), !, A = '$narrow_checked'(MT, X).
 cpp_braced_args(_, As, As).
+%% A BRACED MEM-INITIALIZER OF A CLASS WITH AN INITIALIZER-LIST CONSTRUCTOR ([over.match.list]/1.1, [class.base.init]/7; 1.6.201):
+%% `struct A { std::vector<int> w; A() : w{3} {} };' made three zeros, clang++ one 3, `v{1, 2}' one 2, a base's `L{1, 2}' and a
+%% delegating `L{1, 2}' the constructor over the items, and a string's `s{'a', 'b'}' a count and a character. The reader marks the
+%% braces, `'$braced'(X)' of one item and `'$bracedl'(Xs)' of more, and where an initializer-list constructor of the member's, the
+%% base's or the class's own takes the items (cpp_il_braced/3) the one argument is their list; else the items are the arguments, as
+%% parentheses' are, the marks taken off
+cpp_il_inits(_, [], []).
+cpp_il_inits(C, [init(N, As0)|Is], [init(N, As)|Js]) :- !, ( cpp_il_marked(As0, Vs) -> ( cpp_il_target(C, N, T) -> true ; T = none ), cpp_il_args(T, Vs, As) ; As = As0 ), cpp_il_inits(C, Is, Js).
+cpp_il_inits(C, [I|Is], [I|Js]) :- cpp_il_inits(C, Is, Js).
+cpp_il_marked(['$braced'(X)], [X]).
+cpp_il_marked(['$bracedl'(Xs)], Xs).
+cpp_il_target(C, N, T) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), !, cpp_class_of_type(MT, T).
+cpp_il_target(C, N, B) :- cpp_direct_bases(C, Bs), ( member(B, Bs), B == N -> true ; member(B, Bs), cpp_alias_base_init(C, B, [init(N, [])], _) -> true ).
+cpp_il_args(T, Vs, [IL]) :- T \== none, cpp_has_ctors(T), findall(item([], V), member(V, Vs), Items), cpp_il_braced(T, Items, ET), !, cpp_init_list(ET, Items, IL).
+cpp_il_args(_, Vs, Vs).
 %% ... an array, a reference and a function are no scalars of one braced item (1.6.79, mended after its chain): `first_{0}'
 %% zeroes the array (arraybrace.cpp, libc++'s __bitset), `r{x}' binds the reference; and a pack's expansion, `__vals{xs...}', is
 %% not marked (the reader), its count known only once it expands (libc++'s mdspan)

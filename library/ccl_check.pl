@@ -4008,7 +4008,7 @@ ck_env_key(E0, St, K) :- ck_lj_root(E0, G, ptr), ck_frame_slot(G), ck_state(St, 
     ( ck_buf_path(E2, _, T, val), ccl_locals(Ls), findall(I, ( nth0(I, Ls, F), memberchk(X-_, F) ), Is), nth0(N, Is, I1) -> length(Ls, Len), D is Len - I1, K = l(D, T) ; K = any ).
 ck_env_key(E00, St, K) :- ck_frame_place(E00, St, E0), ck_strip_casts(E0, E1), ck_env_place(E1, E2), ( catch(ck_resolve(E2, St, E3), _, fail) -> true ; E3 = E2 ), ck_env_place(E3, E), ck_buf_key(E, K).
 ck_buf_key(E, K) :- ck_buf_path(E, R, T, M), !,
-    (   M == val, \+ ck_env_param(R) -> ( ck_local_type(R, _) -> ccl_locals(Ls), ck_frame_index(Ls, R, 0, I), length(Ls, Len), D is Len - I, K = l(D, T) ; K = g(T) )
+    (   M == val, \+ ck_env_param(R) -> ( ck_local_type(R, _) -> nb_getval('$ccl_scope', Ls), ck_frame_index(Ls, R, 0, I), length(Ls, Len), D is Len - I, K = l(D, T) ; K = g(T) )
     ;   ck_local_type(R, _), nb_current('$ck_sj_ptrs', Ws), \+ memberchk(R, Ws) -> K = p(R, T)
     ;   K = any ).
 ck_buf_key(_, any).
