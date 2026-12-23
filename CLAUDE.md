@@ -457,6 +457,7 @@ module/cicilang.c, ccl_llvm.c, ccl_uninames.h, ccl_xid.h, sdk.cicili
 library/ccl_syntax.pl       the DCG lexer (the specification and the fallback), the parser, the symbol table kept
                             while parsing, ccl_reader_version/1
 library/ccl_alike.pl        forms that the language says by others, written as those before the words are parsed
+library/ccl_recover.pl      a build that goes on after an error (1.6.196): where the read starts again, each error in its place
 library/ccl_pp.pl           the preprocessor in cocolog: directives, macros, built-ins; pp_predef/3 facts at its end
 library/ccl_include.pl      #include: the inclusion path, the nested read, .pl macro files, #cocolog blocks, the
                             cycle guard, the KB cache, the header macro tables, the C++ summaries and their AST files
