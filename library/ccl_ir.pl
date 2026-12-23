@@ -350,7 +350,7 @@ ir_refs_([A|As], R0, R) :- ir_refs(A, R0, R1), ir_refs_(As, R1, R).
 ir_inst_syms(Us) :- retractall('$ir_inst_sym'(_, _)), findall(N-F, ( member(unit(Is), Us), ir_inst_file(Is, N, F) ), NFs0), sort(NFs0, NFs),
     ( NFs == [] -> true ; findall(D, ( member(unit(Is), Us), ir_inst_def(Is, D) ), Ds0), sort(Ds0, Ds), forall(member(D, Ds), ir_inst_sym_note(D, NFs)) ).
 ir_inst_file(Is, N, F) :- member(I, Is),
-    (   I = include(_, _, macros(P, Ms)), ccl_own_header(P), F = file(P), member(macro(M, _, 3), Ms), atom_concat(type_, N, M)
+    (   I = include(_, _, macros(P, Ms)), ccl_prog_file(P), F = file(P), member(macro(M, _, 3), Ms), atom_concat(type_, N, M)
     ;   I = cocolog(_, Tx), atom(Tx), F = text(Tx), atom_codes(Tx, Cs), catch(ccl_pl_clauses(Cs, Ts), _, fail), ccl_pl_heads(Ts, Ms), member(macro(M, _, 3), Ms), atom_concat(type_, N, M)
     ;   I = include(_, _, file(_, _, unit(Js))), is_list(Js), ir_inst_file(Js, N, F) ).
 ir_inst_def(Is, N) :- member(I, Is),
@@ -2597,6 +2597,7 @@ ir_fail_on(What, E) :-
         ( nb_current('$ir_abs_of', As), select(F-A, As, As1), A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval('$ir_abs_of', As1), ir_warn(tokw(M, ' [-Wabsolute-value]')) ; true )
     ;   ir_fail(What) ).
 %% ... the source's type by the typedef that names it, `'ip' (aka 'int *')' (1.6.196)
+ir_src_aka(E, _, A) :- ( E = sizeof_type(_) ; E = sizeof(_) ), pp_arch(Ar), memberchk(Ar, [x86_64, aarch64, arm64]), !, ir_fmt_tx('$size_t', A).   % `'__size_t' (aka 'unsigned long')'
 ir_src_aka(E, _, A) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ir_has_typedef(T), !, ( ir_unqual(T, U) -> true ; U = T ), ir_type_aka(U, A).
 ir_src_aka(_, T, A) :- ir_type_aka(T, A).
 %% ... AN EXPRESSION WHOSE VALUE IS ZERO, no literal 0, as a null pointer (1.6.196; clang's CheckPointerConversion, -Wnon-literal-null-conversion):
@@ -2633,6 +2634,7 @@ ir_const_conv_warn(_, _, _).
 %% condition leaves says a literal's word and that of a value of the target's own width alone, the others being held to the code that a path reaches; the conditional and
 %% the comma were asked whole, whose value folds nowhere
 ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T, F), \+ ir_cond_parens(C) -> true ; T = yes, F = yes ), ir_conv_value_of(A, Lv, T, Vs1), ir_conv_value_of(B, Lv, F, Vs2), append(Vs1, Vs2, Vs).
+ir_conv_values(comma(_, B0), _, _, []) :- ( B0 = paren(B) -> true ; B = B0 ), B = cond(_, _, _), !.   % ... a conditional under a comma is asked nothing by clang
 ir_conv_values(comma(_, B), _, Lv0, Vs) :- !, ( ccl_lang(cpp) -> Lv = comma(Lv0) ; Lv = Lv0 ), ir_conv_value_of(B, Lv, yes, Vs).   % C++'s comma is no literal to clang++
 ir_conv_values(E, ET, Lv, [v(E, ET, Lv)]).
 ir_conv_value_of(E, Lv0, Can, Vs) :- ( Can == no -> Lv = dead ; Lv = Lv0 ), ( catch(ccl_type_of(E, T), _, fail), T \== unknown -> ir_conv_values(E, T, Lv, Vs) ; Vs = [] ).
@@ -5453,7 +5455,7 @@ ir_gitems_arr([item(D, X)|Is], E, Ps) :-
     ;   Rest = Is, ( D = [_, _|_] -> Qs = [] ; ir_gitems(E, X, Qs) ) ),
     ir_gitems_arr(Rest, E, Rs), append(Qs, Rs, Ps).
 ir_gitem_type(X, T) :- catch(ccl_type_of(X, ET0), _, fail), ET0 \== unknown, ccl_decay(ET0, ET), ccl_resolve_type(T, R), ccl_resolve_type(ET, ER), ( ER = ptr(_, _) -> EP = yes ; EP = no ), !,
-    (   ( R = ptr(_, _), ccl_is_float(ER) ; ccl_is_float(R), EP == yes ) -> ( ir_str_arr_text(X, A) -> true ; ir_type_aka(ET0, A) ), ir_type_aka(T, B), ( ir_int_conv_hint(ptr_int, X, ET, T, amp) -> H = remove_amp ; H = none ), ir_fail(site_conversion(initializing, A, B, H))
+    (   ( R = ptr(_, _), ccl_is_float(ER) ; ccl_is_float(R), EP == yes ) -> ( ir_str_arr_text(X, A) -> true ; ir_type_aka(ET0, A) ), ir_type_aka(T, B), ( ir_int_conv_hint(ptr_int, X, ET, T, remove_amp) -> H = remove_amp ; H = none ), ir_fail(site_conversion(initializing, A, B, H))
     ;   ( R = ptr(_, _) ; EP == yes )
     ->  catch(ir_ptr_site_check(initializing, X, ET, T), error(not_lowered(W0), Wh), ( ( W0 = c_int_conversion(ptr_int, St, A, B, H0), ccl_size_of(R, Sz), Sz < 8 -> W1 = c_int_conversion(ptr_int, St, A, B, notconst(H0)) ; W1 = W0 ), throw(error(not_lowered(W1), Wh)) ))
     ;   true ).
@@ -10473,13 +10475,37 @@ ir_gunion(Items, UT, LL, C) :-
 %% 8 bytes), is basic_streambuf::seekpos's parameter, declared in every stream's table: `use of undefined type named
 %% 'struct.fpos.mbstate_t'' failed every C++ program with a stream on the Intel Mac
 ir_assemble(IR) :-
-    ir_inits_emit, ccl_log_back('$ir_externs', Es), ir_alias_targets_defined, ir_declares(Es, Decls),
+    ir_inits_emit, ccl_log_back('$ir_externs', Es), ir_alias_targets_defined, ir_declares(Es, Decls0),
     ccl_log_back('$ir_structs', Ss), ir_struct_defs(Ss, SDefs),
-    ccl_log_list('$ir_strings', Strings), ccl_log_list('$ir_gdefs', Gs),
-    ccl_log_list('$ir_fdefs', Fs),
+    ccl_log_list('$ir_strings', Strings0), ccl_log_list('$ir_gdefs', Gs0),
+    ccl_log_list('$ir_fdefs', Fs0), ir_live_defs(Strings0, Gs0, Fs0, Decls0, Strings, Gs, Fs, Decls),
     nb_getval('$ir_masm', MAs), append(['; cicilang'|MAs], [''|SDefs], L0), append(L0, Strings, L1), append(L1, Gs, L2), append(L2, [''|Fs], L3), append(L3, Decls, L4),
     ir_dbg_module(DL), append(L4, DL, L5),
     ir_join(L5, '\n', IR).
+%% A DEFINITION THAT NOTHING OF THE UNIT NAMES AND THAT NO OTHER UNIT CAN ASK IS NOT EMITTED (1.6.196; clang's CodeGenModule, which defers an
+%% internal or a linkonce definition until a use asks it): `static int z = 5;', a static function that no call names, `namespace { int q; }', the
+%% constructor, the members, the table and the type information of a class that the unit never makes, and a library's instance that only an
+%% unevaluated operand asked. Each was in the IR's text and, at -O0, in the object -- of 628 definitions of a program over <vector>, 183. What is
+%% reached from the definitions that stay (external, weak, llvm.used, the constructors' lists) by the names that each text holds is kept; a
+%% name that an assembly's text alone holds is none, as clang's. A definition's words are said all the same: it was lowered
+ir_live_defs(Ss0, Gs0, Fs0, Es0, Ss, Gs, Fs, Es) :-
+    append(Ss0, Gs0, L1), append(L1, Fs0, L2), append(L2, Es0, L), findall(d(N, K, Rs), ( member(T, L), ir_def_parts(T, N, K, Rs) ), Ds),
+    memberchk(d(_, dead, _), Ds), !,
+    ccl_nm_open('$ir_live_refs'), ccl_nm_open('$ir_live'), forall(member(d(N, _, Rs), Ds), ccl_nm_put('$ir_live_refs', N, Rs)),
+    findall(N, member(d(N, kept, _), Ds), Roots), ir_live_walk(Roots),
+    ir_live_kept(Ss0, Ds, D1, Ss), ir_live_kept(Gs0, D1, D2, Gs), ir_live_kept(Fs0, D2, D3, Fs), ir_live_kept(Es0, D3, _, Es).
+ir_live_defs(Ss, Gs, Fs, Es, Ss, Gs, Fs, Es).
+%% ... a text's name, whether another unit or the toolchain can ask it, and the names that it holds
+ir_def_parts(T, N, K, Rs) :- split_string(T, "@", "", [P0|Ps]), ( Ps = [H|Qs] -> true ; atom_string('', H), Qs = [] ), ir_at_name(H, N),
+    ( sub_atom(T, _, _, _, '\n@') -> K = kept   % a text of two definitions
+    ; ( sub_atom(P0, 0, _, _, 'define internal ') ; sub_atom(P0, 0, _, _, 'define linkonce') ; sub_atom(P0, 0, _, _, 'define available_externally ') ; sub_atom(P0, 0, _, _, 'declare ') ) -> K = dead   % a declaration that no text names too
+    ; atom_string('', P0), sub_atom(H, B, 3, _, ' = '), !, B1 is B + 3, ( sub_atom(H, B1, _, _, 'internal ') ; sub_atom(H, B1, _, _, 'private ') ; sub_atom(H, B1, _, _, linkonce) ; sub_atom(H, B1, _, _, external) ) -> K = dead ; K = kept ), !,
+    findall(R, ( member(Q, Qs), ir_at_name(Q, R) ), Rs0), sort(Rs0, Rs).
+ir_at_name(P, N) :- ( sub_atom(P, 0, 1, _, '"') -> split_string(P, "\"", "", [_, N0|_]) ; split_string(P, " ,()[]{}<>\n;:*=", "", [N0|_]) ), atom_string(N, N0).
+ir_live_walk([]).
+ir_live_walk([N|Ns]) :- ( ccl_nm_get('$ir_live_refs', N, Rs), \+ ccl_nm_get('$ir_live', N, _) -> ccl_nm_put('$ir_live', N, yes), append(Rs, Ns, Ns1) ; Ns1 = Ns ), ir_live_walk(Ns1).
+ir_live_kept([], Ds, Ds, []).
+ir_live_kept([T|Ts], [d(N, _, _)|Ds0], Ds, Ks) :- ( ccl_nm_get('$ir_live', N, _) -> Ks = [T|Ks1] ; Ks = Ks1 ), ir_live_kept(Ts, Ds0, Ds, Ks1).
 %% GCC'S CONSTRUCTOR AND DESTRUCTOR (1.6.8; GCC's manual, Common Function Attributes; clang's CodeGenModule): a function
 %% defined with the mark on its result, or with a declaration of its name that has it, is an entry of the unit's list at
 %% its priority, in the order of the definitions (ir_inits_note/3); the module has one @llvm.global_ctors of the

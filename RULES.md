@@ -19887,6 +19887,16 @@ in the first topic (The ccllib gate).
   one on the statement's line. A CLOSURE'S PLACE (`cpp_closure_spelled/2`) is its header's in a header, and the
   macro's name where a macro writes the lambda; they were `(lambda at f.cpp:67108866:1)` and the line's first column.
   `test/c/group196/E/unnplace1.c` to `unnplace9.c`, `closplace1.cpp`. (1.6.196)
+- A DEFINITION THAT NOTHING OF THE UNIT NAMES AND THAT NO OTHER UNIT CAN ASK IS NOT EMITTED (1.6.196; clang's
+  CodeGenModule, which defers an internal or a linkonce definition until a use asks it; `ir_live_defs/8` in
+  `ir_assemble/1`): an unused `static int z = 5;`, `namespace { int q; }`, a constexpr constant that folded away, the
+  constructor, the members, the table and the type information of a class that the unit never makes, and a library's
+  instance that only an unevaluated operand asked. From the definitions that stay -- external and weak ones,
+  `llvm.used`, the constructors' lists -- what each text names is reached, and an internal, private, linkonce or
+  available_externally definition, or a declaration, that is not reached is left out; a name that an assembly's text
+  alone holds is none, as clang's. The definition was lowered, so its words are said. Of the 628 definitions of a
+  program over <vector>, <string> and <memory>, 183 were such, 15% of the text. `test/c/group196/E/deaddef1.cpp` and
+  `deaddef1.c` hold what is kept, and that what is left names nothing. (1.6.196)
 
 ### The pipeline
 
@@ -27466,8 +27476,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: `invalid operands to binary expression`
   says no note of the operator functions that do not take the operands, and an array's braced elements of a class that
   no constructor makes say the first's words alone. SYMBOLS: the type information of a class of secondary tables whose
-  key function another unit defines is weak in every unit; the tables of classes that the unit does not use are in the
-  IR's text; an internal constant or object that nothing names is emitted, C's and C++'s, where clang emits none;
+  key function another unit defines is weak in every unit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. WORDS: clang++'s `static assertion failed
   due to requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked
   for it; and a variable template's array of class objects is no constant, `tv<3>[1].a`. (1.6.193, 1.6.196)
