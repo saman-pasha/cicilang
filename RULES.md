@@ -4879,6 +4879,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   ConstantArrayType::getMaxSizeBits; `ccl_array_large/2` where a declarator's suffix wraps its type,
   `ccl_wrap_suffix/3`), a file's, a block's, a member's, a parameter's, a typedef's and a type's name's: the first two
   were an internal error, the rest taken. (`group196/D` bigarray.)
+- TWO PARAMETERS OF ONE NAME (1.6.196; C17 6.2.1/4, 6.7/3, [dcl.fct]/13): `int g(int a, int a);` is clang's
+  `redefinition of parameter 'a'` with the note `previous declaration is here`, in a prototype and a pointer to a
+  function too, which were taken (`ccl_param_dups/2` at the read; a definition's was refused with no note).
+  (`group196/D` redefparam.)
 
 ### Initializers and objects
 
@@ -22393,6 +22397,12 @@ in the first topic (The ccllib gate).
   (void)'`, `g += 1` its `invalid operands to binary expression` (`ir_arr_target/2`, C++'s `cpp_arr_target/1` and
   `cpp_ptr_step/1`). The first two were taken and stored into the function's code, the rest `not lowered yet`.
   (`group196/D` fnassign.)
+- A UNION IS AN OPERAND OF NO ARITHMETIC (1.6.196; C17 6.5.3.3/1, 6.5.5/2, 6.5.6/2, 6.5.8/2): `u + 1.5`, `-u` and `r <
+  u` over a union are clang's `invalid operands to binary expression ('union num' and 'double')` and `invalid argument
+  type` (`ir_operand_kind/3`, `ir_unary_bad/3`): its LLVM type is its widest member's, so the first two were taken and
+  the third was `not lowered yet: type(unknown)`. A called object's type is its value's, with no `const`
+  (`ir_uncallable/2`), and a conditional's arm that names nothing has the undeclared name's words. (`group196/D`
+  unionop, calledconst, condundecl.)
 
 ### Decimal floating types
 
