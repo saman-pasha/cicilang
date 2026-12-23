@@ -66,3 +66,18 @@ thread-objects|r|thrunit1.cpp|thrunit1b.cpp -lc++abi
 thread-objects|r|exttls1.c|exttls1b.c
 agg-place|r|aggplace1.cpp|-lc++abi -Wno-c99-designator
 agg-place|r|aggplace2.cpp|-lc++abi -Wno-c99-designator
+static-types|w|ginit1.c|
+static-types|w|ginit2.c|
+static-types|w|ginit3.c|
+static-types|w|ginit4.c|
+static-types|w|ginit5.c|
+static-types|w|ginit6.c|
+static-types|w|ginit7.c|
+static-types|w|ginit8.c|
+static-types|w|ginit9.c|
+static-types|r|ginit10.c|
+static-types|r|ginit11.c|
+static-types|r|elidestr1.c|
+static-types|r|boolptr1.cpp|
+static-types|f|vecglobal1.c|
+static-types|e|vecglobal2.c|
