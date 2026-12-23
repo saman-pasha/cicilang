@@ -1994,10 +1994,12 @@ cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(_
 cpp_agg_inits([member(MT, M, _)|Ds], [init([])|Es], Defs, Obj, L, Inits) :- MT = base(_, [union(anon, Ns)]), memberchk(default_init(_, _), Ns), !,   % an ANONYMOUS UNION'S EMPTY BRACES are its member's default member initializer, as no item is (1.6.55)
     cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1), cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits1).
 cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- cpp_member_from(MT, member(Obj, M), E, L, Inits, Inits1), cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits1).
+cpp_agg_dmi_line(Obj, M, _, ML) :- nb_current('$cpp_in_lib', no), catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, C), atom(C), \+ '$ir_hfile'(C, _), '$cpp_dmi_line'(C, M, ML) ), _, fail), integer(ML), ML > 0, !.
+cpp_agg_dmi_line(_, _, L, L).
 %% a member with no item takes its DEFAULT MEMBER INITIALIZER ([dcl.init.aggr]/5.1; 0.112): libc++'s `__code_point<char>'
 %% writes `char __data[4] = {' '}', std::format's fill; else it is value-initialized
 cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1) :-
-    (   memberchk(M-D, Defs) -> cpp_member_from(MT, member(Obj, M), D, L, Inits, Inits1)
+    (   memberchk(M-D, Defs) -> cpp_agg_dmi_line(Obj, M, L, L1), cpp_member_from(MT, member(Obj, M), D, L1, Inits, Inits1)   % its words at the member's own line (1.6.196)
     ;   MT = base(_, [union(anon, Ns)]), member(default_init(F, D), Ns), cpp_anon_field(MT, F, FT)   % AN ANONYMOUS UNION BY ITS MEMBER'S DEFAULT MEMBER INITIALIZER (1.6.55): `S t{}' zeroed it
     ->  cpp_member_from(FT, member(member(Obj, M), F), D, L, Inits, Inits1)
     ;   cpp_agg_member_fault(MT, W) -> cpp_refuse(L, W)

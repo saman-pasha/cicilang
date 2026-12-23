@@ -20424,6 +20424,21 @@ in the first topic (The ccllib gate).
   a[](1.5, 2);`, `char c[](300, 2);`, `U u(1.5);` and `P p(l, 2)` over a `long l` were refused in the words of a braced
   list's narrowing (`parenaggr2.cpp`, found by the C++ gate of chain80). A nested braced list keeps its own rule; see
   the record of what 1.6.75 leaves.
+- ... AND ITS ITEMS' CONVERSIONS HAVE THEIR WORDS (1.6.196; `cpp_paren_items_/3`, `cpp_init_conv/3`, `cpp_paren_values/2`): the cast that keeps
+  the narrowing away is marked and taken off once the narrowing is asked, so that `P p(300, 1.5);` says both conversions, as
+  clang++ does. `test/c/group196/B/parenagg1.cpp`. (1.6.196)
+- C++: A BRACED new's AND A CONSTRUCTOR'S BRACED ITEMS NARROW TOO (1.6.196; [dcl.init.list]/3.7 and /7, [expr.new]/23): `new P{1.5, 2}`,
+  `new int[2]{1, 2.5}` and `new Q{303}`, `Q q{303};` and a global's over `Q(signed char)` were taken with a warning, the braces
+  read as parentheses; an aggregate's items are judged as a declaration's (`cpp_new_narrow/2`), an array's against its element
+  (`cpp_new_narrow_elems/2`), a constructor's against the parameters of the one that the list chose (`cpp_list_ctor_narrow/3`).
+  A CONSTANT IS WHAT THE EVALUATOR FOLDS (`cpp_fp_const/2`): `constexpr double d = 2.0; float x{d};` in a block was refused as no
+  constant, a program that clang++ builds. An item on a later line of a new's or a mem-initializer's braces has its own line
+  (`ccl_brace_args//1`). `test/c/group196/B/newnarrow1.cpp`, `newnarrow2.cpp` and `meminit1.cpp`. (1.6.196)
+- C++: A SCALAR'S MEM-INITIALIZER OF A BRACED LIST IN PARENTHESES (1.6.196; `cpp_braced_args/3`): `B() : u({7}) {}` over `unsigned char u`
+  is `cannot initialize non-class type 'unsigned char' with a parenthesized initializer list`, at the member's name; it was `not
+  lowered yet: expr(init(...))`. `test/c/group196/B/meminit1.cpp`. (1.6.196)
+- C++: A STATIC LOCAL'S INITIALIZER MAY NAME A BLOCK'S const INTEGER (1.6.196; [expr.const]/4; `ir_gconst/3`): `const int k = 3; static int s
+  = k;` was `not lowered yet: global_init(id(k))`, a program that clang++ builds. `test/c/group196/B/constlocal1.cpp`. (1.6.196)
 - `&&` and `||` branch and join in a `phi i1`. A comparison, `!`, `&&` and `||` give C's `int` (`ir_bool/2`) and C++'s
   `bool`, an `i8` (`ir_truth/4`, the inference's `ccl_truth_type/1`; 0.127). (M2, 0.127)
 - AN ARM THAT DOES NOT REACH ITS JOIN IS NO ENTRY OF THE JOIN'S PHI (1.6.10; `ir_arm_join/3`, `ir_phi/3`): a trap or
@@ -23433,6 +23448,24 @@ in the first topic (The ccllib gate).
   word. The items' walk gives the names and the values in their order, a nested list's at its item, and the words of the list
   change places among themselves; where the line has two designators of one member the note is by the word's own
   (`dr_item_nth/6`). `test/c/group196/B/bforder1.c`. (1.6.196)
+- A DEFAULT MEMBER INITIALIZER'S WORDS (1.6.196; clang's ActOnFinishCXXInClassMemberInitializer, then BuildCXXDefaultInitExpr at each
+  use; `cpp_dmi_note/5`, `dr_ctor_words/8`): `struct A { signed char c = 300; };` says its conversion once at the class, at the
+  member's line; again in each constructor that the program defines and that names no value for the member, in the
+  constructor's place; again, at the member's line, where an aggregate's list leaves the member out; and once where the
+  class's implicit or defaulted default constructor is made, at its first use, with `in implicit default constructor for 'A'
+  first required here` under its first word, the outer constructors' after it, the innermost first. What Sema holds to a body's
+  end is said once the constructor is made, with the outer ones' notes alone. The lowering sets the implicit constructor's words
+  aside by its symbol ('$cpp_dmi_ctor', '$ir_ctor_words') and marks each use of it (`ctor_use/1`); the first use in the words'
+  order takes them. They were said once, after the class, and none of a class that nothing constructs. `return {}` of such an
+  aggregate asks the constructor here, and says none. `test/c/group196/B/dmi1.cpp` and `dmi2.cpp`. (1.6.196)
+- A NEW-EXPRESSION'S WORDS HAVE THEIR LINES (1.6.196): the statement of the desugaring's own that stores an item, of line 0, takes the
+  program's line around it (`ir_warn/1`, '$ir_line_seen'), and `new int(4.5)`, `new Q(303)` over several lines say each word at
+  its value's line; they said `F: warning: ...` with no line. `test/c/group196/B/newlines1.cpp`. (1.6.196)
+- A GLOBAL'S WORD THAT THE RUN TIME'S INITIALIZATION SAYS stands before a later global's own (1.6.196; `ir_warn_globals/4`): it stood
+  after every global before the next function. `test/c/group196/B/globorder1.cpp`. (1.6.196)
+- A const INTEGER OBJECT'S VALUE IN A CONVERSION'S WORD (1.6.196; clang's IntExprEvaluator reads the initializer): `const int k = 300;
+  signed char c = k;` in a block is `implicit conversion from 'const int' to 'signed char' changes value from 300 to 44`, in C
+  and in C++, as a file's object's is (`ir_cobj_fold/3` in `ir_const_conv_word/4`). `test/c/group196/B/constlocal1.cpp`. (1.6.196)
 - WHERE A STATEMENT'S WORD IS SAID AMONG THE PREPROCESSOR'S (1.6.196; clang's CheckCompletedExpr and its parser's one token ahead;
   `dr_full_expr_key/4`, `dr_typedef_end_key/4`): a conversion's word is said where its full expression ends -- the `;`, an
   init-declarator's `,`, the `)` of a condition --, so the `#warning` among the lines of `n = f(1.5,` ... `2.5);` comes before
@@ -26189,20 +26222,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
   conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
   argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where clang++ says the word of a
-  value as wide as its signed target, and in an initializer that is no constexpr object's every word), a literal's
-  conversion in C++20's parenthesized aggregate none (`cpp_paren_items/3` writes each item as a cast, which the braced
-  list's narrowing takes), and a new-expression of an aggregate over several lines, its items' words at its first line,
-  its braces read as its parentheses, so that `new P{1.5, 2}` narrows with no word, a default member initializer's
-  warning once where clang says it again at the first use of an implicit or a defaulted default constructor, twice at a
-  class with a constructor of the program's, and at the member's line for an aggregate's list that leaves the member
-  out, where it is the statement's line here, and twice more in each instance of a template, with its notes, and a
+  value as wide as its signed target, and in an initializer that is no constexpr object's every word), a default member initializer's word in each instance of
+  a class template, which clang says at the template and three times for an instance's implicit constructor, once here; a default
+  argument's conversion at the call that takes it, where clang says it at the parameter; and a
   word that no template's parameter decides, `int d = 1.5;` in a function template's body, is said at each instance alone, where clang
   says it at the template's definition too, and of a template that nothing instantiates; a note of what asked a generic lambda's
   instance stands at its statement's first line; clang's
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
-  statement on its line is no loop of the block's to them. A
-  mem-initializer's braced value on a later line is said at the initializer's line, and a template's braced result or argument of a
+  statement on its line is no loop of the block's to them. A template's braced result or argument of a
   type that is not dependent says none, where clang++ says it at the template's definition. C++'s designators out of
   order in a function template are said once for a class with default member initializers and once for each instance for
   a plain record, with no note of the instance, where clang++ says them at the template's definition and again for each

@@ -142,3 +142,5 @@ meminit|w|meminit1.cpp|
 parenagg|r|parenagg1.cpp|-std=c++20
 constlocal|r|constlocal1.cpp|
 globorder|w|globorder1.cpp|
+dmi|w|dmi1.cpp|
+dmi|w|dmi2.cpp|

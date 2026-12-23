@@ -3228,7 +3228,7 @@ dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
-dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = int_float(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_float(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
 dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
 dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where one is of the unique plain \'char\' type and the other is not', ' [-Wpointer-sign]').
@@ -3271,6 +3271,9 @@ dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
     (   ( LT = b(_, _, _) -> true ; LT == none, catch(dr_macro_body_word(F, L, Tok), _, fail) ) -> dr_ir_warnings_(Ws, F0, Last)
     ;   ( W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
         dr_ir_warnings_([w(W, P, L)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
+dr_ir_warnings_([w(ctor_use(N), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % an implicit default constructor's words at its first use (1.6.196)
+    ( nb_current('$ir_ctor_words', Cs0) -> true ; Cs0 = [] ), ( select(N-CWs, Cs0, Cs) -> nb_setval('$ir_ctor_words', Cs), dr_ctor_words(CWs, N, F, L, [], [], _, Es), dr_ir_warnings_(Es, F0, Last), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
+dr_ir_warnings_([w(ctx(W, Ns), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), dr_ir_warnings_([w(W, P, L)], F0, Last), forall(member(n(NF, NL, T), Ns), dr_note_line(NF, NL, [T])), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(visibility(W, Tag), P, L)|Ws], F0, Last) :- Tag \== said, !, ( P == none -> F = F0 ; F = P ),   % a tag of a parameter list, at the tag (1.6.196, ir_vis_units/1)
     ( catch(dr_vis_place(F, L, W, Tag, LT), _, fail) -> dr_ir_warnings_([w(visibility(W, said), P, LT)|Ws], F0, Last) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, L0), P, L)|Ws], F0, Last) :- L0 \= at(_), !, ( P == none -> F = F0 ; F = P ),   % a K&R parameter's, at its own declaration (1.6.196, ir_knr_promoted/4)
@@ -3800,6 +3803,16 @@ dr_vis_toks([T|Ts], P1, P2, Tag, Ps) :-
     dr_vis_toks(Ts, T, P1, Tag, Ps1).
 dr_vis_tag([tok(id, Tag, LT)|_], Tag, LT) :- !.
 dr_vis_tag([tok(id, A, _), tok(p, '(', _)|R], Tag, LT) :- memberchk(A, ['__attribute__', '__attribute']), dr_io_close(R, 0, ')', R1), dr_vis_tag(R1, Tag, LT).
+%% the words of an implicit default constructor with the constructors that it asks first in their places (1.6.196; Sema's
+%% PrintContextStack): a word said while a constructor is made has the note of each that is being made, the innermost first,
+%% where they are not the ones of the word before it; what Sema holds to the constructor's end is said once it is made, with
+%% the outer ones' notes
+dr_ctor_words(CWs, N, F, L, Outer, S0, S, Es) :- '$cpp_dmi_ctor'(N, C, K), ( K == defaulted -> Kw = 'defaulted default' ; Kw = 'implicit default' ), ( catch(ck_cpp_class_text(C, CT), _, fail) -> true ; CT = C ),
+    atomic_list_concat(['in ', Kw, ' constructor for \'', CT, '\' first required here'], T), In = [n(F, L, T)|Outer], dr_ctor_words_(CWs, F, In, Outer, S0, S, Es).
+dr_ctor_words_([], _, _, _, S, S, []).
+dr_ctor_words_([w(ctor_use(N), P, L)|Ws], F, In, Outer, S0, S, Es) :- !, ( P == none -> F1 = F ; F1 = P ), ( nb_current('$ir_ctor_words', Cs0) -> true ; Cs0 = [] ),
+    (   select(N-CWs, Cs0, Cs) -> nb_setval('$ir_ctor_words', Cs), dr_ctor_words(CWs, N, F1, L, In, S0, S1, E1) ; E1 = [], S1 = S0 ), dr_ctor_words_(Ws, F, In, Outer, S1, S, E2), append(E1, E2, Es).
+dr_ctor_words_([w(X, P, L)|Ws], F, In, Outer, S0, S, [w(ctx(X, Ns), P, L)|Es]) :- ( ir_warn_at_once(w(X, P, L)) -> Cx = In ; Cx = Outer ), ( Cx == S0 -> Ns = [] ; Ns = Cx ), dr_ctor_words_(Ws, F, In, Outer, Cx, S, Es).
 %% a K&R parameter's own line in its definition's list of declarations, and its prototype's (1.6.196, ir_knr_promoted/4)
 dr_knr_place(F, L, Fn, N, LT) :- dr_tok_file(F, Ts), append(_, [tok(id, Fn, L1), tok(p, '(', _)|R], Ts), L1 >= L, dr_io_close(R, 0, ')', Rest), dr_knr_decl(Rest, N, LT), !.
 dr_knr_decl([tok(id, N, LT)|_], N, LT) :- !.

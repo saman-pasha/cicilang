@@ -70,7 +70,7 @@ cpp_fold_quietly(T, C, I, IV) :- ccl_global('$cpp_temps', B, none),
 cpp_fold_ctor_value(T, C, I, I1) :-
     (   I = init(_), cpp_agg_constant(C, I, I0) -> I1 = I0   % an aggregate: its braced list completed by the class's defaults (below)
     ;   cpp_ctor_args(none, I, C, Args), cpp_list_ctor(I, C), cpp_ctor(C, Args, CName), cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1),
-        catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), cpp_eval_init_term(AV, I1) ).
+        catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), cpp_eval_init_term(AV, I1), cpp_dmi_use(CName) ).
 %% A GLOBAL WHOSE CONSTRUCTOR THE EVALUATOR CANNOT RUN IS INITIALIZED DYNAMICALLY ([basic.start.dynamic]; 0.112; refused
 %% as `dynamic_initialization_of_global' since 0.99): constant initialization where the evaluator constructs it, else
 %% the global is zero bytes and the unit's one initialization function, `$cpp_ginit' -- run before main through
@@ -575,6 +575,26 @@ cpp_static_enum_check(_, _, _, _, _, _).
 %% the member's line, the words the lowering's (ir_const_conv_word/4); the desugaring folds the member to its value, and said none
 cpp_static_conv_warn(L, T0, E) :- nb_getval('$cpp_in_lib', no), E \= init(_), catch(( cpp_type(T0, T), ccl_type_of(E, ET), ir_const_conv_word(E, ET, T, W) ), _, fail), !, cpp_at_line(L, cpp_warn(W)).
 cpp_static_conv_warn(_, _, _).
+%% A DEFAULT MEMBER INITIALIZER'S WORDS (1.6.196; clang's ActOnFinishCXXInClassMemberInitializer, then BuildCXXDefaultInitExpr at each use):
+%% `struct A { signed char c = 300; };' says its conversion once where the class is parsed, again in each constructor that the
+%% program defines and that names no value for the member, again where an aggregate's list leaves the member out, and once
+%% where the class's implicit default constructor is made, at its first use, with clang's note `in implicit default constructor
+%% for 'A' first required here'. The class's own are the desugaring's, each at its member's line; a constructor's are the
+%% lowering's of its body; the implicit constructor's are set aside by its name (ir_warn_place/4) and said at its first use
+%% (dr_ctor_words/8). '$cpp_dmi_ctor'(Symbol, Class, implicit or defaulted) names such a constructor of a class
+%% with such a word, its members' and its bases' classes' among them. They were said once, in the constructor's body, at its
+%% place after the class, and none of a class that nothing constructs
+cpp_dmi_note(C, _, Data, Ms, Defaults) :- nb_current('$cpp_in_lib', no), atom(C), \+ cpp_is_lazy(C), \+ catch('$ir_hfile'(C, _), _, fail), !,
+    ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), forall(( member(member(MT, N, _), Data), memberchk(N-E, Defaults), catch('$cpp_dmi_line'(C, N, ML), _, fail), integer(ML), ML > 0 ), cpp_static_conv_warn(ML, MT, E)),
+    ( nb_current('$cpp_warns', Ws1) -> true ; Ws1 = [] ),
+    (   ( Ws1 \== Ws0 ; member(member(MT1, _, _), Data), catch(cpp_member_elem_type(MT1, ET), _, fail), cpp_class_of_type(ET, K), '$cpp_dmi_ctor'(_, K, _) ), \+ ( member(ctor(_, _, Ps, _, B), Ms), cpp_ctor_no_args(Ps), B \== default )
+    ->  cpp_mangle(C, C, [], Name), ( member(ctor(_, _, Ps1, _, default), Ms), cpp_ctor_no_args(Ps1) -> Kd = defaulted ; Kd = implicit ), assertz('$cpp_dmi_ctor'(Name, C, Kd))
+    ;   true ).
+cpp_dmi_note(_, _, _, _, _).
+cpp_member_elem_type(T0, T) :- ( catch(ccl_resolve_type(T0, arr(_, E)), _, fail) -> cpp_member_elem_type(E, T) ; T = T0 ).
+cpp_ctor_no_args(Ps) :- forall(member(P, Ps), P = param(_, _, _)).
+%% a global's constructor that the fold ran: a use of it too
+cpp_dmi_use(Name) :- ( nb_current('$cpp_in_lib', no), catch('$cpp_dmi_ctor'(Name, _, _), _, fail) -> cpp_warn(ctor_use(Name)) ; true ).
 %% A STATIC DATA MEMBER OF CLASS TYPE INITIALIZED IN ITS CLASS (an inline variable, every unit's) IS DESTROYED AT EXIT, once (0.192):
 %% one the evaluator constructs registers its destructor under its guard (cpp_ginit_add/3), and one it cannot construct is constructed
 %% before main in its class's words and registered, under the guard too -- `static inline Loud l{3};' was declared `extern', defined
