@@ -24952,6 +24952,10 @@ in the first topic (The ccllib gate).
   in Not done. (0.294)
 
 ## Findings about the neighbours and the instruments
+- `volatile` IS A PREFIX OPERATOR OF COCOLOG (found at 1.6.196), as `dynamic`, `discontiguous`, `initialization` and
+  `table` are: `[const-c, volatile-v]` is a pair and the term `volatile(-(v))`, with no word at the read. A word of C
+  that is one is written in the functor's form before an infix operator, `'-'(volatile, v)`; as an argument or an
+  element of a list it stands as it is. (1.6.196)
 
 ### cocolog, Cicili, the installer and the host
 
