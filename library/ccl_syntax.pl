@@ -942,7 +942,7 @@ ccl_nth(I, [_|T], X) :- I > 1, I1 is I - 1, ccl_nth(I1, T, X).
 %% '$ccl_scope' is a list of frames, innermost first, each [Name-Type ...];
 %% '$ccl_typedefs' is [Name-Type ...]; '$ccl_tags' is [Tag-Members ...].
 %% Enumerators are declared as int. Filled here, read by library(ccl_infer).
-ccl_scope_init :- nb_setval('$ccl_tn_enums', []), nb_setval('$ccl_cexprs', []), ccl_tables_changed, nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_consts', []).
+ccl_scope_init :- nb_setval('$ccl_tn_enums', []), nb_setval('$ccl_cexprs', []), ccl_tables_changed, nb_setval('$ccl_scope', []), ccl_tabs_reset.
 ccl_push_scope --> { ccl_scope_push }.
 ccl_pop_scope --> { ccl_scope_pop }.
 ccl_scope_push :- ccl_fr_push('$ccl_scope').
@@ -1094,6 +1094,11 @@ ccl_undo_note(P, K) :- ( nb_current('$ccl_undo', Ps), Ps \== [], memberchk(P, Ps
 ccl_undo_open(Ps) :- ccl_log_open('$ccl_undos'), nb_setval('$ccl_undo', Ps).
 ccl_undo_back :- nb_setval('$ccl_undo', []), ccl_log_back('$ccl_undos', KVs), forall(member(K-V, KVs), nb_setval(K, V)).
 ccl_nm_key(P, N, K) :- ( atomic(N) -> atomic_list_concat([P, '=', N], K) ; term_to_atom(N, T), atomic_list_concat([P, '=', T], K) ).
+%% ... and one sorted list less another, walked beside each other (1.6.196)
+ccl_ord_minus([], _, []).
+ccl_ord_minus([X|Xs], [Y|Ys], Zs) :- Y @< X, !, ccl_ord_minus([X|Xs], Ys, Zs).
+ccl_ord_minus([X|Xs], [Y|Ys], Zs) :- X == Y, !, ccl_ord_minus(Xs, Ys, Zs).
+ccl_ord_minus([X|Xs], Ys, [X|Zs]) :- ccl_ord_minus(Xs, Ys, Zs).
 %% A LONG SCOPE'S OLDER NAMES STAND APART (1.6.196): `$ccl_scope', the lowering's `$ir_env' and its `$ir_defers' are the open scopes,
 %% innermost first, each a list of its entries, and the global is written whole at each block that opens or closes and at each name
 %% declared, so that a function of 1,000 locals wrote each of them 1,000 times, and a landing pad that runs 250 destructors, each a
@@ -1121,7 +1126,7 @@ ccl_fr_chunks([], []).
 ccl_fr_chunks([C|Cs], Es) :- atom_concat('$ccl_frc:', C, K), nb_getval(K, L), ccl_fr_chunks(Cs, R), append(L, R, Es).
 ccl_fr_lists([], []).
 ccl_fr_lists([F|Fs], [L|Ls]) :- ccl_fr_list(F, L), ccl_fr_lists(Fs, Ls).
-ccl_tabs_reset :- ccl_tab_reset('$ccl_gscope'), ccl_tab_reset('$ccl_typedefs'), ccl_tab_reset('$ccl_tags'), ccl_tab_reset('$ccl_enums'), nb_setval('$ccl_abom', []).
+ccl_tabs_reset :- ccl_tab_reset('$ccl_gscope'), ccl_tab_reset('$ccl_typedefs'), ccl_tab_reset('$ccl_tags'), ccl_tab_reset('$ccl_enums'), ccl_consts_open, nb_setval('$ccl_abom', []).
 %% the enumerators' entries: a name's value, and the marks beside it (above)
 ccl_en_find(K, V) :- ccl_tab_find('$ccl_enums', K, V).
 ccl_en_add(Es) :- ccl_tab_add('$ccl_enums', Es), ccl_nm_open('$ccl_ek:'), ccl_nm_open('$ccl_et:'), ccl_nm_open('$ccl_ecache').
@@ -1186,17 +1191,25 @@ ccl_own_first([I|Is], [I|Own], Incs) :- ccl_own_first(Is, Own, Incs).
 %% the name shadows it (ccl_frame_constant/3). Their table is their own ('$ccl_consts', ccl_named_constant/2): a library
 %% header's are none of them -- a summary carries none, so a header read in the process would give what a summary does not
 %% -- and the desugaring folds those as it did (cpp_global_const/2).
+%% Each is an entry of a named table (1.6.196, ccl_nm_put/3), a floating one's of a second table too, so that it stands beside an
+%% integer of its name in another namespace; '$ccl_consts' is the table's name, one that no other read has had, so that a nested
+%% read's table takes nothing of its reader's and its reader's is there again after it. It was one list, written whole at each
+%% constant: 1,000 of them were a million entries copied
+ccl_consts_open :- ( nb_current('$ccl_consts_made', N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$ccl_consts_made', N), atom_concat('$ccl_const:', N, P), nb_setval('$ccl_consts', P).
+ccl_consts_put(N, V) :- nb_getval('$ccl_consts', P), ccl_nm_put(P, N, V), ( V = fconst(_) -> atom_concat(P, f, F), ccl_nm_put(F, N, V) ; true ).
+ccl_consts_get(N, V) :- nb_current('$ccl_consts', P), ccl_nm_get(P, N, V).
+ccl_consts_float(N, E) :- nb_current('$ccl_consts', P), atom_concat(P, f, F), ccl_nm_get(F, N, fconst(E)).
 ccl_note_own_constants([]).
 ccl_note_own_constants([I|Is]) :- ccl_note_own_constant(I), ccl_note_own_constants(Is).
 ccl_note_own_constant(declaration(_, _, base(Q, _), Vs)) :- memberchk(const, Q), \+ memberchk(volatile, Q), !, ( ccl_lang(c), memberchk(constexpr, Q) -> forall(( member(var(N0, _, _), Vs), atom(N0) ), ( nb_current('$ccl_cexprs', Cx0) -> nb_setval('$ccl_cexprs', [N0|Cx0]) ; true )) ; true ),
     forall(( ccl_lang(cpp), member(var(N, ref(_, RT0), E), Vs), atom(N), E \== none, ( RT0 = base(RQ, [auto]) -> catch(ccl_type_of(E, RT), _, fail) ; RT0 = base(RQ, _), RT = RT0 ), memberchk(const, RQ), ccl_is_integer(RT), catch(once(ccl_const_eval(cast(RT, E), V)), _, fail) ),   % ... and a reference to const that a constant initializes (1.6.196; [expr.const]/4.8): `const int &t = 11; int a[t];'
            ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-V|L]) )),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
-           ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-V|L]) )),
+           ccl_consts_put(N, V)),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ( ccl_lang(cpp) -> memberchk(constexpr, Q) ; true ), catch(( ccl_resolve_type(T, RT), ccl_is_float(RT) ), _, fail) ),   % ... and a floating one's initializer, fconst(E), which the narrowing's fold reads (1.6.89, cpp_fp_fold/2): in C++ a constexpr one's alone, [expr.const]/4, and in C a const one's, which an array's bound folds as GNU's extension (1.6.90, ck_runtime_term/2)
-           ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-fconst(E)|L]) )),
+           ccl_consts_put(N, fconst(E))),
     ( ccl_lang(c) -> forall(( member(var(N, T, init(Items)), Vs), atom(N), ccl_agg_struct(T) ),   % ... and in C a structure's, its members named constants (0.257, ccl_const_agg/3)
-                            ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-agg(T, Items)|L]) )) ; true ).
+                            ccl_consts_put(N, agg(T, Items))) ; true ).
 ccl_note_own_constant(namespace(_, _, Is)) :- !, ccl_note_own_constants(Is).
 ccl_note_own_constant(extern_c(_, Is)) :- !, ccl_note_own_constants(Is).
 ccl_note_own_constant(include(_, Spec, R)) :- !, ccl_include_constants(Spec, R).

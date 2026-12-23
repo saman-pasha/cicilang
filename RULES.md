@@ -5299,9 +5299,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `int t;` in the file before an `#include` whose `int t(void);` clashes, built through 1.6.41. A header that the run did not run -- a macro file's C header, which
   the reader includes -- is no text of the program's, as in C, and is not walked. Through 1.6.41 a header was noted
   before the items after it with no refusal of its own (1.6.28), each name keeping its first kind (1.6.32), as the
-  walk's note keeps it now (`cpp_kind_note/3`). A namespace's `extern "C"` block is the namespace's scope
-  (`cpp_kind_walk_ns/4`; 1.6.32's body). A NAMESPACE'S NAMES ARE ITS OWN SCOPE'S, ITS BLOCKS ONE (1.6.28;
-  [namespace.def]/2; `cpp_kind_walk_ns/4`): `int t();` and `int t;` in two blocks of one namespace, or in one, built,
+  walk's note keeps it now, in a named table a unit, each name under its namespaces' (`cpp_kind_note/2`, 1.6.196). A
+  namespace's `extern "C"` block is the namespace's scope (1.6.32's body). A NAMESPACE'S NAMES ARE ITS OWN SCOPE'S, ITS
+  BLOCKS ONE (1.6.28; [namespace.def]/2; `cpp_kind_walk/2`): `int t();` and `int t;` in two blocks of one namespace, or in one, built,
   and are refused so now; a nested namespace is its own scope. The driver gate's ten bodies and ten. (1.6.24, 1.6.28)
 - IN C++ A SECOND DEFINITION AT FILE SCOPE IS REFUSED (1.6.24; [basic.def.odr]/1; `cpp_redef_walk/3`, beside the walk
   above), in clang++'s words at the second one's line, among the program's own items of the global scope and of its
@@ -14297,6 +14297,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   eightbytes are MEMORY, as clang classifies them (`ir_xfields/9`): a struct with one crosses a call in memory. A
   member's initializer is stored through its slot's type (`ir_init_slot/5`). Lowering 116. `packed.c`, `packattr.c`,
   `packunion.c`, `aligntd.c`. (0.203)
+- ... AND A STRUCT THAT C ALIGNS BELOW ITS MEMBERS, ITS OFFSETS NATURAL ONES (1.6.196; `ir_struct_shape/4`): `struct
+  __attribute__((packed)) { long x; }` and `__attribute__((packed, aligned(2))) { long a; char z; }` were LLVM's own aligned
+  structs, since no member lies where LLVM would not put it, so each member's load claimed an alignment that the place has
+  not, and an array of the second, ten bytes an element, was sixteen apart: `p + 1`, a copy by `sizeof` and code that clang
+  built read other bytes, with no word. Each member is read and written at its place's alignment, and the struct is LLVM's
+  packed one where its size is no multiple of what LLVM aligns. `test/c/group196/P/packlow1.c`. (1.6.196)
 - A GLOBAL ARRAY'S ALIGNMENT IS CLANG'S (1.6.119; `ir_galign/2`): the IR writes it, on x86-64 at least 16 for an array
   of 16 bytes or more (the psABI's rule, clang's `LargeArrayMinWidth`), on aarch64 its element's, and `_Alignas`'s where
   the program writes one; a static local's too. The IR wrote none, and LLVM raises a global past 16 bytes to 16 on every
@@ -14579,7 +14585,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   and an int was aligned at four to LLVM, and `C4 : C2, C3, C0` laid C3 at 12 where C lays it at 16 (`vbtailpad.cpp`). A
   global's constant spells the base in its packed shape (`ir_gpacked/3`).
 - A WHOLE STORE OF A CLASS THAT LENDS ITS TAIL PADDING WRITES ITS DATA SIZE ALONE (`ir_overlap_store/2`, `ir_store_data/5`;
-  0.135), as clang copies an object that may be a base sub-object: through a temporary and `llvm.memcpy`, a zero through
+  0.135), as clang copies an object that may be a base sub-object: by `llvm.memcpy` of the place that holds the value (a
+  temporary's until 1.6.196, and up to sixteen bytes), a zero through
   `llvm.memset` (an aggregate's zero first, `ir_init/3`). `NP &r = nd; r = NP(5, 'z');` keeps nd's own member in NP's tail.
 - An empty class value moves no bytes. A store to an `empty(_)` slot or of an empty class value writes nothing, and a
   load gives zero (`ir_store_slot`, `ir_load_slot`, `ir_empty_class`). `emptyassign.cpp`. Else libc++ 18's compressed
@@ -19966,8 +19973,32 @@ in the first topic (The ccllib gate).
   typedef's `taligned(E)` (`ir_aligned_q/2`, `ir_talign_low/2`), a place's `ualign(K)` (`ir_ualign_q/2`, 0.203),
   `'_Atomic'` (`ir_atomic_q/1`) and `volatile` (`ir_volatile_q/1`, 0.201, below). `const` changes nothing. Nothing reads
   `tie(Y)`, so a tie costs the lowering and the layout nothing. (M3, 0.99, 0.201)
+- A RECORD OF MORE THAN SIXTEEN BYTES IS MOVED BY ITS BYTES (1.6.196; C17 6.5.16.1, 6.7.9, 6.5.2.2; `ir_put/4`, `ir_hold/5`,
+  `ir_taken/2`), as clang moves every record: an initialization, an assignment, an element's, a member's and a pointer's copy, an
+  argument by value, a result, a conditional's value and a statement expression's are `llvm.memcpy.p0.p0.i64` of the place that
+  holds the value, and the zeros of a list, of a string's array and of what a move leaves `llvm.memset.p0.i64`. They were one
+  `load %struct.S` and one `store`, which LLVM takes apart scalar by scalar: a file of six such moves of a record of 3.8 KB
+  took 4.5 s at `-O1` and 102 KB of code, and takes 0.6 s and 343 bytes, clang's own. THE BOUND IS WHERE IT PAYS: by the
+  embedded LLVM's own clang, 400 functions of two copies each, a copy is as fast and as short as the load and store or better at every size
+  from 16 bytes of `long`s (the same 88 bytes a function at -O0, 80 at -O1) to 1 KB of them (7,660 against 88, 3,444 against 120), and an
+  array of 256 chars is 12,476 against 88; up to sixteen bytes, what registers carry, the text is what it was. THE VALUE IS A
+  LOAD STILL, whose place is noted, `at(Address, Size, Alignment, Volatile, tmp | obj)`: what stores the value while that load
+  is the body's last line takes the line away and copies the place, and a load that another line follows stays a value, so a
+  form that no rule names is right and slow. An assignment takes the place before its left side is found and reads it after,
+  as C leaves open and [over.match.oper]/2 has it. What a scope's end, a move's nulling or the drop of an old value would change
+  is copied to a temporary first (`ir_kept/3`); a call's own temporary is the argument, the reference's object or the place of
+  a member's read with no copy (`tmp`, `ir_put_temp/4`, `ir_arg_place/5`); a conditional joins its arms' addresses
+  (`ir_arm_place/6`); an assignment's value is read from its place again (`ir_stored/5`), and a value that nothing reads has no line
+  (`ir_effect/1`) but a volatile object's, which is read into a temporary, as clang reads it. A call's result and an argument's
+  copy lie at their type's own alignment (`ir_tmp_for/3`): a class aligned at 64 lay at sixteen, where the callee was told 64. THE MARKS: each side's alignment is its place's own (`ir_put_align/2`: a packed member's, a typedef's below
+  the natural one, `align 1` for the one read at an odd address; sixteen at most for Apple, whose clang takes no pointer for
+  more), the copy is volatile where either side is, a segment's object (`%gs`) and an `_Atomic` one keep their own access, and a class
+  that lends its tail padding is copied by its data size. The padding's bytes may be others than before. Source and
+  destination are one object or none of each other's bytes, which C 6.5.16.1/3 demands and `llvm.memcpy` takes.
+  `test/c/group196/P/moves1.c`, `moves2.cpp`, `moves3.c`, `moves5.c`, `moves6.c`; `moves4.c`, whose every copy and fill -- alignments,
+  size, volatile -- is clang's on three targets (the driver gate, `moves_said`). (1.6.196)
 - A VOLATILE OBJECT IS READ AND WRITTEN AS THE ABSTRACT MACHINE DOES (C 6.7.3/7, [dcl.type.cv]/5; 0.201;
-  `ir_volatile_q/1`, `ir_load_op/2` in `ir_load_or_decay/4` and the load of a name, a clause of `ir_store_slot/4`): each
+  `ir_volatile_q/1`, `ir_load_op/2` in `ir_load_or_decay/4` and the load of a name, `ir_put/4` for a store): each
   load and each store through a slot of a volatile-qualified type -- a scalar, a pointer's own `volatile`, a struct
   whole, an array's element -- is LLVM's `load volatile` or `store volatile`, which no pass removes, merges or moves
   past another, and an alloca with one is never promoted to a register. The qualifier was read and dropped: at `-O1`
@@ -22154,7 +22185,9 @@ in the first topic (The ccllib gate).
   has no default, the enumerators that no case and no GNU range holds, by their values, one of a value, are `enumeration
   value 'B' not handled in switch`, `enumeration values 'B' and 'C' ...`, `enumeration values 'A', 'B', and 'C' ...` and
   `4 enumeration values not handled in switch: 'A', 'B', 'C'...`, at the switch's line. They were lowered with no word.
-  The driver gate's check of 1.6.123. (1.6.123)
+  A GNU range whose high bound is below its low one, `case 5 ... 1:`, is `empty case range specified` at its line, of no
+  flag, after the overflows, by the low bounds (1.6.196). The driver gate's check of 1.6.123, `test/c/group196/P/switch1.c`.
+  (1.6.123, 1.6.196)
 - ... A COMPARISON AGAINST A STRING LITERAL AND, IN C, OF DISTINCT POINTER TYPES (1.6.123; clang's
   `CheckCompareOperands`; `ir_cmp_warn/5`, `ir_str_operand/1`, `ir_ptr_distinct/2`): a comparison one of whose operands
   is a string literal, through casts, and the other no null pointer constant is `result of comparison against a string
@@ -24463,9 +24496,11 @@ in the first topic (The ccllib gate).
   is cleared, and a name of an older one is not there. The lists that `memberchk/2` asked for a name at each name of the
   file are such tables: the lowering's globals, formats, struct types, declared functions, labels and seen functions
   (`'$ir_gmap'`, `'$ir_gdecl'`, `'$ir_struct'`, `'$ir_fdecls'` ...), the names that the redefinition's walk has met
-  (`ccl_redef_seen/3`, a table a kind), the program's names (`'$ccl_prog_names'`), the driver's macro memos and the
-  caches of the symbol table (below). `test/c/group196/P/two_a.c` with `two_b.c`, two files of one command whose names
-  are of other kinds; the growth check's `enums`, `globals` and `structs`. (1.6.196)
+  (`ccl_redef_seen/3`, a table a kind; C++'s kinds, `'$cpp_kinds'`), the program's names (`'$ccl_prog_names'`), the driver's macro memos and the
+  caches of the symbol table (below). The program's named constants have a table a read, its name in `'$ccl_consts'` and
+  given to no other read (`ccl_consts_open/0`, `ccl_consts_put/2`, `ccl_consts_get/2`, a floating one's
+  `ccl_consts_float/2`), so that a nested read saves and restores the name alone. `test/c/group196/P/two_a.c` with
+  `two_b.c` and `two_c.c` with `two_d.c`, two files of one command whose names are of other kinds or values; the growth check's `enums`, `globals` and `structs`. (1.6.196)
 - A LONG SCOPE'S OLDER NAMES STAND APART (1.6.196; `ccl_fr_push/1`, `ccl_fr_add/2`, `ccl_fr_in/3`, `ccl_fr_find/3`,
   `ccl_fr_list/2`): the open scopes of the reader (`'$ccl_scope'`) and of the lowering (`'$ir_env'`, `'$ir_defers'`) are
   one global each, written at each block that opens or closes and at each name, so a function's locals were copied at
@@ -24480,13 +24515,19 @@ in the first topic (The ccllib gate).
   250 more than 200 s), a global's list of designated items was cut once an item (`ir_gexcess_cut/3`), and a list's items
   were each looked for among the slots of all before them (`ccl_init_norm/3`, now by the greatest place so far). The
   growth check's `xover` and `desig`. (1.6.196)
+- WHAT IS HELD TO A LIST OF THE FILE'S SIZE AT EACH OF A FORM'S NAMES IS WALKED BESIDE IT, BOTH IN ORDER (1.6.196): the words of a
+  switch over an enumeration looked for each enumerator's value among the cases, for each case's among the enumerators and
+  for each case's among the later ones (`ir_uncovered/4`, `ir_values_out/3`, `ir_case_twice/2`, `ir_case_from/4`), and C++'s
+  read for a second declaration of each enumerator among the program's names (`ccl_alike_doubled/2`, `ccl_ord_minus/3`): an
+  enumeration of 4,000 names and a switch over it took 83 million steps in C and take 35, and in C++ an enumeration alone 33
+  and 17. `test/c/group196/P/switch1.c`, `switch2.c`, `enumname1.cpp`; the growth check's `switch` and `xenum`. (1.6.196)
 - A CHAIN'S TYPE IS ASKED AT EACH OF ITS LEVELS, SO WHAT IT ASKS AT ONE IS SHORT (1.6.196; `ccl_type_of/2`,
   `ccl_one_arith/1`): the check and the lowering ask the type of `a ? 1 : b ? 2 : ...` and of `a + b + c + ...` at each
   operator, and the answer walks what is below it. Two operands of one plain type that promotes to itself -- `int`,
   `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
   operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
   (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
-- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 21 forms, each a file that awk writes at N and at 4N lines or
+- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 23 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED

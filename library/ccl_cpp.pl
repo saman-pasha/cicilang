@@ -421,13 +421,12 @@ cpp_ea_base_text(Sp, S) :- ir_type_text(base([], Sp), S0), atom(S0), S = S0.
 %% function's overloads are one kind, a class's or an enumeration's tag no name of these, and a namespace's names are
 %% its own scope's; C's file scope is the reader's (ccl_kind_clash/2)
 cpp_kind_clashes([]).
-cpp_kind_clashes([unit(Is)|Us]) :- !, cpp_kind_walk(Is, [], _), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
+cpp_kind_clashes([unit(Is)|Us]) :- !, ccl_nm_open('$cpp_kinds'), cpp_kind_walk(Is, ''), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
 cpp_kind_clashes([_|Us]) :- cpp_kind_clashes(Us).
-cpp_kind_walk([], K, K).
-cpp_kind_walk([extern_c(_, Js)|Is], K0, K) :- !, cpp_kind_walk(Js, K0, K1), cpp_kind_walk(Is, K1, K).
-
-cpp_kind_walk([namespace(_, Nm, Js)|Is], K0, K) :- atom(Nm), is_list(Js), !, cpp_kind_walk_ns([Nm], Js, K0, K1), cpp_kind_walk(Is, K1, K).   % A NAMESPACE'S ITEMS (1.6.28), its blocks one scope
-cpp_kind_walk([I|Is], K0, K) :- findall(N-Kd-L, cpp_item_kind(I, N, Kd, L), NKs), cpp_kind_note(NKs, K0, K1), cpp_kind_walk(Is, K1, K).
+cpp_kind_walk([], _).
+cpp_kind_walk([extern_c(_, Js)|Is], P) :- !, cpp_kind_walk(Js, P), cpp_kind_walk(Is, P).
+cpp_kind_walk([namespace(_, Nm, Js)|Is], P) :- atom(Nm), is_list(Js), !, atomic_list_concat([P, Nm, '::'], P1), cpp_kind_walk(Js, P1), cpp_kind_walk(Is, P).   % A NAMESPACE'S ITEMS (1.6.28), its blocks one scope
+cpp_kind_walk([I|Is], P) :- findall(k(N, Kd, L), cpp_item_kind(I, N, Kd, L), Ks), cpp_kind_note(Ks, P), cpp_kind_walk(Is, P).
 cpp_item_kind(function(L, _, _, N, _, _, _), N, fn, L) :- atom(N).
 cpp_item_kind(template(_, _, function(L, _, _, N, _, _, _)), N, fn, L) :- atom(N).
 cpp_item_kind(declaration(L, _, B, Vs), N, Kd, L) :- ( member(var(N, T, _), Vs), atom(N), ( T = fn(_, _, _) -> Kd = fn ; Kd = obj ) ; cpp_base_enumerator(B, N), Kd = enumerator ).
@@ -440,15 +439,10 @@ cpp_base_enumerator(base(_, [enum(_, Es)]), N) :- is_list(Es), member(enumerator
 %% symbol', and a header's second definition of a function, or one beside the file's, `redefinition of 'f''. A header that the reader
 %% read alone -- a macro file's C header, a header unit that `import' names -- is no text of the program's, as in C
 %% ... AND A NAMESPACE'S, ITS BLOCKS ONE SCOPE (1.6.28; [namespace.def]/2: a namespace's later blocks extend it): each name
-%% keyed by its namespace, `ns([n], t)', and refused by its own name, `int t();' in one block of n and `int t;' in another
+%% keyed by its namespaces' names, P, `n::t' (a named table's entry, 1.6.196), and refused by its own name, `int t();' in one block of n and `int t;' in another
 %% as in one, which built; a nested namespace is its own scope
-cpp_kind_walk_ns(_, [], K, K).
-cpp_kind_walk_ns(P, [namespace(_, Nm, Js)|Is], K0, K) :- atom(Nm), is_list(Js), !, append(P, [Nm], P1), cpp_kind_walk_ns(P1, Js, K0, K1), cpp_kind_walk_ns(P, Is, K1, K).
-cpp_kind_walk_ns(P, [extern_c(_, Js)|Is], K0, K) :- !, cpp_kind_walk_ns(P, Js, K0, K1), cpp_kind_walk_ns(P, Is, K1, K).
-cpp_kind_walk_ns(P, [I|Is], K0, K) :- findall(ns(P, N)-Kd-L, cpp_item_kind(I, N, Kd, L), NKs), cpp_kind_note(NKs, K0, K1), cpp_kind_walk_ns(P, Is, K1, K).
-cpp_kind_note([], K, K).
-cpp_kind_note([N-Kd-L|T], K0, K) :- ( memberchk(N-Kd0, K0), Kd0 \== Kd -> ( N = ns(_, N1) -> true ; N1 = N ), cpp_redef_throw(kind_redefinition(N1), L) ; true ),   % before the desugaring's state: no trace to note it in
-    ( memberchk(N-_, K0) -> K1 = K0 ; K1 = [N-Kd|K0] ), cpp_kind_note(T, K1, K).
+cpp_kind_note([], _).
+cpp_kind_note([k(N, Kd, L)|Ks], P) :- atom_concat(P, N, K), ( ccl_nm_get('$cpp_kinds', K, Kd0) -> ( Kd0 == Kd -> true ; cpp_redef_throw(kind_redefinition(N), L) ) ; ccl_nm_put('$cpp_kinds', K, Kd) ), cpp_kind_note(Ks, P).   % before the desugaring's state: no trace to note it in
 %% ... AND A SECOND DEFINITION (1.6.24; [basic.def.odr]/1: no translation unit holds two definitions of a variable, a
 %% function, a class or an enumeration), in clang++'s words, `redefinition of 'f'': a function of one name and one list of
 %% parameter types, each its adjusted type ([dcl.fct]/5: an array a pointer, a function a pointer, a top-level qualifier
