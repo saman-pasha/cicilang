@@ -1,0 +1,33 @@
+longenum|r|longenum1.c|
+longenum|r|longenum2.cpp|
+scopes|r|scopes1.c|
+scopes|w|scopes2.c|-DK=1
+scopes|w|scopes2.c|-DK=2
+scopes|l|scopes2.c|-DK=3
+scopes|w|scopes2.c|-DK=4 -Wall
+strings|r|strings1.c|
+labels|r|labels1.c|
+labels|w|labels2.c|-Wall
+labels|w|labels2.c|-Wall -DK=1
+labels|w|labels2.c|-DK=2
+again|w|again1.c|
+again|w|again1.c|-DK=1
+again|w|again1.c|-DK=2
+again|w|again1.c|-DK=3
+again|w|again1.c|-DK=4
+again|w|again1.c|-DK=5
+again|w|again1.c|-DK=6
+again|w|again1.c|-DK=7
+again|w|again1.c|-DK=8
+again|w|again1.c|-DK=9
+again|w|again1.c|-DK=10
+again|w|again1.c|-DK=2 -std=c23
+macros|l|macros1.c|
+macros|l|macros1.c|-Wall
+c23align|w|c23align.c|-std=c23
+overloads|r|overloads1.cpp|
+overloads|w|overloads1.cpp|-DK=1
+overloads|w|overloads1.cpp|-DK=2
+overloads|w|overloads1.cpp|-DK=3
+twofiles|r|two_a.c|two_b.c
+twofiles|w|two_b.c|two_a.c

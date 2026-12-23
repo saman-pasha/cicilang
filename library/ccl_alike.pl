@@ -72,7 +72,7 @@ ccl_alike_inside([T|Ns], P, Out, [T|Ms]) :-
 %% own(N): the list itself has an N already, as a parameter or by a unit before (unit_rules). vague(yes): other units may have
 %% the function too, and its local types and static objects have one name in all of them ([basic.def.odr]/15)
 ccl_alike_own_of(P, Out, Out1) :-
-    findall(N, ( member(N, Out), ( atom(N) ; N = vague(_) ) ), Out9),
+    ( memberchk(own(_), Out) -> findall(N, ( member(N, Out), ( atom(N) ; N = vague(_) ) ), Out9) ; Out9 = Out ),   % the names of the file, with no copy of them for each body (1.6.196)
     (   \+ memberchk(vague(yes), Out9), ccl_alike_head_of(P, W),
         memberchk(W, [inline, constexpr, consteval, template]) -> Out0 = [vague(yes)|Out9]
     ;   Out0 = Out9 ),
@@ -435,8 +435,10 @@ ccl_alike_find_enumerators(Ns) :-
 ccl_alike_enumerator_in(Ns, N) :-
     append(_, [tok(_, enum, _)|R], Ns), \+ ( R = [tok(_, C, _)|_], memberchk(C, [class, struct]) ),
     append(H, [G|_], R), G = g(tok(_, '{', _), Is, _), !, \+ member(tok(_, ';', _), H), ccl_alike_enumerator(Is, N).
-ccl_alike_enumerator_in(Ns, N) :- append(_, [tok(_, ';', _)|R], Ns), !, ccl_alike_enumerator_in(R, N).
-ccl_alike_enumerator_in(Ns, N) :- member(g(_, Is, _), Ns), ccl_alike_enumerator_in(Is, N).
+ccl_alike_enumerator_in(Ns, N) :- ccl_alike_last_unit(Ns, Ns, R), member(g(_, Is, _), R), ccl_alike_enumerator_in(Is, N).
+%% ... what stands after a list's last `;' (1.6.196): the list was searched for an `enum' again from each `;' of it on
+ccl_alike_last_unit([], R, R).
+ccl_alike_last_unit([T|Ns], R0, R) :- ( T = tok(_, ';', _) -> R1 = Ns ; R1 = R0 ), ccl_alike_last_unit(Ns, R1, R).
 %% ... each name that an enumerator without a scope has: it hides a type of that name ([basic.scope.hiding]/2)
 ccl_alike_an_enumerator(N) :- nb_getval('$ccl_alike_all_enumerators', Es), memberchk(N, Es).
 ccl_alike_find_all_enumerators(Ns) :-
