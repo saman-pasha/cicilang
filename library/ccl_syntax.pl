@@ -1445,11 +1445,11 @@ ccl_ool_item(using(_, _), P, _, Db, [opaque(P)|Db]) :- !.
 ccl_ool_item(declare(L, base(_, Ss)), P, F, Db0, Db) :- !, ccl_ool_classes(Ss, P, F, L, Db0, Db).
 ccl_ool_item(typedef(_, Vs), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
 ccl_ool_item(declaration(L, _, base(_, Ss), Vs), P, F, Db0, Db) :- !, ccl_ool_classes(Ss, P, F, L, Db0, Db1), ccl_ool_vars(Vs, P, F, L, Db1, Db).
-ccl_ool_item(function(L, S, R, scoped(Q, N), Ps, V, B), P, F, Db0, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, S-Ps, F, L, Db0, Db).
+ccl_ool_item(function(L, S, R, scoped(Q, N), Ps, V, B), P, F, Db0, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
 ccl_ool_item(function(_, _, _, N, _, _, _), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, TPs, declare(L, base(_, Ss))), P, F, Db0, Db) :- TPs \== [], !, ccl_ool_classes(Ss, P, F, L, Db0, Db).   % a class template's definition (1.6.196)
 ccl_ool_item(template(_, TPs, declaration(L, _, _, [var(scoped(Q0, N), T, _)])), P, F, Db, Db) :- ccl_ool_own(Q0, TPs, Q, Tx), !, ( atom(N), ccl_ool_var(P, Q, N, T, L, F, Tx, Db) -> true ; true ).
-ccl_ool_item(template(_, TPs, function(L, S, R, scoped(Q0, N), Ps, V, B)), P, F, Db0, Db) :- ccl_ool_own(Q0, TPs, Q, Tx), !, compound(B), ccl_ool_fn(P, q(Q, Tx), N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, S-Ps, F, L, Db0, Db).
+ccl_ool_item(template(_, TPs, function(L, S, R, scoped(Q0, N), Ps, V, B)), P, F, Db0, Db) :- ccl_ool_own(Q0, TPs, Q, Tx), !, compound(B), ccl_ool_fn(P, q(Q, Tx), N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
 ccl_ool_item(template(_, _, function(L, S, R, scoped(Q, N), Ps, V, B)), P, F, Db, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, template, Db).
 ccl_ool_item(template(_, _, function(_, _, _, N, _, _, _)), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, _, declaration(_, _, _, Vs)), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
@@ -1519,7 +1519,8 @@ ccl_ordinal(N, O) :- ( N =:= 1 -> O = '1st' ; N =:= 2 -> O = '2nd' ; N =:= 3 -> 
 ccl_ool_const(S) :- ck_sub_term(X, S), ( X == const ; compound(X), functor(X, const, _) ), !.
 ccl_ool_refuse(F, L, K0, N, CF, CL, Ns) :- ( K0 = q(K, Tx) -> true ; K = K0, Tx = none ), last(K, KN), ccl_ool_text(K, Tx, KA), ccl_refuse_noted_on(F, L, ['out-of-line definition of \'', N, '\' does not match any declaration in \'', KA, '\''], [n(CF, CL, [KN, ' defined here'])|Ns]).
 %% ... a second definition of one member or name, by its qualifiers and its parameters as they are written
-ccl_ool_twice(P, Q, N, Key0, F, L, Db0, Db) :- ( ( ccl_ool_class(P, Q, Db0, cls(K, _, _, _)) -> true ; append(P, Q, K0), member(space(K0), Db0) -> K = K0 ) -> ( Key0 = S-Ps -> ccl_ool_types(Ps, Ts), Key = S-Ts ; Key = Key0 ),
+ccl_ool_twice(P, Q, N, Key0, F, L, Db0, Db) :- ( ( ccl_ool_class(P, Q, Db0, cls(K, _, _, _)) -> true ; append(P, Q, K0), member(space(K0), Db0) -> K = K0 ) -> ( Key0 = s(S, V0)-Ps -> ccl_ool_types(Ps, Ts), ccl_cr_dots(V0, V), Key = s(S, V)-Ts ; Key = Key0 ),   % the ellipsis tells two overloads apart
+       
         ( member(def(K, N, Key, F0, L0), Db0) -> ccl_refuse_noted_on(F, L, ['redefinition of \'', N, '\''], [n(F0, L0, ['previous definition is here'])]) ; Db = [def(K, N, Key, F, L)|Db0] ) ; Db = Db0 ).
 ccl_ool_types([], []).
 ccl_ool_types([P|Ps], [T|Ts]) :- ( P = param(T, _) ; P = param(T, _, _) ; T = P ), !, ccl_ool_types(Ps, Ts).
