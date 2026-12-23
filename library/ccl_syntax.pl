@@ -1584,7 +1584,12 @@ ccl_ns_path_in(Segs0, P0) :- ( catch(b_getval('$ccl_ns_path', P00), _, fail), is
 ccl_adl_named(N, As) :- ccl_lang(cpp), nb_current('$ccl_prog_nsdecl', Ds), Ds \== [], member(A, As), ccl_adl_path(A, P), append(Q, _, P), Q \== [], memberchk(Q-N, Ds), !.
 %% the namespaces of an argument's class: its type's, or a temporary's that names the class, `n::X{4}' or `n::X(5)', which the reader types not
 ccl_adl_path(A, P) :- compound(A), ( A = braced_temp(call(scoped(P0, C), _)) ; A = call(scoped(P0, C), _), atom(C), catch(ccl_tag(C, _), _, fail) ), is_list(P0), !, P = P0.
-ccl_adl_path(A, P) :- catch(ccl_type_of(A, T), _, fail), nonvar(T), ccl_sub_scoped(T, P).
+ccl_adl_path(A, P) :- catch(ccl_type_of(A, T), _, fail), nonvar(T), ccl_adl_type_path(T, 0, P).
+%% ... through a typedef or an alias to its class (1.6.196; [basic.lookup.argdep]/3: a typedef's name is no part of the set): `typedef n::X TX; TX a; println(a);'
+ccl_adl_type_path(T, _, P) :- ccl_sub_scoped(T, P).
+ccl_adl_type_path(T, D, P) :- D < 6, ccl_sub_typedef(T, N), catch(ccl_typedef_of(N, T1), _, fail), nonvar(T1), T1 \== T, D1 is D + 1, ccl_adl_type_path(T1, D1, P).
+ccl_adl_type_path(T, _, P) :- ccl_sub_typedef(T, N), nb_current('$ccl_cls_names', L), atom_concat('::', N, Tl), member(QK-_, L), atom_concat(P0, Tl, QK), atomic_list_concat(P, '::', P0).   % a call's result and an auto, whose type is the class's bare name: the namespaces that the class's qualified names give
+ccl_sub_typedef(T, N) :- compound(T), ( T = typedef(N0), atom(N0) -> N = N0 ; T =.. [_|As], member(X, As), ccl_sub_typedef(X, N) ).
 ccl_sub_scoped(T, P) :- compound(T), ( T = scoped(P0, _), is_list(P0) -> P = P0 ; T =.. [_|As], member(X, As), ccl_sub_scoped(X, P) ).
 ccl_prog_using_seen :- ( ccl_prog_text -> nb_setval('$ccl_prog_using', yes) ; true ).
 ccl_prog_add(N) :- ( nb_current('$ccl_prog_names', Ns) -> true ; Ns = [] ), ( memberchk(N, Ns) -> true ; nb_setval('$ccl_prog_names', [N|Ns]) ).
@@ -4470,7 +4475,26 @@ ccl_cls_bases([], Ns, Ns).
 ccl_cls_bases([base(_, Q)|Bs], Ns0, Ns) :-
     (   \+ ccl_dep_base(Q), ccl_cls_key_enc(E), ccl_cls_path_of(Q, L), ccl_cls_known_path(E, L, Ms, _) -> append(Ms, Ns0, Ns1)
     ;   \+ ccl_dep_base(Q), ccl_cls_path_of(Q, L), last(L, A), ccl_cls_alias_key(A, 0, K), ccl_cls_known(K, Ms) -> append(Ms, Ns0, Ns1)   % ... and one named by a typedef or an alias (1.6.157)
+    ;   \+ ccl_dep_base(Q), ccl_cls_member_alias(Q, B), ( ccl_cls_known(B, Ms) -> true ; ccl_lib_cls_names(B, Ms) ) -> append(Ms, Ns0, Ns1)
+    ;   \+ ccl_dep_base(Q), ccl_lib_cls_names(Q, Ms), Ms \== [] -> append(Ms, Ns0, Ns1)
     ;   Ns1 = Ns0 ), ccl_cls_bases(Bs, Ns1, Ns).
+%% ... A LIBRARY CLASS'S MEMBER NAMED AS A GLOBAL MACRO IS THE CLASS'S (1.6.196; [class.member.lookup]/3, [basic.lookup.unqual]/8): `struct M :
+%% std::smatch { std::string f() const { return format("[$0]"); } };' was the global `format''s, `[$0]' for clang++'s `[b]', with no
+%% word. The headers' items, which the desugaring loads for a class over one of them, are asked for the four names alone, through a
+%% typedef or an alias and the class's own bases
+%% ... and a base that a class's own typedef or alias names, `struct E : H<int>::type' over `using type = B<T>;' (1.6.196): `macro 'print' failed'
+ccl_cls_member_alias(scoped(P, N), B) :- is_list(P), P \== [], atom(N), last(P, C0), ccl_lib_cls_q(C0, C), catch(ccl_tag(C, Def), _, fail), is_list(Def), member(typedef(_, Vs), Def), is_list(Vs), memberchk(var(N, T, _), Vs), nonvar(T), ccl_lib_cls_head(T, B), !.
+ccl_lib_cls_names(Q, Ms) :- ccl_lib_cls_q(Q, A), nb_current('$ccl_ast_files', Fs), Fs \== [], catch(forall(( member(F, Fs), ccl_ast_file(F, AF), exists_file(AF) ), ensure_loaded(AF)), _, fail), ccl_lib_cls_names_(A, 0, Ms0), sort(Ms0, Ms).
+ccl_lib_cls_names_(A, D, Ms) :- D < 6, D1 is D + 1,
+    (   catch(ccl_typedef_of(A, T), _, fail), ccl_lib_cls_head(T, B), B \== A -> ccl_lib_cls_names_(B, D1, Ms)
+    ;   findall(b(Bs, Xs), ( catch('$cpp_hdr_ast'(A, I0), _, fail), ( I0 = template(_, _, I) -> true ; I = I0 ), I = declare(_, base(_, [class(_, N0, Bs, Xs)])), N0 == A, is_list(Xs) ), Cs),
+        findall(M, ( member(b(_, Xs), Cs), member(M, [format, print, println, clone]), member(X0, Xs), ( X0 = template(_, _, X) -> true ; X = X0 ), compound(X), X =.. [_|As], member(A1, As), A1 == M ), Ms1),
+        findall(M, ( member(b(Bs, _), Cs), is_list(Bs), member(base(_, BQ), Bs), ccl_lib_cls_q(BQ, B), ccl_lib_cls_names_(B, D1, Ms2), member(M, Ms2) ), Ms3), append(Ms1, Ms3, Ms) ).
+ccl_lib_cls_names_(_, _, []).
+ccl_lib_cls_head(base(_, [S]), B) :- ( S = typedef(Q) ; S = class(_, Q, _, _) ; S = struct(Q, _) ), ccl_lib_cls_q(Q, B), !.
+ccl_lib_cls_q(Q, Q) :- atom(Q), !.
+ccl_lib_cls_q(tmpl(Q, _), B) :- !, ccl_lib_cls_q(Q, B).
+ccl_lib_cls_q(scoped(_, Q), B) :- ccl_lib_cls_q(Q, B).
 %% A BASE NAMED BY A TYPEDEF OR AN ALIAS ([class.derived]/2, [dcl.typedef]/2; 1.6.157): `typedef B BB; struct D : BB { ... print(4); }'
 %% over `B::print' calls the member, as clang++ does; the base's names were looked up by the typedef's name, which no class has,
 %% and the call was the global macro's, `macro 'print' failed'. The typedef's type is followed, a few typedefs deep, to the class
