@@ -146,3 +146,10 @@ macnote|w|macnote1.c
 macnote|w|macnote2.c
 macnote|w|macnote3.c
 macnote|w|macnote4.c
+nonnull|w|nonnull1.c
+nonnull|w|nonnull2.cpp
+nonnull|w|nonnull3.c
+nonnull|w|nonnull3.c|-std=c23
+nonnull|w|nonnull4.cpp
+nonnull|w|nonnull5.cpp
+nonnull|k|nonnull1.c

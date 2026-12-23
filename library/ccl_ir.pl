@@ -3582,7 +3582,7 @@ ir_expr_(call(id('__builtin_complex'), [A, B]), V, T, LL) :- !, ccl_type_of(A, T
 ir_expr_(call(F, Args), V, RT, LL) :- !, ir_fmt_count(F, Fc),
     ir_moved_args(F, Args, Args1),
     (   F = id(free), Args1 = [E], ir_drain_free(E, S) -> ir_expr(S, V, RT, LL)
-    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_diagif_call(F, Args1), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
+    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_diagif_call(F, Args1), ir_nonnull_call(F, Args1), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
         (   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = fn(_, _, _) -> V = V0, RT = RT2, ir_type(ptr([], RT2), LL)   % a reference TO A FUNCTION is the function's address, nothing to load ([conv.func]): `std::forward<_Func>(__f)' of a function name, which C++23's `and_then' calls -- the load took the first eight bytes of the code
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = arr(_, _) -> V = V0, RT = RT2, LL = ptr   % a reference TO AN ARRAY is the array's address, which decays: nothing to load (0.117) -- libc++'s charconv `__pow()' returns `const uint32_t (&)[10]', and `__pow() + 1' added to a loaded [10 x i32]
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ) -> ccl_resolve_type(RT1, RT), ir_type(RT, LL), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', V0])   % C++: a reference result is what it refers to
@@ -3691,6 +3691,7 @@ ir_expr_(assign('=', member(E, N), R), V, T, LL) :- ir_ext_swizzle(E, N, T, Is),
 ir_expr_(assign('=', L, E0), V, T, LL) :- nb_current('$ccl_ovl', [_|_]), catch(( ccl_type_of(L, LT), ccl_ovl_target(E0, LT, E) ), _, fail), E \== E0, !, ir_expr_(assign('=', L, E), V, T, LL).   % an overloaded name taken as a value (1.6.196)
 ir_expr_(cast(CT, E0), V, T, LL) :- nb_current('$ccl_ovl', [_|_]), catch(ccl_ovl_target(E0, CT, E), _, fail), E \== E0, !, ir_expr_(cast(CT, E), V, T, LL).
 ir_expr_(assign('=', deref(E), _), _, _, _) :- ir_null_deref_warn(E), fail.
+ir_expr_(assign(_, E, _), _, _, _) :- ir_nn_given(E), fail.
 ir_expr_(assign('=', id(N), R), V, LT, LL) :- ir_autodropped(N, D), !,
     ir_expr(R, V0, RT, RL), ir_lval(id(N), Slot, LT, LL), ir_void_check(assigning, RT, LT), ir_convert(V0, RT, RL, LT, LL, V),
     ir_expr(call(id(D), [addr(id(N))]), _, _, _), ir_store_slot(Slot, LT, LL, V).
@@ -4326,6 +4327,8 @@ ir_same_operand(arrow(X, F), arrow(Y, G)) :- atom(F), F == G, !, ir_same_operand
 ir_same_operand(index(X, I), index(Y, J)) :- !, ir_same_operand(X, Y), ( ir_same_operand(I, J) -> true ; ground(I), I == J, catch(ccl_const_eval(I, _), _, fail) ).
 ir_null_cmp_warn(Op, A, B) :- memberchk(Op, ['==', '!=']), ( ir_null_operand(B), X = A ; ir_null_operand(A), X = B ), ir_never_null(X, K, N), !,
     ( Op == '==' -> R = false ; R = true ), ir_warn(null_cmp(K, N, Op, R)).
+ir_null_cmp_warn(Op, A, B) :- memberchk(Op-EW-R, ['=='-equal-false, '!='-'not equal'-true]), ( ir_null_operand(B), X = A ; ir_null_operand(A), X = B ), ir_nn_param(X, N, L), !,   % a nonnull parameter's (1.6.196)
+    atomic_list_concat(['comparison of nonnull parameter \'', N, '\' ', EW, ' to a null pointer is \'', R, '\' on first encounter'], M), nb_getval('$ir_line', LC), ir_say(LC, say(M, ' [-Wtautological-pointer-compare]', [n(L, 'declared \'nonnull\' here')])).
 ir_null_operand(E) :- ( E == nullptr -> true ; catch(ir_null_ptr_const(E), _, fail) ).
 %% ... an operand that no null pointer is: an array, a function, a name's address
 ir_never_null(id(N), K, N) :- atom(N), catch(( ccl_type_of(id(N), T), ccl_resolve_type(T, R) ), _, fail), ( R = arr(_, _) -> K = array ; R = fn(_, _, _) -> K = function ), \+ ir_never_null_weak(T, R), !.
@@ -4392,6 +4395,7 @@ ir_bool_type(base(_, S)) :- ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 %% condition, an operand of `!', `&&' or `||', is `address of array 'a' will always evaluate to 'true'', a function's with clang's
 %% note
 ir_ptr_bool_warn(E) :- ir_never_null(E, K, N), !, ir_warn(ptr_bool(K, N)).
+ir_ptr_bool_warn(E) :- ir_nn_param(E, N, L), !, atomic_list_concat(['nonnull parameter \'', N, '\' will evaluate to \'true\' on first encounter'], M), nb_getval('$ir_line', LC), ir_say(LC, say(M, ' [-Wpointer-bool-conversion]', [n(L, 'declared \'nonnull\' here')])).   % (1.6.196)
 %% C'S INTEGER FORMS THAT A TRUTH VALUE CONTEXT FIXES (1.6.168; clang's DiagnoseIntInBoolContext under
 %% CheckBoolLikeConversion: the operand of `!', of `&&' and `||', and a condition): a left shift of the literal 0, `!(0 << j)',
 %% is `converting the result of '<<' to a boolean always evaluates to false', one of two literals by its value, `!(1 << 3)'
@@ -8144,6 +8148,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ir_fail(ret_novalue(F)).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
 ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', RT), catch(ccl_ovl_target(E0, RT, E), _, fail), E \== E0, !, ir_stmt_(return(L, E)).
+ir_stmt_(return(L, E)) :- nb_current('$ir_nn_ret', yes), ir_line(L), ir_nn_return(E), fail.
 ir_stmt_(return(L, E)) :- ir_musttail_at(L, E, AL, Sp), !, ir_line(L), ir_musttail(L, E, AL, Sp).   % clang's musttail (1.6.196)
 ir_stmt_(return(L, E)) :- nb_getval('$ir_ret', RT), ( RT = ref(_, _) ; RT = rref(_, _) ), !, ir_line(L),   % C++: a reference result is the address
     ir_ref_of(E, P), ir_run_defers(all), ir_end(['ret ptr ', P]).
@@ -8597,6 +8602,37 @@ ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_o
 ir_deprecated_use(_, _, _).
 ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), \+ ( catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _) ), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name of a function: a pointer's name is a value, whose use says its word once (1.6.181)
 ir_deprecated_call(_).
+%% GCC'S nonnull, returns_nonnull AND sentinel (1.6.196; clang's CheckNonNullArguments, DiagnoseSentinelCalls, DiagnoseAlwaysNonNullPointer): a null
+%% pointer constant for a parameter that is nonnull, by the function's attribute or by its own, is `null passed to a callee that
+%% requires a non-null argument', held to the body's end; the last variable argument that is no null pointer `missing sentinel in
+%% function call' at once, with the note at the attribute's function; a null returned; and in the body the first test of a parameter
+%% that nothing gave a value yet, `nonnull parameter 'p' will evaluate to 'true' on first encounter'. Each said nothing
+ir_nonnull_call(id(N), As) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), T = fn(R, Ps, Va), \+ R == unknown, !, ( ir_type_quals(R, Q0), is_list(Q0) -> Q = Q0 ; Q = [] ), length(As, NA), length(Ps, NP),
+    ( ccl_lang(cpp), Ps = [P0|_], arg(2, P0, this) -> D = 1, ( ir_nn_name(Ps, N, M), arg(1, P0, ptr(_, base(_, [typedef(C)]))), '$cpp_sfn'(C, M) -> D1 = 1 ; D1 = 0 ) ; D = 0, D1 = 0 ),   % (a member's object is no argument of the program's, and a static member's positions begin after it)
+    findall(I, ( nth1(I, As, A), I > D, ( member(gattr(nnull(_, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Ps, I) ; J is I - D1, memberchk(J, Is) ) ; nth1(I, Ps, P), arg(1, P, PT), nonvar(PT), ccl_gattr_of(PT, nnull(_, _)) ), ir_nn_null(A) ), Is0),
+    sort(Is0, Is1), forall(member(_, Is1), ir_warn(held(say('null passed to a callee that requires a non-null argument', ' [-Wnonnull]', [])))),
+    ( memberchk(gattr(sentinel(DL, K)), Q), ir_variadic(Va) -> ir_sentinel_call(N, As, NA, NP, K, DL, Ps) ; true ).
+ir_nonnull_call(_, _).
+ir_nn_ptr_param(Ps, I) :- nth1(I, Ps, P), arg(1, P, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.
+ir_sentinel_call(N, As, NA, NP, K, DL, Ps) :- ( NA - NP =< K -> ir_nn_name(Ps, N, N1), atomic_list_concat(['not enough variable arguments in \'', N1, '\' declaration to fit a sentinel'], M) ; J is NA - K, nth1(J, As, A), \+ ir_sentinel(A), M = 'missing sentinel in function call' ), !,
+    nb_getval('$ir_line', L), ir_say(L, say(M, ' [-Wsentinel]', [n(DL, 'function has been explicitly marked sentinel here')])).
+ir_sentinel_call(_, _, _, _, _, _, _).
+ir_sentinel(A) :- ( A == nullptr -> true ; catch(ccl_type_of(A, T), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), ir_nn_null(A) ), !.
+ir_nn_null(nullptr) :- !.
+ir_nn_null(cast(_, E)) :- nonvar(E), ir_nn_null(E), !.
+ir_nn_null(E) :- ir_null_const_in(E).
+ir_nn_name([P0|_], N, N1) :- P0 = param(ptr(_, base(_, [typedef(C)])), this), atom_concat(C, '.', C1), atom_concat(C1, R, N), !, ( sub_atom(R, B, _, _, '.') -> sub_atom(R, 0, B, _, N1) ; N1 = R ).
+ir_nn_name(_, N, N1) :- ccl_lang(cpp), catch(cpp_demangle(N, D), _, fail), atom(D), sub_atom(D, B, _, _, '('), !, sub_atom(D, 0, B, _, D0), atomic_list_concat(Ps, '::', D0), last(Ps, N1).
+ir_nn_name(_, N, N1) :- ir_src_name(N, N1).
+%% ... the parameters of the function that is walked, Name-Line, less those that the body gave a value already ('$ir_nn_params')
+ir_nn_enter(Name, Ret, Params) :- ( catch(ccl_tab_all('$ccl_gscope', Name, Ts0), _, fail) -> true ; Ts0 = [] ), Fs = [fn(Ret, Params, false)|Ts0],
+    findall(PN-L, ( nth1(I, Params, P), arg(2, P, PN), atom(PN), once(( member(fn(R, Ps, _), Fs), ( ir_type_quals(R, Q), is_list(Q), member(gattr(nnull(L, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Params, I) ; memberchk(I, Is) ) ; is_list(Ps), nth1(I, Ps, P1), arg(1, P1, PT), nonvar(PT), ccl_gattr_of(PT, nnull(L, _)) ) )) ), NLs),
+    nb_setval('$ir_nn_params', NLs), ( member(fn(R1, _, _), Fs), ir_type_quals(R1, Q1), is_list(Q1), memberchk(gattr(rnnull(_)), Q1) -> nb_setval('$ir_nn_ret', yes) ; nb_setval('$ir_nn_ret', no) ).
+ir_nn_param(id(N), N, L) :- atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], memberchk(N-L, NLs), nb_getval('$ir_env', Env), findall(x, ( member(Fr, Env), is_list(Fr), memberchk(N-_, Fr) ), [x]), !.   % (a block's own object of the name is none)
+ir_nn_given(E) :- E = id(N), atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], select(N-_, NLs, NLs1), !, nb_setval('$ir_nn_params', NLs1).
+ir_nn_given(_).
+ir_nn_return(E) :- nb_current('$ir_nn_ret', yes), ir_nn_null(E), !, ir_warn(held(say('null returned from function that requires a non-null return value', ' [-Wnonnull]', []))).
+ir_nn_return(_).
 %% CLANG'S diagnose_if AT A CALL (1.6.196; clang's Attributes in Clang, Sema::diagnoseArgDependentDiagnoseIfAttrs): the condition over the
 %% call's arguments, each converted to its parameter, where they are constants: the first error that holds, else each warning, in
 %% the attribute's own words, with the note `from 'diagnose_if' attribute on 'f':'. A condition that is no constant says nothing.
@@ -9131,7 +9167,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ir_ctext', yes) ; nb_setval('$ir_ctext', no) ),   % a function of a type macro's C text (1.6.137, ir_place_drop/2)
     nb_setval('$ir_fsig', c(Ret, Name, Params, Var)),   % what C's `__PRETTY_FUNCTION__' says (0.166)
     nb_setval('$ir_fn', Name), nb_setval('$ir_fn_sto', Sto), nb_setval('$ir_slocal_n', []), nb_setval('$ir_line', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no),
-    ir_incomplete_sig(Ret, Params),   % a parameter or a result of an incomplete type, at the function's line (1.6.61)
+    ir_nn_enter(Name, Ret, Params), ir_incomplete_sig(Ret, Params),   % a parameter or a result of an incomplete type, at the function's line (1.6.61)
     nb_getval('$ir_fn_line', FL), ir_dbg_begin(Name, FL, Ret, Params, DbgAtt), ir_xbegin(FL),
     nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_autodrops', []), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), nb_setval('$ir_labels', []), nb_setval('$ir_sw', []), nb_setval('$ir_fwd', []), nb_setval('$ir_fwdk', []), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_reg', 0),
     nb_setval('$ir_tries', []), nb_setval('$ir_unreached', no), nb_setval('$ir_quiet', no), nb_setval('$ir_ldecl', []), nb_setval('$ir_lfmt', []), nb_setval('$ir_lcobj', []), nb_setval('$ir_personality', no), nb_setval('$ir_ehslots', none), nb_setval('$ir_unwinding', no), nb_setval('$ir_coro', none),

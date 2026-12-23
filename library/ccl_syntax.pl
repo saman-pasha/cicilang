@@ -3931,6 +3931,7 @@ ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_mode_word(W), ccl_mode_h
 ccl_skip_attr --> [tok(K, W, L)], { ccl_noreturn_word(K, W) }, ccl_no_paren, !, { ccl_noreturn_note(L) }, ccl_skip_attr.
 ccl_skip_attr --> { ccl_lang(c) }, [tok(id, G, _)], { memberchk(G, [gnu, '__gnu__']) }, ( ccl_p('::') ; ccl_p(':'), ccl_p(':') ), [tok(id, W, _)], { memberchk(W, [warn_unused_result, '__warn_unused_result__']) }, !,   % `[[gnu::warn_unused_result]]', its scope as written for clang's words (1.6.125)
     { ccl_gattr_note(fattr(wur(G))) }, ccl_skip_attr.
+ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_nn_word(W, K), ccl_prog_text }, ( ccl_p('('), !, ccl_attr_inner(Ts), ccl_p(')'), { findall(I, member(tok(int, I, _), Ts), Is) } ; { Is = [] } ), !, { ccl_nn_note(K, L, Is) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(K, W, _)], { memberchk(K, [id, kw]), ccl_fattr_word(W, A) }, ccl_no_paren, !, { ccl_gattr_note(fattr(A)) }, ccl_skip_attr.   % `[[gnu::pure]]' and `[[gnu::const]]', C++'s too (1.6.179)
 ccl_skip_attr --> { ccl_lang(c) }, ccl_gnu_scope, [tok(id, W, L)], { memberchk(W, [gnu_inline, '__gnu_inline__']) }, ccl_no_paren, !, { b_setval('$ccl_gnu_inline', yes), b_setval('$ccl_gnu_inline_at', at(L)) }, ccl_skip_attr.   % `[[gnu::gnu_inline]]'
 ccl_skip_attr --> { ccl_lang(c) }, [tok(id, W, _)], { memberchk(W, [nodiscard, '__nodiscard__']) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,   % C23's [[nodiscard]] and [[deprecated]] (1.6.124, ccl_deprecated_word/1)
@@ -4006,6 +4007,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- ccl_packed_word(W), \+ R = [tok(p, '(', _)
 ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok(p, ')', _)|R]) :- !, nb_setval('$ccl_packn', N), ccl_layout_scan(R).   % #pragma pack's mark (1.6.82, ccl_pack_pass/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_struct__'-attr, gcc_struct-gcc, '__gcc_struct__'-gcc]), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_ms', K), ccl_layout_scan(R).   % (1.6.196, ccl_ms_record/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- memberchk(W, [address_space, '__address_space__']), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), catch(ccl_const_eval(E, N), _, fail), integer(N), !, ccl_as_note(N, L), ccl_layout_scan(R1).   % clang's address_space (1.6.196, ccl_as_take/2)
+ccl_layout_scan([tok(id, W, L)|R0]) :- ccl_nn_word(W, K), ccl_prog_text, ( R0 = [tok(p, '(', _)|R1] -> ccl_attr_args(R1, Ts, R), findall(I, member(tok(int, I, _), Ts), Is) ; R = R0, Is = [] ), !, ccl_nn_note(K, L, Is), ccl_layout_scan(R).   % GCC's nonnull, returns_nonnull and sentinel (1.6.196, ir_nonnull_call/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- memberchk(W, [diagnose_if, '__diagnose_if__']), ccl_prog_text, phrase(ccl_diagif_args(E, M, K), R0, R1), !, ccl_gattr_note(diagif(E, M, K, L)), ccl_layout_scan(R1).   % clang's diagnose_if (1.6.196, ir_diagif_call/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), E \= str(_), E \= float(_), !, b_setval('$ccl_vec', vec(K, E, L)), ccl_layout_scan(R1).   % a string or a floating number is no count: clang's word, said of the tokens (1.6.169)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
@@ -5154,8 +5156,13 @@ ccl_sym_label(S0) :- ( catch(pp_os(darwin), _, fail) -> atom_concat('_', S0, S) 
 ccl_cc_take(G0, T0, T) :- ( nb_current('$ccl_gattrs', G) -> true ; G = [] ), ( nb_current('$ccl_gattrs_spec', Sp), G0 == [] -> true ; Sp = [] ),
     ( ( member(cc(K), G), \+ memberchk(cc(K), G0) ; member(cc(K), Sp) ) -> ccl_add_gattr(cc(K), T0, T) ; T = T0 ).
 %% ... and a parameter its deprecated or unavailable (1.6.196): each use of it in the body said none
+ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G0), member(nnull(L0, []), G0), \+ ccl_gattr_of(T0, nnull(_, _)), !, ccl_add_gattr(nnull(L0, []), T0, T1), ccl_param_dep(T1, T).   % a parameter's nonnull (1.6.196)
 ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G), member(deprecated(L, M), G), \+ ccl_dep_spec(L, M), !, ccl_add_gattr(deprecated(L, M), T0, T).
 ccl_param_dep(T, T).
+ccl_nn_word(W, K) :- ( atom_concat('__', W1, W), atom_concat(K0, '__', W1) -> true ; K0 = W ), memberchk(K0, [nonnull, returns_nonnull, sentinel]), K = K0.
+ccl_nn_note(nonnull, L, Is) :- ccl_gattr_note(nnull(L, Is)).
+ccl_nn_note(returns_nonnull, L, _) :- ccl_gattr_note(rnnull(L)).
+ccl_nn_note(sentinel, L, Is) :- ( Is = [N|_] -> true ; N = 0 ), ccl_gattr_note(sentinel(L, N)).
 ccl_dep_spec(L, M) :- nb_current('$ccl_gattrs_spec', Sp), memberchk(deprecated(L, M), Sp).
 %% ... a function declared again with none takes the convention of its earlier declaration, as clang gives it (Sema's
 %% MergeFunctionDecl): `int pm(int) __attribute__((preserve_most)); int pm(int a) { return a; }'
