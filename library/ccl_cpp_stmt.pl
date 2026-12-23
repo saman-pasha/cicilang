@@ -754,6 +754,8 @@ cpp_range_type(T, _, T).
 cpp_lvalue(id(_)).
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one
+cpp_lvalue(rtti(_)).   % `typeid(X)' is an lvalue ([expr.typeid]/1; 1.6.196): `const std::type_info &r = typeid(d);' made a temporary of it, `not lowered yet: expr(rtti_dyn(id(d)))'
+cpp_lvalue(rtti_dyn(_)).
 cpp_lvalue(member(_, _)).
 cpp_lvalue(ccast(_, ref(_, _), _)).                                       % a cast to an lvalue reference is an lvalue (`const_cast<T &>(x)'); to `T &&' an xvalue, which forwards as a temporary does
 cpp_lvalue(cast(ref(_, _), _)).   % ... AND SO IS A C-STYLE CAST TO ONE ([expr.cast]/1; 1.6.6): libc++'s `operator>>(basic_istream<char, _Traits> &, unsigned char &)' is `__is >> (char &)__c', and its operand, taken for an rvalue, misfit the free operator's `char &' (cpp_operands_misfit/2) -- `cin >> uc' read nothing

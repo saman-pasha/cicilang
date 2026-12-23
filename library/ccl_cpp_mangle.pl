@@ -50,11 +50,20 @@ cpp_ita_member_subs(F, Ps, Subs, Text, Subs) :- cpp_ita_member_text(F, Ps, Text)
 %% the class's local name of 0.236 (cpp_lenc/4, cpp_lent/4), its entity the prefix of a nested name and a candidate of the
 %% substitutions under its whole local name, as a parameter of its type names it -- `_ZZ1fiENK3Loc2eqERKS_', a closure's call
 %% operator `_ZZ4mainENK3$_0clEi', a mutable one's no `K'; a class or a closure at file scope or in an inline variable none
-cpp_ita_local_member(C, M, Qs, Ps, V, Sym) :- '$cpp_lname'(C, Encl, Ent), Encl \== none, Encl \= var(_),
-    cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),
-    cpp_lenc(Encl, [], ET, S1), cpp_lent(C, Ent, S1, NT, S2), atomic_list_concat(['Z', ET, 'E', NT], C0), cpp_ita_note(C0, S2, S3),
+%% ... and a closure's of an inline variable, of a default member initializer and of a default argument (1.6.196; cpp_lent_in/7)
+cpp_ita_local_member(C, M, Qs, Ps, V, Sym) :- '$cpp_lname'(C, Encl, Ent), Encl \== none,
+    cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ), cpp_lent_in(C, Encl, Ent, [], Pre, NT, S3),
     cpp_ita_member_subs(M, Ps, S3, MText, S4), cpp_ita_params(Ps, V, S4, PT, _),
-    atomic_list_concat(['_ZZ', ET, 'EN', CV, RQ, NT, MText, 'E', PT], Sym).
+    atomic_list_concat(['_Z', Pre, 'N', CV, RQ, NT, MText, 'E', PT], Sym).
+%% a local entity as the prefix of a nested name: what stands before the `N' -- `Z <encoding> E', a default argument's `d_' too -- and
+%% the entity, after its variable's or member's prefix, the whole a candidate
+cpp_lent_in(C, none, gnum(W), Subs0, '', NT, Subs) :- !, cpp_lgnum(C, W, Subs0, P, T, Subs1), atom_concat(P, T, NT), cpp_ita_note(NT, Subs1, Subs).
+cpp_lent_in(C, none, Ent, Subs0, '', NT, Subs) :- !, cpp_lent(C, Ent, Subs0, NT, Subs1), cpp_ita_note(NT, Subs1, Subs).
+cpp_lent_in(C, var(V), Ent, Subs0, '', NT, Subs) :- !, cpp_lvar_prefix(V, Subs0, PT, Subs1), cpp_lent(C, Ent, Subs1, T, Subs2), atom_concat(PT, T, NT), cpp_ita_note(NT, Subs2, Subs).
+cpp_lent_in(C, Encl, Ent, Subs0, Pre, NT, Subs) :- cpp_lencl(Encl, Subs0, Pre, Subs1), cpp_lent(C, Ent, Subs1, NT, Subs2), atom_concat(Pre, NT, C0), cpp_ita_note(C0, Subs2, Subs).
+%% `Z <encoding> E', and `d [<number>] _' of a default argument, its parameter counted from the last (<local-name>; 1.6.196)
+cpp_lencl(darg(F, K), Subs0, Text, Subs) :- !, cpp_lenc(F, Subs0, ET, Subs), cpp_lnum(K, KT), atomic_list_concat(['Z', ET, 'Ed', KT, '_'], Text).
+cpp_lencl(F, Subs0, Text, Subs) :- cpp_lenc(F, Subs0, ET, Subs), atomic_list_concat(['Z', ET, 'E'], Text).
 %% ---- A FUNCTION TEMPLATE'S INSTANCE THE SHIPPED LIBRARY DEFINES (0.61's and 0.73's named not-done item) ----
 %% libc++ declares `template <class _Comp, class _RandomAccessIterator> void __sort(_RandomAccessIterator,
 %% _RandomAccessIterator, _Comp);' with NO BODY ANYWHERE and compiles the instances into libc++.dylib, listing
@@ -94,15 +103,29 @@ cpp_ita_own_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :- cpp_ita_fn_inst_(P
 %% arguments, and after the `E' the result and the parameters as the template writes them -- `template<class T> int a2(T, T *)'
 %% of `K' over int is `_ZN1K2a2IiEEiT_PS1_', a const one `_ZNK1K...'. It kept this compiler's name, `K.a2.int.int.int_p', which no
 %% unit that clang++ built finds
-cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Name) :- atom(M),
+%% ... an operator's and a conversion function's too (1.6.196; <operator-name> ::= cv <type>), the last with no result in its encoding:
+%% `template<class T> operator V<T>()' of `O' over int is `_ZN1Ocv1VIT_EIiEEv'
+cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Name) :-
     cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
     cpp_lenc_with_pattern(Refs, Ps, cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name)).
 cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name) :-
     cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),
     cpp_ita_ns(Path, '', '', [], C0, T0, Subs1), cpp_ita_chain(Chain, C0, T0, Subs1, C1, T1, Subs2),
-    ccl_byte_length(M, L), atomic_list_concat([C1, L, M], C2), cpp_ita_level(C2, T1, L, M, Subs2, T2, Subs3),
-    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), cpp_ita_type(Ret, Subs4, _, RText, Subs5), cpp_ita_params(Ps, V, Subs5, PText, _),
-    atomic_list_concat(['_ZN', CV, RQ, T2, 'I', AText, 'EE', RText, PText], Name).
+    cpp_ita_minst_tail(C1, T1, Subs2, M, TPs, Args, Ret, Ps, V, cpp_ita_params, T2, Tail, _), atomic_list_concat(['_ZN', CV, RQ, T2, Tail], Name).
+%% the member's name after its class's, `I <arguments> E E', the result, the parameters
+cpp_ita_minst_tail(C1, T1, Subs1, M, TPs, Args, Ret, Ps, V, PG, T2, Tail, Subs) :-
+    cpp_ita_member_subs(M, Ps, Subs1, MText, Subs2), atom_concat(C1, MText, C2), cpp_ita_level(C2, T1, '', MText, Subs2, T2, Subs3),
+    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), ( M = operator(conv(_)) -> RText = '', Subs5 = Subs4 ; cpp_ita_type(Ret, Subs4, _, RText, Subs5) ),
+    ( PG == cpp_ita_params -> cpp_ita_params(Ps, V, Subs5, PText, Subs) ; cpp_ita_fparams(Ps, V, Subs5, _, PText, Subs) ),
+    atomic_list_concat(['I', AText, 'EE', RText, PText], Tail).
+%% ... AND OF A CLOSURE AND OF A LOCAL CLASS (1.6.196): a generic lambda's call operator over int in `gen()' is
+%% `_ZZ3genvENK3$_0clIiEEDaT_', which what is local to it is named in
+cpp_ita_local_instance(C, M, Qs, TPs, B, Ret0, Ps, V, Name) :- cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
+    ( memberchk(trailing(TT), Qs) -> Ret = TT ; Ret = Ret0 ),
+    cpp_lenc_with_pattern(Refs, Ps, cpp_ita_local_inst_(C, M, Qs, TPs, Args, Ret, Ps, V, [], Text, _)), atom_concat('_Z', Text, Name).
+cpp_ita_local_inst_(C, M, Qs, TPs, Args, Ret, Ps, V, Subs0, Text, Subs) :- '$cpp_lname'(C, Encl, Ent), Encl \== none,
+    cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ), cpp_lent_in(C, Encl, Ent, Subs0, Pre, NT, Subs1), atom_concat(Pre, NT, C1),
+    cpp_ita_minst_tail(C1, NT, Subs1, M, TPs, Args, Ret, Ps, V, cpp_ita_fparams, T2, Tail, Subs), atomic_list_concat([Pre, 'N', CV, RQ, T2, Tail], Text).
 %% A FUNCTION TEMPLATE'S ARGUMENTS BY ITS PARAMETERS (0.221; Itanium 5.1.5.4 and its <template-param-decl>, as clang 18 and 21
 %% spell them): a type is its type and a type pack `J ... E'; a value is `L', its parameter's type, the number, `E' (0.137's
 %% cpp_ita_value/3) -- and where the parameter's type is a placeholder or another parameter, the parameter's declaration
@@ -343,8 +366,8 @@ cpp_ita_type_(base(Q, S), Subs0, Canon, Text, Subs) :- cpp_mangle_basic(S, B), !
 cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_tparam(N, Code), !,   % a parameter WRITTEN as the template's own parameter is `T_', `T0_' ..., each a substitution candidate of its own
     cpp_ita_tp_use(Code, Subs0, T0, Subs1),
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, Code, Canon), cpp_ita_wrap_cv(CV, Canon, T0, Subs1, Text, Subs) ; Canon = Code, Text = T0, Subs = Subs1 ).
-cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), catch('$cpp_lname'(N, _, _), _, fail), once(cpp_local_name(N, [], C0, _)), !,   % A LOCAL TYPE (0.236): its local name, one candidate
-    ( cpp_ita_sub(C0, Subs0, Code) -> T0 = Code, Subs1 = Subs0 ; once(cpp_local_name(N, Subs0, T0, Subs10)), cpp_ita_note(C0, Subs10, Subs1) ),
+cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), catch('$cpp_lname'(N, _, _), _, fail), once(cpp_local_canon(N, C0)), !,   % A LOCAL TYPE (0.236): its local name, one candidate
+    ( cpp_ita_sub(C0, Subs0, Code) -> T0 = Code, Subs1 = Subs0 ; once(cpp_local_name(N, Subs0, T0, Subs10)), cpp_ita_note(C0, Subs10, Subs1), cpp_lown_note(N, T0) ),
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C0, Canon), cpp_ita_wrap_cv(CV, Canon, T0, Subs1, Text, Subs) ; Canon = C0, Text = T0, Subs = Subs1 ).
 cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_class(N, Subs0, C0, T0, Subs1), !,
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C0, Canon), cpp_ita_wrap_cv(CV, Canon, T0, Subs1, Text, Subs) ; Canon = C0, Text = T0, Subs = Subs1 ).
@@ -524,6 +547,8 @@ cpp_local_note(_, Name, _) :- catch('$cpp_lname'(Name, _, _), _, fail), !.
 cpp_local_note(_, _, _) :- nb_current('$cpp_in_lib', yes), !.   % the library's keep this compiler's names: they move no number of the program's
 cpp_local_note(closure(Ps, TPs), Name, Encl) :- Encl \== none, cpp_lstable(Encl), catch(cpp_lsig(Ps, TPs, [], Sig, _), _, fail), !,
     cpp_lcount(Encl-ul(Sig), K), assertz('$cpp_lname'(Name, Encl, ul(Ps, TPs, Sig, K))).
+cpp_local_note(closure(Ps, TPs), Name, Encl) :- ( Encl = var(V) -> Key = gv(V) ; Encl = darg(_, _), Key = Encl ), catch(cpp_lsig(Ps, TPs, [], Sig, _), _, fail), !,   % a default member initializer's and a default argument's (1.6.196, cpp_dctx_encl/2)
+    cpp_lcount(Key-ul(Sig), K), assertz('$cpp_lname'(Name, Encl, ul(Ps, TPs, Sig, K))).
 cpp_local_note(closure(Ps, TPs), Name, none) :- nb_current('$cpp_gvar_now', gv(V, Sto)), cpp_sto_word(Sto, inline), catch(cpp_lsig(Ps, TPs, [], Sig, _), _, fail), !,   % an inline variable's: `N3lamMUliE_E'
     cpp_lcount(gv(V)-ul(Sig), K), assertz('$cpp_lname'(Name, var(V), ul(Ps, TPs, Sig, K))).
 cpp_local_note(closure(_, _), Name, none) :- !, ( nb_current('$cpp_gvar_now', gv(V, _)) -> W = var(V) ; W = none ), assertz('$cpp_lname'(Name, none, gnum(W))).   % any other at file scope, in its variable's namespaces: `N2ns3$_4E'
@@ -535,27 +560,43 @@ cpp_lcount(Key0, K) :- cpp_lcount_key(Key0, Key), ( retract('$cpp_lcount'(Key, K
 cpp_lcount_key(F-X, C-X) :- !, cpp_lctx(F, C).
 cpp_lcount_key(K, K).
 %% a closure's call operator is its closure's, whichever walk describes it: the walk that deduces its result, or its body's
-cpp_lctx(fsig(member, C, operator('()'), _, _, _, _, _), cl(C)) :- atom(C), catch('$cpp_pf_closure'(C, _, _), _, fail), !.
+cpp_lctx(fsig(member, C, operator('()'), _, _, _, _, TA), K) :- atom(C), catch('$cpp_pf_closure'(C, _, _), _, fail), !, ( TA = ta(_, B) -> K = cl(C, B) ; K = cl(C) ).
 cpp_lctx(F, F).
 %% a function whose definition other units may hold, so its closures are named alike in each (Itanium 5.1.8)
 cpp_lstable(fsig(free, _, _, _, _, _, Qs, TA)) :- !, ( TA \== none -> true ; memberchk(inline, Qs) ).
 cpp_lstable(fsig(member, C, _, _, _, _, Qs, TA)) :- !,
     ( TA \== none -> true ; atom(C), catch('$cpp_pf_closure'(C, _, _), _, fail) -> true ; atom(C), catch('$cpp_lname'(C, _, _), _, fail) -> true ; atom(C), catch('$cpp_inst'(C, _), _, fail) -> true ; \+ memberchk(out_of_line, Qs) ).
 cpp_lstable(fsig(K, _, _, _, _, _, Qs, _)) :- memberchk(K, [ctor, dtor]), \+ memberchk(out_of_line, Qs).
+%% A LOCAL CLASS AND A CLOSURE THAT ANOTHER UNIT MAY HOLD TOO (1.6.196; [basic.link]/8, [basic.def.odr]/15): one of an inline function, of
+%% a member defined in its class, of a template's instance, of an inline variable, of a default member initializer or of a default
+%% argument in a class -- and one in such a one's own body, up to the outermost: a closure in a closure of a `static' function is that
+%% unit's own, whatever name the ABI's numbering gives it. The ABI's names (cpp_lstable/1) ask the nearest function alone, and two
+%% units' `static int late() { return [] { return [] { return 1; }(); }(); }' of two bodies shared the inner closure's one
+cpp_lodr(C) :- catch('$cpp_lname'(C, Encl, _), _, fail), Encl \== none,
+    ( Encl = var(smem(K, _)) -> cpp_lodr_class(K) ; Encl = var(_) -> true ; Encl = darg(F, _) -> cpp_lodr_fn(F) ; cpp_lodr_fn(Encl) ).
+cpp_lodr_fn(fsig(free, _, _, _, _, _, Qs, TA)) :- !, \+ memberchk(static, Qs), ( TA \== none -> true ; memberchk(inline, Qs) ).
+cpp_lodr_fn(fsig(_, C, _, _, _, _, Qs, TA)) :- cpp_lodr_class(C),
+    ( TA \== none -> true ; atom(C), ( catch('$cpp_lname'(C, _, _), _, fail) ; catch('$cpp_inst'(C, _), _, fail) ) -> true ; \+ memberchk(out_of_line, Qs) ).
+cpp_lodr_class(C) :- ( atom(C), catch('$cpp_lname'(C, _, _), _, fail) -> cpp_lodr(C) ; true ).
+%% ... and its name in a symbol noted where it is none: an instance over it is its unit's own (ir_sym_unit_own/1)
+cpp_lown_note(C, T) :- ( cpp_lodr(C) -> true ; catch('$cpp_ita_lref'(T), _, fail) -> true ; assertz('$cpp_ita_lref'(T)) ).
 %% the name of a local type, for its type information and wherever the mangler meets it
-cpp_local_type_name(C, N) :- atom(C), catch('$cpp_lname'(C, Encl, Ent), _, fail), once(cpp_local_name(C, [], N, _)),
-    ( Ent = named(_, _), Encl \== none, Encl \= var(_), \+ cpp_lstable(Encl), \+ catch('$cpp_nolink'(N), _, fail) -> assertz('$cpp_nolink'(N)) ; true ).   % a local class of no linkage: its type information internal (ir_rtti_link/2)
+cpp_local_type_name(C, N) :- atom(C), catch('$cpp_lname'(C, _, _), _, fail), once(cpp_local_name(C, [], N, _)),
+    ( \+ cpp_lodr(C), \+ catch('$cpp_nolink'(N), _, fail) -> assertz('$cpp_nolink'(N)) ; true ).   % a local class of no linkage: its type information internal (ir_rtti_link/2)
 cpp_local_name(C, Subs0, Text, Subs) :- '$cpp_lname'(C, Encl, Ent),
     (   Encl == none -> cpp_lent(C, Ent, Subs0, Text, Subs)
     ;   Encl = var(V) -> cpp_lvar_prefix(V, Subs0, PT, Subs1), cpp_lent(C, Ent, Subs1, NT, Subs), atomic_list_concat(['N', PT, NT, 'E'], Text)   % an inline variable's: its data member prefix, `3lamM'
-    ;   cpp_lenc(Encl, Subs0, ET, Subs1), cpp_lent(C, Ent, Subs1, NT, Subs), atomic_list_concat(['Z', ET, 'E', NT], Text) ).
+    ;   cpp_lencl(Encl, Subs0, ET, Subs1), cpp_lent(C, Ent, Subs1, NT, Subs), atom_concat(ET, NT, Text) ).
+%% ... and its key among the substitutions: the name with no `N ... E' about it, as its members' nested names note it
+cpp_local_canon(C, C0) :- '$cpp_lname'(C, Encl, Ent), cpp_lent_in(C, Encl, Ent, [], Pre, NT, _), atom_concat(Pre, NT, C0).
 %% the entity: a name and its discriminator, a closure, an unnamed class
 cpp_lent(_, named(Src, D), Subs, Text, Subs) :- !, ccl_byte_length(Src, L), cpp_ldisc(D, DT), atomic_list_concat([L, Src, DT], Text).
 cpp_lent(_, ul(Ps, TPs, _, K), Subs0, Text, Subs) :- !, cpp_lsig(Ps, TPs, Subs0, Sig, Subs), cpp_lnum(K, KT), atomic_list_concat(['Ul', Sig, 'E', KT, '_'], Text).
 cpp_lent(_, ut(K), Subs, Text, Subs) :- !, cpp_lnum(K, KT), atomic_list_concat(['Ut', KT, '_'], Text).
 cpp_lent(_, anon(K), Subs, Text, Subs) :- !, cpp_lanon(K, Text).
-cpp_lent(C, gnum(W), Subs0, Text, Subs) :- ( '$cpp_lgid'(C, K) -> true ; cpp_lcount(total, K), assertz('$cpp_lgid'(C, K)) ), cpp_lanon(K, T0),
-    ( W = var(V), cpp_lenc_path(V, Path, _), Path \== [] -> cpp_ita_ns(Path, '', '', Subs0, _, P, Subs), atomic_list_concat(['N', P, T0, 'E'], Text) ; Text = T0, Subs = Subs0 ).
+cpp_lent(C, gnum(W), Subs0, Text, Subs) :- cpp_lgnum(C, W, Subs0, P, T0, Subs), ( P == '' -> Text = T0 ; atomic_list_concat(['N', P, T0, 'E'], Text) ).
+cpp_lgnum(C, W, Subs0, P, T, Subs) :- ( '$cpp_lgid'(C, K) -> true ; cpp_lcount(total, K), assertz('$cpp_lgid'(C, K)) ), cpp_lanon(K, T),
+    ( W = var(V), cpp_lenc_path(V, Path, _), Path \== [] -> cpp_ita_ns(Path, '', '', Subs0, _, P, Subs) ; P = '', Subs = Subs0 ).
 %% <data-member-prefix>: the variable's namespaces, its name, `M' -- one candidate
 cpp_lvar_prefix(smem(C, N), Subs0, Text, Subs) :- !, cpp_class_scope(C, Path, Chain), cpp_ita_prefix(Path, Chain, Subs0, PT, Subs1),   % a static data member's: its class, its name, `1K2siM'
     ccl_byte_length(N, L), atomic_list_concat([L, N, 'M'], Src), atom_concat(PT, Src, Text), cpp_ita_note(Text, Subs1, Subs).
@@ -605,6 +646,9 @@ cpp_lenc(fsig(member, C, _, _, Ps, V, Qs, none), Subs0, Text, Subs) :- atom(C), 
 cpp_lenc(fsig(member, C, M, _, Ps, V, Qs, none), Subs0, Text, Subs) :- !,
     ( memberchk(const, Qs), \+ memberchk(static, Qs) -> K0 = 'K' ; K0 = '' ), ( memberchk(volatile, Qs) -> V0 = 'V' ; V0 = '' ), atom_concat(V0, K0, K),
     cpp_lenc_member(C, K, M, Ps, V, Subs0, Text, Subs).
+cpp_lenc(fsig(member, C, M, Ret0, Ps, V, Qs, ta(TPs, B)), Subs0, Text, Subs) :- atom(C), catch('$cpp_lname'(C, _, _), _, fail), !,   % a generic lambda's, a local class's member template's (1.6.196)
+    cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args), ( memberchk(trailing(TT), Qs) -> Ret = TT ; Ret = Ret0 ),
+    cpp_lenc_with_pattern(Refs, Ps, cpp_ita_local_inst_(C, M, Qs, TPs, Args, Ret, Ps, V, Subs0, Text, Subs)).
 cpp_lenc(fsig(member, C, M, Ret, Ps, V, Qs, ta(TPs, B)), Subs0, Text, Subs) :- atom(C), atom(M), \+ catch('$cpp_pf_closure'(C, _, _), _, fail), !,   % a member template's instance: `ZN1E2mtIdEEvT_E'
     ( memberchk(const, Qs), \+ memberchk(static, Qs) -> K = 'K' ; K = '' ), cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
     cpp_lenc_with_pattern(Refs, Ps, cpp_lenc_minst(C, K, M, TPs, Args, Ret, Ps, V, Subs0, Text, Subs)).
@@ -613,8 +657,7 @@ cpp_lenc(fsig(dtor, C, _, _, _, _, _, _), Subs0, Text, Subs) :- cpp_lenc_member(
 %% a member: `N [K] <its class> <its name> E <parameters>', a member of a local class `Z <encoding> E N ... E' -- the
 %% local class's own name inside the nested name
 cpp_lenc_member(C, K, M, Ps, V, Subs0, Text, Subs) :- catch('$cpp_lname'(C, Encl, Ent), _, fail), !,
-    ( Encl == none -> Pre = '', Subs1 = Subs0 ; cpp_lenc(Encl, Subs0, ET, Subs1), atomic_list_concat(['Z', ET, 'E'], Pre) ),
-    cpp_lent(C, Ent, Subs1, CT, Subs2), cpp_ita_note(CT, Subs2, Subs3), cpp_lenc_mtext(M, Ps, Subs3, MT, Subs4),
+    cpp_lent_in(C, Encl, Ent, Subs0, Pre, CT, Subs3), cpp_lenc_mtext(M, Ps, Subs3, MT, Subs4),
     cpp_lenc_params(C, Ps, V, Subs4, PT, Subs), atomic_list_concat([Pre, 'N', K, CT, MT, 'E', PT], Text).
 cpp_lenc_member(C, K, M, Ps, V, Subs0, Text, Subs) :- cpp_class_scope(C, Path, Chain), cpp_ita_prefix(Path, Chain, Subs0, PText, Subs1),
     cpp_lenc_mtext(M, Ps, Subs1, MT, Subs2), cpp_lenc_params(C, Ps, V, Subs2, PT, Subs), atomic_list_concat(['N', K, PText, MT, 'E', PT], Text).
@@ -652,11 +695,14 @@ cpp_lenc_fname(N, _, Qs, Subs0, T, Subs) :- cpp_lenc_path(N, Path, S), ccl_byte_
     ( Path == [] -> T = Src, Subs = Subs0 ; cpp_ita_ns(Path, '', '', Subs0, _, T0, Subs), atomic_list_concat(['N', T0, Src, 'E'], T) ).
 cpp_lenc_path(N, Path, S) :- atom(N), atomic_list_concat(Segs, '.', N), ccl_last(Segs, S), ( catch('$cpp_own_ns_full'(N, P0), _, fail) -> Path = P0 ; cpp_pf_ns_path(N, Segs, S, fn, Path) ).   % an inline namespace in it too
 %% the marks of a free function's description for its local names: inline, static, C's linkage
-cpp_fsig_marks(Sto, N, Ms) :- findall(W, ( member(W, [inline, static]), cpp_sto_word(Sto, W) ), Ms0), ( atom(N), cpp_c_name(N) -> Ms = [c_link|Ms0] ; Ms = Ms0 ).
+cpp_fsig_marks(Sto, N, Ms) :- findall(W, ( member(W, [inline, static]), ( cpp_sto_word(Sto, W) -> true ; W == inline, cpp_cx_fn(N) ) ), Ms0), ( atom(N), cpp_c_name(N) -> Ms = [c_link|Ms0] ; Ms = Ms0 ).
 cpp_sto_word(W, W) :- !.
 cpp_sto_word(T, W) :- compound(T), T =.. [_|As], member(A, As), cpp_sto_word(A, W), !.
+%% a function declared `constexpr' is inline ([dcl.constexpr]/1; 1.6.156): the reader takes the word off and keeps the name, asked of one
+%% definition of it alone; its closures are `UlvE_' (1.6.196), as an inline function's
+cpp_cx_fn(N) :- atom(N), catch(ccl_set_has('$ccl_cxfns', N), _, fail), \+ cpp_fn_overloaded(N).
 %% where the description of a closure's call operator leads: the function the outermost closure is made in
-cpp_fsig_root(fsig(member, C, _, _, _, _, _, _), F) :- atom(C), catch('$cpp_pf_closure'(C, E, _), _, fail), E \== none, !, cpp_fsig_root(E, F).
+cpp_fsig_root(fsig(member, C, _, _, _, _, _, none), F) :- atom(C), catch('$cpp_pf_closure'(C, E, _), _, fail), E \== none, !, cpp_fsig_root(E, F).   % a generic lambda's instance is a function of its own (1.6.196; [temp.inst]): a closure and a local class of `[](auto x) { ... }' were one over int and over double
 cpp_fsig_root(F, F).
 %% ---- AN EXPRESSION IN A PATTERN'S WORDS (0.236; Itanium 5.1.5.4 and 5.1.6 <expression>, as clang spells them) ---------
 %% Where a function template's encoding names its pattern -- a local entity of its instance -- a `decltype(e)' result is `DT
