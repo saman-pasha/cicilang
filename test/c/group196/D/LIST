@@ -95,3 +95,15 @@ lexstop|w|lexs38.c|
 lexstop|w|lexs39.cpp|
 lexstop|w|lexs40.cpp|
 lexstop|w|lexs41.cpp|
+digsep|w|digsep4.c|-std=c17
+tagkind|r|tagkind1.c|
+tagkind|w|tagkind2.c|
+tagkind|w|tagkind3.c|
+tagkind|w|tagkind4.c|
+tagkind|w|tagkind6.c|
+tagkind|w|tagkind7.c|
+staticnon|w|stnon1.c|
+staticnon|w|stnon2.c|
+staticnon|w|stnon3.c|
+staticnon|w|stnon4.c|
+staticnon|r|stnon5.c|

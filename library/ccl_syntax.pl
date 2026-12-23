@@ -870,7 +870,23 @@ ccl_scope_init :- nb_setval('$ccl_tn_enums', []), ccl_tables_changed, nb_setval(
 ccl_push_scope --> { ccl_scope_push }.
 ccl_pop_scope --> { ccl_scope_pop }.
 ccl_scope_push :- nb_getval('$ccl_scope', S), nb_setval('$ccl_scope', [[]|S]).
-ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_scope', S1), ccl_frame_leave(F) ; true ).
+ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_scope', S1), ccl_frame_leave(F), ccl_tag_kinds_leave(S1) ; true ).
+%% A TAG OF ONE KIND NAMED AS ANOTHER IS REFUSED IN C (1.6.196; C17 6.7.2.3/3, a constraint, and /6 to /8 for the scopes): `struct S { int a; };'
+%% then `union S u;', a parameter `union S *p', a block's `enum S e;' and a definition after a forward declaration of another kind are clang's
+%% `use of 'S' with tag type that does not match previous declaration' with its note; only two definitions were compared
+%% (ccl_redef_tag/8), and each other form was built. The parser notes each tag's definition and lone declaration, t(Depth, Tag, Kind, File,
+%% Line); a block's go with its scope, and one of a road that the read left, on a later line than the tag's, is none. A definition and
+%% a declaration alone are held to their own scope's, a use to the innermost's
+ccl_tag_kind(K, N, S, S) :- ( ccl_lang(c), atom(N), \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, P, L)|_] -> ccl_tag_kind_(K, N, P, L) ; true ).
+ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( nb_current('$ccl_tag_kinds', Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
+    (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \== K -> ccl_here(F, _), ccl_refuse_noted(F, L, ['use of \'', N, '\' with tag type that does not match previous declaration'], [n(F0, L0, ['previous use is here'])])
+    ;   Own == yes, \+ memberchk(t(D, N, _, _, _), Es0) -> ccl_here(F, _), nb_setval('$ccl_tag_kinds', [t(D, N, K, F, L)|Es0])
+    ;   true ).
+ccl_tag_innermost([], _, _, _, B, B) :- B \== none.
+ccl_tag_innermost([E|Es], N, D, Own, B0, B) :- ( E = t(D1, N, _, _, L1), ( D1 =:= 0 -> true ; D1 =< D, nb_getval('$ccl_tag_line', L), L1 < L ), ( Own == yes -> D1 =:= D ; true ), ( B0 == none -> true ; B0 = t(D2, _, _, _, _), D1 > D2 ) -> B1 = E ; B1 = B0 ), ccl_tag_innermost(Es, N, D, Own, B1, B).
+ccl_tag_kinds_leave(S1) :- ( nb_current('$ccl_tag_kinds', Es), Es \== [] -> length(S1, D), ccl_tags_within(Es, D, Es1), ( Es1 == Es -> true ; nb_setval('$ccl_tag_kinds', Es1) ) ; true ).
+ccl_tags_within([], _, []).
+ccl_tags_within([E|Es], D, Us) :- ( arg(1, E, D1), D1 > D -> Us = Us1 ; Us = [E|Us1] ), ccl_tags_within(Es, D, Us1).
 %% a block's constants leave with it (ccl_note_block_constants/2), and in C its typedefs (ccl_block_typedefs/1, 1.6.2)
 ccl_frame_leave(F) :-
     ( memberchk('$en'(_)-_, F) -> ccl_drop_block_enums(F) ; true ),
@@ -1716,7 +1732,7 @@ ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \''
 %% (the system's, the compiler's, ccllib's) and a macro file's C header are no text of the program's (ccl_prog_file/1). The
 %% walk runs at the end of a read whole, inside it, where the read's tables are, and before the store keeps it
 %% (ccl_read_file_/3), so a file that the store serves was walked; in C, where a file scope is one namespace of the reader's
-ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_live', Es), Es \== none, !,
+ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_live', Es), Es \== none, !, nb_setval('$ccl_redef_links', []),
     catch(ccl_redef_items(Is, File, all, Es, _, r([], [], [], []), _), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
 ccl_redef_items([], _, _, Es, Es, S, S).
@@ -1729,6 +1745,9 @@ ccl_redef_item(include(L, local(_), file(P, _, U)), _, Live, Es0, Es, S0, S) :- 
 ccl_redef_item('$splice'(Js), F, Live, Es0, Es, S0, S) :- !, ccl_redef_items(Js, F, Live, Es0, Es, S0, S).
 ccl_redef_item(I, F, Live, Es, Es, S0, S) :- ccl_redef_line(I, L), ccl_redef_live(Live, L), !, ccl_redef_check(I, F, L, S0, S).
 ccl_redef_item(_, _, _, Es, Es, S, S).
+ccl_redef_link(N, Sto, K, F, L) :- nb_getval('$ccl_redef_links', Ls),
+    (   memberchk(l(N, St0, K0, F0, L0), Ls) -> ( Sto == static, St0 \== static -> ccl_refuse_noted(F, L, ['static declaration of \'', N, '\' follows non-static declaration'], [n(F0, L0, ['previous ', K0, ' is here'])]) ; true )
+    ;   nb_setval('$ccl_redef_links', [l(N, Sto, K, F, L)|Ls]) ).
 ccl_redef_entry([E|Es], P, L, Rs, Es1) :- ( E = e(P, L, Rs0) -> Rs = Rs0, Es1 = Es ; Es1 = [E|Es2], ccl_redef_entry(Es, P, L, Rs, Es2) ).
 ccl_redef_live(all, _) :- !.
 ccl_redef_live(Rs, L) :- integer(L), ccl_redef_in(Rs, L).
@@ -1742,6 +1761,11 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
+%% A STATIC DECLARATION AFTER ONE THAT IS NOT (1.6.196; C17 6.2.2/7, undefined, as clang refuses it): `extern int v; static int v;' and `int f(void); static
+%% int f(void) { ... }' are `static declaration of 'f' follows non-static declaration' with clang's note of the first, a definition's or a
+%% declaration's; `extern' after `static' takes the first's linkage. Each was built, the object static
+ccl_redef_check(function(_, Sto, _, N, _, _, Body), F, L, _, _) :- atom(N), ( Body == none -> K = declaration ; K = definition ), ccl_redef_link(N, Sto, K, F, L), fail.
+ccl_redef_check(declaration(_, Sto, _, Ds), F, L, _, _) :- Sto \== linkonce, member(var(N, T, I), Ds), atom(N), ( ( Sto == extern, I == none ; ccl_redef_fn_type(T) ) -> K = declaration ; K = definition ), ccl_redef_link(N, Sto, K, F, L), fail.
 ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L, S0, S) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L, S0, S0b), ccl_redef_name(fn, N, F, L, S0b, S1), ccl_redef_block_externs(Body, F, S1, S) ; S = S0 ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L, S0, S) :- !, ccl_redef_tags(Base, F, L, S0, S1), ( Sto == linkonce -> S = S1 ; ccl_redef_objects(Ds, Sto, F, L, S1, S) ).
 ccl_redef_check(typedef(_, Ds), F, L, S0, S) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L, S0, S1) ; S1 = S0 ), ccl_redef_typedefs(Ds, F, L, S1, S).
@@ -4128,7 +4152,7 @@ ccl_balanced --> [].
 
 ccl_struct_spec(Env, T) --> ccl_kw(K), { K == struct ; K == union ; K == class }, !, { ccl_layout_saved(Sv) },
     ( ccl_struct_body(Env, K, T) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
-ccl_struct_body(Env, K, T) --> { ccl_dep_mark(DG0) }, ccl_attrs_align(A0), { ccl_layout_grab(A0, A), ccl_dep_split(DG0, D1) }, ccl_id(N), !, { ccl_own_not(N) }, ( ccl_peek(p, '::') -> [] ; { ( ccl_lang(cpp) -> ccl_add_env(N), ccl_note_if_template(N) ; true ) } ), ccl_class_targs(Env, N, Name),   % the head's first name is the class's own only where no `::' follows it (0.109): `friend struct std::__segmented_iterator_traits;' made `std' a type name for the rest of the header
+ccl_struct_body(Env, K, T) --> { ccl_dep_mark(DG0) }, ccl_attrs_align(A0), { ccl_layout_grab(A0, A), ccl_dep_split(DG0, D1) }, ccl_id(N), !, { ccl_own_not(N) }, ccl_tag_kind(K, N), ( ccl_peek(p, '::') -> [] ; { ( ccl_lang(cpp) -> ccl_add_env(N), ccl_note_if_template(N) ; true ) } ), ccl_class_targs(Env, N, Name),   % the head's first name is the class's own only where no `::' follows it (0.109): `friend struct std::__segmented_iterator_traits;' made `std' a type name for the rest of the header
     ( ccl_cpp, ccl_class_tail(Env, K, Name, A, T), ! ; ccl_p('{'), !, { ccl_gattrs_saved(GS) }, ccl_members(Env, Ms0), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_dep_split(DG1, D2), ccl_tagdep_note(N, D1, D2), ccl_layout_grab(none, A2), append(A, A2, A3), ccl_align_members(A3, Ms0, Ms), T =.. [K, N, Ms] } ; { T =.. [K, N, none], ccl_tagdep_note(N, D1, none) } ).   % GCC's `packed' and `aligned' before the name and after the brace (0.203, ccl_layout_grab/2)
 ccl_struct_body(Env, K, T) --> ccl_attrs_align(A0), { ccl_layout_grab(A0, A) }, ccl_p('{'), { ccl_gattrs_saved(GS) }, ccl_class_members(Env, anon, [], Ms), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, A2), append(A, A2, A3), ccl_make_class(K, anon, [], Ms, A3, T) }.
 %% C'S `deprecated' ON A TAG, AN ENUMERATOR AND A MEMBER (1.6.125; GCC's manual, the common type attributes and the enumerator
@@ -4775,7 +4799,7 @@ ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_
 ccl_enum_spec(enum_class(N, Es)) --> ccl_cpp, ccl_kw(enum), ( ccl_kw(class), ! ; ccl_kw(struct) ), !, ccl_attrs, ccl_id(N), { ccl_own_not(N), ccl_add_env(N) },
     ccl_enum_base(B), ( ccl_p('{'), !, ccl_enumerators(Es0), ccl_p('}'), { ccl_scoped_base(B, B1), ccl_enum_members(B1, Es0, Es) } ; { Es = none } ).
 ccl_enum_spec(enum(N, Es)) --> ccl_kw(enum), { ccl_layout_saved(Sv) }, ( ccl_enum_c(N, Es) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
-ccl_enum_c(N, Es) --> { ccl_dep_mark(DG0) }, ccl_attrs, { ccl_layout_grab(none, H) }, ( ccl_id(N0), { ccl_own_not(N0) }, ( ccl_cpp, ccl_peek(p, '::') -> ccl_class_qual(genv, N0, N) ; { N = N0, ( ccl_lang(cpp) -> ccl_add_env(N) ; true ) } ), ! ; { N = anon } ),   % C++'s `enum n::E e' (1.6.89), a scope as a class's name takes one: it was a syntax error
+ccl_enum_c(N, Es) --> { ccl_dep_mark(DG0) }, ccl_attrs, { ccl_layout_grab(none, H) }, ( ccl_id(N0), { ccl_own_not(N0) }, ccl_tag_kind(enum, N0), ( ccl_cpp, ccl_peek(p, '::') -> ccl_class_qual(genv, N0, N) ; { N = N0, ( ccl_lang(cpp) -> ccl_add_env(N) ; true ) } ), ! ; { N = anon } ),   % C++'s `enum n::E e' (1.6.89), a scope as a class's name takes one: it was a syntax error
     ( ccl_enum_base(B), ! ; { B = none } ),   % C23's fixed type, which clang reads at every level of C as an extension (1.6.84): `enum E : long { ... };' under -std=c17 was a syntax error
     ( ccl_p('{'), !, { ccl_dep_split_named(N, DG0, D1) }, ccl_enumerators(Es0), ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_dep_split_named(N, DG1, D2), ccl_tagdep_note(N, D1, D2), ccl_layout_grab(none, Tl), ccl_fix_enumerators(Es0, Es1), ccl_packed_enum(H, Tl, B, Es1, B1), ccl_enum_members(B1, Es1, Es) } ; { Es = none, ccl_dep_split_named(N, DG0, D1), ccl_tagdep_note(N, D1, none) } ).   % C23: `enum E : unsigned char'; GCC's packed enum (0.203)
 ccl_enum_base(T) --> ccl_p(':'), !, { Env = genv }, ccl_type_name(Env, T).   % `enum E : size_t': the UNDERLYING type, which decides the enum's size and its LLVM type

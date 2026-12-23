@@ -1907,7 +1907,7 @@ dr_open_all([], St, St).
 dr_open_all([T|Ts], St0, St) :- ( T = tok(p, O0, L), memberchk(O0-O, ['('-'(', '['-'[', '{'-'{', '{ns'-'{', '{lam'-'{']) -> St1 = [O-L|St0] ; T = tok(p, C, _), memberchk(C, [')', ']', '}']) -> ( St0 = [_|St1] -> true ; St1 = [] ) ; St1 = St0 ), dr_open_all(Ts, St1, St).
 %% A LITERAL LEFT OPEN SAYS CLANG'S WARNING BEFORE THE ERROR (1.6.196): `missing terminating '"' character', `missing terminating ' character' and
 %% an empty character constant, `empty character constant [-Winvalid-pp-token]', at the literal's line
-dr_lex_open_quote(File, L) :- catch(( read_file_to_codes(File, Cs), ccl_tokens(Cs, _, [Q|R]) ), _, fail), !,
+dr_lex_open_quote(File, L) :- catch(( dr_lex_codes(File, Cs), ccl_tokens(Cs, _, [Q|R]) ), _, fail), !,
     (   Q =:= 0'" -> dr_warn_place(File, L, 'missing terminating ''"'' character')
     ;   Q =:= 0'', R = [0''|_] -> dr_warn_place(File, L, 'empty character constant')
     ;   Q =:= 0'' -> dr_warn_place(File, L, 'missing terminating '' character')
@@ -1921,9 +1921,13 @@ dr_warn_place(File, L, W) :- dr_place(File, L), write(': warning: '), write(W), 
 %% the current statement's tokens, its attributes left out. A name's kind is the file's: a typedef's name (in C++ a tag too) is a
 %% type, a name that follows a type is an object's, and a statement that a name of no known kind begins is said as before. In C++ a
 %% form of C++'s alone before the stop is said as before, and four places have clang++'s own words (dr_lex_lang_words/4)
-dr_lex_stop_words(File, L, Ws) :- read_file_to_codes(File, Cs), ccl_tokens(Cs, Ts0, Rest), Rest \== [], ccl_line_of(Cs, Rest, L2), L2 == L,
+dr_lex_stop_words(File, L, Ws) :- dr_lex_codes(File, Cs), ccl_tokens(Cs, Ts0, Rest), Rest \== [], ccl_line_of(Cs, Rest, L2), L2 == L,
     ( member(tok(pp, _, _), Ts0) -> nb_setval('$dr_lex_alone', no) ; nb_setval('$dr_lex_alone', yes) ), exclude(dr_lex_directive, Ts0, Ts1), dr_lex_macro_types(Ts0, Ts1, Ts2), ( ccl_lang(cpp) -> dr_lex_cpp_plain(Ts2, none, Ts) ; Ts = Ts2 ), dr_lex_types(Ts, Tys0), dr_lex_header_types(File, Ts0, Ts, Tys0, Tys),
     dr_lex_walk(Ts, Tys, [], [], K, S), reverse(S, St0), dr_lex_strip(St0, St), \+ ( ccl_lang(cpp), dr_lex_cpp_only(St) ), dr_lex_words(K, St, Ts, Tys, Ws0), dr_lex_lang_words(Ws0, St, K, Ws), nb_setval('$dr_lex_ts', Ts).
+%% ... the file's text, its numbers ended at a `'' where the level has no digit separator (1.6.196, ccl_digit_quotes/2)
+dr_lex_codes(File, Cs) :- read_file_to_codes(File, Cs0), ( memberchk(0'', Cs0), ( ccl_lang(cpp) -> \+ ccl_std_at_least(14) ; \+ ccl_c23_ ) -> split_string(Cs0, "\n", "", Ls), dr_lex_line_codes(Ls, Cs) ; Cs = Cs0 ).
+dr_lex_line_codes([], []).
+dr_lex_line_codes([S|Ls], Cs) :- string_codes(S, C0), atom_codes(A, C0), ( ccl_digit_quotes(A, A1) -> atom_codes(A1, C1) ; C1 = C0 ), ( Ls == [] -> Cs = C1 ; dr_lex_line_codes(Ls, R), append(C1, [10|R], Cs) ).
 %% ... A TYPE THAT A MACRO OR A HEADER GIVES (1.6.196): an object-like macro of the file whose body is a type's words stands as them, `MT @;' over
 %% `#define MT int'; a typedef's name of the program's own header, `mytype @;', is read out of its text, its own headers' too, and with a
 %% library header read before it a name that ends in `_t' and the C library's `FILE' and kin are types: `lexical error' each
