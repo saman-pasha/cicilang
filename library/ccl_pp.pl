@@ -1998,8 +1998,10 @@ pp_tri_say(_, _, C, R, [C|R], Len, [m(Col, 'trigraph ignored', ' [-Wtrigraphs]')
 %% ... AND ACROSS THE PROGRAM'S OWN HEADER (1.6.104): a cap that the header leaves changed is its includer's, and clang's warning `the
 %% current #pragma pack alignment value is modified in the included file [-Wpragma-pack]' at the #include's line. Since 1.6.196 the
 %% header's tokens stand at its #include (pp_stream_include/5), where the walk of the caps goes through them (ccl_pack_walk/6)
+%% ... AT EACH DEPTH: `#include "h0.h"' in a header of the program's, h0.h's push left open, is said there too, at that header's line,
+%% before the file's own (clang asks at each file's end, Sema's diagLeaveFile); only the file's was
 pp_pack_left(P0, L) :- ( nb_current('$pp_packst', P1) -> true ; P1 = pk(none, []) ),
-        ( P1 == P0 -> true ; nb_current('$pp_own_text', yes) -> true ; P0 = pk(C0, _), P1 = pk(C1, _), C0 == C1 -> true   % the value alone, as clang compares it: a push that sets nothing is no change (1.6.159)
+        ( P1 == P0 -> true ; P0 = pk(C0, _), P1 = pk(C1, _), C0 == C1 -> true   % the value alone, as clang compares it: a push that sets nothing is no change (1.6.159)
         ; pp_current_file(F), W = ['the current #pragma pack alignment value is modified in the included file'],
           ( nb_current('$pp_pack_at', at(NF, NL)) -> true ; NF = none, NL = none ),   % no place where the header popped to the target's value, as clang's note has none (1.6.196)
           pp_warn_note(F, L, W, ' [-Wpragma-pack]', note(NF, NL, 'previous \'#pragma pack\' directive that modifies alignment is here')) ).
