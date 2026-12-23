@@ -48,3 +48,13 @@ int T; namespace n { typedef long T; }` was one type, with no word. E5: a name t
 program's in every other namespace's body. E31: `::f(x)` before the file's f was taken where a namespace declares an
 f; the words are clang++'s, its note is not said.
 
+THREADS' OBJECTS AND GLOBAL AGGREGATES (area E). `thread_local S s(4);` at file scope was made once, by the unit's
+initialization function, in the thread that runs main: another thread read zero bytes and destroyed nothing, with no
+word; a run-time scalar was refused and an array of objects `undeclared('$tmp_1')`. The unit's thread objects are now
+made in each thread, at the first use of any of them, and each use, of another unit's too, calls clang++'s wrapper
+`_ZTW<name>`, so units of the two compilers link both ways; 13 probes and a pthread program of three threads are
+clang++'s line by line. Beside it, C's `extern _Thread_local int t;` was declared as no thread's object, a link error.
+A global aggregate with a member that a constructor makes, or a reference, is walked as a local's is: `R rs[2] = {{.s
+= S(1)}, ...}` destroyed a temporary a member, and a struct of references was refused. clang++'s `-Wc99-designator`
+word of an array's designator in C++ is not said, as before.
+

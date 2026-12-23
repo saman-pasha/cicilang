@@ -43,4 +43,10 @@ COPIES = [
 ('E43', 'library/ccl_syntax.pl', 'member(Q0-N, Ds), ccl_ns_open_path(Q0, Q), append(Q, _, P) ) ), !.', 'member(Q0-N, Ds), ccl_ns_open_path(Q0, _) ) ), !.', ['nsmacro1.cpp'], "any namespace's name is the program's in every namespace"),
 ('E44', 'library/ccl_syntax.pl', 'findall(S, ( member(S, Q0), S \\== anon, \\+ memberchk(S, Is) ), Q).', '( Is = Is, Q = Q0 ).', ['nsmacro1.cpp'], "an inline and an unnamed namespace's names are not the enclosing one's"),
 ('E17', 'library/ccl_cpp_expr.pl', "cpp_has_ctors(C), cpp_born_elided(V, C, V1), !, ccl_gensym('$at', N)", "cpp_has_ctors(C), fail, V1 = V, !, ccl_gensym('$at', N)", ['birth1.cpp'], "a global is a copy of the call's value"),
+('E45', 'library/ccl_cpp_init.pl', 'cpp_ginit_put(_, N, T0, Ss) :- cpp_thread_typed(T0), !, cpp_tinit_add(N, Ss).', 'cpp_ginit_put(_, N, T0, Ss) :- fail, cpp_tinit_add(N, Ss).', ['thrfile1.cpp', 'thrfile2.cpp'], "a thread's object is made once, before main"),
+('E46', 'library/ccl_cpp_init.pl', "cpp_tinit_stmt(expr(L, call(id(atexit), [id(W)])),", "cpp_tinit_stmt(expr(L, call(id('$none'), [id(W)])),", ['thrfile2.cpp'], "a thread's object is destroyed after main"),
+('E47', 'library/ccl_cpp_init.pl', "cpp_tls_object(Us, N, T, extern) :- member(unit(Is), Us),", "cpp_tls_object(Us, N, T, extern) :- fail, member(unit(Is), Us),", ['thrunit1.cpp'], "another unit's thread object is read before it is made"),
+('E48', 'library/ccl_ir.pl', "( ir_tls(T1) ; ir_tls(T) ) -> Ek = ' = external thread_local global '", "fail -> Ek = ' = external thread_local global '", ['exttls1.c'], "another unit's thread object is no thread's"),
+('E49', 'library/ccl_cpp.pl', "nb_getval('$cpp_in_lib', no), I0 = init(Items0), Items0 \\== [],   % AN AGGREGATE WHOSE", "nb_getval('$cpp_in_lib', no), fail, I0 = init(Items0), Items0 \\== [],   % AN AGGREGATE WHOSE", ['aggplace1.cpp'], "a global aggregate's members are copies of temporaries"),
+('E50', 'library/ccl_cpp.pl', "cpp_items_placed(Items, Items) :- \\+ ( member(item([D|_], _), Items), D = at(_) ), !.", "cpp_items_placed(Items, Items) :- !.", ['aggplace2.cpp'], "an array's designated item has the next place"),
 ]

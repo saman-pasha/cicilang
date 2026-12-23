@@ -118,5 +118,21 @@
  "E31": {
   "s": "done",
   "why": "the error is clang++s; its note is not said (the notes are area Js)"
+ },
+ "E41": {
+  "s": "done",
+  "why": ""
+ },
+ "E42": {
+  "s": "done",
+  "why": ""
+ },
+ "E45": {
+  "s": "done",
+  "why": ""
+ },
+ "E64": {
+  "s": "done",
+  "why": ""
  }
 }

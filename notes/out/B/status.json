@@ -11,6 +11,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B11": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B112": {
   "s": "done",
   "why": "literals, commit 1"
@@ -20,6 +24,10 @@
   "why": "1.6.196, area B"
  },
  "B117": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B120": {
   "s": "done",
   "why": "1.6.196, area B"
  },
@@ -34,6 +42,22 @@
  "B131": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B141": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B142": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B143": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B148": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B150": {
   "s": "done",
@@ -70,6 +94,14 @@
  "B33": {
   "s": "stale",
   "why": "works as clang in 1.6.195"
+ },
+ "B34": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B36": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B43": {
   "s": "stale",
