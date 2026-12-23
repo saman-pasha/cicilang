@@ -3660,7 +3660,7 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
 ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
     { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_comma_here(T0), ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs), ccl_comma_here(T1),   % a cleanup's and a constructor's notes start empty (1.6.8)
-    { Specs \== [], ( Quals0 == [] -> true ; ccl_qual_check(Quals0, Specs, T0) ), ( Sto0 == [], \+ memberchk(thread_local, Quals0), \+ ( Scope == param, memberchk(constexpr, Quals0) ) -> true ; ccl_sto_check(Scope, T0, T1, Specs) ), ccl_spec_combo(Specs), ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
+    { Specs \== [], ( Quals0 == [] -> true ; ccl_qual_check(Quals0, Specs, Scope, T0, T1) ), ( Sto0 == [], \+ memberchk(thread_local, Quals0), \+ ( Scope == param, memberchk(constexpr, Quals0) ) -> true ; ccl_sto_check(Scope, T0, T1, Specs) ), ccl_spec_combo(Specs), ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
 %% THE SPECIFIERS THAT MAKE NO TYPE (1.6.196; C17 6.7.2/2, [dcl.type]/2; clang's DeclSpec::SetTypeSpecType, SetTypeSpecWidth, SetTypeSpecSign and Finish): `int int x;', `char int', `long short',
 %% `signed unsigned' are `cannot combine with previous 'int' declaration specifier', `unsigned double' `'double' cannot be signed or unsigned', `short double' and `long long double' `'short double' is
 %% invalid'. Each was taken, one of the words deciding the type
@@ -3685,10 +3685,14 @@ ccl_spec_part(bitint(_), type('_BitInt')) :- !.
 ccl_spec_part(X, type(K)) :- compound(X), functor(X, K, _), memberchk(K, [struct, union, enum]).
 %% `restrict' AND `_Atomic' OF A TYPE THAT TAKES THEM NOT, C's (1.6.196; C17 6.7.3/2 and /3, 6.7.2.4/3): `restrict int x;' is `restrict requires a pointer or reference ('int' is invalid)', and
 %% `_Atomic void', `_Atomic(int[3])', `_Atomic(const int)' `_Atomic cannot be applied to incomplete type 'void' ' and its kin, clang's words with their last blank. Each was taken
-ccl_qual_check(Qs, Ss, T0) :- ccl_lang(c), ( memberchk(restrict, Qs) ; memberchk('_Atomic', Qs) ), \+ nb_current('$ccl_lib_unit', yes), T = base([], Ss), catch(ccl_resolve_type(T, R), _, fail), T0 = [tok(_, _, L)|_], ccl_here(F, _), !,
-    ( memberchk(restrict, Qs), R \= ptr(_, _), \+ ccl_qual_opaque(R) -> ccl_mf_text(T, A), ccl_refuse_on(F, L, ['restrict requires a pointer or reference (\'', A, '\' is invalid)']) ; true ),
+ccl_qual_check(Qs, Ss, Scope, T0, T1) :- ccl_lang(c), ( memberchk(restrict, Qs) ; memberchk('_Atomic', Qs) ), \+ nb_current('$ccl_lib_unit', yes), T = base([], Ss), catch(ccl_resolve_type(T, R), _, fail), T0 = [tok(_, _, L)|_], ccl_here(F, _), !,
+    ( memberchk(restrict, Qs), R \= ptr(_, _), \+ ccl_qual_opaque(R) -> ccl_restrict_said(F, L, T, Scope, T0, T1) ; true ),
     ( memberchk('_Atomic', Qs), ccl_atomic_bad(T, R, K, A1) -> ccl_refuse_at(F, L, ['_Atomic cannot be applied to ', K, ' type \'', A1, '\' ']) ; true ).
-ccl_qual_check(_, _, _).
+ccl_qual_check(_, _, _, _, _).
+%% ... at the word's own line, once a declarator, and with no type where the declaration declares a tag alone, `restrict struct S;' (1.6.196)
+ccl_restrict_said(F, L0, T, Scope, T0, T1) :- length(T1, N1), ( append(_, [tok(_, restrict, L1)|T2], T0), length(T2, N2), N2 >= N1 -> L = L1, N = N2 ; L = L0, N = N1 ), !, ( memberchk(Scope, [file, block, member]) -> ccl_sto_declarators(T1, Ds) ; Ds = [one] ),
+    (   Ds = [d(none, _, _)|_] -> ccl_refuse_on(F, L, ['restrict requires a pointer or reference'], left(N))
+    ;   ccl_mf_text(T, A), forall(nth0(I, Ds, _), ccl_refuse_on(F, L, ['restrict requires a pointer or reference (\'', A, '\' is invalid)'], left(d(N, I)))) ).
 ccl_qual_opaque(base(_, Ss)) :- member(S, Ss), compound(S), functor(S, F, _), memberchk(F, [typeof, typeof_expr, typedef, inst]).
 ccl_atomic_bad(T, R, K, A) :- ( R = base(_, [void]) -> K = incomplete ; R = arr(_, _) -> K = array ; R = fn(_, _, _) -> K = function ; ccl_mf_incomplete(T) -> K = incomplete ; fail ), ccl_mf_text(T, A).
 %% THE STORAGE WORDS OF A DECLARATION (1.6.196; C17 6.7.1/2 and /7, 6.7.4/2, 6.7.6.3/2, 6.8.5/3, 6.9/2, [dcl.stc]/1, [dcl.inline]/5; clang's DeclSpec::SetStorageClassSpec, Finish and

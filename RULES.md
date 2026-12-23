@@ -22902,8 +22902,8 @@ in the first topic (The ccllib gate).
   storage words and `inline` and `_Noreturn` by the reader (`ccl_sto_check/4`, `ccl_sto_fault/7`) -- a second storage word is `cannot combine
   with previous 'typedef' declaration specifier`, at the later of the two; `inline` on what is no function, a tag's declaration alone among
   them, `'inline' can only appear on functions`, once a declarator; `register` and `auto` at file scope once a declaration, at the first
-  declarator that they do not fit --, and `restrict` over what is no pointer from the file's tokens with the macros' bodies in place
-  (`dr_spec_faults/2`, `dr_sf_run/4`): `restrict requires a pointer or reference ('int' is invalid)`, by the typedef's name with its aka. Each
+  declarator that they do not fit --, and `restrict` over what is no pointer, once a declarator
+  (`ccl_restrict_said/6`): `restrict requires a pointer or reference ('int' is invalid)`, by the typedef's name with its aka. Each
   was built with no word. Such an error stands before the words of a declaration that declares nothing (`ir_rc_before_tok/3`). `volatile` alone
   on a declaration of a tag alone is said WITH NO PLACE, as clang 23 says it
   (`noplace(Words, Flag)`; the command takes a line that begins `warning: ` for a diagnostic). An own header's warnings of its
