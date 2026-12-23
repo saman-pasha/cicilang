@@ -1665,7 +1665,7 @@ dr_syn_walk([tok(p, '(', _), tok(p, ';', L)|_], s(Prev, _, _), St, H, _, L, [W])
 %% ... an operator that begins no expression where a statement or a for's part begins, `; < 3;', and a for's fourth `;' (1.6.196)
 dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), _, _), [St1|_], _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), memberchk(St1-X, [p(for)-'(', p(for2)-';', p(for3)-';']), dr_syn_no_begin(O), !.
 dr_syn_walk([tok(id, _, _), tok(p, O, L)|R], s(tok(p, ',', _), _, _), [p(for)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- \+ ccl_lang(cpp), dr_syn_no_begin(O), \+ memberchk(O, ['=', ',', ':']), dr_syn_for_decl(R), !.   % a declarator's name in a for's declaration before an operator, `for (int i = 0, i < 3; ...)'
-dr_syn_walk([V, tok(p, ':', L)|R], _, [p(F)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), \+ V = tok(p, ';', _), \+ V = tok(p, '(', _), \+ ccl_lang(cpp), dr_syn_before([tok(p, ':', L)|R], Rs), dr_syn_no_choice(Rs, 0), !.   % `for (j = 0: j < n; j++)', no `?' open in the part
+dr_syn_walk([_, tok(p, ':', L)|R], _, [p(F)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), \+ ccl_lang(cpp), dr_syn_before([tok(p, ':', L)|R], Rs), dr_syn_no_choice(Rs, 0), !.   % `for (j = 0: j < n; j++)', no `?' open in the part
 dr_syn_walk([tok(p, ';', L), tok(p, ')', _)|_], s(P, _, _), [p(for3)|_], _, _, L, [W]) :- \+ ccl_lang(cpp), !, ( P = tok(p, ';', _) -> W = 'expected expression' ; W = 'unexpected '';'' before '')''' ).
 dr_syn_walk([tok(p, ';', L)|R], _, [p(K)|_], _, _, L, ['expected '')''']) :- \+ memberchk(K, [for, for2]), !, nb_setval('$dr_syn_rest', [tok(p, ';', L)|R]).
 dr_syn_walk([tok(p, ')', _), tok(p, ')', L)|_], _, [p(cond)|St], _, _, L, ['extraneous '')'' after condition, expected a statement']) :- dr_syn_open_none(St), !.
@@ -3850,6 +3850,19 @@ dr_value_tok(tok(K, X, _), V) :- memberchk(K, [int, float]), number(X), dr_value
 dr_value_tok(tok(id, M, _), V) :- catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_value(M, V), _, fail).
 %% how a number of the value V is spelled on a line of a file, a macro's body in place: decimal, or radix -- hexadecimal, octal or binary (1.6.196,
 %% ir_radix_literal/2)
+%% the columns of a line's `=' before a sign, each with its kind -- `spaced' for `=+' or `=-' with white space behind it --, whose left side ends in
+%% the name N (any other place for ''), no other operator's `=' and none in a literal; End says whether a statement ends on the line
+dr_eq_signs(F, L, Op, N, Cs, End) :- dr_src_line(F, L, S), atom_codes(Op, [O]), atom_codes(N, Nc), reverse(Nc, Rn), dr_eq_signs_(S, 0, [], O, Rn, no, Cs), ( ( memberchk(0';, S) ; memberchk(0'{, S) ) -> End = yes ; End = no ).
+dr_eq_signs_([], _, _, _, _, _, []).
+dr_eq_signs_([C|S], I, P, O, Rn, Q, Cs) :- I1 is I + 1,
+    (   Q \== no -> ( C =:= 0'\\, S = [_|S1] -> I2 is I + 2, dr_eq_signs_(S1, I2, P, O, Rn, Q, Cs) ; ( C =:= Q -> Q1 = no ; Q1 = Q ), dr_eq_signs_(S, I1, P, O, Rn, Q1, Cs) )
+    ;   memberchk(C, [0'", 0'']) -> dr_eq_signs_(S, I1, [C|P], O, Rn, C, Cs)
+    ;   C =:= 0'=, \+ ( P = [X|_], memberchk(X, [0'=, 0'!, 0'<, 0'>, 0'+, 0'-, 0'*, 0'/, 0'%, 0'&, 0'|, 0'^]) ), dr_eq_sign_kind(S, O, K), dr_eq_blanks(P, P1), ( P1 == [] -> P2 = [] ; append(Rn, P2, P1) ), ( Rn == [] -> true ; P2 = [Y|_] -> \+ code_type(Y, csym) ; true ) -> Cs = [I-K|Cs1], dr_eq_signs_(S, I1, [C|P], O, Rn, no, Cs1)
+    ;   dr_eq_signs_(S, I1, [C|P], O, Rn, no, Cs) ).
+dr_eq_sign_kind([O|S], O, K) :- !, ( S = [] -> K = spaced ; S = [W|_], memberchk(W, [0' , 9, 13]) -> K = spaced ; K = joined ).
+dr_eq_sign_kind(S, O, apart) :- dr_eq_blanks(S, [O|_]).
+dr_eq_blanks([W|S0], S) :- memberchk(W, [0' , 9]), !, dr_eq_blanks(S0, S).
+dr_eq_blanks(S, S).
 dr_num_spelled(F, L, V, R) :- dr_src_line(F, L, Cs), atom_codes(A, Cs), ccl_lex_native(A, L, punct, c, Ts, []), dr_num_toks(Ts, 3, Ns), member(N, Ns), dr_num_radix(N, V1, R0), V1 =:= V, !, R = R0.
 dr_num_toks([], _, []).
 dr_num_toks([tok(num, Ds, _)|Ts], K, [Ds|Ns]) :- !, dr_num_toks(Ts, K, Ns).
@@ -5473,6 +5486,7 @@ dr_warn_words(unseq(modmod, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_lis
 dr_warn_words(unseq(moduse, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['unsequenced modification and access to \'', N, '\''], M).
 dr_warn_words(lib_redecl(N, _), W, ' [-Wincompatible-library-redeclaration]') :- !, atomic_list_concat(['incompatible redeclaration of library function \'', N, '\''], W).   % 1.6.159
 dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
+dr_warn_words(eq_sign(Op), M, '') :- !, atomic_list_concat(['use of unary operator that may be intended as compound assignment (', Op, '=)'], M).   % 1.6.196 (ir_eq_sign/1)
 dr_warn_words(knr_definition, 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).

@@ -408,3 +408,11 @@ forstop|w|forstop1.c|
 forstop|r|forstop2.c|
 knrundecl|w|knrundecl1.c|
 targconst|w|targconst2.cpp|
+forstop|w|forstop3.c|
+forstop|w|forstop4.c|
+constobj|w|constobj1.c|
+constobj|w|constobj2.c|-std=c23
+eqsign|w|eqsign1.c|
+eqsign|w|eqsign2.c|
+eqsign|w|eqsign3.cpp|
+constobj|w|constobj3.c|-std=c23

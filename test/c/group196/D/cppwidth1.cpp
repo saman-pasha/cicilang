@@ -1,7 +1,7 @@
 // a bit-field's width that is no constant, with clang++'s note of why, and one past its type (1.6.196; [class.bit]/1)
 int n = 3; double d = 2; volatile const int vc = 3; constexpr int cf(int x) { return x + 1; }
 #define CX constexpr
-CX int mf(int x) { return x; }
+static CX int mf(int x) { return x; } static_assert(mf(2) == 2); enum { MZ = mf(3) };
 const int cw = 6; const int cfw = cf(2); const int bad = n;
 struct B { int b : sizeof(int); };
 struct C { int b : cw; int c : cfw; int d : cf(3); int e : sizeof(n) * 4; static const int k = 3; int g : k; enum { Z = 4 }; int z : Z; int m : mf(2); };
