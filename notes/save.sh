@@ -17,7 +17,10 @@ for d in $M/wt/*/; do
   a=$(basename $d); [ -d $d/.git ] || continue; h=$(git -C $d rev-parse HEAD); ix=$M/end/save.ix; cp $d/.git/index $ix 2>/dev/null
   # a snapshot of the tree by an index of its own: the area's index and files stay as they are
   w=$(cd $d && GIT_INDEX_FILE=$ix git add -A . 2>/dev/null; cd $d && GIT_INDEX_FILE=$ix git write-tree) || { echo "$a: not saved"; continue; }
-  if [ "$w" != "$(git -C $d rev-parse HEAD^{tree})" ]; then h=$(git -C $d commit-tree $w -p $h -m "area $a: its tree with the changes that are not committed"); fi
+  mo=""; [ -f $d/.git/MERGE_HEAD ] && { mh=$(cat $d/.git/MERGE_HEAD | head -1); mo="
+
+A MERGE IS OPEN in it: with $mh, the trunk's; files with a conflict's marks: $(git -C $d grep -l -e '^<<<<<<< ' -- . 2>/dev/null | tr '\n' ' '); files that the index still holds as unmerged: $(git -C $d diff --name-only --diff-filter=U | tr '\n' ' ')"; }
+  if [ "$w" != "$(git -C $d rev-parse HEAD^{tree})" ]; then h=$(git -C $d commit-tree $w -p $h -m "area $a: its tree with the changes that are not committed$mo"); fi
   [ "$h" = "$(git -C $M/base rev-parse HEAD)" ] && continue
   git -C $d update-ref refs/saves/snap $h && git -C $R fetch -q --no-tags --update-shallow $d/.git +refs/saves/snap:refs/saves/area-$a && par="$par -p $h" && msg="$msg
 area $a $(echo $h | cut -c1-10)"

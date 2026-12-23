@@ -123,3 +123,10 @@
   `redefinition of 'p' with a different type: 'int *' vs 'int *'` (area D's new rule, 1.6.202). And a failed `static_assert` before any function stopped with `not lowered yet: phase(desugaring)`
   (this area's own, of B118).
 - FOUND BESIDE THEM: C++'s named and functional casts thrown away said no `expression result unused`.
+- AFTER 1.6.203, FOUND BY PROBING THE LIST'S RULES IN STATIC MEMBERS AND GLOBALS. FALSE REFUSALS OF C: `enum { E = 1 || 1 / 0 };`, `_Static_assert(0 && x, "")` and `int a[1 || f()];`
+  -- an operand of `&&` and `||` that the left one leaves unevaluated was evaluated --; and over a block's `const int n = 3;` an enumerator, a width, a case, a static object's initializer, a
+  designator, a member's array and `int e[n] = { 1, 2 };`, each of which clang folds. A MISCOMPILE: `(int[n]){ 1, 2 }` in a block made an object of no size, its items written past it.
+  WRONG PROGRAMS TAKEN: a bit-field's width over a variable, `int x : k;`; `static const int a = 1 << 40;` in a class; `int *p = 0 && k;`; a compound literal of a variable length array's type.
+  THE WORDS: what a constant leaves unreached in an initializer says none of the words that clang's CFG holds; a constexpr object's and a static const member's comma none; a static member's own
+  initializer all of the read's words, which said none; a logical not on a comparison's left in every constant; a comma after its declaration's at-once words; the array of a bound that folds in a block
+  where it has an initializer; a nodiscard class's own word at its casts.
