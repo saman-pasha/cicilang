@@ -426,7 +426,7 @@ ccl_rc_declares([T|_]) :- ccl_rc_decl_word(T), !.
 ccl_rc_declares([tok(id, _, _)|Ts]) :- ccl_rc_stars(Ts, [tok(id, _, _)|_]).
 ccl_rc_stars([tok(p, '*', _)|Ts], R) :- !, ccl_rc_stars(Ts, R).
 ccl_rc_stars(Ts, Ts).
-ccl_rc_decl_word(tok(kw, W, _)) :- memberchk(W, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', bool, static, extern, const, volatile, auto, register, struct, union, enum, typedef, inline]).
+ccl_rc_decl_word(tok(kw, W, _)) :- memberchk(W, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', bool, static, extern, const, volatile, auto, register, struct, union, enum, typedef, inline, constexpr, thread_local]).
 %% an enumeration's body with each value left out that is no literal
 ccl_rc_enum(Ts0, Ts) :- append(Pre, [tok(p, '{', L)|R0], Ts0), \+ memberchk(tok(p, ';', _), Pre), !, ccl_rc_enum_(R0, R), append(Pre, [tok(p, '{', L)|R], Ts).
 ccl_rc_enum(Ts, Ts).

@@ -343,3 +343,8 @@ tagkind|w|tagkind8.c|
 caseconst|w|caseconst2.c|
 negtype|w|negtype1.c|
 overlarm|r|overlarm1.c|
+constnote|w|constnote1.cpp|
+constnote|w|constnote2.cpp|
+constnote|w|constnote3.cpp|
+constnote|w|constnote4.cpp|
+outofline|w|outofline12.cpp|

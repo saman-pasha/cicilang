@@ -13007,6 +13007,15 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   as clang's does (`ccl_undecl_value/2`, `dr_syn_value_undeclared/2` in the driver's walk of the enumerators), an
   assertion's name stands at the assertion's line (`ccl_undecl_here/2`), and a file's array or typedef over such a bound
   is no declaration, whose uses say nothing more (`ccl_undecl_file_bounds/1`). (`group196/D` seqerr, memberbound.)
+- C++'S CONSTANT THAT IS NONE HAS CLANG++'S NOTE OF WHY (1.6.196; [expr.const]/5; `ccl_nc_why/4` at the read, kept by
+  the error's words and line for the driver, `dr_refusal_notes/3`): an enumerator, a static assertion and a case over a
+  variable that is not const say `read of non-const variable 'n' is not allowed in a constant expression` with `declared
+  here`, over a floating one `read of non-constexpr variable`, over a const one of no constant `initializer of 'm' is
+  not a constant expression`, over an extern one `initializer of 'ce' is unknown`, over a parameter `function parameter
+  'x' with unknown value cannot be used in a constant expression`, over a volatile one its type, over a call
+  `non-constexpr function 'g' cannot be used in a constant expression`, and a division by zero `division by zero`. The
+  first operand that the evaluation meets is told, a const name's value taken from its initializer in the file
+  (`ccl_nc_known/5`); a template, a member's name and any other form say no note, as each did. (`group196/D` constnote.)
 
 ### 64-bit arithmetic
 
@@ -26901,22 +26910,24 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   remark's lines after the stop are not asked, the build having ended.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): a
   function template's instance, `'tf<int>' is deprecated`, a deprecated constructor, a member of an object whose type
-  the read does not know -- a library container's element, a range-based for's `auto &`, a template's instance -- and
-  a `[[deprecated]]` local say no word, and a use that a function-like macro writes has no note `expanded from macro`.
-  THE SPELLING CORRECTION (1.6.196) is C's alone: C++, which searches its namespaces and classes too, says none, and a
-  name after which the read stops, `whle (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the
-  word of a template's instance, with its note `in instantiation of`, is not said, nor one of a data member that its
-  class's functions name, `void h() { x = x++ + x; }`, and on a line of several statements an unsequenced word stands
-  after a word that is said at once. AN OPERAND THAT IS NOT EVALUATED (1.6.196): `sizeof(int[i = 2.5])` says a
-  conversion's word that clang says not, an unchosen association's shift word in an enumerator and a static assertion
-  is not said, and in C++ a side effect on a member that its own class's body names bare, `int f() { return
-  sizeof(x++); }`, says none. THE NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first
-  `expanded from macro`. THE LINES: the words of a for's parts on several lines stand at the statement's line; two C++
-  objects on one line, one a constant and one that the run time makes, say their words in the other order. A
-  CONSTANT'S FOLD (1.6.196's rules): a `_BitInt`'s constant overflow and its conversion's change of value are folded
-  and say no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error,
-  and C++ says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr function's
-  overflow are taken; a statement expression's last value says no overflow.
+  the read does not know -- a library container's element, a range-based for's `auto &`, a template's instance -- and a
+  `[[deprecated]]` local say no word, and a use that a function-like macro writes has no note `expanded from macro`. THE
+  SPELLING CORRECTION (1.6.196) is C's alone: C++, which searches its namespaces and classes too, says none, and a name
+  after which the read stops, `whle (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the word of a
+  template's instance, with its note `in instantiation of`, is not said, nor one of a data member that its class's
+  functions name, `void h() { x = x++ + x; }`, and on a line of several statements an unsequenced word stands after a
+  word that is said at once. AN OPERAND THAT IS NOT EVALUATED (1.6.196): `sizeof(int[i = 2.5])` says a conversion's word
+  that clang says not, an unchosen association's shift word in an enumerator and a static assertion is not said, and in
+  C++ a side effect on a member that its own class's body names bare, `int f() { return sizeof(x++); }`, says none. THE
+  NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first `expanded from macro`. THE LINES:
+  the words of a for's parts on several lines stand at the statement's line; two C++ objects on one line, one a constant
+  and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): in C++ a
+  bit-field's width over a variable, `int b : n;`, and an enumerator's `k % z` over a constexpr zero are taken, an
+  undeclared name in an enumerator or a static assertion has a constant's words, and after a static assertion that fails
+  in a function its later ones are not said; a `_BitInt`'s constant overflow and its conversion's change of value are
+  folded and say no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal
+  error, and C++ says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr
+  function's overflow are taken; a statement expression's last value says no overflow.
 - AN UNUSED `static` FUNCTION OF THE PROGRAM'S OWN HEADER IS NEITHER CHECKED NOR LOWERED (found by 1.6.161's probes;
   `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls
   says nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is
