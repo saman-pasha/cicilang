@@ -405,7 +405,7 @@ ir_item_name(declare(_, base(_, [S])), declare(W)) :- !, ( S =.. [K, N|_] -> W =
 ir_item_name(I, W) :- ( compound(I) -> functor(I, F, A), W = F/A ; W = I ).
 
 %% ---- state -----------------------------------------------------------------------
-ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_unit_folds', []), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_sections', []), nb_setval('$ir_cc', none), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
+ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_unit_folds', []), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_sections', []), nb_setval('$ir_cc', none), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_bases', []), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
     ccl_ensure_globals, ( once(catch(os_env('CCL_IR_TRACE', Tr), _, fail)), Tr \== '' -> nb_setval('$ir_trace', yes) ; nb_setval('$ir_trace', no) ),
     nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []), nb_setval('$ir_reg', 0), nb_setval('$ir_wide_vec', 16), nb_setval('$ir_anons', []), nb_setval('$ir_fn', file), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_ret', none), nb_setval('$ir_sret_into', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no), nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_loops', []), nb_setval('$ir_strings', []), nb_setval('$ir_structs', []),
     nb_setval('$ir_externs', []), nb_setval('$ir_implicit_lib', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_lib_statics', []), nb_setval('$ir_lib_first', []), nb_setval('$ir_bwk', []), nb_setval('$ir_memk', []), nb_setval('$ir_ctor_words', []), nb_setval('$ir_seen_objs', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
@@ -3681,7 +3681,7 @@ ir_expr_(call(id('__builtin_complex'), [A, B]), V, T, LL) :- !, ccl_type_of(A, T
 ir_expr_(call(F, Args), V, RT, LL) :- !, ir_fmt_count(F, Fc),
     ir_moved_args(F, Args, Args1),
     (   F = id(free), Args1 = [E], ir_drain_free(E, S) -> ir_expr(S, V, RT, LL)
-    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
+    ;   ir_call_asked(F), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
         (   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = fn(_, _, _) -> V = V0, RT = RT2, ir_type(ptr([], RT2), LL)   % a reference TO A FUNCTION is the function's address, nothing to load ([conv.func]): `std::forward<_Func>(__f)' of a function name, which C++23's `and_then' calls -- the load took the first eight bytes of the code
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = arr(_, _) -> V = V0, RT = RT2, LL = ptr   % a reference TO AN ARRAY is the array's address, which decays: nothing to load (0.117) -- libc++'s charconv `__pow()' returns `const uint32_t (&)[10]', and `__pow() + 1' added to a loaded [10 x i32]
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ) -> ccl_resolve_type(RT1, RT), ir_type(RT, LL), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', V0])   % C++: a reference result is what it refers to
@@ -6979,7 +6979,7 @@ ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
 ir_lval_(call(F, Args), Addr, T, LL) :- !,                                 % C++: a call's reference result is a place
-    ir_call(F, Args, V, RT),
+    ir_call_asked(F), ir_call(F, Args, V, RT),
     (   ( RT = ref(_, T0) ; RT = rref(_, T0) ) -> ccl_resolve_type(T0, T), ir_type(T, LL), Addr = V
     ;   ccl_resolve_type(RT, T), ir_type(T, LL), ir_fresh(Addr), ir_alloca_typed(Addr, T), ir_ins(['store ', LL, ' ', V, ', ptr ', Addr]) ).   % a PRVALUE used as a place, `end()[-1]' or `f().x': the temporary C++ materializes for it
 %% ... and `*' of a function designator is the function again ([expr.unary.op]/1, C17 6.5.3.2/4 over the designator converted
@@ -7110,6 +7110,8 @@ ir_nodiscard_kind(A) :- \+ memberchk(A, [const, pure]).
 ir_unused_dead(comma(_, B)) :- !, ir_unused_dead(B).
 ir_unused_dead(cond(C, _, B)) :- ( ir_cfg_never(C, nonzero) -> true ; ir_unused_dead(B) ).
 ir_unused_kind(bin(Op, A, _), unused_cmp(K, Nt)) :- ir_cmp_word(Op, K), !, ir_cmp_note(K, A, Nt).
+ir_unused_kind(E, nd(none, W)) :- ccl_lang(cpp), ir_nd_temp(E, W), !.
+ir_unused_kind(stmt_expr(block([expr(_, assign('=', id(T), X))|_])), W) :- atom(T), sub_atom(T, 0, _, _, '$tmpv'), !, ir_unused_kind(X, W), ( ir_nodiscard_word(W) -> true ; W = fattr_unused(_) ).   % a class's value that its temporary holds (1.6.196, cpp_dropped/2)
 ir_unused_kind(E, W) :- ir_unused_res(E, WE), !, ir_unused_word(WE, unused_value, W).
 %% ... the words of the part that clang warns of: a call's attribute (1.6.113, 1.6.124, below), `(void *)p;' clang's own words, a comparison
 %% under a comma the value's (1.6.112); a statement expression's at its last expression's line
@@ -7127,11 +7129,15 @@ ir_callee_tok(F, Tok) :- ( F = id(N) -> Tok = id(N) ; compound(F), functor(F, K,
 ir_call_fattr(deref(F), A) :- !, ir_call_fattr(F, A).
 ir_call_fattr(addr(F), A) :- !, ir_call_fattr(F, A).
 ir_call_fattr(id(N), A) :- atom(N), ir_builtin_fattr(N, A0), !, A = A0.
+ir_call_fattr(F, A) :- ir_virtual_fn(F, N), !, ir_call_fattr(id(N), A).
 ir_call_fattr(F, A) :- ( F = id(N) -> atom(N), ccl_declared(N, T) ; ccl_type_of(F, T) ), ir_callee_fn(T, R, K), \+ ir_fn_void(fn(R, [], false)),   % a function of no value has no result to throw away: clang ignores its attribute (1.6.178), a typedef of void's too (1.6.179)
-    (   F = id(N), ir_fattr_result(N, T, A0) -> A = A0   % over every declaration of the name (1.6.125, ir_fattr_of/3)
+    (   F = id(N), ( ir_fattr_result(N, T, A0) -> true ; ccl_lang(cpp), catch('$cpp_fattr'(N, fattr(A0)), _, fail) ) -> A = A0   % over every declaration of the name (1.6.125, ir_fattr_of/3)
     ;   ( F = member(_, _) ; F = arrow(_, _) ), ccl_gattr_of(T, fattr(A0)), ir_nodiscard_kind(A0) -> A = A0
     ;   ir_type_nodiscard(R, A0) -> A = A0
     ;   F = id(N), K == fn, ir_fn_fattr(N, T, A) ), !.
+%% a call through a class's table is the function that the static type declares, its own or the nearest base's (1.6.196)
+ir_virtual_fn(arrow(cast(ptr(_, base(_, [struct(VT, _)])), _), Sl), N) :- ccl_lang(cpp), atom(VT), atom(Sl), atom_concat(C, '.vt', VT), ir_virtual_in(C, Sl, 20, N).
+ir_virtual_in(C, Sl, D, N) :- D > 0, atomic_list_concat([C, '.', Sl], N0), ( catch(ccl_declared(N0, _), _, fail) -> N = N0 ; cpp_direct_bases(C, Bs), member(B, Bs), D1 is D - 1, ir_virtual_in(B, Sl, D1, N) ), !.
 %% THE ATTRIBUTE OF A POINTER TO A FUNCTION, OF A MEMBER AND OF THE RESULT'S TYPE (1.6.196; clang's CallExpr::getUnusedResultAttr: the
 %% callee's declaration's -- a function's, a pointer's, a member's, `*' and `&' of one --, then the tag's of the result's type, then
 %% each typedef's): `extern int (*p)(void) __attribute__((warn_unused_result)); (*p)();' and `h->q();' are the function's word, and
@@ -7141,9 +7147,21 @@ ir_call_fattr(F, A) :- ( F = id(N) -> atom(N), ccl_declared(N, T) ; ccl_type_of(
 ir_callee_fn(fn(R, _, _), R, fn) :- !.
 ir_callee_fn(ptr(_, T), R, ptr) :- !, ir_callee_fn(T, R, _).
 ir_callee_fn(base(Q, Ss), R, K) :- Ss = [typedef(_)|_], ccl_resolve_type(base(Q, Ss), T), T \= base(_, [typedef(_)|_]), ir_callee_fn(T, R, K).
+%% A TEMPORARY OF A CLASS THROWN AWAY (1.6.196; clang's DiagnoseUnusedExprResult of a CXXConstructExpr): the constructor's own attribute,
+%% `ignoring temporary created by a constructor declared with 'nodiscard' attribute', then the class's, `ignoring temporary of type 'E'
+%% declared with ...'; an aggregate's braces are `return value', and its `P()' a temporary
+ir_nd_temp(stmt_expr(block(Is)), W) :- append(_, [expr(_, id(T))], Is), atom(T), sub_atom(T, 0, _, _, '$tmp_'), member(expr(_, X), Is), ( X = call(id(N), [addr(id(T0))|_]) ; X = comma(_, call(id(N), [addr(id(T0))|_])) ), T0 == T, atom(N), catch(ccl_declared(N, FT), _, fail), !,
+    (   catch('$cpp_fattr'(N, fattr(A)), _, fail) -> W = nd_ctor(A)
+    ;   FT = fn(_, [P|_], _), arg(1, P, PT), ccl_resolve_type(PT, ptr(_, CT)), ir_type_nodiscard(CT, ty(Nm, A)), W = nd_temp(Nm, A) ).
+ir_nd_temp(compound_lit(T, init(Is)), W) :- ir_type_nodiscard(T, ty(Nm, A)), ( Is == [] -> W = nd_temp(Nm, A) ; W = fattr_unused(ty(Nm, A)) ).
+ir_type_nodiscard(R, ty(Nm, A)) :- ccl_lang(cpp), \+ R = ref(_, _), \+ R = rref(_, _), member(A, [nodiscard(_), wur, wur(_)]), ir_cpp_attr(R, tag, A, C), !, ir_nd_class_name(C, Nm).   % C++'s class by its registration (1.6.196)
 ir_type_nodiscard(R, ty(Tag, A)) :- ir_tag_of(R, 40, Tag), Tag \== anon, ir_dep_table(Ds), memberchk('$dn'(Tag)-A, Ds), !.
 ir_type_nodiscard(base(_, [typedef(N)]), W) :- atom(N), ccl_typedef_of(N, T),
     ( ccl_gattr_of(T, fattr(A)), ir_nodiscard_kind(A), ( A = nodiscard(_) -> ir_tag_of(T, 1, anon) ; true ) -> W = ty(N, A) ; ir_type_nodiscard(T, W) ).
+%% ... its own name past its scopes, an instance's with its arguments
+ir_nd_class_name(C, Nm) :- ( catch(ir_type_text(base([], [typedef(C)]), T), _, fail), atom(T) -> true ; T = C ), atom_codes(T, Cs), ir_shown_last(Cs, 0, [], Ws), atom_codes(Nm, Ws).
+%% an attribute of a C++ class, by its registration or, of a plain struct, by its markers
+ir_cpp_attr(T, What, A, C) :- ( What == tag, T = base(_, [typedef(N)]), atom(N), \+ cpp_class_of_type(T, _) -> ( catch('$cpp_attr'(N, tag, A), _, fail) -> C = N ; ccl_typedef_of(N, T1), T1 \= base(_, [typedef(N)]), ir_cpp_attr(T1, tag, A, C) ) ; cpp_class_of_type(T, C), catch('$cpp_attr'(C, What, A), _, fail) -> true ; catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, C, Ms], memberchk(K, [struct, union]), atom(C), is_list(Ms), memberchk(cppattr(What, A), Ms) ).
 ir_tag_of(base(_, Ss), D, Tag) :- ( Ss = [typedef(N)] -> D > 1, atom(N), D1 is D - 1, ccl_typedef_of(N, T), ir_tag_of(T, D1, Tag) ; member(S, Ss), compound(S), S =.. [K, Tag|_], memberchk(K, [struct, union, enum]) ), !.
 %% ... AND THE C LIBRARY'S FUNCTIONS THAT CLANG'S LIBRARY BUILTINS MARK (1.6.166; clang's Sema::AddKnownFunctionAttributes over
 %% Builtins.td; library/ccl_libattrs.pl, clang 23's own answers, by module/gen-libattrs.sh): clang gives a library function its
@@ -7311,7 +7329,7 @@ ir_ref_of(stmt_expr(block(Is)), P) :- append(Init, [expr(_, E)], Is), ir_ref_res
 ir_ref_of(compound_lit(T, I), P) :- ccl_resolve_type(T, arr(_, _)), !, ir_lval(compound_lit(T, I), Slot, _, _), ir_slot_addr(Slot, P).
 ir_ref_of(ccast(_, T, E), P) :- !, ir_ref_of(cast(T, E), P).                          % a C++ cast keeps its word to here
 ir_ref_of(cast(T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_of(E, P).   % the bind again: no temporary between
-ir_ref_of(call(F, Args), P) :- !, ir_call(F, Args, V, RT),
+ir_ref_of(call(F, Args), P) :- !, ir_call_asked(F), ir_call(F, Args, V, RT),
     (   ( RT = ref(_, _) ; RT = rref(_, _) ) -> P = V                                     % a reference RESULT is the address already
     ;   ccl_resolve_type(RT, T), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), ir_ins(['store ', LL, ' ', V, ', ptr ', P]) ).   % a call's VALUE bound to a const reference, `std::min<size_type>(a.max_size(), n)': the temporary C++ materializes for it
 ir_ref_of(E, P) :- ir_expr(E, V, T, LL), !,                                % a PRVALUE bound to a const reference: C++ materializes a temporary, and a reference needs an address
@@ -8166,7 +8184,7 @@ ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(
 ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), ( catch('$cpp_inst_at'(N, _, _), _, fail) -> true ; ir_inst_lambda(N, _, _) ), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, empty_range, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, dep_other, undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, empty_range, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
@@ -8976,7 +8994,28 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
 ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, \+ ( atom(A), atom_concat('@', N, A), ir_attr_late(N, deprecated(_, _)) ), !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, _, T) :- ccl_lang(cpp), atom(N), \+ ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; catch('$cpp_fattr'(N, deprecated(L, M)), _, fail) ), \+ ir_in_deprecated_fn, ir_cpp_shown(N, Nm), !, Nm = cpp(_, Bs), ( nb_current('$ir_dep_bases', Bs0) -> true ; Bs0 = [] ), ( memberchk(Bs, Bs0) -> true ; nb_setval('$ir_dep_bases', [Bs|Bs0]) ), ir_warn(deprecated(Nm, M, L)).
+ir_deprecated_use(N, _, _) :- ccl_lang(cpp), ( nb_current('$ir_dep_bases', Bs), Bs \== [] -> true ; catch('$cpp_dep_base'(_), _, fail) -> Bs = [] ), atom(N), \+ ir_dep_named(N), ir_cpp_shown(N, cpp(_, B)), ( memberchk(B, Bs) -> true ; catch('$cpp_dep_base'(B), _, fail) ), !, ir_warn(dep_other(B)).   % another function of the name: its token is passed by the driver's count (dr_deprecated_place_/4)
 ir_deprecated_use(_, _, _).
+%% ... AND ONE OF C++ BY THE NAME THAT ITS DECLARATION GIVES IT (1.6.196): `'f' is deprecated', a member's `'m'', an instance's of a
+%% function template `'t<int>'', an operator's `'operator+'' -- cpp(Shown, Written), the second the token that the driver looks for --, by
+%% the registry of the instances and by the symbol, demangled, its last name past the scopes
+ir_cpp_shown(N, cpp(W, F)) :- '$cpp_fninst'(N, F, TPs, B, _, _, _), !, ir_inst_args(TPs, B, As), atomic_list_concat([F, '<', As, '>'], W).
+ir_cpp_shown(N, cpp(W, F)) :- '$cpp_minst'(N, _, F, TPs, B, _, _, _, _), atom(F), !, ir_inst_args(TPs, B, As), atomic_list_concat([F, '<', As, '>'], W).
+ir_cpp_shown(N, cpp(W, W)) :- catch('$cpp_fattr'(N, to(T)), _, fail), !, ir_type_text(T, Tx), atom_concat('operator ', Tx, W).   % a conversion function's
+ir_cpp_shown(N, cpp(W, W)) :- sub_atom(N, B, _, _, '.op.'), !, B0 is B + 4, sub_atom(N, B0, _, 0, R), sub_atom(R, B1, 1, _, '.'), !, sub_atom(R, 0, B1, _, Wd),
+    member(Op, ['+', '-', '*', '/', '%', '==', '!=', '<', '>', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '[]', '()', '<<', '>>', '!', '&&', '||', '&', '|', '^', '~', '++', '--', '=', '->', '<<=', '>>=', '&=', '|=', '^=', 'new[]', 'delete[]']), cpp_op_word(Op, Wd), !, atom_concat(operator, Op, W).
+ir_cpp_shown(N, cpp(W, W)) :- sub_atom(N, B, 1, _, '.'), B > 0, sub_atom(N, 0, B, _, C), atomic_list_concat([C, '.', C, '.'], CC), sub_atom(N, 0, _, _, CC), !, ir_nd_class_name(C, W).   % a constructor's, its class's
+ir_cpp_shown(N, cpp(W, W)) :- ( '$cpp_ita_sym'(N, S) -> true ; S = N ), atom_concat('_Z', _, S), catch(cpp_demangle(S, D), _, fail), atom_codes(D, Cs), ir_shown_last(Cs, 0, [], Ws), Ws \== [], atom_codes(W, Ws).
+%% the last name of a demangled function, its scopes and its parameters away: a `::' past every `<' begins the name again, a `(' ends it
+ir_shown_last([], _, A, W) :- reverse(A, W).
+ir_shown_last([0'(|_], 0, A, W) :- A \== [], !, reverse(A, W).
+ir_shown_last([0':, 0':|Cs], 0, _, W) :- !, ir_shown_last(Cs, 0, [], W).
+ir_shown_last([C|Cs], D, A, W) :- ( C =:= 0'< -> D1 is D + 1 ; C =:= 0'> -> D1 is D - 1 ; D1 = D ), ir_shown_last(Cs, D1, [C|A], W).
+%% what a call's own attributes say, at every road of a call's value: an unavailable function's and GCC's error's errors and a deprecated one's word.
+%% A call as a place, `r() = 3' and `mk().a', and one that a reference binds asked none (1.6.196)
+ir_call_asked(F) :- ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F).
+ir_deprecated_call(F) :- ir_virtual_fn(F, N), !, ir_deprecated_call(id(N)).
 ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), \+ ( catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _) ), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name of a function: a pointer's name is a value, whose use says its word once (1.6.181)
 ir_deprecated_call(_).
 %% IN C++ A FUNCTION OF C LINKAGE (1.6.170): `sprintf(b, "x")' in C++ over Apple's <stdio.h>, whose sprintf and vsprintf have
@@ -9000,7 +9039,7 @@ ir_attr_const_pure_warn(_, _, _).
 %% the word of the two together, which leaves `const' -- a typedef of void is `'void'' too. It said nothing
 ir_attr_cp_void_warn(N, L, T) :- T = fn(R, _, _), ( ccl_gattr_of(R, fattr(const)) -> A = const ; ccl_gattr_of(R, fattr(pure)) -> A = pure ), ir_fn_void(T), atom(N), integer(L), !, ir_warn_file(attr_cp_void(A), N, L).
 ir_attr_cp_void_warn(_, _, _).
-ir_in_deprecated_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(ccl_gdeclared(Fn, FT), _, fail), ( ccl_gattr_of(FT, deprecated(_, _)) -> true ; ir_name_index(Fn, deprecated(_, _)) ), !.   % ... by any declaration of it (1.6.125)
+ir_in_deprecated_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(ccl_gdeclared(Fn, FT), _, fail), ( ccl_gattr_of(FT, deprecated(_, _)) -> true ; ir_name_index(Fn, deprecated(_, _)) -> true ; ccl_lang(cpp), ( catch('$cpp_fattr'(Fn, deprecated(_, _)), _, fail) -> true ; FT = fn(_, [P|_], _), arg(1, P, ptr(_, CT)), arg(2, P, this), ir_cpp_attr(CT, tag, deprecated(_, _), _) ) ), !.   % ... by any declaration of it (1.6.125)
 %% A NAME'S ATTRIBUTES ARE THOSE OF EVERY DECLARATION OF IT (1.6.125; C17 6.7/4 and clang's mergeDeclAttributes: a later
 %% declaration inherits an earlier one's): `int hres(int) __attribute__((warn_unused_result));' in a header and `int hres(int x)
 %% { ... }' in the file -- the table answers a name with one declaration's type, the definition's, and the attribute was lost
@@ -9185,6 +9224,8 @@ ir_dep_file(L, G) :- ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setv
 %% ... a member: at its access, and at the item of a list that gives it a value
 ir_dep_members_any :- ir_dep_table(Ds), memberchk('$dm'(_)-_, Ds).
 ir_dep_member_use(ST, N) :- ccl_lang(c), atom(N), ir_dep_members_any, \+ ir_in_deprecated_fn, catch(ccl_member_type(ST, N, MT), _, fail), nonvar(MT), ccl_gattr_of(MT, deprecated(L, M)), !, ir_warn(deprecated(N, M, at(L, N, member))).
+ir_dep_member_use(ST, N) :- ccl_lang(cpp), atom(N), ir_cpp_attr(ST, member(N), deprecated(L, M), _), \+ ir_in_deprecated_fn, \+ ( nb_current('$ir_line', IL), catch(retract('$cpp_init_use'(N, IL)), _, fail) ), !,   % not a constructor's initializer of it (cpp_init_uses/1)
+     ir_warn(deprecated(cpp(N, N), M, L)).   % C++'s (1.6.196)
 ir_dep_member_use(_, _).
 ir_dep_init(T, Init, P) :- nonvar(Init), Init = init(Items), ccl_lang(c), ir_dep_members_any, \+ ir_in_deprecated_fn, !, ir_dep_init_(T, Items, P).   % P the item's path so far, innermost first, n(Name) at a declaration's list and lit(K) at a compound literal's -- the driver finds a place's own line by it (dr_dep_item_line/4)
 ir_dep_init(_, _, _).

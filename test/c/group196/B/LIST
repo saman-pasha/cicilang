@@ -148,3 +148,13 @@ instnote|w|instnote3.cpp|
 memaccess|w|dynmem1.cpp|
 traits|r|trivcopy1.cpp|
 hdrword|w|hdrtwice.c|
+discarded|r|discarded1.cpp|
+nodiscard|w|nodiscard1.cpp|
+nodiscard|w|nodiscard2.cpp|
+deprecated|w|deprecated1.cpp|
+deprecated|w|deprecated2.cpp|
+deprecated|w|deprecated3.cpp|
+deprecated|w|deprecated4.cpp|
+deprecated|w|deprecated5.c|
+deprecated|r|attrtypes1.cpp|
+filenothing|w|filenothing2.cpp|

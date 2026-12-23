@@ -4731,9 +4731,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `[[nodiscard("words")]]` `fattr(nodiscard(Words))`, and `deprecated`, GCC's and C23's, with words or with none,
   `deprecated(Line, Words)`, the line the attribute's; each is the qualifier `gattr(...)` of the declarator's type
   (`ccl_gattr_take/2`), which the lowering asks of a call thrown away and of a name's use. An enumerator's attributes
-  are no note of the declaration after it: `enum E { A, B __attribute__((deprecated)) } e1;` marked e1. In C alone:
-  C++'s are read and dropped still (Not done). They were read and dropped. The driver gate's checks of 1.6.124.
+  are no note of the declaration after it: `enum E { A, B __attribute__((deprecated)) } e1;` marked e1. In C alone
+  until 1.6.196 (the next bullet). They were read and dropped. The driver gate's checks of 1.6.124.
   (1.6.124)
+- ... AND IN C++, IN THE PROGRAM'S TEXT AND ITS OWN HEADERS (1.6.196; [dcl.attr.nodiscard], [dcl.attr.deprecated]; `ccl_attr_said/0`): the
+  notes of a function are its result's qualifier as C's are, a reference's too, and every road of a type to another object's leaves
+  them (`cpp_storage_off/2`: `decltype(g()) y;` is no deprecated y). A CLASS'S, A CONSTRUCTOR'S, A CONVERSION FUNCTION'S AND A DATA
+  MEMBER'S stand among the members as layout markers, `cppattr(tag, A)`, `cppattr(ctor(Params), A)`, `cppattr(conv(T), A)` and
+  `cppattr(member(N), A)` (`ccl_ctor_attrs/2`, `ccl_member_note/2`), the facts `'$cpp_attr'/3` and, by the function's name, `'$cpp_fattr'/2`;
+  an enumeration's is the note of its declaration's base (`cpp_nd_enums/1`); a prototype's holds for a definition that has none
+  (`cpp_note_fn_attrs/3`). THE LOWERING SAYS clang++'s words: a call thrown away of the function's attribute, through a class's table
+  too (`ir_virtual_fn/2`), or of its result's class or enumeration, `ignoring return value of type 'E' declared with ...` with its last
+  name and an instance's arguments; a temporary thrown away by its constructor's attribute, `ignoring temporary created by a constructor
+  declared with ...`, then by its class's, `ignoring temporary of type 'E' ...` (`ir_nd_temp/2`); a use of a deprecated function, member,
+  constructor, operator, conversion function or data member by the name that its declaration gives it, `'m'`, `'t<int>'`, `'operator+'`
+  (`ir_cpp_shown/2`), found by the driver among the tokens past the other functions of the name (`dep_other/1`). No word in a deprecated
+  function, nor in a member function of a deprecated class, nor at a constructor's initializer of the member (`cpp_init_uses/1`). C++'s were
+  read and dropped. `test/c/group196/B/nodiscard1.cpp`, `nodiscard2.cpp`, `deprecated1.cpp` to `deprecated4.cpp`, `attrtypes1.cpp`. (1.6.196)
+- EVERY ROAD OF A CALL ASKS THE FUNCTION'S ATTRIBUTES (1.6.196; `ir_call_asked/1`): a call that is a place, `mk().a`, `*pi() = 3` and `r()++`, and one that a
+  reference binds said no deprecated word, nor GCC's `error`. `test/c/group196/B/deprecated5.c`. (1.6.196)
 - C'S `deprecated` ON A TAG, AN ENUMERATOR AND A MEMBER IS KEPT (1.6.125, reader 266; GCC's manual, the common type
   attributes and the enumerator attributes, C23 6.7.12.3; `ccl_dep_mark/1`, `ccl_dep_split/2`, `ccl_dep_split_named/3`,
   `ccl_tagdep_note/3`, `ccl_edep_note/2`, `ccl_tagdeps_open/1`, `ccl_tagdeps_close/3`, `ccl_collect_deps/3`,
@@ -8654,6 +8670,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (1.6.149, 1.6.150)
 
 ### Temporaries and type names called
+
+- A CLASS'S VALUE THROWN AWAY IS DESTROYED (1.6.196; [class.temporary]/2, /4, [expr.context]/2; `cpp_dropped/2`): the value of a call that no
+  object takes -- at a statement, cast to void, left of a comma, in a for's first and last expression, a conditional's of two calls, through a
+  pointer, a class's table and a conversion function (`cpp_dtor_prvalue/3`) -- initializes a temporary `$tmpv_K` of its full expression where the
+  class has a destructor, destroyed at its end after the call's own temporaries were built and before they are destroyed. `lock(m);` over a function
+  that returns a guard ran no destructor, in every version up to 1.6.198, and each such call left its object's memory. The last statement of
+  GNU's statement expression is its value and no value thrown away (`'$value'(E)`). A for's first expression destroys its temporaries at its end,
+  not at the loop's. `test/c/group196/B/discarded1.cpp`. (1.6.196)
 
 - `Counter(v)` and a functional cast to a class are temporaries in statement expressions (`cpp_temporary`), built where
   the evaluation order puts them. An aggregate's is a compound literal, or is built member by member where a member
@@ -26264,8 +26288,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   The safe part refuses `return &x;` of a local
   before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: C's absolute value functions say theirs
   in C alone -- in C++ the call is an overload's, and clang++'s note names `std::abs` --; an anonymous struct's member that a class has already (`member of anonymous struct
-  redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
-  are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; C's
+  redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
+  deprecated class, enumeration, enumerator, typedef or namespace, nor of a member that a braced list initializes, of a pointer to a member, of a
+  static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`); a deprecated
+  function's use in a template says it at each instance, clang++ at the definition; `static_cast<E>(3);` of a nodiscard class with a destructor is
+  clang++'s `expression result unused`; C's
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
   assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
   `-Wstrlcpy-strlcat-size`; a word that names `std::string` says `'std::basic_string<char>'` where clang++ says `'std::string' (aka 'basic_string<char>')`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.

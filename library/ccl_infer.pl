@@ -668,6 +668,7 @@ ccl_layout_marker('$nonpod').                                      % A CLASS THA
 ccl_layout_marker(final_class).                                    % A CLASS DECLARED `final' (0.206): no member, the mark `__is_final' asks
 ccl_layout_marker(ms_struct(_)).                                   % GCC'S `ms_struct' AND `gcc_struct' AND #pragma ms_struct (1.6.196): attr, gcc or pragma (ccl_ms_record/1)
 ccl_layout_marker(vis(_)).                                         % A CLASS'S VISIBILITY (1.6.196): its own attribute's or the pragma's in force, which its tables and its typeinfo take (ir_vis_word/5)
+ccl_layout_marker(cppattr(_, _)).                                  % AN ATTRIBUTE OF A CLASS OR OF A MEMBER THAT THE DESUGARING ASKS (1.6.196): cppattr(tag, nodiscard(Words)), cppattr(member(N), deprecated(Line, Words)), cppattr(ctor(Line), A)
 ccl_layout_marker(abi_tag(_)).                                     % A CLASS'S ABI TAGS (0.236): no member, the strings the mangler spells after its name
 %% which kind of virtual-base struct a type is: `complete' (the base laid LAST, at a place only the complete object knows)
 %% or `nv(T)' (the base elsewhere in the complete object); either is reached through the vtable, never statically
@@ -1851,6 +1852,7 @@ ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
+ccl_add_gattr(G, T0, T) :- ( T0 = ref(Q, T1), T = ref([gattr(G)|Q], T1) ; T0 = rref(Q, T1), T = rref([gattr(G)|Q], T1) ), is_list(Q), ( G = fattr(_) ; G = deprecated(_, _) ), !.   % a function's that gives a reference (1.6.196)
 ccl_add_gattr(_, T, T).
 ccl_add_cc(K, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ( ccl_gattr_of(R0, cc(_)) -> R = R0 ; ccl_add_cc_q(R0, K, R) ).
 ccl_add_cc(K, ptr(Q, T0), ptr(Q, T)) :- !, ccl_add_cc(K, T0, T).
@@ -1871,6 +1873,8 @@ ccl_gattr_of(base(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(ptr(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(arr(_, T), G) :- !, ccl_gattr_of(T, G).
 ccl_gattr_of(fn(R, _, _), G) :- ccl_gattr_of(R, G).
+ccl_gattr_of(ref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
+ccl_gattr_of(rref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_asm_of(base(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ptr(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ref(_, T), N, S) :- !, ccl_asm_of(T, N, S).

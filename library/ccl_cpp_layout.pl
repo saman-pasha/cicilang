@@ -975,8 +975,8 @@ cpp_declare_members([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- memberchk(ex
     cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_self_param(L, C, N, T0, Self),
     cpp_fsig_own(M, fsig(member, C, M, Ret0, Ps, V, Qs, none), Sig), cpp_with_fsig(Sig, cpp_method_ret(C, Ret0, [Self|Ps1], Body, Ret)),   % (its body walked as the method's own, 0.166: a lambda it makes is the one its emission makes) the result resolved as any method's is, an `auto' one as the first return's type with the object parameter in scope (0.117): `std::string name(this const Box &self)' was left as written
     ccl_declare(Name, fn(Ret, [Self|Ps1], V)), cpp_note_defaults(Name, Ps), cpp_declare_members(Ms, C).
-cpp_declare_members([method(_, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- !,
-    cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, Qs, ThisT),
+cpp_declare_members([method(_, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- !, cpp_dep_base(M, Ret0),
+    cpp_mangle_q(C, M, Qs, Ps, Name), ( M = operator(conv(CT)) -> forall(( '$cpp_attr'(C, conv(CT0), G), CT0 == CT, \+ '$cpp_fattr'(Name, G) ), ( assertz('$cpp_fattr'(Name, G)), assertz('$cpp_fattr'(Name, to(CT))) )) ; true ), cpp_plain_params(Ps, Ps1), cpp_this_type(C, Qs, ThisT),
     nb_getval('$ccl_scope', S0),   % the deduction's frame is popped by its success only: a member left undeclared restores the scope
     cpp_fsig_own(M, fsig(member, C, M, Ret0, Ps, V, Qs, none), Sig),   % the body walked as the method's own (0.166): the lambda an `auto' result returns is the one the emission makes
     (   catch(cpp_with_fsig(Sig, cpp_method_ret(C, Ret0, [param(ThisT, this)|Ps1], Body, Ret)), E, ( nb_setval('$ccl_scope', S0), ( cpp_unmet_member(C, Qs, Ps, Name) -> Ret = '$unmet' ; cpp_auto_waits(E, C, Ret0, m(Sig, Ret0, ThisT, Ps1, Body, V, Name, Ps, Qs)) -> Ret = '$later' ; throw(E) ) )) -> true
@@ -988,6 +988,7 @@ cpp_declare_members([ctor(_, Qs, Ps, _, _)|Ms], C) :- memberchk(requires(_), Qs)
     cpp_declare_members(Ms, C).
 cpp_declare_members([ctor(L, Qs, Ps, _, _)|Ms], C) :- !,
     cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT), ( cpp_ctor_va_q(Qs) -> V = true, cpp_ctor_va_twin(L, C, Ps) ; V = false ),   % a constructor with an ellipsis is variadic (1.6.155)
+    forall(( '$cpp_attr'(C, ctor(Ps0), G), ( Ps0 == Ps -> true ; catch(cpp_mangle(C, C, Ps0, Name0), _, fail), Name0 == Name ), \+ '$cpp_fattr'(Name, G) ), assertz('$cpp_fattr'(Name, G))),   % its attributes, by its function's name (1.6.196)
     ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps),
     ( cpp_has_nv_form(C), \+ cpp_lib_class(C) -> atom_concat(Name, '.nv', NV), cpp_vtt_type(VttT), ccl_declare(NV, fn(base([], [void]), [param(ThisT, this), param(VttT, '$vtt')|Ps1], V)) ; true ),   % the base variant takes its part of the VTT (0.172)
     cpp_declare_members(Ms, C).
