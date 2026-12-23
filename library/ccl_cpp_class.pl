@@ -529,7 +529,7 @@ cpp_ns_enum_tag(Path, N, NK, Tag) :- is_list(Path), Path = [_|_], cpp_ns_named_p
 %% by the header index in a namespace whose named path ends with the path's, and the path names no class.
 cpp_hdr_enum_tag(Path, N, Tag) :- is_list(Path), Path = [_|_], forall(member(S, Path), ( atom(S) ; S = inline(_) )),
     cpp_ns_named_path(Path, Q0), delete(Q0, global, Q), Q \== [],
-    nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, Tag), atom(Tag), \+ ccl_scoped_enum(Tag),
+    ccl_enumerator_tag(N, Tag), atom(Tag), \+ ccl_scoped_enum(Tag),
     ( catch('$cpp_hdr_ns'(Tag, P0), _, fail) -> true ; catch('$cpp_hdr_ast_ns'(Tag, P0), _, fail) ), is_list(P0), cpp_ns_named_path(P0, NP), append(_, Q, NP),
     \+ catch(cpp_scope_class(Path, _), _, fail), !.
 cpp_enum_value(Tag, N, V) :- '$cpp_enumv'(Tag, N, V0), !, V = V0.

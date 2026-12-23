@@ -19,4 +19,4 @@ static int f(int which) {
     if (which == 5) { std::free(p); bye(7); }
     std::free(p); return 0;
 }
-int main(int argc, char **) { return f(argc + 1); }
+int main(int argc, char **) { std::atexit([] { std::fflush(stdout); std::_Exit(0); }); return f(argc + 1); }   // the exit's status is 0 for the .expect

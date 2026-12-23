@@ -224,7 +224,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, ccl_kb_name(Path, N), retractall('$ccl_ast'(N, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(N, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), ccl_linesegs_drop(File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), ccl_linesegs_drop(File), ccl_nm_open('$ccl_prog_names'), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), ccl_nm_open('$ccl_prog_nsnames'), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -248,7 +248,7 @@ ccl_read_file_(File, AST, Rest) :-
           pp_error(PL, PM), throw(error(pp_error(PM), here(File, PL)))),                                                                     % its own #error, an #embed of nothing
     ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text the run put in place, taken before the parse, whose reads of own headers run top runs of their own (0.310)
     ( nb_current('$ccl_reading', []) -> ccl_inst_reset ; true ),   % THE INSTANCES THAT THE PREPROCESSOR'S READS MADE ARE NOBODY'S (0.261): its run reads each header for its macros, and the parse reads one that met an instance again
-    ccl_uses_open(File),   % its names used before any declaration of them, asked at its end (1.1.2, ccl_uses_check/1)
+    nb_setval('$ccl_macro_late', []), ccl_uses_open(File),   % its names used before any declaration of them, asked at its end (1.1.2, ccl_uses_check/1)
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_friend_fns(AST0, FNs), b_setval('$ccl_friend_fns', f(FNs)), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
@@ -477,11 +477,11 @@ ccl_with_file(File, Goal) :-
 ccl_save_globals(g(F, E, Far, M, Sc, Gs, Td, Tg, En, Ex, Cn, LS)) :-
     ccl_global('$ccl_file', F, none), ccl_env_names(E), ccl_global('$ccl_far', Far, 0), ccl_global('$ccl_macros', M, []),
     ccl_global('$ccl_scope', Sc, []), ccl_tab_save('$ccl_gscope', Gs), ccl_tab_save('$ccl_typedefs', Td), ccl_tab_save('$ccl_tags', Tg),
-    ccl_global('$ccl_enums', En, []), ccl_global('$ccl_expansions', Ex, []), ccl_global('$ccl_consts', Cn, []),   % the program's named constants too (0.195)
+    ccl_tab_save('$ccl_enums', En), ccl_global('$ccl_expansions', Ex, []), ccl_global('$ccl_consts', Cn, []),   % the program's named constants too (0.195)
     ccl_global('$ccl_lambda_seq', LS, 0).   % and the count of the lambdas read (0.236)
 ccl_restore_globals(g(F, E, Far, M, Sc, Gs, Td, Tg, En, Ex, Cn, LS)) :-
     nb_setval('$ccl_file', F), ccl_env_put(E), nb_setval('$ccl_far', Far), nb_setval('$ccl_macros', M),
-    nb_setval('$ccl_scope', Sc), ccl_tab_restore('$ccl_gscope', Gs), ccl_tab_restore('$ccl_typedefs', Td), ccl_tab_restore('$ccl_tags', Tg), nb_setval('$ccl_enums', En),
+    nb_setval('$ccl_scope', Sc), ccl_tab_restore('$ccl_gscope', Gs), ccl_tab_restore('$ccl_typedefs', Td), ccl_tab_restore('$ccl_tags', Tg), ccl_tab_restore('$ccl_enums', En),
     ccl_tables_changed, nb_setval('$ccl_expansions', Ex), nb_setval('$ccl_consts', Cn), nb_setval('$ccl_lambda_seq', LS).
 %% every global is set once per process (ccl_ensure_globals/0), so reads are
 %% bare nb_getval/2: a catch/3 costs in proportion to the terms bound inside
@@ -490,7 +490,7 @@ ccl_global(K, V, _) :- ccl_ensure_globals, nb_getval(K, V).
 ccl_ensure_globals :-
     ( nb_current('$ccl_inited', yes) -> true
     ; nb_setval('$ccl_file', none), ccl_env_put([]), nb_setval('$ccl_far', 0), nb_setval('$ccl_macros', []),
-      nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_enums', []), nb_setval('$ccl_consts', []), ccl_tables_changed,
+      nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_consts', []), ccl_tables_changed,
       nb_setval('$ccl_expansions', []), nb_setval('$ccl_incpath', none), nb_setval('$ccl_kb_ready', no), nb_setval('$ccl_reading', []),
       nb_setval('$ccl_macro_files', []), nb_setval('$ccl_macro_loads', []), nb_setval('$ccl_std_macros', none), nb_setval('$ccl_gensym', 0), nb_setval('$ccl_unit_paths', []), nb_setval('$ccl_read_wrote', []), nb_setval('$ccl_lambda_seq', 0),
       nb_setval('$ccl_lm_units', []), nb_setval('$ccl_lm_raws', []),   % the prints and the kept trees of the files that #line maps (ccl_lm_note/2, ccl_door_tree/3, 1.6.166)
@@ -500,7 +500,7 @@ ccl_ensure_globals :-
       ( nb_current('$ccl_std', _) -> true ; nb_setval('$ccl_std', 17) ),
       ccl_seed_template_names(Seed), ccl_templates_put(Seed),
       ( catch(ccl_lex_native('', 1, line, c, _, _), _, fail) -> nb_setval('$ccl_lexer', native) ; nb_setval('$ccl_lexer', dcg) ),
-      ccl_cache_index('$ccl_sumload:', SI), nb_setval(SI, []),
+      ccl_nm_open('$ccl_sumload:'),
       nb_setval('$ccl_inited', yes) ).
 %% the templates a read starts from: common standard library names and the compiler's template-shaped builtins (a library
 %% header's read starts from these alone, ccl_seed_read/2)
@@ -601,8 +601,8 @@ ccl_inc_kind(_, local).
 %% of -I is a user's, SrcMgr::C_User): `#include <aocfg.h>' under `-Iangleown' reads angleown/aocfg.h as the program's, its #warning,
 %% a macro of it defined again and the includer's macros its own; it was read as a library's, `#ifdef' of the includer's macro false
 %% in it and its words not said
-ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), is_list(Ks), memberchk(usr(_), Ks),
-    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !, member(usr(U), Ks), atom(U), ccl_same_dir(U, D), !.   % the first directory that holds it a user's (1.6.184): a system directory's file stays the system's
+ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), Ks = [_|_],
+    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !, member(K, Ks), arg(1, K, U), atom(U), ccl_same_dir(U, D), ( K = usr(_) -> true ; ccl_own_header(F) ), !.   % the first directory that holds it a user's (1.6.184): a system directory's file stays the system's
 %% ... a user's directory by its absolute path, its trailing slashes aside: the first directory that holds the name was taken where
 %% any user's directory stood, so $CPATH's made <assert.h> of the SDK's directory a quoted #include, whose inclusion applied no
 %% NDEBUG (pp_assert_include/1) -- the mac job over 1.6.183, the -D and -U check's assertion
@@ -1034,8 +1034,9 @@ ccl_raw_defines([_|Is], Ds, Ts) :- ccl_raw_defines(Is, Ds, Ts).
 %% the program's own header: one under no system path and not among the compiler's own (ir_hdr_lib_path/1)
 ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
 %% ... whose text the file's run takes at its #include (1.6.196, the preprocessor's pp_stream_include/5): each but a macro file's C
-%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone
-ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h').
+%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone, and one that `<...>' found in a directory of the
+%% command's -isystem, whose macros are a table's as a library's (1.6.199): a guarded one included twice was `redefinition of 'lg''
+ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h'), \+ ( catch(ccl_sys_header(P), _, fail), \+ ( nb_current('$ccl_text_paths', Ps), memberchk(P, Ps) ) ).
 %% A HEADER OF A SYSTEM DIRECTORY (1.6.176; clang's SrcMgr::C_System, InitHeaderSearch's groups): one under a directory that
 %% the command names -isystem, -iwithsysroot, -idirafter, -iwithprefix, -iframework or -iframeworkwithsysroot ('$ccl_sys_dirs',
 %% dr_setup/2), or that the root holds (ccl_root/1: its usr/local/include, its headers' directories and a Darwin root's
@@ -1357,7 +1358,7 @@ ccl_sum_bigs_([T|Ts0], Bigs, [T|Ts]) :- ccl_sum_bigs_(Ts0, Bigs, Ts).
 ccl_big_terms(B, Bigs) :- read_file_to_codes(B, Cs), atom_codes(A, Cs), atomic_list_concat(Cls, '.\n', A), ccl_big_terms_(Cls, Bigs).
 ccl_big_terms_([], []).
 ccl_big_terms_([C|Cs], Bigs) :- ( C \== '', catch(term_to_atom(X, C), _, fail), X = '$ccl_sum_big'(_, I, T) -> Bigs = [I-T|Bigs1] ; Bigs = Bigs1 ), ccl_big_terms_(Cs, Bigs1).
-ccl_sum_forget(F) :- atom_concat('$ccl_sum:', F, K), nb_setval(K, none), ccl_cache_index('$ccl_sumload:', IK), nb_setval(IK, []).
+ccl_sum_forget(F) :- atom_concat('$ccl_sum:', F, K), nb_setval(K, none), ccl_nm_open('$ccl_sumload:').
 ccl_sum_lines([], []).
 ccl_sum_lines([L|Ls], Ts) :-                                                  % every position bound: a free one enumerates, 0.7 ms a line
     (   L == '' -> Ts = Ts1
@@ -1392,7 +1393,7 @@ ccl_sum_note(F) :-
     ccl_scope_add(D),
     ccl_tab_add('$ccl_typedefs', T),
     ccl_tab_add('$ccl_tags', G), ccl_tables_changed,
-    nb_getval('$ccl_enums', E0), append(E, E0, E1), nb_setval('$ccl_enums', E1),
+    ccl_en_add(E),
     ccl_note_templates(Tmpls), ccl_add_envs(Names).
 %% a summary's names into the sets of templates and of the Env, the new ones logged (ccl_env_log/1; until 0.187 a list
 %% beside each set took them in ONE read and one write: one at a time, every addition had copied the whole list,

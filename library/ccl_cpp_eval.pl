@@ -748,7 +748,7 @@ cpp_eval_false(V) :- ( V == 0 -> true ; V = flt(_, X), cpp_eval_fzero(X) ).
 %% A CONSTEXPR FLOATING OBJECT'S VALUE (0.258): a local's is its frame's entry `'$cvf'(N)-flt(K, X)', which the innermost frame that
 %% holds the name decides, a file-scope one's the global `'$cpp_gflt:N'' (cpp_note_const/5, cpp_fold_const_inits_/5); a `const'
 %% one that is not constexpr is no value ([expr.const]/4), as clang++ refuses a read of it
-cpp_eval_flt_const(N, F) :- ccl_locals(Fs), ccl_frame_with(Fs, N, Fr), !, memberchk('$cvf'(N)-F, Fr).
+cpp_eval_flt_const(N, F) :- nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, Fr), !, ccl_fr_in(Fr, '$cvf'(N), F).
 cpp_eval_flt_const(N, F) :- atom_concat('$cpp_gflt:', N, K), nb_current(K, F).
 cpp_eval_note_flt(T, I, V) :- catch(cpp_eval_float_kind(T, _), _, fail), catch(cpp_eval_expr(I, [], V0), _, fail), catch(cpp_eval_conv_ptr(T, I, [], V0, V), _, fail), V = flt(_, _), !, nb_setval('$cpp_flt_seen', yes).
 cpp_eval_store(P, V, Env, Env) :- cpp_eval_addr(P, Env, A), cpp_eval_store_ptr(A, V).
@@ -758,7 +758,7 @@ cpp_eval_put_field(F, V, [F-_|Ps], [F-V|Ps]) :- !.
 cpp_eval_put_field(F, V, [X|Ps0], [X|Ps]) :- cpp_eval_put_field(F, V, Ps0, Ps).
 %% a LOCAL's noted aggregate, from the innermost open frame that holds its name (0.257, cpp_note_local_agg/3): a local of the name
 %% with no note there is no constant, and hides a file-scope one
-cpp_global_agg(N, V) :- atom(N), ccl_locals(Fs), ccl_frame_with(Fs, N, F), !, memberchk('$lagg'(N)-agg(T, Init), F), cpp_agg_value(T, Init, V).
+cpp_global_agg(N, V) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, F), !, ccl_fr_in(F, '$lagg'(N), agg(T, Init)), cpp_agg_value(T, Init, V).
 %% a file-scope `const' aggregate with a constant initializer, as a value (recorded by cpp_fold_const_inits_)
 cpp_global_agg(N, V) :- atom(N), atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, Init, global)), cpp_agg_value(T, Init, V).
 cpp_agg_value(_, '$value'(V0), V) :- !, V = V0.   % a constexpr local object's VALUE itself (0.257)
