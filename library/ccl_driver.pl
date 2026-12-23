@@ -4389,11 +4389,7 @@ dr_macro_a_body(M, Body) :- ( dr_macro_body(M, _, Body) ; catch(dr_macro_old_bod
 dr_reached_macros(F, Ms) :- ( nb_current('$dr_reached', k(F0, Ms0)), F0 == F -> Ms = Ms0 ; dr_used_macros(F, Us), dr_reach_more(5, Us, Us, Ms), nb_setval('$dr_reached', k(F, Ms)) ).
 dr_reach_more(0, _, Ms, Ms) :- !.
 dr_reach_more(_, [], Ms, Ms) :- !.
-dr_reach_more(D, Fr, Ms0, Ms) :- findall(N, ( member(M, Fr), dr_macro_a_body(M, Body), member(tok(id, N, _), Body) ), Ns0), sort(Ns0, Ns), dr_ord_minus(Ns, Ms0, New), append(New, Ms0, Ms1), sort(Ms1, Ms2), D1 is D - 1, dr_reach_more(D1, New, Ms2, Ms).
-dr_ord_minus([], _, []).
-dr_ord_minus([X|Xs], [Y|Ys], Zs) :- Y @< X, !, dr_ord_minus([X|Xs], Ys, Zs).
-dr_ord_minus([X|Xs], [Y|Ys], Zs) :- X == Y, !, dr_ord_minus(Xs, Ys, Zs).
-dr_ord_minus([X|Xs], Ys, [X|Zs]) :- dr_ord_minus(Xs, Ys, Zs).
+dr_reach_more(D, Fr, Ms0, Ms) :- findall(N, ( member(M, Fr), dr_macro_a_body(M, Body), member(tok(id, N, _), Body) ), Ns0), sort(Ns0, Ns), ccl_ord_minus(Ns, Ms0, New), append(New, Ms0, Ms1), sort(Ms1, Ms2), D1 is D - 1, dr_reach_more(D1, New, Ms2, Ms).
 dr_body_has(spec, _, Body) :- member(tok(K, W, _), Body), ( K == kw, memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef, struct, union, enum, '_Atomic', '_Thread_local', '__thread', thread_local]) ; K == id, memberchk(W, ['__attribute__', '__attribute']) ), !.
 dr_body_has(words(Ns), _, Body) :- member(tok(_, W, _), Body), atom(W), memberchk(W, Ns), !.
 dr_body_has(tiny, _, Body) :- member(tok(float, X, _), Body), number(X), X =:= 0.0, !.
@@ -5614,6 +5610,7 @@ dr_warn_words(uchar_conv(A, B, K), M, ' [-Wcharacter-conversion]') :- !, ( K == 
 dr_warn_words(uchar_point(A, B, Ch, U), M, ' [-Wcharacter-conversion]') :- !, ( Ch == none -> P = '' ; atomic_list_concat(['\'', Ch, '\' '], P) ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code point ', P, 'U+', U], M).
 dr_warn_words(uchar_cunit(A, B, H), M, ' [-Wcharacter-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code unit <0x', H, '>'], M).
 dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3
+dr_warn_words(empty_case_range, 'empty case range specified', '') :- !.   % 1.6.196, ir_switch_warns/4
 dr_warn_words(switch_bool, 'switch condition has boolean value', ' [-Wswitch-bool]') :- !.   % 1.6.123, ir_switch_warns/4
 dr_warn_words(switch_overflow(V, W), M, ' [-Wswitch]') :- !, atomic_list_concat(['overflow converting case value to switch condition type (', V, ' to ', W, ')'], M).
 dr_warn_words(switch_not_enum(T), M, ' [-Wswitch]') :- !, atomic_list_concat(['case value not in enumerated type ''', T, ''''], M).
