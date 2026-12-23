@@ -28,6 +28,7 @@ cpp_const_fold(call(id(F), Args), V) :- atom(F), \+ cpp_eval_nce(F), ( '$cpp_out
     (   cpp_param_binds(Params, Args, B0), cpp_road_args(B0, B), cpp_replace_ids(E0, B, E), cpp_eval_body_scope(cpp_const_value(E, V))   % the body's free names the file's, not the caller's (0.258), each argument folded where the caller wrote it
     ->  nb_setval('$cpp_fold_depth', D)
     ;   nb_setval('$cpp_fold_depth', D), fail ).
+cpp_const_fold(call(id(B), [A]), V) :- memberchk(B, ['__builtin_strlen', '__builtin_wcslen']), cpp_eval_reduce(call(id(B), [A]), [], int(V)), integer(V), !.   % `static_assert(__builtin_strlen("ab") < 3)' (1.6.196)
 %% A REDUCTION THAT CHANGED NOTHING IS NO VALUE (0.121): the evaluator leaves an expression it cannot take as it was, and cpp_eval_value hands that back to cpp_const_value -- which came here again with the same
 %% term, for ever (no depth limit covers a member): `const bool v = as(b).vl();' over a derived class's object and a template that returns its argument's reference compiled for 20 minutes (the std::visit prologue).
 cpp_const_fold(member(E, F), V) :- compound(E), E \= id(_), cpp_eval_reduce(member(E, F), [], R), R \== member(E, F), cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % `make(5).y': a member of a call's aggregate answer (0.98)
@@ -354,6 +355,7 @@ cpp_eval_reduce(call(P, Args), Env, R) :- ( P = id(X) -> memberchk(X-_, Env) ; t
 %% THE C LIBRARY'S `strlen' OVER A STRING THE EVALUATOR HOLDS (0.112): libc++'s `char_traits<char>::length' is
 %% `__builtin_strlen', and `basic_string_view(const char *)' -- every constant string_view, `__bool_strings''s
 %% `__true{"true"}' among them -- counts its literal through it
+cpp_eval_reduce(call(id(B), [A]), Env, R) :- memberchk(B-F, ['__builtin_strlen'-strlen, '__builtin_wcslen'-wcslen]), !, cpp_eval_reduce(call(id(F), [A]), Env, R), R = int(_).   % ... by the builtin's own name (1.6.196)
 cpp_eval_reduce(call(id(strlen), [A]), Env, int(N)) :- cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_strlen(P, 0, N), !.
 cpp_eval_reduce(call(id(wcslen), [A]), Env, int(N)) :- cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_strlen(P, 0, N), !.   % ... and `wcslen', `char_traits<wchar_t>::length' (0.115)
 cpp_eval_reduce(cast(_, bin('-', cast(CT, X), offsetof(_, id(F)))), Env, '$val'(ptr(C, P0))) :- atom(F), sub_atom(F, 0, _, _, '$base'), catch(ccl_resolve_type(CT, ptr(_, base(_, [char]))), _, fail),

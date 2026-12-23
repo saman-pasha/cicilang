@@ -27,7 +27,7 @@ cpp_builtin_word(W) :- memberchk(W, [void, char, short, int, long, float, double
 %% the overload an argument list names: one whose parameters take it EXACTLY (C++ prefers such a non-template
 %% to any template), else the one whose parameters fit best (cpp_pick, the methods')
 cpp_fn_exact(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs01), cpp_enif_cands(Cs01, As, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
     ( cpp_exact_ranked(F, As, Cs, Ps1) -> Ps = Ps1 ; cpp_prefer_rvalue(Cs1, C1, As, Ps) ), cpp_fn_defined(F, Ps, D), !.
 %% A PLAIN OVERLOAD'S PARAMETERS NAME NO FREE TEMPLATE PARAMETER (0.136): a template's raw signature among the noted
 %% overloads of a name (`duration<_Rep, _Period> abs(duration<_Rep, _Period>)' beside `int abs(int)') is the template's
@@ -74,8 +74,20 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
     ( T = ref(_, R0) -> K = ref ; T = rref(_, R0) -> K = rref ), catch(once(ccl_resolve_type(R0, R)), _, fail).
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands01), cpp_enif_cands(Cands01, As, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
     cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, Ps, D).
+%% ... THOSE THAT CLANG'S `enable_if' LEAVES (1.6.196; clang's Attributes in Clang, Sema's compareEnableIfAttrs): one whose
+%% conditions do not hold over the arguments is none, and of two of the same parameters the one of the more conditions
+cpp_enif_cands(Cs0, As, Cs) :- member(C, Cs0), ccl_enif_of(C, _), !, findall(X, ( member(X, Cs0), ( ccl_enif_of(X, Es) -> ccl_enif_holds(Es, X, As) ; true ) ), Cs1),
+    findall(X-B-N, ( member(X, Cs1), cpp_enif_core(X, B, N) ), KCs), findall(X, ( member(X-B-N, KCs), \+ ( member(_-B1-N1, KCs), B1 == B, N1 > N ) ), Cs).
+cpp_enif_cands(Cs, _, Cs).
+%% ... of a class's members, each Qualifiers-Parameters: two of one qualification
+cpp_enif_mcands(Cs0, C, As, Cs) :- member(_-P, Cs0), ccl_enif_of(P, _), !, cpp_enif_args(As, As1), cpp_as_callee(C, findall(Q-X, ( member(Q-X, Cs0), ( ccl_enif_of(X, Es) -> ccl_enif_holds(Es, X, As1) ; true ) ), Cs1)),
+    findall(Q-X-B-N, ( member(Q-X, Cs1), cpp_enif_core(X, B, N) ), KCs), findall(Q-X, ( member(Q-X-B-N, KCs), \+ ( member(Q1-_-B1-N1, KCs), Q1 == Q, B1 == B, N1 > N ) ), Cs).
+cpp_enif_mcands(Cs, _, _, Cs).
+cpp_enif_args([], []).
+cpp_enif_args([A|As], [B|Bs]) :- ( catch(cpp_const_value(A, V), _, fail), integer(V) -> B = int(V) ; B = A ), cpp_enif_args(As, Bs).
+cpp_enif_core(Ps, K, N) :- cpp_params_key(Ps, K0), ( ccl_enif_of(Ps, Es) -> length(Es, N), sub_atom(K0, B, _, _, '.ei'), !, sub_atom(K0, 0, B, _, K) ; N = 0, K = K0 ).
 %% ... THE DECLARATIONS THAT THE CALL SAW (1.6.72; [basic.lookup.unqual]/4, ccl_call_seen/2): where the reader kept the call at this
 %% line, the overloads that only a later declaration gives, by their parameters' keys, are no candidates of it; a hidden friend,
 %% which no table of the reader's holds, stays
@@ -84,6 +96,7 @@ cpp_seen_cands(_, Cs, Cs).
 cpp_seen_later(F, Later) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-PsL-All, CS),
     findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
     forall(member(K3, Later), '$cpp_fn'(F, K3, _, _, _)), !.   % each later key one of the name's
+cpp_enif_left(F) :- nb_getval('$cpp_in_lib', no), '$cpp_fn'(F, _, Ps, _, _), ccl_enif_of(Ps, _), !.
 cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-_-_, CS), !.   % ... where none that it saw takes the arguments: `no matching function'
 %% TWO OF THE PROGRAM'S OVERLOADS WHOSE PARAMETERS DIFFER ONLY BY A VALUE AND A CONST LVALUE REFERENCE OF ONE TYPE RANK ALIKE
 %% (1.6.56; [over.ics.rank]/3.2.3 and /3.2.6 compare two reference bindings alone, and a reference bound to a temporary of
@@ -176,7 +189,7 @@ cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cp
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
 cpp_arg_exact(PT0, A) :- ccl_type_of(A, AT), AT \== unknown,
     cpp_type_or_self(PT0, PT),                                                              % the parameter as WRITTEN, resolved: a program's `operator<<(std::ostream &, const P &)' is noted raw, and `std::ostream' is nothing to the inference
-    ccl_unref(PT, PT1), ccl_unref(AT, AT1), ccl_resolve_type(PT1, R1), ccl_resolve_type(AT1, R2),
+    ccl_unref(PT, PT1), ccl_unref(AT, AT1), ccl_resolve_type(PT1, R1), ccl_resolve_type(AT1, R20), cpp_arr_decay(R1, R20, R2),
     cpp_bare_type(R1, B1), cpp_bare_type(R2, B2), ( B1 == B2 -> true ; cpp_memptr_key_same(B1, B2) -> true ; cpp_ptr_top_same(R1, R2) ),
     \+ cpp_category_mismatch(PT, A),                                                          % an rvalue reference takes no lvalue ([dcl.init.ref]/5; 0.122)
     \+ cpp_lref_drops_cv(PT, R1, R2, A).                                                      % ... and a non-const one no object of more qualifiers, a const object's member among them (1.6.51)
@@ -192,6 +205,11 @@ cpp_lref_drops_cv(PT, R1, R2, A) :- nb_getval('$cpp_in_lib', no), PT = ref(_, _)
 %% ... AND A POINTER IS ITS TYPE, ITS OWN QUALIFIERS ASIDE (1.6.52; [over.ics.ref]/1 binds `int *const &' to an `int *'
 %% directly): the program's `f(int *)' beside `f(int *const &)' took an `int *' by the first alone, where clang++ says
 %% `call to 'f' is ambiguous'; the qualifiers that a reference would drop are cpp_lref_drops_cv/3's
+%% AN ARRAY FOR A POINTER IS AN EXACT MATCH ([over.ics.scs], the array-to-pointer conversion an lvalue transformation; 1.6.196): of `int g(const
+%% char *)' and `int g(char *)' over a `char mm[4]' the second, as clang++; the first declared was called, with no word. In the
+%% program's code, as the pointers' rule below
+cpp_arr_decay(ptr(Q, _), arr(_, E), ptr(Q, E)) :- nb_getval('$cpp_in_lib', no), !.
+cpp_arr_decay(_, R, R).
 cpp_ptr_top_same(ptr(_, P1), ptr(_, P2)) :- nb_getval('$cpp_in_lib', no), P1 == P2, !.
 cpp_bare_type(base(_, S), base([], S1)) :- !, cpp_canon_specs(S, S1).   % `unsigned' IS `unsigned int', `long' `long int': one spelling, or the member `operator<<(unsigned int)' was no exact match for an `unsigned' and the free `unsigned char' template took it
 cpp_bare_type(T, T).
@@ -295,7 +313,7 @@ cpp_c_decl_current(F, Ps) :-
 %% desugaring's operand rule; the function goes into the file's table then, where the qualified name finds it. A frame's
 %% function of the name -- a block's declaration, an earlier call's -- keeps the frame's road (cpp_block_object/1)
 cpp_c_decl_seen(F, T) :- ( cpp_block_object(F) -> ccl_gdeclared(F, T) ; ccl_declared(F, T) ).
-cpp_c_decl_put(F, T) :- ( cpp_block_object(F) -> ccl_gdeclare([F-T]) ; ccl_declare(F, T) ).
+cpp_c_decl_put(F, T) :- ( ( cpp_block_object(F) ; \+ ccl_fr_find('$ccl_scope', F, _) ) -> ccl_gdeclare([F-T]) ; ccl_declare(F, T) ).   % ... and one that no frame has the file's table (1.6.196): in a frame it hid its own overload set, whose value a later `size_t (*q)(const S &) = strlen' asks
 cpp_register_([template(_, TPs, concept(_, N, E))|Is]) :- !, asserta('$cpp_concept'(N, concept(TPs, E))), cpp_register_(Is).   % C++20
 cpp_register_([concept(_, N, E)|Is]) :- !, asserta('$cpp_concept'(N, concept([], E))), cpp_register_(Is).
 %% A FUNCTION TEMPLATE WITH AN `auto' PARAMETER BESIDE ITS WRITTEN HEAD ([dcl.fct]/22: the invented parameters follow
