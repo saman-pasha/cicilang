@@ -56,7 +56,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs),
     ( nb_getval('$cpp_in_lib', no), cpp_closure_line(CL), nb_current('$ccl_src_file', CF), atom(CF) -> assertz('$cpp_closure_at'(Name, CF, CL)) ; true ),   % ITS PLACE, for clang++'s spelling of its type (1.6.56, cpp_closure_spelled/2)
     cpp_fsig_now(Encl), assertz('$cpp_pf_closure'(Name, Encl, Ps1)),                                   % the function it is made in, and its parameters as written: its call operator's own name (0.166)
-    ( memberchk(tparams(ETPs), Caps) -> true ; ETPs = [] ), cpp_local_note(closure(Ps1, ETPs), Name, Encl),   % and its local name (0.236, cpp_local_note/3), before its body is walked
+    ( memberchk(tparams(ETPs), Caps) -> true ; ETPs = [] ), ( memberchk(dctx(Dc), Caps), cpp_dctx_encl(Dc, EnclN) -> true ; EnclN = Encl ), cpp_local_note(closure(Ps1, ETPs), Name, EnclN),   % and its local name (0.236, cpp_local_note/3), before its body is walked; a default argument's and a default member initializer's the parameter's and the member's (1.6.196)
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
@@ -91,6 +91,27 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     cpp_add_instance_items(Its),
     ( Conv \== [] -> cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) ; true ),
     cpp_closure_value(T, Name, Ms0, Items, E).
+%% A CLOSURE OF A DEFAULT ARGUMENT AND OF A DEFAULT MEMBER INITIALIZER IS NAMED THERE (1.6.196; Itanium 5.1.8, clang's
+%% getCurrentMangleNumberContext), not in the function whose call or constructor evaluates it: `struct S { int a = [] { ... }(); int m(int x =
+%% [] { ... }()); }' has `N1S1aMUlvE_E' and `ZN1S1mEiEd_UlvE_', one closure in every unit that holds the class, and a free function's
+%% default argument one of file scope, `$_N'. Named in the caller they took the caller's numbers, so clang++'s unit of the same inline
+%% function named another closure so, and a unit linked with clang++'s ran the other's body. The mark is the lambda's own, among its
+%% captures, put there where the class and the function note the initializer (cpp_dctx_mark/3), a lambda in a lambda's body left
+cpp_dctx_mark(_, E, E) :- \+ nb_getval('$cpp_in_lib', no), !.
+cpp_dctx_mark(D, E0, E) :- ( cpp_has_lambda(E0) -> cpp_dctx_mark_(D, E0, E) ; E = E0 ).
+cpp_dctx_mark_(D, lambda(Caps, Ps, R, B), lambda([dctx(D)|Caps], Ps, R, B)) :- is_list(Caps), !, ( memberchk(dctx(_), Caps) -> fail ; true ).
+cpp_dctx_mark_(D, T0, T) :- compound(T0), \+ T0 = str(_), \+ T0 = lambda(_, _, _, _), !, T0 =.. [F|As0], cpp_dctx_marks(As0, D, As), T =.. [F|As].
+cpp_dctx_mark_(_, T, T).
+cpp_dctx_marks([], _, []).
+cpp_dctx_marks([A0|As0], D, [A|As]) :- cpp_dctx_mark_(D, A0, A), cpp_dctx_marks(As0, D, As).
+cpp_has_lambda(T) :- compound(T), ( T = lambda(_, _, _, _) -> true ; T \= str(_), T =.. [_|As], member(A, As), cpp_has_lambda(A) ), !.
+%% where it is: a member of its class (a local class's stays its constructor's), a parameter of the member function of a name,
+%% counted from the last, or file scope
+cpp_dctx_encl(dmi(C, N), var(smem(C, N))) :- !, \+ catch('$cpp_lname'(C, _, _), _, fail).
+cpp_dctx_encl(darg(Name, K), Encl) :- ( cpp_dctx_member(Name, C, F) -> \+ catch('$cpp_lname'(C, _, _), _, fail), Encl = darg(F, K) ; Encl = none ).
+cpp_dctx_member(Name, C, F) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), atom_concat(C, R, Name), sub_atom(R, 0, 1, _, '.'), cpp_dctx_member_(Ms, C, Name, F), !.
+cpp_dctx_member_(Ms, C, Name, fsig(member, C, M, Ret, Ps, V, Qs, none)) :- member(method(_, Qs, Ret, M, Ps, V, _), Ms), catch(cpp_mangle_q(C, M, Qs, Ps, Name), _, fail).
+cpp_dctx_member_(Ms, C, Name, fsig(ctor, C, C, none, Ps, V, [], none)) :- member(ctor(_, _, Ps, _, _), Ms), catch(cpp_mangle(C, C, Ps, Name), _, fail), ( cpp_ctor_va_of(C, Ps, V) -> true ; V = false ).
 %% THE LINE A CLOSURE IS MADE AT (1.6.56): the statement's where a statement is walked ('$cpp_temps' a list), else the file-scope
 %% item's ('$cpp_item_line', cpp_items/2) -- a file-scope walk keeps no statement's line, and the last one is another
 %% function's
@@ -467,6 +488,10 @@ cpp_first_return_in_([declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ctx, E)
 cpp_first_return_in_([declaration(L, Sto, B, Vs)|Ss], Ctx, E) :- B = base(_, [class(K, anon, Bases, Ms)]), !,
     cpp_local_class(L, K, anon, Bases, Ms, Name), cpp_subst_term(class(K, anon, Bases, Ms), typedef(Name), declaration(L, Sto, B, Vs), D1),
     cpp_declare_only(Ctx, D1), cpp_first_return_in_(Ss, Ctx, E).
+cpp_first_return_in_([declaration(L, Sto, B, Vs)|Ss], Ctx, E) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), !,   % ... and a named one (1.6.196), as cpp_stmts has it: `[](auto a) { struct L { int g(); } l{a}; static int z; return l.g() + ++z; }' was `no_member(g, ...)'
+    cpp_sco_tag(K, N, T), cpp_subst_term(class(K, N, Bases, Ms), T, declaration(L, Sto, B, Vs), D1),
+    cpp_first_return_in_([declare(L, base([], [class(K, N, Bases, Ms)])), D1|Ss], Ctx, E).
+cpp_first_return_in_([S|Ss], Ctx, E) :- cpp_first_return_plain(S, Ss, Ss1), !, cpp_first_return_in_(Ss1, Ctx, E).
 cpp_first_return_in_([typedef(_, Vs)|Ss], Ctx, E) :- !,   % A BLOCK TYPEDEF OF A NESTED BLOCK (0.132), as the body's own (cpp_body_typedefs): libc++'s ranges::to deduces its container in `if constexpr (...) { using _Result = decltype(_Container(...)); return type_identity<_Result>{}; }', and the free `_Result' was the deduced type
     ( catch(( cpp_vars(none, Vs, Vs1), cpp_block_typedefs(Vs1, B) ), Err, ( Err = error(not_lowered(W), _), cpp_unthis_word(W) -> throw(Err) ; cpp_trace(body_typedef_refused(Err)), fail )), B \== [] -> cpp_subst(Ss, B, Ss1) ; Ss1 = Ss ),
     cpp_first_return_in_(Ss1, Ctx, E).
@@ -477,7 +502,20 @@ cpp_first_return_in_([S|Ss], Ctx, E) :-
     (   ( S = declaration(_, _, _, _) ; S = bindings(_, _, _, _) ) -> cpp_declare_only(Ctx, S), cpp_first_return_in_(Ss, Ctx, E)
     ;   cpp_first_return_in(Ctx, S, E) -> true
     ;   cpp_first_return_in_(Ss, Ctx, E) ).
-cpp_declare_only(Ctx, S) :- ( catch(cpp_stmt(Ctx, S, _), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
+%% ... A PLAIN STRUCT, A UNION AND AN ENUMERATION OF THE BLOCK TOO (1.6.196; [class.local], [dcl.enum]/11), under the names that cpp_stmts
+%% gives them: `[](int t) { struct Q { int t; }; Q q{t}; return q.t; }(1)' was `not lowered yet: lambda_result_type', and `auto g() {
+%% enum E { A } e = A; return e; }' beside another function's E deduced two types
+cpp_first_return_plain(declare(L, base(Q, [S0])), Ss, Ss1) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !,
+    (   K == struct, cpp_struct_promotes(N, Ms0) -> Ss1 = [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss]
+    ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1) ).
+cpp_first_return_plain(declare(L, base(_, [E0])), Ss, Ss1) :- cpp_enum_hides(E0, F, N, Es0), !,
+    cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ),
+    cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1).
+cpp_first_return_plain(declare(_, base(_, [E])), Ss, Ss) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), !, cpp_enum_local_note(E).
+cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [declare(L, base([], [S0])), D1|Ss]) :- Vs \== [],
+    (   cpp_plain_local(S0, K, N, _), \+ '$cpp_localst'(_, N) -> T =.. [K, N, none] ; cpp_enum_hides(S0, _, N, _), N \== anon -> T = enum(N, none) ),
+    cpp_subst_term(S0, T, declaration(L, Sto, base(Q, [S0]), Vs), D1).
+cpp_declare_only(Ctx, S) :- ( catch(cpp_rc_off(cpp_stmt(Ctx, S, _)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
 cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object]) -> true ; W = static_member_use(_) ).
