@@ -351,6 +351,7 @@ noproto|w|noproto1.c|
 staticnon|w|stnon6.c|
 tagkind|w|tagkind8.c|
 tagkind|w|tagkind9.c|
+tagkind|w|tagkind10.c|
 caseconst|w|caseconst2.c|
 negtype|w|negtype1.c|
 overlarm|r|overlarm1.c|
