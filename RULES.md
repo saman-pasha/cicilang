@@ -23853,10 +23853,13 @@ in the first topic (The ccllib gate).
   lowered and its allocas (`'$ir_body'`, `'$ir_allocas'`), the unit's strings, structs, globals, tentative ones,
   functions and externals (`'$ir_strings'`, `'$ir_structs'`, `'$ir_gdefs'`, `'$ir_tent'`, `'$ir_fdefs'`,
   `'$ir_externs'`), the check's labels, gotos and globals (`'$ck_labels'`, `'$ck_fwd'`, `'$ck_back'`, `'$ck_gs'`,
-  `'$ck_dds'`), a run's macro names (`'$pp_names'`, `'$pp_sguard_no'`) and the keys of a set's buckets. A string's name
+  `'$ck_dds'`), a run's macro names (`'$pp_names'`, `'$pp_sguard_no'`),
+  the names that a library header's table may take (`'$pp_yield'`), the groups that the file's run skips (`'$pp_skips'`,
+  the list of them made at the run's end) and the keys of a set's buckets. A string's name
   `@.str.N` takes its number from the log's count, as it did from the list's length, so the IR is the same, byte for
   byte. One function of 1,000 loops, 24,000 lines of IR, took 21 s in the writes of `'$ir_body'` alone. The growth
-  check's `body`, `strings`, `globals`, `funcs`, `structs`, `labels` and `header`; `test/c/group196/P/strings1.c`,
+  check's `body`, `strings`, `globals`, `funcs`, `structs`, `labels`, `defines`, `conds` and `header`;
+  `test/c/group196/P/strings1.c`,
   `labels1.c`. (1.6.196)
 - WHAT IS ASKED FOR BY A NAME IS A GLOBAL A NAME, WITH A GENERATION (1.6.196; `ccl_nm_open/1`, `ccl_nm_put/3`,
   `ccl_nm_get/3`, `ccl_nm_count/3`): a NAMED TABLE `P` keeps its generation, a number, in the global `P`, and each name's
@@ -26641,9 +26644,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   some hundreds deep; a C++ function of N objects with destructors, whose N landing pads each run every destructor that
   may run there, N squared lines of IR where clang's pads branch into one chain (250 objects 26 s); N overloads of one
   name called N times, whose every pair is ranked (250 of them 8 s); a file of hundreds of warnings, each of which looks
-  for its place among the file's tokens; and the lists of one entry an own header's `#define`, a skipped group, an
-  included file or a namespace's name (`'$pp_yield'`, `'$pp_skipped'`, `'$pp_files'`, `'$ccl_prog_nsdecl'`), written
-  whole at each, some thousands of entries before it is seen. (1.6.196)
+  for its place among the file's tokens; and the lists of one entry an included file or a namespace's name
+  (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
 - `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
   `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
