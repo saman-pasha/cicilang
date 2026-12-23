@@ -805,10 +805,12 @@ ir_rc_tok_at(M, Xs, J) :- atomic_list_concat([D, N|_], '\'', M), findall(I, nth0
     ( D == 'duplicate ' -> append(_, [H, J|_], Is), length(Pre, J), append(Pre, _, Xs), length(P0, H), append(P0, [_|Q], Pre), \+ ( member(P, Q), memberchk(P, [';', ',', '(', ')', '{', '}']) ) ; Is = [J] ).
 %% ... and two words of the tokens' walks, which stood a specifier's first; the K-th of several of one text has its K-th place
 ir_rc_places(F, Ws0, Ws) :- nb_setval('$ir_rc_file', F), ir_rc_place_runs(Ws0, F, Ws).
-ir_rc_place_runs([W|Ws0], F, Ws) :- W = w(tokw(_, _), _, L), integer(L), append(Rn, Rest, [W|Ws0]), \+ ( Rest = [w(tokw(_, _), _, L1)|_], L1 == L ), Rn = [_, _|_], !,
+ir_rc_place_runs([W|Ws0], F, Ws) :- W = w(tokw(_, _), _, L), integer(L), ir_rc_place_run(Ws0, L, Rn0, Rest), Rn0 = [_|_], !, Rn = [W|Rn0],
     ir_rc_line_toks(F, L, Xs), ir_rc_placed(Rn, Xs, [], Ps), foldl(ir_rc_place(Xs), Ps, [], Rv), findall(V, member(_-V, Rv), Vs), reverse(Vs, Us), append(Us, Ws1, Ws), ir_rc_place_runs(Rest, F, Ws1).
 ir_rc_place_runs([W|Ws0], F, [W|Ws]) :- ir_rc_place_runs(Ws0, F, Ws).
 ir_rc_place_runs([], _, []).
+ir_rc_place_run([W|Ws], L, [W|Rn], Rest) :- W = w(tokw(_, _), _, L1), L1 == L, !, ir_rc_place_run(Ws, L, Rn, Rest).
+ir_rc_place_run(Ws, _, [], Ws).
 ir_rc_placed([], _, _, []).
 ir_rc_placed([W|Ws], Xs, Seen, [J-W|Ps]) :- W = w(tokw(M, _), _, _), findall(I, ( catch(ir_rc_tok_at(M, Xs, I), _, fail), \+ memberchk(M-I, Seen) ), Is), ( Is = [J|_] -> true ; J = none ), ir_rc_placed(Ws, Xs, [M-J|Seen], Ps).
 ir_rc_place(Xs, I-W, [J-V|Vs], [J-V|Us]) :- integer(I), integer(J), ir_rc_tok_before(I, J, Xs), !, ir_rc_place(Xs, I-W, Vs, Us).
