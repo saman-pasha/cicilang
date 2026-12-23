@@ -128,3 +128,11 @@ noerrno|w|noerrno1.c|--target=aarch64-linux-android
 noerrno|w|noerrno1.c|
 noerrno|r|noerrno2.c|-lm
 noerrno|r|noerrno2.c|-fno-math-errno -lm
+libdecl|w|libdecl1.c
+libdecl|w|libdecl1.c|--target=aarch64-linux-gnu
+libdecl|w|libdecl2.c
+libdecl|w|libdecl3.c
+libdecl|w|libdecl1.c|--target=arm64-apple-macos15
+libdecl|w|libdecl4.c|-std=c11
+libdecl|w|libdecl4.c
+libdecl|w|libdecl5.c|-std=c23

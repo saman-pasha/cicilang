@@ -5987,10 +5987,38 @@ ir_seen_fn_note(_, _, _, _).
 %% `__attribute__((noreturn))'. A declaration with no prototype fits where the builtin has no ellipsis and no parameter that the
 %% default promotions change. It built with no word. A builtin over a va_list, whose type is the target's, and the _chk forms,
 %% which are no library function's name, say none
-ir_lib_redecl(Name, T, FL, Ss) :- \+ memberchk(s(Name, _, _, _), Ss), \+ sub_atom(Name, 0, 2, _, '__'), \+ memberchk(Name, [alloca_uninitialized, alloca_with_align]),
+ir_lib_redecl(Name, T, FL, Ss) :- \+ memberchk(s(Name, _, _, _), Ss), \+ sub_atom(Name, 0, 2, _, '__'), \+ memberchk(Name, [alloca_uninitialized, alloca_with_align]), \+ ( ir_lib_gnu_name(Name), ir_iso_mode ),
     \+ ( ccl_lib_proto(Name, _, Cs, _), memberchk(l, Cs) ), catch(ccl_lib_builtin_fn(Name, BT), _, fail), \+ ir_lib_fits(T, BT), catch(ir_lib_type_words(Name, BT, W), _, fail), !,
     ir_warn_file(lib_redecl(Name, W), Name, FL).
+%% ... AND THE LIBRARY BUILTINS THAT THE TABLE OF PROTOTYPES HAS NOT (1.6.196; clang 23's 342 names, each asked): abs and its kin, the classes and
+%% the cases of <ctype.h>, exit's, the numbers of a text, the errors' words, the va_list family and, at C23, <stdbit.h>'s; the names
+%% of the GNU mode alone are none in an ISO mode, there and in the table of prototypes (ir_lib_gnu_name/1)
+ir_lib_redecl(Name, T, FL, Ss) :- atom(Name), \+ memberchk(s(Name, _, _, _), Ss), ir_lib_more(Name, R, Cs), ( ir_lib_gnu_name(Name) -> \+ ir_iso_mode ; true ), ir_lib_more_type(R, RT), findall(param(PT, anon), ( member(C, Cs), ir_lib_more_type(C, PT) ), BPs), BT = fn(RT, BPs, false),
+    \+ ir_lib_fits(T, BT), !, ( memberchk(Name, [vprintf, vscanf, vsprintf, vsscanf, vsnprintf]) -> Rs = yes ; Rs = no ), ir_lib_more_text(R, no, T1, A1), findall(X-Y, ( member(C, Cs), ir_lib_more_text(C, Rs, X, Y) ), XYs), findall(X, member(X-_, XYs), Xs), findall(Y, member(_-Y, XYs), Ys),
+    ( R == n -> Sfx = ' __attribute__((noreturn))' ; Sfx = '' ), ir_lib_fn_text(T1, Xs, false, Sfx, Sp), ir_lib_fn_text(A1, Ys, false, Sfx, Ak), ( ( Sp == Ak ; \+ memberchk(z, [R|Cs]) ) -> atomic_list_concat(['\'', Sp, '\''], W) ; atomic_list_concat(['\'', Sp, '\' (aka \'', Ak, '\')'], W) ),
+    ir_warn_file(lib_redecl(Name, W), Name, FL).
 ir_lib_redecl(_, _, _, _).
+ir_lib_gnu_name(N) :- memberchk(N, ['_exit', alloca, bcmp, bcopy, bzero, finite, finitef, finitel, index, memalign, memccpy, mempcpy, rindex, sincos, sincosf, sincosl, stpcpy, stpncpy, strcasecmp, strdup, strncasecmp, strndup]).
+ir_iso_mode :- nb_current('$ccl_iso', yes).
+ir_lib_more(N, i, [i]) :- memberchk(N, [abs, isalnum, isalpha, isblank, iscntrl, isdigit, isgraph, islower, isprint, ispunct, isspace, isupper, isxdigit, tolower, toupper]), !.
+ir_lib_more(N, n, [i]) :- memberchk(N, [exit, '_exit', '_Exit']), !.
+ir_lib_more(labs, l1, [l1]).   ir_lib_more(llabs, l2, [l2]).   ir_lib_more(aligned_alloc, p, [z, z]).   ir_lib_more(memalign, p, [z, z]).
+ir_lib_more(bcopy, v, [q, p, z]).   ir_lib_more(memccpy, p, [p, q, i, z]).   ir_lib_more(vfork, i, []).   ir_lib_more(strerror, s, [i]).
+ir_lib_more(finite, i, [d]).   ir_lib_more(finitef, i, [f]).   ir_lib_more(finitel, i, [e]).   ir_lib_more(nan, d, [c]).   ir_lib_more(nanf, f, [c]).   ir_lib_more(nanl, e, [c]).
+ir_lib_more(strcasecmp, i, [c, c]).   ir_lib_more(strncasecmp, i, [c, c, z]).   ir_lib_more(strtok, s, [s, c]).   ir_lib_more(strxfrm, z, [s, c, z]).
+ir_lib_more(strtod, d, [c, ss]).   ir_lib_more(strtof, f, [c, ss]).   ir_lib_more(strtold, e, [c, ss]).
+ir_lib_more(strtol, l1, [c, ss, i]).   ir_lib_more(strtoll, l2, [c, ss, i]).   ir_lib_more(strtoul, u1, [c, ss, i]).   ir_lib_more(strtoull, u2, [c, ss, i]).
+ir_lib_more(vprintf, i, [c, l]).   ir_lib_more(vscanf, i, [c, l]).   ir_lib_more(vsprintf, i, [s, c, l]).   ir_lib_more(vsscanf, i, [c, c, l]).   ir_lib_more(vsnprintf, i, [s, z, c, l]).
+ir_lib_more(N, R, [P]) :- ccl_lang(c), ccl_c_at_least(23), sub_atom(N, 0, _, _, stdc_), member(S-P, ['_uc'-uc, '_us'-us, '_ui'-u0, '_ul'-u1, '_ull'-u2]), atom_concat(B, S, N), !, ( memberchk(B, [stdc_bit_ceil, stdc_bit_floor]) -> R = P ; B == stdc_has_single_bit -> R = b
+    ;   memberchk(B, [stdc_bit_width, stdc_count_ones, stdc_count_zeros, stdc_first_leading_one, stdc_first_leading_zero, stdc_first_trailing_one, stdc_first_trailing_zero, stdc_leading_ones, stdc_leading_zeros, stdc_trailing_ones, stdc_trailing_zeros]), R = u0 ).
+ir_lib_more_type(C, T) :- ir_lib_more_code(C, _, T0), !, T = T0.
+ir_lib_more_type(C, T) :- ccl_lib_code(C, T0), !, ( T0 = base([noreturn], B) -> T = base([], B) ; T = T0 ).
+ir_lib_more_code(l1, long, base([], [long])).   ir_lib_more_code(l2, 'long long', base([], [long, long])).   ir_lib_more_code(u0, 'unsigned int', base([], [unsigned, int])).
+ir_lib_more_code(u1, 'unsigned long', base([], [unsigned, long])).   ir_lib_more_code(u2, 'unsigned long long', base([], [unsigned, long, long])).   ir_lib_more_code(uc, 'unsigned char', base([], [unsigned, char])).
+ir_lib_more_code(us, 'unsigned short', base([], [unsigned, short])).   ir_lib_more_code(b, bool, base([], ['_Bool'])).   ir_lib_more_code(ss, 'char **', ptr([], ptr([], base([], [char])))).
+ir_lib_more_text(l, _, T, A) :- !, ( ir_arch(aapcs) -> T = '__builtin_va_list', ( catch(pp_os(darwin), _, fail) -> A = 'char *' ; A = T ) ; T = 'struct __va_list_tag *', A = T ).
+ir_lib_more_text(C, _, T, T) :- ir_lib_more_code(C, T0, _), !, T = T0.
+ir_lib_more_text(C, Rs, T, A) :- ir_lib_code_text(C, Rs, T, A).
 ir_lib_fits(fn(R, Ps, V), fn(BR, BPs, BV)) :- ir_lib_same(R, BR),
     (   V == q(false, [noproto]) -> BV \== true, forall(member(param(BP, _), BPs), \+ ir_lib_narrow(BP))
     ;   ( ir_variadic(V) -> BV == true ; BV \== true ), length(Ps, N), length(BPs, N), maplist(ir_lib_param_same, Ps, BPs) ).
