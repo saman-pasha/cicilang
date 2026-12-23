@@ -22,6 +22,10 @@ cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- atom(Ctx), '$cpp_closure_made'(Ctx,
 cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This),
     cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]),
     cpp_lambda_root_key(Ctx, Key, RKey), assertz('$cpp_lambda_cls'(RKey, Name, T, Captures, This)).
+%% THE USING-DECLARATIONS OF THE BLOCKS AROUND A LAMBDA STAND IN ITS BODY TOO (1.6.201, cpp_block_used/2): the closure's body is walked in frames
+%% of its own, and `f(k)' in it under the block's `using n::f;' was the enclosing class's member f
+cpp_lambda_uses(Ctx, block(Is), block(Js)) :- Ctx \== none, nb_getval('$ccl_scope', S), S \== [], findall(using(0, name(scoped(P, N))), ( member(F, S), ccl_fr_list(F, Es), member('$use'(N)-P, Es) ), Us), Us \== [], !, append(Us, Is, Js).
+cpp_lambda_uses(_, B, B).
 cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, k(Ctx, Caps, Ps0, Ret0, Body, Ts, F)) :- ( cpp_lambda_names_fn(Caps-Body) -> cpp_fsig_now(F0), cpp_lctx(F0, F) ; cpp_lambda_instance(F) ),   % and THE FUNCTION IT IS MADE IN where its text spells that function's name (0.166, cpp_lambda_names_fn/1), or where it is an instance of the program's template (0.236)
     cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N-T, ( member(N, Ids), ( cpp_local(N) -> ccl_type_of(id(N), T) ; atom(Ctx), '$cpp_closure_made'(Ctx, _), cpp_capturable(Ctx, N, T) ) ), Ts).   % a name the lambda can capture: a local, or in a closure's body the closure's member (0.197)
 cpp_lambda_root_key(Ctx, k(_, Caps, Ps0, Ret0, Body, Ts, F), k(R, Caps, Ps0, Ret0, Body, Ts, F)) :- cpp_lambda_root(Ctx, R).

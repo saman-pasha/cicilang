@@ -5071,7 +5071,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_en_own_line/2`, `sd(Name, Place, ...)`). THE MEMBERS OF ONE DECLARATION HOLD ITS TYPE EACH: `struct s { enum { A }
   m, n; };` and `struct t { int a; } p, *q;` among a struct's members were `redefinition of enumerator 'A'` and
   `redefinition of 't'` in C since 1.6.7, valid programs refused (`ccl_scd_joint_note/1`). `test/c/group196/A/dn1.c` to
-  `dn8.cpp`. (1.6.201)
+  `dn9.c`. (1.6.201)
 - A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE, HAS CLANG'S NOTES (1.6.201; its
   `Sema::notePreviousDefinition`; `dr_en_twice/4`): the second definition is the first one's own text, so the notes name
   the two `#include` lines, `'./h.h' included multiple times, additional include site here`, and `unguarded header;
@@ -5209,6 +5209,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no word and printed the first one's value, or went to LLVM's parser. Reader `k170`; `test/c/run/redefok.c` and
   `redefok23.c`. In C, where a file scope is one namespace of the reader's; C++'s is the desugaring's (the C++ reader's
   topic). (1.6.7, 1.6.24)
+- ... AND A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()`, for what comes after (1.6.201; C90
+  6.3.2.2; `ccl_redef_implicit/0`, `ccl_redef_implicit_at/2`): below C23 clang goes on so after `call to undeclared
+  function 'g'`, and the function's own later declaration is `conflicting types for 'g'` where its type is not
+  compatible with that one's -- a `double` result, a `char` or `float` parameter -- and a static one `static declaration
+  of 'g' follows non-static declaration`, each with `previous implicit declaration is here` at the first call. The call's
+  error alone was said, and the call's arguments and value were held to the type that the later line gives: each call
+  before the declaration is one of `int $implicit(...)` in the tree (`ccl_implicit_calls/2`), so its value is an `int`
+  where a pointer stands. `test/c/group196/A/im1.c`, `im2.c`. (1.6.201)
 - ... AND A `static` FUNCTION THAT A LIBRARY HEADER DEFINES, DEFINED AGAIN BY THE PROGRAM'S FILE (1.6.156; C17 6.9/3,
   6.7/3; `ir_hdr_lib_redef/2` in `ir_header_defs/2`, over the candidates of the headers' definitions), clang's
   `redefinition of '__bswap_32'` at the program's line: `static __inline __uint32_t __bswap_32(...)` after
@@ -15523,6 +15531,12 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   wins; where the bare one does, the call takes its road as before. A PARENTHESIZED NAME CALLED, `(g)(a)`, looks in no
   argument's namespace (/1): the reader keeps it, `paren_callee(id(N))` (reader 211), and the desugaring calls it with
   no such road. `test/cpp/run/adljoin.cpp`. (1.6.22)
+- A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME (1.6.201; [basic.lookup.unqual]/1; `cpp_block_used/2`): `void
+  swap(T &o) { using std::swap; swap(b, o.b); }` in a class, the usual way to write its swap, was `too many arguments to
+  function call, expected single argument 'o'`, the member called, a valid program refused. The name stands in the block's
+  frame as `$use'(N)`, so it goes where the block ends and an instance made meanwhile does not see it; a call and a use
+  of the name after it look in no class, and a lambda in the block has the block's using-declarations in its own body
+  (`cpp_lambda_uses/3`). `test/c/group196/A/bu1.cpp`. (1.6.201)
 - A FUNCTION THAT A BLOCK DECLARES HIDES THE NAME'S OUTER OVERLOADS TO THE BLOCK'S END ([basic.lookup]/1, [over.dcl];
   1.6.22; `'$cpp_blkfns'`, `cpp_blk_hidden/2` in `cpp_fn_exact/4`, `cpp_fn_best/4` and `cpp_adl_joined/4`):
   `{ void ov(int); ov(2.5); }` calls ov(int), the 2.5 converted, where the file's ov(double) was the best of every

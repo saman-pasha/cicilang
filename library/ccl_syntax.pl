@@ -1853,9 +1853,29 @@ ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \''
 %% walk runs at the end of a read whole, inside it, where the read's tables are, and before the store keeps it
 %% (ccl_read_file_/3), so a file that the store serves was walked; in C, where a file scope is one namespace of the reader's
 ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_reading', []), !,
-    forall(member(T, [fn, obj, ot, ft, st, tag, td, en]), ( ccl_redef_table(T, P), ccl_nm_open(P) )),
+    forall(member(T, [fn, obj, ot, ft, st, tag, td, en, im]), ( ccl_redef_table(T, P), ccl_nm_open(P) )), ccl_redef_implicit,
     catch(ccl_redef_items(Is, File), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
+%% A CALL OF A FUNCTION THAT NOTHING DECLARES YET DECLARES IT, `int g()', for what comes after it (1.6.201; C90 6.3.2.2, as clang goes on
+%% below C23 after its error): the function's own declaration later is `conflicting types for 'g'' where its type is not that one's, and a
+%% static one `static declaration of 'g' follows non-static declaration', with the note `previous implicit declaration is here' at the
+%% call's line. Neither was said. The table im holds the first call of each such name; a library function's call declares the library's
+ccl_redef_implicit :- ( ccl_c_at_least(23) -> true ; nb_current('$ccl_uses_all', A) -> reverse(A, Us), forall(( member(use(call, N, C), Us), atom(N), \+ ccl_redef_seen(im, N, _), ccl_use_later(call, N), \+ catch(dr_lib_fn(N, _, _), _, fail) ),
+    ( ( ccl_line_plain(C, F, L) -> true ; nb_getval('$ccl_file', F), L = C ), ccl_redef_see(im, N, at(F, L)) )) ; true ).
+%% ... AND THE CALL ITSELF IS ONE OF `int g()': the lowering held it to the type that the later line gives the function, an argument's and a
+%% result's conversion among its words. Each such call before the item that declares the name is one of `$implicit',
+%% whose arguments are promoted as an ellipsis's are
+ccl_implicit_calls(unit(Is0), unit([declaration(0, extern, base([], [int]), [var('$implicit', T, none)])|Is])) :- ccl_lang(c), \+ ccl_c_at_least(23), nb_current('$ccl_reading', []), ccl_rc_on, nb_current('$ccl_uses_all', A),
+    findall(N, ( member(use(call, N, _), A), atom(N), ccl_use_later(call, N), \+ catch(dr_lib_fn(N, _, _), _, fail) ), Ns0), sort(Ns0, Ns), Ns \== [], !,
+    T = fn(base([], [int]), [], true), ccl_declare('$implicit', T), ccl_implicit_items(Is0, Ns, Is, _).
+ccl_implicit_calls(U, U).
+ccl_implicit_items([], Ns, [], Ns).
+ccl_implicit_items([I0|Is0], Ns0, [I|Is], Ns) :-
+    (   I0 = include(L, S, file(P, H, unit(Js0))) -> ccl_implicit_items(Js0, Ns0, Js, Ns1), I = include(L, S, file(P, H, unit(Js)))
+    ;   ( I0 = function(_, _, _, N, _, _, _) -> Ds = [N] ; I0 = declaration(_, _, _, Vs) -> findall(N, member(var(N, _, _), Vs), Ds) ; Ds = [] ), subtract(Ns0, Ds, Ns1), ( Ns1 == [] -> I = I0 ; ccl_implicit_term(I0, Ns1, I) ) ),
+    ccl_implicit_items(Is0, Ns1, Is, Ns).
+ccl_implicit_term(X, Ns, Y) :- ( \+ compound(X) -> Y = X ; X = call(id(N), As), atom(N), memberchk(N, Ns) -> ccl_implicit_term(As, Ns, Bs), Y = call(id('$implicit'), Bs) ; X = [A|As] -> ccl_implicit_term(A, Ns, B), ccl_implicit_term(As, Ns, Bs), Y = [B|Bs] ; X =.. [F|As], ccl_implicit_term(As, Ns, Bs), Y =.. [F|Bs] ).
+ccl_redef_implicit_at(N, sd(N, here(F, L), scope, 'previous implicit declaration is here', none)) :- ccl_redef_seen(im, N, at(F, L)), ccl_redef_see(im, N, none).
 %% the names seen, a named table a kind (1.6.196; ccl_nm_open/1): fn and obj the names defined, ot an object's latest type, ft a
 %% function's first, st the names declared static, tag `d(Kind, Body)', td a typedef's first type, en the enumerators. They were
 %% lists in the walk's state, asked by memberchk/2 at each name of the file
@@ -1896,6 +1916,7 @@ ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
     ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, ccl_redef_seen(ot, N, OT), \+ ccl_redef_obj_compat(OT, T) -> true ; ccl_redef_storage(SK, N, Sto, F, L) ) ; true ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L) ; true ),
     ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L) ; true ),
+    ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T), ccl_redef_implicit_at(N, sd(_, P0, S0, _, W0)) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\' as different kind of symbol'], sd(N, P0, S0, 'previous definition is here', W0)) ; true ),
     ccl_redef_objects(Ds, Sto, F, L).
 %% A NAME'S LINKAGE IS ITS FIRST DECLARATION'S (1.6.196; C17 6.2.2/3 to /7, undefined where a name has both): `int f(void); static
 %% int f(void) { ... }' and `extern int s; static int s;' are clang's `static declaration of 'f' follows non-static declaration',
@@ -1903,7 +1924,7 @@ ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
 %% again with no `static' keeps it --; each was built. The table st holds each name that is static
 ccl_redef_storage(K, N, static, F, L) :- !,
     (   ccl_redef_seen(st, N, _) -> true
-    ;   ( K == fn -> Old = ft ; Old = ot ), ( ccl_redef_seen(Old, N, _) -> ccl_refuse_on(F, L, ['static declaration of \'', N, '\' follows non-static declaration'], prev(static, N, L)) ; true ), ccl_redef_see(st, N, y) ).
+    ;   ( K == fn -> Old = ft ; Old = ot ), ( K == fn, \+ ccl_redef_seen(ft, N, _), ccl_redef_implicit_at(N, Pv) -> ccl_refuse_on(F, L, ['static declaration of \'', N, '\' follows non-static declaration'], Pv) ; ccl_redef_seen(Old, N, _) -> ccl_refuse_on(F, L, ['static declaration of \'', N, '\' follows non-static declaration'], prev(static, N, L)) ; true ), ccl_redef_see(st, N, y) ).
 ccl_redef_storage(obj, N, Sto, F, L) :- Sto \== extern, ccl_redef_seen(st, N, _), !, ccl_refuse_on(F, L, ['non-static declaration of \'', N, '\' follows static declaration'], prev(any, N, L)).
 ccl_redef_storage(_, _, _, _, _).
 ccl_redef_fn_type(T) :- ( T = fn(_, _, _) -> true ; catch(ccl_resolve_type(T, R), _, fail), R = fn(_, _, _) ).
@@ -1928,7 +1949,7 @@ ccl_redef_obj_type(N, T, Sto, Init, F, L) :-
 %% prototype that one side leaves out is compatible (ccl_canon_compat/2). The table ft holds the first
 ccl_redef_fn_check(N, T, F, L) :-
     (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> true ; ccl_ovl_written(N, WN), ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], prev(any, WN, L)) )
-    ;   ccl_redef_see(ft, N, T) ).
+    ;   ( ccl_redef_implicit_at(N, Pv), \+ ccl_redef_obj_compat(fn(base([], [int]), [], q(false, [noproto])), T) -> ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], Pv) ; true ), ccl_redef_see(ft, N, T) ).
 ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K0), ccl_canon_unown(K10, K),
     ( ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
     ccl_redef_ptr_quals(T0, P0), ccl_redef_ptr_quals(T, P), P0 == P.

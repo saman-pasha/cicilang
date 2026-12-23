@@ -189,3 +189,6 @@ unguarded|w|iw2.c|
 unguarded|w|iw3.c|
 unguarded|w|iw4.cpp|
 twice|w|dn9.c|
+twice|w|im1.c|
+twice|w|im2.c|
+blockuse|r|bu1.cpp|
