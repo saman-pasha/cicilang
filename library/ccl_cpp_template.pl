@@ -1454,8 +1454,13 @@ cpp_tdefs(_).
 cpp_tdefs_([], _).
 cpp_tdefs_([D|Ds], K) :- ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), ( catch(cpp_tdef_one(D, K), _, fail) -> true ; nb_setval('$cpp_warns', Ws0) ), K1 is K + 1, cpp_tdefs_(Ds, K1).
 cpp_tdef_one(d(Ns, L, Ps0, R0, Body, Dep0, Kd), K) :- cpp_tdef_params(Ps0, Dep0, Ps1, Dep1), ( ( cpp_tdef_dep(R0, Dep1) ; ck_sub_term(auto, R0) ) -> R = base([], [void]), W = void ; R = R0, W = own ),
-    cpp_tdef_s(Body, k(W), Dep1, B1, _, Xs, []), atom_concat('tdef.', K, N), append(Ps1, [param(base([], [bool]), '__tdef_b'), param(base([], [int]), '__tdef_i')], Ps),
+    cpp_tdef_s(Body, k(W), Dep1, B1, _, Xs0, []), cpp_tdef_selfs(Xs0, Dep0, Ps0, Body, Xs), atom_concat('tdef.', K, N), append(Ps1, [param(base([], [bool]), '__tdef_b'), param(base([], [int]), '__tdef_i')], Ps),
     ( Kd = in(C) -> Nm = scoped([C], N) ; Nm = N ), cpp_tdef_in_ns(Ns, function(L, none, R, Nm, Ps, false, B1), I), nb_setval('$cpp_line', L), nb_setval('$cpp_tdef_now', N), cpp_isolated(cpp_items([I], Js)), cpp_tdef_out(Js, N, F), !, nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [t(Kd, F, Xs)|Fs]).
+%% ... a member that the text assigns to itself (ir_self_field/2), a name of the class that no parameter and no local hides
+cpp_tdef_selfs(Xs, Dep, Ps, B, Ys) :- findall(N, ( member(P, Ps), arg(2, P, N) ; ck_sub_term(var(N, _, _), B) ), Ls),
+    findall(Y, ( member(X, Xs), ( Y = X ; X = x(L, _, E), ck_sub_term(assign('=', A, C), E), cpp_tdef_own(A, Dep, Ls, N1), cpp_tdef_own(C, Dep, Ls, N2), N1 == N2, Y = x(L, self, N1) ) ), Ys).
+cpp_tdef_own(arrow(this, N), Dep, _, N) :- memberchk(N, Dep).
+cpp_tdef_own(id(N), Dep, Ls, N) :- memberchk(N, Dep), \+ memberchk(N, Ls).
 cpp_tdef_in_ns([], I, I).
 cpp_tdef_in_ns([N|Ns], I0, namespace(0, N, [I])) :- cpp_tdef_in_ns(Ns, I0, I).
 cpp_tdef_out(Js, N, F) :- member(J, Js), ( J = function(_, _, _, N1, _, _, _), atom(N1), sub_atom(N1, _, _, _, N) -> F = J ; J = namespace(_, _, Ks), is_list(Ks), cpp_tdef_out(Ks, N, F) ).

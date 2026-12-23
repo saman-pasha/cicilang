@@ -551,10 +551,10 @@ cpp_set_value(E, _, E).
 %% the class (`static constexpr bool value = __v;', integral_constant's), which is its own definition, linkonce as the
 %% class's functions are, since every unit that has the class has it
 cpp_static_decls(_, _, [], []).
-cpp_static_decls(L, C, [N-T0|Ss], [D|Ds]) :- cpp_with_gvar(gv(smem(C, N), inline), cpp_static_decl(L, C, N, T0, D)), cpp_static_decls(L, C, Ss, Ds).   % its initializer's closures named under it (0.236): `N1K2siMUllE_E'
+cpp_static_decls(L, C, [N-T0|Ss], Ds) :- nb_setval('$cpp_static_refused', []), cpp_with_gvar(gv(smem(C, N), inline), cpp_static_decl(L, C, N, T0, D)), nb_getval('$cpp_static_refused', Rs), append(Rs, [D|Ds1], Ds), cpp_static_decls(L, C, Ss, Ds1).   % its initializer's closures named under it (0.236): `N1K2siMUllE_E'
 cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_type(T0, T1), cpp_static_auto(C, N, T1, T),
     ( cpp_static_inst_note(C, N, Name, T0, IL) -> L = IL, Inst = yes ; L = L0, Inst = no ),
-    ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), ( Inst == yes -> cpp_static_inst_warn(Name, ML, T0, E) ; cpp_static_conv_warn(ML, T0, E) ) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
+    ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), cpp_static_narrow(ML, C, T, E), ( Inst == yes -> cpp_static_inst_warn(Name, ML, T0, E) ; cpp_static_conv_warn(ML, T0, E) ) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
     (   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   cpp_static_scalar_const(C, N, T, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
@@ -577,6 +577,16 @@ cpp_static_inst_warn(Name, ML, T0, E) :- ( nb_current('$cpp_tdef_now', P0) -> tr
 %% ran before it read 0, and the definition was not the one that clang++'s units hold; a floating constant is converted, a const one's too
 cpp_static_scalar_const(C, N, T, int(V)) :- cpp_sinit(C, N, E0), ( E0 = init([item([], E)]) -> true ; E0 \= init(_), E = E0 ), catch(( ccl_resolve_type(T, RT), RT = base(_, Ss), \+ ( member(S, Ss), compound(S) ), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail),
     ( \+ cpp_shadowing_static(C, E), catch(cpp_const_value(cast(T, E), V), _, fail) -> true ; catch(cpp_fold_static(C, N, E, V1), _, fail), ( V1 = bool(B) -> V = B ; cpp_const_value(cast(T, V1), V) ) ), integer(V), !.
+%% ... AND ITS BRACED INITIALIZER NARROWS NOTHING ([dcl.init.list]/7; 1.6.196): `static inline signed char a[2] = {300, 1};', `static
+%% inline int i{2.5};' and `int S::k[2] = {1, 3.5};' were taken, where a global's list is refused (cpp_init_convs/3)
+cpp_static_narrow(L, C, T, E) :- catch(cpp_static_narrows(L, C, T, E), X, ( cpp_rc_on -> cpp_at_line(L, cpp_rc_err(X, [], K)), nb_setval('$cpp_static_refused', ['$refused'(L, K)]) ; throw(X) )).   % the build goes on from it, the class whole
+cpp_static_narrows(L, C, T, E) :- nb_getval('$cpp_in_lib', no), E = init(_), !, cpp_at_line(L, cpp_in_class_if(C, cpp_narrow_list(T, E))).
+cpp_static_narrows(_, _, _, _).
+cpp_narrow_list(T, init([item([], V)])) :- V \= init(_), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_narrow_list(T, V).
+cpp_narrow_list(T, init(Is)) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, forall(member(item(_, V), Is), cpp_item_at(V, cpp_narrow_list(ET, V))).
+cpp_narrow_list(T, init(Is)) :- catch(ccl_resolve_type(T, RT), _, fail), RT = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ),
+    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), cpp_agg_all_braced(MTs, Is), !, forall(( nth0(K, Is, item(_, V)), nth0(K, MTs, MT) ), cpp_item_at(V, cpp_narrow_list(MT, V))).
+cpp_narrow_list(T, V0) :- ( V0 \= init(_), \+ catch(ccl_const_eval(V0, _), _, fail), catch(( ccl_type_of(V0, ET), ET \== unknown, cpp_const_value(V0, I) ), _, fail), integer(I) -> V = cast(ET, int(I)) ; V = V0 ), cpp_narrow_item(T, V).   % a constexpr call's value
 cpp_static_inst_note(C, N, Name, T0, L) :- nb_getval('$cpp_in_lib', no), cpp_is_lazy(C), atom(Name), catch('$cpp_dmi_line'(C, N, L), _, fail), integer(L), L > 0,
     ( T0 = base(Q, _), memberchk(const, Q) -> ( catch('$cpp_sdef_out'(C, N), _, fail) -> K = now ; K = never ) ; K = late ), assertz('$cpp_static_inst'(Name, K)).
 %% ... A STATIC DATA MEMBER'S LITERAL FOR A CLASS'S ENUMERATION (1.6.121; [conv.integral]): `static const Dir cd = 1;' in its class,
@@ -589,7 +599,7 @@ cpp_static_enum_check(_, _, _, _, _, _).
 %% ... A STATIC DATA MEMBER'S CONSTANT THAT ITS TYPE DOES NOT HOLD (1.6.122; clang's -Wconstant-conversion): `static constexpr
 %% unsigned char m = 303;' in its class is `implicit conversion from 'int' to 'const unsigned char' changes value from 303 to 47' at
 %% the member's line, the words the lowering's (ir_const_conv_word/4); the desugaring folds the member to its value, and said none
-cpp_static_conv_warn(L, T0, E) :- nb_getval('$cpp_in_lib', no), E \= init(_), catch(( cpp_type(T0, T), ccl_type_of(E, ET), ir_const_conv_word(E, ET, T, W) ), _, fail), !, cpp_at_line(L, cpp_warn(W)).
+cpp_static_conv_warn(L, T0, E0) :- nb_getval('$cpp_in_lib', no), ( E0 = init([item([], E)]) -> true ; E = E0 ), E \= init(_), catch(( cpp_type(T0, T), ccl_type_of(E, ET), ir_const_conv_word(E, ET, T, W) ), _, fail), !, cpp_at_line(L, cpp_warn(W)).
 cpp_static_conv_warn(_, _, _).
 %% A DEFAULT MEMBER INITIALIZER'S WORDS (1.6.196; clang's ActOnFinishCXXInClassMemberInitializer, then BuildCXXDefaultInitExpr at each use):
 %% `struct A { signed char c = 300; };' says its conversion once where the class is parsed, again in each constructor that the

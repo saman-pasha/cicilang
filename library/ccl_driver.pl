@@ -3438,12 +3438,14 @@ dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
-dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(_, _, LG), W = w(_, P, LW), P == none, integer(LW), catch(ir_warn_at_once(G), _, fail), dr_late_in_body(W, LG), !, dr_merge_by_line(Gs, [W|Ws], Out).   % the desugaring's word that clang says at once, before those of its body's end (1.6.196)
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(_, _, LG), W = w(_, P, LW), P == none, integer(LW), catch(ir_warn_at_once(G), _, fail), dr_late_in_body(W, LG), \+ dr_class_at(LG), !, dr_merge_by_line(Gs, [W|Ws], Out).   % the desugaring's word that clang says at once, before those of its body's end (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(error(X, _), _), P, L), P == none, G = w(GX, _, LG), LG == L, dr_err_first(X, L, GX), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error of the desugaring's before a word that it says later of its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_float(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
+%% ... a line of a class at the top, whose words its members' order gives (dr_co_order/3): the classes' lines are found once a file
+dr_class_at(L) :- nb_current('$dr_tok_file', F-Ts0), ( nb_current('$dr_cls_spans', F-Ss) -> true ; dr_co_coded(Ts0, 1, Ts), dr_co_top(Ts, Cs), findall(A1-B1, ( member(c(A, B, _), Cs), A1 is A >> 24, B1 is B >> 24 ), Ss), nb_setval('$dr_cls_spans', F-Ss) ), member(A2-B2, Ss), A2 =< L, L =< B2, !.
 dr_err_first(X, L, GX) :- nb_current('$cpp_rc_said', Ss), member(s(X0, L0, Ws), Ss), X0 =@= X, ( L0 == L ; dr_line_file(L0, L1), L1 == L ), !, \+ ( member(W, Ws), W == GX ).
 %% A CLASS'S WORDS IN THE ORDER THAT CLANG READS THE CLASS (1.6.196; [class.mem.general]/7, the complete-class contexts; Parser::ParseLexedMethodDeclarations,
 %% ParseLexedMemberInitializers and ParseLexedMethodDefs): the declarations as they stand, and at the outermost class's end the default
@@ -4449,6 +4451,7 @@ dr_token_checked(paren_eq(_, _)).
 dr_token_checked(prec_bit(_, _, _, _)).
 dr_token_checked(prec_shift(_, _, _, _)).
 dr_token_checked(prec_cond(_, _)).
+dr_token_checked(self_field(_, _)).
 dr_token_checked(fmt(_, _, _)).
 dr_token_checked(lnot(_, _, _)).
 dr_token_checked(dangling_else(_)).
@@ -4462,6 +4465,7 @@ dr_token_line(prec_bit(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R,
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_xop_window(F, L, Fs), !, findall(R, dr_prec_match(Fs, L, Op, C, S, R), Rs), nth1(N, Rs, at(LT)), dr_xop_said(LT, L1).
 dr_token_line(prec_shift(Op, C, S, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_prec_match(Ts, L, Op, C, S, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(prec_cond(Op, N), F, L, L1) :- ( dr_xop_window(F, L, Ts) -> true ; dr_tok_file(F, Ts) ), findall(k(E, B, LT), dr_cond_match(Ts, L, Op, k(E, B, LT)), Ks0), msort(Ks0, Ks), nth1(N, Ks, k(_, _, LT1)), ( integer(LT1) -> L1 = LT1 ; dr_xop_said(LT1, L1) ).
+dr_token_line(self_field(M, N), F, L, L1) :- dr_tok_file(F, Ts), findall(LE, dr_self_match(Ts, L, M, LE), Ls), nth1(N, Ls, L1).
 dr_token_line(lnot(Op, _, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_lnot_match(Ts, L, Op, R), Rs), nth1(N, Rs, at(L1)).
 dr_token_line(chain(A, B, N), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_stmt_window(Run, L, Win), dr_xtoks(Win, [], Xs), dr_chain_scan(Xs, none, [none], Cs),   % 1.6.196
     findall(LT, member(c(A, B, LT), Cs), LTs), nth1(N, LTs, LT1), dr_line_file(LT1, L1), ( integer(LT1) -> true ; dr_arg_notes(LT1, plain, Ns), Ns \== [] -> nb_setval('$dr_mnote', Ns), nb_setval('$dr_fmt_macro', yes) ; true ).
@@ -5894,6 +5898,9 @@ dr_prec_match(Ts, L, Op, C, S, R) :- once(( append(_, Run0, Ts), Run0 = [tok(_, 
     (   memberchk(Op, ['&', '|', '^']), dr_side_top(Other, D, tok(p, X, _)), memberchk(X, ['&', '|', '^']) -> R = none
     ;   memberchk(Op, ['<<', '>>']) -> R = at(LC)   % a shift's words at its additive operator, a bitwise one's at itself
     ;   R = at(LO) ).
+%% ... a member's name, an `=' and the name again, `this->' before it or not, which no operator goes on from (1.6.196, ir_self_field/2)
+dr_self_match(Ts, L, M, LE) :- once(( append(_, Run0, Ts), Run0 = [tok(_, _, L1)|_], L1 == L )), dr_line_stmt(Run0, L, Run), append(_, [tok(id, M, _), tok(p, '=', LE)|R0], Run),
+    ( R0 = [tok(kw, this, _), tok(p, '->', _)|R1] -> true ; R1 = R0 ), R1 = [tok(id, M, _)|R2], \+ ( R2 = [tok(p, X, _)|_], \+ memberchk(X, [')', ',']) ).
 %% ... A CONDITIONAL'S CONDITION, the tokens at the `?''s depth before it, whose top operator no parentheses wrap (1.6.196, ir_cond_prec/2).
 %% The conditionals of a statement in the order in which each ends, the last begun first where two end together, as clang says them:
 %% k(Where it ends, how far from there it begins, the line of its `?')
@@ -6171,6 +6178,7 @@ dr_warn_words(fmt(_, _, W), M, Fl) :- !, dr_fmt_words(W, M, Fl).   % a format's 
 dr_warn_words(checked(W), M, Fl) :- !, dr_warn_words(W, M, Fl).
 dr_warn_words(assign_cond(_, _), 'using the result of an assignment as a condition without parentheses', ' [-Wparentheses]') :- !.   % 1.6.107, dr_token_line/4
 dr_warn_words(prec_bit(Op, C, _, _), M, ' [-Wparentheses]') :- !, atomic_list_concat([Op, ' has lower precedence than ', C, '; ', C, ' will be evaluated first'], M).   % 1.6.108, ir_prec_warn/3
+dr_warn_words(self_field(_, _), 'assigning field to itself', ' [-Wself-assign-field]') :- !.   % 1.6.196
 dr_warn_words(prec_cond(Op, _), M, G) :- !, ( memberchk(Op, ['&', '|']) -> G = ' [-Wbitwise-conditional-parentheses]' ; G = ' [-Wparentheses]' ), atomic_list_concat(['operator \'?:\' has lower precedence than \'', Op, '\'; \'', Op, '\' will be evaluated first'], M).
 dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, atomic_list_concat(['operator \'', Op, '\' has lower precedence than \'', C, '\'; \'', C, '\' will be evaluated first'], M).
 dr_warn_words(paren_eq(_, _), 'equality comparison with extraneous parentheses', ' [-Wparentheses-equality]') :- !.   % 1.6.196, ir_cond_word/3
