@@ -1408,6 +1408,20 @@ dr_c23_stop([tok(id, constexpr, L)|_], _, L, ['use of undeclared identifier ''co
 dr_c23_stop([tok(id, typeof, L), tok(p, '(', _)|_], _, L, ['call to undeclared function ''typeof''', Tl]) :- \+ ccl_typeof_word(typeof), !, ccl_implicit_tail(Tl).
 dr_c23_stop([tok(K, auto, L), tok(id, _, _), tok(p, '=', _)|_], _, L, ['type specifier missing, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]']) :- memberchk(K, [id, kw]), !.
 dr_c23_stop([_|Ts], N, L, Ps) :- dr_c23_stop(Ts, N, L, Ps).
+%% A DECLARATION THAT NAMES NO TYPE (1.6.196; C99 removed C89's implicit int; clang's err_missing_type_specifier): `const x9 = 1;',
+%% `static y;', `z = 3;' and `main() { ... }' at file scope, `const b = 2;' in a block, `const m;' among a struct's members and
+%% `int h(const a)' are `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int' at the name's line,
+%% where the read stopped and the word was `syntax error: could not read this item'. A run of storage words and qualifiers with
+%% no type, then a declarator's name that is no typedef's; at the item's start the name alone
+dr_implicit_int([tok(_, _, L0)|_], _, N, _) :- integer(L0), L0 > N, !, fail.
+dr_implicit_int([T|Ts], P, _, L) :- dr_ii_begins(P), dr_ii_specs([T|Ts], 0, K, R), ( K > 0 ; P == start ), dr_ii_name(R, K, L), !.
+dr_implicit_int([T|Ts], _, N, L) :- dr_implicit_int(Ts, T, N, L).
+dr_ii_begins(start) :- !.
+dr_ii_begins(tok(p, P, _)) :- memberchk(P, [';', '{', '}', '(', ',']).
+dr_ii_specs([tok(_, W, _)|Ts], K0, K, R) :- memberchk(W, [const, volatile, static, extern, register, auto, typedef, inline, '_Thread_local']), !, K1 is K0 + 1, dr_ii_specs(Ts, K1, K, R).
+dr_ii_specs(R, K, K, R).
+dr_ii_name([tok(p, '*', _)|Ts], K, L) :- !, K > 0, dr_ii_name(Ts, K, L).
+dr_ii_name([tok(id, X, L), tok(p, P, _)|R], K, L) :- \+ catch(ccl_typedef_of(X, _), _, fail), ( memberchk(P, ['=', ';', ',', '[']) -> true ; P == ')' -> K > 0 ; P == '(', R = [T1|_], ( T1 = tok(p, ')', _) ; T1 = tok(kw, _, _) ; T1 = tok(id, _, _) ) ).
 %% A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2): GNU C's nested function, which clang
 %% refuses, was a syntax error with no word of why; clang's `function definition is not allowed here' at its `{', in C and in
 %% C++. The read's tokens are walked with the braces' kinds: after a `;', a `{' or a `}' in a block -- not in a class's, an
@@ -2082,6 +2096,7 @@ dr_lex_cpp_only(Ts) :- append(_, [T, tok(p, '[', _)|_], [none|Ts]), \+ ( T = tok
 dr_lex_c_word(W) :- memberchk(W, [auto, break, case, char, const, continue, default, do, double, else, enum, extern, float, for, goto, if, inline, int, long, register, restrict, return, short, signed, sizeof, static, struct, switch, typedef, union, unsigned, void, volatile, while, '_Alignas', '_Alignof', '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local', bool, true, false, nullptr, alignas, alignof, constexpr, static_assert, thread_local]).
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_implicit_int(Ts, start, N, L), _, fail), !, dr_error(File, L, ['type specifier missing, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]']).   % A DECLARATION OF NO TYPE (1.6.196, dr_implicit_int/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_enum_more', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
@@ -3805,7 +3820,12 @@ dr_macro_eval(M, X) :- pp_macro(M, obj, Body), pp_expand_all(Body, T2), pp_norma
 %% item's first token, as clang's place is the item's start -- `{ (ONE), 0, 1 }' says none
 dr_macro_other_value(M, V) :- dr_macro_number(M, X), integer(X), dr_value_num(V, V0), integer(V0), X =\= V0.
 dr_macro_other_value(M, V) :- dr_macro_eval(M, big(A)), ( integer(V) -> true ; atom(V), V \== A ).   % a value past 2^59 by its text, `__LONG_MAX__' (1.6.180)
-dr_item_other(X, F, L, N) :- dr_bf_item(X, Nm), ( N = [n(_, _, M)|_] -> true ; N = n(_, _, M) ), dr_tok_file(F, Ts), dr_item_start(Ts, L, Nm, It), \+ It = [tok(id, M, _)|_].
+dr_item_other(X, F, L, N) :- dr_bf_item(X, Nm), ( N = [n(_, _, M)|_] -> true ; N = n(_, _, M) ), dr_tok_file(F, Ts), ( dr_item_nth(Ts, F, L, Nm, X, It) -> true ; dr_item_start(Ts, L, Nm, It) ), \+ It = [tok(id, M, _)|_].
+%% ... where the line has two designators of the member, the word's own (1.6.196): the K-th of those that write the word's value
+dr_item_nth(Ts, F, L, item(N, _), X, It) :- atom(N), dr_valued(X, V), findall(R, ( append(_, [tok(p, '.', _), tok(id, N, L0), tok(p, '=', _)|R], Ts), L0 == L ), Rs), Rs = [_, _|_],
+    include(dr_item_of_value(V), Rs, Is), Is \== [], dr_vl_next(F, L, bfi(N, V), K), ( nth1(K, Is, It) -> true ; last(Is, It) ).
+dr_item_of_value(V, [tok(_, X, _)|_]) :- number(X), !, X =:= V.
+dr_item_of_value(V, [tok(id, M, _)|_]) :- catch(dr_macro_value(M, V), _, fail).
 dr_bf_item(bitfield_one(_, _, _, Nm), Nm) :- Nm = item(_, _).
 dr_bf_item(bitfield_trunc(_, _, _, Nm), Nm) :- Nm = item(_, _).
 dr_bf_item(bfi(X), Nm) :- dr_bf_item(X, Nm).

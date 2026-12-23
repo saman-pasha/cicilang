@@ -130,3 +130,8 @@ memcall|w|memcall1.cpp|
 memcall|w|memcall2.c|
 boolname|w|boolname1.c|
 pporder|w|pporder1.c|
+bforder|w|bforder1.c|
+implint|w|implint1.c|
+implint|w|implint2.c|
+implint|w|implint3.c|
+implint|w|implint4.c|

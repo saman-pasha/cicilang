@@ -7523,8 +7523,33 @@ ir_excess_lit(str(S), str(S)) :- is_list(S), !.
 ir_excess_lit(_, none).
 ir_init_list(Items0, Addr, T) :- ccl_lang(c), !, ( nb_current('$ir_elided', yes), \+ ir_own_list(Items0) -> E = yes ; E = no ),   % a list that elision made, or the program's own (1.6.117)
     ir_io_ranges(local, Items0, ItemsR), ir_io_deep(T, ItemsR, ItemsD), ir_sem_order(T, ItemsD, Items), ( E == no -> ir_char_list_mode(T, Mode) ; Mode = no ),
-    ir_with_flag('$ir_char_list', Mode, ir_with_flag('$ir_elided', E, catch(ir_init_items(Items, Addr, T, 0), ir_excess(What), ir_excess_warn(What)))).   % a positional item after a deep designator in its place (1.6.115)
+    ir_warn_mark(M0), ir_with_flag('$ir_char_list', Mode, ir_with_flag('$ir_elided', E, catch(ir_init_items(Items, Addr, T, 0), ir_excess(What), ir_excess_warn(What)))), ir_bf_written(T, ItemsD, M0).   % a positional item after a deep designator in its place (1.6.115)
 ir_init_list(Items, Addr, T) :- ir_init_items(Items, Addr, T, 0).
+%% THE WORDS OF DESIGNATED BIT-FIELDS IN THE ORDER THAT THE ITEMS ARE WRITTEN (1.6.196; clang's InitListChecker checks a bit-field as
+%% it takes the item): `{ .one2 = 1, .two = 300 }' said the 300's word first, the places' order, which the lowering walks -- a
+%% local's items by their places, a global's bytes --, so that a macro's note among them followed the other's word. The items'
+%% walk gives each bit-field's name and value, a nested list's at its item's place, and the words of the list since it began
+%% change places among themselves by it; the other words stay
+ir_bf_written(T, Items, M0) :- ( ir_io_designated(Items), catch(ir_bf_written_(T, Items, M0), _, fail) -> true ; true ).
+ir_bf_written_(T, Items, M0) :- nb_current('$ir_warnings', Ws), length(Ws, N), K is N - M0, K > 1, length(New, K), append(New, Old, Ws),
+    findall(W, ( member(W, New), ir_bf_item_word(W, _, _) ), Down), Down = [_, _|_], reverse(Down, Up), ir_bf_seq(Items, T, 0, Seq), ir_bf_sorted(Seq, Up, Up1), Up1 \== Up,
+    reverse(Up1, Down1), ir_bf_put(New, Down1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1).
+ir_bf_seq([], _, _, []).
+ir_bf_seq([item(Ds, V)|Is], T, I, Seq) :- once(ccl_resolve_type(T, T1)), ir_bf_target(Ds, T1, I, Nm, MT, I1),
+    ( V = init(Sub), once(ccl_resolve_type(MT, MT1)), ir_io_aggr(MT1) -> ir_bf_seq(Sub, MT1, 0, S1) ; S1 = [Nm-V] ), ir_bf_seq(Is, T, I1, S2), append(S1, S2, Seq).
+ir_bf_target([], base(Q, S), I, Nm, MT, I1) :- ccl_members_of(base(Q, S), Ms), I1 is I + 1, ccl_nth(I1, Ms, member(MT, Nm, _)).
+ir_bf_target([], arr(_, E), I, none, E, I1) :- I1 is I + 1.
+ir_bf_target([field(F)|Ds], T, _, Nm, MT, I1) :- ccl_members_of(T, Ms), ccl_member_pos(Ms, F, 0, I0), I1 is I0 + 1, ccl_nth(I1, Ms, member(MT0, _, _)), ir_bf_deeper(Ds, MT0, F, Nm, MT).
+ir_bf_target([at(X)|Ds], arr(_, E), _, Nm, MT, I1) :- ccl_const_eval(X, I0), I1 is I0 + 1, ir_bf_deeper(Ds, E, none, Nm, MT).
+ir_bf_deeper([], MT, Nm, Nm, MT) :- !.
+ir_bf_deeper(Ds, MT0, _, Nm, MT) :- once(ccl_resolve_type(MT0, T1)), ir_bf_target(Ds, T1, 0, Nm, MT, _).
+%% each word at its item, by the member's name and the value; one that no item gives, last
+ir_bf_sorted([], Ws, Ws).
+ir_bf_sorted([Nm-V|Ns], Ws, Out) :- ( member(W, Ws), ir_bf_item_word(W, Nm, X), ( catch(ccl_const_eval(V, V0), _, fail), integer(V0), integer(X) -> V0 =:= X ; true ) -> ir_bf_without(Ws, W, Ws1), Out = [W|Out1] ; Ws1 = Ws, Out = Out1 ), ir_bf_sorted(Ns, Ws1, Out1).
+ir_bf_without([W0|Ws], W, R) :- ( W0 == W -> R = Ws ; R = [W0|R1], ir_bf_without(Ws, W, R1) ).
+ir_bf_item_word(w(W0, _, _), N, V) :- ( W0 = bfi(W) -> true ; W = W0 ), compound(W), functor(W, F, 4), memberchk(F, [bitfield_trunc, bitfield_one]), arg(4, W, item(N, _)), arg(2, W, V).
+ir_bf_put([], _, []).
+ir_bf_put([W|Ws], Qs, Out) :- ( Qs = [W1|Qs1], ir_bf_item_word(W, _, _) -> Out = [W1|Out1], ir_bf_put(Ws, Qs1, Out1) ; Out = [W|Out1], ir_bf_put(Ws, Qs, Out1) ).
 %% a character array's own list (1.6.116, ir_char_item_ok/2), not one that brace elision makes ('$ir_elided')
 ir_char_list_mode(T, yes) :- catch(ccl_resolve_type(T, arr(_, El)), _, fail), catch(ccl_resolve_type(El, base(_, S)), _, fail), memberchk(char, S), !.
 ir_char_list_mode(_, no).
@@ -10077,7 +10102,7 @@ ir_gconst_agg(T1, Items0, _, LL, C) :- T1 = base(_, [union(_, _)]), !,
     ( append(Pre, [item([], X)|Xs], Items0), Pre = [_|_], ccl_lang(c) -> ir_excess_of(union, [item([], X)|Xs], W), ir_excess_warn(W), Items1 = Pre   % C's warning, the items before the excess one (1.6.104)
     ; append(_, [_, item([], X)|Xs], Items0) -> ir_excess_of(union, [item([], X)|Xs], W), ir_init_refuse(W) ; Items1 = Items0 ),   % one item by its place, the first (0.302, as a local's): the rest were dropped
     ccl_init_norm(T1, Items1, Items), ir_gunion(Items, T1, LL, C).
-ir_gconst_agg(T1, Items0, LL0, LL, C) :- T1 = base(_, [struct(_, _)]), !, ir_reorder_list(T1, Items0), ir_gelide_pre(T1, Items0, ItemsP), ir_gexcess_cut(T1, ItemsP, ItemsC), ccl_init_norm(T1, ItemsC, Items), ir_gstruct_t(Items, T1, LL0, LL, C).
+ir_gconst_agg(T1, Items0, LL0, LL, C) :- T1 = base(_, [struct(_, _)]), !, ir_reorder_list(T1, Items0), ir_gelide_pre(T1, Items0, ItemsP), ir_gexcess_cut(T1, ItemsP, ItemsC), ccl_init_norm(T1, ItemsC, Items), ir_warn_mark(M0), ir_gstruct_t(Items, T1, LL0, LL, C), ir_bf_written(T1, ItemsC, M0).
 ir_gconst_agg(arr(NE, E), Items0, LL0, LL, C) :- ir_arr_count(NE, K),
     forall(member(item([at(X)|_], _), Items0), ir_at_index(arr(NE, E), X, _)),   % each designator within the bounds (0.302): the list made positional ran past them
     ir_gelide_pre(arr(NE, E), Items0, ItemsP), ir_gexcess_cut(arr(NE, E), ItemsP, ItemsC), ccl_init_norm(arr(NE, E), ItemsC, Items), ir_type(E, EL),

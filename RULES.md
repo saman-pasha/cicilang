@@ -5422,6 +5422,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   identifier 'constexpr'`, `typeof(x) y` under `-std=c17` `call to undeclared function 'typeof'` with clang's flag, and
   `auto x = 3;` `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int
   [-Wimplicit-int]`; each was a syntax error with no word of why, or a u8 character read.
+- A DECLARATION THAT NAMES NO TYPE (1.6.196; C99 removed C89's implicit int; `dr_implicit_int/4`): `const x9 = 1;`, `static y;`, `z = 3;`
+  and `main() { ... }` at file scope, `const b = 2;` in a block, `const m;` among a struct's members and `int h(const a)` are `type
+  specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]` at the name's line,
+  where the read stopped with `syntax error: could not read this item`: a run of storage words and qualifiers with no type
+  before a declarator's name that is no typedef's, at an item's start the name alone. The build stops at the first; clang
+  takes `int` and goes on. A parameter's name alone after a typed one, `int g(int a, b)`, is not told. C's.
+  `test/c/group196/B/implint1.c` to `implint4.c`. (1.6.196)
 - A DATA MEMBER DECLARED TWICE IS REFUSED (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5; reader 241;
   `ccl_member_dups/4` in `ccl_members_//3`): `struct S { int a; double b, a; };`, a union's, a bit-field's and a block's
   struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the line of the second's name
@@ -23417,6 +23424,12 @@ in the first topic (The ccllib gate).
   level, which said them; `-fno-builtin`, `-ffreestanding` and `-fno-builtin-NAME` take the words away. A K&R definition of
   such a name is compared by its parameters' types, promoted, and has no word of a definition without a prototype.
   `test/c/group196/B/libdecl1.c` to `libdecl4.c`. (1.6.196)
+- THE WORDS OF DESIGNATED BIT-FIELDS COME IN THE ORDER THAT THE ITEMS ARE WRITTEN (1.6.196; clang's InitListChecker checks a
+  bit-field as it takes the item; `ir_bf_written/3`, `ir_bf_seq/4`): `{ .one2 = 1, .two = 300 }` said the 300's word first, since a
+  local's items are lowered by their places and a global's by its bytes, and a macro's note among them followed the other's
+  word. The items' walk gives the names and the values in their order, a nested list's at its item, and the words of the list
+  change places among themselves; where the line has two designators of one member the note is by the word's own
+  (`dr_item_nth/6`). `test/c/group196/B/bforder1.c`. (1.6.196)
 - WHERE A STATEMENT'S WORD IS SAID AMONG THE PREPROCESSOR'S (1.6.196; clang's CheckCompletedExpr and its parser's one token ahead;
   `dr_full_expr_key/4`, `dr_typedef_end_key/4`): a conversion's word is said where its full expression ends -- the `;`, an
   init-declarator's `,`, the `)` of a condition --, so the `#warning` among the lines of `n = f(1.5,` ... `2.5);` comes before
@@ -26516,9 +26529,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
   twice or undefines is read as the run's end left it by the note of a conversion's value, and a token that `#` or `##` made has
   not clang's note `<scratch space>:44: note: expanded from here`, whose line counts each token that the run pasted, made a
-  string or gave a builtin macro before it, the library headers' too. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
-  says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
-  a macro's note among them follows the other word (found by this step's probe of a value's note).
+  string or gave a builtin macro before it, the library headers' too.
 - FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the
   file and says the errors after it; a C++ build stops at the error (a C build reads it since 1.6.187). (The `va_list` argument on aarch64 Linux and the note
   of a value thrown away in a library header's macro's argument are done, 1.6.171.)
