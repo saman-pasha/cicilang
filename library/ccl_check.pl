@@ -994,7 +994,7 @@ ck_static_value(u16str(_)) :- !.
 ck_static_value(u32str(_)) :- !.
 ck_static_value(u8str(_)) :- !.   % C23's and C++20's u8 literal (0.196)
 ck_static_value(label_addr(_, _)) :- !.   % GNU's address of a label: code, which lives as long as the program (1.6.79)
-ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.   % a code or a frame address, which nothing frees (1.6.81)
+ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr', '__builtin_thread_pointer']), !.   % a code or a frame address, which nothing frees (1.6.81)
 ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain slot of the program's global object (1.6.31, ck_global_slot/1)
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
@@ -4013,10 +4013,11 @@ ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
 ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ( ck_c_nx(V) -> NX = ' noexcept' ; NX = '' ),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
-ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1) ; B1 = B0 ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
+ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
 %% ... a pointer's qualifiers after its glyph, in clang's order, `int *const volatile restrict' (1.6.24: `volatile' and
 %% `restrict' were left out, `'int' vs 'int'' for clang's `'int' vs 'volatile int''), and a base's, `const volatile int'
-ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws0), ( ck_c_as_text(Q, AT) -> append(Ws0, [AT], Ws) ; Ws = Ws0 ), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+ck_c_as_text(Q, T) :- is_list(Q), member(gattr(as(N)), Q), !, atomic_list_concat(['__attribute__((address_space(', N, ')))'], T).   % clang's address_space (1.6.196, ccl_as_take/2)
 ck_c_bound_text(int(K), K) :- !.
 ck_c_bound_text(_, '').
 %% ... a pointer's declarator and its glyph: `*', and `^' of Apple's block pointer, `void (^)(void)' as clang spells it (1.6.14),

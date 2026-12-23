@@ -10,6 +10,7 @@ int f(void);
 #pragma clang attribute push(__attribute__((annotate("x"))), apply_only_to = variable)
 #pragma clang attribute push(__attribute__((annotate("x"))), apply_to = variable(foo))
 #pragma clang attribute push()
+#pragma clang attribute push(__attribute__((annotate("x"))), apply_to = any(function, variable, function))
 #pragma clang attribute (__attribute__((cold)), apply_to = function)
 #pragma clang attribute push(__attribute__((section("a"))), apply_to = function)
 int v1;

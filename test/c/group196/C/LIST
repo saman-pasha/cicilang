@@ -32,3 +32,10 @@ pragattr|r|pragattr1.c
 pragattr|w|pragattr2.c
 msstruct|r|msstruct1.c
 msstruct|r|bitgap1.c
+addrspace|r|space1.c
+addrspace|r|space1.c|-O2
+addrspace|w|space2.c
+addrspace|w|space3.c
+addrspace|w|space4.c
+want|r|want1.c|-isystem want
+want|k|want2.c|-isystem want

@@ -1003,7 +1003,7 @@ ccl_builtin_count_('__builtin_prefetch', 1, 3, at_least).
 ccl_builtin_count_('__builtin_assume_aligned', 2, 3, exact).
 ccl_builtin_count_(B, 1, 2, exact) :- memberchk(B, ['__builtin_clzg', '__builtin_ctzg', '__builtin_elementwise_clzg', '__builtin_elementwise_ctzg']).
 ccl_builtin_count_('__builtin_fpclassify', 6, 6, exact).
-ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds']).
+ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds', '__builtin_thread_pointer']).
 ccl_builtin_count_(B, N, N, exact) :- ccl_elementwise(B, _, N, _).
 ccl_builtin_count_(B, 4, 4, exact) :- ccl_carry_builtin(B, _, _).
 ccl_builtin_count_(B, 3, 3, exact) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ; memberchk(B, ['__builtin_memcpy_inline', '__builtin_memset_inline', '__builtin_expect_with_probability', '__builtin_char_memchr']) ).
@@ -1173,6 +1173,7 @@ ccl_type_of(call(id('__builtin_allow_runtime_check'), [_]), base([], [bool])) :-
 ccl_type_of(call(id(B), [_]), T) :- memberchk(B-T, ['__builtin_canonicalize'-base([], [double]), '__builtin_canonicalizef'-base([], [float]), '__builtin_canonicalizel'-base([], [long, double])]), !.
 ccl_type_of(call(id(B), [_, _]), base([], [int])) :- ( ccl_fp_compare(B, _) ; B == '__builtin_isfpclass' ), !.
 ccl_type_of(call(id('__builtin_fpclassify'), [_, _, _, _, _, _]), base([], [int])) :- !.
+ccl_type_of(call(id('__builtin_thread_pointer'), _), ptr([], base([], [void]))) :- !.   % (1.6.196)
 ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect
 ccl_type_of(call(id(B), []), T) :- ccl_srcloc_builtin_type(B, T), !.   % clang's source-location builtins (0.201)
@@ -1324,7 +1325,7 @@ ccl_cond_pointers(AT, BT, T) :- \+ ccl_lang(cpp), catch(ccl_resolve_type(AT, ptr
 ccl_void_null(cast(T, E)) :- \+ ccl_lang(cpp), ccl_void_ptr_quals(T, []), ( ccl_void_null(E) -> true ; catch(ccl_const_eval(E, V), _, fail), V == 0 ), !.
 ccl_void_ptr_quals(T, Q) :- catch(ccl_resolve_type(T, ptr(_, P)), _, fail), once(ccl_resolve_type(P, base(Q, [void]))), !.
 ccl_pointee_quals(T, Q) :- ( catch(ccl_resolve_type(T, ptr(_, P)), _, fail), once(ccl_resolve_type(P, base(Q0, _))) -> Q = Q0 ; Q = [] ).
-ccl_cv_union(QA, QB, Q) :- findall(X, ( member(X, [const, volatile]), ( memberchk(X, QA) -> true ; memberchk(X, QB) ) ), Q).
+ccl_cv_union(QA, QB, Q) :- findall(X, ( member(X, [const, volatile]), ( memberchk(X, QA) -> true ; memberchk(X, QB) ) ), Q0), ( ( member(gattr(as(N)), QA) ; member(gattr(as(N)), QB) ) -> append(Q0, [gattr(as(N))], Q) ; Q = Q0 ).   % ... and clang's address space of either (1.6.196)
 %% the vector reductions ccl_type_of/2 types (0.162): each answers its vector's element
 ccl_vec_reduce('__builtin_reduce_add', add).
 ccl_vec_reduce('__builtin_reduce_mul', mul).

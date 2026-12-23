@@ -180,8 +180,9 @@ pp_ftm_free_header(H) :- memberchk(H, ['stddef.h', 'stdarg.h', 'stdbool.h', 'flo
 %% itself defined or undefined ('$pp_ftm_defs', pp_ftm_note/1), since a library header's table defines _LIBCPP_* names
 pp_ftm_state(St) :- pp_ftm_fixed_state(F), pp_ftm_each_state(E), append(F, E, St0), msort(St0, St).
 pp_ftm_fixed_state(St) :- findall(N-D, ( pp_ftm_fixed(N), pp_ftm_own(N, D), \+ pp_ftm_base(N, D) ), St).
-pp_ftm_each_state(St) :- nb_getval('$pp_ftm_defs', Ns0), findall(N, pp_ftm_want(N), Ws), append(Ws, Ns0, Ns1), sort(Ns1, Ns),
-    findall(N-D, ( member(N, Ns), pp_ftm_own(N, D), \+ pp_ftm_base(N, D), \+ ( \+ memberchk(N, Ns0), pp_ftm_lib_table(N) ) ), St).
+pp_ftm_each_state(St) :- pp_ftm_each_state(none, St).
+pp_ftm_each_state(Spec, St) :- nb_getval('$pp_ftm_defs', Ns0), findall(N, pp_ftm_want(N), Ws), append(Ws, Ns0, Ns1), sort(Ns1, Ns),
+    findall(N-D, ( member(N, Ns), pp_ftm_own(N, D), \+ pp_ftm_base(N, D), \+ ( \+ memberchk(N, Ns0), pp_ftm_lib_table(N), \+ pp_ftm_asked(Spec, N) ) ), St).
 %% ... BUT NOT ONE THAT A LIBRARY HEADER'S TABLE DEFINES (1.6.166): the names are the PROGRAM'S asks. Apple's <sys/cdefs.h> has
 %% `#define __STDC_WANT_LIB_EXT1__ 1' where the program asked for no strict mode, so on a Mac every #include after the file's first
 %% system header had a configuration of its own: each such header was read a second time, in the file's parse, under a key that
@@ -190,6 +191,17 @@ pp_ftm_each_state(St) :- nb_getval('$pp_ftm_defs', Ns0), findall(N, pp_ftm_want(
 %% file or of its local header defines or undefines ('$pp_ftm_defs') is the program's still, whatever a table says after it:
 %% the program's own header's lines are the file's run's, in C and in C++, so a table that defines the name alone is a library's
 pp_ftm_lib_table(N) :- nb_getval('$pp_hdrs', Hs), Hs \== [], member(hk(_, P, Kind), Hs), pp_header_macro_in(Kind, P, N, _, _), !.
+%% ... BUT WHERE THE HEADER INCLUDED NOW ASKS IT (1.6.196; C17 7.1.2/4): its own text names the name, defines it not, and includes no
+%% header whose table defines it -- `#if __STDC_WANT_LIB_EXT1__ >= 1' of a header after the one that defines the name was read as
+%% 0, and its typedef was the other branch's, with no word. Apple's own headers include <sys/cdefs.h>, so they keep the one
+%% configuration. The text's answer is kept for the process ('$pp_ftm_asks')
+pp_ftm_asked(Spec, N) :- Spec \== none, pp_current_file(From), catch(ccl_resolve_include(Spec, From, P), _, fail), ( nb_current('$pp_ftm_asks', As) -> true ; As = [] ),
+    (   memberchk(a(P, N, Y), As) -> true ; ( pp_ftm_text_asks(P, N) -> Y = yes ; Y = no ), nb_setval('$pp_ftm_asks', [a(P, N, Y)|As]) ), Y == yes.
+pp_ftm_text_asks(P, N) :- catch(read_file_to_codes(P, Cs), _, fail), atom_codes(T, Cs), sub_atom(T, _, _, _, N), !, pp_source(P, Lines),
+    findall(D-Rest, ( member(line(_, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(D, W) ), Ds),
+    \+ ( member(define-R, Ds), pp_ws(R, R2), pp_word(R2, W2, _), atom_codes(N, W2) ),
+    \+ ( member(include-R, Ds), pp_ws(R, [Q|R2]), ( Q =:= 0'< -> append(H, [0'>|_], R2), K = system ; append(H, [Q|_], R2), K = local ), atom_codes(HA, H), S =.. [K, HA],
+         catch(ccl_resolve_include(S, P, HP), _, fail), nb_getval('$pp_hdrs', Hs), member(hk(_, HP, Kd), Hs), pp_header_macro_in(Kd, HP, N, _, _) ).
 %% the __STDC_WANT_* names glibc's headers ask (bits/libc-header-start.h; LIB_EXT1 in <string.h> and kin), which no
 %% system header defines and a local one may: autoconf's config.h defines them
 pp_ftm_want(N) :- member(N, ['__STDC_WANT_LIB_EXT1__', '__STDC_WANT_LIB_EXT2__', '__STDC_WANT_IEC_60559_EXT__', '__STDC_WANT_IEC_60559_BFP_EXT__',
@@ -214,7 +226,7 @@ pp_ftm_at_include(Spec) :- ( nb_current('$pp_prologue', yes), pp_spec_clib(Spec)
 pp_inc_config(_, Cfg) :- nb_current('$pp_prologue', yes), !, ( nb_current('$pp_ftm', Cfg) -> true ; Cfg = [] ).
 pp_inc_config(Spec, Cfg) :-
     ( nb_current('$pp_ftm', C0) -> true ; C0 = [] ), findall(N-D, ( member(N-D, C0), pp_ftm_fixed(N) ), F),
-    pp_ftm_each_state(E0), pp_cfg_lib_pinned(Spec, E0, E1),
+    pp_ftm_each_state(Spec, E0), pp_cfg_lib_pinned(Spec, E0, E1),
     ( Spec = local(_), pp_ftm_own('NDEBUG', ND), \+ pp_ftm_base('NDEBUG', ND) -> E = ['NDEBUG'-ND|E1] ; E = E1 ),
     append(F, E, C1), msort(C1, Cfg).
 %% the names libc++'s __config reads, as they stood at the file's first C++ system #include: noted there, taken after
