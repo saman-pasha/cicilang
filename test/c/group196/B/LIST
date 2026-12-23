@@ -114,3 +114,14 @@ instnote|w|instnote2.cpp|
 staticarg|w|staticarg1.c|
 limline|w|limline1.c|
 strncat|w|strncat1.cpp|
+libdecl|w|libdecl1.c|
+libdecl|w|libdecl2.c|
+libdecl|w|libdecl3.c|
+libdecl|w|libdecl4.c|
+libdecl|w|libdecl1.c|--target=arm64-apple-macosx15
+libdecl|w|libdecl2.c|-std=c17
+libdecl|w|libdecl2.c|-fno-builtin
+libobj|w|libobj1.c|
+libobj|w|libobj2.c|
+libobj|w|libobj3.c|
+knr|r|knr1.c|

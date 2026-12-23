@@ -2870,11 +2870,18 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
 %% list, then a declaration per parameter, a name left undeclared an int; read as the prototype it amounts to (0.108),
 %% and marked as no prototype (0.302, ccl_empty_params/1): a call of another count is undefined (C17 6.5.2.2/6), not
 %% a constraint's breach, and clang's words for it are its own (ir_arg_count/4)
+%% ... EACH PARAMETER OF A NARROW TYPE ARRIVES PROMOTED (1.6.196; C17 6.5.2.2/6, 6.9.1/10; clang's emitArgumentDemotion): `int r(x)
+%% char x; { return x; }' called r(300) is 44 -- it was 300, the callee trusting that the caller had extended a char --, and `float
+%% x' is a float in the body, where it was a double: `sizeof x' was 8 and `x * x' a double's product. The parameter takes the
+%% promoted type under a name of the reader's own, and the body begins with the declared object. A PROTOTYPE BEFORE IT OF THE
+%% DECLARED TYPES IS GNU C'S FORM (clang's MergeFunctionDecl): `float q(float); float q(x) float x; { ... }' is one function of the
+%% prototype's type, and it was refused, `conflicting types for 'q''; clang's -Wknr-promoted-parameter is said at each such
+%% parameter (ir_knr_promoted/4)
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(false, [noproto]), Body)) -->
     { \+ ccl_lang(cpp) }, ccl_pointers(Ptrs), ccl_id(Name), ccl_p('('), ccl_knr_ids(Ids), ccl_p(')'), ccl_knr_decls(Env, Ds), ccl_peek(p, '{'), !,
-    { ccl_knr_check(L, Ids, Ds), ccl_apply_pointers(Ptrs, Base, Ret), ccl_knr_params(Ids, Ds, Params), Type = fn(Ret, Params, q(false, [noproto])) },
+    { ccl_knr_check(L, Ids, Ds), ccl_apply_pointers(Ptrs, Base, Ret), ccl_knr_proto(Name, Ids, Protos), ccl_knr_params(Ids, Ds, Protos, L, Params, Shown, Pre), Type = fn(Ret, Params, q(false, [noproto])) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },
-    ccl_push_scope, { ccl_declare_params(Params) }, ccl_compound(Env, Body), ccl_pop_scope, !.
+    ccl_push_scope, { ccl_declare_params(Shown) }, ccl_compound(Env, Body0), ccl_pop_scope, !, { ( Pre \== [], Body0 = block(Is0) -> append(Pre, Is0, Is), Body = block(Is) ; Body = Body0 ) }.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
     ccl_attrs, ccl_p(';'), !, { ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ccl_comma_notes(L, I0)), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
@@ -2994,11 +3001,20 @@ ccl_knr_check(L, Ids, Ds) :- ccl_c_at_least(99), member(N, Ids), \+ memberchk(va
 ccl_knr_check(_, _, _).
 ccl_knr_decls(Env, Ds) --> ccl_decl_specs(Env, param, _, B), ccl_init_declarators(Env, B, D1), ccl_p(';'), !, ccl_knr_decls(Env, D2), { append(D1, D2, Ds) }.
 ccl_knr_decls(_, []) --> [].
-ccl_knr_params([], _, []).
-ccl_knr_params([N|Ns], Ds, [param(T, N)|Ps]) :- ( memberchk(var(N, T0, _), Ds) -> ccl_knr_adjust(T0, T) ; T = base([], [int]) ), ccl_knr_params(Ns, Ds, Ps).
+%% the types of the prototype before the definition, one for each name, none where there is none
+ccl_knr_proto(Name, Ids, Ts) :- atom(Name), catch(ccl_gdeclared(Name, T0), _, fail), catch(ccl_resolve_type(T0, fn(_, Ps, V)), _, fail), V \== q(false, [noproto]), is_list(Ps), length(Ids, N), length(Ps, N), !,
+    findall(T, ( member(P, Ps), arg(1, P, T) ), Ts).
+ccl_knr_proto(_, Ids, Ts) :- findall(none, member(_, Ids), Ts).
+ccl_knr_params([], _, _, _, [], [], []).
+ccl_knr_params([N|Ns], Ds, [P0|Ps0], L, [P|Ps], [param(T, N)|Ss], Pre) :- ( memberchk(var(N, T0, _), Ds) -> ccl_knr_adjust(T0, T) ; T = base([], [int]) ),
+    (   ccl_knr_promoted(T, PT), \+ ( P0 \== none, ccl_redef_obj_compat(P0, T) )
+    ->  atom_concat('$knr.', N, HN), P = param(PT, HN), Pre = [declaration(L, none, T, [var(N, T, cast(T, id(HN)))])|Pre1]
+    ;   P = param(T, N), Pre = Pre1 ),
+    ccl_knr_params(Ns, Ds, Ps0, L, Ps, Ss, Pre1).
 ccl_knr_adjust(arr(_, E), ptr([], E)) :- !.     % an array parameter is the pointer it decays to, as in a prototype
-ccl_knr_adjust(base(Q, [float]), base(Q, [double])) :- !.   % no prototype: the caller promotes a float to double (6.5.2.2/6), so the parameter arrives as one
 ccl_knr_adjust(T, T).
+%% the type that the default argument promotions give a narrow one (C17 6.3.1.1/2, 6.5.2.2/6)
+ccl_knr_promoted(T, PT) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), is_list(S), ( memberchk(float, S), \+ memberchk('_Complex', S) -> PT = base([], [double]) ; ( memberchk(char, S) ; memberchk(short, S) ; memberchk('_Bool', S) ; memberchk(bool, S) ) -> PT = base([], [int]) ).
 ccl_declared_names([], []).
 ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 

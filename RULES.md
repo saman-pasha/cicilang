@@ -4678,7 +4678,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `__typeof__(b)` took the first b's type through the lowering's cache (the lowering's topic). Reader `k87` holds a
   file-scope `typedef typeof(K) kint` as `typeof` of K's `const int`. `test/c/run/scopedtypes.c`. Reader 203. (1.6.2)
 - A K&R definition (C 6.9.1/13) is read as its prototype (`ccl_knr_ids`, `ccl_knr_decls`, `ccl_knr_params`,
-  `ccl_knr_adjust`): an undeclared parameter is `int`, an array a pointer, a `float` a `double`, and its type is marked
+  `ccl_knr_adjust/2`): an undeclared parameter is `int`, an array a pointer, a narrow type's the promoted one (1.6.196, below), and its type is marked
   as no prototype (0.302, below): a call of another count is undefined behaviour (C17 6.5.2.2/6), not a constraint's
   breach, and is refused in clang's words for it, `too few arguments in call to 'add'`. `test/c/run/cforms.c`. AT C23,
   WHICH REMOVED IT, a K&R definition is clang's `unknown type name 'a'` at its line, its list's first name (A TYPE NAME
@@ -4686,6 +4686,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a name of the list that no declaration follows is clang's `parameter 'a' was not declared, defaults to 'int'; ISO C99
   and later do not support implicit int` (1.6.25; C23 6.9.1, C99 6.7.2/2; `ccl_knr_check/3`), where both were read, the
   name an `int`. The driver gate's eight bodies. (0.108, 0.302, 1.6.25)
+- ... EACH OF ITS PARAMETERS OF A NARROW TYPE ARRIVES PROMOTED (1.6.196; C17 6.5.2.2/6, 6.9.1/10; clang's emitArgumentDemotion;
+  `ccl_knr_params/7`, `ccl_knr_promoted/2`, `ccl_knr_proto/3`): the parameter has the promoted type under a name of the
+  reader's own, `$knr.x`, and the body begins with the declared object made of it. `int r(x) char x; { return x; }` called
+  r(300) is 44, where it was 300 -- the callee trusted that the caller had extended a char --, and a `float x` is a float
+  in the body, where it was a double: `sizeof x` was 8 and `x * x` a double's product. WHERE A PROTOTYPE OF THE DECLARED
+  TYPES STANDS BEFORE IT, GNU C'S FORM (clang's MergeFunctionDecl), `float q(float); float q(x) float x; { ... }`, the
+  definition has the prototype's type; it was refused, `conflicting types for 'q'`, a program that clang builds. Clang's
+  -Wknr-promoted-parameter is said at each such parameter's own declaration, `promoted type 'double' of K&R function
+  parameter is not compatible with the parameter type 'float' declared in a previous prototype`, with its note at the
+  prototype's parameter (`ir_knr_promoted/4`, `dr_knr_place/5`, `dr_knr_proto/5`). `test/c/group196/B/knr1.c`. (1.6.196)
 - **AN EMPTY LIST IS NO PROTOTYPE IN C BEFORE C23** (0.302; C17 6.7.6.3/14, 6.9.1/7; `ccl_empty_params/1`): `int f();`
   says nothing of f's parameters, so a call of it, or through a pointer of its type, may take any arguments, where `int
   f(void);` declares none and a call of one argument is refused (the lowering's topic of a call's count). The two were
@@ -23392,8 +23402,23 @@ in the first topic (The ccllib gate).
   builtin with type 'void *(__size_t)' (aka 'void *(unsigned long)')' (ir_lib_redecl/4): the builtin's type spelled as clang
   23 spells it -- size_t as `__size_t', the scanf and sprintf families' pointers `restrict', abort's `__attribute__((noreturn))'
   (ir_lib_type_words/3) --; a declaration with no prototype fits where the builtin has no ellipsis and no parameter that the
-  default promotions change (ir_lib_fits/2). A builtin over a va_list, whose type is the target's, and the _chk forms say none.
-  C's. (1.6.159)
+  default promotions change (ir_lib_fits/2). The _chk forms say none. C's. (1.6.159, 1.6.196)
+- ... EVERY LIBRARY BUILTIN THAT CLANG HAS (1.6.196; clang's LazilyCreateBuiltin, asked of the C library's 2920 names;
+  `ir_lib_known/1`, `ir_lib_more/4`, `ir_lib_decl_word/4`, `ir_lib_block_decl/2`): 46 more -- `abs`, `exit`, `strtol`, `isalpha`, `nan` and kin --;
+  `vprintf`, `vsprintf`, `vsnprintf`, `vscanf` and `vsscanf`, whose list is `struct __va_list_tag *` on x86-64 and
+  `__builtin_va_list` elsewhere; and the seven over a FILE, `fopen`, `fread`, `fwrite`, `fprintf`, `fscanf`, `vfprintf` and
+  `vfscanf`: where nothing declares FILE, `declaration of built-in function 'fprintf' requires inclusion of the header
+  <stdio.h>` whatever their type, and where one does the type's words over `FILE *restrict`. A BLOCK'S DECLARATION HAS THEM
+  TOO, at its line, each block's, with the note at the unit's first declaration of the name, where clang makes the builtin. A
+  `static` function has none, which said them; the GNU library's twenty (`index`, `bzero`, `strdup` ...) have none at an ISO
+  level, which said them; `-fno-builtin`, `-ffreestanding` and `-fno-builtin-NAME` take the words away. A K&R definition of
+  such a name is compared by its parameters' types, promoted, and has no word of a definition without a prototype.
+  `test/c/group196/B/libdecl1.c` to `libdecl4.c`. (1.6.196)
+- AN OBJECT WITH LINKAGE OF A LIBRARY BUILTIN'S NAME IS REFUSED (1.6.196; clang's `redefinition of 'free' as different kind of
+  symbol`, with its two notes; `ir_lib_objects/3`): `int free;`, `int index;`, `extern int realloc;` at file scope or in a block
+  of C that declares no such function. It was built, and the C library's own calls of the name met the object. A `static`
+  object, a local, a member, an enumerator and a typedef are the program's own, and one over a FILE that nothing declares,
+  `int fread;`, has the header's word alone. `test/c/group196/B/libobj1.c` to `libobj3.c`. (1.6.196)
 - A FUNCTION'S ATTRIBUTE ON AN OBJECT (1.6.159; clang's -Wignored-attributes): GNU's `pure' and `const' on a file's object,
   `__attribute__((pure)) int y;', are `'pure' attribute only applies to functions', at the declaration's line; the reader
   keeps each on the object's type. The driver's walk of the subjects says them in C and in C++ since 1.6.179
@@ -26038,7 +26063,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
   assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
   `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
-  Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
+  Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wknr-promoted-parameter` of a definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
