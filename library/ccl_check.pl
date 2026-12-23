@@ -1689,7 +1689,15 @@ ck_consume_loose(St0, P, St) :- ck_set(St0, P, none, St1), ck_dangle(St1, P, St)
 %% parameter leaves it `none', and realloc's old block is `realloced' (1.6.34, below). It was `none', a pointer that holds nothing
 %% that the check follows: `char *p = malloc(8); free(p); free(p);', a write through p after its free and its read were
 %% built
-ck_free_loose(St0, P, St) :- ck_set(St0, P, freed, St1), ck_dangle(St1, P, St).
+ck_free_loose(St0, P, St) :- ck_outs_kept(St0, P, St0a), ck_set(St0a, P, freed, St1), ck_dangle(St1, P, St).
+%% ... WHAT WAS READ OUT OF THE BLOCK DOES NOT END WITH IT (1.6.201; C17 7.22.3.3/2: free ends its own block): `struct n *q = p->next; free(p); p = q;', the walk of a list that
+%% another unit made, was `a borrow used after p ended'. A local whose every write is a pointer read out of p's block, or a copy of such a one, is
+%% nobody's after p's free, where the function stores no pointer in the block itself, which may be a circle; what a function of the program
+%% frees through its parameter may hold it still, and ends it as before
+ck_outs_kept(St0, P, St) :- St0 = st(Frs), nb_getval('$ck_body0', B), findall(N, ( member(fr(Os, _), Frs), member(N-borrow(P), Os), atom(N), N \== P, ck_out_local(N, P, B, 3) ), Ns), Ns \== [], \+ ck_block_stored(B, [P|Ns]), !, ck_set_all(St0, Ns, none, St).
+ck_outs_kept(St, _, St).
+ck_out_local(N, P, B, K) :- K > 0, findall(W, ( ck_ptr_write(B, N, W), \+ ck_null(W) ), Ws), Ws \== [], K1 is K - 1, \+ ( member(W, Ws), \+ ( W \== '$other', ( ck_loaded_out(W, P) -> true ; ck_strip_casts(W, id(M)), atom(M), M \== N, M \== P, ck_out_local(M, P, B, K1) ) ) ).
+ck_block_stored(B, Ns) :- ck_sub_term(X, B), nonvar(X), X = assign(_, L, _), nonvar(L), \+ L = id(_), ck_path_root(L, R), memberchk(R, Ns), catch(ccl_type_of(L, T), _, fail), T \== unknown, ck_carries_type(T), !.
 %% ... AND REALLOC'S OLD BLOCK IS `realloced' (1.6.34; C17 7.22.3.5/3-4): freed where the result is not null, live where it
 %% is null. The result's variable is noted beside it (ck_note_realloc/2), and the result's null test refines it
 %% (ck_realloc_refine/4): live and still to be given back where the result is null, freed where it is not; with no test
@@ -3341,6 +3349,9 @@ ck_null_test(E, E, live) :- ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ; E
 ck_null_test(deref(id(P)), deref(id(P)), live) :- atom(P), ck_released(P), !.   % a releaser's `if (*p)' (1.6.126)
 %% THE NULL TEST OF AN ASSIGNMENT TESTS ITS LEFT OPERAND (1.6.34; C17 6.5.16/3: its value is the left operand's after
 %% the assignment): `if ((q = malloc(n)) == NULL) return 1;' was `plain pointer not consumed: 'q'' at the return
+%% a plain local that a copy of a pointer with no memory left `null' is no owner (1.6.201): in a loop's second pass `t = q->next; q = t;' gave q the borrow that
+%% an owner may not take
+ck_plain_null(St, id(N)) :- atom(N), ck_state(St, N, null), ck_local_type(N, T), \+ ck_own_type(T), ck_is_pointer_type(T).
 ck_set_null(assign('=', L, _), St0, St) :- !, ck_set_null(L, St0, St).
 ck_set_null(E, St0, St) :-
     (   ck_path(E, K), ck_state(St0, K, S), memberchk(S, [live, partial]) -> ck_own_under(St0, K, Ks), ck_set_all(St0, [K|Ks], null, St)
@@ -4312,7 +4323,7 @@ ck_expr(assign('=', id(G), R0), St0, St) :- ck_frame_slot(G), ck_state(St0, G, S
 ck_expr(assign(Op, id(N), R), St0, St) :- ck_is_ref(N), !, ck_expr(assign(Op, deref(id(N)), R), St0, St).   % C++: through the reference
 %% THE RIGHT SIDE IS WALKED FIRST, as the lowering evaluates it (C++17 [expr.ass]/1; 0.197), then the place: `p->next =
 %% take(p)' over an own parameter of take frees p before p->next is written, a use after the move
-ck_expr(assign('=', L, R), St0, St) :- ck_owner_path(St0, L, K), !,
+ck_expr(assign('=', L, R), St0, St) :- ck_owner_path(St0, L, K), \+ ck_plain_null(St0, L), !,
     ck_const_owner_slot(L),
     ck_into_own(K, R, assign('=', L, R), St0, St1, _), ck_base_use(L, St1, St).
 ck_expr(assign(Op, '$init'(L), R), St0, St) :- !, b_setval('$ck_init_place', L), ck_expr(assign(Op, L, R), St0, St), b_setval('$ck_init_place', none).   % an initialization that the desugaring writes as a store (1.6.137)
@@ -5098,7 +5109,8 @@ ck_args_([A|As], Callee, I, St0, St) :-
     ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
         ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ), ck_release_fits(Callee, A, Form),
         ck_strip_move(A, A1),
-        (   ck_owner_path(St0, A1, K)
+        (   ck_plain_null(St0, A1) -> ck_expr(A, St0, St1)   % (1.6.201)
+        ;   ck_owner_path(St0, A1, K)
         ->  ( How == move, ck_tied_to(K, _), \+ ck_param_tied(Callee, I) -> ck_fail(tie_escapes, K, Form) ; true ),
             ck_base_use(A1, St0, St1a), ck_consume(K, How, Form, St1a, St1, _)
         ;   ck_strip_casts(A1, id(AN)), atom(AN), ck_state(St0, AN, mixed(_)) -> ck_fail(mixed_freed, AN, Form)   % a borrow may be there (1.6.139)
