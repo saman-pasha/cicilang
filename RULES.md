@@ -13643,6 +13643,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   eightbytes are MEMORY, as clang classifies them (`ir_xfields/9`): a struct with one crosses a call in memory. A
   member's initializer is stored through its slot's type (`ir_init_slot/5`). Lowering 116. `packed.c`, `packattr.c`,
   `packunion.c`, `aligntd.c`. (0.203)
+- ... AND A STRUCT THAT C ALIGNS BELOW ITS MEMBERS, ITS OFFSETS NATURAL ONES (1.6.196; `ir_struct_shape/4`): `struct
+  __attribute__((packed)) { long x; }` and `__attribute__((packed, aligned(2))) { long a; char z; }` were LLVM's own aligned
+  structs, since no member lies where LLVM would not put it, so each member's load claimed an alignment that the place has
+  not, and an array of the second, ten bytes an element, was sixteen apart: `p + 1`, a copy by `sizeof` and code that clang
+  built read other bytes, with no word. Each member is read and written at its place's alignment, and the struct is LLVM's
+  packed one where its size is no multiple of what LLVM aligns. `test/c/group196/P/packlow1.c`. (1.6.196)
 - A GLOBAL ARRAY'S ALIGNMENT IS CLANG'S (1.6.119; `ir_galign/2`): the IR writes it, on x86-64 at least 16 for an array
   of 16 bytes or more (the psABI's rule, clang's `LargeArrayMinWidth`), on aarch64 its element's, and `_Alignas`'s where
   the program writes one; a static local's too. The IR wrote none, and LLVM raises a global past 16 bytes to 16 on every
