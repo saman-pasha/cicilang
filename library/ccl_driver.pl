@@ -2652,6 +2652,8 @@ dr_kind(dropped_memory, 'new memory given no owner (nothing frees it):') :- !.  
 dr_kind(changed_across_setjmp, 'a pointer that changed between a setjmp and a longjmp to it, its state or its value, which the jump does not bring back:') :- !.   % (1.6.17)
 dr_kind(longjmp_over_defer, 'a longjmp over a defer, a destructor or a drop, which it does not run:') :- !.
 dr_kind(longjmp_into_ended, 'a longjmp to a setjmp whose block has ended, with an owner in it:') :- !.
+dr_kind(longjmp_into_returned, 'a longjmp to a buffer that a function set which has returned since (undefined: C17 7.13.2.1/2):') :- !.   % (1.6.196)
+dr_kind(longjmp_unset, 'a longjmp to a buffer that no setjmp on the path has set (undefined: C17 7.13.2.1/2):') :- !.
 dr_kind(longjmp_fn_value, 'a function that may longjmp, taken as a value (only a call of it by name is followed):') :- !.
 dr_kind(K, K).
 %% the user's file's `#warning' lines, printed after its read in clang's shape (they count as no error)

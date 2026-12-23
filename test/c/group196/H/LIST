@@ -1,0 +1,13 @@
+noreturn|r|noreturn1.c|
+fnptr|r|fnptr1.c|
+fnptr|f|fnptr_bad1.c|
+fnptr|f|fnptr_bad2.c|
+fnptr|f|fnptr_bad3.c|
+fnptr|f|fnptr_bad4.c|
+fnptr|f|fnptr_bad5.c|
+fnptr|f|fnptr_bad7.c|
+noreturn|f|noreturn_bad1.c|
+noreturn|f|noreturn_bad2.c|
+noreturn|f|noreturn_bad3.c|
+noreturn|f|noreturn_bad4.c|
+fnptr|r|fnptr2.c|
