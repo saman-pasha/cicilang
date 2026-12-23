@@ -2690,6 +2690,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   n)`, which lost the block, and the next store wrote through a null pointer: signal 11 (cocolog's owner named the
   pattern at 2.11.1). Measured with a shim that refuses the lexer's own large requests (session scratch): a string
   literal of 300,000 characters and 200,000 tokens, each a crash before and the error after. (0.190)
+- A NUMBER WHOSE EXPONENT HAS NO DIGIT ENDS BEFORE THE `e', IN BOTH LEXERS (1.6.196; C17 6.4.8 makes the whole text one
+  preprocessing number that is no constant, which the preprocessor's run refuses in clang's words before a lexer reads
+  it): `1.5e;' is `1', `.', `5', the name `e' and `;', and `.5e;' `.', `5', `e' and `;'. The native lexer read an integer of
+  no digits at the dot of `.5e;' and stood there for good (area J's finding, a build with no end); `ccl_lx_number' gives
+  no token where no digit stands before the dot, and the caller takes the dot as a punctuator. The DCG gave `0x1.8;', a
+  hex float with no exponent, as `0x1' and `.8', where the native lexer ends the text's tokens: `ccl_hex_whole//0'. The
+  reader gate's k190 holds both lexers to each other over fifteen such texts in both modes; without each of the three
+  corrections it fails or does not end. (1.6.196)
 - `ccl_tokens/3` and `ccl_lex_atom/4` (the preprocessor's door) choose the lexer by `'$ccl_lexer'`, which
   `ccl_ensure_globals` sets once from a probe of `ccl_lex_native/6`. `library(ccl_syntax)` loaded alone lexes through
   the DCG. (M1)
@@ -5173,6 +5181,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   list goes on with an int; at C23 the name is `unknown type name 'b'`, the parameter has none and its uses are
   undeclared, and qualifiers alone are `a type specifier is required for all declarations`. It was `could not read
   this item`. (`group196/D` paramint.)
+- THE DECLARATORS THAT C REFUSES (1.6.196; a net of 59 one-line declarations and one of 13 held to clang 23):
+  `restrict` of a type that is no pointer and `_Atomic` of `void`, an array, a function or a qualified type
+  (`ccl_qual_check/3`, `ccl_atomic_spec/3`; C17 6.7.3/2, 6.7.2.4/3); a function that returns a function
+  (`ck_ret_array/2`; 6.7.6.3/1); an array of arrays of no bound, `int a[2][];`, and a parameter's (`ck_void_arr/2`,
+  `ccl_param_rows/3`; 6.7.6.2/1); `static` and a qualifier in a bracket of no parameter (`ccl_arr_words//0`;
+  6.7.6.2/1), C99's in a parameter's in C++; a bound that is no integer, `size of array has non-integer type 'double'`
+  (`ccl_bound_typed/3`); a parameter of type void beside another, named or qualified (`ccl_param_void/5`; 6.7.6.3/4,
+  /10), `int f(...)` before C23; `enum E { }` (`use of empty enum`); a typedef's initializer, in a block and in C++
+  too (`ccl_typedef_inits/2`); and an enumeration that nothing completes, an object's of it and a file's tentative one
+  (`ir_incomplete_type/2`). C++'s `int a[];` with no initializer at file scope (`ccl_unsized_vars/3`), `enum E;`
+  (`ccl_enum_forward/2`) and a flexible array member that another member follows are clang++'s errors too. Each was
+  taken. (`group196/D` declnet, redecl.)
+- AN OPAQUE ENUMERATION OF A FIXED TYPE HAS THAT TYPE (1.6.196; C23 6.7.2.2, `enum E : long;`): its fixed type stands
+  in its tag's table, `[enum_base(long)]`, and its definition, wherever it stands, before it (`ccl_tag_find/2`); it
+  defines nothing, so it may stand again (`ccl_redef_spec/3`). An object of it was an int's, in 1.6.195 too, with no
+  word. (`group196/D` enumopaque.)
+- A RECORD THAT HOLDS ITSELF (1.6.196; C17 6.7.2.1/3): `struct S { struct S x; };` is `field has incomplete type
+  'struct S'` with the note `definition of 'struct S' is not complete until the closing '}'` (`dr_en_inside/5`),
+  another record's the note of its forward declaration, and in the build that goes on the member is an int
+  (`ccl_mf_mended/2`): its size was asked for ever, and the run stopped at the stack's end. (`group196/D` declnet.)
 - A TYPE NAME'S ARRAY OF A NEGATIVE SIZE IS CLANG'S `array size is negative` IN C (1.6.196; C17 6.7.6.2/1;
   `ccl_tn_negative/1` where a type name is read): `sizeof(int[-1])`, the size that a program writes to assert, was a
   value of some size. One that a macro writes lacks the macro's note. (`group196/D` negtype.)
@@ -7118,6 +7146,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a static member's second type `redefinition of 'q' with a different type`, and a member that a class template does
   not declare is refused as a class's is. Each was taken. The types are compared as the program means them, a typedef
   by its target; what a template's parameter makes is asked nothing. (`group196/D` ooltypes.)
+- C++'S NAMES DECLARED TWICE (1.6.196; [basic.scope.scope]/3, [class.mem.general]/5, [over.load], [dcl.typedef]/6,
+  [basic.def.odr]/1, [temp.local]/6; nets of 40 and 40 lines held to clang++ 23): in a file, a namespace and a block,
+  an enumerator again (`redefinition of enumerator 'A'`), a typedef or an alias of another type, a type of a typedef's
+  name, a class template and a function template of one head defined twice, a template's parameter named twice, a
+  namespace of an object's name, a type defined twice in a block and a typedef of a local's name (`ccl_cr_items/3`, a
+  walk of the program's items at the read's end as `ccl_ool_check/2`'s, the table '$ccl_crs' a name's entries); in a
+  class a member function of the same parameters and qualifiers, `class member cannot be redeclared`, one of another
+  result, a static one beside one that is not, a constructor, a destructor and a conversion function again, a member
+  of a function's name and a function of a member's, a nested type, a typedef and an enumerator again
+  (`ccl_cr_member/2` as each member is read, '$ccl_cr_ms' the class's so far). Each was taken, one of the two
+  deciding. The parameters are compared by their types, a top-level qualifier off and an array a pointer; types that
+  the read cannot compare, a typedef's beside its target among them, are two. Two objects, functions and classes of a
+  file are the desugaring's to tell, as before, and an enumerator after an object of its name has its words,
+  `redefinition of 'A'`. (`group196/D` redecl.)
 - A MEMBER, AND A NAMESPACE'S FUNCTION, DECLARED BY A TYPEDEF AND DEFINED BY ITS TYPE IS ONE FUNCTION (1.6.196;
   [dcl.typedef]/1; `cpp_mdef_match/3`'s `types`, `cpp_same_ptypes/3`, `cpp_same_tptypes/5`, `cpp_ptype_canon/3`):
   `struct S { my_int f(my_int); };` with `int S::f(int x) { ... }`, a constructor, an operator, a namespace's function
@@ -10154,8 +10196,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   body walked in the class (`'$cpp_friend_in'`, 0.112). Why: filter_view's iterator `operator==` read `__iterator` in
   the caller's words. A PLAIN HIDDEN FRIEND BESIDE A FREE FUNCTION OF ITS NAME JOINS THE NAME'S SET (1.6.72;
   [class.friend]/7, [over.match]/1; `cpp_note_friend_fns/1`): `friend int fr(H)` and `int fr(double)` were never one
-  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend. `friendsets.cpp`.
-  (0.78, 0.112, 1.6.72)
+  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend. `friendsets.cpp`,
+  `group196/D` ovlrank. (0.78, 0.112, 1.6.72)
 - EVERY HIDDEN FRIEND IS ONE OF ITS NAME'S SET (1.6.196; [class.friend]/7; `cpp_note_friend_fns/1`,
   `cpp_friend_decl/4`): the friends of one name in two classes, `friend void swap(A &, A &)` and `friend void swap(B &,
   B &)`, and in the instances of one class template were emitted by one bare name, LLVM's `invalid redefinition of
@@ -11765,6 +11807,15 @@ is in `test/cpp/run/`.
   the member templates (`cpp_member_template_call`), the arity alone (`cpp_args_no_clash/2`), a variadic member, the
   first base, a later base (`cpp_extra_method/5`). An ellipsis is the worst match ([over.ics.ellipsis]).
   `detectbase.cpp`. Why: with the arity before the templates, `basic_string::compare` called itself. (0.79, 0.88)
+- OF THE PROGRAM'S OWN CLASS'S MEMBERS, THE BEST BY C++'S RULE, TEMPLATES AMONG THEM (1.6.196; [over.match.best]/2,
+  [temp.func.order]): a member that takes the arguments exactly stands before every member that converts one
+  (`cpp_member_exact_ranked/6`) and before every template; a member template that deduces with no conversion stands
+  before the plain members that convert (`cpp_member_template_wins/4`); and of two templates the more specialized is
+  taken (`cpp_most_special_member/3`). `s.m('x')` of `template <class T> int m(T)` beside `int m(int)` called the
+  second, and `s.k(&s)` of `k(T)` beside `k(T *)` the first declared, in 1.6.195 too, with no word. AN ARRAY IS THE
+  POINTER TO ITS FIRST ELEMENT, EXACTLY ([conv.array], [over.ics.scs]; `cpp_arg_exact/2`, `cpp_qualification_conv/3`):
+  `f(buf)` of `f(const char *)` beside `f(char *)` over a `char` array called the first, a free function's too. The
+  library's own classes keep the road above. (`group196/D` ovlrank.)
 - The constructor road, `cpp_ctor/3`: the class's own value takes its copy or move constructor, written or implicit,
   and no other ([over.best.ics]). Else: the constructors that fit (`cpp_pick/3`), the constructor templates (never for
   the own value), the implicit copy or move, the arity alone, the implicit default constructor. Why:
@@ -27687,7 +27738,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's
   operands, of the type specifiers and of a member's words): in C++ a definition out of its class whose type a
   template's parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's
-  error of that function, where clang's error is the name's.
+  error of that function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: a class's member
+  function of a typedef's parameter beside its target's, `void a(I); void a(int);`, a constructor with a result, `void
+  S();`, a member type of its class's name and a member of a template's parameter's name are taken; a nested type and
+  a typedef of its name of another type; `union { int a; };` that redeclares a member has no note; `sizeof(enum E)` of
+  an E that nothing completes and `-Wvisibility` of an enumeration that a parameter declares; a C++ bound that is no
+  integer, `int a[2.5];`; C++'s file object defined twice on one line; and a wide literal's own type beside a narrow
+  one's pointer, `'int[4]'`.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an
