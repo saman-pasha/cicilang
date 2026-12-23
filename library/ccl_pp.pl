@@ -1014,7 +1014,7 @@ pp_strip([X|Xs], [T|Ts]) :- pp_unwrap(X, T, _), pp_strip(Xs, Ts).
 pp_toks(_, [], Ls, Ls, Out, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
-    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> nb_setval('$pp_packs', yes), Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
+    (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> nb_setval('$pp_packs', yes), ( nb_getval('$pp_top', yes) -> pp_pack_note(As, L) ; true ), Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_refuse(L, W)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ) -> pp_poison_use(L)   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
@@ -1101,7 +1101,22 @@ pp_expand(N, L, HS, Xs, Ls, Xs1, Ls1) :- pp_text_builtin(N), pp_paren_next(Xs, L
 pp_expand(N, L, HS, Xs, Ls, Xs1, Ls1) :-
     pp_macro(N, Ps, Body), pp_name_marks(HS, M0, HS1),
     (   Ps == obj -> pp_wrap(Body, M0, [N|HS1], L, W, ME), pp_push(W, ME, Xs, Xs1), Ls1 = Ls
-    ;   pp_paren_next(Xs, Ls, Xs0, Ls0) -> pp_collect_args(Xs0, Ls0, Args0, RSeps, RP, Rest, Ls1), pp_fit_args(Ps, Args0, RSeps, Args), pp_subst(Body, Ps, Args, Subst), pp_rparen_meet(RP, HS1, HS2), pp_wrap(Subst, M0, [N|HS2], L, W, ME), pp_push(W, ME, Rest, Xs1) ).
+    ;   pp_paren_next(Xs, Ls, Xs0, Ls0) -> pp_collect_args(Xs0, Ls0, Args0, RSeps, RP, Rest, Ls1),
+        ( pp_args_fault(Ps, Args0, RP, Ls1, W0), pp_args_refuse(N, L, W0) -> pp_mark(M0, tok(id, N, L), [N|HS1], X0), Xs1 = [X0|Rest] ; pp_fit_args(Ps, Args0, RSeps, Args), pp_subst(Body, Ps, Args, Subst), pp_rparen_meet(RP, HS1, HS2), pp_wrap(Subst, M0, [N|HS2], L, W, ME), pp_push(W, ME, Rest, Xs1) ) ).
+%% A CALL WHOSE ARGUMENTS ARE NOT AS MANY AS THE MACRO'S PARAMETERS (1.6.196; C17 6.10.3/4, a constraint, [cpp.replace.general]/5; clang's
+%% ReadMacroCallArgumentList): `#define A(x) x' and `A(1, 2)' was 1, the second argument dropped with no word, and too few were names that
+%% nothing declares. Clang's `too many arguments provided to function-like macro invocation', `too few arguments ...' and, where the file
+%% ends inside the call, `unterminated function-like macro invocation', with the note `macro 'A' defined here' at its #define; the call's
+%% tokens go, and the name stands there as an identifier. A macro of one parameter takes `A()', and a variadic one a call with nothing for
+%% its variadic parameter. In the program's own text; a library header's call is as it was
+pp_args_fault(Ps, Args, RP, Ls, W) :- length(Ps, NP), ( Args == [[]] -> NA = 0 ; length(Args, NA) ), ( append(_, [va(_)], Ps) -> V = yes ; V = no ),
+    (   RP == none, Ls == [] -> W = 'unterminated function-like macro invocation'
+    ;   RP == none -> fail
+    ;   V == no, NA > NP -> W = 'too many arguments provided to function-like macro invocation'
+    ;   NA < NP, \+ ( NA =:= 0, NP =:= 1 ), \+ ( V == yes, ( NA + 1 =:= NP ; NA =:= 0, NP =:= 2 ) ) -> W = 'too few arguments provided to function-like macro invocation' ).
+pp_args_refuse(N, L, W) :- pp_says(F), ( catch(pp_macro_place(N, NF, NL), _, fail) -> atomic_list_concat(['macro \'', N, '\' defined here'], NT), pp_warn_note(F, L, [W], error, note(NF, NL, NT)) ; pp_warn(F, L, [W], error) ).
+%% the program's own text in a run that says words: the file's, its own headers' in it, and -E's
+pp_says(F) :- ( nb_getval('$pp_top', yes) -> pp_current_file(F) ; nb_current('$pp_spelled_out', yes), pp_current_file(F), catch(ccl_own_header(F), _, fail) ), F \== none, !.
 pp_mark_of(['$sp'|HS], 1, HS) :- !.
 pp_mark_of(HS, 0, HS).
 %% ... and the name's spelling none of the expansion's (0.228): `#define caf\u00e9 1' gives `1', spelled `1'
@@ -1408,7 +1423,7 @@ pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Res
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
-pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
+pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( pp_eval(Ts, L) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L, N), Ls1 = Ls ).
 pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
@@ -2259,6 +2274,7 @@ pp_computed_codes(R1, ECs) :- atom_codes(A, R1), ( ccl_lex_atom_marked(A, 0, Ts,
 %% name beside the including file, an angled one on the inclusion path); a resource nowhere is a diagnostic. A file
 %% is read as codes, a code past 255 spelled back into its UTF-8 bytes, so a text resource embeds as its bytes.
 pp_do_embed(Rest, _, L, Out0, Out) :-
+    pp_embed_ext(L),
     pp_ws(Rest, R1),
     (   pp_inc_name(R1, Spec), pp_inc_rest(R1, R2) -> true
     ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec), pp_inc_rest(ECs, R2) ),
@@ -2273,6 +2289,9 @@ pp_do_embed(Rest, _, L, Out0, Out) :-
         append(P, Ints, T0), append(T0, S, Toks) ),
     pp_reline_all(Toks, L, Toks1), append(Toks1, Out, Out0).
 pp_do_embed(_, _, L, _, _) :- pp_embed_refuse(L, '#embed: expected "file" or <file>').
+%% ... AND CLANG'S EXTENSION WARNING OF THE DIRECTIVE BEFORE C23, AND IN C++ (1.6.196; -Wc23-extensions)
+pp_embed_ext(L) :- ( ccl_lang(cpp) -> K = 'Clang' ; \+ ccl_c_at_least(23), K = 'C23' ), pp_says(F), !, pp_warn(F, L, ['#embed is a ', K, ' extension'], ' [-Wc23-extensions]').
+pp_embed_ext(_).
 pp_embed_refuse(L, M) :- ( nb_current('$pp_own_text', yes) -> pp_current_file(F), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)) ; throw(pp_error(L, M)) ).   % in an own header's text, at its line (1.6.196)
 pp_spec_name(local(N), N).  pp_spec_name(system(N), N).
 pp_inc_rest([34|R], R2) :- pp_after(R, 34, R2).
@@ -2308,7 +2327,7 @@ pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 %% a false group: past its lines to the branch that follows, and that branch's fate
 pp_skip_false(Ls, Ls1, K) :-
     pp_skip_group(Ls, [], Found, Rest), pp_skip_note(Ls, Rest),
-    (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
+    (   Found = elif(Ts, N) -> ( pp_eval(Ts, N) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
     ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open_else   % a group that its #else opens: a later #else or #elif of it is clang's error (1.6.189)
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
 %% the lines of a skipped group, to the #elif, #else or #endif of its own level: D holds the nested conditionals that the
@@ -2349,16 +2368,6 @@ pp_skip_to_endif(Seen, Ls, Ls1, K) :-
 pp_skip_false_at(L, Ls, Ls1) :- pp_skip_false(Ls, Ls1, K), ( K == open -> pp_cond_open(L) ; K == open_else -> pp_cond_open(L), pp_else_taken(L) ; K == eof -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_cond_open(L) :- pp_cond_open(L, -).
 pp_cond_open(L, G) :- ( nb_current('$pp_conds', C) -> true ; C = [] ), nb_setval('$pp_conds', [L|C]), ( nb_current('$pp_cguards', Gs) -> true ; Gs = [] ), nb_setval('$pp_cguards', [G|Gs]).
-%% ... AN ASKED CONDITION'S FAULTS (1.6.89; C17 6.10.1/1, 6.4.4.1): a number that is no constant in an #if's condition or in an
-%% #elif's that a false group before it asks, `#if 0 && 08', is its fault in clang's words at the directive's line, and an
-%% asked #elif of no expression `expected value in expression' (a taken group's later #elif is asked nothing, as clang has it);
-%% each was taken, the number read as it could be and the empty #elif as false
-pp_elif_asked(Ts, N) :- ( Ts == [] -> pp_dir_refuse(N, ['expected value in expression']) ; true ), pp_cond_nums(Ts, N).
-pp_cond_nums(Ts, L) :- ( member(tok(num, Cs, _), Ts), \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_words(W, Xs), pp_dir_refuse(L, Xs) ; true ), pp_cond_fnlike(Ts, L).
-%% A NAME THAT NOTHING DEFINES BEFORE A `(' IN A CONDITION IS CLANG'S ERROR (1.6.166; clang's EvaluateValue,
-%% err_pp_function_like_macro_not_defined): `#if FOO(1)' is `function-like macro 'FOO' is not defined', in an operand that `&&'
-%% or `||' does not evaluate too; it was 0 with no word, and the `#else' was taken. `__has_cpp_attribute(x)' in C is such a name
-pp_cond_fnlike(Ts, L) :- ( append(_, [tok(id, N, _), tok(p, '(', _)|_], Ts), N \== defined, \+ pp_defined(N) -> pp_dir_refuse(L, ['function-like macro ''', N, ''' is not defined']) ; true ).
 %% AN #else OR AN #elif AFTER ITS CONDITIONAL'S #else IS CLANG'S ERROR (1.6.189; C17 6.10.1/1, the grammar of an if-section,
 %% one else-group, after the elif-groups; clang's err_pp_else_after_else and err_pp_elif_after_else): `#else after #else',
 %% `#elif after #else', `#elifdef after #else' at the directive's line -- after a taken group's #else that the skip passes
@@ -2384,11 +2393,148 @@ pp_cond_end :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminat
 pp_macro_name_check(Rest, L) :- pp_ws(Rest, R1), ( R1 == [] -> pp_dir_refuse(L, ['macro name missing']) ; R1 = [C|_], \+ pp_ident_start(C), C \== 0'$ -> pp_dir_refuse(L, ['macro name must be an identifier']) ; true ).
 pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
 
-%% ---- #if: defined, the built-ins, expansion, then the reader's constant expression ----
-pp_eval(Ts) :- once(catch(pp_eval_(Ts), _, fail)).
-pp_eval_(Ts) :-
-    pp_defined_pass(Ts, T1), pp_expand_all(T1, T2), pp_defined_pass(T2, T3), pp_normalize(T3, T4),   % a built-in a macro expanded to is answered too
-    phrase(ccl_cond_expr(E), T4, _), nb_setval('$ccl_cv_pp', yes), ( catch(ccl_const_eval(E, V), Err, ( nb_setval('$ccl_cv_pp', no), throw(Err) )) -> nb_setval('$ccl_cv_pp', no) ; nb_setval('$ccl_cv_pp', no), fail ), V =\= 0.   % C's intmax arithmetic, untyped (0.128: the evaluator types the program's constants)
+%% ---- #if: defined, the built-ins, expansion, then the condition's value ----
+%% A CONDITION'S VALUE (1.6.196; C17 6.10.1/4, [cpp.cond]/12; clang's PPExpressions.cpp, EvaluateValue and EvaluateDirectiveSubExpr): each
+%% operand is an intmax_t or an uintmax_t, a value of 64 bits and its sign, v(X, U, Name) -- X the bits as a signed number, U yes for an
+%% unsigned one, Name the identifier that nothing defines where the value is one. AN OPERAND THAT IS NOT EVALUATED DECIDES NOTHING (6.5.13/4,
+%% 6.5.14/4, 6.5.15/4): Lv is no in the dead operand of `&&', `||' and `?:', where a division by zero is no error: `#if 2 || 1/0' was
+%% false, and its #else was built with no word. AN OVERFLOW WRAPS, with clang's `integer overflow in preprocessor expression': `#if
+%% 9223372036854775807 + 1 < 0' was false. A division by zero that is evaluated, a floating constant, a string, an operator that is none,
+%% a parenthesis that is not closed and tokens past the expression are clang's errors, where the condition was false or its first part's
+%% value; and so are the faults of a number (1.6.85), a name that nothing defines before a `(' (1.6.166) and an empty condition. A negative
+%% operand that an unsigned one makes unsigned, a decimal constant that only an unsigned type holds, a character constant's words and C's
+%% `true' before C23 are clang's warnings. A taken group's later #elif is asked nothing
+pp_eval(Ts, L) :- once(catch(pp_eval_(Ts, L), E, pp_eval_threw(E))).
+pp_eval_threw(E) :- nb_current('$pp_top', yes), ( E = error(refusal(_, _), _) ; E = error(refusal_noted(_, _, _), _) ), !, throw(E).
+pp_eval_(Ts0, L) :-
+    pp_reline_all(Ts0, L, Ts), pp_defined_pass(Ts, T1), pp_expand_all(T1, T2), pp_defined_pass(T2, T3),   % a built-in a macro expanded to is answered too
+    pp_ev_value(T3, L, yes, V0, R0), ( R0 == [] -> V = V0 ; pp_ev_sub(R0, 4, V0, L, yes, V, R), ( R == [] -> true ; pp_ev_fail(L, ['expected end of line in preprocessor expression']) ) ),
+    V = v(X, _, _), X =\= 0.
+pp_ev_fail(L, Ws) :- pp_dir_refuse(L, Ws), fail.
+pp_ev_unmatched(L, Ws, P) :- catch(pp_dir_refuse(L, Ws), error(refusal(W, At), X), ( atomic_list_concat(['to match this \'', P, '\''], N), throw(error(refusal_noted(W, N, At), X)) )), fail.   % with clang's note of what is not matched
+%% a condition's warning, in the file and in the program's own header, the run's and -E's
+pp_ev_warn(yes, L, Ws, Fl) :- pp_says(F), !, pp_warn(F, L, Ws, Fl).
+pp_ev_warn(_, _, _, _).
+pp_ev_value([], L, _, _, _) :- pp_ev_fail(L, ['expected value in expression']).
+pp_ev_value([T0|Ts], L, Lv, V, R) :- pp_ev_tok(T0, K, X), pp_ev_val(K, X, Ts, L, Lv, V, R).
+%% a digraph and C++'s alternative token are their punctuator
+pp_ev_tok(tok(dg, A, _), p, P) :- !, pp_digraph(A, P).
+pp_ev_tok(tok(alt, A, _), p, P) :- !, ccl_alt_token(A, P).
+pp_ev_tok(tok(K, X, _), K, X).
+pp_ev_val(p, ')', _, L, _, _, _) :- !, pp_ev_fail(L, ['expected value in expression']).
+pp_ev_val(p, '(', Ts, L, Lv, V, R) :- !, pp_ev_value(Ts, L, Lv, V0, R0),
+    (   R0 = [C0|R1], pp_ev_tok(C0, p, ')') -> V0 = v(X, U, _), V = v(X, U, none), R = R1
+    ;   pp_ev_sub(R0, 1, V0, L, Lv, v(X, U, _), R2), V = v(X, U, none), ( R2 = [C2|R], pp_ev_tok(C2, p, ')') -> true ; pp_ev_unmatched(L, ['expected \')\' in preprocessor expression'], '(') ) ).
+pp_ev_val(p, '+', Ts, L, Lv, V, R) :- !, pp_ev_value(Ts, L, Lv, v(X, U, _), R), V = v(X, U, none).
+pp_ev_val(p, '-', Ts, L, Lv, V, R) :- !, pp_ev_value(Ts, L, Lv, v(X, U, _), R), pp_i64_op(-, 0, X, Y, Ov), ( Ov == yes, U == no -> pp_ev_warn(Lv, L, ['integer overflow in preprocessor expression'], '') ; true ), V = v(Y, U, none).
+pp_ev_val(p, '~', Ts, L, Lv, V, R) :- !, pp_ev_value(Ts, L, Lv, v(X, U, _), R), Y is -1 - X, V = v(Y, U, none).
+pp_ev_val(p, '!', Ts, L, Lv, V, R) :- !, pp_ev_value(Ts, L, Lv, v(X, _, _), R), ( X =:= 0 -> Y = 1 ; Y = 0 ), V = v(Y, no, none).
+pp_ev_val(int, X, R, _, _, v(X, no, none), R) :- integer(X), !.   % a built-in's answer
+pp_ev_val(num, Cs, Ts, L, Lv, V, R) :- !, pp_ev_num(Cs, Ts, L, Lv, V, R).
+pp_ev_val(lit, A, R, L, _, V, R) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, 0'', _), !, pp_ev_char(A, Pre, L, V).
+pp_ev_val(K, N, Ts, L, Lv, V, R) :- ( K == id ; K == kw ), !,
+    (   N == defined -> ( Ts = [P0|Ts1], pp_ev_tok(P0, p, '(') -> true ; Ts1 = Ts ), ( Ts1 = [tok(K1, _, _)|_], \+ memberchk(K1, [id, kw]) -> pp_ev_fail(L, ['macro name must be an identifier']) ; Ts1 == [] -> pp_ev_fail(L, ['macro name missing']) ; pp_ev_unmatched(L, ['missing \')\' after \'defined\''], '(') )
+    ;   memberchk(N, [true, false]), ( ccl_lang(cpp) -> true ; ccl_c_at_least(23) ) -> ( N == true -> X = 1 ; X = 0 ), V = v(X, no, none), R = Ts
+    ;   ( N == true -> pp_ev_warn(Lv, L, ['\'true\' is not defined, evaluates to 0'], ' [-Wundef-true]') ; true ), V = v(0, no, N), R = Ts ).
+pp_ev_val(_, _, _, L, _, _, _) :- pp_ev_fail(L, ['invalid token at start of a preprocessor expression']).
+%% a number: its fault, a floating or an imaginary constant, a digit separator before C23 -- the constant ends there --, its value modulo
+%% 2^64, unsigned by its suffix or where only an unsigned type holds it
+pp_ev_num(Cs0, Ts, L, Lv, V, R) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), append(Pre, [0''|Post], Cs0), !,
+    findall(q, member(0'', Post), Qs), length(Qs, NQ), ( NQ mod 2 =:= 0, \+ ( member(tok(lit, A, _), Ts), atom_codes(A, As), memberchk(0'', As) ) -> pp_ev_warn(yes, L, ['missing terminating \' character'], ' [-Winvalid-pp-token]') ; true ), pp_ev_num(Pre, [tok(other, 0'', L)|Ts], L, Lv, V, R).
+pp_ev_num(Cs, Ts, L, Lv, v(X, U, none), Ts) :-
+    ( \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_words(W, Xs), pp_ev_fail(L, Xs) ; true ),
+    pp_ev_radix(Cs, Rx, Ds0), pp_ev_digits(Ds0, Rx, Ds, Sf),
+    (   Sf = [S0|_], ( memberchk(S0, [0'., 0'p, 0'P]) ; Rx =< 10, memberchk(S0, [0'e, 0'E]) ; Rx =< 10, Rx =\= 2, memberchk(S0, [0'f, 0'F]) ) -> pp_ev_fail(L, ['floating point literal in preprocessor expression'])
+    ;   member(I, [0'i, 0'I, 0'j, 0'J]), memberchk(I, Sf), \+ pp_ud_suffix(Sf) -> pp_ev_fail(L, ['floating point literal in preprocessor expression'])
+    ;   pp_ud_suffix(Sf) -> pp_ev_fail(L, ['integer literal with user-defined suffix cannot be used in preprocessor constant expression'])
+    ;   true ),
+    foldl(pp_ev_digit(Rx), Ds, 0, X), ( ( memberchk(0'u, Sf) ; memberchk(0'U, Sf) ) -> U0 = yes ; U0 = no ),
+    (   pp_ev_past64(Rx, Ds) -> ( Lv == yes -> pp_ev_fail(L, ['integer literal is too large to be represented in any integer type']) ; U = yes )
+    ;   U0 == no, X < 0 -> U = yes, ( Rx =:= 10 -> pp_ev_warn(Lv, L, ['integer literal is too large to be represented in a signed integer type, interpreting as unsigned'], ' [-Wimplicitly-unsigned-literal]') ; true )
+    ;   U = U0 ).
+pp_ev_radix([0'0, X|Ds], 16, Ds) :- ( X =:= 0'x ; X =:= 0'X ), !.
+pp_ev_radix([0'0, X|Ds], 2, Ds) :- ( X =:= 0'b ; X =:= 0'B ), !.
+pp_ev_radix([0'0|Ds], 8, Ds) :- \+ ( append(Zs, [C|_], Ds), \+ ( member(Z, Zs), \+ ( Z >= 0'0, Z =< 0'9 ) ), memberchk(C, [0'., 0'e, 0'E]) ), !.
+pp_ev_radix(Ds, 10, Ds).
+pp_ev_digits([0''|Cs], Rx, Ds, Sf) :- !, pp_ev_digits(Cs, Rx, Ds, Sf).
+pp_ev_digits([C|Cs], Rx, [D|Ds], Sf) :- ( C >= 0'0, C =< 0'9 -> D is C - 0'0 ; Rx =:= 16, pp_hex_digit(C) -> D is (C \/ 32) - 0'a + 10 ), D < Rx, !, pp_ev_digits(Cs, Rx, Ds, Sf).
+pp_ev_digits(Sf, _, [], Sf).
+pp_ev_digit(Rx, D, X0, X) :- pp_i64_op(*, X0, Rx, X1, _), pp_i64_op(+, X1, D, X, _).
+%% ... more digits than 64 bits hold
+pp_ev_past64(Rx, Ds0) :- pp_ev_no_zeros(Ds0, Ds), length(Ds, N), ( Rx =:= 16 -> N > 16 ; Rx =:= 2 -> N > 64 ; Rx =:= 8 -> ( N > 22 ; N =:= 22, Ds = [D|_], D > 1 ) ; N > 20 ; N =:= 20, Ds @> [1,8,4,4,6,7,4,4,0,7,3,7,0,9,5,5,1,6,1,5] ), !.
+pp_ev_no_zeros([0|Ds0], Ds) :- !, pp_ev_no_zeros(Ds0, Ds).
+pp_ev_no_zeros(Ds, Ds).
+%% a character constant: its words (pp_lit_one/4), its value as the reader's, unsigned for u and U, for C's u8 and C++20's, and for a plain
+%% or a wide one where the target's type is
+pp_ev_char(A, Pre, L, v(X, U, none)) :-
+    ( nb_current('$pp_lits', Ls0) -> true ; Ls0 = [] ), nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, L, 0), _, fail) -> true ; true ), nb_getval('$pp_lits', Ls1), nb_setval('$pp_lits', Ls0), reverse(Ls1, Ls2),
+    forall(member(lit(_, _, W, Fl), Ls2), pp_ev_warn(yes, L, [W], Fl)),
+    pp_norm(tok(lit, A, L), T), phrase(ccl_cond_expr(E), [T], []), ccl_const_eval(E, X),
+    ( ( Pre == [0'u] ; Pre == [0'U] ) -> U = yes ; Pre == [0'u, 0'8] -> ( ccl_lang(cpp), \+ ccl_std_at_least(20), \+ pp_defined('__CHAR_UNSIGNED__') -> U = no ; U = yes )
+    ; Pre == [0'L] -> ( pp_defined('__WCHAR_UNSIGNED__') -> U = yes ; U = no ) ; pp_defined('__CHAR_UNSIGNED__') -> U = yes ; U = no ).
+%% the operators from Min's precedence on, clang's numbers: `,' 3 and `?' 4 the lowest, `:' 2, the end and `)' 0
+pp_ev_sub(Ts, Min, V0, L, Lv, V, R) :- pp_ev_prec(Ts, V0, L, P), pp_ev_loop(P, Ts, Min, V0, L, Lv, V, R).
+pp_ev_prec([], _, _, 0) :- !.
+pp_ev_prec([T|_], V, L, P) :- ( pp_ev_tok(T, p, O), pp_ev_binop(O, P0) -> P = P0 ; pp_ev_tok(T, p, '('), V = v(_, _, N), N \== none -> pp_ev_fail(L, ['function-like macro \'', N, '\' is not defined']) ; pp_ev_fail(L, ['token is not a valid binary operator in a preprocessor subexpression']) ).
+pp_ev_binop(O, P) :- memberchk(O-P, ['%'-14, '/'-14, '*'-14, '+'-13, '-'-13, '<<'-12, '>>'-12, '<='-11, '<'-11, '>='-11, '>'-11, '!='-10, '=='-10, '&'-9, '^'-8, '|'-7, '&&'-6, '||'-5, '?'-4, ','-3, ':'-2, ')'-0]).
+pp_ev_loop(P, Ts, Min, V, _, _, V, Ts) :- P < Min, !.
+pp_ev_loop(P, [T|Ts], Min, A, L, Lv, V, R) :- pp_ev_tok(T, p, O), A = v(AX, _, _),
+    ( ( O == '&&', AX =:= 0 ; O == '||', AX =\= 0 ; O == '?', AX =:= 0 ) -> RLv = no ; RLv = Lv ),
+    ( O == ':' -> pp_ev_fail(L, ['\':\' without preceding \'?\'']) ; true ),
+    pp_ev_value(Ts, L, RLv, B0, R0), ( O == '?' -> Q = 3 ; Q is P + 1 ), pp_ev_sub(R0, Q, B0, L, RLv, B, R1),
+    (   O == '?'
+    ->  ( R1 = [C|R2], pp_ev_tok(C, p, ':') -> true ; pp_ev_unmatched(L, ['expected \':\''], ?) ), ( Lv == yes, AX =:= 0 -> CLv = yes ; CLv = no ),
+        pp_ev_value(R2, L, CLv, D0, R3), pp_ev_sub(R3, 4, D0, L, CLv, D, R4), B = v(BX, BU, _), D = v(DX, DU, _), ( AX =:= 0 -> X = DX ; X = BX ), ( ( BU == yes ; DU == yes ) -> U = yes ; U = no ), N = v(X, U, none)
+    ;   pp_ev_op(O, A, B, L, Lv, N), R4 = R1 ),
+    pp_ev_prec(R4, N, L, P1), pp_ev_loop(P1, R4, Min, N, L, Lv, V, R).
+%% one operator over its operands; the usual arithmetic conversions are none of a shift's, a comma's, `&&' and `||'
+pp_ev_op(',', _, v(X, U, _), _, _, v(X, U, none)) :- !.
+pp_ev_op('&&', v(A, _, _), v(B, _, _), _, _, v(X, no, none)) :- !, ( A =\= 0, B =\= 0 -> X = 1 ; X = 0 ).
+pp_ev_op('||', v(A, _, _), v(B, _, _), _, _, v(X, no, none)) :- !, ( A =:= 0, B =:= 0 -> X = 0 ; X = 1 ).
+pp_ev_op('<<', v(A, U, _), v(B, _, _), L, Lv, v(X, U, none)) :- !,
+    ( ( B < 0 ; B > 63 ) -> X = 0, Ov = yes ; pp_i64_shl(A, B, X), ( pp_i64_shr(U, X, B, A) -> Ov = no ; Ov = yes ) ), pp_ev_overflow(Ov, Lv, L).
+pp_ev_op('>>', v(A, U, _), v(B, _, _), L, Lv, v(X, U, none)) :- !, B1 is B /\ 0xFFFFFFFF, ( B1 > 63 -> pp_i64_shr(U, A, 63, X), Ov = yes ; pp_i64_shr(U, A, B1, X), Ov = no ), pp_ev_overflow(Ov, Lv, L).
+pp_ev_op(O, v(A, UA, _), v(B, UB, _), L, Lv, v(X, U, none)) :- ( ( UA == yes ; UB == yes ) -> U0 = yes ; U0 = no ),
+    ( U0 == yes -> pp_ev_to_unsigned(UA, A, left, L, Lv), pp_ev_to_unsigned(UB, B, right, L, Lv) ; true ),
+    (   memberchk(O, ['<', '>', '<=', '>=', '==', '!=']) -> U = no, pp_ev_cmp(U0, A, B, C), ( pp_ev_rel(O, C) -> X = 1 ; X = 0 )
+    ;   U = U0, ( memberchk(O, ['/', '%']), B =:= 0 -> ( Lv == yes -> ( O == '/' -> W = division ; W = remainder ), pp_ev_fail(L, [W, ' by zero in preprocessor expression']) ; X = 0 )
+                ; pp_ev_arith(O, U, A, B, X, Ov), ( U == no -> pp_ev_overflow(Ov, Lv, L) ; true ) ) ).
+pp_ev_overflow(yes, Lv, L) :- !, pp_ev_warn(Lv, L, ['integer overflow in preprocessor expression'], '').
+pp_ev_overflow(_, _, _).
+pp_ev_to_unsigned(no, X, Side, L, Lv) :- X < 0, !, pp_u64_atom(X, A), pp_ev_warn(Lv, L, [Side, ' side of operator converted from negative value to unsigned: ', X, ' to ', A], '').
+pp_ev_to_unsigned(_, _, _, _, _).
+pp_ev_cmp(yes, A, B, C) :- ( A < 0, B >= 0 ; A >= 0, B < 0 ), !, ( A < 0 -> C = (>) ; C = (<) ).
+pp_ev_cmp(_, A, B, C) :- compare(C, A, B).
+pp_ev_rel('<', <).  pp_ev_rel('>', >).  pp_ev_rel('<=', <).  pp_ev_rel('<=', =).  pp_ev_rel('>=', >).  pp_ev_rel('>=', =).  pp_ev_rel('==', =).  pp_ev_rel('!=', <).  pp_ev_rel('!=', >).
+pp_ev_arith('&', _, A, B, X, no) :- !, X is A /\ B.
+pp_ev_arith('|', _, A, B, X, no) :- !, X is A \/ B.
+pp_ev_arith('^', _, A, B, X, no) :- !, X is A xor B.
+pp_ev_arith('/', no, A, -1, X, Ov) :- !, pp_i64_op(-, 0, A, X, Ov).   % the least number by -1 alone overflows
+pp_ev_arith('/', no, A, B, X, no) :- !, X is A // B.
+pp_ev_arith('/', yes, A, B, X, no) :- !, pp_u64_div(A, B, X, _).
+pp_ev_arith('%', no, _, -1, 0, no) :- !.
+pp_ev_arith('%', no, A, B, X, no) :- !, X is A rem B.
+pp_ev_arith('%', yes, A, B, X, no) :- !, pp_u64_div(A, B, _, X).
+pp_ev_arith(O, _, A, B, X, Ov) :- pp_i64_op(O, A, B, X, Ov).
+%% 64 BITS OVER A HOST WHOSE INTEGERS STOP AT 2^63 WITH AN ERROR: the sum, the difference and the product as they are where they fit, else
+%% modulo 2^64 by halves of 32 bits, Ov yes
+pp_i64_op(O, A, B, X, no) :- G =.. [O, A, B], catch(X0 is G, _, fail), !, X = X0.
+pp_i64_op(+, A, B, X, yes) :- !, Lo is (A /\ 0xFFFFFFFF) + (B /\ 0xFFFFFFFF), Hi is (A >> 32) + (B >> 32) + (Lo >> 32), Lo1 is Lo /\ 0xFFFFFFFF, pp_i64_join(Hi, Lo1, X).
+pp_i64_op(-, A, B, X, yes) :- !, Lo is (A /\ 0xFFFFFFFF) - (B /\ 0xFFFFFFFF), Hi is (A >> 32) - (B >> 32) + (Lo >> 32), Lo1 is Lo /\ 0xFFFFFFFF, pp_i64_join(Hi, Lo1, X).
+pp_i64_op(*, A, B, X, yes) :- findall(P, ( member(K, [0, 16, 32, 48]), D is (B >> K) /\ 0xFFFF, Lo is (A /\ 0xFFFFFFFF) * D, Hi is ((A >> 32) * D + (Lo >> 32)) /\ 0xFFFFFFFF, Lo1 is Lo /\ 0xFFFFFFFF, pp_i64_join(Hi, Lo1, P0), pp_i64_shl(P0, K, P) ), Ps), foldl(pp_i64_plus, Ps, 0, X).
+pp_i64_plus(A, B, X) :- pp_i64_op(+, A, B, X, _).
+pp_i64_join(Hi, Lo, X) :- H1 is Hi /\ 0xFFFFFFFF, ( H1 >= 0x80000000 -> H is H1 - 0x100000000 ; H = H1 ), X is (H << 32) \/ Lo.
+pp_i64_shl(A, 0, A) :- !.
+pp_i64_shl(A, N, X) :- N1 is N - 1, pp_i64_op(+, A, A, A1, _), pp_i64_shl(A1, N1, X).
+pp_i64_shr(_, A, 0, X) :- !, X = A.
+pp_i64_shr(no, A, N, X) :- !, X0 is A >> N, X = X0.
+pp_i64_shr(yes, A, N, X) :- N1 is 63 - N, X0 is ((A >> 1) /\ 0x7FFFFFFFFFFFFFFF) >> (N - 1), N1 >= 0, X = X0.
+%% an unsigned quotient and remainder, and an unsigned value's digits
+pp_u64_div(A, B, Q, R) :- ( B < 0 -> ( pp_ev_cmp(yes, A, B, <) -> Q = 0, R = A ; Q = 1, pp_i64_op(-, A, B, R, _) )
+    ; A >= 0 -> Q is A // B, R is A mod B
+    ; H is ((A >> 1) /\ 0x7FFFFFFFFFFFFFFF) // B, pp_i64_op(+, H, H, Q0, _), pp_i64_op(*, Q0, B, P, _), pp_i64_op(-, A, P, R0, _), ( pp_ev_cmp(yes, R0, B, <) -> Q = Q0, R = R0 ; pp_i64_op(+, Q0, 1, Q, _), pp_i64_op(-, R0, B, R, _) ) ).
+pp_u64_atom(X, A) :- X >= 0, !, atom_number(A, X).
+pp_u64_atom(X, A) :- pp_u64_div(X, 10, Q, R), atomic_list_concat([Q, R], A).
 pp_defined_pass([], []).
 pp_defined_pass([tok(id, defined, L), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
 pp_defined_pass([tok(id, defined, L), tok(K, N, _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).

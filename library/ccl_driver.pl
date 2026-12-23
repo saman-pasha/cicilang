@@ -2103,6 +2103,7 @@ dr_diag(F, static_assert_unfolded, here(_, L)) :- !, dr_error(F, L, ['static ass
 dr_diag(F, no_member(What, T), here(_, L)) :- !, dr_error(F, L, ['no member ', What, ' in ', T]).
 dr_diag(F, macro_error(M, here(_, L)), _) :- !, dr_error(F, L, ['macro: ', M]).
 dr_diag(F, refusal2(M1, M2, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_error(H, L, [M1]), dr_error(H, L, [M2]) ; dr_error(F, L, [M1]), dr_error(F, L, [M2]) ).   % the reader's two words of one place (1.6.183, ccl_undecl_operand/1)
+dr_diag(F, refusal_noted(M, N, here(H, L)), X) :- !, dr_diag(F, refusal(M, here(H, L)), X), dr_note_line(H, L, [N]).   % ... with its note at its line (1.6.196, pp_ev_unmatched/3)
 dr_diag(F, refusal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_error(H, L, [M]) ; dr_error(F, L, [M]) ).   % the reader's own refusal by name (ccl_refuse/1, 0.290), at its own file's line: a header's, the header's (0.298)
 %% an error inside a macro: the call site, then where it went wrong in the macro
 dr_diag(F, macro_error(N, As, E), here(_, L, in_macro(P, MF))) :- !,
@@ -2834,7 +2835,7 @@ dr_read_folds(F, E, When) :- nb_current('$ccl_gnu_folds', Gs0), Gs0 = [_|_], ( E
     ( When == before -> include(dr_read_fold_before(EF, L, Ctx), Gs, Sel), exclude(dr_read_fold_before(EF, L, Ctx), Gs, Rest), nb_setval('$ccl_gnu_folds', Rest) ; Sel = Gs, nb_setval('$ccl_gnu_folds', []) ),
     ( Sel == [] -> true ; nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) ).
 dr_read_folds(_, _, _).
-dr_err_line(error(R, Ctx), H, L) :- ( Ctx = here(H, L) ; Ctx = where(_, line(L)), H = none ; R = refusal(_, here(H, L)) ; R = refusal2(_, _, here(H, L)) ), integer(L), !.
+dr_err_line(error(R, Ctx), H, L) :- ( Ctx = here(H, L) ; Ctx = where(_, line(L)), H = none ; R = refusal(_, here(H, L)) ; R = refusal2(_, _, here(H, L)) ; R = refusal_noted(_, _, here(H, L)) ), integer(L), !.
 dr_read_fold_before(EF, L, Ctx, X) :- compound(X), arg(1, X, F), F == EF, arg(2, X, LX), integer(LX), ( Ctx == early -> LX < L ; LX =< L ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
 %% ... an undeclared name's error is one of the operand, which clang says before the operator's word of its line
 dr_fold_early(error(not_lowered(W), _)) :- compound(W), functor(W, K, _), memberchk(K, [undeclared_use, undeclared_star]), !, nb_setval('$dr_fold_early', yes).
