@@ -148,9 +148,12 @@ cpp_static_array_dtor(_, _, _, _).
 %% unit's initialization function tests and sets, and they run before the unit's ordered initializations, as clang runs them (the
 %% partially-ordered and unordered initialization of [basic.start.dynamic]/1, each in a `llvm.global_ctors' entry of its own ahead
 %% of the unit's). Two units that include one header's `inline Cnt gc(5);' each constructed the one object and registered it.
-cpp_ginit_add(Sto, N, Ss) :- cpp_once_storage(Sto), !, atom_concat('$gv.', N, G), GT = base([], [char]), nb_getval('$cpp_ginit_fns', Fs0),
+%% The guard is the Itanium ABI's (1.6.196; 5.1.6 <special-name> ::= GV <object name>, 3.3.3: eight bytes, the first the mark): `_ZGV2iv' and
+%% `_ZGVN1S2siE' (cpp_member_itas/0), which clang++'s unit of the same header tests and sets too; under this compiler's name
+%% each compiler's first unit made the object, `inline C c(5);' constructed twice and destroyed twice in a program of the two
+cpp_ginit_add(Sto, N, Ss) :- cpp_once_storage(Sto), !, atom_concat('$gv.', N, G), GT = base([], [long]), nb_getval('$cpp_ginit_fns', Fs0),
     (   memberchk(declaration(_, linkonce, _, [var(G, _, _)]), Fs0) -> true
-    ;   ccl_gdeclare([G-GT]), ccl_tables_changed, append(Fs0, [declaration(0, linkonce, GT, [var(G, GT, none)])], Fs1), nb_setval('$cpp_ginit_fns', Fs1) ),
+    ;   ccl_gdeclare([G-GT]), ccl_tables_changed, assertz('$cpp_gvguard'(N, G)), append(Fs0, [declaration(0, linkonce, GT, [var(G, GT, none)])], Fs1), nb_setval('$cpp_ginit_fns', Fs1) ),
     nb_getval('$cpp_ginit_pre', P0), append(P0, [if(0, not(id(G)), block([expr(0, assign('=', id(G), int(1)))|Ss]), none)], P1), nb_setval('$cpp_ginit_pre', P1).
 cpp_ginit_add(_, _, Ss) :- cpp_ginit_add(Ss).
 cpp_once_storage(inline).
@@ -224,7 +227,7 @@ cpp_list_ref_target(T0) :- ccl_unref(T0, T1), \+ cpp_has_auto(T1), catch(( cpp_t
 cpp_static_ref_binds(fn(_, _, _), fn(_, _, _)) :- !.
 cpp_static_ref_binds(TT, IT) :- ( cpp_class_of_type(TT, C), cpp_class_of_type(IT, D) -> ( C == D -> true ; cpp_derives(D, C) ) ; TT = arr(_, E1), IT = arr(_, E2) -> cpp_static_ref_binds(E1, E2) ; ccl_strip_quals(TT, A), ccl_strip_quals(IT, B), A == B ), !.
 %% it reads what the run time holds: a call, a pointer's object, an object of automatic storage or a reference bound so itself
-cpp_static_ref_moves(id(X)) :- !, atom(X), ( '$cpp_rt_ref'(X, none) -> true ; ccl_locals(Fs), Fs \== [], ccl_frame_with(Fs, X, _) ).
+cpp_static_ref_moves(id(X)) :- !, atom(X), ( '$cpp_rt_ref'(X, none) -> true ; nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, X, _) ).
 cpp_static_ref_moves(member(E, _)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(arrow(addr(E), _)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(deref(addr(E))) :- !, cpp_static_ref_moves(E).
@@ -468,7 +471,8 @@ cpp_ginit_walk(Ss, Void, Body) :- nb_setval('$cpp_in_ginit', yes),
 %% constructor's (cpp_fold_ctor_init). Why: libc++ 18's `inline constexpr __fields __fields_integral{.__sign_ = true,
 %% ...}' lost the members it does not name, and a `{true}' default read 0 (`aggconst.cpp').
 cpp_agg_constant(C, init(Items0), init(Items)) :-
-    cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data, _, Defs, _)), length(Items0, NI), length(Data, ND), NI =< ND,   % more items than members is BRACE ELISION, the lowering's (ir_gelide)
+    cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data),   % an unnamed bit-field takes no item (1.6.196; [class.bit]/2)
+    length(Items0, NI), length(Data, ND), NI =< ND,   % more items than members is BRACE ELISION, the lowering's (ir_gelide)
     \+ ( member(member(_, N, _), Data), sub_atom(N, 0, 1, _, '$') ),
     cpp_agg_slots(Items0, Data, 0, [], Slots), cpp_agg_fill(Data, 0, Slots, C, Defs, Items).
 cpp_agg_slots([], _, _, S, S).
@@ -558,7 +562,7 @@ cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es])
     ;   cpp_replace_ids(X0, Seen, X1), catch(( cpp_expr(none, X1, X2), cpp_const_value(X2, V0) ), _, fail), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),
-    nb_getval('$ccl_enums', T0), nb_setval('$ccl_enums', [M-V|T0]),
+    ccl_en_add([M-V]),
     ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, Es0, K1, [M-int(V)|Seen], Es).
 cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0, K, Seen, Es).
 %% A FREE FUNCTION IS DECLARED UNDER ITS RESOLVED RESULT TYPE (0.132), as an `auto' one has been since 0.100: the table
@@ -809,7 +813,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits, fntry(Block, Cs), block([try(L, block(Pr
 cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,                  % the memberwise copy or move (cpp_norm_members_): the initializers written out, then the usual road
     (   '$cpp_union'(C) -> Out = block([expr(L, call(id(memcpy), [id(this), addr(id(S)), sizeof_type(base([], [typedef(C)]))]))])   % A UNION'S IS ITS BYTES, copied as bytes (0.83's rule for an anonymous union member): as an assignment the two sides were typed by two roads -- basic_string's `__rep' loaded its source as `[0 x i8]' where the slot was `{ i64, [16 x i8] }', which LLVM refused
     ;   cpp_class_l(C, cls(_, Data, _, _, _)),
-        findall(init(N, [Src]), ( member(member(_, N, _), Data), N \== '$base', N \== '$vptr', cpp_memberwise_src(Kind, member(id(S), N), Src) ), MInits),
+        findall(init(N, [Src]), ( member(member(_, N, _), Data), N \== '$base', N \== '$vptr', N \== anon, cpp_memberwise_src(Kind, member(id(S), N), Src) ), MInits),
         findall(init(Slot, [ESrc]), ( '$cpp_base_slot'(C, E, Slot), \+ '$cpp_lvb'(C, E, _), cpp_memberwise_base_src(C, E, Kind, S, member(id(S), Slot), ESrc) ), EInits),   % a later VIRTUAL base with the held ones, below (0.172)
         ( B \== none -> cpp_base_src(B, S, BPl), cpp_memberwise_base_src(C, B, Kind, S, BPl, BSrc), Inits0 = [init(B, [BSrc])|MInits] ; Inits0 = MInits ),
         findall(init(V, [VSrc]), ( '$cpp_vb_holder'(C, V), cpp_memberwise_base_src(C, V, Kind, S, _, VSrc0), cpp_vbase_src(V, Kind, S, VSrc0, VSrc) ), VInits),   % each of several (0.171) -- A DIAMOND'S SHARED BASE is copied from the source's (0.135), never default-built -- reached through the source's table (0.163): the source may be a sub-object of a larger class, whose virtual base lies where that class put it (`D d2 = e;')
@@ -1348,7 +1352,7 @@ cpp_method_body(Ctx, Ret, Params, Body, Body1) :- cpp_where(body(Ctx), cpp_metho
 cpp_method_body_(Ctx, Ret, Params, Body, Body1) :-
     ( nb_current('$cpp_ret', R0) -> true ; R0 = none ), nb_setval('$cpp_ret', Ret),
     cpp_body_ctx(BC0), nb_setval('$cpp_body_ctx', Ctx),   % the context of the body being walked, for what asks it without a Ctx of its own (an operator's access, 0.127)
-    (   catch(( ccl_scope_push, ccl_declare_params(Params), cpp_coro_skeleton(Ret, Params, Body, BodyK0), cpp_nrvo(Ret, BodyK0, BodyK), cpp_stmt(Ctx, BodyK, Body0), ccl_scope_pop ),
+    (   catch(( ccl_scope_push, ccl_declare_params(Params), cpp_coro_skeleton(Ret, Params, Body, BodyK0), cpp_nrvo(Ret, BodyK0, BodyK), cpp_rc_body(Ctx, BodyK, Body0), ccl_scope_pop ),
               Err, ( nb_setval('$cpp_ret', R0), nb_setval('$cpp_body_ctx', BC0), throw(Err) ))
     ->  nb_setval('$cpp_ret', R0), nb_setval('$cpp_body_ctx', BC0)
     ;   nb_setval('$cpp_ret', R0), nb_setval('$cpp_body_ctx', BC0), fail ),   % THE RESULT TYPE IS RESTORED ON EVERY EXIT (0.115): a body whose walk threw (a refusal inside an instance that a candidate check catches) left its own result type behind, and `return 0;' in main converted through `vector(size_type)' after `v | views::reverse'
