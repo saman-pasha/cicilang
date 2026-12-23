@@ -152,6 +152,9 @@ memaccess|w|dynmem1.cpp|
 traits|r|trivcopy1.cpp|-lc++abi
 hdrword|w|hdrtwice.c|
 discarded|r|discarded1.cpp|-lc++abi
+discarded|w|unusedcast1.cpp|
+discarded|w|unusedcast2.cpp|
+discarded|w|unusedcast3.cpp|
 nodiscard|w|nodiscard1.cpp|
 nodiscard|w|nodiscard2.cpp|
 deprecated|w|deprecated1.cpp|
@@ -204,6 +207,8 @@ cearg|w|cearg2.cpp|
 dfltarg|w|dfltarg1.cpp|
 dfltarg|r|dfltarg2.cpp|
 absover|w|absover1.cpp|
+absover|w|absover2.cpp|
+absover|r|absval1.cpp|
 dropq|w|dropq1.cpp|
 clsorder|w|clsorder1.cpp|
 clsorder|w|clsorder2.cpp|
@@ -222,5 +227,7 @@ commaconv|w|commaconv1.c|
 commaconv|w|commaconv2.cpp|
 cearg|w|cearg3.cpp|
 errfirst|w|errfirst1.cpp|
+errfirst|w|errfirst2.cpp|
 statnarrow|w|statnarrow1.cpp|
 selffield|w|selffield1.cpp|
+ooldef|w|ooldef1.cpp|

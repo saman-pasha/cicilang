@@ -9055,6 +9055,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   GNU's statement expression is its value and no value thrown away (`'$value'(E)`). A for's first expression destroys its temporaries at its end,
   not at the loop's. `test/c/group196/B/discarded1.cpp`. (1.6.196)
 
+- `std::abs(double)` OVER <cstdlib> ALONE (1.6.196): libc++'s header declares `float fabs(float)` and no C `fabs`, and `__builtin_fabs(x)` of its
+  `abs(double)` was desugared to a call of the name `fabs`, by the overload's type: `std::abs(-3.5)` was -3.5, with no word, in every version. A
+  library builtin whose function's name an overload of another arithmetic type has keeps its own name (`cpp_lib_overloaded/2`), and the lowering
+  calls the C library's function by the builtin's type (`ir_call/4`). `test/c/group196/B/absval1.cpp`. (1.6.196)
+- A FUNCTION STANDS BEFORE A TEMPLATE WHOSE PARAMETERS ARE ITS OWN ([over.match.best]/2.4; 1.6.196; `cpp_fn_twin/4`): `abs(c)` of an unsigned char over
+  C's `int abs(int)` and libc++'s `template <class = int> int abs(int)` is C's, whose word clang++ says; an argument that no function took exactly went
+  to the template first, and `f(uc)` over the program's own two was `invalid redefinition of function`. Asked where each template of the name has parameters
+  that name none of its own; one that takes the argument exactly goes before. `absover1.cpp`, `absval1.cpp`. (1.6.196)
 - `Counter(v)` and a functional cast to a class are temporaries in statement expressions (`cpp_temporary`), built where
   the evaluation order puts them. An aggregate's is a compound literal, or is built member by member where a member
   constructs (`cpp_aggregate_inits`): the tree's `_InsertReturnType{end(), false, _NodeHandle()}`. `C()` with nothing
@@ -21532,6 +21540,11 @@ in the first topic (The ccllib gate).
   and a prefix step are lvalues, so the comparison's note `use '=' to turn this equality comparison into an assignment`
   follows `(x = 1) == 2;`. Each was said only where no part had an effect. The driver gate's checks of 1.6.112.
   (1.6.112)
+- ... C++'S CASTS THROWN AWAY (1.6.196; clang's Expr::isUnusedResultAWarning): `static_cast<int>(x);`, `int(3);`, `reinterpret_cast<long *>(p);` and a cast
+  to a reference are `expression result unused [-Wunused-value]` (`ir_unused_res/2`), a class's value too where the cast is no constructor's: `static_cast<C>(3);`,
+  `(C)f();` and one through a conversion function (`cpp_thrown_away/4`, a value thrown away beside it, which the lowering says in the body's order); `(C)c;`, `C{c};`
+  and `C();` say none, `C{};` its word. `std::move(x);` and `std::forward<T>(x);`, which are written as casts, have their function's word, `ignoring return value
+  of function declared with 'nodiscard' attribute`. Each said nothing, and `(C)c;` a false word. `test/c/group196/B/unusedcast1.cpp` to `unusedcast3.cpp`. (1.6.196)
 - ... AND A COMPARISON IN PARENTHESES AFTER A HEAD, A LABEL AND A CASE (1.6.114; `dr_paren_stmt_start/1`,
   `dr_head_open/3`, `dr_case_head/1`): the group that the driver takes at a statement's start may follow an if's, a
   while's or a for's head, `if (x) (x == 1);`, an else, a do, a label, `lab: (x == 4);`, a case and a default, `case 1:
@@ -27173,7 +27186,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
   deprecated class template's instance that a template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a
-  static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`); a deprecated
+  static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`), but std::move's and std::forward's;
+  a value thrown away in a template whose type depends on no parameter is said at each instance and not at the template's own definition; a deprecated
   function's use in a template says it at each instance, clang++ at the definition; `static_cast<E>(3);` of a nodiscard class with a destructor is
   clang++'s `expression result unused`; C's
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an

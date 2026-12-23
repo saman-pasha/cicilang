@@ -27,7 +27,6 @@ int main() {
   1 ? p1() : p2();
   [] { p1(); }();
   Q<int>{1};
-  std::make_unique<int>(3);
   N::f0; (N::F)0; N::F(0);
   auto l = [] { return N::P{1}; }; l();
   p1().q;

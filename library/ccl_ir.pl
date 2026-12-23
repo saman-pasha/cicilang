@@ -6448,7 +6448,7 @@ ir_call(id(B), Args, V, RT) :- memberchk(B, ['__builtin_alloca', '__builtin_allo
     ccl_lib_builtin(B, _, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args), Args = [A|Rest], Ps = [param(PT, _)|_],
     ( Rest = [Bits] -> ir_alloca_align(Bits, Al) ; ir_suitable_align(Al) ),
     ir_expr(A, V0, T0), ir_convert(V0, T0, PT, V1), ir_fresh(V), ir_ins([V, ' = alloca i8, i64 ', V1, ', align ', Al]).
-ir_call(id(B), Args, V, RT) :- atom(B), ( ccl_lang(c) -> true ; ir_chk_builtin(B) ), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),   % in C++ a _chk builtin alone, which the desugaring leaves its name (1.6.167, cpp_builtin_call/3)
+ir_call(id(B), Args, V, RT) :- atom(B), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),   % in C++ a _chk builtin, which the desugaring leaves its name (1.6.167, cpp_builtin_call/3), and one whose function's name an overload of another type has (1.6.196)
     ( ir_math_intrinsic(F, fn(RT, Ps, Var), I) -> ir_math_call_emit(I, RT, Ps, Var, Args, V) ; atom_concat('@', F, Addr), ir_note_extern(F, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V) ),
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).   % `__builtin_abort()' ends its block, as clang's
 %% ... AND THE LIBRARY'S MATH FUNCTION CALLED BY ITS NAME (1.6.159; clang 23's CGBuiltin over a library builtin): `floor(x)' of
@@ -7638,6 +7638,7 @@ ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, i
 ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- !.
 ir_unused_res(cond(_, A, B), W) :- !, ir_unused_res(A, _), ir_unused_res(B, W).
 ir_unused_res(cast(T, X), W) :- !, \+ catch(ccl_resolve_type(T, base(_, [void])), _, fail), ( X = call(_, _), catch(( ccl_type_of(X, XT), ccl_is_integer(T), ccl_is_integer(XT), ccl_resolve_type(T, base(_, Ss)), \+ memberchk('_Bool', Ss) ), _, fail), ir_unused_res(X, W0) -> W = W0 ; W = cast(T, X) ).
+ir_unused_res(ccast(K, T, X), ccast(K, T, X)) :- !, \+ catch(ccl_resolve_type(T, base(_, [void])), _, fail).   % C++'s named and functional casts, `static_cast<int>(x);', a reference's and a call's too (1.6.196)
 %% ... A CALL THAT ITS FUNCTION'S ATTRIBUTE, ITS POINTER'S OR ITS RESULT'S TYPE BIDS TO USE, WHEREVER THE RULE REACHES IT (1.6.196): the right
 %% operand of a comma, a statement expression's last, `({ f(); });', under an integer's cast, `(char)f();', a conditional's arm --
 %% `c ? 2 : f();' has the last arm's words, `c ? f() : 2;' the value's --, and both operands of `&&' and `||', `c && f();' the
@@ -10713,6 +10714,7 @@ ir_abs_warn(F, Pre, K, I, A) :- ( Pre == '' -> ir_declared_type(F, FT), ccl_reso
         (   AK == K -> ( ASz =< PSz -> true ; ir_abs_text(TA, S), ir_type_aka(PT, PS), ( ir_abs_best(K, I, R, ASz, J) -> ir_abs_note(Pre, K, J, Note) ; Note = none ), ir_warn(abs_small(F, S, PS, Note)) )
         ;   ir_abs_best(AK, 1, R, ASz, J) -> ir_abs_note(Pre, AK, J, Note), ir_abs_words(K, KW), ir_abs_words(AK, AW), ir_warn(abs_kind(F, KW, AW, Note))
         ;   true ) ).
+ir_abs_unsigned(R) :- ccl_lang(cpp), R = base(_, [S]), S = enum(_, _), ccl_enum_spec_members(S, Ms), \+ memberchk(enum_base(_), Ms), !, ccl_enum_unsigned(Ms).   % C++'s enumeration of no written type and no negative value is an unsigned int's (1.6.196)
 ir_abs_unsigned(R) :- ccl_cast_shape(R, _, Sg), Sg \== true.
 ir_abs_text(T, S) :- ( T = base(Q, Sp), is_list(Sp), memberchk('_Complex', Sp) -> ccl_specs_without(Sp, '_Complex', S1), ir_type_aka(base(Q, ['_Complex'|S1]), S) ; ir_type_aka(T, S) ).   % a complex type as clang prints it, `_Complex double'
 ir_abs_kind(R, int) :- ccl_cast_shape(R, _, _), !.

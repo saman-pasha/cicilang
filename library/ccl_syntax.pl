@@ -1537,6 +1537,10 @@ ccl_ool_fn(_, _, _, _, _, _, _, _, _, _, _).
 %% parameter or any other name is asked nothing. A CLASS TEMPLATE'S MEMBER is asked as a class's, where the path's arguments are the head's own parameters
 ccl_ool_diff(T0, T1) :- ccl_ool_bare(T0, A), ccl_ool_bare(T1, B), A \== B, ccl_ool_plain(A), ccl_ool_plain(B), ccl_type_canon(A, KA), ccl_type_canon(B, KB), ( KA \== KB -> true ; ccl_redef_ptr_quals(A, QA), ccl_redef_ptr_quals(B, QB), QA \== QB ).
 ccl_ool_bare(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Q1).
+ccl_ool_bare(ref(_, T0), ref([], T)) :- !, ccl_ool_bare(T0, T).   % `static int &m;' and `int &M::m = f();' (1.6.196)
+ccl_ool_bare(rref(_, T0), rref([], T)) :- !, ccl_ool_bare(T0, T).
+ccl_ool_bare(ptr(Q, T0), ptr(Q, T)) :- !, ccl_ool_bare(T0, T).
+ccl_ool_bare(arr(N, T0), arr(N, T)) :- !, ccl_ool_bare(T0, T).
 ccl_ool_bare(T, T).
 ccl_ool_plain(base(_, Ss)) :- !, \+ ( member(S, Ss), \+ ( atom(S), memberchk(S, [int, char, short, long, unsigned, signed, float, double, bool, '_Bool', void, wchar_t, char16_t, char32_t, char8_t]) ) ).
 ccl_ool_plain(ptr(_, T)) :- !, ccl_ool_plain(T).

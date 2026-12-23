@@ -1643,6 +1643,7 @@ cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_value
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
 cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
+cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), cpp_fn_twin(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % a function before a template of the same parameters
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !,
     nb_setval('$cpp_fn_refusal', none),
     (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), H), ( nb_setval('$cpp_fn_refusal', W), nb_setval('$cpp_fn_refusal_at', H), fail ))
@@ -2403,6 +2404,13 @@ cpp_deleted_body_check(Body, Kind, N) :- ( nonvar(Body), Body = '$deleted'(Why) 
 %% pointer or a reference to a function is left as it was ([over.call.object]/2's surrogate call functions)
 cpp_object_unfit(F1, As, C) :- cpp_class_of_type_of(F1, C), \+ cpp_method(C, operator('()'), As, _, _),
     \+ ( cpp_class_method(C, operator(conv(T)), _, _, _, _), cpp_fn_target(T, fn(_, _, _)) ), !.
+%% A FUNCTION BEFORE A TEMPLATE WHOSE PARAMETERS ARE ITS OWN ([over.match.best]/2.4; 1.6.196): `abs(c)' of an unsigned char over C's `int abs(int)' and
+%% libc++'s `template <class = int> int abs(int)' is C's; the arguments that no overload takes exactly went to the template first. Asked where each template of
+%% the name has parameters that name none of its own, since another one may take the argument better
+cpp_fn_twin(F, As, Ps, D) :- cpp_fn_candidates(F, Cands), Cands \== [], \+ ( member(TPs-function(_, _, _, _, Qs, _, _), Cands), cpp_tparam_in(TPs, Qs), \+ cpp_bitint_only(Qs, As) ), cpp_fn_best(F, As, Ps, D),
+    member(_-function(_, _, _, _, Qs1, _, _), Cands), cpp_same_params(Ps, Qs1), \+ ( member(_-function(_, _, _, _, Qs2, _, _), Cands), cpp_exact_params(Qs2, As) ), !.
+cpp_bitint_only(Qs, As) :- nth0(I, Qs, Q), arg(1, Q, T), T = base(_, Ss), is_list(Ss), memberchk(bitint(id(_)), Ss), nth0(I, As, A), catch(( cpp_arg_type(A, AT), ccl_resolve_type(AT, base(_, As1)) ), _, fail), \+ memberchk(bitint(_), As1), !.   % `_BitInt(N)' takes a _BitInt alone
+cpp_tparam_in(TPs, Qs) :- member(TP, TPs), compound(TP), arg(_, TP, N), atom(N), N \== none, ck_sub_term(X, Qs), X == N, !.
 cpp_abs_ambiguous(A) :- catch(( cpp_arg_type(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, R0), ( R0 = base(_, [enum(_, _)]) -> ccl_promote(R0, R) ; R = R0 ), R = base(_, Ss) ), _, fail), memberchk(unsigned, Ss), \+ memberchk(char, Ss), \+ memberchk(short, Ss),
     \+ '$cpp_fn'(abs, _, _, _, own(_)), catch(cpp_hdr_item(abs, I), _, fail), I = template(_, _, _), !.
 %% ARGUMENT-DEPENDENT LOOKUP OF THE PROGRAM'S KEYED FUNCTIONS (0.221; [basic.lookup.argdep]/2, /3): a call written unqualified
@@ -2627,6 +2635,7 @@ cpp_builtin_call('__builtin_memcpy', As, call(id(memcpy), As)) :- cpp_lib_arg_co
 %% `inline float ceil(float __x) { return __builtin_ceilf(__x); }', which the hash table's rehash calls, and
 %% <unordered_map>'s closure declares no `ceilf'. The long double form is libm's (`sqrtl'), a long double being x87's
 %% 80 bits on x86-64 since 0.108; the prototype is emitted once, as a mangled declaration is (cpp_use_mangled).
+cpp_builtin_call(B, As, call(id(B), As)) :- atom(B), ccl_lib_builtin(B, F, T), cpp_lib_overloaded(F, T), !, cpp_lib_arg_count(B, As).   % by the builtin's own type where an overload has the function's name
 cpp_builtin_call(B, As, call(id(F), As)) :- atom(B), atom_concat('__builtin_', F0, B), cpp_math_fn(F0, F, Ret, Ps), !, cpp_lib_arg_count(B, As), cpp_math_declared(F, Ret, Ps), ( ir_abs_fn(F, _, _, _) -> cpp_builtin_written(B, F, As) ; true ).
 %% THE INTEGER ABSOLUTE VALUES (0.117, 1.6.21) are the lowering's builtins, `llvm.abs' (ccl_abs_builtin/2): libc++'s <stdlib.h>
 %% writes `abs(long)' as `__builtin_labs(__x)', which `std::abs(-4L)' met as an undeclared name, and from 0.117 to 1.6.20
@@ -2663,6 +2672,11 @@ cpp_builtin_call(N, [X], int(P)) :- cpp_popcount_name(N), ccl_bit_fold(N, X, [],
 cpp_builtin_call(B, As, call(id(B), As)) :- memberchk(B, ['__builtin_alloca', '__builtin_alloca_uninitialized', '__builtin_alloca_with_align']), !, cpp_lib_arg_count(B, As).   % the frame's memory keeps its name, the lowering's `alloca' (1.6.54, ir_call/4): the C library has no function of the name
 cpp_builtin_call(B, As, call(id(B), As)) :- atom(B), atom_concat('__builtin___', R, B), atom_concat(_, '_chk', R), ccl_lib_builtin(B, _, _), !, cpp_lib_arg_count(B, As).   % a _chk builtin keeps its name too, the lowering's as C's (1.6.167, ir_call/4): the library's `__memcpy_chk', which it was from 1.6.112 on, is a function that the program may call itself, and that call is no builtin's to clang++ -- no size's word, no format's
 cpp_builtin_call(B, As, call(id(F), As)) :- ccl_lib_builtin(B, F, T), !, cpp_lib_arg_count(B, As), cpp_lib_declared(F, T), cpp_builtin_written(B, F, As).
+%% ... BUT WHERE THE NAME IS AN OVERLOAD'S OF ANOTHER TYPE (1.6.196): libc++'s <cstdlib> declares `float fabs(float)' and no C `fabs', and
+%% `__builtin_fabs(x)' of its `abs(double)' was a call of the C library's fabs with a float, `std::abs(-3.5)' -3.5 in every version; the builtin
+%% keeps its name then, and the lowering calls the C library's function by the builtin's own type (ir_call/4)
+cpp_lib_overloaded(F, fn(_, Ps, _)) :- ccl_declared(F, D), ccl_resolve_type(D, fn(_, Qs, _)), length(Ps, N), length(Qs, N), nth0(I, Ps, P), nth0(I, Qs, Q), arg(1, P, PT), arg(1, Q, QT), ccl_type_canon(PT, KP), ccl_type_canon(QT, KQ),
+    ccl_resolve_type(PT, RP), ccl_resolve_type(QT, RQ), ccl_is_arith(RP), ccl_is_arith(RQ), KP \== KQ, \+ ( ir_unqual(RP, UP), ir_unqual(RQ, UQ), ccl_type_canon(UP, KU), ccl_type_canon(UQ, KU) ), !.
 %% THE BUILTIN'S NAME AS WRITTEN (1.6.167) is kept for the one word of clang++'s that names it, the size rule's
 %% (ir_memaccess_call/2, ir_cpp_written/3): `'__builtin_memcpy' call operates on objects of type 'const char' while the size
 %% is based on a different type 'const char *'', where the function's own name stood from 1.6.124 on. The call's statement's
