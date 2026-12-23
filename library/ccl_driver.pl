@@ -2630,7 +2630,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs) ; UWs = UWs1 ), ( \+ dr_scans_said(F), catch(dr_hdr_words(F, HWs), _, fail) -> true ; HWs = [] ), nb_setval('$dr_scans_said', F), dr_token_warns(SWs0, UWs, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word(F), GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
-    ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
+    ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9a), dr_dep_pre(Ws9a, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs0), exclude(dr_sys_word(F), PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; HWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), include(dr_hard_word, HWs, EWs2), dr_merge_by_line(EWs0, EWs1, EWs3), dr_hdr_in(EWs2, EWs3, EWs4), dr_warn_by_place(EWs4, F, EWs5), dr_said_lines(EWs5, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws01), dr_hdr_in(HWs, Ws01, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2a), dr_said_lines(Ws2a, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
@@ -2918,6 +2918,11 @@ dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail)
 %% parameters. A typedef's name is said once for each time it is written: `oldint a, b;' among a record's members is one
 %% word, where the lowering asks each member. A name that no token of the statement writes -- a macro's, a member given a
 %% value by its place -- is said at the statement's line
+%% ... the desugaring's uses among them, by their lines (1.6.196, cpp_dep_use/1)
+dr_dep_pre(Ws0, Ws) :- nb_current('$cpp_dep_uses', Us0), Us0 = [_|_], !, nb_setval('$cpp_dep_uses', []), reverse(Us0, Us), dr_dep_pre_(Us, Ws0, Ws).
+dr_dep_pre(Ws, Ws).
+dr_dep_pre_([], Ws, Ws).
+dr_dep_pre_([d(N, M, L, LN)|Us], Ws0, Ws) :- ( catch(ir_dep_shown(N, S, Tk), _, fail) -> ir_warn_in(Ws0, LN, w(deprecated(S, M, at(L, S, cf(Tk))), none, LN), Ws1) ; Ws1 = Ws0 ), dr_dep_pre_(Us, Ws1, Ws).
 dr_deprecated_place(F, Ws0, Ws) :- memberchk(w(deprecated(_, _, _), _, _), Ws0), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs), reverse(Rs, Ws).
 dr_deprecated_place(_, Ws, Ws).
 dr_deprecated_place_([], _, _, []).
@@ -2925,13 +2930,14 @@ dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at
     ( catch(dr_dep_item_line(FW, L, Path, L0), _, fail) -> L1 = L0 ; L1 = L ), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1], dr_deprecated_place_(Ws0, F, Seen, Out1).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X = at(DL, NN, K) -> true ; DL = X, NN = N, K = top ),
     ( catch(dr_deprecated_file(F, NN, DL, K, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),
-    findall(x, member(k(FW, L, N), Seen), Xs), length(Xs, K0), Kth is K0 + 1,
-    ( catch(dr_dep_occs(FW, L, N, Occs), _, fail) -> true ; Occs = [] ), length(Occs, NO),
-    (   NO =:= 0 -> ( catch(dr_dep_macro(FW, L, N, Kth, ML, Note), _, fail) -> Out = [w(deprecated(N, M, X, mac(NF, Note)), P, ML)|Out1] ; Out = [w(deprecated(N, M, X, NF), P, L)|Out1] )
+    ( K = cf(TN) -> true ; TN = N ),   % a C++ function's token (1.6.196)
+    findall(x, member(k(FW, L, TN), Seen), Xs), length(Xs, K0), Kth is K0 + 1,
+    ( catch(dr_dep_occs(FW, L, TN, Occs), _, fail) -> true ; Occs = [] ), length(Occs, NO),
+    (   NO =:= 0 -> ( catch(dr_dep_macro(FW, L, TN, Kth, ML, Note), _, fail) -> Out = [w(deprecated(N, M, X, mac(NF, Note)), P, ML)|Out1] ; Out = [w(deprecated(N, M, X, NF), P, L)|Out1] )
     ;   Kth =< NO -> nth1(Kth, Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1]
     ;   K == typedef -> Out = Out1
     ;   last(Occs, L1), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1] ),
-    dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
+    dr_deprecated_place_(Ws0, F, [k(FW, L, TN)|Seen], Out1).
 dr_deprecated_place_([W|Ws0], F, Seen, [W|Ws]) :- dr_deprecated_place_(Ws0, F, Seen, Ws).
 dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]),
     (   NF = F, dr_tok_file(F, Ts)
@@ -2949,6 +2955,7 @@ dr_dep_attr_note(F, NF, DL, Note) :- ( NF == F -> dr_tok_file(F, Ts) ; dr_file_t
 %% ... a macro of the file that writes diagnose_if (1.6.196)
 dr_diagif_macro(F, NL, Note) :- dr_tok_file(F, Ts), member(tok(id, W, NL), Ts), catch(dr_macro_body(W, _, Body), _, fail), member(tok(id, D, BL), Body), memberchk(D, [diagnose_if, '__diagnose_if__']), !, dr_macro_note(W, BL, [Note]).
 dr_dep_named(top, Ts, N, DL) :- !, dr_top_id(Ts, 0, N, DL).
+dr_dep_named(cf(Tk), Ts, _, DL) :- !, member(tok(_, Tk, LN), Ts), abs(LN - DL) =< 3, !.
 dr_dep_named(tag, Ts, N, DL) :- !, member(tok(id, N, LN), Ts), LN =< DL + 3, !.
 dr_dep_named(_, Ts, N, DL) :- member(tok(id, N, LN), Ts), abs(LN - DL) =< 3, !.
 dr_top_id([tok(id, N, LN)|_], 0, N, DL) :- abs(LN - DL) =< 3, !.

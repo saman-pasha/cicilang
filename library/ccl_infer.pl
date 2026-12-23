@@ -1840,6 +1840,7 @@ ccl_add_gattr(cc(K), T0, T) :- !, ( ccl_add_cc(K, T0, T1) -> T = T1 ; T = T0 ). 
 ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
+ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- ( R0 = ref(Q, T) -> R = ref([gattr(G)|Q], T) ; R0 = rref(Q, T), R = rref([gattr(G)|Q], T) ), ccl_use_mark(G), !.   % a use's mark of a function that returns a reference (1.6.196)
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
 ccl_add_gattr(_, T, T).
 ccl_add_cc(K, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ( ccl_gattr_of(R0, cc(_)) -> R = R0 ; ccl_add_cc_q(R0, K, R) ).
@@ -1859,6 +1860,8 @@ ccl_spell_operands([], []).
 ccl_spell_operands([A|As], [S|Ss]) :- ccl_spell_operand(A, S), ccl_spell_operands(As, Ss).
 ccl_gattr_of(base(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(ptr(Q, _), G) :- memberchk(gattr(G), Q), !.
+ccl_gattr_of(ref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
+ccl_gattr_of(rref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_gattr_of(arr(_, T), G) :- !, ccl_gattr_of(T, G).
 ccl_gattr_of(fn(R, _, _), G) :- ccl_gattr_of(R, G).
 ccl_asm_of(base(Q, _), N, S) :- memberchk(asm(N, S), Q), !.

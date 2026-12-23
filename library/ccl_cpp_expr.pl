@@ -2750,7 +2750,7 @@ cpp_hops_class(C, [H|Hs], B) :- cpp_class_l(C, cls(B0, _, _, _, _)),
 %% call took its arguments RAW: libc++'s `basic_stringbuf::seekpos' writes `this->seekoff(__sp, ...)' and handed an
 %% fpos to an `off_type' (LLVM refused the sext of a struct; std::quoted over an istringstream), and a class taken by
 %% value went bitwise to a callee that destroys it. A bare call inside a class missed the first pass too.
-cpp_dispatch(Name, P, C, Slot, As, E) :- cpp_unavailable_use(Name), cpp_ref_args_of(Name, As, As1), cpp_dispatch_copied(Name, P, C, Slot, As1, E).
+cpp_dispatch(Name, P, C, Slot, As, E) :- cpp_unavailable_use(Name), cpp_dep_use(Name), cpp_ref_args_of(Name, As, As1), cpp_dispatch_copied(Name, P, C, Slot, As1, E).
 cpp_dispatch_copied(Name, P, C, Slot, As1, E) :- cpp_copies(call(id(Name), [P|As1]), call(_, [_|As2])), cpp_dispatch(P, C, Slot, As2, E).
 %% A VIRTUAL CALL OF A FUNCTION MARKED UNAVAILABLE (1.6.104; clang's `unavailable', the program's): the function that the call's
 %% static type chooses, by its mangled name's declaration, `'f' is unavailable: no' at the statement's line, as a call by name
@@ -2758,6 +2758,12 @@ cpp_dispatch_copied(Name, P, C, Slot, As1, E) :- cpp_copies(call(id(Name), [P|As
 %% overrider
 cpp_unavailable_use(Name) :- \+ nb_getval('$cpp_in_lib', yes), atom(Name), catch(ccl_declared(Name, fn(base(Q, _), _, _)), _, fail), is_list(Q), memberchk(unavailable(L, M, B), Q), !, cpp_refuse_stmt(unavailable(B, M, L)).
 cpp_unavailable_use(_).
+%% A DEPRECATED FUNCTION THAT THE TABLE CALLS (1.6.196): the lowering has no name of it, so the desugaring keeps the use, d(Name, Words, Line
+%% of the attribute, Line of the use), which the driver puts among the lowering's by its line (dr_dep_pre/2)
+cpp_dep_use(Name) :- nb_getval('$cpp_in_lib', no), atom(Name), catch(ccl_declared(Name, T), _, fail), ccl_gattr_of(T, deprecated(L, M)), \+ ( nonvar(M), M = una(_) ), nb_current('$cpp_line', LN), integer(LN), LN > 0,
+    \+ ( nb_current('$cpp_cur_fn', F), atom(F), F \== none, catch(ccl_declared(F, FT), _, fail), ccl_gattr_of(FT, deprecated(_, _)) ), !,
+    ( nb_current('$cpp_dep_uses', Us) -> true ; Us = [] ), nb_setval('$cpp_dep_uses', [d(Name, M, L, LN)|Us]).
+cpp_dep_use(_).
 %% p->$vptr->slot(p, args), the pointer to the table found through the base sub-objects
 %% A DISPATCH READS THE OBJECT'S OWN CLASS'S TABLE: the pointer member is typed by the class that INTRODUCED the
 %% table (`__shared_count.vt' under every libc++ facet), whose struct has that class's slots and none of the ones

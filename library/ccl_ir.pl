@@ -6790,7 +6790,7 @@ ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
 ir_lval_(call(F, Args), Addr, T, LL) :- !,                                 % C++: a call's reference result is a place
-    ir_call(F, Args, V, RT),
+    ir_deprecated_call(F), ir_call(F, Args, V, RT),   % (its word where the value is asked says nothing of a place's, 1.6.196)
     (   ( RT = ref(_, T0) ; RT = rref(_, T0) ) -> ccl_resolve_type(T0, T), ir_type(T, LL), Addr = V
     ;   ccl_resolve_type(RT, T), ir_type(T, LL), ir_fresh(Addr), ir_alloca_typed(Addr, T), ir_ins(['store ', LL, ' ', V, ', ptr ', Addr]) ).   % a PRVALUE used as a place, `end()[-1]' or `f().x': the temporary C++ materializes for it
 %% ... and `*' of a function designator is the function again ([expr.unary.op]/1, C17 6.5.3.2/4 over the designator converted
@@ -7493,7 +7493,11 @@ ir_warn(What) :-
     ;   nb_current('$ir_line', L0), integer(L0) -> L = L0, nb_getval('$ir_fn', D) ; L = 0, D = none ),
     ( atom(D), catch('$ir_hfile'(D, P), _, fail), atom(P) -> true ; P = none ),   % the program's own header's file, where it defines the object or the function
     ( nb_current('$ir_fn', file), \+ ir_warn_at_once(w(What, P, L)) -> ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-L|FWs]) ; true ),   % a file-scope object's word, said where its declaration ends (1.6.177, dr_file_word/2)
-    ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(What, P, L)|Ws]).
+    ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), ( What = deprecated(_, _, _), ir_warn_late_fn(D) -> ir_warn_in(Ws, L, w(What, P, L), Ws1) ; Ws1 = [w(What, P, L)|Ws] ), nb_setval('$ir_warnings', Ws1).
+%% ... a global's initializer that the run time runs and a closure's body, whose functions come after the unit's: a use's word at its line (1.6.196)
+ir_warn_late_fn(D) :- atom(D), ( D == '$cpp_ginit' ; sub_atom(D, 0, 7, _, 'lambda.') ), !.
+ir_warn_in([W|Ws], L, X, [W|Rs]) :- W = w(_, _, LW), integer(LW), LW > L, !, ir_warn_in(Ws, L, X, Rs).
+ir_warn_in(Ws, _, X, [X|Ws]).
 %% ... AND KEPT APART FOR AN ERROR (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings, which says every word that it held
 %% where an error came before the function's end, with no walk of the CFG; the mac job over 1.6.170): a function's word in
 %% code that no path reaches goes to '$ir_dead_warns' with the function's name and line, and the driver says it where the
@@ -8606,8 +8610,11 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_dep_hushed(M), !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, A, T) :- atom(N), ( nonvar(T), ( ccl_gattr_of(T, deprecated(L, M)) ; T = fn(base([], [void]), [param(_, this)|_], _), '$cpp_ctor_mark'(N, deprecated(L, M)) ) -> true ; ir_dep_named(N), atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_dep_hushed(M), ir_dep_shown(N, S, Tk), !, ( S == N, Tk == N -> X = L ; X = at(L, S, cf(Tk)) ), ir_warn(deprecated(S, M, X)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
 ir_deprecated_use(_, _, _).
+%% ... C++'s function by its last name and its template's arguments, and the token that names it (1.6.196)
+ir_dep_shown(N, N, N) :- ir_dep_named(N), !.
+ir_dep_shown(N, S, Tk) :- ( sub_atom(N, 0, 2, _, '_Z') -> Sym = N ; catch('$cpp_ita_sym'(N, Sym), _, fail) ), cpp_fn_shown(Sym, S, Tk), !.
 ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), \+ ( catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _) ), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name of a function: a pointer's name is a value, whose use says its word once (1.6.181)
 ir_deprecated_call(_).
 %% GCC'S nonnull, returns_nonnull AND sentinel (1.6.196; clang's CheckNonNullArguments, DiagnoseSentinelCalls, DiagnoseAlwaysNonNullPointer): a null

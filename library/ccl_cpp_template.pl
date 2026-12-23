@@ -432,11 +432,11 @@ cpp_member_declared(C, N, T) :- '$cpp_base_slot'(C, B, _), cpp_member_declared(B
 cpp_storage_off(base(Q0, S), base(Q, S)) :- !, cpp_storage_words_off(Q0, Q).
 cpp_storage_off(ptr(Q0, T0), ptr(Q, T)) :- !, cpp_storage_words_off(Q0, Q), cpp_storage_off(T0, T).   % a pointer object's own alignment too (0.206)
 cpp_storage_off(arr(N, T0), arr(N, T)) :- !, cpp_storage_off(T0, T).
-cpp_storage_off(ref(Q, T0), ref(Q, T)) :- !, cpp_storage_off(T0, T).
-cpp_storage_off(rref(Q, T0), rref(Q, T)) :- !, cpp_storage_off(T0, T).
+cpp_storage_off(ref(Q0, T0), ref(Q, T)) :- !, ( is_list(Q0) -> cpp_storage_words_off(Q0, Q) ; Q = Q0 ), cpp_storage_off(T0, T).
+cpp_storage_off(rref(Q0, T0), rref(Q, T)) :- !, ( is_list(Q0) -> cpp_storage_words_off(Q0, Q) ; Q = Q0 ), cpp_storage_off(T0, T).
 cpp_storage_off(T, T).
 cpp_storage_words_off([], []).
-cpp_storage_words_off([W|Ws], Ws1) :- ( nonvar(W), ( memberchk(W, [static, extern, thread_local, register, inline, packed]) ; W = aligned(_) ; W = ualign(_) ) -> cpp_storage_words_off(Ws, Ws1) ; Ws1 = [W|Ws2], cpp_storage_words_off(Ws, Ws2) ).   % a member's GCC `packed' and its place below its alignment too (0.206)
+cpp_storage_words_off([W|Ws], Ws1) :- ( nonvar(W), ( memberchk(W, [static, extern, thread_local, register, inline, packed]) ; W = aligned(_) ; W = ualign(_) ; W = gattr(G), ccl_use_mark(G) ) -> cpp_storage_words_off(Ws, Ws1) ; Ws1 = [W|Ws2], cpp_storage_words_off(Ws, Ws2) ).   % a member's GCC `packed' and its place below its alignment too (0.206)
 cpp_nx_fn_name(N) :- ( ccl_nothrow(N) ; ccl_lib_nothrow(N) ), !.
 %% A NOEXCEPT FUNCTION'S NAME OR ADDRESS DEDUCES A POINTER TO A NOEXCEPT FUNCTION (C++17, [except.spec]/2, [dcl.spec.auto]; 0.205):
 %% `auto r = &nf;' and `auto s = nf;' as decltype(&nf) has it -- the table's type of the name keeps the plain mark (ccl_own_fn_nx),

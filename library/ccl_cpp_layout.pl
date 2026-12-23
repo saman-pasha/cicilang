@@ -988,7 +988,7 @@ cpp_declare_members([ctor(_, Qs, Ps, _, _)|Ms], C) :- memberchk(requires(_), Qs)
     cpp_declare_members(Ms, C).
 cpp_declare_members([ctor(L, Qs, Ps, _, _)|Ms], C) :- !,
     cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT), ( cpp_ctor_va_q(Qs) -> V = true, cpp_ctor_va_twin(L, C, Ps) ; V = false ),   % a constructor with an ellipsis is variadic (1.6.155)
-    ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps),
+    ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps), forall(( member(gattr(G), Qs), ccl_use_mark(G) ), assertz('$cpp_ctor_mark'(Name, G))),   % its deprecated and nodiscard (1.6.196)
     ( cpp_has_nv_form(C), \+ cpp_lib_class(C) -> atom_concat(Name, '.nv', NV), cpp_vtt_type(VttT), ccl_declare(NV, fn(base([], [void]), [param(ThisT, this), param(VttT, '$vtt')|Ps1], V)) ; true ),   % the base variant takes its part of the VTT (0.172)
     cpp_declare_members(Ms, C).
 cpp_declare_members([dtor(_, _, _)|Ms], C) :- !,

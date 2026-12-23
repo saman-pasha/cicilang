@@ -924,6 +924,19 @@ cpp_dm_component([0'D, D|Cs], Cs, S, S, P0, P) :- memberchk(D, [0'0, 0'1, 0'2]),
 cpp_dm_component(Cs, Rest, S, S, P0, P) :- cpp_dm_unq(Cs, Rest, U), ( P0 == '' -> P = U ; atomic_list_concat([P0, '::', U], P) ).
 cpp_dm_last(P, L) :- atomic_list_concat(Ps, '::', P), last(Ps, L0), ( sub_atom(L0, B, _, _, '<') -> sub_atom(L0, 0, B, _, L) ; L = L0 ).
 cpp_dm_unq(Cs, Rest, U) :- cpp_dm_digits(Cs, C1, Ds), Ds \== [], number_codes(N, Ds), length(Id, N), append(Id, Rest, C1), atom_codes(U, Id).
+cpp_dm_unq([0'c, 0'v|Cs], Rest, U) :- !, cpp_dm_type(Cs, Rest, [], _, T), atom_concat('operator ', T, U).   % ... a conversion function and an operator (1.6.196)
+cpp_dm_unq([A, B|Cs], Cs, U) :- atom_codes(C, [A, B]), cpp_ita_op(Op, C), !, ( sub_atom(Op, 0, 1, _, O1), memberchk(O1, [n, d, c]) -> atom_concat('operator ', Op, U) ; atom_concat(operator, Op, U) ).
+%% ... A FUNCTION AS CLANG'S WORDS NAME IT (1.6.196): its last component with its template's arguments, `f5<int>', `operator+=', `S', and
+%% the name that the program's tokens have of it
+cpp_fn_shown(Sym, Shown, Tok) :- atom_codes(Sym, [0'_, 0'Z|Cs]), catch(cpp_dm_name(Cs, _, [], _, N, _, _), _, fail), atom_codes(N, Ns), cpp_dm_split(Ns, 0, [], S0),
+    cpp_dm_spaced(S0, S1), atom_codes(Shown, S1), ( sub_atom(Shown, 0, _, _, operator) -> Tok = operator ; append(T0, [0'<|_], S1) -> atom_codes(Tok, T0) ; Tok = Shown ), !.
+cpp_dm_split([], _, Rv, S) :- reverse(Rv, S).
+cpp_dm_split(Cs, 0, _, Cs) :- append("operator", _, Cs), !.
+cpp_dm_split([0':, 0':|Cs], 0, _, S) :- !, cpp_dm_split(Cs, 0, [], S).
+cpp_dm_split([C|Cs], D, Rv, S) :- ( C =:= 0'< -> D1 is D + 1 ; C =:= 0'> -> D1 is D - 1 ; D1 = D ), cpp_dm_split(Cs, D1, [C|Rv], S).
+cpp_dm_spaced([], []).   % (clang's types put a space before a pointer's `*', LLVM's demangler none)
+cpp_dm_spaced([C, 0'*|Cs], [C, 32, 0'*|Ss]) :- C \== 0'*, C \== 32, C \== 0'(, C \== 0'r, !, cpp_dm_spaced(Cs, Ss).
+cpp_dm_spaced([C|Cs], [C|Ss]) :- cpp_dm_spaced(Cs, Ss).
 cpp_dm_digits([D|Cs], R, [D|Ds]) :- code_type(D, digit), !, cpp_dm_digits(Cs, R, Ds).
 cpp_dm_digits(Cs, Cs, []).
 %% the substitutions: S_ the first, S<base 36>_ the later ones, and the ABI's abbreviations
