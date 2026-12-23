@@ -38,6 +38,8 @@ ctors|w|ctors2.c|
 attrs|w|attrs1.c|
 attrs|w|attrs2.c|
 attrs|w|attrs3.c|
+attrs|w|attrs4.c|
+attrs|w|attrs5.c|--target=arm64-apple-macosx14
 enumtd|w|enumtd1.c|
 enumtd|w|enumtd2.c|
 enumtd|w|enumtd3.c|

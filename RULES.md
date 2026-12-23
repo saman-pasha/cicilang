@@ -2147,7 +2147,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `expanded from macro 'SECNAME'` of each macro, the file's tokens read after their expansion where one of them names a
   macro so (1.6.174; `dr_macho_by_macro/2`; fixtures `test/c/machosec2.c`, which holds both forms, and `machosec3.c` and
   `machosec4.c`, each one form alone); they were the lowering's words, with no note
-  and under `-w` too, in 1.6.173.
+  and under `-w` too, in 1.6.173. A MACRO WHOSE BODY IS THE ATTRIBUTE'S NAME AND ITS ARGUMENT ALONE, `#define S
+  section("s")` in `__attribute__((S))`, is asked too, and an alignment's, `#define B aligned(3)` and `#define AL
+  _Alignas(6)` (`dr_body_has/3`'s `words`; `test/c/group196/J/attrs4.c`, `attrs5.c`): the section said no note, and the
+  alignment, no word. (1.6.196)
 - THE SDK'S WORDS OF A DARWIN TARGET (1.6.173; clang's Darwin toolchain over `$SDKROOT`, which it makes the default of
   `-isysroot`; `dr_sdk_words/1`, `dr_sdk_unsettled/6`, `dr_sdk_family/3`, `dr_sdk_target_text/4`, `dr_driver_warn/2`;
   the preprocessor's `pp_sdk_info/3`; the test SDKs `test/c/sdk/MacOSX15.5.sdk`, of full settings, `MacOSX14.2.sdk`, of

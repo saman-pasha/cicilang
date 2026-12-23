@@ -2725,7 +2725,7 @@ dr_macho_section_words(_, []).
 %% holds, is read in the file's tokens after their expansion, and the word says clang's note `expanded from macro 'SECNAME''
 %% at the macro's line (dr_uattr_emit/4); the lowering said it with no note, `-w' or not
 dr_macho_by_macro(_, Ts) :- append(_, [tok(id, N, _), tok(p, '(', _), tok(id, _, _)|_], Ts), memberchk(N, [section, '__section__']), !.
-dr_macho_by_macro(F, _) :- dr_macro_holds(F, attr).
+dr_macho_by_macro(F, _) :- ( dr_macro_holds(F, attr) -> true ; dr_macro_holds(F, words([section, '__section__'])) ).
 %% AN ALIGNMENT'S ARGUMENT, IN CLANG'S WORDS (1.6.174; clang's Sema::AddAlignedAttr): GCC's `aligned(E)' -- in __attribute__ or
 %% [[gnu::aligned(E)]], of an object, a member, a parameter, a typedef, a record -- and C's `_Alignas(E)', C23's `alignas(E)':
 %% a value that is not a power of 2 is `requested alignment is not a power of 2' -- 0 too, but `_Alignas(0)', which C takes --,
@@ -2740,7 +2740,7 @@ dr_align_words(F, Ws) :- dr_tok_file(F, Ts0), ( dr_align_by_macro(F, Ts0), catch
     findall(W, dr_align_word(Ts, W), Ws0), nb_setval('$dr_align_file', none), nb_setval('$dr_align_src', none), Ws0 \== [], !, msort(Ws0, Ws1), dr_ws_by_line(Ws1, Ws).
 dr_align_words(_, []).
 dr_align_by_macro(_, Ts) :- append(_, [tok(id, N, _), tok(p, '(', _), tok(id, _, _)|_], Ts), memberchk(N, [aligned, '__aligned__', '_Alignas', alignas]), !.
-dr_align_by_macro(F, _) :- dr_macro_holds(F, attr).
+dr_align_by_macro(F, _) :- ( dr_macro_holds(F, attr) -> true ; dr_macro_holds(F, words([aligned, '__aligned__', '_Alignas', alignas])) ).   % ... and one whose body is the attribute's name and its argument, `#define B aligned(3)' in `__attribute__((B))' (1.6.196)
 dr_align_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|R0], Ts), memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(R0, 0, In, _),
     append(_, [tok(id, N, NL), tok(p, '(', _)|R1], In), memberchk(N, [aligned, '__aligned__']), dr_group(R1, 0, [], Args, _, _), dr_align_check(gnu, Args, NL, W).
 dr_align_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']), ( R0 = [tok(p, '::', _)|R1] -> true ; R0 = [tok(p, ':', _), tok(p, ':', _)|R1] ),
@@ -3842,6 +3842,7 @@ dr_macro_holds(F, Kind) :- nb_setval('$dr_xfile', F), dr_used_macros(F, Ms), mem
 dr_macro_has(Kind, M, Seen, D) :- D < 6, \+ memberchk(M, Seen), ( dr_macro_body(M, _, Body) ; catch(dr_macro_old_body(M, Body), _, fail) ),   % ... a body that a later #define replaced too (1.6.188)
     ( dr_body_has(Kind, M, Body) -> true ; member(tok(id, M2, _), Body), M2 \== M, D1 is D + 1, dr_macro_has(Kind, M2, [M|Seen], D1) ), !.
 dr_body_has(spec, _, Body) :- member(tok(K, W, _), Body), ( K == kw, memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef, struct, union, enum, '_Atomic', '_Thread_local', '__thread', thread_local]) ; K == id, memberchk(W, ['__attribute__', '__attribute']) ), !.
+dr_body_has(words(Ns), _, Body) :- member(tok(_, W, _), Body), atom(W), memberchk(W, Ns), !.
 dr_body_has(tiny, _, Body) :- member(tok(float, X, _), Body), number(X), X =:= 0.0, !.
 dr_body_has(attr, _, Body) :- ( member(tok(id, W, _), Body), memberchk(W, ['__attribute__', '__attribute']) ; append(_, [tok(p, '[', _), tok(p, '[', _)|_], Body) ), !.   % an attribute's opening (1.6.167, dr_uattr_warns/2)
 dr_body_has(lit, _, Body) :- member(tok(K, big(A), _), Body), memberchk(K, [int, long, llong]), catch(pp_big_unsigned(A), _, fail), !.
