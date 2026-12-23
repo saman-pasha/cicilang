@@ -7778,11 +7778,16 @@ ir_inst_lambdas(_, Ws0, Ws) :- nb_getval('$ir_wheld', Hs0), nb_setval('$ir_wheld
 ir_inst_held([], _, Ws, Ws).
 ir_inst_held([h(New, Lo, Hi)|Hs], Ow, Ws0, Ws) :- length(Ws0, K), Me = m(none, Lo, Hi), ir_warn_inner(New, b(0, 0, 0, K), Me, Ow, [], Ws0, Ws1), findall(o(W, Me), member(W, New), Ow1), append(Ow1, Ow, Ow2), ir_inst_held(Hs, Ow2, Ws1, Ws).
 ir_lambda_name(N) :- atom(N), sub_atom(N, 0, _, _, 'lambda.').
-ir_inst_marked(Ws, Name, Us) :- Ws = [w(_, P, L)|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, last(Ws, w(_, P1, L1)), append([w('$inst'(on(Ns)), P, L)|Ws], [w('$inst'(off), P1, L1)], Us).
+ir_inst_marked(Ws, Name, Us) :- Ws = [w(_, P, L)|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, last(Ws, w(_, P1, L1)),
+    (   Ns = [n(_, sub, _, _)|Ns1] -> ir_warn_split(Ws, Now, Late), ( Now == [] -> Us0 = [] ; append([w('$inst'(on(Ns)), P, L)|Now], [w('$inst'(off), P1, L1)], Us0) ), ( Late == [] -> Us1 = [] ; append([w('$inst'(on(Ns1)), P, L)|Late], [w('$inst'(off), P1, L1)], Us1) ), append(Us0, Us1, Us)   % what Sema holds to the lambda's end is said once it is substituted
+    ;   append([w('$inst'(on(Ns)), P, L)|Ws], [w('$inst'(off), P1, L1)], Us) ).
 ir_inst_marked(Ws, _, Ws).
+ir_inst_chain(Name, D, [n(L, sub, none, 1)|Ns]) :- D > 0, ir_inst_lambda(Name, P, L), !, D1 is D - 1, ir_inst_chain(P, D1, Ns).   % a lambda of an instance's body, which the instance substitutes into (1.6.196)
 ir_inst_chain(Name, D, [n(L, T, F, K)|Ns]) :- D > 0, atom(Name), catch('$cpp_inst_at'(Name, L, P), _, fail), catch(ir_inst_text(Name, T), _, fail), !, ( ir_inst_base(Name, F) -> true ; F = none ),
     ( F \== none, findall(M, ( '$cpp_inst_at'(M, L, _), ir_inst_base(M, F1), F1 == F ), Ms), nth1(K, Ms, Name) -> true ; K = 1 ), D1 is D - 1, ir_inst_chain(P, D1, Ns).
 ir_inst_chain(_, _, []).
+%% a closure's operator() that no call makes an instance, in an instance's body: the instance and the lambda's line
+ir_inst_lambda(Name, P, L) :- ir_lambda_name(Name), \+ catch('$cpp_inst_at'(Name, _, _), _, fail), sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_in'(C, P, L), _, fail), !.
 %% ... the name that the call writes, by which the driver finds its line in a statement of several
 ir_inst_base(Name, F) :- '$cpp_fninst'(Name, F0, _, _, _, _, _), !, F = F0.
 ir_inst_base(Name, M) :- '$cpp_minst'(Name, _, M0, _, _, _, _, _, _), !, atom(M0), M = M0.
@@ -7814,8 +7819,8 @@ ir_inst_spaced([], []).
 %% end ('$ir_wowners' has each placed lambda's word with its lines). A word that no function's lines hold, `$cpp_ginit''s or a lambda's
 %% of a global, goes before the block of the first function after its line
 ir_warn_place(Name, _, New, Old) :- atom(Name), catch('$cpp_dmi_ctor'(Name, _, _), _, fail), !, ( nb_current('$ir_ctor_words', Cs) -> true ; Cs = [] ), nb_setval('$ir_ctor_words', [Name-New|Cs]), nb_setval('$ir_warnings', Old).   % an implicit default constructor's, said at its first use (1.6.196, cpp_dmi_note/5)
-ir_warn_place(Name, _, New, Old) :- ir_lambda_name(Name), New = [W1|_], W1 \= w('$inst'(_), _, _), sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail), !,
-    findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi), ( nb_current('$ir_wheld', Hs) -> true ; Hs = [] ), nb_setval('$ir_wheld', [h(New, Lo, Hi)|Hs]), nb_setval('$ir_warnings', Old).
+ir_warn_place(Name, _, New, Old) :- ir_lambda_name(Name), New = [_|_], sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail), !,
+    ( catch('$cpp_inst_at'(Name, CL, _), _, fail), integer(CL) -> Lo = CL, Hi = CL ; findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi) ), ( nb_current('$ir_wheld', Hs) -> true ; Hs = [] ), nb_setval('$ir_wheld', [h(New, Lo, Hi)|Hs]), nb_setval('$ir_warnings', Old).
 ir_warn_place(Name, N0, New, Old) :- atom(Name), ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ),
     (   sub_atom(Name, 0, _, _, 'lambda.') -> New = [_|_], \+ ( sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail) ), \+ ( member(w(_, P, _), New), P \== none ), findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi),
         findall(FL-b(FL, La, S, E), ( member(b(FL, La, S, E), Bs), FL =< Lo ), Cs0), msort(Cs0, Cs), reverse(Old, F0), ( nb_current('$ir_wowners', Ow0) -> true ; Ow0 = [] ),
@@ -7824,7 +7829,7 @@ ir_warn_place(Name, N0, New, Old) :- atom(Name), ( nb_current('$ir_wblocks', Bs)
     ;   sub_atom(Name, 0, _, _, '$cpp_ginit') -> New = [_|_], reverse(Old, F0), ir_warn_globals(New, Bs, F0, F1), reverse(F1, Ws), nb_setval('$ir_warnings', Ws)
     ;   nb_current('$ir_fn_line', FL), integer(FL), FL > 0, ir_word_file(Name, none), ( nb_current('$ir_line_seen', La), integer(La), La >= FL -> true ; La = FL ), ( member(b(FL0, _, S0, _), Bs), integer(S0), FL0 > FL -> S = inst, E = inst ; length(New, K), S = N0, E is N0 + K ), nb_setval('$ir_wblocks', [b(FL, La, S, E)|Bs]), fail ).   % a template's instance, a function of an earlier line than one before it, keeps its own at the unit's end, as clang instantiates it
 ir_warn_inner([], _, _, _, Bs, F, F) :- nb_setval('$ir_wblocks', Bs).
-ir_warn_inner([W|Ws], b(CL, CLa, S, E), Me, Ow, Bs, F0, F) :- W = w(_, _, L), Me = m(_, _, Hi), ( ir_warn_at_once(W) -> Lm = L ; Lm = Hi ),
+ir_warn_inner([W|Ws], b(CL, CLa, S, E), Me, Ow, Bs, F0, F) :- W = w(_, _, L), Me = m(_, Lo0, Hi), ( ir_warn_at_once(W) -> Lm is max(L, Lo0) ; Lm = Hi ),
     length(Pre, S), append(Pre, R0, F0), K is E - S, length(Blk, K), append(Blk, _, R0),
     ( nth0(I, Blk, X), ir_warn_past(X, Lm, Me, Ow) -> At is S + I ; At = E ),
     ir_warn_insert(W, At, F0, F1), E1 is E + 1,
@@ -8158,7 +8163,7 @@ ir_side_effect_node(assign(_, _, _)).
 ir_side_effect_node(call(id(B), _)) :- ccl_atomic_expr(B, _).   % clang's AtomicExpr (1.6.196)
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), catch('$cpp_inst_at'(N, _, _), _, fail), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
+ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), ( catch('$cpp_inst_at'(N, _, _), _, fail) -> true ; ir_inst_lambda(N, _, _) ), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
 ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, empty_range, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.

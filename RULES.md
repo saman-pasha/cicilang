@@ -22393,7 +22393,11 @@ in the first topic (The ccllib gate).
   function 'Box<int>::g'`, a generic lambda's `'main()::(lambda)::operator()<int>'`, then each instance whose body asked it, once an
   instance. The words of an instance stand between two marks, `'$inst'(on(Notes))` and `'$inst'(off)`; a lambda's in an instance, which
   is lowered before the instance, wait for it (`'$ir_wheld'`); a floating literal's conversion in an instance is held to its body's end
-  (clang's PruneWarnings). The words had no note. `instnote1.cpp`, `instnote2.cpp`. (1.6.196)
+  (clang's PruneWarnings). THE MARKS NEST, and the notes are said under a word whose stack is not the last word's (Sema's
+  LastEmittedCodeSynthesisContextDepth): a generic lambda's instance stands in its asker's words where the call that asks it stands,
+  and a lambda of an instance's body has first `while substituting into a lambda expression here` at the lambda (`ir_inst_lambda/3`,
+  `'$cpp_lambda_in'`), what Sema holds to the lambda's end said once it is substituted, with the instance's note. The words had no
+  note. `instnote1.cpp`, `instnote2.cpp`, `instnote3.cpp`. (1.6.196)
 - ... A CONST OBJECT'S VALUE AND CHARACTERS (1.6.112; clang's EvaluateAsInt and tryEvaluateStrLen, which read an object
   that is const and not volatile, its initializer a constant; `ir_cobj_local/2`, `ir_cobj_global/2`, `ir_cobj/4`,
   `ir_cobj_fold/3`, `ir_fort_expr_cs/4`): a size named by a const integer -- `const int n = 8; memcpy(b, src, n);`, a

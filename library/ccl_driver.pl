@@ -3281,7 +3281,7 @@ dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, L0), P, L)|Ws], F0, Last) :- L0 
     dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, at(NL)), P, LT)|Ws], F0, Last).
 dr_ir_warnings_([w(fmt(C, call, sarr(K, H, Nd, I)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), C = c(N, _),   % an argument for `[static 3]', where a declaration's tokens have the word (1.6.196, ir_static_args/3)
     ( catch(dr_static_param(F, N, I, NF, NL), _, fail) -> dr_ir_warnings_([w(fmt(C, call, sarr(K, H, Nd, NF, NL)), P, L)|Ws], F0, Last) ; dr_ir_warnings_(Ws, F0, Last) ).
-dr_ir_warnings_([w('$inst'(X), _, _)|Ws], F0, Last) :- !, ( X = on(Ns) -> nb_setval('$dr_inst', Ns) ; nb_setval('$dr_inst', []) ), dr_ir_warnings_(Ws, F0, Last).   % an instance's words begin and end (1.6.196, ir_inst_marked/3)
+dr_ir_warnings_([w('$inst'(X), _, _)|Ws], F0, Last) :- !, ( nb_current('$dr_inst', St0), is_list(St0) -> true ; St0 = [] ), ( X = on(Ns) -> St = [Ns|St0] ; St0 = [_|St] -> true ; St = [] ), nb_setval('$dr_inst', St), dr_ir_warnings_(Ws, F0, Last).   % an instance's words begin and end (1.6.196, ir_inst_marked/3)
 dr_ir_warnings_([w(nd(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a call whose result is to be used, at its callee's own line with every macro's note (1.6.196, ir_unused_say/3)
     ( catch(dr_nd_place(F, L, Tok, LT), _, fail) -> dr_line_file(LT, L1), ( integer(LT) -> Ns = none ; catch(dr_line_notes(LT, Ns), _, fail) -> true ; Ns = none ) ; L1 = L, Ns = none ),
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
@@ -3932,7 +3932,11 @@ dr_brace_items([tok(p, '}', _)|_], 0, Cur, [It]) :- !, reverse(Cur, It).
 dr_brace_items([tok(p, ',', _)|Ts], 0, Cur, [It|Its]) :- !, reverse(Cur, It), dr_brace_items(Ts, 0, [], Its).
 dr_brace_items([T|Ts], D, Cur, Its) :- dr_tok_depth(T, D, D1), dr_brace_items(Ts, D1, [T|Cur], Its).
 %% ... an instance's first word's notes of what asked it
-dr_inst_say(F) :- ( nb_current('$dr_inst', Ns), Ns = [_|_] -> nb_setval('$dr_inst', []), forall(member(n(L, T, N, K), Ns), ( ( N \== none, catch(dr_inst_line(F, L, N, K, L1), _, fail) -> true ; L1 = L ), dr_note_line(F, L1, ['in instantiation of ', T, ' requested here']) )) ; true ).
+%% ... under a word whose stack is not the last word's (1.6.196; Sema's LastEmittedCodeSynthesisContextDepth): the marks nest, an
+%% instance's lambda within it
+dr_inst_say(F) :- ( nb_current('$dr_inst', [Ns|_]) -> true ; Ns = [] ), ( nb_current('$dr_inst_last', Ns0) -> true ; Ns0 = [] ), Ns \== Ns0, nb_setval('$dr_inst_last', Ns), !,
+    forall(member(n(L, T, N, K), Ns), ( T == sub -> dr_note_line(F, L, ['while substituting into a lambda expression here']) ; ( ( N \== none, catch(dr_inst_line(F, L, N, K, L1), _, fail) -> true ; L1 = L ), dr_note_line(F, L1, ['in instantiation of ', T, ' requested here']) ) )).
+dr_inst_say(_).
 dr_inst_line(F, L, N, K, L1) :- dr_vp_tokens(F, L, Xs), findall(LT, member(tok(id, N, LT), Xs), LTs), length(LTs, C), C > 0, I is min(K, C), nth1(I, LTs, LT), dr_line_file(LT, L1).
 dr_mnote_say :- ( nb_current('$dr_mnote', N) -> dr_mnote_one(N) ; true ).
 %% the note of a macro whose body wrote a format's or a size's call is that warning's alone (dr_token_line/4, 1.6.167)
