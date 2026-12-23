@@ -162,3 +162,9 @@ vecwords|w|vecw31.c
 vecwords|w|vecw32.c
 vecwords|w|vecwx09.cpp
 arm64e|f|arm64e1.cpp|--target=arm64e-apple-macos15
+vmtype|r|vmtype1.c|
+vmtype|r|vmtype2.c|
+vmtype|r|vmtype3.c|
+vmtype|r|vmtype4.c|
+vmtype|r|vmtype5.c|
+vmtype|r|vmtype1.c|-g
