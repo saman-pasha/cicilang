@@ -240,7 +240,7 @@ cpp_lib_outer_key(Qs, NP, N, K) :- member(q(_, N, _), Qs), \+ memberchk(q(_, N, 
 cpp_using_map(name(scoped(Path, N)), NP, Qs, [N-K]) :- atom(N), cpp_abs_ns_path(Path, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), Ns \== bare, !, atomic_list_concat([Ns, '.', N], K).
 cpp_using_map(namespace(Q), NP, Qs, Map) :- cpp_using_ns_segs(Q, Segs), Segs \== [],
     (   Segs = [global|Abs] -> Cand = Abs
-    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( ( memberchk(q(_, _, Cand0), Qs) -> true ; '$cpp_ns_dir'(Cand0, _) ) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ) -> true ),   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
+    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( ( memberchk(q(_, _, Cand0), Qs) -> true ; catch('$cpp_ns_dir'(Cand0, _), _, fail) ) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ) -> true ),   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
     cpp_dir_closure([Cand], [], Cs), findall(N-K, ( member(C, Cs), member(q(Ns, N, C), Qs), Ns \== bare, atomic_list_concat([Ns, '.', N], K) ), Map), !.
 cpp_using_map(_, _, _, []).
 %% A USING-DIRECTIVE IS TRANSITIVE ([namespace.udir]/4; 1.6.202): the directives that the nominated namespace holds, an unnamed namespace's own
@@ -435,7 +435,7 @@ cpp_scoped_last(tmpl(N, _), N) :- atom(N).
 cpp_abs_ns_path([global|P], N, _, Qs, Cand) :- !, forall(member(S, P), atom(S)), ( P \== [], memberchk(q(_, N, P), Qs) -> Cand = P ; cpp_anon_in(P, N, Qs, Cand) ).
 cpp_abs_ns_path(P, N, NP, Qs, Cand) :- P \== [], forall(member(S, P), atom(S)), memberchk(q(_, N, _), Qs),
     length(NP, Len), between(0, Len, J), K is Len - J, length(Pre, K), append(Pre, _, NP), append(Pre, P, Cand0),
-    ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, N, Qs, Cand) -> true ; '$cpp_ns_dir'(Cand0, _), cpp_dir_closure([Cand0], [], [_|Cs]), member(Cand, Cs), memberchk(q(_, N, Cand), Qs) ), !.   % ... or in a namespace that its using-directives nominate ([namespace.qual]/2; 1.6.202)
+    ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, N, Qs, Cand) -> true ; catch('$cpp_ns_dir'(Cand0, _), _, fail), cpp_dir_closure([Cand0], [], [_|Cs]), member(Cand, Cs), memberchk(q(_, N, Cand), Qs) ), !.   % ... or in a namespace that its using-directives nominate ([namespace.qual]/2; 1.6.202)
 %% ... and a namespace's UNNAMED namespace where the namespace itself declares no such name ([namespace.qual]/2: the members of
 %% the namespaces its using-directives nominate, the unnamed one's implicit directive among them; 0.192): `n::deep()' and `::helper()'
 %% ... AND AN UNNAMED NAMESPACE ANYWHERE IN THE PATH (1.6.172): `deep::g' and `using namespace deep;' over `namespace { namespace

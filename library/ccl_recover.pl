@@ -455,11 +455,12 @@ ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected \')\'', !, ccl_rc_stray_start(Pre,
     ; ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) -> ccl_rc_stray_param(R, Pre, Ts)
     ; Pre1 \== [], \+ ccl_rc_declares(St), ccl_rc_past_semi(R, R1), last(Pre, tok(_, _, L)), append(Pre1, [tok(p, ';', L)|R1], Ts) ).
 ccl_rc_stray(M, R, Pre, Ts) :- memberchk(M, ['expected \';\' after expression', 'expected \';\' after struct', 'expected \';\' after union', 'expected \';\' after enum']), !, last(Pre, tok(_, _, L)), nb_setval('$ccl_rc_last', none), append(Pre, [tok(p, ';', L), tok(other, 0, L)|R], Ts).
-ccl_rc_stray(M, R, Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), !, ccl_rc_past_semi(R, R1), last(Pre, tok(_, _, L)), append(Pre, [tok(p, ';', L)|R1], Ts).
+ccl_rc_stray(M, R, Pre, Ts) :- ( sub_atom(M, 0, _, _, 'expected \';\'') ; sub_atom(M, 0, _, _, 'expected function body') ), !, ccl_rc_past_semi(R, R1), last(Pre, tok(_, _, L)), append(Pre, [tok(p, ';', L)|R1], Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- memberchk(M, ['expected expression', 'expected identifier or \'(\'', 'expected unqualified-id']), ccl_rc_stray_start(Pre, Pre1, St), ccl_rc_past_semi(R, R1),
     (   Pre1 == [], \+ ( append(D, [tok(p, '=', _)|_], St), \+ memberchk(tok(p, '[', _), D) ) -> ccl_rc_names(St), Ts = R1
     ;   append(D, [tok(p, '=', L)|_], St), ccl_rc_declares(D), \+ memberchk(tok(p, '[', _), D) -> append(Pre1, D, P2), append(P2, [tok(p, ';', L)|R1], Ts)
     ;   last(Pre, tok(_, _, L)), ( ccl_rc_declares(St) -> ccl_rc_names(St) ; true ), append(Pre1, [tok(p, ';', L)|R1], Ts) ).
+ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected identifier', last(Pre, tok(kw, goto, L)), !, ccl_rc_stmt_start(Pre, Pre1, _), nb_setval('$ccl_rc_last', none), append(Pre1, [tok(p, ';', L), tok(other, 0, L)|R], Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected parameter declarator', !, ccl_rc_stray_param(R, Pre, Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- ( sub_atom(M, 0, _, _, 'expected \'}\' or') ; sub_atom(M, 0, _, _, 'expected \'= constant') ), !, ccl_rc_to_sep(R, R1), append(Pre, R1, Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- ( M == 'type name requires a specifier or qualifier' ; sub_atom(M, 0, _, _, 'expected member name') ), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_past_semi(R, R1), append(Pre1, R1, Ts).
