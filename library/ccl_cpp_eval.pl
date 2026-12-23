@@ -19,6 +19,9 @@ cpp_const_value(E, V) :- cpp_const_fold(E, V), !.
 %% __find_idx(__i + 1, __matches), __matches[__i])' -- a conditional whose arms hold the recursive call, so
 %% ccl_const_eval failed on the whole expression and nothing here reached the call.
 cpp_const_value(E0, V) :- cpp_const_reduce(E0, E), E \== E0, !, cpp_const_value(E, V).
+%% ... AND ONE OVER A CONSTEXPR POINTER, REFERENCE OR UNION BY THE EVALUATOR, which holds its value (1.6.196): `int arr[*m]', `case rr:', `T<u.i>'
+cpp_const_value(E, V) :- nb_current('$cpp_cx_seen', yes), compound(E), nb_current('$cpp_in_lib', no), cpp_fold_depth(0), \+ nb_current('$cpp_cx_asked', yes), nb_setval('$cpp_cx_asked', yes),
+    ( catch(cpp_eval_expr(E, [], V0), X, ( nb_setval('$cpp_cx_asked', no), throw(X) )) -> nb_setval('$cpp_cx_asked', no) ; nb_setval('$cpp_cx_asked', no), fail ), cpp_eval_scalar(V0), V = V0.
 cpp_const_fold(call(id(F), []), 1) :- nb_current('$cpp_eval_ce', on), memberchk(F, [is_constant_evaluated, '__libcpp_is_constant_evaluated']), !.   % A CONSTANT EVALUATION'S OWN CALL (0.197): the evaluator answers it inside a call, cpp_eval_reduce/3
 cpp_const_fold(call(id(F), Args), V) :- atom(F), ( cpp_fold_depth(0) -> nb_setval('$cpp_eval_faulted', no) ; true ), cpp_eval_fn(F, Params, Ss),   % the evaluator (0.96, 0.98, 0.99): statements, aggregates, pointers, cells; a SCALAR answer here
     cpp_eval_args(Params, Args, [], Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V0),
@@ -28,6 +31,7 @@ cpp_const_fold(call(id(F), Args), V) :- atom(F), \+ nb_current('$cpp_eval_faulte
     (   cpp_param_binds(Params, Args, B0), cpp_road_args(B0, B), cpp_replace_ids(E0, B, E), cpp_eval_body_scope(cpp_const_value(E, V))   % the body's free names the file's, not the caller's (0.258), each argument folded where the caller wrote it
     ->  nb_setval('$cpp_fold_depth', D)
     ;   nb_setval('$cpp_fold_depth', D), fail ).
+cpp_const_fold(call(id(F), Args), V) :- memberchk(F, [strlen, wcslen, memcmp, wmemcmp, strcmp]), nb_current('$cpp_in_lib', no), !, cpp_eval_reduce(call(id(F), Args), [], int(V)), integer(V).   % a builtin of the characters' (1.6.196)
 %% A REDUCTION THAT CHANGED NOTHING IS NO VALUE (0.121): the evaluator leaves an expression it cannot take as it was, and cpp_eval_value hands that back to cpp_const_value -- which came here again with the same
 %% term, for ever (no depth limit covers a member): `const bool v = as(b).vl();' over a derived class's object and a template that returns its argument's reference compiled for 20 minutes (the std::visit prologue).
 cpp_const_fold(member(E, F), V) :- compound(E), E \= id(_), cpp_eval_reduce(member(E, F), [], R), R \== member(E, F), cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % `make(5).y': a member of a call's aggregate answer (0.98)
@@ -91,7 +95,7 @@ cpp_eval_unfaulted(G) :- ( nb_current('$cpp_eval_why', W) -> true ; W = none ), 
 cpp_eval_why_back(W, Q) :- nb_setval('$cpp_eval_why', W), nb_setval('$cpp_eval_faulted', Q).
 cpp_eval_call_of(As, F, Params, Ss, Args, V) :- nb_setval('$cpp_eval_cargs', As), cpp_eval_call(F, Params, Ss, Args, V).
 %% the frame of a body: its function, the call's written arguments and their values, and the line of the call
-cpp_eval_in_frame(F, Ps, Vs, G) :- ( nb_current('$cpp_eval_frames', Fs0) -> true ; Fs0 = [] ), ( nb_current('$cpp_eval_line', L0) -> true ; L0 = 0 ), ( nb_current('$cpp_eval_cargs', As) -> true ; As = [] ),
+cpp_eval_in_frame(F, Ps, Vs0, Env, G) :- findall(V, ( nth0(I, Vs0, V1), ( nth0(I, Ps, P), arg(2, P, PN), memberchk(PN-'$cell'(Id), Env) -> V = '$cellv'(Id) ; V = V1 ) ), Vs), ( nb_current('$cpp_eval_frames', Fs0) -> true ; Fs0 = [] ), ( nb_current('$cpp_eval_line', L0) -> true ; L0 = 0 ), ( nb_current('$cpp_eval_cargs', As) -> true ; As = [] ),
     nb_setval('$cpp_eval_cargs', []), nb_setval('$cpp_eval_frames', [fr(F, Ps, As, Vs, L0)|Fs0]),
     ( catch(G, X, ( cpp_eval_frame_back(Fs0, L0), throw(X) )) -> cpp_eval_frame_back(Fs0, L0) ; cpp_eval_frame_back(Fs0, L0), fail ).
 cpp_eval_frame_back(Fs, L) :- nb_setval('$cpp_eval_frames', Fs), nb_setval('$cpp_eval_line', L).
@@ -102,7 +106,7 @@ cpp_eval_call(F, Params, Ss, Args, V) :-
     ( cpp_eval_nce(F) -> cpp_eval_fault(nce(F)) ; cpp_eval_ncl(F) -> cpp_eval_fault(nce(F)) ; true ),   % a function of the program's that is not constexpr is no call a constant evaluation makes (0.258, cpp_note_nce/4), noted (1.6.22)
     cpp_fold_depth(D), D < 32, D1 is D + 1, nb_setval('$cpp_fold_depth', D1),
     (   cpp_eval_bind_params(Params, Args, Env01), ( cpp_eval_ret_type(F, RT) -> ( cpp_eval_ref_type(RT) -> Env0 = ['$retref'-yes, '$ret'-RT|Env01] ; Env0 = ['$ret'-RT|Env01] ) ; Env0 = Env01 ), ( D == 0 -> nb_setval('$cpp_eval_steps', 0), nb_setval('$cpp_eval_heap', []) ; true ),   % the result type, for a return's conversion (0.258), and a reference's return (0.168), from one look at the item; one budget for the whole fold, a nested constexpr call included; and one heap
-        cpp_eval_in_fn(F, cpp_eval_in_frame(F, Params, Args, ( cpp_eval_body_scope(cpp_eval_stmts(Ss, Env0, _, R)), cpp_eval_returned(R, Env0, F) ))), ( R = ret(V0) -> true ; R == next, V0 = 0 ),   % a void function falls off its end: a constructor, `fill(a, 4, 5)'
+        cpp_eval_in_fn(F, cpp_eval_in_frame(F, Params, Args, Env01, ( cpp_eval_body_scope(cpp_eval_stmts(Ss, Env0, _, R)), cpp_eval_returned(R, Env0, F) ))), ( R = ret(V0) -> true ; R == next, V0 = 0 ),   % a void function falls off its end: a constructor, `fill(a, 4, 5)'
         ( D == 0, nb_getval('$cpp_eval_heap', [HId-_|_]) -> cpp_eval_leaked(HId) ; true )   % every block the evaluation allocated is freed where it ends ([expr.const]/5.19; 0.257)
     ->  nb_setval('$cpp_fold_depth', D), V = V0
     ;   nb_setval('$cpp_fold_depth', D), fail ).
@@ -252,7 +256,7 @@ cpp_eval_effect(E, Env, Env, V) :- cpp_eval_expr(E, Env, V).
 %% A STORED VALUE IS OF ITS PLACE'S TYPE, A STEP'S AND A BIT-FIELD'S TOO (1.6.196; [expr.pre.incr]/1, [class.bit]/1): `v--' over an unsigned 0 kept -1,
 %% `s++' over a signed char 127 kept 128, and `v.a = 9' over `unsigned a : 3' was 9 in a constant and 1 at run time
 cpp_eval_stepped(_, _, V, V) :- integer(V), V >= 0, V < 2, !.
-cpp_eval_stepped(P, Env, V0, V) :- ( cpp_eval_scalar(V0), cpp_eval_type_of(P, Env, PT), cpp_eval_shape_of(PT, Bits, true), Bits >= 32, ccl_w_wrap(V0, Bits, true, W), W \== V0 -> cpp_eval_fault(overflow(V0, PT)) ; cpp_eval_scalar(V0) -> cpp_eval_place_conv(P, P, Env, Env, V0, V) ; V = V0 ).
+cpp_eval_stepped(P, Env, V0, V) :- ( cpp_eval_scalar(V0), cpp_eval_type_of(P, Env, PT), cpp_eval_shape_of(PT, Bits, true), Bits >= 32, ccl_w_wrap(V0, Bits, true, W), W \== V0 -> cpp_eval_store(P, W, Env, _), cpp_eval_fault(overflow(V0, PT)) ; cpp_eval_scalar(V0) -> cpp_eval_place_conv(P, P, Env, Env, V0, V) ; V = V0 ).
 cpp_eval_place_conv(P, E, Env, Env0, V0, V) :- ( cpp_eval_type_of(P, Env, PT) -> cpp_eval_conv_ptr(PT, E, Env0, V0, V1) ; V1 = V0 ), ( cpp_eval_scalar(V1), cpp_eval_bit_place(P, Env, MT, W) -> cpp_eval_bits(MT, W, V1, V) ; V = V1 ).
 cpp_eval_bit_place(P, Env, MT, W) :- ( P = member(E, F) -> cpp_eval_type_of(E, Env, T0), cpp_eval_unref(T0, T) ; P = arrow(E, F), cpp_eval_type_of(E, Env, T0), ccl_resolve_type(T0, ptr(_, T)) ), cpp_eval_agg_kind(T, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, W), Ms), W \== none, !.
 cpp_eval_bits(MT, W, V0, V) :- cpp_eval_scalar(V0), catch(ccl_const_eval(W, N), _, fail), integer(N), catch(ccl_resolve_type(MT, RT), _, fail), ccl_cast_shape(RT, Bs, Sg), !, ( Sg == bool -> ccl_w_wrap(V0, 1, bool, V) ; N >= Bs -> V = V0 ; ccl_w_wrap(V0, N, Sg, V) ).
@@ -321,6 +325,7 @@ cpp_eval_reduce(dyncast(E, _, _, T), Env, R) :- !, cpp_eval_expr(E, Env, P),
         ;   catch(once(cpp_base_hops(D, TC, Hops0)), _, fail) -> cpp_eval_trim_base(Hops0, Hops), append(Top, Hops, Path1), R = '$val'(ptr(Cell, Path1))
         ;   R = int(0) ) ).
 cpp_eval_reduce(arrow(P, F), Env, R) :- cpp_eval_addr(arrow(P, F), Env, A), cpp_eval_load(A, V), !, cpp_eval_decay(V, A, R).
+cpp_eval_reduce(deref(X), Env, R) :- cpp_eval_memptr_addr(X, Env, A), !, cpp_eval_load(A, V), cpp_eval_decay(V, A, R).   % (1.6.196)
 cpp_eval_reduce(deref(P), Env, R) :- \+ cpp_eval_side_effects(P), !, cpp_eval_reduce(P, Env, P1),   % AN OPERAND WITH NO EFFECT REDUCED ONCE (0.165), then its value decides: a pointer's place, a function's value (0.164), else the rest
     (   P1 = '$val'(A), A = ptr(_, _), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R)
     ;   P1 = '$val'(fn(F)) -> R = '$val'(fn(F))
@@ -388,22 +393,32 @@ cpp_eval_reduce(call(id(F), _), _, _) :- memberchk(F, ['__builtin_trap', '__buil
 cpp_eval_reduce(call(id(F), Args), Env, _) :- atom(F), cpp_eval_abort_fn(F, How), !, cpp_eval_abort(How, Args, Env), fail.   % a library THROW HELPER, or its abort: no constant expression (0.164), its message kept for the refusal (cpp_ce_check)
 cpp_eval_reduce(call(id(F), []), _, int(1)) :- nb_current('$cpp_eval_ce', on), memberchk(F, [is_constant_evaluated, '__libcpp_is_constant_evaluated']), !.   % IN A CONSTEVAL CHECK the evaluation is a constant one (0.164); the desugaring answered false for the run time
 cpp_eval_reduce(call(id(memset), [P, X, sizeof_type(_)]), Env, '$val'(A)) :- cpp_eval_reduce(P, Env, '$val'(A)), A = ptr(_, _), cpp_eval_expr(X, Env, 0), cpp_eval_load(A, W), !, cpp_eval_zeroed(W, Z), cpp_eval_store_ptr(A, Z).   % THE DESUGARING'S OWN ZEROING of a whole object or member, value-initialization (0.164): its value zeroed
+cpp_eval_reduce(call(id(memset), [P, X, sizeof_type(MT)]), Env, '$val'(A)) :- cpp_eval_reduce(P, Env, '$val'(A)), A = ptr(cell(Id), Path), cpp_eval_expr(X, Env, 0), append(Pre, [F], Path), atom(F), cpp_ec_get(Id, W0), cpp_eval_shape_at(W0, Pre, uni(_, _)), !, cpp_eval_zero(MT, Z), cpp_eval_store_ptr(A, Z).   % ... of a union's member that is not active yet, which its zeroing begins (1.6.196): the empty std::optional's
 cpp_eval_reduce(call(id(memcpy), [D, Src, sizeof_type(_)]), Env, '$val'(A)) :- cpp_eval_reduce(D, Env, '$val'(A)), A = ptr(_, _), cpp_eval_reduce(Src, Env, '$val'(S)), S = ptr(_, _), cpp_eval_load(S, W), !, cpp_eval_store_ptr(A, W).   % ... and its copy of a whole object as its bytes
 cpp_eval_reduce(call(id(F), [D, S, N]), Env, '$val'(DP)) :- memberchk(F, [memmove, memcpy, '__builtin_memmove', '__builtin_memcpy']), cpp_eval_elem_count(N, Env, K),   % MEMMOVE AND MEMCPY OF ELEMENTS (0.257), as clang folds `__builtin_memmove' in a constant evaluation: libc++ 21's __constexpr_memmove copies a string's characters by `__builtin_memmove(__dest, __src, __count * sizeof(_Tp))' -- the count is the size's factor beside the element's size, every value read before any is stored (an overlap is memmove's)
     cpp_eval_reduce(D, Env, '$val'(DP)), DP = ptr(_, _), cpp_eval_reduce(S, Env, '$val'(SP)), SP = ptr(_, _), cpp_eval_copy_elems(SP, DP, K), !.
 cpp_eval_reduce(call(id(F), Args), Env, R) :- atom(F), cpp_eval_fn(F, Params, Ss), cpp_eval_args(Params, Args, Env, Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V), !,
     ( cpp_eval_ref_fn(F) -> V = ptr(_, _), cpp_eval_load(V, W), cpp_eval_decay(W, V, R) ; cpp_eval_lit(V, R) ).   % a reference's call, as a value: what its place holds (0.168)
-cpp_eval_reduce(call(P, Args), Env, R) :- ( P = id(X) -> memberchk(X-_, Env) ; true ), cpp_eval_reduce(P, Env, '$val'(fn(F))), cpp_eval_fn(F, Params, Ss),   % THROUGH A FUNCTION POINTER (0.164)
+cpp_eval_reduce(call(P, Args), Env, R) :- ( P = id(X) -> ( memberchk(X-_, Env) -> true ; nb_current('$cpp_cx_seen', yes), cpp_global_agg(X, fn(_)) ) ; true ), cpp_eval_reduce(P, Env, '$val'(fn(F))), cpp_eval_fn(F, Params, Ss),   % THROUGH A FUNCTION POINTER (0.164)
     cpp_eval_args(Params, Args, Env, Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V), !, cpp_eval_lit(V, R).
 %% THE C LIBRARY'S `strlen' OVER A STRING THE EVALUATOR HOLDS (0.112): libc++'s `char_traits<char>::length' is
 %% `__builtin_strlen', and `basic_string_view(const char *)' -- every constant string_view, `__bool_strings''s
 %% `__true{"true"}' among them -- counts its literal through it
-cpp_eval_reduce(call(id(strlen), [A]), Env, int(N)) :- cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_strlen(P, 0, N), !.
-cpp_eval_reduce(call(id(wcslen), [A]), Env, int(N)) :- cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_strlen(P, 0, N), !.   % ... and `wcslen', `char_traits<wchar_t>::length' (0.115)
+cpp_eval_reduce(call(id(strlen), [A]), Env, int(N)) :- cpp_eval_folded_fn(strlen, [A]), cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_strlen(P, 0, N), !.
+cpp_eval_reduce(call(id(wcslen), [A]), Env, int(N)) :- cpp_eval_folded_fn(wcslen, [A]), cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_strlen(P, 0, N), !.   % ... and `wcslen', `char_traits<wchar_t>::length' (0.115)
+%% ... `memcmp', `memchr' and `strcmp' OVER THE CHARACTERS THAT IT HOLDS (1.6.196), wide ones too, as clang folds their builtins: std::string_view's `==',
+%% `<', `compare' and `find' are libc++'s char_traits' over them, and `static_assert(v == "a message")' was no constant
+cpp_eval_reduce(call(id(F), [A, B, N]), Env, int(R)) :- memberchk(F-W, [memcmp-byte, '__builtin_memcmp'-byte, wmemcmp-elem, '__builtin_wmemcmp'-elem]), cpp_eval_folded_fn(F, [A, B, N]), cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_reduce(B, Env, '$val'(Q)), Q = ptr(_, _),
+    cpp_eval_expr(N, Env, K), integer(K), K >= 0, K < 1000000, !, cpp_eval_memcmp(P, Q, W, 0, K, R).
+cpp_eval_reduce(call(id(F), [A, C, N]), Env, R) :- memberchk(F, [memchr, '__builtin_memchr', '__builtin_char_memchr', wmemchr, '__builtin_wmemchr']), cpp_eval_folded_fn(F, [A, C, N]), cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_expr(C, Env, Ch0), integer(Ch0),
+    cpp_eval_expr(N, Env, K), integer(K), K >= 0, K < 1000000, !, ( ( F == wmemchr ; F == '__builtin_wmemchr' ) -> Ch = Ch0 ; Ch is Ch0 /\ 255 ), cpp_eval_memchr(P, F, Ch, 0, K, V), cpp_eval_lit(V, R).
+cpp_eval_reduce(call(id(F), [A, B]), Env, int(R)) :- memberchk(F, ['__builtin_strcmp', strcmp]), cpp_eval_folded_fn(F, [A, B]), cpp_eval_reduce(A, Env, '$val'(P)), P = ptr(_, _), cpp_eval_reduce(B, Env, '$val'(Q)), Q = ptr(_, _), !, cpp_eval_strcmp(P, Q, 0, R).
 cpp_eval_reduce(cast(_, bin('-', cast(CT, X), offsetof(_, id(F)))), Env, '$val'(ptr(C, P0))) :- atom(F), sub_atom(F, 0, _, _, '$base'), catch(ccl_resolve_type(CT, ptr(_, base(_, [char]))), _, fail),
     cpp_eval_expr(X, Env, ptr(C, P)), append(P0, [F], P), !.   % A THUNK'S STEP BACK TO ITS OBJECT (0.258): `(D *)((char *)this - offsetof(D, $base$2))' over a pointer into the sub-object `$base$2' is the object the path names without it -- a virtual call through a later base's table runs the thunk the table holds
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_ptr_cast(T, E, Env, R), !.   % A CAST TO A POINTER TYPE keeps the pointer the evaluator holds (0.126): libc++ 21's `__constexpr_strlen' counts through `__builtin_strlen(reinterpret_cast<const char *>(__str))' where the evaluator's `__libcpp_is_constant_evaluated()' is false, and a pointer wrapped in a cast was none to `strlen' above -- `std::string_view s{"true"}' of a constant did not fold, the static member stayed undefined (constsv.cpp, staticsv.cpp)
 cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_ptr_cast(T, E, Env, R), !.   % ... by a C++ NAMED cast too, which the desugaring keeps as `ccast(reinterpret, T, E)': the evaluator saw none of the two forms until 0.126's second clause
+cpp_eval_reduce(ccast(K, T, E), Env, R) :- \+ E = int(_), cpp_eval_agg_kind(T, _), !, cpp_eval_reduce(E, Env, E1), ( E1 = '$val'(_) -> R = E1 ; R = ccast(K, T, E1) ).   % a class's value cast to its class is the value (1.6.196): `static_cast<_Comp>(__lhs.compare(__rhs) <=> 0)'
+cpp_eval_reduce(cast(T, E), Env, R) :- \+ E = int(_), cpp_eval_agg_kind(T, _), !, cpp_eval_reduce(E, Env, E1), ( E1 = '$val'(_) -> R = E1 ; R = cast(T, E1) ).
 cpp_eval_reduce(call(id('__builtin_is_within_lifetime'), [P]), Env, int(R)) :- cpp_eval_expr(P, Env, A), A = ptr(C, _), !, \+ ( C = cell(Id), cpp_ec_get(Id, '$unseen'(_)) ), ( cpp_eval_alive(A) -> R = 1 ; R = 0 ).   % C++26's std::is_within_lifetime (0.234)
 cpp_eval_reduce(call(id(F), [X|Rest]), Env, int(R)) :- cpp_bitcount(F, Dir, W0), cpp_eval_bitcount(Dir, W0, X, Rest, Env, R), !.   % THE BIT COUNTS (0.126): libc++ 21 writes `__countl_zero' as `__builtin_clzg(__t, numeric_limits<_Tp>::digits)' and its radix sort's `static constexpr auto __radix_size = std::__bit_log2<uint64_t>(...)' folds through the evaluator -- the desugaring folded a count of a CONSTANT argument alone (cpp_builtin_call), and the argument here is the callee's parameter (stdalgorithm6.cpp)
 cpp_eval_reduce(call(id(F), [X]), Env, int(R)) :- ccl_bswap_builtin(F, W, _), W =< 32, cpp_eval_reduce(X, Env, XR), cpp_eval_value(XR, V), integer(V), !, U is V /\ ((1 << W) - 1), cpp_bswap_bits(U, W, R).   % A BYTE SWAP of 16 or 32 bits (0.206): a constant expression, as std::byteswap is
@@ -510,7 +525,8 @@ cpp_eval_abort(How, Args, Env) :-
         nb_setval('$cpp_eval_abort', abort(Msg)) ).
 cpp_eval_cstr(P, K, Cs) :- K < 10000, cpp_eval_padd(P, K, Q), cpp_eval_load(Q, C), integer(C), ( C =:= 0 -> Cs = [] ; Cs = [C|Cs1], K1 is K + 1, cpp_eval_cstr(P, K1, Cs1) ).
 cpp_eval_pointer_cast(T) :- catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
-cpp_eval_ptr_cast(T, E, Env, '$val'(P)) :- cpp_eval_pointer_cast(T), cpp_eval_reduce(E, Env, '$val'(P0)), ( P0 = ptr(_, _) ; P0 = vt(_) ), !, cpp_eval_conv_ptr(T, E, Env, P0, P).   % ... and a table's address (0.257); to a base's or a derived class's pointer, converted (0.258)
+cpp_eval_ptr_cast(T, E, Env, '$val'(obj([ptr-fn(F), adj-0]))) :- catch(ccl_resolve_type(T, memptr(_, _, FT)), _, fail), catch(ccl_resolve_type(FT, fn(_, _, _)), _, fail), !, cpp_eval_reduce(E, Env, '$val'(fn(F))).   % A POINTER TO A MEMBER FUNCTION is the pair that the ABI has, its function and no adjustment (1.6.196)
+cpp_eval_ptr_cast(T, E, Env, '$val'(P)) :- cpp_eval_pointer_cast(T), cpp_eval_reduce(E, Env, '$val'(P0)), ( P0 = ptr(_, _) ; P0 = vt(_) ; P0 = fn(_) ), !, cpp_eval_conv_ptr(T, E, Env, P0, P).   % ... and a table's address (0.257); to a base's or a derived class's pointer, converted (0.258)
 cpp_eval_vt_type(PT) :- compound(PT), PT = ptr(_, base(_, [struct(VT, _)])), atom(VT), atom_concat(_, '.vt', VT).   % a table's slots, `struct Base.vt'
 %% the dynamic class of the object a pointer names: the class whose table its `$vptr' holds, the object the outermost down the `$base' chain
 cpp_eval_dynamic(Cell, Path, D, Top) :- cpp_eval_top(Path, Top), cpp_eval_load(ptr(Cell, Top), W), cpp_eval_vptr_of(W, vt(G)), atomic_list_concat([D, ''], '.vtable', G), D \== ''.
@@ -530,6 +546,15 @@ cpp_eval_width(X, Env, W) :- ( cpp_eval_type_of(X, Env, T0) -> true ; X = cast(T
 cpp_eval_elem(arr(L), K, V) :- K >= 0, nth0(K, L, V).
 cpp_eval_elem(ptr(C, Path), K, V) :- cpp_eval_padd(ptr(C, Path), K, A), cpp_eval_load(A, V).
 cpp_eval_strlen(P, K, N) :- K < 1000000, cpp_eval_padd(P, K, Q), cpp_eval_load(Q, C), integer(C), ( C =:= 0 -> N = K ; K1 is K + 1, cpp_eval_strlen(P, K1, N) ).
+%% the C library's function folded: by its builtin's name, in the library's own bodies, which call the builtins alone, never the program's plain call
+cpp_eval_folded_fn(F, _) :- ( sub_atom(F, 0, _, _, '__builtin_') ; \+ cpp_eval_prog_frame ; nb_current('$cpp_in_lib', yes) ), !.
+cpp_eval_folded_fn(F, As) :- catch('$cpp_bicall'(F, As0), _, fail), As0 == As, !.
+cpp_eval_memcmp(_, _, _, K, K, 0) :- !.
+cpp_eval_memcmp(P, Q, W, I, K, R) :- cpp_eval_unit(P, I, W, X), cpp_eval_unit(Q, I, W, Y), ( X < Y -> R = -1 ; X > Y -> R = 1 ; I1 is I + 1, cpp_eval_memcmp(P, Q, W, I1, K, R) ).
+cpp_eval_unit(P, I, W, X) :- cpp_eval_padd(P, I, A), cpp_eval_load(A, X0), integer(X0), ( W == byte -> X0 >= -128, X0 =< 255, X is X0 /\ 255 ; X = X0 ).
+cpp_eval_memchr(_, _, _, K, K, 0) :- !.
+cpp_eval_memchr(P, F, Ch, I, K, V) :- ( ( F == wmemchr ; F == '__builtin_wmemchr' ) -> W = elem ; W = byte ), cpp_eval_unit(P, I, W, X), ( X =:= Ch -> cpp_eval_padd(P, I, V) ; I1 is I + 1, cpp_eval_memchr(P, F, Ch, I1, K, V) ).
+cpp_eval_strcmp(P, Q, I, R) :- I < 1000000, cpp_eval_unit(P, I, byte, X), cpp_eval_unit(Q, I, byte, Y), ( X < Y -> R = -1 ; X > Y -> R = 1 ; X =:= 0 -> R = 0 ; I1 is I + 1, cpp_eval_strcmp(P, Q, I1, R) ).
 cpp_eval_deref(ptr(C, Path), V) :- cpp_eval_load(ptr(C, Path), V).
 cpp_eval_deref(arr(L), V) :- nth0(0, L, V).
 cpp_eval_ptr_bin(Op, A, B, V) :- cpp_eval_ptrish(A, P), cpp_eval_ptrish(B, Q), !, cpp_eval_poff(P, Q, O1, O2),
@@ -546,6 +571,7 @@ cpp_eval_poff(ptr(C, P1), ptr(C, P2), 0, 0) :- P1 == P2, !.
 cpp_eval_poff(_, _, 0, 1).
 cpp_eval_padd(ptr(cell(Id), ['$cookie']), K, P) :- cpp_eval_cookie(Id, Ck), !, ( K =:= 0 -> P = ptr(cell(Id), ['$cookie']) ; K =:= Ck -> P = ptr(cell(Id), ['$elems', 0]) ).   % a cookie block's start: itself, or its first element past the cookie (0.258)
 cpp_eval_padd(ptr(cell(Id), ['$elems', 0]), K, ptr(cell(Id), ['$cookie'])) :- K < 0, cpp_eval_cookie(Id, Ck), K =:= -Ck, !.   % ... and back from the first element, `(char *)p - 8'
+cpp_eval_padd(P, 0, P) :- P = ptr(_, _), !.
 cpp_eval_padd(ptr(C, Path), K, ptr(C, Path1)) :- append(Pre, [Last], Path), integer(Last), !, L1 is Last + K, append(Pre, [L1], Path1).
 cpp_eval_padd(ptr(C, []), 0, ptr(C, [])).                                                                     % `p + 0', `p[0]' on a pointer to a scalar
 cpp_eval_cookie(Id, Ck) :- cpp_ec_get(Id, W), W = obj(Ps), memberchk('$ck'-Ck, Ps), !.
@@ -570,14 +596,22 @@ cpp_eval_init_term(flt(float, X), cast(base([], [float]), float(X))) :- !.
 cpp_eval_init_term(flt(wide, X), T) :- !, cpp_eval_wide_term(X, T).   % (1.6.193)
 cpp_eval_init_term(arr(L), init(Items)) :- !, cpp_eval_init_items(L, Items).
 cpp_eval_init_term(obj(Ps), init(Items)) :- !, findall(X, member(_-X, Ps), Xs), cpp_eval_init_items(Xs, Items).
+cpp_eval_init_term(uni(F-V, Ms), init([item(Ds, T)])) :- !, cpp_eval_init_term(V, T), ( Ms = [member(_, F, _)|_] -> Ds = [] ; Ds = [field(F)] ).   % a union by its active member (1.6.196)
 cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_str(Id), cpp_ec_get(Id, arr(L)), append(Cs, [0], L), !,   % A POINTER INTO A STRING LITERAL is the literal, at its offset (0.112): `constexpr string_view g{"hello"}'
-    ( K =:= 0 -> T = str(Cs) ; T = bin('+', str(Cs), int(K)) ).
+    ( K =:= 0 -> T = str(Cs) ; T = addr(index(str(Cs), int(K))) ).   % an element's address, so that no word of an integer added to a string is said (1.6.196)
 cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_lit(Id, W), W \== str, !,   % ... and into a wide one, as that literal (0.115)
     ( K =:= 0 -> T = W ; T = bin('+', W, int(K)) ).
+%% ... AN ADDRESS WITHIN A NAMED OBJECT OF STATIC STORAGE is written by the object's name (1.6.196): `big(k, k + 3)' over a constexpr array k is
+%% `k + 1', and a member's or an element's the path to it; a local's object is no constant's address. A function pointer is its function
+cpp_eval_init_term(ptr(cell(Id), Path), T) :- atom_concat('$cpp_gcell_of:', Id, OK), nb_current(OK, ON), ( ON = local(N) -> ccl_locals_hold(N) ; N = ON, \+ ccl_locals_hold(N) ), !, ( append(P0, [K], Path), integer(K) -> cpp_eval_path_term(P0, id(N), B), ( K =:= 0 -> T = B ; T = bin('+', B, int(K)) ) ; cpp_eval_path_term(Path, id(N), B), T = addr(B) ).
+cpp_eval_init_term(fn(F), id(F)) :- !.
 %% every value is spelled, or the whole fails: a value it cannot spell -- a pointer to a local's cell -- had been DROPPED,
 %% and the items after it moved up a member (`{ ptr 4, i64 0 }' for a string_view whose size is 4)
 cpp_eval_init_items([], []).
 cpp_eval_init_items([X|Xs], [item([], T)|Ts]) :- cpp_eval_init_term(X, T), !, cpp_eval_init_items(Xs, Ts).
+cpp_eval_path_term([], E, E).
+cpp_eval_path_term([S|Ss], E0, E) :- ( integer(S) -> E1 = index(E0, int(S)) ; E1 = member(E0, S) ), cpp_eval_path_term(Ss, E1, E).
+ccl_locals_hold(N) :- ccl_locals(Fs), ccl_frame_with(Fs, N, _).
 cpp_eval_agg_kind(T, arr(B, ET)) :- ccl_resolve_type(T, arr(B, ET)), !.
 cpp_eval_agg_kind(T, obj(Ms)) :- ccl_resolve_type(T, T1), ( T1 = base(_, [struct(_, Ms0)]), Ms0 \== none ; T1 = base(_, [class(_, _, _, _)]) ), !, ccl_members_of(T1, Ms).
 cpp_eval_agg_kind(T, uni(Ms)) :- ccl_resolve_type(T, base(_, [union(_, Ms0)])), is_list(Ms0), !, ccl_data_members(Ms0, Ms).   % A UNION (0.234): its value the ACTIVE member, `uni(F-V, Members)', or none -- its data members alone, a union class's `union_tag' mark dropped (0.257: libc++ 22's `__rep', the mark taken for its first member)
@@ -645,13 +679,17 @@ cpp_eval_placeish(call(id(F), _)) :- cpp_eval_ref_fn(F).   % A CALL OF A FUNCTIO
 %% THE ADDRESS OF A PLACE (0.99): a name's cell (an alias: what it aliases; a const global: a cell holding its value, one
 %% per fold), an element (the array's address one step deeper, or a pointer's value stepped), a member, `p->f', `*p'
 cpp_eval_addr(id(N), Env, A) :- memberchk(N-B, Env), !, ( B = '$cell'(Id) -> A = ptr(cell(Id), []) ; B = '$alias'(A) ).
-cpp_eval_addr(id(N), _, ptr(cell(Id), [])) :- cpp_global_agg(N, V), atom_concat('$cpp_gcell:', N, GK),
-    ( nb_current(GK, Id0), cpp_ec_get(Id0, V0), V0 == V -> Id = Id0 ; cpp_ec_new(V, Id), nb_setval(GK, Id) ).
+cpp_eval_addr(id(N), _, A) :- nb_current('$cpp_cx_seen', yes), cpp_global_ref(N, A0), !, A = A0.   % a constexpr reference's referent (1.6.196)
+cpp_eval_addr(id(N), _, ptr(cell(Id), [])) :- cpp_global_agg(N, V), ( ccl_locals_hold(N) -> atom_concat('$cpp_lcell:', N, GK), ON = local(N) ; atom_concat('$cpp_gcell:', N, GK), ON = N ),
+    ( nb_current(GK, Id0), cpp_ec_get(Id0, V0), V0 == V -> Id = Id0 ; cpp_ec_new(V, Id), nb_setval(GK, Id), atom_concat('$cpp_gcell_of:', Id, OK), nb_setval(OK, ON) ).
 cpp_eval_addr(index(P, I), Env, A) :- cpp_eval_expr(I, Env, K), integer(K),
     (   cpp_eval_addr(P, Env, ptr(C, Path)), cpp_eval_shape(ptr(C, Path), arr(_)) -> append(Path, [K], Path1), A = ptr(C, Path1)
     ;   cpp_eval_expr(P, Env, PV), PV = ptr(_, _), cpp_eval_padd(PV, K, A) ).
 cpp_eval_addr(member(P, F), Env, A) :- cpp_eval_addr(P, Env, ptr(C, Path)), cpp_eval_shape(ptr(C, Path), W), cpp_eval_has_members(W), cpp_eval_member_path(W, Path, F, Path1), cpp_eval_ref_through(member(P, F), Env, ptr(C, Path1), A).
 cpp_eval_addr(arrow(P, F), Env, A) :- cpp_eval_expr(P, Env, A0), ( A0 == 0 -> cpp_eval_fault(null_field) ; A0 = ptr(C, Path) ), cpp_eval_shape(ptr(C, Path), W), cpp_eval_has_members(W), cpp_eval_member_path(W, Path, F, Path1), cpp_eval_ref_through(arrow(P, F), Env, ptr(C, Path1), A).
+%% `x.*pm' AND `p->*pm' OVER A POINTER TO A DATA MEMBER (1.6.196; [expr.mptr.oper]/4, [expr.const]): the desugaring's address, the object's bytes and
+%% the member's offset, is the member that the class has there (cpp_eval_offset_path/4): `constexpr int mv = pp.*mp;' was no constant
+cpp_eval_addr(deref(X), Env, A) :- cpp_eval_memptr_addr(X, Env, A0), !, A = A0.
 cpp_eval_addr(deref(P), Env, A) :- cpp_eval_expr(P, Env, A), ( A == 0 -> cpp_eval_fault(null) ; A = ptr(_, _) ).
 cpp_eval_addr(move(E), Env, A) :- cpp_eval_addr(E, Env, A).
 cpp_eval_addr(ccast(_, T, E), Env, ptr(C, Path1)) :- cpp_eval_ref_type(T), cpp_eval_addr(E, Env, ptr(C, Path)), cpp_eval_base_path(T, E, Env, Hops), !, append(Path, Hops, Path1).   % A CAST TO A BASE'S REFERENCE names the base sub-object (0.168): libc++'s `std::get<I>(t)' is `static_cast<__tuple_leaf<I, T> &>(t.__base_).get()', the I-th leaf a later base of `__tuple_impl', and the cast named the whole object, which has no `__value_' of its own
@@ -659,6 +697,12 @@ cpp_eval_addr(ccast(_, T, E), Env, A) :- cpp_eval_ref_type(T), cpp_eval_addr(E, 
 cpp_eval_addr(cast(T, E), Env, A) :- cpp_eval_ref_type(T), cpp_eval_addr(E, Env, A).
 cpp_eval_addr(id(N), Env, ptr(cell(Id), [])) :- \+ memberchk(N-_, Env), cpp_eval_static_cell(N, Id).
 cpp_eval_addr(call(id(F), Args), Env, A) :- cpp_eval_ref_fn(F), cpp_eval_fn(F, Params, Ss), !, cpp_eval_args(Params, Args, Env, Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, A), A = ptr(_, _).   % a call of a function that returns a reference: its referent (0.168)
+cpp_eval_char_ptr(CT) :- catch(ccl_resolve_type(CT, ptr(_, base(_, [char]))), _, fail).
+cpp_eval_memptr_addr(cast(PT, bin('+', cast(CT, O), cast(_, PM))), Env, ptr(C, Path1)) :- cpp_eval_char_ptr(CT), cpp_eval_stype(PM, Env, PMT), catch(ccl_resolve_type(PMT, memptr(_, _, _)), _, fail), cpp_eval_expr(O, Env, ptr(C, Path)), cpp_eval_expr(PM, Env, K), integer(K),
+    cpp_eval_stype(O, Env, OT), ccl_resolve_type(OT, ptr(_, ObT)), ccl_resolve_type(PT, ptr(_, MT)), cpp_eval_offset_path(ObT, K, MT, P1), append(Path, P1, Path1).
+cpp_eval_offset_path(T, K, MT, [F|P]) :- cpp_eval_agg_kind(T, obj(Ms)), member(member(T1, F, none), Ms), atom(F), catch(ccl_offsetof(T, id(F), O), _, fail), integer(O), O =< K, ccl_size_of(T1, S), K < O + S,
+    (   O =:= K, catch(ccl_type_canon(T1, C1), _, fail), cpp_eval_core_(C1, U), catch(ccl_type_canon(MT, C2), _, fail), cpp_eval_core_(C2, U2), U == U2 -> P = []
+    ;   K1 is K - O, cpp_eval_offset_path(T1, K1, MT, P) ), !.
 %% an object whose members an address goes into: a class's, and a union's, through its active member or one written next (0.234)
 cpp_eval_has_members(obj(_)).
 cpp_eval_has_members(uni(_, _)).
@@ -840,6 +884,8 @@ cpp_eval_put_field(F, V, [X|Ps0], [X|Ps]) :- cpp_eval_put_field(F, V, Ps0, Ps).
 cpp_global_agg(N, V) :- atom(N), ccl_locals(Fs), ccl_frame_with(Fs, N, F), !, memberchk('$lagg'(N)-agg(T, Init), F), cpp_agg_value(T, Init, V).
 %% a file-scope `const' aggregate with a constant initializer, as a value (recorded by cpp_fold_const_inits_)
 cpp_global_agg(N, V) :- atom(N), atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, Init, global)), cpp_agg_value(T, Init, V).
+%% ... a constexpr reference's, a local's by its frame or a file's: its value is its referent's address (1.6.196)
+cpp_global_ref(N, P) :- atom(N), ccl_locals(Fs), ( ccl_frame_with(Fs, N, F) -> memberchk('$lagg'(N)-agg(T, '$value'(P)), F) ; atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, '$value'(P), global)) ), cpp_eval_ref_type(T), P = ptr(_, _).
 cpp_agg_value(_, '$value'(V0), V) :- !, V = V0.   % a constexpr local object's VALUE itself (0.257)
 cpp_agg_value(T, Init, V) :- cpp_eval_init(T, Init, [], _, V).
 cpp_eval_switch_flat([], []).
