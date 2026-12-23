@@ -335,13 +335,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   reference build too, with its exit status and its words, lists both objects' undefined and weak symbols (`nm -m`), and
   writes the reads of the fixture's headers (`NAME.reads`). (1.6.166)
 - `sh test/gates.sh` runs the toolchain check first (0.223), then the flow gate (`test/flow.sh`), then the reader,
-  compile, driver and objects gates, the proof and the cross gate one after another, then the library read
-  (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): ten gates
+  compile, driver, lists (1.6.196) and objects gates, the proof and the cross gate one after another, then the library read
+  (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): eleven gates
   after the check. Each prints `== NAME: GREEN in N s` or `== NAME: RED (exit N) in N s`. The first RED stops the
   chain, by its exit status, never by a log read. A full pass prints `ALL GREEN`. The flow gate is first because it
   runs nothing and takes a minute: a mis-edit that it can see (a call that nothing answers, a name given twice) stops
   the chain there, where the C++ gate met it after an hour. The ccllib gate is last: its C++ builds read the summaries
   that the library read left warm. (0.105, 0.144, 0.273)
+- THE LISTS' GATE, `test/lists.sh`, HOLDS A PROGRAM A LINE TO CLANG'S OWN RUN: `test/c/GROUP/AREA/LIST` has the lines
+  `TOPIC|MODE|FILE|FLAGS`, a `.c` for cicilang and clang, a `.cpp` for cicilang++ and clang++ over libc++, and the lines of
+  one topic are one line of the gate. The modes: `w`, the words and the exit status of `-fsyntax-only`; `l`, those of `-c`;
+  `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
+  run; `e` and `f`, where clang cannot judge -- ccllib, the language's own forms, the safe part --, the program's output
+  and a refusal's words held to `NAME.expect`. A probe that was written for a rule is a line here and needs no check of
+  the driver gate and no kept output, so nothing that clang says can be copied wrong. `LISTS_ONLY='ERE'` runs the lines
+  whose `AREA|TOPIC|MODE|FILE|FLAGS` matches. It runs after the driver gate, four lines at a time, each cicilang run under
+  2800 MB of address space and a time cap. (1.6.196)
 - THE CHAIN RUNS OVER A LIBC++: `LLVM=/usr/lib/llvm-23 sh test/gates.sh`, then the library read, the C++ gate and the
   ccllib gate over each other tree, `LLVM=/usr/lib/llvm-18`, `-21` and `-22` (the C gates do not read libc++). The tree
   is read and linked (`ccl_cxx_dirs`); without `$LLVM` the newest installed one is, libc++ 23 on the Ubuntu box. The
