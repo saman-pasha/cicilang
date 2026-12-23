@@ -139,18 +139,18 @@ implint|w|implint3.c|
 implint|w|implint4.c|
 newlines|w|newlines1.cpp|
 newnarrow|w|newnarrow1.cpp|
-newnarrow|r|newnarrow2.cpp|
+newnarrow|r|newnarrow2.cpp|-lc++abi
 meminit|w|meminit1.cpp|
-parenagg|r|parenagg1.cpp|-std=c++20
-constlocal|r|constlocal1.cpp|
+parenagg|r|parenagg1.cpp|-std=c++20 -lc++abi
+constlocal|r|constlocal1.cpp|-lc++abi
 globorder|w|globorder1.cpp|
 dmi|w|dmi1.cpp|
 dmi|w|dmi2.cpp|
 instnote|w|instnote3.cpp|
 memaccess|w|dynmem1.cpp|
-traits|r|trivcopy1.cpp|
+traits|r|trivcopy1.cpp|-lc++abi
 hdrword|w|hdrtwice.c|
-discarded|r|discarded1.cpp|
+discarded|r|discarded1.cpp|-lc++abi
 nodiscard|w|nodiscard1.cpp|
 nodiscard|w|nodiscard2.cpp|
 deprecated|w|deprecated1.cpp|
@@ -158,7 +158,7 @@ deprecated|w|deprecated2.cpp|
 deprecated|w|deprecated3.cpp|
 deprecated|w|deprecated4.cpp|
 deprecated|w|deprecated5.c|
-deprecated|r|attrtypes1.cpp|
+deprecated|r|attrtypes1.cpp|-lc++abi
 filenothing|w|filenothing2.cpp|
 absolute|w|absolute1.cpp|
 absolute|w|absolute2.cpp|
