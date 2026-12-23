@@ -38,6 +38,7 @@ ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_
 ir_rc_note(E, T) :- ir_rc_the_note(E, Nt), nb_setval('$ir_fail_note', none), ir_rc_place(E, P, L), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_put(w(err(E, Nt), P, L)).
 ir_rc_put(w(err(E, N), P, L)) :- E = error(not_lowered(incomplete_tentative(_)), _), \+ nb_current('$ir_rc_end', yes), !, nb_getval('$ir_rc_tents', Ts), nb_setval('$ir_rc_tents', [w(err(E, N), P, L)|Ts]).   % a tentative definition's at the unit's end, as clang says it
 ir_rc_put(W) :- ir_rc_get('$ir_warnings', Ws), nb_setval('$ir_warnings', [W|Ws]).
+ir_rc_place(error(_, where(_, line(C))), P, L) :- ccl_line_plain(C, P0, L), !, nb_setval('$ir_fail_file', none), ( nb_current('$ccl_src_file', F), F == P0 -> P = none ; P = P0 ).   % a line that carries its file (ccl_line_code/3)
 ir_rc_place(error(R, W), P, L) :- ( R = refusal(_, here(P0, L0)) ; R = refusal2(_, _, here(P0, L0)) ; R = said(Ws), memberchk(err(P0, L0, _, _), Ws) ; W = here(P0, L0) ), !, nb_setval('$ir_fail_file', none),
     ( ( \+ atom(P0) ; nb_current('$ccl_src_file', F), F == P0 ) -> P = none ; P = P0 ), ( integer(L0) -> L = L0 ; L = 0 ).   % the program's file is `none' among the words
 ir_rc_place(error(_, W), P, L) :- ( nb_current('$ir_fail_file', P0), atom(P0), P0 \== none -> P = P0 ; catch(ccl_where_hfile(W, P0), _, fail) -> P = P0 ; P = none ), nb_setval('$ir_fail_file', none),
@@ -63,7 +64,7 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 
 %% THE UNIT'S END: the errors that wait still, then every word is the driver's (error(ir_errors, _)); with no error of clang's
 %% the first of the compiler's own is thrown, the words as they stood when it was met
-ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn), forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), ( ccl_lang(cpp) -> ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws2), cpp_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4) ; true ), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn), forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 
 %% ---- the check -----------------------------------------------------------------------------------------------------------
 %% a function that the check refuses is one whose error waits, and the check goes on at the next; the scope is the file's again
@@ -498,19 +499,19 @@ dr_en_kind(K, _, Rs, After, W) :- \+ ( Rs = [tok(kw, X, _)|_], memberchk(X, [str
 %% condition is the refused one over the statement's own parts, and a name whose declaration is refused is `poison', whose uses
 %% say nothing. A body that an expression instantiates throws as it did: a candidate's check asks it
 cpp_rc_on :- ir_rc_on, nb_getval('$cpp_in_lib', no).
-cpp_rc_begin :- nb_setval('$cpp_hdr_at', []), nb_setval('$cpp_hdr_top', none), nb_setval('$cpp_hdr_file', none), nb_setval('$cpp_rec', no), ( ir_rc_on, nb_current('$cpp_rc_outs', Os) -> true ; Os = [] ), nb_setval('$cpp_rc_errs', Os), findall(N, ( member(r(_, _, _, Ns), Os), member(N, Ns) ), Ps), nb_setval('$cpp_poison', Ps).
+cpp_rc_begin :- nb_setval('$cpp_rec', no), ( ir_rc_on, nb_current('$cpp_rc_outs', Os) -> true ; Os = [] ), nb_setval('$cpp_rc_errs', Os), findall(N, ( member(r(_, _, _, Ns), Os), member(N, Ns) ), Ps), nb_setval('$cpp_poison', Ps).
 %% THE UNIT IS DESUGARED AGAIN WITHOUT THE ITEM THAT ITS OWN PASSES REFUSE -- the registration of its classes, its names, its
 %% overloads --: the error's item is left out where another error comes, or none, without it: a function is its prototype, a
 %% class loses the member of the error's line, and whatever else goes whole, its names poison. What names one of those is left
 %% out with no word. An error that no item's absence moves ends the unit, after the errors before it
 cpp_rc_units(U0, U) :- \+ ir_rc_on, !, ir_cpp_note_tags(U0), ccl_cpp_units(U0, U).
-cpp_rc_units(U0, U) :- cpp_rc_run(U0, R), cpp_rc_units_(R, U0, 0, U).
+cpp_rc_units(U0, U) :- cpp_rc_run(U0, R), ( R = err(_, _) -> cpp_text_units(U0, U1) ; U1 = U0 ), cpp_rc_units_(R, U1, 0, U).   % ... over one list of the items, the program's own headers' in it
 cpp_rc_run(U0, R) :- cpp_rc_warns(Ws), nb_setval('$ir_fail_note', none), catch(( ir_cpp_note_tags(U0), ( ccl_cpp_units(U0, U) -> R = ok(U) ; R = failed ) ), E, true),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$cpp_warns', Ws), R = err(E, Nt) ).
 cpp_rc_units_(ok(U), _, _, U) :- !.
 cpp_rc_units_(failed, _, _, _) :- !, fail.
 cpp_rc_units_(err(E, Nt0), U0, N, U) :- nb_getval('$cpp_rc_outs', Os), length(Os, K), ( Nt0 == none, \+ ( nb_current('$ir_fail_file', P0), atom(P0), P0 \== none ), U0 = [unit(Is0)|_], catch(cpp_rc_prev(E, Is0, Nt), _, fail) -> true ; Nt = Nt0 ),
-    (   N < 20, ir_rc_class(E, clang, T), ir_rc_place(E, none, L), L > 0, U0 = [unit(Is)|Us],
+    (   N < 20, ir_rc_class(E, clang, T), cpp_rc_raw_line(E, L), L > 0, U0 = [unit(Is)|Us],
         cpp_rc_variant(Is, L, K, Ns, Is1), nb_getval('$cpp_poison', _), findall(X, ( member(r(_, _, _, Xs), Os), member(X, Xs) ), Ps), cpp_rc_silent(Is, L, Ps, E, E1), nb_setval('$cpp_rc_outs', [r(K, E1, Nt, Ns)|Os]),
         U1 = [unit(Is1)|Us], ccl_scope_init, ir_note_units(U1), cpp_rc_run(U1, R), cpp_rc_moved(R, T, L)
     ->  N1 is N + 1, cpp_rc_units_(R, U1, N1, U)
@@ -518,18 +519,20 @@ cpp_rc_units_(err(E, Nt0), U0, N, U) :- nb_getval('$cpp_rc_outs', Os), length(Os
     ;   nb_setval('$cpp_rc_outs', [r(K, E, Nt, [])|Os]), nb_setval('$cpp_rc_errs', [r(K, E, Nt, [])|Os]), numlist(0, K, Ks0), reverse(Ks0, Ks1), reverse(Ks1, Ks), findall('$refused'(0, X), member(X, Ks), Is2), U = [unit(Is2)] ).
 %% the earlier declaration of the name that E says is declared again: the last before it, of a function's parameters where both are
 cpp_rc_prev(error(not_lowered(W), where(file, line(L))), Is, prev_at(Kd, L0)) :- ( W = redefinition(N) -> Kd0 = definition ; W = redef_type(K, N, _, _) -> ( K == redefinition -> Kd0 = definition ; Kd0 = declaration ) ; W = kind_redefinition(N) -> Kd0 = definition ; W = ret_only(N), Kd0 = declaration ),
-    cpp_rc_flat(Is, Fs), findall(L1-I, ( member(I, Fs), arg(1, I, L1), integer(L1), L1 =< L, cpp_rc_item_names(I, Ns), memberchk(N, Ns) ), Ds0), reverse(Ds0, [_-I0|Ds]),
+    cpp_rc_flat(Is, Fs), findall(L1-I, ( member(I, Fs), arg(1, I, L1), integer(L1), L1 =< L, L1 >> 26 =:= L >> 26, cpp_rc_item_names(I, Ns), memberchk(N, Ns) ), Ds0), reverse(Ds0, [_-I0|Ds]),
     ( W \= kind_redefinition(_), cpp_rc_sig(I0, S0) -> member(L0-I1, Ds), cpp_rc_sig(I1, S1), S1 == S0, ( W = redefinition(_) -> I1 = function(_, _, _, _, _, _, B1), B1 \== none ; true ) ; Ds = [L0-I1|_] ), !, ( W = ret_only(_), I1 = function(_, _, _, _, _, _, B2), B2 \== none -> Kd = definition ; Kd = Kd0 ).
 cpp_rc_sig(function(_, _, _, _, Ps, V, _), S) :- cpp_redef_sig(Ps, V, S).
 cpp_rc_sig(declaration(_, _, _, [var(_, fn(_, Ps, V), _)]), S) :- cpp_redef_sig(Ps, V, S).
 cpp_rc_flat([], []).
 cpp_rc_flat([I|Is], Fs) :- ( ( I = namespace(_, _, Js) ; I = extern_c(_, Js) ), is_list(Js) -> cpp_rc_flat(Js, Fs0) ; I = include(_, _, _) -> Fs0 = [] ; compound(I) -> Fs0 = [I] ; Fs0 = [] ), cpp_rc_flat(Is, Fs1), append(Fs0, Fs1, Fs).
 cpp_rc_moved(ok(_), _, _).
-cpp_rc_moved(err(E, _), T, L) :- \+ ( ir_rc_class(E, _, T1), T1 == T, ir_rc_place(E, _, L1), L1 == L ).
+cpp_rc_moved(err(E, _), T, L) :- \+ ( ir_rc_class(E, _, T1), T1 == T, cpp_rc_raw_line(E, L1), L1 == L ).
+%% the error's line as the unit's items have theirs
+cpp_rc_raw_line(E, L) :- ( E = error(_, where(_, line(L0))) ; E = error(_, here(_, L0)) ; E = error(refusal(_, here(_, L0)), _) ), integer(L0), !, L = L0.
 cpp_rc_silent(Is, L, Ps, E, E1) :- ( Ps \== [], cpp_rc_at(Is, L, I), cpp_rc_mentions(I, Ps) -> E1 = silent ; E1 = E ).
 %% the item of the line L, the last that begins at it or before it, the later first where several do; a namespace's own among them
 cpp_rc_at(Is, L, I) :- cpp_rc_split(Is, L, _, I, _).
-cpp_rc_split(Is, L, Pre, I, Post) :- findall(IL, ( member(J, Is), cpp_rc_line(J, IL), IL =< L ), ILs), ILs \== [], max_list(ILs, ML), findall(s(A, J, B), ( append(A, [J|B], Is), cpp_rc_line(J, ML) ), Ss0), reverse(Ss0, Ss), member(s(Pre, I, Post), Ss).
+cpp_rc_split(Is, L, Pre, I, Post) :- FC is L >> 26, findall(IL, ( member(J, Is), cpp_rc_line(J, IL), IL =< L, IL >> 26 =:= FC ), ILs), ILs \== [], max_list(ILs, ML), findall(s(A, J, B), ( append(A, [J|B], Is), cpp_rc_line(J, ML) ), Ss0), reverse(Ss0, Ss), member(s(Pre, I, Post), Ss).
 cpp_rc_line(I, L) :- compound(I), \+ I = include(_, _, _), \+ I = '$refused'(_, _), arg(1, I, L), integer(L).
 cpp_rc_variant(Is, L, K, Ns, Is1) :- cpp_rc_split(Is, L, Pre, I, Post), cpp_rc_variant_(I, L, K, Ns, Js), append(Pre, Js, Is0), append(Is0, Post, Is1).
 cpp_rc_variant_(namespace(L0, N, Is), L, K, Ns, [namespace(L0, N, Js)]) :- !, cpp_rc_variant(Is, L, K, Ns, Js).
@@ -593,23 +596,6 @@ cpp_rc_unconst(T, T).
 %% the lowering's side: the error noted at its place, the names left without a declaration poison
 ir_rc_refused(K) :- nb_getval('$cpp_rc_errs', Es), memberchk(r(K, E, Nt, Ns), Es), forall(member(N, Ns), ir_rc_gpoison(N)), ( E == silent -> E1 = error(not_lowered(undeclared_use('$rc')), where(none, line(0))) ; E1 = E, nb_setval('$ir_fail_note', Nt) ), throw(E1).
 ir_rc_refused_stmt(K) :- nb_getval('$cpp_rc_errs', Es), memberchk(r(K, E, Nt, Ns), Es), ( E == silent -> true ; nb_setval('$ir_fail_note', Nt), ir_rc_note(E) ), forall(member(N, Ns), ir_rc_poison(N, base([], [int]))).
-%% THE PROGRAM'S OWN HEADER IN C++ NAMES ITS FILE (1.6.196): its functions, its classes' members and its objects are emitted
-%% among the unit's instances (cpp_header_fns/1, cpp_register_header/1), with no word of their file, and an error of a header's
-%% body was the including file's at the header's line; each is the header's now ('$ir_hfile'/2), as C's has been since 0.213, and
-%% its errors stand where the file's #include of it does (cpp_rc_order/2)
-cpp_rc_in_header(P, G) :- ( nb_current('$cpp_hdr_file', P0) -> true ; P0 = none ), ( atom(P), \+ cpp_system_path(P) -> P1 = P ; P1 = none ), nb_setval('$cpp_hdr_file', P1),
-    ( catch(G, E, ( nb_setval('$cpp_hdr_file', P0), throw(E) )) -> nb_setval('$cpp_hdr_file', P0) ; nb_setval('$cpp_hdr_file', P0), fail ).
-cpp_rc_hdr_names(Is) :- ( ir_rc_on, nb_current('$cpp_hdr_file', P), P \== none -> forall(( member(I, Is), ( I = function(_, _, _, N, _, _, B), B \== none ; I = declaration(_, _, _, Vs), member(var(N, _, _), Vs) ), atom(N), \+ catch('$ir_hfile'(N, _), _, fail) ), assertz('$ir_hfile'(N, P))) ; true ).
-cpp_rc_hdr_at(P, L, G) :- ( nb_current('$cpp_hdr_at', At0) -> true ; At0 = [] ), ( nb_current('$cpp_hdr_top', T0) -> true ; T0 = none ), ( T0 == none -> T = L ; T = T0 ), nb_setval('$cpp_hdr_at', [P-T|At0]), nb_setval('$cpp_hdr_top', T),
-    ( call(G) -> nb_setval('$cpp_hdr_top', T0) ; nb_setval('$cpp_hdr_top', T0), fail ).
-%% the words of a C++ unit with an error: a header's, by its lines, before the file's of a later line than its #include
-cpp_rc_order(Ws, Ws1) :- nb_current('$cpp_hdr_at', At), At \== [], partition(cpp_rc_hdr_word(At), Ws, Hs, Ms), Hs \== [], !,
-    findall(k(T, P, L)-W, ( member(W, Hs), W = w(_, P, L), memberchk(P-T, At) ), KVs0), keysort(KVs0, KVs), cpp_rc_weave(KVs, Ms, Ws1).
-cpp_rc_order(Ws, Ws).
-cpp_rc_hdr_word(At, w(_, P, _)) :- atom(P), P \== none, memberchk(P-_, At).
-cpp_rc_weave([], Ms, Ms).
-cpp_rc_weave([k(T, _, _)-W|KVs], Ms, [W|Ws]) :- ( Ms = [w(_, _, L)|_], L < T -> fail ; ! ), cpp_rc_weave(KVs, Ms, Ws).
-cpp_rc_weave(KVs, [M|Ms], [M|Ws]) :- cpp_rc_weave(KVs, Ms, Ws).
 %% THE CANDIDATES OF A CALL THAT NO FUNCTION TAKES, clang++'s note of each (1.6.196; clang's OverloadCandidateSet::NoteCandidates):
 %% the count of its parameters, or its first argument that nothing converts, the conversions' before the counts' and those by
 %% their distance. The program's own plain functions alone, each by a declaration of its own: where another is among them, a
