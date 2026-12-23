@@ -8728,7 +8728,7 @@ ir_nn_qual(base(_, [typedef(N)])) :- catch(ccl_typedef_of(N, T), _, fail), nonva
 ir_nn_enter(Name, Ret, Params) :- ( catch(ccl_tab_all('$ccl_gscope', Name, Ts0), _, fail) -> true ; Ts0 = [] ), Fs = [fn(Ret, Params, false)|Ts0],
     findall(PN-L, ( nth1(I, Params, P), arg(2, P, PN), atom(PN), once(( member(fn(R, Ps, _), Fs), ( ir_type_quals(R, Q), is_list(Q), member(gattr(nnull(L, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Params, I) ; memberchk(I, Is) ) ; is_list(Ps), nth1(I, Ps, P1), arg(1, P1, PT), nonvar(PT), ccl_gattr_of(PT, nnull(L, _)) ) )) ), NLs),
     nb_setval('$ir_nn_params', NLs), ( member(fn(R1, _, _), Fs), ( ir_type_quals(R1, Q1), is_list(Q1), memberchk(gattr(rnnull(_)), Q1) ; ir_nn_qual(R1) ) -> nb_setval('$ir_nn_ret', yes) ; nb_setval('$ir_nn_ret', no) ).
-ir_nn_param(id(N), N, L) :- atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], memberchk(N-L, NLs), nb_getval('$ir_env', Env), findall(x, ( member(Fr, Env), is_list(Fr), memberchk(N-_, Fr) ), [x]), !.   % (a block's own object of the name is none)
+ir_nn_param(id(N), N, L) :- atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], memberchk(N-L, NLs), nb_getval('$ir_env', Env), findall(x, ( member(F0, Env), ccl_fr_list(F0, Fr), memberchk(N-_, Fr) ), [x]), !.   % (a block's own object of the name is none)
 ir_nn_given(E) :- E = id(N), atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], select(N-_, NLs, NLs1), !, nb_setval('$ir_nn_params', NLs1).
 ir_nn_given(_).
 ir_nn_return(E) :- nb_current('$ir_nn_ret', yes), ir_nn_null(E), !, ir_warn(held(say('null returned from function that requires a non-null return value', ' [-Wnonnull]', []))).
