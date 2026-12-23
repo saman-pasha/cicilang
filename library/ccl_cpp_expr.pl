@@ -1857,7 +1857,7 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% whose result is a Box, are clang++'s `no viable conversion from 'Tag' to 'Box<int>'' and `no viable conversion from returned
 %% value of type 'Tag' to function return type 'Box''. Each built, the value converted twice. A class with a constructor
 %% template, whose deduction takes the value as it is, is never asked
-cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_misfit(C, A), !,
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) ), !,
     cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_refuse(L, cpp_no_conversion(K, AS, CS)).
 cpp_copy_init_users(_, _, _, _).
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
@@ -1869,6 +1869,9 @@ cpp_copy_init_conv(I, T, C, [A], [A1]) :- I \= ctor(_), I \= init(_), I \== none
 cpp_copy_init_conv(ctor([_]), T, C, [A], [A1]) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ cpp_ctor_takes_class(C, D),   % ... and a DIRECT-initialization where no
     \+ cpp_converting_ctor(C, A), catch(cpp_conv_result(D, T, _), _, fail), catch(cpp_conv_to(A, T, A1), _, fail), A1 \== A, !.             % converting constructor takes the value at all, its copy constructor's argument ([dcl.init]/17.6.2): `Plain p(Conv{});', `new Plain(Conv{})'
 cpp_copy_init_conv(_, _, _, As, As).
+%% ... a scalar that only an explicit constructor of the program's class takes (1.6.196; [class.conv.ctor]/2): `A a = 5;' over `explicit A(int)' was made by it
+cpp_explicit_alone(C, A) :- \+ cpp_lib_class(C), A \== nullptr, A \= init(_), \+ '$cpp_mt'(C, ctor, _, _), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, R), _, fail), ( ccl_is_arith(R) -> true ; R = ptr(_, _) ),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1), Ps \== [], !, \+ catch(cpp_converting_ctor(C, A), _, fail).
 cpp_copy_init_misfit(C, A) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ '$cpp_mt'(C, ctor, _, _),
     \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_ctor_takes_class(C, D), cpp_converting_ctor(C, A).
 cpp_ctor_takes_class(C, D) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1),

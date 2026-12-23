@@ -108,11 +108,21 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_arity_holds(F, Ps, Var, As),
     ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
     cpp_explicit_skip(Ps, TPs, B0, PsD),   % A PARAMETER WHOSE TEMPLATE PARAMETERS ARE ALL GIVEN EXPLICITLY TAKES NO PART IN DEDUCTION ([temp.deduct.call]/4; 0.115): its argument converts, as libc++ 18's `__vformat_to_n<format_context>(..., make_format_args(...))' hands an arg store to `basic_format_args<_Context>'
-    ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> true ; cpp_trace(sig_failed(F, deduce(B0))), fail ),
+    cpp_args_agree(F, PsD, As, TPs), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> true ; cpp_trace(sig_failed(F, deduce(B0))), fail ),
     ( cpp_bind_defaults(TPs, B1, B2) -> true ; cpp_trace(sig_failed(F, defaults(B1))), fail ), cpp_vbinds_typed(TPs, B2, B),   % a value parameter's argument of its type, whatever bound it: given, deduced, a default (0.199)
     ( cpp_all_bound(TPs, Ps, B) -> true ; cpp_trace(sig_failed(F, unbound(B))), fail ),   % A PARAMETER TYPE STILL NAMING A TEMPLATE PARAMETER after deduction and the defaults is no candidate ([temp.deduct]: deduction failed): an argument the deduction could not type left `reverse_iterator<_Up>' free, and the acceptance step instantiated it on the free name -- 147,000 flattens to the cap (the C++23 optional probe)
     ( cpp_constraints_hold(F, TPs, B) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
     ( cpp_own_accept(F, cpp_params_accept(Ps, As, B)) -> true ; cpp_trace(sig_failed(F, accept(B))), fail ).
+%% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the first argument's type and converted the second;
+%% clang++ has no matching function. The parameters written `T', `const T &' and `T &' over arguments of arithmetic and pointer types are held to each other
+cpp_args_agree(F, Ps, As, TPs) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), Ps = [_, _|_], !, cpp_agree_types(Ps, As, TPs, Ds),
+    ( append(_, [P-K|R], Ds), member(P-K1, R), K1 \== K -> cpp_trace(sig_failed(F, conflict(P))), ( \+ sub_atom(F, _, _, _, '.') -> cpp_refuse_stmt(no_matching_call(F)) ; cpp_refuse(0, arity_mismatch) ) ; true ).
+cpp_args_agree(_, _, _, _).
+cpp_agree_types([Q|Ps], [A|As], TPs, Ds) :- !,
+    (   ( Q = param(T0, _) ; Q = param(T0, _, _) ), ( T0 = ref(_, T) -> true ; T0 = ptr(_, T), T = base([], _) -> true ; T = T0 ), T = base(Qs, [typedef(P)]), subtract(Qs, [const], []), memberchk(tparam(type, P, _), TPs), nonvar(A), A \= init(_), A \= str(_), A \== nullptr,
+        catch(ccl_type_of(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT2), _, fail), ( T0 = ptr(_, _) -> ( AT2 = ptr(_, base(_, S)) ; AT2 = arr(_, base(_, S)) ), AT = base([], S) ; AT2 = base(_, S) -> AT = base([], S) ; T0 \= ref(_, _), AT2 = arr(_, E) -> AT = ptr([], E) ; AT2 = ptr(_, E) -> AT = ptr([], E) ; fail ), ccl_ool_plain(AT), cpp_type_key(AT, K)
+    ->  Ds = [P-K|Ds1] ; Ds = Ds1 ), cpp_agree_types(Ps, As, TPs, Ds1).
+cpp_agree_types(_, _, _, []).
 %% the arguments must fit the parameters in number: a default fills, a pack takes any number. A misfit in the program's own
 %% code is clang++'s `no matching function for call to 'f'' where no other candidate takes the call (1.6.26: it was
 %% `not lowered yet: arity_mismatch')
