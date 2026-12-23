@@ -12,6 +12,7 @@ cpp_satisfied(bin('||', A, B)) :- !, ( cpp_satisfied(A) -> true ; cpp_satisfied(
 cpp_satisfied(not(E)) :- !, \+ cpp_satisfied(E).
 cpp_satisfied(bool(true)) :- !.
 cpp_satisfied(bool(false)) :- !, fail.
+cpp_satisfied(tmpl(N, Args0)) :- atom(N), cpp_nested_template(N, MN), cpp_variable_template(MN), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E), ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_refuse(0, constraint_unknown(tmpl(N, Args))) ).   % ... and the class's own member's, `requires ok<T>' (1.6.196)
 cpp_satisfied(tmpl(N, Args0)) :- cpp_variable_template(N), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E),   % a VARIABLE template in a requires-clause is its value: `requires (!is_same_v<...> && is_constructible_v<_Tp &, _Up>)' on optional<T &>, taken for a concept-id
     ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_refuse(0, constraint_unknown(tmpl(N, Args))) ).
 cpp_satisfied(tmpl(C, Args)) :- !, cpp_concept_holds(C, Args).

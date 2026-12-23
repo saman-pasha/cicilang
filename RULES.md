@@ -8287,6 +8287,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   declaration). The braces of an aggregate element are written: `Q2{3, 4}` over a class with a destructor and no
   constructor is `no viable overloaded '='`, as `Q2 a{3, 4};` is. `test/c/group196/E/arrmade1.cpp`, `arrmade2.cpp`.
   (1.6.196)
+- A NEW-EXPRESSION OF A STRUCT NESTED IN A CLASS TEMPLATE NAMES THE INSTANCE'S (1.6.196; `cpp_new_incomplete/1`): `new
+  Node{v, nullptr}` in a member of `template <class T> struct List { struct Node { ... }; }` was `allocation of
+  incomplete type 'Node'`, the rule of 1.6.61 asking the name as it is written. `test/c/group196/E/newnest1.cpp`.
+  (1.6.196)
 
 ### Registration and members
 
@@ -10476,6 +10480,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   p` beside `template <class T> V operator+(V a, const T &t)` held, since a struct of plain members is no registered
   class, and the fault of the body made over the T was said, where clang++ says that no operator takes the operands;
   an overload that does take them was not asked. `test/c/group196/E/tmplrec1.cpp`. (1.6.196)
+- A PARTIAL SPECIALIZATION MATCHES THE QUALIFIERS OF ITS ARGUMENT AS THEY ARE WRITTEN (1.6.196;
+  [temp.spec.partial.match], [temp.deduct.type]/8; `cpp_spec_cv_same/2` in `cpp_match_one/5`, `cpp_pattern_quals/3`):
+  `template <class U> struct X<U *>` took `X<int *const>`, whose specialization is `X<const U>` or the primary
+  template, and `Te<0, Tu<H, T...>>` took `Te<0, const Tu<int>>`, so that `std::tuple_element_t<0, const
+  std::tuple<int, char *>>` was an `int`: silent wrong answers of every version. A pattern `const U` takes a const
+  pointer, U the pointer, and an array of constants, U the array. AND `X<int *volatile>` WAS `X<int *>`, one instance:
+  its key was written `volatile-v` in a list, and `volatile` is a prefix operator of cocolog, so the pair was the term
+  `volatile(-(v))`; the pairs are written `'-'(volatile, v)` (`cpp_type_key/2`). `test/c/group196/E/specqual1.cpp` to
+  `specqual3.cpp`. (1.6.196)
 
 ### Instantiation on use and the registries
 
@@ -11367,6 +11380,26 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A NAMESPACE-QUALIFIED VARIABLE TEMPLATE is found by its namespace key first (0.132; `cpp_expr` on `scoped(Path,
   tmpl(N, Args))`): `views::empty<int>` is the key `views.empty`, libc++'s variable template, where the bare `empty` is the
   function template std::empty, whose instance over `int` named `__c.empty()`.
+- A VARIABLE TEMPLATE'S INSTANCE THAT IS NO CONSTANT IS AN OBJECT (1.6.196; [temp.pre]/1, [temp.inst];
+  `cpp_vt_object/5` over `cpp_vt_object_type/6` in `cpp_instantiate_variable_/4`): `template <class T> T gv = T(5);`
+  with `gv<int> = 7;`, `++cnt<3>` and `&cnt<3>` was `not lowered yet: lvalue(int(5))`, and a read of it after a write
+  through another name its initializer. The instance is an inline object of the program, made where it is first named,
+  by clang++'s symbol, `_Z2gvIiE`, `_ZN1n1hIiEE` in a namespace and `_ZL2svIiE` of a static one (`cpp_vt_symbol/5`); a
+  full specialization's is a definition of its own. An array of constants, one of a class with a constructor and one
+  that has no value of its own (`constexpr Q qv{N};`, which was `variable_template_not_constant`) are constant objects
+  that a constant expression reads, `arr<4>[1]`, `qa<3>[1].a`, and the address of a constant one is its object's
+  (`cpp_vt_address/2`). `sizeof(ta<char>)`, which the read takes for a type, is the instance's. The program's
+  templates alone: a library's instance is its value, as below. `test/c/group196/E/vartmpl1.cpp`, `vartmpl4.cpp` to
+  `vartmpl7.cpp`. (1.6.196)
+- A MEMBER VARIABLE TEMPLATE (1.6.196; [temp.mem]; `cpp_nested_vt_put/6`, `cpp_member_vt/3`): `struct P { template
+  <int N> static constexpr int twice = N * 2; };` is a variable template under the class's name, `P.twice`, its
+  instances made in the class's scope (`cpp_vt_in_class/2`), and is named as `P::twice<4>`, `twice<4>` in a member, a
+  member's requires-clause and `if constexpr`, `p.twice<4>`, `p->twice<4>`, `Bx<T>::template same<int>` and as a
+  template argument; an instance of a class template has its own. The reader keeps the initializer in the place of a
+  bit-field's width, `member(T, N, vt_init(E))`; it had dropped it, and a use was `type_error(text, tmpl(...))`. Its
+  specializations written in the class are matched as a namespace's are, `template <> constexpr bool is<int> = true;`
+  with no `static` too; one that is defined out of its class is not read. `test/c/group196/E/vartmpl2.cpp`,
+  `vartmpl3.cpp`. (1.6.196)
 
 ### Member templates and members defined out of class
 
@@ -27589,7 +27622,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   whose key function another unit defines is weak in every unit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. WORDS: clang++'s `static assertion failed
   due to requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked
-  for it; and a variable template's array of class objects is no constant, `tv<3>[1].a`. (1.6.193, 1.6.196)
+  for it. (1.6.193, 1.6.196)
 - WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
