@@ -9040,7 +9040,40 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_agg_name/2`): an aggregate's object from parenthesized values in the program's code, a local's and a global's, `B
   b(1, 2.5);`, is clang++'s `no matching constructor for initialization of 'B'` at the declaration's line, by a class's
   name or a plain struct's or union's tag -- it was `not lowered yet: expr(ctor(...))` --; a copy from the class's own
-  value is a constructor's. `parenaggr.cpp`, `parenaggr2.cpp` (C++20).
+  value is a constructor's. `parenaggr.cpp`, `parenaggr2.cpp` (C++20). A MEMBER'S AND A BASE'S TOO (1.6.196;
+  `cpp_paren_agg_inits/3`), `M() : m(9, 8) {}` and `B() : S(9, 8) {}`, at the initializer's line: the member was built
+  with the values, and the base was `not lowered yet: base_constructor('S')`. The reader notes of a mem-initializer's
+  list of several values which it was, braces or parentheses (`ccl_einit_note/4`, `'$ccl_minits'`), and the note
+  nearest the constructor's line whose values are these answers; one value in braces bears its mark. A tie is braces.
+  clang++'s note of each implicit constructor follows, the default one's among them where the class writes none, a plain
+  struct's too (`cpp_rc_cands/3`).
+- A MEMBER'S AND A BASE'S BRACED LIST OVER AN AGGREGATE CLASS IS THE OBJECT'S LIST ([dcl.init.list]/3.4,
+  [class.base.init]/7; 1.6.196; `cpp_list_member/1`, `cpp_base_list/3`, `cpp_braced_args/3`'s first clause,
+  `cpp_member_inits/6`'s two list clauses): `struct S { int a, b, c, d; int f(); }; struct M { S m; M() : m{ 9, 8, 7, 6 }
+  {} };` WAS BUILT WITH m NEVER SET, AND NO WORD, at every level below C++20, since the clause of several values asked
+  C++20 alone; `m{ k }` was `no viable overloaded '='`, the one item assigned, `m({ 4, 7 })` too, and `B() : S{ 5, 6 }`
+  `base_constructor('S')`. The class is one with no constructor of any kind, not the library's; a value of the class
+  itself in the braces is its copy. `test/c/group196/G/agglist1.cpp` and `agglist3.cpp`, clang++'s output and words.
+- `T({ a, b })` OF AN AGGREGATE IS THE COPY OF `T{ a, b }` ([dcl.init.general]/16.6.2, [over.best.ics]/4; 1.6.196;
+  `cpp_paren_list/2`): the list makes the parameter of T's copy or move constructor, and the copy is elided. A local, a
+  static one, a global, a functional cast and a new-expression are read as the braced form, a designator among the
+  items too where no `new` stands; the list was the first member's, `excess elements in scalar initializer`, or `not
+  lowered yet: statement`. `agglist2.cpp`, at C++17 and C++20.
+- THE BRACES OF AN ANONYMOUS STRUCT IN ITS HOLDER'S LIST ([dcl.init.aggr]/5, /14; an anonymous struct is GNU's; 1.6.196;
+  `cpp_anon_braces/2` and its `cpp_ab_*` helpers, before the classes are registered, in a unit whose read met such a
+  struct, `'$ccl_anonst'`): `struct S { int a; struct { int b, c; }; int d; }; S s = { 1, { 3, 4 }, 5 };` gives b 3 and c
+  4. The anonymous struct's members stand among the class's own (`cpp_norm_members_/3`), so the inner list was b's,
+  `excess elements in scalar initializer`, and WITH ONE ITEM INSIDE IT WAS BUILT WRONG, `{ 1, { 3 }, 5 }` giving c the 5
+  and d 0. The list is written as the members are, `{ 1, 3, 4, 5 }`, with a member's default initializer or `{}` for each
+  that the inner list gives nothing where an item follows; a default that names something is `anonymous_struct_default`,
+  since the list's place is not the class's scope. The sites that the tree names a type for: an object's, an array's, a
+  member's default initializer, a mem-initializer's in the class and out of it, a functional cast's, a new-expression's
+  and a return's. The sites whose type the desugaring knows (`cpp_ab_here/3`): an argument's, for an overload's fit, its
+  word and its value, and an assignment's. A base is a member before the class's own, an anonymous union one member.
+  `'$cpp_ab'` holds each class, typedef, alias and using-declaration by its path, a block's own while the block is
+  walked; a name is looked up from the walk's path outward, then through a using-directive; at a typed site by the last
+  of its path, a local class by its bare name. Two classes of the name that take the list otherwise are refused,
+  `anonymous_struct_list`. One item too many is clang++'s word at the list's line. `anonbr1.cpp` to `anonbr11.cpp`.
 - A local of an aggregate class that needs an implicit constructor is built from its braced list member by member
   (`cpp_decl_pieces`, `cpp_aggregate_inits/5`), then the destructor's defer: `Person p = {"ann", 30}`. A class with a
   written constructor takes `{12}` as its constructor's arguments, never as items: `std::atomic<int> a{12}`.
@@ -26768,9 +26801,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Ambitious session's finding 18; since 1.6.196 a header that is read so reads none of its own apart, the Includes
   topic). A warm store builds either in under a second. A read that the headers of one tree share is a change of the
   read's design.
-- THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
-  s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
-  stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.
+- THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT, WHAT 1.6.196 LEAVES (the Classes topic): a list that mixes a designator
+  with such braces, `{ .a = 1, { 2, 3 }, 4 }`, and one that elides the braces of a class member before them, stay as they
+  were; a member's default initializer that names something, and two local classes of one name whose members take an
+  assigned list otherwise, are refused by name; and a list with no inner braces has no `-Wmissing-braces` word.
+- A CLASS OF AN UNNAMED NAMESPACE IN A NAMESPACE WHOSE OTHER CLASS HAS A NAMESAKE (found at 1.6.196): `namespace n { struct
+  S { int a, b; }; namespace { struct U { int a; }; } } struct S { int c; }; using namespace n; U e;` is `variable has
+  incomplete type 'U'`, and so is `q::U` over `namespace q { using n::U; }`; `q::S`, over `namespace q { using n::S; }`
+  beside the file's own S, takes the file's: `excess elements in struct initializer`.
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
