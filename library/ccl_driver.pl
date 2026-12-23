@@ -1614,7 +1614,7 @@ dr_syn_stop(Ts, N, L, Ps) :- nb_setval('$dr_syn_rest', none), b_setval('$dr_syn_
 %% `g(1 x, 2)' said no note, the call's own `)' later on the line closing the bracket
 dr_match_note(F, Ts0, L, ['expected '')''']) :- !, ( nb_current('$dr_syn_rest', R), R = [_|_], append(Pre, R, Ts0) -> Ts = Pre ; Ts = Ts0 ), dr_open_line(Ts, L, '(', ')', [], [LO|_]), dr_note_line(F, LO, ['to match this ''(''']).
 dr_match_note(F, Ts0, L, ['expected ''}''']) :- !, ( nb_current('$dr_syn_rest', R), R = [_|_], append(Pre, R, Ts0) -> Ts = Pre ; Ts = Ts0 ), dr_open_line(Ts, L, '{', '}', [], [LO|_]), dr_note_line(F, LO, ['to match this ''{''']).
-dr_match_note(F, Ts0, L, ['expected '']''']) :- !, ( nb_current('$dr_syn_rest', R), R = [_|_], append(Pre, R, Ts0) -> Ts = Pre ; Ts = Ts0 ), dr_open_line(Ts, L, '[', ']', [], [LO|_]), dr_note_line(F, LO, ['to match this ''[''']).   % (1.6.203)
+dr_match_note(F, Ts0, L, ['expected '']''']) :- !, ( nb_current('$dr_syn_rest', R), R = [_|_], append(Pre, R, Ts0) -> Ts = Pre ; Ts = Ts0 ), dr_open_line(Ts, L, '[', ']', [], [LO|_]), dr_note_line(F, LO, ['to match this ''[''']).   % (1.6.204)
 dr_match_note(F, _, _, ['expected '':''']) :- !, nb_current('$dr_syn_open_q', LQ), integer(LQ), nb_setval('$dr_syn_open_q', none), dr_note_line(F, LQ, ['to match this ''?''']).
 dr_match_note(F, Ts0, _, ['expected ''while'' in do/while loop']) :- !, nb_current('$dr_syn_rest', R), R = [_|_], append(Ts, R, Ts0), reverse(Ts, Rs), dr_syn_do_back(Rs, 0, LD), dr_note_line(F, LD, ['to match this ''do''']).
 dr_match_note(_, _, _, _).
@@ -1725,7 +1725,7 @@ dr_syn_extern_str(tok(str, _, _), s(tok(_, W, _), _, _)) :- memberchk(W, [extern
 dr_syn_side([p(F)|_], V, T, _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), \+ dr_syn_angle(V), dr_syn_begin(T), T = tok(_, _, L), !.
 dr_syn_side([i(_)|_], V, T, _, _, L, ['expected ''}''']) :- dr_syn_begin(T), \+ dr_syn_joined(V, T), T = tok(_, _, L), !.   % a C++ list's braces where they are surely a list's (1.6.93); the others are u(H), with no stop in them
 dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile, other, grp, for3]), dr_syn_pair(K, V, T), T = tok(_, _, L), !.   % two values side by side in a parenthesis (1.6.93)
-dr_syn_side([s(arr)|_], V, T, _, _, L, ['expected '']''']) :- dr_syn_pair(grp, V, T), T = tok(_, _, L), !.   % ... in a subscript, `a[1 2]' (1.6.203)
+dr_syn_side([s(arr)|_], V, T, _, _, L, ['expected '']''']) :- dr_syn_pair(grp, V, T), T = tok(_, _, L), !.   % ... in a subscript, `a[1 2]' (1.6.204)
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
 dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.199): at that token's line, as clang
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
@@ -2239,7 +2239,7 @@ dr_lex_to_brace([T|Ts], R) :- \+ ( T = tok(p, P, _), memberchk(P, [';', '}', ')'
 dr_lex_lambda_brace([tok(p, '{', L)|R], L, R) :- !.
 dr_lex_lambda_brace([tok(p, '(', L0)|Ts], L, R) :- dr_lex_group([tok(p, '(', L0)|Ts], 0, R0), dr_lex_to_brace(R0, [tok(p, '{', L)|R]).
 dr_lex_directive(tok(pp, _, _)).   % a directive's line, one token of the raw lexer's
-%% ... AND AN ITEM'S STOP AT SUCH A TOKEN, in a build that goes on (1.6.203, pp_stray/4): the item's tokens up to it are walked as the
+%% ... AND AN ITEM'S STOP AT SUCH A TOKEN, in a build that goes on (1.6.204, pp_stray/4): the item's tokens up to it are walked as the
 %% file's were, the names of the file's lines before it known, and the read goes on from there (ccl_rc_stray/4)
 dr_stray_stop(File, Ts, N, L, Ws) :- memberchk(tok(other, _, _), Ts), append(Pre, [tok(other, C, L)|R], Ts), !, integer(N), N =< L,
     ( Pre = [tok(_, _, L0)|_] -> true ; L0 = L ), dr_raw_tokens(File, All), dr_toks_before(All, L0, Bf0), ( memberchk(tok(pp, _, _), All) -> nb_setval('$dr_lex_alone', no) ; nb_setval('$dr_lex_alone', yes) ),
@@ -2351,7 +2351,7 @@ dr_lex_words([brace(record, _)|_], St, Ts, Tys, [W]) :- !, \+ dr_lex_unknown_hea
 dr_lex_words([brace(enum, _)|_], St, _, Tys, [W]) :- !,
     (   ( St == [] ; last(St, tok(p, ',', _)) ) -> W = 'expected identifier'
     ;   last(St, tok(id, _, _)), \+ memberchk(tok(p, '=', _), St) -> W = 'expected ''= constant-expression'' or end of enumerator definition'
-    ;   dr_lex_ends_value(St, Tys) -> W = 'expected ''}'' or '','''   % (1.6.203)
+    ;   dr_lex_ends_value(St, Tys) -> W = 'expected ''}'' or '','''   % (1.6.204)
     ;   W = 'expected expression' ).
 dr_lex_words(K, St, _, _, ['expected class name']) :- ccl_lang(cpp), \+ K = [brace(block, _)|_], append(_, [tok(p, C, _)], St), memberchk(C, [':', ',']), append(_, [tok(kw, struct, _), tok(id, _, _), tok(p, ':', _)|_], St), !.   % a base clause's (1.6.196)
 dr_lex_words(K, St, Ts, Tys, Ws) :- ( K = [brace(B0, _)|_], memberchk(B0, [block, lam]) -> B = block ; ( K == [] ; K = [brace(ns, _)|_] ) -> B = file ),
@@ -2457,7 +2457,7 @@ dr_diag(F0, syntax_error(cicilang_ast(_, line(_), near(N))), W) :- \+ nb_current
     nb_getval('$ccl_lfiles', Fs0), dr_in_order(Ts, none, Ts1), Ts1 = [tok(_, _, L1)|_], ccl_line_plain(L1, F1, _), findall(C1, ( nth1(K, Ts, tok(_, _, C0)), ( C0 =:= N -> true ; N < 67108864, C0 /\ 67108863 =:= N ), nth1(K, Ts1, tok(_, _, C1)) ), Cs), ( Cs == [] -> last(Ts1, tok(_, _, N1)) ; last(Cs, N1) ),
     nb_setval('$ccl_stuck', Ts1), nb_setval('$dr_renum', yes), ( catch(dr_diag(F0, syntax_error(cicilang_ast(F1, line(L1), near(N1))), W), E, true) -> true ; true ),
     nb_setval('$dr_renum', no), nb_setval('$ccl_stuck', Ts), nb_setval('$ccl_lfiles', Fs0), ( nonvar(E) -> throw(E) ; true ).
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_stray_stop(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps), dr_stray_notes(File, Ts, L), ignore(dr_match_note(File, Ts, L, Ps)), nb_getval('$dr_stray_ms', Ms), forall(member(P1, Ms), ( dr_error(File, L, [P1]), ignore(dr_match_note(File, Ts, L, [P1])) )).   % A TOKEN THAT FITS NO PLACE (1.6.203, dr_stray_stop/5)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_stray_stop(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps), dr_stray_notes(File, Ts, L), ignore(dr_match_note(File, Ts, L, Ps)), nb_getval('$dr_stray_ms', Ms), forall(member(P1, Ms), ( dr_error(File, L, [P1]), ignore(dr_match_note(File, Ts, L, [P1])) )).   % A TOKEN THAT FITS NO PLACE (1.6.204, dr_stray_stop/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_implicit_int(Ts, start, N, L), _, fail), !, dr_error(File, L, ['type specifier missing, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]']).   % A DECLARATION OF NO TYPE (1.6.196, dr_implicit_int/4)
@@ -2694,7 +2694,7 @@ dr_call_text(knr_arg_count(few, Fn), ['too few arguments in call to ''', Fn, '''
 dr_call_text(no_matching_call(Fn), ['no matching function for call to ''', S, '''']) :- dr_short_name(Fn, S).
 dr_call_text(ambiguous_call(Fn), ['call to ''', S, ''' is ambiguous']) :- dr_short_name(Fn, S).   % two overloads of one key, the ellipsis's and the other's (1.6.38, cpp_free_call_/5)
 dr_call_text(undeclared_call(N), ['call to undeclared function ''', N, '''', Tl]) :- ccl_implicit_tail(Tl).   % a name that nothing declares, in C (1.1.2, ir_undeclared/1)
-dr_call_text(undeclared_gcall(N), Ps) :- dr_call_text(undeclared_call(N), Ps).   % a file's initializer's, a library function's too (1.6.203)
+dr_call_text(undeclared_gcall(N), Ps) :- dr_call_text(undeclared_call(N), Ps).   % a file's initializer's, a library function's too (1.6.204)
 dr_call_text(undeclared_use(N), ['use of undeclared identifier ''', N, '''']).
 dr_call_text(builtin_target(_), ['builtin is not supported on this target']).   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
 dr_call_text(cpu_name(_), ['invalid cpu name for builtin']).
@@ -3017,7 +3017,7 @@ dr_kind(longjmp_fn_value, 'a function that may longjmp, taken as a value (only a
 dr_kind(K, K).
 %% the user's file's `#warning' lines, printed after its read in clang's shape (they count as no error)
 dr_pp_warnings :-
-    (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> reverse(Ws, Ws0), include(dr_pp_error, Ws0, Ws4), dr_pp_warnings_(Ws4) ; reverse(Ws, Ws0), exclude(dr_pp_past_stop, Ws0, Ws1), exclude(dr_sys_ppw, Ws1, Ws2), ( catch(dr_pp_lit_walked(Ws2, Ws3), _, fail) -> true ; Ws3 = Ws2 ), dr_pp_warnings_(Ws3) ) ; true ).   % -w silences no error (1.6.203)
+    (   nb_current('$pp_warnings', Ws) -> nb_setval('$pp_warnings', []), ( nb_current('$dr_no_warnings', yes) -> reverse(Ws, Ws0), include(dr_pp_error, Ws0, Ws4), dr_pp_warnings_(Ws4) ; reverse(Ws, Ws0), exclude(dr_pp_past_stop, Ws0, Ws1), exclude(dr_sys_ppw, Ws1, Ws2), ( catch(dr_pp_lit_walked(Ws2, Ws3), _, fail) -> true ; Ws3 = Ws2 ), dr_pp_warnings_(Ws3) ) ; true ).   % -w silences no error (1.6.204)
 dr_pp_error(W) :- W =.. [warning, _, _, _, error|_].
 %% THE WORDS OF THE TEXT OF THE PROGRAM'S OWN HEADERS (1.6.196; clang's lexer and its literal parsers read a header as they read
 %% the file): a comment's `/*', a trigraph, a literal's escapes, characters and bounds, at the header's line -- each header at
@@ -3168,7 +3168,7 @@ dr_hard_word(w(lexw(_, error), _, _)).   % ... and a literal's error, which -w d
 dr_hard_word(w(mnoted(lexw(_, error), _), _, _)).
 dr_hard_word(w(err(_, _), _, _)).   % ... and an error that the build goes on from (1.6.196, ir_rc_note/1)
 dr_hard_word(w(mnoted(tokw(_, error), _), _, _)).
-dr_hard_word(w(ppw(_, error), _, _)).   % ... the preprocessor's, in a system header's lines too (1.6.203)
+dr_hard_word(w(ppw(_, error), _, _)).   % ... the preprocessor's, in a system header's lines too (1.6.204)
 dr_hard_word(w(ppw(_, error, _), _, _)).
 dr_hard_word(w(undeclared_lib(_), _, _)).   % ... and the lowering's error that it goes on from (1.6.170)
 dr_hard_word(w(undeclared_fn(_), _, _)).   % ... and a name that nothing declares (1.6.173)
@@ -4642,7 +4642,7 @@ dr_warn_note(ppw(_, _, scratch(N)), F, L) :- !, ( catch(dr_word_notes(F, L, '_Pr
     ( integer(N) -> write('<scratch space>:'), write(N), write(': note: expanded from here'), nl, ( nb_current('$dr_e_lead', last(_)) -> nb_setval('$dr_e_lead', last('<scratch space>')) ; nb_setval('$dr_chain_owed', F) ) ; true ).   % ... whose place is no file's: the next word of a header says its #includes again
 dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F), nb_setval('$dr_note_file', NF) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
 dr_warn_note(ppw(M, Fl, at(_, Nt)), F, L) :- !, ( Nt == none -> true ; dr_warn_note(ppw(M, Fl, Nt), F, L) ).
-dr_warn_note(ppw(_, _, notes(Nts)), F, L) :- !, forall(member(t(NF, NL, NT), Nts), dr_warn_note(ppw(none, none, note(NF, NL, NT)), F, L)).   % ... and a macro's call of too many arguments' (1.6.203)
+dr_warn_note(ppw(_, _, notes(Nts)), F, L) :- !, forall(member(t(NF, NL, NT), Nts), dr_warn_note(ppw(none, none, note(NF, NL, NT)), F, L)).   % ... and a macro's call of too many arguments' (1.6.204)
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
 dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
 dr_warn_note(sizeof_ptr_said(_, Nm, Note), F, _) :- !, dr_decl_note(Note, F, ['pointer \'', Nm, '\' declared here']).
@@ -4772,7 +4772,7 @@ dr_blank_dirs([], _, []).
 dr_blank_dirs([A|As], In, [O|Os]) :- ( ( In == yes ; sub_atom(A, _, 1, _, '#'), atom_codes(A, C0), dr_skip_blank(C0, [0'#|_]) ) -> O = '', ( sub_atom(A, _, 1, 0, '\\') -> In1 = yes ; In1 = no ) ; O = A, In1 = no ), dr_blank_dirs(As, In1, Os).
 dr_norm_toks([], []).
 dr_norm_toks([T|Ts], Us) :- ( T = tok(p, X, _), memberchk(X, ['#', '##']) -> U = [T] ; catch(pp_norm_toks(T, U), _, fail) -> true ; U = [T] ), append(U, Us1, Us), dr_norm_toks(Ts, Us1).
-%% ... past a character that begins no token, and past the line's rest of a literal left open (1.6.203): the file's later names had no line
+%% ... past a character that begins no token, and past the line's rest of a literal left open (1.6.204): the file's later names had no line
 dr_raw_tokens(F, Ts) :- dr_file_codes(F, Cs), ccl_tokens(Cs, Ts1, Rest), ( Rest == [] -> Ts = Ts1 ; ccl_line_of(Cs, Rest, L), dr_tokens_on(Rest, L, Ts2), append(Ts1, Ts2, Ts) ).
 dr_tokens_on([C|Cs], L, [tok(other, C, L)|Ts]) :- ( memberchk(C, [0'", 0'']) -> dr_line_rest(Cs, Cs1) ; Cs1 = Cs ),
     atom_codes(A, Cs1), ( ccl_lex_atom(A, L, Ts1, Rest) -> true ; Ts1 = [], Rest = [] ), ( Rest == [] -> Ts = Ts1 ; ccl_line_of(Cs1, Rest, N), L1 is L + N - 1, dr_tokens_on(Rest, L1, Ts2), append(Ts1, Ts2, Ts) ).
@@ -6261,7 +6261,7 @@ dr_warn_key(w(tent_array, _, _), _, _, 1000000) :- !.   % said at the unit's end
 dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
     (   P \== F -> ( dr_warn_top(W, P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
     ;   W = w(_, _, L), findall(I, ( member(I, ILs), I < L ), Is), length(Is, C), B is 2 * C + 1 ).
-dr_warn_top(W, P, IL) :- ( W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ; dr_top_include_line(P, IL) ).   % a second definition's in a header included twice, at the second #include (1.6.203)
+dr_warn_top(W, P, IL) :- ( W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ; dr_top_include_line(P, IL) ).   % a second definition's in a header included twice, at the second #include (1.6.204)
 dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ).
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 %% ... AND A BOUND'S FOLD AT ITS LINE (1.6.183): the read's notes come to the lowering with the unit's last item (ir_fold_warn/3),
@@ -6501,7 +6501,7 @@ dr_pp_warnings_([warning(F, L, M, Fl, lex(_))|Ws]) :- !, dr_pp_warnings_([warnin
 dr_pp_warnings_([warning(F, L, M, Fl, O)|Ws]) :- ( O = own(Ns0) ; O = pown(Ns0) ), !, dr_inc_again(Ns0, Ns), dr_pp_warnings_([warning(F, L, M, Fl, mnotes(Ns))|Ws]).
 dr_pp_warnings_([warning(F, L, M, Fl, mnotes(Ns))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)]), ( dr_warn_off(Fl) -> true ; nb_setval('$dr_mnote', Ns), dr_mnote_say, nb_setval('$dr_mnote', none) ), dr_pp_warnings_(Ws).   % ... and its macros' notes (1.6.196)
 dr_pp_warnings_([warning(F, L, M, Fl, scratch(N))|Ws]) :- !, nb_setval('$dr_word_at', at(F, L)), ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_e_lead(F), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_warn_note(ppw(M, Fl, scratch(N)), F, L) ), dr_pp_warnings_(Ws).   % _Pragma's message (1.6.196)
-dr_pp_warnings_([warning(F, L, M, Fl, at(_, Nt))|Ws]) :- !, ( Nt == none -> W = warning(F, L, M, Fl) ; W = warning(F, L, M, Fl, Nt) ), dr_pp_warnings_([W|Ws]).   % one of a macro's arguments (1.6.203, pp_warn_note/5)
+dr_pp_warnings_([warning(F, L, M, Fl, at(_, Nt))|Ws]) :- !, ( Nt == none -> W = warning(F, L, M, Fl) ; W = warning(F, L, M, Fl, Nt) ), dr_pp_warnings_([W|Ws]).   % one of a macro's arguments (1.6.204, pp_warn_note/5)
 dr_pp_warnings_([warning(F, L, M, Fl, Nt)|Ws]) :- !, nb_setval('$dr_word_at', at(F, L)), ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, ( Nt = note(NF, NL, NT) -> dr_note_line(NF, NL, [NT]) ; Nt = notes(Nts), forall(member(t(NF, NL, NT), Nts), dr_note_line(NF, NL, [NT])) ) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, _) -> Fl = ' [-W#warnings]' ; W = warning(F, L, _, Fl) ), nb_setval('$dr_word_at', at(F, L)), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)

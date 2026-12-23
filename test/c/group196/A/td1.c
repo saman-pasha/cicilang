@@ -1,4 +1,4 @@
-/* a tag that an expression's type name defines (1.6.203): a second definition of it in its scope */
+/* a tag that an expression's type name defines (1.6.204): a second definition of it in its scope */
 int v = sizeof(struct s { int a; }); struct s { int b; };
 int w = sizeof(enum e { A, B }); int A;
 int main(void) { int q = (int)sizeof(struct t { int a; }); struct t { char b; } z; int C = sizeof(enum { D, E2 }); int D = 3; z.b = 1; return q + z.b + D + C; }

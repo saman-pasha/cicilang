@@ -1524,7 +1524,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_refuse(0, no_member(M, XT))   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
     ;   cpp_callee_count_wrong(arrow(X, M), As, W) -> cpp_refuse_prog(W)   % a pointer member called with another count of arguments than its type's (0.302)
     ;   E = call(arrow(X, M), As) ).
-cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.203)
+cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.204)
 cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp_method_on_ptr(id(this), Ctx, M, As, Name, Hops), !,
     cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> cpp_refuse_prog(nonstatic_no_object) ; true ), cpp_fill_defaults(Name, As, As1), cpp_member_lref_check(Ctx, M, Name, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
     (   cpp_slot_call(Ctx, M, N, Name, Slot) -> cpp_dispatch(Name, id(this), Ctx, Slot, As1, E)

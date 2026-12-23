@@ -1,4 +1,4 @@
-// a type that a type specifier, a parameter's type or a function's result defines (1.6.203)
+// a type that a type specifier, a parameter's type or a function's result defines (1.6.204)
 int a = sizeof(struct s { int a; });
 int b = (int)sizeof(struct { int a; });
 int c = (enum e { A, B })1;

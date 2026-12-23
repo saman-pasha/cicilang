@@ -1,4 +1,4 @@
-// objects of records of no name (1.6.203)
+// objects of records of no name (1.6.204)
 #include <cstdio>
 template<class T> T id(T t) { return t; }
 struct { int a, b; } g1 = { 1, 2 }, *gp = &g1; static struct { int q; } g2[2] = { { 3 }, { 4 } }; typedef struct { int a; } td; extern struct { int z; } ez[];

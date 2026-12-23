@@ -1,4 +1,4 @@
-/* C's file scope: an enumerator after another kind, and those of the members (1.6.203) */
+/* C's file scope: an enumerator after another kind, and those of the members (1.6.204) */
 int g; enum { g = 1 };
 typedef int t; enum { t };
 int h(void); enum { h };

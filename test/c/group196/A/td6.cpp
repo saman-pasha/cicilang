@@ -1,4 +1,4 @@
-// ... and its path (1.6.203)
+// ... and its path (1.6.204)
 namespace n { int a = sizeof(struct s { int a; });
 int g(struct pp { int a; } p); int f() { return sizeof(union y { int k; }); }
 namespace { int b = sizeof(struct s2 { int a; }); } inline namespace v1 { int c = sizeof(struct s3 { int a; }); } }

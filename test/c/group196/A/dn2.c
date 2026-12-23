@@ -1,4 +1,4 @@
-/* what a second declaration takes (1.6.203): other scopes, a typedef of the same type, externs, the members of one declaration */
+/* what a second declaration takes (1.6.204): other scopes, a typedef of the same type, externs, the members of one declaration */
 #include <stdio.h>
 struct o { enum { A = 4 } m, n; struct t { int a; } p, *q; union { int i; float f; } u, v[2]; };
 enum { E1 = 1 };

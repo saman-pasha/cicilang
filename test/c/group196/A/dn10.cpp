@@ -1,4 +1,4 @@
-// an enumeration defined again declares no enumerator (1.6.203)
+// an enumeration defined again declares no enumerator (1.6.204)
 enum e { A, B }; enum e { A, C };
 namespace n { enum f { X }; enum f { X }; }
 struct s { enum g { Y }; enum g { Y }; };

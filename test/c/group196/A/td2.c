@@ -1,4 +1,4 @@
-/* ... and its uses after it (1.6.203) */
+/* ... and its uses after it (1.6.204) */
 #include <stddef.h>
 #include <stdio.h>
 #define ALIGNOF(T) offsetof(struct { char c; T m; }, m)

@@ -1,4 +1,4 @@
-/* ... whose value is an int, and an object after it (1.6.203) */
+/* ... whose value is an int, and an object after it (1.6.204) */
 int *u(void) { return wptr(3.5f, "a"); }
 int *wptr(float a, int b);
 void z(void) { ob3(); }

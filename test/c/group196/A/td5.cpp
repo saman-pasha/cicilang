@@ -1,4 +1,4 @@
-// a type that a function's result defines (1.6.203)
+// a type that a function's result defines (1.6.204)
 struct rr { int a; } h();
 struct rp { int a; } *hp(int);
 struct rf { int a; } hf() { return {}; }
