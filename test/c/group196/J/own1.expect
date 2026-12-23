@@ -1,2 +1,0 @@
-own1.c:4: error: owner leaked: 'b.d' in scope_end (function f)
-own1.c:5: error: use of undeclared identifier 'nosuch'

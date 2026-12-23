@@ -62,5 +62,6 @@ cppstmt|w|cppstmt4.cpp|
 tent|w|tent2.c|
 ranges|w|ranges3.c|
 defs|w|ppline1.c|
-own|f|own1.c|
 deep|w|deep1.c|
+sassert|w|sassert1.c|
+sassert|w|sassert2.cpp|

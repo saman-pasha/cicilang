@@ -292,7 +292,7 @@ ir_rc_own(W) :- functor(W, F, _), memberchk(F, [undeclared_use, undeclared_call,
 ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', Rd), ( Rd == [] -> true ; nb_current('$ccl_text_paths', Ps), ccl_rc_all_in(Rd, Ps) ), \+ nb_current('$ccl_in_ctext', yes).   % ... and of its own headers, whose tokens are the file's text (ccl_stream_item/5)
 ccl_rc_all_in([], _).
 ccl_rc_all_in([X|Xs], Ps) :- memberchk(X, Ps), ccl_rc_all_in(Xs, Ps).
-ccl_rc_begin :- nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
+ccl_rc_begin :- nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
 ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
 %% an error that the read goes on from, or its throw
 ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
@@ -679,3 +679,44 @@ dr_en_class_line(F, C, L) :- dr_en_toks(F, Ts), append(_, [tok(kw, K, _), tok(id
 dr_en_cands(F, N, L, CN, Ls) :- dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), dr_en_all(Rs, N, [], Ls), length(Ls, CN).
 dr_en_on(L, tok(_, _, L)).
 dr_en_all(Rs, N, A, Ls) :- ( dr_en_decl(Rs, N, 0, any, L0) -> append(_, [tok(id, N, L0)|Rs1], Rs), !, dr_en_all(Rs1, N, [L0|A], Ls) ; Ls = A ).
+%% A STATIC ASSERTION'S REQUIREMENT, AS CLANG WRITES IT (1.6.196; clang's findFailedBooleanCondition and DiagnoseStaticAssertDetails):
+%% `static assertion failed due to requirement 'sizeof(int) == 8': no', the operand of `&&' that failed alone, printed from the tree
+%% by the operators' precedences, and the note `expression evaluates to '4 == 8'' where an operand is more than a constant. A
+%% condition that is a constant has the message alone, and so has one whose tree holds what this writes not. Kept by its line and
+%% its message for the words (`'$dr_assert_notes'')
+dr_assert_note(E, L, T) :- ( nb_current('$dr_assert_notes', As) -> true ; As = [] ),
+    ( catch(( dr_as_failed(E, E1), \+ ( E1 =.. [K, _], memberchk(K, [int, uint, long, ulong, bool]) ), dr_as_text(E1, 0, Rq), ( dr_as_value(E1, Nt) -> true ; Nt = none ) ), _, fail) -> nb_setval('$dr_assert_notes', [a(L, T, Rq, Nt)|As]) ; true ).
+dr_as_failed(paren(E), F) :- !, dr_as_failed(E, F).
+dr_as_failed(bin('&&', A, B), F) :- !, ( once(ccl_const_eval(A, V)), V =:= 0 -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
+dr_as_failed(E, E).
+dr_as_value(bin(Op, A, B), Nt) :- Op \== '||', Op \== ',', ( dr_as_useful(A) -> true ; dr_as_useful(B) ), dr_as_number(A, X), dr_as_number(B, Y), atomic_list_concat([X, ' ', Op, ' ', Y], Nt).
+dr_as_number(E, X) :- once(ccl_const_eval(E, X)), integer(X), once(ccl_type_of(E, T)), once(ccl_resolve_type(T, R)), \+ ( R = base(_, S), ( memberchk(char, S) ; memberchk('_Bool', S) ; memberchk(bool, S) ) ).
+dr_as_useful(paren(E)) :- !, dr_as_useful(E).
+dr_as_useful(E) :- E =.. [K, A], memberchk(K, [neg, pos, not, bitnot]), !, dr_as_useful(A).
+dr_as_useful(E) :- E =.. [K, _], memberchk(K, [int, uint, long, ulong, chr, float, bool, wchr, u16chr, u32chr]), !, fail.
+dr_as_useful(bin(Op, _, _)) :- !, memberchk(Op, [+, -, *, /, '%', '<<', '>>', '&', '|', '^']).
+dr_as_useful(E) :- E \== nullptr.
+%% the tree's text, in parentheses where the operator around it binds tighter (P)
+dr_as_text(paren(E), _, T) :- !, dr_as_text(E, 0, T0), atomic_list_concat(['(', T0, ')'], T).
+dr_as_text(int(N), _, T) :- integer(N), !, T = N.
+dr_as_text(uint(N), _, T) :- integer(N), !, atom_concat(N, 'U', T).
+dr_as_text(long(N), _, T) :- integer(N), !, atom_concat(N, 'L', T).
+dr_as_text(ulong(N), _, T) :- integer(N), !, atom_concat(N, 'UL', T).
+dr_as_text(chr(C), _, T) :- integer(C), C >= 32, C < 127, C =\= 39, C =\= 92, !, atom_codes(T, [39, C, 39]).
+dr_as_text(bool(B), _, T) :- !, T = B.
+dr_as_text(id(N), _, T) :- atom(N), !, T = N.
+dr_as_text(scoped(P, N), _, T) :- is_list(P), atom(N), !, append(P, [N], Xs), \+ ( member(X, Xs), \+ atom(X) ), atomic_list_concat(Xs, '::', T).
+dr_as_text(sizeof_type(Ty), _, T) :- !, dr_as_type(Ty, B), atomic_list_concat(['sizeof(', B, ')'], T).
+dr_as_text(alignof_type(Ty), _, T) :- !, dr_as_type(Ty, B), ( ( ccl_lang(cpp) ; ccl_c_at_least(23) ) -> W = alignof ; W = '_Alignof' ), atomic_list_concat([W, '(', B, ')'], T).
+dr_as_text(sizeof(E), _, T) :- !, dr_as_text(E, 0, B), atomic_list_concat(['sizeof(', B, ')'], T).
+dr_as_text(offsetof(Ty, D0), _, T) :- dr_as_text(D0, 15, D), !, dr_as_type(Ty, B), atomic_list_concat(['__builtin_offsetof(', B, ', ', D, ')'], T).
+dr_as_text(member(A, M), _, T) :- atom(M), !, dr_as_text(A, 15, X), atomic_list_concat([X, '.', M], T).
+dr_as_text(call(F, As), _, T) :- is_list(As), !, dr_as_text(F, 15, FT), findall(X, ( member(A, As), dr_as_text(A, 0, X) ), Xs), length(As, N), length(Xs, N), atomic_list_concat(Xs, ', ', XT), atomic_list_concat([FT, '(', XT, ')'], T).
+dr_as_text(cast(Ty, E), P, T) :- !, dr_as_type(Ty, B), dr_as_text(E, 14, X), atomic_list_concat(['(', B, ')', X], T0), dr_as_close(P, 14, T0, T).
+dr_as_text(cond(C, A, B), P, T) :- !, dr_as_text(C, 3, CT), dr_as_text(A, 0, AT), dr_as_text(B, 2, BT), atomic_list_concat([CT, ' ? ', AT, ' : ', BT], T0), dr_as_close(P, 2, T0, T).
+dr_as_text(bin(Op, A, B), P, T) :- !, dr_as_prec(Op, Q), Q1 is Q + 1, dr_as_text(A, Q, AT), dr_as_text(B, Q1, BT), atomic_list_concat([AT, ' ', Op, ' ', BT], T0), dr_as_close(P, Q, T0, T).
+dr_as_text(E, P, T) :- E =.. [K, A], memberchk(K-S, [neg-(-), pos-(+), not-'!', bitnot-(~)]), dr_as_text(A, 14, X), atom_concat(S, X, T0), dr_as_close(P, 14, T0, T).
+dr_as_close(P, Q, T0, T) :- ( P > Q -> atomic_list_concat(['(', T0, ')'], T) ; T = T0 ).
+dr_as_prec(Op, P) :- memberchk(Op-P, ['||'-3, '&&'-4, '|'-5, '^'-6, '&'-7, '=='-8, '!='-8, '<'-9, '>'-9, '<='-9, '>='-9, '<<'-10, '>>'-10, (+)-11, (-)-11, (*)-12, (/)-12, '%'-12]).
+%% ... a type is written by what its typedefs name, as clang's canonical printing has it
+dr_as_type(Ty, B) :- ccl_resolve_type(Ty, R), ck_c_type_text(R, B0), ( ccl_lang(cpp), member(K, ['struct ', 'class ', 'union ', 'enum ']), atomic_list_concat(Xs, K, B0), Xs = [_, _|_] -> atomic_list_concat(Xs, '', B) ; B = B0 ).
