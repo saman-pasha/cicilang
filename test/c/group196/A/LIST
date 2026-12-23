@@ -240,3 +240,8 @@ typedefs|w|td1.c|
 typedefs|r|td2.c|
 typedefs|w|td3.cpp|
 typedefs|r|td4.cpp|
+typedefs|w|td5.cpp|
+typedefs|w|td6.cpp|
+twice|w|dn10.cpp|
+substmt|r|ds1.cpp|
+substmt|r|an1.cpp|

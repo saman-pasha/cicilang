@@ -470,7 +470,7 @@ ccl_rc_stray(M, R, Pre, Ts) :- ( M == 'type name requires a specifier or qualifi
 ccl_rc_bracket(R, Pre, Ts) :- ccl_rc_stray_start(Pre, Pre1, St), ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) -> ccl_rc_to_close(R, ']', 0, R1), append(Pre, R1, Ts)
     ;   ccl_rc_stray_rest(St, R, R1), last(Pre, tok(_, _, L)), ( ccl_rc_declares(St), append(D, [tok(p, '=', _)|_], St) -> append(Pre1, D, P2) ; P2 = Pre1 ), append(P2, [tok(p, ';', L)|R1], Ts) ).
 %% ... a parameter list goes on at its `)', less a `,' before the token
-ccl_rc_stray_param(R, Pre, Ts) :- ccl_rc_to_close(R, ')', 0, R1), ( append(P1, [tok(p, ',', _)], Pre) -> true ; P1 = Pre ), append(P1, R1, Ts).
+ccl_rc_stray_param(R, Pre, Ts) :- ccl_rc_to_close(R, ')', 0, R1), append(Pre, R1, Ts).
 %% ... the tokens past the statement's `;', out of an initializer's braces
 ccl_rc_stray_rest(St, R, R1) :- findall(X, ( member(tok(p, P, _), St), ( P == '{' -> X = 1 ; P == '}' -> X = -1 ) ), Xs), sum_list(Xs, D), ( D > 0, ccl_rc_block(R, D, R0) -> true ; R0 = R ), ccl_rc_past_semi(R0, R1).
 ccl_rc_to_sep([T|Ts], R) :- ( T = tok(p, X, _), memberchk(X, [',', '}']) -> R = [T|Ts] ; ccl_rc_to_sep(Ts, R) ).
