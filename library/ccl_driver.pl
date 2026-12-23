@@ -783,7 +783,7 @@ dr_macro_trace(F, Options) :-
 %% the file through the preprocessor standalone -- its includes pulled in, every macro
 %% expanded -- spelled back as text (ccl_pp_spell/2): to -o FILE, else the answer itself
 dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alternative tokens as written (0.228, pp_norm_toks/2)
-    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []),
+    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []),
     ( memberchk(deps(_, print), Options) -> dr_deps_begin(F, Options) ; nb_setval('$pp_deps', none) ),   % -M and -MM: the files that the run reads (1.6.183)
     (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), dr_deps_end(_), dr_pp_thrown(F, E) ))
     ->  nb_setval('$pp_spelled_out', no)
@@ -3696,6 +3696,8 @@ dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
 dr_warn_note(null_cmp(function, N, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), ( catch(dr_fn_called(N, cmp), _, fail) -> dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']) ; true ).
 dr_warn_note(ptr_bool(function, N), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), ( catch(dr_fn_called(N, bool), _, fail) -> dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']) ; true ).
+dr_warn_note(ppw(_, _, scratch(N)), F, L) :- !, ( catch(dr_word_notes(F, L, '_Pragma', Ns), _, fail) -> nb_setval('$dr_mnote', Ns), dr_mnote_say, nb_setval('$dr_mnote', none) ; true ),   % _Pragma's message (1.6.196, pp_pragma_message/5)
+    ( integer(N) -> write('<scratch space>:'), write(N), write(': note: expanded from here'), nl, ( nb_current('$dr_e_lead', last(_)) -> nb_setval('$dr_e_lead', last('<scratch space>')) ; nb_setval('$dr_chain_owed', F) ) ; true ).   % ... whose place is no file's: the next word of a header says its #includes again
 dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F), nb_setval('$dr_note_file', NF) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
 dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
@@ -5272,6 +5274,7 @@ dr_fmt_field(width, '*', 'field width').
 dr_fmt_field(precision, '.*', 'field precision').
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M, Fl, lex(_))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
+dr_pp_warnings_([warning(F, L, M, Fl, scratch(N))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_e_lead(F), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_warn_note(ppw(M, Fl, scratch(N)), F, L) ), dr_pp_warnings_(Ws).   % _Pragma's message (1.6.196)
 dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)

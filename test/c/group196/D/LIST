@@ -209,3 +209,8 @@ ginitorder|r|ginitorder4.cpp|
 hdrattr|w|hdrattr1.c|
 hdrattr|w|hdrattr1.cpp|
 hdrattr|k|hdrattr2.c|
+pragmaop|w|pragmaop1.c|
+pragmaop|w|pragmaop2.c|
+pragmaop|w|pragmaop3.c|
+pragmaop|w|pragmaop4.c|
+pragmaop|w|pragmaop5.c|
