@@ -9361,6 +9361,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   walked; a name is looked up from the walk's path outward, then through a using-directive; at a typed site by the last
   of its path, a local class by its bare name. Two classes of the name that take the list otherwise are refused,
   `anonymous_struct_list`. One item too many is clang++'s word at the list's line. `anonbr1.cpp` to `anonbr11.cpp`.
+- AN UNNAMED BIT-FIELD IS NO ELEMENT OF AN AGGREGATE ([dcl.init.aggr]/2; 1.6.196; `cpp_agg_parts/3`, `cpp_init_convs/3`,
+  `cpp_agg_written_call/3`): `P p = { 1, &k };` over `struct P { int a; int : 8; int *b; }` held `&k` to the bit-field's
+  int, `cannot initialize a member subobject of type 'int' with an rvalue of type 'int *'`, a reference member after one
+  was said to bind a temporary, and an overload's fit refused the list. The bound of an anonymous struct, which stands
+  among a class's members as such a field (`cpp_anon_bounds/2`), is none either. `test/c/group196/G/unnamedbf1.cpp` to
+  `unnamedbf4.cpp`.
+- A BRACED LIST ASSIGNED TO A PLAIN STRUCT OR UNION ([expr.assign]/8; 1.6.196; `cpp_expr/3`'s clause of `cpp_plain_aggregate/1`):
+  `y = { 1, 2 };` is `y = P{ 1, 2 }`, a class's since 0.132; it was `not lowered yet: expr(init(...))`, through a
+  pointer, a reference and an element too. `plainassign1.cpp`.
+- A PLAIN STRUCT AT FILE SCOPE THAT THE RUN TIME INITIALIZES IS NOT ASSIGNED ([dcl.init.general]/1; 1.6.196;
+  `cpp_dynamic_assign/5`, whose statement is walked as a constructor's prologue is, `'$inits'`): `R g = { 1, k, 3 };` over
+  a reference member, and `K g = { f(), 2 };` over a const one, were `object of type 'R' cannot be assigned because its
+  copy assignment operator is implicitly deleted`. `grefinit1.cpp`.
 - A local of an aggregate class that needs an implicit constructor is built from its braced list member by member
   (`cpp_decl_pieces`, `cpp_aggregate_inits/5`), then the destructor's defer: `Person p = {"ann", 30}`. A class with a
   written constructor takes `{12}` as its constructor's arguments, never as items: `std::atomic<int> a{12}`.

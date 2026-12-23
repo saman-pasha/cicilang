@@ -230,3 +230,9 @@ agglist|w|agglist3.cpp|
 agglist|w|agglist4.cpp|
 agglist|r|agglist5.cpp|
 agglist|r|agglist6.cpp|
+unnamedbf|r|unnamedbf1.cpp|
+unnamedbf|r|unnamedbf2.cpp|
+unnamedbf|r|unnamedbf3.cpp|-Wl,--no-as-needed -lc++abi
+plainassign|r|plainassign1.cpp|
+grefinit|r|grefinit1.cpp|
+unnamedbf|w|unnamedbf4.cpp|

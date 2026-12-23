@@ -1804,8 +1804,10 @@ cpp_plain_init(I, _, I).
 %% plain struct or union parameter (cpp_copies_) ask it.
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items, Rs),   % the written items, a literal's own (1.6.121)
     forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
+%% ... AN UNNAMED BIT-FIELD IS NO ELEMENT ([dcl.init.aggr]/2; 1.6.196): `P p = { 1, &k };' over `struct P { int a; int : 8; int *b; }' held
+%% `&k' to the bit-field's int, and a reference member after one was bound to a temporary, each clang++'s program refused
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
-    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, cpp_agg_all_braced(MTs, Items) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
+    ccl_members_of(RT, Ms), findall(MT, ( member(member(MT, MN, _), Ms), MN \== anon ), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, cpp_agg_all_braced(MTs, Items) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
     ( Arr == no, member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
     cpp_take_raw(ItemsE, Rs), forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
@@ -1837,7 +1839,7 @@ cpp_take_raw(Items, Rs) :- ( nb_current('$cpp_raw_items', Rs0), is_list(Rs0), le
 cpp_raw_item(K, Rs, G) :- Rs \== none, nth0(K, Rs, item(_, R)), R \= init(_), !, cpp_enum_raw_call(R, G).
 cpp_raw_item(_, _, G) :- call(G).
 cpp_agg_written_call(T, K, G) :- cpp_class_of_type(T, C), atom(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail),
-    findall(T0, ( member(member(T0, _, _), Ms), \+ cpp_static_type(T0, _) ), RTs), nth0(K, RTs, RT0), !, cpp_enum_written_call(RT0, G).   % the member's written type (1.6.121)
+    findall(T0, ( member(member(T0, N0, _), Ms), N0 \== anon, \+ cpp_static_type(T0, _) ), RTs), nth0(K, RTs, RT0), !, cpp_enum_written_call(RT0, G).   % the member's written type (1.6.121)
 cpp_agg_written_call(_, _, G) :- call(G).
 cpp_init_conv(MT, init(Is), V) :- !, cpp_init_convs(MT, init(Is), V).
 cpp_init_conv(MT, V, V1) :- \+ cpp_class_of_type(MT, _), cpp_class_of_type_of(V, C), !, ( cpp_closure_constant(V, C, MT, Inv) -> V1 = addr(id(Inv)) ; cpp_conv_to(V, MT, V1) ).

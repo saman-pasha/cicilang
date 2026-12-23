@@ -224,7 +224,7 @@ cpp_ab_name(N, Ds) :- atom(N), nb_getval('$cpp_ab', Tab), nb_getval('$cpp_ab_at'
     ;   findall(D, ( member(using-X, Tab), ( X = scoped(Q, X1) -> append(Q, [X1, N], P3) ; P3 = [X, N] ), cpp_ab_key(P3, K), memberchk(K-D, Tab) ), Ds1), Ds1 \== [] -> Ds = Ds1
     ;   catch('$cpp_inst'(N, inst(G, _)), _, fail) -> cpp_ab_name(G, Ds)
     ;   sub_atom(N, B, _, _, '.local_') -> sub_atom(N, 0, B, _, M), nb_getval('$cpp_ab_loc', Ls), findall(D, member(M-D, Ls), Ds1), cpp_ab_pick(Ds1, N, Ds)
-    ;   P == typed, \+ catch(cpp_lib_class(N), _, fail), atomic_list_concat(Xs, '.', N), last(Xs, M), atom_concat('.', M, M1), nb_getval('$cpp_ab_loc', Ls), append(Tab, Ls, Tab1), findall(D, ( member(K-D, Tab1), ( K == M ; atom_concat(_, M1, K) ) ), Ds1), cpp_ab_pick(Ds1, N, Ds) ), !.
+    ;   P == typed, \+ catch(cpp_lib_class(N), _, fail), atomic_list_concat(Xs, '.', N), last(Xs, M), atom_concat('.', M, M1), findall(D, ( member(K-D, Tab), ( K == M ; atom_concat(_, M1, K) ) ), Ds1), cpp_ab_pick(Ds1, N, Ds) ), !.
 cpp_ab_name(_, []).
 %% ... of several, those with the class's own members' names, in their order
 cpp_ab_pick(Ds0, N, Ds) :- ( Ds0 = [_, _|_], ( catch(cpp_class_l(N, cls(_, Data, _, _, _)), _, fail) -> true ; catch(ccl_tag(N, Data), _, fail) ), is_list(Data), cpp_ab_names(Data, Ns, []), findall(D, ( member(D, Ds0), D = c(Ms, _), cpp_ab_names(Ms, Ns1, []), Ns1 == Ns ), Ds1), Ds1 \== [] -> Ds = Ds1 ; Ds = Ds0 ).
@@ -695,8 +695,8 @@ cpp_agg_ref_fault(T0, Items, W) :- \+ ( member(item(Ds, _), Items), Ds \== [], D
     (   K == object -> cpp_agg_parts(Cls, Data, Defs), findall(V, member(item(_, V), Items), Vs), cpp_agg_ref_walk(Data, Defs, Vs, W)
     ;   R = arr(N, E), cpp_bound_text(N, B), integer(B), length(Items, NI),   % AN ARRAY'S ELEMENTS, each by its item's braces, and those past the items by the empty list
         ( member(item(_, init(Sub)), Items), cpp_agg_ref_fault(E, Sub, W) -> true ; NI < B, cpp_agg_ref_fault(E, [], W) ) ), !.
-cpp_agg_parts(struct(_, Ms), Data, Defs) :- findall(member(T, N, X), ( member(member(T, N, X), Ms), atom(N) ), Data), findall(N-I, member(default_init(N, I), Ms), Defs).
-cpp_agg_parts(class(C), Data, Defs) :- \+ cpp_lib_class(C), cpp_agg_at_level(C), cpp_direct_bases(C, []), cpp_class(C, cls(_, Data, _, _, Defs, _)).
+cpp_agg_parts(struct(_, Ms), Data, Defs) :- findall(member(T, N, X), ( member(member(T, N, X), Ms), atom(N), N \== anon ), Data), findall(N-I, member(default_init(N, I), Ms), Defs).
+cpp_agg_parts(class(C), Data, Defs) :- \+ cpp_lib_class(C), cpp_agg_at_level(C), cpp_direct_bases(C, []), cpp_class(C, cls(_, Data0, _, _, Defs, _)), findall(member(T, N, X), ( member(member(T, N, X), Data0), N \== anon ), Data).   % an unnamed bit-field is no element ([dcl.init.aggr]/2; 1.6.196), nor the bound of an anonymous struct that stands as one: the items after it were held to the member before their own
 cpp_agg_ref_walk(Ds, Defs, Vs, W) :- cpp_agg_elide_take(Ds, Defs, Vs, _, W), W \== none.
 %% ... ITS ELIDED BRACES FOLLOWED (1.6.65; [dcl.init.aggr]/16): an aggregate member given an item with no braces of its own, no
 %% class's value, takes as many of the items as its own members take -- `O o = { 1 };' over `struct O { R a; }' and `struct R {

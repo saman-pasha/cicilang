@@ -362,7 +362,7 @@ cpp_unbrace(init([item(_, X)]), X) :- !.
 cpp_unbrace(ctor([X]), X) :- !.
 cpp_unbrace(X, X).
 cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
-    S0 = expr(L, assign('=', id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),
+    S1 = expr(L, assign('=', id(N), E)), ( catch(ccl_declared(N, T), _, fail), cpp_plain_aggregate(T) -> S0 = '$inits'([S1]) ; S0 = S1 ), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),   % an initialization, no assignment of the program's: `R g = { 1, k };' over a reference member was `object of type 'R' cannot be assigned' (1.6.196)
     cpp_ginit_add(Sto, N, [S]), cpp_trace(dynamic_scalar_init(N)).
 %% A CLASS'S VALUE FOR A SCALAR GLOBAL OR A SCALAR ELEMENT THAT THE RUN TIME INITIALIZES ([dcl.init]/17.7, [over.match.conv]; 1.6.98) is
 %% clang++'s `no viable conversion from 'P' to 'int'' where the class converts to nothing: the initialization is made an
