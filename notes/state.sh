@@ -12,5 +12,5 @@ except Exception as e: print('-'); sys.exit()
 print(dict(collections.Counter((v.get('s') if isinstance(v,dict) else str(v)) for v in d.values())))"); i=$(python3 -c "
 import json
 try: d=json.load(open('$M/items/$a.json')); print(len([x for x in d if x.get('cls') not in ('by_design','needs_mac','stale')]))
-except Exception as e: print('?')"); echo "$a: $n commits, last $(git -C $d log -1 --format=%ar), ahead of the trunk $(git -C $d fetch -q $M/trunk.git main 2>/dev/null; git -C $d rev-list --count --no-merges FETCH_HEAD..HEAD); of $i items: $st"; done
+except Exception as e: print('?')"); echo "$a: $n commits, last $(git -C $d log -1 --format=%ar), ahead of the trunk $(GIT_ALTERNATE_OBJECT_DIRECTORIES=$M/trunk.git/objects git -C $d rev-list --count --no-merges $(git -C $M/trunk.git rev-parse main)..HEAD); of $i items: $st"; done
 echo "cocolog runs older than 20 minutes (whose reader may be gone):"; ps -eo pid,ppid,pgid,etimes,time,args | awk '$4>1200' | grep "[c]ocolog --local" | cut -c1-230

@@ -69,9 +69,9 @@ def one(tree, f, o):
 def behind(tree):   # the main session's word where a tree holds many commits that the trunk has not: a late merge is a hard merge
     if not re.search(r'/wt/[A-K]$', tree): return
     try:
-        subprocess.run(['git', '-C', tree, 'fetch', '-q', S + '/trunk.git', '+main:refs/trunkseen'], timeout=20, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        n = int(subprocess.run(['git', '-C', tree, 'rev-list', '--count', '--no-merges', 'refs/trunkseen..HEAD'], timeout=20, capture_output=True, text=True).stdout or 0)
-        if n >= 12: print('MAIN SESSION: this tree is %d commits ahead of the trunk. Finish the item in your hands, then sync.sh pull, probe and sync.sh push before you begin another one (other areas wait for your work, and only what is in the trunk goes to main, each hour).' % n)
+        g = S + '/trunk.git'; h = subprocess.run(['git', '-C', g, 'rev-parse', 'main'], timeout=20, capture_output=True, text=True).stdout.strip()
+        n = int(subprocess.run(['git', '-C', tree, 'rev-list', '--count', '--no-merges', h + '..HEAD'], timeout=20, capture_output=True, text=True, env=dict(os.environ, GIT_ALTERNATE_OBJECT_DIRECTORIES=g + '/objects')).stdout or 0)
+        if n >= 12: print('MAIN SESSION: this tree is %d commits ahead of the trunk. Finish the item in your hands, then sync.sh pull, probe and sync.sh push before you begin another one (other areas wait for your work, and only what is in the trunk goes to main, each hour). NEW: where the trunk moved while you probed, do not pull and probe again: sync.sh push merges by itself where there is no conflict, probes 48 lines and pushes; the main session probes whole lists over the merged tree.' % n)
     except Exception: pass
 def main():
     A = sys.argv[1:]; o = dict(r=False, q=False, o=False, l=False, k=False, c=[], f=[], t=120); fs = []

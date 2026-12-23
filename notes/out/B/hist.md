@@ -111,3 +111,15 @@
 - B118, WHAT WAS LEFT OF IT: an error of the desugaring's stands among its line's words where clang++ says it, and the desugaring's at-once words before a body's late ones.
 - TWO MORE FOUND BESIDE THE LIST, AND DONE: a static data member's braced initializer that narrows was taken with no word, `static inline signed char a[2] = {300, 1};` and `float S::k[2] = {1, 16777217};`,
   where a global's list was refused; and `m = m;` in a member function, `assigning field to itself [-Wself-assign-field]`, a default word of clang++'s.
+- THE MERGE WITH AREA D'S PUSH: the two areas had done the same words by two roads in nine places, and each has one owner now. D's: a conversion's values through a conditional and a comma
+  (`ir_conv_values/4`), an integer constant for a floating target, the operands that are not evaluated (`ir_dry/3`), a comparison of a truth value, C++'s chained comparisons, the storage words
+  (`ccl_sto_check/4`, with three of its own false errors mended: a function's name in parentheses, a typedef of a function type, a thread's word before the storage word, and one error a declaration
+  for `register`), and C++'s deprecated types, enumerators, namespaces and data members (`ccl_cdep_scan/1`, to which ten forms were added -- a functional cast, a using-declaration, a typedef of a
+  deprecated class, the injected name, a friend class, a namespace's alias, a macro's note, the case label's flag). This area's: a function's deprecated word by the overload that the call chose,
+  C's chained comparisons, `restrict`, a run-time object's words at its declaration. A NAME DEFINED IN BOTH FILES' SIDES FAILED IN SILENCE: `dr_lex_codes/2`, two predicates of one name, lost
+  every word of a long file.
+- THREE FAULTS THAT THE MERGE'S LISTS FOUND, NONE OF THEM THE MERGE'S. `std::abs(-3.5)` WAS -3.5 in a file of <cstdlib> without <cmath>, with no word, in every version up to 1.6.195: the builtin of
+  libc++'s `abs(double)` called `fabs` by the type of its overload of a float. A function lost to a template of its own parameters. `static int *p;` in a class and `int *M::p = &g;` were
+  `redefinition of 'p' with a different type: 'int *' vs 'int *'` (area D's new rule, 1.6.202). And a failed `static_assert` before any function stopped with `not lowered yet: phase(desugaring)`
+  (this area's own, of B118).
+- FOUND BESIDE THEM: C++'s named and functional casts thrown away said no `expression result unused`.

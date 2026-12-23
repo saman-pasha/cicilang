@@ -91,6 +91,8 @@ pr.py said SAME for the final tree. If you find that an item's record is stale (
   says 0 not ok, and `python3 /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/lists.py YOUR_TREE -x <your area> -c -n 40` (a sample of the others' C fixtures) shows no line
   that your change broke. A line that another area's change broke: look whose commit it is, tell it in your report, mend it
   when the mend is plain.
+- THE TRUNK MOVED WHILE YOU PROBED: push again as it is: sync.sh push merges by itself where there is no conflict, probes 48 lines and pushes.
+  Do not probe your whole list a second time; the main session probes each area's whole list over the merged tree.
 - A CONFLICT: keep both sides' rules; read both commits (git log -p --merge) before you choose; RULES.md's conflicts keep both
   sides' done parts out of the Not done list. After the merge `python3 /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/cpstat.py YOUR_TREE <your area>` says whether your
   broken copies' OLD texts still stand once; true copies.py where they do not.

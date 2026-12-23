@@ -114,3 +114,5 @@
     (`cpp_member_template_wins/4`, `cpp_most_special_member/3`, `cpp_arg_exact/2`). A pool of 239 overload fixtures ran over the change.
   - Two hidden friends of one name were refused, LLVM's `invalid redefinition of function 'fr'` (`cpp_note_friend_name/2`).
 - A CONDITIONAL'S ARM THAT CALLS WHAT NOTHING DECLARES, `return c ? ww(1) : 2;`, was `not lowered yet: type(unknown)` (`ir_arm_implicit/3`); this area's older rule of an undeclared arm is out again, since the walk of a refused statement says it.
+- A NET OF 86 LINES OF C'S EXPRESSIONS AND STATEMENTS: 74 agreed with clang 23, two were taken (a second `default` of a `_Generic`, an extern of a parameter's name), one was `not lowered yet`, the rest a word or a note; seven are mended (exprnet1.c).
+- A FALSE REFUSAL OF THIS SESSION'S OWN RULE, found by the pool of the overloads' fixtures (`varoverload.cpp`): `int T::o(int a) {...} int T::o(int a, ...) {...}` was `redefinition of 'o'`; the ellipsis is in the key now (`ccl_ool_twice/9`), and ooltypes2.cpp holds it.

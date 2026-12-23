@@ -216,3 +216,16 @@ and a variable template that is no constant, which had no object. Each is done b
 have clang++'s symbols, compared over 14 instances of one file. What else the nets refused is the safe part's, by the
 owner's rules. 16 broken copies more.
 
+A probe beside the member variable templates' own specializations found a wrong answer of every version: a partial
+specialization over `U *` took a const pointer, and one over a template-id a const instance, so that
+`std::tuple_element_t<0, const std::tuple<int, char *>>` was no const type. The instance of a volatile pointer was the
+plain pointer's: `volatile` is a prefix operator of cocolog, and `volatile-v` in a list of pairs is no pair. Whoever
+writes a word of C as an atom before an infix operator writes the term in its functor's form.
+
+Two nets more, of classes, overloads and namespaces, 130 declarations each printing what clang++'s build prints, found
+seven refusals of valid programs beside the area's list, each done by its general rule: a CRTP base's friend whose
+body names the derived class's members, an aggregate base in a mem-initializer (`X()` there left the members unset, a
+wrong value), an expansion of mem-initializers over the class's bases, a using-directive beside the file's own
+overload, a path through an inline namespace, and argument-dependent lookup from a namespace that has the name itself.
+Both nets are fixtures.
+
