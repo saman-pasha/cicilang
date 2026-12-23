@@ -3074,10 +3074,11 @@ dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
 dr_key_less([], [_|_]).
 dr_emit_key(_, w(tent_array, _, _), [1000000000]) :- !.   % the unit's end
 dr_emit_key(F, w(mnoted(TW, _), Q, L), K) :- !, dr_emit_key(F, w(TW, Q, L), K).   % a word with its macro's note is placed as the word (1.6.167)
+dr_emit_key(F, w(tokw('typedef requires a name', _), Q, L), K) :- ( Q == none -> P = F ; P = Q ), catch(dr_typedef_end_key(F, P, L, K0), _, fail), !, K = K0.   % said when the parse has read the token past its `;' (1.6.196)
 dr_emit_key(F, w(TW, Q, L), K) :- ( TW = lexw(_, _) ; TW = tokw(_, _) ), !, dr_pos_key(F, Q, L, K).   % a word of the file's text and of its tokens, said where it stands (1.6.124): a directive's word of a later line was said before a nameless typedef's
 dr_emit_key(F, w(return_type(_, N, L0), _, _), K) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ), dr_body_next_key(F, P, L0, K).
 dr_emit_key(F, W, K) :- W = w(What, Q, L), integer(L), L > 0, ( Q == none -> P = F ; P = Q ),
-    (   catch(ir_warn_at_once(W), _, fail) -> ( dr_stmt_end_word(What), catch(dr_line_next_key(F, P, L, K0), _, fail) -> K = K0 ; dr_pos_key(F, P, L, K) )
+    (   catch(ir_warn_at_once(W), _, fail) -> ( dr_stmt_end_word(What), catch(dr_line_next_key(F, P, L, K0), _, fail) -> K = K0 ; dr_full_expr_word(What), catch(dr_full_expr_key(F, P, L, K0), _, fail) -> K = K0 ; dr_pos_key(F, P, L, K) )
     ;   dr_file_word(Q, L) -> dr_pos_key(F, P, L, K)
     ;   catch(dr_body_next_key(F, P, L, K), _, fail) -> true
     ;   dr_pos_key(F, P, L, K) ).
@@ -3090,6 +3091,23 @@ dr_file_word(Q, L) :- nb_current('$ir_file_words', FWs), memberchk(Q-L, FWs), !.
 %% unused comparison, an if's empty body): the place of the next token after its line
 dr_stmt_end_word(W) :- ( W = noted(W1, _) ; W = pc(W1, _) ; W = mb(_, W1) ), !, dr_stmt_end_word(W1).
 dr_stmt_end_word(W) :- functor(W, N, _), memberchk(N, [unused_cmp, unused_voidptr, empty_body]), !.
+%% A CONVERSION'S WORD IS SAID WHERE ITS FULL EXPRESSION ENDS (1.6.196; clang's CheckCompletedExpr): `n = f(1.5,' then a `#warning'
+%% line and `2.5);' says the directive's word first, then the statement's from the right to the left; the words before the
+%% directive's line came before it. The end is the first token past the expression: the `;', an init-declarator's `,', the `)'
+%% of a condition, which a statement follows, and the line's own place where the expression ends on it
+dr_full_expr_word(W) :- ( W = noted(W1, _) ; W = pc(W1, _) ; W = mb(_, W1) ; W = ca_done(W1) ; W = bfi(W1) ), !, dr_full_expr_word(W1).
+dr_full_expr_word(W) :- functor(W, N, _), memberchk(N, [lit_conv, const_conv, bitfield_trunc, bitfield_one, ptr_bool]), !.
+dr_full_expr_key(F, P, L, K) :- dr_tok_file(P, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
+    ( Run = [tok(kw, W, _)|_], memberchk(W, [int, char, short, long, unsigned, signed, float, double, '_Bool', bool, const, static, struct, union, enum, volatile, register, auto]) -> De = yes ; Run = [tok(kw, W1, _)|_], memberchk(W1, [if, while, switch]) -> De = cond ; De = no ),
+    dr_full_expr_end(Run, 0, De, Le), Le > L, dr_pos_key(F, P, Le, K).
+dr_full_expr_end([T, N|Ts], D, De, Le) :-
+    (   T = tok(p, ';', _), D =< 0 -> T = tok(_, _, Le)
+    ;   T = tok(p, ',', _), D =:= 0, De == yes -> T = tok(_, _, Le)
+    ;   T = tok(p, ')', _), ( D =< 0, ( N = tok(p, '{', _) ; \+ N = tok(p, _, _) ) ; D =:= 1, De == cond ) -> T = tok(_, _, Le)
+    ;   dr_tok_depth(T, D, D1), dr_full_expr_end([N|Ts], D1, De, Le) ).
+%% the place of the token after a nameless typedef's `;'
+dr_typedef_end_key(F, P, L, K) :- dr_tok_file(P, Ts), append(_, [tok(kw, typedef, L0)|R], Ts), L0 == L, !, dr_typedef_semi(R, 0, Lc, After), ( After = [T|_] -> arg(3, T, Ln) ; Ln = none ), dr_after_key(F, P, Lc, Ln, K).
+dr_typedef_semi([T|Ts], D, Lc, After) :- ( T = tok(p, ';', Lc0), D =:= 0 -> Lc = Lc0, After = Ts ; ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), dr_typedef_semi(Ts, D1, Lc, After) ).
 dr_line_next_key(F, P, L, K) :- dr_tok_file(P, Ts), ( member(T, Ts), arg(3, T, Ln), Ln > L -> true ; Ln = none ), dr_after_key(F, P, L, Ln, K).
 %% ... the place of the token after the body that holds line L, or the first body at or after it (a body's end's word names the
 %% function's first line): the next token of its file, or the first of a header that an #include between them brings
@@ -3208,13 +3226,14 @@ dr_ir_warnings_([w(se(L2, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ;
 dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = sizeof_ptr_div(_, _, _) ; W = sizeof_arr_div(_, _, _, _, _, _) ), !, ( P == none -> F = F0 ; F = P ),   % sizeof over sizeof, as the file's tokens write it (1.6.123)
     ( catch(dr_sizeof_div(F, L, W, W1, L1), _, fail) -> dr_ir_warning(F, Last, W1, L1), dr_fmt_macro_done, Last1 = F ; Last1 = Last ), dr_ir_warnings_(Ws, F0, Last1).
 dr_ir_warnings_([w(no_declaration, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(( dr_tok_file(F, Ts), memberchk(tok(kw, typedef, L), Ts) ), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % a typedef of no name: the tokens' own words (1.6.123, dr_spec_warns/2)
+dr_ir_warnings_([w(mem_at(J, W), P, L)|Ws], F0, Last) :- !, nb_setval('$dr_memk', J), dr_ir_warnings_([w(W, P, L)|Ws], F0, Last).   % the J-th call of its name on the line (1.6.196, ir_memaccess_next/1)
 dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_expr(N, _, _, _) ; W0 = memaccess_type(N, _, _, _) ), atom(N), ( P == none -> F = F0 ; F = P ),   % a memory function's size that a macro writes or is given (1.6.170, dr_memaccess_macro/5)
     ( W0 = memaccess_type(_, _, _, _) -> MK = type ; MK = expr ), catch(dr_memaccess_xplace(F, L, N, MK, LT), _, fail), \+ integer(LT), dr_memaccess_macro(W0, LT, W1, L1, Ns), !,
     ( Ns == [] -> dr_ir_warning(F, Last, W1, L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W1, L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_expr(N, _, _, _) ; W0 = memaccess_type(N, _, _, _) ), atom(N), atom_concat('__builtin___', _, N), ( P == none -> F = F0 ; F = P ),   % a _chk builtin that a macro's body writes is named by the macro, clang's readable name (1.6.167)
     catch(dr_call_macro(F, L, N, M), _, fail), !, W0 =.. [Fn, _|R], W1 =.. [Fn, M|R], dr_ir_warnings_([w(W1, P, L)|Ws], F0, Last).
 dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = memaccess_expr(N, _, _, _) ; W = memaccess_type(N, _, _, _) ), ( P == none -> F = F0 ; F = P ),   % a memory function's size on a later line of its call: the word at the sizeof's line, as clang's (1.6.167)
-    catch(dr_memaccess_line(F, L, N, L1), _, fail), L1 \== L, !, dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
+    ( functor(W, memaccess_type, _) -> MK = type ; MK = expr ), ( catch(dr_memaccess_xplace(F, L, N, MK, L1), _, fail), integer(L1) -> true ; catch(dr_memaccess_line(F, L, N, L1), _, fail) ), L1 \== L, !, dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(alignof_gnu(J, Tot, Form), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % C's `_Alignof' of an expression, by the token's spelling (1.6.168)
     (   catch(dr_sizeof_at(F, L, J, Tot, Form, at(Sp, L1, LT)), _, fail), memberchk(Sp, ['_Alignof', alignof])
     ->  ( integer(LT) -> Ns = [] ; catch(dr_arg_notes(LT, fix, Ns), _, fail) -> true ; Ns = [] ),
@@ -3306,7 +3325,7 @@ dr_unseq_op(P) :- memberchk(P, ['++', '--', '=', '+=', '-=', '*=', '/=', '%=', '
 %% at the call's line: on a Mac, where every such call is a macro's, the first form had the macro's name and no note. The
 %% sizeof's place is its line term among the statement's tokens with the bodies in place (dr_xtoks/3)
 dr_memaccess_xplace(F, L, N, K, LT) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_stmt_window(Run, L, Win), nb_setval('$dr_xfile', F), dr_xtoks(Win, [], Xs),
-    append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Xs), dr_memaccess_sizeof(Rest, 1, LT0), !, ( K == type -> LT = LT0 ; dr_memaccess_operand(Rest, 1, LT1) -> LT = LT1 ; LT = LT0 ).
+    dr_memaccess_rest(N, Xs, Rest), dr_memaccess_sizeof(Rest, 1, LT0), !, ( K == type -> LT = LT0 ; dr_memaccess_operand(Rest, 1, LT1) -> LT = LT1 ; LT = LT0 ).
 %% ... the place of the pointer itself, the sizeof's operand (1.6.196; clang's SizeOfArg->getExprLoc()), a member's by its name:
 %% `CLR(q)' over `#define CLR(p) memset(p, 0, sizeof(p))' is `'CLR' call operates on ...' at the argument with no note, as a
 %% sizeof in the argument is; the word named memset, with the macro's note
@@ -3322,7 +3341,12 @@ dr_memaccess_macro(memaccess_expr(N, A, B, C), LT, memaccess_expr(N, A, B, C), L
 %% the macro that was given the token where the file wrote it, and that line
 dr_memaccess_arg(a(O, M0, _), M, L) :- ( O = a(_, _, _) -> dr_memaccess_arg(O, M, L) ; O = b(_, M1, _) -> M = M1, dr_line_file(O, L) ; M = M0, L = O ).   % a sizeof that the body of a macro in the argument writes is that macro's, `memset(r, 0, SIZE(r))'
 %% the line of the first sizeof among the arguments of the first call of N from a line
-dr_memaccess_line(F, L, N, L1) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Run), dr_memaccess_sizeof(Rest, 1, L1), !.   % the first call of the name from that line that holds a sizeof: another call of it before, with none, is passed
+dr_memaccess_line(F, L, N, L1) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_memaccess_rest(N, Run, Rest), dr_memaccess_sizeof(Rest, 1, L1), !.
+%% the J-th call of the name from the line on (1.6.196), else the first that holds a sizeof
+dr_memaccess_rest(N, Ts, Rest) :- nb_current('$dr_memk', J), integer(J), J > 0, dr_memaccess_nth(Ts, N, J, Rest).
+dr_memaccess_rest(N, Ts, Rest) :- append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Ts).
+dr_memaccess_nth([tok(id, N, _), tok(p, '(', _)|Ts], N, J, Rest) :- !, ( J =:= 1 -> Rest = Ts ; J1 is J - 1, dr_memaccess_nth(Ts, N, J1, Rest) ).
+dr_memaccess_nth([_|Ts], N, J, Rest) :- dr_memaccess_nth(Ts, N, J, Rest).
 dr_memaccess_sizeof([tok(kw, sizeof, L)|_], _, L) :- !.
 dr_memaccess_sizeof([tok(p, '(', _)|Ts], D, L) :- !, D1 is D + 1, dr_memaccess_sizeof(Ts, D1, L).
 dr_memaccess_sizeof([tok(p, ')', _)|Ts], D, L) :- !, D > 1, D1 is D - 1, dr_memaccess_sizeof(Ts, D1, L).
@@ -3875,9 +3899,26 @@ dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
 dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_line(What, F, L, L1), _, fail) -> dr_ir_warning(F, Last, checked(What), L1), dr_fmt_macro_done ; true ).   % confirmed by the file's tokens (1.6.107)
 dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(_, _, noplace(M, Fl), _) :- !, dr_warn_level(Fl, K, Fl1), write(K), write(': '), write(M), write(Fl1), nl.   % a word that clang says with no place (1.6.196, dr_ign_words/3)
-dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
+dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M1), dr_bool_named(F, What, L, M1, M),   % a typedef's (aka ...) closed (1.6.105)
     ( ( F == Last ; nb_current('$dr_note_file', NF0), NF0 == F ), \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), nb_setval('$dr_note_file', none), dr_warn_level(Fl, K, Fl1),   % a note's file is the last place said, as clang's (1.6.159): a word after a note in its header says no chain again   % a warning or, by -Werror, an error (1.6.120)
     dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_inst_say(F), dr_warn_note(What, F, L).
+%% THE NAME OF C'S _Bool AT A WORD'S PLACE (1.6.196; clang's Sema::getPrintingPolicy asks the macro `bool' as it says a word): `bool'
+%% where the macro is one token, `_Bool', there and `_Bool' where it is not. The lowering spells the type by the macro's state at
+%% the file's end (ck_c_spec_text/2), so `#define bool _Bool' or `#undef bool' after the word gave it the later name. The file's own
+%% directives of the name before the place say it (dr_file_defs/3), the place where clang says the word: a word that Sema holds
+%% to the body's end has read the token after the body, and a directive before that token (dr_emit_key/3)
+dr_bool_named(F, What, L, M0, M) :- ccl_lang(c), atom(M0), integer(L), atom(F), ( sub_atom(M0, _, _, _, '_Bool') -> true ; sub_atom(M0, _, _, _, bool) ), \+ ccl_c23_, catch(dr_file_defs(F, bool, Ds), _, fail), Ds \== [], !,
+    ( What \== error, catch(dr_emit_key(F, w(What, none, L), K), _, fail), last(K, At) -> true ; At = L ), dr_bool_state(F, Ds, At, N), ( N == bool -> O = '_Bool' ; O = bool ), dr_word_replaced(M0, O, N, M).
+dr_bool_named(_, _, _, M, M).
+dr_bool_state(F, Ds, At, N) :- findall(D, ( member(D, Ds), arg(1, D, X), X < At ), Bs),
+    (   last(Bs, D1) -> ( D1 = d(DL), nb_setval('$dr_xfile', F), dr_macro_body_line(bool, DL, obj, [tok(_, '_Bool', _)]) -> N = bool ; N = '_Bool' )
+    ;   Ds = [u(_)|_] -> N = bool
+    ;   N = '_Bool' ).   % before the file's first such line: a library header's, where that line is an #undef
+%% a word of a text by another, where it stands alone
+dr_word_replaced(T0, O, N, T) :- atomic_list_concat(Ps, O, T0), Ps = [P|Rs], dr_word_joined(Rs, P, O, N, Xs), atomic_list_concat([P|Xs], T).
+dr_word_joined([], _, _, _, []).
+dr_word_joined([R|Rs], P, O, N, [J, R|Xs]) :- ( dr_ends_id(P, last) -> J = O ; dr_ends_id(R, first) -> J = O ; J = N ), dr_word_joined(Rs, R, O, N, Xs).
+dr_ends_id(A, W) :- atom_codes(A, Cs), Cs \== [], ( W == last -> last(Cs, C) ; Cs = [C|_] ), dr_ident_code(C).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
 dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = n(NL, W) -> dr_note_line(F, NL, [W]) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
@@ -5836,7 +5877,7 @@ dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), dr_scans_before(F, L), dr_stop_check, dr_error_count, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = K0 ),
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
     dr_included_from(F),
-    dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M), write(M), nl,
+    dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M0), dr_bool_named(F, error, L, M0, M), write(M), nl,
     ( L > 0 -> dr_note_expansion(F, L) ; true ),
     dr_why_stop(F, L, Parts).
 %% AN ERROR IN A HEADER IS LED BY THE INCLUDES THAT BROUGHT IT, AS CLANG LEADS IT (1.6.37): `In file included from

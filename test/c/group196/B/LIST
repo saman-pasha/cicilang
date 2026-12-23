@@ -126,3 +126,7 @@ libobj|w|libobj2.c|
 libobj|w|libobj3.c|
 knr|r|knr1.c|
 visib|w|visib1.c|
+memcall|w|memcall1.cpp|
+memcall|w|memcall2.c|
+boolname|w|boolname1.c|
+pporder|w|pporder1.c|

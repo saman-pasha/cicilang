@@ -19479,7 +19479,9 @@ in the first topic (The ccllib gate).
   `double`, has been refused since 0.288. A `const int` zero is no null pointer constant in C and is refused, as clang
   refuses it. An `enum`'s type is spelled `enum e` (`ck_c_spec_text/2`), where its term was; C's `_Bool` is `bool` where
   clang's printing policy spells it so -- at C23, and below it where the macro `bool` is `_Bool`, as `<stdbool.h>`
-  defines it, by its state at the file's end -- and `_Bool` else (1.6.119: it was `_Bool` always). C alone. The driver
+  defines it -- and `_Bool` else (1.6.119: it was `_Bool` always), by the macro's state where clang says the word
+  (1.6.196; `dr_bool_named/5`, the file's own #define and #undef lines before the place, a held word's place the token past
+  the body; `test/c/group196/B/boolname1.c`): it was the state at the file's end. C alone. The driver
   gate holds seven forms. Lowering 169. (0.302, 1.6.119)
 - **... AND THEIR WORDS ARE CLANG'S WHOLE** (1.6.77; `ir_int_conv_hint/5`, `c_int_conversion/5`): C's flag closes them,
   ` [-Wint-conversion]`; a pointer whose pointee is the target's type adds `; dereference with *`, an lvalue whose
@@ -21940,8 +21942,9 @@ in the first topic (The ccllib gate).
   -- the first call of the name from the statement's line that holds a sizeof, another call of it before, with none, passed --;
   and IN C++ THE CALL IS NAMED AS THE PROGRAM WROTE IT, `'__builtin_memcpy' call operates on ...` -- the desugaring gives
   a library builtin its function's name and notes the builtin by its statement's line, by its arguments where it has no
-  line; the function's own name stood there. A plain call and a builtin's of one function on one line are both named by
-  the builtin (Not done). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
+  line; the function's own name stood there. A plain call beside a
+  builtin's of one function on one line has its own name since 1.6.196 (`cpp_builtin_plain/2`, `ir_cpp_written_k/4`), and each word finds
+  its own call of the line, the macro that wrote it with it (`mem_at/2`, `dr_memaccess_nth/4`; `test/c/group196/B/memcall1.cpp` and `memcall2.c`). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
   built with no word. The driver gate's check of 1.6.124. (1.6.124)
 - ... THROUGH A MACRO, AS APPLE'S HEADERS WRITE THE CALLS (1.6.170; clang's `CheckMemaccessArguments`;
   `dr_memaccess_xplace/4`, `dr_memaccess_macro/5`, `dr_memaccess_arg/3`; fixture `test/c/macmemsize.c` over
@@ -23414,6 +23417,11 @@ in the first topic (The ccllib gate).
   level, which said them; `-fno-builtin`, `-ffreestanding` and `-fno-builtin-NAME` take the words away. A K&R definition of
   such a name is compared by its parameters' types, promoted, and has no word of a definition without a prototype.
   `test/c/group196/B/libdecl1.c` to `libdecl4.c`. (1.6.196)
+- WHERE A STATEMENT'S WORD IS SAID AMONG THE PREPROCESSOR'S (1.6.196; clang's CheckCompletedExpr and its parser's one token ahead;
+  `dr_full_expr_key/4`, `dr_typedef_end_key/4`): a conversion's word is said where its full expression ends -- the `;`, an
+  init-declarator's `,`, the `)` of a condition --, so the `#warning` among the lines of `n = f(1.5,` ... `2.5);` comes before
+  every word of the statement; the words above the directive's line came before it. `typedef requires a name` is said when the
+  token past its `;` has been read, after the directives directly below it. `test/c/group196/B/pporder1.c`. (1.6.196)
 - A TAG THAT A PARAMETER LIST DECLARES (1.6.196; C17 6.2.1/4 and /7, 6.7.2.3/7; clang's -Wvisibility, on by default; `ir_vis_units/1`):
   `void f(struct S *p);` with no `struct S` before it declares a type of that list alone, `declaration of 'struct S' will not
   be visible outside of this function`, at the tag, once a list. The unit's items are walked in their order, the program's own
@@ -26053,18 +26061,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   order in a function template are said once for a class with default member initializers and once for each instance for
   a plain record, with no note of the instance, where clang++ says them at the template's definition and again for each
   instance with its note. A C++ enumerator of an unnamed enumeration in a conversion's words is said as an `int`, where
-  clang++ names it by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's
-  state at the file's end, where clang takes the state at the warning: a `#define bool _Bool` after the warning, or an
-  `#undef bool` after it, gives the other word. A preprocessor's word's place (1.6.120) is a statement's: a word that
-  Sema says inside a statement of several lines, before a directive among its lines, comes after the directive here; a
-  C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
+  clang++ names it by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. A C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
   The word of a tentative array of no bound, at the unit's end, is not said after an error. The safe part refuses `return &x;` of a local
   before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: C's absolute value functions say theirs
   in C alone -- in C++ the call is an overload's, and clang++'s note names `std::abs` --, and a pointer's, an array's or
   a function's argument (`taking the absolute value of pointer type 'int *' is suspicious`) says none, clang's error of
-  the argument standing before it and the build stopping there; a
-  typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
-  them first; an anonymous struct's member that a class has already (`member of anonymous struct
+  the argument standing before it and the build stopping there; an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
   are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; C's
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
@@ -26506,17 +26508,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   which Apple's headers define `OS_OVERLOADABLE`. A `__STDC_WANT_*` NAME THAT ONE LIBRARY HEADER DEFINES AND ANOTHER
   READS without including it (the Preprocessor topic). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
   of a const call thrown away): `-fno-math-errno` and the other targets whose math functions set no errno (musl,
-  Android, FreeBSD) are not read, so their math calls say nothing; a library builtin outside the table of prototypes
-  that the program declares with another type, clang's `incompatible redeclaration of library function 'wcschr'` with
-  its note, says nothing (`abs`, `toupper`, the wide functions); `const` on a function of no value, clang's `'const'
+  Android, FreeBSD) are not read, so their math calls say nothing; `const` on a function of no value, clang's `'const'
   attribute on function returning 'void'; attribute ignored`, and `const` or `pure` on a member that is a pointer to a
   function, `... only applies to functions`, say nothing; and C++ has not the warning of const and pure on one
   declaration.
 - WHAT A MACRO'S WORDS LEAVE (1.6.167; the driver's topic of what a macro writes): the tokens with the bodies in place
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
   twice or undefines is read as the run's end left it by the note of a conversion's value, and a token that `#` or `##` made has
-  not clang's note `<scratch space>:44: note: expanded from here`; IN C++ a plain
-  call and a builtin's of one memory function on one line are both named by the builtin. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
+  not clang's note `<scratch space>:44: note: expanded from here`, whose line counts each token that the run pasted, made a
+  string or gave a builtin macro before it, the library headers' too. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the
