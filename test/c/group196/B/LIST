@@ -87,3 +87,9 @@ packedaddr|w|packedaddr1.c|
 labelattr|w|labelattr1.c|
 foldstatic|w|foldstatic1.c|
 nonnull|w|nonnull1.c|
+nodiscard|w|nodis1.c|
+nodiscard|w|nodis2.c|
+nodiscard|w|nodis3.c|
+nodiscard|w|nodis4.c|
+nodiscard|w|nodis5.c|
+loopempty|w|loopempty1.c|

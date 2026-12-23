@@ -21360,6 +21360,23 @@ in the first topic (The ccllib gate).
   applied to functions without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the
   header's name after the include's chain. They are said at once, in the function's order of its words
   (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
+- ... WHEREVER CLANG'S isUnusedResultAWarning REACHES THE CALL, AND BY THE POINTER, THE MEMBER AND THE RESULT'S TYPE (1.6.196;
+  Expr::isUnusedResultAWarning, DiagnoseUnusedExprResult, CallExpr::getUnusedResultAttr, C23 6.7.12.2; `ir_unused_res/2`,
+  `ir_unused_word/3`, `ir_unused_say/3`, `ir_call_fattr/2`, `ir_callee_fn/3`, `ir_type_nodiscard/2`, the reader's `ccl_nd_split/2`,
+  `ccl_tagnd_note/3`, `ccl_member_dep/2`, the driver's `dr_nd_place/4`): a call is one of the rule's own values -- a comma's right
+  operand, a statement expression's last, `({ f(); });`, under a cast to an integer that is no `_Bool`, `(char)f();`, GNU's
+  `c ?: f();` --, a conditional has its LAST arm's words, `c ? 2 : f();` f's and `c ? f() : 2;` `expression result unused`, and `c &&
+  f();` is the value's. A callee is a function, `*` and `&` of one, a pointer to one, `(*p)();`, or a member, `h->q();`, whose
+  declaration has the attribute; a pointer's `const` and `pure`, which clang ignores, say none -- they did. Then the RESULT'S TYPE:
+  `struct [[nodiscard]] S`, a union's, an enumeration's, the attribute before the tag or after the brace, and a typedef's
+  `warn_unused_result`, an unnamed record's by its typedef: `ignoring return value of type 'S' declared with 'nodiscard' attribute:
+  words [-Wunused-value]`. A tag's is `gattr(tagnd(Tag, A))` in the reader and `'$dn'(Tag)-A` in the enumerators' table, as
+  `deprecated`'s is; it was left to the declarator, `struct [[nodiscard]] S { ... } f(void);` the function's. THE WORDS ARE SAID WHERE NO
+  PATH REACHES THE CALL and in a macro's body, `return 0; f();`, `#define DO f()`, at the callee's own line with every macro's
+  note, `const` and `pure` in dead code too but in no macro's body. `test/c/group196/B/nodis1.c` to `nodis5.c`. (1.6.196)
+- ... A LOOP'S EMPTY BODY AT THE END OF THE BLOCK THAT HOLDS THE LOOP (1.6.196; clang's ActOnCompoundStmt asks DiagnoseEmptyLoopBody of
+  each statement beside the next; `ir_loop_empty/2`, `ir_eb_open/1`, `ir_eb_close/1`): `while (c); { f(); }` says f's word, then `while loop
+  has empty body`; an if's and a switch's are said at the statement. The loop's came first. `loopempty1.c`. (1.6.196)
 - ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3; `ir_deprecated_use/3`,
   `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`, `dr_deprecated_file/5`, `dr_top_id/4`): a
   name whose declaration has `deprecated` -- GCC's `__attribute__((deprecated))` and `((deprecated("words")))`, C23's
@@ -25833,7 +25850,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
   them first; an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
-  are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; a library
+  are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; C's `warn_unused_result` on a parameter
+  that is a pointer to a function says none at its call; a library
   header's deprecated function says clang's first note and not `expanded from macro '__attribute_deprecated__'`; the
   attribute on a function of no value says none at a header's prototype. OF 1.6.125'S WARNINGS: a deprecated record or
   enumeration of no name keeps the attribute on its declarator, where clang names the type `struct (unnamed at F:L:C)`,
