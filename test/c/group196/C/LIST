@@ -187,3 +187,8 @@ cppdep|w|cppdep10.cpp
 cppdep|w|cppdep11.cpp|-std=c++17
 cppdep|w|cppdep12.cpp|-std=c++17
 cppdep|w|cppdep13.cpp|-std=c++17
+nodisc|w|nodisc1.cpp|-std=c++20
+nodisc|w|nodisc2.c|-std=c23
+nodisc|w|nodisc3.cpp
+nodisc|r|nodisc4.cpp|-std=c++17 -Wl,--no-as-needed -lc++abi
+nodisc|w|nodisc5.cpp

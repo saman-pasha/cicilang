@@ -162,6 +162,9 @@ cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list
     ;   nb_setval('$cpp_temps', R), X1 = X, Tx1 = Tx ).
 cpp_cond_copy_arm(X, _, Tx, X, Tx).
 cpp_class_glvalue(X) :- ( cpp_lvalue(X) -> true ; cpp_xvalue_object(X) ).
+cpp_stmt_(_, expr(_, E), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_nd_temp(E, W), _, fail), cpp_warn(W), fail.   % a discarded temporary's word (1.6.196, cpp_nd_temp/2)
+cpp_stmt_(Ctx, expr(L, E), S) :- nb_getval('$cpp_in_lib', no), cpp_nd_made(E, C, As, _), atom(C), \+ cpp_local(C), \+ '$cpp_udecl_ctor'(C), ( As == [], \+ E = braced_temp(_) -> true ; nb_current('$ccl_nd_types', Ns), memberchk(nd(C, _), Ns) ), ccl_tag(C, Ms), is_list(Ms), !,   % ... and no word of an unused value beside it, nor of `R();'
+    cpp_expr(Ctx, E, E1), S = expr(L, cast(base([], [void]), E1)).
 cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).   % a friend template's body in its class (0.115; cpp_friend_tmpl_words)
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_stmt_(Ctx, '$splice'(Is), '$splice'(Js)) :- !, cpp_stmts(Ctx, Is, Js).
@@ -209,7 +212,21 @@ cpp_stmt_(_, '$bind_names'(Ns, RTs), empty) :- !, cpp_mark_bindings(Ns, RTs).
 cpp_stmt_(_, '$anon_bits'(Obj, Ns), empty) :- !, nb_setval('$cpp_anon_bits', yes), forall(member(N, Ns), ccl_declare('$ab'(N), Obj)).   % a block's anonymous union's bit-fields, marked in the frame (1.6.134, cpp_anon_bit/2)
 cpp_stmt_(Ctx, expr(L, call(id(B), [A, C])), expr(L, call(id(B), [A1, C1]))) :- memberchk(B, ['__builtin_expect']), nb_getval('$cpp_in_lib', no), \+ cpp_local(B), !,   % A STATEMENT OF __builtin_expect (1.6.115):
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, C, C1).   % the call kept, whose value the lowering says thrown away in clang++'s const words; the call folded to its first argument (cpp_builtin_call/3)
+cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- E = call(F, _), ( F = member(_, _) ; F = arrow(_, _) ; F = id(_) ), nb_getval('$cpp_in_lib', no), !,   % ... a virtual function's, which the lowering has no name of (1.6.196)
+    nb_setval('$cpp_dispatched', none), cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_dispatched', Nm), Nm \== none, \+ E1 = call(id(_), _), catch(cpp_nd_virtual(Nm, A), _, fail) -> cpp_warn(fattr_unused(A)) ; true ).
 cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).
+cpp_nd_virtual(Nm, A) :- ccl_declared(Nm, T), ccl_gattr_of(T, fattr(A)), ( A == wur ; A = wur(_) ; A = nodiscard(_) ), !.
+%% A TEMPORARY OF A nodiscard CLASS THROWN AWAY, OR ONE THAT A nodiscard CONSTRUCTOR MAKES (1.6.196; [dcl.attr.nodiscard]/2, clang's
+%% isUnusedResultAWarning of a CXXConstructExpr): `S(1);' and `S{2};', the class's words, an aggregate's braces as a returned value's; it
+%% said nothing, or that the expression's result is unused
+cpp_nd_temp(E, W) :- cpp_nd_made(E, C, As, Br), atom(C), \+ cpp_local(C), ( cpp_class(C, _) -> \+ cpp_lib_class(C) ; ccl_tag(C, _) ),
+    (   cpp_nd_ctor(C, As, M) -> cpp_nd_words('ignoring temporary created by a constructor declared with \'nodiscard\' attribute', M, W)
+    ;   nb_current('$ccl_nd_types', Ns), memberchk(nd(C, M), Ns), ( Br == agg -> H = 'ignoring return value of type \'' ; H = 'ignoring temporary of type \'' ),
+        atomic_list_concat([H, C, '\' declared with \'nodiscard\' attribute'], T), cpp_nd_words(T, M, W) ).
+cpp_nd_words(T, M, say(X, ' [-Wunused-value]', [])) :- ( M == none -> X = T ; atomic_list_concat([T, ': ', M], X) ).
+cpp_nd_made(call(id(C), As), C, As, no).
+cpp_nd_made(braced_temp(call(id(C), As)), C, As, Br) :- ( '$cpp_udecl_ctor'(C) -> Br = no ; Br = agg ).
+cpp_nd_ctor(C, As, M) :- As \== none, '$cpp_ctor_mark'(_, fattr(nodiscard(_))), !, catch(cpp_ctor(C, As, Name), _, fail), '$cpp_ctor_mark'(Name, fattr(nodiscard(M))).
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
 cpp_stmt_(Ctx, assume(L, E), assume(L, E1)) :- !, cpp_expr(Ctx, E, E1).                       % C++23's [[assume(e)]]
 cpp_stmt_(_, using(_, enum(_)), empty) :- !.                                                    % C++20: the enumerators are in scope already (a namespace flattens)

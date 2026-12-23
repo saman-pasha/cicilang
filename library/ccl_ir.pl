@@ -6912,8 +6912,13 @@ ir_unused_dead(comma(_, B)) :- !, ir_unused_dead(B).
 ir_unused_dead(cond(C, _, B)) :- ( ir_cfg_never(C, nonzero) -> true ; ir_unused_dead(B) ).
 ir_unused_kind(bin(Op, A, _), unused_cmp(K, Nt)) :- ir_cmp_word(Op, K), !, ir_cmp_note(K, A, Nt).
 ir_unused_kind(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail), !.   % a call of a const or pure function (1.6.113, below)
+ir_unused_kind(E, fattr_unused(A)) :- ( E = cond(_, _, E1) -> true ; E1 = E ), E1 = call(_, _), catch(ir_nd_type(E1, N, M), _, fail), !, A = nd(return, N, M).   % ... of a result whose class or enumeration is nodiscard (1.6.196)
 ir_unused_kind(cond(_, call(FA, _), call(FB, _)), fattr_unused(A)) :- catch(ir_call_fattr(FA, _), _, fail), catch(ir_call_fattr(FB, A), _, fail), !.   % a conditional of two such calls: the last arm's words (1.6.124, clang's isUnusedResultAWarning)
 ir_unused_kind(E, W) :- ir_unused_res(E, WE), !, ( WE = cast(ptr([], base([], [void])), _) -> W = unused_voidptr ; WE = se(L2, _) -> W = se(L2, unused_value) ; W = unused_value ).   % `(void *)p;' clang's own words, a comparison under a comma the value's (1.6.112)
+ir_nd_type(call(F, As), Nm, M) :- ir_nd_any, ( F = id(N), atom(N), ccl_declared(N, fn(R, _, _)) -> true ; ccl_type_of(call(F, As), R) ), ir_nd_tag(R, N1, 8), ir_nd_mark(N1, M), ( ccl_lang(cpp), catch(ir_cpp_type_words(base([], [typedef(N1)]), Nm0), _, fail), atom(Nm0) -> Nm = Nm0 ; Nm = N1 ).
+ir_nd_any :- ( ccl_lang(cpp) -> nb_current('$ccl_nd_types', [_|_]) ; ir_dep_table([_|_]) ).
+ir_nd_mark(N, M) :- ( ccl_lang(cpp) -> nb_getval('$ccl_nd_types', Ns), memberchk(nd(N, M), Ns) ; ir_dep_table(Ds), memberchk('$nd'(N)-M, Ds) ).
+ir_nd_tag(base(_, [S]), N, K) :- K > 0, compound(S), ( S = typedef(T) -> atom(T), ( ir_nd_mark(T, _), ccl_lang(cpp) -> N = T ; catch(ccl_typedef_of(T, T1), _, fail), K1 is K - 1, ir_nd_tag(T1, N, K1) ) ; functor(S, Kw, _), memberchk(Kw, [struct, union, enum, class, enum_class]), S =.. [_, N|_], atom(N) ).
 %% A CALL OF A FUNCTION OF GCC'S CONST OR PURE ATTRIBUTE THROWN AWAY (1.6.113; clang's Expr::isUnusedResultAWarning of a CallExpr):
 %% `fc(x);' over `__attribute__((const)) int fc(int);' is `ignoring return value of function declared with const attribute
 %% [-Wunused-value]', `pure' its own, glibc's strlen and abs by their declarations, and clang's builtins that its table marks const
@@ -6993,7 +6998,8 @@ ir_unused_warn_at(L, E) :- ( nb_current('$ir_line', L1) -> true ; L1 = 0 ), nb_s
 ir_comma_warn(A) :- catch(ir_comma_kind(A, W), _, fail), \+ ir_unused_dead(A), !, ir_unused_tok(A, Tok), ir_paren_pair_at(Tok, W, comma_left).
 ir_comma_warn(_).
 ir_comma_kind(bin(Op, A, _), unused_cmp(K, Nt)) :- ir_cmp_word(Op, K), !, ir_cmp_note(K, A, Nt).
-ir_comma_kind(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail), !.   % a const or pure function's call (1.6.116, as a statement's: ir_unused_kind/2)
+ir_comma_kind(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail), !.
+ir_comma_kind(call(F, As), fattr_unused(nd(return, N, M))) :- catch(ir_nd_type(call(F, As), N, M), _, fail), !.   % a const or pure function's call (1.6.116, as a statement's: ir_unused_kind/2), and a nodiscard type's (1.6.196)
 ir_comma_kind(A, W) :- ir_unused_res(A, WE), ( WE = se(L2, _) -> W = se(L2, comma_left) ; W = comma_left ).
 %% ... and clang's note where the left operand is an lvalue, a const one too: `use '=' to turn this equality comparison into an
 %% assignment', `use '|=' to turn this inequality comparison into an or-assignment' (the driver's dr_warn_note/3)
@@ -8694,7 +8700,7 @@ ir_diagif_puts([X|Xs], Map, [Y|Ys]) :- ir_diagif_put(X, Map, Y), ir_diagif_puts(
 ir_dep_named(N) :- ( ccl_lang(c) -> true ; \+ sub_atom(N, 0, 2, _, '_Z'), \+ sub_atom(N, _, _, _, '.'), \+ sub_atom(N, _, _, _, ':') ).
 %% ... AND THE ATTRIBUTE ON A FUNCTION OF NO VALUE (1.6.124; clang's -Wignored-attributes): `attribute 'warn_unused_result' cannot be
 %% applied to functions without return value' at each declaration of the file that has it, `'nodiscard'' alike
-ir_attr_void_warn(N, L, T) :- ccl_lang(c), T = fn(R, _, _), ccl_gattr_of(R, fattr(A)), memberchk(A, [wur, wur(_), nodiscard(_)]), ir_fn_void(T), atom(N), integer(L), !, ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = none ),   % in the program's own header, the header's
+ir_attr_void_warn(N, L, T) :- T = fn(R, _, _), ccl_gattr_of(R, fattr(A)), memberchk(A, [wur, wur(_), nodiscard(_)]), ir_fn_void(T), atom(N), integer(L), !, ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = none ),   % in the program's own header, the header's
     ( A == wur -> W = warn_unused_result ; A = wur(_) -> W = 'gnu::warn_unused_result' ; W = nodiscard ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(attr_void(W), P, L)|Ws]).   % the C23 spelling's scope is `gnu' however it is written (1.6.125)
 ir_attr_void_warn(_, _, _).
 %% CONST AND PURE ON ONE DECLARATION (1.6.166; clang's handling of the two attributes on one declaration): `'const' attribute imposes
@@ -8744,6 +8750,7 @@ ir_fattr_of(N, T, G) :- ( ccl_gattr_of(T, G) -> true ; ( ir_lookup(N, loc(A, _))
 %% of '$ccl_enums': '$dt'(Tag), '$de'(Name), and '$dm'(any) where some type has the attribute) and the qualifier of a
 %% typedef's and of a member's type. The file's items and the definitions that it takes from the program's own headers are
 %% walked, a header's words in its name; a header's declarations that define nothing are not (Not done). They said nothing
+ir_dep_key('$nd'(_)).   % (1.6.196)
 ir_dep_table(Ds) :- nb_current('$ir_deps', Ds0), Ds0 \== none, !, Ds = Ds0.
 ir_dep_table(Ds) :- ( nb_current('$ccl_enums', L) -> true ; L = [] ), findall(K-D, ( member(K-D, L), ir_dep_key(K) ), Ds), nb_setval('$ir_deps', Ds).
 ir_dep_key(K) :- compound(K), functor(K, F, 1), memberchk(F, ['$dt', '$de', '$dm']).

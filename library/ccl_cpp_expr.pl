@@ -2750,7 +2750,7 @@ cpp_hops_class(C, [H|Hs], B) :- cpp_class_l(C, cls(B0, _, _, _, _)),
 %% call took its arguments RAW: libc++'s `basic_stringbuf::seekpos' writes `this->seekoff(__sp, ...)' and handed an
 %% fpos to an `off_type' (LLVM refused the sext of a struct; std::quoted over an istringstream), and a class taken by
 %% value went bitwise to a callee that destroys it. A bare call inside a class missed the first pass too.
-cpp_dispatch(Name, P, C, Slot, As, E) :- cpp_unavailable_use(Name), cpp_dep_use(Name), cpp_ref_args_of(Name, As, As1), cpp_dispatch_copied(Name, P, C, Slot, As1, E).
+cpp_dispatch(Name, P, C, Slot, As, E) :- cpp_unavailable_use(Name), cpp_dep_use(Name), nb_setval('$cpp_dispatched', Name), cpp_ref_args_of(Name, As, As1), cpp_dispatch_copied(Name, P, C, Slot, As1, E).
 cpp_dispatch_copied(Name, P, C, Slot, As1, E) :- cpp_copies(call(id(Name), [P|As1]), call(_, [_|As2])), cpp_dispatch(P, C, Slot, As2, E).
 %% A VIRTUAL CALL OF A FUNCTION MARKED UNAVAILABLE (1.6.104; clang's `unavailable', the program's): the function that the call's
 %% static type chooses, by its mangled name's declaration, `'f' is unavailable: no' at the statement's line, as a call by name

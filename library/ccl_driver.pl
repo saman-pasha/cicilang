@@ -5544,6 +5544,7 @@ dr_warn_words(deprecated(N, una(M), _, _), W, error) :- !, ( M == none -> atomic
 dr_warn_words(deprecated(N, M, _, _), W, ' [-Wdeprecated-declarations]') :- !, ( M == none -> atomic_list_concat(['\'', N, '\' is deprecated'], W) ; atomic_list_concat(['\'', N, '\' is deprecated: ', M], W) ).
 dr_warn_words(memaccess_expr(N, Pe, DT, _), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['\'', N, '\' call operates on objects of type \'', Pe, '\' while the size is based on a different type \'', DT, '\''], W).   % 1.6.124
 dr_warn_words(memaccess_type(N, ST, Side, Pe), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['argument to \'sizeof\' in \'', N, '\' call is the same pointer type \'', ST, '\' as the ', Side, '; expected \'', Pe, '\' or an explicit length'], W).
+dr_warn_words(fattr_unused(nd(K, N, M)), W, ' [-Wunused-value]') :- !, ( K == return -> H = 'ignoring return value of type \'' ; H = 'ignoring temporary of type \'' ), ( M == none -> T = [] ; T = [': ', M] ), atomic_list_concat([H, N, '\' declared with \'nodiscard\' attribute'|T], W).   % (1.6.196)
 dr_warn_words(fattr_unused(A), W, ' [-Wunused-value]') :- !, atomic_list_concat(['ignoring return value of function declared with ', A, ' attribute'], W).   % a const or pure function's call thrown away (1.6.113)
 dr_warn_words(unused_voidptr, 'expression result unused; should this cast be to \'void\'?', ' [-Wunused-value]') :- !.   % a cast to `void *' thrown away (1.6.112)
 dr_warn_words(comma_left, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
