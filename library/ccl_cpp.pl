@@ -1179,7 +1179,7 @@ cpp_note_op_ita(_, _, _, _, _).
 %% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's
 %% keep their names. A MEMBER OPERATOR AND A CONVERSION FUNCTION TOO (1.6.147): `P &operator+=(const P &)' is
 %% `_ZN1PpLERKS_', `operator int() const' `_ZNK1PcviEv'; a member allocation function keeps its name
-cpp_member_itas :- cpp_sys_itas, forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
+cpp_member_itas :- statistics(cputime, C0), cpp_sys_itas, statistics(cputime, C1), findall(N, cpp_sys_name(N), Ns), length(Ns, Len), CT is C1 - C0, open('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/scratch/C/dbg.txt', append, DS), write(DS, t(CT, Len, C1)), nl(DS), close(DS), forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
                           ( assertz('$cpp_ita'(N, K, Sym)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, Sym)),   % the late ones first (cpp_note_ita_/6), as cpp_ita_syms/0 puts them
                             ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ ( '$cpp_ita_late'(N, K3, _, _, _, _), K3 \== K ) -> assertz('$cpp_ita_sym'(N, Sym)) ; true ) )),
     forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
