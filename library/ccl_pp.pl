@@ -1389,7 +1389,7 @@ pp_escape_c(C, _, _, _, [C|R], R).
 pp_named_escape(10, 0'n).   pp_named_escape(9, 0't).   pp_named_escape(13, 0'r).   pp_named_escape(7, 0'a).
 pp_named_escape(8, 0'b).   pp_named_escape(12, 0'f).   pp_named_escape(11, 0'v).
 %% the output: bare tokens, a number from a macro body read as the reader has it
-pp_finish(Out, Tokens) :- nb_setval('$pp_fin_n', 0), nb_setval('$pp_fin_cur', none), nb_setval('$pp_fsegs', []), pp_finish_(Out, Tokens, []).
+pp_finish(Out, Tokens) :- nb_setval('$pp_fin_n', 0), nb_setval('$pp_fin_cur', none), ccl_log_open('$pp_fsegs'), pp_finish_(Out, Tokens, []).
 pp_finish_([], T, T).
 pp_finish_([pp_out(K)|Xs], T0, T) :- !, nb_getval(K, Sub), nb_setval(K, none), pp_fseg_enter(K, P0), pp_finish_(Sub, T0, T1), pp_fseg_at(P0), pp_finish_(Xs, T1, T).   % a file's output, spliced (its global freed of it)
 pp_finish_([X|Xs], Out, Tail) :- pp_unwrap(X, T0, _), pp_norm_toks(T0, Ts), append(Ts, Mid, Out), length(Ts, Len), nb_getval('$pp_fin_n', N0), N1 is N0 + Len, nb_setval('$pp_fin_n', N1), pp_finish_(Xs, Mid, Tail).
@@ -1397,7 +1397,7 @@ pp_finish_([X|Xs], Out, Tail) :- pp_unwrap(X, T0, _), pp_norm_toks(T0, Ts), appe
 %% from which the tokens are Path's, a file's own stretch after each header that it includes too -- for the place of a read's
 %% stop in a flattened read (ccl_pp_parse/4, ccl_flat_stop_note/3)
 pp_fseg_enter(K, P0) :- nb_getval('$pp_fin_cur', P0), atom_concat('$pp_of:', K, KF), ( nb_current(KF, P) -> nb_setval(KF, none), pp_fseg_at(P) ; true ).
-pp_fseg_at(P) :- nb_setval('$pp_fin_cur', P), nb_getval('$pp_fin_n', N), nb_getval('$pp_fsegs', S0), nb_setval('$pp_fsegs', [N-P|S0]).
+pp_fseg_at(P) :- nb_setval('$pp_fin_cur', P), nb_getval('$pp_fin_n', N), ccl_log_add('$pp_fsegs', N-P).   % a log (1.6.196): the list was copied whole at each stretch, 3,858 of them in <vector>, a twentieth of its cold read
 %% A USER-DEFINED LITERAL is a pp-number with its suffix in it, `5_km' or `1500ms' (0.117): the lexer cuts it in two, the number
 %% and the suffix's identifier, which the reader reads as one literal (ccl_udl). It was `tok(int, 0)' -- the lexer's answer was not
 %% ONE token -- and every user-defined literal read as zero.

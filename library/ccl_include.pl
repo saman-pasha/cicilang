@@ -1040,11 +1040,16 @@ ccl_raw_events([directive(_, T)|Is], Es) :- !, ( ccl_raw_directive(T, D) -> Es =
 ccl_raw_events([_|Is], [item|Es]) :- ccl_raw_events(Is, Es).
 ccl_raw_directive(T, D) :- atom(T), pp_directive_line(d(T), Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W), ccl_hdr_directive(K, Rest, D).
 %% the same known of the header's lines, before a raw read (1.6.196)
-ccl_lib_not_raw(Path) :- catch(pp_source(Path, Lines), _, fail), ccl_text_events(Lines, Es0), ccl_raw_unguard(Es0, Es), ( memberchk(word, Es) -> true ; ccl_raw_item_in(Es, 0) ), !.
+ccl_lib_not_raw(Path) :- catch(pp_source(Path, Lines), _, fail), once(ccl_text_events(Lines, Es0)),
+    ( memberchk(word, Es0) -> true ; ccl_text_guard(Es0, Es) -> ccl_raw_item_in(Es, 0) ; ccl_raw_item_in(Es0, 0) ), !.
+%% what the guard's group holds: the first conditional `#ifndef G' with a `#define G' after it, whose `#endif' is the last one; one walk
+ccl_text_guard([cond(K, G)|Es], Es) :- !, K == ifndef, memberchk(define(G), Es), ccl_text_whole(Es, 1).
+ccl_text_guard([_|Es0], Es) :- ccl_text_guard(Es0, Es).
+ccl_text_whole([cond(K, _)|Es], D) :- !, ( memberchk(K, [if, ifdef, ifndef]) -> D1 is D + 1, ccl_text_whole(Es, D1) ; K \== endif -> ccl_text_whole(Es, D) ; D =:= 1 -> \+ memberchk(cond(_, _), Es) ; D1 is D - 1, ccl_text_whole(Es, D1) ).
+ccl_text_whole([_|Es], D) :- ccl_text_whole(Es, D).
 ccl_text_events([], []).
 ccl_text_events([line(_, A)|Ls], Es) :- compound(A), !, ( pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W) -> ( ccl_hdr_directive(K, Rest, D) -> Es = [D|Es1] ; memberchk(K, [include, include_next]) -> Es = [item|Es1] ; Es = Es1 ) ; Es = Es1 ), ccl_text_events(Ls, Es1).
-ccl_text_events([line(_, A)|Ls], Es) :- atom_codes(A, Cs), pp_ws(Cs, C1), ( C1 == [] -> Es = Es1 ; pp_word(C1, W, R), W \== [], pp_ws(R, []) -> Es = [word|Es1] ; Es = [item|Es1] ), ccl_text_events(Ls, Es1).
-ccl_text_events([_|Ls], Es) :- ccl_text_events(Ls, Es).
+ccl_text_events([line(_, A)|Ls], Es) :- !, atom_codes(A, Cs), pp_ws(Cs, C1), ( C1 == [] -> Es = Es1 ; pp_word(C1, W, R), W \== [], pp_ws(R, []) -> Es = [word|Es1] ; Es = [item|Es1] ), ccl_text_events(Ls, Es1).
 %% the include guard's two conditionals taken away, where the group between them is whole
 ccl_raw_unguard(Es, Es1) :- append(Pre, [cond(ifndef, G)|Mid0], Es), \+ memberchk(cond(_, _), Pre), !,
     ( memberchk(define(G), Mid0), append(Mid, [cond(endif, _)|Post], Mid0), \+ memberchk(cond(_, _), Post), ccl_raw_whole_groups(Mid, 0) -> append([Pre, Mid, Post], Es1) ; Es1 = Es ).
@@ -1500,7 +1505,7 @@ ccl_pp_outer_run_in(Path, G) :- ( nb_current('$pp_own_outer', X0) -> true ; X0 =
 %% the same grammar; Files are every file it pulled, the includer first
 ccl_pp_parse(Path, unit(Is), Info, Files) :-
     catch(ccl_pp_outer_run(Path, ( nb_setval('$pp_spliced', []), ccl_pp_file(Path, Tokens, Files), nb_getval('$pp_spliced', Looks) )), pp_error(PL, PM), throw(error(pp_error(PM), here(Path, PL)))),   % a header's #embed of nothing
-    ( nb_current('$pp_fsegs', Segs) -> true ; Segs = [] ),
+    ( nb_current('$pp_fsegs', FN), integer(FN) -> ccl_log_back('$pp_fsegs', Segs) ; Segs = [] ),
     ccl_flat_read(ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) ))), ccl_flat_stop_note(Path, Tokens, Rest, Segs, U0, U1),
     ( ccl_own_header(Path) -> findall(F, ( member(F, Files), F \== Path, ccl_own_header(F) ), Own0) ; Own0 = [] ), append(Own0, Looks, Own), ccl_with_spliced(Own, U1, unit(Is)).   % ... and what it embedded and looked for (1.6.193)
 %% ... AND THE FILE WHERE IT STOPPED (1.6.189; pp_fseg_at/1): the item '$flat_stop'(File) of a read that did not read whole, the file

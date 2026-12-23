@@ -26220,10 +26220,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - `std::format` runs (`stdformat.cpp`, 0.112), its format string checked at compile time since 0.164 (`fmtcheck.cpp`;
   `fmtindex.cpp` and `fmttype.cpp` refused with the library's message), where the evaluator takes the check (the
   Constant evaluation topic); a check it cannot take is the library's own parser's at run time.
-- C++: THE LIBRARY'S INLINE FUNCTIONS' SYMBOLS (found by 1.6.162's probe): libc++'s `std::floor(float)` and `std::sqrt(float)`
-  are `floor.float` and `sqrt.float`, `linkonce_odr` in the unit, where clang++'s are `_ZSt5floorf` and `_ZSt4sqrtf`; the
-  program's own functions take clang++'s Itanium names since 1.6.140, and the library's inline functions keep the compiler's
-  own.
+- C++: THE LIBRARY'S INLINE FUNCTIONS' SYMBOLS (found by 1.6.162's probe; the owner's to decide): libc++'s
+  `std::floor(float)` and `std::sqrt(float)` are `floor.float` and `sqrt.float`, `linkonce_odr` in the unit, where clang++'s
+  are `_ZNSt3__16__math5floorB9nqe230106Ef` and its kin; the program's own functions take clang++'s Itanium names since
+  1.6.140, and the library's inline functions keep the compiler's own, so a program of a clang++ unit and one of ours
+  holds two copies of each. WHAT A PROGRAM CAN SEE OF IT (1.6.196, measured over the whole syntax tree of libc++ 23's 100
+  headers at C++26): the address of a library's inline function compared between two units; one static local that is no
+  constant stands in an inline function there, `static char __x` of `<algorithm>`'s random seed, whose address is the
+  seed. `std::any`, `std::function` and their type information cross both ways as clang++'s units do. THE PRICE: the reader
+  must keep each library function's ABI tag (`B9nqe230106`, which names the hardening and the version), which no summary
+  holds, and each build must spell some 300 symbols for a small program over `<vector>`.
 
 ### ABI and hosts
 
@@ -26234,7 +26240,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   availability features (1.6.162's entry), the reads of Apple's <stdlib.h> stopped, which 1.6.163 mends, and the job's
   run on 1.6.163's commit is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this
   host alone (0.160; 1.6.196 holds a vector's and a _BitInt's to clang's there too, 41 types walked).
-- The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
+- (A closure made in a library's walk waits on the owner's decision of the library's inline functions' symbols, above.)
+  The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
   `libc++.so.1` and `libc++abi.so.1`, and the 27 symbols libc++ 21's `libc++experimental.a` defines strongly), and since
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
   -- as clang++ 18 spells them, and since 1.6.196 a program's template's every argument. A closure made in a library's
@@ -26747,7 +26754,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   21, C++17, one process, the light template record in): 20.3 s, and in the RUN view 18.3 s and 205.2 million steps,
   where 0.188's on cocolog 2.11.0 took 17.3 s and 170.3 million; the view is flat -- `nb_setval/2` 6.5 % (876,074
   calls), `=/2` 4.6 %, `atom_codes/2` 3.0 % (1.48 million calls), `pp_word/3` 3.0 %, `nb_getval/2` 2.5 % -- and offers
-  no cut. (0.120, 0.184, 0.187, 0.188, 0.189, 0.241)
+  no cut. AT 1.6.196, `<vector>` alone cold over libc++ 23, C++17: 9.6 s of processor time -- the preprocessor's run 4.1 s,
+  the parse 3.9 s, of which every function body 0.9 s, the tree's file 0.4 s and the summary 0.1 s --, after one cut: the
+  stretches of the run's tokens (`'$pp_fsegs'`) were a list copied at each of 3,858, 1.3 s, and are a log. Bodies parsed
+  on their first use would save a tenth. A build under a `-D` that no header asks reads none again since then (the C
+  store's topic). (0.120, 0.184, 0.187, 0.188, 0.189, 0.241, 1.6.196)
 - The flow gate charts the twenty-six hand-written files of `library/` and the nine gate programs of `test/` (0.161):
   the generated tables (`ccl_bidrt.pl`, `ccl_uninames.pl`, `ccl_xid.pl`, `ccl_wgroups.pl`, `ccl_cpus.pl`, `ccl_cpumacros.pl`,
   `ccl_cpuflags.pl`, `ccl_cpuexts.pl`, `ccl_libattrs.pl`, `ccl_attrs.pl` and, since 1.6.179, `ccl_predeforder.pl`) are loaded,
