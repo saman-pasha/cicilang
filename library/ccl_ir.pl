@@ -7497,6 +7497,7 @@ ir_warn(What) :-
 %% ... a global's initializer that the run time runs and a closure's body, whose functions come after the unit's: a use's word at its line (1.6.196)
 ir_warn_late_fn(D) :- atom(D), ( D == '$cpp_ginit' ; sub_atom(D, 0, 7, _, 'lambda.') ), !.
 ir_warn_in([W|Ws], L, X, [W|Rs]) :- W = w(_, _, LW), integer(LW), LW > L, !, ir_warn_in(Ws, L, X, Rs).
+ir_warn_in([W|Ws], L, X, [W|Rs]) :- W = w(_, _, 0), once(( member(w(_, _, L1), Ws), integer(L1), L1 > 0 )), L1 > L, !, ir_warn_in(Ws, L, X, Rs).   % (a word of no line goes with the ones before it)
 ir_warn_in(Ws, _, X, [X|Ws]).
 %% ... AND KEPT APART FOR AN ERROR (1.6.173; clang's AnalysisBasedWarnings::IssueWarnings, which says every word that it held
 %% where an error came before the function's end, with no walk of the CFG; the mac job over 1.6.170): a function's word in
@@ -8611,7 +8612,7 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, A, T) :- atom(N), ( nonvar(T), ( ccl_gattr_of(T, deprecated(L, M)) ; T = fn(base([], [void]), [param(_, this)|_], _), '$cpp_ctor_mark'(N, deprecated(L, M)) ) -> true ; ir_dep_named(N), atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_dep_hushed(M), ir_dep_shown(N, S, Tk), !, ( S == N, Tk == N -> X = L ; X = at(L, S, cf(Tk)) ), ir_warn(deprecated(S, M, X)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, A, T) :- atom(N), ( nonvar(T), ( ccl_gattr_of(T, deprecated(L, M)) ; T = fn(base([], [void]), [param(_, this)|_], _), '$cpp_ctor_mark'(N, deprecated(L, M)) ) -> true ; ir_dep_named(N), atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_dep_hushed(M), ir_dep_shown(N, S, Tk), !, ( ccl_lang(c) -> X = L ; '$cpp_ctor_mark'(N, _) -> X = at(L, S, ci(Tk)) ; nonvar(T), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> X = at(L, S, cf(Tk)) ; X = L ), ir_warn(deprecated(S, M, X)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
 ir_deprecated_use(_, _, _).
 %% ... C++'s function by its last name and its template's arguments, and the token that names it (1.6.196)
 ir_dep_shown(N, N, N) :- ir_dep_named(N), !.

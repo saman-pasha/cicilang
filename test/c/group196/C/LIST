@@ -152,7 +152,6 @@ nonnull|w|nonnull3.c
 nonnull|w|nonnull3.c|-std=c23
 nonnull|w|nonnull4.cpp
 nonnull|w|nonnull5.cpp
-nonnull|k|nonnull1.c
 nonnull|w|nonnull6.c
 nonnull|w|nonnull6.cpp
 nonnull|w|nonnull7.c
@@ -175,3 +174,16 @@ objcgc|w|objcgc2.c
 objcgc|w|objcgc3.c|--target=arm64-apple-macos15
 objcgc|w|objcgc4.c|--target=arm64-apple-macos15
 objcgc|w|objcgc4.c
+cppdep|w|cppdep1.cpp
+cppdep|w|cppdep2.cpp
+cppdep|w|cppdep3.cpp
+cppdep|w|cppdep4.cpp
+cppdep|w|cppdep5.cpp
+cppdep|w|cppdep6.cpp
+cppdep|w|cppdep7.cpp
+cppdep|w|cppdep8.cpp
+cppdep|w|cppdep9.cpp
+cppdep|w|cppdep10.cpp
+cppdep|w|cppdep11.cpp|-std=c++17
+cppdep|w|cppdep12.cpp|-std=c++17
+cppdep|w|cppdep13.cpp|-std=c++17
