@@ -346,7 +346,7 @@ ir_trial_keys(['$ir_abicache', '$ir_addr_labels', '$ir_alabel_sigs', '$ir_aliase
                '$ir_dbg_retained', '$ir_dbg_traps', '$ir_dbg_types', '$ir_defined', '$ir_externs', '$ir_fdefs', '$ir_gdefs', '$ir_gdrops', '$ir_gmap', '$ir_igoto_sigs', '$ir_inits', '$ir_maps', '$ir_masm', '$ir_packed',
                '$ir_statics', '$ir_strings', '$ir_structs', '$ir_tcache', '$ir_tent', '$ir_trap_inits']).
 %% ... and its error, where it has words of clang's (dr_error_worded/1, the driver's); the doors alone have no driver, and say none
-ir_trial_says(E) :- catch(dr_error_worded(E), _, fail).
+ir_trial_says(E) :- \+ E = error(not_lowered(unknown_builtin(_)), _), catch(dr_error_worded(E), _, fail).   % ... a builtin that clang may know and this compiler not is no fault of the program's
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
     ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)

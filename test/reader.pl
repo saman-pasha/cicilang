@@ -969,6 +969,12 @@ k184 :- check('a library header that defines a __STDC_WANT_* name gives no later
       nb_getval('$ccl_unit_paths', Ks), atom_concat(H, '@', Pre), findall(K, ( member(K, Ks), sub_atom(K, _, _, _, Pre) ), Hs0), Hs0 == [],
       member(function(_, _, _, lk_want_fn, _, _, _), Is),
       member(declaration(_, _, _, Vs), Is), memberchk(var(twice_alias, _, _), Vs) ))).
+%% AN UNUSED DEFINITION OF THE PROGRAM'S OWN HEADER LEAVES NOTHING IN THE MODULE (1.6.196, ir_item('$hdr_trial'(I))): it is lowered for
+%% its words alone and the module's state is put back, so the IR holds no function, object, string or declaration of hu3.h's
+k184b :- check('an unused static function and object of the program\'s own header are lowered for their words and leave nothing in the IR',
+    once(( c('group196/A/hu3.c', P), cicilang_ast(P, U), cicilang_ir([U], IR),
+      \+ ( member(N, ['@conv', '@fmt', '@lanes', '@twice', '@leak', '@table', '@ini', '@calls', '@wc', '@nowhere', 'c"zero']), sub_atom(IR, _, _, _, N) ),
+      sub_atom(IR, _, _, _, '@main') ))).
 %% A LIBRARY HEADER'S READ IS RAW WHERE THE RAW READ IS ITS TEXT, AND PREPROCESSED WHERE IT IS NOT (1.6.166, ccl_read_unit/3): the
 %% raw read runs no directive and expands no macro, so it is the header's text where the include guard is its one conditional and
 %% no item names a macro (lk_guard.h, and lk_want.h, whose conditionals hold directives alone) -- a rule that sent every guarded
@@ -1378,6 +1384,7 @@ t_checks :-
     k182,
     k183,
     k184,
+    k184b,
     k185,
     k186,
     k187,

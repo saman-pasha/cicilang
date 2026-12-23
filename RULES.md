@@ -9834,6 +9834,20 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A template instantiates where it is used. Every type the walk meets goes through `cpp_type/2`, which turns a
   template-id into its instance's name. The table built before the walk holds template-ids raw; `cpp_class_of_type_/2`
   instantiates one on sight, and a rewritten typedef is noted at once (`ccl_note_typedefs`). (0.35)
+- A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, AN INSTANCE MADE OR NOT ([temp.res.general]/6
+  and /8, two-phase lookup): `template <class T> int t() { return nope; }` says `use of undeclared identifier 'nope'`,
+  where the instances' bodies alone were walked and the file built. `cpp_tmpl_names/1`, after the registries are filled
+  and before the walk, asks the program's function templates, class templates and classes' member templates, at file
+  scope and in a namespace (`cpp_tmpl_text/5`): a value's name, or a call's whose arguments are all literals -- any other
+  call waits for its arguments' types --, that no declaration, class, template or namespace names
+  (`cpp_declared_nowhere/2`) and that stands in the whole item in no other place than as a value (`cpp_tmpl_own/2`), so a
+  member's, a parameter's, a binding's, a capture's and a label's name are the item's own. NOT ASKED, because the name may
+  be declared where the walk does not look: an item with a class that has a base, a local class among them, but a base
+  that is a template-id of the item's own parameters, in which C++ does not look either; a body that a block's
+  using-directive or `using enum` opens; a name that anything in the unit declares, where the unit has a using-directive.
+  401 programs of `test/cpp/run` that have templates of their own are refused nowhere by it. A name declared later in the
+  file is the rule of 1.6.71, and an expression of several lines says its statement's line. `test/c/group196/A/tn1.cpp`
+  to `tn6.cpp`. (1.6.196)
 - The registries are facts, one row per name: `'$cpp_tmpl'(N, TPs, Item)` with its light record `'$cpp_tmplh'(N, TPs,
   Kind, Tags)` beside it (0.241, the Time and memory topic), `'$cpp_spec'(N, TPs, Pattern, Item)`, `'$cpp_mt'(C, Key,
   TPs, M)`, `'$cpp_mdef'(C, Key, TPs, Pattern, M)`, `'$cpp_inst'(Name, What)`, `'$cpp_out'(Item)` (`cpp_reset/1`;

@@ -130,3 +130,9 @@ libfns|w|lf8.c|
 libfns|w|lf9.c|
 maclate|w|ml1.cpp|
 maclate|w|ml2.cpp|
+tmplnames|w|tn1.cpp|
+tmplnames|w|tn2.cpp|
+tmplnames|w|tn3.cpp|
+tmplnames|w|tn4.cpp|
+tmplnames|w|tn5.cpp|
+tmplnames|r|tn6.cpp|-std=c++20
