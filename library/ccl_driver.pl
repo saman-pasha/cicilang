@@ -2633,7 +2633,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs0), exclude(dr_sys_word(F), PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
-    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; HWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), include(dr_hard_word, HWs, EWs2), dr_merge_by_line(EWs0, EWs1, EWs3), dr_hdr_in(EWs2, EWs3, EWs4), dr_warn_by_place(EWs4, F, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws01), dr_hdr_in(HWs, Ws01, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; HWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), include(dr_hard_word, HWs, EWs2), dr_merge_by_line(EWs0, EWs1, EWs3), dr_hdr_in(EWs2, EWs3, EWs4), dr_warn_by_place(EWs4, F, EWs5), dr_said_lines(EWs5, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws01), dr_hdr_in(HWs, Ws01, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2a), dr_said_lines(Ws2a, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% THE ATTRIBUTE WORDS OF THE PROGRAM'S OWN HEADERS (1.6.196; clang says each in the header after the include's chain): each header that
 %% the run entered ('$pp_own_first', its first entry's groups that the run skipped in '$pp_own_skips') and whose tokens hold an attribute
@@ -2686,6 +2686,7 @@ dr_dead_insert([], Fwd, Fwd).
 dr_dead_insert([C-K|Ks], Fwd0, Fwd) :- K = w(_, P, _), ( append(Pre, [W|Post], Fwd0), W = w(_, P1, L1), P1 == P, integer(L1), L1 > C, \+ ( member(w(_, P2, L2), Pre), P2 == P, integer(L2), L2 > C ) -> append(Pre, [K, W|Post], Fwd1) ; append(Fwd0, [K], Fwd1) ), dr_dead_insert(Ks, Fwd1, Fwd).
 dr_hard_word(w(tokw(_, error), _, _)).
 dr_hard_word(w(mnoted(tokw(_, error), _), _, _)).
+dr_hard_word(w(ord(_, X), P, L)) :- dr_hard_word(w(X, P, L)).   % (1.6.196, dr_said_order/3)
 dr_hard_word(w(undeclared_lib(_), _, _)).   % ... and the lowering's error that it goes on from (1.6.170)
 dr_hard_word(w(undeclared_fn(_), _, _)).   % ... and a name that nothing declares (1.6.173)
 dr_hard_word(w(macho_section(_), _, _)).   % ... and a Darwin target's section that Mach-O refuses (1.6.173)
@@ -3059,7 +3060,7 @@ dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(lexw(_, _), _, LG) ; G = w(mnoted(lexw(_, _), _), _, LG) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
-dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = ord(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
 dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
 dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where one is of the unique plain \'char\' type and the other is not', ' [-Wpointer-sign]').
@@ -4092,7 +4093,13 @@ dr_uattr_warns(F, Ws) :- nb_current('$pp_skipped_of', F0), F0 == F, dr_tok_file(
     ( dr_uattr_whole(F, Ts), catch(dr_xtok_file(F, Xs, _), _, fail) -> Local = no ; Xs = Ts, Local = yes ),
     ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
     ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), ( catch(dr_uattr_decls(Xs, Sk, Marks), _, fail) -> true ; Marks = [] ),
-    dr_uattr_twice(Marks, Local, Tw), dr_uattr_scan(Xs, Local, Marks, Tw, Ws0), Ws0 \== [], exclude(dr_in_skipped(Sk), Ws0, Ws).
+    dr_uattr_twice(Marks, Local, Tw), dr_uattr_scan(Xs, Local, Marks, Tw, Ws0), Ws0 \== [], exclude(dr_in_skipped(Sk), Ws0, Ws1), dr_said_order(Ws1, 0, Ws).
+%% ... IN THE ORDER THAT CLANG SAYS THEM (1.6.196): a declaration of several lines has its parse's word of a later line before the
+%% declaration's of an earlier one, and the words of the file are merged by their lines: such a word stands at the line of the word
+%% before it, w(ord(Line, Word), Place, AtLine), and takes its own back when it is said (dr_said_lines/2)
+dr_said_order([], _, []).
+dr_said_order([w(X, P, L)|Ws], M, [W|Ws1]) :- ( integer(L), L < M -> W = w(ord(L, X), P, M), M1 = M ; W = w(X, P, L), ( integer(L) -> M1 = L ; M1 = M ) ), dr_said_order(Ws, M1, Ws1).
+dr_said_lines(Ws0, Ws) :- findall(W, ( member(W0, Ws0), ( W0 = w(ord(L, X), P, _) -> W = w(X, P, L) ; W = W0 ) ), Ws).
 dr_in_skipped(Sk, w(_, _, L)) :- integer(L), member(s(A, B), Sk), L >= A, L < B, !.
 %% an attribute's opening among the file's own tokens, or in the body of a macro that the file names
 dr_uattr_any(Ts, _) :- dr_uattr_open(Ts), !.
@@ -4363,6 +4370,8 @@ dr_uattr_iwords([], _, _, Ks, Ks, []).
 dr_uattr_iwords([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
     ( Form00 = h(H), \+ dr_uattr_hand_words(Sub, H, N, _, _) -> Form = x ; Form = Form00 ),   % a hand form of another subject is the form x (1.6.191)
     (   dr_uattr_cf_word(Sub, N, Form, Vs, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % an attribute of a function's type that the table has not (1.6.181)
+    ;   dr_uattr_swift(Sub, N, Vs, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
+    ;   dr_uattr_other_cc(Sub, N, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   dr_uattr_packed(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = G
     ;   dr_uattr_val_words(Sub, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... by its value or the function's type (1.6.196)
     ;   dr_uattr_tyhere(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... and of an object (1.6.181)
@@ -4426,8 +4435,24 @@ dr_uattr_cf_rule(regparm, _, _, n(1), _, W, LT, t(X)) :- catch(pp_arch(A0), _, f
 %% words in their canonical order, `unsigned int', `long', a tag `struct s', `const' and `volatile' before them, then the `*'s and
 %% their qualifiers and the bounds, `int (*)[3]', and a typedef's name with the typedef's type after it, `'t4' (aka 'int')'. A
 %% declarator that the tokens do not spell says nothing, and so does C++, whose spelling is not probed
+%% ... SWIFT'S NAMES WITH A WORD'S ARGUMENT (1.6.196; the table's generator had no such form): `swift_newtype(struct)' and `swift_wrapper(enum)' of what is
+%% no typedef and `swift_error(none)' of what is no function are clang's errors, and another word a warning, `'swift_newtype' attribute
+%% argument not supported: 'bogus''
+dr_uattr_swift(Sub, W, [v(V, _)], LT, [s(X)]) :- atom(W), atom(V), V \== x, dr_attr_name_norm(g, W, N), memberchk(N-Ws, [swift_newtype-[struct, enum], swift_wrapper-[struct, enum], swift_error-[none, nonnull_error, null_result, zero_result, nonzero_result]]), Sub \== none, Sub \= mix(_),
+    (   N \== swift_error, Sub \== typedef, Sub \= fptr(typedef, _) -> M = 'attribute only applies to typedefs', Fl = error
+    ;   \+ memberchk(V, Ws) -> atomic_list_concat(['attribute argument not supported: \'', V, '\''], M), Fl = ' [-Wignored-attributes]'
+    ;   N == swift_error, \+ memberchk(Sub, [function, method]), M = 'attribute only applies to functions and Objective-C methods', Fl = error ), !, atomic_list_concat(['\'', W, '\' ', M], M1), dr_uattr_emit(M1, Fl, LT, X).
+%% ... ANOTHER MACHINE'S ATTRIBUTE OF A FUNCTION'S TYPE (1.6.196): `cmse_nonsecure_call', Arm's, and `riscv_vls_cc(128)', RISC-V's, are a type's
+%% word of an object, and of a function and a pointer to one `'cmse_nonsecure_call' attribute ignored' and `'riscv_vls_cc' calling
+%% convention is not supported for this target', RISC-V's unknown too; before any other subject clang knows neither
+dr_uattr_other_cc(Sub, W, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, N), memberchk(N, [cmse_nonsecure_call, riscv_vls_cc]), Sub \== none, Sub \= mix(_),
+    atomic_list_concat(['unknown attribute \'', W, '\' ignored'], MU), dr_uattr_emit(MU, ' [-Wunknown-attributes]', LT, XU),
+    (   memberchk(Sub, [function, method, fptr(_, _)]) -> ( N == cmse_nonsecure_call -> atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [t(X)] ; atomic_list_concat(['\'', W, '\' calling convention is not supported for this target'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [t(X), s(XU)] )
+    ;   memberchk(Sub, [object, xobject, local, slocal, member, param, typedef]) -> dr_uattr_tywords(W, N, LT, Ts)
+    ;   Ts = [s(XU)] ), !.
 dr_uattr_tyhere(Sub, W, Form, LT, Ts) :- memberchk(Sub, [object, xobject, local, slocal, member, typedef, param]), atom(W), dr_attr_name_norm(g, W, N), dr_uattr_fntype_attr(N),
-    N \== nocf_check, ( N == pcs -> Form == s ; N == regparm -> Form = n(1) ; Form == b ),
+    N \== nocf_check, ( N == pcs -> Form == s ; N == regparm -> Form = n(1) ; Form == b ), dr_uattr_tywords(W, N, LT, Ts).
+dr_uattr_tywords(W, N, LT, Ts) :-
     nb_current('$dr_uattr_cur_ty', ty(I, DTs)), ( I =:= 0 -> Ds = DTs ; memberchk(I-D, DTs) -> Ds = [I-D] ; fail ), \+ memberchk(_-none, Ds), !,
     findall(Tg, ( member(J-Q, Ds), atomic_list_concat(['\'', W, '\' only applies to function types; type here is ', Q], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X),
         ( I =:= 0 -> ( Tg = d(J, X) ; N == preserve_none, atomic_list_concat(['\'', W, '\' attribute only applies to functions and function pointers'], M2), dr_uattr_emit(M2, ' [-Wignored-attributes]', LT, X2), Tg = d(J, X2) ) ; Tg = u(X) ) ), Ts).
@@ -4892,7 +4917,7 @@ dr_uattr_bases([tok(p, P, _)|Ts], Rest) :- memberchk(P, [',', '::']), dr_uattr_b
 %% dr_uattr_decl(+Scope, +Tokens, +Env, +N0, -N, -Marks, -Rest, -Last): a declaration of a shape that clang was asked in -- its
 %% specifiers; then, at the file's scope, a function's declarator, its parameters of type words, `*' and a name, a definition
 %% too; or declarators of an object's shape, `*', the name, an array's bounds and a value, to the `;'. A list after a
-%% definition's parameters has its words only on the declaration's first line, where the words' order is clang's
+%% definition's parameters has GCC's word of its place
 dr_uattr_decl(C, Ts, e(_, Tys), N0, N1, Marks, Rest, Hist) :- dr_uattr_lead(Ts, BLs0, TsB), dr_uattr_head(TsB, Tys, f(no, none, no), f(yes, Sto, Td), HLs0, Ts1), append(BLs0, HLs0, HLs), N1 is N0 + 1,
     (   Td == no, C == file, dr_uattr_dstars(Ts1, SLs0, [tok(id, Name, _)|TsN]), dr_uattr_lists(TsN, NLs, [tok(p, '(', _)|Ts2]), append(SLs0, NLs, SLs), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _),
         dr_unseq_paren(Ts2, 1, Params, Ts3), dr_split_top(Params, ',', Parts), Parts = [P1|_], ( P1 == [] -> true ; dr_uattr_param(P1, Tys, _, _) )
@@ -4902,7 +4927,7 @@ dr_uattr_decl(C, Ts, e(_, Tys), N0, N1, Marks, Rest, Hist) :- dr_uattr_lead(Ts, 
             forall(member(fd(Jd, _, DTsd, Psd, _), [fd(1, [], Ts1, Params, Parts)|More]), dr_uattr_dcl(Marks, N1, Jd, DTsd, function, no, Psd, Tys))
         ;   Rest = Rest0, Rest = [tok(p, P, _)|_], memberchk(P, [';', '{']), ( P == '{' -> Hist = [tok(p, ')', 0)] ; Hist = [] ),
         dr_uattr_params(Parts, Tys, N1, 1, PMs),
-        ( P == ';' -> dr_uattr_marks(PLs, m(function, N1, 1, 1, no), QMs) ; PLs \== [], dr_uattr_fn_lines(Ts, PLs) -> dr_uattr_marks(PLs, m(function, N1, 1, 1, gcc), QMs) ; QMs = [] ),
+        ( P == ';' -> dr_uattr_marks(PLs, m(function, N1, 1, 1, no), QMs) ; dr_uattr_marks(PLs, m(function, N1, 1, 1, gcc), QMs) ),
         dr_uattr_marks(HLs, m(function, N1, 1, 0, no), HMs), dr_uattr_marks(SLs, m(function, N1, 1, 0, no), SMs), append(HMs, SMs, M1), append(M1, PMs, M2), append(M2, QMs, Marks),
         ( P == '{' -> Df = def ; Df = no ), dr_uattr_dcl(Marks, N1, 1, Ts1, function, Df, Params, Tys), ( Marks \== [] -> dr_uattr_fn_note(N1, Ts, Ts1, Params, Tys) ; true ) )   % its type, for its attributes' words (1.6.181)
     ;   C == rec, Td == no, Sto == none, dr_uattr_bdecl(Ts1, BLs, Rest) -> Hist = [], dr_uattr_marks(HLs, m(bitfield, N1, 1, 0, no), HMs), dr_uattr_marks(BLs, m(bitfield, N1, 1, 1, no), DMs), append(HMs, DMs, Marks)
@@ -5044,8 +5069,6 @@ dr_uattr_param_ty(P0, Tys, Id) :- dr_uattr_lead(P0, _, P), dr_uattr_head(P, Tys,
 dr_uattr_param(P0, Tys, Ls, Named) :- dr_uattr_lead(P0, BLs0, P), dr_uattr_head(P, Tys, f(no, none, no), f(yes, none, no), HLs0, Ts1), append(BLs0, HLs0, HLs), dr_uattr_dstars(Ts1, SLs, Ts2),
     ( Ts2 = [tok(id, Name, _)|Ts3] -> \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _), Named = named ; Ts3 = Ts2, Named = unnamed ),
     dr_uattr_lists(Ts3, Ls2, Ts4), dr_uattr_arrays(Ts4, Ls3, []), append(HLs, SLs, L1), append(L1, Ls2, L2), append(L2, Ls3, Ls).
-%% the lists after a definition's parameters stand on the declaration's first line
-dr_uattr_fn_lines([tok(_, _, LT0)|_], PLs) :- dr_line_file(LT0, L0), forall(member([tok(_, _, LT)|_], PLs), ( dr_line_file(LT, L), L == L0 )).
 %% ... A FUNCTION'S TYPE (1.6.181), fi/5 as a pointer's (dr_uattr_fi/4), by the declaration's number: its parameters, `...', and a
 %% result that a `*' or the file's typedef makes a pointer
 dr_uattr_fn_note(N1, Ts, Ts1, Params, Tys) :- append(HTs, Ts1, Ts), dr_uattr_fn_fi(HTs, Ts1, Params, Tys, Fi), nb_getval('$dr_uattr_fis', L0), nb_setval('$dr_uattr_fis', [N1-Fi|L0]), !.

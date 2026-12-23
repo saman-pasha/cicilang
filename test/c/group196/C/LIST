@@ -136,3 +136,9 @@ libdecl|w|libdecl1.c|--target=arm64-apple-macos15
 libdecl|w|libdecl4.c|-std=c11
 libdecl|w|libdecl4.c
 libdecl|w|libdecl5.c|-std=c23
+attrorder|w|attrorder1.c
+attrorder|w|attrorder2.c
+attrorder|w|attrorder3.c
+attrother|w|attrother1.c
+attrorder|w|attrorder3.c|-w
+attrother|w|attrother2.c
