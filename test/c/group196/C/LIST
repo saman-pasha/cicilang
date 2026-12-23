@@ -243,3 +243,10 @@ depaddr|w|depaddr1.cpp
 memfnext|l|memfnext1.cpp
 memfnext|r|memfnext2.cpp
 depaddr|w|depaddr2.cpp
+friends|r|friends1.cpp
+friends|r|friends2.cpp
+friends|r|friends3.cpp
+friends|w|friends4.cpp
+friends|l|friends5.cpp
+friends|r|friends6.cpp
+friends|r|friends7.cpp

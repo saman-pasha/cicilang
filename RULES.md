@@ -9879,8 +9879,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   body walked in the class (`'$cpp_friend_in'`, 0.112). Why: filter_view's iterator `operator==` read `__iterator` in
   the caller's words. A PLAIN HIDDEN FRIEND BESIDE A FREE FUNCTION OF ITS NAME JOINS THE NAME'S SET (1.6.72;
   [class.friend]/7, [over.match]/1; `cpp_note_friend_fns/1`): `friend int fr(H)` and `int fr(double)` were never one
-  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend; a friend that no
-  other function of the program's name stands beside keeps its road. `friendsets.cpp`. (0.78, 0.112, 1.6.72)
+  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend. `friendsets.cpp`.
+  (0.78, 0.112, 1.6.72)
+- EVERY HIDDEN FRIEND IS ONE OF ITS NAME'S SET (1.6.196; [class.friend]/7; `cpp_note_friend_fns/1`,
+  `cpp_friend_decl/4`): the friends of one name in two classes, `friend void swap(A &, A &)` and `friend void swap(B &,
+  B &)`, and in the instances of one class template were emitted by one bare name, LLVM's `invalid redefinition of
+  function 'swap'`, and one beside a C function, `friend int read(Conn &, int)` and <unistd.h>'s, was `no matching
+  function`. Each is noted as its class is registered, and its type is in the file's table by its name in the set, with
+  those of the other classes' friends and of the file's own functions: `nm(a).c_str()` over a friend that gives a
+  std::string was `no member named 'c_str'`, and `auto l = [&] { return one(a); };` `not lowered yet:
+  lambda_result_type`. A name that a class template defines a friend by is a set from the first
+  (`cpp_note_friend_sets/1`), since an instance is made after other functions of the name are named. ITS SYMBOL is by
+  its class's namespace and its parameters resolved in the class (`cpp_friend_itas/0`): a nested class's and a template
+  instance's, `_Z4areaRK1WIdE`, kept this compiler's name, one name in every unit. A CALL THAT NO ARGUMENT'S CLASS GIVES
+  THE FRIEND is clang++'s `use of undeclared identifier 'one'` ([basic.lookup.argdep]/4; `cpp_friend_unfound/2`), where
+  no other function, template, local, member or library function has the name (`cpp_note_friend_only/0`): `one(5)` over
+  `friend int one(const A &)` handed 5 as the reference with no word. Fixtures `friends1.cpp` to `friends7.cpp`.
 - A library class's hidden friend sees the class's statics (0.117; [class.friend]/7): its body is walked with no `this`
   and no `Ctx`, so a bare static const resolves through the class context set around it (`cpp_expr(id)`: `Ctx == none,
   cpp_class_ctx(Cx)`): libc++'s `__bit_iterator::__bits_per_word` in the friend `operator-`. A declaration-specifier may
