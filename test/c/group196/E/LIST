@@ -210,6 +210,7 @@ drop-value|w|unusedcall2.cpp|
 comma-op|r|commaop1.cpp|-w
 comma-op|r|commaop2.cpp|-w
 comma-op|r|commaop3.cpp|-w
+comma-op|r|commaop4.cpp|-w
 op-cand|w|tmplrec1.cpp|
 drop-value|r|dropval5.cpp|-w
 const-call|w|constcall1.cpp|

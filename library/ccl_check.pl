@@ -984,6 +984,9 @@ ck_null(long(0)).
 ck_null(uint(0)).
 ck_null(ulong(0)).
 ck_null(ccast(_, _, E)) :- ck_null(E).
+ck_null(E) :- ccl_lang(c), ck_null_ice(E), catch(( ccl_const_eval(E, V), \+ ccl_nonice(E) ), _, fail), V == 0, !.   % C's integer constant expression of value 0 (1.6.196, 6.3.2.3/3): `int *p = 1 - 1;' in a function was `plain pointer not consumed', new memory
+%% ... the forms that a constant expression takes, an enumerator's name among them (ccl_const_eval/2 asks the locals first)
+ck_null_ice(E) :- nonvar(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [chr, bin, neg, pos, not, bitnot, cond]) ).
 ck_minus_one(cast(T, X)) :- ( X == neg(int(1)) ; X == int(-1) ; X == neg(long(1)) ), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer type's `(T)-1' (1.6.97, ck_null_test/3)
 %% C++ (M6): the check sees a reference as the pointer it is -- a parameter a
 %% borrow, a local bound to an lvalue a borrow of its address (an anchor, an
@@ -2529,7 +2532,7 @@ ck_stmt(static_assert(_, _, _), St, St) :- !.
 ck_stmt(expr(_, bind_ref(_, E)), St0, St) :- !, ck_expr(E, St0, St).   % a REFERENCE MEMBER BOUND: the object outlives its holder, as a reference capture's does -- the safe part follows neither
 ck_stmt(expr(L, born(P, E)), St0, St) :- !, ck_stmt(expr(L, assign('=', P, E)), St0, St).   % an object made where it stands (1.6.196)
 ck_stmt(empty, St, St) :- !.
-ck_stmt(expr(L, assign('=', id(N), E)), St0, St) :- atom(N), sub_atom(N, 0, 5, _, '$tmpd'), !, ck_stmt(expr(L, E), St0, St).   % a call's class value thrown away, in the temporary that the desugaring gives it (cpp_dropped/2, 1.6.196): the call, as a statement of it is
+ck_stmt(expr(L, assign('=', id(N), E)), St0, St) :- atom(N), sub_atom(N, 0, 5, _, '$tmpv'), !, ck_stmt(expr(L, E), St0, St).   % a call's class value thrown away, in the temporary that the desugaring gives it (cpp_dropped/2, 1.6.196): the call, as a statement of it is
 ck_stmt(expr(L, E), _, _) :- ck_dropped_value(E), !, ck_line(L), ck_fail(dropped_temporary, temporary, E).   % a call's value that has a drop, thrown away (0.262)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % new memory thrown away (0.309)
 ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)

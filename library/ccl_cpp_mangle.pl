@@ -82,8 +82,8 @@ cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name) :-
     ;   nb_setval('$cpp_ita_tps', []), fail ).
 cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :-
     cpp_ita_ns(Path, '', '', [], C0, T0, Subs1),
-    ccl_byte_length(F, L), atomic_list_concat([C0, L, F], C1),
-    cpp_ita_level(C1, T0, L, F, Subs1, T1, Subs2),                                          % the template-prefix, a candidate
+    cpp_ita_fseg(F, Ps, L, F1), atomic_list_concat([C0, L, F1], C1),
+    cpp_ita_level(C1, T0, L, F1, Subs1, T1, Subs2),                                          % the template-prefix, a candidate
     cpp_ita_fn_targs(TPs, Args, Subs2, AText, Subs3),                                       % each argument by its parameter (0.221)
     cpp_ita_type(Ret, Subs3, _, RText, Subs4),                                              % the RETURN TYPE, which only a template's encoding carries
     cpp_ita_params(Ps, V, Subs4, PText, _),
@@ -94,10 +94,17 @@ cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Name) :- atom(F), cpp_plain_ns_na
     cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
     cpp_lenc_with_pattern(Refs, Ps, cpp_ita_own_fn_inst_(NP, N, TPs, Args, Ret, Ps, V, Name)).   % in the pattern's words (1.6.171): a template-id over a value parameter, `Arr<T, N> &', is `R3ArrIT_XT0_EE'; the instance kept this compiler's name, `fd.int.4'
 cpp_ita_own_fn_inst_([], F, TPs, Args, Ret, Ps, V, Name) :- !,
-    ccl_byte_length(F, L), atomic_list_concat([L, F], C1), cpp_ita_level(C1, '', L, F, [], T1, Subs2),
+    cpp_ita_fseg(F, Ps, L, F1), atomic_list_concat([L, F1], C1), cpp_ita_level(C1, '', L, F1, [], T1, Subs2),
     cpp_ita_fn_targs(TPs, Args, Subs2, AText, Subs3), cpp_ita_type(Ret, Subs3, _, RText, Subs4), cpp_ita_params(Ps, V, Subs4, PText, _),
     atomic_list_concat(['_Z', T1, 'I', AText, 'E', RText, PText], Name).
 cpp_ita_own_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :- cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name).
+%% ... the template's own segment: its length and its name, an operator's code alone (1.6.196; <operator-name>), one of one parameter the
+%% unary's, a literal operator's `li' before its suffix: `template <class T> V operator+(V, T)' over int is `_ZplIiE1VS0_T_', which was
+%% `_Z9op.plus.2IiE...', and in a namespace no symbol at all, `_ZN2n12IiEE...'; no unit that clang++ built found it
+cpp_ita_fseg(F, Ps, '', Code) :- cpp_ita_fop(F, Ps, Code), !.
+cpp_ita_fseg(F, _, L, F) :- ccl_byte_length(F, L).
+cpp_ita_fop(F, Ps, Code) :- atom(F), atom_concat('op.', W0, F), ( sub_atom(W0, B, 1, _, '.') -> sub_atom(W0, 0, B, _, W) ; W = W0 ),
+    ( atom_concat(literal_, S, W) -> ccl_byte_length(S, LS), atomic_list_concat([li, LS, S], Code) ; cpp_word_op(W, Op), ( Ps = [_], cpp_ita_unary(Op, C0) -> Code = C0 ; cpp_ita_op(Op, Code) ) ).
 %% ... AND A MEMBER TEMPLATE'S INSTANCE OF THE PROGRAM'S CLASS (1.6.171; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]
 %% <template-prefix> <template-args> E): the class's chain, then the member's name, a candidate with its prefix, its
 %% arguments, and after the `E' the result and the parameters as the template writes them -- `template<class T> int a2(T, T *)'
@@ -894,7 +901,7 @@ cpp_ita_lref(_, X) :- atom_concat('L_Z', X, F), ( catch('$cpp_ita_lref'(F), _, f
 %% functions take: a nested name and its qualifiers, a source name, a template's arguments and its literals, the builtin types, a
 %% const, a volatile, a pointer, a reference, an rvalue reference, an array, a pointer to a function, and the substitutions -- each
 %% prefix of a nested name but the last, each template name and each type that is no builtin one, in the order the symbol reads
-%% them. A form past these (a template's parameter, a member pointer, a local name, an operator's name) fails, and the caller keeps
+%% them. A form past these (a template's parameter, a member pointer, a local name) fails, and the caller keeps
 %% its own spelling
 cpp_demangle(Sym, Text) :- atom(Sym), atom_codes(Sym, [0'_, 0'Z|Cs]), catch(cpp_dm_encoding(Cs, [], [], _, Text), _, fail), !.
 cpp_dm_encoding(Cs, Rest, S0, S, Text) :- cpp_dm_name(Cs, C1, S0, S1, Name, Tm, CV),
@@ -926,8 +933,11 @@ cpp_dm_component([0'S, 0't|Cs], Cs, S, S, '', std) :- !.
 cpp_dm_component([0'S|Cs], Rest, S, S, '', P) :- !, cpp_dm_sub([0'S|Cs], Rest, S, P).
 cpp_dm_component([0'C, D|Cs], Cs, S, S, P0, P) :- memberchk(D, [0'1, 0'2, 0'3]), !, cpp_dm_last(P0, L), atomic_list_concat([P0, '::', L], P).
 cpp_dm_component([0'D, D|Cs], Cs, S, S, P0, P) :- memberchk(D, [0'0, 0'1, 0'2]), !, cpp_dm_last(P0, L), atomic_list_concat([P0, '::~', L], P).
+cpp_dm_component([0'c, 0'v|Cs], Rest, S0, S, P0, P) :- !, cpp_dm_type(Cs, Rest, S0, S, T), atomic_list_concat([P0, '::operator ', T], P).
 cpp_dm_component(Cs, Rest, S, S, P0, P) :- cpp_dm_unq(Cs, Rest, U), ( P0 == '' -> P = U ; atomic_list_concat([P0, '::', U], P) ).
 cpp_dm_last(P, L) :- atomic_list_concat(Ps, '::', P), last(Ps, L0), ( sub_atom(L0, B, _, _, '<') -> sub_atom(L0, 0, B, _, L) ; L = L0 ).
+%% ... an operator's name (1.6.196): its two letters, and a conversion function's `cv' and its type
+cpp_dm_unq([A, B|Cs], Cs, U) :- A >= 0'a, A =< 0'z, atom_codes(K, [A, B]), K \== cv, !, ( cpp_ita_op(Op, K) -> true ; cpp_ita_unary(Op, K) ), ( sub_atom(Op, 0, 1, _, F), char_type(F, alpha) -> atom_concat('operator ', Op, U) ; atom_concat(operator, Op, U) ).
 cpp_dm_unq(Cs, Rest, U) :- cpp_dm_digits(Cs, C1, Ds), Ds \== [], number_codes(N, Ds), length(Id, N), append(Id, Rest, C1), atom_codes(U, Id).
 cpp_dm_digits([D|Cs], R, [D|Ds]) :- code_type(D, digit), !, cpp_dm_digits(Cs, R, Ds).
 cpp_dm_digits(Cs, Cs, []).
