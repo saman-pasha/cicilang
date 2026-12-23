@@ -17,7 +17,7 @@ columns, the snippets and the include chains left out."""
 import sys, os, re, subprocess, fcntl, time, tempfile, resource, shutil, difflib
 from concurrent.futures import ThreadPoolExecutor
 S = os.path.dirname(os.path.abspath(__file__))
-SLOTS = S + '/slots'; N = 4
+SLOTS = os.environ.get('PR_SLOTS', S + '/slots'); N = int(os.environ.get('PR_N', 4))   # the stage's probes have two slots of their own
 def slot():
     while True:
         for i in range(N):

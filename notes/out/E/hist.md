@@ -193,3 +193,12 @@ Beside the list: the notes of an operator's candidates, which the Not done's 1.6
 files have clang++'s notes word for word; one of a member beside free operators, whose order is clang's own sort, says
 none.
 
+Beside the list, found by a run of the old fixtures over the merged tree and by the probes beside each: A CLASS'S
+VALUE THAT A STATEMENT THROWS AWAY NEVER RAN ITS DESTRUCTOR, in every version. `castclass.cpp` had stopped at this
+area's own rule of a prvalue in its place (a new-expression's argument of another class), and the reduction of it
+printed no destructor of `get(7);`. A program over std::string, std::vector, std::map, unique_ptr and shared_ptr whose
+functions' results are thrown away now frees each block that it takes, counted by its own operator new, as clang++'s
+does. The program's comma operator was never called either; it is. The words of a thrown-away call of a pure function,
+which the temporary hid, are clang++'s again, and those at a comma's right operand and under `&&`, in C too, are
+clang's now: 34 lines of two files. 21 broken copies more, each caught.
+

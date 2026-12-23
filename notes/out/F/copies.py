@@ -95,6 +95,17 @@ COPIES = [
 ("F188", "library/ccl_cpp_stmt.pl", "( B = base(QC, _), memberchk(constexpr, QC) -> cpp_note_constexpr_object(N, T, CName, Args1) ; true ), ", "", ["constev6.cpp"], "a constexpr object of one, for the evaluator"),
 ("F189", "library/ccl_cpp_stmt.pl", "nb_setval('$cpp_temps', Outer), cpp_consteval_values(S, S1)", "nb_setval('$cpp_temps', Outer)", ["constev7.cpp"], "a consteval function's address"),
 ("F190", "library/ccl_cpp_expr.pl", "cpp_unconsteval(base(Q0, S), base(Q, S)) :- is_list(Q0),", "cpp_unconsteval(base(Q0, S), base(Q, S)) :- fail, is_list(Q0),", ["constev7.cpp"], "consteval is no part of the result's type"),
+("F191", "library/ccl_driver.pl", "( catch(dr_wr_words(F, L, Ps0, Ps), _, fail) -> true ; Ps = Ps0 )", "Ps = Ps0", ["written1.cpp", "written2.c"], "a type as the declaration wrote it"),
+("F192", "library/ccl_driver.pl", "\\+ dr_wr_itself(Ts, L, X, Y), ", "", ["written3.cpp"], "a decltype's own object no site"),
+("F193", "library/ccl_ir.pl", "ir_type_text(T, Text) :- compound(T), ck_sub_term(X, T), compound(X), X = typeof(_), !,", "ir_type_text(T, Text) :- fail, compound(T), ck_sub_term(X, T), compound(X), X = typeof(_), !,", ["written2.c"], "a typeof's type in the words"),
+("F194", "library/ccl_ir.pl", "( catch(ir_conv_fn_notes(C, Ns0), _, fail) -> Ns = Ns0 ; Ns = [] )", "Ns = []", ["convfn1.cpp"], "a conversion function's note"),
+("F195", "library/ccl_ir.pl", "ir_conv_fn_notes(C, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !,", "ir_conv_fn_notes(C, []) :- cpp_closure_class(C), !. ir_conv_fn_notes_off(C, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !,", ["convfn1.cpp", "convfn2.cpp"], "a closure's"),
+("F196", "library/ccl_cpp.pl", "cpp_global_record_scalar(L, Vs1), ", "", ["globrec1.cpp"], "a class's value for a global of a scalar type"),
+("F197", "library/ccl_cpp_deduce.pl", "( How == copy -> findall(H, ( member(H, Hs0), H = h(_, _, ctor(_, Qs9, _, _, _), B9, _), \\+ cpp_explicit_under(C, Qs9, B9) ), Hs) ; Hs = Hs0 )", "Hs = Hs0", ["tmplctor3.cpp"], "a conditional explicit under the deduced parameters"),
+("F198", "library/ccl_cpp_overload.pl", ", \\+ ( \\+ cpp_lib_class(C), '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), \\+ memberchk(inherited, Qs) ) ).", "  ).", ["tmplctor1.cpp", "tmplctor2.cpp"], "a constructor template gives no default constructor"),
+("F199", "library/ccl_cpp_overload.pl", "cpp_refuse_noctor(C, As, _) :- As = [A], nb_current(", "cpp_refuse_noctor(C, As, _) :- fail, As = [A], nb_current(", ["globcopy1.cpp"], "a global's copy-initialization's words"),
+("F200", "library/ccl_cpp_overload.pl", "( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 )", "Cands = Cands0", ["tmplctor3.cpp"], "an explicit constructor template's note"),
+("F201", "library/ccl_recover.pl", "cpp_rc_insts_back :- nb_getval(", "cpp_rc_insts_back. cpp_rc_insts_back_off :- nb_getval(", ["globcopy2.cpp"], "an instance's name after the run without it"),
 ]
 COPIES += [
 ("F13", "library/ccl_cpp_eval.pl", "cpp_eval_bin(Op, _, _, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), !, cpp_eval_fault(div).", "", ["cxfault16.cpp", "cxfault1.cpp"], "a division by zero is a fault"),

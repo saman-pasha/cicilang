@@ -130,7 +130,6 @@ _N = [
  (R, "ir_operand_kind(T, _, rec) :- catch(", None, _t('unionop'), "a union as a binary operand"),
  (R, "ir_unary_bad(_, T0, _) :- catch(ccl_resolve_type(T0, base(_, [union(_, _)])), _, fail), !.", "", _t('unionop'), "a union as a unary operand"),
  (R, "ir_unqual(T, UT), catch(ir_type_aka(UT, B), _, fail), !.", "UT = T, catch(ir_type_aka(UT, B), _, fail), !.", _t('calledconst'), "a called object's type"),
- (R, "ir_expr_(cond(C, A, B), _, _, _) :- \\+ ccl_lang(cpp), ( ccl_type_of(A, unknown)", "ir_expr_(cond(C, A, B), _, _, _) :- fail, \\+ ccl_lang(cpp), ( ccl_type_of(A, unknown)", _t('condundecl'), "an arm that nothing declares"),
  (R, "[read_only, lvalue_cast, not_assignable, index_operand]", "[read_only, lvalue_cast, not_assignable]", _t('unevalerr'), "an index of no integer in a sizeof"),
  (S, "ccl_spec_combo([_]) :- !.\n", "ccl_spec_combo(_) :- !.\n", _t('speccombo'), "the specifiers that make no type"),
  (S, "Wd == long, T == double ) -> W =", "Wd == long, T == float ) -> W =", _t('speccombo'), "a long double is a type"),
@@ -315,6 +314,24 @@ _N = [
  (R, "S = enum(Tag, none), K = enum, ccl_lang(c)", "fail", ['declnet2.c', 'declnet3.c'], "an enumeration that is never completed"),
  (S, "( B \\== none, ccl_lang(c) -> Es = [enum_base(B)] ;", "( fail -> Es = [enum_base(B)] ;", ['enumopaque1.c'], "an opaque enumeration's fixed type"),
  (S, "ccl_redef_spec(enum(_, [enum_base(_)]), _, _) :- ccl_lang(c), !.", "", ['enumopaque1.c'], "an opaque enumeration declared again"),
- (S, "ccl_note_spec(enum(Tag, [enum_base(_)])) :- ccl_lang(c),", "ccl_note_spec(enum(Tag, [enum_base(_)])) :- fail, ccl_lang(c),", ['enumopaque1.c'], "an opaque enumeration after its definition"),
+ (I, "ccl_tag_find(Tag, Ms) :- ccl_tab_find('$ccl_tags', Tag, Ms0), ( ", "ccl_tag_find(Tag, Ms) :- ccl_tab_find('$ccl_tags', Tag, Ms0), ( fail, ", ['enumopaque1.c'], "an opaque enumeration and its definition"),
+
+ (S, "ccl_cr_member(M, _) :- ( nb_current('$ccl_lib_unit', yes) ;", "ccl_cr_member(_, _) :- !.\nccl_cr_member(M, _) :- ( nb_current('$ccl_lib_unit', yes) ;", ['redecl2.cpp'], "C++'s members declared twice"),
+ (S, "ccl_cr_quals(Qs0, C0), ccl_cr_quals(Qs, C), C0 == C,", "", ['redecl4.cpp'], "a member's qualifiers make two overloads"),
+ (S, "ccl_cr_tkinds(TP0, K0), ccl_cr_tkinds(TP, K1), K0 == K1,", "", ['redecl4.cpp'], "a member template's head makes two overloads"),
+ (S, "ccl_nm_open('$ccl_crs'), ccl_cr_items(Is, [], File) ; true ).", "true ; true ).", ['redecl1.cpp', 'redecl3.cpp'], "C++'s names declared twice"),
+ (S, "ccl_cr_tparams(TPs, L, F) :- findall(N,", "ccl_cr_tparams(TPs, L, F) :- fail, findall(N,", ['redecl1.cpp'], "a template's parameter named twice"),
+ (S, "ccl_cr_block([I|Is], Es0, F) :- ( nonvar(I),", "ccl_cr_block([I|Is], Es0, F) :- ( fail, nonvar(I),", ['redecl3.cpp'], "a block's names declared twice"),
+ (S, "ccl_cr_bodies([S|Ss], F) :- ( compound(S),", "ccl_cr_bodies([S|Ss], F) :- ( fail, compound(S),", ['redecl3.cpp'], "a member function's block"),
+ (S, "ccl_cr_same_type(T0, T) :- ( T0 == T -> true ;", "ccl_cr_same_type(T0, T) :- ( T0 == T -> true ; fail ;", ['redecl4.cpp'], "a typedef given again with its type"),
+ ('library/ccl_cpp.pl', "( Kd == enumerator -> W = redefinition(N1) ;", "( fail -> W = redefinition(N1) ;", ['redecl1.cpp'], "an enumerator of an object's name"),
+ (V, "memberchk(N, Ns) -> true ; cpp_item_kind(I, N, enumerator, _) )", "memberchk(N, Ns) )", ['redecl5.cpp'], "the note of an enumerator before a name"),
+ (S, "ccl_unsized_vars(Ds, Sto, L) :- ( ", "ccl_unsized_vars(Ds, Sto, L) :- ( fail, ", ['redecl5.cpp'], "C++'s array object of no bound"),
+ (S, "ccl_enum_forward(N, S) :- ( atom(N),", "ccl_enum_forward(N, S) :- ( fail, atom(N),", ['redecl5.cpp'], "C++'s enumeration that nothing declares"),
+ (S, "ccl_arr_word(K, M) :- ( nb_current('$ccl_in_param', yes) -> ccl_lang(cpp),", "ccl_arr_word(K, M) :- ( nb_current('$ccl_in_param', yes) -> fail,", ['redecl5.cpp'], "C99's words in a parameter's bracket in C++"),
+ (V, "( K == incomplete_field, member(Key1,", "( fail, member(Key1,", ['redecl5.cpp'], "C++'s field of its own class"),
+ (S, "compound(T), T = arr(none, E), \\+ ccl_mf_static(E), !,", "ccl_lang(c), compound(T), T = arr(none, E), \\+ ccl_mf_static(E), !,", ['redecl5.cpp'], "C++'s flexible array member"),
+
+ (R, "ir_arm_implicit(X, X1, I) :- ( compound(X),", "ir_arm_implicit(X, X1, I) :- ( fail, compound(X),", ['condundecl2.c'], "a conditional's arm that calls what nothing declares"),
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]

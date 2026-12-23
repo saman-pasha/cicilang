@@ -302,5 +302,45 @@
  "F1": {
   "s": "done",
   "why": "libva1.cpp; a member that its header only declares, and a member template, keep the refusal by name"
+ },
+ "F23": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F23b": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F24": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F25": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F26": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F26b": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F28b": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F45": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F45b": {
+  "s": "done",
+  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+ },
+ "F3": {
+  "s": "done",
+  "why": "constev1.cpp to constev7.cpp; a library format string over a run-time pointer (std::format_string<int> f(s)) still builds"
  }
 }

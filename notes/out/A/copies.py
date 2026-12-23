@@ -155,7 +155,7 @@ COPIES = [
  ('A158', 'library/ccl_pp.pl', 'length(As, NP) -> reverse(Ss1, RS), Fix = fixed(As, RS) ; Fix = none ).', 'length(As, NP), fail -> reverse(Ss1, RS), Fix = fixed(As, RS) ; Fix = none ).', ['ma5.c'], "a braced list in a macro's argument, in parentheses"),
  ('A159', 'library/ccl_pp.pl', '( memberchk(j(brace), Js) -> Fix = init ;', '( fail -> Fix = init ;', ['ma5.c'], "an initializer list at the beginning of a macro's argument"),
  ('A160', 'library/ccl_pp.pl', 'integer(KL), KL < L.', 'integer(KL), KL < L, fail.', ['ma5.c'], "a word of a macro's arguments before the text's from its name on"),
- ('A161', 'library/ccl_driver.pl', 'dr_pp_error(W) :- W =..', 'dr_pp_error(W) :- fail, W =..', ['pw1.c'], '-w silences no error of the preprocessor'),
+ ('A161', 'library/ccl_driver.pl', 'dr_pp_error(W) :- W =..', 'dr_pp_error(W) :- fail, W =..', ['pe2.c'], '-w silences no error of the preprocessor'),
  ('A162', 'library/ccl_driver.pl', 'include(dr_hard_word, PWs, PEs),', 'PEs = [],', ['pw2.c'], "-w silences no error of the preprocessor beside the lowering's"),
  ('A163', 'library/ccl_recover.pl', 'member(N0, Ns), ir_rc_called(N0, Init), !,', 'member(N0, Ns), ir_rc_called(N0, Init), fail,', ['ig1.c'], "a call of an undeclared function in a file's initializer"),
  ('A164', 'library/ccl_ir.pl', '_, L = L0), ir_warn_at(L, W),', '_, L = L0), ir_warn(W),', ['ig2.c'], "an undeclared function's name at its own line"),
