@@ -1316,7 +1316,34 @@ ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).
 ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T).
-ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT0), ccl_type_of(B, BT0), ccl_cond_decay(AT0, BT0, AT, BT),
+ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT), ( AT == BT, ccl_one_arith(AT) -> T = AT ; ccl_cond_type(A, B, AT, BT, T) ).
+ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in scope for its last expression
+    ccl_scope_push, ccl_note_items(Is),
+    ( append(_, [expr(_, E)], Is) -> ccl_type_of(E, T) ; T = base([], [void]) ),
+    ccl_scope_pop.
+ccl_type_of(bin(Op, _, _), T) :- memberchk(Op, ['&&', '||']), !, ccl_truth_type(T).   % its operands' types say nothing of it (1.6.196)
+ccl_type_of(bin(Op, A, B), T) :- !,
+    ccl_type_of(A, AT), ccl_type_of(B, BT),
+    (   AT == BT, ccl_one_arith(AT), \+ memberchk(Op, ['<', '>', '<=', '>=', '==', '!=', '<=>']) -> T = AT
+    ;   Op == '<=>', ccl_lang(cpp) -> T = unknown   % <compare>'s category, which the desugaring makes ([expr.spaceship]/7; 0.186): two doubles were a double, and `auto p = 1.0 <=> 2.0;' a double the ordering was converted to
+    ;   memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ( ccl_vector_type(AT) -> VT = AT ; ccl_vector_type(BT) -> VT = BT ) -> ccl_vector_mask(VT, T)   % a vector comparison: the mask vector (0.162)
+    ;   memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']) -> ( ccl_lang(cpp), ( ccl_class_operand(AT) ; ccl_class_operand(BT) ; ccl_unsettled_type(AT) ; ccl_unsettled_type(BT) ) -> T = unknown ; ccl_truth_type(T) )   % a CLASS operand: the operator the desugaring chooses decides (its declared result), never the built-in's; an UNSETTLED one, the desugaring's types (0.162)
+    ;   ( ccl_vector_type(AT) -> VT = AT ; ccl_vector_type(BT) -> VT = BT ) -> ccl_strip_quals(VT, T)   % vector arithmetic, a scalar operand made a vector of it (0.162)
+    ;   memberchk(Op, ['<<', '>>']) -> ccl_promoted_or_unknown(AT, T)
+    ;   memberchk(Op, ['+', '-']), ccl_is_pointer(AT), ccl_is_pointer(BT) -> T = base([], [long])
+    ;   memberchk(Op, ['+', '-']), ( ccl_is_pointer(AT), ( BT = base(_, [auto]) ; ccl_unsettled_type(BT) ) ; ccl_is_pointer(BT), ( AT = base(_, [auto]) ; ccl_unsettled_type(AT) ) ) -> T = unknown   % ... AND AN OPERAND OF A TYPE NOT SETTLED NONE, an `auto' result the table holds still (1.6.107, found by 1.6.109's net): `l - self(f)' was the left pointer's type
+    ;   memberchk(Op, ['+', '-']), ccl_is_pointer(AT) -> ccl_decay(AT, T)
+    ;   Op == '+', ccl_is_pointer(BT) -> ccl_decay(BT, T)
+    ;   memberchk(Op, ['+', '-', '*', '/']), ( ccl_is_complex(AT) ; ccl_is_complex(BT) ) -> ccl_complex_usual(AT, BT, T)   % complex arithmetic (0.100)
+    ;   ccl_is_arith(AT), ccl_is_arith(BT) -> ccl_usual(AT, BT, T)
+    ;   T = unknown ).
+ccl_type_of(_, unknown).
+%% TWO OPERANDS OF ONE PLAIN TYPE THAT PROMOTES TO ITSELF GIVE THAT TYPE (1.6.196; C17 6.3.1.8/1): what the roads of a conditional
+%% and of an operator come to for an int beside an int, answered before them. The type of a chain is asked at each of its levels
+%% by the check and by the lowering, so a chain of 150 conditionals asked 67,000, each through all the roads
+ccl_one_arith(base([], S)) :- memberchk(S, [[int], [long], [double], [unsigned, long], [unsigned]]).
+%% a conditional's type by its arms' types
+ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
     (   ccl_lang(c), ( ccl_void_typed(AT) ; ccl_void_typed(BT) ) -> T = base([], [void])   % C: ONE VOID ARM MAKES IT VOID, GNU's, as clang has it (1.6.14)
     ;   ccl_throw_arm(A), \+ ccl_throw_arm(B) -> T = BT   % C++: A THROW ARM TAKES THE OTHER'S TYPE ([expr.cond]/2.1; 1.6.14): a lambda's `return v ? throw 1 : v + 1;' deduced void; a third arm's is the last line's, the second arm's
     ;   ccl_is_arith(AT), ccl_is_arith(BT) -> ccl_cond_arith(AT, BT, T)
@@ -1336,26 +1363,6 @@ ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT0), ccl_type_of(B, BT0), cc
     ;   \+ ccl_lang(cpp), ccl_is_integer(AT), ccl_is_pointer(BT) -> T = BT   % C: AN INTEGER BESIDE A POINTER IS THE POINTER (1.6.114; GNU's, as clang has it, -Wconditional-type-mismatch)
     ;   ccl_cond_pointers(AT, BT, T0) -> T = T0   % C's two object pointers (0.219, below)
     ;   AT \== unknown -> T = AT ; T = BT ).
-ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in scope for its last expression
-    ccl_scope_push, ccl_note_items(Is),
-    ( append(_, [expr(_, E)], Is) -> ccl_type_of(E, T) ; T = base([], [void]) ),
-    ccl_scope_pop.
-ccl_type_of(bin(Op, A, B), T) :- !,
-    ccl_type_of(A, AT), ccl_type_of(B, BT),
-    (   memberchk(Op, ['&&', '||']) -> ccl_truth_type(T)
-    ;   Op == '<=>', ccl_lang(cpp) -> T = unknown   % <compare>'s category, which the desugaring makes ([expr.spaceship]/7; 0.186): two doubles were a double, and `auto p = 1.0 <=> 2.0;' a double the ordering was converted to
-    ;   memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ( ccl_vector_type(AT) -> VT = AT ; ccl_vector_type(BT) -> VT = BT ) -> ccl_vector_mask(VT, T)   % a vector comparison: the mask vector (0.162)
-    ;   memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']) -> ( ccl_lang(cpp), ( ccl_class_operand(AT) ; ccl_class_operand(BT) ; ccl_unsettled_type(AT) ; ccl_unsettled_type(BT) ) -> T = unknown ; ccl_truth_type(T) )   % a CLASS operand: the operator the desugaring chooses decides (its declared result), never the built-in's; an UNSETTLED one, the desugaring's types (0.162)
-    ;   ( ccl_vector_type(AT) -> VT = AT ; ccl_vector_type(BT) -> VT = BT ) -> ccl_strip_quals(VT, T)   % vector arithmetic, a scalar operand made a vector of it (0.162)
-    ;   memberchk(Op, ['<<', '>>']) -> ccl_promoted_or_unknown(AT, T)
-    ;   memberchk(Op, ['+', '-']), ccl_is_pointer(AT), ccl_is_pointer(BT) -> T = base([], [long])
-    ;   memberchk(Op, ['+', '-']), ( ccl_is_pointer(AT), ( BT = base(_, [auto]) ; ccl_unsettled_type(BT) ) ; ccl_is_pointer(BT), ( AT = base(_, [auto]) ; ccl_unsettled_type(AT) ) ) -> T = unknown   % ... AND AN OPERAND OF A TYPE NOT SETTLED NONE, an `auto' result the table holds still (1.6.107, found by 1.6.109's net): `l - self(f)' was the left pointer's type
-    ;   memberchk(Op, ['+', '-']), ccl_is_pointer(AT) -> ccl_decay(AT, T)
-    ;   Op == '+', ccl_is_pointer(BT) -> ccl_decay(BT, T)
-    ;   memberchk(Op, ['+', '-', '*', '/']), ( ccl_is_complex(AT) ; ccl_is_complex(BT) ) -> ccl_complex_usual(AT, BT, T)   % complex arithmetic (0.100)
-    ;   ccl_is_arith(AT), ccl_is_arith(BT) -> ccl_usual(AT, BT, T)
-    ;   T = unknown ).
-ccl_type_of(_, unknown).
 %% clang's `__builtin_LINE()' and `__builtin_COLUMN()' are an `unsigned int', its `__builtin_FILE()', `__builtin_FILE_NAME()' and
 %% `__builtin_FUNCTION()' a `const char *' (0.201; the desugaring's cpp_srcloc_value/3, the lowering's ir_call/4)
 ccl_srcloc_builtin_type(B, base([], [unsigned])) :- memberchk(B, ['__builtin_LINE', '__builtin_COLUMN']), !.
