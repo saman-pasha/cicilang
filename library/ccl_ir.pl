@@ -3944,7 +3944,7 @@ ir_expr_(cond(C, A, B), none, base([], [void]), void) :- ccl_type_of(A, TA), ccl
 %% from 'ptr' to '[8 x i8]'' (`f14.c' of the Ambitious session's twelfth phase)
 ir_expr_(cond(_, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB), ir_cond_records_misfit(TA, TB), !,
     ir_type_aka(TA, SA), ir_type_aka(TB, SB), ir_fail(cond_incompatible(SA, SB)).   % C: A RECORD BESIDE ANOTHER TYPE (1.6.114; C17 6.5.15/3), clang's words; it was `no conversion from'
-ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
+ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), \+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
 ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C),
     ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
     ( ccl_is_arith(TA), ccl_is_arith(TB) -> ccl_cond_arith(TA, TB, T)   % one arithmetic type in C++ is the conditional's (0.127)
@@ -6232,6 +6232,7 @@ ir_global_call(N, T0, Args, V, RT) :- ccl_resolve_type(T0, fn(RT, Ps0, Var0)), i
 ir_arg_count(Who, _, _, _) :- ccl_lang(cpp), Who \= builtin(_), !.
 ir_arg_count(Who, [], V, Args) :- V == q(false, [noproto]), !,
     (   Args == [] -> true
+    ;   ir_rc_on, catch(ir_ginit_undeclared(Args, _), _, fail) -> true   % an argument that is refused leaves no call (1.6.196)
     ;   Who = callee(F) -> ( ir_noproto_defined(F) -> ir_warn(knr_arg_count(many, F)) ; true ), ir_warn(noproto_args(F))
     ;   Who == pointer -> ir_warn(noproto_args(none))
     ;   true ).
@@ -7463,6 +7464,7 @@ ir_io_check(_, _, Init, Init).
 %% generation does, after the function's other words (ir_cg_fail_now/0), -fsyntax-only's takes its places, and a global's -- no
 %% constant -- takes them for its own refusal
 ir_io_ranges(_, Items, Items) :- \+ memberchk(item([at_range(_, _)|_], _), Items), !.
+ir_io_ranges(_, Items, _) :- ccl_lang(c), member(item([at_range(A, B)|_], _), Items), member(X, [A, B]), \+ ( catch(ccl_const_eval(X, K), _, fail), integer(K) ), !, ir_case_nonconst(X, none, W), ir_init_refuse(W).   % a bound that is no constant (1.6.196)
 ir_io_ranges(local, Items0, Items) :- \+ ir_codegen_off, !, ( nb_current('$ir_cg_fail', f(_, _)) -> true ; ir_where(W), nb_setval('$ir_cg_fail', f(gnu_range_effects, W)) ),
     ir_io_ranges(global, Items0, Items).
 ir_io_ranges(_, Items0, Items) :- findall(I, ( member(item(Ds, V), Items0), ir_io_range_one(Ds, V, I) ), Items).
@@ -8040,7 +8042,7 @@ ir_side_effect(E) :- compound(E), \+ ir_sizeof_like(E), ( ir_side_effect_node(E)
 ir_side_effect_node(assign(_, _, _)).
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, noproto_args, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
@@ -8101,7 +8103,7 @@ ir_string_cut(S, _, S).
 %% folded wherever it is written -- `[1 + 1] = 5' took the cursor's place, the item put where no designator stood -- and an
 %% index past the bound, or below zero, is refused in clang's words
 ir_at_index(T1, E, K) :-
-    ( catch(ccl_const_eval(E, K0), _, fail), integer(K0) -> K = K0 ; ir_fail(designator(E)) ),
+    ( catch(ccl_const_eval(E, K0), _, fail), integer(K0) -> K = K0 ; ccl_lang(c), ir_case_nonconst(E, none, W0) -> ir_init_refuse(W0) ; ir_fail(designator(E)) ),   % ... one of no constant in clang's words of a case's (1.6.196): `[w] = 1' was `not lowered yet: designator(id(w))'
     (   K < 0 -> ir_init_refuse(designator_negative(K))
     ;   T1 = arr(NE, _), ir_arr_count(NE, N), K >= N -> ir_init_refuse(designator_bounds(K, N))
     ;   true ).
@@ -9191,6 +9193,7 @@ ir_case_named([L-_-F|_], PT, _) :- integer(L), ir_line(L), ir_case_nonconst(F, P
 %% expression', a floating one's `integer constant expression must have integer type, not 'double''; clang++'s `case value
 %% is not a constant expression' and `conversion from 'double' to 'int' is not allowed in a converted constant expression'.
 %% It was `not lowered yet: case(...)'
+ir_case_nonconst(call(id(N), _), _, undeclared_call(N)) :- ccl_lang(c), \+ ccl_c_at_least(23), catch(ir_ginit_undeclared(id(N), N), _, fail), !.   % ... and a call's (1.6.196)
 ir_case_nonconst(F, _, undeclared_use(N)) :- catch(ir_ginit_undeclared(F, N), _, fail), !.   % a case's name that nothing declares, clang's words of it (1.6.196)
 ir_case_nonconst(F, PT, W) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), catch(ccl_resolve_type(T0, R), _, fail), ccl_is_float(R), ir_type_text(R, A), atom(A), !,
     ( ccl_lang(cpp), PT \== none, ir_type_text(PT, P), atom(P) -> W = case_float_cpp(A, P) ; W = case_float(A) ).

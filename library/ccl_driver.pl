@@ -1906,13 +1906,15 @@ dr_syn_enum_fault(Ts, N, L) :- append(Pre, [tok(kw, enum, _)|R0], Ts), \+ ( memb
     dr_syn_enum_body(R0, B), dr_syn_enumerators(B, 0, [], L), integer(L), ( integer(N) -> L =< N ; true ).
 dr_syn_enum_body([tok(p, '{', _)|B], B) :- !.
 dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B).
-dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], _, So, L) :- !, dr_syn_enum_value(R, 0, [], V, Rest), V \== [],
+dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, L) :- !, dr_syn_enum_value(R, 0, [], V, Rest), V \== [],
     catch(phrase(ccl_cond_expr(X), V), _, fail), !,
     (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
+    ;   dr_syn_value_undeclared(X, So) -> ccl_w_add(Nx0, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Nx0|So], L)   % an undeclared name's word is the read's, and the value none (1.6.196, ccl_undecl_value/2)
     ;   dr_syn_layout_only(V, So) -> Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, 1, [E-0|So], L)   % an offsetof's value, which the walk has no layout to fold (1.6.99)
     ;   X = call(id(B), _), dr_syn_bit_fault(X, W), member(tok(id, B, L), V) -> nb_setval('$dr_enum_fault', W)   % a bit builtin's operand that its parameter does not take (1.6.103)
     ;   dr_syn_nonconst_line(V, So, L), nb_setval('$dr_enum_more', more(Rest, [E-0|So])), nb_setval('$dr_enum_zv', V-So) ).
 dr_syn_enumerators([tok(id, E, _), tok(p, ',', _)|R], Nx0, So, L) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enumerators(R, Nx, [E-Nx0|So], L).
+dr_syn_value_undeclared(X, So) :- ccl_lang(c), ccl_rc_on, ccl_named_in(Y, X), Y = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ memberchk(N-_, So), \+ dr_file_enumerator(N), \+ ccl_use_known(N), !.
 dr_syn_enum_value([tok(p, P, _)|R], 0, Cur, V, [tok(p, P, _)|R]) :- memberchk(P, [',', '}']), !, reverse(Cur, V).
 dr_syn_enum_value([T|Ts], D0, Cur, V, R) :- dr_syn_depth(T, D0, D), D >= 0, dr_syn_enum_value(Ts, D, [T|Cur], V, R).
 dr_syn_nonconst_line(V, So, L) :- append(Pre, [tok(id, W, L0)|_], V), \+ memberchk(W-_, So), \+ dr_file_enumerator(W), \+ sub_atom(W, 0, _, _, '__builtin'), !,
@@ -1938,8 +1940,9 @@ dr_syn_enum_group([T|Ts], D0, Cur, G) :- dr_syn_depth(T, D0, D), D >= 1, dr_syn_
 dr_syn_enum_more([tok(p, ',', _)|R], Nx, So, F) :- !, dr_syn_enum_next(R, Nx, So, F).
 dr_syn_enum_more([tok(p, '}', _)|R], _, So, F) :- !, dr_syn_enum_later(R, So, F).
 dr_syn_enum_more(_, _, _, _).
-dr_syn_enum_next([tok(id, E, _), tok(p, '=', _)|R], _, So, F) :- !, dr_syn_enum_value(R, 0, [], V, Rest),
+dr_syn_enum_next([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, F) :- !, dr_syn_enum_value(R, 0, [], V, Rest),
     (   V \== [], catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_const_eval_in(X, So, Val0)), _, fail) -> Val = Val0
+    ;   V \== [], catch(phrase(ccl_cond_expr(X1), V), _, fail), dr_syn_value_undeclared(X1, So) -> Val = Nx0
     ;   dr_syn_layout_only(V, So) -> Val = 0
     ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_value_comma(F, V), dr_error(F, L, ['expression is not an integer constant expression']), dr_syn_div_note(F, V, So), Val = 0
     ;   Val = 0 ),
@@ -2422,8 +2425,6 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_incomplete_use/3)
-dr_diag(F, not_lowered(incomplete_sizeof(N)), where(_, line(L))) :- atom(N), dr_value_text(incomplete_sizeof(N), Ps), !, dr_error(F, L, Ps),
-    ( ( atomic_list_concat([K, Tag], ' ', N) -> catch(dr_tag_line(F, K, Tag, TL), _, fail) ; catch(dr_class_declared(F, N, TL), _, fail) ) -> dr_note_line(F, TL, ['forward declaration of \'', N, '\'']) ; true ).
 dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), atomic_list_concat([K, ' ', Tag], KT),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
     ( catch(dr_tag_line(F, K, Tag, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
@@ -3895,9 +3896,6 @@ dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !
 dr_warn_note(_, _, _).
 %% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
 dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
-%% ... a class that a file's text declares alone, `class Q;', and neither defines nor names by a typedef, an alias or a template
-dr_class_declared(F, I, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, I, L0), tok(p, ';', _)|_], Ts), memberchk(K, [struct, class, union]), !,
-    \+ ( append(_, [A, tok(id, I, _), B|_], Ts), ( B = tok(p, P, _), memberchk(P, ['{', ':', '=']) ; B = tok(id, final, _) ; A = tok(p, C, _), memberchk(C, ['}', '>', '::']) ) ), L = L0.
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(_, _, _).
