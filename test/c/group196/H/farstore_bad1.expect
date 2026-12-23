@@ -1,0 +1,14 @@
+farstore_bad1.c:9: error: a borrow stored where it cannot be followed: 'x' in assign(=,arrow(call(id(get1),[]),p),addr(id(x))) (function put1)
+farstore_bad1.c:16: error: a borrow leaves the function: 'x' in id(s) (function make2)
+farstore_bad1.c:22: error: a borrow stored where it cannot be followed: 'x' in assign(=,arrow(member(id(s),p),q),addr(id(x))) (function put3)
+farstore_bad1.c:27: error: a borrow stored where it cannot be followed: 'x' in assign(=,arrow(arrow(id(s),p),q),addr(id(x))) (function put4)
+farstore_bad1.c:37: error: a borrow leaves the function: 'x' in id(s) (function make5)
+farstore_bad1.c:43: error: a borrow stored where it cannot be followed: 'x' in assign(=,deref(id(slot)),addr(id(x))) (function put6)
+farstore_bad1.c:52: error: a borrow leaves the function: 'x' in id(b) (function make7)
+farstore_bad1.c:63: error: use of a borrow after its owner was consumed: 'b->q' in borrowed_from(x) (function main8)
+farstore_bad1.c:68: error: a borrow leaves the function: 'x' in id(b) (function make9)
+farstore_bad1.c:70: error: conflicting types for 'main'
+farstore_bad1.c:45: note: previous definition is here
+farstore_bad1.c:70: error: redefinition of 'main'
+farstore_bad1.c:45: note: previous definition is here
+farstore_bad1.c:70: error: call to undeclared function 'main6'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]

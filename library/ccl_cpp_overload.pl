@@ -572,13 +572,18 @@ cpp_member_own_const(obj(O), M, K) :- ( cpp_class_of_type_of(O, C) -> cpp_member
 %% const-qualified type 'const R'', and `auto &a = cr.r;' the rule of a const lvalue's; clang++ builds both
 cpp_ref_member_of(O, M, X) :- atom(M), catch(( ccl_type_of(O, OT), OT \== unknown, ccl_unref(OT, OT1), ccl_members_of(OT1, Ms) ), _, fail), memberchk(member(MT, M, _), Ms), nonvar(MT), ( MT = ref(_, X) ; MT = rref(_, X) ), !.
 cpp_member_own_const_(C, M, nonconst) :- nb_getval('$cpp_in_lib', no), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), memberchk(mutable(M), Ms), !.   % a MUTABLE member is no const object's ([dcl.stc]/10; 1.6.51): 1.6.51's rule refused `r(p.v)' of `void r(int &)' over a `const P p' and a `mutable int v'
-cpp_member_own_const_(C, M, const) :- nb_getval('$cpp_in_lib', no), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), T \= ref(_, _), T \= rref(_, _), cpp_type_const(T), !.   % A CONST MEMBER IS CONST IN ANY OBJECT ([dcl.type.cv]; 1.6.83): `t.m.get()' over `const S m;' in a T that is no const took the non-const get, where clang++ refuses it
+cpp_member_own_const_(C, M, const) :- cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), T \= ref(_, _), T \= rref(_, _), ( nb_getval('$cpp_in_lib', no) -> true ; T = base(_, [typedef(TN)]), atom(TN), cpp_const_td(TN) ), cpp_type_const(T), !.   % A CONST MEMBER IS CONST IN ANY OBJECT ([dcl.type.cv]; 1.6.83): `t.m.get()' over `const S m;' in a T that is no const took the non-const get, where clang++ refuses it
 cpp_member_own_const_(C, M, K) :- ( cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), ( T = ref(_, _) ; T = rref(_, _) ) -> ( cpp_type_const(T) -> K = const ; K = nonconst ) ; K = inherit ).
 cpp_ptr_const(P, K) :- ( ccl_type_of(P, T), T \== unknown, ccl_resolve_type(T, ptr(_, PT)) -> ( cpp_type_const(PT) -> K = const ; K = nonconst ) ; K = none ).
 cpp_type_const(base(Q, _)) :- memberchk(const, Q), !.
-cpp_type_const(base(Q, [typedef(N)])) :- nb_getval('$cpp_in_lib', no), atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), base(RQ, _)), _, fail), is_list(RQ), memberchk(const, RQ), !.   % A TYPEDEF'S OR AN ALIAS'S CONST (1.6.83): `CS s{}; s.get()' over `using CS = const S' took the non-const get, where clang++ refuses it
+cpp_type_const(base(Q, [typedef(N)])) :- atom(N), ( nb_getval('$cpp_in_lib', no) -> true ; cpp_const_td(N) ), catch(ccl_resolve_type(base(Q, [typedef(N)]), base(RQ, _)), _, fail), is_list(RQ), memberchk(const, RQ), !.   % A TYPEDEF'S OR AN ALIAS'S CONST (1.6.83): `CS s{}; s.get()' over `using CS = const S' took the non-const get, where clang++ refuses it
 cpp_type_const(ref(_, T)) :- !, cpp_type_const(T).
 cpp_type_const(rref(_, T)) :- !, cpp_type_const(T).
+%% ... A NAME THAT THE PROGRAM DECLARES IS SO IN THE LIBRARY'S BODIES TOO (1.6.201; [dcl.typedef]/1): over `typedef const F CF;' `std::invoke(cf)',
+%% `std::ref(cf)()', `std::apply(cf, ...)' and a pair's `p.first' over CF called F's first operator(), and `std::begin(v)' over `typedef const
+%% std::vector<int> CV;' gave an iterator, each with no word. The library's own typedefs are read in their classes' words, and are not asked
+cpp_note_const_td(N, T) :- ( atom(N), nonvar(T), \+ cpp_const_td(N), catch(ccl_resolve_type(T, base(Q, _)), _, fail), is_list(Q), memberchk(const, Q) -> assertz('$cpp_const_td'(N)) ; true ).
+cpp_const_td(N) :- catch('$cpp_const_td'(N), _, fail), !.
 cpp_pick([Ps], _, Ps) :- !.
 cpp_pick(Cands, Args, Ps) :- cpp_best(Cands, Args, none, -1, Ps).
 cpp_best([], _, Best, _, Best).
@@ -816,11 +821,13 @@ cpp_required([_|Ps], N) :- cpp_required(Ps, N0), N is N0 + 1.
 cpp_mangle_q(C, M, Qs, Ps, Name) :- select(ellipsis_twin, Qs, Qs1), !, cpp_mangle_q(C, M, Qs1, Ps, N0), atom_concat(N0, '.z', Name).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_mark_va_twins/2)
 cpp_mangle_q(C, M, Qs, Ps, Name) :- \+ M = operator(conv(_)), select(requires(R), Qs, Qs1), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle_q(C, M, Qs1, Ps, N0), cpp_req_key(R, K), atomic_list_concat([N0, '.rq', K], Name).
-cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ; memberchk(volatile, Qs), \+ cpp_lib_class(C) ), \+ M = operator(conv(_)), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
+cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ; memberchk(volatile, Qs), \+ cpp_lib_class(C) ), \+ ( M = operator(conv(CT)), \+ cpp_conv_twin(C, CT) ), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle(C, M, Ps, N0), ( memberchk(const, Qs) -> Cq0 = '.c' ; Cq0 = '' ), ( memberchk(volatile, Qs), \+ cpp_lib_class(C) -> atom_concat(Cq0, '.v', Cq) ; Cq = Cq0 ),   % a VOLATILE member of the program's is another function (1.6.152), `.v' after the `.c'
     ( memberchk(refq(lvalue), Qs) -> Rq = '.r' ; memberchk(refq(rvalue), Qs) -> Rq = '.rr' ; Rq = '' ),   % A REF-QUALIFIED MEMBER IS ANOTHER FUNCTION too ([over.match.funcs]): `.r' for `&', `.rr' for `&&', after the `.c' -- optional's storage writes `__get() &', `const &', `&&' and `const &&', and on one name the last declared won
     atomic_list_concat([N0, Cq, Rq], Name).
 cpp_mangle_q(C, M, _, Ps, Name) :- cpp_mangle(C, M, Ps, Name).
+%% a conversion function beside another of one type and other qualifiers, in the program's own class (1.6.201): each has its own name
+cpp_conv_twin(C, CT) :- atom(C), nonvar(CT), \+ cpp_lib_class(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Qs, ( member(method(_, Qs, _, operator(conv(CT1)), _, _, _), Ms), \+ CT1 \= CT ), [_, _|_]).
 cpp_shipped_member_q(C, M, Ps, Qs) :- cpp_shipped_member(C, M, Ps, Qs0, _), cpp_same_constness(Qs, Qs0).
 cpp_req_key(R, K) :- ground(R), term_to_atom(R, A), atom_codes(A, Cs), !, cpp_req_fold(Cs, 7, K0), K is K0 mod 1000003.
 cpp_req_key(_, v).   % a clause still holding a free variable is named alike wherever it is met, never by its variables' print names

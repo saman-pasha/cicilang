@@ -761,7 +761,7 @@ cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,     
         append(Inits0, EInits, Inits1), append(VInits, Inits1, Inits),
         cpp_memberwise_making(cpp_ctor_body(L, C, B, Defaults, Inits, block([]), Out)) ).   % its parts asked nothing: a defaulted copy whose part does not copy is deleted, no error (0.257)
 cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [id(this)|DArgs1]))|Body1])) :-
-    cpp_norm_inits(Inits0, Inits), member(init(N, DArgs0), Inits), atom(N), cpp_own_name(C, N), !, ( cpp_il_marked(DArgs0, DVs) -> cpp_il_args(C, DVs, DArgs) ; DArgs = DArgs0 ),   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
+    cpp_norm_inits(Inits0, Inits), member(init(N, DRaw), Inits), atom(N), cpp_own_name(C, N), !, ( cpp_il_marked(DRaw, DVs) -> ( cpp_il_items(C, DVs, Its, _) -> DArgs = [init(Its)] ; DArgs = DVs ) ; DArgs = DRaw ),   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
     ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body])) :-   % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
@@ -1002,8 +1002,9 @@ cpp_il_marked(['$braced'(X)], [X]).
 cpp_il_marked(['$bracedl'(Xs)], Xs).
 cpp_il_target(C, N, T) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), !, cpp_class_of_type(MT, T).
 cpp_il_target(C, N, B) :- cpp_direct_bases(C, Bs), ( member(B, Bs), B == N -> true ; member(B, Bs), cpp_alias_base_init(C, B, [init(N, [])], _) -> true ).
-cpp_il_args(T, Vs, [IL]) :- T \== none, cpp_has_ctors(T), findall(item([], V), member(V, Vs), Items), cpp_il_braced(T, Items, ET), !, cpp_init_list(ET, Items, IL).
+cpp_il_args(T, Vs, [IL]) :- cpp_il_items(T, Vs, Items, ET), !, cpp_init_list(ET, Items, IL).
 cpp_il_args(_, Vs, Vs).
+cpp_il_items(T, Vs, Items, ET) :- T \== none, cpp_has_ctors(T), findall(item([], V), member(V, Vs), Items), cpp_il_braced(T, Items, ET).
 %% ... an array, a reference and a function are no scalars of one braced item (1.6.79, mended after its chain): `first_{0}'
 %% zeroes the array (arraybrace.cpp, libc++'s __bitset), `r{x}' binds the reference; and a pack's expansion, `__vals{xs...}', is
 %% not marked (the reader), its count known only once it expands (libc++'s mdspan)
