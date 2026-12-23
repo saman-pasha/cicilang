@@ -2068,7 +2068,7 @@ pp_streaming :- nb_getval('$pp_top', yes), \+ nb_current('$pp_prologue', yes).
 pp_streams_reset :- nb_setval('$pp_splice_at', []), nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no).
 pp_stream_include(Path, L, Text, Out0, Out) :-
     nb_getval('$pp_stack', St), pp_current_file(From), length(St, Depth),
-    ( Depth >= 200 -> pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth
+    ( Depth >= 200 -> nb_setval('$ccl_goon', no), pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth
     ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
     ( nb_current('$pp_packst', P0) -> true ; P0 = pk(none, []) ),
     ( nb_current('$pp_snum', E0) -> true ; E0 = 0 ), E is E0 + 1, nb_setval('$pp_snum', E), nb_getval('$pp_sents', Es), nb_setval('$pp_sents', [E|Es]),
@@ -2292,7 +2292,7 @@ pp_cond_end :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminat
 %% THE BUILD GOES ON AFTER A DIRECTIVE'S ERROR (1.6.196; clang's preprocessor, which reads the next line): an #error, an #include of
 %% no name and each refusal of pp_dir_refuse/2 is kept for its place among the unit's words where the driver's build goes on
 %% (ccl_rc_throw/1), and is the throw that it was elsewhere
-pp_error_on(L, M) :- ( ccl_rc_on -> pp_current_file(F), ccl_soft(error(pp_error(M), here(F, L))) ; throw(pp_error(L, M)) ).
+pp_error_on(L, M) :- ( ccl_rc_on -> pp_current_file(F), pp_warn(F, L, [M], error) ; throw(pp_error(L, M)) ).
 %% THE NAME AND THE TEXT OF A #define ARE CHECKED WHERE IT STANDS (1.6.196; C17 6.10.3/4 to /12, 6.10.3.2/1, 6.10.3.3/1, 6.10.8/4;
 %% clang's Preprocessor::ReadMacroParameterList and ReadOptionalMacroParameterListAndBody): in the program's own text a `#' of a
 %% function-like macro that no parameter follows, a `##' at the text's start or end, or at an end of __VA_OPT__'s, a __VA_OPT__
@@ -2337,9 +2337,9 @@ pp_body_walk([_|Ts], Ps, D, W) :- pp_body_walk(Ts, Ps, D, W).
 pp_va_opt_close([tok(p, ')', _)|Ts], 1, [], Ts) :- !.
 pp_va_opt_close([T|Ts], D, [T|In], After) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), pp_va_opt_close(Ts, D1, In, After).
 pp_macro_name_check(Rest, L) :- pp_ws(Rest, R1), ( R1 == [] -> pp_dir_refuse(L, ['macro name missing']) ; R1 = [C|_], \+ pp_ident_start(C), C \== 0'$ -> pp_dir_refuse(L, ['macro name must be an identifier']) ; true ).
-pp_dir_refuse(L, noted(M, N)) :- nb_current('$pp_top', yes), ccl_rc_on, !, pp_current_file(F), ccl_soft(error(said([err(F, L, error, [M]), note(F, L, [N])]), where(file, line(L)))).
+pp_dir_refuse(L, noted(M, N)) :- nb_current('$pp_top', yes), ccl_rc_on, !, pp_current_file(F), pp_warn_note(F, L, [M], error, note(F, L, N)).   % the run goes on, the error one of its words (1.6.196)
 pp_dir_refuse(L, noted(M, _)) :- !, pp_dir_refuse(L, [M]).
-pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), ccl_rc_throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
+pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), ( ccl_rc_on -> pp_warn(F, L, Ws, error) ; atomic_list_concat(Ws, A), throw(error(refusal(A, here(F, L)), _)) ) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
 
 %% ---- #if: defined, the built-ins, expansion, then the condition's value ----
 %% A CONDITION'S VALUE (1.6.196; C17 6.10.1/4, [cpp.cond]/12; clang's PPExpressions.cpp, EvaluateValue and EvaluateDirectiveSubExpr): each
