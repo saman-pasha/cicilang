@@ -168,3 +168,4 @@ vmtype|r|vmtype3.c|
 vmtype|r|vmtype4.c|
 vmtype|r|vmtype5.c|
 vmtype|r|vmtype1.c|-g
+packsym|r|packsym1.cpp|
