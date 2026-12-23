@@ -2736,6 +2736,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   n)`, which lost the block, and the next store wrote through a null pointer: signal 11 (cocolog's owner named the
   pattern at 2.11.1). Measured with a shim that refuses the lexer's own large requests (session scratch): a string
   literal of 300,000 characters and 200,000 tokens, each a crash before and the error after. (0.190)
+- A NUMBER WHOSE EXPONENT HAS NO DIGIT ENDS BEFORE THE `e', IN BOTH LEXERS (1.6.196; C17 6.4.8 makes the whole text one
+  preprocessing number that is no constant, which the preprocessor's run refuses in clang's words before a lexer reads
+  it): `1.5e;' is `1', `.', `5', the name `e' and `;', and `.5e;' `.', `5', `e' and `;'. The native lexer read an integer of
+  no digits at the dot of `.5e;' and stood there for good (area J's finding, a build with no end); `ccl_lx_number' gives
+  no token where no digit stands before the dot, and the caller takes the dot as a punctuator. The DCG gave `0x1.8;', a
+  hex float with no exponent, as `0x1' and `.8', where the native lexer ends the text's tokens: `ccl_hex_whole//0'. The
+  reader gate's k190 holds both lexers to each other over fifteen such texts in both modes; without each of the three
+  corrections it fails or does not end. (1.6.196)
 - `ccl_tokens/3` and `ccl_lex_atom/4` (the preprocessor's door) choose the lexer by `'$ccl_lexer'`, which
   `ccl_ensure_globals` sets once from a probe of `ccl_lex_native/6`. `library(ccl_syntax)` loaded alone lexes through
   the DCG. (M1)
