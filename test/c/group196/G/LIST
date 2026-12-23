@@ -222,6 +222,8 @@ anonbr|r|anonbr8.cpp|
 anonbr|r|anonbr9.cpp|
 anonbr|w|anonbr10.cpp|
 anonbr|f|anonbr11.cpp|
+anonbr|r|anonbr12.cpp|-std=c++20
+anonbr|f|anonbr13.cpp|-std=c++20
 agglist|r|agglist1.cpp|
 agglist|r|agglist1.cpp|-std=c++20
 agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi

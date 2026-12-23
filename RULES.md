@@ -9360,7 +9360,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `'$cpp_ab'` holds each class, typedef, alias and using-declaration by its path, a block's own while the block is
   walked; a name is looked up from the walk's path outward, then through a using-directive; at a typed site by the last
   of its path, a local class by its bare name. Two classes of the name that take the list otherwise are refused,
-  `anonymous_struct_list`. One item too many is clang++'s word at the list's line. `anonbr1.cpp` to `anonbr11.cpp`.
+  `anonymous_struct_list` -- at a typed site the one whose members' names the class has is taken first, in their order
+  (`cpp_ab_pick/3`) --. A designator inside the braces, `{ 1, { .c = 7 }, 5 }`, gives its member (`cpp_ab_named_items/3`).
+  One item too many is clang++'s word at the list's line. `anonbr1.cpp` to `anonbr13.cpp`.
 - AN UNNAMED BIT-FIELD IS NO ELEMENT OF AN AGGREGATE ([dcl.init.aggr]/2; 1.6.196; `cpp_agg_parts/3`, `cpp_init_convs/3`,
   `cpp_agg_written_call/3`): `P p = { 1, &k };` over `struct P { int a; int : 8; int *b; }` held `&k` to the bit-field's
   int, `cannot initialize a member subobject of type 'int' with an rvalue of type 'int *'`, a reference member after one
@@ -27409,8 +27411,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   read's design.
 - THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT, WHAT 1.6.196 LEAVES (the Classes topic): a list that mixes a designator
   with such braces, `{ .a = 1, { 2, 3 }, 4 }`, and one that elides the braces of a class member before them, stay as they
-  were; a member's default initializer that names something, and two local classes of one name whose members take an
-  assigned list otherwise, are refused by name; and a list with no inner braces has no `-Wmissing-braces` word.
+  were; a member's default initializer that names something, and two local classes of one name and of the same members'
+  names that take an assigned list otherwise, are refused by name; and a list with no inner braces has no `-Wmissing-braces` word.
 - A CLASS OF AN UNNAMED NAMESPACE IN A NAMESPACE WHOSE OTHER CLASS HAS A NAMESAKE (found at 1.6.196): `namespace n { struct
   S { int a, b; }; namespace { struct U { int a; }; } } struct S { int c; }; using namespace n; U e;` is `variable has
   incomplete type 'U'`, and so is `q::U` over `namespace q { using n::U; }`; `q::S`, over `namespace q { using n::S; }`

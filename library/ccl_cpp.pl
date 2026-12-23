@@ -239,24 +239,27 @@ cpp_ab_params([P|Ps], [A0|As0], [A|As]) :- !, ( ( P = param(T, _) ; P = param(T,
 cpp_ab_params(_, As, As).
 cpp_ab_fields([], []).
 cpp_ab_fields([member(_, anon, W)|Ms], Fs) :- W \== none, !, cpp_ab_fields(Ms, Fs).
-cpp_ab_fields([member(T, N, _)|Ms], [f(T, D)|Fs]) :- !, ( member(default_init(N, D0), Ms) -> D = D0 ; D = init([]) ), cpp_ab_fields(Ms, Fs).
+cpp_ab_fields([member(T, N, _)|Ms], [f(T, D, N)|Fs]) :- !, ( member(default_init(N, D0), Ms) -> D = D0 ; D = init([]) ), cpp_ab_fields(Ms, Fs).
 cpp_ab_fields([nested(B)|Ms], [g(Gs)|Fs]) :- cpp_ab_def(B, anon, c(Ns, _)), !, cpp_ab_fields(Ns, Gs), cpp_ab_fields(Ms, Fs).
 cpp_ab_fields([nested(base(_, [U]))|Ms], [u|Fs]) :- ( U = union(anon, _) ; U = class(union, anon, _, _) ), !, cpp_ab_fields(Ms, Fs).
 cpp_ab_fields([_|Ms], Fs) :- cpp_ab_fields(Ms, Fs).
 cpp_ab_put(_, [], []) :- !.
 cpp_ab_put([], Is, Is) :- !.
-cpp_ab_put([f(T, _)|Fs], [item([], V0)|Is0], [item([], V)|Is]) :- ( V0 = init(_) -> true ; \+ T = arr(_, _), \+ cpp_ab_record(T), \+ catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail) ), !, cpp_ab_list(T, V0, V), cpp_ab_put(Fs, Is0, Is).
+cpp_ab_put([f(T, _, _)|Fs], [item([], V0)|Is0], [item([], V)|Is]) :- ( V0 = init(_) -> true ; \+ T = arr(_, _), \+ cpp_ab_record(T), \+ catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail) ), !, cpp_ab_list(T, V0, V), cpp_ab_put(Fs, Is0, Is).
 cpp_ab_put([u|Fs], [I|Is0], [I|Is]) :- !, cpp_ab_put(Fs, Is0, Is).
+cpp_ab_put([g(Gs)|Fs], [item([], init(Js0))|Is0], Is) :- Js0 = [_|_], \+ ( member(J, Js0), \+ J = item([field(_)], _) ), cpp_ab_named_items(Gs, Js0, Js1), !, cpp_ab_put([g(Gs)|Fs], [item([], init(Js1))|Is0], Is).   % `{ .c = 7 }' inside: each member by its name
 cpp_ab_put([g(Gs)|Fs], [item([], init(Js0))|Is0], Is) :- !, \+ ( member(J, Js0), \+ J = item([], _) ), cpp_ab_put(Gs, Js0, Js), length(Js, M), cpp_ab_flat(Gs, Ds, []), length(Ds, N),
     (   M > N -> cpp_ab_flat(Fs, DFs, []), findall(item([], init([])), member(_, DFs), Is1), Js1 = Js   % one too many in the inner list: too many in the whole, the error of the rest
     ;   Is0 == [] -> Js1 = Js
     ;   length(Pre, M), append(Pre, Zs0, Ds), ( member(Z, Zs0), ck_sub_term(X, Z), nonvar(X), X = id(_) -> cpp_ab_refuse(anonymous_struct_default) ; true ), findall(item([], Z), member(Z, Zs0), Zs), append(Js, Zs, Js1) ),   % a default initializer that names something is the class's scope's, and is refused here
     ( nonvar(Is1) -> true ; cpp_ab_put(Fs, Is0, Is1) ), append(Js1, Is1, Is).
 cpp_ab_put([g(Gs)|Fs], Is0, Is) :- append(Gs, Fs, Fs1), cpp_ab_put(Fs1, Is0, Is).
+cpp_ab_named_items(Gs, Js, Is) :- \+ ( member(item([field(N)], _), Js), \+ member(f(_, _, N), Gs) ), \+ ( member(G, Gs), \+ G = f(_, _, _) ), findall(item([], V), ( member(f(_, D, N), Gs), ( member(item([field(N)], V0), Js) -> V = V0 ; V = D ) ), Is),
+    ( member(f(_, D1, N1), Gs), \+ member(item([field(N1)], _), Js), ck_sub_term(X, D1), nonvar(X), X = id(_) -> cpp_ab_refuse(anonymous_struct_default) ; true ).
 %% a field's own value where the list gives it none: its default member initializer, or `{}'
 cpp_ab_flat([], Ds, Ds).
 cpp_ab_flat([g(Gs)|Fs], Ds, T) :- !, cpp_ab_flat(Gs, Ds, T1), cpp_ab_flat(Fs, T1, T).
-cpp_ab_flat([F|Fs], [D|Ds], T) :- ( F = f(_, D0) -> D = D0 ; D = init([]) ), cpp_ab_flat(Fs, Ds, T).
+cpp_ab_flat([F|Fs], [D|Ds], T) :- ( F = f(_, D0, _) -> D = D0 ; D = init([]) ), cpp_ab_flat(Fs, Ds, T).
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
 %% and reported once the units are desugared, or before a later error -- a probe that made the instance caught the throw, and the
