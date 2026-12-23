@@ -206,7 +206,10 @@ cpp_ab_list_(arr(_, T), Is0, Is) :- !, findall(item([], V), ( member(item([], V0
 cpp_ab_list_(ref(_, T), Is0, Is) :- !, cpp_ab_list_(T, Is0, Is).
 cpp_ab_list_(rref(_, T), Is0, Is) :- !, cpp_ab_list_(T, Is0, Is).
 cpp_ab_list_(base(_, [S]), Is0, Is) :- cpp_ab_named(S, N), cpp_ab_name(N, Ds), Ds \== [], findall(Is1, ( member(D, Ds), ( D = c(Ms, _), cpp_ab_fields(Ms, Fs), cpp_ab_put(Fs, Is0, Is2) -> Is1 = Is2 ; D = as(T), cpp_ab_list_(T, Is0, Is2) -> Is1 = Is2 ; Is1 = Is0 ) ), Rs0), sort(Rs0, Rs),
-    ( Rs = [Is] -> true ; nb_getval('$cpp_ab_line', L), throw(error(not_lowered(anonymous_struct_list), where(file, line(L)))) ).   % two classes of one name that take the list otherwise
+    ( Rs = [Is] -> true ; cpp_ab_refuse(anonymous_struct_list) ).   % two classes of one name that take the list otherwise
+%% at the statement that the desugaring stands in, or at the walk's line
+cpp_ab_refuse(W) :- nb_getval('$cpp_ab_at', typed), !, cpp_refuse_prog(W).
+cpp_ab_refuse(W) :- nb_getval('$cpp_ab_line', L), throw(error(not_lowered(W), where(file, line(L)))).
 cpp_ab_named(typedef(N), N).
 cpp_ab_named(struct(N, _), N).
 cpp_ab_named(class(_, N, _, _), N).
@@ -220,9 +223,13 @@ cpp_ab_name(N, Ds) :- atom(N), nb_getval('$cpp_ab', Tab), nb_getval('$cpp_ab_at'
     (   cpp_ab_outward(P, P2), append(P2, [N], P3), cpp_ab_key(P3, K), memberchk(K-D, Tab) -> Ds = [D]
     ;   findall(D, ( member(using-X, Tab), ( X = scoped(Q, X1) -> append(Q, [X1, N], P3) ; P3 = [X, N] ), cpp_ab_key(P3, K), memberchk(K-D, Tab) ), Ds1), Ds1 \== [] -> Ds = Ds1
     ;   catch('$cpp_inst'(N, inst(G, _)), _, fail) -> cpp_ab_name(G, Ds)
-    ;   sub_atom(N, B, _, _, '.local_') -> sub_atom(N, 0, B, _, M), nb_getval('$cpp_ab_loc', Ls), findall(D, member(M-D, Ls), Ds)
-    ;   P == typed, \+ catch(cpp_lib_class(N), _, fail), atomic_list_concat(Xs, '.', N), last(Xs, M), atom_concat('.', M, M1), nb_getval('$cpp_ab_loc', Ls), append(Tab, Ls, Tab1), findall(D, ( member(K-D, Tab1), ( K == M ; atom_concat(_, M1, K) ) ), Ds) ), !.
+    ;   sub_atom(N, B, _, _, '.local_') -> sub_atom(N, 0, B, _, M), nb_getval('$cpp_ab_loc', Ls), findall(D, member(M-D, Ls), Ds1), cpp_ab_pick(Ds1, N, Ds)
+    ;   P == typed, \+ catch(cpp_lib_class(N), _, fail), atomic_list_concat(Xs, '.', N), last(Xs, M), atom_concat('.', M, M1), nb_getval('$cpp_ab_loc', Ls), append(Tab, Ls, Tab1), findall(D, ( member(K-D, Tab1), ( K == M ; atom_concat(_, M1, K) ) ), Ds1), cpp_ab_pick(Ds1, N, Ds) ), !.
 cpp_ab_name(_, []).
+%% ... of several, those with the class's own members' names, in their order
+cpp_ab_pick(Ds0, N, Ds) :- ( Ds0 = [_, _|_], ( catch(cpp_class_l(N, cls(_, Data, _, _, _)), _, fail) -> true ; catch(ccl_tag(N, Data), _, fail) ), is_list(Data), cpp_ab_names(Data, Ns, []), findall(D, ( member(D, Ds0), D = c(Ms, _), cpp_ab_names(Ms, Ns1, []), Ns1 == Ns ), Ds1), Ds1 \== [] -> Ds = Ds1 ; Ds = Ds0 ).
+cpp_ab_names([], Ns, Ns).
+cpp_ab_names([M|Ms], Ns, T) :- ( M = member(_, N, _), atom(N), N \== anon, \+ sub_atom(N, 0, 1, _, '$') -> Ns = [N|Ns1] ; M = nested(B), cpp_ab_def(B, anon, c(Js, _)) -> cpp_ab_names(Js, Ns, Ns1) ; Ns1 = Ns ), cpp_ab_names(Ms, Ns1, T).
 cpp_ab_outward(typed, P2) :- !, P2 = [].
 cpp_ab_outward(P, P).
 cpp_ab_outward(P, P2) :- append(P1, [_], P), cpp_ab_outward(P1, P2).
@@ -243,7 +250,7 @@ cpp_ab_put([u|Fs], [I|Is0], [I|Is]) :- !, cpp_ab_put(Fs, Is0, Is).
 cpp_ab_put([g(Gs)|Fs], [item([], init(Js0))|Is0], Is) :- !, \+ ( member(J, Js0), \+ J = item([], _) ), cpp_ab_put(Gs, Js0, Js), length(Js, M), cpp_ab_flat(Gs, Ds, []), length(Ds, N),
     (   M > N -> cpp_ab_flat(Fs, DFs, []), findall(item([], init([])), member(_, DFs), Is1), Js1 = Js   % one too many in the inner list: too many in the whole, the error of the rest
     ;   Is0 == [] -> Js1 = Js
-    ;   length(Pre, M), append(Pre, Zs0, Ds), ( member(Z, Zs0), ck_sub_term(X, Z), nonvar(X), X = id(_) -> nb_getval('$cpp_ab_line', L), throw(error(not_lowered(anonymous_struct_default), where(file, line(L)))) ; true ), findall(item([], Z), member(Z, Zs0), Zs), append(Js, Zs, Js1) ),   % a default initializer that names something is the class's scope's, and is refused here
+    ;   length(Pre, M), append(Pre, Zs0, Ds), ( member(Z, Zs0), ck_sub_term(X, Z), nonvar(X), X = id(_) -> cpp_ab_refuse(anonymous_struct_default) ; true ), findall(item([], Z), member(Z, Zs0), Zs), append(Js, Zs, Js1) ),   % a default initializer that names something is the class's scope's, and is refused here
     ( nonvar(Is1) -> true ; cpp_ab_put(Fs, Is0, Is1) ), append(Js1, Is1, Is).
 cpp_ab_put([g(Gs)|Fs], Is0, Is) :- append(Gs, Fs, Fs1), cpp_ab_put(Fs1, Is0, Is).
 %% a field's own value where the list gives it none: its default member initializer, or `{}'

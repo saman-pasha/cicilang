@@ -1,6 +1,6 @@
 // ... by a typedef's, an alias's, a using-directive's and an inline namespace's name, in a constructor defined out of its class and in templates (1.6.196)
 #include <cstdio>
-namespace n { struct S { int a; struct { int b, c; }; int d; }; inline namespace v1 { struct V { int a; struct { int b, c; }; int d; }; } }
+namespace n { struct W { int a; struct { int b, c; }; int d; }; struct S { int a; struct { int b, c; }; int d; }; inline namespace v1 { struct V { int a; struct { int b, c; }; int d; }; } }
 struct S { struct { int a, b; }; int c; }; typedef S A[2]; using B = S; typedef struct { int k; struct { int l, m; }; int o; } T;
 namespace { struct U { int a; struct { int b, c; }; int d; }; } namespace q { struct Z { S s; int k; Z(); int f(); }; }
 q::Z::Z() : s{ { 7 }, 8 }, k(1) {}
@@ -14,5 +14,6 @@ int main() {
   std::printf("%d %d|%d %d|%d %d|%d %d|%d %d|%d %d|%d %d|%d %d %d\n", a.c, a.d, b[1].b, b[1].c, c.b, c.c, d.m, d.o, e.c, e.d, f.c, f.d, g.c, g.d, z.s.b, z.s.c, z.f());
   a = { 1, { 2 }, 3 }; c = { { 1 }, 2 }; d = { 1, { 2 }, 3 }; e = { 1, { 2 }, 3 }; f = { 1, { 2 }, 3 }; b[0] = { { 4 }, 5 }; std::printf("%d %d|%d %d|%d %d|%d %d|%d %d|%d %d\n", a.c, a.d, c.b, c.c, d.m, d.o, e.c, e.d, f.c, f.d, b[0].b, b[0].c);
   H<int> h; G<long> i; i = { 4, { 5 }, 6 }; std::printf("%d %ld %d\n", h.g.s(), i.s(), sum({ { 1 }, 2 })); auto l = [](int k) { ::S s = { { k }, k + 1 }; return s; }; std::printf("%d %d\n", l(4).b, l(4).c);
+  W w = { 1, { 2 }, 3 }; std::printf("%d %d\n", w.c, w.d);
   { typedef n::S S; S s = { 1, { 2 }, 3 }; std::printf("%d %d\n", s.c, s.d); } { ::S s = { { 1 }, 2 }; std::printf("%d %d\n", s.b, s.c); }
 }
