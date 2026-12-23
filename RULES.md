@@ -7420,8 +7420,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   includer's macros before it (`#ifdef AO_WANT` true in it), its `#warning`, a macro of it defined again after it -- by its
   `#include` read as a quoted one (`ccl_angle_local/3`, `ccl_angle_own/2`, in `pp_do_include/6`); where the includer's directory
   or `-iquote`'s hold a file of its name, which the quoted search would find first, by the whole path of the file that `<...>`
-  found. It was read as the library's: a silent miscompile, `0 7` where clang's build prints `3 7`, and no word. A header that
-  `-isystem` or the library's places hold stays the system's, beside `-I` too. `test/c/angleown.c` and `test/c/angleown/sysown.c`
+  found. It was read as the library's: a silent miscompile, `0 7` where clang's build prints `3 7`, and no word. A HEADER THAT A
+  DIRECTORY OF `-isystem` HOLDS IS THE FILE'S TEXT TOO (1.6.198; its warnings unsaid, `ccl_sys_header/1`): the macros of the
+  file and of the headers before it, the includer's typedefs and a later value of a macro reach it, where its table and its
+  read stood alone -- `<l3.h>` of `enum { l3 = VAL };` after `<l2.h>`, which gives l1's VAL another value, was 1 for clang's
+  2 with no word. A header of a library's path or of the root is the system's as before, read by its table
+  (`ccl_text_header/1`), and one of the root that a guard holds is no second definition where it is included twice.
+  `test/c/group196/A/st20.c`, `st21.cpp`, `lc1.c`, `lc4.c`. `test/c/angleown.c` and `test/c/angleown/sysown.c`
   over `test/c/angleown/`, the driver gate's check. (1.6.182)
 - ... THE FIRST DIRECTORY THAT HOLDS IT A USER'S (1.6.184; the mac job over 1.6.183): `<...>` is the program's own header only
   where the first directory of the search that holds the name is a user's, by its absolute path, its trailing slashes aside
@@ -25910,10 +25915,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   file's end and says three more (1.6.198).
 - WHAT THE STREAM OF 1.6.196 LEAVES (the Preprocessor's topic of the user's file, the Includes topic): SWI-Prolog's `pl-thread.c` under
   the probe's stubs is answered in 62 s on a loaded box where clang takes 0.2 s, 24 s of it the read and 15 s the scans of the
-  headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A
-  library header that uses a macro of ANOTHER library header which a third one changed -- `<l3.h>` of `enum { l3 = VAL };` that
-  includes the guarded `<l1.h>`, after `<l2.h>` that defines l1's VAL again -- is read with l1's value, 1 for clang's 2, as a
-  library header is read by itself.
+  headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
+  of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
+  itself, with the first value.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an

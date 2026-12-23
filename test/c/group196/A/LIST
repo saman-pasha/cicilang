@@ -148,3 +148,7 @@ mixedstop|w|sm2.c|
 mixedstop|w|sm3.c|
 mixedstop|w|sm4.cpp|
 packlib|r|lc3.c|-isystem sysl
+packlib|w|lc4.c|--target=x86_64-pc-linux-gnu --sysroot=sroot
+stream|r|st20.c|-isystem sysl -isystem sysm
+stream|r|st21.cpp|-isystem sysl -isystem sysm
+hdrtext|w|ms2.c|--target=arm64-apple-macos13
