@@ -56,3 +56,13 @@ objcall|r|objcall3.cpp|
 objcall|r|objcall4.cpp|
 objcall|r|objcall5.cpp|
 noreturn|r|noreturn3.cpp|-isystem sysh
+memlist|e|memlist1.cpp|
+memlist|e|memlist2.cpp|
+memlist|e|memlist3.cpp|
+convtwin|r|convtwin1.cpp|
+convtwin|r|convtwin2.cpp|
+convtwin|r|convtwin3.cpp|
+reflist|e|reflist1.cpp|
+reflist|e|reflist2.cpp|
+reflist|w|reflist_bad1.cpp|
+reflist|w|reflist_bad2.cpp|
