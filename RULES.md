@@ -2501,20 +2501,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `dr_cmp_value/2`); and an unsequenced word's notes are told by the place of its first other use, so one use inside an
   argument and one outside have their notes (`dr_unseq_notes/5`, `dr_seq_same/2`). (`group196/D` cmpmacro, seqmac.)
 - C++'S DEPRECATED NAMES (1.6.196; [dcl.attr.deprecated], GCC's `deprecated`): each use of a deprecated typedef, alias,
-  alias template, class, class template's instance (`'V<int>' is deprecated`), enumeration, enumerator, namespace, data
-  member, member function, static member, function and object is clang++'s `'old_t' is deprecated: use new` with its
-  note and the note of the macro that wrote the attribute. The file's tokens, and those of the program's own headers,
+  alias template, class, class template's instance (`'V<int>' is deprecated`), enumeration, enumerator, namespace and data
+  member is clang++'s `'old_t' is deprecated: use new` with its
+  note and the notes of the macros that wrote the attribute or the name. The file's tokens, and those of the program's own headers,
   are scanned once before they are parsed (`ccl_cdep_scan/1`, the table `'$ccl_cdeps'`: a name, its scopes, its
-  attribute's line and words), and the parse asks the table where it takes a name as a type, a value, a path's segment
+  attribute's line and words), and the parse asks the table where it takes a name as a type, a functional cast's too, a value, a path's segment
   or an object's member (`ccl_cdep_type/2`, `ccl_cdep_value/2`, `ccl_cdep_path/2`, `ccl_cdep_member/4`), and a member
   that a braced list gives a value by its place (`ccl_cdep_items/3`); a word is a note of the read by the token's place.
-  An item that is itself deprecated, a later declaration of it and a deprecated class's member defined out of it say
-  none (`ccl_cdep_filter/2`); a result's word stands after its parameters' and an object's type's after its
+  A typedef and an alias of a deprecated class or enumeration are deprecated with its note, and a using-declaration's name is the name that it
+  means, in a block to the block's end (`ccl_cds_aliased/5`). An item that is itself deprecated, a later declaration of it and a deprecated
+  class's member defined out of it say
+  none (`ccl_cdep_filter/2`), nor does a class that derives from it, whose name for it is the injected one (`ccl_cdep_within/1`); a result's word
+  stands after its parameters' and an object's type's after its
   initializer's (`ccl_cdep_order/3`); a block's own type, a local, a parameter, a template's parameter and a class's own
-  name hide the file's, and an explicit specialization's head says none; an overloaded function says its word where each
-  overload is deprecated (`ccl_cdep_alone/3`), as the read chooses none; a case label's enumerator with no words of its
-  own has `-Wdeprecated-declarations-switch-case`. An object under GNU's spelling stays the lowering's
-  (`ir_deprecated_use/3`). (`group196/D` depcpp.)
+  name hide the file's, and an explicit specialization's head says none; in a case label a name with no words of its
+  own has `-Wdeprecated-declarations-switch-case`. A FUNCTION'S WORD, a member function's among them, is the desugaring's, which knows the
+  overload that the call chose (below), and an object's the lowering's (`ir_deprecated_use/3`); the words of one line that has both are set in the
+  line's order (`dr_dt_sort/3`). (`group196/D` depcpp; `test/c/group196/B/deptype1.cpp` to `deptype9.cpp`.)
 - CLANG'S SPELLING CORRECTION OF A NAME THAT C DOES NOT DECLARE (1.6.196; Sema::CorrectTypo): `use of undeclared
   identifier 'countr'; did you mean 'counter'?` with the note `'counter' declared here`, `unknown type name 'uint_d';
   did you mean 'uint_t'?` in a declaration, and under a call's words the note `did you mean 'strlen'?` with the
@@ -4918,21 +4921,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`cpp_note_fn_attrs/3`). THE LOWERING SAYS clang++'s words: a call thrown away of the function's attribute, through a class's table
   too (`ir_virtual_fn/2`), or of its result's class or enumeration, `ignoring return value of type 'E' declared with ...` with its last
   name and an instance's arguments; a temporary thrown away by its constructor's attribute, `ignoring temporary created by a constructor
-  declared with ...`, then by its class's, `ignoring temporary of type 'E' ...` (`ir_nd_temp/2`); a use of a deprecated function, member,
-  constructor, operator, conversion function or data member by the name that its declaration gives it, `'m'`, `'t<int>'`, `'operator+'`
+  declared with ...`, then by its class's, `ignoring temporary of type 'E' ...` (`ir_nd_temp/2`); a use of a deprecated function, member
+  function, constructor, operator or conversion function by the name that its declaration gives it, `'m'`, `'t<int>'`, `'operator+'`
   (`ir_cpp_shown/2`), found by the driver among the tokens past the other functions of the name (`dep_other/1`). No word in a deprecated
-  function, nor in a member function of a deprecated class, nor at a constructor's initializer of the member (`cpp_init_uses/1`). C++'s were
+  function, nor in a member function of a deprecated class. C++'s were
   read and dropped. `test/c/group196/B/nodiscard1.cpp`, `nodiscard2.cpp`, `deprecated1.cpp` to `deprecated4.cpp`, `attrtypes1.cpp`. (1.6.196)
-- C++'S DEPRECATED TYPES, ENUMERATORS AND NAMESPACES ARE SAID BY THE FILE'S TOKENS (1.6.196; [dcl.attr.deprecated], clang's
-  `DiagnoseUseOfDecl`; the driver's `dr_dt_words/2`, `dr_dt_walk/6`, `dr_dt_allowed/8`): one walk of the tokens of the program's own headers and of the
-  file, with the frames of the braces and the head of each item, keeps each class, enumeration, enumerator, typedef, alias, namespace and class
-  template that an attribute marked, by its scope, and each later name that means it is `'A' is deprecated: words` at its line, an instance by its
-  arguments, `'W2<int, char *>'`, an enumerator of a deprecated enumeration with the note of the enumeration, an alias of a deprecated class with the
-  class's. None in a deprecated class or function, in a member that the class declares outside it, in a class that derives from it -- the name is the
-  injected one --, after `.` and `->`, at `struct A;` and at the name of `using n::A;`. A declaration's specifiers are said after its declarator's
-  names, and the deprecated names of one line in the line's order beside the lowering's (`dr_dt_sort/3`). A name that the file declares as an object, a
-  function or a parameter too is asked nowhere (`dr_dt_other/2`). They were read and dropped. `test/c/group196/B/deptype1.cpp` to `deptype6.cpp`, and
-  `test/cpp/deptypedefs.cpp`, whose typedefs' uses said none. (1.6.196)
 - EVERY ROAD OF A CALL ASKS THE FUNCTION'S ATTRIBUTES (1.6.196; `ir_call_asked/1`): a call that is a place, `mk().a`, `*pi() = 3` and `r()++`, and one that a
   reference binds said no deprecated word, nor GCC's `error`. `test/c/group196/B/deprecated5.c`. (1.6.196)
 - C'S `deprecated` ON A TAG, AN ENUMERATOR AND A MEMBER IS KEPT (1.6.125, reader 266; GCC's manual, the common type

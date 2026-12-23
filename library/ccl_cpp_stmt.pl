@@ -166,7 +166,7 @@ cpp_class_glvalue(X) :- ( cpp_lvalue(X) -> true ; cpp_xvalue_object(X) ).
 cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).   % a friend template's body in its class (0.115; cpp_friend_tmpl_words)
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_stmt_(Ctx, '$splice'(Is), '$splice'(Js)) :- !, cpp_stmts(Ctx, Is, Js).
-cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(Ctx, Is, Js)), ( '$cpp_attr'(_, member(_), deprecated(_, _)) -> cpp_init_uses(Js) ; true ).   % A CONSTRUCTOR'S PROLOGUE (0.258, cpp_ctor_body/7): its block's statements, which initialize and assign nothing the program wrote
+cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(Ctx, Is, Js)).   % A CONSTRUCTOR'S PROLOGUE (0.258, cpp_ctor_body/7): its block's statements, which initialize and assign nothing the program wrote
 cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, cpp_decl_stmt(Ctx, L, Sto, B, Vs, S).
 %% A STRUCTURED BINDING THE READER DEFERRED (bindings/4): the initializer desugared and typed, a temporary of that
 %% type (a reference to it for `auto &'), then one `auto' declaration per name from the class's data members by
@@ -381,14 +381,6 @@ cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
 cpp_stmt_(_, S, S).
-%% THE MEMBERS THAT A CONSTRUCTOR'S PROLOGUE INITIALIZES are no uses of them (1.6.196; clang says a deprecated member's word at none of the
-%% initializers, written or not): the place of each initialization, the member and its line, which the lowering's word asks once
-%% (ir_dep_member_use/2)
-cpp_init_uses(Js) :- forall(( member(J, Js), cpp_init_use_in(J, M, L) ), assertz('$cpp_init_use'(M, L))).
-cpp_init_use_in(J, M, L) :- ( J = '$splice'(Is) ; J = block(Is) ), !, member(I, Is), cpp_init_use_in(I, M, L).
-cpp_init_use_in(expr(L, E), M, L) :- ( E = assign(_, P, _) ; E = call(_, [addr(P)|_]) ), cpp_init_use_place(P, M).
-cpp_init_use_place(arrow(id(this), M), M) :- atom(M).
-cpp_init_use_place(index(P, _), M) :- cpp_init_use_place(P, M).
 %% ... BY THE FUNCTION THAT THE CALL CHOSE (1.6.193): cpp_call_ret_type/2 knows a name of one function, and `for (int x : g(1))' over `int
 %% (&g(int))[3]' beside `double (&g(char))[2]' walked the plain iterator over the reference's own bytes, a sum of garbage with no word. The
 %% range is walked unevaluated for its type; an operator's call, `o[3]' and `o()' over a class, is a call too

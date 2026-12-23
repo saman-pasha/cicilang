@@ -9614,7 +9614,7 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), \+ ( ccl_lang(cpp), atom(A), sub_atom(A, 0, 1, _, '@'), nb_current('$ccl_cdeps', Cds), memberchk(cd(fn(_), N, _, _, _, _, _), Cds) ), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, \+ ( atom(A), atom_concat('@', N, A), ir_attr_late(N, deprecated(_, _)) ), !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, \+ ( atom(A), atom_concat('@', N, A), ir_attr_late(N, deprecated(_, _)) ), !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
 ir_deprecated_use(N, _, T) :- ccl_lang(cpp), atom(N), \+ ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; catch('$cpp_fattr'(N, deprecated(L, M)), _, fail) ), \+ ir_in_deprecated_fn, ir_cpp_shown(N, Nm), !, Nm = cpp(_, Bs), ( nb_current('$ir_dep_bases', Bs0) -> true ; Bs0 = [] ), ( memberchk(Bs, Bs0) -> true ; nb_setval('$ir_dep_bases', [Bs|Bs0]) ), ir_warn(deprecated(Nm, M, L)).
 ir_deprecated_use(N, _, _) :- ccl_lang(cpp), ( nb_current('$ir_dep_bases', Bs), Bs \== [] -> true ; catch('$cpp_dep_base'(_), _, fail) -> Bs = [] ), atom(N), \+ ir_dep_named(N), ir_cpp_shown(N, cpp(_, B)), ( memberchk(B, Bs) -> true ; catch('$cpp_dep_base'(B), _, fail) ), !, ir_warn(dep_other(B)).   % another function of the name: its token is passed by the driver's count (dr_deprecated_place_/4)
 ir_deprecated_use(_, _, _).
@@ -9845,8 +9845,6 @@ ir_dep_file(L, G) :- ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setv
 %% ... a member: at its access, and at the item of a list that gives it a value
 ir_dep_members_any :- ir_dep_table(Ds), memberchk('$dm'(_)-_, Ds).
 ir_dep_member_use(ST, N) :- ccl_lang(c), atom(N), ir_dep_members_any, \+ ir_in_deprecated_fn, catch(ccl_member_type(ST, N, MT), _, fail), nonvar(MT), ccl_gattr_of(MT, deprecated(L, M)), !, ir_warn(deprecated(N, M, at(L, N, member))).
-ir_dep_member_use(ST, N) :- ccl_lang(cpp), atom(N), ir_cpp_attr(ST, member(N), deprecated(L, M), _), \+ ir_in_deprecated_fn, \+ ( nb_current('$ir_line', IL), catch(retract('$cpp_init_use'(N, IL)), _, fail) ), !,   % not a constructor's initializer of it (cpp_init_uses/1)
-     ir_warn(deprecated(cpp(N, N), M, L)).   % C++'s (1.6.196)
 ir_dep_member_use(_, _).
 ir_dep_init(T, Init, P) :- nonvar(Init), Init = init(Items), ccl_lang(c), ir_dep_members_any, \+ ir_in_deprecated_fn, !, ir_dep_init_(T, Items, P).   % P the item's path so far, innermost first, n(Name) at a declaration's list and lit(K) at a compound literal's -- the driver finds a place's own line by it (dr_dep_item_line/4)
 ir_dep_init(_, _, _).
