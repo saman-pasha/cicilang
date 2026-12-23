@@ -107,7 +107,7 @@ pp_prescan_ready([Spec|Specs], Path) :- ( catch(pp_ready_one(Spec, Path), _, tru
 pp_ready_one(import(Spec), Path) :- !, ccl_header_macros_ready(Spec, Path).
 pp_ready_one(Spec, Path) :- \+ Spec = _-_, once(ccl_resolve_include(Spec, Path, P)), ccl_own_header(P), !.   % the program's own header, whose text the run takes in its place (1.6.196, pp_stream_include/5): no table of it is asked
 pp_ready_one(Spec-Cfg, Path) :- !, pp_with_cfg(Cfg, ccl_header_macros_ready(Spec, Path)).   % under the configuration at its #include (0.239)
-pp_ready_one(Spec, Path) :- ( pp_spec_system(Spec) -> pp_sans_user(ccl_header_macros_ready(Spec, Path)) ; ccl_header_macros_ready(Spec, Path) ).   % no includer's macro (0.298)
+pp_ready_one(Spec, Path) :- ccl_header_macros_ready(Spec, Path).
 %% THE LIBRARY HEADERS THAT THE PROGRAM'S OWN HEADERS INCLUDE, at any depth (0.298): their tables made ready before the
 %% run, since an own header's directives run in it (pp_own_text/1) and its #include of one is a table there;
 %% `nest(Spec, Includer)', each own header walked once
@@ -242,55 +242,6 @@ pp_words_in_([C|Cs], W, Ws) :-
     (   ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ) -> pp_words_in_(Cs, [C|W], Ws)
     ;   W == [] -> pp_words_in_(Cs, [], Ws)
     ;   reverse(W, R), Ws = [R|Ws1], pp_words_in_(Cs, [], Ws1) ).
-%% THE INCLUDER'S MACROS THAT THE PROGRAM'S OWN HEADER NAMES JOIN THE CONFIGURATION AT ITS #include (0.298; C17 6.10.2/3:
-%% the directive is replaced by the header's text, which the macros defined before it rewrite): each macro in force at a
-%% local #include of the program's own header -- the user's file's, an earlier header's, the including header's own --
-%% whose name a line of the header holds, or a line of an own header that its lines include at any depth (pp_own_words/6),
-%% `N-user(Params, Codes)'; not one that every run has (predefined, the command line's, built in). The header is read
-%% under the configuration (ccl_inc_cfg_at/2, ccl_pp_own_parse/3), and its directives run in the file's run
-%% (pp_own_text/1); a library header that it includes is read without them (pp_sans_user/1). Read alone, `typedef
-%% struct box { char buf[CAP]; } box;' under the file's `#define CAP 16' was a struct of no bytes, and `#ifdef WIDE' in
-%% the header took its `#else' under the file's `#define WIDE 1'
-%% NO INCLUDE GUARD OF THE HEADERS THAT THE #include READS IS ONE OF THEM: a guard defined at the #include is a second
-%% inclusion's, which the reader reads as the first (two units' items), and each later header's guard, defined by an
-%% earlier header's table, gave each #include of a chain of guarded headers a configuration of its own -- the chain read
-%% again under each, a file of 40 such headers 35 s where it is 1 s
-pp_inc_user_macros(local(_), Path, Cfg0, Cfg) :- ccl_own_header(Path), pp_own_words([Path], [], [], W0, [], Gs), W0 \== [], !, sort(W0, Words), pp_open_guards(Os),
-    findall(N-user(Ps, Bs), ( member(N, Words), ( \+ memberchk(N, Gs) ; memberchk(N, Os) ), \+ memberchk(N-_, Cfg0), pp_user_macro(N, Ps, Bs) ), Us0),
-    pp_user_closure(Us0, Us0, Cfg0, Us),
-    ( Us == [] -> Cfg = Cfg0 ; append(Cfg0, Us, C1), msort(C1, Cfg) ).
-pp_inc_user_macros(_, _, Cfg, Cfg).
-%% ... BUT THE GUARD OF A HEADER THAT IS OPEN AT THE #include IS ONE (1.6.189; C17 6.10.2/3): its includer's, at any depth -- the
-%% run's files ('$pp_stack') and the reader's ('$ccl_reading') --, whose guard stands defined there, so that the header's own
-%% `#include' of its includer is no text in its read. SWI-Prolog's pl-util.h, read under the configuration at pl-incl.h's
-%% #include of it, read pl-incl.h whole again
-pp_open_guards(Os) :- ( nb_current('$pp_stack', St) -> true ; St = [] ), ccl_global('$ccl_reading', Rd, []), append(St, Rd, Ps),
-    findall(G, ( member(P, Ps), atom(P), catch(ccl_own_header(P), _, fail), pp_own_header_info(P, _, _, G), G \== none ), Os).
-%% ... AND THE INCLUDER'S MACROS THAT THEIR BODIES NAME, AT ANY DEPTH (1.6.190; C17 6.10.3.4/1, a replacement list is rescanned
-%% with the macros in force where the header's line uses it): `#define B_IN 3' and `#define B_OUT (B_IN + 1)' in the file and
-%% `static int wv = B_OUT;' in its own header were `use of undeclared identifier 'B_IN'', the header's line naming B_OUT alone;
-%% SWI-Prolog's pl-vmi.h, whose enumeration names pl-macros.h's M_TEMPLATE and T_COMMA, and not A_ECHO, _M_TEMPLATE0 and the
-%% others that M_TEMPLATE's body names, was `expected '= constant-expression' or end of enumerator definition'
-pp_user_closure([], Us, _, Us).
-pp_user_closure([M0-user(_, Bs)|Ts], Acc, Cfg0, Us) :-
-    ( is_list(Bs) -> pp_words_in(Bs, Ws0) ; Ws0 = [] ), pp_paste_family(M0, Bs, Ws1), append(Ws0, Ws1, Ws2), sort(Ws2, Ws),
-    findall(M-user(Ps, B1), ( member(Wc, Ws), atom_codes(M, Wc), \+ memberchk(M-_, Acc), \+ memberchk(M-_, Cfg0),
-                             pp_user_macro(M, Ps, B1) ), New),
-    append(Acc, New, Acc1), append(Ts, New, Ts1), pp_user_closure(Ts1, Acc1, Cfg0, Us).
-%% ... a body that pastes (`##') makes names that no body spells -- pl-macros.h's `_M_TEMPLATE ## n', and `A_PASTE(_M_IF, b)' over
-%% `a0 ## a1' --: every macro that the pasting macro's file defines joins, as the names that it may make
-pp_paste_family(M, Bs, Ws) :- is_list(Bs), append(_, [0'#, 0'#|_], Bs), catch(pp_macro_place(M, F, _), _, fail), atom(F), catch(pp_source(F, Lines), _, fail), !,
-    ccl_hdr_directives(Lines, Ds), findall(Wc, ( member(define(D), Ds), atom_codes(D, Wc) ), Ws).
-pp_paste_family(_, _, []).
-%% the words of the program's own headers, and their guards: the first, and each own header that a local #include of one
-%% names, each walked once -- `#define CAP 16' in the file reaches `char buf[CAP]' in a header that a header of its
-%% includes
-pp_own_words([], _, W, W, G, G).
-pp_own_words([P|Ps], Seen, W0, W, G0, G) :-
-    (   memberchk(P, Seen) -> pp_own_words(Ps, Seen, W0, W, G0, G)
-    ;   pp_own_header_info(P, Ws, Qs, Gd)
-    ->  append(Ws, W0, W1), ( Gd == none -> G1 = G0 ; G1 = [Gd|G0] ), append(Qs, Ps, Ps1), pp_own_words(Ps1, [P|Seen], W1, W, G1, G)
-    ;   pp_own_words(Ps, [P|Seen], W0, W, G0, G) ).
 %% a header's words, the own headers that its local #include lines name and its guard (none), made once in a process, as
 %% its lines are (pp_source/2)
 pp_own_header_info(P, Ws, Qs, Gd) :- atom_concat('$pp_ownw:', P, K),
@@ -304,27 +255,8 @@ pp_own_header_info(P, Ws, Qs, Gd) :- atom_concat('$pp_ownw:', P, K),
 %% a header's include guard: its first conditional `#ifndef G', `#define G' the directive after it, and `#endif' its
 %% last; conditionals between them are the header's own
 pp_hdr_guard(Lines, G) :- ccl_hdr_directives(Lines, [cond(ifndef, G), define(G)|Ds]), G \== none, last(Ds, cond(endif, _)), !.
-%% THE INCLUDER'S MACROS STAY OUT OF A LIBRARY HEADER'S READ (0.298): a configuration's `user' entries are the program's
-%% own headers' (pp_inc_user_macros/4); a library header that one of them includes is read, keyed, given its table and
-%% given to a process of its own under the rest, as one that the program's file includes is. Under them each set of the
-%% includer's macros read it again, cold: every system header of an own header that names one, twice
-pp_sans_user(G) :- ( nb_current('$pp_ftm', F), pp_cfg_sans_user(F, F1), F1 \== F -> pp_with_cfg(F1, G) ; once(G) ).
-pp_cfg_sans_user(F0, F) :- findall(N-D, ( member(N-D, F0), D \= user(_, _) ), F).
 pp_line_text(d(A), A) :- !.
 pp_line_text(A, A) :- atom(A).
-%% A MACRO OF THE INCLUDER'S IN FORCE: the run's own or a table's (pp_defined/1), not one that every run has. A WORD THAT
-%% IS NONE IS KEPT AS A MISS for the run with the #include count where it was asked, `'$pp_uw:<Name>' = miss(Gen,
-%% Count)', and asked again of the tables that the #includes after it added alone (pp_newer_tables_define/3): each
-%% #include asked each word of the headers that it reaches -- a header's words, and those of the headers that it
-%% includes -- through every table, and a file of 40 headers spent 0.6 s of 2.5 there
-pp_user_macro(N, Ps, Bs) :- pp_key(N, K), nb_getval('$pp_gen', G), nb_getval('$pp_ninc', I), atom_concat('$pp_uw:', N, UK),
-    (   nb_current(K, undef(G)) -> fail
-    ;   \+ nb_current(K, mac(G, _, _, _)), nb_current(UK, miss(G, I0)), \+ pp_newer_tables_define(I0, I, N) -> nb_setval(UK, miss(G, I)), fail
-    ;   \+ pp_builtin_name(N), \+ pp_predef_macro(N, _, _), \+ pp_cmdline(N, _), pp_defined(N), nb_current(K, mac(_, Ps0, codes(Bs0), _)) -> Ps = Ps0, Bs = Bs0
-    ;   nb_setval(UK, miss(G, I)), fail ).
-%% a table that the run's #includes added after the count I0, the newest first, defines the name
-pp_newer_tables_define(I0, I, N) :- K is I - I0, K > 0, nb_getval('$pp_hdrs', Hs), pp_first_tables_define(K, Hs, N).
-pp_first_tables_define(K, [hk(_, P, Kind)|Hs], N) :- K > 0, ( pp_header_macro_in(Kind, P, N, _, _) -> true ; K1 is K - 1, pp_first_tables_define(K1, Hs, N) ).
 %% the configuration at each #include of the user's file, by its line, for the reader (ccl_inc_cfg_at/2)
 pp_note_inc_cfg(L, Cfg) :- ( nb_current('$pp_inc_cfgs', Cs) -> true ; Cs = [] ), nb_setval('$pp_inc_cfgs', [L-Cfg|Cs]).
 %% a goal under a configuration of its own: '$pp_ftm' that one while it runs, put back however it ends (0.239)
@@ -509,7 +441,7 @@ pp_defined_(_, G, N) :- ( pp_outer_macro(N, _, _) -> true ; pp_key(N, K), pp_not
 %% name list takes it, as a #define would) or a predefined one (never listed:
 %% a header's table is the header's own)
 pp_outer_macro(N, Ps, Cs) :-                                                       % the predefined first: no header redefines one
-    (   ( \+ nb_getval('$pp_top', yes) ; nb_current('$pp_own_read', yes) ), nb_current('$pp_ftm', F), F \== [], memberchk(N-D, F) -> ( ( D = def(Ps, Cs) ; D = user(Ps, Cs) ) -> pp_set_macro(N, Ps, Cs) ; pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs) )   % THE PROGRAM'S FEATURE-TEST MACROS (0.214, pp_ftm_find/1) in a header's run, the file's after the command line's
+    (   ( \+ nb_getval('$pp_top', yes) ; nb_current('$pp_own_read', yes) ), nb_current('$pp_ftm', F), F \== [], memberchk(N-D, F) -> ( D = def(Ps, Cs) -> pp_set_macro(N, Ps, Cs) ; pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs) )   % THE PROGRAM'S FEATURE-TEST MACROS (0.214, pp_ftm_find/1) in a header's run, the file's after the command line's
     ;   pp_cmdline(N, D), \+ pp_ndebug_hidden(N) -> ( D = def(Ps, Cs) -> pp_set_macro(N, Ps, Cs) ; pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs), pp_note_hdr_name(N) )   % THE COMMAND LINE'S FIRST (0.112): `-DN=v' defines N before every file, `-UN' takes away a predefined one (a header may still define it)
     ;   pp_predef_macro(N, Ps, Cs) -> pp_set_macro(N, Ps, Cs)
     ;   pp_header_macro(N, Ps, Cs), pp_define(N, Ps, Cs), pp_note_hdr_name(N) ).

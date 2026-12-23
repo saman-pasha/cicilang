@@ -454,7 +454,7 @@ ccl_kb_values([_-V0|T], [V|Vs]) :- ccl_float_thaw(V0, V), ccl_kb_values(T, Vs).
 ccl_kb_link([], [], []).
 ccl_kb_link([own_end|T], [], T) :- !.
 ccl_kb_link([own(L, S, P, How)|T], [include(L, S, file(P, How, unit(Js)))|Ls], R) :- !, ccl_kb_link(T, Js, T1), ccl_kb_link(T1, Ls, R).   % the program's own header in the file's text (1.6.196)
-ccl_kb_link([include(L, S, ref(P, _))|T], [include(L, S, R)|Ls], R1) :- !, ( ccl_own_header(P) -> ccl_include_read(P, R) ; pp_sans_user(ccl_include_read(P, R)) ), ccl_kb_link(T, Ls, R1).
+ccl_kb_link([include(L, S, ref(P, _))|T], [include(L, S, R)|Ls], R1) :- !, ccl_include_read(P, R), ccl_kb_link(T, Ls, R1).
 ccl_kb_link([include(L, S, ref(P, _, Cfg))|T], [include(L, S, R)|Ls], R1) :- !, pp_with_cfg(Cfg, ccl_include_read(P, R)), ccl_note_path_cfg(R, Cfg), ccl_kb_link(T, Ls, R1).   % under its own configuration (0.239)
 ccl_kb_link(['$spliced_files'(Ps, Fs)|T], ['$spliced_files'(Ps)|Ls], R1) :- !, ccl_kb_line_files(Fs), ccl_kb_link(T, Ls, R1).   % ... whose numbers the unit's lines carry (1.6.196): a miss where the process gave them to other files
 ccl_kb_link([I|T], [I|Ls], R1) :- ccl_kb_link(T, Ls, R1).
@@ -525,7 +525,7 @@ ccl_rest_any --> [].
 ccl_include(Spec, R) :-
     ccl_global('$ccl_file', From, none),
     (   ccl_resolve_include(Spec, From, Path)
-    ->  ( sub_atom(Path, _, 3, 0, '.pl') -> ccl_load_macros(Path, Preds), R = macros(Path, Preds) ; ccl_inc_kind(Spec, Kind), nb_setval('$ccl_inc_kind', Kind), ( ccl_own_header(Path) -> ccl_include_own(Path, R) ; pp_sans_user(ccl_include_read(Path, R)) ) )
+    ->  ( sub_atom(Path, _, 3, 0, '.pl') -> ccl_load_macros(Path, Preds), R = macros(Path, Preds) ; ccl_inc_kind(Spec, Kind), nb_setval('$ccl_inc_kind', Kind), ( ccl_own_header(Path) -> ccl_include_own(Path, R) ; ccl_include_read(Path, R) ) )
     ;   R = missing ).
 %% AN OWN HEADER THAT ITS READ ALONE DID NOT READ WHOLE IS READ AGAIN IN ITS INCLUDER'S SCOPE (1.6.190; C17 6.10.2/3, the
 %% directive is replaced by the header's text): in C, the read at the #include of the includer's parse, its typedefs, tags,
@@ -932,8 +932,7 @@ ccl_raw_not_its_text(Path, unit(Is)) :- catch(pp_source(Path, Lines), _, fail), 
     (   ccl_hdr_conditional(Ds) -> true
     ;   ccl_hdr_embeds(Lines) -> true   % ... or an #embed's bytes, which a raw read passes over (1.6.193)
     ;   member(define(N), Ds), \+ ccl_hdr_guard(Ds, N), ccl_items_name(Is, N) -> true
-    ;   ccl_nested_defines(Path, Ns), member(N, Ns), ccl_items_name(Is, N) -> true   % ... or a macro of an own header that it includes (1.6.190, below)
-    ;   nb_current('$pp_ftm', F), member(N-user(_, _), F), ccl_items_name(Is, N) ), !.   % ... or a macro of the configuration at its #include: its includer's (0.298, pp_inc_user_macros/4)
+    ;   ccl_nested_defines(Path, Ns), member(N, Ns), ccl_items_name(Is, N) ), !.   % ... or a macro of an own header that it includes (1.6.190, below)
 %% ... OR A MACRO THAT AN OWN HEADER WHICH IT INCLUDES DEFINES, AT ANY DEPTH (1.6.190; C17 6.10.2/3, the included text's
 %% #define rewrites the includer's later lines): `#include "fm.h"', where fm.h is `#define WORD long', and `WORD ga(void);'
 %% was read raw, `WORD' a type name that nothing declares, and said `unknown type name 'WORD'' where clang reads the header
@@ -941,12 +940,10 @@ ccl_raw_not_its_text(Path, unit(Is)) :- catch(pp_source(Path, Lines), _, fail), 
 ccl_hdr_embeds(Lines) :- member(line(_, X), Lines), ( X = d(T) -> true ; T = X ), atom(T), sub_atom(T, B, _, _, embed), sub_atom(T, 0, B, _, Pre), atom_codes(Pre, Cs), memberchk(0'#, Cs), \+ ( member(C, Cs), \+ memberchk(C, [0'#, 32, 9]) ), !.
 ccl_nested_defines(Path, Ns) :- ccl_own_closure(Path, [_|Hs]),
     findall(N, ( member(Q, Hs), catch(pp_source(Q, Lines), _, fail), ccl_hdr_directives(Lines, Ds), member(define(N), Ds) ), Ns).
-%% a header that the raw read is not, known before it runs: a conditional past its guard, or an includer's macro of the
-%% configuration (`N-user(Ps, Cs)', pp_inc_user_macros/4) that the header's own words name
+%% a header that the raw read is not, known before it runs: a conditional past its guard, or an #include of an own header, whose
+%% text reads under the macros that this one defines before it (1.6.196)
 ccl_pre_not_its_text(Path) :- catch(pp_source(Path, Lines), _, fail),
-    (   ccl_hdr_directives(Lines, Ds), ccl_hdr_conditional(Ds) -> true
-    ;   pp_own_header_info(Path, _, [_|_], _) -> true   % ... or an #include of an own header, which that header's text reads under the macros that this one defines before it (1.6.196)
-    ;   nb_current('$pp_ftm', F), memberchk(_-user(_, _), F), pp_own_header_info(Path, Ws, _, _), member(N-user(_, _), F), memberchk(N, Ws) ), !.
+    ( ccl_hdr_directives(Lines, Ds), ccl_hdr_conditional(Ds) -> true ; pp_own_header_info(Path, _, [_|_], _) ), !.
 ccl_hdr_directives(Lines, Ds) :-
     findall(D, ( member(line(_, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W), ccl_hdr_directive(K, Rest, D) ), Ds).
 ccl_hdr_directive(define, Rest, define(N)) :- !, pp_ws(Rest, R1), pp_word(R1, Cs, _), Cs \== [], atom_codes(N, Cs).
@@ -1074,7 +1071,7 @@ ccl_pp_own_parse(Path, unit(Is), Info) :-
     ( nb_current('$pp_inc_cfgs', C0) -> true ; C0 = [] ), ( nb_current('$pp_cfg_lib', L0) -> true ; L0 = none ),
     ccl_global('$ccl_instances', I0, []), ccl_global('$ccl_inst_making', M0, []), ccl_global('$ccl_hoist', H0, []),
     ( nb_current('$pp_own_read', O0) -> true ; O0 = no ), ( nb_current('$ccl_cfgs_of', F0) -> true ; F0 = none ),
-    (   catch(( ccl_pp_outer_run(Path, ( ccl_pp_prescan(Path), nb_setval('$pp_own_read', yes), ccl_pp_top_run(Path, [], Tokens, _), nb_setval('$pp_own_read', O0), \+ memberchk(tok(other, _, _), Tokens),   % ITS RUN UNDER THE CONFIGURATION AT ITS #include (0.298): the macros that its includer defined before it (pp_inc_user_macros/4)
+    (   catch(( ccl_pp_outer_run(Path, ( ccl_pp_prescan(Path), nb_setval('$pp_own_read', yes), ccl_pp_top_run(Path, [], Tokens, _), nb_setval('$pp_own_read', O0), \+ memberchk(tok(other, _, _), Tokens),
                 ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text its run put in place (0.310)
                 nb_setval('$ccl_instances', I0), nb_setval('$ccl_inst_making', M0), nb_setval('$ccl_hoist', H0), nb_setval('$ccl_cfgs_of', Path),
                 ccl_with_file(Path, ( ccl_unit(Tokens, U0, Rest), ccl_rest_info(Rest, Info) )), ccl_with_spliced(Sp, U0, unit(Is)) )) ), E, true)   % its prescan and the read of its tokens in its run's depth (1.6.101)
@@ -1485,7 +1482,7 @@ ccl_header_macros_ready(Spec, From) :-
 %% which reads it as before. A child runs in a session of its own (proc_spawn/2), so a build killed from outside does not
 %% take it along: `ulimit -t' holds its own CPU time to 1800 s. One cold header is read in the build's own process.
 ccl_cold_headers_read(Specs, From) :-
-    (   ccl_lang(cpp), nb_current('$ccl_children', opts(Opts0)), ( nb_current('$pp_ftm', FT0), pp_cfg_sans_user(FT0, FT), FT \== [] -> Opts = [ftm(FT)|Opts0] ; Opts = Opts0 ),   % the program's feature-test macros too (0.214), no includer's macro (0.298)
+    (   ccl_lang(cpp), nb_current('$ccl_children', opts(Opts0)), ( nb_current('$pp_ftm', FT), FT \== [] -> Opts = [ftm(FT)|Opts0] ; Opts = Opts0 ),   % the program's feature-test macros too (0.214)
         ccl_cold_headers(Specs, From, [], Cold), Cold = [_, _|_], ccl_jobs(J), J >= 2
     ->  get_time(T0), catch(ccl_kids_run(Cold, From, Opts, J), _, true), get_time(T1),
         findall(F, ( member(_-Path, Cold), ccl_sum_file(Path, F), ccl_sum_forget(F), ccl_sum_valid(F) ), Fs),   % forgotten: the check parsed it before its child wrote it
