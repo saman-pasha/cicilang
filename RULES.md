@@ -4983,6 +4983,28 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   unsigned`, `short double` `'short double' is invalid`, in C and C++, by a walk of the words in their order over the
   state of one type, one width and one sign. Each was taken, one of the words deciding the type. A library's text is
   asked nothing. (`group196/D` speccombo.)
+- THE STORAGE WORDS OF A DECLARATION (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1/1, 6.7.4/2, 6.7.6.3/2, 6.8.5/3, 6.9/2,
+  [dcl.stc]/1, [dcl.inline]/5, [dcl.constexpr]/1; clang's DeclSpec::SetStorageClassSpec and Finish;
+  `ccl_sto_check/3`): `static extern int x;` is `cannot combine with previous 'static' declaration specifier`,
+  `typedef _Thread_local int t;` too; `register int r;` and `auto int f(void);` at file scope `illegal storage class
+  on file-scoped variable`, a declarator each, and `... on function`; `static int g(void);` in a block `function
+  declared in block scope cannot have 'static' storage class`; `inline int x;` and `_Noreturn int x;` `'inline' can
+  only appear on functions` (C++'s `... and non-local variables`, in a block `inline declaration of 'x' not allowed in
+  block scope`); a parameter's `static`, `extern`, `typedef` and `auto` `invalid storage class specifier in function
+  declarator`, its `inline`, `_Noreturn`, `_Thread_local` and `constexpr` words of their own; a C member's `type name
+  does not allow storage class to be specified`, a C++ one's `extern` `storage class specified for a member
+  declaration`; and C's `for (static int i ...` `declaration of non-local variable in 'for' loop`. Each was taken in
+  both languages, one of the words deciding. The words are read off the specifiers' own tokens (`ccl_sto_words_of/3`)
+  and the declarators' kinds off those after them (`ccl_sto_declarators/2`: a name before `(` is a function, in C++
+  where the list is empty or begins with a type's keyword, so that `static std::string s("x");` is an object), and the
+  declaration goes on without the word. A library's text and a macro file's C text are asked nothing. (`group196/D`
+  storage.)
+- A PARAMETER WITH NO TYPE IN C (1.6.196; C99 6.7.2/2; `ccl_param_or_int//3`): `int f(int a, b)`, `int f(const x)`,
+  `int f(int a, *p)` are `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int
+  [-Wimplicit-int]`, each parameter one error, two on a line two (each kept by its place among the tokens), and the
+  list goes on with an int; at C23 the name is `unknown type name 'b'`, the parameter has none and its uses are
+  undeclared, and qualifiers alone are `a type specifier is required for all declarations`. It was `could not read
+  this item`. (`group196/D` paramint.)
 - A TYPE NAME'S ARRAY OF A NEGATIVE SIZE IS CLANG'S `array size is negative` IN C (1.6.196; C17 6.7.6.2/1;
   `ccl_tn_negative/1` where a type name is read): `sizeof(int[-1])`, the size that a program writes to assert, was a
   value of some size. One that a macro writes lacks the macro's note. (`group196/D` negtype.)
@@ -20346,6 +20368,17 @@ in the first topic (The ccllib gate).
   defer in code only a goto skips), and a jump into the scope of a VLA `goto_into_vla(L)` (C 6.8.6.1/1, as clang
   refuses it: the array's size was never computed; `ir_skip_check/5`). A backward goto into a block runs the defers its
   shared frame gained since the label, as one in the label's own frame does. (0.138)
+- **GNU'S GLOBAL REGISTER VARIABLE IS THE REGISTER** (1.6.196; GCC's manual, Global Register Variables; clang's
+  Sema::ActOnVariableDeclarator, CodeGen's EmitGlobalNamedRegister): `register unsigned long sp __asm__("rsp");` at
+  file scope makes no object: its read is `llvm.read_register`, its write `llvm.write_register`, of its size, a
+  pointer's through an integer (`ir_greg_note/3`, the slot `greg(Reg)` of `ir_lookup/2`, `ir_load_slot/4` and
+  `ir_store_slot/4`), and a function that names one keeps the frame pointer, as its locals would move with the stack
+  pointer (`ir_greg_frame/1`). It was a global object named `rsp`, zero for ever, in 1.6.195 too, with no word: the
+  kernel's and every runtime's `sp` read 0. The registers are clang's target's, rsp and rbp, esp and ebp, and sp, xN
+  and wN on aarch64; another is `register 'r12' unsuitable for global register variables on this target`, another size
+  `size of register 'rsp' does not match variable size`, a name that is no register `unknown register name`, a record
+  `unsupported type for named register variable`, and `&sp` `address of register variable requested`. C++'s `register`
+  beside an asm label stands (`cpp_register_check/3`), where it was refused as C++17's. (`group196/D` storage.)
 - **GNU'S ATTRIBUTES OF A LABEL** (1.6.167; GCC's manual, Label Attributes; clang's `ParseLabeledStatement`;
   `ccl_label_attrs//0`, `ccl_label_attr_run//0`): `out: __attribute__((unused));` -- in C every `__attribute__` after a
   label's colon is the label's, before `;` and before a statement, two of them too; in C++ only one that a `;` follows,
@@ -26542,7 +26575,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
   1.6.196), and of a file that a character past ASCII or a stray `#` stops, `“a”`, `x = 1 # 2;`, the warnings that
-  clang says before the error are not said; the syntax stop `int f(int a, b)` is `could not read this item`.
+  clang says before the error are not said.
 - CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a
   user-defined literal of a raw string over several lines, and one that a function-like macro's argument writes, keep
   the reading of 1.6.100. (C17's `1'000` and a literal's spelling are done in 1.6.196.)
@@ -27221,18 +27254,22 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `expression is not assignable`, and two errors of one line with the same words are said once. A STOP'S SECOND WORDS
   (1.6.196's stops): a literal that nothing closes goes on with no words of its statement's end, a function whose `}`
   is missing at the file's end says no `expected '}'` there, the second of two stops of one line is not said, `int a[3
-  = {1, 2, 3};` goes on with nothing, and `define N 5` and `int f(int a, b)` have not clang's words. A SIGN BESIDE AN
-  ASSIGNMENT in a lambda stands after the later statements' words, and in a template's instance it has no note. THE
-  LINES: the words of a for's parts on several lines stand at the statement's line; two C++ objects on one line, one a
-  constant and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules):
-  in C++ a width that names a function, `int a : fn();`, an extern const or, in a local class, an enclosing function's
-  local has not clang's words, `static_assert(1.5)` says no word of its literal's conversion, a library instance whose
-  array is too large no error, a constexpr array's items' undefined steps are taken, and the notes `in call to` name
-  no constructor, member function or template's instance as clang++ spells them; a `_BitInt`'s constant overflow and
-  its conversion's change of value are folded and say no word; an array of 2^60 bytes or more that clang takes, `char
-  h[(1ul << 61) - 1];`, is an internal error, and C++ says no `array is too large`; a statement expression's last
-  value says no overflow. A `static` DECLARATION AFTER A LIBRARY HEADER'S of a name that is the header's macro too,
-  `stdin`, has no note `expanded from macro`.
+  = {1, 2, 3};` goes on with nothing, and `define N 5` has not clang's words. THE STORAGE WORDS (`ccl_sto_check/3`):
+  C++'s `auto int x;`, C++03's storage class, says no `-Wauto-storage-class` and nothing of its place, and C23's
+  `auto` beside a type is not asked as a parameter's; C++'s `int f(int a, *p)` is `could not read this item`; `static
+  struct S { int a; };`'s `'static' ignored on this declaration` and `static static`'s duplicate are not said; and
+  `register int r __asm__("nosuch")` of a block has LLVM's words. A SIGN BESIDE AN ASSIGNMENT in a lambda stands after
+  the later statements' words, and in a template's instance it has no note. THE LINES: the words of a for's parts on
+  several lines stand at the statement's line; two C++ objects on one line, one a constant and one that the run time
+  makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): in C++ a width that names a
+  function, `int a : fn();`, an extern const or, in a local class, an enclosing function's local has not clang's
+  words, `static_assert(1.5)` says no word of its literal's conversion, a library instance whose array is too large no
+  error, a constexpr array's items' undefined steps are taken, and the notes `in call to` name no constructor, member
+  function or template's instance as clang++ spells them; a `_BitInt`'s constant overflow and its conversion's change
+  of value are folded and say no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is
+  an internal error, and C++ says no `array is too large`; a statement expression's last value says no overflow. A
+  `static` DECLARATION AFTER A LIBRARY HEADER'S of a name that is the header's macro too, `stdin`, has no note
+  `expanded from macro`.
 - WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's
   operands, of the type specifiers and of a member's words): in C++ a definition out of its class whose type a
   template's parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's

@@ -2873,6 +2873,7 @@ dr_value_text(pointer_operand(subscript, _), ['subscripted value is not an array
 dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A, ''' is not a pointer; did you mean to use ''.''?']).   % `->' over a struct (1.6.22, ir_arrow_operand/1)
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
 dr_value_text(index_operand, ['array subscript is not an integer']).
+dr_value_text(register_address, ['address of register variable requested']).   % GNU's global register variable's (1.6.196)
 dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
 dr_value_text(address_of_vector_element, ['address of vector element requested']).   % ... and of an ext vector's element (1.6.165, ccl_ext_swizzle/4)
 dr_value_text(vector_swizzle_place(N), ['not lowered yet: the swizzle ''', N, ''' of several elements as a place']).   % `v.xy += ...', `&v.xy' (1.6.165)

@@ -430,3 +430,6 @@ storage|w|storage5.cpp|
 storage|r|storage6.c|
 storage|r|storage7.cpp|-lc++abi
 storage|r|storage8.c|
+storage|w|storage9.c|
+storage|r|storage10.cpp|
+storage|r|storage11.c|
