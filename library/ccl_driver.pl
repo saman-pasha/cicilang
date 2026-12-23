@@ -2241,11 +2241,15 @@ dr_stray_stop(File, Ts, N, L, Ws) :- memberchk(tok(other, _, _), Ts), append(Pre
     dr_lex_types(Bfs, Tys0), dr_lex_header_types(File, All, Bfs, Tys0, Tys1), dr_syn_item_types(Tys2), append(Tys2, Tys1, Tys),
     dr_lex_walk(P2, Tys, [], [], K, S), reverse(S, St0), dr_lex_strip(St0, St), \+ ( ccl_lang(cpp), dr_lex_cpp_only(St) ), length([L|R], Kl),
     (   St = [tok(id, X, _)], K = [brace(block, _)|_], dr_lex_unknown_head(St, Bfs, Tys), \+ ccl_lang(cpp) -> atomic_list_concat(['use of undeclared identifier \'', X, '\''], W), Ws = [W], Kl1 is Kl + 1, nb_setval('$dr_syn_left', Kl1), nb_setval('$dr_stray', name)
+    ;   dr_stray_choice(St, LQ), dr_lex_ends_value(St, Tys) -> Ws = ['expected '':'''], nb_setval('$dr_syn_open_q', LQ), nb_setval('$dr_syn_left', Kl), nb_setval('$dr_stray', Kl)
     ;   dr_lex_words(K, St, Bfs, Tys, Ws0), !, dr_lex_lang_words(Ws0, St, K, Ws1), nb_setval('$dr_syn_left', Kl), ( Ws1 = [undeclared(G)] -> atomic_list_concat(['use of undeclared identifier \'', G, '\''], W), Ws = [W], nb_setval('$dr_stray', name) ; Ws = Ws1, nb_setval('$dr_stray', Kl) ) ),
     ( nonvar(G) -> Ms = ['expected expression'] ; dr_stray_more(Ws, K, St, Ms) -> true ; Ms = [] ), nb_setval('$dr_stray_ms', Ms), nb_setval('$dr_syn_rest', [tok(other, C, L)|R]).
+%% ... a conditional's `?' whose `:' has not come
+dr_stray_choice(St, L) :- append(_, [tok(p, '?', L)|R], St), \+ ( member(tok(p, P, _), R), memberchk(P, ['?', ':', '(', ')', '[', ']', '{', '}', ',']) ), !.
 %% ... and what clang's parser says after some words, the token still there: a parameter list's `)', a member's name and its `;', the end of a
 %% declaration of several declarators, a declarator's parenthesis
 dr_stray_more(['expected parameter declarator'], _, _, ['expected '')''']).
+dr_stray_more(['expected '':'''], _, _, ['expected expression']).
 dr_stray_more(['expected member name or '';'' after declaration specifiers'], _, _, ['expected '';'' at end of declaration list']) :- \+ ccl_lang(cpp).
 dr_stray_more(['type name requires a specifier or qualifier'], _, _, ['expected member name or '';'' after declaration specifiers', 'expected '';'' at end of declaration list']).
 dr_stray_more([W], K, St, [M]) :- memberchk(W, ['expected identifier or ''(''', 'expected unqualified-id']), ( K = [paren(_)|_] -> M = 'expected '')''' ; last(St, tok(p, ',', _)), ( K == [] -> M = 'expected '';'' after top level declarator' ; K = [brace(block, _)|_], M = 'expected '';'' at end of declaration' ) ).
