@@ -22552,6 +22552,13 @@ in the first topic (The ccllib gate).
   clang++'s `use of undeclared identifier 'N'` (`ir_undeclared/1`), where it was `not lowered yet: undeclared(N)`. GCC's
   quad builtins, `__builtin_infq()`, `__builtin_fabsq(x)` and kin, are such names to clang 23, and so are they here. The
   driver gate's check of 1.6.96. (1.6.96)
+- THE GREATER AND THE LESSER ONE AND THE FLAG OF A BYTE, ATOMICALLY (1.6.199; GCC's manual, `__atomic` Builtins, and clang's
+  C11 names): `__atomic_fetch_max`, `__atomic_max_fetch`, min's, `__c11_atomic_fetch_max`, `_min` and `_nand` are LLVM's
+  atomicrmw max and min of a signed type, umax and umin of another (`ir_rmw_of/4`), the value after chosen by a compare;
+  `__atomic_test_and_set` and `__atomic_clear` an exchange of a byte with 1 and an atomic store of 0. Each was `call to
+  undeclared function`. The value of each atomic built-in has the object's type for `auto` and `sizeof`
+  (`ccl_atomic_result/1`): `auto r = __atomic_fetch_or(&g, 1, 5);` was `not lowered yet: auto(r)`. `test/c/group196/A/at1.c`,
+  `at2.cpp`. (1.6.199)
 - GCC'S `__atomic_compare_exchange_n(p, expected, desired, weak, success, failure)` (1.6.164; `ir_call/4`'s clause, the generic
   one's `ir_atomic_cas_mem/8` over the desired value in a slot of its own): a bool, the value found written to `*expected`,
   the desired value converted to the element's type, the weak flag a constant's; it was `call to undeclared function
