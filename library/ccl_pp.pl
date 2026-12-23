@@ -961,7 +961,7 @@ pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
     (   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_pack_str(Xs, As) -> nb_setval('$pp_packs', yes), ( nb_getval('$pp_top', yes) -> pp_pack_note(As, L) ; true ), Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out1] ; M \== marks, \+ nb_current('$pp_spelled_out', yes), pp_pragma_decl_str(Xs, DP) -> pp_dst_note(DP), Out0 = [tok(pragma, DP, L)|Out1] ; Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
-    ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_refuse(L, W)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
+    ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), pp_num_fault(Cs, W) -> pp_num_refuse(L, W), Out0 = [tok(id, '$rc_num', L)|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ) -> pp_poison_use(L)   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   M == marks -> Out0 = [X|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)
@@ -987,6 +987,8 @@ pp_poison_use(L) :- pp_current_file(F), throw(error(refusal('attempt to use a po
 %% constant' where the suffix is none of u, l, ll, f, f16, q, z, wb, i, j in their orders. In C++ a ud-suffix -- `_' and a
 %% name, the library's s, h, min, ms, us, ns, i, il, if, and C++20's d and y -- is the literal operator's; GCC's decimal
 %% floats' df, dd and dl are taken; a digit separator is skipped
+%% ... in a unit whose errors go on the number is a name whose uses say nothing (1.6.196, ccl_rc_on/0)
+pp_num_refuse(L, W) :- ccl_rc_on, !, pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), ccl_soft(error(refusal(A, here(F, L)), _)), ccl_rc_names([tok(id, '$rc_num', L)]).
 pp_num_refuse(L, W) :- pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), throw(error(refusal(A, here(F, L)), _)).
 pp_num_words(W, Xs) :- findall(X, ( member(X0, W), ( is_list(X0) -> atom_codes(X, X0) ; X = X0 ) ), Xs).
 pp_num_fault([0'0, X|R], W) :- ( X == 0'x ; X == 0'X ), R = [C|_], ( pp_hex_digit(C) ; C == 0'. ), !, pp_num_hex(R, W).

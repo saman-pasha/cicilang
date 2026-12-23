@@ -123,7 +123,7 @@ ccl_reader_version(323).   % 323 (1.6.196): a stage of the Not done work (HISTOR
 %% the lexer runs native when library(cicilang)'s module is loaded
 %% (ccl_lex_native/6 in module/cicilang.cicili, the DCG token for token, C
 %% speed); '$ccl_lexer' says which, decided once by ccl_ensure_globals
-ccl_tokens(Codes, Tokens, Rest) :-
+ccl_tokens(Codes0, Tokens, Rest) :- dr_number_codes(Codes0, Codes),   % the numbers that the read refused are names (1.6.196): the native lexer does not end on `1.5e;'
     (   ccl_native_lexer -> atom_codes(A, Codes), ccl_lex_atom_(A, 1, Tokens, Rest)
     ;   phrase(ccl_lex(1, Tokens), Codes, Rest) ).
 %% the same over an atom, from a line: the preprocessor's door

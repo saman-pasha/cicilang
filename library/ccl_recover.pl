@@ -115,7 +115,7 @@ ir_rc_forget(Name, FL) :- ir_rc_get('$ir_seen_fns', Ss), ( select(s(Name, _, FL,
     ( nb_current('$ir_rc_lib', Ls) -> nb_setval('$ir_implicit_lib', Ls) ; true ), nb_getval('$ccl_scope', S0), ( S0 == [] -> true ; ir_rc_scope_to(0) ).
 ir_rc_key_of(Name, K-_) :- arg(1, K, N), N == Name.
 %% the undeclared names of a file's initializer, each an error, in the order of its text
-ir_rc_ginit(E, Init) :- ir_rc_undeclared(Init, Ns), ( E = error(not_lowered(undeclared_use(N0)), W), Ns = [N0|_] -> forall(member(N, Ns), ir_rc_note(error(not_lowered(undeclared_use(N)), W))) ; ir_rc_note(E) ).
+ir_rc_ginit(E, Init) :- ir_rc_undeclared(Init, Ns), ( E = error(not_lowered(undeclared_use(N0)), W), Ns = [N0|_] -> forall(( member(N, Ns), \+ ir_rc_poisoned(N) ), ir_rc_note(error(not_lowered(undeclared_use(N)), W))) ; ir_rc_note(E) ).
 ir_rc_undeclared(X, Ns) :- findall(N, ( ck_sub_term(Y, X), nonvar(Y), Y = id(N), atom(N), catch(ir_ginit_undeclared(Y, _), _, fail) ), Ns).
 ir_rc_gpoison(N) :- nb_getval('$ir_gpoison', Ns), ( memberchk(N, Ns) -> true ; nb_setval('$ir_gpoison', [N|Ns]) ).
 
@@ -722,3 +722,26 @@ dr_as_close(P, Q, T0, T) :- ( P > Q -> atomic_list_concat(['(', T0, ')'], T) ; T
 dr_as_prec(Op, P) :- memberchk(Op-P, ['||'-3, '&&'-4, '|'-5, '^'-6, '&'-7, '=='-8, '!='-8, '<'-9, '>'-9, '<='-9, '>='-9, '<<'-10, '>>'-10, (+)-11, (-)-11, (*)-12, (/)-12, '%'-12]).
 %% ... a type is written by what its typedefs name, as clang's canonical printing has it
 dr_as_type(Ty, B) :- ccl_resolve_type(Ty, R), ck_c_type_text(R, B0), ( ccl_lang(cpp), member(K, ['struct ', 'class ', 'union ', 'enum ']), atomic_list_concat(Xs, K, B0), Xs = [_, _|_] -> atomic_list_concat(Xs, '', B) ; B = B0 ).
+%% THE FILE'S CODES WITH EACH NUMBER THAT IS NO CONSTANT A NAME of its length (1.6.196), where the read noted one: the words of
+%% the file's tokens and the notes' places are the driver's lexer's, which reads no such number
+dr_number_codes(Cs, Cs1) :- ( nb_current('$ccl_rc_names', Ns), is_list(Ns), memberchk('$rc_num', Ns) -> dr_nc(Cs, Cs1) ; Cs1 = Cs ).
+dr_nc([], []).
+dr_nc([0'/, 0'/|Cs], [0'/, 0'/|Os]) :- !, dr_nc_to(Cs, [10], Os).
+dr_nc([0'/, 0'*|Cs], [0'/, 0'*|Os]) :- !, dr_nc_to(Cs, [0'*, 0'/], Os).
+dr_nc([Q|Cs], [Q|Os]) :- ( Q =:= 0'" ; Q =:= 0'' ), !, dr_nc_lit(Cs, Q, Os).
+dr_nc([C|Cs], Os) :- ( C >= 0'0, C =< 0'9 ; C =:= 0'., Cs = [D|_], D >= 0'0, D =< 0'9 ), !, dr_nc_num([C|Cs], Ns, R),
+    ( \+ pp_plain_int(Ns), pp_num_fault(Ns, _) -> findall(0'_, member(_, Ns), Us) ; Us = Ns ), append(Us, Os1, Os), dr_nc(R, Os1).
+dr_nc([C|Cs], [C|Os]) :- dr_nc_word(C), !, dr_nc_id(Cs, Os).
+dr_nc([C|Cs], [C|Os]) :- dr_nc(Cs, Os).
+dr_nc_word(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C =:= 0'_ ), !.
+dr_nc_id([C|Cs], [C|Os]) :- ( dr_nc_word(C) ; C >= 0'0, C =< 0'9 ), !, dr_nc_id(Cs, Os).
+dr_nc_id(Cs, Os) :- dr_nc(Cs, Os).
+dr_nc_num([E, S|Cs], [E, S|Ns], R) :- memberchk(E, [0'e, 0'E, 0'p, 0'P]), ( S =:= 0'+ ; S =:= 0'- ), !, dr_nc_num(Cs, Ns, R).
+dr_nc_num([C|Cs], [C|Ns], R) :- ( dr_nc_word(C) ; C >= 0'0, C =< 0'9 ; C =:= 0'. ), !, dr_nc_num(Cs, Ns, R).
+dr_nc_num(R, [], R).
+dr_nc_to(Cs, End, Os) :- append(End, R, Cs), !, append(End, Os1, Os), dr_nc(R, Os1).
+dr_nc_to([C|Cs], End, [C|Os]) :- dr_nc_to(Cs, End, Os).
+dr_nc_to([], _, []).
+dr_nc_lit([0'\\, C|Cs], Q, [0'\\, C|Os]) :- !, dr_nc_lit(Cs, Q, Os).
+dr_nc_lit([C|Cs], Q, [C|Os]) :- ( ( C =:= Q ; C =:= 10 ) -> dr_nc(Cs, Os) ; dr_nc_lit(Cs, Q, Os) ).
+dr_nc_lit([], _, []).
