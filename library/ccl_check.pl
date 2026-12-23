@@ -298,10 +298,11 @@ ck_function(L, Ret, Name, Params0, Body0) :-
 %% walk): `non-void function does not return a value [-Wreturn-type]' where no path returns, `... in all control paths' where
 %% one does -- `main' none, its end returning 0 -- said at the body's closing brace, which the driver finds from the function's
 %% line in its file (dr_close_line/3); it built with no word
-ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
+ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ ck_naked_fn(Name, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
     ( nb_current('$ck_live_return', yes) -> K = some ; K = none ),
     ( nb_current('$ck_return_warns', Ws) -> true ; Ws = [] ), nb_setval('$ck_return_warns', [Name-w(return_type(K, Name, L), none, L)|Ws]).   % said at the function's end of the lowering's words (ir_warn_order/2)
 ck_return_type_warn(_, _, _).
+ck_naked_fn(N, Ret) :- ( ccl_gattr_of(Ret, naked(_)) -> true ; catch(ccl_tab_all('$ccl_gscope', N, Ts), _, fail), member(T, Ts), nonvar(T), ccl_gattr_of(T, naked(_)) ), !.   % GCC's naked: its asm returns (1.6.196)
 %% ... AND WHERE THE SAFE PART'S PATH ENDS AT A CALL OF A FUNCTION WHOSE BODY RETURNS NEVER (1.6.105, '$ck_noreturn_fns'): clang knows
 %% no such function but a declared one, walks on to the body's end and warns. The end is clang's where the body ends by such a
 %% call by the safe part's rules and not by clang's (ck_cl_ends/1: a return, a call that does not return -- a declared one alone
@@ -1015,7 +1016,7 @@ ck_static_value(u16str(_)) :- !.
 ck_static_value(u32str(_)) :- !.
 ck_static_value(u8str(_)) :- !.   % C23's and C++20's u8 literal (0.196)
 ck_static_value(label_addr(_, _)) :- !.   % GNU's address of a label: code, which lives as long as the program (1.6.79)
-ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.   % a code or a frame address, which nothing frees (1.6.81)
+ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr', '__builtin_thread_pointer']), !.   % a code or a frame address, which nothing frees (1.6.81)
 ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain slot of the program's global object (1.6.31, ck_global_slot/1)
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
@@ -3643,6 +3644,7 @@ ck_expr(delete_array(E), St0, St) :- !, ck_expr(call(id(free), [E]), St0, St).
 ck_expr(delete_poly(E, D, _), St0, St) :- !, ck_quiet(ck_expr(D, St0, St1)), ck_expr(call(id(free), [E]), St1, St), ck_dtor_throw_point(D, St).   % the destructor, then the free of the complete object (0.108)
 ck_expr(alloc(_, _, Call), St0, St) :- !, ( Call = call(AF, As) -> ck_exprs(As, St0, St), ck_throw_point(AF, St) ; St = St0 ).   % a new-expression's block (0.202): the allocation function's arguments read, the block fresh
 ck_expr(dealloc(D, _, X), St0, St) :- !, ( D == none -> St1 = St0 ; ck_quiet(ck_expr(D, St0, St1)) ), ck_expr(call(id(free), [X]), St1, St), ck_dtor_throw_point(D, St).   % a delete-expression (0.202): the destructor, then the block given back -- a free of the pointer to the check
+ck_expr(call(id(F), Args), St0, St) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, Args, ok(N)), N \== F, !, ck_expr(call(id(N), Args), St0, St).   % clang's overloadable (1.6.196)
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
 ck_expr(call(id(F), [addr(_)]), St, St) :- ck_lib_dtor(F), !.   % a library object's destructor reads nothing it holds (0.216)
@@ -4062,10 +4064,11 @@ ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
 ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ( ck_c_nx(V) -> NX = ' noexcept' ; NX = '' ),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
-ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1) ; B1 = B0 ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
+ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
 %% ... a pointer's qualifiers after its glyph, in clang's order, `int *const volatile restrict' (1.6.24: `volatile' and
 %% `restrict' were left out, `'int' vs 'int'' for clang's `'int' vs 'volatile int''), and a base's, `const volatile int'
-ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws0), ( ck_c_as_text(Q, AT) -> append(Ws0, [AT], Ws) ; Ws = Ws0 ), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+ck_c_as_text(Q, T) :- is_list(Q), member(gattr(as(N)), Q), !, atomic_list_concat(['__attribute__((address_space(', N, ')))'], T).   % clang's address_space (1.6.196, ccl_as_take/2)
 ck_c_bound_text(int(K), K) :- !.
 ck_c_bound_text(_, '').
 %% ... a pointer's declarator and its glyph: `*', and `^' of Apple's block pointer, `void (^)(void)' as clang spells it (1.6.14),
