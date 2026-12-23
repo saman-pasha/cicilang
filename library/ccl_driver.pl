@@ -905,7 +905,11 @@ dr_typo_tword(K) :- member(K, [char, const, double, enum, float, int, long, shor
 dr_typo_tword(K) :- ( ccl_c23_ -> K = bool ; K = '_Bool' ).
 dr_typo_tword(typeof) :- dr_gnu_mode.
 %% ... at a stop of the read: the first statement of the stopped item, up to the stop's line, whose first word is a name that nothing declares and no call or label
-dr_typo_item(F, L, W, L1) :- dr_tok_file(F, Ts), append(Pre, [tok(id, W, L1), tok(NK, NV, _)|_], Ts), integer(L1), L1 >= L, !, ( Pre == [] -> true ; last(Pre, tok(p, P, _)), memberchk(P, [';', '}']), dr_typo_split(Pre, 0, [], [], [], _) ), ( memberchk(NK, [id, kw]) -> true ; NK-NV == p-'*' ), dr_tok_undeclared(W).   % the stopped item's own first word
+dr_typo_item(F, L, W, L1) :- dr_tok_file(F, Ts), dr_typo_starts(Ts, 0, yes, L, Ss), member([tok(id, W, L1), tok(NK, NV, _)|_], Ss), ( memberchk(NK, [id, kw]) -> true ; NK-NV == p-'*' ), dr_tok_undeclared(W), !.   % the stopped item's own first word, among the items that begin at its line
+dr_typo_starts([], _, _, _, []).
+dr_typo_starts(Ts, D, St, L, Ss) :- Ts = [T|R], T = tok(_, _, LT), ( integer(LT), LT > L -> Ss = []
+    ;   ( St == yes, LT == L -> Ss = [Ts|Ss1] ; Ss = Ss1 ), ( T = tok(p, V, _), memberchk(V, ['{', '(']) -> D1 is D + 1 ; T = tok(p, V, _), memberchk(V, ['}', ')']) -> D1 is D - 1 ; V = none, D1 = D ),
+        ( D1 =:= 0, ( T = tok(p, ';', _) ; V == '}' ) -> St1 = yes ; St1 = no ), dr_typo_starts(R, D1, St1, L, Ss1) ).
 dr_typo_stop(F, L, N, W, L1) :- dr_tok_file(F, Ts), append(Pre, [tok(PK, PV, LP), tok(id, W, L1), tok(NK, NV, _)|_], Ts), integer(L1), L1 >= L, ( L1 =< N -> true ; !, fail ), dr_typo_stmt(PK-PV), \+ memberchk(NK-NV, [p-'(', p-':']), dr_tok_undeclared(W), \+ memberchk(tok(id, W, _), Pre), integer(LP), LP >= L, !.
 dr_typo_nearest(N, Cs, C, K) :- atom_codes(N, Nc), length(Nc, TL), Max is (TL + 2) // 3, findall(E-(X-Kx), ( member(X-Kx, Cs), X \== N, atom_length(X, XL), Mn is abs(XL - TL), \+ ( Mn > 0, TL // Mn < 3 ), Mn =< Max, atom_codes(X, Xc), dr_edit_distance(Nc, Xc, E), E =< Max ), Es0),
     keysort(Es0, [E1-(C-K)|Es]), E1 > 0, TL // E1 >= 3, \+ ( member(E1-(C2-_), Es), C2 \== C ).

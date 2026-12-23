@@ -1344,6 +1344,71 @@ ccl_cdep_own([tok(id, C, _), tok(p, '::', _), tok(id, N, _)|_]) :- nb_getval('$c
 ccl_cdep_own([tok(id, N, _), tok(p, '(', _)|R]) :- nb_getval('$ccl_cdeps', Ds), ccl_cds_close(R, 1, In, _), ccl_cds_ptypes(In, Ps), memberchk(cd(fn(Ps), N, _, _, _, _, _), Ds), !.   % a later declaration of a deprecated function
 ccl_cdep_own([tok(p, '(', _)|S]) :- !, ccl_cds_close(S, 1, _, R), ccl_cdep_own(R).
 ccl_cdep_own([_|S]) :- ccl_cdep_own(S).
+%% C++'S DEFINITION OUT OF ITS CLASS OR NAMESPACE THAT NOTHING THERE DECLARES (1.6.196; [class.mfct]/1, [class.static.data]/3, [namespace.memdef]/2): `int D::count = 0;' of no such member is clang++'s `no member named 'count' in
+%% 'D'', a function of no such name, of another count of parameters or of another `const' `out-of-line definition of 'f' does not match any declaration in 'D'' with `D defined here', a data member that
+%% is not static `non-static data member defined out-of-line', a destructor that the class does not declare `definition of implicitly declared destructor', and a second definition `redefinition of 'f''. Each was taken. The
+%% program's own items are walked in their order, its headers' in their places (ccl_ool_walk/4): cls(Path, Members, File, Line), ns(Path, Name), def(Path, Name, Key, File, Line). A class that the walk has not met -- a template, a
+%% typedef, a library's -- is asked nothing, and a function's parameters are compared by their count alone
+ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []) -> ccl_ool_walk(Is, [], File, [], _) ; true ).
+ccl_ool_walk([], _, _, Db, Db).
+ccl_ool_walk([I|Is], P, F, Db0, Db) :- ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_walk(Is, P, F, Db1, Db).
+ccl_ool_item(include(_, _, file(F1, raw, unit(Js))), P, _, Db0, Db) :- !, ccl_ool_walk(Js, P, F1, Db0, Db).
+ccl_ool_item(namespace(_, N, Js), P, F, Db0, Db) :- !, atom(N), ( N == anon -> P1 = P ; append(P, [N], P1) ), ccl_ool_walk(Js, P1, F, [space(P1)|Db0], Db).
+ccl_ool_item(using(_, _), P, _, Db, [opaque(P)|Db]) :- !.
+ccl_ool_item(declare(L, base(_, Ss)), P, F, Db0, Db) :- !, ccl_ool_classes(Ss, P, F, L, Db0, Db).
+ccl_ool_item(typedef(_, Vs), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
+ccl_ool_item(declaration(L, _, base(_, Ss), Vs), P, F, Db0, Db) :- !, ccl_ool_classes(Ss, P, F, L, Db0, Db1), ccl_ool_vars(Vs, P, F, L, Db1, Db).
+ccl_ool_item(function(L, S, _, scoped(Q, N), Ps, V, B), P, F, Db0, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, S-Ps, F, L, Db0, Db).
+ccl_ool_item(function(_, _, _, N, _, _, _), P, _, Db, [name(P, N)|Db]) :- !.
+ccl_ool_item(template(_, _, function(L, S, _, scoped(Q, N), Ps, V, B)), P, F, Db, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, Ps, V, F, template, Db).
+ccl_ool_item(template(_, _, function(_, _, _, N, _, _, _)), P, _, Db, [name(P, N)|Db]) :- !.
+ccl_ool_item(template(_, _, declaration(_, _, _, Vs)), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
+ccl_ool_item(ctor_def(L, K, _, Ps, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(Q, Ms, CF, CL)), findall(N, ( member(M, Ms), ccl_ool_ctor(M, N) ), Ns), \+ memberchk(any, Ns), length(Ps, N0), \+ memberchk(N0, Ns), !, ccl_ool_refuse(F, L, Q, K, CF, CL, []).
+ccl_ool_item(dtor_def(L, K, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), \+ ( member(M, Ms), ccl_ool_dtor(M) ), !, ccl_refuse_at(F, L, ['definition of implicitly declared destructor']).
+ccl_ool_ctor(ctor(_, _, Ps, _, _), N) :- !, ( member(P, Ps), ccl_ool_pack(P) -> N = any ; length(Ps, N) ).
+ccl_ool_ctor(M, any) :- compound(M), ( M = template(_, _, _) ; M = using(_, _) ; ccl_ool_vary(M) ), !.
+ccl_ool_vary(M) :- ck_sub_term(X, M), compound(X), functor(X, ctor, A), A \== 5, !.
+ccl_ool_dtor(M) :- ck_sub_term(X, M), compound(X), functor(X, dtor, _), !.
+ccl_ool_pack(P) :- ck_sub_term(X, P), compound(X), X = pack(_), !.
+%% ... the classes that a declaration's specifiers define, and their nested ones
+ccl_ool_classes([], _, _, _, Db, Db).
+ccl_ool_classes([S|Ss], P, F, L, Db0, Db) :- ( S = class(_, N, Bs, Ms), atom(N), N \== anon, is_list(Ms) -> append(P, [N], Q), ( Bs == [] -> true ; true ), findall(X, ( member(nested(base(_, Ns)), Ms), member(X, Ns) ), Xs), ccl_ool_classes(Xs, Q, F, L, [cls(Q, Ms, F, L)|Db0], Db1)
+    ; S = struct(N, Ms), atom(N), N \== anon, is_list(Ms) -> append(P, [N], Q), Db1 = [cls(Q, Ms, F, L)|Db0] ; Db1 = Db0 ), ccl_ool_classes(Ss, P, F, L, Db1, Db).
+ccl_ool_names([], _, Db, Db).
+ccl_ool_names([var(N, _, _)|Vs], P, Db0, Db) :- !, ( atom(N) -> Db1 = [name(P, N)|Db0] ; Db1 = Db0 ), ccl_ool_names(Vs, P, Db1, Db).
+ccl_ool_names([_|Vs], P, Db0, Db) :- ccl_ool_names(Vs, P, Db0, Db).
+%% ... a declaration's objects: a name of the namespace, or a member's definition
+ccl_ool_vars([], _, _, _, Db, Db).
+ccl_ool_vars([var(scoped(Q, N), T, I)|Vs], P, F, L, Db0, Db) :- atom(N), !, ( ccl_ool_var(P, Q, N, L, F, Db0) -> true ; true ), ( T = fn(_, _, _) -> Db1 = Db0 ; I = I, ccl_ool_twice(P, Q, N, object, F, L, Db0, Db1) ), ccl_ool_vars(Vs, P, F, L, Db1, Db).
+ccl_ool_vars([V|Vs], P, F, L, Db0, Db) :- ccl_ool_names([V], P, Db0, Db1), ccl_ool_vars(Vs, P, F, L, Db1, Db).
+ccl_ool_var(P, Q, N, L, F, Db) :- ccl_ool_class(P, Q, Db, cls(K, Ms, _, _)), !, \+ member(using(_, _), Ms),
+    (   member(member(T, N, _), Ms) -> \+ ccl_ool_static(T), ccl_refuse_at(F, L, ['non-static data member defined out-of-line'])
+    ;   \+ ( ck_sub_term(X, Ms), ( X == N ; compound(X), ( X = member(_, N, _) ; X = enumerator(N, _) ; X = var(N, _, _) ) ) ), atomic_list_concat(K, '::', KA), ccl_refuse_at(F, L, ['no member named \'', N, '\' in \'', KA, '\'']) ).
+ccl_ool_var(P, Q, N, L, F, Db) :- ccl_ool_space(P, Q, N, Db, S), atomic_list_concat(S, '::', SA), ccl_refuse_at(F, L, ['no member named \'', N, '\' in namespace \'', SA, '\'']).
+ccl_ool_static(T) :- ck_sub_term(X, T), ( X == static ; X == constexpr ; X == inline ), !.
+%% ... a function's: no method of the name, none of its count of parameters, or one that differs by its const
+ccl_ool_fn(P, Q, N, L, S, Ps, V, F, Kd, Db) :- atom(N), ccl_ool_class(P, Q, Db, cls(K, Ms, CF, CL)), !,
+    (   member(using(_, _), Ms) -> true
+    ;   findall(m(Qs, Ps1, V1), member(method(_, Qs, _, N, Ps1, V1, _), Ms), Os), findall(x, ( member(M, Ms), M = template(_, _, X), ck_sub_term(Y, X), Y == N ), Ts),
+        (   Os == [], Ts == [], \+ ( ck_sub_term(Z, Ms), Z == N ) -> last(K, _), ccl_ool_refuse(F, L, K, N, CF, CL, [])
+        ;   Kd == plain, Ts == [], Os = [_|_], V == false, \+ ( member(m(_, Pv, Vv), Os), ( Vv \== false ; member(X1, Pv), ccl_ool_pack(X1) ) ), length(Ps, C), findall(Qs1, ( member(m(Qs1, Ps2, _), Os), length(Ps2, C) ), Same),
+            (   Same == [] -> ccl_ool_refuse(F, L, K, N, CF, CL, [])
+            ;   Same = [Q1] -> ( ccl_ool_const(S) -> Cd = yes ; Cd = no ), ( memberchk(const, Q1) -> Cm = yes ; Cm = no ), ( Cd == Cm -> true ; member(method(ML, _, _, N, Ps3, _, _), Ms), length(Ps3, C), !, ( Cm == yes -> W = 'is const qualified' ; W = 'is not const qualified' ), ccl_ool_refuse(F, L, K, N, CF, CL, [n(CF, ML, ['member declaration does not match because it ', W])]) )
+            ;   true )
+        ;   true ) ).
+ccl_ool_fn(P, Q, N, L, _, _, _, F, _, Db) :- atom(N), ccl_ool_space(P, Q, N, Db, S), !, atomic_list_concat(S, '::', SA), ccl_refuse_at(F, L, ['out-of-line definition of \'', N, '\' does not match any declaration in namespace \'', SA, '\'']).
+ccl_ool_fn(_, _, _, _, _, _, _, _, _, _).
+ccl_ool_const(S) :- ck_sub_term(X, S), ( X == const ; compound(X), functor(X, const, _) ), !.
+ccl_ool_refuse(F, L, K, N, CF, CL, Ns) :- last(K, KN), atomic_list_concat(K, '::', KA), ccl_refuse_noted(F, L, ['out-of-line definition of \'', N, '\' does not match any declaration in \'', KA, '\''], [n(CF, CL, [KN, ' defined here'])|Ns]).
+%% ... a second definition of one member or name, by its qualifiers and its parameters as they are written
+ccl_ool_twice(P, Q, N, Key0, F, L, Db0, Db) :- ( ( ccl_ool_class(P, Q, Db0, cls(K, _, _, _)) -> true ; append(P, Q, K0), member(space(K0), Db0) -> K = K0 ) -> ( Key0 = S-Ps -> ccl_ool_types(Ps, Ts), Key = S-Ts ; Key = Key0 ),
+        ( member(def(K, N, Key, F0, L0), Db0) -> ccl_refuse_noted(F, L, ['redefinition of \'', N, '\''], [n(F0, L0, ['previous definition is here'])]) ; Db = [def(K, N, Key, F, L)|Db0] ) ; Db = Db0 ).
+ccl_ool_types([], []).
+ccl_ool_types([P|Ps], [T|Ts]) :- ( P = param(T, _) ; P = param(T, _, _) ; T = P ), !, ccl_ool_types(Ps, Ts).
+%% ... the class that a path names from the namespaces around it, and a namespace with no such name, each of whose parts the walk met whole
+ccl_ool_class(P, Q, Db, C) :- \+ member(global, Q), \+ ( member(X, Q), \+ atom(X) ), findall(Pre, append(Pre, _, P), Pres0), reverse(Pres0, Pres), member(Pre, Pres), append(Pre, Q, K), C = cls(K, _, _, _), member(C, Db), !.
+ccl_ool_space(P, Q, N, Db, S) :- \+ ( member(X, Q), \+ atom(X) ), Q = [Q1|_], \+ memberchk(Q1, [std, global]), findall(Pre, append(Pre, _, P), Pres0), reverse(Pres0, Pres), member(Pre, Pres), append(Pre, Q, S), member(space(S), Db), !,
+    \+ member(opaque(S), Db), \+ member(name(S, N), Db), \+ ( append(S, [_|_], S2), member(space(S2), Db) ), \+ ( append(S, [N|_], K), member(cls(K, _, _, _), Db) ).
 %% THE WORDS OF AN OPERAND THAT IS NOT EVALUATED, AT THE READ (1.6.196): the lowering never sees a typeof's operand, a `_Generic''s controlling expression and
 %% its other associations, nor a sizeof in a constant that the read folds, and clang says of each what its parse says: `_Generic(i++, int : 1)' and
 %% `int a[sizeof(q++)]' `expression with side effects has no effect in an unevaluated context', `__typeof__(i || 2)' the operator's constant operand,
