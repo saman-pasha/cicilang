@@ -181,7 +181,7 @@ cpp_closure_invoker(Name, _, _, _, _) :- cpp_refuse(0, closure_invoker(Name)).
 %% into the local it initializes. Bitwise, `[t]' of a class with a destructor held a copy no constructor made and
 %% destroyed it once more than it was made (0.101).
 cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
-    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
+    member(member(MT, _, _), Ms), MT \= ref(_, _), ( cpp_class_of_type(MT, MC), cpp_has_ctors(MC) -> true ; catch(ccl_resolve_type(MT, arr(_, _)), _, fail) ), !,   % ... and one that holds an array (1.6.196)
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits),
@@ -301,6 +301,7 @@ cpp_uneval_subst(id(N0), N, CT, deref(cast(ptr([], CT1), int(0)))) :- N0 == N, !
 cpp_uneval_subst(T, N, CT, T1) :- T =.. [F|As], cpp_uneval_subst_l(As, N, CT, Bs), T1 =.. [F|Bs].
 cpp_uneval_subst_l([], _, _, []).
 cpp_uneval_subst_l([A|As], N, CT, [B|Bs]) :- cpp_uneval_subst(A, N, CT, B), cpp_uneval_subst_l(As, N, CT, Bs).
+cpp_capture_how(val, CT, val(CT1)) :- ccl_unref(CT, CT0), catch(ccl_resolve_type(CT0, arr(N, ET)), _, fail), N \== none, !, CT1 = arr(N, ET).   % AN ARRAY CAPTURED BY COPY IS A MEMBER OF ITS TYPE (1.6.196; [expr.prim.lambda.capture]/10, /15), its elements copied where the closure is made: it was a pointer to the array, which the closure then read as the array stood at the call, or in a dead frame
 cpp_capture_how(val, CT, val(CT1)) :- cpp_decayed(CT, CT1).
 cpp_capture_how(ref, CT, ref(CT1)) :- ccl_unref(CT, CT1).
 %% A NAME A LAMBDA CAN CAPTURE is a local of the function it is made in or -- inside a closure's operator() -- a capture of that
