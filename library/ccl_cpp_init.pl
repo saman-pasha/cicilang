@@ -590,6 +590,8 @@ cpp_dmi_note(C, _, Data, Ms, Defaults) :- nb_current('$cpp_in_lib', no), atom(C)
     (   ( Ws1 \== Ws0 ; member(member(MT1, _, _), Data), catch(cpp_member_elem_type(MT1, ET), _, fail), cpp_class_of_type(ET, K), '$cpp_dmi_ctor'(_, K, _) ), \+ ( member(ctor(_, _, Ps, _, B), Ms), cpp_ctor_no_args(Ps), B \== default )
     ->  cpp_mangle(C, C, [], Name), ( member(ctor(_, _, Ps1, _, default), Ms), cpp_ctor_no_args(Ps1) -> Kd = defaulted ; Kd = implicit ), assertz('$cpp_dmi_ctor'(Name, C, Kd))
     ;   true ).
+cpp_dmi_note(C, _, Data, Ms, Defaults) :- nb_current('$cpp_in_lib', no), atom(C), cpp_is_lazy(C), \+ '$cpp_dmi_ctor'(_, C, _), member(member(_, N, _), Data), memberchk(N-_, Defaults), catch('$cpp_dmi_line'(C, N, ML), _, fail), integer(ML), ML > 0,
+    \+ ( member(ctor(_, _, Ps, _, B), Ms), cpp_ctor_no_args(Ps), B \== default ), !, cpp_mangle(C, C, [], Name), assertz('$cpp_dmi_ctor'(Name, C, inst)).   % a class template's instance's, the program's (dr_ctor_words/8)
 cpp_dmi_note(_, _, _, _, _).
 cpp_member_elem_type(T0, T) :- ( catch(ccl_resolve_type(T0, arr(_, E)), _, fail) -> cpp_member_elem_type(E, T) ; T = T0 ).
 cpp_ctor_no_args(Ps) :- forall(member(P, Ps), P = param(_, _, _)).

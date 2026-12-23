@@ -98,7 +98,7 @@ ccl_lowering_version(353).   % 353 (1.6.199): a stage of the Not done work (HIST
 
 ccl_ir_units(Units00, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
-    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     ir_dup_params(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ( cpp_rc_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -113,7 +113,7 @@ ccl_ir_units(Units00, IR) :-
     ( ( ir_units(Units), ir_items(Drains) ) -> true ; ir_fail(phase(lowering)) ),
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
     ir_cpp_trace(phase(assemble)),
-    ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR).
+    ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR), ( ccl_lang(cpp) -> ir_tdefs ; true ).
 
 %% C++ (M6): what the desugaring's own code calls, declared here when the file did not -- the replaceable allocation and deallocation
 %% functions under their symbols (0.202; cpp_alloc_declare_implicit/0, [basic.stc.dynamic]/2: every unit declares them), which took the
@@ -7820,7 +7820,7 @@ ir_warn_held_dead(_).
 %% body's end ('$ck_return_warns', ck_return_type_warn/3). The lowering notes them in its walk's order, and the check before it
 ir_warn_mark(N) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, N) ; N = 0 ).
 ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old, Ws), !,
-    reverse(New, Fwd), ir_warn_split(Fwd, Now, Late),
+    reverse(New, Fwd), ir_warn_split(Fwd, Now0, Late0), ( ccl_lang(cpp) -> ir_tdef_cpp(Name, Now0, Now), ir_dmi_twice(Name, Late0, Late) ; Now = Now0, Late = Late0 ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
     append([Now, Late, Rs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
@@ -7867,6 +7867,38 @@ ir_inst_plain([C|Cs], D, A, Hs) :- ( C =:= 0'< -> D1 is D + 1, ir_inst_plain(Cs,
 ir_inst_spaced([C, X|Cs], [C, 0' |Ds]) :- memberchk(X, [0'&, 0'*]), \+ memberchk(C, [0'&, 0'*, 0' , 0'(]), !, ir_inst_spaced([X|Cs], Ds).
 ir_inst_spaced([C|Cs], [C|Ds]) :- !, ir_inst_spaced(Cs, Ds).
 ir_inst_spaced([], []).
+%% THE WORDS OF A TEMPLATE'S OWN TEXT (1.6.196; cpp_tdefs/1): each `tdef.K' is lowered after the unit's text is written, for its words alone,
+%% which stand where the template does, as an ordinary function's: what it says at once and what it holds to its end, and among the first
+%% what its dependent expressions say of their form -- an operator's precedence, an assignment as a condition. SOME WORDS ARE THE
+%% DEFINITION'S ALONE (ir_tdef_only/1): an instance builds a binary operator again with no word of its precedence, and what names no
+%% variable and holds no conversion, `1 / 0' and `{3}' in a call, it does not build again. An instance said each of them
+ir_tdefs :- nb_current('$cpp_tdefs', Fs), Fs = [_|_], !, nb_setval('$cpp_tdefs', []), ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), nb_setval('$ir_tdef_said', []),
+    ( nb_current('$cpp_tdef_items', Is) -> true ; Is = [] ), ( catch(ccl_items_note(Is), _, fail) -> true ; true ), ( catch(forall(member(F, Fs), ir_tdef_one(F)), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_getval('$ir_tdef_said', Ds),
+    ( Ds == [] -> true ; ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(Ws0, Ws1), ir_tdef_strip(Ws1, 0, Ds, Ws2), reverse(Ws2, Ws), nb_setval('$ir_warnings', Ws) ).
+ir_tdefs.
+ir_tdef_one(t(Kd, F, Xs)) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_tdef_words', []), F = function(_, _, _, N, _, _, _),
+    ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), _, fail) -> true ; nb_setval('$ir_tdef_words', []) ), nb_getval('$ir_tdef_words', New), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
+    nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), append(Now1, Late, All),
+    findall(D, ( member(D, All), D = w(W, _, _), ( ir_tdef_only(W) -> true ; ir_tdef_const(W, F) ) ), Ds), nb_getval('$ir_tdef_said', Ds0), append(Ds, Ds0, Ds1), nb_setval('$ir_tdef_said', Ds1),
+    ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), reverse(Ws, F0), ir_warn_globals(All, Bs, F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
+ir_tdef_form(x(L, How, E)) :- nb_setval('$ir_line', L), ( How == value -> true ; ir_cond_word(How, L, E) ), forall(ck_sub_term(bin(Op, A, B), E), ir_prec_warn(Op, A, B)).
+ir_tdef_among([], Ws, Ws).
+ir_tdef_among([S|Ss], Ws0, Ws) :- S = w(_, _, L), ( append(Pre, [W|Post], Ws0), W = w(_, _, L1), integer(L1), L1 > L -> append(Pre, [S, W|Post], Ws1) ; append(Ws0, [S], Ws1) ), ir_tdef_among(Ss, Ws1, Ws).
+%% ... the desugaring's words of an instance's or a template's own text, among those that the function says at once, by their lines
+ir_tdef_cpp(Name, Now0, Now) :- nb_current('$cpp_warns', Ws0), Ws0 = [_|_], findall(w(W, P, L), ( member(w(inst(N, W), P, L), Ws0), N == Name ), Cs0), Cs0 \== [], !, exclude(ir_tdef_cpp_of(Name), Ws0, Ws1), nb_setval('$cpp_warns', Ws1), reverse(Cs0, Cs), ir_tdef_among(Cs, Now0, Now).
+ir_tdef_cpp(_, Now, Now).
+%% ... the first constructor that is made of a class template's instance makes the class's default member initializers too: each word of one
+%% is said twice there
+ir_dmi_twice(Name, Ws0, Ws) :- Ws0 = [_|_], atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail), member(w(_, _, L0), Ws0), catch('$cpp_dmi_line'(C, _, L0), _, fail), atom(C), atomic_list_concat([C, '.', C, '.'], Pf), sub_atom(Name, 0, _, _, Pf), !,
+    ( nb_current('$ir_dmi_made', Cs) -> true ; Cs = [] ), ( memberchk(C, Cs) -> Ws = Ws0 ; nb_setval('$ir_dmi_made', [C|Cs]), findall(W, ( member(W, Ws0), W = w(_, _, L), ( true ; '$cpp_dmi_line'(C, _, L), W \= w('$inst'(_), _, _) ) ), Ws) ).
+ir_dmi_twice(_, Ws, Ws).
+ir_tdef_cpp_of(Name, w(inst(N, _), _, _)) :- N == Name.
+ir_tdef_only(prec_bit(_, _, _, _)).
+ir_tdef_only(prec_shift(_, _, _, _)).
+ir_tdef_only(braced_scalar).
+ir_tdef_const(W, F) :- ( W = div_zero(_) -> Os = ['/', '%'] ; W == shift_overflow, Os = ['<<', '>>'] ), ck_sub_term(bin(Op, int(_), int(_)), F), memberchk(Op, Os), !.
+ir_tdef_strip([], _, _, []).
+ir_tdef_strip([W|Ws], D, Ds, Out) :- ( W = w('$inst'(X), _, _) -> ( X == off -> D1 is D - 1 ; D1 is D + 1 ), Out = [W|Out1] ; D1 = D, ( D > 0, W = w(W0, P, L), member(w(W1, P1, L1), Ds), W1 == W0, P1 == P, L1 == L -> Out = Out1 ; Out = [W|Out1] ) ), ir_tdef_strip(Ws, D1, Ds, Out1).
 %% C++'S LAMBDA AND A GLOBAL'S INITIALIZER HAVE THEIR WORDS WHERE THEY STAND (1.6.196; clang's parse says a word where it reads the
 %% expression): a lambda's body is a function that is lowered after the one that holds it, and its words came after that function's; and
 %% what the run time initializes at namespace scope is one function at the unit's end, `$cpp_ginit', whose words came last. The words of
@@ -7878,6 +7910,7 @@ ir_inst_spaced([], []).
 ir_warn_place(Name, _, New, Old) :- atom(Name), catch('$cpp_dmi_ctor'(Name, _, _), _, fail), !, ( nb_current('$ir_ctor_words', Cs) -> true ; Cs = [] ), nb_setval('$ir_ctor_words', [Name-New|Cs]), nb_setval('$ir_warnings', Old).   % an implicit default constructor's, said at its first use (1.6.196, cpp_dmi_note/5)
 ir_warn_place(Name, _, New, Old) :- ir_lambda_name(Name), New = [_|_], sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail), !,
     ( catch('$cpp_inst_at'(Name, CL, _), _, fail), integer(CL) -> Lo = CL, Hi = CL ; findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi) ), ( nb_current('$ir_wheld', Hs) -> true ; Hs = [] ), nb_setval('$ir_wheld', [h(New, Lo, Hi)|Hs]), nb_setval('$ir_warnings', Old).
+ir_warn_place(Name, _, New, Old) :- atom(Name), sub_atom(Name, _, _, _, 'tdef.'), !, nb_setval('$ir_tdef_words', New), nb_setval('$ir_warnings', Old).   % a template's own text at its definition (1.6.196, ir_tdefs/0)
 ir_warn_place(Name, N0, New, Old) :- atom(Name), ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ),
     (   sub_atom(Name, 0, _, _, 'lambda.') -> New = [_|_], \+ ( sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail) ), \+ ( member(w(_, P, _), New), P \== none ), findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi),
         findall(FL-b(FL, La, S, E), ( member(b(FL, La, S, E), Bs), FL =< Lo ), Cs0), msort(Cs0, Cs), reverse(Old, F0), ( nb_current('$ir_wowners', Ow0) -> true ; Ow0 = [] ),
@@ -7899,8 +7932,7 @@ ir_warn_insert(W, At, F0, F) :- length(Pre, At), append(Pre, Post, F0), !, appen
 ir_warn_globals([], Bs, F, F) :- nb_setval('$ir_wblocks', Bs).
 ir_warn_globals([W|Ws], Bs, F0, F) :- W = w(_, _, L), findall(FL-S, ( member(b(FL, _, S, _), Bs), integer(S), FL > L ), Ss0), msort(Ss0, Ss),
     ( Ss = [_-At0|_] -> true ; length(F0, At0) ), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), ( nth0(I, F0, w(_, P1, L1)), I < At0, integer(L1), L1 > L, memberchk(P1-L1, FWs), \+ ( member(b(_, _, S9, E9), Bs), integer(S9), S9 =< I, I < E9 ) -> At = I ; At = At0 ),   % ... or before the first word of a later global's own initializer (1.6.196)
-    (   length(F0, N0), At < N0 -> ir_warn_insert(W, At, F0, F1), findall(B, ( member(b(FL1, La1, S1, E1), Bs), ( integer(S1), S1 >= At -> S2 is S1 + 1, E2 is E1 + 1, B = b(FL1, La1, S2, E2) ; B = b(FL1, La1, S1, E1) ) ), Bs1)
-    ;   append(F0, [W], F1), Bs1 = Bs ), ir_warn_globals(Ws, Bs1, F1, F).
+    ir_warn_insert(W, At, F0, F1), findall(B, ( member(b(FL1, La1, S1, E1), Bs), ( integer(S1), S1 >= At -> S2 is S1 + 1, E2 is E1 + 1, B = b(FL1, La1, S2, E2) ; B = b(FL1, La1, S1, E1) ) ), Bs1), ir_warn_globals(Ws, Bs1, F1, F).
 %% ... A FULL EXPRESSION'S WORDS OF ITS COMPLETED CHECK COME AFTER THE VALUE THROWN AWAY (1.6.168; Sema::ActOnFinishFullExpr:
 %% DiagnoseUnusedExprResult, then CheckCompletedExpr's conversions and comparisons, ir_ca_warn/1): `(2 >= (a || b));' says
 %% `expression result unused', then the comparison's range word, and `(c = 300, a);' the constant's conversion after it; the

@@ -2042,7 +2042,9 @@ cpp_reorder_walk([item(Ds, _)|Is], Ms, I) :-
 cpp_brace_strip(X, Y) :- ( nonvar(X), X = init([item([], X1)]) -> cpp_warn(many_braces), cpp_brace_strip(X1, Y) ; Y = X ).
 cpp_braced_warn(_, init(_)) :- !.   % `return {{1}};' is the lowering's `too many braces' alone, and an argument's its list's (1.6.196)
 cpp_braced_warn(K, X) :- ( nb_current('$cpp_making', Ms), Ms \== [] -> true ; cpp_warn(braced_scalar(K, X)) ).
-cpp_warn(W) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L), L > 0 -> ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), nb_setval('$cpp_warns', [w(W, none, L)|Ws]) ; true ).
+cpp_warn(W) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L), L > 0 -> ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), ( cpp_warn_fn(P) -> W1 = inst(P, W) ; W1 = W ), nb_setval('$cpp_warns', [w(W1, none, L)|Ws]) ; true ).
+%% ... the template's instance or the template's own text whose body is walked (1.6.196): its word stands among its own (ir_tdef_cpp/3)
+cpp_warn_fn(P) :- ( nb_current('$cpp_tdef_now', P0), P0 \== none -> P = P0 ; nb_current('$cpp_making', Ms), is_list(Ms), member(P, Ms), atom(P), catch('$cpp_inst_at'(P, _, _), _, fail) ), !.
 %% A DESIGNATED TEMPORARY OF AN AGGREGATE CLASS, `T{.a = 1}' (0.112): built member by member over its zero bytes
 %% (cpp_aggregate_inits: a hole from its default member initializer or value-initialized, a member that constructs
 %% through its constructors), destroyed with the statement where the class has a destructor, or elided into what it

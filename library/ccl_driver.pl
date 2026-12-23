@@ -2797,7 +2797,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
         ( nb_current('$ir_warnings', BWs2) -> true ; BWs2 = [] ), reverse(BWs, BWs1), append(BWs1, BWs2, BWs3), nb_setval('$ir_warnings', BWs3)
     ;   true ),
     ( \+ dr_scans_said(F), catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),   % the words of the file's tokens once a build (1.6.167, dr_scans_said/1)
-    ( nb_current('$cpp_warns', CW00), CW00 = [_|_] -> dr_plain_warns(CW00, F, CW0), reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
+    ( nb_current('$cpp_warns', CW00), CW00 = [_|_] -> findall(w(CX, CP, CL), ( member(w(CX0, CP, CL), CW00), ( CX0 = inst(_, CX) -> true ; CX = CX0 ) ), CW01), dr_plain_warns(CW01, F, CW0), reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
     ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs2) ; UWs2 = UWs1 ), ( \+ dr_scans_said(F), catch(dr_chain_words(F, CHs), _, fail) -> dr_by_line(UWs2, CHs, UWs3) ; UWs3 = UWs2 ), ( \+ dr_scans_said(F), catch(dr_spec_faults(F, SFs0), _, fail) -> SFs = SFs0 ; SFs = [] ), ( \+ dr_scans_said(F), ( catch(dr_attr_redecl(F, ARs), _, fail) -> true ; catch(dr_anon_records(F, ARs), _, fail) ) -> dr_by_line(UWs3, ARs, UWs4) ; UWs4 = UWs3 ), ( \+ dr_scans_said(F), dr_generic_words(GCs) -> dr_by_line(UWs4, GCs, UWs5) ; UWs5 = UWs4 ), ( \+ dr_scans_said(F), catch(dr_dt_words(F, DTs), _, fail) -> dr_by_line(UWs5, DTs, UWs) ; UWs = UWs5 ), nb_setval('$dr_scans_said', F), dr_token_warns(SFs, SWs0, SWs9), dr_token_warns(SWs9, UWs, SWs1), ir_rc_places(F, SWs1, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word(F), GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
@@ -4016,8 +4016,21 @@ dr_vis_tag([tok(id, A, _), tok(p, '(', _)|R], Tag, LT) :- memberchk(A, ['__attri
 %% PrintContextStack): a word said while a constructor is made has the note of each that is being made, the innermost first,
 %% where they are not the ones of the word before it; what Sema holds to the constructor's end is said once it is made, with
 %% the outer ones' notes
+dr_ctor_words(CWs, N, F, L, Outer, S0, S, Es) :- '$cpp_dmi_ctor'(N, C, inst), !, ( catch(ck_cpp_class_text(C, CT), _, fail) -> true ; CT = C ), dr_ctor_bare(CT, B),
+    dr_ctor_eval(CT, B, TE), findall(n(NF, NL, NT), ( member(n(NF, NL, NT0), Outer), atomic_list_concat([_, C1, _], '\'', NT0), dr_ctor_bare(C1, B1), dr_ctor_eval(C1, B1, NT) ), OutE), atomic_list_concat(['in implicit default constructor for \'', CT, '\' first required here'], TI),
+    findall(WL-W, ( member(W, CWs), W = w(_, _, WL), W \= w(ctor_use(_), _, _) ), KWs), keysort(KWs, KW1), findall(W, member(_-W, KW1), Ws), findall(W, ( member(W, Ws), ir_warn_at_once(W) ), Ls),
+    findall([n(F, L, TE)|OutE]-W, member(W, Ls), E1), findall([n(F, L, TI)|Outer]-W, member(W, Ls), E2), findall([]-W, ( member(W, Ws), ( true ; \+ ir_warn_at_once(W) ) ), E3), findall(Outer-W, ( member(W, Ws), \+ ir_warn_at_once(W) ), E4),
+    ( Outer == [] -> append([E1, E2, E3, E4], Es0) ; append([E1, E2, E4, E3], Es0) ), dr_ctor_ctx(Es0, S0, S, Es).   % a member's, whose class's own is evaluated in the function that asks it, last
 dr_ctor_words(CWs, N, F, L, Outer, S0, S, Es) :- '$cpp_dmi_ctor'(N, C, K), ( K == defaulted -> Kw = 'defaulted default' ; Kw = 'implicit default' ), ( catch(ck_cpp_class_text(C, CT), _, fail) -> true ; CT = C ),
     atomic_list_concat(['in ', Kw, ' constructor for \'', CT, '\' first required here'], T), In = [n(F, L, T)|Outer], dr_ctor_words_(CWs, F, In, Outer, S0, S, Es).
+%% ... A CLASS TEMPLATE'S INSTANCE'S (1.6.196): clang evaluates the constructor's exception specification at the first use, which makes the
+%% instance's initializers, each said and held to the end, and builds each once more, then defines the constructor, which builds each again:
+%% a word that is said at once has `in evaluation of exception specification for 'A<int>::A' needed here' and then `in implicit default
+%% constructor for ...', and the held ones follow
+dr_ctor_ctx([], S, S, []).
+dr_ctor_ctx([Cx-w(X, P, L)|Ws], S0, S, [w(ctx(X, Ns), P, L)|Es]) :- ( Cx == S0 -> Ns = [] ; Ns = Cx ), dr_ctor_ctx(Ws, Cx, S, Es).
+dr_ctor_eval(CT, B, T) :- atomic_list_concat(['in evaluation of exception specification for \'', CT, '::', B, '\' needed here'], T).
+dr_ctor_bare(CT, B) :- ( sub_atom(CT, I, 1, _, '<') -> sub_atom(CT, 0, I, _, H) ; H = CT ), !, atomic_list_concat(Ps, '::', H), last(Ps, B).
 dr_ctor_words_([], _, _, _, S, S, []).
 dr_ctor_words_([w(ctor_use(N), P, L)|Ws], F, In, Outer, S0, S, Es) :- !, ( P == none -> F1 = F ; F1 = P ), ( nb_current('$ir_ctor_words', Cs0) -> true ; Cs0 = [] ),
     (   select(N-CWs, Cs0, Cs) -> nb_setval('$ir_ctor_words', Cs), dr_ctor_words(CWs, N, F1, L, In, S0, S1, E1) ; E1 = [], S1 = S0 ), dr_ctor_words_(Ws, F, In, Outer, S1, S, E2), append(E1, E2, Es).
@@ -4148,8 +4161,8 @@ dr_brace_items([T|Ts], D, Cur, Its) :- dr_tok_depth(T, D, D1), dr_brace_items(Ts
 %% ... an instance's first word's notes of what asked it
 %% ... under a word whose stack is not the last word's (1.6.196; Sema's LastEmittedCodeSynthesisContextDepth): the marks nest, an
 %% instance's lambda within it
-dr_inst_say(F) :- ( nb_current('$dr_inst', [Ns|_]) -> true ; Ns = [] ), ( nb_current('$dr_inst_last', Ns0) -> true ; Ns0 = [] ), Ns \== Ns0, nb_setval('$dr_inst_last', Ns), !,
-    forall(member(n(L, T, N, K), Ns), ( T == sub -> dr_note_line(F, L, ['while substituting into a lambda expression here']) ; ( ( N \== none, catch(dr_inst_line(F, L, N, K, L1), _, fail) -> true ; L1 = L ), dr_note_line(F, L1, ['in instantiation of ', T, ' requested here']) ) )).
+dr_inst_say(F0) :- ( nb_current('$dr_inst', [Ns|_]) -> true ; Ns = [] ), ( nb_current('$dr_inst_last', Ns0) -> true ; Ns0 = [] ), Ns \== Ns0, nb_setval('$dr_inst_last', Ns), !,
+    forall(( member(n(L0, T, N, K), Ns), ( ccl_line_plain(L0, F, L) -> true ; L = L0, ( nb_current('$ccl_src_file', F) -> true ; F = F0 ) ) ), ( T == sub -> dr_note_line(F, L, ['while substituting into a lambda expression here']) ; ( ( N \== none, catch(dr_inst_line(F, L, N, K, L1), _, fail) -> true ; L1 = L ), dr_note_line(F, L1, ['in instantiation of ', T, ' requested here']) ) )).
 dr_inst_say(_).
 dr_inst_line(F, L, N, K, L1) :- dr_vp_tokens(F, L, Xs), findall(LT, member(tok(id, N, LT), Xs), LTs), length(LTs, C), C > 0, I is min(K, C), nth1(I, LTs, LT), dr_line_file(LT, L1).
 dr_mnote_say :- ( nb_current('$dr_mnote', N) -> dr_mnote_one(N) ; true ).
@@ -5869,7 +5882,9 @@ dr_late_warnings(F) :- ( nb_current('$ir_late_warns', [_|_]), \+ nb_current('$dr
 %% within a place is the lowering's (ir_warn_order/2)
 dr_warn_by_place(Ws, F, Ws1) :- findall(IL, ( member(W, Ws), dr_warn_file(W, F, P), P \== F, dr_top_include_line(P, IL) ), ILs0), sort(ILs0, ILs),
     (   ILs == [] -> Ws1 = Ws
-    ;   findall(k(B, I)-W, ( nth1(I, Ws, W), dr_warn_key(W, F, ILs, B) ), KWs), msort(KWs, S), findall(W, member(_-W, S), Ws1) ).
+    ;   dr_warn_keys(Ws, 0, 1, F, ILs, KWs), msort(KWs, S), findall(W, member(_-W, S), Ws1) ).
+dr_warn_keys([], _, _, _, _, []).   % ... a template's instance's stay at the unit's end, a header's template's too (1.6.196, ir_inst_marked/3)
+dr_warn_keys([W|Ws], D, I, F, ILs, [k(B, I)-W|KWs]) :- ( W = w('$inst'(X), _, _) -> ( X == off -> D1 is D - 1 ; D1 is D + 1 ), B = 999999 ; D1 = D, ( D > 0 -> B = 999999 ; dr_warn_key(W, F, ILs, B) ) ), I1 is I + 1, dr_warn_keys(Ws, D1, I1, F, ILs, KWs).
 dr_warn_key(w(tent_array, _, _), _, _, 1000000) :- !.   % said at the unit's end (1.6.120)
 dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
     (   P \== F -> ( dr_top_include_line(P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
