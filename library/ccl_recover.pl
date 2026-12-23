@@ -328,11 +328,25 @@ ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds
     (   nb_getval('$ccl_rc_threw', yes) -> M = none
     ;   ( nb_getval('$ccl_rc_again', left) ; nb_getval('$ccl_rc_again', yes), ccl_rc_unworded(Ts0) ) -> M = none   % an item that was put right once and stops again, in no words of clang's: it is left out
     ;   nb_getval('$ccl_soft', Es), length(Es, K1), nb_getval('$ccl_rc_n0', K0), nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0),
-        dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), Ws), memberchk(err(_, L, _, Ps), Ws), catch(dr_parts_text(Ps, M0), _, fail),
-        ( sub_atom(M0, 0, _, _, 'syntax error') -> nb_setval('$ccl_rc_own', error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none))), nb_setval('$ccl_rc_n', 60) ; true ), ( nb_getval('$ccl_rc_n', 60) -> true ; K1 > K0 -> true ; nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> true ; ccl_soft(error(said(Ws), where(file, line(L)))) ),
+        findall(X0, dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), X0), [Ws0]), ccl_rc_own_words(Ws0, Ws), memberchk(err(_, L, _, Ps), Ws0), catch(dr_parts_text(Ps, M0), _, fail),
+        ( sub_atom(M0, 0, _, _, 'syntax error') -> nb_setval('$ccl_rc_own', error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none))), nb_setval('$ccl_rc_n', 60) ; true ), ( nb_getval('$ccl_rc_n', 60) -> true ; K1 > K0 -> true ; nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> true ; Ws == none -> true ; ccl_rc_soft_words(Ws, L) ),
         ( nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> M = none ; M = M0 ), nb_setval('$ccl_rc_last', L) ),   % a second stop of the item at the line of the first says nothing
     (   nb_getval('$ccl_rc_n', 60) -> Ts = []   % a stop that has no words of clang's ends the read: what the reader does not read may be C
     ;   nb_getval('$dr_syn_left', K), once(ccl_rc_fix(M, K, Ts0, Ts)), Ts \== Ts0, ( nb_getval('$ccl_rc_again', out) -> nb_setval('$ccl_rc_again', no) ; M == none -> nb_setval('$ccl_rc_again', left) ; nb_setval('$ccl_rc_again', yes) ), nb_getval('$ccl_rc_folds', Gf), nb_setval('$ccl_gnu_folds', Gf) ).   % the notes of the item's next parse are its own
+%% ... a stop's words but those that a stop gave before: the words of an enumerator that is no constant go on over the file's later
+%% ones, whose own stops have none left (`none'); each line's words are an error of their own, so that another item's come between
+ccl_rc_own_words(Ws0, Ws) :- nb_getval('$ccl_soft', Es), findall(X, ( member(error(said(Xs), _), Es), member(X, Xs) ), Said), ( memberchk(err(_, _, _, ['expression is not an integer constant expression']), Ws0) -> maplist(ccl_rc_warns_once, Ws0, Ws00) ; Ws00 = Ws0 ), exclude(ccl_rc_said(Said), Ws00, Ws1), ( memberchk(err(_, _, _, _), Ws1) -> Ws = Ws1 ; Ws = none ).
+ccl_rc_said(Said, W) :- memberchk(W, Said).
+%% a fold that two readings of an enumerator's value noted is one
+ccl_rc_warns_once(warns(Ws0, F), warns(Ws, F)) :- !, list_to_set(Ws0, Ws).
+ccl_rc_warns_once(W, W).
+ccl_rc_soft_words(Ws, L) :- ccl_rc_line_words(Ws, [], none, Gs), ( Gs = [_, _|_] -> forall(member(G-GL, Gs), ccl_soft(error(said(G), where(file, line(GL))))) ; ccl_soft(error(said(Ws), where(file, line(L)))) ).
+ccl_rc_line_words([], Rs, L, Gs) :- ( Rs == [] -> Gs = [] ; reverse(Rs, G), Gs = [G-L] ).
+ccl_rc_line_words([W|Ws], Rs, L, Gs) :- ( W = err(_, L1, _, _), integer(L1), L \== none, L1 =\= L -> reverse(Rs, Rs0), ccl_rc_lead(Rs, [], Ld, Rs2), ( Ld == [] -> G = Rs0 ; reverse(Rs2, G) ), Gs = [G-L|Gs1], reverse(Ld, Ld1), ccl_rc_line_words(Ws, [W|Ld1], L1, Gs1)
+    ; ( W = err(_, L1, _, _) -> L2 = L1 ; L2 = L ), ccl_rc_line_words(Ws, [W|Rs], L2, Gs) ).
+%% the warnings right before the next line's error are its line's
+ccl_rc_lead([warns(X, F)|Rs], A, Ld, R) :- !, ccl_rc_lead(Rs, [warns(X, F)|A], Ld, R).
+ccl_rc_lead(Rs, A, A, Rs).
 ccl_rc_unworded(Ts0) :- nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0), dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), Ws),
     \+ ( memberchk(err(_, _, _, Ps), Ws), catch(dr_parts_text(Ps, M), _, fail), \+ sub_atom(M, 0, _, _, 'syntax error') ).
 %% THE TOKENS THAT THE PARSE GOES ON WITH after the words M, whose place is K tokens before the end: clang's parser, a form each
