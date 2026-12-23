@@ -3390,7 +3390,7 @@ ccl_alias_rhs(Env, T, S0, S) :- ccl_alias_rhs_(Env, T, S0, S), !.
 ccl_alias_rhs(Env, T, S0, S) :- nb_setval('$ccl_alias_rhs', yes),
     (   catch(ccl_alias_rhs_(Env, T, S0, S), E, ( nb_setval('$ccl_alias_rhs', no), throw(E) ))
     ->  nb_setval('$ccl_alias_rhs', no) ; nb_setval('$ccl_alias_rhs', no), fail ).
-ccl_alias_rhs_(Env, T) --> ccl_type_name(Env, T), ccl_p(';').
+ccl_alias_rhs_(Env, T) --> ccl_type_id(Env, _, _, T), ccl_p(';').
 ccl_alias_rhs_(Env, T) --> ccl_cpp, ccl_type_name(Env, T), { T = fn(_, _, _) }, ccl_method_quals(Qs), ccl_p(';'), { ccl_abom_quals(Qs, AQs), AQs \== [], nb_setval('$ccl_alias_abom', AQs) }.   % an abominable function type, `int() const &' (1.6.152)
 ccl_alias_rhs_(Env, T) --> ccl_cast_type(Env, T), ccl_p(';').   % ... an unknown name's (1.6.63)
 %% A CONSTRUCTOR OR DESTRUCTOR DEFINED OUT OF ITS CLASS KEEPS `inline' AND THE HIDDEN MARK (reader version 112; 0.117): the prefix
@@ -6504,7 +6504,7 @@ ccl_implicit_int(L, S, S) :- length(S, N), ccl_here(F, _),
     ( ccl_lang(c), \+ ccl_c_at_least(23) -> M = 'type specifier missing, defaults to \'int\'; ISO C99 and later do not support implicit int [-Wimplicit-int]' ; M = 'a type specifier is required for all declarations' ), ccl_refuse_on(F, L, [M], left(N)).
 %% C++23: an explicit object parameter, `this Self &self': its type wrapped as this(T), for the desugaring
 ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
-ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
+ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_line(DL), ccl_decl_specs(Env, param, _, Base), { ccl_lang(cpp) -> ccl_tn_defines(Base, DL, 'a parameter type') ; true }, ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
 ccl_param_rest(Env, Base, param(pack(T), N)) --> ccl_cpp, ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `Ts &&... args': a pack
 ccl_param_rest(Env, Base, P) --> { b_setval('$ccl_in_param', yes) }, ccl_line(PL), ccl_abstract_or_declarator(Env, Base, N, T00), { b_setval('$ccl_in_param', no) }, ccl_attrs, { ccl_param_rows(T00, PL, N), ccl_cc_take([], T00, T0c), ccl_vec_take(T0c, T0), ccl_as_object(T0, PL, param, N), ccl_layout_clear }, ccl_tie(T0, T1), { ccl_param_adjust(T1, T) }, ccl_line(AL), { ccl_anon_param(T, N, AL) }, ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
 %% a parameter's rows have a size (1.6.196; C17 6.7.6.2/1): `int f(int a[][])' was taken, the parameter adjusted to a pointer before the check met it
@@ -6597,8 +6597,59 @@ ccl_array_large(N, T) :- ccl_lang(c), compound(N), \+ nb_current('$ccl_lib_unit'
 
 %% a type name, in casts and sizeof
 ccl_type_name(Env, T) --> ccl_type_name_sto(Env, _, T).
-ccl_type_name_sto(Env, Sto, T) --> { ccl_dep_mark(CG) }, ccl_decl_specs(Env, typename, Sto, Base), ccl_abstract_or_declarator(Env, Base, N, T0), { ccl_cc_take(CG, T0, T), N == anon, ccl_type_name_enum(Base), ccl_tn_negative(T) }.   % a type-id has an ABSTRACT declarator: `(std::vector<int>(n))' is a parenthesized functional cast of the variable n, where the declarator `(n)' was read, its name dropped, and the cast then found no operand (0.117; `(std::istream_iterator<int>(in))')
+ccl_type_name_sto(Env, Sto, T) --> ccl_line(L), ccl_type_id(Env, Sto, Base, T), { ccl_tn_defines(Base, L, 'a type specifier') }.
+ccl_type_id(Env, Sto, Base, T) --> { ccl_dep_mark(CG) }, ccl_decl_specs(Env, typename, Sto, Base), ccl_abstract_or_declarator(Env, Base, N, T0), { ccl_cc_take(CG, T0, T), N == anon, ccl_type_name_enum(Base), ccl_tn_negative(T) }.   % a type-id has an ABSTRACT declarator: `(std::vector<int>(n))' is a parenthesized functional cast of the variable n, where the declarator `(n)' was read, its name dropped, and the cast then found no operand (0.117; `(std::istream_iterator<int>(in))')
 
+%% A TYPE'S NAME THAT DEFINES A TYPE (1.6.203): C's is declared in the scope that the expression stands in (C17 6.2.1/4; ccl_tag_lifts/2), and C++
+%% has none ([dcl.type.general]/3, [dcl.fct]/11, a constraint each) but an alias's: `sizeof(struct s { int a; })', a cast's, a parameter's type and
+%% a function's result were taken
+ccl_tn_defines(Base, L, Wh) :- ( nb_current('$ccl_lib_unit', yes) -> true ; ccl_tn_def(Base, K, Tag, _), nonvar(L) -> ( ccl_lang(cpp) -> ccl_here(F, _), ccl_tn_def_name(Tag, K, Wh, F, L, W), ( W == '(null)' -> Q = '' ; Q = '\'' ), ccl_refuse_on(F, L, [Q, W, Q, ' cannot be defined in ', Wh], left(W)) ; nb_setval('$ccl_tn_tag', yes) ) ; true ).
+ccl_tn_def(base(_, Sps), K, Tag, B) :- is_list(Sps), member(Sp, Sps), compound(Sp), ( Sp = struct(Tag, B), K = struct ; Sp = union(Tag, B), K = union ; Sp = class(K, Tag, _, B) ; Sp = enum(Tag, B), K = enum ; Sp = enum_class(Tag, B), K = enum ), is_list(B), !.
+ccl_tn_def_name(Tag, K, Wh, F, L, W) :- ( atom(Tag), Tag \== anon -> W = Tag ; Wh == 'a parameter type', K == enum -> W = '(null)' ; catch(ir_anon_brace_col(F, L, K, C), _, fail), atomic_list_concat(['(unnamed ', K, ' at ', F, ':', L, ':', C, ')'], W) ).
+%% C: A TAG THAT AN EXPRESSION'S TYPE NAME DEFINES IS DECLARED BEFORE ITS STATEMENT (1.6.203; C17 6.2.1/4 and /7): `int k = sizeof(struct s
+%% { char c[3]; }); struct s l;' was `variable has incomplete type 'struct s'', a valid program refused, and a second definition of s after it was taken.
+%% The read's tree has `struct s { ... };' as an item before the statement, the type name keeping its tag alone; an if's, a loop's and a switch's
+%% stand in a block of the statement's own (6.8.4/3, 6.8.5/5). The read marks that it met one ('$ccl_tn_tag')
+ccl_tag_lifts(unit(Is0), unit(Is)) :- ccl_lang(c), nb_current('$ccl_tn_tag', yes), !, ccl_lift_items(Is0, Is), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_tn_tag', no) ; true ).
+ccl_tag_lifts(U, U).
+ccl_lift_items([], []).
+ccl_lift_items([I0|Is0], Is) :- ( compound(I0), ccl_lift_item(I0, I, Bs), arg(1, I, L) -> findall(declare(L, B), member(B, Bs), Ds) ; I = I0, Ds = [] ), append(Ds, [I|Is1], Is), ccl_lift_items(Is0, Is1).
+%% an item and the tags that it defines in its expressions, to stand before it
+ccl_lift_item(include(L, S, file(P, H, unit(Js0))), include(L, S, file(P, H, unit(Js))), []) :- !, ccl_lift_items(Js0, Js).
+ccl_lift_item(function(L, Sto, R, N, Ps, V, B0), function(L, Sto, R, N, Ps, V, B), []) :- !, ccl_lift_x(B0, B, _).
+ccl_lift_item(declaration(L, Sto, B0, Vs0), declaration(L, Sto, B, Vs), Bs) :- !, ccl_lift_type(B0, B, Bs1), ccl_lift_vars(Vs0, Vs, Bs2), append(Bs1, Bs2, Bs3), list_to_set(Bs3, Bs).   % (each declarator's type holds the base's own terms)
+ccl_lift_item(typedef(L, Vs0), typedef(L, Vs), Bs) :- !, ccl_lift_vars(Vs0, Vs, Bs1), list_to_set(Bs1, Bs).
+ccl_lift_item(declare(L, B0), declare(L, B), Bs) :- !, ccl_lift_type(B0, B, Bs).
+ccl_lift_item(block(Is0), block(Is), []) :- !, ccl_lift_items(Is0, Is).
+ccl_lift_item(label(L, N, S0), label(L, N, S), Bs) :- !, ccl_lift_item(S0, S, Bs).
+ccl_lift_item(case(L, E0, S0), case(L, E, S), Bs) :- !, ccl_lift_x(E0, E, Bs1), ccl_lift_item(S0, S, Bs2), append(Bs1, Bs2, Bs).
+ccl_lift_item(default(L, S0), default(L, S), Bs) :- !, ccl_lift_item(S0, S, Bs).
+ccl_lift_item(if(L, C0, A0, B0), S, []) :- !, ccl_lift_x(C0, C, Bs), ccl_lift_one(A0, A), ccl_lift_one(B0, B), ccl_lift_block(Bs, L, if(L, C, A, B), S).
+ccl_lift_item(while(L, C0, A0), S, []) :- !, ccl_lift_x(C0, C, Bs), ccl_lift_one(A0, A), ccl_lift_block(Bs, L, while(L, C, A), S).
+ccl_lift_item(do(L, A0, C0), S, []) :- !, ccl_lift_x(C0, C, Bs), ccl_lift_one(A0, A), ccl_lift_block(Bs, L, do(L, A, C), S).
+ccl_lift_item(switch(L, C0, A0), S, []) :- !, ccl_lift_x(C0, C, Bs), ccl_lift_one(A0, A), ccl_lift_block(Bs, L, switch(L, C, A), S).
+ccl_lift_item(for(L, I0, C0, P0, A0), S, []) :- !, ( I0 = decl(B0, Vs0) -> ccl_lift_type(B0, B, _), ccl_lift_vars(Vs0, Vs, Bs0), list_to_set(Bs0, Bs1), I = decl(B, Vs) ; ccl_lift_x(I0, I, Bs1) ), ccl_lift_x(f(C0, P0), f(C, P), Bs2), ccl_lift_one(A0, A), append(Bs1, Bs2, Bs), ccl_lift_block(Bs, L, for(L, I, C, P, A), S).
+ccl_lift_item(S0, S, Bs) :- ccl_lift_x(S0, S, Bs).
+ccl_lift_one(S0, S) :- ( compound(S0), ccl_lift_item(S0, S1, Bs), arg(1, S1, L) -> ccl_lift_block(Bs, L, S1, S) ; S = S0 ).
+ccl_lift_block(Bs, L, S, B) :- ( Bs == [] -> B = S ; findall(declare(L, T), member(T, Bs), Ds), append(Ds, [S], Is), B = block(Is) ).
+ccl_lift_vars([], [], []).
+ccl_lift_vars([V0|Vs0], [V|Vs], Bs) :- ( V0 = var(N, T0, I0) -> ccl_lift_type(T0, T, Bs1), ccl_lift_x(I0, I, Bs2), V = var(N, T, I) ; V = V0, Bs1 = [], Bs2 = [] ), ccl_lift_vars(Vs0, Vs, Bs3), append([Bs1, Bs2, Bs3], Bs).
+%% ... a type's own expressions: a bound's, and where it defines a record or an enumeration, a member's bound and an enumerator's value
+ccl_lift_type(T0, T, Bs) :-
+    (   \+ compound(T0) -> T = T0, Bs = []
+    ;   T0 = arr(N0, E0) -> ccl_lift_x(N0, N, Bs1), ccl_lift_type(E0, E, Bs2), T = arr(N, E), append(Bs1, Bs2, Bs)
+    ;   T0 = ptr(Q, E0) -> ccl_lift_type(E0, E, Bs), T = ptr(Q, E)
+    ;   T0 = base(Q, Sps0), ccl_tn_def(T0, K, Tag, Ms0) -> ccl_lift_members(Ms0, Ms, Bs), findall(S1, ( member(S0, Sps0), ( compound(S0), arg(1, S0, Tag0), Tag0 == Tag -> S1 =.. [K, Tag, Ms] ; S1 = S0 ) ), Sps), T = base(Q, Sps)
+    ;   T = T0, Bs = [] ).
+ccl_lift_members([], [], []).
+ccl_lift_members([M0|Ms0], [M|Ms], Bs) :- ( M0 = member(T0, N, W0) -> ccl_lift_type(T0, T, Bs1), ccl_lift_x(W0, W, Bs2), M = member(T, N, W) ; M0 = enumerator(N, E0) -> ccl_lift_x(E0, E, Bs1), Bs2 = [], M = enumerator(N, E) ; M = M0, Bs1 = [], Bs2 = [] ), ccl_lift_members(Ms0, Ms, Bs3), append([Bs1, Bs2, Bs3], Bs).
+%% ... an expression's terms: a statement expression's block is a scope
+ccl_lift_x(X, Y, Bs) :-
+    (   \+ compound(X) -> Y = X, Bs = []
+    ;   X = block(Is0), is_list(Is0) -> ccl_lift_items(Is0, Is), Y = block(Is), Bs = []
+    ;   X = [A|As] -> ccl_lift_x(A, B, Bs1), ccl_lift_x(As, Cs, Bs2), Y = [B|Cs], append(Bs1, Bs2, Bs)
+    ;   ccl_tn_def(X, K, Tag, _), \+ ( Tag == anon, K \== enum ) -> Bs = [X], X = base(Q, Sps), ( Tag == anon -> Y = X ; findall(S1, ( member(S0, Sps), ( compound(S0), arg(1, S0, Tag0), Tag0 == Tag -> S1 =.. [K, Tag, none] ; S1 = S0 ) ), Sps1), Y = base(Q, Sps1) )
+    ;   X =.. [F|As], ccl_lift_x(As, Cs, Bs), Y =.. [F|Cs] ).
 %% C: AN ARRAY OF A NEGATIVE SIZE IN A TYPE NAME (1.6.196; C17 6.7.6.2/1, a constraint): `sizeof(int[-1])' is `array size is negative'; it was a size of
 %% some value, `expression result unused' where it stood alone
 ccl_tn_negative(T) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), ccl_tn_bound(T, B), compound(B), catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0, !, ccl_here(F, L), ccl_refuse_on(F, L, ['array size is negative']).

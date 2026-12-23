@@ -5377,6 +5377,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   DECLARED AGAIN (1.6.196, `ccl_cr_items/3`, `ccl_cr_entries/1`: a class's functions, a template, an alias, a namespace); an
   error that both say at one place is said once, with this walk's notes, a type alias's with the other's words, and at the
   other's place among its line's (`ccl_scd_merge/0`). `test/c/group196/A/dn1.c` to `dn9.c`, `group196/D` redecl. (1.6.203)
+- A TYPE'S NAME IN AN EXPRESSION THAT DEFINES A TYPE (1.6.203; C17 6.2.1/4 and /7, 6.8.4/3, 6.8.5/5; [dcl.type.general]/3, [dcl.fct]/11, a
+  constraint each). In C, `int k = sizeof(struct s { char c[3]; }); struct s l;` was `variable has incomplete type 'struct s'`, a valid
+  program refused, and a second `struct s { ... };` after it was built. The read's tree declares the tag before the statement, an
+  item `struct s { ... };`, and the type name keeps the tag alone (`ccl_tag_lifts/2`, `ccl_lift_items/2`, `ccl_lift_x/3`), so every pass and the
+  walk of the names declared twice see it: an initializer's, a bound's, a member's bound's, a statement's; an `if`'s, a loop's and a
+  `switch`'s stand in a block of the statement's own; an unnamed enumeration's enumerators are declared the same way, and an unnamed
+  record, `offsetof(struct { char c; T m; }, m)`, stays where it is. The walk runs where the read met such a name (`$ccl_tn_tag`). In C++
+  the definition is `'s' cannot be defined in a type specifier`, and a parameter's `'pp' cannot be defined in a parameter type`,
+  each at the type's line (`ccl_tn_defines/3`); an alias's type defines one (`ccl_type_id//4`). They were taken.
+  `test/c/group196/A/td1.c` to `td4.cpp`. (1.6.203)
 - AN ENUMERATION THAT A for DECLARES IS IN SCOPE IN ITS OWN DECLARATORS IN C (1.6.203; C17 6.2.1/7, 6.8.5/5; a clause of
   `ccl_cleanup_for/6`): `for (enum { i, j = 3 } k = i; k < j; k++)` was `use of undeclared identifier 'i'`, since a block's
   enumerators are noted where its declaration is an item; the declaration stands before the loop, in a block of the two.
@@ -27034,10 +27044,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `expected '}'` at the line of the last token kept; a call that the file's end cuts has its own error alone, not the parser's
   after it; and an address for a narrower integer in a list's item or a static local, `int a[1] = { "x" };`, has its first word
   alone.
-- A NAME DECLARED TWICE, WHAT 1.6.203 LEAVES (the C reader's topic): a tag or an enumerator that a type's name in an
-  expression defines, `int v = sizeof(struct s { int a; }); struct s { int b; };`, joins no scope, and C++'s words of one,
-  `'s' cannot be defined in a type specifier`, are not said; a header with no guard included three times has its errors once,
-  where clang says them at each later `#include`; a preprocessor's warning of such a header stands by its first inclusion's
+- A NAME DECLARED TWICE, WHAT 1.6.203 LEAVES (the C reader's topic): a tag that an enumerator's value defines, `enum { Z = sizeof(struct
+  s { char x[7]; }) }; struct s i;`, is not declared (the value is folded as it is read, `variable has incomplete type`), and the note of a
+  tag that a member's bound defines, defined again, is not said; C++'s `'rr' cannot be defined in the result type of a
+  function` and a conversion function's are not said; a header with no guard included three times has its errors once, where
+  clang says them at each later `#include`; a preprocessor's warning of such a header stands by its first inclusion's
   place; C++'s tag defined again under another key at file scope has its two errors in the other order; and a member
   declared again in a class has no `-Wredeclared-class-member`.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,

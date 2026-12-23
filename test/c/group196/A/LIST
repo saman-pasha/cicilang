@@ -236,3 +236,7 @@ ppwords|w|pe2.c|-E -Wno-unused-command-line-argument
 macargs|w|pe2.c|-E -w -Wno-unused-command-line-argument
 stray|w|sc15.c|
 stray|w|sc16.c|
+typedefs|w|td1.c|
+typedefs|r|td2.c|
+typedefs|w|td3.cpp|
+typedefs|r|td4.cpp|
