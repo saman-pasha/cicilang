@@ -5878,9 +5878,10 @@ ir_call(id(B), [AP|Rest], none, base([], [void])) :- ir_va_intrinsic(B, I, N), l
 %% sequentially consistent, the standard's own default.
 ir_call(id(B), [P, X, MO], V, ET) :- ir_atomic_rmw(B, Op0, After0), memberchk(Op0, [add, sub]), ir_atomic_ptr_place(P), !, ir_atomic_ptr_rmw(B, P, X, MO, no, Op0, After0, V, ET).   % a pointer's (0.208)
 ir_call(id(B), [P, X, MO], V, ET) :- ir_atomic_rmw(B, Op0, After0), !,
-    ir_atomic_place(B, P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ir_convert(XV0, XT, XL, ET, EL, XV), ir_atomic_order(MO, Ord), ir_rmw_fp(EL, Op0, Op), ir_rmw_fp(EL, After0, After),
+    ir_atomic_place(B, P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ir_convert(XV0, XT, XL, ET, EL, XV), ir_atomic_order(MO, Ord), ir_rmw_of(ET, EL, Op0, Op), ir_rmw_of(ET, EL, After0, After),
     ir_fresh(R), ir_ins([R, ' = atomicrmw ', Op, ' ptr ', PV, ', ', EL, ' ', XV, ' ', Ord]),
     (   After == none -> V = R
+    ;   memberchk(After-CC, [max-sgt, min-slt, umax-ugt, umin-ult]) -> ir_fresh(C1), ir_ins([C1, ' = icmp ', CC, ' ', EL, ' ', R, ', ', XV]), ir_fresh(V), ir_ins([V, ' = select i1 ', C1, ', ', EL, ' ', R, ', ', EL, ' ', XV])   % the greater or the lesser one after (1.6.199)
     ;   After == nand -> ir_fresh(A1), ir_ins([A1, ' = and ', EL, ' ', R, ', ', XV]), ir_fresh(V), ir_ins([V, ' = xor ', EL, ' ', A1, ', -1'])   % nand's value after (1.6.88)
     ;   ir_fresh(V), ir_ins([V, ' = ', After, ' ', EL, ' ', R, ', ', XV]) ).
 ir_call(id('__atomic_load_n'), [P, MO], V, ET) :- !,
@@ -5926,6 +5927,10 @@ ir_call(id('__atomic_compare_exchange_n'), [P, E, D, W, SO, FO], V, base([], [bo
     ir_atomic_place('__atomic_compare_exchange_n', P, PV, ET, EL), ir_expr(E, EV, _, _), ir_expr(D, DV0, DT, DL), ir_convert(DV0, DT, DL, ET, EL, DV),
     ir_fresh(DS), ir_alloca(DS, EL), ir_ins(['store ', EL, ' ', DV, ', ptr ', DS]), ir_atomic_cas_mem(ET, PV, EV, DS, W, SO, FO, Ok),
     ir_fresh(V), ir_ins([V, ' = zext i1 ', Ok, ' to i8']).
+%% GCC'S FLAG OF A BYTE (1.6.199; its manual's `__atomic' built-ins): `__atomic_test_and_set(p, mo)' puts 1 in the byte at p and says
+%% whether it held another value than 0, `__atomic_clear(p, mo)' puts 0 there; each was `call to undeclared function'
+ir_call(id('__atomic_test_and_set'), [P, MO], V, base([], [bool])) :- !, ir_expr(P, PV, _, _), ir_atomic_order(MO, Ord), ir_fresh(R), ir_ins([R, ' = atomicrmw xchg ptr ', PV, ', i8 1 ', Ord]), ir_fresh(V1), ir_ins([V1, ' = icmp ne i8 ', R, ', 0']), ir_fresh(V), ir_ins([V, ' = zext i1 ', V1, ' to i8']).
+ir_call(id('__atomic_clear'), [P, MO], none, base([], [void])) :- !, ir_expr(P, PV, _, _), ir_atomic_order(MO, Ord), ir_ins(['store atomic i8 0, ptr ', PV, ' ', Ord, ', align 1']).
 ir_call(id('__atomic_thread_fence'), [MO], none, base([], [void])) :- !, ir_atomic_order(MO, Ord), ir_ins(['fence ', Ord]).
 %% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84, ccl_sync_builtin/3): the `__atomic_*' builtin with the order as its last operand;
 %% the lock's release a store of zero, the barrier a fence, and the two compare-and-swaps one cmpxchg, which answers the old
@@ -5950,7 +5955,7 @@ ir_call(id(B), [P, O, N], V, T) :- memberchk(B, ['__sync_val_compare_and_swap', 
 ir_call(id(B), [P, X, MO], V, ET) :- ir_c11_rmw(B, Op0), memberchk(Op0, [add, sub]), ir_atomic_ptr_place(P), !, ir_atomic_ptr_rmw(B, P, X, MO, yes, Op0, none, V, ET).   % a pointer's (0.208)
 ir_call(id(B), [P, X, MO], V, ET) :- ir_c11_rmw(B, Op0), !,
     ir_atomic_place(B, P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ir_convert(XV0, XT, XL, ET, EL, XV),
-    (   ir_atomic_scalar_ll(EL) -> ir_atomic_order(MO, Ord), ir_rmw_fp(EL, Op0, Op), ir_fresh(V), ir_ins([V, ' = atomicrmw ', Op, ' ptr ', PV, ', ', EL, ' ', XV, ' ', Ord])
+    (   ir_atomic_scalar_ll(EL) -> ir_atomic_order(MO, Ord), ir_rmw_of(ET, EL, Op0, Op), ir_fresh(V), ir_ins([V, ' = atomicrmw ', Op, ' ptr ', PV, ', ', EL, ' ', XV, ' ', Ord])
     ;   Op0 == xchg   % AN EXCHANGE OF AN OBJECT THAT NO INSTRUCTION TAKES AS IT IS (0.208): through temporaries of its values, the integer of its size or libatomic's routine
     ->  ir_fresh(Tx), ir_alloca_typed(Tx, ET), ir_ins(['store ', EL, ' ', XV, ', ptr ', Tx]), ir_fresh(Tr), ir_alloca_typed(Tr, ET),
         ir_atomic_xchg_mem(ET, PV, Tx, Tr, MO), ir_fresh(V), ir_ins([V, ' = load ', EL, ', ptr ', Tr])
@@ -6516,12 +6521,18 @@ ir_va_overflow(P, Size, Align, Addr) :-
     Step is (Size + 7) // 8 * 8,
     ir_fresh(Next), ir_ins([Next, ' = getelementptr i8, ptr ', Addr, ', i64 ', Step]), ir_ins(['store ptr ', Next, ', ptr ', OvP]).
 ir_c11_rmw('__c11_atomic_fetch_add', add). ir_c11_rmw('__c11_atomic_fetch_sub', sub). ir_c11_rmw('__c11_atomic_fetch_and', and).
+ir_c11_rmw('__c11_atomic_fetch_max', max). ir_c11_rmw('__c11_atomic_fetch_min', min). ir_c11_rmw('__c11_atomic_fetch_nand', nand).
 ir_c11_rmw('__c11_atomic_fetch_or', or).   ir_c11_rmw('__c11_atomic_fetch_xor', xor). ir_c11_rmw('__c11_atomic_exchange', xchg).
 %% A FLOATING OBJECT'S ADDITION AND SUBTRACTION ARE LLVM'S `fadd' AND `fsub' (0.206): C++20's `std::atomic<float>::fetch_add'
 %% is `__c11_atomic_fetch_add' over a float, and `atomicrmw add' of one LLVM refused (`operand must be an integer')
 ir_rmw_fp(EL, add, fadd) :- ir_fp_ll(EL), !.
 ir_rmw_fp(EL, sub, fsub) :- ir_fp_ll(EL), !.
 ir_rmw_fp(_, Op, Op).
+%% THE GREATER AND THE LESSER ONE, `__atomic_fetch_max(p, v, mo)', `__atomic_max_fetch', min's and C11's `__c11_atomic_fetch_max'
+%% (1.6.199; clang's Builtins.td): LLVM's max and min of a signed type, umax and umin of an unsigned one or a pointer. Each was
+%% `call to undeclared function'
+ir_rmw_of(T, _, Op0, Op) :- memberchk(Op0-Op, [max-umax, min-umin]), \+ ir_signed(T), !.
+ir_rmw_of(_, EL, Op0, Op) :- ir_rmw_fp(EL, Op0, Op).
 ir_cmpxchg_fail(release, monotonic) :- !.                                                         % a failure ordering is never a release
 ir_cmpxchg_fail(acq_rel, acquire) :- !.
 ir_cmpxchg_fail(O, O).
@@ -6537,6 +6548,8 @@ ir_atomic_rmw('__atomic_or_fetch', or, or).        ir_atomic_rmw('__atomic_fetch
 ir_atomic_rmw('__atomic_xor_fetch', xor, xor).     ir_atomic_rmw('__atomic_fetch_xor', xor, none).
 ir_atomic_rmw('__atomic_nand_fetch', nand, nand).   ir_atomic_rmw('__atomic_fetch_nand', nand, none).   % ~(old & v) after (1.6.88)
 ir_atomic_rmw('__atomic_exchange_n', xchg, none).
+ir_atomic_rmw('__atomic_max_fetch', max, max).     ir_atomic_rmw('__atomic_fetch_max', max, none).
+ir_atomic_rmw('__atomic_min_fetch', min, min).     ir_atomic_rmw('__atomic_fetch_min', min, none).
 ir_atomic_place(B, P, PV, ET, EL) :-
     ir_expr(P, PV, PT, _), ccl_resolve_type(PT, PT1),
     ( PT1 = ptr(_, ET0) -> true ; PT1 = arr(_, ET0) -> true ; ir_fail(atomic_builtin(B)) ),
