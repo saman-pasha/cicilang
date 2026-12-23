@@ -8,6 +8,7 @@
 %% A temporary of a class with a DESTRUCTOR is declared in a block wrapped around the statement and destroyed by a
 %% call after it -- `v.push_back(Tag(1))' constructed the temporary and left it alive for good, and a class holding
 %% an owner leaked one buffer per call.
+cpp_stmt(Ctx, S, Out) :- cpp_rc_walks, !, cpp_rc_stmt(Ctx, S, Out).   % an error of the statement noted, the walk goes on (1.6.196, ccl_recover.pl)
 cpp_stmt(Ctx, S, Out) :-
     ( compound(S), arg(1, S, SL), integer(SL), SL > 0 -> nb_setval('$cpp_line', SL) ; true ),   % the line a refusal made inside the statement's expressions is reported at (0.117; the access control)
     ccl_global('$cpp_temps', Outer, none), nb_setval('$cpp_temps', []),
@@ -405,7 +406,7 @@ cpp_for_redef(_, _).
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
 cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
     ( catch(( ccl_type_of(E1, T0), ccl_promote(T0, P1), ccl_resolve_type(P1, PT) ), _, fail), ccl_is_integer(PT) -> true ; PT = none ),
-    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, W) -> cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
+    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, V, W) -> memberchk(L0-_-V, Cs), nb_setval('$ir_fail_note', case(L0)), cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
 cpp_switch_dups(_, _, _).
 cpp_case_zip([], [], []).
 cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).
@@ -453,7 +454,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> true ; \+ nb_current('$cpp_uneval', yes) ),
     ( catch(( cpp_expr(Ctx, E, E1), cpp_with_ce(cpp_const_bool(E1, V0)) ), _, fail) -> V = V0 ; V = unfolded ),
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
-    ( V == unfolded -> Err = static_assert_unfolded ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), Err = static_assert_failed(Text) ),
+    ( V == unfolded -> Err = static_assert_unfolded ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), ( nb_getval('$cpp_in_lib', no) -> dr_assert_note(E, L, Text) ; true ), Err = static_assert_failed(Text) ),
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
     throw(error(Err, here(none, L1))).
 cpp_static_assert(_, _, _, _).
@@ -779,6 +780,7 @@ cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A 
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 cpp_stmts(_, [], []).
+cpp_stmts(Ctx, Ss, Out) :- cpp_rc_walks, Ss = [_|_], !, cpp_rc_stmts(Ctx, Ss, Out).
 %% A TYPEDEF IN A BLOCK IS SUBSTITUTED INTO THE STATEMENTS THAT FOLLOW IT, as a template's parameter already is.
 %% libc++ writes `using _ValueType = typename iterator_traits<_ContiguousIterator>::value_type;' inside
 %% __uninitialized_allocator_relocate and names _ValueType in the lines below -- and the typedef TABLE is one per

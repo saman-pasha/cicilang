@@ -538,7 +538,7 @@ cpp_first_return_plain(declare(_, base(_, [E])), Ss, Ss) :- compound(E), ( E = e
 cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [declare(L, base([], [S0])), D1|Ss]) :- Vs \== [],
     (   cpp_plain_local(S0, K, N, _), \+ '$cpp_localst'(_, N) -> T =.. [K, N, none] ; cpp_enum_hides(S0, _, N, _), N \== anon -> T = enum(N, none) ),
     cpp_subst_term(S0, T, declaration(L, Sto, base(Q, [S0]), Vs), D1).
-cpp_declare_only(Ctx, S) :- ( catch(cpp_stmt(Ctx, S, _), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
+cpp_declare_only(Ctx, S) :- ( catch(cpp_rc_off(cpp_stmt(Ctx, S, _)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
 cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object]) -> true ; W = static_member_use(_) ).

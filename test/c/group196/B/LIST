@@ -120,7 +120,7 @@ libdecl|w|libdecl3.c|
 libdecl|w|libdecl4.c|
 libdecl|w|libdecl1.c|--target=arm64-apple-macosx15
 libdecl|w|libdecl2.c|-std=c17
-libdecl|w|libdecl2.c|-fno-builtin
+libdecl|w|libdecl1.c|-fno-builtin
 libobj|w|libobj1.c|
 libobj|w|libobj2.c|
 libobj|w|libobj3.c|
