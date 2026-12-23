@@ -11982,6 +11982,37 @@ is in `test/cpp/run/`.
   'l'` now, `[*this] { k = 5; }` `read-only variable is not assignable` (`cpp_const_assign/2`, `cpp_captured_path/3`). A
   library's body keeps the choice by the arguments where no candidate fits its const. `test/c/group196/H/objcall1.cpp`
   to `objcall5.cpp`. (1.6.196)
+- THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST (1.6.201; [over.match.conv]/1, [over.match.funcs]/4,
+  [stmt.switch]/2, [over.built]/12; `cpp_conv_twin/2`, `cpp_conv_op/6`, `cpp_mangle_q/5`, `cpp_builtin_via_conv/4`):
+  `operator int() const` beside `operator int()` is a function of its own, `_ZNK1AcviEv` beside `_ZN1AcviEv` -- the two
+  had one symbol, `invalid redefinition of function` --, and a const object, or a `const int *` beside an `int *`, took
+  the first declared. Of those whose result is the target itself, then of those that fit it, one whose const is the
+  object's comes first, and a member that the object's const does not let run is none. A `switch` over a class value is
+  over its conversion to an integer or an enumeration, which was `statement requires expression of integer type`, and
+  the built-in subscript converts its index and its pointer, which was `no_operator([])`.
+  `test/c/group196/H/convtwin1.cpp` to `convtwin3.cpp`. (1.6.201)
+- THE PROGRAM'S CONST IN A LIBRARY'S TEMPLATE (1.6.201; [dcl.typedef]/1, [basic.type.qualifier]/5; `cpp_const_td/1`,
+  `cpp_note_const_td/2`, `cpp_const_td_open/2`, `cpp_shape_const/2`): over `typedef const F CF;` `std::invoke(cf)`,
+  `std::ref(cf)()`, `std::apply(cf, ...)`, a pair's `p.first` and `std::bind(cf)()` called F's `operator()` that is not
+  const, and `std::begin(v)` over `typedef const std::vector<int> CV;` gave an iterator, each with no word: the const of
+  a typedef's name was the program's own code's alone. A name that the program declares so is const in the library's
+  bodies too, and a type that a template deduces from it is the const type itself; the library's own typedefs are read
+  in their classes' words. AND A CALL OF A FUNCTION TEMPLATE IS REMEMBERED WITH ITS ARGUMENT'S OBJECT'S CONST: `int a()
+  const { return ap(f); } int b() { return ap(f); }` over `template <class X> int ap(X &x) { return x(); }` made
+  `ap<const F>` for both, `2 2` where clang++ answers `2 1`, since the candidates of a call of the same words were kept
+  by the member's own type. `test/c/group196/H/tdconstlib1.cpp` to `tdconstlib4.cpp`, `shapeconst.cpp`. (1.6.201)
+- A BRACED MEM-INITIALIZER, AND A REFERENCE BOUND TO A BRACED LIST (1.6.201; [over.match.list]/1.1, [class.base.init]/7,
+  [dcl.init.list]/3.9, /3.10; `cpp_braced_args/3`, `cpp_il_inits/3`, `cpp_il_ctor_for/3`, `cpp_ref_braced/3`): `struct A
+  { std::vector<int> w; A() : w{3} {} };` made three zeros where clang++ makes one 3, and `v{1, 2}` one 2, a base's and
+  a delegating `L{1, 2}` too. The reader marks the braces, `'$braced'(X)` of one item and `'$bracedl'(Xs)` of more, and
+  where an initializer-list constructor of the member's, the base's or the class's own takes the items their list is the
+  one argument; an item that no constructor of the element takes leaves that constructor no candidate. Outside a
+  statement's walk a list of objects waits for one, `compound_lit(initializer_list<T>, init('$il'(T, Items)))`, which
+  `cpp_expr/3` builds: a default member initializer's `std::vector<S> v{1, 2};` was `no matching constructor for
+  initialization of 'S'`. A reference to a list of one item of its own type is that item, and any other is a temporary
+  of the referent: `const L &r = {5};` over a class with an initializer-list constructor called the one over an int, and
+  `const K &k = {1, 2};` was refused; a non-const lvalue reference is clang++'s error. `test/c/group196/H/memlist1.cpp`
+  to `memlist3.cpp`, `reflist1.cpp`, `reflist2.cpp`, `reflist_bad1.cpp`, `reflist_bad2.cpp`. (1.6.201)
 - A non-const member is no candidate on a const object ([over.match.funcs]/5; `cpp_const_viable/1` in `cpp_method`): a
   static member, one with an explicit object parameter and a closure's `operator()` (const unless `mutable`, which
   is not marked) excepted. Why: it was only scored lower, so `range<const transform_view<filter_view<...>>>` held
@@ -17551,6 +17582,15 @@ in the first topic (The ccllib gate).
   `for (; 0;)` are walked as any loop. `test/c/run/loopjoins.c`, as C and as C++; refused,
   `test/c/safe/loop_break_refine.c` (a break, which leaves with what it holds), `do_once_twice.c` (a do-while(0) that
   frees, and a free after it), `do_cond_leak.c` (new memory that a do-while's end holds). (1.6.18)
+- THE TWO ROADS OF A CONDITION (1.6.201; C17 6.5.13/4, 6.5.14/4, 6.5.15/4; `ck_cond_walk/4`, `ck_cond_next/4`,
+  `ck_expr_ends/1`, `ck_refine_logical/4`, `ck_loop_cond/3`, `ck_loop_join/3`): the right operand of an `&&` is walked
+  where the left one held, and of an `||` where it did not; a road whose expression does not return ends there; and what
+  leaves the operator is each road's own state. `q && (free(q), 1);` and `p != NULL || (die(1), 0);` were joined with no
+  test, `plain pointer not consumed` after the first, and `if (argc > 5 && (free(p), die(2), 1)) return 1;` had the
+  memory live in the branch that no path reaches. A loop keeps the two roads of its condition apart from pass to pass,
+  so `while (n < 3 && (l = strdup("a")) != NULL) { free(l); }` is taken: the freed l of the road that ends the loop was
+  joined with the new one of the next pass, `use after free`. `test/c/group196/H/cond1.c`; refused, `cond_bad1.c` to
+  `cond_bad4.c`. (1.6.201)
 - A LOOP'S BODY IS WALKED AGAIN WHILE A PASS CHANGES WHAT THE NEXT ONE FINDS (1.6.19; `ck_loop_passes/8`,
   `ck_do_passes/8`, `ck_loop_pass/6`, `ck_loop_more/2`): the next pass starts from the join of the last one's start and
   its end -- the body's end and its continues, through the step; a `do`'s where its condition holds --, and the passes
@@ -18397,16 +18437,17 @@ in the first topic (The ccllib gate).
   hands v, as a local pointer's do (`ck_points_to/3`): the call is `a borrow handed to a call that may replace its
   owner`, and a borrow of the field read after the call `use of a borrow after a call`. `test/c/run/recordlits.c`;
   refused, `test/c/safe/record_ptr_into_call.c`, `record_ptr_after_call.c`. (1.6.127)
-- OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`): of a join's, a
-  holder's, what a library member is handed -- a local's before a parameter's or static storage's (0.216), and of two
-  locals the inner one, whose scope ends first (`ck_inner_of/2`): a vector given `&a` and then an inner block's `&b`
-  kept a's, and was used after b's end unseen (`test/cpp/libtwolocals.cpp`). OF TWO THAT DANGLE ALIKE, THE ONE OUTSIDE
-  THE RESULT'S TIE (1.6.153, `ck_outside_tie/3` in `ck_merge_state/3`): two parameters dangle alike, so `push(v, a);
-  push(v, b); return v;` and `p = c ? a : b; return p;` under `tie a` kept a, and b left with the result unseen; each is
-  `value not within its tie` now (`test/ccllib/safe/borrows_tie_other.c`, `test/c/safe/tie_cond_arm.c`). A CONDITIONAL
-  OF TWO ARMS THAT BORROW borrows the one that dangles first (1.6.153, `ck_borrows_from/3`): it took its first arm
-  alone, so `p = c ? outer : inner;` in a block, read after the block, was built and read a dead local
-  (`test/c/safe/cond_inner_arm.c`).
+- OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`; of a compound
+  literal's items too, 1.6.201: `*b = (struct R){ b->q->p, &u };` was the first item's, a parameter's, and u's address
+  left the function): of a join's, a holder's, what a library member is handed -- a local's before a parameter's or
+  static storage's (0.216), and of two locals the inner one, whose scope ends first (`ck_inner_of/2`): a vector given
+  `&a` and then an inner block's `&b` kept a's, and was used after b's end unseen (`test/cpp/libtwolocals.cpp`). OF TWO
+  THAT DANGLE ALIKE, THE ONE OUTSIDE THE RESULT'S TIE (1.6.153, `ck_outside_tie/3` in `ck_merge_state/3`): two
+  parameters dangle alike, so `push(v, a); push(v, b); return v;` and `p = c ? a : b; return p;` under `tie a` kept a,
+  and b left with the result unseen; each is `value not within its tie` now (`test/ccllib/safe/borrows_tie_other.c`,
+  `test/c/safe/tie_cond_arm.c`). A CONDITIONAL OF TWO ARMS THAT BORROW borrows the one that dangles first (1.6.153,
+  `ck_borrows_from/3`): it took its first arm alone, so `p = c ? outer : inner;` in a block, read after the block, was
+  built and read a dead local (`test/c/safe/cond_inner_arm.c`).
 - WHAT A HOLDER HOLDS GOES WITH ITS VALUE (1.6.153; `ck_held_carried/5` in `ck_move_fields/6`, `ck_value_held/5` in the
   declaration's and the assignment's walk and in `ck_fill/7`): a record or a container of borrows copied, moved or
   assigned whole into a local gives it the borrows under its `$held`, and the local is a holder; a container made by a
@@ -18667,10 +18708,31 @@ in the first topic (The ccllib gate).
   stream that is not null), the program's own by the returns of its walk -- the class of each return's value where
   `*out` is live there, a return of a conditional over `*out` read as an `if`. On a road of a test that admits no class
   with memory the pointer holds nothing. The value tested is the call, an assignment of it, or a local that the call's
-  result is the one write of; a comparison is with zero, with `-1` or with a null. A result that is no constant says
-  nothing, and neither does a local written twice: the road of failure holds the memory, and its return is refused
-  (`out_fail_other.c`, `out_result_rewritten.c`). `test/c/run/outmemory.c`; refused, `test/c/safe/out_fail_other.c`,
-  `out_result_rewritten.c`, `out_two_leak.c`. (1.6.128)
+  result is the one write of; a comparison is with zero, with `-1` or with a null. A result that no road tells (the next
+  bullet) says nothing, and neither does a caller's local written twice: the road of failure holds the memory, and its
+  return is refused (`out_fail_other.c`, `out_result_rewritten.c`). `test/c/run/outmemory.c`; refused,
+  `test/c/safe/out_fail_other.c`, `out_result_rewritten.c`, `out_two_leak.c`. (1.6.128)
+- AN ALLOCATOR'S SUMMARY HAS EACH ROAD OF ITS BODY TO ITS OWN RETURN (1.6.201; `ck_split_body/3`, `ck_int_const/2`,
+  `ck_one_return/3`): `int rc = -1; ... if (!p) goto done; *out = p; rc = 0; done: return rc;` had one state and one
+  value at its label for both roads, so the caller's road of failure held the memory, `plain pointer not consumed`. What
+  follows an `if` stands in both its branches and what follows a label at its gotos, up to a bound; an integer local
+  that a road gives constants alone, or that a test on it tells, is of its class at that road's return; a conditional's
+  value, a comparison's and an allocating call's result are returned by their roads, and a call of a function whose body
+  is one return is that value over its arguments. A constant is any that the read folds, an enumerator and a macro's
+  among them. A body of another shape, a jump into a loop, is walked as it is. `test/c/group196/H/alloc1.c`, `alloc2.c`;
+  refused, `alloc_bad1.c` to `alloc_bad13.c`. (1.6.201)
+- AN ALLOCATOR MAY READ WHAT ITS POINTER HELD, FREE IT AND LEAVE IT (1.6.201; `ck_out_first_use/3`,
+  `ck_release_roads/5`, `ck_out_freed/3`, `ck_out_prior/4`, `ck_kept_old/3`, `ck_handers/2`, `ck_hands_on/3`,
+  `ck_callees_first/3`, `ck_note_realloc/2`): AN IN-OUT PARAMETER, `q = realloc(*buf, n); if (!q) return -1; *buf = q;`,
+  `if (*out) free(*out);` and `char *old = *out; ... free(old);`, was `no owner behind: '*out'`: its first use is a read
+  or a test, so the pointee is what the caller's pointer held, live or null, and a road that stores nothing leaves it as
+  it was; the call ends the copies of the old pointer. A ROAD OF FAILURE THAT FREES WHAT IT STORED AND LEAVES THE
+  POINTER, `if (bad) { free(*out); return -1; }`, was `owner leaked: '*out'`: the caller's pointer is freed on the roads
+  of those results and holds memory on the others, and may be either until the result is tested. A FUNCTION THAT HANDS
+  ITS PARAMETER ON to an allocator or a releaser is one, `return asprintf(out, "n%d", n);`, each callee's summary before
+  its caller's. 600 programs made by chance of these forms under the address sanitizer: none that the check takes leaks,
+  frees twice or reads what is freed. `test/c/group196/H/alloc1.c`, `alloc2.c`; refused, `alloc_bad1.c` to
+  `alloc_bad13.c`. (1.6.201)
 - A FREED POINTER WHOSE ADDRESS A FUNCTION OF THE UNITS TAKES AND ONLY STORES THROUGH IS GIVEN A VALUE BY IT (1.6.126;
   `'$ck_ptr_fillers'`, `ck_fills_through/2`, `ck_fills_param/2`, `ck_freed_addrs/5` in `ck_anchor_addrs/3`): `free(p);
   init(&p);` over `void init(char **p) { *p = 0; }` kept p freed, and its next read was `use after free`, where clang
@@ -19179,12 +19241,12 @@ in the first topic (The ccllib gate).
   `ck_flow_write/3`, `ck_flow_locals_fix/5`, `ck_flow_in/1`, `'$ck_flow_ljs'`): `char *p = strchr(s, '='); *right = p +
   1;` stores s's borrow -- each value that the function gives the local, nulls aside, is the parameter, a pointer moved
   within it, a place that a C library call answers in it (`ck_library_place/3`) or another such local. A store that is
-  no flow is refused in the function as before: of a local's borrow, of an owner's, of a local that two parameters may
-  give, of a parameter that the function gave another value, of a compound literal's value. `test/c/run/recordholds.c`,
-  as C++ too; refused, `test/c/safe/flow_local_to_global.c`, `flow_loose_to_global.c`, `flow_out_holder.c`,
-  `flow_escapes.c`, `flow_two_params.c`, `flow_param_reassigned.c`, `flow_literal_store.c`, `flow_reassigned.c`,
-  `flow_local_join.c`, `flow_read_after_free.c`, `flow_by_value.c`, `flow_out_read_after_free.c`, `flow_out_escapes.c`.
-  Fixtures: `flowmember.cpp`, `flowwrap.cpp`, `flowfree.cpp`, `flowview.cpp`, `flowout.cpp`, `flowglobalvec.cpp`,
+  no flow is refused in the function as before: of a local's borrow, of an owner's; since 1.6.201 a local that two
+  parameters give, a parameter that the function writes again and a compound literal carry each of theirs (the next
+  bullet). `test/c/run/recordholds.c`, as C++ too; refused, `test/c/safe/flow_local_to_global.c`,
+  `flow_loose_to_global.c`, `flow_out_holder.c`, `flow_escapes.c`, `flow_reassigned.c`, `flow_local_join.c`,
+  `flow_read_after_free.c`, `flow_by_value.c`, `flow_out_read_after_free.c`, `flow_out_escapes.c`. Fixtures:
+  `flowmember.cpp`, `flowwrap.cpp`, `flowfree.cpp`, `flowview.cpp`, `flowout.cpp`, `flowglobalvec.cpp`,
   `flowstaticlocal.cpp`; `test/cpp/run/flowstores.cpp` builds what the flows let through. A VALUE COMPUTED FROM A
   PARAMETER IS STORED AS THE PARAMETER IS (0.221; `ck_flow_value/3`, `ck_flow_pointee/1`): a pointer or an iterator
   moved within what it points into by an integer (`p + n`, `n + p`, `p - n`; `ck_flow_ptr_operand/2`: `b - a` of two
@@ -19192,6 +19254,32 @@ in the first topic (The ccllib gate).
   was refused in 0.221's gate) and a place in a pointer parameter's pointee (`&p->f`, `&p[i]`, `&*p`), which no flow
   took: `out.push_back(&p->v)` over the caller's `&s` let `s` escape with `out`, and `out.push_back(p + 1)` over a local
   array alike. `flowarith.cpp`, `flowarith2.cpp` (refused), `test/cpp/run/flowarithok.cpp`.
+- A LOCAL'S ADDRESS STORED THROUGH A POINTER THAT THE WALK DOES NOT FOLLOW GOES TO THAT POINTER'S TARGETS (1.6.201;
+  `ck_fl2_unknown/4`, `ck_fl2_hold/4`, `ck_mem_unhold/3`, `ck_fl2_static/6`, the first clause of `ck_no_escape/2`):
+  `struct S *w = a->q; w->p = &x;`, `get()->p = &x;` over a function that answers static storage's address, `s.p->q =
+  &x;` over a record that holds a global's, and `int **slot = &h->p; if (c) slot = &h->q; *slot = &x;` were built, and a
+  dead local's address stood in what the caller reads. By the scan of the bullet below a target that a parameter reaches
+  or that is static is `borrow_stored`; a local, `struct In *i = (struct In *)&s; i->q = &x;`, holds the borrow and goes
+  out with it no more; new memory's holder holds it, so `b->q = &x; return b;` is `borrow_escapes`; and a member given
+  what is no local's borrow holds none. What a function of another unit gives is not told, and such a store is built
+  still. Refused, `test/c/group196/H/farstore_bad1.c` to `farstore_bad10.c`; taken, `flows1.c` to `flows5.c`. (1.6.201)
+- ... AND OF WHAT ITS PARAMETERS' OBJECTS HOLD (1.6.201; C17 6.5.2.3, 6.5.16.1; `ck_fl2/1`, `ck_fx_compile/4`,
+  `ck_fl2_rounds/3`, `ck_fx_answer/2`, `ck_fl2_store/4`, `ck_fl2_names/6`, `'$ck_fl2_forms'`): `d->p = s->p`, `*d = *s`,
+  a swap `t = *a; *a = *b; *b = t;`, a cursor's `*ps = s` over `s = *ps`, a list linked, unlinked and reversed,
+  `out[n++] = strtok(NULL, " ")` and a copy constructor's `p(o.p)` were `a borrow stored where it cannot be followed` in
+  the function, where clang builds each, or carried nothing. A second scan of each function has its SOURCES -- a
+  parameter's value, a pointer read out of what a parameter reaches, a local's address, static storage -- and its
+  TARGETS -- the object that a parameter points to, one that a pointer in it reaches, an object of static storage. A
+  local's sources are the union over every write of its name, of its members and through its address, to a fixpoint, so
+  a conditional's arms, a compound literal's items, a local that two parameters give and one that another function's
+  flow writes carry each of theirs. The function's expressions are read once, as terms over its locals, and the rounds
+  over the functions ask the terms alone: 600 functions cost what they did. Where every source and every target of a
+  store is known the store is taken in the function, and a CALL hands the borrows of each source, read before the call,
+  to each target's object: the one that the argument names and those that its pointers reach. Where a source or a target
+  is not known the store is no flow, and the walk refuses it as before. 355 programs made by chance of such stores, each
+  run under clang's address sanitizer: none that the check takes dangles. `test/c/group196/H/flows1.c` to `flows5.c`,
+  `copyholds.cpp`, `copyholds2.cpp`; refused, `flows_bad1.c` to `flows_bad14.c`, `copyholds_bad1.cpp`,
+  `copyholds_bad2.cpp`. (1.6.201)
 - THE C LIBRARY'S OUT-PARAMETERS THAT TAKE A PLACE IN AN ARGUMENT ARE FLOWS (1.6.128; the record of 0.299; C17
   7.22.1.3/5 and 7.22.1.4/5: `strtod` and `strtol` store a pointer to the final string in the object that `endptr`
   points to; 7.29.4.5.7; POSIX's `strtok_r`; `ck_lib_flow/3` in `ck_flow_store/4`, `ck_flow_write/3`): after `strtol(s,
@@ -26389,17 +26477,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   owner confirmed at 0.190; in C, a library header's function that the unit uses and lowers with it is not either
   (`ck_library_fn/1`, `'$ir_hlib'/1`; 0.212). What a library object holds is followed since 0.216, and what a local's
   storage holds, where a store lands and what a function of the program stores since 0.217 (the safe part's topics),
-  with these limits: a store through a pointer the check does not follow -- a call's result, an own pointer's pointee, a
-  pointer member (`s.p->q = &x`), a local pointer whose type is not the borrowed local's -- is accepted; a flow is found
-  by the forms alone: a store of a conditional's value, of a compound literal or of a local that two parameters may
-  give, through a pointer the function computes, or into an object reached through a pointer member, is none, and a copy
-  constructor's member stores carry nothing; a container, an array and a whole struct each hold one `$held` key, so what
-  one element or one member of a copy holds is what all of them hold; a free library function stores by its template's
-  name, the swaps, fills, copies and generators of `<algorithm>` and `<utility>`, and any other stores nothing; a slot
-  reached through a reference whose type the walk does not know is checked for a local's address only; a lookup is known
-  by its member's name, and another non-const member's argument counts as stored. A pointer that the function computes
-  and then writes again is not followed, and a map's one `$held` key keeps the borrow of an element the program has
-  erased, so a read after the local's end is refused (`borrow_after_move`) where nothing dangles.
+  with these limits: a store through a pointer that another unit's function gave is accepted; a container, an array and
+  a whole struct each hold one `$held` key, so what one element or one member of a copy holds is what all of them hold;
+  a free library function stores by its template's name, the swaps, fills, copies and generators of `<algorithm>` and
+  `<utility>`, and any other stores nothing; a slot reached through a reference whose type the walk does not know is
+  checked for a local's address only; a lookup is known by its member's name, and another non-const member's argument
+  counts as stored. A map's one `$held` key keeps the borrow of an element the program has erased, so a read after the
+  local's end is refused (`borrow_after_move`) where nothing dangles.
 - A `std::pmr::polymorphic_allocator`'s block and a `memory_resource`'s are borrows of the object that hands them out,
   as any library member's plain pointer result is (`ck_borrows_from`, 0.91, 0.117): only `std::allocator`'s and
   `allocator_traits`' blocks are the program's own since 0.238 (the safe part's topic).
@@ -26413,17 +26497,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a borrow of the argument, so its return out of the argument's function is refused where it may not dangle; `scandir`'s
   list is not followed -- its elements are new memory behind a plain pointer of no constant bound, which the language
   has no owner for (the own arrays' rule), so the pointer is an anchor and a list never freed is built; a library
-  function the tables do not name answers new memory still. In C++ the const of a typedef's name and of a class's const
-  member are the program's code's alone (`cpp_type_const/1`, `cpp_member_own_const_/3`), as 1.6.51's mutable member is:
-  a library template's body keeps its old reading.
-- MEMORY AND PLACES THROUGH AN OUT-PARAMETER, WHAT 1.6.128 LEAVES (the record of 0.299; the safe part's topic of an
-  allocating function): an allocator of the program's that frees what it stored on a road of failure and leaves the
-  freed pointer in `*out`, with no null, is `owner leaked: '*out'` in the callee, where clang builds it; a function
-  whose first use of `*out` is a read, a test or a hand-over to another function is neither an allocator nor a releaser,
-  and its store of new memory is `no owner behind: '*out'` as before; an allocator's result is classed by a return's own
-  constant, so a result that a local or a call carries says nothing of the pointer, and the caller's road of failure
-  holds the memory; in the search of a function's own flows a local that a call of another flow wrote is not followed; a
-  library function that is in no table and writes memory or a place through an argument leaves the pointer an anchor.
+  function the tables do not name answers new memory still.
+- MEMORY AND PLACES THROUGH AN OUT-PARAMETER, WHAT 1.6.201 LEAVES (the record of 0.299; the safe part's topic of an
+  allocating function): an allocator whose body jumps into a loop has one state at its return, as before 1.6.201; a
+  caller's local that holds the result and is written twice tells no road; a library function that is in no table and
+  writes memory or a place through an argument leaves the pointer an anchor.
 - A BORROW THROUGH A PLACE THAT THE CHECK DOES NOT FOLLOW (0.303; the safe part's topic of a place through a local
   pointer): the check follows a local pointer to a local or to a parameter's pointee, a local reference, since 1.6.128 a
   pointer to a local pointer and `pv[0]` for `*pv`, a pointer of three levels, and since 1.6.155 an index of any value
