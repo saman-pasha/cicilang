@@ -94,7 +94,32 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+%% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
+%% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
+%% being walked, where clang++ says `use of undeclared identifier 'nope'' at the definition. It is asked of the program's function
+%% templates, class templates and classes' member templates, at file scope or in a namespace: a value's name, or a call's whose
+%% arguments are all literals -- another call waits for its arguments' types --, that no declaration of the unit, no class, template
+%% or namespace names and that stands in the whole item in no other place than as a value: a declarator's, a member's, a parameter's,
+%% a binding's, a capture's and a label's name are the item's own. A class with a base that is no template-id of its own parameters
+%% is not asked, the name may be the base's, a local one's among them, and nor is a body that a block's using opens
+cpp_tmpl_names(Units) :- member(unit(Is), Units), cpp_tmpl_text(Is, [], P, T, L0), cpp_tmpl_unknown(P, T, L0, Q, L), !, nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), throw(error(not_lowered(undeclared_use(Q)), where(file, line(L1)))).
+cpp_tmpl_names(_).
+cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),
+    (   I = namespace(_, N, Js), is_list(Js) -> ( atom(N) -> append(P0, [N], P1) ; P1 = P0 ), cpp_tmpl_text(Js, P1, P, T, L)
+    ;   I = extern_c(_, Js), is_list(Js) -> cpp_tmpl_text(Js, P0, P, T, L)
+    ;   I = template(L, _, function(_, _, _, N, _, _, B)), atom(N), compound(B) -> P = P0, T = I
+    ;   ( I = template(L, _, declare(_, base(_, Ss))) ; I = declare(L, base(_, Ss)), ck_sub_term(template(_, _, _), Ss) ), \+ \+ member(class(_, _, _, _), Ss) -> P = P0, T = I ).
+cpp_tmpl_unknown(P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), member(base(_, B), Bs), \+ ( B = tmpl(_, As), ck_sub_term(typedef(V), As), T = template(_, Ps, _), member(tparam(_, V, _), Ps) ) ),
+    \+ ( member(U, [using(_, namespace(_)), using(_, enum(_)), using(_)]), ck_sub_term(U, T) ),
+    ( T = template(_, _, X) -> true ; findall(X0, ( ck_sub_term(template(_, _, X0), T) ), Xs), member(X, Xs) ), findall(N, cpp_tmpl_value(X, N), Ns0), sort(Ns0, Ns),
+    findall(LQ-N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), findall(LS, ( ck_sub_term(S, X), compound(S), arg(1, S, LS), integer(LS), LS > 0, ck_sub_term(Y, S), Y == id(N) ), Ls), ( Ls == [] -> LQ = L0 ; max_list(Ls, LQ) ) ), LQs),
+    msort(LQs, [L-Q|_]), !.
+cpp_tmpl_value(T, N) :- compound(T),
+    (   T = id(N0) -> atom(N0), N = N0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.')
+    ;   T = call(id(_), As), is_list(As), \+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As), cpp_tmpl_value(A, N)
+    ;   arg(_, T, A), cpp_tmpl_value(A, N) ).
+cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
 %% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
 %% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
 %% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
