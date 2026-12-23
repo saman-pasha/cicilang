@@ -10534,6 +10534,24 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   undeclared('E.ctvtable$vp$vb')`. And a virtual base claimed at another that a later sub-object claims is at that
   one's place (`cpp_claims_follow/1`): `D : virtual A, virtual B, C` over `C : virtual B` and `B : virtual A` was
   `vtt_entry_unnamed`. Fixtures `ctorvt1.cpp` to `ctorvt6.cpp`. (1.6.196)
+- AN EMPTY BASE AFTER THE FIRST IS CONSTRUCTED, COPIED, ASSIGNED AND DESTROYED (1.6.196; [class.base.init]/13.2,
+  [class.copy.ctor]/14, [class.dtor]/8; `cpp_extra_slots/2`, `cpp_extra_place/4`): `struct A : M, Count<A> { int a;
+  };` over an empty `Count` ran none of its constructors, copies, assignments and destructors, with no word, since a
+  base of no bytes was a scope alone. Each of the program's runs at its place, in the order written. And a later base
+  that constructs, empty or not, gives the class an implicit default constructor (`cpp_extra_made/1`): `struct A : P,
+  Z { int a; };` over `Z() : z(3)` left z the stack's bytes. Fixtures `embase1.cpp` to `embase3.cpp`. (1.6.196)
+- AN AGGREGATE'S EMPTY BASE IS MADE FROM ITS ITEM (1.6.196; [dcl.init.aggr]/4.2; `cpp_agg_base_inits/10`): `A a{{3},
+  {}, 2};` over `struct A : M, E { int z; };` dropped the item of an empty E with a constructor, and the bases of an
+  aggregate that is a member or an element took their items as the first member's, `H h{{{2}, 3}, 4};` giving z the 2
+  of E's braces, each with no word; `A{{5}, {}, 6}` as a temporary was `excess elements in struct initializer`.
+  Fixtures `embase4.cpp` to `embase6.cpp`. (1.6.196)
+- AN EMPTY VIRTUAL BASE IS CONSTRUCTED WITH NO TABLE (1.6.196; `cpp_empty_vb_place/3`): `struct X : virtual Z { int x;
+  };` over an empty Z with a constructor reached Z through X's table pointer before X's constructor stored it, and the
+  program stopped at the first object. Fixtures `vbempty1.cpp`, `vbempty2.cpp`. (1.6.196)
+- A CLASS THAT HOLDS AN OWNER IS MOVED WHOLE (1.6.196; `cpp_deep_copied/1`): the memberwise copy of a class that holds
+  an object whose copy is a function's is not made for one whose member has an own field; `members.push(std::move(p))`
+  over a struct that holds a string class of an own pointer was refused by this version's own rule, `a borrowed
+  struct's own field not whole at the return`. Fixture `ownmove1.cpp`. (1.6.196)
 
 ## Templates
 
@@ -15234,14 +15252,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (2.4 III over II.3) -- `C2 : C0, C1` over `C1 : virtual C0` lays the virtual C0 at 8, sixteen bytes, as clang does,
   where it shared offset 0 with the plain C0 in eight. It is built there (`cpp_vb_place/3`), and the tables' vbase
   offset is its place (`cpp_vbase_entry/5` over `cpp_empty_held/2`). One the class does not hold -- its virtual FIRST
-  base of the 0.110 model, or one inside such a base -- is laid by the walk after the non-virtual part, before those it
-  holds, at offset 0 or past the data (`empty_vsub(T, After)`, `cpp_nv_last/2`; its entry `$vempty'(Tag)`, no route's),
-  and the empty subobjects of a nearly empty primary virtual base, at the class's own address, start the walk
-  (`ccl_vprim_seed/2`). Where such a base is laid past offset 0, or meets an empty subobject of its type the walk does
-  not see, no member gives its place, and a COMPLETE OBJECT of the class is refused by name,
-  `empty_virtual_base_moved(C, V)` (`cpp_empty_vbases_laid/3` notes `'$cpp_bad_layout'(C, V)` at registration,
-  `cpp_ctor/3` refuses where the object is built): as a base the class lays its base-variant form, which holds no
-  virtual base. `vbempty.cpp`. (0.235)
+  base of the 0.110 model, or one inside such a base -- is laid by the walk after the non-virtual part, before those
+  it holds, at offset 0 or past the data (`empty_vsub(T, After)`, `cpp_nv_last/2`; its entry `$vempty'(Tag)`, no
+  route's), and the empty subobjects of a nearly empty primary virtual base, at the class's own address, start the
+  walk (`ccl_vprim_seed/2`). Where such a base is laid past offset 0, or meets an empty subobject of its type the walk
+  does not see, the class's member list carries the ABI's places since 1.6.196 (below, `cpp_abi_mark/5`); a LIBRARY's
+  class keeps the refusal by name where a complete object is built, `empty_virtual_base_moved(C, V)`
+  (`cpp_empty_vbases_laid/3` notes `'$cpp_bad_layout'(C, V)` at registration, `cpp_ctor/3` refuses). `vbempty.cpp`.
+  (0.235, 1.6.196)
 - EVERY VIRTUAL BASE IS REACHED THROUGH THE TABLE (0.235; `cpp_every_vbase_refs/2`): a slot `$base$v<I>`, a
   pseudo-member of no storage, its vbase offset at its place in the class's table (`cpp_vbase_ref_name/3`), in the class
   and its `.nv` form -- a pointer converts to an EMPTY one where the sub-object lies in any object, the pointer kept
@@ -15654,6 +15672,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   int f(); };` over an empty `B : A` is 16 bytes with B at 8, and `struct C : A, virtual B {};` over a nearly empty `B
   : A` too. B lay at 1 and C was 8 bytes, with no word. An empty virtual base that meets an empty subobject is still
   laid otherwise (Not done). Fixtures `layempty1.cpp` to `layempty4.cpp`. (1.6.196)
+- A CLASS WITH VIRTUAL BASES LIES WHERE THE ABI PUTS ITS BASES (1.6.196; the Itanium ABI 2.4, clang's
+  ItaniumRecordLayoutBuilder and EmptySubobjectMap; `cpp_abi_rec/2`, `cpp_abi_make/4`): the primary base, which base
+  subobject takes which nearly empty virtual base as its own primary, and each base at the first offset where none of
+  its empty subobjects meets one of its type, computed as clang computes them -- held to clang's own record layouts
+  over 858 classes of 172 random hierarchies, none different. Where the members of the class would lie otherwise, its
+  member list carries the places, `abi_at(Places)`, which the layout takes (`cpp_abi_mark/5`, `ccl_members_layout/5`),
+  the base-variant form with the size of the non-virtual part; an empty virtual base further in than the class's own
+  bases has a member of no storage; and a table's offset of an empty virtual base is the ABI's (`cpp_vbase_entry/5`).
+  A base is nearly empty by the ABI's size of its non-virtual part (`cpp_nearly_empty/1`). `struct A {}; struct B : A
+  {}; struct C : virtual B, A {};` laid B at 0 for clang's 8, sizes differed, and `empty_virtual_base_moved` refused a
+  complete object of eleven shapes in a thousand. Fixtures `vblay1.cpp` to `vblay19.cpp`. (1.6.196)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 
@@ -26939,16 +26968,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `viewiota.cpp` (0.234). (0.110, 0.164, 0.168, 0.234)
 - A later virtual base or a path whose virtual bases cannot be laid as a `.nv` form is refused by name,
   `virtual_base_over_virtual_base(C, V)` or `virtual_base_laid_otherwise(C, P)`; 0.235's survey of 1,818 random
-  hierarchies meets neither (the Virtual bases topic: what it found, and what 0.235 does). What it leaves: four shapes
-  of the 1,435 laid otherwise than clang, silently, each where an empty base meets a nearly empty primary virtual base
-  or a virtual base laid further in, which no member lays -- `C4 : C3, virtual C1` over `C3 : C1, virtual C2`, `C2 : C1
-  { virtual int f2(); }` and `C1 : C0`, all empty but C2's pointer (clang moves the virtual C1 past the C1 of C3's
-  nearly empty primary, 24 bytes for 16), the nearly empty `C0` of `C3 : virtual C2, virtual C1, virtual C0` over `C1,
-  C2 : virtual C0` (at 0 for clang's 16), and two of eight classes (a virtual base past an empty subobject the walk does
-  not see); seven refused by name, `empty_virtual_base_moved(C, V)`, where a complete object is built and its size
-  differs; and three refused `not lowered yet`, a held base's `$vb` that a claim lays elsewhere and an offset through a
-  base-variant form's nearly empty primary, which only the complete object's tables can name. (0.110, 0.117, 0.160,
-  0.163, 0.171, 0.172, 0.173, 0.174, 0.175, 0.176, 0.177, 0.178, 0.235).
+  hierarchies and 1.6.196's of 1,000 meet neither, and since 1.6.196 the ABI's own places are the program's classes'
+  (the Object layout topic, `cpp_abi_rec/2`). A class with a virtual base and an `alignas`, a packing or a union keeps
+  the model's layout, asked of no hierarchy. (0.110, 0.117, 0.160, 0.163, 0.171, 0.172, 0.173, 0.174, 0.175, 0.176,
+  0.177, 0.178, 0.235, 1.6.196).
 
 - THE LIMITS OF 0.258'S RULES. A deleted constructor that the program's class meets in the library's body is refused
   in other words than clang++'s: cicilang names the deleted constructor at the program's line, clang++ the failed
