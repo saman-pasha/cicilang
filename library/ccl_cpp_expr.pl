@@ -327,7 +327,11 @@ cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     ;   E = X1 ).   % move of an int is the int (a template's T); OF A CLASS VALUE IT STAYS ([expr.xvalue]): the value category is what overload resolution reads, and dropped here `t.insert(std::move(nh))' found no `insert(node_type &&)' and took `insert(const value_type &)' through the handle's `operator bool'
 cpp_expr(Ctx, stmt_expr(block(Is0)), stmt_expr(block(Js))) :- !, ( append(Is1, [expr(L, E)], Is0) -> append(Is1, [expr(L, '$value'(E))], Is) ; Is = Is0 ), cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_expr(Ctx, '$dropped'(E), E1) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1).
-cpp_expr(Ctx, comma(A, B), comma(A1, B1)) :- !, cpp_expr(Ctx, A, A0), cpp_dropped(A0, A1), cpp_expr(Ctx, B, B1).
+%% THE COMMA OF A CLASS OR AN ENUMERATION OPERAND IS THE PROGRAM'S `operator,' WHERE ONE TAKES THE OPERANDS ([over.match.oper]/2 and /9;
+%% 1.6.196): `(a, b)' over `A operator,(A, B)' was the built-in comma, b's own value, with no word -- a wrong value built. None is
+%% the built-in's. The tree nests a list to the right, `comma(a, comma(b, c))', and the operator's groups to the left: `l = 1, 2, 3' is
+%% `((l = 1), 2), 3'; a parenthesized list on the right is `paren(...)' (ccl_expr_more/1)
+cpp_expr(Ctx, comma(A, B), E) :- !, cpp_expr(Ctx, A, A0), cpp_comma_seq(B, Ctx, A0, [], E).
 cpp_expr(_, lambda(Caps, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), findall(TN, ( is_list(Caps), member(tparams(TPs), Caps), member(TP, TPs), arg(2, TP, TN) ), Ex), member(P, Ps), compound(P), arg(1, P, PT), cpp_type_unknown_(PT, Ex, W), !, cpp_refuse_prog(W).   % ... a lambda's parameter's, at the statement that makes it (1.6.63), where its call operator was refused at the function's end
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- nb_current('$cpp_anon_bits', yes), cpp_lambda_anon_bits(Ps, Body0, Body), Body \== Body0, !, cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E).   % a block's static anonymous union's bit-field in a lambda's body (1.6.134, cpp_lambda_anon_bits/3)
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E) :- !, cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
@@ -3043,6 +3047,14 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
     ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, consteval_call_not_constant(C, Msg))   % at the statement's line, as clang++ names it
     ;   cpp_trace(consteval_ctor_unevaluated(C)) ).
 cpp_ce_check(_, _, _).
+%% ... the operands of a comma list in their order: the value so far, the ones before it whose values are thrown away
+cpp_comma_seq(B, Ctx, L, Ds0, E) :- ( B = comma(X, Y) -> cpp_comma_step(Ctx, L, X, R, Ds0, Ds), cpp_comma_seq(Y, Ctx, R, Ds, E) ; cpp_comma_step(Ctx, L, B, R, Ds0, Ds), cpp_comma_build(Ds, R, E) ).
+cpp_comma_step(Ctx, L, X, R, Ds0, Ds) :- cpp_comma_operand(L), !, cpp_expr(Ctx, X, X1), ( cpp_operator(',', L, [X1], none, E0), E0 \== none -> R = E0, Ds = Ds0 ; cpp_dropped(L, L1), R = X1, Ds = [L1|Ds0] ).
+cpp_comma_step(Ctx, L, X, R, Ds0, Ds) :- cpp_dropped(L, L1), cpp_expr(Ctx, X, X1), ( cpp_comma_operand(X1), cpp_operator(',', L, [X1], none, E0), E0 \== none -> R = E0, Ds = Ds0 ; R = X1, Ds = [L1|Ds0] ).
+cpp_comma_build([], E, E).
+cpp_comma_build([D|Ds], E0, E) :- cpp_comma_build(Ds, comma(D, E0), E).
+cpp_comma_operand(X) :- cpp_op_operand(X), !.
+cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)

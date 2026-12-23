@@ -184,3 +184,10 @@ tmpldef|w|tmpldef2.cpp|
 tmpldef|w|tmpldef3.cpp|
 tmpldef|w|tmpldef4.cpp|-std=c++20
 tmpldmi|w|tmpldmi1.cpp|
+tmplnote|w|tmplnote1.cpp|
+tmplops|r|tmplops1.cpp|
+commaop|r|commaop1.cpp|
+tmpldef|w|tmpldef5.cpp|
+tmplstat|w|tmplstat1.cpp|
+statinit|r|statinit1.cpp|
+bitwidth|r|bitwidth1.cpp|

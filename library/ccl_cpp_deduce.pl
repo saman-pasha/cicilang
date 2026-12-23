@@ -1074,7 +1074,7 @@ cpp_shadow([_|TPs], B0, B) :- cpp_shadow(TPs, B0, B).
 %% a fold: right, E1 op (E2 op (... op En)); left, ((E1 op E2) op ...) op En; empty: what the standard gives && || and ,
 cpp_fold_right(Op, [], R) :- !, cpp_fold_empty(Op, R).
 cpp_fold_right(_, [E], E) :- !.
-cpp_fold_right(Op, [E|Es], R) :- cpp_fold_right(Op, Es, R1), cpp_fold_op(Op, E, R1, R).
+cpp_fold_right(Op, [E|Es], R) :- cpp_fold_right(Op, Es, R1), ( R1 = comma(_, _) -> R2 = paren(R1) ; R2 = R1 ), cpp_fold_op(Op, E, R2, R).   % the program's `operator,' groups as the fold does (1.6.196, cpp_comma_seq/5)
 cpp_fold_left(Op, [], R) :- !, cpp_fold_empty(Op, R).
 cpp_fold_left(Op, [E|Es], R) :- cpp_fold_left_(Op, Es, E, R).
 cpp_fold_left_(_, [], R, R).

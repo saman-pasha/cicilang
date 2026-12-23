@@ -1804,7 +1804,8 @@ ccl_no_data_members(Ms) :- \+ ( member(member(T, _, W), Ms), \+ ccl_empty_data_m
 ccl_empty_data_member(T, W) :- W == no_unique_address, catch(ccl_resolve_type(T, T1), _, fail), ccl_empty_layout(T1).
 ccl_bit_width(int(W), W) :- !.
 ccl_bit_width(W, W) :- integer(W), !.
-ccl_bit_width(E, W) :- ccl_const_eval(E, W).
+ccl_bit_width(E, W) :- ccl_const_eval(E, W), !.
+ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_value(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
 ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).

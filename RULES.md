@@ -7936,7 +7936,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `'$cpp_sfn_pre'/2`, the class's static functions' names noted before its record): `<mdspan>`'s `array<_OtherIndexType,
   rank()>` (the Template arguments topic). `targcall.cpp` (C++20). (0.136, 0.201)
 - A bitfield keeps its width, folded in the class's words (`cpp_split_members` -> `cpp_bit_width`). Why: without it
-  libc++'s string is 40 bytes where the shipped library's is 24. (0.75)
+  libc++'s string is 40 bytes where the shipped library's is 24. One that a constexpr function's call gives folds at the layout
+  (`ccl_bit_width/2`; 1.6.196), as the class is registered before the function is walked: `struct Y { int bf : f8(3); int dm; };` was
+  refused, `no member named 'dm' in 'Y'`. `bitwidth1.cpp`. (0.75, 1.6.196)
 - An anonymous struct's members are the holder's own (`cpp_norm_members_`), written `struct(anon, Ns)` or, with default
   member initializers, `class(struct, anon, _, Ns)`: libc++'s compressed pair, `__vector_layout`. An anonymous union
   becomes one member `$anonK`, its names reached through a hop (`cpp_data_member/3`). AN ANONYMOUS STRUCT'S `packed` IS
@@ -11023,7 +11025,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4;
   `cpp_static_mutable/2` in `cpp_static_const/3`): `static inline int count = 5;` and a class template's `template <class
   T> int Box<T>::count = 0;` folded to their initializers, and `++count` was `not lowered yet: lvalue(int(5))`; a scalar
-  one of no such word is its global. `itadecls.cpp`, `explicitinsts.cpp`. (1.6.148)
+  one of no such word is its global. `itadecls.cpp`, `explicitinsts.cpp`. ITS CONSTANT IS IN THE OBJECT ([basic.start.static]/2, constant
+  initialization; 1.6.196; `cpp_static_scalar_const/4`): `static inline int in = 5;` and an instance's `count` were zero bytes and a store
+  of the unit's initializer, so what ran before it, a constructor of priority 101, read 0, and the definition was not the one that
+  clang++'s units hold; and an integral static's floating constant, `static const int k = 2.5;`, is its value converted
+  (`cpp_static_fp_shape/4`), an array's bound too. `statinit1.cpp`. (1.6.148, 1.6.196)
 - AN EXPLICIT INSTANTIATION DEFINITION MAKES ITS INSTANCE FOR THE OTHER UNITS (1.6.148; [temp.explicit]/2, /3, /9, /10;
   `cpp_explicit_fn_def/5`, `cpp_explicit_class_def/2`, `cpp_explicit_member_def/4`, `'$cpp_explicit_def'`,
   `ir_odr_link/2`): `template int twice<int>(int);`, `template long thrice<>(long);` and `template double
@@ -12281,7 +12287,9 @@ is in `test/cpp/run/`.
   cicilang++, with `specials_helper.cpp`, built by clang++, each defining a part of a class's members and calling the
   other's, and `test/cpp/run/itaspecials.cpp` calls each symbol through an asm label. AND THE REST OF THE PROGRAM'S
   NAMES (1.6.148; Itanium 5.1.2, <local-name>, <template-args>; `cpp_member_itas/0`): a function template's instance,
-  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`; a hidden friend
+  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`, an operator template's by its
+  code, `_ZplIiEiN2n12n21AEPT_` and `_ZN2n12n2ltIiEEbNS0_1AET_` (1.6.196; `cpp_ita_fseg/4`, which were `_Z9op.plus.2IiE...` and, in a
+  namespace, no symbol at all, `_ZN2n12n212IiEE...`; `tmplops1.cpp`); a hidden friend
   is a function of its class's namespace, `_Z4peekRK1H` and `_ZN3geo5gpeekERKNS_1GE` (`cpp_note_itas/2`'s clause of a
   class); a member allocation function, static by [class.free], `_ZN1AnwEm` and `_ZN1AdlEPv`; a namespace's object,
   `_ZN3geo2hvE`, and a static data member, `_ZN1A4madeE` (`cpp_ita_ns_object/2`, `cpp_static_member/3`), where an
@@ -12444,6 +12452,11 @@ is in `test/cpp/run/`.
 - `cpp_operator/5` tries: the left class's member operator; a free operator (`cpp_free_operator_call/4`); a free
   operator over an enumeration operand (`cpp_enum_operator_call/4`); a rewritten candidate (`cpp_rewritten_cmp/4`);
   the refusal `no_operator(Op)`; else the plain form. (0.67, 0.94, 0.112)
+- THE PROGRAM'S `operator,` IS A COMMA'S WHERE IT TAKES THE OPERANDS ([over.match.oper]/2 and /9; `cpp_comma_seq/5`, `cpp_comma_step/6`):
+  `(a, b)` over `A operator,(A, B)` was the built-in comma, b's own value, with no word -- a wrong value built, in every version. The
+  tree nests a list to the right, and the operator groups to the left, `l = 1, 2, 3` as `((l = 1), 2), 3`: the operands are walked in
+  their order, and each is taken with the value so far where one of the two is of a class or an enumeration that an operator takes. A
+  parenthesized list on the right is `paren(...)` (`ccl_expr_more/3`), and a right fold's too (`cpp_fold_right/3`). `commaop1.cpp`. (1.6.196)
 - A member operator that is not exact for the arguments (`cpp_member_exact/2`) yields to a free operator that answers
   where the free one's parameters score at least the member's (`cpp_prefer_free/3`, 0.127; [over.match.best]: the members
   and the free functions are one set). Why: `cout << "hello"` is the free `const _CharT *` template, not the member over
@@ -22535,7 +22548,31 @@ in the first topic (The ccllib gate).
   LastEmittedCodeSynthesisContextDepth): a generic lambda's instance stands in its asker's words where the call that asks it stands,
   and a lambda of an instance's body has first `while substituting into a lambda expression here` at the lambda (`ir_inst_lambda/3`,
   `'$cpp_lambda_in'`), what Sema holds to the lambda's end said once it is substituted, with the instance's note. The words had no
-  note. `instnote1.cpp`, `instnote2.cpp`, `instnote3.cpp`. (1.6.196)
+  note. A namespace's template and an operator are named as clang++ names them, `'n1::n2::operator<<int>'` and `'A<int>::operator=='`
+  (`ir_inst_fname/3`, `ir_inst_dname/2`, the demangler's operators, `cpp_dm_unq/3`), which were `'op.lt.2<int>'` and no note.
+  `instnote1.cpp`, `instnote2.cpp`, `instnote3.cpp`, `tmplnote1.cpp`. (1.6.196)
+- ... A TEMPLATE'S OWN TEXT SAYS ITS WORDS AT ITS DEFINITION, AND AGAIN IN EACH INSTANCE (1.6.196; Sema checks what depends on no template
+  parameter where it parses the template; the desugaring's `cpp_tdefs/1`, `cpp_tdef_in/11`, `cpp_tdef_s/7`, the lowering's `ir_tdefs/0`):
+  `template <class T> int f(T t) { signed char c = 300; ... }` says the conversion at the template's line, with no note, whether an
+  instance is made or not; the word was each instance's alone. Each function template of the program's text, each member function of its
+  class templates, each member template and each static data member's definition is, once the unit is desugared, a function of its own,
+  `tdef.K`, from which each statement that depends on a parameter is gone: a name of a dependent type, of a dependent value or of a
+  class template's member depends, and so does what names it; a local of plain type loses a dependent initializer; a condition that
+  depends is the function's own `__tdef_b`, a value that a `switch` asks its `__tdef_i`, and a jump or a return stands on one of two roads,
+  since clang walks no paths there. The lowering lowers it for its words alone after the unit's text is written (`ir_tdef_one/1`), and
+  they stand where the template does. What a dependent expression says of its own form, an operator's precedence and an assignment as a
+  condition, is kept aside, x(Line, How, Expression). A class template's member function holds to its end what clang never says there,
+  its instance's alone. An error of the text ends its words with none said. NOT EACH WORD IS SAID TWICE: an instance builds a binary
+  operator again with no word of its precedence, and what names no variable and holds no conversion, `1 / 0`, not at all
+  (`ir_tdef_only/1`, `ir_tdef_const/3`); a comparison's constant answer, `t == 400` over a signed char, and a logical operator's
+  constant are never an instance's (`ir_inst_never/1`, clang's inTemplateInstantiation()). `tmpldef1.cpp` to `tmpldef5.cpp`. (1.6.196)
+- ... A CLASS TEMPLATE'S DEFAULT MEMBER INITIALIZERS AND STATIC DATA MEMBERS (1.6.196; `dr_ctor_words/8`, `ir_dmi_twice/3`,
+  `cpp_static_inst_note/5`, `ir_static_words/3`): an initializer's word stands at the class, then where an instance's implicit default
+  constructor is first used with `in evaluation of exception specification for 'A<int>::A' needed here` and again with `in implicit
+  default constructor for 'A<int>' first required here`, and in the first constructor that the program wrote twice. A static data
+  member's stands at its definition, and once an instance: with `in instantiation of static data member 'A<int>::cnt' requested here`,
+  and none for a const one that the class initializes. It was said at the use's line and again at the unit's last, for each instance.
+  `tmpldmi1.cpp`, `tmplstat1.cpp`. (1.6.196)
 - ... A CONST OBJECT'S VALUE AND CHARACTERS (1.6.112; clang's EvaluateAsInt and tryEvaluateStrLen, which read an object
   that is const and not volatile, its initializer a constant; `ir_cobj_local/2`, `ir_cobj_global/2`, `ir_cobj/4`,
   `ir_cobj_fold/3`, `ir_fort_expr_cs/4`): a size named by a const integer -- `const int n = 8; memcpy(b, src, n);`, a
@@ -26381,19 +26418,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; in C++, a library's function's candidates and those of an ambiguous call have no notes, a member function's rvalue reference parameter takes
   an lvalue, `s.rr(i)`, which clang++ refuses, and a word of the desugaring stands before an error on its line; in C++, a call that the desugaring folds to a constant says no
   argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where clang++ says the word of a
-  value as wide as its signed target, and in an initializer that is no constexpr object's every word), a default member initializer's word in each instance of
-  a class template, which clang says at the template and three times for an instance's implicit constructor, once here; a default
-  argument's conversion at the call that takes it, where clang says it at the parameter; and a
-  word that no template's parameter decides, `int d = 1.5;` in a function template's body, is said at each instance alone, where clang
-  says it at the template's definition too, and of a template that nothing instantiates; a note of what asked a generic lambda's
-  instance stands at its statement's first line; clang's
+  value as wide as its signed target, and in an initializer that is no constexpr object's every word), a default
+  argument's conversion at the call that takes it, where clang says it at the parameter; of a template's own text (1.6.196), a constructor's, a
+  lambda's, a local class's and a variable template's words at the definition, and every word of a text that holds an error, which is
+  no error here where nothing instantiates it (a name that nothing declares is); a const static data member's that its definition
+  initializes says none in its instance, and a class template's friend function that the class defines says its words where it stands,
+  with no note; an `auto` or a constexpr function template's instance is made at its call in clang and says its words before the
+  later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line; clang's
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
-  statement on its line is no loop of the block's to them. A template's braced result or argument of a
-  type that is not dependent says none, where clang++ says it at the template's definition. C++'s designators out of
-  order in a function template are said once for a class with default member initializers and once for each instance for
-  a plain record, with no note of the instance, where clang++ says them at the template's definition and again for each
-  instance with its note. A C++ enumerator of an unnamed enumeration in a conversion's words is said as an `int`, where
+  statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wself-assign-field`
+  of `m = m;` in a member function, `-Wunsequenced`, and `'?:' has lower precedence than '+'`. A C++ enumerator of an unnamed enumeration in a conversion's words is said as an `int`, where
   clang++ names it by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. A C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
   The safe part refuses `return &x;` of a local
   before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: `abs(u)` of an unsigned over libc++'s <stdlib.h> is taken, where clang++ says `call to 'abs' is ambiguous`; an anonymous struct's member that a class has already (`member of anonymous struct

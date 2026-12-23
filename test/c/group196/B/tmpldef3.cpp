@@ -22,3 +22,9 @@ template <class T> int calls(T t) {
   return a[0] + (int)t;
 }
 template <class T> int calls2(T t) { typedef T U; U u = 300; signed char c = 306; const int n = t; signed char d = n; return u + c + d; }
+template <class T> int past(T t) {
+  signed char a = 307;
+  return 1;
+  signed char b = 308;
+  return a + b;
+}
