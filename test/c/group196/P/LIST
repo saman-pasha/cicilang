@@ -17,3 +17,9 @@ c23align|w|c23align.c|-std=c23
 overloads|r|overloads1.cpp|
 twofiles|r|two_a.c|two_b.c
 twofiles|w|two_b.c|two_a.c
+switch|r|switch1.c|
+switch|w|switch1.c|
+switch|l|switch2.c|-DK=1
+switch|l|switch2.c|-DK=2
+enumname|r|enumname1.cpp|
+twofiles|w|two_c.c|two_d.c
