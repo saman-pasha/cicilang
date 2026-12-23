@@ -7424,7 +7424,7 @@ ir_warn(_) :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.
 ir_warn(What) :- \+ ir_warn_at_once(w(What, _, _)), ( nb_current('$ir_unreached', yes) ; nb_current('$ir_dead', yes) ), !, ir_warn_held_dead(What).
 ir_warn(What) :-
     (   nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> L = GL, ( nb_current('$ir_gname', D) -> true ; D = none )
-    ;   nb_current('$ir_line', L0), integer(L0) -> ( L0 =:= 0, nb_getval('$ir_fn', '$cpp_ginit'), nb_current('$ir_line_seen', LS), integer(LS) -> L = LS ; L = L0 ), nb_getval('$ir_fn', D) ; L = 0, D = none ),   % ... a statement that the desugaring makes in an object's initializer by its declaration's (1.6.196)
+    ;   nb_current('$ir_line', L0), integer(L0) -> ( L0 =:= 0, ccl_lang(cpp), nb_current('$ir_line_seen', LS), integer(LS) -> L = LS ; L = L0 ), nb_getval('$ir_fn', D) ; L = 0, D = none ),   % ... a statement that the desugaring makes, in an object's initializer or a temporary, by the last line that the function has's (1.6.196)
     ( atom(D), catch('$ir_hfile'(D, P), _, fail), atom(P) -> true ; P = none ),   % the program's own header's file, where it defines the object or the function
     ( nb_current('$ir_fn', file), \+ ir_warn_at_once(w(What, P, L)) -> ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-L|FWs]) ; true ),   % a file-scope object's word, said where its declaration ends (1.6.177, dr_file_word/2)
     ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(What, P, L)|Ws]).
@@ -9207,7 +9207,7 @@ ir_type_refuse(What) :-
 ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name, Ret, Sto0, Sto),
     ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ir_ctext', yes) ; nb_setval('$ir_ctext', no) ),   % a function of a type macro's C text (1.6.137, ir_place_drop/2)
     nb_setval('$ir_fsig', c(Ret, Name, Params, Var)),   % what C's `__PRETTY_FUNCTION__' says (0.166)
-    nb_setval('$ir_fn', Name), nb_setval('$ir_fn_sto', Sto), nb_setval('$ir_slocal_n', []), nb_setval('$ir_line', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no),
+    nb_setval('$ir_fn', Name), nb_setval('$ir_fn_sto', Sto), nb_setval('$ir_slocal_n', []), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no),
     ir_incomplete_sig(Ret, Params),   % a parameter or a result of an incomplete type, at the function's line (1.6.61)
     nb_getval('$ir_fn_line', FL), ir_dbg_begin(Name, FL, Ret, Params, DbgAtt), ir_xbegin(FL),
     nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_autodrops', []), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), nb_setval('$ir_labels', []), nb_setval('$ir_sw', []), nb_setval('$ir_fwd', []), nb_setval('$ir_fwdk', []), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_reg', 0),
