@@ -1114,10 +1114,12 @@ cpp_hid_vars([], _, []).
 cpp_hid_vars([var(N, T0, I0)|Vs0], M, [var(N, T, I)|Vs]) :- !, cpp_hid(T0, M, T), cpp_hid_minus(M, [N], M1), cpp_hid(I0, M1, I), cpp_hid_vars(Vs0, M1, Vs).
 cpp_hid_vars([V0|Vs0], M, [V|Vs]) :- cpp_hid(V0, M, V), cpp_hid_vars(Vs0, M, Vs).
 cpp_hid_minus([], _, []).
-cpp_hid_minus([K-V|M], Ds, M1) :- ( ( K = tag(E) -> true ; E = K ), ( memberchk(E, Ds) -> true ; member(D, Ds), atom_concat('.', D, DD), sub_atom(E, _, _, 0, DD) ) -> M1 = M2 ; M1 = [K-V|M2] ), cpp_hid_minus(M, Ds, M2).
+%% a type that is declared is `tag(N)' beside N in the list: AN OBJECT HIDES NO TYPE OF ITS NAME BEFORE `::' AND AFTER `enum' ([basic.lookup.qual]/1,
+%% [basic.lookup.elab]; 1.6.196), `enum class s { t = 5 }; { int s = 4; s::t; }' was `use of undeclared identifier 's''
+cpp_hid_minus([K-V|M], Ds, M1) :- ( ( memberchk(K, Ds) -> true ; ( K = tag(E) -> member(tag(D), Ds) ; E = K, member(D, Ds), atom(D) ), atom_concat('.', D, DD), sub_atom(E, _, _, 0, DD) ) -> M1 = M2 ; M1 = [K-V|M2] ), cpp_hid_minus(M, Ds, M2).
 %% the names that a statement declares in the scope that it stands in
 cpp_hid_declares(declaration(_, _, B, Vs), Ds) :- !, cpp_hid_var_names(Vs, D1), cpp_hid_spec_names(B, D2), append(D1, D2, Ds).
-cpp_hid_declares(typedef(_, Vs), Ds) :- !, cpp_hid_var_names(Vs, Ds).
+cpp_hid_declares(typedef(_, Vs), Ds) :- !, cpp_hid_var_names(Vs, Ns), findall(D, ( member(N, Ns), ( D = N ; D = tag(N) ) ), Ds).
 cpp_hid_declares(declare(_, B), Ds) :- !, cpp_hid_spec_names(B, Ds).
 cpp_hid_declares(bindings(_, _, Ns, _), Ds) :- !, findall(N, ( member(X, Ns), ( atom(X) -> N = X ; X = pack(N), atom(N) ) ), Ds).
 cpp_hid_declares(decl(B, Vs), Ds) :- !, cpp_hid_declares(declaration(0, none, B, Vs), Ds).
@@ -1125,7 +1127,7 @@ cpp_hid_declares('$splice'(Is), Ds) :- is_list(Is), !, findall(D, ( member(I, Is
 cpp_hid_declares(_, []).
 cpp_hid_var_names(Vs, Ns) :- ( is_list(Vs) -> findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns) ; Ns = [] ).
 cpp_hid_spec_names(base(_, [S]), Ds) :- compound(S), ( S = class(_, N, _, Ms) -> true ; S =.. [K, N, Ms], memberchk(K, [struct, union, enum, enum_class]) ), is_list(Ms), !,
-    ( S = enum(_, _) -> findall(A, member(enumerator(A, _), Ms), As) ; As = [] ), ( N == anon -> Ds = As ; Ds = [N|As] ).
+    ( S = enum(_, _) -> findall(A, member(enumerator(A, _), Ms), As) ; As = [] ), ( N == anon -> Ds = As ; Ds = [N, tag(N)|As] ).
 cpp_hid_spec_names(_, []).
 cpp_hid(T, [], T) :- !.
 cpp_hid(T, _, T) :- \+ compound(T), !.
@@ -1142,7 +1144,7 @@ cpp_hid(for_each(L, D0, R0, B0), M, for_each(L, D, R, B)) :- !, cpp_hid(R0, M, R
     ( D0 = var(N, T0, I) -> cpp_hid(T0, M, T), D = var(N, T, I), Ds = [N] ; D0 = bindings(_, Ns) -> D = D0, Ds = Ns ; cpp_hid(D0, M, D), Ds = [] ), cpp_hid_minus(M, Ds, M1), cpp_hid(B0, M1, B).
 cpp_hid(lambda(Cs0, Ps0, R0, B0), M, lambda(Cs, Ps, R, B)) :- !, cpp_hid_param_names(Ps0, D1), findall(N, ( member(C, Cs0), compound(C), C =.. [cap, K, N, _], memberchk(K, [init, init_ref]) ), D2), append(D1, D2, Ds), cpp_hid_minus(M, Ds, M1),
     cpp_hid(Cs0, M, Cs), cpp_hid(Ps0, M, Ps), cpp_hid(R0, M1, R), cpp_hid(B0, M1, B).
-cpp_hid(class(K, N, Bs0, Ms0), M, class(K, N, Bs, Ms)) :- is_list(Ms0), !, cpp_hid_member_names(Ms0, Ds), cpp_hid_minus(M, [N|Ds], M1), cpp_hid(Bs0, M, Bs), cpp_hid(Ms0, M1, Ms).
+cpp_hid(class(K, N, Bs0, Ms0), M, class(K, N, Bs, Ms)) :- is_list(Ms0), !, cpp_hid_member_names(Ms0, Ds), cpp_hid_minus(M, [N, tag(N)|Ds], M1), cpp_hid(Bs0, M, Bs), cpp_hid(Ms0, M1, Ms).
 cpp_hid(method(L, Q, R0, N, Ps0, V, B0), M, method(L, Q, R, N, Ps, V, B)) :- !, cpp_hid_param_names(Ps0, Ds), cpp_hid_minus(M, Ds, M1), cpp_hid(R0, M, R), cpp_hid(Ps0, M, Ps), cpp_hid(B0, M1, B).
 cpp_hid(enum(N, Es0), M, enum(N, Es)) :- is_list(Es0), !, cpp_hid_enumerators(Es0, M, Es).
 cpp_hid(enum_class(N, Es0), M, enum_class(N, Es)) :- is_list(Es0), !, cpp_hid_enumerators(Es0, M, Es).
@@ -1152,7 +1154,7 @@ cpp_hid(T, M, T1) :- T =.. [F|As], cpp_hid_args(As, M, Bs), T1 =.. [F|Bs].
 cpp_hid_inner(T, Ds) :- functor(T, F, _), memberchk(F, [if, while, switch, if_constexpr, catch, handler, ctor, dtor]), T =.. [_|As], findall(D, ( member(A, As), cpp_hid_head_name(A, D) ), Ds), Ds \== [].
 cpp_hid_head_name(A, D) :- compound(A), ( cpp_hid_declares(A, Ds), member(D, Ds) ; is_list(A), ( cpp_hid_param_names(A, Ds), member(D, Ds) ; cpp_hid_var_names(A, Ds), member(D, Ds) ) ; A = var(D, _, _), atom(D) ; A = param(_, D), atom(D) ; functor(A, F, _), memberchk(F, [cond_decl, init_stmt, declaration]), A =.. [_|Bs], member(B, Bs), cpp_hid_head_name(B, D) ).
 cpp_hid_param_names(Ps, Ns) :- ( is_list(Ps) -> findall(N, ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns) ; Ns = [] ).
-cpp_hid_member_names(Ms, Ns) :- findall(N, ( member(X, Ms), ( X = member(_, N, _) ; X = method(_, _, _, N, _, _, _) ; X = nested(B), cpp_hid_spec_names(B, Ds), member(N, Ds) ), atom(N) ), Ns).
+cpp_hid_member_names(Ms, Ns) :- findall(N, ( member(X, Ms), ( X = member(_, N, _) ; X = method(_, _, _, N, _, _, _) ; X = nested(B), cpp_hid_spec_names(B, Ds), member(N, Ds) ), ( atom(N) -> true ; N = tag(_) ) ), Ns).
 cpp_hid_enumerators([], _, []).
 cpp_hid_enumerators([enumerator(A, V0)|Es0], M, [enumerator(A, V)|Es]) :- !, cpp_hid(V0, M, V), cpp_hid_minus(M, [A], M1), cpp_hid_enumerators(Es0, M1, Es).
 cpp_hid_enumerators([E0|Es0], M, [E|Es]) :- cpp_hid(E0, M, E), cpp_hid_enumerators(Es0, M, Es).
