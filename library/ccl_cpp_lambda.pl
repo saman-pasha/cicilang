@@ -260,7 +260,7 @@ cpp_self_type(T, _, T).
 %% address (ir_init_sub/4), and the string was made from the temporary's bytes
 cpp_captures(Ctx, Caps, Ps, Body, Captures) :-
     findall(N-How, ( member(cap(K, N), Caps), ( K == val ; K == ref ), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(K, CT, How) ), Explicit0),
-    findall(N-How, ( member(cap(K, N, E), Caps), cpp_init_capture(Ctx, K, E, How) ), Inits),
+    findall(N-How, ( member(cap(K, N, E), Caps), once(cpp_init_capture(Ctx, K, E, How)) ), Inits),   % once: the walk of a call leaves a second answer, and `[s = mk(7)]' was two members, made by two calls (1.6.196)
     append(Explicit0, Inits, Explicit),
     cpp_lambda_free(Ps, Body, Names),
     findall(N-ref(CT1), ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_static_shared(N, Body), ccl_type_of(id(N), CT), CT \== unknown, ccl_unref(CT, CT1) ), Statics),

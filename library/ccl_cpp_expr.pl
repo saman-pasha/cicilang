@@ -27,6 +27,7 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
     ( cpp_class_of_type(T, C), cpp_dtor(C, DName) -> D = id(DName) ; D = nullptr ).
 cpp_expr(Ctx, arrow(this, '$this'), arrow(id(this), '$this')) :- cpp_closure_this(Ctx, _), !.   % the closure's OWN member holding the captured object, named by a generated body (its destructor's, its copy's): the closure's this, never the enclosing object's (0.101)
 cpp_expr(Ctx, this, E) :- cpp_closure_this(Ctx, _), !, cpp_closure_object([], E).      % inside a lambda that captured it, `this' is the enclosing object's address
+cpp_expr(Ctx, '$cpp_make'(P0, _, A), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx, A, A1), ( cpp_prvalue_in_place(A1, P, S) -> E = stmt_expr(block([S, expr(0, int(0))])) ; cpp_temp_elide(A1, A2), E = born(P, A2) ).   % an object made by a prvalue of its class, where it stands (1.6.196, cpp_made_by/3)
 cpp_expr(Ctx, '$cpp_conv_init'(T, A), E) :- !, cpp_expr(Ctx, A, A1), ( catch(cpp_conv_to(A1, T, E0), _, fail) -> E = E0 ; E = A1 ).   % a member made by its value's conversion function (cpp_member_inits/6, 1.6.114)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
 cpp_expr(Ctx, '$member_init'(E), E1) :- !, cpp_expr(Ctx, E, E1).
@@ -3195,6 +3196,7 @@ cpp_new_incomplete(T) :- nb_getval('$cpp_in_lib', no), T = base(_, [typedef(N)])
 %% member of `new R()' that R's implicit constructor leaves alone.
 cpp_new_default(Spec, T, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, cpp_new_ctor(Spec, garbage, T, C, [], E).
 cpp_new_default(Spec, T, E) :- ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [], E).
+cpp_new_ctor(Spec, _, T, C, [V], E) :- ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % `new S(mk(6))', `new S(S(9))': the prvalue is the new object (1.6.196, cpp_born_value/2), where a copy constructor ran and the value's destructor
 cpp_new_ctor(Spec, Mode, T, C, As00, E) :-
     cpp_copy_init_conv(ctor(As00), T, C, As00, As),   % a value that only its conversion function makes the class (1.6.113): `new Plain(Conv{})'
     length(As, N), ( cpp_ctor(C, As, Name) -> true ; cpp_refuse_stmt(no_constructor(C, N)) ), cpp_fill_defaults(Name, As, As0), cpp_ref_args_of(Name, As0, As1), ccl_gensym('$new', P),
@@ -3218,6 +3220,8 @@ cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, 
     cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), !,
     ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT), cpp_class_l(C, cls(_, Data, _, _, _)),
     cpp_aggregate_inits(Data, As, deref(id(N)), 0, Inits), append(Inits, [expr(0, id(N))], Ss).
+cpp_new_at(_, [P], T, [V], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, born(deref(id(N)), V1)), expr(0, id(N))]))) :-   % ... nor over a call's prvalue of the class, which is the object (1.6.196, cpp_born_value/2)
+    cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_born_elided(V, C, V1), !, ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT).
 cpp_new_at(Init, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-
     cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_trivial_copy_init(C, As), !,
     length(As, K), ( cpp_ctor(C, As, CName) -> true ; cpp_refuse_stmt(no_constructor(C, K)) ), cpp_fill_defaults(CName, As, As0), cpp_ref_args_of(CName, As0, As1), cpp_copies(call(id(CName), [id(N)|As1]), Call),   % ... and converted (1.6.113)   % the copy pass, as a temporary's constructor call has it (0.83): a converting constructor's argument

@@ -91,6 +91,7 @@ ccl_in_frames([F|Fs], N, T) :- ( memberchk(N-T0, F) -> T = T0 ; ccl_in_frames(Fs
 %% ccl_tables_changed/0 wherever a table is written
 ccl_typedef_of(N, T) :- atom(N), ccl_builtin_typedef(N, T0), !, T = T0.
 ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_tab_find('$ccl_typedefs', N, T)).
+ccl_builtin_typedef('__builtin_ms_va_list', ptr([], base([], [char]))).       % an ms_abi function's list (1.6.196)
 ccl_builtin_typedef('__int128_t', base([], ['__int128'])).                   % the compiler's own 128-bit typedefs, which clang predefines (0.117)
 ccl_builtin_typedef('__uint128_t', base([], [unsigned, '__int128'])).
 ccl_tag(Tag, Ms) :- ccl_cached_named('$ccl_tag:', Tag, Ms, ccl_tab_find('$ccl_tags', Tag, Ms)).
@@ -665,6 +666,8 @@ ccl_layout_marker(pack(_)).                                        % GCC'S `#pra
 ccl_layout_marker(packed(_)).                                      % GCC'S `packed' ON A STRUCT OR A UNION (0.203): its members aligned at one, a bitfield at the next bit (ccl_member_align/4)
 ccl_layout_marker('$nonpod').                                      % A CLASS THAT IS NOT A POD FOR THE PURPOSE OF LAYOUT (the Itanium ABI's term, as clang decides it; 0.135): as a base or a `[[no_unique_address]]' member it takes its DATA size and lends its tail padding (ccl_data_size/2)
 ccl_layout_marker(final_class).                                    % A CLASS DECLARED `final' (0.206): no member, the mark `__is_final' asks
+ccl_layout_marker(ms_struct(_)).                                   % GCC'S `ms_struct' AND `gcc_struct' AND #pragma ms_struct (1.6.196): attr, gcc or pragma (ccl_ms_record/1)
+ccl_layout_marker(vis(_)).                                         % A CLASS'S VISIBILITY (1.6.196): its own attribute's or the pragma's in force, which its tables and its typeinfo take (ir_vis_word/5)
 ccl_layout_marker(abi_tag(_)).                                     % A CLASS'S ABI TAGS (0.236): no member, the strings the mangler spells after its name
 %% which kind of virtual-base struct a type is: `complete' (the base laid LAST, at a place only the complete object knows)
 %% or `nv(T)' (the base elsewhere in the complete object); either is reached through the vtable, never statically
@@ -998,7 +1001,7 @@ ccl_builtin_count_('__builtin_prefetch', 1, 3, at_least).
 ccl_builtin_count_('__builtin_assume_aligned', 2, 3, exact).
 ccl_builtin_count_(B, 1, 2, exact) :- memberchk(B, ['__builtin_clzg', '__builtin_ctzg', '__builtin_elementwise_clzg', '__builtin_elementwise_ctzg']).
 ccl_builtin_count_('__builtin_fpclassify', 6, 6, exact).
-ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds']).
+ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds', '__builtin_thread_pointer']).
 ccl_builtin_count_(B, N, N, exact) :- ccl_elementwise(B, _, N, _).
 ccl_builtin_count_(B, 4, 4, exact) :- ccl_carry_builtin(B, _, _).
 ccl_builtin_count_(B, 3, 3, exact) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ; memberchk(B, ['__builtin_memcpy_inline', '__builtin_memset_inline', '__builtin_expect_with_probability', '__builtin_char_memchr']) ).
@@ -1134,6 +1137,7 @@ ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
 ccl_type_of(id(N), T) :- !, ( ccl_declared(N, T0) -> ccl_unref(T0, T1), ( ccl_c_int_enumerator(N, T1) -> T = base([], [int]) ; T = T1 ) ; atom(N), nb_getval('$ccl_enums', L), memberchk(N-_, L) -> ccl_enumerator_type(N, L, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
+ccl_type_of(call(id(F), As), T) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, As, R), R \== ok(F), !, ( R = ok(N), memberchk(o(F, N, fn(T, _, _)), Os) -> true ; T = unknown ).   % clang's overloadable (1.6.196)
 ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ), !.
 ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free']), !.   % GCC's lock-free questions (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange']), !.   % GCC's generic atomic builtins (0.194): through pointers, no value
@@ -1168,6 +1172,7 @@ ccl_type_of(call(id('__builtin_allow_runtime_check'), [_]), base([], [bool])) :-
 ccl_type_of(call(id(B), [_]), T) :- memberchk(B-T, ['__builtin_canonicalize'-base([], [double]), '__builtin_canonicalizef'-base([], [float]), '__builtin_canonicalizel'-base([], [long, double])]), !.
 ccl_type_of(call(id(B), [_, _]), base([], [int])) :- ( ccl_fp_compare(B, _) ; B == '__builtin_isfpclass' ), !.
 ccl_type_of(call(id('__builtin_fpclassify'), [_, _, _, _, _, _]), base([], [int])) :- !.
+ccl_type_of(call(id('__builtin_thread_pointer'), _), ptr([], base([], [void]))) :- !.   % (1.6.196)
 ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect
 ccl_type_of(call(id(B), []), T) :- ccl_srcloc_builtin_type(B, T), !.   % clang's source-location builtins (0.201)
@@ -1201,6 +1206,11 @@ ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( 
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
 ccl_type_of(scoped(P, N), T) :- atom(N), ccl_lang(cpp), ( cpp_hidden_global(P, N, T0) ; cpp_hidden_through(P, N, T0) ; cpp_hidden_function(P, N), ccl_gdeclared(N, T0) ), !, T = T0.   % `n::t' beside a local t (1.6.193)
+%% A QUALIFIED NAME NAMES NO LOCAL (1.6.196; [basic.lookup.qual]/1): `int f = 1; auto p = n::f;' and `auto a = n::arr;' beside a local
+%% arr gave the auto the local's type in the reader, and the initializer was refused for it; the type is not known there, and
+%% the desugaring deduces it, where the namespaces' names are. A class's data member that a method's body names by its class
+%% stands in a frame of its own ('$ccl_cls_frame'), and keeps its type
+ccl_type_of(scoped(_, N), T) :- ccl_lang(cpp), atom(N), ccl_locals(Fs), Fs \== [], ccl_frame_with(Fs, N, _), \+ ( nb_current('$ccl_cls_frame', f(Cs)), memberchk(N, Cs) ), !, T = unknown.
 ccl_type_of(scoped(_, N), T) :- !, ccl_type_of(id(N), T).
 ccl_type_of(ccast(_, T0, _), T) :- !, ccl_unref(T0, T).   % a C++ cast to a REFERENCE type names the object, as every other lvalue does: `const_cast<value_type &>(*p)' has the value's type here (deduction took the reference as the argument's type and addressof's `_Tp &' became a reference to a reference)
 ccl_type_of(new(T, _), ptr([], T)) :- !.
@@ -1319,7 +1329,7 @@ ccl_cond_pointers(AT, BT, T) :- \+ ccl_lang(cpp), catch(ccl_resolve_type(AT, ptr
 ccl_void_null(cast(T, E)) :- \+ ccl_lang(cpp), ccl_void_ptr_quals(T, []), ( ccl_void_null(E) -> true ; catch(ccl_const_eval(E, V), _, fail), V == 0 ), !.
 ccl_void_ptr_quals(T, Q) :- catch(ccl_resolve_type(T, ptr(_, P)), _, fail), once(ccl_resolve_type(P, base(Q, [void]))), !.
 ccl_pointee_quals(T, Q) :- ( catch(ccl_resolve_type(T, ptr(_, P)), _, fail), once(ccl_resolve_type(P, base(Q0, _))) -> Q = Q0 ; Q = [] ).
-ccl_cv_union(QA, QB, Q) :- findall(X, ( member(X, [const, volatile]), ( memberchk(X, QA) -> true ; memberchk(X, QB) ) ), Q).
+ccl_cv_union(QA, QB, Q) :- findall(X, ( member(X, [const, volatile]), ( memberchk(X, QA) -> true ; memberchk(X, QB) ) ), Q0), ( ( member(gattr(as(N)), QA) ; member(gattr(as(N)), QB) ) -> append(Q0, [gattr(as(N))], Q) ; Q = Q0 ).   % ... and clang's address space of either (1.6.196)
 %% the vector reductions ccl_type_of/2 types (0.162): each answers its vector's element
 ccl_vec_reduce('__builtin_reduce_add', add).
 ccl_vec_reduce('__builtin_reduce_mul', mul).
@@ -1585,9 +1595,32 @@ ccl_struct_layout(Ms, _, _, N, Al) :- ccl_members_layout(Ms, _, N, Al).
 %% a struct's layout is asked at every member access: kept per member list
 ccl_members_layout(Ms, Lays, Size, Align) :- ccl_members_layout(Ms, Lays, Size, Align, _).
 ccl_members_layout(Ms, Lays, Size, Align, DSize) :- ccl_cached('$ccl_laycache', Ms, lay(Lays, Size, Align, DSize), ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize)).   % ... and the DATA SIZE beside them (0.135): the bytes up to the end of the last data member, the tail padding left out
+ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_record(Ms), !, ccl_ms_pack(Ms, Pk, Cap), ccl_ms_layout(Ms, Pk, Cap, 0, 0, 0, 1, Lays, Bits, Align), DSize is (Bits + 7) // 8, ccl_round_up(DSize, Align, Size).   % 1.6.196
 ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ),   % a PACKED struct (GCC's, 0.203)
     ccl_vprim_seed(Ms, SeenP), ccl_empty_bases_at(Ms, start, 0, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
     ccl_members_layout_(Ms, 0, Al0, acc(Seen0, EE0, Pk, Ms), Lays1, Bits, Align, EE), Lays = Lays0, DSize is (Bits + 7) // 8, Bytes is max(DSize, EE), ccl_round_up(Bytes, Align, Size).
+%% A RECORD LAID AS MICROSOFT'S COMPILER LAYS ITS BIT-FIELDS (1.6.196; GCC's manual, x86 Variable Attributes: ms_struct; clang's
+%% ItaniumRecordLayoutBuilder::LayoutBitField under IsMsStruct): a bit-field takes a whole unit of its declared type, aligned as
+%% the type, and the next one shares it where its type is of the same size and it fits; one of another size, one that fits not and
+%% a plain member begin anew; a width of zero closes the unit after a bit-field and is nothing after any other member. #pragma
+%% pack's cap is the unit's alignment, `packed' aligns it at one, and in a union each takes its type's size and no
+%% alignment. The attribute and `#pragma ms_struct on' were dropped with no word: `struct { char a : 3; int b : 5; }' was four
+%% bytes where clang's is eight. The walk's state: the bits laid, those left in the last unit, that unit's bits, the alignment
+ccl_ms_record(Ms) :- memberchk(ms_struct(_), Ms), ( memberchk(ms_struct(attr), Ms) -> true ; memberchk(ms_struct(pragma), Ms), \+ memberchk(ms_struct(gcc), Ms) ).
+ccl_ms_pack(Ms, Pk, Cap) :- ( memberchk(pack(K), Ms) -> Cap is K * 8 ; Cap = 0 ), ( memberchk(packed(_), Ms) -> Pk = packed ; Cap > 0 -> K1 is Cap // 8, Pk = pack(K1) ; Pk = natural ).
+ccl_ms_layout([], _, _, Bits, _, _, Al, [], Bits, Al).
+ccl_ms_layout([member(T, N, W0)|Ms], Pk, Cap, D0, U0, L0, Al0, Lays, Bits, Al) :- ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !,
+    (   \+ ccl_plain_width(W0), ccl_bit_width(W0, W)
+    ->  U is S * 8, ( ( L0 =\= U ; U0 < W ) -> ( L0 =:= 0, W =:= 0 -> FA00 = 1 ; FA00 = U ), UL = 0 ; FA00 = U, UL = U0 ), ( Pk == packed, W > 0 -> FA0 = 1 ; FA0 = FA00 ), ccl_ms_field_align(T1, Own), FA1 is max(FA0, Own),
+        ( Cap > 0, W > 0 -> FA is min(FA1, Cap) ; FA = FA1 ), Off0 is D0 - UL,
+        ( ( W =:= 0 ; W > UL ) -> ccl_round_up(Off0, FA, Off), UL1 = 0 ; Off = Off0, UL1 = UL ),
+        (   W =:= 0 -> ccl_round_up(Off, 8, D1), U1 = 0, ( ( L0 =\= U ; U0 < W ) -> L1 = 0 ; L1 = L0 ), Lays = Lays1
+        ;   ( UL1 =:= 0 -> D1 is Off + U, UL2 = U ; D1 = D0, UL2 = UL1 ), U1 is UL2 - W, L1 = U, US is D1 - U, UO is US // 8, BO is Off - US, Lays = [lay(N, T, UO, bits(BO, W, S))|Lays1] ),
+        Al1 is max(Al0, FA // 8)
+    ;   ccl_member_align(Pk, T1, A0, A), AB is A * 8, ccl_round_up(D0, AB, Off), OB is Off // 8, D1 is Off + S * 8, U1 = 0, L1 = 0, Al1 is max(Al0, A), Lays = [lay(N, T, OB, none)|Lays1] ),
+    ccl_ms_layout(Ms, Pk, Cap, D1, U1, L1, Al1, Lays1, Bits, Al).
+ccl_ms_layout([_|Ms], Pk, Cap, D, U, L, Al0, Lays, Bits, Al) :- ccl_ms_layout(Ms, Pk, Cap, D, U, L, Al0, Lays, Bits, Al).
+ccl_ms_field_align(T, B) :- ( ( T = base(Q, _) ; T = ptr(Q, _) ), member(aligned(E), Q), catch(ccl_const_eval(E, N), _, fail), integer(N) -> B is N * 8 ; B = 1 ).
 %% THE EMPTY BASES ARE PLACED IN THE BASES' ORDER (0.199; their order since 0.235; the Itanium ABI 2.4 II.3, clang's EmptySubobjectMap):
 %% the class marks each `empty_sub(T, After)', After the member of the base before it, or `start' (cpp_empty_base_align/3), and the
 %% walk lays it there -- at offset 0, or where an empty subobject of its type lies at 0 already, past the data, on by its alignment --
@@ -1741,8 +1774,10 @@ ccl_bit_width(W, W) :- integer(W), !.
 ccl_bit_width(E, W) :- ccl_const_eval(E, W).
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
-ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ccl_union_layout_(Ms, Pk, S0, Al0, N, Al).
+ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).
 ccl_union_layout_([], _, S, Al, N, Al) :- ccl_round_up(S, Al, N).
+ccl_union_layout_([member(T, _, W)|Ms], ms(Pk), S0, Al0, N, Al) :- !, ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0),   % (1.6.196)
+    ( \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> ( BW =:= 0 -> SM = 1 ; SM = S ), A = 1 ; SM = S, ccl_member_align(Pk, T1, A0, A) ), S1 is max(S0, SM), Al1 is max(Al0, A), ccl_union_layout_(Ms, ms(Pk), S1, Al1, N, Al).
 ccl_union_layout_([member(T, _, W)|Ms], Pk, S0, Al0, N, Al) :-
     ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !, ccl_member_align(Pk, T1, A0, A),   % ONE answer (0.201): the clause below skipped a member it had laid, and backtracking gave a union of four bytes the data sizes 1 and 0
     ( Pk == packed, \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> SM is (BW + 7) // 8 ; SM = S ),
@@ -1777,11 +1812,20 @@ ccl_add_asm(N, S, arr(K, T0), arr(K, T)) :- !, ccl_add_asm(N, S, T0, T).
 ccl_add_asm(N, S, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_asm(N, S, R0, R).
 ccl_add_asm(_, _, T, T).
 %% GCC's weak, alias and section where the asm label stands (1.6.40, ccl_gattr_take/2), and read back by the lowering
+ccl_add_gattr(cc(K), T0, T) :- !, ( ccl_add_cc(K, T0, T1) -> T = T1 ; T = T0 ).   % a calling convention is the function type's (1.6.196)
 ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
 ccl_add_gattr(_, T, T).
+ccl_add_cc(K, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ( ccl_gattr_of(R0, cc(_)) -> R = R0 ; ccl_add_cc_q(R0, K, R) ).
+ccl_add_cc(K, ptr(Q, T0), ptr(Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, ref(Q, T0), ref(Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, rref(Q, T0), rref(Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, memptr(C, Q, T0), memptr(C, Q, T)) :- !, ccl_add_cc(K, T0, T).
+ccl_add_cc(K, arr(N, T0), arr(N, T)) :- ccl_add_cc(K, T0, T).
+ccl_add_cc_q(base(Q, B), K, base([gattr(cc(K))|Q], B)).
+ccl_add_cc_q(ptr(Q, T), K, ptr([gattr(cc(K))|Q], T)).
 %% AN OPERAND SPELLED AS CLANG'S WORDS PRINT IT (1.6.41; a typeof's and a decltype's in a void variable's words): a name, an integer
 %% literal, a call of a name over such operands; no other form
 ccl_spell_operand(id(N), N) :- atom(N), !.
@@ -1864,3 +1908,56 @@ ccl_c_rvalue_form(cast(_, _)).
 ccl_c_rvalue_form(addr(_)).
 ccl_c_rvalue_form(member(E, _)) :- ccl_c_rvalue_form(E).
 ccl_c_rvalue_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V).   % A LITERAL IS NO LVALUE (1.6.76; C17 6.5.1/4, 6.4.4): `&5' was the safe part's `plain pointer not consumed', a string literal aside, which is one
+%% A CALL OF AN OVERLOADED NAME IN C (1.6.196; clang's Attributes in Clang, overloadable: C++'s ranking, with two ranks more, a
+%% conversion that C alone has, `void *' to `int *' and a pointer to an incompatible type): ccl_ovl_pick(Name, Args, R), R ok(Symbol),
+%% ambiguous(Cands) or none(Cands), each candidate o(Name, Symbol, Type); a name that a block's object hides is none of it. A
+%% function that has the name with no attribute is a candidate by its plain name
+ccl_ovl_pick(F, As, R) :- atom(F), nb_current('$ccl_ovl', Os), findall(o(F, N, T), member(o(F, N, T), Os), Cs0), Cs0 \== [], ccl_ovl_plain(F, Cs0, Cs),
+    findall(TA, ( member(A, As), ( catch(ccl_type_of(A, TA0), _, fail) -> TA = TA0 ; TA = unknown ) ), TAs), length(As, NA), length(TAs, NA),
+    findall(v(Rs, Va, C), ( member(C, Cs), C = o(_, _, fn(_, Ps0, V)), ccl_ovl_params(Ps0, Ps), ( ccl_ovl_variadic(V) -> Va = 1 ; Va = 0 ), ccl_ovl_ranks(As, TAs, Ps, Va, Rs) ), Vs),
+    (   Cs = [o(_, N, _)] -> R = ok(N)   % one alone: a call of it, with a call's own words
+    ;   Vs == [] -> R = none(Cs)
+    ;   member(v(Rs, Va, o(_, N, _)), Vs), \+ ( member(v(Rs2, Va2, o(_, N2, _)), Vs), N2 \== N, \+ ccl_ovl_better(Rs, Va, Rs2, Va2) ) -> R = ok(N)
+    ;   findall(C, member(v(_, _, C), Vs), Am), R = ambiguous(Am) ).
+%% ... the name with no call, chosen by the type that it is taken for, `int (*p)(int) = f;' ([over.over]); the symbol's own name, F where
+%% nothing overloads the name
+ccl_ovl_target(E0, T, E) :- nb_current('$ccl_ovl', Os), Os = [_|_], ccl_ovl_named(E0, F, K), atom(F), memberchk(o(F, _, _), Os), !, ccl_resolve_type(T, ptr(_, X)), ccl_resolve_type(X, FT), FT = fn(_, _, _),
+    ccl_ovl_plain(F, Os, Cs), member(o(F, N, NT), Cs), ccl_ovl_bare(FT, FT1), ccl_type_canon(FT1, K1), ccl_ovl_bare(NT, NT1), ccl_type_canon(NT1, K2), ccl_canon_compat(K1, K2), !, ( K == addr -> E = addr(id(N)) ; E = id(N) ).
+ccl_ovl_bare(fn(R0, Ps, V0), fn(R, Ps, V)) :- ( catch(ccl_resolve_type(R0, R1), _, fail) -> true ; R1 = R0 ), ccl_strip_quals(R1, R), ( ccl_ovl_variadic(V0) -> V = true ; V = false ).
+ccl_ovl_named(id(F), F, id).
+ccl_ovl_named(addr(E), F, addr) :- ccl_ovl_named(E, F, _).
+ccl_ovl_named(paren(E), F, K) :- ccl_ovl_named(E, F, K).
+%% ... a symbol's written name, for the read's words
+ccl_ovl_written(N, F) :- ( nb_current('$ccl_ovl', Os), memberchk(o(F0, N, _), Os) -> F = F0 ; F = N ).
+%% ... the notes of the unit's reads, the last declaration of each symbol
+ccl_ovl_last([], []).
+ccl_ovl_last([K-O|Os0], Os) :- ( memberchk(K-_, Os0) -> Os = Os1 ; Os = [O|Os1] ), ccl_ovl_last(Os0, Os1).
+ccl_ovl_plain(F, Cs0, Cs) :- (   catch(ccl_declared(F, T0), _, fail), nonvar(T0) -> ( catch(ccl_resolve_type(T0, fn(R, Ps, V)), _, fail) -> ( ( ccl_gattr_of(R, ovl(F, _)) ; ccl_gattr_of(R, overloadable) ) -> Cs = Cs0 ; append(Cs0, [o(F, F, fn(R, Ps, V))], Cs) ) ; fail ) ; Cs = Cs0 ).
+ccl_ovl_params(Ps0, Ps) :- ( Ps0 = [P], ( P = param(base(_, [void]), _) ; P = param(base(_, [void]), _, _) ) -> Ps = [] ; findall(T, ( member(P, Ps0), ( P = param(T, _) ; P = param(T, _, _) ) ), Ps) ).
+ccl_ovl_ranks([], [], [], _, []).
+ccl_ovl_ranks([_|As], [_|TAs], [], 1, [9|Rs]) :- !, ccl_ovl_ranks(As, TAs, [], 1, Rs).
+ccl_ovl_ranks([A|As], [TA|TAs], [P|Ps], Va, [R|Rs]) :- catch(ccl_ovl_rank(A, TA, P, R), _, fail), ccl_ovl_ranks(As, TAs, Ps, Va, Rs).
+ccl_ovl_better(Rs1, Va1, Rs2, Va2) :- ccl_ovl_no_worse(Rs1, Rs2), ( ccl_ovl_some_better(Rs1, Rs2) -> true ; Va1 < Va2 ).
+ccl_ovl_no_worse([], []).
+ccl_ovl_no_worse([A|As], [B|Bs]) :- A =< B, ccl_ovl_no_worse(As, Bs).
+ccl_ovl_some_better([A|As], [B|Bs]) :- ( A < B -> true ; ccl_ovl_some_better(As, Bs) ).
+%% ... an argument's conversion to a parameter: 0 the same type, 1 a qualifier added, 2 a promotion, 3 a conversion of C++'s, 5 a
+%% qualifier dropped or a pointer from `void *', 6 a pointer to an incompatible type
+ccl_ovl_rank(A, TA0, TP0, R) :- ccl_resolve_type(TP0, TP1), ccl_ovl_decay(TP1, TP), ( TA0 == unknown -> R = 3 ; ccl_resolve_type(TA0, TA1), ccl_ovl_decay(TA1, TA), ccl_ovl_rank_(A, TA, TP, R) ).
+ccl_ovl_decay(arr(_, E), ptr([], E)) :- !.
+ccl_ovl_decay(T, ptr([], T)) :- T = fn(_, _, _), !.
+ccl_ovl_decay(T, T).
+ccl_ovl_rank_(_, TA, TP, 0) :- ccl_strip_quals(TA, A1), ccl_strip_quals(TP, P1), ccl_type_canon(A1, K), ccl_type_canon(P1, K2), K == K2, !.
+ccl_ovl_rank_(_, TA, TP, R) :- ( ccl_is_integer(TA) ; ccl_is_float(TA) ), ( ccl_is_integer(TP) ; ccl_is_float(TP) ), !,
+    (   ccl_is_integer(TA), ccl_promote(TA, Pr), ccl_type_canon(Pr, K), ccl_strip_quals(TP, P1), ccl_type_canon(P1, K2), K == K2 -> R = 2
+    ;   TA = base(_, [float]), TP = base(_, [double]) -> R = 2
+    ;   R = 3 ).
+ccl_ovl_rank_(_, ptr(_, _), TP, 3) :- TP = base(_, S), ( memberchk('_Bool', S) ; memberchk(bool, S) ), !.
+ccl_ovl_rank_(A, TA, ptr(_, _), 3) :- ccl_is_integer(TA), !, catch(ccl_const_eval(A, V), _, fail), V == 0.
+ccl_ovl_rank_(A, ptr(_, X0), ptr(_, Y0), R) :- ccl_resolve_type(X0, X), ccl_resolve_type(Y0, Y), ( ( X = base(QX, _) ; X = ptr(QX, _) ) -> true ; QX = [] ), ( ( Y = base(QY, _) ; Y = ptr(QY, _) ) -> true ; QY = [] ),
+    ccl_strip_quals(X, X1), ccl_strip_quals(Y, Y1), ( member(Q, [const, volatile]), memberchk(Q, QX), \+ memberchk(Q, QY) -> Drop = yes ; Drop = no ),
+    (   ccl_type_canon(X1, K), ccl_type_canon(Y1, K2), K == K2 -> ( Drop == yes -> R = 5 ; R = 1 )
+    ;   A = cast(_, int(0)), X1 = base(_, [void]) -> R = 3
+    ;   Y1 = base(_, [void]) -> ( Drop == yes -> R = 5 ; R = 3 )
+    ;   X1 = base(_, [void]) -> R = 5
+    ;   R = 6 ).
