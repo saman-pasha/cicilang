@@ -22164,6 +22164,25 @@ in the first topic (The ccllib gate).
   struct of references was refused by its assignment operator. AN ARRAY'S DESIGNATED ITEM HAS ITS OWN INDEX
   (`cpp_items_placed/2`; GNU's in C++), each element built in its place, a place that no item names from no item.
   Fixtures: `test/c/group196/E/aggplace1.cpp`, `aggplace2.cpp`.
+- C'S STATIC OBJECT IS HELD TO ITS PLACES' TYPES (1.6.196; C17 6.7.9/11, a constraint): `ir_ginit_types/2` walks an
+  initializer at file scope and a static local's in the list's order, each item to its element, its member or its
+  designator (`ir_gitems/3`), and asks `ir_int_ptr_check/4`, a local's test, of each: `int *p = 4;`, `int *p = &c;` of
+  a char, `int n = "abc";`, `double e = &d;` and `struct V g = {1, 2, 3};` whose first member is a pointer built with
+  no word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted. An address in
+  an integer of fewer bits is `initializer element is not a compile-time constant` too, as clang says both; an address
+  in an integer that holds it, `long a = (long) &x;`, is a constant, `ptrtoint` (`ir_gconst/3`). Fixtures:
+  `test/c/group196/E/ginit1.c` to `ginit11.c`, `vecglobal1.c`, `vecglobal2.c`.
+- A ZERO THAT IS NO LITERAL, AS A NULL POINTER, AND AN ADDRESS AS A TRUTH VALUE, at an initializer, an assignment, an
+  argument and a return (1.6.196; clang's CheckPointerConversion and CheckImplicitConversion): `int *p = 1 - 1;` is
+  `expression which evaluates to zero treated as a null pointer constant of type 'int *'
+  [-Wnon-literal-null-conversion]` in C (`ir_nonlit_null/3`), and `_Bool b = arr;` is `address of array 'arr' will
+  always evaluate to 'true'`, C's and C++'s, a static object's the constant 1 (`ir_int_ptr_check/4`'s first clause).
+  `(char *)0` for an `int *` is no null pointer constant and is refused (`ir_ptr_clash/4`). Fixtures:
+  `test/c/group196/E/ginit9.c`, `boolptr1.cpp`.
+- A STRING IN A FLAT LIST IS A ROW'S ELEMENT WHERE THE ROW HOLDS NO CHARACTERS (1.6.196; C17 6.7.9/20): `const char
+  *t[2][2] = {"a", "b", "c", "d"};` at file scope was an IR that LLVM refused, with an excess item's word;
+  `ccl_string_for/2` says where a literal is an array's whole value, an array of characters alone. Fixture:
+  `test/c/group196/E/elidestr1.c`.
 
 ### Decimal floating types
 
@@ -26221,11 +26240,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal constant or
   object that nothing names is emitted, C's and C++'s, where clang emits none; an unnamed type's objects in a
   namespace are external, where clang++'s are internal. STATIC STORAGE: a constexpr global array of objects is made at
-  run time, so its elements are no constants of the program; a global instance of a type macro given a literal, `const
-  vector<int> gv = {1, 2, 3};`, takes the literal's items as the struct's members; `--target=arm64-apple-macos` with
-  no version builds a thread's object, where clang says `thread-local storage is not supported for the current
-  target`; one `auto` whose declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s
-  link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
+  run time, so its elements are no constants of the program; `--target=arm64-apple-macos` with no version builds a
+  thread's object, where clang says `thread-local storage is not supported for the current target`; one `auto` whose
+  declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s link by `__next_prime`'s
+  symbol waits for the mac job over 1.6.171's commit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: `typedef struct { struct { int a;
   int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is `not lowered
   yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a == 2`.

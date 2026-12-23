@@ -2371,12 +2371,43 @@ ir_rvalue_text(T, Text) :- ( ir_unqual(T, U) -> true ; U = T ), ir_type_text(U, 
 %% passed the address's low bits, and `g(5)' of `int g(char *)' the pointer 5; a cast says so where it is meant, `(int) p'
 %% (finding 34's neighbours: its own form, a pointer for a `double', has been refused since 0.288). C alone: C++'s conversions
 %% are the desugaring's
+ir_int_ptr_check(_, E, ET, T) :- ET \== unknown, catch(( ccl_resolve_type(T, RT), ir_bool_type(RT), ccl_resolve_type(ET, ER), ( ER = ptr(_, _) ; ER = arr(_, _) ; ER = fn(_, _, _) ) ), _, fail), !, ( ir_ptr_bool_warn(E) -> true ; true ).   % an address as a truth value at a site (1.6.196; clang's CheckImplicitConversion): `_Bool b = arr;', `return &x;' of a bool
 ir_int_ptr_check(_, E, ET, T) :- ccl_lang(cpp), !, ir_const_conv_warn(E, ET, T).   % C++ refused its pointers' faults before; its constants' conversions are clang++'s warnings (1.6.106)
 ir_int_ptr_check(Site, E, ET, T) :-
     (   nb_current('$ir_seg', S), S \== no, catch(ir_ptr_warn_kind(E, ET, T, K0), _, fail), K0 == address -> ir_ptr_warn(Site, E, ET, T)   % clang's address spaces come first (1.6.196)
-    ;   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
-    ;   ir_ptr_clash(E, ET, T, K) -> ( catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A) ; ir_type_aka(ET, A) ), ir_type_aka(T, B), ir_fail(ptr_conversion(K, Site, A, B))   % an array by its own type, `'char[4]''
-    ;   ir_ptr_warn(Site, E, ET, T), ir_site_conv_warn(Site, E, ET, T) ).
+    ;   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A), H = none ; ( E = sizeof_type(_) ; E = sizeof(_) ), pp_arch(Ar), memberchk(Ar, [x86_64, aarch64, arm64]) -> ir_fmt_tx('$size_t', A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
+    ;   ir_ptr_clash(E, ET, T, K) -> ( ir_str_arr_text(E, A) -> true ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A) ; ir_type_aka(ET, A) ), ir_type_aka(T, B), ir_fail(ptr_conversion(K, Site, A, B))   % an array by its own type, `'char[4]''
+    ;   ir_nonlit_null(E, ET, T), ir_ptr_warn(Site, E, ET, T), ( Site == initializing, nb_current('$ir_gtypes', yes) -> true ; ir_site_conv_warn(Site, E, ET, T) ) ).   % a static object's constants are said after its types (ir_ginit_conv/2)
+%% ... AND A STATIC OBJECT'S CONSTANTS ARE HELD TO THEIR PLACES' TYPES (1.6.196; C17 6.7.9/11, a constraint): `int *p = 4;', `int *p =
+%% &c;' of a char, `int n = "abc";' and `struct V g = {1, 2, 3};' whose first member is a pointer, at file scope and in a static
+%% local, built with no word -- `const vector<int> gv = {1, 2, 3};' with the address 1 for its elements, which aborted --, where a
+%% local's were refused: each item in the list's order, by its member, its designator or its element, a warning before the
+%% constants' own as clang's Sema says them
+ir_ginit_types(T, Init) :- ( Init \== none, catch(ir_gitems(T, Init, Ps), _, fail) -> nb_setval('$ir_gtypes', yes), ( catch(forall(member(X-XT, Ps), ir_gitem_type(X, XT)), Err, ( nb_setval('$ir_gtypes', no), throw(Err) )), nb_setval('$ir_gtypes', no) ) ; true ).
+ir_gitems(T, init([item([], S)]), []) :- ir_char_array_lit(T, S), !.
+ir_gitems(T, init(Items), Ps) :- ccl_resolve_type(T, arr(_, E)), !, ir_gitems_arr(Items, E, Ps).
+ir_gitems(T, init(Items), Ps) :- ccl_resolve_type(T, R), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), !, ccl_members_of(R, Ms), ir_ginit_rec(Items, Ms, 0, Rs), findall(P, ( member(p(_, _, MT, X, _), Rs), ir_gitems(MT, X, Qs), member(P, Qs) ), Ps).
+ir_gitems(T, init([item([], X)|_]), Ps) :- !, ir_gitems(T, X, Ps).
+ir_gitems(T, X, [X-T]) :- X \= init(_), ccl_resolve_type(T, R), \+ R = arr(_, _), !.
+ir_gitems(_, _, []).
+ir_gitems_arr([], _, []).
+ir_gitems_arr([item(D, X)|Is], E, Ps) :-
+    (   X \= init(_), D == [], \+ ir_string_literal(X), ccl_resolve_type(E, arr(B, _)), ccl_const_eval(B, K), integer(K), K >= 1 -> K1 is K - 1, ir_elide_take(K1, Is, More, Rest), findall(item([], W), member(W, [X|More]), Sub), ir_gitems(E, init(Sub), Qs)
+    ;   X \= init(_), D == [], ccl_record_elided(E, X) -> ccl_elide_record(E, [item([], X)|Is], Sub, Rest), ir_gitems(E, init(Sub), Qs)
+    ;   Rest = Is, ( D = [_, _|_] -> Qs = [] ; ir_gitems(E, X, Qs) ) ),
+    ir_gitems_arr(Rest, E, Rs), append(Qs, Rs, Ps).
+ir_gitem_type(_, T) :- ccl_lang(cpp), \+ ( catch(ccl_resolve_type(T, R), _, fail), ir_bool_type(R) ), !.   % C++'s other clashes are the desugaring's
+ir_gitem_type(X, T) :- ( catch(ccl_type_of(X, ET0), _, fail), ET0 \== unknown -> true ; ET0 = none ), ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ),
+    (   ET0 == none -> true
+    ;   ccl_decay(ET0, ET), ccl_resolve_type(T, R), ccl_resolve_type(ET, ER),
+        (   ( R = ptr(_, _), ccl_is_float(ER) ; ccl_is_float(R), ( ER = ptr(_, _) ; ER = arr(_, _) ; ER = fn(_, _, _) ) ) -> ( ir_str_arr_text(X, A) -> true ; ir_type_aka(ET0, A) ), ir_type_aka(T, B), ( ir_int_conv_hint(ptr_int, X, ET, T, amp) -> H = remove_amp ; H = none ), ir_fail(site_conversion(initializing, A, B, H))
+        ;   ( R = ptr(_, _) ; ER = ptr(_, _) ; ER = arr(_, _) ; ER = fn(_, _, _) )
+        ->  catch(ir_int_ptr_check(initializing, X, ET, T), error(not_lowered(W0), Wh), ( ( W0 = c_int_conversion(ptr_int, St, A, B, H0), ccl_size_of(R, Sz), Sz < 8 -> W1 = c_int_conversion(ptr_int, St, A, B, notconst(H0)) ; W1 = W0 ), throw(error(not_lowered(W1), Wh)) ))   % an address in fewer bits is no constant either, which clang says too
+        ;   true ) ).
+%% ... AN EXPRESSION WHOSE VALUE IS ZERO, no literal 0, as a null pointer (1.6.196; clang's CheckPointerConversion, -Wnon-literal-null-conversion):
+%% `enum { Z }; int *p = Z;' and `int *p = 1 - 1;' are null pointer constants (C17 6.3.2.3/3) that clang says a word of
+ir_nonlit_null(E, ET, T) :- ccl_lang(c), compound(E), \+ memberchk(E, [int(_), uint(_), long(_), ulong(_)]), ET \== unknown, catch(( ccl_resolve_type(T, ptr(_, _)), ccl_resolve_type(ET, R), ccl_is_integer(R), \+ ir_bool_type(R), ccl_const_eval(E, V), V == 0 ), _, fail), !, ir_type_aka(T, A), ir_warn(nonlit_null(A)).
+ir_nonlit_null(_, _, _).
 %% ... AND THE POINTERS THAT CLANG TAKES WITH A WARNING (1.6.105): a pointee of an integer type of the other sign, `converts between
 %% pointers to integer types with different sign [-Wpointer-sign]', or where one is plain `char', `... where one is of the unique
 %% plain 'char' type and the other is not'; else a pointee's qualifier that the target's has not, `discards qualifiers
@@ -2637,6 +2668,7 @@ ir_null_ptr_const(E) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_ty
 %% C'S WORDS OF AN INTEGER FOR A POINTER AND OF A POINTER FOR AN INTEGER (1.6.77) are clang's whole: `... with an expression of
 %% type 'int *'; dereference with * [-Wint-conversion]' where the pointee is the target's type, `...; take the address with &'
 %% where the source is an lvalue whose address the target's type takes, an array by its own type, and C's flag after them
+ir_int_conv_hint(ptr_int, addr(X), _, T, amp) :- catch(ccl_type_of(X, XT), _, fail), catch(ccl_type_canon(XT, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.   % `int n = &x;', clang's `; remove &' (1.6.196)
 ir_int_conv_hint(ptr_int, _, ET, T, deref) :- catch(ccl_resolve_type(ET, ptr(_, P)), _, fail), catch(ccl_type_canon(P, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
 ir_int_conv_hint(int_ptr, E, ET, T, addr) :- ir_c_lvalue(E), catch(ccl_type_canon(ptr([], ET), K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
 ir_int_conv_hint(_, _, _, _, none).
@@ -2657,7 +2689,7 @@ ir_c_lvalue(index(_, _)).
 %% integer type (ccl_canon_compat/2)
 ir_ptr_clash(E, ET, T, K) :- ET \== unknown, ccl_resolve_type(T, ptr(_, Y)), ccl_resolve_type(ET, R),
     ( R = ptr(_, X) ; R = arr(_, X) ; R = fn(_, _, _), X = R ), !,
-    \+ ir_void_pointee(X), \+ ir_void_pointee(Y), \+ ( catch(ccl_const_eval(E, V), _, fail), V == 0 ),
+    \+ ir_void_pointee(X), \+ ir_void_pointee(Y), E \== nullptr,   % `int *p = (char *)0;' is a clash too (1.6.196): `(void *)0' alone is a null pointer constant of a pointer's type (6.3.2.3/3), and ir_void_pointee/1 took it
     catch(ccl_compat_canon(X, KX0), _, fail), catch(ccl_compat_canon(Y, KY0), _, fail), ir_canon_noq(KX0, KX), ir_canon_noq(KY0, KY),
     \+ ccl_canon_compat(KX, KY), \+ ir_sign_only(KX, KY),
     ( KX = fn(_, _, _), KY = fn(_, _, _) -> K = function ; K = object ).
@@ -8255,7 +8287,7 @@ ir_vla_expr_type(deref(id(N)), ET) :- ir_lookup(N, loc(_, ptr(_, ET))), ET = arr
 %% a static local is a private global of the function's, initialized once, constant
 ir_static_locals([]).
 ir_static_locals([var(N, T, Init)|Vs]) :-
-    ccl_resolve_type(T, T1), ir_sized_type(T, T1, Init, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_conv(T, Init), ir_gconst_typed(Init, GT, LL, C), ir_galign(GT, Al),   % a static local's warnings as a global's (1.6.105)
+    ccl_resolve_type(T, T1), ir_sized_type(T, T1, Init, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_types(T, Init), ir_ginit_conv(T, Init), ir_gconst_typed(Init, GT, LL, C), ir_galign(GT, Al),   % a static local's warnings as a global's (1.6.105)
     nb_getval('$ir_fn', F), nb_getval('$ir_statics', K), K1 is K + 1, nb_setval('$ir_statics', K1),
     (   ir_slocal_odr(F, N, Sym, Odr) -> atom_concat('@', Sym, Addr), ( ir_tls(T) -> atomic_list_concat([Odr, ' thread_local global '], TL) ; atomic_list_concat([Odr, ' global '], TL) )
     ;   atomic_list_concat([F, '.', N, '.', K1], A0), ir_sym_text(A0, A1), atom_concat('@', A1, Addr),   % quoted past ASCII (0.196)
@@ -9103,7 +9135,7 @@ ir_globals([var(N, T, Init)|Vs], Sto) :-
     ;   ccl_gattr_of(T1, alias(Tg)), Sto \== typedef -> ir_alias_def(N, T, T1, Tg)   % GCC's alias (1.6.40): the declaration names the target's symbol, used or not
     ;   ( T1 = fn(_, _, _) ; Sto == extern, Init == none ; Sto == typedef ; ccl_gattr_of(T1, weakref(_)) ) -> true   % AN `extern' OBJECT WITH AN INITIALIZER IS ITS DEFINITION (1.6.7; C17 6.9.2/1, [basic.def]/2): `extern int w = 4;' was an undefined symbol at the link
     ;   ( Sto == extern, Init \== none, ( ccl_lang(c) -> true ; \+ ir_const_object_type(T1) ) -> ir_warn(extern_init) ; true ),   % clang's `'extern' variable has an initializer' (1.6.123, -Wextern-initializer): C's each, C++'s that is not const
-        ir_sized_type(T, T1, Init, GT0), ir_tent_one(Sto, T1, Init, GT0, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_conv_cx(T, Init), ( ir_gconst_typed(Init, GT, LL, C) -> true ; ir_cpp_trace(global_failed(N, GT, Init)), fail ), ir_galign(GT, Al),
+        ir_sized_type(T, T1, Init, GT0), ir_tent_one(Sto, T1, Init, GT0, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_types(T, Init), ir_ginit_conv_cx(T, Init), ( ir_gconst_typed(Init, GT, LL, C) -> true ; ir_cpp_trace(global_failed(N, GT, Init)), fail ), ir_galign(GT, Al),
         ( ( Sto == static ; ir_gattr_any(N, T, internal_linkage) ) -> Link0 = 'internal global' ; Sto == linkonce -> ir_odr_link(N, Odr), atom_concat(Odr, ' global', Link0) ; ir_gattr_any(N, T, weak) -> Link0 = 'weak global' ; Link0 = 'global' ),   % linkonce: a class's static with its initializer, the same in every unit; GCC's weak (1.6.40)
         ir_vis_word(def, N, T, Link0, Vis), ( ir_tls(T) -> ir_tls_word(N, T, Tls) ; Tls = '' ),   % _Thread_local, thread_local: one per thread
         ( Vis == '', Tls == '' -> Link1 = Link0 ; sub_atom(Link0, B, _, 0, global), sub_atom(Link0, 0, B, _, Pre), atomic_list_concat([Pre, Vis, Tls, global], Link1) ),
@@ -9202,6 +9234,7 @@ ir_gconst(long(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(ulong(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(neg(long(big(A))), _, V) :- !, \+ sub_atom(A, 0, 2, _, '0x'), atom_concat('-', A, V).   % LLVM takes a negative decimal, never `-u0x'
 ir_gconst(neg(int(big(A))), _, V) :- !, \+ sub_atom(A, 0, 2, _, '0x'), atom_concat('-', A, V).
+ir_gconst(E, T, 1) :- E \= init(_), nonvar(T), ccl_resolve_type(T, RT), ir_bool_type(RT), \+ catch(ccl_const_eval(E, _), _, fail), ( E = str(_) ; ir_gaddr(E, _, _) ; catch(( ccl_type_of(E, FT), ccl_resolve_type(FT, fn(_, _, _)) ), _, fail) ), !.   % an address or a literal as a truth value (1.6.196): `_Bool b = arr;' was `not lowered yet: global_init(id(arr))'
 ir_gconst(int(0), T, -1) :- nonvar(T), ir_data_memptr(T), !.   % the null pointer constant 0 as a pointer to a data member (0.161)
 ir_gconst(int(N), _, N) :- !.
 ir_gconst(uint(N), _, N) :- !.
@@ -9272,6 +9305,7 @@ ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT),
 %% 3e38;' were spelled as a double's hex, which LLVM refuses for an integer, and `int g = -2.5;' was refused, global_init
 ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT), catch(ir_fp_value(E, F), _, fail), ( number(F) ; F = bv(_, _, _) ; F = big(_) ), ir_int_of_float(T, F, C), !.   % a long double's value truncated exactly (0.154): `unsigned long long g = 18446744073709551615.0L;'
 ir_gconst(E, T, C) :- nonvar(T), ir_gptr_type(T), ir_gaddr(E, Ref, Off), !, ir_gaddr_text(Ref, Off, C).   % an address constant (0.208, ir_gaddr/3)
+ir_gconst(cast(T0, E), T, C) :- nonvar(T), ccl_resolve_type(T, RT), ccl_is_integer(RT), \+ ir_bool_type(RT), ccl_size_of(RT, 8), catch(( ccl_resolve_type(T0, R0), ccl_is_integer(R0), ccl_size_of(R0, 8) ), _, fail), ir_gaddr(E, Ref, Off), !, ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).   % AN ADDRESS IN AN INTEGER THAT HOLDS IT (1.6.196): `long a = (long) &x;' and `uintptr_t p = (uintptr_t) arr;' at file scope, clang's constants, were `initializer element is not a compile-time constant'
 ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ( ccl_lang(c), sub_atom(N, 0, _, _, '__builtin_'), ck_sub_term(X, E), X = call(F, _), F == id(N) -> ir_fail(unknown_builtin(N)) ; ir_undeclared(N) ).   % ... A NAME THAT NOTHING DECLARES (1.6.74), a builtin's that clang does not know called in its words (1.6.96)
 %% C: A STATIC OBJECT'S INITIALIZER THAT IS NO CONSTANT (1.6.105; C17 6.7.9/4) -- a variable's value, a call of the program's
 %% function, a division or a remainder by zero -- is clang's `initializer element is not a compile-time constant' at the
