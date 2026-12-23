@@ -924,7 +924,7 @@ pp_directive_line(d(A), Body) :- atom_codes(A, Cs), pp_ws(Cs, R), pp_hash_intro(
 %% all in the preprocessor's mode: `#' and `##' punctuators, a number as spelled;
 %% a text line's tokens that white space precedes marked, h(T, ['$sp']) (0.209)
 pp_lex_line(N, A, Toks) :-
-    (   ccl_lex_atom_marked(A, N, T, Rest) -> Toks = T, ( Rest \== [], nb_getval('$pp_top', yes) -> throw(lexical(N)) ; true ), pp_lit_warns(A, T)
+    (   ( ccl_digit_quotes(A, A1) -> ccl_lex_atom_marked(A1, N, T0, Rest), ccl_quotes_joined(T0, A, T) ; ccl_lex_atom_marked(A, N, T, Rest) ) -> Toks = T, ( Rest \== [], nb_getval('$pp_top', yes) -> throw(lexical(N)) ; true ), ( nonvar(T0), T0 \== T -> true ; pp_lit_warns(A, T) )   % ... a constant that no space parts from a number is converted nowhere (1.6.196)
     ;   Toks = [] ).
 pp_lex_body(Codes, Toks) :- atom_codes(A, Codes), ( ccl_lex_atom(A, 0, T, _) -> Toks = T ; Toks = [] ).
 %% A MACRO'S BODY (0.209): each token's mark in its line, 1 where white space came before it -- a body's tokens have no

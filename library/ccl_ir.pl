@@ -2581,7 +2581,7 @@ ir_const_conv(E, ET, T, const_conv(SA, SB, V, V1, Now)) :- \+ E = chr(_), ccl_is
     ccl_size_align(R, Sz, _), N is Sz * 8, N < 64, ( ir_signed(R) -> Lo is -(1 << (N - 1)), Hi is (1 << (N - 1)) - 1 ; Lo is -(1 << (N - 1)), Hi is (1 << N) - 1 ),
     ( integer(V0) -> ( V0 < Lo ; V0 > Hi ), V = V0 ; V0 = big(V) ), !,   % a value past the engine's integers, `__LONG_MAX__', is wider than the target (1.6.180): its text, and its low bits
     ( integer(V0) -> M is V0 mod (1 << N), ( ir_signed(R), M >= 1 << (N - 1) -> V1 is M - (1 << N) ; V1 = M ) ; ( ir_signed(R) -> Sg = true ; Sg = false ), ccl_w_wrap(V0, N, Sg, V1) ),
-    ( integer(V0), ir_signed(R), V0 > Hi, V0 < 1 << N -> ir_signed(ET), \+ ( ccl_lang(cpp), ir_enum_of(E, ET, Tag), catch(ccl_int_rank(base([], [enum(Tag, none)]), _, true), _, fail) ), \+ ir_radix_literal(E, V0), Now = now ; Now = later ),   % said at once where the value has the width, the sign alone changed; later where it is wider
+    ( integer(V0), ir_signed(R), V0 > Hi, V0 < 1 << N -> ir_signed(ET), \+ ( ccl_lang(cpp), E = id(_), catch(( ccl_type_of(E, TE), ccl_int_rank(TE, _, true) ), _, fail) ), \+ ir_radix_literal(E, V0), Now = now ; Now = later ),   % said at once where the value has the width, the sign alone changed; later where it is wider
     ccl_promote(ET, PT), ir_type_aka(PT, SA), ( ccl_lang(cpp) -> TU = T ; ir_canon_top_noq(T, TU) ), ir_type_aka(TU, SB).   % the target by its own name, `'u8' (aka 'unsigned char')', its qualifiers C++'s alone (1.6.106)
 %% ... A VALUE OF THE TARGET'S OWN WIDTH, WHOSE SIGN ALONE CHANGES, SAYS NOTHING where its type is unsigned or it is a literal that is not
 %% decimal (1.6.196; clang's CheckImplicitConversion, the source signed, and isSameWidthConstantConversion): `int x = 0xffffffff;', `int y =
@@ -3673,6 +3673,7 @@ ir_expr_(cast(T, E), V, T, LL) :- ccl_resolve_type(T, memptr(_, _, F)), ccl_reso
     ;   ( L0 == ptr -> P = V0 ; ir_convert(V0, T0, L0, base([], [long]), i64, VI), ir_fresh(P), ir_ins([P, ' = inttoptr i64 ', VI, ' to ptr']) ),
         ir_fresh(V1), ir_ins([V1, ' = insertvalue { ptr, i64 } undef, ptr ', P, ', 0']),
         ir_fresh(V), ir_ins([V, ' = insertvalue { ptr, i64 } ', V1, ', i64 0, 1']) ).
+ir_expr_(cast(T0, E), V, T, LL) :- ir_vm_raw(T0), !, ir_vm_eval(T0, T1), ir_expr(cast(T1, E), V, T, LL).   % a cast to a pointer to a variable length array (1.6.196)
 ir_expr_(cast(T, E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_cast_warn(T, E, T0),
     (   ccl_resolve_type(T, base(_, [void])) -> V = V0, LL = void
     ;   ccl_lang(c) -> ir_c_cast_check(T, T0, L0), ir_type(T, LL), ( ir_union_cast_of(T, T0, MT) -> ir_union_value(V0, T0, L0, MT, LL, V) ; ir_convert(V0, T0, L0, T, LL, V) )
@@ -3704,6 +3705,7 @@ ir_expr_(va_arg(AP, T0), V, T, LL) :- !, ccl_resolve_type(T0, T), ir_type(T, LL)
     ->  ( ir_va_arg_aggregate(P, T, LL, V0) -> V = V0 ; ir_fail(va_arg_of_aggregate(T0)) )   % a struct, a union, a complex, or an __int128 (two INTEGER eightbytes, 16-aligned in the overflow area) (0.117: x86-64's expansion below)
     ;   ir_va_arg_block(P), ir_fresh(V), ir_ins([V, ' = va_arg ptr ', P, ', ', LL]) ).
 ir_expr_(offsetof(T0, D), N, T, i64) :- !, ccl_size_type(T), ( ccl_offsetof(T0, D, N) -> true ; ir_fail(offsetof(T0, D)) ).
+ir_expr_(sizeof_type(ET), N, T, i64) :- catch(ccl_resolve_type(ET, RT), _, fail), RT = arr(_, _), ir_is_vm(RT), !, ccl_size_type(T), ir_vm_eval(RT, VT), ir_vla_bytes(VT, N).   % a variable length array's type: the bounds' values times the element's size, their side effects run (1.6.196; C17 6.5.3.4/2)
 ir_expr_(sizeof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ir_cpp_sizeof_refused(ET) -> true ; \+ ccl_lang(cpp), catch(ccl_resolve_type(ET, arr(none, _)), _, fail) -> ir_sizeof_refuse(ET) ; ccl_sizeof_value(ET, N) -> true ; ir_sizeof_refuse(ET) ).   % an array of no bound refused in C (1.6.120)
 ir_expr_(alignof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ccl_const_eval(alignof_type(ET), N) -> true ; ir_fail(alignof_type(ET)) ).
 ir_expr_(alignof_expr(E), N, T, i64) :- !, ccl_size_type(T), ( ccl_const_eval(alignof_expr(E), N) -> true ; E = id(X), atom(X), \+ catch(ccl_declared(X, _), _, fail), \+ catch(ccl_enum_value(X, _), _, fail) -> ir_undeclared(X) ; ir_fail(alignof_expr(E)) ).   % a name that nothing declares is clang's `use of undeclared identifier' (1.6.185): it was `not lowered yet: alignof_expr(id(N))'   % GNU's `__alignof__(e)' (0.205): a constant, its operand never evaluated
@@ -4112,7 +4114,7 @@ ir_cmp_pair(A, TA, B, TB, W) :-
 ir_cmp_ptrish(T, P) :- ccl_resolve_type(T, R), ( R = ptr(_, _) -> P = T ; R = arr(_, E) -> P = ptr([], E) ; R = fn(_, _, _) -> P = ptr([], T) ).
 ir_cmp_int(T) :- ccl_resolve_type(T, R), \+ R = ptr(_, _), \+ R = arr(_, _), \+ R = fn(_, _, _), ccl_is_integer(R).
 ir_str_operand(E) :- nonvar(E), ( E = str(_) -> true ; E = cast(_, X) -> ir_str_operand(X) ).
-ir_ptr_distinct(PA, PB) :- \+ ccl_void_ptr_quals(PA, _), \+ ccl_void_ptr_quals(PB, _),
+ir_ptr_distinct(PA, PB) :- \+ catch(( ir_elem(PA, A), ir_elem(PB, B), ir_vla_compatible(A, B) ), _, fail), \+ ccl_void_ptr_quals(PA, _), \+ ccl_void_ptr_quals(PB, _),
     (   ir_fn_pointee(PA, FA), ir_fn_pointee(PB, FB) -> \+ catch(( ccl_type_canon(FA, K), ccl_type_canon(FB, K) ), _, fail)
     ;   catch(( ccl_cond_pointers(PA, PB, T0), T0 == ptr([], base([], [void])) ), _, fail) ).
 ir_cmp_words(_, null_char, ptr_null_char) :- !.
@@ -5140,7 +5142,7 @@ ir_operand_shown(E, T, S) :- ( catch(ccl_type_of(E, S0), _, fail), S0 \== unknow
 ir_binary_v(Op, VA, TA, LA, VB, TB, LB, V, T, LL) :-
     (   ( ir_vec_ll(LA) ; ir_vec_ll(LB) ) -> ir_vec_binary(Op, VA, TA, LA, VB, TB, LB, V, T, LL)   % a vector (0.162)
     ;   Op == '-', LA == ptr, LB == ptr ->                                          % p - q
-            ir_elem(TA, E), ir_step_size(E, Sz), ir_long(T), LL = i64,
+            ir_elem(TA, E), ( ir_step_bytes(E, Sz) -> true ; ir_step_size(E, Sz) ), ir_long(T), LL = i64,
             ir_op1(ptrtoint, ptr, VA, i64, A1), ir_op1(ptrtoint, ptr, VB, i64, B1),
             ir_fresh(D), ir_ins([D, ' = sub i64 ', A1, ', ', B1]), ir_fresh(V), ir_ins([V, ' = sdiv exact i64 ', D, ', ', Sz])
     ;   memberchk(Op, ['+', '-']), LA == ptr -> ir_ptr_add(Op, VA, TA, VB, TB, LB, V), ir_decayed(TA, T), LL = ptr
@@ -5198,9 +5200,13 @@ ir_cpp_operands_bad(Op, KA, KB) :- memberchk(Op, ['%', '<<', '>>', '&', '|', '^'
 ir_cpp_operands_bad(Op, KA, KB) :- memberchk(Op, ['+', '-']), ( KA == ptr, KB == fp ; KB == ptr, KA == fp ), !.
 ir_cpp_operands_bad('-', KA, ptr) :- KA == int, !.
 %% two pointers' targets compatible, their qualifiers aside (C17 6.5.6/3); a type that is not known is not refused
+ir_pointees_compatible(TA, TB) :- catch(( ir_elem(TA, A), ir_elem(TB, B), ir_vla_compatible(A, B) ), _, fail), !.
 ir_pointees_compatible(TA, TB) :- ( ir_pointee(TA, PA), ir_pointee(TB, PB) -> ck_same_type(PA, PB) ; true ).
 ir_pointee(T, P) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P) -> true ; R = arr(_, P) ).
 ir_decayed(T, D) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> D = ptr([], E) ; D = T ).
+ir_ptr_add(Op, P, PT, I, IT, IL, V) :- ir_elem(PT, E), ir_step_bytes(E, Bytes), !, ir_convert(I, IT, IL, base([], [long]), i64, I1),   % ... over a variable length array's row (1.6.196)
+    ir_fresh(M), ir_ins([M, ' = mul i64 ', I1, ', ', Bytes]), ( Op == '-' -> ir_fresh(N), ir_ins([N, ' = sub i64 0, ', M]) ; N = M ),
+    ir_fresh(V), ir_ins([V, ' = getelementptr inbounds i8, ptr ', P, ', i64 ', N]).
 ir_ptr_add(Op, P, PT, I, IT, IL, V) :-
     ir_elem(PT, E), ir_step_ll(E, EL), ir_convert(I, IT, IL, base([], [long]), i64, I1),
     ( Op == '-' -> ir_fresh(N), ir_ins([N, ' = sub i64 0, ', I1]) ; N = I1 ),
@@ -5325,6 +5331,7 @@ ir_step_(Slot, Op, When, V, T, LL) :-
 ir_step_new(Op, T, LL, Cur, New) :-
     ir_fresh(New),
     (   ccl_decimal_kind(T, K) -> ( Op == add -> DOp = '+' ; DOp = '-' ), ir_dec_one(K, One), ir_dec_arith_into(DOp, K, LL, Cur, One, New)   % a decimal steps by its one (0.129)
+    ;   LL == ptr, ir_elem(T, El), ir_step_bytes(El, Bs) -> ( Op == add -> D = Bs ; ir_fresh(D), ir_ins([D, ' = sub i64 0, ', Bs]) ), ir_ins([New, ' = getelementptr inbounds i8, ptr ', Cur, ', i64 ', D])   % (1.6.196)
     ;   LL == ptr -> ir_elem(T, El), ir_step_ll(El, ELL), ( Op == add -> D = 1 ; D = -1 ), ir_ins([New, ' = getelementptr inbounds ', ELL, ', ptr ', Cur, ', i64 ', D])
     ;   ir_fp_ll(LL) -> ( Op == add -> F = fadd ; F = fsub ), ir_fp_const(1.0, LL, One), ir_ins([New, ' = ', F, ' ', LL, ' ', Cur, ', ', One])
     ;   ir_signed(T) -> ir_ins([New, ' = ', Op, ' nsw ', LL, ' ', Cur, ', 1'])
@@ -6604,7 +6611,7 @@ ir_lval_(index(A, I), Slot, T, LL) :- ir_vec_indexed(A, VT), !, ccl_vector_parts
     ( ir_bool_vec(VT) -> Slot = vlane(Base, VL, I1) ; ir_vec_lane_ll(VT, EL), ir_fresh(Slot), ir_ins([Slot, ' = getelementptr inbounds ', EL, ', ptr ', Base, ', i64 ', I1]) ).
 ir_lval_(index(A, I), Addr, T, LL) :- !, ir_index_warn(A, I),
     ir_ptr_operand(A, P0, PT0), ir_expr(I, IV0, IT0, IL0), ir_subscript(P0, PT0, IV0, IT0, IL0, P, PT, IV, IT, IL),
-    ir_elem(PT, T), ir_index_operand(IT, IL), ir_convert(IV, IT, IL, base([], [long]), i64, I1),
+    ir_elem(PT, TE), ( ir_vm_pointee(TE), catch(ccl_resolve_type(TE, arr(_, _)), _, fail), ir_is_vm(TE) -> ir_vm_eval(TE, T) ; T = TE ), ir_index_operand(IT, IL), ir_convert(IV, IT, IL, base([], [long]), i64, I1),
     (   ir_vla_bytes(T, Bytes)                                                                     % a row of a VLA of a VLA: i * (the row's bytes) into the flat allocation
     ->  ir_fresh(Off), ir_ins([Off, ' = mul i64 ', I1, ', ', Bytes]), ir_fresh(Addr), ir_ins([Addr, ' = getelementptr inbounds i8, ptr ', P, ', i64 ', Off]), LL = ptr
     ;   ir_type(T, LL), ir_fresh(Addr), ir_ins([Addr, ' = getelementptr inbounds ', LL, ', ptr ', P, ', i64 ', I1]) ).
@@ -7820,6 +7827,7 @@ ir_stmt_(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_expr(E
 ir_stmt_(case(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- !, ( integer(L), L > 0 -> ir_line(L) ; true ), ir_decl_lines_note('$ir_ldecl', Vs, L), ir_incomplete_vars(Vs, Sto, local), ( Sto == static -> ir_static_locals(Vs) ; ir_locals(Vs, Sto), ir_array_defers(Vs, Sto), ir_dep_inits(Vs) ), ir_note_local_traps(Vs), ir_fmt_strs_local(Vs, L), ir_cobj_local(Vs, Sto),   % the line of a declaration too: its initializer's calls are its own (0.128, -g)
     ccl_note_block_constants(Base, Vs).   % a C23 `constexpr' local is a constant of its block (0.195)
+ir_stmt_(typedef(_, Vs)) :- ccl_lang(c), \+ \+ ( member(var(_, T, _), Vs), ir_vm_raw(T) ), !, ir_vm_typedefs(Vs, Vs1), ccl_block_typedefs(Vs1).   % a typedef's bounds are evaluated where it stands, once (1.6.196; C17 6.7.8/3)
 ir_stmt_(typedef(_, Vs)) :- !, ( ccl_lang(c) -> ccl_block_typedefs(Vs) ; true ).   % a C block's typedef is its block's (1.6.2)
 ir_stmt_(declare(L, B)) :- !, ( ccl_lang(cpp) -> true ; ir_member_nothing(B) ), ( ir_declares_nothing(B) -> ir_warn_at(L, no_declaration) ; true ).
 ir_stmt_(directive(_, _)) :- !.
@@ -8149,10 +8157,13 @@ ir_pos(pos(L, C)) :- nb_getval('$ir_line', L), ( nb_current('$ir_col', C) -> tru
 ir_pos_set(pos(L, C)) :- nb_setval('$ir_line', L), nb_setval('$ir_col', C).
 ir_dbg_init_pos(L, Vs) :- ( nb_current('$ir_dbg_sp', sp(_, _)), Vs = [V|_], compound(V), arg(1, V, N), atom(N) -> ir_dbg_name_col(L, N, C), nb_setval('$ir_col', C) ; true ).
 
+ir_vm_typedefs([], []).
+ir_vm_typedefs([var(N, T, I)|Vs], [var(N, T1, I)|Vs1]) :- !, ( ir_vm_raw(T) -> ir_vm_eval(T, T1) ; T1 = T ), ir_vm_typedefs(Vs, Vs1).
+ir_vm_typedefs([V|Vs], [V|Vs1]) :- ir_vm_typedefs(Vs, Vs1).
 ir_locals([], _).
 ir_locals([V|Vs], Sto) :- V = var(_, _, I), compound(I), I = init(_), \+ nb_current('$ir_xroot', in), !, ir_ca_root(ir_locals([V], Sto)), ir_locals(Vs, Sto).   % a braced list is one full expression (1.6.112)
-ir_locals([var(N, T, Init)|Vs], Sto) :-
-    ir_xvar(N), ccl_resolve_type(T, T1),
+ir_locals([var(N, T00, Init)|Vs], Sto) :-
+    ir_xvar(N), ccl_resolve_type(T00, T10), ( T10 \= base(_, _), ir_is_vm(T10) -> ir_vm_eval(T10, T1), T = T1 ; T1 = T10, T = T00 ),   % a variably modified type's bounds, evaluated here once (1.6.196)
     (   ( T1 = ref(_, _) ; T1 = rref(_, _) )                             % C++: a reference, bound once to an address
     ->  nb_getval('$ir_reg', K), K1 is K + 1, nb_setval('$ir_reg', K1), ir_reg_name(N, RN), atomic_list_concat(['%', RN, '.', K1], Addr),
         ir_alloca_typed(Addr, T1), ir_local(N, T1, Addr),
@@ -8163,14 +8174,14 @@ ir_locals([var(N, T, Init)|Vs], Sto) :-
     ;   T1 = fn(_, _, _) -> ir_note_extern(N, T), ir_local_extern(N, T1)   % a local prototype
     ;   Sto == extern -> ir_note_extern(N, T), ir_local_extern(N, T1)
     ;   ccl_void_typed(T1) -> ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_void_typedef_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_fail(void_variable) )   % `void x;', `auto x = f();' (1.6.14): `variable has incomplete type 'void''; a typeof type as written (1.6.41)
-    ;   ir_has_vla(T1)                                                     % A VARIABLE LENGTH ARRAY (C99, mandatory in C17): allocated HERE, in the body, with the bound's value -- the entry block's allocas are fixed
+    ;   T1 = arr(_, _), ir_has_vla(T1)                                                     % A VARIABLE LENGTH ARRAY (C99, mandatory in C17): allocated HERE, in the body, with the bound's value -- the entry block's allocas are fixed
     ->  ( Init == none -> true ; Init == init([]) -> true ; ir_fail(vla_initialized(N)) ),   % C23 6.7.10: `{}' is the one initializer a VLA takes (0.117)
         %% THE BOUNDS ARE EVALUATED ONCE, at the declaration ([dcl.array], C 6.7.6.2/5), and kept in the type the
         %% lowering holds for the local, `arr(vla(Reg), E)' (0.99): `sizeof(a)' reads them back where it stands, so
         %% `int v[n]; n = 10; sizeof(v)' is the size v was made with (it re-read n before); and a VLA OF A VLA is ONE
         %% allocation of the flattened element count, `int a[n][m]' n*m ints, whose row `a[i]' lies i*m*4 bytes in
         %% (ir_lval(index) over ir_vla_bytes) -- `[0 x i32]' had been the row's LLVM type and every row lay at a[0]
-        ir_vla_dims(T1, Dims, Inner), ir_vla_values(Dims, Vals), ir_vla_type(Vals, Inner, VT), ir_vla_product(Vals, Total), ir_type(Inner, EL),
+        VT = T1, ir_vla_dims_vals(VT, Vals, Inner), ir_vla_product(Vals, Total), ir_type(Inner, EL),
         nb_getval('$ir_reg', K), K1 is K + 1, nb_setval('$ir_reg', K1), ir_reg_name(N, RN), atomic_list_concat(['%', RN, '.', K1], Addr),
         ir_ins([Addr, ' = alloca ', EL, ', i64 ', Total, ', align 16']), ir_local(N, VT, Addr),
         %% `= {}' (C23 6.7.10) zeroes every element: the bytes are the element count times the element's size, and the
@@ -8214,6 +8225,30 @@ ir_void_ref(T1, Init) :- ir_void_expr(Init), !, ( T1 = ref(_, R) -> K = lvalue ;
     ( K == lvalue, \+ ir_const_type(R) -> ir_fail(void_bind(nonconst, B)) ; ir_fail(void_bind(other, B)) ).
 ir_void_ref(_, _).
 ir_const_type(T) :- catch(ccl_resolve_type(T, R), _, fail), R = base(Q, _), memberchk(const, Q), !.
+%% A VARIABLY MODIFIED TYPE AT ANY LEVEL (1.6.196; C17 6.7.6.2/5, 6.7.8/3, 6.5.3.4/2): a pointer to a variable length array, `int (*p)[n]', a
+%% typedef of one, a cast's type and sizeof's have their bounds evaluated once where the declaration, the typedef, the cast or the
+%% sizeof stands, and the type that the lowering holds keeps the values, `ptr([], arr(vla(Reg), int))' -- a step of such a pointer, `p + 1',
+%% `p++', `p[2]', is the row's bytes at run time (ir_step_bytes/2), and a pointer's difference is divided by them. Only a local array and
+%% a parameter had it: `p[2][1]' was `p[0][1]', `sizeof(int[n])' and a typedef's 0, so that malloc of it gave no memory, and `(int (*)[n])buf'
+%% stepped by nothing, all with no word
+ir_is_vm(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = arr(B, E) -> ( compound(B), \+ ccl_const_eval(B, _) -> true ; ir_is_vm(E) ) ; R = ptr(_, E), ir_vm_pointee(E), ir_is_vm(E) ), !.
+ir_vm_pointee(E) :- compound(E), ( E = arr(_, _) ; E = ptr(_, _) ; E = base(_, [X]), compound(X), functor(X, K, _), memberchk(K, [typedef, typeof, typeof_type]) ), !.
+%% ... one with a bound that no register holds yet
+ir_vm_raw(T) :- compound(T), T \= base(_, _), ir_vm_raw_(T), !.
+ir_vm_raw(T) :- T = base(_, [X]), compound(X), functor(X, K, _), memberchk(K, [typedef, typeof, typeof_type]), catch(ccl_resolve_type(T, R), _, fail), ir_vm_raw_(R).
+ir_vm_raw_(arr(B, E)) :- ( compound(B), B \= vla(_), \+ ccl_const_eval(B, _) -> true ; ir_vm_raw(E) ).
+ir_vm_raw_(ptr(_, E)) :- ir_vm_pointee(E), ir_vm_raw(E).
+ir_vm_eval(T0, T) :- ccl_resolve_type(T0, R),
+    (   R = arr(B, E), B \== none, ir_is_vm(R) -> ( B = vla(_) -> B1 = B ; ir_vla_values([B], [V]), B1 = vla(V) ), ir_vm_eval(E, E1), T = arr(B1, E1)
+    ;   R = arr(none, E), ir_is_vm(E) -> ir_vm_eval(E, E1), T = arr(none, E1)
+    ;   R = ptr(Q, E), ir_vm_pointee(E), ir_is_vm(E) -> ir_vm_eval(E, E1), T = ptr(Q, E1)
+    ;   T = R ).
+%% two array types of which one is of variable length are compatible where their elements are (1.6.196; C17 6.7.6.2/6): `w - v' over `int (*w)[c]'
+%% and `int v[r][c]' was `are not pointers to compatible types'
+ir_vla_compatible(A0, B0) :- ccl_resolve_type(A0, arr(BA, A)), ccl_resolve_type(B0, arr(BB, B)), !, ( ( ccl_const_eval(BA, VA), ccl_const_eval(BB, VB) ) -> VA =:= VB ; true ),
+    ( ccl_resolve_type(A, arr(_, _)) -> ir_vla_compatible(A, B) ; ccl_strip_quals(A, UA), ccl_strip_quals(B, UB), ccl_type_canon(UA, K), ccl_type_canon(UB, K) ).
+%% the bytes that a step over an element of a variable length array's type is, evaluated where its type still holds a bound's expression
+ir_step_bytes(E0, Bytes) :- E0 \= base(_, [_, _|_]), ir_vm_pointee(E0), catch(ccl_resolve_type(E0, E), _, fail), E = arr(_, _), ir_is_vm(E), ir_vm_eval(E, VT), ir_vla_bytes(VT, Bytes).
 ir_vla_dims(arr(NE, E), [NE|Ds], Inner) :- ir_has_vla(arr(NE, E)), !, ir_vla_dims(E, Ds, Inner).
 ir_vla_dims(T, [], T).
 ir_vla_values([], []).
@@ -8229,7 +8264,8 @@ ir_vla_expr_type(id(N), T) :- ir_lookup(N, loc(_, T)), T = arr(vla(_), _).
 ir_vla_expr_type(index(E, _), ET) :- ir_vla_expr_type(E, arr(_, ET)).
 ir_vla_expr_type(deref(E), ET) :- ir_vla_expr_type(E, arr(_, ET)).
 ir_vla_expr_type(index(id(N), _), ET) :- ir_lookup(N, loc(_, ptr(_, ET))), ET = arr(vla(_), _).   % a row of a variably modified parameter (ir_vm_params/1)
-ir_vla_expr_type(deref(id(N)), ET) :- ir_lookup(N, loc(_, ptr(_, ET))), ET = arr(vla(_), _).
+ir_vla_expr_type(deref(id(N)), ET) :- ir_lookup(N, loc(_, ptr(_, ET))), ET = arr(vla(_), _), !.
+ir_vla_expr_type(E, ET) :- ( E = deref(_) ; E = index(_, _) ), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T), _, fail), T = arr(_, _), ir_is_vm(T), ir_vm_eval(T, ET).   % ... any other pointer's row (1.6.196)
 %% a static local is a private global of the function's, initialized once, constant
 ir_static_locals([]).
 ir_static_locals([var(N, T, Init)|Vs]) :-
@@ -9016,6 +9052,7 @@ ir_sym_unit_own(S) :- catch('$cpp_ita_lref'(F), _, fail), sub_atom(S, _, _, _, F
 %% was `[0 x i32]', every row lay at a[0], and `sizeof(*a)' was 0.
 ir_vm_params([]).
 ir_vm_params([P|Ps]) :-
+    ( ( P = param(TB, _) ; P = param(TB, _, _) ), compound(TB), TB = arr(B0, _), compound(B0), ir_side_effect(B0) -> ir_vla_values([B0], _) ; true ),   % the outermost bound's side effects alone, `int a[i++]' (1.6.196)
     (   ( P = param(T0, N) ; P = param(T0, N, _) ), atom(N), N \== anon, once(ccl_resolve_type(T0, R)), ( R = ptr(Q, A) -> true ; R = arr(_, A), Q = [] ),   % an array parameter is the pointer to its element
         A = arr(_, _), ir_has_vla(A), ir_lookup(N, loc(Addr, _))
     ->  ir_vla_dims(A, Dims, Inner), ir_vla_values(Dims, Vals), ir_vla_type(Vals, Inner, VT), nb_getval('$ir_env', [F|E]), nb_setval('$ir_env', [[N-loc(Addr, ptr(Q, VT))|F]|E])

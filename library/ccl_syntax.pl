@@ -137,6 +137,30 @@ ccl_lex_atom_(A, L0, Tokens, Rest) :- nb_getval('$ccl_hash', M), ccl_lex_lang(Lg
 ccl_lex_atom_marked(A, L0, Tokens, Rest) :-
     (   ccl_native_lexer, \+ ccl_ucn_text(A) -> ccl_lex_lang(Lg), ccl_lex_native(A, L0, punctsp, Lg, Tokens, Rest)
     ;   atom_codes(A, Codes), phrase(ccl_lex_marked(L0, Tokens), Codes, Rest) ).
+%% A DIGIT SEPARATOR IS C23'S AND C++14'S (1.6.196; C17 6.4.8, [lex.ppnumber] of C++11): before them a number ends at the `'', which begins
+%% a character constant, so that `int a = 1'000;' is `expected ';' after top level declarator' with clang's `missing terminating ' character'
+%% before it, and `1'0'0' three tokens; both lexers take it at every level, so a line that holds one is lexed with a space there, and the
+%% constant after it loses the mark of that space, which a stringized argument would show. It was 1000, a program that clang refuses
+ccl_digit_quotes(A, A1) :- sub_atom(A, _, 1, _, '\''), ( ccl_lang(cpp) -> \+ ccl_std_at_least(14) ; \+ ccl_c23_ ), atom_codes(A, Cs), ccl_dq_scan(Cs, [], Ds, no, yes), atom_codes(A1, Ds).
+%% ... the walk of a line: out of a string, a character constant and a comment, a run of digits and letters that begins with a digit
+ccl_dq_scan([], _, [], F, F).
+ccl_dq_scan([0'/, C|Cs], _, [0'/, C|Ds], F0, F) :- memberchk(C, `/*`), !, Ds = Cs, F = F0.
+ccl_dq_scan([Q|Cs], _, [Q|Ds], F0, F) :- ( Q =:= 0'" ; Q =:= 0'' ), !, ccl_dq_quoted(Cs, Q, Ds, F0, F).
+ccl_dq_scan([C|Cs], _, Ds, F0, F) :- ccl_digit(C), !, ccl_dq_number([C|Cs], Ds, F0, F).
+ccl_dq_scan([C|Cs], _, Ds, F0, F) :- ccl_alpha(C), !, ccl_dq_word([C|Cs], Ds, F0, F).
+ccl_dq_scan([C|Cs], P, [C|Ds], F0, F) :- ccl_dq_scan(Cs, P, Ds, F0, F).
+ccl_dq_quoted([], _, [], F, F).
+ccl_dq_quoted([0'\\, C|Cs], Q, [0'\\, C|Ds], F0, F) :- !, ccl_dq_quoted(Cs, Q, Ds, F0, F).
+ccl_dq_quoted([Q|Cs], Q, [Q|Ds], F0, F) :- !, ccl_dq_scan(Cs, [], Ds, F0, F).
+ccl_dq_quoted([C|Cs], Q, [C|Ds], F0, F) :- ccl_dq_quoted(Cs, Q, Ds, F0, F).
+ccl_dq_number([0'', C|Cs], [0' , 0''|Ds], _, F) :- !, ccl_dq_quoted([C|Cs], 0'', Ds, yes, F).
+ccl_dq_number([C|Cs], [C|Ds], F0, F) :- ( ccl_alnum(C) ; C =:= 0'. ), !, ccl_dq_number(Cs, Ds, F0, F).
+ccl_dq_number(Cs, Ds, F0, F) :- ccl_dq_scan(Cs, [], Ds, F0, F).
+ccl_dq_word([C|Cs], [C|Ds], F0, F) :- ccl_alnum(C), !, ccl_dq_word(Cs, Ds, F0, F).
+ccl_dq_word(Cs, Ds, F0, F) :- ccl_dq_scan(Cs, [], Ds, F0, F).
+ccl_quotes_joined([], _, []).
+ccl_quotes_joined([T0, h(tok(lit, S, L), ['$sp'])|Ts], A, [T0|Us]) :- ( T0 = tok(num, Cs, _) ; T0 = h(tok(num, Cs, _), _) ), atom_codes(NA, Cs), atom_concat(NA, S, J), sub_atom(A, _, _, _, J), !, ccl_quotes_joined([tok(lit, S, L)|Ts], A, Us).
+ccl_quotes_joined([T|Ts], A, [T|Us]) :- ccl_quotes_joined(Ts, A, Us).
 %% ... A LINE THAT MAY WRITE A NAME WITH A UNIVERSAL CHARACTER NAME (0.228), a `\' before `u', `U' or `N': the DCG's, which
 %% marks such a name with its spelling (ccl_ucn_mark/4); the two lexers make the same tokens
 ccl_ucn_text(A) :- sub_atom(A, B, 1, _, '\\'), B1 is B + 1, sub_atom(A, B1, 1, _, C), memberchk(C, [u, 'U', 'N']), !.
@@ -5075,7 +5099,7 @@ ccl_suffix(Env, fn(Ps, Var1)) --> ccl_p('('), ccl_params(Env, Ps, Var), ccl_p(')
 ccl_arr_static --> ccl_kw(static), !.
 ccl_arr_static --> [].
 ccl_arr_bound(none) --> ccl_p('*'), ccl_peek(p, ']'), !.
-ccl_arr_bound(N) --> ccl_cond_expr(N).
+ccl_arr_bound(N) --> ( { ccl_lang(cpp) } -> ccl_cond_expr(N) ; ccl_assign_expr(N) ).   % C17 6.7.6/1, an assignment expression: `int a[i = 2]', `sizeof(int[i += 2])' (1.6.196); C++'s a constant expression
 %% `[[' begins an attribute where the language has them, C++ and C from C23 ([dcl.attr.grammar]/7, C23 6.7.12.1), and
 %% never an array's declarator (0.269): read as one, `int *data() [[clang::lifetimebound]]' took the attribute's inner
 %% `[clang::lifetimebound]' for the array's bound, a list literal, where a lambda's introducer had failed there
@@ -6098,26 +6122,51 @@ ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ccl_udl(E0, E).
 %% No valid program has a literal and an identifier side by side (the tokens carry no column, so `5 _km' reads alike, as it spells
 %% back from `-E'), and the lexers stay as they were. The node is udl(Suffix, Literal); the desugaring calls the literal operator
 %% (cpp_expr). The imaginary mark `i' after a number stays GNU's (the lexer takes it with the number).
-ccl_udl(E0, udl(Sfx, E1)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], { \+ memberchk(Sfx, ['__attribute__', '__attribute']) }, !, { ccl_far(L), ccl_udl_spelled(E0, Sfx, L, E1) }.   % ... but GNU's attribute word after a bit-field's width, `unsigned m : 5 __attribute__((unused));', which was the literal's suffix and the list its call (1.6.169)
+ccl_udl(E0, udl(Sfx, E1)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], { \+ memberchk(Sfx, ['__attribute__', '__attribute']) }, ccl_udl_rest(R), { ccl_udl_joined(E0, Sfx, L, R, Sp) }, !, { ccl_far(L), ccl_udl_spelled(E0, Sp, E1) }.   % ... but GNU's attribute word after a bit-field's width, `unsigned m : 5 __attribute__((unused));', which was the literal's suffix and the list its call (1.6.169)
 ccl_udl(E0, udl(if, E0)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(kw, if, L)], !, { ccl_far(L) }.   % `3if' (0.179): <complex>'s suffix, which lexes as the keyword
 ccl_udl(E, E) --> [].
-%% ... AN INTEGER'S SPELLING THAT IS NOT ITS VALUE'S DECIMAL DIGITS (1.6.100; [lex.ext]/3): a hexadecimal, an octal, a binary one
-%% and one with digit separators keep their text, `spelled(int(N), '0x1F')', found before the suffix on the suffix's line of the
-%% file that the read reads, so that the raw operator's call has it (cpp_udl_raw/4), as clang++ hands `"0x1F"'; it was `"31"'.
-%% The tokens keep the value alone and no column, so a literal that a macro makes, which no line of the file spells, and one whose
-%% line spells its value two ways with its suffix, `0x1F_r; 31_r;', keep their decimal digits
-ccl_udl_spelled(int(N), Sfx, L, spelled(int(N), A)) :- integer(N), integer(L), nb_current('$ccl_file', F), atom(F), atom(Sfx),
-    catch(ccl_udl_line(F, L, Cs), _, fail), atom_codes(Sfx, SC), findall(Sp, ccl_udl_spelling(Cs, SC, N, Sp), Sps0), sort(Sps0, [Sp]),
-    number_codes(N, Dec), Sp \== Dec, !, atom_codes(A, Sp).
-ccl_udl_spelled(E, _, _, E).
-ccl_udl_spelling(Cs, SC, N, Sp) :- append(Pre, Rest, Cs), append(SC, After, Rest), \+ ( After = [C|_], ccl_udl_idch(C) ),
-    reverse(Pre, RP), ccl_udl_run(RP, RS, Before), \+ ( Before = [C2|_], ccl_udl_idch(C2) ), reverse(RS, Sp), Sp = [D|_], D >= 0'0, D =< 0'9,
-    catch(ccl_udl_value(Sp, N), _, fail).
-ccl_udl_line(F, L, Cs) :- read_file_to_codes(F, All), ccl_udl_nth_line(All, 1, L, Cs).
-ccl_udl_nth_line(All, K, L, Cs) :- ( append(Ln, [10|R], All) -> true ; Ln = All, R = [] ), !, ( K =:= L -> Cs = Ln ; R \== [], K1 is K + 1, ccl_udl_nth_line(R, K1, L, Cs) ).
-ccl_udl_run([C|Cs], [C|R], B) :- ( ccl_udl_idch(C) ; C =:= 39 ), !, ccl_udl_run(Cs, R, B).
-ccl_udl_run(B, [], B).
-ccl_udl_idch(C) :- ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C =:= 0'_ ), !.
+%% ... THE SUFFIX STANDS AT ITS LITERAL, AND THE LITERAL KEEPS ITS SPELLING (1.6.196; [lex.ext]/1 and /3, [lex.pptoken]/3): a name after white
+%% space, `1 _y', a name on the next line and one that a macro writes alone, `1 X' over `#define X x', is a token of its own, so that `int a = 1
+%% _y;' is `expected ';' at end of declaration' as clang++ says -- it called operator""_y, a program that clang++ refuses --; and an integer's text
+%% that is not its value's decimal digits, `0x10_n', `020_n', `1'000_n', is what a raw operator and a template of characters get, `spelled(int(16),
+%% '0x10')', wherever it stands: two spellings of one value on a line, `0x10_n, 16_n', and a macro's, `#define X 0x10_n', were both `"16"'. The
+%% tokens keep a literal's value and no column: the file's line is asked, its text lexed with its spaces and its macros' bodies in place
+%% (ccl_udl_occs/3), the one of the line's literals with this suffix that as many such pairs of tokens follow; a line that shows none, a raw
+%% string's over several, keeps the reading, and `##' in a macro of the line pastes the suffix
+ccl_udl_rest(R, R, R).
+ccl_udl_joined(E0, Sfx, L, R, Sp) :- integer(L), nb_current('$ccl_file', F), atom(F), catch(ccl_udl_occs(F, L, Os0), _, fail), ( ccl_udl_int(E0) -> K = num ; K = lit ),
+    findall(O, ( member(O, Os0), ccl_udl_fits(O, K, Sfx) ), Os), Os \== [], !, ccl_udl_after(R, L, K, Sfx, 0, A), length(Os, T), I0 is T - A, ( I0 >= 1 -> I = I0 ; I = 1 ), nth1(I, Os, O1),
+    O1 = o(_, X, _, Join), Join \== apart, ( Join == joined, K == num, atom_codes(Sfx, SC), append(Sp0, SC, X) -> Sp = Sp0 ; Join == pasted, E0 = int(N), member(o(num, X1, _, _), Os0), ccl_udl_is(X1, N) -> Sp = X1 ; Sp = none ).
+ccl_udl_joined(_, _, _, _, none).
+ccl_udl_int(E) :- functor(E, K, 1), memberchk(K, [int, uint, long, ulong, float]).
+ccl_udl_is(X, N) :- integer(N), catch(ccl_udl_value(X, N0), _, fail), N0 == N.
+%% o(Kind, Text, Name, Join): a number's token, whose text may hold its suffix, and a literal with the name after it
+ccl_udl_fits(o(num, X, _, joined), num, Sfx) :- !, atom_codes(Sfx, SC), append([D|_], SC, X), ccl_digit(D).
+ccl_udl_fits(o(K, _, Sfx, J), K, Sfx) :- J \== number, !.
+ccl_udl_fits(o(first, _, Sfx, _), _, Sfx).
+ccl_udl_after([tok(K0, _, L), tok(id, Sfx, L)|R], L, K, Sfx, A0, A) :- ( memberchk(K0, [int, uint, long, ulong, float, floatf, floatl]) -> K1 = num ; memberchk(K0, [str, wstr, u8str, u16str, u32str, chr, wchr, u16chr, u32chr]), K1 = lit ), K1 == K, !, A1 is A0 + 1, ccl_udl_after(R, L, K, Sfx, A1, A).
+ccl_udl_after([tok(_, _, L)|R], L, K, Sfx, A0, A) :- !, ccl_udl_after(R, L, K, Sfx, A0, A).
+ccl_udl_after(_, _, _, _, A, A).
+%% a line's literals and what stands after each; the last line asked is kept
+ccl_udl_occs(F, L, Os) :- nb_current('$ccl_udl_occs', k(F, L)-Os0), !, Os = Os0.
+ccl_udl_occs(F, L, Os) :- ccl_udl_text(F, L, A), ccl_lex_native(A, L, punctsp, cpp, Ts, []), ccl_udl_stream(Ts, 4, Xs), ( memberchk(x(_, tok(p, '##', _)), Xs) -> P = pasted ; P = plain ), ccl_udl_pairs(Xs, first, P, Os), nb_setval('$ccl_udl_occs', k(F, L)-Os).
+ccl_udl_text(F, L, A) :- ( nb_current('$ccl_udl_file', F-Ls0) -> Ls = Ls0 ; read_file_to_codes(F, All), split_string(All, "\n", "", Ls), nb_setval('$ccl_udl_file', F-Ls) ), nth1(L, Ls, S), string_codes(S, Cs), atom_codes(A, Cs).
+%% ... x(Spaced, Token), a macro's body in its name's place, apart from what stands around it
+ccl_udl_stream([], _, []).
+ccl_udl_stream([T0|Ts], K, Xs) :- ( T0 = h(T, Hs) -> ( memberchk('$sp', Hs) -> Sp = yes ; Sp = no ) ; T = T0, Sp = no ),
+    (   K > 0, T = tok(id, M, _), catch(pp_macro(M, _, B), _, fail), is_list(B), B \== [] -> K1 is K - 1, ccl_udl_stream(B, K1, Bs0), ( Bs0 = [x(_, T1)|Bs1] -> Bs = [x(yes, T1)|Bs1] ; Bs = [] ), append(Bs, [x(macro, none)|Rs], Xs)
+    ;   Xs = [x(Sp, T)|Rs] ), ccl_udl_stream(Ts, K, Rs).
+ccl_udl_pairs([], _, _, []).
+ccl_udl_pairs([x(macro, _)|Xs], Pv, P, Os) :- !, ( Xs = [x(_, T)|R] -> ccl_udl_pairs([x(yes, T)|R], Pv, P, Os) ; Os = [] ).
+ccl_udl_pairs([x(Sp, T)|Xs], Pv, P, Os) :-
+    (   T = tok(num, Cs, _) -> ( append(_, [C], Cs), \+ ccl_digit(C) -> Os = [o(num, Cs, none, joined)|Os1] ; Os = [o(num, Cs, none, number)|Os1] ), Pv1 = num(Cs)
+    ;   T = tok(lit, A, _) -> Os = Os1, Pv1 = lit(A)
+    ;   T = tok(id, N, _), Pv \== none -> ( Pv == first -> O = o(first, none, N, apart) ; Pv =.. [K, X], ( P == pasted -> J = pasted ; Sp == yes -> J = apart ; J = joined ), O = o(K, X, N, J) ), Os = [O|Os1], Pv1 = none
+    ;   T = tok(id, N, _), P == pasted -> Os = [o(num, none, N, pasted), o(lit, none, N, pasted)|Os1], Pv1 = none
+    ;   Os = Os1, Pv1 = none ),
+    ccl_udl_pairs(Xs, Pv1, P, Os1).
+ccl_udl_spelled(int(N), Sp, spelled(int(N), A)) :- integer(N), is_list(Sp), ccl_udl_is(Sp, N), number_codes(N, Dec), Sp \== Dec, !, atom_codes(A, Sp).
+ccl_udl_spelled(E, _, E).
 ccl_udl_value(Sp0, N) :- exclude(==(39), Sp0, Sp),
     (   Sp = [0'0, X|H], memberchk(X, [0'x, 0'X]) -> ccl_udl_digits(H, 16, 0, N)
     ;   Sp = [0'0, X|B], memberchk(X, [0'b, 0'B]) -> ccl_udl_digits(B, 2, 0, N)
