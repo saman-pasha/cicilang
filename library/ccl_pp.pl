@@ -1684,14 +1684,27 @@ pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs),
 %% '2 ^ 8' is 10; did you mean '1 << 8' (256)?' and its note. The left operand is a decimal 2 or 10 as the file writes it, the right one a
 %% decimal literal, with a sign or none; one of the two may be a macro's name whose body is the number, both not, and none stands in a
 %% macro's argument, whose place is the macro's. The operands are read off the line's tokens: what stands before and after them
-%% must not bind tighter than `^'; a pair at the line's first or last token, whose neighbour another line holds, says nothing
+%% must not bind tighter than `^'. THE LINES AROUND ARE READ TOO (1.6.196): a pair at the line's first or last token, `int c =' and `2 ^ 16' on the next
+%% line, and one over two lines, `2 ^' and `16', whose text the word gives with its line break, said nothing (pp_xor_around/4)
 pp_xor_warns(Path) :- pp_source(Path, Lines), ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
-    forall(( member(line(N, A), Lines), atom(A), N > 0, once(sub_atom(A, _, 1, _, '^')), \+ ( member(s(B, E), Sk), N >= B, N < E ) ), pp_xor_line(Path, N, A)).
-pp_xor_line(Path, N, A) :- atom_codes(A, Cs), pp_ws(Cs, C1), ( C1 = [0'#|_] -> true ; catch(ccl_lex_native(A, N, punct, c, Ts, []), _, fail) -> pp_xor_toks(Ts, none, [], Path, N, Cs) ; true ).
+    forall(( member(line(N, A), Lines), atom(A), N > 0, once(sub_atom(A, _, 1, _, '^')), \+ ( member(s(B, E), Sk), N >= B, N < E ) ), pp_xor_line(Path, Lines, N, A)).
+pp_xor_line(Path, Lines, N, A) :- atom_codes(A, Cs), pp_ws(Cs, C1),
+    (   C1 = [0'#|_] -> true
+    ;   catch(ccl_lex_native(A, N, punct, c, Ts, []), _, fail) -> pp_xor_around(Lines, N, B0, F0), pp_xor_side(B0, 3, [], BTs, [], BCs), pp_xor_side(F0, -3, [], FTs, [], FCs),
+        append([BTs, Ts, FTs], All), append([BCs, Cs, FCs], AllCs), pp_xor_toks(All, none, [], Path, N, Cs-AllCs)
+    ;   true ).
+%% ... the lines before a line, the nearest first, and those after it
+pp_xor_around(Lines, N, Bs, Fs) :- append(Bs0, [line(N, _)|Fs], Lines), !, reverse(Bs0, Bs).
+%% ... at least three tokens of them, and their text with its line breaks; a directive, and a line that the lexer does not take, end them
+pp_xor_side([], _, Ts, Ts, Cs, Cs) :- !.
+pp_xor_side(_, K, Ts, Ts, Cs, Cs) :- length(Ts, Len), Len >= abs(K), !.
+pp_xor_side([line(L, A)|Ls], K, Ts0, Ts, Cs0, Cs) :- atom(A), atom_codes(A, C), pp_ws(C, C1), C1 \= [0'#|_], catch(ccl_lex_native(A, L, punct, c, T, []), _, fail), !,
+    ( K > 0 -> append(T, Ts0, Ts1), append(C, [10|Cs0], Cs1) ; append(Ts0, T, Ts1), append(Cs0, [10|C], Cs1) ), pp_xor_side(Ls, K, Ts1, Ts, Cs1, Cs).
+pp_xor_side(_, _, Ts, Ts, Cs, Cs).
 pp_xor_toks([], _, _, _, _, _).
 pp_xor_toks([T|Ts], P, St, F, N, Cs) :-
     ( T = tok(p, '(', _) -> ( P = tok(id, M, _), catch(pp_macro(M, Ps, _), _, fail), is_list(Ps) -> St1 = [mac|St] ; St1 = [par|St] ) ; T = tok(p, ')', _), St = [_|St2] -> St1 = St2 ; St1 = St ),
-    ( Ts = [tok(p, '^', _)|R], P \== none, pp_xor_before(P), \+ memberchk(mac, St), once(pp_xor_word(T, R, W, Nt, Cs)) -> pp_warn_note(F, N, W, ' [-Wxor-used-as-pow]', note(F, N, Nt)) ; true ),
+    ( Ts = [tok(p, '^', N)|R], P \== none, pp_xor_before(P), \+ memberchk(mac, St), once(pp_xor_word(T, R, W, Nt, Cs)) -> pp_warn_note(F, N, W, ' [-Wxor-used-as-pow]', note(F, N, Nt)) ; true ),
     pp_xor_toks(Ts, T, St1, F, N, Cs).
 pp_xor_before(tok(p, X, _)) :- memberchk(X, ['(', ',', '=', '[', '{', '?', ':', ';', '|', '||', '&&', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']).
 pp_xor_before(tok(K, W, _)) :- memberchk(K, [kw, id]), memberchk(W, [return, case]).
@@ -1710,9 +1723,9 @@ pp_xor_num(tok(num, Ds, _), S, V, no) :- pp_xor_dec(Ds, V), atom_codes(S, Ds).
 pp_xor_num(tok(id, M, _), M, V, yes) :- catch(pp_macro(M, obj, [tok(K, B, _)]), _, fail), ( K == num -> pp_xor_dec(B, V) ; K == int, integer(B), V = B ).
 pp_xor_dec(Ds, V) :- Ds = [D|T], length(Ds, Len), Len < 11, \+ ( D =:= 0'0, T \== [] ), \+ ( member(C, Ds), \+ ( C >= 0'0, C =< 0'9 ) ), number_codes(V, Ds).
 %% the expression as the line writes it
-pp_xor_text(Cs, LS, Sg, RS, Ex) :- atom_codes(LS, L), atom_codes(Sg, G), atom_codes(RS, R), pp_xor_find(Cs, 0' , L, G, R, E), !, atom_codes(Ex, E).
+pp_xor_text(Cs-All, LS, Sg, RS, Ex) :- atom_codes(LS, L), atom_codes(Sg, G), atom_codes(RS, R), ( pp_xor_find(Cs, 0' , L, G, R, E) -> true ; pp_xor_find(All, 0' , L, G, R, E) ), !, atom_codes(Ex, E).
 pp_xor_find([C|Cs], P, L, G, R, E) :- ( \+ pp_ident_start(P), \+ ( P >= 0'0, P =< 0'9 ), append(L, T1, [C|Cs]), pp_xor_sp(T1, S1, [0'^|T2]), pp_xor_sp(T2, S2, T3), append(G, T4, T3), pp_xor_sp(T4, S3, T5), append(R, _, T5) -> append([L, S1, [0'^], S2, G, S3, R], E) ; pp_xor_find(Cs, C, L, G, R, E) ).
-pp_xor_sp([C|T], [C|S], R) :- memberchk(C, [32, 9]), !, pp_xor_sp(T, S, R).
+pp_xor_sp([C|T], [C|S], R) :- memberchk(C, [32, 9, 10]), !, pp_xor_sp(T, S, R).
 pp_xor_sp(T, [], T).
 pp_text_col(Phys, L, S, C) :- ( integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, S) -> C is B + Len ; C = 0 ).
 pp_big_warns(Tokens, Phys, Es) :- memberchk(tok(_, big(_), _), Tokens), !,

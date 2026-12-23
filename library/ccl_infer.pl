@@ -1275,7 +1275,7 @@ ccl_type_of(cast(T, _), T) :- !.
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).
-ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T).
+ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T0), ( ccl_lang(c), catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> ccl_decay(T0, T) ; T = T0 ).   % C's comma is no lvalue, so an array decays there (1.6.196; C17 6.3.2.1/3): `sizeof(i, a)' over `int a[3]' is 8, a pointer's; C++'s is the array's 12
 ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT0), ccl_type_of(B, BT0), ccl_cond_decay(AT0, BT0, AT, BT),
     (   ccl_lang(c), ( ccl_void_typed(AT) ; ccl_void_typed(BT) ) -> T = base([], [void])   % C: ONE VOID ARM MAKES IT VOID, GNU's, as clang has it (1.6.14)
     ;   ccl_throw_arm(A), \+ ccl_throw_arm(B) -> T = BT   % C++: A THROW ARM TAKES THE OTHER'S TYPE ([expr.cond]/2.1; 1.6.14): a lambda's `return v ? throw 1 : v + 1;' deduced void; a third arm's is the last line's, the second arm's
@@ -1375,6 +1375,7 @@ ccl_float_builtin_type('__builtin_flt_rounds', base([], [int])).   % FLT_ROUNDS,
 %% a string literal is an ARRAY whose bytes `sizeof' counts (6.5.3.4, [expr.sizeof]; 0.103): the narrow one its codes
 %% and the NUL, a wide one a code point per element (the body is UTF-8 bytes, ccl_utf8_count), `wchar_t' and
 %% `char32_t' four bytes each, `char16_t' two -- the type stays the pointer it decays to everywhere else
+ccl_literal_bytes(comma(_, B), N) :- !, ccl_lang(cpp), ccl_literal_bytes(B, N).   % C++'s comma is the literal still (1.6.196)
 ccl_literal_bytes(str(S), N) :- length(S, L), N is L + 1.
 ccl_literal_bytes(u8str(S), N) :- length(S, L), N is L + 1.
 ccl_literal_bytes(wstr(S), N) :- ccl_utf8_count(S, K), N is (K + 1) * 4.
