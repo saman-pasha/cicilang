@@ -1335,12 +1335,14 @@ ccl_kind_clashes([]).
 ccl_kind_clashes([var(N, T, _)|Ds]) :- ccl_kind_clash(N, T), ccl_kind_clashes(Ds).
 ccl_kind_clash(N, T) :- ccl_lang(c), \+ ccl_in_block, atom(N),
     (   catch(ccl_gdeclared(N, T0), _, fail), ccl_symbol_kind(T, K), ccl_symbol_kind(T0, K0), K \== K0 -> true
-    ;   ccl_file_typedef(N) ), !,
-    ccl_refuse(['redefinition of \'', N, '\' as different kind of symbol']).
+    ;   ccl_file_typedef(N) -> true
+    ;   nb_getval('$ccl_enums', En), memberchk(N-_, En) ), !,   % ... an enumerator of the file's (1.6.196)
+    ccl_refuse_kind(N).
 ccl_kind_clash(_, _).
+ccl_refuse_kind(N) :- ccl_here(F, L), atomic_list_concat(['redefinition of \'', N, '\' as different kind of symbol'], M), ( ccl_rc_on -> Pv = prev(kind, N, L) ; true ), throw(error(refusal(M, here(F, L)), Pv)).   % the earlier declaration's place for clang's note (1.6.196)
 ccl_typedef_clashes([]).
 ccl_typedef_clashes([var(N, _, _)|Ds]) :-
-    ( ccl_lang(c), \+ ccl_in_block, atom(N), catch(ccl_gdeclared(N, _), _, fail) -> ccl_refuse(['redefinition of \'', N, '\' as different kind of symbol']) ; true ),
+    ( ccl_lang(c), \+ ccl_in_block, atom(N), catch(ccl_gdeclared(N, _), _, fail) -> ccl_refuse_kind(N) ; true ),
     ccl_typedef_clashes(Ds).
 %% a typedef of the file scope's: a block's stays in the table and in the global env after its block (ccl_block_items//2
 %% syncs it), so a name that a block's typedef gave is none here -- a clash missed where a block and the file scope both
@@ -1689,7 +1691,7 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L, S0, S) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L, S0, S0b), ccl_redef_name(fn, N, F, L, S0b, S1), ccl_redef_block_externs(Body, F, S1, S) ; S = S0 ).
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L, S0, S) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_storage(fn, N, Sto, F, L, S0, S0a), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L, S0a, S0b), ccl_redef_name(fn, N, F, L, S0b, S1), ccl_redef_block_externs(Body, F, S1, S) ; S = S0 ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L, S0, S) :- !, ccl_redef_tags(Base, F, L, S0, S1), ( Sto == linkonce -> S = S1 ; ccl_redef_objects(Ds, Sto, F, L, S1, S) ).
 ccl_redef_check(typedef(_, Ds), F, L, S0, S) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L, S0, S1) ; S1 = S0 ), ccl_redef_typedefs(Ds, F, L, S1, S).
 ccl_redef_check(declare(_, Base), F, L, S0, S) :- ccl_redef_tags(Base, F, L, S0, S).
@@ -1703,10 +1705,20 @@ ccl_redef_words(fn, N, F, L, ['redefinition of a \'extern inline\' function \'',
 ccl_redef_words(_, N, _, _, ['redefinition of \'', N, '\'']).
 %% an object with an initializer is its definition (C17 6.9.2/1), `extern' or not; a tentative one is none
 ccl_redef_objects([], _, _, _, S, S).
-ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L, S0, S) :-
+ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L, S00, S) :-
+    ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, S00 = r(Ns0, _, _, _), memberchk(ot(N, OT), Ns0), \+ ccl_redef_obj_compat(OT, T) -> S0 = S00 ; ccl_redef_storage(SK, N, Sto, F, L, S00, S0) ) ; S0 = S00 ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L, S0, S1) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L, S0, S1) ; S1 = S0 ),
     ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L, S1, S2) ; S2 = S1 ),
     ccl_redef_objects(Ds, Sto, F, L, S2, S).
+%% A NAME'S LINKAGE IS ITS FIRST DECLARATION'S (1.6.196; C17 6.2.2/3 to /7, undefined where a name has both): `int f(void); static
+%% int f(void) { ... }' and `extern int s; static int s;' are clang's `static declaration of 'f' follows non-static declaration',
+%% and `static int s; int s;' `non-static declaration of 's' follows static declaration' -- an object's alone, a function declared
+%% again with no `static' keeps it --; each was built. The state's names hold st(N) for one that is static
+ccl_redef_storage(K, N, static, F, L, r(Ns, Ts, Ds, Es), S) :- !,
+    (   memberchk(st(N), Ns) -> S = r(Ns, Ts, Ds, Es)
+    ;   ( K == fn -> Old = ft(N, _) ; Old = ot(N, _) ), ( memberchk(Old, Ns) -> ccl_refuse_on(F, L, ['static declaration of \'', N, '\' follows non-static declaration'], prev(static, N, L)) ; true ), S = r([st(N)|Ns], Ts, Ds, Es) ).
+ccl_redef_storage(obj, N, Sto, F, L, S, S) :- Sto \== extern, S = r(Ns, _, _, _), memberchk(st(N), Ns), !, ccl_refuse_on(F, L, ['non-static declaration of \'', N, '\' follows static declaration'], prev(any, N, L)).
+ccl_redef_storage(_, _, _, _, _, S, S).
 ccl_redef_fn_type(T) :- ( T = fn(_, _, _) -> true ; catch(ccl_resolve_type(T, R), _, fail), R = fn(_, _, _) ).
 %% ... AND A BLOCK'S `extern' DECLARATION OF AN OBJECT (1.6.25; C17 6.2.2/4, 6.7/4): it names the file scope's object, so
 %% another type is clang's `redeclaration of 'x' with a different type: 'int' vs 'long'' at the block's line, a hidden
@@ -1788,6 +1800,8 @@ ccl_redef_specs([Sp|Sps], F, L, S0, S) :- ccl_redef_spec(Sp, F, L, S0, S1), ccl_
 ccl_redef_spec(struct(Tag, Ms), F, L, S0, S) :- Ms \== none, !, ccl_redef_tag(struct, Tag, Ms, F, L, S0, S1, New), ( New == yes -> ccl_redef_members(Ms, F, L, S1, S) ; S = S1 ).
 ccl_redef_spec(union(Tag, Ms), F, L, S0, S) :- Ms \== none, !, ccl_redef_tag(union, Tag, Ms, F, L, S0, S1, New), ( New == yes -> ccl_redef_members(Ms, F, L, S1, S) ; S = S1 ).
 ccl_redef_spec(enum(Tag, Es), F, L, S0, S) :- Es \== none, !, ccl_redef_tag(enum, Tag, Es, F, L, S0, S1, New), ( New == yes -> ccl_redef_enumerators(Es, F, L, S1, S) ; S = S1 ).
+ccl_redef_spec(Sp, F, L, r(Ns, Ts, Ds, Es), S) :- Sp =.. [K, Tag, none], memberchk(K, [struct, union, enum]), atom(Tag), Tag \== anon, !,   % a tag named by another key than its definition's (1.6.196; C17 6.7.2.3/2)
+    ( memberchk(t(Tag, K0, _), Ts), K0 \== K -> ccl_refuse_on(F, L, ['use of \'', Tag, '\' with tag type that does not match previous declaration'], prev(use, Tag, L)) ; true ), S = r(Ns, Ts, Ds, Es).
 ccl_redef_spec(_, _, _, S, S).
 ccl_redef_members([], _, _, S, S).
 ccl_redef_members([M|Ms], F, L, S0, S) :- ( M = member(T, _, _) -> ccl_redef_tags(T, F, L, S0, S1) ; S1 = S0 ), ccl_redef_members(Ms, F, L, S1, S).
@@ -1795,7 +1809,7 @@ ccl_redef_members([M|Ms], F, L, S0, S) :- ( M = member(T, _, _) -> ccl_redef_tag
 ccl_redef_tag(_, Tag, _, _, _, S, S, yes) :- \+ ( atom(Tag), Tag \== anon ), !.
 ccl_redef_tag(K, Tag, Body, F, L, r(Ns, Ts, Ds, Es), S, New) :-
     (   memberchk(t(Tag, K0, B0), Ts)
-    ->  (   K0 \== K -> ccl_refuse_on(F, L, ['use of \'', Tag, '\' with tag type that does not match previous declaration'], prev(use, Tag, L)), S = r(Ns, Ts, Ds, Es), New = no
+    ->  (   K0 \== K -> ccl_refuse_on(F, L, ['use of \'', Tag, '\' with tag type that does not match previous declaration'], prev(use, Tag, L)), ccl_refuse_on(F, L, ['redefinition of \'', Tag, '\''], prev(tag, Tag, L)), S = r(Ns, Ts, Ds, Es), New = no
         ;   \+ ccl_c_at_least(23) -> ccl_refuse_on(F, L, ['redefinition of \'', Tag, '\''], prev(tag, Tag, L)), S = r(Ns, Ts, Ds, Es), New = no
         ;   ccl_redef_same_body(K, B0, Body) -> S = r(Ns, Ts, Ds, Es), New = no
         ;   ccl_refuse_on(F, L, ['type \'', K, ' ', Tag, '\' has incompatible definitions'], prev(incompatible, Tag, L)), S = r(Ns, Ts, Ds, Es), New = no )

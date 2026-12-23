@@ -349,11 +349,11 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(E, ( append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
     findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1),   % the parameters' types too (1.6.85)
     findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
-    findall(Ln-multi_default, ck_switch_twice(Body, Ln), E3),
+    findall(Ln-multi_default(L2), ck_switch_twice(Body, Ln, L2), E3),
     findall(Ln-label_twice(N), ck_label_twice(Body, Ln, N), E4),
     findall(Ln-extern_init, ( ck_sub_term(D, Body), nonvar(D), D = declaration(Ln, extern, _, Vs), integer(Ln), member(var(_, T, I), Vs), I \== none, \+ ( compound(T), T = fn(_, _, _) ) ), E5),
     findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
-    findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
+    findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E70), sort(E70, E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
     ( ir_rc_on -> ck_undeclared_labels(Body, Us8), findall(Ln-undeclared_label(N), ( append(Pre, [Ln-N|_], Us8), \+ memberchk(_-N, Pre) ), E8) ; E8 = [] ),   % each label that the function does not have, where the build goes on (1.6.196)
     append([E0, E1, E2, E3, E4, E5, E6, E7, E8], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
 ck_form_errors(_, _, _, _).
@@ -364,7 +364,7 @@ ck_form_fail(break) :- ck_fail(break_outside, break, break).
 ck_form_fail(continue) :- ck_fail(continue_outside, continue, continue).
 ck_form_fail(case) :- ck_fail(case_outside, case, case).
 ck_form_fail(default) :- ck_fail(default_outside, default, default).
-ck_form_fail(multi_default) :- ck_fail(multi_default, default, default).
+ck_form_fail(multi_default(L2)) :- nb_setval('$ir_fail_note', default(L2)), ck_fail(multi_default, default, default).
 ck_form_fail(label_twice(N)) :- ck_fail(label_twice, N, N).
 ck_form_fail(extern_init) :- ck_fail(extern_init, extern, extern).
 ck_form_fail(undeclared_label(N)) :- ck_fail(undeclared_label, N, goto(N)).
@@ -3366,7 +3366,7 @@ ck_jump_unmet(T, Lp, Sw, K, L) :- compound(T), functor(T, F, A), ( memberchk(F/A
 %% A SWITCH'S SECOND DEFAULT AND A LABEL'S SECOND DEFINITION (1.6.77; C17 6.8.4.2/3, 6.8.1/3, [stmt.switch]/3, [stmt.label]/1),
 %% clang's `multiple default labels in one switch' and `redefinition of label 'L'' at the second's line; a nested switch's
 %% defaults are its own
-ck_switch_twice(Body, Ln) :- ck_sub_term(Sw, Body), nonvar(Sw), Sw = switch(_, _, S), findall(L, ck_switch_default(S, L), [_, Ln|_]).
+ck_switch_twice(Body, Ln, Ln2) :- ck_sub_term(Sw, Body), nonvar(Sw), Sw = switch(_, _, S), findall(L, ck_switch_default(S, L), [Ln, Ln2|_]).   % clang's error at the first, its note at the second (1.6.196)
 ck_switch_default(T, _) :- \+ compound(T), !, fail.
 ck_switch_default(default(L, S), D) :- !, ( integer(L), D = L ; ck_switch_default(S, D) ).
 ck_switch_default(switch(_, _, _), _) :- !, fail.
