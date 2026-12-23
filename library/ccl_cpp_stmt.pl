@@ -1803,7 +1803,7 @@ cpp_plain_init(I, _, I).
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items, Rs),   % the written items, a literal's own (1.6.121)
-    forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
+    forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V0)), cpp_nested_bases(ET, V0, V), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 %% ... AN UNNAMED BIT-FIELD IS NO ELEMENT ([dcl.init.aggr]/2; 1.6.196): `P p = { 1, &k };' over `struct P { int a; int : 8; int *b; }' held
 %% `&k' to the bit-field's int, and a reference member after one was bound to a temporary, each clang++'s program refused
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
@@ -1812,10 +1812,27 @@ cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), (
     cpp_take_raw(ItemsE, Rs), forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
 cpp_init_convs(_, I, I).
-cpp_init_convs_([MT|MTs], [item(D, V)|Is], T, K, Rs, [item(D, V1)|Is1]) :- !, cpp_item_at(V, ( cpp_ref_init_check(MT, V), cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V) )),   % at the item's own line (1.6.122); a reference member's item judged as a declaration's initializer is (1.6.133, cpp_ref_init_check/2)
+cpp_init_convs_([MT|MTs], [item(D, V0)|Is], T, K, Rs, [item(D, V1)|Is1]) :- !, cpp_nested_bases(MT, V0, V), cpp_item_at(V, ( cpp_ref_init_check(MT, V), cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V) )),   % at the item's own line (1.6.122); a reference member's item judged as a declaration's initializer is (1.6.133, cpp_ref_init_check/2)
     ( V = init(_), catch(ccl_resolve_type(MT, arr(_, _)), _, fail) -> once(cpp_agg_written_call(T, K, cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1)))) ; once(cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1))) ),
     K1 is K + 1, cpp_init_convs_(MTs, Is, T, K1, Rs, Is1).
 cpp_init_convs_(_, Is, _, _, _, Is).
+%% ... A NESTED LIST OF A CLASS WITH EMPTY BASES GIVES EACH ITS ITEM (1.6.196; cpp_agg_skip_bases/3), as the outermost does: `H h = { { {}, 1, 2 },
+%% 3 }' over `struct V : E { int x, y; }' gave x the base's `{}', and was refused, `excess elements in struct initializer'
+cpp_nested_bases(T, init(Is0), init(Is)) :- cpp_class_of_type(T, C), cpp_aggregate_class(C), \+ cpp_designated_items(Is0), cpp_agg_skip_bases(C, Is0, Is), Is \== Is0, !.
+cpp_nested_bases(_, V, V).
+%% ... at every level under a list whose object the desugaring makes as a compound literal: a functional cast's, an assignment's, a
+%% new-expression's
+cpp_bases_deep(T, V0, V) :- ( V0 = init(_) -> cpp_nested_bases(T, V0, init(Is0)), cpp_bases_members(T, Is0, Is), V = init(Is) ; V = V0 ).
+cpp_bases_members(T, Is0, Is) :- member(item(_, V), Is0), nonvar(V), V = init(_), \+ ( member(item(D, _), Is0), D \== [], D \== none ), catch(once(ccl_resolve_type(T, R)), _, fail),
+    (   R = arr(_, E) -> cpp_bases_pair(all(E), Is0, Is)
+    ;   cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_agg_with_bases(C, Data0, Data), cpp_bases_pair(Data, Is0, Is)
+    ;   ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), ccl_members_of(R, Ms), cpp_bases_pair(Ms, Is0, Is) ), !.
+cpp_bases_members(_, Is, Is).
+cpp_bases_pair(_, [], []) :- !.
+cpp_bases_pair(all(E), [item(D, V0)|Is0], [item(D, V)|Is]) :- !, cpp_bases_deep(E, V0, V), cpp_bases_pair(all(E), Is0, Is).
+cpp_bases_pair([member(_, anon, W)|Ms], Is0, Is) :- W \== none, !, cpp_bases_pair(Ms, Is0, Is).
+cpp_bases_pair([member(T, _, _)|Ms], [item(D, V0)|Is0], [item(D, V)|Is]) :- ( V0 = init(_) -> true ; \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), \+ cpp_plain_aggregate(T) ), !, cpp_bases_deep(T, V0, V), cpp_bases_pair(Ms, Is0, Is).
+cpp_bases_pair(_, Is, Is).
 %% ... A NESTED LIST HAS ITS OWN WRITTEN ITEMS (1.6.122): the written list of the level above holds the nested one at its place, and
 %% the nested level takes it (cpp_take_raw/2), so that a literal in an array member's list is told from a class's enumerator there
 %% too -- `S s = {{S::A, 1}, 3};' over `E arr[2]' built, the 1 a B, where clang++ says `cannot initialize an array element of type
@@ -2059,10 +2076,10 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
-cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !,
-    findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(B, ET)), !,
+    cpp_elems_elided(B, ET, Items, Items1), findall(V, member(item(_, V), Items1), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
-    cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
+    cpp_class_l(MC, cls(_, Data00, _, Defs, _)), cpp_agg_values(Data00, Items, Vs00), cpp_agg_skip_bases(MC, Vs00, Vs0), cpp_agg_with_bases(MC, Data00, Data0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
     cpp_agg_inits(Data, Vs, Defs, Place, L, Sub), append(Sub, Rest, Inits).
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_trivial_default(MC), !, cpp_zero_fill(MT, Place, L, Inits, Rest).   % `m{}' OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED AND HAS NOTHING TO DO is value-initialized, its bytes zero ([dcl.init.list]/3.5, [dcl.init]/8; 0.201): the constructor road named an implicit constructor that is never made -- <mdspan>'s `__extents_{}' -- and an empty class's byte is no byte to write (cpp_zero_fill)
 cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
@@ -2086,7 +2103,7 @@ cpp_member_from(MT, Place, E0, L, Inits, Rest) :- ccl_resolve_type(MT, arr(B, ET
 cpp_member_from(MT, Place, E0, L, [expr(L, bind_ref(Place, E))|Rest], Rest) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !, ( E0 = init([item(_, E1)]) -> E = E1 ; E = E0 ).   % A REFERENCE MEMBER IS BOUND, never assigned (0.61's rule, here for an aggregate's member: a closure's reference capture); an rvalue reference member too (1.6.133): `int &&rr = 6;' in an aggregate was assigned through the member's garbage
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_scalar_member_type(MT), !, cpp_value_init(MT, Place, L, Inits, Rest).   % a scalar from `{}': its zero
 cpp_member_from(MT, Place, init([item(_, X)]), L, [expr(L, assign('=', Place, X))|Rest], Rest) :- cpp_scalar_member_type(MT), !.   % a scalar from `{v}': its one item (0.112: `uint16_t __sign_ : 1 {false}' was assigned the braced list)
-cpp_member_from(MT, Place, init(Items), L, [expr(L, assign('=', P1, compound_lit(MT, init(Items))))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
+cpp_member_from(MT, Place, init(Items0), L, [expr(L, assign('=', P1, compound_lit(MT, init(Items))))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_bases_members(MT, Items0, Items), cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
 cpp_member_from(MT, Place, E, L, [expr(L, assign('=', P1, E))|Rest], Rest) :- cpp_init_place(MT, Place, P1).
 %% A MEMBER'S INITIALIZATION THAT THE DESUGARING WRITES AS A STORE (1.6.137): one of a type with a drop -- an instance's,
 %% or a struct's that holds one -- is marked `'$init'(Place)', which the lowering stores and the check takes as no
@@ -2117,6 +2134,11 @@ cpp_elem_from(ET, Place, E, _, [S|Rest], Rest) :-   % A PRVALUE OF THE ELEMENT'S
 cpp_elem_from(ET, Place, E, L, [expr(L, born(Place, E1))|Rest], Rest) :-   % A CALL'S VALUE TOO, and a conditional's arms (1.6.196): `S a[2] = {mk(1), c ? mk(2) : mk(3)};' were the bytes of the calls' own slots, so an object that holds its own address named a dead one, with no word
     cpp_class_of_type(ET, C), cpp_class_of_type_of(E, C), \+ cpp_lvalue(E), \+ ( E = move(X), cpp_lvalue(X) ), !, cpp_temp_elide(E, E1).
 cpp_elem_from(ET, Place, E, L, Inits, Rest) :- cpp_member_from(ET, Place, E, L, Inits, Rest).
+%% ... WHOSE ELEMENTS' BRACES ARE ELIDED ([dcl.init.aggr]/15; 1.6.196): `A() : s{ 1, 2, 3, 4 }' over `S s[2]' of an aggregate class was `no viable
+%% overloaded '='', each item given to an element
+cpp_elems_elided(B, ET, Is0, Is) :- member(item([], V), Is0), V \= init(_), cpp_elide_elem_type(ET), \+ ( member(item(D, _), Is0), D \== [] ), catch(ccl_const_eval(B, K), _, fail), catch(ccl_elide_elems(K, ET, Is0, Is, Rest), _, fail), Rest == [], !.
+cpp_elems_elided(_, _, Is, Is).
+cpp_elide_elem_type(T) :- ( cpp_class_of_type(T, C) -> cpp_aggregate_class(C) ; cpp_plain_aggregate(T) -> true ; catch(ccl_resolve_type(T, arr(_, _)), _, fail) ).
 cpp_array_items([], _, _, _, _, Inits, Inits).
 cpp_array_items([V|Vs], I, ET, Place, L, Inits, Rest) :- cpp_elem_from(ET, index(Place, int(I)), V, L, Inits, Inits1), I1 is I + 1, cpp_array_items(Vs, I1, ET, Place, L, Inits1, Rest).   % an element that is a prvalue of its class is the element ([dcl.init.aggr]/4.2, C++17's elision), also in a nested list: `N g[2][2] = {{N(1), N(2)}, {N(3), N(4)}}' destroyed four temporaries at once (0.117)
 cpp_array_elems(I, N1, _, _, _, _, Inits, Inits) :- I > N1, !.
@@ -2287,7 +2309,7 @@ cpp_init_list(Ctx, ET, Items, stmt_expr(block(Ss))) :- cpp_elem_class(ET, EC), (
     cpp_instantiate_type(initializer_list, [ET], ILT), cpp_class_of_type(ILT, ILC), cpp_temporary(ILT, ILC, [id(Arr), int(N)], IL),
     append(Ss0, [expr(0, IL)], Ss).
 cpp_init_list(Ctx, ET, Items, stmt_expr(block([declaration(0, none, ET, [var(Arr, arr(int(N), ET), init(Items1))]), expr(0, IL)]))) :-
-    findall(item(D, E2), ( member(item(D, E0), Items), once(( cpp_expr(Ctx, E0, E1), cpp_il_item(ET, E1, E2) )) ), Items1), length(Items1, N),   % ONCE: a second answer would register a second temporary (nb_setval survives backtracking) and the array would hold both
+    findall(item(D, E2), ( member(item(D, E0), Items), once(( cpp_expr(Ctx, E0, E1), cpp_il_item(ET, E1, E2a), cpp_bases_deep(ET, E2a, E2) )) ), Items1), length(Items1, N),   % ONCE: a second answer would register a second temporary (nb_setval survives backtracking) and the array would hold both
     ccl_gensym('$il', Arr), ccl_declare(Arr, arr(int(N), ET)),
     cpp_instantiate_type(initializer_list, [ET], ILT), cpp_class_of_type(ILT, ILC), cpp_temporary(ILT, ILC, [id(Arr), int(N)], IL).
 %% the temporary array of objects of the class ET from the element values Es, `$il': its statements, the elements built in place

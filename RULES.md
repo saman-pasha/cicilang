@@ -9340,12 +9340,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   C++20 alone; `m{ k }` was `no viable overloaded '='`, the one item assigned, `m({ 4, 7 })` too, and `B() : S{ 5, 6 }`
   `base_constructor('S')`. The class is one that writes no constructor, not the library's, or a plain struct;
   a value of the class itself is its copy, `v{ w }` and `v({ w })`. `test/c/group196/G/agglist1.cpp`, `agglist5.cpp` and
-  `agglist6.cpp`, clang++'s output, and `agglist3.cpp` and `agglist4.cpp`, its words.
+  `agglist6.cpp`, clang++'s output, and `agglist3.cpp` and `agglist4.cpp`, its words. A second base's list is its own
+  too, and an array member's elements have their braces elided, `s{ 1, 2, 3, 4 }` over `S s[2]` (`cpp_elems_elided/4`),
+  each item given to an element until then, `no viable overloaded '='`. `agglist7.cpp`.
 - `T({ a, b })` OF AN AGGREGATE IS THE COPY OF `T{ a, b }` ([dcl.init.general]/16.6.2, [over.best.ics]/4; 1.6.196;
   `cpp_paren_list/2`): the list makes the parameter of T's copy or move constructor, and the copy is elided. A local, a
   static one, a global, a functional cast and a new-expression are read as the braced form, a designator among the
   items too where no `new` stands; the list was the first member's, `excess elements in scalar initializer`, or `not
-  lowered yet: statement`. `agglist2.cpp`, at C++17 and C++20.
+  lowered yet: statement`. BY A TEMPLATE'S PARAMETER TOO, `X({ a, b })`, and `X{ { a, b } }` and `X{ k }` over an
+  aggregate are its braced form there, `not lowered yet: expr(init(...))` and `no conversion from 'int' to 'S'` until
+  then. `agglist2.cpp`, at C++17 and C++20, and `agglist8.cpp`.
 - THE BRACES OF AN ANONYMOUS STRUCT IN ITS HOLDER'S LIST ([dcl.init.aggr]/5, /14; an anonymous struct is GNU's; 1.6.196;
   `cpp_anon_braces/2` and its `cpp_ab_*` helpers, before the classes are registered, in a unit whose read met such a
   struct, `'$ccl_anonst'`): `struct S { int a; struct { int b, c; }; int d; }; S s = { 1, { 3, 4 }, 5 };` gives b 3 and c
@@ -9369,6 +9373,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   was said to bind a temporary, and an overload's fit refused the list. The bound of an anonymous struct, which stands
   among a class's members as such a field (`cpp_anon_bounds/2`), is none either. `test/c/group196/G/unnamedbf1.cpp` to
   `unnamedbf4.cpp`.
+- AN EMPTY BASE'S ITEM IN A NESTED LIST ([dcl.init.aggr]/4.2; 1.6.196; `cpp_nested_bases/3`, `cpp_bases_deep/3`,
+  `cpp_bases_members/3`): `H h = { { {}, 6, 7 }, 8 };` over `struct V : E { int x, y; }; struct H { V v; int z; };` gave
+  `h.v.x` the base's `{}` -- `excess elements in struct initializer`, AND WITH ONE ITEM FEWER A WRONG VALUE WITH NO WORD,
+  `hf({ { {}, 6 }, 8 })` x 0 and y 6 --: only the outermost list of a local dropped the item (0.121). Each nested list
+  drops it once, where the desugaring takes the list as it is written: a local's, a global's -- its outermost one too,
+  beside a base with storage --, a mem-initializer's, whose class's bases with storage are its first members there
+  (`cpp_agg_with_bases/3`), an array's elements', an argument's, a cast's, a new-expression's, an assignment's and a
+  run-time initialization's, a plain union's first member's and an initializer_list's items'. A list that elides a
+  record's braces before a nested one is left as it is. `test/c/group196/G/aggbase1.cpp` to `aggbase4.cpp`.
 - A BRACED LIST ASSIGNED TO A PLAIN STRUCT OR UNION ([expr.assign]/8; 1.6.196; `cpp_expr/3`'s clause of `cpp_plain_aggregate/1`):
   `y = { 1, 2 };` is `y = P{ 1, 2 }`, a class's since 0.132; it was `not lowered yet: expr(init(...))`, through a
   pointer, a reference and an element too. `plainassign1.cpp`.

@@ -6126,7 +6126,7 @@ ir_vec_convert(V, _, FL, _, TL, V) :- FL == TL, !.
 ir_vec_convert(V, From, FL, To, TL, V1) :- ( ir_vec_ll(FL) -> ( ir_vec_ll(TL) -> true ; ir_vec_lax(out, From, To, TL) ) ; ir_vec_lax(in, To, From, FL) ), ccl_size_of(From, S), ccl_size_of(To, S1), S =:= S1, ir_vec_bits(From, FL, B), ir_vec_bits(To, TL, B1), B =:= B1, !,   % the sizes asked unbound, then compared
     ir_op1(bitcast, FL, V, TL, V1).
 ir_vec_convert(V, From, FL, To, TL, V1) :- \+ ir_vec_ll(FL), FL \== ptr, \+ ir_named_ll(FL), ccl_vector_parts(To, ext, N, E), \+ ir_bool_vec(To), !, ir_type(E, EL), ir_convert(V, From, FL, E, EL, S), ir_vec_splat(S, EL, N, TL, V1).
-ir_vec_convert(_, From, _, To, _, _) :- nb_current('$ir_conv_site', site(S, E)), !, ( ccl_lang(cpp), S \== assigning, S \== passing -> ir_vec_site_cpp(S, E, From, To) ; ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ir_type_aka(To, B), ( S == passing -> H = param ; H = none ), ir_fail(site_conversion(S, A, B, H)) ).
+ir_vec_convert(_, From, _, To, _, _) :- nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(_) -> S = assigning ; S = S0 ), ( ccl_lang(cpp), S \== assigning, S \== passing -> ir_vec_site_cpp(S, E, From, To) ; ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ir_type_aka(To, B), ( S == passing -> H = param ; H = none ), ir_fail(site_conversion(S, A, B, H)) ).
 ir_vec_convert(_, From, _, To, _, _) :- ir_vec_cast_words(From, To, W), ir_fail(W).
 %% A VECTOR BESIDE A SCALAR OF ITS SIZE (1.6.196; clang's isLaxVectorConversion and CheckVectorCast): GCC's vector takes an integer's bits
 %% and gives its own to one, `(long)i2', where clang's ext vector takes each scalar in every lane -- `(EI2)5L' was the 64 bits of 5 --
