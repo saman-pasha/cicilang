@@ -5464,13 +5464,15 @@ ccl_cr_fault(data, enr, N, ['redefinition of \'', N, '\''], ['previous definitio
 ccl_cr_fault(data, fn(_, _, _, _, _, _), N, ['redefinition of \'', N, '\' as different kind of symbol'], ['previous definition is here']) :- !.
 ccl_cr_fault(K0, data, N, ['duplicate member \'', N, '\''], ['previous declaration is here']) :- K0 \== data, K0 \== tag, !.
 ccl_cr_fault(fn(TP0, Qs0, R0, Ps0, V0, D0), fn(TP, Qs, R, Ps, V, _), N, W, ['previous ', D0, ' is here']) :- ccl_cr_tkinds(TP0, K0), ccl_cr_tkinds(TP, K1), K0 == K1, ccl_cr_dots(V0, Y0), ccl_cr_dots(V, Y), Y0 == Y,
-    ccl_cr_quals(Qs0, C0), ccl_cr_quals(Qs, C), C0 == C, ccl_ool_same_params(Ps0, Ps), !, ccl_cr_fn_words(N, Qs0, Qs, R0, R, W).
+    ccl_cr_quals(Qs0, C0), ccl_cr_quals(Qs, C), C0 == C, ccl_ool_same_params(Ps0, Ps), ccl_cr_conds(Ps0, E0), ccl_cr_conds(Ps, E1), E0 =@= E1, !, ccl_cr_fn_words(N, Qs0, Qs, R0, R, W).
 ccl_cr_fn_words('$ctor', _, _, _, _, ['constructor cannot be redeclared']) :- !.
 ccl_cr_fn_words('$dtor', _, _, _, _, ['destructor cannot be redeclared']) :- !.
 ccl_cr_fn_words(operator(conv(_)), _, _, _, _, ['conversion function cannot be redeclared']) :- !.
 ccl_cr_fn_words(_, Qs0, Qs, _, _, ['static and non-static member functions with the same parameter types cannot be overloaded']) :- ( memberchk(static, Qs0) -> \+ memberchk(static, Qs) ; memberchk(static, Qs) ), !.
 ccl_cr_fn_words(_, _, _, R0, R, W) :- ( R0 == R -> true ; ccl_ool_plain(R0), ccl_ool_plain(R), \+ ccl_ool_diff(R0, R) ), !, W = ['class member cannot be redeclared'].
 ccl_cr_fn_words(_, _, _, _, _, ['functions that differ only in their return type cannot be overloaded']).
+%% ... clang's enable_if tells two members apart by their conditions
+ccl_cr_conds(Ps, Es) :- ( catch(ccl_enif_of(Ps, Cs), _, fail) -> findall(E, member(c(E, _, _), Cs), Es) ; Es = [] ).
 ccl_cr_dots(V0, V) :- ( V0 = q(V1, _) -> V = V1 ; V = V0 ).
 ccl_cr_tkinds(none, none) :- !.
 ccl_cr_tkinds(TPs, Ks) :- findall(K-N, ( member(P, TPs), ( P = tparam(K, N, _) -> true ; K = P, N = x ) ), Ks).
