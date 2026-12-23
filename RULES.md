@@ -5758,6 +5758,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ownglobal.h`, `test/cpp/run/ownglobalcpp.cpp`, and the driver gate's two checks: a program's own `println`, of its
   file and of a header of its own, at the build that reads the header and at the build that the store serves its read
   to; and the refusals, at C17 and at C23, beside the system's `clone`. Reader 207, 232. (1.6.9, 1.6.73)
+- CLANG'S CORRECTION OF A GLOBAL MACRO'S NAME (1.6.198; clang's CorrectTypo, an edit distance over the names in scope;
+  `ccl_use_near/2`, `ccl_use_nearest/5`): `println("x")` and `print("x")` before the program's own function of the name,
+  where `<stdio.h>` declares printf, say `; did you mean 'printf'?` in C++, where printf's one named parameter fits the
+  call's count, and in C the note `did you mean 'printf'?` at any count, each with the note `'printf' declared here` at
+  the C library's line; `rint` of `<math.h>` is as near to `print` as printf, and clang names neither. The text of the
+  macro, whose printf a file with no `<stdio.h>` does not declare, is no part of the program there
+  (`ir_rc_macro_dead/1`), and the error has no note of the macro's expansion. `test/c/group196/A/ne1.cpp` to `ne5.c`,
+  `ml3.cpp`. (1.6.198)
 - ... A BASE NAMED BY A TYPEDEF OR AN ALIAS ([class.derived]/2, [dcl.typedef]/2; 1.6.157; `ccl_cls_alias_key/3` in `ccl_cls_bases/3`
   and `ccl_cls_typed_path/3`): its class's names and its members' types are the class's, the typedef followed a few typedefs deep
   -- `typedef BU BT; using BU = B; struct E : BT { ... print(n); println("{}", n); }` calls B's `print` and formats B's `n`, where
@@ -25774,11 +25782,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   IS NOT ALONE in its shape and count, and one in a list that brace elision makes whose first scalar does not single it out, is
   named at the declaration's line, where clang names the item's line and column.
 
-- A NAME USED BEFORE ITS DECLARATION (1.1.2; the C reader's topic of the symbol table, the lowering's of a name that
-  nothing declares): what is left. IN C++ A GLOBAL MACRO'S CALL
-  before the program's own declaration of its name is refused in clang++'s first words alone, `use of undeclared
-  identifier 'println'`, where clang++ adds its correction `; did you mean 'printf'?`. In C the undeclared function `println` has no note
-  `did you mean 'printf'?`, as the name is the owner's macro.
 - THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros): a class's names are found by a scan of
   its body's tokens; a class named otherwise than by its own segments -- a template's argument -- is not probed (a
   base named by a typedef or an alias is followed since 1.6.157); a base that the program's text does not define, a
