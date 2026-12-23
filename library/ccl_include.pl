@@ -919,6 +919,7 @@ ccl_nested_defines(Path, Ns) :- ccl_own_closure(Path, [_|Hs]),
 %% configuration (`N-user(Ps, Cs)', pp_inc_user_macros/4) that the header's own words name
 ccl_pre_not_its_text(Path) :- catch(pp_source(Path, Lines), _, fail),
     (   ccl_hdr_directives(Lines, Ds), ccl_hdr_conditional(Ds) -> true
+    ;   pp_own_header_info(Path, _, [_|_], _) -> true   % ... or an #include of an own header, which that header's text reads under the macros that this one defines before it (1.6.196)
     ;   nb_current('$pp_ftm', F), memberchk(_-user(_, _), F), pp_own_header_info(Path, Ws, _, _), member(N-user(_, _), F), memberchk(N, Ws) ), !.
 ccl_hdr_directives(Lines, Ds) :-
     findall(D, ( member(line(_, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W), ccl_hdr_directive(K, Rest, D) ), Ds).
