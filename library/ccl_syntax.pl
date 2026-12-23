@@ -661,14 +661,12 @@ ccl_unit_tail(Items1, Items) :-
 %% name and a brace follows as the attribute `__ccl_pack__(N)', which the layout's note takes (ccl_layout_scan/1) and the
 %% struct's marker `pack(N)' keeps: each member's alignment is its own or N, the lesser (ccl_member_align/4). `#pragma
 %% pack(1)' was dropped, a struct of a char and an int eight bytes where clang lays five
-ccl_pack_pass(Ts0, Ts) :- ccl_pack_start(C0, St0), ( C0 \== none ; St0 \== [] ), !, ccl_pack_walk(Ts0, C0, St0, Ts, _, _).   % a header's read from the cap at its #include (1.6.104, ccl_pack_start/2)
 ccl_pack_pass(Ts0, Ts) :- ( member(tok(K, V, _), Ts0), ( K == pragma, ( V = own(_, _) -> nb_current('$pp_packs', yes) ; true ) ; K == pp, atom(V), sub_atom(V, _, _, _, pack) ), ! -> ccl_pack_walk(Ts0, none, [], Ts, _, _) ; Ts = Ts0 ).   % a raw read's own header keeps the directive, `tok(pp, Text, L)'
 ccl_pack_walk([], C, St, [], C, St).
 ccl_pack_walk([tok(pragma, pack(As), _)|Ts0], Cur, St, Ts, C, S) :- !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
 %% ... through the program's own header at its #include (1.6.196): its structs take the cap that stands there, at each inclusion the one
 %% that stands at it, and the cap and the stack that it leaves are its includer's
 ccl_pack_walk([tok(pragma, own(E, P), L)|Ts0], Cur, St, [tok(pragma, own(E, P), L)|Ts], C, S) :- !, ccl_stream_toks(E, K, Es0), ccl_pack_walk(Es0, Cur, St, Es, Cur1, St1), nb_setval(K, Es), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
-ccl_pack_walk([tok(pragma, pack_state(pk(C1, Ps)), _)|Ts0], _, _, Ts, C, S) :- !, findall(X, member(p(X, _, _), Ps), St1), ccl_pack_walk(Ts0, C1, St1, Ts, C, S).   % the cap that the program's own header left (1.6.104, the preprocessor's pp_pack_after/4)
 ccl_pack_walk([tok(pp, Text, L)|Ts0], Cur, St, [tok(pp, Text, L)|Ts], C, S) :- ccl_pack_pp(Text, As), !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
 ccl_pack_walk([tok(kw, K, L)|Ts0], Cur, St, [tok(kw, K, L)|Ts], C, S) :- integer(Cur), memberchk(K, [struct, union, class]), ccl_pack_defines(Ts0), !,
     ccl_pack_attr(Cur, L, As), append(As, Ts1, Ts), ccl_pack_walk(Ts0, Cur, St, Ts1, C, S).
@@ -683,11 +681,6 @@ ccl_pack_set(_, Cur, St, Cur, St).
 ccl_pack_defines([tok(p, '{', _)|_]) :- !.
 ccl_pack_defines([tok(id, _, _), tok(p, P, _)|_]) :- memberchk(P, ['{', ':']), !.
 ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
-%% ... A PROGRAM'S OWN HEADER'S READ STARTS FROM THE CAP AT ITS #include (1.6.104): the top run kept it by the header's path
-%% ('$ccl_pack_incs', the preprocessor's pp_pack_before/2), and the header's structs take it -- `#pragma pack(push, 1)' before an
-%% #include left them uncapped. Such a read is neither served from a cache nor kept (ccl_include_read/2)
-ccl_pack_start(C, St) :- nb_current('$ccl_pack_incs', Is), Is \== [], nb_current('$ccl_file', F), memberchk(F-pk(C, Ps), Is), !, findall(X, member(p(X, _, _), Ps), St).
-ccl_pack_start(none, []).
 %% GCC'S `#pragma weak NAME' (1.6.84; GCC's manual, Weak Pragmas, which clang reads): each such token taken out before the read,
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
@@ -1662,30 +1655,21 @@ ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \''
 %% tag type that does not match previous declaration'; an enumerator again, `redefinition of enumerator 'X''; a typedef
 %% of another type, `typedef redefinition with different types ('long' vs 'int')' -- a struct of no tag is a type of its
 %% own at each definition. A tag defined in a member is the file's (C17 6.2.1/4). THE PROGRAM'S TEXT is walked: the
-%% file's items and each #include of a header of its own, at the lines that the file's run keeps of it (pp_live_end/1,
-%% '$ccl_live') -- the reader reads such a header at each #include, a guarded one's second inclusion and both arms of a raw
-%% read's conditional among the unit's items, and a header whose guard the file defined first. A header of the library
+%% file's items and each #include of a header of its own, whose unit holds what the file's run took of it there (1.6.196). A header of the library
 %% (the system's, the compiler's, ccllib's) and a macro file's C header are no text of the program's (ccl_prog_file/1). The
 %% walk runs at the end of a read whole, inside it, where the read's tables are, and before the store keeps it
 %% (ccl_read_file_/3), so a file that the store serves was walked; in C, where a file scope is one namespace of the reader's
-ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_live', Es), Es \== none, !,
-    catch(ccl_redef_items(Is, File, all, Es, _, r([], [], [], []), _), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
+ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_reading', []), !,
+    catch(ccl_redef_items(Is, File, r([], [], [], []), _), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
-ccl_redef_items([], _, _, Es, Es, S, S).
-ccl_redef_items([I|Is], F, Live, Es0, Es, S0, S) :- ccl_redef_item(I, F, Live, Es0, Es1, S0, S1), ccl_redef_items(Is, F, Live, Es1, Es, S1, S).
-%% a header of the program's own: its items at the lines that the run kept at this #include (ccl_redef_entry/5); one that
-%% the run did not run -- a macro file's C header, which the reader includes -- is not walked
-ccl_redef_item(include(_, _, file(P, _, U)), _, _, stream, stream, S0, S) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P, all, stream, _, S0, S) ; S = S0 ).   % one stream (1.6.196): a header's items are those that the run kept
-ccl_redef_item(include(L, local(_), file(P, _, U)), _, Live, Es0, Es, S0, S) :- ccl_redef_live(Live, L), ccl_prog_file(P), ccl_redef_entry(Es0, P, L, Rs, Es1), !,
-    ( U = unit(Js) -> true ; U = partial(unit(Js), _, _) -> true ; Js = [] ),
-    ccl_redef_items(Js, P, Rs, Es1, Es, S0, S).
-ccl_redef_item('$splice'(Js), F, Live, Es0, Es, S0, S) :- !, ccl_redef_items(Js, F, Live, Es0, Es, S0, S).
-ccl_redef_item(I, F, Live, Es, Es, S0, S) :- ccl_redef_line(I, L), ccl_redef_live(Live, L), !, ccl_redef_check(I, F, L, S0, S).
-ccl_redef_item(_, _, _, Es, Es, S, S).
-ccl_redef_entry([E|Es], P, L, Rs, Es1) :- ( E = e(P, L, Rs0) -> Rs = Rs0, Es1 = Es ; Es1 = [E|Es2], ccl_redef_entry(Es, P, L, Rs, Es2) ).
-ccl_redef_live(all, _) :- !.
-ccl_redef_live(Rs, L) :- integer(L), ccl_redef_in(Rs, L).
-ccl_redef_in([A-B|Rs], L) :- ( L >= A, L =< B -> true ; ccl_redef_in(Rs, L) ).
+ccl_redef_items([], _, S, S).
+ccl_redef_items([I|Is], F, S0, S) :- ccl_redef_item(I, F, S0, S1), ccl_redef_items(Is, F, S1, S).
+%% a header of the program's own: its items, which are those that the file's run took at this #include (1.6.196); a macro file's C
+%% header, which the reader includes, is not walked
+ccl_redef_item(include(_, _, file(P, _, U)), _, S0, S) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P, S0, S) ; S = S0 ).
+ccl_redef_item('$splice'(Js), F, S0, S) :- !, ccl_redef_items(Js, F, S0, S).
+ccl_redef_item(I, F, S0, S) :- ccl_redef_line(I, L), !, ccl_redef_check(I, F, L, S0, S).
+ccl_redef_item(_, _, S, S).
 ccl_redef_line(function(L, _, _, _, _, _, _), L).
 ccl_redef_line(declaration(L, _, _, _), L).
 ccl_redef_line(typedef(L, _), L).
@@ -2174,7 +2158,7 @@ ccl_p(P)  --> [tok(p, P, L)], { ccl_far(L) }.
 ccl_id(N) --> [tok(id, N, L)], { ccl_far(L) }.
 ccl_line(L, S, S) :- S = [tok(_, _, L)|_].
 ccl_peek(K, V, S, S) :- S = [tok(K, V, _)|_].
-ccl_far(L) :- nb_getval('$ccl_far', F), ( L > F -> nb_setval('$ccl_far', L) ; true ).
+ccl_far(L) :- nb_getval('$ccl_far', F), ( L > F -> nb_setval('$ccl_far', L) ; F >= 67108864, L < 67108864 -> nb_setval('$ccl_far', L) ; true ).   % a file put in place left, its lines' numbers past every other's (1.6.196)
 ccl_farthest(L) :- nb_getval('$ccl_far', L).
 
 %% THE ITEM LOOP, EACH ITEM IN A SCOPE THAT BACKTRACKS: cocolog reclaims the heap on backtracking only (no
@@ -2220,13 +2204,14 @@ ccl_note_top_missing(L, Spec) :- ( nb_current('$ccl_top_missing', m(L0, _)), L0 
 %% of, its guard or `#pragma once' in force, is a unit of nothing, and one inside the header's own text cyclic(Path)
 ccl_stream_item(L, Spec, E, P, include(L, Spec, R)) :- nb_setval('$ccl_inc_line', L), ccl_stream_toks(E, _, Ts),
     (   Ts == [], ccl_reading(P) -> R = cyclic(P)
-    ;   ccl_stream_unit(E, P, Ts, U, Info), ccl_partial(U, Info, Unit), ( ccl_lang(cpp) -> How = raw ; How = preprocessed ), R = file(P, How, Unit),   % `raw' the program's own to C++'s desugaring, which takes a `preprocessed' unit for a library's (0.268)
-        ccl_global('$ccl_placed', C0, 0), C is C0 + 1, nb_setval('$ccl_placed', C) ).
+    ;   ( nb_current('$ccl_sorder', So) -> true ; So = [] ), nb_setval('$ccl_sorder', [E-P|So]),   % for the store's rows (ccl_kb_store_items/7)
+        ccl_stream_unit(E, P, Ts, U, Info), ccl_partial(U, Info, Unit), ( ccl_lang(cpp) -> How = raw ; How = preprocessed ), R = file(P, How, Unit),   % `raw' the program's own to C++'s desugaring, which takes a `preprocessed' unit for a library's (0.268)
+        ( Info == whole -> true ; ccl_global('$ccl_placed', C0, 0), C is C0 + 1, nb_setval('$ccl_placed', C) ) ).
 ccl_stream_toks(E, K, Ts) :- atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts).
 ccl_stream_unit(E, P, Ts, unit(Items), Info) :-
     nb_getval('$ccl_file', F0), nb_getval('$ccl_far', Far0), nb_getval('$ccl_expansions', Ex0), ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ),
     nb_setval('$ccl_file', P), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []), nb_setval('$ccl_gnu_folds', []), nb_setval('$ccl_sent', E), ccl_reading_push(P),
-    ccl_ctext_now(Q0), phrase(ccl_externals(genv, Is0), Ts, Rest), ccl_unhole_items(Q0, Is0, Is1), ccl_rest_info(Rest, Info), ccl_unit_tail(Is1, Items),
+    ccl_ctext_now(Q0), phrase(ccl_externals(genv, Is0), Ts, Rest), ccl_unhole_items(Q0, Is0, Is1), ccl_rest_info(Rest, Info0), ccl_plain_lines(Info0, Info), ccl_unit_tail(Is1, Items),
     nb_setval('$ccl_file', F0), nb_setval('$ccl_far', Far0), nb_setval('$ccl_expansions', Ex0), nb_setval('$ccl_gnu_folds', G0), nb_setval('$ccl_sent', E0), ccl_reading_pop(P).
 %% the read of a header of the program's own took its run's configuration at an #include of it (0.298, ccl_inc_cfg_at/2),
 %% one other than the header's own: the store, which reads such an #include under the header's, keeps no such read

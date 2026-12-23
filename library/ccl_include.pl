@@ -60,6 +60,34 @@
 :- use_module(library(os)).
 :- dynamic ccl_include_dir/1.
 
+%% ---- a line that carries its file ----------------------------------------------------------------
+%% A TOKEN OF ANOTHER FILE THAN THE ONE THAT ITS ITEM IS SAID IN CARRIES ITS FILE IN ITS LINE (1.6.196; clang's SourceLocation, one number
+%% for a file and a place in it): a line is a number below 2^26 in the file that the walk stands in, and I * 2^26 + L is line L of the I-th
+%% file of `'$ccl_lfiles'', lf(Path, I, Gen, Top) -- the text of a file that an #include inside an item, a namespace's braces or an
+%% `extern "C"' block's puts in place, in C and in C++, and in C++ every line of the program's own headers, whose items the desugaring
+%% makes one list of. Every pass keeps a line as it is given; the driver, the debug information and the doors read it back
+%% (ccl_line_plain/3), so each word of a header's text names the header and its line. The words named the includer's file at the header's
+%% line, `x.cpp:2: error: no member named 'b' in 's'' for clang++'s `h.h:2', and a file put in place its #include's line. Top is the line
+%% of the program's file whose #include brought the file in the run Gen, by which two lines of two files are ordered (ccl_line_before/2)
+ccl_line_file(P, Top) :- ( nb_current('$pp_gen', G) -> true ; G = 0 ), ( nb_current('$ccl_lfiles', Fs) -> true ; Fs = [] ),
+    (   select(lf(P, I, G0, _), Fs, Fs1) -> ( G0 == G -> true ; nb_setval('$ccl_lfiles', [lf(P, I, G, Top)|Fs1]) )
+    ;   findall(J, member(lf(_, J, _, _), Fs), Js), max_list([0|Js], N), I is N + 1, nb_setval('$ccl_lfiles', [lf(P, I, G, Top)|Fs]) ).
+ccl_line_code(P, L, C) :- integer(L), L > 0, L < 67108864, nb_current('$ccl_lfiles', Fs), memberchk(lf(P, I, _, _), Fs), !, C is I * 67108864 + L.
+ccl_line_code(_, L, L).
+ccl_line_plain(C, P, L) :- integer(C), C >= 67108864, I is C >> 26, nb_current('$ccl_lfiles', Fs), memberchk(lf(P, I, _, _), Fs), L is C /\ 67108863.
+ccl_line_before(A, B) :- ccl_line_key(A, K), ccl_line_key(B, J), K @< J.
+ccl_line_key(C, k(Top, I, L)) :- ccl_line_plain(C, _, L), !, I is C >> 26, nb_getval('$ccl_lfiles', Fs), memberchk(lf(_, I, _, Top), Fs).
+ccl_line_key(L, k(L, 0, 0)).
+%% a term with each such line the line of its file, and a term whose places name the file too: here(F, L), where(Fn, line(L))
+ccl_plain_lines(T, T) :- \+ nb_current('$ccl_lfiles', [_|_]), !.
+ccl_plain_lines(T0, T) :- ccl_plain_term(T0, T).
+ccl_plain_term(C, L) :- integer(C), !, ( C >= 67108864, ccl_line_plain(C, _, L0) -> L = L0 ; L = C ).
+ccl_plain_term(T, T) :- \+ compound(T), !.
+ccl_plain_term([X0|Xs0], [X|Xs]) :- !, ccl_plain_term(X0, X), ccl_plain_term(Xs0, Xs).
+ccl_plain_term(here(_, C), here(P, L)) :- ccl_line_plain(C, P, L), !.
+ccl_plain_term(cicilang_ast(_, line(C), near(N0)), cicilang_ast(P, line(L), near(N))) :- ccl_line_plain(C, P, L), !, ccl_plain_term(N0, N).
+ccl_plain_term(T0, T) :- T0 =.. [F|As0], ccl_plain_term(As0, As), T =.. [F|As].
+
 %% ---- what lives only in this process ----------------------------------------
 %% A `:- dynamic' here PERSISTS under the store (see RULES.md), so the units
 %% read in this process, the files being read (the cycle guard) and the macro
@@ -195,7 +223,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, ccl_kb_name(Path, N), retractall('$ccl_ast'(N, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(N, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), ccl_linesegs_drop(File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_pack_incs', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_src_file', File), ccl_linesegs_drop(File), nb_setval('$ccl_prog_names', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), nb_setval('$ccl_prog_nsnames', []), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -215,7 +243,7 @@ ccl_read_file_(File, AST, Rest) :-
 %% unit first used it, and a later use names it alone (ccl_tmacro_instance/5) -- so it is read again in each unit
 ccl_read_file_(File, AST, Rest) :-
     ( nb_current('$pp_ftm', FT0) -> true ; FT0 = [] ), ccl_inst_mark(IM), ccl_placed_mark(PlC),
-    catch(catch(catch(ccl_live_top(File, Tokens), lexical(L), throw(error(syntax_error(cicilang_ast(File, lexical, line(L))), cicilang_ast(File)))), lexical_char(LC, C), throw(error(syntax_error(cicilang_ast(File, char(C), line(LC))), cicilang_ast(File)))),   % the user's file through the preprocessor
+    catch(catch(catch(ccl_pp_top(File, Tokens, _), lexical(L), throw(error(syntax_error(cicilang_ast(File, lexical, line(L))), cicilang_ast(File)))), lexical_char(LC, C), throw(error(syntax_error(cicilang_ast(File, char(C), line(LC))), cicilang_ast(File)))),   % the user's file through the preprocessor
           pp_error(PL, PM), throw(error(pp_error(PM), here(File, PL)))),                                                                     % its own #error, an #embed of nothing
     ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text the run put in place, taken before the parse, whose reads of own headers run top runs of their own (0.310)
     ( nb_current('$ccl_reading', []) -> ccl_inst_reset ; true ),   % THE INSTANCES THAT THE PREPROCESSOR'S READS MADE ARE NOBODY'S (0.261): its run reads each header for its macros, and the parse reads one that met an instance again
@@ -223,20 +251,7 @@ ccl_read_file_(File, AST, Rest) :-
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_friend_fns(AST0, FNs), b_setval('$ccl_friend_fns', f(FNs)), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
-    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ccl_placed_since(PlC), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$pp_angle_beside', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]), \+ nb_current('$ccl_pack_incs', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; nor one whose own headers took a #pragma pack cap at their #include (1.6.104): a read that the store serves runs no preprocessor, which records the caps (ccl_pack_header/1), and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1); NOR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1)
-%% THE TOP RUN OF THE PROGRAM'S FILE RECORDS THE LIVE LINES OF ITS OWN HEADERS (1.6.7; pp_live_end/1), for the walk of a
-%% second definition: in C '$ccl_live' (ccl_redefinitions/3), in C++ '$cpp_live', which the desugaring's walks of the kinds
-%% and of the definitions read after the parse (1.6.42, cpp_live_units/2); a run that throws or fails records nothing, and
-%% no other run
-ccl_live_top(File, Tokens) :-
-    nb_setval('$ccl_live', none), nb_setval('$cpp_live', none),
-    (   nb_current('$ccl_reading', [])
-    ->  pp_live_begin,
-        (   catch(ccl_pp_top(File, Tokens, _), E, ( pp_live_end(_), throw(E) ))
-        ->  pp_live_end(_), ( ccl_lang(c) -> nb_setval('$ccl_live', stream) ; nb_setval('$cpp_live', stream) )
-        ;   pp_live_end(_), fail )
-    ;   ccl_pp_top(File, Tokens, _) ).
-
+    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ccl_placed_since(PlC), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$pp_angle_beside', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1); NOR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1)
 ccl_kb_key(Path, key(T, V)) :- atom(Path), ccl_file_stamp(Path, T), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V2), ccl_kb_macros_key(V2, V3), ( ccl_file_id(Path, at(A, _)) -> V = at(A, V3) ; V = V3 ).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
 %% ... AND THE BUILD'S SEARCH DIRECTORIES (1.6.103): -I's, $CICILANG_INCLUDE's, -iquote's and -idirafter's, each absolute, where any is
 %% given -- a read resolves its #include lines by them, and a read kept under -I a was served under -I b, a's header in place of b's,
@@ -270,7 +285,7 @@ ccl_kb_remember(Path, What0, Unit) :-
     ;   ccl_kb_key(Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
         K = key(_, V), ccl_kb_name(Path, Nm), retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V),
-        ccl_kb_items(Path, F), ( What0 == top -> nb_setval('$ccl_kb_top', yes) ; nb_setval('$ccl_kb_top', no) ),
+        ccl_kb_items(Path, F), ( What0 == top -> nb_setval('$ccl_kb_top', yes), ( nb_current('$ccl_sorder', So0) -> reverse(So0, So) ; So = [] ), nb_setval('$ccl_kb_sents', So) ; nb_setval('$ccl_kb_top', no) ),
         ( ccl_own_header(Path) -> nb_setval('$ccl_kb_from', Path) ; nb_setval('$ccl_kb_from', none) ),
         (   catch(ccl_kb_store_items(Items, F, K, 0, N, [], Deps0), error(resource_error(clause_length), _), fail)
         ->  ( What0 == top -> ccl_kb_macro_deps(Items, Deps0, Deps) ; Deps = Deps0 ),
@@ -293,7 +308,7 @@ ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), ret
 %% (ccl_read_whole/2, ccl_ir_units/2), and its words are mapped once, by dr_place/2. The doors' tree carries the presumed lines too (below)
 ccl_read_whole(File, AST) :- ccl_read_file(File, AST, Rest),
     ( Rest == [] -> true ; Rest = [tok(_, _, L)|_], ccl_farthest(Far), throw(error(syntax_error(cicilang_ast(File, line(L), near(Far))), cicilang_ast(File, AST))) ).
-ccl_presumed_throw(E) :- ccl_presumed_error(E, E1), throw(E1).
+ccl_presumed_throw(E0) :- ccl_plain_lines(E0, E), ccl_presumed_error(E, E1), throw(E1).
 ccl_presumed_error(error(F0, C0), error(F, C)) :- !, ccl_presumed_part(F0, F), ccl_presumed_part(C0, C).
 ccl_presumed_error(E, E).
 ccl_presumed_part(here(F, L), here(PF, PL)) :- !, ccl_presumed_or(F, L, PF, PL).
@@ -338,9 +353,9 @@ ccl_door_ast(File, AST) :- catch(ccl_read_whole(File, AST0), E, ccl_presumed_thr
 ccl_door_ast(File, AST, Rest) :- catch(ccl_read_file(File, AST0, Rest0), E, ccl_presumed_throw(E)), ccl_door_tree(File, AST0, AST),
     ( ccl_lines_mapped(File) -> findall(tok(K, V, PL), ( member(tok(K, V, L), Rest0), ccl_presumed_or(File, L, _, PL) ), Rest) ; Rest = Rest0 ).
 ccl_door_ir(Units0, IR) :- ccl_door_raws(Units0, Units), catch(ccl_ir_units(Units, IR), E, ccl_ir_presumed_throw(Units, E)).
-ccl_door_tree(File, AST0, AST) :- ccl_presumed_tree(File, AST0, AST), AST \== AST0, catch(absolute_file_name(File, A), _, fail), ccl_unit_print(AST, K), !,
+ccl_door_tree(File, AST0, AST) :- ccl_presumed_tree(File, AST0, AST1), ccl_plain_lines(AST1, AST), AST \== AST0, catch(absolute_file_name(File, A), _, fail), ccl_unit_print(AST, K), !,
     atom_concat('$ccl_lm_raw:', A, G), nb_setval(G, K-AST0), ccl_global('$ccl_lm_raws', L0, []), ccl_delete_one(L0, A, L1), nb_setval('$ccl_lm_raws', [A|L1]).   % the newest first
-ccl_door_tree(_, AST, AST).
+ccl_door_tree(_, AST0, AST) :- ccl_plain_lines(AST0, AST).
 ccl_door_raws(Us, Us) :- ccl_global('$ccl_lm_raws', [], []), !.
 ccl_door_raws([], []).
 ccl_door_raws([U|Us], [R|Rs]) :- ( ccl_unit_print(U, K), ccl_door_raw(K, R0) -> R = R0 ; R = U ), ccl_door_raws(Us, Rs).
@@ -371,6 +386,15 @@ ccl_kb_what(top, unit(Is), top, Is) :- !.
 ccl_kb_what(included(How), unit(Is), included(How), Is) :- !.
 ccl_kb_what(included(How), partial(unit(Is), line(L), near(F)), included_partial(How, L, F), Is).
 ccl_kb_store_items([], _, _, N, N, Deps, Deps).
+%% THE PROGRAM'S OWN HEADER IN THE FILE'S TEXT IS THE FILE'S ROWS (1.6.196): the unit of its inclusion is the file's own (ccl_stream_item/5),
+%% so its items stand among the file's between the rows own(L, S, P, How) and own_end, each header's file and the look that found it a
+%% dep; a library header that it includes is a reference under its configuration there, by the inclusion's entry ('$ccl_sorder', the
+%% entries of the read in the order of their items)
+ccl_kb_store_items([include(L, S, file(P, How, unit(Js)))|Is], F, K, N0, N, D0, Deps) :- nb_current('$ccl_kb_top', yes), ccl_text_header(P), !,
+    ccl_kb_flatten(include(L, S, file(P, How, none)), _, D0, D1), T0 =.. [F, K, N0, own(L, S, P, How)], assertz(T0), N1 is N0 + 1,
+    nb_getval('$ccl_kb_sents', [E-_|Es]), nb_setval('$ccl_kb_sents', Es), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ), nb_getval('$ccl_kb_from', From), nb_setval('$ccl_sent', E), nb_setval('$ccl_kb_from', P),
+    ccl_kb_store_items(Js, F, K, N1, N2, D1, D2), nb_setval('$ccl_sent', E0), nb_setval('$ccl_kb_from', From),
+    T2 =.. [F, K, N2, own_end], assertz(T2), N3 is N2 + 1, ccl_kb_store_items(Is, F, K, N3, N, D2, Deps).
 ccl_kb_store_items([I|Is], F, K, N0, N, D0, Deps) :-
     ccl_kb_flatten(I, I0, D0, D1), ccl_float_freeze(I0, I1),   % a float kept exactly (0.132; ccl_float_freeze/2)
     T =.. [F, K, N0, I1], assertz(T),
@@ -387,7 +411,7 @@ ccl_kb_flatten(include(L, S, file(P, How, _)), include(L, S, ref(P, How)), D0, D
 ccl_kb_flatten(include(L, S, macros(P, Preds)), include(L, S, macros(P, Preds)), D0, D) :- !,
     ( ccl_kb_key(P, PK) -> D1 = [P-PK|D0] ; D1 = D0 ),
     ccl_macro_loads(P, Fs), ccl_kb_file_deps(Fs, D1, D).   % ... and the files that it loads by a directive (0.282)
-ccl_kb_flatten('$spliced_files'(Ps), '$spliced_files'(Ps), D0, D) :- !, ccl_kb_file_deps(Ps, D0, D).   % the files whose text the run put in place (0.310)
+ccl_kb_flatten('$spliced_files'(Ps), '$spliced_files'(Ps, Fs), D0, D) :- !, ( nb_current('$ccl_lfiles', Fs0) -> true ; Fs0 = [] ), findall(P-I, ( member(P, Ps), atom(P), memberchk(lf(P, I, _, _), Fs0) ), Fs), ccl_kb_file_deps(Ps, D0, D).   % the files whose text the run put in place (0.310)
 ccl_kb_flatten(I, I, D, D).
 ccl_kb_file_deps([], D, D).
 ccl_kb_file_deps([find(S, From, R)|Fs], D0, D) :- !, ccl_kb_file_deps(Fs, [find(S, From)-R|D0], D).
@@ -419,7 +443,7 @@ ccl_kb_cached(Path, What, Unit) :-
     ccl_kb_items_goal(Path, K, I, It, T), findall(I-It, T, Pairs),
     length(Pairs, N),
     sort(Pairs, Sorted), ccl_kb_values(Sorted, Items0),
-    ccl_kb_link(Items0, Items),
+    ccl_kb_link(Items0, Items, _),
     ccl_kb_unit(What0, What, Items, Unit).
 ccl_kb_deps_fresh([]).
 ccl_kb_deps_fresh([cfg(P, Cfg)-PK|Ds]) :- !, pp_with_cfg(Cfg, ccl_kb_key(P, PK)), ccl_kb_deps_fresh(Ds).   % under its include's configuration (0.239)
@@ -427,10 +451,15 @@ ccl_kb_deps_fresh([find(S, From)-R|Ds]) :- !, ccl_find_now(S, From, R1), R1 == R
 ccl_kb_deps_fresh([P-PK|Ds]) :- ccl_kb_key(P, PK), ccl_kb_deps_fresh(Ds).
 ccl_kb_values([], []).
 ccl_kb_values([_-V0|T], [V|Vs]) :- ccl_float_thaw(V0, V), ccl_kb_values(T, Vs).
-ccl_kb_link([], []).
-ccl_kb_link([include(L, S, ref(P, _))|T], [include(L, S, R)|Ls]) :- !, ( ccl_own_header(P) -> ccl_include_read(P, R) ; pp_sans_user(ccl_include_read(P, R)) ), ccl_kb_link(T, Ls).
-ccl_kb_link([include(L, S, ref(P, _, Cfg))|T], [include(L, S, R)|Ls]) :- !, pp_with_cfg(Cfg, ccl_include_read(P, R)), ccl_note_path_cfg(R, Cfg), ccl_kb_link(T, Ls).   % under its own configuration (0.239)
-ccl_kb_link([I|T], [I|Ls]) :- ccl_kb_link(T, Ls).
+ccl_kb_link([], [], []).
+ccl_kb_link([own_end|T], [], T) :- !.
+ccl_kb_link([own(L, S, P, How)|T], [include(L, S, file(P, How, unit(Js)))|Ls], R) :- !, ccl_kb_link(T, Js, T1), ccl_kb_link(T1, Ls, R).   % the program's own header in the file's text (1.6.196)
+ccl_kb_link([include(L, S, ref(P, _))|T], [include(L, S, R)|Ls], R1) :- !, ( ccl_own_header(P) -> ccl_include_read(P, R) ; pp_sans_user(ccl_include_read(P, R)) ), ccl_kb_link(T, Ls, R1).
+ccl_kb_link([include(L, S, ref(P, _, Cfg))|T], [include(L, S, R)|Ls], R1) :- !, pp_with_cfg(Cfg, ccl_include_read(P, R)), ccl_note_path_cfg(R, Cfg), ccl_kb_link(T, Ls, R1).   % under its own configuration (0.239)
+ccl_kb_link(['$spliced_files'(Ps, Fs)|T], ['$spliced_files'(Ps)|Ls], R1) :- !, ccl_kb_line_files(Fs), ccl_kb_link(T, Ls, R1).   % ... whose numbers the unit's lines carry (1.6.196): a miss where the process gave them to other files
+ccl_kb_link([I|T], [I|Ls], R1) :- ccl_kb_link(T, Ls, R1).
+ccl_kb_line_files([]).
+ccl_kb_line_files([P-I|Fs]) :- ( nb_current('$ccl_lfiles', Ls) -> true ; Ls = [] ), ( memberchk(lf(P, I0, _, _), Ls) -> I0 =:= I ; \+ memberchk(lf(_, I, _, _), Ls), nb_setval('$ccl_lfiles', [lf(P, I, 0, 0)|Ls]) ), ccl_kb_line_files(Fs).
 ccl_kb_unit(top, top, Is, unit(Is)).
 ccl_kb_unit(included(How), included(How), Is, unit(Is)).
 ccl_kb_unit(included_partial(How, L, F), included(How), Is, partial(unit(Is), line(L), near(F))).
@@ -552,7 +581,7 @@ ccl_own_closure_([Q|Qs], Seen, Hs) :-
     ;   ccl_own_closure_(Qs, Seen, Hs) ).
 %% THE CONFIGURATION AT AN #include OF THE USER'S FILE (0.239; pp_inc_config/2), which its top run noted by line: the
 %% reader reads the header under it; a header's own includes are read under the header's
-ccl_inc_cfg_at(L, Cfg) :- nb_current('$ccl_sent', E), E > 0, !, nb_current('$pp_inc_cfgs', Cs), memberchk((E-L)-Cfg, Cs).   % an #include of the program's own header, whose text the file's run took (1.6.196)
+ccl_inc_cfg_at(L, Cfg) :- nb_current('$ccl_sent', E), E > 0, !, nb_current('$pp_inc_cfgs', Cs), nb_getval('$ccl_file', P), ccl_line_code(P, L, C), memberchk((E-C)-Cfg, Cs).   % an #include of the program's own header, whose text the file's run took (1.6.196)
 ccl_inc_cfg_at(L, Cfg) :- ccl_global('$ccl_reading', Rd, []), ( Rd == [] -> true ; Rd = [P|_], nb_current('$ccl_cfgs_of', P) ), nb_current('$pp_inc_cfgs', Cs), memberchk(L-Cfg, Cs), !.
 %% ... AND AT AN #include OF THE PROGRAM'S OWN HEADER READ AS THE PROGRAM'S FILE IS (0.298; ccl_pp_own_parse/3): its own
 %% run noted them, by its lines. `#define K 5' and `#include "d.h"' in a header, `int a[K];' in d.h: d.h was read under
@@ -784,8 +813,8 @@ ccl_items_macros([_|T], Ms) :- ccl_items_macros(T, Ms).
 %% kept made no such form, met no instance, and was served to the parse (`not_a_pointer'). Read again in its place, it
 %% makes them, meets the instance, and no cache keeps it (ccl_inst_since/1); a header that makes none is kept again
 ccl_include_read(Path, cyclic(Path)) :- ccl_reading(Path), !.
-ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_unit_cached(Path, How, Unit), !.
-ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), \+ ccl_pack_header(Path), ccl_kb_cached(Path, included(How), Unit), !, ccl_unit_cache(Path, How, Unit).
+ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), ccl_unit_cached(Path, How, Unit), !.
+ccl_include_read(Path, file(Path, How, Unit)) :- \+ ccl_inst_context(Path), ccl_kb_cached(Path, included(How), Unit), !, ccl_unit_cache(Path, How, Unit).
 ccl_include_read(Path, file(Path, How, Unit)) :-
     ccl_reading_push(Path), ccl_inst_mark(IM), ccl_placed_mark(PlC), ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ), ( ccl_inst_context(Path) -> Sc = yes, ccl_inscope_push(Path) ; Sc = no ), ccl_weak_saved(Wk),
     ( nb_current('$ccl_cfg_inner', CI0) -> true ; CI0 = no ), nb_setval('$ccl_cfg_inner', no),
@@ -796,7 +825,7 @@ ccl_include_read(Path, file(Path, How, Unit)) :-
     ( Sc == yes -> ccl_inscope_pop(Path) ; true ),
     ccl_reading_pop(Path), ccl_weak_put(Wk),
     ( nonvar(RE) -> throw(RE) ; How == unreadable -> nb_setval('$ccl_gnu_folds', G0) ; true ),   % a read that could not be made takes its notes with it (1.6.190, ccl_read_try/1); A REFUSAL IN THE PROGRAM'S OWN HEADER IS THE BUILD'S, at the header's line (0.298): it was the header `could not be read', and the build failed at a name that the header declares, `undeclared(t)'
-    (   ( ccl_inst_since(IM) ; ccl_placed_since(PlC) ; Sc == yes ; ccl_pack_header(Path) ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), OR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1), is the unit's: kept in neither cache
+    (   ( ccl_inst_since(IM) ; ccl_placed_since(PlC) ; Sc == yes ) -> true   % A READ THAT MADE OR MET A TYPE MACRO'S INSTANCE (0.261), OR ONE IN ITS INCLUDER'S SCOPE (0.293), OR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1), is the unit's: kept in neither cache
     ;   ccl_unit_cache(Path, How, Unit),
         ( How == unreadable -> true ; How == summary -> true ; ccl_lang(cpp), How == preprocessed -> true ; Inner == yes -> true ; ccl_kb_remember(Path, included(How), Unit) ) ).   % ... or one that read a header of its own under its own run's configuration (0.298, ccl_inc_cfg_at/2): in the process only
 %% the unit has an instance where it includes the program's own header (ccl_own_header/1), and the read is not a
@@ -810,10 +839,6 @@ ccl_inst_context(Path) :- \+ nb_current('$ccl_lib_unit', yes), ccl_own_header(Pa
 %% `template_without_body(vector)') -- the finding of a program over 0.284
 ccl_user_macro_files :- nb_current('$ccl_macros', Ms), Ms \== [],
     ( nb_current('$ccl_std_macros', P), P \== none, ccl_macro_loaded(P, Std) -> true ; Std = [] ), member(M, Ms), \+ memberchk(M, Std), !.
-%% ... OR A READ OF THE PROGRAM'S OWN HEADER THAT STARTS FROM A #pragma pack CAP OF ITS INCLUDER (1.6.104, ccl_pack_start/2): its
-%% structs' layouts are the includer's, and a read kept with no cap was served to a unit that includes the header under `#pragma
-%% pack(push, 1)' -- clang's 5 bytes for `struct { char c; int i; }' were 8
-ccl_pack_header(Path) :- nb_current('$ccl_pack_incs', Is), Is \== [], memberchk(Path-_, Is), !.
 %% THE UNIT'S #pragma weak NAMES ARE ITS OWN ACROSS A HEADER'S READ (1.6.166): each read of a unit sets the three globals of its
 %% weak pragmas (ccl_unit/3, ccl_weak_pass/3), and a header that is read while its includer's parse runs -- one that no cache
 %% serves: read under another configuration than the prescan's, in its includer's scope, under a #pragma pack cap -- left its own,
