@@ -169,3 +169,9 @@ nearest|w|ne6.cpp|
 atomics|r|at1.c|
 atomics|r|at2.cpp|
 hunused|r|hu6.c|
+packlib|r|pn1.c|
+mixedstop|w|sy1.c|
+mixedstop|w|sy2.c|
+mixedstop|w|sy3.c|
+mixedstop|w|sy4.cpp|
+fmttmpl|r|ft5.cpp|

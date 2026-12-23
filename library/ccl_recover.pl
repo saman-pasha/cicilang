@@ -174,7 +174,7 @@ ir_rc_of_header(I) :- ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _
 %% those of the program's file whose lines come before the line NL, in their order
 ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ( ir_rc_pnote(E, Nt), ir_rc_put(w(err(E, Nt), P, L)) )) ).
 ir_rc_pnote(E, N) :- ( nb_getval('$ir_pnotes', Ps), member(n(E0, N0), Ps), E0 == E -> N = N0 ; N = none ).
-ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
+ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL), ( P == none -> L = L0 ; catch(ir_rc_top_line(E, P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
          L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
@@ -448,9 +448,13 @@ ccl_rc_enum_([T|Ts0], [T|Ts]) :- ccl_rc_enum_(Ts0, Ts).
 ccl_rc_enum_value([T|Ts], D, R) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', '}']) -> R = [T|Ts] ; ccl_rc_step(T, D, D1), ccl_rc_enum_value(Ts, D1, R) ).
 ccl_rc_enum_value([], _, []).
 %% the read's errors wait for their places in the lowering's words, and its names left out say nothing
-ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es00), maplist(dr_en_own_line, Es00, Es1), findall(L-E, ( member(E, Es1), ir_rc_place(E, P, L0), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail) -> true ; L = 0 ) ), LEs), keysort(LEs, Ss), forall(member(_-E, Ss), ir_rc_pend(E, file)),   % in the order of the text: the walk of the definitions comes at the read's end
+ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es00), maplist(dr_en_own_line, Es00, Es1), findall(L-E, ( member(E, Es1), ir_rc_place(E, P, L0), ( P == none -> L = L0 ; catch(ir_rc_top_line(E, P, L), _, fail) -> true ; L = 0 ) ), LEs), keysort(LEs, Ss), forall(member(_-E, Ss), ir_rc_pend(E, file)),   % in the order of the text: the walk of the definitions comes at the read's end
     ( nb_current('$ccl_rc_own', Eo), Eo \== none -> ir_rc_words(W), nb_setval('$ir_rc_first', f(Eo, W)) ; true ),   % a stop with no words of clang's, said where no error of clang's is
     ( nb_current('$ccl_rc_names', Ns), is_list(Ns) -> true ; Ns = [] ), nb_setval('$ir_apoison', Ns), ( nb_current('$ccl_rc_members', Ms), is_list(Ms) -> true ; Ms = [] ), nb_setval('$ir_mpoison', Ms).
+
+%% ... a header's stands at its #include, one of a second definition in a header included twice at the second #include
+ir_rc_top_line(error(_, Pv), P, L) :- nonvar(Pv), Pv = prev(_, _, _), findall(L1, ( nb_current('$dr_inc_chains', Cs), member(P-[_-L1|_], Cs) ), [_, L|_]), integer(L), !.
+ir_rc_top_line(_, P, L) :- dr_top_include_line(P, L).
 
 %% ---- clang's notes of an error -------------------------------------------------------------------------------------------
 %% AN ERROR'S NOTE NAMES THE OTHER PLACE THAT IT IS ABOUT (1.6.196): the earlier definition or declaration of a name, the case that
@@ -474,6 +478,7 @@ dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), dr_note_line(F, L0, ['candidate function not viable: ', T])).
 dr_en(_, ctors(C, Ws), F) :- !, dr_en_class_line(F, C, CL), forall(member(c(L0, K, T), Ws), ( ( L0 == class -> L = CL ; L = L0 ), ( K == copy -> Kw = ' (the implicit copy constructor)' ; K == move -> Kw = ' (the implicit move constructor)' ; Kw = '' ), dr_note_line(F, L, ['candidate constructor', Kw, ' not viable: ', T]) )).
 dr_en(_, member_at(M, L), F) :- !, dr_note_line(F, L, ['''', M, ''' declared here']).
+dr_en(error(not_lowered(redefinition(N)), where(_, line(L))), prev_at(definition, here(P, L)), F) :- P == F, dr_en_twice(def, N, L, P), !.   % C++'s own line, a header's twice (1.6.201)
 dr_en(_, prev_at(K, here(F0, L)), F) :- !, ( F0 == none -> F1 = F ; F1 = F0 ), dr_note_line(F1, L, ['previous ', K, ' is here']).
 dr_en(_, case(L), F) :- !, dr_note_line(F, L, ['previous case defined here']).
 dr_en(error(refusal(_, here(_, _)), Pv), _, F) :- nonvar(Pv), Pv = prev(K, N, L), !, dr_en_prev(K, N, L, F).
@@ -494,6 +499,7 @@ dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberc
     dr_en_toks(F, Ts), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
 %% the line where the header P declares the function C
 dr_en_lib(P, C, DL) :- dr_file_lines(P, Ss), nth1(DL, Ss, S), string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, B, _, Af, C), Af > 0, sub_atom(A, _, Af, 0, R0), ( sub_atom(R0, 0, 2, _, ' (') ; sub_atom(R0, 0, 1, _, '(') ), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), memberchk(Ch, [' ', '*', '\t']) ), \+ sub_atom(A, 0, _, _, '#'), !.
+dr_en_many(F) :- nb_current('$dr_inc_chains', Cs), append(_, [F0-_|R], Cs), F0 == F, memberchk(F-_, R), !.
 dr_en_line(error(_, where(_, line(L))), L) :- !.
 dr_en_line(_, 0).
 dr_en_toks(F, Ts) :- dr_file_tokens(F, Ts).
@@ -541,17 +547,27 @@ dr_en_own_line(error(refusal(M, here(F, L)), Pv), error(refusal(M, here(F, L1)),
 dr_en_own_line(E, E).
 %% ... a file scope's name defined or declared before, in the file or in a header of the program's own (ccl_redefinitions/3)
 dr_en_prev(member, N, L, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
-dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), nb_setval('$dr_en_bad', [b(N, L, F)|Bs]), nb_setval('$dr_en_skip', Bs), dr_en_back(F, L, Rs0),
+dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), ( dr_en_many(F) -> true ; nb_setval('$dr_en_bad', [b(N, L, F)|Bs]) ), nb_setval('$dr_en_skip', Bs), nb_setval('$dr_en_in', F), dr_en_back(F, L, Rs0),
     ( dr_en_file(Rs0, none, own, N, L, _, R1) -> Rs = R1 ; Rs = Rs0 ),   % ... before the refused declaration itself, where the line names it
     (   K == use, dr_en_file(Rs, none, tag, N, L0, _, _) -> P = F, W = 'previous use is here'
     ;   dr_en_file(Rs, none, K, N, L0, W, _) -> P = F
-    ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W, _) ), !,
+    ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), nb_setval('$dr_en_in', P), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W, _) ), !,
     ( K == kind -> W1 = 'previous definition is here' ; W1 = W ), dr_note_line(P, L0, [W1]).
+dr_en_prev(K, N, L, F) :- dr_en_twice(K, N, L, F).
+%% ... A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE (1.6.201; clang's Sema::notePreviousDefinition: the one place of the text
+%% under two #includes): the definition is its own previous one, and clang names the two #include lines, `'./h.h' included multiple times,
+%% additional include site here', and `unguarded header; consider using #ifdef guards or #pragma once' where the header has neither -- a
+%% function's and a template's note is the plain one. No note was said in C, and in C++ the line itself as the previous definition
+dr_en_twice(K, N, L, F) :- atom(F), findall(Ch, ( nb_current('$dr_inc_chains', Cs), member(F-Ch, Cs) ), [C1, C2|_]),
+    (   ( K == fn ; dr_en_fn_line(F, N, L) ) -> dr_note_line(F, L, ['previous definition is here'])
+    ;   dr_pre_display(F, DF), forall(member(C, [C1, C2]), ( last(C, IF-IL), dr_note_line(IF, IL, ['\'', DF, '\' included multiple times, additional include site here']) )),
+        ( pp_whole_guard(F) -> true ; dr_note_line(F, L, ['unguarded header; consider using #ifdef guards or #pragma once']) ) ).
+dr_en_fn_line(F, N, L) :- ccl_lang(cpp), atom(N), dr_en_toks(F, Ts), append(_, [tok(id, N, L), T|_], Ts), !, ( T = tok(p, '(', _) -> true ; T = tok(p, X, _), memberchk(X, ['{', ':']), append(_, [tok(kw, template, L)|R], Ts), memberchk(tok(id, N, L), R) ), !.
 %% ... own: the refused one's own name, at its line, whatever it declares
 dr_en_file([tok(_, _, L)|_], _, own, _, L0, _, _) :- integer(L), L < L0, !, fail.
 dr_en_file([T|Rs], After, K, N, L0, W, R) :-
     (   T = tok(p, '}', _) -> dr_en_braces(Rs, 1, In, Rs1), dr_en_in(K, In, Rs1, N, L0, W, Rs2), ( var(Rs2) -> R = Rs1 ; dr_en_file(Rs2, [tok(p, '{', 0)], K, N, L0, W, R) )
-    ;   T = tok(id, N, L1), \+ ( nb_getval('$dr_en_skip', Bs), member(b(N0, L2, _), Bs), N0 == N, L2 == L1 ), dr_en_kind(K, T, Rs, After, W0) -> L0 = L1, W = W0, R = Rs   % ... none that was refused itself: it merged with nothing
+    ;   T = tok(id, N, L1), \+ ( nb_getval('$dr_en_skip', Bs), nb_getval('$dr_en_in', Fi), member(b(N0, L2, F2), Bs), N0 == N, L2 == L1, F2 == Fi ), dr_en_kind(K, T, Rs, After, W0) -> L0 = L1, W = W0, R = Rs   % ... none that was refused itself: it merged with nothing
     ;   ( After == none -> A1 = [T] ; A1 = [T|After] ), dr_en_file(Rs, A1, K, N, L0, W, R) ).
 dr_en_braces([T|Rs], D, In, R) :- ( T = tok(p, '}', _) -> D1 is D + 1 ; T = tok(p, '{', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> In = [], R = Rs ; In = [T|In1], dr_en_braces(Rs, D1, In1, R) ).
 %% ... an enumerator stands in its enumeration's braces, the last token first

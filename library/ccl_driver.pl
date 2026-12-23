@@ -1966,7 +1966,12 @@ dr_enum_eq([tok(p, '=', _)|R], R) :- !.
 dr_enum_eq([tok(p, ')', _)|R0], R) :- dr_enum_eq(R0, R).
 %% a word after a declarator that is no value: an asm label's, C++'s virt-specifiers and a function's tail
 dr_syn_decl_word(tok(id, W, _)) :- memberchk(W, [asm, '__asm__', '__asm', override, final, noexcept, throw, requires, try]).
-dr_syn_file_types(File, Tys) :- ( catch(( read_file_to_codes(File, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), dr_lex_types(Ts, Tys0) ), _, fail) -> Tys = Tys0 ; Tys = [] ).
+dr_syn_file_types(File, Tys) :- ( catch(( read_file_to_codes(File, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts), dr_lex_types(Ts, Tys0) ), _, fail) -> true ; Tys0 = [] ),
+    dr_syn_item_types(Tys1), append(Tys1, Tys0, Tys).
+%% ... AND A NAME OF THE STOPPED ITEM THAT THE READ KNOWS A TYPE'S (1.6.196; C17 6.7.8/3): the walks knew the typedefs that the item's own
+%% file writes, so `static size_t f(void) { return 0 }' and, in the program's own header, a typedef of its includer's were `expected ';'
+%% after top level declarator' for clang's `expected ';' after return statement'. The read's table answers, as it stood at the stop
+dr_syn_item_types(Tys) :- ( nb_current('$ccl_stuck', Ts), is_list(Ts) -> findall(W, ( member(tok(id, W, _), Ts), dr_syn_typedef(W) ), Ws), sort(Ws, Tys) ; Tys = [] ).
 %% A LEXICAL STOP IN CLANG'S WORDS (1.6.91): a character that begins no token, `@', a backquote, a `\' out of a literal, or a literal
 %% left open, is a token that fits no place to clang, which says what the place wanted -- it was `lexical error'. The file is lexed
 %% to the stop, which must be the reader's line; its directive lines are no statement's; the tokens before the stop are walked with
@@ -5037,13 +5042,14 @@ dr_late_warnings(F) :- ( nb_current('$ir_late_warns', [_|_]), \+ nb_current('$dr
 %% their own (ir_header_defs/2), and clang says a header's words where its #include stands. Each warning of a header is placed
 %% by the line of the main file's #include that brought it, each of the main file by its line between such lines; the order
 %% within a place is the lowering's (ir_warn_order/2)
-dr_warn_by_place(Ws, F, Ws1) :- findall(IL, ( member(W, Ws), dr_warn_file(W, F, P), P \== F, dr_top_include_line(P, IL) ), ILs0), sort(ILs0, ILs),
+dr_warn_by_place(Ws, F, Ws1) :- findall(IL, ( member(W, Ws), dr_warn_file(W, F, P), P \== F, dr_warn_top(W, P, IL) ), ILs0), sort(ILs0, ILs),
     (   ILs == [] -> Ws1 = Ws
     ;   findall(k(B, I)-W, ( nth1(I, Ws, W), dr_warn_key(W, F, ILs, B) ), KWs), msort(KWs, S), findall(W, member(_-W, S), Ws1) ).
 dr_warn_key(w(tent_array, _, _), _, _, 1000000) :- !.   % said at the unit's end (1.6.120)
 dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
-    (   P \== F -> ( dr_top_include_line(P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
+    (   P \== F -> ( dr_warn_top(W, P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
     ;   W = w(_, _, L), findall(I, ( member(I, ILs), I < L ), Is), length(Is, C), B is 2 * C + 1 ).
+dr_warn_top(W, P, IL) :- ( W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ; dr_top_include_line(P, IL) ).   % a second definition's in a header included twice, at the second #include (1.6.201)
 dr_warn_file(w(return_type(_, N, _), _, _), F, P) :- !, ( atom(N), catch('$ir_hfile'(N, P0), _, fail), atom(P0) -> P = P0 ; P = F ).
 dr_warn_file(w(_, P0, _), F, P) :- ( P0 == none -> P = F ; P = P0 ).
 %% ... AND A BOUND'S FOLD AT ITS LINE (1.6.183): the read's notes come to the lowering with the unit's last item (ir_fold_warn/3),

@@ -1787,6 +1787,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   includer's, and `gave up near line 1` stood for a later line. All were `syntax error: could not read this item`. A
   FUNCTION DEFINED IN A BLOCK is its declaration for the read that goes on, so each one has its error, and the open block
   its own at the file's end (`ccl_rc_fndef/4`). `test/c/group196/A/sm1.c` to `sm4.cpp`, `ob1.c` to `ob3.c`. (1.6.199)
+- THE TYPES THAT A STOPPED ITEM NAMES ARE THE READ'S (1.6.201; C17 6.7.8/3; `dr_syn_item_types/1` in `dr_syn_file_types/2`):
+  the walks of a stop's words knew the typedefs that the item's own file writes, so `static size_t f(void) { return 0 }` and,
+  in the program's own header, a typedef of its includer's were `expected ';' after top level declarator` for clang's
+  `expected ';' after return statement`. Each name of the stopped item that the read's table holds as a type is one of
+  them. `test/c/group196/A/sy1.c` to `sy4.cpp`. (1.6.201)
 - A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2; `dr_fndef_stop/3`,
   `dr_fd_walk/5`): GNU C's nested function, which clang refuses, was `syntax error: could not read this item`; it is
   clang's `function definition is not allowed here` at its `{`, in C and C++. The stopped read's tokens are walked with
@@ -2950,7 +2955,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... AND ACROSS THE PROGRAM'S OWN HEADERS (1.6.104, 1.6.196): a header's text stands in the file's stream, so its structs
   take the cap at its `#include`, at each inclusion the one that stands there, and the cap and the stack that it leaves are
   its includer's (`ccl_pack_walk/6` through `own(E, Path)`), with clang's warning `the current #pragma pack alignment value
-  is modified in the included file [-Wpragma-pack]` at the `#include`'s line and its note (`pp_pack_left/2`).
+  is modified in the included file [-Wpragma-pack]` at the `#include`'s line and its note (`pp_pack_left/2`), at each depth:
+  a header's own `#include` of a header that leaves a push open is said in that header, before the file's (`pn1.c` of
+  `test/c/group196/A`).
   `test/c/run/packheaders.c` over `packheaders1.h` to `packheaders4.h`, `test/cpp/run/packheaderscpp.cpp`; the driver
   gate's checks of 1.6.104. (1.6.104, 1.6.196)
 - `#pragma clang diagnostic` AND `#pragma GCC diagnostic` (1.6.196; clang's PragmaDiagnosticHandler and its DiagStateMap;
@@ -6435,7 +6442,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `static int format(int)` is `use of undeclared identifier 'format'`, clang's, where it was `macro 'format' failed`; the
   macro's words are said at the file's end where nothing declares the name. A library function that nothing declares in a format
   macro's argument has clang's note of its header (`ccl_fmt_unknown/1`). `test/c/group196/A/ft1.cpp` to `ft3.cpp`, `ml1.cpp`,
-  `ml2.cpp`. (1.6.196)
+  `ml2.cpp`. AN ARGUMENT OF A DEPENDENT TYPE THAT THE FORMAT DOES NOT NAME makes the call the instance's too, and so does a
+  call that the macro takes not at all: `print("a", t)` over a namespace's own `print(F, s)` printed the macro's `a`, a
+  silent wrong answer (`ft5.cpp`). (1.6.196, 1.6.201)
 
 ## The C++ reader
 
