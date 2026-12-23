@@ -902,7 +902,7 @@ cpp_nv_data(C, Data2, NVData) :- cpp_class_l(C, cls(Base, _, _, _, _)),
 cpp_align_tag(C, Ms, Data, Data1) :-
     ( memberchk(align_as(E), Ms) -> cpp_in_class(C, cpp_array_bound(E, N)), append(Data, [align_as(N)], Data2) ; Data2 = Data ),
     ( memberchk(packed(P), Ms) -> append(Data2, [packed(P)], Data2p) ; Data2p = Data2 ),   % GCC's `packed' travels with the tag too (0.203)
-    ( memberchk(pack(K), Ms) -> append(Data2p, [pack(K)], Data3) ; Data3 = Data2p ),   % ... and #pragma pack's cap (1.6.82)
+    ( memberchk(pack(K), Ms) -> append(Data2p, [pack(K)], Data3a) ; Data3a = Data2p ), findall(ms_struct(MK), member(ms_struct(MK), Ms), MKs), append(Data3a, MKs, Data3),   % ... and #pragma pack's cap (1.6.82), and ms_struct's marks (1.6.196)
     findall(align_as(N2), ( member(align_as(E2), Ms), E2 \== E, cpp_in_class(C, cpp_array_bound(E2, N2)) ), More), append(Data3, More, Data1).   % ... and GCC's `aligned' beside an `alignas'
 %% where a class's base sub-object lies, and where the source's lies in a memberwise copy: its own
 %% `$base' member, or the object itself when the base is empty and has none

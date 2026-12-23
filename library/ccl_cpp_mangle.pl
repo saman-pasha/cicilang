@@ -327,6 +327,7 @@ cpp_ita_named(C0, Q, Subs0, Canon, Text, Subs) :- ( cpp_ita_sub(C0, Subs0, Code)
 %% anonymous struct, which the resolution walked straight through to the struct and could not spell; asked BEFORE the
 %% resolution, the chain is walked one typedef at a time to the one that names the struct, and a NAMED C struct is its tag.
 cpp_ita_type(base(Q, ['$va_list_tag']), Subs0, Canon, Text, Subs) :- !, cpp_ita_named('13__va_list_tag', Q, Subs0, Canon, Text, Subs).   % the ABI's types of a variable argument list (1.6.170, cpp_ita_ptype/2)
+cpp_ita_type(base(Q, ['$c_tag'(N)]), Subs0, Canon, Text, Subs) :- !, ccl_byte_length(N, L), atom_concat(L, N, T), cpp_ita_named(T, Q, Subs0, Canon, Text, Subs).   % a record or an enumeration of C, an overloadable function's parameter (1.6.196, ccl_ovl_ctype/2)
 cpp_ita_type(base(Q, ['$std_va_list']), Subs0, Canon, Text, Subs) :- !, cpp_ita_named('St9__va_list', Q, Subs0, Canon, Text, Subs).
 cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_tparam(N, _), !, cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs).   % a template's own parameter, never a typedef of its name (0.236)
 cpp_ita_type(base(Q, [decltype(E)]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, !, cpp_ita_expr(E, Subs0, C0, T0, Subs1), ( ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ) -> D = 'Dt' ; D = 'DT' ),   % IN A PATTERN'S WORDS (0.236): `decltype(e)' is `DT <expression> E', of a name or a member access `Dt'
@@ -459,7 +460,8 @@ cpp_ita_memptr_class(scoped(P, N), K) :- is_list(P), cpp_ita_nstype(P, N, K), at
 cpp_ita_fn(Ret, Ps, V0, Subs0, Canon, Text, Subs) :- cpp_fn_q(V0, V, Qs),
     cpp_ita_type(Ret, Subs0, RC, RT, Subs1), cpp_ita_fparams(Ps, V, Subs1, PC, PT, Subs), cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ),
     ( memberchk(noexcept, Qs) -> DO = 'Do' ; DO = '' ),   % a noexcept function type (0.198): `[V][K] Do F ... E', `PDoFvvE' for `void (*)() noexcept'
-    atomic_list_concat([CV, DO, 'F', RC, PC, RQ, 'E'], Canon), atomic_list_concat([CV, DO, 'F', RT, PT, RQ, 'E'], Text).
+    ( catch(ccl_gattr_of(Ret, cc(CK)), _, fail), memberchk(CK-VQ, [ms_abi-'U6ms_abi', swiftcall-'U9swiftcall', swiftasynccall-'U14swiftasynccall']) -> true ; VQ = '' ),   % a calling convention, the vendor's qualifier of the function type (1.6.196): `_Z2cbPU6ms_abiFiiEi'; clang spells these three
+    atomic_list_concat([VQ, CV, DO, 'F', RC, PC, RQ, 'E'], Canon), atomic_list_concat([VQ, CV, DO, 'F', RT, PT, RQ, 'E'], Text).
 cpp_ita_refq(Qs, R) :- ( ( memberchk('&&', Qs) ; memberchk(refq(rvalue), Qs) ) -> R = 'O' ; ( memberchk('&', Qs) ; memberchk(refq(lvalue), Qs) ) -> R = 'R' ; R = '' ).   % a function type's words and a method's own refq/1 (1.6.146)
 %% a function type's parameters: each as the function's own would be -- an array or a function is the pointer it
 %% decays to and a by-value parameter has no top-level const ([dcl.fct]/5) -- the canonical spelling beside the text

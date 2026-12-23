@@ -117,10 +117,16 @@ cpp_ginit_put(Sto, N, _, Ss) :- cpp_ginit_add(Sto, N, Ss).
 %% unit's initialization function reaches the declaration, as a dynamically initialized one's is, a wrapper `$cpp_gdtor.N' that
 %% destroys it. It registered nothing, and `~K' of a namespace-scope `K k(2);' over a constexpr constructor never ran.
 cpp_gdtor_reg(N, DName, Reg) :- cpp_gdtor_reg_stmts(N, [expr(0, call(id(DName), [addr(id(N))]))], Reg).
+cpp_gdtor_reg_stmts(N, _, expr(0, cast(base([], [void]), int(0)))) :- cpp_no_destroy(N, none), !.   % an object that is not destroyed (1.6.196)
 cpp_gdtor_reg_stmts(N, Ss, expr(0, call(id(atexit), [id(W)]))) :-   % the wrapper's statements: one destructor's call, or an array's elements in reverse (1.6.172, cpp_global_plain_dtors/3)
     atom_concat('$cpp_gdtor.', N, W), Void = base([], [void]), ccl_declare(W, fn(Void, [], false)),
     cpp_math_declared(atexit, base([], [int]), [param(ptr([], fn(Void, [], false)), f)]),
     nb_getval('$cpp_ginit_fns', Fs0), append(Fs0, [function(0, static, Void, W, [], false, block(Ss))], Fs1), nb_setval('$cpp_ginit_fns', Fs1).
+%% AN OBJECT OF STATIC OR THREAD STORAGE THAT IS NOT DESTROYED (1.6.196; clang's no_destroy and always_destroy, and
+%% -fno-c++-static-destructors, under which each object that has not always_destroy is one): `[[clang::no_destroy]] S a;' registers
+%% no destructor. The attribute was dropped, and ~S ran after main
+cpp_no_destroy(N, T0) :- ( nonvar(T0), T0 \== none, catch(ccl_gattr_of(T0, destroy(K)), _, fail) -> true ; atom(N), catch(ccl_declared(N, T), _, fail), nonvar(T), catch(ccl_gattr_of(T, destroy(K)), _, fail) -> true ; K = default ),
+    ( K == no -> true ; K == default, nb_current('$ccl_no_static_dtors', yes) ).
 cpp_ginit_add(Ss) :- nb_getval('$cpp_ginit', G0), append(G0, Ss, G1), nb_setval('$cpp_ginit', G1).
 %% ... AND AN OBJECT OF A CLASS WITH A DESTRUCTOR THAT NO CONSTRUCTOR MAKES (1.6.172; [basic.start.term]/1): `struct Dt { int v; ~Dt(); };
 %% Dt g = {3};', `Dt gz;' and `Hd h = {{5}, 1};' over a member of such a class are made by their braces or by nothing, so the
