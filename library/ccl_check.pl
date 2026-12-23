@@ -3594,6 +3594,7 @@ ck_expr(delete_array(E), St0, St) :- !, ck_expr(call(id(free), [E]), St0, St).
 ck_expr(delete_poly(E, D, _), St0, St) :- !, ck_quiet(ck_expr(D, St0, St1)), ck_expr(call(id(free), [E]), St1, St), ck_dtor_throw_point(D, St).   % the destructor, then the free of the complete object (0.108)
 ck_expr(alloc(_, _, Call), St0, St) :- !, ( Call = call(AF, As) -> ck_exprs(As, St0, St), ck_throw_point(AF, St) ; St = St0 ).   % a new-expression's block (0.202): the allocation function's arguments read, the block fresh
 ck_expr(dealloc(D, _, X), St0, St) :- !, ( D == none -> St1 = St0 ; ck_quiet(ck_expr(D, St0, St1)) ), ck_expr(call(id(free), [X]), St1, St), ck_dtor_throw_point(D, St).   % a delete-expression (0.202): the destructor, then the block given back -- a free of the pointer to the check
+ck_expr(call(id(F), Args), St0, St) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, Args, ok(N)), N \== F, !, ck_expr(call(id(N), Args), St0, St).   % clang's overloadable (1.6.196)
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
 ck_expr(call(id(F), [addr(_)]), St, St) :- ck_lib_dtor(F), !.   % a library object's destructor reads nothing it holds (0.216)

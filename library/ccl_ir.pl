@@ -96,7 +96,7 @@ ccl_lowering_version(349).   % 349 (1.6.195): the words of a C++ program's own f
 %% ccl_lowering_version(41).   % 41: a literal past 2^60 spelled whole; 40.   % 40: a base clause naming a bound type parameter takes its class, a scope name is the class's own typedef first (libc++ 18), -lc++ on Linux; 39: C23 (_BitInt as iN, the overflow builtins, unreachable), a VLA at run time, thread_local, the wide literals, [[assume]]; 38: a conditional over two lvalues is an lvalue, and its address the phi of theirs;  % 37: wchar_t, char16_t and char32_t have LLVM types, and a function template's shipped instance its Itanium symbol;  % 36: an rvalue prefers `T &&' where a TEMPLATE's candidate is judged (cpp_ref_rank), so std::get answers `int &&' and not `int &';  % 35: a CAST TO A REFERENCE converts from the operand's class to the cast's own target, so a reference or a pointer to a SECOND base is offset (ir_ref_to);  % 34: an empty class is one byte, an `alignas' one padded to its alignment, and a `[[no_unique_address]]' empty member a zero-sized element -- every struct's shape may move
 
 ccl_ir_units(Units00, IR) :-
-    ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
+    ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
     nb_setval('$ir_darwin_pre', no), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -210,11 +210,16 @@ ir_header_defs(Units0, Units) :-
     ->  Units = Units0
     ;   ir_hdr_number(Cs, 0, Cands),
         findall(I, ( member(unit(Is), Units0), member(I, Is), I \= include(_, _, _) ), Prog),
-        ir_hdr_defines(Prog, Own), ir_hdr_lib_redef(Cands, Prog), ir_hdr_decls(Prog, Ds), ir_refs(Prog, [], R1), sort(R1, R0),
+        ir_hdr_defines(Prog, Own), ir_hdr_lib_redef(Cands, Prog), ir_hdr_decls(Prog, Ds), ir_refs(Prog, [], R1a), ir_ovl_refs(R1a, R1), sort(R1, R0),
         findall(C, ( member(C, Cands), C = c(_, N, _, _, _, _), \+ memberchk(N, Own), ir_hdr_mode(C, always) ), As),
         ir_hdr_take(As, Ds, [], T0, R0, R2), ir_hdr_grow(Cands, Own, Ds, T0, R2, T), ir_hdr_unused(Cands, Own, T),
         keysort(T, Sorted), findall(I, member(_-I, Sorted), Sel),
         ( Sel == [] -> Units = Units0 ; Units = [unit(Sel)|Units0] ) ).
+%% ... clang's overloadable functions of the unit and of its headers' reads (ccl_ovl_note/3), Symbol-o(Name, Symbol, Type)
+ir_ovl_notes([I|Is], O) :- ( I = '$gnu_folds'(Fs) -> member(ovl(F, _, N, T), Fs), O = N-o(F, N, T) ; I = include(_, _, file(_, _, unit(Js))), ir_ovl_notes(Js, O) ).
+ir_ovl_notes([_|Is], O) :- ir_ovl_notes(Is, O).
+%% ... every overload of an overloadable name that the program names (1.6.196)
+ir_ovl_refs(R0, R) :- ( nb_current('$ccl_ovl', Os), Os = [_|_] -> findall(N, ( member(o(F, N, _), Os), memberchk(F, R0) ), Ns), append(Ns, R0, R) ; R = R0 ).
 %% AN UNUSED `static' DEFINITION OF THE PROGRAM'S OWN HEADER THAT NAMES WHAT NOTHING DECLARES IS CLANG'S ERROR (1.6.188; its
 %% Sema reads every body and initializer that the file includes, used or not): `static int g(void) { return q; }' and `static
 %% int s = q;' in a header that no code calls are `use of undeclared identifier 'q'' at the header's line; neither was read, and
@@ -3575,6 +3580,8 @@ ir_expr_(assign('=', member(E, N), R), V, T, LL) :- ir_ext_swizzle(E, N, T, Is),
     ir_fresh(O), ir_ins([O, ' = load ', VL, ', ptr ', P0]),
     ir_fresh(Nw), ir_ins([Nw, ' = shufflevector ', VL, ' ', O, ', ', VL, ' ', W, ', <', C, ' x i32> <', MB, '>']),
     ir_ins(['store ', VL, ' ', Nw, ', ptr ', P0]).
+ir_expr_(assign('=', L, E0), V, T, LL) :- nb_current('$ccl_ovl', [_|_]), catch(( ccl_type_of(L, LT), ccl_ovl_target(E0, LT, E) ), _, fail), E \== E0, !, ir_expr_(assign('=', L, E), V, T, LL).   % an overloaded name taken as a value (1.6.196)
+ir_expr_(cast(CT, E0), V, T, LL) :- nb_current('$ccl_ovl', [_|_]), catch(ccl_ovl_target(E0, CT, E), _, fail), E \== E0, !, ir_expr_(cast(CT, E), V, T, LL).
 ir_expr_(assign('=', deref(E), _), _, _, _) :- ir_null_deref_warn(E), fail.
 ir_expr_(assign('=', id(N), R), V, LT, LL) :- ir_autodropped(N, D), !,
     ir_expr(R, V0, RT, RL), ir_lval(id(N), Slot, LT, LL), ir_void_check(assigning, RT, LT), ir_convert(V0, RT, RL, LT, LL, V),
@@ -5415,6 +5422,22 @@ ir_free_known :- ( catch(ccl_declared(free, _), _, fail) -> true ; ccl_gdeclare(
 %% THE VECTOR BUILTINS (0.162): `__builtin_convertvector(v, T)' lane by lane (ir_vec_elem_convert/6); `__builtin_shufflevector(a, b,
 %% i...)' LLVM's shufflevector over the two, the indices folded (-1 a lane of no value, poison); `__builtin_reduce_*' LLVM's vector
 %% reductions, the element answered (a bool vector's a bool). libc++ 21's vector algorithms are written on the three (simd_utils.h).
+ir_call(F, Args0, V, RT) :- nb_current('$ccl_ovl', [_|_]), member(A0, Args0), ccl_ovl_named(A0, _, _), F = id(N), catch(( ccl_declared(N, FT), ccl_resolve_type(FT, fn(_, Ps0, _)) ), _, fail), ccl_ovl_params(Ps0, Ts), ir_ovl_args(Args0, Ts, Args), Args \== Args0, !, ir_call(F, Args, V, RT).   % an overloaded name as an argument
+%% A CALL OF AN OVERLOADED NAME IN C (1.6.196, ccl_ovl_pick/3): the function chosen by its symbol; clang's errors of none and of
+%% several, each candidate a note at its declaration's line, and the call has no value
+ir_call(id(F), Args, V, RT) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, Args, R), R \== ok(F), !,
+    (   R = ok(N) -> ir_call(id(N), Args, V, RT)
+    ;   R =.. [K, Cs], ( K == none -> atomic_list_concat(['no matching function for call to \'', F, '\''], W) ; atomic_list_concat(['call to \'', F, '\' is ambiguous'], W) ),
+        length(Args, NA), findall(Key-n(L, X), ( nth1(I, Cs, o(_, _, fn(CR, Ps0, CV))), ccl_gattr_of(CR, ovl(_, L)), ccl_ovl_params(Ps0, Ps), length(Ps, NP), ir_ovl_why(K, Ps, CV, Args, X), ( sub_atom(X, _, 8, 0, 'remove &') -> H = 0 ; H = 1 ), Key is abs(NP - NA) * 2000 + H * 1000 + I ), KNs), keysort(KNs, KNs1), findall(Nt, member(_-Nt, KNs1), Ns),
+        nb_getval('$ir_line', AL), ir_say(AL, say(W, error, Ns)), V = 0, RT = base([], [int]) ).
+ir_ovl_args([A0|As0], [T|Ts], [A|As]) :- !, ( catch(ccl_ovl_target(A0, T, A1), _, fail) -> A = A1 ; A = A0 ), ir_ovl_args(As0, Ts, As).
+ir_ovl_args(As, _, As).
+ir_ovl_why(ambiguous, _, _, _, 'candidate function') :- !.
+ir_ovl_why(_, Ps, CV, Args, X) :- length(Ps, N), length(Args, M), ( M < N ; M > N, \+ ccl_ovl_variadic(CV) ), !, ( N =:= 1 -> A = argument ; A = arguments ), ( M =:= 1 -> B = was ; B = were ), ( ccl_ovl_variadic(CV) -> R = 'at least ' ; R = '' ),
+    atomic_list_concat(['candidate function not viable: requires ', R, N, ' ', A, ', but ', M, ' ', B, ' provided'], X).
+ir_ovl_why(_, Ps, _, Args, X) :- nth1(I, Ps, P), nth1(I, Args, A), ccl_type_of(A, TA0), \+ ccl_ovl_rank(A, TA0, P, _), !, ir_type_text(TA0, SA), ir_type_text(P, SP), ir_ordinal(I, O), ( catch(ccl_resolve_type(TA0, ptr(_, X0)), _, fail), catch(ccl_ovl_rank(A, X0, P, R0), _, fail), R0 =< 1, A = addr(_) -> Hint = '; remove &' ; Hint = '' ),
+    atomic_list_concat(['candidate function not viable: no known conversion from \'', SA, '\' to \'', SP, '\' for ', O, ' argument', Hint], X).
+ir_ovl_why(_, _, _, _, 'candidate function not viable').
 %% A BUILTIN CALLED WITH ANOTHER COUNT OF ARGUMENTS (1.6.81; ccl_builtin_count/4), in clang's words, before any clause takes it
 ir_call(id(B), Args, _, _) :- ccl_builtin_count(B, Lo, Hi, F), length(Args, M), ( M < Lo ; M > Hi ), !,
     (   M < Lo -> ( F == at_least -> ir_fail(too_few_args_at_least(Lo, M)) ; ir_fail(too_few_args(Lo, M)) )
@@ -6073,7 +6096,7 @@ ir_trap_chars(arr(_, E)) :- ccl_resolve_type(E, base(_, Ss)), memberchk(char, Ss
 ir_trap_const_obj(arr(_, E)) :- ccl_resolve_type(E, base(Q, _)), memberchk(const, Q).
 ir_trap_const_obj(ptr(Q, P)) :- ( memberchk(const, Q) -> true ; ccl_lang(cpp), ccl_resolve_type(P, base(QP, _)), memberchk(const, QP) ).
 %% the function's own name, `__func__' and `__FUNCTION__', and C's `__PRETTY_FUNCTION__' as clang spells it
-ir_own_name(N, F) :- ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(F0), _, fail) -> F = F0 ; nb_getval('$ir_fn', F) ).
+ir_own_name(N, F) :- ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(F0), _, fail) -> F = F0 ; nb_getval('$ir_fn', F1), ccl_ovl_written(F1, F) ).
 %% the trap's call; under `-g' a verbose trap's place is in its artificial function (clang's CGDebugInfo, CreateTrapFailureMessageFor):
 %% a `DISubprogram' of that name, artificial, made once a name in the unit, and the call's location line 0 of it, inlined at the
 %% call's own place
@@ -7908,6 +7931,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_block(LE), ir_run_defers(1), ir_env_pop.
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ir_fail(ret_novalue(F)).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
+ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', RT), catch(ccl_ovl_target(E0, RT, E), _, fail), E \== E0, !, ir_stmt_(return(L, E)).
 ir_stmt_(return(L, E)) :- ir_musttail_at(L, E, AL, Sp), !, ir_line(L), ir_musttail(L, E, AL, Sp).   % clang's musttail (1.6.196)
 ir_stmt_(return(L, E)) :- nb_getval('$ir_ret', RT), ( RT = ref(_, _) ; RT = rref(_, _) ), !, ir_line(L),   % C++: a reference result is the address
     ir_ref_of(E, P), ir_run_defers(all), ir_end(['ret ptr ', P]).

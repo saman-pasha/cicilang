@@ -39,3 +39,6 @@ addrspace|w|space3.c
 addrspace|w|space4.c
 want|r|want1.c|-isystem want
 want|k|want2.c|-isystem want
+overload|r|overl1.c
+overload|k|overl2.c
+overload|w|overl3.c

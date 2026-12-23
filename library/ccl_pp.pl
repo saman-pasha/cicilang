@@ -1522,7 +1522,7 @@ pp_ap_attrs([tok(p, '(', _)|Ts], L, As) :- pp_ap_list(Ts, Is, R), !,
     (   R = [tok(p, ',', _)|R1] -> true ; ( Is = [_|_], R = [] -> W = 'expected \')\'' ; W = 'expected \',\'' ), pp_ap_say(L, [W], error), fail ),
     (   R1 = [tok(id, apply_to, _), tok(p, '=', _)|R2] -> true ; pp_ap_say(L, ['expected attribute subject set specifier \'apply_to\''], error), fail ),
     pp_ap_rules(R2, L, Rs, R3), ( R3 = [tok(p, ')', _)|R4] -> pp_ap_end(R4, L) ; pp_ap_say(L, ['expected \')\''], error), fail ),
-    pp_ap_dup(Rs, L), findall(a(L, N, Us, Rs1), ( member(i(N, Us), Is), pp_ap_fits(N, Rs, L, Rs1) ), As), As \== [].
+    pp_ap_dup(Rs, L), findall(a(L, N, Us, Rs1), ( member(i(N, Us), Is), pp_ap_fits(N, Rs, L, Rs1) ), As), length(As, AN), length(Is, AN).   % clang keeps an attribute that no rule is left of, and drops the pragma of one that it has not
 %% the attributes in GNU's form or the brackets', each with its tokens
 pp_ap_list([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Is, R) :- memberchk(A, ['__attribute__', '__attribute']), !, ccl_attr_inner(In, Ts, [tok(p, ')', _), tok(p, ')', _)|R]), pp_ap_items(In, Is).
 pp_ap_list([tok(p, '[', _), tok(p, '[', _)|Ts], Is, R) :- append(In0, [tok(p, ']', _), tok(p, ']', _)|R], Ts), !, ( append([tok(id, _, _)|Cn], In, In0), ( Cn = [tok(p, '::', _)] ; Cn = [tok(p, ':', _), tok(p, ':', _)] ) -> true ; In = In0 ), pp_ap_items(In, Is).
@@ -1541,7 +1541,7 @@ pp_ap_subs(variable, [is_thread_local, is_global, is_local, is_parameter, 'unles
 pp_ap_subs(record, ['unless(is_union)']).
 pp_ap_subs(hasType, [functionType]).
 pp_ap_subs(N, []) :- memberchk(N, [enum, enum_constant, type_alias, field, namespace, block, objc_interface, objc_protocol, objc_category, objc_implementation, objc_method, objc_property]).
-pp_ap_dup(Rs, L) :- forall(( append(Bs, [R|_], Rs), memberchk(R, Bs) ), ( pp_ap_name(R, N), pp_ap_say(L, ['duplicate attribute subject matcher \'', N, '\''], error) )).
+pp_ap_dup(Rs, L) :- findall(R, ( append(Bs, [R|_], Rs), memberchk(R, Bs) ), Ds), ( Ds == [] -> true ; forall(member(R, Ds), ( pp_ap_name(R, N), pp_ap_say(L, ['duplicate attribute subject matcher \'', N, '\''], error) )) ).
 pp_ap_name(r(N, none), N) :- !.
 pp_ap_name(r(N, not(S)), W) :- !, atomic_list_concat([N, '(unless(', S, '))'], W).
 pp_ap_name(r(N, S), W) :- atomic_list_concat([N, '(', S, ')'], W).
@@ -1635,7 +1635,7 @@ pp_pack_at_note(As, F, L) :- ( nb_current('$pp_pack_at', A0) -> true ; A0 = none
 %% and under the newest one, where the value is the default again, clang's note `did you intend to use '#pragma pack (pop)' instead
 %% of '#pragma pack()'?' at the directive that set it, or with no place where none did (`#pragma pack(push)' alone)
 %% ... an attribute pragma's push left at the run's end, an error (1.6.196)
-pp_dst_end(F) :- ( nb_current('$pp_dst', dst(Vs)) -> forall(member(at(_, L, _), Vs), pp_warn(F, L, ['unterminated \'#pragma clang attribute push\' at end of file'], error)) ; true ).
+pp_dst_end(F) :- ( nb_current('$pp_dst', dst(Vs)), member(at(_, L, _), Vs) -> pp_warn(F, L, ['unterminated \'#pragma clang attribute push\' at end of file'], error) ; true ).   % the innermost alone
 pp_pack_end :- ( nb_current('$pp_packst', pk(Cur, St)) -> forall(nth1(I, St, p(_, F, L)), pp_pack_end_say(I, Cur, F, L)) ; true ).
 pp_pack_end_say(1, none, F, L) :- !, ( nb_current('$pp_pack_at', at(NF, NL)) -> true ; NF = none, NL = none ),
     pp_warn_note(F, L, ['unterminated \'#pragma pack (push, ...)\' at end of file'], ' [-Wpragma-pack]', note(NF, NL, 'did you intend to use \'#pragma pack (pop)\' instead of \'#pragma pack()\'?')).
