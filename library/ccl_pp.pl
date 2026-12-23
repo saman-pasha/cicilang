@@ -2720,7 +2720,7 @@ pp_cpp_attr_value(scoped(S, abi_tag), 1) :- pp_attr_vendor(S, gnu).   % `[[gnu::
 %% header is answered as before, by what the compiler was proved to take of it
 pp_prog_attr(Key, N) :- atom(N), pp_current_file(F), ccl_prog_file(F), \+ pp_attr_unmet(N), ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
     ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch(pp_arch(A0), _, fail), memberchk(A0, [arm64, aarch64]) -> Arch = aarch64 ; Arch = x86_64 ), member(L, [any, Lang]), member(A, [any, Arch]), ccl_attr_has(N, Key, L, A), !.
-pp_attr_unmet(N) :- memberchk(N, [enable_if, diagnose_if, pass_object_size, pass_dynamic_object_size, target, target_clones, target_version, cpu_dispatch, cpu_specific,
+pp_attr_unmet(N) :- memberchk(N, [enable_if, pass_object_size, pass_dynamic_object_size, target, target_clones, target_version, cpu_dispatch, cpu_specific,
     interrupt, no_caller_saved_registers, force_align_arg_pointer, function_return, zero_call_used_regs, returns_twice, patchable_function_entry, personality,
     aarch64_sve_pcs, arm_sve_vector_bits, intel_ocl_bicc, matrix_type, neon_vector_type, neon_polyvector_type, loader_uninitialized, model, code_model,
     pointer_field_protection, overflow_behavior, blocks, trivial_abi, no_builtin, clang_builtin_alias, builtin_alias, wasm_funcref, common]).

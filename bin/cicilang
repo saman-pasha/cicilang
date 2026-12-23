@@ -260,6 +260,9 @@ while [ $# -gt 0 ]; do
     -fvisibility=default|-fvisibility=hidden|-fvisibility=internal|-fvisibility=protected) opts="$opts visibility(${1#-fvisibility=})," ;;   # a definition's visibility where nothing says one (1.6.196)
     -fno-c++-static-destructors) opts="$opts static_dtors(no)," ;;   # no object of static storage is destroyed but one of always_destroy (1.6.196)
     -fc++-static-destructors) opts="$opts static_dtors(yes)," ;;
+    -fno-math-errno|-ffast-math|-ffp-model=fast) opts="$opts math_errno(no)," ;;   # the math functions set no errno: const calls (1.6.196, ir_no_math_errno/0); the last of these wins
+    -fmath-errno|-ffp-model=strict|-ffp-model=aggressive) opts="$opts math_errno(yes)," ;;   # (clang 23's answers of the models)
+    -fno-fast-math|-ffp-model=precise) opts="$opts math_errno(def)," ;;
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')

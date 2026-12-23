@@ -170,7 +170,7 @@ dr_setup(Options, Flags) :-
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
-    ( memberchk(aligned_alloc, Options) -> nb_setval('$ccl_aligned_alloc', yes) ; nb_setval('$ccl_aligned_alloc', no) ), ( findall(SD, member(static_dtors(SD), Options), SDs), last(SDs, no) -> nb_setval('$ccl_no_static_dtors', yes) ; nb_setval('$ccl_no_static_dtors', no) ), ( findall(FV, member(visibility(FV), Options), FVs), last(FVs, FV1) -> nb_setval('$ccl_fvis', FV1) ; nb_setval('$ccl_fvis', none) ),   % -fvisibility=K, the last (1.6.196, ir_vis_word/5)
+    ( memberchk(aligned_alloc, Options) -> nb_setval('$ccl_aligned_alloc', yes) ; nb_setval('$ccl_aligned_alloc', no) ), ( findall(SD, member(static_dtors(SD), Options), SDs), last(SDs, no) -> nb_setval('$ccl_no_static_dtors', yes) ; nb_setval('$ccl_no_static_dtors', no) ), ( findall(FV, member(visibility(FV), Options), FVs), last(FVs, FV1) -> nb_setval('$ccl_fvis', FV1) ; nb_setval('$ccl_fvis', none) ), ( findall(ME, member(math_errno(ME), Options), MEs), last(MEs, ME1) -> nb_setval('$ccl_math_errno', ME1) ; nb_setval('$ccl_math_errno', def) ),   % -fvisibility=K, the last (1.6.196, ir_vis_word/5)
     % -faligned-allocation (1.6.164, cpp_aligned_check/1)
     ( findall(EL, member(error_limit(EL), Options), ELs), last(ELs, EL1), integer(EL1) -> nb_setval('$dr_error_limit', EL1) ; nb_setval('$dr_error_limit', 19) ),   % -ferror-limit=N, the last; clang's driver gives 19 (1.6.169, dr_error_count/0)
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
@@ -1271,7 +1271,8 @@ dr_ir_sig(F, AST, Sig) :-
     ( nb_current('$ccl_debug', Dbg0) -> true ; Dbg0 = none ), ( nb_current('$ccl_debug_kind', DK) -> true ; DK = none ), Dbg = Dbg0-DK,   % -g's IR is another IR (0.128), and the line tables alone a third (0.130)
     ( nb_current('$ccl_debug_macros', events(_)) -> DM = macros ; DM = none ),   % -fdebug-macro's IR is another again (0.134)
     ( nb_current('$ccl_fvis', FVis) -> true ; FVis = none ),   % ... and -fvisibility's (1.6.196)
-    ( ir_codegen_off -> CG = syntax_only ; CG = codegen-FVis ),   % ... and -fsyntax-only's (1.6.59): its lowering asks not what code generation asks, so a later -c is served none of it
+    ( nb_current('$ccl_math_errno', MathE) -> true ; MathE = def ),   % ... and -fno-math-errno's (1.6.196)
+    ( ir_codegen_off -> CG = syntax_only-MathE ; CG = codegen-FVis-MathE ),   % ... and -fsyntax-only's (1.6.59): its lowering asks not what code generation asks, so a later -c is served none of it
     ir_llvm_major(LM), term_to_atom(sig(LV, Arch, Keys, Dbg, DM, LM, CG), A), atom_codes(A, Cs), dr_fold(Cs, 7, 131, S1), dr_fold(Cs, 13, 137, S2), Sig = S1-S2.   % an IR is its LLVM's input, its forms the embedded LLVM's (1.6.21)
 %% two folds under 2^31 (cocolog's arithmetic is not exact past 2^52), a pair for 62 bits
 dr_fold([], S, _, S).
@@ -1316,7 +1317,8 @@ dr_cxx_ir_file(F, AST, P) :-
     ( nb_current('$ccl_debug_macros', events(_)) -> DM = macros ; DM = none ),
     dr_unit_deps(AST, Ds0), sort(Ds0, Ds), dr_cxx_key_deps(Ds, Keys0), sort(Keys0, Keys),
     ccl_file_id(F, Id), ccl_kb_dirs_key(dirs, SDs),   % the file itself, and the search directories, by which `__has_include' answers (1.6.192)
-    ir_llvm_major(LM), term_to_atom(cxxir(LV, RV, Arch, Std, CK, TK, GK, FK, Dbg0-DK, DM, LM, Id, SDs, T1-T2, Keys), A), atom_codes(A, Ks),
+    findall(FlV, ( member(FlK, ['$ccl_fvis', '$ccl_no_static_dtors', '$ccl_math_errno']), ( nb_current(FlK, FlV) -> true ; FlV = none ) ), Fls),   % ... and the flags that change the lowering alone, -fvisibility=, -fno-c++-static-destructors, -fno-math-errno (1.6.196)
+    ir_llvm_major(LM), term_to_atom(cxxir(LV, RV, Arch, Std, CK, TK, GK, FK, Dbg0-DK, DM, LM, Id, SDs, T1-T2, Keys, Fls), A), atom_codes(A, Ks),
     ccl_fold(Ks, 7, 131, S1), ccl_fold(Ks, 13, 137, S2),
     ccl_sum_dir(SD), atomic_list_concat(Parts, '/', F), last(Parts, Base), atomic_list_concat([SD, '/ir/', Base, '-', S1, '-', S2, '.ll'], P).
 %% A KEY THAT A COLD READ AND A WARM ONE GIVE ALIKE (0.221): a library header read cold is its preprocessed unit, whose items
@@ -2943,6 +2945,8 @@ dr_dep_attr_macro(Mc, n(DF, BL, Mc)) :- atom(Mc), \+ catch(dr_macro_body(Mc, _, 
     catch(pp_header_macro(Mc, _, Cs0), _, fail), ( Cs0 = codes(Cs) -> true ; Cs = Cs0 ), is_list(Cs), atom_codes(A, Cs), sub_atom(A, B, _, _, deprecated), !,
     sub_atom(A, 0, B, _, Pre), atom_codes(Pre, PCs), findall(x, member(10, PCs), Xs), length(Xs, K), BL is DL0 + K.
 dr_dep_attr_note(F, NF, DL, Note) :- ( NF == F -> dr_tok_file(F, Ts) ; dr_file_tokens(NF, Ts) ), member(tok(id, W, DL), Ts), dr_dep_attr_macro(W, Note), !.
+%% ... a macro of the file that writes diagnose_if (1.6.196)
+dr_diagif_macro(F, NL, Note) :- dr_tok_file(F, Ts), member(tok(id, W, NL), Ts), catch(dr_macro_body(W, _, Body), _, fail), member(tok(id, D, BL), Body), memberchk(D, [diagnose_if, '__diagnose_if__']), !, dr_macro_note(W, BL, [Note]).
 dr_dep_named(top, Ts, N, DL) :- !, dr_top_id(Ts, 0, N, DL).
 dr_dep_named(tag, Ts, N, DL) :- !, member(tok(id, N, LN), Ts), LN =< DL + 3, !.
 dr_dep_named(_, Ts, N, DL) :- member(tok(id, N, LN), Ts), abs(LN - DL) =< 3, !.
@@ -3539,7 +3543,7 @@ dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0,
     ( ( F == Last ; nb_current('$dr_note_file', NF0), NF0 == F ), \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), nb_setval('$dr_note_file', none), dr_warn_level(Fl, K, Fl1),   % a note's file is the last place said, as clang's (1.6.159): a word after a note in its header says no chain again   % a warning or, by -Werror, an error (1.6.120)
     dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
-dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = n(NL, W) -> dr_note_line(F, NL, [W]) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
+dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
 dr_warn_note(lib_redecl(N, W), F, L) :- !, dr_note_line(F, L, ['\'', N, '\' is a builtin with type ', W]).   % 1.6.159 (ir_lib_redecl/4)
 dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).   % 1.6.126 (ir_seen_fn_note/4)

@@ -111,3 +111,20 @@ hdrattr|w|hdrattr/hdrattr2.cpp
 hdrattr|w|hdrattr/hdrattr3.c
 hdrattr|l|hdrattr/hdrattr3.c|-w
 hdrattr|w|hdrattr/hdrattr4.cpp
+diagif|w|diagif1.c
+diagif|w|diagif2.cpp
+diagif|l|diagif3.c
+diagif|k|diagif1.c
+diagif|w|diagif4.c
+noerrno|w|noerrno1.c|-fno-math-errno
+noerrno|w|noerrno1.c|-ffast-math
+noerrno|w|noerrno1.c|-ffp-model=fast
+noerrno|w|noerrno1.c|-fno-math-errno -fmath-errno
+noerrno|w|noerrno1.c|-ffast-math -fno-fast-math
+noerrno|w|noerrno1.c|--target=arm64-apple-macos15
+noerrno|w|noerrno1.c|--target=arm64-apple-macos15 -fmath-errno
+noerrno|w|noerrno1.c|--target=x86_64-linux-musl
+noerrno|w|noerrno1.c|--target=aarch64-linux-android
+noerrno|w|noerrno1.c|
+noerrno|r|noerrno2.c|-lm
+noerrno|r|noerrno2.c|-fno-math-errno -lm

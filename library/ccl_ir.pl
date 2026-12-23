@@ -3485,7 +3485,7 @@ ir_expr_(call(id('__builtin_complex'), [A, B]), V, T, LL) :- !, ccl_type_of(A, T
 ir_expr_(call(F, Args), V, RT, LL) :- !, ir_fmt_count(F, Fc),
     ir_moved_args(F, Args, Args1),
     (   F = id(free), Args1 = [E], ir_drain_free(E, S) -> ir_expr(S, V, RT, LL)
-    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
+    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_diagif_call(F, Args1), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
         (   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = fn(_, _, _) -> V = V0, RT = RT2, ir_type(ptr([], RT2), LL)   % a reference TO A FUNCTION is the function's address, nothing to load ([conv.func]): `std::forward<_Func>(__f)' of a function name, which C++23's `and_then' calls -- the load took the first eight bytes of the code
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = arr(_, _) -> V = V0, RT = RT2, LL = ptr   % a reference TO AN ARRAY is the array's address, which decays: nothing to load (0.117) -- libc++'s charconv `__pow()' returns `const uint32_t (&)[10]', and `__pow() + 1' added to a loaded [10 x i32]
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ) -> ccl_resolve_type(RT1, RT), ir_type(RT, LL), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', V0])   % C++: a reference result is what it refers to
@@ -5889,7 +5889,7 @@ ir_math_call_fits(N, FT) :- \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, D
     ( catch(ccl_lib_builtin_fn(N, BT), _, fail) -> true ; memberchk(N, [abs, labs, llabs]), atom_concat('__builtin_', N, B), ccl_abs_builtin(B, AT), BT = fn(AT, [param(AT, anon)], false) ), \+ ir_lib_name_own(N), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), ir_lib_fits(FT, BT).
 ir_math_intrinsic(F, fn(RT, _, _), I) :- ir_lib_intrinsic(F, RT, I), !.
 ir_math_intrinsic(F, fn(RT, _, _), int_abs(F, I)) :- memberchk(F, [abs, labs, llabs]), !, ir_type(RT, IL), atom_concat('llvm.abs.', IL, I).   % the integer absolute values (1.6.196; clang's CodeGen, BI__builtin_abs): the program's own external `int abs(int)' in C is the builtin at its calls, as `fabs' is since 1.6.162
-ir_math_intrinsic(F, fn(RT, Ps, _), I) :- catch(pp_os(darwin), _, fail), cpp_math_stem(F, Stem, _),
+ir_math_intrinsic(F, fn(RT, Ps, _), I) :- ir_no_math_errno, cpp_math_stem(F, Stem, _),
     (   Stem == fmod -> I = frem
     ;   memberchk(Stem, [acos, asin, atan, atan2, cos, cosh, exp, exp2, log, log10, log2, pow, sin, sinh, sqrt, tan, tanh]) -> ir_type(RT, L), ir_lib_intrinsic_type(L, X), atomic_list_concat(['llvm.', Stem, '.', X], I)
     ;   memberchk(Stem, [lrint, llrint, lround, llround]), Ps = [param(PT, _)|_] -> ir_type(RT, LR), ir_type(PT, LP), ir_lib_intrinsic_type(LP, X), atomic_list_concat(['llvm.', Stem, '.', LR, '.', X], I)
@@ -6765,7 +6765,9 @@ ir_lib_fattr_when(any).
 ir_lib_fattr_when(noerrno) :- ir_no_math_errno.
 ir_lib_fattr_when(pre23) :- ( ccl_lang(cpp) -> ccl_std(S), S < 20 ; ccl_c_std(S), S < 23 ).   % `finite' and kin, no builtins from C23 and C++20
 %% a target whose math functions set no errno: clang's default for a Darwin target (ToolChain::IsMathErrnoDefault)
-ir_no_math_errno :- catch(pp_os(darwin), _, fail).
+%% -- and for musl, Android, FreeBSD, Fuchsia and Haiku --, and -fno-math-errno, -ffast-math, -ffp-model=fast and -Ofast, the last of
+%% them and of -fmath-errno (1.6.196, '$ccl_math_errno': no, yes, or def, the target's)
+ir_no_math_errno :- ( nb_current('$ccl_math_errno', M) -> true ; M = def ), M \== yes, ( M == no -> true ; catch(pp_os(darwin), _, fail) -> true ; nb_current('$ccl_target', target(_, _, T)), atom(T), member(W, [musl, android, freebsd, fuchsia, haiku]), sub_atom(T, _, _, _, W) ), !.
 %% ... C'S `warn_unused_result' AND `[[nodiscard]]' FIRST (1.6.124; clang's DiagnoseNoDiscard, before the const and pure words):
 %% `ignoring return value of function declared with 'warn_unused_result' attribute [-Wunused-result]', `... 'nodiscard'
 %% attribute', and with the attribute's words `... 'nodiscard' attribute: keep it'; a function of no value says none
@@ -8406,6 +8408,30 @@ ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_o
 ir_deprecated_use(_, _, _).
 ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), \+ ( catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _) ), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name of a function: a pointer's name is a value, whose use says its word once (1.6.181)
 ir_deprecated_call(_).
+%% CLANG'S diagnose_if AT A CALL (1.6.196; clang's Attributes in Clang, Sema::diagnoseArgDependentDiagnoseIfAttrs): the condition over the
+%% call's arguments, each converted to its parameter, where they are constants: the first error that holds, else each warning, in
+%% the attribute's own words, with the note `from 'diagnose_if' attribute on 'f':'. A condition that is no constant says nothing.
+%% It was dropped with no word
+ir_diagif_call(id(N), As) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), T = fn(R, _, _), ir_type_quals(R, Q), is_list(Q), memberchk(gattr(diagif(_, _, _, _, _, _)), Q), !,
+    findall(D, ( member(gattr(D), Q), D = diagif(E, _, _, _, _, Ps), ir_diagif_holds(E, Ps, As) ), Ds), ( member(D1, Ds), arg(3, D1, error) -> Sel = [D1] ; Sel = Ds ), nb_getval('$ir_line', L),
+    forall(member(diagif(_, M, K, AL, Nm, _), Sel), ( K == error -> Fl = error, ir_diagif_say(L, M, Fl, AL, Nm) ; ir_diagif_say(L, M, ' [-Wuser-defined-warnings]', AL, Nm) )).
+ir_diagif_call(_, _).
+ir_diagif_say(L, M, Fl, AL, Nm) :- atomic_list_concat(['from \'diagnose_if\' attribute on \'', Nm, '\':'], NT), ir_say(L, say(M, Fl, [n(AL, NT)])).
+ir_diagif_holds(E, Ps, As0) :- length(Ps, NP), length(As0, NA), ( NA > NP, append(_, As, As0), length(As, NP) -> true ; As = As0 ), ir_diagif_map(Ps, As, Map), ir_diagif_put(E, Map, E1), ir_diagif_true(E1), !.
+ir_diagif_true(E) :- catch(ccl_const_eval(E, V), _, fail), !, number(V), V =\= 0.
+ir_diagif_true(bin('&&', A, B)) :- !, ir_diagif_true(A), ir_diagif_true(B).
+ir_diagif_true(bin('||', A, B)) :- !, ( ir_diagif_true(A) -> true ; ir_diagif_true(B) ).
+ir_diagif_true(bin(Op, A, B)) :- memberchk(Op-G, ['<'-(<), '>'-(>), '<='-(=<), '>='-(>=), '=='-(=:=), '!='-(=\=)]), ir_diagif_num(A, X), ir_diagif_num(B, Y), C =.. [G, X, Y], call(C).   % a floating argument
+ir_diagif_num(E, X) :- catch(ccl_const_eval(E, X), _, fail), number(X), !.
+ir_diagif_num(cast(_, E), X) :- !, ir_diagif_num(E, X).
+ir_diagif_num(E, X) :- catch(ccl_float_operand(E, X), _, fail), number(X).
+ir_diagif_map([P-T|Ps], [A|As], [P-cast(T, A)|Map]) :- !, ir_diagif_map(Ps, As, Map).
+ir_diagif_map(_, _, []).
+ir_diagif_put(E, Map, A) :- E = id(N), !, ( atom(N), memberchk(N-A0, Map) -> A = A0 ; A = E ).
+ir_diagif_put(E, Map, E1) :- compound(E), !, E =.. [F|Xs], ir_diagif_puts(Xs, Map, Ys), E1 =.. [F|Ys].
+ir_diagif_put(E, _, E).
+ir_diagif_puts([], _, []).
+ir_diagif_puts([X|Xs], Map, [Y|Ys]) :- ir_diagif_put(X, Map, Y), ir_diagif_puts(Xs, Map, Ys).
 %% IN C++ A FUNCTION OF C LINKAGE (1.6.170): `sprintf(b, "x")' in C++ over Apple's <stdio.h>, whose sprintf and vsprintf have
 %% `__deprecated_msg(...)', a macro of GNU's deprecated, is clang++'s `'sprintf' is deprecated: This function is provided for
 %% compatibility reasons only. ...' with its two notes; the reader notes GNU's deprecated on a function's declarator in C++ too

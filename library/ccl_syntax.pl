@@ -4006,6 +4006,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- ccl_packed_word(W), \+ R = [tok(p, '(', _)
 ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok(p, ')', _)|R]) :- !, nb_setval('$ccl_packn', N), ccl_layout_scan(R).   % #pragma pack's mark (1.6.82, ccl_pack_pass/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_struct__'-attr, gcc_struct-gcc, '__gcc_struct__'-gcc]), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_ms', K), ccl_layout_scan(R).   % (1.6.196, ccl_ms_record/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- memberchk(W, [address_space, '__address_space__']), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), catch(ccl_const_eval(E, N), _, fail), integer(N), !, ccl_as_note(N, L), ccl_layout_scan(R1).   % clang's address_space (1.6.196, ccl_as_take/2)
+ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- memberchk(W, [diagnose_if, '__diagnose_if__']), ccl_prog_text, phrase(ccl_diagif_args(E, M, K), R0, R1), !, ccl_gattr_note(diagif(E, M, K, L)), ccl_layout_scan(R1).   % clang's diagnose_if (1.6.196, ir_diagif_call/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), E \= str(_), E \= float(_), !, b_setval('$ccl_vec', vec(K, E, L)), ccl_layout_scan(R1).   % a string or a floating number is no count: clang's word, said of the tokens (1.6.169)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, ccl_undecl_attr(E), nb_setval('$ccl_galign', E), ( R = [tok(_, _, GL)|_] -> ccl_comma_at(GL, E, R) ; true ), ccl_layout_scan(R1).   % its commas (1.6.184)
@@ -5175,8 +5176,18 @@ ccl_init_take(T0, T) :- ( nb_current('$ccl_inits', i(Own)) -> true ; Own = [] ),
 %% an overload's callee is the desugaring's name, `S.g.0', `g.int', and the words name the function as declared
 ccl_init_take_own(T0, T) :- ( nb_current('$ccl_inits', i(Own)) -> true ; Own = [] ), b_setval('$ccl_inits', i([])),
     ( Own \== [], T0 = fn(R0, Ps, V) -> ccl_add_inits(Own, R0, R), T = fn(R, Ps, V) ; T = T0 ).
+%% ... AND clang's diagnose_if WITH THE FUNCTION'S NAME AND ITS PARAMETERS (1.6.196; clang's Attributes in Clang): its condition is asked of
+%% each call's arguments (ir_diagif_call/2)
+ccl_unavailable_named(N, fn(R0, Ps, V), T) :- atom(N), nonvar(R0), ccl_gattr_of(R0, diagif(_, _, _, _)), !, findall(PN-PT, ( member(P, Ps), ( P = param(PT, PN) -> true ; P = param(PT, PN, _) ) ), Pns), ccl_diagif_named(R0, N, Pns, R), ccl_unavailable_named(N, fn(R, Ps, V), T).
 ccl_unavailable_named(N, fn(base(Q, B), Ps, V), fn(base([unavailable(L, M, N)|Q0], B), Ps, V)) :- ccl_lang(cpp), atom(N), select(unavailable(L, M), Q, Q0), !.
 ccl_unavailable_named(_, T, T).
+ccl_diagif_named(base(Q0, B), N, Ps, base(Q, B)) :- !, ccl_diagif_quals(Q0, N, Ps, Q).
+ccl_diagif_named(ptr(Q0, T), N, Ps, ptr(Q, T)) :- !, ccl_diagif_quals(Q0, N, Ps, Q).
+ccl_diagif_named(T, _, _, T).
+ccl_diagif_quals([], _, _, []).
+ccl_diagif_quals([X|Xs], N, Ps, [Y|Ys]) :- ( X = gattr(diagif(E, M, K, L)) -> Y = gattr(diagif(E, M, K, L, N, Ps)) ; Y = X ), ccl_diagif_quals(Xs, N, Ps, Ys).
+%% ... its arguments: the condition, the words, `warning' or `error', and a warning group's name
+ccl_diagif_args(E, M, K) --> ccl_cond_expr(E), [tok(p, ',', _), tok(str, MCs, _), tok(p, ',', _), tok(str, KCs, _)], ( [tok(p, ',', _), tok(str, _, _)] ; [] ), [tok(p, ')', _)], !, { atom_codes(M, MCs), atom_codes(K, KCs), memberchk(K, [warning, error]) }.
 ccl_add_inits([], R, R).
 ccl_add_inits([init(K, P, _)|Is], R0, R) :- ccl_add_init(K, P, R0, R1), ccl_add_inits(Is, R1, R).
 ccl_add_inits([noreturn(_)|Is], R0, R) :- ccl_add_noreturn(R0, R1), ccl_add_inits(Is, R1, R).   % a function that does not return (1.6.15)
