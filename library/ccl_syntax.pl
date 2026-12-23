@@ -1877,7 +1877,7 @@ ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \''
 %% (ccl_read_file_/3), so a file that the store serves was walked; in C, where a file scope is one namespace of the reader's
 ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_reading', []), !,
     forall(member(T, [fn, obj, ot, ft, st, tag, td, en]), ( ccl_redef_table(T, P), ccl_nm_open(P) )),
-    catch(ccl_redef_items(Is, File), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
+    nb_setval('$ccl_plh_defs', []), catch(ccl_redef_items(Is, File), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
 %% the names seen, a named table a kind (1.6.196; ccl_nm_open/1): fn and obj the names defined, ot an object's latest type, ft a
 %% function's first, st the names declared static, tag `d(Kind, Body)', td a typedef's first type, en the enumerators. They were
@@ -1889,10 +1889,39 @@ ccl_redef_items([], _).
 ccl_redef_items([I|Is], F) :- ccl_redef_item(I, F), ccl_redef_items(Is, F).
 %% a header of the program's own: its items, which are those that the file's run took at this #include (1.6.196); a macro file's C
 %% header, which the reader includes, is not walked
+%% ... TWO MACRO FILES' C HEADERS THAT DEFINE ONE NAME ARE A REDEFINITION (1.6.196; C17 6.9/3): each `NAME.pl.h' is read alone, and of `static int
+%% helper(int)' in two of the program's the first one's was every call's, with no word -- clang over the two headers says `redefinition of
+%% 'helper''. The items that a guard of one name holds in both, `#ifndef H' around each, are one definition, as the preprocessor makes them;
+%% ccllib's own headers are the ccllib gate's to hold (test/cclhdrs.awk)
+ccl_redef_item(include(_, _, file(P, _, unit(Js))), _) :- atom(P), sub_atom(P, _, _, 0, '.pl.h'), ccl_prog_file(P), !,
+    ( nb_current('$ccl_plh_defs', Ds0) -> true ; Ds0 = [] ), ccl_plh_new(Js, P, Ds0, Js1, Ds), nb_setval('$ccl_plh_defs', Ds), ccl_redef_items(Js1, P).
 ccl_redef_item(include(_, _, file(P, _, U)), _) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P) ; true ).
 ccl_redef_item('$splice'(Js), F) :- !, ccl_redef_items(Js, F).
 ccl_redef_item(I, F) :- ccl_redef_line(I, L), !, ccl_redef_check(I, F, L).
 ccl_redef_item(_, _).
+%% the items of such a header but those whose name another's holds under a guard of the same macro, or a macro file's header read twice
+ccl_plh_new([], _, Ds, [], Ds).
+ccl_plh_new([I|Is], P, Ds0, Js, Ds) :- ( ccl_redef_line(I, L), findall(N, ccl_plh_name(I, N), Ns), Ns = [N0|_]
+    ->  ( member(d(N0, P0, L0), Ds0), ( P0 == P -> true ; ccl_guards_at(P0, L0, G0), ccl_guards_at(P, L, G1), member(G, G0), memberchk(G, G1) ) -> Js = Js1, Ds1 = Ds0
+        ; findall(d(N, P, L), member(N, Ns), Ds2), append(Ds0, Ds2, Ds1), Js = [I|Js1] )
+    ;   Js = [I|Js1], Ds1 = Ds0 ), ccl_plh_new(Is, P, Ds1, Js1, Ds).
+%% ... in C++, whose functions of one name are overloads where their parameters differ: the first item of a header that another's defines too
+ccl_plh_clash([include(_, _, file(P, _, unit(Js)))|Is], Seen, W) :- atom(P), sub_atom(P, _, _, 0, '.pl.h'), ccl_prog_file(P), \+ memberchk(h(P, _), Seen), !,
+    ( member(h(P0, Js0), Seen), member(I, Js), ccl_redef_line(I, L), ccl_plh_name(I, N), member(I0, Js0), ccl_plh_name(I0, N), ( I = function(_, _, _, _, Ps, _, _), I0 = function(_, _, _, _, Ps0, _, _) -> maplist(ccl_plh_same_param, Ps, Ps0) ; true ),
+      ccl_redef_line(I0, L0), \+ ( ccl_guards_at(P0, L0, G0), ccl_guards_at(P, L, G1), member(G, G0), memberchk(G, G1) ) -> W = c(N, P, L, P0, L0) ; append(Seen, [h(P, Js)], Seen1), ccl_plh_clash(Is, Seen1, W) ).
+ccl_plh_clash([_|Is], Seen, W) :- ccl_plh_clash(Is, Seen, W).
+ccl_plh_same_param(A, B) :- arg(1, A, T), arg(1, B, U), T =@= U.
+ccl_plh_name(function(_, _, _, N, _, _, B), N) :- atom(N), B \== none.
+ccl_plh_name(declaration(_, Sto, _, Vs), N) :- Sto \== extern, member(var(N, T, _), Vs), atom(N), T \= fn(_, _, _).
+ccl_plh_name(typedef(_, Vs), N) :- member(var(N, _, _), Vs), atom(N).
+ccl_plh_name(declare(_, base(_, [S])), N) :- compound(S), S =.. [K, N, B], memberchk(K, [struct, union, enum]), atom(N), N \== anon, B \== none.
+%% the macros whose absence holds the line L of a file, `#ifndef G' and `#if !defined(G)'
+ccl_guards_at(P, L, Gs) :- L1 is L /\ 67108863, catch(( read_file_to_codes(P, Cs), atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A) ), _, fail), ccl_guards_walk(Ls, 1, L1, [], Gs0), findall(G, ( member(G, Gs0), G \== '-' ), Gs).
+ccl_guards_walk([], _, _, Gs, Gs) :- !.
+ccl_guards_walk(_, I, L, Gs, Gs) :- I >= L, !.
+ccl_guards_walk([A|As], I, L, Gs0, Gs) :- split_string(A, " \t", " \t\r", Ws0), findall(W, ( member(W0, Ws0), W0 \== "", atom_string(W, W0) ), Ws), ( Ws = ['#', D|R] -> true ; Ws = [D0|R], atom_concat('#', D, D0) -> true ; D = none, R = [] ),
+    ( D == ifndef, R = [G|_] -> Gs1 = [G|Gs0] ; D == if, R = [C|_], ( atom_concat('!defined(', C1, C), atom_concat(G, ')', C1) ) -> Gs1 = [G|Gs0] ; memberchk(D, [if, ifdef]) -> Gs1 = ['-'|Gs0]
+    ; memberchk(D, [else, elif]), Gs0 = [_|Gs2] -> Gs1 = ['-'|Gs2] ; D == endif, Gs0 = [_|Gs2] -> Gs1 = Gs2 ; Gs1 = Gs0 ), I1 is I + 1, ccl_guards_walk(As, I1, L, Gs1, Gs).
 ccl_redef_line(function(L, _, _, _, _, _, _), L).
 ccl_redef_line(declaration(L, _, _, _), L).
 ccl_redef_line(typedef(L, _), L).

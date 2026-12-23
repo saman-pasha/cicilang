@@ -4006,6 +4006,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   stack, no note, and the pushes oldest first. Gated by the driver gate's check of five files, `pknote_*.c`. (1.6.159)
 
 ## The C reader and the language's own forms
+- TWO MACRO FILES' C HEADERS THAT DEFINE ONE NAME ARE A REDEFINITION (1.6.196; C17 6.9/3, [basic.def.odr]/1;
+  `ccl_redef_item/2` over `ccl_plh_new/5` in C, `ccl_plh_clash/3` in C++): each `NAME.pl.h` is read alone, and of
+  `static int helper(int)` in two of the program's the first one's was every call's, with no word; it is clang's
+  `redefinition of 'helper'` at the second header's line, with the note of the first. The items that a guard of one
+  macro holds in both headers are one definition (`ccl_guards_at/3`), as the preprocessor makes them, and ccllib's own
+  headers are its gate's. `test/c/group196/E/macredef1.c`, `macredef1.cpp`, `macredef2.c`, `macredef2.cpp`. (1.6.196)
 
 ### The reader's door and the item loop
 
@@ -26130,14 +26136,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   class derives from the namespace's class, and a call's result where a class of file scope has the bare name too,
   find no namespace's function of a macro's name.
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
-  is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
-  C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY is asked for its `static` functions
-  alone (1.6.156): a function of the program's of the name and the parameters of a library header's inline function that
-  is not `static` is not asked, and in C++ neither is a header whose summary the read did not write.
-  A MACRO FILE'S C HEADER is not walked: two of the program's own macro files' C headers that define one helper with no
-  shared guard build with the first one's -- ccllib's own are held by its gate. AN INSTANCE'S `linkonce` FUNCTION is not walked: two units that make one
-  instance's function from two macro files of one type macro's name -- each unit over its own file since 1.6.130 -- link
-  with one of the two bodies and no word.
+  is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and
+  in C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY is asked for its `static`
+  functions alone (1.6.156): a function of the program's of the name and the parameters of a library header's inline
+  function that is not `static` is not asked, and in C++ neither is a header whose summary the read did not write. AN
+  INSTANCE'S `linkonce` FUNCTION is not walked: two units that make one instance's function from two macro files of
+  one type macro's name -- each unit over its own file since 1.6.130 -- link with one of the two bodies and no word.
 - C++: WHAT 1.6.44 FOUND BESIDE GCC'S `error` (the C reader's topic of the attribute, the overloads' topic; narrowed at
   1.6.49, whose rule refuses a prvalue for a free function's non-const lvalue reference, at 1.6.51, whose rule refuses a
   member's, a `const volatile` reference's rvalue and an lvalue of another type or of more qualifiers, at 1.6.52, whose

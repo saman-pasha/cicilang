@@ -159,3 +159,7 @@ cond-conv|w|condconv1.cpp|
 using-ext|w|usingext1.cpp|
 using-ext|w|usingext1.cpp|-std=c++20
 field-uninit|w|fielduninit1.cpp|
+macro-redef|f|macredef1.c|
+macro-redef|f|macredef1.cpp|
+macro-redef|e|macredef2.c|
+macro-redef|e|macredef2.cpp|
