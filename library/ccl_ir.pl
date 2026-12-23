@@ -2332,7 +2332,7 @@ ir_rvalue_text(T, Text) :- ( ir_unqual(T, U) -> true ; U = T ), ir_type_text(U, 
 %% are the desugaring's
 ir_int_ptr_check(_, E, ET, T) :- ccl_lang(cpp), !, ir_const_conv_warn(E, ET, T).   % C++ refused its pointers' faults before; its constants' conversions are clang++'s warnings (1.6.106)
 ir_int_ptr_check(Site, E, ET, T) :-
-    (   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
+    (   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R00), _, fail), ( R00 = arr(_, _) ; R00 = fn(_, _, _) ) -> ir_type_aka(ET0, A), H = none ; ir_type_aka(ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail(c_int_conversion(Dir, Site, A, B, H))   % an array by its own type, a hint, C's flag (1.6.77)
     ;   ir_ptr_clash(E, ET, T, K) -> ( catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A) ; ir_type_aka(ET, A) ), ir_type_aka(T, B), ir_fail(ptr_conversion(K, Site, A, B))   % an array by its own type, `'char[4]''
     ;   ir_ptr_warn(Site, E, ET, T), ir_site_conv_warn(Site, E, ET, T) ).
 %% ... AND THE POINTERS THAT CLANG TAKES WITH A WARNING (1.6.105): a pointee of an integer type of the other sign, `converts between
@@ -7515,6 +7515,7 @@ ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postin
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
 ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
+ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
@@ -9270,6 +9271,7 @@ ir_args_noted(Callee, Ps, G) :- ( nb_current('$ir_call_note', O) -> true ; O = n
 ir_arg_note(Ps, PN) :-
     (   nb_current('$ir_call_note', c(Callee, NP)), atom(Callee), atom_concat('@', C, Callee), nb_current('$ir_fdecls', Ds), memberchk(C-DL, Ds)
     ->  length(Ps, Rem), I is NP - Rem - 1, nb_setval('$ir_arg_note', a(C, DL, I, PN))
+    ;   ccl_lang(c), nb_current('$ir_call_note', c(Callee, NP)), atom(Callee), atom_concat('@', C, Callee) -> length(Ps, Rem), I is NP - Rem - 1, nb_setval('$ir_arg_note', lib(C, I))   % ... a library header's, for an error's note alone (1.6.196, dr_en/3)
     ;   nb_setval('$ir_arg_note', none) ).
 ir_late_warns(L) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
     (   \+ nb_getval('$ir_fn', file), nb_current('$ir_fn_wmark', M), integer(M), length(Ws, N), K is N - M, K >= 0, length(New, K), append(New, Old, Ws)

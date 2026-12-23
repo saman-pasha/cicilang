@@ -708,7 +708,7 @@ dr_read_stopped(F, E) :- nb_setval('$ccl_goon', no), dr_angle_beside(F), dr_pp_w
     ( dr_read_missing(F) -> true ; dr_read_folds(F, E, before), dr_report(F, E), dr_read_folds(F, E, after), dr_stop_then_missing(E) ).
 dr_missing_first(F, unit(Is), L) :- atom(F), member(I, Is), dr_missing_in(I, L, missing(_)), !.
 %% the errors that the read went on from (1.6.196), said where no lowering says them: before a stop of another kind, up to its line
-dr_soft_say(F, Up) :- ( nb_current('$ccl_soft', Es0), Es0 = [_|_] -> nb_setval('$ccl_soft', []), reverse(Es0, Es), nb_setval('$dr_ut_said', none), forall(( member(E, Es), ( integer(Up) -> E = error(R, W), ( R = said([err(_, L, _, _)|_]) ; R = refusal(_, here(_, L)) ; R = refusal2(_, _, here(_, L)) ; W = here(_, L) ), integer(L), L < Up ; true ) ), dr_report(F, E)) ; true ).
+dr_soft_say(F, Up) :- ( nb_current('$ccl_soft', Es0), Es0 = [_|_] -> nb_setval('$ccl_soft', []), reverse(Es0, Es), nb_setval('$dr_ut_said', none), forall(( member(E, Es), ( integer(Up) -> E = error(R, W), ( R = said(Ws), memberchk(err(_, L, _, _), Ws) ; R = refusal(_, here(_, L)) ; R = refusal2(_, _, here(_, L)) ; W = here(_, L) ), integer(L), L < Up ; true ) ), dr_report(F, E)) ; true ).
 dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)), !,
     (   I = include(_, system(_), _), catch(pp_beside(F, N), _, fail) -> dr_error(F, L, ['''', N, ''' file not found with <angled> include; use "quotes" instead'])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
     ;   dr_fatal(F, L, ['''', N, ''' file not found']), dr_fw_missing_note(F, L, N) ).
@@ -3553,6 +3553,7 @@ dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(Nm, DL)) ; W = index_before
 dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, PN1), _, fail) -> write(PF), write(':'), write(PL), write(': note: passing argument to parameter '),
       ( PN1 \== none -> write('\''), write(PN1), write('\' ') ; true ), write(here), nl ; true ).
+dr_warn_note(noted(_, param_in(P, C, DL, I)), F, _) :- !, ( catch(dr_param_line(P, C, DL, I, none, PL, PN), _, fail) -> dr_place(P, PL), write(': note: passing argument to parameter '), ( PN \== none -> write('\''), write(PN), write('\' ') ; true ), write(here), nl, ( P == F -> true ; nb_setval('$dr_chain_owed', F) ) ; true ).   % a library header's function's (1.6.196)
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
 dr_warn_note(null_cmp(function, _, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']).
 dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']).
