@@ -2284,6 +2284,12 @@ dr_diag(F, not_lowered(error_attr_call(N, M)), where(_, line(L))) :- !, dr_error
 dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a call of a function marked unavailable, in clang's words (1.6.25)
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
+%% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_incomplete_use/3)
+dr_diag(F, not_lowered(incomplete_sizeof(N)), where(_, line(L))) :- atom(N), dr_value_text(incomplete_sizeof(N), Ps), !, dr_error(F, L, Ps),
+    ( ( atomic_list_concat([K, Tag], ' ', N) -> catch(dr_tag_line(F, K, Tag, TL), _, fail) ; catch(dr_class_declared(F, N, TL), _, fail) ) -> dr_note_line(F, TL, ['forward declaration of \'', N, '\'']) ; true ).
+dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), atomic_list_concat([K, ' ', Tag], KT),
+    ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
+    ( catch(dr_tag_line(F, K, Tag, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
     dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
@@ -3722,6 +3728,19 @@ dr_class_declared(F, I, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(i
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(_, _, _).
 dr_same_text(A, B) :- ( A == B -> true ; atomic_list_concat([A], X), atomic_list_concat([B], Y), X == Y ).
+dr_inc_words(definition, A, ['incomplete definition of type \'', A, '\'']).
+dr_inc_words(subscript, A, ['subscript of pointer to incomplete type \'', A, '\'']).
+dr_inc_words(arithmetic, A, ['arithmetic on a pointer to an incomplete type \'', A, '\'']).
+dr_inc_words(sizeof, A, ['invalid application of \'sizeof\' to an incomplete type \'', A, '\'']).
+dr_inc_words(alignof, A, ['invalid application of \'alignof\' to an incomplete type \'', A, '\'']).
+dr_inc_words(offsetof, A, ['offsetof of incomplete type \'', A, '\'']).
+dr_inc_words(variable, A, ['variable has incomplete type \'', A, '\'']).
+dr_inc_words(assign, A, ['incomplete type \'', A, '\' is not assignable']).
+dr_inc_words(argument, A, ['argument type \'', A, '\' is incomplete']).
+dr_inc_words(result(Fn), A, ['calling \'', Fn, '\' with incomplete return type \'', A, '\'']).
+dr_inc_words(value, A, ['incomplete type \'', A, '\' where a complete type is required']).
+%% the line of a name's first use before a `(' in a file's text
+dr_fn_decl_line(F, N, L) :- dr_tok_file(F, Ts), append(_, [tok(id, N, L0), tok(p, '(', _)|_], Ts), !, L = L0.
 %% clang's notes of an undefined step in a constant (1.6.196, ccl_const_ub/2)
 dr_ub_words(range(V, T), ['value ', D, ' is outside the range of representable values of type \'', S, '\'']) :- dr_ub_num(V, D), ir_type_aka(T, S).
 dr_ub_words(shift(Y, _), ['negative shift count ', D]) :- ccl_w_cmp(Y, 0, <), !, dr_ub_num(Y, D).
@@ -5136,6 +5155,9 @@ dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's
 dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
+dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
+dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
+dr_warn_words(param_unnamed, 'omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(chained_cmp(A, B), M, hard(' [-Wparentheses]')) :- !, atomic_list_concat(['chained comparison \'X ', A, ' Y ', B, ' Z\' does not behave the same as a mathematical expression'], M).   % 1.6.196 (ccl_chained_cmp//4)
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(uchar_mix(K, A, B), M, ' [-Wcharacter-conversion]') :- !, ( K == cmp -> atomic_list_concat(['comparing values of different Unicode code unit types \'', A, '\' and \'', B, '\' may compare different code points'], M) ; memberchk(K-H, [arith-'arithmetic between', bit-'bitwise operation between', cond-'conditional expression between', compound-'compound assignment of']), atomic_list_concat([H, ' different Unicode character types \'', A, '\' and \'', B, '\''], M) ).   % 1.6.182, ir_uchar_mix_warn/3

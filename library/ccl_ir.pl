@@ -346,13 +346,47 @@ ir_unit_static_def(Is, N) :- member(I, Is),
     ( I = function(_, static, _, N, _, _, B), B \== none ; I = extern_c(_, Js), ir_unit_static_def(Js, N) ; I = namespace(_, _, Js), ir_unit_static_def(Js, N) ).
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
-    ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
+    ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_unlowered(I), ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
 %% the phases named under the C++ trace, so a run killed for its memory says which pass it was in
 ir_cpp_trace(T) :- ( nb_current('$cpp_trace', yes) -> ir_mem(M), write(T-M), nl, flush_output ; true ).
 ir_mem(kb(G, S)) :- ( catch(( statistics(globalused, G0), statistics(store_used, S0) ), _, fail) -> G is G0 // 1024, S is S0 // 1024 ; G = 0, S = 0 ).   % cocolog 1.2.13's honest instrument (the process's RSS reads low on Darwin after a remap)
 %% an error out of an item carries the ITEM with it, so a raw type_error says which one raised it
-ir_item_error(I, error(not_lowered(X), Y)) :- !, ( nb_current('$cpp_trace', yes) -> write(item_failed(X, I)), nl, flush_output ; true ), ir_item_hfile(I, Y), throw(error(not_lowered(X), Y)).   % under the C++ trace, the whole item: which local, which cast carried the type it could not take
+ir_item_error(I, error(not_lowered(X0), Y)) :- !, ( ir_inc_error(I, X0, Y, X1) -> X = X1 ; X = X0 ), ( nb_current('$cpp_trace', yes) -> write(item_failed(X, I)), nl, flush_output ; true ), ir_item_hfile(I, Y), throw(error(not_lowered(X), Y)).   % under the C++ trace, the whole item: which local, which cast carried the type it could not take
 ir_item_error(I, E) :- ir_item_name(I, W), ir_fail(item(W, raised(E))).
+%% THE FIRST USE OF A RECORD THAT IS DECLARED ONLY (1.6.196; C's constraints that ask a complete type: 6.5.2.1, 6.5.2.3, 6.5.3.4, 6.5.6, 6.5.16): a type of no
+%% layout ended the lowering with `not lowered yet: struct('S')', and `p - q' over two pointers to one with the item. Where that happens in a C function
+%% the expressions of the line are walked as clang builds them, operands first, for the first that wants the record whole, and the refusal is
+%% clang's of that form with its note, `incomplete definition of type 'struct S'' of p->a, `subscript of pointer to ...', `arithmetic on a pointer to
+%% ...', `invalid application of 'sizeof' to ...', `... is not assignable', `argument type ... is incomplete'
+ir_inc_error(function(_, _, _, _, _, _, B), X, where(_, line(L)), W) :- compound(X), functor(X, F, _), memberchk(F, [struct, union, offsetof, alignof_type, alignof_expr, sizeof, sizeof_type]), ir_incomplete_use(B, L, W).
+ir_item_unlowered(function(_, _, _, _, _, _, B)) :- ir_where(where(Fn, line(L))), ir_incomplete_use(B, L, W), !, throw(error(not_lowered(W), where(Fn, line(L)))).
+ir_item_unlowered(_).
+ir_incomplete_use(B, L, W) :- \+ ccl_lang(cpp), integer(L), ir_sub_stmt(S, B), compound(S), arg(1, S, L0), L0 == L, ir_inc_exprs(S, Es), member(E, Es), ( catch(ir_inc_fault(E, W), _, fail) -> true ; S = expr(_, E), ir_inc_value(E, N), W = incomplete_use(value, N) ), !.
+ir_inc_exprs(S, Es) :- ( S = declaration(_, _, _, Vs), is_list(Vs) -> findall(I, ( member(var(_, _, I), Vs), I \== none ), Es) ; S =.. [_, _|As], findall(E, ( member(A, As), compound(A), \+ is_list(A), E = A ), Es) ).
+%% ... the operands in their order, then the expression itself; a statement in it is its own line's
+ir_inc_fault(E, W) :- compound(E), \+ is_list(E), \+ ( functor(E, K, _), memberchk(K, [base, ptr, arr, fn, str, block, stmt_expr]) ),
+    (   E =.. [_|As], member(A, As), ( is_list(A) -> member(A1, A), ( A1 = item(_, A2) -> true ; A2 = A1 ) ; A2 = A ), ir_inc_fault(A2, W) -> true ; ir_inc_node(E, W) ).
+ir_inc_node(arrow(X, _), W) :- ir_inc_pointee(X, N), !, W = incomplete_use(definition, N).
+ir_inc_node(member(X, _), W) :- ir_inc_value(X, N), !, W = incomplete_use(definition, N).
+ir_inc_node(index(A, B), W) :- ( ir_inc_pointee(A, N) ; ir_inc_pointee(B, N) ), !, W = incomplete_use(subscript, N).
+ir_inc_node(bin(Op, A, B), W) :- memberchk(Op, ['+', '-']), ( ir_inc_pointee(A, N) ; ir_inc_pointee(B, N) ), !, W = incomplete_use(arithmetic, N).
+ir_inc_node(assign(Op, A, _), W) :- memberchk(Op, ['+=', '-=']), ir_inc_pointee(A, N), !, W = incomplete_use(arithmetic, N).
+ir_inc_node(E, W) :- functor(E, K, 1), memberchk(K, [preinc, predec, postinc, postdec]), arg(1, E, A), ir_inc_pointee(A, N), !, W = incomplete_use(arithmetic, N).
+ir_inc_node(sizeof(X), W) :- ir_inc_value(X, N), !, W = incomplete_use(sizeof, N).
+ir_inc_node(sizeof_type(T), W) :- ir_inc_type(T, N), !, W = incomplete_use(sizeof, N).
+ir_inc_node(alignof_expr(X), W) :- ir_inc_value(X, N), !, W = incomplete_use(alignof, N).
+ir_inc_node(alignof_type(T), W) :- ir_inc_type(T, N), !, W = incomplete_use(alignof, N).
+ir_inc_node(offsetof(T, _), W) :- ir_inc_type(T, N), !, W = incomplete_use(offsetof, N).
+ir_inc_node(compound_lit(T, _), W) :- ir_inc_type(T, N), !, W = incomplete_use(variable, N).
+ir_inc_node(assign('=', A, _), W) :- ir_inc_value(A, N), !, W = incomplete_use(assign, N).
+ir_inc_node(call(_, As), W) :- is_list(As), member(A, As), ir_inc_value(A, N), !, W = incomplete_use(argument, N).
+ir_inc_node(call(F, As), W) :- ir_inc_value(call(F, As), N), F = id(Fn), atom(Fn), !, W = incomplete_use(result(Fn), N).
+ir_inc_node(cast(base(_, [void]), A), W) :- ir_inc_value(A, N), !, W = incomplete_use(value, N).
+ir_inc_node(cond(_, A, B), W) :- ( ir_inc_value(A, N) ; ir_inc_value(B, N) ), !, W = incomplete_use(value, N).
+ir_inc_pointee(X, N) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P) ; R = arr(_, P) ), ir_inc_type(P, N).
+ir_inc_value(X, N) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ir_inc_type(T, N).
+%% ... a record that no definition of the read completes: its name as the message has it, its tag's key and its tag
+ir_inc_type(T, n(A, K, Tag)) :- compound(T), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, Tag, none|_], memberchk(K, [struct, union]), atom(Tag), \+ catch(ccl_tag(Tag, _), _, fail), ir_type_aka(T, A).
 %% AN ERROR OF A GLOBAL OF THE PROGRAM'S OWN HEADER NAMES THE HEADER (1.6.188; clang's `ha.h:3: error: use of undeclared
 %% identifier 'q'' for `int x = q;' there): the header that defines the object ('$ir_hfile'/2), where the error names the file's
 %% scope and no header yet ('$ir_fail_file', ccl_where_hfile/2); it was the includer's name at the header's line
@@ -3648,6 +3682,7 @@ ir_expr_(bitnot(E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_unary_operand(bit
     (   ir_vec_ll(L0) -> T = T0, LL = L0, ir_vec_unary(bitnot, V0, T0, L0, V)   % a vector, lane by lane (0.162)
     ;   ccl_promote(T0, T), ir_type(T, LL), ir_convert(V0, T0, L0, T, LL, V1), ir_fresh(V), ir_ins([V, ' = xor ', LL, ' ', V1, ', -1']) ).
 ir_expr_(not(E), V, T, LL) :- !, ir_scalar_expr(unary, E), ir_cond(E, C), ir_fresh(C1), ir_ins([C1, ' = xor i1 ', C, ', true']), ir_truth(C1, V, T, LL).
+ir_expr_(addr(deref(E)), V, T, LL) :- ccl_lang(c), ir_inc_pointee(E, _), !, ir_expr(E, V, T, LL).   % `&*p' is p, whose record no use wants whole (1.6.196; C17 6.5.3.2/3)
 ir_expr_(addr(member(E, N)), _, _, _) :- ir_ext_swizzle(E, N, _, _), !, ir_fail(address_of_vector_element).   % `&v.y' of an ext vector, clang's words (1.6.165)
 ir_expr_(addr(E), Addr, ptr([], T), ptr) :- !, ( nb_current('$ir_in_addr', E0) -> true ; E0 = none ), nb_setval('$ir_in_addr', E), ir_lval(E, Slot, T, _), nb_setval('$ir_in_addr', E0), ir_slot_addr(Slot, Addr).   % the place whose address is taken, for an index one past the end (1.6.105, ir_index_warn/2)
 ir_expr_(deref(E), _, _, _) :- ir_null_deref_warn(E), fail.
@@ -7317,6 +7352,10 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
     append([Now, Late, Rs], Fwd1), reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1).
 ir_warn_order(_, _).
+%% ... the words after the mark B moved to the mark A before it: a for's step, which clang reads before the body (1.6.196)
+ir_warn_move(A, B) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - B, M is B - A, K > 0, M > 0, length(New, K), append(New, Rest, Ws), length(Mid, M), append(Mid, Old, Rest), !,
+    append([Mid, New, Old], Ws1), nb_setval('$ir_warnings', Ws1).
+ir_warn_move(_, _).
 %% ... A FULL EXPRESSION'S WORDS OF ITS COMPLETED CHECK COME AFTER THE VALUE THROWN AWAY (1.6.168; Sema::ActOnFinishFullExpr:
 %% DiagnoseUnusedExprResult, then CheckCompletedExpr's conversions and comparisons, ir_ca_warn/1): `(2 >= (a || b));' says
 %% `expression result unused', then the comparison's range word, and `(c = 300, a);' the constant's conversion after it; the
@@ -8014,10 +8053,10 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_unseq_stmt(for(L, Init, C, Step, S), nth(1)),
     ir_label(LC), ir_label(LB), ir_label(LS), ir_label(LE), ir_xkey(for_init), ir_block(LC), ir_pos_set(P),   % -g: the init's branch at its first token, as clang's (0.242)
     ( C == none -> ir_end(['br label %', LB]) ; ir_scalar_expr(statement, C), ir_cond(C, CC), ir_cond_word(for, L, C), ir_unseq_stmt(for(L, Init, C, Step, S), nth(2)), ir_end(['br i1 ', CC, ', label %', LB, ', label %', LE]) ),
-    ( Step == none -> true ; ir_unused_warn_at(L, Step), ir_unseq_stmt(for(L, Init, C, Step, S), nth(3)) ),   % the step's value thrown away, before the body's words (1.6.112), and its sequence word (1.6.168)
+    ir_warn_mark(SM0), ( Step == none -> true ; ir_unused_warn_at(L, Step), ir_unseq_stmt(for(L, Init, C, Step, S), nth(3)) ),   % the step's value thrown away, before the body's words (1.6.112), and its sequence word (1.6.168)
     ( S == empty -> ir_kw_warn(empty_body(for), L) ; ir_range_empty(Step, S) -> ir_kw_warn(empty_body(range_for), L) ; true ),
     ir_block(LB), ir_loop_push(LE, LS), ir_dead_when(C, zero, ir_stmt(S)), ir_loop_pop,
-    ( Step == none, nb_current('$ir_xcols', on), \+ ccl_lang(cpp) -> ir_pos_set(P) ; true ), ir_block(LS), ir_pos_set(P), ( Step == none -> true ; ir_vol_disc(Step), ir_expr(Step, _, _) ), ir_end(['br label %', LC]),   % no step: the body's end at the loop's place, as clang's (-g, 0.242)
+    ( Step == none, nb_current('$ir_xcols', on), \+ ccl_lang(cpp) -> ir_pos_set(P) ; true ), ir_block(LS), ir_pos_set(P), ( Step == none -> true ; ir_warn_mark(SM1), ir_vol_disc(Step), ir_expr(Step, _, _), ir_warn_move(SM0, SM1) ), ir_end(['br label %', LC]),   % no step: the body's end at the loop's place, as clang's (-g, 0.242)
     ir_block(LE), ir_run_defers(1), ir_env_pop.
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ir_fail(ret_novalue(F)).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
