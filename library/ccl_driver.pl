@@ -2390,6 +2390,7 @@ dr_call_text(knr_arg_count(few, Fn), ['too few arguments in call to ''', Fn, '''
 dr_call_text(no_matching_call(Fn), ['no matching function for call to ''', S, '''']) :- dr_short_name(Fn, S).
 dr_call_text(ambiguous_call(Fn), ['call to ''', S, ''' is ambiguous']) :- dr_short_name(Fn, S).   % two overloads of one key, the ellipsis's and the other's (1.6.38, cpp_free_call_/5)
 dr_call_text(undeclared_call(N), ['call to undeclared function ''', N, '''', Tl]) :- ccl_implicit_tail(Tl).   % a name that nothing declares, in C (1.1.2, ir_undeclared/1)
+dr_call_text(undeclared_gcall(N), Ps) :- dr_call_text(undeclared_call(N), Ps).   % a file's initializer's, a library function's too (1.6.202)
 dr_call_text(undeclared_use(N), ['use of undeclared identifier ''', N, '''']).
 dr_call_text(builtin_target(_), ['builtin is not supported on this target']).   % clang's CPU builtins (1.6.96, ir_cpu_supports/3)
 dr_call_text(cpu_name(_), ['invalid cpu name for builtin']).
@@ -3093,7 +3094,7 @@ dr_block_open(tok(kw, K, _)) :- memberchk(K, [else, do]).
 dr_pp_merge([], Ws, _, Ws) :- !.
 dr_pp_merge(Ps, [], _, Ps) :- !.
 dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
-dr_pp_before([P|Ps], F, EK, [P|Bs], Rest) :- P = w(_, Q, L), dr_pos_key(F, Q, L, K), dr_key_less(K, EK), !, dr_pp_before(Ps, F, EK, Bs, Rest).
+dr_pp_before([P|Ps], F, EK, [P|Bs], Rest) :- P = w(X, Q, L0), ( X = ppw(_, _, at(L, _)) -> true ; L = L0 ), dr_pos_key(F, Q, L, K), dr_key_less(K, EK), !, dr_pp_before(Ps, F, EK, Bs, Rest).
 dr_pp_before(Ps, _, _, [], Ps).
 dr_pos_key(F, Q, L, K) :- ( Q == none -> P = F ; P = Q ), ( P \== F, nb_current('$dr_inc_chains', Cs), memberchk(P-Ch, Cs) -> findall(I, member(_-I, Ch), Is) ; Is = [] ), append(Is, [L], K).
 dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
@@ -3682,6 +3683,8 @@ dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), d
 dr_warn_note(null_cmp(function, _, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']).
 dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']).
 dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F), nb_setval('$dr_note_file', NF) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
+dr_warn_note(ppw(M, Fl, at(_, Nt)), F, L) :- !, ( Nt == none -> true ; dr_warn_note(ppw(M, Fl, Nt), F, L) ).
+dr_warn_note(ppw(_, _, notes(Nts)), F, L) :- !, forall(member(t(NF, NL, NT), Nts), dr_warn_note(ppw(none, none, note(NF, NL, NT)), F, L)).   % ... and a macro's call of too many arguments' (1.6.202)
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
 dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
 dr_warn_note(sizeof_ptr_said(_, Nm, Note), F, _) :- !, dr_decl_note(Note, F, ['pointer \'', Nm, '\' declared here']).
@@ -5237,7 +5240,8 @@ dr_fmt_field(width, '*', 'field width').
 dr_fmt_field(precision, '.*', 'field precision').
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M, Fl, lex(_))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
-dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, nb_setval('$dr_word_at', at(F, L)), ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
+dr_pp_warnings_([warning(F, L, M, Fl, at(_, Nt))|Ws]) :- !, ( Nt == none -> W = warning(F, L, M, Fl) ; W = warning(F, L, M, Fl, Nt) ), dr_pp_warnings_([W|Ws]).   % one of a macro's arguments (1.6.202, pp_warn_note/5)
+dr_pp_warnings_([warning(F, L, M, Fl, Nt)|Ws]) :- !, nb_setval('$dr_word_at', at(F, L)), ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, ( Nt = note(NF, NL, NT) -> dr_note_line(NF, NL, [NT]) ; Nt = notes(Nts), forall(member(t(NF, NL, NT), Nts), dr_note_line(NF, NL, [NT])) ) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, _) -> Fl = ' [-W#warnings]' ; W = warning(F, L, _, Fl) ), nb_setval('$dr_word_at', at(F, L)), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)
     dr_e_lead(F), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
