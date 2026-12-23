@@ -5,3 +5,4 @@ int j(C c, B b) { return c + b; }
 int k(C c, B *b) { return c + b; }
 int m(C c) { return c + "a"; }
 int main() { }
+struct R { int v; int operator-(const int &k) const { return v - k; } }; int nr(R s) { return s - nullptr; }
