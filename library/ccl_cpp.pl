@@ -822,7 +822,7 @@ cpp_const_constructible(E) :- cpp_class_of_type(E, C), cpp_class(C, cls(_, Data,
     (   member(ctor(_, _, Ps, _, Body), Ms), cpp_ctor_no_args(Ps), \+ ccl_deleted_body(Body, _) -> true
     ;   '$cpp_union'(C) -> cpp_const_union_ok(Data, Defaults)
     ;   forall(cpp_base_scope(C, Bs), cpp_const_constructible(base([], [typedef(Bs)]))),
-        forall(( member(member(T, N, _), Data), N \== '$vptr' ), ( memberchk(N-_, Defaults) -> true ; cpp_const_member_ok(T) )) ).
+        forall(( member(member(T, N, _), Data), N \== '$vptr', N \== anon ), ( memberchk(N-_, Defaults) -> true ; cpp_const_member_ok(T) )) ).
 cpp_const_constructible(base(_, S)) :- member(union(_, Ms), S), is_list(Ms), !, findall(N-I, member(default_init(N, I), Ms), Ds), cpp_const_union_ok(Ms, Ds).
 cpp_const_constructible(base(_, S)) :- member(struct(_, Ms), S), is_list(Ms), !,
     forall(member(member(T, N, _), Ms), ( memberchk(default_init(N, _), Ms) -> true ; cpp_const_member_ok(T) )).
@@ -1209,6 +1209,9 @@ cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail),
                             catch(cpp_ita_function(Path, Chain, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail),
                             \+ '$cpp_ita_sym'(MN, _) ),
                           cpp_ita_sym_put(MN, Tg)),
+    forall(( catch('$cpp_implicit_assign'(C, Kind, MN), _, fail), \+ '$cpp_ita_sym'(MN, _), cpp_ita_assign_ps(Kind, C, Ps0), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),   % THE IMPLICIT COPY AND MOVE ASSIGNMENT'S (1.6.196): `_ZN1IaSERKS_', `_ZN1IaSEOS_'
+             (   cpp_ita_prog_class(C, _, Path, Chain) -> catch(cpp_ita_function(Path, Chain, operator('='), [], Ps1, false, Tg), _, fail) ; cpp_ita_local_class(C, _), catch(cpp_ita_local_member(C, operator('='), [], Ps1, false, Tg), _, fail) ) ),
+           ( cpp_ita_sym_put(MN, Tg), ( cpp_ita_local_class(C, _) -> cpp_ita_local_odr(C, [MN]) ; true ) )),
     forall(( cpp_ita_prog_class(C, Ms, Path, Chain), cpp_ita_ctor_ps(C, Ms, Ps0, PsI), catch(cpp_mangle(C, C, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _),
              catch(cpp_in_class(C, cpp_resolved_params(PsI, Ps1)), _, fail), cpp_ctor_va_of(C, Ps0, V),   % `z' for a constructor's ellipsis (1.6.155)
              catch(cpp_ita_function(Path, Chain, '$ctor', [], Ps1, V, T1), _, fail), catch(cpp_ita_function(Path, Chain, '$ctor2', [], Ps1, V, T2), _, fail) ),
@@ -1283,6 +1286,8 @@ cpp_ita_ctor_ps(_, Ms, Ps, Ps) :- member(ctor(_, _, Ps, _, _), Ms).
 cpp_ita_ctor_ps(_, _, [], []).
 cpp_ita_ctor_ps(C, _, [param(ref([const], base([], [typedef(C)])), '$src')], [param(ref([], base([const], [typedef(C)])), '$src')]).
 cpp_ita_ctor_ps(C, _, [param(rref([], base([], [typedef(C)])), '$src')], [param(rref([], base([], [typedef(C)])), '$src')]).
+cpp_ita_assign_ps(copy, C, [param(ref([], base([const], [typedef(C)])), '$src')]).
+cpp_ita_assign_ps(move, C, [param(rref([], base([], [typedef(C)])), '$src')]).
 cpp_ita_twins(C, MN, T1, T2) :- assertz('$cpp_ita_sym'(MN, T1)), atom_concat(MN, '.nv', NV), ( cpp_has_nv_form(C) -> assertz('$cpp_ita_sym'(NV, T2)) ; assertz('$cpp_ita_alias'(MN, T2)) ).
 cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
 cpp_fn_origin(Ret, V, none, decl(Ret, V)) :- !.                                          % what a DECLARATION alone can say: the result and the ellipsis a mangled name needs

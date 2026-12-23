@@ -244,7 +244,7 @@ ccl_agg_member(O, F, MT, E) :- ccl_const_agg(O, T, Items), ccl_agg_struct(T), cc
     I1 is I + 1, ccl_nth(I1, Ms, member(MT, F, W)), W == none, ccl_agg_slots(Items, Ms, 0, Slots),
     ( findall(X, member(I-X, Slots), Xs), last(Xs, E0) -> E = E0 ; E = none ).
 ccl_agg_slots([], _, _, []).
-ccl_agg_slots([item(Ds, X)|Is], Ms, C, [P-X|Ss]) :- ( Ds == [] -> P = C ; Ds = [field(G)], ccl_member_pos(Ms, G, 0, P) ), C1 is P + 1, ccl_agg_slots(Is, Ms, C1, Ss).
+ccl_agg_slots([item(Ds, X)|Is], Ms, C, [P-X|Ss]) :- ( Ds == [] -> ccl_init_at(Ms, C, P) ; Ds = [field(G)], ccl_member_pos(Ms, G, 0, P) ), C1 is P + 1, ccl_agg_slots(Is, Ms, C1, Ss).
 ccl_agg_struct(T) :- catch(ccl_resolve_type(T, RT), _, fail), RT = base(_, [S]), compound(S), functor(S, struct, 2).
 %% ... a `const' local with a constant initializer IS the constant (0.63's rule 11, `cpp_note_const'): libc++'s `__mu' writes
 %% `const size_t __indx = is_placeholder<_Ti>::value - 1;' and indexes a tuple by it, and refused as a shadow it never folded.
@@ -706,7 +706,7 @@ ccl_init_fill(I, Max, Slots, [item([], V)|Out]) :- ( memberchk(I-V0, Slots) -> V
 ccl_init_place([], _, _, S, S).
 ccl_init_place([item(Ds0, V)|Is], T, Cur, S0, S) :-
     ccl_init_route(T, Ds0, Ds),
-    (   Ds = [] -> I = Cur, Rest = []
+    (   Ds = [] -> ( ccl_record_type(T), ccl_members_of(T, Ms0) -> ccl_init_at(Ms0, Cur, I) ; I = Cur ), Rest = []
     ;   Ds = [at(K)|Rest] -> ccl_const_eval(K, I)
     ;   Ds = [field(F)|Rest] -> ccl_members_of(T, Ms), ccl_member_pos(Ms, F, 0, I) ),
     (   Rest == [] -> ccl_init_set(S0, I, V, S1)
@@ -816,6 +816,15 @@ ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R])
 ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; \+ ccl_string_item(V), catch(ccl_resolve_type(El, arr(_, _)), _, fail) ), !.
 ccl_elide_record(MT, Is0, Sub, Rest) :- ccl_resolve_type(MT, MT1), ccl_members_of(MT1, Ms0), ccl_initialized_members(Ms0, Ms1),
     ( MT1 = base(_, [union(_, _)]), Ms1 = [M1|_] -> Ms = [M1] ; Ms = Ms1 ), ccl_elide_members(Ms, Is0, Sub, Rest).
+%% AN ITEM'S PLACE PASSES THE UNNAMED BIT-FIELDS (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8: the unnamed members take no part in an
+%% initialization): the first member at I0 or past it that a list's item can initialize. A local's list gave one to `int : 4' --
+%% `struct { int a; int : 4; int b; } z = { k, k + 1 };' had b zero --, and `int : 0' was `no member named 'anon''
+ccl_init_at([], I, I).
+ccl_init_at([M|Ms], I0, I) :- ( I0 > 0 -> I1 is I0 - 1, ccl_init_at(Ms, I1, I2), I is I2 + 1 ; M = member(_, anon, W), W \== none -> ccl_init_at(Ms, 0, I1), I is I1 + 1 ; I = 0 ).
+%% ... and the members past the first K that an item can initialize
+ccl_init_left(Ms, K, N) :- ccl_drop(K, Ms, Ms1), ccl_initialized_members(Ms1, Ms2), length(Ms2, N).
+ccl_drop(K, [_|Ms], R) :- K > 0, !, K1 is K - 1, ccl_drop(K1, Ms, R).
+ccl_drop(_, Ms, Ms).
 ccl_initialized_members([], []).
 ccl_initialized_members([M|Ms], Out) :- ( M = member(_, anon, W), W \== none -> Out = Out1 ; Out = [M|Out1] ), ccl_initialized_members(Ms, Out1).   % an unnamed bitfield no initializer names (6.7.9/9)
 ccl_elide_members(_, [], [], []) :- !.
@@ -1506,7 +1515,7 @@ ccl_size_align(base(_, S), N, A) :- memberchk(bitint(E), S), !, ccl_bitint_width
     ( N =< 8 -> A = N ; ccl_bitint_quads -> A = 16 ; A = 8 ).
 ccl_size_align(base(_, S), N, A) :- memberchk('_Complex', S), !, ccl_complex_real(base([], S), R), ccl_size_align(R, A, _), N is 2 * A.   % a complex: two components, aligned as one (0.100; an integer's too, 0.103)
 ccl_size_align(base(_, S), N, A) :- ccl_basic_size(S, N), !, A = N.
-ccl_size_align(base(_, [vec(K, C, E)]), N, N) :- !, ( K == ext, ccl_vector_bool_elem(E) -> Raw is (C + 7) // 8 ; ccl_size_of(E, ES), Raw is C * ES ), ccl_pow2_at_least(Raw, 1, N).   % a vector (0.162): its elements' bytes (a bool vector's bits packed) rounded up to a power of two, aligned at its size, as clang lays it
+ccl_size_align(base(_, [vec(K, C, E)]), N, A) :- !, ( K == ext, ccl_vector_bool_elem(E) -> Raw is (C + 7) // 8 ; ccl_size_of(E, ES), Raw is C * ES ), ccl_pow2_at_least(Raw, 1, N), ccl_vector_align(N, A).   % a vector (0.162): its elements' bytes (a bool vector's bits packed) rounded up to a power of two, aligned at its size, as clang lays it
 ccl_size_align(base(_, [struct(_, Ms)]), N, A) :- Ms \== none, memberchk(virtual_base_of(_), Ms), !, ccl_members_layout(Ms, Lays, _, A),   % A BASE-SUBOBJECT FORM takes its DATA size (the Itanium ABI's dsize, 0.110): what follows it in the complete object may lie in its tail padding, as clang lays `int d' of `struct D : B, C' at 28, inside C's 16 bytes
     findall(E, ( member(lay(_, T, Off, _), Lays), ccl_resolve_type(T, T1), ccl_size_align(T1, S, _), E is Off + S ), Es), ( Es == [] -> N = 0 ; max_list(Es, N) ).
 ccl_size_align(base(_, [struct(_, Ms)]), N, A) :- Ms \== none, !, ccl_struct_layout(Ms, 0, 1, N0, A0), ccl_tag_size(Ms, N0, A0, N, A).
@@ -1578,6 +1587,10 @@ ccl_basic_size(S, N) :- ( memberchk(nullptr_t, S) -> N = 8 ; memberchk('__float1
     ; memberchk('__int128', S) -> N = 16
     ; memberchk(long, S) -> N = 8 ; memberchk(short, S) -> N = 2 ; memberchk(char, S) -> N = 1 ; memberchk('_Bool', S) -> N = 1 ; memberchk(bool, S) -> N = 1 ; memberchk(char8_t, S) -> N = 1 ; memberchk(char16_t, S) -> N = 2 ; memberchk(wchar_t, S) -> N = 4 ; memberchk(char32_t, S) -> N = 4
     ; memberchk(int, S) -> N = 4 ; memberchk(unsigned, S) -> N = 4 ; memberchk(signed, S) -> N = 4 ; memberchk(void, S) -> N = 1 ; fail ).
+%% A VECTOR'S ALIGNMENT IS CAPPED BY THE MACHINE (1.6.196; clang's getMaxVectorAlign): sixteen bytes on aarch64, Linux's and Apple's, and on
+%% an x86-64 Mac but where the CPU has AVX, 32, or AVX-512, 64; x86-64's Linux has no cap. `struct { int a; V8 v; }' over a vector of
+%% 32 bytes was 64 bytes with v at 32, where clang's has 48 and 16
+ccl_vector_align(N, A) :- ( N =< 16 -> A = N ; once(catch(pp_arch(arm64), _, fail)) -> A = 16 ; once(catch(pp_os(darwin), _, fail)) -> ( catch(pp_predef_macro('__AVX512F__', obj, _), _, fail) -> C = 64 ; catch(pp_predef_macro('__AVX__', obj, _), _, fail) -> C = 32 ; C = 16 ), A is min(N, C) ; A = N ).
 ccl_struct_layout(Ms, _, _, N, Al) :- ccl_members_layout(Ms, _, N, Al).
 %% ccl_members_layout(+Members, -Lays, -Size, -Align): where every member lies --
 %% lay(Name, T, ByteOff, none) for a plain member, lay(Name, T, UnitByteOff,
@@ -1779,6 +1792,8 @@ ccl_add_asm(N, S, base(Q, B), base([asm(N, S)|Q], B)) :- !.
 ccl_add_asm(N, S, ptr(Q, T), ptr([asm(N, S)|Q], T)) :- !.
 ccl_add_asm(N, S, arr(K, T0), arr(K, T)) :- !, ccl_add_asm(N, S, T0, T).
 ccl_add_asm(N, S, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_asm(N, S, R0, R).
+ccl_add_asm(N, S, ref(Q, T0), ref(Q, T)) :- !, ccl_add_asm(N, S, T0, T).   % a function that returns a reference (1.6.196): `int &g(int *) __asm__("foo")' kept no label, an undefined symbol
+ccl_add_asm(N, S, rref(Q, T0), rref(Q, T)) :- !, ccl_add_asm(N, S, T0, T).
 ccl_add_asm(_, _, T, T).
 %% GCC's weak, alias and section where the asm label stands (1.6.40, ccl_gattr_take/2), and read back by the lowering
 ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
@@ -1799,6 +1814,8 @@ ccl_gattr_of(arr(_, T), G) :- !, ccl_gattr_of(T, G).
 ccl_gattr_of(fn(R, _, _), G) :- ccl_gattr_of(R, G).
 ccl_asm_of(base(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ptr(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
+ccl_asm_of(ref(_, T), N, S) :- !, ccl_asm_of(T, N, S).
+ccl_asm_of(rref(_, T), N, S) :- !, ccl_asm_of(T, N, S).
 ccl_asm_of(arr(_, T), N, S) :- !, ccl_asm_of(T, N, S).
 ccl_asm_of(fn(R, _, _), N, S) :- !, ccl_asm_of(R, N, S).
 %% GCC'S `constructor' AND `destructor' (1.6.8): a function's mark, the qualifier gnu_init(K, Prio) where a tie is kept, on its

@@ -8,3 +8,38 @@ complex|l|cplx6.c|
 complex|l|cplx7.c|
 complex|l|cplx8.c|
 complex|l|cplx9.c|
+anbits|r|anbits1.cpp|-lc++abi
+anbits|r|anbits2.c|
+anbits|r|anbits3.c|
+abi|r|abi1.c|
+abi|r|abi2.cpp|
+abi|r|abi3.cpp|-lc++abi
+abi|r|abi4.cpp|
+abi|r|abi5.c|
+abi|r|abi5.c|-mavx
+abi|r|abi5.c|-mavx512f
+abi|l|abi6.c|
+abi|l|abi6.c|--target=aarch64-linux-gnu
+abi|l|abi6.c|--target=arm64-apple-macos15
+abi|l|abi6.c|--target=x86_64-apple-macos15
+abi|l|abi6.c|--target=x86_64-apple-macos15 -mavx
+abi|l|abi7.c|--target=arm64-apple-macos15
+bits|r|bits1.c|
+bits|r|bits2.c|
+anbits|r|anbits4.cpp|
+anbits|r|anbits5.cpp|-std=c++20 -lc++abi
+anbits|r|anstruct1.cpp|
+assign|r|assign1.cpp|
+assign|r|assign2.cpp|-lc++abi
+assign|r|assign3.cpp|-lc++abi
+assign|r|assign4.cpp|
+assign|r|assign5.cpp|-lc++abi
+assign|r|assign6.cpp|-lc++abi
+assign|r|assign7.cpp|-lc++abi
+assign|f|assign8.cpp|
+assign|r|assign9.cpp|-lc++abi
+anbits|r|anbits6.cpp|-std=c++20 -lc++abi
+anbits|r|anbits7.cpp|-std=c++20
+strmem|r|strmem1.cpp|
+strmem|r|strmem2.cpp|
+asmref|r|asmref1.cpp|

@@ -4162,7 +4162,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   element, through a function to its result). The label names its OWNER: a type taken from the declaration (`auto g =
   strtol(s, 0, 10);`, `__typeof__ (strtol) h;`) carries the qualifier and is no label of the new name (`ccl_asm_of/3`
   matches the name). A name's label comes from ANY of its declarations at file scope, a prototype's being its
-  definition's (`ccl_asm_label/2` over the file scope, kept per name in `'$ccl_asm:'`, a named cache with misses), and
+  definition's (`ccl_asm_label/2` over the file scope, kept per name in `'$ccl_asm:'`, a named cache with misses; of a
+  function that returns a reference too, whose label was lost, `asmref1.cpp`, 1.6.196), and
   the lowering spells it wherever it spells the name (`ir_gname/3`, `ir_fn_sym/2`: a definition, a declare line, a call,
   an address in a constant). It was dropped: glibc's C23 and GNU redirects were not taken -- `strtol` is
   `__isoc23_strtol` at C23 and in C++ (`_GNU_SOURCE`), which reads a `0b` prefix -- and a program's own label did not
@@ -6571,7 +6572,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - Attributes are read anywhere and dropped (`ccl_attrs`, `ccl_gnu_attr`, `ccl_skip_attr`), except GCC's `packed` and
   `aligned` (0.203, the C reader's Declarators topic) and four:
   - `alignas` on an object: the qualifier `aligned(E)` (C++'s, C23's `alignas`, C11's `_Alignas`); before a file-scope
-    declaration or a member it is the specifiers', never an attribute to drop (0.194; `ccl_not_alignas//0` in the two
+    declaration or a member it is the specifiers', never an attribute to drop (0.194, `_Alignas` in C++ 1.6.196, which
+    clang++ takes; `ccl_not_alignas//0` in the two
     rules that drop a leading attribute): `alignas(8) char c;` was a member of alignment 1 and `alignas(32) char g[3];` a
     global of alignment 1 -- libc++'s `std::array<T, 0>`, libc++ 21's `make_shared` block, `no_destroy` and
     `small_buffer`, atomic_ref's aligner among them;
@@ -8599,13 +8601,26 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   destructor no implicit move is declared, and the rvalue takes the copy -- it took the move whatever the class
   declared. `implicitcopymove.cpp`, `stdregex.cpp`. (0.82, 0.84, 0.93, 0.201)
 - The implicit memberwise assignment ([class.copy.assign]; `cpp_implicit_assign`, `'$cpp_implicit_assign'`) serves a
-  class with a destructor, or with a table pointer or a virtual base (`cpp_dynamic_class/1`, 0.135), and no written
+  class with a destructor, or with a table pointer or a virtual base (`cpp_dynamic_class/1`, 0.135), or a base or a
+  member -- an array's element too -- whose own class writes its assignment (`cpp_assigns_parts/1`, 1.6.196), and no
+  written
   `operator=`: the BASE SUB-OBJECTS first, each through its own assignment (`cpp_assign_base_slot/3`, 0.135), then each
-  member through its own, a string through basic_string's, an array as bytes, the move form moving each; the table pointer
-  is never copied. It is made once per class and kind, never for a class holding owners. Why (0.135): the bases were left
+  member through its own, a string through basic_string's, an array ELEMENT BY ELEMENT (`cpp_memberwise_assign/5`,
+  [class.copy.assign]/12.2; 1.6.196), one of trivial elements as bytes, the move form moving each; the table pointer
+  is never copied. Until 1.6.196 `struct P { M arr[2]; } p, q; p = q;` copied the array's bytes and M's `operator=`
+  never ran, with no word, and with a destructor in P it was `array type 'M[2]' is not assignable`, `struct {
+  std::string a[2]; }` among them. Its symbol is clang++'s, `_ZN1IaSERKS_` and `_ZN1IaSEOS_`, `linkonce_odr`
+  (`cpp_ita_assign_ps/3`), and the safe part takes its body as the compiler's and its call as an assignment
+  (`ck_implicit_assign_fn/1`): a pointer that the member holds was an owner's copy with no move. `assign1.cpp` to
+  `assign9.cpp` in `test/c/group196/G`. It is made once per class and kind, never for a class holding owners. Why
+  (0.135): the bases were left
   out, so `a = b` of `struct SD : SB { std::string t; }` copied `t` and never the base's string; and a class with a table
   assigned as its bytes, so `B &r = d; r = b;` gave d B's table and `r.f()` called B::f, defects since 0.84 and 0.34.
-  `assignbase.cpp`. (0.84, 0.135)
+  `assignbase.cpp`. (0.84, 0.135, 1.6.196)
+- A CHARACTER ARRAY MEMBER TAKES A STRING LITERAL, bare or in braces ([dcl.init.string]; 1.6.196; the first clause of
+  `cpp_member_from/6`): the array of the literal, zeros past it, copied into the member -- an aggregate's item, a
+  mem-initializer `s("xyz")` and a default member initializer `char s[6] = "ab";` were `not lowered yet:
+  lvalue(str(...))`. `strmem1.cpp` and `strmem2.cpp` in `test/c/group196/G`.
 - The implicit copy and move assignment exist unless a COPY or MOVE `operator=` is written ([class.copy.assign]/1;
   `cpp_written_copy_assign/1`): an `operator=` from another type does not suppress them. A value of the class itself
   assigned (`cpp_assign_from_own/3`, through a `move`) takes that road first, the exact match: memberwise for a class
@@ -13384,7 +13399,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `packed`, an array of such a class being packed (`packnonpod.cpp`). Each was dropped (the C reader's Declarators
   topic). (0.203)
 - The LLVM shape follows the layout (`ir_struct_shape/3`): one element per plain member, one `[K x i8]` per bitfield
-  run (split where no byte is shared), and padding where C's offset passes LLVM's and up to `ccl_tag_size`. The map
+  run (split where no byte is shared), and padding where C's offset passes LLVM's and up to `ccl_tag_size` -- BEFORE A
+  BITFIELD RUN TOO (1.6.196; SysV 3.1.2, AAPCS64 10.1.8): the run's bytes stood at the running position, where LLVM lays
+  an `[K x i8]`, so `struct { char c; int a : 30; }` had a at byte 1 where the ABI has it at 4, `struct { int a : 20;
+  int b : 20; }` b at 3, and what follows an `int : 0` with them; a unit of cicilang's alone never told, clang's code
+  read other bytes (`bits1.c` in `test/c/group196/G`). The map
   `m(Name, Index, T, none | bf(RunLL, BitOff, Width, Signed))` goes to `'$ir_maps'`. A struct is named once
   (`%struct.Tag`, `'$ir_structs'`); an anonymous one is keyed by its members (`'$ir_anons'`). (M2b, 0.89)
 - A STRUCT THAT A DECLARATION ALONE NAMES IS DEFINED (0.250): `ir_assemble/1` spells the module's declarations
@@ -13408,7 +13427,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   unaligned read). A union's LLVM type has the size `ccl_size_align/3` gives it, an `alignas` or `aligned` union's too
   (it was the members' alone); an object's `aligned(E)`, a pointer object's own and an array's element's are the `align`
   of its alloca and its global (`ir_aligned_q/2`: `_Alignas(16) char g[24]` had none). On SysV an unaligned field's
-  eightbytes are MEMORY, as clang classifies them (`ir_leaves/3`): a struct with one crosses a call in memory. A
+  eightbytes are MEMORY, as clang classifies them (`ir_xfields/9`): a struct with one crosses a call in memory. A
   member's initializer is stored through its slot's type (`ir_init_slot/5`). Lowering 116. `packed.c`, `packattr.c`,
   `packunion.c`, `aligntd.c`. (0.203)
 - A GLOBAL ARRAY'S ALIGNMENT IS CLANG'S (1.6.119; `ir_galign/2`): the IR writes it, on x86-64 at least 16 for an array
@@ -13510,11 +13529,40 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 - A struct by value crosses a call as the platform ABI says (`ir_abi/2`, cached in `'$ir_abicache'`): `scalar`,
   `direct([piece(LL, Off)...])`, `memory(LL, Align)` (SysV byval and sret) or `indirect(LL, Align)` (AAPCS64's copy).
-  SysV: over 16 bytes in memory, else each eightbyte `iN` when an integer or pointer lies in it, else `double`, `float`
-  or `<2 x float>`. AAPCS64: an HFA `[k x float|double|fp128]` (k up to 4) FIRST, whatever its size (three doubles go
+  AAPCS64: an HFA `[k x half|float|double|fp128]` (k up to 4) FIRST, whatever its size (three doubles go
   in v0-v2, never by reference: the order was the other way round and `d24` crashed), else over 16 bytes indirect,
   else `i64`, `i128` for a 16-aligned value (an even register pair), or `[2 x i64]` (`ir_abi_/6`). Proven against
   aarch64-linux-gnu-gcc under qemu both ways by the cross gate (0.131). (M3, 0.131)
+- AN UNNAMED BIT-FIELD TAKES NO PART IN AN INITIALIZATION, A COPY OR A BINDING (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8,
+  [dcl.struct.bind]/5; `ccl_init_at/3`, `ccl_init_left/3`, asked by `ir_init_items/4`, `ir_gelide/4`, `ir_gvalues/4`,
+  `ir_ginit_rec/4`, `ccl_init_place/5`, `ck_slot/6`, `cpp_agg_inits/6`, `cpp_agg_values/3`): `struct { int a; int : 4;
+  int b; } z = { k, k + 1 };` in a function gave the second item to the bit-field and b was 0, with no word, and `int :
+  0` was `no member named 'anon'`, which the copy of any C++ class with a constructor and an unnamed bit-field was too.
+  AN ANONYMOUS STRUCT OF A C++ CLASS, whose members are the class's own, KEEPS ITS BOUNDS (`cpp_anon_bounds/2`): a
+  zero-width bit-field of its alignment stands before it where its first member is less aligned than it or a bit-field,
+  and after it where its tail is padding or a bit-field -- `struct S { int a; struct { long x; char c; }; char d; };`
+  was 24 bytes with d at 17, where clang++'s has 32 and 24. Its own braces in a list, `S s = { 1, { 2, 3 }, 4 };`, are
+  refused still (Not done). `test/c/group196/G`'s `anbits1.cpp` to `anbits7.cpp`, `anstruct1.cpp`. (1.6.196)
+- **x86-64's CLASSES ARE THE psABI's, AS CLANG WRITES THEM** (1.6.196; SysV 3.2.3, clang's `X86_64ABIInfo::classify`;
+  `ir_xclass/4`, `ir_xclass_/4`, `ir_xelems/8`, `ir_xfields/9`, `ir_xmerge/3`, `ir_xpost/5`): each of the two eightbytes
+  has a class, merged member by member, and one that nothing lies in has NONE and takes no register -- alignment padding
+  (`struct { _Alignas(16) long a; }`), an unnamed bit-field, an empty class. The first form took each eightbyte's leaves
+  by themselves and gave an empty one an INTEGER register, so what followed was read from the wrong one: `f(x, 5)` over
+  the struct above, and `f(Em(), 1)` over an empty class -- std::allocator, a tag, a comparator --, linked with clang's
+  code. An `_Atomic` member and a struct with a flexible array are class MEMORY, as clang has them; a Mac keeps the
+  psABI's older rule of an X87UP after no X87 (a union of a long double and an int in `(i64, double)`), and a `<1 x
+  long>` is INTEGER there. THE PIECES' TYPES ARE CLANG'S TOO (`ir_xpieces/5`, `ir_xint/4`, `ir_xsse/4`, `ir_xleaf/3`,
+  `ir_xpad/3`, `ir_xvecty/3`): the member's own `ptr`, `i64` or narrower integer where nothing of the record follows it
+  in its eightbyte, `{ ptr, i64 }`, `{ i64, i32 }`, an `i128`, else an integer of what is left; a floating eightbyte its
+  floats or halves. A `byval` is aligned eight at least, and one of eight bytes or fewer that finds no integer register
+  is an integer (`ir_regs_take_/5`). ON AAPCS64 (`ir_hfa_of/3`, `ir_aapcs_align/3`, `ir_empty_rec/1`,
+  `ir_all_pointers/1`): a `_Float16` makes an HFA and an `_Atomic` member none; the alignment that makes an even pair is
+  the members', each with the one that its declaration raises, on Linux, and the type's on a Mac; an empty record takes
+  no register, but in Linux's C++ one; `ptr` and `[2 x ptr]` where every member is a pointer; an HFA's place on Linux's
+  stack is `alignstack(8)`, or 16. A POINTER TO MEMBER FUNCTION goes as the record of two words that it is
+  (`ir_memfn_type/1`): its halves took the last register and the stack, and `va_arg` of one stopped LLVM. Every function
+  of 34 records in C and 52 in C++ has clang's convention on four targets. `test/c/run/abiwords.c`, which reads the
+  registers by functions of plain words, on aarch64 too, `abi1.c` to `abi4.cpp` in `test/c/group196/G`. (1.6.196)
 - AS CLANG LOWERS IT, ON THREE MACHINES (0.244): a narrow integer -- a `_Bool`, a char, a short, an enumeration over one
   and a `_BitInt` below 32 bits -- is `signext` where it is signed and `zeroext` where not, on a parameter, an argument
   and a result, on x86-64 and on Apple's arm64, whose ABI asks it of the caller ("the caller of a function is
@@ -13570,21 +13618,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   its tail (`packed.c`). The temporary is `[E x i8]` where the pieces' extent E passes the struct's size
   (`ir_cover_ll/4`, `ir_pieces_extent/2`, `ir_piece_bytes/2`); a piece of no known size leaves the struct's own type,
   and x86-64's pieces never pass it (an eightbyte's piece is as long as the bytes it holds). (0.248)
-- `ir_leaves/3` gives the leaves from the same layout. A pointer to member function is two INTEGER eightbytes, and a
-  complex its two components. On SysV an aggregate with a long double (`x87`) leaf goes in memory; a result of one long
-  double or one complex long double comes back on the x87 stack, `%st0` or `%st0` and `%st1` (`ir_ret_abi/2`,
-  `ir_x87_ret/2`). (0.100, 0.108)
+- A pointer to member function is two INTEGER eightbytes, and a
+  complex its two components. On SysV an aggregate with a long double (`x87`) class goes in memory; a result of one long
+  double or one complex long double comes back on the x87 stack, `%st0` or `%st0` and `%st1` (`ir_ret_abi/2`).
+  (0.100, 0.108)
 - A class that is not trivially copyable or destructible crosses a call by invisible reference and returns through a
   hidden pointer, whatever its size (the Itanium C++ ABI). `cpp_note_nontrivial` marks it in `'$cpp_nontrivial'`: a
   destructor, a written copy or move constructor, a virtual function, a virtual base (0.160: its copy constructor is
   never trivial, [class.copy.ctor]/11), or such a base or member. `ir_nontrivial_class` makes it `indirect` (`ir_abi_`),
   the program's classes too. Else `ios_base::getloc()`'s `locale` came back in a register. (0.73)
-- `ir_leaves` resolves an array member's ELEMENT type first (`once(ccl_resolve_type(E0, E))`): `unsigned long
+- The classification resolves an array member's ELEMENT type first (`once(ccl_resolve_type(E0, E))`): `unsigned long
   __first_[2]` of a bitset's base held `typedef(size_t)`, which has no size, so the ABI of `bitset<70>` failed -- and a
   failure in the lowering backtracks into the resolver and every statement before it, which are emitted AGAIN (nothing
   undoes an emitted line): the body of `main` came out twice, a duplicate alloca LLVM refused. (0.117)
-- An empty class crosses a call as one byte, one `i8` piece on SysV. A zero-size aggregate takes `ir_abi_`'s size-0
-  clause, also `i8` (`ir_pieces_type([], i8)`). (0.54, 0.89)
+- An empty class crosses a call in no piece, and its result is `void` (`ir_pieces_type([], void)`; 1.6.196, above): it
+  was one `i8`, a register. `va_arg` of one takes no place. (0.54, 0.89, 1.6.196)
 - `ir_fn_sig/6` spells a define, a call and a declare alike. A define stores the pieces in an alloca aligned 16 and uses
   byval and indirect parameters in place (`ir_params/4`). A call goes through a temporary, sret first, and reloads a
   direct return (`ir_call_/6`, `ir_arg_parts/5`). Variadic arguments take the default promotions
@@ -22075,7 +22123,7 @@ in the first topic (The ccllib gate).
   standard floating type (`ccl_is_float/1` stays false); the usual arithmetic conversions take the wider decimal type
   where either operand is decimal, an integer converted to it (C23 6.3.1.8; `ccl_decimal_usual/3`); a decimal is never
   promoted. A decimal member of an aggregate is an SSE leaf, a `_Decimal128` SSE and SSEUP, one `fp128` piece in one
-  register (`ir_leaves/3`, `ir_eightbytes/4`, the register budget and `va_arg`'s register area): the driver gate passes
+  register (`ir_xclass_/4`, `ir_xpieces/5`, the register budget and `va_arg`'s register area): the driver gate passes
   values, structs and a variadic call both ways against gcc-built code. `test/c/run/decimal.c` (gcc's output; clang has no
   decimal types). (0.129)
 
@@ -22142,7 +22190,7 @@ in the first topic (The ccllib gate).
 - `__real__ z` and `__imag__ z` are values and places: a component's address inside the complex (`ir_complex_slot/5`).
   The imaginary part of a real as a place is `imaginary_part_of_a_real_as_a_place`, as clang refuses it (`expression is
   not assignable`). A complex crosses a call as its
-  components (`ir_leaves/3`): SSE leaves for a floating one, INTEGER for an integer one, X87 and X87UP for a long
+  components (`ir_xclass_/4`): SSE classes for a floating one, INTEGER for an integer one, X87 and X87UP for a long
   double one. (0.100, 0.101, 0.108)
 - `_BitInt(N)` is exactly `iN` (`ir_base`), sized by the psABI: the smallest of 1, 2, 4 or 8 bytes up to 64 bits, and
   whole eightbytes aligned 8 past that -- on x86-64. ON ARM64, Linux's and Apple's, a `_BitInt` past 64 bits is AAPCS64's
@@ -22305,7 +22353,7 @@ in the first topic (The ccllib gate).
   a floating one (`ir_vec_reduce_name/4`; `vector_reduce(Op, T)` for an integer reduction of floats), a bool vector's
   answer a `bool`. libc++ 21's `__all_of` is `__builtin_reduce_and(__builtin_convertvector(v, __simd_vector<bool, N>))`.
   (0.162)
-- A vector crosses a call as clang passes it, measured on both machines (`ir_vec_abi/8`, `ir_vec_leaves/5`): on SysV one
+- A vector crosses a call as clang passes it, measured on both machines (`ir_vec_abi/8`, `ir_xclass_/4`): on SysV one
   of 4 bytes or fewer in an INTEGER register as `iN`, one of 8 in an SSE register as a `double` -- a `<1 x double>` in
   memory as an argument and in `xmm0` as a result --, one of 16 in one SSE register as itself (`<1 x i128>` as `<2 x
   i64>`), a larger one in memory as an argument and as itself as a result; as a member of an aggregate its eightbytes
@@ -22313,7 +22361,16 @@ in the first topic (The ccllib gate).
   16 with more than one lane, lanes a power of two, no bool -- in a SIMD register as itself, any other of 4 bytes or
   fewer as `i32`, of 8 as `<2 x i32>`, of 16 as `<4 x i32>`, a larger one by reference; a result of 16 bytes or fewer as
   itself, a larger one through the hidden pointer; a struct of up to four vectors of one type is an HVA in SIMD
-  registers (`ir_hfa/3`). `va_arg` of a vector takes the same classes (the SSE area on SysV, the SIMD area on AAPCS64).
+  registers (`ir_hfa_of/3`). `va_arg` of a vector takes the same classes (the SSE area on SysV, the SIMD area on
+  AAPCS64). PAST SIXTEEN BYTES A REGISTER HOLDS IT WHERE THE CPU HAS ONE (1.6.196; `ir_xnative/1`): 32 bytes under AVX
+  and 64 under AVX-512, a record of one such vector too, but for an argument of `...`, which goes on the stack
+  (`ir_abi_unnamed/2`) at the vector's own alignment, where `va_arg` rounded the place to sixteen and read other bytes
+  (`ir_va_overflow/4`). Every one went in memory, which no code that clang built with `-mavx` reads. A temporary is
+  aligned by the widest vector of the unit (`ir_tmp/2`, `'$ir_wide_vec'`): at sixteen a `vmovaps` of a ymm register was
+  a segmentation fault. THE ALIGNMENT IS CAPPED BY THE MACHINE (`ccl_vector_align/2`, clang's MaxVectorAlign): sixteen
+  on aarch64, and on an x86-64 Mac but under AVX, 32, and AVX-512, 64 -- `struct { int a; V8 v; }` was 64 bytes there
+  where clang's is 48 --, its loads and stores at that alignment (`ir_ualign_q/2`). `abi5.c` to `abi7.c` in
+  `test/c/group196/G`.
   gcc and clang differ on aarch64 for a 4-byte vector RESULT, and this is clang's; the gates' link checks use the
   vectors on which both agree. The driver gate and the cross gate (`test/c/link/vec_*.c`). (0.162)
 - The debug information describes a vector as DWARF's `DW_TAG_array_type` with `DIFlagVector` over its lanes, as clang
@@ -25401,11 +25458,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a variadic call's function type among them) and ran first on the CI's Apple silicon job at 0.246's push, whose
   findings 0.247 corrects; the smoke job's runs from 0.247's push to 0.270's were GREEN there, and since 1.6.158 the CI's mac job runs the reader, compile, driver and objects gates, the proof and the Mac's gate there on request: run 49873367167 on 1.6.158's commit `96fb73e`, the first job on a Mac since 0.270, set up GREEN (the neighbours at their pins, the modules and the toolchain, 14 minutes) and ran the objects gate, the proof and 47 of the Mac's gate's 48 checks GREEN -- the 36 C++ fixtures but `stdunorderedmap`, whose link misses a symbol, and the twelve ABI pairs --; the reader (9 failures, 8 of them one read of `tvhdr2.h`), the compile gate (stopped where LLVM's Mach-O writer refuses GCC's section `.text.hot`; `formatkept.c` and `fortkept.c` name what Apple's headers do not declare) and the driver (75 failures) are RED, their checks since 0.270 proved on Linux alone, and until they are GREEN no C program is proven to run there; 1.6.160 mends the causes that the run's logs name; run 49950651706 on 1.6.161's commit failed by 1.6.161's own
   availability features (1.6.162's entry), the reads of Apple's <stdlib.h> stopped, which 1.6.163 mends, and the job's
-  run on 1.6.163's commit is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this host alone (0.160). On x86-64
-  the IR spells some aggregates otherwise than clang's, with the same registers and slots: an eightbyte of one pointer
-  as `i64` (clang's `ptr`), an `int` with only padding after it in its eightbyte as `i64` (clang's `i32`), a `byval`
-  struct's tail padding, an `__int128` in registers as `i128` (clang's two `i64`) -- 25 of 867 conventions over 128 C
-  run fixtures (0.244).
+  run on 1.6.163's commit is its verdict. Its expansion of an aggregate's `va_arg` is checked against clang's on this
+  host alone (0.160; 1.6.196 holds a vector's and a _BitInt's to clang's there too, 41 types walked).
 - The Itanium mangler spells the forms the shipped libraries' symbols use (measured at 0.186: libc++ 18's, 21's and 22's
   `libc++.so.1` and `libc++abi.so.1`, and the 27 symbols libc++ 21's `libc++experimental.a` defines strongly), and since
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
@@ -25997,10 +26051,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- AN EXT VECTOR'S SWIZZLE, WHAT 1.6.165 LEAVES (the C reader's topic of a vector type): a compound assignment to a swizzle of
-  several elements whose vector's place has a side effect, `f()->v.xy += w`, is refused by name, `not lowered yet: the swizzle
-  'xy' of several elements as a place`, where clang takes it; a bool ext vector's elements are not named, and `.hi` and `.lo`
-  of an odd count, which clang takes as the next power of two's, are no member.
+- THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
+  s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
+  stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.
 - FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
   `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.

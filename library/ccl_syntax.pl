@@ -3708,7 +3708,7 @@ ccl_asm_labels([]) --> [].
 %% an attribute before a file-scope item or a member leave it to the specifiers, which make it the qualifier `aligned(E)', as
 %% C's reader makes `_Alignas'. Dropped, `alignas(8) char c;' was a member of alignment 1 and `alignas(32) char g[3];' a
 %% global of alignment 1 -- libc++'s `std::array<T, 0>', libc++ 21's `make_shared' block and atomic_ref's aligner among them
-ccl_not_alignas(S, S) :- \+ S = [tok(kw, alignas, _)|_].
+ccl_not_alignas(S, S) :- \+ S = [tok(kw, alignas, _)|_], \+ ( S = [tok(id, '_Alignas', _)|_], ccl_lang(cpp) ).   % ... and C11's spelling, which clang++ takes too (1.6.196): `struct { _Alignas(16) int a; }' had four bytes in C++, and `_Alignas(64) int l;' lay anywhere
 ccl_gnu_attr_ --> ccl_p('['), ccl_p('['), !, ccl_skip_attr.                      % C23 took C++'s [[nodiscard]] and kin, which clang reads at every level of C (1.6.84)
 ccl_gnu_attr_ --> ccl_c23, ccl_id(alignas), !, ccl_p('('), ccl_balanced, ccl_p(')').
 ccl_gnu_attr_ --> ccl_id('_Alignas'), !, ccl_p('('), ccl_balanced, ccl_p(')').                        % C11's _Alignas on a declaration: read and dropped, as C23's alignas is

@@ -406,12 +406,28 @@ cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Default
     \+ cpp_holds_owners(base([], [typedef(C)])),
     ( Kind == copy -> PT = ref([const], base([], [typedef(C)])) ; PT = rref([], base([], [typedef(C)])) ),
     findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ), BStmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
-    findall(expr(0, assign('=', arrow(this, N), Src)), ( member(member(_, N, _), Data), N \== '$vptr', cpp_memberwise_src(Kind, member(id('$src'), N), Src) ), MStmts), append(BStmts, MStmts, Stmts),
+    findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id('$src'), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts),
     Ps = [param(PT, '$src')], M = method(0, [], ref([], base([], [typedef(C)])), operator('='), Ps, false, block(Stmts0)), append(Stmts, [return(0, deref(id(this)))], Stmts0),
     cpp_mangle(C, operator('='), Ps, Name),
     assertz('$cpp_implicit_assign'(C, Kind, Name)), cpp_trace(implicit_assign(C, Kind)),
     ( cpp_lib_class(C) -> Lib = yes ; Lib = no ),
     \+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))), cpp_add_instance_items(Fns) )).
+%% AN ARRAY MEMBER IS ASSIGNED ELEMENT BY ELEMENT (1.6.196; [class.copy.assign]/12: "if the member is an array, each element is
+%% assigned, in the manner appropriate to the element type"), its bytes where the element's assignment is trivial: `struct P { M arr[2]; };'
+%% copied the bytes whatever M's operator= does, and with a destructor `p = q' was `array type 'M[2]' is not assignable'
+cpp_memberwise_assign(MT, D, S, Kind, St) :- catch(ccl_resolve_type(MT, arr(NE, ET)), _, fail), catch(ccl_const_eval(NE, K), _, fail), integer(K), !,
+    (   cpp_elem_class(ET, EC), ( cpp_dtor(EC, _) ; cpp_written_copy_assign(EC) ; cpp_assigns_parts(EC) )
+    ->  ccl_gensym('$i', I), SzT = base([], [unsigned, long]), cpp_memberwise_assign(ET, index(D, id(I)), index(S, id(I)), Kind, St1),
+        St = for(0, decl(SzT, [var(I, SzT, int(0))]), bin('<', id(I), int(K)), preinc(id(I)), block([St1]))
+    ;   St = expr(0, call(id('__builtin_memcpy'), [addr(D), addr(S), sizeof_type(MT)])) ).
+cpp_memberwise_assign(_, D, S, Kind, expr(0, assign('=', D, Src))) :- cpp_memberwise_src(Kind, S, Src).
+%% ... AND A CLASS ONE OF WHOSE PARTS WRITES ITS OWN ASSIGNMENT IS ASSIGNED PART BY PART (1.6.196; [class.copy.assign]/9 and /12: the implicit
+%% assignment is trivial only where each base's and each member's is), a base, a member or an array's element, at any depth: `struct W {
+%% M m; int k; };' with no destructor was copied by its bytes, and M's operator= never ran. The program's classes alone: a library class
+%% whose parts assign writes its own
+cpp_assigns_parts(C) :- atom(C), \+ cpp_lib_class(C), cpp_class_l(C, cls(B, Data, _, _, _)),
+    (   B \== none, P = B ; '$cpp_extra'(C, Es), member(P, Es) ; member(member(MT, N, _), Data), N \== '$vptr', N \== anon, ( cpp_class_of_type(MT, P) -> true ; catch(ccl_resolve_type(MT, arr(_, ET)), _, fail), cpp_elem_class(ET, P) ) ),
+    P \== C, ( cpp_written_copy_assign(P) ; cpp_assigns_parts(P) ), !.
 %% the base sub-objects a memberwise assignment assigns: the first base's where it has one (a virtual one where the table puts
 %% it), each later base's with storage
 cpp_assign_base_slot(_, Base, '$base', Base) :- Base \== none, \+ cpp_empty_class(Base).

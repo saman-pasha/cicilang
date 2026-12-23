@@ -189,8 +189,8 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, none, Qs, VTn) ), Decls),
         findall(N-RT, ( member(N, Ns), N \== '_', cpp_binding_rt(ET, T, Qs, RT) ), RTs)
-    ;   (   cpp_class_of_type(T, C) -> cpp_class_l(C, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr' ), Ms)
-        ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, member(member(MT, M, W), SMs), Ms)
+    ;   (   cpp_class_of_type(T, C) -> cpp_class_l(C, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms)   % ... and no unnamed bit-field (1.6.196)
+        ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, ( member(member(MT, M, W), SMs), M \== anon ), Ms)
         ;   cpp_refuse(L, bindings_of(T)) ),
         ( length(Ms, K) -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, member(id(Tmp), M))]), ( nth1(I, Ns, N), nth1(I, Ms, M-MT-W), N \== '_', cpp_binding_vt(MT, W, Qs, VTn) ), Decls),
@@ -463,7 +463,7 @@ cpp_binding_names(L, T, Ns0, Ns) :- append(Pre, [pack(X)|Post], Ns0), !,
     append([Pre, XNs, Post], Ns), nb_setval('$cpp_bindpack', [X-vpack(Ids)]).
 cpp_binding_names(_, _, Ns, Ns).
 cpp_binding_count(T, K) :- cpp_tuple_size(T, K), !.
-cpp_binding_count(T, K) :- cpp_class_of_type(T, C), !, cpp_class_l(C, cls(_, Data, _, _, _)), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr' ), Ms), length(Ms, K).
+cpp_binding_count(T, K) :- cpp_class_of_type(T, C), !, cpp_class_l(C, cls(_, Data, _, _, _)), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms), length(Ms, K).
 cpp_binding_count(T, K) :- ccl_resolve_type(T, base(_, [struct(_, SMs)])), findall(M, member(member(_, M, _), SMs), Ms), length(Ms, K).
 %% THE TUPLE PROTOCOL ([dcl.struct.bind]/4): where `std::tuple_size<E>::value' is a constant, THAT many bindings
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
@@ -1871,6 +1871,7 @@ cpp_aggregate_inits(Data0, Es0, Obj, L, Inits) :- ( cpp_agg_defaults(Obj, Defs0)
 %% A UNION'S BRACED LIST INITIALIZES ONE MEMBER ([dcl.init.aggr]/5, /18; 1.6.55): the first, or the one a designator names, from its
 %% item; an empty list the member that a default member initializer gives, else the first. Each member took its item or its
 %% default in turn, and `U w = {7}' over `union U { int a; float f = 2.5f; }' kept f's 2.5 over a's 7
+cpp_union_agg([member(_, anon, W)|Data], Es, Defs, Data1, Es1) :- W \== none, !, cpp_union_agg(Data, Es, Defs, Data1, Es1).
 cpp_union_agg(Data, [], Defs, [D], []) :- !, ( member(D, Data), D = member(_, M, _), memberchk(M-_, Defs) -> true ; Data = [D|_] ).
 cpp_union_agg([_|Data], ['$no_item'|Es], Defs, Data1, Es1) :- !, cpp_union_agg(Data, Es, Defs, Data1, Es1).
 cpp_union_agg([D|_], [E|_], _, [D], [E]).
@@ -1920,6 +1921,7 @@ cpp_this_are([], _, []).
 cpp_this_are([A|As], P, [B|Bs]) :- cpp_this_is(A, P, B), cpp_this_are(As, P, Bs).
 cpp_agg_inits([], _, _, _, _, []).
 cpp_agg_inits([member(_, '$vptr', _)|Ds], Es, Defs, Obj, L, Inits) :- !, cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits).
+cpp_agg_inits([member(_, anon, W)|Ds], Es, Defs, Obj, L, Inits) :- W \== none, !, cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits).   % an unnamed bit-field takes no item ([dcl.init.aggr]/8; 1.6.196)
 %% FEWER ITEMS THAN MEMBERS: the rest are VALUE-INITIALIZED ([dcl.init.aggr]/5) -- an array zeroed, a class default-
 %% constructed, a scalar zero -- where they were left as garbage; `Grid2 g2{}' names nothing and gets all three
 cpp_agg_inits([member(MT, M, _)|Ds], [], Defs, Obj, L, Inits) :- !,
@@ -1968,7 +1970,7 @@ cpp_agg_member_fault(MT, W) :- nb_getval('$cpp_in_lib', no), cpp_default_ctor_fa
 %% place, an item without a designator at the next one, a member the list skips the hole `'$no_item'', trailing holes
 %% dropped. A list without designators is as written. Why: the values were taken in order with their designators
 %% dropped, so `F l{.b_ = true}' set the FIRST member (`aggconst.cpp').
-cpp_agg_values(Data, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, cpp_agg_slots(Items, Data, 0, [], Slots), !, cpp_reorder_check(Items, Data),   % C++'s order (1.6.122)
+cpp_agg_values(Data0, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, ccl_initialized_members(Data0, Data), cpp_agg_slots(Items, Data, 0, [], Slots), !, cpp_reorder_check(Items, Data),   % C++'s order (1.6.122)
     findall(I, member(I-_, Slots), Is), max_list(Is, Max), cpp_agg_holes(0, Max, Slots, Vs).
 cpp_agg_values(_, Items, Vs) :- findall(V, member(item(_, V), Items), Vs).
 cpp_agg_holes(I, Max, _, []) :- I > Max, !.
@@ -1978,7 +1980,7 @@ cpp_designated(Items) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, !.
 %% for a plain record's): `D e = { .c = 1, .b = 2 };' over a class with default member initializers. THE DESUGARING'S OWN
 %% WARNINGS (cpp_warn/1): w(What, none, Line) in '$cpp_warns', at the statement's line, the program's code alone; the driver
 %% says each once among the others by its line (dr_ir_warnings/1), a walk that a candidate's check runs again adding none
-cpp_reorder_check(Items, Data) :- findall(M, ( member(member(_, M, _), Data), atom(M), \+ sub_atom(M, 0, 1, _, '$') ), Ms), cpp_reorder_walk(Items, Ms, 0).
+cpp_reorder_check(Items, Data) :- findall(M, ( member(member(_, M, _), Data), atom(M), M \== anon, \+ sub_atom(M, 0, 1, _, '$') ), Ms), cpp_reorder_walk(Items, Ms, 0).
 cpp_reorder_walk([], _, _).
 cpp_reorder_walk([item(Ds, _)|Is], Ms, I) :-
     ( Ds = [field(F)|_], nth0(I0, Ms, F) -> ( I0 < I - 1, nth1(I, Ms, Prev) -> cpp_warn(reorder_init(Prev, F)) ; true ), I1 is I0 + 1 ; I1 is I + 1 ), cpp_reorder_walk(Is, Ms, I1).
@@ -2003,6 +2005,11 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% ONE MEMBER FROM ITS ITEM: an array from a nested braced list element by element (the rest zero) or from an array
 %% value as its bytes; a nested aggregate from its own braced list; a class with constructors through them (the
 %% initializer_list one first); a scalar assigned
+%% A CHARACTER ARRAY FROM A STRING LITERAL, bare or in braces ([dcl.init.string]; 1.6.196): the array of the literal, zeros past it,
+%% copied into the member. `struct U { int i; M m; char s[6]; } u = { 5, M(2), "hello" };' was `not lowered yet: lvalue(str(...))', a
+%% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
+cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
+    nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
 cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !,
     findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,

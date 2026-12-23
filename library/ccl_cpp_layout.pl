@@ -559,9 +559,9 @@ cpp_trailing_ret(template(L, TPs, M0), template(L, TPs, M)) :- !, cpp_trailing_r
 cpp_trailing_ret(M, M).
 cpp_norm_members_([], _, []).
 cpp_norm_members_([nested(base(_, [class(_, anon, _, Ns0)]))|Ms], K, Ms1) :- !,            % the same struct in C++'s own shape, which is what it is with default member initializers
-    cpp_anon_unpack(Ns0, Ns), cpp_norm_members_(Ns, 0, Ns1), cpp_norm_members_(Ms, K, Ms2), append(Ns1, Ms2, Ms1).
+    cpp_anon_unpack(Ns0, Ns), cpp_norm_members_(Ns, 0, Ns1), cpp_anon_bounds(Ns1, Ns2), cpp_norm_members_(Ms, K, Ms2), append(Ns2, Ms2, Ms1).
 cpp_norm_members_([nested(base(_, [struct(anon, Ns0)]))|Ms], K, Ms1) :- !,                  % an anonymous struct's members are the class's own (libc++'s compressed pair)
-    cpp_anon_unpack(Ns0, Ns), cpp_norm_members_(Ns, 0, Ns1), cpp_norm_members_(Ms, K, Ms2), append(Ns1, Ms2, Ms1).
+    cpp_anon_unpack(Ns0, Ns), cpp_norm_members_(Ns, 0, Ns1), cpp_anon_bounds(Ns1, Ns2), cpp_norm_members_(Ms, K, Ms2), append(Ns2, Ms2, Ms1).
 cpp_norm_members_([nested(base(_, [union(anon, Ns)]))|Ms], K, [member(base([], [union(anon, Ns1)]), A, none)|Ms1]) :- !,   % an anonymous union: one member, its names reached through it (cpp_data_member)
     K1 is K + 1, atomic_list_concat(['$anon', K1], A), cpp_norm_union_members(Ns, 0, Ns1), cpp_norm_members_(Ms, K1, Ms1).
 cpp_norm_members_([using(_, _)|Ms], K, Ms1) :- !, cpp_norm_members_(Ms, K, Ms1).       % a using-declaration: its constructors are inherited above, a member's name is the base's already (cpp_base_scope)
@@ -593,6 +593,15 @@ cpp_norm_members_([template(L, TPs, method(L2, Qs, Ret, M, [param(this(T), N)|Ps
 cpp_norm_members_([M|Ms], K, [M|Ms1]) :- cpp_norm_members_(Ms, K, Ms1).
 cpp_member_rebody(method(L, Qs, R, N, Ps, V, _), B, method(L, Qs, R, N, Ps, V, B)).
 cpp_member_rebody(ctor(L, Qs, Ps, I, _), B, ctor(L, Qs, Ps, I, B)).
+%% AN ANONYMOUS STRUCT KEEPS ITS OWN BOUNDS AMONG ITS HOLDER'S MEMBERS (1.6.196; [class.mem], the Itanium ABI 2.4): it begins at its
+%% alignment and ends at its size, so where its members alone would lie otherwise -- a first member less aligned than another, a
+%% tail that is padding, a bit-field at either end -- a zero-width bit-field of its alignment stands there, which places what
+%% follows and takes nothing. `struct S { int a; struct { long x; char c; }; char d; };' was 24 bytes with d at 17, where
+%% clang++'s has 32 and 24, a C file's struct and another unit's code too
+cpp_anon_bounds(Ns, Out) :- catch(( ccl_members_layout(Ns, Lays, Size, Al, DSize), Al > 1, memberchk(Al-T, [2-short, 4-int, 8-long, 16-'__int128']) ), _, fail), Lays = [L1|_], !, Z = member(base([], [T]), anon, int(0)),
+    ( L1 = lay(_, T1, _, none), catch(ccl_size_align(T1, _, A1), _, fail), A1 =:= Al -> Out = Out1 ; Out = [Z|Out1] ),
+    last(Lays, LN), ( ( DSize < Size ; LN = lay(_, _, O, bits(BO, W, _)), ( O * 8 + BO + W ) mod ( Al * 8 ) =\= 0 ) -> append(Ns, [Z], Out1) ; Out1 = Ns ).
+cpp_anon_bounds(Ns, Ns).
 %% AN ANONYMOUS STRUCT'S `packed' IS ITS MEMBERS', NEVER ITS HOLDER'S (0.203): its members are the holder's, and GCC's `packed' on it
 %% packs each of them, a member's own `packed' (ccl_packed_field/2) -- libc++ 21's string writes `struct _LIBCPP_PACKED { size_type
 %% __is_long_ : 1; size_type __cap_ : 63; };' in its `__long', and the marker, carried into `__long', packed the whole string at one
