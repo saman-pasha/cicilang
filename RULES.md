@@ -2803,17 +2803,33 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang has it (`ccl_wchr_value/2`). `test/c/run/widestrs.c`. (1.6.182)
 - AN ESCAPE PAST ITS LITERAL'S ELEMENT IS CLANG'S ERROR (1.6.182; C 6.4.4.4/9, [lex.ccon]/8): `'\x1234'`, `"\777"`, `u"\x10000"`
   and `L'\x100000000'` are `hex escape sequence out of range` and `octal escape sequence out of range` at the literal's line, an
-  element of eight bits a plain and a u8 literal's, sixteen a u one's, thirty-two a U and an L one's (`pp_lit_range/5` over
-  `pp_lit_esc/4`, the file's own literals that the preprocessor's run reads). A literal among a function-like macro's arguments is
-  the macro's (`pp_lit_depth/4`): `WIDE("\x1234")` of `#define WIDE(s) L ## s` is a wide string after the paste, as clang's
-  literal parser reads it. The build had the escape's low bits and no word. `test/c/escrange.c`, `test/cpp/escrange.cpp`, the
-  driver gate's check. AND A MACRO'S (1.6.187; clang checks a literal where the expansion puts it): an object-like macro's body's
-  literal is checked where the macro is used, `hex escape sequence out of range` at the use's line under the note `expanded from
-  macro 'ESC'` (`dr_lit_one_words/2`, the walk of 1.6.167 over the tokens with the bodies in place, which asked the body's other
-  words alone), and a function-like macro that pastes nothing and stringizes nothing writes its argument's literal as it is,
-  `CH('\777')` of `#define CH(c) c` the error at the argument under the macro's note (`pp_lit_plain_macro/1`); a macro that
-  pastes or stringizes keeps its arguments' literals, as before. Each said nothing. `test/c/escmacros.c`, the driver gate's check.
-  (1.6.182, 1.6.187)
+  element of eight bits a plain and a u8 literal's, sixteen a u one's, thirty-two a U and an L one's (`pp_lw_range/4`). The
+  build had the escape's low bits and no word. `test/c/escrange.c`, `test/cpp/escrange.cpp`, the driver gate's check. AND WHERE A
+  MACRO PUTS THE LITERAL (1.6.187, 1.6.196; clang checks a literal where the expansion puts it): a body's at each use under the
+  note `expanded from macro 'ESC'`, an argument's as the body writes it -- `CH('\777')` of `#define CH(c) c` the error, and
+  `WIDE("\x1234")` of `#define WIDE(s) L ## s` a wide string after the paste -- by the walk of the driver's topic
+  (`dr_lit_macro_warns/5`). `test/c/escmacros.c`, the driver gate's check. (1.6.182, 1.6.187, 1.6.196)
+- A LITERAL IS ONE TOKEN TO ITS CLOSING QUOTE, WHATEVER IT HOLDS (1.6.196; C17 6.4.4.4/1 and clang's `LexCharConstant` and
+  `LexStringLiteral`, which ask nothing of the characters): in the preprocessor's mode `''`, `L'ab'`, `u8'ab'`, `'\u12'` and
+  `"\x"` are `tok(lit, Spelling, L)` (`ccl_odd_lit/2`), and a quote that nothing closes begins one token to the line's end,
+  `tok(other, Text, L)` (`ccl_line_rest/2`). The native lexer cuts such a literal into pieces, a quote or a prefix's letter
+  among them that begins no token, and its answer is dropped for the DCG's where it holds one (`ccl_odd_lit_toks/1`). It read
+  `''` on to the line's next quote: `FIRST('', 1) + FIRST('', 20)` over `#define FIRST(x, y) y` was 20 and not 21 with no word,
+  `STR('')` was refused in C++, and `DROP(')` took the parenthesis for its own. The reader's token of such a literal is a value of
+  its kind in the file's own run and an own header's, whose words are said, and a character that begins no token elsewhere
+  (`pp_lit_bad/3`); `''` is no expression anywhere. `test/c/group196/B/charlit1.c` to `charlit8.c`. (1.6.196)
+- THE WORDS OF A LITERAL ARE CLANG'S LITERAL PARSERS' (1.6.196; `pp_lit_words/2`, `pp_lw_items/5`, `pp_lw_esc/6`, `pp_lw_ucn/5`,
+  `pp_lw_delim/7`, `pp_lw_ucn_ok/2`, `pp_lw_chars/3`), in the literal's order, each `lw(Words, Flag, Place)`: `L'ab'` is `wide
+  character literals may not contain multiple characters`, `u'ab'` and C23's `u8'ab'` `Unicode character literals may not ...`,
+  errors; a character that the element does not hold, `'é'`, `'\u00e9'`, `u'\U0001F600'`, `character too large for enclosing
+  character literal type`; `\x` and `\u` with no digit, `\u12`, `\x{}`, `\o{9}` and `\N` with no brace each in its words; a
+  surrogate and a value past U+10FFFF `invalid universal character`; and BELOW C23 a universal character name of the basic set,
+  `'\u0041'` and `\N{NULL}`, is `character 'A' cannot be specified by a universal character name` or `universal character name
+  refers to a control character` (C17 6.4.3/2) -- C23 and C++ take them (C23 6.4.4.5, [lex.charset]) --, so that
+  `test/c/run/uniname.c` is built as C23. `character constant too long for its type` is said once, where the characters do not
+  fit in an int, leading NULs apart. `'\u0041'` was a multi-character constant too long for its type, and the errors were
+  `lexical error`, `expected expression` or no word. A name of `\N{...}` that is nobody's says clang's error and not its five
+  notes `did you mean`. (1.6.196)
 
 ### `\N{NAME}`
 
@@ -2862,6 +2878,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `test/c/run/trigraphs.c`. (0.108)
 - Trailing blanks after a final backslash still splice ([lex.phases]/2 as clang reads it; `pp_ends_backslash`); a `//`
   comment ending in a backslash swallows the next line (`pp_join` before `pp_clean`). `test/c/run/splice.c`. (0.99)
+- THE TOKENS OF A CONTINUED LINE STAND ON THEIR OWN PHYSICAL LINES (1.6.196; C17 5.1.1.2/1.2, and clang's place of a token, which
+  `__LINE__` and each word name): in a text line the splice between two tokens is a newline, which the lexers count
+  (`pp_spl_join/2`, `pp_spl_walk/5`); inside a name, a literal or a comment it goes, and its newline stands after the token. A
+  directive's line is joined with none. `{ __LINE__, \` and `__LINE__ }` a line below was one number twice, and a word of a
+  statement after the splice stood at the first line. The driver's reading of the file's tokens joins them so too
+  (`dr_spliced/2`): the reader's lexer takes no backslash outside a directive, and the tokens ended there, so that every word that
+  they confirm or place was lost from the first such line to the file's end. `test/c/group196/B/splice1.c` to `splice3.c`.
+  (1.6.196)
 - `pp_run/3` sends a `#` line to `pp_directive/6`; it lexes a text line (`pp_lex_line/3`, marked since 0.209: the Lexers
   topic) and expands it (`pp_toks/6`, mode `top`), pulling the next lines for a function-like macro's arguments. (M5,
   0.209)
@@ -3133,8 +3157,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before the name. Each said nothing. AND THE FILE'S #define OF A NAME THAT THE COMMAND LINE DEFINED names the LAST `-D` of
   it at its line (`'$pp_cmdline_at'`): `-DX -DX=1` named the first `-D`, and `-UX -DX=1` the `-U`.
 - THE WORDS OF THE FILE'S TEXT ARE CLANG'S WARNINGS (1.6.124; clang's `Lexer`, `CharLiteralParser`,
-  `StringLiteralParser` and `NumericLiteralParser`; `pp_lit_warns/2`, `pp_lit_toks/2`, `pp_lit_one/3`, `pp_lit_body/6`,
-  `pp_esc_known/1`, `pp_esc_rest/3`, `pp_text_warns/2`, `pp_text_col/4`, `pp_big_warns/3`, `pp_big_unsigned/1`,
+  `StringLiteralParser` and `NumericLiteralParser`; `pp_lit_warns/2`, `pp_lit_toks/2`, `pp_lit_words/2`,
+  `pp_esc_known/1`, `pp_text_warns/2`, `pp_text_col/4`, `pp_big_warns/3`, `pp_big_unsigned/1`,
   `pp_rawl/6`, `pp_rawc/7`, `pp_tri_say/8`, `pp_skip_note/2`, `pp_warn_lex/4`; the driver's `dr_pp_lex/2`,
   `dr_late_in_body/2`, `dr_merge_by_line/3`'s lexw): a character constant of two, three or more than four characters is
   `multi-character character constant [-Wmultichar]` -- of four none, a wide one none, an escape one character with its
@@ -21050,11 +21074,11 @@ in the first topic (The ccllib gate).
   `dr_plus_chain/3`, `dr_define_use_line/4`); a floating constant that rounds to an infinity or a nonzero one that
   rounds to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38
   [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text and the target's
-  format (a double literal that rounds to zero is found by its line's text, 1.6.122, `dr_tiny_warns/2`,
-  `dr_tiny_count/3`, `dr_float_spell/5`, `dr_tiny_text/4`: the reader holds it as 0.0, so a line with such a token and
-  as many decimal spellings of no suffix, a nonzero digit and the value zero says `magnitude of floating-point constant
-  too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by its line -- `1e-400` and `2e-324`
-  say it, `4e-324` and `0.0` none); and sizeof of a parameter declared as an array `sizeof on array function parameter
+  format (a double literal that rounds to zero is found by its spelling, 1.6.122, `dr_tiny_warns/2`, `dr_tiny_num/1`:
+  the reader holds it as 0.0, so a decimal or a hexadecimal number of no suffix, a nonzero digit and the value zero says
+  `magnitude of floating-point constant too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by
+  its line, where the macros put it -- `1e-400`, `2e-324` and `0x1p-2000`, 1.6.196, say it, `4e-324`, `0.0` and one that a macro
+  drops none); and sizeof of a parameter declared as an array `sizeof on array function parameter
   will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`.
   (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
@@ -21214,29 +21238,35 @@ in the first topic (The ccllib gate).
   `dr_macro_note/3`, `dr_call_macro/4`, `dr_macro_body/3`, the preprocessor's `pp_macro_place/3`): a format's and a
   size's warning is a candidate of the K-th call of its function from the statement's line (1.6.109), and the calls are
   the file's tokens' and each that the body of a function-like macro invoked there writes, a macro's in a macro's body
-  too -- the first K of them, from the statement's line to its block's end, 2000 tokens at most; the first form walked to
-  the file's end at each warning, 19 s where 1.6.166 took 11 for 400 functions with a format's word each. A token's line
+  too -- the first K of them, in the statements that begin on the line (`dr_stmt_window/3`, 1.6.196: 2000 tokens until then, so
+  that a later statement's call could stand for this one's K-th); the first form walked to the file's end at each warning, 19 s
+  where 1.6.166 took 11 for 400 functions with a format's word each. A token's line
   says where it came from: an integer the file's own; `b(Use, Macro, BodyLine)` a token of the macro's body at the line
   of its #define that holds it, a body over several lines by a backslash having several; `a(Line, Macro, BodyLine)` a
   token of an argument, put where the body names the parameter. The warning stands at the file's line, and its notes
   are `note: expanded from macro 'strcpy'` at each BodyLine from the file's token outwards, in the file that defines the
-  macro -- the run's own #define, or a library header's by its table's places. The macro is the run's as the read left
-  it; a body with `#` or `##` is none. A `_chk` builtin's size word through a macro is named by the macro, clang's
+  macro -- the run's own #define, or a library header's by its table's places. The body is the one in force at the use's line
+  (1.6.188's `dr_macro_body_l/4`, since 1.6.196 for these words too: a format call through a macro that the file `#undef`s
+  later said nothing, and one that it defines again the later body's line). `#` AND `##` ARE DONE (1.6.196; C17 6.10.3.2,
+  6.10.3.3; `dr_macro_hash/6`, `dr_paste/4`, `dr_body_toks/2`): `#x` is one string, `a ## b` the token that the two spellings
+  read as, an argument of no token none, and `__VA_OPT__(...)` its tokens where the rest has one; such a body was put in no
+  place, so that `#define LOG(f, ...) printf(f "\n", ##__VA_ARGS__)`, the common form, said no format's word at all. A `_chk` builtin's size word through a macro is named by the macro, clang's
   readable name. Why: Apple's `<string.h>` and `<stdio.h>` define `strcpy`, `memcpy`, `sprintf` and their kin as macros
   over the `_chk` builtins, so that every fortify and format warning of a Mac's build said nothing, and so did each of a
   program's own macro that wraps a call. `test/c/fortmacro.c` over `lk_secure.h`, as C and as C++, `test/c/macrocalls.c`
   and `test/c/chkdirect.c`, as clang's (a driver check).
-- THE WORDS OF WHAT A MACRO OF THE PROGRAM WRITES (1.6.167; `dr_xwindow/4`, `dr_window/4`, `dr_xtoks/3`, `dr_xflat/2`,
+- THE WORDS OF WHAT A MACRO OF THE PROGRAM WRITES (1.6.167; `dr_xwindow/4`, `dr_stmt_window/3`, `dr_xtoks/3`, `dr_xflat/2`,
   `dr_own_macro/1`, `dr_obj_macro/2`, `dr_define_obj_body/4`, `dr_xnote/4`, `dr_xtok_file/3`, `dr_xscan_new/4`,
-  `dr_xword_note/4`, `dr_spec_macro_warns/4`, `dr_tiny_macro/2`, `dr_tiny_body/2`): the warnings that the file's tokens
+  `dr_xword_note/4`, `dr_spec_macro_warns/4`, `dr_tiny_words/2`): the warnings that the file's tokens
   confirm or give said nothing of a form that a macro writes, the tokens showing the macro's name. THE TOKENS WITH THE
   BODIES IN PLACE: each invocation of a macro of the run, function-like and object-like, is its body's tokens there, a
   macro's in a macro's body too and a macro in its own body left as it is -- the program's own macro and a LIBRARY
   HEADER'S ALIKE: clang says the word of what a system header's macro writes where the program's file uses it (eleven
   forms asked; the step's first form left a library header's macro its name, on a supposition that was not asked). A
   macro's body is read once a run (`dr_macro_body/3`). A LOGICAL NOT ON A COMPARISON'S LEFT, A DANGLING ELSE AND sizeof OVER sizeof are
-  asked over a window of them -- the statement's line to its block's end, 600 tokens at most -- where the file's own
-  tokens show none; A SPECIFIER WRITTEN TWICE, `packed` THAT PACKS NOTHING AND A DOUBLE THAT ROUNDS TO ZERO are scanned
+  asked over a window of them -- the statements that begin on the line, whole (`dr_stmt_window/3`; 600 tokens until 1.6.196, so
+  that a form further on in a long statement said none) -- where the file's own tokens show none, `return !n == 1`'s own word no
+  part of the operand (1.6.196); A SPECIFIER WRITTEN TWICE, `packed` THAT PACKS NOTHING AND A DOUBLE THAT ROUNDS TO ZERO are scanned
   again over the whole file's, and each word that the file's own tokens did not give is said -- THE WHOLE FILE ONLY WHERE
   A MACRO THAT IT NAMES HOLDS WHAT THE SCAN READS (`dr_macro_holds/2`, `dr_used_macros/2`, `dr_macro_has/4`,
   `dr_body_has/3`): a qualifier, a storage word, a sign, a record's key or an attribute; a floating token of value zero;
@@ -21246,17 +21276,21 @@ in the first topic (The ccllib gate).
   that uses the macro, with clang's note `expanded from macro 'M'` at the #define's line that holds the token -- the
   second of a duplicate, the `!`, the `else`, the `/` --, each of a logical not's two notes with it. `#define NOT(a, b)
   (!a == b)`, `#define TWICE const const int` and `#define TINY 1e-400` said nothing at their uses.
-- ... A LITERAL'S WORDS THAT A MACRO WRITES OR IS GIVEN (1.6.167; clang's Sema reads a literal's characters and a
-  number's value where the token is used; `dr_lit_macro_warns/5`, `dr_lit_walk/4`, `dr_lit_line/3`, `dr_lit_spells/3`,
-  `dr_lit_one_words/2`, `dr_lit_raw/5`, `dr_lit_key/5`, `dr_lit_claim/5`, `dr_lit_flat/2`, the preprocessor's
-  `pp_warn_lex/5`): an unknown escape, a multi-character constant and a decimal literal that only an unsigned type
-  holds, in a #define's body, said nothing -- the preprocessor reads the file's own lines for them, and a directive's is
-  none. The walk is over the file's tokens with the bodies in place, in their order: a body's number by its token; a
-  body's string or character constant by its spelling in the #define's line, the line's literals in their order, each
-  lexed alone, and an expansion's tokens met in that order, read by the preprocessor's own walk (`pp_lit_one/3`); and AN
-  ARGUMENT'S LITERAL, `LOG("\q")`, whose word the preprocessor said at the file's line with its column (`lex(C)`): the
-  word whose column ends the same literal is said in the walk's order with the macro's note, and no more as the file's
-  own. A macro that nothing uses says none; a line with a raw string none of its body. BY THE BODY IN FORCE AT THE USE'S LINE
+- ... A LITERAL'S WORDS THAT A MACRO WRITES OR IS GIVEN (1.6.167, 1.6.196; clang's Sema reads a literal's characters and a
+  number's value where the token is used; `dr_lit_macro_warns/5`, `dr_sp_xtoks/2`, `dr_lit_walk/3`, `dr_lit_place/6`,
+  `dr_lit_notes/3`, `dr_lex_codes/2`): where a literal with a word stands in a file that uses a macro, or a macro that it uses holds
+  one, the file's tokens are read in the preprocessor's mode, each literal as it is spelled (`'$dr_sp'`), with the bodies in
+  place, and each literal's words are `pp_lit_words/2`'s where the expansion has it: a body's at each use with the macros' notes,
+  an argument's once for each place that the body gives it, `BOTH('ab')` over `(x + x)` twice, and NONE WHERE THE MACRO DROPS IT
+  OR MAKES A STRING OF IT, `DROP('ab')`, `STR("\q")`. THE NOTES ARE THE WORD'S (clang's checkRangesForMacroArgExpansion): an
+  escape's word has the escape's range and says each level, `KEEP("\q")`; a constant's own word, a number's and an error of the
+  whole constant have the token's place alone and lose the levels of the argument, `KEEP('ab')` none (`dr_arg_notes/3`). A
+  literal's word stands among the comment's and the trigraph's of its line by its column. 1.6.167's walk said the word of an
+  argument that no expansion has, a kept constant's with a note that clang has not, and read a body's literals by their count in
+  the #define's line. IN A CONDITION (`pp_cond_lits/3`; clang's EvaluateValue): `#if 'ab' == 1` says its word at the directive,
+  an operand that is not evaluated too, a macro's with its note, and `L'xy'`, `'\x'` and `''`, `invalid token at start of a
+  preprocessor expression`, are its errors. `test/c/group196/B/charlit3.c`, `charlit7.c`, `condlit1.c` to `condlit3.c`. A macro
+  that nothing uses says none. BY THE BODY IN FORCE AT THE USE'S LINE
   (1.6.188; C17 6.10.3.5, a macro's definition lasts to its #undef; `dr_macro_body_l/4`, `dr_macro_at/3`, `dr_file_defs/3`,
   `dr_macro_body_line/4`, `dr_macro_old_body/2`, `dr_file_def_names/2`): the walk took the run's last body at every use, so
   `#define S "ok"`, a use, then `#undef S`, `#define S "\x100"` and a use said the escape's error at both uses, a false
@@ -21265,6 +21299,16 @@ in the first topic (The ccllib gate).
   an `#undef` is no macro's; a use before the file's first such line, and a macro of a header, the run's table's. A macro that
   the file `#undef`s before its end is walked too, and a macro's use in another's body by the outer use's line, as clang
   expands it. `test/c/laterwords/mc1.c` to `mc4.c`, `me1.c` to `me13.c`. (1.6.188)
+- ... AND THE TEXT OF THE PROGRAM'S OWN HEADERS HAS ITS WORDS (1.6.196; clang reads a header as it reads the file;
+  `dr_own_text/1`, `dr_own_words/3`, `dr_own_lits/3`, `dr_own_key/5`): a comment's `/*`, a trigraph, a literal's escapes,
+  characters and bounds, at the header's line -- each header at each `#include` that the run ran, its lines that the run kept
+  (`'$ccl_live'`, `'$cpp_live'`; 1.6.7) --, placed by the lines of the `#include`s that brought it (`'$pp_own_tops'`) among the
+  preprocessor's words, from the store or not. They were the file's own alone. A literal's error in a header is said so, and with
+  `-w` too, as the file's (`dr_hard_word/1`: `-w` lost it, and the program was built). THE WORDS PAST AN `#include` THAT FINDS NO FILE
+  are none (`dr_pp_past_stop/1`), the file's literals after it said theirs before clang's fatal error. TWO FORMS OF THE FILE'S OWN
+  TEXT: a block comment's end that a backslash splits is `escaped newline between */ characters at block comment end [-Wcomment]`
+  at the star's line and ends it (`pp_split_end/3`), and a raw string over several lines holds no comment (`raw(Close)`, a state
+  of `pp_rawc/7`). `test/c/group196/B/hdrword1.c` to `hdrword4.c`, `textword1.c` to `textword3.c`. (1.6.196)
 - ... A DEPRECATED NAME THROUGH A FUNCTION-LIKE MACRO AND A VALUE THAT A HEADER'S MACRO WRITES (1.6.167;
   `dr_dep_macro/6`, `dr_obj_define_at/4`, `dr_macro_chain/3`, `dr_io_mnote/3`): `#define OLD(x) old(x)` has clang's note
   at the line of the #define that holds the name, as an object-like macro's had (1.6.125); and the note of a
@@ -25491,14 +25535,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   lowering's): a lambda's captured array as a fortify destination, reached through its closure here; C's `-Wconditional-type-mismatch` and `-Wpointer-type-mismatch` of a conditional in a `_Generic`'s
   controlling expression, which the read's pick keeps not (`ccl_generic_pick/3`: the chosen association stands for the
   whole, and the controlling expression is no part of the AST); printf's literal format in a `static_assert`'s operand,
-  which clang 23 takes for no literal (`format string is not a string literal`); a format call through a macro whose
-  body has `#` or `##`, or that the file undefines later, the run's macros being read as its end left them; a double
-  literal that rounds to zero where its spelling is hexadecimal, the line's own decimal text being what the driver
-  reads; clang's note `expanded from macro` past a value thrown away, a string plus an integer and a comparison whose
-  operator a macro writes (`-Wtautological-constant-out-of-range-compare` through `#define LT(a, b) (!a < b)`) -- a
+  which clang 23 checks as any other; clang's note `expanded from macro` at a comparison whose operator a macro writes
+  (`-Wtautological-constant-out-of-range-compare` through `#define LT(a, b) (!a < b)`) -- a
   macro of the compiler's own header, `char c = INT_MAX;`, is noted at this compiler's `library/include/limits.h`, where
-  clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179), and `{ T }`
-  over `#define T true` notes T alone, not stdbool's `true` after it --, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
+  clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179) --, and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
   conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
   argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where clang++ says the word of a
   value as wide as its signed target, and in an initializer that is no constexpr object's every word), a literal's
@@ -25537,20 +25577,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   in C alone -- in C++ the call is an overload's, and clang++'s note names `std::abs` --, and a pointer's, an array's or
   a function's argument (`taking the absolute value of pointer type 'int *' is suspicious`) says none, clang's error of
   the argument standing before it and the build stopping there, and a call in an unevaluated operand, `_Generic`'s and
-  a global's `sizeof`'s (a function's `sizeof`'s since 1.6.191), says none where clang says its word; sizeof over sizeof, a logical not on a comparison's left and a
-  dangling else say nothing where the macro's window of 600 tokens ends before them, nor does a sizeof division or a logical not in a global's initializer, which
-  no lowering of an expression reaches; a
+  a global's `sizeof`'s (a function's `sizeof`'s since 1.6.191), says none where clang says its word; a sizeof division and a
+  logical not in a global's initializer say none, which no lowering of an expression reaches; a
   typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
-  them first; a preprocessor's word after a `#line` stands at the file's own line,
-  where clang counts from the directive; a C++ class's member declaration that declares nothing says none, and C++'s
+  them first; a C++ class's member declaration that declares nothing says none, and C++'s
   `class { int a; };` at file scope is taken where clang++ refuses it twice, and `struct {};` says no `declaration does not declare
-  anything` after its error (a struct of no name is refused since 1.6.191). OF 1.6.124'S WARNINGS: the words of the file's text are the file's own -- a literal, a comment and a
-  trigraph in the program's own header say none, where clang says them in the header after the include's chain --; a
-  literal in a macro's argument that the macro drops or makes a string says its word, where clang says none, and one in
-  an #if's condition none; a literal on a line that a backslash continues is said at the first of the joined lines; a comment
-  between a literal and the next token is said after the literal's word, where clang's lexer reads it first; a block
-  comment's end that a backslash and a newline split, and a raw string over several lines, are not followed; C++'s ISO
-  levels before C++17, which read trigraphs, were not asked. C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
+  anything` after its error (a struct of no name is refused since 1.6.191). OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
   are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; a library
   header's deprecated function says clang's first note and not `expanded from macro '__attribute_deprecated__'`; the
   attribute on a function of no value says none at a header's prototype. OF 1.6.125'S WARNINGS: a deprecated record or
@@ -26012,11 +26044,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   declaration.
 - WHAT A MACRO'S WORDS LEAVE (1.6.167; the driver's topic of what a macro writes): the tokens with the bodies in place
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
-  twice or undefines is read as the run's end left it, and a body with `#` or `##` is not put in place; IN C++ a plain
+  twice or undefines is read as the run's end left it by the note of a conversion's value, and a token that `#` or `##` made has
+  not clang's note `<scratch space>:44: note: expanded from here`; IN C++ a plain
   call and a builtin's of one memory function on one line are both named by the builtin, and a size's word in a global's
-  initializer and in a lambda's body is said after the functions', where clang++ says each at its place;
-  a wide character constant of several characters, clang's `wide character literals may not contain multiple
-  characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
+  initializer and in a lambda's body is said after the functions', where clang++ says each at its place. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the

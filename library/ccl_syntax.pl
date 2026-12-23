@@ -128,18 +128,24 @@ ccl_tokens(Codes, Tokens, Rest) :-
     ;   phrase(ccl_lex(1, Tokens), Codes, Rest) ).
 %% the same over an atom, from a line: the preprocessor's door
 ccl_lex_atom(A, L0, Tokens, Rest) :-
-    (   ccl_native_lexer -> ccl_lex_atom_(A, L0, Tokens, Rest)
+    (   ccl_native_lexer, ccl_lex_atom_(A, L0, Tokens0, Rest0), \+ ccl_odd_lit_toks(Tokens0) -> Tokens = Tokens0, Rest = Rest0
     ;   atom_codes(A, Codes), phrase(ccl_lex(L0, Tokens), Codes, Rest) ).
 ccl_lex_atom_(A, L0, Tokens, Rest) :- nb_getval('$ccl_hash', M), ccl_lex_lang(Lg), ccl_lex_native(A, L0, M, Lg, Tokens, Rest).
 %% THE PREPROCESSOR'S MARKED LEX (0.209): a text line or a macro body in its mode, each token that layout precedes, and the
 %% text's first, wrapped h(T, ['$sp']), the stream's form -- the white space a stringized argument keeps (C17 6.10.3.2/2);
 %% the native lexer's mode `punctsp'
 ccl_lex_atom_marked(A, L0, Tokens, Rest) :-
-    (   ccl_native_lexer, \+ ccl_ucn_text(A) -> ccl_lex_lang(Lg), ccl_lex_native(A, L0, punctsp, Lg, Tokens, Rest)
+    (   ccl_native_lexer, \+ ccl_ucn_text(A), ccl_lex_lang(Lg), ccl_lex_native(A, L0, punctsp, Lg, Tokens0, Rest0), \+ ccl_odd_lit_toks(Tokens0) -> Tokens = Tokens0, Rest = Rest0
     ;   atom_codes(A, Codes), phrase(ccl_lex_marked(L0, Tokens), Codes, Rest) ).
 %% ... A LINE THAT MAY WRITE A NAME WITH A UNIVERSAL CHARACTER NAME (0.228), a `\' before `u', `U' or `N': the DCG's, which
 %% marks such a name with its spelling (ccl_ucn_mark/4); the two lexers make the same tokens
 ccl_ucn_text(A) :- sub_atom(A, B, 1, _, '\\'), B1 is B + 1, sub_atom(A, B1, 1, _, C), memberchk(C, [u, 'U', 'N']), !.
+%% ... AND A LINE WHOSE TOKENS HOLD A QUOTE THAT BEGINS NO LITERAL, OR A LITERAL'S PREFIX ALONE (1.6.196; C17 6.4.4.4/1, clang's
+%% Lexer::LexCharConstant, whose token ends at the second quote): `''', a prefixed constant of several characters, a literal with
+%% an escape that is none, `"\x"', and one that no quote ends, which the DCG takes whole (ccl_pp_token//3). The native lexer
+%% read `''' on to the next quote of the line -- `FIRST('', 1) + FIRST('', 20)' was one constant, `'', 1) + FIRST('', and the
+%% program's value another with no word --, and `L'ab'' as the character L and `'ab''
+ccl_odd_lit_toks(Ts) :- ( member(tok(other, C, _), Ts) ; member(h(tok(other, C, _), _), Ts) ), memberchk(C, [34, 39, 0'L, 0'u, 0'U]), !.
 ccl_native_lexer :- ccl_global('$ccl_lexer', native, _).
 %% the native lexer's language: `cpp', or C's by the identifier's characters (0.221, ccl_id_level/1): `c23', `c' (C11 and C17)
 %% or `c99'
@@ -172,7 +178,14 @@ ccl_lex_point(S, S, S).
 %% a token, and in the preprocessor's mode a character that begins none, a token of its own, tok(other, Code, L) (C17
 %% 6.4/1's last kind; 0.210): `@', `\`', a stray `\' or quote -- `#x' spells it, and the user's file refuses it where it
 %% reaches the reader (ccl_pp_top/3); the lexers stopped there, and a header's line lost its rest
+%% ... A LITERAL THAT THE READER'S TOKENS DO NOT TAKE IS ONE TOKEN TO ITS CLOSING QUOTE ALL THE SAME (1.6.196; clang's lexer asks
+%% nothing of a literal's characters, its CharLiteralParser and StringLiteralParser do where the token is used): `''', `L'ab'',
+%% `u8'ab'', `'\u12'', `"\x"' -- tok(lit, Spelling, L), whose words and errors pp_lit_words/2 says
+ccl_pp_token(L, L, tok(lit, A, L), S0, S) :- S0 = [C|_], ( C =:= 39 ; C =:= 34 ; C =:= 0'L ; C =:= 0'u ; C =:= 0'U ), nb_getval('$ccl_hash', punct), ccl_odd_lit(S0, S), !, ccl_consumed(S0, S, A).
 ccl_pp_token(L0, L1, T, S0, S) :- ccl_token(L0, L1, T0, S0, S), !, ( nb_getval('$ccl_hash', punct), ccl_pp_spelled(T0, S0, S, T1) -> T = T1 ; T = T0 ).
+%% ... A LITERAL THAT NO QUOTE ENDS IS ONE TOKEN TO THE LINE'S END (1.6.196; clang's `missing terminating ' character', C17 6.4/3): the
+%% quote was a token of one character and the line's rest was read on, so that `DROP(');' was a whole invocation
+ccl_pp_token(L, L, tok(other, A, L), S0, S) :- S0 = [C|_], ( C =:= 39 ; C =:= 34 ), nb_getval('$ccl_hash', punct), !, ccl_line_rest(S0, S), ccl_consumed(S0, S, A).
 ccl_pp_token(L, L, tok(other, C, L)) --> { nb_getval('$ccl_hash', punct) }, ccl_other_char(C).
 %% A TOKEN SPELLED AS WRITTEN in the preprocessor's mode (0.211), as a number is: a literal, tok(lit, Spelling, L) -- its
 %% escapes, a raw string's delimiters, a multi-character constant's characters --, a digraph, tok(dg, Spelling, L), and
@@ -186,6 +199,22 @@ ccl_pp_spelled(tok(p, P, L), S0, S, tok(K, A, L)) :- S0 = [C|_], ( C =:= 0'< ; C
 ccl_other_char(C) --> [B], { B >= 192, B < 248, \+ ccl_text_chars }, ccl_utf8_tail(B, C), !.
 ccl_other_char(C) --> [C].
 ccl_consumed(S0, S, A) :- length(S0, N0), length(S, N), K is N0 - N, length(Cs, K), append(Cs, _, S0), !, atom_codes(A, Cs).
+ccl_odd_lit(S0, S) :- ccl_odd_prefix(S0, P, [Q|S1]), ( Q =:= 39 ; Q =:= 34 ), !, ccl_odd_body(S1, Q, B, S),
+    (   Q =:= 34 -> append(B, [34], B1), \+ phrase(ccl_str_body(str, _), B1, [])
+    ;   B == [] -> true
+    ;   P == [] -> \+ phrase(ccl_chr_items([_|_]), B, [])
+    ;   \+ phrase(ccl_wchr_body(_), B, []) ).
+ccl_odd_prefix([0'L|R], [0'L], R) :- !.
+ccl_odd_prefix([0'U|R], [0'U], R) :- !.
+ccl_odd_prefix([0'u, 0'8|R], [0'u, 0'8], R) :- !, ( R = [34|_] -> true ; ccl_lang(cpp) -> true ; ccl_id_level(xid) ).   % C's u8'c' is C23's (6.4.4.5)
+ccl_odd_prefix([0'u|R], [0'u], R) :- !.
+ccl_odd_prefix(R, [], R).
+ccl_line_rest(S, S) :- ( S == [] ; S = [10|_] ), !.
+ccl_line_rest([_|S0], S) :- ccl_line_rest(S0, S).
+ccl_odd_body([Q|S], Q, [], S) :- !.
+ccl_odd_body([C|_], _, _, _) :- C =:= 10, !, fail.
+ccl_odd_body([92, C|R], Q, [92, C|B], S) :- !, ccl_odd_body(R, Q, B, S).
+ccl_odd_body([C|R], Q, [C|B], S) :- ccl_odd_body(R, Q, B, S).
 ccl_layout_ahead(Sp, S, S) :- ( S = [C|R], ( C =:= 10 -> true ; ccl_blank(C) -> true ; C >= 128, ccl_wide_space(S, _) -> true ; C =:= 0'/, R = [D|_], ( D =:= 0'/ ; D =:= 0'* ) ) -> Sp = 1 ; Sp = 0 ).
 
 %% layout: blanks, newlines (counted), and both kinds of comment
