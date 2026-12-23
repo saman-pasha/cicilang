@@ -26287,6 +26287,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 ### Tools and performance
 
+- WHAT STAYS THE SQUARE OF A FORM'S LENGTH (1.6.196, the growth check's rule in Time and memory; each with a small
+  constant, under the linear part at the sizes named): the type of a chain of operators or of conditionals, asked at each
+  of its levels by the check and the lowering (`ccl_type_of/2`; 150 levels 1.8 million steps); blocks nested in blocks,
+  some hundreds deep; a C++ function of N objects with destructors, whose N landing pads each run every destructor that
+  may run there, N squared lines of IR where clang's pads branch into one chain (250 objects 26 s); N overloads of one
+  name called N times, whose every pair is ranked (250 of them 8 s); a file of hundreds of warnings, each of which looks
+  for its place among the file's tokens; and the lists of one entry an own header's `#define`, a skipped group, an
+  included file or a namespace's name (`'$pp_yield'`, `'$pp_skipped'`, `'$pp_files'`, `'$ccl_prog_nsdecl'`), written
+  whole at each, some thousands of entries before it is seen. (1.6.196)
 - `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
   `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
