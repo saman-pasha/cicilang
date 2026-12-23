@@ -356,7 +356,8 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
     findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E70), sort(E70, E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
     ( ir_rc_on -> ck_undeclared_labels(Body, Us8), findall(Ln-undeclared_label(N), ( append(Pre, [Ln-N|_], Us8), \+ memberchk(_-N, Pre) ), E8) ; E8 = [] ),   % each label that the function does not have, where the build goes on (1.6.196)
-    append([E0, E1, E2, E3, E4, E5, E6, E7, E8], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
+    findall(Ln-W9, ck_linkage_clash(Body, Ln, W9), E90), sort(E90, E9),
+    append([E0, E1, E2, E3, E4, E5, E6, E7, E8, E9], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
@@ -367,10 +368,21 @@ ck_form_fail(case) :- ck_fail(case_outside, case, case).
 ck_form_fail(default) :- ck_fail(default_outside, default, default).
 ck_form_fail(multi_default(L2)) :- nb_setval('$ir_fail_note', default(L2)), ck_fail(multi_default, default, default).
 ck_form_fail(label_twice(N)) :- ck_fail(label_twice, N, N).
+ck_form_fail(linkage(K, N, L0)) :- memberchk(K-[New, Old, Kd], [non_extern-['non-extern', extern, declaration], extern-[extern, 'non-extern', definition], static-[static, 'non-static', declaration], non_static-['non-static', static, definition]]), nb_getval('$ck_line', L), ( nb_current('$ccl_src_file', F) -> true ; F = none ),
+    atomic_list_concat([New, ' declaration of \'', N, '\' follows ', Old, ' declaration'], M), nb_setval('$ir_fail_note', prev_at(Kd, here(none, L0))), throw(error(refusal(M, here(F, L)), linkage)).
+ck_form_fail(linkage_type(N, A, B, L0)) :- nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), nb_setval('$ir_fail_note', prev_at(declaration, here(none, L0))), throw(error(not_lowered(redef_type(redefinition, N, A, B)), where(Fn, line(L)))).
 ck_form_fail(extern_init) :- ck_fail(extern_init, extern, extern).
 ck_form_fail(undeclared_label(N)) :- ck_fail(undeclared_label, N, goto(N)).
 ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
 ck_form_fail(bypass(K)) :- nb_getval('$ck_line', L), ck_jump_bypass_fail(K, L).
+%% A BLOCK'S EXTERN OBJECT AND ANOTHER OF ITS NAME IN THE BLOCK (1.6.196; C17 6.7/3, 6.2.2/6, [basic.link]/8; clang's MergeVarDecl):
+%% `extern int q; double q;' is `non-extern declaration of 'q' follows extern declaration', the other order `extern declaration
+%% of 'q' follows non-extern declaration', a static one after it `static ... follows non-static', and one of another type that has no
+%% initializer before it `redefinition of 'q' with a different type: 'double' vs 'int''. Each built with no word
+ck_linkage_clash(Body, Ln, W) :- ck_sub_term(B, Body), nonvar(B), B = block(Is), is_list(Is), memberchk(declaration(_, extern, _, _), Is), append(_, [declaration(L0, S0, _, Vs0)|R], Is), member(var(N, T0, I0), Vs0), atom(N), \+ ( compound(T0), functor(T0, fn, 3) ),
+    once(( member(declaration(Ln, S1, _, Vs1), R), member(var(N1, T1, _), Vs1), N1 == N, \+ ( compound(T1), functor(T1, fn, 3) ) )), integer(Ln),
+    ( S0 == extern, S1 == static -> K = static ; S0 == extern, S1 \== extern -> K = non_extern ; S0 == static, S1 == extern -> K = non_static ; S0 \== extern, S1 == extern, S0 \== typedef -> K = extern ),
+    ( I0 == none, K \== static, K \== non_static, \+ ccl_redef_obj_compat(T0, T1) -> ccl_redef_words(T1, A), ccl_redef_words(T0, B0), W = linkage_type(N, A, B0, L0) ; W = linkage(K, N, L0) ).
 %% A JUMP INTO THE SCOPE OF A C++ INITIALIZATION OR OF A CLEANUP, BY THE SCOPES (1.6.79; [stmt.dcl]/3, GCC's cleanup; clang's
 %% JumpScopeChecker): the walk's own rule (ck_jump_bypass/3) compares the state that falls through to the label with the
 %% goto's, and where the code before the label is dead there is none -- `goto in; int a = 4; in:' in C++ built. A goto, and

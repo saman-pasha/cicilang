@@ -68,3 +68,7 @@ sassert|w|sassert2.cpp|
 ctors|w|ctors3.c|
 numbers|w|numbers1.c|
 numbers|w|numbers2.c|
+linkage|w|linkage1.c|
+linkage|w|linkage2.cpp|
+namelines|w|namelines1.c|
+namelines|w|namelines2.c|
