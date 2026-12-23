@@ -231,3 +231,5 @@ stray|w|sc12.c|
 implicit|w|ig5.c|
 stray|w|sc13.c|
 stray|w|sc14.c|
+ppwords|w|pe1.c|-E
+ppwords|w|pe2.c|-E

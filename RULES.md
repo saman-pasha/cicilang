@@ -3540,6 +3540,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `-w` SILENCES NO ERROR OF THE PREPROCESSOR (1.6.202; `dr_pp_error/1`, `dr_hard_word/1`): since 1.6.196 kept them among the words, `cicilang -w`
   dropped `#foo`'s, a stray `#endif`'s and a macro's call of too many arguments, and built the file with exit status 0. They are said, and
   so is one in a system header's lines, whose warnings alone are not. `pw1.c`, `pw2.c`, `px2.c`. (1.6.202)
+- `-E` SAYS THE PREPROCESSOR'S ERRORS AND HAS THEIR EXIT STATUS (1.6.202; `pp_dir_refuse/2`, `pp_error_on/2`): `cicilang -E` of a file with an
+  `#error` left the rest of the file out with no word and exit status 0, which a configure script reads as the test's answer, and an
+  unknown directive, a stray `#endif`, a condition of no value and a `#define` of no name were passed over. Each is said, in the program's
+  own headers too, the text goes on after it, and the exit status is 1, as clang's; an `#include` that names no file is such an error and stops
+  the text no more. A number that is no constant, `08`, is the parser's and `-E` writes it: it was an error that left no text. `pe1.c`,
+  `pe2.c`. (1.6.202)
 - THE PREPROCESSOR'S WORDS OF A #line, A LINEMARKER, AN #include, A #define, A PRAGMA AND A GUARD (1.6.202, each held to clang 23's):
   `#line 0x10` is `requires a simple digit sequence`, `#line 010` decimal with its warning, a name that is no string `invalid filename for
   #line directive`, a linemarker's flag that is none `invalid flag line marker directive` and a 2 that leaves no file `cannot pop empty
