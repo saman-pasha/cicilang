@@ -5759,12 +5759,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   file and of a header of its own, at the build that reads the header and at the build that the store serves its read
   to; and the refusals, at C17 and at C23, beside the system's `clone`. Reader 207, 232. (1.6.9, 1.6.73)
 - CLANG'S CORRECTION OF A GLOBAL MACRO'S NAME (1.6.198; clang's CorrectTypo, an edit distance over the names in scope;
-  `ccl_use_near/2`, `ccl_use_nearest/5`): `println("x")` and `print("x")` before the program's own function of the name,
+  `ccl_use_near/3`, `ccl_use_nearest/6`): `println("x")` and `print("x")` before the program's own function of the name,
   where `<stdio.h>` declares printf, say `; did you mean 'printf'?` in C++, where printf's one named parameter fits the
   call's count, and in C the note `did you mean 'printf'?` at any count, each with the note `'printf' declared here` at
   the C library's line; `rint` of `<math.h>` is as near to `print` as printf, and clang names neither. The text of the
   macro, whose printf a file with no `<stdio.h>` does not declare, is no part of the program there
-  (`ir_rc_macro_dead/1`), and the error has no note of the macro's expansion. `test/c/group196/A/ne1.cpp` to `ne5.c`,
+  (`ir_rc_macro_dead/1`), and the error has no note of the macro's expansion. `test/c/group196/A/ne1.cpp` to `ne6.cpp`,
   `ml3.cpp`. (1.6.198)
 - ... A BASE NAMED BY A TYPEDEF OR AN ALIAS ([class.derived]/2, [dcl.typedef]/2; 1.6.157; `ccl_cls_alias_key/3` in `ccl_cls_bases/3`
   and `ccl_cls_typed_path/3`): its class's names and its members' types are the class's, the typedef followed a few typedefs deep

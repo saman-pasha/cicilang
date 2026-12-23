@@ -1420,7 +1420,7 @@ dr_remember_expansions(_).
 %% ... but where the error is that nothing declares the macro's name: the call is the program's own (1.6.198), `println("x")' before
 %% the program's println
 dr_note_expansion(F, L, M) :-
-    ( nb_getval('$dr_expansions', Es), member(expansion(L, N, As), Es), \+ ( member(W, ['use of undeclared identifier ''', 'call to undeclared function ''']), atomic_list_concat([W, N, ''''], X), sub_atom(M, 0, _, _, X) )
+    ( nb_getval('$dr_expansions', Es), member(expansion(L, N, As), Es), \+ ( member(expansion(L, N1, _), Es), member(W, ['use of undeclared identifier ''', 'call to undeclared function ''']), atomic_list_concat([W, N1, ''''], X), sub_atom(M, 0, _, _, X) )
     -> dr_place(F, L), write(': note: expanded from macro \''), write(N), write('\' on '), dr_args(As), nl
     ; true ).
 dr_args([]).
