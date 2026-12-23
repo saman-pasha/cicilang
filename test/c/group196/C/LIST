@@ -81,3 +81,7 @@ attrsubj|w|subj9.cpp
 attrsubj|w|subj10.c
 attrsubj|w|subj12.cpp
 attrsubj|r|subj11.cpp
+hasattr|w|has1.c
+hasattr|w|has1.c|-std=c23
+hasattr|w|has2.cpp
+hasattr|r|has2.cpp
