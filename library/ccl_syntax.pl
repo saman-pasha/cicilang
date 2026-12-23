@@ -4219,7 +4219,7 @@ ccl_targs(Env, As) --> ccl_p('<'), ( ccl_targ_list(Env, As), ! ; { As = [] } ), 
 ccl_targ_list(Env, [A|As]) --> ccl_targ(Env, A), ( ccl_p(','), !, ccl_targ_list(Env, As) ; { As = [] } ).
 ccl_targ(_, _, T0, _) :- T0 = [tok(id, N, L), tok(p, '*', _), tok(p, P, _)|_], memberchk(P, ['>', ',']), \+ nb_current('$ccl_lib_unit', yes), ccl_local_variable(N), \+ ccl_known_typedef(genv, N), !, ccl_far(L), ccl_refuse(['expected expression']).   % AN OBJECT'S NAME AND A `*' AS A TEMPLATE'S ARGUMENT (1.6.68): `B<x *>' over a local x is clang++'s `expected expression', where the read gave up at its item
 ccl_targ(Env, A) --> ccl_targ_type(Env, A0), ccl_targ_pack(A0, A), ccl_targ_end, !.
-ccl_targ(_, A) --> ccl_targ_expr(A0), ccl_targ_pack(A0, A).
+ccl_targ(_, A) --> ccl_line(L), ccl_targ_expr(A0), ccl_targ_pack(A0, A), { ccl_targ_const(L, A0) }.
 ccl_targ(Env, A) --> ccl_cpp_unknown_type(either, N), ccl_abstract_or_declarator(Env, base([], [typedef(N)]), Name, A), { Name == anon }, ccl_targ_end, !.   % ... an unknown name's type that no expression reads, `B<U *>' (1.6.63)
 %% A TYPE ARGUMENT NAMES NO DECLARATOR: `cond<A::value && B::value, X, Y>' read `A::value &&' as an rvalue
 %% reference whose declarator-id was `B::value' (the id a declarator may end with since 0.44), swallowed the
@@ -4229,6 +4229,15 @@ ccl_targ(Env, A) --> ccl_cpp_unknown_type(either, N), ccl_abstract_or_declarator
 ccl_targ_type(Env, T) --> ccl_decl_specs(Env, typename, _, Base), ccl_abstract_or_declarator(Env, Base, Name, T), { Name == anon }.
 %% an expression inside `< >': any assignment-expression, a `>' closing it (ccl_op_open/1)
 ccl_targ_expr(E) --> { ccl_targ_enter }, ( ccl_assign_expr(E), !, { ccl_targ_leave } ; { ccl_targ_leave, fail } ).
+%% A TEMPLATE'S ARGUMENT THAT IS NO CONSTANT EXPRESSION (1.6.196; [temp.arg.nontype]/2, [expr.const]/5): `T<n>' over a variable, `T<1 / 0>',
+%% `T<2147483647 + 1>' and `T<g()>' of a function that is not constexpr were each taken, an instance by the expression's spelling, and
+%% `U<300>' over an `unsigned char' parameter too. The parse may leave the road that it reads an argument on, so it keeps each such
+%% expression with its note, and the binding of a class template's value parameter refuses it (cpp_targ_faulty/4)
+ccl_targ_const(L, E) :- ( ccl_lang(cpp), compound(E), ccl_prog_text, \+ ccl_use_in_tmpl, integer(L), ccl_targ_fault(L, E, K) -> ( nb_current('$ccl_targ_faults', Fs) -> true ; Fs = [] ), nb_setval('$ccl_targ_faults', [f(E, K)|Fs]) ; true ).
+ccl_targ_fault(L, E, none) :- ccl_cpp_ub(E, U), !, dr_ub_words(U, Nt), ccl_here(F, _), ccl_ref_note(F, L, ['non-type template argument is not a constant expression'], [n(F, L, Nt)]).
+ccl_targ_fault(L, E, none) :- ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns), !, ccl_ref_note(F, L, ['non-type template argument is not a constant expression'], Ns).
+ccl_targ_fault(_, E, V) :- catch(ccl_const_eval(E, V), _, fail), integer(V), ( V < 0 ; V > 127 ), !.
+ccl_targ_fault(_, E, fp(A)) :- catch(( ccl_type_of(E, T), ccl_is_float(T), ir_type_text(T, A) ), _, fail), !.
 ccl_targ_pack(A, pack(A)) --> ccl_p('...'), !.                                       % `Ts...': the pack expanded
 ccl_targ_pack(A, A) --> [].
 ccl_targ_end(S, S) :- S = [tok(p, V, _)|_], memberchk(V, [',', '>', '>>']).
