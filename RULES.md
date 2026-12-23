@@ -2499,6 +2499,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   there (`dr_typo_kinds/6`, clang's CastExpressionIdValidator and StatementFilterCCC; `break` in a loop or a switch
   alone); its edit distance is at most (length + 2) / 3, the length at least three times it, and two names at the
   nearest distance are no correction (`dr_typo_nearest/4`). In C alone. (`group196/D` typo.)
+- A MEMBER THAT ITS RECORD HAS NOT NAMES THE RECORD (1.6.196; `ir_record_name/2` in `ir_member_words/3`): `no member
+  named 'q' in 'struct pt'` through a typedef `pt_t`, a const one and an array of it, where the typedef stood; a record
+  of no tag by the typedef that names it, where it was `struct <unnamed>`; a union's, which was `not lowered yet:
+  no_member(...)`; and a pointer's `.` names its type with its `(aka 'struct pt *')`. (`group196/D` membername.)
 
 ### Compile and link
 
