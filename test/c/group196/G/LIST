@@ -228,3 +228,5 @@ agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi
 agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi -std=c++20
 agglist|w|agglist3.cpp|
 agglist|w|agglist4.cpp|
+agglist|r|agglist5.cpp|
+agglist|r|agglist6.cpp|
