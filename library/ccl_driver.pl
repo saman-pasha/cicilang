@@ -680,7 +680,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_hscans_said', none), nb_setval('$dr_hscan_rest', []), nb_setval('$dr_err_key', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_folds_after(F), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+            (   nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_hscans_said', none), nb_setval('$dr_word_at', none), nb_setval('$dr_hscan_rest', []), nb_setval('$dr_err_key', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_folds_after(F), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -3570,7 +3570,7 @@ dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1
 dr_close_from([tok(p, '}', L1)|Ts], D, L) :- !, ( D =:= 1 -> L = L1 ; D1 is D - 1, dr_close_from(Ts, D1, L) ).
 dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
 dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_line(What, F, L, L1), _, fail) -> dr_ir_warning(F, Last, checked(What), L1), dr_fmt_macro_done ; true ).   % confirmed by the file's tokens (1.6.107)
-dr_ir_warning(F, Last, What, _) :- once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
+dr_ir_warning(F, Last, What, L) :- nb_setval('$dr_word_at', at(F, L)), once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0, M),   % a typedef's (aka ...) closed (1.6.105)
     ( ( F == Last ; nb_current('$dr_note_file', NF0), NF0 == F ), \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), nb_setval('$dr_note_file', none), dr_warn_level(Fl, K, Fl1),   % a note's file is the last place said, as clang's (1.6.159): a word after a note in its header says no chain again   % a warning or, by -Werror, an error (1.6.120)
     dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
@@ -5131,8 +5131,8 @@ dr_fmt_field(width, '*', 'field width').
 dr_fmt_field(precision, '.*', 'field precision').
 dr_pp_warnings_([]).
 dr_pp_warnings_([warning(F, L, M, Fl, lex(_))|Ws]) :- !, dr_pp_warnings_([warning(F, L, M, Fl)|Ws]).   % a word of the file's text (1.6.124), where the build lowers not
-dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
-dr_pp_warnings_([W|Ws]) :- ( W = warning(_, _, _) -> Fl = ' [-W#warnings]' ; W = warning(_, _, _, Fl) ), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
+dr_pp_warnings_([warning(F, L, M, Fl, note(NF, NL, NT))|Ws]) :- !, nb_setval('$dr_word_at', at(F, L)), ( dr_warn_off(Fl) -> true ; dr_warn_level(Fl, K, Fl1), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_note_line(NF, NL, [NT]) ), dr_pp_warnings_(Ws).   % one with its note (1.6.123)
+dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, _) -> Fl = ' [-W#warnings]' ; W = warning(F, L, _, Fl) ), nb_setval('$dr_word_at', at(F, L)), dr_warn_off(Fl), !, dr_pp_warnings_(Ws).   % turned off by its flag (1.6.119)
 dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W = warning(F, L, M, Fl) ), dr_warn_level(Fl, K, Fl1),   % clang's flag words (1.6.102), #pragma pack's each with its flag or none (1.6.103, pp_pack_note/2), an error by -Werror (1.6.120)
     dr_e_lead(F), dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_pp_warnings_(Ws).
 %% ... -E's words, each of a header led by the #include lines that brought it where the last word was another file's, as clang's
@@ -5171,19 +5171,36 @@ dr_pre_display(F, F).
 %% `-Wno-error=NAME' kept one an error and not, the last deciding. The error's words are the warning's, `error:' and
 %% `[-Werror,-WNAME]', and the file's output is not written (dr_c/5); -w says none, as before
 dr_warn_off(Fl) :- dr_warn_state_fl(Fl, off).
-dr_warn_state_fl(Fl, St) :- nb_current('$dr_wacts', [_|_]), atom(Fl), ( Fl == '' -> N = '$none' ; atom_concat(' [-W', R, Fl), atom_concat(N, ']', R) ), dr_warn_state(N, St).
-dr_warn_state(N, St) :- nb_getval('$dr_wacts', As), foldl(dr_wact(N), As, s(warning, false, false), s(Sv, NoWE, Gl)),
-    ( Sv == ignored -> St = off ; Sv == error -> St = error ; Gl == true, NoWE == false -> St = error ; St = warning ).
+dr_warn_state_fl(Fl, St) :- ( nb_current('$dr_wacts', As0) -> true ; As0 = [] ), dr_diag_acts(As0, As), As = [_|_], atom(Fl), ( Fl == '' -> N = '$none' ; atom_concat(' [-W', R, Fl), atom_concat(N, ']', R) ), dr_warn_state(N, As, St).
+%% A WORD'S STATE IS THE PRAGMAS' BEFORE ITS PLACE AFTER THE COMMAND LINE'S FLAGS (1.6.196; clang's DiagStateMap, looked up at the
+%% diagnostic's location): `push' and `pop' keep and take back what stands between (pp_diag_pragma/2)
+dr_diag_acts(As0, As) :- nb_current('$pp_diags', Ds), Ds \== [], nb_current('$dr_word_at', at(P, L)), integer(L), nb_current('$pp_skipped_of', F), catch(dr_pos_key(F, P, L, K), _, fail), !,
+    reverse(Ds, Ds1), findall(KD-X, ( member(d(Q, LD, X), Ds1), dr_pos_key(F, Q, LD, KD), \+ dr_key_less(K, KD) ), KXs), dr_diag_line(KXs, K, 0, Xs), dr_diag_run(Xs, [], [], Rs), reverse(Rs, As1), append(As0, As1, As).
+dr_diag_acts(As, As).
+%% ... on the word's own line, up to the `pop' of a `push' that the line holds: `QUIET_BEGIN signed char c = 300; QUIET_END'
+dr_diag_line([], _, _, []).
+dr_diag_line([KD-X|KXs], K, N, Xs) :- ( KD \== K -> Xs = [X|Xs1], dr_diag_line(KXs, K, N, Xs1) ; X == pop, N > 0 -> Xs = [] ; ( X == push -> N1 is N + 1 ; N1 = N ), Xs = [X|Xs1], dr_diag_line(KXs, K, N1, Xs1) ).
+dr_diag_run([], Cur, _, Cur).
+dr_diag_run([push|Xs], Cur, St, As) :- !, dr_diag_run(Xs, Cur, [Cur|St], As).
+dr_diag_run([pop|Xs], _, [Cur|St], As) :- !, dr_diag_run(Xs, Cur, St, As).
+dr_diag_run([set(K, G)|Xs], Cur, St, As) :- !, dr_diag_run(Xs, [pragma(G, K)|Cur], St, As).
+dr_diag_run([_|Xs], Cur, St, As) :- dr_diag_run(Xs, Cur, St, As).
+dr_warn_state(N, St) :- nb_getval('$dr_wacts', As), dr_warn_state(N, As, St).
+dr_warn_state(N, As, St) :- foldl(dr_wact(N), As, s(warning, false, false), s(Sv, NoWE, Gl)),
+    ( Sv == fatal -> St = fatal ; Sv == ignored -> St = off ; Sv == error -> St = error ; Gl == true, NoWE == false -> St = error ; St = warning ).
 dr_wact(N, sev(G, P), s(Sv0, W, Gl), s(Sv, W, Gl)) :- dr_wcovers(N, G), !, ( P == off -> Sv = ignored ; Sv0 == error -> Sv = error ; Sv = warning ).
 dr_wact(_, all(P), s(Sv0, W, Gl), s(Sv, W, Gl)) :- !, ( P == off -> Sv = ignored ; Sv0 == error -> Sv = error ; Sv = warning ).
 dr_wact(N, werror(G, on), s(_, W, Gl), s(error, W, Gl)) :- dr_wcovers(N, G), !.
 dr_wact(N, werror(G, off), s(Sv0, _, Gl), s(Sv, true, Gl)) :- dr_wcovers(N, G), !, ( Sv0 == error -> Sv = warning ; Sv = Sv0 ).
 dr_wact(_, werror_all(P), s(Sv, W, _), s(Sv, W, Gl)) :- !, ( P == on -> Gl = true ; Gl = false ).
+dr_wact(N, pragma(G, K), s(_, W0, Gl), s(K, W, Gl)) :- ( G == everything -> true ; dr_wcovers(N, G) ), !, ( K == warning -> W = true ; W = W0 ).   % ... a pragma's `warning' keeps the word one under -Werror
 dr_wact(_, _, S, S).
 dr_wcovers(N, G) :- ( G == N -> true ; dr_wgroup_above(N, G) ).
 dr_wgroup_above(N, G) :- catch(ccl_wparent(N, P), _, fail), ( P == G -> true ; dr_wgroup_above(P, G) ), !.
 %% ... a warning's level and its flag's words: an error counted, its file left with no output (1.6.120)
 dr_warn_level(error, K, '') :- !, dr_stop_check, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = error, dr_error_count ),   % an error that the file's tokens tell (1.6.169, dr_uattr_arg_words/6)
+    nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1), nb_getval('$dr_werrors', E), E1 is E + 1, nb_setval('$dr_werrors', E1).
+dr_warn_level(Fl, 'fatal error', Fl) :- dr_warn_state_fl(Fl, fatal), !, dr_stop_check, nb_setval('$dr_fatal_said', yes),   % `#pragma clang diagnostic fatal' (1.6.196)
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1), nb_getval('$dr_werrors', E), E1 is E + 1, nb_setval('$dr_werrors', E1).
 dr_warn_level(Fl, K, Fl1) :- dr_stop_check, dr_warn_state_fl(Fl, error), !,
     (   dr_fatal_errors -> K = 'fatal error', Fl1 = Fl, nb_setval('$dr_fatal_said', yes)   % the first error of a file under -Wfatal-errors, its flag as a warning's
