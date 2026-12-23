@@ -4012,6 +4012,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `redefinition of 'helper'` at the second header's line, with the note of the first. The items that a guard of one
   macro holds in both headers are one definition (`ccl_guards_at/3`), as the preprocessor makes them, and ccllib's own
   headers are its gate's. `test/c/group196/E/macredef1.c`, `macredef1.cpp`, `macredef2.c`, `macredef2.cpp`. (1.6.196)
+- AN INSTANCE'S FUNCTIONS AND OBJECTS OF A PROGRAM'S OWN MACRO FILE CARRY THE FILE'S TEXT IN THEIR SYMBOLS (1.6.196;
+  `ir_inst_syms/1` in the lowering): `bx_int_get` of v1.pl's `bx<int>` and of v2.pl's are two functions of one name,
+  each `linkonce_odr`, and two units over the two files linked to one of the bodies with no word. The symbol is
+  `bx_int_get.m<fold>`, the fold of the macro file's text and of the files that it loads by a directive, or of a
+  `#cocolog` block's text; the file is the one whose `type_<N>/3` has the longest N that begins the name. Two units
+  over one file share a function and an object as before, and the tree that the doors answer has the plain names.
+  ccllib's own modules, one text in the program, keep theirs. `test/c/group196/E/instfile1.c`, three units over two
+  files. (1.6.196)
 
 ### The reader's door and the item loop
 
@@ -6494,6 +6502,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   enumeration's enumerator `using declaration naming a scoped enumerator is a C++20 extension`, each at its line in a
   namespace, a block and a class, whose lines the reader keeps (`ccl_ue_member_line/1`).
   `test/c/group196/E/usingext1.cpp`. (1.6.196)
+- A FILE'S USING-DIRECTIVE OR USING-DECLARATION GIVES NO NAME TO A LATER NAMESPACE THAT DECLARES IT (1.6.196;
+  [basic.lookup.unqual]/1: the search ends at the first scope that has the name; `cpp_using_rename/5`): after `using
+  namespace lib;`, and after the file's unnamed namespace, whose directive is implicit, every bare use of the names
+  that they bring was renamed in all the items that follow, a namespace's own among them: `namespace { int f(int); }
+  namespace out { namespace { int f(int); } int go() { return f(1); } }` called the file's `f`, and `namespace out {
+  struct D { ... }; }` after `using namespace lib;` used lib's `D`, silent wrong answers. A namespace that declares
+  the name, itself or by its unnamed or inline namespace, or that brings it by a using of its own, keeps it from that
+  declaration on (`cpp_ns_own_name/4`, `cpp_using_seen/3`); a use before it is the directive's name still. What a
+  using brings is seen in its scope as a declaration is (`cpp_ns_using_seen/3`), and A FUNCTION THAT ITS NAMESPACE
+  DECLARES FURTHER ON IS THE OUTER ONE TO A CALL AND AS A VALUE, as an object is (`cpp_ns_not_late/3`; the functions
+  had been left to the calls' own road, which knew the overloads of one scope alone): `int over(int); namespace out {
+  int g() { return over(1); } int over(int); }` called out's. `test/c/group196/E/nsdir1.cpp` to `nsdir4.cpp`.
+  (1.6.196)
+- AN UNNAMED NAMESPACE IN AN INLINE ONE GIVES ITS NAMES TO THE NAMESPACE THAT HOLDS THE INLINE ONE (1.6.196;
+  [namespace.def]/7; `cpp_anon_inner/2` in `cpp_anon_reopen/5`): `namespace w { inline namespace v4 { namespace {
+  struct S { ... }; } } int u() { S s; ... } }` was `variable has incomplete type 'S'`, the implicit directive
+  standing in v4 alone. `test/c/group196/E/inlanon1.cpp`. (1.6.196)
 
 ### The mode and the level
 
@@ -6876,7 +6901,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   int v = 2; namespace n { int k() { return A * 100 + v; } enum { A = 9 }; int v = 7; }` was 907 for clang++'s 102,
   with no word. The namespaces' pass notes what the unit's items have declared so far (`'$cpp_ns_seen'/2`) and leaves
   the key of an enumerator, an object or a type out of an item before its declaration, where an enclosing scope has
-  the name already (`cpp_ns_not_late/3`); a function's name keeps the calls' road. Two namespaces' typedefs of one
+  the name already (`cpp_ns_not_late/3`), a function's too. Two namespaces' typedefs of one
   name are keyed as a header's are (`cpp_ns_typedef_quals/4`): `typedef int T; namespace n { typedef long T; }` was
   one T. A path whose last segment is a namespace and another namespace's enumeration, `n::t` beside `m::n::t`, is the
   nearer one's from the namespace of the use (`cpp_ns_before_enum/3`, `'$cpp_ns_at'`). Fixtures `late1.cpp` to
@@ -7944,6 +7969,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   name here [-Wnon-c-typedef-for-linkage]`, with the note of what is not C's, at its line, and the note of the name.
   AN UNNAMED CLASS WITH A BASE, `struct : B { int a; } x;` ([class.pre]/1; `ccl_struct_body//3`), was a syntax error.
   `test/c/group196/E/noncompat1.cpp`, `unnbase1.cpp`. (1.6.196)
+- A BASE BY ITS INJECTED-CLASS-NAME WHERE THE DESUGARING'S NAME OF IT IS A PATH (1.6.196; [class.pre]/2,
+  [class.base.init]/2, [basic.lookup.classref]/4): `D() : Base(9) {}` over a virtual base of an unnamed namespace, or
+  one that a namespace shares its name with, was `unknown_initializer(D, Base)` (`cpp_injected_base/3`), and
+  `d.Base::b` over `struct D : Base` of a namespace beside a `struct Base` of the file was
+  `qualified_member_not_a_base` -- the name is looked up in the object's class first (`cpp_object_base_class/3`).
+  `test/c/group196/E/vbinit1.cpp`, `vbinit2.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -12338,111 +12369,114 @@ is in `test/cpp/run/`.
 - **THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES** (1.6.140; the owner's decision of 2026-12-14;
   [basic.link]/9; `cpp_note_itas/2`, `cpp_program_ita/5`, `cpp_member_itas/0`, `cpp_ita_syms/0`, `ir_gname/3`,
   `ir_fn_sym/2`): a free function of external linkage that the unit defines or declares -- at file scope, in a named
-  namespace at any depth, in the program's own header -- and a method of a class of the program, plain, const or static,
-  is emitted and called by the symbol that clang++ gives it: `_Z5twicei`, `_ZN3geo2in5depthEv`, `_ZNK3Acc3getEv`,
-  `_ZN3Acc4madeEii`. The desugaring keeps its own names, `twice.int` and the method's; a table maps each to its symbol
-  (`'$cpp_ita_sym'`), and the lowering asks it at a definition, at a call, at a static member's call through its ABI, at
-  an alias's target and at a member pointer's constant. A function that the unit declares and another unit defines is
-  named by its symbol (`cpp_fn_name/4`), each overload with its own declaration and its own type: `S &pick(int); T
-  pick(double);` and `T t = pick(1.5);` call `_Z4pickd`, where until 1.6.139 both were `pick` with the first one's type
-  and the call was refused `no viable conversion from 'S' to 'T'`. `main`, an `extern "C"` function, a name that a C
-  header declares, a name that starts with `__`, a static function (clang++'s `_ZL2sqi`), an anonymous namespace's and a
-  parameter list that the mangler cannot spell keep the names they had. The C++ gate links
-  `test/cpp/link/names_main.cpp`, built by cicilang++, with `names_helper.cpp`, built by clang++, each calling the
-  other's; `test/cpp/run/itanames.cpp` calls the symbols through asm labels, and a static function's name beside a label
-  of `_Z2sqi`. A function of a type macro's C text is C and keeps C's name (1.6.141, `cpp_ctext_name/1` in
-  `cpp_note_ita/5`): 1.6.140 gave ccllib's instance functions Itanium names in C++. WHAT 1.6.140 BROKE, which the chain
-  over 1.6.145 found in the driver's, the cross and the C++ gates (1.6.146): a method's ref-qualifier is in its symbol,
-  `R` and `O` after its CV-qualifiers, `_ZNR1W4takeEv` and `_ZNO1W4takeEv`, which were one symbol, LLVM's `invalid
-  redefinition` (`cpp_ita_refq/2`); a function that the unit names by an asm label keeps the label (`ccl_asm_of/3` in
-  `cpp_note_itas/2`); a namespace inside an unnamed one, and a member of a class there, keep their names
-  (`cpp_anon_seg/1`), where two units' met at the link; a function declared in an `extern "C"` block of the unit, of a
-  namespace or of a header that the unit includes is C (`cpp_note_c_linkage/1`), where `here` of `byval.h` took
-  `_Z4here1T`; a symbol of characters past ASCII is quoted in the IR (`ir_sym_text/2`); a format warning of a call by a
-  symbol finds the format attribute under the name as written (`ir_fmt_member/6`); and a call of a function of the
-  program's table is a sure callee of the operators' rules over a pointer (`cpp_sure_callee/1`), where its symbol read
-  as a library function's. The names fixture takes a method of each ref-qualifier, each defined out of its class and
-  called from the other unit. A volatile method takes the plain method's symbol (Not done). AND THE CONSTRUCTORS,
-  DESTRUCTORS, OPERATORS AND CONVERSION FUNCTIONS (1.6.147; Itanium 5.1.4, <ctor-dtor-name>, <operator-name>;
-  `cpp_member_itas/0`, `cpp_note_op_ita/5`, `cpp_ita_member_subs/5`, `ir_ita_alias/6`): the desugaring's `P.P.int` is
-  the complete object's `_ZN1PC1Ei`, and `P.dtor.0` `_ZN1PD1Ev`; the base object's, `C2` and `D2`, is the `.nv` twin of a
-  class with a virtual base (`cpp_has_nv_form/1`), and else an alias of the complete one of its linkage, `@_ZN1PC2Ei =
-  alias void (ptr, i32), ptr @_ZN1PC1Ei`, as clang's C1 is of its C2, so that clang++'s derived class finds its base's;
-  the implicit default, copy and move constructors by the parameters `()`, `(const P &)` and `(P &&)`; the deleting
-  destructor, `P.dtor_del.0`, is `_ZN1PD0Ev`, linkonce where it was static, so that a clang++ unit's table finds it in
-  the unit that defines the destructor; a member operator, `_ZN1PpLERKS_`, a member unary one of no parameter `ng`; a
+  namespace at any depth, in the program's own header -- and a method of a class of the program, plain, const or
+  static, is emitted and called by the symbol that clang++ gives it: `_Z5twicei`, `_ZN3geo2in5depthEv`,
+  `_ZNK3Acc3getEv`, `_ZN3Acc4madeEii`. The desugaring keeps its own names, `twice.int` and the method's; a table maps
+  each to its symbol (`'$cpp_ita_sym'`), and the lowering asks it at a definition, at a call, at a static member's
+  call through its ABI, at an alias's target and at a member pointer's constant. A function that the unit declares and
+  another unit defines is named by its symbol (`cpp_fn_name/4`), each overload with its own declaration and its own
+  type: `S &pick(int); T pick(double);` and `T t = pick(1.5);` call `_Z4pickd`, where until 1.6.139 both were `pick`
+  with the first one's type and the call was refused `no viable conversion from 'S' to 'T'`. `main`, an `extern "C"`
+  function, a name that a C header declares, a name that starts with `__`, a static function (clang++'s `_ZL2sqi`) and
+  a parameter list that the mangler cannot spell keep the names they had; an unnamed namespace's take theirs since
+  1.6.196, `_ZN12_GLOBAL__N_11fEi`. The C++ gate links `test/cpp/link/names_main.cpp`, built by cicilang++, with
+  `names_helper.cpp`, built by clang++, each calling the other's; `test/cpp/run/itanames.cpp` calls the symbols
+  through asm labels, and a static function's name beside a label of `_Z2sqi`. A function of a type macro's C text is
+  C and keeps C's name (1.6.141, `cpp_ctext_name/1` in `cpp_note_ita/5`): 1.6.140 gave ccllib's instance functions
+  Itanium names in C++. WHAT 1.6.140 BROKE, which the chain over 1.6.145 found in the driver's, the cross and the C++
+  gates (1.6.146): a method's ref-qualifier is in its symbol, `R` and `O` after its CV-qualifiers, `_ZNR1W4takeEv` and
+  `_ZNO1W4takeEv`, which were one symbol, LLVM's `invalid redefinition` (`cpp_ita_refq/2`); a function that the unit
+  names by an asm label keeps the label (`ccl_asm_of/3` in `cpp_note_itas/2`); a namespace inside an unnamed one, and
+  a member of a class there, keep their names (`cpp_anon_seg/1`), where two units' met at the link; a function
+  declared in an `extern "C"` block of the unit, of a namespace or of a header that the unit includes is C
+  (`cpp_note_c_linkage/1`), where `here` of `byval.h` took `_Z4here1T`; a symbol of characters past ASCII is quoted in
+  the IR (`ir_sym_text/2`); a format warning of a call by a symbol finds the format attribute under the name as
+  written (`ir_fmt_member/6`); and a call of a function of the program's table is a sure callee of the operators'
+  rules over a pointer (`cpp_sure_callee/1`), where its symbol read as a library function's. The names fixture takes a
+  method of each ref-qualifier, each defined out of its class and called from the other unit. A volatile method takes
+  the plain method's symbol (Not done). AND THE CONSTRUCTORS, DESTRUCTORS, OPERATORS AND CONVERSION FUNCTIONS
+  (1.6.147; Itanium 5.1.4, <ctor-dtor-name>, <operator-name>; `cpp_member_itas/0`, `cpp_note_op_ita/5`,
+  `cpp_ita_member_subs/5`, `ir_ita_alias/6`): the desugaring's `P.P.int` is the complete object's `_ZN1PC1Ei`, and
+  `P.dtor.0` `_ZN1PD1Ev`; the base object's, `C2` and `D2`, is the `.nv` twin of a class with a virtual base
+  (`cpp_has_nv_form/1`), and else an alias of the complete one of its linkage, `@_ZN1PC2Ei = alias void (ptr, i32),
+  ptr @_ZN1PC1Ei`, as clang's C1 is of its C2, so that clang++'s derived class finds its base's; the implicit default,
+  copy and move constructors by the parameters `()`, `(const P &)` and `(P &&)`; the deleting destructor,
+  `P.dtor_del.0`, is `_ZN1PD0Ev`, linkonce where it was static, so that a clang++ unit's table finds it in the unit
+  that defines the destructor; a member operator, `_ZN1PpLERKS_`, a member unary one of no parameter `ng`; a
   conversion function `cv` and its type, resolved in its class, `_ZNK1PcviEv`; a free operator, `_ZplRK1PS1_`, of one
   parameter the unary code, `_ZngRK1P`, in a namespace `_ZN3geoplENS_1PES0_`; a literal operator `li` and its name,
   `_Zli2_py`. A static free operator keeps its name. The C++ gate links `test/cpp/link/specials_main.cpp`, built by
   cicilang++, with `specials_helper.cpp`, built by clang++, each defining a part of a class's members and calling the
   other's, and `test/cpp/run/itaspecials.cpp` calls each symbol through an asm label. AND THE REST OF THE PROGRAM'S
   NAMES (1.6.148; Itanium 5.1.2, <local-name>, <template-args>; `cpp_member_itas/0`): a function template's instance,
-  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`; a hidden friend
-  is a function of its class's namespace, `_Z4peekRK1H` and `_ZN3geo5gpeekERKNS_1GE` (`cpp_note_itas/2`'s clause of a
-  class); a member allocation function, static by [class.free], `_ZN1AnwEm` and `_ZN1AdlEPv`; a namespace's object,
-  `_ZN3geo2hvE`, and a static data member, `_ZN1A4madeE` (`cpp_ita_ns_object/2`, `cpp_static_member/3`), where an
-  anonymous namespace's and a C one keep their names; a local class's members and a closure's, by the enclosing
-  function's encoding and the class's local name, `_ZZ1fiEN3Loc3getEv` and `_ZZ1fiENK3$_0clEi`, a closure's conversion
-  `_ZZ1fiENK3$_0cvPFiiEEv` and its static invoker `_ZZ1fiEN3$_08__invokeEi`, a local class's constructors and destructor
-  with their C2 and D2 (`cpp_ita_local_class/2`, `cpp_ita_local_member/6`), each `internal`, as clang++'s are in a
-  function that is not inline (`ir_odr_link/2`): two units' `static int pick()`, each with its own `struct Loc`, are two
-  classes of one symbol. IN A FUNCTION THAT OTHER UNITS MAY HOLD THEY ARE ONE DEFINITION (1.6.155; Itanium 5.1.8;
-  `cpp_ita_local_odr/2`, `'$cpp_ita_odr'/1`): the members of a local class and of a closure in an inline function, in a
-  member defined in its class and in a template's instance (`cpp_lstable/1`, which names the closure `UlvE_`, `UliE_`,
-  `UlvE0_`) are `linkonce_odr`, `_ZZ1fvENKUlvE_clEv`, as clang++'s are; they were `internal`, each unit's own. AND SUCH A
-  FUNCTION'S STATIC LOCAL IS ONE OBJECT IN THE PROGRAM ([dcl.inline]/6; Itanium 5.1.6, 2.8; `ir_slocal_odr/4` in
-  `ir_static_locals/1`): a function emitted `linkonce_odr` or `weak_odr` gives its static local the local name `_ZZ <the
-  function's encoding> E <name> [<discriminator>]` and its guard `_ZGVZ ...`, of the function's linkage --
-  `_ZZ4nextvE1c`, `_ZZN1Q1nEvE1c_0` for a second `c`, `_ZZZ5twicevENKUliE_clEiE1k` in a closure, `_ZGVZ2tgIiET_S0_E1s`
-  -- where it was the unit's own `@next.c.1`, `internal`: at `-O2` a header's inline function put into its callers counted
-  on each unit's copy, `1 2` where clang++ prints `3 6`. A name that is no source name keeps the unit's own. The C++ gate
-  links `test/cpp/link/odr_main.cpp`, built by cicilang++ at `-O2`, with `odr_helper.cpp`, built by clang++ at `-O2`,
-  over `odr.h`'s inline functions, and builds the two by cicilang++ in one command; `test/cpp/run/inlinestatics.cpp`.
-  AN INLINE FUNCTION AND A MEMBER DEFINED IN ITS CLASS IN THE PROGRAM'S OWN `.cpp` FILE ARE ONE DEFINITION IN THE PROGRAM
-  TOO (1.6.156; [dcl.inline]/6, [class.mfct]/1, [dcl.constexpr]/1; `cpp_note_inline_defs/1`, `'$cpp_inline_def'/1`,
-  `ir_cpp_inline_sto/4` in `ir_function/7`): a free function written `inline`, a `constexpr` function of one definition of its name
-  (the reader's set `'$ccl_cxfns'`, `ccl_note_cxfn/2`, since the reader takes the word off its result), a member defined
-  in its class -- a constructor and its base variant among them -- and a friend defined in its class, each
-  of the program's file and of an Itanium symbol that is no local name, are `linkonce_odr`, as clang++'s are: `inline G
-  &gg()` written in each of two units of cicilang++ was `multiple definition of 'gg()'` at the link, and built with a
-  clang++ unit that holds the same function it made two G, each copy's static local the unit's own. A lazy class's
-  members, a function marked `weak`, `main` and a function of C's name keep their linkage. The C++ gate links
-  `test/cpp/link/inline_a.cpp` and `inline_b.cpp`, both by cicilang++, then `inline_a.cpp` by cicilang++ at `-O2` with
-  `inline_b.cpp` by clang++ at `-O2`. ONE SYMBOL KEEPS ONE NAME (`cpp_ita_sym_put/2`): two instances of one C++ type that the
-  desugaring holds apart, `green<Color>` and `green<ColorT>` over `typedef Color ColorT`, or `B<Color>` and `B<ColorT>`,
-  took one symbol, and LLVM said `invalid redefinition of function '_Z5greenI5ColorEiv'`; the second keeps the
-  desugaring's name, as both did before (`itatwins.cpp`). The C++ gate links `test/cpp/link/insts_main.cpp`, built by
-  cicilang++ at -O2, with
-  `insts_helper.cpp`, built by clang++, each defining a part and calling the other's; compares the symbols of local names
-  that the two objects of `test/cpp/link/locals.cpp` define; links `localsame_a.cpp` with `localsame_b.cpp`, both by
-  cicilang++; and `test/cpp/run/itainsts.cpp` calls the symbols through asm labels. A METHOD'S `volatile` IS `V` BEFORE
-  `K` (1.6.149; Itanium 5.1.5, <CV-qualifiers>; `cpp_ita_cv/2`): `int vol() volatile` is `_ZNV3Acc3volEv`, `int cv() const
-  volatile` `_ZNVK3Acc2cvEv`, a namespace's class's `_ZNVK2ns3Reg4readEv` (`itavolatile.cpp`). TWO METHODS THAT DIFFER
-  BY `volatile` ALONE ARE TWO OVERLOADS (1.6.152; [over.match.funcs]/4; `cpp_vol_viable/1`, `cpp_vol_bonus/2` in
-  `cpp_best_q/5`, `cpp_with_obj_vol/2` beside the object's const, the internal name's `.v` in `cpp_mangle_q/5`): a method
-  that is not volatile is no candidate on a volatile object of the program, and of two, the one whose volatile is the
-  object's ranks first; a volatile method's `this` points to a volatile object (`cpp_this_type/4`), so its own calls take
-  the volatile overloads; a member defined out of its class with `volatile` after its parameters is the volatile one
-  (reader 284, `vol(Sto)` in `ccl_sto_quals/3`, `cpp_sto_quals/3`). The pair was refused by name, `volatile_overload(f)`,
-  since 1.6.149, and before it LLVM said `invalid redefinition`. A MEMBER THAT IS NOT VOLATILE CALLED ON A VOLATILE OBJECT,
-  through `.` or `->`, is clang++'s `'this' argument to member function 'f' has type 'volatile A', but function is not
-  marked volatile` where the class has one member of the name, and `no matching member function for call to 'f'` where it
-  has more (`cpp_vol_this_refuse/2`); it was `no member named 'f' in 'volatile A'`. `volovers.cpp`, `volovers2.cpp`
-  (either order, through pointers); refused, `volobj_one.cpp`, `volobj_two.cpp`, `volobj_ptr.cpp`. TWO MEMBERS OF ONE
-  PARAMETER LIST WHOSE QUALIFIERS DO NOT ORDER ARE AMBIGUOUS (1.6.155; [over.ics.rank]/3.2.6; `cpp_member_cv_ambiguous/4`
-  in `cpp_method/5`): `int f() const; int f() volatile;` called on a plain object is clang++'s `call to member function 'f'
-  is ambiguous`, as neither qualification is a subset of the other; the const one was called. Where one's set holds the
-  other's -- `const` and `const volatile`, none and `const` -- the smaller is chosen as before (`cvoverloads.cpp`); refused,
-  `cvamb_plain.cpp` and `cvamb_arg.cpp`. A FUNCTION
-  OVER A TEMPLATE'S INSTANCE (1.6.149; `'$cpp_ita_late'/6`, `cpp_ita_late_now/3`, `cpp_member_itas/0`): the notes run
-  before any class is registered, where `TD<int>` is no type yet, so `int u1(const TD<int> &);` kept its name `u1`, and
-  `namespace ns { int g(const X<int> &); int g(X<long> *); }` called `g` for both; such a function is noted late, its
-  parameters resolved by `cpp_resolved_params/2` -- the instance made, its default arguments spelled --, at a call of a
-  declaration, `_Z2u1RK2TDIicE` and `_ZN2ns1gERKNS_1XIiEE`, and after the walk for a definition, `_Z1hP1WIlE`. A
-  PARAMETER OVER A TYPEDEF IS NOTED LATE TOO (1.6.156): `int h1(std::string &);`, whose typedef names a library
-  template's instance that no note can spell yet, kept its name `h1`, and a unit of clang++ that defines it named
-  `_Z2h1RNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEE` (`test/cpp/link/inline_a.cpp`'s
-  `length_of`). (1.6.140, 1.6.141, 1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.152, 1.6.156)
+  `twice.int` by 1.6.132's notes (`'$cpp_fninst'`, `cpp_ita_own_fn_instance/7`), is `_Z5twiceIiET_S0_`; a hidden
+  friend is a function of its class's namespace, `_Z4peekRK1H` and `_ZN3geo5gpeekERKNS_1GE` (`cpp_note_itas/2`'s
+  clause of a class); a member allocation function, static by [class.free], `_ZN1AnwEm` and `_ZN1AdlEPv`; a
+  namespace's object, `_ZN3geo2hvE`, and a static data member, `_ZN1A4madeE` (`cpp_ita_ns_object/2`,
+  `cpp_static_member/3`), where an anonymous namespace's and a C one keep their names; a local class's members and a
+  closure's, by the enclosing function's encoding and the class's local name, `_ZZ1fiEN3Loc3getEv` and
+  `_ZZ1fiENK3$_0clEi`, a closure's conversion `_ZZ1fiENK3$_0cvPFiiEEv` and its static invoker
+  `_ZZ1fiEN3$_08__invokeEi`, a local class's constructors and destructor with their C2 and D2
+  (`cpp_ita_local_class/2`, `cpp_ita_local_member/6`), each `internal`, as clang++'s are in a function that is not
+  inline (`ir_odr_link/2`): two units' `static int pick()`, each with its own `struct Loc`, are two classes of one
+  symbol. IN A FUNCTION THAT OTHER UNITS MAY HOLD THEY ARE ONE DEFINITION (1.6.155; Itanium 5.1.8;
+  `cpp_ita_local_odr/2`, `'$cpp_ita_odr'/1`): the members of a local class and of a closure in an inline function, in
+  a member defined in its class and in a template's instance (`cpp_lstable/1`, which names the closure `UlvE_`,
+  `UliE_`, `UlvE0_`) are `linkonce_odr`, `_ZZ1fvENKUlvE_clEv`, as clang++'s are; they were `internal`, each unit's
+  own. AND SUCH A FUNCTION'S STATIC LOCAL IS ONE OBJECT IN THE PROGRAM ([dcl.inline]/6; Itanium 5.1.6, 2.8;
+  `ir_slocal_odr/4` in `ir_static_locals/1`): a function emitted `linkonce_odr` or `weak_odr` gives its static local
+  the local name `_ZZ <the function's encoding> E <name> [<discriminator>]` and its guard `_ZGVZ ...`, of the
+  function's linkage -- `_ZZ4nextvE1c`, `_ZZN1Q1nEvE1c_0` for a second `c`, `_ZZZ5twicevENKUliE_clEiE1k` in a closure,
+  `_ZGVZ2tgIiET_S0_E1s` -- where it was the unit's own `@next.c.1`, `internal`: at `-O2` a header's inline function
+  put into its callers counted on each unit's copy, `1 2` where clang++ prints `3 6`. A name that is no source name
+  keeps the unit's own. The C++ gate links `test/cpp/link/odr_main.cpp`, built by cicilang++ at `-O2`, with
+  `odr_helper.cpp`, built by clang++ at `-O2`, over `odr.h`'s inline functions, and builds the two by cicilang++ in
+  one command; `test/cpp/run/inlinestatics.cpp`. AN INLINE FUNCTION AND A MEMBER DEFINED IN ITS CLASS IN THE PROGRAM'S
+  OWN `.cpp` FILE ARE ONE DEFINITION IN THE PROGRAM TOO (1.6.156; [dcl.inline]/6, [class.mfct]/1, [dcl.constexpr]/1;
+  `cpp_note_inline_defs/1`, `'$cpp_inline_def'/1`, `ir_cpp_inline_sto/4` in `ir_function/7`): a free function written
+  `inline`, a `constexpr` function of one definition of its name (the reader's set `'$ccl_cxfns'`, `ccl_note_cxfn/2`,
+  since the reader takes the word off its result), a member defined in its class -- a constructor and its base variant
+  among them -- and a friend defined in its class, each of the program's file and of an Itanium symbol that is no
+  local name, are `linkonce_odr`, as clang++'s are: `inline G &gg()` written in each of two units of cicilang++ was
+  `multiple definition of 'gg()'` at the link, and built with a clang++ unit that holds the same function it made two
+  G, each copy's static local the unit's own. A lazy class's members, a function marked `weak`, `main` and a function
+  of C's name keep their linkage. The C++ gate links `test/cpp/link/inline_a.cpp` and `inline_b.cpp`, both by
+  cicilang++, then `inline_a.cpp` by cicilang++ at `-O2` with `inline_b.cpp` by clang++ at `-O2`. ONE SYMBOL KEEPS ONE
+  NAME (`cpp_ita_sym_put/2`): two instances of one C++ type that the desugaring holds apart, `green<Color>` and
+  `green<ColorT>` over `typedef Color ColorT`, or `B<Color>` and `B<ColorT>`, took one symbol, and LLVM said `invalid
+  redefinition of function '_Z5greenI5ColorEiv'`; the second keeps the desugaring's name, as both did before
+  (`itatwins.cpp`). The C++ gate links `test/cpp/link/insts_main.cpp`, built by cicilang++ at -O2, with
+  `insts_helper.cpp`, built by clang++, each defining a part and calling the other's; compares the symbols of local
+  names that the two objects of `test/cpp/link/locals.cpp` define; links `localsame_a.cpp` with `localsame_b.cpp`,
+  both by cicilang++; and `test/cpp/run/itainsts.cpp` calls the symbols through asm labels. A METHOD'S `volatile` IS
+  `V` BEFORE `K` (1.6.149; Itanium 5.1.5, <CV-qualifiers>; `cpp_ita_cv/2`): `int vol() volatile` is `_ZNV3Acc3volEv`,
+  `int cv() const volatile` `_ZNVK3Acc2cvEv`, a namespace's class's `_ZNVK2ns3Reg4readEv` (`itavolatile.cpp`). TWO
+  METHODS THAT DIFFER BY `volatile` ALONE ARE TWO OVERLOADS (1.6.152; [over.match.funcs]/4; `cpp_vol_viable/1`,
+  `cpp_vol_bonus/2` in `cpp_best_q/5`, `cpp_with_obj_vol/2` beside the object's const, the internal name's `.v` in
+  `cpp_mangle_q/5`): a method that is not volatile is no candidate on a volatile object of the program, and of two,
+  the one whose volatile is the object's ranks first; a volatile method's `this` points to a volatile object
+  (`cpp_this_type/4`), so its own calls take the volatile overloads; a member defined out of its class with `volatile`
+  after its parameters is the volatile one (reader 284, `vol(Sto)` in `ccl_sto_quals/3`, `cpp_sto_quals/3`). The pair
+  was refused by name, `volatile_overload(f)`, since 1.6.149, and before it LLVM said `invalid redefinition`. A MEMBER
+  THAT IS NOT VOLATILE CALLED ON A VOLATILE OBJECT, through `.` or `->`, is clang++'s `'this' argument to member
+  function 'f' has type 'volatile A', but function is not marked volatile` where the class has one member of the name,
+  and `no matching member function for call to 'f'` where it has more (`cpp_vol_this_refuse/2`); it was `no member
+  named 'f' in 'volatile A'`. `volovers.cpp`, `volovers2.cpp` (either order, through pointers); refused,
+  `volobj_one.cpp`, `volobj_two.cpp`, `volobj_ptr.cpp`. TWO MEMBERS OF ONE PARAMETER LIST WHOSE QUALIFIERS DO NOT
+  ORDER ARE AMBIGUOUS (1.6.155; [over.ics.rank]/3.2.6; `cpp_member_cv_ambiguous/4` in `cpp_method/5`): `int f() const;
+  int f() volatile;` called on a plain object is clang++'s `call to member function 'f' is ambiguous`, as neither
+  qualification is a subset of the other; the const one was called. Where one's set holds the other's -- `const` and
+  `const volatile`, none and `const` -- the smaller is chosen as before (`cvoverloads.cpp`); refused,
+  `cvamb_plain.cpp` and `cvamb_arg.cpp`. A FUNCTION OVER A TEMPLATE'S INSTANCE (1.6.149; `'$cpp_ita_late'/6`,
+  `cpp_ita_late_now/3`, `cpp_member_itas/0`): the notes run before any class is registered, where `TD<int>` is no type
+  yet, so `int u1(const TD<int> &);` kept its name `u1`, and `namespace ns { int g(const X<int> &); int g(X<long> *);
+  }` called `g` for both; such a function is noted late, its parameters resolved by `cpp_resolved_params/2` -- the
+  instance made, its default arguments spelled --, at a call of a declaration, `_Z2u1RK2TDIicE` and
+  `_ZN2ns1gERKNS_1XIiEE`, and after the walk for a definition, `_Z1hP1WIlE`. A PARAMETER OVER A TYPEDEF IS NOTED LATE
+  TOO (1.6.156): `int h1(std::string &);`, whose typedef names a library template's instance that no note can spell
+  yet, kept its name `h1`, and a unit of clang++ that defines it named
+  `_Z2h1RNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEE` (`test/cpp/link/inline_a.cpp`'s `length_of`).
+  (1.6.140, 1.6.141, 1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.152, 1.6.156)
 - A CONSTRUCTOR WITH AN ELLIPSIS TAKES MORE ARGUMENTS THAN ITS NAMED PARAMETERS (1.6.155; [dcl.fct]/3,
   [over.match.viable]/2.2; `cpp_ctor_takes/3`, `cpp_ctor_va_of/3`): `W(...)` and `X(int c, ...)`, which the reader marks
   `ctor_va`, take as many arguments as their named parameters ask and more; the function is variadic, so `va_start` reads
@@ -13787,6 +13821,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   clang++'s units do. The symbols of `test/c/group196/E/tikey1.cpp` and `tikey1b.cpp` were compared with clang++'s
   objects' and the four links of the two compilers' units run alike; a class of secondary tables whose key function
   another unit defines keeps its weak copy, as its tables do (1.6.172). (1.6.196)
+- AN UNNAMED NAMESPACE'S FUNCTIONS, OBJECTS, CLASSES' MEMBERS AND TABLES ARE `internal` UNDER CLANG++'S SYMBOLS
+  (1.6.196; [basic.link]/4, Itanium 5.1.4's `_GLOBAL__N_1`; `ir_name_unit_own/1` over `ir_sym_unit_own/1` at a
+  function's, an object's and a base variant's linkage, `cpp_note_itas/2`, `cpp_ita_prog_class/4`,
+  `cpp_ita_ns_object/2` and `cpp_table_link/4`, which left the segment out until then): `namespace { int f(int); int
+  o; struct S { virtual int m(); }; }` is `_ZN12_GLOBAL__N_11fEi`, `_ZN12_GLOBAL__N_11oE`, `_ZN12_GLOBAL__N_11S1mEv`
+  and `_ZTVN12_GLOBAL__N_11SE`, and a function of the file over such a class, `int through(S &)`, is internal too,
+  clang's linkage of a name whose type has none that another unit can name. Each was external under a name with a tag
+  of its unit, `_GLOBAL__N_9xk.f`. An inline namespace in an unnamed one is in the symbol,
+  `_ZN12_GLOBAL__N_12v11W1hEv`: a class's whole path is noted by its key beside its bare name
+  (`'$cpp_own_ns_full'/2`). `test/c/group196/E/anonsym1.cpp` with `anonsym1b.cpp`, two units of the same names, their
+  symbols by aliases and by the assembler. (1.6.196)
 
 ### Structs, unions and bitfields
 
@@ -14254,36 +14299,38 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   the offset to top (`vptr[-2]`), the type_info (`vptr[-1]`), and the slots, where the vptr points. Each slot holds the
   most derived implementation (`cpp_primary_entry`, `cpp_slot_def`, `cpp_slot_impl/4`, `cpp_dtor/2`); a pure slot that
   nothing overrides holds null. (0.34, 0.108, 0.110, 0.174)
-- A CLASS OF THE PROGRAM TAKES CLANG++'S `_ZTV` BY THE KEY FUNCTION (1.6.149, 1.6.150; Itanium 5.2.3, the key function,
-  and 5.1.5's `TV`; `cpp_table_links/2` after `cpp_name_anon_items/2` in `cpp_units/2`, over `'$cpp_table'/2`, which
-  `cpp_vtable/4` notes, and `cpp_key_function/3`): a class that is no local class and is in no unnamed namespace has its
-  table `B.vtable` under `_ZTV1B` (`'$cpp_ita_sym'`), STRONG where
-  the unit defines its key function -- the first member of its body that is a function of its table, declared there alone
-  with no `inline`, the destructor among them; a pure one has no slot of its own and is none --, `linkonce_odr` where it
-  has none or is a template's instance, and kept internal under its own name where another unit defines the key function,
-  which holds the table. A clang++ unit whose constructors name `_ZTV1B` of a class whose key function the program
-  defines found none (`undefined reference to 'vtable for B'`). A CLASS OF SECONDARY TABLES OR VIRTUAL BASES HAS ONE
-  OBJECT OF THEM, ITS VIRTUAL TABLE GROUP (1.6.150; Itanium 2.5.2; `cpp_vt_group_secs/2`, `'$cpp_vt_gmember'/3`,
-  `ir_flush_vt_groups/0`): the primary first, then each secondary in its sub-object's order -- the offsets', which the
-  bases' pre-order and the virtual bases' place at the end give alike --, written as ONE global, `@_ZTV4Nest = linkonce_odr
-  global { T0, T1, T2 } { ... }`, and each secondary's name an internal alias into it; the order of `'$cpp_poly_extra'` put
-  Nest's Q1 table before its Both::R1 table, where clang++'s group has R1's first, and a clang++ constructor that stores
-  the secondary's place as an offset into `_ZTV4Nest` found another table there. Each table's entries are clang++'s, the
-  vbase and vcall offsets of a virtual base's among them; a secondary whose offset the layout cannot say keeps the class's
-  tables its own. THE VTT TAKES CLANG++'S `_ZTT` AND ITS LAYOUT (1.6.151; Itanium 2.6.2; `cpp_vtt_emits/1`, the rule of
-  the construction tables and the VTT below): each class of the program with a virtual base has its VTT, `_ZTT3Dia`, by its
-  tables' linkage (`'$cpp_vtt_sto'/2` in `cpp_table_links_/3`), strong where the unit defines the key function, and an
-  unused `linkonce_odr` one the embedded LLVM drops, as clang++ -O2 does; the construction tables stay the unit's own,
-  internal, whose names the ABI does not share: clang++ keeps its `_ZTC3Dia0_2VD` in a comdat of each unit. A table's
-  member that a global's initializer names is its symbol, `_ZTV2D2` (`ir_gconst/3` by `ir_gname/3`; it was `@D2.vtable`,
-  which the group left undefined). The C++ gate links `test/cpp/link/tables_main.cpp`, built by cicilang++ at -O2, with
-  `tables_helper.cpp`, built by clang++, and compares the tables that the main unit's object defines, strong or weak, with
-  clang++'s object of the unit, its global symbols alone, but for a class of a secondary table and two of a virtual base,
-  which keep their own; an unnamed namespace's class and a local class have no global table in either. A
-  wrong guard runs right by chance: LLVM lays the unit's own tables out in clang++'s order, so a clang++ constructor that
-  finds the program's `_ZTV4Both` finds the secondary table after it; the symbols catch it. Since 1.6.150 every class's
-  tables are compared, Both's, Nest's, VD's, VD2's, VE's and Dia's groups among them, and Nest and Dia, whose constructors
-  are inline in clang++'s unit, catch a group out of order or written apart: the program crashed. (1.6.149, 1.6.150)
+- A CLASS OF THE PROGRAM TAKES CLANG++'S `_ZTV` BY THE KEY FUNCTION (1.6.149, 1.6.150; Itanium 5.2.3, the key
+  function, and 5.1.5's `TV`; `cpp_table_links/2` after `cpp_name_anon_items/2` in `cpp_units/2`, over
+  `'$cpp_table'/2`, which `cpp_vtable/4` notes, and `cpp_key_function/3`): a class that is no local class has its
+  table `B.vtable` under `_ZTV1B` (`'$cpp_ita_sym'`), STRONG where the unit defines its key function -- the first
+  member of its body that is a function of its table, declared there alone with no `inline`, the destructor among
+  them; a pure one has no slot of its own and is none --, `linkonce_odr` where it has none or is a template's
+  instance, and kept internal under its own name where another unit defines the key function, which holds the table. A
+  clang++ unit whose constructors name `_ZTV1B` of a class whose key function the program defines found none
+  (`undefined reference to 'vtable for B'`). A CLASS OF SECONDARY TABLES OR VIRTUAL BASES HAS ONE OBJECT OF THEM, ITS
+  VIRTUAL TABLE GROUP (1.6.150; Itanium 2.5.2; `cpp_vt_group_secs/2`, `'$cpp_vt_gmember'/3`, `ir_flush_vt_groups/0`):
+  the primary first, then each secondary in its sub-object's order -- the offsets', which the bases' pre-order and the
+  virtual bases' place at the end give alike --, written as ONE global, `@_ZTV4Nest = linkonce_odr global { T0, T1, T2
+  } { ... }`, and each secondary's name an internal alias into it; the order of `'$cpp_poly_extra'` put Nest's Q1
+  table before its Both::R1 table, where clang++'s group has R1's first, and a clang++ constructor that stores the
+  secondary's place as an offset into `_ZTV4Nest` found another table there. Each table's entries are clang++'s, the
+  vbase and vcall offsets of a virtual base's among them; a secondary whose offset the layout cannot say keeps the
+  class's tables its own. THE VTT TAKES CLANG++'S `_ZTT` AND ITS LAYOUT (1.6.151; Itanium 2.6.2; `cpp_vtt_emits/1`,
+  the rule of the construction tables and the VTT below): each class of the program with a virtual base has its VTT,
+  `_ZTT3Dia`, by its tables' linkage (`'$cpp_vtt_sto'/2` in `cpp_table_links_/3`), strong where the unit defines the
+  key function, and an unused `linkonce_odr` one the embedded LLVM drops, as clang++ -O2 does; the construction tables
+  stay the unit's own, internal, whose names the ABI does not share: clang++ keeps its `_ZTC3Dia0_2VD` in a comdat of
+  each unit. A table's member that a global's initializer names is its symbol, `_ZTV2D2` (`ir_gconst/3` by
+  `ir_gname/3`; it was `@D2.vtable`, which the group left undefined). The C++ gate links
+  `test/cpp/link/tables_main.cpp`, built by cicilang++ at -O2, with `tables_helper.cpp`, built by clang++, and
+  compares the tables that the main unit's object defines, strong or weak, with clang++'s object of the unit, its
+  global symbols alone, but for a class of a secondary table and two of a virtual base, which keep their own; an
+  unnamed namespace's class, whose table is `internal`, and a local class have no global table in either. A wrong
+  guard runs right by chance: LLVM lays the unit's own tables out in clang++'s order, so a clang++ constructor that
+  finds the program's `_ZTV4Both` finds the secondary table after it; the symbols catch it. Since 1.6.150 every
+  class's tables are compared, Both's, Nest's, VD's, VD2's, VE's and Dia's groups among them, and Nest and Dia, whose
+  constructors are inline in clang++'s unit, catch a group out of order or written apart: the program crashed.
+  (1.6.149, 1.6.150)
 - ON APPLE'S arm64 A CONSTRUCTOR AND A DESTRUCTOR THAT IS NOT THE DELETING ONE RETURN `this` (1.6.177; clang's
   AppleARM64CXXABI, HasThisReturn; `ir_this_ret/1`, `ir_ret_this/3`, `ir_ita_cdtor/1` and its walk of the Itanium symbol;
   fixture `test/cpp/thisret.cpp`, a key function's destructor, a virtual base, a template, an unnamed namespace's class and
@@ -26166,9 +26213,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and
   in C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY is asked for its `static`
   functions alone (1.6.156): a function of the program's of the name and the parameters of a library header's inline
-  function that is not `static` is not asked, and in C++ neither is a header whose summary the read did not write. AN
-  INSTANCE'S `linkonce` FUNCTION is not walked: two units that make one instance's function from two macro files of
-  one type macro's name -- each unit over its own file since 1.6.130 -- link with one of the two bodies and no word.
+  function that is not `static` is not asked, and in C++ neither is a header whose summary the read did not write.
 - C++: WHAT 1.6.44 FOUND BESIDE GCC'S `error` (the C reader's topic of the attribute, the overloads' topic; narrowed at
   1.6.49, whose rule refuses a prvalue for a free function's non-const lvalue reference, at 1.6.51, whose rule refuses a
   member's, a `const volatile` reference's rvalue and an lvalue of another type or of more qualifiers, at 1.6.52, whose
@@ -26858,12 +26903,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: `invalid operands to binary expression`
   says no note of the operator functions that do not take the operands, and an array's braced elements of a class that
-  no constructor makes say the first's words alone. SYMBOLS: an unnamed namespace's functions and objects are external
-  symbols with a tag of their unit (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline
-  namespace is not in them; the type information of a class of secondary tables whose key function another unit
-  defines is weak in every unit; the tables of classes that the unit does not use are in the IR's text; an internal
-  constant or object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr
-  global array of objects is made at run time, so its elements are no constants of the program.
+  no constructor makes say the first's words alone. SYMBOLS: the type information of a class of secondary tables whose
+  key function another unit defines is weak in every unit; the tables of classes that the unit does not use are in the
+  IR's text; an internal constant or object that nothing names is emitted, C's and C++'s, where clang emits none;
+  STATIC STORAGE: a constexpr global array of objects is made at run time, so its elements are no constants of the
+  program.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
   is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to
   requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked for

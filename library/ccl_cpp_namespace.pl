@@ -27,7 +27,8 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_using_join'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
     cpp_reset('$cpp_own_ns'/2), forall(( member(N-NP, Pairs), NP \== [] ), assertz('$cpp_own_ns'(N, NP))),   % the namespace of each of the program's own names, where argument-dependent lookup looks (cpp_adl_fn, 0.134)
     cpp_reset('$cpp_own_ns_full'/2), forall(( member(in(FPath, FI), Flat), FPath \== c, memberchk(inline(_), FPath), ( catch(once(cpp_index_name(FI, FN)), _, fail) ; cpp_ns_enum_name(FI, FN) ), atom(FN), cpp_ns_plain(FPath, FP) ),
-        ( '$cpp_own_ns_full'(FN, _) -> true ; assertz('$cpp_own_ns_full'(FN, FP)) )),   % ... and its whole path where an inline namespace is in it, which a local name spells (0.236: `ZN2ns2in2nfEvE1L')
+        ( ( '$cpp_own_ns_full'(FN, _) -> true ; assertz('$cpp_own_ns_full'(FN, FP)) ), cpp_ns_named_path(FPath, FNP), append(FNP, [FN], FKs), atomic_list_concat(FKs, '.', FK), ( '$cpp_own_ns_full'(FK, _) -> true ; assertz('$cpp_own_ns_full'(FK, FP)) ) )),   % by its key too (1.6.196): a class of an inline namespace in an unnamed one, `_ZN12_GLOBAL__N_12v21S1gEv';
+          % ... and its whole path where an inline namespace is in it, which a local name spells (0.236: `ZN2ns2in2nfEvE1L')
     cpp_reset('$cpp_type_ns'/2), forall(( member(N-NP, Pairs), NP \== [], cpp_ns_final_name(N, NP, Qs, K) ), assertz('$cpp_type_ns'(K, NP))),   % ... and by the name it has once a collision is keyed (0.180), which the type information's names read (cpp_prog_scope/2)
     forall(( member(in(UP, declare(_, base(_, [union(UN, UMs)]))), Flat), atom(UN), UMs \== none, cpp_ns_named_path(UP, UNP), UNP \== [] ), assertz('$cpp_type_ns'(UN, UNP))),   % a plain union's too, which no index name names
     ( nb_current('$ccl_debug', file(_)) -> forall(( member(N-NP, Pairs), NP \== [], \+ '$cpp_dbg_ns'(N, _) ), assertz('$cpp_dbg_ns'(N, NP))) ; true ),
@@ -132,14 +133,18 @@ cpp_anon_nested_in(Is) :- member(I, Is),
     (   I = namespace(_, N, Js), is_list(Js) -> ( \+ cpp_anon_seg(N), member(namespace(_, A, _), Js), cpp_anon_seg(A) -> true ; cpp_anon_nested_in(Js) )
     ;   I = include(_, _, file(_, raw, unit(Js))), is_list(Js) -> cpp_anon_nested_in(Js) ), !.
 cpp_anon_reopen([], _, S, S, []).
-cpp_anon_reopen([namespace(L, N, Js)|Is], P, S0, S, [namespace(L, N, Js2)|Is1]) :- is_list(Js), !, append(P, [N], P1),
+cpp_anon_reopen([namespace(L, N, Js)|Is], P, S0, S, [namespace(L, N, Js2)|Is2]) :- is_list(Js), !, append(P, [N], P1),
     cpp_anon_reopen(Js, P1, S0, S1, Js1),
     ( memberchk(P1-AN, S0) -> Js2 = [using(L, namespace(AN))|Js1] ; Js2 = Js1 ),
     ( \+ memberchk(P1-_, S1), member(namespace(_, A, _), Js), cpp_anon_seg(A) -> S2 = [P1-A|S1] ; S2 = S1 ),
-    cpp_anon_reopen(Is, P, S2, S, Is1).
+    ( N = inline(_), cpp_anon_inner(Js, IA) -> ( memberchk(P-_, S2) -> S3 = S2 ; S3 = [P-IA|S2] ), Is2 = [using(L, namespace(IA))|Is1] ; S3 = S2, Is2 = Is1 ),   % an inline namespace's (1.6.196)
+    cpp_anon_reopen(Is, P, S3, S, Is1).
 cpp_anon_reopen([include(L, Sy, file(F, raw, unit(Js)))|Is], P, S0, S, [include(L, Sy, file(F, raw, unit(Js1)))|Is1]) :- is_list(Js), !,
     cpp_anon_reopen(Js, P, S0, S1, Js1), cpp_anon_reopen(Is, P, S1, S, Is1).
 cpp_anon_reopen([I|Is], P, S0, S, [I|Is1]) :- cpp_anon_reopen(Is, P, S0, S, Is1).
+%% ... AND ONE OF AN INLINE NAMESPACE IN THE SCOPE THAT HOLDS THAT ONE (1.6.196; [namespace.def]/7, the inline namespace's names are the enclosing
+%% one's): `namespace w { inline namespace v4 { namespace { struct S { ... }; } } int u() { S s; ... } }' was `variable has incomplete type 'S''
+cpp_anon_inner(Js, A) :- member(namespace(_, N, Ks), Js), ( cpp_anon_seg(N) -> A = N ; N = inline(_), is_list(Ks), cpp_anon_inner(Ks, A) ), !.
 cpp_anon_quals(Pairs, Qs0, Qs) :-
     findall(Q, ( member(Q, Qs0), \+ ( Q = q(bare, _, P), cpp_anon_ns_path(P) ) ), Qs1),
     findall(q(Ns, N, P), ( member(N-P, Pairs), cpp_anon_ns_path(P), \+ ( member(q(X, N, P), Qs1), X \== bare ), atomic_list_concat(P, '.', Ns) ), Qs2),
@@ -195,8 +200,8 @@ cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(sco
     cpp_using_map(U, NP, Qs, [N-K]), !, ( Ns0 == bare -> KS = N ; atomic_list_concat([Ns0, '.', N], KS) ),
     ( '$cpp_using_join'(KS, K) -> true ; assertz('$cpp_using_join'(KS, K)) ), cpp_ns_rewrite_items(Is, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
-    cpp_rename_names(Is, Map, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
-cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), cpp_ns_not_late(P, Qs0, Qs),
+    cpp_ns_using_seen(U, NP, Qs), cpp_using_rename(Is, Map, P, Qs, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
+cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), ( I = using(_, U), cpp_ns_named_path(P, UP) -> cpp_ns_using_seen(U, UP, Qs0) ; true ), cpp_ns_not_late(P, Qs0, Qs),
     (   catch(once(cpp_index_name(I, N)), _, fail), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
     ;   cpp_ns_enum_name(I, _), cpp_ns_item_path(P, I, PI), cpp_qualify_enum(Qs, PI, I, I1) -> true
     ;   I = typedef(TL, [var(TN, TT, TX)]), atom(TN), cpp_index_key(Qs, P, TN, TK), TK \== TN -> I1 = typedef(TL, [var(TK, TT, TX)])
@@ -212,13 +217,14 @@ cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), cpp_ns
 %% road of the calls (1.6.72, cpp_seen_cands/3), and a name that no outer scope has, its key
 cpp_ns_seen_note(I, P) :- cpp_ns_named_path(P, NP), findall(N, cpp_ns_declares_now(I, N), Ns), forall(( member(N, Ns), \+ '$cpp_ns_seen'(N, NP) ), assertz('$cpp_ns_seen'(N, NP))), !.
 cpp_ns_seen_note(_, _).
+cpp_ns_using_seen(U, NP, Qs) :- ( cpp_using_names(U, NP, Qs, Ns) -> forall(( member(N, Ns), \+ '$cpp_ns_seen'(N, NP) ), assertz('$cpp_ns_seen'(N, NP))) ; true ).   % ... and what a using-directive or -declaration brings into its scope (1.6.196)
 cpp_ns_declares_now(I, N) :- catch(once(cpp_index_name(I, N)), _, fail), atom(N).
 cpp_ns_declares_now(I, N) :- cpp_ns_enum_name(I, N), atom(N).
 cpp_ns_declares_now(declaration(_, _, _, Vs), N) :- member(var(N, _, _), Vs), atom(N).
 cpp_ns_declares_now(typedef(_, Vs), N) :- member(var(N, _, _), Vs), atom(N).
 cpp_ns_declares_now(declare(_, base(_, [S])), N) :- compound(S), arg(1, S, N), atom(N).
 cpp_ns_declares_now(template(_, _, I), N) :- cpp_ns_declares_now(I, N).
-cpp_ns_not_late(P, Qs0, Qs) :- cpp_ns_named_path(P, NP), NP \== [], findall(N-P0, ( member(q(Ns, N, P0), Qs0), Ns \== bare, append(P0, _, NP), P0 \== [], \+ '$cpp_ns_seen'(N, P0), \+ '$cpp_ns_fnname'(N), cpp_ns_outer_seen(P0, N) ), Ls), Ls \== [], !,
+cpp_ns_not_late(P, Qs0, Qs) :- cpp_ns_named_path(P, NP), NP \== [], findall(N-P0, ( member(q(Ns, N, P0), Qs0), Ns \== bare, append(P0, _, NP), P0 \== [], \+ '$cpp_ns_seen'(N, P0), cpp_ns_outer_seen(P0, N) ), Ls), Ls \== [], !,
     findall(Q, ( member(Q, Qs0), Q = q(_, N, P1), \+ memberchk(N-P1, Ls) ), Qs).
 cpp_ns_not_late(_, Qs, Qs).
 cpp_ns_outer_seen(P0, N) :- append(P1, [_|_], P0), '$cpp_ns_seen'(N, P1), !.
@@ -239,11 +245,34 @@ cpp_lib_outer_key(Qs, NP, N, K) :- member(q(_, N, _), Qs), \+ memberchk(q(_, N, 
 %% declaration's or the directive's namespace found from the scope's own outwards, as a qualified name is, cpp_abs_ns_path).
 %% `using b::f; ... f()' called a::f, and `using namespace b; S s; g(2)' was a's S and a's g, silent wrong answers.
 cpp_using_map(name(scoped(Path, N)), NP, Qs, [N-K]) :- atom(N), cpp_abs_ns_path(Path, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), Ns \== bare, !, atomic_list_concat([Ns, '.', N], K).
-cpp_using_map(namespace(Q), NP, Qs, Map) :- cpp_using_ns_segs(Q, Segs), Segs \== [],
-    (   Segs = [global|Abs] -> Cand = Abs
-    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( memberchk(q(_, _, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ) -> true ),   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
+cpp_using_map(namespace(Q), NP, Qs, Map) :- cpp_using_ns_segs(Q, Segs), Segs \== [], cpp_using_cand(Segs, NP, Qs, Cand),
     findall(N-K, ( member(q(Ns, N, Cand), Qs), Ns \== bare, atomic_list_concat([Ns, '.', N], K) ), Map), !.
 cpp_using_map(_, _, _, []).
+%% ... BUT NOT INSIDE A LATER NAMESPACE THAT DECLARES THE NAME ITSELF (1.6.196; [basic.lookup.unqual]/1: the search ends at the first scope that
+%% declares it): `namespace { int f(int) { return 2; } } namespace out { namespace { int f(int) { return 12; } } int go() { return f(1); } }' and
+%% `using namespace lib;' before a `namespace out' of its own `f' gave lib's `f' in `out', silent wrong answers. Such a namespace, one whose
+%% unnamed or inline namespace declares the name or whose own using-directive or using-declaration brings it, keeps the name for itself
+%% from its declaration on: a use before it, in the namespace's items above, is the directive's name still ([basic.lookup.unqual]/4), so the
+%% names it declares later wait in Own until the item that declares them; Sn holds what the walk saw declared, a path and a name each
+cpp_using_rename(Is, Map, P, Qs, Is1) :- cpp_using_rename(Is, Map, [], P, Qs, [], _, Is1).
+cpp_using_rename([], _, _, _, _, Sn, Sn, []).
+cpp_using_rename([namespace(L, N, Js)|Is], Map, Own, P, Qs, S0, S, [namespace(L, N, Js1)|Is1]) :- is_list(Js), !, cpp_ns_path(P, N, P1), cpp_ns_named_path(P1, NP1), append(Map, Own, Map0),
+    findall(M-K, ( member(M-K, Map0), \+ cpp_ns_own_name(M, NP1, Js, Qs) ), Map1),
+    findall(M-K, ( member(M-K, Map0), \+ memberchk(M-K, Map1), \+ cpp_using_seen(M, NP1, S0) ), Own1),
+    cpp_using_rename(Js, Map1, Own1, P1, Qs, S0, S1, Js1), findall(M-K, ( member(M-K, Own), \+ ( cpp_ns_named_path(P, NP), cpp_using_seen(M, NP, S1) ) ), Own2), cpp_using_rename(Is, Map, Own2, P, Qs, S1, S, Is1).
+cpp_using_rename([include(L, Y, file(F, raw, unit(Js)))|Is], Map, Own, P, Qs, S0, S, [include(L, Y, file(F, raw, unit(Js1)))|Is1]) :- is_list(Js), !,
+    cpp_using_rename(Js, Map, Own, P, Qs, S0, S1, Js1), findall(M-K, ( member(M-K, Own), \+ ( cpp_ns_named_path(P, NP), cpp_using_seen(M, NP, S1) ) ), Own2), cpp_using_rename(Is, Map, Own2, P, Qs, S1, S, Is1).
+cpp_using_rename([I|Is], Map, Own, P, Qs, S0, S, [I1|Is1]) :- cpp_ns_named_path(P, NP),
+    ( I = using(_, U) -> ( cpp_using_names(U, NP, Qs, Ds) -> true ; Ds = [] ) ; findall(D, cpp_ns_declares_now(I, D), Ds) ),
+    findall(NP-D, ( member(D, Ds), memberchk(q(_, D, _), Qs) ), Sn), append(Sn, S0, S1), findall(M-K, ( member(M-K, Own), \+ memberchk(M, Ds) ), Own1),
+    append(Map, Own1, Map1), ( Map1 == [] -> I1 = I ; cpp_rename_names(I, Map1, I1) ), cpp_using_rename(Is, Map, Own1, P, Qs, S1, S, Is1).
+cpp_using_seen(M, NP, S) :- ( member(Q-M, S) ; '$cpp_ns_seen'(M, Q) ), append(NP, Segs, Q), \+ ( member(X, Segs), \+ cpp_anon_seg(X) ), !.
+cpp_ns_own_name(M, NP, _, Qs) :- member(q(_, M, Q), Qs), append(NP, Segs, Q), \+ ( member(S, Segs), \+ cpp_anon_seg(S) ), !.
+cpp_ns_own_name(M, NP, Js, Qs) :- member(using(_, U), Js), cpp_using_names(U, NP, Qs, Ms), memberchk(M, Ms), !.
+cpp_using_names(name(scoped(_, N)), _, _, [N]) :- atom(N), !.
+cpp_using_names(namespace(Q), NP, Qs, Ns) :- cpp_using_ns_segs(Q, Segs), Segs \== [], cpp_using_cand(Segs, NP, Qs, Cand), findall(N, member(q(_, N, Cand), Qs), Ns).
+cpp_using_cand([global|Abs], _, _, Abs) :- !.
+cpp_using_cand(Segs, NP, Qs, Cand) :- length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( memberchk(q(_, _, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ), !.   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
 cpp_using_ns_segs(Q, [Q]) :- atom(Q), !.
 cpp_using_ns_segs(scoped(P, X), Segs) :- atom(X), is_list(P), forall(member(S, P), atom(S)), append(P, [X], Segs).
 cpp_using_blocks(T, _, _, T) :- \+ compound(T), !.

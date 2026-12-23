@@ -999,9 +999,14 @@ cpp_immediate_context :- nb_current('$cpp_in_ifce', yes), !.   % `if consteval''
 cpp_immediate_context :- nb_current('$cpp_cur_fn', Cur), atom(Cur), nb_getval('$cpp_making', Ms), memberchk(Cur, Ms), !,
     ( '$cpp_consteval'(Cur) -> true ; assertz('$cpp_consteval'(Cur)), cpp_trace(immediate_escalated(Cur)) ).
 cpp_qual_object(X, Path, C, B) :-
-    ( cpp_scope_class(Path, C) -> true ; cpp_refuse(0, qualified_member_scope(Path)) ),
+    ( catch(cpp_object_base_class(Path, X, C), _, fail) -> true ; cpp_scope_class(Path, C) -> true ; cpp_refuse(0, qualified_member_scope(Path)) ),
     ( cpp_class_of_type_of(X, D) -> true ; cpp_refuse(0, qualified_member_of_unknown(C)) ),
     ( cpp_base_hops(D, C, Hops) -> cpp_hops(X, Hops, B) ; cpp_refuse(0, qualified_member_not_a_base(C, D)) ).
+%% ... THE NAME FIRST IN THE OBJECT'S CLASS (1.6.196; [basic.lookup.classref]/4, [class.pre]/2): `d.Base::b' over `struct D : Base' of a
+%% namespace names D's own base by its injected-class-name, whatever the file's `struct Base' is; it was refused by name
+cpp_object_base_class([N], X, C) :- atom(N), cpp_class_of_type_of(X, D), cpp_injected_up([D], [], N, Ks), sort(Ks, [C]).
+cpp_injected_up([], _, _, []).
+cpp_injected_up([K|Ks], Seen, N, Cs) :- ( memberchk(K, Seen) -> cpp_injected_up(Ks, Seen, N, Cs) ; ( cpp_tmpl_short(K, N) -> Cs = [K|Cs1] ; Cs = Cs1 ), ( catch(cpp_direct_bases(K, Bs), _, fail) -> true ; Bs = [] ), append(Ks, Bs, Ks1), cpp_injected_up(Ks1, [K|Seen], N, Cs1) ).
 cpp_qual_member(B, C, N, E) :- cpp_data_member(C, N, Hops), !, cpp_hops(B, Hops, B1), E = member(B1, N).
 cpp_qual_member(_, C, N, E) :- cpp_static_through_object(C, N, E), !.
 cpp_qual_member(_, C, N, _) :- cpp_refuse(0, no_member(C, N)).

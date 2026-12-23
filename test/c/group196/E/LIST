@@ -178,3 +178,13 @@ unn-place|w|unnplace9.c|
 non-compat|w|noncompat1.cpp|
 non-compat|w|noncompat1.cpp|-Wno-non-c-typedef-for-linkage
 unn-base|r|unnbase1.cpp|-lc++abi
+anon-sym|r|anonsym1.cpp|-w anonsym1b.cpp
+inst-file|e|instfile1.c|instfile1b.c instfile1c.c
+ns-dir|r|nsdir1.cpp|
+ns-dir|r|nsdir2.cpp|
+ns-dir|r|nsdir3.cpp|
+ns-dir|r|nsdir4.cpp|
+anon-inline|r|inlanon1.cpp|
+vb-init|r|vbinit1.cpp|
+vb-init|r|vbinit2.cpp|
+anon-sym|r|anonop1.cpp|
