@@ -863,6 +863,7 @@ ccl_read_unit(Path, How, Unit) :-
     ccl_lang(cpp), nb_getval('$ccl_inc_kind', system), !,
     nb_setval('$ccl_inc_kind', local),
     ccl_sum_file(Path, F),
+    ( nb_current('$ccl_ast_files', Af0), is_list(Af0) -> true ; Af0 = [] ), ( memberchk(F, Af0) -> true ; nb_setval('$ccl_ast_files', [F|Af0]) ),   % the library headers whose items a class's read may ask (1.6.196, ccl_lib_cls_names/2)
     (   ccl_sum_valid(F) -> How = summary, Unit = summary(F)
     ;   ccl_lib_unit(ccl_seed_read(ccl_pp_parse(Path, U1, Info1, Files), U1)), How = preprocessed, ccl_partial(U1, Info1, Unit),
         ccl_sum_dir_ready,   % THE DIRECTORY FIRST (0.106): 0.100 put the AST's write before the summary's, whose mkdir made the directory, so in a fresh or wiped cache the first header's AST met no directory and was lost

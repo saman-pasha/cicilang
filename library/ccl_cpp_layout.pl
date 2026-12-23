@@ -449,7 +449,7 @@ cpp_base_name(B, B) :- atom(B), cpp_class_l(B, _), !.                 % a class'
 %% false_type by overload resolution, was refused base_shape, so `__shared_ptr_deleter_ctor_reqs<_Dp, _Yp, _Tp>::value' did
 %% not fold and `std::shared_ptr<int> sp(new int(7), d)' had no constructor (no_constructor('shared_ptr.int', 2)).
 cpp_base_name(B0, B) :- ( B0 = decltype(E) -> T0 = base([], [decltype(E)]) ; T0 = base([], [typedef(B0)]) ), cpp_type(T0, T), !,   % what came back, when it is not a class's name
-    (   T = base(_, [typedef(B1)]), atom(B1), B1 \== B0 -> B = B1
+    (   T = base(_, [typedef(B1)]), atom(B1), B1 \== B0 -> ( \+ cpp_class_l(B1, _), cpp_alias_class(B1, B2) -> B = B2 ; B = B1 )   % an alias named by a path, `lk::ideep', is its class (1.6.196)
     ;   T = base(_, [S]), cpp_tag_name(S, B1) -> B = B1                                      % a name the tag table resolved to its STRUCT: `__tuple_leaf<_Ip, _Hp, true> : private _Hp' with _Hp an empty class (libc++'s tuple, the empty base optimization)
     ;   cpp_alias_class(B0, B1) -> B = B1                                                    % AN ALIAS OF A CLASS (0.117): `using ZA = Z; struct Y : ZA' -- cpp_type leaves the alias as it is, and `ZA' was refused base_not_registered
     ;   T = base(_, [typedef(B1)]), atom(B1) -> B = B1
@@ -464,7 +464,8 @@ cpp_base_name(B0, _) :- cpp_refuse(0, base_not_a_class(B0)).
 %% base was `base_not_registered', or a virtual one lost (`undeclared('$vb')'), where the first ask stood under a catch that fails
 cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), \+ catch(cpp_class_l(B, _), _, fail), !, throw(E).
 cpp_base_fault(_).
-cpp_alias_class(A, N) :- atom(A), once(ccl_resolve_type(base([], [typedef(A)]), base(_, [S]))), cpp_tag_name(S, N), N \== A.
+cpp_alias_class(A, N) :- atom(A), once(ccl_resolve_type(base([], [typedef(A)]), base(_, [S]))), cpp_tag_name(S, N), N \== A, !.
+cpp_alias_class(A, N) :- atom(A), catch(ccl_typedef_of(A, base(_, [typedef(N)])), _, fail), atom(N), N \== A, catch(cpp_class_l(N, _), _, fail).   % ... of a library header's class, which no tag table holds (1.6.196): `struct C : lk::ideep' over `using ideep = deep;'
 cpp_tag_name(struct(N, _), N) :- atom(N).
 cpp_tag_name(union(N, _), N) :- atom(N).
 cpp_tag_name(class(_, N, _, _), N) :- atom(N).
