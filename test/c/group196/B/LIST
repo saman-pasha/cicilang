@@ -263,3 +263,8 @@ constfold|w|constfold1.c|
 constfold|r|constfold2.c|
 enumconst|w|enumconst1.c|
 litvla|w|litvla1.c|
+constfold|w|constfold3.c|
+nodiscard|w|nodiscard3.cpp|
+blockfold|w|blockfold2.c|
+enumconst|w|enumconst2.c|
+enumconst|r|enumconst3.c|

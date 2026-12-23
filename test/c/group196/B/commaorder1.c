@@ -25,4 +25,5 @@ void h2(void) {
   static char i[2] = { (1, 300), 300 };
   static int m = (1, 2147483647 + 1);
 }
+int m = (1, 2147483647 + 1);
 int main(void) { return 0; }

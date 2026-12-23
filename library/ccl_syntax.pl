@@ -1254,13 +1254,13 @@ ccl_note_block_constants(_, _).
 %% static's and an initialized array, `int e[n] = { 1, 2 };'. The reader puts the value in the name's place there, since the object is no constant
 %% elsewhere: `int a[n];' is a variable length array still. Each was `use of undeclared identifier 'E'', `variable-sized object may not be
 %% initialized' or no constant. '$cf'(N) is an entry of the frame, as '$cv'(N) is: the value under its type, or a double's literal
-ccl_note_block_folds(base(Q, _), Vs) :- ccl_lang(c), memberchk(const, Q), \+ memberchk(volatile, Q), \+ memberchk(constexpr, Q), !,
+ccl_note_block_folds(base(Q, _), Vs) :- ccl_lang(c), memberchk(const, Q), \+ memberchk(volatile, Q), !,
     forall(( member(var(N, T, E0), Vs), atom(N), E0 \== none, ccl_cf(E0, E), ( E = float(_) -> ccl_is_float(T), X = E ; ccl_is_integer(T), T = base(_, S), catch(once(ccl_const_eval(cast(T, E), V)), _, fail), integer(V), X = cast(base([], S), int(V)) ) ), ccl_declare('$cf'(N), X)).
 ccl_note_block_folds(_, _).
-ccl_cf(E0, E) :- compound(E0), ccl_lang(c), ccl_in_block, once(ccl_id_in(E0, _)), \+ catch(ccl_const_eval(E0, _), _, fail), ccl_cf_ids(E0, E1), E1 \== E0, \+ catch(ck_runtime_term(E1, []), _, fail), !, E = E1.
+ccl_cf(E0, E) :- compound(E0), ccl_lang(c), ccl_in_block, !, ccl_cf_ids(E0, E).
 ccl_cf(E, E).
 ccl_cf_ids(id(N), X) :- !, ( atom(N), nb_getval('$ccl_scope', Ls), ccl_frame_with(Ls, N, F), ccl_fr_in(F, '$cf'(N), X0) -> X = X0 ; X = id(N) ).
-ccl_cf_ids(X, X) :- ( \+ compound(X) ; functor(X, K, _), memberchk(K, [sizeof, sizeof_type, alignof_type, alignof_expr, str, wstr, base, ptr, fn, arr]) ), !.
+ccl_cf_ids(X, X) :- ( \+ compound(X) ; X = addr(_) ; X = str(_) ), !.   % `&s' of a static const s is its place
 ccl_cf_ids(X, Y) :- X =.. [K|As], ccl_cf_ids_l(As, Bs), Y =.. [K|Bs].
 ccl_cf_ids_l([], []).
 ccl_cf_ids_l([A|As], [B|Bs]) :- ccl_cf_ids(A, B), ccl_cf_ids_l(As, Bs).
@@ -1269,7 +1269,7 @@ ccl_cf_type(T, T).
 ccl_cf_vars(_, Ds, Ds) :- \+ ccl_lang(c), !.
 ccl_cf_vars(_, [], []).
 ccl_cf_vars(Sto, [V0|Ds0], [V|Ds]) :-
-    (   V0 = var(N, T0, I0), ( memberchk(Sto, [static, extern]) -> ccl_cf_init(I0, I) ; I0 \== none, I0 \== init([]), I = I0 ) -> ccl_cf_type(T0, T), V = var(N, T, I)
+    (   V0 = var(N, T0, I0), ( memberchk(Sto, [static, extern]) -> ccl_cf_init(I0, I) ; I0 \== none, I = I0 ) -> ccl_cf_type(T0, T), V = var(N, T, I)
     ;   V = V0 ), ccl_cf_vars(Sto, Ds0, Ds).
 ccl_cf_init(init(Is0), init(Is)) :- !, findall(item(D, X), ( member(item(D, X0), Is0), ccl_cf_init(X0, X) ), Is).
 ccl_cf_init(X0, X) :- ccl_cf(X0, X).
@@ -1721,6 +1721,7 @@ ccl_cpp_sure(L, E, Ws) :- ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns), 
 %% type's, a variable's and a call's are said where the read takes it, a const object's with the note of its initializer, which a case's and a static assertion's
 %% take too -- `enum { A = p };' over a parameter was `use of undeclared identifier 'A'' at its first use, and `int x : k;' over a variable was taken
 ccl_c_const_fault(L, E) :- ccl_lang(c), compound(E), integer(L), \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), \+ catch(ccl_undecl_in(E), _, fail), ccl_nc_not(E),
+    \+ ( nb_current('$ccl_enum_open', Ons), is_list(Ons), ccl_id_in(E, X), memberchk(X, Ons) ),   % ... an enumerator of the same enumeration, whose value is not told yet
     (   catch(( ccl_type_of(E, T), ccl_is_float(T), ir_type_text(T, A) ), _, fail) -> Ws = ['integer constant expression must have integer type, not \'', A, '\'']
     ;   catch(ck_runtime_term(E, []), _, fail) -> Ws = ['expression is not an integer constant expression'], ccl_c_const_note(L, E, Ws) ), !, ccl_refuse_on(F, L, Ws).
 ccl_c_const_note(L, E, Ws) :- ccl_lang(c), compound(E), integer(L), ccl_nc_not(E), nb_current('$ccl_file', F), catch(ccl_nc(E, F, L, Ns), _, fail), Ns = [n(_, _, [W|_])|_], sub_atom(W, 0, _, _, 'initializer of'), !, ccl_ref_note(F, L, Ws, Ns).
@@ -1778,7 +1779,6 @@ ccl_comma_at(_, _, _, _).
 %% (4, 2);' and `1 || (3, 4)' say none behind what a constant decides, a comparison's words apart, which clang says at once; and a file's
 %% constexpr object's and the in-class initializer of a static member that is not inline say none of the held ones at all. A bound's, an
 %% enumerator's and their kin's, which no CFG has, are said in each part
-ccl_comma_reach(const, dead) :- !.
 ccl_comma_reach(all, all) :- !.
 ccl_comma_reach(_, live).
 %% C'S DEPRECATED NAME IN AN OPERAND THAT THE READ FOLDS OR DROPS (1.6.196; clang says it where its Sema resolves the name): an array's
@@ -1870,7 +1870,7 @@ ccl_nonice_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch
 ccl_nonice_operand(E) :- ccl_nonice(E).
 ccl_nonice_uneval(E) :- ccl_uncomma(E, E1), ccl_nonice(E1), !.
 ccl_uncomma(comma(A, B), bin('+', A1, B1)) :- !, ccl_uncomma(A, A1), ccl_uncomma(B, B1).
-ccl_uncomma(X, Y) :- compound(X), X \= str(_), !, X =.. [F|As], ccl_uncommas(As, Bs), Y =.. [F|Bs].
+ccl_uncomma(X, Y) :- compound(X), !, X =.. [F|As], ccl_uncommas(As, Bs), Y =.. [F|Bs].
 ccl_uncomma(X, X).
 ccl_uncommas([], []).
 ccl_uncommas([A|As], [B|Bs]) :- ccl_uncomma(A, B), ccl_uncommas(As, Bs).
@@ -7449,7 +7449,7 @@ ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E).
 %% the type, in a file's initializer as a file's object's and in a block as a block's static's before the function's other words
 %% (ccl_fold_notes/2, ccl_block_folds/2); it said nothing
 %% ... none of a variable length array's type (1.6.196; C17 6.5.2.5/1): its object was of no size, its items written past it
-ccl_complit_vla(L, T) :- ccl_lang(c), ccl_in_block, ccl_vla_shape(T), !, ccl_here(F, _), ccl_refuse_on(F, L, ['compound literal cannot be of variable-length array type']).
+ccl_complit_vla(L, T) :- ccl_lang(c), ccl_vla_shape(T), !, ccl_here(F, _), ccl_refuse_on(F, L, ['compound literal cannot be of variable-length array type']).
 ccl_complit_vla(_, _).
 ccl_vla_shape(arr(B, E)) :- ( compound(B), catch(ck_runtime_term(B, []), _, fail) -> true ; ccl_vla_shape(E) ).
 ccl_complit_fold(L, T) :- ccl_folds_here(L, [var('', T, none)]).
