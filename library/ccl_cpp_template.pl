@@ -151,6 +151,11 @@ cpp_targ_value(fn(base([], [typedef(N)]), [], false), A) :- atom(N), cpp_class_c
     cpp_targ_value(call(id(N), []), A).
 cpp_targ_value(fn(base([], [typedef(scoped(Path, N))]), [], false), A) :- atom(N), catch(cpp_scope_class(Path, C), _, fail), \+ cpp_class_typedef(C, N, _), cpp_static_fn_owner(C, N, _), !,
     cpp_targ_value(call(scoped(Path, N), []), A).
+%% A POINTER TO MEMBER AS A TEMPLATE ARGUMENT STAYS THE MEMBER THAT IT NAMES (1.6.196; [temp.arg.nontype]/2, Itanium 5.1.5.4): `template<int S::*M>
+%% int m(S s) { return s.*M; }' over `&S::m' had the member's offset for M, a number, and its body was refused,
+%% `pointer_to_member_function_read'; the body's M is `&S::m' as if it were written there, by the class that declares the member
+cpp_targ_value(addr(scoped(Path, N)), addr(scoped([D], N))) :- atom(N), catch(cpp_scope_class(Path, C), _, fail), cpp_targ_member(C, N, D), !.
+cpp_targ_value(cast(memptr(C, _, T), X), addr(scoped([C], N))) :- atom(C), cpp_targ_member_at(C, T, X, N), !.   % ... walked before it was an argument
 cpp_targ_value(A0, A) :- cpp_is_type(A0), !, cpp_type(A0, A).
 cpp_targ_value(pack(X), pack(X)) :- !.
 cpp_targ_value(A0, A) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1),   % IN THE CLASS the argument is written in, as a decltype's expression is: libc++'s __value_func::swap declares `aligned_storage<sizeof(__buf_)>::type __tempbuf', and walked with no context `__buf_' was a name with no type and the bound did not fold
@@ -162,6 +167,13 @@ cpp_targ_value(A0, A) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx,
 %% `int' they were. A parameter of a written type converts the argument to it where it is bound (cpp_vbinds_typed/3).
 cpp_typed_value(A1, V, A) :- integer(V), catch(ccl_type_of(A1, T), _, fail), T \== unknown, ( cpp_value_lit(T, V, A0) -> true ; cpp_enum_value_lit(T, V, A0) ), !, A = A0.
 cpp_typed_value(_, V, int(V)).
+%% ... the class of C and its bases that declares the non-static member N
+cpp_targ_member(C, N, C) :- catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), memberchk(member(_, N, _), Data), !.
+cpp_targ_member(C, N, C) :- catch(cpp_class_method(C, N, Qs, _, _, _), _, fail), \+ memberchk(static, Qs), !.
+cpp_targ_member(C, N, C) :- \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), memberchk(member(_, N, _), Ms), !.   % a plain struct's
+cpp_targ_member(C, N, D) :- catch(cpp_base_scope(C, B), _, fail), cpp_targ_member(B, N, D), !.
+cpp_targ_member_at(C, T, X, N) :- ( catch(cpp_class_l(C, cls(_, Ms, _, _, _)), _, fail) -> true ; catch(ccl_tag(C, Ms), _, fail), is_list(Ms) ),
+    ( member(member(_, N, _), Ms), atom(N) ; catch(cpp_class_method(C, N, _, _, _, _), _, fail), atom(N) ), catch(cpp_member_address(C, N, cast(memptr(_, _, T1), X1)), _, fail), X1 == X, ( T1 == T -> true ; catch(( ccl_type_canon(T1, K1), ccl_type_canon(T, K2) ), _, fail), K1 == K2 ), !.
 %% AN ENUMERATION'S VALUE AS A TEMPLATE ARGUMENT KEEPS ITS TYPE too (0.203; [temp.arg.nontype]/1): the cast of its value to the enum,
 %% named by its tag, so that `X<Color::Red>' and `X<0>' of a placeholder are two classes, `decltype' of the value is the enumeration,
 %% and the type information spells it (`1XIL5Color0EE'). It was its number, an int

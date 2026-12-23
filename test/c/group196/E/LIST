@@ -85,3 +85,5 @@ lib-macro|r|libmacro1.cpp|-isystem sysm
 lib-macro|e|libmacro2.cpp|
 lib-macro|e|libmacro3.cpp|
 adl-macro|r|adlmacro1.cpp|
+unit-types|r|unnamed1.cpp|unnamed1b.cpp
+key-dtor|r|keyd0a.cpp|keyd0b.cpp keyd0c.cpp -lc++abi

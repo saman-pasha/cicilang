@@ -783,6 +783,7 @@ cpp_type_key(cast(base(_, S), X), K) :- cpp_settled_value(X), \+ maplist(atomic,
 cpp_type_key(cast(base(_, S), X), K) :- cpp_settled_value(X), !, cpp_type_key(X, K0), cpp_canon_specs(S, Cs), atomic_list_concat(Cs, '_', SK), atomic_list_concat([K0, SK], '_', K).   % A TYPED VALUE'S CAST (0.199): its value's key and its type, `-5l_long_long'; spelled by its letters the sign went, and `Val<-X>' and `Val<X>' over a long long parameter were one instance
 cpp_type_key(bool(true), '1') :- !.      % a bool argument keys as its NUMBER, so `true' and `1' name one instance and not two
 cpp_type_key(bool(false), '0') :- !.
+cpp_type_key(addr(scoped([C], N)), K) :- atom(C), atom(N), !, atomic_list_concat([C, '_at_', N], K).   % a pointer to member (1.6.196)
 cpp_type_key(addr(id(X)), X) :- atom(X), cpp_nttp_fn_name(X), !.   % a function's address keys as its name (0.206; cpp_nttp_as/4)
 cpp_type_key(id(X), X) :- !.
 cpp_type_key(X, K) :- term_to_atom(X, A), atom_codes(A, Cs), findall(C, ( member(C, Cs), ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ) ), Ds), atom_codes(K, Ds).
