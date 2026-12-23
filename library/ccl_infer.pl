@@ -983,6 +983,14 @@ ccl_carry_builtin(B, Op, T) :- atom(B), ( atom_concat('__builtin_addc', Sz, B) -
 %% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84; GCC's manual, Legacy __sync Built-in Functions, which clang reads): each the
 %% `__atomic_*' builtin of its operation at the order that follows it -- a full barrier, __ATOMIC_SEQ_CST (5), but the lock's
 %% acquire (2) -- and of its pointer's element type (the lowering's ir_call/4 reads this table). Each was `call to undeclared
+%% THE ATOMIC BUILTINS THAT CLANG HOLDS AS ONE EXPRESSION, AN AtomicExpr (1.6.196), and what each gives: a value of the pointee's type,
+%% a bool or nothing. Each has a side effect to clang, a load's too (ir_side_effect_node/1); the lock-free questions and the fences
+%% are calls
+ccl_atomic_expr(B, K) :- atom(B), ( atom_concat('__atomic_', R, B) -> true ; atom_concat('__c11_atomic_', R, B) ), ccl_atomic_expr_(R, K), !.
+ccl_atomic_expr_(R, value) :- memberchk(R, [load, load_n, exchange, exchange_n, add_fetch, sub_fetch, and_fetch, or_fetch, xor_fetch, nand_fetch, max_fetch, min_fetch]).
+ccl_atomic_expr_(R, value) :- sub_atom(R, 0, _, _, fetch_).
+ccl_atomic_expr_(R, bool) :- sub_atom(R, 0, _, _, compare_exchange).
+ccl_atomic_expr_(R, void) :- memberchk(R, [store, store_n, init]).
 %% function'
 ccl_sync_builtin('__sync_fetch_and_add', '__atomic_fetch_add', 5).   ccl_sync_builtin('__sync_add_and_fetch', '__atomic_add_fetch', 5).
 ccl_sync_builtin('__sync_fetch_and_sub', '__atomic_fetch_sub', 5).   ccl_sync_builtin('__sync_sub_and_fetch', '__atomic_sub_fetch', 5).
@@ -1147,6 +1155,11 @@ ccl_type_of(call(id('__builtin_cpu_init'), []), base([], [void])) :- !.   % clan
 ccl_type_of(call(id(B), [_]), T) :- memberchk(B, ['__builtin_cpu_supports', '__builtin_cpu_is']), !, ( ccl_lang(cpp) -> T = base([], [bool]) ; T = base([], ['_Bool']) ).   % a bool, as clang's Builtins.td has it; C's _Generic names it _Bool (1.6.101: it was an int)
 ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ( ccl_sync_builtin(B, _, _) ; B == '__sync_val_compare_and_swap' ), !,   % ... the others answer the pointer's element
     ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), T = T0.
+%% ... AND SO DO THE __atomic BUILTINS THAT GIVE A VALUE (1.6.196; clang's AtomicExpr, whose type is the pointee's, no qualifier
+%% and no _Atomic on it): `sizeof(__atomic_fetch_add(&i, 1, 5))' and `__typeof__(__atomic_load_n(&l, 5)) k' were `not lowered yet'
+ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_expr(B, K), !,
+    (   K == bool -> T = base([], [bool]) ; K == void -> T = base([], [void])
+    ;   ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), ccl_strip_quals(T0, T) ).
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- atom(B), ccl_trap_builtin(B, _, _, _), !.   % the traps, of no value (1.6.10): `c ? (void)0 : __builtin_verbose_trap(...)'
 ccl_type_of(call(id('__builtin_constant_p'), [_]), base([], [int])) :- !.   % clang's hints and sizes (1.6.81), ir_call/4's

@@ -1413,6 +1413,9 @@ pp_norm(tok(lit, A, L), T) :- !, nb_getval('$ccl_hash', M), nb_setval('$ccl_hash
     ;   pp_lit_bad(A, L, T1) -> T0 = T1
     ;   pp_lit_body(A, Bs) -> T0 = tok(str, Bs, L)
     ;   T0 = tok(str, [], L) ), nb_setval('$ccl_hash', M), T = T0.
+pp_norm(tok(dg, A, L), tok(p, P, L)) :- !, pp_digraph(A, P).
+pp_norm(tok(alt, A, L), tok(p, P, L)) :- !, ccl_alt_token(A, P).
+pp_norm(T, T).
 %% ... A LITERAL THAT THE READER DOES NOT TAKE (1.6.196; ccl_odd_lit/2, the lexers'): `''' is no expression, a quote that begins no
 %% token, and so is each other in a header's text; in the file's own run, whose words of a literal are said (pp_lit_words/2,
 %% an error each) or an own header's, a prefixed constant of several characters and a literal of a bad escape stand with a value,
@@ -1423,9 +1426,6 @@ pp_lit_bad(A, L, T) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, Q, B0), \+ memb
         (   \+ nb_current('$pp_fin_top', yes) -> T = tok(other, Q, L)
         ;   Q =:= 39 -> ( memberchk(Pre-K, [[]-chr, [0'L]-wchr, [0'u]-u16chr, [0'U]-u32chr, [0'u, 0'8]-u8chr]) -> true ; K = chr ), T = tok(K, 0, L)
         ;   ( memberchk(Pre-K, [[]-str, [0'L]-wstr, [0'u]-u16str, [0'U]-u32str, [0'u, 0'8]-u8str]) -> true ; K = str ), pp_utf8_bytes(B, Bs), T = tok(K, Bs, L) ) ).
-pp_norm(tok(dg, A, L), tok(p, P, L)) :- !, pp_digraph(A, P).
-pp_norm(tok(alt, A, L), tok(p, P, L)) :- !, ccl_alt_token(A, P).
-pp_norm(T, T).
 pp_lit_body(A, Bs) :- atom_codes(A, [34|Cs0]), append(Cs, [34], Cs0), !, pp_utf8_bytes(Cs, Bs).
 %% ... in bytes, a string's value, the spelling in characters (0.211: `S(caf\u00e9)' gave the byte 0xE9 for its `\u00e9')
 pp_utf8_bytes([], []).
