@@ -20,3 +20,4 @@ int f15(int p) { g(p) { p--; } return p; }
 int f16(int p) { g(p) 3; return p; }
 int f17(int p) { ai y; y++; y !p; return p; }
 int f18(int p) { blent p; blent m.x; return p; }
+int f19(int p) { do blent m.x; while (p); return p; }
