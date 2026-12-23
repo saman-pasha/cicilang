@@ -843,11 +843,11 @@ ccl_nth(I, [_|T], X) :- I > 1, I1 is I - 1, ccl_nth(I1, T, X).
 %% '$ccl_scope' is a list of frames, innermost first, each [Name-Type ...];
 %% '$ccl_typedefs' is [Name-Type ...]; '$ccl_tags' is [Tag-Members ...].
 %% Enumerators are declared as int. Filled here, read by library(ccl_infer).
-ccl_scope_init :- nb_setval('$ccl_tn_enums', []), ccl_tables_changed, nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_enums', []), nb_setval('$ccl_consts', []).
+ccl_scope_init :- nb_setval('$ccl_tn_enums', []), ccl_tables_changed, nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_consts', []).
 ccl_push_scope --> { ccl_scope_push }.
 ccl_pop_scope --> { ccl_scope_pop }.
-ccl_scope_push :- nb_getval('$ccl_scope', S), nb_setval('$ccl_scope', [[]|S]).
-ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_scope', S1), ccl_frame_leave(F) ; true ).
+ccl_scope_push :- ccl_fr_push('$ccl_scope').
+ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_scope', S1), ccl_fr_list(F, Es), ccl_frame_leave(Es) ; true ).
 %% a block's constants leave with it (ccl_note_block_constants/2), and in C its typedefs (ccl_block_typedefs/1, 1.6.2)
 ccl_frame_leave(F) :-
     ( memberchk('$en'(_)-_, F) -> ccl_drop_block_enums(F) ; true ),
@@ -858,10 +858,9 @@ ccl_frame_leave(F) :-
 %% enum's when the enum has a type of its own, and the block's end takes it out of the unit's table ('$ccl_enums'), where it
 %% stayed -- `return B;' after the block built with its value, and the file's `B' or another block's was the last one's, so
 %% that two of one name gave the wrong value
-ccl_block_enum_value(N, E) :- ccl_lang(c), atom(N), \+ ( nb_current('$ccl_enum_open', Ons), memberchk(N, Ons) ), nb_getval('$ccl_scope', S), ccl_block_enum_frame(S, N, F), memberchk('$en'(N)-(V-Ty), F), integer(V), !,
+ccl_block_enum_value(N, E) :- ccl_lang(c), atom(N), \+ ( nb_current('$ccl_enum_open', Ons), memberchk(N, Ons) ), nb_getval('$ccl_scope', S), ccl_fr_frame(S, N, F), ccl_fr_in(F, '$en'(N), V-Ty), integer(V), !,
     ( Ty = base(_, [int]) -> E = int(V) ; E = cast(Ty, int(V)) ).
-ccl_block_enum_value(N, int(V)) :- nb_current('$ccl_tn_enums', L), L \== [], ccl_lang(c), atom(N), memberchk(N-V, L), integer(V), nb_getval('$ccl_scope', S), \+ ( member(F, S), memberchk(N-_, F) ), !.   % the file scope's, of a type name (1.6.193)
-ccl_block_enum_frame([F|Fs], N, F1) :- ( memberchk(N-_, F) -> F1 = F ; ccl_block_enum_frame(Fs, N, F1) ).
+ccl_block_enum_value(N, int(V)) :- nb_current('$ccl_tn_enums', L), L \== [], ccl_lang(c), atom(N), memberchk(N-V, L), integer(V), \+ ccl_fr_find('$ccl_scope', N, _), !.   % the file scope's, of a type name (1.6.193)
 %% USING ENUM, AND A USING-DECLARATION OF AN ENUMERATOR (1.6.196; [enum.udecl], [namespace.udecl]/1): the enumerators are names of the scope
 %% that the declaration stands in, and hide an outer scope's name -- `enum { t = 11 }; enum class E { t = 5 }; ... { using enum E; t }' was
 %% 11 for clang++'s 5, and an outer local's or a file's object of the name was read, each with no word. A block's stand in its
@@ -869,7 +868,7 @@ ccl_block_enum_frame([F|Fs], N, F1) :- ( memberchk(N-_, F) -> F1 = F ; ccl_block
 %% declaration of the name is read as the path, `E::t'
 ccl_ue_note(Where, U) :- ( U = enum(Q) -> ccl_ue_names(Q, P, Ns) ; U = name(scoped(P, N)), atom(N), is_list(P), ( append(P0, [T], P), ( P0 == [] -> Q = T ; Q = scoped(P0, T) ), ccl_ue_names(Q, _, Ns0), memberchk(N, Ns0) ), Ns = [N] ), !,
     nb_setval('$ccl_ue_any', yes), findall('$ue'(N1)-P, member(N1, Ns), Es),
-    (   Where == block, nb_getval('$ccl_scope', [F|Fs]) -> append(Es, F, F1), nb_setval('$ccl_scope', [F1|Fs])
+    (   Where == block, ccl_in_block -> ccl_fr_adds('$ccl_scope', Es)
     ;   ( nb_current('$ccl_ue_file', L0) -> true ; L0 = [] ), append(Es, L0, L1), nb_setval('$ccl_ue_file', L1) ).
 ccl_ue_note(_, _).
 %% ... the enumerators of the enumeration that Q names, and the path that names each
@@ -878,15 +877,11 @@ ccl_ue_names(Q, P, Ns) :- ( atom(Q) -> P = [Q] ; Q = scoped(P0, T0), atom(T0), i
     ;   last(P, T1), nb_current('$ccl_ue_defs', Df), memberchk(T1-Ns, Df) ), !.   % ... one of a class whose body is read still
 ccl_ue_seen(N, Es) :- ( ccl_lang(cpp), atom(N), N \== anon, is_list(Es), ccl_use_here(_) -> findall(X, member(enumerator(X, _), Es), Ns), ( nb_current('$ccl_ue_defs', Df) -> true ; Df = [] ), nb_setval('$ccl_ue_defs', [N-Ns|Df]) ; true ).
 ccl_ue_name(N, scoped(P, N)) :- nb_current('$ccl_ue_any', yes), atom(N), nb_getval('$ccl_scope', S), ccl_ue_find(S, N, P), !.
-ccl_ue_find([F|Fs], N, P) :- !, ( memberchk('$ue'(N)-P0, F) -> P = P0 ; memberchk(N-_, F) -> fail ; ccl_ue_find(Fs, N, P) ).
+ccl_ue_find([F|Fs], N, P) :- !, ( ccl_fr_in(F, '$ue'(N), P0) -> P = P0 ; ccl_fr_in(F, N, _) -> fail ; ccl_ue_find(Fs, N, P) ).
 ccl_ue_find([], N, P) :- \+ ( nb_current('$ccl_cls_frame', f(Cs)), memberchk(N, Cs) ), nb_current('$ccl_ue_file', L), memberchk('$ue'(N)-P, L).
 ccl_ue_member_toks(N, L, QTs, Ts) :- append([[tok(kw, static, L), tok(kw, constexpr, L)], QTs, [tok(id, N, L), tok(p, '=', L)], QTs, [tok(p, '::', L), tok(id, N, L), tok(p, ';', L)]], Ts).
 ccl_here_toks(S, S, S).
-ccl_drop_block_enums(F) :- forall(member('$en'(N)-_, F), ( nb_getval('$ccl_enums', L0), ccl_drop_first(N, L0, L1), ccl_drop_first('$t'(N), L1, L2), nb_setval('$ccl_enums', L2),
-    ( nb_current('$ccl_dropped_enums', D0) -> true ; D0 = [] ), nb_setval('$ccl_dropped_enums', [N|D0]) )), ccl_tables_changed.   % the names, whose use after the block is a name that nothing declares (ccl_use_later/2)
-ccl_drop_first(K, [K0-V|L], L1) :- K0 == K, !, L1 = L, V = V.
-ccl_drop_first(K, [X|L], [X|L1]) :- !, ccl_drop_first(K, L, L1).
-ccl_drop_first(_, [], []).
+ccl_drop_block_enums(F) :- forall(member('$en'(N)-_, F), ( ccl_tab_del('$ccl_enums', N), ccl_tab_del('$ccl_enums', '$t'(N)), ccl_nm_put('$ccl_dropped_enums', N, yes) )), ccl_tables_changed.   % the names, whose use after the block is a name that nothing declares (ccl_use_later/2)
 ccl_note_items([]).
 ccl_note_items([I|Is]) :- ccl_note_item(I), ccl_note_items(Is).
 %% the file scope is a global of its own, '$ccl_gscope': nb_getval/2 copies what
@@ -894,7 +889,7 @@ ccl_note_items([I|Is]) :- ccl_note_item(I), ccl_note_items(Is).
 %% declared or looked up must not copy them (the check declared 250 locals
 %% and asked 600 names of the B-tree: 0.14 ms each)
 ccl_declare(N, T) :- ccl_kept_proto(N, T), !.
-ccl_declare(N, T) :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_scope', [[N-T|F]|S1]) ; atom(N) -> ccl_gdeclare([N-T]), ccl_prog_note(N) ; true ).
+ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_gdeclare([N-T]), ccl_prog_note(N) ; true ).
 %% A FUNCTION DECLARED AGAIN WITH NO PROTOTYPE KEEPS THE PROTOTYPE BEFORE IT (C17 6.2.7/3, the composite type; 0.302):
 %% `int f(int, int); int f();' -- f has two parameters still, and `f(1)' is refused as clang refuses it; a K&R definition
 %% after a prototype is the prototype's function too
@@ -910,7 +905,12 @@ ccl_gdeclare(Ds) :- ccl_tab_add('$ccl_gscope', Ds), ccl_gdeclare_recheck(Ds).
 %% the order is the old list's, newest first, so the first entry that unifies is the one the one list gave. A key that is no atom (a method
 %% defined out of its class) is in bucket 0. A reader that wants every entry concatenates the buckets (`ccl_tab_list'); a nested read's
 %% save and restore keep the buckets themselves (`ccl_tab_save', `ccl_tab_restore').
-ccl_tab_bucket(K, I) :- ( atom(K) -> atom_codes(K, Cs), ccl_tab_hash(Cs, 0, H), I is H mod 128 ; I = 0 ).
+%% THE ENUMERATORS ARE THE FOURTH (1.6.196): `$ccl_enums' was one list, written whole at each enumerator that the reader declares and
+%% copied whole at each question of a name -- 2,000 enumerators took 0.3 s in it, and an enum of 1,000 whose values the lowering asks
+%% one by one copied it a million times. An entry beside a name's value, `$t'(Name), `$ta'(Name), `$de'(Name), `$s'(Tag) and
+%% `$dt'(Tag), stands in the bucket of the name in it
+ccl_tab_bucket(K, I) :- ( atom(K) -> atom_codes(K, Cs), ccl_tab_hash(Cs, 0, H), I is H mod 128 ; ccl_tab_mark(K, N) -> ccl_tab_bucket(N, I) ; I = 0 ).
+ccl_tab_mark(K, N) :- compound(K), functor(K, F, 1), memberchk(F, ['$t', '$s', '$de', '$dt', '$ta', '$dm']), arg(1, K, N), atom(N).
 ccl_tab_hash([], H, H).
 ccl_tab_hash([C|Cs], H0, H) :- H1 is (H0 * 31 + C) mod 1000003, ccl_tab_hash(Cs, H1, H).
 ccl_tab_g(P, I, G) :- atom_concat(P, '_', P1), atom_concat(P1, I, G).
@@ -918,6 +918,9 @@ ccl_tab_add(_, []) :- !.
 ccl_tab_add(P, [E]) :- !, ccl_tab_add1(P, E).
 ccl_tab_add(P, Es) :- findall(I-E, ( member(E, Es), E = K-_, ccl_tab_bucket(K, I) ), IEs), keysort(IEs, Sorted), ccl_tab_runs(Sorted, P).
 ccl_tab_add1(P, E) :- E = K-_, ccl_tab_bucket(K, I), ccl_tab_g(P, I, G), nb_getval(G, B), nb_setval(G, [E|B]).
+%% ... and after the entries that the table has, for a question that they answer first
+ccl_tab_add_last(_, []) :- !.
+ccl_tab_add_last(P, [E|Es]) :- E = K-_, ccl_tab_bucket(K, I), ccl_tab_g(P, I, G), nb_getval(G, B), append(B, [E], B1), nb_setval(G, B1), ccl_tab_add_last(P, Es).
 ccl_tab_runs([], _).
 ccl_tab_runs([I-E|IEs], P) :- ccl_tab_run(IEs, I, Es, Rest), ccl_tab_g(P, I, G), nb_getval(G, B0), append([E|Es], B0, B1), nb_setval(G, B1), ccl_tab_runs(Rest, P).
 ccl_tab_run([I-E|IEs], I, [E|Es], Rest) :- !, ccl_tab_run(IEs, I, Es, Rest).
@@ -936,16 +939,73 @@ ccl_tab_restore(P, bk(Bs)) :- ccl_tab_restore_(P, 0, Bs).
 ccl_tab_restore_(P, I, Bs) :- ( Bs = [B|Bs1] -> ccl_tab_g(P, I, G), nb_setval(G, B), I1 is I + 1, ccl_tab_restore_(P, I1, Bs1) ; true ).
 %% the NEWEST entry of a key taken out of its bucket, so the entry it shadowed answers again (0.127: a typedef in a block, ended)
 ccl_tab_del(P, K) :- ccl_tab_bucket(K, I), ccl_tab_g(P, I, G), nb_getval(G, B), ( ccl_tab_del_first(B, K, B1) -> nb_setval(G, B1) ; true ).
+%% ... and the entry itself, taken out
+ccl_tab_take(P, K, V) :- ccl_tab_find(P, K, V), ccl_tab_del(P, K).
 ccl_tab_del_first([K0-_|B], K, B) :- K0 == K, !.
 ccl_tab_del_first([E|B], K, [E|B1]) :- ccl_tab_del_first(B, K, B1).
-ccl_tabs_reset :- ccl_tab_reset('$ccl_gscope'), ccl_tab_reset('$ccl_typedefs'), ccl_tab_reset('$ccl_tags'), nb_setval('$ccl_abom', []).
+%% ---- WHAT A RUN ONLY ADDS TO IS A KEY AN ENTRY (1.6.196) --------------------------------------------------------------------------------
+%% nb_setval/2 copies its whole value, so a list in a global that takes one entry more is copied whole at each entry: the lines of a
+%% function's body, the unit's strings, its globals, its functions and its structs were such lists, and a build's time grew as the
+%% square of the file -- one function of 1,000 `for' loops, 24,000 lines of IR, took 21 s in the writes of `$ir_body' alone. A LOG is a
+%% count, the global G itself, and the K-th entry the global `G:K' (0.294's macro names were the first): an entry costs one write of
+%% itself. A count put back drops the entries after it, so a run may save it and restore it. A NAMED TABLE is a global a name, `P=N',
+%% whose value holds the table's generation, the value of P: a reset raises the generation, and a name of an older one is not there. It
+%% serves the lists that were asked by memberchk/2 for a name, the newest entry's value, and ccl_infer's named caches
+ccl_log_open(G) :- nb_setval(G, 0).
+ccl_log_add(G, E) :- nb_getval(G, I0), I is I0 + 1, atomic_list_concat([G, ':', I], K), nb_setval(K, E), nb_setval(G, I).
+ccl_log_item(G, I, E) :- atomic_list_concat([G, ':', I], K), nb_getval(K, E).
+ccl_log_put(G, I, E) :- atomic_list_concat([G, ':', I], K), nb_setval(K, E).
+%% every entry, the oldest first, and the newest first, as a list with each entry in front of the one before it holds them
+ccl_log_list(G, Es) :- nb_getval(G, N), ccl_log_down(N, G, [], Es).
+ccl_log_down(0, _, Es, Es) :- !.
+ccl_log_down(I, G, Es0, Es) :- ccl_log_item(G, I, E), I1 is I - 1, ccl_log_down(I1, G, [E|Es0], Es).
+ccl_log_back(G, Es) :- nb_getval(G, N), ccl_log_up(1, N, G, [], Es).
+ccl_log_up(I, N, _, Es, Es) :- I > N, !.
+ccl_log_up(I, N, G, Es0, Es) :- ccl_log_item(G, I, E), I1 is I + 1, ccl_log_up(I1, N, G, [E|Es0], Es).
+ccl_nm_open(P) :- ( nb_current(P, G0), integer(G0) -> G is G0 + 1 ; G = 1 ), nb_setval(P, G).
+ccl_nm_put(P, N, V) :- ( nb_current(P, G) -> true ; ccl_nm_open(P), nb_getval(P, G) ), ccl_nm_key(P, N, K), nb_setval(K, nm(G, V)).
+ccl_nm_get(P, N, V) :- nb_current(P, G), ccl_nm_key(P, N, K), nb_current(K, nm(G, V)).
+%% ... a key's count, one more at each ask
+ccl_nm_count(P, N, C) :- ( ccl_nm_get(P, N, C0) -> C is C0 + 1 ; C = 1 ), ccl_nm_put(P, N, C).
+ccl_nm_key(P, N, K) :- ( atomic(N) -> atomic_list_concat([P, '=', N], K) ; term_to_atom(N, T), atomic_list_concat([P, '=', T], K) ).
+%% A LONG SCOPE'S OLDER NAMES STAND APART (1.6.196): `$ccl_scope', the lowering's `$ir_env' and its `$ir_defers' are the open scopes,
+%% innermost first, each a list of its entries, and the global is written whole at each block that opens or closes and at each name
+%% declared, so that a function of 1,000 locals wrote each of them 1,000 times, and a landing pad that runs 250 destructors, each a
+%% block, copied every local of the function at each. A FRAME is fr(Cs, M, L): L its M newest entries, the newest first, 32 at most, and
+%% Cs the numbers of the chunks before them, the newest first, each a global of its own, `$ccl_frc:C', that is written once and never
+%% again: a number is never given twice, so a scope that a run saves and puts back holds what it held
+ccl_fr_push(G) :- nb_getval(G, S), nb_setval(G, [fr([], 0, [])|S]).
+ccl_fr_add(G, E) :- nb_getval(G, [fr(Cs, M, L)|S]),
+    (   M < 32 -> M1 is M + 1, nb_setval(G, [fr(Cs, M1, [E|L])|S])
+    ;   ( nb_current('$ccl_frc', C0) -> true ; C0 = 0 ), C is C0 + 1, nb_setval('$ccl_frc', C), atom_concat('$ccl_frc:', C, K), nb_setval(K, L), nb_setval(G, [fr([C|Cs], 1, [E])|S]) ).
+%% several, the first of them the newest; and a list as a frame
+ccl_fr_adds(G, Es) :- reverse(Es, Rs), ccl_fr_adds_(Rs, G).
+ccl_fr_adds_([], _).
+ccl_fr_adds_([E|Es], G) :- ccl_fr_add(G, E), ccl_fr_adds_(Es, G).
+ccl_fr_of(L, fr([], M, L)) :- length(L, M).
+%% the entry of a key in a frame, the newest; in the innermost of the scopes that has the key; and that scope
+ccl_fr_in(fr(Cs, _, L), N, V) :- ( memberchk(N-V0, L) -> true ; ccl_fr_in_chunks(Cs, N, V0) ), !, V = V0.
+ccl_fr_in_chunks([C|Cs], N, V) :- atom_concat('$ccl_frc:', C, K), nb_getval(K, L), ( memberchk(N-V0, L) -> V = V0 ; ccl_fr_in_chunks(Cs, N, V) ).
+ccl_fr_find(G, N, V) :- nb_current(G, S), ccl_fr_find_(S, N, V0), !, V = V0.
+ccl_fr_find_([F|Fs], N, V) :- ( ccl_fr_in(F, N, V0) -> V = V0 ; ccl_fr_find_(Fs, N, V) ).
+ccl_fr_frame([F|Fs], N, F1) :- ( ccl_fr_in(F, N, _) -> F1 = F ; ccl_fr_frame(Fs, N, F1) ).
+%% a frame's entries as a list, the newest first, their count, and every scope's lists
+ccl_fr_list(fr(Cs, _, L), Es) :- ( Cs == [] -> Es = L ; ccl_fr_chunks(Cs, R), append(L, R, Es) ).
+ccl_fr_chunks([], []).
+ccl_fr_chunks([C|Cs], Es) :- atom_concat('$ccl_frc:', C, K), nb_getval(K, L), ccl_fr_chunks(Cs, R), append(L, R, Es).
+ccl_fr_lists([], []).
+ccl_fr_lists([F|Fs], [L|Ls]) :- ccl_fr_list(F, L), ccl_fr_lists(Fs, Ls).
+ccl_tabs_reset :- ccl_tab_reset('$ccl_gscope'), ccl_tab_reset('$ccl_typedefs'), ccl_tab_reset('$ccl_tags'), ccl_tab_reset('$ccl_enums'), nb_setval('$ccl_abom', []).
+%% the enumerators' entries: a name's value, and the marks beside it (above)
+ccl_en_find(K, V) :- ccl_tab_find('$ccl_enums', K, V).
+ccl_en_add(Es) :- ccl_tab_add('$ccl_enums', Es), ccl_nm_open('$ccl_ek:'), ccl_nm_open('$ccl_et:'), ccl_nm_open('$ccl_ecache').
 %% a name the file scope's cache remembers -- found or MISSING (0.112: ccl_cached_named) -- is looked up again once it is
 %% declared: as a miss it hid the declaration, as an answer it kept the type of an older one
 ccl_gdeclare_recheck([]).
-ccl_gdeclare_recheck([N-_|Ds]) :- ( atom(N), atom_concat('$ccl_g:', N, K), nb_current(K, _) -> nb_setval(K, '$ccl_recheck') ; true ),
-    ( atom(N), atom_concat('$ccl_asm:', N, KA), nb_current(KA, _) -> nb_setval(KA, '$ccl_recheck') ; true ), ccl_gdeclare_recheck(Ds).   % and its asm label's (0.194)
+ccl_gdeclare_recheck([N-_|Ds]) :- ( atom(N), ccl_nm_get('$ccl_g:', N, _) -> ccl_nm_put('$ccl_g:', N, '$ccl_recheck') ; true ),
+    ( atom(N), ccl_nm_get('$ccl_asm:', N, _) -> ccl_nm_put('$ccl_asm:', N, '$ccl_recheck') ; true ), ccl_gdeclare_recheck(Ds).   % and its asm label's (0.194)
 %% a list of declarations into the innermost frame -- the file scope's when no frame is open
-ccl_scope_add(Ds) :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> append(Ds, F, F1), nb_setval('$ccl_scope', [F1|S1]) ; ccl_gdeclare(Ds) ).
+ccl_scope_add(Ds) :- ( ccl_in_block -> ccl_fr_adds('$ccl_scope', Ds) ; ccl_gdeclare(Ds) ).
 ccl_note_typedef(N, T) :- ccl_tab_add('$ccl_typedefs', [N-T]), ccl_tables_changed.
 ccl_note_tag(Tag, Ms0) :- ( ccl_lang(cpp) -> ccl_slim_members(Ms0, Ms) ; Ms = Ms0 ),     % C++: a class's tag without its bodies -- the table is copied whole at every lookup, and cocolog reclaims nothing
     ccl_tab_add('$ccl_tags', [Tag-Ms]), ccl_tables_changed.
@@ -961,9 +1021,9 @@ ccl_slim_members([M|Ms], [M|Ms1]) :- ccl_slim_members(Ms, Ms1).
 %% the answer caches of ccl_typedef_of/2, ccl_tag/2 and ccl_members_layout/4 (ccl_infer), emptied when a table is written
 ccl_tables_changed :-
     ccl_named_caches(Ps), ccl_forget_named(Ps),
-    nb_setval('$ccl_laycache', []), nb_setval('$ccl_esubcache', []), nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []).
+    ccl_nm_open('$ccl_laycache'), ccl_nm_open('$ccl_esubcache'), ccl_nm_open('$ir_tcache'), ccl_nm_open('$ir_abicache'), ccl_nm_open('$ccl_ecache').
 ccl_forget_named([]).
-ccl_forget_named([P|Ps]) :- ccl_cache_index(P, IK), nb_setval(IK, []), ccl_forget_named(Ps).
+ccl_forget_named([P|Ps]) :- ccl_nm_open(P), ccl_forget_named(Ps).
 %% ---- the bulk noter: a whole unit tree into the tables, each set once ------------
 %% ccl_note_item/1 above is the parser's, one item at a time. Rebuilding the
 %% table from units -- the checker, the lowering, an included unit's scope --
@@ -977,7 +1037,7 @@ ccl_items_note(Is) :-
     ccl_tab_add('$ccl_typedefs', T),
     ccl_tab_add('$ccl_tags', G), ccl_tables_changed,
     nb_getval('$ccl_blk_enums_acc', Bl), nb_setval('$ccl_blk_enums_acc', []), append(E, Bl, EBl), ( nb_current('$ccl_eretry', ER), memberchk(blk(_), ER) -> findall(N, ( member(N-_, E), atom(N) ), EFs), nb_setval('$ccl_efile', EFs) ; true ),   % a C block's enumerators after the file's (1.6.30)
-    nb_getval('$ccl_enums', E0), append(EBl, E0, E1), nb_getval('$ccl_scoped_acc', Sc), nb_setval('$ccl_scoped_acc', []), ( Sc == [] -> E2 = E1 ; ccl_scoped_kept(Sc, E1, Sc1), append(E1, Sc1, E2) ), nb_setval('$ccl_enums', E2),   % a scoped enumeration's after all of them (1.6.194, ccl_collect_spec/5)
+    ccl_en_add(EBl), nb_getval('$ccl_scoped_acc', Sc), nb_setval('$ccl_scoped_acc', []), ( Sc == [] -> true ; ccl_scoped_kept(Sc, Sc1), ccl_tab_add_last('$ccl_enums', Sc1) ),   % a scoped enumeration's after all of them (1.6.194, ccl_collect_spec/5)
     ccl_enum_retries.
 %% ... A UNIT OF THE PROGRAM, its named constants with it (0.195, ccl_note_own_constants/1): the passes' table (ccl_ir_units,
 %% the check's own, the desugaring's after a namespace collision), never an included unit's scope, which a library header's is;
@@ -1237,10 +1297,10 @@ ccl_collect_typedef_enum(Vs, E0, E) :- ccl_lang(c), Vs = [var(N, base(_, [enum(a
 ccl_collect_typedef_enum(_, E, E).
 ccl_typedef_enum(N, base(_, [enum(anon, Es)])) :- ccl_lang(cpp), atom(N), is_list(Es), member(enumerator(X0, _), Es), !, \+ ( ccl_declared(X0, base(_, [typedef(_)])) ),
     forall(member(enumerator(X, _), Es), ccl_declare(X, base([], [typedef(N)]))),
-    findall('$t'(X)-N, member(enumerator(X, _), Es), Ts), nb_getval('$ccl_enums', L0), append(Ts, L0, L1), nb_setval('$ccl_enums', L1).
-ccl_typedef_enum(N, base(_, [enum(anon, Es)])) :- ccl_lang(c), atom(N), is_list(Es), member(enumerator(X0, _), Es), !, nb_getval('$ccl_enums', L0),
-    (   memberchk('$ta'(X0)-_, L0) -> true   % NOTED ONCE, AND READ AGAIN (1.6.168): the test failed the item where its enumerators were noted already, `typedef enum { A, B } t;' a second time `could not read this item' -- the text of a library header in a flattened read of the program's own header, under the unit's tables (Apple's `idtype_t' of <stdlib.h>), and the program's own second definition, which the walk of the redefinitions refuses in clang's words
-    ;   findall('$ta'(X)-N, member(enumerator(X, _), Es), Ts), append(Ts, L0, L1), nb_setval('$ccl_enums', L1) ).
+    findall('$t'(X)-N, member(enumerator(X, _), Es), Ts), ccl_en_add(Ts).
+ccl_typedef_enum(N, base(_, [enum(anon, Es)])) :- ccl_lang(c), atom(N), is_list(Es), member(enumerator(X0, _), Es), !,
+    (   ccl_en_find('$ta'(X0), _) -> true   % NOTED ONCE, AND READ AGAIN (1.6.168): the test failed the item where its enumerators were noted already, `typedef enum { A, B } t;' a second time `could not read this item' -- the text of a library header in a flattened read of the program's own header, under the unit's tables (Apple's `idtype_t' of <stdlib.h>), and the program's own second definition, which the walk of the redefinitions refuses in clang's words
+    ;   findall('$ta'(X)-N, member(enumerator(X, _), Es), Ts), ccl_en_add(Ts) ).
 ccl_typedef_enum(_, _).
 ccl_collect_typedef_types([], G, G, E, E).
 ccl_collect_typedef_types([var(_, Ty, _)|Vs], G0, G, E0, E) :- ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_typedef_types(Vs, G1, G, E1, E).
@@ -1268,8 +1328,8 @@ ccl_collect_spec(enum_class(Tag, Es), [Tag-Es|G], G, E, E) :- Es \== none, !, cc
     ( nb_current('$ccl_scoped_acc', A0) -> true ; A0 = [] ), append(A0, S0, A1), nb_setval('$ccl_scoped_acc', A1).
 ccl_collect_spec(_, G, G, E, E).
 %% ... the entries of a scoped enumeration's enumerators, of a name that no other enumeration has: its tag would be the other's type
-ccl_scoped_kept([], _, []).
-ccl_scoped_kept([K-V|Es], L, Ks) :- ( ( K = '$t'(N) -> true ; N = K ), atom(N), memberchk(N-_, L) -> Ks = Ks1 ; Ks = [K-V|Ks1] ), ccl_scoped_kept(Es, L, Ks1).
+ccl_scoped_kept([], []).
+ccl_scoped_kept([K-V|Es], Ks) :- ( ( K = '$t'(N) -> true ; N = K ), atom(N), ccl_en_find(N, _) -> Ks = Ks1 ; Ks = [K-V|Ks1] ), ccl_scoped_kept(Es, Ks1).
 ccl_collect_members([], G, G, E, E).
 ccl_collect_members([member(Ty, _, _)|Ms], G0, G, E0, E) :- !, ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_members(Ms, G1, G, E1, E).
 ccl_collect_members([tagdef(_, Ty)|Ms], G0, G, E0, E) :- !, ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_members(Ms, G1, G, E1, E).   % ... and the bulk noter's twin of ccl_note_members/1's clause (1.6.123)
@@ -1296,9 +1356,9 @@ ccl_enum_retry_each([]).
 %% ... a block's (C++, 1.6.193), marked blk(Es) (ccl_blk_retry/1): its values go before no enumerator of the file's by the name, `enum {
 %% B = B + 5 };' in a body under the file's B
 ccl_enum_retry_each([blk(Es)|Rs]) :- !, ccl_retry_enumerators(Es, 0, yes, [], New0), ( nb_current('$ccl_efile', Fs) -> true ; Fs = [] ),
-    findall(N-V, ( member(N-V, New0), \+ memberchk(N, Fs) ), New), nb_getval('$ccl_enums', E0), append(New, E0, E1), nb_setval('$ccl_enums', E1), ccl_enum_retry_each(Rs).
+    findall(N-V, ( member(N-V, New0), \+ memberchk(N, Fs) ), New), ccl_en_add(New), ccl_enum_retry_each(Rs).
 ccl_enum_retry_each([Es|Rs]) :- ccl_retry_enumerators(Es, 0, yes, [], New),
-    nb_getval('$ccl_enums', E0), append(New, E0, E1), nb_setval('$ccl_enums', E1), ccl_enum_retry_each(Rs).
+    ccl_en_add(New), ccl_enum_retry_each(Rs).
 %% THE RETRY KEEPS A VALUE ONLY WHERE IT IS KNOWN: an initializer that folds now, or none after a known value. A placeholder of
 %% the first pass is never put before the table's entries, which answer a bare name in the order the enums were read: libc++
 %% 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' folds nowhere here (a qualified name), and
@@ -1382,7 +1442,7 @@ ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ccl_
 %% whether it is the static one (ccl_static_local/2)
 ccl_note_static_locals(S, Ds) :- ( S == static, ccl_lang(cpp) -> forall(( member(var(N, _, _), Ds), atom(N) ), ccl_declare('$sl'(N), static)) ; true ).
 ccl_static_local(N) :- ccl_static_local(N, _).
-ccl_static_local(N, F) :- atom(N), ccl_locals(Fs), member(F, Fs), memberchk(N-_, F), !, memberchk('$sl'(N)-_, F).
+ccl_static_local(N, F) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ccl_fr_in(F, '$sl'(N), _).
 ccl_note_typedefs([]).
 ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T), ccl_typedef_enum(N, T), ccl_note_typedefs(Ds).
 %% A TYPEDEF OF A BLOCK IS ITS BLOCK'S IN C (1.6.2; C17 6.2.1/4, 6.7.8/3; the forms beside the review's ninth item): a
@@ -1395,8 +1455,8 @@ ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T)
 %% a block's typedef into its block's statements (cpp_scoped_typedefs/2)
 ccl_block_typedefs([]).
 ccl_block_typedefs([var(N, T, _)|Ds]) :- atom(N), !, ccl_note_tags(T), ( catch(ccl_resolve_type(T, R), _, fail) -> true ; R = T ),
-    ccl_tab_add1('$ccl_typedefs', N-R), nb_getval('$ccl_scope', S),
-    ( S = [F|S1] -> nb_setval('$ccl_scope', [['$td'(N)-R|F]|S1]) ; true ), ccl_tables_changed, ccl_block_typedefs(Ds).
+    ccl_tab_add1('$ccl_typedefs', N-R),
+    ( ccl_in_block -> ccl_fr_add('$ccl_scope', '$td'(N)-R) ; true ), ccl_tables_changed, ccl_block_typedefs(Ds).
 ccl_block_typedefs([_|Ds]) :- ccl_block_typedefs(Ds).
 ccl_note_params([]).
 ccl_note_params([param(T, _)|Ps]) :- ccl_note_tags(T), ccl_note_params(Ps).
@@ -1417,9 +1477,11 @@ ccl_note_spec(struct(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; \+ ato
 ccl_note_spec(union(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; ccl_union_tag_ms(Ms, Ms1), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
 ccl_note_spec(enum(Tag, Es)) :- Es \== none, !, b_setval('$ccl_enum_open', []), ( Tag == anon -> true ; ccl_note_tag(Tag, Es) ), ccl_declare_enumerators(Tag, Es).
 ccl_note_spec(class(_, Tag, _, Ms)) :- !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
-ccl_note_spec(enum_class(Tag, Es)) :- Es \== none, !, ccl_note_tag(Tag, Es), nb_getval('$ccl_enums', L0), ( atom(Tag) -> nb_setval('$ccl_enums', ['$s'(Tag)-1|L0]) ; true ), ccl_declare_enumerators(Es, 0, none, Tag),   % a scoped enum, marked (0.127)
-    nb_getval('$ccl_enums', L1), append(New, L0, L1), !, ccl_scoped_kept(New, L0, New1), append(L0, New1, L2), nb_setval('$ccl_enums', L2).   % ... and after the others, as the bulk noter has it (1.6.194)
+ccl_note_spec(enum_class(Tag, Es)) :- Es \== none, !, ccl_note_tag(Tag, Es), ccl_declare_enumerators(Es, 0, none, Tag),   % a scoped enum, marked (0.127)
+    findall(K, ( member(enumerator(N, _), Es), member(K, [N, '$t'(N)]) ), Ks0), reverse(Ks0, Ks), ccl_scoped_take(Ks, New), !, ccl_scoped_kept(New, New1), ccl_tab_add_last('$ccl_enums', New1), ( atom(Tag) -> ccl_tab_add_last('$ccl_enums', ['$s'(Tag)-1]) ; true ).   % ... and after the others, as the bulk noter has it (1.6.194)
 ccl_note_spec(_).
+ccl_scoped_take([], []).
+ccl_scoped_take([K|Ks], Es) :- ( ccl_tab_take('$ccl_enums', K, V) -> Es = [K-V|Es1] ; Es = Es1 ), ccl_scoped_take(Ks, Es1).
 %% A PLAIN UNION'S TAG IS MARKED A UNION IN C++ (0.201), as a union class's is (`union_tag' first, ccl_tag_type/4): its bare name, `P p;',
 %% names the tag, which told a union from a struct by nothing, and `sizeof(P)' of `union P { int i; char c; }' was a struct's 8. C names a
 %% union by `union P', which carries the kind.
@@ -1441,10 +1503,13 @@ ccl_declare_enumerators([enum_base(_)|Es], Next, Ty, K) :- !, ccl_declare_enumer
 %% (cpp_fold_enumerators/5: a constexpr call, a template's argument); the next value is wide (ccl_w_add), past 2^60 a big(_)
 ccl_declare_enumerators([enumerator(N, E)|Es], Next, Ty, K) :-
     ( E == none -> V = Next ; ccl_const_eval(E, V0) -> V = V0 ; ccl_lang(cpp) -> V = Next ),
-    ( Ty == none -> true ; ccl_declare(N, Ty) ),   % a scoped enumeration's is no name of the scope (1.6.194): `t' in a block after `enum class E { t = 5 };' is the outer t
+    ( Ty == none -> true ; ccl_declare_enumr(N, Ty) ),   % a scoped enumeration's is no name of the scope (1.6.194): `t' in a block after `enum class E { t = 5 };' is the outer t
     ( ccl_lang(c), ccl_in_block -> ccl_declare('$cv'(N), V), ccl_declare('$en'(N), V-Ty) ; true ),   % ... and an enumerator of its own (1.6.30, ccl_block_enum_value/2)   % A BLOCK'S ENUMERATOR is its frame's constant (0.257), as its `constexpr' is: the name found its frame, which kept no value, and folded nowhere
-    nb_getval('$ccl_enums', L), ( K == none -> L1 = [N-V|L] ; L1 = ['$t'(N)-K, N-V|L] ), nb_setval('$ccl_enums', L1),
+    ( K == none -> ccl_en_add([N-V]) ; ccl_en_add([N-V]), ccl_en_add(['$t'(N)-K]) ),
     ccl_w_add(V, 1, Next1), ccl_declare_enumerators(Es, Next1, Ty, K).
+
+ccl_declare_enumr(N, base(_, [enum(Tag, [enumerator(F, _)|_])])) :- nb_getval('$ccl_scope', []), !, ccl_declare(N, '$enumr'(Tag, F)).   % (ccl_gdeclared/2)
+ccl_declare_enumr(N, Ty) :- ccl_declare(N, Ty).
 
 %% ---- macros: the predicates of an included .pl (library(ccl_include)) ---------
 %% name(a, b) with name/3 registered runs name(ASTa, ASTb, R) now; R replaces
@@ -1498,9 +1563,9 @@ ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N) ; tru
 %% (ccl_prog_unit/2, library(ccl_include)); a header of the system, of the compiler's own and of ccllib (a `NAME.pl.h')
 %% is no text of the program's
 ccl_prog_named(N) :- atom(N),
-    ( nb_getval('$ccl_scope', Ls), ccl_in_frames(Ls, N, _) -> true ; nb_current('$ccl_prog_names', Ns), memberchk(N, Ns) -> true
+    ( ccl_fr_find('$ccl_scope', N, _) -> true ; ccl_nm_get('$ccl_prog_names', N, _) -> true
     ; nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) -> true
-    ; nb_current('$ccl_prog_nsnames', Ns2), memberchk(N, Ns2), ( nb_current('$ccl_prog_using', yes) -> true ; ccl_ns_path_now(P), P \== [], nb_current('$ccl_prog_nsdecl', Ds), member(Q0-N, Ds), ccl_ns_open_path(Q0, Q), append(Q, _, P) ) ), !.   % ... one that a namespace around the use declares (1.6.196): any namespace's was the program's in every other's body, and `namespace m { void f() { println("{}", 5); } }' beside n's `println(int)' was refused
+    ; ccl_nm_get('$ccl_prog_nsnames', N, _), ( nb_current('$ccl_prog_using', yes) -> true ; ccl_ns_path_now(P), P \== [], nb_current('$ccl_prog_nsdecl', Ds), member(Q0-N, Ds), ccl_ns_open_path(Q0, Q), append(Q, _, P) ) ), !.   % ... one that a namespace around the use declares (1.6.196): any namespace's was the program's in every other's body, and `namespace m { void f() { println("{}", 5); } }' beside n's `println(int)' was refused
 %% A NAME THAT ONLY A NAMESPACE OF THE PROGRAM'S DECLARES (1.6.73; [basic.lookup.unqual]/4, [namespace.udir]/2): the program's in a
 %% namespace's body and after a using of the program's, and the global macro's at file scope outside them -- `format("{}",
 %% 3)' beside `namespace app { const char *format(int); }' was the program's call, refused `no matching function for call
@@ -1508,7 +1573,7 @@ ccl_prog_named(N) :- atom(N),
 %% a namespace's path without its unnamed and its inline ones, whose names are the enclosing one's
 ccl_ns_open_path(Q0, Q) :- ( nb_current('$ccl_inl_ns', Is) -> true ; Is = [] ), findall(S, ( member(S, Q0), S \== anon, \+ memberchk(S, Is) ), Q).
 ccl_prog_note(N) :- ( ccl_prog_text -> ( ccl_ns_depth_now(D), D > 0 -> ccl_prog_ns_add(N) ; ccl_prog_add(N) ) ; true ).
-ccl_prog_ns_add(N) :- ( nb_current('$ccl_prog_nsnames', Ns) -> true ; Ns = [] ), ( memberchk(N, Ns) -> true ; nb_setval('$ccl_prog_nsnames', [N|Ns]) ),
+ccl_prog_ns_add(N) :- ccl_nm_put('$ccl_prog_nsnames', N, yes),
     ( catch(b_getval('$ccl_ns_path', P), _, fail), P = [_|_], ( nb_current('$ccl_prog_nsdecl', Ds) -> true ; Ds = [] ), \+ memberchk(P-N, Ds) -> nb_setval('$ccl_prog_nsdecl', [P-N|Ds]) ; true ).   % ... with its namespace's path (1.6.74, ccl_adl_named/2)
 ccl_ns_depth_now(D) :- ( catch(b_getval('$ccl_ns_depth', D0), _, fail), integer(D0) -> D = D0 ; D = 0 ).
 ccl_ns_body_in(D0) :- ccl_ns_depth_now(D0), D1 is D0 + 1, b_setval('$ccl_ns_depth', D1).
@@ -1523,7 +1588,7 @@ ccl_adl_path(A, P) :- compound(A), ( A = braced_temp(call(scoped(P0, C), _)) ; A
 ccl_adl_path(A, P) :- catch(ccl_type_of(A, T), _, fail), nonvar(T), ccl_sub_scoped(T, P).
 ccl_sub_scoped(T, P) :- compound(T), ( T = scoped(P0, _), is_list(P0) -> P = P0 ; T =.. [_|As], member(X, As), ccl_sub_scoped(X, P) ).
 ccl_prog_using_seen :- ( ccl_prog_text -> nb_setval('$ccl_prog_using', yes) ; true ).
-ccl_prog_add(N) :- ( nb_current('$ccl_prog_names', Ns) -> true ; Ns = [] ), ( memberchk(N, Ns) -> true ; nb_setval('$ccl_prog_names', [N|Ns]) ).
+ccl_prog_add(N) :- ccl_nm_put('$ccl_prog_names', N, yes).
 ccl_prog_text :- \+ nb_current('$ccl_use_off', o(yes)), nb_current('$ccl_file', F), ccl_prog_file(F).
 ccl_prog_file(F) :- atom(F), ( nb_current('$ccl_src_file', F) -> true ; ccl_own_header(F), \+ ccl_library_file(F) ).
 ccl_library_file(F) :- ccl_library_dirs(Ds), member(D, Ds), atom_concat(D, '/', D1), sub_atom(F, 0, _, _, D1), !.
@@ -1576,18 +1641,18 @@ ccl_use_qual(_, _).
 %% ... a function's name taken as a value has the words of its site, `initializing 'int (*)(void)' with an expression of incompatible
 %% type '<overloaded function type>'', and it is not refused (1.6.98)
 ccl_weak_amb(N, L, T) :- ccl_lang(c), nb_current('$ccl_weak_amb', As), As \== [], atom(N), memberchk(N-Lp, As), integer(L), L > Lp,
-    ccl_use_here(_), nb_getval('$ccl_scope', Ls), \+ ccl_in_frames(Ls, N, _), catch(ccl_gdeclared(N, T), _, fail), !.
+    ccl_use_here(_), \+ ccl_fr_find('$ccl_scope', N, _), catch(ccl_gdeclared(N, T), _, fail), !.
 %% a weak alias's name (1.6.96, ccl_weak_orphans/2), after its pragma, once its target is declared
 ccl_weak_known(N, L) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], member(w(N, Tg, Lp), Ws), integer(L), Lp =< L, catch(ccl_declared(Tg, _), _, fail), !.
 %% ... a path's use: `::f' asks the file's scope alone (1.6.196; [namespace.qual]/1) -- one that a namespace alone declares is none, and
 %% the file's later f was called where clang++ has no f --, and `E::t' an enumerator of a scoped enumeration
 ccl_use_known_as(q([]), N) :- ccl_use_ns_only(N), !, fail.
-ccl_use_known_as(q(_), N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es), !.
+ccl_use_known_as(q(_), N) :- ccl_en_find(N, _), !.
 ccl_use_known_as(_, N) :- ccl_use_known(N).
-ccl_use_ns_only(N) :- \+ nb_current('$ccl_prog_using', yes), nb_current('$ccl_prog_nsdecl', Ds), member(_-N, Ds), !, \+ ( nb_current('$ccl_prog_names', Ns), memberchk(N, Ns) ), \+ ( member(Q0-N, Ds), ccl_ns_open_path(Q0, []) ).
-ccl_use_known(N) :- catch(ccl_declared(N, _), _, fail), !.
-ccl_use_known(N) :- nb_current('$ccl_use_pending', p(Ps)), memberchk(N, Ps), \+ ( nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds) ), !.   % ... a block's enumerator after its block is none (1.6.30)
-ccl_use_known(N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es), \+ ( ccl_lang(cpp), ccl_scoped_enumerator(N) ), !.   % ... a scoped enumeration's is no name of its scope (1.6.196; [dcl.enum]/11): `return t;' built as `enum class E { t = 5 };'s
+ccl_use_ns_only(N) :- \+ nb_current('$ccl_prog_using', yes), nb_current('$ccl_prog_nsdecl', Ds), member(_-N, Ds), !, \+ ccl_nm_get('$ccl_prog_names', N, _), \+ ( member(Q0-N, Ds), ccl_ns_open_path(Q0, []) ).
+ccl_use_known(N) :- catch(ccl_known(N), _, fail), !.
+ccl_use_known(N) :- nb_current('$ccl_use_pending', p(Ps)), memberchk(N, Ps), \+ ccl_nm_get('$ccl_dropped_enums', N, _), !.   % ... a block's enumerator after its block is none (1.6.30)
+ccl_use_known(N) :- ccl_en_find(N, _), \+ ( ccl_lang(cpp), ccl_scoped_enumerator(N) ), !.   % ... a scoped enumeration's is no name of its scope (1.6.196; [dcl.enum]/11): `return t;' built as `enum class E { t = 5 };'s
 ccl_use_known(N) :- ccl_lang(cpp), nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs), !.   % C++: a member of the class whose body is read, in its complete class (1.6.70)
 ccl_use_known(N) :- ccl_lang(cpp), ( ccl_set_has('$ccl_envs', N) -> true ; catch(ccl_tab_find('$ccl_tags', N, _), _, fail) ), !.   % C++: a class's, a typedef's or an alias's name, a type before it is a later namespace's object (1.6.70)
 ccl_use_quiet(Q) :- ( nb_current('$ccl_use_off', o(Q0)) -> Q = Q0 ; Q = no ), b_setval('$ccl_use_off', o(yes)).
@@ -1629,7 +1694,7 @@ ccl_do_line_note(L, LC) :- ( ccl_lang(cpp), integer(L), integer(LC), LC =\= L, c
 %% enumerator's, is clang++'s `use of undeclared identifier 'later'', where it built; a class's members are in its complete
 %% class (the frame of its names, ccl_cls_frame), a class's and a typedef's name is known, and a template's body notes a call
 %% of literal arguments alone (ccl_use_tmpl/1), its dependent names looked up where it is made
-ccl_uses_open(File) :- nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), nb_setval('$ccl_dropped_enums', []), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
+ccl_uses_open(File) :- nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), ccl_nm_open('$ccl_dropped_enums'), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
 ccl_uses_check(File) :-
     nb_setval('$ccl_use_file', none), nb_getval('$ccl_uses_all', A), reverse(A, Us),
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
@@ -1666,13 +1731,13 @@ ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in
 %% does not call before its declaration -- the global macro took the call, and the program's `println' below it was not
 %% called, with no word; a name that a header of the system declares further on, glibc's `clone' in <sched.h>, is none
 ccl_use_later(dep, _) :- !, fail.   % a template's dependent call: its instance's (1.6.71)
-ccl_use_later(macro, N) :- !, nb_current('$ccl_prog_names', Ns), memberchk(N, Ns).
-ccl_use_later(q([]), N) :- !, nb_current('$ccl_prog_names', Ns), memberchk(N, Ns).   % a qualified name (1.6.172, ccl_use_qual/2): the file scope's
+ccl_use_later(macro, N) :- !, ccl_nm_get('$ccl_prog_names', N, _).
+ccl_use_later(q([]), N) :- !, ccl_nm_get('$ccl_prog_names', N, _).   % a qualified name (1.6.172, ccl_use_qual/2): the file scope's
 ccl_use_later(q(P), N) :- !, nb_current('$ccl_prog_nsdecl', Ds), memberchk(P-N, Ds).     % ... and the namespace's own
 ccl_use_later(_, N) :- ccl_tab_find('$ccl_gscope', N, _), !.
 ccl_use_later(_, N) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), memberchk(w(N, Tg, _), Ws), ccl_tab_find('$ccl_gscope', Tg, _), !.   % a weak alias's name used before its pragma (1.6.96, ccl_weak_orphans/2)
-ccl_use_later(_, N) :- nb_getval('$ccl_enums', Es), memberchk(N-_, Es).
-ccl_use_later(_, N) :- nb_current('$ccl_dropped_enums', Ds), memberchk(N, Ds), !.   % a block's enumerator used after its block (1.6.30): clang's `use of undeclared identifier'
+ccl_use_later(_, N) :- ccl_en_find(N, _).
+ccl_use_later(_, N) :- ccl_nm_get('$ccl_dropped_enums', N, _), !.   % a block's enumerator used after its block (1.6.30): clang's `use of undeclared identifier'
 ccl_uses_words(K, N, M) :- K \== value, \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], M).
 ccl_uses_words(q([]), N, M) :- !, ( nb_current('$ccl_prog_nsdecl', Ds), findall(P0, member(P0-N, Ds), Ps), last(Ps, P), \+ memberchk(anon, P) -> atomic_list_concat(P, '::', PT), atomic_list_concat(['; did you mean \'', PT, '::', N, '\'?'], Dy) ; Dy = '' ), atomic_list_concat(['no member named \'', N, '\' in the global namespace', Dy], M).
 ccl_uses_words(q(P), N, M) :- !, atomic_list_concat(P, '::', Ns), atomic_list_concat(['no member named \'', N, '\' in namespace \'', Ns, '\''], M).
@@ -3619,7 +3684,7 @@ ccl_typedef_name(_, block, N) --> ccl_cpp, ccl_id(N), { \+ ccl_gnu_word(N), \+ c
 %% A NAME DECLARED AS A VARIABLE IN AN OPEN FRAME IS NO TYPE NAME THERE ([basic.scope.hiding], [basic.lookup.unqual]; reader version 112): a
 %% program's `const char *path' hides the filesystem's `path', and `std::ofstream out(path);' was a function declaration
 %% of a parameter of type `path' -- the vexing parse -- where the variable's initializer was meant (0.117).
-ccl_local_variable(N) :- nb_getval('$ccl_scope', Fs), member(F, Fs), memberchk(N-_, F), !.
+ccl_local_variable(N) :- ccl_fr_find('$ccl_scope', N, _).
 ccl_local_variable(N) :- ccl_value_param(N).
 %% A VALUE TEMPLATE PARAMETER HIDES A TYPEDEF OF ITS NAME for its item (reader version 113; [basic.scope.temp]): the class-scope
 %% names of every class read before stay in the env (an out-of-class member's body needs them), and a `typedef int _Size;' in one
@@ -5080,7 +5145,7 @@ ccl_inner_mq('&', refq(lvalue)).
 ccl_inner_mq('&&', refq(rvalue)).
 %% ... and NEVER inside a function body, where a qualified declarator-id declares nothing. A statement of the shape
 %% Alias :: name (args) read as a DECLARATION of a globally qualified name: the vexing parse, one scope deeper.
-ccl_in_block :- ccl_locals(L), L \== [].
+ccl_in_block :- nb_getval('$ccl_scope', [_|_]).
 ccl_declarator_id_end(S, S) :- S = [tok(p, V, _)|_], memberchk(V, ['(', '=', ';', ',', '{', '[', ':']).   % not `(is_x<T>::value && y)': a cast's type-id has no name
 ccl_op_name(literal(Sfx)) --> [tok(str, [], _)], !, ( ccl_id(Sfx) ; ccl_kw(Sfx) ).        % operator""sv: a literal operator. The suffix may SPELL A KEYWORD (0.117): libc++'s <complex> defines `operator"" if' for 1.5if, and the read of the whole header stopped there (template_without_body(complex))
 ccl_op_name('[]') --> ccl_p('['), !, ccl_p(']').

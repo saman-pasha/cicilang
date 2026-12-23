@@ -217,7 +217,7 @@ cpp_list_ref_target(T0) :- ccl_unref(T0, T1), \+ cpp_has_auto(T1), catch(( cpp_t
 cpp_static_ref_binds(fn(_, _, _), fn(_, _, _)) :- !.
 cpp_static_ref_binds(TT, IT) :- ( cpp_class_of_type(TT, C), cpp_class_of_type(IT, D) -> ( C == D -> true ; cpp_derives(D, C) ) ; TT = arr(_, E1), IT = arr(_, E2) -> cpp_static_ref_binds(E1, E2) ; ccl_strip_quals(TT, A), ccl_strip_quals(IT, B), A == B ), !.
 %% it reads what the run time holds: a call, a pointer's object, an object of automatic storage or a reference bound so itself
-cpp_static_ref_moves(id(X)) :- !, atom(X), ( '$cpp_rt_ref'(X, none) -> true ; ccl_locals(Fs), Fs \== [], ccl_frame_with(Fs, X, _) ).
+cpp_static_ref_moves(id(X)) :- !, atom(X), ( '$cpp_rt_ref'(X, none) -> true ; nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, X, _) ).
 cpp_static_ref_moves(member(E, _)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(arrow(addr(E), _)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(deref(addr(E))) :- !, cpp_static_ref_moves(E).
@@ -493,7 +493,7 @@ cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es])
     ;   cpp_replace_ids(X0, Seen, X1), catch(( cpp_expr(none, X1, X2), cpp_const_value(X2, V0) ), _, fail), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),
-    nb_getval('$ccl_enums', T0), nb_setval('$ccl_enums', [M-V|T0]),
+    ccl_en_add([M-V]),
     ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, Es0, K1, [M-int(V)|Seen], Es).
 cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0, K, Seen, Es).
 %% A FREE FUNCTION IS DECLARED UNDER ITS RESOLVED RESULT TYPE (0.132), as an `auto' one has been since 0.100: the table

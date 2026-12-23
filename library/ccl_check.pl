@@ -1284,10 +1284,11 @@ ck_rebind(St0, N, none, St) :- !, ( ck_state(St0, N, S), ( S = borrow(_) ; S = d
 ck_rebind(St0, N, S, St) :- ( ck_state(St0, N, _) -> ck_set(St0, N, S, St) ; ck_declare_at(St0, N, S, St) -> true ; ck_declare(St0, N, S, St) ).
 %% a local: declared in a frame of the function's, not the file's, and not
 %% static (a static local's storage never ends: a global's); its type from there
-ck_is_local(N) :- \+ ck_is_static(N), ccl_locals(Ls), member(F, Ls), memberchk(N-_, F), !.
+ck_is_local(N) :- \+ ck_is_static(N), ccl_fr_find('$ccl_scope', N, _).
 ck_is_static(N) :- nb_getval('$ck_statics', Ss), memberchk(N, Ss).
 ck_note_statics([]).
 ck_note_statics([var(N, _, _)|Vs]) :- nb_getval('$ck_statics', Ss), nb_setval('$ck_statics', [N|Ss]), ck_note_statics(Vs).
+ck_local_type(N, T) :- var(T), !, ccl_fr_find('$ccl_scope', N, T).
 ck_local_type(N, T) :- ccl_locals(Ls), member(F, Ls), memberchk(N-T, F), !.
 ck_is_global(N) :- atom(N), \+ ck_is_local(N), ccl_declared(N, _).
 
@@ -1331,8 +1332,8 @@ ck_field_tie_ref(St0, YK, St, Kind, R) :-
 %% an anchor for a plain local: a root in the frame where the local was
 %% declared (the state's frames and the symbol table's are pushed together)
 ck_anchor(St, Y, St1) :- ck_declare_at(St, Y, anchor, St1).
-ck_declare_at(st(Frs), N, S, st(Frs1)) :- ccl_locals(Ls), ( ck_frame_index(Ls, N, 0, I) -> true ; ccl_gdeclared(N, _), length(Ls, I) ), ck_insert_at(Frs, I, N-S, Frs1).   % the file scope is the LAST frame: a name in no open frame is there if it is declared at all -- asked of the table, the list of all its names no longer copied (0.119)
-ck_frame_index([F|Fs], Y, I0, I) :- ( memberchk(Y-_, F) -> I = I0 ; I1 is I0 + 1, ck_frame_index(Fs, Y, I1, I) ).
+ck_declare_at(st(Frs), N, S, st(Frs1)) :- nb_getval('$ccl_scope', Ls), ( ck_frame_index(Ls, N, 0, I) -> true ; ccl_gdeclared(N, _), length(Ls, I) ), ck_insert_at(Frs, I, N-S, Frs1).   % the file scope is the LAST frame: a name in no open frame is there if it is declared at all -- asked of the table, the list of all its names no longer copied (0.119)
+ck_frame_index([F|Fs], Y, I0, I) :- ( ccl_fr_in(F, Y, _) -> I = I0 ; I1 is I0 + 1, ck_frame_index(Fs, Y, I1, I) ).
 ck_insert_at([fr(Os, Ds)|Frs], 0, P, [fr(Os1, Ds)|Frs]) :- !, P = K-_, ck_unmask(Os, K, Os0), append(Os0, [P], Os1).
 ck_insert_at([F|Frs], I, P, [F|Frs1]) :- I1 is I - 1, ck_insert_at(Frs, I1, P, Frs1).
 %% `&x' of a plain local, `&x.f', `&a[i]' of a local array, a local array used
@@ -1966,7 +1967,7 @@ ck_param_selves(Names, Selves) :- findall(K-anchor, ( member(N, Names), atom(N),
 %% of two locals the inner one, whose scope ends first -- a vector given `&a' and then `&b' of an inner block kept a's,
 %% and was used after b's end unseen
 ck_first_to_dangle(P, Q, R) :- ( ck_short_lived(Q), ( \+ ck_short_lived(P) -> true ; ck_inner_of(Q, P) ) -> R = Q ; R = P ).
-ck_inner_of(Q, P) :- ccl_locals(Ls), ck_frame_index(Ls, Q, 0, IQ), ck_frame_index(Ls, P, 0, IP), IQ < IP.
+ck_inner_of(Q, P) :- nb_getval('$ccl_scope', Ls), ck_frame_index(Ls, Q, 0, IQ), ck_frame_index(Ls, P, 0, IP), IQ < IP.
 ck_first_of([P1|Ps], P) :- ck_first_of_(Ps, P1, P).
 ck_first_of_([], P, P).
 ck_first_of_([Q|Qs], P0, P) :- ck_first_to_dangle(P0, Q, P1), ck_first_of_(Qs, P1, P).
@@ -2233,7 +2234,7 @@ ck_hold_key(R, K, Mode, P, St0, St) :-
     (   ck_state(St0, K, S0) -> ( Mode == join -> ck_lib_more(S0, P, S) ; S = borrow(P) ), ck_set(St0, K, S, St)
     ;   ck_declare_under(St0, R, K, borrow(P), St) ),
     ( K == R -> true ; ck_note_holder(R) ).
-ck_declare_under(st(Frs), R, K, S, st(Frs1)) :- ccl_locals(Ls), ( ck_frame_index(Ls, R, 0, I) -> true ; length(Ls, I) ), ck_insert_at(Frs, I, K-S, Frs1).
+ck_declare_under(st(Frs), R, K, S, st(Frs1)) :- nb_getval('$ccl_scope', Ls), ( ck_frame_index(Ls, R, 0, I) -> true ; length(Ls, I) ), ck_insert_at(Frs, I, K-S, Frs1).
 %% a place given nothing a borrow names: what it held is let go -- a path's key and a pointer hold nothing, a view's own key
 %% is its storage again
 ck_unhold(E1, St0, St) :- \+ ck_elem_place(E1, _), ck_held_key(E1, K, _), ck_root(E1, R, _), ck_state(St0, K, S0), ( S0 = borrow(_) ; S0 = dangling(_) ), !,   % never one element's store (1.6.127, ck_elem_place/2)
@@ -3097,7 +3098,7 @@ ck_borrowed_ptr(id(N), St) :- atom(N), ck_is_local(N), ck_state(St, N, borrow(P)
 ck_place_over(L, T) :- ck_drop_place(L, T), \+ ( catch(b_getval('$ck_init_place', P), _, fail), P == L ), !.
 ck_drop_place(L, T) :- ( L = id(N) -> ck_global_name(N) ; true ), T \== unknown, nb_current('$ck_ctext', no), ck_type_drop(T, _), !.
 %% a global's name, no local's or parameter's (1.6.137): the unit's end drops it, library(ccl_ir)'s ir_gdrops_note/2
-ck_global_name(N) :- atom(N), \+ ck_is_param(N), \+ ( ccl_locals(Ls), member(F, Ls), memberchk(N-_, F) ), catch(ccl_declared(N, T), _, fail), T \= fn(_, _, _), !.
+ck_global_name(N) :- atom(N), \+ ck_is_param(N), \+ ccl_fr_find('$ccl_scope', N, _), catch(ccl_declared(N, T), _, fail), T \= fn(_, _, _), !.
 ck_handed_value(move(_)).
 ck_handed_value(call(_, _)).
 ck_handed_value(compound_lit(_, _)).
