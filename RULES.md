@@ -21940,8 +21940,9 @@ in the first topic (The ccllib gate).
   -- the first call of the name from the statement's line that holds a sizeof, another call of it before, with none, passed --;
   and IN C++ THE CALL IS NAMED AS THE PROGRAM WROTE IT, `'__builtin_memcpy' call operates on ...` -- the desugaring gives
   a library builtin its function's name and notes the builtin by its statement's line, by its arguments where it has no
-  line; the function's own name stood there. A plain call and a builtin's of one function on one line are both named by
-  the builtin (Not done). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
+  line; the function's own name stood there. A plain call beside a
+  builtin's of one function on one line has its own name since 1.6.196 (`cpp_builtin_plain/2`, `ir_cpp_written_k/4`), and each word finds
+  its own call of the line, the macro that wrote it with it (`mem_at/2`, `dr_memaccess_nth/4`; `test/c/group196/B/memcall1.cpp` and `memcall2.c`). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
   built with no word. The driver gate's check of 1.6.124. (1.6.124)
 - ... THROUGH A MACRO, AS APPLE'S HEADERS WRITE THE CALLS (1.6.170; clang's `CheckMemaccessArguments`;
   `dr_memaccess_xplace/4`, `dr_memaccess_macro/5`, `dr_memaccess_arg/3`; fixture `test/c/macmemsize.c` over
@@ -26506,17 +26507,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   which Apple's headers define `OS_OVERLOADABLE`. A `__STDC_WANT_*` NAME THAT ONE LIBRARY HEADER DEFINES AND ANOTHER
   READS without including it (the Preprocessor topic). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
   of a const call thrown away): `-fno-math-errno` and the other targets whose math functions set no errno (musl,
-  Android, FreeBSD) are not read, so their math calls say nothing; a library builtin outside the table of prototypes
-  that the program declares with another type, clang's `incompatible redeclaration of library function 'wcschr'` with
-  its note, says nothing (`abs`, `toupper`, the wide functions); `const` on a function of no value, clang's `'const'
+  Android, FreeBSD) are not read, so their math calls say nothing; `const` on a function of no value, clang's `'const'
   attribute on function returning 'void'; attribute ignored`, and `const` or `pure` on a member that is a pointer to a
   function, `... only applies to functions`, say nothing; and C++ has not the warning of const and pure on one
   declaration.
 - WHAT A MACRO'S WORDS LEAVE (1.6.167; the driver's topic of what a macro writes): the tokens with the bodies in place
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
   twice or undefines is read as the run's end left it by the note of a conversion's value, and a token that `#` or `##` made has
-  not clang's note `<scratch space>:44: note: expanded from here`; IN C++ a plain
-  call and a builtin's of one memory function on one line are both named by the builtin. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
+  not clang's note `<scratch space>:44: note: expanded from here`, whose line counts each token that the run pasted, made a
+  string or gave a builtin macro before it, the library headers' too. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the

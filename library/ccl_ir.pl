@@ -403,7 +403,7 @@ ir_item_name(I, W) :- ( compound(I) -> functor(I, F, A), W = F/A ; W = I ).
 ir_reset :- nb_setval('$ir_fail_file', none), nb_setval('$ir_unit_folds', []), nb_setval('$ir_deps', none), nb_setval('$ir_attr_names', none), nb_setval('$ir_sections', []), nb_setval('$ir_cc', none), nb_setval('$ir_dep_any', none), nb_setval('$ir_dep_case', no), nb_setval('$ir_dep_plain', none),
     ccl_ensure_globals, ( once(catch(os_env('CCL_IR_TRACE', Tr), _, fail)), Tr \== '' -> nb_setval('$ir_trace', yes) ; nb_setval('$ir_trace', no) ),
     nb_setval('$ir_tcache', []), nb_setval('$ir_abicache', []), nb_setval('$ir_reg', 0), nb_setval('$ir_wide_vec', 16), nb_setval('$ir_anons', []), nb_setval('$ir_fn', file), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), nb_setval('$ir_ret', none), nb_setval('$ir_sret_into', none), nb_setval('$ir_body', []), nb_setval('$ir_allocas', []), nb_setval('$ir_term', no), nb_setval('$ir_env', [[]]), nb_setval('$ir_defers', [[]]), nb_setval('$ir_loops', []), nb_setval('$ir_strings', []), nb_setval('$ir_structs', []),
-    nb_setval('$ir_externs', []), nb_setval('$ir_implicit_lib', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_lib_statics', []), nb_setval('$ir_lib_first', []), nb_setval('$ir_seen_objs', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
+    nb_setval('$ir_externs', []), nb_setval('$ir_implicit_lib', []), nb_setval('$ir_noproto_defs', []), nb_setval('$ir_seen_fns', []), nb_setval('$ir_lib_statics', []), nb_setval('$ir_lib_first', []), nb_setval('$ir_bwk', []), nb_setval('$ir_memk', []), nb_setval('$ir_seen_objs', []), nb_setval('$ir_defined', []), nb_setval('$ir_aliases', []), nb_setval('$ir_gmap', []), nb_setval('$ir_trap_inits', []), nb_setval('$ir_dead', no), nb_setval('$ir_gdecl', []), nb_setval('$ir_gfmt', []), nb_setval('$ir_gcobj', []), nb_setval('$ir_fdecls', []), nb_setval('$ir_ret_abi', scalar), nb_setval('$ir_inits', []), nb_setval('$ir_cpp_ginit', no),
     nb_setval('$ir_maps', []), nb_setval('$ir_gdrops', []), nb_setval('$ir_packed', []), nb_setval('$ir_statics', 0), nb_setval('$ir_dbg_file', '!3'), nb_setval('$ir_dbg_hfiles', []), cpp_reset('$ir_hfile'/2),
     nb_setval('$ir_dbg_md', []), nb_setval('$ir_dbg_n', 5), nb_setval('$ir_dbg_sp', none), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_fn_line', 0), nb_setval('$ir_dead_warns', []),
     nb_setval('$ir_dbg_types', []), nb_setval('$ir_dbg_globals', []), nb_setval('$ir_dbg_retained', []), nb_setval('$ir_dbg_gvars', []), nb_setval('$ir_dbg_args', []), nb_setval('$ir_gline', 0), nb_setval('$ir_dbg_nss', []), nb_setval('$ir_dbg_smembers', []),
@@ -9241,17 +9241,26 @@ ir_same_name(id(A), id(B)) :- atom(A), A == B.
 %% argument's own pointer type, the pointee a record, `argument to 'sizeof' in 'memset' call is the same pointer type 'struct S
 %% *' as the destination; expected 'struct S' or an explicit length'. The first argument that fits says it, the body's end
 %% its place, as clang's DiagRuntimeBehavior has it. Each built with no word
-ir_memaccess_call(id(N0), Args) :- atom(N0), ( ir_cpp_written(N0, Args, N) -> true ; N = N0 ), ir_memaccess_fn(N, LenI), !, ( catch(ir_memaccess_warn(N, LenI, Args), _, fail) -> true ; true ).
+ir_memaccess_call(id(N0), Args) :- atom(N0), ( ir_cpp_written(N0, Args, N) -> true ; N = N0 ), ir_memaccess_fn(N, LenI), !, ir_memaccess_next(N), ( catch(ir_memaccess_warn(N, LenI, Args), _, fail) -> true ; true ).
 ir_memaccess_call(_, _).
+%% the call's place among the calls of its name on the line, which its word carries to the driver (1.6.196): `M(set, p); ... T(p);'
+%% of two macros that each write a memset were both named by the first
+ir_memaccess_next(N) :- nb_getval('$ir_line', L), nb_getval('$ir_memk', Ks), ( memberchk(m(L, N)-J0, Ks) -> true ; J0 = 0 ), J is J0 + 1, nb_setval('$ir_memk', [m(L, N)-J|Ks]).
 ir_memaccess_fn(N, LenI) :- ( atom_concat('__builtin___', B0, N), atom_concat(B, '_chk', B0) -> true ; atom_concat('__builtin_', B, N) -> true ; B = N ),   % the _chk forms too, their object's size after the length (1.6.167)
     ( memberchk(B, [bzero, strndup]) -> LenI = 2 ; memberchk(B, [memset, memcpy, mempcpy, memmove, memcmp, bcmp, strncpy, strncmp, strncasecmp]), LenI = 3 ), !.   % the place of the size, each argument before it asked
 %% IN C++ THE CALL IS NAMED AS THE PROGRAM WROTE IT (1.6.167): the desugaring gives a library builtin its function's name
 %% (cpp_builtin_call/3), and clang++ names `'__builtin_memcpy''; the builtin that the program wrote for a call of the
 %% function F, by its statement's line, and by the call's arguments where the desugaring had no line (cpp_builtin_written/3)
+%% ... AND A PLAIN CALL ON THE LINE OF A BUILTIN'S KEEPS ITS OWN NAME (1.6.196; cpp_builtin_plain/2): `memset(p, 0, sizeof(p));
+%% __builtin_memset(p, 0, sizeof(p));' on one line named both by the builtin. The call of the same arguments, the K-th where
+%% two calls of the line have the same; else the K-th of the line's calls of the function
 ir_cpp_written(F, Args, B) :- ccl_lang(cpp), nb_current('$cpp_bwritten', Ws), Ws \== [],
-    ( nb_current('$ir_line', L), integer(L), L > 0, memberchk(w(L, F, B0, _), Ws) -> true ; member(w(0, F, B0, As), Ws), As == Args ), !, B = B0.
+    (   nb_current('$ir_line', L), integer(L), L > 0, findall(B0, ( member(w(L, F, B0, As0), Ws), As0 == Args ), Bs), Bs \== [] -> ir_cpp_written_k(Bs, L, F, B1)
+    ;   integer(L), L > 0, findall(B0, member(w(L, F, B0, _), Ws), Bs), Bs \== [] -> ir_cpp_written_k(Bs, L, F, B1)
+    ;   member(w(0, F, B1, As), Ws), As == Args ), !, B = B1.
+ir_cpp_written_k(Bs0, L, F, B) :- sort(Bs0, U), ( U = [B1] -> B = B1 ; ( nb_current('$ir_bwk', Ks) -> true ; Ks = [] ), ( memberchk(k(L, F, K0), Ks) -> true ; K0 = 0 ), K is K0 + 1, nb_setval('$ir_bwk', [k(L, F, K)|Ks]), length(Bs0, N), J is N - K0 mod N, nth1(J, Bs0, B) ).
 ir_memaccess_warn(N, LenI, Args) :- nth1(LenI, Args, Len), ( Len = sizeof(SE) -> K = expr(SE) ; Len = sizeof_type(ST), K = type(ST) ), Last is LenI - 1,
-    between(1, Last, I), nth1(I, Args, D), catch(ccl_type_of(D, DT0), _, fail), DT0 \== unknown, ccl_resolve_type(DT0, ptr(_, Pe)), ir_memaccess_fits(K, D, DT0, Pe, N, I, W), !, ir_warn(W).
+    between(1, Last, I), nth1(I, Args, D), catch(ccl_type_of(D, DT0), _, fail), DT0 \== unknown, ccl_resolve_type(DT0, ptr(_, Pe)), ir_memaccess_fits(K, D, DT0, Pe, N, I, W), !, nb_getval('$ir_memk', [_-J|_]), ir_warn(mem_at(J, W)).
 ir_memaccess_fits(expr(SE), D, DT0, Pe, N, _, memaccess_expr(N, PeTx, DTx, Act)) :- SE == D, !, ir_type_aka(Pe, PeTx), ir_type_aka(DT0, DTx),
     ( catch(ccl_size_of(Pe, 1), _, fail) -> Act = length ; D = addr(_) -> Act = addressof ; Act = deref ).
 ir_memaccess_fits(expr(SE), D, DT0, Pe, N, I, W) :- catch(ccl_type_of(SE, ST), _, fail), ST \== unknown, ir_memaccess_fits(type(ST), D, DT0, Pe, N, I, W).   % the sizeof of another expression of the pointer's own type, `memcmp(r, q, sizeof q)' at r: the type's words (1.6.167; clang's SizeOfArgTy)

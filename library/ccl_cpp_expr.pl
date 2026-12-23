@@ -1470,6 +1470,7 @@ cpp_call(Ctx, scoped(Path, M), As, _) :- catch(cpp_scope_class(Path, C), _, fail
 cpp_call(_, id(N), Args, V) :- ccl_builtin_trait(N), !, cpp_trait(N, Args, V).                 % __is_same(T, U): the compiler's trait, decided here
 cpp_call(_, operator(Op), As, E) :- cpp_operator_new(Op, As, E), !.                           % `::operator new(n)' written out: the allocation the lowering already has
 cpp_call(_, scoped(_, operator(Op)), As, E) :- cpp_operator_new(Op, As, E), !.
+cpp_call(_, id(N), As, _) :- cpp_builtin_plain(N, As), fail.
 cpp_call(_, id(N), As, E) :- cpp_builtin_call(N, As, E), !.                                   % the compiler's own builtins libc++ calls, answered as this compiler can
 cpp_call(Ctx, memptr_get(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F),      % `(x.*pm)(args)' ([expr.mptr.oper]), written out by a program
     ( cpp_memptr_call(F, X, As, E) -> true ; cpp_refuse(0, pointer_to_member_call) ).
@@ -2612,6 +2613,8 @@ cpp_builtin_call(B, As, call(id(F), As)) :- ccl_lib_builtin(B, F, T), !, cpp_lib
 cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), catch(ir_memaccess_fn(F, _), _, fail), !, ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ),
     ( nb_current('$cpp_bwritten', Ws) -> true ; Ws = [] ), ( member(w(L, F, B, As0), Ws), As0 == As -> true ; nb_setval('$cpp_bwritten', [w(L, F, B, As)|Ws]) ).
 cpp_builtin_written(_, _, _).
+%% a memory function that the program calls by its own name, noted beside the builtins of its line (1.6.196, ir_cpp_written/3)
+cpp_builtin_plain(N, As) :- atom(N), \+ sub_atom(N, 0, 2, _, '__'), catch(ir_memaccess_fn(N, _), _, fail), cpp_builtin_written(N, N, As).
 %% A LIBRARY BUILTIN'S CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS (1.6.47), in clang++'s words, as C's call does (ir_arg_count/4):
 %% `__builtin_floor()' and `__builtin_memcpy(a, b, 2, 3)' were built from 0.117 on, and ran over what the registers held
 cpp_lib_arg_count(B, As) :- ccl_lib_builtin(B, _, fn(_, Ps, Var)), !, length(Ps, N), length(As, M),

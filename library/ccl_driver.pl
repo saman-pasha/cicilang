@@ -3208,13 +3208,14 @@ dr_ir_warnings_([w(se(L2, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ;
 dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = sizeof_ptr_div(_, _, _) ; W = sizeof_arr_div(_, _, _, _, _, _) ), !, ( P == none -> F = F0 ; F = P ),   % sizeof over sizeof, as the file's tokens write it (1.6.123)
     ( catch(dr_sizeof_div(F, L, W, W1, L1), _, fail) -> dr_ir_warning(F, Last, W1, L1), dr_fmt_macro_done, Last1 = F ; Last1 = Last ), dr_ir_warnings_(Ws, F0, Last1).
 dr_ir_warnings_([w(no_declaration, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(( dr_tok_file(F, Ts), memberchk(tok(kw, typedef, L), Ts) ), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % a typedef of no name: the tokens' own words (1.6.123, dr_spec_warns/2)
+dr_ir_warnings_([w(mem_at(J, W), P, L)|Ws], F0, Last) :- !, nb_setval('$dr_memk', J), dr_ir_warnings_([w(W, P, L)|Ws], F0, Last).   % the J-th call of its name on the line (1.6.196, ir_memaccess_next/1)
 dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_expr(N, _, _, _) ; W0 = memaccess_type(N, _, _, _) ), atom(N), ( P == none -> F = F0 ; F = P ),   % a memory function's size that a macro writes or is given (1.6.170, dr_memaccess_macro/5)
     ( W0 = memaccess_type(_, _, _, _) -> MK = type ; MK = expr ), catch(dr_memaccess_xplace(F, L, N, MK, LT), _, fail), \+ integer(LT), dr_memaccess_macro(W0, LT, W1, L1, Ns), !,
     ( Ns == [] -> dr_ir_warning(F, Last, W1, L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W1, L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_expr(N, _, _, _) ; W0 = memaccess_type(N, _, _, _) ), atom(N), atom_concat('__builtin___', _, N), ( P == none -> F = F0 ; F = P ),   % a _chk builtin that a macro's body writes is named by the macro, clang's readable name (1.6.167)
     catch(dr_call_macro(F, L, N, M), _, fail), !, W0 =.. [Fn, _|R], W1 =.. [Fn, M|R], dr_ir_warnings_([w(W1, P, L)|Ws], F0, Last).
 dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = memaccess_expr(N, _, _, _) ; W = memaccess_type(N, _, _, _) ), ( P == none -> F = F0 ; F = P ),   % a memory function's size on a later line of its call: the word at the sizeof's line, as clang's (1.6.167)
-    catch(dr_memaccess_line(F, L, N, L1), _, fail), L1 \== L, !, dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
+    ( functor(W, memaccess_type, _) -> MK = type ; MK = expr ), ( catch(dr_memaccess_xplace(F, L, N, MK, L1), _, fail), integer(L1) -> true ; catch(dr_memaccess_line(F, L, N, L1), _, fail) ), L1 \== L, !, dr_ir_warning(F, Last, W, L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(alignof_gnu(J, Tot, Form), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % C's `_Alignof' of an expression, by the token's spelling (1.6.168)
     (   catch(dr_sizeof_at(F, L, J, Tot, Form, at(Sp, L1, LT)), _, fail), memberchk(Sp, ['_Alignof', alignof])
     ->  ( integer(LT) -> Ns = [] ; catch(dr_arg_notes(LT, fix, Ns), _, fail) -> true ; Ns = [] ),
@@ -3306,7 +3307,7 @@ dr_unseq_op(P) :- memberchk(P, ['++', '--', '=', '+=', '-=', '*=', '/=', '%=', '
 %% at the call's line: on a Mac, where every such call is a macro's, the first form had the macro's name and no note. The
 %% sizeof's place is its line term among the statement's tokens with the bodies in place (dr_xtoks/3)
 dr_memaccess_xplace(F, L, N, K, LT) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_stmt_window(Run, L, Win), nb_setval('$dr_xfile', F), dr_xtoks(Win, [], Xs),
-    append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Xs), dr_memaccess_sizeof(Rest, 1, LT0), !, ( K == type -> LT = LT0 ; dr_memaccess_operand(Rest, 1, LT1) -> LT = LT1 ; LT = LT0 ).
+    dr_memaccess_rest(N, Xs, Rest), dr_memaccess_sizeof(Rest, 1, LT0), !, ( K == type -> LT = LT0 ; dr_memaccess_operand(Rest, 1, LT1) -> LT = LT1 ; LT = LT0 ).
 %% ... the place of the pointer itself, the sizeof's operand (1.6.196; clang's SizeOfArg->getExprLoc()), a member's by its name:
 %% `CLR(q)' over `#define CLR(p) memset(p, 0, sizeof(p))' is `'CLR' call operates on ...' at the argument with no note, as a
 %% sizeof in the argument is; the word named memset, with the macro's note
@@ -3322,7 +3323,12 @@ dr_memaccess_macro(memaccess_expr(N, A, B, C), LT, memaccess_expr(N, A, B, C), L
 %% the macro that was given the token where the file wrote it, and that line
 dr_memaccess_arg(a(O, M0, _), M, L) :- ( O = a(_, _, _) -> dr_memaccess_arg(O, M, L) ; O = b(_, M1, _) -> M = M1, dr_line_file(O, L) ; M = M0, L = O ).   % a sizeof that the body of a macro in the argument writes is that macro's, `memset(r, 0, SIZE(r))'
 %% the line of the first sizeof among the arguments of the first call of N from a line
-dr_memaccess_line(F, L, N, L1) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Run), dr_memaccess_sizeof(Rest, 1, L1), !.   % the first call of the name from that line that holds a sizeof: another call of it before, with none, is passed
+dr_memaccess_line(F, L, N, L1) :- integer(L), dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_memaccess_rest(N, Run, Rest), dr_memaccess_sizeof(Rest, 1, L1), !.
+%% the J-th call of the name from the line on (1.6.196), else the first that holds a sizeof
+dr_memaccess_rest(N, Ts, Rest) :- nb_current('$dr_memk', J), integer(J), J > 0, dr_memaccess_nth(Ts, N, J, Rest).
+dr_memaccess_rest(N, Ts, Rest) :- append(_, [tok(id, N, _), tok(p, '(', _)|Rest], Ts).
+dr_memaccess_nth([tok(id, N, _), tok(p, '(', _)|Ts], N, J, Rest) :- !, ( J =:= 1 -> Rest = Ts ; J1 is J - 1, dr_memaccess_nth(Ts, N, J1, Rest) ).
+dr_memaccess_nth([_|Ts], N, J, Rest) :- dr_memaccess_nth(Ts, N, J, Rest).
 dr_memaccess_sizeof([tok(kw, sizeof, L)|_], _, L) :- !.
 dr_memaccess_sizeof([tok(p, '(', _)|Ts], D, L) :- !, D1 is D + 1, dr_memaccess_sizeof(Ts, D1, L).
 dr_memaccess_sizeof([tok(p, ')', _)|Ts], D, L) :- !, D > 1, D1 is D - 1, dr_memaccess_sizeof(Ts, D1, L).
