@@ -1554,11 +1554,16 @@ ir_struct(Tag, Ms0, Name) :-
 %% for a bitfield, its bits within the run: m(Name, Index, T, none | bf(RunLL, BitOff, Width, Signed))
 ir_struct_shape(Ms, Elems, Map, Mode) :-
     ccl_members_layout(Ms, Lays, Size0, A0), ccl_tag_size(Ms, Size0, A0, Size, Al),   % the LLVM shape agrees with ccl_size_align: an EMPTY C++ class is one byte there (so two of them have two addresses and an array of three is three bytes), and an `alignas' class is padded to the size its alignment gives it
-    ir_overlap_names(Ms, Ov), ( ir_lays_unaligned(Lays) -> Mode = packed ; Mode = natural ),   % a member C lays where LLVM cannot put it, a PACKED struct's (0.203): LLVM's packed struct, its padding explicit
+    ir_overlap_names(Ms, Ov), ( ir_lays_ll_align(Lays, LA0), Al < LA0 -> Low = yes ; Low = no ),   % (1.6.196, below)
+    ( ( ir_lays_unaligned(Lays) ; Low == yes, Size mod LA0 =\= 0 ) -> Mode = packed ; Mode = natural ),   % a member C lays where LLVM cannot put it, a PACKED struct's (0.203): LLVM's packed struct, its padding explicit
     ir_shape(Mode, Ov, Lays, 0, 0, Elems0, Map0, Cur),
-    ( Mode == packed -> ir_map_ualign(Map0, Lays, Al, Map) ; Map = Map0 ),
+    ( ( Mode == packed ; Low == yes ) -> ir_map_ualign(Map0, Lays, Al, Map) ; Map = Map0 ),
     ( Size > Cur -> Pad is Size - Cur, atomic_list_concat(['[', Pad, ' x i8]'], PadEl), append(Elems0, [PadEl], Elems1) ; Elems1 = Elems0 ),
     ( Mode == natural, Al > 1, ( member(E, Elems1), sub_atom(E, 0, 2, _, '<{') ; ir_lays_ll_align(Lays, LA), LA < Al ) -> ir_align_forcer(Al, F), append(Elems1, [F], Elems) ; Elems = Elems1 ).   % a struct holding a PACKED base keeps its own alignment to LLVM (0.135): a zero-length array of it, last, which takes no byte -- and so does one whose elements LLVM aligns below C's alignment (0.203: an `alignas' struct, one holding a packed struct)
+%% ... AND A STRUCT THAT C ALIGNS BELOW ITS MEMBERS WHOSE OFFSETS ARE NATURAL ONES (1.6.196): `struct __attribute__((packed)) { long x; }'
+%% and `__attribute__((packed, aligned(2))) { long a; char z; }' were LLVM's own aligned structs, so each member's load claimed the
+%% alignment that the place has not, and an array of the second, ten bytes an element in C, was written and read sixteen apart. Each
+%% member is read at its place's alignment now, and the struct is LLVM's packed one where its size is no multiple of what LLVM aligns
 %% A MEMBER THAT C LAYS WHERE LLVM CANNOT PUT IT (0.203): its offset no multiple of its LLVM alignment -- GCC's `packed' on a struct
 %% or a member lays them so; LLVM's natural struct puts each element at its own alignment
 ir_lays_unaligned(Lays) :- member(lay(_, T, Off, none), Lays), ir_type_ll_align(T, A), A > 1, Off mod A =\= 0, !.
