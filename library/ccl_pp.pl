@@ -1461,6 +1461,7 @@ pp_vis_more(Cs, vis(V), L) :- pp_words(Cs, ['GCC', visibility], R1), pp_ws(R1, R
     ( R4 == [] -> true ; pp_warn(F, L, ['extra tokens at end of \'#pragma visibility\' - ignored'], ' [-Wignored-pragmas]') ),
     ( V == pop, nb_current('$pp_dst', dst(Vs)), \+ memberchk(vis(_), Vs) -> pp_warn(F, L, ['#pragma visibility pop with no matching #pragma visibility push'], error) ; true ).
 pp_words(Cs, [], Cs).
+pp_words(Cs, [A|As], R) :- pp_ws(Cs, C1), pp_word(C1, W, C2), atom_codes(A, W), pp_words(C2, As, R).
 %% `#pragma clang attribute push(ATTRIBUTE, apply_to = RULES)', `(ATTRIBUTE, apply_to = RULES)', `push', `pop', AND A NAMESPACE'S
 %% `NS.push(...)' (1.6.196; clang's Language Extensions, Specifying an attribute for multiple declarations): the token ca(L, Op), Op
 %% push(NS, As), add(As) or pop(NS), As a list of a(Line, Name, Tokens, Rules) -- Rules r(Name, Sub), Sub none, a word or not(Word) --,
@@ -1540,7 +1541,6 @@ pp_ap_kinds([hasType], [nothrow, nocf_check, nouwtable, preserve_none]).
 pp_ap_kinds([variable, field], [nonstring]).
 pp_ap_kinds(all, [annotate, const, visibility, availability, external_source_symbol, swift_attr]).
 pp_ap_other(N) :- \+ memberchk(N, [aligned, packed, unused, used, deprecated, unavailable, mode, vector_size, ext_vector_type, format, format_arg, nonnull, sentinel, alloc_size, alloc_align, noreturn, may_alias, transparent_union, address_space, retain, regparm, cdecl, stdcall, fastcall, thiscall, ms_abi, sysv_abi, regcall, vectorcall, artificial, fallthrough, maybe_unused, nodiscard, musttail, assume, counted_by, abi_tag]), catch(ccl_attr_known_here(g, N), _, fail).
-pp_words(Cs, [A|As], R) :- pp_ws(Cs, C1), pp_word(C1, W, C2), atom_codes(A, W), pp_words(C2, As, R).
 pp_dst_note(P) :- ( nb_current('$pp_dst', S0) -> true ; S0 = dst([]) ), ccl_dst_next(P, S0, S), nb_setval('$pp_dst', S), nb_setval('$pp_dsts', yes).
 pp_pragma_decl_str([X1, X2, X3|_], P) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_decl_pragma(Cs, P).
 %% a pragma's operand `("N")' and a quoted text's codes, and the stack of push_macro: N-def(Ps, Cs) or N-undef, the last first
