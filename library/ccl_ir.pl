@@ -2630,7 +2630,7 @@ ir_const_conv_warn(_, _, _).
 %% 70000);' say `changes value from 300 to 44' and `from 70000 to 4464', `int e = i ? 1.5 : 2;' the literal's word; an arm that a constant
 %% condition leaves says a literal's word and that of a value of the target's own width alone, the others being held to the code that a path reaches; the conditional and
 %% the comma were asked whole, whose value folds nowhere
-ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T, F), \+ ir_cond_parens(C) -> true ; T = yes, F = yes ), ir_conv_value_of(A, Lv, T, Vs1), ir_conv_value_of(B, Lv, F, Vs2), append(Vs1, Vs2, Vs).
+ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T0, F0), ( T0 == yes, F0 == yes -> true ; \+ ir_cond_parens(C) ) -> T = T0, F = F0 ; T = yes, F = yes ), ir_conv_value_of(A, Lv, T, Vs1), ir_conv_value_of(B, Lv, F, Vs2), append(Vs1, Vs2, Vs).
 ir_conv_values(comma(_, B), _, Lv0, Vs) :- !, ( ccl_lang(cpp) -> Lv = comma(Lv0) ; Lv = Lv0 ), ir_conv_value_of(B, Lv, yes, Vs).   % C++'s comma is no literal to clang++
 ir_conv_values(E, ET, Lv, [v(E, ET, Lv)]).
 ir_conv_value_of(E, Lv0, Can, Vs) :- ( Can == no -> Lv = dead ; Lv = Lv0 ), ( catch(ccl_type_of(E, T), _, fail), T \== unknown -> ir_conv_values(E, T, Lv, Vs) ; Vs = [] ).
@@ -4050,7 +4050,7 @@ ir_expr_(cond(C, A, B), none, base([], [void]), void) :- ccl_type_of(A, TA), ccl
 %% from 'ptr' to '[8 x i8]'' (`f14.c' of the Ambitious session's twelfth phase)
 ir_expr_(cond(_, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB), ir_cond_records_misfit(TA, TB), !,
     ir_type_aka(TA, SA), ir_type_aka(TB, SB), ir_fail(cond_incompatible(SA, SB)).   % C: A RECORD BESIDE ANOTHER TYPE (1.6.114; C17 6.5.15/3), clang's words; it was `no conversion from'
-ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ( ck_sub_term(Z, X), compound(Z), Z = call(id(N), _) ), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), \+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
+ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, UA), ccl_type_of(B, UB), ( UA == unknown -> true ; UB == unknown ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ( ck_sub_term(Z, X), compound(Z), Z = call(id(N), _) ), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), \+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
 ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C),
     ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
     ( ccl_is_arith(TA), ccl_is_arith(TB) -> ccl_cond_arith(TA, TB, T)   % one arithmetic type in C++ is the conditional's (0.127)
@@ -8443,8 +8443,9 @@ ir_dead_when(_, _, G) :- call(G).
 %% ... BUT A CONDITIONAL'S CONDITION IN PARENTHESES HIDES WHAT NO CONSTANT DECIDES (1.6.196; CFGBuilder::VisitConditionalOperator asks tryEvaluateBool of the
 %% expression as it is written, an if's and a loop's with its parentheses ignored): `(i | 1) ? a : b;' says `expression result unused', `int r = (i |
 %% 1) ? 1 : 1 << 40;' the shift's word. The tree keeps no parentheses, so the file's tokens of the statement are asked: every `?' of it stands after a group that is the
-%% whole condition
-ir_dead_cond(C, Side, G) :- ( ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
+%% whole condition. THE TOKENS ARE ASKED LAST, where the condition's tree alone would leave the arm out: the statement is looked for from the
+%% file's first token, so a question at each conditional was the square of the file
+ir_dead_cond(C, Side, G) :- ( ir_cfg_never(C, Side), ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
 %% ... and a head's condition that has parentheses of its own, `if ((i | 1))', the same
 ir_head_parens(C) :- compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_head_group(F, L), _, fail).
 ir_head_parens_at(L, C) :- integer(L), compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ( ccl_line_plain(L, F, L1) -> true ; nb_current('$ccl_src_file', F), L1 = L ), catch(dr_head_group(F, L1), _, fail).

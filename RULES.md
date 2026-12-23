@@ -24136,13 +24136,24 @@ in the first topic (The ccllib gate).
   read for a second declaration of each enumerator among the program's names (`ccl_alike_doubled/2`, `ccl_ord_minus/3`): an
   enumeration of 4,000 names and a switch over it took 83 million steps in C and take 35, and in C++ an enumeration alone 33
   and 17. `test/c/group196/P/switch1.c`, `switch2.c`, `enumname1.cpp`; the growth check's `switch` and `xenum`. (1.6.196)
+- A QUESTION THAT WALKS THE FILE'S TOKENS, THE FILE'S TAGS OR A FUNCTION'S BODY IS ASKED LAST, OR ONCE FOR ALL (1.6.196; four squares
+  that the scan of every form at N and 2N found in one day's texts): whether a conditional's condition stands in parentheses looks for
+  the statement from the file's first token, so it is asked only where the condition's tree alone would leave an arm out
+  (`ir_dead_cond/3`: 300 one-line functions with a conditional each took more than 290 s of a build, and take 11 million steps, a
+  few seconds); a conditional's arms are searched for a name that nothing declares only where their type is unknown -- `ccl_type_of(A,
+  unknown)`, the answer given, is true of every operand, by the predicate's last clause: ASK FOR A TYPE WITH A VARIABLE AND COMPARE IT --; a
+  tag's kinds stand under its name (`'$ccl_tag_kinds'`) and the open blocks' tags in a list of their own, where every use of a tag and
+  every block's end walked the file's (`ccl_tag_kind_/4`, `ccl_tag_kinds_leave/1`); and the pointers that name one slot are counted
+  together in one walk of the body (`ck_place_alias_counts/2`: 500 of them took 157 million steps and take 11). The place of a comma,
+  the count of the tokens after it, is counted where there is a comma (`ccl_comma_at/4`). The growth check's `condfn`, `tern`,
+  `blktag`, `enums`, `ptrs` and `enum`; `test/c/group196/P/tags1.c`. (1.6.196)
 - A CHAIN'S TYPE IS ASKED AT EACH OF ITS LEVELS, SO WHAT IT ASKS AT ONE IS SHORT (1.6.196; `ccl_type_of/2`,
   `ccl_one_arith/1`): the check and the lowering ask the type of `a ? 1 : b ? 2 : ...` and of `a + b + c + ...` at each
   operator, and the answer walks what is below it. Two operands of one plain type that promotes to itself -- `int`,
   `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
   operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
   (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
-- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 23 forms, each a file that awk writes at N and at 4N lines or
+- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 26 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED

@@ -32,3 +32,7 @@ moves|r|moves3.c|
 moves|r|moves3.c|-O2
 moves|e|moves5.c|
 moves|e|moves6.c|-O1
+tags|r|tags1.c|
+tags|w|tags1.c|-DK=1
+tags|w|tags1.c|-DK=2
+tags|w|tags1.c|-DK=3

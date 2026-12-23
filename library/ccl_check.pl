@@ -1950,14 +1950,24 @@ ck_member_points_to(X, St, id(R)) :- X = member(_, _), ck_path(X, K), ck_state(S
 %% whose initializer is the address of a member, of a constant element or of a pointee's member of a local or a parameter, and
 %% whose name the body uses only as `*slot', `slot->f' or `slot[0]' -- no write, step, hand-over or address of it --, names that slot wherever it is followed: `*slot',
 %% `slot->f' and `slot[0]' are the slot itself (ck_resolve/3). A slot through a pointer is taken where that pointer is never
-%% written in the body
-ck_note_place_aliases(Body, Params) :- findall(P-Pl, ck_place_alias_cand(Body, Params, P, Pl), As), nb_setval('$ck_palias', As).
+%% written in the body. THE BODY IS WALKED ONCE FOR ALL OF THEM (1.6.196): each candidate's declarations, its uses and its uses as the slot
+%% are counted together, in a named table each, and whether a root is written is asked once a root; the body was walked three times
+%% a pointer, 157 million steps for 500 `int *q = &g[1];' and their reads
+ck_note_place_aliases(Body, Params) :- findall(c(P, Pl, Rs), ck_place_alias_cand(Body, Params, P, Pl, Rs), Cs),
+    (   Cs == [] -> As = []
+    ;   ck_place_alias_counts(Cs, Body), findall(P-Pl, ( member(c(P, Pl, Rs), Cs), ck_place_alias_only(P), forall(member(R, Rs), ck_place_root_kept(Body, R)) ), As) ),
+    nb_setval('$ck_palias', As).
 ck_place_alias(P, Pl) :- atom(P), nb_current('$ck_palias', As), memberchk(P-Pl, As).
-ck_place_alias_cand(Body, Params, P, Pl) :- ck_sub_term(D, Body), nonvar(D), D = declaration(_, Sto, _, Vs), Sto \== static, Sto \== extern, is_list(Vs),
-    member(V, Vs), nonvar(V), V = var(P, _, I), atom(P), \+ memberchk(P, Params), nonvar(I), I = addr(Pl), ck_slot_place(Pl, Roots),
-    findall(x, ( ck_sub_term(Y, Body), nonvar(Y), Y = var(P0, _, _), P0 == P ), [_]),
-    findall(x, ( ck_sub_term(Y, Body), Y == id(P) ), All), findall(x, ( ck_sub_term(Y, Body), nonvar(Y), ck_slot_use(Y, Z), Z == id(P) ), Used), length(All, NA), length(Used, NA),
-    forall(member(R, Roots), \+ ck_ptr_write(Body, R, _)).
+ck_place_alias_cand(Body, Params, P, Pl, Roots) :- ck_sub_term(D, Body), nonvar(D), D = declaration(_, Sto, _, Vs), Sto \== static, Sto \== extern, is_list(Vs),
+    member(V, Vs), nonvar(V), V = var(P, _, I), atom(P), \+ memberchk(P, Params), nonvar(I), I = addr(Pl), ck_slot_place(Pl, Roots).
+ck_place_alias_counts(Cs, Body) :- ccl_nm_open('$ck_pal_d'), ccl_nm_open('$ck_pal_a'), ccl_nm_open('$ck_pal_u'), ccl_nm_open('$ck_pal_w'), forall(member(c(P, _, _), Cs), ccl_nm_put('$ck_pal_d', P, 0)),
+    forall(( ck_sub_term(Y, Body), nonvar(Y), ck_place_alias_mark(Y, T, N), atom(N), ccl_nm_get('$ck_pal_d', N, _) ), ccl_nm_count(T, N, _)).
+ck_place_alias_mark(var(N, _, _), '$ck_pal_d', N).
+ck_place_alias_mark(id(N), '$ck_pal_a', N).
+ck_place_alias_mark(Y, '$ck_pal_u', N) :- ck_slot_use(Y, Z), nonvar(Z), Z = id(N).
+%% ... declared once, each use of its name the slot's
+ck_place_alias_only(P) :- ccl_nm_get('$ck_pal_d', P, 1), ( ccl_nm_get('$ck_pal_a', P, A) -> true ; A = 0 ), ( ccl_nm_get('$ck_pal_u', P, U) -> true ; U = 0 ), A =:= U.
+ck_place_root_kept(Body, R) :- ( ccl_nm_get('$ck_pal_w', R, W) -> true ; ( ck_ptr_write(Body, R, _) -> W = yes ; W = no ), ccl_nm_put('$ck_pal_w', R, W) ), W == no.
 ck_slot_use(deref(Z), Z).
 ck_slot_use(arrow(Z, _), Z).
 ck_slot_use(index(Z, I), Z) :- I == int(0).
