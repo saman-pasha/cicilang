@@ -1625,7 +1625,7 @@ dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumera
 dr_syn_side([e(_)|_], V, T, _, _, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), dr_syn_value(T), T = tok(K, _, L), K \== id, !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191): at the literal's line, as clang
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
 dr_syn_side([b|_], tok(p, ')', L), T, H, closed(other), L, ['expected '';'' after expression']) :- \+ ccl_lang(cpp), H = [tok(id, W, _)|_], \+ dr_syn_type_name(W), T = tok(K, _, _), K \== kw, dr_syn_no_operator(T), !.
-dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, else, _)|_], \+ ccl_lang(cpp) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
+dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, Ew, _)|_], memberchk(Ew, [else, do]), \+ ccl_lang(cpp) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !, dr_syn_end_words(H, Ps).
 dr_syn_side([do|St], V, T, H, K, L, Ps) :- !, dr_syn_side(St, V, T, H, K, L, Ps).   % a do's statement that no block holds
 dr_syn_side([n|_], V, T, H, K, L, Ps) :- !, dr_syn_side([], V, T, H, K, L, Ps).   % a namespace's or a linkage block's braces are file scope (1.6.93)
