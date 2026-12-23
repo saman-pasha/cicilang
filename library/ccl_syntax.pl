@@ -3901,7 +3901,7 @@ ccl_gnu_attr_ --> ccl_asm_word, !, ccl_p('('), ( ccl_asm_string(S) -> { nb_setva
 %% the `((1))' stopped the read of <stdio.h> at fclose, 69 lines before printf was declared, and
 %% a partial read is silent (0.44) -- which is why it surfaced as `undeclared(printf)'.
 ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable', '__null_unspecified']) },
-    ccl_peek(p, '('), !, ccl_p('('), ccl_balanced, ccl_p(')').
+    ccl_peek(p, '('), ccl_line(L), !, ccl_p('('), ( ccl_attr_inner(Ts), ccl_p(')') -> { findall(I, member(tok(int, I, _), Ts), Is), ccl_nn_note(nonnull, L, Is) } ; ccl_balanced, ccl_p(')') ).   % (its positions noted, 1.6.196: the C library's strlen, fclose and qsort)
 ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['__extension__', '__inline__', '__inline', '__restrict', '__restrict__', '__volatile__', '__const',
                                              '_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable', '__null_unspecified']) }.
 %% an ASM LABEL is string literals alone, joined: glibc's `__asm__ ("" "__isoc23_strtol")' (__ASMNAME over an empty
@@ -3931,7 +3931,7 @@ ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_mode_word(W), ccl_mode_h
 ccl_skip_attr --> [tok(K, W, L)], { ccl_noreturn_word(K, W) }, ccl_no_paren, !, { ccl_noreturn_note(L) }, ccl_skip_attr.
 ccl_skip_attr --> { ccl_lang(c) }, [tok(id, G, _)], { memberchk(G, [gnu, '__gnu__']) }, ( ccl_p('::') ; ccl_p(':'), ccl_p(':') ), [tok(id, W, _)], { memberchk(W, [warn_unused_result, '__warn_unused_result__']) }, !,   % `[[gnu::warn_unused_result]]', its scope as written for clang's words (1.6.125)
     { ccl_gattr_note(fattr(wur(G))) }, ccl_skip_attr.
-ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_nn_word(W, K), ccl_prog_text }, ( ccl_p('('), !, ccl_attr_inner(Ts), ccl_p(')'), { findall(I, member(tok(int, I, _), Ts), Is) } ; { Is = [] } ), !, { ccl_nn_note(K, L, Is) }, ccl_skip_attr.
+ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_nn_word(W, K), ( K == nonnull -> true ; ccl_prog_text ) }, ( ccl_p('('), !, ccl_attr_inner(Ts), ccl_p(')'), { findall(I, member(tok(int, I, _), Ts), Is) } ; { Is = [] } ), !, { ccl_nn_note(K, L, Is) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(K, W, _)], { memberchk(K, [id, kw]), ccl_fattr_word(W, A) }, ccl_no_paren, !, { ccl_gattr_note(fattr(A)) }, ccl_skip_attr.   % `[[gnu::pure]]' and `[[gnu::const]]', C++'s too (1.6.179)
 ccl_skip_attr --> { ccl_lang(c) }, ccl_gnu_scope, [tok(id, W, L)], { memberchk(W, [gnu_inline, '__gnu_inline__']) }, ccl_no_paren, !, { b_setval('$ccl_gnu_inline', yes), b_setval('$ccl_gnu_inline_at', at(L)) }, ccl_skip_attr.   % `[[gnu::gnu_inline]]'
 ccl_skip_attr --> { ccl_lang(c) }, [tok(id, W, _)], { memberchk(W, [nodiscard, '__nodiscard__']) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,   % C23's [[nodiscard]] and [[deprecated]] (1.6.124, ccl_deprecated_word/1)
@@ -4007,7 +4007,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- ccl_packed_word(W), \+ R = [tok(p, '(', _)
 ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok(p, ')', _)|R]) :- !, nb_setval('$ccl_packn', N), ccl_layout_scan(R).   % #pragma pack's mark (1.6.82, ccl_pack_pass/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_struct__'-attr, gcc_struct-gcc, '__gcc_struct__'-gcc]), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_ms', K), ccl_layout_scan(R).   % (1.6.196, ccl_ms_record/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- memberchk(W, [address_space, '__address_space__']), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), catch(ccl_const_eval(E, N), _, fail), integer(N), !, ccl_as_note(N, L), ccl_layout_scan(R1).   % clang's address_space (1.6.196, ccl_as_take/2)
-ccl_layout_scan([tok(id, W, L)|R0]) :- ccl_nn_word(W, K), ccl_prog_text, ( R0 = [tok(p, '(', _)|R1] -> ccl_attr_args(R1, Ts, R), findall(I, member(tok(int, I, _), Ts), Is) ; R = R0, Is = [] ), !, ccl_nn_note(K, L, Is), ccl_layout_scan(R).   % GCC's nonnull, returns_nonnull and sentinel (1.6.196, ir_nonnull_call/2)
+ccl_layout_scan([tok(id, W, L)|R0]) :- ccl_nn_word(W, K), ( K == nonnull -> true ; ccl_prog_text ), ( R0 = [tok(p, '(', _)|R1] -> ccl_attr_args(R1, Ts, R), findall(I, member(tok(int, I, _), Ts), Is) ; R = R0, Is = [] ), !, ccl_nn_note(K, L, Is), ccl_layout_scan(R).   % GCC's nonnull, returns_nonnull and sentinel (1.6.196, ir_nonnull_call/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- memberchk(W, [diagnose_if, '__diagnose_if__']), ccl_prog_text, phrase(ccl_diagif_args(E, M, K), R0, R1), !, ccl_gattr_note(diagif(E, M, K, L)), ccl_layout_scan(R1).   % clang's diagnose_if (1.6.196, ir_diagif_call/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), E \= str(_), E \= float(_), !, b_setval('$ccl_vec', vec(K, E, L)), ccl_layout_scan(R1).   % a string or a floating number is no count: clang's word, said of the tokens (1.6.169)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)

@@ -1061,6 +1061,7 @@ ccl_lib_proto(printf, i, [c], true).            ccl_lib_proto(sprintf, i, [s, c]
 ccl_lib_proto(scanf, i, [c], true).             ccl_lib_proto(sscanf, i, [c, c], true).
 ccl_lib_proto(vprintf, i, [c, l], false).       ccl_lib_proto(vsprintf, i, [s, c, l], false).   ccl_lib_proto(vsnprintf, i, [s, z, c, l], false).
 ccl_lib_proto(vscanf, i, [c, l], false).        ccl_lib_proto(vsscanf, i, [c, c, l], false).
+ccl_lib_proto(F, i, [fp, c|Ss], Var) :- ccl_lib_stream(F, Ss, Var), once(ccl_typedef_of('FILE', _)).   % (1.6.196) ... over a FILE, where the unit declares the type
 %% ... AND THE WIDE FUNCTIONS (1.6.173; clang 23's Builtins.td): `__builtin_wcslen', `__builtin_wcscmp', `__builtin_wcsncmp',
 %% `__builtin_wcschr' and the wide memory functions, each over the target's wchar_t -- w the character, ws `wchar_t *', wc
 %% `const wchar_t *'. C refused each as `use of unknown builtin'
@@ -1088,6 +1089,8 @@ ccl_lib_proto(F, R, Ss, false) :- ccl_cx_fn(F0, Shape), member(Suf-K, [''-d, f-f
     ( Shape == real -> R = K, Ss = [KX] ; Shape == cx -> R = KX, Ss = [KX] ; R = KX, Ss = [KX, KX] ).
 ccl_cx_fn(creal, real).  ccl_cx_fn(cimag, real).  ccl_cx_fn(cabs, real).  ccl_cx_fn(carg, real).  ccl_cx_fn(cpow, cx2).
 ccl_cx_fn(F, cx) :- member(F, [conj, cproj, cexp, clog, csqrt, csin, ccos, ctan, casin, cacos, catan, csinh, ccosh, ctanh, casinh, cacosh, catanh]).
+ccl_lib_stream(fprintf, [], true).   ccl_lib_stream(fscanf, [], true).   ccl_lib_stream(vfprintf, [l], false).   ccl_lib_stream(vfscanf, [l], false).
+ccl_lib_code(fp, ptr([], base([], [typedef('FILE')]))).
 ccl_lib_code(v, base([], [void])).  ccl_lib_code(n, base([noreturn], [void])).  ccl_lib_code(i, base([], [int])).  ccl_lib_code(z, base([], [unsigned, long])).
 ccl_lib_code(p, ptr([], base([], [void]))).  ccl_lib_code(q, ptr([], base([const], [void]))).
 ccl_lib_code(s, ptr([], base([], [char]))).  ccl_lib_code(c, ptr([], base([const], [char]))).

@@ -8609,10 +8609,15 @@ ir_deprecated_call(_).
 %% that nothing gave a value yet, `nonnull parameter 'p' will evaluate to 'true' on first encounter'. Each said nothing
 ir_nonnull_call(id(N), As) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), T = fn(R, Ps, Va), \+ R == unknown, !, ( ir_type_quals(R, Q0), is_list(Q0) -> Q = Q0 ; Q = [] ), length(As, NA), length(Ps, NP),
     ( ccl_lang(cpp), Ps = [P0|_], arg(2, P0, this) -> D = 1, ( ir_nn_name(Ps, N, M), arg(1, P0, ptr(_, base(_, [typedef(C)]))), '$cpp_sfn'(C, M) -> D1 = 1 ; D1 = 0 ) ; D = 0, D1 = 0 ),   % (a member's object is no argument of the program's, and a static member's positions begin after it)
-    findall(I, ( nth1(I, As, A), I > D, ( member(gattr(nnull(_, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Ps, I) ; J is I - D1, memberchk(J, Is) ) ; nth1(I, Ps, P), arg(1, P, PT), nonvar(PT), ccl_gattr_of(PT, nnull(_, _)) ), ir_nn_null(A) ), Is0),
+    findall(I, ( nth1(I, As, A), I > D, ( member(gattr(nnull(_, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Ps, I) ; J is I - D1, memberchk(J, Is) ) ; ir_nn_lib(N, I) ; nth1(I, Ps, P), arg(1, P, PT), nonvar(PT), ccl_gattr_of(PT, nnull(_, _)) ), ir_nn_null(A) ), Is0),
     sort(Is0, Is1), forall(member(_, Is1), ir_warn(held(say('null passed to a callee that requires a non-null argument', ' [-Wnonnull]', [])))),
     ( memberchk(gattr(sentinel(DL, K)), Q), ir_variadic(Va) -> ir_sentinel_call(N, As, NA, NP, K, DL, Ps) ; true ).
 ir_nonnull_call(_, _).
+%% ... the format functions' formats and buffers, by clang's own library builtins, whatever the headers mark: printf(0)
+ir_nn_lib(N, I) :- ( atom_concat('__builtin_', N1, N) -> true ; N1 = N ), ir_nn_lib_is(N1, Is), memberchk(I, Is), \+ ir_lib_name_own(N), !.
+ir_nn_lib_is(N, [1]) :- memberchk(N, [printf, vprintf, scanf, vscanf]), !.
+ir_nn_lib_is(N, [1, 2]) :- memberchk(N, [fprintf, sprintf, vfprintf, vsprintf, fscanf, sscanf, vfscanf, vsscanf]), !.
+ir_nn_lib_is(N, [3]) :- memberchk(N, [snprintf, vsnprintf]).
 ir_nn_ptr_param(Ps, I) :- nth1(I, Ps, P), arg(1, P, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.
 ir_sentinel_call(N, As, NA, NP, K, DL, Ps) :- ( NA - NP =< K -> ir_nn_name(Ps, N, N1), atomic_list_concat(['not enough variable arguments in \'', N1, '\' declaration to fit a sentinel'], M) ; J is NA - K, nth1(J, As, A), \+ ir_sentinel(A), M = 'missing sentinel in function call' ), !,
     nb_getval('$ir_line', L), ir_say(L, say(M, ' [-Wsentinel]', [n(DL, 'function has been explicitly marked sentinel here')])).
