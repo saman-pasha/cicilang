@@ -512,6 +512,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.193 | a group of Not done, the wrong programs first: a qualified name beside a local of the name, a block's enumeration that hides another (C and C++), a block's `thread_local` object of class type, a store that served an old build after an `#embed`'s, a link's or a found header's change; then the refused ones: a long double in constants, arrays of arrays of objects, unnamed classes with member functions, anonymous structs in unions, range-for over an overloaded call's array and over a row, a type name's enumeration, swizzles; and `-Wxor-used-as-pow` | fourteen driver checks against clang 23, all GREEN; 60 of 60 broken copies caught; 319 driver checks beside the change; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 | 1.6.194 | over 1.6.193, four things that its owner's probes named and a fault of 1.6.193's own: the reader gate's stamp; a scoped enumeration's enumerators, no names of the scope around it; a class with a member function in an unnamed struct that has none; a reference bound to an object that a path names | three driver checks against clang 23, GREEN; 22 of 22 broken copies caught; 361 driver checks beside the change; the reader, compile and objects gates GREEN; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 | 1.6.195 | forms that the language says by others, written as those before the words are parsed (`library/ccl_alike.pl`): twelve rules of C++, each a sentence of the standard; 51 programs that 1.6.194 refuses (33) or builds wrong with no word (18) are clang 23's now; found, written and tested by the reasoning loop, no model asked | a check for each rule against clang 23, GREEN, each of their 51 files RED over 1.6.194's library; 12 of 12 broken copies caught; the compile gate (113 s), the objects gate (10 s), the reader gate (19 s), the flow gate (743 s), the driver gate whole (816 checks, 1028 s in parts) GREEN; THE CHAIN DID NOT RUN YET |
+| 1.6.196 | a stage of the whole Not done list (areas A, E), saved while the work goes on, each change named in its entry | each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -39827,3 +39828,38 @@ write, and stand in what is left. The compile gate (113 s), the objects gate (10
 `test/cpp/run/vbempty.cpp`, the longest of the C++ fixtures that read no library header, where 1.6.194 takes 0.357 s.
 `ccl_lowering_version/1` is 349, `ccl_reader_version/1` is 322, so what an older version kept is made again. THE CHAIN DID
 NOT RUN YET: the owner runs it.
+
+## 1.6.196 — the Not done list, a stage
+
+**1.6.196: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas A, E gave:
+
+1. A1 (first mend): a header that includes an own header is read as the program's file is, so its #define and #undef
+   lines reach the header
+2. the program's own headers in C are the file's text, one stream: the top run runs each at its #include and the parse
+   reads its tokens there (A1, A13, A20, A22, A23, A29, A43, A44, A48 in C)
+3. a switch's labels in nested statements, and a program's own function of a math name in C++
+4. #if has an evaluator of its own, clang's: 64 bits, dead operands, its errors and warnings; a macro's call of another
+   count of arguments is refused; _Pragma pack in the run's stack, #embed's warning (A57 to A60, A62, A63)
+5. the stream of the program's own headers in C++ too (A18 in part, A22, A48, A49)
+6. a line that carries its file: a file put in place and, in C++, the program's own headers say their words at their own
+   lines; the store keeps a header's items in the file's rows; the code that the stream makes dead goes (A10, A35, A41
+   in part, A50)
+7. a C++ header's stop and its static_assert are the build's (A41, A45 in C++)
+8. C++: the items of the program's own headers are the unit's list where they stand
+9. a name used before its declaration in the program's own header, words of a file put in place at its own lines;
+   fixtures of the stream (A4, A10)
+10. the includer's macros of a header's own read go: the stream reads the header where they stand
+11. the reader's checks of the program's own headers, as the stream reads them
+12. references of static storage bound at run time, an object born where it stands, using enum, paths beside locals, a
+    namespace's later names, references that own nothing
+13. the lists' gate, test/lists.sh: a program a line, held to clang's own words, exit status and output (each area's
+    probes); a cache that a fixture's run left in the tree goes
+
+What was seen of it: each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37
+C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
+they run once, over the finished list.
