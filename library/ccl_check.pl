@@ -236,7 +236,7 @@ ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(
 ck_vla_inner(arr(B, E), Cs) :- !, ( ck_vla_bound(B, Cs) -> true ; ck_vla_inner(E, Cs) ).
 ck_vla_inner(ptr(_, X), Cs) :- ck_vla_inner(X, Cs).
 ck_vla_bound(B, Cs) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ck_runtime_term(B, Cs), !.
-ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ( nb_current('$ccl_consts', K), memberchk(N-fconst(_), K) ).
+ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ccl_consts_float(N, _).
 ck_runtime_term(call(id(F), As), _) :- atom(F), ( catch(ccl_bit_builtin(F, _), _, fail) ; catch(ccl_bit_builtin2(F, _, _), _, fail) ), catch(ccl_const_eval(call(id(F), As), _), _, fail), !, fail.   % a bit count that folds, as clang folds it, is no run time (1.6.92); a count of zero, undefined, folds not
 ck_runtime_term(call(_, _), _) :- !.
 ck_runtime_term(sizeof_type(T), _) :- !, catch(ccl_c_vla_type(T), _, fail).   % sizeof of a variable length array's type is the run time's (1.6.185, ccl_c_vla_type/1)
