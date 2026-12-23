@@ -6996,6 +6996,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_var_init_fn//2` over `ccl_auto_placeholder/1`: `auto`, `const auto`, `auto &`, `auto *`, never `decltype(auto)`):
   both braced forms were `init(Items)`, where the direct one deduces from its item and the copy one, `auto x = {e}`,
   an initializer_list (the desugaring's, the Aggregates topic), and `auto y{5};` was refused `auto(y)`. `autolist.cpp`.
+- `auto x(e)` IS READ AS `auto x = e` ([dcl.type.auto.deduct]/2.2; 1.6.196, `ccl_var_init_fn//2`), a pointer's, a
+  reference's and `decltype(auto)`'s too: `auto e(5);`, `auto *p(&g);` and `static auto s(6);` were each `not lowered
+  yet: auto(e)`. Two expressions, and a braced list in the parentheses, are clang++'s `initializer for variable 'e' with
+  type 'auto' contains multiple expressions` and `cannot deduce type for variable 'e' with type 'auto' from
+  parenthesized initializer list` (`cpp_auto_var_fault/4`). `test/c/group196/G/autoparen1.cpp` to `autoparen3.cpp`.
 - `ccl_free_name/1`: inside a template, any name the tables lack is a parameter's. Outside one, so is a name unknown as
   a typedef, a tag, a template or an env entry. The two branches stay apart, since a template's parameters are in the
   env during its item. Why: `auto q = std::make_unique<int>(7)` took `unique_ptr<_Tp>`. (0.60, 0.86)
@@ -7736,13 +7741,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the store is 2.8 MB after the second and after the third. A directory that stays keeps its rows. (0.128, 1.6.196)
 - ONE BUILD AT A TIME OVER THE STORE (0.240; `kb_lock` in `bin/cicilang`): a build over the store holds `KB.lock` from
   before `kb_prepare` to its end -- a directory made in one step (`mkdir`), the build's process id in `KB.lock/pid`,
-  removed when the build ends or is stopped by a signal it can catch. A build that finds the lock waits, 0.2 s a turn,
+  removed when the build ends or is stopped by a signal it can catch. A build that finds the lock waits, 0.05 s a turn,
   and takes over a lock whose process is gone or which is an hour old (a build killed by `SIGKILL` leaves its lock).
   Why: cocolog's store takes one writer at a time (the Findings) -- four builds at once over one fresh store, and three
   died of a bus error and every later build over that store failed (`dynamic: out of memory`) until it was removed;
   under the lock the four build one after another, each program prints what it should, and the store stays sound (the
   driver gate's check). A build under `--no-kb` (`cicilang++`), `-D` or `--target` runs `--local` and takes no lock; the
   gates' own cocolog runs over the store take none, since they run one at a time. (0.240)
+- BUILDS THAT MEET AT THE STORE RUN SIDE BY SIDE (1.6.196; `kb_open` and `kb_close` in `bin/cicilang`). `make -j4` of
+  twelve C files took 47.7 s where `make` took 24.9 s over the same warm store: each build held the lock to its end, and
+  the others slept in turns. A build that had to wait marks `KB.busy`. For two minutes after a mark a build holds the
+  lock for the time of a copy of the store alone (`KB.c<pid>`; 6 ms for 9 MB), runs over its copy, and at its end puts
+  the copy in the store's place under the lock, where nobody has written the store since it was copied -- `KB.gen`
+  counts the writers -- and where its bytes did change (`cmp`). A build that lost that race loses its rows, never
+  another's: the store is a cache. The first build of a cold store holds the lock to its end, so the others find its
+  reads of the headers. The same twelve files: 29.5 s and 26.3 s beside 37.1 s for `make`, on a box of four cores with
+  eight other builds. A copy that a killed build left goes at the store's vacuum.
 
 - A FLOAT IS STORED EXACTLY (0.132): cocolog writes a float with 15 digits (the Findings), so every float of a stored
   read is frozen to integers before the write, `'$fz'(Item)` with each float `'$fl'(M, E)`, M x 2^E exactly, M odd
@@ -14771,12 +14785,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   for none (`cpp_lsig/5`), numbered among the closures of one sig there: `UliE_`, `UliE0_`, `UlT_E_`, `UlTyT_E_`,
   `UlDpT_E_`. An inline variable's and a static data member's under its <data-member-prefix>, `N3lamMUliE_E`,
   `N1K2siMUllE_E` (the variable whose initializer the walk is in, `cpp_gvar_walk/3`, `cpp_with_gvar/2`). Anywhere else
-  clang gives it a name of its own, `$_N`, numbered in its function in the order the walk makes them (`Z4mainE3$_0`),
+  clang gives it a name of its own, `$_N`, numbered in its function where the code first names it (`Z4mainE3$_0`; below),
   and one at file scope by the count of all of them made before its first name, under its namespaces (`3$_4`,
   `N2ns3$_5E`); an unnamed local class shares the count, and is `Ut [n] _` where the function is inline (`Z2ilvEUt_`).
-  The numbers are clang's where the closures are used in the order they are made: clang numbers them as its code
-  generation first names them, so that a lambda never called nor named takes no number there. A closure made in a
-  library's walk keeps this compiler's name. `lambdanames.cpp`. (0.236)
+  A closure made in a library's walk keeps this compiler's name. `lambdanames.cpp`. (0.236, 1.6.196)
+- THE CLOSURES OF A FUNCTION ARE NUMBERED AS CLANG'S CODE GENERATION NAMES THEM (1.6.196): `auto a = [] { ... }; auto b =
+  [] { ... }; b(); a();` has b `$_0`, where the walk gave a the first number and `typeid(a).name()` was b's. The body is
+  walked before its desugaring in the order in which clang writes its code (`cpp_lorder/2`, `cpp_lo/1`): a call of the
+  closure, `typeid` of it, an instance over it -- the callee's name before its arguments, a constructor's after them --,
+  its conversion, the right side of an assignment first, a `for`'s step after its body; a variable of `auto` type holds
+  its closure (`cpp_lo_var/1`), and so do its address, a pointer to it and `std::move` of it (`cpp_lo_value/2`). What the
+  function itself does not name follows by the bodies of the closures that it names, then as it stands
+  (`cpp_lo_bodies/2`). A lambda is known by its place, `at(Line, I)`; an unnamed class and a closure that the body does
+  not show take the numbers after them (`cpp_lorder_of/3`). LEFT: a branch that clang drops by its constant condition is
+  walked, and `std::function`'s assignment from a closure is counted where it stands. `test/c/group196/G/closnum1.cpp`,
+  `closnum2.cpp`.
 - AN UNNAMED CLASS OR ENUM OF A CLASS'S MEMBER is `Ut [n] _` in its class, numbered among the class's unnamed types in
   their order (0.236; Itanium 5.1.2 <unnamed-type-name>; `cpp_unnamed_member_name/4`, its holder a class of the
   program's or a plain struct no header declares): `N1UUt_E`, `N1UUt0_E`. It was `4anon`, every one of them.
@@ -19071,7 +19094,10 @@ in the first topic (The ccllib gate).
 - A library class's VALUE is opaque to the owners (`ck_carries_/1` via `ck_library_class/1` -> `cpp_lib_class/1`). A
   nested class of a library class is the library's. So a map iterator's node pointer is not followed, and a library
   object is never loose memory nor `untied`. Such a value may be moved (`ck_moves_library/1`): `auto r = std::move(q)`
-  over a `unique_ptr`. What it BORROWS is followed since 0.216 (below). (0.79, 0.84, 0.86, 0.216)
+  over a `unique_ptr`. What it BORROWS is followed since 0.216 (below). A CLOSURE OF THE PROGRAM MAY BE MOVED TOO
+  (1.6.196): `auto g = std::move(f);` over a lambda f was `move of a non-owner: 'f'`; the move names what a copy names,
+  its captures. One that captured an object with a destructor stays refused so, its copy being one of bytes (Not done:
+  a closure's copy). `test/c/group196/G/movclos1.cpp`. (0.79, 0.84, 0.86, 0.216, 1.6.196)
 - A LIBRARY OBJECT THAT HOLDS BORROWS (0.216, the owner's decision of 0.190; `ck_holds_lib_borrow/1`, in
   `ck_borrowing_type/1` beside a pointer's and a closure's): an instance whose template arguments carry a pointer, a
   reference, a closure or such an object -- `std::vector<int *>`, `std::pair<int *, int>`, `std::map<int, int *>`, a
@@ -26188,8 +26214,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   0.236 the forms a program's type information shows -- `Dp`, `DT` and `Dt`, `B`, `Ul`, `Ut`, `X`, `L_Z`, a local name
   -- as clang++ 18 spells them, and since 1.6.196 a program's template's every argument. A closure made in a library's
   walk keeps this compiler's name with its unit's tag, and so do its instances, which no other unit names; the `$_N`
-  numbers, of names that no other unit sees, are the order the walk makes the closures, where clang's are the order its
-  code generation first names them (`typeid(l).name()` of two lambdas of one function used in the other order shows it).
+  numbers of a function's closures are clang's but where a constant condition drops a branch that names one first and
+  where `std::function` is assigned one (the Lambdas' rule of 1.6.196).
 - On a Mac a C++ program is linked by `c++` against the system's libc++, not the tree whose headers it was read from
   (`ccl_link_libs/1` names no library there), its experimental archive alone the tree's (0.251); the headers'
   availability marks, which read the deployment target (`pp_macos_min/1`), keep the program to what the system's library

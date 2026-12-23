@@ -5335,6 +5335,7 @@ ccl_var_init_in(N, T0, Init) --> { N = scoped(_, _), ccl_cls_enter_fn(N, O), O \
 ccl_var_init_in(_, T0, Init) --> ccl_var_init_fn(T0, Init).
 ccl_var_init_fn(T0, Init) --> ccl_cpp, { T0 = fn(_, _, _) }, ccl_p('='), ( ccl_kw(delete), !, ccl_delete_reason(Init) ; ccl_kw(default), { Init = default } ), !.   % f(...) = delete; f(...) = delete("why");
 ccl_var_init_fn(T0, E) --> ccl_cpp, { ccl_auto_placeholder(T0) }, ccl_peek(p, '{'), ccl_initializer(init([item([], E)])), !.   % `auto x{e}' DEDUCES FROM ITS ONE ITEM ([dcl.type.auto.deduct]/4, C++17; 0.206), read as `auto x = e': it was init(Items), as `auto x = {e}' is, which deduces an initializer_list, and the desugaring could not tell them apart
+ccl_var_init_fn(T0, E) --> ccl_cpp, { ( ccl_auto_placeholder(T0) -> true ; T0 = base(_, [auto]) ) }, ccl_peek(p, '('), ccl_var_init(ctor([E])), { E \= init(_) }, !.   % ... AND `auto x(e)' FROM ITS ONE EXPRESSION (1.6.196; [dcl.type.auto.deduct]/2.2), as `auto x = e': every declaration of the form, `auto e(5);', `auto *p(&g);', `const auto &r(g);', was `not lowered yet: auto(e)'
 ccl_var_init_fn(T0, paren(E)) --> ccl_cpp, { T0 = base(Q, [auto]), memberchk(decltype_auto, Q) }, ccl_p('='), ccl_p('('), ccl_expr(E), ccl_p(')'), ( ccl_peek(p, ';') ; ccl_peek(p, ',') ), { ccl_paren_matters(E) }, !.
 ccl_var_init_fn(_, Init) --> ccl_var_init(Init).
 %% `decltype(auto) d = (o);' IS `decltype((o)) d = o;' (1.6.196; [dcl.type.auto.deduct]/5: the type is that of decltype of the
