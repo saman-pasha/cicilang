@@ -6383,6 +6383,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   int a` and `int a`) and six are refused still, each `conflicting types`: another element, an array for an integer,
   another bound of an inner array, a pointer to const for a pointer, another parameter of the function, another result.
   (1.6.171)
+- A LIBRARY CLASS'S MEMBER NAMED AS A GLOBAL MACRO IS THE CLASS'S WHERE THE CLASS IS A BASE (1.6.196;
+  [class.member.lookup]/3): `ccl_cls_bases/3` asks the headers' items, `'$cpp_hdr_ast'/2`, which the desugaring loads
+  for such a class anyway, for the four names (`ccl_lib_cls_names/2`), through a typedef, an alias and the class's own
+  bases, and follows a base that a class's own typedef names, `struct E : H<int>::type` (`ccl_cls_member_alias/2`).
+  `struct M : std::smatch { std::string f() const { return format("[$0]"); } };` called the global `format`, with no
+  word. A FORMAT MACRO'S ARGUMENT that names a library base's data member takes its type, a class template's
+  parameters its arguments (`ccl_lib_cls_types/2`): `println("{}", first)` in a child of `std::pair<int, double>`.
+  Fixtures: `test/c/group196/E/libmacro1.cpp` to `libmacro3.cpp`.
+- AN ARGUMENT'S CLASS IS FOUND THROUGH ITS TYPE FOR A NAMESPACE'S FUNCTION NAMED AS A GLOBAL MACRO (1.6.196;
+  [basic.lookup.argdep]/3, narrowed in 1.6.74 to a class written by its path): a typedef and an alias are followed,
+  and a call's result or an `auto`, whose type is the class's bare name, by the class's qualified names
+  (`ccl_adl_type_path/3`): `typedef n::X TX; TX a; println(a);`, `println(n::make())` and `auto c = n::make();
+  println(c);` are `n::println`'s; they were `macro 'println' failed`. Fixture: `test/c/group196/E/adlmacro1.cpp`.
+- A LIBRARY HEADER'S ALIAS OF A PLAIN CLASS IS A BASE (1.6.196): `struct C : lk::ideep` over the header's `using ideep
+  = deep;` was refused, `base_not_registered(ideep, 'C')`, since no tag table holds the library's class;
+  `cpp_base_name/2` asks `cpp_alias_class/2` of a name that a path gave, whose second clause follows the typedef to a
+  class that the headers' index has. Fixture: `test/c/group196/E/libmacro1.cpp`.
 
 ## The C++ reader
 
@@ -25460,18 +25477,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   names of C17's library and of POSIX that clang 23 calls library functions; a name past those 411 is not probed). A
   LIBRARY FUNCTION'S CALL IN A FORMAT MACRO'S ARGUMENT IN C, which no header declares, has no note of its header. ONE
   refusal is given, the first, where clang gives each.
-- THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros): a class's names are found by a scan of
-  its body's tokens; a class named otherwise than by its own segments -- a template's argument -- is not probed (a
-  base named by a typedef or an alias is followed since 1.6.157); a base that the program's text does not define, a
-  library class, brings none of its members: a call `print(x)` in a class derived from a library class whose member is
-  `print` is the global macro's. A FORMAT MACRO'S ARGUMENT THAT NAMES A DATA MEMBER of a base that the program's text
-  does not define is refused `macro: cannot_format(id(n))`. A FUNCTION OF A NAMESPACE is the program's name in that
-  namespace's body, in one nested in it (1.6.196) and after any using of the program's; at file scope a call is the
-  program's where an argument's class is named through a namespace whose body declares the name, or one that encloses
-  it, since 1.6.74, and the macro's where the reader names the argument's class otherwise -- a typedef's, an alias's,
-  a call's result.
-
-
+- THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros), what 1.6.196 leaves: a base that a
+  class template's typedef of its own parameter names, `struct E : H<B>::type` over `typedef T type;`, brings no names
+  to the class's scope, so a call `print(x)` there is the global macro's; an argument named by an `auto &`, one whose
+  class derives from the namespace's class, and a call's result where a class of file scope has the bare name too,
+  find no namespace's function of a macro's name.
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
   is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and in
   C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY is asked for its `static` functions
