@@ -17,6 +17,38 @@ cpp_template_name(declaration(_, _, _, [var(operator(Op), fn(_, Ps, _), _)]), N)
 cpp_template_name(deduction_guide(_, N, _, _), G) :- atom(N), atom_concat('$guide.', N, G).   % a DEDUCTION GUIDE, by its class's name under `$guide.' (0.108): `pair(_T1, _T2) -> pair<_T1, _T2>'
 cpp_template_name(concept(_, N, _), N) :- atom(N).                           % a CONCEPT (C++20): indexed by its name, registered on the first ask (cpp_hdr_join_concept)
 cpp_template_name(typedef(_, [var(N, _, _)]), N) :- atom(N).                 % an alias template
+%% THE ARGUMENT OF A REFERENCE PARAMETER IS THE OBJECT THAT IT NAMES, NOT ITS VALUE (1.6.196; [temp.arg.nontype]/2, [temp.type]/2.7): over
+%% `const int k = 3; static const int s = 3;', `template <const int &R> int &cnt() { static int n; return n; }' was ONE instance for k and s,
+%% `cnt.3', by the constant that each name folds to, so the two shared n, and `&R' was `cannot take the address of an rvalue'. Where the
+%% program has a template with such a parameter, each argument written there is marked before anything folds it (`'$tref'(E)'),
+%% and is the object's name (cpp_ref_targ/2), whose Itanium spelling `L_Z1kE', `L_ZL1sE', the mangler has (cpp_ita_value/3)
+cpp_ref_targs(Units0, Units) :- findall(N-I, cpp_ref_tparam(Units0, N, I), L0), ( L0 == [] -> Units = Units0 ; sort(L0, L), cpp_ref_targs_(Units0, L, Units) ).
+cpp_ref_tparam(T, N, I) :- compound(T), T \= str(_), T \= include(_, system(_), _),
+    (   T = template(_, TPs, It), is_list(TPs), nth0(I, TPs, tparam(K, _, _)), compound(K), K = ref(_, _), cpp_ref_tmpl_name(It, N)
+    ;   T =.. [_|As], member(A, As), cpp_ref_tparam(A, N, I) ).
+cpp_ref_tmpl_name(method(_, _, _, N, _, _, _), N) :- !, atom(N).
+cpp_ref_tmpl_name(nested(T), N) :- !, cpp_template_name(declare(0, T), N).
+cpp_ref_tmpl_name(It, N) :- cpp_template_name(It, N).
+cpp_ref_targs_(T, _, T) :- ( \+ compound(T) ; T = str(_) ; T = include(_, system(_), _) ), !.
+cpp_ref_targs_(var(N, T0, I0), L, var(N, T, I)) :- compound(N), !, cpp_ref_targs_(T0, L, T), cpp_ref_targs_(I0, L, I).   % the class of an out-of-class definition's name, `int W<R>::n', is the template's own words
+cpp_ref_targs_(function(Ln, S, R0, N, Ps0, V, B0), L, function(Ln, S, R, N, Ps, V, B)) :- compound(N), !, cpp_ref_targs_(R0, L, R), cpp_ref_targs_(Ps0, L, Ps), cpp_ref_targs_(B0, L, B).
+cpp_ref_targs_(tmpl(N, As0), L, tmpl(N, As)) :- atom(N), is_list(As0), memberchk(N-_, L), !, cpp_ref_targs_at(As0, 0, N, L, As).
+cpp_ref_targs_(T0, L, T) :- T0 =.. [F|As0], cpp_ref_targs_all(As0, L, As), T =.. [F|As].
+cpp_ref_targs_all([], _, []).
+cpp_ref_targs_all([A0|As0], L, [A|As]) :- cpp_ref_targs_(A0, L, A), cpp_ref_targs_all(As0, L, As).
+cpp_ref_targs_at([], _, _, _, []).
+cpp_ref_targs_at([A0|As0], I, N, L, [A|As]) :- cpp_ref_targs_(A0, L, A1), ( memberchk(N-I, L), cpp_ref_targ_name(A1) -> A = '$tref'(A1) ; A = A1 ), I1 is I + 1, cpp_ref_targs_at(As0, I1, N, L, As).
+cpp_ref_targ_name(id(N)) :- atom(N).
+cpp_ref_targ_name(scoped(_, N)) :- atom(N).
+cpp_ref_targ_name(base([], [typedef(X)])) :- ( atom(X) -> true ; X = scoped(_, N), atom(N) ).
+%% an argument for its parameter: a reference's keeps the object that it named already, any other is evaluated
+cpp_targ_bound(ref(_, _), id(N), A) :- atom(N), nb_getval('$cpp_in_lib', no), cpp_ref_targ(id(N), A), !.
+cpp_targ_bound(_, A0, A) :- cpp_targ_value(A0, A).
+%% ... the object: a namespace's or the file's by its key, a class's static data member by its own name
+cpp_ref_targ(base([], [typedef(X)]), A) :- !, ( atom(X) -> E = id(X) ; E = X ), cpp_ref_targ(E, A).
+cpp_ref_targ(id(N), id(K)) :- cpp_class_ctx(C), C \== none, catch(cpp_static_member(C, N, K), _, fail), !.
+cpp_ref_targ(id(N), id(N)) :- catch(ccl_declared(N, T), _, fail), \+ ccl_enum_value(N, _), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).
+cpp_ref_targ(scoped(P, N), id(K)) :- ( cpp_ns_object(P, N, K0) -> K = K0 ; catch(cpp_scope_class(P, C), _, fail), catch(cpp_static_member(C, N, K), _, fail) ), !.
 cpp_template(N, TPs, Item) :- cpp_hdr_join(N), '$cpp_tmpl'(N, TPs, Item).
 %% A HEADER'S TEMPLATES AND FUNCTIONS OF A NAME JOIN THE PROGRAM'S, one overload set: loaded on the first ask whether
 %% or not the program has one already -- a friend `operator<<' of the program's class registered `op.shl.2' first,
@@ -118,6 +150,7 @@ cpp_template_defined(typedef(_, _)).
 cpp_targ_values([], []).
 cpp_targ_values([A0|As], [A|Bs]) :- cpp_targ_value(A0, A), cpp_targ_values(As, Bs).
 cpp_targ_value(type(T0), T) :- !, cpp_type(T0, T).
+cpp_targ_value('$tref'(E), A) :- !, ( cpp_ref_targ(E, A0) -> A = A0 ; cpp_targ_value(E, A) ).
 cpp_targ_value(A0, tname(mt(C, N))) :- ( A0 = base(_, [typedef(scoped(Path, N))]) ; A0 = scoped(Path, N) ), atom(N), Path \== [], catch(cpp_scope_class(Path, C0), _, fail), cpp_member_alias_of(C0, N, C, _, _), !.   % `Tester::template Apply' with no arguments: a member alias template's NAME, a template template argument (0.109)
 cpp_targ_value(base([], [typedef(scoped(Path, N))]), A) :- atom(N), cpp_scope_class(Path, C), \+ cpp_class_typedef(C, N, _), !,   % a NAME: `X<T>::value'; a template-id last, `C::template ap<T>', is a member alias template and a TYPE, taken below (0.93)   % X<T>::value read as a type: the class has no such type, so a value
     ( cpp_static_const(C, N, _) -> true ; cpp_static_member(C, N, _) -> true ; cpp_refuse(0, no_member_type(C, N)) ),   % ... unless it has no such MEMBER either: `typename _Up::category' on a class without one, which is the SFINAE that rejects the candidate
@@ -153,8 +186,15 @@ cpp_targ_value(fn(base([], [typedef(scoped(Path, N))]), [], false), A) :- atom(N
     cpp_targ_value(call(scoped(Path, N), []), A).
 cpp_targ_value(A0, A) :- cpp_is_type(A0), !, cpp_type(A0, A).
 cpp_targ_value(pack(X), pack(X)) :- !.
+cpp_targ_value(A0, A) :- cpp_member_targ(A0, N), !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1), ( A1 = cast(memptr(C, Q, T), X), is_list(Q) -> A = cast(memptr(C, [mname(N)|Q], T), X) ; A = A1 ).
+cpp_targ_value(A0, A0) :- A0 = cast(memptr(_, Q, _), _), is_list(Q), memberchk(mname(_), Q), !.
 cpp_targ_value(A0, A) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1),   % IN THE CLASS the argument is written in, as a decltype's expression is: libc++'s __value_func::swap declares `aligned_storage<sizeof(__buf_)>::type __tempbuf', and walked with no context `__buf_' was a name with no type and the bound did not fold
     ( A1 = bool(_) -> A = A1 ; cpp_const_value(A1, V) -> cpp_typed_value(A1, V, A) ; A = A1 ).
+%% THE ADDRESS OF A MEMBER AS A TEMPLATE ARGUMENT KEEPS THE MEMBER'S NAME (1.6.196; [temp.type]/2.6, Itanium 5.1.5.4): a pointer to a data
+%% member is its offset, and `t<&U::p>' and `t<&U::q>' over a union's two members were one instance, `LM1Ui0E', one static local; the
+%% name stands among the qualifiers of its type (`mname(N)'), which an expression's type leaves out (ccl_type_of/2) and the
+%% mangler reads, `XadL_ZN1U1qEEE'; `M<&A::f>()' over a member function was refused, `not lowered yet: expr(tmpl(...))'
+cpp_member_targ(addr(scoped(P, N)), N) :- P = [_|_], nb_getval('$cpp_in_lib', no), ( atom(N) -> true ; N = operator(_) ), catch(cpp_scope_class(P, C), _, fail), \+ catch(cpp_static_member(C, N, _), _, fail).
 %% A VALUE ARGUMENT KEEPS ITS TYPE ([temp.arg.nontype]/1; 0.199): the folded constant is a literal of the argument's own
 %% type -- `int', `unsigned', `long', `unsigned long', `char', `bool', and `long long' and `unsigned long long' as the casts
 %% their literals are -- so that `template <auto N>' over `'a'' is a `char' in its instance and `X<'a'>' another class than
@@ -1363,7 +1403,7 @@ cpp_holding_set(F, Explicit, As, Cands, NC, Hs) :-
         ;   cpp_holding_candidates(Cands, 1, F, Explicit, As, Hs), nb_getval('$cpp_first_refusal', W), nb_setval(Key, hs(Hs, W)) )
     ;   cpp_holding_candidates(Cands, 1, F, Explicit, As, Hs) ).
 cpp_call_shape(F, Explicit, As, NC, Key) :-
-    findall(V, ( member(E, Explicit), ( catch(cpp_targ_value(E, V0), _, fail) -> V = V0 ; V = E ) ), EVs), cpp_targs_settled(EVs),   % BY VALUE: `get<__indx>' names a const local whose value is another in every instantiation (stdbind's placeholders)
+    findall(V, ( member(E, Explicit), ( E = id(_), cpp_settled_value(E) -> V = E ; catch(cpp_targ_value(E, V0), _, fail) -> V = V0 ; V = E ) ), EVs), cpp_targs_settled(EVs),   % BY VALUE: `get<__indx>' names a const local whose value is another in every instantiation (stdbind's placeholders)
     findall(A-T, ( member(A, As), ccl_type_of(A, T), T \== unknown ), ATs), length(As, NA), length(ATs, NA),
     ( nb_current('$cpp_class_ctx', Ctx) -> true ; Ctx = none ), ( nb_current('$cpp_run_gen', G) -> true ; G = 0 ),   % ... and the run (1.6.165): a command's second file took the first file's candidates of the same call's shape, their bodies with them
     term_to_atom(k(F, EVs, ATs, NC, Ctx, G), KA), atom_concat('$cpp_hs:', KA, Key).
