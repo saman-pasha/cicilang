@@ -142,3 +142,7 @@ attrorder|w|attrorder3.c
 attrother|w|attrother1.c
 attrorder|w|attrorder3.c|-w
 attrother|w|attrother2.c
+macnote|w|macnote1.c
+macnote|w|macnote2.c
+macnote|w|macnote3.c
+macnote|w|macnote4.c

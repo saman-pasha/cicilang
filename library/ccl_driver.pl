@@ -3396,6 +3396,7 @@ dr_value_stmt([T|Ts], D, P1, P2, St, Rest) :-
     ;   St = [T|St1], dr_tok_depth(T, D, D1), dr_value_stmt(Ts, D1, T, P1, St1, Rest) ).
 %% ... the statements that begin on the line, in their order -- `if (a) { signed char b =' over `700; }' holds two --, and the
 %% words' one: the first of them that holds a token of the value
+dr_line_stmts(Run, _, [St]) :- Run = [tok(id, M, _), tok(p, '(', _)|Ts], catch(dr_macro_body(M, Ps, _), _, fail), is_list(Ps), dr_unseq_paren(Ts, 1, _, Rest), append(St, Rest, Run), last(St, tok(_, _, LE)), ( Rest = [tok(_, _, L2)|_] -> L2 \== LE ; true ), !.   % a macro's call that is the whole declaration, `W(char c = 300;)' (1.6.196): the next line's was the same statement's
 dr_line_stmts(Run, L, [St|Sts]) :- dr_value_head(Run, Run1), dr_value_stmt(Run1, 0, none, none, St, Rest), ( Rest = [tok(_, _, L2)|_], L2 == L -> dr_line_stmts(Rest, L, Sts) ; Sts = [] ).
 dr_value_pick(Sts, V, St) :- member(St, Sts), dr_value_occs(St, 0, V, [_|_]), !.
 dr_init_brace(tok(p, X, _), _) :- memberchk(X, ['=', ',', '(', '{', '[']), !.
@@ -3429,9 +3430,18 @@ dr_valued(lit_conv(_, _, V, _), V).
 dr_valued(bitfield_trunc(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bitfield_one(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bfi(X), V) :- dr_valued(X, V).
-dr_value_mnote(F, L, V, N) :- integer(L), dr_tok_file(F, Ts), findall(M, dr_value_macro(Ts, L, M), Ms), Ms \== [],
+%% ... A VALUE THAT A FUNCTION-LIKE MACRO'S CALL HOLDS (1.6.196; clang's emitMacroExpansions): `W(char d = BAD;)' says BAD's and W's, `MK(g, 300)' MK's,
+%% `W(char h = ID(300);)' ID's and W's -- the bodies', the outer first, then the arguments', the inner first --, and `W(char c = 300;)'
+%% none, since the token before the value stands in the same argument
+dr_value_mnote(F, L, V, N) :- integer(L), dr_tok_file(F, Ts), dr_value_fn_macro(Ts, L), catch(dr_xtok_file(F, Xs, _), _, fail), findall(P-LT, dr_value_at(Xs, L, V, P, LT), PLs), PLs \== [], !,
+    ( PLs = [_, _|_] -> dr_vl_next(F, L, mv(V), K), ( nth1(K, PLs, PL) -> true ; last(PLs, PL) ) ; PLs = [PL] ), PL = P0-LT0, dr_line_norm(LT0, T), dr_line_levels(T, Ls), dr_line_norm(P0, PT), dr_line_levels(PT, PLs1), Ls \== PLs1, Ls \== [],
+    findall(l(b, M, BL), member(l(b, M, BL), Ls), Bs), findall(l(a, M, BL), member(l(a, M, BL), Ls), As), append(Bs, As, Os), findall(X, ( member(l(_, M, BL), Os), dr_macro_note(M, BL, N0), member(X, N0) ), N).
+dr_value_mnote(F, L, V, N) :- integer(L), dr_tok_file(F, Ts), \+ dr_value_fn_macro(Ts, L), findall(M, dr_value_macro(Ts, L, M), Ms), Ms \== [],
     ( Ms = [M] -> \+ catch(dr_macro_other_value(M, V), _, fail) ; findall(M1, ( member(M1, Ms), catch(dr_macro_value(M1, V), _, fail) ), Vs), Vs = [M0|_], ( Vs = [_, _|_] -> dr_vl_next(F, L, mv(V), K), ( nth1(K, Vs, M) -> true ; last(Vs, M) ) ; M = M0 ) ),   % the line's K-th word of the value is its K-th macro of it (1.6.179: three on a line each said the first's)
     dr_macro_chain(F, M, N), !.
+dr_value_fn_macro(Ts, L) :- append(_, [tok(id, M, L0), tok(p, '(', _)|_], Ts), L0 == L, catch(dr_macro_body(M, Ps, _), _, fail), is_list(Ps), !.
+dr_value_at(Xs, L, V, P, LT) :- append(_, [tok(_, _, P), T|_], Xs), arg(3, T, LT), \+ integer(LT), dr_line_file(LT, L), dr_value_xtok(T, V).
+dr_value_xtok(tok(K, X, _), V) :- memberchk(K, [int, uint, long, ulong, llong, ullong, float, double]), dr_tok_same_val(X, V).
 dr_value_macro(Ts, L, M) :- append(Pre, [tok(id, M, L0)|Post], Ts), L0 == L, reverse(Pre, R), dr_value_open(R, 0, R1), dr_value_before(R1), dr_value_after(Post), catch(pp_macro(M, obj, _), _, fail).
 dr_value_open([tok(p, '(', _)|R], K, R1) :- !, K1 is K + 1, dr_value_open(R, K1, R1).
 dr_value_open(R, K, k(K, R)).
@@ -3730,11 +3740,13 @@ dr_window([], _, _, []) :- !.
 dr_window(_, _, 0, []) :- !.
 dr_window([T|Ts], D, N, Ws) :- ( T = tok(p, '}', _), D =:= 0 -> Ws = [T] ; ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), N1 is N - 1, Ws = [T|Ws1], dr_window(Ts, D1, N1, Ws1) ).
 dr_xtoks([], _, []).
-dr_xtoks([tok(id, M, LM), tok(p, '(', LP)|R], Act, Xs) :- \+ memberchk(M, Act), dr_macro_body_l(M, LM, Ps, Body), Ps \== obj, dr_args_rest(R, 0, [], [], As, Rest), dr_macro_subst_at(Body, Ps, As, M, LM, LP, Sub), !,
+dr_xtoks([tok(id, M, LM), tok(p, '(', LP)|R], Act, Xs) :- \+ memberchk(M, Act), dr_macro_body_l(M, LM, Ps, Body), Ps \== obj, dr_args_rest(R, 0, [], [], As0, Rest), dr_xtoks_args(As0, Act, As), dr_macro_subst_at(Body, Ps, As, M, LM, LP, Sub), !,   % each argument expanded first (C17 6.10.3.1; 1.6.196): `W(W(x))' lost a level, the macro being expanded already
     dr_xtoks(Sub, [M|Act], X0), dr_xtoks(Rest, Act, X1), append(X0, X1, Xs).
 dr_xtoks([tok(id, M, LM)|R], Act, Xs) :- \+ memberchk(M, Act), dr_macro_body_l(M, LM, obj, Body), !, findall(tok(K, V, b(LM, M, BL)), member(tok(K, V, BL), Body), Sub),
     dr_xtoks(Sub, [M|Act], X0), dr_xtoks(R, Act, X1), append(X0, X1, Xs).
 dr_xtoks([T|Ts], Act, [T|Xs]) :- dr_xtoks(Ts, Act, Xs).
+dr_xtoks_args([], _, []).
+dr_xtoks_args([A|As], Act, [X|Xs]) :- dr_xtoks(A, Act, X), dr_xtoks_args(As, Act, Xs).
 %% THE BODY THAT A USE'S LINE SEES (1.6.188; clang's preprocessor expands a name by the definition in force where it stands):
 %% a macro that the file defines, #undefs and defines again was walked by its last body at every use -- `#define S "ok"', a use,
 %% then `#define S "\x100"' and a use said the escape's error at both uses, and the first body's words at none. The file's own
