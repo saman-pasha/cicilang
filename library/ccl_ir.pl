@@ -2385,6 +2385,7 @@ ir_unary_bad(bitnot, T0, L0) :- ( ir_fp_ll(L0) -> true ; catch(ccl_decimal_kind(
 %% an instance's `bitset_12', which `typedef struct bitset_12 { ... } bitset_12;' declares
 ir_type_text(base(Q, [struct(Tag, _)]), Text) :- atom(Tag), catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [struct(Tag1, _)])), _, fail), Tag1 == Tag, !,
     ir_type_text(base(Q, [typedef(Tag)]), Text).
+ir_type_text(T, S) :- compound(T), ir_holds_anon(T), catch(ir_anon_placed(T, T2), _, fail), !, ck_c_type_text(T2, S).   % (1.6.196)
 ir_type_text(base(_, [struct(anon, _)]), 'struct <unnamed>') :- !.   % a struct with no tag, which a typedef names (0.288: the term was printed)
 ir_type_text(base(_, [union(anon, _)]), 'union <unnamed>') :- !.
 ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Text0 ; Text = T ).
@@ -2434,8 +2435,27 @@ ir_desugar_param(P, P).
 %% compiler's file as it was given (`'$ccl_src_file''): the typedef whose declarator is the name, the key at its top that a `{'
 %% follows, and the key's column in its line's text, each tab one column, as clang counts them. A typedef of a header keeps the words
 %% with no aka
-ir_anon_loc(N, K, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
+ir_anon_loc(N, K, Loc) :- ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail),
     append(_, [tok(kw, typedef, _)|R], Ts), ir_anon_decl(R, 0, N, K, L), !, catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
+%% ... the file itself, then the program's own headers that its run read in place, by the names that the words give them (1.6.196): `CT' of a
+%% header's `typedef const struct { int a; } CT;' had no aka
+ir_text_file(F) :- nb_current('$ccl_src_file', F), atom(F).
+ir_text_file(F) :- nb_current('$ccl_text_paths', Ps), is_list(Ps), member(F, Ps), atom(F), \+ nb_current('$ccl_src_file', F).
+%% A RECORD OF NO TAG THAT NO TYPEDEF NAMES, by its key's place (1.6.196): `struct { int c; } obj;' was `struct <unnamed>' in the words, its
+%% qualifiers lost, and a pointer to it the raw term, for clang's `'struct (unnamed at f.c:1:1) *''. The place is that of the one key before a
+%% brace whose body names the record's members in their order, of several the one on the statement's line; where none is, the words stay
+ir_anon_placed(T, T2) :- T = base(Q, [R]), compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), !, is_list(Ms), \+ ( catch(ccl_tab_member('$ccl_typedefs', _, base(_, [R1])), _, fail), R1 == R ), findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = enumerator(N, _) ), atom(N) ), Ns), Ns \== [],
+    findall(L-X, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X) ), Xs), ( Xs = [_-X1] -> true ; ( nb_current('$cpp_line', CL) ; catch(ir_line(CL), _, fail) ), findall(X, member(CL-X, Xs), [X1]) -> true ),
+    T2 = base(Q, [typedef(X1)]).
+ir_anon_placed(ptr(Q, X), ptr(Q, Y)) :- ir_anon_placed(X, Y).
+ir_anon_placed(arr(N, X), arr(N, Y)) :- ir_anon_placed(X, Y).
+ir_anon_placed(ref(Q, X), ref(Q, Y)) :- ir_anon_placed(X, Y).
+ir_anon_placed(rref(Q, X), rref(Q, Y)) :- ir_anon_placed(X, Y).
+ir_holds_anon(base(_, [R])) :- !, compound(R), arg(1, R, A), A == anon.
+ir_holds_anon(T) :- T =.. [F, _, X], memberchk(F, [ptr, arr, ref, rref]), compound(X), ir_holds_anon(X).
+ir_anon_body([T|R], D, Bs) :- dr_tok_depth(T, D, D1), ( D1 =:= 0 -> Bs = [] ; Bs = [T|Bs1], ir_anon_body(R, D1, Bs1) ).
+ir_anon_names([], _).
+ir_anon_names([N|Ns], Bs) :- append(_, [tok(id, N, _)|R], Bs), !, ir_anon_names(Ns, R).
 ir_anon_decl([tok(kw, K, L), tok(p, '{', _)|R], 0, N, K, L) :- !, ir_anon_after(R, 1, N).
 ir_anon_decl([tok(p, X, _)|_], 0, _, _, _) :- memberchk(X, [';', '{', '}']), !, fail.
 ir_anon_decl([tok(kw, Q, _)|R], 0, N, K, L) :- memberchk(Q, [const, volatile, restrict]), !, ir_anon_decl(R, 0, N, K, L).
@@ -4089,6 +4109,7 @@ ir_fp_class_args([], []).
 ir_fp_class_args([E|Es], [V|Vs]) :- ir_expr(E, V0, T0, L0), ir_convert(V0, T0, L0, base([], [int]), i32, V), ir_fp_class_args(Es, Vs).
 ir_dyncast_decl :- ir_note_extern('__dynamic_cast', raw('declare ptr @__dynamic_cast(ptr, ptr, ptr, i64)')).
 %% the type_info objects of a chain, the class's first: `__class_type_info' at the root, `__si_class_type_info' over it
+ir_rtti_emit([N|_], Sym) :- atom(N), catch('$cpp_ti_sto'(N, extern), _, fail), !, ir_rtti_sym('_ZTI', N, Sym), ir_rtti_emit(ext(Sym), _).   % A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES HAS ITS TYPE INFORMATION THERE (1.6.196; Itanium 2.9.1): `_ZTI1K' was weak in every unit, clang++'s is the key unit's
 ir_rtti_emit(ext(Sym), Sym) :- !, atomic_list_concat(['@', Sym, ' = external constant ptr'], D), ir_note_extern(Sym, raw(D)).
 ir_rtti_emit(fund(N), Sym) :- !, ir_rtti_sym('_ZTI', N, Sym), ir_rtti_link(Sym, LK), ir_rtti_string(N, SN), V = '_ZTVN10__cxxabiv123__fundamental_type_infoE',   % A COMPLEX TYPE's (0.179): `_ZTICd', as clang emits it
     atomic_list_concat(['@', Sym, LK, '{ ptr, ptr } { ptr getelementptr inbounds (ptr, ptr @', V, ', i64 2), ptr @', SN, ' }'], D),
@@ -4125,6 +4146,7 @@ ir_rtti_vtable(function, '_ZTVN10__cxxabiv120__function_type_infoE').
 ir_rtti_link(Sym, ' = internal constant ') :- sub_atom(Sym, _, _, _, '12_GLOBAL__N_1'), !.
 ir_rtti_link(Sym, ' = internal constant ') :- sub_atom(Sym, _, _, _, '$_'), !.   % ... AND OF A TYPE OF NO LINKAGE (0.236): clang's `$_N' and what holds one,
 ir_rtti_link(Sym, ' = internal constant ') :- catch('$cpp_nolink'(T), _, fail), sub_atom(Sym, _, _, _, T), !.   % a local class of a function no other unit defines (`Z4mainE1L', `ZL2sfvE1L'): two units' of one name are two types
+ir_rtti_link(Sym, ' = constant ') :- sub_atom(Sym, 4, _, 0, N), catch('$cpp_ti_sto'(N, none), _, fail), ir_rtti_vis(N, ''), !.   % ... and is that unit's own there, no weak one (1.6.196)
 ir_rtti_link(Sym, LK) :- sub_atom(Sym, 4, _, 0, N), ir_rtti_vis(N, W), W \== '', !, atomic_list_concat([' = linkonce_odr ', W, 'constant '], LK).   % a class's visibility (1.6.196)
 ir_rtti_link(_, ' = linkonce_odr constant ').
 %% the type information's name, `_ZTS<N>': one string a type, linkonce

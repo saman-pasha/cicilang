@@ -164,3 +164,17 @@ macro-redef|f|macredef1.cpp|
 macro-redef|e|macredef2.c|
 macro-redef|e|macredef2.cpp|
 nx-overload|w|nxoverload1.cpp|
+ti-key|r|tikey1.cpp|tikey1b.cpp -lc++abi
+unn-place|w|unnplace1.c|
+unn-place|w|unnplace2.cpp|
+unn-place|w|unnplace3.cpp|
+unn-place|w|unnplace4.cpp|
+unn-place|w|unnplace5.cpp|
+unn-place|w|unnplace6.cpp|
+unn-place|w|unnplace7.c|
+unn-place|w|unnplace8.cpp|
+clos-place|w|closplace1.cpp|
+unn-place|w|unnplace9.c|
+non-compat|w|noncompat1.cpp|
+non-compat|w|noncompat1.cpp|-Wno-non-c-typedef-for-linkage
+unn-base|r|unnbase1.cpp|-lc++abi

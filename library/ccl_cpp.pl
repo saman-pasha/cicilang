@@ -94,7 +94,7 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_anon_typedefs(Units0x), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
 %% being walked, where clang++ says `use of undeclared identifier 'nope'' at the definition. It is asked of the program's function
@@ -124,6 +124,22 @@ cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0
     ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
 cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
+%% AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT C HAS NOT (1.6.196; [dcl.typedef]/9; clang's getNonCLikeKindForAnonymousStruct): one with a base, a
+%% member function, a type of its own by a using or a typedef, a friend or a default member initializer, in a member class too, is clang++'s
+%% `anonymous non-C-compatible type given name for linkage purposes by typedef declaration; add a tag name here', with the note of what is not C's
+%% and of the name; nothing was said. One with a static member is an error's, and says none
+cpp_anon_typedefs(Units) :- forall(( member(unit(Is), Units), member(I, Is), I \= include(_, _, _), cpp_anon_typedef(I, L, N, Ms, Bs) ),
+    ( cpp_non_c(Ms, Bs, L, RL, R) -> cpp_anon_named_line(L, N, NL), atom_concat('type is not C-compatible due to this ', R, T1), atomic_list_concat(['type is given name \'', N, '\' for linkage purposes by this typedef declaration'], T2),
+        cpp_at_line(L, cpp_warn(say('anonymous non-C-compatible type given name for linkage purposes by typedef declaration; add a tag name here', ' [-Wnon-c-typedef-for-linkage]', [n(RL, T1), n(NL, T2)]))) ; true )).
+cpp_anon_typedef(T, L, N, Ms, Bs) :- compound(T), ( T = typedef(L, [var(N, base(_, [S]), _)|_]), atom(N), integer(L), compound(S), ( S = class(_, anon, Bs, Ms) ; S = struct(anon, Ms), Bs = [] ; S = union(anon, Ms), Bs = [] ), is_list(Ms)
+    ; ( T = namespace(_, _, X) ; T = extern_c(_, X) ; T = function(_, _, _, _, _, _, X) ; T = block(X) ; is_list(T), member(X, T) ; T = declare(_, base(_, [class(_, _, _, X)])) ; T = method(_, _, _, _, _, _, X) ), cpp_anon_typedef(X, L, N, Ms, Bs) ).
+cpp_non_c(Ms, _, _, _, _) :- member(member(T, _, _), Ms), cpp_static_typed(T), !, fail.
+cpp_non_c(_, [_|_], L, L, 'base class') :- !.
+cpp_non_c(Ms, _, L, RL, R) :- append(_, [M|Rest], Ms), cpp_non_c_member(M, Rest, L, RL, R), !.
+cpp_non_c_member(member(T, N, _), Rest, L, RL, R) :- ( memberchk(default_init(N, _), Rest) -> R = 'default member initializer', ( memberchk(dmi_line(N, RL), Rest) -> true ; RL = L ) ; T = base(_, [S]), compound(S), ( S = class(_, _, Bs, Ms) ; S = struct(_, Ms), Bs = [] ), is_list(Ms), cpp_non_c(Ms, Bs, L, RL, R) ).
+cpp_non_c_member(nested(base(_, [S])), _, L, RL, R) :- compound(S), ( S = class(_, _, Bs, Ms) ; S = struct(_, Ms), Bs = [] ), is_list(Ms), cpp_non_c(Ms, Bs, L, RL, R).
+cpp_non_c_member(M, _, L, RL, R) :- compound(M), functor(M, F, _), memberchk(F, [method, ctor, dtor, typedef, using, template, friend]), ( arg(1, M, RL0), integer(RL0) -> RL = RL0 ; RL = L ), ( F == friend -> R = 'friend declaration' ; R = 'member declaration' ).
+cpp_anon_named_line(L, N, NL) :- ( ( nb_current('$ccl_src_file', F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(p, '}', _), tok(id, N, NL0)|_], Ts), NL0 >= L -> NL = NL0 ; NL = L ) ).
 %% ONE OF SEVERAL OVERLOADS DECLARED noexcept AND DEFINED IN ANOTHER UNIT (1.6.196; [except.spec]/5): `int f(int) noexcept; int f(double);' -- a call of
 %% f(int) where a destructor waits was an invoke, clang++'s a call: the reader's set holds a name alone (`'$ccl_nxs''), so each declaration's
 %% name and parameters are kept (`'$ccl_nxkeys'') and its emitted name joins the functions that throw nothing
@@ -950,7 +966,7 @@ cpp_table_link(C, Name, Ds, Sto) :- \+ cpp_lib_class(C),
     (   ( catch('$cpp_inst'(C, _), _, fail) ; catch('$cpp_iname'(_, _, C), _, fail) ) -> Sto = linkonce
     ;   cpp_key_function(C, Name, KF) -> ( memberchk(KF, Ds) -> Sto = none ; Secs == [], \+ cpp_vtt_emits(C), Sto = extern )   % ONE WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.172; Itanium 5.2.3): a class of one table and no VTT names `_ZTV1B' and defines none, as clang++'s unit does; it kept a copy of its own, `B.vtable', and with it each function of the table
     ;   Sto = linkonce ), !,
-    assertz('$cpp_ita_sym'(Name, Sym)),
+    assertz('$cpp_ita_sym'(Name, Sym)), ( memberchk(Sto, [none, extern]) -> assertz('$cpp_ti_sto'(RN, Sto)) ; true ),   % ... and its type information (1.6.196, ir_rtti_link/2)
     ( cpp_vtt_emits(C) -> cpp_vtt_name(C, VTT), atom_concat('_ZTT', RN, TSym), assertz('$cpp_ita_sym'(VTT, TSym)), assertz('$cpp_vtt_sto'(VTT, Sto)) ; true ),   % its VTT, `_ZTT' (1.6.151), beside it
     ( Secs == [] -> true ; forall(nth0(K, [Name|Secs], M), assertz('$cpp_vt_gmember'(M, Name, K))) ).
 %% A CLASS OF SECONDARY TABLES AND NO VIRTUAL BASE (1.6.150; Itanium 2.5.2, the virtual table group): its tables are ONE object,
@@ -1121,7 +1137,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
-    cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
+    cpp_reset('$cpp_ti_sto'/2), cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
     cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),

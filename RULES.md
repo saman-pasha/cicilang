@@ -7937,6 +7937,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   base's initializer that reads a field are clang++'s `field 'b' is uninitialized when used here [-Wuninitialized]`,
   at the constructor's line. The scalar fields read as values are asked; a call's argument, an address and a parameter
   of the name are none. `test/c/group196/E/fielduninit1.cpp`. (1.6.196)
+- AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT C HAS NOT HAS ITS WORD (1.6.196; [dcl.typedef]/9; clang's
+  getNonCLikeKindForAnonymousStruct; `cpp_anon_typedefs/1`): with a base, a member function, a type of its own by a
+  using or a typedef, a friend or a default member initializer, in a member class too, `typedef struct { int f(); }
+  T;` is clang++'s `anonymous non-C-compatible type given name for linkage purposes by typedef declaration; add a tag
+  name here [-Wnon-c-typedef-for-linkage]`, with the note of what is not C's, at its line, and the note of the name.
+  AN UNNAMED CLASS WITH A BASE, `struct : B { int a; } x;` ([class.pre]/1; `ccl_struct_body//3`), was a syntax error.
+  `test/c/group196/E/noncompat1.cpp`, `unnbase1.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -13774,6 +13781,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   Fixtures `cxarith1.cpp` to `cxarith5.cpp` of `test/c/group196/F`.
 
 ## Object layout and the ABI
+- THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
+  5.2.3; `'$cpp_ti_sto'/2` in `cpp_table_link/4`, `ir_rtti_emit/2`, `ir_rtti_link/2`): `_ZTI1K` and `_ZTS1K` were weak
+  in every unit; the key function's unit defines them strongly and the others name `_ZTI1K` as an external, as
+  clang++'s units do. The symbols of `test/c/group196/E/tikey1.cpp` and `tikey1b.cpp` were compared with clang++'s
+  objects' and the four links of the two compilers' units run alike; a class of secondary tables whose key function
+  another unit defines keeps its weak copy, as its tables do (1.6.172). (1.6.196)
 
 ### Structs, unions and bitfields
 
@@ -19446,6 +19459,14 @@ in the first topic (The ccllib gate).
   arms, a return's, an argument's and `char d = (n, 400);` are `implicit conversion from 'int' to 'char' changes value
   from 300 to 44`; the arm that a constant condition leaves out and a conditional under a comma say none, as clang's
   do. They said nothing. `test/c/group196/E/condconv1.c`, `condconv1.cpp`. (1.6.196)
+- AN UNNAMED RECORD IS NAMED BY ITS KEY'S PLACE WHEREVER IT IS WRITTEN (1.6.196; `ir_anon_loc/3` and
+  `ir_anon_placed/2` over the texts of `ir_text_file/1`): a typedef of the program's own header, `typedef const struct
+  { int a; } CT;`, has its aka, `'CT' (aka 'const struct (unnamed at ./unn.h:1:15)')`, and a record that no typedef
+  names is `'struct (unnamed at f.c:1:1) *'` with its qualifiers, where the words had `struct <unnamed>` or the raw
+  term. The place is that of the one key before a brace whose body names the members in their order, of several the
+  one on the statement's line. A CLOSURE'S PLACE (`cpp_closure_spelled/2`) is its header's in a header, and the
+  macro's name where a macro writes the lambda; they were `(lambda at f.cpp:67108866:1)` and the line's first column.
+  `test/c/group196/E/unnplace1.c` to `unnplace9.c`, `closplace1.cpp`. (1.6.196)
 
 ### The pipeline
 
@@ -26163,9 +26184,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   expansion is spelled at a line of that file.
 - C++: WHAT 1.6.50'S CONST OBJECT OF A CLASS LEAVES (found at 1.6.43; the C reader's topic; narrowed at 1.6.55, which
   gives a class whose default constructor is not there clang++'s words and makes a union with a default member
-  initializer a class, at 1.6.62, which refuses a class's constexpr member with no initializer in the reader, and at 1.6.157,
-  which names an unnamed record by its typedef and its key's place): a typedef of a header's unnamed qualified record keeps no
-  aka, where clang names the header's place, and an unnamed record that no typedef names is its raw term in the words.
+  initializer a class, at 1.6.62, which refuses a class's constexpr member with no initializer in the reader, and at
+  1.6.157, which names an unnamed record by its typedef and its key's place): an unnamed record of a block in C++ is
+  the desugaring's name in the words, `'const local_1_...'`.
 - C++: WHAT 1.6.55'S DEFAULT CONSTRUCTORS AND DESTRUCTORS LEAVE (the Classes topic; narrowed at 1.6.56, 1.6.62 and
   1.6.65, which asks a qualified name and a template-id, a member's, a static's and a constructor's default argument, a
   default member initializer at its line, a braced list for a parameter and its elided braces, and an inherited
@@ -26839,14 +26860,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   says no note of the operator functions that do not take the operands, and an array's braced elements of a class that
   no constructor makes say the first's words alone. SYMBOLS: an unnamed namespace's functions and objects are external
   symbols with a tag of their unit (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline
-  namespace is not in them; the type information of a class whose key function another unit defines is weak in every
-  unit, where clang++'s is the key unit's alone; the tables of classes that the unit does not use are in the IR's
-  text; an internal constant or object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC
-  STORAGE: a constexpr global array of objects is made at run time, so its elements are no constants of the program.
+  namespace is not in them; the type information of a class of secondary tables whose key function another unit
+  defines is weak in every unit; the tables of classes that the unit does not use are in the IR's text; an internal
+  constant or object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr
+  global array of objects is made at run time, so its elements are no constants of the program.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
   is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to requirement
-  'k == 4'` with its note is `static assertion failed`, and its `anonymous non-C-compatible type given name for
-  linkage purposes by typedef declaration` is not said. (1.6.193)
+  'k == 4'` with its note is `static assertion failed`, is said without the note of the instantiation that asked for
+  it. (1.6.193)
 - WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES

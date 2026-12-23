@@ -2089,9 +2089,12 @@ cpp_object_lref_check(C, Name, As) :-
 %% statement's line made ('$cpp_closure_at'/3); a line with no `;' goes on to the next, as a source location's place does
 %% (cpp_srcloc_find/7). A `[' is an introducer where no name, number, literal, `)' or `]' stands before it and it is no
 %% attribute's `[['
-cpp_closure_spelled(C, S) :- '$cpp_closure_at'(C, File, L0), findall(C1, '$cpp_closure_at'(C1, File, L0), Cs), cpp_nth_of(Cs, C, 1, K),
-    ( cpp_lambda_place(File, L0, K, 0, L, Col) -> true ; L = L0, Col = 1 ), !,
+%% ... in the program's own header by that file's name and line, and one that a macro writes at the macro's name (1.6.196): they were `(lambda at
+%% f.cpp:67108866:1)' and at the line's first column
+cpp_closure_spelled(C, S) :- '$cpp_closure_at'(C, File0, L0), findall(C1, '$cpp_closure_at'(C1, File0, L0), Cs), cpp_nth_of(Cs, C, 1, K), ( ccl_line_plain(L0, File, L1) -> true ; File = File0, L1 = L0 ),
+    ( cpp_lambda_place(File, L1, K, 0, L, Col) -> true ; L = L1, ( cpp_lambda_macro(File, L1, K, Col) -> true ; Col = 1 ) ), !,
     atomic_list_concat(['(lambda at ', File, ':', L, ':', Col, ')'], S).
+cpp_lambda_macro(File, L, K, Col) :- catch(dr_tok_file(File, Ts), _, fail), findall(N, ( member(tok(id, N, L), Ts), atom(N), catch(pp_key(N, PK), _, fail), nb_current(PK, V), compound(V), once(( ck_sub_term(X, V), X == '[' )) ), Ns), nth1(K, Ns, M), cpp_src_line(File, L, Text), sub_atom(Text, C0, _, _, M), !, Col is C0 + 1.
 cpp_nth_of([X|_], C, K, K) :- X == C, !.
 cpp_nth_of([_|Xs], C, K0, K) :- K1 is K0 + 1, cpp_nth_of(Xs, C, K1, K).
 cpp_lambda_place(File, L, K, N, Line, Col) :- N =< 20, cpp_src_line(File, L, Text), atom_codes(Text, Cs),
