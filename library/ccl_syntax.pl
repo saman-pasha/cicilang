@@ -3506,8 +3506,9 @@ ccl_knr_ids([N|Ns]) --> ccl_id(N), ( ccl_p(','), !, ccl_knr_ids(Ns) ; { Ns = [] 
 %% name of the list that no declaration follows is no int (C99 6.7.2/2 removed the implicit int), clang's `parameter 'a'
 %% was not declared, defaults to 'int'; ISO C99 and later do not support implicit int', where it was read as an int
 ccl_knr_check(L, [N|_], _) :- ccl_c_at_least(23), !, ccl_refuse_line(L, ['unknown type name ''', N, '''']).
-ccl_knr_check(L, Ids, Ds) :- ccl_c_at_least(99), member(N, Ids), \+ memberchk(var(N, _, _), Ds), !,
-    ccl_refuse_line(L, ['parameter ''', N, ''' was not declared, defaults to ''int''; ISO C99 and later do not support implicit int']).
+%% ... each such name an error with its flag, the last first, as clang takes them, and the definition goes on (1.6.196)
+ccl_knr_check(L, Ids, Ds) :- ccl_c_at_least(99), findall(N, ( member(N, Ids), \+ memberchk(var(N, _, _), Ds) ), Ns0), Ns0 \== [], !, reverse(Ns0, Ns), ccl_here(F, _),
+    forall(member(N, Ns), ccl_refuse_on(F, L, ['parameter ''', N, ''' was not declared, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]'])).
 ccl_knr_check(_, _, _).
 ccl_knr_decls(Env, Ds) --> ccl_decl_specs(Env, param, _, B), ccl_init_declarators(Env, B, D1), ccl_p(';'), !, ccl_knr_decls(Env, D2), { append(D1, D2, Ds) }.
 ccl_knr_decls(_, []) --> [].

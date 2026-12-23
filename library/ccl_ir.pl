@@ -1912,7 +1912,7 @@ ir_member_index_([_|Ms], N, I0, I, MT) :- I1 is I0 + 1, ir_member_index_(Ms, N, 
 ir_no_member(N, T) :- ir_member_words(N, T, W), !, ir_fail(W).
 ir_no_member(N, T) :- ir_fail(no_member(N, T)).
 ir_member_words(N, T, W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ccl_resolve_type(T, R), _, fail), ir_type_text(T, TT), atom(TT),
-    (   R = ptr(_, _) -> ( catch(ir_type_aka(T, TT1), _, fail), atom(TT1) -> true ; TT1 = TT ), W = member_ref_ptr(TT1)
+    (   R = ptr(_, E1) -> ( catch(ir_type_aka(T, TT1), _, fail), atom(TT1) -> true ; TT1 = TT ), ( catch(ccl_resolve_type(E1, ptr(_, _)), _, fail) -> W = member_ref_base(TT1) ; W = member_ref_ptr(TT1) )   % ... a pointer to a pointer has no `->' either (1.6.196)
     ;   ( R = arr(_, _) ; R = fn(_, _, _) ) -> W = member_ref_base(TT)   % an array's and a function's (1.6.196)
     ;   R = base(_, Ss), member(S, Ss), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> ( catch(ir_record_name(S, RN), _, fail), atom(RN) -> true ; RN = TT ), W = member_ref_none(N, RN)
     ;   R = base(_, Ss), \+ ( member(S, Ss), compound(S) ) -> W = member_ref_base(TT) ).   % a scalar's specifiers are words
@@ -7034,7 +7034,7 @@ ir_lval_(member(E, N), Slot, T, LL) :- !,   % a member of a C value is taken fro
     ( \+ ccl_c_no_lvalue(E), ir_lval(E, Base0, ST, _) -> ir_slot_addr(Base0, Base) ; ir_expr(E, SV, ST, SLL), ir_fresh(Base), ir_alloca_typed(Base, ST), ir_ins(['store ', SLL, ' ', SV, ', ptr ', Base]) ),
     ir_dep_member_use(ST, N), ir_member_slot(Base, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).   % a deprecated member (1.6.125)
 ir_lval_(arrow(E, N), Slot, T, LL) :- ir_ext_arrow(E, N), !, ir_lval_(member(deref(E), N), Slot, T, LL).
-ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT, E), ir_elem(PT, ST), ir_dep_member_use(ST, N), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).
+ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT, E), ir_elem(PT, ST), ir_arrow_pointee(ST), ir_dep_member_use(ST, N), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).
 ir_lval_(ccast(_, T, E), S, T1, LL) :- !, ir_lval(cast(T, E), S, T1, LL).
 ir_lval_(cast(T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_ref_to(E, T, P), ccl_resolve_type(RT0, RT), ir_type(RT, LL).   % the bind as a place
 %% A STATEMENT EXPRESSION IS A PLACE when the expression it ends with is one -- which is what every temporary this
@@ -7348,6 +7348,8 @@ ir_pointer_operand(Ctx, PT) :- ( ir_pointer_like(PT) -> true ; ir_rvalue_text(PT
 %% ... AND OF `->' (1.6.22; C17 6.5.2.3/2, [expr.ref]/3): a pointer, `member reference type 'struct S' is not a pointer; did
 %% you mean to use '.'?' over a struct or a union, and without the question over another type, in clang's words; it was
 %% `not lowered yet: not_a_pointer(...)'
+%% ... `p->x' over a pointer to a pointer (1.6.196; C17 6.5.2.3/2) has a scalar's words, no hint of `->'
+ir_arrow_pointee(ST) :- ( catch(ccl_resolve_type(ST, ptr(_, _)), _, fail), catch(ir_type_aka(ST, A), _, fail), atom(A) -> ir_fail(member_ref_base(A)) ; true ).
 ir_arrow_operand(PT, _) :- ir_pointer_like(PT), !.
 ir_arrow_operand(PT, E) :- ( catch(ccl_resolve_type(PT, base(_, [S])), _, fail), compound(S), ( S = struct(_, _) ; S = union(_, _) ; S = class(_, _, _, _) ) -> K = record ; K = other ),
     ( ccl_lang(c) -> ir_src_aka(E, PT, A) ; ir_rvalue_text(PT, A) ), ir_fail(pointer_operand(arrow(K), A)).
