@@ -223,3 +223,12 @@ range-lit|r|rangelit2.cpp|-std=c++20 -w
 range-lit|w|rangelit3.cpp|-w
 arr-made|r|arrmade1.cpp|-std=c++20 -w
 arr-made|r|arrmade2.cpp|-std=c++20 -w
+static-ref|r|gref8.cpp|-w
+var-tmpl|r|vartmpl1.cpp|-std=c++20 -w
+var-tmpl|r|vartmpl2.cpp|-std=c++20 -w
+var-tmpl|r|vartmpl3.cpp|-std=c++20 -w
+var-tmpl|w|vartmpl4.cpp|-w
+var-tmpl|w|vartmpl5.cpp|-w
+var-tmpl|r|vartmpl6.cpp|-std=c++20 -w
+var-tmpl|r|vartmpl7.cpp|-std=c++20 -w
+new-nested|r|newnest1.cpp|

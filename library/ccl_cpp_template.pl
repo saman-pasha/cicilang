@@ -166,6 +166,7 @@ cpp_targ_value(scoped(Path, N), A) :- cpp_enumerator(Path, N, V), !, cpp_enum_ta
 cpp_targ_value(scoped(Path, N), T) :- atom(N), cpp_scope_class(Path, C), cpp_class_typedef(C, N, _), !, cpp_type(base([], [typedef(scoped(Path, N))]), T).
 cpp_targ_value(base(_, [typedef(X)]), bool(V)) :- cpp_template_id(X, N, Args0), cpp_concept_known(N), !,   % a CONCEPT-ID as a template argument is its truth: `conditional_t<__primary_template<iterator_traits<...>>, ...>' (C++20's iterator_traits)
     cpp_targ_values(Args0, Args), ( cpp_concept_holds(N, Args) -> V = true ; V = false ).
+cpp_targ_value(base(_, [typedef(X)]), A) :- cpp_member_vt_id(X, MN, Args0), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, A).   % ... and a member variable template's (1.6.196)
 cpp_targ_value(base(_, [typedef(X)]), A) :- cpp_template_id(X, N, Args0), cpp_variable_template(N), !,   % `integral_constant<bool, __is_floating_point_impl<T>>': read as a type, it is a VARIABLE template's value
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, A).
 %% `X::template f<U>()' in a template argument reads as a FUNCTION TYPE returning `X::f<U>' and taking nothing --
@@ -227,6 +228,9 @@ cpp_value_lit_(Cs, V, cast(base([], Cs), int(V))) :- memberchk(Cs, [[short], [un
 cpp_enum_scope(Path) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms).   % the enum's name last (the namespaces before it flatten away); its enumerators are global names
 cpp_variable_template(N) :- atom(N), catch(cpp_template(N, _, declaration(_, _, _, [var(_, _, _)|_])), _, fail),
     \+ ( cpp_template(N, _, I), cpp_template_class_def(I) ), !.
+cpp_member_vt_id(scoped(Path, tmpl(N, Args)), MN, Args) :- atom(N), cpp_member_vt(Path, N, MN).
+cpp_member_vt_id(tmpl(N, Args), MN, Args) :- atom(N), cpp_nested_template(N, MN), cpp_variable_template(MN).
+cpp_member_vt(Path, N, MN) :- catch(cpp_scope_class(Path, C), _, fail), atom(C), cpp_nested_template_of(C, N, MN), cpp_variable_template(MN), !.
 %% every type the walk meets goes through here: a template-id becomes its instance's name
 cpp_type(T0, T) :- \+ compound(T0), !, T = T0.
 %% A SCOPED NAME AN EXPRESSION WALK TURNED INTO `id(N)' IS THE TYPEDEF N (0.93): a builtin trait's `type(...)' argument goes
@@ -1208,12 +1212,44 @@ cpp_value_of(E, V) :- ( ccl_const_eval(E, V0) -> V = V0 ; E = bool(X) -> ( X == 
     ; catch(cpp_targ_value(E, A), error(not_lowered(_), _), fail), ( A = int(V0) -> V = V0 ; A = bool(X) -> ( X == true -> V = 1 ; V = 0 ) ; A = cast(ET, X), cpp_enum_type(ET) -> cpp_value_of(X, V) ) ).   % a scoped enumerator's value is its enum's typed value (0.203)
 %% a variable template's instance: the initializer under the bindings, a constant where it folds
 cpp_instantiate_variable(N, Args, E) :- ground(Args), '$cpp_vtm'(N, A0, E0), A0 == Args, !, E = E0.   % A VARIABLE TEMPLATE'S VALUE IS REMEMBERED (0.112): one instance per arguments -- `is_convertible_v' was evaluated 1031 times over libc++'s ranges, 35 instances in all
-cpp_instantiate_variable(N, Args, E) :- cpp_instantiate_variable_(N, Args, E), ( ground(Args) -> assertz('$cpp_vtm'(N, Args, E)) ; true ).
-cpp_instantiate_variable_(N, Args, E) :-
-    ( cpp_class_template(N, TPs, declaration(_, _, _, [var(_, VT, Init)])) -> true ; cpp_refuse(0, template_without_body(N)) ),
+cpp_instantiate_variable(N, Args, E) :- cpp_vt_in_class(N, cpp_instantiate_variable_(N, Args, no, E)), ( ground(Args) -> assertz('$cpp_vtm'(N, Args, E)) ; true ).
+cpp_instantiate_variable_(N, Args, Obj, E) :-
+    ( cpp_class_template(N, TPs, declaration(L0, Sto0, DB0, [var(_, VT, Init)])) -> true ; cpp_refuse(0, template_without_body(N)) ),
     cpp_bind_targs(TPs, Args, B), cpp_full_args(TPs, B, FullArgs),
-    ( cpp_pick_spec(N, FullArgs, SB, declaration(_, _, _, [var(_, SVT, SInit)])) -> cpp_subst(SInit, SB, I1), VB = SB, VT1 = SVT ; cpp_subst(Init, B, I1), VB = B, VT1 = VT ),
+    ( cpp_pick_spec(N, FullArgs, SB, declaration(L1, Sto1, DB1, [var(_, SVT, SInit)])) -> cpp_subst(SInit, SB, I1), VB = SB, VT1 = SVT, L = L1, DB = DB1, ( SB == [], Sto1 == none -> Sto = none ; Sto1 == static -> Sto = static ; Sto = inline )
+    ; cpp_subst(Init, B, I1), VB = B, VT1 = VT, L = L0, DB = DB0, ( Sto0 == static, \+ catch('$cpp_nested_tmpl'(_, _, N), _, fail) -> Sto = static ; Sto = inline ) ),
+    (   cpp_vt_object_type(N, VT1, VB, I1, Obj, OT) -> cpp_vt_object(N, TPs, B, d(L, Sto, DB, OT, I1), E)
+    ;   catch(cpp_vt_value(N, Args, VT1, VB, I1, E), Ex, true), ( var(Ex) -> true ; Ex = error(not_lowered(variable_template_not_constant(_)), _), cpp_vt_object_type(N, VT1, VB, I1, yes, OT) -> cpp_vt_object(N, TPs, B, d(L, Sto, DB, OT, I1), E) ; throw(Ex) ) ).   % ... and a constant one that has no value of its own, `constexpr Q qv{N};' over a constructor
+cpp_vt_value(N, Args, VT1, VB, I1, E) :-
     cpp_expr(none, I1, I2), cpp_trace(vartmpl(N, Args, I2)), ( I2 = bool(_) -> E = I2 ; ccl_const_eval(I2, V) -> cpp_vt_typed_value(VT1, VB, I2, V, E) ; cpp_eval_constant(I2, V) -> cpp_vt_typed_value(VT1, VB, I2, V, E) ; cpp_object_value(I2) -> E = I2 ; cpp_braced_object(I2, VT1, VB, E0) -> E = E0 ; cpp_vt_floating(VT1, VB, I2, E0) -> E = E0 ; cpp_trace(vartmpl_not_constant(I2)), cpp_refuse(0, variable_template_not_constant(N)) ).
+%% A VARIABLE TEMPLATE'S INSTANCE THAT IS NO CONSTANT IS AN OBJECT (1.6.196; [temp.pre]/1, [temp.inst]): `template <class T> T gv = T(5);' and `gv<int> = 7;', `++cnt<3>',
+%% `&cnt<3>' were `not lowered yet: lvalue(int(5))', and `gv<int>' read after a write through another name its initializer. It is an inline
+%% object of the program by clang++'s symbol, `_Z2gvIiE', made where it is first named; a full specialization's a definition of its own. The program's
+%% templates alone: a library's are values
+cpp_vt_object_type(N, VT1, B, I, K, T) :- cpp_lib_origin(N, no), cpp_subst(VT1, B, VT2), cpp_storage_off(VT2, VT3),
+    ( cpp_has_auto(VT3) -> cpp_vt_type(VT1, B, I, T) ; cpp_type(VT3, T0), cpp_size_by_init(T0, I, T) ), \+ T = fn(_, _, _),
+    ( K == yes -> true ; \+ cpp_vt_const(T) -> true ; cpp_class_of_type(T, C), cpp_has_ctors(C) ), !.   % an array of constants is an object too, `arr<4>[1]', and one that a constructor makes
+%% ... AND A CONSTANT ONE WHOSE ADDRESS IS TAKEN: `&pi<double>', which was the address of its value's temporary
+cpp_vt_address(X, E) :- nb_getval('$cpp_in_lib', no), ( X = tmpl(N, As) ; X = scoped(P, tmpl(N, As)) ), atom(N),
+    ( X = tmpl(_, _) -> ( cpp_nested_template(N, K) -> true ; K = N ) ; cpp_member_vt(P, N, K) -> true ; cpp_ns_key(P, N, K) -> true ; K = N ), cpp_variable_template(K), cpp_lib_origin(K, no),
+    cpp_targ_values(As, Args), cpp_vt_in_class(K, cpp_instantiate_variable_(K, Args, yes, E)), E = id(_), !.
+cpp_vt_const(base(Q, _)) :- ( memberchk(const, Q) ; memberchk(constexpr, Q) ), !.
+cpp_vt_const(ptr(Q, _)) :- ( memberchk(const, Q) ; memberchk(constexpr, Q) ), !.
+cpp_vt_const(ref(_, _)).
+cpp_vt_const(rref(_, _)).
+%% ... the declaration's base of an instance, whose `constexpr' lets a constant expression read it
+cpp_vt_base(DB, T, B) :- ( ( T = ptr(_, X) ; T = arr(_, X) ) -> cpp_vt_base(DB, X, B) ; DB = base(DQ, _), memberchk(constexpr, DQ), T = base(Q, S) -> B = base([constexpr|Q], S) ; B = T ).
+cpp_vt_object(N, TPs, B, d(L, Sto0, DB, T, I), id(Name)) :- cpp_instance_name(N, TPs, B, Name),
+    (   cpp_instance_done(Name) -> true
+    ;   cpp_instance_note(Name, N), ccl_gdeclare([Name-T]), ( catch(cpp_vt_symbol(N, Sto0, TPs, B, Sym), _, fail) -> ( Sym == internal -> Sto = static ; Sto = Sto0, cpp_ita_sym_put(Name, Sym) ) ; Sto = Sto0 ),
+        \+ \+ cpp_as_lib(no, cpp_isolated(cpp_vt_in_class(N, ( cpp_vt_base(DB, T, TB), cpp_item(declaration(L, Sto, TB, [var(Name, T, I)]), Items), cpp_add_instance_items(Items) )))) ).
+cpp_vt_symbol(N, Sto, TPs, B, Sym) :- cpp_ita_tparams(TPs, 0, _), cpp_ita_bound_args(TPs, B, Args),
+    ( '$cpp_nested_tmpl'(C, M, N) -> cpp_ita_prog_class(C, _, Path, Chain) ; cpp_plain_ns_name(N, M, Path), Chain = [] ),
+    (   memberchk('$anon', Path) -> Sym = internal
+    ;   ( Path == [], Chain == [] -> C1 = '', T1 = '', Subs1 = [], A = '_Z', Z = 'E' ; cpp_ita_ns(Path, '', '', [], C0, T0, Subs0), cpp_ita_chain(Chain, C0, T0, Subs0, C1, T1, Subs1), A = '_ZN', Z = 'EE' ),
+        ccl_byte_length(M, K0), ( Sto == static -> atom_concat('L', K0, K) ; K = K0 ), atomic_list_concat([C1, K, M], C2), cpp_ita_level(C2, T1, K, M, Subs1, T2, Subs2), cpp_ita_fn_targs(TPs, Args, Subs2, AText, _), atomic_list_concat([A, T2, 'I', AText, Z], Sym) ).
+%% a member variable template's instance in its class's scope (cpp_nested_vt_put/6)
+cpp_vt_in_class(N, G) :- ( atom(N), sub_atom(N, _, _, _, '.'), catch('$cpp_nested_tmpl'(C, _, N), _, fail) -> cpp_in_class(C, G) ; G ).
 %% A VARIABLE TEMPLATE'S VALUE OF ITS DECLARED TYPE (0.199): `template <auto N> constexpr auto w = N;' over 'b' a char,
 %% `tuple_size_v<T>' a size_t; the value was an int whatever the variable's type
 cpp_vt_typed_value(VT0, B, I2, V, E) :- integer(V), catch(( cpp_vt_type(VT0, B, I2, T), ( cpp_value_lit(T, V, E0) -> true ; cpp_enum_value_lit(T, V, E0) ) ), _, fail), !, E = E0.

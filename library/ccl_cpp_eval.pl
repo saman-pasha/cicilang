@@ -193,7 +193,7 @@ cpp_eval_stmt(switch(_, E, S), Env0, Env, R) :- !, cpp_eval_effect(E, Env0, Env1
     ( R1 == break -> R = next ; R = R1 ).
 cpp_eval_stmt(case(_, _, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).   % a nested label that the evaluation passes (1.6.196)
 cpp_eval_stmt(default(_, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).
-cpp_eval_stmt(for_each(_, var(N, _, _), Range, S), Env0, Env, R) :- !, ( Range = compound_lit(T, I) -> cpp_eval_init(T, I, Env0, _, arr(L)) ; cpp_eval_place(Range, Env0, arr(L)) ), cpp_eval_foreach(L, N, S, Env0, Env, R).   % ... an array made there (1.6.196)
+cpp_eval_stmt(for_each(_, var(N, _, _), Range, S), Env0, Env, R) :- !, cpp_eval_place(Range, Env0, arr(L)), cpp_eval_foreach(L, N, S, Env0, Env, R).
 cpp_eval_while(C, S, Env0, Env, R) :- cpp_eval_step,
     ( C == none -> CV = 1 ; cpp_eval_effect(C, Env0, Env1, CV) ), ( C == none -> Env1 = Env0 ; true ),
     (   cpp_eval_false(CV) -> Env = Env1, R = next

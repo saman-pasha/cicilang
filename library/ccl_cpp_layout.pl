@@ -74,6 +74,7 @@ cpp_register_class_extras(C, Ms) :-
     forall(( member(template(L, TPs, nested(base(_, [struct(N0, SMs)]))), Ms), SMs \== none ), cpp_nested_template_put(C, L, TPs, struct, N0, [], SMs)),   % ... WITH A PLAIN STRUCT BODY, empty or of data members only (0.132): the reader gives `template <class> struct __outer_iterator_category {};' of libc++'s lazy_split_view as C's struct, which no clause took -- `template_without_body' for the iterator's base
     forall(member(template(L, TPs, nested(base(_, [struct(N0, none)]))), Ms), cpp_nested_template_put(C, L, TPs, struct, N0, [], none)),   % ... DECLARED ONLY, `template <class _Fp, bool = ...> struct __callable;' beside its two specializations (libc++ 18's std::function): the reader gives a bodyless tag, not a class, and unregistered the primary the specializations were never consulted -- template_without_body (0.93)
     forall(member(template(L, TPs, nested(base(_, [class(N0, none)]))), Ms), cpp_nested_template_put(C, L, TPs, class, N0, [], none)),   % ... and a `class' one DECLARED ONLY, defined out of the class (0.201): `template <class _Extents> class mapping;' of <mdspan>'s layout_left (cpp_mct_def/7)
+    forall(member(template(L, TPs, member(MT, N, vt_init(I))), Ms), cpp_nested_vt_put(C, L, TPs, N, MT, I)),   % a member VARIABLE template (1.6.196)
     forall(( member(typedef(_, Vs), Ms), member(var(N, T, _), Vs) ), cpp_ctype_put(C, N, T)),
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), member(default_init(N, E), Ms) ), asserta('$cpp_sinit'(C, N, E))),
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), \+ member(default_init(N, _), Ms), cpp_hdr_item(C, declaration(_, _, _, [var(scoped([C], N), _, E)])), E \== none ),   % ... or defined out of the class in its header (0.101)
@@ -91,6 +92,12 @@ cpp_nested_template_put(C, L, TPs, K, N0, Bs, NMs) :-
     ( '$cpp_nested_tmpl'(C, N, MN) -> true ; assertz('$cpp_nested_tmpl'(C, N, MN)) ), cpp_trace(nested_template(C, N0)),
     (   N0 = tmpl(_, _) -> cpp_spec_put(MN, TPs, Pattern, declare(L, base([], [class(K, tmpl(MN, Pattern), Bs, NMs)])))
     ;   cpp_template_put(MN, TPs, declare(L, base([], [class(K, MN, Bs, NMs)]))) ).
+%% ... A MEMBER VARIABLE TEMPLATE, `template <int N> static constexpr int twice = N * 2;' ([temp.pre]/1; 1.6.196), is a variable template under the
+%% class's name, `C.twice', whose instances are made in the class's scope (cpp_vt_in_class/2): `P::twice<4>', `twice<4>' in a member, `p.twice<4>'
+%% were a type_error or no constant
+cpp_nested_vt_put(C, L, TPs, N0, MT, I) :- ( N0 = tmpl(N, Pat) -> true ; N = N0 ), atom(N), atomic_list_concat([C, '.', N], MN), ( '$cpp_nested_tmpl'(C, N, MN) -> true ; assertz('$cpp_nested_tmpl'(C, N, MN)) ),
+    cpp_storage_off(MT, T), ( cpp_static_type(MT, _), cpp_vt_const(T) -> TB = base([constexpr, const], [int]) ; TB = T ),
+    ( N0 == N -> cpp_template_put(MN, TPs, declaration(L, static, TB, [var(MN, T, I)])) ; cpp_spec_put(MN, TPs, Pat, declaration(L, static, TB, [var(tmpl(MN, Pat), T, I)])) ).   % ... and its specializations written in the class
 cpp_nested_template(N, MN) :- nb_getval('$cpp_class_ctx', C), atom(C), C \== none, cpp_nested_template_of(C, N, MN).
 cpp_nested_template_of(C, N, MN) :- '$cpp_nested_tmpl'(C, N, MN), !.
 cpp_nested_template_of(C, N, MN) :- cpp_enclosing(C, EC), !, cpp_nested_template_of(EC, N, MN).
