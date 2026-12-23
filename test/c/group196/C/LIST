@@ -196,3 +196,4 @@ cppdep|w|cppdep14.cpp
 sysname|r|sysname1.cpp|-isystem sysinc
 attrorder|w|attrorder4.c
 cppdep|w|hdrattr/hdrdep.cpp
+cppdep|w|cppdep15.cpp
