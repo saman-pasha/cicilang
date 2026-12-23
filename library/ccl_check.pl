@@ -2366,7 +2366,7 @@ ck_flow_place(_, E, deref(E)) :- nonvar(E).
 %% compound literal's items, a local that two parameters give and one that another function's flow writes (`skip(s, &e)') carry
 %% each of theirs. Where a source or a target is not known the store is no flow, and the walk refuses it as before
 %% (ck_flow_carried/2); a call hands what each source borrows to each target's object (ck_fl2_store/4)
-ck_fl2(Fns) :- ccl_nm_open('$ck_fl2'), findall(Fx, ( member(f(F, Ps, B, _), Fns), ck_fx_compile(F, Ps, B, Fx) ), Fxs), nb_setval('$ck_fl2_any', yes),
+ck_fl2(Fns) :- ccl_nm_open('$ck_fl2'), ccl_nm_open('$ck_cap_addr'), ( ccl_lang(cpp) -> forall(( member(f(F0, _, B0, _), Fns), atom(F0), sub_atom(F0, _, _, _, '.op.call.') ), ( findall(M, ( ck_sub_term(X, B0), nonvar(X), X = addr(Y), nonvar(Y), Y = arrow(id(this), M) ), Ms), ccl_nm_put('$ck_cap_addr', F0, Ms) )) ; true ), findall(Fx, ( member(f(F, Ps, B, _), Fns), ck_fx_compile(F, Ps, B, Fx) ), Fxs), nb_setval('$ck_fl2_any', yes),
     (   ck_fl2_rounds(Fxs, all, 8)
     ->  findall(R, ( member(Fx, Fxs), ck_fx_answer(Fx, R) ), Rs), findall(ff2(F, C, Js), member(ff2(F, C, Js), Rs), Ffs), nb_setval('$ck_fl2_forms', Ffs), findall(tg(F, C, T), member(tg(F, C, T), Rs), Tgs), nb_setval('$ck_fl2_tg', Tgs),
         findall(st(F, N, K), member(st(F, N, K), Rs), Sts), nb_setval('$ck_fl2_st', Sts)
@@ -2611,12 +2611,21 @@ ck_flow_borrow(A, _, St, P) :- ck_lib_handed([A], none, St, P).
 %% and its kin put what the source ranges' containers hold in the destination's -- the container an iterator borrows
 %% (`v.begin()', `std::back_inserter(dst)', an array). `std::swap(a, b)' over a vector holding `&x' and another returned,
 %% `std::fill(v.begin(), v.end(), &x)' and a copy into a back inserter stored nothing until 0.217
-ck_lib_free_store(F, Args, St0, St) :- ccl_lang(cpp), atom(F), cpp_library_function(F), \+ ck_lib_member(F), ck_lib_base_name(F, B), ck_lib_free_kind(B, Args, K), !,
-    ck_lib_free_apply(K, call(id(F), Args), Args, St0, St).
+ck_lib_free_store(F, Args, St0, St) :- ccl_lang(cpp), atom(F), cpp_library_function(F), ( ck_lib_niebloid(F, B0) -> Args = [_|Args1], ck_lib_range_kind(B0, Args1, K) ; \+ ck_lib_member(F), ck_lib_base_name(F, B), Args1 = Args, ck_lib_free_kind(B, Args, K) ), !,
+    ck_lib_free_apply(K, call(id(F), Args), Args1, St0, St).
 ck_lib_free_store(_, _, St, St).
+%% ... A FUNCTION OBJECT OF std::ranges IS ITS ALGORITHM (1.6.201; [algorithms.requirements]/2), `ranges.__copy.op.call...', over a range in place of two iterators or
+%% over the two: `std::ranges::copy(s, v.begin())' and `std::ranges::fill(v, &x)' stored nothing, a dead local handed out in v
+ck_lib_niebloid(F, B) :- atom_concat('ranges.__', R, F), sub_atom(R, N, _, _, '.op.call.'), !, sub_atom(R, 0, N, _, B).
+ck_lib_range_kind(B, [A|As], K) :- ( ck_lib_iterator_arg(A) -> ck_lib_free_kind(B, [A|As], K) ; ck_lib_free_kind(B, [A, A|As], K0), ( K0 = copy(O) -> O1 is O - 1, K = copy(O1) ; K0 = map(O) -> O1 is O - 1, K = map(O1) ; K0 == swap2 -> K = swap1 ; K0 == gen -> K = gen1 ; K = K0 ) ).
+ck_lib_iterator_arg(A) :- ck_lib_obj_type(A, T), ( ck_is_pointer_type(T) -> true ; catch(ccl_resolve_type(T, base(_, [struct(N, _)])), _, fail), atom(N), sub_atom(N, _, _, _, iter) ), !.
 ck_lib_base_name(F, B) :- ( sub_atom(F, Bf, _, _, '.') -> sub_atom(F, 0, Bf, _, B) ; B = F ).
 ck_lib_free_kind(swap, [_, _], swap) :- !.
 ck_lib_free_kind(exchange, [_, _], exchange) :- !.
+ck_lib_free_kind(for_each, [_, _|_], each) :- !.
+ck_lib_free_kind(iter_swap, [_, _], swap1) :- !.
+ck_lib_free_kind(swap_ranges, [_, _, _|_], swap2) :- !.
+ck_lib_free_kind(transform, Args, map(O)) :- length(Args, N), memberchk(N, [4, 5]), O is N - 1, !.
 ck_lib_free_kind(B, Args, value) :- memberchk(B, [fill, fill_n, replace, replace_if, uninitialized_fill, uninitialized_fill_n]), length(Args, N), N >= 3, !.
 ck_lib_free_kind(B, Args, copy(O)) :- ck_lib_copy_out(B, O), length(Args, N), N >= O, !.
 ck_lib_free_kind(B, [_, _, _], gen) :- memberchk(B, [generate, generate_n]), !.   % ... and `std::generate', whose generator's result goes in: a closure that took `&x' gives it (1.6.155; the record of 0.238)
@@ -2624,6 +2633,22 @@ ck_lib_copy_out(B, 3) :- memberchk(B, [copy, copy_n, copy_if, copy_backward, mov
     remove_copy, remove_copy_if, uninitialized_copy, uninitialized_copy_n, uninitialized_move, uninitialized_move_n]), !.
 ck_lib_copy_out(rotate_copy, 4) :- !.
 ck_lib_copy_out(B, 5) :- memberchk(B, [merge, set_union, set_intersection, set_difference, set_symmetric_difference]).
+%% ... TWO ELEMENTS CHANGE PLACES IN THEIR CONTAINERS (1.6.201): `std::swap(v[0], v[1])' gave v its own borrow for what it held, `std::iter_swap(v.begin(), ps)' and
+%% `std::swap_ranges(v.begin(), v.end(), ps)' nothing
+ck_lib_free_apply(swap1, Form, [A, B|_], St0, St) :- !, ck_lib_swap_ends(A, B, Form, St0, St).
+ck_lib_free_apply(swap2, Form, [A, _, B|_], St0, St) :- !, ck_lib_swap_ends(A, B, Form, St0, St).
+ck_lib_free_apply(swap, Form, [A, B], St0, St) :- member(X, [A, B]), ck_lib_ref_obj(X, C), C = call(_, _), !, ck_lib_swap_ends(A, B, Form, St0, St).
+%% ... std::transform's results are its function's (1.6.201): the borrows of what that function's returns carry, by its flows (ck_fl2/1), a closure's own, an element's or an element's address
+ck_lib_free_apply(map(O), Form, Args, St0, St) :- !, ccl_nth(O, Args, Out), append(In, [Out, G|_], Args), length(In, NI), NI is O - 1,
+    (   ck_lib_container_of(Out, St0, D), findall(P, ck_lib_result_borrow(G, In, St0, P), Ps), Ps = [_|_] -> ck_first_of(Ps, P1), ck_lib_store_into(D, P1, join, Form, St0, St)
+    ;   St = St0 ).
+%% ... and what std::for_each's function stores in an element, `[&](int *&p) { p = &x; }'
+ck_lib_free_apply(each, Form, [A|As], St0, St) :- !, last(As, G),
+    (   ck_lib_callee(G, F, First), ccl_nm_get('$ck_fl2', F, Fl), ck_lib_container_of(A, St0, C), catch(ccl_declared(F, FT), _, fail), ck_fn_params(FT, Ps),
+        findall(P, ( member(S-o(J), Fl), J >= First, ( S = v(I) ; S = h(I) ), I < First, ccl_nth(J, Ps, param(PT, _)), ( PT = ref(_, ET) ; PT = rref(_, ET) ), ck_lib_closure_gives(G, F, ET, St0, P) ), Bs), Bs = [_|_]
+    ->  ck_first_of(Bs, P1), ck_lib_store_into(C, P1, join, Form, St0, St)
+    ;   St = St0 ).
+ck_lib_free_apply(gen1, Form, [R, G|_], St0, St) :- !, ck_lib_free_apply(gen, Form, [R, R, G], St0, St).
 ck_lib_free_apply(swap, Form, [A, B], St0, St) :- ck_lib_ref_obj(A, OA), ck_lib_ref_obj(B, OB),
     ( ck_lib_value_borrow(OA, St0, PA) -> HA = yes(PA) ; HA = no ), ( ck_lib_value_borrow(OB, St0, PB) -> HB = yes(PB) ; HB = no ),
     ck_lib_take(OA, HB, Form, St0, St1), ck_lib_take(OB, HA, Form, St1, St).
@@ -2639,6 +2664,21 @@ ck_lib_free_apply(gen, Form, [First, _, G], St0, St) :-
     ( ck_lib_container_of(First, St0, C), ck_lib_obj_type(C, CT), ck_holds_lib_borrow(CT), ck_lib_handed([G], none, St0, P) -> ck_lib_store_into(C, P, join, Form, St0, St) ; St = St0 ).
 ck_lib_ref_obj(addr(O), O) :- !.
 ck_lib_ref_obj(O, O).
+ck_lib_swap_ends(A, B, Form, St0, St) :- ( ck_lib_end_of(A, St0, CA), ck_lib_end_of(B, St0, CB) -> findall(P, ck_lib_held_by(CA, St0, P), PAs), findall(P, ck_lib_held_by(CB, St0, P), PBs), ck_lib_give(PBs, CA, Form, St0, St1), ck_lib_give(PAs, CB, Form, St1, St) ; St = St0 ).
+ck_lib_end_of(A, St, C) :- ck_lib_ref_obj(A, X), ( X = call(id(G), [A0|_]), ck_lib_member(G) -> ck_lib_holder(A0, St, C) ; ck_lib_container_of(X, St, C) -> true ; C = X ), !.
+ck_lib_held_by(C, St, P) :- ck_path(C, K), ( ck_under_states(St, K, Ss), findall(P0, ( member(_-S, Ss), ( S = borrow(P0) ; S = dangling(P0) ) ), Bs), Bs = [_|_] -> ck_first_of(Bs, P) ; ck_lib_value_borrow(C, St, P), P \== K ), atom(P).
+ck_lib_give([], _, _, St, St).
+ck_lib_give([P|_], C, Form, St0, St) :- ck_lib_store_into(C, P, join, Form, St0, St).
+%% the borrows that a call of a function object's result carries, over the containers of its elements
+ck_lib_result_borrow(G, In, St, P) :- ck_lib_callee(G, F, First), ccl_nm_get('$ck_fl2', F, Fl), member(S-ret, Fl), ( S = v(J) ; S = h(J) ),
+    (   J < First -> catch(ccl_declared(F, FT0), _, fail), ck_fn_sig(FT0, fn(R0, _, _)), ck_lib_closure_gives(G, F, R0, St, P)
+    ;   member(A, In), ( ck_lib_container_of(A, St, C) -> true ; C = A ), ( catch(ccl_declared(F, FT), _, fail), ck_fn_sig(FT, fn(R, Ps, _)), ccl_nth(J, Ps, param(PT, _)), ( PT = ref(_, T) ; PT = rref(_, T) ), catch(ccl_resolve_type(R, ptr(_, T1)), _, fail), ck_same_type(T1, T) -> ck_path_root(C, P) ; ck_lib_held_by(C, St, P) ) ).   % the element's own address, or what it holds
+%% ... and a closure's own: a captured object's address where the result points to its type, the value of a captured pointer where it is one
+ck_lib_closure_gives(G, F, R, St, P) :- catch(ccl_resolve_type(R, ptr(_, T1)), _, fail), ( ccl_nm_get('$ck_cap_addr', F, As) -> true ; As = [] ), ck_lib_obj_type(G, GT), ccl_members_of(GT, Ms),
+    ( G = compound_lit(_, init(Is)) -> nth1(I, Is, item(_, X)), ccl_nth(I, Ms, member(_, M, _)) ; Ms = [member(_, M, _)], X = G ), ck_borrows_from(X, St, P0),
+    ( ( X = addr(id(N)) -> true ; atom(P0), N = P0 ), atom(N), ck_local_type(N, NT) -> ( ck_same_type(NT, T1) -> memberchk(M, As), P = P0 ; ck_same_type(NT, R) -> ck_borrows_from(id(N), St, P) ) ; P = P0 ).
+ck_lib_callee(id(F), F, 1) :- atom(F), ccl_nm_get('$ck_fl2', F, _), !.
+ck_lib_callee(G, F, 2) :- ck_lib_obj_type(G, T), catch(ccl_resolve_type(T, base(_, [struct(N, _)])), _, fail), atom(N), atom_concat(N, '.op.call.', Pre), nb_getval('$ck_fl2_fns', Fs), member(F, Fs), atom(F), sub_atom(F, 0, _, _, Pre), !.
 %% what an object's value carries: a holder's held borrow, a pointer's or a view's own
 ck_lib_value_borrow(O, St, P) :- ck_borrows_from(O, St, P), atom(P).
 ck_lib_take(O, yes(P), Form, St0, St) :- !, ck_lib_store_into(O, P, replace, Form, St0, St).
@@ -2651,6 +2691,7 @@ ck_lib_container_of(call(id(G), Args), _, Pl) :- atom(G), cpp_library_function(G
 ck_lib_container_of(bin('+', X, Y), St, Pl) :- ck_int_plus_ptr(X, Y), !, ck_lib_container_of(Y, St, Pl).
 ck_lib_container_of(bin(Op, X, _), St, Pl) :- memberchk(Op, ['+', '-']), !, ck_lib_container_of(X, St, Pl).
 ck_lib_container_of(cast(_, X), St, Pl) :- !, ck_lib_container_of(X, St, Pl).
+ck_lib_container_of(id(N), _, id(N)) :- atom(N), ck_lib_obj_type(id(N), T), \+ ck_is_pointer_type(T), ck_holds_lib_borrow(T), \+ ck_value_like(T), !.   % a range itself, std::ranges' argument (1.6.201)
 ck_lib_container_of(id(N), St, Pl) :- atom(N), ( ck_local_type(N, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> Pl = id(N)
     ; ck_state(St, N, borrow(C)), atom(C), ( ck_local_type(C, CT), ck_is_pointer_type(CT) -> Pl = deref(id(C)) ; Pl = id(C) ) ).
 %% ---- what a local's storage holds (0.217) ----
