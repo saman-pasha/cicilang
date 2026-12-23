@@ -79,3 +79,12 @@
   nothing (clang prints 7 7 7, 1.6.195 0 0 0). The traits ask each operation of its parts now (`cpp_special/3`), what may throw of the bases too, and
   an array, a reference and a const object are asked as the standard has them.
 - A HEADER READ TWICE says the words of its text at each `#include`, the later ones after their own `In file included from` lines (`hdrtwice.c`).
+- C++'S `nodiscard` AND `deprecated` (B67, B68, B69, B70): on functions, members, constructors, conversion functions, operators, classes, enumerations and
+  data members, in clang++'s words; they were read and dropped. FOUND BESIDE THEM, A SILENT MISCOMPILE: a class's value that nothing takes was never
+  destroyed -- `lock(m);` over a function that returns a guard kept the lock, and each such call left its object's memory --, in every version;
+  and a call as a place or bound to a reference asked none of its function's attributes, GCC's `error` among them.
+- C++'S ABSOLUTE VALUES (B46): `-Wabsolute-value` over the functions of C linkage and the builtins, with clang++'s notes of `std::abs`.
+- THE CANDIDATES OF A MEMBER FUNCTION AND OF A FUNCTION TEMPLATE (B14, B125, B126, B137; the free functions' and the constructors', B15 and B124, are area J's):
+  clang++'s notes of each; `s.k("a")` said `no member named 'k'`, and `t(3)` over `void t(T *)` was not lowered yet at no line. FOUND BESIDE THEM: `t2(1, 2.5)` over
+  `template <class T> void t2(T, T)` was taken. A LIST IN A SCALAR'S LIST (B118): one word a brace too many, and `h({{2}})` refused in clang++'s words.
+- C++'S DEPRECATED TYPES (B71): classes, enumerations, enumerators, typedefs, aliases, namespaces and class templates, by one walk of the file's tokens.

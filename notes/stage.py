@@ -53,7 +53,7 @@ assert not sh('git status --porcelain', R), 'the repository is not clean'
 sh('git fetch -q --update-shallow %s/.git HEAD && git read-tree -m -u HEAD FETCH_HEAD' % T, R)
 sh('HOME=/root CICILI=/root/Projects/GitHub/cicili COCOLOG=/root/Projects/GitHub/cocolog sh module/build.sh > %s/end/build.log 2>&1' % M, R)
 v = sh('. %s/env.sh %s && bin/cicilang --version' % (M, T), R); print(v.split('\n')[0]); assert V in v, 'the module does not say ' + V
-msg = '%s: a stage of the whole Not done list, areas %s: %d changes, each named in HISTORY.md, probed against clang 23; no gate ran, the chain runs once over the finished list\n\nCo-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01FUuQ3oBiKs3XpXAEHLCL1F\n' % (V, ', '.join(areas), len(subs))
+msg = '%s: a stage of the whole Not done list, area%s %s: %d changes, each named in HISTORY.md, probed against clang 23; no gate ran, the chain runs once over the finished list\n\nCo-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01FUuQ3oBiKs3XpXAEHLCL1F\n' % (V, 's' if len(areas) > 1 else '', ', '.join(areas), len(subs))
 open(M + '/end/msg', 'w').write(msg); print(sh('cd /tmp && HOME=/root sh %s/n/commit.sh %s %s/end/msg HISTORY.md CLAUDE.md' % (S, V, M)))
 sh('git fetch -q --update-shallow %s/.git HEAD' % R); mc = sh('git rev-parse FETCH_HEAD')
 if sh('git rev-parse FETCH_HEAD^{tree}') != sh('git rev-parse HEAD^{tree}'): sys.exit("main's tree is not T's")

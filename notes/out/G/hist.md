@@ -102,3 +102,21 @@ THE COMPARISON WITHOUT ITS HEADER (G121): `<=>` with no `<compare>` was an int f
 STD'S NAMESPACES BY THE LEVEL (G168): `std::ranges`, `std::views` and `std::numbers` below C++20.
 ARM64E (G30): a function's address, a call through a pointer and each function's return are signed as clang signs them, from the IR's text
 alone, and what has a discriminator of its own is refused by name.
+
+-G's ENTRIES (G78 to G84). `test/dies.awk` writes an object's debug entries a line each, with no address and no order of a compiler's own,
+and `sort` and `diff` hold them to clang's: 168 lines of `dies1.c` and 37 of `dies2.c` in C, 135 and 29 in C++, are clang's now. The items'
+words were these: a static function and object external, a variable length array's type `?` whose elements a debugger showed as zeros, a
+pointer to a struct declared only `? *`, one to a function `void (*)()`, no line of any type, member or typedef, `const char *const` a `const
+char *`, a loop's variable the function's, no label and no `...`; and in C++ no symbol, no access, nothing virtual, `int D::*` a `?`, a class
+with a virtual base described by the compiler's own `M1::nv`, and the file's own `b` in the namespace that has a `b` too.
+TWO FAULTS MET ON THE WAY. A pointer to a variable length array stepped over nothing: `int (*p)[n] = w; p[1][0]` was p[0][0], `p + 1` p, `sizeof
+(row)` of `typedef int row[n];` 0, and `n = 9; row r;` had nine elements for the typedef's four, each built with no word; the bounds are
+evaluated where the type is written now. And a class template's pack stood bare in every symbol: `Tup<int, char>::get()` was
+`_ZN3TupIicE3getEv`, `_ZN3TupIJicEE3getEv` clang++'s, so no unit of clang++'s met a member of one, its type information or a function over it.
+WHAT DOES NOT THROW (G85, G86, G98, G99): calls through a pointer to a noexcept function, to a noexcept member and through a table's slot, an
+implicit member by what its body calls, a shipped library's noexcept function and std::swap by its traits are plain calls.
+
+AN OVER-ALIGNED new BELOW macOS 10.13 (G25, G26): each one's words and note, the matching deallocation function's among them, which is the one that
+clang++ picks: `operator delete(void *, std::align_val_t)` for `new A`, where the sized one was named and called when the constructor threw.
+
+THE STORE'S ROWS OF FILES THAT ARE GONE (G103) are taken out at each 64th run, before the vacuum.

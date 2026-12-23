@@ -43,6 +43,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B118": {
+  "s": "left",
+  "why": "the reduction's three words stand on one line, where the desugaring's word comes before the error's; on lines of their own as clang++'s"
+ },
  "B12": {
   "s": "done",
   "why": "1.6.196"
@@ -56,6 +60,18 @@
   "why": "1.6.196"
  },
  "B122": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B124": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B125": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B126": {
   "s": "done",
   "why": "1.6.196"
  },
@@ -87,6 +103,14 @@
   "s": "done",
   "why": "1.6.196: clang's isUnusedResultAWarning, getUnusedResultAttr"
  },
+ "B137": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B14": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B141": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -108,6 +132,10 @@
   "why": "1.6.196, area B"
  },
  "B149": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B15": {
   "s": "done",
   "why": "1.6.196"
  },
@@ -287,6 +315,10 @@
   "s": "stays",
   "why": "by design: the safe part's error (owner's rule) stands where clang only warns"
  },
+ "B46": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B48": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -371,9 +403,29 @@
   "s": "stays",
   "why": "by design: C++14 is refused by name, C++17 is the baseline"
  },
+ "B67": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B68": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B69": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B7": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B70": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B71": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B72": {
   "s": "done",

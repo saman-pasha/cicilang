@@ -294,5 +294,69 @@
  "G30": {
   "s": "done",
   "why": "C as clang's IR; C++'s tables, member pointers, coroutines and blocks refused by name"
+ },
+ "G78": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G79": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G80": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G81": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G82": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G83": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G84": {
+  "s": "done",
+  "why": "clang's entries by test/dies.awk, dies1/2.c, dies1/2.cpp"
+ },
+ "G85": {
+  "s": "done",
+  "why": "noexc1.cpp, noexc2.cpp"
+ },
+ "G86": {
+  "s": "done",
+  "why": "noexc1.cpp, noexc2.cpp"
+ },
+ "G99": {
+  "s": "done",
+  "why": "noexc1.cpp, noexc2.cpp"
+ },
+ "G98": {
+  "s": "done",
+  "why": "a condition of traits alone or a member's swap; one with another call stays an invoke, in Not done"
+ },
+ "G25": {
+  "s": "done",
+  "why": "alignnew1.cpp, alignnew2.cpp"
+ },
+ "G26": {
+  "s": "done",
+  "why": "alignnew1.cpp, alignnew2.cpp"
+ },
+ "G103": {
+  "s": "done",
+  "why": "dr_kb_sweep at each 64th run, before the vacuum; shown by scratch/G/bin/sweep2.sh"
+ },
+ "G40": {
+  "s": "done",
+  "why": "rootsum1.cpp under two roots over one home; a broken key serves the first root's read"
+ },
+ "G102": {
+  "s": "done",
+  "why": "one type by either key, in both orders of the headers: typekey1.cpp, typekey2.cpp"
  }
 }
