@@ -19,3 +19,5 @@ int nan();
 float strtof();
 int k(void) { int exit(int); return 0; }
 void exit(int);
+int strdup(int);
+int bcmp(int);
