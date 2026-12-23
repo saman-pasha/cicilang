@@ -1399,7 +1399,9 @@ pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
 pp_dir_poison(D, Rest, L) :- nb_current('$pp_poison', Pz), Pz \== [], memberchk(D, [define, undef, ifdef, ifndef, if, elif, elifdef, elifndef]),
     catch(pp_lex_body(Rest, Ts), _, fail), member(tok(K, N, _), Ts), memberchk(K, [id, kw]), memberchk(N, Pz), !, pp_poison_use(L).
 pp_dir_poison(_, _, _).
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- nb_current('$pp_top', yes), pp_define_fault(Rest, Ws), !, pp_define_refuse(Ws, L), pp_pass(Body, L, Out0, Out).   % a macro whose text is none's is not defined (1.6.196)
 pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
+pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- nb_current('$pp_top', yes), pp_name_fault(Rest, Ws), !, pp_dir_refuse(L, Ws), pp_pass(Body, L, Out0, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
@@ -1447,7 +1449,8 @@ pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- !, pp_ws(Rest, R1), pp_w
 %% by the driver (dr_pp_warnings); in a header both stay what they were, the file stopping at an #error (libc++'s
 %% other branch), a warning nothing.
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)).   % THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built
-pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), throw(pp_error(L, M)).
+pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), pp_error_on(L, M).
+
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]), pp_e_chain_note(F).   % ... and -E's run's (1.6.184)
 pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), !.          % an own header's directives in the file's run make no text: its own read embeds
 pp_directive_(embed, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out).
@@ -1955,7 +1958,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
 %% 6.10.2/4): clang's `expected "FILENAME" or <FILENAME>' at its line, where it was dropped with no word and the program
 %% failed at the header's first name -- `#include \"x.h\"', which a slip of a shell wrote. A header's own run
 %% passes it over, as before
-pp_do_include(_, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_current_file(F), pp_e_top_file(F) ) -> throw(pp_error(L, 'expected "FILENAME" or <FILENAME>')) ; true ).
+pp_do_include(_, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_current_file(F), pp_e_top_file(F) ) -> pp_error_on(L, 'expected "FILENAME" or <FILENAME>') ; true ).
 pp_note_written(Spec, Path) :- ( Spec = next(S0) -> true ; S0 = Spec ), ( S0 = local(N) ; S0 = system(N) ), atom(N), nb_current('$ccl_sysprefix', [_|_]), catch(absolute_file_name(Path, A), _, fail), !,
     ( nb_current('$pp_inc_written', W0) -> true ; W0 = [] ), ( memberchk(A-_, W0) -> true ; nb_setval('$pp_inc_written', [A-N|W0]) ).
 pp_note_written(_, _).
@@ -2340,8 +2343,57 @@ pp_cond_left(eof) :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unte
 pp_else_untaken(L) :- ( nb_current('$pp_else_taken', Es), pp_current_file(F), selectchk(F-L, Es, Es1) -> nb_setval('$pp_else_taken', Es1) ; true ).
 pp_cond_end :- pp_current_file(F), atom_concat('$pp_cmt:', F, KC), nb_current(KC, L), integer(L), !, pp_dir_refuse(L, ['unterminated /* comment']).   % a comment that the file's end leaves open, at its line
 pp_cond_end :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
+%% THE BUILD GOES ON AFTER A DIRECTIVE'S ERROR (1.6.196; clang's preprocessor, which reads the next line): an #error, an #include of
+%% no name and each refusal of pp_dir_refuse/2 is kept for its place among the unit's words where the driver's build goes on
+%% (ccl_rc_throw/1), and is the throw that it was elsewhere
+pp_error_on(L, M) :- ( ccl_rc_on -> pp_current_file(F), ccl_soft(error(pp_error(M), here(F, L))) ; throw(pp_error(L, M)) ).
+%% THE NAME AND THE TEXT OF A #define ARE CHECKED WHERE IT STANDS (1.6.196; C17 6.10.3/4 to /12, 6.10.3.2/1, 6.10.3.3/1, 6.10.8/4;
+%% clang's Preprocessor::ReadMacroParameterList and ReadOptionalMacroParameterListAndBody): in the program's own text a `#' of a
+%% function-like macro that no parameter follows, a `##' at the text's start or end, or at an end of __VA_OPT__'s, a __VA_OPT__
+%% that no `(' follows, that nothing closes or that stands in another, a parameter list that is none, a parameter twice and the
+%% name `defined' are clang's errors, and the macro is not defined; each was taken
+pp_define_fault(Rest, Ws) :- pp_ws(Rest, R1), pp_word(R1, W, R2), W \== [], ( W = [C|_], ( pp_ident_start(C) ; C == 0'$ ) -> true ; fail ), !,
+    (   atom_codes(defined, W) -> Ws = ['\'defined\' cannot be used as a macro name']
+    ;   R2 = [0'(|R3] -> pp_lex_body(R3, Ts), pp_params_fault(Ts, [], Ps, Body, Ws0), ( Ws0 \== none -> Ws = Ws0 ; pp_body_fault(Body, fn(Ps), Ws) )
+    ;   pp_lex_body(R2, Ts), pp_body_fault(Ts, obj, Ws) ).
+pp_define_fault(_, _) :- fail.
+pp_name_fault(Rest, ['\'defined\' cannot be used as a macro name']) :- pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(defined, W).
+%% ... an error, and __VA_OPT__'s with its note
+pp_define_refuse(Ws, L) :- ( Ws = noted(M, N) -> pp_dir_refuse(L, noted(M, N)) ; pp_dir_refuse(L, Ws) ).
+%% ... the parameters: Ps the names, `...' as __VA_ARGS__
+pp_params_fault([], _, [], [], ['missing \')\' in macro parameter list']).
+pp_params_fault([tok(p, ')', _)|B], [], [], B, none) :- !.
+pp_params_fault(Ts, Seen, Ps, B, W) :- pp_param_fault(Ts, Seen, Ps, B, W).
+pp_param_fault([], _, [], [], ['missing \')\' in macro parameter list']) :- !.
+pp_param_fault([tok(p, '...', _)|Ts], _, ['__VA_ARGS__'], B, W) :- !, ( Ts = [tok(p, ')', _)|B] -> W = none ; B = [], W = ['missing \')\' in macro parameter list'] ).
+pp_param_fault([tok(p, ')', _)|_], _, [], [], ['expected identifier in macro parameter list']) :- !.
+pp_param_fault([T|Ts], Seen, Ps, B, W) :- pp_tok_ident(T, N), !,
+    (   memberchk(N, Seen) -> Ps = [], B = [], W = ['duplicate macro parameter name \'', N, '\'']
+    ;   Ts = [tok(p, ')', _)|B] -> Ps = [N], W = none
+    ;   Ts = [tok(p, ',', _)|Ts1] -> Ps = [N|Ps1], pp_param_fault(Ts1, [N|Seen], Ps1, B, W)
+    ;   Ts = [tok(p, '...', _)|Ts1] -> Ps = [N], ( Ts1 = [tok(p, ')', _)|B] -> W = none ; B = [], W = ['missing \')\' in macro parameter list'] )
+    ;   Ts == [] -> Ps = [], B = [], W = ['expected comma in macro parameter list']
+    ;   Ps = [], B = [], W = ['expected comma in macro parameter list'] ).
+pp_param_fault(_, _, [], [], ['invalid token in macro parameter list']).
+pp_tok_ident(tok(K, N, _), N) :- memberchk(K, [id, kw]), atom(N).
+%% ... the text, by what clang asks in its order
+pp_body_fault([tok(p, '##', _)|_], _, ['\'##\' cannot appear at start of macro expansion']) :- !.
+pp_body_fault(Ts, K, W) :- K = fn(Ps), pp_body_walk(Ts, Ps, 0, W), !.
+pp_body_fault(Ts, _, ['\'##\' cannot appear at end of macro expansion']) :- append(_, [tok(p, '##', _)], Ts).
+pp_body_walk([tok(p, '#', _)|Ts], Ps, D, W) :- !,
+    (   Ts = [T|Ts1], pp_tok_ident(T, N), ( memberchk(N, Ps) -> true ; N == '__VA_OPT__', memberchk('__VA_ARGS__', Ps) ) -> ( N == '__VA_OPT__' -> pp_body_walk(Ts, Ps, D, W) ; pp_body_walk(Ts1, Ps, D, W) )
+    ;   W = ['\'#\' is not followed by a macro parameter'] ).
+pp_body_walk([T|Ts], Ps, D, W) :- pp_tok_ident(T, '__VA_OPT__'), memberchk('__VA_ARGS__', Ps), !,
+    (   D > 0 -> W = ['__VA_OPT__ cannot be nested within its own replacement tokens']
+    ;   Ts = [tok(p, '(', _)|Ts1] -> ( Ts1 = [tok(p, '##', _)|_] -> W = ['\'##\' cannot appear at start of __VA_OPT__ argument'] ; pp_va_opt_close(Ts1, 1, In, After) -> ( append(_, [tok(p, '##', _)], In) -> W = ['\'##\' cannot appear at end of __VA_OPT__ argument'] ; pp_body_walk(In, Ps, 1, W) -> true ; pp_body_walk(After, Ps, D, W) ) ; W = noted('missing \')\' after identifier', 'to match this \'(\'') )
+    ;   W = ['missing \'(\' following __VA_OPT__'] ).
+pp_body_walk([_|Ts], Ps, D, W) :- pp_body_walk(Ts, Ps, D, W).
+pp_va_opt_close([tok(p, ')', _)|Ts], 1, [], Ts) :- !.
+pp_va_opt_close([T|Ts], D, [T|In], After) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), pp_va_opt_close(Ts, D1, In, After).
 pp_macro_name_check(Rest, L) :- pp_ws(Rest, R1), ( R1 == [] -> pp_dir_refuse(L, ['macro name missing']) ; R1 = [C|_], \+ pp_ident_start(C), C \== 0'$ -> pp_dir_refuse(L, ['macro name must be an identifier']) ; true ).
-pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
+pp_dir_refuse(L, noted(M, N)) :- ccl_rc_on, !, pp_current_file(F), ccl_soft(error(said([err(F, L, error, [M]), note(F, L, [N])]), where(file, line(L)))).
+pp_dir_refuse(L, noted(M, _)) :- !, pp_dir_refuse(L, [M]).
+pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), ccl_rc_throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
 
 %% ---- #if: defined, the built-ins, expansion, then the reader's constant expression ----
 pp_eval(Ts) :- once(catch(pp_eval_(Ts), _, fail)).
