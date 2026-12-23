@@ -714,8 +714,8 @@ dr_fw_missing_note_m(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat
 %% reads raw not (0.290), and the preprocessed read takes it then; where that one stops too, the text is no C that the
 %% reader reads. The build went on: `return 1 +;' in a function of `syn.h' was `call to undeclared function 'bad2''
 %% at the user's line, with a note of the stopped read, where clang says `./syn.h:1:35: error: expected expression'. A
-%% library header's stop is the note's as before (dr_unread_notes/2), and C++ reads its headers otherwise
-dr_own_header_stop(unit(Is)) :- \+ ccl_lang(cpp), member(I, Is), dr_own_stop_in(I, P, Ln, N), !,
+%% library header's stop is the note's as before (dr_unread_notes/2); in C++ the same since 1.6.196, its own headers the file's text too
+dr_own_header_stop(unit(Is)) :- member(I, Is), dr_own_stop_in(I, P, Ln, N), !,
     ( catch(( dr_file_tokens(P, Ts0), dr_own_stop_tokens(Ts0, Ln, Ts), dr_syn_stop(Ts, N, L, Ps) ), _, fail) -> dr_error(P, L, Ps), ignore(dr_match_note(P, Ts, L, Ps)) ; dr_error(P, Ln, ['syntax error: could not read this item (gave up near line ', N, ')']) ).   % ... IN CLANG'S WORDS WHERE THE FILE'S WOULD BE (1.6.188, dr_syn_stop/4 over the header's tokens): `int y = ;' is `expected expression'
 %% ... ITS WALK FROM THE ITEM THAT THE READ STOPPED IN (1.6.189; the file's own stop walks the stuck item's tokens, '$ccl_stuck'):
 %% the header's tokens from the item's line on, then the whole header where that walk finds no fault. The walk over the whole
@@ -725,7 +725,7 @@ dr_own_stop_tokens(Ts0, Ln, Ts) :- integer(Ln), dr_toks_from(Ts0, Ln, Ts1), Ts1 
 dr_own_stop_tokens(Ts, _, Ts).
 dr_toks_from([], _, []).
 dr_toks_from([T|Ts], Ln, R) :- ( T = tok(_, _, L), integer(L), L < Ln -> dr_toks_from(Ts, Ln, R) ; R = [T|Ts] ).
-dr_own_stop_in(include(_, _, file(P0, preprocessed, partial(U, line(Ln), near(N)))), P, Ln, N) :- catch(ccl_own_header(P0), _, fail), !, dr_flat_stop_file(U, P0, Ln, N, P).
+dr_own_stop_in(include(_, _, file(P0, _, partial(U, line(Ln), near(N)))), P, Ln, N) :- catch(ccl_own_header(P0), _, fail), !, dr_flat_stop_file(U, P0, Ln, N, P).
 dr_own_stop_in(include(_, _, file(P, _, U)), Q, Ln, N) :- catch(ccl_own_header(P), _, fail), ( U = unit(Js) ; U = partial(unit(Js), _, _) ), member(J, Js), dr_own_stop_in(J, Q, Ln, N).
 %% ... AT THE FILE OF THE STOP IN A READ THAT HELD THE TEXT OF OTHER HEADERS (1.6.189; ccl_flat_stop_note/6, '$flat_stop'/1): the read of a header
 %% whose run put other headers' text in place stops at a line of one of them, and its lines are that file's. SWI-Prolog's
