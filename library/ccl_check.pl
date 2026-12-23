@@ -234,7 +234,7 @@ ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(
 ck_vla_inner(arr(B, E), Cs) :- !, ( ck_vla_bound(B, Cs) -> true ; ck_vla_inner(E, Cs) ).
 ck_vla_inner(ptr(_, X), Cs) :- ck_vla_inner(X, Cs).
 ck_vla_bound(B, Cs) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ck_runtime_term(B, Cs), !.
-ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ( nb_current('$ccl_consts', K), memberchk(N-fconst(_), K) ).
+ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ccl_consts_float(N, _).
 ck_runtime_term(call(id(F), As), _) :- atom(F), ( catch(ccl_bit_builtin(F, _), _, fail) ; catch(ccl_bit_builtin2(F, _, _), _, fail) ), catch(ccl_const_eval(call(id(F), As), _), _, fail), !, fail.   % a bit count that folds, as clang folds it, is no run time (1.6.92); a count of zero, undefined, folds not
 ck_runtime_term(call(_, _), _) :- !.
 ck_runtime_term(sizeof_type(T), _) :- !, catch(ccl_c_vla_type(T), _, fail).   % sizeof of a variable length array's type is the run time's (1.6.185, ccl_c_vla_type/1)
@@ -308,7 +308,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_walk_body(Body1, St0, St1),
     (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end(L))
-    ;   ck_return_type_warn(Name, Ret, L), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
+    ;   ( catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
     ck_released_done(Name),
     ccl_scope_pop.
 %% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
