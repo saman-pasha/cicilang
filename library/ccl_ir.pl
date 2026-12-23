@@ -9561,7 +9561,7 @@ ir_cpp_class_spelled(N) :- ccl_lang(cpp), nb_current('$ir_cpp_tags', Ts), member
 %% and a result's at no line. The outermost type alone, which no alias can be; an `extern' object is none
 ir_incomplete_type(base(_, [typedef(N)]), N) :- ir_cpp_incomplete_name(N), !.
 ir_incomplete_type(base(Q, [typedef(N)]), W) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), ir_incomplete_type(T0, _), !, ir_type_aka(base(Q, [typedef(N)]), W).   % A TYPEDEF OF ONE (1.6.67): `'IC' (aka 'C')', a C++ block's among them (cpp_blktd_named/3), where its words named the type it names
-ir_incomplete_type(base(_, [S]), W) :- compound(S), ( S = struct(Tag, none), K = struct ; S = union(Tag, none), K = union ), atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail), !,
+ir_incomplete_type(base(_, [S]), W) :- compound(S), ( S = struct(Tag, none), K = struct ; S = union(Tag, none), K = union ; S = enum(Tag, none), K = enum, ccl_lang(c) ), atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail), !,
     atomic_list_concat([K, ' ', Tag], W).
 %% a name that the program spells as a class's and that resolves to no class: one of its own items' that the desugaring did not register
 ir_cpp_incomplete_name(N) :- atom(N), ir_cpp_class_spelled(N), \+ catch(cpp_class_l(N, _), _, fail), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]) ).

@@ -214,10 +214,12 @@ ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), c
 ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), E = fn(_, _, _) -> catch(ir_type_text(E, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).
 ck_fn_fault_type(N, ptr(_, X), W) :- !, ck_fn_fault_type(N, X, W).
 ck_fn_fault_type(_, fn(R, _, _), W) :- ck_ret_array(R, W).
+ck_ret_array(R, fn_ret_fn(A)) :- compound(R), catch(ccl_resolve_type(R, fn(_, _, _)), _, fail), !, catch(ir_type_aka(R, A), _, fail), atom(A).   % a function that returns a function (1.6.196)
 ck_ret_array(R, fn_ret_array(A)) :- compound(R), catch(ccl_resolve_type(R, arr(_, _)), _, fail), catch(ir_type_text(R, A), _, fail), atom(A).
 ck_decl_fail(neg_array(N)) :- ck_fail(neg_array, N, N).
 ck_decl_fail(fn_array(N, A)) :- ck_fail(fn_array(A), N, N).
 ck_decl_fail(fn_ret_array(A)) :- ck_fail(fn_ret_array, A, A).
+ck_decl_fail(fn_ret_fn(A)) :- ck_fail(fn_ret_fn, A, A).
 ck_decl_fail(void_array(E)) :- ( catch(ir_type_aka(E, A), _, fail), atom(A) -> true ; A = void ), nb_setval('$ck_void_elem', A), ck_fail(void_array, void, void).
 ck_decl_fail(unsized_local(N)) :- ck_fail(unsized_local, N, N).
 ck_decl_fail(vla_file(K)) :- ck_fail(vla_file(K), K, K).
@@ -249,7 +251,7 @@ ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_libr
 ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( member(var(_, T, _), Vs), ck_void_arr(T, E) ; ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) ), !.
 ck_void_fault_item(typedef(Ln, Vs), Ln, E) :- member(var(_, T, _), Vs), ck_void_arr(T, E), !.
 ck_void_fault_item(declare(Ln, Ty), Ln, E) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E), !.
-ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
+ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; catch(ccl_resolve_type(E, arr(none, _)), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
 ck_void_arr(ptr(_, X), V) :- ck_void_arr(X, V).
 ck_neg_bound(arr(B, E)) :- !, ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; ck_neg_bound(E) ).   % the declarator's own types, no record's members
 ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
