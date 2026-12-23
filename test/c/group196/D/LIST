@@ -435,3 +435,8 @@ storage|r|storage10.cpp|
 storage|r|storage11.c|
 asmregs|w|asmregs1.c|
 asmregs|w|asmregs2.c|--target=aarch64-linux-gnu
+declnet|w|declnet1.c|
+declnet|w|declnet2.c|
+declnet|w|declnet3.c|
+declnet|w|declnet4.cpp|
+enumopaque|r|enumopaque1.c|

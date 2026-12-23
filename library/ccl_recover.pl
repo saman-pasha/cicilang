@@ -602,10 +602,12 @@ dr_en_const(N, L, F) :- dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['variable '
 dr_en_vla(F, N, L, L0) :- dr_en_toks(F, Ts), append(_, [tok(kw, goto, L), tok(id, N, _)|R], Ts), append(Bt, [tok(id, N, _), tok(p, ':', _)|_], R), !,
     append(Pre, [tok(id, _, L0), tok(p, '[', _), tok(id, B, _)|_], Bt), \+ catch(ccl_enum_value(B, _), _, fail), reverse(Pre, Rs), dr_en_declares(Rs), !.
 %% the tag that an incomplete type names, by its own name or its typedef's: `struct S', `T' (aka 'struct S''
-dr_en_tag(A, Key, Tag) :- member(Key, [struct, union, class]), atom_concat(Key, ' ', K1), sub_atom(A, B, _, _, K1), atom_length(K1, KL), B1 is B + KL, sub_atom(A, B1, _, 0, R), atom_codes(R, Cs), dr_en_ident(Cs, Is), Is \== [], !, atom_codes(Tag, Is).
+dr_en_tag(A, Key, Tag) :- member(Key, [struct, union, class, enum]), atom_concat(Key, ' ', K1), sub_atom(A, B, _, _, K1), atom_length(K1, KL), B1 is B + KL, sub_atom(A, B1, _, 0, R), atom_codes(R, Cs), dr_en_ident(Cs, Is), Is \== [], !, atom_codes(Tag, Is).
 dr_en_tag(A, class, A) :- ccl_lang(cpp), \+ sub_atom(A, _, _, _, ' ').
 dr_en_ident([C|Cs], [C|Is]) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ), !, dr_en_ident(Cs, Is).
 dr_en_ident(_, []).
+%% the line of a record's key whose braces hold the line L
+dr_en_inside(Ts, K, Tg, L, L1) :- append(_, [tok(kw, K, _), tok(id, Tg, L1), tok(p, '{', _)|R], Ts), L1 =< L, ccl_scan_group(R, 1, R1), ( R1 = [tok(_, _, L2)|_] -> L2 >= L ; true ), !.
 dr_en_first_tag(Ts, Key, Tag, L, L0) :- append(_, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), ( K == Key ; ccl_lang(cpp), memberchk(K, [struct, class, union]) ), integer(L0), ( L0 =< L -> true ; ! , fail ), !.
 %% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there
 dr_en_back(F, L, Rs) :- dr_en_toks(F, Ts), dr_en_upto(Ts, L, [], Rs).
@@ -642,6 +644,9 @@ dr_en_own_line(E, E).
 %% ... a file scope's name defined or declared before, in the file or in a header of the program's own (ccl_redefinitions/3)
 dr_en_prev(member, N, L, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
 dr_en_prev(library, N, _, F) :- !, dr_typo_place(header, F, N, 0, [], [], at(P, DL)), dr_note_line(P, DL, ['previous declaration is here']).   % ... in the library header that has it
+dr_en_prev(incomplete(K), Tg, L, F) :- !, dr_en_toks(F, Ts), atomic_list_concat([K, ' ', Tg], Tx),
+    ( dr_en_inside(Ts, K, Tg, L, L1) -> dr_note_line(F, L1, ['definition of ''', Tx, ''' is not complete until the closing ''}''']) ; dr_en_first_tag(Ts, K, Tg, L, L0), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']) ).   % (1.6.196)
+dr_en_prev(enumerator, N, L, F) :- dr_en_toks(F, Ts), findall(x, member(tok(id, N, L), Ts), [_, _|_]), !, dr_note_line(F, L, ['previous definition is here']).   % ... on one line (1.6.196)
 dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), nb_setval('$dr_en_bad', [b(N, L, F)|Bs]), nb_setval('$dr_en_skip', Bs), dr_en_back(F, L, Rs0),
     ( dr_en_file(Rs0, none, own, N, L, _, R1) -> Rs = R1 ; Rs = Rs0 ),   % ... before the refused declaration itself, where the line names it
     (   K == use, dr_en_file(Rs, none, tag, N, L0, _, _) -> P = F, W = 'previous use is here'
