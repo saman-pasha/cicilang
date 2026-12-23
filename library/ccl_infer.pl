@@ -720,25 +720,31 @@ ccl_members_of_(T, Ms) :- ccl_resolve_type(T, base(_, [class(_, _, _, Ms0)])), !
 %% member by member and element by element: `.f = v' and `[k] = v' move the cursor, a later designation of the
 %% same slot replaces it, `.a.b = v' and `[1].x = v' gather under their slot as a sub-list (itself normalized where
 %% it is emitted), a member of an anonymous struct or union goes through the member that holds it, a hole is
-%% `init([])', the type's zero; a union keeps the one member given last. A list with no designator is as written.
+%% `init([])', the type's zero; a union keeps the one member given last. A list with no designator is as written. A SLOT PAST EVERY
+%% ONE BEFORE IT IS A NEW ONE, and the list is written out from the slots sorted by their places (1.6.196): each item searched the
+%% slots of all before it, so a table of 600 `[i] = v' took three and a half times the steps of one of 300
 ccl_init_norm(_, Items, Out) :- \+ ( member(item(Ds, _), Items), Ds \== [] ), !, Out = Items.
-ccl_init_norm(T, Items, Out) :- ccl_resolve_type(T, T1), ccl_init_place(Items, T1, 0, [], Slots),
+ccl_init_norm(T, Items, Out) :- ccl_resolve_type(T, T1), ccl_init_place(Items, T1, 0, -1, [], Slots),
     (   T1 = base(_, [union(_, Ms)]) -> ( last(Items, _), Slots = [_|_] -> ccl_init_last(Slots, I-V), ccl_nth0_member(Ms, I, N), Out = [item([field(N)], V)] ; Out = [] )
-    ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), ccl_init_fill(0, Max, Slots, Out) ).
+    ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), keysort(Slots, Sorted), ccl_init_fill(0, Max, Sorted, Out) ).
 ccl_init_last(Slots, S) :- last(Slots, S).
 ccl_nth0_member(Ms, I, N) :- I1 is I + 1, ccl_nth(I1, Ms, member(_, N, _)).
 ccl_init_fill(I, Max, _, []) :- I > Max, !.
-ccl_init_fill(I, Max, Slots, [item([], V)|Out]) :- ( memberchk(I-V0, Slots) -> V = V0 ; V = init([]) ), I1 is I + 1, ccl_init_fill(I1, Max, Slots, Out).
-ccl_init_place([], _, _, S, S).
-ccl_init_place([item(Ds0, V)|Is], T, Cur, S0, S) :-
+ccl_init_fill(I, Max, Slots, [item([], V)|Out]) :- ccl_init_take(Slots, I, V, Slots1), I1 is I + 1, ccl_init_fill(I1, Max, Slots1, Out).
+%% the value of the place I and the slots after it: of two slots of one place the later one, which stands first, is its value
+ccl_init_take([], _, init([]), []).
+ccl_init_take([J-V0|Ss], I, V, Ss1) :- ( J < I -> ccl_init_take(Ss, I, V, Ss1) ; J =:= I -> V = V0, Ss1 = Ss ; V = init([]), Ss1 = [J-V0|Ss] ).
+%% the slots, the newest first, with the greatest place so far
+ccl_init_place([], _, _, _, S, S).
+ccl_init_place([item(Ds0, V)|Is], T, Cur, Mx, S0, S) :-
     ccl_init_route(T, Ds0, Ds),
     (   Ds = [] -> I = Cur, Rest = []
     ;   Ds = [at(K)|Rest] -> ccl_const_eval(K, I)
     ;   Ds = [field(F)|Rest] -> ccl_members_of(T, Ms), ccl_member_pos(Ms, F, 0, I) ),
-    (   Rest == [] -> ccl_init_set(S0, I, V, S1)
-    ;   ( select(I-init(L), S0, S2) -> append(L, [item(Rest, V)], L1) ; S2 = S0, L1 = [item(Rest, V)] ), S1 = [I-init(L1)|S2] ),
-    Cur1 is I + 1, ccl_init_place(Is, T, Cur1, S1, S).
-ccl_init_set(S0, I, V, [I-V|S1]) :- ( select(I-_, S0, S1) -> true ; S1 = S0 ).
+    (   Rest == [] -> ccl_init_set(S0, I, Mx, V, S1)
+    ;   ( I =< Mx, select(I-init(L), S0, S2) -> append(L, [item(Rest, V)], L1) ; S2 = S0, L1 = [item(Rest, V)] ), S1 = [I-init(L1)|S2] ),
+    Cur1 is I + 1, Mx1 is max(I, Mx), ccl_init_place(Is, T, Cur1, Mx1, S1, S).
+ccl_init_set(S0, I, Mx, V, [I-V|S1]) :- ( I =< Mx, select(I-_, S0, S1) -> true ; S1 = S0 ).
 ccl_member_pos([member(_, N, _)|_], N, I, I) :- !.
 ccl_member_pos([_|Ms], N, I0, I) :- I1 is I0 + 1, ccl_member_pos(Ms, N, I1, I).
 %% `.u' of a member of an anonymous struct or union is `.$anonK.u'
