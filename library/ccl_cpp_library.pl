@@ -249,7 +249,7 @@ cpp_int_spelling_(['__int128', signed], ['__int128']).   % `signed __int128' is 
 cpp_int_spelling_(['__int128', unsigned], [unsigned, '__int128']).
 cpp_free_call(F, Ps, D, As, E) :- cpp_deleted_call(F, Ps, As), cpp_free_call_(F, Ps, D, As, E0),   % a deleted function chosen is refused (0.257): every road of a free call comes here
     (   E0 = call(id(Name), _), '$cpp_consteval'(Name)                                             % a consteval function is EVALUATED AT COMPILE TIME ([dcl.constexpr]/13; 0.99: it ran at run time like constexpr since 0.42)
-    ->  ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_refuse(0, consteval_call_not_constant(F)) )
+    ->  ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_consteval_refuse(0, Name, F, E0) )
     ;   E = E0 ).
 %% more arguments than named parameters name the overload with the ellipsis (1.6.38, cpp_fn_name_va/5); as many or fewer
 %% fit both alike, and the call is ambiguous, as clang++ says ([over.ics.rank]: no conversion of an argument tells them apart)

@@ -13,7 +13,7 @@ cpp_stmt(Ctx, S, Out) :-
     ( compound(S), arg(1, S, SL), integer(SL), SL > 0 -> nb_setval('$cpp_line', SL) ; true ),   % the line a refusal made inside the statement's expressions is reported at (0.117; the access control)
     ccl_global('$cpp_temps', Outer, none), nb_setval('$cpp_temps', []),
     (   catch(cpp_stmt_(Ctx, S, S1), E, (nb_setval('$cpp_temps', Outer), throw(E)))
-    ->  nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', Outer)
+    ->  nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', Outer), cpp_consteval_values(S, S1)
     ;   nb_setval('$cpp_temps', Outer), fail ),
     ( Ts == [] -> Out = S1 ; cpp_cond_flags(Ts, S1, S2, Ts1), cpp_temps_built_order(Ts1, S2, Ts2), cpp_temp_scope(S, Ts2, S2, Out) ),   % EVERY TEMPORARY FLAGGED WHERE IT IS BUILT (0.207), as a conditional operand's (cpp_cond_branch/4): its destruction asks the flag, on unwinding too, and comes in the reverse of the order they were built
     ( ccl_global('$cpp_in_lib', no, no) -> cpp_trace(stmt_out(Out)) ; true ).   % under the trace, the program's own statements as they come out
@@ -1479,7 +1479,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ->  cpp_temp_elide(E0, E1), Pieces = [declaration(L, Sto, B, [var(N, T, E1)])|P1]
         ;   cpp_init_ctor(I, C, Args, CName), '$cpp_consteval'(CName)   % A CONSTEVAL CONSTRUCTOR runs at compile time (0.112): the object's value is the local's initializer
         ->  cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1),
-            ( catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), cpp_eval_init_term(AV, IV) -> Pieces = [declaration(L, Sto, B, [var(N, T, IV)])|P1] ; cpp_refuse(L, consteval_call_not_constant(CName)) )
+            ( catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), cpp_eval_init_term(AV, IV) -> ( B = base(QC, _), memberchk(constexpr, QC) -> cpp_note_constexpr_object(N, T, CName, Args1) ; true ), Pieces = [declaration(L, Sto, B, [var(N, T, IV)])|P1] ; cpp_consteval_refuse(L, CName, CName, '$construct'(T, Args1)) )
         ;   cpp_ambig_to(T, cpp_init_ctor(I, C, Args, CName))
         ->  cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1),
             ( B = base(QB, _), memberchk(constexpr, QB) -> cpp_note_constexpr_object(N, T, CName, Args1) ; true ),   % a constexpr object's value for the evaluator (0.257)
@@ -2354,9 +2354,11 @@ cpp_written_copy_ctor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_,
 %% is declared and the rvalue takes the copy -- it was the move whatever the class declared
 cpp_implicit_rvalue_kind(C, K) :- ( catch(cpp_move_kind(C, none), _, fail) -> K = copy ; K = move ).
 %% a by-value parameter of a class with a destructor takes a copy: the copy constructor's, in a temporary the callee owns
-cpp_copies(call(id(Name), Args), call(id(Name), Args1)) :- ccl_declared(Name, fn(_, Ps, _)), !, ( Args == [] -> Args1 = [] ; cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1)) ).
-cpp_copies(call(F, Args), call(F, Args1)) :- Args \== [], cpp_callee_params(F, Ps), !, cpp_copies_(Ps, Args, Args1).   % a call through a pointer or a reference to function takes the copy pass by the FUNCTION TYPE (cpp_callee_params)
-cpp_copies(E, E).
+cpp_copies(call(id(Name), [This|Args]), E) :- atom(Name), '$cpp_consteval'(Name), catch('$cpp_ncew'(Name, constructor, _), _, fail), !, cpp_copies_call(call(id(Name), [This|Args]), C), ( cpp_consteval_ctor(C, E0) -> E = E0 ; E = C ).   % a consteval constructor's (1.6.196)
+cpp_copies(E0, E) :- cpp_copies_call(E0, E).
+cpp_copies_call(call(id(Name), Args), call(id(Name), Args1)) :- ccl_declared(Name, fn(_, Ps, _)), !, ( Args == [] -> Args1 = [] ; cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1)) ).
+cpp_copies_call(call(F, Args), call(F, Args1)) :- Args \== [], cpp_callee_params(F, Ps), !, cpp_copies_(Ps, Args, Args1).   % a call through a pointer or a reference to function takes the copy pass by the FUNCTION TYPE (cpp_callee_params)
+cpp_copies_call(E, E).
 cpp_copies_([], As, As).
 cpp_copies_(_, [], []).
 %% A BRACED ARGUMENT TO A SCALAR PARAMETER is its one item, or the type's zero when empty ([dcl.init.list]/3; 0.93):

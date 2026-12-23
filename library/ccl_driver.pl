@@ -2446,7 +2446,7 @@ dr_diag(F, pp_error(M), here(_, L)) :- !, dr_error(F, L, [M]).                  
 dr_diag(F, static_assert_failed(T), here(_, L)) :- nb_current('$dr_assert_notes', As), member(a(L, T, Rq, Nt), As), !, ( T == '' -> Tx = '' ; atom_concat(': ', T, Tx) ), dr_error(F, L, ['static assertion failed due to requirement ''', Rq, '''', Tx]), ( Nt == none -> true ; dr_note_line(F, L, ['expression evaluates to ''', Nt, '''']) ).   % (1.6.196, dr_assert_note/3)
 dr_diag(F, static_assert_failed(T), here(_, L)) :- !, ( T == '' -> dr_error(F, L, ['static assertion failed']) ; dr_error(F, L, ['static assertion failed: ', T]) ).
 dr_diag(F, list_literal(M), here(_, L)) :- !, dr_error(F, L, [M]).   % a list or map literal refused at its read (0.263)
-dr_diag(F, static_assert_unfolded(Ns), here(X, L)) :- !, dr_diag(F, static_assert_unfolded, here(X, L)), dr_eval_notes(Ns, F).   % ... with clang++'s notes of the evaluation (1.6.196)
+dr_diag(F, static_assert_unfolded(Ns), here(X, L)) :- !, dr_diag(F, static_assert_unfolded, here(X, L)), ( dr_ref_noted('static assertion expression is not an integral constant expression', L) -> true ; dr_eval_notes(Ns, F) ).   % ... with clang++'s notes of the evaluation (1.6.196)
 dr_diag(F, static_assert_unfolded, here(_, L)) :- !, dr_error(F, L, ['static assertion expression is not an integral constant expression']), dr_refusal_notes('static assertion expression is not an integral constant expression', F, L).   % a condition that does not fold, in clang's words (0.257)
 dr_diag(F, no_member(What, T), here(_, L)) :- !, dr_error(F, L, ['no member ', What, ' in ', T]).
 dr_diag(F, macro_error(M, here(_, L)), _) :- !, dr_error(F, L, ['macro: ', M]).
@@ -2515,7 +2515,7 @@ dr_diag(F, not_lowered(const_data_member(N, M)), where(_, line(L))) :- !, dr_err
 dr_diag(F, not_lowered(read_only), where(_, line(L))) :- !, dr_error(F, L, ['read-only variable is not assignable']).
 dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % C++: a member's initializer that no constructor takes, in clang++'s words (1.6.22); an instance's or a keyed class's name keeps the term
 dr_diag(F, not_lowered(lvalue_cast), where(_, line(L))) :- !, dr_error(F, L, ['assignment to cast is illegal, lvalue casts are not supported']).   % C: a cast as the left operand (1.6.22), clang's own words for it
-dr_diag(F, not_lowered(with_notes(W, Ns)), Where) :- !, dr_diag(F, not_lowered(W), Where), dr_eval_notes(Ns, F).   % an error's own notes, n(Line, Words) each (1.6.196)
+dr_diag(F, not_lowered(with_notes(W, Ns)), Where) :- !, dr_diag(F, not_lowered(W), Where), ( dr_ref_text(W, M), Where = where(_, line(L)), dr_ref_noted(M, L) -> true ; dr_eval_notes(Ns, F) ).   % an error's own notes, n(Line, Words) each (1.6.196)
 dr_diag(F, not_lowered(nonliteral_type(A)), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable cannot have non-literal type ''', A, '''']).   % 1.6.196, cpp_literal_fault/3
 dr_diag(F, not_lowered(constexpr_ub(N, U, [at(SL)|Fs])), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']), dr_eval_notes(U, [at(SL)|Fs], F, L, Ns), forall(member(n(_, NL, Nt), Ns), dr_note_line(F, NL, Nt)).   % (1.6.196, cpp_ub_watched/4)
 dr_diag(F, not_lowered(constexpr_not_constant(N)), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % C++: a constexpr variable whose fold met a call of a function that is not constexpr (1.6.22, cpp_constexpr_folds/4)
@@ -2726,6 +2726,8 @@ dr_value_text(case_float(A), ['integer constant expression must have integer typ
 dr_value_text(case_float_cpp(A, P), ['conversion from ''', A, ''' to ''', P, ''' is not allowed in a converted constant expression']).
 dr_value_text(case_nonconst, ['expression is not an integer constant expression']).
 dr_value_text(targ_not_constant, ['non-type template argument is not a constant expression']).   % 1.6.196, cpp_targ_value/2
+dr_value_text(consteval_not_constant(T), ['call to consteval function ''', T, ''' is not a constant expression']).   % 1.6.196, cpp_consteval_refuse/4
+dr_value_text(consteval_address(T), ['cannot take address of consteval function ''', T, ''' outside of an immediate invocation']).   % 1.6.196, cpp_consteval_values/2
 dr_value_text(case_nonconst_cpp, ['case value is not a constant expression']).
 dr_value_text(dup_case(V), ['duplicate case value ''', V, '''']).   % a case value twice in a switch (1.6.76)
 dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C, ''' both equal ''', V, '''']).
@@ -2868,7 +2870,6 @@ dr_value_text(ambiguous_cast(K, A, C), ['ambiguous conversion for ', W, ' from '
 dr_value_text(ref_paren_list(T), ['cannot initialize reference type ''', T, ''' with a parenthesized initializer list']).   % (1.6.92)
 dr_value_text(scalar_paren_list(T), ['cannot initialize non-class type ''', T, ''' with a parenthesized initializer list']).   % (1.6.196)
 dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
-dr_value_text(targ_not_constant, ['non-type template argument is not a constant expression']).   % (1.6.196, cpp_targ_faulty/2)
 dr_value_text(targ_conversion(T, K, _, _), ['conversion from ''', T, ''' to ''', K, ''' is not allowed in a converted constant expression']).
 dr_value_text(targ_narrowed(V, A), ['non-type template argument evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).
 dr_value_text(enumerator_not_constant(_), ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant (1.6.94)
@@ -4123,6 +4124,10 @@ dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(_, _, _).
+%% ... said by the read's notes already (1.6.196): an evaluation's own are the same
+dr_ref_noted(M, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, _), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !.
+dr_ref_text(case_nonconst_cpp, 'case value is not a constant expression').
+dr_ref_text(targ_not_constant, 'non-type template argument is not a constant expression').
 %% ... the notes of an undefined step in an evaluation: its own, then each call around it whose arguments the notes can write
 dr_eval_notes(U, [at(SL0)|Fs], F, L, [n(F, SL, Nt)|Ns]) :- ( SL0 == 0 -> SL = L ; SL = SL0 ), dr_ub_words(U, Nt),
     findall(n(F, CL, ['in call to ''', Fn, '(', T, ')''']), ( member(fr(CL0, Fn, Ps, As), Fs), ( CL0 == 0 -> CL = L ; CL = CL0 ), catch(dr_eval_args(Ps, As, Ts), _, fail), atomic_list_concat(Ts, ', ', T) ), Ns).

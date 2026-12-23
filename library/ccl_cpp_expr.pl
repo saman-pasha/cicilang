@@ -75,6 +75,7 @@ cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
 cpp_expr(_, this, id(this)) :- !.
 cpp_expr(_, E, E) :- \+ compound(E), !.
+cpp_expr(Ctx, call(addr(id(N)), As), E) :- atom(N), nb_current('$cpp_in_lib', no), '$cpp_consteval'(N), \+ cpp_local(N), !, cpp_expr(Ctx, call(id(N), As), E).   % `(&sq)(4)', an immediate invocation (1.6.196)
 cpp_expr(Ctx, id(N), E) :- !,
     (   cpp_local(N) -> E = id(N)
     ;   ccl_func_name(N) -> cpp_fsig_literal(N, E)                                             % `__func__', `__FUNCTION__', `__PRETTY_FUNCTION__': the function's own name, as clang spells it (0.166, below)
@@ -1002,7 +1003,7 @@ cpp_static_thunk(C, M, Name, Thunk) :-
     atom_concat(Name, '.fn', Thunk),
     (   cpp_instance_done(Thunk) -> true
     ;   cpp_making(Thunk) -> true
-    ;   cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, R0, M, Ps0, V0, _), Ms), memberchk(static, Qs), cpp_mangle_q(C, M, Qs, Ps0, Name), V0 == true, cpp_static_va_own(C) -> !,   % WITH AN ELLIPSIS (1.6.57): no thunk passes the arguments past the named ones, so its value is the method's body itself with no `this', which the class's emission makes beside it (cpp_static_va_clone/5); declared here
+    ;   cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, R0, M, Ps0, V0, Bd), Ms), memberchk(static, Qs), cpp_mangle_q(C, M, Qs, Ps0, Name), V0 == true, ( cpp_static_va_own(C) -> true ; nonvar(Bd), Bd = block(_) ) -> !,   % WITH AN ELLIPSIS (1.6.57): no thunk passes the arguments past the named ones, so its value is the method's body itself with no `this', which the class's emission makes beside it (cpp_static_va_clone/5); declared here
         cpp_in_class(C, ( cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps1) )), cpp_thunk_params(Ps1, 1, Ps, _), ccl_declare(Thunk, fn(R, Ps, true)), cpp_instance_note(Thunk, thunk), cpp_use_member(C, Name)   % a lazy class's method made now, its value beside it
     ;   cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, R0, M, Ps0, V0, _), Ms), memberchk(static, Qs), cpp_mangle_q(C, M, Qs, Ps0, Name), !,
         ( V0 == true, nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(static_member_ellipsis_value(M)) ; true ),   % a LIBRARY class's, whose body is not the program's: its thunk passes no argument past the named ones (1.6.38; 1.6.57's Not done)
@@ -1019,17 +1020,32 @@ cpp_static_thunk(C, M, Name, Thunk) :-
 %% [conv.func]): a thunk over the named parameters passes nothing past them, so `int (*p)(int, ...) = &S::sum;' was `not
 %% lowered yet: static_member_ellipsis_value(sum)', where clang++ takes it. The class's emission of the program's such method
 %% makes `<Name>.fn' beside it, the method's desugared body over its named parameters and its ellipsis, a local `this' null
-%% before it, as the thunk's call passes one; in its class and out of it. A library's class keeps the thunk over the named
-%% parameters alone
+%% before it, as the thunk's call passes one; in its class and out of it, and a library class's whose body its header has (1.6.196)
 cpp_static_va_own(C) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C).
 cpp_static_va_clone(C, M, Qs, F, [function(L, Sto, Ret, Thunk, Ps1, V, block([declaration(L, none, ThisT, [var(this, ThisT, nullptr)])|Ss]))]) :-
     F = function(L, Sto, Ret, Name, [param(ThisT, this)|Ps1], V, block(Ss)), V == true, atom(Name),
-    ( memberchk(static, Qs) -> true ; catch('$cpp_sfn'(C, M), _, fail) ), cpp_static_va_own(C), !,
+    ( memberchk(static, Qs) -> true ; catch('$cpp_sfn'(C, M), _, fail) ), !,
     atom_concat(Name, '.fn', Thunk), ( catch(ccl_declared(Thunk, _), _, fail) -> true ; ccl_declare(Thunk, fn(Ret, Ps1, V)) ), ( cpp_instance_done(Thunk) -> true ; cpp_instance_note(Thunk, thunk) ).
 cpp_static_va_clone(_, _, _, _, []).
+%% ... A CONSTEVAL CONSTRUCTOR'S CALL TOO, where a member's initializer, a temporary, an argument's conversion or a new-expression makes the object (1.6.196):
+%% its value stored in the object, or the refusal; the constructor is not emitted, and `H() : c(4)' was refused, `CE(a)' built with no word
+cpp_consteval_fold(E0, E) :- cpp_consteval_ctor(E0, E1), !, E = E1.
 cpp_consteval_fold(E0, E) :- E0 = call(id(Name), _), atom(Name), '$cpp_consteval'(Name), !,   % a consteval METHOD (the free road folds its own, cpp_free_call)
-    ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_refuse(0, consteval_call_not_constant(Name)) ).
+    ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_consteval_refuse(0, Name, Name, E0) ).
 cpp_consteval_fold(E, E).
+cpp_consteval_ctor(call(id(Name), [This|As]), E) :- atom(Name), nb_current('$cpp_in_lib', no), '$cpp_consteval'(Name), catch('$cpp_ncew'(Name, constructor, _), _, fail), '$cpp_consteval_of'(Name, C), T = base([], [typedef(C)]),
+    (   catch(cpp_eval_construct(T, Name, As, AV), _, fail), cpp_eval_init_term(AV, IV) -> ( This = addr(P) -> true ; P = deref(This) ), E = assign('=', P, compound_lit(T, IV))
+    ;   cpp_immediate_context -> E = call(id(Name), [This|As]) ; cpp_consteval_refuse(0, Name, Name, '$construct'(T, As)) ).
+%% A CONSTEVAL FUNCTION NAMED AS A VALUE OUTSIDE AN IMMEDIATE FUNCTION (1.6.196; [expr.const]/11): each call is folded where it stands, so what is left of
+%% one in a desugared statement is its address, `int (*p)(int) = sq;', which is clang++'s error, the function's line its note; it built, and nothing emits it
+cpp_consteval_values(S, S1) :- ( nb_current('$cpp_in_lib', no), S =.. [K, L|_], memberchk(K, [expr, declaration, return]), catch('$cpp_consteval'(_), _, fail), cpp_consteval_value(S1, N), \+ cpp_immediate_context
+    ->  ( catch('$cpp_ncew'(N, _, W), _, fail) -> true ; W = N ), ( cpp_eval_fn_line(N, FL) -> Ns = [n(FL, ['declared here'])] ; Ns = [] ), cpp_refuse(L, with_notes(consteval_address(W), Ns)) ; true ).
+cpp_consteval_value(T, _) :- \+ compound(T), !, fail.
+cpp_consteval_value(id(X), N) :- !, atom(X), ( '$cpp_consteval'(X) -> N = X ; atom_concat(N, '.fn', X), '$cpp_consteval'(N) ), !.
+cpp_consteval_value(call(id(_), As), N) :- !, cpp_consteval_value(As, N).
+cpp_consteval_value(T, N) :- T =.. [_|As], member(A, As), cpp_consteval_value(A, N), !.
+cpp_unconsteval(base(Q0, S), base(Q, S)) :- is_list(Q0), memberchk(consteval, Q0), !, findall(X, ( member(X, Q0), X \== consteval ), Q).   % the word is the function's, no part of its result's type
+cpp_unconsteval(T, T).
 %% AN IMMEDIATE FUNCTION CONTEXT (C++20 [expr.const]/16, C++23's P2564; 0.198): a call of a consteval function that does not fold is no
 %% immediate invocation in a consteval function's own body, and in an IMMEDIATE-ESCALATING function -- here an instance of a function
 %% template that is being made -- it makes that function an immediate one, whose own calls are then folded where they stand (the

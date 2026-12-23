@@ -300,6 +300,16 @@ cpp_eval_watch :- nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted
 %% ... the whole expression by the evaluator, whose operations note what stops them where the fold of its parts said nothing
 cpp_eval_asked(E) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], _)), _, fail).
 cpp_eval_truth(E, B) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], V)), _, fail), ( cpp_eval_false(V) -> B = false ; B = true ).
+%% A CALL OF A CONSTEVAL FUNCTION THAT IS NO CONSTANT EXPRESSION, IN CLANG++'S WORDS (1.6.196; [expr.const]/13): `call to consteval function 'CE::twice'
+%% is not a constant expression' with the evaluation's notes, for a free function, a member, a constructor and a template's instance of the program's or
+%% of a header of its own library; it was `not lowered yet: consteval_call_not_constant(...)'
+cpp_consteval_refuse(L, Name, Shown, E) :- nb_current('$cpp_in_lib', no), cpp_consteval_text(Name, Shown, T), !, cpp_eval_watch,
+    ( E = '$construct'(CT, Args) -> ( catch(cpp_eval_construct(CT, Name, Args, _), _, fail) -> true ; true ) ; catch(cpp_with_ce(cpp_eval_expr(E, [], _)), _, fail) -> true ; true ),
+    ( L == 0, nb_current('$cpp_line', L1), integer(L1) -> true ; L1 = L ), ( cpp_eval_said(L1, Ns) -> true ; Ns = [] ), cpp_refuse(L1, with_notes(consteval_not_constant(T), Ns)).
+cpp_consteval_refuse(L, _, Shown, _) :- cpp_refuse(L, consteval_call_not_constant(Shown)).
+cpp_consteval_text(Name, _, T) :- catch('$cpp_consteval_of'(Name, C), _, fail), catch('$cpp_ncew'(Name, _, S), _, fail), !, ir_type_aka(base([], [typedef(C)]), A), atomic_list_concat([A, '::', S], T).
+cpp_consteval_text(Name, _, T) :- cpp_eval_inst_text(Name, T0), !, ( catch('$cpp_fninst'(Name, F0, _, _, _, _, _), _, fail), catch(cpp_pf_free_name(F0, Q), _, fail), atomic_list_concat(Ps, '::', Q), last(Ps, S), atom_concat(P, S, Q), P \== '' -> atom_concat(P, T0, T) ; T = T0 ).
+cpp_consteval_text(_, F, T) :- atom(F), catch(cpp_pf_free_name(F, T), _, fail), !.
 %% ... a fold of the program's that is watched, and its refusal where it stopped at a fault (1.6.196): a template's argument, a case's label, an enumerator
 cpp_watched_value(E, V) :- ( nb_current('$cpp_in_lib', no) -> cpp_eval_watch ; true ), cpp_const_value(E, V).
 cpp_unfolded_said(E, L, W) :- nb_current('$cpp_in_lib', no), compound(E), ( cpp_eval_asked(E) -> true ; true ), cpp_eval_said(L, Ns), ( L == 0 -> cpp_refuse_stmt(with_notes(W, Ns)) ; cpp_refuse(L, with_notes(W, Ns)) ).
@@ -327,6 +337,7 @@ cpp_eval_said_word(throw, _, ['subexpression not valid in a constant expression'
 cpp_eval_said_word(trap(_), _, ['subexpression not valid in a constant expression'], []).
 cpp_eval_said_word(leak, _, ['allocation performed here was not deallocated'], []).
 
+cpp_eval_said_word(nonconst(N), L, W, Ns) :- nb_current('$ccl_src_file', F), integer(L), catch(ccl_nc(id(N), F, L, [n(_, _, W)|Ns0]), _, fail), !, findall(n(DL, Ws), member(n(_, DL, Ws), Ns0), Ns).   % by its declaration: `function parameter 'a' with unknown value ...' (1.6.196)
 cpp_eval_said_word(nonconst(N), L, ['read of non-const variable ''', N, ''' is not allowed in a constant expression'], [n(decl(N, L), ['declared here'])]).
 cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( catch('$cpp_ncl'(F), _, fail) -> catch('$cpp_nclw'(F, K, S, At), _, fail) ; cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; cpp_ita_declared(F, F0, _) -> K = function, atomic_list_concat(FPs, '.', F0), last(FPs, S) ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
     ( nonvar(At) -> ( At = at(HF, _), HF \== none -> Tail = [n(At, ['declared here'])] ; Tail = [] ) ; cpp_eval_fn_line(F, DL) -> Tail = [n(DL, ['declared here'])] ; Tail = [] ).   % a header's function in its header
@@ -811,7 +822,7 @@ cpp_nv_decl(_, _, []).
 %% been since 0.99: a call of one folds (cpp_consteval_fold, cpp_decl_pieces' consteval constructor) or refuses
 %% `consteval_call_not_constant'. A library class's constructor is checked through its twin since 0.164 (below,
 %% cpp_ce_twin/7 and cpp_ce_check/3: basic_format_string's format parse); its other consteval members run at run time.
-cpp_note_consteval(C, Qs, Name) :- ( memberchk(consteval, Qs), \+ cpp_lib_class(C), \+ '$cpp_consteval'(Name) -> assertz('$cpp_consteval'(Name)) ; true ).
+cpp_note_consteval(C, Qs, Name) :- ( memberchk(consteval, Qs), atom(Name), \+ '$cpp_consteval_of'(Name, _) -> assertz('$cpp_consteval_of'(Name, C)) ; true ), ( memberchk(consteval, Qs), \+ cpp_lib_class(C), \+ '$cpp_consteval'(Name) -> assertz('$cpp_consteval'(Name)) ; true ).
 %% A FUNCTION OF THE PROGRAM'S THAT IS NOT CONSTEXPR (0.258; [expr.const]/5.2: an invocation of a function that is not constexpr is
 %% no core constant expression) is noted by its C name, '$cpp_nce'(Name), and a constant evaluation does not call it
 %% (cpp_eval_call/5, 0.72's road in cpp_const_fold/2): `int g() { return 3; } static_assert(g() == 3);' built where clang++ refuses

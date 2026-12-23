@@ -10433,6 +10433,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   constructor or their defaults, where they were zero bytes; an array new makes the elements of a class with a default
   member initializer; and `U{{{5}}}` over a member with one is built member by member. Fixtures `dmiagg1.cpp` to
   `dmiagg5.cpp`. (1.6.196)
+- A LIBRARY CLASS'S STATIC MEMBER FUNCTION WITH AN ELLIPSIS IS A VALUE TOO (1.6.196; `cpp_static_va_clone/5`): where
+  its header has its body, the class's emission makes `<Name>.fn` beside it, as 1.6.57 does for the program's; it was
+  `not lowered yet: static_member_ellipsis_value(sum)`. Fixture `libva1.cpp`. (1.6.196)
 
 ## Templates
 
@@ -14255,6 +14258,23 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `cxvalue*.cpp`; `cxvalue6.cpp` holds what its probes found beside: a union with a designated item at file scope in
   C++, `U u{.f = 2.5f};`, was the first member's 2 with no word (`ir_gconst_agg/5`), and `cxvalue5.c` C's `&"abc"[1]`
   at file scope.
+- A CALL OF A CONSTEVAL FUNCTION THAT IS NO CONSTANT EXPRESSION IS SAID IN CLANG++'S WORDS (1.6.196; [expr.const]/13;
+  `cpp_consteval_refuse/4`, `cpp_consteval_text/3`): `call to consteval function 'CE::twice' is not a constant
+  expression` with the evaluation's notes, `function parameter 'a' with unknown value cannot be used in a constant
+  expression` among them (`cpp_eval_said_word/4` over the read's `ccl_nc/4`), for a free function, a member, a
+  constructor and a template's instance; it was `not lowered yet: consteval_call_not_constant(...)`. A const parameter
+  is read by no evaluation: `constexpr int x = a + 1;` over `const int a` built. Where the read has said an error's
+  notes, an evaluation's own are not said again (`dr_ref_noted/2`). Fixtures `constev1.cpp`, `constev4.cpp`,
+  `constev5.cpp`. (1.6.196)
+- A CONSTEVAL CONSTRUCTOR'S CALL IS FOLDED WHEREVER THE OBJECT IS MADE (1.6.196; `cpp_consteval_ctor/2`): a member's
+  initializer, a temporary, an argument's or a return's conversion and a new-expression, its value stored in the
+  object, or the refusal; the constructor is emitted nowhere. `H() : c(4)` was refused, and `return CE(a);` over a
+  run-time `a` built with no word. A `constexpr CE k(3);` in a block has its value for the evaluator, so `k.get()`
+  folds. A consteval function named as a value outside an immediate function is `cannot take address of consteval
+  function 'sq' outside of an immediate invocation` with its line (`cpp_consteval_values/2`: each call of one is
+  folded, so what is left of it in a desugared statement is its address), and `consteval` is no part of its result's
+  type (`cpp_unconsteval/2`): `int (*p)(int) = sq;` in a consteval function was refused `different return type ('int'
+  vs 'int')`. Fixtures `constev2.cpp`, `constev3.cpp`, `constev6.cpp`, `constev7.cpp`. (1.6.196)
 
 ## Object layout and the ABI
 
@@ -26762,10 +26782,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   call: every call of those helpers in libc++ 18, 21 and 22 is qualified, the unqualified uses being their definitions,
   the format buffer's own members of the names and a parameter named `__transform` (0.233). (0.218, 0.219, 0.221, 0.227,
   0.229, 0.233)
-- C++: A LIBRARY CLASS'S STATIC MEMBER FUNCTION WITH AN ELLIPSIS TAKEN AS A VALUE IS REFUSED BY NAME (found at 1.6.38,
-  narrowed at 1.6.57, which takes the program's, Static members): `not lowered yet: static_member_ellipsis_value(s)`.
-  Its body is the library's and is not emitted beside it, so its value would be the thunk over its named parameters,
-  which passes no argument past them. In a library's body the thunk is made as before, over the named parameters alone.
+- C++: A LIBRARY CLASS'S STATIC MEMBER FUNCTION WITH AN ELLIPSIS THAT ITS HEADER ONLY DECLARES, TAKEN AS A VALUE, IS
+  REFUSED BY NAME (found at 1.6.38, narrowed at 1.6.57, which takes the program's, and at 1.6.196, which takes one
+  with its body): `not lowered yet: static_member_ellipsis_value(s)`; its value would be the thunk over its named
+  parameters, which passes no argument past them. A member template's thunk is over its named parameters too.
 - A library class's consteval constructor's check runs at compile time since 0.164 where the evaluator takes it (the
   Constant evaluation topic: `basic_format_string`'s format parse); a check it cannot take leaves the format string to
   the library's run-time parser, which no check of the format fixtures does since 0.168 (over libc++ 18 and 21). A

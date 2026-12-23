@@ -257,3 +257,11 @@ layempty|r|layempty2.cpp|
 layempty|r|layempty3.cpp|
 layempty|r|layempty4.cpp|
 onebit|l|onebit1.c|
+libva|r|libva1.cpp|-isystem libva
+constev|l|constev1.cpp|-std=c++20
+constev|l|constev2.cpp|-std=c++20
+constev|l|constev4.cpp|-std=c++20
+constev|r|constev3.cpp|-std=c++20
+constev|l|constev5.cpp|-std=c++20 -isystem libva
+constev|r|constev6.cpp|-std=c++20
+constev|l|constev7.cpp|-std=c++20
