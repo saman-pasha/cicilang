@@ -1128,6 +1128,7 @@ ccl_marked(Tag, T) :- nb_current('$ccl_marks', M), is_list(M), member(Tag0-T0, M
 ccl_first_n(N, L, F) :- length(L, Len), ( Len =< N -> F = L ; length(F, N), append(F, _, L) ).
 %% ... a comparison in parentheses: clang's DiagnoseUnusedComparison asks the operand itself, and a parenthesized one is no
 %% comparison to it -- `((1 == 1), 2)' is `left operand of comma operator has no effect', where `(1 == 1, 2)' is the comparison's
+ccl_paren_mark(E) :- E = comma(_, _), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), assertz('$ccl_pcomma'(E)), fail.   % a comma in parentheses, which the desugaring tells from a chain's rest over a class (1.6.196, cpp_expr/3's comma)
 ccl_paren_mark(E) :- nonvar(E), E = bin(Op, _, _), ccl_comma_cmp(Op, _), !, ccl_mark(paren, E).
 ccl_paren_mark(_).
 ccl_comma_once([], _, []).
@@ -4982,10 +4983,15 @@ ccl_assert_text(none, '') :- !.
 ccl_assert_text(str(Cs), T) :- !, atom_codes(T, Cs).
 ccl_assert_text(M, M).
 ccl_word(W) --> [tok(K, W, _)], { K == kw ; K == id }, !.
-ccl_var_init(Init) --> ccl_p('='), !, ccl_initializer(Init).
+ccl_var_init(Init) --> ccl_p('='), !, ccl_brinit_note(eq), ccl_initializer(Init).
 ccl_var_init(ctor(As)) --> ccl_cpp, ccl_p('('), !, ccl_args(As), ccl_p(')').           % C++: T x(args), direct initialization
-ccl_var_init(Init) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(Init).            % T x{args}
+ccl_var_init(Init) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_brinit_note(dir), ccl_initializer(Init).            % T x{args}
 ccl_var_init(none) --> [].
+%% `T x = {e};' AND `T x{e};' ARE ONE TREE, AND THE READER NOTES WHICH A NAME'S IS (1.6.196; [dcl.init.list]/1, /3: a copy-list-initialization
+%% that chooses an explicit constructor is ill-formed, and an enumeration takes `{5}' by the second alone): '$ccl_brinit'(Name, Line, eq
+%% or dir), the brace's line, in C++. The desugaring asks the first at or after the declaration's line (ccl_brinit/3)
+ccl_brinit_note(K) --> ( ccl_cpp, ccl_peek(p, '{'), ccl_line(L) -> { nb_current('$ccl_ptname', N), atom(N), integer(L) -> assertz('$ccl_brinit'(N, L, K)) ; true } ; [] ).
+ccl_brinit(N, L, K) :- atom(N), integer(L), findall(L1-K1, ( catch('$ccl_brinit'(N, L1, K1), _, fail), L1 >= L ), Ks), Ks \== [], msort(Ks, [L2-K|Rest]), \+ ( member(L2-K2, Rest), K2 \== K ).
 
 ccl_declarator(Env, Base, Name, Type) --> ccl_decl_syntax(Env, D), { ccl_mk_type(D, Base, Name, Type), ccl_use_pend(Name) }.   % in scope after its declarator (C17 6.2.1/7; 1.1.2, ccl_use_pend/1)
 %% the tie after a declarator: `x tie y', x lives within y (owner's rule;
@@ -5091,6 +5097,7 @@ ccl_op_name('()') --> ccl_p('('), !, ccl_p(')').
 ccl_op_name(Op) --> ccl_kw(new), !, ( ccl_p('['), ccl_p(']'), !, { Op = 'new[]' } ; { Op = new } ).   % `operator new[]' IS ANOTHER FUNCTION ([new.delete.array]; 0.202): read as `operator new' it took that one's place
 ccl_op_name(Op) --> ccl_kw(delete), !, ( ccl_p('['), ccl_p(']'), !, { Op = 'delete[]' } ; { Op = delete } ).
 ccl_op_name(co_await) --> ccl_kw(co_await), !.                                     % C++20: operator co_await (0.110)
+ccl_op_name('->*') --> [tok(p, '->', _), tok(p, '*', _)], !.   % `operator->*' (1.6.196; [over.oper.general]/1), one token of C++'s that the lexer gives as two: `could not read this item'
 ccl_op_name(Op) --> [tok(p, Op, _)], !.
 ccl_op_name(conv(T)) --> { Env = genv }, ccl_conv_type(Env, T).   % a conversion function's type is specifiers and pointers only ([class.conv.fct]): read as a type name, `int ()' was a FUNCTION type and `S::operator int() const { ... }' out of the class (libc++'s valarray expressions) a syntax error (0.117)
 ccl_suffixes(Env, [S|Ss]) --> ccl_suffix(Env, S), !, ccl_suffixes(Env, Ss).
