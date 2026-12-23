@@ -383,3 +383,13 @@ typename|w|typename6.c|
 typename|w|typename7.c|
 typename|w|typename8.c|
 enumhdr|w|enumhdr1.c|-isystem enumh
+libstatic|w|libstatic1.c|
+libstatic|r|libstatic2.c|-std=c17
+szfault|w|szfault1.c|
+szfault|w|szfault2.cpp|
+cppwidth|w|cppwidth1.cpp|
+cppwidth|r|cppwidth2.cpp|
+cppconst|w|cppconst1.cpp|
+cppconst|r|cppconst2.cpp|
+cppconst|w|cppconst2.cpp|-DBAD
+cppbase|r|cppbase1.cpp|

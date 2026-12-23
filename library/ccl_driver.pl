@@ -758,8 +758,13 @@ dr_flat_stop_file(unit(Is), P0, Ln, _, P) :- integer(Ln), memberchk('$flat_stop'
 dr_flat_stop_file(_, P, _, _, P).
 %% ... and its `In file included from' lines: the header's, then the line of its #include of the file (where it includes it itself)
 dr_flat_chain(P0, P) :- nb_current('$dr_inc_chains', Cs), memberchk(P0-Ch0, Cs), \+ memberchk(P-_, Cs), catch(pp_source(P0, Lines), _, fail),
-    member(line(IL, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, R), atom_codes(include, W), pp_ws(R, R1), pp_inc_name(R1, Spec),
-    catch(ccl_resolve_include(Spec, P0, Q), _, fail), Q == P, !, append(Ch0, [P0-IL], Ch), nb_setval('$dr_inc_chains', [P-Ch|Cs]).
+    dr_inc_line(Lines, P0, IL, Q), Q == P, !, append(Ch0, [P0-IL], Ch), nb_setval('$dr_inc_chains', [P-Ch|Cs]).
+dr_inc_line(Lines, P0, IL, Q) :- member(line(IL, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, R), atom_codes(include, W), pp_ws(R, R1), pp_inc_name(R1, Spec), catch(ccl_resolve_include(Spec, P0, Q), _, fail).
+%% ... the headers and those that they include, each once, a depth after another
+dr_hdrs_in(Hs, P) :- member(P, Hs).
+dr_hdrs_in(Hs, P) :- dr_hdrs_inner(Hs, Hs, 4, P).
+dr_hdrs_inner(Hs, Seen, D, P) :- D > 0, findall(Q, ( member(H, Hs), catch(pp_source(H, Lines), _, fail), dr_inc_line(Lines, H, _, Q), \+ memberchk(Q, Seen) ), Qs0), sort(Qs0, Qs), Qs \== [],
+    ( member(P, Qs) ; append(Qs, Seen, Seen1), D1 is D - 1, dr_hdrs_inner(Qs, Seen1, D1, P) ).
 dr_line_holds(F, L) :- catch(dr_file_tokens(F, Ts), _, fail), memberchk(tok(_, _, L), Ts), !.
 %% ... AND A READ THAT STOPS AFTER SUCH AN #include STOPS AT THE #include (1.6.186; ccl_note_top_missing/2): `#include <nosuch.h>' and
 %% `int x = ;' a line later were `expected expression', where clang's preprocessor stops at the directive, `fatal error: 'nosuch.h'
@@ -972,11 +977,12 @@ dr_typo_seen(X, Item-Before, K) :- ( ( memberchk(tok(id, X, _), Before) ; member
 %% ... where the name is declared: a local's own place in the item, the file's last declaration before it, a header's
 dr_typo_place(local, F, C, L, Item, _, at(F, DL)) :- dr_typo_blocks(Item, none, C, L, [[]], DL).
 dr_typo_place(file, F, C, _, _, Before, at(F, DL)) :- dr_typo_last(Before, 0, C, DL), integer(DL), !.
-dr_typo_place(K, _, C, _, _, _, at(P, DL)) :- K \== local, ( nb_current('$dr_inc_chains', Ics) -> findall(H, ( member(H-_, Ics), atom(H) ), Hs0) ; Hs0 = [] ), pp_header_files(Hs1), append(Hs0, Hs1, Hs), member(P, Hs), catch(read_file_to_codes(P, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, C)), catch(dr_file_tokens(P, Ts), _, fail), reverse(Ts, Rs), dr_typo_last(Rs, 0, C, DL), integer(DL), !.
+dr_typo_place(K, _, C, _, _, _, at(P, DL)) :- K \== local, ( nb_current('$dr_inc_chains', Ics) -> findall(H, ( member(H-_, Ics), atom(H) ), Hs0) ; Hs0 = [] ), pp_header_files(Hs1), append(Hs0, Hs1, Hs2), sort(Hs2, Hs), dr_hdrs_in(Hs, P), catch(read_file_to_codes(P, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, C)), catch(dr_file_tokens(P, Ts), _, fail), reverse(Ts, Rs), dr_typo_last(Rs, 0, C, DL), integer(DL), !.
 dr_typo_place(file, F, C, _, Item, Before, at(F, DL)) :- ( memberchk(tok(id, C, DL), Item) -> true ; append(_, [tok(id, C, DL)|R], Before), \+ memberchk(tok(id, C, _), R) ), integer(DL), !.
 %% ... the last declaration at no brace's nor parenthesis's depth, its tokens from the last: after a type or a star, before what ends a declarator
 dr_typo_last([tok(p, N, _), tok(id, C, DL), T|_], D, C, DL) :- ( N == '(' -> D =:= 1 ; D =:= 0, memberchk(N, [';', '=', ',', '[']) ), ( T = tok(id, _, _) ; T = tok(kw, _, _) ; T = tok(p, '*', _) ; T = tok(p, ',', _) ), !.
 dr_typo_last([tok(p, N, _), tok(id, C, DL)|R], D, C, DL) :- ( D =:= 1 ; D =:= 0, N == '}' ), memberchk(N, [',', '=', '}']), dr_typo_enum(R, 0), !.
+dr_typo_last([tok(p, ',', _), tok(id, C, DL), tok(p, '(', _), tok(id, M, _)|_], _, C, DL) :- atom(M), sub_atom(M, 0, _, _, '__MATH'), !.   % glibc's <bits/mathcalls.h>, `__MATHCALLX (fabs,, (_Mdouble_ __x), (__const__));'
 dr_typo_last([T|R], D, C, DL) :- ( T = tok(p, P, _), memberchk(P, ['}', ')']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, ['{', '(']) -> D1 is D - 1 ; D1 = D ), dr_typo_last(R, D1, C, DL).
 dr_typo_enum([tok(p, '{', _)|R], 0) :- !, ( R = [tok(kw, enum, _)|_] ; R = [tok(id, _, _), tok(kw, enum, _)|_] ), !.
 dr_typo_enum([T|R], D) :- ( T = tok(p, P, _), memberchk(P, ['}', ')']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, ['{', '(']) -> D1 is D - 1 ; D1 = D ), D1 >= 0, dr_typo_enum(R, D1).
