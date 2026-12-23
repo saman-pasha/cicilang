@@ -2597,11 +2597,23 @@ ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(ir_int_fp_conv(E, ET, T
 %% the type's digits, ties to even -- 11 bits for _Float16, 24, 53, x87's 64 and the quad's 113 --, past _Float16's range `+Inf'; at each site
 %% of a conversion, a conditional's arms and the operands of an operator over a floating one among them. It built with no word
 ir_int_fp_conv(E, ET, T, int_fp_conv(SA, SB, V, V1)) :- ccl_resolve_type(T, R), ccl_is_float(R), \+ ccl_is_complex(R), ir_type(R, LL), memberchk(LL-P, [half-11, float-24, double-53, x86_fp80-64]),
-    ccl_resolve_type(ET, RT), ccl_is_integer(RT), ccl_promote(RT, PT), ir_const_wrapped(E, RT, V0), ccl_wide(V0, w(Sg, M)), ir_mag_bitlen(M, N), N > P, S is N - P,
+    ccl_resolve_type(ET, RT), ccl_is_integer(RT), \+ RT = base(_, [enum(_, _)]), ccl_promote(RT, PT), ir_const_wrapped(E, RT, V0), ccl_wide(V0, w(Sg, M)), ir_mag_bitlen(M, N), N > P, S is N - P,
     ccl_mag_shr(M, S, Q, Rem), Rem == nonzero, S1 is S - 1, ccl_mag_shr(M, S1, H, Rem1), ccl_mag_shl(Q, 1, Q2),
     ( H == Q2 -> Q1 = Q ; Rem1 == nonzero -> ccl_mag_add(Q, [1], Q1) ; ccl_mag_shr(Q, 1, _, Odd), ( Odd == nonzero -> ccl_mag_add(Q, [1], Q1) ; Q1 = Q ) ),   % below the half, past it, a tie to the even one
-    ccl_mag_shl(Q1, S, M1), ir_wide_codes(V0, VC), atom_codes(V, VC), ( LL == half, ir_mag_bitlen(M1, N1), N1 > 16 -> ( Sg < 0 -> V1 = '-Inf' ; V1 = '+Inf' ) ; ccl_mag_dec(M1, Ds), ( Sg < 0 -> atom_codes(V1, [0'-|Ds]) ; atom_codes(V1, Ds) ) ),
-    ir_type_aka(PT, SA), ( ccl_lang(cpp) -> TU = T ; ir_canon_top_noq(T, TU) ), ir_type_aka(TU, SB).
+    ccl_mag_shl(Q1, S, M1), ir_wide_codes(V0, VC), atom_codes(V, VC), ( LL == half, ir_mag_bitlen(M1, N1), N1 > 16 -> ( Sg < 0 -> V1 = '-Inf' ; V1 = '+Inf' ) ; ccl_mag_dec(M1, Ds0), ir_mag_bitlen(M1, N2), ir_apf_text(Ds0, N2, P, Ds), ( Sg < 0 -> atom_codes(V1, [0'-|Ds]) ; atom_codes(V1, Ds) ) ),
+    ( PT == RT, ir_has_typedef(ET) -> ( ir_unqual(ET, EU) -> true ; EU = ET ), ir_type_aka(EU, SA) ; ir_type_aka(PT, SA) ), ( ccl_lang(cpp) -> TU = T ; ir_canon_top_noq(T, TU) ), ir_type_aka(TU, SB).
+%% ... the value's text by LLVM's APFloat::toString of as many digits as the type has bits, three zeros the most that it writes out: 1.0E+10
+ir_apf_text(Ds0, N, P, T) :- Rq is (P * 196 + 58) // 59, ( N > Rq -> Cut is (N - Rq) * 59 // 196 ; Cut = 0 ), length(Ds0, L0), K0 is L0 - Cut, length(Ds1, K0), append(Ds1, _, Ds0),
+    ir_apf_round(Ds1, K0, P, Ds2), ir_apf_strip(Ds2, Ds3), length(Ds3, K), E is K0 - K + Cut,
+    (   E =< 3, K + E =< P -> findall(0'0, between(1, E, _), Zs), append(Ds3, Zs, T)
+    ;   Ds3 = [H|R], ( R == [] -> R1 = [0'0] ; R1 = R ), X is E + K - 1, number_codes(X, Xs), append([H, 0'.|R1], [0'E, 0'+|Xs], T) ).
+ir_apf_round(Ds, K, P, Ds) :- K =< P, !.
+ir_apf_round(Ds, _, P, R) :- length(A, P), append(A, [D|_], Ds), ( D < 0'5 -> R = A ; reverse(A, Ra), ir_apf_up(Ra, Rb), reverse(Rb, R) ).
+ir_apf_up([0'9|R], [0'0|R1]) :- !, ir_apf_up(R, R1).
+ir_apf_up([D|R], [D1|R]) :- D1 is D + 1.
+ir_apf_strip(Ds, S) :- reverse(Ds, R), ir_apf_drop(R, R1), reverse(R1, S).
+ir_apf_drop([0'0|R], R1) :- R \== [], !, ir_apf_drop(R, R1).
+ir_apf_drop(R, R).
 %% ... the operands of an operator whose common type is floating
 ir_int_fp_operands(Op, A, TA, B, TB) :- ( ccl_is_float(TA) -> \+ ccl_is_float(TB), X = B, XT = TB, T = TA ; ccl_is_float(TB), X = A, XT = TA, T = TB ), memberchk(Op, ['+', '-', '*', '/', '<', '>', '<=', '>=', '==', '!=']), !,
     ( ir_conv_values(X, XT, live, Vs0) -> reverse(Vs0, Vs), forall(member(v(E, ET, Lv), Vs), ( ET \== unknown, catch(ir_int_fp_conv(E, ET, T, W), _, fail), ir_conv_said(Lv, W) -> ir_warn(W) ; true )) ; true ).
@@ -5236,13 +5248,21 @@ ir_lit_mag_float(_).
 ir_lit_mag_double(F) :- nb_current('$ir_lit_inner', F0), F0 == F, !, nb_setval('$ir_lit_inner', none).
 ir_lit_mag_double(F) :- number(F), catch(abs(F) > 1.7976931348623157e308, _, fail), !, ir_warn(lit_mag(large, double)).
 ir_lit_mag_double(_).
-ir_ldbl_mag_warn(A) :- atom(A), catch(( ir_ld_log10(A, X), ir_type(base([], [long, double]), LL) ), _, fail), ir_ldbl_bounds(LL, Hi, Lo), ( X > Hi -> M = large ; X < Lo -> M = small ), !, ir_warn(lit_mag(M, ldbl(LL))).
+ir_ldbl_mag_warn(A) :- atom(A), catch(( ir_ld_log10(A, X, Ds), ir_type(base([], [long, double]), LL) ), _, fail), ir_ldbl_bounds(LL, Hi, HDs, Lo, LDs),
+    ( ( X - Hi > 1.0e-6 -> true ; Hi - X < 1.0e-6, ir_ld_from(Ds, HDs) ) -> M = large ; ( Lo - X > 1.0e-6 -> true ; X - Lo < 1.0e-6, atom_codes(LDs, LCs), atom_codes(DA, Ds), ir_ld_from(LCs, DA) ) -> M = small ), !, ir_warn(lit_mag(M, ldbl(LL))).
 ir_ldbl_mag_warn(_).
-ir_ldbl_bounds(x86_fp80, 4932.0754422, -4950.7393186) :- !.
-ir_ldbl_bounds(fp128, 4932.0754422, -4965.4897829) :- !.
-ir_ldbl_bounds(double, 308.2547155, -323.6072533).
+%% ... past the largest and half its last place, and half the smallest or less (1.6.196): their logarithms and, for a text beside one,
+%% their digits, since LDBL_MAX's own text said that it is too large by a logarithm of seven places
+ir_ldbl_bounds(x86_fp80, 4932.0754489587, '118973149535723176505351158982948867', -4950.7393086898, '18225997659412373012642029668097099081') :- !.
+ir_ldbl_bounds(fp128, 4932.0754489587, '118973149535723176508575932662800707348', -4965.4897784774, '32375875597190125554622194791138232762') :- !.
+ir_ldbl_bounds(double, 308.2547155599, '17976931348623158079372897140530341508', -323.6072453388, '24703282292062327208828439643411068618').
+%% ... the digits Ds, a point after the first, are the text's or more
+ir_ld_from(Ds, A) :- atom_codes(A, As), ir_ld_ge(Ds, As).
+ir_ld_ge(_, []) :- !.
+ir_ld_ge([], As) :- \+ ( member(X, As), X \== 0'0 ), !.
+ir_ld_ge([D|Ds], [A|As]) :- ( D > A -> true ; D =:= A, ir_ld_ge(Ds, As) ).
 %% ... a decimal text's magnitude, as its base-10 logarithm: `1e4933' 4933; a hexadecimal one is none
-ir_ld_log10(A, X) :- atom_codes(A, Cs0), exclude(ir_ld_suffix, Cs0, Cs), \+ ( Cs = [0'0, Xc|_], memberchk(Xc, [0'x, 0'X]) ),
+ir_ld_log10(A, X, Ds) :- atom_codes(A, Cs0), exclude(ir_ld_suffix, Cs0, Cs), \+ ( Cs = [0'0, Xc|_], memberchk(Xc, [0'x, 0'X]) ),
     ( append(Ms, [E|Es], Cs), memberchk(E, [0'e, 0'E]) -> number_codes(Ex, Es) ; Ms = Cs, Ex = 0 ),
     exclude(==(0'.), Ms, Ds0), ( append(Ip, [0'.|_], Ms) -> length(Ip, NI) ; length(Ms, NI) ), ir_ld_lead(Ds0, NI, Ds, NI1), Ds = [D1|Rest], D1 > 0'0,
     length(Rest, NR), ( NR > 15 -> length(Take, 15), append(Take, _, Rest) ; Take = Rest ), number_codes(Mv, [D1, 0'.|Take]), X is log10(Mv) + Ex + NI1 - 1.

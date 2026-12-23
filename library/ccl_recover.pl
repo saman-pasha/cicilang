@@ -20,7 +20,7 @@
 
 %% ---- the state -----------------------------------------------------------------------------------------------------------
 ir_rc_on :- nb_current('$ir_goon', yes).
-ir_rc_begin :- nb_setval('$ir_rc_tmpl', []), nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
+ir_rc_begin :- nb_setval('$dr_typo_scopes', []), nb_setval('$ir_rc_tmpl', []), nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
 %% an error that the recovery hands on: a run's end, a resource's, the driver's own stops
 ir_rc_through(E) :- \+ E = error(_, _), !.
 ir_rc_through(error(resource_error(_), _)).
@@ -42,7 +42,10 @@ ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_
 %% (1.6.199): the call is the program's own function's, and the text no part of the program
 ir_rc_macro_dead(error(not_lowered(W), P)) :- ( W = undeclared_use(_) ; W = undeclared_call(_) ), nb_current('$ccl_soft', Ss), Ss = [_|_], nb_current('$dr_expansions', Es), Es = [_|_], ir_rc_place(error(not_lowered(W), P), _, L),
     member(expansion(L, N, _), Es), member(S, Ss), ir_rc_place(S, _, L), ir_rc_class(S, clang, T), member(X, ['use of undeclared identifier ''', 'call to undeclared function ''']), atomic_list_concat([X, N, ''''], X1), sub_atom(T, 0, _, _, X1), !.
-ir_rc_note(E0, T) :- ir_rc_the_note(E0, Nt), nb_setval('$ir_fail_note', none), ir_rc_place(E0, P, L9), ir_rc_name_line(E0, P, L9, L), ( L == L9 -> E = E0 ; E0 = error(X0, where(Fn, _)), E = error(X0, where(Fn, line(L))) ), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_put(w(err(E, Nt), P, L)).
+ir_rc_note(E0, T) :- ir_rc_the_note(E0, Nt), nb_setval('$ir_fail_note', none), ir_rc_place(E0, P, L9), ir_rc_name_line(E0, P, L9, L), ( L == L9 -> E = E0 ; E0 = error(X0, where(Fn, _)), E = error(X0, where(Fn, line(L))) ), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_typo_scope(E, L), ir_rc_put(w(err(E, Nt), P, L)).
+%% ... the locals that an undeclared name's place sees, for clang's correction of it, which the words are written after the walk (1.6.196, dr_typo_locals/3)
+ir_rc_typo_scope(error(not_lowered(undeclared_use(N)), _), L) :- ccl_lang(c), atom(N), !, dr_typo_locals(Ls), ( nb_current('$dr_typo_scopes', Ss) -> true ; Ss = [] ), nb_setval('$dr_typo_scopes', [s(N, L, Ls)|Ss]).
+ir_rc_typo_scope(_, _).
 %% an undeclared name of a statement of several lines is said at its own: its first token from the statement's line on, before the
 %% statement's `;' or a brace, no member's
 ir_rc_name_line(error(not_lowered(W), _), P, L0, L) :- ( W = undeclared_use(N) ; W = undeclared_call(N) ), atom(N), integer(L0), L0 > 0, ( P == none -> nb_current('$ccl_src_file', F) ; F = P ), atom(F), catch(dr_en_toks(F, Ts), _, fail), ir_rc_name_at(Ts, L0, N, none, L), !.
@@ -234,12 +237,19 @@ ir_rc_part(G, Xs) :- ir_rc_snap(Sn), ( catch(G, E, true) -> true ; E = none ), (
 %% A BLOCK'S DECLARATION THAT NAMES AN UNKNOWN TYPE: one that a storage class, a qualifier or a record leads is a declaration to
 %% clang, its names invalid; `foo_t x;' is an expression, whose names are undeclared each -- `foo_t *y = z' the product of the
 %% two --, and no name is declared by it
+%% ... BUT WHERE CLANG CORRECTS THE TYPE'S NAME, `uint_d x = 1;' over `typedef unsigned uint_t;' (1.6.196; its ClassifyName takes the
+%% correction for the type), it is a declaration of the corrected type, whose initializer and names are walked as any other's
+ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- ccl_lang(c), Sto == none, B = base([], [typedef(N)]), memberchk(N, Ns), nb_getval('$ir_apoison', Ap), \+ memberchk(N, Ap), nb_current('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ),
+    catch(dr_typo_use(F, L1, N, C, td(_)), _, fail), !, nb_setval('$ir_line', L), ir_where(W), ir_rc_note(error(not_lowered(undeclared_use(N)), W)), ir_rc_retyped(Vs, N, C, Vs1), ir_rc_stmt(declaration(L, none, base([], [typedef(C)]), Vs1)).
 ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- Sto == none, B = base([], [typedef(N)]), memberchk(N, Ns), nb_getval('$ir_apoison', Ap), \+ memberchk(N, Ap), !, nb_setval('$ir_line', L), ir_where(W),
     ir_rc_note(error(not_lowered(undeclared_use(N)), W)),
     ( Vs = [var(_, T, _)|_], T = ptr(_, _) -> forall(( member(V, Vs), ir_rc_decl_name(V, X) ), ir_rc_note(error(not_lowered(undeclared_use(X)), W))) ; true ).
 ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- nb_setval('$ir_line', L), nb_setval('$ir_rx', []),
     forall(member(var(N, T, I), Vs), ( ( Sto \== typedef, compound(I) -> ir_rc_part(( ir_expr(I, _, _, _), fail ; true ), [I]) ; true ), ( Sto == typedef -> ( ir_rc_unknown_in(T, Ns) -> T1 = base([], [int]) ; T1 = T ), ccl_block_typedefs([var(N, T1, none)]) ; ir_rc_unknown_out(T, Ns) -> ir_rc_poison(N, T) ; ir_rc_declare(N, T, Sto) ) )),
     ( B = base(_, _) -> true ; true ).
+ir_rc_retyped(T, N, C, T1) :- ( var(T) -> T1 = T ; T == typedef(N) -> T1 = typedef(C) ; compound(T) -> T =.. [G|As], ir_rc_retyped_all(As, N, C, Bs), T1 =.. [G|Bs] ; T1 = T ).
+ir_rc_retyped_all([], _, _, []).
+ir_rc_retyped_all([A|As], N, C, [B|Bs]) :- ir_rc_retyped(A, N, C, B), ir_rc_retyped_all(As, N, C, Bs).
 ir_rc_decl_name(var(N, _, _), N) :- atom(N), \+ catch(ir_lookup(N, _), _, fail), \+ ccl_enum_value(N, _).
 ir_rc_decl_name(var(_, _, I), N) :- compound(I), ir_rc_undeclared(I, Ns), member(N, Ns).
 %% A DECLARATION WHOSE INITIALIZER IS REFUSED DECLARES ITS NAME WITH ITS TYPE, and one whose type is refused is an invalid
@@ -433,6 +443,12 @@ ccl_rc_at(M, [_|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'e
 ccl_rc_at(M, [tok(p, '(', L), tok(p, ')', L1)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(kw, W, _)), memberchk(W, [if, while, switch]), !, append(Pre, [tok(p, '(', L), tok(int, 1, L), tok(p, ')', L1)|R], Ts).
 ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, _, St), \+ ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) ), !, append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts).
 ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \'}\'', !, append(Pre, [V, tok(p, '}', L), tok(p, ';', L)|R], Ts).   % a list's that a `;' ends (1.6.196)
+%% ... A LIST OF TWO VALUES WITH NO COMMA, `struct P p = { { 1 2 }, 3 };', IS NO INITIALIZER (1.6.196; clang's ParseBraceInitializer gives an invalid
+%% one, and its object stays): the whole list is left out with its `=', so that nothing of its items is said; an argument's leaves its
+%% statement out; an array's of no bound, and C++'s auto, const and reference, keep the list's first value, their declaration being none without it
+ccl_rc_at(M, [_, T|R], Pre, Ts) :- M == 'expected \'}\'', reverse(Pre, Rs), ccl_rc_list_open(Rs, 0, 0, K, By, Rs1), reverse(Rs1, P1), ccl_rc_stmt_start(P1, P0, St),
+    (   By == '=' -> \+ ( append(_, [tok(p, '[', _), tok(p, ']', _)|_], St) ; ccl_lang(cpp), member(X, [tok(kw, auto, _), tok(kw, const, _), tok(kw, constexpr, _), tok(p, '&', _), tok(p, '&&', _)]), memberchk(X, St) ), ccl_rc_block([T|R], K, R1), append(P1, R1, Ts)
+    ;   St = [T0|_], \+ ccl_rc_declares(St), ccl_rc_block([T|R], K, R1), ccl_rc_to_semi(R1, [tok(p, ';', L)|R2]), ( T0 = tok(kw, return, _) -> S = [tok(id, '__builtin_unreachable', L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|R2] ; S = [tok(p, ';', L)|R2] ), append(P0, S, Ts) ), !.
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'}\'', ccl_rc_to_brace([T|R], R1), !, append(Pre, [V|R1], Ts).   % ... and one of two values, which goes on at its `}'
 ccl_rc_at(M, [_|R], Pre, Ts) :- atom(M), sub_atom(M, 0, _, _, 'expected \'(\' after \''), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).   % `if n > 2 ...;', a statement that is none
 ccl_rc_at(M, [_|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, St), St = [tok(kw, W, L)|_], memberchk(W, [if, while, switch]), !, ccl_rc_to_semi(R, R1), append(Pre1, [tok(p, ';', L)|R2], Ts), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ).
@@ -471,6 +487,15 @@ ccl_rc_type_words(Ts, [], Ts).
 ccl_rc_to_paren([T|Ts], D, R) :- ( T = tok(p, ')', _), D =:= 0 -> R = [T|Ts] ; T = tok(p, '(', _) -> D1 is D + 1, ccl_rc_to_paren(Ts, D1, R) ; T = tok(p, ')', _) -> D1 is D - 1, ccl_rc_to_paren(Ts, D1, R) ; \+ T = tok(p, ';', _), ccl_rc_to_paren(Ts, D, R) ).
 ccl_rc_jump_end(R, L, R2) :- ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|_] -> R2 = R1 ; R2 = [tok(p, ';', L)|R1] ).
 ccl_rc_to_brace([T|Ts], R) :- ( T = tok(p, '}', _) -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{']) -> fail ; ccl_rc_to_brace(Ts, R) ).
+%% the outermost list that holds the fault: its braces, what opens it -- a `=' or a call's `(' -- and the tokens before
+ccl_rc_list_open([T|Ts], D, K0, K, By, R) :- T = tok(p, X, _), memberchk(X, ['{', '(', '[', ')', ']', '}', ';', '=']), !,
+    (   memberchk(X, [')', ']', '}']) -> D1 is D + 1, ccl_rc_list_open(Ts, D1, K0, K, By, R)
+    ;   X == '=', D =:= 0, K0 > 0 -> K = K0, By = '=', R = Ts
+    ;   memberchk(X, [';', '=']) -> D > 0, ccl_rc_list_open(Ts, D, K0, K, By, R)
+    ;   D > 0 -> D1 is D - 1, ccl_rc_list_open(Ts, D1, K0, K, By, R)
+    ;   X == '{' -> K1 is K0 + 1, ccl_rc_list_open(Ts, 0, K1, K, By, R)
+    ;   X == '(' -> K0 > 0, K = K0, By = '(', R = Ts ).
+ccl_rc_list_open([_|Ts], D, K0, K, By, R) :- ccl_rc_list_open(Ts, D, K0, K, By, R).
 ccl_rc_to_semi([], []).
 ccl_rc_to_semi([T|Ts], R) :- ( T = tok(p, X, _), memberchk(X, [';', '}']) -> R = [T|Ts] ; T = tok(p, '{', _) -> ( ccl_rc_block(Ts, 1, R1) -> true ; R1 = [] ), ccl_rc_to_semi(R1, R) ; ccl_rc_to_semi(Ts, R) ).
 %% the tokens before the fault, cut where its statement or its declaration begins

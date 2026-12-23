@@ -910,7 +910,7 @@ dr_dep_q([C|Cs], Kind, B, Out) :-
 %% distance is at most (length + 2) / 3 with the length at least three times the distance, and the nearest one alone is taken: two at one distance are no correction. In C alone: C++ searches the namespaces too
 dr_typo_use(F, L, N, C, Pl) :- ccl_lang(c), atom(N), integer(L), \+ sub_atom(N, 0, _, _, '__builtin_'), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !,
     ( Pre == [] -> Pv = none ; last(Pre, tok(PvK, PvV, _)), Pv = PvK-PvV ), ( Post = [tok(NxK, NxV, _)|_] -> Nx = NxK-NxV ; Nx = none ),
-    dr_typo_split(Pre, 0, [], [], Item, Before), dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs), dr_typo_locals(Ls),
+    dr_typo_split(Pre, 0, [], [], Item, Before), dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs), dr_typo_locals(N, L, Ls),
     findall(X-local, member(X, Ls), C1), findall(X-K, dr_typo_global(X, K, Item-Before, Tys, Objs), C2), findall(X-keyword, member(X, Ks), C3), append([C1, C2, C3], Cs),
     dr_typo_nearest(N, Cs, C, K), !, ( K == keyword -> Pl = none ; ( dr_typo_place(K, F, C, L1, Item, Before, Pl0) -> true ; Pl0 = none ), ( K \== local, dr_typo_stmt(Pv), dr_typo_type(C) -> Pl = td(Pl0) ; Pl = Pl0 ) ).
 dr_typo_stmt(Pv) :- memberchk(Pv, [p-'{', p-'}', p-';', kw-else, kw-do]).
@@ -959,6 +959,9 @@ dr_typo_split([], _, It, Bf, Item, Bf) :- reverse(It, Item).
 dr_typo_split([T|Ts], D, It, Bf, Item, Before) :- ( T = tok(p, V, _), memberchk(V, ['{', '(']) -> D1 is D + 1 ; T = tok(p, V, _), memberchk(V, ['}', ')']) -> D1 is D - 1 ; V = none, D1 = D ),
     (   D1 =:= 0, ( T = tok(p, ';', _) ; V == '}', \+ ( Ts = [T2|_], ( T2 = tok(id, _, _) ; T2 = tok(p, P2, _), memberchk(P2, [';', ',', '*', '=']) ), \+ memberchk(tok(p, ')', _), It) ) ) -> append([T|It], Bf, Bf1), dr_typo_split(Ts, 0, [], Bf1, Item, Before)
     ;   dr_typo_split(Ts, D1, [T|It], Bf, Item, Before) ).
+%% ... the locals: those of the name's place, where the build went on after the error (ir_rc_typo_scope/2), or the walk's own
+dr_typo_locals(N, L, Ls) :- nb_current('$dr_typo_scopes', Ss), member(s(N, L, Ls), Ss), !.
+dr_typo_locals(_, _, Ls) :- dr_typo_locals(Ls).
 dr_typo_locals(Ls) :- ( nb_current('$ir_env', E), is_list(E), nb_current('$ir_fn', Fn), Fn \== file -> findall(X, ( member(Fr, E), member(X0-_, Fr), atom(X0), ( ir_src_name(X0, X) -> true ; X = X0 ) ), Ls0) ; Ls0 = [] ),
     ( nb_current('$ccl_scope', Ss), is_list(Ss) -> findall(X, ( member(Fr, Ss), is_list(Fr), member(X-_, Fr), atom(X) ), Ls1) ; Ls1 = [] ), append(Ls0, Ls1, Ls2), sort(Ls2, Ls).
 %% ... a name of the unit's tables, visible where the file wrote it before or where a header has it
@@ -3036,7 +3039,7 @@ dr_hard_word(w(err(_, _), _, _)).   % ... and an error that the build goes on fr
 dr_hard_word(w(mnoted(tokw(_, error), _), _, _)).
 dr_hard_word(w(undeclared_lib(_), _, _)).   % ... and the lowering's error that it goes on from (1.6.170)
 dr_hard_word(w(undeclared_fn(_), _, _)).   % ... and a name that nothing declares (1.6.173)
-dr_hard_word(w(chained_cmp(_, _), _, _)).   % ... and a chained comparison (1.6.196), a read's note before its place is found too
+dr_hard_word(w(chained_cmp(_, _), _, _)) :- dr_warn_state_fl(hard(' [-Wparentheses]'), error).   % ... and a chained comparison (1.6.196), a read's note before its place is found too, but where -Wno-parentheses or -Wno-error= took the error
 dr_hard_word(w(fold_now(W, _), P, L)) :- dr_hard_word(w(W, P, L)).
 dr_hard_word(w(macho_section(_), _, _)).   % ... and a Darwin target's section that Mach-O refuses (1.6.173)
 %% A DARWIN TARGET'S SECTION THAT MACH-O REFUSES, FROM THE FILE'S TOKENS (1.6.173; clang's Sema, at each declaration that writes

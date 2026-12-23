@@ -34,8 +34,15 @@ convwords|w|conv6.cpp|
 convwords|w|conv7.c|
 convwords|w|conv7.cpp|
 convwords|w|conv8.c|
+convwords|w|conv9.c|
 convwords|w|conv8.cpp|
 convmac|w|convmac1.c|
+ldblmag|w|ldblmag1.c|
+ldblmag|w|ldblmag1.c|--target=aarch64-linux-gnu
+ldblmag|w|ldblmag1.c|--target=arm64-apple-macosx14
+ldblmag|w|ldblmag2.c|
+ldblmag|w|ldblmag2.c|--target=aarch64-linux-gnu
+ldblmag|w|ldblmag2.c|--target=arm64-apple-macosx14
 vlatype|r|vlaptr1.c|
 vlatype|r|vlaptr2.c|
 vlatype|r|vlaptr3.c|
@@ -314,6 +321,8 @@ membername|w|membername4.c|
 membername|w|membername5.cpp|
 membername|w|membername6.c|
 typo|w|typo30.c|
+typo|w|typo31.c|
+typo|w|typo32.c|
 outofline|w|outofline1.cpp|
 outofline|w|outofline2.cpp|
 outofline|w|outofline3.cpp|
@@ -341,6 +350,7 @@ bigarray|w|bigarray7.c|
 noproto|w|noproto1.c|
 staticnon|w|stnon6.c|
 tagkind|w|tagkind8.c|
+tagkind|w|tagkind9.c|
 caseconst|w|caseconst2.c|
 negtype|w|negtype1.c|
 overlarm|r|overlarm1.c|
@@ -366,6 +376,8 @@ libargnote|w|libargnote1.c|
 cstop|w|cstop1.c|
 cstop|w|cstop2.c|
 cstop|w|cstop3.c|
+cstop|w|cstop4.c|
+cstop|w|cstop5.cpp|
 typename|w|typename6.c|
 typename|w|typename7.c|
 typename|w|typename8.c|

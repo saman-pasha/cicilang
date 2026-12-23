@@ -2512,10 +2512,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   identifier 'countr'; did you mean 'counter'?` with the note `'counter' declared here`, `unknown type name 'uint_d';
   did you mean 'uint_t'?` in a declaration, and under a call's words the note `did you mean 'strlen'?` with the
   function's place in its header (`dr_typo_use/5`, `dr_typo_call/3`). A candidate is a name visible at the place -- a
-  local in scope, what the file declared before it, a header's -- or a keyword that the tokens around the name let stand
-  there (`dr_typo_kinds/6`, clang's CastExpressionIdValidator and StatementFilterCCC; `break` in a loop or a switch
-  alone); its edit distance is at most (length + 2) / 3, the length at least three times it, and two names at the
-  nearest distance are no correction (`dr_typo_nearest/4`). In C alone. (`group196/D` typo.)
+  local in scope, what the file declared before it, a header's -- or a keyword that the tokens around the name let
+  stand there (`dr_typo_kinds/6`, clang's CastExpressionIdValidator and StatementFilterCCC; `break` in a loop or a
+  switch alone); its edit distance is at most (length + 2) / 3, the length at least three times it, and two names at
+  the nearest distance are no correction (`dr_typo_nearest/4`). Where the build goes on, the words are written after
+  the walk, so the locals of the name's place are kept with the error (`ir_rc_typo_scope/2`), and a block's
+  declaration whose type's name is corrected, `uint_d x = zz;`, is one of the corrected type, whose initializer and
+  uses are walked (`ir_rc_unknown_decl/5`). In C alone. (`group196/D` typo.)
 - A MEMBER THAT ITS RECORD HAS NOT NAMES THE RECORD (1.6.196; `ir_record_name/2` in `ir_member_words/3`): `no member
   named 'q' in 'struct pt'` through a typedef `pt_t`, a const one and an array of it, where the typedef stood; a record
   of no tag by the typedef that names it, where it was `struct <unnamed>`; a union's, which was `not lowered yet:
@@ -2534,17 +2537,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   assignable` after the member's error, where nothing else of it is refused (`ir_rc_arrow_store/3`), and `if (zz) ;` its
   empty body's word. A warning of an argument to a library function has the note of the parameter in the library's
   header, as an error's has (`noted(W, lib(C, I))`). (`group196/D` arrowstore, emptybody, libargnote.)
-- THE STOPS OF ORDINARY SLIPS IN C HAVE CLANG'S WORDS, AND THE READ GOES ON AFTER EACH (1.6.196, over the walk of 1.6.86
-  and `library(ccl_recover)`'s fixes; `dr_syn_walk/7`, `ccl_rc_at/4`): `break`, `continue` and `goto x` with no `;`
-  (`expected ';' after break statement`; clang skips to the next `;` or `}` after a jump, `ccl_rc_jump_end/3`), a
+- THE STOPS OF ORDINARY SLIPS IN C HAVE CLANG'S WORDS, AND THE READ GOES ON AFTER EACH (1.6.196, over the walk of
+  1.6.86 and `library(ccl_recover)`'s fixes; `dr_syn_walk/7`, `ccl_rc_at/4`): `break`, `continue` and `goto x` with no
+  `;` (`expected ';' after break statement`; clang skips to the next `;` or `}` after a jump, `ccl_rc_jump_end/3`), a
   statement after a `case 1:` whose head is its own, `else return 2 }`, `int a[3;` and `return a[0;` (`expected ']'`),
   `{ 1, 2, 3 ;`, `n->;` (`expected identifier`), `int f(int n, )` (`expected parameter declarator`), `int f(int n int
-  m)` (`expected ')'`), `int x = 1, ;`, `c ? 2;` (`expected ':'` at the `?`'s note), `? 1 : ;`, `sizeof int`, `sizeof;`,
-  `case;`, `default;`, `do { }` with no while, `if (n) }` (`expected statement`), `if (n) else`, `n =< 1`, `n + = 1`,
-  `return (int) ;`, `int x == 1;`, a statement at file scope, `int f(int n)` before a statement (`expected function body
-  after function declarator`) and before the next declaration, and a struct's or an enumeration's definition with no `;`
-  (`ccl_after_def/4`, which reads on as if it stood there). Each was `syntax error: could not read this item`, which
-  ended the read, or another word. C alone but the jumps'. (`group196/D` cstop.)
+  m)` (`expected ')'`), `int x = 1, ;`, `c ? 2;` (`expected ':'` at the `?`'s note), `? 1 : ;`, `sizeof int`,
+  `sizeof;`, `case;`, `default;`, `do { }` with no while, `if (n) }` (`expected statement`), `if (n) else`, `n =< 1`,
+  `n + = 1`, `return (int) ;`, `int x == 1;`, a statement at file scope, `int f(int n)` before a statement (`expected
+  function body after function declarator`) and before the next declaration, and a struct's or an enumeration's
+  definition with no `;` (`ccl_after_def/4`, which reads on as if it stood there). A list of two values with no comma,
+  `struct P p = { { 1 2 }, 3 };`, is no initializer to clang, and nothing of its items is said: it is left out with
+  its `=`, an argument's with its statement (`ccl_rc_list_open/6`), in C++ too. Each was `syntax error: could not read
+  this item`, which ended the read, or another word. C alone but the jumps'. (`group196/D` cstop.)
 - A RECORD AND A POINTER TO IT AT A SITE HAVE CLANG'S HINT (1.6.196; ConversionFixItGenerator; `ir_site_hint/4`): `;
   take the address with &`, `; dereference with *`, `; remove *` and `; remove &`, and a record parameter its note in a
   passed argument's error. An enumerator is no place, `N = 3` `expression is not assignable` and `&N` `cannot take the
@@ -4286,10 +4291,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   commaleft.)
 - CLANG'S CHAINED COMPARISON (1.6.196; an error of clang 23 by default, a warning under `-Wno-error=`): `a < b < c` is
   `chained comparison 'X < Y < Z' does not behave the same as a mathematical expression [-Werror,-Wparentheses]` in C
-  and in C++, in every place that holds an expression, a comparison in parentheses, a bool on the left in C++ and one of
-  a macro's making none (`ccl_chained_cmp/5`, `ccl_chained_next//1` by the token's place). It was taken with no word.
-  Such a word's kind is `hard(Flag)` in the driver (`dr_warn_state_fl/2`, `dr_hard_word/2`): an error unless a flag
-  makes it a warning or none. (`group196/D` chaincmp.)
+  and in C++, in every place that holds an expression, a comparison in parentheses, a bool on the left in C++ and one
+  of a macro's making none (`ccl_chained_cmp/5`, `ccl_chained_next//1` by the token's place). It was taken with no
+  word. Such a word's kind is `hard(Flag)` in the driver (`dr_warn_state_fl/2`, `dr_hard_word/2`): an error unless a
+  flag makes it a warning or none, and the build ends in a module then. (`group196/D` chaincmp.)
 - C'S EXTENSION WARNINGS OF THE DECLARATIONS (1.6.196): `expected ';' at end of declaration list` of a struct's last
   member with none, a label at a compound statement's end before C23 and a parameter of a definition with no name before
   C23 are said by their tokens at the read (`ccl_member_end//2`, `ccl_ext_word/4`, `ccl_anon_param/3`,
@@ -5522,14 +5527,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and `[[gnu::aligned(zz)]]` are `use of undeclared identifier 'zz'` at the attribute's line in C, where the name is never a
   member's or a parameter's (`ccl_undecl_attr/1`); an enumerator, an object and `sizeof` of one are taken. They took no word, the
   alignment the natural one. `test/c/condfiles/al4.c`, `al5.c`, `al7.c`, `al8.c`. (1.6.189)
-- A TAG OF ONE KIND NAMED AS ANOTHER IS REFUSED IN C (1.6.196; C17 6.7.2.3/3, a constraint): `struct S { int a; };` then
-  `union S u;`, a parameter, a block's use and a definition after a forward declaration of another kind are clang's `use
-  of 'S' with tag type that does not match previous declaration` with its note; only two definitions were compared, and
-  each other form was built. The parser notes each definition and lone declaration by its scope's depth
+- A TAG OF ONE KIND NAMED AS ANOTHER IS REFUSED IN C (1.6.196; C17 6.7.2.3/3, a constraint): `struct S { int a; };`
+  then `union S u;`, a parameter, a block's use and a definition after a forward declaration of another kind are
+  clang's `use of 'S' with tag type that does not match previous declaration` with its note; only two definitions were
+  compared, and each other form was built. The parser notes each definition and lone declaration by its scope's depth
   (`ccl_tag_kind//2`, `'$ccl_tag_kinds'`), a block's go with its scope (`ccl_tag_kinds_leave/1`), a definition is held
   to its own scope's and a use to the innermost's, and goes on as one of the first's kind (`ccl_tag_kind_was//2`); a
-  library header's tags are not noted, and a file's second definition is the walk's word (`ccl_redef_tag/8`).
-  (`group196/D` tagkind.)
+  library header's tags are not noted, the note stands at the tag's last declaration, and a file's second definition
+  is the walk's word with its redefinition's (`ccl_redef_tag/8`), but an enumeration's and another's, two tags after
+  the error. (`group196/D` tagkind.)
 
 - A TYPEDEF DECLARED AGAIN WITH AN ALIGNMENT OF ITS OWN IS ANOTHER TYPE FROM THERE ON (1.6.196; GCC's `aligned` on a typedef,
   which clang's Sema puts on the later declaration, a use meaning the last one before it; `ccl_typedef_vers/2`,
@@ -21594,29 +21600,30 @@ in the first topic (The ccllib gate).
   integer that is no bool `use of logical '&&' with constant operand [-Wconstant-logical-operand]` with clang's notes --
   C's where it is neither 0 nor 1, C++'s for any that is no bool and no enumerator. (1.6.107, 1.6.111)
 - ... CASTS, STRINGS, FLOATING CONSTANTS AND SIZEOF (1.6.107; `ir_cast_warn/3`, `ir_str_plus_warn/2`,
-  `ir_lit_mag_float/1`, `ir_lit_mag_double/1`, `ir_ldbl_mag_warn/1`, `ir_sizeof_param_warn/1`): an integer narrower than
-  a pointer, no constant, no bool and no enumeration, cast to a pointer is `cast to 'void *' from smaller integer type
-  'int' [-Wint-to-void-pointer-cast]` or `[-Wint-to-pointer-cast]`, and in C a pointer cast to a narrower integer `cast
-  to smaller integer type 'int' from 'int *' [-Wpointer-to-int-cast]`, `[-Wvoid-pointer-to-int-cast]` from a void
-  pointer, `[-Wpointer-to-enum-cast]` to an enumeration; a string literal plus any integer, a constant in the literal's
-  bound too (1.6.109: clang 18 and 23 say it of `"abc" + 1`, where 1.6.107 said none), `adding 'int' to a string does
-  not append to the string [-Wstring-plus-int]` with clang's note, a verbose trap's argument too (1.6.110,
+  `ir_lit_mag_float/1`, `ir_lit_mag_double/1`, `ir_ldbl_mag_warn/1`, `ir_sizeof_param_warn/1`): an integer narrower
+  than a pointer, no constant, no bool and no enumeration, cast to a pointer is `cast to 'void *' from smaller integer
+  type 'int' [-Wint-to-void-pointer-cast]` or `[-Wint-to-pointer-cast]`, and in C a pointer cast to a narrower integer
+  `cast to smaller integer type 'int' from 'int *' [-Wpointer-to-int-cast]`, `[-Wvoid-pointer-to-int-cast]` from a
+  void pointer, `[-Wpointer-to-enum-cast]` to an enumeration; a string literal plus any integer, a constant in the
+  literal's bound too (1.6.109: clang 18 and 23 say it of `"abc" + 1`, where 1.6.107 said none), `adding 'int' to a
+  string does not append to the string [-Wstring-plus-int]` with clang's note, a verbose trap's argument too (1.6.110,
   `ir_trap_string/2`), a wide, a UTF-16, a UTF-32 and a UTF-8 literal's and in a global's initializer too (1.6.111,
-  `ir_str_lit/2`, `ir_ginit_term_warn/1`), and with clang's `note: expanded from macro 'S'` where a macro's body writes
-  its `+`, `S("abcd")` over `#define S(x) x + 1`, at the #define's line that holds the `+`, or a function-like macro's
-  argument writes it, at the line where the body uses the parameter, after the warning and after its note (1.6.115,
-  `dr_str_plus_note/3`, `dr_define_plus_line/3`), and where that macro is another macro's body's, each macro's note,
-  outer first, the outer one's at its #define's line that names the next, a continued one's too (1.6.117,
-  `dr_plus_chain/3`, `dr_define_use_line/4`); a floating constant that rounds to an infinity or a nonzero one that
-  rounds to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is 3.40282347E+38
-  [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text and the target's
-  format (a double literal that rounds to zero is found by its line's text, 1.6.122, `dr_tiny_warns/2`,
+  `ir_str_lit/2`, `ir_ginit_term_warn/1`), and with clang's `note: expanded from macro 'S'` where a macro's body
+  writes its `+`, `S("abcd")` over `#define S(x) x + 1`, at the #define's line that holds the `+`, or a function-like
+  macro's argument writes it, at the line where the body uses the parameter, after the warning and after its note
+  (1.6.115, `dr_str_plus_note/3`, `dr_define_plus_line/3`), and where that macro is another macro's body's, each
+  macro's note, outer first, the outer one's at its #define's line that names the next, a continued one's too
+  (1.6.117, `dr_plus_chain/3`, `dr_define_use_line/4`); a floating constant that rounds to an infinity or a nonzero
+  one that rounds to zero in its type `magnitude of floating-point constant too large for type 'float'; maximum is
+  3.40282347E+38 [-Wliteral-range]`, a float's by its value, a double's past its largest, a long double's by its text
+  and the target's format, a text beside the bound by its digits (1.6.196, `ir_ld_from/2`: LDBL_MAX's own said that it
+  is too large) (a double literal that rounds to zero is found by its line's text, 1.6.122, `dr_tiny_warns/2`,
   `dr_tiny_count/3`, `dr_float_spell/5`, `dr_tiny_text/4`: the reader holds it as 0.0, so a line with such a token and
-  as many decimal spellings of no suffix, a nonzero digit and the value zero says `magnitude of floating-point constant
-  too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by its line -- `1e-400` and `2e-324`
-  say it, `4e-324` and `0.0` none); and sizeof of a parameter declared as an array `sizeof on array function parameter
-  will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`.
-  (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
+  as many decimal spellings of no suffix, a nonzero digit and the value zero says `magnitude of floating-point
+  constant too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by its line -- `1e-400`
+  and `2e-324` say it, `4e-324` and `0.0` none); and sizeof of a parameter declared as an array `sizeof on array
+  function parameter will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note
+  `declared here`. (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
   `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
   while's, a do's or a for's condition that is an assignment is `using the result of an assignment as a condition
@@ -22568,11 +22575,12 @@ in the first topic (The ccllib gate).
 - AN INTEGER CONSTANT THAT ITS FLOATING TARGET DOES NOT HOLD, A FLOATING LITERAL AS A TRUTH VALUE, AND A TRUTH VALUE
   BESIDE 0 AND 1 (1.6.196): `float a = 16777217;` is `implicit conversion from 'int' to 'float' changes value from
   16777217 to 16777216`, rounded to the type's digits, ties to even, at each site and beside a floating operand
-  (`ir_int_fp_conv/4`, `ir_int_fp_operands/5`); `if (1.5)`, `!2.5`, `i && 0.5` the literal's conversion to `_Bool` or
-  `bool` (`ir_lit_bool_warn/1`); `b > 1` over a `_Bool` or a `bool`, and C++'s `(i < j) < 0`, clang's `result of
-  comparison of constant 1 with expression of type 'bool' is always false` (`ir_cmp_bool_fixed/5`); and in C++ a shift's
-  and a conditional's literals as a truth value are C's words (`ir_int_bool_warn/1`). Each built with no word.
-  (`group196/D` convwords.)
+  (`ir_int_fp_conv/4`, `ir_int_fp_operands/5`), the source by its typedef, `'L' (aka 'long')`, and the value as LLVM's
+  APFloat writes it, `1.0E+10` past three zeros and as many digits as the type has bits (`ir_apf_text/4`); `if (1.5)`,
+  `!2.5`, `i && 0.5` the literal's conversion to `_Bool` or `bool` (`ir_lit_bool_warn/1`); `b > 1` over a `_Bool` or a
+  `bool`, and C++'s `(i < j) < 0`, clang's `result of comparison of constant 1 with expression of type 'bool' is
+  always false` (`ir_cmp_bool_fixed/5`); and in C++ a shift's and a conditional's literals as a truth value are C's
+  words (`ir_int_bool_warn/1`). Each built with no word. (`group196/D` convwords.)
 - THE WORDS OF AN OPERAND THAT IS NOT EVALUATED ARE THE LOWERING'S OWN, ITS IR THROWN AWAY (1.6.196; clang's parser says
   each subexpression's words though nothing runs it): `ir_dry/3` lowers an expression with every `$ir_` global kept and
   put back (`ir_dry_values/2`, `ir_dry_restore/2`), and what it said is asked by its key: of a sizeof's operand, C's
