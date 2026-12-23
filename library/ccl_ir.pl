@@ -6381,7 +6381,7 @@ ir_noproto_note(_, _, _, _).
 %% 'float' declared in a previous prototype' at the parameter's own declaration, with the note at the prototype's
 ir_knr_promoted(Name, FL, Ps, q(false, [noproto])) :- atom(Name), Ps \== [], ccl_lang(c), !,
     ( nb_current('$ir_seen_fns', Ss), member(s(Name, fn(_, P0s, V0), L0, _), Ss), V0 \== q(false, [noproto]) -> true ; P0s = [] ),
-    forall(( nth1(I, Ps, param(T, N)), ccl_knr_promoted(T, PT), nth1(I, P0s, P0), arg(1, P0, T0), \+ ccl_redef_obj_compat(T0, PT), ccl_redef_obj_compat(T0, T), ir_type_text(PT, A), ir_type_text(T0, B) ), ir_warn_file(knr_promoted(Name, N, I, A, B, L0), Name, FL)).
+    forall(( nth1(I, Ps, param(T, N)), ccl_knr_promoted(T, PT), nth1(I, P0s, P0), arg(1, P0, T0), \+ ccl_redef_obj_compat(T0, PT), ccl_redef_obj_compat(T0, T), ir_type_text(PT, A), ir_type_aka(T0, B) ), ir_warn_file(knr_promoted(Name, N, I, A, B, L0), Name, FL)).
 ir_knr_promoted(_, _, _, _).
 %% a K&R definition whose name is a library builtin's, which gives it its prototype (1.6.196): `int abs(x) int x; { ... }' has no word
 ir_lib_builtin_proto(N) :- ir_lib_known(N), \+ ir_lib_needs_file(N).
