@@ -385,6 +385,14 @@ cpp_bind_targs_([tparam(K, P, D)|TPs], Args, Acc, B) :-
     ( K \== type, cpp_class_nttp(K, Acc, A1, A2) -> A = A2 ; A = A1 ),   % a parameter of class type names its template parameter object (0.197), below
     ( K \== type, A = id(N), atom(N), cpp_local(N) -> cpp_refuse(0, template_argument_not_constant(P, A)) ; true ),   % A VALUE ARGUMENT THAT IS A PLAIN LOCAL'S NAME can never fold: refused by name (0.98), where `Box<x>' keyed the instance by its spelling; an unfolded CALL or a class's static stays keyed as it is, since libc++'s `get' by type keys `tuple_element' by `__find_exactly_one_t<...>::value' and folds it later, inside the instance
     cpp_bind_targs_(TPs, Rest, [P-A|Acc], B).
+%% ... an argument that the read found faulty (ccl_targ_const/2), of a parameter of an integral type: a reference's or a pointer's takes an object's name
+cpp_targs_faulty(N, As) :- ( nb_current('$ccl_targ_faults', [_|_]), nb_getval('$cpp_in_lib', no), is_list(As), cpp_class_template(N, TPs, _) -> cpp_targs_faulty_(TPs, N, As) ; true ).
+cpp_targs_faulty_([tparam(K, P, _)|TPs], N, [A|As]) :- \+ cpp_pack_kind(K), !, cpp_targ_faulty(K, P-N, A), cpp_targs_faulty_(TPs, N, As).
+cpp_targs_faulty_(_, _, _).
+cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).
+cpp_targ_faulty_(none, _, _) :- !, cpp_refuse(0, targ_not_constant).
+cpp_targ_faulty_(fp(FA), KT, P-N) :- !, ir_type_aka(KT, A), cpp_refuse(0, targ_conversion(FA, A, P, N)).
+cpp_targ_faulty_(V, KT, _) :- ( ccl_resolve_type(KT, RT), ( ccl_is_bool_type(RT) -> true ; catch(ccl_cv_wrapped(RT, V, V1), _, fail), V1 \== V ) -> ir_type_aka(KT, A), cpp_refuse(0, targ_narrowed(V, A)) ; true ).
 %% A TEMPLATE PARAMETER OF CLASS TYPE NAMES A TEMPLATE PARAMETER OBJECT ([temp.param]/8, [temp.arg.nontype]/1; C++20, P1907;
 %% 0.197): a static object of type `const T', T the parameter's type -- DEDUCED by class template argument deduction where the type
 %% is a class template's name, a placeholder (`template <Str S>' over `template <size_t N> struct Str') -- its value the argument
