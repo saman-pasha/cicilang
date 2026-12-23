@@ -23293,9 +23293,17 @@ in the first topic (The ccllib gate).
   error is not kept in the store. TWO WORDS OF ONE LINE STAND IN THE LINE'S ORDER where each names a token of it and a
   `;` or a `}` stands between the two (`ir_rc_before_tok/3`, `ir_rc_places/3`): an error's name, a specifier written
   twice, an attribute that clang does not know; the walks of the tokens stood before every error, a specifier's before
-  an attribute's (`order1.c`). `stop1.c` to `stop3.c`, `foldstop1.c`, `foldstop2.c`, `foldnote1.c`, `ctors1.c`,
-  `ctors2.c`, `attrs1.c` to `attrs3.c`, `enumtd1.c` to `enumtd3.c`, `hdrerr1.c`, `cppitem1.cpp`, `cppitem2.cpp`,
-  `cppstop1.cpp` to `cppstop7.cpp`, `cppns1.cpp` to `cppns3.cpp`. (1.6.196)
+  an attribute's (`order1.c`). A STATEMENT THAT A NAME BEGINS WITH A WORD AFTER IT THAT GOES ON WITH NO EXPRESSION --
+  `retunr p + 1;`, `blent long y;`, `x "s";` in C (`dr_syn_first_pair/3`, `dr_syn_nodecl/1`, `dr_syn_object/1`) -- is
+  `use of undeclared identifier` of a name that nothing declares, said by the lowering over the name alone, the rest of
+  the statement left out, and `expected ';' after expression` of an object's; the first was no form of the walk, which
+  ended the unit in `could not read this item`. A stop in a later statement of the same line has its own words
+  (`ccl_rc_past/0`), and a missing `;` says nothing only where the error of the line names a name of its expression
+  (`ir_rc_semi_other/2`). An enumerator with `=` and no value keeps its name, and so do the later ones. A unit that
+  stopped once has an error: the first stop's own, where none of clang's is said (`stop4.c` to `stop6.c`). `stop1.c` to
+  `stop3.c`, `foldstop1.c`, `foldstop2.c`, `foldnote1.c`, `ctors1.c`, `ctors2.c`, `attrs1.c` to `attrs3.c`, `enumtd1.c`
+  to `enumtd3.c`, `hdrerr1.c`, `cppitem1.cpp`, `cppitem2.cpp`, `cppstop1.cpp` to `cppstop7.cpp`, `cppns1.cpp` to
+  `cppns3.cpp`. (1.6.196)
 - THE PREPROCESSOR'S ERRORS GO ON (1.6.196; `pp_dir_refuse/2`, `pp_error_on/2`): an #error, a stray #else, a condition
   of no value, a malformed #define are each an error among the run's words, and the run goes on as clang's: the lines
   after an #error are read, a condition with an error is false, a macro whose text is none's is not defined. `#include

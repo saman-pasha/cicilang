@@ -436,8 +436,10 @@ ck_gs_note(X) :- nb_getval('$ck_gs_n', K0), K is K0 + 1, nb_setval('$ck_gs_n', K
 ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items([I|Is], Seen, E) :-
-    ( I = declaration(Ln, Sto, _, Vs), Sto \== extern -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
+    ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
     ( E0 \== none, E = E0 ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
+%% ... a declaration of a type that nothing declares declares nothing (1.6.196): `retunr r;' beside `int r'
+ck_no_type(base(_, [typedef(N)])) :- ir_rc_on, ccl_lang(c), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [typedef(M)])), _, fail), M == N.
 ck_redef_vars([], _, S, S, none).
 ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
     (   atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ ( compound(T), T = fn(_, _, _) )
