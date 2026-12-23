@@ -231,9 +231,9 @@ stray|w|sc12.c|
 implicit|w|ig5.c|
 stray|w|sc13.c|
 stray|w|sc14.c|
-ppwords|w|pe1.c|-E -Wno-unused-command-line-argument
-ppwords|w|pe2.c|-E -Wno-unused-command-line-argument
-macargs|w|pe2.c|-E -w -Wno-unused-command-line-argument
+ppwords|w|pe1.c|-E -Qunused-arguments
+ppwords|w|pe2.c|-E -Qunused-arguments
+macargs|w|pe2.c|-E -w -Qunused-arguments
 stray|w|sc15.c|
 stray|w|sc16.c|
 typedefs|w|td1.c|
