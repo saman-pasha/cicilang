@@ -723,6 +723,7 @@ ccl_layout_marker('$nonpod').                                      % A CLASS THA
 ccl_layout_marker(final_class).                                    % A CLASS DECLARED `final' (0.206): no member, the mark `__is_final' asks
 ccl_layout_marker(ms_struct(_)).                                   % GCC'S `ms_struct' AND `gcc_struct' AND #pragma ms_struct (1.6.196): attr, gcc or pragma (ccl_ms_record/1)
 ccl_layout_marker(vis(_)).                                         % A CLASS'S VISIBILITY (1.6.196): its own attribute's or the pragma's in force, which its tables and its typeinfo take (ir_vis_word/5)
+ccl_layout_marker(cppattr(_, _)).                                  % AN ATTRIBUTE OF A CLASS OR OF A MEMBER THAT THE DESUGARING ASKS (1.6.196): cppattr(tag, nodiscard(Words)), cppattr(member(N), deprecated(Line, Words)), cppattr(ctor(Line), A)
 ccl_layout_marker(abi_tag(_)).                                     % A CLASS'S ABI TAGS (0.236): no member, the strings the mangler spells after its name
 %% which kind of virtual-base struct a type is: `complete' (the base laid LAST, at a place only the complete object knows)
 %% or `nv(T)' (the base elsewhere in the complete object); either is reached through the vtable, never statically
@@ -1065,6 +1066,14 @@ ccl_carry_builtin(B, Op, T) :- atom(B), ( atom_concat('__builtin_addc', Sz, B) -
 %% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84; GCC's manual, Legacy __sync Built-in Functions, which clang reads): each the
 %% `__atomic_*' builtin of its operation at the order that follows it -- a full barrier, __ATOMIC_SEQ_CST (5), but the lock's
 %% acquire (2) -- and of its pointer's element type (the lowering's ir_call/4 reads this table). Each was `call to undeclared
+%% THE ATOMIC BUILTINS THAT CLANG HOLDS AS ONE EXPRESSION, AN AtomicExpr (1.6.196), and what each gives: a value of the pointee's type,
+%% a bool or nothing. Each has a side effect to clang, a load's too (ir_side_effect_node/1); the lock-free questions and the fences
+%% are calls
+ccl_atomic_expr(B, K) :- atom(B), ( atom_concat('__atomic_', R, B) -> true ; atom_concat('__c11_atomic_', R, B) ), ccl_atomic_expr_(R, K), !.
+ccl_atomic_expr_(R, value) :- memberchk(R, [load, load_n, exchange, exchange_n, add_fetch, sub_fetch, and_fetch, or_fetch, xor_fetch, nand_fetch, max_fetch, min_fetch]).
+ccl_atomic_expr_(R, value) :- sub_atom(R, 0, _, _, fetch_).
+ccl_atomic_expr_(R, bool) :- sub_atom(R, 0, _, _, compare_exchange).
+ccl_atomic_expr_(R, void) :- memberchk(R, [store, store_n, init]).
 %% function'
 ccl_sync_builtin('__sync_fetch_and_add', '__atomic_fetch_add', 5).   ccl_sync_builtin('__sync_add_and_fetch', '__atomic_add_fetch', 5).
 ccl_sync_builtin('__sync_fetch_and_sub', '__atomic_fetch_sub', 5).   ccl_sync_builtin('__sync_sub_and_fetch', '__atomic_sub_fetch', 5).
@@ -1234,6 +1243,11 @@ ccl_type_of(call(id('__builtin_cpu_init'), []), base([], [void])) :- !.   % clan
 ccl_type_of(call(id(B), [_]), T) :- memberchk(B, ['__builtin_cpu_supports', '__builtin_cpu_is']), !, ( ccl_lang(cpp) -> T = base([], [bool]) ; T = base([], ['_Bool']) ).   % a bool, as clang's Builtins.td has it; C's _Generic names it _Bool (1.6.101: it was an int)
 ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ( ccl_sync_builtin(B, _, _) ; B == '__sync_val_compare_and_swap' ), !,   % ... the others answer the pointer's element
     ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), T = T0.
+%% ... AND SO DO THE __atomic BUILTINS THAT GIVE A VALUE (1.6.196; clang's AtomicExpr, whose type is the pointee's, no qualifier
+%% and no _Atomic on it): `sizeof(__atomic_fetch_add(&i, 1, 5))' and `__typeof__(__atomic_load_n(&l, 5)) k' were `not lowered yet'
+ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_expr(B, K), !,
+    (   K == bool -> T = base([], [bool]) ; K == void -> T = base([], [void])
+    ;   ccl_type_of(P, PT0), ccl_unref(PT0, PT), catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), ccl_strip_quals(T0, T) ).
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- atom(B), ccl_trap_builtin(B, _, _, _), !.   % the traps, of no value (1.6.10): `c ? (void)0 : __builtin_verbose_trap(...)'
 ccl_type_of(call(id('__builtin_constant_p'), [_]), base([], [int])) :- !.   % clang's hints and sizes (1.6.81), ir_call/4's
@@ -1881,7 +1895,8 @@ ccl_no_data_members(Ms) :- \+ ( member(member(T, _, W), Ms), \+ ccl_empty_data_m
 ccl_empty_data_member(T, W) :- W == no_unique_address, catch(ccl_resolve_type(T, T1), _, fail), ccl_empty_layout(T1).
 ccl_bit_width(int(W), W) :- !.
 ccl_bit_width(W, W) :- integer(W), !.
-ccl_bit_width(E, W) :- ccl_const_eval(E, W).
+ccl_bit_width(E, W) :- ccl_const_eval(E, W), !.
+ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_value(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
 ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).
@@ -1929,6 +1944,7 @@ ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
+ccl_add_gattr(G, T0, T) :- ( T0 = ref(Q, T1), T = ref([gattr(G)|Q], T1) ; T0 = rref(Q, T1), T = rref([gattr(G)|Q], T1) ), is_list(Q), ( G = fattr(_) ; G = deprecated(_, _) ), !.   % a function's that gives a reference (1.6.196)
 ccl_add_gattr(_, T, T).
 ccl_add_cc(K, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ( ccl_gattr_of(R0, cc(_)) -> R = R0 ; ccl_add_cc_q(R0, K, R) ).
 ccl_add_cc(K, ptr(Q, T0), ptr(Q, T)) :- !, ccl_add_cc(K, T0, T).
@@ -1949,6 +1965,8 @@ ccl_gattr_of(base(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(ptr(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(arr(_, T), G) :- !, ccl_gattr_of(T, G).
 ccl_gattr_of(fn(R, _, _), G) :- ccl_gattr_of(R, G).
+ccl_gattr_of(ref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
+ccl_gattr_of(rref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_asm_of(base(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ptr(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ref(_, T), N, S) :- !, ccl_asm_of(T, N, S).

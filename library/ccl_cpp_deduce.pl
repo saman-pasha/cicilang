@@ -104,6 +104,10 @@ cpp_all_bound(TPs, Ts, B) :- \+ ( member(tparam(_, P, _), TPs), cpp_names_in(Ts,
 cpp_path_dependent(Path, TPs) :- member(tparam(_, P, _), TPs), cpp_names_in(Path, P), !.
 cpp_signature_holds(F, TPs, Ps, Explicit, As, B) :- cpp_signature_holds(F, TPs, Ps, false, Explicit, As, B).
 cpp_signature_holds(F, TPs, Ps, Var, Explicit, As, B) :- cpp_where(sig(F), cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B)).
+%% TWO ARGUMENTS THAT DEDUCE TWO TYPES FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE (1.6.196; [temp.deduct.type]/2): `t2(1, 2.5)' over
+%% `template <class T> void t2(T, T)' took the first and converted the second. Of the program's templates, in its code, between two
+%% arithmetic types
+cpp_signature_holds_(F, TPs, Ps, _, [], As, _) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), catch(cpp_rc_deduced(TPs, Ps, As, [], conflict(_, _, _)), _, fail), !, cpp_refuse(0, argument_mismatch).
 cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_arity_holds(F, Ps, Var, As),
     ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
@@ -349,10 +353,13 @@ cpp_tmpl_type_ok(Mode, C, PT1, A) :-
 cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :-
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
-    ;   nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),
+    ;   nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
         (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, F), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) ) ).
+%% ... THE LINE THAT ASKS THE PROGRAM'S INSTANCE FIRST, and the instance whose body asks it (1.6.196), for clang's note `in instantiation of
+%% function template specialization 'f<int>' requested here' under the instance's first word (ir_inst_chain/2)
+cpp_inst_asked(Name, M0) :- ( nb_getval('$cpp_in_lib', no), atom(Name), \+ '$cpp_inst_at'(Name, _, _), nb_current('$cpp_line', L), integer(L), L > 0 -> ( member(P, M0), atom(P), '$cpp_inst_at'(P, _, _) -> true ; P = none ), assertz('$cpp_inst_at'(Name, L, P)) ; true ).
 %% ... and the program's own template's instance is kept with what its Itanium name is made of (1.6.132), for GCC's alias of it
 %% (cpp_own_itanium_fn/2): its template, the parameters' bindings, its result and its parameters as the template writes them
 cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V) :- ( atom(F), \+ catch(cpp_hdr_ns(F, [_|_]), _, fail), \+ catch('$cpp_lib'(F), _, fail) -> assertz('$cpp_fninst'(Name, F, TPs, B, Ret, Ps, V)) ; true ).
@@ -1079,7 +1086,7 @@ cpp_shadow([_|TPs], B0, B) :- cpp_shadow(TPs, B0, B).
 %% a fold: right, E1 op (E2 op (... op En)); left, ((E1 op E2) op ...) op En; empty: what the standard gives && || and ,
 cpp_fold_right(Op, [], R) :- !, cpp_fold_empty(Op, R).
 cpp_fold_right(_, [E], E) :- !.
-cpp_fold_right(Op, [E|Es], R) :- cpp_fold_right(Op, Es, R1), cpp_fold_op(Op, E, R1, R).
+cpp_fold_right(Op, [E|Es], R) :- cpp_fold_right(Op, Es, R1), cpp_fold_op(Op, E, R1, R).   % the program's `operator,' groups as the fold does (1.6.196, cpp_comma_two/5)
 cpp_fold_left(Op, [], R) :- !, cpp_fold_empty(Op, R).
 cpp_fold_left(Op, [E|Es], R) :- cpp_fold_left_(Op, Es, E, R).
 cpp_fold_left_(_, [], R, R).
@@ -1115,7 +1122,7 @@ cpp_member_instance_of(C, M, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, Name) :
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
-    ;   cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).
+    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).
 cpp_member_explicit_candidate([TPs-Mem|Cs], C, M, Explicit, TPs1, Mem1, B) :-
     (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_bind_explicit(TPs, Explicit, B0), cpp_bind_defaults(TPs, B0, B),
                 \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ), cpp_constraints_hold(M, TPs, B) ))),
@@ -1162,7 +1169,7 @@ cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
-    ;   cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
+    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
 %% ... and the instance of a member template of the program's class is kept with what its Itanium name is made of (1.6.171,
 %% cpp_ita_member_instance/10 in cpp_member_itas/0): its class, the template's name, the parameters' bindings, its result and
 %% its parameters as the template writes them, its qualifiers
@@ -1182,7 +1189,7 @@ cpp_member_holding([TPs-method(L, Qs, Ret, M, Ps0, V, Body)|Cs], C, Explicit, As
 cpp_own_mt_sig(C, M, G) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C) -> V = M ; V = none ), ( nb_current('$cpp_own_mt', V0) -> true ; V0 = none ), nb_setval('$cpp_own_mt', V),
     ( catch(G, E, ( nb_setval('$cpp_own_mt', V0), throw(E) )) -> nb_setval('$cpp_own_mt', V0) ; nb_setval('$cpp_own_mt', V0), fail ).
 %% ... and one that an argument misfits is noted, for the words of the call that no member takes (1.6.66, cpp_member_tmpl_misfit/3)
-cpp_note_mt_misfit(C, M, W) :- ( W == argument_mismatch, nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C) -> nb_setval('$cpp_mt_misfit', C-M) ; true ).
+cpp_note_mt_misfit(C, M, W) :- ( ( W == argument_mismatch ; W = cannot_deduce(_) ), nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C) -> nb_setval('$cpp_mt_misfit', C-M) ; true ).
 %% A MEMBER TEMPLATE'S REQUIRES-CLAUSE KEPT AMONG ITS QUALIFIERS is part of the candidate (0.112, [temp.constr]): checked
 %% under the deduced bindings, an unmet one is no candidate -- chosen and then skipped at its emission, its name was
 %% noted made and the call named nothing
