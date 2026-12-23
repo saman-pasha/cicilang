@@ -2999,9 +2999,8 @@ dr_dt_before(Hd, [], Hd).
 %% ... a constructor's initializers name no type: `R() : S(1) {}'
 dr_dt_noinit(Hd, Hd1) :- append(A, [tok(p, ')', L), tok(p, ':', _)|_], Hd), \+ member(tok(p, '?', _), A), !, append(A, [tok(p, ')', L)], Hd1).
 dr_dt_noinit(Hd, Hd).
-%% `struct S;' again, `using S::S;'
+%% `struct S;' again
 dr_dt_again([tok(_, K, _)|R]) :- memberchk(K, [struct, class, union, enum]), !, dr_dt_attrs(R, _, R1), ( R1 = [tok(id, _, _)] ; R1 = [tok(_, C, _), tok(id, _, _)], memberchk(C, [class, struct]) ), !.
-dr_dt_again([tok(_, using, _), tok(id, N, _), tok(p, '::', _), tok(id, N, _)]).
 %% a typedef's and an alias's names
 dr_dt_simple(Hd, Sc, D0, D) :- dr_dt_bare(Hd, Bs), Bs = [tok(_, using, _), tok(id, N, _), tok(p, '=', _)|_], dr_dt_dep(Hd, d(LA, M)), !, D = [t(N, type, Sc, LA, M, N)|D0].
 dr_dt_simple(Hd, Sc, D0, [t(Nm, type, Sc, LA, M, Nm)|D0]) :- dr_dt_class(Hd, _, Nm, d(LA, M)), Nm \== none, !.

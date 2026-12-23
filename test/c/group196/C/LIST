@@ -192,3 +192,4 @@ nodisc|w|nodisc2.c|-std=c23
 nodisc|w|nodisc3.cpp
 nodisc|r|nodisc4.cpp|-std=c++17 -Wl,--no-as-needed -lc++abi
 nodisc|w|nodisc5.cpp
+cppdep|w|cppdep14.cpp
