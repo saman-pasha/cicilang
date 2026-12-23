@@ -52,10 +52,10 @@ cpp_trait_types([A|As], [T|Ts]) :- cpp_trait_type(A, T), cpp_trait_types(As, Ts)
 %% user-written special member, and the NOTHROW ones answer the declarations (0.193, below)
 cpp_trait_n('__is_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_nothrow_q(cpp_nothrow_ctor(T, Args)) -> V = true ; V = false ).
-cpp_trait_n('__is_trivially_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_trivial_type(T) -> V = true ; V = false ).
+cpp_trait_n('__is_trivially_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_trivially_made(T, Args) -> V = true ; V = false ).
 cpp_trait_n('__is_assignable', T, [F], V) :- !, ( cpp_assignable(T, F) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_assignable', T, [F], V) :- !, ( cpp_assignable(T, F), cpp_nothrow_q(cpp_nothrow_assign(T, F)) -> V = true ; V = false ).
-cpp_trait_n('__is_trivially_assignable', T, [F], V) :- !, ( cpp_assignable(T, F), cpp_trivial_type(T) -> V = true ; V = false ).
+cpp_trait_n('__is_trivially_assignable', T, [F], V) :- !, ( cpp_assignable(T, F), cpp_trivially_put(T, F) -> V = true ; V = false ).
 cpp_trait_n(N, F, [T], V) :- memberchk(N, ['__is_convertible', '__is_convertible_to']), !, ( cpp_convertible(F, T) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_convertible', F, [T], V) :- !, ( cpp_convertible(F, T), cpp_nothrow_q(cpp_nothrow_ctor(T, [F])) -> V = true ; V = false ).
 cpp_trait_n('__is_base_of', B, [D], V) :- !, ( cpp_base_of(B, D) -> V = true ; V = false ).
@@ -95,7 +95,9 @@ cpp_nothrow_assign_c(C, K) :- cpp_class(C, cls(_, _, Ms, _, _, _)),
     ;   K == rref, \+ ( member(method(_, _, _, operator('='), [P], _, _), Ms), cpp_special_param(P, C, rref) ), member(method(_, Qs, _, operator('='), [P], _, _), Ms), cpp_special_param(P, C, ref) -> cpp_qs_nothrow(C, Qs, [P])
     ;   cpp_nothrow_parts(C, assign(K)) ).
 %% the implicit member's: each data member's and base sub-object's own (an array's element's; a scalar's and a reference's never throws)
-cpp_nothrow_parts(C, Op) :- cpp_class_l(C, cls(_, Data, _, _, _)), forall(member(member(MT, _, _), Data), cpp_nothrow_part(MT, Op)).
+cpp_nothrow_parts(C, Op) :- cpp_part_types(C, Ts), forall(member(T, Ts), cpp_nothrow_part(T, Op)).   % the bases among them (1.6.196): the implicit move of a `struct B : A' whose A has a move that may throw was said not to throw, and std::vector moved where it copies
+%% the types of a class's direct bases and of its data members
+cpp_part_types(C, Ts) :- cpp_class_l(C, cls(_, Data, _, _, _)), ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ), findall(T, ( member(B, Bs), T = base([], [typedef(B)]) ; member(member(T, N, _), Data), \+ sub_atom(N, 0, 1, _, '$') ), Ts).
 cpp_nothrow_part(T0, Op) :- catch(ccl_resolve_type(T0, T), _, fail), !,
     (   T = arr(_, E) -> cpp_nothrow_part(E, Op)
     ;   ( T = ref(_, _) ; T = rref(_, _) ) -> true
@@ -125,7 +127,7 @@ cpp_base_of(B, D) :- \+ cpp_class_of_type(B, _), \+ cpp_class_of_type(D, _), ccl
 cpp_derives(C, C) :- !.
 cpp_derives(D, C) :- ( cpp_base_scope(D, B) ; catch('$cpp_base_slot'(D, B, _), _, fail) ; cpp_class_l(D, cls(B, _, _, _, _)), B \== none ), cpp_derives(B, C), !.   % ... the first base too, virtual or not (the dynamic_cast clause of 0.108, once a second definition of this name; one predicate since 0.112)
 cpp_constructible(T, Args) :- Args = [_|_], ccl_std_at_least(20), cpp_agg_constructible(T, Args), !.   % AN AGGREGATE FROM VALUES, from C++20 on (0.197), below
-cpp_constructible(T, []) :- !, ccl_unref(T, T1),
+cpp_constructible(T, []) :- !, \+ T = ref(_, _), \+ T = rref(_, _), ccl_unref(T, T1),   % no reference is made of nothing (1.6.196)
     ( cpp_class_of_type(T1, C) -> ( \+ cpp_has_ctors(C) -> true ; cpp_ctor_arity_fits(C, 0) -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_trivial_default(C) )   % `allocator() = default' is dropped as the implicit one: still default-constructible -- AND SO IS A CLASS WHOSE IMPLICIT DEFAULT CONSTRUCTOR IS MADE (cpp_implicit_ctor_needed): libc++ 18's `allocator<T> : private __non_trivial_if<...>' has `allocator() = default' over a base with a constructor, so the implicit one constructs that base and is no trivial default; answered 0, `is_default_constructible<allocator<...>>' rejected `__compressed_pair''s only default constructor (a template guarded by it), and the tree's `__pair1_' was left to an implicit constructor that did not exist
     ; \+ ccl_resolve_type(T1, base(_, [void])) ).
 %% ... AND FROM VALUES ([dcl.init], [over.match.ctor]; 0.200): a reference binds as [dcl.init.ref] has it (cpp_ref_constructible/3); a
@@ -137,7 +139,7 @@ cpp_constructible(T, []) :- !, ccl_unref(T, T1),
 %% of a class whose copy constructor is deleted. A value the tables cannot type keeps the arity's answer.
 cpp_constructible(T, Args) :- member(A, Args), cpp_untyped_arg(A), !, cpp_constructible_arity(T, Args).
 cpp_constructible(T, [F]) :- cpp_ref_target(T, K, R), !, cpp_ref_constructible(K, R, F).
-cpp_constructible(T, [F]) :- !, ccl_unref(T, T1), ( cpp_class_of_type(T1, C) -> cpp_class_constructible(C, T1, [F]) ; cpp_scalar_constructible(T1, F) ).
+cpp_constructible(T, [F]) :- !, ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail), ( cpp_class_of_type(T1, C) -> cpp_class_constructible(C, T1, [F]) ; cpp_scalar_constructible(T1, F) ).
 cpp_constructible(T, Args) :- ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_class_constructible(C, T1, Args).
 cpp_constructible_arity(T, [F]) :- !, ccl_unref(T, T1), ccl_unref(F, F1),                       % the ARGUMENT unreffed too: `__is_constructible(T, T &&)' is T's copy or move
     ( cpp_class_of_type(T1, C) -> ( cpp_class_of_type(F1, C) -> true ; cpp_has_ctors(C) -> cpp_ctor_arity_fits(C, 1) ; cpp_convertible(F1, T1) )
@@ -277,7 +279,7 @@ cpp_part_trivial(T0) :- catch(ccl_resolve_type(T0, T), _, fail), !, ( T = arr(_,
 cpp_part_trivial(_).
 %% a class's copies are trivial ([class.copy.ctor]/11, [class.copy.assign]/9): it writes no copy or move constructor, no `operator='
 %% and no destructor, and its parts need none
-cpp_copies_trivial(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ cpp_user_copy_ctor(C), \+ member(dtor(_, _, _), Ms), \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ cpp_implicit_dtor_needed(C).
+cpp_copies_trivial(C) :- \+ ( member(Op, [copy, move, copy_assign, move_assign, dtor]), cpp_special_class(Op, C, user) ).   % by its bases' and its members' too (1.6.196)
 %% A SCALAR FROM ONE VALUE ([dcl.init]/17.7, [over.match.conv]): what converts to it implicitly, and by direct-initialization a
 %% class value's `explicit' conversion function too and a null pointer to `bool' ([conv.bool])
 cpp_scalar_constructible(T1, F) :- cpp_value_cat(F, _, X),
@@ -292,9 +294,10 @@ cpp_scalar_constructible(T1, F) :- cpp_value_cat(F, _, X),
 %% too. A value the tables cannot type keeps that answer.
 cpp_assignable(T, F) :- cpp_untyped_arg(F), !, ccl_unref(T, T1), ccl_unref(F, F1),
     ( cpp_class_of_type(T1, C) -> ( cpp_class_of_type(F1, C) -> true ; cpp_assign_member(C) ) ; cpp_convertible(F1, T1) ).
-cpp_assignable(T, F) :- ccl_unref(T, T1),
-    (   cpp_class_of_type(T1, C) -> ( cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C) -> ( cpp_assign_there(C, F) -> true ; cpp_assign_takes(C, F) ) ; cpp_assign_takes(C, F) )
+cpp_assignable(T, F) :- ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),   % no array is assigned (1.6.196)
+    (   cpp_class_of_type(T1, C) -> \+ ( T1 = base(Q, _), is_list(Q), memberchk(const, Q), cpp_class_l(C, _), \+ cpp_const_assign(C) ), ( cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C) -> ( cpp_assign_there(C, F) -> true ; cpp_assign_takes(C, F) ) ; cpp_assign_takes(C, F) )
     ;   cpp_ref_target(T, lvalue, _) -> cpp_value_cat(F, _, X), cpp_convertible(X, T1), \+ cpp_plain_unassignable(T1) ).
+cpp_const_assign(C) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator('='), _, _, _), Ms) ; '$cpp_mt'(C, _, _, method(_, Qs, _, operator('='), _, _, _)) ), memberchk(const, Qs), !.   % a const object's own
 cpp_assign_takes(C, F) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), [P], _, _), Ms), ( P = param(PT0, _) ; P = param(PT0, _, _) ),
     catch(cpp_in_class(C, cpp_param_ref(PT0, PT)), error(not_lowered(_), _), fail), cpp_value_binds(PT, F), !.
 cpp_assign_takes(C, F) :- '$cpp_mt'(C, _, TPs, method(_, Qs, _, operator('='), [P], _, _)), cpp_tmpl_takes(user, C, TPs, Qs, [P], [F]), !.
@@ -390,7 +393,39 @@ cpp_quals_added(ptr(QF, A), ptr(QT, B)) :- !, forall(member(Q, QF), memberchk(Q,
 cpp_quals_added(arr(N1, A), arr(N2, B)) :- !, N1 == N2, cpp_quals_added(A, B).   % an array's element carries the array's qualifiers ([basic.type.qualifier]/3): `int (*)[]' converts to `const int (*)[]' -- libc++ 18's `__span_array_convertible', which `span<const int>(span<int>)' asks (0.117)
 cpp_quals_added(A, B) :- cpp_same_type(A, B).
 cpp_trivial_type(T) :- ccl_unref(T, T1), ( cpp_class_of_type(T1, C) -> cpp_trivial_class(C) ; true ).
-cpp_trivial_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(M, Ms), M = ctor(_, _, _, _, _), cpp_user_ctor(M) ), \+ member(dtor(_, _, _), Ms), \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ cpp_implicit_dtor_needed(C).
+cpp_trivial_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(M, Ms), M = ctor(_, _, _, _, _), cpp_user_ctor(M) ), \+ member(dtor(_, _, _), Ms), \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ cpp_implicit_dtor_needed(C), \+ cpp_implicit_ctor_needed(C).   % a base, a member or a default member initializer to construct (1.6.196): `new D[3]' of a D whose base has a constructor ran none, its bytes as they were
+%% THE TRIVIAL SPECIAL MEMBERS OF A TYPE (1.6.196; [class.prop]/1, [class.copy.ctor]/11, [class.copy.assign]/9, [class.dtor]/8, [class.default.ctor]/3):
+%% cpp_special(Op, T, R), Op the copy, the move, their assignments, the destructor or the default constructor, R triv, user or gone. A
+%% written one that is not defaulted is user's, a deleted one is gone, a defaulted or an implicit one is its bases' and its members'
+%% together, no trivial one in a class with a virtual function or a virtual base; a move that the class does not declare is its
+%% copy. `struct D : B {}' and a member of a B with a copy constructor of its own were trivially copyable to the traits, so that
+%% libc++ moved a vector's elements by their bytes, B's constructor not called; and a class with a constructor of the program's own
+%% was not trivially copyable, which the default constructor has no part in
+cpp_special(Op, T0, R) :- ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, ( memberchk(Op, [copy, move, dtor]) -> R = triv ; R = gone ).
+cpp_special(Op, T0, R) :- cpp_type(T0, T1), ccl_resolve_type(T1, T),
+    (   T = arr(_, E) -> cpp_special(Op, E, R)
+    ;   memberchk(Op, [copy_assign, move_assign]), ( T1 = base(Q, _) ; T1 = ptr(Q, _) ), is_list(Q), memberchk(const, Q) -> R = gone
+    ;   cpp_class_of_type(T1, C), cpp_class_l(C, _) -> cpp_special_class(Op, C, R)
+    ;   ( T = base(_, [struct(_, Ms0)]) ; T = base(_, [union(_, Ms0)]) ), Ms0 \== none, ccl_members_of(T, Ms) -> findall(M, member(member(M, _, _), Ms), Ts), cpp_special_all(Ts, Op, triv, R)
+    ;   R = triv ).
+cpp_special_class(Op, C, R) :- memberchk(Op-K, [copy-copy_ctor, move-move_ctor, copy_assign-copy_assign, move_assign-move_assign, dtor-dtor, default-default]),
+    (   K \== default, cpp_sdecl(C, K, B) -> ( B == delete -> R = gone ; B == default -> cpp_special_parts(Op, C, R) ; R = user )
+    ;   Op == default -> ( cpp_implicit_ctor_needed(C) -> R = user ; cpp_trivial_default(C) -> cpp_special_parts(Op, C, R) ; R = user )
+    ;   Op == move -> ( cpp_special_undeclared(C, [copy_ctor, copy_assign, move_assign, dtor]) -> cpp_special_parts(Op, C, R) ; cpp_special_class(copy, C, R) )
+    ;   Op == move_assign -> ( cpp_special_undeclared(C, [copy_ctor, copy_assign, move_ctor, dtor]) -> cpp_special_parts(Op, C, R) ; cpp_special_class(copy_assign, C, R) )
+    ;   memberchk(Op, [copy, copy_assign]), ( cpp_sdecl(C, move_ctor, _) ; cpp_sdecl(C, move_assign, _) ) -> R = gone
+    ;   cpp_special_parts(Op, C, R) ).
+cpp_special_undeclared(C, Ks) :- \+ ( member(K, Ks), cpp_sdecl(C, K, _) ).
+cpp_special_parts(Op, C, R) :- cpp_part_types(C, Ts), ( Op \== dtor, cpp_dynamic_class(C) -> R0 = user ; R0 = triv ), cpp_special_all(Ts, Op, R0, R).
+cpp_special_all([], _, R, R).
+cpp_special_all([T|Ts], Op, R0, R) :- cpp_special(Op, T, R1), ( ( R1 == gone ; R0 == gone ) -> R2 = gone ; ( R1 == user ; R0 == user ) -> R2 = user ; R2 = triv ), cpp_special_all(Ts, Op, R2, R).
+cpp_special_triv(Op, T) :- catch(cpp_special(Op, T, R), error(not_lowered(_), _), fail), R == triv.
+%% every one that is there is trivial, the destructor among them, and one of the copies is there
+cpp_trivially_copyable(T) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_special_triv(dtor, T), catch(findall(R, ( member(Op, [copy, move, copy_assign, move_assign]), cpp_special(Op, T, R) ), Rs), error(not_lowered(_), _), fail), \+ memberchk(user, Rs), memberchk(triv, Rs).
+cpp_trivially_made(T0, Args) :- ccl_unref(T0, T), ( catch(ccl_resolve_type(T, arr(_, E)), _, fail) -> cpp_trivially_made(E, Args)
+    ;   cpp_class_of_type(T, C) -> cpp_special_triv(dtor, T), ( Args == [] -> cpp_special_triv(default, T) ; Args = [A], ccl_unref(A, A1), cpp_class_of_type(A1, D), ( D == C -> true ; cpp_derives(D, C) ), ( A = ref(_, _) -> Op = copy ; A1 = base(Q, _), is_list(Q), memberchk(const, Q) -> Op = copy ; Op = move ), cpp_special_triv(Op, T) )
+    ;   cpp_special_triv(dtor, T), ( Args == [] -> true ; Args = [_] -> cpp_special_triv(copy, T) ; true ) ).
+cpp_trivially_put(T0, F) :- ccl_unref(T0, T), ( cpp_class_of_type(T, C) -> ccl_unref(F, F1), cpp_class_of_type(F1, D), ( D == C -> true ; cpp_derives(D, C) ), ( ( F = ref(_, _) ; F1 = base(Q, _), is_list(Q), memberchk(const, Q) ) -> Op = copy_assign ; Op = move_assign ), cpp_special_triv(Op, T) ; cpp_special_triv(copy_assign, T) ).
 cpp_has_dtor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( memberchk(dtor(_, _, _), Ms) -> true ; cpp_implicit_dtor_needed(C) ).
 cpp_trait_type(type(T0), T) :- !, cpp_type(T0, T).
 cpp_trait_type(id(N), T) :- cpp_type(base([], [typedef(N)]), T), !.
@@ -433,7 +468,10 @@ cpp_trait_of('__is_member_function_pointer', R, V) :- !, ( R = memptr(_, _, T), 
 cpp_trait_of('__is_member_object_pointer', R, V) :- !, ( R = memptr(_, _, T), \+ ccl_resolve_type(T, fn(_, _, _)) -> V = true ; V = false ).
 cpp_trait_of('__is_final', R, V) :- ( cpp_class_of_type(R, C), '$cpp_final'(C) -> V = true ; V = false ).   % a class declared `final' (0.206; [meta.unary.prop]): it was false for every class
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_null_pointer', '__is_nullptr']), ( R = base(_, [nullptr_t]) -> V = true ; V = false ).   % `std::nullptr_t', a type of its own (0.206): it was false
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_copyable', '__is_trivial', '__is_pod', '__is_standard_layout', '__is_literal_type', '__is_trivially_copy_constructible', '__is_trivially_move_constructible']), ( cpp_trivial_type(R) -> V = true ; V = false ).
+cpp_trait_of('__is_trivially_copyable', R, V) :- !, ( cpp_trivially_copyable(R) -> V = true ; V = false ).
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_trivially_copyable(R), cpp_special_triv(default, R) -> V = true ; V = false ).
+cpp_trait_of(N, R, V) :- memberchk(N-Op, ['__is_trivially_copy_constructible'-copy, '__is_trivially_move_constructible'-move]), !, ( cpp_special_triv(dtor, R), cpp_special_triv(Op, R) -> V = true ; V = false ).
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_standard_layout', '__is_literal_type']), ( cpp_trivial_type(R) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
@@ -455,7 +493,7 @@ cpp_unique_repr(arr(_, E)) :- !, catch(ccl_resolve_type(E, RE), _, fail), cpp_un
 cpp_unique_repr(R) :- ( ccl_is_float(R) ; ccl_is_decimal(R) ; ccl_is_complex(R) ), !, fail.
 cpp_unique_repr(R) :- R = base(_, S), memberchk(bitint(E), S), !, ccl_bitint_width(E, W), catch(ccl_size_of(R, N), _, fail), W =:= N * 8.
 cpp_unique_repr(R) :- ( ccl_is_integer(R) ; R = ptr(_, _) ; R = memptr(_, _, _) ), !.
-cpp_unique_repr(R) :- \+ R = ref(_, _), \+ R = rref(_, _), cpp_trivial_type(R), \+ ( cpp_class_of_type(R, C), cpp_polymorphic(C) ),
+cpp_unique_repr(R) :- \+ R = ref(_, _), \+ R = rref(_, _), cpp_trivially_copyable(R), \+ ( cpp_class_of_type(R, C), cpp_polymorphic(C) ),
     ( cpp_class_of_type(R, C), catch(ccl_tag(C, TMs), _, fail), is_list(TMs) -> Ms0 = TMs ; cpp_class_of_type(R, C), cpp_class_l(C, cls(_, Data, _, _, _)) -> Ms0 = Data ; catch(ccl_members_of_(R, Ms0), _, fail) ),   % a class's tag, its base sub-objects among its members
     ccl_data_members(Ms0, Ms), Ms \== [], \+ memberchk(member(_, '$vptr', _), Ms),
     forall(member(member(MT, _, _), Ms), ( catch(ccl_resolve_type(MT, RM), _, fail), cpp_unique_repr(RM) )),
