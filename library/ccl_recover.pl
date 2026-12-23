@@ -364,7 +364,7 @@ ccl_rc_enum_([T|Ts0], [T|Ts]) :- ccl_rc_enum_(Ts0, Ts).
 ccl_rc_enum_value([T|Ts], D, R) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', '}']) -> R = [T|Ts] ; ccl_rc_step(T, D, D1), ccl_rc_enum_value(Ts, D1, R) ).
 ccl_rc_enum_value([], _, []).
 %% the read's errors wait for their places in the lowering's words, and its names left out say nothing
-ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es1), findall(L-E, ( member(E, Es1), ir_rc_place(E, P, L0), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail) -> true ; L = 0 ) ), LEs), keysort(LEs, Ss), forall(member(_-E, Ss), ir_rc_pend(E, file)),   % in the order of the text: the walk of the definitions comes at the read's end
+ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es00), maplist(dr_en_own_line, Es00, Es1), findall(L-E, ( member(E, Es1), ir_rc_place(E, P, L0), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail) -> true ; L = 0 ) ), LEs), keysort(LEs, Ss), forall(member(_-E, Ss), ir_rc_pend(E, file)),   % in the order of the text: the walk of the definitions comes at the read's end
     ( nb_current('$ccl_rc_own', Eo), Eo \== none -> ir_rc_words(W), nb_setval('$ir_rc_first', f(Eo, W)) ; true ),   % a stop with no words of clang's, said where no error of clang's is
     ( nb_current('$ccl_rc_names', Ns), is_list(Ns) -> true ; Ns = [] ), nb_setval('$ir_apoison', Ns), ( nb_current('$ccl_rc_members', Ms), is_list(Ms) -> true ; Ms = [] ), nb_setval('$ir_mpoison', Ms).
 
@@ -436,7 +436,7 @@ dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
     ;   dr_en_decl(Rs, T, N, D, M, L0) ).
 dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
 %% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration
-dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', ',', '(']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
+dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', ',', '(', '}']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
 dr_en_stmt([], _, St, St).
 dr_en_stmt([T|Rs], D, St0, St) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0, St0 \== [] -> St = St0 ; D1 is D + 1, dr_en_stmt(Rs, D1, [T|St0], St) )
     ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> St = St0 ; D1 is D - 1, dr_en_stmt(Rs, D1, [T|St0], St) )
@@ -444,23 +444,31 @@ dr_en_stmt([T|Rs], D, St0, St) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}
 dr_en_label(F, N, L, L0) :- dr_en_back(F, L, Rs), findall(L1, ( append(_, [tok(p, ':', _), tok(id, N, L1), tok(p, X, _)|_], Rs), memberchk(X, [';', '{', '}', ':', ')']) ), Ls), Ls = [_|Ls1], last(Ls1, L0), !.
 dr_en_const_member([tok(kw, const, _)|Ts], M, L, L0) :- append(Pre, [tok(id, M, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '[', ':']), \+ ( member(tok(p, Y, _), Pre), memberchk(Y, [';', '{', '}', '(', ')', '=']) ), integer(L0), L0 =< L.
 dr_en_const_member([_|Ts], M, L, L0) :- dr_en_const_member(Ts, M, L, L0).
+%% THE LINE OF THE REFUSED NAME ITSELF, where its declaration begins on an earlier one: an enumerator of a body of several lines,
+%% a typedef's name after its record, a function's under its result's type
+dr_en_own_line(error(refusal(M, here(F, L)), prev(K, N, L)), error(refusal(M, here(F, L1)), prev(K, N, L1))) :- K \== member, catch(dr_file_tokens(F, Ts), _, fail), append(Pre, [tok(id, N, L1), Nx|_], Ts), integer(L1), L1 >= L,
+    ( memberchk(K, [tag, use, incompatible]) -> last(Pre, tok(kw, W, _)), memberchk(W, [struct, union, enum]) ; Nx = tok(p, X, _), memberchk(X, [',', '=', '}', ';', '(', '[', ')']) ), !.
+dr_en_own_line(E, E).
 %% ... a file scope's name defined or declared before, in the file or in a header of the program's own (ccl_redefinitions/3)
 dr_en_prev(member, N, L, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
-dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), nb_setval('$dr_en_bad', [b(N, L, F)|Bs]), nb_setval('$dr_en_skip', Bs), dr_en_back(F, L, Rs0), dr_en_file_drop(Rs0, K, N, Rs),
-    (   K == use, dr_en_file(Rs, none, tag, N, L0, _) -> P = F, W = 'previous use is here'
-    ;   dr_en_file(Rs, none, K, N, L0, W) -> P = F
-    ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W) ), !,
+dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), nb_setval('$dr_en_bad', [b(N, L, F)|Bs]), nb_setval('$dr_en_skip', Bs), dr_en_back(F, L, Rs0),
+    ( dr_en_file(Rs0, none, own, N, L, _, R1) -> Rs = R1 ; Rs = Rs0 ),   % ... before the refused declaration itself, where the line names it
+    (   K == use, dr_en_file(Rs, none, tag, N, L0, _, _) -> P = F, W = 'previous use is here'
+    ;   dr_en_file(Rs, none, K, N, L0, W, _) -> P = F
+    ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W, _) ), !,
     ( K == kind -> W1 = 'previous definition is here' ; W1 = W ), dr_note_line(P, L0, [W1]).
-dr_en_file_drop([T|Rs], K, N, R) :- ( T = tok(id, N, _) -> R = Rs ; dr_en_file_drop(Rs, K, N, R) ).
-dr_en_file([T|Rs], After, K, N, L0, W) :-
-    (   T = tok(p, '}', _) -> dr_en_braces(Rs, 1, In, Rs1), dr_en_in(K, In, Rs1, N, L0, W, Rs2), ( var(Rs2) -> true ; dr_en_file(Rs2, [tok(p, '{', 0)], K, N, L0, W) )
-    ;   T = tok(id, N, L1), \+ ( nb_getval('$dr_en_skip', Bs), member(b(N0, L2, _), Bs), N0 == N, L2 == L1 ), dr_en_kind(K, T, Rs, After, W0) -> L0 = L1, W = W0   % ... none that was refused itself: it merged with nothing
-    ;   ( After == none -> A1 = [T] ; A1 = [T|After] ), dr_en_file(Rs, A1, K, N, L0, W) ).
+%% ... own: the refused one's own name, at its line, whatever it declares
+dr_en_file([tok(_, _, L)|_], _, own, _, L0, _, _) :- integer(L), L < L0, !, fail.
+dr_en_file([T|Rs], After, K, N, L0, W, R) :-
+    (   T = tok(p, '}', _) -> dr_en_braces(Rs, 1, In, Rs1), dr_en_in(K, In, Rs1, N, L0, W, Rs2), ( var(Rs2) -> R = Rs1 ; dr_en_file(Rs2, [tok(p, '{', 0)], K, N, L0, W, R) )
+    ;   T = tok(id, N, L1), \+ ( nb_getval('$dr_en_skip', Bs), member(b(N0, L2, _), Bs), N0 == N, L2 == L1 ), dr_en_kind(K, T, Rs, After, W0) -> L0 = L1, W = W0, R = Rs   % ... none that was refused itself: it merged with nothing
+    ;   ( After == none -> A1 = [T] ; A1 = [T|After] ), dr_en_file(Rs, A1, K, N, L0, W, R) ).
 dr_en_braces([T|Rs], D, In, R) :- ( T = tok(p, '}', _) -> D1 is D + 1 ; T = tok(p, '{', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> In = [], R = Rs ; In = [T|In1], dr_en_braces(Rs, D1, In1, R) ).
 %% ... an enumerator stands in its enumeration's braces, the last token first
-dr_en_in(K, In, Rs, N, L0, 'previous definition is here', _) :- memberchk(K, [enumerator, any, kind]), ( Rs = [tok(kw, enum, _)|_] ; Rs = [tok(id, _, _), tok(kw, enum, _)|_] ), append(Pre, [tok(id, N, L0)|Po], In), ( Pre == [] ; last(Pre, tok(p, X, _)), memberchk(X, [',', '=']) ), ( Po == [] ; Po = [tok(p, ',', _)|_] ), !.
+dr_en_in(K, In, Rs, N, L0, 'previous definition is here', _) :- memberchk(K, [enumerator, any, kind, own]), ( Rs = [tok(kw, enum, _)|_] ; Rs = [tok(id, _, _), tok(kw, enum, _)|_] ), append(Pre, [tok(id, N, L0)|Po], In), ( Pre == [] ; last(Pre, tok(p, X, _)), memberchk(X, [',', '=']) ), ( Po == [] ; Po = [tok(p, ',', _)|_] ), !.
 dr_en_in(_, _, Rs, _, _, _, Rs).
 %% ... a declaration's kind by what follows its name: a body or an initializer defines, `extern' and a prototype declare
+dr_en_kind(own, T, Rs, After, W) :- !, member(K, [any, typedef, use]), dr_en_kind(K, T, Rs, After, W), !.
 dr_en_kind(static, _, Rs, [A|_], 'previous declaration is here') :- !, dr_en_after(A), dr_en_declares(Rs).
 dr_en_kind(tag, _, [tok(kw, W, _)|_], [tok(p, '{', _)|_], 'previous definition is here') :- !, memberchk(W, [struct, union, enum]).
 dr_en_kind(use, _, [tok(kw, W, _)|_], _, 'previous use is here') :- !, memberchk(W, [struct, union, enum]).

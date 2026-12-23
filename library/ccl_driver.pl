@@ -2672,7 +2672,7 @@ dr_err_before_end(F, Es, EF, _, FL, w(_, P, _)) :- P == none, dr_fn_close(F, FL,
 %% that the file's tokens refuse, `'aligned' attribute requires an integer constant'
 dr_error_word(W) :- dr_hard_word(W), !.
 dr_error_word(w(What, _, _)) :- catch(once(dr_warn_words(What, _, Fl)), _, fail), Fl == error, !.
-dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, dr_fn_close(F, L0, C), ( member(E, Es), E < C -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.
+dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, dr_fn_close(F, L0, C), ( member(E, Es), ( E < C -> true ; E =:= C, E >= L0 ) -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.   % ... or on its one line (1.6.196)
 dr_fn_close(F, L0, C) :- catch(dr_close_line(F, L0, C0), _, fail), !, C = C0.
 dr_fn_close(_, L0, L0).
 %% ... the words of a function whose end comes after the error's line wait for the call after the error, as clang says them at
