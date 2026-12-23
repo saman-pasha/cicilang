@@ -123,10 +123,10 @@ ccl_tag(Tag, Ms) :- ccl_cached_named('$ccl_tag:', Tag, Ms, ccl_tab_find('$ccl_ta
 
 %% ---- constants ---------------------------------------------------------------------
 ccl_enum_value(N, V) :- ccl_en_find(N, V).
-%% THE PROGRAM'S NAMED CONSTANTS (0.195), a table of their own beside the enumerators' ('$ccl_consts', Name-Value, newest
-%% first; ccl_note_own_constants/1): an object is no enumerator to the passes that ask one (`decltype((K))' is a reference,
+%% THE PROGRAM'S NAMED CONSTANTS (0.195), a table of their own beside the enumerators' ('$ccl_consts', a name's
+%% newest value; ccl_note_own_constants/1): an object is no enumerator to the passes that ask one (`decltype((K))' is a reference,
 %% an enumerator is a prvalue), and a library header's are not in it, as a summary carries none
-ccl_named_constant(N, V) :- nb_current('$ccl_consts', L), memberchk(N-V0, L), !, V0 \= agg(_, _), V0 \= fconst(_), V = V0.   % ... nor a floating one's initializer (1.6.89)   % a structure's aggregate is no integer (0.257, ccl_const_agg/3)
+ccl_named_constant(N, V) :- atom(N), ccl_consts_get(N, V0), !, V0 \= agg(_, _), V0 \= fconst(_), V = V0.   % ... nor a floating one's initializer (1.6.89)   % a structure's aggregate is no integer (0.257, ccl_const_agg/3)
 %% AN ENUMERATOR'S TYPE IS ITS ENUM IN C++ ([dcl.enum]/5; 0.127), and the enum's name is a type. The table that keeps
 %% the values ('$ccl_enums', Name-Value) keeps the enum too, as an entry of its own, `'$t'(Name)-Tag', beside the value;
 %% and a SCOPED enum's tag as `'$s'(Tag)-1' (C++ asks it: a scoped enum converts to nothing implicitly). An entry of
@@ -262,7 +262,7 @@ ccl_zero_limbs([0|Ls], K0, K, L) :- !, K1 is K0 + 1, ccl_zero_limbs(Ls, K1, K, L
 ccl_zero_limbs([L|_], K, K, L).
 ccl_trailing_bits(V, T0, T) :- ( V /\ 1 =:= 1 -> T = T0 ; T1 is T0 + 1, V1 is V >> 1, ccl_trailing_bits(V1, T1, T) ).
 %% the aggregate a named constant of structure type holds, its own or a member's that is one in turn: its type and its items
-ccl_const_agg(id(N), T, Items) :- !, nb_getval('$ccl_scope', Ls), ( ccl_frame_with(Ls, N, Fr) -> ccl_fr_in(Fr, '$cv'(N), A) ; nb_current('$ccl_consts', L), memberchk(N-A, L) ), A = agg(T, Items).
+ccl_const_agg(id(N), T, Items) :- !, nb_getval('$ccl_scope', Ls), ( ccl_frame_with(Ls, N, Fr) -> ccl_fr_in(Fr, '$cv'(N), A) ; ccl_consts_get(N, A) ), A = agg(T, Items).
 ccl_const_agg(member(O, F), MT, Items) :- atom(F), ccl_agg_member(O, F, MT, init(Items)).
 %% the member F of the aggregate O names: its type, and the item that initializes it, the last that does, or none; a bit-field
 %% and a nested designator are no constant here
@@ -400,7 +400,7 @@ ccl_float_shaped(neg(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(pos(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(paren(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/']), ( ccl_float_shaped(A) -> true ; ccl_float_shaped(B) ).
-ccl_float_shaped(id(N)) :- atom(N), nb_current('$ccl_consts', L), memberchk(N-fconst(_), L), !.   % a const floating object's name (1.6.92; ir_fp_value/2 of 1.6.91 gives its value)
+ccl_float_shaped(id(N)) :- atom(N), ccl_consts_float(N, _), !.   % a const floating object's name (1.6.92; ir_fp_value/2 of 1.6.91 gives its value)
 ccl_float_cast_type(T) :- catch(ccl_resolve_type(T, RT), _, fail), ccl_is_float(RT), !.
 ccl_float_folded(X, X) :- float(X), !.
 ccl_float_folded(X, X) :- X = bv(_, _, _).

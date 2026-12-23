@@ -5049,9 +5049,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `int t;` in the file before an `#include` whose `int t(void);` clashes, built through 1.6.41. A header that the run did not run -- a macro file's C header, which
   the reader includes -- is no text of the program's, as in C, and is not walked. Through 1.6.41 a header was noted
   before the items after it with no refusal of its own (1.6.28), each name keeping its first kind (1.6.32), as the
-  walk's note keeps it now (`cpp_kind_note/3`). A namespace's `extern "C"` block is the namespace's scope
-  (`cpp_kind_walk_ns/4`; 1.6.32's body). A NAMESPACE'S NAMES ARE ITS OWN SCOPE'S, ITS BLOCKS ONE (1.6.28;
-  [namespace.def]/2; `cpp_kind_walk_ns/4`): `int t();` and `int t;` in two blocks of one namespace, or in one, built,
+  walk's note keeps it now, in a named table a unit, each name under its namespaces' (`cpp_kind_note/2`, 1.6.196). A
+  namespace's `extern "C"` block is the namespace's scope (1.6.32's body). A NAMESPACE'S NAMES ARE ITS OWN SCOPE'S, ITS
+  BLOCKS ONE (1.6.28; [namespace.def]/2; `cpp_kind_walk/2`): `int t();` and `int t;` in two blocks of one namespace, or in one, built,
   and are refused so now; a nested namespace is its own scope. The driver gate's ten bodies and ten. (1.6.24, 1.6.28)
 - IN C++ A SECOND DEFINITION AT FILE SCOPE IS REFUSED (1.6.24; [basic.def.odr]/1; `cpp_redef_walk/3`, beside the walk
   above), in clang++'s words at the second one's line, among the program's own items of the global scope and of its
@@ -21445,7 +21445,9 @@ in the first topic (The ccllib gate).
   has no default, the enumerators that no case and no GNU range holds, by their values, one of a value, are `enumeration
   value 'B' not handled in switch`, `enumeration values 'B' and 'C' ...`, `enumeration values 'A', 'B', and 'C' ...` and
   `4 enumeration values not handled in switch: 'A', 'B', 'C'...`, at the switch's line. They were lowered with no word.
-  The driver gate's check of 1.6.123. (1.6.123)
+  A GNU range whose high bound is below its low one, `case 5 ... 1:`, is `empty case range specified` at its line, of no
+  flag, after the overflows, by the low bounds (1.6.196). The driver gate's check of 1.6.123, `test/c/group196/P/switch1.c`.
+  (1.6.123, 1.6.196)
 - ... A COMPARISON AGAINST A STRING LITERAL AND, IN C, OF DISTINCT POINTER TYPES (1.6.123; clang's
   `CheckCompareOperands`; `ir_cmp_warn/5`, `ir_str_operand/1`, `ir_ptr_distinct/2`): a comparison one of whose operands
   is a string literal, through casts, and the other no null pointer constant is `result of comparison against a string
@@ -23571,9 +23573,11 @@ in the first topic (The ccllib gate).
   is cleared, and a name of an older one is not there. The lists that `memberchk/2` asked for a name at each name of the
   file are such tables: the lowering's globals, formats, struct types, declared functions, labels and seen functions
   (`'$ir_gmap'`, `'$ir_gdecl'`, `'$ir_struct'`, `'$ir_fdecls'` ...), the names that the redefinition's walk has met
-  (`ccl_redef_seen/3`, a table a kind), the program's names (`'$ccl_prog_names'`), the driver's macro memos and the
-  caches of the symbol table (below). `test/c/group196/P/two_a.c` with `two_b.c`, two files of one command whose names
-  are of other kinds; the growth check's `enums`, `globals` and `structs`. (1.6.196)
+  (`ccl_redef_seen/3`, a table a kind; C++'s kinds, `'$cpp_kinds'`), the program's names (`'$ccl_prog_names'`), the driver's macro memos and the
+  caches of the symbol table (below). The program's named constants have a table a read, its name in `'$ccl_consts'` and
+  given to no other read (`ccl_consts_open/0`, `ccl_consts_put/2`, `ccl_consts_get/2`, a floating one's
+  `ccl_consts_float/2`), so that a nested read saves and restores the name alone. `test/c/group196/P/two_a.c` with
+  `two_b.c` and `two_c.c` with `two_d.c`, two files of one command whose names are of other kinds or values; the growth check's `enums`, `globals` and `structs`. (1.6.196)
 - A LONG SCOPE'S OLDER NAMES STAND APART (1.6.196; `ccl_fr_push/1`, `ccl_fr_add/2`, `ccl_fr_in/3`, `ccl_fr_find/3`,
   `ccl_fr_list/2`): the open scopes of the reader (`'$ccl_scope'`) and of the lowering (`'$ir_env'`, `'$ir_defers'`) are
   one global each, written at each block that opens or closes and at each name, so a function's locals were copied at
@@ -23588,13 +23592,19 @@ in the first topic (The ccllib gate).
   250 more than 200 s), a global's list of designated items was cut once an item (`ir_gexcess_cut/3`), and a list's items
   were each looked for among the slots of all before them (`ccl_init_norm/3`, now by the greatest place so far). The
   growth check's `xover` and `desig`. (1.6.196)
+- WHAT IS HELD TO A LIST OF THE FILE'S SIZE AT EACH OF A FORM'S NAMES IS WALKED BESIDE IT, BOTH IN ORDER (1.6.196): the words of a
+  switch over an enumeration looked for each enumerator's value among the cases, for each case's among the enumerators and
+  for each case's among the later ones (`ir_uncovered/4`, `ir_values_out/3`, `ir_case_twice/2`, `ir_case_from/4`), and C++'s
+  read for a second declaration of each enumerator among the program's names (`ccl_alike_doubled/2`, `ccl_ord_minus/3`): an
+  enumeration of 4,000 names and a switch over it took 83 million steps in C and take 35, and in C++ an enumeration alone 33
+  and 17. `test/c/group196/P/switch1.c`, `switch2.c`, `enumname1.cpp`; the growth check's `switch` and `xenum`. (1.6.196)
 - A CHAIN'S TYPE IS ASKED AT EACH OF ITS LEVELS, SO WHAT IT ASKS AT ONE IS SHORT (1.6.196; `ccl_type_of/2`,
   `ccl_one_arith/1`): the check and the lowering ask the type of `a ? 1 : b ? 2 : ...` and of `a + b + c + ...` at each
   operator, and the answer walks what is below it. Two operands of one plain type that promotes to itself -- `int`,
   `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
   operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
   (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
-- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 21 forms, each a file that awk writes at N and at 4N lines or
+- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 23 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED
