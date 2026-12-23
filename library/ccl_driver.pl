@@ -2767,8 +2767,13 @@ dr_constexpr_back([_|Rs]) :- dr_constexpr_back(Rs).
 %% values, `constexpr int k3 = 3;' (1.6.174: a build that the store served said nothing of `alignas(k3)')
 dr_file_enums(Ts, Es) :- findall(Body, ( append(_, [tok(kw, enum, _)|R0], Ts), ( R0 = [tok(id, _, _), tok(p, '{', _)|R1] -> true ; R0 = [tok(p, '{', _)|R1] ), dr_brace_body(R1, 0, [], Body) ), Bodies),
     foldl(dr_enum_body, Bodies, [], Es1),
-    findall(N-Init, ( append(Pre, [tok(kw, K, _), tok(id, N, _), tok(p, '=', _)|R], Ts), dr_scalar_kw(K), dr_constexpr_decl(Pre), dr_init_toks(R, 0, Init) ), Ps),
+    findall(N-Init, ( dr_constexpr_object(Ts, no, N, R), dr_init_toks(R, 0, Init) ), Ps),
     foldl(dr_constexpr_val, Ps, Es1, Es).
+%% each of them, one walk of the tokens with the word met or not since the last `;', `{' or `}' (1.6.196): the tokens before each
+%% object of the file were turned about to look for it, 500 functions 495 times the whole file
+dr_constexpr_object([tok(kw, K, _), tok(id, N, _), tok(p, '=', _)|R], yes, N, R) :- dr_scalar_kw(K).
+dr_constexpr_object([T|Ts], S0, N, R) :-
+    ( T = tok(p, P, _), memberchk(P, [';', '{', '}']) -> S = no ; T = tok(_, constexpr, _) -> S = yes ; S = S0 ), dr_constexpr_object(Ts, S, N, R).
 dr_init_toks([T|_], 0, []) :- T = tok(p, P, _), memberchk(P, [',', ';']), !.
 dr_init_toks([T|Ts], D, [T|Is]) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_init_toks(Ts, D1, Is).
 dr_constexpr_val(N-Init, Es0, Es) :- ( catch(phrase(ccl_cond_expr(E0), Init), _, fail), dr_align_enums_in(Es0, E0, E1), catch(ccl_const_eval(E1, V), _, fail), integer(V) -> Es = [N-V|Es0] ; Es = Es0 ).
