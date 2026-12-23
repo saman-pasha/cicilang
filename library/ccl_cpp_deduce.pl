@@ -283,6 +283,11 @@ cpp_scalar_mismatch(RP, AT) :- ( RP = ptr(_, _) ; RP = arr(_, _) ), ccl_resolve_
 cpp_scalar_mismatch(RP, AT) :- RP = ptr(_, PE), \+ ccl_resolve_type(PE, fn(_, _, _)), ccl_resolve_type(AT, RA), ( RA = fn(_, _, _) ; RA = ptr(_, AE), ccl_resolve_type(AE, fn(_, _, _)) ), !.   % a function for a pointer to an object: no conversion (the `const _CharT *' inserter took a manipulator)
 cpp_scalar_mismatch(RP, AT) :- RP = ptr(_, PE), ccl_resolve_type(PE, fn(_, _, _)), ccl_resolve_type(AT, RA), RA = ptr(_, AE), \+ ccl_resolve_type(AE, fn(_, _, _)), !.
 cpp_scalar_mismatch(RP, AT) :- RP = ptr(_, PE), \+ ccl_resolve_type(PE, base(_, [void])), ccl_resolve_type(AT, RA), RA = ptr(_, AE), \+ cpp_pointees_agree(PE, AE), !.   % nor an object pointer for a function pointer
+%% ... NOR A PLAIN STRUCT FOR ANOTHER, A SCALAR FOR ONE OR ONE FOR A SCALAR (1.6.196; [over.ics.ref], [over.best.ics]/7): `get<0>(m)' of `template <int I>
+%% int &get(U &)' beside `K get(const M &)' over an M took the first, whose body read the M as a U. The program's code
+cpp_scalar_mismatch(RP, AT) :- nb_getval('$cpp_in_lib', no), cpp_plain_rec(RP, N), ccl_resolve_type(AT, RA), ( cpp_plain_rec(RA, K) -> K \== N ; ccl_is_arith(RA) -> true ; RA = ptr(_, _) -> true ; RA = arr(_, _) ), !.
+cpp_scalar_mismatch(RP, AT) :- nb_getval('$cpp_in_lib', no), ( ccl_is_arith(RP) -> true ; RP = ptr(_, _) ), ccl_resolve_type(AT, RA), cpp_plain_rec(RA, _), !.
+cpp_plain_rec(base(_, [S]), N) :- compound(S), ( S = struct(N, _) ; S = union(N, _) ), !, atom(N), N \== anon, \+ catch(cpp_class_l(N, _), _, fail).
 cpp_class_fits(C, C) :- !.
 cpp_class_fits(D, C) :- cpp_class_l(D, cls(B, _, _, _, _)), B \== none, cpp_class_fits(B, C).
 cpp_class_fits(D, C) :- '$cpp_base_slot'(D, B, _), cpp_class_fits(B, C).   % A LATER BASE WITH STORAGE TOO (0.117): `ss << "x"' on a basic_stringstream reaches basic_ostream, the SECOND base of basic_iostream, and took the member `operator<<(const void *)' for want of the free inserter

@@ -10095,6 +10095,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - AN AGGREGATE'S MEMBER OR ELEMENT OF A CLASS WITH NO CONSTRUCTOR TAKES A VALUE BY THAT VALUE'S CONVERSION FUNCTION
   (1.6.196; [over.match.copy]/1; `cpp_member_from/6`): `Q q = {c, 5};` and `R r[1] = {c};` over `Cv::operator R()`
   were `no viable overloaded '='`. Fixture `aggconv1.cpp`. (1.6.196)
+- A STRUCTURED BINDING OVER THE PROGRAM'S OWN TUPLE PROTOCOL (1.6.196; [dcl.struct.bind]/4, /7;
+  `cpp_binding_element/7`, `cpp_member_get/1`, `cpp_tuple_struct/1`): a class's member template `get` whose first
+  parameter is a value's is called on the hidden object, an xvalue where the binding holds it by value, else the
+  `get<i>(e)` that the argument finds; a get that answers a value keeps it as the name's own object, to the block's
+  end; and a plain struct for which the program specializes `std::tuple_size` is such a type too. They were `not
+  lowered yet: template_without_body(get)` and `bindings_count(3)`. The protocol is asked for the type with the head's
+  qualifiers, so a specialization for T alone, with no `<utility>`, is none for `const auto [x, y] = t;`, which binds
+  the members. decltype of a name of `const auto [a, b] = pair;` was `int` for `const int`
+  (`cpp_binding_elem_type/4`). Fixtures `ownbind1.cpp` to `ownbind3.cpp`. (1.6.196)
 
 ## Templates
 
@@ -11264,6 +11273,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   DECLARATORS OF ONE `auto` THAT DEDUCE TWO POINTEES are clang++'s `'auto' deduced as 'int' in declaration of 'p' and
   deduced as 'double' in declaration of 'q'` (`test/cpp/autodiff_ns.cpp`, `autodiff_ptr.cpp`). Fixture
   `test/cpp/run/autoptrs.cpp`.
+- A PLAIN STRUCT TAKES NO OTHER PLAIN STRUCT'S PARAMETER, NOR A SCALAR'S, IN A TEMPLATE'S CANDIDATE (1.6.196;
+  [over.best.ics]/7; `cpp_scalar_mismatch/2`, `cpp_plain_rec/2`): `get<0>(m)` of `template <int I> int &get(U &)`
+  beside `template <int I> K get(const M &)` over an M took the first declared, whose body read the M's bytes as a U;
+  `f(U *)` and `g(U)` beside theirs too. The program's code alone. Fixture `tmplplain1.cpp`. (1.6.196)
 
 ## Concepts and constraints
 

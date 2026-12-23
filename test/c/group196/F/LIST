@@ -220,3 +220,7 @@ elide|r|elide3.cpp|
 elide|r|elide4.c|
 elide|r|elide5.c|
 elide|r|elide6.cpp|
+ownbind|r|ownbind1.cpp|
+ownbind|r|ownbind2.cpp|-std=c++17
+ownbind|l|ownbind3.cpp|
+tmplplain|r|tmplplain1.cpp|

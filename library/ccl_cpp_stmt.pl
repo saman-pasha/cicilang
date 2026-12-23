@@ -185,12 +185,11 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     cpp_cv_top(Qs, T, Tc),   % THE HEAD'S QUALIFIERS ARE THE HIDDEN OBJECT'S ([dcl.struct.bind]/1), an array's on its elements (1.6.186): each name a reference to its member, whose const and volatile it has -- a volatile head's names were copies that are volatile (1.6.185)
     ( Ref == yes, cpp_lvalue(E) -> TT = ref([], Tc) ; TT = Tc ),
     true,   % EACH NAME THE HIDDEN OBJECT'S MEMBER OR ELEMENT (1.6.186; [dcl.struct.bind]/5: "an lvalue that refers to the member"): a reference to it, by value as by reference -- `auto [a, b] = s;' named two copies, `&b - &a' not the members' distance, and a volatile head's names were copies that are volatile
-    (   cpp_tuple_size(T, K0)                                                    % THE TUPLE PROTOCOL, below
+    (   ( Qs \== [], nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, TC), \+ cpp_lib_class(TC), \+ cpp_tuple_quals_lib -> TS0 = Tc ; TS0 = T ), cpp_tuple_size(TS0, K0)                                                    % THE TUPLE PROTOCOL, below, of the type with the head's qualifiers (1.6.196): the program's specialization for T alone, with no <utility>, is none for `const auto [x, y] = t;'
     ->  ( K0 =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
-        cpp_binding_get(T, G),
-        findall(declaration(L, none, base([], [auto]), [var(N, ref([], base([], [auto])), call(tmpl(G, [int(I0)]), [id(Tmp)]))]),
-                ( nth1(I, Ns, N), N \== '_', I0 is I - 1 ), Decls),
-        findall(N-RT, ( nth1(I, Ns, N), N \== '_', I0 is I - 1, ( catch(( cpp_instantiate_class(tuple_element, [int(I0), T], TE), cpp_class_typedef(TE, type, RT) ), _, fail) -> true ; RT = none ) ), RTs)
+        findall(declaration(L, none, base([], [auto]), [var(N, VTn, Get)]),
+                ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_elem_type(I0, T, Tc, RTn), cpp_binding_element(T, TT, Tmp, I0, RTn, VTn, Get) ), Decls),
+        findall(N-RT, ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_elem_type(I0, T, Tc, RT) ), RTs)
     ;   catch(( ccl_resolve_type(T, arr(NE0, ET)), ccl_const_eval(NE0, NE) ), _, fail), integer(NE)   % AN ARRAY (1.6.108; [dcl.struct.bind]/2): each name its element
     ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, none, Qs, VTn) ), Decls),
@@ -492,10 +491,28 @@ cpp_binding_count(T, K) :- ccl_resolve_type(T, base(_, [struct(_, SMs)])), finda
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
 %% BASES (one `__tuple_leaf' per element) and has no data member of its own, so the member road found none and
 %% refused bindings_count. An E that is no tuple simply has no such constant, and the member road stands.
-cpp_tuple_size(T, K) :- cpp_class_of_type(T, _), once(catch(cpp_tuple_size_(T, K), _, fail)).
+cpp_tuple_size(T, K) :- ( cpp_class_of_type(T, _) -> true ; cpp_tuple_struct(T) ), once(catch(cpp_tuple_size_(T, K), _, fail)).
+%% ... a plain struct where the program specializes tuple_size for it (1.6.196)
+cpp_tuple_struct(T) :- nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, C), atom(C), catch('$cpp_spec'(tuple_size, _, Pat, _), _, fail), ck_sub_term(X, Pat), nonvar(X), X = typedef(N), ( N == C ; nonvar(N), N = scoped(_, N1), atom(N1), ( N1 == C ; atom_concat('.', N1, S), atom_concat(_, S, C) ) ), !.   % named with its scope there
 %% ... AND ITS `get' IS FOUND BY ARGUMENT-DEPENDENT LOOKUP ([dcl.struct.bind]/4; 0.132), in the namespace of E's class,
 %% which the flattening keys apart where it collides: `subrange''s `get' is libc++'s `ranges.get', and `auto [__begin,
 %% __end] = ranges::search(...)' in split_view's `__find_next' found only std's 44 overloads (deduction_failed(tuple))
+%% ... THE PROGRAM'S OWN PROTOCOL (1.6.196; [dcl.struct.bind]/7): a member template `get' whose first parameter is a value's is called on the
+%% hidden object, `e.get<0>()', else the `get<0>(e)' that the argument finds; the object is an xvalue where the binding holds it by value, and
+%% each name `auto &&' over the call, or a const one's reference to const, so that a get which answers a value keeps it as the name's own object. A member get was `not lowered yet:
+%% template_without_body(get)', and one that answers a value no reference bound
+cpp_binding_element(T, TT, Tmp, I, RT, VT, Get) :- nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, C), \+ cpp_lib_class(C), !, ( RT \== none, cpp_type_const(RT), RT \= ref(_, _), RT \= rref(_, _) -> VT = ref([], base([const], [auto])) ; VT = rref([], base([], [auto])) ),
+    ( TT = ref(_, _) -> E = id(Tmp) ; E = ccast(static, rref([], TT), id(Tmp)) ),
+    ( cpp_member_get(C) -> Get = call(member(E, tmpl(get, [int(I)])), []) ; cpp_adl_fn(C, get, G), Get = call(tmpl(G, [int(I)]), [E]) ).
+cpp_binding_element(T, _, Tmp, I, _, ref([], base([], [auto])), call(tmpl(G, [int(I)]), [id(Tmp)])) :- cpp_binding_get(T, G).
+%% a name's tuple_element<i, E>::type, E with the head's qualifiers: decltype of `const auto [a, b] = pair;''s a was `int' for clang++'s `const int'
+cpp_binding_elem_type(I, T, Tc, RT) :- member(X, [Tc, T]), catch(( cpp_instantiate_class(tuple_element, [int(I), X], TE), cpp_class_typedef(TE, type, RT0), ccl_resolve_type(RT0, RR) ), _, fail), !,
+    ( cpp_type_const(Tc), RR \= ref(_, _), RR \= rref(_, _), \+ cpp_type_const(RT0), catch(ccl_add_quals([const], RR, RT1), _, fail) -> RT = RT1 ; RT = RT0 ).
+cpp_binding_elem_type(_, _, _, none).
+%% the library's tuple_size of a const type, which asks the type's own, is declared
+cpp_tuple_quals_lib :- catch('$cpp_spec'(tuple_size, _, Pat, _), _, fail), ck_sub_term(X, Pat), X == '__enable_if_tuple_size_imp', !.
+cpp_member_get(C) :- '$cpp_mt'(C, get, [tparam(K, _, _)|_], _), \+ memberchk(K, [type, pack, template]), !.
+cpp_member_get(C) :- cpp_base_scope(C, B), cpp_member_get(B), !.
 cpp_binding_get(T, G) :- cpp_class_of_type(T, C), !, cpp_adl_fn(C, get, G).
 cpp_binding_get(_, get).
 cpp_tuple_size_(T, K) :- cpp_template(tuple_size, _, _), cpp_instantiate_class(tuple_size, [T], C), cpp_static_const(C, value, V), ccl_const_eval(V, K).
