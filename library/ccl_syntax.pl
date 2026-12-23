@@ -661,6 +661,7 @@ ccl_unit_tail(Items1, Items) :-
 %% name and a brace follows as the attribute `__ccl_pack__(N)', which the layout's note takes (ccl_layout_scan/1) and the
 %% struct's marker `pack(N)' keeps: each member's alignment is its own or N, the lesser (ccl_member_align/4). `#pragma
 %% pack(1)' was dropped, a struct of a char and an int eight bytes where clang lays five
+ccl_pack_pass(Ts0, Ts) :- pp_cfg_cap(N), !, ccl_pack_walk(Ts0, N, [], Ts, _, _).   % a library header read under a cap (1.6.196)
 ccl_pack_pass(Ts0, Ts) :- ( member(tok(K, V, _), Ts0), ( K == pragma, ( V = own(_, _) -> nb_current('$pp_packs', yes) ; true ) ; K == pp, atom(V), sub_atom(V, _, _, _, pack) ), ! -> ccl_pack_walk(Ts0, none, [], Ts, _, _) ; Ts = Ts0 ).   % a raw read's own header keeps the directive, `tok(pp, Text, L)'
 ccl_pack_walk([], C, St, [], C, St).
 ccl_pack_walk([tok(pragma, pack(As), _)|Ts0], Cur, St, Ts, C, S) :- !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
@@ -747,7 +748,7 @@ ccl_pack_attr(N, L, [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L)
 %% read changes are the includer's again after it (ccl_with_file/2), and its items join the includer's scope as every
 %% header's do (ccl_include_scope/1)
 ccl_unit_start(Env) :- ccl_unit_inscope, !, ccl_env_names(Env).
-ccl_unit_start(Env) :- ccl_seed_typedefs(Env), ccl_env_put(Env), nb_setval('$ccl_macros', []).
+ccl_unit_start(Env) :- ccl_seed_typedefs(Env), ccl_env_put(Env), nb_setval('$ccl_macros', []), nb_setval('$ccl_td_vers', []).
 ccl_unit_scope :- ccl_unit_inscope, !.
 ccl_unit_scope :- ccl_scope_init.
 ccl_unit_inscope :- nb_current('$ccl_inscope', Ps), Ps \== [], nb_current('$ccl_file', F), memberchk(F, Ps).
@@ -2698,7 +2699,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
     ccl_attrs, ccl_p(';'), !, { ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ccl_comma_notes(L, I0)), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
-    { Sto == typedef -> ccl_declared_names(Ds, Names), append(Names, Env0, Env), ccl_typedef_aligns(Ds, Ds1), Item = typedef(L, Ds1)
+    { Sto == typedef -> ccl_typedef_aligns(Ds, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
@@ -3561,7 +3562,7 @@ ccl_basic_type(K) :- memberchk(K, [void, char, short, int, long, float, double, 
 %% anywhere. `name *' is a type wherever an expression cannot stand: at file
 %% scope, in a parameter list, in a struct, in a cast or sizeof -- everywhere
 %% but a block, where `a * b;' is arithmetic.
-ccl_typedef_name(Env, _, N) --> ccl_id(N), { ccl_known_typedef(Env, N), \+ ccl_local_variable(N) }, !.
+ccl_typedef_name(Env, _, N) --> ccl_id(N0), { ccl_known_typedef(Env, N0), \+ ccl_local_variable(N0), ccl_typedef_ver(N0, N) }, !.
 ccl_typedef_name(_, _, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(id, M), { \+ ccl_gnu_word(M) }, !.   % name x
 ccl_typedef_name(_, Sc, N) --> { memberchk(Sc, [file, param, member]) }, ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(p, '*'), !.   % name * x
 %% in a C++ parameter list a lone name before `,' or `)' is an UNNAMED PARAMETER of that type -- nothing else can stand there --
@@ -4020,6 +4021,27 @@ ccl_talign_take(T0, T) :- ccl_galign_take(T0, T1), ccl_talign_type(T1, T).
 ccl_typedef_aligns([], []).
 ccl_typedef_aligns([var(N, T0, I)|Ds0], [var(N, T, I)|Ds]) :- !, ccl_talign_type(T0, T1), ccl_talign_self(N, T1, T2), ccl_typedef_nx(N, T2, T), ccl_typedef_aligns(Ds0, Ds).
 ccl_typedef_aligns([D|Ds0], [D|Ds]) :- ccl_typedef_aligns(Ds0, Ds).
+%% A TYPEDEF DECLARED AGAIN WITH AN ALIGNMENT OF ITS OWN IS ANOTHER TYPE FROM THERE ON (1.6.196; GCC's `aligned' on a typedef,
+%% which clang's Sema puts on the later declaration, a name's use meaning the last one before it): `typedef unsigned word; struct
+%% s1 { char c; word w; }; typedef unsigned word __attribute__((aligned(8))); struct s2 { char c; word w; };' has a struct s1 of
+%% eight bytes and an s2 of 16, `word b;' at eight, and every later use had the first's four, with no word: an ABI against
+%% clang-built code. The table holds one type a name, so the later declaration is a typedef of a name of its own, `word@2', which
+%% the uses of `word' after it name (ccl_typedef_ver/2) and which is shown as `word' (ck_c_spec_text/2); its alignment is the
+%% greatest of the declarations', as clang merges the attributes, and one that writes none changes nothing
+ccl_typedef_vers([], []).
+ccl_typedef_vers([var(N, T0, I)|Ds0], [var(N1, T, I)|Ds]) :- atom(N), ccl_typedef_later(N, T0, T, V), !, N1 = V, nb_getval('$ccl_td_vers', Vs), nb_setval('$ccl_td_vers', [N-V|Vs]), ccl_typedef_vers(Ds0, Ds).
+ccl_typedef_vers([D|Ds0], [D|Ds]) :- ccl_typedef_vers(Ds0, Ds).
+ccl_typedef_later(N, T0, T, V) :- ccl_talign_of(T0, A0), ccl_typedef_ver(N, N0), catch(ccl_typedef_of(N0, P), _, fail),
+    ( ccl_talign_of(P, A1), A1 > A0 -> A = A1 ; A = A0 ), catch(( ccl_resolve_type(P, PR), ccl_size_align(PR, _, PA) ), _, fail), PA =\= A,
+    ccl_talign_put(T0, A, T), nb_getval('$ccl_td_vers', Vs), length(Vs, K0), K is K0 + 2, atomic_list_concat([N, '@', K], V).
+ccl_talign_of(T, A) :- ( T = base(Q, _) ; T = ptr(Q, _) ), memberchk(taligned(E), Q), catch(ccl_const_eval(E, A), _, fail), integer(A), !.
+ccl_talign_of(arr(_, T), A) :- ccl_talign_of(T, A).
+ccl_talign_put(arr(B, T0), A, arr(B, T)) :- ccl_talign_put(T0, A, T).
+ccl_talign_put(base(Q0, S), A, base([taligned(int(A))|Q], S)) :- once(select(taligned(_), Q0, Q)).
+ccl_talign_put(ptr(Q0, P), A, ptr([taligned(int(A))|Q], P)) :- once(select(taligned(_), Q0, Q)).
+%% the declaration that a use of the name means, a block's typedef of the name its own
+ccl_typedef_ver(N, V) :- nb_getval('$ccl_td_vers', Vs), Vs \== [], memberchk(N-V0, Vs), \+ ccl_set_has('$ccl_btds', N), !, V = V0.
+ccl_typedef_ver(N, N).
 %% A TYPEDEF'S ALIGNMENT THAT NAMES THE TYPEDEF ITSELF IS ITS EARLIER DECLARATION'S (1.6.189; C17 6.2.1/7, a name's scope begins
 %% after its declarator, and 6.7.8/3, a typedef declared again names the same type; clang's Sema reads the attribute's argument
 %% before the name is declared again): `typedef uint64_t word; typedef uint64_t word __attribute__((aligned(sizeof(word))));',

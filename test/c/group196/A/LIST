@@ -50,3 +50,37 @@ hwords|w|st11.cpp|
 hwords|w|st15.c|
 hwords|w|st16.c|
 hwords|w|st17.c|
+hunused|w|hu1.c|
+hunused|w|hu2.c|
+hunused|r|hu3.c|
+hunused|w|hu4.c|
+statptr|w|gp1.c|
+statptr|w|gp2.c|
+statptr|w|gp3.c|
+statptr|r|gp4.c|
+statptr|r|gp5.c|
+boolctx|r|bc1.c|
+boolctx|r|bc2.cpp|
+boolctx|r|bc3.c|
+statfold|r|gf1.c|
+statfold|r|gf2.c|
+statfold|r|gf3.cpp|
+statfold|r|gf4.c|
+statfold|w|gf5.c|
+statfold|w|gf6.c|
+elidestr|r|el1.c|
+elidestr|r|el2.cpp|
+packlib|r|pl1.c|
+packlib|r|pl2.c|
+packlib|r|pl3.cpp|
+packlib|r|pl4.c|
+packlib|r|pl5.c|
+packlib|r|pl6.c|
+packlib|r|lc1.c|-isystem sysl
+packlib|r|lc2.cpp|-isystem sysl
+libmacros|r|lm1.c|
+libmacros|r|lm2.cpp|
+libmacros|r|lm3.c|
+libmacros|r|lm4.cpp|
+libmacros|r|lm5.c|
+libmacros|r|lm6.c|-isystem sysl
