@@ -143,8 +143,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units) :- nb_setval('$ck_return_warns', []), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units) :- nb_setval('$ck_return_warns', []), ck_sys_fns(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % on the table the caller built
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
 ck_units([]).
@@ -250,12 +250,21 @@ ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
 ck_program_globals(Units) :- findall(N, ( ck_unit_item(Units, declaration(_, Sto, _, Vs)), Sto \== extern, member(var(N, _, _), Vs), atom(N) ), Ns0), sort(Ns0, Ns), nb_setval('$ck_own_globals', Ns).
 %% a library's function, its code not the program's: C++'s (cpp_library_function/1), and in C one that a library's header
 %% defines and the unit uses, lowered with it (ir_header_defs/2, '$ir_hlib'/1; 0.212)
-ck_library_fn(Name) :- ( ccl_lang(cpp) -> cpp_library_function(Name) ; catch('$ir_hlib'(Name), _, fail) ).
+ck_library_fn(Name) :- ( ccl_lang(cpp) -> ( cpp_library_function(Name) -> true ; nb_current('$ck_sys_fns', [_|_]), catch('$ir_hlib'(Name), _, fail) ) ; catch('$ir_hlib'(Name), _, fail) ).
+%% A SYSTEM DIRECTORY'S HEADER IS NO PROGRAM'S OWN (1.6.196; ccl_sys_place/2): the functions of a header that -isystem, -iframework, a root
+%% or a header's own mark gives are a third party's, as a library header's are, and the safe part does not walk them: `static inline
+%% int leak(int n) { int *p = malloc(4); ... }' in a header of -isystem was `plain pointer not consumed', and the program's file that
+%% includes it did not build. In C++ each is found by its line, which names its file; in C the lowering notes them as it takes them
+ck_sys_fns(Units) :- ccl_lang(cpp), ( ccl_sys_dirs([_|_]) -> true ; nb_current('$pp_syssegs', [_|_]) -> true ; nb_current('$ccl_sysprefix', [_|_]) ), !, catch(retractall('$ir_hlib'(_)), _, true),
+    findall(N, ( ck_unit_item(Units, function(L, _, _, N, _, _, B)), atom(N), B \== none, ccl_line_plain(L, P, HL), ccl_sys_place(P, HL) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), assertz('$ir_hlib'(N))), nb_setval('$ck_sys_fns', Ns).
+ck_sys_fns(_) :- nb_setval('$ck_sys_fns', []).
 %% A FUNCTION OF AN INSTANCE WHOSE ELEMENTS OWN (1.6.141; the owner's decision of 2026-12-14, CCLLIB.md's decision 2): the
 %% type macro's C text is trusted for its elements, and the check does not walk it -- its store of an element into the
 %% buffer is a move, its read of one by value a move out, its drop drops each element (ccllib_element/3 marks the
 %% instance trusted(N)). The program's calls of it are checked by its signature, as every call is
+ck_trusted_fn(Name) :- ccl_lang(cpp), ck_implicit_assign_fn(Name), !.   % ... and a class's implicit assignment (1.6.196), whose body the program did not write: it copies what a struct's assignment copies, `a borrow stored where it cannot be followed: '$src'' over a class with a plain pointer
 ck_trusted_fn(Name) :- atom(Name), nb_current('$ccl_instances', Is), member(trusted(N), Is), atom_concat(N, '_', P), sub_atom(Name, 0, _, _, P), !.
+ck_implicit_assign_fn(N) :- atom(N), catch('$cpp_implicit_assign'(_, _, N), _, fail), !.
 
 %% ---- state: frames of Key-State, innermost first; with each frame its defers ----------
 ck_function(L, Ret, Name, Params0, Body0) :-
@@ -1021,6 +1030,7 @@ ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain sl
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
 ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a static compound literal's address (1.6.31)
+ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(global_fn(_)) :- !.   % the file's function that a qualified name gives beside a local (1.6.34)
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), !.   % a local record copied from static storage (1.6.35, ck_note_static_copy/3)
@@ -1039,7 +1049,7 @@ ck_static_value(call(id(F), As)) :- atom(F), ck_library_place(F, As, A), !, ck_s
 ck_static_value(call(id(F), _)) :- atom(F), nb_current('$ck_static_fns', Fs), Fs \== [], memberchk(F, Fs), !.
 ck_static_value(call(id(F), As)) :- ccl_lang(cpp), atom(F), cpp_library_function(F),   % A POINTER TO CONST THAT A C++ LIBRARY FUNCTION RETURNS FROM NO POINTER ARGUMENT is the library's storage (0.138): libc++'s `locate_zone' answers a zone of the database it keeps for the whole run; a pointer to const cannot be freed, and what the function does is the library's discipline (its functions are not checked)
     catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, _))), _, fail), memberchk(const, Q),
-    \+ ( member(A, As), A \== nullptr, ck_pointer_arg(A) ), !.
+    ( sub_atom(F, _, _, _, 'type_info.name.') -> true ; \+ ( member(A, As), A \== nullptr, ck_pointer_arg(A) ) ), !.
 ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STATEMENT EXPRESSION WHOSE VALUE IS A PLACE OF ITS OWN STATIC LOCAL (1.6.36, below)
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
 ck_static_value(stmt_expr(B)) :- ck_block_value(B, E), !, ck_static_value(E).   % a block of declarations alone, then its value (1.6.22, ck_block_value/2)
@@ -3166,7 +3176,7 @@ ck_slot_label(_, _, _, element).
 ck_slot(T, [field(F)|_], _, MT, F, I1) :- ccl_members_of(T, Ms), ck_member_at(Ms, F, 0, MT, Idx), !, I1 is Idx + 1.
 ck_slot(arr(_, ET), [at(int(K))|_], _, ET, none, I1) :- !, I1 is K + 1.
 ck_slot(arr(_, ET), [], I, ET, none, I1) :- !, I1 is I + 1.
-ck_slot(T, [], I, MT, F, I1) :- ccl_members_of(T, Ms), I0 is I + 1, ccl_nth(I0, Ms, member(MT, F, _)), !, I1 is I + 1.
+ck_slot(T, [], I, MT, F, I1) :- ccl_members_of(T, Ms), ccl_init_at(Ms, I, I2), I1 is I2 + 1, ccl_nth(I1, Ms, member(MT, F, _)), !.
 ck_slot(_, _, I, unknown, none, I1) :- I1 is I + 1.
 ck_member_at([member(MT, F, _)|_], F, I, MT, I) :- !.
 ck_member_at([_|Ms], F, I0, MT, I) :- I1 is I0 + 1, ck_member_at(Ms, F, I1, MT, I).
@@ -3647,6 +3657,7 @@ ck_expr(dealloc(D, _, X), St0, St) :- !, ( D == none -> St1 = St0 ; ck_quiet(ck_
 ck_expr(call(id(F), Args), St0, St) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, Args, ok(N)), N \== F, !, ck_expr(call(id(N), Args), St0, St).   % clang's overloadable (1.6.196)
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
+ck_expr(call(id(F), [A0, B]), St0, St) :- ccl_lang(cpp), ck_implicit_assign_fn(F), !, ( A0 = addr(A) -> true ; A = deref(A0) ), ck_expr(assign('=', A, B), St0, St).   % A CLASS'S IMPLICIT ASSIGNMENT IS THE ASSIGNMENT OF THE WHOLE OBJECT (1.6.196): what it holds follows it as a struct's does
 ck_expr(call(id(F), [addr(_)]), St, St) :- ck_lib_dtor(F), !.   % a library object's destructor reads nothing it holds (0.216)
 ck_expr(call(id(F), [A0|As]), St0, St) :- ck_lib_replacing(F, A0, St0, Obj), !,   % what it held replaced: not read (0.216)
     ( A0 = addr(P0), ck_path(P0, _) -> St0a = St0 ; ck_expr(A0, St0, St0a) ), ck_args_(As, id(F), 2, St0a, St1), ck_throw_point(id(F), St1), ck_lib_replace(Obj, F, [A0|As], St0, St1, St).
@@ -4095,6 +4106,7 @@ ck_c_spec_text([enum(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('en
 ck_c_spec_text(S, T) :- select(bitint(E), S, S1), ck_all_atoms(S1), catch(ccl_bitint_width(E, W), _, fail), integer(W), !,   % C23's `_BitInt(16)' and `unsigned _BitInt(7)', as clang spells them (1.6.89): the term was printed
     ( memberchk(unsigned, S1) -> P = 'unsigned ' ; P = '' ), atomic_list_concat([P, '_BitInt(', W, ')'], T).
 ck_c_spec_text(['_Bool'], bool) :- ccl_lang(c), ( ccl_c23_ ; catch(pp_macro(bool, obj, [B]), _, fail), arg(2, B, '_Bool') ), !.   % C's _Bool as clang spells it (1.6.119): `bool' at C23 and where the macro bool is _Bool, its state at the file's end
+ck_c_spec_text(S, T) :- ck_all_atoms(S), memberchk('_Complex', S), !, findall(X, ( member(X, S), X \== '_Complex' ), S1), ( S1 == [] -> R = double ; ck_c_spec_text(S1, R) ), atom_concat('_Complex ', R, T).   % C's complex types as clang spells them, `_Complex double' (1.6.196): `double _Complex' was the program's own order
 ck_c_spec_text(S, T) :- ck_all_atoms(S), ck_int_spelling(S, T), !.
 ck_c_spec_text(S, T) :- ck_all_atoms(S), atomic_list_concat(S, ' ', T).
 %% AN UNNAMED RECORD THAT A TYPEDEF NAMES ([dcl.typedef]/9, C17 6.7.8; 1.6.157): a typedef of the record itself gives it its name, and

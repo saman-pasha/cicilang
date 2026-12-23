@@ -242,6 +242,17 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
   if [ "$got" = "G7 3 6 7 133 3 " ]; then echo "ok   a header's inline functions' static locals and closures are one with clang++'s at -O2, by clang++'s local names"; else echo "FAIL a header's inline statics against clang++'s (test/cpp/link/odr_*.cpp)"; echo "     got  $got"; ccl_ref_said odr_helper; failures=$((failures + 1)); fi
   got=$("$ROOT/bin/cicilang++" -O2 "$ROOT/test/cpp/link/odr_main.cpp" "$ROOT/test/cpp/link/odr_helper.cpp" -o odr2 2>&1 && ./odr2 | tr '\n' ' ')
   if [ "$got" = "G7 3 6 7 133 3 " ]; then echo "ok   a header's inline functions' static locals and closures are one across two units of cicilang++ at -O2"; else echo "FAIL a header's inline statics across two units (test/cpp/link/odr_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi
+  # ... AND THE CLOSURES THAT A HEADER GIVES TO TWO UNITS (1.6.196): an inline variable's, a default member initializer's, a default
+  # argument's, a constexpr function's and what a generic lambda's body holds, closures.h, each one definition with one static local;
+  # and an inline variable's object, made once under the ABI's guard, inlinevars.h -- the helper by clang++, then both by cicilang++
+  for p in closures inlinevars; do
+    if [ $p = closures ]; then want="1 1 1 31 1121 41 63 61 61 4 1294 147028 4 5 5 35 1525 43 69 63 61 4 1700 212591 "; what="the closures of a header's variables, initializers and default arguments"; else want="init 1 C5 init 2 C7 init 3 1 2 3 0 18 ~C7 ~C5 "; what="a header's inline variables"; fi
+    ccl_ref_cxx ${p}_helper
+    got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/${p}_main.cpp" ${p}_helper.o -o $p 2>&1 && ./$p | tr '\n' ' ')
+    if [ "$got" = "$want" ]; then echo "ok   $what are one with clang++'s in the program"; else echo "FAIL $what against clang++'s (test/cpp/link/${p}_*.cpp)"; echo "     got  $got"; ccl_ref_said ${p}_helper; failures=$((failures + 1)); fi
+    got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/${p}_main.cpp" "$ROOT/test/cpp/link/${p}_helper.cpp" -o ${p}2 2>&1 && ./${p}2 | tr '\n' ' ')
+    if [ "$got" = "$want" ]; then echo "ok   $what are one across two units of cicilang++"; else echo "FAIL $what across two units (test/cpp/link/${p}_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi
+  done
   # ... AND THE INLINE FUNCTIONS AND IN-CLASS MEMBERS OF A .cpp FILE ARE ONE DEFINITION IN THE PROGRAM (1.6.156): inline_a.cpp and
   # inline_b.cpp define them both, linkonce_odr as clang++'s, both by cicilang++ at -O0, then inline_b.cpp by clang++; inline_a.cpp's
   # declared function over std::string & and its noexcept function are inline_b.cpp's by their Itanium symbols

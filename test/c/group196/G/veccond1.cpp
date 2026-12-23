@@ -1,0 +1,12 @@
+#include <cstdio>
+typedef int V4 __attribute__((vector_size(16))); typedef float F4 __attribute__((vector_size(16))); typedef double D2 __attribute__((vector_size(16))); typedef long L2 __attribute__((vector_size(16))); typedef int E4 __attribute__((ext_vector_type(4))); typedef float EF __attribute__((ext_vector_type(4)));  typedef unsigned U4 __attribute__((vector_size(16))); typedef signed char C16 __attribute__((vector_size(16)));
+V4 a(V4 m, V4 x, V4 y) { return m ? x : y; } F4 b(V4 m, F4 x, F4 y) { return m ? x : y; } F4 c(F4 x, F4 y) { return x < y ? x : y; } V4 d(V4 m, V4 x) { return m ? x : 5; } V4 e(V4 m) { return m ? 1 : 2; }
+E4 f(E4 m, E4 x, E4 y) { return m ? x : y; } EF g(E4 m, EF x, EF y) { return m ? x : y; } U4 h(U4 m, U4 x, U4 y) { return m ? x : y; } D2 i(L2 m, D2 x) { return m ? x : 2.0; } V4 l(V4 x, V4 y) { return x && y; } V4 n(V4 x) { return !x; } V4 o(V4 x, V4 y) { return x || y; }
+F4 p(F4 x) { return x < 0 ? -x : x; } EF q(EF x) { return x < 0 ? -x : x; } E4 r(E4 x) { return !x; } V4 s(F4 x) { return !x; } V4 t(F4 x, F4 y) { return x && y; } F4 u(V4 m, F4 x, V4 y) { return m ? x : (F4)y; } C16 w(C16 m, C16 x) { return !m ? x : -x; }
+template <class T> T sel(T a, T b) { return a < b ? a : b; } struct S { V4 v; V4 any(V4 z) const { return v && !z ? v : z; } };
+static int calls; V4 mk(int k) { calls++; return V4{k, 0, -k, 1}; }
+#define pr(n, V) do { auto v_ = V; std::printf("%s", n); for (unsigned k_ = 0; k_ < sizeof v_ / sizeof v_[0]; k_++) std::printf(" %g", (double)v_[k_]); std::printf("\n"); } while (0)
+int main() { V4 m = {0, 1, -1, 2}, x = {1, 2, 3, 4}, y = {5, 0, 7, 0}; F4 fx = {1, -2, 0, 4}, fy = {4, -3, 0, __builtin_nanf("")}; E4 em = {0, 1, -1, 2}, ex = {1, 2, 3, 4}, ey = {5, 6, 7, 8}; EF gx = {1, -2, 3, -4}, gy = {5, 6, 7, 8};
+  pr("a", (a(m, x, y))); pr("b", (b(m, fx, fy))); pr("c", (c(fx, fy))); pr("d", (d(m, x))); pr("e", (e(m))); pr("f", (f(em, ex, ey))); pr("g", (g(em, gx, gy))); pr("h", (h(U4{0, 1, 2, 0}, U4{1, 2, 3, 4}, U4{9, 9, 9, 9}))); pr("i", (i(L2{0, 3}, D2{5, 6})));
+  pr("l", (l(x, y))); pr("n", (n(y))); pr("o", (o(m, y))); pr("p", (p(fx))); pr("q", (q(gx))); pr("r", (r(em))); pr("s", (s(fx))); pr("t", (t(fx, fy))); pr("u", (u(m, fx, V4{0, 0, 0, 0}))); pr("w", (w(C16{0, 1, 0, 1}, C16{1, 2, 3, 4}))); pr("sel", (sel(fx, F4{0, 0, 0, 0}))); pr("any", (S{x}.any(y)));
+  V4 z = mk(1) ? mk(2) : mk(3); pr("mk", (z)); V4 k = mk(0) && mk(5); pr("and", (k)); std::printf("%d\n", calls); auto au = m ? x : y; au[0] = 9; pr("au", (au)); }
