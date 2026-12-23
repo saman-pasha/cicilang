@@ -62,3 +62,10 @@ attrval|w|attrval4.cpp
 attrval|w|attrval5.c
 attrval|w|attrval6.c
 attrval|w|attrval7.c
+brackets|w|bracket1.c|-std=c23
+brackets|w|bracket1.c
+brackets|w|bracket2.cpp
+brackets|w|bracket3.cpp
+brackets|w|bracket4.c|-std=c23
+brackets|w|bracket5.c
+brackets|w|bracket6.cpp

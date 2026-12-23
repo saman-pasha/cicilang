@@ -5201,7 +5201,11 @@ ccl_init_bound([item(Ds, _)|Is], P0, K0, K) :-
 %% f();' over M's static f, before the file's `int f(int)', was `use of undeclared identifier 'f'', the use noted as one that no
 %% declaration precedes (ccl_use_known/1); the class's names stand while it is read, as while a member function's body is
 ccl_var_init_in(N, T0, Init) --> { N = scoped(_, _), ccl_cls_enter_fn(N, O), O \== keep }, !, ( ccl_var_init_fn(T0, Init) -> { ccl_cls_leave(O) } ; { ccl_cls_leave(O), fail } ).
-ccl_var_init_in(_, T0, Init) --> ccl_var_init_fn(T0, Init).
+ccl_var_init_in(_, T0, Init) --> ccl_var_init_fn(T0, Init), ccl_init_no_attr(Init).
+%% ... AND NO ATTRIBUTE STANDS AFTER A VALUE (1.6.196; GCC's manual, Attribute Syntax: before the `='): `int a = 3
+%% __attribute__((cold));' and C++'s `int x(3) __attribute__((cold));' are clang's `expected ';' after top level declarator', in a
+%% block `... at end of declaration'; each built
+ccl_init_no_attr(Init, S, S) :- ( Init \== none, nonvar(S), S = [tok(id, A, L)|_], memberchk(A, ['__attribute__', '__attribute']), ccl_prog_text, \+ catch(ccl_current_class(_), _, fail) -> ( ccl_in_block -> W = 'at end of declaration' ; W = 'after top level declarator' ), ccl_refuse_line(L, ['expected \';\' ', W]) ; true ).
 ccl_var_init_fn(T0, Init) --> ccl_cpp, { T0 = fn(_, _, _) }, ccl_p('='), ( ccl_kw(delete), !, ccl_delete_reason(Init) ; ccl_kw(default), { Init = default } ), !.   % f(...) = delete; f(...) = delete("why");
 ccl_var_init_fn(T0, E) --> ccl_cpp, { ccl_auto_placeholder(T0) }, ccl_peek(p, '{'), ccl_initializer(init([item([], E)])), !.   % `auto x{e}' DEDUCES FROM ITS ONE ITEM ([dcl.type.auto.deduct]/4, C++17; 0.206), read as `auto x = e': it was init(Items), as `auto x = {e}' is, which deduces an initializer_list, and the desugaring could not tell them apart
 ccl_var_init_fn(T0, paren(E)) --> ccl_cpp, { T0 = base(Q, [auto]), memberchk(decltype_auto, Q) }, ccl_p('='), ccl_p('('), ccl_expr(E), ccl_p(')'), ( ccl_peek(p, ';') ; ccl_peek(p, ',') ), { ccl_paren_matters(E) }, !.
@@ -5300,7 +5304,7 @@ ccl_peek_brackets(S, S) :- S = [tok(p, '[', _), tok(p, '[', _)|_].
 %% clang's, and for any after a specifier; its meaning is dropped, where `int f(int) [[gnu::weak]];' was a weak function
 ccl_type_attrs(Where) --> { ccl_dep_mark(G0), ccl_run_notes_saved(R0) }, ccl_type_attr_say(Where), ccl_p('['), ccl_p('['), ccl_skip_attr,
     { ccl_dep_mark(G1), ccl_run_notes_put(R0), findall(cc(K), member(cc(K), G1), Cs), ( Cs == [] -> b_setval('$ccl_gattrs', G0) ; append(Cs, G0, G), b_setval('$ccl_gattrs', G) ), nb_setval('$ccl_nua', no) }, ( ccl_peek_brackets -> ccl_type_attrs(Where) ; [] ).
-ccl_specs_begun(Q, St) :- ( Q \== [] -> true ; St \== [] ), !.
+ccl_specs_begun(Q, St) :- ( member(X, Q), \+ X = aligned(_) -> true ; St \== [] ), !.   % alignas is an attribute too, and one may stand beside it
 ccl_brackets_misplaced(L, S, S) :- length(S, Key), ccl_here(F, _), ccl_gnu_note(w(F, L, 'an attribute list cannot appear here', error, Key-list)).
 ccl_type_attr_say(Where, S, S) :- Where \== none, ccl_prog_text, S = [_, _|Ts], catch(dr_uattr_close(Ts, 0, In, _), _, fail), catch(dr_uattr_list(In, Bs), _, fail), !, length(S, Key), ccl_type_attr_words(Bs, Where, Key).
 ccl_type_attr_say(_, S, S).
