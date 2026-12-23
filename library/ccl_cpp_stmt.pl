@@ -316,6 +316,7 @@ cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
     ;   cpp_range_row(T, R1, T2), Out = for_each(L, var(N, T2, I), R1, S1), cpp_in_frame(( ccl_declare(N, T2), cpp_stmt(Ctx, S, S1) )) ).
 %% `return { a, b }': the RESULT TYPE's object, built from the items -- through its constructor where it has one
 %% (libc++'s __copy returns `{ __last, __result }', a pair), else the aggregate literal -- and the result it is, elided
+cpp_stmt_(Ctx, return(L, I), Out) :- nonvar(I), I = init([item(_, _)]), nb_getval('$cpp_ret', Ret), Ret \== none, cpp_own_braces(Ret, I, E), !, cpp_stmt_(Ctx, return(L, E), Out).   % `return { a };' of the result's own aggregate (1.6.196)
 cpp_stmt_(_, return(L, init(Items)), _) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_ret', Ret), Ret \== none, cpp_default_ctor_fault(Ret, init(Items), W), !, cpp_refuse(L, W).   % ... a list that the result's default constructor or a reference member takes not (1.6.62, cpp_default_ctor_fault/3)
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_designated(Items), !,   % `return {.a = 1}': a designated list names the result aggregate's members (0.112), where they were taken in order with their designators dropped
     (   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_slots(Items, Data, 0, [], _)
@@ -363,7 +364,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_ret_constructs(C),
         ( E1 = move(EL0), cpp_lvalue(EL0) -> How = move ; cpp_lvalue(E1), EL0 = E1, ( cpp_implicitly_movable(E) -> How = move ; How = copy ) ),   % by value: `return std::move(x)' and an implicitly movable name move, any other lvalue is copied (0.197)
         ( cpp_class_of_type_of(EL0, C1), C1 \== C, cpp_class_fits(C1, C) -> EL = deref(cast(ptr([], base([], [typedef(C)])), addr(EL0))) ; EL = EL0 )   % a DERIVED object's base sub-object, which the move constructor takes as its own class's (0.197: `M(const M &)' was chosen, the tie the first declared)
-    ->  (   ( How == move, cpp_copy_ctor(C, rref) -> Arg = move(EL) ; cpp_copy_ctor(C, ref) -> Arg = EL )   % C++'s implicit move out of a local, else its copy
+    ->  cpp_copies_made(C, How), (   ( How == move, cpp_copy_ctor(C, rref) -> Arg = move(EL) ; cpp_copy_ctor(C, ref) -> Arg = EL )   % C++'s implicit move out of a local, else its copy
         ->  T = base([], [typedef(C)]), cpp_ctor(C, [Arg], CName), ccl_gensym('$ret', Tmp),
             E2 = stmt_expr(block([declaration(L, none, T, [var(Tmp, T, none)]), expr(L, call(id(CName), [addr(id(Tmp)), EL])), expr(L, id(Tmp))]))
         ;   cpp_refuse(L, return_of_a_class_with_destructor(C)) )
@@ -875,8 +876,13 @@ cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- S = declaration(L, _, _, Vs), cpp_block_fn_de
 cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- S = bindings(L, _, Ns, _), memberchk(pack(_), Ns), !,   % a structured binding pack (0.198, cpp_binding_names): the statements after it name its elements
     nb_setval('$cpp_bindpack', none), cpp_where(stmt(bindings, L), cpp_stmt(Ctx, S, S1)), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
     ( PB == none -> Ss1 = Ss ; cpp_subst(Ss, PB, Ss1) ), cpp_stmts(Ctx, Ss1, Ts).
-cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- ( S =.. [F, L|_], integer(L) -> W = stmt(F, L) ; W = stmt ), cpp_where(W, cpp_stmt(Ctx, S, S1)), cpp_stmts(Ctx, Ss, Ts).
+cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- cpp_self_named(S), ( S =.. [F, L|_], integer(L) -> W = stmt(F, L) ; W = stmt ), cpp_where(W, cpp_stmt(Ctx, S, S1)), cpp_stmts(Ctx, Ss, Ts).
 cpp_block_fn_decls(Vs, Ds) :- is_list(Vs), Vs \== [], findall(N-Ps, ( member(V, Vs), V = var(N, fn(_, Ps, _), none), atom(N) ), Ds), length(Ds, K), length(Vs, K).
+%% AN OBJECT IS IN SCOPE IN ITS OWN INITIALIZER ([basic.scope.pdecl]/1; 1.6.196): `std::function<int(int)> fact = [&](int n) { return n < 2 ? 1 : n * fact(n - 1); };' was `use of undeclared identifier 'fact'',
+%% the closure made before its name was declared
+cpp_self_named(declaration(_, _, _, Vs)) :- is_list(Vs), member(var(N, T0, I), Vs), atom(N), nonvar(I), cpp_has_lambda(I), cpp_names_id(I, N), \+ cpp_has_auto(T0), catch(cpp_type(T0, T), _, fail), ccl_declare(N, T), fail.
+cpp_self_named(_).
+cpp_names_id(E, N) :- compound(E), ( E = id(M), M == N -> true ; E =.. [_|As], member(A, As), cpp_names_id(A, N) ), !.
 cpp_block_typedefs([], []).
 cpp_block_typedefs([var(N, T, _)|Vs], [N-T|B]) :- atom(N), !, cpp_block_typedefs(Vs, B).
 cpp_block_typedefs([_|Vs], B) :- cpp_block_typedefs(Vs, B).
@@ -1225,6 +1231,8 @@ cpp_implicitly_movable(id(N)) :- atom(N), ccl_locals(Fs), member(F, Fs), memberc
 cpp_ret_constructs(C) :- cpp_dtor(C, _), !.
 cpp_ret_constructs(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P], I, _), Ms), I \= memberwise(_, _), ( cpp_special_param(P, C, ref) ; cpp_special_param(P, C, rref) ), !.
 cpp_decl_pieces(_, _, _, _, [], []).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- cpp_own_lists(T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- cpp_own_braces(T, I, E), !, ( cpp_class_of_type(T, C), cpp_has_ctors(C) -> I1 = ctor([E]) ; I1 = E ), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
 %% A PATH IN A DECLARATOR'S OWN INITIALIZER NAMES THE NAMESPACE'S OBJECT, NEVER THE NAME DECLARED (1.6.196; [basic.scope.pdecl]/1,
 %% [basic.lookup.qual]/1): `int &w = ::w;' over a using-directive's or an inline namespace's w was bound to its own slot, with no word,
 %% and the program crashed; `int *v = &v::v;' was `plain pointer not consumed'. The path is walked with the name declared, as
@@ -1427,7 +1435,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   Args == [], cpp_trivial_default(C) -> Pieces = [declaration(L, Sto, B, [var(N, T, none)])|P1]        % nothing to construct
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_refuse(L, no_constructor(C, NA)) )
-    ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0w), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_conv_to(I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
+    ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0wa), cpp_sliced(T, I0wa, I0w), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_conv_to(I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
         cpp_ref_init_check(T, I0), cpp_ref_call_value_check(T, I0w),
         ( cpp_binds_const_lvalue(T, I1) -> cpp_refuse(L, binds_const(N)) ; true ),
         ( cpp_class_of_type(T, C0), cpp_dtor(C0, _), cpp_lvalue(I1) -> cpp_refuse(L, copy_of_a_class_with_destructor(C0)) ; true ),   % two owners of one buffer
@@ -1909,6 +1917,24 @@ cpp_braced_scalar_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R
 cpp_zero_of(T, Z) :- ( ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullptr_type(T) -> Z = nullptr ; ccl_is_float(T) -> Z = float(0.0) ; Z = int(0) ).
 %% THE DEFAULT MEMBER INITIALIZERS of the aggregate's class come along (0.112): from the caller that knows the class
 %% (cpp_member_from), else from the object's type; a member with no item takes its own ([dcl.init.aggr]/5.1)
+%% BRACES AROUND A VALUE OF THE AGGREGATE'S OWN CLASS, or of one derived from it, COPY IT ([dcl.init.list]/3.2; 1.6.196): `P b{ a };' over `struct P { int n; std::string s; }' was `assigning to 'int' from incompatible type 'P'',
+%% `R g2{ g };' of a plain struct at file scope `no viable conversion from 'R' to 'int''. An object's, a member's and a temporary's
+cpp_own_braces(T, I, E) :- nonvar(I), I = init([item(Ds, E)]), ( Ds == [] ; Ds == none ), nonvar(E), E \= init(_), !, cpp_own_class_value(T, E).
+cpp_own_class_value(T, E) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), ( cpp_own_named(E, T1) -> cpp_class_of_type(T1, D) ; cpp_class_of_type_of(E, D) ), ( D == C -> true ; cpp_derives(D, C) ), !.
+cpp_own_class_value(T, E) :- nonvar(T), catch(once(ccl_resolve_type(T, base(_, [struct(N, _)]))), _, fail), ( cpp_own_named(E, T1) -> true ; catch(ccl_type_of(E, T1), _, fail) ), T1 \== unknown, ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, base(_, [struct(N1, _)]))), _, fail), N1 == N.
+cpp_own_named(braced_temp(call(id(N), _)), base([], [typedef(N)])) :- atom(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % `R{ 3, 4 }', a type's name and braces
+%% A DERIVED OBJECT THAT A BASE WITH NO CONSTRUCTOR IS MADE FROM IS ITS BASE SUB-OBJECT ([dcl.init.ref]/5.1.1, [class.copy.ctor]; 1.6.196): `R r = rd;' of a plain base was `no viable conversion from 'RD' to 'R''
+cpp_sliced(T, E, deref(cast(ptr([], base([], [typedef(C)])), addr(E)))) :- nonvar(E), E \= init(_), cpp_class_of_type(T, C), cpp_class_of_type_of(E, D), D \== C, cpp_class_fits(D, C), !.
+cpp_sliced(_, E, E).
+%% ... and those of a list's items, an array's elements' and a record's members', inside it: `R ar[2] = { { g }, g };', `Z z{ 1, { g } };'
+cpp_own_lists(T, I, I1) :- nonvar(I), I = init(Is), is_list(Is), member(item(_, V), Is), nonvar(V), V = init(_), !, cpp_own_list(T, I, I1), I1 \== I.
+cpp_own_list(T, I, E) :- cpp_own_braces(T, I, E0), !, E = E0.
+cpp_own_list(T, init(Is), init(Js)) :- ( cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_class_l(C, cls(_, Ms, _, _, _)), K = ms(Ms) ; catch(once(ccl_resolve_type(T, R)), _, fail), ( R = arr(_, E) -> K = el(E) ; ccl_members_of(R, Ms), K = ms(Ms) ) ), !, cpp_own_items(Is, K, Js).
+cpp_own_list(_, I, I).
+cpp_own_items([item(Ds, V)|Is], K, [item(Ds, W)|Js]) :- ( Ds == [] ; Ds == none ), ( K = el(E) -> T = E, K1 = K ; K = ms([member(T, _, _)|Ms]), K1 = ms(Ms) ), !, cpp_own_list(T, V, W), cpp_own_items(Is, K1, Js).
+cpp_own_items(Is, _, Is).
+cpp_aggregate_inits(_, [E], Obj, L, Inits) :- E \= init(_), E \= '$anon_item'(_, _), E \== '$no_item', catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail), cpp_class_of_type_of(E, D), ( D == OC -> true ; cpp_derives(D, OC) ), !,
+    cpp_member_from(base([], [typedef(OC)]), Obj, E, L, Inits, []).
 cpp_aggregate_inits(Data0, Es0, Obj, L, Inits) :- ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),
     ( catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail) -> cpp_agg_skip_bases(OC, Es0, Es1), cpp_agg_with_bases(OC, Data0, Data1) ; Es1 = Es0, Data1 = Data0 ),
     ( atom(OC), Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ),
@@ -2051,8 +2077,11 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
-cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !,
-    findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(B, ET)), !,
+    findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Inits1),
+    (   length(Vs, N), cpp_elem_class(ET, EC), cpp_has_ctors(EC), catch(ccl_const_eval(B, K), _, fail), integer(K), K > N   % ... THE ELEMENTS THAT NO ITEM NAMES ARE DEFAULT-CONSTRUCTED ([dcl.init.aggr]/5.2; 1.6.196): `G h{ { mk(8) }, mk(9) }' over `struct G { T a[2]; T b; }' destroyed an a[1] that nothing had made
+    ->  K1 is K - 1, findall(J, between(N, K1, J), Js), cpp_value_inits(Js, ET, Place, L, Inits1, Rest)
+    ;   Inits1 = Rest ).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
     cpp_agg_inits(Data, Vs, Defs, Place, L, Sub), append(Sub, Rest, Inits).
@@ -2104,6 +2133,7 @@ cpp_elems_unwind(I, K1, ET, Arr, Es, L, Inits, Rest) :- Place = index(Arr, int(I
     ( Es = [E|Es1] -> cpp_elem_from(ET, Place, E, L, Inits, Inits1) ; Es1 = [], cpp_value_init(ET, Place, L, Inits, Inits1) ),
     ( cpp_member_dtor(ET, Place, L, Ds), Ds \== [] -> Inits1 = [eh_cleanup(L, block(Ds))|Inits2] ; Inits2 = Inits1 ),
     I1 is I + 1, cpp_elems_unwind(I1, K1, ET, Arr, Es1, L, Inits2, Rest).
+cpp_elem_from(ET, Place, '$raw'(A), L, [expr(L, '$cpp_make'(Place, ET, A))|Rest], Rest) :- !.   % ... and one in a constructor's list, no word of it walked yet (cpp_raw_items/3)
 cpp_elem_from(ET, Place, E, _, [S|Rest], Rest) :-   % A PRVALUE OF THE ELEMENT'S CLASS IS BUILT IN THE ELEMENT (0.206; [dcl.init.aggr]/4.2, [class.copy.elision]/1), as a member's is: it was its temporary's bytes, and a list's sentinel pointed into it
     cpp_class_of_type(ET, C), cpp_class_of_type_of(E, C), \+ cpp_lvalue(E), \+ ( E = move(X), cpp_lvalue(X) ), cpp_prvalue_in_place(E, Place, S), !.
 cpp_elem_from(ET, Place, E, L, [expr(L, born(Place, E1))|Rest], Rest) :-   % A CALL'S VALUE TOO, and a conditional's arms (1.6.196): `S a[2] = {mk(1), c ? mk(2) : mk(3)};' were the bytes of the calls' own slots, so an object that holds its own address named a dead one, with no word
@@ -2167,6 +2197,8 @@ cpp_xvalue_move(E, E).
 %% special members come through its own lazy road, as before.
 cpp_implicit_copy_here(C) :- \+ cpp_lib_class(C), !.
 cpp_implicit_copy_here(C) :- cpp_dtor(C, _).
+%% ... AND IN A RETURN (1.6.196; [class.copy.ctor]/6, /8): `P id(P p) { return p; }' over `struct P { int n; std::string s; }' was `not lowered yet: return_of_a_class_with_destructor('P')' where no copy of P stood before it
+cpp_copies_made(C, How) :- ( \+ cpp_written_copy_ctor(C), cpp_implicit_copy_here(C), \+ cpp_holds_owners(base([], [typedef(C)])), ( How == move -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, _) -> true ; true ).
 %% a constructor from the class itself: Kind ref for `C(const C &)', rref for `C(C &&)'
 cpp_copy_ctor(C, Kind) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P], _, _), Ms), ( P = param(RT, _) ; P = param(RT, _, _) ), RT =.. [Kind, _, base(_, [typedef(C)])], !.
 cpp_copy_ctor(C, K) :- '$cpp_implicit_copy'(C, Kind, _), ( Kind == copy -> K = ref ; K = rref ).   % the implicit one, once made (cpp_implicit_copy_ctor)
@@ -2187,6 +2219,7 @@ cpp_copies_(_, [], []).
 %% A BRACED ARGUMENT TO A SCALAR PARAMETER is its one item, or the type's zero when empty ([dcl.init.list]/3; 0.93):
 %% `int p = {}' is how libc++'s ranges write a defaulted count or predicate at C++20, and as an argument `init([])'
 %% reached the lowering as an aggregate of nothing -- garbage where C++ has 0
+cpp_copies_([P|Ps], [I|As], Bs) :- nonvar(I), I = init([item(_, _)]), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_unref(PT, PT1), cpp_own_braces(PT1, I, E), !, cpp_copies_([P|Ps], [E|As], Bs).   % `f({ a })' of the parameter's own aggregate (1.6.196)
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), cpp_braced_warn(arg(NPs), X), cpp_item_at(X, cpp_narrow_check(PT, X)) ; true ), cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75), at its value's line (1.6.122)
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_param_takes_class(PT, C), !,   % A BRACED ARGUMENT to a class-typed parameter list-initializes a temporary of the class ([over.ics.list]): `m.insert({4, 40})' builds the pair; an initializer_list<T> the compiler alone can build (not done)
     findall(E, member(item(_, E), Items), Es),
@@ -2222,12 +2255,12 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ;   cpp_param_takes_class(PT, C), ccl_type_of(A, AT), AT \== unknown, \+ cpp_class_of_type_of(A, C), \+ cpp_arg_derives(A, C), cpp_converting_ctor(C, A)   % the argument's type KNOWN and not the parameter's own class: what cannot be typed is never converted -- nor A DERIVED CLASS's (0.201), which binds its base sub-object ([dcl.init.ref]/5.1.1) and copies by its base's copy (the slicing below): a base's converting template that takes it, `template <class U> Al(const Al<U> &)', built a temporary from it whose constructor's parameter took it again, without end (scoped_allocator_adaptor)
     ->  cpp_temporary(base([], [typedef(C)]), C, [A], A10),                                   % A CONVERTING CONSTRUCTOR at a call: libc++ hands a `__long' where a `__rep' is wanted, and `__rep(__long)' is how a string becomes long
         ( cpp_param_ref(PT, PTr), PTr \= ref(_, _), PTr \= rref(_, _) -> cpp_byval_arg(C, A10, A1) ; A1 = A10 )   % ... and BY VALUE the temporary IS the parameter ([class.copy.elision]/1; 0.112), the caller's to destroy (0.207, cpp_byval_arg/3)
-    ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), A = move(X), cpp_lvalue(X), cpp_copy_ctor(C, _)   % (a class with a copy or a move constructor of its own too, 0.197: its effects were lost to a bitwise copy) `f(std::move(s))' with `f(string)': the MOVE constructor into the callee's copy, else the copy one over the object; a class with NEITHER (Cicili's own, over own pointers) keeps the lowering's move, which nulls the source's owners
+    ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), A = move(X), cpp_lvalue(X), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % (a class with a copy or a move constructor of its own too, 0.197: its effects were lost to a bitwise copy) `f(std::move(s))' with `f(string)': the MOVE constructor into the callee's copy, else the copy one over the object; a class with NEITHER (Cicili's own, over own pointers) keeps the lowering's move, which nulls the source's owners
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
-    ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_xvalue_arg(A, X), cpp_copy_ctor(C, _)   % AN XVALUE NAMES ITS OBJECT AS `std::move(x)' does ([basic.lval], [dcl.init]/17.6.2; 0.201): `static_cast<R &&>(x)', and `std::forward<R>(x)', a call declared to return `R &&', which libc++'s std::invoke and std::thread hand a by-value parameter: the callee's copy is MOVE-constructed from it, where it was the object itself, bitwise, and destroyed with the caller's own -- a stop_token's shared state freed early, every std::jthread whose function takes one
+    ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_xvalue_arg(A, X), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % AN XVALUE NAMES ITS OBJECT AS `std::move(x)' does ([basic.lval], [dcl.init]/17.6.2; 0.201): `static_cast<R &&>(x)', and `std::forward<R>(x)', a call declared to return `R &&', which libc++'s std::invoke and std::thread hand a by-value parameter: the callee's copy is MOVE-constructed from it, where it was the object itself, bitwise, and destroyed with the caller's own -- a stop_token's shared state freed early, every std::jthread whose function takes one
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_lvalue(A)
-    ->  ( cpp_copy_ctor(C, ref) -> cpp_copy_temp(C, A, A01), cpp_byval_arg(C, A01, A1) ; cpp_refuse(0, class_with_destructor_by_value(C)) )
+    ->  cpp_copies_made(C, copy), ( cpp_copy_ctor(C, ref) -> cpp_copy_temp(C, A, A01), cpp_byval_arg(C, A01, A1) ; cpp_refuse(0, class_with_destructor_by_value(C)) )   % its implicit copy too (1.6.196): `f(p)' over `struct P { int n; std::string s; }' where no copy of P stood before it
     ;   cpp_class_of_type(PT, C), cpp_class_of_type_of(A, D), D \== C, cpp_base_hops(D, C, Hops)   % A DERIVED OBJECT WHERE ITS BASE IS TAKEN BY VALUE is SLICED to the base sub-object ([conv.ptr]/[class.copy]): libc++'s `__priority_tag<1>()' handed to the `__priority_tag<0>' fallback of __try_key_extraction_impl
     ->  (   A = compound_lit(_, init([])) -> A1 = compound_lit(base([], [typedef(C)]), init([]))
         ;   Hops == []                                                                        % ... AND WITH NO HOPS every base on the path is EMPTY (0.89's rule: such a base has no sub-object, so the object IS it): the value carries nothing but its TYPE must still be the base's, and the guard `Hops \== []' left `__priority_tag<1>' where `__priority_tag<0>' was wanted -- LLVM refused the store. The evaluation is kept beside the base's own empty aggregate, since A may have effects.

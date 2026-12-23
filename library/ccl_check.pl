@@ -1541,6 +1541,7 @@ ck_fresh_value(V) :- V \== none, V \= init(_), \+ ck_null(V), \+ ck_static_value
 %% A LOCAL RECORD'S VALUE IS NO NEW MEMORY (1.6.127): `struct tok w = u;' was `no owner behind: 'w'' -- a copy holds what its
 %% source holds (ck_borrows_from/3 of a holder), or static storage and nulls. No rule of static storage asks this: a
 %% record that holds a parameter's borrow is no static result (ck_return_static/1)
+ck_local_record(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), findall(V, ( member(I, Is), ck_tmp_member(I, N, V) ), Vs), Vs \== [], \+ ( member(V1, Vs), ck_fresh_value(V1) ), !.   % ... an object that the desugaring makes in a block, no member of it given new memory (1.6.196)
 ck_local_record(id(N)) :- atom(N), ck_is_local(N), ck_local_type(N, T), \+ ck_is_pointer_type(T), \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_plain_read(id(N)).
 %% A VOID VALUE IS NO NEW MEMORY (1.6.14): `int *p = f();' and `char *p = (char *)f();' over `void f(void)' have no value,
 %% which the lowering refuses at the line in clang's words (ir_void_check/3, ir_void_cast/2); the local was loose, and the
@@ -1744,6 +1745,7 @@ ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is),
 %% arguments borrow, the closure's captures among them
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is), atom(N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, _), Vs),
     member(expr(_, call(id(F), [addr(id(N))|As])), Is), atom(F), cpp_library_function(F), ck_lib_handed(As, none, St, P), !.
+ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), member(I, Is), ck_tmp_member(I, N, V), ck_borrows_from(V, St, P), !.   % AN AGGREGATE OR A CLOSURE THAT THE DESUGARING MAKES MEMBER BY MEMBER (1.6.196): `[p, s]' of a pointer and a class's value held the borrow of p, as the compound literal of `[p]' does, and was `no owner behind: 'l''
 ck_borrows_from(stmt_expr(B), St, P) :- ck_block_value(B, E), !, ck_borrows_from(E, St, P).   % ... a block of declarations alone, then its value (1.6.22)
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, E)], Is), !, ck_borrows_from(E, St, P).
 ck_borrows_from(alloc(_, _, Call), St, P) :- !, ck_borrows_from(Call, St, P).   % A NEW-EXPRESSION'S BLOCK borrows what its allocation function's result borrows (0.202): an arena's `void *operator new(std::size_t, Arena &a) tie a' hands back memory of `a'
@@ -1786,6 +1788,8 @@ ck_borrows_from(call(id(F), Args), St, P) :- ccl_lang(cpp), atom(F), cpp_library
 ck_borrows_from(call(id(F), [A0|_]), St, P) :- ck_ccl_borrowing_fn(F, _), ck_ccl_holder(A0, Obj), ck_path_root(Obj, R), !, ( ck_held_borrow(St, R, P0) -> P = P0 ; ck_borrow_of(R, St, P) ).   % an element read out of a ccllib instance of borrows: what it holds (1.6.153, ck_ccl_borrowing_fn/2)
 ck_borrows_from(call(id(F), As), St, P) :- atom(F), ck_library_place(F, As, A), !, ck_borrows_from(A, St, P).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3)
 ck_borrows_from(call(F, Args), St, P) :- ck_callee_sig(F, fn(R, _, _)), \+ ck_own_type(R), ck_call_tie(call(F, Args), St, P0), !, ck_tied_own(call(F, Args), St, P0, P).
+ck_tmp_member(expr(_, assign('=', member(id(M), _), V)), N, V) :- M == N.
+ck_tmp_member(expr(_, bind_ref(member(id(M), _), V)), N, addr(V)) :- M == N.
 %% A STATEMENT EXPRESSION OF DECLARATIONS ALONE, THEN ITS VALUE, GIVES THAT VALUE WITH EACH LOCAL'S INITIALIZER IN ITS PLACE
 %% (1.6.22): nothing in the block changes a local after its declaration, so `({ const char *t = pick(1); t ? t : "none"; })'
 %% is `pick(1) ? pick(1) : "none"' to the check -- static storage where pick's every return is, a borrow where its value

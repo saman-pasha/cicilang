@@ -2019,8 +2019,11 @@ ccl_note_params([param(T, _)|Ps]) :- ccl_note_tags(T), ccl_note_params(Ps).
 ccl_note_params([param(T, _, _)|Ps]) :- ccl_note_tags(T), ccl_note_params(Ps).
 ccl_declare_params([]).
 ccl_declare_params([param(this(T), N)|Ps]) :- !, ccl_declare_params([param(T, N)|Ps]).
-ccl_declare_params([param(T, N)|Ps]) :- ( N == anon -> true ; ccl_declare(N, T) ), ccl_declare_params(Ps).
-ccl_declare_params([param(T, N, _)|Ps]) :- ( N == anon -> true ; ccl_declare(N, T) ), ccl_declare_params(Ps).
+ccl_declare_params([param(T, N)|Ps]) :- ( N == anon -> true ; ccl_declare(N, T), ccl_note_arr_param(T, N) ), ccl_declare_params(Ps).
+ccl_declare_params([param(T, N, _)|Ps]) :- ( N == anon -> true ; ccl_declare(N, T), ccl_note_arr_param(T, N) ), ccl_declare_params(Ps).
+%% a parameter declared as an array, whose type in the scope is the array's: in C++ a mark beside it says that the object is a pointer (1.6.196, ccl_arr_param/1: a closure that captures it by value holds the pointer, a local array's copy)
+ccl_note_arr_param(T, N) :- ( T = arr(_, _), ccl_lang(cpp), ccl_in_block -> ccl_fr_add('$ccl_scope', '$parr'(N)-yes) ; true ).
+ccl_arr_param(N) :- nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$parr'(N), _), !.
 ccl_note_tags(base(_, Specs)) :- !, ccl_note_specs(Specs).
 ccl_note_tags(ptr(_, T)) :- !, ccl_note_tags(T).
 ccl_note_tags(block(_, T)) :- !, ccl_note_tags(T).

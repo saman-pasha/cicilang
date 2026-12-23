@@ -246,6 +246,7 @@ cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
 cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_expr_logic(Ctx, Op, A1, B, E).
+cpp_expr(Ctx, comma(A, B), E) :- cpp_comma_overloaded(A), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), ( ( cpp_comma_operand(A1) ; cpp_comma_operand(B1) ) -> catch(cpp_operator(',', A1, [B1], comma(A1, B1), E), error(not_lowered(no_operator(',')), _), E = comma(A1, B1)) ; E = comma(A1, B1) ).   % AN OVERLOADED COMMA ([over.match.oper]/9; 1.6.196): `(v, 5)' over `V operator,(int)' was the int
 cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_null_operands(Op, A1, B1), cpp_ptr_operands(Op, A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
 cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).   % a reference member BOUND in a constructor: the slot takes the address
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), cpp_fn_compound(A1, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
@@ -1324,6 +1325,8 @@ cpp_items_cover(N, K) :- K > 0, catch(ccl_const_eval(N, V), _, fail), integer(V)
 cpp_new_items(Items, T, P, Placed, K) :- cpp_new_items_(Items, T, P, none, 0, Placed, K).   % a placement array new's: no count of the elements built
 cpp_new_items(Items, T, P, Bt, Placed, K) :- cpp_new_items_(Items, T, P, Bt, 0, Placed, K).
 cpp_new_items_([], _, _, _, K, [], K).
+cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, '$cpp_make'(index(id(P), int(K0)), T, V))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), V \= init(_), cpp_class_of_type(T, C), cpp_has_ctors(C),   % an item that is a prvalue of the element's class is the element (1.6.196)
+    ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_raw_made(Cx, V, C), !, K1 is K0 + 1, ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
 cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, new_at([addr(index(id(P), int(K0)))], new(T, As)))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), ( V = init(Sub) -> findall(X, member(item(_, X), Sub), As) ; As = [V] ),
     ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), K1 is K0 + 1, cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
 %% `new T[n]' OF A SCALAR OR OF A CLASS WITH NOTHING TO RUN (0.202): the array allocation function's block over n elements; `new T[n]()'
@@ -2974,6 +2977,7 @@ cpp_addressable(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), ( R = 
 %% ([dcl.init]/9, cpp_default_ctor_fault/3), and a temporary is destroyed at its full-expression's end, a returned one by its caller
 cpp_temporary(T, C, As, _) :- nb_getval('$cpp_in_lib', no), cpp_temp_fault(T, C, As, W), !, cpp_refuse_stmt(W).
 %% a temporary of the class: constructed in a statement expression, its value the last expression
+cpp_temporary(_, C, [E], E) :- nb_getval('$cpp_in_lib', no), cpp_own_prvalue(E, C), !.   % `T(T(7))': a prvalue of the class is the temporary ([class.copy.elision]/1; 1.6.196), which was moved into another
 cpp_temporary(T, C, [A], E1) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_converting_ctor(C, A), cpp_conv_to(A, T, E1), E1 \== A, !.   % `__self_view(__str)': the class has no constructor taking the argument, and the argument's class CONVERTS to it -- the operator's result is the temporary ([over.match.copy])
 cpp_temporary(T, C, As, stmt_expr(block(Ss))) :- cpp_not_abstract(C), cpp_aggregate_class(C), As \== [],   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `_InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     cpp_class_l(C, cls(_, Data, _, Defs, _)), ( member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC) -> true ; Defs \== [] ), !,   % ... AND ONE WITH A DEFAULT MEMBER INITIALIZER (1.6.56): a compound literal of the items alone gave such a member zero, `Z{6}.d' over `int d = a + 2;'
@@ -3015,6 +3019,10 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
     ;   cpp_trace(consteval_ctor_unevaluated(C)) ).
 cpp_ce_check(_, _, _).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
+cpp_comma_overloaded(_) :- cpp_free_operator(',', [_, _], N), ( catch('$cpp_fn'(N, _, _, _, _), _, fail) -> true ; catch('$cpp_tmplh'(N, _, _, _), _, fail) ), !.
+cpp_comma_overloaded(A) :- catch(cpp_class_of_type_of(A, C), _, fail), cpp_has_member(C, operator(',')).
+cpp_own_prvalue(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), cpp_class_of_type_of(id(T), C) ), !.
+cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(once(ccl_resolve_type(T1, base(_, [S]))), _, fail), compound(S).   % a class, a plain struct or an enumeration
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
     ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
@@ -3022,7 +3030,7 @@ cpp_operator(Op, A, Args, Plain, E) :-
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
     ;   cpp_free_operator_call(Op, A, Args, E0)
-    ->  cpp_copies(E0, E)
+    ->  ( cpp_builtin_beats(Op, A, Args, Plain, E0, E1) -> E = E1 ; cpp_copies(E0, E) )
     ;   cpp_enum_operator_call(Op, A, Args, E0)
     ->  cpp_copies(E0, E)
     ;   cpp_relops_call(Op, A, Args, E0)
@@ -3069,6 +3077,13 @@ cpp_builtin_via_conv(A, Args, Plain, E) :- Plain =.. [F, Op, _, _], memberchk(F,
     E =.. [F, Op, A1, B1].
 cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, pos, bitnot]), cpp_scalar_conv(A, A1), E =.. [F, A1].
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
+%% ... AND BEFORE A FREE OPERATOR THAT CONVERTS THE ARITHMETIC OPERAND TO A CLASS (1.6.196; [over.best.ics], [over.match.oper]/3.3): `2.0 * n' over `N', which converts to double, took `V operator*(const V &, int)' for its V(int), and
+%% printf read a V for a double. The built-in one is better in that operand; where the free one takes the class operand as it is, no candidate is the best, clang++'s `use of overloaded operator '+' is ambiguous'
+cpp_builtin_beats(Op, A, [B], Plain, call(id(F), _), E) :- nb_getval('$cpp_in_lib', no), atom(F), ccl_declared(F, fn(_, [P1, P2], _)), cpp_param_t(P1, T1), cpp_param_t(P2, T2),
+    ( cpp_arith_operand(A), \+ cpp_arith_operand(B) -> Tx = T1, Tc = T2, X = B ; cpp_arith_operand(B), \+ cpp_arith_operand(A), Tx = T2, Tc = T1, X = A ),
+    ccl_unref(Tx, Ty), cpp_class_of_type(Ty, _), cpp_builtin_via_conv(A, [B], Plain, E), cpp_class_of_type_of(X, C),
+    ( ccl_unref(Tc, Td), cpp_class_of_type(Td, D), ( D == C ; cpp_derives(C, D) ) -> ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)) ; true ), !.
+cpp_arith_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ cpp_class_of_type(T1, _), catch(once(ccl_resolve_type(T1, R)), _, fail), ccl_is_arith(R).
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
 cpp_arith_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
     cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT), ccl_is_arith(RCT), !.

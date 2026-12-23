@@ -740,6 +740,7 @@ cpp_holds_owners(T) :- catch(ccl_inst_drop_of(T, _), _, fail), !.   % AN INSTANC
 cpp_has_ctors(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), memberchk(ctor(_, _, _, _, _), Ms), !.
 cpp_has_ctors(C) :- '$cpp_mt'(C, ctor, _, _), !.                                              % a constructor template
 cpp_has_ctors(C) :- cpp_implicit_ctor_needed(C).
+cpp_has_ctors(C) :- cpp_agg_member_constructs(C).   % its implicit copy and move, where a member with no default constructor deletes its own (1.6.196): `Q r = q;' over `struct Q { int n; S s; }' was `not lowered yet: copy_of_a_class_with_destructor('Q')', and `new Q(q)' copied the bytes
 %% AN AGGREGATE ([dcl.init.aggr]): no constructor WRITTEN OUT -- the defaulted copy and move (memberwise markers)
 %% and the implicit constructor made for a member that constructs do not count -- no constructor template, no
 %% virtual function or base. `Val{"beta", 2}' over a promoted struct holding a string list-initializes member by

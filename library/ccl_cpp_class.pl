@@ -239,7 +239,14 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        cpp_register_(Friends1), cpp_note_friend_fns(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+        cpp_note_inst_friends(C, Friends1), cpp_register_(Friends1), cpp_note_friend_fns(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+%% A FRIEND THAT A CLASS TEMPLATE DEFINES IS A FUNCTION OF EACH INSTANCE ([temp.friend]/1; 1.6.196): `friend int fr(const Arr &a) { ... }' of two instances was `invalid redefinition of function 'fr'': an overload set of its name,
+%% each by its parameters and by clang++'s symbol, `_Z2frRK3ArrIiLi3EE'
+cpp_note_inst_friends(C, Fs) :- catch('$cpp_inst'(C, inst(_, _)), _, fail), !,
+    forall(( member(F, Fs), F = function(_, _, _, N, Ps, V, _), cpp_friend_plain(F, N) ),
+           ( ( '$cpp_inst_friend'(N) -> true ; assertz('$cpp_inst_friend'(N)) ), cpp_note_fns([F]), cpp_params_key(Ps, K),
+             ( '$cpp_ita'(N, K, _) -> true ; catch(cpp_program_ita([], N, Ps, V, S), _, fail) -> assertz('$cpp_ita'(N, K, S)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)) ; true ) )).
+cpp_note_inst_friends(_, _).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
 %% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of

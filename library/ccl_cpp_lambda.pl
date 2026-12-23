@@ -202,7 +202,7 @@ cpp_closure_invoker(Name, _, _, _, _) :- cpp_refuse(0, closure_invoker(Name)).
 %% into the local it initializes. Bitwise, `[t]' of a class with a destructor held a copy no constructor made and
 %% destroyed it once more than it was made (0.101).
 cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
-    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
+    member(member(MT, _, _), Ms), MT \= ref(_, _), ( MT = arr(_, _) -> true ; cpp_class_of_type(MT, MC), cpp_has_ctors(MC) ), !,   % ... or an array captured by value (1.6.196)
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits),
@@ -322,6 +322,7 @@ cpp_uneval_subst(id(N0), N, CT, deref(cast(ptr([], CT1), int(0)))) :- N0 == N, !
 cpp_uneval_subst(T, N, CT, T1) :- T =.. [F|As], cpp_uneval_subst_l(As, N, CT, Bs), T1 =.. [F|Bs].
 cpp_uneval_subst_l([], _, _, []).
 cpp_uneval_subst_l([A|As], N, CT, [B|Bs]) :- cpp_uneval_subst(A, N, CT, B), cpp_uneval_subst_l(As, N, CT, Bs).
+cpp_capture_how(val, CT0, val(CT)) :- ccl_unref(CT0, CT1), catch(once(ccl_resolve_type(CT1, arr(B, E))), _, fail), catch(ccl_const_eval(B, K), _, fail), integer(K), !, CT = arr(int(K), E).   % AN ARRAY CAPTURED BY VALUE IS COPIED ([expr.prim.lambda.capture]/10, /15; 1.6.196): the closure held a pointer to its first element, so a later write of the array was read
 cpp_capture_how(val, CT, val(CT1)) :- cpp_decayed(CT, CT1).
 cpp_capture_how(ref, CT, ref(CT1)) :- ccl_unref(CT, CT1).
 %% A NAME A LAMBDA CAN CAPTURE is a local of the function it is made in or -- inside a closure's operator() -- a capture of that
@@ -329,7 +330,7 @@ cpp_capture_how(ref, CT, ref(CT1)) :- ccl_unref(CT, CT1).
 %% `[=] { return [=] { return a * b; }(); }' named the outer closure's members, which are no locals, so the inner lambda captured
 %% nothing and its body met `undeclared(a)'. The member is read as the body reads it (`this->a'), its type unreferenced.
 %% `lambdanest.cpp'.
-cpp_capturable(_, N, CT) :- cpp_local(N), !, ccl_type_of(id(N), CT).
+cpp_capturable(_, N, CT) :- cpp_local(N), !, ccl_type_of(id(N), CT0), ( CT0 = arr(_, E), ccl_arr_param(N) -> CT = ptr([], E) ; CT = CT0 ).
 cpp_capturable(Ctx, N, CT) :- atom(Ctx), Ctx \== none, atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_closure_class(Ctx), cpp_data_member(Ctx, N, Hops),
     cpp_access(id(this), N, Hops, E), ccl_type_of(E, CT0), ccl_unref(CT0, CT).
 %% AN INIT-CAPTURE ([expr.prim.lambda.capture]/6), C++14's `[n = e]' and `[&r = e]': a member named by the capture,

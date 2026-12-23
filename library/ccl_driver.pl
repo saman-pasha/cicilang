@@ -2653,6 +2653,7 @@ dr_call_text(too_few_args_at_least_one(P), ['too few arguments to function call,
 dr_call_text(knr_arg_count(many, Fn), ['too many arguments in call to ''', Fn, '''']).
 dr_call_text(knr_arg_count(few, Fn), ['too few arguments in call to ''', Fn, '''']).
 dr_call_text(no_matching_call(Fn), ['no matching function for call to ''', S, '''']) :- dr_short_name(Fn, S).
+dr_call_text(ambiguous_operator(Op, A, B), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand types ''', A, ''' and ''', B, ''')']).   % 1.6.196, cpp_builtin_beats/6
 dr_call_text(ambiguous_call(Fn), ['call to ''', S, ''' is ambiguous']) :- dr_short_name(Fn, S).   % two overloads of one key, the ellipsis's and the other's (1.6.38, cpp_free_call_/5)
 dr_call_text(undeclared_call(N), ['call to undeclared function ''', N, '''', Tl]) :- ccl_implicit_tail(Tl).   % a name that nothing declares, in C (1.1.2, ir_undeclared/1)
 dr_call_text(undeclared_use(N), ['use of undeclared identifier ''', N, '''']).
