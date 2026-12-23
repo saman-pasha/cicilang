@@ -194,3 +194,4 @@ twice|w|im2.c|
 blockuse|r|bu1.cpp|
 blockuse|r|na1.cpp|
 unguarded|w|iw5.c|
+declfault|w|df9.c|
