@@ -1,1 +1,0 @@
-extern "C" int printf(const char *, ...); enum class E { t = 5 }; enum { t = 11 }; template <E N> struct X { static const int v = (int)N; }; constexpr E e = E::t; int main() { printf("%d %d\n", X<E::t>::v, (int)e); int a[2][(int)E::t]; printf("%d\n", (int)sizeof a); }

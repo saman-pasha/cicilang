@@ -1,0 +1,1 @@
+nc5.cpp nc6.cpp nc7.cpp nc8.cpp nc9.c nc10.c nc11.cpp nc12.cpp nc13.cpp (scratch/E): clang's error is said, its note is not (J's D36): fixtures when the notes are there

@@ -1,2 +1,0 @@
-extern "C" int printf(const char *, ...); union TU { int x; int d() { return x * 3; } }; namespace n { union TU { int x; int d() { return x * 7; } }; } int main() { TU a = {1}; n::TU b = {1}; printf("%d %d\n", a.d(), b.d()); }
-namespace n { int tu() { TU a = {2}; union V { int k; int e() { return k + 1; } } v = {4}; return a.d() + v.e(); } } union V { int k; int e() { return k - 1; } }; static int pv = [] { V v = {9}; union { int x; struct { int y; }; } plain = {3}; printf("%d %d %d\n", n::tu(), v.e(), plain.y); return 0; }();

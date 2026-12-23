@@ -1,8 +1,0 @@
-struct M { ~M() {} int v; };
-union U { M m; int i; };
-struct W { U u; int k; };
-int main() {
-  W w;
-  (void)w;
-  return 0;
-}

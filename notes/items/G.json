@@ -1,0 +1,1459 @@
+[
+ {
+  "id": "G1",
+  "line": 109,
+  "title": "Functions of one name in two of the library's namespaces stay one overload set across the reads",
+  "state": "unprobed",
+  "cls": "by_design",
+  "effort": "L",
+  "files": [
+   "G/G1_adl.cpp",
+   "G/G1_nsjoin.cpp"
+  ],
+  "code": "cpp_ns collision keys: ccl_cpp_namespace.pl",
+  "cluster": "nsnames",
+  "note": "Record itself says that no real call meets it: every call of the helpers is qualified. A program with its own __fill/__transform beside <format>/<algorithm> is SAME as clang; no form found that shows a wrong choice."
+ },
+ {
+  "id": "G2",
+  "line": 167,
+  "title": "The library's inline functions keep the compiler's own symbols (floor.float for _ZSt5floorf)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "G/G2_floor.cpp",
+   "G/G2_libinline.cpp"
+  ],
+  "code": "cpp_itanium names for library functions: ccl_cpp_mangle.pl, ccl_cpp_library.pl",
+  "cluster": "libsyms",
+  "note": "The program runs the same; the symbols are linkonce_odr of the compiler's own names, which merge with no clang++ unit's (a function-local static of a library inline would be two)."
+ },
+ {
+  "id": "G8",
+  "line": 188,
+  "title": "A const object for a reference template parameter is mangled by its value (LRKi3E, clang L_Z1kE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G8_constref.cpp",
+   "G/G44/a.cpp",
+   "G/G44/b.cpp"
+  ],
+  "code": "cpp_mangle of a reference argument (ccl_cpp_mangle.pl), the instance key by value (ccl_cpp_deduce/template)",
+  "cluster": "refarg",
+  "note": "f<k>, f<k2>, f<s> over const objects of one value are ONE instance: a static local of cnt<const int &R> is shared (clang 1 0 0 0 1 0 3 3, ours 1 1 1 1 0 1 9 9), also in one unit and across units."
+ },
+ {
+  "id": "G9",
+  "line": 189,
+  "title": "A lambda in a default argument is mangled as the caller's $_N, clang's ZN1S1mEiEd_UlvE_",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "G/G9_defarg.cpp"
+  ],
+  "code": "cpp_lambda numbering, ccl_cpp_lambda.pl, ccl_cpp_mangle.pl",
+  "cluster": "closures",
+  "note": "Runs the same in one unit; its template instance _Z4callIZ4mainE3$_1EiT_ is linkonce_odr over a name of the caller's numbering (see G41)."
+ },
+ {
+  "id": "G10",
+  "line": 190,
+  "title": "A lambda in a default member initializer is named in the constructor (clang N1S1aMUlvE_E)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "G/G10_dmi.cpp",
+   "G/G43/a.cpp"
+  ],
+  "code": "ccl_cpp_lambda.pl, ccl_cpp_mangle.pl",
+  "cluster": "closures",
+  "note": "Runs the same; linked with a clang++ unit of the same header a static local of the lambda is two objects (G43 mixed: 1 1 for clang's 1 2). An aggregate's (no constructor) closure keeps an internal name lambda.4_x and $_0."
+ },
+ {
+  "id": "G11",
+  "line": 191,
+  "title": "The local entities of a generic lambda's call operator keep the compiler's own names",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "G/G11_genloc.cpp",
+   "G/G43/a.cpp"
+  ],
+  "code": "ccl_cpp_lambda.pl, ccl_cpp_mangle.pl",
+  "cluster": "closures",
+  "note": "lambda.1_x.op.call.int.int.c, L.local_1_x.get.0, call.lambda.2_x where clang has _ZZ1fvENKUlT_E_clIiEEDaS_ and its locals; runs the same, units of one compiler merge."
+ },
+ {
+  "id": "G12",
+  "line": 192,
+  "title": "A closure made in a library's walk keeps the compiler's own name",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "G/G12_libwalk.cpp",
+   "G/G89/x/u.cpp",
+   "G/G89/y/u.cpp"
+  ],
+  "code": "cpp_unit_tag/1, ccl_cpp_lambda.pl, ccl_cpp_mangle.pl",
+  "cluster": "closures",
+  "note": "std::function's and std::ranges::sort's instances over a program's lambda are __func.lambda.1_mmjyxb..., linkonce_odr with the unit's tag, where clang's are internal by $_0; two units of one base name are kept apart by the tag (G89 is SAME)."
+ },
+ {
+  "id": "G13",
+  "line": 192,
+  "title": "$_N numbers are the order the walk makes the closures, clang's its code generation's order",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "G/G13_order.cpp",
+   "G/G41/a.cpp",
+   "G/G41/b.cpp"
+  ],
+  "code": "ccl_cpp_lambda.pl, ccl_cpp_mangle.pl",
+  "cluster": "closures",
+  "note": "An internal closure's own number harms nothing by itself; that the template instance over it is linkonce_odr does: G41."
+ },
+ {
+  "id": "G14",
+  "line": 193,
+  "title": "Two local classes of one text on one line of one function are one class",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G14_twolocal.cpp"
+  ],
+  "code": "a local class's key (its line): ccl_cpp_class.pl / ccl_cpp_stmt.pl",
+  "cluster": "localkey",
+  "note": "Two blocks on one line each with struct S of one static local: clang 11, ours 21. A place (column or token count) in the key mends it; macros put such blocks on one line."
+ },
+ {
+  "id": "G15",
+  "line": 194,
+  "title": "The reader drops constexpr on a free function: its closure is $_N, clang's UlvE_",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "G/G15_constexprfn.cpp"
+  ],
+  "code": "ccl_syntax.pl (constexpr of a function), cpp_lambda numbering",
+  "cluster": "closures",
+  "note": "constexpr implies inline: the closure is internal and named _ZZ1fiENK3$_0clEv where clang's is linkonce_odr _ZZ1fiENKUlvE_clEv; its instance _Z4callIZ1fiE3$_0EiT_ is linkonce_odr by a wrong name."
+ },
+ {
+  "id": "G41",
+  "line": 192,
+  "title": "A template's instance over an internal closure is linkonce_odr: two units' instances merge",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G41/a.cpp",
+   "G/G41/b.cpp"
+  ],
+  "code": "the linkage of an instance over a type of internal linkage (1.6.165's L_ZL rule): ccl_cpp_template.pl, ccl_ir.pl linkage",
+  "cluster": "intlinkage",
+  "note": "static int g1 = call([] { return 3; }) in one unit, 4 in the other: _Z4callI3$_0EiT_ in both, clang prints 3 4, ours 3 3. clang makes the instance internal."
+ },
+ {
+  "id": "G42",
+  "line": 192,
+  "title": "The same through a static function's lambda: two units' static late() run one closure",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G42/a.cpp",
+   "G/G42/b.cpp"
+  ],
+  "code": "as G41",
+  "cluster": "intlinkage",
+  "note": "_Z4callIZL4latevE3$_0EiT_ is linkonce_odr in both units: clang 1 2, ours 1 1; by one command and by two."
+ },
+ {
+  "id": "G4",
+  "line": 180,
+  "title": "x86-64: an eightbyte of one pointer is spelt i64, clang's ptr",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "G/G4_spell.c",
+   "G/G3_abi_ptr.c"
+  ],
+  "code": "ir_abi classification, ccl_ir.pl",
+  "cluster": "abispell",
+  "note": "Same registers and slots (mixed ABI pairs of G45 agree); IR text alone. aarch64 too: [2 x i64] for clang's [2 x ptr]."
+ },
+ {
+  "id": "G5",
+  "line": 181,
+  "title": "x86-64: an int with only padding after it is spelt i64, clang's i32",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "G/G4_spell.c",
+   "G/G4_abi_intpad.c"
+  ],
+  "code": "ir_abi classification, ccl_ir.pl",
+  "cluster": "abispell",
+  "note": "Same registers; IR text alone."
+ },
+ {
+  "id": "G6",
+  "line": 182,
+  "title": "x86-64: a byval struct's tail padding is spelt otherwise",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G5_abi_byval.c"
+  ],
+  "code": "ir_abi, ccl_ir.pl",
+  "cluster": "abispell",
+  "note": "Same slots in every G45 pair."
+ },
+ {
+  "id": "G7",
+  "line": 182,
+  "title": "x86-64: an __int128 in registers is i128, clang's two i64",
+  "state": "stale",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G6_abi_i128.c"
+  ],
+  "code": "ir_abi, ccl_ir.pl",
+  "cluster": "abispell",
+  "note": "clang 23 spells i128 too; a struct of one __int128 is now i128 in clang's and {i64, i64} in ours, the same registers, G45 SI pairs agree."
+ },
+ {
+  "id": "G48",
+  "line": 179,
+  "title": "A float _Complex through ... is passed or read wrong: va_arg gives 0 and rubbish",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G48_vacplx.c"
+  ],
+  "code": "va_arg and the variadic argument of a complex: ccl_ir.pl (ir_va_arg)",
+  "cluster": "cplxabi",
+  "note": "x86-64 and aarch64: f(1, a) with va_arg(ap, float _Complex) answers 0+2.125i for 3; double _Complex is right."
+ },
+ {
+  "id": "G49",
+  "line": 179,
+  "title": "A struct whose last eightbyte is alignment padding takes one register too many",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G49/a.c",
+   "G/G49/b.c"
+  ],
+  "code": "eightbyte classification (a NO_CLASS eightbyte): ccl_ir.pl",
+  "cluster": "abiclass",
+  "note": "struct { _Alignas(16) long a; } then int z against clang-built code: z is read from the wrong register (75 175 34 35 for clang, mixed 70 170 34 30). x86-64; a program of ours alone is consistent."
+ },
+ {
+  "id": "G50",
+  "line": 174,
+  "title": "aarch64: struct { _Float16 a, b, c; } is no homogeneous aggregate: ABI and va_arg wrong",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G45x/a.c",
+   "G/G45x/b.c"
+  ],
+  "code": "ir_hfa over _Float16: ccl_ir.pl",
+  "cluster": "abiclass",
+  "note": "Mixed with clang's objects every pass and return of it is wrong; its va_arg after seven doubles is wrong in our own program too (H3/5 1050 for 1065)."
+ },
+ {
+  "id": "G51",
+  "line": 174,
+  "title": "aarch64: struct { _Alignas(16) double d; } as an argument and a result differs from clang's",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G49/a.c",
+   "G/G49/b.c"
+  ],
+  "code": "ir_hfa over an over-aligned member: ccl_ir.pl",
+  "cluster": "abiclass",
+  "note": "h(d, 4) and rd(5): clang 34 and 5, mixed 3 and 0."
+ },
+ {
+  "id": "G46",
+  "line": 179,
+  "title": "A complex value as a truth value or a comparison in a condition is not lowered",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G46/c2.c",
+   "G/G46/d6.c",
+   "G/G46/d7.c",
+   "G/G46/d8.c",
+   "G/G46/e1.c",
+   "G/G46/e2.c",
+   "G/G46/e3.c",
+   "G/G46/e5.c",
+   "G/G46/e6.c"
+  ],
+  "code": "ir_cond / the logical operands' type of ==: ccl_ir.pl, ccl_infer.pl",
+  "cluster": "cplxtruth",
+  "note": "if (z), !z, z && 1: LLVM: ir_parse_failed (icmp ne { float, float }); if (a == b), k && a == b, while (a != b): not lowered yet: type(unknown). C17 6.3.1.2, 6.5.9."
+ },
+ {
+  "id": "G47",
+  "line": 179,
+  "title": "A complex initialized by {re, im}, clang's extension, is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G46/d1.c",
+   "G/G46/d2.c",
+   "G/G46/d5.c",
+   "G/G46/c4.c"
+  ],
+  "code": "initializer_of_a_scalar over _Complex: ccl_ir.pl; the global: item(declaration(y))",
+  "cluster": "cplxinit",
+  "note": "float _Complex q = {3, 4}; a struct member {{1, 2}, 7}; at file scope: not lowered yet: item(declaration(y))."
+ },
+ {
+  "id": "G3",
+  "line": 179,
+  "title": "Apple's arm64 va_arg of an aggregate, held to clang's on this host alone",
+  "state": "partly",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G3/walk.c",
+   "G/G3_vaarg.c"
+  ],
+  "code": "ir_va_arg on Darwin: ccl_ir.pl",
+  "cluster": "cplxabi",
+  "note": "G3/run.sh runs both IRs of the arm64-apple walk under qemu (Apple's va_list is a pointer): 30 of 31 types agree, V8 is wrong (G58), _BitInt(65..128) is wrong (G56), a 3-vector aborts (G57)."
+ },
+ {
+  "id": "G56",
+  "line": 179,
+  "title": "Apple arm64: va_arg of _BitInt(65) to _BitInt(128) takes the wrong slot",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G3/walkbi.c"
+  ],
+  "code": "ir_va_arg on Darwin: ccl_ir.pl",
+  "cluster": "cplxabi",
+  "note": "Every argument after it is read from the wrong place; clang aligns it to 16 and steps 16."
+ },
+ {
+  "id": "G57",
+  "line": 179,
+  "title": "Apple arm64: va_arg of a 3-element vector aborts the compiler",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G3/walkv3.c"
+  ],
+  "code": "ir_va_arg: ccl_ir.pl (the LLVM va_arg instruction over <3 x float>)",
+  "cluster": "cplxabi",
+  "note": "LLVM ERROR: Do not know how to widen the result of this operator!, Aborted; clang loads <4 x float> at 16 and shuffles."
+ },
+ {
+  "id": "G58",
+  "line": 179,
+  "title": "Apple arm64: va_arg of a 32-byte vector is read by value, clang's is a pointer",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G3/walk.c"
+  ],
+  "code": "ir_va_arg on Darwin: ccl_ir.pl",
+  "cluster": "cplxabi",
+  "note": "A vector past 16 bytes goes through ... by a pointer on Darwin."
+ },
+ {
+  "id": "G53",
+  "line": 174,
+  "title": "x86-64 macOS: a union of a long double and an int goes by byval, clang's (i64, double)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G45x/sigs.sh",
+   "G/G45x/b.c"
+  ],
+  "code": "eightbyte classification: ccl_ir.pl",
+  "cluster": "abiclass",
+  "note": "clang does not honour revision 0.98 of the psABI on Darwin (X87UP not after X87 stays SSE); f23 and f24 of sigs.sh x86_64-apple-macos15. Linux is right."
+ },
+ {
+  "id": "G19",
+  "line": 396,
+  "title": "The decimal runtime rounds half to even alone (C23's fe_dec_setround)",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "G/G19_decround.c"
+  ],
+  "code": "module/bidrt.c, ccl_bidrt.pl",
+  "cluster": "decimal",
+  "note": "glibc has no fe_dec_setround, FE_DEC_* is not defined: no program here can ask. gcc's answer is the same."
+ },
+ {
+  "id": "G20",
+  "line": 397,
+  "title": "The decimal runtime raises no exception flag",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "G/G20_decflags.c"
+  ],
+  "code": "module/bidrt.c",
+  "cluster": "decimal",
+  "note": "gcc's libgcc raises no fenv flag either: both print 0 0 0; no program sees a difference."
+ },
+ {
+  "id": "G21",
+  "line": 398,
+  "title": "A decimal NaN's payload is lost in the conversion to double",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G21_decnan.c"
+  ],
+  "code": "__bid_truncdddf in module/bidrt.c (gen-bidrt.sh)",
+  "cluster": "decimal",
+  "note": "Of seven operations one differs from gcc's: (double)NaN(5) is 7ff800000000000a with libgcc, 7ff8000000000000 here. clang 23 has no decimal type on this target."
+ },
+ {
+  "id": "G18",
+  "line": 392,
+  "title": "-g on a Mac makes no .dSYM; the objects are kept in ~/.cicilang/objects",
+  "state": "unprobed",
+  "cls": "by_design",
+  "effort": "L",
+  "files": [],
+  "code": "dr_link keep: ccl_driver.pl, ccl_build.pl",
+  "cluster": "macdbg",
+  "note": "The owner's rule runs no LLVM binary (dsymutil); the debug map names the kept objects. A program moved to another machine has no DWARF. Clearing old objects is an S of its own."
+ },
+ {
+  "id": "G75",
+  "line": 742,
+  "title": "-g: a macro's expansion keeps the statement's column: one row for clang's nine",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "G/G75_gcol.c"
+  ],
+  "code": "ir_dbg places by the statement's text (0.161): ccl_ir.pl",
+  "cluster": "dbglines",
+  "note": "int m = MAX(a, b) + g(a): clang has a row an operand, ours one row at the declarator; the lines are right."
+ },
+ {
+  "id": "G76",
+  "line": 744,
+  "title": "-g in C++: what follows a statement and a block keeps 0.161's places",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "G/G76_gcpp.cpp"
+  ],
+  "code": "ir_dbg places: ccl_ir.pl, the desugaring's line/2 marks: ccl_cpp_stmt.pl",
+  "cluster": "dbglines",
+  "note": "A destructor's call at a block's end has the function's end (11:1) for the block's brace (5:49); extra rows for an implicit member. The lines of a block's end are wrong there."
+ },
+ {
+  "id": "G77",
+  "line": 744,
+  "title": "-g: an instruction that clang folds or writes otherwise has a row that clang's table has not",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "G/G77_gfold.c"
+  ],
+  "code": "the lowering of a constant global's member, creal, a bit-field: ccl_ir.pl",
+  "cluster": "dbglines",
+  "note": "k.b of a static const struct, creal(z), b->x of a 32-bit field: three rows more, harmless in a debugger."
+ },
+ {
+  "id": "G78",
+  "line": 742,
+  "title": "-g: a static function and a static object are DW_AT_external",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G78_gdies.c"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "DISubprogram has no DISPFlagLocalToUnit and DIGlobalVariable no isLocal; two units' statics of one name are not told apart by a debugger. C++'s static too."
+ },
+ {
+  "id": "G79",
+  "line": 742,
+  "title": "-g: a variable-length array's type is `?': gdb prints 0 for its elements",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G80_g2d.c",
+   "G/G78_gdies.c"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "clang has an array_type whose subrange counts by an artificial variable __vla_expr0; p v is {0, 1, 2} there, 0 here. A wrong value shown."
+ },
+ {
+  "id": "G80",
+  "line": 742,
+  "title": "-g: a pointer to a struct declared only is `? *'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G80_g2d.c"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "clang writes a declaration structure_type of the tag; gdb shows (struct Op *) 0x0 there, (? *) 0x0 here."
+ },
+ {
+  "id": "G81",
+  "line": 742,
+  "title": "-g: a pointer to a function is void (*)() and a struct's typedef name is lost",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G80_g2d.c",
+   "G/G78_gdies.c"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "typedef int (*FP)(int) is void (*)(void) in gdb's ptype; typedef struct N {..} N has no typedef DIE."
+ },
+ {
+  "id": "G82",
+  "line": 742,
+  "title": "-g: types, members and typedefs have no DW_AT_decl_line; const, atomic, restrict are lost",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G78_gdies.c",
+   "G/G83_gcpp.cpp"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "The variables' and functions' lines are there. static const char *const name shows as const char *; _Atomic int as int; clang's names `unsigned int' and `complex' are `unsigned' and `float _Complex'."
+ },
+ {
+  "id": "G83",
+  "line": 742,
+  "title": "-g: a for's variable stands in the function's scope; labels and `...' have no DIE",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G78_gdies.c",
+   "G/G80_g2d.c"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "gdb's info locals after the loop shows i = 3 where clang's shows none; DW_TAG_label and DW_TAG_unspecified_parameters are missing."
+ },
+ {
+  "id": "G84",
+  "line": 742,
+  "title": "-g in C++: no linkage names, access, virtuality or this-kinds; a pointer to member is `?'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G83_gcpp.cpp"
+  ],
+  "code": "the DIE writer (ir_dbg_* / DICompositeType, DISubprogram): ccl_ir.pl",
+  "cluster": "dbgdies",
+  "note": "gdb shows a class's private members as public, int D::*pm as 12, a lambda's type as lambda.1_x (clang's class has no name); objects, references, statics, enums and templates print right."
+ },
+ {
+  "id": "G85",
+  "line": 750,
+  "title": "An implicit special member called where a cleanup stands is an invoke, clang++'s a call",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [
+   "G/G85_noexc.cpp"
+  ],
+  "code": "cpp_throws notes / '$cpp_noexcept': ccl_cpp_stmt.pl, the emission's ir_call: ccl_ir.pl",
+  "cluster": "noexcept",
+  "note": "I::I(const I &) and I::I() of noexcept members: landing pads for nothing; the program is right."
+ },
+ {
+  "id": "G86",
+  "line": 751,
+  "title": "A library function declared and not defined, noexcept, is an invoke",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [
+   "G/G86_noexclib.cpp"
+  ],
+  "code": "the summary's noexcept set: ccl_include.pl, ccl_ir.pl",
+  "cluster": "noexcept",
+  "note": "std::current_exception() is invoke @_ZSt17current_exceptionv; atoi and strlen are calls already."
+ },
+ {
+  "id": "G98",
+  "line": 752,
+  "title": "A library function whose noexcept is a condition is an invoke",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "L",
+  "files": [
+   "G/G86_noexclib.cpp"
+  ],
+  "code": "noexcept(cond) evaluated at the emission: ccl_cpp_library.pl",
+  "cluster": "noexcept",
+  "note": "swap(x, y) over vectors, vector's and string's operator=(&&): the record says that the evaluation met calls that no binding settles."
+ },
+ {
+  "id": "G99",
+  "line": 753,
+  "title": "A call through a pointer to a noexcept function type is an invoke",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "G/G85_noexc.cpp"
+  ],
+  "code": "the callee's type in ir_call: ccl_ir.pl",
+  "cluster": "noexcept",
+  "note": "void (*p)() noexcept and void (M::*q)() noexcept; a call of a noexcept virtual function through its table (v.f()) is one too (new)."
+ },
+ {
+  "id": "G87",
+  "line": 750,
+  "title": "An implicit copy or move assignment of a class with an array member of a class is wrong or refused",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G87/a1.cpp",
+   "G/G87/a2.cpp",
+   "G/G87/a3.cpp",
+   "G/G87/a4.cpp",
+   "G/G87_implsyms.cpp"
+  ],
+  "code": "cpp_implicit_assign_/3: ccl_cpp_overload.pl; ccl_cpp_expr.pl:2721 (1.6.76's array rule)",
+  "cluster": "implassign",
+  "note": "struct P { M arr[2]; }: with no destructor p = q copies the bytes and M's operator= never runs (clang 4 6 9, ours 3 5 9); with one, `array type 'M[2]' is not assignable' refuses it, struct { std::string a[2]; } among them. The memberwise assign('=') of an array member must go element by element, as the copy constructor does."
+ },
+ {
+  "id": "G100",
+  "line": 187,
+  "title": "The implicit copy and move assignment operators keep the compiler's symbol (I.op.assign.I_r)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G87_implsyms.cpp"
+  ],
+  "code": "cpp_implicit_assign_/3 -> cpp_mangle: ccl_cpp_overload.pl, ccl_cpp_mangle.pl",
+  "cluster": "implassign",
+  "note": "clang++: _ZN1IaSERKS_, _ZN1IaSEOS_, linkonce_odr. The other implicit members have their Itanium names; a program's class that writes operator= has too."
+ },
+ {
+  "id": "G88",
+  "line": 193,
+  "title": "&typeid(S) stored in a const std::type_info pointer is refused, `plain pointer not consumed'",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G14b_twolocal.cpp"
+  ],
+  "code": "ck_ static storage of typeid's object: ccl_check.pl",
+  "cluster": "statictypeid",
+  "note": "typeid's object has static storage ([expr.typeid]/7): its address is a static's, as a string literal's."
+ },
+ {
+  "id": "G90",
+  "line": 776,
+  "title": "A compound assignment to a several-element swizzle whose vector has a side effect",
+  "state": "stale",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "G/G90_swz.c"
+  ],
+  "code": "ir_assign over a swizzle: ccl_ir.pl",
+  "cluster": "vectors",
+  "note": "f()->v.xy += 1.0f, *= 2 and a[i++].wx += w are SAME as clang, the place evaluated once."
+ },
+ {
+  "id": "G91",
+  "line": 777,
+  "title": "A bool ext vector's elements are not named",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "G/G91_bvec.c",
+   "G/G91b_bvec.c"
+  ],
+  "code": "ccl_infer.pl no_member over vec(ext, N, _Bool)",
+  "cluster": "vecwords",
+  "note": "clang 23 refuses b.x too, `illegal vector component name 'x''; b[i], & and the initializer are SAME. Only the words differ (no_member(...))."
+ },
+ {
+  "id": "G92",
+  "line": 778,
+  "title": ".hi and .lo of an ext vector of an odd count are no member",
+  "state": "stale",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "G/G92_hilo.c"
+  ],
+  "code": "ccl_infer.pl's swizzle",
+  "cluster": "vectors",
+  "note": "a.lo, a.hi, a.odd, a.even of int3 read and written: SAME."
+ },
+ {
+  "id": "G95",
+  "line": 775,
+  "title": "C++: a vector as the condition of ?: is not lowered",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "G/G95_veccpp.cpp"
+  ],
+  "code": "vector_condition(<): ccl_ir.pl",
+  "cluster": "vectors",
+  "note": "a < b ? a : b over GNU vectors is C++'s select (a sel template's too); &&, || and ! over vectors beside it are to be proved in the same step."
+ },
+ {
+  "id": "G96",
+  "line": 775,
+  "title": "C: clang's words of the operators and conditions over vectors",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G96_vecerr.c",
+   "G/G96/v3.c",
+   "G/G96/v4.c",
+   "G/G96/v5.c",
+   "G/G96/v6.c",
+   "G/G96/v7.c",
+   "G/G96/v8.c",
+   "G/G96/v9.c",
+   "G/G96/v11.c",
+   "G/G96/v13.c",
+   "G/G96/v14.c"
+  ],
+  "code": "no_member, vector_operator, vector_conversion, vector_initializer refusals: ccl_ir.pl, ccl_infer.pl, dr_diag",
+  "cluster": "vecwords",
+  "note": "Ten forms: m ? a : b and k++ on a vector are accepted with no word in C (v3, v5: accepted_invalid), the rest are refused in the compiler's own terms."
+ },
+ {
+  "id": "G97",
+  "line": 775,
+  "title": "A vector type's size and element faults are accepted with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G97_vecbad.c"
+  ],
+  "code": "the vector_size attribute in the C reader: ccl_syntax.pl",
+  "cluster": "vecwords",
+  "note": "zero vector size, vector size not an integral multiple of component size, invalid vector element type 'S', negative size, `vector_size' attribute requires an integer constant."
+ },
+ {
+  "id": "G101",
+  "line": 510,
+  "title": "A header of -isystem, -iframework or a root is checked by the safe part as the program's own",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G101/fwk.c",
+   "G/G101/root.c",
+   "G/G101/isys.c"
+  ],
+  "code": "ccl_sys_header/1 (ccl_include.pl) beside ck_library_fn/1 (ccl_check.pl)",
+  "cluster": "sysheader",
+  "note": "Its static inline function that keeps malloc's memory is refused, `plain pointer not consumed'; clang takes the header as the system's, and a C library header's functions are not checked here. -isystem is how a third party's headers are named."
+ },
+ {
+  "id": "G105",
+  "line": 512,
+  "title": "A framework header's #include_next that finds nothing says no fatal error",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G101/nxt.c"
+  ],
+  "code": "ccl_include.pl (a library header's missing include), pp_include_next",
+  "cluster": "missinc",
+  "note": "clang: Nxt.h:1: fatal error: 'Nxt/Nxt.h' file not found, exit 1; ours exits 0. -F and -iframework."
+ },
+ {
+  "id": "G31",
+  "line": 424,
+  "title": "-nobuiltininc: <stdio.h> with no <stddef.h> says nothing of the missing header",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G31_nobuiltininc.c"
+  ],
+  "code": "a library header's missing #include: ccl_include.pl",
+  "cluster": "missinc",
+  "note": "clang stops at stdio.h:34 with `'stddef.h' file not found'; ours goes on and refuses the call of printf."
+ },
+ {
+  "id": "G32",
+  "line": 425,
+  "title": "A system header's missing #include says no fatal error: the file is accepted",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G32/G32_syswarn.c"
+  ],
+  "code": "a library header's missing #include: ccl_include.pl",
+  "cluster": "missinc",
+  "note": "-isystem sys, a.h includes nothere.h: clang exits 1, ours 0 with the rest of the header read. Worse than the record says (words of the conversion alone)."
+ },
+ {
+  "id": "G33",
+  "line": 426,
+  "title": "A conversion's word before a missing header's fatal error is not said (own header, own file)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G32/G32b_own.c",
+   "G/G32/G32c_file.c"
+  ],
+  "code": "the read's stop, dr_* laterwords (1.6.188): ccl_driver.pl",
+  "cluster": "stopwords",
+  "note": "static char c = 300; then a missing #include: clang says the -Wconstant-conversion word and then the fatal error. A function's word (G32d_file.c) is said."
+ },
+ {
+  "id": "G34",
+  "line": 427,
+  "title": "A thunk returns the `this' that it was given, clang's undef",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "G/G34_thunk.cpp"
+  ],
+  "code": "the thunks: ccl_cpp_virtual.pl",
+  "cluster": "thunkthis",
+  "note": "Apple's arm64 alone; no caller reads it."
+ },
+ {
+  "id": "G35",
+  "line": 427,
+  "title": "The tables pair on Apple silicon is the mac job's to prove",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [],
+  "code": "test/mac.sh",
+  "cluster": "macjob",
+  "note": "The IR for arm64-apple-macos15 can be made here; the run cannot."
+ },
+ {
+  "id": "G36",
+  "line": 507,
+  "title": "C++: an alignment's argument that a template's parameter gives says nothing at the instance",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "G/G36_aligntmpl.cpp",
+   "G/G36b_aligntmpl.cpp"
+  ],
+  "code": "the alignment words (1.6.174, 1.6.175): ccl_cpp_template.pl, ccl_driver.pl",
+  "cluster": "aligninst",
+  "note": "alignas(N) of a member, of the class, of a local in a function template and __attribute__((aligned(N))): clang says `requested alignment is not a power of 2' and the instantiation's note; ours builds."
+ },
+ {
+  "id": "G37",
+  "line": 509,
+  "title": "C: an alignment's argument by a library header's enumerator says nothing in a build that the store serves",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G37_alignenum.c"
+  ],
+  "code": "the alignment words: ccl_syntax.pl/ccl_driver.pl over ccl_enum tables; the store's rows",
+  "cluster": "alignstore",
+  "note": "-k twice: the first build says b, c and d, the second exits 0."
+ },
+ {
+  "id": "G38",
+  "line": 509,
+  "title": "C: _Alignas(1) by an enumerator misses `less than minimum alignment of 4 for type 'int''",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G37_alignenum.c"
+  ],
+  "code": "the alignment words: ccl_driver.pl",
+  "cluster": "alignstore",
+  "note": "_Alignas(PTHREAD_CREATE_DETACHED) int a: clang refuses, ours never says it, with or without the store."
+ },
+ {
+  "id": "G102",
+  "line": 513,
+  "title": "A library type's key follows the order of the headers that note it (size_t, std.size_t)",
+  "state": "unprobed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "G/G102/a.cpp",
+   "G/G102/b.cpp"
+  ],
+  "code": "cpp_lib keys: ccl_cpp_namespace.pl, cpp_mangle's bare names",
+  "cluster": "nsnames",
+  "note": "Two units with the C and the C++ headers in opposite orders link and share their instances over size_t, time_t, uint32_t, ptrdiff_t, tm (one command, two, and mixed with clang++'s): no wrong symbol found but max_align_t's (G104)."
+ },
+ {
+  "id": "G40",
+  "line": 517,
+  "title": "The root in the C++ summaries' key is held by no check on this box",
+  "state": "unprobed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [],
+  "code": "the summary's key: ccl_include.pl",
+  "cluster": "macjob",
+  "note": "A guard with no fixture: a root under test/c/roots with a libc++ copy at a library's place (two --sysroot= in turn over one HOME) could show it here."
+ },
+ {
+  "id": "G104",
+  "line": 513,
+  "title": "max_align_t is a long double: its size is 16 for clang's struct of 32, its symbol e for 11max_align_t",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G104_maxalign.c",
+   "G/G104b_maxalign.cpp"
+  ],
+  "code": "library/include/stddef.h",
+  "cluster": "maxalign",
+  "note": "clang's <stddef.h> has struct { long long __clang_max_align_nonce1; long double ..2; } but on Apple, where it is long double. An overload over long double and std::max_align_t is `invalid redefinition of function' here."
+ },
+ {
+  "id": "G25",
+  "line": 408,
+  "title": "An over-aligned new below macOS 10.13: the later faults are not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G25_new.cpp"
+  ],
+  "code": "the aligned allocation words (1.6.165): ccl_cpp_expr.pl",
+  "cluster": "alignednew",
+  "note": "clang says the deallocation function's word beside each new and each later new and delete, each with its note; ours stops at the first."
+ },
+ {
+  "id": "G26",
+  "line": 410,
+  "title": "The words where <new> is read, std::size_t and std::align_val_t",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G26_newhdr.cpp"
+  ],
+  "code": "as G25",
+  "cluster": "alignednew",
+  "note": "The first word and its note are clang's with <new> read; the later ones are missing as G25's. The Linux headers under --target=x86_64-apple-macos10.12 serve as the check that the record says is not there."
+ },
+ {
+  "id": "G30",
+  "line": 420,
+  "title": "arm64e signs no return address and no pointer to a function",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "L",
+  "files": [
+   "G/G30_arm64e.c"
+  ],
+  "code": "the lowering of a function's address, an indirect call, the module flags: ccl_ir.pl; module/ccl_llvm.cicili",
+  "cluster": "arm64e",
+  "note": "clang: `ptr ptrauth (ptr @g, i32 0)', `call ... [ \"ptrauth\"(i32 0, i64 0) ]', four attributes and three module flags. LLVM does the signing from those, so the IR's text is the work; C++ tables and typeinfo have discriminators of their own. A linked program of ours crashes against clang's arm64e code."
+ },
+ {
+  "id": "G103",
+  "line": 730,
+  "title": "The store grows by the directory: 0.11 MB for each directory of one relative name",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [
+   "G/G106/grow.sh"
+  ],
+  "code": "the store's rows by the working directory (1.6.192): ccl_include.pl, bin/cicilang's kb_prepare",
+  "cluster": "storegrow",
+  "note": "60 directories of one <stdio.h> unit: 7.9 MB for 1.6 MB, 0.40 s and 0.32 s a build. Rows of a directory that is gone are kept until a version moves: a sweep at the store's open of directories that do not exist is the cheap part."
+ },
+ {
+  "id": "G120",
+  "line": 187,
+  "title": "The mangler: a template template argument (t1<V>) keeps the compiler's name",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "G/G120_mangle.cpp"
+  ],
+  "code": "ccl_cpp_mangle.pl",
+  "cluster": "mangle",
+  "note": "_Z2t1I1VEvT_IiE, and with a parameter pack _Z2t2ITtTpTyE1WEvT_IJilEE; ours t1.V and t2.W."
+ },
+ {
+  "id": "G131",
+  "line": 187,
+  "title": "The mangler: a function as a template argument is mangled twice (_Z6_Z2gfi)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G120_mangle.cpp"
+  ],
+  "code": "cpp_mangle of an address argument: ccl_cpp_mangle.pl",
+  "cluster": "mangle",
+  "note": "t3<gf>() is _Z2t3IXadL_Z2gfiEEEvv in clang++, _Z2t3IXadL_Z6_Z2gfiiEEEvv here: the symbol taken as a source name."
+ },
+ {
+  "id": "G132",
+  "line": 187,
+  "title": "The mangler: a pointer to member as a template argument (&A::a, &A::f)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G120_mangle.cpp"
+  ],
+  "code": "ccl_cpp_mangle.pl",
+  "cluster": "mangle",
+  "note": "clang++ XadL_ZN1A1aEEE; ours LM1Ai0E, the offset, so &A::a and another member at the same offset of the same type (a union's) are one instance; t5<&A::f> keeps a name of the compiler's."
+ },
+ {
+  "id": "G133",
+  "line": 187,
+  "title": "The mangler: a class value, nullptr, T::type * and V<V<T>> & in a template's symbol",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "G/G120_mangle.cpp"
+  ],
+  "code": "ccl_cpp_mangle.pl",
+  "cluster": "mangle",
+  "note": "t7<K{4}> _Z2t7IXtl1KLi4EEEEvv, t22<nullptr> _Z3t22ILDn0EEvv, t17 T_PNS1_4typeE, t18 R1VIS0_IT_EES2_; ours t7.$tpo_..., t22.nullptr, t17.HT, t18.int."
+ },
+ {
+  "id": "G134",
+  "line": 187,
+  "title": "The mangler: a conversion function template (operator V<T>) and an abi_tag on a function",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G120_mangle.cpp"
+  ],
+  "code": "ccl_cpp_mangle.pl",
+  "cluster": "mangle",
+  "note": "_ZN1Ocv1VIT_EIiEEv is O.op.conv_V.T.int.0; [[gnu::abi_tag(\"cxx11\")]] void u18() is _Z3u18B5cxx11v in clang++ and _Z3u18v here (a class's tag is right); a clang++ caller does not link."
+ },
+ {
+  "id": "G135",
+  "line": 187,
+  "title": "The mangler: a vector_size and an ext_vector_type vector of one shape are one substitution",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "G/G120_mangle.cpp"
+  ],
+  "code": "substitutions: ccl_cpp_mangle.pl",
+  "cluster": "mangle",
+  "note": "void u14(F4, E4) is _Z3u14Dv4_fDv4_f in clang++, _Z3u14Dv4_fS_ here."
+ },
+ {
+  "id": "G121",
+  "line": 185,
+  "title": "operator<=> = default with no <compare> read is accepted",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G121_nocompare.cpp"
+  ],
+  "code": "the defaulted comparison: ccl_cpp_class.pl",
+  "cluster": "compare",
+  "note": "clang++: cannot default 'operator<=>' because type 'std::strong_ordering' was not found; include <compare>."
+ },
+ {
+  "id": "G122",
+  "line": 174,
+  "title": "x86-64 C++: an empty class argument takes a register: calls with clang++'s code go wrong",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G122/a.cpp",
+   "G/G122/b.cpp"
+  ],
+  "code": "the classification of an empty class: ccl_ir.pl, ccl_cpp_layout.pl",
+  "cluster": "abiclass",
+  "note": "f1(Em, int, Em2, int): clang++ passes nothing for an empty class (NO_CLASS); mixed 1 and 21 for 12, both ways. aarch64 agrees. std::allocator, tags and comparators are such arguments. An empty class's result is void there, i8 here."
+ },
+ {
+  "id": "G123",
+  "line": 174,
+  "title": "A class with a destructor and no copy constructor of its own, by value from an lvalue",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "L",
+  "files": [
+   "G/G123_dtorval.cpp"
+  ],
+  "code": "cpp_copy_ctor/2, cpp_byval_arg/3: ccl_cpp_stmt.pl:2181",
+  "cluster": "dtorcopy",
+  "note": "`class_with_destructor_by_value(NT)': RULES' decision that such a class never copies bitwise, since two owners would free one buffer; clang++ copies (the deprecated implicit copy constructor)."
+ },
+ {
+  "id": "G126",
+  "line": 775,
+  "title": "A vector of one long on x86-64 is not lowered: specs([long])",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G126_v1long.c"
+  ],
+  "code": "the ABI class of <1 x i64>: ccl_ir.pl",
+  "cluster": "abiclass",
+  "note": "typedef long L1 __attribute__((vector_size(8))) as a parameter or a result; aarch64 is right."
+ },
+ {
+  "id": "G127",
+  "line": 775,
+  "title": "x86-64: va_arg of a 64-byte vector after another argument reads the wrong place",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G128b_wrong.c",
+   "G/G125b/a.c",
+   "G/G125b/b.c",
+   "G/G127_vaV16.c"
+  ],
+  "code": "ir_va_arg's overflow area alignment: ccl_ir.pl",
+  "cluster": "cplxabi",
+  "note": "f(0, V8, V16, 7): clang 567, ours 507: the overflow area's pointer is aligned to less than 64. With -mavx512f the program ends by a segmentation fault (G127_vaV16.c)."
+ },
+ {
+  "id": "G128",
+  "line": 775,
+  "title": "-Wpsabi: `AVX vector argument of type 'V8' without 'avx' enabled changes the ABI' is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G128_v8avx.c"
+  ],
+  "code": "the lowering's words of a call and a definition: ccl_ir.pl, ccl_driver.pl",
+  "cluster": "vecwords",
+  "note": "On by default in clang, at each call and definition with a 32-byte (avx) or a 64-byte (avx512f) vector, said by the code generation (-c alone)."
+ },
+ {
+  "id": "G129",
+  "line": 185,
+  "title": "std::format is refused over libc++ 23: undeclared('__Regional_Indicator')",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G129/fmtonly.cpp",
+   "G/G130_enumalias.cpp"
+  ],
+  "code": "an enumerator through a class's alias (__EGC_property::X): ccl_cpp_class.pl, 1.6.194's rule of a scoped enumeration's enumerators",
+  "cluster": "fmtregress",
+  "note": "test/cpp/run/stdformat.cpp, a fixture of the C++ gate, fails so on 1.6.195 and 1.6.194 and builds and runs right on 1.6.193 (scratch/G/fmt.sh): a regression of 1.6.194 that no chain met. cocolog 4.0.3 and 3.82.1 and a fresh home alike. The reduction in the program's own classes is SAME; the fault needs the library's read."
+ },
+ {
+  "id": "G140",
+  "line": 174,
+  "title": "The mac job's gates are RED or not yet run over the later commits (reader, compile, driver)",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "M",
+  "files": [],
+  "code": "test/mac.sh, .github/workflows/gates.yml",
+  "cluster": "macjob",
+  "note": "A record of runs, no fault of its own; each cause that can be shown here has its item."
+ },
+ {
+  "id": "G141",
+  "line": 196,
+  "title": "On a Mac a C++ program links the system's libc++, not the tree whose headers it was read from",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "M",
+  "files": [],
+  "code": "ccl_link_libs/1: ccl_build.pl",
+  "cluster": "macjob",
+  "note": "clang++ of Homebrew does the same by default; the availability marks keep the program to what the system has."
+ },
+ {
+  "id": "G142",
+  "line": 199,
+  "title": "The Mac's C++ job reads libc++ 18 alone, the C++ gates do not run on Apple silicon",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "M",
+  "files": [],
+  "code": "test/ci.sh, test/cpp.sh",
+  "cluster": "macjob",
+  "note": "The gates' reach, not the compiler's."
+ },
+ {
+  "id": "G143",
+  "line": 747,
+  "title": "A C++ read never uses the store: cicilang++ runs --no-kb",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "XL",
+  "files": [],
+  "code": "bin/cicilang++, ccl_include.pl's summaries",
+  "cluster": "storecpp",
+  "note": "M5's decision; its cache is the summary, the AST beside it and the kept IR."
+ },
+ {
+  "id": "G144",
+  "line": 748,
+  "title": "A process that adds a row to a predicate rewrites all of it; the store takes one writer at a time",
+  "state": "unprobed",
+  "cls": "cost",
+  "effort": "L",
+  "files": [],
+  "code": "bin/cicilang's KB.lock; cocolog's store",
+  "cluster": "storecost",
+  "note": "make -j of C files waits at KB.lock. HEAD of cocolog (4.0.x, `A new knowledge base may be met by many at once') changes what a store takes: to be measured again over it."
+ },
+ {
+  "id": "G145",
+  "line": 755,
+  "title": "A warm C++ build's time is its desugaring",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "XL",
+  "files": [
+   "G/G107/time.sh",
+   "G/G107/thr.cpp"
+  ],
+  "code": "nb_setval copies, cpp_type/2's retries: ccl_cpp.pl",
+  "cluster": "perf",
+  "note": "Here a warm <thread> program is 1.4 s and its cold read 8.6 s beside other work (the record: 20.3 s over libc++ 21); the view is flat, no single cut."
+ },
+ {
+  "id": "G146",
+  "line": 758,
+  "title": "A cold C++ build is the reader's flattening of a header: <thread>, <format>",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "XL",
+  "files": [
+   "G/G107/thr.cpp",
+   "G/G107/fmt.cpp"
+  ],
+  "code": "ccl_pp.pl, ccl_syntax.pl",
+  "cluster": "perf",
+  "note": "<format> with <iostream> took 58 to 77 s cold here before its refusal (G129)."
+ },
+ {
+  "id": "G147",
+  "line": 765,
+  "title": "The flow gate loads the generated tables and does not chart them; test/why.sh is no gate",
+  "state": "unprobed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [],
+  "code": "test/flow.pl",
+  "cluster": "flow",
+  "note": "Tables of facts have no flow. A new table must be added to the gate's list: a step of the task that writes one (ccl_ia32) adds it."
+ },
+ {
+  "id": "G148",
+  "line": 769,
+  "title": "The cold read of a tree of headers reads each preprocessed with its whole tree: <openssl/ssl.h>",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "XL",
+  "files": [
+   "G/G107/ssl.c"
+  ],
+  "code": "ccl_include.pl's nested preprocessed reads",
+  "cluster": "sharedread",
+  "note": "97 s cold here with other work on the box (26 s alone in the record), 0.46 s warm: 41 preprocessed reads, each with the text of all it includes. A read shared by the headers of one tree is a design of its own."
+ },
+ {
+  "id": "G162",
+  "line": 174,
+  "title": "An unnamed bit-field takes an initializer of a local's list: {k, k + 1} over { int a; int : 4; int b; }",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G162b_anonbits.c",
+   "G/G162d_anonbits.c",
+   "G/G162c_anonbits.cpp",
+   "G/G162_anonbits.c"
+  ],
+  "code": "the run-time initializer list's walk of a struct's members (ir_init_items): ccl_ir.pl; ccl_infer.pl",
+  "cluster": "anonbits",
+  "note": "C17 6.7.9/9: unnamed members take no part. z.b is 0 for clang's 9, in C and C++, a struct in a struct and an array after it too; with int : 0 between fields `no member named 'anon''. A file's constant list is right."
+ },
+ {
+  "id": "G163",
+  "line": 179,
+  "title": "An integer converted to a complex in a return, an argument or a compound assignment",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G163/i2.c",
+   "G/G163/i3.c"
+  ],
+  "code": "the conversion to _Complex: ir_convert in ccl_ir.pl, ccl_infer.pl's type of x += a",
+  "cluster": "cplxtruth",
+  "note": "double _Complex f(int a) { return a; } and g(a): LLVM: ir_parse_failed, a store of an i32 as { double, double }; x += a: type(unknown). An initializer and an assignment are right."
+ },
+ {
+  "id": "G166",
+  "line": 179,
+  "title": "A complex's compound assignment: z += d drops the imaginary part; z += w, z *= l are refused",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G163/o12.c",
+   "G/G163/o13.c",
+   "G/G163/o14.c",
+   "G/G163/o15.c",
+   "G/G163/o22.c"
+  ],
+  "code": "ir_assign_op over _Complex: ccl_ir.pl, ccl_infer.pl",
+  "cluster": "cplxtruth",
+  "note": "double complex z = 1 + 2 * I; z += 2.0 is 3 + 2i for clang, 3 + 0i here with no word; +=, *=, -=, /= of a complex, a long, a float complex or an int: type(unknown)."
+ },
+ {
+  "id": "G167",
+  "line": 179,
+  "title": "A complex's ~, ++ and -- are not lowered",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G163/o3.c",
+   "G/G163/o9.c",
+   "G/G163/o21.c"
+  ],
+  "code": "ir_unary, ir_step over _Complex: ccl_ir.pl",
+  "cluster": "cplxtruth",
+  "note": "GNU's conjugate ~z and the steps: LLVM: ir_parse_failed, `xor { double, double } %t, -1'."
+ },
+ {
+  "id": "G165",
+  "line": 174,
+  "title": "x86-64: a struct with a flexible array or an _Atomic member by value goes in registers, clang's in memory",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G165_abiflex.c",
+   "G/G161/a.c",
+   "G/G161/b.c"
+  ],
+  "code": "eightbyte classification: ccl_ir.pl; aarch64's HFA test",
+  "cluster": "abiclass",
+  "note": "struct { int n; char c[]; } and struct { _Atomic int a; int b; }: clang byval and sret, ours i64 and i32; linked with clang's code the arguments are read wrong and one direction ends by a crash. aarch64: _Atomic(float) members make no homogeneous aggregate for clang, one here."
+ },
+ {
+  "id": "G168",
+  "line": 109,
+  "title": "std::ranges is found at C++17: the words are the instance's, not `no member named ranges'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G168_ranges17.cpp"
+  ],
+  "code": "the level's guards of a namespace's names over the summaries: ccl_cpp_namespace.pl, dr_diag",
+  "cluster": "nsnames",
+  "note": "clang++: no member named 'ranges' in namespace 'std'; ours: no matching function for call to 'sort'."
+ },
+ {
+  "id": "G170",
+  "line": 0,
+  "title": "dr_file_defs/3 walks every line of the file for each identifier once a macro that the file uses holds a specifier: a file's -fsyntax-only is quadratic in its length (since 1.6.188; reported by another program's author)",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "G/G170_defs200.c",
+   "G/G170_defs400.c"
+  ],
+  "cluster": "perf",
+  "note": "5.7 s for 800 lines, 16.0 s for 1,600 on this box. The reporter's cure, not verified here: one walk of the lines that keeps every name's definitions, each under a key of its own, the memo keyed by the file and the preprocessor's run ('$pp_gen'), instead of only the last name's. Hold the words of test/c/macrowords.c and its kin (1.6.167, 1.6.188's test/c/laterwords/mc*.c, me*.c, mu*.c) the same.",
+  "code": "ccl_driver.pl: dr_file_defs/3, dr_macro_at/3, dr_macro_holds/2"
+ }
+]

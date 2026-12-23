@@ -1,1 +1,0 @@
-an element of ptr_own_char owns what it points to and has no copy: a function that copies an element is no function of this instance

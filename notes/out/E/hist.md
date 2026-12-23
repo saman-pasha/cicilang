@@ -1,0 +1,50 @@
+E100, E72, E123 (the switch's nested labels). `int duff(int c) { int n = 0, k = (c + 3) / 4; switch (c % 4) { case 0:
+do { n++; case 3: n++; case 2: n++; case 1: n++; } while (--k > 0); } return n; }` gave 0 for `duff(7)`, clang's 7,
+with no word, in C and C++, in every version tried; `if (0) { case 1: return 10; }`, loops, blocks and a template's
+body alike, and `no case matching constant switch condition` was said of a switch whose case stood in a block. The
+lowering (`ir_switch_cases/3`), the check (`ck_switch_items/4`) and the evaluator (`cpp_eval_switch_flat/2`) walked
+the body's own items alone. Done by `ck_case_flat/2` and the goto's machinery. Beside it: `goto in; for (;;) { in:
+return 3; }` never ended in the check; a jump into a for's declaration or a try block was built in C++. The notes of
+the refused jumps (`jump bypasses variable initialization`) are not said, as no note of this error was before (area
+J's).
+
+E78, E98, E105 (the program's own function of a math name). `double ceil(double x) { return x + 3; }` in C++ printed 4
+for `ceil(4.0)`, clang++'s 7, and `namespace g { double fabs(double x) { return -x; } }` 2.5 for `g::fabs(2.5)`,
+clang++'s -2.5, each with no word: `ir_math_call_fits/2` took a function of C++ linkage for the C library's. In C,
+`int abs(int x) { return x + 5; }` printed 2 for `abs(-3)` where clang calls its builtin, 3 (the name is reserved, C17
+7.1.3): `abs`, `labs` and `llabs` are `llvm.abs` at their calls now, as clang's IR has them.
+
+E51: `decltype(auto) d = (o);` was a copy, in a block and at file scope, where clang++ binds a reference; the reader
+dropped the parentheses. Done in the reader (`ccl_paren_auto/4`).
+
+E50, E122 (references of static storage). `double &g = h('x');` was `not lowered yet: global_init(call(...))`, and so
+were a static local's, a static member's and a namespace's, `const S &r = mk(5);` and `int &&rr = h();`. Beside them,
+with no word: `int o = 1; int &r1 = o; int &r5 = r1;` printed 1014939664 for `r5`, `const double &c4 = kc;` over a
+`const int kc = 4` 1.97546e-24, and `static decltype(auto) st = (k);` over a local named `@k`. Done by
+`cpp_static_ref/5`.
+
+Found beside E50, each with no word in 1.6.195: `S g = mk(5);` over a class with a destructor printed `c5 d5 d5` for
+clang++'s `c5 d5`; `W w = {mk(1), 5};`, a constructor's `s(mk(x))`, a default member initializer and `new S(mk(6))`
+ran a copy constructor that clang++ does not; an array of objects given calls' values held the calls' slots' bytes
+(`this` kept by the constructor was another address); `auto l = [s = mk(7)] {...};` called mk twice and destroyed two
+objects. Done by `born(Place, Value)`. 354 of the old C++ run fixtures were run over it: 0 not ok.
+
+E60, E61, E62, E73: `int &g = p->k;`, `for (int &x : p->a)`, `const int &a = n::A;`, `auto &&e = B;` were `plain
+pointer not consumed`: a reference is no loose pointer (`ck_ref_to_place/2`). E63: `const unsigned &q = bf;` was
+`address of bit-field requested`, for a plain struct's bit-field too.
+
+E48, E49, E121: an auto of a namespace's function, array or pointer beside a local of its name took the local's type
+in the reader. E82, E83, E84, E85, E89: `int &w = ::w;` was bound to itself and the program ended with 139;
+`decltype((::o)) d = ::o;` was a copy; `int *v = &v::v;` was refused.
+
+E56, E57, E112: `using enum E;` in a block left the outer name (11 for clang++'s 5, no word), `return t;` built from
+`enum class E { t = 5 };`, and `S::u` over `struct S { using enum E; };` was `undeclared('S.u')`. The rules of forms
+said by others (1.6.195) renamed a local over a using enum's names; a program with one is left as it stands. Beside: a
+static member's initializer, `int M::g = f();`, was read outside its class.
+
+E79, E80, E118: `n::t` beside another namespace's `enum class n` was the enumeration's (5 for 11); a namespace's
+enumerator, object or type declared after a function was taken in the function's body (907 for 102). Beside: `typedef
+int T; namespace n { typedef long T; }` was one type, with no word. E5: a name that one namespace declares was the
+program's in every other namespace's body. E31: `::f(x)` before the file's f was taken where a namespace declares an
+f; the words are clang++'s, its note is not said.
+

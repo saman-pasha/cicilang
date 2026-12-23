@@ -1,0 +1,142 @@
+{
+ "B10": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B101": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B112": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B127": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B13": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B131": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B150": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B156": {
+  "s": "stays",
+  "why": "by design: the safe part's error (owner's rule) stands where clang only warns"
+ },
+ "B174": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B175": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B28": {
+  "s": "stays",
+  "why": "the count line would stand beside or in place of the owner's answer line 'cicilang: N error(s)': the owner decides"
+ },
+ "B32": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B33": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B43": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B45": {
+  "s": "stays",
+  "why": "by design: the safe part's error (owner's rule) stands where clang only warns"
+ },
+ "B5": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B50": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B53": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B57": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B58": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B59": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B6": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B60": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B61": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B62": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B63": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B64": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B65": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B66": {
+  "s": "stays",
+  "why": "by design: C++14 is refused by name, C++17 is the baseline"
+ },
+ "B7": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B8": {
+  "s": "done",
+  "why": "literals, commit 1"
+ },
+ "B88": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B9": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B92": {
+  "s": "stale",
+  "why": "works as clang in 1.6.195"
+ },
+ "B96": {
+  "s": "done",
+  "why": "literals, commit 1"
+ }
+}

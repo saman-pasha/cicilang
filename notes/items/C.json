@@ -1,0 +1,1295 @@
+[
+ {
+  "id": "C1",
+  "line": 430,
+  "title": "C++: a qualified name among the specifiers (std::size_t f()) gets no attribute rule",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C1_qualspec.cpp"
+  ],
+  "code": "dr_uattr_decl/dr_uattr_bases/dr_uattr_type_word (ccl_driver.pl), the walk of a declaration's specifiers",
+  "cluster": "attrsubj",
+  "note": "clang says regparm(9)'s error, alloc_size, sentinel, stdcall words over std::size_t and n::I declarations; we say nothing and exit 0 where clang exits 1."
+ },
+ {
+  "id": "C2",
+  "line": 430,
+  "title": "C++: a use of a deprecated typedef or alias says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C2_deptypedef.cpp"
+  ],
+  "code": "ccl_gattrs_kept/3, ccl_dep_notes_less/2, ccl_dep_object/0 (ccl_syntax.pl) drop a typedef's note in C++; ir_dep_named/1, ir_deprecated_use/3 (ccl_ir.pl)",
+  "cluster": "cppdep",
+  "note": "Each use of T (object, result, parameter, cast, sizeof) is 'T' is deprecated with its note; the reader drops the note in C++."
+ },
+ {
+  "id": "C3",
+  "line": 431,
+  "title": "C++: a use of a deprecated data member, member function or static member says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C3_depmember.cpp"
+  ],
+  "code": "ccl_member_dep/2, ccl_gattrs_kept/3 (ccl_syntax.pl), ir_deprecated_use/3 (ccl_ir.pl), the member access of ccl_cpp_expr.pl",
+  "cluster": "cppdep",
+  "note": "s.m, p->m, s.f(), S::g(), S::s each say the word with the member's note in clang++; none here."
+ },
+ {
+  "id": "C4",
+  "line": 431,
+  "title": "C++: a use of a deprecated class, enum or enumerator says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C4_deptag.cpp",
+   "C/C4b_deptag.c"
+  ],
+  "code": "ccl_collect_deps/3, ccl_dep_split/2 (ccl_syntax.pl), ir_deprecated_use/3 (ccl_ir.pl)",
+  "cluster": "cppdep",
+  "note": "C's twin is right (C4b SAME); C++ drops a tag's and an enumerator's note."
+ },
+ {
+  "id": "C10",
+  "line": 787,
+  "title": "The words through Apple's macros over the _chk builtins (1.6.170's mends)",
+  "state": "stale",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [],
+  "code": "",
+  "cluster": "mac",
+  "note": "The text itself says that 1.6.170 mends them; the driver checks of 1.6.170 (macstrncat.c and kin) hold them here; only the Mac job can say more."
+ },
+ {
+  "id": "C11",
+  "line": 790,
+  "title": "C++: a deprecated function of C++ linkage, a namespace's, a template's says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C11_depcpp.cpp"
+  ],
+  "code": "ir_dep_named/1 (ccl_ir.pl: only a name that the desugaring gave no other symbol), cpp_call of ccl_cpp_expr.pl",
+  "cluster": "cppdep",
+  "note": "f1(1), n::f4(4), f5(5) ('f5<int>'), and a function's value each say the word in clang++; the lowering says it only of a name that is the function's own symbol."
+ },
+ {
+  "id": "C11b",
+  "line": 792,
+  "title": "C++: a global's initializer, a default argument or a lambda that names a deprecated function",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C11b_depginit.cpp"
+  ],
+  "code": "cpp_ginit_items/2 (ccl_cpp_init.pl), ir_deprecated_use/3 (ccl_ir.pl)",
+  "cluster": "cppdep",
+  "note": "Two globals and a pointer's initializer say nothing, a lambda's and the run-time initializer's word comes late and at another order than clang's."
+ },
+ {
+  "id": "C11c",
+  "line": 791,
+  "title": "C++: deprecated on a constexpr object, a namespace, a constructor, an operator, a conversion",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C11c_depobj.cpp"
+  ],
+  "code": "ccl_syntax.pl's [[...]] on an object, a namespace; ccl_cpp_overload.pl's chosen candidate",
+  "cluster": "cppdep",
+  "note": "[[deprecated]] before an object's declaration (g), a constexpr object, namespace [[deprecated]] old, S(int), operator+=, operator int: none said."
+ },
+ {
+  "id": "C12",
+  "line": 793,
+  "title": "1.6.173's mends on a Mac (const call thrown away, pure's words, x86-64 simulators)",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [],
+  "code": "",
+  "cluster": "mac",
+  "note": "The text says that the mac job is to say; nothing to change here."
+ },
+ {
+  "id": "C13",
+  "line": 795,
+  "title": "A library header's inline function of C++ linkage keeps its C name (toupper for _Z7toupperi)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "C/C13_sysinline/C13_main.cpp"
+  ],
+  "code": "ccl_lib_unit/1's names, cpp_mangle's program test (ccl_cpp_mangle.pl), ccl_cpp_library.pl",
+  "cluster": "libmangle",
+  "note": "lk_up, a plain inline function of a system header outside its extern \"C\" block, is not emitted at all under a name that links: `undefined reference to lk_up(int)' where the program names its Itanium symbol, clang++'s is _Z5lk_upi. The library's names are left as C's."
+ },
+ {
+  "id": "C14",
+  "line": 796,
+  "title": "libc++'s preferred overloads (enable_if(true, \"\"), _LIBCPP_PREFERRED_OVERLOAD) are not chosen",
+  "state": "partly",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "C/C14_wcschr.cpp",
+   "C/C110_enableif.cpp"
+  ],
+  "code": "no enable_if in ccl_syntax.pl (ccl_skip_attr); cpp_best candidate rules in ccl_cpp_overload.pl; Ua9enable_if in ccl_cpp_mangle.pl",
+  "cluster": "enableif",
+  "note": "On Linux the results' types are clang++'s (glibc has the const overloads); an overload that differs by enable_if alone is a redefinition error in the program's own file, so a Mac's libc++ overloads are lost."
+ },
+ {
+  "id": "C15",
+  "line": 797,
+  "title": "The C++ math calls' check, empty on a Mac",
+  "state": "stale",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [
+   "C/C15_mathcalls.cpp"
+  ],
+  "code": "test/driver.sh's check of mathcalls_ir.cpp",
+  "cluster": "mac",
+  "note": "--target=arm64-apple-macos15 gives the same words here; the check's empty output is the gate's own run on a Mac."
+ },
+ {
+  "id": "C16",
+  "line": 798,
+  "title": "stdunorderedmap's link on a Mac, __next_prime (mended in 1.6.171, the job to say)",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [],
+  "code": "",
+  "cluster": "mac",
+  "note": "The text says that the cause is mended; only the Mac's link can say."
+ },
+ {
+  "id": "C17",
+  "line": 799,
+  "title": "__has_constexpr_builtin, clang's test, is not a name of the preprocessor (C and C++)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "C/C17_constexprbuiltin.cpp",
+   "C/C17b_constexprbuiltin.c"
+  ],
+  "code": "pp_builtin_name/1, pp_text_builtin/1, pp_builtin_answer/3 (ccl_pp.pl); a table of the constexpr builtins from clang (a generator beside gen-libattrs.sh)",
+  "cluster": "hasattr",
+  "note": "clang 23 defines it in C and C++ and answers 1 for __builtin_fmax, nan, memcpy, ffs, 0 for sin; #ifdef is false here."
+ },
+ {
+  "id": "C18",
+  "line": 799,
+  "title": "__has_attribute answers 0 for attributes that clang has (21 names more than the 12 of the record)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "C/C18_hasattrs.c",
+   "C/C18_hasattrs.cpp",
+   "C/C18_hasattrs_arm.c"
+  ],
+  "code": "pp_vendor_attribute/2, pp_gnu_attribute/1, pp_hint_attribute/1 (ccl_pp.pl)",
+  "cluster": "hasattr",
+  "note": "All twelve confirmed, and thiscall, vectorcall, pascal, preserve_all, preserve_most, pcs, interrupt, target_clones, weakref, nodebug, swiftcall, ms_struct, gcc_struct, no_profile_instrument_function, returns_twice, zero_call_used_regs, function_return, carries_dependency, amdgpu_kernel, cdecl, regcall, (arm64) target_version. Harmless ones (nodebug, no_split_stack, no_profile_instrument_function, carries_dependency, tls_model, cdecl) may answer 1 at once; the others when honoured (C18a to C18i, C103, C104, C115)."
+ },
+ {
+  "id": "C18a",
+  "line": 799,
+  "title": "ms_abi / sysv_abi on x86-64 ignored: arguments go in System V's registers with no word",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "L",
+  "files": [
+   "C/C18a2_msabi.c",
+   "C/C18a_abi.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), the calling convention in ir_call/ir_function of ccl_ir.pl (win64cc), __builtin_ms_va_list",
+  "cluster": "callconv",
+  "note": "A call of an ms_abi assembler function gives garbage (17 by clang), a definition reads rdi for rcx; `long (__attribute__((ms_abi)) *p)(...)' is a syntax error too."
+ },
+ {
+  "id": "C18b",
+  "line": 799,
+  "title": "ifunc: the attribute is dropped and the call is an undefined reference at the link",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "C/C18b_ifunc.c"
+  ],
+  "code": "beside alias: ccl_layout_scan/1's notes (ccl_syntax.pl), ir_gattr_*/alias items of ccl_ir.pl",
+  "cluster": "symattr",
+  "note": "LLVM has `@f = ifunc'; alias's own road (1.6.40, 1.6.58) is the model. GCC's resolver may be static."
+ },
+ {
+  "id": "C18c",
+  "line": 799,
+  "title": "naked: a prologue is emitted (arm64's stack pointer leaks 16 bytes a call) and a false -Wreturn-type",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "C/C18c2_naked.c",
+   "C/C18c_naked.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), ir_function's attributes and parameters' slots (ccl_ir.pl), the -Wreturn-type rule",
+  "cluster": "symattr",
+  "note": "On x86-64 the output is right by luck (the red zone); on arm64 the IR's function does `sub sp, sp, #16' before the asm's own ret (scratch/nk.c). LLVM's `naked' attribute and no parameter slots."
+ },
+ {
+  "id": "C18d",
+  "line": 800,
+  "title": "visibility(\"hidden\"), #pragma GCC visibility and -fvisibility= are ignored: every symbol is exported",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "C/C18d2_visdl.c",
+   "C/C18d3_visflag.c",
+   "C/C18d_vis.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), pp_do_pragma (ccl_pp.pl), dr_ flags (ccl_driver.pl), ir_gattr_* of ccl_ir.pl (`hidden' on define/global); C++'s template visibility",
+  "cluster": "symattr",
+  "note": "dlsym finds hid, ghid and a pragma's function where clang's build hides them; a shared library's inner names can be interposed."
+ },
+ {
+  "id": "C18e",
+  "line": 800,
+  "title": "tls_model(\"initial-exec\") is dropped: LLVM's general model is emitted",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "C/C18e_tls.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), the thread_local(...) spelling in ccl_ir.pl",
+  "cluster": "symattr",
+  "note": "`thread_local global' for `thread_local(initialexec) global'; the program's output is right."
+ },
+ {
+  "id": "C18g",
+  "line": 800,
+  "title": "C's overloadable: a second overload is `conflicting types for 'f''",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "C/C18g_overloadable.c"
+  ],
+  "code": "ccl_check.pl/ccl_ir.pl's one symbol a name in C; the C++ mangler and overload ranking are the desugaring's",
+  "cluster": "overloadable",
+  "note": "clang gives each overload its Itanium name (_Z1fi) and ranks the call by C++'s rules and C's; Apple's OS_OVERLOADABLE is defined by __has_attribute(overloadable)."
+ },
+ {
+  "id": "C18h",
+  "line": 799,
+  "title": "fastcall, stdcall, regparm: x86-32's conventions, no target of this compiler",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "C/C18h_regparm.c"
+  ],
+  "code": "pp_vendor_attribute/2 (ccl_pp.pl) for the answer alone",
+  "cluster": "hasattr",
+  "note": "--target=i386-linux-gnu is `unknown target triple' here; on x86-64 clang takes regparm and ignores stdcall and fastcall with words that 1.6.180/181 say. Only __has_attribute's answer is left (C18)."
+ },
+ {
+  "id": "C18i",
+  "line": 800,
+  "title": "no_split_stack: a hint with no effect here; only the answer is wrong",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C18i_misc.c"
+  ],
+  "code": "pp_vendor_attribute/2 (ccl_pp.pl)",
+  "cluster": "hasattr",
+  "note": "Builds and runs as clang's; __has_attribute is 0."
+ },
+ {
+  "id": "C19",
+  "line": 801,
+  "title": "A __STDC_WANT_* name that one library header defines is not seen by the next library header",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "C/C19_want/C19_main.c"
+  ],
+  "code": "pp_ftm_each/1, pp_ftm_each_state/1, pp_ftm_want/1, pp_cfg_lib_pinned/3 (ccl_pp.pl)",
+  "cluster": "libmacros",
+  "note": "lk_w1.h defines __STDC_WANT_LIB_EXT1__ 1, lk_w2.h's typedef under it is long: clang prints 8, we print 1. 1.6.166 left it on purpose (a library header's define is no ask of the program's)."
+ },
+ {
+  "id": "C20",
+  "line": 803,
+  "title": "-fno-math-errno (and -ffast-math): the const warning of a math call thrown away",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C20_noerrno.c",
+   "C/C20b_fast.c",
+   "C/C20d_back.c",
+   "C/C20c_mac.c"
+  ],
+  "code": "ccl_lib_fattr's `errno' rows (ccl_libattrs.pl), ir_call_fattr/2 (ccl_ir.pl), the driver's flags (dr_args of ccl_driver.pl)",
+  "cluster": "noerrno",
+  "note": "Five words in clang, none here. macOS's own no-errno is right already (C20c SAME)."
+ },
+ {
+  "id": "C21",
+  "line": 803,
+  "title": "Android's and musl's math functions set no errno: their const words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C21_musl.c",
+   "C/C21b_android.c"
+  ],
+  "code": "the target test beside the Darwin one in ir_call_fattr/2 (ccl_ir.pl)",
+  "cluster": "noerrno",
+  "note": "clang's -fmath-errno default is off for musl and Android."
+ },
+ {
+  "id": "C21c",
+  "line": 804,
+  "title": "FreeBSD's math errno",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "C/C21c_freebsd.c"
+  ],
+  "code": "",
+  "cluster": "noerrno",
+  "note": "--target=x86_64-unknown-freebsd14 is `unknown target triple' here: no such build exists."
+ },
+ {
+  "id": "C22",
+  "line": 805,
+  "title": "abs, toupper, isdigit declared again with another type: `incompatible redeclaration of library function'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C12b_libredecl.c"
+  ],
+  "code": "the table of prototypes behind noproto/libredecl (ir_lib_redecl, ccl_ir.pl; ccl_driver.pl's note)",
+  "cluster": "libredecl",
+  "note": "wcslen, sin, putchar and memcpy say it since 1.6.173; abs, toupper and isdigit (and the names outside the table) say nothing."
+ },
+ {
+  "id": "C23",
+  "line": 806,
+  "title": "const on a function of no value",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C23_constvoid.c",
+   "C/C23b_constvoid.cpp"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "Right since 1.6.179 in C and C++."
+ },
+ {
+  "id": "C24",
+  "line": 807,
+  "title": "const or pure on a member that is a pointer to a function",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C23_constvoid.c"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "The same as clang's in C and in C++ (SAME)."
+ },
+ {
+  "id": "C25",
+  "line": 808,
+  "title": "C++: the warning of const and pure on one declaration",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C25_constpure.cpp",
+   "C/C25b_constpure.c"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "The same as clang++'s, a member function's and [[gnu::const, gnu::pure]] too."
+ },
+ {
+  "id": "C26",
+  "line": 908,
+  "title": "Darwin: a section that Mach-O refuses is one lowering error that stops the build",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C26_machosec.cpp",
+   "C/C26b_machosec.c"
+  ],
+  "code": "dr_macho_section_words/2 (ccl_driver.pl, 1.6.173)",
+  "cluster": "",
+  "note": "Each declaration's error is said, beside regparm's error, a class's static member and an undeclared name; both files SAME."
+ },
+ {
+  "id": "C27",
+  "line": 915,
+  "title": "The attribute words of the program's own header are not said (warnings and ERRORS)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C27_hdr/C27_main.c",
+   "C/C27b_hdr/C27b_main.c"
+  ],
+  "code": "dr_uattr_warns/2 (ccl_driver.pl) reads the command's file alone; '$pp_skipped_of' is of one file",
+  "cluster": "attrhdr",
+  "note": "An unknown name's, a subject's and an argument's word in own.h: none; regparm(9) and aligned(3) in a header are errors in clang and build here."
+ },
+ {
+  "id": "C28",
+  "line": 916,
+  "title": "On one line the specifiers' words come before the attributes' of an earlier declaration",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C28b_order.c",
+   "C/C28_order.c"
+  ],
+  "code": "dr_spec_scan/2 and dr_uattr_warns/2 merged by line; '$dr' columns of dr_pp_lex/3 (ccl_driver.pl)",
+  "cluster": "attrorder",
+  "note": "The record's own example is right now; two declarations on a line, `const const int y A; static static int z B;', are still in the other order: the words have lines and no columns."
+ },
+ {
+  "id": "C29",
+  "line": 918,
+  "title": "A declaration of several lines: the parse's word of a later line comes after the declaration's of an earlier",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C29b_lines.c",
+   "C/C29_lines.c"
+  ],
+  "code": "dr_uattr_assemble/2 and the sort by line after it (dr_emit_key/3, ccl_driver.pl)",
+  "cluster": "attrorder",
+  "note": "section(1) on line 2 is said by clang before cold's word of line 1. BESIDE: regparm(9) on an object is clang's error, a warning here (C29_lines.c)."
+ },
+ {
+  "id": "C30",
+  "line": 919,
+  "title": "A list after a definition's parameters after a list on an earlier line: no `GCC does not allow' word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C30_gccpos.c"
+  ],
+  "code": "dr_uattr_fn_words, dr_uattr_fn_lines, dr_uattr_same (ccl_driver.pl)",
+  "cluster": "attrorder",
+  "note": "`__attribute__((cold))' on the line before `int f(int a) __attribute__((unused)) {' loses the word; cold and hot over two such lists lose their error too."
+ },
+ {
+  "id": "C31",
+  "line": 920,
+  "title": "cmse_nonsecure_call, riscv_vls_cc: taken before one subject and not before another",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C31_cmse.c"
+  ],
+  "code": "ccl_attr_on/5 and ccl_attr_known/4 (ccl_attrs.pl, module/gen-attrs.pl), dr_uattr_ty_words",
+  "cluster": "attrtable",
+  "note": "clang says `only applies to function types' and `attribute ignored' where we say nothing (cmse) or `unknown attribute' (riscv)."
+ },
+ {
+  "id": "C32",
+  "line": 921,
+  "title": "Apple's __unsafe_unretained, __strong, __weak are read as names",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C32b_unretained.c",
+   "C/C32c_strong.c",
+   "C/C32_unretained.c"
+  ],
+  "code": "pp_predef/3's Darwin macros (ccl_pp.pl), __weak's attribute objc_gc(weak)",
+  "cluster": "attrtable",
+  "note": "The program of __unsafe_unretained builds as clang's (SAME) and the #ifdefs agree; left: `'__weak' only applies to pointer types' and __weak on a field, whose words we do not say."
+ },
+ {
+  "id": "C33",
+  "line": 922,
+  "title": "The attribute table of a machine that is neither x86-64 nor aarch64",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "C/C33_machine.c",
+   "C/C33b_machine.c",
+   "C/C33c_machine.c"
+  ],
+  "code": "library/ccl_attrs.pl",
+  "cluster": "",
+  "note": "riscv64, i386 and wasm32 are `unknown target triple' here: no build reads the table for another machine."
+ },
+ {
+  "id": "C34",
+  "line": 922,
+  "title": "An attribute's argument that is a name or an expression has no words",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C34b_argnames.c",
+   "C/C34c_formatfp.c",
+   "C/C34_argnames.c"
+  ],
+  "code": "dr_uattr_form, dr_uattr_arg_kind, dr_uattr_hand_form/4, dr_uattr_arg_vals (ccl_driver.pl): an enumerator or constant expression folded first (ccl_const_eval/2)",
+  "cluster": "attrargs",
+  "note": "format(printf, ONE, E9), regparm(E9), alloc_size(sizeof(int)), nonnull(E9), assume_aligned(ONE + 2), sentinel(E1 - 2), visibility(hidden) are clang's errors; format(printf, 1) on a pointer, a typedef, a member says none. All build."
+ },
+ {
+  "id": "C35",
+  "line": 925,
+  "title": "vector_size(x) of an object's name, of a pointer, a function, a struct, an array: no error",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C35b_vecsize.c",
+   "C/C35c_vecsize.c",
+   "C/C35d_vecsize.c",
+   "C/C35e_vecsize.c",
+   "C/C35_vecsize.c"
+  ],
+  "code": "ccl_vec_note/2, ccl_vec_take/2, ccl_vec_type/4 (ccl_syntax.pl)",
+  "cluster": "vecsize",
+  "note": "`vector_size attribute requires an integer constant', `invalid vector element type 'int *'', zero and negative sizes, 3 bytes of int: the attribute is dropped and `int *p' stays a pointer, or `not lowered yet: specs([vector(...' is said. Valid constants (an enumerator, sizeof) are right (C114)."
+ },
+ {
+  "id": "C37",
+  "line": 928,
+  "title": "[[__GNUC__::cold]] in a block or a record's body is taken with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C37_macroscope.c",
+   "C/C37b_macroscope.c",
+   "C/C37c_macroscope.cpp"
+  ],
+  "code": "dr_uattr_num_scope/1, dr_uattr_scope_stop/2 and '$dr_uattr_depth' (ccl_driver.pl)",
+  "cluster": "attrargs",
+  "note": "A block: `expected ']'', `expected expression', `use of undeclared identifier 'x''; a struct's member has four errors."
+ },
+ {
+  "id": "C38",
+  "line": 929,
+  "title": "C++'s counted_by() (another language's name with an empty list)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C38_countedby.cpp"
+  ],
+  "code": "dr_uattr_arg_words/6, ccl_attr_args/6 (ccl_driver.pl, ccl_attrs.pl)",
+  "cluster": "attrargs",
+  "note": "`argument required after attribute' is an error in clang++; the file's other lines are right."
+ },
+ {
+  "id": "C39",
+  "line": 930,
+  "title": "swift's names have no row (the generator's clang died on them)",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C39_swift.c"
+  ],
+  "code": "module/gen-attrs.pl, library/ccl_attrs.pl",
+  "cluster": "attrtable",
+  "note": "swift_name, swift_private, swift_error, swift_attr say nothing in clang 23 either for these subjects; swift_newtype on a struct is its error `only applies to typedefs', which we do not say."
+ },
+ {
+  "id": "C40",
+  "line": 931,
+  "title": "A calling convention that a second declaration adds or changes",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C40b_twodecl.c",
+   "C/C40_twodecl.c"
+  ],
+  "code": "ir_redecl/ck_ conflict rules over the declarator's gattr (ccl_ir.pl's redefinition topic); the reader keeps no calling convention",
+  "cluster": "twodecl",
+  "note": "`function declared 'ms_abi' here was previously declared without calling convention' with its note; two declarations of two conventions build here."
+ },
+ {
+  "id": "C41",
+  "line": 932,
+  "title": "An attribute missing on the first declaration, or after the definition",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C41b_first.c",
+   "C/C41_coldfirst.c"
+  ],
+  "code": "no rule; a declaration's attributes by name across the unit's items (ccl_driver.pl's dr_uattr_kept_* keeps two declarations)",
+  "cluster": "twodecl",
+  "note": "clang 23 says nothing of cold; `'internal_linkage' attribute does not appear on the first declaration' (error), `redeclaration of 'h' must not have the 'overloadable' attribute' (error) and `attribute declaration must precede definition' (visibility, section, aligned) are not said."
+ },
+ {
+  "id": "C42",
+  "line": 933,
+  "title": "A pair of attributes that are not compatible on two declarations of one name",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C42_pairtwo.c"
+  ],
+  "code": "dr_uattr_pair_words, dr_uattr_pair_emit, ccl_attr_pair/6 (ccl_driver.pl)",
+  "cluster": "twodecl",
+  "note": "hot after cold, default after hidden visibility and internal_linkage after common are errors; noinline after always_inline, section \"b\" after \"a\", optnone after minsize warnings: none said."
+ },
+ {
+  "id": "C43",
+  "line": 933,
+  "title": "A list before two function declarators says one word, clang one for each",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C43_twofn.c"
+  ],
+  "code": "ccl_driver.pl dr_uattr_decls/3, dr_uattr_walk, dr_uattr_decl, dr_uattr_odecl, dr_uattr_fdecl",
+  "cluster": "attrsubj",
+  "note": "`__attribute__((packed)) int f1(int), g1(int);' has two words in clang; a declarator's own list is right since 1.6.181."
+ },
+ {
+  "id": "C44",
+  "line": 934,
+  "title": "A bit-field whose width is no literal (an enumerator, 1 + 2, sizeof)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C44_bitwidth.c"
+  ],
+  "code": "dr_uattr_width (ccl_driver.pl)",
+  "cluster": "attrsubj",
+  "note": "`int a : W __attribute__((cold))' and `int b : 1 + 2 __attribute__((noinline))' say nothing."
+ },
+ {
+  "id": "C45",
+  "line": 934,
+  "title": "A list after a record's body that declares an object, `struct S { ... } A s;'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C45_bodyobj.c"
+  ],
+  "code": "dr_uattr_brace (ccl_driver.pl)",
+  "cluster": "attrsubj",
+  "note": "The word is the type's: cold's and noinline's are not said; an unknown name's is."
+ },
+ {
+  "id": "C46",
+  "line": 935,
+  "title": "A block's extern function's attributes",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C46_blockextern.c"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "Every word of the file is clang's (SAME), a block's plain prototype and an extern object among them."
+ },
+ {
+  "id": "C47",
+  "line": 935,
+  "title": "C++'s int w(int(3)); an object by a functional cast",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C47_vexing.cpp"
+  ],
+  "code": "dr_uattr_fdecl, dr_uattr_fparams, dr_uattr_pkind (ccl_driver.pl)",
+  "cluster": "attrsubj",
+  "note": "noinline's word is not said. BESIDE, accepted_invalid: a list AFTER an initializer, `int x(3) A;', `int y{3} A;', is `expected ';' after top level declarator' in clang++ and builds here."
+ },
+ {
+  "id": "C48",
+  "line": 935,
+  "title": "An attribute of a class that is final",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C48_final.cpp"
+  ],
+  "code": "dr_uattr_brace, dr_uattr_head (ccl_driver.pl)",
+  "cluster": "attrsubj",
+  "note": "cold's and noinline's words of `struct A final {' and `struct D final : C {' are not said; without final they are."
+ },
+ {
+  "id": "C49",
+  "line": 935,
+  "title": "The attributes of a member function, a constructor, an operator, a friend",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C49_member.cpp"
+  ],
+  "code": "ccl_driver.pl dr_uattr_decls/3, dr_uattr_walk, dr_uattr_decl, dr_uattr_odecl, dr_uattr_fdecl",
+  "cluster": "attrsubj",
+  "note": "Nine words of clang++, none here; an unknown name's is said."
+ },
+ {
+  "id": "C49b",
+  "line": 936,
+  "title": "The attributes of a class template's members",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C49b_tmember.cpp"
+  ],
+  "code": "ccl_driver.pl dr_uattr_decls/3, dr_uattr_walk, dr_uattr_decl, dr_uattr_odecl, dr_uattr_fdecl",
+  "cluster": "attrsubj",
+  "note": "A data member's, a function template's and an unknown name's are right; a static member's and a member function's say nothing."
+ },
+ {
+  "id": "C50",
+  "line": 936,
+  "title": "Every declaration's attributes in the brackets' syntax, [[gnu::cold]] int a;",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "C/C50c_brackets.c",
+   "C/C50d_brackets.cpp",
+   "C/C50_brackets.c",
+   "C/C50b_brackets.cpp"
+  ],
+  "code": "dr_uattr_scan's second clause: [[...]] has no mark of the walk (dr_uattr_decls/3); ccl_attrs.pl has rows for GNU's syntax alone (gen-attrs.pl)",
+  "cluster": "attrsubj",
+  "note": "Thirteen words in C23 and C++, `'noreturn' attribute only applies to functions' an error among them, said with the scope, 'gnu::cold'. Nothing here."
+ },
+ {
+  "id": "C51",
+  "line": 937,
+  "title": "'noreturn' only applies to function types; type here is 'int'",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C51_noreturntype.c"
+  ],
+  "code": "dr_uattr_ty_words (1.6.181)",
+  "cluster": "",
+  "note": "Said for an object, a member, a typedef, a local as clang says it; the keyword _Noreturn's own error is C122."
+ },
+ {
+  "id": "C52",
+  "line": 937,
+  "title": "'NSObject' attribute may be put on a typedef only",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C52b_nsobject.c",
+   "C/C52_nsobject.c"
+  ],
+  "code": "ccl_attr_on/5's words of another kind (ccl_attrs.pl, dr_uattr_on_word)",
+  "cluster": "attrwords",
+  "note": "The -WNSObject-attribute warning, and the typedef's error `is for pointer types only', are not said."
+ },
+ {
+  "id": "C53",
+  "line": 938,
+  "title": "address_space on a local, a parameter, a field, twice",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C53_addrspace.c"
+  ],
+  "code": "no rule: the attribute is dropped (ccl_syntax.pl); dr_uattr_on_word",
+  "cluster": "addrspace",
+  "note": "Four errors of clang, `automatic variable qualified with an address space' the first; the file builds."
+ },
+ {
+  "id": "C54",
+  "line": 938,
+  "title": "'used' and 'retain' attribute ignored on a non-definition declaration",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C54_externused.c"
+  ],
+  "code": "dr_attr_xobject, dr_uattr_on_word (ccl_driver.pl)",
+  "cluster": "attrwords",
+  "note": "An extern object's with no initializer, at file scope and in a block."
+ },
+ {
+  "id": "C55",
+  "line": 939,
+  "title": "C++'s init_priority on no class's object, a local, a reserved or too large number",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C55b_initprio.cpp",
+   "C/C55_initprio.cpp"
+  ],
+  "code": "cpp_ginit_items/2 (ccl_cpp_init.pl), dr_uattr_on_word",
+  "cluster": "attrwords",
+  "note": "Five errors of clang++ (int, 50 reserved, a static local, a local, 70000); all build."
+ },
+ {
+  "id": "C56",
+  "line": 940,
+  "title": "The odd words (nomerge, amdgpu_kernel, device_kernel) before two declarators, and nomerge's text",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C56_odd.c"
+  ],
+  "code": "ccl_attr_mode/6 odd (ccl_attrs.pl), dr_uattr_timed (ccl_driver.pl)",
+  "cluster": "attrwords",
+  "note": "`'nomerge' attribute is ignored because 'a' is not a function pointer' is said of no object, one declarator either; amdgpu_kernel before `c, d' is an error once."
+ },
+ {
+  "id": "C57",
+  "line": 941,
+  "title": "A parameter's deprecated (and unavailable) is dropped",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C57_paramdep.c",
+   "C/C57b_paramdep.cpp"
+  ],
+  "code": "ccl_param_notes_put/1 (ccl_syntax.pl, 1.6.169), ir_deprecated_use/3 (ccl_ir.pl)",
+  "cluster": "unavail",
+  "note": "`'p' is deprecated: pp' with its note at each use, and `'p' is unavailable', an error; a local's is right."
+ },
+ {
+  "id": "C58",
+  "line": 943,
+  "title": "A macro called in another macro's argument: W(W(CC(noretrun)) ...) loses a level's note",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C58_macarg.c"
+  ],
+  "code": "dr_uattr_emit, the levels of dr_xtok_file/3, a repeated note dropped (ccl_driver.pl)",
+  "cluster": "macronotes",
+  "note": "The record's own example is right now; W in W's argument has two notes of W in clang and one here."
+ },
+ {
+  "id": "C59",
+  "line": 943,
+  "title": "The words of a macro's argument that are no attribute's: a value's notes and lines",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C59c_argnotes.c",
+   "C/C59_argnotes.c"
+  ],
+  "code": "dr_warn_note's macro levels (dr_macro_note/3, dr_mnote_one), dr_vmac_* (ccl_driver.pl)",
+  "cluster": "macronotes",
+  "note": "`W(char d = BAD;)' lacks clang's second note, `expanded from macro 'W''."
+ },
+ {
+  "id": "C103",
+  "line": 800,
+  "title": "ms_struct (attribute and #pragma) lays the record as GCC's (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "C/C103_msstruct.c"
+  ],
+  "code": "ccl_layout_note, ccl_record_layout of ccl_infer.pl, pp_do_pragma",
+  "cluster": "layout",
+  "note": "sizeof 12, 12, 8 in clang, 4, 4, 4 here, no word."
+ },
+ {
+  "id": "C104",
+  "line": 799,
+  "title": "weakref: the static name is an undefined reference at the link (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "C/C104b_weakref.c",
+   "C/C104_weakref.c"
+  ],
+  "code": "beside alias in ccl_layout_scan/1 (ccl_syntax.pl) and ir_ alias items (ccl_ir.pl)",
+  "cluster": "symattr",
+  "note": "clang calls the target (extern_weak where nothing defines it, and its address is null)."
+ },
+ {
+  "id": "C105",
+  "line": 938,
+  "title": "A pointer to address_space(257) reads the flat address: a null dereference (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "C/C105_addrspace.c"
+  ],
+  "code": "the attribute is dropped in ccl_syntax.pl; ptr addrspace(N) in ccl_ir.pl's types",
+  "cluster": "addrspace",
+  "note": "x86-64's fs segment by clang (prints 1); the program here dies with signal 11. At the least it is to be refused by name."
+ },
+ {
+  "id": "C105c",
+  "line": 938,
+  "title": "__builtin_thread_pointer is not there; a local of it is `plain pointer not consumed' (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "C/C105c_threadptr.c"
+  ],
+  "code": "ir_builtin tables (ccl_ir.pl), the check's rule of a call's pointer (ccl_check.pl)",
+  "cluster": "builtins",
+  "note": "clang builds llvm.thread.pointer."
+ },
+ {
+  "id": "C106",
+  "line": 929,
+  "title": "-Wnonnull, -Wsentinel and the null test of a nonnull parameter are not said (BESIDE)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C106_nonnull.c",
+   "C/C106b_nonnull.cpp"
+  ],
+  "code": "nonnull, returns_nonnull, sentinel are read and dropped (ccl_layout_scan/1); the call's walk in ccl_ir.pl (ir_fmt_* is the model)",
+  "cluster": "nonnull",
+  "note": "Default warnings of clang: a null for a nonnull parameter, a null returned, a missing sentinel, `comparison of nonnull parameter 'p''."
+ },
+ {
+  "id": "C107",
+  "line": 791,
+  "title": "C++'s [[nodiscard]] and warn_unused_result say nothing where the value is thrown away (BESIDE)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C107_nodiscard.cpp"
+  ],
+  "code": "ccl_skip_attr's nodiscard is C's alone (ccl_syntax.pl), ir_call_fattr/2 (ccl_ir.pl), the desugaring's calls",
+  "cluster": "cppdep",
+  "note": "Eight words of clang++: functions, a class's and an enumeration's, a member, a constructor, a template's. Line 350 of the list records it too (another area's)."
+ },
+ {
+  "id": "C108",
+  "line": 936,
+  "title": "An attribute after a declared name before `[', `(' or `:', `int a [[maybe_unused]] [3];' (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "C/C108d.c",
+   "C/C108f.c",
+   "C/C108g.c",
+   "C/C108h.c",
+   "C/C108i.c",
+   "C/C108_declid.c",
+   "C/C108b_declid.cpp",
+   "C/C108c.c",
+   "C/C108e.c"
+  ],
+  "code": "ccl_direct_declarator//, ccl_skip_attr// (ccl_syntax.pl)",
+  "cluster": "declidattr",
+  "note": "C23 6.7.7.1 and [dcl.decl]/4's place: `syntax error: could not read this item' in C and C++ for arrays, functions, bit-fields, locals. Before `;' or `=' it is read. With it: `attribute 'gnu::const' ignored, because it cannot be applied to a type'."
+ },
+ {
+  "id": "C110",
+  "line": 796,
+  "title": "enable_if and pass_object_size: overloads that differ by enable_if are a redefinition (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "C/C110_enableif.cpp"
+  ],
+  "code": "ccl_cpp_overload.pl's candidates, ccl_cpp_mangle.pl (Ua9enable_if...), ccl_syntax.pl's note",
+  "cluster": "enableif",
+  "note": "clang++ prints 101 1 2 7."
+ },
+ {
+  "id": "C111",
+  "line": 805,
+  "title": "diagnose_if's own warnings and errors are not said (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C111_diagnoseif.c"
+  ],
+  "code": "no rule; the call's constant arguments in ccl_ir.pl",
+  "cluster": "enableif",
+  "note": "`too big [-Wuser-defined-warnings]' and the error `no' with their notes."
+ },
+ {
+  "id": "C112",
+  "line": 790,
+  "title": "C++: noexcept(f()) of a function marked __attribute__((nothrow)) is false (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "C/C112_nothrow.cpp"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), cpp_noexcept_of (ccl_cpp_eval.pl/ccl_cpp_concept.pl)",
+  "cluster": "cppattr",
+  "note": "clang++ prints 1 0, we print 0 0; also `'f' is missing exception specification '__attribute__((nothrow))''."
+ },
+ {
+  "id": "C113",
+  "line": 934,
+  "title": "#pragma clang attribute push/pop is ignored: a pushed section is not applied, its faults unsaid (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "L",
+  "files": [
+   "C/C113b_pragmaattr.c",
+   "C/C113_pragmaattr.c"
+  ],
+  "code": "pp_do_pragma (ccl_pp.pl)",
+  "cluster": "pragmaattr",
+  "note": "A pushed section(\"mysec\") does not reach its object (the program does not link); `attribute 'packed' is not supported by '#pragma clang attribute'' and a pop with no push are errors that we do not say."
+ },
+ {
+  "id": "C115",
+  "line": 799,
+  "title": "regcall and vectorcall functions keep their plain names and the C convention (BESIDE)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "C/C115b_regcall.c",
+   "C/C115_regcall.c"
+  ],
+  "code": "with ms_abi's: ccl_syntax.pl's note, ccl_ir.pl's calls and names",
+  "cluster": "callconv",
+  "note": "clang's symbols are __regcall3__rc and vc@@8, LLVM's x86_regcallcc and x86_vectorcallcc; preserve_most and swiftcall are dropped the same way."
+ },
+ {
+  "id": "C120",
+  "line": 935,
+  "title": "musttail: [[clang::musttail]] is dropped (the stack overflows), GNU's form is a syntax error (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "C/C120b_musttail.c",
+   "C/C120c_musttail.cpp",
+   "C/C120_musttail.c",
+   "C/C124e_exprattr.cpp"
+  ],
+  "code": "ccl_stmt//, the statement's attributes (ccl_syntax.pl, 1.6.82), ir_stmt's return of a call (ccl_ir.pl); __has_cpp_attribute(clang::musttail) answers 0 on purpose",
+  "cluster": "stmtattr",
+  "note": "The IR has a plain `call i32 @f' where clang emits `musttail call': 50,000,000 mutual calls at -O0 die with signal 11 in C and C++. LLVM asks the callee's prototype to match the caller's."
+ },
+ {
+  "id": "C121",
+  "line": 799,
+  "title": "An asm label with a space or @ writes an unquoted IR name: LLVM: ir_parse_failed (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "C/C121_asmname.c"
+  ],
+  "code": "the spelling of a global's name in ccl_ir.pl (ir_gname; quote where the characters ask)",
+  "cluster": "asmname",
+  "note": "`int v2 __asm__(\"a b\")' and `__asm__(\"vc@@8\")'; `foo.bar$1' is right."
+ },
+ {
+  "id": "C122",
+  "line": 937,
+  "title": "_Noreturn and inline on an object, a typedef, a parameter, a member: no error (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C122_noreturnkw.c",
+   "C/C51_noreturntype.c"
+  ],
+  "code": "the reader's function specifiers (ccl_syntax.pl), dr_spec_scan/2 (ccl_driver.pl)",
+  "cluster": "specwords",
+  "note": "`'_Noreturn' can only appear on functions', `'inline' can only appear on functions', `type name does not allow function specifier to be specified'."
+ },
+ {
+  "id": "C123",
+  "line": 799,
+  "title": "naked's own errors: a statement that is no asm, a parameter in its asm (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C123_naked.c"
+  ],
+  "code": "with C18c, ccl_ir.pl or ccl_check.pl's function walk",
+  "cluster": "symattr",
+  "note": "`non-ASM statement in naked function is not supported', `parameter references not allowed in naked functions', each with `attribute is here'."
+ },
+ {
+  "id": "C124",
+  "line": 935,
+  "title": "A GNU attribute list before an expression, a loop or a block statement is a syntax error (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "C/C124_assume.c",
+   "C/C124b_assume.c",
+   "C/C124c_nomerge.c",
+   "C/C124d_loop.c"
+  ],
+  "code": "ccl_stmt// (ccl_syntax.pl)",
+  "cluster": "stmtattr",
+  "note": "`__attribute__((assume(x > 0)));' is `call to undeclared function '__attribute__'', `__attribute__((nomerge)) f(x);' could not be read. clang takes both, with a warning for noinline's."
+ },
+ {
+  "id": "C126",
+  "line": 941,
+  "title": "unavailable on an object, a typedef, a member, an enumerator, a tag: a use is no error (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C126c_unavailobj.c",
+   "C/C126d_unavailtype.c",
+   "C/C126e_unavailmember.c",
+   "C/C126f_unavailenum.c",
+   "C/C126g_unavailobj.cpp",
+   "C/C126h_unavailmember.cpp",
+   "C/C126i_unavailenum.cpp",
+   "C/C126_unavail.c",
+   "C/C126b_unavail.cpp"
+  ],
+  "code": "ccl_unavailable_note/2 is a function's alone (ccl_syntax.pl); ir_unavailable_call/1; deprecated's roads (ccl_gattr_note, ir_deprecated_use/3) carry every form in C already",
+  "cluster": "unavail",
+  "note": "A function's call is right; the first such error also ends the build where clang goes on to the next."
+ },
+ {
+  "id": "C129",
+  "line": 922,
+  "title": "malloc, returns_nonnull, alloc_align, format_arg, tls_model, target: words by type and string (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "C/C129_types.c"
+  ],
+  "code": "dr_uattr_fn_words/dr_uattr_fptr_rule (ccl_driver.pl) as nonnull's and alloc_size's",
+  "cluster": "attrargs",
+  "note": "Ten words of clang: `only applies to return values that are pointers', alloc_align out of bounds, `function does not return string type', tls_model on a plain object, an unknown visibility, sanitizer or target string."
+ },
+ {
+  "id": "C131",
+  "line": 909,
+  "title": "Two objects of one section and different kinds: section type conflict (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "C/C131_sectconflict.c"
+  ],
+  "code": "ir_gattr_section/3 (ccl_ir.pl), a table of the unit's sections",
+  "cluster": "symattr",
+  "note": "`'s2' causes a section type conflict with 's1'', an error with its note; the build here makes one section of mixed flags."
+ },
+ {
+  "id": "C132",
+  "line": 943,
+  "title": "A macro line's word is said at a later line where a nested macro call stands below it (BESIDE)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C59b_argnotes.c"
+  ],
+  "code": "dr_dep_macro/dr_macro_place's search of a macro's line for a file-scope object's word (ccl_driver.pl)",
+  "cluster": "macronotes",
+  "note": "`W(char c = 300;)' on line 3 and `ID(W(char e = 300;))' on line 4: both words are said at line 4; without the nested call each is at its own line."
+ },
+ {
+  "id": "C133",
+  "line": 800,
+  "title": "[[clang::no_destroy]] is dropped: the destructor of a global runs after main (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "C/C133_nodestroy.cpp"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), cpp_ginit_put/4 (ccl_cpp_init.pl); pp_vendor_attribute/2 answers 0 on purpose",
+  "cluster": "cppattr",
+  "note": "clang++ prints main, c; we print main, c, b, a. (pr.py's clang++ link lacks -lc++abi for this file and says `build: 1': give it `-c -Wl,--no-as-needed -c -lc++abi'.) -fno-c++-static-destructors is beside it."
+ },
+ {
+  "id": "C134",
+  "line": 800,
+  "title": "internal_linkage is dropped: the name is a global symbol of the object (BESIDE)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "C/C134_intlink.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), ir_gattr_*'s linkage words (ccl_ir.pl); C++'s names take L (_ZL..)",
+  "cluster": "symattr",
+  "note": "dlsym finds it here; two units with one such name clash at the link."
+ }
+]

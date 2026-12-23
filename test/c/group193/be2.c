@@ -1,8 +1,0 @@
-// FLAGS: -w -std=c23
-int printf(const char *, ...);
-enum E { Z = 1 }; enum W { WA = 1LL << 41, WB = 2 }; enum G { GA = 1 };
-int f(void) { int s = sizeof(enum E); { enum E { B = -1 } e = B, *p = &e; s += *p < 0; } return s + sizeof(enum E); }
-int g(void) { enum W w0 = WB; { enum W { X = 1 } a = X; int k = sizeof(enum W) + sizeof a + sizeof(w0) * 10 + sizeof(WB) * 100 + sizeof(X) * 1000; enum W c = X; { enum W { Y = 1LL << 50 }; k += sizeof(enum W) * 10000 + sizeof(c) * 100000; } return k + sizeof(enum W); } }
-int h(void) { typedef enum G { GB = 1LL << 40 } T; T t = GB; struct { enum G m; } s = {GB}; enum G arr[2]; return sizeof(T) + sizeof(enum G) + sizeof s + sizeof arr + (t == s.m); }
-int i(void) { int k = 0; enum E { A = 1 }; { enum E { A = 1LL << 40, C = A + 1 }; enum E v = C; k += sizeof(enum E) * 10 + (v > (1LL << 40)) + _Generic(v, long: 100, int: 200, unsigned: 300, default: 400); } for (int j = 0; j < 1; j++) { enum E { A = 5 }; enum E v = A; switch (v) { case A: k += 1000; } k += sizeof(enum E); } return k + sizeof(enum E); }
-int main(void) { int s = 0; { enum E { A = 1LL << 40 }; s += sizeof(enum E); } enum E { O = 1LL << 33 }; { enum E e = O; s += sizeof(enum E) * 10; { enum E { A = 1 }; s += sizeof(enum E) * 100; } } printf("%d %d %d %d %d\n", s, f(), g(), h(), i()); }

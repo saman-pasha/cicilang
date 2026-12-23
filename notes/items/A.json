@@ -1,0 +1,947 @@
+[
+ {
+  "id": "A1",
+  "line": 30,
+  "title": "a header's own #define/#undef is not seen by the own headers it includes after it (its raw read)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "A/A1_sib/z6.c",
+   "A/A1_lib3/r6.c",
+   "A/A1_nest_struct/A1_nest_struct.c",
+   "A/A1_nest_enum/A1_nest_enum.c",
+   "A/A1_cfg/A1_cfg.c",
+   "A/A1_two/z1.c",
+   "A/A1_deep/p5.c",
+   "A/A1_impl/p6.c",
+   "A/A1_lib/A1_lib.c",
+   "A/A1_lib2/A1_lib2.c",
+   "A/A1_nest_undef/A1_nest_undef.c",
+   "A/A1_nest_gnusrc/A1_nest_gnusrc.c",
+   "A/A1_nest_cpp/A1_nest_cpp.cpp"
+  ],
+  "note": "The worst of the area, and far worse than the record: `#include \"config.h\"` then `#include \"b.h\"` in an own header, b.h's struct under #ifdef -- b.h is read under the configuration at the PROGRAM's #include, so it sees NEITHER macro (record: 'reaches both'); sizeof 5 for 50, 10 for 100, an enumerator 3 for 7, a static function undefined at the link (p6); after the header's own #include <stdint.h>, SIZE_MAX is not there for its next own header (A1_lib3). No word. Right in C++, for library headers after the define (NDEBUG, _GNU_SOURCE) and where the header's own text names the macro. A small mend: a header with a #define/#undef (its own or a sibling header's) before an #include of an own header goes to ccl_pp_own_parse/3; the stream mends it whole. Over the store (-k) the same.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_raw_not_its_text/2, ccl_pre_not_its_text/1, ccl_inc_cfg_at/2; ccl_pp.pl: '$pp_inc_cfgs', '$pp_cfg_lib'; ccl_ir.pl: ir_hdr_resolve/2"
+ },
+ {
+  "id": "A2",
+  "line": 31,
+  "title": "macOS: Apple's libc names by _ANSI_SOURCE, _POSIX_C_SOURCE, _DARWIN_C_SOURCE under the ISO modes",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "M",
+  "files": [],
+  "note": "No SDK on this box: `-std=c17 -D_POSIX_C_SOURCE=...` over Apple's <stdio.h> can only be asked by a new part of test/mac.sh (each header read by clang and by us under -std=c17 and under each of the three macros).",
+  "cluster": "macsdk",
+  "code": "ccl_pp.pl: pp_predef/3, ccl_ftm_tag/1; test/mac.sh's header part"
+ },
+ {
+  "id": "A3",
+  "line": 34,
+  "title": "gnuasm.c and gnuasm.cpp name macOS's sections and underscores without a run there",
+  "state": "stale",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [],
+  "note": "Stale: gnuasm.c is in the compile gate and gnuasm.cpp in test/cpp/abi.list, both run by the CI's mac job, GREEN on Apple silicon (HISTORY 38850-38852: the mac job's compile gate GREEN, the Mac's gate GREEN, 53 ok); on this box --target=arm64-apple-macos15 -S gives __DATA,__data and _ccl_asm_val. The words may come out.",
+  "cluster": "macsdk",
+  "code": "test/c/run/gnuasm.c, test/cpp/run/gnuasm.cpp"
+ },
+ {
+  "id": "A4",
+  "line": 43,
+  "title": "a function of an own header that names what a later line (of it or of the file) declares builds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "A/A4_later/A4_later.c",
+   "A/A4_later2/A4_later2.c",
+   "A/A4_file/A4_file.c",
+   "A/A4_later3/A4_later3.cpp"
+  ],
+  "note": "clang: `call to undeclared function 'g'` and `static declaration of 'g' follows non-static declaration`, `use of undeclared identifier 'v'`; we build, in C and in C++ (A4_later3: `use of undeclared identifier 'g'`). The notes of the uses are the file's own read's; a header's read alone keeps none.",
+  "cluster": "stream",
+  "code": "ccl_syntax.pl: ccl_use_value/4, ccl_use_call/4, ccl_use_quiet/1, ccl_use_note/3 (1.1.2); C++ usebefore rule (1.6.70) in ccl_cpp*.pl"
+ },
+ {
+  "id": "A5",
+  "line": 47,
+  "title": "println before the program's own declaration: clang's correction to printf",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A5_println1.cpp",
+   "A/A5_println_c.c",
+   "A/A5_corr.cpp",
+   "A/A5_corr2.cpp",
+   "A/A5_printlnh.cpp",
+   "A/A5_println.cpp",
+   "A/A5_print.cpp",
+   "A/A5_format.cpp"
+  ],
+  "note": "C++: `; did you mean 'printf'?` and the note `'printf' declared here` (stdio.h:363) stand only where printf's ONE named parameter fits the call's count, println(\"x\") -- with two arguments clang corrects nothing and we are right (six forms). In C the call of an undeclared function has a NOTE in any count: `did you mean 'printf'?` and `'printf' declared here`.",
+  "cluster": "typo",
+  "code": "ccl_ir.pl: ir_undeclared/1; ccl_driver.pl: dr_call_text/2, dr_warn_note/3; ccl_format.pl:95"
+ },
+ {
+  "id": "A6",
+  "line": 50,
+  "title": "a format macro over a dependent argument in a template's body: macro: cannot_format(id(t))",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "A/A6_tmpladl.cpp",
+   "A/A6_tmplfmt3.cpp",
+   "A/A6_tmplfmt6.cpp",
+   "A/A6_tmplfmt.cpp",
+   "A/A6_tmplfmt4.cpp",
+   "A/A6_tmplfmt5.cpp",
+   "A/A6_tmplfmt2.cpp"
+  ],
+  "note": "Right where the program's own println stands before the template (A6_tmplfmt2). Refused: a template never instantiated (A6_tmplfmt6, valid), a println found by the argument's namespace at the instance (A6_tmplfmt3, valid); clang's words of an instance with none are `use of undeclared identifier 'println'` + the instantiation note. Mend: keep the call unexpanded over a dependent argument and expand it (or look it up) at the instance. A6_tmplfmt5: a `print` declared after the template is taken by us, clang: `neither visible in the template definition nor found by argument-dependent lookup`.",
+  "cluster": "fmttmpl",
+  "code": "ccl_format.pl: ccl_fmt_unknown/1, ccl_fmt_conv_t/4 (lines 16-108); ccl_syntax.pl:1839 (the macro's call), ccl_cpp_deduce.pl cpp_subst/3"
+ },
+ {
+  "id": "A7",
+  "line": 51,
+  "title": "library functions that the driver's table does not hold: 21 of clang 23's 363",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A7_lib/u_alloca.c",
+   "A/A7_lib/u_alloca2.c",
+   "A/A7_lib/u_va_end.c",
+   "A/A7_lib/u__mm_pause.c",
+   "A/A7_lib/u__mm_getcsr.c",
+   "A/A7_lib/u___exp10.c",
+   "A/A7_lib/u___sinpif.c",
+   "A/A7_lib/u__Block_object_assign.c"
+  ],
+  "note": "Asked over 123,456 names (C17) (clang's strings, glibc's symbols): clang x86-64 names 363 library functions, the table has 342, all right; missing: alloca, va_start, va_end, va_copy, __exp10(f), __cospi(f), __sinpi(f), __tanpi(f), _mm_pause/getcsr/setcsr/clflush/lfence/mfence/sfence, _Block_object_assign/dispose. Types and headers in items/A/A7_lib/clang_answers.tsv, ready for dr_lib_fn/3. The aka of va_* is the target's va_list.",
+  "cluster": "libtable",
+  "code": "ccl_driver.pl: dr_lib_fn/3 (line 883 on)"
+ },
+ {
+  "id": "A8",
+  "line": 54,
+  "title": "a library function's call in a format macro's argument in C has no note of its header",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A8_fmtcall3.c",
+   "A/A8_fmtcall4.c",
+   "A/A8_fmtcall.c",
+   "A/A8_fmtcall2.c"
+  ],
+  "note": "println(\"{}\", strlen(\"abc\")): our error is clang's of strlen, without `note: include the header <string.h> or explicitly provide a declaration for 'strlen'`; the words of println itself are C's of an undeclared function, which is the owner's macro (by design).",
+  "cluster": "libtable",
+  "code": "ccl_format.pl:95 (undeclared_call), ccl_driver.pl:2188-2189, dr_warn_note(undeclared_lib(N))"
+ },
+ {
+  "id": "A10",
+  "line": 101,
+  "title": "words of a header put in a namespace's (or extern \"C\") braces are at the #include's line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A10_ns/A10_ns.cpp",
+   "A/A10_ns2/A10_ns2.cpp",
+   "A/A10_ns4/A10_ns4.cpp",
+   "A/A10_ns3/A10_ns3.cpp"
+  ],
+  "note": "`nope` at h.h:3 is said at A10_ns.cpp:2. In extern \"C\" braces (A10_ns3) a conversion warning of the header is not said at all. The spliced tokens have no file of their own: line numbers that carry their file (a line key over (file, line)) would mend it with A41.",
+  "cluster": "cppfile",
+  "code": "ccl_pp.pl: '$pp_spliced', '$pp_linesegs', pp_do_include/6 (0.310's text in place); ccl_driver.pl dr_where_file/3"
+ },
+ {
+  "id": "A11",
+  "line": 277,
+  "title": "a library header that <...> finds under #pragma pack keeps its structs' natural layout",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "L",
+  "files": [
+   "A/A11_pack.c",
+   "A/A11_pack2.c",
+   "A/A11_pack.cpp"
+  ],
+  "note": "struct dirent 280 for 275, termios 60 for 57, tm 56 for 52, option 32 for 24, FILE 216 for 208, alignof(struct tm) 8 for 1 -- an ABI against clang-built code and no word. The cap at the #include must be in the library header's read key (a tag `@p1`, as ccl_ftm_tag/1), in the C++ summaries' too; only an active cap makes a new key, so no usual build pays.",
+  "cluster": "packlib",
+  "code": "ccl_pp.pl: pp_pack_before/2, '$ccl_pack_incs'; ccl_syntax.pl: ccl_pack_pass/2, ccl_pack_walk/4 (line 659 on); the caches' keys ccl_unit_key/2, ccl_kb_key/2"
+ },
+ {
+  "id": "A12",
+  "line": 278,
+  "title": "a cap that a library header leaves changed is not its includer's",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "A/A12_cap/A12_cap.c"
+  ],
+  "note": "FLAGS -isystem sys. `#pragma pack(push, 1)` with no pop in the system header: sizeof(struct mine) 8 for 5, and clang's -Wpragma-pack warning (`the current #pragma pack alignment value is modified in the included file` + note) is not said for a system header.",
+  "cluster": "packlib",
+  "code": "ccl_syntax.pl: ccl_pack_walk/4, '$ccl_pack_incs' (1.6.104's rule for own headers)"
+ },
+ {
+  "id": "A13",
+  "line": 279,
+  "title": "an own header included twice under two caps is read from the first one's cap",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "A/A13_twice/A13_twice.c",
+   "A/A13_twice3/A13_twice3.c",
+   "A/A13_twice2/A13_twice2.c",
+   "A/A13_twice/A13_twicec.cpp",
+   "A/A13_twice3/A13_twice3c.cpp"
+  ],
+  "note": "5 5 for 5 8, in C and in C++, with a macro that names the struct, and in a header of two arms under an #ifdef too (A13_twice3), so not `with no guard` alone. Right inside functions (A13_twice2, text in place). Small mend alone: the cap in the unit's key.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_unit_key/2, ccl_unit_cached/2 (the process cache keys path, level, configuration, not the cap)"
+ },
+ {
+  "id": "A14",
+  "line": 433,
+  "title": "an attribute's word in the program's own header is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A14_attr/A14_attr.c",
+   "A/A14_attr2/A14_attr2.c",
+   "A/A14_attrcpp/A14_attrcpp.cpp"
+  ],
+  "note": "unknown attribute, `packed` ignored on an object, `noreturn` on a struct: nothing said, in C and C++. The walks of the file's own lines (attributes, escapes, folds, unused statics) should be asked for each own header with its name, in the include's place -- one loop over the own headers' texts mends A14, A31-A33, A47b and part of A42.",
+  "cluster": "hdrwalk",
+  "code": "ccl_driver.pl: the attribute walk over the file's tokens (library ccl_attrs.pl's ccl_attr_on/5, about line 4100-4500)"
+ },
+ {
+  "id": "A15",
+  "line": 435,
+  "title": "an escape past its range in a macro's body that a later #define replaces",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A15_esc.c",
+   "A/A15_esc2.c",
+   "A/A15_esc3.c",
+   "A/A15_esc5.c",
+   "A/A15_esc6.c"
+  ],
+  "note": "Stale: octal, hex, function-like, nested and redefined with no #undef all give clang's words (the body in force, 1.6.188). In an own header the error is still lost: item A51.",
+  "cluster": "hdrwalk",
+  "code": "ccl_pp.pl: pp_lit_note/4 (1686), ccl_driver.pl: dr_lit_one_words/2"
+ },
+ {
+  "id": "A18",
+  "line": 471,
+  "title": "an own header that leaves a function's body open",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "A/A18_open2/A18_open2.c",
+   "A/A18_open2/A18_open2c.cpp",
+   "A/A18_open/A18_open.c"
+  ],
+  "note": "Words as recorded (clang: `function definition is not allowed here` at the includer's lines, `expected '}'` at the file's end). And the valid form beside it is refused: the includer closes the body (A18_open2), `could not read this item`.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_partial/3; ccl_driver.pl dr_own_header_stop/1"
+ },
+ {
+  "id": "A19",
+  "line": 474,
+  "title": "a macro that an own header #undefs and defines again is walked by its last body",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A19_undef/A19_undef.c",
+   "A/A19_undef2/A19_undef2.c",
+   "A/A19_undef3/A19_undef3.c"
+  ],
+  "note": "The error and the warning are said, their `note: expanded from macro 'M'` is not, where the header's M changed after the use.",
+  "cluster": "stream",
+  "code": "ccl_driver.pl: dr_fn_macro/3, dr_macro_bind, dr_macro_body/4 (3652-3747, 1.6.188's body in force over the file's own lines)"
+ },
+ {
+  "id": "A20",
+  "line": 476,
+  "title": "cost: nested own headers that name an includer's typedef double the read at each depth",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "L",
+  "files": [
+   "A/A20_cost/chain1.c",
+   "A/A20_cost/chain3.c",
+   "A/A20_cost/chain5.c",
+   "A/A20_cost/chain6.c"
+  ],
+  "note": "The cause of pl-incl.h's 125 s, reduced (gen.py N K): N headers each including the next and naming `word`: 0.65, 0.98, 1.6, 3.2 s for depths 2 to 5 (the box loaded), clang 0.03 s: each is read alone AND in place, at each depth, 2^N reads.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_include_own/2, ccl_include_in_place/3, ccl_placed_since/1 (no read in place is kept)"
+ },
+ {
+  "id": "A21",
+  "line": 482,
+  "title": "a read that stops in an in-place stream: its file and the words after its stop",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A21_strm4/A21_strm4.c",
+   "A/A21_strm/A21_strm.c",
+   "A/A21_strm2/A21_strm2.c",
+   "A/A21_strm3/A21_strm3.c",
+   "A/A21_strm5/A21_strm5.c"
+  ],
+  "note": "The file's name was right in five forms (stale so far as probed). Beside it: `} in_t` with no `;` at the inner header's end says `syntax error: could not read this item` for clang's `expected ';' after top level declarator`.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_pp_own_parse/3; ccl_driver.pl: the stop's file by its tokens' stretch"
+ },
+ {
+  "id": "A22",
+  "line": 484,
+  "title": "a header that ends inside a struct, an enum, a class or a declaration that its includer goes on with",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "A/A22_open/A22_open.c",
+   "A/A22_enum/A22_enum.c",
+   "A/A22_class/A22_class.cpp",
+   "A/A22_attr/A22_attr.c",
+   "A/A22_begin/A22_begin.cpp",
+   "A/A22_nsbeg/A22_nsbeg.cpp"
+  ],
+  "note": "All valid C and C++; refused `extraneous closing brace`, `could not read this item`. The extern \"C\" { begin/end headers and a namespace's are right. Where the header's tokens leave a bracket open or end without `;`/`}`, its text goes in place, as 0.310 does for an #include inside an item.",
+  "cluster": "stream",
+  "code": "ccl_pp.pl: pp_do_include/6 (0.310's text in place of an #include INSIDE an item); ccl_include.pl ccl_partial/3"
+ },
+ {
+  "id": "A23",
+  "line": 486,
+  "title": "a macro that a header defines after its #include of a header that includes it back is defined in that read",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "A/A23_two/A23_two.c",
+   "A/A23_twob/A23_twob.c",
+   "A/A23_cycle/A23_cycle.c"
+  ],
+  "note": "a.h includes b.h, then `#define LATE 1`; b.h includes a.h (guarded, so empty) and asks #ifdef LATE: 1 for clang's 0, no word. Right in C++ (A23_twoc.cpp) and for a .c file in the cycle (A23_cycle).",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_include_read/2's cyclic(Path), ccl_header_macros/2 of a header in the cycle"
+ },
+ {
+  "id": "A24",
+  "line": 489,
+  "title": "a typedef declared again with another alignment keeps its first declaration's",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "L",
+  "files": [
+   "A/A24_align.c",
+   "A/A24_align.cpp"
+  ],
+  "note": "4 4 8 8 4 for clang's 4 8 8 16 8. The type is the place's: give the second declaration a versioned key (word@2) that the uses after it name, the shown name the plain one.",
+  "cluster": "tdplace",
+  "code": "ccl_syntax.pl: ccl_declare/2, the typedef table of one type a name; ccl_infer.pl: ccl_resolve_type/2, ccl_align_as/3, ccl_aligned_for/3"
+ },
+ {
+  "id": "A27",
+  "line": 498,
+  "title": "an enumerator's value before a stray token that is no literal",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A27_enum1.c",
+   "A/A27_enum2.c",
+   "A/A27_enum3.c",
+   "A/A27_enum4.c",
+   "A/A27_enum6.c",
+   "A/A27_enum7.c",
+   "A/A27_enum5.c",
+   "A/A27_enum1.cpp"
+  ],
+  "note": "`A = 1 ;`, `)`, `]`, `int`: clang's one line `expected '}' or ','`; `A = 1 (`: `expected expression`, `expected '}' or ','`, `expected '}'`, the bracket's note, `expected ';' after enum`; `A = 1 {`: four lines. Ours is the syntax error. A name before the token (A27_enum5) is right.",
+  "cluster": "enumstop",
+  "code": "ccl_driver.pl: the stop's walk of an enumerator list (1.6.189 ew1.c to ew10.c, 1.6.191's literal case)"
+ },
+ {
+  "id": "A28",
+  "line": 500,
+  "title": "cost: SWI-Prolog's pl-thread.c does not end in 900 s under 2.8 GB",
+  "state": "partly",
+  "cls": "cost",
+  "effort": "XL",
+  "files": [
+   "A/A28_swi/A28_incl.c",
+   "A/A28_swi/gen.py",
+   "A/A28_swi/stub2/vmi-metadata.h",
+   "A/A20_cost/chain6.c"
+  ],
+  "note": "The acceptance test stands ready in A28_swi: stubs of my own (config.h, a VM table of 9 instructions, the atoms and functors by gen.py) over swipl-devel's master in scratch/A/swi/x/src; clang 23 reads pl-incl.h in 0.1 s and src/pl-thread.c with no error (-Istub2 -Isrc -Isrc/os -D__SWI_PROLOG__ -D_GNU_SOURCE). Ours over pl-incl.h alone: killed at 500 s with no word, on the loaded box (the record says 215 s). One stream of the own headers, read once, is the mend.",
+  "cluster": "stream",
+  "code": "as A20"
+ },
+ {
+  "id": "A29",
+  "line": 505,
+  "title": "pl-cstack.h:59, LDFUNC(CStackSize, _) over M_IFEMPTY(LDFUNC_DECLARATIONS), stops the read",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "A/A29_ldf/A29_ldf.c",
+   "A/A29_ldf2/A29_ldf2.c"
+  ],
+  "note": "Two reductions with SWI-Prolog's own macro shapes (LDFUNC, M_IFEMPTY, DECL/USE; one and two headers deep, a typedef of the includer) build right. The stop was not seen again: pl-incl.h whole did not end in 500 s here (A28).",
+  "cluster": "stream",
+  "code": "ccl_pp.pl: the configuration at an #include of a read in place, the bodies of the includer's macros with the header's own #define/#undef (cl1.c to cl5.c's family)"
+ },
+ {
+  "id": "A30",
+  "line": 512,
+  "title": "an own header's error in a value that an includer's macro writes has no macro note",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A30_note/A30_note.c",
+   "A/A30_note2/A30_note2.c",
+   "A/A30_note3/A30_note3.c"
+  ],
+  "note": "`note: expanded from macro 'B_OUT'` at the includer's #define line missing, for an error and for a conversion warning in a header's function.",
+  "cluster": "stream",
+  "code": "ccl_driver.pl: dr_mnote_say, pp_macro_place/3, dr_macro_chain (3431); ccl_include.pl's reads keep no expansion marks for a header"
+ },
+ {
+  "id": "A31",
+  "line": 515,
+  "title": "a comma of no effect in an own header's array bound is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A31_folds/A31_comma.c"
+  ],
+  "note": "The notes are the header's unit's item, which no road says; right in the file itself. Say the item of each own header's unit under its name, in the include's place.",
+  "cluster": "hdrwalk",
+  "code": "ccl_syntax.pl: ccl_gnu_note/1, '$ccl_gnu_folds', ccl_unit/3; ccl_driver.pl: dr_read_folds/3"
+ },
+ {
+  "id": "A32",
+  "line": 515,
+  "title": "an own header's array that folds (VLA folded, an extension) is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A32_folds/A32_vla.c"
+  ],
+  "note": "`variable length array folded to constant array as an extension` at h.h:2 and h.h:3.",
+  "cluster": "hdrwalk",
+  "code": "as A31"
+ },
+ {
+  "id": "A33",
+  "line": 516,
+  "title": "a logical operator's constant operand in an own header's enumerator is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A33_folds/A33_logic.c"
+  ],
+  "note": "the warning and its note `use '|' for a bitwise operation`.",
+  "cluster": "hdrwalk",
+  "code": "as A31"
+ },
+ {
+  "id": "A34",
+  "line": 712,
+  "title": "the raw lexer ends a directive at its line's end inside a comment",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "A/A34_cmt/A34_cmt.c",
+   "A/A34_cmt2/A34_cmt2.c"
+  ],
+  "note": "No program shows it: the preprocessed read takes the header, right in both; the cost is a header read twice. Gone if own headers are never read raw.",
+  "cluster": "stream",
+  "code": "ccl_syntax.pl: ccl_pp_line//3 (and the native lexer's copy, module/cicilang.cicili: a rebuild)"
+ },
+ {
+  "id": "A35",
+  "line": 718,
+  "title": "an unknown type name of a struct's member in an own header is refused at the struct's line",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A35_memb/A35_memb.c",
+   "A/A35_memb2/A35_memb2.c",
+   "A/A35_file.c",
+   "A/A35_memb3/A35_memb3.cpp"
+  ],
+  "note": "Stale in C: a member's, a nested struct's, a union's and a parameter's line are clang's. In C++ (A35_memb3) the line is right and the file wrong: A41.",
+  "code": "ccl_syntax.pl (1.6.188's member lines)"
+ },
+ {
+  "id": "A36",
+  "line": 721,
+  "title": "#define EOF 7 before the first #include of <stdio.h> stays 7",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "A/A36_eof.c",
+   "A/A36_eof2.c",
+   "A/A36_eof.cpp"
+  ],
+  "note": "EOF, BUFSIZ, INT_MAX, RAND_MAX: ours the program's value, clang the header's, no word from either (a system header's redefinition). At an #include the table is pushed over what the file defined BEFORE it; the file's later #define/#undef win over the table: a time stamp on each definition and each table's push.",
+  "cluster": "libmacros",
+  "code": "ccl_include.pl: ccl_header_macros/2, ccl_include_macros/1; ccl_pp.pl: the tables' lookup under the user's names (lines 323-384, pp_yield_to/2, pp_key/2)"
+ },
+ {
+  "id": "A37",
+  "line": 723,
+  "title": "#undef NULL after <stdio.h>, then <stddef.h>: NULL stays undefined",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "A/A37_null.c",
+   "A/A37_null.cpp",
+   "A/A37_assert.c"
+  ],
+  "note": "`use of undeclared identifier 'NULL'`; clang's stddef.h has no guard for NULL and defines it again. <assert.h> again under NDEBUG is right.",
+  "cluster": "libmacros",
+  "code": "as A36"
+ },
+ {
+  "id": "A38",
+  "line": 729,
+  "title": "INT8_MAX undefined by the file stays undefined over a guarded <stdint.h>",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "A/A38_int8.c"
+  ],
+  "note": "Not a fault: the record's guard for whoever mends A36/A37 (a table does not know whether its text runs). Right today; keep it as a fixture of that rule.",
+  "cluster": "libmacros",
+  "code": "as A36"
+ },
+ {
+  "id": "A39",
+  "line": 727,
+  "title": "a guarded library header included again takes a name's first value back",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "A/A39_tab/A39_tab.c",
+   "A/A39_tab2/A39_tab2.c",
+   "A/A39_again.c"
+  ],
+  "note": "FLAGS -isystem sys. VAL 1 for clang's 2; and l3.h, which includes the guarded l1.h, takes VAL 1 back and its own enumerator is 1 for 2 (A39_tab2). A name that the FILE defines between is right (A39_again). A second push of a table must do nothing where its guard is defined.",
+  "cluster": "libmacros",
+  "code": "as A36"
+ },
+ {
+  "id": "A40",
+  "line": 972,
+  "title": "the body of an unused static function of an own header is checked in part alone",
+  "state": "partly",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "A/A40_unused2/A40_unused2.c",
+   "A/A40_unused/A40_unused.c",
+   "A/A40_unused4/A40_unused4.cpp",
+   "A/A40_unused3/A40_unused3.cpp"
+  ],
+  "note": "An undeclared identifier is said since 1.6.188; a return, an assignment and a member of the wrong type are taken (exit 0 for clang's three errors), and a body's warnings are not said. Mend: lower each unused own static once into nothing (check and lower, drop its text) as the file's own is; mind its cost.",
+  "cluster": "hdrunused",
+  "code": "ccl_ir.pl: ir_hdr_mode/2 (272), ir_hdr_unused/3 (224), ir_hdr_grow/6"
+ },
+ {
+  "id": "A41",
+  "line": 101,
+  "title": "C++: every word in the program's own header names the includer's file at the header's line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A41_cppfile/A41_cppfile.cpp",
+   "A/A41_cppfile2/A41_cppfile2.cpp",
+   "A/A41_cppfile3/A41_cppfile3.cpp",
+   "A/A41_cppfile4/A41_cppfile4.cpp",
+   "A/A41_cppfile5/A41_cppfile5.cpp",
+   "A/A41_cppfile6/A41_cppfile6.cpp",
+   "A/A35_memb3/A35_memb3.cpp",
+   "A/A46_constcpp/A46_constcpp.cpp",
+   "A/A46_label/A46_label.cpp",
+   "A/A46_unused/A46_unused.cpp",
+   "A/A46_objconv/A46_objconv.cpp",
+   "A/A40_unused3/A40_unused3.cpp"
+  ],
+  "note": "`x.cpp:2: error: no member named 'b' in 's'` for clang's `h.h:2:`, a member function's, a template's, a global's, a warning's alike: a C++ project's errors point at the wrong file. A line that carries its file through the desugaring mends it with A10. A syntax fault in a header's function (A41_cppfile5) says `use of undeclared identifier 'f'` at the file for `expected ';' after return statement`.",
+  "cluster": "cppfile",
+  "code": "ccl_driver.pl: dr_where_file/3, dr_report/2 (1.6.36, C alone in effect), '$ir_hfile'/2; ccl_cpp.pl cpp_refuse/2 (a line and no file), cpp_register_header/1"
+ },
+ {
+  "id": "A42",
+  "line": 101,
+  "title": "a file-scope object's words of an own header in C: wrong types taken with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "A/A42_gwords/A42_gwords.c",
+   "A/A42_gwords2/A42_gwords2.c",
+   "A/A46_objconv/A46_objconv.cpp",
+   "A/A30_note3/A30_note3.c"
+  ],
+  "note": "`char *s = 5;` and `int *ip = \"x\";` in an own header build (clang: two errors), a static object's conversion warning is not said (an extern one's array items are), and `2147483647 + 1`'s overflow warning is not.",
+  "cluster": "hdrwords",
+  "code": "ccl_ir.pl: ir_hdr_take/6, the own header's objects' lowering; ccl_driver.pl's held words"
+ },
+ {
+  "id": "A43",
+  "line": 279,
+  "title": "an own header included twice under different macros: the second read's definitions are lost",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "A/A43_xtwice/A43_xtwice.c",
+   "A/A43_inhdr/z2.c",
+   "A/A43_glob/z3.c"
+  ],
+  "note": "The C template header: `#define NAME two / #define K 2 / #include \"h.h\"` a second time -- its functions and objects are declared and never defined, `undefined reference to 'two'` at the link; from a header too. Right in C++ and for an X-macro table in an enum or an array. The definitions' memo must be keyed by the configuration, or each include item keep its own.",
+  "cluster": "stream",
+  "code": "ccl_ir.pl: ir_hdr_resolve/2, ir_hdr_pp_items/2 (the memo by the path), ir_hdr_grow/6"
+ },
+ {
+  "id": "A44",
+  "line": 30,
+  "title": "__COUNTER__ begins again in each own header and does not go on in its includer",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "A/A44_counter/x1.c",
+   "A/A44_counter/y5.cpp"
+  ],
+  "note": "0 0 1 1 for clang's 0 1 2 3, in C and C++: unique names made of it clash or, worse, are one name. The count must run through the headers in the unit's order (and a library header's own uses).",
+  "cluster": "stream",
+  "code": "ccl_pp.pl: '$pp_counter' (1121), pp_reset/0; ccl_include.pl ccl_with_file/2"
+ },
+ {
+  "id": "A45",
+  "line": 716,
+  "title": "a _Static_assert that fails in an own header is taken, the header's other items lost",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "A/A45_sassert/A45_sassert.c",
+   "A/A45_sassertf/A45_sassertf.c",
+   "A/A46_sassert/A46_sassert.cpp"
+  ],
+  "note": "Exit 0 and no word, in C and C++, where clang stops: the program's own size check is silent. The thrown read is taken for a raw read's attempt and the header is `unreadable` with no message. An own header's static_assert_failed must go up from the read that is taken (not from a raw read of an arm that no build takes).",
+  "cluster": "hdrthrow",
+  "code": "ccl_syntax.pl:4918 ccl_assert_holds/3 throws static_assert_failed; ccl_include.pl: ccl_include_read/2 lets error(refusal(..)) alone up; ccl_cpp.pl cpp_kept_assert_failure"
+ },
+ {
+  "id": "A46",
+  "line": 716,
+  "title": "warnings of an own header's inline functions in C++ are not said (formats, conversions)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A46_fmt/A46_fmt.cpp",
+   "A/A41_cppfile4/A41_cppfile4.cpp",
+   "A/A46_dep/A46_dep.cpp",
+   "A/A10_ns3/A10_ns3.cpp"
+  ],
+  "note": "printf's -Wformat of a header's function is said in C (X/w4.c) and in the file itself, not from a C++ header.",
+  "cluster": "hdrwords",
+  "code": "ccl_cpp.pl: cpp_include_fns/1; ccl_driver.pl: the format walk by the file"
+ },
+ {
+  "id": "A47",
+  "line": 30,
+  "title": "#pragma clang/GCC diagnostic ignored, warning, error, push, pop: read and dropped, everywhere",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A47_diag/own.c",
+   "A/A47_diag/own2.c",
+   "A/A47_diag/x7.c",
+   "A/A47_diag/x8.c",
+   "A/A47_diag/y6.cpp"
+  ],
+  "note": "`#pragma clang diagnostic ignored \"-Wconstant-conversion\"` in a header: clang is silent after it, in the header and in its includer; we warn. In the file itself too (own.c), and `diagnostic error` (own2.c) is clang's error, exit 1, where we build. No line of the Not done list names it. It needs the state at each word's place: a table of (position, flag, level) by the run's stream, asked where dr_warn_off/1 is.",
+  "cluster": "diagpragma",
+  "code": "ccl_pp.pl: pp_directive_(pragma, ...) (2374: dropped); ccl_driver.pl: -W state (dr_warn_off/1, dr_warn_state_fl/2)"
+ },
+ {
+  "id": "A48",
+  "line": 488,
+  "title": "an own header that includes itself under a changed macro, the second arm by #elif",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "A/A48_selfinc/x14.c",
+   "A/A48_selfinc/x14c.cpp"
+  ],
+  "note": "`#if D == 0 / #define D 1 / #include \"x14.h\" / #elif D == 1 / enum { reached = 1 };`: `use of undeclared identifier 'reached'`; a guard over #if N > 0 that recurses (X/x13.c) is right. A header in its own cycle must be read again under its changed configuration; only a depth limit (clang's 200) stops it.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_include_read/2's cyclic(Path) (the cycle guard by the path), ccl_pre_not_its_text/1"
+ },
+ {
+  "id": "A49",
+  "line": 482,
+  "title": "C++: an own header that names its includer's class, template or typedef stops or is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "A/A49_cppscope/y1.cpp",
+   "A/A49_cppscope/y2.cpp",
+   "A/A49_cppscope/x18.cpp"
+  ],
+  "note": "The C rule of 1.6.190 has no C++ side: `A<int> ga;`, `(word) x`, `typedef word (*wfn)(word);`, `constexpr int q = sizeof(pt);` in a header over the file's own A, word, pt -- `the read of the header stopped`, `use of undeclared identifier 'pt'`; valid C++.",
+  "cluster": "stream",
+  "code": "ccl_include.pl: ccl_include_own/2, ccl_include_in_place/3 (its first goal is \\+ ccl_lang(cpp)); ccl_inst_context/1"
+ },
+ {
+  "id": "A50",
+  "line": 101,
+  "title": "C: an array of a negative size in an own header names the includer's file",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A45_negarr/A45_negarr.c",
+   "A/A50_words/w2.c"
+  ],
+  "note": "A45_negarr.c:1 for h.h:1; the one of 17 refusals of a C header's text probed whose file is wrong.",
+  "cluster": "cppfile",
+  "code": "ccl_ir.pl/ccl_driver.pl: the word `declared as an array with a negative size`, dr_where_file/3"
+ },
+ {
+  "id": "A51",
+  "line": 435,
+  "title": "an escape past its range in an own header is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "A/A15_esc4/A15_esc4.c"
+  ],
+  "note": "clang's error `octal escape sequence out of range` at h.h:2; we build.",
+  "cluster": "hdrwalk",
+  "code": "ccl_pp.pl: pp_lit_note/4, '$pp_lits' (the program's file alone); ccl_driver.pl dr_lit_one_words/2"
+ },
+ {
+  "id": "A52",
+  "line": 716,
+  "title": "`void v;` and a parameter named twice in a prototype are taken (in the file too)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "A/A45_voidobj/A45_voidobj.c",
+   "A/A45_redefparam/A45_redefparam.c",
+   "A/ctl/A45_voidobj.c",
+   "A/ctl/A45_redefparam.c",
+   "A/A52_faults/d.c",
+   "A/A52_faults/g.cpp",
+   "A/A52_faults/h.cpp",
+   "A/A52_faults/i.c",
+   "A/A52_faults/b.c"
+  ],
+  "note": "clang: `variable has incomplete type 'void'`, `redefinition of parameter 'a'`. `void v;` and `static void sv;` at file scope, in C and C++; a prototype's, a typedef's and a member pointer's parameters. Right already: extern void, a member, a local, an array of void, and a DEFINITION's two parameters (its note missing).",
+  "cluster": "declfaults",
+  "code": "ccl_ir.pl: the incomplete types' rule (1.6.61) and the redefinition's (1.6.7)"
+ },
+ {
+  "id": "A54",
+  "line": 972,
+  "title": "a template's body never instantiated names what nothing declares: taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "A/ctl/A46_tmplunused.cpp",
+   "A/A46_tmplunused/A46_tmplunused.cpp"
+  ],
+  "note": "`template <class T> int t() { return nope; }`: clang `use of undeclared identifier 'nope'` at the definition (two-phase lookup of a non-dependent name); in the file and in a header.",
+  "cluster": "twophase",
+  "code": "ccl_cpp_template.pl (instances alone are walked); 1.6.70's use-before-declaration walk"
+ },
+ {
+  "id": "A55",
+  "line": 47,
+  "title": "format, clone or print before the program's own declaration of it, with one argument: our macro's words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A55_format1.cpp",
+   "A/A5_clone.cpp"
+  ],
+  "note": "`format(1)` or `clone(x)` before the program's own function of the name: clang++ `use of undeclared identifier 'format'`; the exit status is right.",
+  "cluster": "typo",
+  "code": "ccl_format.pl: ccl_macro_error/1; ccl_syntax.pl:1839; the words `macro 'format' failed: no result for these arguments`, `macro: clone_needs_malloc`"
+ },
+ {
+  "id": "A56",
+  "line": 716,
+  "title": "a file-scope initializer: a conditional of addresses or strings, a comparison or logic of floating constants",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "A/A56_condstr.c",
+   "A/A56_condstr2.cpp",
+   "A/A56_condobj.c",
+   "A/A56_condobj.cpp",
+   "A/A56_arr.c",
+   "A/A56_loc.c",
+   "A/A57_pp/flt.c",
+   "A/A57_pp/flt2.c",
+   "A/A57_pp/flt3.c",
+   "A/A57_pp/flt4.c"
+  ],
+  "note": "`static const char *a = 2 == 2 ? \"two\" : \"other\";`, `static int *p = 1 ? &x : &y;`: `not lowered yet: global_init(cond(...))` with no line, and `initializer element is not a compile-time constant`; valid C and C++ (an address constant chosen by an integer constant). So `int y = 1.5 > 1;`, `2.0 == 2.0 && 1`, `!0.5`, `0.5 ? 3 : 4` (C17 6.6/6 as clang folds it): global_init(bin(>, ...)). Static locals and array items alike. Fold the condition, lower the arm chosen; the comparison's fold beside the arithmetic's. No line of the Not done list names it.",
+  "cluster": "globalinit",
+  "code": "ccl_ir.pl: the globals' constant initializers (`global_init(...)`, about 9148 on)"
+ },
+ {
+  "id": "A57",
+  "line": 42,
+  "title": "#if: a division by zero in an operand that && || ?: does not evaluate, and an overflow, decide wrong",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/if3.c",
+   "A/A57_pp/if3c.cpp",
+   "A/A57_pp/if14.c",
+   "A/A57_pp/if10.c"
+  ],
+  "note": "`#if 2 || 1/0` is false here, true for clang (C17 6.10.1/4 with 6.5.14/4); `#if 9223372036854775807 + 1 < 0` wraps in intmax_t for clang (true, with `warning: integer overflow in preprocessor expression`), false here: another branch is built with no word. Every result must be taken modulo 2^64, signed or unsigned. No line of the Not done list names the area A58 to A62 either.",
+  "cluster": "ppif",
+  "code": "ccl_pp.pl: pp_eval/1, pp_eval_/1 (2347) and its operator clauses over unbounded integers"
+ },
+ {
+  "id": "A58",
+  "line": 42,
+  "title": "#if: a floating or string literal, a comma or a digit separator before C23 is taken as an expression",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/if16.c",
+   "A/A57_pp/if17.c",
+   "A/A57_pp/if18.c",
+   "A/A57_pp/if12.c"
+  ],
+  "note": "clang: `floating point literal in preprocessor expression`, `invalid token at start of a preprocessor expression`, `expected end of line in preprocessor expression`, `token is not a valid binary operator in a preprocessor subexpression`; we build, by the #else.",
+  "cluster": "ppif",
+  "code": "as A57"
+ },
+ {
+  "id": "A59",
+  "line": 42,
+  "title": "#if's warnings: a negative operand made unsigned, an overflow, a multi-character constant, `true` in C",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/if8.c",
+   "A/A57_pp/if13.c",
+   "A/A57_pp/if1.c",
+   "A/A57_pp/if15.c",
+   "A/X/pp/a2.c"
+  ],
+  "note": "`left side of operator converted from negative value to unsigned: -1 to 18446744073709551615`, `multi-character character constant [-Wmultichar]`, `'true' is not defined, evaluates to 0 [-Wundef-true]`: nothing said.",
+  "cluster": "ppif",
+  "code": "as A57"
+ },
+ {
+  "id": "A60",
+  "line": 42,
+  "title": "a function-like macro called with too many arguments is expanded, the extra ones dropped",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/args1.c",
+   "A/A57_pp/args1c.cpp",
+   "A/A57_pp/args3.c",
+   "A/A57_pp/args6.c",
+   "A/A57_pp/args5.cpp",
+   "A/A57_pp/args2.c",
+   "A/A57_pp/args4.c"
+  ],
+  "note": "`#define A(x) x`, `A(1, 2)`: a program is built (1), clang `too many arguments provided to function-like macro invocation` + `macro 'A' defined here` + `use of undeclared identifier 'A'`. Too few (args2) and an unterminated call (args4) are refused in other words. In C++ `A(P<int, int>)` is the usual case.",
+  "cluster": "ppargs",
+  "code": "ccl_pp.pl: pp_args/11 (1174), pp_collect_args/7, the binding of the parameters after it"
+ },
+ {
+  "id": "A62",
+  "line": 277,
+  "title": "_Pragma(\"pack(pop)\") pops nothing in the warning of an unterminated push",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/pk.c",
+   "A/X/pp/a5.c"
+  ],
+  "note": "A false `unterminated '#pragma pack (push, ...)' at end of file` where the pop is written by _Pragma; the layouts are right.",
+  "cluster": "ppragma",
+  "code": "ccl_pp.pl: 1513 (the push left at the run's end, 1.6.103), _Pragma's road"
+ },
+ {
+  "id": "A63",
+  "line": 42,
+  "title": "#embed before C23: clang's extension warning is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/emb.c",
+   "A/A57_pp/embc.cpp",
+   "A/X/pp/b3.c"
+  ],
+  "note": "`#embed is a C23 extension [-Wc23-extensions]` at the directive; in C++ `#embed is a Clang extension [-Wc23-extensions]`.",
+  "cluster": "ppragma",
+  "code": "ccl_pp.pl: the #embed directive"
+ }
+]

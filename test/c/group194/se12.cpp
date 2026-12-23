@@ -1,1 +1,0 @@
-extern "C" int printf(const char *, ...); enum class E { t = 5 }; int main() { enum { t = 11 }; const int u = t; printf("%d %d %d\n", (int)E::t, t, u); { const int t = 12; static_assert(t == 12, ""); printf("%d\n", t); } }

@@ -1,0 +1,122 @@
+{
+ "E100": {
+  "s": "done",
+  "why": "nest1.c to nest11.c"
+ },
+ "E72": {
+  "s": "done",
+  "why": "nest1.c, E72 of the items SAME"
+ },
+ "E123": {
+  "s": "done",
+  "why": "nest5.c"
+ },
+ "E78": {
+  "s": "done",
+  "why": "math3.cpp"
+ },
+ "E98": {
+  "s": "done",
+  "why": "math1.cpp, math2.cpp"
+ },
+ "E105": {
+  "s": "done",
+  "why": "math4.c"
+ },
+ "E51": {
+  "s": "done",
+  "why": "dparen1.cpp, dparen2.cpp"
+ },
+ "E50": {
+  "s": "done",
+  "why": "gref5.cpp"
+ },
+ "E122": {
+  "s": "done",
+  "why": "gref5.cpp to gref7.cpp"
+ },
+ "E60": {
+  "s": "done",
+  "why": "refloose1.cpp"
+ },
+ "E61": {
+  "s": "done",
+  "why": "refloose1.cpp"
+ },
+ "E62": {
+  "s": "done",
+  "why": "refloose1.cpp to 3"
+ },
+ "E73": {
+  "s": "done",
+  "why": "refloose1.cpp"
+ },
+ "E63": {
+  "s": "done",
+  "why": "refbits1.cpp, refbits2.cpp"
+ },
+ "E48": {
+  "s": "done",
+  "why": "shadow1.cpp"
+ },
+ "E49": {
+  "s": "done",
+  "why": "shadow3.cpp"
+ },
+ "E121": {
+  "s": "done",
+  "why": "shadow2.cpp"
+ },
+ "E82": {
+  "s": "done",
+  "why": "path1.cpp"
+ },
+ "E83": {
+  "s": "done",
+  "why": "path6.cpp"
+ },
+ "E84": {
+  "s": "done",
+  "why": "path5.cpp"
+ },
+ "E85": {
+  "s": "done",
+  "why": "path3.cpp"
+ },
+ "E89": {
+  "s": "done",
+  "why": "path2.cpp"
+ },
+ "E56": {
+  "s": "done",
+  "why": "uenum1.cpp to 3"
+ },
+ "E57": {
+  "s": "done",
+  "why": "uenum5.cpp; of several such uses the first alone is said (J)"
+ },
+ "E112": {
+  "s": "done",
+  "why": "uenum4.cpp"
+ },
+ "E79": {
+  "s": "done",
+  "why": "nsenum1.cpp, nsenum2.cpp"
+ },
+ "E80": {
+  "s": "done",
+  "why": "late2.cpp"
+ },
+ "E118": {
+  "s": "done",
+  "why": "late1.cpp"
+ },
+ "E5": {
+  "s": "done",
+  "why": "nsmacro1.cpp"
+ },
+ "E31": {
+  "s": "done",
+  "why": "the error is clang++s; its note is not said (the notes are area Js)"
+ }
+}

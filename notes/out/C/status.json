@@ -1,0 +1,142 @@
+{
+"C18b": {
+"s": "done",
+"why": "ifunc"
+},
+"C104": {
+"s": "done",
+"why": "weakref"
+},
+"C18c": {
+"s": "done",
+"why": "naked"
+},
+"C123": {
+"s": "done",
+"why": "naked's errors"
+},
+"C18d": {
+"s": "done",
+"why": "visibility: attribute, pragma, flag, class, namespace"
+},
+"C134": {
+"s": "done",
+"why": "internal_linkage"
+},
+"C18e": {
+"s": "done",
+"why": "tls_model"
+},
+"C131": {
+"s": "done",
+"why": "section type conflict"
+},
+"C121": {
+"s": "done",
+"why": "quoted asm labels"
+},
+"C18a": {
+"s": "done",
+"why": "ms_abi, sysv_abi"
+},
+"C115": {
+"s": "done",
+"why": "regcall and kin; in C++ a regcall function keeps its plain Itanium name"
+},
+"C112": {
+"s": "done",
+"why": "nothrow in C++"
+},
+"C133": {
+"s": "done",
+"why": "no_destroy"
+},
+"C120": {
+"s": "done",
+"why": "musttail"
+},
+"C124": {
+"s": "done",
+"why": "GNU attributes on a statement"
+},
+"C108": {
+"s": "done",
+"why": "attributes after a declared name and at a type's place"
+},
+"C23": {
+"s": "stale",
+"why": "right since 1.6.179"
+},
+"C24": {
+"s": "stale",
+"why": "SAME"
+},
+"C25": {
+"s": "stale",
+"why": "SAME"
+},
+"C26": {
+"s": "stale",
+"why": "SAME"
+},
+"C46": {
+"s": "stale",
+"why": "SAME"
+},
+"C51": {
+"s": "stale",
+"why": "SAME"
+},
+"C33": {
+"s": "stale",
+"why": "no build for another machine"
+},
+"C18h": {
+"s": "stale",
+"why": "no 32-bit target"
+},
+"C21c": {
+"s": "stale",
+"why": "no FreeBSD target"
+},
+"C10": {
+"s": "stays",
+"why": "needs a Mac's run"
+},
+"C12": {
+"s": "stays",
+"why": "needs a Mac's run"
+},
+"C15": {
+"s": "stays",
+"why": "needs a Mac's run"
+},
+"C16": {
+"s": "stays",
+"why": "needs a Mac's run"
+},
+"C103": {
+"s": "done",
+"why": "ms_struct, gcc_struct, #pragma ms_struct"
+},
+"C113": {
+"s": "done",
+"why": "#pragma clang attribute push/apply_to/pop"
+},
+"C53": {
+"s": "done",
+"why": "address_space words"
+},
+"C105": {
+"s": "done",
+"why": "segments 256-258 on x86-64; spaces 270, 271 (32-bit pointers) refused by name; C++ conversions between spaces have no words"
+},
+"C105c": {
+"s": "done",
+"why": "__builtin_thread_pointer"
+},
+"C19": {
+"s": "done",
+"why": "a header whose own text asks the name; one that only a header included by it asks reads it undefined still"
+}
+}

@@ -1,0 +1,34 @@
+{
+ "A57": {
+  "s": "done",
+  "why": "#if evaluator, pi*.c"
+ },
+ "A58": {
+  "s": "done",
+  "why": "pi2 to pi23"
+ },
+ "A59": {
+  "s": "done",
+  "why": "pi1.c"
+ },
+ "A60": {
+  "s": "done",
+  "why": "pa*.c"
+ },
+ "A62": {
+  "s": "done",
+  "why": "pp1.c"
+ },
+ "A63": {
+  "s": "done",
+  "why": "pp2.c pp3.cpp"
+ },
+ "A15": {
+  "s": "stale",
+  "why": "works since 1.6.188; an own header: A51"
+ },
+ "A3": {
+  "s": "stale",
+  "why": "the mac job runs gnuasm.c and gnuasm.cpp GREEN"
+ }
+}

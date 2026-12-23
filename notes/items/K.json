@@ -1,0 +1,991 @@
+[
+ {
+  "id": "C5",
+  "line": 431,
+  "title": "A predefined macro's note names a line that clang's <built-in> buffer has not, under other flags/targets",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C5b_order.c",
+   "C/C5e5_order.c",
+   "C/C5e8_order.c",
+   "C/C5e9_order.c",
+   "C/C5e11_order.c",
+   "C/C5f_order.c",
+   "C/C5g2_order.c",
+   "C/C5g3_order.c",
+   "C/C5g5_order.c",
+   "C/C5g7_order.c",
+   "C/C5g8_order.c",
+   "C/C5g10_order.c"
+  ],
+  "code": "library/ccl_predeforder.pl by module/gen-predeforder.pl; ccl_predef_rank/3 (ccl_driver.pl), pp_predef/3 (ccl_pp.pl)",
+  "cluster": "flagmacros",
+  "note": "The line is wrong wherever a flag's own macros are not predefined here: -fPIC (403 for our 405), -ffreestanding, -fexceptions, -fstack-protector-*, -fsanitize=address, -fopenmp, -fcf-protection, Android's and musl's targets. Right under -g, -O, -Os, -pthread, -static, -mshstk, -march=armv9-a, macOS. The missing macros (C130) are the cause of most."
+ },
+ {
+  "id": "C6",
+  "line": 779,
+  "title": "target_version and target(\"default\") multi-versions of one function are a redefinition error",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "XL",
+  "files": [
+   "C/C6_tversion.c",
+   "C/C6b_target.c",
+   "C/C6c_target.cpp"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), the redefinition rule of ccl_check/ccl_ir, a resolver over cpu_supports in ccl_ir.pl",
+  "cluster": "fmv",
+  "note": "Two definitions by target_version on arm64, or by target(\"default\")/target(\"avx2\") on x86-64, are error: redefinition of 'f' here; clang builds an ifunc resolver. On x86-64 clang refuses target_version too, after two unknown-attribute warnings that we do not say."
+ },
+ {
+  "id": "C7",
+  "line": 779,
+  "title": "target_clones: one definition cloned; here the attribute is ignored (the program is right, slower)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "C/C7_tclones.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), ir_function of ccl_ir.pl; pp_vendor_attribute/2 answers 0",
+  "cluster": "fmv",
+  "note": "The program prints the same; __has_attribute(target_clones) is 0 where clang's is 1, and no clone or resolver is made."
+ },
+ {
+  "id": "C8",
+  "line": 780,
+  "title": "__HAVE_FUNCTION_MULTI_VERSIONING on arm64 macOS",
+  "state": "partly",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "C/C8_fmvmacro.c"
+  ],
+  "code": "pp_predef/3 (ccl_pp.pl)",
+  "cluster": "fmv",
+  "note": "clang 23 with --target=arm64-apple-macos15 does not define it (clang 18 did, an Apple clang may); it does on aarch64 Linux under -rtlib=compiler-rt, where we do not. It may be defined only with the versions themselves (C6, C7)."
+ },
+ {
+  "id": "C9",
+  "line": 781,
+  "title": "Darwin: __has_feature(blocks) and __has_extension(blocks) answer 0 where clang's answer is 1",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "C/C9_blocks.c",
+   "C/C9c_blockcode.c",
+   "C/C9b_blockcode2.cpp"
+  ],
+  "code": "pp_apple_feature/2 (ccl_pp.pl); the blocks themselves: no reader (ccl_syntax.pl), no lowering (ccl_ir.pl)",
+  "cluster": "blocks",
+  "note": "The answer follows from the language: ^(int x){...} and int (^b)(int) are a syntax error here, under -fblocks on Linux too. An answer of 1 with no blocks would make libc++ and Apple's headers take what cannot be read."
+ },
+ {
+  "id": "C18f",
+  "line": 800,
+  "title": "target(\"avx2\") on a function is ignored (no target-features), and its builtins are unknown",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "C/C18f_target.c",
+   "C/C119_target.c"
+  ],
+  "code": "ccl_layout_scan/1 (ccl_syntax.pl), function attributes of ccl_ir.pl, ccl_cpuflags.pl; the __builtin_ia32_* names",
+  "cluster": "target",
+  "note": "C18f stops at <immintrin.h>, another item's (line 412); C119's __builtin_ia32_phaddd256 is `use of unknown builtin'. A function's `target-features' string by itself is S over ccl_cpuflags.pl."
+ },
+ {
+  "id": "C101",
+  "line": 914,
+  "title": "-funsigned-char and -fsigned-char are ignored: char's sign is the target's (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "C/C101_unsignedchar.c",
+   "C/C101b_signedchar.c"
+  ],
+  "code": "the driver's -f flags (ccl_driver.pl dr_args), char's sign in ccl_infer.pl/ccl_ir.pl and the lexers' chr values, __CHAR_UNSIGNED__ (ccl_pp.pl)",
+  "cluster": "fflags",
+  "note": "`char c = 200' prints -56 for clang's 200, CHAR_MIN -128 for 0; on aarch64 -fsigned-char's static assertion fails. The owner's rule says that an -f flag that is not acted on is accepted and ignored; this one changes the program."
+ },
+ {
+  "id": "C102",
+  "line": 914,
+  "title": "-fshort-enums, -fpack-struct=N, -fshort-wchar are ignored: sizes differ with no word (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "C/C102b_shortenums.c",
+   "C/C102c_shortwchar.c"
+  ],
+  "code": "the driver's -f flags (ccl_driver.pl), ccl_enum_type/size and layout (ccl_infer.pl), wchar_t (ccl_infer.pl, 1.6.181)",
+  "cluster": "fflags",
+  "note": "sizeof(enum E) 1 and struct 6 in clang, 4 and 8 here; L\"ab\" 6 bytes for our 12."
+ },
+ {
+  "id": "C130",
+  "line": 431,
+  "title": "The macros of -ffast-math, -ffreestanding, -fexceptions, -fPIC, -fblocks are not right (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "C/C102_fastmath.c",
+   "C/C130_flagmac0.c",
+   "C/C130_flagmac1.c",
+   "C/C130_flagmac2.c",
+   "C/C130_flagmac3.c",
+   "C/C130_flagmac4.c",
+   "C/C130_flagmac5.c",
+   "C/C130_flagmac6.c",
+   "C/C130_flagmac7.c",
+   "C/C130_flagmac8.c",
+   "C/C130_nortti.cpp"
+  ],
+  "code": "pp_predef/3 and the driver's defines from flags (ccl_pp.pl, ccl_driver.pl)",
+  "cluster": "flagmacros",
+  "note": "__FAST_MATH__, __FINITE_MATH_ONLY__ 1, __NO_MATH_ERRNO__, __STDC_HOSTED__ 0, C's __EXCEPTIONS, __SSP_STRONG__, __BLOCKS__, _OPENMP missing; -fPIC keeps __PIE__; -fgnu89-inline keeps __GNUC_STDC_INLINE__. -no-pie is refused as an unknown argument, -ansi as an unsupported standard."
+ },
+ {
+  "id": "D28",
+  "line": 452,
+  "title": "Two `-arch` flags, a universal binary, are refused by name",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "D/t/D35_twoarch.c"
+  ],
+  "code": "dr_arch_opts, arch_universal, ccl_driver.pl:25, 2241; dr_c/5's object",
+  "cluster": "arch",
+  "note": "clang builds each and runs `lipo -create` (absent on this box; llvm-lipo is there), and -fsyntax-only runs each arch's check. The fat header is a small format of its own that the driver could write (magic, count, one 20-byte entry an object, aligned slices); -S, -E and -emit-llvm of two are refused by clang too."
+ },
+ {
+  "id": "D29",
+  "line": 452,
+  "title": "A 32-bit architecture, `-arch i386`, is refused by name",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "D/t/D36_arch32.c"
+  ],
+  "code": "dr_arch_32/1, ccl_driver.pl:2240; the sizes of long and of a pointer, ccl_infer.pl, ccl_ir.pl, ccl_cpp_layout.pl",
+  "cluster": "arch",
+  "note": "clang writes a Mach-O i386 object. Pointers, long and size_t are 64 bits throughout the inference, the layout, the mangler, the calling conventions and the predefined macros: a target of its own."
+ },
+ {
+  "id": "D30",
+  "line": 452,
+  "title": "clang's `cl`, `flang` and `dxc` driver modes are refused by name",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "D/t/D37_mode.c"
+  ],
+  "code": "ccl_driver.pl's flags",
+  "cluster": "arch",
+  "note": "`--driver-mode=cl /c` is MSVC's flags, its ABI, mangler and COFF for x86_64-pc-windows-msvc; flang and dxc are other languages, which no C compiler takes: by the project's scope a refusal is right."
+ },
+ {
+  "id": "D76",
+  "line": 440,
+  "title": "A header given as the input file is `unknown kind of file`",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "D/t/D93_hdr.h",
+   "D/t/D46_angle/clean.h"
+  ],
+  "code": "dr_input/5, dr_ext/2, ccl_driver.pl:655-659",
+  "cluster": "driver-input",
+  "note": "clang reads `x.h` as a C header (-fsyntax-only checks it, clang++ says it is deprecated without -x c++-header); -fsyntax-only and -E over a .h are what editors and build tools ask. A precompiled header is another thing."
+ },
+ {
+  "id": "G22",
+  "line": 401,
+  "title": "-march=native: the object's host features beside the CPU's name are held by no check",
+  "state": "unprobed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [],
+  "code": "dr_cpu_flags/2, dr_native_flags/1: ccl_driver.pl",
+  "cluster": "hostcpu",
+  "note": "A guard with no fixture on this host; the owner's later rule (1.6.172) says to take out a guard that no broken copy's check catches, or to write its fixture: `qemu-x86_64 -cpu` with a CPU name whose features are hidden (qemu-x86_64 is on the box) could show it."
+ },
+ {
+  "id": "G23",
+  "line": 404,
+  "title": "aarch64: -mcpu=native's macros are the host CPU's name's, not the host's features",
+  "state": "unprobed",
+  "cls": "words",
+  "effort": "S",
+  "files": [],
+  "code": "dr_native_arm_cpu/1: ccl_driver.pl",
+  "cluster": "hostcpu",
+  "note": "No aarch64 host here; running the compiler's own aarch64 build under qemu-aarch64 is not possible (cocolog is x86-64). dr_native_flags/1's x86 form over ccl_arm_ext_macro is the shape of it."
+ },
+ {
+  "id": "G24",
+  "line": 405,
+  "title": "-mcpu=CPU+EXT+noEXT's macros: each change over the CPU alone, not the whole set",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G24_exts.c"
+  ],
+  "code": "dr_arm ext macros over ccl_arm_cpu_ext_macro: ccl_driver.pl",
+  "cluster": "armexts",
+  "note": "cortex-a53+sve2+nosve keeps __ARM_FEATURE_SVE2, cortex-a710+nosve2+sve2 loses it, +sme2+nosme keeps SME2, +sve+nofp+fp keeps SVE and loses __ARM_FP, generic+crypto+nosha2 keeps CRYPTO; a closure over the extensions' dependencies mends all. The code itself (target-features) goes to LLVM in order and is right."
+ },
+ {
+  "id": "G61",
+  "line": 405,
+  "title": "-march=ARCH+EXT+noEXT on aarch64: the same fault of the macros",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "G/G24_exts.c"
+  ],
+  "code": "dr_cpu macros: ccl_driver.pl, ccl_cpuflags.pl",
+  "cluster": "armexts",
+  "note": "armv8.2-a+sve2+nosve, armv8.2-a+crypto+nosha2, armv9-a+nosve2+sve2-aes, armv8-a+sha3+nosimd."
+ },
+ {
+  "id": "G62",
+  "line": 405,
+  "title": "x86-64: -mavx2 -mno-avx and -mfma -mno-sse keep __XSAVE__, __CRC32__ and __POPCNT__",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G24_exts.c"
+  ],
+  "code": "ccl_cpu_flag_macro sets: ccl_driver.pl, ccl_cpuflags.pl",
+  "cluster": "armexts",
+  "note": "clang takes the implied features away with the feature that a -mno- names: -mavx2 -mno-avx has no __XSAVE__."
+ },
+ {
+  "id": "G63",
+  "line": 404,
+  "title": "[no]neon after -mcpu=CPU+ has clang's word of its own",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G24_exts.c"
+  ],
+  "code": "dr_arm_ext words: ccl_driver.pl",
+  "cluster": "armexts",
+  "note": "clang: `[no]neon is not accepted as modifier, please use [no]simd instead', said twice; ours: unsupported argument '+noneon' to option '-mcpu='."
+ },
+ {
+  "id": "G64",
+  "line": 399,
+  "title": "-funsigned-char and -fno-signed-char are ignored: char stays signed",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl; ccl_infer.pl's char, pp __CHAR_UNSIGNED__",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said. (char)200 prints 200 for clang, -56 here; CHAR_MAX 255."
+ },
+ {
+  "id": "G65",
+  "line": 399,
+  "title": "-fshort-wchar is ignored: wchar_t stays four bytes",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl; the target's wchar_t",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said."
+ },
+ {
+  "id": "G66",
+  "line": 399,
+  "title": "-fshort-enums is ignored: an enum stays four bytes",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl; enum's type in ccl_infer.pl",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said."
+ },
+ {
+  "id": "G67",
+  "line": 399,
+  "title": "-fwrapv is ignored: a + 1 > a folds to 1 at -O2",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "ir_arith's nsw: ccl_ir.pl; dr_flags",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said. The kernel, Python and PostgreSQL are built with it; the lowering writes nsw always. -ftrapv and -fno-strict-overflow beside it."
+ },
+ {
+  "id": "G68",
+  "line": 399,
+  "title": "-fpack-struct=N is ignored: struct { char; int; } stays 8 bytes",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags; the #pragma pack state of the C reader",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said."
+ },
+ {
+  "id": "G69",
+  "line": 399,
+  "title": "-mlong-double-64 and -mlong-double-128 are ignored",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags (a cpu(F)); the target's long double",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said."
+ },
+ {
+  "id": "G70",
+  "line": 399,
+  "title": "-ffreestanding leaves __STDC_HOSTED__ 1",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags; pp_predef",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said. Its headers then ask for the hosted part."
+ },
+ {
+  "id": "G71",
+  "line": 399,
+  "title": "-pthread defines no _REENTRANT",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags link(F); pp_predef",
+  "cluster": "fflags",
+  "note": "'-f flags are accepted and ignored' is the owner's rule for a flag that is not acted on; this one changes the program that clang builds, and no word is said. clang on Linux defines _REENTRANT 1; __GCC_HAVE_DWARF2_CFI_ASM, _OPENMP, __SANITIZE_ADDRESS__, __SSP__, __CET__ and __FAST_MATH__ go the same way (mac.sh's list in out/macs.txt)."
+ },
+ {
+  "id": "G72",
+  "line": 399,
+  "title": "-fPIC and -fno-pic leave __PIE__ and __pie__ defined",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G60/pic.c"
+  ],
+  "code": "dr_flags; pp_predef",
+  "cluster": "fflags",
+  "note": "clang's -fPIC has __PIC__ alone, -fno-pic none; ours has both always. A header that asks __PIE__ takes the other branch."
+ },
+ {
+  "id": "G73",
+  "line": 399,
+  "title": "-m32 is accepted: -c writes a 64-bit object with no word",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags (a cpu(F)); ccl_llvm triple: ccl_driver.pl",
+  "cluster": "fflags",
+  "note": "clang builds an i386 object; ours an x86-64 one with _LP64 defined, and the link then fails with -m32's libraries. A refusal by name (`unsupported option '-m32'') is the S; an i386 target is XL."
+ },
+ {
+  "id": "G74",
+  "line": 399,
+  "title": "-pedantic-errors is `unknown argument'",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl",
+  "cluster": "fflags",
+  "note": "-pedantic is accepted and ignored by the owner's rule, -pedantic-errors is refused. -std=c89 and -ansi are refused by design (C99 to C23)."
+ },
+ {
+  "id": "G39",
+  "line": 513,
+  "title": "A framework's Modules are not read",
+  "state": "unprobed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [],
+  "code": "modules: ccl_include.pl",
+  "cluster": "modules",
+  "note": "clang reads a framework's module map under -fmodules alone; with no -fmodules nothing differs, so no program of the default command shows it."
+ },
+ {
+  "id": "G27",
+  "line": 412,
+  "title": "clang's resource directory searched last: <cpuid.h>, <unwind.h>, <immintrin.h> and kin are found",
+  "state": "confirmed",
+  "cls": "owner_decides",
+  "effort": "S",
+  "files": [
+   "G/G27_imm.c",
+   "G/G27/cpuid.c",
+   "G/G27/unwind.c",
+   "G/G27/immintrin.c",
+   "G/G28/cpuid.c",
+   "G/G28/unwind.c",
+   "G/G28/avx2.c",
+   "G/G28/sse2.c"
+  ],
+  "code": "ccl_lib_dirs / COCOLOG_LIBRARY include places: ccl_include.pl, dr_* idirafter",
+  "cluster": "resdir",
+  "note": "As a last place (found by -idirafter today): 22 of 26 of its headers read as clang reads them, cpuid, unwind and an AVX2 program SAME, none shadows ours or the C library's (a name is taken there only where nothing else holds it; <inttypes.h>, <stdint.h> come from the C library). It mends `file not found' of cpuid.h, unwind.h, mm_malloc.h, stdcountof.h, ptrauth.h, x86intrin.h at once. Beside it: the header's own warnings are the system's."
+ },
+ {
+  "id": "G28",
+  "line": 417,
+  "title": "No __builtin_ia32_* is lowered: _mm_max_ps, _mm_slli_epi32, _mm_crc32_u8, _mm_aesenc_si128",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "XL",
+  "files": [
+   "G/G28_maxps.c",
+   "G/G28b_ia32.c",
+   "G/G28/sse2.c",
+   "G/G28/sse42.c",
+   "G/G28/targetattr.c"
+  ],
+  "code": "dr_builtin tables (ccl_infer.pl, ccl_ir.pl); a generated table library/ccl_ia32.pl beside ccl_libattrs.pl",
+  "cluster": "ia32",
+  "note": "`use of unknown builtin'. 1,995 names in the headers, 402 in SSE to AVX2: most are one LLVM intrinsic of the same operands (llvm.x86.sse.max.ps), so a table of name, types and intrinsic made by asking clang's IR for each serves; a hundred write shifts, extracts or compares of their own."
+ },
+ {
+  "id": "G29",
+  "line": 412,
+  "title": "<arm_neon.h>: the read stops at __builtin_bit_cast in C, and no __builtin_neon_* is lowered",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "XL",
+  "files": [
+   "G/G29_neon.c"
+  ],
+  "code": "the builtins' table; __builtin_bit_cast in C: ccl_infer.pl, ccl_ir.pl",
+  "cluster": "ia32",
+  "note": "With -idirafter the header's 100,000 lines are read but __builtin_bit_cast, which clang takes in C too, is `use of unknown builtin' (an S of its own); vaddq_s32 needs it alone, vmaxq_s32 a neon builtin."
+ },
+ {
+  "id": "G108",
+  "line": 417,
+  "title": "__builtin_bit_cast is an unknown builtin in C",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G29_neon.c",
+   "G/G108_bitcast.c"
+  ],
+  "code": "the builtins' table: ccl_infer.pl, ccl_ir.pl (C++ has it)",
+  "cluster": "ia32",
+  "note": "clang takes __builtin_bit_cast(T, e) in C."
+ },
+ {
+  "id": "G109",
+  "line": 414,
+  "title": "A library header that a guard's #error protects is read apart from its includer: <x86intrin.h> loses __rdtsc",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "G/G28/misc.c",
+   "G/G27/ia32intrin.c"
+  ],
+  "code": "the nested read of a library header alone: ccl_include.pl (ccl_read_text fallback of 1.6.166)",
+  "cluster": "incalone",
+  "note": "ia32intrin.h asks `#if !defined __X86INTRIN_H && !defined __IMMINTRIN_H #error': read alone it stops, so __rdtsc, __bswapd, _bit_scan_reverse and __popcntq are undeclared with no word; the read `stopped at its line 115' of immintrin.h is its kin."
+ },
+ {
+  "id": "G110",
+  "line": 414,
+  "title": "A library header's #error is not said: <varargs.h>, <ia32intrin.h> alone are accepted",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G27/varargs.c",
+   "G/G27/ia32intrin.c",
+   "G/G27/prfchwintrin.c"
+  ],
+  "code": "pp #error in a library header: ccl_pp.pl, ccl_include.pl",
+  "cluster": "incalone",
+  "note": "clang exits 1 with the header's #error; ours exits 0."
+ },
+ {
+  "id": "G111",
+  "line": 412,
+  "title": "_mm_malloc's memory and _mm_free are not known to the safe part",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G28/malloc.c"
+  ],
+  "code": "ck_alloc / ck_free tables: ccl_check.pl",
+  "cluster": "resdir",
+  "note": "`plain pointer not consumed: 'p'' though _mm_free(p) consumes it; it matters once the directory is searched."
+ },
+ {
+  "id": "G112",
+  "line": 234,
+  "title": "A library header's __FILE__ is its path under $LLVM, clang++'s through its binary's directory",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G112_file.cpp"
+  ],
+  "code": "the C++ library's directory: bin/cicilang++, ccl_include.pl",
+  "cluster": "libpath",
+  "note": "Over libc++ 23 no program sees it: its assertion prints __FILE_NAME__ (SAME). Over libc++ 18 to 22 the assertion's __FILE__ still differs, /usr/lib/llvm-22/bin/../include/c++/v1/... in clang++."
+ },
+ {
+  "id": "G150",
+  "line": 399,
+  "title": "Driver flags refused: -pipe, -O4, -Ofast, -pie, -no-pie, -s, -r, -nostdlib, -nostartfiles",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G113/m.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl",
+  "cluster": "flagsnew",
+  "note": "clang takes the flag; `unknown argument' here, so a build system's command line stops. -pipe is in most makefiles; -pie, -no-pie, -s, -r, -nostdlib, -nostartfiles, -nodefaultlibs are links'."
+ },
+ {
+  "id": "G151",
+  "line": 399,
+  "title": "Driver flags refused: -static-libgcc, -static-libstdc++, -z, -u, -e, -t, -Xlinker, -B, -Bstatic",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G113/m.c"
+  ],
+  "code": "dr_flags link(F): ccl_driver.pl, ccl_build.pl",
+  "cluster": "flagsnew",
+  "note": "clang takes the flag; `unknown argument' here, so a build system's command line stops. Each passes to the link as -Wl, does."
+ },
+ {
+  "id": "G152",
+  "line": 399,
+  "title": "Driver flags refused: -stdlib=libc++, -stdlib=libstdc++, -nostdlib++, -unwindlib=, -stdlib++-isystem",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G113/m.cpp"
+  ],
+  "code": "dr_flags: ccl_driver.pl",
+  "cluster": "flagsnew",
+  "note": "clang takes the flag; `unknown argument' here, so a build system's command line stops. -stdlib=libc++ is what a clang++ program over libc++ is built with, and the default here; libstdc++ is to be refused by name."
+ },
+ {
+  "id": "G153",
+  "line": 399,
+  "title": "Driver flags refused: -dumpmachine, -dumpversion, -print-search-dirs and the other -print-*, -###",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "G/G113/m.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl, bin/cicilang",
+  "cluster": "flagsnew",
+  "note": "clang takes the flag; `unknown argument' here, so a build system's command line stops. configure and CMake ask -dumpmachine, -print-target-triple, -print-resource-dir, -print-file-name=."
+ },
+ {
+  "id": "G154",
+  "line": 399,
+  "title": "Driver flags refused: -H, -dD, -Xpreprocessor, -A, -x c-header, -save-temps, --param, -mllvm X",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "G/G113/m.c"
+  ],
+  "code": "dr_flags: ccl_driver.pl, ccl_pp.pl",
+  "cluster": "flagsnew",
+  "note": "clang takes the flag; `unknown argument' here, so a build system's command line stops. -Rpass=, -time, -pg, --coverage, -emit-ast and -Qn beside them."
+ },
+ {
+  "id": "G155",
+  "line": 399,
+  "title": "Flags that clang refuses are accepted: -mabi=ms, -mpreferred-stack-boundary=4, -mindirect-branch=thunk",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "G/G113/m.c"
+  ],
+  "code": "dr_flags's -m* pass: ccl_driver.pl",
+  "cluster": "flagsnew",
+  "note": "-Wa,-a, -fplugin=x and -fprofile-use=x of a file that is not there, -fconcepts beside them; -mretpoline passes to cc's link, which refuses it."
+ },
+ {
+  "id": "G156",
+  "line": 399,
+  "title": "-fno-exceptions and -fno-rtti: the words of throw, try, dynamic_cast and typeid",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "G/G113/noexc.cpp",
+   "G/G113/nortti.cpp"
+  ],
+  "code": "throw_requires_exceptions, dynamic_cast_requires_rtti: dr_diag in ccl_driver.pl",
+  "cluster": "cxxflags",
+  "note": "clang++: `cannot use 'throw' with exceptions disabled' at the line, `use of dynamic_cast requires -frtti'; ours `not lowered yet: throw_requires_exceptions (function file)', no line, the first alone."
+ },
+ {
+  "id": "G157",
+  "line": 399,
+  "title": "-fno-char8_t is ignored at C++20: const char *p = u8\"a\" is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "G/G113/nochar8.cpp"
+  ],
+  "code": "dr_flags; char8_t's keyword and __cpp_char8_t: ccl_syntax.pl, ccl_pp.pl",
+  "cluster": "cxxflags",
+  "note": "-fno-threadsafe-statics, -fno-sized-deallocation and -fno-aligned-allocation keep their feature macros too."
+ },
+ {
+  "id": "G158",
+  "line": 174,
+  "title": "--target of a machine that is none of the known: riscv64, FreeBSD, mingw, Android's and musl's macros",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "G/G60/flags.c"
+  ],
+  "code": "the targets: ccl_driver.pl, ccl_pp.pl",
+  "cluster": "targets",
+  "note": "riscv64-linux-gnu, x86_64-unknown-freebsd14 and x86_64-w64-mingw32 are refused; aarch64-linux-android30 is taken with no __ANDROID__ and with __gnu_linux__, x86_64-linux-musl lacks __NO_MATH_ERRNO__ (S)."
+ },
+ {
+  "id": "G160",
+  "line": 174,
+  "title": "--target=aarch64_be-linux-gnu and arm64_32-apple-watchos build a little-endian, 64-bit program",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "G/G160_be.c"
+  ],
+  "code": "the target check: ccl_driver.pl; ccl_ir.pl's layout",
+  "cluster": "targets",
+  "note": "__BYTE_ORDER__ 1234 in a big-endian object, sizeof(void *) 8 in a 32-bit-pointer one, no word. The other unknown triples are refused by name; these two pass by their first word."
+ },
+ {
+  "id": "I1",
+  "line": 575,
+  "title": "-Wall, -Wextra and warnings that clang keeps off by default give no word",
+  "state": "partly",
+  "cls": "words",
+  "effort": "XL",
+  "files": [
+   "I/I1_wall.c",
+   "I/I1_wsign.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); dr_wflags/3 (ccl_driver.pl)",
+  "cluster": "wflags",
+  "note": "-W flags are no longer ignored (they act since 1.6.119 on the words that cicilang has), so the record's `-W' is stale; -Wunused-variable, -Wsign-compare, -Wunused-function, -Wshadow have no rule at all."
+ },
+ {
+  "id": "I2",
+  "line": 575,
+  "title": "-f... that is not acted on is accepted and ignored (the owner's rule)",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I2_fopenmp.c",
+   "I/I2_fno_common.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "cluster": "fflags",
+  "note": "The rule stands for flags that change no program; those that change one are I88 to I101 below."
+ },
+ {
+  "id": "I3",
+  "line": 575,
+  "title": "-pedantic is accepted and ignored: none of clang's extension words",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "L",
+  "files": [
+   "I/I3_pedantic.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "cluster": "pedantic",
+  "note": "clang -pedantic: zero size arrays, GNU statement expressions and some hundred more; ours says nothing. The text states it as the owner's rule."
+ },
+ {
+  "id": "I88",
+  "line": 575,
+  "title": "-funsigned-char and -fno-signed-char are ignored: char stays signed (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I2_funsigned_char.c",
+   "I/I2_fno_signed_char.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_infer.pl:1564 (plain char's sign), pp_predef __CHAR_UNSIGNED__",
+  "cluster": "fflags",
+  "note": "The same as C101 and G64. (char)200 prints -56 for clang's 200."
+ },
+ {
+  "id": "I89",
+  "line": 575,
+  "title": "-fwrapv and -fno-strict-overflow are ignored: x + 1 > x is folded at -O2 (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I2_fwrapv.c",
+   "I/I2_fno_strict_overflow.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_ir.pl's add nsw, sub nsw, mul nsw, getelementptr inbounds",
+  "cluster": "fflags",
+  "note": "The same as G67; the lowering writes nsw always. INT_MAX: clang 0, ours 1."
+ },
+ {
+  "id": "I90",
+  "line": 575,
+  "title": "-ftrapv is ignored: a signed overflow goes on (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "I/I2_ftrapv.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_ir.pl arithmetic",
+  "cluster": "fflags",
+  "note": "clang's program ends by a trap, ours prints -2147483648 and exits 0."
+ },
+ {
+  "id": "I91",
+  "line": 575,
+  "title": "-fshort-enums, -fpack-struct and -fshort-wchar are ignored: other sizes, another ABI (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "I/I2_fshort_enums.c",
+   "I/I2_fpack_struct.c",
+   "I/I2_fshort_wchar.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_infer.pl sizes and layout",
+  "cluster": "fflags",
+  "note": "sizeof 4, 8 and 4 for clang's 1, 5 and 2, with no word."
+ },
+ {
+  "id": "I92",
+  "line": 575,
+  "title": "-fvisibility=hidden is ignored: a library exports every function (BESIDE)",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "I/I2_fvisibility_hidden.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_ir.pl (hidden is written for an attribute only)",
+  "cluster": "fflags",
+  "note": "nm -D of the shared object shows hidden_fn for ours and not for clang's. Two libraries with one internal name then bind to one."
+ },
+ {
+  "id": "I93",
+  "line": 575,
+  "title": "-fms-extensions: a struct's tagged anonymous member is refused (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I2_fms_extensions.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_struct_ member reading",
+  "cluster": "fflags",
+  "note": "`struct out { struct in; int c; }' prints 1 3 12 for clang; ours warns that the declaration declares nothing and then has no member a."
+ },
+ {
+  "id": "I94",
+  "line": 575,
+  "title": "-fno-char8_t in C++20 is ignored: const char *p = u8\"a\" is refused (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I2_fchar8_t.cpp"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "cluster": "fflags",
+  "note": "A common flag of ports to C++20."
+ },
+ {
+  "id": "I95",
+  "line": 575,
+  "title": "-fgnu-keywords and -fasm under -std=c17 are ignored: typeof and asm are no keywords (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I2_fms_ext.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "cluster": "fflags",
+  "note": "clang builds it; ours: call to undeclared function 'typeof'."
+ },
+ {
+  "id": "I96",
+  "line": 575,
+  "title": "the macros of -f flags: __FAST_MATH__, __FINITE_MATH_ONLY__, __STDC_HOSTED__, __pie__, __NO_INLINE__ (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I2_finstrument.c",
+   "I/I2_ffinite.c",
+   "I/I2_ffreestanding.c",
+   "I/I2_fPIC.c",
+   "I/I2_fopt.c",
+   "I/I2_fno_threadsafe_statics.cpp"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); pp_predef/3 (ccl_pp.pl)",
+  "cluster": "fflags",
+  "note": "-ffast-math prints `plain', -ffreestanding __STDC_HOSTED__ 1 for 0, -fPIC defines __pie__ still, -fno-threadsafe-statics keeps __cpp_threadsafe_static_init: a file that tests them takes the other branch."
+ },
+ {
+  "id": "I97",
+  "line": 575,
+  "title": "-fsanitize=undefined and -ftrivial-auto-var-init are ignored with no word (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "XL",
+  "files": [
+   "I/I2_fsanitize.c",
+   "I/I2_ftrivial_auto.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "cluster": "fflags",
+  "note": "A program that asks for the sanitizer is built without it and passes. -ftrivial-auto-var-init=zero|pattern is a store at each alloca (M); a sanitizer at least a word that it is not done."
+ },
+ {
+  "id": "I98",
+  "line": 575,
+  "title": "-fno-dollars-in-identifiers is ignored: a$b stays a name (BESIDE)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "I/I2_fdollars.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "cluster": "fflags"
+ },
+ {
+  "id": "I99",
+  "line": 575,
+  "title": "-fblocks: ^ blocks do not read (BESIDE)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "I/I2_fblocks.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;')",
+  "note": "clang compiles and needs the blocks runtime at the link; ours: could not read this item."
+ },
+ {
+  "id": "I100",
+  "line": 575,
+  "title": "-fno-math-errno is ignored: sqrt(-1) sets errno, and the call stays a library's (BESIDE)",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "I/I2_frounding.c"
+  ],
+  "code": "bin/cicilang's flag case (line 267-269: `-f*|-pedantic|-g*) ;;'); ccl_ir.pl's math functions as intrinsics (1.6.159)",
+  "cluster": "fflags",
+  "note": "With the flag clang calls llvm.sqrt and errno stays 0; -ffast-math the same."
+ },
+ {
+  "id": "I101",
+  "line": 575,
+  "title": "-fno-exceptions' and -fno-rtti's refusals have no line and no word of clang's (BESIDE)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "I/I2_fno_exceptions_try.cpp",
+   "I/I2_fno_rtti.cpp"
+  ],
+  "code": "try_requires_exceptions, dynamic_cast_requires_rtti (ccl_cpp_*.pl, cpp_refuse/2)",
+  "cluster": "fflags",
+  "note": "clang++: cannot use 'throw' with exceptions disabled; use of dynamic_cast requires -frtti. Ours: not lowered yet: try_requires_exceptions (function file)."
+ },
+ {
+  "id": "I102",
+  "line": 575,
+  "title": "-pedantic-errors is an unknown argument (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I3_pedantic_errors.c",
+   "I/I3_dashdash.c"
+  ],
+  "code": "bin/cicilang:269 takes -pedantic alone",
+  "cluster": "pedantic",
+  "note": "A build with the flag stops; -pedantic is accepted. `--pedantic', clang's other spelling, is unknown too."
+ }
+]

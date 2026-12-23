@@ -1,1 +1,0 @@
-copied out of a place that a borrow reaches -- the place's object frees it still: 'p.first'

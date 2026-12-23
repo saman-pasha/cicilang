@@ -1,1 +1,0 @@
-the operator >> of stringstream is not defined: its type macro defines no stringstream_shr_basic_string_view_char

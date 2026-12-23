@@ -1,0 +1,1598 @@
+[
+ {
+  "id": "E1",
+  "line": 56,
+  "title": "A class derived from a template argument's class, `H<int>::type`, whose member is named as a global macro",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E1_tmplarg.cpp"
+  ],
+  "code": "ccl_cls_bases/3, ccl_cls_alias_key/3, ccl_cls_typed_path/3 (ccl_syntax.pl 4307)",
+  "cluster": "macroscope",
+  "note": "`struct E : H<int>::type { ... print(8); }` is `macro 'print' failed`; clang++ calls the base's print. A base `B<int>` and `B<B<int>>` by its own segments is right (D and F of the file), a base that a member typedef of an instance names is not followed."
+ },
+ {
+  "id": "E2",
+  "line": 57,
+  "title": "A library class's member named `format` called in a class derived from it is the global macro",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E2_libbase.cpp",
+   "E/E2_libbase2.cpp"
+  ],
+  "code": "ccl_cls_bases/3, ccl_cls_scan/6 (ccl_syntax.pl); needs the library class's member names from its summary",
+  "cluster": "macroscope",
+  "note": "`struct M : std::smatch { string f() { return format(\"[$0]\"); } }` prints `[$0]` for clang++'s `[b]`, with no word: the global `format` took the call. The library header is read before the class, its index (cpp_index_name/2) could answer the four names."
+ },
+ {
+  "id": "E3",
+  "line": 59,
+  "title": "A format macro's argument that names a data member of a library base (a child of std::pair)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E3_fmtlibmember.cpp"
+  ],
+  "code": "ccl_cls_member_type/2, ccl_fmt_typed/2 (ccl_syntax.pl 4364, ccl_format.pl 82)",
+  "cluster": "macroscope",
+  "note": "Now refused `use of undeclared identifier 'first'` (the record's word was cannot_format). No clang twin: the macro is cicilang's; the expected output is 3 4."
+ },
+ {
+  "id": "E4",
+  "line": 62,
+  "title": "`println(a)` at file scope, a's type a typedef, an alias or an auto of a namespace's class, or a call's",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E4_adltypedef.cpp",
+   "E/E4a_typedef.cpp",
+   "E/E4b_call.cpp",
+   "E/E4c_auto.cpp"
+  ],
+  "code": "ccl_adl_named/2, ccl_adl_path/2 (ccl_syntax.pl 1497)",
+  "cluster": "macroscope",
+  "note": "`macro 'println' failed` where clang++ finds n::println by the argument's namespace; ccl_adl_path/2 follows a class named by its path alone, not a typedef's target, a call's result type nor an auto's."
+ },
+ {
+  "id": "E5",
+  "line": 61,
+  "title": "A name that one namespace declares is the program's in every other namespace's body",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E5_nsnames.cpp"
+  ],
+  "code": "ccl_prog_named/1, ccl_ns_body_in/1, '$ccl_prog_nsnames' beside '$ccl_ns_path' (ccl_syntax.pl 1479)",
+  "cluster": "macroscope",
+  "note": "`namespace n { void println(int); } namespace m { void f() { println(\"{}\", 5); } }` is `no matching function for call to 'println'`: the global macro should answer in m. '$ccl_ns_path' (1.6.74) now knows the names, so the depth test can ask them."
+ },
+ {
+  "id": "E6",
+  "line": 70,
+  "title": "The program's definition of a library header's inline function that is not static is no redefinition",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "E/E6_sys/E6.c",
+   "E/E6_sys/E6.cpp"
+  ],
+  "code": "ccl_redefinitions/3, ccl_redef_item/7 (ccl_syntax.pl 1663)",
+  "cluster": "libredef",
+  "note": "FLAGS -isystem sys: clang says `redefinition of 'hf'`; we build. In C a header found by -isystem is not asked for its `static inline` functions either (E106)."
+ },
+ {
+  "id": "E7",
+  "line": 72,
+  "title": "Two macro files' C headers that define one helper with no shared guard build with the first one's",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E7_macrohdr/E7.c",
+   "E/E7_macrohdr/E7ref.c"
+  ],
+  "code": "ccl_redef_item/7 over an include of a .pl's .pl.h; the header's read in ccl_include.pl",
+  "cluster": "libredef",
+  "note": "aone(1) and atwo(1) print `2 2`, with no word; clang over the two headers alone says `redefinition of 'helper'` (E7ref.c). Should be refused in those words."
+ },
+ {
+  "id": "E8",
+  "line": 84,
+  "title": "A call of one of two overloads, one `noexcept`, that no unit defines is an invoke where a destructor waits",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "E/E8_nxoverload.cpp",
+   "E/E8b_nxoverload_member.cpp"
+  ],
+  "code": "ccl_note_nx, '$ccl_nxs' keeps names alone; cpp_fn_nothrow_def/4 (ccl_cpp_expr.pl 1202)",
+  "cluster": "nxset",
+  "note": "IR (clang++ -S -emit-llvm): clang++ calls `_Z1fi` plainly, we invoke it (the overload f(double) is no noexcept). Members (E8b's form) are right already. Harmless for the behaviour, a cost and an IR difference."
+ },
+ {
+  "id": "E9",
+  "line": 87,
+  "title": "A closure's place is spelled in the text of the file given: a lambda in a header or in a macro",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "E/E9_closureplace/E9.cpp",
+   "E/E9_closureplace/E9b.cpp"
+  ],
+  "code": "cpp_closure_spelled/2, cpp_lambda_place/6 (ccl_cpp_expr.pl 2067; ccl_syntax.pl 2617)",
+  "cluster": "place",
+  "note": "Macro: `(lambda at E9.cpp:6:1)` for clang's 6:12; header: `(lambda at E9b.cpp:2:1)` for clang's `./lam2.h:2:33`. The line of the diagnostic itself is the header's in E9b (clang) and the file's for us."
+ },
+ {
+  "id": "E10",
+  "line": 92,
+  "title": "A typedef of a header's unnamed qualified record keeps no aka",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E10_hdrunnamed/E10a.cpp",
+   "E/E10_hdrunnamed/E10b.cpp",
+   "E/E10_hdrunnamed/E10c.cpp",
+   "E/E10_hdrunnamed/E10.c"
+  ],
+  "code": "ir_type_aka/2, ir_anon_loc/3 (ccl_ir.pl 2247-2290)",
+  "cluster": "place",
+  "note": "clang: `'CT' (aka 'const struct (unnamed at ./unn.h:1:15)')`; we say `'CT'`. The key's place is looked up in the main file's tokens alone; the header's tokens and its spelling (`./unn.h`) are wanted."
+ },
+ {
+  "id": "E11",
+  "line": 93,
+  "title": "An unnamed record that no typedef names is its raw term, or `struct <unnamed>`, in the words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E11c_unnamedconv.cpp",
+   "E/E11d_unnamedptr.cpp",
+   "E/E11e_unnamedassign.cpp",
+   "E/E11b_unnamedraw.cpp",
+   "E/E11f_unnamed.c"
+  ],
+  "code": "ir_type_text/2 (ccl_ir.pl 2234), ir_anon_loc/3; ccl_syntax.pl 4489 does it for bit-fields",
+  "cluster": "place",
+  "note": "`'ptr([],base([],[struct(anon,...)]))'` for clang's `'struct (unnamed at F:1:1) *'`, C and C++; the qualifiers are lost too (`'struct <unnamed>'` for `'const struct (unnamed at ...)'`)."
+ },
+ {
+  "id": "E12",
+  "line": 99,
+  "title": "A library class's deleted or private destructor is not asked where it is a class's member (pair<int, NoD>)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "E/E12_libdtor.cpp",
+   "E/E12b_libdtor.cpp"
+  ],
+  "code": "cpp_default_fault/2 and the destructor's walk (ccl_cpp_init.pl 850), cpp_lib_class/1",
+  "cluster": "libspecial",
+  "note": "`struct A { pair<int, NoD> p; }; A a;` builds; clang++: `call to implicitly-deleted default constructor of 'A'`; with ~A() {} `attempt to use a deleted function`."
+ },
+ {
+  "id": "E13",
+  "line": 100,
+  "title": "A library class's missing default constructor where the program's class has no constructor of its own",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E13b_libctor.cpp",
+   "E/E13_libctor.cpp",
+   "E/E13c_libctor.cpp"
+  ],
+  "code": "cpp_default_fault/2 (ccl_cpp_init.pl 850, 1085: cpp_refuse member_not_constructed)",
+  "cluster": "libspecial",
+  "note": "`not lowered yet: member_not_constructed(r,'reference_wrapper.int',0)` at the class's line; clang++ says `call to implicitly-deleted default constructor of 'A'` at the object's line."
+ },
+ {
+  "id": "E14",
+  "line": 105,
+  "title": "A narrowing in a library function template's body is not asked",
+  "state": "partly",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E14_libnarrow.cpp",
+   "E/E14b_libnarrow.cpp",
+   "E/E14c_libnarrow.cpp"
+  ],
+  "code": "cpp_narrow_check/2 (ccl_cpp_stmt.pl 1819: nb_getval('$cpp_in_lib', no))",
+  "cluster": "narrowlib",
+  "note": "No library form that clang++ refuses was found: clang's warnings of a system header are not said, and the library's bodies are written with ( ). See E107 for a program's template, which is a fault."
+ },
+ {
+  "id": "E262",
+  "line": 262,
+  "title": "`D<P> *p = nullptr;` over an instance whose member is refused",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E262_ptrinst.cpp",
+   "E/E262b_ptrinst.cpp",
+   "E/E262c_ptrinst.cpp"
+  ],
+  "code": "1.6.172's lazy instances (test/cpp/run/lazyinst.cpp)",
+  "cluster": "lazyinst",
+  "note": "Pointers, references, parameters of declared functions, typedefs and aliases of an instance that is faulty all build as clang++ does. The record can go."
+ },
+ {
+  "id": "E30",
+  "line": 822,
+  "title": "A global operator that a namespace's own operator hides is taken for operands of another namespace",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "E/E30_nsop.cpp"
+  ],
+  "code": "cpp_free_operator_call/4 (ccl_cpp_expr.pl 3124), the candidates by the operator's word alone",
+  "cluster": "lookup",
+  "note": "clang++: `invalid operands to binary expression ('a::S' and 'a::S')`; we build. The operator's unqualified lookup stops at namespace b ([basic.lookup.unqual])."
+ },
+ {
+  "id": "E31",
+  "line": 825,
+  "title": "`::f(x)` before the file's f is taken where a namespace declares an f at the use",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E31_globcall.cpp"
+  ],
+  "code": "ccl_use_known/1 (ccl_syntax.pl 1555), the qualified use's road",
+  "cluster": "lookup",
+  "note": "clang++: `no member named 'f' in the global namespace; did you mean 'n::f'?`; we build. The noted use of `::f` should ask the global scope alone."
+ },
+ {
+  "id": "E32",
+  "line": 826,
+  "title": "Braces for a class with a private or protected data member, which is no aggregate, are taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "E/E32_privagg.cpp",
+   "E/E32_protagg.cpp",
+   "E/E32c_privagg.cpp"
+  ],
+  "code": "cpp_aggregate_class/1 (ccl_cpp_overload.pl 724)",
+  "cluster": "aggregate",
+  "note": "clang++: `no matching constructor for initialization of 'P'`; we initialise the private member, also at `return {1, 2};`. C++20 changes nothing here."
+ },
+ {
+  "id": "E33",
+  "line": 828,
+  "title": "The words of braces for a class with a virtual function, or private member: a file's object's line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E33h.cpp",
+   "E/E33i.cpp",
+   "E/E33f.cpp",
+   "E/E33_virtagg.cpp",
+   "E/E33b_virtagg.cpp",
+   "E/E33c.cpp",
+   "E/E33d.cpp",
+   "E/E33e.cpp",
+   "E/E33g.cpp"
+  ],
+  "code": "cpp_refuse(0, ...) of a global's initializer: no line reaches it, so the read's last line is said (cpp_global_decl/5, ccl_cpp.pl 1634; ccl_cpp_init.pl)",
+  "cluster": "globline",
+  "note": "At file scope `P p = {1, 2};` of line 5 is told at the file's LAST line (9), whatever its layout; in a function, a return and a new-expression the line is right. For an argument, `h({1, 2})`, clang++ says `no matching function for call to 'h'` (E33g)."
+ },
+ {
+  "id": "E34",
+  "line": 829,
+  "title": "`sizeof(*p)` over an instance that only a pointer names and whose body is refused",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E34_sizeofinst.cpp",
+   "E/E34b_sizeofinst.cpp"
+  ],
+  "code": "ir sizeof(deref(id(p))): the lazy instance is not asked complete at a sizeof of an expression (sizeof(D<P>) is right)",
+  "cluster": "lazyinst",
+  "note": "`not lowered yet: sizeof(deref(id(p)))` for clang++'s `only virtual member functions can be marked 'override'` at the member's line."
+ },
+ {
+  "id": "E35",
+  "line": 830,
+  "title": "An unnamed namespace's functions and objects are external `_GLOBAL__N_<tag>.f`, clang++'s internal Itanium",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "E/E35_anonsym.cpp"
+  ],
+  "code": "cpp_anon_ns_units/2, cpp_anon_seg/1 (ccl_cpp_namespace.pl 91-146), cpp_note_itas/2 (ccl_cpp.pl 1171 leaves them out)",
+  "cluster": "anonns",
+  "note": "clang: `define internal ... @_ZN12_GLOBAL__N_11fEi`, `@_ZN12_GLOBAL__N_11oE = internal global`. Ours are `define`/`global` of a tag of the unit. The tag keeps two units of one command apart; internal linkage does so by itself."
+ },
+ {
+  "id": "E36",
+  "line": 831,
+  "title": "An inline namespace inside an unnamed one is not in the symbols",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "E/E36_anoninline.cpp"
+  ],
+  "code": "as E35",
+  "cluster": "anonns",
+  "note": "clang: `_ZN12_GLOBAL__N_12v11fEi`; ours `_GLOBAL__N_<tag>.f`."
+ },
+ {
+  "id": "E37",
+  "line": 832,
+  "title": "The type information of a class whose key function another unit defines is weak in every unit",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "E/E37_tikey.cpp"
+  ],
+  "code": "ir_rtti_link/2 (ccl_ir.pl 3945), cpp_key_function/3 (ccl_cpp.pl 899), as 1.6.172 did for `_ZTV`",
+  "cluster": "rttikey",
+  "note": "clang: `@_ZTI1K = external constant ptr`; ours linkonce_odr `_ZTI1K` and `_ZTS1K`. The vtable `_ZTV1K` is external already. Also our unit holds K's destructors D0 as a strong `define void @_ZN1KD0Ev`, where clang emits none (see E108)."
+ },
+ {
+  "id": "E38",
+  "line": 833,
+  "title": "The tables (and constructors, members) of classes that the unit does not use are in the IR's text",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [
+   "E/E38_unusedtab.cpp"
+  ],
+  "code": "the emission of a polymorphic class's constructor, table and RTTI (ccl_cpp_virtual.pl, ccl_ir.pl)",
+  "cluster": "unused",
+  "note": "linkonce_odr, so no object holds them after the passes; clang emits none. A cost of the IR and of the build."
+ },
+ {
+  "id": "E39",
+  "line": 833,
+  "title": "An internal constant, object or function that nothing names is emitted, C's and C++'s",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [
+   "E/E39_unusedint.c",
+   "E/E39_unusedint.cpp"
+  ],
+  "code": "ir_items/1's emission of statics (ccl_ir.pl)",
+  "cluster": "unused",
+  "note": "clang defers an internal definition until a use asks it (EmitDeferred); ours are in the text and, for objects at -O0, in the object file."
+ },
+ {
+  "id": "E40",
+  "line": 834,
+  "title": "An unnamed type's object in a namespace (or at file scope) is external, clang++'s internal",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "E/E40_unnamedns.cpp"
+  ],
+  "code": "the global's linkage in ccl_ir.pl / cpp_global_decl/5 (ccl_cpp.pl 1634); '$cpp_nolink'/1 knows such types",
+  "cluster": "anonns",
+  "note": "`struct { int a; } top` and `n::o`: clang `internal global`, ours `global` -- two units with one such name are a multiple definition at the link (E109)."
+ },
+ {
+  "id": "E41",
+  "line": 835,
+  "title": "A global array of objects with a designated item keeps the old road",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E41_desigarr.cpp",
+   "E/E41_desigidx.cpp"
+  ],
+  "code": "cpp_global_* array rules of 1.6.172 (ccl_cpp_init.pl 211-240)",
+  "cluster": "globarr",
+  "note": "`R rs[2] = { { .s = S(1), .k = 2 }, ... }` makes a temporary and copies it: `m1 d1 m3 d3`, a destructor run that clang++ never runs, with no word. `[0] = S(1)` is `not lowered yet: undeclared('$tmp_1')`."
+ },
+ {
+  "id": "E42",
+  "line": 836,
+  "title": "A thread_local array of objects is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E42_thrarr.cpp"
+  ],
+  "code": "cpp_global_* array rules (ccl_cpp_init.pl), the thread's guard and __cxa_thread_atexit of 1.6.172/193",
+  "cluster": "threadinit",
+  "note": "`not lowered yet: undeclared('$tmp_1')`; clang++ builds and prints m1 m3 1 3, d3 d1."
+ },
+ {
+  "id": "E43",
+  "line": 836,
+  "title": "A constexpr array of class objects is no constant of the program",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "E/E43_constarr.cpp",
+   "E/E43_constarr1.cpp",
+   "E/E19_constarr2.cpp",
+   "E/E19b_constarr2.cpp",
+   "E/E43c_constobj.cpp"
+  ],
+  "code": "cpp_const_eval over an array's class items (ccl_cpp_eval.pl), ccl_named_constant (ccl_infer.pl 138)",
+  "cluster": "constobj",
+  "note": "`static_assert(ks[1].a == 2)`, `int a[ks[0].a + 1]` and `case ks[1].a:` are refused; a constexpr struct with an array of class members is `no matching constructor for initialization of 'S'`. nd.txt 849 says the same item."
+ },
+ {
+  "id": "E44",
+  "line": 837,
+  "title": "A global instance of a type macro given a literal takes the items as the struct's members",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E44_vecglobal.c",
+   "E/E44_vecglobal.cpp",
+   "E/E44_vecglobal2.cpp"
+  ],
+  "code": "the literal's road (ccl_infer/ccl_syntax `_from`, 0.263) at file scope; 1.6.137's global born before main",
+  "cluster": "tmacroglobal",
+  "note": "`const vector<int> gv = {1, 2, 3};` as C builds with no word and ABORTS at run time (exit -6); in C++ it is refused `cannot initialize a member subobject of type 'int *'`. Expected `3 2`."
+ },
+ {
+  "id": "E45",
+  "line": 838,
+  "title": "A thread_local object with a run-time initializer of scalar type, in a namespace or at file scope",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E45_nsthread.cpp",
+   "E/E45_filethread.cpp",
+   "E/E45_nsthread2.cpp",
+   "E/E45c_tlsmember.cpp"
+  ],
+  "code": "cpp_global_decl/5 with thread storage (ccl_cpp.pl 1548-1650), ir global_init(...)",
+  "cluster": "threadinit",
+  "note": "`thread_local int t = h();` is `not lowered yet: global_init(call(id(h),[]))` at FILE scope too, not in a namespace alone. A class object's constructor in a namespace is right (E45_nsthread2)."
+ },
+ {
+  "id": "E46",
+  "line": 839,
+  "title": "`--target=arm64-apple-macos` with no version builds a thread's object",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E46_mactls.c",
+   "E/E46_mactls.cpp"
+  ],
+  "code": "the driver's target version (ccl_driver.pl, ccl_pp.pl pp_os); the TLS words need a version test (macOS < 10.7)",
+  "cluster": "target",
+  "note": "FLAGS --target=arm64-apple-macos: clang says `thread-local storage is not supported for the current target` (an unversioned macOS is 10.4)."
+ },
+ {
+  "id": "E47",
+  "line": 840,
+  "title": "One `auto` whose declarators are a plain one and a pointer is not compared",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E47_autodiff.cpp",
+   "E/E47_autodiff2.cpp",
+   "E/E47_autosame.cpp",
+   "E/E47b_autodiff.cpp"
+  ],
+  "code": "cpp_auto_ptrs_same/3 (ccl_cpp_init.pl 440), auto_differs/4 (ccl_driver.pl 2340)",
+  "cluster": "autodiff",
+  "note": "`auto a = k, *p = &d;` builds; clang++: `'auto' deduced as 'int' in declaration of 'a' and deduced as 'double' in declaration of 'p'`."
+ },
+ {
+  "id": "E66",
+  "line": 841,
+  "title": "On the Mac, stdunorderedmap's link by __next_prime's symbol",
+  "state": "stale",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [
+   "E/E104_nextprime.cpp"
+  ],
+  "code": "cpp_ita_* of 1.6.171/1.6.174 (ccl_cpp_mangle.pl 289)",
+  "note": "HISTORY 1.6.174 says that the mac job's findings of it were mended; for --target=arm64-apple-macos15 the object asks `__ZNSt3__112__next_primeEm`, libc++'s name."
+ },
+ {
+  "id": "E48",
+  "line": 843,
+  "title": "`auto p = n::f;` of a function beside a local of the name f",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E48_autofn.cpp"
+  ],
+  "code": "cpp_deduce_type/2 of scoped names (ccl_cpp_deduce.pl), 1.6.193's qualified-name rule",
+  "cluster": "qualshadow",
+  "note": "`cannot initialize a variable of type 'int' with an rvalue of type 'int (int)'`: the auto's type is asked by the bare name, the local's."
+ },
+ {
+  "id": "E49",
+  "line": 844,
+  "title": "A member of `auto o = n::s;` beside a local s",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E49_autoobj.cpp",
+   "E/E49b_autoobj.cpp",
+   "E/E49j.cpp",
+   "E/E49k.cpp",
+   "E/E49l.cpp",
+   "E/E49m.cpp",
+   "E/E49n.cpp",
+   "E/E49d_autovar.cpp",
+   "E/E17_autolocal.cpp"
+  ],
+  "code": "as E48",
+  "cluster": "qualshadow",
+  "note": "The form of the record is right now in twelve readings (E49, E49b, c, e to l, o); what is left is an auto of a namespace's ARRAY or POINTER beside a local of the name: `auto a = n::arr;`, `auto u = n::t;` are refused, `cannot initialize a variable of type 'int' with an lvalue of type 'int[2]'` (E49m, E49n), and E17's mix gives the record's words."
+ },
+ {
+  "id": "E50",
+  "line": 846,
+  "title": "`double &g = h('x');` at file scope, a reference bound to a call that the run time makes",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E50_refcall.cpp"
+  ],
+  "code": "cpp_global_decl/5's reference rules (ccl_cpp.pl 1634), ir global_init",
+  "cluster": "globref",
+  "note": "`not lowered yet: global_init(call(id(h),[chr(120)]))`; clang++ stores the address before main."
+ },
+ {
+  "id": "E51",
+  "line": 847,
+  "title": "`decltype(auto) d = (o);` loses its parentheses and is a copy",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E51_dautoparen.cpp",
+   "E/E16_dautofn.cpp"
+  ],
+  "code": "ccl_paren_matters/1 for the operand of decltype and return alone (ccl_syntax.pl 3433, 5456); cpp_fwd_auto/4 (ccl_cpp_stmt.pl 1492)",
+  "cluster": "dautoparen",
+  "note": "clang++ binds a reference (3, 9), ours a copy (1, 4), with no word, in a block and at file scope. Functions' and lambdas' results are right (E16)."
+ },
+ {
+  "id": "E52",
+  "line": 848,
+  "title": "A class with a member function inside a typedef's unnamed struct (or a typedef's unnamed union)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E52_tdunnamed.cpp",
+   "E/E59b_unionfn.cpp"
+  ],
+  "code": "cpp_sco_named/6, cpp_sco_members/2 (ccl_cpp.pl 190-261)",
+  "cluster": "unnamedcls",
+  "note": "`not lowered yet: no_member(f, ...)`: 1.6.194's naming of an unnamed record goes by its object's name; a typedef has none."
+ },
+ {
+  "id": "E53",
+  "line": 850,
+  "title": "clang's `static assertion failed due to requirement 'E'` with its note `expression evaluates to 'A == B'`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "E/E53c_sareq.cpp",
+   "E/E53d_sareq.cpp",
+   "E/E53e_sareq.cpp",
+   "E/E53f_sareq.cpp",
+   "E/E53b_sareq.c",
+   "E/E15_sareq17.cpp",
+   "E/E53_sareq.cpp"
+  ],
+  "code": "dr_diag static_assert_failed/1 (ccl_driver.pl 2100); the expression's printer cpp_written_words/ir text of the unparse",
+  "cluster": "satext",
+  "note": "C and C++: needs the expression spelled as clang prints it, the failing conjunct chosen, the evaluated sides and, in an instance, the substituted requirement. A literal false says the short words."
+ },
+ {
+  "id": "E54",
+  "line": 851,
+  "title": "clang++'s warning `anonymous non-C-compatible type given name for linkage purposes by typedef declaration`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E54b_noncompat.cpp",
+   "E/E54_noncompat.cpp"
+  ],
+  "code": "ccl_syntax.pl's typedef of an unnamed class (its warnings by ir_kw_warn/dr words)",
+  "cluster": "typedefanon",
+  "note": "Said with two notes for a member function, a default member initializer, a nested such class, a using in the body [-Wnon-c-typedef-for-linkage]; a warning in a program that is right."
+ },
+ {
+  "id": "E55",
+  "line": 851,
+  "title": "Two of a line's words may come in another order (C++)",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "E/E55_order.cpp",
+   "E/E55b_order.cpp",
+   "E/E55c.cpp",
+   "E/E55d.cpp",
+   "E/E55e.cpp",
+   "E/E55f.cpp",
+   "E/E55g.cpp"
+  ],
+  "code": "the driver's order of held words (ccl_driver.pl); one error stops a C++ file",
+  "cluster": "order",
+  "note": "Of a line with several errors we say the first alone (a C++ file stops at its first error), and clang's held warnings after them are not said. The order of two words that are both said I did not see wrong (E55c, d, e are clang's)."
+ },
+ {
+  "id": "E56",
+  "line": 853,
+  "title": "`using enum E;` in a block whose outer scope has an enumerator or object of an enumerator's name",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E56_usingenum.cpp",
+   "E/E56b_usingenum.cpp"
+  ],
+  "code": "ccl_block_item using enum (ccl_syntax.pl 5281), the block's scope of enumerators (ccl_syntax.pl 1245, 1400); cpp_stmts of using",
+  "cluster": "usingenum",
+  "note": "FLAGS -std=c++20: prints 11 for clang++'s 5; an outer LOCAL OBJECT of the name (`int u = 3; { using enum E; u }`) and `using E::t;` over a file's t leave the outer one too, with no word."
+ },
+ {
+  "id": "E57",
+  "line": 855,
+  "title": "A bare name that only a scoped enumeration holds builds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E57_bareenum.cpp",
+   "E/E57b_bareenum.cpp"
+  ],
+  "code": "ccl_scoped_enumerator/1 (ccl_infer.pl 111), the table's answer after every other (ccl_syntax.pl 1243, 1423)",
+  "cluster": "scopedbare",
+  "note": "`return t;` with `enum class E { t = 5 }` builds as 5; clang++ `use of undeclared identifier 't'`; the same in a case, a bound, a cast and in the class that holds the enum. The enum's own body must keep the names."
+ },
+ {
+  "id": "E58",
+  "line": 856,
+  "title": "A switch over `enum class E : unsigned long long { a = 1ULL << 63 }`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E58_ulenum.cpp"
+  ],
+  "code": "dr case_nonconst_cpp; ir_case_span/3, ccl_const_eval of an enumerator held as big(_) (ccl_ir.pl 8231, ccl_infer.pl)",
+  "cluster": "bigenum",
+  "note": "Refused now, `case value is not a constant expression` (the record had the warning): the enumerator is past 2^60 and held as big(_), which the case does not take."
+ },
+ {
+  "id": "E59",
+  "line": 857,
+  "title": "A class with a member function in an unnamed union that has none",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E59_unionfn.cpp",
+   "E/E59b_unionfn.cpp"
+  ],
+  "code": "cpp_sco_named/6 (ccl_cpp.pl 261)",
+  "cluster": "unnamedcls",
+  "note": "The record's own form, `union { struct { int a; int f() ... } in; long l; } u;` at file scope, builds right; a typedef's unnamed union (E59b) is still `no_member(f, ...)`, E52's fault."
+ },
+ {
+  "id": "E60",
+  "line": 858,
+  "title": "`int &g = p->k;` where p is a global pointer",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E60_refarrow.cpp",
+   "E/E20_refsglobal.cpp"
+  ],
+  "code": "ck_ref_bind/2, ck_ref_decl/5 (ccl_check.pl 940), the loose-pointer rule over a reference; cpp_ref_place/3",
+  "cluster": "refloose",
+  "note": "`plain pointer not consumed: 'g' in scope_end`: a reference bound to a place read through a plain pointer is held for a new loose pointer; a reference owns nothing and is never consumed."
+ },
+ {
+  "id": "E61",
+  "line": 859,
+  "title": "`for (int &x : p->a)` over a global pointer's array member",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E61_forarrow.cpp"
+  ],
+  "code": "as E60",
+  "cluster": "refloose",
+  "note": "The same words, 'x' in scope_end."
+ },
+ {
+  "id": "E62",
+  "line": 859,
+  "title": "`const int &a = A;` of an enumerator",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E62_refenum.cpp",
+   "E/E62b_refenum.cpp",
+   "E/E62c_refenum.cpp",
+   "E/E62d_refenum.cpp"
+  ],
+  "code": "the alike rule `value' (ccl_alike.pl) takes the plain form; ck_ref_decl/5 the rest",
+  "cluster": "refloose",
+  "note": "The record's form is right since 1.6.195; by a path (`n::A`, `S::B`), in a loop's block and with a conversion (`const double &d = q;`, `const long &l = B;`) it is refused still."
+ },
+ {
+  "id": "E63",
+  "line": 860,
+  "title": "`const unsigned &q = bf;` of an anonymous union's bit-field",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E63_refbf.cpp",
+   "E/E63b_refbf.cpp"
+  ],
+  "code": "the reference-to-const copy of a bit-field ([dcl.init.ref]/5) asked for member(...) and not for an anonymous union's name; dr address_of_bitfield",
+  "cluster": "refbits",
+  "note": "`address of bit-field requested`; clang++ binds a temporary."
+ },
+ {
+  "id": "E64",
+  "line": 860,
+  "title": "`A x = {v, c};` at file scope, a struct of references",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E64_refagg.cpp",
+   "E/E21_refagg2.cpp",
+   "E/E64b_refagg.cpp"
+  ],
+  "code": "cpp_static_aggregate/3 and the global's run-time road (ccl_cpp_init.pl 171-240)",
+  "cluster": "globref",
+  "note": "`object of type 'A' cannot be assigned because its copy assignment operator is implicitly deleted`: the global is made by an assignment. Locals, static locals, arrays and new are right (E64b); namespace arrays and nested ones are not (E21)."
+ },
+ {
+  "id": "E65",
+  "line": 861,
+  "title": "`S &r() { return n::s; }` of a `const S` builds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E65_retconst.cpp"
+  ],
+  "code": "cpp_lref_words/5 (ccl_cpp_expr.pl 2052), the return's reference rule asked for a scoped name of class type",
+  "cluster": "refdrop",
+  "note": "clang++: `binding reference of type 'n::S' to value of type 'const S' drops 'const' qualifier`; the scalar's form (`int &q() { return n::k; }`) is refused right, and at file scope `S &u() { return t; }` of a const t."
+ },
+ {
+  "id": "E70",
+  "line": 863,
+  "title": "`auto &q = C::arr;` of a union's static array member",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E70_unionstatic.cpp",
+   "E/E70b_unionstatic.cpp",
+   "E/E70c_unionarr.cpp"
+  ],
+  "code": "cpp_deduce_type/2 of scoped([C],arr) over a union's static",
+  "cluster": "reasoning",
+  "note": "`not lowered yet: auto(q) (function file)`; a struct's static array is right."
+ },
+ {
+  "id": "E71",
+  "line": 865,
+  "title": "`const int &t = 11; static_assert(t == 11);` a global reference to const bound to a constant",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E71_crefconst.cpp",
+   "E/E71b_crefconst.cpp"
+  ],
+  "code": "ccl_named_constant (ccl_infer.pl 138), cpp evaluator; alike's rule `value' wrote the form where an enumerator t is beside",
+  "cluster": "reasoning",
+  "note": "`static assertion expression is not an integral constant expression`, also for `int a[t];` and `const auto &`. Beside `enum class E { t = 5 }` the bare t takes the scoped enumerator, 5: `static assertion failed` -- E57's fault."
+ },
+ {
+  "id": "E72",
+  "line": 866,
+  "title": "A `case` label in a block inside the switch's body is lost (C++ form of the record)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E72_caseblock.cpp"
+  ],
+  "code": "ir_switch_cases/3, ir_switch_body/3, ir_case_all/3 (ccl_ir.pl 7877, 8227); ck_switch_items/4 (ccl_check.pl 2778)",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster nestedcase.] `switch (E::t) { { case E::t: printf(\"ok \"); } }` prints nothing. The cause is general: see E100."
+ },
+ {
+  "id": "E73",
+  "line": 868,
+  "title": "`auto &&e = B;` of a block's enumerator with a fixed type",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E73_enumref.cpp",
+   "E/E73b_enumref.cpp"
+  ],
+  "code": "as E60, E62",
+  "cluster": "reasoning",
+  "note": "`plain pointer not consumed: 'e' in scope_end`; the same rule as E60 and E62 (cluster refloose)."
+ },
+ {
+  "id": "E69",
+  "line": 869,
+  "title": "`const auto &t = 11; static_assert(t == 11);`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E71b_crefconst.cpp"
+  ],
+  "code": "as E71",
+  "cluster": "reasoning",
+  "note": "As E71."
+ },
+ {
+  "id": "E74",
+  "line": 870,
+  "title": "An enumerator that has an outer or same scope's scoped enumeration's name, `enum { q = t }` beside `q::t`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E74_enumclassname.cpp",
+   "E/E74b_enumcls.cpp"
+  ],
+  "code": "the block's renaming of enumerations (ccl_cpp_stmt.pl 1048), names before `::` ([basic.lookup.qual]/1: only namespaces, types)",
+  "cluster": "reasoning",
+  "note": "`use of undeclared identifier 'q'`; the enum class's rename takes the object's name with it."
+ },
+ {
+  "id": "E75",
+  "line": 872,
+  "title": "`auto &&x = 1; s.p = &x;` a dangling store refused by the safe part",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "E/E75_danglestore.cpp"
+  ],
+  "code": "ck_ (ccl_check.pl), `no owner behind'",
+  "cluster": "reasoning",
+  "note": "x is a local temporary and s.p outlives it: the refusal is the safe part's rule (the same with `int x = 1;`). clang builds a dangling pointer. The record can go."
+ },
+ {
+  "id": "E76",
+  "line": 873,
+  "title": "A typedef `twice` of a class beside a namespace's function `twice`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E76_tdtwice.cpp",
+   "E/E76b_tdname.cpp",
+   "E/E76c_tdname.cpp"
+  ],
+  "code": "the functional cast/braced type name against cpp's namespace key (ccl_cpp_expr.pl, ccl_syntax.pl)",
+  "cluster": "reasoning",
+  "note": "`return twice { k + 1 };` is taken for the function's call, `no viable conversion from returned value of type 'int'`."
+ },
+ {
+  "id": "E77",
+  "line": 876,
+  "title": "An array's name as a template's pointer argument beside another template named by the same letter",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E77_tmplarr.cpp",
+   "E/E77g_noenum.cpp",
+   "E/E77b_tmplarr.cpp",
+   "E/E77c_tmplptr.cpp",
+   "E/E77e_tmplnttp.cpp"
+  ],
+  "code": "cpp kind_mismatch/1 (ccl_cpp_deduce.pl 473)",
+  "cluster": "reasoning",
+  "note": "`w<n_b::E>()` of a namespace's array E beside `enum class E` at file scope: E is taken for the type, `kind_mismatch('P')`. Without the enum class (E77g) it is right."
+ },
+ {
+  "id": "E78",
+  "line": 878,
+  "title": "The program's own `double ceil(double)` of C++ linkage is not called: the call is LLVM's intrinsic",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E78_ceilown.cpp",
+   "E/E78b_ceilown.cpp",
+   "E/E78c_libown.cpp"
+  ],
+  "code": "ir_math_call_fits/2 (ccl_ir.pl 5796): '$ir_unit_defs' holds the unit's STATIC functions alone",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster ownmath.] Prints 4 for clang++'s 7, with no word. See E98: a namespace's too. A name whose symbol (ir_gname/3) is no C name is no library builtin."
+ },
+ {
+  "id": "E79",
+  "line": 881,
+  "title": "`n::t` of a namespace n beside an enum class n of another namespace gives the enum class's",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E79_nsenum.cpp",
+   "E/E79b_nsenum.cpp",
+   "E/E79c_tagpath.cpp"
+  ],
+  "code": "ccl_const_eval(scoped(P,N)) (ccl_infer.pl 138), the enumerations' table '$ccl_enums' keyed by the bare tag",
+  "cluster": "reasoning",
+  "note": "Prints `5 5` for `5 11`; `c::b::v` beside a file's `enum class b` too (31 for 21). Classes' statics by the same paths are right (E79c)."
+ },
+ {
+  "id": "E80",
+  "line": 882,
+  "title": "A namespace's enumerator declared after a function is taken in the function's body for the outer one",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E80_enumshadow.cpp",
+   "E/E80b_lateenum.cpp",
+   "E/E80c_lateenum.cpp"
+  ],
+  "code": "the namespace's keys (cpp_ns_key/3, ccl_cpp_namespace.pl) with no order of declaration; 1.6.72's `seen' rule covers functions",
+  "cluster": "reasoning",
+  "note": "`enum E { A = 1 }; namespace n { int k() { E e = A; ... } enum E { A = 9 }; }`: k reads 9 (and sizeof 2), clang++ 1; no word. See the files for objects."
+ },
+ {
+  "id": "E81",
+  "line": 888,
+  "title": "`_Pragma(\"weak h2 = g2\") int h2(void);` after h2's definition: `call to 'h2' is ambiguous`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E81_weakpragma_c.c",
+   "E/E81d_pragmaweak.c",
+   "E/E81e_pragmaweak.c",
+   "E/E81f_pragmaweak.c",
+   "E/E81_weakpragma.cpp",
+   "E/E81c_weakpragma.cpp"
+  ],
+  "code": "the weak pragmas (ccl_syntax/ccl_pp), the C overload words of ccl_ir.pl",
+  "cluster": "reasoning",
+  "note": "In C; clang builds, with `weak identifier 'g2' never declared`, which we do not say."
+ },
+ {
+  "id": "E82",
+  "line": 893,
+  "title": "`int &w = ::w;` where a using-directive's namespace holds w is bound to itself",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E82_refself.cpp",
+   "E/E82b_refself.cpp"
+  ],
+  "code": "scoped(['::'],N) resolved by cpp_ns_key/3; the using-directive's names are not asked and the local's is",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster globalpath.] Segmentation fault at run time, with no word at the build. `::w` never names a local ([basic.lookup.qual]/4)."
+ },
+ {
+  "id": "E83",
+  "line": 894,
+  "title": "`decltype((::o)) d = ::o;` of `auto &&o = 1` is a copy",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E83_dtparenrr.cpp"
+  ],
+  "code": "cpp_decltype_paren_src/3 (ccl_cpp_lambda.pl 395), cpp_lvalue(scoped(...)) (ccl_cpp_stmt.pl 751)",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster globalpath.] Prints 1 for 2, no word. `::o` of a plain int is right (E85b)."
+ },
+ {
+  "id": "E84",
+  "line": 895,
+  "title": "`decltype((::o))` of an inline namespace's o is a copy",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E84_dtpareninl.cpp"
+  ],
+  "code": "as E83",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster globalpath.] Prints 1 for 2, no word."
+ },
+ {
+  "id": "E85",
+  "line": 896,
+  "title": "`decltype((::o))` of an o that a using-directive brings is a copy",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E85_dtparenuse.cpp",
+   "E/E94_dtscoped.cpp"
+  ],
+  "code": "as E83",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster globalpath.] Prints 1 for 2, no word. A namespace's or class's own path is right (E94)."
+ },
+ {
+  "id": "E86",
+  "line": 897,
+  "title": "`struct T { int T = 4; } T, *p = &T;`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E86_tt.cpp",
+   "E/E99d_tagobj.cpp"
+  ],
+  "code": "cpp's constructor of a class whose member has its name",
+  "cluster": "reasoning",
+  "note": "clang++ builds it (exit 4); we refuse, `no matching constructor for initialization of 'T'`. A member named as its class is odd ([class.mem]/21 forbids it only with a constructor). With another member's name it is right (E99d)."
+ },
+ {
+  "id": "E87",
+  "line": 899,
+  "title": "`enum M : short { R = 3 }; auto &&r = R;` in a lambda's body",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E87_lamenum.cpp"
+  ],
+  "code": "cpp_lambda_auto_ret/5, cpp_lambda_ret/3 (ccl_cpp_lambda.pl 381): the body's own types and enumerators are not declared while its result is deduced",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster lamtypes.] `not lowered yet: auto(r) (function file)`."
+ },
+ {
+  "id": "E88",
+  "line": 900,
+  "title": "A lambda's local enumeration beside an outer object of its name",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E88_lamenum2.cpp"
+  ],
+  "code": "as E87",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster lamtypes.] `not lowered yet: lambda_result_type (function file)`."
+ },
+ {
+  "id": "E89",
+  "line": 901,
+  "title": "`int *v = &v::v;` of a namespace v",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E89_vv.cpp",
+   "E/E89b_selfname.cpp",
+   "E/E89c_selfns.cpp"
+  ],
+  "code": "the check's name of the initializer (ck_, ccl_check.pl): the path's key taken for the local",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster globalpath.] `plain pointer not consumed: 'v' in scope_end`."
+ },
+ {
+  "id": "E90",
+  "line": 902,
+  "title": "`static_assert(\"\");` a pointer's truth value in a static assertion",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E90_sastr.cpp"
+  ],
+  "code": "the static assertion's condition through ccl_const_eval alone (ccl_syntax/ccl_cpp_eval.pl 704)",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster saconv.] See E97 for the other conditions."
+ },
+ {
+  "id": "E91",
+  "line": 903,
+  "title": "A lambda's object named as its body's own enumeration, `auto l = [] { enum l : int { S2 = 2 }; l e = S2; };`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E91_lamself.cpp"
+  ],
+  "code": "ccl_syntax.pl's declarator name set before its initializer's body is read",
+  "cluster": "reasoning",
+  "note": "[Mended with cluster lamtypes.] `unknown type name 'l'`."
+ },
+ {
+  "id": "E92",
+  "line": 904,
+  "title": "A block's object named as an outer block's scoped enumeration, `{ int s = t; (int) s::t }`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E92_enumlocal.cpp",
+   "E/E92b_enumlocal.cpp",
+   "E/E92c_scopedlocal.cpp",
+   "E/E92d_scopedlocal.cpp"
+  ],
+  "code": "as E74",
+  "cluster": "reasoning",
+  "note": "`use of undeclared identifier 's'`; a name before `::` is looked up among types and namespaces alone."
+ },
+ {
+  "id": "E93",
+  "line": 905,
+  "title": "`E(n::t)` where a block's own `enum class E` hides the function E, n an enum of its namespace's name",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E93_nnenum.cpp",
+   "E/E93_nnenum_rec.cpp"
+  ],
+  "code": "ccl_alike.pl's rule alias/enum_apart: with CCL_ALIKE_OFF=1 the file is refused `syntax error`",
+  "cluster": "reasoning",
+  "note": "Prints `1 12` for `11 12`: the rewriting gives the enum another name and leaves the call to the function. The base fault: a namespace's enum of the namespace's own name is a syntax error (1.6.194)."
+ },
+ {
+  "id": "E95",
+  "line": 899,
+  "title": "BESIDE: a lambda with parameters whose body defines an `enum class`, or an unnamed enum beside one",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E95f.cpp",
+   "E/E95e.cpp",
+   "E/E95_lamblock.cpp",
+   "E/E95b_lambenumcls.cpp",
+   "E/E95c_lambenum.cpp",
+   "E/E95d_lambtypes.cpp"
+  ],
+  "code": "cpp_lambda_auto_ret/5, cpp_lambda_ret/3 (ccl_cpp_lambda.pl 381-397)",
+  "cluster": "lamtypes",
+  "note": "`[](int k) { enum class Z { q = 8 }; auto z = Z::q; return (int) z + k; }` is `unknown type name 'Z'`, or `not lowered yet: lambda_result_type`; without the parameter, and with a plain enum or a struct, it is right."
+ },
+ {
+  "id": "E96",
+  "line": 900,
+  "title": "BESIDE: a lambda that returns an object of a struct of its own body",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E96c_lamretstruct.cpp",
+   "E/E96b_lamretenum.cpp"
+  ],
+  "code": "as E95; the closure's result type is the body's local class, whose key is not made yet",
+  "cluster": "lamtypes",
+  "note": "`not lowered yet: lambda_result_type`; a local enum's value is returned right."
+ },
+ {
+  "id": "E97",
+  "line": 902,
+  "title": "BESIDE: static_assert of a floating value, a class's conversion, nullptr == nullptr, an address, a lambda",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E97_1.cpp",
+   "E/E97_2.cpp",
+   "E/E97_4.cpp",
+   "E/E97_5.cpp",
+   "E/E97_6.cpp",
+   "E/E97_7.cpp",
+   "E/E97_8.cpp",
+   "E/E97_9.cpp",
+   "E/E97_10.cpp",
+   "E/E97_12.cpp"
+  ],
+  "code": "static_assert_unfolded (ccl_driver.pl 2102), ccl_const_eval/2, the evaluator's contextual conversion to bool (ccl_cpp_eval.pl)",
+  "cluster": "saconv",
+  "note": "Ten conditions that clang++ takes are `static assertion expression is not an integral constant expression`; `!!B()`, `'a'` and `\"x\"[0]` are right. Four of them have a warning of clang's too."
+ },
+ {
+  "id": "E98",
+  "line": 878,
+  "title": "BESIDE: a namespace's or a file's own fabs, round, ceilf, fmin, fma (C++) is LLVM's intrinsic, not called",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E98c_ownmath1.cpp",
+   "E/E98_ownmath.cpp",
+   "E/E98b_ownmathcls.cpp",
+   "E/E98d_ownmath.c"
+  ],
+  "code": "ir_math_call_fits/2, ir_lib_intrinsic_stem/2 (ccl_ir.pl 5796, 5814)",
+  "cluster": "ownmath",
+  "note": "`namespace g { double fabs(double x) { return -x; } }`: g::fabs(2.5) prints 2.5 for -2.5, no word. Every function of C++ linkage whose name and type are a builtin's; members and templates are right, and C's own external one is the builtin as clang's."
+ },
+ {
+  "id": "E99",
+  "line": 900,
+  "title": "BESIDE: `enum e k = o; auto g = o;` in a block, an elaborated enum name before an auto of the file's enum",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E99g_autoenum.cpp",
+   "E/E99e_elab.cpp",
+   "E/E99b_enumobj.cpp",
+   "E/E99h_autoenum.cpp"
+  ],
+  "code": "cpp_enum_local_name/6 and the elaborated reference taken for a definition (ccl_cpp_stmt.pl 823, 1042)",
+  "cluster": "enumlocal",
+  "note": "`cannot initialize a variable of type 'enum e.local_1_...' with an lvalue of type 'enum e'`: the bare `enum e` names the file's, it declares none ([dcl.type.elab]). So in 1.6.194's road too (CCL_ALIKE_OFF)."
+ },
+ {
+  "id": "E100",
+  "line": 866,
+  "title": "BESIDE: a case or default label inside a nested statement of a switch (Duff's device) is lost, C and C++",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "L",
+  "files": [
+   "E/E100_duff.c",
+   "E/E100b_ifcase.c",
+   "E/E72b_caseblock.c",
+   "E/E72c_casenested.c",
+   "E/E72d_constcase.c",
+   "E/E72d_constcase.cpp",
+   "E/E102_nestrange.cpp",
+   "E/E101_nestcase_check.c",
+   "E/E100c_safe.c",
+   "E/E100d_dupnested.c"
+  ],
+  "code": "ir_stmt_(switch): ir_switch_cases/3 and ir_switch_body/3 walk the direct items alone (ccl_ir.pl 7877), ir_case_all/3, ir_case_dups/2, ir_case_ranges/2; ck_switch_items/4, ck_switch_flat/2 (ccl_check.pl 2653, 2778); -> ir_dead_branch keeps the labels already",
+  "cluster": "nestedcase",
+  "note": "THE WORST FOUND: Duff's device prints 0 for 7, `if (0) { case 1: ... }`, loops, blocks, do bodies and templates alike; old (1.6.189 too), in no record; the warning `no case matching constant switch condition` is said wrongly. The labels need a stack of the switch's pending cases that ir_stmt_(case/default) fills, the safe part an entry at each nested label (as a goto's label has), and the jumps past initializations in it."
+ },
+ {
+  "id": "E106",
+  "line": 70,
+  "title": "BESIDE: C: a program's definition of a -isystem header's `static inline` function is no redefinition",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E6_sys/E6s.c",
+   "E/E6_sys/E6s.cpp",
+   "E/E6e_bswap.c",
+   "E/E6e_bswap.cpp"
+  ],
+  "code": "ccl_redef_item/7 (ccl_syntax.pl 1670), the library's header by COCOLOG's path alone in C",
+  "cluster": "libredef",
+  "note": "FLAGS -isystem sys: C++ says `redefinition of 'hs'`, C nothing; for the C library's own <byteswap.h> both say it (with no `previous definition` note)."
+ },
+ {
+  "id": "E107",
+  "line": 105,
+  "title": "BESIDE: a narrowing in a program's template's `new T{x...}` or over a pack is not asked",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E14b_libnarrow.cpp"
+  ],
+  "code": "cpp_narrow_check/2 at the braced new-expression of an instance (ccl_cpp_stmt.pl 1819, ccl_cpp_expr.pl's new)",
+  "cluster": "narrowlib",
+  "note": "`template<class T, class... X> T *mk(X... x) { return new T{x...}; }` with mk<A>(n): clang++ `non-constant-expression cannot be narrowed from type 'int' to 'char'`; we build."
+ },
+ {
+  "id": "E108",
+  "line": 832,
+  "title": "BESIDE: three units over a class with a key function and an inline virtual destructor do not link",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E108_keydtor/a.cpp",
+   "E/E108_keydtor/b.cpp",
+   "E/E108_keydtor/c.cpp",
+   "E/E108_keydtor/k.h"
+  ],
+  "code": "cpp_d0_fn/4, cpp_d0_name/2 (ccl_cpp_expr.pl 3544), the storage of the deleting destructor in a unit that does not hold the table (ccl_cpp.pl 909-927, 1277)",
+  "cluster": "rttikey",
+  "note": "`multiple definition of `K::~K()'': `_ZN1KD0Ev` is a strong symbol in each unit that is not the key's (weak in the key's). Any program of three files with such a class; it should be linkonce_odr as D1 is, or not emitted."
+ },
+ {
+  "id": "E109",
+  "line": 834,
+  "title": "BESIDE: two C++ units that each have `struct { ... } cfg;` do not link",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E109_unnamed2/a.cpp",
+   "E/E109_unnamed2/b.cpp"
+  ],
+  "code": "as E40",
+  "cluster": "anonns",
+  "note": "`multiple definition of `cfg''; clang++'s are internal, since the unnamed type has no linkage ([basic.link]/8) -- in C they are external in clang too."
+ },
+ {
+  "id": "E111",
+  "line": 853,
+  "title": "BESIDE: clang++'s C++20 words at C++17: `using enum declaration is a C++20 extension` and its kin",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E111_ext20.cpp",
+   "E/E56b_usingenum.cpp",
+   "E/E41_desigidx.cpp"
+  ],
+  "code": "the reader's using (ccl_syntax.pl 2266, 5281); no word of -Wc++20-extensions there",
+  "cluster": "extwords",
+  "note": "[-Wc++20-extensions] of a using enum and of a using-declaration of a scoped enumerator; also `array designators are a C99 extension [-Wc99-designator]`."
+ },
+ {
+  "id": "E112",
+  "line": 853,
+  "title": "BESIDE: `struct S { using enum E; };` and `S::u`, the class's names of a using enum",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E22_usingenumcls.cpp"
+  ],
+  "code": "the class's member using (ccl_syntax.pl), cpp_enumerator of a class (ccl_cpp_class.pl 511)",
+  "cluster": "usingenum",
+  "note": "FLAGS -std=c++20: `not lowered yet: undeclared('S.u')`; clang++ prints 5 6 8 2 ([namespace.udecl], [enum.udecl])."
+ },
+ {
+  "id": "E114",
+  "line": 822,
+  "title": "BESIDE: `f(n::t)` with a file's `int f(n::e)` and the namespace's own `n::f(e)` is ambiguous",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E114_adlambig.cpp",
+   "E/E93b_scoped.cpp"
+  ],
+  "code": "cpp's ADL join asks classes' namespaces, not an enumeration's (ccl_cpp_expr.pl, usingjoin 1.6.71)",
+  "cluster": "lookup",
+  "note": "clang++: `call to 'f' is ambiguous`; we call the file's. [basic.lookup.argdep]/3: an enumeration's namespace is associated."
+ },
+ {
+  "id": "E115",
+  "line": 70,
+  "title": "BESIDE: a program's `long double abs(long double)` beside <cstdlib>'s using-declaration",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E115_absld.cpp",
+   "E/E115b_abslongdouble.cpp",
+   "E/E6c_isinf.cpp",
+   "E/E6d_signbit.cpp"
+  ],
+  "code": "ccl_redef_item/7; a header's file-scope using-declaration is no entry",
+  "cluster": "libredef",
+  "note": "clang++: `declaration conflicts with target of using declaration already in scope`; isinf(double) and signbit(double) over <math.h> agree."
+ },
+ {
+  "id": "E116",
+  "line": 851,
+  "title": "BESIDE: a static data member in an unnamed struct or union (`typedef struct { static int s; } W;`)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "E/E54c_noncompat.cpp",
+   "E/E54d_anonstatic.cpp"
+  ],
+  "code": "the class body's member specifiers (1.6.77's spec_ rules, ccl_syntax.pl)",
+  "cluster": "typedefanon",
+  "note": "clang++: `static data member 's' not allowed in anonymous struct`; we build."
+ },
+ {
+  "id": "E117",
+  "line": 876,
+  "title": "BESIDE: a template over a pointer to data member, `template <int S::*M> int m(S s) { return s.*M; }`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "E/E77f_memptrarg.cpp",
+   "E/E77d_tmplnttp.cpp"
+  ],
+  "code": "instance_refused(..., pointer_to_member_function_read) (ccl_cpp_expr.pl's .* over an id bound to memptr)",
+  "cluster": "nttpmem",
+  "note": "`not lowered yet: instance_refused('m.0',pointer_to_member_function_read)`: `int S::*M` as a parameter's declarator read as a member function's. The other non-type parameters (arrays, functions, references, auto) are right (E77e)."
+ },
+ {
+  "id": "E118",
+  "line": 881,
+  "title": "BESIDE: a namespace's OBJECT declared after a function is taken in the function's body for the file's",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E80b_lateenum.cpp"
+  ],
+  "code": "as E80",
+  "cluster": "latens",
+  "note": "`enum { A = 1 }; int v = 2; namespace n { int k() { return A * 100 + v; } enum { A = 9 }; int v = 7; }`: k() is 907 for clang++'s 102, no word ([basic.lookup.unqual]/4). Overloads of functions were mended at 1.6.72-74."
+ },
+ {
+  "id": "E119",
+  "line": 888,
+  "title": "BESIDE: `weak identifier 'g2' never declared` and `h2` refused as ambiguous after `#pragma weak h2 = g2`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E81e_pragmaweak.c",
+   "E/E81d_pragmaweak.c"
+  ],
+  "code": "as E81",
+  "cluster": "weakprag",
+  "note": "The plain pragma does it too: an alias pragma whose target nothing declares, over a function defined above, makes a second h2 in C."
+ },
+ {
+  "id": "E121",
+  "line": 845,
+  "title": "BESIDE: an auto of a namespace's array or pointer beside a local of its name",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "E/E49n.cpp",
+   "E/E49m.cpp",
+   "E/E49d_autovar.cpp"
+  ],
+  "code": "as E48",
+  "cluster": "qualshadow",
+  "note": "`int arr = 1; auto a = n::arr;`: `cannot initialize a variable of type 'int' with an lvalue of type 'int[2]'`; the deduction asks the bare name."
+ },
+ {
+  "id": "E122",
+  "line": 846,
+  "title": "BESIDE: a reference of static storage that the run time makes: static local, static member, const &, &&",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "E/E50b_refglob.cpp",
+   "E/E50c_refglob1.cpp",
+   "E/E50d_reflocal.cpp"
+  ],
+  "code": "as E50; the lifetime-extended temporaries of a global reference need an object of their own and its destructor after main",
+  "cluster": "globref",
+  "note": "`static int &w = hr();` in a function, `int &M::m = hr();`, `const S &r = mk(5);`, `int &&rr = h();`, `int (&ra)[3] = ha();` are all `not lowered yet: global_init(call(...))`."
+ },
+ {
+  "id": "E123",
+  "line": 866,
+  "title": "BESIDE: `no case matching constant switch condition` where the case is in a nested statement",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E72d_constcase.c",
+   "E/E72b_caseblock.c"
+  ],
+  "code": "ir_switch_warns_/4, ir_case_all/3 (ccl_ir.pl 8201, 8227)",
+  "cluster": "nestedcase",
+  "note": "Mended with E100 when ir_case_all/3 walks the nested statements (not a nested switch)."
+ },
+ {
+  "id": "E105",
+  "line": 878,
+  "title": "BESIDE: C: a program's own external `int abs(int)` is called, where clang calls its builtin",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "E/E78d_libown.c",
+   "E/E78c_libown.cpp"
+  ],
+  "code": "ir_lib_builtin of a direct call (ccl_ir.pl 5791, 6648); clang's integer builtins (abs, labs, llabs) in C",
+  "cluster": "ownmath",
+  "note": "`int abs(int x) { return x + 5; }` prints 2 for clang's 3 (the name is reserved, C17 7.1.3: the program is undefined). Low worth; 1.6.162 took the math functions so."
+ },
+ {
+  "id": "E7b",
+  "line": 73,
+  "title": "An instance's linkonce function made of two macro files of one type macro's name links with one body",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "E/E7b_instlink/a.c",
+   "E/E7b_instlink/b.c",
+   "E/E7b_instlink/v1.pl",
+   "E/E7b_instlink/v2.pl"
+  ],
+  "code": "ccl_instance_name/3 (ccl_syntax.pl), the instances' linkonce linkage (ccl_ir.pl); 1.6.130's per-unit macro files",
+  "cluster": "libredef",
+  "note": "`cicilang a.c b.c` prints 2 2 and `cicilang b.c a.c` 101 101, for 2 101, with no word. A name or a link check that holds the macro file's identity (its text's hash in the symbol, or the two units' bodies compared in one command) would tell them apart."
+ },
+ {
+  "id": "E124",
+  "line": 93,
+  "title": "BESIDE: `field 'b' is uninitialized when used here` in a constructor's mem-initializers is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "E/E124_uninitfield.cpp"
+  ],
+  "code": "no rule: clang's CheckFieldInit over the initializers in order ([class.base.init]); beside ir's -Wuninitialized words",
+  "cluster": "initwords",
+  "note": "`S() : b(1), a(b)` reads b before it is made and `a(a)` itself: clang++ warns [-Wuninitialized], we say nothing."
+ },
+ {
+  "id": "E125",
+  "line": 105,
+  "title": "BESIDE: the constant conversion's word through a conditional's arm and a comma, C and C++",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "E/E125_condconv.c",
+   "E/E125_condconv.cpp",
+   "E/E125b_condconv.cpp"
+  ],
+  "code": "ccl_ir.pl's -Wconstant-conversion asks the initializer's own constant; clang walks a conditional's arms and a comma's right operand",
+  "cluster": "initwords",
+  "note": "`char c = n ? 300 : 1;`, `char d = (n, 400);`, `c = n ? 1 : 500;`: clang `implicit conversion from 'int' to 'char' changes value from 300 to 44`, we say nothing."
+ }
+]

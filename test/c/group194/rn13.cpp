@@ -1,1 +1,0 @@
-extern "C" int printf(const char *, ...); struct C { static int sv; static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = {1, 2}; int main() { int &w = C::sv; auto &q = C::arr; const int &e = C::sv; w = 8; q[1]++; for (auto &x : C::arr) x++; printf("%d %d %d\n", C::sv, C::arr[1], e); }

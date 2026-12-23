@@ -1,0 +1,1546 @@
+[
+ {
+  "id": "I4",
+  "line": 576,
+  "title": "a run with -D, -U or -fexperimental-library keeps no C store: each build reads its headers again",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [
+   "I/I4_defs.c"
+  ],
+  "code": "bin/cicilang line 244-247, 261, 315 (`[ -n \"$defs\" ] && store=\"--local\"'); ccl_kb_cached/3 (ccl_include.pl)",
+  "cluster": "store_key",
+  "note": "The same file over seven C headers: 0.47 s with the store, 2.8 s with any -D, every build. The store keys a header by its path alone; the set of -D/-U in the key (a fold) would serve such builds, which are most real ones."
+ },
+ {
+  "id": "I5",
+  "line": 595,
+  "title": "a list literal in a conditional's branch has no type: list_literal_with_no_type_given",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I5_condbranch.c",
+   "I/I5_condbranch2.c"
+  ],
+  "code": "ccl_lit_arg/3, ccl_lit_args (ccl_syntax.pl 6230-6350); ck_expr(list_lit) in ccl_check.pl:3551",
+  "cluster": "literal_place",
+  "note": "`vector<int> v = c ? [1, 2] : [3, 4, 5];' in a declaration and an assignment, C and C++. The place's type is to go into both arms of cond/3."
+ },
+ {
+  "id": "I6",
+  "line": 596,
+  "title": "a list literal as a comma's right operand has no type",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I6_comma.c"
+  ],
+  "code": "ccl_lit_arg/3, ccl_lit_args (ccl_syntax.pl 6230-6350); ck_expr(list_lit) in ccl_check.pl:3551",
+  "cluster": "literal_place",
+  "note": "`vector<int> v = (n++, [int; 3, 4, 5]);' in a declaration: the same walk as I5's, into comma's last operand and through parentheses."
+ },
+ {
+  "id": "I7",
+  "line": 596,
+  "title": "a literal handed to a macro, a call by name or an operator that reads it first is untaken",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I7_macroarg.c",
+   "I/I7_eqlit.c",
+   "I/I7_macroarg2.c"
+  ],
+  "code": "ccl_lit_arg/3, ccl_lit_args (ccl_syntax.pl 6230-6350); ck_expr(list_lit) in ccl_check.pl:3551; ccl_iop_arg/5, ccl_inst_call_arg/5",
+  "cluster": "literal_place",
+  "note": "`len([int; 3, 4, 5])' and `v == [int; 1, 2]' are refused though `[int; ...]' names its own type; push(w, [3, 4]) is right since the parameter gives it. A literal that names its type is a value of vector<T>, an rvalue: goes with I44's temporaries."
+ },
+ {
+  "id": "I8",
+  "line": 597,
+  "title": "a literal at file scope",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I8_filescope.c"
+  ],
+  "note": "Right since 1.6.137, which makes a global of an instance type before main; vector and map print right in C and C++. A block's static one is I103."
+ },
+ {
+  "id": "I9",
+  "line": 598,
+  "title": "a literal of a map whose values are plain pointers: map<int, char *> m = [5: \"me\"]",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I9_mapstr.c",
+   "I/I9_mapstr2.c",
+   "I/I9_vecstr.c"
+  ],
+  "note": "Right since 1.6.153 (containers of borrows), as C and as C++."
+ },
+ {
+  "id": "I10",
+  "line": 600,
+  "title": "a map compares keys with ==, so a key must be a scalar: a struct key is refused",
+  "state": "partly",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I10_structkey.c",
+   "I/I10_stringkey.c"
+  ],
+  "code": "ccllib_key_element/3 (ccllib.pl), ccllib_set_opts/4 (set.pl, map.pl)",
+  "cluster": "map_key",
+  "note": "Stale for strings (1.6.144). A plain struct key takes a comparison that reads two values, not `const pt *'; the comparison's words are clang's own of the instance's text."
+ },
+ {
+  "id": "I11",
+  "line": 600,
+  "title": "FOO([int; 1, 2]) of a #define macro is two arguments",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I11_definemac2.c",
+   "I/I11_definemac.c"
+  ],
+  "code": "pp_ argument split (ccl_pp.pl)",
+  "note": "As a compound literal's comma in C; written FOO(([int; 1, 2])), which is right. The refusal's words are `could not read this item'."
+ },
+ {
+  "id": "I12",
+  "line": 604,
+  "title": "test/c/safe/borrow_after_grow.c as C++ meets the defer rule first: other words",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "I/I12_borrow_after_grow.c"
+  ],
+  "code": "ck_ owner_across_throw (ccl_check.pl:4357)",
+  "cluster": "cpp_defer",
+  "note": "The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ {
+  "id": "I13",
+  "line": 604,
+  "title": "test/c/safe/grow_through_ptr.c as C++ meets the defer rule first: other words",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "I/I13_grow_through_ptr.c"
+  ],
+  "code": "ck_ owner_across_throw (ccl_check.pl:4357)",
+  "cluster": "cpp_defer",
+  "note": "The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ {
+  "id": "I14",
+  "line": 604,
+  "title": "test/c/safe/tied_after_call.c as C++ meets the defer rule first: other words",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "I/I14_tied_after_call.c"
+  ],
+  "code": "ck_ owner_across_throw (ccl_check.pl:4357)",
+  "cluster": "cpp_defer",
+  "note": "The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ {
+  "id": "I15",
+  "line": 604,
+  "title": "test/c/safe/null_filled.c as C++ meets the defer rule first: other words",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "I/I15_null_filled.c"
+  ],
+  "code": "ck_ owner_across_throw (ccl_check.pl:4357)",
+  "cluster": "cpp_defer",
+  "note": "The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ {
+  "id": "I16",
+  "line": 604,
+  "title": "test/c/run/elemborrow.c does not build as C++: a plain struct's live owner across a call",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "I/I16_elemborrow.c"
+  ],
+  "code": "ck_ owner_across_throw (ccl_check.pl:4357)",
+  "cluster": "cpp_defer",
+  "note": "The C program is right; as C++ `peek(&b, 1)' may throw with b.data live. `extern \"C\"' or noexcept functions, or a function whose body cannot throw, could pass; grow, peek and set_at here have visible bodies that throw nothing."
+ },
+ {
+  "id": "I17",
+  "line": 606,
+  "title": "a tie to a member of the object, tie this->v (and tie t->a in C), does not read",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I17_tiemember.cpp",
+   "I/I17_tiemember2.cpp",
+   "I/I17_tieargmember.c"
+  ],
+  "code": "ccl_tie//1 (ccl_syntax.pl); ck_note_tie/2, ck_declared_tie/2 (ccl_check.pl:1277)",
+  "cluster": "tie_member",
+  "note": "`tie this->v': could not read this item; `tie v': the tie names nothing declared before it. A tie to a path would also mend I28, whose struct with two owners has no way to say which."
+ },
+ {
+  "id": "I18",
+  "line": 607,
+  "title": "a DCG macro takes no argument unread",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I18/I18_dcg.c"
+  ],
+  "code": "ccl_pl_unread/4 (ccl_include.pl:719), ccl_unread_read_/5 (ccl_syntax.pl)",
+  "cluster": "unread",
+  "note": "rep(unread(B)) --> [B]. gives `not lowered yet: expr(unread(call(...)))', an internal term, at the program's line."
+ },
+ {
+  "id": "I19",
+  "line": 608,
+  "title": "a > in parentheses inside <...> of an argument taken unread closes the list early",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I19/I19_unreadsplit.c"
+  ],
+  "code": "ccl_unread_ahead/6 and its split (ccl_syntax.pl:1849-1871); ccl_skip_targs/3 already steps over parentheses",
+  "cluster": "unread",
+  "note": "`twice(ar<int, (3 > 2) + 3> a; ...)' is cut at `(3 > 2'. In a declaration ccl_skip_targs/3 has the rule: use it in the split."
+ },
+ {
+  "id": "I20",
+  "line": 609,
+  "title": "a text that puts an unread argument twice runs its macros twice",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I20/I20_twice.c"
+  ],
+  "code": "ccl_ctext_unread/3 (ccl_syntax.pl:2017)",
+  "note": "tick() gives 1 and 2, as a #define macro's argument is expanded where each # stands."
+ },
+ {
+  "id": "I21",
+  "line": 612,
+  "title": "in C++ a list literal whose first element is a list literal, [[1], [2, 3]], reads as no literal",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I21_nestedlit.c",
+   "I/I21_nestedlit2.c",
+   "I/I21_nestedlit3.c"
+  ],
+  "code": "ccl_cpp_list_ahead//0, ccl_primary_//3 (ccl_syntax.pl:6173)",
+  "cluster": "literal_place",
+  "note": "`[[' begins an attribute in C++; after `=', `(', `,' or `return' no attribute can stand, so there the two brackets are a literal. ([int; 1]) in parentheses is right today."
+ },
+ {
+  "id": "I22",
+  "line": 613,
+  "title": "an own header in C++ that does not read whole through the preprocessor goes the old way",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "I/I22/I22_open.cpp",
+   "I/I22/I22_openc.c",
+   "I/I22/I22_openplain.cpp",
+   "I/I22/I22_half.cpp",
+   "I/I22/I22_ns.cpp",
+   "I/I22/I22_nsopen.cpp"
+  ],
+  "code": "ccl_include_in_place/3, ccl_partial/3 (ccl_include.pl); pp_do_include/6 (ccl_pp.pl)",
+  "cluster": "stream",
+  "note": "A whole header with macros is right. The headers found that do not read whole are those that end inside a struct or a function (`extraneous closing brace', `could not read this item'), in C too: area A's A22 is the same item."
+ },
+ {
+  "id": "I23",
+  "line": 616,
+  "title": "*o and o-> over an optional (and any instance but a smart pointer) are refused",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I23_deref.c",
+   "I/I23_arrow.c"
+  ],
+  "code": "ccl_iop_pointer/4, ccl_inst_any_pointer/0 and the fact pointer_<macro> (ccl_syntax.pl:5776); optional.pl",
+  "cluster": "pointer_fact",
+  "note": "std::optional has * and ->: the twin prints 5 and 6. A fact and _deref/_arrow in optional.pl; the message is C's `indirection requires pointer operand'."
+ },
+ {
+  "id": "I24",
+  "line": 618,
+  "title": "&b[i] of an element that [] gives as a value is refused",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I24_addritem.c"
+  ],
+  "code": "ccl_syntax.pl:5813",
+  "note": "C++ refuses it too: b[i] of a std::bitset is a temporary, and its address an error. Words are clear."
+ },
+ {
+  "id": "I25",
+  "line": 618,
+  "title": "a compound assignment of an element that [] gives as a value has no value of its own",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I25_itemval.c"
+  ],
+  "code": "ccl_iop_assign/4 (ccl_syntax.pl:5788)",
+  "cluster": "item_assign",
+  "note": "`int x = (b[0] |= 1);': `initializing int with an expression of incompatible type void'. A statement expression that gives _item after _set_item, as the effects' form already is one."
+ },
+ {
+  "id": "I26",
+  "line": 620,
+  "title": "an operator whose instance stands on the right alone finds the type macro's _r<word> only",
+  "state": "partly",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I26/I26_right.c",
+   "I/I26/I26_right_cpp.cpp"
+  ],
+  "code": "ccl_iop_ mirrored forms (ccl_syntax.pl)",
+  "note": "C has no other operator. In C++ the program's own `box operator-(int, box)' is found and right (I26_right_cpp.cpp prints 7), so the record's last words are stale there."
+ },
+ {
+  "id": "I27",
+  "line": 622,
+  "title": "an operand's word is its type's own: b - 1L, b - 'c', s += (long)66 find no _sub_int or _add_assign_int",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I27/I27_long.c",
+   "I/I27/I27_char.c",
+   "I/I27_strlong.c"
+  ],
+  "code": "ccl_arg_type_words/2 (ccl_syntax.pl:3100), ccl_iop_pick/7",
+  "cluster": "int_words",
+  "note": "std::string takes `s += l' for a long, an unsigned char and a short (aBCD); ours: takes an object of basic_string_char, which its operand is not. After its own word an integer's type could ask the words it converts to (char, int, long, double) where one function alone fits; I61, I81, I109 are the same."
+ },
+ {
+  "id": "I28",
+  "line": 623,
+  "title": "a result tied to a struct with two own fields borrows ONE of them: the other's free does not end it",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "I/I28_twoowns.c",
+   "I/I28_freeother.c",
+   "I/I28_twoownsb.c",
+   "I/I28_twoownsok.c"
+  ],
+  "code": "ck_ (ccl_check.pl:1736, A RESULT TIED TO A STRUCT WITH OWN FIELDS)",
+  "cluster": "tie_member",
+  "note": "`int *p = geta(&t); free(t.a); *p' builds and prints garbage, a use after free that the safe part lets pass, and `free(t.b)' there is refused though right. The borrow is to be of every own field (sound), or of the one that a one-body function returns; I17's tie names it."
+ },
+ {
+  "id": "I29",
+  "line": 625,
+  "title": "in C++ a program's own operator== over an instance whose type macro defines _eq is not called",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "I/I29/I29_owneq.cpp"
+  ],
+  "code": "ccl_iop_ (ccl_syntax.pl), the order type macro first; compare ccl_inst_call_own/2 for the calls by name",
+  "cluster": "own_operator",
+  "note": "The program's operator== prints `mine', and the macro's _eq runs with no word. The owner's rule of 1.6.9 (what the program implements wins over ccllib's) points the other way; a free operator over the instance declared before the use is to go first."
+ },
+ {
+  "id": "I30",
+  "line": 627,
+  "title": "a program's own type macro with no _le and _ge gets <= and >= as the negations of > and <",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I30/I30_nan.c"
+  ],
+  "code": "ccl_iop_ negated relations (ccl_syntax.pl)",
+  "note": "Over a NaN a <= b is 1. C++20 has no synthesized <= of a class with < alone, C++17's std::rel_ops gives these negations; ccllib's modules define both since 0.304."
+ },
+ {
+  "id": "I31",
+  "line": 629,
+  "title": "an instance's object in malloc's memory is not given zero: push and len read what the heap held",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "I/I31_malloc.c",
+   "I/I31_malloc2.c"
+  ],
+  "code": "ccl_born_zero_vars/2, ccl_of_vars/2, ccl_of_init/3, ccl_of_value/3 (ccl_syntax.pl:3300-3330); ck_ (ccl_check.pl)",
+  "cluster": "heap_instance",
+  "note": "`own vector<int> *p = malloc(sizeof *p); len(*p)' prints 23041562771. C++ has the same undefined behaviour; the safe part could refuse the first use of an instance in malloc's memory that no assignment or memset wrote, or malloc(sizeof(vector<int>)) could go as calloc."
+ },
+ {
+  "id": "I121",
+  "line": 630,
+  "title": "C++'s new of an instance, of an array of them, and of a class that holds one: delete leaks (refused)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I31_new.cpp",
+   "I/I31_new1.cpp",
+   "I/I102_clone.cpp"
+  ],
+  "code": "delete's lowering in ccl_cpp_expr.pl (no drop of the instance before free); ccl_check.pl owner leaked",
+  "cluster": "heap_instance",
+  "note": "`own vector<int> *q = new vector<int>; push(*q, 1); delete q;' is `owner leaked: p->data in call(free)': delete calls no <name>_drop, and `delete[]' of three neither, though classes' members that hold instances have a drop since 1.6.137. The words name no way."
+ },
+ {
+  "id": "I32",
+  "line": 630,
+  "title": "an array of an instance's objects that have a drop is refused by name",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I32_arr.c",
+   "I/I32_arrglobal.c"
+  ],
+  "code": "ccl_autodrop_vars/4 (a block's array, 1.6.137), ck_ccl_check.pl:808 array_of_objects_with_a_drop",
+  "cluster": "array_drop",
+  "note": "Stale for a block's array (1.6.137). A global `vector<int> a[3];' and a block's `static vector<int> b[2];' are refused still, `not lowered yet: array_of_objects_with_a_drop'; a global one is born zero and dropped after main as a single object is."
+ },
+ {
+  "id": "I33",
+  "line": 632,
+  "title": "a value of another type is not made an instance at a call's parameter: f(5), f(\"abc\")",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I33_argconv.c",
+   "I/I33_argconvstr.c"
+  ],
+  "code": "ccl_born_zero_vars/2, ccl_of_vars/2, ccl_of_init/3, ccl_of_value/3 (ccl_syntax.pl:3300-3330); ccl_inst_call_arg/5, ccl_call_args for the program's own functions",
+  "cluster": "of_place",
+  "note": "C++ converts by a constructor that is not explicit (optional<int>, string); ours refuses in clang's words of a C struct. The parameter's type is known at the call: ccl_of_value/3 there, as ccl_lit_args gives a literal."
+ },
+ {
+  "id": "I34",
+  "line": 632,
+  "title": "a value of another type is not made an instance at a return: return x; in an optional<int> function",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I34_retconv.c",
+   "I/I34_retconvstr.c"
+  ],
+  "code": "ccl_born_zero_vars/2, ccl_of_vars/2, ccl_of_init/3, ccl_of_value/3 (ccl_syntax.pl:3300-3330)",
+  "cluster": "of_place",
+  "note": "`return \"abc\";' of a string function and `return x;' of an optional<int> one are refused; a literal at a return has its type already, so the place is known."
+ },
+ {
+  "id": "I35",
+  "line": 633,
+  "title": "at file scope an instance made of a value: optional<int> g = 5; string s = \"abc\";",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I35_fileof.c",
+   "I/I35_staticof.c",
+   "I/I35_staticstr.c"
+  ],
+  "code": "ccl_born_zero_vars/2, ccl_of_vars/2, ccl_of_init/3, ccl_of_value/3 (ccl_syntax.pl:3300-3330); '$ccl_ginit' of 1.6.137",
+  "cluster": "of_place",
+  "note": "Not refused by name: LLVM's own `ir_parse_failed: integer constant must have integer type @g = global %struct.optional_int 5'. ccl_of_vars/2 is not run over a file's declaration; a block's `static optional<int>' is `not a compile-time constant' in C (right in C++) and `static string' is I103."
+ },
+ {
+  "id": "I36",
+  "line": 633,
+  "title": "in C++ T a{x} and T a(x) of an instance are C++'s own: optional<int> s{5} holds no value, with no word",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "I/I36_brace.c",
+   "I/I36_bracestr.cpp",
+   "I/I36_paren.c",
+   "I/I36_bracevec.cpp",
+   "I/I36_eqbrace.c",
+   "I/I36_eqbraceopt.c"
+  ],
+  "code": "ccl_of_init/3 (I0 \\= init(_)); cpp_ local initialization (ccl_cpp_init.pl, ccl_cpp_stmt.pl)",
+  "cluster": "braced_birth",
+  "note": "`optional<int> s{5}; value(s)' aborts: 5 fills the struct's first field and the byte that says it is there stays 0. `vector<int> v = {3, 4}' has len 3 and a null buffer, in C and C++. string s(\"abc\") is refused with a fault of the instance's inside."
+ },
+ {
+  "id": "I122",
+  "line": 633,
+  "title": "a braced list over an instance or over a record that holds one fills the instance's own fields silently",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "I/I47_structfirst.c",
+   "I/I47_arrinit.c",
+   "I/I47_bitstr.c",
+   "I/I47_variant.c",
+   "I/I47_structcl.c",
+   "I/I47_structinit.c",
+   "I/I47_structpos.c",
+   "I/I47_arrinitstr.c",
+   "I/I47_pairstr.c",
+   "I/I47_cppclass.cpp"
+  ],
+  "code": "ccl_born_zero_vars/2, ccl_of_vars/2, ccl_of_init/3, ccl_of_value/3 (ccl_syntax.pl:3300-3330); ccl_init_ walk of a record's items",
+  "cluster": "braced_birth",
+  "note": "`struct rec { optional<int> o; int n; } r = {5, 3};' gives has_value 3 and n 0; `optional<int> a[2] = {5, 6}' has one value; a variant member holds its index from the next item. With a string the literal meets the borrow rule (`a borrow stored where it cannot be followed'). Each item whose place is an instance's is to be made by _of."
+ },
+ {
+  "id": "I123",
+  "line": 633,
+  "title": "a designated or a file scope string member given a text crashes: free(): invalid pointer",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I47_structinit2.c",
+   "I/I47_globstruct.c"
+  ],
+  "code": "as I122; ck_ (the designated item and the global are not walked by the borrow rule)",
+  "cluster": "braced_birth",
+  "note": "`struct rec r = {.n = 3, .name = \"abc\"};' builds with no word: the literal's address is the string's own buffer, and the drop frees it. The positional form is refused. The same at file scope."
+ },
+ {
+  "id": "I37",
+  "line": 634,
+  "title": "in a class's body a call or operator over another object's member of the class is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "I/I37_member.cpp",
+   "I/I37_member2.cpp"
+  ],
+  "code": "ccl_cls_types_open/2, ccl_cls_note_types/1 (ccl_syntax.pl); ccl_iop_type_of/2",
+  "cluster": "class_member_type",
+  "note": "`bool same(Bag &o) { return items == o.items; }' and `len(o->items)': the second's words are the safe part's `a value that owns ... copied out', since `len' goes unread as an undeclared call. The reader could type member(o, items) by the open class's own members."
+ },
+ {
+  "id": "I38",
+  "line": 639,
+  "title": "a bitset of a text takes no place, no count, no other characters than 0 and 1, and no string",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I38_bittext.c",
+   "I/I38_bittextab.c",
+   "I/I38_bitstring.c"
+  ],
+  "code": "ccllib_bitset_fn(of_ptr_const_char, '_text') (bitset.pl)",
+  "cluster": "bitset",
+  "note": "C++'s bitset<8>(s, 2), (\"abba\", 4, 'a', 'b') and (string) are explicit constructors. `bitset<8> b = s;' over a string gives words of the inner function's unsigned long long; a function `set_text(b, s, pos, n, zero, one)' and `_of_basic_string_char' are the ways."
+ },
+ {
+  "id": "I39",
+  "line": 641,
+  "title": "a number is no operand of a bitset's binary operators, b & 5, which C++ takes",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I39_num.c"
+  ],
+  "code": "bitset.pl's head says it right",
+  "cluster": "bitset",
+  "note": "The record is wrong: clang++ refuses `b & 5' too (`invalid operands to binary expression'), as the module's own head says. Ours: passing 'int' to parameter of incompatible type 'bitset_8'. Only the words could name it."
+ },
+ {
+  "id": "I40",
+  "line": 642,
+  "title": "set, reset and flip of a bitset give nothing back, so calls do not chain",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I40_chain.c"
+  ],
+  "code": "ccllib_bitset_fn(set, set2, set3, reset, flip) (bitset.pl)",
+  "cluster": "bitset",
+  "note": "C++'s b.set(1).set(2). A result `@N *' tied to v would let `set(set(b, 1), 2)' go by the pointer's call by name. Today's words: `call to undeclared function set' and `argument type void is incomplete'."
+ },
+ {
+  "id": "I41",
+  "line": 643,
+  "title": "~b[i] is C's ~ of the int 0 or 1, where C++'s is the other bit",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I41_compl.c"
+  ],
+  "code": "ccl_iop_ unary (ccl_syntax.pl), the fact item_bit_bitset",
+  "cluster": "bitset",
+  "note": "`if (~b[0])' is true for a set bit; the twin prints 0 1, ours -2 -1, with no word. The fact item_bit_<macro> tells the reader: ~ of such an item is !, or refused by name as b[i] |= x is."
+ },
+ {
+  "id": "I42",
+  "line": 643,
+  "title": "a list literal makes no bitset",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I42_bitlit.c"
+  ],
+  "note": "std::bitset has no initializer_list constructor either: refused by name, `the type bitset_8 takes no literal'."
+ },
+ {
+  "id": "I43",
+  "line": 645,
+  "title": "a string's element is char alone: wchar_t, char8_t, char16_t, char32_t wait",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "I/I43_wstring.c",
+   "I/I43_u16string.c",
+   "I/I43_u32string.c",
+   "I/I43_u8string.cpp",
+   "I/I43_ucharstring.c"
+  ],
+  "code": "type_basic_string/3 and every text of basic_string.pl; ccl_type_word/2 (no word for wchar_t, char8_t ... in C++)",
+  "cluster": "char_types",
+  "note": "C names the limit; C++ says `no word for the type [wchar_t]'. The texts use strlen and memcpy of bytes: a hole for the character type and its own length and compare."
+ },
+ {
+  "id": "I44",
+  "line": 646,
+  "title": "a + b + c, \"<\" + a + \">\": a string that an operator made is no operand",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "I/I44_abc.c",
+   "I/I44_abclit.c",
+   "I/I44_vecsum.c"
+  ],
+  "code": "ccl_iop_arg/5, ccl_iop_lvalue/1 (ccl_syntax.pl:5838)",
+  "cluster": "temporaries",
+  "note": "`takes the address of its operand, which is no lvalue: name it first'. An rvalue of an instance with a drop named by the reader into a temporary of the full expression, dropped at its end, mends I44, I45, I7 and I104 at one place."
+ },
+ {
+  "id": "I45",
+  "line": 646,
+  "title": "stoi(to_string(42)), c_str(to_string(42)): a string that a call made is no object of a call by name",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "I/I45_stoi.c",
+   "I/I45_cstr.c"
+  ],
+  "code": "ccl_inst_call_arg/5 (ccl_syntax.pl:3114)",
+  "cluster": "temporaries",
+  "note": "As I44. c_str of a temporary in a printf's argument is right in C++ to the full expression's end."
+ },
+ {
+  "id": "I46",
+  "line": 647,
+  "title": "a text is no value of a string parameter: push(v, \"abc\") over a vector<string>",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I46_textparam.c",
+   "I/I33_argconvstr.c"
+  ],
+  "code": "ccl_inst_call_arg/5; ccl_of_value/3",
+  "cluster": "of_place",
+  "note": "`passing char[4] to parameter of incompatible type string'. The commonest line of the twin: v.push_back(\"abc\")."
+ },
+ {
+  "id": "I47",
+  "line": 648,
+  "title": "a struct with a string member is refused at its scope's end",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I47_structstr.c",
+   "I/I47_strvar.c"
+  ],
+  "note": "Right since 1.6.137: each member is dropped. Its initialization by a text is I122 and I123."
+ },
+ {
+  "id": "I48",
+  "line": 649,
+  "title": "a container of strings waits for decision 2",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I48_vecstring.c",
+   "I/I115_nested.c"
+  ],
+  "note": "Right since 1.6.141 to 1.6.145."
+ },
+ {
+  "id": "I49",
+  "line": 650,
+  "title": "a string has no <=>",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I49_spaceship.cpp"
+  ],
+  "code": "three_way_comparison_of_a_class (ccl_cpp_expr.pl)",
+  "cluster": "spaceship",
+  "note": "In C++20 `a <=> b' over two instances is `not lowered yet: three_way_comparison_of_a_class(base([],[typedef(string)])) (function file)', with no line. By _lt, _eq and the ordering class of <compare>; I53 and I63 are the same change."
+ },
+ {
+  "id": "I50",
+  "line": 650,
+  "title": "no literal \"abc\"s",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I50_slit.c",
+   "I/I50_slit.cpp"
+  ],
+  "code": "ccl_primary_ of a string with a suffix (ccl_syntax.pl); op.literal_s in C++",
+  "cluster": "string_suffix",
+  "note": "C: expected ';' at end of declaration; C++: `not lowered yet: undeclared('op.literal_s.2')', `auto(c)'. C has no user literals, so in C a feature of the language's own."
+ },
+ {
+  "id": "I51",
+  "line": 651,
+  "title": "to_string of a floating value writes %f, C++26's the shortest text that reads back",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I51_tostr.c"
+  ],
+  "code": "ccllib_to_string_call/2 (string.pl)",
+  "note": "clang 23's libc++ writes 0.100000 at -std=c++26 too (P2587 is not in it): the same text as ours."
+ },
+ {
+  "id": "I52",
+  "line": 653,
+  "title": "a view of another character type than char",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I52_wview.c"
+  ],
+  "code": "basic_string_view.pl",
+  "cluster": "char_types",
+  "note": "As I43: refused by name in C, `no word for the type [wchar_t]' in C++."
+ },
+ {
+  "id": "I53",
+  "line": 653,
+  "title": "<=> of a view",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I53_viewship.cpp"
+  ],
+  "code": "three_way_comparison_of_a_class (ccl_cpp_expr.pl)",
+  "cluster": "spaceship",
+  "note": "As I49."
+ },
+ {
+  "id": "I54",
+  "line": 654,
+  "title": "a span of a fixed extent, span<int, 3>",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I54_spanfixed.c"
+  ],
+  "code": "type_span/3 (span.pl)",
+  "cluster": "span",
+  "note": "Refused by name: a fixed extent waits."
+ },
+ {
+  "id": "I55",
+  "line": 655,
+  "title": "as_bytes of a span",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I55_asbytes.c"
+  ],
+  "code": "fn_span/3 (span.pl)",
+  "cluster": "span",
+  "note": "C names it; in C++ the words are `no owner behind: b', which does not say that as_bytes is undeclared (I77)."
+ },
+ {
+  "id": "I56",
+  "line": 655,
+  "title": "reverse iterators of a span (rbegin, rend), and of the other modules",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I56_rbegin.c",
+   "I/I71_rbegin.c"
+  ],
+  "code": "span.pl, tree.pl, vector.pl",
+  "cluster": "span",
+  "note": "C names it. A place is an index or a pointer here, so a walk back has no iterator type; prev is the trees' way."
+ },
+ {
+  "id": "I57",
+  "line": 655,
+  "title": "a span<T> handed where a span<const T> is taken at a call; an array or a vector where a span is",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I57_spanconst.c",
+   "I/I57_vecspan.c",
+   "I/I57_spanassign.c"
+  ],
+  "code": "ccl_of_value/3 at a call's argument",
+  "cluster": "of_place",
+  "note": "C++ converts each: sum(s), sum(v), sum(a). `span<const int> c = s;' is right today, so I33's change at a parameter mends it."
+ },
+ {
+  "id": "I58",
+  "line": 658,
+  "title": "visit of several variants",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I58_visit2.c"
+  ],
+  "code": "fn_variant(visit...) (variant.pl), ccl_typed_call/5",
+  "cluster": "visit",
+  "note": "visit<sh>(v, w): variant_int_double has no function visit<sh>. The family's name would carry both words, sh_int_double."
+ },
+ {
+  "id": "I59",
+  "line": 658,
+  "title": "visit of a callable, a lambda or a function object",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "I/I59_visitlambda.cpp",
+   "I/I59_visitobj.cpp"
+  ],
+  "code": "variant.pl, C++ alone",
+  "cluster": "visit",
+  "note": "C++ only: `use of undeclared identifier visit'. The template twin prints 2.5."
+ },
+ {
+  "id": "I60",
+  "line": 658,
+  "title": "in_place_index and in_place_type",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I60_inplace.c",
+   "I/I60_inplace.cpp",
+   "I/I60_emplace.c"
+  ],
+  "code": "variant.pl",
+  "cluster": "visit",
+  "note": "Two alternatives of one type are set by emplace<1>(v, 4) alone; in C++ `v(in_place_index<1>, 4)' could not read this item."
+ },
+ {
+  "id": "I61",
+  "line": 659,
+  "title": "a variant made of a value that converts to one alternative (a float, a short, a text for a string)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I61_convalt.c",
+   "I/I61_convalt2.c",
+   "I/I61_short.c"
+  ],
+  "code": "ccl_iop_pick/7 (of), fn_variant(of_<word>) (variant.pl)",
+  "cluster": "int_words",
+  "note": "variant<double, char> v = 1.5f and variant<int, string> v = \"abc\" are right in C++ (the overload that does not narrow). The module knows its alternatives: `_of' by the one that takes the value's type."
+ },
+ {
+  "id": "I62",
+  "line": 659,
+  "title": "variant_alternative (and tuple_element)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I62_altern.c",
+   "I/I62_tupleelem.c"
+  ],
+  "code": "type_ macros of variant.pl and tuple.pl",
+  "cluster": "visit",
+  "note": "A type macro that gives a type of another instance: `could not read this item' in C, `template_without_body(variant_alternative)' in C++."
+ },
+ {
+  "id": "I63",
+  "line": 659,
+  "title": "<=> of a variant",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I63_vship.cpp"
+  ],
+  "code": "three_way_comparison_of_a_class (ccl_cpp_expr.pl)",
+  "cluster": "spaceship",
+  "note": "As I49."
+ },
+ {
+  "id": "I64",
+  "line": 659,
+  "title": "the hash of a variant whose alternative is a struct",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I64_vhash.c"
+  ],
+  "note": "C++ refuses it too: std::hash<std::variant<int, pt>> has a deleted constructor. Ours names the alternative."
+ },
+ {
+  "id": "I65",
+  "line": 662,
+  "title": "unique_ptr<T[]>: a type of no bound has no word",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I65_uarr.c"
+  ],
+  "code": "ccl_type_word/2 of arr(none, T) (ccl_infer.pl or ccl_syntax.pl); memory.pl",
+  "cluster": "unique_ptr",
+  "note": "The twin prints 3; make_unique<int[]>(4) and p[i], an element's drop over a kept count."
+ },
+ {
+  "id": "I66",
+  "line": 663,
+  "title": "a unique_ptr's deleter, and the release of an object of another kind",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I66_deleter.c",
+   "I/I66_ownfn.c"
+  ],
+  "code": "type_unique_ptr/3 (memory.pl); own(fn) of 1.6.138",
+  "cluster": "unique_ptr",
+  "note": "Refused by name: a deleter waits. The owner's decision of 2026-12-14 (own(fn) names a release) and a comparison's name in set<int, later> give both halves: unique_ptr<FILE, fclose>."
+ },
+ {
+  "id": "I67",
+  "line": 664,
+  "title": "a unique_ptr of an object with a pointer in it (decision 2)",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I67_uobjptr.c",
+   "I/I67_ustructptr.c",
+   "I/I67_uborrow.c",
+   "I/I67_ucharp.c"
+  ],
+  "note": "Right since 1.6.143 to 1.6.153: a string, a struct that owns a name, a struct with a borrow and a const char * all print."
+ },
+ {
+  "id": "I68",
+  "line": 664,
+  "title": "get_deleter",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I68_getdel.c"
+  ],
+  "code": "memory.pl",
+  "cluster": "unique_ptr",
+  "note": "Comes with I66."
+ },
+ {
+  "id": "I69",
+  "line": 665,
+  "title": "relations of a pair, tuple, optional and variant over a plain struct are refused in the module's text",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I69_structeq.c",
+   "I/I69_optstructeq.c",
+   "I/I69_structeqop.cpp"
+  ],
+  "code": "the C text of the module; the note of the instance",
+  "note": "C++ refuses it too. The words are clang's of the struct's own ==, at the program's line with the note of the macro; in C++ with an operator== of the struct it is right."
+ },
+ {
+  "id": "I70",
+  "line": 668,
+  "title": "a tree's place: 28 bits of the count of changes; a place of another container of the type passes",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "L",
+  "files": [
+   "I/I70_wrap.c",
+   "I/I70_otherplace.c",
+   "I/I70_otherplaceh.c",
+   "I/I70_ends.c"
+  ],
+  "code": "__pos (tree.pl, table.pl)",
+  "cluster": "place_check",
+  "note": "`key(b, find(a, 2))' prints b's 8 with no word where the counts are equal; past 2^28 changes a place passes (I70_wrap.c sets mods by hand). A salt of the container's address in the 28 bits would catch the first for nothing."
+ },
+ {
+  "id": "I71",
+  "line": 670,
+  "title": "set and map have no extract, no insert with a hint, no names for a walk back but prev",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I71_extract.c",
+   "I/I71_hint.c",
+   "I/I71_rbegin.c",
+   "I/I71_prev.c"
+  ],
+  "code": "ccllib_tree_text/3 (tree.pl)",
+  "cluster": "node_handles",
+  "note": "C names each. In C++ extract(a, 2) is `use after move of a.data', which does not say that the name is unknown (I77)."
+ },
+ {
+  "id": "I124",
+  "line": 671,
+  "title": "a whole tree is compared by its elements' == and <, not by its order's function",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I70_order.c"
+  ],
+  "note": "The same as C++'s: twin and ours print 0 0."
+ },
+ {
+  "id": "I72",
+  "line": 675,
+  "title": "max_load_factor of a table is not set",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I72_maxload.c"
+  ],
+  "code": "table.pl",
+  "cluster": "table",
+  "note": "max_load_factor(a, 0.5): takes 1 argument(s), and the call has 2. load_factor reads."
+ },
+ {
+  "id": "I73",
+  "line": 673,
+  "title": "a table's bounds: 2^30 slots, a hash of 32 bits, 2^31 - 1 entries of one key",
+  "state": "unprobed",
+  "cls": "by_design",
+  "effort": "L",
+  "files": [
+   "I/I70_otherplaceh.c"
+  ],
+  "code": "table.pl",
+  "cluster": "place_check",
+  "note": "No probe within the caps: 2^30 slots of 8 bytes, a set<int>'s, are 8 GB. The text aborts there (table.pl:154, 203, 273)."
+ },
+ {
+  "id": "I125",
+  "line": 676,
+  "title": "a walk of a table has the slots' order, not libc++'s",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I73_walkorder.c"
+  ],
+  "code": "table.pl",
+  "note": "C++ gives no order either: ours 0 21 14 7 28, libc++ 28 21 14 7 0."
+ },
+ {
+  "id": "I126",
+  "line": 677,
+  "title": "a hash that does not go with its equality keeps a key twice",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I73_badhash.c"
+  ],
+  "note": "Undefined in C++ too; clang++'s twin prints 2 as ours."
+ },
+ {
+  "id": "I127",
+  "line": 679,
+  "title": "the unordered containers have no equal_range",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I73_eqrange.c"
+  ],
+  "code": "table.pl; find(m, k, i) and count stand for it",
+  "cluster": "table",
+  "note": "Equal keys do not stand side by side, so a pair of places names no range: count and find(m, k, i) are the module's form."
+ },
+ {
+  "id": "I128",
+  "line": 679,
+  "title": "no walk of one bucket, no extract, no insert with a hint, no hash_function and key_eq",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I73_bucket.c",
+   "I/I73_uextract.c",
+   "I/I73_uhint.c",
+   "I/I73_hashfn.c"
+  ],
+  "code": "table.pl",
+  "cluster": "node_handles",
+  "note": "C names each; open addressing has no buckets. extract and an ignored hint are easy, the rest has no meaning here."
+ },
+ {
+  "id": "I86",
+  "line": 681,
+  "title": "a header that calls a macro of a macro file which its includer includes is not kept stale",
+  "state": "stale",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "I/I86/I86_type.c",
+   "I/I86/run3.sh"
+  ],
+  "code": "ccl_inst_context/1 (ccl_include.pl:803)",
+  "cluster": "hdr_macro",
+  "note": "Over one store, the macro file changed between builds: 110, then 214 at once. Such a header is read again in its place and no cache keeps it (0.293, 0.298)."
+ },
+ {
+  "id": "I129",
+  "line": 681,
+  "title": "in C a header that calls a plain macro of its includer's macro file is refused: undeclared function 'tw'",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I86/I86_hdr.c",
+   "I/I86/I86_hdr2.c",
+   "I/I86/I86_noguard.c",
+   "I/I86/I86_hdrpp.cpp"
+  ],
+  "code": "ccl_user_macro_files/0, ccl_inst_context/1 (ccl_include.pl:803-815), ccl_unit_start/1's macro table",
+  "cluster": "hdr_macro",
+  "note": "`#include \"tw2.pl\"' then `#include \"use.h\"', whose inline function calls tw(2): right as C++ (4), refused as C. A header over a type macro of the includer, or over <string.pl>'s to_string and <algorithm.pl>'s sort, is right."
+ },
+ {
+  "id": "I87",
+  "line": 687,
+  "title": "a macro file's own header that names an instance of the file's own type macro loses it",
+  "state": "stale",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I87/I87_own.c",
+   "I/I87/I87_own2.c",
+   "I/I87/I87_angle.c",
+   "I/I87/I87_noninst.c"
+  ],
+  "note": "Four readings build: a type_ macro with its typedef in NAME.pl.h, alone, beside <vector.pl>, by <...> through -I with fn_ made at first call (that one's `no owner behind: s' is the view's birth of a text, which a tie in its _of mends). The lost instance is not seen in 1.6.195."
+ },
+ {
+  "id": "I75",
+  "line": 693,
+  "title": "the program's own function is told by its FIRST parameter alone: its insert(v, point) takes all",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I75_firstparam.c",
+   "I/I75_firstparam2.cpp"
+  ],
+  "code": "ccl_inst_call/4, ccl_inst_call_own/2, ccl_inst_call_name/6 (ccl_syntax.pl:3062-3090)",
+  "cluster": "call_own",
+  "note": "`insert(v, 0, 7)' beside the program's `insert(vector<int> *, point)' is `use after move of v.data' in C and `no matching function' in C++. The program's goes first where its count of parameters and its other parameters' types take the call."
+ },
+ {
+  "id": "I76",
+  "line": 695,
+  "title": "a function of the program's declared after the call is not seen by a call by name",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I76_later.c",
+   "I/I76_later2.c"
+  ],
+  "code": "ccl_inst_call/4, ccl_inst_call_own/2, ccl_inst_call_name/6 (ccl_syntax.pl:3062-3090)",
+  "cluster": "call_own",
+  "note": "As C and C++ themselves: a name not declared yet is not the program's. The words (`its type macro defines no vector_int_total') are the module's; clang would say undeclared function 'total'."
+ },
+ {
+  "id": "I77",
+  "line": 696,
+  "title": "in C++ a name that the instance has not is refused in words that do not name it",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "I/I77_undecl.c",
+   "I/I77_undeclused.c",
+   "I/I71_extract.c",
+   "I/I55_asbytes.c"
+  ],
+  "code": "ccl_inst_call/4's second clause (\\+ ccl_lang(cpp)); ck_ move of the argument",
+  "cluster": "cpp_words",
+  "note": "`push_front(v, 3); len(v)' says `use after move of v.data' at the later use: the argument of the unknown call moved v. The undeclared name's own error (`use of undeclared identifier') comes only where nothing uses v later. The desugaring's undeclared error is to come before the check's."
+ },
+ {
+  "id": "I78",
+  "line": 697,
+  "title": "a call by name converts no argument: contains(m, \"abc\"), insert(m, \"abc\", 3) over map<string, int>",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I78_argstr.c",
+   "I/I10_stringkey.c"
+  ],
+  "code": "ccl_inst_call_arg/5, ccl_inst_call_misfit/3 (ccl_syntax.pl:3114-3145)",
+  "cluster": "of_place",
+  "note": "C++'s m.insert({\"abc\", 3}), m[\"b\"]: the refusal names the function to add. With a temporary made by _of (I33, I44) both go."
+ },
+ {
+  "id": "I79",
+  "line": 698,
+  "title": "a typed name carries ONE argument's word",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "I/I79_two/I79_two.c"
+  ],
+  "code": "ccl_inst_call_name/6",
+  "cluster": "call_words",
+  "note": "_f_int_double is not asked by f(t, 1, 2.5). A type macro's limit, no module needs it."
+ },
+ {
+  "id": "I81",
+  "line": 699,
+  "title": "an integer argument's word is exact: find(s, uc), insert(s, k, ...) by an unsigned char",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I81_unsignedchar.c",
+   "I/I81_sizet.c"
+  ],
+  "code": "ccl_arg_type_words/2",
+  "cluster": "int_words",
+  "note": "std::string::find takes an unsigned char as a char (prints 1); ours: takes an object of basic_string_char, which its argument of the type uchar is not. A size_t and a long at a place's parameter are right."
+ },
+ {
+  "id": "I82",
+  "line": 700,
+  "title": "a pointer to const does not ask the name of the pointer to an object that is not const",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "I/I82_ptrconst.c"
+  ],
+  "code": "ccl_arg_type_word/2",
+  "note": "As the language converts: char * goes to const char *, never back. The string's calls with both print right."
+ },
+ {
+  "id": "I83",
+  "line": 702,
+  "title": "a type of the program named range meets the vector's _assign_range and _insert_range",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I83_range.c",
+   "I/I83_range2.c"
+  ],
+  "code": "ccl_inst_call/4, ccl_inst_call_own/2, ccl_inst_call_name/6 (ccl_syntax.pl:3062-3090); the three _range names in vector.pl, deque.pl, list.pl",
+  "cluster": "call_words",
+  "note": "`assign(v, 3, r)' over a vector<range> is `incompatible integer to pointer conversion passing int to const range *'. A typed form is to be one whose parameter at that argument's place has that type: ccl_inst_call_name knows Ps after ccl_iop_declared."
+ },
+ {
+  "id": "I84",
+  "line": 705,
+  "title": "a macro file's NAME.pl.h gives its declarations and not its macros: NULL after <string.pl>",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "I/I84_nullname2.c",
+   "I/I84_nullname.c"
+  ],
+  "code": "the reader's topic of a macro file's C header (the preprocessor never runs it)",
+  "cluster": "ctext_macro",
+  "note": "`use of undeclared identifier NULL', with no hint of the header. <string.pl> gives printf by its declarations though, so a program meets it at its first NULL or EOF."
+ },
+ {
+  "id": "I85",
+  "line": 707,
+  "title": "a C text's names that are macros: NULL, EOF, INT_MAX, errno, stdout on a Mac, the program's own",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I85/I85_null.c",
+   "I/I85/I85_eof.c",
+   "I/I85/I85_intmax.c",
+   "I/I85/I85_errno.c",
+   "I/I85/I85_mine.c",
+   "I/I85/I85_stdout.c"
+  ],
+  "code": "ccl_ctext_at/3, ccl_c_stmts/3, ccl_c_items/3 (ccl_syntax.pl:1984-2019)",
+  "cluster": "ctext_macro",
+  "note": "Each is `use of undeclared identifier' at the use (the record's `undeclared(NULL)' is now clang's word). A text's identifiers looked up in the unit's macro table: object-like bodies go in as tokens; function-like ones run the preprocessor over the text's tokens. stdout is right on Linux."
+ },
+ {
+  "id": "I111",
+  "line": 733,
+  "title": "a build over a store that did not end: the cause was not seen; the wait for its lock has no cap and no word",
+  "state": "partly",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "I/I111_lock.sh"
+  ],
+  "code": "kb_lock (bin/cicilang:77-85)",
+  "cluster": "store_lock",
+  "note": "The endless build itself could not be made. A build waits silently while the lock's process lives (15 s seen, no word) and takes a lock over after an hour: a word after some seconds that names the process and the store, and a cap that then builds with --no-kb, is what the report asks."
+ },
+ {
+  "id": "I103",
+  "line": 633,
+  "title": "a block's static vector or string given a value: owner leaked at the function's return (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I8_filescope_static.c",
+   "I/I35_staticstr.c",
+   "I/I35_staticvec.c"
+  ],
+  "code": "ccl_check.pl's static locals; ccl_autodrop_vars/4; '$ccl_ginit'",
+  "cluster": "of_place",
+  "note": "`static vector<int> s = [4, 5];' is `owner leaked: s.data in return' in C, `owner live where a call may throw ... __cxa_guard_release' in C++; with no value it is right. A static's owner is the program's, as a global's."
+ },
+ {
+  "id": "I104",
+  "line": 646,
+  "title": "len(c ? x : y): a conditional of two strings is no lvalue in C (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I104_condarg.c"
+  ],
+  "code": "ccl_iop_lvalue/1 (ccl_syntax.pl), ccl_inst_call_arg/5",
+  "cluster": "temporaries",
+  "note": "In C++ it is an lvalue and the call by reference right; ours could take c ? &x : &y where both arms are lvalues."
+ },
+ {
+  "id": "I105",
+  "line": 600,
+  "title": "a literal of texts for a container of strings: vector<string> v = [\"a\", \"b\"] crashes in C++ (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I9_vecstrings.c",
+   "I/I9_mapstrings.c",
+   "I/I9_mapstrlong.c",
+   "I/I117_retlit.c",
+   "I/I118_litstr.c"
+  ],
+  "code": "ccl_lit_arg/3, ccl_lit_args (ccl_syntax.pl 6230-6350); ck_expr(list_lit) in ccl_check.pl:3551; ccl_of_value/3",
+  "cluster": "braced_birth",
+  "note": "C++: builds with no word and ends by `free(): invalid pointer', the literal's address taken as a string's buffer through the compound literal's elided braces. C: `incompatible pointer to integer conversion initializing size_t'. [string; a, b] of string objects is refused so too. Each element is to be made by _of."
+ },
+ {
+  "id": "I106",
+  "line": 600,
+  "title": "a literal's elements for a container of optionals fill the optionals' fields: map<int, optional<int>> (BESIDE)",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "I/I118_litopt.c",
+   "I/I47_vecopt.c"
+  ],
+  "code": "ccl_lit_arg/3, ccl_lit_args (ccl_syntax.pl 6230-6350); ck_expr(list_lit) in ccl_check.pl:3551; ccl_of_value/3",
+  "cluster": "braced_birth",
+  "note": "[1: 5, 2: 6] gives has_value 6 and 0 for the twin's 1 1; vector<optional<int>> v = [1, 2] has has_value 2, with no word in C and C++."
+ },
+ {
+  "id": "I107",
+  "line": 611,
+  "title": "auto v = mk(); of an instance in C++ has no drop: owner leaked (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I112_moveuse.cpp",
+   "I/I107_auto.cpp",
+   "I/I107_walrus.cpp",
+   "I/I107_lambda.cpp"
+  ],
+  "code": "ccl_autodrop_vars/4, ccl_autodrop_type/2 (ccl_syntax.pl): the type is auto at the read",
+  "cluster": "auto_drop",
+  "note": "`v := mk()' and `vector<int> v = mk()' are right; `auto v = mk()' is refused at the scope's end, `owner leaked: v.data'. The reader knows the call's type."
+ },
+ {
+  "id": "I108",
+  "line": 611,
+  "title": "a function template over an instance's type, template <class T> T first(vector<T> &v), does not read (BESIDE)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "I/I108_tmpl.cpp",
+   "I/I108_tmplT.cpp"
+  ],
+  "code": "ccl_instance_name/3 of a template's parameter (ccl_syntax.pl); ccl_cpp_deduce.pl",
+  "cluster": "cpp_generic",
+  "note": "unknown type name 'T', expanded from macro 'vector' on T: the type macro runs at the read, before T has a type. `template <class T> size_t cnt(const T &v) { return len(v); }' is refused too: a call by name in a template's body, `use of undeclared identifier len'."
+ },
+ {
+  "id": "I109",
+  "line": 622,
+  "title": "optional<double> o; o == 5: the relation takes the exact type's number alone (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I109_cmpint.c"
+  ],
+  "code": "ccl_iop_pick/7, optional.pl's eq by the element's word",
+  "cluster": "int_words",
+  "note": "The twin prints 1. Ours: the operator == of optional_double takes an object of optional_double. optional<double> o = 5 itself is right."
+ },
+ {
+  "id": "I110",
+  "line": 616,
+  "title": "as C++ an operator over a compound literal: p == (pair<double, long>){1, 2} (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I110_doublekey.c"
+  ],
+  "code": "ccl_iop_lvalue/1 takes compound_lit/2 (ccl_syntax.pl); cpp's address of an rvalue",
+  "cluster": "temporaries",
+  "note": "C is right; C++ refuses the reader's own &(T){...}: taking the address of a temporary object of type pair_double_long. The reader's form is no program's text."
+ },
+ {
+  "id": "I112",
+  "line": 611,
+  "title": "for (int x : v) over an instance in C++: not_checked 'range_for', an internal word (BESIDE)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "I/I103_rangefor.cpp"
+  ],
+  "code": "cpp_stmt_(for_each) (ccl_cpp_stmt.pl:277-304)",
+  "cluster": "cpp_generic",
+  "note": "The twin prints 6. begin(v) and end(v) of a vector, a string, a span and an array are pointers, so the range-for could take the instance's own functions; else a refusal with a name."
+ },
+ {
+  "id": "I113",
+  "line": 658,
+  "title": "emplace<1>(v, 4); as a statement is warned: expression result unused (BESIDE)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "I/I60_emplace.c"
+  ],
+  "code": "ccl_typed_call/5 (ccl_syntax.pl:6356), the reader's `*f(&v)' of a place function; the unused-value rule (1.6.105)",
+  "cluster": "visit",
+  "note": "The typed call by name gives `*variant_int_int_emplace_1(&v, 4)', and C's -Wunused-value speaks of a dereference that the program did not write. A call's own result is no word in clang."
+ },
+ {
+  "id": "I114",
+  "line": 633,
+  "title": "in C++ a class's default member initializer or mem-initializer of an instance, optional<int> o = 5 (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "I/I36_defmember.cpp",
+   "I/I47_cppclass.cpp"
+  ],
+  "code": "ccl_born_zero_vars/2, ccl_of_vars/2, ccl_of_init/3, ccl_of_value/3 (ccl_syntax.pl:3300-3330); cpp_ bases and members (ccl_cpp_init.pl)",
+  "cluster": "of_place",
+  "note": "The twin prints 1 1; ours: no viable overloaded '=' for the default member initializer, and a string's name(\"abc\") is `a borrow stored where it cannot be followed'. C has the assignment `r.o = 5' right (I119_assignmember.c)."
+ },
+ {
+  "id": "I115",
+  "line": 646,
+  "title": "a call's instance with a drop thrown away, mk(2);, is refused (BESIDE)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "I/I120_nestret.c"
+  ],
+  "code": "ccl_check.pl's dropped value (a value that has a drop, given no name)",
+  "cluster": "temporaries",
+  "note": "C++ destroys it at the full expression's end. The refusal names it; the temporaries of I44 mend it."
+ }
+]

@@ -1,1 +1,0 @@
-vector_int has no function hash: its type macro defines no vector_int_hash

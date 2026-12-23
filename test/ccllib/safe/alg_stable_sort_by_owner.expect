@@ -1,1 +1,0 @@
-stable_sort_by over elements that own reads each by value or stores one value in many places, and a value that owns moves once: a loop names them in place, as v[i]

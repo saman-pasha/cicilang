@@ -1,0 +1,1605 @@
+[
+ {
+  "id": "F1",
+  "line": 119,
+  "title": "A library class's static member function with an ellipsis as a value is refused by name",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F1_libell/F1_libell.cpp",
+   "F/F1_libcxx2.cpp"
+  ],
+  "cluster": "libellval",
+  "code": "cpp_static_value (ccl_cpp_expr.pl:950, static_member_ellipsis_value), the emission of <Name>.fn beside a class method (ccl_cpp_class.pl)",
+  "note": "-isystem header `static int sum(int n, ...)`: clang runs `int (*p)(int, ...) = &Var::sum;` (6 11 15), we say `not lowered yet: static_member_ellipsis_value(sum)`. The library's body is not emitted beside the value; emitting the library method's `.fn` on demand (as 1.6.57 does for the program's) would take it. libc++ itself has only __sfinae members of that shape."
+ },
+ {
+  "id": "F2",
+  "line": 123,
+  "title": "A failing format string is refused in words of our own, not clang++'s consteval words and its notes",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "F/F2_bad2.cpp",
+   "F/F2_bad3.cpp",
+   "F/F2_bad4.cpp",
+   "F/F2_fmtbad.cpp",
+   "F/F2_wide.cpp"
+  ],
+  "cluster": "constevalwords",
+  "code": "cpp_const_fold / cpp_refuse(L, consteval_call_not_constant(C, Msg)) (ccl_cpp_expr.pl:2976, ccl_cpp_stmt.pl:1387)",
+  "note": "clang: `call to consteval function 'std::basic_format_string<char, int>::basic_format_string<char[5]>' is not a constant expression` with notes in libc++; we: `not lowered yet: consteval_call_not_constant('basic_format_string.char.int','...')`. The error line alone is reachable by the demangled instance's name; the note chain is not (its text prints the evaluator's frames)."
+ },
+ {
+  "id": "F3",
+  "line": 126,
+  "title": "A library class's consteval member is no immediate function: a run-time call of it builds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F3_immsys/F3_immsysbad.cpp",
+   "F/F3_immsys/F3_immsysctor.cpp",
+   "F/F3_immsys/F3_immsysaddr.cpp",
+   "F/F3_imm.cpp"
+  ],
+  "cluster": "constevallib",
+  "code": "cpp_note_consteval/3 (ccl_cpp_init.pl:616, `\\+ cpp_lib_class(C)`), cpp_immediate_context, cpp_const_fold",
+  "note": "`CE::twice(argc)`, `CE c(argc)`, `&CE::twice` of an -isystem header's class and `std::format_string<int> f(argv[0])` build and run; clang++: `call to consteval function 'CE::twice' is not a constant expression`, `cannot take address of consteval function`. The constant uses run right. Noting only the calls that the PROGRAM's code makes of a library class's consteval member would keep libc++'s own bodies as they are."
+ },
+ {
+  "id": "F13",
+  "line": 149,
+  "title": "A conversion function that is not constexpr folds in a constant expression",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F13_convout2.cpp",
+   "F/F12_convout.cpp",
+   "F/F13_convout.cpp"
+  ],
+  "cluster": "plainfn",
+  "code": "ccl_fn_key/2, '$ccl_plainfn' (ccl_syntax.pl:2768), cpp_plain_fn/2, cpp_note_nce/4 (ccl_cpp_init.pl:586-628)",
+  "note": "`constexpr int a = s;` over `operator int() const { return v; }`, defined in its class too and not only out of it: clang++ refuses `constexpr variable 'a' must be initialized by a constant expression`, we build. The key of a conversion function's name (conv(T)) is not noted or not asked."
+ },
+ {
+  "id": "F14",
+  "line": 150,
+  "title": "A friend function defined in its class that is not constexpr folds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F13_friend.cpp",
+   "F/F14_friend.cpp"
+  ],
+  "cluster": "plainfn",
+  "code": "'$ccl_plainfn', cpp_note_nce_free/3 (ccl_cpp_init.pl:626)",
+  "note": "`constexpr int k = get(S(3));` over a hidden friend `int get(S s) { return s.v; }`, a friend `operator+` too: clang++ refuses, we build."
+ },
+ {
+  "id": "F15",
+  "line": 150,
+  "title": "An instance of a template of a namespace that is not constexpr folds",
+  "state": "stale",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F15_nstmpl.cpp",
+   "F/F14_nstmpl.cpp",
+   "F/F14_tmpl.cpp"
+  ],
+  "cluster": "plainfn",
+  "code": "cpp_plain_fn/2 (ccl_cpp_deduce.pl:371)",
+  "note": "n::id(3), n::tri(4) and a class template's member are refused as clang++ refuses them (without the notes; F41 there)."
+ },
+ {
+  "id": "F16",
+  "line": 151,
+  "title": "Of two definitions of one name on one line, the plain one marks the constexpr one too",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F16_oneline.cpp",
+   "F/F15_oneline2.cpp",
+   "F/F16_oneline2.cpp",
+   "F/F16_oneline3.cpp"
+  ],
+  "cluster": "plainfn",
+  "code": "'$ccl_plainfn'(L, K) keyed by line and last segment (ccl_syntax.pl:2768-2778)",
+  "note": "`constexpr int f(int x) {...} int f(long x) {...}` on one line, or a macro that writes both: `constexpr int a = f(3);` is refused, clang++ takes it. Members of two classes and functions of two namespaces on one line are right. The key wants the column or the token's index, or the mark on the item itself."
+ },
+ {
+  "id": "F20",
+  "line": 203,
+  "title": "__builtin_verbose_trap's string from a constexpr call, data(), an array or a member is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F20_vtrap.cpp",
+   "F/F20_vtrap3.cpp",
+   "F/F20_vtrap4.cpp",
+   "F/F20_vtrap5.cpp",
+   "F/F20_vtrap6.cpp"
+  ],
+  "cluster": "verbosetrap",
+  "code": "ir_trap_string (ccl_ir.pl:5946, verbose_trap_string(W)); the fold would be cpp_const_fold in the desugaring (ccl_cpp_eval.pl)",
+  "note": "clang's evaluator reads the string of `msg(1)`, `s.get()`, `v.data()`, `s.m`, `arr[1].m`, `names[1]`, `buf + 4`; we: `not lowered yet: verbose_trap_string(call|member|p)`. The desugaring has the evaluator: a trap's argument folded there to a string literal mends all."
+ },
+ {
+  "id": "F20b",
+  "line": 203,
+  "title": "A verbose trap's argument that is no constant string is refused in our words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F22_trapfs3.cpp",
+   "F/F20_vtrap5.cpp"
+  ],
+  "cluster": "verbosetrap",
+  "code": "ir_trap_string (ccl_ir.pl:5946)",
+  "note": "`__builtin_verbose_trap(\"a\", v[0])`: clang `argument to __builtin_verbose_trap must be a pointer to a constant string`, we `not lowered yet: verbose_trap_string(index)`."
+ },
+ {
+  "id": "F22",
+  "line": 207,
+  "title": "C++'s -fsyntax-only refuses no misuse of a trap",
+  "state": "stale",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F22_trapfs2.cpp",
+   "F/F22_trapfs4.cpp",
+   "F/F22_trapfs5.cpp",
+   "F/F22_trapfs6.cpp",
+   "F/F22_trapfs7.cpp"
+  ],
+  "cluster": "verbosetrap",
+  "code": "the driver runs the lowering under -fsyntax-only since 1.6.59",
+  "note": "`$` in the text, too few arguments, an int for the text, `__builtin_trap(1)` and a void value of __builtin_unreachable are refused under -fsyntax-only in clang++'s words. Only the non-constant string's words differ (F20b)."
+ },
+ {
+  "id": "F23",
+  "line": 212,
+  "title": "A class defined in its object's declaration is spelled 'Fo' for clang++'s elaborated 'struct Fo'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F23a_struct.cpp",
+   "F/F23c_class.cpp",
+   "F/F23d_later.cpp",
+   "F/F23_elab2.cpp"
+  ],
+  "cluster": "elabname",
+  "code": "ir_type_aka/2, ccl_infer's spelling, cpp_no_conversion's names; the reader drops the elaborated word of an object's type",
+  "note": "`struct Fo { int a; } fo; int *p = fo;` clang++ `'struct Fo'`; so is every object that is declared with the elaborated word, `struct Fo fp;`, a parameter `struct Fo f` (F23h), a member (F23k, F23l `struct In` for our 'Go::In'), `class Cl` and `union Un`. An enum's and an array's or pointer's elaborated word is said right. The desugared type lost the word; the enum's keeps it."
+ },
+ {
+  "id": "F23b",
+  "line": 212,
+  "title": "An object, a parameter or a member declared by an elaborated name loses the word 'struct' in the words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F23h_elabparam.cpp",
+   "F/F23k_memel.cpp",
+   "F/F23l_memel.cpp"
+  ],
+  "cluster": "elabname",
+  "code": "as F23",
+  "note": "`struct Fo f` as a parameter, `struct Fo m;` as a member and a nested class defined with its member: clang++ `'struct Fo'`, `'struct In'`; we 'Fo', 'Go::In'."
+ },
+ {
+  "id": "F24",
+  "line": 215,
+  "title": "A local of decltype(lam) is spelled as the closure without 'decltype(lam)' (aka ...)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F24_declam.cpp",
+   "F/F24_declam2.cpp"
+  ],
+  "cluster": "spelledtype",
+  "code": "cpp_written_text/2, ccl_spell_operand/2 (ccl_cpp_expr.pl:1916, ccl_infer.pl:1789), the declaration piece that resolves the type",
+  "note": "`decltype(lam) l2 = lam; int x = l2;`: clang++ `from 'decltype(lam)' (aka '(lambda at f.cpp:1:25)')`, we the closure alone; a call that misfits too."
+ },
+ {
+  "id": "F25",
+  "line": 216,
+  "title": "A member of decltype(lam) or decltype(i) is spelled by its resolved type",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F25_declmem.cpp",
+   "F/F25_declmem2.cpp"
+  ],
+  "cluster": "spelledtype",
+  "code": "as F24; a member keeps the resolved type at registration (ccl_cpp_class.pl)",
+  "note": "`struct S { decltype(lam) f; }; int x = s.f;`: clang++ `'decltype(lam)' (aka '(lambda at ...)')`."
+ },
+ {
+  "id": "F26",
+  "line": 218,
+  "title": "typeof's or decltype's operand that is no name, literal or call keeps the plain words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F26c_dcl.cpp",
+   "F/F26d_dcl.cpp",
+   "F/F26e_sz.cpp",
+   "F/F26h_mem.c",
+   "F/F26j_void.c",
+   "F/F26k_voidcast.c",
+   "F/F26_typeofvoid.c"
+  ],
+  "cluster": "spelledtype",
+  "code": "ccl_spell_operand/2 (ccl_infer.pl:1789), its callers (ccl_syntax.pl:3639, ccl_cpp_stmt.pl:1212, ccl_cpp_expr.pl:1916)",
+  "note": "clang prints any operand: `'typeof (g(a[1]))' (aka 'void')`, `'decltype(s.m + 1)' (aka 'int')`, `'typeof (g((1 , 2)))'`, `'typeof (-a[0])'`; we `'void'` or `'int'`. An expression printer in clang's form (a cast `(short)1`, `sizeof(int)`, a conditional, a step) mends all, and an integer variable's aka is not said even for a name's operand."
+ },
+ {
+  "id": "F26b",
+  "line": 218,
+  "title": "C++ and C: a typeof of an expression prints an internal term, 'base([],[typeof(member(id(s),m))])'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F26a_mem.cpp",
+   "F/F26b_idx.cpp",
+   "F/F26f_cast.cpp",
+   "F/F26g_call.cpp",
+   "F/F26i_ptr.c"
+  ],
+  "cluster": "spelledtype",
+  "code": "the type spelling of ccl_infer.pl / ir_type_aka/2 with no clause for typeof(E)",
+  "note": "`typeof(s.m) x = 1; int *p = x;` in C++ says `an lvalue of type 'base([],[typeof(member(id(s),m))])'`, C `typeof(&s) ps = 1;` the same kind; clang `'typeof (s.m)' (aka 'int')`."
+ },
+ {
+  "id": "F27",
+  "line": 224,
+  "title": "A cast through `typename C::D` names 'C::D', without the word typename",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F27_typename.cpp"
+  ],
+  "cluster": "typename",
+  "code": "the reader drops `typename` (ccl_syntax.pl, the typename-specifier), cpp_written_text/2",
+  "note": "clang++ `cannot convert 'R' to 'typename C::D' (aka 'int') without a conversion operator`, we `'C::D' (aka 'int')`."
+ },
+ {
+  "id": "F28",
+  "line": 225,
+  "title": "A variable or a member of `typename T::P` names the target type alone",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F28a_vart.cpp",
+   "F/F28b_tmpl.cpp",
+   "F/F28c_assign.cpp"
+  ],
+  "cluster": "typename",
+  "code": "as F27; ir_type_aka/2",
+  "note": "`typename C::P p = r;`: clang++ `'typename C::P' (aka 'int *')`, we `'int *'`; in a template's instance and at an assignment to a member too, and the note `in instantiation of ... requested here` is not said."
+ },
+ {
+  "id": "F28b",
+  "line": 225,
+  "title": "A variable of a class's typedef `C::P` (no typename) names the target alone",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F28e_plain.cpp",
+   "F/F28d_plain.cpp"
+  ],
+  "cluster": "typename",
+  "code": "as F28: a class typedef resolved at the declaration (ccl_cpp_stmt.pl) before the words are made",
+  "note": "`C::P a = 1;`: clang++ `a variable of type 'C::P' (aka 'int *')`, we `'int *'`. A form beside the record, with no typename in it."
+ },
+ {
+  "id": "F4",
+  "line": 131,
+  "title": "virtual_base_over_virtual_base and virtual_base_laid_otherwise: refusals that no hierarchy reaches",
+  "state": "unprobed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "F/gen_hier.py"
+  ],
+  "cluster": "vbmodel",
+  "code": "ccl_cpp_layout.pl / ccl_cpp_class.pl",
+  "note": "1,000 random hierarchies of three to eight classes with virtual bases (gen_hier.py, seeds 1-400 and 1001-1600) against clang 23 met neither, as 0.235's 1,818 did not: no file shows it."
+ },
+ {
+  "id": "F5",
+  "line": 135,
+  "title": "C4 : C3, virtual C1 over C3 : C1, virtual C2: the empty virtual base after a nearly empty primary",
+  "state": "stale",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "F/F4_shape1.cpp",
+   "F/F5_c4shape.cpp"
+  ],
+  "cluster": "vbmodel",
+  "code": "ccl_vprim_seed/2 (ccl_infer.pl)",
+  "note": "clang 23 gives 16 bytes with every base where ours has it (clang 18 gave 24). Only clang's warning of the inaccessible base is missing (F48)."
+ },
+ {
+  "id": "F6",
+  "line": 138,
+  "title": "C3 : virtual C2, virtual C1, virtual C0 over the nearly empty C0 at 0 for clang's 16",
+  "state": "stale",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "F/F6_c3shape.cpp",
+   "F/F6_c3shapeb.cpp",
+   "F/F5_shape2.cpp",
+   "F/F5_shape2b.cpp"
+  ],
+  "cluster": "vbmodel",
+  "code": "ccl_vprim_seed/2",
+  "note": "The same sizes, offsets and calls as clang 23's, with data members and without."
+ },
+ {
+  "id": "F7",
+  "line": 139,
+  "title": "An empty virtual base meets an empty subobject the walk does not see: laid otherwise than clang, no word",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "F/F5d_vbempty.cpp",
+   "F/F5e_vbempty2.cpp",
+   "F/F5i_nearly4.cpp",
+   "F/F7_layouts/h00231.cpp",
+   "F/F7_layouts/h00350.cpp",
+   "F/F7_layouts/h01044.cpp",
+   "F/F7_layouts/h01303.cpp"
+  ],
+  "cluster": "vbmodel",
+  "code": "ccl_class_empty_subs/2, ccl_empty_bases_at/11 (ccl_infer.pl), the held empty virtual bases (ccl_cpp_layout.pl)",
+  "note": "`struct A {}; struct B : A {}; struct C : virtual B, A { virtual int f(); };`: B at 8 in clang, at 0 in ours: a plain empty base after a virtual one, and two empty virtual bases of one empty base. Offsets differ, so a clang object reads another place."
+ },
+ {
+  "id": "F7b",
+  "line": 139,
+  "title": "No virtual base: struct C : A, B { virtual int f(); } over an empty B : A is 8 bytes for clang's 16",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "F/F5a_emptyseq.cpp",
+   "F/F5b_emptyseq2.cpp",
+   "F/F7_layouts/h00129.cpp"
+  ],
+  "cluster": "emptybase",
+  "code": "ccl_empty_bases_at/11, ccl_lay_empty (ccl_infer.pl; 0.235 moves a clashing empty base by 1)",
+  "note": "BESIDE. An empty base that clashes goes to the class's data size (8, past the vptr) and on by its alignment in the Itanium rule; ours is at 1, so C is 8 bytes for 16 and B at 1 for 8. sizeof itself is wrong with no word."
+ },
+ {
+  "id": "F7c",
+  "line": 139,
+  "title": "The size of a class over a nearly empty virtual base whose holder has an empty base: 8 for clang's 16 or 24",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "L",
+  "files": [
+   "F/F5f_nearly.cpp",
+   "F/F5g_nearly2.cpp",
+   "F/F5h_nearly3.cpp",
+   "F/F5j_nearly5.cpp",
+   "F/F5k_nearly6.cpp",
+   "F/F5l_big.cpp",
+   "F/F7_layouts/h01130.cpp",
+   "F/F7_layouts/h01176.cpp",
+   "F/F7_layouts/h01177.cpp",
+   "F/F7_layouts/h01227.cpp",
+   "F/F7_layouts/h01381.cpp",
+   "F/F7_layouts/h01386.cpp"
+  ],
+  "cluster": "vbmodel",
+  "code": "ccl_vprim_seed/2, the primary virtual base, ccl_base_extent/4 (ccl_infer.pl)",
+  "note": "BESIDE. `struct A {}; struct B : A { virtual int f(); }; struct C : A, virtual B {};` is 16 bytes in clang, 8 in ours; F5k and F5l are larger than clang's. 11 shapes of the 1,000. The ABI's rule (a nearly empty virtual base as the primary only where no empty subobject clashes, in inheritance-graph order) written afresh would mend F7, F7b and F7c together."
+ },
+ {
+  "id": "F8",
+  "line": 140,
+  "title": "empty_virtual_base_moved refuses a complete object of a class over an empty virtual base",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "F/F8d_moved.cpp",
+   "F/F7_layouts/h00036.cpp",
+   "F/F7_layouts/h00051.cpp",
+   "F/F7_layouts/h00087.cpp",
+   "F/F7_layouts/h01600.cpp"
+  ],
+  "cluster": "vbmodel",
+  "code": "'$cpp_bad_layout', cpp_ctor/3's refusal (ccl_cpp_overload.pl), ccl_cpp_layout.pl",
+  "note": "`struct A {}; struct B : virtual A { virtual int f(); }; struct C : virtual B, A {}; C o;` builds in clang (16 bytes), `not lowered yet: empty_virtual_base_moved('C','A')` here. About 10 of 1,000 shapes."
+ },
+ {
+  "id": "F9",
+  "line": 140,
+  "title": "A construction table that no member names is refused: undeclared('E.ctvtable$vp$vb'), vtt_entry_unnamed",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "F/F9h_ct.cpp",
+   "F/F9a_ctvt.cpp",
+   "F/F9c_ctvt.cpp",
+   "F/F9g_ct.cpp",
+   "F/F9d_vtt.cpp",
+   "F/F7_layouts/h01230.cpp",
+   "F/F7_layouts/h01335.cpp",
+   "F/F7_layouts/h01450.cpp",
+   "F/F7_layouts/h01477.cpp"
+  ],
+  "cluster": "vttnames",
+  "code": "cpp_held_slot/4, cpp_vtt_vpass/5, vtt_entry_unnamed(C, X, V) (ccl_cpp_virtual.pl)",
+  "note": "No empty class is needed: `struct A { int a; }; struct B : virtual A {}; struct C : virtual B, A {}; struct E : virtual C { int k; }; E e;` is `not lowered yet: undeclared('E.ctvtable$vp$vb')`. 11 of 1,000 shapes, more than the record says; a construction table named by its offset in the complete object and not by a member path mends all."
+ },
+ {
+  "id": "F10",
+  "line": 144,
+  "title": "A deleted constructor met in the library's body: our line is the program's, clang++'s libc++'s with its notes",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "F/F10_delinlib2.cpp",
+   "F/F10_delinlib3.cpp",
+   "F/F9_delctorlib2.cpp",
+   "F/F9_delctorlib3.cpp"
+  ],
+  "cluster": "libwords",
+  "code": "cpp_refuse_stmt(deleted_...) (ccl_cpp_expr.pl), the instance stack",
+  "note": "`std::make_unique<N>()`: clang++ `unique_ptr.h:708: error: call to deleted constructor of 'N'` and `in instantiation of ...` notes; we `f.cpp:4: error: call to deleted constructor of 'N'`. The library's line is known to the instance; the instantiation notes need a stack of the instances being made."
+ },
+ {
+  "id": "F11",
+  "line": 146,
+  "title": "A library class's own deleted copy is asked in the program's code alone: vector<unique_ptr> COPIES",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F58_vecuniq.cpp",
+   "F/F58_vecuniq2.cpp",
+   "F/F11_libdel3.cpp",
+   "F/F10_libdelinlib.cpp",
+   "F/F11_libdel2.cpp"
+  ],
+  "cluster": "libdeleted",
+  "code": "the deleted-member question guarded by `$cpp_in_lib` == no (cpp_deleted_call..., ccl_cpp_expr.pl / ccl_cpp_overload.pl)",
+  "note": "`std::vector<std::unique_ptr<D>> v; v.push_back(p);` with an lvalue, and `auto w = v;`, build and run, where clang++ refuses `call to implicitly-deleted copy constructor of 'std::unique_ptr<D>'`: two owners of one block. A class template of the program is asked right but at the use's line (F11_libdel2)."
+ },
+ {
+  "id": "F12",
+  "line": 147,
+  "title": "A library function that is not constexpr folds: std::sqrt, std::abs, std::atoi, an -isystem header's function",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F12_libnoncx.cpp",
+   "F/F11_libnce2.cpp",
+   "F/F11_libnce4.cpp",
+   "F/F12_libfn/F12_libfn.cpp",
+   "F/F12_libfn/F12_libfn2.cpp",
+   "F/F12_libfn/F12_stdfn.cpp"
+  ],
+  "cluster": "plainfn",
+  "code": "'$ccl_plainfn' noted for the program's files alone; cpp_note_nce/4 (`$cpp_in_lib` no) (ccl_cpp_init.pl:626)",
+  "note": "`constexpr double b = std::sqrt(4.0);`, `constexpr int e = std::atoi(\"12\");`, `constexpr int a = plain3(4);`, an array bound, a case and a template argument by one build. The note would have to be in the summaries (a reader bump), and the C library's functions must not fold where a constant is asked (clang's builtins of a constexpr kind apart)."
+ },
+ {
+  "id": "F12b",
+  "line": 147,
+  "title": "A constexpr variable whose initializer is no constant at all is made at run time with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F64a_cxbad.cpp",
+   "F/F64b_cxbad.cpp",
+   "F/F64c_cxbad.cpp",
+   "F/F64d_cxbad.cpp",
+   "F/F64e_cxbad.cpp",
+   "F/F64f_cxbad.cpp",
+   "F/F64g_cxbad.cpp",
+   "F/F64_cxbad.cpp"
+  ],
+  "cluster": "cxfault",
+  "code": "ccl_cpp_init.pl:191 ('$cpp_eval_why' = nce(_) or trap(_) alone refuses); the evaluator's other failures fall to dynamic initialization",
+  "note": "BESIDE. `constexpr int x = dz(0);` (1/0), an int overflow, an index past the end, an uninitialized read, a shift by 40, a missing return, a null dereference: clang++ `constexpr variable 'x' must be initialized by a constant expression` with a note; we build it. The evaluator knows each cause where it stops; '$cpp_eval_why' given a term for each, and its note's words, mends all."
+ },
+ {
+  "id": "F12c",
+  "line": 147,
+  "title": "A constexpr variable of a class with no constexpr constructor or with a user's destructor is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F56_nce3.cpp"
+  ],
+  "cluster": "cxfault",
+  "code": "cpp_constexpr_vars (ccl_cpp_init.pl)",
+  "note": "BESIDE. `struct S { S(int); }; constexpr S s(3);`: clang++ `constexpr variable cannot have non-literal type 'const S'` and a note; we build."
+ },
+ {
+  "id": "F12d",
+  "line": 147,
+  "title": "A constexpr call of a closure whose body holds a static local folds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F56_nce4.cpp"
+  ],
+  "cluster": "plainfn",
+  "code": "cpp_note_nce/4 for a closure operator() (ccl_cpp_lambda.pl)",
+  "note": "BESIDE. `constexpr auto m = [](int x) { static int k; return x + 1; }; constexpr int b = m(3);`: clang++ refuses, we take it."
+ },
+ {
+  "id": "F17",
+  "line": 152,
+  "title": "An operand that is a library member's or function's call is not asked for its pointer type",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F17_libmem.cpp",
+   "F/F17_calls.cpp",
+   "F/F17_libadd.cpp",
+   "F/F17_toaddr.cpp"
+  ],
+  "cluster": "opoperands",
+  "code": "cpp_builtin_op_words / cpp_ptr_operand types (ccl_cpp_expr.pl:668, 2997)",
+  "note": "`q.get()`, `v.data()`, `r.data()`, `sv.data()`, `std::begin(l)` ARE refused now; what is left is the type's name, `'value_type *' (aka 'long *')`, `'const_pointer' (aka 'const char *')`, `'iterator' (aka ...)`, for our bare `'long *'`."
+ },
+ {
+  "id": "F18",
+  "line": 156,
+  "title": "An auto name whose initializer is an operator (q + 1, &l[1], a conditional) is not asked",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F18_autoop.cpp",
+   "F/F18_autoop2.cpp"
+  ],
+  "cluster": "opoperands",
+  "code": "the auto rule of 1.6.68 (ccl_cpp_expr.pl), ccl_type_of/2 of `p - x`",
+  "note": "`auto r = q + 1; p - r; p == r;` over an `int *p` and a `long *q` builds over the operands' bits; clang++ `'int *' and 'long *' are not pointers to compatible types`. The type of `q + 1` is certain where q's is; only `p - x` of an unknown x is the guess that libc++ 22 needs."
+ },
+ {
+  "id": "F19",
+  "line": 156,
+  "title": "An auto name whose initializer is an overloaded name's call is not asked (partly by the wrong word)",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F19_autoover.cpp",
+   "F/F19_autoover2.cpp"
+  ],
+  "cluster": "opoperands",
+  "code": "as F18",
+  "note": "`long *g(int); int *g(char); auto r = g(1); p - r`: clang++ refuses the types, our safe part stops first, `plain pointer not consumed: 's'`."
+ },
+ {
+  "id": "F29",
+  "line": 227,
+  "title": "A library's body keeps our terms where an operand misfits: no_operator(+), instance_refused",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "F/F29b_sfinae.cpp",
+   "F/F29a_libcast.cpp",
+   "F/F29_opnd3.cpp",
+   "F/F29_opnd2.cpp"
+  ],
+  "cluster": "libwords",
+  "code": "cpp_refuse(no_operator(Op)) (ccl_cpp_expr.pl:2997), the instance of a library template",
+  "note": "`std::plus<S>()(s, s)`: clang++ `operations.h:39: error: invalid operands to binary expression ('const S' and 'const S')` with the instantiation note, we `F.cpp: error: not lowered yet: no_operator(+) (function file)`, with no line at all."
+ },
+ {
+  "id": "F30",
+  "line": 229,
+  "title": "A class two levels in is spelled 'P::N' in O's member where the program wrote no scope",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F30_nested2.cpp"
+  ],
+  "cluster": "elabname",
+  "code": "ccl_cpp_expr.pl:2260 (the nested name shortened by the member's class)",
+  "note": "`h(p.n)` over `struct P { struct N {...}; N n; };` in O's member: clang++ `from 'N' to 'int *'`, we `'P::N'`; O::P::N and P::N as written are right."
+ },
+ {
+  "id": "F31",
+  "line": 231,
+  "title": "The list of a C text's functions is made afresh at each file's read, which no fixture holds",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "F/F31_two/a.cpp",
+   "F/F31_two/b.cpp"
+  ],
+  "cluster": "ctextlist",
+  "code": "'$ccl_ctext_fns' reset in ccl_read_file/3 (ccl_include.pl:198)",
+  "note": "It holds: `cicilang++ -fsyntax-only a.cpp b.cpp`, a.cpp over <vector.pl> and b.cpp with its own vector_int_push that gives malloc's result to an int *, refuses b.cpp in clang++'s words. That command of two inputs is the check that was missing."
+ },
+ {
+  "id": "F32",
+  "line": 232,
+  "title": "A written (void *)0L is taken as NULL is, for a pointer of another type",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F32_null0l1.cpp",
+   "F/F32_null0l.cpp"
+  ],
+  "cluster": "null0l",
+  "code": "ccl_primary_//3 (__null reads as cast(void *, long(0))), cpp_null_to_pointer/2",
+  "note": "`int *p = (void *)0L;`: clang++ `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`; we build. `(void *)0UL` and `(void *)0` are refused. A term of its own for __null mends it (a reader bump)."
+ },
+ {
+  "id": "F33",
+  "line": 368,
+  "title": "No note of the candidates after `no viable conversion`, `no matching constructor`, `no matching function`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "F/F33_cand4.cpp",
+   "F/F33_cand3.cpp",
+   "F/F33_cand5.cpp",
+   "F/F33i_two.cpp",
+   "F/F34_passarg2.cpp"
+  ],
+  "cluster": "candnotes",
+  "code": "cpp_copy_init_users/4, cpp_refuse of no_matching (ccl_cpp_expr.pl:1838, 2042), dr_value_text (ccl_driver.pl)",
+  "note": "clang++ says a note a candidate: `candidate constructor (the implicit copy constructor) not viable: no known conversion from 'Tag' to 'const Plain &' for 1st argument`, `requires 2 arguments, but 1 was provided`, `candidate function not viable`, `candidate function template not viable`, each at its line. One printer over the candidate list ('$cpp_mt', the overload set) with the reason of each serves every such error; the most frequent difference of all of this area's word probes."
+ },
+ {
+  "id": "F34",
+  "line": 370,
+  "title": "No `passing argument to parameter 'p' here` after a member call's or a default argument's error",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F34_passarg4.cpp",
+   "F/F30_nested.cpp",
+   "F/F38_defarg.cpp"
+  ],
+  "cluster": "candnotes",
+  "code": "as F33",
+  "note": "`s.m(t)` of one member: clang++ adds `f.cpp:1: note: passing argument to parameter 'k' here` (`parameter here` where it has no name)."
+ },
+ {
+  "id": "F33b",
+  "line": 368,
+  "title": "TWO USER CONVERSIONS THROUGH TWO CONSTRUCTORS ARE TAKEN: Plain(Mid), Mid(Tag), `Plain p = t;`",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F33h_two.cpp",
+   "F/F33g_two.cpp",
+   "F/F33_cand.cpp"
+  ],
+  "cluster": "twoconv",
+  "code": "cpp_copy_init_misfit/2, cpp_converting_ctor/2 (ccl_cpp_overload.pl:28, ccl_cpp_expr.pl:389)",
+  "note": "BESIDE. At a declaration alone it builds and runs; clang++ `no viable conversion from 'Tag' to 'Plain'`. A return and a call are refused."
+ },
+ {
+  "id": "F33c",
+  "line": 368,
+  "title": "`Plain p = t;` with no constructor that takes a Tag says `no matching constructor for initialization`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F33_cand2.cpp",
+   "F/F33l_nomatch.cpp"
+  ],
+  "cluster": "twoconv",
+  "code": "cpp_copy_init_void/4 (ccl_cpp_expr.pl:1830)",
+  "note": "BESIDE. A copy-initialization's words are clang++'s `no viable conversion from 'Tag' to 'Plain'`; ours are the direct form's."
+ },
+ {
+  "id": "F33d",
+  "line": 368,
+  "title": "A call whose argument needs two conversions says `no conversion from 'Tag' to 'Plain'`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F34_passarg.cpp",
+   "F/F33k_two.cpp"
+  ],
+  "cluster": "twoconv",
+  "code": "cpp_two_conv_misfit/2 (ccl_cpp_expr.pl:1773)",
+  "note": "BESIDE. clang++ `no matching function for call to 'take'` with a candidate's note."
+ },
+ {
+  "id": "F54",
+  "line": 368,
+  "title": "A member call whose class argument misfits says `no member named 'm' in 'S'`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F54_tempm2.cpp",
+   "F/F54_tempm.cpp",
+   "F/F54_tempm3.cpp",
+   "F/F59_nomatchin.cpp",
+   "F/F33k_two.cpp"
+  ],
+  "cluster": "nomember",
+  "code": "cpp_refuse(0, no_member(C, M, K)) (ccl_cpp_expr.pl:1645, 993)",
+  "note": "BESIDE. `s.m(x)` over `void m(Plain)` and `S().m(3)` over `void m(int *)`, and `v.push_back(3)` of a vector<string>: clang++ `no viable conversion from 'Tag' to 'Plain'`, `cannot initialize a parameter of type 'int *' with an rvalue of type 'int'`, `no matching member function for call to 'push_back'`."
+ },
+ {
+  "id": "F35",
+  "line": 372,
+  "title": "A capture-less lambda that names a static local converts to no pointer to a function",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F35a_plus.cpp",
+   "F/F35_lamstat2.cpp",
+   "F/F35_lamstat3.cpp",
+   "F/F35e_arr.cpp",
+   "F/F35f_nest.cpp",
+   "F/F35_lamstat.cpp",
+   "F/F35g_tmplarg.cpp"
+  ],
+  "cluster": "lamstatic",
+  "code": "cpp_static_shared/2, the Statics captures (ccl_cpp_lambda.pl:268-285)",
+  "note": "`static int n; int (*p)() = [] { return ++n; };`, a qsort comparison that counts, `+[] { return n; }` (`no_operator(+)`): clang++ takes them, the body naming the static's global. Naming the private global in the closure's operator() (`@f.n`, as the lowering makes it) in place of a captured reference mends F35 and F36."
+ },
+ {
+  "id": "F36",
+  "line": 375,
+  "title": "A closure that names a static local is a pointer larger a static than clang++'s",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "F/F36_lamsize.cpp",
+   "F/F35e_arr.cpp"
+  ],
+  "cluster": "lamstatic",
+  "code": "as F35",
+  "note": "sizeof([] { return n; }) is 1 in clang++ and 8 here: a static_assert fails, 1 1 8 4 for the four closures."
+ },
+ {
+  "id": "F36b",
+  "line": 375,
+  "title": "A const or constexpr local that a [=] or [&] lambda reads by its value is captured",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "M",
+  "files": [
+   "F/F81_constcap.cpp"
+  ],
+  "cluster": "lamcap",
+  "code": "the Implicit captures, cpp_capture_how/3 (ccl_cpp_lambda.pl:268)",
+  "note": "BESIDE. `const int cc = 5; auto z = [=] { int c = cc; return c + x; };` holds x alone in clang++ (4 bytes), both here (8); a `const double` IS captured by clang. Not an odr-use where the lvalue-to-rvalue conversion is applied at once ([basic.def.odr]/5)."
+ },
+ {
+  "id": "F37",
+  "line": 376,
+  "title": "A reference member's initializer that calls an OVERLOADED name's class value is not asked",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F37a_ovl.cpp",
+   "F/F37_meminit2.cpp",
+   "F/F37b_op.cpp",
+   "F/F37_meminit.cpp"
+  ],
+  "cluster": "refsites",
+  "code": "the chosen function rule of 1.6.134 (refcall, ccl_cpp_expr.pl), cpp_ref_member_binds/3 (ccl_cpp_init.pl:695)",
+  "note": "`A mk(int); A &mk(long); struct H { A &r; H() : r(mk(1)) {} };` binds r to a temporary; clang++ `non-const lvalue reference to type 'A' cannot bind to a temporary of type 'A'`. A member function's, an operator's and a default member initializer's too."
+ },
+ {
+  "id": "F38",
+  "line": 377,
+  "title": "A reference parameter's default argument that calls an overloaded name's class value is not asked",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F38_defarg.cpp",
+   "F/F38_defarg2.cpp"
+  ],
+  "cluster": "refsites",
+  "code": "as F37 (ccl_cpp.pl:558 the default argument rule)",
+  "note": "`void g(A &r = mk(1));`: clang++ refuses with `passing argument to parameter 'r' here`, we build."
+ },
+ {
+  "id": "F39",
+  "line": 377,
+  "title": "An aggregate's reference item, a new's, an array's and an init-capture's overloaded call is not asked",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F39_aggitem.cpp",
+   "F/F39_aggitem2.cpp",
+   "F/F37c_new.cpp"
+  ],
+  "cluster": "refsites",
+  "code": "as F37 (cpp_ref_member_lists/3)",
+  "note": "`G bad{mk(1)};` over `struct G { A &r; }`: clang++ refuses, we build."
+ },
+ {
+  "id": "F39b",
+  "line": 377,
+  "title": "An rvalue reference bound to an overloaded call's lvalue is not asked, at a declaration either",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F37d_rref.cpp"
+  ],
+  "cluster": "refsites",
+  "code": "as F37",
+  "note": "BESIDE. `A &&x = mk(1L);` where the chosen mk gives `A &`: clang++ `rvalue reference to type 'A' cannot bind to lvalue of type 'A'`, we bind it."
+ },
+ {
+  "id": "F40",
+  "line": 379,
+  "title": "A structured binding over the tuple protocol names its type 'const int'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F40a_pair.cpp",
+   "F/F40b_pair.cpp",
+   "F/F40c_tuple.cpp",
+   "F/F40_tuplebind3.cpp"
+  ],
+  "cluster": "tuplebind",
+  "code": "cpp_bind_tuple (ccl_cpp_stmt.pl), the type names",
+  "note": "clang++ `'std::tuple_element<0UL, const std::pair<int, int>>::type' (aka 'const int')`, and a note `variable 'a' declared const here` at the assignment."
+ },
+ {
+  "id": "F40e",
+  "line": 379,
+  "title": "A structured binding over the program's own tuple protocol: template_without_body(get)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F40d_own.cpp",
+   "F/F40e_own.cpp",
+   "F/F40_tuplebind2.cpp"
+  ],
+  "cluster": "tuplebind",
+  "code": "cpp_bind_tuple, a member template get<I>() with an auto result (ccl_cpp_stmt.pl, ccl_cpp_template.pl)",
+  "note": "BESIDE. `template <unsigned long I> auto get() const { if constexpr (I == 0) return a; else return b; }` with std::tuple_size and tuple_element specialized by the program: clang++ runs it, we `not lowered yet: template_without_body(get)`."
+ },
+ {
+  "id": "F41",
+  "line": 381,
+  "title": "A class with a constructor and a member whose implicit default binds a reference member to a temporary",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F41_ctormem.cpp",
+   "F/F41_ctormem3.cpp"
+  ],
+  "cluster": "reftemp",
+  "code": "cpp_ref_default_temps/5 (ccl_cpp_init.pl:995)",
+  "note": "`struct M { const int &r = 1; }; struct H { M m; int z; H() : z(1) {} };`: clang++ `reference member 'r' binds to a temporary object whose lifetime would be shorter ...`, we build; a base M that a constructor names or leaves out too."
+ },
+ {
+  "id": "F41b",
+  "line": 381,
+  "title": "The three notes of a default's temporary are not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F41_ctormem2.cpp"
+  ],
+  "cluster": "reftemp",
+  "code": "ref_member_temp(N) (ccl_driver.pl:2496)",
+  "note": "BESIDE. clang++ adds `in implicit default constructor for 'M' first required here`, the same for 'H', `initializing field 'r' with default member initializer`."
+ },
+ {
+  "id": "F42",
+  "line": 382,
+  "title": "`E e = {5};`, `C c = {5};`, a return, an argument, an element and a member in a copy-list are taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F42_enumlist3.cpp",
+   "F/F42a_fixed.cpp",
+   "F/F42b_ret.cpp",
+   "F/F42c_arr.cpp",
+   "F/F42d_arg.cpp",
+   "F/F42e_glob.cpp",
+   "F/F42f_mem.cpp"
+  ],
+  "cluster": "enumlist",
+  "code": "the reader gives `= {5}` and `{5}` one form, init([...]) (ccl_syntax.pl); cpp_enum_kept/3 (ccl_cpp_expr.pl:526)",
+  "note": "[dcl.init.list]/3.8 is direct-list-initialization's alone: clang++ `cannot initialize a variable of type 'C' with an rvalue of type 'int'` (a call: `no matching function`); we take 5, at a return and an argument with a false warning `braces around scalar initializer`. `C c({5})` in a mem-initializer is a term of ours. A mark on the copy form in the AST (a reader bump)."
+ },
+ {
+  "id": "F42b",
+  "line": 382,
+  "title": "`c = {5};` of an enumeration with a fixed type is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F42g_assign.cpp",
+   "F/F42i_assign.cpp"
+  ],
+  "cluster": "enumlist",
+  "code": "the assignment of init(_) to a scalar (ccl_cpp_expr.pl:511-551)",
+  "note": "BESIDE. `x = {v}` is `x = T{v}` for a scalar ([expr.ass]/10): clang++ takes it, we `assigning to 'C' from incompatible type 'int'`."
+ },
+ {
+  "id": "F42c",
+  "line": 382,
+  "title": "`E e{300}` over a one-byte enumeration is taken; `C c{5.0}` in other words than the narrowing's",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F42j_narrow.cpp"
+  ],
+  "cluster": "enumlist",
+  "code": "cpp_narrow (ccl_cpp_init.pl/ccl_cpp_stmt.pl) for an enumeration target",
+  "note": "BESIDE. clang++ `constant expression evaluates to 300 which cannot be narrowed to type 'E' [-Wc++11-narrowing]`, `type 'double' cannot be narrowed to 'C' in initializer list`."
+ },
+ {
+  "id": "F43",
+  "line": 384,
+  "title": "An anonymous enumeration's enumerator bare in its namespace is named 'int', and an lvalue",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F43_anonns.cpp",
+   "F/F43a_lval.cpp",
+   "F/F43c_deep.cpp",
+   "F/F43e_block.cpp",
+   "F/F43d_anon.cpp"
+  ],
+  "cluster": "anonenum",
+  "code": "the enumerator's type and category in cpp_enum_misfit/5, the scope's name (1.6.159, ccl_cpp_expr.pl:551)",
+  "note": "`namespace N { enum { up }; enum Dir { l }; Dir d = up; }`: clang++ `an rvalue of type 'N::(unnamed enum at f.cpp:1:15)'`, we `an lvalue of type 'int'`; a block's, a nested and an unnamed namespace's (`(anonymous namespace)::(unnamed enum at ...)`) too, and a typedef's `'N::T'` is `'T'`."
+ },
+ {
+  "id": "F43b",
+  "line": 384,
+  "title": "A class's anonymous enumeration's enumerator is taken for another enumeration at a return",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F43b_class.cpp",
+   "F/F43i_classuse.cpp"
+  ],
+  "cluster": "anonenum",
+  "code": "as F43",
+  "note": "BESIDE. `struct S { enum { in }; enum Dir { l }; Dir k() { return in; } };` builds; clang++ `cannot initialize return object of type 'Dir' with an rvalue of type 'S::(unnamed enum at ...)'`."
+ },
+ {
+  "id": "F43c",
+  "line": 384,
+  "title": "A type of an unnamed namespace is printed by its internal name, '_GLOBAL__N_qn9pff.K'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F43k_anonm.cpp",
+   "F/F43m_anonm.cpp",
+   "F/F43j_anonm.cpp"
+  ],
+  "cluster": "anonenum",
+  "code": "the type spelling of a namespace's key (ir_type_aka/2, ccl_infer.pl)",
+  "note": "BESIDE. clang++ `'K'` where the variable names it bare, `'n::Q'` for one in a named namespace, `'(anonymous namespace)::K'` for a scoped enumerator; ours leaks the generated name, and it changes from run to run."
+ },
+ {
+  "id": "F44",
+  "line": 386,
+  "title": "A list that elides a brace over a struct with an array member: its items are not asked, or one alone is",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "F/F44_elide2.cpp",
+   "F/F44_elide.cpp",
+   "F/F44_elide3.cpp"
+  ],
+  "cluster": "enumlist",
+  "code": "the brace elision of cpp_agg_inits/6 (ccl_cpp_stmt.pl:1921)",
+  "note": "`struct V { Dir d[2]; int n; }; V a[2] = {l, r, 3, 1, 2, 3};` and `V b = {l, 1, 2};` build: an int for a Dir; clang++ `cannot initialize an array element of type 'Dir' with an rvalue of type 'int'`."
+ },
+ {
+  "id": "F45",
+  "line": 387,
+  "title": "In a class's body `S::Dir x = Up; x = 1;` names it 'Dir', for a parameter and an out-of-class member too",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F45_classenum.cpp",
+   "F/F45a_param.cpp",
+   "F/F45i_out.cpp"
+  ],
+  "cluster": "elabname",
+  "code": "ccl_cpp_expr.pl:585 (the member's class shortens the name)",
+  "note": "clang++ says the name as the declaration wrote it, `'S::Dir'`; the local's written type is not kept."
+ },
+ {
+  "id": "F45b",
+  "line": 387,
+  "title": "In a namespace's body an assignment to a bare `Dir x` names it 'n::Dir'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F45f_nsg.cpp",
+   "F/F45g_nsh.cpp"
+  ],
+  "cluster": "elabname",
+  "code": "as F45",
+  "note": "BESIDE. `namespace n { enum Dir { Up }; void g() { Dir x = Up; x = 1; } }`: clang++ `assigning to 'Dir'`, we `'n::Dir'`; a using-declaration's `Dir y;` too. The written type kept beside a local's (a table '$written'(Name)) mends F45, F45b, F23, F24, F28b."
+ },
+ {
+  "id": "F47",
+  "line": 388,
+  "title": "A one-bit field's `true` at an item that a designator before it moves is warned of",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F47_onebit.c",
+   "F/F47_onebit2.c"
+  ],
+  "cluster": "onebit",
+  "code": "the stdbool test at an item's own token (ccl_ir.pl / ccl_syntax.pl, -Wsingle-bit-bitfield-constant-conversion)",
+  "note": "`struct S s = { .two = 1, true };` in C: clang says the word of `.two = 1` alone, ours of both, the second with a note `expanded from macro 'true'`; F47_onebit2's word stands at line 6 for clang's 5. `{ true, true, 1 }` on one line and assignments are right."
+ },
+ {
+  "id": "F48",
+  "line": 135,
+  "title": "No warning of an inaccessible direct base, `direct base 'A' is inaccessible due to ambiguity`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F48_inaccbase.cpp",
+   "F/F4_shape1.cpp"
+  ],
+  "cluster": "dupbase",
+  "code": "a class's registration (ccl_cpp_class.pl); a warning on by default, -Winaccessible-base",
+  "note": "BESIDE. `struct C : B, A` over `B : A`: clang++ warns at the base's line with the two paths `struct C -> B -> A` and `struct C -> A` in the message's own lines."
+ },
+ {
+  "id": "F65",
+  "line": 135,
+  "title": "A direct base written twice is taken: struct B : A, A {}; struct C : A, virtual A {}",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F65b_dup.cpp",
+   "F/F65_dupbase.cpp",
+   "F/F65c_dup.cpp"
+  ],
+  "cluster": "dupbase",
+  "code": "as F48",
+  "note": "BESIDE. clang++ `base class 'A' specified more than once as a direct base class`, through a typedef too; we lay the class."
+ },
+ {
+  "id": "F50",
+  "line": 164,
+  "title": "std::format over libc++ 23 does not build at all: undeclared('__Regional_Indicator')",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F50d_fmt.cpp",
+   "F/F50_fmtstr.cpp",
+   "F/F50_fmtstr2.cpp",
+   "F/F2_vfmt.cpp"
+  ],
+  "cluster": "scopedenum",
+  "code": "ccl_scoped_kept/3, '$ccl_enums', '$ccl_scoped_acc' (ccl_syntax.pl:959, 1243-1251, 1400: 1.6.194)",
+  "note": "A REGRESSION OF 1.6.194: 1.6.193's library builds `std::format(\"{}\", 42)`, 1.6.194's and 1.6.195's say `not lowered yet: undeclared('__Regional_Indicator') (function __extended_grapheme_cluster_break...)`; test/cpp/run/stdformat.cpp fails with it over a fresh home, at C++20 and C++23. A scoped enumeration's enumerators are entries of ONE flat list by bare name; 1.6.194 drops the entry of a name that another enumeration has. A smaller header of the same shape builds, so the loss is in how <format>'s many files are read (an entry kept apart in '$ccl_scoped_acc' while another read resets it is my guess, not proved). FIRST OF ALL to mend: every program over <format> is refused."
+ },
+ {
+  "id": "F50b",
+  "line": 164,
+  "title": "A scoped enumeration's enumerator takes another enumeration's value where two share a name",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "F/F50c_enum.cpp",
+   "F/F50e_lib/F50e_lib.cpp",
+   "F/F50f_own.cpp"
+  ],
+  "cluster": "scopedenum",
+  "code": "as F50: the flat table of enumerators by bare name",
+  "note": "BESIDE, old (1.6.193 too). `namespace p { enum class K { a, b, none }; } namespace q { enum class K { c, none }; } class C { using P = p::K; using Q = q::K; ... y == Q::none` compares with p's none: 1 2 0 for 1 2 3, and a class's nested `enum class St { ep, ext }` in a library header gives `E::ep` its 0. Enumerators keyed by their enumeration mend F50, F50b."
+ },
+ {
+  "id": "F52",
+  "line": 376,
+  "title": "A namespace-scope const reference bound to a temporary of a class or to a call's value does not build",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F52_globref.cpp",
+   "F/F52_globref2.cpp",
+   "F/F37e_ok.cpp"
+  ],
+  "cluster": "refconv",
+  "code": "cpp_global_decl/5 (ccl_cpp.pl:1634), global_init",
+  "note": "BESIDE. `const Plain &r = 4;`: undeclared('$tmp_1'); `const Plain &r = Tag{4};`: LLVM's parser stops on `@r = global ptr 4`; `const int &c = mk(1);`: global_init(call(...)). clang++ runs each, the temporary an object of static storage."
+ },
+ {
+  "id": "F86",
+  "line": 376,
+  "title": "A LOCAL const CLASS REFERENCE BOUND TO A STRING, A POINTER OR A SCALAR LVALUE READS THE VALUE AS THE OBJECT",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "F/F86b_strref.cpp",
+   "F/F86_refclsconv.cpp",
+   "F/F76_strref.cpp",
+   "F/F76b_strref.cpp",
+   "F/F76c_strref.cpp",
+   "F/F94c_conv.cpp"
+  ],
+  "cluster": "refconv",
+  "code": "the reference clauses of cpp_decl_pieces/6 (ccl_cpp_stmt.pl:1208, 1322): no converting constructor for a source that is no class",
+  "note": "BESIDE, old. `const std::string &s = \"hello\";`, `const G &a = d;` of a double d, `const A &r = sh;`, `G &&r = \"w\"`, `const Fp &g = fn;`: clang++ makes a temporary by the converting constructor; we bind the reference to the characters or the scalar with no word (garbage). `const G &h = 5;`, an argument and `G m = \"z\"` are right. ONE OF THE WORST: the form is common."
+ },
+ {
+  "id": "F94",
+  "line": 376,
+  "title": "`A a(c);`, `A a{c};`, `new A(c)` over a class value with a conversion function to A is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F94a_conv.cpp"
+  ],
+  "cluster": "refconv",
+  "code": "cpp_copy_init_conv/6 (ccl_cpp_expr.pl:1845-1849, `\\+ cpp_ctor_takes_class`)",
+  "note": "BESIDE. A(int) and the implicit A(const A &): the conversion Cv -> A fits the copy constructor; we say `no conversion from 'Cv' to 'int'`. `A a = c;` and a member's initializer are right."
+ },
+ {
+  "id": "F53",
+  "line": 212,
+  "title": "`p = un;` and `x = un;` of a union for a scalar reach LLVM's parser",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F/F53_unasg.cpp",
+   "F/F53_unasg3.cpp",
+   "F/F23b_union.cpp"
+  ],
+  "cluster": "elabname",
+  "code": "the assignment's class operand test asks a struct or a class, not a plain union (ccl_cpp_expr.pl:511-551)",
+  "note": "BESIDE. `error: LLVM: ir_parse_failed: invalid cast opcode for cast from '{ i32 }' to 'ptr'` for clang++'s `assigning to 'int *' from incompatible type 'Un'`. A struct is refused right."
+ },
+ {
+  "id": "F57",
+  "line": 147,
+  "title": "A constexpr pointer or reference to a constant object is no constant in a static_assert",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "F/F57a_ptrres.cpp",
+   "F/F57b_ptrdif.cpp",
+   "F/F57c_ref.cpp",
+   "F/F57d_loc.cpp",
+   "F/F57f_strp.cpp",
+   "F/F57_cxptr2.cpp",
+   "F/F63b_ref.cpp"
+  ],
+  "cluster": "cxptr",
+  "code": "cpp_eval_ptr_bin/4, cpp_eval_conv_ptr, the constant's note '$cpp_cv' (ccl_cpp_eval.pl:402-461, ccl_cpp_init.pl:191)",
+  "note": "BESIDE. `constexpr const int *m = k + 1; static_assert(*m == 1);`, `constexpr const char *t = skip(\"  hi\"); constexpr char c = *t;`, `constexpr const D &b = d;`: `static assertion expression is not an integral constant expression`. The evaluator has ptr(Place, Offset) in a call; a constexpr variable of a pointer or reference type kept with that value (a global's name as the place) mends it, F57e, F60 and F63."
+ },
+ {
+  "id": "F57e",
+  "line": 147,
+  "title": "A global constexpr pointer made by a call: `no owner behind: 'm'`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F57e_glob.cpp",
+   "F/F60c_sv.cpp",
+   "F/F57_cxptr.cpp"
+  ],
+  "cluster": "cxptr",
+  "code": "as F57; the safe part over $cpp_ginit",
+  "note": "BESIDE. `constexpr const int *m = big(k, k + 3);`, `constexpr const char *d = v.data();`, `std::max_element(k, k + 3)` at file scope are made at run time and the safe part refuses them; clang++ makes constants."
+ },
+ {
+  "id": "F60",
+  "line": 147,
+  "title": "string_view's substr, == and data in static assertions, optional's * and value_or are no constants",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "F/F60b_sv.cpp",
+   "F/F60a_sv.cpp",
+   "F/F61e_opt.cpp"
+  ],
+  "cluster": "cxptr",
+  "code": "as F57 (ccl_cpp_eval.pl)",
+  "note": "BESIDE. `constexpr std::string_view v = \"a message\"; static_assert(v.substr(2, 3) == \"mes\");` and `constexpr std::optional<int> o = 5; static_assert(*o == 5);`. A std::array, a pair and a tuple are right."
+ },
+ {
+  "id": "F63",
+  "line": 147,
+  "title": "A union's member, a pointer to member, a constexpr function pointer and a virtual call are no constants",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F63e_un.cpp",
+   "F/F63d_un.cpp",
+   "F/F63f_mp.cpp",
+   "F/F63g_fp.cpp",
+   "F/F63a_virt.cpp",
+   "F/F63c_misc.cpp"
+  ],
+  "cluster": "cxeval",
+  "code": "cpp_eval_reduce/3 (ccl_cpp_eval.pl)",
+  "note": "BESIDE. `constexpr U u{3}; static_assert(u.i == 3);`, `pp.*mp`, `constexpr int (*fp)(int) = f; static_assert(fp(2) == 3);`, `b.f()` over a constexpr D: refused `static assertion expression is not an integral constant expression`; with F63c a designated union, `not lowered yet: item(declaration(u))`."
+ },
+ {
+  "id": "F70",
+  "line": 147,
+  "title": "The evaluator does not convert an argument to its parameter's integer type: g(-2) of an unsigned",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F70a_uparam.cpp",
+   "F/F70d_sideparam.cpp"
+  ],
+  "cluster": "cxconv",
+  "code": "cpp_eval_bind_params/3 (ccl_cpp_eval.pl:117), cpp_eval_conv_val",
+  "note": "BESIDE, old. `constexpr int g(unsigned v) { return v / 2; } constexpr int x = g(-2);` prints -1, `v > 5` of -1 is false, an unsigned char of -1 is 255 shifted as -1: wrong constants with no word, and an array bound and a case of them. A local's initializer is converted right."
+ },
+ {
+  "id": "F70b",
+  "line": 147,
+  "title": "THE EVALUATOR'S ++ AND -- DO NOT WRAP, NOR DOES (v - 4) / 2 OF AN UNSIGNED LOCAL",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F70b_uloc.cpp"
+  ],
+  "cluster": "cxconv",
+  "code": "cpp_eval_effect/4 of a step, bin over a uint (ccl_cpp_eval.pl)",
+  "note": "BESIDE. `unsigned v = 0; v--; return v / 2;` is 0 for 2147483647, `signed char s = 127; s++` 128 for -128, `unsigned v = 3; (v - 4) / 2` 0 for 2147483647. `v -= 2` and a member's and an element's store are right."
+ },
+ {
+  "id": "F70c",
+  "line": 147,
+  "title": "THE EVALUATOR DOES NOT TRUNCATE A STORE INTO A BIT-FIELD",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F70c_bits.cpp"
+  ],
+  "cluster": "cxconv",
+  "code": "cpp_eval_upd/4 (ccl_cpp_eval.pl:615)",
+  "note": "BESIDE. `struct B { unsigned a : 3; int b : 4; }; v.a = 9;` in a constexpr function reads 9 for 1; the same function called at run time gives clang's value: 909 beside 93."
+ },
+ {
+  "id": "F75",
+  "line": 152,
+  "title": "A CLASS'S OWN operator, IS NEVER CALLED",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F75_comma.cpp",
+   "F/nets/F74_expr.cpp"
+  ],
+  "cluster": "opforms",
+  "code": "cpp_expr of comma(A, B) (ccl_cpp_expr.pl); cpp_operator over comma",
+  "note": "BESIDE, old. `m, 42;` with `M &operator,(int)` is the built-in comma: the member stays (3 for 42, with false warnings `left operand of comma operator has no effect`); `(m, 8).d` is `member reference base type 'int' is not a structure or union`. A free operator, too."
+ },
+ {
+  "id": "F77",
+  "line": 372,
+  "title": "A COPY OF A CLOSURE DOES NOT RUN THE COPY CONSTRUCTORS OF WHAT IT CAPTURED",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "F/F77c_lamassign.cpp"
+  ],
+  "cluster": "lamcopy",
+  "code": "a closure's implicit copy is a store of bytes: the special members of a closure class (ccl_cpp_lambda.pl), cpp_own_value (ccl_cpp_overload.pl:440)",
+  "note": "BESIDE, old. `auto l = [c] {...}; auto m = l;`, `[l] {...}`, `f(l)` by value: 11 for clang++'s 21, the class C with a copy constructor and no destructor."
+ },
+ {
+  "id": "F77b",
+  "line": 372,
+  "title": "A copy or a move of a closure that captured a std::string is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "F/F77_lamcopy.cpp",
+   "F/F77b_lamcopy.cpp"
+  ],
+  "cluster": "lamcopy",
+  "code": "copy_of_a_class_with_destructor (ccl_cpp_expr.pl:279, ccl_cpp_init.pl:1082, ccl_cpp_stmt.pl:1401)",
+  "note": "BESIDE. `std::string s; auto l = [s] {...}; auto m = l;` and `std::function<...> f = m;`: `not lowered yet: copy_of_a_class_with_destructor('lambda.1_...')`. A closure with a memberwise copy and move constructor of its own mends F77 and F77b."
+ },
+ {
+  "id": "F78",
+  "line": 146,
+  "title": "An inherited constructor makes a derived class's parameter fit: an ambiguous call is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "F/F78_inhambig.cpp"
+  ],
+  "cluster": "overload",
+  "code": "the converting constructors that `using G::G;` brings (ccl_cpp_overload.pl)",
+  "note": "BESIDE. `bs(const G &)`, `bs(const D &)`, D : G { using G::G; }, `bs(3)`: clang++ `call to 'bs' is ambiguous`; we call the first."
+ },
+ {
+  "id": "F79",
+  "line": 152,
+  "title": "C++: no -Wunsequenced and no -Wuninitialized over an expression",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "F/F79_unseq.cpp",
+   "F/nets/N3_init.cpp"
+  ],
+  "cluster": "cwarncpp",
+  "code": "the C word's rule of 1.6.168 (ccl_ir.pl / ccl_check.pl) asked under ccl_lang(c) alone",
+  "note": "BESIDE. `n++ + ++n`: clang++ `multiple unsequenced modifications to 'n'`, `x = x++ * 2 + x` by C++17's order; and `field 'a' is uninitialized when used here` in a constructor whose initializer list is in another order."
+ },
+ {
+  "id": "F80",
+  "line": 372,
+  "title": "A CAPTURE OF AN ARRAY BY COPY HOLDS A POINTER TO IT",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "F/F80_arrcap.cpp",
+   "F/F80b_arrcap.cpp",
+   "F/nets/F71_lam.cpp"
+  ],
+  "cluster": "lamcap",
+  "code": "cpp_capture_how(val, CT, val(CT1)) :- cpp_decayed(CT, CT1) (ccl_cpp_lambda.pl:304)",
+  "note": "BESIDE, old. `int arr[3]; auto q = [arr] { return arr[1]; }; arr[1] = 9; q()` is 9 for 2, sizeof(arr) in the body 8 for 12, a mutable lambda writes the outer array; `[=]` too, and an array of class objects. A closure returned from the function reads a dead frame. A member of the array's type copied element by element is the rule."
+ },
+ {
+  "id": "F82",
+  "line": 376,
+  "title": "A range-based for over a braced list of a class's temporaries: not_checked 'range_for'",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F82_rangetemp.cpp",
+   "F/nets/F73_refs.cpp"
+  ],
+  "cluster": "rangelist",
+  "code": "for_each over init(Items) (ccl_cpp_stmt.pl:271), ccl_check's not_checked",
+  "note": "BESIDE. `for (const T &e : {T(1), T(2)})` with <initializer_list>: clang++ runs it, we print the AST's term. A list of ints is right."
+ },
+ {
+  "id": "F83",
+  "line": 376,
+  "title": "A char array member initialized by a string literal (default, mem-initializer, braced) is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F83_dminit.cpp",
+   "F/F83b_dminit.cpp",
+   "F/nets/N3_init.cpp"
+  ],
+  "cluster": "chararr",
+  "code": "cpp_member_inits/6 (ccl_cpp_init.pl:1032)",
+  "note": "BESIDE. `struct G { char s[6] = \"hey\"; };`: `not lowered yet: lvalue(str([104,101,121]))`; `G() : s(\"abcde\") {}`: `assigning to 'char' from incompatible type 'const char[6]'`. clang++ takes each."
+ },
+ {
+  "id": "F84",
+  "line": 152,
+  "title": "operator->* cannot be declared: a syntax error",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F84b_op.cpp",
+   "F/F84j_arrowstar.cpp"
+  ],
+  "cluster": "opforms",
+  "code": "the operator-function-id's tokens (ccl_syntax.pl), cpp_operator over ->*",
+  "note": "BESIDE. `int &operator->*(int S::*m) const`: `could not read this item`."
+ },
+ {
+  "id": "F84k",
+  "line": 152,
+  "title": "arr[x] over x's conversion to int, q[1] over q's conversion to a pointer: no_operator('[]')",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F84k_sub.cpp",
+   "F/F84l_sub.cpp",
+   "F/F84i_conv.cpp"
+  ],
+  "cluster": "opforms",
+  "code": "cpp_expr index(A, I) (ccl_cpp_expr.pl:2997): no conversion of an operand of the built-in []",
+  "note": "BESIDE. `arr[x]`, `p[x]` over `operator int()` and `q[1]` over `operator int *()`: clang++ runs them; `*q`, `q + 2`, `x + 1`, `switch (x)` are right."
+ },
+ {
+  "id": "F85",
+  "line": 372,
+  "title": "A lambda's parameter with a default argument: the call that leaves it out is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "F/F85b_lamdflt.cpp",
+   "F/F85_lamvar.cpp",
+   "F/nets/N4_lam.cpp"
+  ],
+  "cluster": "lamdefault",
+  "code": "the call of a closure object (ccl_cpp_lambda.pl; the 1.6.67 rule of a call that no operator() takes)",
+  "note": "BESIDE, old. `auto d = [](int a, int b = 7) {...}; d(1)`: `no matching function for call to object of type '(lambda at ...)'`; a generic one and one with every parameter defaulted too."
+ },
+ {
+  "id": "F88",
+  "line": 376,
+  "title": "`return static_cast<T &&>(t);` and std::forward copy the bytes: the object is destroyed twice",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F88_retmove.cpp",
+   "F/F88b_stdmove.cpp",
+   "F/nets/N7_tmp.cpp"
+  ],
+  "cluster": "xvalueret",
+  "code": "cpp_ret_constructs/1, cpp_implicitly_movable/1 (ccl_cpp_stmt.pl:1201-1206): move(E) alone constructs",
+  "note": "BESIDE. A function `T h(T &&t) { return static_cast<T &&>(t); }` returns t's bits with no move constructor, so the source and the result both run ~T: two frees of an owner. `return std::move(t);` is right. Every xvalue of a class (a cast to T &&, std::forward, a member of one) must go through the move constructor."
+ },
+ {
+  "id": "F89",
+  "line": 376,
+  "title": "`a = 9;` and `a = u;` through a conversion take the COPY assignment, not the move",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F89_convassign.cpp"
+  ],
+  "cluster": "xvalueret",
+  "code": "the operator= overloads over a converted temporary (ccl_cpp_expr.pl, ccl_cpp_overload.pl)",
+  "note": "BESIDE. The temporary that the conversion makes is a prvalue: clang++ calls `operator=(T &&)`; we `operator=(const T &)`: `=9 -9` for `M9 --2`. `a = T(8);` and `a = f(7);` are right."
+ },
+ {
+  "id": "F90",
+  "line": 376,
+  "title": "No guaranteed elision for `new T(f(5))` and for an aggregate's item f(2): an extra move with no destructor",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "F/F90_newelide.cpp",
+   "F/F92_aggelide.cpp",
+   "F/F92b_aggelide.cpp"
+  ],
+  "cluster": "elision",
+  "code": "the new-expression (ccl_cpp_expr.pl), cpp_agg_inits/6 (ccl_cpp_stmt.pl:1921): a call's class value stored through a temporary",
+  "note": "BESIDE. C++17's [dcl.init.general]/16.6.1: a prvalue initializes the object itself; ours prints `+5 m5 --1` for `+5`, and an aggregate's `Z z{1, f(2)}` `+2 m2` with the moved temporary never destroyed. `T(4)` as an item and an array's items are right."
+ },
+ {
+  "id": "F91",
+  "line": 376,
+  "title": "`T b = (T(2), T(3));` destroys T(3) twice",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F91_commacls.cpp",
+   "F/nets/N7_tmp.cpp"
+  ],
+  "cluster": "elision",
+  "code": "comma(A, B) as a class initializer (ccl_cpp_stmt.pl)",
+  "note": "BESIDE. clang++ `+2 +3 -2 | -3`, we `+2 +3 -3 -2 | -3`: the comma's right temporary is copied by its bytes and its destructor runs beside b's."
+ },
+ {
+  "id": "F93",
+  "line": 376,
+  "title": "A POINTER TO MEMBER OF A LATER BASE OVER A DERIVED OBJECT DOES NOT MOVE THE OBJECT",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "F/F93_pmfbase.cpp",
+   "F/nets/N6_conv.cpp"
+  ],
+  "cluster": "memptrbase",
+  "code": "the .* and ->* over an object of a derived class (ccl_cpp_expr.pl, the lowering's memptr call): no static cast of the object to the member's class",
+  "note": "BESIDE, old. `struct D : B1, B2; int (B2::*pg)() = &B2::g; (d.*pg)()` calls and reads B1: 13 for 23, `d.*pb` reads B1's a. `int (D::*pd)() = &B2::g` is right. The object converted to the class that the pointer's type names ([expr.mptr.oper]/2) mends it."
+ },
+ {
+  "id": "F21b",
+  "line": 148,
+  "title": "No C++ notes: `declared here`, `in instantiation of ... requested here`, `non-constexpr function ...`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "F/F16_nceforms.cpp",
+   "F/F13_convout2.cpp",
+   "F/F28b_tmpl.cpp",
+   "F/F56_nce6.cpp"
+  ],
+  "cluster": "candnotes",
+  "code": "dr_error and the notes list (ccl_driver.pl), nce(_) (ccl_cpp_init.pl:191)",
+  "note": "BESIDE. A constexpr variable's error has clang++'s `non-constexpr function 'get' cannot be used in a constant expression` and `declared here`; an instance's error its instantiation note. The names and lines are at hand ('$cpp_nce', the instance's use)."
+ }
+]

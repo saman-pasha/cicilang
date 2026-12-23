@@ -1,1 +1,0 @@
-extern "C" int printf(const char *, ...); struct { struct { int a = 7; int f() { return a; } } in; } nest; struct { struct { int a; int f() const { return a; } } in; } const cn = {{9}}; int main() { printf("%d %d\n", nest.in.f(), cn.in.f()); }

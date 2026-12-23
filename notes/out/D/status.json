@@ -1,0 +1,290 @@
+{
+ "D1": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D2": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D3": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D4": {
+  "s": "done",
+  "why": "member-fault, fixtures memberbound, memberbits, memberclass"
+ },
+ "D5": {
+  "s": "done",
+  "why": "member-fault, fixtures memberbound, memberbits, memberclass"
+ },
+ "D6": {
+  "s": "done",
+  "why": "member-fault, fixtures memberbound, memberbits, memberclass"
+ },
+ "D7": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D8": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D9": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D10": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D11": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D12": {
+  "s": "done",
+  "why": "C++ whole; C's second error and its note are the recovery's (area J)"
+ },
+ "D13": {
+  "s": "done",
+  "why": "syntax stop, fixture lexstop"
+ },
+ "D14": {
+  "s": "done",
+  "why": "syntax stop, fixture lexstop"
+ },
+ "D15": {
+  "s": "done",
+  "why": "udlspace, udlspell"
+ },
+ "D16": {
+  "s": "done",
+  "why": "digsep"
+ },
+ "D17": {
+  "s": "done",
+  "why": "udlspace, udlspell"
+ },
+ "D18": {
+  "s": "stays",
+  "why": "by design: the compiler's own headers are its own"
+ },
+ "D19": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D20": {
+  "s": "stale",
+  "why": "clang's words in 1.6.195 already; out of the Not done list"
+ },
+ "D22": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D24": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D25": {
+  "s": "stays",
+  "why": "needs a Mac host"
+ },
+ "D26": {
+  "s": "stays",
+  "why": "needs a Mac host"
+ },
+ "D27": {
+  "s": "stale",
+  "why": "clang's words in 1.6.195 already; out of the Not done list"
+ },
+ "D31": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D32": {
+  "s": "stale",
+  "why": "clang's words in 1.6.195 already; out of the Not done list"
+ },
+ "D33": {
+  "s": "done",
+  "why": "tupleproto"
+ },
+ "D35": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D37": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D38": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D39": {
+  "s": "done",
+  "why": "convwords"
+ },
+ "D40": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D43": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D44": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D45": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D46": {
+  "s": "done",
+  "why": "convwords"
+ },
+ "D47": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D48": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D49": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D50": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D51": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D52": {
+  "s": "stale",
+  "why": "clang's words in 1.6.195 already; out of the Not done list"
+ },
+ "D53": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D54": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D55": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D56": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D57": {
+  "s": "done",
+  "why": "convwords"
+ },
+ "D58": {
+  "s": "done",
+  "why": "convwords"
+ },
+ "D59": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D60": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D61": {
+  "s": "done",
+  "why": "constshift, constoverflow, constub"
+ },
+ "D62": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D65": {
+  "s": "done",
+  "why": "vlatype (clang's own false word of a zero size in a difference is not said)"
+ },
+ "D66": {
+  "s": "done",
+  "why": "vlatype (clang's own false word of a zero size in a difference is not said)"
+ },
+ "D67": {
+  "s": "done",
+  "why": "vlatype (clang's own false word of a zero size in a difference is not said)"
+ },
+ "D68": {
+  "s": "done",
+  "why": "constshift, constoverflow, constub"
+ },
+ "D69": {
+  "s": "done",
+  "why": "ppif; the trunk's evaluator of area A says the words"
+ },
+ "D70": {
+  "s": "done",
+  "why": "constshift, constoverflow, constub"
+ },
+ "D71": {
+  "s": "done",
+  "why": "vlatype (clang's own false word of a zero size in a difference is not said)"
+ },
+ "D72": {
+  "s": "done",
+  "why": "staticnon"
+ },
+ "D73": {
+  "s": "done",
+  "why": "tagkind"
+ },
+ "D74": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D75": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D77": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D78": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D79": {
+  "s": "done",
+  "why": "lexical stop, fixture lexstop"
+ },
+ "D80": {
+  "s": "done",
+  "why": "lexstop; int f(int a, b) and for (int i = 0, i < 3; are left in the Not done list"
+ },
+ "D81": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "D82": {
+  "s": "done",
+  "why": "member-fault, fixtures memberbound, memberbits, memberclass"
+ },
+ "D83": {
+  "s": "done",
+  "why": "convwords"
+ },
+ "D84": {
+  "s": "done",
+  "why": "convwords"
+ }
+}

@@ -1,1 +1,0 @@
-extern "C" int printf(const char *, ...); namespace n { int v = 1; int *p = &v; int a[2] = {1, 2}; } int main() { int &h = *n::a; h++; int &i = *(n::a + 1); i++; printf("%d %d\n", n::a[0], n::a[1]); }

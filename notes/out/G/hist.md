@@ -1,0 +1,44 @@
+# Area G, the history's paragraphs
+
+**G170, a cost of 1.6.188 that another program's author reported.** `dr_file_defs/3` kept the last name's #define lines alone, so
+once a macro that the file uses holds a specifier each identifier of the file walked the whole file again: `#define CTX const int *p,
+int n` over 400 functions, 1,600 lines, took 16.0 s of `-fsyntax-only`. One walk keeps every name's lines now, each under a key of
+its own with the walk's number (`dr_defs_walk/3`): 2.9 s, as the same file with no macro (2.4 s), and 6.0 s for 3,200 lines. The words
+of `test/c/laterwords`' and `macrowords.c`'s files are the same. `defs1.c`, 450 functions over 20,000 lines, holds the cost: a copy
+without the walk's memo passes the check's cap of 120 s.
+
+**G46, G47, G48, G163, G166, G167, a complex value.** Six records of one cause: only the binary expression, the comparison as a value,
+the initializer and the plain assignment knew a complex value. `if (z)`, `!z`, `z && 1`, `z++`, `~z` and `return a` of an int in a
+`double _Complex` function were LLVM's `ir_parse_failed`; `if (a == b)`, `z += w`, `z *= l` `type(unknown)`; `float _Complex q = {3,
+4}` `initializer_of_a_scalar`; and three were built wrong with no word: `z += 2.0` dropped the imaginary part (3 + 0i for 3 + 2i), a
+`float _Complex` through `...` was promoted to a double and came back as 0 + 2.125i for 3, and -- found beside them -- `c ? 1.0 : z`
+was a double, `_Bool b = 2i` 0 and `z + 1.0` over an imaginary part of -0.0 gave 0.0, since the real operand was made a complex first.
+`ir_complex_binary/10`, `ir_complex_cmp/8` and `ir_complex_neq/6` are the one place of each now; a constant at file scope is folded
+part by part (`ir_complex_tree/3`: `1 + 2 * I` was refused there), and clang's words name the type `_Complex double`. The same on
+aarch64 under qemu.
+
+**The ABI of a record: G49, G50, G51, G53, G4, G5, G6, G7, G122, G126, G127, G165, with G56, G57, G58 and G3 on Apple's arm64.** The
+classification of an argument was a list of leaves cut into eightbytes; it is clang's now, class by class (`ir_xclass/4`,
+`ir_xfields/9`, `ir_xmerge/3`, `ir_xpost/5`, the pieces by `ir_xpieces/5`, AAPCS64 by `ir_hfa_of/3`, `ir_aapcs_align/3` and
+`ir_empty_rec/1`). Wrong before, linked with clang's code and with no word: `struct { _Alignas(16) long a; }` took two integer
+registers, and so did an empty class one (`f(Em(), 1)` read 1 from the wrong register, std::allocator, a tag and a comparator among
+them); a struct with an `_Atomic` member or a flexible array went in registers where clang's goes in memory; on aarch64 three
+`_Float16` were no homogeneous aggregate and `struct { _Alignas(16) double d; }` one; a Mac's union of a long double and an int went
+by `byval`; Apple's `va_arg` of a `_BitInt(65)`, of a vector of three (LLVM aborted) and of 32 bytes read another slot. A vector of one
+long was `specs([long])`, a 32-byte vector went in memory under -mavx, and `va_arg` of a 64-byte one read another place. FOUND BESIDE
+THEM, the gravest: **the gap before a bit-field's run was left out of the LLVM type** (`ir_shape/8`), so `struct { char c; int a : 30; }`
+had a at byte 1 where the ABI has it at 4, and every struct of the form that crossed to clang's code was read wrong; a pointer to member
+function as an argument was split over the last register and the stack. Held: 34 records in C and 96 functions in C++ to clang's
+signatures on four targets; the pairs of units both ways on x86-64 (none, -mavx, -mavx512f) and on aarch64 under qemu; `va_arg` of 41
+types walked as Apple's arm64 lays them.
+
+**G162, an unnamed bit-field in a list.** `struct { int a; int : 4; int b; } z = { k, k + 1 };` in a function gave the second item to
+the bit-field: b was 0, with no word. `ccl_init_at/3` passes them in each walk of a list, and with it the copy, the binding and the
+aggregate's items of a C++ class, which were `no member named 'anon'`. Beside it an anonymous struct of a C++ class lost its padding
+(`struct S { int a; struct { long x; char c; }; char d; }` was 24 bytes for 32): zero-width bit-fields hold its bounds
+(`cpp_anon_bounds/2`).
+
+**G87 and G100, the implicit assignment.** An array member was copied as bytes, so its elements' `operator=` never ran, with no word,
+and a class with a destructor was `array type 'M[2]' is not assignable`. It goes element by element, in clang++'s symbols. Found beside:
+`char s[6]` of a class from a string literal was `not lowered yet`, an asm label of a function that returns a reference was lost, and
+`_Alignas` in C++ was dropped.

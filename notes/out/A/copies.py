@@ -1,0 +1,23 @@
+# area A's broken copies: (ID, FILE, OLD, NEW, [FIXTURES], WHAT)
+COPIES = [
+ ('A1', 'library/ccl_pp.pl', "( ( O == '&&', AX =:= 0 ; O == '||', AX =\\= 0 ; O == '?', AX =:= 0 ) -> RLv = no ; RLv = Lv ),", "RLv = Lv,", ['pi1.c'], "an operand of && || ?: that is not evaluated: a division by zero in it is no error"),
+ ('A2', 'library/ccl_pp.pl', "pp_i64_op(O, A, B, X, no) :- G =.. [O, A, B], catch(X0 is G, _, fail), !, X = X0.\n", "pp_i64_op(O, A, B, X, no) :- G =.. [O, A, B], !, X is G.\n", ['pi1.c'], "64 bits that wrap over a host that stops at 2^63"),
+ ('A3', 'library/ccl_pp.pl', "    ( U0 == yes -> pp_ev_to_unsigned(UA, A, left, L, Lv), pp_ev_to_unsigned(UB, B, right, L, Lv) ; true ),\n", "", ['pi1.c'], "a negative operand made unsigned: clang's warning"),
+ ('A4', 'library/ccl_pp.pl', "pp_ev_cmp(yes, A, B, C) :- ( A < 0, B >= 0 ; A >= 0, B < 0 ), !, ( A < 0 -> C = (>) ; C = (<) ).\n", "", ['pi1.c'], "an unsigned comparison"),
+ ('A5', 'library/ccl_pp.pl', "    ;   U0 == no, X < 0 -> U = yes, (", "    ;   U0 == no, X < 0 -> U = no, (", ['pi1.c'], "a literal that only an unsigned type holds is unsigned"),
+ ('A6', 'library/ccl_pp.pl', "( R == [] -> true ; pp_ev_fail(L, ['expected end of line in preprocessor expression']) ) ),", "true ),", ['pi4.c', 'pi10.c'], "tokens past the expression"),
+ ('A7', 'library/ccl_pp.pl', "-> pp_ev_fail(L, ['floating point literal in preprocessor expression'])\n    ;   member(I,", "-> true\n    ;   member(I,", ['pi2.c', 'pi21.c'], "a floating constant in a condition"),
+ ('A8', 'library/ccl_pp.pl', "memberchk(I, Sf), \\+ pp_ud_suffix(Sf) -> pp_ev_fail(", "memberchk(I, Sf), fail -> pp_ev_fail(", ['pi22.c'], "an imaginary constant in a condition"),
+ ('A9', 'library/ccl_pp.pl', "    ;   pp_ud_suffix(Sf) -> pp_ev_fail(L, ['integer literal with user-defined suffix cannot be used in preprocessor constant expression'])\n", "", ['pi18.cpp'], "a user-defined suffix in a condition"),
+ ('A10', 'library/ccl_pp.pl', "pp_ev_num(Cs0, Ts, L, Lv, V, R) :- \\+ ccl_lang(cpp), \\+ ccl_c_at_least(23), append(", "pp_ev_num(Cs0, Ts, L, Lv, V, R) :- fail, append(", ['pi5.c'], "a digit separator before C23"),
+ ('A11', 'library/ccl_pp.pl', "    (   pp_ev_past64(Rx, Ds) -> (", "    (   fail -> (", ['pi17.c'], "a literal past 64 bits"),
+ ('A12', 'library/ccl_pp.pl', "    forall(member(lit(_, _, W, Fl), Ls2), pp_ev_warn(yes, L, [W], Fl)),\n", "", ['pi1.c', 'pi20.c'], "a character constant's words in a condition"),
+ ('A13', 'library/ccl_pp.pl', "pp_ev_unmatched(L, ['expected \\')\\' in preprocessor expression'], '(')", "pp_ev_fail(L, ['expected \\')\\' in preprocessor expression'])", ['pi8.c'], "the note of a parenthesis that is not closed"),
+ ('A14', 'library/ccl_pp.pl', "pp_ev_tok(T, p, '('), V = v(_, _, N), N \\== none -> pp_ev_fail(", "fail, V = v(_, _, N) -> pp_ev_fail(", ['pi16.c'], "a name that nothing defines before a ("),
+ ('A15', 'library/ccl_pp.pl', "    ;   V == no, NA > NP -> W = 'too many", "    ;   fail -> W = 'too many", ['pa4.c', 'pa2.c'], "too many arguments of a macro"),
+ ('A16', 'library/ccl_pp.pl', "    ;   NA < NP, \\+ ( NA =:= 0, NP =:= 1 ), \\+ ( V == yes, ( NA + 1 =:= NP ; NA =:= 0, NP =:= 2 ) ) -> W", "    ;   fail -> W", ['pa3.c', 'pa2.c'], "too few arguments of a macro"),
+ ('A17', 'library/ccl_pp.pl', "NA < NP, \\+ ( NA =:= 0, NP =:= 1 ), \\+ (", "NA < NP, \\+ (", ['pa1.c'], "A() of one parameter is no fault"),
+ ('A18', 'library/ccl_pp.pl', "\\+ ( V == yes, ( NA + 1 =:= NP ; NA =:= 0, NP =:= 2 ) ) -> W", "\\+ ( V == yes, NA + 1 =:= NP, NP > 2 ) -> W", ['pa1.c'], "a variadic call with nothing for its variadic parameter is no fault"),
+ ('A19', 'library/ccl_pp.pl', "( nb_getval('$pp_top', yes) -> pp_pack_note(As, L) ; true ), Out0 = [tok(pragma, pack(As), L)|Out1] ;", "Out0 = [tok(pragma, pack(As), L)|Out1] ;", ['pp1.c'], "_Pragma's pack counts in the run's stack"),
+ ('A20', 'library/ccl_pp.pl', "    pp_embed_ext(L),\n", "", ['pp2.c', 'pp3.cpp'], "#embed's extension warning"),
+]

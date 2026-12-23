@@ -1,0 +1,452 @@
+[
+ {
+  "id": "A9",
+  "line": 57,
+  "title": "ONE refusal is given, the first, where clang gives each",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "XL",
+  "files": [
+   "A/A9_one.c",
+   "A/A9_one2.c",
+   "A/A9_one.cpp"
+  ],
+  "note": "Three functions with an undeclared name each: we say the first. The road is to go on at the next function (then the next statement) after a refusal, the value of the refused expression taken as clang's RecoveryExpr; one design for the read, the C++ desugaring, the check and the lowering. Mends A16, A17, A21, A25, A26 and the greater part of the words items.",
+  "cluster": "manyerrs",
+  "code": "ccl_ir.pl: ir_fail/1, ccl_ir_units/2 (the lowering stops); ccl_check.pl ck_ throws; ccl_driver.pl dr_report/2 (1.6.187-188's later words)"
+ },
+ {
+  "id": "A16",
+  "line": 465,
+  "title": "a read that a refusal of the reader stops says none of the later lines' words",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "A/A16_stop.c",
+   "A/A16_stop2.c"
+  ],
+  "note": "`int a[sizeof(foo_t)];` then `struct s { bar_t x; };`, `baz_t g;` or a function's undeclared name: the first error alone.",
+  "cluster": "manyerrs",
+  "code": "ccl_syntax.pl: ccl_undecl_operand/1 (1.6.185), ccl_refuse/1; ccl_driver.pl the later words of 1.6.187-188"
+ },
+ {
+  "id": "A17",
+  "line": 469,
+  "title": "a global's initializer that is no constant and one after it: the first alone",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A17_ginit.c",
+   "A/A17_ginit2.c"
+  ],
+  "note": "The lowering stops at its first error; the later globals and functions are not reached.",
+  "cluster": "manyerrs",
+  "code": "ccl_ir.pl: the globals' lowering (ir_global*, `initializer element is not a compile-time constant`)"
+ },
+ {
+  "id": "A25",
+  "line": 496,
+  "title": "the run stops at its first directive's error",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/A25_else.c",
+   "A/A25_else2.c",
+   "A/A25_two.c"
+  ],
+  "note": "`#else after #else` twice, `expected value in expression` before `invalid preprocessing directive`, two #error: the first alone; and the order is not clang's where an #if's fault stands before (A25_two says line 3 for line 1). Collect the refusals and go on; the read's words after them (A16) need manyerrs.",
+  "cluster": "ppgoon",
+  "code": "ccl_pp.pl: pp_dir_refuse/2 (throws), pp_skip_false_at/3, pp_else_taken/1, #error's own road which goes on already"
+ },
+ {
+  "id": "A26",
+  "line": 496,
+  "title": "an own header's open #if and the includer's stray #endif: the first word alone",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "A/A26_open/A26_open.c"
+  ],
+  "note": "clang says both, `unterminated conditional directive` in the header and `#endif without #if` in the includer.",
+  "cluster": "ppgoon",
+  "code": "ccl_pp.pl: pp_own_conds_end/1 (2168), pp_own_stop/1"
+ },
+ {
+  "id": "A53",
+  "line": 716,
+  "title": "notes missing after an error: previous definition, declared const here, passing argument here",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "A/ctl/A45_case.c",
+   "A/ctl/A45_conflict.c",
+   "A/ctl/A45_const.c",
+   "A/ctl/A45_redeffn.c",
+   "A/ctl/A45_wrongarg.c",
+   "A/ctl/A46_constcpp.cpp",
+   "A/ctl/A46_redef.cpp",
+   "A/ctl/A45_sassert.c",
+   "A/ctl/A46_sassert.cpp"
+  ],
+  "note": "In the file itself too, so not a header's fault: `note: previous case defined here` (nd 298 and 370 record its kin), `previous definition is here`, `variable 'c' declared const here`, `passing argument to parameter 'p' here`, and a static assertion's `due to requirement 'sizeof(int) == 8'` + `expression evaluates to '4 == 8'`.",
+  "cluster": "errnotes",
+  "code": "ccl_driver.pl: dr_error/3's callers, dr_warn_note/3"
+ },
+ {
+  "id": "A61",
+  "line": 42,
+  "title": "a #define whose text is no macro's is taken: # with no parameter, ## at an end, __VA_OPT__ open",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "A/A57_pp/hash.c",
+   "A/A57_pp/vaopt.c",
+   "A/A57_pp/dirs.c",
+   "A/A57_pp/paste.c",
+   "A/A57_pp/str1.c"
+  ],
+  "note": "`'#' is not followed by a macro parameter`, `'##' cannot appear at start of macro expansion`, `... at end ...`, `missing ')' after identifier`: exit 0 here. dirs.c: eight bad directives, the first alone said (A25). `P(+, -)`: `pasting formed '+-', an invalid preprocessing token` is not said; a stringized `\\x` (str1) is clang's escape error.",
+  "cluster": "ppgoon",
+  "code": "ccl_pp.pl: pp_directive_(define, ...), the body's check at the definition"
+ },
+ {
+  "id": "B27",
+  "line": 309,
+  "title": "clang's column in a diagnostic (F:L:C)",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "XL",
+  "files": [
+   "B/t/B27_column.c",
+   "B/B26_column.c"
+  ],
+  "code": "every tok/3 of ccl_syntax.pl and ccl_pp.pl carries a line alone; dr_ printers",
+  "cluster": "column",
+  "note": "a design of its own: the native lexer (module/cicilang.cicili), the DCG lexer, the AST's places; the gate compares without it"
+ },
+ {
+  "id": "B29",
+  "line": 310,
+  "title": "after `strtol(s, 0, 10)` with no declaration the lowering's walk ends, later words are lost",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B29_strtol.c",
+   "B/B28_strtol.c"
+  ],
+  "code": "ir_call of an undeclared library function of no __builtin_ form (ccl_ir.pl, 1.6.170/1.6.173), RULES 21643",
+  "cluster": "errwalk",
+  "note": "the error and its note are right; the conversions after it in the function and in the next functions are not said, and one before it comes before the error"
+ },
+ {
+  "id": "B30",
+  "line": 314,
+  "title": "every other error of the lowering or the check ends the walk: later errors and words are not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "XL",
+  "files": [
+   "B/t/B104_twoerrs.c",
+   "B/t/B30_errwalk.c",
+   "B/B29_aftererr.c",
+   "B/B29_aftererr2.c",
+   "B/t/B105_ptrint.c",
+   "B/t/B165_vlajump.c"
+  ],
+  "code": "ir_fail/1, ck_stmt throws, dr_ir_warnings/1 (ccl_driver.pl 2807-2861), the check before the lowering",
+  "cluster": "errwalk",
+  "note": "clang says each error of a file. A recovery at the statement (catch, note, a poisoned value, go on) is a design; the check runs before the lowering, so its refusal hides every lowering error before it (B30_errwalk.c: the safe part's word of line 5 in place of four errors); two undeclared names in two functions say the first alone (B104_twoerrs.c)"
+ },
+ {
+  "id": "B31",
+  "line": 315,
+  "title": "char *p = undeclared_fn(2); is the safe part's `plain pointer not consumed`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B31_undeclfnptr.c",
+   "B/B30_ptrundecl.c",
+   "B/t/B106_undeclptr2.c"
+  ],
+  "code": "ck_ loose pointers (ccl_check.pl) runs before the lowering's undeclared_fn error",
+  "cluster": "errwalk",
+  "note": "clang: call to undeclared function, then incompatible integer to pointer conversion. The check could take an undeclared function's int as no new memory, so that the lowering says the first error"
+ },
+ {
+  "id": "B44",
+  "line": 332,
+  "title": "a tentative array of no bound says no word after an error",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B44_tentative.c",
+   "B/B44_tentarr.c"
+  ],
+  "code": "tent_array (ir_tent warn at the unit's end, ccl_ir.pl; dr_ir_warnings/1)",
+  "cluster": "errwalk",
+  "note": "the unit's end is never reached after an error"
+ },
+ {
+  "id": "B47",
+  "line": 335,
+  "title": "abs of a pointer, an array or a function: `taking the absolute value of ... is suspicious`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B47_absptr.c",
+   "B/B48_absarr.c"
+  ],
+  "code": "ir_abs_warn/5 (ccl_ir.pl); the argument's error first",
+  "cluster": "errwalk",
+  "note": "clang says the argument's error, its `passing argument to parameter '__x' here` note, then the word, and goes on"
+ },
+ {
+  "id": "C36",
+  "line": 926,
+  "title": "constructor, destructor, mode, cleanup: a wrong argument stops the read and the other words are lost",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "C/C36_ctorargs.c",
+   "C/C36b_ctorargs.c",
+   "C/C36c_modeonly.c",
+   "C/C36d_cleanuponly.c"
+  ],
+  "code": "ccl_cleanup_take/1, ccl_mode_take/2, the run notes' throws (ccl_syntax.pl); dr_uattr_words said around a reader's error (ccl_driver.pl)",
+  "cluster": "attrstop",
+  "note": "clang goes on after each: one of its nine lines is said in C36, one of three in C36b."
+ },
+ {
+  "id": "C60",
+  "line": 944,
+  "title": "The words after the twentieth error: warnings of later lines are said before the stop",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C60c_stop.c",
+   "C/C60d_stop.c"
+  ],
+  "code": "the stop's rule in dr_err_stop/dr_emit (ccl_driver.pl, 1.6.167)",
+  "cluster": "attrstop",
+  "note": "Nineteen errors are right (C60d); where the twentieth is an attribute's in a macro's argument, clang ends there and we say two conversions and a #pragma message of later lines first."
+ },
+ {
+  "id": "C116",
+  "line": 928,
+  "title": "The attributes' words are lost where a later error ends the build (BESIDE)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "C/C116_aligned3.c",
+   "C/C116b_aligned3.c",
+   "C/C60_stop.c",
+   "C/C60b_stop.c"
+  ],
+  "code": "where dr_uattr_warns is called in dr_ir_warnings/1 and beside a pp_error or a check's throw (ccl_driver.pl)",
+  "cluster": "attrstop",
+  "note": "aligned(3)'s errors and cold's word before an `#error' or before `conflicting types for 'f'' are not said; clang says all of them. The same cause as C36."
+ },
+ {
+  "id": "D21",
+  "line": 440,
+  "title": "A unit stops at its first error where clang says each",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "XL",
+  "files": [
+   "D/t/D28_several.c",
+   "D/t/D28_several2.c",
+   "D/t/D28_several3.c",
+   "D/t/D28_several.cpp",
+   "D/t/D30_declerr4.c",
+   "D/t/D74_bounds.c",
+   "D/D5_bound.c",
+   "D/t/D95_net/st10.c",
+   "D/t/D95_net/lx6.c",
+   "D/t/D76_num.c",
+   "D/t/D105_decl.c"
+  ],
+  "code": "the throw of the reader (ccl_refuse_at/3), of ir_fail/1 and cpp_refuse/2; dr_diag/3; the later lines' walks of 1.6.186-1.6.188 (dr_later_missing/4)",
+  "cluster": "every-error",
+  "note": "The largest of the words' items: clang recovers at each error and goes on. It asks the lowering (and the read's checks) to note an error and answer a poisoned value rather than throw; the parse's stops need clang's recovery to the next `;`. By parts: the lowering's errors first (a statement is the unit of recovery)."
+ },
+ {
+  "id": "D23",
+  "line": 443,
+  "title": "An error of a function's declarations before a block's fold: the order is clang's now, its note is missing",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D30_declerr.c",
+   "D/t/D30_declerr2.c",
+   "D/t/D30_declerr3.c",
+   "D/t/D30_declerr4.c"
+  ],
+  "code": "dr_syn_folds_before/2, ccl_driver.pl:1806",
+  "cluster": "error-notes",
+  "note": "In four forms (a redefinition, an incomplete type, an extern with an initializer, each before and after a folded bound) the error stands before the block's comma words, as clang's; what differs is the note of the error (D36) and the later errors (D21)."
+ },
+ {
+  "id": "D34",
+  "line": 457,
+  "title": "`-nobuiltininc`: a library header that wants <stddef.h> is read on, not a fatal error",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D41_nobuiltininc.c",
+   "D/t/D41_nobuiltininc2.c",
+   "D/t/D41_nobuiltininc3.c"
+  ],
+  "code": "pp_include's missing header inside a library header's read, ccl_pp.pl and ccl_include.pl; the flag, ccl_driver.pl",
+  "cluster": "missing-header",
+  "note": "clang: `/usr/include/stdio.h:34: fatal error: 'stddef.h' file not found`; ours loses <stdio.h> in silence and says `call to undeclared library function 'printf'`. The file's own `#include <stddef.h>` and a file with none are right already."
+ },
+ {
+  "id": "D36",
+  "line": 440,
+  "title": "Clang's notes of an error are not said: previous definition, declared here, forward declaration ...",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/t/D70_errnotes/redeflocal.c",
+   "D/t/D70_errnotes/redeffn.c",
+   "D/t/D70_errnotes/redefglobal.c",
+   "D/t/D70_errnotes/redefstruct.c",
+   "D/t/D70_errnotes/conflict.c",
+   "D/t/D70_errnotes/conflictvar.c",
+   "D/t/D70_errnotes/toomany.c",
+   "D/t/D70_errnotes/toofew.c",
+   "D/t/D70_errnotes/passarg.c",
+   "D/t/D70_errnotes/passarg2.c",
+   "D/t/D70_errnotes/incomplete.c",
+   "D/t/D70_errnotes/dupcase.c",
+   "D/t/D70_errnotes/dupmember.c",
+   "D/t/D70_errnotes/duplabel.c",
+   "D/t/D70_errnotes/typedefredef.c",
+   "D/t/D70_errnotes/enumredef.c",
+   "D/t/D70_errnotes/constassign.c",
+   "D/t/D70_errnotes/constmember.c",
+   "D/t/D70_errnotes/kind.c",
+   "D/t/D70_errnotes/jumpvla.c",
+   "D/t/D70_errnotes/paramredef.c",
+   "D/t/D70_errnotes/redefcpp.cpp",
+   "D/t/D70_errnotes/toomanycpp.cpp",
+   "D/t/D70_errnotes/constcpp.cpp",
+   "D/t/D70_errnotes/incompletecpp.cpp"
+  ],
+  "code": "dr_error/3 and its callers, ccl_driver.pl; ccl_refuse_at/3 of the ccl_redef_* walk, ccl_syntax.pl:1666-1830; dr_note_line/3 is there",
+  "cluster": "error-notes",
+  "note": "NOT IN THE LIST BEFORE: of 25 kinds of C and C++ errors that clang follows with a note, ours says the error right and the note never. Many need only the first declaration's line (the redef walk's r(Ns, Ts, Ds, Es) keeps none; the symbol table's is there): a table of kind and note, by parts."
+ },
+ {
+  "id": "D41",
+  "line": 460,
+  "title": "A syntax stop says none of the read's fold words, before its error or after it",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D45_foldstop.c",
+   "D/t/D45_foldstop2.c",
+   "D/t/D45_foldstop3.c",
+   "D/t/D45_foldstop4.c"
+  ],
+  "code": "dr_syn_folds_before/2, ccl_driver.pl:1782-1810 (it runs for an enumerator's stop alone); '$ccl_gnu_folds'",
+  "cluster": "word-order",
+  "note": "clang: the file scope's fold words before the stop stand before the error, a function's after it, a later item's after (its recovery reads on). '$ccl_gnu_folds' holds the first two at the stop, by dr_diag's clause of dr_syn_stop/4; the later item's (D45_foldstop2.c) needs D21."
+ },
+ {
+  "id": "D42",
+  "line": 819,
+  "title": "C++: after an angle include that only the file's directory holds, the later errors are not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D46_angle/D46_angle.cpp",
+   "D/t/D46_angle/D46b.cpp",
+   "D/t/D46_angle/D46c.cpp",
+   "D/t/D46_angle/D46_angle.c"
+  ],
+  "code": "dr_angle_beside, ccl_driver.pl:705, 764; pp_beside/2, ccl_pp.pl:2011; ccl_angle_local, ccl_include.pl",
+  "cluster": "missing-header",
+  "note": "clang++ reads the file and says `onlyhere.h:1: use of undeclared identifier 'zz'` and the file's own. The C build reads it since 1.6.187 and stops at the first (D21)."
+ },
+ {
+  "id": "D63",
+  "line": 968,
+  "title": "A typedef's enum of no tag defined again: the first enumerator's word alone, no typedef's",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D69_enumagain/D69_enumagain.c",
+   "D/t/D69_enumagain/D69d.c"
+  ],
+  "code": "ccl_redef_enumerators/5, ccl_redef_*, ccl_syntax.pl:1805-1830",
+  "cluster": "error-notes",
+  "note": "clang names A, B and the typedef, each with its `previous definition is here`: three errors (D21) and their notes (D36). `typedef struct {...} t;` twice is right but the note."
+ },
+ {
+  "id": "D64",
+  "line": 970,
+  "title": "An enum's enumerators on several lines have their words at the item's line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D69_enumagain/D69b.c",
+   "D/t/D69_enumagain/D69c.c"
+  ],
+  "code": "ccl_redef_enumerators/5, ccl_syntax.pl:1815; dr_enum_names, ccl_driver.pl",
+  "cluster": "error-notes",
+  "note": "`B` redefined on the seventh line is said at the fifth. The driver finds a member's line by its name (dr_member_line/4); an enumerator's can be found so."
+ },
+ {
+  "id": "F21",
+  "line": 206,
+  "title": "Clang names an argument's column, ours names a line alone",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "XL",
+  "files": [
+   "F/F22_trapfs2.cpp"
+  ],
+  "cluster": "columns",
+  "code": "the lexers and every AST node hold a line and no column (ccl_syntax.pl, module lexer)",
+  "note": "No word of cicilang has a column, so nothing of the trap is special. The probes and the gates compare lines; a design of its own (positions in every token and node)."
+ },
+ {
+  "id": "F46",
+  "line": 388,
+  "title": "A refusal of the desugaring or the lowering stops the unit at its first error; clang++ says each",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "XL",
+  "files": [
+   "F/F46_first.cpp",
+   "F/F23_elab3.cpp",
+   "F/F16_nceforms.cpp",
+   "F/F53_unasg4.cpp"
+  ],
+  "cluster": "firsterror",
+  "code": "cpp_refuse/2, cpp_refuse_stmt, ir_fail (ccl_cpp.pl, ccl_ir.pl): a throw out of the whole unit",
+  "note": "Every C++ word probe with two faults shows it. A design: a refusal that is a sema error is noted and the statement or the item is dropped (as the C reader's held words are), the unit going on to the next, the exit status 1; the cascade that a dropped declaration makes (its name undeclared) has to be held back."
+ }
+]

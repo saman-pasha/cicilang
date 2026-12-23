@@ -1,1 +1,0 @@
-static char buf[SIZE];

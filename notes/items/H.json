@@ -1,0 +1,1533 @@
+[
+ {
+  "id": "H1",
+  "line": 239,
+  "title": "a call through a pointer with no noreturn mark that is given exit goes on",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H1_ptrcall.c"
+  ],
+  "code": "ck_noreturn_call/1, ck_noreturn_fns/1, ck_never/1, ck_free_jump/2 (ccl_check.pl:2616-2660)",
+  "cluster": "noreturn",
+  "note": "clang builds `free(p); die(3); } free(p);` over `static void (*const die)(int) = exit;`; ours: use after free. Only a const pointer (or a static one written once) whose every value is a function that returns never can be taken; test/c/safe/noreturn_ptr.c holds the plain local pointer refused and would move."
+ },
+ {
+  "id": "H2",
+  "line": 241,
+  "title": "a function whose every path ends through a try with handlers is not found to return never",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H2_try.cpp"
+  ],
+  "code": "ck_noreturn_call/1, ck_noreturn_fns/1, ck_never/1, ck_free_jump/2 (ccl_check.pl:2616-2660)",
+  "cluster": "noreturn",
+  "note": "a try whose body and each handler end so never returns; ck_never/1 knows a noexcept guard alone."
+ },
+ {
+  "id": "H3",
+  "line": 242,
+  "title": "a function whose every path ends through a goto to a label is not found",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H3_goto.c"
+  ],
+  "code": "ck_noreturn_call/1, ck_noreturn_fns/1, ck_never/1, ck_free_jump/2 (ccl_check.pl:2616-2660)",
+  "cluster": "noreturn",
+  "note": "the text walk refuses any label; a small reachability over the labels of the body (or the walk's own end state, as ck_noreturn_no_return/2 has it) would find it. noreturn_goto.c and noreturn_asmgoto.c must stay refused."
+ },
+ {
+  "id": "H4",
+  "line": 242,
+  "title": "a function with a label that a backward goto reaches (a loop by hand) is not found",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H4_label.c"
+  ],
+  "code": "ck_noreturn_call/1, ck_noreturn_fns/1, ck_never/1, ck_free_jump/2 (ccl_check.pl:2616-2660)",
+  "cluster": "noreturn",
+  "note": "as H3."
+ },
+ {
+  "id": "H5",
+  "line": 242,
+  "title": "a function that ends in a switch one of whose labels stands in an inner block is not found",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H5_innerswitch.c"
+  ],
+  "code": "ck_switch_never/1, ck_inner_label/1, ck_switch_flat/2 (ccl_check.pl:2650-2660)",
+  "cluster": "noreturn",
+  "note": "`switch (c) { case 0: { puts(\"zero\"); case 1: exit(3); } default: exit(4); }`: use after free of p at main's later free, where clang builds it; test the inner block's own tail from its last label on."
+ },
+ {
+  "id": "H6",
+  "line": 243,
+  "title": "a function whose recursion alone never returns (exit in a branch, else itself) is not found",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H6_recursion.c"
+  ],
+  "code": "ck_noreturn_fns/1: the least fixpoint; a greatest one over functions with no reachable end, given that each holds one real end or loop",
+  "cluster": "noreturn",
+  "note": "a call of itself ends the path: a function whose end is reached only past a call of itself never returns. A greatest fixpoint mends mutual recursion too."
+ },
+ {
+  "id": "H7",
+  "line": 243,
+  "title": "a library header's function whose body returns never is read for none of it",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H7d_libfn/H7d_libfn.cpp",
+   "H/H7_libfn/H7_libfn.c",
+   "H/H7c_libfn/H7c_libfn.c"
+  ],
+  "code": "ck_noreturn_fns/1 over ck_library_fn/1",
+  "cluster": "noreturn",
+  "note": "right already in C (-isystem and --sysroot headers: the call ends its path); in C++ a library header's `static inline void h7_die(int c) { exit(c); }` goes on, `use after free of p`."
+ },
+ {
+  "id": "H8",
+  "line": 245,
+  "title": "`int r = setjmp(e);` then a test of r joins the two returns: a volatile owner's memory is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H8_setjmpval.c",
+   "H/H8b_setjmpint.c",
+   "H/H93_setjmpassign.c"
+  ],
+  "code": "ck_setjmp_test/2, ck_sj_note_vol/2, ck_sj_seeds/2, ck_switch_entry/6 (ccl_check.pl:2789, 3777-3786)",
+  "cluster": "setjmpval",
+  "note": "a local whose one write is the setjmp (volatile or not), and `(r = setjmp(e)) != 0`, are tests of the value: note r as ck_out_result_of/2 notes an allocator's result, and split the roads at r's test."
+ },
+ {
+  "id": "H9",
+  "line": 245,
+  "title": "a switch over setjmp's value with no `case 0` joins the two returns on each label",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H9_switchnozero.c"
+  ],
+  "code": "ck_setjmp_test/2, ck_sj_note_vol/2, ck_sj_seeds/2, ck_switch_entry/6 (ccl_check.pl:2789, 3777-3786)",
+  "cluster": "setjmpval",
+  "note": "`case 1:` is a jump's road alone (the value is not zero), the default holds both or, where no label is 0, the first return; ck_switch_entry/6 can give a nonzero case the second state."
+ },
+ {
+  "id": "H10",
+  "line": 247,
+  "title": "a write since the setjmp on an earlier branch than the jump's is held to the jump",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H10_branchwrite.c"
+  ],
+  "code": "ck_sj_write/1, ck_sj_walk/3, ck_sj_dead_block/3, ck_written_since/2, ck_jump_to/5 (ccl_check.pl:3737-3811)",
+  "cluster": "sjpath",
+  "note": "the writes are a list in the walk's order; they belong in the state (a set carried by st(...), joined at merges), so each path has its own."
+ },
+ {
+  "id": "H11",
+  "line": 247,
+  "title": "a write in a block that a break or a continue leaves is held to a later jump",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H11_breakwrite.c",
+   "H/H11b_continue.c"
+  ],
+  "code": "ck_sj_write/1, ck_sj_walk/3, ck_sj_dead_block/3, ck_written_since/2, ck_jump_to/5 (ccl_check.pl:3737-3811)",
+  "cluster": "sjpath",
+  "note": "as H10."
+ },
+ {
+  "id": "H12",
+  "line": 248,
+  "title": "a write in a block that a goto leaves is held to a later jump",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H12_gotowrite.c"
+  ],
+  "code": "ck_sj_write/1, ck_sj_walk/3, ck_sj_dead_block/3, ck_written_since/2, ck_jump_to/5 (ccl_check.pl:3737-3811)",
+  "cluster": "sjpath",
+  "note": "as H10."
+ },
+ {
+  "id": "H13",
+  "line": 248,
+  "title": "in C++ a write in any block, one that returns too, is held to a later jump",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H13_cppwrite.cpp"
+  ],
+  "code": "ck_sj_dead_block/3 is C's alone (ccl_check.pl:3809)",
+  "cluster": "sjpath",
+  "note": "as H10; the C twin builds."
+ },
+ {
+  "id": "H14",
+  "line": 249,
+  "title": "a jump is held to every setjmp of its buffer walked before, the overwritten earlier ones too",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H14_earlier.c"
+  ],
+  "code": "ck_jump_point/3 over $ck_setjmps (ccl_check.pl:3752)",
+  "cluster": "sjpath",
+  "note": "the last setjmp of the buffer that ran on the path is the jump's target (C17 7.13.2.1/2): the noted sites belong in the state too."
+ },
+ {
+  "id": "H15",
+  "line": 250,
+  "title": "a buffer that is a member, an element or a parameter's pointee is any buffer: held to every setjmp",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H15_member.c",
+   "H/H15b_elem.c",
+   "H/H15c_pointer.c"
+  ],
+  "code": "ck_lj_own_key/4, ck_lj_same/4, ck_lj_catches/3, ck_longjmp_fns/1 (ccl_check.pl:3837-3865)",
+  "cluster": "sjbuf",
+  "note": "name the buffer by its path (ck_path/2 with constant indexes) and carry it through `&inner` to the callee's `*e`."
+ },
+ {
+  "id": "H16",
+  "line": 251,
+  "title": "a local buffer that hides a global of its name is taken for the global: a leak across frames is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H16_hides.c",
+   "H/H16b_hides.c"
+  ],
+  "code": "ck_lj_own_key/4, ck_lj_same/4, ck_lj_catches/3, ck_longjmp_fns/1 (ccl_check.pl:3837-3865)",
+  "cluster": "sjbuf",
+  "note": "the callee jumps to main's setjmp and p of the frame between leaks; the name alone answers. A local's key needs its frame (ck_is_local/1 at the call)."
+ },
+ {
+  "id": "H17",
+  "line": 251,
+  "title": "a longjmp to a setjmp of a function that has returned is not refused",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "H/H17_returned.c"
+  ],
+  "code": "ck_jump_out/2: a jump in a frame that did not set a global buffer is a caller's",
+  "cluster": "sjbuf",
+  "note": "undefined (C17 7.13.2.1/2); clang builds it with no word. Needs to know that every live setjmp of the buffer is in an ended function: the program's call graph."
+ },
+ {
+  "id": "H18",
+  "line": 252,
+  "title": "a callee that sets its caller's global buffer again leaves it at its ended frame; the later jump is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H18_resets.c",
+   "H/H18b_calleesets.c"
+  ],
+  "code": "ck_lj_catches/3, ck_jump_call/3",
+  "cluster": "sjbuf",
+  "note": "after a call of a function that sets the buffer itself (known: ck_lj_catches/3), the caller's site is dead until it sets it again."
+ },
+ {
+  "id": "H19",
+  "line": 253,
+  "title": "a function that may longjmp is refused as a value: a const pointer to one",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H19_fnptr.c"
+  ],
+  "code": "ck_jumping_fn_value/1, ck_lj_globals/2 (ccl_check.pl:3830)",
+  "cluster": "sjvalue",
+  "note": "a rule by design until calls through a pointer are jump points: a call through a pointer that may hold such a function would have to be held as a call of it."
+ },
+ {
+  "id": "H20",
+  "line": 253,
+  "title": "a signal's handler that jumps by siglongjmp is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H20_signal.c"
+  ],
+  "code": "ck_jumping_fn_value/1",
+  "cluster": "sjvalue",
+  "note": "POSIX's own idiom; every call after signal() would be a jump point."
+ },
+ {
+  "id": "H21",
+  "line": 254,
+  "title": "a library's callback that jumps (qsort's comparison) is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H21_callback.c"
+  ],
+  "code": "ck_jumping_fn_value/1",
+  "cluster": "sjvalue",
+  "note": "a function handed to qsort, bsearch, atexit or a program's function that only calls its parameter is called during that call: the call is the jump point."
+ },
+ {
+  "id": "H22",
+  "line": 254,
+  "title": "a setjmp outside the contexts of C17 7.13.1.1/4 is taken, as clang takes it",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "H/H22_context.c"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "the same as clang; nothing to do."
+ },
+ {
+  "id": "H23",
+  "line": 257,
+  "title": "a write in a backward goto's cycle after the jump is not noted for its next pass",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H23_gotocycle.c",
+   "H/H23b_gotocycle.c",
+   "H/H23c_loop.c"
+  ],
+  "code": "ck_sj_loop/1, ck_loop_passes/8, ck_walk_iter/5 (ccl_check.pl:3346)",
+  "cluster": "sjpath",
+  "note": "the same cycle as a do loop (H23c) is refused; with the writes in the state (H10) the label's join would carry them."
+ },
+ {
+  "id": "H24",
+  "line": 522,
+  "title": "a C++ library header's functions are not checked",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "H/H24_cpplib/H24_cpplib.cpp"
+  ],
+  "code": "ck_library_fn/1, cpp_library_function/1 (ccl_check.pl:253)",
+  "cluster": "",
+  "note": "the owner's decision, 0.190."
+ },
+ {
+  "id": "H25",
+  "line": 523,
+  "title": "a C library header's functions are not checked, but an -isystem header's are",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H25_hlib/H25_hlib.c"
+  ],
+  "code": "ck_library_fn/1 over $ir_hlib (ccl_ir.pl:281), the library directories of ccl_include.pl",
+  "cluster": "isystem",
+  "note": "the rule is by design; a header that -isystem names is checked as the program's in C (its leak is refused, `h25.h:4: plain pointer not consumed`) and is not in C++ (H24), where clang takes it as a system header in both."
+ },
+ {
+  "id": "H26",
+  "line": 526,
+  "title": "a store of a local's address through a call's result is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H26_callresult.c",
+   "H/H26b_callresult.c"
+  ],
+  "code": "ck_where/3, ck_resolve/3, ck_root/3 (ccl_check.pl:1849-1912), ck_into_plain/6, ck_anchor_stored/5",
+  "cluster": "where",
+  "note": "`get()->p = &x` and `id_(&s)->p = &x`: a program's function's result is unknown; one whose every return is static storage is out, one tied to an argument is that argument's place, any other could be refused as out."
+ },
+ {
+  "id": "H27",
+  "line": 526,
+  "title": "a store of a local's address through an own or loose pointer's pointee is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H27_ownpointee.c",
+   "H/H27b_loosepointee.c"
+  ],
+  "code": "ck_where/3, ck_resolve/3, ck_root/3 (ccl_check.pl:1849-1912), ck_into_plain/6, ck_anchor_stored/5",
+  "cluster": "where",
+  "note": "the block outlives the local: hold the borrow under the owner's key (`b.$held`), which goes with it at a return and is read by `*b->q`."
+ },
+ {
+  "id": "H28",
+  "line": 527,
+  "title": "a store through a local record's pointer member, s.p->q = &x, over a global object is taken",
+  "state": "partly",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H28_ptrmember.c",
+   "H/H28b_ptrmember.c"
+  ],
+  "code": "ck_where/3, ck_resolve/3, ck_root/3 (ccl_check.pl:1849-1912), ck_into_plain/6, ck_anchor_stored/5",
+  "cluster": "where",
+  "note": "refused through a parameter (H28b, since 0.290); through a local record that holds a global's address it is taken still."
+ },
+ {
+  "id": "H29",
+  "line": 527,
+  "title": "a store through a local pointer whose type is not the borrowed local's is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H29_othertype.c"
+  ],
+  "code": "ck_points_to/3 asks the types to agree (ccl_check.pl:1874)",
+  "cluster": "where",
+  "note": "`struct In *i = (struct In *)&s; i->q = &x; return s;`: hold it under the whole local's `$held`."
+ },
+ {
+  "id": "H30",
+  "line": 528,
+  "title": "a flow of a conditional's value is none: `t->s = c ? s + 1 : s` is refused in the callee",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H30_flowcond.c"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flows",
+  "note": "each arm is a flow of its own parameter."
+ },
+ {
+  "id": "H31",
+  "line": 528,
+  "title": "a flow of a compound literal's value is none: `*t = (struct tok){ s, n }` is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H31_flowlit.c"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flows",
+  "note": "each item that carries a parameter is a flow. test/c/safe/flow_literal_store.c would move."
+ },
+ {
+  "id": "H32",
+  "line": 528,
+  "title": "a flow of a local that two parameters may give is none: refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H32_flowtwo.c"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flows",
+  "note": "two flows, one a parameter; test/c/safe/flow_two_params.c and flow_local_join.c would move. The caller then holds the one that dangles first."
+ },
+ {
+  "id": "H33",
+  "line": 529,
+  "title": "a flow through a pointer that the function computes is none: `T *t = &l->t[l->n++]; t->s = s`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H33_flowcomputed.c"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flows",
+  "note": "a local pointer whose every value is a place in a parameter's object roots the store in that parameter (ck_flow_slot_root/3)."
+ },
+ {
+  "id": "H34",
+  "line": 529,
+  "title": "a flow into an object reached through a pointer member is none: `p->cur->s = s`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H34_flowmember.c"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flows",
+  "note": "the object is out, reached through the parameter: the caller must hold it as a store that outlives what the member points to."
+ },
+ {
+  "id": "H35",
+  "line": 530,
+  "title": "a copy constructor of the program's that copies a pointer member is refused, a valid one too",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H35c_copyvalid.cpp",
+   "H/H35_copyctor.cpp",
+   "H/H35b_copyctor.cpp",
+   "H/H35d_swapctor.cpp"
+  ],
+  "code": "ck_flow_value/3, ck_copy_ctor/2 (ccl_check.pl:2071, 2105)",
+  "cluster": "flowload",
+  "note": "the record says that its stores carry nothing; in fact `Holder(const Holder &o) : p(o.p)` is `a borrow stored where it cannot be followed: o` in the constructor itself, where clang++ builds it: a pointer loaded out of a parameter's object is no flow (H103)."
+ },
+ {
+  "id": "H36",
+  "line": 530,
+  "title": "a container has one held key: an element popped keeps its dead borrow, another element is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H36_onekey.cpp"
+  ],
+  "code": "ck_held_key/3, ck_unhold/3, ck_lib_more/3, ck_held_borrow/3 (ccl_check.pl:2217-2225)",
+  "cluster": "heldkey",
+  "note": "needs a held key an element, or a held set that pop_back, erase and an overwrite shrink; no name says which element it was."
+ },
+ {
+  "id": "H37",
+  "line": 530,
+  "title": "an array has one held key: a[0] is refused after the object that a[1] held ended, though a[1] = 0",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H37_arraykey.c"
+  ],
+  "code": "ck_held_key/3, ck_unhold/3, ck_lib_more/3, ck_held_borrow/3 (ccl_check.pl:2217-2225)",
+  "cluster": "heldkey",
+  "note": "constant indexes could have keys of their own (a.0.$held), a computed one all of them."
+ },
+ {
+  "id": "H38",
+  "line": 531,
+  "title": "a struct copied whole holds one key: a member that points to a live object is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H38_structkey.c"
+  ],
+  "code": "ck_held_carried/5, ck_value_held/5",
+  "cluster": "heldkey",
+  "note": "a record's copy from a named local can take each member's own key."
+ },
+ {
+  "id": "H39",
+  "line": 532,
+  "title": "a free library function that no table names stores nothing: transform, swap_ranges, iter_swap, ranges::copy",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H39_transform.cpp",
+   "H/H39b_iterswap.cpp",
+   "H/H39c_ranges.cpp",
+   "H/H39d_foreach.cpp"
+  ],
+  "code": "ck_lib_free_store/4, ck_lib_base_name/2 (ccl_check.pl:2158)",
+  "cluster": "libstore",
+  "note": "each hands out a dead local in the vector it returns. swap_ranges and iter_swap are swaps, ranges:: twins are niebloids (their base name is not the function's), transform's and for_each's function results are the callable's."
+ },
+ {
+  "id": "H40",
+  "line": 533,
+  "title": "a store through a `T *&` (a parameter, a local reference to a global pointer) is not checked at all",
+  "state": "partly",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H40f_refslot.cpp",
+   "H/H40g_reflocal.cpp",
+   "H/H40i_reflocalg.cpp",
+   "H/H40c_refslot.cpp",
+   "H/H40b_refslot.cpp",
+   "H/H40h_refint.cpp"
+  ],
+  "code": "the assign clause over id(R) of a reference to a pointer in ck_expr/3 (ccl_check.pl:3620-3664), ck_ref_view/2, ck_ref_slot/5 (:3876)",
+  "cluster": "where",
+  "note": "the record is stale for `auto &r = ref(); r.s = m` (the types are known since 1.6.22, refused); but `void loc(const char *&r) { char b[4]; r = b; }`, `int *&r = g; r = &x;` and an owner's borrow freed after are taken: `r = E` is `*r = E` and must land by ck_where/3. A reference member (H40h) is refused."
+ },
+ {
+  "id": "H41",
+  "line": 534,
+  "title": "a non-const member's argument counts as stored: std::bind's call operator",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H41_nostore.cpp",
+   "H/H41b_nostore.cpp"
+  ],
+  "code": "ck_lib_no_store/1, ck_lib_store/4 (ccl_check.pl:1839)",
+  "cluster": "libstore",
+  "note": "`f(&x)` over `auto f = std::bind(rd, a, _1)` then f used after x's block is refused; a call operator stores nothing. std::not_fn's passes."
+ },
+ {
+  "id": "H42",
+  "line": 536,
+  "title": "a store through a smart pointer's member",
+  "state": "stale",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H42_smartmember.cpp"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "refused since 1.6.155, as the text says."
+ },
+ {
+  "id": "H43",
+  "line": 536,
+  "title": "a store through a pointer that names one slot for good",
+  "state": "stale",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H43_slotforgood.c"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "refused since 1.6.155, as the text says."
+ },
+ {
+  "id": "H44",
+  "line": 536,
+  "title": "a holder's copy returned",
+  "state": "stale",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H44_holdercopy.cpp"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "refused since 1.6.155, as the text says."
+ },
+ {
+  "id": "H45",
+  "line": 537,
+  "title": "std::generate over a returned vector",
+  "state": "stale",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H45_generate.cpp"
+  ],
+  "code": "",
+  "cluster": "",
+  "note": "refused since 1.6.155, as the text says."
+ },
+ {
+  "id": "H46",
+  "line": 537,
+  "title": "a local pointer to a slot that is written again is not followed: a dead local's address leaves",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H46_slotagain.c"
+  ],
+  "code": "ck_note_place_aliases/2, ck_place_alias/2 (ccl_check.pl:1892)",
+  "cluster": "where",
+  "note": "`int **slot = &h->p; if (c) slot = &h->q; *slot = &x;`: every value is a place in *h, so the store is out."
+ },
+ {
+  "id": "H47",
+  "line": 538,
+  "title": "a map's one held key keeps an erased element's borrow: a read after is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H47_maperased.cpp"
+  ],
+  "code": "ck_held_key/3, ck_unhold/3, ck_lib_more/3, ck_held_borrow/3 (ccl_check.pl:2217-2225)",
+  "cluster": "heldkey",
+  "note": "as H36."
+ },
+ {
+  "id": "H48",
+  "line": 540,
+  "title": "a polymorphic_allocator's block is a borrow of the allocator: a leak is taken, a hand-out refused",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H48_polyalloc.cpp",
+   "H/H48b_polyalloc.cpp"
+  ],
+  "code": "ck_lib_allocate/1, ck_lib_deallocate/2, ck_lib_alloc_member/2 (ccl_check.pl:4412)",
+  "cluster": "pmr",
+  "note": "add the class and memory_resource's members to the allocator's rule; a monotonic buffer's block needs no deallocate, so the resource must stay a borrow there."
+ },
+ {
+  "id": "H49",
+  "line": 540,
+  "title": "a memory_resource's block is a borrow of the resource: used after deallocate, or never given back",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H49_memres.cpp"
+  ],
+  "code": "ck_lib_allocate/1, ck_lib_deallocate/2",
+  "cluster": "pmr",
+  "note": "`r.deallocate(p, 16); p[0]` and a block never given back are taken."
+ },
+ {
+  "id": "H50",
+  "line": 543,
+  "title": "a constructor's body that throws after it set an own field leaks it, with no word",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "M",
+  "files": [
+   "H/H50_ctorthrow.cpp"
+  ],
+  "code": "ck_throw_point/2, ck_unwind/2 (ccl_check.pl:4367)",
+  "cluster": "",
+  "note": "the text gives the reason (C++ has it so). A refusal in the constructor, `owner live where a call may throw`, is possible for an own field with no destructor's class: the owner's to say."
+ },
+ {
+  "id": "H51",
+  "line": 546,
+  "title": "a plain pointer that holds an allocation is not asked at a throw point: it leaks",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H51_loosethrow.cpp"
+  ],
+  "code": "ck_unwind/2, ck_exit_all/2",
+  "cluster": "",
+  "note": "the text states it as a limit (a loose pointer is no owner); refusing it would refuse many plain C++ programs that clang++ builds."
+ },
+ {
+  "id": "H52",
+  "line": 549,
+  "title": "dirname over a path with no slash: its static \".\" returned is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H52_dirname.c"
+  ],
+  "code": "ck_library_static/1, ck_library_borrow/1, ck_lib_place_arg/3, ck_lib_closer/1 (ccl_check.pl:1045-1060, 1781-1790)",
+  "cluster": "",
+  "note": "the result is the argument's place or static, by the value: the check cannot know; only a constant argument with no slash could be told. The refusal is the safe side."
+ },
+ {
+  "id": "H53",
+  "line": 549,
+  "title": "POSIX's basename of an empty path: its static \".\" returned is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H53_basename.c"
+  ],
+  "code": "ck_library_static/1, ck_library_borrow/1, ck_lib_place_arg/3, ck_lib_closer/1 (ccl_check.pl:1045-1060, 1781-1790)",
+  "cluster": "",
+  "note": "as H52."
+ },
+ {
+  "id": "H54",
+  "line": 549,
+  "title": "GNU's strerror_r: the library's text returned is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H54_strerrorr.c"
+  ],
+  "code": "ck_library_static/1, ck_library_borrow/1, ck_lib_place_arg/3, ck_lib_closer/1 (ccl_check.pl:1045-1060, 1781-1790)",
+  "cluster": "",
+  "note": "as H52: glibc answers its own text for a known number, the buffer for an unknown one."
+ },
+ {
+  "id": "H55",
+  "line": 550,
+  "title": "scandir's list never freed is taken: a leak",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "H/H55_scandir.c",
+   "H/H55b_scandir.c"
+  ],
+  "code": "ck_out_allocates/3, ck_out_first_use/3, ck_out_store/2 (ccl_check.pl:4185-4210), ck_releasers/1",
+  "cluster": "libtables",
+  "note": "valgrind: 2800 bytes lost. The list itself could be new memory by the out table (freed by free(l)); its elements have no owner in the language. The freeing loop (H55b) is taken and must stay so."
+ },
+ {
+  "id": "H56",
+  "line": 553,
+  "title": "a library function that no table names answers new memory: 22 of 79 functions probed are refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H56_net",
+   "H/H56a_libstatic.c"
+  ],
+  "code": "ck_library_static/1, ck_library_borrow/1, ck_lib_place_arg/3, ck_lib_closer/1 (ccl_check.pl:1045-1060, 1781-1790)",
+  "cluster": "libtables",
+  "note": "of static storage or an argument: gettext, bindtextdomain, catgets, gnu_get_libc_version, getutent, getspnam, inet_ntop (arg 3), mkdtemp and mktemp (arg 1), hasmntopt, argz_next, envz_get, initstate, setstate, hsearch, pthread_getspecific, sbrk, freopen (arg 3). Closers: catclose, fts_close, if_freenameindex, sem_close. 57 of the net are right."
+ },
+ {
+  "id": "H57",
+  "line": 553,
+  "title": "a const typedef's object in a library template's body takes the non-const overload",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "H/H57_libconst.cpp",
+   "H/H57d_libmember.cpp"
+  ],
+  "code": "cpp_type_const/1, cpp_member_own_const_/3 over $cpp_in_lib (ccl_cpp_overload.pl:546-566)",
+  "cluster": "libconst",
+  "note": "`typedef const F CF; CF cf{}; std::invoke(cf)`, std::ref(cf)(), std::apply, std::bind, and std::begin/std::data over a `typedef const std::vector<int>` give 1 (a non-const iterator) where clang++ gives 2: the $cpp_in_lib guard. The guard was put for libc++'s own bodies: lift it for an instance over the program's type, or resolve the typedef's const in the deduced template argument itself, and run the C++ fixtures."
+ },
+ {
+  "id": "H58",
+  "line": 557,
+  "title": "an allocator that frees on its road of failure and leaves the freed pointer in *out is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H58_freedout.c",
+   "H/H58b_gotofail.c"
+  ],
+  "code": "ck_out_allocates/3, ck_out_first_use/3, ck_out_store/2 (ccl_check.pl:4185-4210), ck_releasers/1",
+  "cluster": "outalloc",
+  "note": "`owner leaked: *out` at `free(*out); return -1;`. The road is one that gave no memory: allow a freed *out at a return whose class no live return has, and make the caller's pointer freed there."
+ },
+ {
+  "id": "H59",
+  "line": 559,
+  "title": "a function whose first use of *out is a read (append to *out) is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H59_firstread.c"
+  ],
+  "code": "ck_out_allocates/3, ck_out_first_use/3, ck_out_store/2 (ccl_check.pl:4185-4210), ck_releasers/1",
+  "cluster": "outalloc",
+  "note": "`char *old = *out; ... *out = q; free(old);`: `a borrow consumed: old`. An in-out owner: *out live or null at the entry, live at the exit."
+ },
+ {
+  "id": "H60",
+  "line": 559,
+  "title": "a function whose first use of *out is a test, or realloc over it, is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H60_firsttest.c",
+   "H/H60b_grow.c"
+  ],
+  "code": "ck_out_allocates/3, ck_out_first_use/3, ck_out_store/2 (ccl_check.pl:4185-4210), ck_releasers/1",
+  "cluster": "outalloc",
+  "note": "`if (*out == NULL) *out = malloc(4)` is an allocator that overwrites to the caller; `q = realloc(*buf, n); if (!q) return -1; *buf = q;`, the growing buffer's idiom, is `owner leaked: *buf`. As H59: an in-out owner, and realloc's old block refined through *buf."
+ },
+ {
+  "id": "H61",
+  "line": 559,
+  "title": "a function that hands out on to an allocator: built, but the caller's pointer is an anchor, a leak taken",
+  "state": "partly",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H61_handover.c",
+   "H/H61c_handoverleak.c",
+   "H/H61d_handoverstore.c",
+   "H/H91_wrapasprintf.c"
+  ],
+  "code": "ck_out_allocates/3 closed over the calls, as ck_flows_close/4 closes the flows",
+  "cluster": "outalloc",
+  "note": "the valid forms build; `static int mk(char **out, int n) { return asprintf(out, \"n%d\", n); }` whose memory is never freed is taken: give the wrapper its callee's kind and classes by a fixpoint."
+ },
+ {
+  "id": "H62",
+  "line": 561,
+  "title": "an allocator's result that a local carries (rc) says nothing: the caller's road of failure is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H62_localresult.c",
+   "H/H92_gotorc.c"
+  ],
+  "code": "ck_ret_class/2, ck_out_cmp/3, ck_out_refine/5, ck_note_out_results/1 (ccl_check.pl:4221-4260)",
+  "cluster": "outresult",
+  "note": "`int rc = -1; ... goto done; ... rc = 0; done: return rc;`, the cleanup idiom: carry the class of a local given constants alone in the walk (a key's state beside *out's)."
+ },
+ {
+  "id": "H63",
+  "line": 561,
+  "title": "an allocator's result that a call computes says nothing; errno and a failing call's are right",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H63c_checkresult.c",
+   "H/H63_callresult.c",
+   "H/H63d_errno.c"
+  ],
+  "code": "ck_ret_class/2, ck_out_cmp/3, ck_out_refine/5, ck_note_out_results/1 (ccl_check.pl:4221-4260)",
+  "cluster": "outresult",
+  "note": "`return check(*out);` is refused in the caller; `return fail();` and `return errno;` where *out is null build."
+ },
+ {
+  "id": "H64",
+  "line": 562,
+  "title": "a local that a call of another flow wrote is not followed: `skip(s, &e); *out = e;` is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H64_flowlocal.c"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flows",
+  "note": "ck_flow_write/3 knows the library's out-writers (ck_lib_flow/3) and not the program's flows: the closure needs the locals."
+ },
+ {
+  "id": "H65",
+  "line": 563,
+  "title": "a library function in no table that writes memory or a place through an argument leaves an anchor",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "H/H65_unnamedout.c",
+   "H/H65b_unnamedplace.c",
+   "H/H65d_unnamedplace.c",
+   "H/H65c_mbsrtowcs.c"
+  ],
+  "code": "ck_out_alloc/3, ck_lib_flow/3 (ccl_check.pl:4186, 2117)",
+  "cluster": "libtables",
+  "note": "argz_create_sep's block leaked (valgrind), getpwnam_r's result into a dead local buffer read through a global: table lines (argz_*, envz_*, getpw*_r, getgr*_r, gethostby*_r, getserv*_r)."
+ },
+ {
+  "id": "H66",
+  "line": 567,
+  "title": "a borrow through a pointer to a pointer that is a parameter is not followed: read after the callee freed",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H66_ptrptr.c"
+  ],
+  "code": "ck_replaced_base/3, ck_resolve/3, ck_two_levels/3 (ccl_check.pl:1854-1912, 4077-4091)",
+  "cluster": "where",
+  "note": "growb(*pp, &(*pp)->data[0]) over `struct buf **pp`: valgrind, an invalid read. A parameter's *pp could be a key of its own, `*pp`, as a releaser's is."
+ },
+ {
+  "id": "H67",
+  "line": 567,
+  "title": "the same through a record's member that is a pointer to a pointer",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H67_ptrptrmember.c"
+  ],
+  "code": "ck_replaced_base/3, ck_resolve/3, ck_two_levels/3 (ccl_check.pl:1854-1912, 4077-4091)",
+  "cluster": "where",
+  "note": "as H66."
+ },
+ {
+  "id": "H68",
+  "line": 569,
+  "title": "a borrow of a field through a pointer to a member of an object is not ended by a call that replaces it",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H68_memberptr.c",
+   "H/H68b_memberptr.c"
+  ],
+  "code": "ck_replaced_base/3, ck_resolve/3, ck_two_levels/3 (ccl_check.pl:1854-1912, 4077-4091)",
+  "cluster": "where",
+  "note": "more than the words: `struct buf *pv = &h.v; int *q = &pv->data[0]; growb(pv, &pv->n); *q` is taken and reads the freed block, with an own field before v or none: pv borrows h, and pv->data is not h.v.data to ck_resolve/3. The library's `borrow_through` rules hold for a pointer to the whole object alone."
+ },
+ {
+  "id": "H69",
+  "line": 570,
+  "title": "an own field of a local array's element is no owner: its free is `a borrow consumed`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H69_arrayownfield.c"
+  ],
+  "code": "ck_var_fields/3 (ccl_check.pl:573), ck_static_arrays/0",
+  "cluster": "arrayowner",
+  "note": "a global array's is an own slot since 1.6.128 (a move empties it, a store frees the old one): give a local array of records the same, with a drain at its scope's end."
+ },
+ {
+  "id": "H70",
+  "line": 575,
+  "title": "-W, -f and -pedantic are accepted and ignored: -Wall's words are not said",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "XL",
+  "files": [
+   "H/H70_flags.c"
+  ],
+  "code": "dr_ (ccl_driver.pl)",
+  "cluster": "",
+  "note": "the owner's rule."
+ },
+ {
+  "id": "H71",
+  "line": 579,
+  "title": "a result tie names one parameter: a container or a pointer of two parameters' borrows is refused",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "H/H71_twoties.c",
+   "H/H71b_twoties.c"
+  ],
+  "code": "the reader's result tie (ccl_syntax.pl), ccl_add_tie/3 (ccl_infer.pl:1761), $ck_ret_tie, ck_outside_tie/3",
+  "cluster": "twoties",
+  "note": "needs a form, `tie a tie b` or `tie a, b` (a syntax error now): the owner's to name; the caller's variable then holds the one that dangles first. The plain C form (H71b) has no tie to write."
+ },
+ {
+  "id": "H72",
+  "line": 581,
+  "title": "an unordered set or map of pointers must name its hash and its equality",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "S",
+  "files": [
+   "H/H72_usetptr.c"
+  ],
+  "code": "library/ccllib/unordered_set.pl, unordered_map.pl, table.pl, functional.pl's hash",
+  "cluster": "ccllibptr",
+  "note": "C++ hashes the address; a `const char *` key by its address surprises in C, so the message may be the wish: the text says it as a limit."
+ },
+ {
+  "id": "H73",
+  "line": 582,
+  "title": "any of a pointer is refused",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "H/H73_anyptr.c"
+  ],
+  "code": "library/ccllib/any.pl",
+  "cluster": "ccllibptr",
+  "note": "its own rule: an any forgets its type, so a borrow in it could be followed only as a held key of the any."
+ },
+ {
+  "id": "H74",
+  "line": 582,
+  "title": "a push in a loop's next pass over the last pass's block local is refused at the push",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H74_looppush.c"
+  ],
+  "code": "ck_held_key/3, ck_unhold/3, ck_lib_more/3, ck_held_borrow/3 (ccl_check.pl:2217-2225)",
+  "cluster": "heldkey",
+  "note": "C++ keeps a dangling value that it does not read; here the next push reads the holder. A container whose held borrow dangles could be refused at a read of an element alone."
+ },
+ {
+  "id": "H75",
+  "line": 584,
+  "title": "a temporary of a type that has a drop is refused: make(4);",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "H/H75_temp.c"
+  ],
+  "code": "ck_dropped_value/1, ck_dropped_copy/3, ck_autodrop/3 (ccl_check.pl:2675, 3519), ccl_autodrop (ccl_syntax.pl), $ir_autodrops (ccl_ir.pl)",
+  "cluster": "droptemp",
+  "note": "C++ destroys it at the end of its full expression: the reader or the lowering names it, `({ T $t = make(4); ... })`, with its drop."
+ },
+ {
+  "id": "H76",
+  "line": 585,
+  "title": "a member read off such a temporary, make(4).len, and one handed by its address, len(make(3)), are refused",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "H/H76_tempmember.c",
+   "H/H76b_tempaddr.c",
+   "H/H76c_tempindex.c"
+  ],
+  "code": "ck_dropped_value/1, ck_dropped_copy/3, ck_autodrop/3 (ccl_check.pl:2675, 3519), ccl_autodrop (ccl_syntax.pl), $ir_autodrops (ccl_ir.pl)",
+  "cluster": "droptemp",
+  "note": "as H75; the type macros' `takes the address of its argument, which is no lvalue: name it first` is the same temporary."
+ },
+ {
+  "id": "H77",
+  "line": 586,
+  "title": "a block's static array of objects that have a drop is refused (a file's is right since 1.6.137)",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H77b_staticarraylocal.c",
+   "H/H77_staticarray.c"
+  ],
+  "code": "ck_no_dropped_array/2 (ccl_check.pl:807), the globals' drop at the unit's end (1.6.137)",
+  "cluster": "staticdrop",
+  "note": "`not lowered yet: array_of_objects_with_a_drop`; the file-scope array drops each element after main."
+ },
+ {
+  "id": "H78",
+  "line": 586,
+  "title": "a static local of such a type is refused: unset with no initializer, leaked with = {0}",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H78_staticlocal.c",
+   "H/H78b_staticlocal.c"
+  ],
+  "code": "ck_dropped_value/1, ck_dropped_copy/3, ck_autodrop/3 (ccl_check.pl:2675, 3519), ccl_autodrop (ccl_syntax.pl), $ir_autodrops (ccl_ir.pl)",
+  "cluster": "staticdrop",
+  "note": "the record says that it is not dropped; in fact `static track<int> t;` is `owner used before it was given anything` (it is zero) and `= {0}` is `owner leaked: t.tag` at the return. It is an own slot of static storage, dropped after main as a global is."
+ },
+ {
+  "id": "H79",
+  "line": 587,
+  "title": "the value of an assignment over such an object is refused: b = a = make(4), a = b = c",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "M",
+  "files": [
+   "H/H79_assignvalue.c",
+   "H/H79b_chain.c"
+  ],
+  "code": "ck_dropped_assign/3 (ccl_check.pl:3519)",
+  "cluster": "assignvalue",
+  "note": "C++ copies; here a clone where the type macro has one (`b = clone(a)`), a refusal else."
+ },
+ {
+  "id": "H80",
+  "line": 587,
+  "title": "a union's member has no drop: its memory leaks with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H80_unionmember.c"
+  ],
+  "code": "ck_dropped_value/1, ck_dropped_copy/3, ck_autodrop/3 (ccl_check.pl:2675, 3519), ccl_autodrop (ccl_syntax.pl), $ir_autodrops (ccl_ir.pl), ck_var_fields/3",
+  "cluster": "union",
+  "note": "valgrind: lost. C++ deletes the destructor of such a union; a union with a member that has a drop, or an own one (H98), could be refused at its declaration, or its live member followed."
+ },
+ {
+  "id": "H81",
+  "line": 588,
+  "title": "a braced list's item that is a call's value: an array of records and a compound literal are refused",
+  "state": "partly",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H81d_listarray.c",
+   "H/H81e_listvec.c",
+   "H/H81_listcall.c",
+   "H/H81b_listcall.c",
+   "H/H81c_listcall.cpp"
+  ],
+  "code": "ck_init_slot/7, ck_init_slots_/6, ck_fill/7 (ccl_check.pl:3016)",
+  "cluster": "listcall",
+  "note": "`pair2 p = { make(1), 2 };` builds and drops now, a nested record too; `pair2 a[2] = { { make(6), 7 }, ... }` and `(pair2){ make(5), 1 }` are `no owner behind: a`."
+ },
+ {
+  "id": "H82",
+  "line": 590,
+  "title": "a copy of a C++ class that holds an instance is refused",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "H/H82_classcopy.cpp"
+  ],
+  "code": "cpp_refuse(copy_of_a_class_with_destructor) in ccl_cpp_stmt.pl:1401, ccl_cpp_init.pl:1082, ccl_cpp_expr.pl:279",
+  "cluster": "classcopy",
+  "note": "an implicit copy constructor over a member that holds an instance would call the type macro's clone; one with no clone deletes the copy, in clang++'s words."
+ },
+ {
+  "id": "H83",
+  "line": 592,
+  "title": "a parameter by value is dropped by the callee, where C++ destroys it in the caller",
+  "state": "confirmed",
+  "cls": "feature",
+  "effort": "L",
+  "files": [
+   "H/H83_paramdrop.c",
+   "H/H83_twin.cpp"
+  ],
+  "code": "ck_dropped_value/1, ck_dropped_copy/3, ck_autodrop/3 (ccl_check.pl:2675, 3519), ccl_autodrop (ccl_syntax.pl), $ir_autodrops (ccl_ir.pl)",
+  "cluster": "droptemp",
+  "note": "the drop prints before `mid` of the same full expression; the C++ class twin is right in cicilang++. With H75's temporaries the caller could own the parameter's object."
+ },
+ {
+  "id": "H85",
+  "line": 240,
+  "title": "free called through a const pointer to it consumes nothing: `rel(p)`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H85_freeptr.c"
+  ],
+  "code": "ck_consumes/2 over id(F) alone; a constant pointer's one value",
+  "cluster": "noreturn",
+  "note": "as H1: a `static void (*const rel)(void *) = free;` is that function; one lookup of a constant pointer's initializer serves both."
+ },
+ {
+  "id": "H86",
+  "line": 243,
+  "title": "correlated tests: `if (heap) free(p)` and `if (p != small) free(p)` are refused",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "XL",
+  "files": [
+   "H/H86d_correlated.c",
+   "H/H86e_notsmall.c"
+  ],
+  "code": "ck_mixed_merge/3",
+  "cluster": "",
+  "note": "the owner's decision of 1.6.139: the program keeps the two values in two pointers."
+ },
+ {
+  "id": "H87",
+  "line": 243,
+  "title": "a free under && or || is not followed: `q && (free(q), 1);`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H87_condfree.c",
+   "H/H109_errdead.c"
+  ],
+  "code": "ck_expr/3's logical operators",
+  "cluster": "logic",
+  "note": "the right operand is walked on the left's true road and the two are joined, as a conditional's arms are since 1.6.128."
+ },
+ {
+  "id": "H89",
+  "line": 546,
+  "title": "a plain pointer given no value on a road is freed: taken, and the run stops in free",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H89_unsetfree.c"
+  ],
+  "code": "ck_decls/3, ck_merge_state/3",
+  "cluster": "unset",
+  "note": "`char *p; if (c) p = malloc(4); free(p);`: a plain pointer declared with no initializer could be `unset`, as an own one is; its read is undefined (C17 6.3.2.1/2)."
+ },
+ {
+  "id": "H90",
+  "line": 530,
+  "title": "a borrow of a library container's element outlives push_back, erase, reset or an assignment: taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [
+   "H/H90_vecgrow.cpp",
+   "H/H90b_iter.cpp",
+   "H/H90c_uniqueget.cpp",
+   "H/H90d_stringview.cpp"
+  ],
+  "code": "ck_lib_store/4, ck_lib_replacing/4, ck_lib_no_store/1 (ccl_check.pl:1839)",
+  "cluster": "libinval",
+  "note": "a library class has no own field to the check, so a non-const member ends no borrow: a table of the members that invalidate (vector and string growth, erase, clear, reset, a move) would end the borrows of the object as ck_ends_borrows does for the program's own."
+ },
+ {
+  "id": "H94",
+  "line": 245,
+  "title": "an own field of a volatile record across a longjmp is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H94_volstruct.c"
+  ],
+  "code": "ck_volatile_local/1",
+  "cluster": "setjmpval",
+  "note": "`volatile struct st s;`: a member of a volatile object is volatile (C17 6.7.3/9 by 6.5.2.3/3); the rule asks the local's own pointer type alone."
+ },
+ {
+  "id": "H98",
+  "line": 587,
+  "title": "an own member of a union is not followed: a leak, a read of the freed block through the other member",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "H/H98_unionowner.c",
+   "H/H80b_unionown.c"
+  ],
+  "code": "ck_var_fields/3 (ccl_check.pl:573)",
+  "cluster": "union",
+  "note": "as H80."
+ },
+ {
+  "id": "H101",
+  "line": 540,
+  "title": "a library function's pointer to its own static object is new memory: new_delete_resource()",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H101_newdelres.cpp"
+  ],
+  "code": "ck_static_value/1's rule of a pointer to const from no pointer argument",
+  "cluster": "libptr",
+  "note": "`std::pmr::memory_resource *r = std::pmr::new_delete_resource();` is `plain pointer not consumed`: a class pointer that a library function answers from no pointer argument is the library's, const or not, but an allocation function's."
+ },
+ {
+  "id": "H102",
+  "line": 560,
+  "title": "an allocator that answers an enumerator: `make(&q) != OK` says nothing",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H102_enumresult.c",
+   "H/H102b_boolresult.c"
+  ],
+  "code": "ck_ret_class/2, ck_out_cmp/3, ck_out_refine/5, ck_note_out_results/1 (ccl_check.pl:4221-4260)",
+  "cluster": "outresult",
+  "note": "an enumerator is an integer constant: fold it in ck_ret_class/2 and ck_out_cmp/3 (ccl_const_eval/2). A bool's form is right."
+ },
+ {
+  "id": "H103",
+  "line": 528,
+  "title": "a pointer loaded out of a parameter's object and stored is refused: d->p = s->p, *d = *s, *ps = s",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H103_flows"
+  ],
+  "code": "ck_flows/1, ck_flow_form, ck_flow_target/5, ck_flow_value/3, ck_flow_locals/4, ck_flow_carried/2 (ccl_check.pl:1984-2130)",
+  "cluster": "flowload",
+  "note": "13 of 19 plain C functions are refused, `a borrow stored where it cannot be followed`: a member copied, a record copied, a swap, a cursor moved (`*ps = s`), a lexer's token, a list linked, unlinked and reversed, a sort of strings, strtok's places, argv's words. A load `s->p` borrows what the object holds, not s; stored back into the same object it asks nothing, into another it is a flow of the held key."
+ },
+ {
+  "id": "H104",
+  "line": 550,
+  "title": "a pointer that a library's call answers is new memory: e.what(), v.back().a, it->second.c_str()",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H104_libstatic"
+  ],
+  "code": "ck_borrows_from/3 over a library call (ccl_check.pl:1617-1780), ck_fresh_value/1, ck_static_value/1 (:990), ck_ref_object/3",
+  "cluster": "libptr",
+  "note": "refused: what() (virtual), type_info::name(), error_category::name(), source_location::file_name(), &m.find(1)->second, find()->second.c_str(), v.front().data(), &v.back().a, &a[1].b over std::array. Right: 17 beside them. A member's result, or a place under one, over a library call's result is a borrow of that call's object, and of a const char * with no object the library's."
+ },
+ {
+  "id": "H105",
+  "line": 549,
+  "title": "a null for a parameter that the C library marks nonnull: clang's -Wnonnull is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "H/H105_nonnull.c"
+  ],
+  "code": "ccl_gattr_of/2 over glibc's __nonnull (ccl_syntax.pl), the driver's warnings (ccl_driver.pl)",
+  "cluster": "nonnull",
+  "note": "a default warning, `null passed to a callee that requires a non-null argument`, of the library's and the program's own nonnull functions; no text of it in the library."
+ },
+ {
+  "id": "H106",
+  "line": 242,
+  "title": "a function whose return is dead, `exit(c); return 0;`, is not found to return never",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H106b_deadreturn.c",
+   "H/H106_loopexit.c"
+  ],
+  "code": "ck_noreturn_call/1, ck_noreturn_fns/1, ck_never/1, ck_free_jump/2 (ccl_check.pl:2616-2660)",
+  "cluster": "noreturn",
+  "note": "ck_never/1 refuses any return in the body; a statement after one that ends the path is dead. The nine other forms of H106_loopexit.c are right."
+ },
+ {
+  "id": "H107",
+  "line": 554,
+  "title": "a member object's call takes the non-const operator() through a const object",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "H/H107b_membercall.cpp",
+   "H/H57f_objcall2.cpp",
+   "H/H57e_objcall.cpp",
+   "H/H107c_constonly.cpp",
+   "H/H57c_plainconst.cpp"
+  ],
+  "code": "cpp_call/4's clauses of a data member of class type (ccl_cpp_expr.pl:1571, 1688): cpp_method/5 where cpp_method_on/6 asks the object's const",
+  "cluster": "memberconst",
+  "note": "`const H h; h.f()`, f() in a const member function, `h.f()` over `const F f;`, `pair<const F, F>::first()` and an array's element give 1, clang++ 2. A subscript, *, -> and a named member are right."
+ },
+ {
+  "id": "H110",
+  "line": 250,
+  "title": "the TRY and CATCH macros over a stack of frames are refused: `top = &f_`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "L",
+  "files": [
+   "H/H110b_trycatch.c",
+   "H/H110_goto2.c"
+  ],
+  "code": "ck_anchor_stored/5",
+  "cluster": "",
+  "note": "a local's address in a global that the block takes back before its end (`top = f_.prev`) is `borrow_stored`: the rule of a local's address. A retry loop's setjmp (H110_goto2.c) is right."
+ },
+ {
+  "id": "H111",
+  "line": 528,
+  "title": "a chained assignment of new memory and a record of pointers: p = q = strdup(s); free(v[i])",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "H/H111_freeforms"
+  ],
+  "code": "ck_kind/3, ck_plain_copy/2, ck_whole_value/2 (assign), ck_exact_copy/3",
+  "cluster": "chain",
+  "note": "`p = q = strdup(\"ab\"); free(p);` is `plain pointer not consumed: q` (an assignment's value is no whole copy); two blocks kept in a local array and freed by a loop, and a parameter linked into new memory that is returned, are refused too. 10 of 13 forms are right."
+ },
+ {
+  "id": "H112",
+  "line": 554,
+  "title": "a constructor's braced initializer of a member takes no initializer-list constructor: v{1, 2}",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "H/H112b_memlist17.cpp",
+   "H/H112_memlist.cpp",
+   "H/H112c_memlist2.cpp",
+   "H/H112d_deref.cpp",
+   "H/H112e_maps.cpp"
+  ],
+  "code": "cpp_member_inits/6, cpp_member_inits_cl/6 and the bases' (ccl_cpp_init.pl:704, 1032-1090); the declaration's road has it right",
+  "cluster": "memlist",
+  "note": "`struct A { std::vector<int> w; A() : w{3} {} };` makes three zeros, clang++ one 3; `v{1, 2}` one 2; a base `L{1, 2}` and a string `s{'a', 'b'}` too ([over.match.list]/1). A member vector of vectors is refused (no matching constructor for std::allocator), a map or set by a list `deref_of_arithmetic`. A default member initializer, a local, a return, an argument and a new-expression are right (H115_listsites.cpp)."
+ },
+ {
+  "id": "H113",
+  "line": 554,
+  "title": "a conversion function to a scalar and its const twin have one symbol: the build fails",
+  "state": "confirmed",
+  "cls": "symbol_abi",
+  "effort": "S",
+  "files": [
+   "H/H113_convtwin.cpp",
+   "H/H113b_convref.cpp",
+   "H/H113c_convtwins.cpp"
+  ],
+  "code": "the mangler's conversion functions (ccl_cpp_mangle.pl), the method's const in the name",
+  "cluster": "convtwin",
+  "note": "`operator int()` beside `operator int() const`: `LLVM: invalid redefinition of function _ZN1AcviEv`, where clang++ defines _ZN1AcviEv and _ZNK1AcviEv. The pair over `int &` and `const int &` is right."
+ },
+ {
+  "id": "H114",
+  "line": 554,
+  "title": "const std::ctype_base::mask *t = std::ctype<char>::classic_table(); is a syntax error",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H114_ctypemask.cpp",
+   "H/H114b_ctypemask.cpp",
+   "H/H104_libstatic/classtab.cpp"
+  ],
+  "code": "the reader's qualified type names over a class's typedef (ccl_syntax.pl), or the header's read of ctype_base",
+  "cluster": "reader",
+  "note": "`syntax error: could not read this item`: a declaration whose type is a member typedef of a library class; found by the net of H104."
+ },
+ {
+  "id": "H115",
+  "line": 554,
+  "title": "a reference bound to a braced list reads the list's item as the object: const L &r = {5}",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "H/H115b_reflist.cpp",
+   "H/H115c_reflistlib.cpp",
+   "H/H115_listsites.cpp"
+  ],
+  "code": "the reference's initializer in ccl_cpp_stmt.pl (cpp_ref_ roads) and the parameter's braced list, [dcl.init.list]/3.9",
+  "cluster": "memlist",
+  "note": "`const L &r = {5}; r.n` prints 5 where clang++ list-initializes a temporary of L (1); with two items `excess elements in scalar initializer`, over std::vector `not lowered yet: expr(init(...))`. A parameter by value is right."
+ },
+ {
+  "id": "H116",
+  "line": 0,
+  "title": "the borrow check does not see a const that a typedef holds: `typedef const vector<int> ints; int sum(const int *p, ints *v)` is refused, `a borrow handed to a call that may replace its owner` (reported by another program's author)",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "H/H116_tdconst.c"
+  ],
+  "cluster": "memberconst",
+  "note": "with `const vector<int> *v`, or `const ints *v` over a plain typedef, it builds and prints 2. The owner's type wants resolving before its const is looked at. The other sites that ask a const (a parameter, a local, a member, a C++ alias, a pointer to a pointer) want the same probe."
+ }
+]

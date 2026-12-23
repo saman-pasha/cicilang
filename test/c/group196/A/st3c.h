@@ -1,2 +1,0 @@
-struct k {
-  int n;

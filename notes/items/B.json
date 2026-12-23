@@ -1,0 +1,2216 @@
+[
+ {
+  "id": "B1",
+  "line": 288,
+  "title": "a lambda's captured array as a fortify destination says no overflow word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B1_lamcap.cpp",
+   "B/B1_lamfort.cpp"
+  ],
+  "code": "ir fortify size of a destination (ccl_ir.pl, the object-size walk), ccl_cpp_lambda.pl (the closure member / captured pointer)",
+  "cluster": "fortify",
+  "note": "clang++ says -Wfortify-source for memset over a captured array, by value and by reference; here the destination is a member through the closure pointer (by reference: a pointer), so no size is known."
+ },
+ {
+  "id": "B2",
+  "line": 288,
+  "title": "-Wconditional-type-mismatch in a _Generic's controlling expression",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/B2_gencondint.c",
+   "B/t/B2_genctl.c"
+  ],
+  "code": "ccl_syntax.pl ccl_primary_(id,'_Generic') and ccl_generic_pick/3: the controlling expression is dropped by the read",
+  "cluster": "genericctl",
+  "note": "clang warns of `c ? p : 1` under _Generic; the pick keeps only the chosen association. A node that carries the controlling expression (or a note beside it, as ccl_gnu_folds) would mend B2, B3, B48 and B80 together."
+ },
+ {
+  "id": "B3",
+  "line": 288,
+  "title": "-Wpointer-type-mismatch in a _Generic's controlling expression",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B3_genptr.c",
+   "B/B3_gencondptr.c"
+  ],
+  "code": "ccl_generic_pick/3 (ccl_syntax.pl)",
+  "cluster": "genericctl",
+  "note": "as B2"
+ },
+ {
+  "id": "B4",
+  "line": 290,
+  "title": "printf's literal format in a static_assert's operand (sizeof(printf(...))) says no format word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B4_saformat.c",
+   "B/B4_safmt.c",
+   "B/B4_safmt2.cpp"
+  ],
+  "code": "the read folds _Static_assert; ir_fmt_call/2, ir_uneval_walk/1 (ccl_ir.pl) never see its operand",
+  "cluster": "evalfold",
+  "note": "The record is half stale: clang 23.1.6 does check it (`format specifies type ... [-Wformat]`, no `not a string literal`), in C and C++; here nothing is said."
+ },
+ {
+  "id": "B5",
+  "line": 291,
+  "title": "a format call written by a macro whose body has #",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B5_fmthash.c"
+  ],
+  "code": "dr_xtoks/dr_body (ccl_driver.pl, the tokens with the macros' bodies in place): a body with # or ## is not put in place",
+  "cluster": "machash",
+  "note": "clang warns with the macro's note; here no word at all, so a real format fault stays unsaid. Mending # and ## in the driver's expansion mends B5, B6, B97."
+ },
+ {
+  "id": "B6",
+  "line": 291,
+  "title": "a format call written by a macro whose body has ## (also ##__VA_ARGS__)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B6_fmtpaste.c",
+   "B/t/B5_fmthash.c"
+  ],
+  "code": "dr_xtoks (ccl_driver.pl)",
+  "cluster": "machash",
+  "note": "as B5; `##__VA_ARGS__` logging macros are the common form"
+ },
+ {
+  "id": "B7",
+  "line": 292,
+  "title": "a format call through a macro that the file undefines later says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B7_fmtundef.c",
+   "B/B6_fmtundef.c",
+   "B/B6_fmtredef.c"
+  ],
+  "code": "the run's macros at its end (dr_window, dr_token_line of fmt); 1.6.188's body-in-force rule (ccl_driver.pl 3704) is not used here",
+  "cluster": "macforce",
+  "note": "the word is lost whole, not only its note; the definition in force at the line (1.6.188) is there for the preprocessor's use and could serve"
+ },
+ {
+  "id": "B8",
+  "line": 293,
+  "title": "a hexadecimal double literal that rounds to zero says no -Wliteral-range",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B8_hexzero.c",
+   "B/B7_hexzero.c"
+  ],
+  "code": "dr_tiny_warns/2 (ccl_driver.pl 3001)",
+  "cluster": "literal",
+  "note": "0x1p-2000, 0x1.8p-3000 and in a body: silent; the float form 0x1p-300f and the decimal ones are right already"
+ },
+ {
+  "id": "B9",
+  "line": 294,
+  "title": "clang's macro note of a value thrown away that a macro writes",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B9_thrownmac.c"
+  ],
+  "cluster": "macnote",
+  "note": "SAME: V(n); W; Q(n); as clang 23. The record's sentence means that these kinds have the note and others not: see B11 and B141"
+ },
+ {
+  "id": "B10",
+  "line": 294,
+  "title": "clang's macro note of a string plus an integer that a macro writes",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B10_strplus.c"
+  ],
+  "cluster": "macnote",
+  "note": "SAME"
+ },
+ {
+  "id": "B11",
+  "line": 294,
+  "title": "no macro note at a comparison whose operator a macro writes (tautological out of range)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B11_tautmac.c",
+   "B/B10_cmpmacro.c"
+  ],
+  "code": "dr_warn_note/3, dr_token_line/4 (ccl_driver.pl): the note is written a kind",
+  "cluster": "macnote",
+  "note": "the words are right, the note `expanded from macro 'LT'` is missing. One general rule -- a word's operator found among the tokens in place, its line's macro chain noted (dr_line_notes/2) -- would mend B11 and B141"
+ },
+ {
+  "id": "B12",
+  "line": 296,
+  "title": "INT_MAX's note names this compiler's limits.h line 26, clang's its own line 50",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B12_intmax.c",
+   "B/B11_intmax.c"
+  ],
+  "code": "library/include/limits.h; dr_obj_define_at/4 (ccl_driver.pl)",
+  "note": "only the line differs (the path is stripped by the probe too). A padded limits.h with clang 23's lines would make them equal; a table of clang's lines is the other way"
+ },
+ {
+  "id": "B13",
+  "line": 297,
+  "title": "{ T } over `#define T true` notes T alone",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B13_boolmac.c",
+   "B/B12_bracetrue.c"
+  ],
+  "note": "SAME: neither compiler says a word of `int x = { T };` with <stdbool.h>; no other reading of the sentence gives a difference"
+ },
+ {
+  "id": "B14",
+  "line": 298,
+  "title": "C++: no `passing argument to parameter 'u' here` note, and no word where a later call fails",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B14_passparam.cpp",
+   "B/B13_passnote.cpp"
+  ],
+  "code": "cpp_refuse words of a call (ccl_cpp_overload.pl, ccl_cpp_expr.pl), dr_ C++ words (ccl_driver.pl 2306)",
+  "cluster": "candnote",
+  "note": "also: `no viable conversion from 'int' to 'union U'`, where clang writes 'U' and notes the two implicit constructors; and B13_passnote shows the conversions' words before the error lost"
+ },
+ {
+  "id": "B15",
+  "line": 298,
+  "title": "C++: no candidate notes under `no matching function` (no known conversion ... for 1st argument)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B15_notviable.cpp",
+   "B/B14_candnote.cpp",
+   "B/B14_candnote2.cpp"
+  ],
+  "code": "ccl_cpp_overload.pl (candidates and their refusal), dr_ C++ words",
+  "cluster": "candnote",
+  "note": "the error is right, each candidate's note is missing. See B123 to B126 for the other reasons a note gives"
+ },
+ {
+  "id": "B16",
+  "line": 299,
+  "title": "a constexpr object's initializer that calls a constexpr function: no argument conversion word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B16_ceconv.cpp",
+   "B/B15_foldarg.cpp",
+   "B/t/B119_nested16.cpp"
+  ],
+  "code": "ccl_cpp_eval.pl (the fold of a call replaces it before ir_arg_conv words)",
+  "cluster": "evalfold",
+  "note": "clang says f8(200)'s word (same width) in a constexpr initializer, none for f8(300) there; also `constexpr S s(200)` over a constexpr constructor"
+ },
+ {
+  "id": "B17",
+  "line": 301,
+  "title": "a non-constexpr initializer's constexpr call: every argument's conversion word",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B17_initconv.cpp",
+   "B/B16_foldarg2.cpp"
+  ],
+  "code": "ccl_cpp_eval.pl; dr_warn_key order of the desugaring's words (ccl_driver.pl 4864)",
+  "cluster": "evalfold",
+  "note": "int a = f8(200), in a body and in a static are said now; `const int c = f8(400);` at file scope says none, and the bodies' words come before the globals'"
+ },
+ {
+  "id": "B18",
+  "line": 302,
+  "title": "C++20 T(a, b) of an aggregate: a literal's conversion says no word",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B18_parenagg.cpp",
+   "B/B17_parenagg.cpp"
+  ],
+  "code": "cpp_paren_items/3 (ccl_cpp_init.pl)",
+  "cluster": "parenagg",
+  "note": "`new P(302, 2.5)` and `P r = P(301, 2)` are said; `P p(300, 1)`, a global's and 1.5 for int are not, each item being a cast"
+ },
+ {
+  "id": "B19",
+  "line": 303,
+  "title": "a new of an aggregate over several lines: items' words at the first line",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B19_newlines.cpp",
+   "B/B18_newlines3.cpp"
+  ],
+  "code": "the new-expression's desugaring (ccl_cpp_expr.pl), dr_conv_line (3350)",
+  "cluster": "newwords",
+  "note": "an aggregate's parenthesized form is right now; `new Q(\\n303,...)` of a class with a constructor and `new int(\\n4.5)` say their words with NO LINE at all (B121)"
+ },
+ {
+  "id": "B20",
+  "line": 304,
+  "title": "new P{1.5, 2} narrows and is taken with a warning alone",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "B/t/B20_newnarrow.cpp",
+   "B/t/B20_newnarrow2.cpp",
+   "B/B19_newnarrow.cpp",
+   "B/B18_newlines2.cpp"
+  ],
+  "code": "ccl_cpp_expr.pl (new T{...} read as T(...)); the narrowing check cpp_narrow*/ (ccl_cpp_init.pl)",
+  "cluster": "newwords",
+  "note": "clang++ errs `type 'double' cannot be narrowed to 'int' in initializer list`; `new P{n, n}` over a signed char member and new float{16777217} are taken too; `new int{d}` is refused right"
+ },
+ {
+  "id": "B21",
+  "line": 304,
+  "title": "a default member initializer's warning said once, clang again at the first use of the implicit constructor",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B21_dmitwice.cpp",
+   "B/B20_dmi.cpp"
+  ],
+  "code": "cpp_member_inits_cl/6, cpp_dmi_at/4 (ccl_cpp_init.pl)",
+  "cluster": "dmi",
+  "note": "clang says it at the class and again with `note: in implicit default constructor for 'A' first required here` (or `in defaulted default constructor`)"
+ },
+ {
+  "id": "B22",
+  "line": 305,
+  "title": "a default member initializer's warning at a class with a constructor of its own: clang says it twice",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B22_dmictor.cpp",
+   "B/B21_dmictor.cpp"
+  ],
+  "code": "cpp_member_inits_cl/6 (ccl_cpp_init.pl)",
+  "cluster": "dmi",
+  "note": "once more for the constructors as a whole (two constructors: twice, not thrice); a class whose constructor is only declared says its word once in clang and none here"
+ },
+ {
+  "id": "B23",
+  "line": 306,
+  "title": "an aggregate's list that leaves the member out: the member's line in clang, the statement's here",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B23_dmiagg.cpp",
+   "B/B22_dmiagg.cpp"
+  ],
+  "code": "cpp_dmi_line_of/5 (ccl_cpp_init.pl)",
+  "cluster": "dmi",
+  "note": "`A a = {1};` says 300's word at line 3 here, at the member's line 1 in clang"
+ },
+ {
+  "id": "B24",
+  "line": 307,
+  "title": "a template class's default member initializer warns twice more an instance, with notes",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B24_dmitmpl.cpp",
+   "B/B23_dmitmpl.cpp"
+  ],
+  "code": "cpp_member_inits_cl/6; the instance's maker (ccl_cpp_template.pl)",
+  "cluster": "dmi",
+  "note": "clang: at the definition, then per instance once `in evaluation of exception specification` (C++ class) and once `in implicit default constructor for 'A<int>' first required here`"
+ },
+ {
+  "id": "B25",
+  "line": 308,
+  "title": "a format's warning in a template's instance: no `in instantiation of ... requested here` note, order",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B25_tmplfmt.cpp",
+   "B/B24_fmttmpl.cpp"
+  ],
+  "code": "ir_warn (ccl_ir.pl) has no instance; dr_warn_key order (ccl_driver.pl)",
+  "cluster": "tmplinst",
+  "note": "needs the chain of instantiation places kept with each instance's function; a word that no template parameter makes (both<T>) is said at the definition too"
+ },
+ {
+  "id": "B26",
+  "line": 308,
+  "title": "a size's warning in a template's instance: no instantiation note",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B26_tmplsize.cpp",
+   "B/B25_sizetmpl.cpp"
+  ],
+  "code": "as B25",
+  "cluster": "tmplinst",
+  "note": "memset's sizeof and the fortify word both lack the note"
+ },
+ {
+  "id": "B28",
+  "line": 310,
+  "title": "clang's count line `N warnings generated.`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B27_column.c",
+   "B/B27_count.c"
+  ],
+  "code": "ccl_drive/2's end (ccl_driver.pl)",
+  "note": "clang writes `1 warning generated.` / `2 warnings and 1 error generated.`; here `cicilang: 1 error(s)`, which is the owner's answer line (CLAUDE.md, the names), so a count line would stand beside it or take its place: ask"
+ },
+ {
+  "id": "B32",
+  "line": 317,
+  "title": "a candidate in parentheses before one with none in one statement takes its place",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B32_parencand.c",
+   "B/B31_parencand.c",
+   "B/B31_parencand2.c"
+  ],
+  "code": "dr_token_line/4 (ccl_driver.pl)",
+  "cluster": "tokenconfirm",
+  "note": "six readings (&&/||, & ==, <<, conditions, calls' arguments) give clang's words; what differs in the files is B103 (chained <) and -Wparentheses-equality, which has no rule at all (B148)"
+ },
+ {
+  "id": "B33",
+  "line": 318,
+  "title": "a loop after another statement on its line is no loop of the block's: the empty body's word",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/B32_loopline.c",
+   "B/t/B33_loopline.c",
+   "B/t/B33_loopline2.c"
+  ],
+  "code": "dr_token_line(empty_body...) (ccl_driver.pl 4767)",
+  "cluster": "tokenconfirm",
+  "note": "for, while, if and do before a loop on one line: SAME. One order is left: a while's word on an earlier line than an if's empty body is said first here, after it in clang (B32_loopline.c)"
+ },
+ {
+  "id": "B34",
+  "line": 320,
+  "title": "a value that an expression makes, 300 + 1, on a later line is said at the statement's line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B34_exprline.c",
+   "B/B33_exprline.c"
+  ],
+  "code": "dr_conv_line of 1.6.122 (ccl_driver.pl 3350-3390)",
+  "cluster": "valline",
+  "note": "a declaration's and an array item's 300 + 1; a call's argument is right (500 + 3); a conditional's two arms say none at all"
+ },
+ {
+  "id": "B35",
+  "line": 321,
+  "title": "a mem-initializer's braced value on a later line is said at the initializer's line",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/B34_memline.cpp",
+   "B/t/B35_meminit.cpp"
+  ],
+  "code": "ccl_cpp_init.pl (mem-initializers), dr_conv_line",
+  "cluster": "valline",
+  "note": "the narrowing error of b{\\n16777217} stands at line 4, clang's at 8; parenthesized values are right. The words of the other constructors after the error are lost (errwalk)"
+ },
+ {
+  "id": "B36",
+  "line": 321,
+  "title": "braces around a scalar: the statement's line, clang's is the brace's",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B36_bracescalar.c",
+   "B/B35_scalarbrace.c"
+  ],
+  "code": "ir_warn(scalar_braces/many_braces) (ccl_ir.pl), the braced items' lines",
+  "cluster": "valline",
+  "note": "both words, at file scope and in a block, in an array's and a struct's items"
+ },
+ {
+  "id": "B37",
+  "line": 322,
+  "title": "a template's braced result or argument of no dependent type: no word at its definition",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B37_tmplbrace.cpp",
+   "B/B36_tmplbrace.cpp"
+  ],
+  "code": "cpp function templates are lowered at their instances alone (ccl_cpp_template.pl)",
+  "cluster": "tmpldef",
+  "note": "clang checks a template's non-dependent code at its definition and again at each instance; here `return {3};`, `h({1})`, `int x = {{2}}` say none even at the instance, `return {{1}}` once"
+ },
+ {
+  "id": "B38",
+  "line": 323,
+  "title": "C++20 designators out of order in a function template: instances' notes and counts",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B38_tmpldesig.cpp",
+   "B/B37_desigtmpl.cpp",
+   "B/B38_desigtmpl2.cpp"
+  ],
+  "code": "cpp_reorder words (dr_warn_words(reorder_init)), ccl_cpp_init.pl",
+  "cluster": "tmplinst",
+  "note": "as the record says"
+ },
+ {
+  "id": "B39",
+  "line": 326,
+  "title": "a C++ enumerator of an unnamed enumeration in a conversion's words is an int",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B39_unnamedenum.cpp",
+   "B/B39_unnenum.cpp"
+  ],
+  "code": "ir type words (ir_type_aka), the enumerators' int (ccl_cpp.pl); needs the column for `at F:L:C`",
+  "cluster": "unnamed",
+  "note": "clang: `N::(unnamed enum at F:1:15)`; and a class's is written 'Q::anon' here, a name of the compiler's own that no user wrote. A column of the key's token is needed, as 1.6.157 did for records"
+ },
+ {
+  "id": "B40",
+  "line": 327,
+  "title": "_Bool or bool by the macro's state at the file's end: #define bool _Bool after the warning",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B40_boolafter.c",
+   "B/B40_booldef.c"
+  ],
+  "code": "the run's macros at the end, 'bool' text of a type (dr_/ir_type_text)",
+  "cluster": "macforce",
+  "note": "clang takes the state at the warning; 1.6.188's definition in force by line would serve"
+ },
+ {
+  "id": "B41",
+  "line": 328,
+  "title": "_Bool or bool: #undef bool after the warning",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B41_boolundef.c"
+  ],
+  "code": "as B40",
+  "cluster": "macforce",
+  "note": "as B40"
+ },
+ {
+  "id": "B42",
+  "line": 329,
+  "title": "a statement's word on both sides of a directive among its lines",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B42_wordinstmt.c",
+   "B/B42_ppplace.c"
+  ],
+  "code": "the preprocessor's words merged by place, dr_emit_key (ccl_driver.pl 2861-2971)",
+  "cluster": "pporder",
+  "note": "clang says #warning first where the statement ends after it, all its words after; here the words before the directive's line come before it"
+ },
+ {
+  "id": "B43",
+  "line": 330,
+  "title": "a C++ member function defined in its class: its words at their lines, clang's at the class's end",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B43_clsbody.cpp",
+   "B/B43_ppclass.cpp"
+  ],
+  "cluster": "pporder",
+  "note": "SAME: `#warning` in the class first, then the bodies' words"
+ },
+ {
+  "id": "B45",
+  "line": 332,
+  "title": "return &x; is refused by the safe part before -Wreturn-stack-address",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "B/t/B45_retlocal.c",
+   "B/B45_retaddr.c",
+   "B/t/B128_stackaddr.cpp"
+  ],
+  "code": "ck_ borrow leaves the function (ccl_check.pl)",
+  "cluster": "safepart",
+  "note": "the owner's rule: a borrow that leaves its function is an error. clang only warns"
+ },
+ {
+  "id": "B46",
+  "line": 333,
+  "title": "C++: abs, labs, fabs, fabsf over another type say no -Wabsolute-value",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B46_absplus2.cpp",
+   "B/B46_cppabs2.cpp",
+   "B/B46_cppabs.cpp"
+  ],
+  "code": "ir_expr_(call(id(F),[A])) guarded by ccl_lang(c), ir_abs_warn/5 (ccl_ir.pl 3361, 9212)",
+  "cluster": "abs",
+  "note": "clang++ says them with `use function 'std::abs' instead` and the header <cmath>/<cstdlib> where it is not declared; the callee must be the extern \"C\" one"
+ },
+ {
+  "id": "B48",
+  "line": 336,
+  "title": "abs in a _Generic's controlling expression says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B48_absgen.c",
+   "B/B49_absgeneric.c"
+  ],
+  "code": "ccl_generic_pick/3; ir_uneval_walk/1",
+  "cluster": "genericctl",
+  "note": "as B2"
+ },
+ {
+  "id": "B49",
+  "line": 337,
+  "title": "abs in a global's sizeof, and in an array's bound, says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B49_absgsize.c",
+   "B/B50_absglobal.c"
+  ],
+  "code": "the read folds a global's sizeof (ccl_const_eval/2); ir_uneval_walk/1 is a function's",
+  "cluster": "evalfold",
+  "note": "as B51: a global's initializer and a file-scope bound have no walk of the unevaluated operands"
+ },
+ {
+  "id": "B50",
+  "line": 338,
+  "title": "sizeof division, logical not, dangling else by a macro past 600 tokens of the statement",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B50_window.c",
+   "B/B51_window_sizeof.c",
+   "B/B52_window_not.c",
+   "B/B53_window_else.c"
+  ],
+  "code": "dr_xwindow/4, dr_window (.., 600, ..) (ccl_driver.pl 3693)",
+  "cluster": "macforce",
+  "note": "confirmed with a raw statement of 800 tokens before the macro (a long body in place is right). The dangling else through a macro past the window too. A window by the statement's end instead of a count mends all three"
+ },
+ {
+  "id": "B51",
+  "line": 338,
+  "title": "a sizeof division or a logical not in a global's initializer says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B51_globsize.c",
+   "B/B54_gsizediv.c",
+   "B/B55_glognot.c"
+  ],
+  "code": "ir_sizeof_div_warn/2, ir_lnot_warn/3 (ccl_ir.pl) are reached by ir_expr alone",
+  "cluster": "evalfold",
+  "note": "a walk of a global's initializer beside its fold (one predicate) would say B49, B51, B77 to B79 too; a static local's says it once"
+ },
+ {
+  "id": "B52",
+  "line": 340,
+  "title": "a typedef of no name directly before directives that warn: its word comes before theirs",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B52_tdnoname.c",
+   "B/B56_tdnoname.c"
+  ],
+  "code": "dr_spec_warns/2 and dr_emit_key (ccl_driver.pl)",
+  "cluster": "pporder",
+  "note": "clang reads the token past the `;` first, so #warning and a redefined macro come first"
+ },
+ {
+  "id": "B53",
+  "line": 341,
+  "title": "a preprocessor's word after a #line stands at the file's own line",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B53_hashline.c",
+   "B/t/B53_hashline2.c",
+   "B/B57_lineword.c",
+   "B/B57_lineword2.c"
+  ],
+  "note": "SAME in four forms, with and without a file name"
+ },
+ {
+  "id": "B54",
+  "line": 342,
+  "title": "a C++ class's member declaration that declares nothing says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B54_clsnothing.cpp"
+  ],
+  "code": "dr_spec_warns/2 for C++ members; ccl_syntax.pl's class member rule",
+  "cluster": "cppspec",
+  "note": "`int;`, `const int;`, `long;`: `declaration does not declare anything`; the named-tag member is right. See B114 for the two forms that are refused"
+ },
+ {
+  "id": "B55",
+  "line": 343,
+  "title": "class { int a; }; at file scope is taken, clang++ refuses it twice",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "B/t/B55_classnoname.cpp",
+   "B/B59_classnoname.cpp"
+  ],
+  "code": "the refusal of 1.6.191 for a struct of no name (ccl_cpp.pl / ccl_syntax.pl) knows struct and union alone",
+  "cluster": "cppspec",
+  "note": "clang: anonymous struct cannot contain a private data member; anonymous structs and classes must be class members"
+ },
+ {
+  "id": "B56",
+  "line": 343,
+  "title": "struct {}; says no `declaration does not declare anything` after its error",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B56_structempty.cpp",
+   "B/B60_structnoname.cpp",
+   "B/B60_structnoname2.cpp"
+  ],
+  "code": "as B55",
+  "cluster": "cppspec",
+  "note": "and a file's second such error (`union { int b; };`) and `enum {};`'s word are not said (errwalk)"
+ },
+ {
+  "id": "B57",
+  "line": 344,
+  "title": "literals in the program's own header say no word ('ab', \"\\q\", 1e-400)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B57_hdrlit/B57_hdrlit.c",
+   "B/B61_hdrlit/B61_hdrlit.c",
+   "B/t/B109_hdrcomma/B109_hdrcomma.c"
+  ],
+  "code": "pp_warn_lex/4, pp_rawc (ccl_pp.pl 1656-1830) run over the file alone; dr_tiny_warns/2",
+  "cluster": "hdrtext",
+  "note": "clang says them in the header after the include's chain; 1e400 (too large) is said already"
+ },
+ {
+  "id": "B58",
+  "line": 345,
+  "title": "a comment in the program's own header says no word (`/*' within a comment)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B58_hdrcomment/B58_hdrcomment.c",
+   "B/B62_hdrcom/B62_hdrcom.c"
+  ],
+  "code": "as B57",
+  "cluster": "hdrtext",
+  "note": "as B57"
+ },
+ {
+  "id": "B59",
+  "line": 345,
+  "title": "a trigraph in the program's own header says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B59_hdrtri/B59_hdrtri.c",
+   "B/t/B59_hdrtri/B59_hdrtri11.c",
+   "B/t/B59_hdrtri/B59_hdrtri23.c",
+   "B/B63_hdrtri/B63_hdrtri17.c"
+  ],
+  "code": "as B57",
+  "cluster": "hdrtext",
+  "note": "both `trigraph ignored` and `trigraph converted to`; the code is right"
+ },
+ {
+  "id": "B60",
+  "line": 346,
+  "title": "a literal in a macro's argument that the macro drops or makes a string says its word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B60_droparg.c",
+   "B/B64_argdrop.c",
+   "B/B65_argstr.c",
+   "B/t/B60_droperr.c",
+   "B/t/B140_oddquote.c"
+  ],
+  "code": "pp_warn_lex/4 reads the file's text, not the run's output (ccl_pp.pl)",
+  "cluster": "litrun",
+  "note": "words that clang does not say, for 'ab' and \"\\q\"; and a used one (KEEP('ab')) has a note `expanded from macro` that clang has not, which a value beside it has. Reading the literals of the run's output with their places mends B60 to B62"
+ },
+ {
+  "id": "B61",
+  "line": 347,
+  "title": "a literal in an #if's condition says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B61_iflit.c",
+   "B/B66_iflit.c"
+  ],
+  "code": "the #if evaluator (ccl_pp.pl); pp_warn_lex/4",
+  "cluster": "litrun",
+  "note": "-Wmultichar, unknown escape, `character constant too long for its type`, also under `0 &&`"
+ },
+ {
+  "id": "B62",
+  "line": 347,
+  "title": "a literal on a line that a backslash continues is said at the first of the joined lines",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B62_contlit.c",
+   "B/B67_contlit.c"
+  ],
+  "code": "the logical line joins in ccl_pp.pl; pp_rawc knows the raw lines",
+  "cluster": "litrun",
+  "note": "in a statement, in adjacent strings; and one in a multi-line macro body used later says no word"
+ },
+ {
+  "id": "B63",
+  "line": 348,
+  "title": "a comment between a literal and the next token is said after the literal's word",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B63_commlit.c",
+   "B/B68_comlit.c"
+  ],
+  "cluster": "litrun",
+  "note": "SAME in both files: the block, the line and the later-line comment"
+ },
+ {
+  "id": "B64",
+  "line": 348,
+  "title": "a block comment's end that a backslash and a newline split: no word, and an extra one",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B64_splitend.c",
+   "B/B69_comsplit.c"
+  ],
+  "code": "pp_rawc (ccl_pp.pl 1813-1830)",
+  "cluster": "litrun",
+  "note": "clang: `escaped newline between */ characters at block comment end`; ours thinks the comment open and says `/* within` twice. The code is right"
+ },
+ {
+  "id": "B65",
+  "line": 349,
+  "title": "a raw string over several lines: a `/*' in it is said as a comment's",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B65_rawlines.cpp",
+   "B/B70_rawlines.cpp"
+  ],
+  "code": "pp_rawc_out for R\" (ccl_pp.pl 1813): to its end on the line alone",
+  "cluster": "litrun",
+  "note": "an extra word that clang does not say"
+ },
+ {
+  "id": "B66",
+  "line": 350,
+  "title": "trigraphs at C++ levels before C++17",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "B/t/B66_tri14.cpp",
+   "B/t/B66_tri11.cpp",
+   "B/t/B66_trignu14.cpp"
+  ],
+  "code": "the levels of -std (ccl_driver.pl): C++17 to C++26",
+  "note": "-std=c++14 is refused by name: C++17 is the baseline by the owner's rule, so the question does not arise"
+ },
+ {
+  "id": "B67",
+  "line": 350,
+  "title": "C++ [[nodiscard]] and warn_unused_result on functions, members, templates: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B67_nodisfn.cpp",
+   "B/B72_nodisc.cpp",
+   "B/t/B108_nodisuse.cpp"
+  ],
+  "code": "cpp reads and drops them; ir_fattr_of/3, fattr_unused (ccl_ir.pl 6669) are C's",
+  "cluster": "cppattr",
+  "note": "clang: `ignoring return value of function declared with 'nodiscard' attribute[: why]`; the C half has the words. The function's attributes must pass the desugaring under its mangled name"
+ },
+ {
+  "id": "B68",
+  "line": 351,
+  "title": "C++ [[nodiscard]] on a class or an enumeration: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B68_nodiscls.cpp",
+   "B/B73_nodisccls.cpp"
+  ],
+  "code": "as B67; C has neither: B134",
+  "cluster": "cppattr",
+  "note": "`ignoring return value of type 'E' declared with 'nodiscard' attribute [-Wunused-value]`; for `E{2};` ours says `expression result unused`, clang the nodiscard word"
+ },
+ {
+  "id": "B69",
+  "line": 351,
+  "title": "C++ [[nodiscard]] on a constructor: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B69_nodisctor.cpp",
+   "B/B74_nodiscctor.cpp"
+  ],
+  "code": "as B67",
+  "cluster": "cppattr",
+  "note": "`ignoring temporary created by a constructor declared with 'nodiscard' attribute`, `ignoring temporary of type 'H' ...`"
+ },
+ {
+  "id": "B70",
+  "line": 351,
+  "title": "C++ [[deprecated]] on functions, members, objects, templates: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B70_depfn.cpp",
+   "B/B75_deprfn.cpp"
+  ],
+  "code": "ir_deprecated_use/3 (ccl_ir.pl 8295) is C's; the desugaring drops the attribute",
+  "cluster": "cppattr",
+  "note": "the largest of the C++ attribute words; notes name 't<int>' for an instance"
+ },
+ {
+  "id": "B71",
+  "line": 351,
+  "title": "C++ [[deprecated]] on classes, enumerations, enumerators, aliases, namespaces, constructors: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B71_depcls.cpp",
+   "B/B76_deprenum.cpp",
+   "B/B77_deprcls.cpp"
+  ],
+  "code": "as B70",
+  "cluster": "cppattr",
+  "note": "an enumerator of a deprecated enumeration names the enumeration in its note"
+ },
+ {
+  "id": "B72",
+  "line": 352,
+  "title": "a library header's deprecated function: no note `expanded from macro '__attribute_deprecated__'`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B72_libdep.c",
+   "B/B78_libdepr.c",
+   "B/t/B72_libdep2.c"
+  ],
+  "code": "dr_dep_attr_note/4, dr_dep_attr_macro/2 (ccl_driver.pl 2923)",
+  "cluster": "macnote",
+  "note": "the first note, `expanded from macro '__MALLOC_DEPRECATED'`, is there; its body's macro in sys/cdefs.h (line 356) is not followed"
+ },
+ {
+  "id": "B73",
+  "line": 353,
+  "title": "warn_unused_result, pure and nodiscard on a void function in a header's prototype: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B73_hdrvoid/B73_hdrvoid.c",
+   "B/B79_hdrvoid/B79_hdrvoid.c"
+  ],
+  "code": "attr_void, attr_cp_void (ccl_ir.pl 1.6.124, 1.6.179) walk the file's declarations alone",
+  "cluster": "hdrdecl",
+  "note": "clang says each in the header; a header's declarations that define nothing are not walked by the lowering: the walk that B76 needs"
+ },
+ {
+  "id": "B74",
+  "line": 354,
+  "title": "a deprecated record of no name keeps the attribute on its declarator",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B74_deprec.c",
+   "B/B80_deprnoname.c",
+   "B/B82_deprtd.c"
+  ],
+  "code": "gattr(tagdep(..)) (ccl_ir.pl 8444, ccl_syntax.pl)",
+  "cluster": "unnamed",
+  "note": "clang: 'struct (unnamed at F:L:C)' is deprecated at the declaration, nothing at the object's uses; a typedef's by the typedef's name, said at the typedef too"
+ },
+ {
+  "id": "B75",
+  "line": 355,
+  "title": "a deprecated unnamed enumeration marks no enumerator",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B75_depenum.c",
+   "B/B81_deprnoenum.c"
+  ],
+  "code": "ir_dep_enumerator/4 (ccl_ir.pl 8359)",
+  "cluster": "unnamed",
+  "note": "as the record says; needs the key's column"
+ },
+ {
+  "id": "B76",
+  "line": 356,
+  "title": "a deprecated typedef, tag or member used in a header's prototype, typedef, record or extern: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B76_hdrdep/B76_hdrdep.c",
+   "B/B83_deprhdr/B83_deprhdr.c"
+  ],
+  "code": "ir_dep_base/2, ir_dep_param_list/1 (ccl_ir.pl 8436-8450) walk the file's own",
+  "cluster": "hdrdecl",
+  "note": "the header's items are in the unit; they are not walked for words. One walk of the own headers' declarations mends B73 and B76"
+ },
+ {
+  "id": "B77",
+  "line": 357,
+  "title": "a deprecated name in the operand of typeof says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B77_deptypeof.c",
+   "B/B86_deprtypeof.c"
+  ],
+  "code": "the read resolves typeof (ccl_syntax.pl)",
+  "cluster": "evalfold",
+  "note": "each of a variable, a call, a member; `typeof(OT)` too"
+ },
+ {
+  "id": "B78",
+  "line": 357,
+  "title": "a deprecated name in an array's bound says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B78_depbound.c",
+   "B/B87_deprbound.c",
+   "B/t/B78_depsizebound.c",
+   "B/t/B78_depsizeof.c"
+  ],
+  "code": "the read folds a bound (ccl_const_eval/2)",
+  "cluster": "evalfold",
+  "note": "an enumerator, sizeof of an object, a typedef, a member"
+ },
+ {
+  "id": "B79",
+  "line": 357,
+  "title": "a deprecated name in an enumerator's value says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B79_depenumval.c",
+   "B/B88_deprenumval.c"
+  ],
+  "code": "the read folds it",
+  "cluster": "evalfold",
+  "note": "a case label's is right already"
+ },
+ {
+  "id": "B80",
+  "line": 358,
+  "title": "a deprecated name in a _Generic's controlling expression, or in an association not chosen, says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B80_depgen.c",
+   "B/B89_deprgeneric.c"
+  ],
+  "code": "ccl_generic_pick/3 (ccl_syntax.pl)",
+  "cluster": "genericctl",
+  "note": "clang says an association not chosen too ('old' at default:)"
+ },
+ {
+  "id": "B81",
+  "line": 358,
+  "title": "a deprecated member given a value by its place after an item that elides a brace says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B81_depelide.c",
+   "B/B90_deprelide.c"
+  ],
+  "code": "dr_dep_member_path (ccl_driver.pl 2931), the lowering's path of the item",
+  "cluster": "depline",
+  "note": "{ 1, 2, 3, 4 } with a struct member and with an array member, global and local"
+ },
+ {
+  "id": "B82",
+  "line": 359,
+  "title": "a deprecated member in a compound literal's or a later declarator's list: the statement's line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B82_deplit.c",
+   "B/B91_deprcomplit.c",
+   "B/B92_deprlater.c"
+  ],
+  "code": "as B81 (ccl_driver.pl 2931)",
+  "cluster": "depline",
+  "note": "as the record says"
+ },
+ {
+  "id": "B83",
+  "line": 360,
+  "title": "a deprecated name that a macro writes beside the same name in the statement: no macro note",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B83_depmac.c",
+   "B/B93_macrobeside.c"
+  ],
+  "code": "ccl_driver.pl 2938 (the K-th macro of the statement)",
+  "cluster": "macnote",
+  "note": "`CALL + f()`, `V + ov`, `BAD(f())`"
+ },
+ {
+  "id": "B84",
+  "line": 361,
+  "title": "deprecated or warn_unused_result on a declaration after the use counts for the use",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B84_depafter.c",
+   "B/B94_attrafter.c"
+  ],
+  "code": "ir_fattr_of/3, ir_deprecated_use/3 read the merged type (ccl_ir.pl)",
+  "cluster": "attrline",
+  "note": "an extra word that clang does not say; the attribute's own line is kept, so uses at earlier lines of the same file could be left out"
+ },
+ {
+  "id": "B85",
+  "line": 362,
+  "title": "volatile alone on a declaration of a tag alone says none (clang says it with no place)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B85_voltag.c",
+   "B/B95_voltag.c"
+  ],
+  "code": "dr_ign_w/3 (ccl_driver.pl 4002)",
+  "cluster": "cspec",
+  "note": "clang 23's line is `warning: 'volatile' ignored on this declaration [-Wmissing-declarations]` with no file and line"
+ },
+ {
+  "id": "B86",
+  "line": 363,
+  "title": "restrict, inline, or a second storage word on a declaration of a tag alone is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "B/t/B86_restricttag.c",
+   "B/t/B86_inlinetag.c",
+   "B/t/B86_tdstatic.c",
+   "B/B96_tagstorage.c",
+   "B/t/B86_statictag.c"
+  ],
+  "code": "dr_spec_scan/2 (ccl_driver.pl 3947-4010); the read's specifiers",
+  "cluster": "cspec",
+  "note": "clang errs: restrict requires a pointer or reference; 'inline' can only appear on functions; cannot combine with previous 'typedef' declaration specifier. static/extern/register alone are right"
+ },
+ {
+  "id": "B87",
+  "line": 364,
+  "title": "`attribute declaration must precede definition` is never said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B87_precede.c",
+   "B/B97_attrprec.c"
+  ],
+  "code": "no rule: no such word in library/*.pl",
+  "cluster": "attrline",
+  "note": "wider than the record: not of a macro's name alone but of a function (visibility, weak, always_inline, deprecated), an object and a record. The code is right: the late attribute is dropped as clang drops it"
+ },
+ {
+  "id": "B88",
+  "line": 364,
+  "title": "the other words of -Wignored-attributes: 'noreturn' only applies to function types",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B88_igntable.c",
+   "B/B98_ignattrs.c"
+  ],
+  "code": "ccl_attrs.pl, dr_uattr_word (1.6.181)",
+  "note": "SAME: a typedef, an object, a member, a parameter, a local (1.6.181 did it)"
+ },
+ {
+  "id": "B89",
+  "line": 365,
+  "title": "`'hot' and 'cold' attributes are not compatible` over two declarations",
+  "state": "partly",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "B/t/B89_hotcold2.c",
+   "B/t/B89_hotcold.c",
+   "B/B99_hotcold.c"
+  ],
+  "code": "ccl_attr_pair/6 (dr_uattr, ccl_driver.pl 4104) is one declaration's",
+  "cluster": "attrline",
+  "note": "one declaration's two are refused right; `int g(void) hot; int g(void) cold;` is clang's error at the second and builds here (B89_hotcold2.c)"
+ },
+ {
+  "id": "B90",
+  "line": 365,
+  "title": "C++ -Wdynamic-class-memaccess is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B90_dynmem.cpp",
+   "B/B100_dynmem.cpp"
+  ],
+  "code": "ir memaccess (ccl_ir.pl memaccess_expr), the desugared class",
+  "cluster": "memaccess",
+  "note": "memset, memcpy, memmove, memcmp over a class with a table or a class that contains one; with its note `explicitly cast the pointer to silence this warning`"
+ },
+ {
+  "id": "B91",
+  "line": 366,
+  "title": "C++ -Wnontrivial-memaccess is not said (clang 23's flag is -Wnontrivial-memcall)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B91_nontriv.cpp",
+   "B/B101_nontriv.cpp"
+  ],
+  "code": "as B90",
+  "cluster": "memaccess",
+  "note": "`first argument in call to 'memset' is a pointer to non-trivially copyable type 'N' [-Wnontrivial-memcall]`; the record's flag name is C's ObjC one"
+ },
+ {
+  "id": "B92",
+  "line": 366,
+  "title": "-Wstrlcpy-strlcat-size is not said",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B92_strlcpy.c",
+   "B/B102_strlcpy.c",
+   "B/t/B92_strlcpychk.c"
+  ],
+  "note": "clang 23.1.6 says none either: by the header, by a declaration, by __builtin___strlcpy_chk, for Linux, macOS and FreeBSD"
+ },
+ {
+  "id": "B93",
+  "line": 366,
+  "title": "strncat's size word is C's alone",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B93_strncat.cpp",
+   "B/B103_strncat.cpp"
+  ],
+  "code": "strncat_size (ccl_ir.pl, 1.6.125), guarded by ccl_lang(c)",
+  "cluster": "memaccess",
+  "note": "clang++ says both forms with the note"
+ },
+ {
+  "id": "B94",
+  "line": 367,
+  "title": "-Wvisibility: a tag declared inside a parameter list",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B94_visib.c",
+   "B/B104_visib.c"
+  ],
+  "code": "ccl_syntax.pl: the reader keeps no record of a tag that is only declared",
+  "cluster": "tagscope",
+  "note": "`declaration of 'struct S' will not be visible outside of this function`; a tag that a prototype alone declares needs the scope of the parameter list"
+ },
+ {
+  "id": "B95",
+  "line": 367,
+  "title": "-Wincompatible-library-redeclaration over vprintf and its kin (a va_list parameter)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B95_vprintf.c",
+   "B/B105_vprintf.c",
+   "B/B105_vprintf2.c"
+  ],
+  "code": "ir_lib_redecl/4 (ccl_ir.pl 5895)",
+  "cluster": "libredecl",
+  "note": "clang names the target's own: `struct __va_list_tag *` on x86-64; vfprintf says `requires inclusion of the header <stdio.h>`; other targets' texts to be asked"
+ },
+ {
+  "id": "B96",
+  "line": 811,
+  "title": "a macro that the file defines twice is read as the run's end left it",
+  "state": "partly",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B96_twicedef.c",
+   "B/t/B96_twicemem.c",
+   "B/B106_mactwice.c",
+   "B/B107_macundef.c"
+  ],
+  "code": "dr_ macros at the end (ccl_driver.pl 3687-3760)",
+  "cluster": "macforce",
+  "note": "the word is right, its note names the last definition's line; a size word names 'memset' where clang names the macro 'CLR' (getImmediateMacroName) and adds a note that clang has not"
+ },
+ {
+  "id": "B97",
+  "line": 812,
+  "title": "a macro's body with # or ## is not put in place for a size's or a comma's word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B97_hashwords.c",
+   "B/B108_machash.c"
+  ],
+  "code": "dr_xtoks (ccl_driver.pl)",
+  "cluster": "machash",
+  "note": "'DO' call operates on ... in clang; a pasted name's notes say `<scratch space>:44: note: expanded from here`"
+ },
+ {
+  "id": "B98",
+  "line": 812,
+  "title": "C++: a plain call and a builtin's of one memory function on one line are both named by the builtin",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B98_twocalls.cpp",
+   "B/B109_plainbuiltin.cpp"
+  ],
+  "code": "memwritten (ccl_driver.pl/ccl_cpp_expr.pl 1.6.167)",
+  "cluster": "memname",
+  "note": "as the record says, in either order; the K-th call of the line would tell them apart"
+ },
+ {
+  "id": "B99",
+  "line": 813,
+  "title": "C++: a size's word in a global's initializer comes after the functions'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B99_globsize.cpp",
+   "B/B110_globsize.cpp"
+  ],
+  "code": "dr_warn_key (ccl_driver.pl 4864)",
+  "cluster": "cpporder",
+  "note": "the global's dynamic initializer is a function at the unit's end; its word needs the declaration's line as its key"
+ },
+ {
+  "id": "B100",
+  "line": 814,
+  "title": "C++: a size's word in a lambda's body comes after the enclosing function's",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B100_lamsize.cpp",
+   "B/B111_lamsize.cpp"
+  ],
+  "code": "as B99",
+  "cluster": "cpporder",
+  "note": "as B99"
+ },
+ {
+  "id": "B101",
+  "line": 815,
+  "title": "a wide or Unicode character constant of several characters is `lexical error`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B101_widechar.c",
+   "B/t/B101_u16char.c",
+   "B/t/B101_widechar.cpp",
+   "B/B112_widechar3.c"
+  ],
+  "code": "ccl_pp.pl 1678 (dr words of a literal), the two lexers",
+  "cluster": "literal",
+  "note": "clang: wide character literals may not contain multiple characters / Unicode character literals may not ...; ours says -Wmultichar and `expected expression` (C), `lexical error` (C++), `invalid suffix` for u8'ab' (B112)"
+ },
+ {
+  "id": "B102",
+  "line": 816,
+  "title": "designated bit-field items' words come in the members' order, clang's in the written order",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B102_bfdesig.c",
+   "B/B113_desbit.c"
+  ],
+  "code": "ir_io items (1.6.115, 1.6.116) at file scope and in a block (ccl_ir.pl)",
+  "cluster": "desigorder",
+  "note": "global and local; an array's and a plain member's are right (B129)"
+ },
+ {
+  "id": "B103",
+  "line": 317,
+  "title": "a chained comparison a < b < c is an ERROR in clang 23, taken here with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "B/t/B103_chaincmp.c",
+   "B/t/B103_chaincmp.cpp",
+   "B/t/B109_hdrcomma/B109_hdrcomma.c"
+  ],
+  "code": "no rule; beside ir_prec_warn/3 (ccl_ir.pl), dr_warn_words",
+  "cluster": "chain",
+  "note": "clang 23.1.6: `error: chained comparison 'X < Y < Z' does not behave the same as a mathematical expression [-Wparentheses]`, C and C++; == == and a parenthesized operand are fine. An error by default that -Wno-error=parentheses lowers"
+ },
+ {
+  "id": "B112",
+  "line": 815,
+  "title": "u8'ab' and U'xy' in C++",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B112_rawutf.cpp"
+  ],
+  "code": "the native lexer and ccl_lex",
+  "cluster": "literal",
+  "note": "`invalid suffix ''ab' on integer constant` here; clang: Unicode character literals may not contain multiple characters"
+ },
+ {
+  "id": "B114",
+  "line": 342,
+  "title": "a class member `typedef int;` or `const;` is refused as no item",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "B/t/B114_clstypedef.cpp",
+   "B/B58_memnothing.cpp"
+  ],
+  "code": "the class member rule (ccl_syntax.pl)",
+  "cluster": "cppspec",
+  "note": "clang warns (`typedef requires a name`, `declaration does not declare anything`) and builds; here `syntax error: could not read this item`"
+ },
+ {
+  "id": "B115",
+  "line": 333,
+  "title": "C++ over <stdlib.h>: abs(u) of an unsigned is ambiguous to clang++, taken here",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "B/t/B115_absover.cpp",
+   "B/t/B46_absplus.cpp"
+  ],
+  "code": "the overload ranking of extern \"C\" int abs(int) beside libc++'s overloads (ccl_cpp_overload.pl)",
+  "cluster": "abs",
+  "note": "clang: call to 'abs' is ambiguous, five candidates; `int n = abs(u)` with <cstdlib> also. The C function seems to be taken before the set is joined"
+ },
+ {
+  "id": "B116",
+  "line": 321,
+  "title": "a mem-initializer u({7}) of a scalar: `not lowered yet`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B116_meminitlist.cpp",
+   "B/t/B35_meminit.cpp"
+  ],
+  "code": "ccl_cpp_init.pl",
+  "cluster": "meminit",
+  "note": "invalid in clang too: cannot initialize non-class type 'unsigned char' with a parenthesized initializer list"
+ },
+ {
+  "id": "B117",
+  "line": 343,
+  "title": "a private member of an anonymous union is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "B/t/B117_anonstructpriv.cpp"
+  ],
+  "code": "ccl_cpp_class.pl (anonymous members)",
+  "cluster": "cppspec",
+  "note": "clang: anonymous union cannot contain a private data member"
+ },
+ {
+  "id": "B118",
+  "line": 321,
+  "title": "C++ return {{1}} says an extra `braces around scalar`; h({{2}}) of an int parameter is `not lowered yet`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B118_retbraces.cpp"
+  ],
+  "code": "ccl_cpp_stmt.pl (return of a list), ccl_cpp_overload.pl",
+  "cluster": "valline",
+  "note": "clang: `too many braces` alone for the return, and `no matching function ... cannot convert initializer list argument to 'int'` for h({{2}})"
+ },
+ {
+  "id": "B120",
+  "line": 812,
+  "title": "a comma whose left operand a macro's BODY writes says a word that clang does not say",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B120_macrocomma.c",
+   "B/t/B97_hashwords.c"
+  ],
+  "code": "ir comma's unused left operand (ccl_ir.pl), dr_token_line",
+  "cluster": "macsupp",
+  "note": "`#define LOG(x) (#x, x)`, `(3, x)`, `(\"a\", x)`: clang drops -Wunused-value where the operand lies in a macro's body (not in its argument); a FALSE warning on a common idiom"
+ },
+ {
+  "id": "B122",
+  "line": 304,
+  "title": "new int[2]{1, 2.5} and new signed char[2]{1, 300} narrow and are taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "B/t/B122_newarr.cpp",
+   "B/B19_newnarrow2.cpp"
+  ],
+  "code": "as B20",
+  "cluster": "newwords",
+  "note": "clang errs on both"
+ },
+ {
+  "id": "B124",
+  "line": 298,
+  "title": "`no matching constructor`: no candidate notes",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B124_candctor.cpp"
+  ],
+  "code": "as B15",
+  "cluster": "candnote",
+  "note": "implicit copy and move constructors' notes among them, `requires 2 arguments, but 1 was provided`"
+ },
+ {
+  "id": "B125",
+  "line": 298,
+  "title": "`no matching member function`: no candidate notes",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B125_candmember.cpp",
+   "B/t/B137_memberarg2.cpp",
+   "B/t/B138_twofew.cpp",
+   "B/B14_candnote3.cpp"
+  ],
+  "code": "as B15",
+  "cluster": "candnote",
+  "note": "counts: requires 1 argument, but 2 were provided; `requires at most 2 arguments`; `'k' declared here` for a single member"
+ },
+ {
+  "id": "B126",
+  "line": 298,
+  "title": "a function template that cannot be deduced: `not lowered yet: cannot_deduce('T')` with no line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B126_dedfail.cpp",
+   "B/B14_candnote4.cpp"
+  ],
+  "code": "cpp_deduce (ccl_cpp_deduce.pl), cpp_refuse",
+  "cluster": "candnote",
+  "note": "clang: no matching function for call to 't', note candidate template ignored: could not match 'T *' against 'int'"
+ },
+ {
+  "id": "B127",
+  "line": 815,
+  "title": "an empty character constant '' : no `empty character constant` word before the error",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B127_emptychar2.c",
+   "B/t/B127_emptychar.c",
+   "B/B112_widechar3.c"
+  ],
+  "code": "the two lexers; pp_warn_lex/4",
+  "cluster": "literal",
+  "note": "clang: warning: empty character constant [-Winvalid-pp-token], then expected expression"
+ },
+ {
+  "id": "B131",
+  "line": 346,
+  "title": "'' in a macro's argument is read on to the next quote: a WRONG VALUE with no error",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "B/t/B131_emptywrong.c",
+   "B/t/B131_strempty.cpp",
+   "B/t/B131_dropempty.cpp",
+   "B/t/B131_dropempty.c",
+   "B/t/B131_strempty.c"
+  ],
+  "code": "the preprocessor's character constant (ccl_pp.pl, and the native lexer ccl_lex_native/6 in module/cicilang.cicili)",
+  "cluster": "literal",
+  "note": "FIRST('', 1) + FIRST('', 20) prints 20, clang 21: `'', 1) + FIRST(''` was one constant. In C++ STR('') is refused (a valid program: clang warns alone). C11 6.4p3: a lone ' that matches no constant is undefined, clang ends the token at the second quote"
+ },
+ {
+  "id": "B133",
+  "line": 301,
+  "title": "a global float made of an int literal that it does not hold: no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B133_globarrconv.c",
+   "B/t/B133_globarrconv.cpp"
+  ],
+  "code": "global initializers' conversion words (ccl_ir.pl)",
+  "cluster": "evalfold",
+  "note": "`float f[2] = { 16777217, 1 };` and `float f = 16777217;` at file scope in C++: -Wimplicit-const-int-float-conversion"
+ },
+ {
+  "id": "B134",
+  "line": 350,
+  "title": "C: [[nodiscard]] on a struct or an enumeration says none at a call thrown away",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B134_nodisctypec.c",
+   "B/t/B130_wurfam.c"
+  ],
+  "code": "fattr_unused (ccl_ir.pl 6669): the function's attribute alone",
+  "cluster": "cppattr",
+  "note": "`ignoring return value of type 'R' declared with 'nodiscard' attribute[: e] [-Wunused-value]`"
+ },
+ {
+  "id": "B137",
+  "line": 298,
+  "title": "C++ s.k(\"a\") over void k(int): `no member named 'k' in 'S'`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B137_memberarg.cpp"
+  ],
+  "code": "the member call's lookup by arguments (ccl_cpp_overload.pl / ccl_cpp_expr.pl)",
+  "cluster": "candnote",
+  "note": "wrong words: the member is there. clang: cannot initialize a parameter of type 'int' with an lvalue of type 'const char[2]', note passing argument to parameter here"
+ },
+ {
+  "id": "B141",
+  "line": 294,
+  "title": "no macro note at a shift, a division by zero, excess items, a distinct-pointer or string comparison, braces",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B141_macnotes.c"
+  ],
+  "code": "as B11",
+  "cluster": "macnote",
+  "note": "seven kinds of word whose place a macro's body writes; each word is said, `note: expanded from macro 'SHL'` is not"
+ },
+ {
+  "id": "B142",
+  "line": 812,
+  "title": "words that clang holds back inside a macro's body are said: a && 5, a == a, &a == 0",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B142_macextra.c"
+  ],
+  "code": "ir_warn of constant_logical_operand, tautological-compare, tautological-pointer-compare (ccl_ir.pl); dr_token_line",
+  "cluster": "macsupp",
+  "note": "FALSE warnings: clang's Sema skips these where the operator's place is a macro's (isMacroID). With B120 one guard: is the operator written by a macro's body"
+ },
+ {
+  "id": "B143",
+  "line": 294,
+  "title": "an assignment as a condition and a precedence word that a macro writes are not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B143_macmissing.c"
+  ],
+  "code": "dr_token_line(assign_cond), (prec_bit) (ccl_driver.pl 3584, 4779) confirm by the raw tokens",
+  "cluster": "macnote",
+  "note": "`#define SETIF(a, b) if (a = b) ...`, `#define PREC(a, b) (a & b == 1)`: clang says each with a macro note at each of its lines"
+ },
+ {
+  "id": "B145",
+  "line": 308,
+  "title": "a function template's non-dependent words: clang says them at the definition and at each instance",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B145_dmitmplfn.cpp"
+  ],
+  "code": "as B25, B37",
+  "cluster": "tmpldef",
+  "note": "`signed char c = 300; int d = 1.5; if (t = 1)`: here each once, with no instance note"
+ },
+ {
+  "id": "B146",
+  "line": 308,
+  "title": "a generic lambda's instances: no `in instantiation of ... main()::(lambda)::operator()<int>` note",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "B/t/B146_lamwords.cpp"
+  ],
+  "code": "as B25 (ccl_cpp_lambda.pl)",
+  "cluster": "tmplinst",
+  "note": "the words are said twice as clang says them, without the notes"
+ },
+ {
+  "id": "B147",
+  "line": 299,
+  "title": "a namespace's class's static constexpr member's word comes before the earlier globals'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B147_nsinit.cpp"
+  ],
+  "code": "cpp static member words (ccl_cpp_init.pl 489), dr_warn_key",
+  "cluster": "cpporder",
+  "note": "order alone"
+ },
+ {
+  "id": "B121",
+  "line": 303,
+  "title": "a conversion's word in new int(4.5), new Q(303) and new int[2]{...} has no line: `F: warning: ...`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B121_newnoline.cpp",
+   "B/t/B19_newlines.cpp",
+   "B/t/B122_newarr.cpp"
+  ],
+  "code": "the new-expression's node carries no line (ccl_cpp_expr.pl)",
+  "cluster": "newwords",
+  "note": "a scalar, a class with a constructor and an array, on one line too; the aggregate's has its line"
+ },
+ {
+  "id": "B135",
+  "line": 350,
+  "title": "C: warn_unused_result on a pointer to a function: s.p(), s->p() and (*fp)() say none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B135_wurptr.c",
+   "B/t/B135_wurptr2.c",
+   "B/t/B130_wurfam.c"
+  ],
+  "code": "ir_fattr_result/3 (ccl_ir.pl 6669), by a name alone",
+  "cluster": "cppattr",
+  "note": "fp() is right; the attribute of the callee's type is not asked for a member or a dereference"
+ },
+ {
+  "id": "B136",
+  "line": 350,
+  "title": "C: a warn_unused_result call in ({ f(); }) and one arm's value of c ? f() : 2 thrown away",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B136_wurexpr2.c",
+   "B/t/B136_wurexpr.c"
+  ],
+  "code": "the unused-value walk (ccl_ir.pl)",
+  "cluster": "unusedwalk",
+  "note": "clang: the statement expression's last call too; `c ? f() : 2` says `expression result unused` for the 2 and `c ? f() : f()` one word fewer here"
+ },
+ {
+  "id": "B148",
+  "line": 317,
+  "title": "-Wparentheses-equality has no rule: if ((n == 1))",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B148_pareneq.c",
+   "B/B31_parencand.c"
+  ],
+  "code": "no rule; beside dr_paren_compare (ccl_driver.pl 3464), the condition of if and while",
+  "cluster": "defaultwarn",
+  "note": "a DEFAULT warning of clang not in the record's closing list: `equality comparison with extraneous parentheses` with two notes; not in a macro"
+ },
+ {
+  "id": "B149",
+  "line": 288,
+  "title": "C++ memset(o.b, 0, 12) through a reference parameter says an overflow word that clang++ does not",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B149_reffort.cpp",
+   "B/t/B1_lamthis.cpp"
+  ],
+  "code": "the object size walk (ccl_ir.pl), a reference's pointee",
+  "cluster": "fortify",
+  "note": "an extra word (true, but not clang's): clang++ knows no object behind a reference parameter"
+ },
+ {
+  "id": "B150",
+  "line": 338,
+  "title": "a logical not on a comparison's left in a return statement says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B150_lnotret.c"
+  ],
+  "code": "ir_lnot_warn/3 (ccl_ir.pl), dr_lnot_match/4 (ccl_driver.pl 3912)",
+  "cluster": "tokenconfirm",
+  "note": "`return !n == 1;` and `return !n & 1;` are silent; an initializer's, an if's, a while's and a call argument's are right"
+ },
+ {
+  "id": "B151",
+  "line": 367,
+  "title": "-Wimplicit-enum-enum-cast has no rule: enum E e = f of another enumeration",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B151_enumenum.c"
+  ],
+  "code": "no rule; beside the conversions (ir_convert words)",
+  "cluster": "defaultwarn",
+  "note": "DEFAULT in clang 23: initializer, assignment, argument, return, an enumerator of another enumeration"
+ },
+ {
+  "id": "B152",
+  "line": 367,
+  "title": "-Wvarargs has no rule: va_arg of char, short, _Bool, float; va_start of a promoted or a wrong parameter",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B152_varargs.c"
+  ],
+  "code": "no rule; the va builtins (ccl_ir.pl)",
+  "cluster": "defaultwarn",
+  "note": "three words, one with a note at the parameter"
+ },
+ {
+  "id": "B153",
+  "line": 367,
+  "title": "-Wnonnull and static array parameters have no rule: a null argument, an array too small",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "B/t/B153_nonnull.c"
+  ],
+  "code": "no rule; the C library's builtins' nonnull parameters need a table (memcpy, strlen)",
+  "cluster": "defaultwarn",
+  "note": "`null passed to a callee that requires a non-null argument [-Wnonnull]`; `array argument is too small; contains 2 elements, callee requires at least 3 [-Warray-bounds]`, notes at the parameter"
+ },
+ {
+  "id": "B154",
+  "line": 367,
+  "title": "-Wmemsize-comparison has no rule: memcmp(a, b, 3 == 3)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B154_memsize.c"
+  ],
+  "code": "no rule; beside ir memaccess (ccl_ir.pl)",
+  "cluster": "memaccess",
+  "note": "DEFAULT, two notes; memset, memcpy, strncmp, strncpy, strncat and kin"
+ },
+ {
+  "id": "B155",
+  "line": 367,
+  "title": "-Wmemset-transposed-args has no rule: memset(a, 3, 0)",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B155_memset0.c"
+  ],
+  "code": "no rule; as B154",
+  "cluster": "memaccess",
+  "note": "DEFAULT; none where the value is 0 too or the size is in parentheses"
+ },
+ {
+  "id": "B156",
+  "line": 332,
+  "title": "free(&x) of a local is refused by the safe part before -Wfree-nonheap-object could be said",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "B/t/B156_freestack.c"
+  ],
+  "code": "ck_ a borrow consumed (ccl_check.pl)",
+  "cluster": "safepart",
+  "note": "the owner's rule: a borrow is not freed; clang only warns"
+ },
+ {
+  "id": "B157",
+  "line": 367,
+  "title": "-Wdefault-const-init-var-unsafe and -field-unsafe have no rule: const int z; in a block",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B157_constinit.c"
+  ],
+  "code": "no rule; a local's declaration (ccl_ir.pl)",
+  "cluster": "defaultwarn",
+  "note": "DEFAULT in C; the struct's form with a note at the const member"
+ },
+ {
+  "id": "B158",
+  "line": 367,
+  "title": "printf(\"\", 1): `format string is empty` in clang, `data argument not used` here",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B158_fmtempty.c"
+  ],
+  "code": "ir_fmt_check/5 (ccl_ir.pl 4315), dr_fmt_words (ccl_driver.pl)",
+  "cluster": "defaultwarn",
+  "note": "-Wformat-zero-length; printf(\"\") with no argument is right"
+ },
+ {
+  "id": "B159",
+  "line": 367,
+  "title": "a string literal's index past its end says none: \"abc\"[5]",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B159_litindex.c"
+  ],
+  "code": "the array-bounds rule (ccl_ir.pl), a literal's array",
+  "cluster": "defaultwarn",
+  "note": "`array index 5 is past the end of the array (that has type 'char[4]')` and the word of -1"
+ },
+ {
+  "id": "B160",
+  "line": 321,
+  "title": "FALSE warnings: int y = 1u << 31, int z = 0xffffffff, signed char c = 0xff say -Wconstant-conversion",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B160_topbit.c",
+   "B/t/B160_topbit2.c",
+   "B/t/B160_topbit2.cpp"
+  ],
+  "code": "ir const_conv of a value as wide as its signed target (ccl_ir.pl, 1.6.122)",
+  "cluster": "constconv",
+  "note": "clang 23 says the same-width word only for a signed source whose value is written in decimal (255, 65535, 233); hexadecimal, octal and binary literals and every unsigned source are silent. 19 extra words in the second file; a common idiom, and -Werror stops a valid build"
+ },
+ {
+  "id": "B161",
+  "line": 367,
+  "title": "c <<= 9 over a char, s >>= 20 over a short: no shift count word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B161_shlassign.c"
+  ],
+  "code": "the shift words (ccl_ir.pl), an assignment's",
+  "cluster": "defaultwarn",
+  "note": "clang asks the width of the left operand's own type for a compound assignment"
+ },
+ {
+  "id": "B162",
+  "line": 367,
+  "title": "b > 1 and b < 0 over a _Bool say none; n > 2147483648 after n >= -2147483648 none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B162_boolrange.c",
+   "B/t/B162_boolrange2.c",
+   "B/t/B162_rangecmp.c"
+  ],
+  "code": "the tautological comparison words (ccl_ir.pl)",
+  "cluster": "defaultwarn",
+  "note": "-Wtautological-constant-compare for the bool; the second is lost only beside the first two comparisons of its || chain"
+ },
+ {
+  "id": "B163",
+  "line": 314,
+  "title": "const x9 = 1; at file scope is a syntax error here",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B163_implicitint.c"
+  ],
+  "code": "ccl_syntax.pl, a declaration with no type word",
+  "cluster": "cspec",
+  "note": "clang: `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int [-Wimplicit-int]`, an error too, and it goes on"
+ },
+ {
+  "id": "B164",
+  "line": 367,
+  "title": "an empty case range `case 5 ... 3:` says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B164_emptyrange.c"
+  ],
+  "code": "GNU case ranges (ccl_ir.pl, 1.6.79)",
+  "cluster": "defaultwarn",
+  "note": "clang: `empty case range specified` (no flag); the code is right"
+ },
+ {
+  "id": "B166",
+  "line": 367,
+  "title": "-Waddress-of-packed-member has no rule: &p.i of a packed struct",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B166_packedaddr.c"
+  ],
+  "code": "no rule; the packed layouts (ccl_infer.pl), a member's address (ccl_ir.pl)",
+  "cluster": "defaultwarn",
+  "note": "DEFAULT; at an initializer and an argument; clang drops it where the pointer goes to void * or char *"
+ },
+ {
+  "id": "B167",
+  "line": 315,
+  "title": "a null pointer constant that is no literal 0 in a local pointer is refused: p = 1 - 1, 0 * 1, '\\0', enum zero",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "B/t/B167_nulllocal.c",
+   "B/t/B167_nulllocal2.c",
+   "B/t/B167_nulllocal3.c",
+   "B/t/B167_nulllocal4.c",
+   "B/t/B167_nullconv.c"
+  ],
+  "code": "the check's null test of a value (ccl_check.pl, a pointer declared null 1.6.20)",
+  "cluster": "safepart",
+  "note": "C17 6.3.2.3p3: an integer constant expression of value 0. Here `plain pointer not consumed`, the value taken as new memory; clang builds with -Wnon-literal-null-conversion, which has no rule here either (globals and arguments build silently)"
+ },
+ {
+  "id": "B168",
+  "line": 367,
+  "title": "words of builtins: __builtin_assume with side effects, __sync nand, cpu strings, __atomic arguments",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B168_assume.c",
+   "B/t/B168_nand.c",
+   "B/t/B168_cpustr.c",
+   "B/t/B168_atomicarg.c"
+  ],
+  "code": "the builtins (ccl_ir.pl)",
+  "cluster": "builtinwords",
+  "note": "-Wassume, -Wsync-fetch-and-nand-semantics-changed, `invalid cpu feature string for builtin`, and the conversions of the values of __atomic_store_n, __atomic_fetch_add, __atomic_compare_exchange_n, __sync_fetch_and_add"
+ },
+ {
+  "id": "B169",
+  "line": 288,
+  "title": "-Wgnu-folding-constant: a block's static arrays with const int in their bound say none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B169_foldbound.c"
+  ],
+  "code": "ir_fold_warn/3, fold_vla (1.6.183) (ccl_ir.pl)",
+  "cluster": "evalfold",
+  "note": "`static int a[n]` over `const int n = 2`: three lines of clang; the file's form is said"
+ },
+ {
+  "id": "B170",
+  "line": 364,
+  "title": "`hot' on a label: `'hot' attribute only applies to functions' is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B170_labelattr.c"
+  ],
+  "code": "dr_uattr of a label (ccl_driver.pl, 1.6.167)",
+  "note": "`cold' on a label is said; one attribute of the two"
+ },
+ {
+  "id": "B173",
+  "line": 336,
+  "title": "sizeof and typeof of an __atomic or __sync builtin's call are `not lowered yet`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "B/t/B173_sizeofatomic.c",
+   "B/t/B173_sizeofatomic2.c"
+  ],
+  "code": "ccl_type_of/2 of the atomic builtins' calls (ccl_infer.pl)",
+  "note": "the type is the pointee's (a compare-exchange's is _Bool); clang also says -Wunevaluated-expression for those that write"
+ },
+ {
+  "id": "B174",
+  "line": 815,
+  "title": "\\u0041, \\u0001 and \\N{NULL} in a literal are taken below C23, clang errs",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "B/t/B174_ucnbasic.c"
+  ],
+  "code": "the escapes of the two lexers, ccl_pp.pl",
+  "cluster": "literal",
+  "note": "`character 'A' cannot be specified by a universal character name`, `universal character name refers to a control character`, up to C17; the fixture uniname.c itself builds with clang at -std=c23 alone"
+ },
+ {
+  "id": "B175",
+  "line": 346,
+  "title": "FALSE warnings: '\\u0041' is `multi-character character constant' and `too long for its type'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "B/t/B175_ucnchar.c",
+   "B/t/B175_ucnchar.cpp",
+   "B/t/B174_ucnbasic.c"
+  ],
+  "code": "pp_warn_lex/4's count of a literal's characters (ccl_pp.pl 1656-1830)",
+  "cluster": "literal",
+  "note": "one character by C23 6.4.4.5 and C++; the value is right, the two words are extra"
+ }
+]

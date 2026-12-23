@@ -1,1 +1,0 @@
-extern "C" int printf(const char *, ...); namespace n { enum K { t = 11 }; } int ov(n::K) { return 1; } int ov(int) { return 2; } int main() { enum class E { t = 5 }; printf("%d %d\n", ov(n::t), n::t + 1); n::K k = n::t; printf("%d\n", k); }

@@ -1,0 +1,166 @@
+{
+ "G170": {
+  "s": "done",
+  "why": "one walk of the lines keeps every name's definitions; 1,600 lines 2.9 s for 16; defs1.c"
+ },
+ "G46": {
+  "s": "done",
+  "why": "a complex value as clang has it; cplx1.c to cplx9.c"
+ },
+ "G47": {
+  "s": "done",
+  "why": "a complex value as clang has it; cplx1.c to cplx9.c"
+ },
+ "G48": {
+  "s": "done",
+  "why": "a complex value as clang has it; cplx1.c to cplx9.c"
+ },
+ "G163": {
+  "s": "done",
+  "why": "a complex value as clang has it; cplx1.c to cplx9.c"
+ },
+ "G166": {
+  "s": "done",
+  "why": "a complex value as clang has it; cplx1.c to cplx9.c"
+ },
+ "G167": {
+  "s": "done",
+  "why": "a complex value as clang has it; cplx1.c to cplx9.c"
+ },
+ "G49": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G50": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G51": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G53": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G122": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G126": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G127": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G165": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G4": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G5": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G6": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G7": {
+  "s": "done",
+  "why": "clang's classification of a record; abi1.c to abi6.c, abiwords.c"
+ },
+ "G56": {
+  "s": "done",
+  "why": "Apple arm64 va_arg; 41 types SAME by scratch/G/bin/darva.sh (needs a driver check), abi7.c"
+ },
+ "G57": {
+  "s": "done",
+  "why": "Apple arm64 va_arg; 41 types SAME by scratch/G/bin/darva.sh (needs a driver check), abi7.c"
+ },
+ "G58": {
+  "s": "done",
+  "why": "Apple arm64 va_arg; 41 types SAME by scratch/G/bin/darva.sh (needs a driver check), abi7.c"
+ },
+ "G3": {
+  "s": "done",
+  "why": "Apple arm64 va_arg; 41 types SAME by scratch/G/bin/darva.sh (needs a driver check), abi7.c"
+ },
+ "G162": {
+  "s": "done",
+  "why": "anbits1 to anbits7, bits1, bits2"
+ },
+ "G87": {
+  "s": "done",
+  "why": "assign1 to assign9"
+ },
+ "G100": {
+  "s": "done",
+  "why": "assign1 to assign9"
+ },
+ "G90": {
+  "s": "done",
+  "why": "stale: SAME, or clang refuses it too; out of the Not done list"
+ },
+ "G91": {
+  "s": "done",
+  "why": "stale: SAME, or clang refuses it too; out of the Not done list"
+ },
+ "G92": {
+  "s": "done",
+  "why": "stale: SAME, or clang refuses it too; out of the Not done list"
+ },
+ "G1": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G18": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G19": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G20": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G34": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G123": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G143": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G147": {
+  "s": "stays",
+  "why": "by design (RULES.md says why); no code"
+ },
+ "G35": {
+  "s": "stays",
+  "why": "a Mac alone proves it"
+ },
+ "G140": {
+  "s": "stays",
+  "why": "a Mac alone proves it"
+ },
+ "G141": {
+  "s": "stays",
+  "why": "a Mac alone proves it"
+ },
+ "G142": {
+  "s": "stays",
+  "why": "a Mac alone proves it"
+ }
+}

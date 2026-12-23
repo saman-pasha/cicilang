@@ -1,1 +1,0 @@
-an element of bag, a struct of the program that holds instances, has no copy: a function that copies an element is no function of this instance

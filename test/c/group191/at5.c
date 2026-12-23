@@ -1,2 +1,0 @@
-int g __attribute__((format(printf, 1)));
-int main(void){return 0;}

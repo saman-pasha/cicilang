@@ -1,0 +1,61 @@
+# area D's broken copies: (ID, FILE, OLD, NEW, [FIXTURES], WHAT)
+I = 'library/ccl_infer.pl'; R = 'library/ccl_ir.pl'; S = 'library/ccl_syntax.pl'; D = 'library/ccl_driver.pl'; C = 'library/ccl_cpp_stmt.pl'; P = 'library/ccl_pp.pl'
+COPIES = [
+ ('D1', I, "( integer(Y1), Y1 < W -> Y2 = Y1 ; Y2 is W - 1 )", "Y2 = Y1", ['cshift1.c'], "a shift's count held to the width less one"),
+ ('D2', I, "( ccl_w_cmp(Y, 0, <) -> ccl_w_neg(Y, Y1), ( Op == '<<' -> Op1 = '>>' ; Op1 = '<<' ) ; Y1 = Y, Op1 = Op ),", "Y1 = Y, Op1 = Op,", ['cshift1.c'], "a negative count is the other shift"),
+ ('D3', I, "V1 = V0 ), ( Rel == yes -> V = V1 ; ccl_cv_wrapped(T, V1, V) )", "V1 = V0 ), ( Rel == yes -> V = V1 ; ccl_cv_unsigned(T) -> ccl_cv_wrapped(T, V1, V) ; V = V1 )", ['coverflow1.c', 'cbound1.c'], "a signed sum wrapped at its step"),
+ ('D4', I, "ccl_const_eval(sizeof(E), V) :- nb_current('$ccl_cv_ub', none), !, ccl_cv_unwatched(sizeof(E), V).\n", "", ['cbound1.c', 'cbound2.c', 'cxub13.cpp', 'cxub1.cpp'], "sizeof's operand meets no undefined step"),
+ ('D5', I, "ccl_const_eval(bin(Op, A, B), V) :- nb_current('$ccl_cv_ub', none), memberchk(Op-Z,", "ccl_const_eval(bin(Op, A, B), V) :- fail, memberchk(Op-Z,", ['cbound1.c', 'cbound2.c', 'cxub13.cpp', 'cxub1.cpp'], "an operand of && that is not evaluated meets no undefined step"),
+ ('D6', S, "ccl_ub_fold_at(L, E, S) :- ccl_lang(c),", "ccl_ub_fold_at(L, E, S) :- fail, ccl_lang(c),", ['cbound1.c', 'cbound2.c'], "a bound over an undefined step folds with its note"),
+ ('D7', S, "ccl_cpp_ub(E, U) :- ccl_lang(cpp),", "ccl_cpp_ub(E, U) :- fail, ccl_lang(cpp),", ['cxub1.cpp', 'cxub2.cpp'], "C++ refuses a constant over an undefined step"),
+ ('D8', S, "ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), !,", "ccl_cpp_ub_vars(L, base(Q, _), Ds) :- fail, memberchk(constexpr, Q), !,", ['cxub1.cpp', 'cxub2.cpp', 'cxub3.cpp', 'cxub4.cpp', 'cxub6.cpp', 'cxub7.cpp', 'cxub8.cpp', 'cxub9.cpp', 'cxub11.cpp'], "a constexpr object's initializer over one"),
+ ('D9', R, "ir_const_defined(E) :- \\+ ccl_const_ub(E, _).", "ir_const_defined(_).", ['coverflow2.c', 'conv6.c', 'conv7.c', 'cbound2.c'], "a shift's word asks a defined operand"),
+ ('D10', R, "ir_ovf_top(_) --> [].", "ir_ovf_top(X) --> ir_ovf_in(X).", ['coverflow2.c'], "an overflow under ! or a conditional at the top says nothing"),
+ ('D11', R, "{ ir_us_truth(A, K), ( Op == '&&' -> K =:= 0 ; K =\\= 0 ) } -> [] ;", "{ fail } -> [] ;", ['coverflow2.c'], "an operand that the evaluation does not reach says no overflow"),
+ ('D12', R, "ir_neg_warn(E, T0) :- ( catch(ir_neg_overflow(E, T0, _), _, fail)", "ir_neg_warn(E, T0) :- ( catch(( fail, ir_neg_overflow(E, T0, _) ), _, fail)", ['coverflow2.c'], "a unary minus's overflow"),
+ ('D13', S, "ccl_ovf_word(E, W) :- ck_sub_term(X, E), memberchk(X, [bin(_, _, _), neg(_)]), !,", "ccl_ovf_word(E, W) :- fail, ck_sub_term(X, E), memberchk(X, [bin(_, _, _), neg(_)]), !,", ['cbound1.c', 'cbound2.c', 'cenum1.c'], "an overflow in a constant that the read folds"),
+ ('D14', R, "ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !,", "ir_conv_values(cond(C, A, B), _, Lv, Vs) :- fail, !,", ['conv1.c', 'conv2.c'], "each arm of a conditional is converted"),
+ ('D15', R, "ir_conv_values(comma(_, B), _, Lv0, Vs) :- !,", "ir_conv_values(comma(_, B), _, Lv0, Vs) :- fail, !,", ['conv1.c', 'conv2.c', 'conv3.c'], "a comma's right operand is converted"),
+ ('D16', R, "( Can == no -> Lv = dead ; Lv = Lv0 )", "Lv = Lv0", ['conv1.c', 'conv2.c', 'conv3.c', 'conv4.c', 'conv5.c', 'conv6.c', 'conv7.c', 'conv8.c'], "an arm that a constant condition leaves"),
+ ('D17', R, "\\+ ir_radix_literal(E, V0), Now = now", "Now = now", ['conv1.c', 'conv3.c', 'conv4.c', 'conv5.c', 'conv8.c'], "a hexadecimal literal of the target's width"),
+ ('D18', R, "ir_const_conv_word(E, ET, T, W) :- ET \\== unknown, catch(ir_int_fp_conv(E, ET, T, W), _, fail).", "ir_const_conv_word(_, _, _, _) :- fail.", ['conv2.c', 'conv3.c', 'conv4.c', 'conv5.c'], "an integer constant that a float does not hold"),
+ ('D19', R, "( H == Q2 -> Q1 = Q ;", "( H == none -> Q1 = Q ;", ['conv2.c', 'conv3.c', 'conv4.c', 'conv5.c'], "rounded down below the half"),
+ ('D20', R, "ir_int_fp_operands(Op, A, TA, B, TB) :- (", "ir_int_fp_operands(Op, A, TA, B, TB) :- fail, (", ['conv2.c', 'conv3.c', 'conv4.c', 'conv5.c'], "an integer constant beside a floating operand"),
+ ('D21', R, "ir_lit_bool_warn(E) :- ( catch(ir_lit_conv(E, base([], ['_Bool']), W), _, fail)", "ir_lit_bool_warn(E) :- ( catch(( fail, ir_lit_conv(E, base([], ['_Bool']), W) ), _, fail)", ['conv5.c', 'conv6.c', 'conv7.c', 'conv4.c'], "a floating literal as a truth value"),
+ ('D22', R, "ir_cmp_bool_fixed(Op, Side, Cst, KC, ET), fail )", "fail )", ['conv6.c', 'conv7.c', 'conv8.c', 'conv6.cpp', 'conv7.cpp', 'conv8.cpp'], "a truth value beside 1"),
+ ('D23', R, "ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(( member(c(CL, V, V), RCs), \\+ ir_case_as_wide(Is, CL, V, T0) ),", "ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(( member(c(CL, V, V), RCs) ),", ['conv1.c', 'conv3.c', 'conv4.c', 'conv5.c', 'conv8.c'], "a case as wide as its switch's condition"),
+ ('D24', R, "ir_expr_(sizeof_type(ET), N, T, i64) :- catch(ccl_resolve_type(ET, RT), _, fail), RT = arr(_, _), ir_is_vm(RT), !,", "ir_expr_(sizeof_type(ET), N, T, i64) :- fail, catch(ccl_resolve_type(ET, RT), _, fail), RT = arr(_, _), ir_is_vm(RT), !,", ['vlatype1.c', 'vlatype2.c'], "sizeof of a variable length array's type"),
+ ('D25', R, "ir_ptr_add(Op, P, PT, I, IT, IL, V) :- ir_elem(PT, E), ir_step_bytes(E, Bytes), !,", "ir_ptr_add(Op, P, PT, I, IT, IL, V) :- fail, ir_elem(PT, E), ir_step_bytes(E, Bytes), !,", ['vlaptr1.c', 'vlaptr2.c'], "p + 1 over a row"),
+ ('D26', R, "ir_stmt_(typedef(_, Vs)) :- ccl_lang(c), \\+ \\+ (", "ir_stmt_(typedef(_, Vs)) :- fail, \\+ \\+ (", ['vlatype1.c', 'vlatype2.c', 'vlatype3.c'], "a typedef's bounds are evaluated where it stands"),
+ ('D27', R, "ir_expr_(cast(T0, E), V, T, LL) :- ir_vm_raw(T0), !,", "ir_expr_(cast(T0, E), V, T, LL) :- fail, ir_vm_raw(T0), !,", ['vlaptr1.c', 'vlaptr2.c', 'vlaptr3.c', 'vlatype1.c', 'vlatype2.c', 'vlatype3.c'], "a cast to a pointer to a row"),
+ ('D28', R, "( ir_step_bytes(E, Sz) -> true ; ir_step_size(E, Sz) )", "ir_step_size(E, Sz)", ['vlaptr1.c', 'vlaptr2.c', 'vlaptr3.c'], "the difference of two such pointers"),
+ ('D29', S, "( { ccl_lang(cpp) } -> ccl_cond_expr(N) ; ccl_assign_expr(N) )", "ccl_cond_expr(N)", ['vlabound1.c', 'vlabound2.c', 'vlabound3.c'], "a bound that is an assignment"),
+ ('D30', S, "O1 = o(_, X, _, Join), Join \\== apart,", "O1 = o(_, X, _, Join),", ['udl4.cpp', 'udl6.cpp', 'udl5.cpp'], "a name after white space is no suffix"),
+ ('D31', S, "ccl_udl_spelled(int(N), Sp, spelled(int(N), A)) :- integer(N),", "ccl_udl_spelled(int(N), Sp, spelled(int(N), A)) :- fail, integer(N),", ['udl1.cpp', 'udl2.cpp', 'udl3.cpp'], "a literal's spelling for a raw operator"),
+ ('D32', S, "( I0 >= 1 -> I = I0 ; I = 1 )", "I = 1", ['udl1.cpp', 'udl2.cpp', 'udl3.cpp'], "the line's literal that as many pairs follow"),
+ ('D33', S, "( ccl_lang(cpp) -> \\+ ccl_std_at_least(14) ; \\+ ccl_c23_ ), atom_codes(A, Cs), ccl_dq_scan(", "fail, atom_codes(A, Cs), ccl_dq_scan(", ['digsep1.c', 'digsep3.c', 'digsep4.c'], "a digit separator before C23"),
+ ('D34', S, "\n    (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \\== K ->", "\n    (   fail, ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \\== K ->", ['tagkind2.c', 'tagkind3.c'], "a tag of one kind named as another"),
+ ('D35', S, "( Own == yes -> D1 =:= D ; true )", "true", ['tagkind1.c'], "a block's own tag of another kind"),
+ ('D36', S, "( Sto == static, St0 \\== static -> ccl_refuse_noted(", "( fail -> ccl_refuse_noted(", ['stnon1.c', 'stnon2.c'], "static after a declaration that is not"),
+ ('D37', S, "ccl_undecl_bounds(T) :- nonvar(T), (", "ccl_undecl_bounds(T) :- fail, (", ['bound1.c', 'bound2.c', 'bound3.c'], "a bound that names nothing"),
+ ('D38', S, "\\+ memberchk(K, [offsetof, stmt_expr, init, str, wstr])", "true", ['bound7.c'], "offsetof's designator is no name of the scope's"),
+ ('D39', S, "\\+ catch(ccl_tag(I, _), _, fail), ccl_here(F, _), catch(dr_class_declared(F, I, L0), _, fail), !.", "fail, ccl_here(F, _), catch(dr_class_declared(F, I, L0), _, fail), !.", ['incmem1.cpp'], "a member of a class declared only"),
+ ('D40', R, "ir_anon_brace_col(F, L, K, C) :- dr_src_line(F, L, Line),", "ir_anon_brace_col(F, L, K, C) :- fail, dr_src_line(F, L, Line),", ['bfanon1.c'], "an unnamed record's key is the one that a brace follows"),
+ ('D41', C, "cpp_tuple_tag(T, C) :- catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail), atom(C), C \\== anon.\n", "", ['tuple1.cpp', 'tuple2.cpp', 'tuple6.cpp'], "the tuple protocol over a plain struct"),
+ ('D42', C, "cpp_class_of_type(T, C), cpp_member_get(C, 8), !.", "fail, cpp_class_of_type(T, C), cpp_member_get(C, 8), !.", ['tuple3.cpp', 'tuple4.cpp', 'tuple5.cpp', 'tuple2.cpp'], "a member get before the function"),
+ ('D43', D, "dr_lex_macro_types(Ts0, Ts1, Ts) :- findall(M-B, (", "dr_lex_macro_types(Ts0, Ts1, Ts) :- findall(M-B, ( fail,", ['lexs8.c', 'lexs9.c', 'lexs10.c', 'lexs23.c', 'lexs25.c', 'lexs26.c'], "a macro's type before a lexical stop"),
+ ('D44', D, "Hs), Hs \\== [], !,\n    file_directory_name(File, Dir),", "Hs), fail, !,\n    file_directory_name(File, Dir),", ['lexs8.c', 'lexs9.c', 'lexs10.c', 'lexs25.c'], "a header's type before a lexical stop"),
+ ('D45', D, "( ccl_lang(cpp) -> dr_lex_cpp_plain(Ts2, none, Ts) ; Ts = Ts2 )", "Ts = Ts2", ['lexs1.cpp', 'lexs2.cpp', 'lexs3.cpp', 'lexs4.cpp'], "C++'s forms before a lexical stop"),
+ ('D46', D, "dr_lex_note([W], F, Ts) :-", "dr_lex_note([W], F, Ts) :- fail,", ['lexs24.c', 'lexs27.c', 'lexs28.c', 'lexs29.c', 'lexs30.c'], "the note of the open bracket"),
+ ('D47', D, "dr_lex_open_quote(File, L) :- catch((", "dr_lex_open_quote(File, L) :- catch(( fail,", ['lexs31.c', 'lexs32.c', 'lexs33.c', 'lexs34.c', 'lexs35.c', 'lexs36.c', 'lexs37.c', 'lexs38.c'], "a literal left open"),
+ ('D48', D, "dr_refusal_notes(M, _, L) :- nb_current(", "dr_refusal_notes(M, _, L) :- fail, nb_current(", ['tagkind2.c', 'stnon1.c'], "a refusal's notes"),
+ ('D49', D, "dr_syn_known_types(Tys0, Tys) :- nb_current(", "dr_syn_known_types(Tys0, Tys) :- fail, nb_current(", ['lexs23.c', 'lexs25.c', 'lexs26.c', 'lexs27.c', 'lexs28.c'], "a header's type to the stopped read"),
+ ('D50', S, "ccl_undecl_bound(B) :- ccl_named_in(X, B), X = member(id(O), M),", "ccl_undecl_bound(B) :- fail, X = member(id(O), M),", ['bound2.c', 'bound3.c', 'bound4.c', 'bound5.c', 'bound6.c'], "a bound that names no member"),
+]
+# each copy's fixtures and the rest of its topic's of the same language (never a lexs*.cpp's 24)
+import re as _re
+_ALL = '''cbound1.c cbound2.c cenum1.c conv1.c conv1.cpp conv2.c conv2.cpp conv3.c conv3.cpp conv4.c conv4.cpp conv5.c conv5.cpp conv6.c conv6.cpp conv7.c conv7.cpp conv8.c conv8.cpp coverflow1.c coverflow2.c cshift1.c cxub1.cpp cxub11.cpp cxub13.cpp cxub2.cpp cxub3.cpp cxub4.cpp cxub6.cpp cxub7.cpp cxub8.cpp cxub9.cpp digsep1.c digsep3.c digsep4.c tuple1.cpp tuple2.cpp tuple3.cpp tuple4.cpp tuple5.cpp tuple6.cpp udl1.cpp udl2.cpp udl3.cpp udl4.cpp udl5.cpp udl6.cpp vlabound1.c vlabound2.c vlabound3.c vlaptr1.c vlaptr2.c vlaptr3.c vlatype1.c vlatype2.c vlatype3.c'''.split()
+def _more(fx):
+    k = {(_re.match('[a-z]+', f).group(), f.rsplit('.', 1)[1]) for f in fx}
+    return fx + [f for f in _ALL if f not in fx and (_re.match('[a-z]+', f).group(), f.rsplit('.', 1)[1]) in k]
+COPIES = [(i, f, o, n, _more(x), w) for i, f, o, n, x, w in COPIES]

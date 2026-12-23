@@ -1,0 +1,1159 @@
+[
+ {
+  "id": "D1",
+  "line": 37,
+  "title": "An excess item of no literal beside a list of its own shape is said at the declaration line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/D1_excess.c",
+   "D/D1_excess2.c",
+   "D/D1_excess_same.c",
+   "D/D1_excess_shape.c",
+   "D/t/D73_complit.c",
+   "D/t/D72_excess.cpp"
+  ],
+  "code": "dr_excess_line/5 and the lists it splits, ccl_driver.pl:3329; ir_excess_of/3, ir_excess_rest_of/2, ccl_ir.pl:6982",
+  "cluster": "excess-line",
+  "note": "clang says each `excess elements` at its first excess item's line; two rows `{ k, k,\\n k }` alike are both said at the declaration's line (5 of 9 words wrong), in C++ (an error) too. The lowering knows the list's path; it could carry the row's index beside the shape, or the reader a line per item."
+ },
+ {
+  "id": "D2",
+  "line": 38,
+  "title": "An excess item in a brace-elided list whose first scalar does not single it out has the declaration line",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/D2_elided.c",
+   "D/D2_excess_elided.c"
+  ],
+  "code": "dr_excess_line/5 and the lists it splits, ccl_driver.pl:3329; ir_excess_of/3, ir_excess_rest_of/2, ccl_ir.pl:6982",
+  "cluster": "excess-line",
+  "note": "The same cause as D1; D2_excess_elided.c (one list, unique) is right already."
+ },
+ {
+  "id": "D3",
+  "line": 39,
+  "title": "With -g the code of a file put in place stands at the #include line of the program's file",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/D3_gline/D3_gline.c",
+   "D/D3_g_put/D3_g_put.c",
+   "D/t/D81_ghdr/D81b.c"
+  ],
+  "code": "the splice of an #include inside an item, ccl_include.pl (0.310); the !DILocation writer of ccl_ir.pl (ir_dbg_mfile/2 and the place writer, ccl_ir.pl:399-428)",
+  "cluster": "gline",
+  "note": "clang writes a DILexicalBlockFile of the included file and its own lines; we write line 5 of the program's file for each statement. The statement's line must carry its file (a place file:line in the line field, as #line's places do)."
+ },
+ {
+  "id": "D4",
+  "line": 259,
+  "title": "A bit-field of an unnamed record in a header is taken with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "D/D4_hdrbf/D4_hdrbf.c",
+   "D/D4_bitanon/D4_bitanon.c",
+   "D/D4_bitanon/D4_bitanon_cpp.cpp"
+  ],
+  "code": "ccl_mf_bits/4, ccl_mf_known/1, ccl_syntax.pl:4478-4500",
+  "cluster": "member-fault",
+  "note": "clang: `h.h:1: error: bit-field 'b' has non-integral type 'struct (unnamed at ./h.h:1:12)'`; ours says nothing of it. The name wants the header's path as clang spells it and the key's column; the file's own are done."
+ },
+ {
+  "id": "D5",
+  "line": 259,
+  "title": "A member's array bound that names nothing or no member is taken or said by the wrong word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "D/D5_b1.c",
+   "D/D5_b2.c",
+   "D/D5_b3.c",
+   "D/D5_b4.c",
+   "D/D5_b5.c",
+   "D/D5_b6.cpp",
+   "D/D5_bound.c",
+   "D/D5_bound_untyped.c",
+   "D/D5_bound_untyped2.c",
+   "D/D5_bound_untyped3.cpp",
+   "D/D5_bound_untyped4.c",
+   "D/t/D74_b1.c",
+   "D/t/D74_b5.c",
+   "D/t/D74_b6.c",
+   "D/t/D74_bounds.c"
+  ],
+  "code": "ccl_mf_fault/4, ccl_mf_vla_bound/1, ccl_syntax.pl:4504",
+  "cluster": "member-fault",
+  "note": "`struct C { int a[zz]; };` builds in silence (sizeof of it too); clang: `use of undeclared identifier 'zz'`. A typedef's record, a union, a bit-field's width `int b : zz` and `[sizeof(struct Nope)]` are taken too; `[p.x]` of an int and `[q.w]` say the VLA word or nothing."
+ },
+ {
+  "id": "D6",
+  "line": 260,
+  "title": "A member of an incomplete class in a C++ record of the program's header is taken, or said at the maker",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "D/D6_incmem/D6_incmem.cpp",
+   "D/D6_incmem/D6_incmem2.cpp"
+  ],
+  "code": "cpp_class_l's layout, the member lines kept by name and type, ccl_cpp.pl:640-700; dr_value_text(incomplete_field(N)), ccl_driver.pl:2443",
+  "cluster": "member-fault",
+  "note": "clang++: `h.h:5: error: field has incomplete type 'I'` with its note, for each. Ours takes the header with no word where no object is made (D6_incmem.cpp builds), and else says it at the program's file with the header's line number (D6_incmem2.cpp:6)."
+ },
+ {
+  "id": "D7",
+  "line": 268,
+  "title": "A lexical stop after a header's typedef, a macro's type or a name of no known kind is `lexical error`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D7_lex_hdrtypedef/D7_lex_hdrtypedef.c",
+   "D/D7_lex_hdrtypedef/D7b_lex_macrotype.c",
+   "D/D7_lex_hdrtypedef/D7d_lex_std.c",
+   "D/D7_lex_hdrtypedef/D7e_lex_unknown.c",
+   "D/D7_lex_hdrtypedef/D7f_lex_unknown.c",
+   "D/D7_lex_hdrtypedef/D7c_lex_std.c"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087; dr_lex_types/2, dr_lex_unknown_head/3",
+  "cluster": "lexical-stop",
+  "note": "clang: `mytype @;`, `MT @;` and `uint32_t @;` expect an identifier or `(`; `foo @;` is `use of undeclared identifier 'foo'`. The walk reads the file's own tokens alone: the preprocessed run's symbol table (ccl_typedef_of/2) and the macros' texts are not asked. `uint32_t x = @` is right."
+ },
+ {
+  "id": "D8",
+  "line": 269,
+  "title": "In C++ a lexical stop in or after a namespace, a class, a base, a linkage block is `lexical error`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/D9_lex_ns.cpp",
+   "D/D9b_lex_ns.cpp",
+   "D/D10_lex_class.cpp",
+   "D/D10d_lex_base.cpp",
+   "D/D10e_lex_base.cpp",
+   "D/D13_lex_externc.cpp",
+   "D/D13b_lex_externc.cpp",
+   "D/D10b_lex_class.cpp",
+   "D/D10c_lex_afterclass.cpp"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087; dr_lex_cpp_only/1",
+  "cluster": "lexical-stop",
+  "note": "clang++ says the place's words (`expected expression`, `expected ';' at end of declaration`, `expected class name`). dr_lex_cpp_only/1 gives up where the file holds any form of C++'s alone BEFORE the stop, however far; a walk that knows a namespace's, a class's and a linkage's brace mends all six."
+ },
+ {
+  "id": "D9",
+  "line": 269,
+  "title": "In C++ a lexical stop beside a lambda, a template or a C++ attribute is `lexical error`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/D11_lex_lambda.cpp",
+   "D/D11b_lex_lambda.cpp",
+   "D/D12_lex_template.cpp",
+   "D/D12b_lex_template.cpp",
+   "D/D15c_lex_attr.cpp"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087; dr_lex_cpp_only/1",
+  "cluster": "lexical-stop",
+  "note": "The same guard, dr_lex_cpp_only/1: a `[` that follows no value and the word `template` before the stop."
+ },
+ {
+  "id": "D10",
+  "line": 269,
+  "title": "A designator's and a C23 attribute's stop: the word is right, the note `to match this '('` is not said",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D14_lex_desig.cpp",
+   "D/D14b_lex_desig.c",
+   "D/D14c_lex_desig.c",
+   "D/D14d_lex_desig.cpp",
+   "D/D15_lex_attr.c",
+   "D/D15b_lex_attr.c"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087; dr_match_note/4, ccl_driver.pl:1452",
+  "cluster": "bracket-note",
+  "note": "The record's designator and C23 attribute are read since; what is left is D35's note. (D15 in C23 mode: SAME but the note.)"
+ },
+ {
+  "id": "D11",
+  "line": 269,
+  "title": "A stop at a reference's name: the word is right, the note of the open bracket is not said",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D16_lex_ref.cpp",
+   "D/D16b_lex_ref.cpp",
+   "D/D16c_lex_ref.cpp"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087",
+  "cluster": "bracket-note",
+  "note": "`(r @)` and `int f(int &@);` say `expected ')'` as clang++; only the note is missing."
+ },
+ {
+  "id": "D12",
+  "line": 270,
+  "title": "A stop in a parameter list inside a parameter list, `int f(int (*g)(@));`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D17_lex_paramlist.cpp",
+   "D/D17b_lex_paramlist.c"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087 (paren(nested))",
+  "cluster": "lexical-stop",
+  "note": "clang: `expected parameter declarator`, then `expected ')'` and its note in C (ours the first alone); clang++: `use of undeclared identifier 'g'` and `expected expression`, ours `lexical error`."
+ },
+ {
+  "id": "D13",
+  "line": 271,
+  "title": "Two values after `{` in a C++ list: the word is right, the note names the function's brace",
+  "state": "partly",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D18_two_values.cpp",
+   "D/D18b_two_values.cpp",
+   "D/D18c_two_values.cpp",
+   "D/D18d_two_values.cpp",
+   "D/D19_stop_hdrtypedef/D19e.c",
+   "D/D19_stop_hdrtypedef/D19g.c"
+  ],
+  "code": "dr_match_note/4, dr_open_line/6, ccl_driver.pl:1448-1453",
+  "cluster": "bracket-note",
+  "note": "`int x = { 1 2 };` says `expected '}'` as clang++, but `to match this '{'` stands at the line of the function's `{`: dr_open_line/6 walks past the list's brace, in C too (D19e.c). A wrong line is worse than none. (nd.txt 390's record is the same item.)"
+ },
+ {
+  "id": "D14",
+  "line": 273,
+  "title": "A header's typedef name at a statement's head is no type to the stopped read's walk",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D19_stop_hdrtypedef/D19_stop_hdrtypedef.c",
+   "D/D19_stop_hdrtypedef/D19d.c",
+   "D/D19_stop_hdrtypedef/D19f.c",
+   "D/D19_stop_hdrtypedef/D19b.c",
+   "D/D19_stop_hdrtypedef/D19c.c",
+   "D/D19_stop_hdrtypedef/D19g.c"
+  ],
+  "code": "dr_syn_stop/4, dr_syn_types_note/1, dr_syn_file_types/2, ccl_driver.pl:1500-1890",
+  "cluster": "hdr-types",
+  "note": "`mytype a b;` is `syntax error: could not read this item`, `mytype * ;` `expected expression`, `mytype(a) = 1 2;` `expected ';' after expression`. dr_syn_file_types/2 lexes the program's file alone; the symbol table that the parse kept (ccl_typedef_of/2) would answer for the headers. The same change mends D7."
+ },
+ {
+  "id": "D15",
+  "line": 274,
+  "title": "A C++ name after a literal with white space between is taken for its suffix: an invalid program builds",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "D/D20_lit_suffix.cpp",
+   "D/D20b_lit_suffix.cpp",
+   "D/D21_lit_suffix2.cpp",
+   "D/t/D91_udlspace2.cpp",
+   "D/t/D91_udlspace.cpp",
+   "D/t/D91_udlspace3.cpp"
+  ],
+  "code": "ccl_udl//2, ccl_syntax.pl:6066; the native lexer ccl_lex_native/6 of module/cicilang.cicili and ccl_syntax.pl's DCG; ccl_pp's joined tokens",
+  "cluster": "native-lexer",
+  "note": "`int a = 1 _y;` with an operator\"\"_y in scope builds and calls it, where clang++ says `expected ';' at end of declaration`; without one the words are `undeclared('op.literal_x.1')` or a safe part's. The lexers would give the suffix joined (a tok(udl(...)) or a mark), which is D17's change too."
+ },
+ {
+  "id": "D16",
+  "line": 281,
+  "title": "C17's `1'000` is read as C23's separated number",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [
+   "D/D22_digitsep.c",
+   "D/D22b_digitsep.c",
+   "D/D22d_digitsep.c",
+   "D/D22c_digitsep.c"
+  ],
+  "code": "ccl_pp_number//1, ccl_syntax.pl:579; the native lexer ccl_lx_* of module/cicilang.cicili (told no level); ccl_pp.pl's pp-numbers",
+  "cluster": "native-lexer",
+  "note": "Below C23 (and C++14) clang ends the number at the `'`: `missing terminating ' character` and `expected ';'`, or a multi-character constant follows. Ours takes it at every level. The native lexer must be told the level: a module rebuild. The macro's argument form (D22d) is the same already."
+ },
+ {
+  "id": "D17",
+  "line": 283,
+  "title": "A raw literal operator gets the value's decimal digits, not the literal's spelling",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "D/D23_rawlit.cpp",
+   "D/D24_rawlit2.cpp",
+   "D/t/D90_rawlit.cpp",
+   "D/t/D90_rawlit2.cpp"
+  ],
+  "code": "ccl_udl_spelled/4 and ccl_udl_line/3, ccl_syntax.pl:6070-6085; cpp_udl_text/2, ccl_cpp_expr.pl:821; the native lexer",
+  "cluster": "native-lexer",
+  "note": "A program built wrong in silence: `0x10_n` through a macro gives \"16\" (2 characters for 4), and two spellings of one value on one line, `0x10_n, 16_n`, both \"16\". The line is searched for the spelling since tokens hold none; the lexers must hand it with the token (spelled/2 exists as a node)."
+ },
+ {
+  "id": "D18",
+  "line": 438,
+  "title": "`-M`'s and `-MD`'s compiler headers are this compiler's own files",
+  "state": "confirmed",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "D/t/D25_mstddef.c"
+  ],
+  "code": "dr_deps_text/5, dr_deps_file/4, ccl_driver.pl:787-850",
+  "cluster": "deps",
+  "note": "clang names its resource directory's stddef.h with its __stddef_*.h parts, stdarg.h, limits.h; ours names library/include/'s one file each, which is what the build read: make's rule is true so. endian.h of clang 23's resource directory is in clang's list alone."
+ },
+ {
+  "id": "D19",
+  "line": 439,
+  "title": "In C++ `-M` writes libc++'s headers by /usr/lib/llvm-23/include, not clang++'s bin/../include path",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D26_mlibcxx.cpp"
+  ],
+  "code": "the include path of libc++ and the dependency writer, dr_deps_text/5, ccl_driver.pl:787-850",
+  "cluster": "deps",
+  "note": "Both name one file; clang++ writes `/usr/lib/llvm-23/bin/../include/c++/v1/cstddef`, its driver's own directory. Ours could write the path by the tree's bin where it has one, but this compiler has no such directory: a word alone."
+ },
+ {
+  "id": "D20",
+  "line": 440,
+  "title": "`-M`'s order of a C++ file's headers",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D27_morder.cpp",
+   "D/t/D26_mlibcxx.cpp",
+   "D/t/D27_morder.c"
+  ],
+  "code": "dr_deps_text/5, ccl_driver.pl:787-850",
+  "cluster": "deps",
+  "note": "Over <cstdlib>, <cstddef> with <utility> (114 headers) and four C headers the order was clang's, the compiler's own headers aside. No form that differs was found; the record's words can go or name one."
+ },
+ {
+  "id": "D22",
+  "line": 442,
+  "title": "`_Pragma(\"message(...)\")` and `_Pragma(\"GCC warning ...\")` say no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/t/D29_pragmamsg.c",
+   "D/t/D29_pragmamsg2.c",
+   "D/t/D29_pragmamsg3.c"
+  ],
+  "code": "pp_msg_text/3 and kin, ccl_pp.pl:1428, 3430",
+  "cluster": "scratch-count",
+  "note": "clang: `D29_pragmamsg.c:1: warning: hello [-W#pragma-messages]` and `<scratch space>:4: note: expanded from here`. The warning alone could be said, its note's line is a count of the scratch space's tokens, the headers' too, which a kept read does not hold; a file with no header (these three) can be counted."
+ },
+ {
+  "id": "D24",
+  "line": 445,
+  "title": "A C++ object that the run time makes says its words after the later lines'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D31_ginitorder.cpp",
+   "D/t/D31_ginitorder2.cpp"
+  ],
+  "code": "cpp_ginit_put/4 and cpp_ginit_items, ccl_cpp_init.pl; the order of the words, dr_ir_warnings_/3, ccl_driver.pl:3051",
+  "cluster": "word-order",
+  "note": "`int z = f() ? (3, 4) : 5;` is said after main's; and `char w = f() ? 1000 : 2;` says no `-Wconstant-conversion` at all (D39). The words could be sorted by the declaration's line, which the constructor's statements keep."
+ },
+ {
+  "id": "D25",
+  "line": 450,
+  "title": "A Mac host's `-MJ` entry with no target writes the embedded LLVM's triple",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [
+   "D/t/D34_linkerver.c"
+  ],
+  "code": "dr_mj_entry, dr_mj_triple, dr_mj_apple, ccl_driver.pl:60-90; ccl_llvm_triple/1",
+  "cluster": "mj",
+  "note": "Only a build on a Mac with no --target shows it. The system's version is `sw_vers -productVersion`'s; the driver could ask it (or /System/Library/CoreServices/SystemVersion.plist) and write the triple from it."
+ },
+ {
+  "id": "D26",
+  "line": 451,
+  "title": "On a Mac whose system is older than the SDK a darwin triple's `-MJ` entry has the SDK's version",
+  "state": "unprobed",
+  "cls": "needs_mac",
+  "effort": "S",
+  "files": [
+   "D/t/D34_linkerver.c"
+  ],
+  "code": "dr_mj_apple, dr_mj_triple, ccl_driver.pl:60-90",
+  "cluster": "mj",
+  "note": "Needs a Mac with an SDK newer than its system."
+ },
+ {
+  "id": "D27",
+  "line": 451,
+  "title": "`-mlinker-version=` in an `-MJ` entry",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D34_linkerver.c"
+  ],
+  "code": "dr_mj_entry, ccl_driver.pl:60-90",
+  "cluster": "mj",
+  "note": "With the flag given, clang 23's entry and ours have the same arguments, `\"-mlinker-version=907\", \"-c\", \"--target=arm64-apple-macosx15.0.0\"`. On a Mac clang adds none to the entry's list that this box can show."
+ },
+ {
+  "id": "D31",
+  "line": 453,
+  "title": "An unknown attribute that the program's own header writes says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D38_hdrattr/D38_hdrattr.c"
+  ],
+  "code": "the attribute walk of the file's tokens, ccl_driver.pl:4133-4480 (dr_uattr_emit/4): the program's file and a library header's macros alone",
+  "cluster": "hdr-types",
+  "note": "clang: `h.h:2: warning: unknown attribute 'foo' ignored`, and `h.h:4` with its `expanded from macro 'ATTR'`; ours nothing. The same walk over each own header's tokens at its include's place, in clang's order."
+ },
+ {
+  "id": "D32",
+  "line": 453,
+  "title": "An object-like macro's body escapes `checked at no use of it`",
+  "state": "stale",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D39_objescape.c"
+  ],
+  "code": "pp_escape/_ and pp_esc_*, ccl_pp.pl (1.6.187)",
+  "cluster": "stale",
+  "note": "A string, a character and an unknown escape in object-like macros' bodies, used, unused and beside a function-like one, say clang's words with their notes: the record's parenthesis can go."
+ },
+ {
+  "id": "D33",
+  "line": 454,
+  "title": "decltype of a tuple protocol's name is the reference's type or loses tuple_element's const",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "D/t/D40_tupledecl.cpp",
+   "D/t/D40_tupledecl2.cpp",
+   "D/t/D40_tupledecl3.cpp",
+   "D/t/D40_tupledecl4.cpp"
+  ],
+  "code": "cpp_binding_*'s RTs, ccl_cpp_stmt.pl:187 (cpp_instantiate_class(tuple_element, ...), cpp_class_typedef(TE, type, RT)); decltype's look, :488",
+  "cluster": "tuple-decltype",
+  "note": "Wider than its record: `tuple_element<1, Q> { using type = const int; }` gives decltype(y) int, not const int, and a `const double` through a base too, so `is_same_v` and `decltype(z) k` go the other way in silence. (D40_tupledecl2.cpp does not link by clang++ here for libc++abi: read its first line by hand.)"
+ },
+ {
+  "id": "D35",
+  "line": 267,
+  "title": "The note `to match this '('` after a lexical stop, and the brace that a list's note names",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/D10e_lex_base.cpp",
+   "D/D11_lex_lambda.cpp",
+   "D/D14c_lex_desig.c",
+   "D/D16_lex_ref.cpp",
+   "D/D18_two_values.cpp",
+   "D/D19_stop_hdrtypedef/D19e.c",
+   "D/D15_lex_attr.c"
+  ],
+  "code": "dr_match_note/4, dr_open_line/6, ccl_driver.pl:1448; the lexical stop's dr_diag clause, :2089",
+  "cluster": "bracket-note",
+  "note": "The lexical stop's dr_diag clause calls no dr_match_note/4 (the syntax stop's does), so each `expected ')'` lacks its note; and in `x = { 1 2 }` the note names the function's `{` (D13). The stop's own stack knows the bracket."
+ },
+ {
+  "id": "D37",
+  "line": 459,
+  "title": "C++: a deprecated typedef and alias say no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/t/D42_deptypedef.cpp"
+  ],
+  "code": "ir_dep_* , ccl_ir.pl:8290-8480 (`\\+ ccl_lang(cpp)`); the desugaring resolves the names before the lowering",
+  "cluster": "cpp-deprecated",
+  "note": "clang++ says each use of `old_t` with its note (12 words). C's rules walk the tree with the names in it; in C++ a walk of the C++ tree before the desugaring (or a mark that it keeps) is needed: one design for D37, D38 and D40."
+ },
+ {
+  "id": "D38",
+  "line": 459,
+  "title": "C++: a deprecated member, member function and static member say no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/t/D43_depmember.cpp"
+  ],
+  "code": "ir_dep_*, ccl_ir.pl; ccl_cpp_expr.pl's member and call roads",
+  "cluster": "cpp-deprecated",
+  "note": "clang++ says each use through `.`, `->`, `S::` and `&S::a`; 1.6.181 did the objects and functions."
+ },
+ {
+  "id": "D39",
+  "line": 949,
+  "title": "A constant in a conditional's arm, or after a comma, converts to its target with no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D97_condlit.c",
+   "D/t/D95_net/lc2.c",
+   "D/t/D31_ginitorder2.cpp"
+  ],
+  "code": "ir_const_conv_word/4, ir_lit_conv/3, ccl_ir.pl:2409; ir_const_conv_warn/3",
+  "cluster": "conversion-words",
+  "note": "clang walks into both arms and the comma's right operand: `char c = i ? 300 : 1`, `int e = i ? 1.5 : 2`, `short s = (i, 70000)`; Ours says the plain constant's alone. A head clause over cond/comma in the word's one door mends C and C++."
+ },
+ {
+  "id": "D40",
+  "line": 459,
+  "title": "C++: a deprecated class, enumeration and enumerator say no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/t/D44_deptag.cpp"
+  ],
+  "code": "ir_dep_*, ccl_ir.pl:8340",
+  "cluster": "cpp-deprecated",
+  "note": "clang++ says `C c;`, `C *p`, `E e = e0` (the enumerator by its enumeration's mark) and `f1`."
+ },
+ {
+  "id": "D43",
+  "line": 946,
+  "title": "The sequence check in C++, by C++17's rules",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D50_seq.cpp",
+   "D/t/D50_seq17.cpp",
+   "D/t/D92_seqtmpl.cpp"
+  ],
+  "code": "ir_us_* , ccl_ir.pl:7219-7395, 7722 (`\\+ ccl_lang(cpp)`)",
+  "cluster": "cpp-word-rules",
+  "note": "clang++ says `i++ + i`, `f(i++, i)`, `i++ - i--` in functions, lambdas, constructors' initializers and a template's instance (with its note); an assignment sequences its right operand first, `<<`, `[]` and a braced list are sequenced, a parenthesized constructor's arguments are not. The walk wants the C++ tree: a call that the desugaring hands to temporaries may hide `f(i++, i)`."
+ },
+ {
+  "id": "D44",
+  "line": 948,
+  "title": "`_Generic`'s controlling expression with side effects says no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D51_generic.c"
+  ],
+  "code": "ir_uneval_stmt/1, ccl_ir.pl:7480; the reader's choice of the association, ccl_syntax.pl (ccl_generic_pick, ccl_generic_assocs)",
+  "cluster": "uneval-words",
+  "note": "clang: `_Generic(i++, int : 1)` is `expression with side effects has no effect in an unevaluated context`. The reader chooses and drops the rest: it could note the control's side effect with the line, as '$ccl_gnu_folds' keeps the folds."
+ },
+ {
+  "id": "D45",
+  "line": 949,
+  "title": "A comparison of floating constants as a logical operator's left operand is not folded",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D52_fltlogic.c"
+  ],
+  "code": "ir_us_truth/2, ir_us_fold/2, ccl_ir.pl:7382",
+  "cluster": "cfg-fold",
+  "note": "`2.0 > 1.0 || (i = i++)`, `1.0 == 1.0 || ...`, `1.5 + 1 > 2 || ...` say `multiple unsequenced modifications` where clang says none: false words. ir_us_fold/2 needs a comparison of two ir_fp_value/2."
+ },
+ {
+  "id": "D46",
+  "line": 950,
+  "title": "-Wliteral-conversion of a floating literal as a truth value: conditions, `!`, `&&`, `?:`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D53_litconv.c",
+   "D/t/D53_litconv.cpp",
+   "D/t/D75_litconv2.c"
+  ],
+  "code": "ir_lit_conv/3, ccl_ir.pl:2409; the conditions' door (ir_cond/ir_truth)",
+  "cluster": "conversion-words",
+  "note": "clang: `if (1.5)`, `1.5 || i`, `i && 0.5`, `!1.5`, `while (0.3)`, `2.5 ? 1 : 2` each `changes value from 1.5 to true`, in C (`_Bool`) and C++ (`bool`). The object's initializer says it already: the truth value's door calls the same rule. A C cast and 1.0, 0.0 none."
+ },
+ {
+  "id": "D47",
+  "line": 951,
+  "title": "The CFG's knowledge stops at a conditional's parentheses: `(i | 1) ? a : b`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D54_cfgparen.c"
+  ],
+  "code": "ir_cfg_never/2, ir_cfg_op/3, ccl_ir.pl:7391-7463, 7698; ir_unused_dead/1, :6616",
+  "cluster": "paren-lost",
+  "note": "clang does not know a conditional's condition in parentheses (an `if`'s is known), so the dead arm's shift word and `expression result unused` are said; the tree keeps no parentheses. The driver could tell them by the condition's tokens at the word's line, or the reader mark the condition."
+ },
+ {
+  "id": "D48",
+  "line": 954,
+  "title": "C++: what clang++'s CFG knows of a comparison or a logical condition",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D55_cfgknown.cpp",
+   "D/t/D55_cfgknown_c.c"
+  ],
+  "code": "ir_cfg_never/2's C++ clause, ccl_ir.pl:7697",
+  "cluster": "cfg-fold",
+  "note": "clang++ knows no `i | 1` (converted to bool) but does know `(i & 7) == 9` and `i < 3 && i > 5`, whose type is bool already: ours says two false shift words behind them. C++'s clause may ask ir_cfg_op/3 where the condition's own operator is a comparison or a logical one."
+ },
+ {
+  "id": "D49",
+  "line": 954,
+  "title": "The code after a loop whose condition the CFG knows true is reached here",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D56_cfgloop.c"
+  ],
+  "code": "ir_ends/1, ccl_ir.pl:7700 (a loop's constant condition)",
+  "cluster": "cfg-fold",
+  "note": "`while (i | 1) { ... return r; }`, `for (; i | 1; )`, `do ... while (i | 1)` with no break: clang says nothing of the code after them, ours its shift word. ir_ends/1 could ask ir_cfg_never/2, as ir_dead_when/3 does; `while (1)` is right."
+ },
+ {
+  "id": "D50",
+  "line": 955,
+  "title": "The parse's words inside an unevaluated operand but `||`'s and abs's",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D57_uneval.c",
+   "D/t/D80_uneval2.c"
+  ],
+  "code": "ir_uneval_walk/1, ccl_ir.pl:7490",
+  "cluster": "uneval-words",
+  "note": "clang says `i & 1 == 2`'s precedence, `\"a\" + i`, `sizeof on pointer operation ...`, `p == 1`, `!i == 2`, `&i == 0`, the chained comparison (an error) in sizeof's operand; ours none (8 words). The words that no evaluation asks are each one predicate already: the walk calls them."
+ },
+ {
+  "id": "D51",
+  "line": 956,
+  "title": "In a global's, a static's or a bound's sizeof the inner words are not said, `int g = sizeof(abs(2.5f));`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D58_unevalg.c"
+  ],
+  "code": "ir_uneval_stmt/1 is the statement's; the file's initializers' words, ir_ginit_warns, ccl_ir.pl",
+  "cluster": "uneval-words",
+  "note": "A file's object, a file's array bound and an enumerator say no `abs` word (the `||` one is said since); a function's static does. The same walk at a file-scope declaration's initializer and types."
+ },
+ {
+  "id": "D52",
+  "line": 957,
+  "title": "A volatile object's read in an unevaluated operand `is no side effect here`",
+  "state": "stale",
+  "cls": "by_design",
+  "effort": "S",
+  "files": [
+   "D/t/D59_unevalvol.c"
+  ],
+  "code": "ir_side_effect/1, ccl_ir.pl:7504",
+  "cluster": "uneval-words",
+  "note": "clang 23 says no word of `sizeof(v + 1)`, `sizeof(*pv)`, `_Generic(v + 1, ...)` either (a volatile read is a possible effect, which this check leaves out). Ten forms are SAME: the clause can go."
+ },
+ {
+  "id": "D53",
+  "line": 957,
+  "title": "A sizeof's operand whose tokens a macro writes in part says none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D60_unevalmac.c"
+  ],
+  "code": "the line of uneval_side, ccl_driver.pl; ir_uneval_stmt/1, ccl_ir.pl:7480",
+  "cluster": "macro-place",
+  "note": "clang says it where the operand's own end or place stands in the file: `sizeof(ID(i)++)` and `sizeof(ID(i) = 2)`; ours neither. `sizeof(INC(i))`, `SZ(i++)`, `sizeof(i PLUS)`, `sizeof(1 + INC(i))` and two more say none in both."
+ },
+ {
+  "id": "D54",
+  "line": 958,
+  "title": "C++'s sizeof, noexcept, decltype and typeid operands with side effects say none",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D61_uneval.cpp"
+  ],
+  "code": "ir_uneval_stmt/1, ccl_ir.pl:7724 (`\\+ ccl_lang(cpp)`); the desugaring folds each before the lowering",
+  "cluster": "cpp-word-rules",
+  "note": "clang++ says nine words, `sizeof(i++)`, `noexcept(i++)`, `decltype(i++)`, `typeid(i++)`, `sizeof(new int)` among them. The door is the desugaring's four folds, each with the operand in hand."
+ },
+ {
+  "id": "D55",
+  "line": 960,
+  "title": "A comparison's word that a macro writes has no note `expanded from macro`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D62_cmpmac.c"
+  ],
+  "code": "dr_warn_note/3 of the range's and the truth value's words, ccl_driver.pl; dr_macro_note, dr_macro_trace",
+  "cluster": "macro-place",
+  "note": "clang notes the macro where its body writes the operator: `ID((i < j) == 2)`, `CMP(u, 256)`, `LT(u, 256)`; none where the operator is an argument's or the left operand is a macro's name alone (`ID(u == 256)`). Four notes missing, the words right."
+ },
+ {
+  "id": "D56",
+  "line": 961,
+  "title": "The macro note of an unsequenced word where uses stand inside and outside an argument",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D63_seqmac3.c",
+   "D/t/D63_seqmac.c"
+  ],
+  "code": "dr_unseq_line/8, ccl_driver.pl:3102",
+  "cluster": "macro-place",
+  "note": "`i + ID(i++ + i)` lacks clang's note `expanded from macro 'ID'`, and a use past the argument's line gets one that clang says not; 9 forms of 11 are right (D63_seqmac.c is SAME). clang takes the first use's own place."
+ },
+ {
+  "id": "D57",
+  "line": 963,
+  "title": "C++: a constant beside a truth value: `(i < j) < 0`, `b > 1`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D64_truth.cpp"
+  ],
+  "code": "ir_bool_cmp_warn, ir_bool_cmp_result/3, ccl_ir.pl:4130-4143",
+  "cluster": "cpp-word-rules",
+  "note": "The out-of-range words (`== 2`) are said since; what is left is the tautological one of 0 and 1, `result of comparison of constant 0 with expression of type 'bool' is always false`."
+ },
+ {
+  "id": "D58",
+  "line": 963,
+  "title": "C++: a shift's and a conditional's literals as a bool say no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D64_truth.cpp"
+  ],
+  "code": "ir_int_bool_warn, ccl_ir.pl:4192 (C's rule of 1.6.168)",
+  "cluster": "cpp-word-rules",
+  "note": "clang++: `if (1 << 3)`, `if (i ? 1 : 2)`, `if (i ? 3 : 4)`, `bool d = i ? 1 : 2` are `converting the result of ... to a boolean always evaluates to ...`, C's words exactly."
+ },
+ {
+  "id": "D59",
+  "line": 964,
+  "title": "C++: -Wgnu-alignof-expression is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D65_alignof.cpp"
+  ],
+  "code": "dr_warn_words(alignof_gnu(_)), ccl_driver.pl:4907; the desugaring's alignof fold",
+  "cluster": "cpp-word-rules",
+  "note": "clang++: `'alignof' applied to an expression is a GNU extension` for alignof and _Alignof of an expression, a global's initializer too; `__alignof__` and a type none."
+ },
+ {
+  "id": "D60",
+  "line": 964,
+  "title": "-Wxor-used-as-pow of a pair at its line's first or last token",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D66_xorpow.c",
+   "D/t/D78_xor.cpp"
+  ],
+  "code": "pp_xor_before/1, pp_xor_word/5, ccl_pp.pl:1732-1745",
+  "cluster": "xor-line",
+  "note": "clang says it with no regard to lines: `int c =\\n 2 ^ 16\\n ;`, `(\\n 2 ^ 8)`, and a pair over two lines with the text between them in the word. The scan is line by line: the neighbours of a line's ends are the lines' around it."
+ },
+ {
+  "id": "D61",
+  "line": 965,
+  "title": "A constant shift whose count is past the width: clang's evaluator holds the count to the width less one",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "D/t/D67_shiftfold.c",
+   "D/t/D67_shiftfold2.c",
+   "D/t/D83_g3.c",
+   "D/t/D76_shift3.c"
+  ],
+  "code": "ccl_const_op/4 and ccl_shl_wrap/3, ccl_infer.pl:194, 290, 296",
+  "cluster": "const-arith",
+  "note": "The value differs with the shift's warning alone: `2 + (1 << 40)` is 2 for -2147483646, `(1L << 64) + 1` 1, `1u << 35` 0 for 2147483648, `enum { E = 1 << 33 }` 0. Undefined in C, but a program's constant. `int a[(1 << 33) + 3]` is taken where clang refuses a negative size."
+ },
+ {
+  "id": "D62",
+  "line": 966,
+  "title": "A comma whose right operand is a comparison, itself a comma's left operand",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D68_comma.c",
+   "D/t/D77_comma.cpp"
+  ],
+  "code": "ir_comma_warn/1, ccl_ir.pl:6605-6692; ccl_comma, the reader's nesting to the right",
+  "cluster": "comma-nest",
+  "note": "`c = 1, a == b, b;` says `equality comparison result unused` with a note where clang says `left operand of comma operator has no effect`; and the count of the words differs in a for's parts and in C++. The left-nested tree (C17 6.5.17's grammar) would make clang's words fall out, at the price of every rule that reads comma/2."
+ },
+ {
+  "id": "D65",
+  "line": 444,
+  "title": "sizeof of a variable length array's TYPE is 0: `malloc(sizeof(int[n]))`, a typedef's too",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "D/t/D101_vlatype3.c",
+   "D/t/D101_vlatype.c",
+   "D/t/D101_vlatype2.c",
+   "D/t/D101_vlatype4.c",
+   "D/t/D101_vlatype5.cpp",
+   "D/t/D82_v2.c",
+   "D/t/D82_v7.c"
+  ],
+  "code": "ir_expr_(sizeof_type(_)), ccl_ir.pl:3666, whose ccl_sizeof_value/2 answers 0 for a bound that is no constant; ir_vla_bytes/2, ir_vla_dims/3, :8129-8144",
+  "cluster": "vla-type",
+  "note": "NOT IN THE LIST, THE WORST FOUND: `sizeof(int[n])`, `sizeof(T)` over `typedef int T[n]`, `sizeof(__typeof__(a))` are 0 in C and C++, so malloc of it gives no memory; a bound's side effects (`int[i++]`) are not run, and a typedef's bound is evaluated at each object, not once (C17 6.7.8/3). RULES' rule of 0.99 (`a VLA type that no local holds multiplies the bound`) is broken."
+ },
+ {
+  "id": "D66",
+  "line": 444,
+  "title": "A local pointer to a variable length array has the stride 0: `int (*p)[n]`, `p[2][1]` is `p[0][1]`",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "D/t/D103_vlaptr.c",
+   "D/t/D103_vlacast.c",
+   "D/t/D103_vlaparam2.c",
+   "D/t/D101_vlatype4.c"
+  ],
+  "code": "the locals' types (ir_locals, ccl_ir.pl:8078-8144, keeps `arr(vla(Reg), E)` for an array alone); ir_lval(index), :6522; ir_vm_params/1 does a parameter's",
+  "cluster": "vla-type",
+  "note": "NOT IN THE LIST: `int (*h)[c] = malloc(r * sizeof *h); h[1][2] = 7; h[0][2] = 5;` writes one place twice; `p + 3`, `p++`, `*(p + 1)`, a cast `((int (*)[n])buf)[2]` too. A parameter `int m[r][c]` or `int (*m)[c]` is right. The declarator's bounds must be evaluated once at the declaration and kept in the pointer's type, as ir_vm_params/1 does."
+ },
+ {
+  "id": "D67",
+  "line": 444,
+  "title": "An array declarator's bound that is an assignment expression is a syntax error",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "D/t/D82_v1.c",
+   "D/t/D82_v3.c",
+   "D/t/D82_v4.c",
+   "D/t/D82_v5.c",
+   "D/t/D82_v6.c",
+   "D/t/D82_vlatype.c"
+  ],
+  "code": "ccl_suffix//2 and ccl_arr_bound//1, ccl_syntax.pl:5039 (a conditional expression where C17 6.7.6 has assignment-expression)",
+  "cluster": "vla-type",
+  "note": "`int a[i = 2]`, `sizeof(int[i += 2])`, `int a[n = 3]` as a parameter: `syntax error: could not read this item`; clang builds each."
+ },
+ {
+  "id": "D68",
+  "line": 965,
+  "title": "A signed overflow inside a constant is not wrapped at its step: `(2147483647 + 1) < 0` is 0",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [
+   "D/t/D100_s.c",
+   "D/t/D83_g3.c"
+  ],
+  "code": "ccl_const_eval(bin(Op, ...)) and ccl_cv_binary/7, ccl_infer.pl:195",
+  "cluster": "const-arith",
+  "note": "A global's and a static's initializer, none of a run-time expression: `(2147483647 + 1) / 2` is 1073741824 for clang's -1073741824, `(INT_MAX * 2) == -2` 0, `long f = INT_MAX + 1` 2147483648, under the same warning whose own text says `result is -2'147'483'648`. Undefined in C, but the run-time forms and clang agree. Unsigned forms are right (D100_u.c SAME)."
+ },
+ {
+  "id": "D69",
+  "line": 965,
+  "title": "`#if`'s signed overflow is not wrapped at 64 bits, and its warnings are not said",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "D/t/D102_if.c",
+   "D/t/D99_if.c",
+   "D/t/D100_ifu.c"
+  ],
+  "code": "#if's evaluator, pp_eval/2 and pp_eval_, ccl_pp.pl",
+  "cluster": "const-arith",
+  "note": "`#if 9223372036854775807 + 1 < 0` and `(1 << 63) < 0` take the other branch than clang's, in silence (`1ll << 63` is right); clang: `integer overflow in preprocessor expression`, and `left side of operator converted from negative value to unsigned: -1 to 18446744073709551615`, and the too large literal's word: none is said."
+ },
+ {
+  "id": "D70",
+  "line": 965,
+  "title": "A global's or a static's shift by a negative count is refused: `int e = 1 << -1;`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "D/t/D83_g1.c",
+   "D/t/D83_g2.c",
+   "D/t/D83_shiftglobal.c",
+   "D/t/D67_shiftfold.c",
+   "D/t/D67_shiftfold3.cpp"
+  ],
+  "code": "ccl_const_op('<<'/'>>'), ccl_infer.pl:296 (Y >= 0); ir_gconst/3",
+  "cluster": "const-arith",
+  "note": "clang warns and folds a negative count as the other shift (`1 << -1` 0, `7 >> -1` 14); ours warns and then says `not lowered yet: global_init(bin(<<,int(1),neg(int(1))))`."
+ },
+ {
+  "id": "D71",
+  "line": 444,
+  "title": "The difference of two pointers to variable length arrays is refused",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "D/t/D103_vlaparam.c"
+  ],
+  "code": "the pointers' compatibility of 1.6.1, ccl_ir.pl (`are not pointers to compatible types`)",
+  "cluster": "vla-type",
+  "note": "`w - v` over `int (*w)[c]` and `int v[r][c]`: `'int (*)[]' and 'int[][]' are not pointers to compatible types`; clang builds it (a false `zero size` warning is its own). Two bounds, one not constant, are compatible (C17 6.7.6.2/6)."
+ },
+ {
+  "id": "D72",
+  "line": 440,
+  "title": "`static` after a declaration that is not static is taken",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "D/t/D70_errnotes/staticnon.c",
+   "D/t/D84_staticnon.c",
+   "D/t/D84_staticnon2.c",
+   "D/t/D84_staticnon3.c"
+  ],
+  "code": "ccl_redef_check/5, ccl_syntax.pl:1682 (r(Ns, Ts, Ds, Es) keeps a kind and a type, no linkage)",
+  "cluster": "redef-walk",
+  "note": "clang: `static declaration of 'f' follows non-static declaration` (C17 6.2.2/7) for a function and an object; ours builds. `extern` after `static` is right (D84_staticnon3.c)."
+ },
+ {
+  "id": "D73",
+  "line": 440,
+  "title": "A tag used as another kind of tag is taken: `struct S { ... }; union S u;`",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "S",
+  "files": [
+   "D/t/D70_errnotes/tagkind.c",
+   "D/t/D84_tagkind2.c",
+   "D/t/D84_tagkind3.c",
+   "D/t/D84_tagkind4.c"
+  ],
+  "code": "ccl_redef_tag/8, ccl_syntax.pl:1785 (two definitions alone are compared)",
+  "cluster": "redef-walk",
+  "note": "clang: `use of 'S' with tag type that does not match previous declaration` for a use, a parameter, a forward declaration before the definition and a block's use of the file's tag; ours builds each."
+ },
+ {
+  "id": "D74",
+  "line": 440,
+  "title": "A pointer to a struct declared only: `->`, `sizeof(*p)`, `p + 1` and `*p = *q` are `not lowered yet`",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D70_errnotes/incomplete2.c",
+   "D/t/D85_incdef.c",
+   "D/t/D85_incdef2.c",
+   "D/t/D85_incdef3.c"
+  ],
+  "code": "ir_fail(struct(Tag)) of the layout, ccl_ir.pl; dr_value_text/2",
+  "cluster": "incomplete-words",
+  "note": "clang: `incomplete definition of type 'struct S'`, `invalid application of 'sizeof' to an incomplete type`, `arithmetic on a pointer to an incomplete type`, `incomplete type 'struct S' is not assignable`; ours `not lowered yet: struct('S') (function f)`."
+ },
+ {
+  "id": "D75",
+  "line": 440,
+  "title": "Clang's spelling corrections, `did you mean 'counter'?`, are not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "L",
+  "files": [
+   "D/t/D70_errnotes/typo.c",
+   "D/t/D86_typo.c",
+   "D/t/D95_net/st16.c"
+  ],
+  "code": "the undeclared names' words, ccl_driver.pl; dr_typo_correct/3 (:4470) is clang's correction already, for an attribute's name",
+  "cluster": "typo",
+  "note": "clang adds `; did you mean 'counter'?` to an undeclared identifier with a near name in scope (and the note `'counter' declared here`), and the note `did you mean 'strlen'?` to a call. Its measure is an edit distance over the scope and the keywords; `struct Piont` and `t.lenght` get none."
+ },
+ {
+  "id": "D77",
+  "line": 955,
+  "title": "-Wunevaluated-expression outside a function's plain statements: bounds, members, globals, enumerators",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D98_unevalmore.c",
+   "D/t/D95_net/un2.c"
+  ],
+  "code": "ir_uneval_skeleton/4, ccl_ir.pl:7480-7483 (a declaration's initializers alone)",
+  "cluster": "uneval-words",
+  "note": "`int a[sizeof(i++)]`, a member's bound and a bit-field's width, `int z = sizeof(q++)`, an enumerator, a _Static_assert at file scope: 7 of 8 words missing. The same doors as D51's."
+ },
+ {
+  "id": "D78",
+  "line": 947,
+  "title": "The parse's words in a _Generic's associations, chosen or not",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D96_genwords.c",
+   "D/t/D51_generic.c"
+  ],
+  "code": "ccl_generic_pick, ccl_generic_assocs, ccl_syntax.pl",
+  "cluster": "uneval-words",
+  "note": "clang parses each association: `default : (1 << 41)` and `long : (1, 2)` say their words whether chosen or not. The reader drops the others; a generic node that keeps them for a walk of the words would do (D44's too)."
+ },
+ {
+  "id": "D79",
+  "line": 267,
+  "title": "A literal left open: clang's warning before the stop's error is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D76_lit1.c",
+   "D/t/D95_net/lx3.c",
+   "D/t/D95_net/lx4.c",
+   "D/t/D95_net/lx8.c",
+   "D/t/D95_net/lx2.c",
+   "D/t/D95_net/lx5.c"
+  ],
+  "code": "dr_lex_stop_words/3, dr_lex_walk/6, dr_lex_words/5, ccl_driver.pl:1891-2087",
+  "cluster": "lexical-stop",
+  "note": "clang: `missing terminating '\"' character [-Winvalid-pp-token]`, `empty character constant`, then the error, which is right here. Beside it `“a”` is `unexpected character <U+201C>`, ours `character <U+201C> not allowed in an identifier`, and a stray `# 2` after a `;` `expected expression`, ours `expected ';' after expression`."
+ },
+ {
+  "id": "D80",
+  "line": 271,
+  "title": "Five common stops are `could not read this item`, or another word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "D/t/D95_net/st5.c",
+   "D/t/D95_net/st6.c",
+   "D/t/D95_net/st8.c",
+   "D/t/D95_net/st9.c",
+   "D/t/D95_net/st11.c",
+   "D/t/D86_typo2.c"
+  ],
+  "code": "dr_syn_stop/4, dr_syn_types_note/1, dr_syn_file_types/2, ccl_driver.pl:1500-1890",
+  "cluster": "syntax-stop",
+  "note": "`{ 1, 2, 3;` (expected '}'), `int f(int a, b)` (type specifier missing, defaults to 'int'), `for (int i = 0, i < 3; ...)` (redefinition of 'i'), `int if = 3;` (expected identifier or '('; ours `expected '(' after 'if'`), `(1, )` (expected expression), `retrun 0;` (use of undeclared identifier; ours expected ';'). Six others of the net are clang's whole."
+ },
+ {
+  "id": "D81",
+  "line": 443,
+  "title": "Three of C's extension warnings that clang says by default",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D95_net/st7.c",
+   "D/t/D95_net/st17.c",
+   "D/t/D70_errnotes/paramredef.c"
+  ],
+  "code": "the reader's struct body, label and parameter rules, ccl_syntax.pl; pp_warn's words",
+  "cluster": "ext-words",
+  "note": "`expected ';' at end of declaration list` (a warning) for a struct's last member with no `;`, `label at end of compound statement is a C23 extension`, `omitting the parameter name in a function definition is a C23 extension`: the values are right, the words are not said below C23."
+ },
+ {
+  "id": "D82",
+  "line": 259,
+  "title": "A file's array bound that names nothing: the variable length array's word, not the undeclared name's",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D74_b7.c",
+   "D/t/D74_b5.c",
+   "D/t/D74_b3.c",
+   "D/t/D74_b4.c"
+  ],
+  "code": "the file-scope VLA refusal of 1.6.90, ccl_syntax.pl:19382's rule; ccl_mf_fault/4",
+  "cluster": "member-fault",
+  "note": "`int a[zz];` is `variable length array declaration not allowed at file scope` for clang's `use of undeclared identifier 'zz'` (a block's is right)."
+ },
+ {
+  "id": "D83",
+  "line": 949,
+  "title": "-Wimplicit-const-int-float-conversion, a default warning, is not said",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D104_a.c",
+   "D/t/D97_condlit.c"
+  ],
+  "code": "ir_const_conv_word/4, ccl_ir.pl:2400",
+  "cluster": "conversion-words",
+  "note": "`float a = 16777217;`, `a += 16777217`, `a < 16777217`, `double e = 9007199254740993`: `implicit conversion from 'int' to 'float' changes value from 16777217 to 16777216`. A constant integer that the floating type does not hold, at every conversion site."
+ },
+ {
+  "id": "D84",
+  "line": 963,
+  "title": "In C, a `_Bool` object compared with 1 and an initializer `_Bool d = i ? 1 : 2` say no word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "D/t/D64_truth_c.c"
+  ],
+  "code": "ir_bool_cmp_result/3, ccl_ir.pl:4143; 1.6.168's conditional's literals",
+  "cluster": "conversion-words",
+  "note": "`b > 1` over a `_Bool` name (a comparison's `(i < j) < 0` is said) and a conditional of literals converted to `_Bool` by an initializer (an if's is said)."
+ }
+]
