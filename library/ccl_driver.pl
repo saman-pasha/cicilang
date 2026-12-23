@@ -3744,19 +3744,26 @@ dr_macro_body_l(M, LM, Ps, Body) :- dr_macro_at(M, LM, R), !, ( R == none -> fai
 dr_macro_body_l(M, _, Ps, Body) :- dr_macro_body(M, Ps, Body).
 dr_macro_at(M, LM, R) :- atom(M), nb_current('$dr_xfile', F), atom(F), dr_line_file(LM, L), integer(L), ( catch(pp_macro_place(M, DF, DL0), _, fail) -> DF == F ; DL0 = none ), dr_file_defs(F, M, Ds), Ds \== [],
     findall(D, ( member(D, Ds), arg(1, D, DLn), DLn < L ), Bs), last(Bs, D1), ( D1 = u(_) -> R = none ; D1 = d(DL1), DL1 == DL0, dr_macro_body(M, _, _) -> R = last ; D1 = d(DL1), R = at(DL1) ).
-dr_file_defs(F, M, Ds) :- ( nb_current('$dr_defs_memo', k(F0, M0, D0)), F0 == F, M0 == M -> Ds = D0
-    ;   dr_file_lines(F, Ss), atom_codes(M, MC), ( nb_current('$pp_skipped_of', SF), SF == F, nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
-        findall(D, ( nth1(I, Ss, S0), \+ ( member(s(A, B), Sk), I >= A, I < B ), string_codes(S0, C0), dr_skip_blank(C0, [0'#|C1]), dr_skip_blank(C1, C2),
-                     ( append(`define`, C3, C2), D = d(I) ; append(`undef`, C3, C2), D = u(I) ), C3 = [W|_], ( W =:= 0'  ; W =:= 9 ), dr_skip_blank(C3, C4), append(MC, C5, C4), \+ ( C5 = [X|_], dr_ident_code(X) ) ), Ds),
-        nb_setval('$dr_defs_memo', k(F, M, Ds)) ).
+%% ONE WALK OF THE LINES KEEPS EVERY NAME'S LINES (1.6.196; reported by another program's author): the memo kept the last
+%% name's alone, so once a macro that the file uses held a specifier (dr_macro_holds/2) every identifier of the file that was not
+%% the one before walked the whole file again -- `#define CTX const int *p, int n' over 200 functions: 5.7 s of -fsyntax-only at
+%% 800 lines, 16 s at 1,600. Each name's lines are kept under a key of its own with the walk's number, the walk by its file, the
+%% preprocessor's run and whether that run's skipped groups are the file's
+dr_file_defs(F, M, Ds) :- dr_defs_walk(F, I, _), atom_concat('$dr_fdefs:', M, K), ( nb_current(K, k(I0, Ds0)), I0 == I -> Ds = Ds0 ; Ds = [] ).
+dr_defs_walk(F, I, Ns) :- ( nb_current('$pp_gen', G) -> true ; G = 0 ), ( nb_current('$pp_skipped_of', SF), SF == F, nb_current('$pp_skipped', Sk) -> S = yes ; Sk = [], S = no ),
+    (   nb_current('$dr_defs_walk', w(F0, G0, S0, I0, Ns0)), F0 == F, G0 == G, S0 == S -> I = I0, Ns = Ns0
+    ;   ( nb_current('$dr_defs_walk', w(_, _, _, I1, _)) -> I is I1 + 1 ; I = 1 ), dr_file_lines(F, Ss),
+        findall(N-D, ( nth1(L, Ss, S1), \+ ( member(s(A, B), Sk), L >= A, L < B ), string_codes(S1, C0), dr_skip_blank(C0, [0'#|C1]), dr_skip_blank(C1, C2),
+                       ( append(`define`, C3, C2), D = d(L) ; append(`undef`, C3, C2), D = u(L) ), C3 = [W|_], ( W =:= 0'  ; W =:= 9 ), dr_skip_blank(C3, C4), dr_ident_run(C4, NC), NC \== [], atom_codes(N, NC) ), Ps),
+        findall(N, member(N-d(_), Ps), Ns1), sort(Ns1, Ns), keysort(Ps, Ps1), dr_defs_keep(Ps1, I), nb_setval('$dr_defs_walk', w(F, G, S, I, Ns)) ).
+dr_defs_keep([], _).
+dr_defs_keep([N-D|Ps], I) :- dr_defs_same(Ps, N, Ds, Rest), atom_concat('$dr_fdefs:', N, K), nb_setval(K, k(I, [D|Ds])), dr_defs_keep(Rest, I).
+dr_defs_same([N0-D|Ps], N, [D|Ds], Rest) :- N0 == N, !, dr_defs_same(Ps, N, Ds, Rest).
+dr_defs_same(Ps, _, [], Ps).
 dr_ident_code(X) :- ( code_type(X, alnum) ; X =:= 0'_ ; X =:= 0'$ ), !.
 %% ... the names that the file's own #define lines give, a skipped group's aside: a macro that the file #undefs before its end is
 %% none of the run's table, and its uses are walked by the body in force
-dr_file_def_names(F, Ns) :- ( nb_current('$dr_defnames_memo', k(F0, N0)), F0 == F -> Ns = N0
-    ;   dr_file_lines(F, Ss), ( nb_current('$pp_skipped_of', SF), SF == F, nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
-        findall(N, ( nth1(I, Ss, S0), \+ ( member(s(A, B), Sk), I >= A, I < B ), string_codes(S0, C0), dr_skip_blank(C0, [0'#|C1]), dr_skip_blank(C1, C2),
-                     append(`define`, C3, C2), C3 = [W|_], ( W =:= 0'  ; W =:= 9 ), dr_skip_blank(C3, C4), dr_ident_run(C4, NC), NC \== [], atom_codes(N, NC) ), Ns0), sort(Ns0, Ns),
-        nb_setval('$dr_defnames_memo', k(F, Ns)) ).
+dr_file_def_names(F, Ns) :- dr_defs_walk(F, _, Ns).
 dr_ident_run([X|Xs], [X|Ys]) :- dr_ident_code(X), !, dr_ident_run(Xs, Ys).
 dr_ident_run(_, []).
 %% ... a body of the file's own that is not the run's last, for the scans' gate (dr_macro_has/4)
