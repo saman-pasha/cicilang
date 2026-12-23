@@ -42,7 +42,7 @@ cpp_method(C, M, Args, Name, Hops) :-
     %% where the context is the caller's or none at all -- libc++ gives `operator+=' an overload taking
     %% `initializer_list<value_type>', and scoring it outside the class made an instance keyed by the free name
     %% `value_type'. The rule a member template's signature has had since 0.51, for the plain overloads too.
-    (   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) ))
+    (   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) )), \+ cpp_member_template_wins(C, M, [C1|Cs], Args)
     ->  cpp_member_va_ambiguous(M, [C1|Cs], Qs0-Ps0), cpp_member_cv_ambiguous(C, M, [C1|Cs], Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
         cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_member_template_call(C, M, [], Args, Name) -> Hops = []                              % a member template, deduced from the arguments
@@ -53,6 +53,10 @@ cpp_method(C, M, Args, Name, Hops) :-
     ;   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
     ;   cpp_extra_method(C, M, Args, Name, Hops)
     ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+%% A MEMBER TEMPLATE THAT TAKES THE ARGUMENTS WINS OVER THE PLAIN MEMBERS THAT CONVERT ONE (1.6.196; [over.match.best]/2.1, /2.4), as a free function's does (cpp_call/4): `s.m('x')' of `template <class T>
+%% int m(T)' beside `int m(int)' called the second. The program's own class's; a plain member that takes them exactly stands before every template
+cpp_member_template_wins(C, M, Cands, Args) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), \+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),
+    findall(X, ( '$cpp_mt'(C, M, TPs, Mem), X = TPs-Mem, \+ cpp_variadic_member(X) ), Ts), cpp_member_holding(Ts, C, [], Args, Hs), member(h(_, _, _, _, 0-0), Hs), !.
 %% a member with an ellipsis and its plain twin both among the candidates that a call fits: no conversion of an argument tells
 %% them apart, and clang++ says `call to member function 'm' is ambiguous' (1.6.38, cpp_mark_va_twins/2)
 cpp_member_va_ambiguous(M, Cands, Qs1-Ps1) :- cpp_params_key(Ps1, K), member(Q2-P2, Cands), cpp_params_key(P2, K),
@@ -92,6 +96,9 @@ cpp_member_exact_ranked(C, M, Cands, Args, Q0-P0, Best) :- nb_getval('$cpp_in_li
     (   member(_-(QX-X), KQs), forall(( member(_-(_-Y), KQs), Y \== X ), cpp_exact_better(X, Y, Args)) -> Best = QX-X
     ;   memberchk(static, Q0) -> cpp_refuse_prog(ambiguous_call(M))
     ;   cpp_refuse_prog(ambiguous_member(M)) ).
+%% ... and one that takes them exactly is better than any that converts one (1.6.196): `s.a(buf)' of `a(const char *)' beside `a(char *)' over a char array took the first declared
+cpp_member_exact_ranked(C, _, Cands, Args, Q0-P0, Q1-P1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Cands = [_, _|_], length(Args, N), \+ cpp_exact_params(P0, Args), cpp_mq(Q0, MQ0),
+    findall(Q-P, ( member(Q-P, Cands), \+ memberchk(ellipsis_twin, Q), cpp_mq(Q, MQ0), length(P, N), cpp_exact_params(P, Args) ), [Q1-P1]), !.
 cpp_member_exact_ranked(_, _, _, _, Best, Best).
 %% ... AND OF THE PROGRAM'S OWN CLASS'S MEMBERS OF ONE QUALIFICATION WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK,
 %% NONE (1.6.61, cpp_rank_ambiguous/4): `o.m(3)' of `m(long)' beside `m(unsigned long)' took the first declared
@@ -461,7 +468,7 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
 cpp_ctor(C, Args, Name) :-
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
     cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !,   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
-    cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
+    cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_list_ctor_narrow(C, Ps, Args), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, Args, Name) :- \+ ( Args = [E], cpp_class_of_type_of(E, C) ), cpp_member_template_ctor(C, Args, Name), !.   % a constructor template, deduced -- never for the class's own value: that is the copy (implicit, or the class's own), as C++ prefers the non-template
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ; E = E0, Kind = copy ), cpp_class_of_type_of(E, C), \+ cpp_written_copy_ctor(C), !,   % THE IMPLICIT COPY (OR MOVE) CONSTRUCTOR, memberwise, made on demand ([class.copy.ctor]): optional's `__optional_iterator_base' inherits its base's constructors, which brings no copy constructor, and the memberwise copy of `optional' asked its base for one
     cpp_implicit_copy_ctor(C, Kind, Name).
@@ -476,6 +483,14 @@ cpp_ctor(C, Args, Name) :-                                                      
     cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !,
     cpp_pick(Cands, Args, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_mangle(C, C, [], Name).
+%% A BRACED LIST'S ITEM THAT NARROWS TO ITS CONSTRUCTOR'S PARAMETER (1.6.196; [dcl.init.list]/3.7 and /7): `Q q{303};', a global's and
+%% `new Q{303}' over `Q(signed char)' were taken, with a warning, where clang++ says `constant expression evaluates to 303 which
+%% cannot be narrowed to type 'signed char''. The caller names the class of the list that it hands to the constructor
+%% ('$cpp_list_ctor', cpp_list_ctor/2), and the constructor that the arguments choose asks each item, once
+cpp_list_ctor(I, C) :- ( nb_getval('$cpp_in_lib', no), nonvar(I), I = init([_|_]) -> nb_setval('$cpp_list_ctor', C) ; nb_setval('$cpp_list_ctor', none) ).
+cpp_list_ctor_narrow(C, Ps, Args) :- nb_current('$cpp_list_ctor', C0), C0 == C, C0 \== none, !, nb_setval('$cpp_list_ctor', none),
+    forall(( nth0(K, Args, A), nth0(K, Ps, P), arg(1, P, PT) ), ( ccl_unref(PT, PT1), cpp_item_at(A, cpp_narrow_item(PT1, A)) )).
+cpp_list_ctor_narrow(_, _, _).
 %% A CONSTRUCTOR WITH AN ELLIPSIS ([dcl.fct]/3, [over.match.viable]/2.2; 1.6.155): `W(...)' and `X(int c, ...)' take as
 %% many arguments as their named parameters ask and more; its function is variadic, `va_start' reads its arguments, and its
 %% symbol is clang++'s, `_ZN1XC1Eiz'. `W b(1, 2.0);' was `no matching constructor for initialization of 'W''
@@ -896,6 +911,9 @@ cpp_op_word(new, new) :- !.         cpp_op_word('new[]', new_array) :- !. cpp_op
 cpp_op_word(conv(T), W) :- !, cpp_type_key(T, K), atomic_list_concat([conv, K], '_', W).                 % operator bool(): op.conv_bool
 cpp_op_word(literal(S), W) :- !, atom_concat(literal_, S, W).                                          % operator"" _km: op.literal__km.1 (0.117)
 cpp_op_word(Op, W) :- atom_codes(Op, Cs), atomic_list_concat([op|Cs], '_', W).
+%% ... and the operator that a word names, a conversion function's and a literal operator's none (1.6.196)
+cpp_word_op(W, Op) :- atom_concat('op_', R, W), !, atomic_list_concat(Ns, '_', R), findall(C, ( member(N, Ns), atom_number(N, C) ), Cs), atom_codes(Op, Cs).
+cpp_word_op(W, Op) :- \+ sub_atom(W, 0, _, _, conv_), \+ sub_atom(W, 0, _, _, literal_), cpp_op_word(Op, W), atom(Op), !.
 %% the default arguments of a function, by its (mangled) name: '$cpp_dflt'(Name, [none | E ...]) (0.119: a fact, as a global list it was copied at every call)
 cpp_note_defaults(Name, Ps) :- ( member(param(_, _, _), Ps) -> cpp_defaults_of(Ps, Ds0), length(Ds0, N), cpp_defaults_ctx(Ds0, N, Name, Ds), asserta('$cpp_dflt'(Name, Ds)) ; true ).
 %% ... each lambda in one marked with its parameter's place, counted from the last (1.6.196, cpp_dctx_mark/3)
@@ -908,7 +926,7 @@ cpp_defaults_of([_|Ps], [none|Ds]) :- cpp_defaults_of(Ps, Ds).
 %% declaration, and a default that BUILDS something -- libc++'s `const _Allocator & __a = _Allocator()' on the
 %% constructor template every `std::string s = "abc"' goes through -- reached the lowering as a call to a type.
 cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail0),
-    cpp_with_dflt_site(Name, Tail0, (   cpp_default_ctx(Name, C) -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail)) -> true ; Tail = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
+    cpp_with_dflt_site(Name, Tail0, (   cpp_default_ctx(Name, C) -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
     cpp_braced_defaults(Name, N, Tail1, Tail),
@@ -923,13 +941,18 @@ cpp_with_dflt_site(Name, Tail0, Goal) :-
 %% by the function's name as bare expressions, and `int __n = {}' (libc++'s ranges at C++20, `adv(I, S, int p = {})'
 %% in the fixture) went out as `init([])', which the lowering took for an aggregate of nothing -- garbage where C++
 %% has 0; the parameter's type is read off the function's declaration, position by position
-cpp_braced_defaults(Name, N, Ds, Es) :- ccl_declared(Name, fn(_, Ps, _)), cpp_drop(N, Ps, Rest), !, cpp_braced_defaults_(Rest, Ds, Es).
+%% ... read off the declaration's LAST ones (1.6.196): a member's has its `this' first, so `int m(S a, int b = {})' took S for b's type and
+%% b was what the register held
+cpp_braced_defaults(Name, _, Ds, Es) :- Ds = [_|_], ccl_declared(Name, fn(_, Ps, _)), length(Ds, K), append(_, Rest, Ps), length(Rest, K), !, cpp_braced_defaults_(Rest, Ds, Es).
 cpp_braced_defaults(_, _, Ds, Ds).
 cpp_braced_defaults_([P|Ps], [init(Items)|Ds], [E|Es]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, E), !, cpp_braced_defaults_(Ps, Ds, Es).
+%% ... AND ONE WHOSE CONVERSION CLANG SAYS AT THE PARAMETER IS CONVERTED WITH NO WORD AT THE CALL (1.6.196, cpp_ce_params_in/3)
+cpp_braced_defaults_([P|Ps], [D|Ds], [cast(PT2, D)|Es]) :- nb_getval('$cpp_in_lib', no), ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_dflt_word(PT, D, PT2, _), !, cpp_braced_defaults_(Ps, Ds, Es).
 cpp_braced_defaults_([_|Ps], [D|Ds], [D|Es]) :- !, cpp_braced_defaults_(Ps, Ds, Es).
 cpp_braced_defaults_(_, Ds, Ds).
+cpp_dflt_word(PT, D, T, W) :- compound(D), D \= init(_), catch(( cpp_type(PT, T), ccl_resolve_type(T, RT), ccl_is_arith(RT), ccl_type_of(D, ET), ET \== unknown, ir_const_conv_word(D, ET, T, W) ), _, fail), nonvar(W), !.
 cpp_scalar_braced(PT, Items, E) :- cpp_type(PT, PT1), ccl_unref(PT1, PT2), ccl_resolve_type(PT2, RT), ( RT = base(_, S), \+ ccl_members_of(base([], S), _) ; RT = ptr(_, _) ),
-    ( Items = [] -> E = cast(PT2, int(0)) ; Items = [item([], V)] -> cpp_expr(none, V, E) ; cpp_refuse(0, braced_scalar_argument(PT2)) ).
+    ( Items = [] -> E = cast(PT2, int(0)) ; Items = [item([], V0)] -> cpp_brace_strip(V0, V), cpp_expr(none, V, E) ; cpp_refuse(0, braced_scalar_argument(PT2)) ).
 cpp_default_ctx(Name, C) :- ccl_declared(Name, fn(_, [param(PT, this)|_], _)), PT = ptr(_, base(_, [typedef(C)])), atom(C).
 cpp_params_bare([], []).
 cpp_params_bare([P|Ps], [param(T, N)|Qs]) :- ( P = param(T, N, _) -> true ; P = param(T, N) ), !, cpp_params_bare(Ps, Qs).

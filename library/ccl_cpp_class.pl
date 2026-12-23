@@ -244,7 +244,12 @@ cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
 %% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
 %% the name is the program's, so that a friend alone keeps its road
-cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N), catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) ), cpp_note_fns([F])).
+cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), cpp_note_friend_name(N, Fs)).
+%% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
+cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
+    (   catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) -> cpp_note_fns(Fs1)
+    ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
+cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
 cpp_friends_resolved(_, [], []).
 cpp_friends_resolved(C, [function(L, Sto, Ret0, M, Ps0, V, Body)|Fs], [function(L, Sto, Ret, M, Ps, V, Body)|Rs]) :- !,
     ( catch(cpp_in_class(C, ( cpp_type_or_self(Ret0, Ret), cpp_resolved_params(Ps0, Ps) )), error(not_lowered(_), _), fail) -> true ; Ret = Ret0, Ps = Ps0 ),
@@ -292,6 +297,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
     forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused
     ( memberchk(vis(VK), Ms00), \+ '$cpp_cls_vis'(C, _) -> assertz('$cpp_cls_vis'(C, VK)) ; true ),   % its visibility (1.6.196), its implicit members', its tables' and its typeinfo's (ir_cls_vis/2)
+    ( member(cppattr(What, At), Ms00), \+ '$cpp_attr'(C, What, At), assertz('$cpp_attr'(C, What, At)), fail ; true ),   % its attributes and its members' (1.6.196, ir_type_nodiscard/2)
     ( memberchk(abi_tag(Ts), Ms00), \+ '$cpp_abi_tag'(C, _) -> assertz('$cpp_abi_tag'(C, Ts)) ; true ),   % its ABI tags (0.236), which the mangler spells
     cpp_inherit_ctors(L, Bases, Ms00, Ms01i), cpp_mark_inherited(Ms00, Ms01i, Ms01), cpp_inherit_methods(L, C, Bases, Ms01, Ms0),
     ( cpp_norm_members(Ms0, Bases, Ms) -> true ; cpp_refuse(L, members_not_normalized(C)) ),

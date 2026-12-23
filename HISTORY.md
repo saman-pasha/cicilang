@@ -518,6 +518,8 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.199 | a stage of the whole Not done list (area J), saved while the work goes on, each change named in its entry | each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.200 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | each line of area A's list (168) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.201 | a stage of the whole Not done list (areas A, F), saved while the work goes on, each change named in its entry | each line of the lists of areas A, F and P (201) and 60 of the other areas' by chance, all against clang 23, a sample of the run fixtures, 44 C and 17 C++ programs, and five programs of std::format and enumerations, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.202 | a stage of the whole Not done list (areas D, P), saved while the work goes on, each change named in its entry | probes: the 437 lines of area D's lists and 110 others by chance, 65 C and 17 C++ run fixtures, each as clang or its .expect has it (three of area D's lines differed first: two for a library that the probe did not link, one mended here); the reader gate's three checks of the lexers alone; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.203 | a stage of the whole Not done list (areas B, D), saved while the work goes on, each change named in its entry | probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each as clang or its .expect has it; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -40052,3 +40054,171 @@ What was seen of it: each line of the lists of areas A, F and P (201) and 60 of 
 clang 23, a sample of the run fixtures, 44 C and 17 C++ programs, and five programs of std::format and enumerations,
 each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once,
 over the finished list.
+
+## 1.6.202 — the Not done list, a stage
+
+**1.6.202: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas D, P gave:
+
+1. 1.6.196 (D): constants as clang's evaluator folds them: a shift's undefined counts, a signed overflow at its step,
+   #if's 64 bits with clang's words; the words of a conversion in a conditional's arms and a comma, an integer constant
+   for a floating type, a literal as a truth value, a truth value beside 0 and 1 in C++ (in work)
+2. 1.6.196 (D): variably modified types at any level, an array's bound an assignment expression, a user-defined
+   literal's suffix at its literal and its spelling, a digit separator before C23
+3. 1.6.196 (D): a lexical stop in C++'s forms, beside a header's or a macro's type, its bracket's note and a literal
+   left open; four syntax stops more
+4. 1.6.196 (D): a tag of one kind named as another and a static declaration after one that is not are refused in C with
+   clang's notes
+5. 1.6.196 (D): a member's and a file's bound that names nothing, a bit-field of an unnamed record in a header, a C++
+   member of a class declared only
+6. 1.6.196 (D): the tuple protocol of a structured binding over a plain struct, a member get and a tuple_size that is an
+   enumerator; the element's type with the head's qualifiers
+7. 1.6.196 (D): the rules and the records of the first 36 items
+8. 1.6.196 (D): the words and the errors of an operand that is not evaluated, by a lowering that leaves its words alone;
+   a chained comparison; what the CFG knows of a loop, of C++'s comparisons and past a conditional's parentheses; a
+   comparison's and an unsequenced word's macros; C++'s alignof of an expression; a power's xor over lines
+9. 1.6.196 (D): a comma groups to the left; clang's words of a member with no ;, of a label at a block's end and of an
+   unnamed parameter; the first use of a record that is declared only, by its form with its note
+10. 1.6.196 (D): the lines of excess items in lists alike, the words of a C++ object that the run time makes at its
+    declaration's place, the unknown attributes of the program's own headers
+11. 1.6.196 (D): _Pragma's message and GCC warning with clang's scratch space note, and -E's pragma lines in the middle
+    of a line
+12. 1.6.196 (D): C++'s sequence check and its operands that are not evaluated
+13. 1.6.196 (D): the rules and the records of the second part
+14. 1.6.196 (D): C++'s deprecated types, enumerators, members, functions and objects say their uses; -M's libc++ by
+    clang++'s name; the copies of the second part
+15. 1.6.196 (D): a dry lowering at the read has the units' globals; a word of a made statement stands at its function's
+    last line
+16. 1.6.196 (D): an overloaded function's call in an operand that is not evaluated
+17. 1.6.196 (D): clang's spelling correction of a name that C does not declare; the rules of the deprecated names
+18. 1.6.196 (D): the correction of a type's name, and a stopped statement's first name
+19. 1.6.196 (D): the columns of a file put in place under -g; the records
+20. 1.6.196 (D): a block's deprecated typedef, and an explicit specialization's head, which says none
+21. 1.6.196 (D): what hides a deprecated name in C++: a template's and a function's parameters, a block's class, a label
+22. 1.6.196 (D): typeid's result is an lvalue that a reference binds
+23. 1.6.196 (D): a _BitInt in a constant is of its own width and promotes nothing
+24. 1.6.196 (D): C's array of 2^61 bytes or more
+25. 1.6.196 (D): C++'s deprecated namespaces, class templates and alias templates
+26. 1.6.196 (D): a function assigned or stepped, in clang's words
+27. 1.6.196 (D): two parameters of one name, a union as an operand, a called object's type, an arm that nothing declares
+28. 1.6.196 (D): the records of the net's finds
+29. 1.6.196 (D): the type specifiers that make no type
+30. 1.6.196 (D): a member that its record has not names the record
+31. 1.6.196 (D): C++'s definition out of its class or namespace that nothing there declares
+32. 1.6.196 (D): the records of the definitions out of their class
+33. 1.6.196 (D): two predicates' clauses together
+34. 1.6.196 (D): scratch of the probes out of the tree
+35. 1.6.196 (D): the rules over the build that goes on after an error, and what files of several faults showed
+36. 1.6.196 (D): clang++'s notes of a constant that is none; definitions out of their class each an error
+37. 1.6.196 (D): an error's operands as the program writes them, an array's initializer that is no list, and what clang
+    says after a refused operand
+38. 1.6.196 (D): the stops of ordinary slips in C with clang's words, the read going on after each; hints, enumerators
+    as places, compound assignments' results
+39. 1.6.196 (D): a helper after its predicate's last clause
+40. 1.6.196 (D): what the lists found: a list of two values, a tag's last declaration, the correction's locals,
+    LDBL_MAX's own text
+41. 1.6.196 (D): a tag's error is the parser's alone, its note at the last declaration
+42. 1.6.196 (D): C++'s constants that are none at the read, a base's constant in a class's bounds, a sizeof operand's
+    errors at file scope, a static declaration after a library header's
+43. 1.6.196 (D): C++'s undefined steps of a constexpr evaluation, a template's argument that is no constant, definitions
+    out of their class by their types
+44. 1.6.196 (D): the stops of a for's header and of a statement's first operator, an old-style definition's undeclared
+    parameters, a member through a pointer to a pointer
+45. 1.6.196 (D): a sign beside an assignment, C's const objects in a conversion and none in a comparison, C23's
+    constexpr objects as constants, a call that a stop leaves
+46. 1.6.196 (D): an error of a warning's group leaves its expression whole in the build that goes on
+47. P: a switch over an enumeration walks its cases and its names beside each other, C++'s enumerators are held to the
+    names declared twice, the program's constants and C++'s kinds are named tables; an empty case range has clang's word
+48. 1.6.196 (D): the rules of the residues, and what they leave
+49. 1.6.196 (D): the storage words where none stands, and a parameter with no type
+50. P: a packed struct whose offsets are natural ones is laid and read by its own alignment: an array of ten-byte
+    elements was sixteen apart
+51. 1.6.196 (D): a global register variable is its register, a name that is no register, and the rules of the storage
+    words
+52. P: a static aggregate that a lambda's body names is asked of its frame, not of a list (1.6.196's frames)
+53. P: a record of more than sixteen bytes is moved by llvm.memcpy and zeroed by llvm.memset, as clang moves it, each
+    place at its own alignment
+54. P: the C++ fixture of the record copies with no library container
+55. The native lexer ends on a number whose exponent has no digit; a hex float with no exponent is no number in both
+    lexers `.5e;' stood at its dot for good: an integer of no digits. The reader gate's k190 holds the two lexers to
+    each other over fifteen such texts; the three broken copies fail it or do not end.
+56. An assignment's place by its own typedef in an error that leaves its expression whole; the lists' gate gives clang++
+    libc++abi `n = 5;' said 'node *' (aka 'struct node *') for the typedef np since such an error is noted at once (area
+    D's typename1.c). In test/lists.sh clang++'s link lacked libc++abi for a class with a table.
+
+What was seen of it: probes: the 437 lines of area D's lists and 110 others by chance, 65 C and 17 C++ run fixtures,
+each as clang or its .expect has it (three of area D's lines differed first: two for a library that the probe did not
+link, one mended here); the reader gate's three checks of the lexers alone. No gate, no broken copy and no chain ran
+over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.203 — the Not done list, a stage
+
+**1.6.203: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas B, D gave:
+
+1. area B: a literal is one token to its closing quote and has clang's literal parsers' words, where the macros put it;
+   # and ## in a body put in place, the body in force and whole statements for the words that the tokens confirm; a
+   continued line's tokens on their own lines; the words of the own headers' text
+2. area B: C++'s records of no name, members and declarations that declare nothing, specifiers where none may stand; the
+   places of a value's and an operator's words by the file's tokens; C's default words of constants, conversions,
+   unevaluated operands and builtins
+3. area B: a call whose result is to be used wherever clang's rule reaches it, by its pointer, its member and its
+   result's type; a deprecated name in what the read folds, in own headers' declarations, of types of no name, through
+   macros and elided braces; an array captured by copy copied whole; a lambda's and a global's words where they stand
+4. area B: clang's note of what asked a template's instance under the instance's first word, an argument for a parameter
+   of [static N], limits.h's and stdbool.h's macros on clang's lines
+5. area B: strncat's size in C++
+6. area B: the C library's names declared by hand, K&R parameters of narrow types
+7. area B: -Wvisibility
+8. area B: the name of _Bool and a statement's words where clang says them, two memory calls on a line
+9. area B: designated bit-fields' words as written, a declaration of no type
+10. area B: a new-expression's lines and narrowing, mem-initializers, C++20's parenthesized aggregates, a block's const
+    integers
+11. area B: a default member initializer's words
+12. area B: a lambda's words in a template's instance
+13. a memory function over a class; the special members' triviality by the parts
+14. area B: a header read twice says its words by each inclusion
+15. area B: libdecl2's ISO names
+16. area B: C++'s nodiscard and deprecated, a class's value thrown away destroyed
+17. area B: C++'s absolute values
+18. area B: two fixtures' cases for their copies
+19. area B: a K&R prototype's typedef by its aka
+20. area B: a member function's and a function template's candidates, lists for scalar parameters
+21. area B: docs and copies of the candidates
+22. area B: C++'s deprecated types
+23. area B: deptype7
+24. area B: the words of a template's own text at its definition, and a class template's default member initializers
+25. area B: the fixtures of a template's own words
+26. area B: a constant call's arguments' words, a default argument's at its parameter, unnamed enumerations by their
+    place, the program's operator comma, static data members' constants in their objects, operator templates' symbols, a
+    prvalue cast to its own class, abs of an unsigned
+27. area B: a class's words in the order that clang reads the class, a thrown-away value's type asked quietly
+28. area B: a conditional's precedence word, the words of folded constants' operators and of a constant list's items, a
+    comma's converted value
+29. area B: the desugaring's words and errors among the lowering's in clang's order (B118)
+30. area B: a static data member's list narrows nothing, a field assigned to itself
+31. 1.6.196 (D): the declarators that C refuses, and an opaque enumeration's fixed type
+32. 1.6.196 (D): C++'s names and members declared twice, an opaque enumeration and its definition, an arm that calls
+    what nothing declares
+33. area B: the storage words are the reader's alone, an assigned pointer by its typedef's name
+34. 1.6.196 (D): a class's own overloads by C++'s rule, an array's pointer exact, two hidden friends of one name; the
+    rules of the nets
+35. area B: C++'s deprecated names by one owner each -- the read's types, enumerators, namespaces and data members, the
+    desugaring's functions
+36. 1.6.196 (D): what a net of C's expressions and statements showed
+37. 1.6.196 (D): two definitions out of their class that an ellipsis tells apart are two
+38. area B: std::abs(double) over <cstdlib> alone returned its argument; a function before a template of its own
+    parameters; C++'s casts thrown away; static pointer members defined out of their class
+39. area B: restrict's error is the reader's too, the driver's specifier scan gone
+
+What was seen of it: probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each
+as clang or its .expect has it. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they
+run once, over the finished list.

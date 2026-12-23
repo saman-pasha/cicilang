@@ -281,7 +281,7 @@
   ;; ccl_version(-Atom): THE VERSION. Every commit raises it (owner's rule),
   ;; one number per change; `cicili --version' prints it with LLVM's.
   (func ccl_p_version ((coco_engine * e) (size_t g)) (out int)
-        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.6.201")))
+        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.6.203")))
 
   ;; ccl_cocolog_version(-Atom): the engine's own version text, from the
   ;; running binary (coco_version_text is cocolog's, resolved at load like
@@ -902,6 +902,7 @@
                 (set k (ccl_lx_exponent x j))
                 (if (and (!= k 0) (!= k j))
                     (block (ccl_lx_emit_float x (ccl_lx_float_suffix x k) line) (return 1)))))
+          (if (== dend i0) (return 0))   ; no digit before the dot and no float: no number, or the lexer stood at the dot for good (1.6.196)
           ;; an int: octal when a 0 leads more digits, all of them octal
           (if (and (== (ccl_lx_at x i0) 48) (> dend (+ i0 1)))
               (block
@@ -1172,7 +1173,9 @@
             ((and (-> x punct) (ccl_lx_digit c)) (ccl_lx_pp_number x line) (return 1))
             ((and (-> x punct) (and (== c 46) (ccl_lx_digit (ccl_lx_at x (+ (-> x i) 1))))) (ccl_lx_pp_number x line) (return 1))   ; `.5': a pp-number starts with a dot too
             ((ccl_lx_digit c) (return (ccl_lx_number x line)))
-            ((and (== c 46) (ccl_lx_digit (ccl_lx_at x (+ (-> x i) 1)))) (return (ccl_lx_number x line)))   ; `.5f': a float with no integer part (0.108)
+            ((and (== c 46) (ccl_lx_digit (ccl_lx_at x (+ (-> x i) 1))))   ; `.5f': a float with no integer part (0.108); one whose exponent has no digit, `.5e;', is no number, its dot a punctuator as the DCG's (1.6.196)
+             (if (ccl_lx_number x line) (return 1))
+             (return (ccl_lx_punct x line)))
             ((and (< c 128) (ccl_lx_alpha c)) (ccl_lx_word x line) (return 1))
             ((and (>= c 128) (> (ccl_lx_wide_id x (-> x i) 1) 0)) (ccl_lx_word x line) (return 1))   ; past ASCII, a character the level takes first (0.221)
             ((ccl_lx_id_ucn_ok x (-> x i) 1) (ccl_lx_word x line) (return 1))   ; an identifier that starts with a universal character name (0.196), one the level takes first (0.221)
