@@ -2058,6 +2058,9 @@ dr_syn_zero_operand(tok(int, Z, _), _, _) :- Z == 0, !.
 dr_syn_zero_operand(tok(p, '(', _), R, So) :- dr_syn_enum_group(R, 1, [], G), G \== [], catch(phrase(ccl_cond_expr(X), G), _, fail), catch(once(ccl_const_eval_in(X, So, 0)), _, fail).
 dr_syn_enum_group([tok(p, ')', _)|_], 1, Cur, G) :- !, reverse(Cur, G).
 dr_syn_enum_group([T|Ts], D0, Cur, G) :- dr_syn_depth(T, D0, D), D >= 1, dr_syn_enum_group(Ts, D, [T|Cur], G).
+%% ... a floating value's by its type (1.6.196): `enum { A = 1.5 };' in C
+dr_syn_enum_words(V, ['integer constant expression must have integer type, not \'', A, '\'']) :- ccl_lang(c), catch(( phrase(ccl_cond_expr(X), V), ccl_type_of(X, T), ccl_is_float(T), ir_type_text(T, A) ), _, fail), !.
+dr_syn_enum_words(_, ['expression is not an integer constant expression']).
 dr_syn_enum_more([tok(p, ',', _)|R], Nx, So, F) :- !, dr_syn_enum_next(R, Nx, So, F).
 dr_syn_enum_more([tok(p, '}', _)|R], _, So, F) :- !, dr_syn_enum_later(R, So, F).
 dr_syn_enum_more(_, _, _, _).
@@ -2065,7 +2068,7 @@ dr_syn_enum_next([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, F) :- !, dr_syn_enu
     (   V \== [], catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_const_eval_in(X, So, Val0)), _, fail) -> Val = Val0
     ;   V \== [], catch(phrase(ccl_cond_expr(X1), V), _, fail), dr_syn_value_undeclared(X1, So) -> Val = Nx0
     ;   dr_syn_layout_only(V, So) -> Val = 0
-    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_value_comma(F, V), dr_error(F, L, ['expression is not an integer constant expression']), dr_syn_div_note(F, V, So), Val = 0
+    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_value_comma(F, V), dr_syn_enum_words(V, Ws), dr_error(F, L, Ws), dr_syn_div_note(F, V, So), Val = 0
     ;   Val = 0 ),
     ccl_w_add(Val, 1, Nx), dr_syn_enum_more(Rest, Nx, [E-Val|So], F).
 dr_syn_enum_next([tok(id, E, _)|R], Nx0, So, F) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enum_more(R, Nx, [E-Nx0|So], F).
@@ -2431,7 +2434,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_enum_more', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
-    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_value_comma(File, V0) ; true ), dr_error(File, L, ['expression is not an integer constant expression']), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
+    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_value_comma(File, V0), dr_syn_enum_words(V0, Ws) ; Ws = ['expression is not an integer constant expression'] ), dr_error(File, L, Ws), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
     ( nb_current('$dr_enum_more', more(R1, So1)) -> nb_setval('$dr_enum_more', none), catch(dr_syn_enum_more(R1, 1, So1, File), _, true) ; true ).
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps), ignore(dr_match_note(File, Ts, L, Ps)).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, _, near(N))), _) :- dr_later_missing(File, N, LI, Spec), dr_no_tokens_between(File, N, LI), !, nb_setval('$dr_later_said', yes), dr_missing_include(File, unit([include(LI, Spec, missing)])).   % the stop that asks for the token after a missing #include: clang's fatal error alone (1.6.188, dr_stop_then_missing/1)
@@ -2564,6 +2567,7 @@ dr_diag(F, not_lowered(W), where(Fn, line(L))) :- dr_call_text(W, Ps), !, dr_err
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']), dr_refusal_notes('expression is not an integral constant expression', F, L2).
 dr_diag(F, not_lowered(targ_not_constant), where(_, line(L))) :- !, dr_value_text(targ_not_constant, Ps), dr_error(F, L, Ps), Ps = [M], dr_refusal_notes(M, F, L).   % a template's argument (1.6.196)
 dr_diag(F, not_lowered(targ_conversion(T, K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_conversion(T, K, P, N), Ps), dr_error(F, L, Ps), ( catch(dr_tparam_line(F, N, P, PL), _, fail) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).
+dr_diag(F, not_lowered(case_nonconst), where(_, line(L))) :- !, dr_value_text(case_nonconst, [M]), dr_error(F, L, [M]), dr_refusal_notes(M, F, L).   % C's too (1.6.196, ccl_c_const_note/3)
 dr_diag(F, not_lowered(case_nonconst_cpp), where(_, line(L))) :- !, dr_error(F, L, ['case value is not a constant expression']), dr_refusal_notes('case value is not a constant expression', F, L).   % ... and a case's (1.6.196)   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
     dr_place(F, L), write(': note: insert an explicit cast to silence this issue'), nl.
@@ -3340,14 +3344,14 @@ dr_read_folds(F, E, When) :- nb_current('$ccl_gnu_folds', Gs0), Gs0 = [_|_], ( E
     ( Sel == [] -> true ; nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) ).
 dr_read_folds(_, _, _).
 dr_err_line(error(R, Ctx), H, L) :- ( Ctx = here(H, L) ; Ctx = where(_, line(L)), H = none ; R = refusal(_, here(H, L)) ; R = refusal2(_, _, here(H, L)) ; R = refusal_noted(_, _, here(H, L)) ), integer(L), !.
-dr_read_fold_before(EF, L, Ctx, X) :- compound(X), arg(1, X, F), F == EF, arg(2, X, LX), integer(LX), ( Ctx == early -> LX < L ; LX =< L ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
+dr_read_fold_before(EF, L, Ctx, X) :- compound(X), arg(1, X, F), F == EF, arg(2, X, LX), integer(LX), ( Ctx == early -> LX < L ; LX =< L ), \+ X = c(_, _, _, block).
 %% ... an undeclared name's error is one of the operand, which clang says before the operator's word of its line
 dr_fold_early(error(not_lowered(W), _)) :- compound(W), functor(W, K, _), memberchk(K, [undeclared_use, undeclared_star]), !, nb_setval('$dr_fold_early', yes).
 dr_fold_early(_) :- nb_setval('$dr_fold_early', no).
 dr_folds_after(F) :- nb_current('$ir_unit_folds', Fs), Fs = [_|_], !, nb_setval('$ir_unit_folds', []), include(dr_fold_file(F), Fs, Sel), ( Sel == [] -> true ; catch(ir_item('$gnu_folds'(Sel)), _, true) ).
 dr_folds_after(_).
 dr_fold_file(F0, X) :- compound(X), arg(1, X, F), F == F0.
-dr_fold_upto(F0, Up, X) :- compound(X), arg(1, X, F), F == F0, arg(2, X, L), integer(L), ( nb_current('$dr_fold_early', yes) -> L < Up ; L =< Up ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
+dr_fold_upto(F0, Up, X) :- compound(X), arg(1, X, F), F == F0, arg(2, X, L), integer(L), ( nb_current('$dr_fold_early', yes) -> L < Up ; L =< Up ), \+ X = c(_, _, _, block).
 dr_scan_split(F, GWs0, GWs) :- ( nb_current('$dr_scan_rest', F1-Rest0), F1 == F -> nb_setval('$dr_scan_rest', none), dr_token_warns(Rest0, GWs0, GWs1) ; GWs1 = GWs0 ),
     (   nb_current('$dr_warn_upto', Up), integer(Up) -> include(dr_scan_upto(Up), GWs1, GWs), exclude(dr_scan_upto(Up), GWs1, Rest), ( Rest == [] -> true ; nb_setval('$dr_scan_rest', F-Rest) )
     ;   GWs = GWs1 ).
@@ -4306,7 +4310,7 @@ dr_op_fits(zc, X, A, B) :- dr_op_cmp(X), ( A = [tok(chr, 0, _)] ; B = [tok(chr, 
 dr_op_fits(lc(Op), X, _, B) :- X == Op, dr_op_const(B, _).
 dr_op_shift(X) :- memberchk(X, ['<<', '>>', '<<=', '>>=']).
 dr_op_cmp(X) :- memberchk(X, ['==', '!=', '<', '>', '<=', '>=']).
-dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), dr_vp_number(Ts, V), integer(V).
+dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), ( dr_split_top(Ts, ',', Ps), Ps = [_, _|_] -> last(Ps, R), dr_op_const(R, V) ; dr_vp_number(Ts, V), integer(V) ).   % a comma's value is its right operand's, `3 && (4, 5)' (1.6.196)
 dr_op_same(A0, B0) :- dr_vp_bare(A0, A), dr_vp_bare(B0, B), findall(K-X, member(tok(K, X, _), A), Xs), findall(K-X, member(tok(K, X, _), B), Ys), Xs == Ys.
 dr_op_names(Ts, N) :- member(tok(id, M, _), Ts), M == N, !.
 dr_op_null(Ts) :- ( dr_op_const(Ts, V) -> V =:= 0 ; append(_, [tok(p, '*', _), tok(p, ')', _)|_], Ts) -> true ; Ts = [tok(kw, nullptr, _)] ).
@@ -6230,13 +6234,15 @@ dr_fold_insert([W|Fs], F, Rs, Ws) :- dr_warn_file(W, F, PF),   % a block's befor
 dr_fold_follows(X, W, F, PF) :- dr_warn_file(X, F, PX), ( PX == PF -> dr_fold_after(X, W) ; \+ dr_fold_word(X), X = w(_, _, LX), integer(LX), W = w(_, _, L), dr_pos_key(F, PF, L, KW), dr_pos_key(F, PX, LX, KX), dr_key_less(KW, KX) ).
 dr_fold_after(w(fold_lead(block, _), _, LX), W) :- !, dr_fold_now(W, T), integer(LX), LX >= T.   % ... a block's word that clang says at once before its function's commas, which it says at the body's end (1.6.185)
 dr_fold_after(w(fold_held(_, _), _, LX), W) :- !, dr_fold_now(W, T), W \= w(fold_held(_, _), _, _), integer(LX), LX >= T.
-dr_fold_after(w(err(_, _), P, LX), w(fold_lead(block, _), _, L)) :- P == none, integer(LX), integer(L), nb_current('$dr_tok_file', _-Ts), dr_top_spans(Ts, [], Ss), member(s(Lo, Lc, _), Ss), Lo =< L, L =< Lc, LX =< Lc, !, fail.   % ... an error of its function's, which clang says at once (1.6.196)
+dr_fold_after(w(E, P, LX), w(fold_lead(block, _), _, L)) :- P == none, nonvar(E), ( E = err(_, _) ; ir_warn_at_once(w(E, P, LX)) ), integer(LX), integer(L), nb_current('$dr_tok_file', _-Ts), dr_top_spans(Ts, [], Ss), member(s(Lo, Lc, _), Ss), Lo =< L, L =< Lc, LX =< Lc, !, fail.   % ... an error and an at-once word of its function's, which clang says before it (1.6.196)
 dr_fold_after(w(err(E, _), _, LX), w(Fd, _, L)) :- ( Fd = fold_vla(_) ; Fd = fold_lead(_, _) ), integer(LX), integer(L), LX =:= L, !, \+ dr_early_error(E).   % ... a note of the error's line is said before it, but one of an undeclared name (1.6.196, dr_read_folds/3's rule)
 dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of their read
 dr_fold_after(w(X, P, LX), w(fold_held(_, T), _, L)) :- !, integer(LX), ( LX > L, \+ ir_warn_at_once(w(X, P, LX)) -> true ; ( P == none -> nb_current('$ccl_src_file', PF) ; PF = P ), dr_fn_close(PF, T, C), LX > C ).   % a word that a function's end holds: after what its parse said, before a later function's (1.6.196)
 dr_fold_after(X, w(Fw, P, L)) :- X = w(DX, _, _), functor(DX, deprecated, 4), ( Fw = fold_now(D, _) ; Fw = fold_lead(file, D) ), nb_current('$dr_dep_pos', Ps), memberchk(p(X, St, IX), Ps), memberchk(p(w(D, P, L), St, IW), Ps), !, IX > IW.   % two deprecated names of one statement by their places (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_vla_fn(_, T), _, _)) :- !, integer(LX), LX >= T.
 dr_fold_after(X, w(fold_now(_, T), _, L)) :- !, X = w(_, _, LX), integer(LX), ( LX >= L -> true ; integer(T), LX >= T, \+ ir_warn_at_once(X) ).   % ... and before what its function's end says of an earlier line (1.6.196)
+dr_fold_after(w(W, _, LX), w(fold_lead(block, fold_comma), _, L)) :- LX == L, nonvar(W), functor(W, const_conv, _), !.   % a conversion of the full expression's, after what its parts say (1.6.196)
+dr_fold_after(w(W, _, LX), w(fold_lead(file, fold_comma), _, L)) :- LX == L, nonvar(W), functor(W, K, _), memberchk(K, [overflow, shift_result]), !, fail.   % ... and what clang says at once before it
 dr_fold_after(w(W, _, LX), w(fold_lead(file, _), _, L)) :- nonvar(W), functor(W, lit_conv, _), !, integer(LX), LX > L.   % a floating literal's conversion, which clang says as it reads the item, before its declaration's commas (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_lead(file, _), _, L)) :- !, integer(LX), LX >= L.   % a file's comma before its line's words (1.6.184)
 dr_fold_after(w(_, _, LX), w(_, _, L)) :- integer(LX), LX > L.

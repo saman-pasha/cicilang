@@ -227,7 +227,7 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_
 %% the shift by 31, the type's least value -- the word of the shift was said and the value was the mathematical one's: `2 + (1 << 40)' was
 %% 2 for clang's -2147483646, `1u << 35' 0 for 2147483648, and `int e = 1 << -1;' was `not lowered yet' (ccl_cv_shift/5)
 ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_cv_shift(Op, A, X, Y, V).
-ccl_const_eval(bin(Op, A, B), V) :- nb_current('$ccl_cv_ub', none), memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
 %% ... C'S ARRAY TYPE WHOSE BOUND IS NO INTEGER CONSTANT EXPRESSION (1.6.185; C17 6.5.3.4/2, 6.6/6): a variable length array's

@@ -27150,8 +27150,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.125 LEAVES (found at 1.6.104; the driver's topic, the
   lowering's): a reference bound to an object of static storage as a fortify destination, `S &u = t;` of a static t; a format in the operand of `typeof`, which the read folds; a
   macro of the compiler's own header, `char c = INT_MAX;`, noted at this compiler's `library/include/limits.h`, where
-  clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); an array parameter's
-  `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; in C++, a library's function's candidates and those of an ambiguous call have no notes, a member function's rvalue reference parameter takes
+  clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); in C++, a library's function's candidates and those of an ambiguous call have no notes, a member function's rvalue reference parameter takes
   an lvalue, `s.rr(i)`, which clang++ refuses, and a word of the desugaring stands before another that clang says at once on its line; in C++, a constant
   call's argument's conversion in a `noexcept`'s operand and of a lambda's call, and an overloaded name's, says none (1.6.196's walk), nor
   a template's default argument in its instance; of a template's own text (1.6.196), a constructor's, a
@@ -27159,83 +27158,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   no error here where nothing instantiates it (a name that nothing declares is); a const static data member's that its definition
   initializes says none in its instance, and a class template's friend function that the class defines says its words where it stands,
   with no note; an `auto` or a constexpr function template's instance is made at its call in clang and says its words before the
-  later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line;
-  clang's column, its count line `N warnings generated.`, and the lowering's warnings that clang says after an error,
-  the build ending at its first (the words of the file's tokens and text after the error's line are said since 1.6.167,
-  a call of a function that nothing declares and of a library builtin go on since 1.6.170 and 1.6.173, and the words
-  that clang holds to a body's end are said there since 1.6.173): a library function of no `__builtin_` form with no
-  declaration, `strtol(s, 0, 10)`, ends the walk, and so does every other error of the lowering (`char *p = 0.5;` is the
-  check's error since 1.6.191, where it said nothing at file scope or the safe part's word in a block). A pointer
-  initialized with an undeclared function's `int`, `char *p = undeclared_fn(2);`, is the safe part's `plain pointer not
-  consumed`, where clang says `incompatible integer to pointer conversion` and goes on. The warnings that the file's
-  tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so that a candidate in parentheses before one
-  with none in the same statement takes its place, and a loop after another statement on its line is no loop of the
-  block's to them. A conversion's word at its value's line (1.6.122) finds the value among the statement's tokens: a
-  value that an expression makes, `300 + 1`, stays at the statement's line; a mem-initializer's braced value on a later
-  line is said at the initializer's line. The words of braces around a scalar stand at the statement's line, where clang
-  says them at the brace's, and a template's braced result or argument of a type that is not dependent says none, where
-  clang++ says it at the template's definition. C++'s designators out of order in a function template are said once for
-  a class with default member initializers and once for each instance for a plain record, with no note of the instance,
-  where clang++ says them at the template's definition and again for each instance with its note. A C++ enumerator of an
-  unnamed enumeration in a conversion's words is said as an `int`, where clang++ names it by its place and column,
-  `N::(unnamed enum at ns2.cpp:2:15)`. C's `_Bool` is `bool` by the macro's state at the file's end, where clang takes
-  the state at the warning: a `#define bool _Bool` after the warning, or an `#undef bool` after it, gives the other
-  word. A preprocessor's word's place (1.6.120) is a statement's: a word that Sema says inside a statement of several
-  lines, before a directive among its lines, comes after the directive here; a C++ class's member function defined in
-  its body, which clang parses at the class's end, has its words at their lines. The word of a tentative array of no
-  bound, at the unit's end, is not said after an error. The safe part refuses `return &x;` of a local before clang's
-  `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: C's absolute value functions say theirs in C alone --
-  in C++ the call is an overload's, and clang++'s note names `std::abs` --, and a pointer's, an array's or a function's
-  argument (`taking the absolute value of pointer type 'int *' is suspicious`) says none, clang's error of the argument
-  standing before it and the build stopping there, sizeof over sizeof, a logical not on a comparison's left and a
-  dangling else say nothing where the macro's window of 600 tokens ends before them, nor does a sizeof division or a
-  logical not in a global's initializer, which no lowering of an expression reaches; a typedef of no name directly
-  before directives that warn says its word before theirs, where clang's parser reads past them first; a preprocessor's
-  word after a `#line` stands at the file's own line, where clang counts from the directive; a C++ class's member
-  declaration that declares nothing says none, and C++'s `class { int a; };` at file scope is taken where clang++
-  refuses it twice, and `struct {};` says no `declaration does not declare anything` after its error (a struct of no
-  name is refused since 1.6.191). OF 1.6.124'S WARNINGS: the words of the file's text are the file's own -- a literal, a
-  comment and a trigraph in the program's own header say none, where clang says them in the header after the include's
-  chain --; a literal in a macro's argument that the macro drops or makes a string says its word, where clang says none,
-  and one in an #if's condition none; a literal on a line that a backslash continues is said at the first of the joined
-  lines; a comment between a literal and the next token is said after the literal's word, where clang's lexer reads it
-  first; a block comment's end that a backslash and a newline split, and a raw string over several lines, are not
-  followed; C++'s ISO levels before C++17, which read trigraphs, were not asked. C's `warn_unused_result`,
-  `[[nodiscard]]` and `deprecated` are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are
-  read and dropped; a library header's deprecated function says clang's first note and not `expanded from macro
-  '__attribute_deprecated__'`; the attribute on a function of no value says none at a header's prototype. OF 1.6.125'S
-  WARNINGS: a deprecated record or enumeration of no name keeps the attribute on its declarator, where clang names the
-  type `struct (unnamed at F:L:C)`, its typedef by the typedef's name, and marks an unnamed enumeration's enumerators; a
-  deprecated typedef's, tag's and member's use in a header's declarations that define nothing -- a prototype, a typedef,
-  a record -- says none, where clang says it in the header; a use in the operand of `typeof`, in an array's bound, in an
-  enumerator's value and in a `_Generic`'s controlling expression says none, each folded or dropped by the read; a
-  member given a value by its place after an item that elides a brace says none, and one in a compound literal or in a
-  later declarator's list stands at the statement's line; a name that a macro writes beside the same name written in its
-  statement has no note `expanded from macro`; the attribute of a declaration after the use counts, where clang takes
-  those before it. `volatile` alone on a declaration of a tag alone says none, where clang 23 says it with no place;
-  `restrict`, `inline` and a storage word beside `typedef` there are clang's errors, not said; `attribute declaration
-  must precede definition` is not said of a name that a macro writes; the other words of `-Wignored-attributes` have no
-  rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --, nor
-  has `'hot' and 'cold' attributes are not compatible`. A memory function's size says no `-Wdynamic-class-memaccess`, no
-  `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone. Clang's default warnings that have
-  no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and
-  `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's
-  (`vprintf`), the rest said since 1.6.159. clang's
+  later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line; clang's
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wunsequenced`. After a narrowing that a braced list refuses, the conversion's own word is said of a class's static data member
-  alone, and the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at file scope and in a class's `static constexpr`
-  list are not said; a file's comma is said before its declaration's integer conversion. An unnamed enumeration of a
+  alone, and the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma is said before its declaration's integer conversion. An unnamed enumeration of a
   function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit
   stand by their lines.
   The safe part refuses `return &x;` of a local
-  before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct
-  redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
-  deprecated class template's instance that a template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a
-  static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`), but std::move's and std::forward's;
-  a value thrown away in a template whose type depends on no parameter is said at each instance and not at the template's own definition; a deprecated
-  function's use in a template says it at each instance, clang++ at the definition; `static_cast<E>(3);` of a nodiscard class with a destructor is
-  clang++'s `expression result unused`; C's
+  before clang's `-Wreturn-stack-address` could be said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
+  deprecated class template's instance that a template's instance makes; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`), but std::move's
+  and std::forward's; a value thrown away in a template whose type depends on no parameter is said at each instance and not at the template's own definition; a deprecated
+  function's use in a template says it at each instance, clang++ at the definition; C's
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
   assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
   `-Wstrlcpy-strlcat-size`; a word that names `std::string` says `'std::basic_string<char>'` where clang++ says `'std::string' (aka 'basic_string<char>')`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
