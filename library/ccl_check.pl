@@ -2730,7 +2730,7 @@ ck_noreturn_call(stmt_expr(block(Is))) :- ck_never(block(Is)), !.   % `throw x;'
 %% that returned before it. So the functions that may return are found first, the least set of them ('$ck_may_return'): each function
 %% whose return or end a path reaches with the calls of the others not yet in the set ending their paths; what is left returns never
 ck_noreturn_fns(Units) :- nb_setval('$ck_noreturn_fns', []),
-    findall(F-B, ( ck_unit_item(Units, function(_, _, Ret, F, _, _, B)), atom(F), B \== none, \+ ck_library_fn(F), \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
+    findall(F-B, ( ck_unit_item(Units, function(_, _, Ret, F, _, _, B)), atom(F), B \== none, \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
     findall(F, member(F-_, FBs), Fs0), sort(Fs0, Fs),
     findall(c(F, B, Ks, J), ( member(F-B, FBs), ck_ending_callees(B, Fs, Ks), ( ck_expr_jumps(B) -> J = yes ; J = no ) ), Cs),
     nb_setval('$ck_noreturn_fns', Fs), ck_noreturn_rounds(Cs, all), nb_setval('$ck_reach_se', yes).

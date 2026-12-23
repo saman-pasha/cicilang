@@ -55,3 +55,4 @@ objcall|r|objcall2.cpp|
 objcall|r|objcall3.cpp|
 objcall|r|objcall4.cpp|
 objcall|r|objcall5.cpp|
+noreturn|r|noreturn3.cpp|-isystem,sysh
