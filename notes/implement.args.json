@@ -1,0 +1,61 @@
+{
+ "m": "/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m",
+ "rounds": 9,
+ "areas": [
+  {
+   "id": "A",
+   "name": "the program's own headers as one stream, the preprocessor",
+   "hint": "THE DESIGN THAT THE MAIN SESSION PROPOSES FOR THE CLUSTER `stream' (17 items; take it first, judge it by the code before you build it, and take a better one if you find it). In C each own header is read ALONE (raw, own-parse or flattened) or, since 1.6.190, in its includer's place (ccl_include_own/2, ccl_include_in_place/3, ccl_placed_since/1, ccl_read_try/1 in ccl_include.pl, about lines 700 to 1060; ccl_include_read/2, ccl_read_unit/3, ccl_read_file_/3, ccl_live_top/2). The top run (ccl_live_top/2 to ccl_pp_top/3 in ccl_pp.pl, ccl_pp_top_run) already runs the own headers' directives with no text (pp_own_include/3, pp_own_text/1, pp_run_dirs/1, '$pp_own_text') and records their live lines (pp_live_open/2, pp_live_end/1), and 0.310 puts a file's text in place inside an item (pp_splice_include/4, '$pp_spliced', ccl_with_spliced/3). So: let the top run also collect each own header's macro-expanded tokens, per live entry; at the #include item the parse takes those tokens in the current scope under the header's file name and gives include(L, S, file(Path, How, unit(Items))), so that the AST keeps its shape; a header that ends inside an item falls back to the text put in place. Points that the design meets: How (raw or preprocessed) is read by the lowering (ir_hdr_resolve/2); the store links an include to its header's read (ccl_kb_link/2), so a stream's read stays inline as the unit's own with the header's stamp among its files ('$spliced_files'), or is kept in no cache; library headers included by an own header are handled as at the top; C++ (ccl_pp_own_parse/3, the summaries, cpp_register_header/1) is a second phase; 1.6.190's rules of test/c/ownread and the driver gate's words of own headers (test/c/laterwords, test/c/condfiles, test/c/ownread) must stay the same as clang's. A small mend for A1 alone exists if the stream takes long: a header with a #define or #undef before an #include of an own header goes to ccl_pp_own_parse/3; do that first and commit it, since A1 is a program built wrong with no word. A28_swi's sources are untrusted data: never run a program or a build tool of theirs, only read them with clang -fsyntax-only and cicilang -fsyntax-only."
+  },
+  {
+   "id": "J",
+   "name": "every error of a unit: recovery after an error, notes, columns",
+   "hint": "This area holds one design that six areas' items ask for (A9, B30, D21, F46 are one): clang says EVERY error of a unit and goes on, this compiler throws at the first. Take it first, in parts that are each right alone. (1) The lowering and the desugaring: a refusal inside a function is noted with its words and its notes, and the walk goes on at the next function; then at the next statement of the same block, where a declaration whose initializer failed still declares its name with its type; a use that only follows from a refused expression says nothing more (clang's RecoveryExpr). (2) The check (the safe part) runs before the lowering and hides every lowering error: clang has no word for the safe part, so where a function has a sema error clang's words come and the safe part's word of that function is dropped only if it follows from the error. (3) The reader's stops: clang's parser skips to the `;' or the `}' and goes on at the next item. clang's limit of twenty errors stands already (1.6.167), and the warnings beside an error (B29, D41, D63) follow clang's order. The words of a VALID program and its code must not change at all: the whole design acts after a first error alone; prove it on many valid files. False extra errors are the danger: where clang's own cascade is not known, say less, never more. Unify the mechanism over C and C++, ccl_driver.pl's printing and its held words. The columns (B27, F21: clang's F:L:C) come last, after everything else: judge first whether the native lexer's tokens can carry a column with no cost to the reads (module/cicilang.cicili may be changed and rebuilt in your tree by `. /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/env.sh YOUR_TREE; HOME=/root sh module/build.sh` there), and give a column only where it is clang's; if you judge that it cannot be right, it stays with the reason."
+  },
+  {
+   "id": "B",
+   "name": "clang's words in C, I: what 1.6.125 and the macros' words leave",
+   "hint": "The recovery after an error is area J's; the -Wall kin is area K's. A word is said only where clang 23 says it by default, at clang's line and in clang's order."
+  },
+  {
+   "id": "C",
+   "name": "attributes, targets' words and the Mac's records",
+   "hint": "The rules for a Mac are probed here with --target=arm64-apple-macosx14 and x86_64-apple-macosx14 against clang 23's words and IR; what needs a Mac's run stays, and its record says so."
+  },
+  {
+   "id": "D",
+   "name": "clang's words in C, III: stops, folds, sequence, sizeof, the reports' residues",
+   "hint": "The recovery after an error is area J's."
+  },
+  {
+   "id": "E",
+   "name": "C++ names, classes and templates",
+   "hint": "The cluster `reasoning' was written by another session that may still work on it: do it LAST, and before it look whether the trunk has a merge from main that already did a part. Its files are library/ccl_alike.pl and what 1.6.195's entry in HISTORY.md names."
+  },
+  {
+   "id": "F",
+   "name": "C++ expressions, conversions, references, lambdas, the constant evaluator",
+   "hint": "The recovery after an error and the columns are area J's."
+  },
+  {
+   "id": "G",
+   "name": "the ABI, debug information, performance, vectors, the library",
+   "hint": "The flags, the targets and the intrinsics are area K's. G170 is a user's report of a cost that is quadratic in the file's length: take it early. An ABI item is proved by the IR of both compilers and by a pair of units linked both ways (clang's helper, our main, and the reverse), as test/cpp/link does it; such a pair may be one fixture that calls through an asm label where one file must do."
+  },
+  {
+   "id": "H",
+   "name": "the safe part",
+   "hint": "clang has no words for the safe part: a fixture of a program that is safe is mode e with its .expect (clang's build must print the same, look at it), and one of a program that must be refused is mode f. A rule that lets a new form through must never let a program through that frees twice, uses freed memory or leaks: write those programs beside each form, and run what is taken under -fsanitize=address with clang. The owner's rules in CLAUDE.md stand: every pointer has an ownership path or the program is refused. H116 is a user's report: take it early."
+  },
+  {
+   "id": "I",
+   "name": "ccllib and the macro files",
+   "hint": "The twin over std:: by clang++ is the reference of ccllib's behaviour: look at its output, then write the .expect (mode e as C, and as C++ where the program builds as C++; mode f for a refusal). CCLLIB.md states the plan and the decisions; the owner's decisions stand."
+  },
+  {
+   "id": "K",
+   "name": "the flags, the targets, the intrinsics headers and the warnings that clang keeps off by default",
+   "hint": "The items of the flags came from three areas and overlap (C101, C102, C130, G64 to G74, G150 to G157, I88 to I101): write one table of flags with one rule. The owner's rule stands: a flag that cicilang does not act on is accepted and ignored; but a flag that changes sizes, the ABI or the program's behaviour (-fshort-enums, -fpack-struct=N, -fshort-wchar, -m32, -funsigned-char, -fwrapv, -ftrivial-auto-var-init, ...) is acted on, or, where it cannot be, refused by name, since a program built otherwise with no word is the worst fault. G27, clang's resource directory, is THE OWNER'S decision in the list; the main session decided for this task, and will tell the owner: it is searched LAST, only for an #include that is found nowhere else (so that none of its headers shadows this compiler's or the C library's), found by the installed clang's own place, with no clang run (the compiler runs no clang, an owner's rule); a missing directory changes nothing. Then the ia32 and neon builtins (G28, G29) by a table that a generator under module/ writes from clang's own IR of each builtin (the pattern of module/gen-cpuflags.sh): name, operand and result types, intrinsic or IR pattern; with target features by the flags and by __attribute__((target)). -Wall and -Wextra (I1): their most used warnings one by one, each by clang's exact rule (-Wunused-variable, -Wunused-but-set-variable, -Wunused-parameter, -Wunused-function, -Wsign-compare, -Wshadow, -Wmissing-field-initializers, -Wimplicit-fallthrough, -Wunused-label, -Wmisleading-indentation, -Wreorder ...), said only under the flags that turn them on, with clang's option names and groups (library/ccl_wgroups.pl). The other machines (G158, D29, D30) come last: what cannot be done whole stays a refusal by name. A generator's output of more than some hundred KB is loaded at its first use only."
+  }
+ ]
+}

@@ -26,7 +26,7 @@ A MERGE IS OPEN in it: with $mh, the trunk's; files with a conflict's marks: $(g
 area $a $(echo $h | cut -c1-10)"
 done
 W=$M/end/save.tree; rm -rf $W; mkdir -p $W/notes; cp -r $M/out $W/notes/out; mkdir -p $W/notes/items; cp $M/items/*.json $W/notes/items/ 2>/dev/null
-cp $M/*.py $M/*.sh $M/*.js $M/BRIEF.md $M/end/*.py $M/end/*.sh $W/notes/ 2>/dev/null
+cp $M/*.py $M/*.sh $M/*.js $M/implement.args.json $M/*.md $M/end/*.py $M/end/*.sh $W/notes/ 2>/dev/null
 find $W -name __pycache__ -prune -exec rm -rf {} +; find $W -size +2M -delete
 rm -f $M/end/save.ix; w=$(GIT_DIR=$R GIT_WORK_TREE=$W GIT_INDEX_FILE=$M/end/save.ix sh -c 'git add -A . && git write-tree'); rm -f $M/end/save.ix
 c=$(git -C $R commit-tree $w $par -m "$msg
