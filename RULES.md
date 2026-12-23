@@ -2552,6 +2552,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   converts it (`ir_fail_on/2`), so that what stands around it is lowered and says its own; where another error of the
   statement ends its lowering the notes are dropped and the walk of the statement says each in its place
   (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.)
+- A TYPE'S NAME WHERE A VALUE STANDS, IN C (1.6.196): `return T;` of a typedef T that no object hides, a block's among
+  them, is `unexpected type name 'T': expected expression`, and a statement that begins with one, `T = 5;`, `expected
+  identifier or '('` (`ir_undeclared/1`, `ir_type_lead/1`), where each was an undeclared identifier. A call of a
+  record, `s()`, is `called object type 'struct S' is not a function or function pointer` (`ir_uncallable/2`); a
+  second `default` of a `_Generic` `duplicate default generic association` with its note (`ccl_generic_defaults/2`),
+  and an extern declaration of a parameter's name in the body's own block `extern declaration of 'n' follows
+  non-extern declaration`, of another type `redeclaration of 'n' with a different type` (`ck_param_extern/5`): the
+  last two were taken. A conditional's arm that calls what nothing declares, `c ? ww(1) : 2`, is an int's
+  (`ir_arm_implicit/3`), where it was `not lowered yet: type(unknown)`. A net of 86 lines held to clang 23.
+  (`group196/D` exprnet, condundecl.)
 - OPERANDS BY THEIR WRITTEN TYPES, MORE (1.6.196): `q->x` and `q.x` over a pointer to a pointer to a record say
   `member reference base type 'struct pt *' is not a structure or union` (`ir_arrow_pointee/1`); a record or a union
   operand named by a typedef has its `(aka 'struct pt')` in C++ too (`cpp_plain_operand_text/3`); and `g += 1` over a
@@ -27375,7 +27385,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a typedef of its name of another type; `union { int a; };` that redeclares a member has no note; `sizeof(enum E)` of
   an E that nothing completes and `-Wvisibility` of an enumeration that a parameter declares; a C++ bound that is no
   integer, `int a[2.5];`; C++'s file object defined twice on one line; and a wide literal's own type beside a narrow
-  one's pointer, `'int[4]'`.
+  one's pointer, `'int[4]'`; in C `goto *n;` in a function that takes no label's address has one of its two errors, `n
+  <=> m` is `not lowered yet`, a designator of no member in a record of no name has not its place, `return &n + 1;` of
+  a parameter says no word of its stack address, a struct assignment over a const member no note, and `while (s) ;` of
+  a record no word of its empty body.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an
