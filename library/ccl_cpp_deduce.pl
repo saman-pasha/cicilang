@@ -568,10 +568,11 @@ cpp_deduce_items([It|Is], EPT, TPs, B0, B) :- ( It = item(_, V) -> true ; V = It
 %% alias template's instance, which only the desugaring can type, and typed unknown its pack `_I1' stayed EMPTY
 %% beside a bound `_Args1', so pair's piecewise delegation substituted two packs of different lengths and failed
 %% without a word. A template's name has no type to deduce from (a non-deduced context, the first clause above).
-cpp_deduce_type(A, AT) :- cpp_string_literal(A, AT), !.
-cpp_deduce_type(id(N), AT) :- atom(N), cpp_nx_fn_name(N), \+ cpp_local(N), cpp_decltype_of(id(N), AT), AT = fn(_, _, _), !.   % A NOEXCEPT FUNCTION'S NAME deduces its type with the mark (0.199; [except.spec]/2): `inv(pn)' deduces `void (&)() noexcept', which the instance's own condition reads
-cpp_deduce_type(addr(id(N)), AT) :- atom(N), cpp_nx_fn_name(N), \+ cpp_local(N), cpp_decltype_of(addr(id(N)), AT), !.   % A STRING LITERAL IS AN LVALUE OF `const char[N]' ([lex.string]/10, [expr.prim.literal]/1; 0.167): a by-value parameter takes the pointer it decays to (`T' is `const char *'), a reference the array (`T &' is `const char (&)[N]')
-cpp_deduce_type(A, AT) :- \+ cpp_fn_template_ref(A, _), ccl_global('$cpp_temps', Ts, none),
+cpp_deduce_type(A, T) :- cpp_deduce_type_(A, T0), cpp_const_td_open(T0, T).   % the program's typedef of a const type is that type (1.6.201)
+cpp_deduce_type_(A, AT) :- cpp_string_literal(A, AT), !.
+cpp_deduce_type_(id(N), AT) :- atom(N), cpp_nx_fn_name(N), \+ cpp_local(N), cpp_decltype_of(id(N), AT), AT = fn(_, _, _), !.   % A NOEXCEPT FUNCTION'S NAME deduces its type with the mark (0.199; [except.spec]/2): `inv(pn)' deduces `void (&)() noexcept', which the instance's own condition reads
+cpp_deduce_type_(addr(id(N)), AT) :- atom(N), cpp_nx_fn_name(N), \+ cpp_local(N), cpp_decltype_of(addr(id(N)), AT), !.   % A STRING LITERAL IS AN LVALUE OF `const char[N]' ([lex.string]/10, [expr.prim.literal]/1; 0.167): a by-value parameter takes the pointer it decays to (`T' is `const char *'), a reference the array (`T &' is `const char (&)[N]')
+cpp_deduce_type_(A, AT) :- \+ cpp_fn_template_ref(A, _), ccl_global('$cpp_temps', Ts, none),
     (   catch(cpp_arg_type(A, AT0), _, fail) -> nb_setval('$cpp_temps', Ts), AT0 \== unknown, AT = AT0
     ;   nb_setval('$cpp_temps', Ts), fail ).
 %% a string literal's own type, the array of its code units and the NUL: `const char[N]', `const wchar_t[N]' ...

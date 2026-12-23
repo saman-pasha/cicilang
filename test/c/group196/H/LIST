@@ -115,3 +115,12 @@ cond|f|cond_bad1.c|
 cond|f|cond_bad2.c|
 cond|f|cond_bad3.c|
 cond|f|cond_bad4.c|
+tdconst|r|tdconstlib1.cpp|
+tdconst|e|tdconstlib2.cpp|
+tdconst|e|tdconstlib3.cpp|
+tdconst|e|tdconstlib4.cpp|
+tdconst|r|shapeconst.cpp|
+copyholds|r|copyholds.cpp|
+copyholds|r|copyholds2.cpp|
+copyholds|f|copyholds_bad1.cpp|
+copyholds|f|copyholds_bad2.cpp|
