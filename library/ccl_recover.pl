@@ -482,6 +482,9 @@ dr_en(error(not_lowered(redefinition(N)), where(_, line(L))), prev_at(definition
 dr_en(_, prev_at(K, here(F0, L)), F) :- !, ( F0 == none -> F1 = F ; F1 = F0 ), dr_note_line(F1, L, ['previous ', K, ' is here']).
 dr_en(_, case(L), F) :- !, dr_note_line(F, L, ['previous case defined here']).
 dr_en(error(refusal(_, here(_, _)), Pv), _, F) :- nonvar(Pv), Pv = prev(K, N, L), !, dr_en_prev(K, N, L, F).
+dr_en(error(refusal(_, here(F, L)), Pv), _, _) :- nonvar(Pv), Pv = sd(N, here(F0, L0), Wh, Nt, Fl), !,   % a second declaration in a scope (1.6.201, ccl_scope_dups/3)
+    ( F0 == F, L0 == L, Wh == scope, dr_en_many(F) -> dr_en_twice(sd, N, L, F) ; dr_note_line(F0, L0, [Nt]) ),
+    ( Fl = nodecl -> dr_ir_warnings_([w(tokw('declaration does not declare anything', ' [-Wmissing-declarations]'), none, L)], F, F) ; true ).
 dr_en(error(refusal(_, here(F0, L)), Pv), _, F) :- nonvar(Pv), Pv = nearest(C), !, ( ccl_lang(cpp) -> true ; dr_note_line(F0, L, ['did you mean ''', C, '''?']) ),   % clang's correction (1.6.199, ccl_use_nearest/6)
     ( ccl_lang(cpp) -> ccl_include_path(Ds), member(D, Ds), atom(D), \+ sub_atom(D, _, _, _, 'c++'), ccl_dir_file(D, 'stdio.h', P) ; nb_current('$dr_inc_chains', Cs), member(P-_, Cs), P \== F ), catch(dr_en_lib(P, C, DL), _, fail), !, dr_note_line(P, DL, ['''', C, ''' declared here']).   % in C++ the C library's own header, which libc++'s wrapper includes
 dr_en(error(ownership(redefinition, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
@@ -544,7 +547,12 @@ dr_en_const_member([_|Ts], M, L, L0) :- dr_en_const_member(Ts, M, L, L0).
 %% a typedef's name after its record, a function's under its result's type
 dr_en_own_line(error(refusal(M, here(F, L)), Pv), error(refusal(M, here(F, L1)), prev(K, N, L1))) :- nonvar(Pv), Pv = prev(K, N, L), K \== member, catch(dr_file_tokens(F, Ts), _, fail), append(Pre, [tok(id, N, L1), Nx|_], Ts), integer(L1), L1 >= L,
     ( memberchk(K, [tag, use, incompatible]) -> last(Pre, tok(kw, W, _)), memberchk(W, [struct, union, enum]) ; Nx = tok(p, X, _), memberchk(X, [',', '=', '}', ';', '(', '[', ')']) ), !.
+%% ... a second declaration's, its item's line in the tree and the earlier one's: each name's own line, the next one of the name after it where
+%% one item, or a class, holds both
+dr_en_own_line(error(refusal(M, here(F, L)), Pv), error(refusal(M, here(F, L1)), sd(N, here(F0, L01), Wh, Nt, Fl))) :- nonvar(Pv), Pv = sd(N, here(F0, L0), Wh, Nt, Fl), catch(dr_en_name_lines(F0, N, L0, Os), _, fail), Os = [L01|R],
+    ( F0 == F, L0 == L -> ( R = [L1|_], \+ ( Wh == scope, dr_en_many(F) ) -> true ; L1 = L01 ) ; catch(dr_en_name_lines(F, N, L, [L1|_]), _, fail) ), !.
 dr_en_own_line(E, E).
+dr_en_name_lines(F, N, L, Ls) :- dr_file_tokens(F, Ts), findall(L1, ( append(_, [tok(id, N, L1), tok(p, X, _)|_], Ts), integer(L1), L1 >= L, memberchk(X, [',', '=', '}', '{', ';', '(', '[', ')', ':']) ), Ls).
 %% ... a file scope's name defined or declared before, in the file or in a header of the program's own (ccl_redefinitions/3)
 dr_en_prev(member, N, L, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
 dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), ( dr_en_many(F) -> true ; nb_setval('$dr_en_bad', [b(N, L, F)|Bs]) ), nb_setval('$dr_en_skip', Bs), nb_setval('$dr_en_in', F), dr_en_back(F, L, Rs0),
@@ -606,15 +614,15 @@ cpp_rc_units_(failed, _, _, _) :- !, fail.
 cpp_rc_units_(err(E, Nt), [unit(Is)|Us], N, U) :- ir_rc_class(E, clang, _), cpp_rc_raw_line(E, L), L > 0, cpp_rc_apart(Is, L, Is1), !, cpp_rc_units_(err(E, Nt), [unit(Is1)|Us], N, U).   % each declarator an item of its own
 cpp_rc_units_(err(E, Nt0), U0, N, U) :- nb_getval('$cpp_rc_outs', Os), length(Os, K), ( Nt0 == none, \+ ( nb_current('$ir_fail_file', P0), atom(P0), P0 \== none ), U0 = [unit(Is0)|_], catch(cpp_rc_prev(E, Is0, Nt), _, fail) -> true ; Nt = Nt0 ),
     (   N < 20, ir_rc_class(E, clang, T), cpp_rc_raw_line(E, L), L > 0, U0 = [unit(Is)|Us],
-        cpp_rc_variant(Is, L, K, Ns0, Is1), ( E = error(not_lowered(W), _), functor(W, WF, _), memberchk(WF, [redefinition, redef_type, kind_redefinition, ret_only]) -> Ns = [] ; Ns = Ns0 ), findall(X, ( member(r(_, _, _, Xs), Os), member(X, Xs) ), Ps), cpp_rc_silent(Is, L, Ps, E, E1), nb_setval('$cpp_rc_outs', [r(K, E1, Nt, Ns)|Os]),
+        cpp_rc_variant(Is, L, K, Ns0, Is1), ( E = error(not_lowered(W), _), functor(W, WF, _), memberchk(WF, [redefinition, redef_type, ret_only]) -> Ns = [] ; Ns = Ns0 ), findall(X, ( member(r(_, _, _, Xs), Os), member(X, Xs) ), Ps), cpp_rc_silent(Is, L, Ps, E, E1), nb_setval('$cpp_rc_outs', [r(K, E1, Nt, Ns)|Os]),
         U1 = [unit(Is1)|Us], cpp_rc_run_again(U1, R), ( cpp_rc_moved(R, T, L) -> true ; cpp_rc_own_fault(Is, Is1, L, T, Us) )
     ->  N1 is N + 1, cpp_rc_units_(R, U1, N1, U)
     ;   Os == [] -> throw(E)
     ;   nb_setval('$cpp_rc_outs', [r(K, E, Nt, [])|Os]), nb_setval('$cpp_rc_errs', [r(K, E, Nt, [])|Os]), numlist(0, K, Ks0), reverse(Ks0, Ks1), reverse(Ks1, Ks), findall('$refused'(0, X), member(X, Ks), Is2), U = [unit(Is2)] ).
 %% the earlier declaration of the name that E says is declared again: the last before it, of a function's parameters where both are
-cpp_rc_prev(error(not_lowered(W), where(file, line(L))), Is, prev_at(Kd, here(none, L0))) :- ( W = redefinition(N) -> Kd0 = definition ; W = redef_type(K, N, _, _) -> ( K == redefinition -> Kd0 = definition ; Kd0 = declaration ) ; W = kind_redefinition(N) -> Kd0 = definition ; W = ret_only(N), Kd0 = declaration ),
+cpp_rc_prev(error(not_lowered(W), where(file, line(L))), Is, prev_at(Kd, here(none, L0))) :- ( W = redefinition(N) -> Kd0 = definition ; W = redef_type(K, N, _, _) -> ( K == redefinition -> Kd0 = definition ; Kd0 = declaration ) ; W = ret_only(N), Kd0 = declaration ),
     cpp_rc_flat(Is, Fs), findall(L1-I, ( member(I, Fs), arg(1, I, L1), integer(L1), cpp_rc_item_names(I, Ns), memberchk(N, Ns) ), Ds0), reverse(Ds0, Ds1), append(_, [L2-I0|Ds], Ds1), L2 =< L, L2 >> 26 =:= L >> 26, !,
-    ( W \= kind_redefinition(_), cpp_rc_sig(I0, S0) -> member(L0-I1, Ds), cpp_rc_sig(I1, S1), S1 == S0, ( W = redefinition(_) -> I1 = function(_, _, _, _, _, _, B1), B1 \== none ; true ) ; Ds = [L0-I1|_] ), !, ( W = ret_only(_), I1 = function(_, _, _, _, _, _, B2), B2 \== none -> Kd = definition ; Kd = Kd0 ).
+    ( cpp_rc_sig(I0, S0) -> member(L0-I1, Ds), cpp_rc_sig(I1, S1), S1 == S0, ( W = redefinition(_) -> I1 = function(_, _, _, _, _, _, B1), B1 \== none ; true ) ; Ds = [L0-I1|_] ), !, ( W = ret_only(_), I1 = function(_, _, _, _, _, _, B2), B2 \== none -> Kd = definition ; Kd = Kd0 ).
 cpp_rc_sig(function(_, _, _, _, Ps, V, _), S) :- cpp_redef_sig(Ps, V, S).
 cpp_rc_sig(declaration(_, _, _, [var(_, fn(_, Ps, V), _)]), S) :- cpp_redef_sig(Ps, V, S).
 cpp_rc_flat([], []).
