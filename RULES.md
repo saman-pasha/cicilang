@@ -2477,18 +2477,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_uattr_own/2`, `dr_own_skipped/2` over `'$pp_entered_own'` and `'$pp_skipped_own'`), in C and C++. (`group196/D`
   hdrattr.)
 - C++'S DEPRECATED NAMES (1.6.196; [dcl.attr.deprecated], GCC's `deprecated`): each use of a deprecated typedef, alias,
-  class, enumeration, enumerator, data member, member function, static member, function and object is clang++'s `'old_t'
-  is deprecated: use new` with its note and the note of the macro that wrote the attribute. The file's tokens, and those
-  of the program's own headers, are scanned once before they are parsed (`ccl_cdep_scan/1`, the table `'$ccl_cdeps'`: a
-  name, its scopes, its attribute's line and words), and the parse asks the table where it takes a name as a type, a
-  value, a path's segment or an object's member (`ccl_cdep_type/2`, `ccl_cdep_value/2`, `ccl_cdep_path/2`,
-  `ccl_cdep_member/4`), and a member that a braced list gives a value by its place (`ccl_cdep_items/3`); a word is a
-  note of the read by the token's place. An item that is itself deprecated, a later declaration of it and a deprecated
-  class's member defined out of it say none (`ccl_cdep_filter/2`); a result's word stands after its parameters' and an
-  object's type's after its initializer's (`ccl_cdep_order/3`); a block's own type, a local and a class's own name hide
-  the file's; an overloaded function says its word where each overload is deprecated (`ccl_cdep_alone/3`), as the read
-  chooses none; a case label's enumerator with no words of its own has `-Wdeprecated-declarations-switch-case`. An
-  object under GNU's spelling stays the lowering's (`ir_deprecated_use/3`). (`group196/D` depcpp.)
+  alias template, class, class template's instance (`'V<int>' is deprecated`), enumeration, enumerator, namespace, data
+  member, member function, static member, function and object is clang++'s `'old_t' is deprecated: use new` with its
+  note and the note of the macro that wrote the attribute. The file's tokens, and those of the program's own headers,
+  are scanned once before they are parsed (`ccl_cdep_scan/1`, the table `'$ccl_cdeps'`: a name, its scopes, its
+  attribute's line and words), and the parse asks the table where it takes a name as a type, a value, a path's segment
+  or an object's member (`ccl_cdep_type/2`, `ccl_cdep_value/2`, `ccl_cdep_path/2`, `ccl_cdep_member/4`), and a member
+  that a braced list gives a value by its place (`ccl_cdep_items/3`); a word is a note of the read by the token's place.
+  An item that is itself deprecated, a later declaration of it and a deprecated class's member defined out of it say
+  none (`ccl_cdep_filter/2`); a result's word stands after its parameters' and an object's type's after its
+  initializer's (`ccl_cdep_order/3`); a block's own type, a local, a parameter, a template's parameter and a class's own
+  name hide the file's, and an explicit specialization's head says none; an overloaded function says its word where each
+  overload is deprecated (`ccl_cdep_alone/3`), as the read chooses none; a case label's enumerator with no words of its
+  own has `-Wdeprecated-declarations-switch-case`. An object under GNU's spelling stays the lowering's
+  (`ir_deprecated_use/3`). (`group196/D` depcpp.)
 - CLANG'S SPELLING CORRECTION OF A NAME THAT C DOES NOT DECLARE (1.6.196; Sema::CorrectTypo): `use of undeclared
   identifier 'countr'; did you mean 'counter'?` with the note `'counter' declared here`, `unknown type name 'uint_d';
   did you mean 'uint_t'?` in a declaration, and under a call's words the note `did you mean 'strlen'?` with the
@@ -26525,27 +26527,27 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`W(CC(noretrun) void f(void);)`) says its levels in the other order where the word has a fix, and the rule of an
   argument's notes is the attribute words' alone. The stop at the twentieth error counts a file's errors; a note's and a
   remark's lines after the stop are not asked, the build having ended.
-- WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): a class
-  template's and a function template's instance, `'V<int>' is deprecated`, a deprecated constructor, a member of an
-  object whose type the read does not know -- a library container's element, a range-based for's `auto &`, a template's
-  instance -- and a `[[deprecated]]` local say no word, and a use that a function-like macro writes has no note
-  `expanded from macro`. THE SPELLING CORRECTION (1.6.196) is C's alone: C++, which searches its namespaces and classes
-  too, says none, and a name after which the read stops, `whle (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN
-  C++ (1.6.196): the word of a template's instance, with its note `in instantiation of`, is not said, nor one of a data
-  member that its class's functions name, `void h() { x = x++ + x; }`, and on a line of several statements an
-  unsequenced word stands after a word that is said at once. AN OPERAND THAT IS NOT EVALUATED (1.6.196): `sizeof(int[i =
-  2.5])` says a conversion's word that clang says not, an unchosen association's shift word in an enumerator and a
-  static assertion is not said, and in C++ a side effect on a member that its own class's body names bare, `int f() {
-  return sizeof(x++); }`, says none. THE NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the
-  first `expanded from macro`. THE LINES: the words of a for's parts on several lines stand at the statement's line; two
-  C++ objects on one line, one a constant and one that the run time makes, say their words in the other order. A
-  CONSTANT'S FOLD (1.6.196's rules): a `_BitInt`'s constant overflow and its conversion's change of value are folded and
-  say no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and
-  C++ says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr function's
-  overflow are taken; a statement expression's last value says no overflow. A TYPEDEF'S ENUM OF NO TAG DEFINED AGAIN by
-  the program says its first enumerator's word alone, at the item's line, where clang names each enumerator at its own
-  line and says `typedef redefinition with different types ('enum t' vs 'enum t')` after them; an enum's enumerators on
-  several lines have their words at the item's line too.
+- WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): a
+  function template's instance, `'tf<int>' is deprecated`, a deprecated constructor, a member of an object whose type
+  the read does not know -- a library container's element, a range-based for's `auto &`, a template's instance -- and a
+  `[[deprecated]]` local say no word, and a use that a function-like macro writes has no note `expanded from macro`. THE
+  SPELLING CORRECTION (1.6.196) is C's alone: C++, which searches its namespaces and classes too, says none, and a name
+  after which the read stops, `whle (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the word of a
+  template's instance, with its note `in instantiation of`, is not said, nor one of a data member that its class's
+  functions name, `void h() { x = x++ + x; }`, and on a line of several statements an unsequenced word stands after a
+  word that is said at once. AN OPERAND THAT IS NOT EVALUATED (1.6.196): `sizeof(int[i = 2.5])` says a conversion's word
+  that clang says not, an unchosen association's shift word in an enumerator and a static assertion is not said, and in
+  C++ a side effect on a member that its own class's body names bare, `int f() { return sizeof(x++); }`, says none. THE
+  NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first `expanded from macro`. THE LINES:
+  the words of a for's parts on several lines stand at the statement's line; two C++ objects on one line, one a constant
+  and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): a
+  `_BitInt`'s constant overflow and its conversion's change of value are folded and say no word; an array of 2^60 bytes
+  or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and C++ says no `array is too large`; in
+  C++ a template's argument over an undefined step and a constexpr function's overflow are taken; a statement
+  expression's last value says no overflow. A TYPEDEF'S ENUM OF NO TAG DEFINED AGAIN by the program says its first
+  enumerator's word alone, at the item's line, where clang names each enumerator at its own line and says `typedef
+  redefinition with different types ('enum t' vs 'enum t')` after them; an enum's enumerators on several lines have
+  their words at the item's line too.
 - AN UNUSED `static` FUNCTION OF THE PROGRAM'S OWN HEADER IS NEITHER CHECKED NOR LOWERED (found by 1.6.161's probes;
   `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls says
   nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is lowered and
