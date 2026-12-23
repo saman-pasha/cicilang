@@ -93,3 +93,11 @@ fmttmpl|r|ft1.cpp|
 fmttmpl|r|ft2.cpp|
 fmttmpl|w|ft3.cpp|
 fmttmpl|r|ft4.cpp|
+declfault|w|df1.c|
+declfault|w|df2.cpp|
+declfault|w|df3.cpp|
+declfault|w|df4.c|
+declfault|w|df5.c|
+declfault|w|df6.c|
+declfault|w|df7.c|
+declfault|w|df8.c|
