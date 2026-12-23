@@ -54,6 +54,7 @@
 
 :- use_module(library(ccl_syntax)).
 :- use_module(library(ccl_alike)).
+:- use_module(library(ccl_recover)).
 :- use_module(library(ccl_infer)).
 :- use_module(library(ccl_pp)).
 :- use_module(library(process)).
@@ -223,7 +224,7 @@ ccl_read_file_(File, AST, Rest) :-
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_friend_fns(AST0, FNs), b_setval('$ccl_friend_fns', f(FNs)), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
-    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ccl_placed_since(PlC), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$pp_angle_beside', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]), \+ nb_current('$ccl_pack_incs', [_|_]) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; nor one whose own headers took a #pragma pack cap at their #include (1.6.104): a read that the store serves runs no preprocessor, which records the caps (ccl_pack_header/1), and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1); NOR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1)
+    ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ccl_placed_since(PlC), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$pp_angle_beside', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]), \+ nb_current('$ccl_pack_incs', [_|_]), \+ ( ccl_rc_on, nb_current('$ccl_soft', [_|_]) ) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; nor one whose own headers took a #pragma pack cap at their #include (1.6.104): a read that the store serves runs no preprocessor, which records the caps (ccl_pack_header/1), and the next build said none; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1); NOR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1)
 %% THE TOP RUN OF THE PROGRAM'S FILE RECORDS THE LIVE LINES OF ITS OWN HEADERS (1.6.7; pp_live_end/1), for the walk of a
 %% second definition: in C '$ccl_live' (ccl_redefinitions/3), in C++ '$cpp_live', which the desugaring's walks of the kinds
 %% and of the definitions read after the parse (1.6.42, cpp_live_units/2); a run that throws or fails records nothing, and

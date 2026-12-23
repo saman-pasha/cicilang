@@ -20,7 +20,7 @@
 
 %% ---- the state -----------------------------------------------------------------------------------------------------------
 ir_rc_on :- nb_current('$ir_goon', yes).
-ir_rc_begin :- nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_mpoison', []).
+ir_rc_begin :- nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
 %% an error that the recovery hands on: a run's end, a resource's, the driver's own stops
 ir_rc_through(E) :- \+ E = error(_, _), !.
 ir_rc_through(error(resource_error(_), _)).
@@ -37,6 +37,8 @@ ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
 ir_rc_note(E, T) :- ir_rc_place(E, P, L), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_put(w(err(E), P, L)).
 ir_rc_put(W) :- ir_rc_get('$ir_warnings', Ws), nb_setval('$ir_warnings', [W|Ws]).
+ir_rc_place(error(R, W), P, L) :- ( R = refusal(_, here(P0, L0)) ; R = refusal2(_, _, here(P0, L0)) ; R = said([err(P0, L0, _, _)|_]) ; W = here(P0, L0) ), !, nb_setval('$ir_fail_file', none),
+    ( ( \+ atom(P0) ; nb_current('$ccl_src_file', F), F == P0 ) -> P = none ; P = P0 ), ( integer(L0) -> L = L0 ; L = 0 ).   % the program's file is `none' among the words
 ir_rc_place(error(_, W), P, L) :- ( nb_current('$ir_fail_file', P0), atom(P0), P0 \== none -> P = P0 ; catch(ccl_where_hfile(W, P0), _, fail) -> P = P0 ; P = none ), nb_setval('$ir_fail_file', none),
     ( W = where(_, line(L0)), integer(L0) -> L = L0 ; L = 0 ).
 ir_rc_met(P, L, T) :- nb_current('$ir_pend', Es), select(pe(P, _, L, T, _, _), Es, Es1), !, nb_setval('$ir_pend', Es1).
@@ -60,7 +62,7 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 
 %% THE UNIT'S END: the errors that wait still, then every word is the driver's (error(ir_errors, _)); with no error of clang's
 %% the first of the compiler's own is thrown, the words as they stood when it was met
-ir_rc_finish :- ir_rc_flush(all), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+ir_rc_finish :- ir_rc_flush(all, 0), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 
 %% ---- the check -----------------------------------------------------------------------------------------------------------
 %% a function that the check refuses is one whose error waits, and the check goes on at the next; the scope is the file's again
@@ -109,24 +111,25 @@ ir_rc_gpoison(N) :- nb_getval('$ir_gpoison', Ns), ( memberchk(N, Ns) -> true ; n
 %% has an error of clang's, whose flow analyses walk no such body. Those of the lines up to the next item's come after it
 ir_rc_item_end(I, Is, ws(Ws0, _, _, _, _)) :- nb_getval('$ir_pend', Es), ( Es == [] -> true ; ir_rc_item_end_(I, Is, Ws0, Es) ).
 ir_rc_item_end_(I, Is, Ws0, Es) :-
-    (   I = function(FL, _, _, Name, _, _, B), B \== none, partition(ir_rc_pend_of(Name, FL), Es, Mine0, _), Mine0 \== []
+    ( ir_rc_next_line(Is, NL) -> true ; NL = none ),
+    (   I = function(FL, _, _, Name, _, _, B), B \== none, partition(ir_rc_pend_of(Name, FL, NL), Es, Mine0, _), Mine0 \== []
     ->  ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
         ( ( nb_current('$ir_fn_err', yes) ; memberchk(pe(_, _, _, _, _, clang), Mine0) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
         reverse(New, Fwd), ir_rc_insert(Mine, Fwd, Fwd1), reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1),
         subtract(Es, Mine0, Es1)
     ;   Es1 = Es ),
-    nb_setval('$ir_pend', Es1), ( ir_rc_next_line(Is, NL) -> true ; NL = none ), ir_rc_flush(NL).
-ir_rc_pend_of(Name, FL, pe(_, Fn, L, _, _, _)) :- Fn == Name, L >= FL.
+    nb_setval('$ir_pend', Es1), ( I =.. [_, IL|_], integer(IL) -> true ; IL = 1000000000 ), ir_rc_flush(NL, IL).
+ir_rc_pend_of(Name, FL, NL, pe(P, Fn, L, _, _, _)) :- L >= FL, ( Fn == Name -> true ; Fn == file, P == none, ( integer(NL) -> L < NL ; true ) ).   % ... and the read's of its lines
 ir_rc_pend_safe(pe(_, _, _, _, _, safe)).
 ir_rc_insert([], Ws, Ws).
 ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- W = w(err(E), P, L), ( E = error(ownership(undeclared_label, _, _), _) -> Lb = yes ; Lb = no ),
-    ( append(Pre, [X|Post], Ws0), ir_rc_after(X, L, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
+    ( ( E = error(R, _), \+ R = not_lowered(_), \+ R = ownership(_, _, _) -> L0 is L - 1 ; L0 = L ), append(Pre, [X|Post], Ws0), ir_rc_after(X, L0, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
 ir_rc_after(X, _, yes) :- !, \+ ir_warn_at_once(X).
 ir_rc_after(X, L, _) :- ( X = w(_, _, L1), integer(L1), L1 > L -> true ; \+ ir_warn_at_once(X) ).
 ir_rc_next_line([I|Is], L) :- ( compound(I), arg(1, I, L0), integer(L0), L0 > 0 -> L = L0 ; ir_rc_next_line(Is, L) ).
 %% those of the program's file whose lines come before the line NL, in their order
-ir_rc_flush(NL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ir_rc_put(w(err(E), P, L))) ).
-ir_rc_before(NL, pe(P, _, L, _, _, _)) :- ( NL == all -> true ; P == none, integer(NL), L < NL ).
+ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ir_rc_put(w(err(E), P, L))) ).
+ir_rc_before(NL, IL, pe(P, _, L, _, E, _)) :- ( NL == all -> true ; P == none, integer(NL), ( L < NL -> true ; L =:= NL, IL =< L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
 %% a statement's refusal is noted and the walk goes on after it. The state of the walk is the statement's before it: the
@@ -191,6 +194,7 @@ ir_rc_declare(_, _, _).
 ir_rc_restore_but(Bs, sn(KVs, _)) :- forall(( member(K-V, KVs), \+ memberchk(K, Bs) ), nb_setval(K, V)).
 ir_rc_poison(N, T) :- ( catch(ccl_resolve_type(T, R), _, fail), \+ ( R = base(_, [X]), compound(X) ), \+ R = arr(_, _) -> T1 = T ; T1 = base([], [int]) ),
     nb_getval('$ir_env', [F|Fs]), nb_setval('$ir_env', [[N-loc(poison, T1)|F]|Fs]), ccl_declare(N, T1).
+ir_rc_poisoned(N) :- nb_getval('$ir_apoison', Ps), Ps \== [], memberchk(N, Ps), !.   % a name that the read left out with its declaration (ccl_rc_names/1)
 ir_rc_poisoned(N) :- catch(ir_lookup(N, loc(A, _)), _, fail), !, ( A == poison -> true ; atom(A), sub_atom(A, 0, 1, _, '@'), nb_getval('$ir_gpoison', Ps), memberchk(N, Ps) ).
 ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
 
@@ -243,3 +247,106 @@ ir_rc_kids(X, [E], x) :- X =.. [F, E], memberchk(F, [neg, pos, bitnot, not, addr
 ir_rc_own(W) :- functor(W, F, _), memberchk(F, [undeclared_use, undeclared_call, unknown_builtin, no_member_in, member_ref_base, member_ref_none, member_ref_ptr, binary_operands, unary_operand, pointer_operand, not_callable, too_many_args, too_many_args_one,
     too_few_args, too_few_args_one, too_few_args_at_least, too_few_args_at_least_one, knr_arg_count, c_int_conversion, ptr_conversion, site_conversion, const_var, const_member, const_data_member, read_only, not_assignable, lvalue_cast,
     step_record, scalar_required, incompatible_pointers, arr_assign, no_subscript, cast_operand, index_operand, address_of_rvalue, distinct_ptr_compare, ptr_int_compare, void_ptr_arith, fn_ptr_arith, incomplete_sizeof, no_conversion, void_value]).
+
+%% ---- the read ------------------------------------------------------------------------------------------------------------
+%% THE READ GOES ON AFTER AN ERROR of the program's own C file (the driver's '$ccl_goon'): an error that leaves the item whole
+%% -- a name defined twice, a member's fault, a static assertion that does not hold -- is kept ('$ccl_soft', ccl_soft/1), and
+%% the item stands; an item that the reader stops in has its words, and its tokens are read again as clang's parser goes on over
+%% them (ccl_rc_fix/5): the `;' or the `)' that is missing put in, the statement that has no expression left out up to its `;'.
+%% The errors wait for their places in the lowering's words ('$ir_pend'). Where clang's own way on is not known, a function's
+%% body is left out whole, and a declaration with its names, whose uses then say nothing
+ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', []).
+ccl_rc_begin :- nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
+ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
+%% an error that the read goes on from, or its throw
+ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
+ccl_refuse_on(F, L, Parts) :- ccl_refuse_on(F, L, Parts, _).
+ccl_refuse_on(F, L, Parts, Prev) :- ( ccl_rc_on -> atomic_list_concat(Parts, M), ccl_soft(error(refusal(M, here(F, L)), Prev)) ; ccl_refuse_at(F, L, Parts) ).
+ccl_rc_member(N) :- ( ccl_rc_on, atom(N) -> nb_getval('$ccl_rc_members', Ms), nb_setval('$ccl_rc_members', [N|Ms]) ; true ).
+%% an item's parse: a refusal of the reader ends the item alone
+ccl_rc_parse(G) :- ( ccl_rc_on -> nb_getval('$ccl_soft', Es0), length(Es0, N0), nb_setval('$ccl_rc_n0', N0), nb_setval('$ccl_rc_threw', no), nb_getval('$ccl_scope', S0), length(S0, D),
+        ( catch(G, E, ( ccl_rc_takes(E) -> ccl_soft(E), nb_setval('$ccl_rc_threw', yes), fail ; throw(E) )) -> nb_setval('$ccl_rc_again', no) ; ir_rc_scope_to(D), fail ) ; call(G) ).
+ccl_rc_takes(error(refusal(_, here(_, _)), _)).
+ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
+%% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
+ccl_rc_item_stop(Ts0, Ts) :- nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none),
+    (   nb_getval('$ccl_rc_threw', yes) -> M = none
+    ;   nb_getval('$ccl_rc_again', yes), ccl_rc_unworded(Ts0) -> M = none   % an item that was put right once and stops again, in no words of clang's: it is left out
+    ;   nb_getval('$ccl_soft', Es), length(Es, K1), nb_getval('$ccl_rc_n0', K0), nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0),
+        dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), Ws), Ws = [err(_, L, _, Ps)|_], catch(dr_parts_text(Ps, M0), _, fail),
+        ( sub_atom(M0, 0, _, _, 'syntax error') -> nb_setval('$ccl_rc_own', error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none))), nb_setval('$ccl_rc_n', 60) ; true ), ( nb_getval('$ccl_rc_n', 60) -> true ; K1 > K0 -> true ; nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> true ; ccl_soft(error(said(Ws), where(file, line(L)))) ),
+        ( nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> M = none ; M = M0 ), nb_setval('$ccl_rc_last', L) ),   % a second stop of the item at the line of the first says nothing
+    (   nb_getval('$ccl_rc_n', 60) -> Ts = []   % a stop that has no words of clang's ends the read: what the reader does not read may be C
+    ;   nb_getval('$dr_syn_left', K), once(ccl_rc_fix(M, K, Ts0, Ts)), Ts \== Ts0, nb_setval('$ccl_rc_again', yes) ).
+ccl_rc_unworded(Ts0) :- nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0), dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), Ws),
+    \+ ( Ws = [err(_, _, _, Ps)|_], catch(dr_parts_text(Ps, M), _, fail), \+ sub_atom(M, 0, _, _, 'syntax error') ).
+%% THE TOKENS THAT THE PARSE GOES ON WITH after the words M, whose place is K tokens before the end: clang's parser, a form each
+ccl_rc_fix(M, _, Ts0, Ts) :- M == 'expression is not an integer constant expression', append(Pre, [tok(kw, enum, L)|R0], Ts0), !, ccl_rc_enum(R0, R), append(Pre, [tok(kw, enum, L)|R], Ts).   % an enumerator's value left out
+ccl_rc_fix(M, _, [tok(p, '}', _)|Ts], Ts) :- atom(M), sub_atom(M, 0, _, _, 'extraneous closing brace'), !.
+ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
+ccl_rc_fix(_, _, Ts0, Ts) :- ccl_rc_leave(Ts0, Ts).
+%% a `;' that is missing: put in before the next statement; what follows a declarator that begins no declaration is left out
+ccl_rc_at(M, [tok(kw, return, L1), V, T|R], Pre, Ts) :- M == 'expected \';\' after return statement', !, T = tok(_, _, L), append(Pre, [tok(kw, return, L1), V, tok(p, ';', L), T|R], Ts).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), \+ ( V = tok(p, ')', _), T = tok(p, ';', _) ), !, V = tok(_, _, L),
+    (   memberchk(M, ['expected \';\' at end of declaration', 'expected \';\' after top level declarator']), \+ ccl_rc_decl_word(T) -> ccl_rc_to_semi([T|R], R1), append(Pre, [V|R1], Ts)
+    ;   append(Pre, [V, tok(p, ';', L), T|R], Ts) ).
+ccl_rc_at(M, [tok(p, ')', L)|R], Pre, Ts) :- M == 'expected \';\' in \'for\' statement specifier', !, append(Pre, [tok(p, ';', L), tok(p, ')', L)|R], Ts).
+ccl_rc_at(M, [_|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected identifier']), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).
+ccl_rc_at(M, [tok(p, '(', L), tok(p, ')', L1)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(kw, W, _)), memberchk(W, [if, while, switch]), !, append(Pre, [tok(p, '(', L), tok(int, 1, L), tok(p, ')', L1)|R], Ts).
+ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, _, St), \+ ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) ), !, append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts).
+ccl_rc_at(M, [_|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, St), St = [tok(kw, W, L)|_], memberchk(W, [if, while, switch]), !, ccl_rc_to_semi(R, R1), append(Pre1, [tok(p, ';', L)|R2], Ts), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ).
+%% an expression that is missing: an initializer's is left out with its `=', a statement's with the statement up to its `;'
+ccl_rc_at(M, [_|R], Pre, Ts) :- M == 'expected expression', R = [tok(p, C, L)|_], ccl_rc_stmt_start(Pre, Pre1, St), ccl_rc_depth(St, 0, 0),
+    (   append(D, [tok(p, '=', _)|After], St), \+ memberchk(tok(p, '=', _), After), \+ memberchk(tok(p, ',', _), After), ccl_rc_declares(D) -> memberchk(C, [';', ',', '}']), append(Pre1, D, P2), append(P2, R, Ts)
+    ;   last(Pre, _), append(_, [tok(p, '=', _)], St) -> fail
+    ;   \+ ccl_rc_declares(St) -> ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), append(Pre1, [tok(p, ';', L)|R2], Ts) ).
+ccl_rc_at(M, [tok(p, '=', _)|R], Pre, Ts) :- M == 'expected expression', ccl_rc_stmt_start(Pre, _, St), ccl_rc_declares(St), ccl_rc_depth(St, 0, 0), R = [tok(p, C, _)|_], memberchk(C, [';', ',']), !, append(Pre, R, Ts).
+ccl_rc_at(M, [tok(p, ')', _)|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'extraneous \')\' before'), !, append(Pre, R, Ts).
+%% ... what no form tells: a function's body, or a declaration up to its `;', is left out, and its names say nothing
+ccl_rc_leave(Ts0, Ts) :- ccl_rc_head(Ts0, 0, Head, [tok(p, '{', L)|R]), ccl_rc_fn_head(Head), !, ( ccl_rc_block(R, 1, Rest) -> true ; Rest = [] ), append(Head, [tok(p, '{', L), tok(p, '}', L)|Rest], Ts1),
+    ( nb_current('$ccl_rc_left', B), B == Head -> ccl_rc_names(Head), Ts = Rest ; nb_setval('$ccl_rc_left', Head), Ts = Ts1 ).
+ccl_rc_leave(Ts0, Ts) :- ccl_rc_item_end(Ts0, 0, Left, Ts), ccl_rc_names(Left).
+ccl_rc_head([], _, [], []).
+ccl_rc_head([T|Ts], D, [], [T|Ts]) :- D =:= 0, T = tok(p, X, _), memberchk(X, ['{', ';', '=']), !.
+ccl_rc_head([T|Ts], D, [T|Hs], R) :- ccl_rc_step(T, D, D1), ccl_rc_head(Ts, D1, Hs, R).
+ccl_rc_step(tok(p, X, _), D, D1) :- memberchk(X, ['(', '[']), !, D1 is D + 1.
+ccl_rc_step(tok(p, X, _), D, D1) :- memberchk(X, [')', ']']), !, D1 is max(0, D - 1).
+ccl_rc_step(_, D, D).
+ccl_rc_fn_head(Head) :- append(_, [tok(p, ')', _)], Head), \+ Head = [tok(kw, typedef, _)|_], !.
+ccl_rc_block([tok(p, '{', _)|Ts], D, R) :- !, D1 is D + 1, ccl_rc_block(Ts, D1, R).
+ccl_rc_block([tok(p, '}', _)|Ts], D, R) :- !, ( D =:= 1 -> R = Ts ; D1 is D - 1, ccl_rc_block(Ts, D1, R) ).
+ccl_rc_block([_|Ts], D, R) :- ccl_rc_block(Ts, D, R).
+%% a declaration's end: its `;' outside every brace, or the end of the file
+ccl_rc_item_end([], _, [], []).
+ccl_rc_item_end([T|Ts], D, [T|Ls], R) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), ( D1 =:= 0, T = tok(p, ';', _) -> Ls = [], R = Ts ; ccl_rc_item_end(Ts, D1, Ls, R) ).
+ccl_rc_names(Ts) :- findall(N, member(tok(id, N, _), Ts), Ns0), nb_getval('$ccl_rc_names', Ns1), append(Ns0, Ns1, Ns2), sort(Ns2, Ns), nb_setval('$ccl_rc_names', Ns).
+ccl_rc_to_semi([], []).
+ccl_rc_to_semi([T|Ts], R) :- ( T = tok(p, X, _), memberchk(X, [';', '}']) -> R = [T|Ts] ; T = tok(p, '{', _) -> ( ccl_rc_block(Ts, 1, R1) -> true ; R1 = [] ), ccl_rc_to_semi(R1, R) ; ccl_rc_to_semi(Ts, R) ).
+%% the tokens before the fault, cut where its statement or its declaration begins
+ccl_rc_stmt_start(Pre, Pre1, St) :- reverse(Pre, Rs), ccl_rc_back(Rs, 0, [], St, Rs1), reverse(Rs1, Pre1).
+ccl_rc_back([], _, St, St, []).
+ccl_rc_back([T|Ts], D, St0, St, R) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0 -> St = St0, R = [T|Ts] ; D1 is D + 1, ccl_rc_back(Ts, D1, [T|St0], St, R) )
+    ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0, X == '{' -> St = St0, R = [T|Ts] ; D1 is max(0, D - 1), ccl_rc_back(Ts, D1, [T|St0], St, R) )
+    ; T = tok(p, X, _), memberchk(X, [';', ':']), D =:= 0 -> St = St0, R = [T|Ts] ; ccl_rc_back(Ts, D, [T|St0], St, R) ).
+ccl_rc_depth([], D, D).
+ccl_rc_depth([T|Ts], D0, D) :- ( T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D1 is D0 + 1 ; T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D0 - 1 ; D1 = D0 ), ccl_rc_depth(Ts, D1, D).
+%% the tokens begin a declaration: a type word, or a name and a name after its stars
+ccl_rc_declares([T|_]) :- ccl_rc_decl_word(T), !.
+ccl_rc_declares([tok(id, _, _)|Ts]) :- ccl_rc_stars(Ts, [tok(id, _, _)|_]).
+ccl_rc_stars([tok(p, '*', _)|Ts], R) :- !, ccl_rc_stars(Ts, R).
+ccl_rc_stars(Ts, Ts).
+ccl_rc_decl_word(tok(kw, W, _)) :- memberchk(W, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', bool, static, extern, const, volatile, auto, register, struct, union, enum, typedef, inline]).
+%% an enumeration's body with each value left out that is no literal
+ccl_rc_enum(Ts0, Ts) :- append(Pre, [tok(p, '{', L)|R0], Ts0), \+ memberchk(tok(p, ';', _), Pre), !, ccl_rc_enum_(R0, R), append(Pre, [tok(p, '{', L)|R], Ts).
+ccl_rc_enum(Ts, Ts).
+ccl_rc_enum_([], []).
+ccl_rc_enum_([tok(p, '}', L)|Ts], [tok(p, '}', L)|Ts]) :- !.
+ccl_rc_enum_([tok(p, '=', L), tok(int, V, L1), T|Ts0], [tok(p, '=', L), tok(int, V, L1)|Ts]) :- T = tok(p, X, _), memberchk(X, [',', '}']), !, ccl_rc_enum_([T|Ts0], Ts).
+ccl_rc_enum_([tok(p, '=', _)|Ts0], Ts) :- !, ccl_rc_enum_value(Ts0, 0, Ts1), ccl_rc_enum_(Ts1, Ts).
+ccl_rc_enum_([T|Ts0], [T|Ts]) :- ccl_rc_enum_(Ts0, Ts).
+ccl_rc_enum_value([T|Ts], D, R) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', '}']) -> R = [T|Ts] ; ccl_rc_step(T, D, D1), ccl_rc_enum_value(Ts, D1, R) ).
+ccl_rc_enum_value([], _, []).
+%% the read's errors wait for their places in the lowering's words, and its names left out say nothing
+ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es), forall(member(E, Es), ir_rc_pend(E, file)),
+    ( nb_current('$ccl_rc_own', Eo), Eo \== none -> ir_rc_words(W), nb_setval('$ir_rc_first', f(Eo, W)) ; true ),   % a stop with no words of clang's, said where no error of clang's is
+    ( nb_current('$ccl_rc_names', Ns), is_list(Ns) -> true ; Ns = [] ), nb_setval('$ir_apoison', Ns), ( nb_current('$ccl_rc_members', Ms), is_list(Ms) -> true ; Ms = [] ), nb_setval('$ir_mpoison', Ms).
