@@ -2595,9 +2595,13 @@ ir_ptr_site_check(Site, E, ET, T) :-
 %% ... an error that clang makes of a warning's group leaves the expression whole (1.6.196; -Wint-conversion, -Wincompatible-pointer-types): in the build that goes on
 %% the value is converted as a cast converts it, and what stands around it has its words, `strlen(5);' the unused result's, `{ "a", 2, 3 }' the excess item's
 ir_fail_on(What, E) :-
-    (   ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W), ir_rc_note(error(not_lowered(What), W)),
+    (   ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W),
+        ( nb_current('$ir_to', to(L)), catch(ir_rc_text(assign('=', L, E), What, What0), _, fail) -> What1 = What0 ; What1 = What ), ir_rc_note(error(not_lowered(What1), W)),
         ( nb_current('$ir_abs_of', As), select(F-A, As, As1), A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval('$ir_abs_of', As1), ir_warn(tokw(M, ' [-Wabsolute-value]')) ; true )
     ;   ir_fail(What) ).
+%% ... an assignment's place by its own typedef, `assigning to 'np' (aka 'struct node *')': such an error is noted here, and no walk of the
+%% refused statement gives it the place's name (1.6.196); in the build that goes on alone
+ir_int_ptr_check_to(L, E, ET, T) :- ( ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_to', to(L)), ir_int_ptr_check(assigning, E, ET, T), nb_setval('$ir_to', none) ; ir_int_ptr_check(assigning, E, ET, T) ).
 %% ... the source's type by the typedef that names it, `'ip' (aka 'int *')' (1.6.196)
 ir_src_aka(E, _, A) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ir_has_typedef(T), !, ( ir_unqual(T, U) -> true ; U = T ), ir_type_aka(U, A).
 ir_src_aka(_, T, A) :- ir_type_aka(T, A).
@@ -4158,7 +4162,7 @@ ir_void_cast_kind(const, T, R, void_cast(const_kind, B)) :- \+ R = ptr(_, _), \+
 %% `m[next()] = next()' gives the key the second call. The place was taken first, a[0] and the first call's key.
 ir_assign('=', L, R, Slot, V, LT, LL) :- !, ir_c_assignable(L), ir_warn_mark(M0),
     ir_expr(R, V00, RT, RL), ( ir_taken(V00, H0) -> H = H0 ; H = V00 ), ir_warn_mark(M1), ir_lval(L, Slot, LT, LL), ir_kept_value(H, RL, V0), ir_warn_mark(M2),   % a record's bytes are read after the place is found (1.6.196)
-    ir_arr_target(LT, assign), ir_void_check(assigning, RT, LT), ir_int_ptr_check(assigning, R, RT, LT), ir_site(assigning(L), R, ir_convert(V0, RT, RL, LT, LL, V)), ir_bf_named(L, ir_bitfield_warn(Slot, LT, R, RT)), ir_ca_assign([M0, M1, M2]), ir_store_slot(Slot, LT, LL, V).
+    ir_arr_target(LT, assign), ir_void_check(assigning, RT, LT), ir_int_ptr_check_to(L, R, RT, LT), ir_site(assigning(L), R, ir_convert(V0, RT, RL, LT, LL, V)), ir_bf_named(L, ir_bitfield_warn(Slot, LT, R, RT)), ir_ca_assign([M0, M1, M2]), ir_store_slot(Slot, LT, LL, V).
 %% A COMPOUND ASSIGNMENT EVALUATES ITS LEFT OPERAND ONCE ([expr.ass]/6, C 6.5.16.2/3): the place is taken once and the
 %% atomic test asked of it after (0.112). The `_Atomic' road was a clause of its own that took the place to decide,
 %% and a lowering emits as it goes -- backtracking undoes no instruction -- so `slot() += 5' called slot twice. Its
@@ -8228,7 +8232,7 @@ ir_dry_names(['$ir_abicache', '$ir_addr_labels', '$ir_alabel_sigs', '$ir_aliases
     '$ir_fwdk', '$ir_gbase', '$ir_gcobj', '$ir_gdecl', '$ir_gdefs', '$ir_gdrops', '$ir_gfmt', '$ir_gline', '$ir_gmap', '$ir_gregs', '$ir_gname', '$ir_goon', '$ir_gotos', '$ir_gpoison',
     '$ir_held', '$ir_hfile', '$ir_hlib', '$ir_igoto_sigs', '$ir_implicit_fns', '$ir_implicit_lib', '$ir_in_addr', '$ir_init_of', '$ir_inits', '$ir_kw_seen', '$ir_labels',
     '$ir_late_warns', '$ir_lcobj', '$ir_ldecl', '$ir_lfmt', '$ir_libattrs', '$ir_line', '$ir_line_seen', '$ir_lit_inner', '$ir_llvm_major', '$ir_loops', '$ir_maps',
-    '$ir_masm', '$ir_mpoison', '$ir_musttail', '$ir_musttails', '$ir_nlp', '$ir_noproto_defs', '$ir_abs_of', '$ir_eq_used', '$ir_ovf_seen', '$ir_own_lists', '$ir_packed', '$ir_pend', '$ir_personality',
+    '$ir_masm', '$ir_mpoison', '$ir_musttail', '$ir_musttails', '$ir_nlp', '$ir_noproto_defs', '$ir_abs_of', '$ir_to', '$ir_eq_used', '$ir_ovf_seen', '$ir_own_lists', '$ir_packed', '$ir_pend', '$ir_personality',
     '$ir_pnotes', '$ir_quiet', '$ir_rc_cut', '$ir_rc_end', '$ir_rc_file', '$ir_rc_first', '$ir_rc_lib', '$ir_rc_nl', '$ir_rc_pt', '$ir_rc_tents', '$ir_rc_tmpl',
     '$ir_reach_labels', '$ir_rec', '$ir_reg', '$ir_ret', '$ir_ret_abi', '$ir_rx', '$ir_rx_poison', '$ir_sections', '$ir_seen_fns', '$ir_seg', '$ir_slocal_n', '$ir_spos',
     '$ir_sret_into', '$ir_statics', '$ir_strings', '$ir_struct', '$ir_structs', '$ir_sw', '$ir_szdiv', '$ir_tcache', '$ir_tent', '$ir_tent_warns', '$ir_term', '$ir_trace',
@@ -9674,7 +9678,7 @@ ir_type_refuse(What) :-
 ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name, Ret, Sto0, Sto),
     ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ir_ctext', yes) ; nb_setval('$ir_ctext', no) ),   % a function of a type macro's C text (1.6.137, ir_place_drop/2)
     nb_setval('$ir_fsig', c(Ret, Name, Params, Var)),   % what C's `__PRETTY_FUNCTION__' says (0.166)
-    nb_setval('$ir_held', none), nb_setval('$ir_fn', Name), nb_setval('$ir_eq_used', []), nb_setval('$ir_abs_of', []), nb_setval('$ir_fn_sto', Sto), nb_setval('$ir_slocal_n', []), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), ccl_log_open('$ir_body'), ccl_log_open('$ir_allocas'), nb_setval('$ir_term', no),
+    nb_setval('$ir_held', none), nb_setval('$ir_fn', Name), nb_setval('$ir_eq_used', []), nb_setval('$ir_abs_of', []), nb_setval('$ir_to', none), nb_setval('$ir_fn_sto', Sto), nb_setval('$ir_slocal_n', []), nb_setval('$ir_line', 0), nb_setval('$ir_line_seen', 0), nb_setval('$ir_col', 1), nb_setval('$ir_dbg_cur', none), ccl_log_open('$ir_body'), ccl_log_open('$ir_allocas'), nb_setval('$ir_term', no),
     ir_incomplete_sig(Ret, Params),   % a parameter or a result of an incomplete type, at the function's line (1.6.61)
     nb_getval('$ir_fn_line', FL), ir_dbg_begin(Name, FL, Ret, Params, DbgAtt), ir_xbegin(FL),
     ir_frames_open, nb_setval('$ir_autodrops', []), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), ccl_nm_open('$ir_labels'), nb_setval('$ir_sw', []), ccl_nm_open('$ir_fwd'), ccl_nm_open('$ir_fwdk'), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_reg', 0),
