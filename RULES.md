@@ -1768,12 +1768,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ir_header_defs/2`): the lowering lowers what the unit uses alone, and `static int g(void) { return q; }` of a header said
   nothing; 1.6.188 asked an unused definition for a name that nothing declares. Since 1.6.196 each stands at its place among
   the header's definitions as `'$hdr_trial'(Item)` and is lowered into nothing (`ir_item/1`): its words are said, as the
-  file's own unused functions' are, the module's state is put back after it (`ir_trial_keys/1`), an error of clang's words
+  file's own unused functions' are, the module's state is put back after it (`ir_trial_keys/1`; an entry of a named table by its older value, `ccl_undo_note/2`,
+  1.6.200: a struct that such a function was the first to name had a mark and no definition), an error of clang's words
   stops the build at the header's line, and a form that is not lowered yet refuses no program that never calls it
   (`ir_trial_says/1`, `dr_error_worded/1`); the safe part reads none of them. `return p;` of an `int *` in a function of
   type int, a member that is not there and `static int *ip = "x";` in a header that no code uses built with no word. In C;
   C++'s own headers are the unit's items. The driver gate's check of `test/c/laterwords`; `test/c/group196/A/hu1.c` to
-  `hu4.c`. (1.6.36, 1.6.188, 1.6.196)
+  `hu6.c`. (1.6.36, 1.6.188, 1.6.196)
 - A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.199): `typedef struct in { int w; } in_t` with no `;` as a header's last line,
   the includer's next item after it, is `expected ';' after top level declarator` at the header's line, `int x =` before
   the includer's `;` `expected expression` at the includer's, and a header that leaves a function's body open `function
