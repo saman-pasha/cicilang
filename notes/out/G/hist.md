@@ -83,3 +83,22 @@ first #include of a library header that no directory holds, and its #error, stop
 (`#missing`, a row of the header's table); 213 headers of this box, each alone, were held to clang with no false stop. The words of what
 stands before a lost #include are said (`pp_fatal_stop/1`, `dr_words_before/2`): the read threw at the directive, and nothing before it was
 looked at.
+
+A DECIMAL NaN'S PAYLOAD (G21): the decimal runtime gave the NaN of no payload to each conversion between a decimal and a binary format;
+libgcc's carries the field over, its first bit on the other field's first. `module/bidrt.c` does the same, `library/ccl_bidrt.pl` made
+again from it, over 360 conversions held to gcc's.
+
+VECTORS (G96, G97, G128). Sixty-two C files of one fault each and their C++ twins, clang's words beside ours: ten built with no word -- a
+scalar splatted into GCC's vector, a vector of two lanes returned as one of four, a step of the lanes, a pointer's bits added to
+each lane -- and the rest said the lowering's terms. The operands, the conversions, the casts and the components have clang's rules
+and clang's words now, a vector named as clang names it, and C's `!`, `&&`, `||` and `?:` take clang's own vectors lane by lane, as
+clang's C does. The attribute's faults are said where it stands, and an attribute among the specifiers is every declarator's: `int
+__attribute__((vector_size(16))) a, b;` made b an int, with no word. An AVX vector's argument in a build without avx says -Wpsabi's word.
+ALIGNMENTS (G36, G37, G38): an alignment below its type's own was never said; one by a library's enumerator said in the first build
+alone, since the scan that says it reads the file's tokens and the tables that a served build has not; and a template's `alignas(N)` said
+nothing at its instance.
+THE COMPARISON WITHOUT ITS HEADER (G121): `<=>` with no `<compare>` was an int from 0.42 on, and two fixtures of the C++ gate stood on it,
+`cxx20.cpp` and `cxx20cmp.cpp`, which clang++ refuses: each includes `<compare>` now. A defaulted friend `<=>`, met beside it, was dropped.
+STD'S NAMESPACES BY THE LEVEL (G168): `std::ranges`, `std::views` and `std::numbers` below C++20.
+ARM64E (G30): a function's address, a call through a pointer and each function's return are signed as clang signs them, from the IR's text
+alone, and what has a discriminator of its own is refused by name.

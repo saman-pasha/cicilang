@@ -15,6 +15,10 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B102": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B103": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -31,6 +35,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B116": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B117": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -42,6 +50,14 @@
  "B120": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B121": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B122": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B127": {
   "s": "done",
@@ -147,6 +163,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B163": {
+  "s": "done",
+  "why": "1.6.196 (the read stops at the first such declaration; the others after it are the recovery's, area J)"
+ },
  "B164": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -183,9 +203,33 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B18": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B19": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B2": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B20": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B21": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B22": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B23": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B26": {
   "s": "done",
@@ -211,6 +255,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B35": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B36": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -218,6 +266,18 @@
  "B4": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B40": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B41": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B42": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B43": {
   "s": "stale",
@@ -246,6 +306,10 @@
  "B51": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B52": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B53": {
   "s": "stale",

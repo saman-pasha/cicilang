@@ -28,8 +28,8 @@
   "why": "the #define's own faults and a paste that makes no token are said; the escapes' words are area B's (B174, in its tree: h2.c's 32 forms are clang's there); left is a stringized argument's, `S(\\x)', whose notes name `<scratch space>:N', N a count of every paste, stringizing and builtin macro of the unit, its library headers' too: known only in a file with no library header"
  },
  "B27": {
-  "s": "left",
-  "why": "judged: no node of the tree has a place, so a column can be right only for the words that name a token of the line (an undeclared name, a member, a redefinition), found at the word's print with no cost to the reads; the driver gate's expectations have no column, so it has to be asked for by a flag (-fshow-column) or the gates changed by the main session"
+  "s": "stays",
+  "why": "judged: the tree keeps a line a statement, a declaration and an operator, and a place for no expression, which forty passes would have to carry; a column could be clang's only for a word that names a token which its line holds once (an undeclared name, a member, a second definition), not for a conversion's, an operator's or a macro's word, and a run that says it for some words and not for others is not clang's output; the gates' expectations, hundreds of lines, have none"
  },
  "B29": {
   "s": "done",
@@ -96,7 +96,7 @@
   "why": ""
  },
  "F21": {
-  "s": "left",
+  "s": "stays",
   "why": "with B27"
  },
  "F46": {

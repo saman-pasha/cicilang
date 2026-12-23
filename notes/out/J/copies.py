@@ -51,7 +51,7 @@ COPIES = [
  ('J50', 'library/ccl_driver.pl', "dr_syn_object(W), Ps = ['expected '';'' after expression'] ).", "Ps = ['expected '';'' after expression'] ).", ['stop5.c'], "a typedef with an attribute is no object to the walk"),
  ('J51', 'library/ccl_driver.pl', "Ty \\== unknown ), \\+ dr_syn_typedef(W).", "Ty \\== unknown ).", ['stop5.c'], "a typedef with an attribute is a name that nothing declares"),
  ('J52', 'library/ccl_driver.pl', "T = tok(K, _, _), K \\== kw, dr_syn_no_operator(T), !.", "fail, T = tok(K, _, _), K \\== kw, dr_syn_no_operator(T), !.", ['stop4.c', 'stop5.c'], "a value or a block after a call at a statement's head"),
- ('J53', 'library/ccl_driver.pl', "( H == [] -> true ; H = [tok(kw, else, _)|_], \\+ ccl_lang(cpp) ), dr_syn_first_pair(", "H == [], dr_syn_first_pair(", ['stop5.c'], "an else's statement"),
+ ('J53', 'library/ccl_driver.pl', "( H == [] -> true ; H = [tok(kw, Ew, _)|_], memberchk(Ew, [else, do]), \\+ ccl_lang(cpp) ), dr_syn_first_pair(", "H == [], dr_syn_first_pair(", ['stop5.c'], "an else's statement"),
  ('J54', R, "integer(K), K =< K0.", "integer(K), K =< K0, fail.", ['stop5.c'], "a stop in a later statement of the line says nothing"),
  ('J55', R, "\\+ ir_rc_semi_other(E, X1), !, ir_rc_insert(", "!, ir_rc_insert(", ['stop5.c'], "a missing `;' beside another statement's undeclared name"),
  ('J56', 'library/ccl_check.pl', "Sto \\== extern, \\+ ck_no_type(B) ->", "Sto \\== extern ->", ['stop4.c'], "a declaration of no type is a redefinition"),

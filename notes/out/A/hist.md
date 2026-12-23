@@ -48,19 +48,35 @@ asked now (`cpp_tmpl_names/1`), function templates, class templates and member t
 member, a block's using. The first text of the rule did nothing at all: its helper had the name `cpp_tmpl_item/4` of a predicate of
 ccl_cpp_template.pl, whose clauses answered first. Probed over the 401 programs of test/cpp/run with templates of their own: none refused.
 
-**Stops (A21, A27).** A header whose last line has no `;` said `syntax error: could not read this item`, and so did every later stop of a
-header that has a piece put in place in it: the farthest line that the read reached was the largest number, and a piece's lines carry their
-file in the high bits, so `near line 1` stood for a line further down and no walk of the words reached it. An enumerator's value before a
-stray `;`, bracket or keyword has clang's words.
+**Stops (A18, A21, A27).** A header whose last line has no `;`, and one that leaves a function's body open, said `syntax error: could not read
+this item` or one error for clang's four: the tokens of the stopped item carry their files in the high bits of their lines, and the walks
+that find the words compare lines, so a header's token stood after every token of the file, and the farthest line that the parse reached was
+the largest number. Each stretch of one file's tokens has a number of its own in the text's order now (`dr_in_order/3`), and the farthest
+line is by the text's order (`ccl_far/1`). The first text of the rule cut the item at the second file's first token and walked that alone;
+it said the first error only, and area J's read that goes on found its place in the shortened list. A function defined in a block is its
+declaration for the read that goes on. An enumerator's value before a stray `;`, bracket or keyword has clang's words.
+
+**-isystem's headers (A39).** `enum { l3 = VAL };` in a header that `<...>` found in a directory of -isystem was 1 where clang has 2, the header
+read by itself with the first header's VAL: a silent wrong value. Such a header is the file's text now, as -I's has been since 1.6.182, its
+warnings unsaid. Beside it, faults of this round's stream, seen by the lists after the merges: a guarded header of a root or of -isystem
+included twice was `redefinition of 'lg'`, and an own header's section that Mach-O refuses was said twice.
+
+**clang's correction of a global macro's name (A5).** `println("x")` before the program's own println says `; did you mean 'printf'?` with the
+note of printf's line; clang's edit distance finds rint as near to print, so with <math.h> it names neither.
 
 FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED (C++ names, no item of this area's list): `$M/out/A/found/ns_anon_transitive.cpp`, a name of an
 unnamed namespace that stands in a namespace found through a second using-directive, and a directive in an unnamed namespace, valid
 programs refused `use of undeclared identifier`; `$M/out/A/found/block_using_beside_member.cpp`, `using std::swap; swap(b, o.b);` in a member
 function named swap, refused `too many arguments to function call`.
 
+And four of C's vectors and atomics that clang takes, found while looking for a form that is not lowered yet: `$M/out/A/found/atomic_fetch_max.c`
+and `atomic_clear.c`, `__atomic_fetch_max`, `__atomic_clear` and `__atomic_test_and_set` refused as undeclared functions, `extvec_condition.c`, `c ? a : b` over
+ext vectors, and `boolvec_compare.c`, `a > 2` as a vector of _Bool: both text that LLVM refuses.
+
 FOR THE MAIN SESSION. The reader's reads change (own headers in the stream, `own` rows of the store, coded lines, `#pack` and the tables' rows,
-typedefs' names) and so does what the lowering emits: both versions rise. `test/reader.pl`'s k9, k12 and k184 are edited, and k184b is new: it is what
-catches copy A38, which no word and no value shows. Driver checks whose
+typedefs' names) and so does what the lowering emits: both versions rise. `test/reader.pl`'s k9, k12 and k184 are edited, k184b is new: it is what
+catches copy A38, which no word and no value shows; k184c is new too, over five headers added to test/c/syslib/include (lk_lp.h, lk_lpop.h,
+lk_lg.h, lk_l1.h, lk_l2.h): a library path's tables, copies A52, A53, A54 and A95 (`python3 $M/out/A/rkc.py k184c A52`). Driver checks whose
 expected words change, seen by reading test/driver.sh: line 2984, "a diagnostic of a row that an #include puts in place names the #include's
 line": clang's and ours are now `./ipbad.inc:1` for `ipbad.c:3`; the check of `test/c/fmtuse_lib.c`: the note of `<string.h>` follows the error,
 as clang's does. `library/include/stddef.h` changed, so every kept read of it is old.

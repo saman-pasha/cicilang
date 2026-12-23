@@ -64,3 +64,12 @@
   was `conflicting types for 'q'`.
 - A TAG THAT A PARAMETER LIST DECLARES (B94, -Wvisibility): by a walk of the unit's items with the scopes of the open lists; no word before.
 - TWO CALLS OF ONE MEMORY FUNCTION ON A LINE (B98, B97 in part): each word finds its own call, by the program's own name of it and by the macro that wrote it.
+- WHERE A WORD IS SAID (B40, B41, B42, B52): the name of C's _Bool is asked of the macro `bool` as clang says the word; a conversion's word
+  is said where its full expression ends, so a directive's word among the statement's lines comes first; a nameless typedef's after the token past it.
+- THE WORDS OF DESIGNATED BIT-FIELDS (B102) in the written order, nested lists' too.
+- A DECLARATION THAT NAMES NO TYPE (B163), clang's word where the read stops.
+- NEW-EXPRESSIONS, MEM-INITIALIZERS AND PARENTHESIZED AGGREGATES (B18, B19, B20, B35, B116, B121, B122): each word at its value's line; `new P{1.5, 2}`
+  and `new int[2]{1, 2.5}` narrowed with a warning alone. FOUND BESIDE THEM: `Q q{303}` over `Q(signed char)` narrowed and was taken; two
+  valid programs were refused, `constexpr double d = 2.0; float x{d};` in a block and `const int k = 3; static int s = k;`.
+- A DEFAULT MEMBER INITIALIZER'S WORDS (B21, B22, B23): at the class, in each constructor, and at the first use of an implicit one with clang's
+  note, by Sema's stack of what is being made (held words after it).

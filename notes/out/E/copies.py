@@ -60,4 +60,5 @@ COPIES = [
 ('E59', 'library/ccl_syntax.pl', "ccl_adl_type_path(T, D, P) :- D < 6,", "ccl_adl_type_path(T, D, P) :- fail, D < 6,", ['adlmacro1.cpp'], "a typedef's class has no namespace"),
 ('E60', 'library/ccl_syntax.pl', "ccl_adl_type_path(T, _, P) :- ccl_sub_typedef(T, N), nb_current", "ccl_adl_type_path(T, _, P) :- fail, ccl_sub_typedef(T, N), nb_current", ['adlmacro1.cpp'], "a call's result has no namespace"),
 ('E61', 'library/ccl_syntax.pl', "ccl_cls_typed_path(E, L, BT) -> true ; ccl_lib_cls_types(Q, BT) )", "ccl_cls_typed_path(E, L, BT) -> true ; fail )", ['libmacro3.cpp'], "a library base's member is no name in a format macro"),
+('E62', 'library/ccl_cpp_layout.pl', "( \\+ cpp_class_l(B1, _), cpp_alias_class(B1, B2) -> B = B2 ; B = B1 )", "B = B1", ['libmacro1.cpp'], "a library's alias of a class is no base"),
 ]

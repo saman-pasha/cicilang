@@ -216,8 +216,8 @@
   "why": "the first error of each form, es1 to es7; the words after a first error that runs into the file's end are A18's"
  },
  "A5": {
-  "s": "left",
-  "why": "clang's correction to printf"
+  "s": "done",
+  "why": "the correction to printf in C++ and C, ne1 to ne5"
  },
  "A54": {
   "s": "done",

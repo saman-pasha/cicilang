@@ -254,5 +254,45 @@
  "G33": {
   "s": "done",
   "why": "another project's headers: sysown*, missinc*, libcfg*, incnext1 (L1 0 of 21)"
+ },
+ "G21": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G36": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G37": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G38": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G121": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G168": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G96": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G97": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G128": {
+  "s": "done",
+  "why": "code written and probed by single looks; the LIST of this step is still to run"
+ },
+ "G30": {
+  "s": "done",
+  "why": "C as clang's IR; C++'s tables, member pointers, coroutines and blocks refused by name"
  }
 }

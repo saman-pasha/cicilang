@@ -1,274 +1,310 @@
 {
-"C18b": {
-"s": "done",
-"why": "ifunc"
-},
-"C104": {
-"s": "done",
-"why": "weakref"
-},
-"C18c": {
-"s": "done",
-"why": "naked"
-},
-"C123": {
-"s": "done",
-"why": "naked's errors"
-},
-"C18d": {
-"s": "done",
-"why": "visibility: attribute, pragma, flag, class, namespace"
-},
-"C134": {
-"s": "done",
-"why": "internal_linkage"
-},
-"C18e": {
-"s": "done",
-"why": "tls_model"
-},
-"C131": {
-"s": "done",
-"why": "section type conflict"
-},
-"C121": {
-"s": "done",
-"why": "quoted asm labels"
-},
-"C18a": {
-"s": "done",
-"why": "ms_abi, sysv_abi"
-},
-"C115": {
-"s": "done",
-"why": "regcall and kin; in C++ a regcall function keeps its plain Itanium name"
-},
-"C112": {
-"s": "done",
-"why": "nothrow in C++"
-},
-"C133": {
-"s": "done",
-"why": "no_destroy"
-},
-"C120": {
-"s": "done",
-"why": "musttail"
-},
-"C124": {
-"s": "done",
-"why": "GNU attributes on a statement"
-},
-"C108": {
-"s": "done",
-"why": "attributes after a declared name and at a type's place"
-},
-"C23": {
-"s": "stale",
-"why": "right since 1.6.179"
-},
-"C24": {
-"s": "stale",
-"why": "SAME"
-},
-"C25": {
-"s": "stale",
-"why": "SAME"
-},
-"C26": {
-"s": "stale",
-"why": "SAME"
-},
-"C46": {
-"s": "stale",
-"why": "SAME"
-},
-"C51": {
-"s": "stale",
-"why": "SAME"
-},
-"C33": {
-"s": "stale",
-"why": "no build for another machine"
-},
-"C18h": {
-"s": "stale",
-"why": "no 32-bit target"
-},
-"C21c": {
-"s": "stale",
-"why": "no FreeBSD target"
-},
-"C10": {
-"s": "stays",
-"why": "needs a Mac's run"
-},
-"C12": {
-"s": "stays",
-"why": "needs a Mac's run"
-},
-"C15": {
-"s": "stays",
-"why": "needs a Mac's run"
-},
-"C16": {
-"s": "stays",
-"why": "needs a Mac's run"
-},
-"C103": {
-"s": "done",
-"why": "ms_struct, gcc_struct, #pragma ms_struct"
-},
-"C113": {
-"s": "done",
-"why": "#pragma clang attribute push/apply_to/pop"
-},
-"C53": {
-"s": "done",
-"why": "address_space words"
-},
-"C105": {
-"s": "done",
-"why": "segments 256-258 on x86-64; spaces 270, 271 (32-bit pointers) refused by name; C++ conversions between spaces have no words"
-},
-"C105c": {
-"s": "done",
-"why": "__builtin_thread_pointer"
-},
-"C19": {
-"s": "done",
-"why": "a header whose own text asks the name; one that only a header included by it asks reads it undefined still"
-},
-"C18g": {
-"s": "done",
-"why": "C's overloadable: Itanium symbols, C++'s ranking with C's conversions, addresses, clang's words"
-},
-"C57": {
-"s": "done",
-"why": "a parameter's deprecated and unavailable; in C++ [[deprecated]] and sizeof of one go with C2-C4"
-},
-"C126": {
-"s": "done",
-"why": "C whole; C++ functions, objects and parameters; C++ members, enumerators, typedefs, tags go with C2-C4"
-},
-"C122": {
-"s": "done",
-"why": "function specifiers on no function, C and C++"
-},
-"C35": {
-"s": "done",
-"why": "vector_size and ext_vector_type errors; among the specifiers it is their type's"
-},
-"C55": {
-"s": "done",
-"why": "init_priority's errors"
-},
-"C56": {
-"s": "done",
-"why": "nomerge, the kernels"
-},
-"C37": {
-"s": "done",
-"why": "a macro scope in a block and a record"
-},
-"C38": {
-"s": "done",
-"why": "counted_by() and kin"
-},
-"C34": {
-"s": "done",
-"why": "constant arguments and the words by value"
-},
-"C129": {
-"s": "done",
-"why": "words by type and string"
-},
-"C50": {
-"s": "done",
-"why": "the brackets' lists of every declaration"
-},
-"C44": {
-"s": "done",
-"why": "any constant width"
-},
-"C45": {
-"s": "done",
-"why": "a list after a body"
-},
-"C48": {
-"s": "done",
-"why": "final"
-},
-"C49": {
-"s": "done",
-"why": "member functions, constructors, operators, friends"
-},
-"C49b": {
-"s": "done",
-"why": "a class template's members"
-},
-"C47": {
-"s": "done",
-"why": "direct initialization"
-},
-"C43": {
-"s": "done",
-"why": "each declarator"
-},
-"C1": {
-"s": "done",
-"why": "qualified names among the specifiers"
-},
-"C52": {
-"s": "done",
-"why": "NSObject"
-},
-"C54": {
-"s": "done",
-"why": "used, retain"
-},
-"C17": {
-"s": "done",
-"why": "__has_constexpr_builtin"
-},
-"C18": {
-"s": "done",
-"why": "clang's answers in the program's text; 39 names not honoured stay 0"
-},
-"C18i": {
-"s": "done",
-"why": "no_split_stack answers 1"
-},
-"C20": {
-"s": "done",
-"why": "-fno-math-errno, -ffast-math, -ffp-model="
-},
-"C21": {
-"s": "done",
-"why": "musl, Android, FreeBSD, Fuchsia, Haiku"
-},
-"C22": {
-"s": "done",
-"why": "clang 23's 342 names and C23's"
-},
-"C27": {
-"s": "done",
-"why": "each own header's words; two declarations across a header and the file are not held to each other"
-},
-"C40": {
-"s": "done",
-"why": ""
-},
-"C41": {
-"s": "done",
-"why": ""
-},
-"C42": {
-"s": "done",
-"why": ""
-},
-"C111": {
-"s": "done",
-"why": "at each call, C and C++, members too"
-}
+ "C18b": {
+  "s": "done",
+  "why": "ifunc"
+ },
+ "C104": {
+  "s": "done",
+  "why": "weakref"
+ },
+ "C18c": {
+  "s": "done",
+  "why": "naked"
+ },
+ "C123": {
+  "s": "done",
+  "why": "naked's errors"
+ },
+ "C18d": {
+  "s": "done",
+  "why": "visibility: attribute, pragma, flag, class, namespace"
+ },
+ "C134": {
+  "s": "done",
+  "why": "internal_linkage"
+ },
+ "C18e": {
+  "s": "done",
+  "why": "tls_model"
+ },
+ "C131": {
+  "s": "done",
+  "why": "section type conflict"
+ },
+ "C121": {
+  "s": "done",
+  "why": "quoted asm labels"
+ },
+ "C18a": {
+  "s": "done",
+  "why": "ms_abi, sysv_abi"
+ },
+ "C115": {
+  "s": "done",
+  "why": "regcall and kin; in C++ a regcall function keeps its plain Itanium name"
+ },
+ "C112": {
+  "s": "done",
+  "why": "nothrow in C++"
+ },
+ "C133": {
+  "s": "done",
+  "why": "no_destroy"
+ },
+ "C120": {
+  "s": "done",
+  "why": "musttail"
+ },
+ "C124": {
+  "s": "done",
+  "why": "GNU attributes on a statement"
+ },
+ "C108": {
+  "s": "done",
+  "why": "attributes after a declared name and at a type's place"
+ },
+ "C23": {
+  "s": "stale",
+  "why": "right since 1.6.179"
+ },
+ "C24": {
+  "s": "stale",
+  "why": "SAME"
+ },
+ "C25": {
+  "s": "stale",
+  "why": "SAME"
+ },
+ "C26": {
+  "s": "stale",
+  "why": "SAME"
+ },
+ "C46": {
+  "s": "stale",
+  "why": "SAME"
+ },
+ "C51": {
+  "s": "stale",
+  "why": "SAME"
+ },
+ "C33": {
+  "s": "stale",
+  "why": "no build for another machine"
+ },
+ "C18h": {
+  "s": "stale",
+  "why": "no 32-bit target"
+ },
+ "C21c": {
+  "s": "stale",
+  "why": "no FreeBSD target"
+ },
+ "C10": {
+  "s": "stays",
+  "why": "needs a Mac's run"
+ },
+ "C12": {
+  "s": "stays",
+  "why": "needs a Mac's run"
+ },
+ "C15": {
+  "s": "stays",
+  "why": "needs a Mac's run"
+ },
+ "C16": {
+  "s": "stays",
+  "why": "needs a Mac's run"
+ },
+ "C103": {
+  "s": "done",
+  "why": "ms_struct, gcc_struct, #pragma ms_struct"
+ },
+ "C113": {
+  "s": "done",
+  "why": "#pragma clang attribute push/apply_to/pop"
+ },
+ "C53": {
+  "s": "done",
+  "why": "address_space words"
+ },
+ "C105": {
+  "s": "done",
+  "why": "segments 256-258 on x86-64; spaces 270, 271 (32-bit pointers) refused by name; C++ conversions between spaces have no words"
+ },
+ "C105c": {
+  "s": "done",
+  "why": "__builtin_thread_pointer"
+ },
+ "C19": {
+  "s": "done",
+  "why": "a header whose own text asks the name; one that only a header included by it asks reads it undefined still"
+ },
+ "C18g": {
+  "s": "done",
+  "why": "C's overloadable: Itanium symbols, C++'s ranking with C's conversions, addresses, clang's words"
+ },
+ "C57": {
+  "s": "done",
+  "why": "a parameter's deprecated and unavailable; in C++ [[deprecated]] and sizeof of one go with C2-C4"
+ },
+ "C126": {
+  "s": "done",
+  "why": "C whole; C++ functions, objects and parameters; C++ members, enumerators, typedefs, tags go with C2-C4"
+ },
+ "C122": {
+  "s": "done",
+  "why": "function specifiers on no function, C and C++"
+ },
+ "C35": {
+  "s": "done",
+  "why": "vector_size and ext_vector_type errors; among the specifiers it is their type's"
+ },
+ "C55": {
+  "s": "done",
+  "why": "init_priority's errors"
+ },
+ "C56": {
+  "s": "done",
+  "why": "nomerge, the kernels"
+ },
+ "C37": {
+  "s": "done",
+  "why": "a macro scope in a block and a record"
+ },
+ "C38": {
+  "s": "done",
+  "why": "counted_by() and kin"
+ },
+ "C34": {
+  "s": "done",
+  "why": "constant arguments and the words by value"
+ },
+ "C129": {
+  "s": "done",
+  "why": "words by type and string"
+ },
+ "C50": {
+  "s": "done",
+  "why": "the brackets' lists of every declaration"
+ },
+ "C44": {
+  "s": "done",
+  "why": "any constant width"
+ },
+ "C45": {
+  "s": "done",
+  "why": "a list after a body"
+ },
+ "C48": {
+  "s": "done",
+  "why": "final"
+ },
+ "C49": {
+  "s": "done",
+  "why": "member functions, constructors, operators, friends"
+ },
+ "C49b": {
+  "s": "done",
+  "why": "a class template's members"
+ },
+ "C47": {
+  "s": "done",
+  "why": "direct initialization"
+ },
+ "C43": {
+  "s": "done",
+  "why": "each declarator"
+ },
+ "C1": {
+  "s": "done",
+  "why": "qualified names among the specifiers"
+ },
+ "C52": {
+  "s": "done",
+  "why": "NSObject"
+ },
+ "C54": {
+  "s": "done",
+  "why": "used, retain"
+ },
+ "C17": {
+  "s": "done",
+  "why": "__has_constexpr_builtin"
+ },
+ "C18": {
+  "s": "done",
+  "why": "clang's answers in the program's text; 39 names not honoured stay 0"
+ },
+ "C18i": {
+  "s": "done",
+  "why": "no_split_stack answers 1"
+ },
+ "C20": {
+  "s": "done",
+  "why": "-fno-math-errno, -ffast-math, -ffp-model="
+ },
+ "C21": {
+  "s": "done",
+  "why": "musl, Android, FreeBSD, Fuchsia, Haiku"
+ },
+ "C22": {
+  "s": "done",
+  "why": "clang 23's 342 names and C23's"
+ },
+ "C27": {
+  "s": "done",
+  "why": "each own header's words; two declarations across a header and the file are not held to each other"
+ },
+ "C40": {
+  "s": "done",
+  "why": ""
+ },
+ "C41": {
+  "s": "done",
+  "why": ""
+ },
+ "C42": {
+  "s": "done",
+  "why": ""
+ },
+ "C111": {
+  "s": "done",
+  "why": "at each call, C and C++, members too"
+ },
+ "C29": {
+  "s": "done",
+  "why": ""
+ },
+ "C30": {
+  "s": "done",
+  "why": ""
+ },
+ "C31": {
+  "s": "done",
+  "why": ""
+ },
+ "C39": {
+  "s": "done",
+  "why": ""
+ },
+ "C58": {
+  "s": "done",
+  "why": ""
+ },
+ "C59": {
+  "s": "done",
+  "why": ""
+ },
+ "C132": {
+  "s": "done",
+  "why": ""
+ },
+ "C106": {
+  "s": "done",
+  "why": ""
+ },
+ "C32": {
+  "s": "done",
+  "why": "the words of __weak and objc_gc; an unknown type name inside a struct (__autoreleasing) is area J's recovery"
+ }
 }

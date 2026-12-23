@@ -63,3 +63,7 @@
 - C++'S DEFINITIONS OUT OF THEIR CLASS: the net of one-token changes over a C++ program of 14 lines showed `int Derived::q = 0;` of no such member taken; of fifteen forms beside it fourteen were,
   a function of another count of parameters, of another const, defined twice, a namespace's undeclared name.
 - FOUND AND LEFT: `TD_t::t()` through `typedef struct TD { int t(); } TD_t;` is `not lowered yet: member_of_class(...)`.
+- THE MERGE WITH THE BUILD THAT GOES ON AFTER AN ERROR (area J's library(ccl_recover)): a refusal that the read throws leaves its item out, so those that clang goes on from are kept with their notes (`ccl_refuse_noted_on/4`): a tag of another kind, a block's twin parameters, an undeclared
+  name in an enumerator, an assertion and a bound. Files of several faults, one of clang's errors each, showed what the merge lost and what no list held: an incomplete record's use had no words in the second walk (`ir_rc_inc/3`), a case value of no constant was `not lowered yet` there
+  (`ir_rc_case_label/1`), the note of a static declaration after a definition said `declaration`, and a C++ member of an incomplete class was said twice, so the read's own rule of it is out again.
+- FOUND BESIDE IT, each taken or a word of the compiler's before: designators and range bounds that are no constants, `sizeof(int[-1])`, a bound past 64 bits (an internal error), and the word of a call without a prototype, which clang says at once.
