@@ -7381,13 +7381,14 @@ ir_io_items([item(Ds, V)|Is], T, Cur, N0, N, O0, O, W0, W, B0, B) :- O1 is O0 + 
     ir_io_put(Path, T, N0, New, O1, N1, W0, W1, B1, B2), append(WS, W1, W2),
     ir_io_items(Is, T, Cur1, N1, N, O2, O, W2, W, B2, B).
 %% the place's last step: an item there is overridden, a union's other member too; an item that enters a whole value overrides it
-%% in part, each time, before its own place's word (ir_io_open/6)
+%% in part, each time, before its own place's word (ir_io_open/6). A place that no item had is told by one native walk (1.6.196):
+%% the search in clauses went over every place of the list at each item, 5 million steps for 3,200 `[i] = v'
 ir_io_put([I], T, N0, New, O1, N, W0, W, B0, B) :- !, ir_io_open(N0, Ks0, Mk, O1, W0, Wa), ir_io_switch(T, I, Ks0, O1, Ks1, Wa, W1, B0, B1),
-    (   select(I-E, Ks1, Ks2) -> ir_io_ref(E, ER), ir_io_drops(E, ED), ( ED == [] -> SE = no ; SE = yes ), W = [ov(overrides, v(O1), ER, SE)|W1], append(ED, B1, B)
+    (   memberchk(I-_, Ks1), select(I-E, Ks1, Ks2) -> ir_io_ref(E, ER), ir_io_drops(E, ED), ( ED == [] -> SE = no ; SE = yes ), W = [ov(overrides, v(O1), ER, SE)|W1], append(ED, B1, B)
     ;   Ks2 = Ks1, W = W1, B = B1 ),
     call(Mk, [I-New|Ks2], N).
 ir_io_put([I|Rest], T, N0, New, O1, N, W0, W, B0, B) :- ir_io_open(N0, Ks0, Mk, O1, W0, Wa), ir_io_switch(T, I, Ks0, O1, Ks1, Wa, W1, B0, B1),
-    ir_io_type_at(T, I, TI), ( select(I-E, Ks1, Ks2) -> true ; E = list(i(O1), []), Ks2 = Ks1 ), ( E = leaf(_, _) -> throw(ir_io_stop) ; true ),
+    ir_io_type_at(T, I, TI), ( memberchk(I-_, Ks1), select(I-E, Ks1, Ks2) -> true ; E = list(i(O1), []), Ks2 = Ks1 ), ( E = leaf(_, _) -> throw(ir_io_stop) ; true ),
     ir_io_put(Rest, TI, E, New, O1, E1, W1, W, B1, B), call(Mk, [I-E1|Ks2], N).
 ir_io_open(list(R, Ks), Ks, ir_io_mk(list, R, []), _, W, W).
 ir_io_open(upd(R, D, Ks), Ks, ir_io_mk(upd, R, D), O1, W, [ov(partially, i(O1), R, no)|W]).
