@@ -205,7 +205,7 @@ excessline|w|excessline7.c|
 ginitorder|w|ginitorder1.cpp|
 ginitorder|w|ginitorder2.cpp|
 ginitorder|w|ginitorder3.cpp|
-ginitorder|r|ginitorder4.cpp|
+ginitorder|w|ginitorder4.cpp|
 hdrattr|w|hdrattr1.c|
 hdrattr|w|hdrattr1.cpp|
 hdrattr|k|hdrattr2.c|
@@ -214,3 +214,9 @@ pragmaop|w|pragmaop2.c|
 pragmaop|w|pragmaop3.c|
 pragmaop|w|pragmaop4.c|
 pragmaop|w|pragmaop5.c|
+seqcpp|w|seqcpp1.cpp|
+seqcpp|w|seqcpp2.cpp|
+seqcpp|w|seqcpp3.cpp|
+seqcpp|w|seqcpp4.cpp|
+unevalcpp|w|unevalcpp1.cpp|
+unevalcpp|w|unevalcpp2.cpp|

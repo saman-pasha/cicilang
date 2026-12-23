@@ -1094,6 +1094,16 @@ ccl_block_folds(L, Ds) :- ccl_fold_notes(L, Ds).
 %% ... AND A STATIC OBJECT'S INITIALIZER IN A BLOCK (1.6.185): the lowering folds it and says no word of it, so the read notes its
 %% commas and its logical operators' constants as a file's object's (ccl_comma_at/4); its `_Alignof' the lowering's walk says. In
 %% C++ one that folds alone: another is the run time's, which the lowering lowers and says
+%% C++'S OPERANDS THAT ARE NOT EVALUATED (1.6.196; clang++'s -Wunevaluated-expression at each of sizeof, alignof, noexcept, decltype and typeid): a step or an
+%% assignment of a scalar, a new, a delete or a throw in one is `expression with side effects has no effect in an unevaluated context' at the read; a
+%% class's operator is a call, which may have none, an operand that a template's parameter types says nothing, and an inner such operand its own word alone
+ccl_uneval_cpp(E, L, S) :- ( ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_cpp_effect(E), \+ ( ccl_use_in_tmpl, ccl_cpp_unknown_in(E) ) -> ccl_word_put([uneval_side(none, none, none)], F, L, S, 6000) ; true ).
+ccl_cpp_effect(E) :- compound(E), \+ is_list(E), functor(E, K, A), \+ memberchk(K, [sizeof, sizeof_type, sizeof_pack, alignof_expr, alignof_type, noexcept_expr, decltype_expr, decltype, typeid, lambda, base, ptr, arr, ref, rref, fn, str]),
+    (   memberchk(K, [new, new_brace, new_array, new_at, new_default, delete, delete_array, throw]) -> true
+    ;   memberchk(K-A, [assign-3, preinc-1, predec-1, postinc-1, postdec-1]), ( K == assign -> arg(2, E, X) ; arg(1, E, X) ), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_resolve_type(T0, T), ir_us_scalar(T) ), _, fail) -> true
+    ;   E =.. [_|As], member(B, As), ( is_list(B) -> member(C, B), ccl_cpp_effect(C) ; ccl_cpp_effect(B) ) ), !.
+ccl_cpp_effect(item(_, V)) :- ccl_cpp_effect(V).
+ccl_cpp_unknown_in(E) :- ck_sub_term(X, E), compound(X), X = id(N), atom(N), \+ ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, \+ ccl_dependent_type(T0) ), !.
 %% THE WORDS OF AN OPERAND THAT IS NOT EVALUATED, AT THE READ (1.6.196): the lowering never sees a typeof's operand, a `_Generic''s controlling expression and
 %% its other associations, nor a sizeof in a constant that the read folds, and clang says of each what its parse says: `_Generic(i++, int : 1)' and
 %% `int a[sizeof(q++)]' `expression with side effects has no effect in an unevaluated context', `__typeof__(i || 2)' the operator's constant operand,
@@ -1112,7 +1122,7 @@ ccl_generic_words(C, As, E, L, S) :- ccl_uneval_here(L, S, F-_), !,
 ccl_generic_words(_, _, _, _, _).
 ccl_held_put([], _, _, _, _).
 ccl_held_put(_, _, _, _, _) :- nb_current('$ccl_in_bound', yes), !.   % a bound is no code of the function's
-ccl_held_put([W|Ws], F, L, S, I) :- length(S, P), ( nb_getval('$ccl_scope', [_|_]), nb_current('$ccl_top_line', TL), integer(TL) -> Sc = block(TL) ; Sc = file ), ccl_gnu_note(h(F, L, W, F-P-h-I, Sc)), I1 is I + 1, ccl_held_put(Ws, F, L, S, I1).
+ccl_held_put([W|Ws], F, L, S, I) :- ( S == none -> P = L ; length(S, P) ), ( nb_getval('$ccl_scope', [_|_]), nb_current('$ccl_top_line', TL), integer(TL) -> Sc = block(TL) ; Sc = file ), ccl_gnu_note(h(F, L, W, F-P-h-I, Sc)), I1 is I + 1, ccl_held_put(Ws, F, L, S, I1).
 ccl_static_notes(static, L, Ds) :- !, forall(( member(var(_, _, I), Ds), I \== none, ccl_folded_init(I) ), ccl_comma_at(L, I, none, lowered)).
 ccl_static_notes(_, _, _).
 %% ... an initializer that the read folds: C's every one, a C++ one that the evaluator folds -- another C++ initializer is the run
@@ -2815,7 +2825,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
     ccl_push_scope, { ccl_declare_params(Params) }, ccl_compound(Env, Body), ccl_pop_scope, !.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
-    ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
+    ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
     { Sto == typedef -> ccl_declared_names(Ds, Names), append(Names, Env0, Env), ccl_typedef_aligns(Ds, Ds1), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
@@ -3552,7 +3562,7 @@ ccl_gnu_word('__int128', '__int128').   % GNU's and clang's 128-bit integer (0.1
 %% left to the C heuristics, and in a block the name must be followed by what
 %% a declarator starts with (`std::cout << x' is an expression)
 ccl_cpp_type(Env, _, typedef(Q)) --> ccl_kw(typename), !, ccl_qname(Env, type, Q).
-ccl_cpp_type(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_p('('), ccl_decltype_operand(E), ccl_p(')').
+ccl_cpp_type(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_line(L), ccl_comma_here(S0), ccl_p('('), ccl_decltype_operand(E), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.
 ccl_cpp_type(Env, Sc, builtin_type(N, As)) --> ccl_id(N), { ccl_builtin_type_name(N) }, ccl_p('('), ccl_builtin_args(Env, As), ccl_p(')'), ccl_type_follows(Sc), !.   % __remove_cv(T): a type from the compiler's trait
 ccl_cpp_type(Env, Sc, typedef(Q)) --> ccl_qname_ahead(compound), ccl_qname(Env, type, Q), { compound(Q) }, ( { ccl_qname_typish(Env, Q), \+ ccl_param_no_type(Sc, Env, Q) }, ccl_type_follows(Sc) ; ccl_declarator_follows ), !.
 %% A PARENTHESIZED NAME OR MEMBER ACCESS IN decltype's OPERAND IS KEPT, `paren(E)' ([dcl.type.decltype]/1.3, /1.5; 0.197):
@@ -3629,7 +3639,7 @@ ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_kw(template), !, ccl_id(
 ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_qseg(Env, Mode, S), !, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
 ccl_qrest(_, _, [S], none, S) --> !.
 ccl_qrest(_, _, [Last|Rev], Lead, scoped(Path, Last)) --> { reverse(Rev, P0), ( Lead == global -> Path = [global|P0] ; Path = P0 ) }.
-ccl_qseg(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')').   % decltype(e)::value
+ccl_qseg(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.   % decltype(e)::value
 ccl_qseg(_, _, operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).                        % ::operator new(n), std::operator+(a, b)
 ccl_qseg(Env, Mode, S) --> ccl_id(N), ( ccl_targs_start(N, Mode), ccl_targs(Env, As), { S = tmpl(N, As) }, ! ; { S = N } ).
 ccl_targs_start(N, _) --> ccl_peek(p, '<'), { ccl_known_template(N) }, !.
@@ -4818,7 +4828,7 @@ ccl_rename_ids([A|As], R, V, [A1|As1]) :- ccl_rename_id(A, R, V, A1), ccl_rename
 %% function's `{ try Body Handlers }', which it is ([except.handle]/16). The parameters are in scope in the handlers. libc++ 21's
 %% flat_map and flat_set write their move constructors so, and the read of <flat_map> stopped there, silently.
 ccl_ctor_rest(Env, Ps, Inits, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_ctor_inits(Env, Inits), ccl_fn_try_body(Env, Ps, Body, Cs).
-ccl_ctor_rest(Env, Ps, Inits, Body) --> ccl_ctor_inits(Env, Inits), ccl_fn_body(Env, Ps, Body).
+ccl_ctor_rest(Env, Ps, Inits, Body) --> ccl_line(IL), ccl_comma_here(S0), ccl_ctor_inits(Env, Inits), { ccl_unseq_inits(Ps, Inits, IL, S0) }, ccl_fn_body(Env, Ps, Body).
 ccl_dtor_body(Env, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_fn_try_body(Env, [], Body, Cs).
 ccl_dtor_body(Env, Body) --> ccl_fn_body(Env, [], Body).
 ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_catches(Env, Cs), ccl_pop_scope.
@@ -5409,7 +5419,7 @@ ccl_note_scope_end(Items, E) :-
 ccl_scope_decl(Items, L, N) :- member(I, Items), ccl_scope_decl_(I, L, N).
 ccl_scope_decl_(declaration(L, _, _, Vs), L, N) :- member(var(N, _, _), Vs), atom(N).
 ccl_scope_decl_('$splice'(Is), L, N) :- member(I, Is), ccl_scope_decl_(I, L, N).
-ccl_block_items(Env0, Items) --> ccl_line(L0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_block_item(Env0, Env1, I), { b_setval('$ccl_stmt_line', O) }, !, { ccl_env_sync(Env0, Env1) }, ccl_block_items(Env1, More), { ccl_splice(I, More, Items) }.
+ccl_block_items(Env0, Items) --> ccl_line(L0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0) }, ccl_comma_here(S0), ccl_block_item(Env0, Env1, I), { b_setval('$ccl_stmt_line', O), ( I = declaration(_, _, _, _) -> ccl_unseq_here(I, S0) ; true ) }, !, { ccl_env_sync(Env0, Env1) }, ccl_block_items(Env1, More), { ccl_splice(I, More, Items) }.
 ccl_block_items(_, []) --> [].
 ccl_block_item(Env, Env, directive(L, Text)) --> [tok(pp, Text, L)], { \+ ccl_include_spec(Text, _) }, !.   % an #include in a block is its file's text, which a raw read does not hold: the read stops (0.310), where its statements were dropped
 ccl_block_item(Env, Env, S) --> ccl_gnu_asm_stmt(S), !.   % GNU's asm statement (0.215), before a declaration's attributes take it
@@ -5564,7 +5574,20 @@ ccl_blockdecl :- nb_current('$ccl_blockdecl', yes).
 %% THE LINE OF THE STATEMENT THAT A CALL STANDS IN (1.6.73; ccl_call_seen/2): each statement and each block item sets its first line,
 %% backtrackably, for the record of what a call saw -- the desugaring asks the record at the statement's line, and `int r =' over
 %% `later(1);' on the next line, or `return 10 *' over it, called the later overload, where clang++ calls the one that the call saw
-ccl_statement(Env, S) --> ccl_line(L), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L) }, ccl_statement_(Env, S), { b_setval('$ccl_stmt_line', O) }.
+ccl_statement(Env, S) --> ccl_line(L), ccl_comma_here(S0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L) }, ccl_statement_(Env, S), { b_setval('$ccl_stmt_line', O), ccl_unseq_here(S, S0) }.
+%% ... C++'S -Wunsequenced AT THE READ (1.6.196, ir_unseq_words/2), a held word of the function; in a template none, whose instance would say it with clang's note
+ccl_unseq_here(S, S0) :- ( ccl_lang(cpp), ccl_unseq_asked(S) -> ( S = '$splice'(Ss) -> true ; S = block([D|_]), S0 = [tok(kw, _, _)|_] -> Ss = [D] ; Ss = [S] ), forall(( member(S1, Ss), compound(S1), arg(1, S1, L), integer(L) ), ( catch(ir_unseq_words(S1, Ws), _, fail), Ws \== [], ccl_held_here(Ws, L, S0) -> true ; true )) ; true ).
+%% ... the declaration of a condition, `if (int k = i++ + i)', which the read puts before its statement in a block of its own; a constructor's initializers, each
+%% a full expression; and what a lambda's body says, which clang says at the lambda's end, before the function around it
+ccl_unseq_inits(Ps, Is, L, S0) :- ( Is \== [], ccl_unseq_asked(part), integer(L) -> findall(N-T, ( member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ), atom(N) ), Ls),
+        findall(W, ( member(init(_, As), Is), is_list(As), catch(ir_unseq_words(part(L, plain, As, Ls), Ws), _, fail), member(W, Ws) ), All), ( All == [] -> true ; ccl_held_here(All, L, S0) -> true ; true ) ; true ).
+ccl_notes_mark(N) :- ( nb_current('$ccl_gnu_folds', Fs), is_list(Fs) -> length(Fs, N) ; N = 0 ).
+ccl_notes_before(N) :- ( nb_current('$ccl_gnu_folds', Fs), is_list(Fs), length(Fs, M), K is M - N, K > 0, length(New, K), append(New, Old, Fs), member(h(_, _, _, _, _), New), Old = [h(_, _, _, _, Sc)|_] -> ccl_notes_split(Old, Sc, Hs, Rest), append([Hs, New, Rest], Fs1), nb_setval('$ccl_gnu_folds', Fs1) ; true ).
+ccl_notes_split([X|Xs], Sc, [X|Hs], Rest) :- X = h(_, _, _, _, Sc1), Sc1 == Sc, !, ccl_notes_split(Xs, Sc, Hs, Rest).
+ccl_notes_split(Xs, _, [], Xs).
+ccl_unseq_asked(part) :- !, ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_use_in_tmpl.
+ccl_unseq_asked(S) :- compound(S), \+ nb_current('$ccl_lib_unit', yes), functor(S, F, _), memberchk(F, [expr, if, while, switch, do, return, for, declaration, block, '$splice']), \+ ccl_use_in_tmpl.
+ccl_held_here(Ws, L, S0) :- nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_held_put(Ws, F, L, S0, 50).
 ccl_statement_(Env, S) --> ccl_compound(Env, S), !.
 ccl_statement_(_, S) --> ccl_gnu_asm_stmt(S), !.
 ccl_statement_(_, static_assert(L, E, M)) --> ccl_cpp, ccl_line(L), ccl_word(static_assert), !, ccl_static_assert(L, E, M).
@@ -6085,10 +6108,10 @@ ccl_unary_(new, kw, E) --> ccl_cpp, !, ccl_kw(new), ccl_new_expr(E).
 ccl_unary_('::', p, global(E)) --> ccl_cpp, ccl_p('::'), ( ccl_kw(new), !, ccl_new_expr(E) ; ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { E = delete(X) } ) ), !.   % `::new', `::delete': marked, since only the global allocation and deallocation functions are looked up for them ([expr.new]/12, [expr.delete]/9; 0.202)
 ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { E = delete(X) } ).
 ccl_unary_(co_await, kw, co_await(E)) --> ccl_cpp, !, ccl_kw(co_await), ccl_cast_expr(E).                  % C++20 coroutines: read, refused later
-ccl_unary_(noexcept, kw, noexcept_expr(E)) --> ccl_cpp, !, ccl_kw(noexcept), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')').   % noexcept(e): a bool
+ccl_unary_(noexcept, kw, noexcept_expr(E)) --> ccl_cpp, !, ccl_kw(noexcept), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.   % noexcept(e): a bool
 ccl_unary_(alignof, kw, A) --> ccl_cpp, !, ccl_line(L), ccl_comma_here(S0), ccl_kw(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }.
 ccl_unary_('__alignof', id, A) --> !, ccl_id('__alignof'), ccl_alignof_operand(A).        % GNU's spellings, which libc++ writes in `alignas(__alignof(_Tp))', in C too (0.205)
-ccl_unary_('__alignof__', id, A) --> !, ccl_id('__alignof__'), ccl_alignof_operand(A).
+ccl_unary_('__alignof__', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('__alignof__'), ccl_alignof_operand(A), { A = alignof_expr(E) -> ccl_uneval_cpp(E, L, S0) ; true }.
 ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_kw(co_yield), ccl_assign_expr(E).
 ccl_unary_(throw, kw, throw(E)) --> ccl_cpp, !, ccl_kw(throw), ( ccl_assign_expr(E), ! ; { E = none } ).
 ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_unary(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
@@ -6102,7 +6125,7 @@ ccl_unary_('~', p, E)          --> !, ccl_p('~'), ccl_cast_expr(X), { ccl_iop_un
 ccl_unary_('!', p, E)          --> !, ccl_p('!'), ccl_cast_expr(X), { ccl_iop_not(X, E) }.
 ccl_unary_('_Alignof', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('_Alignof'), ccl_alignof_operand(A), { ccl_alignof_mark('_Alignof', A, L, S0) }.           % C11's spelling; C23's `alignof' is the same word made the language's
 ccl_unary_(alignof, id, A) --> ccl_c23, !, ccl_line(L), ccl_comma_here(S0), ccl_id(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }.   % the spelling of an expression's marked (1.6.185, ccl_mark/2)
-ccl_unary_(sizeof, kw, E)      --> !, ccl_kw(sizeof), ( ccl_p('...'), !, ccl_p('('), ccl_id(N), ccl_p(')'), { E = sizeof_pack(N) } ; ccl_p('('), ccl_type_name([], T), ccl_p(')'), !, { E = sizeof_type(T) } ; ccl_unary(X), { E = sizeof(X) } ).   % sizeof...(Ts)
+ccl_unary_(sizeof, kw, E)      --> !, ccl_kw(sizeof), ( ccl_p('...'), !, ccl_p('('), ccl_id(N), ccl_p(')'), { E = sizeof_pack(N) } ; ccl_p('('), ccl_type_name([], T), ccl_p(')'), !, { E = sizeof_type(T) } ; ccl_line(L), ccl_comma_here(S0), ccl_unary(X), { E = sizeof(X), ccl_uneval_cpp(X, L, S0) } ).   % sizeof...(Ts)
 ccl_unary_(_, _, E)            --> ccl_postfix(E).
 %% THE OPERAND OF AN ALIGNMENT OPERATOR (0.205): a parenthesized type-name, `alignof_type(T)', or -- GNU's extension, which gcc and clang
 %% read in C and C++ (`__alignof__(x)', `_Alignof(x)' with a warning) -- an expression as sizeof's, `alignof_expr(E)': the alignment of
@@ -6112,7 +6135,7 @@ ccl_alignof_operand(alignof_expr(X)) --> ccl_unary(X).
 ccl_alignof_mark(Sp, A, _, _) :- ( A = alignof_expr(_) ; A = alignof_type(ptr(_, _)) ), ccl_lang(c), !, ccl_mark(alignof(Sp), A).   % ... and of a pointer's type, whose name may be an undeclared operand's (1.6.187, ccl_undecl_operand/1)
 %% ... C++'s of an expression says clang++'s word at the read (1.6.196; -Wgnu-alignof-expression, a default warning): its desugaring folds the alignment, and no walk of
 %% the lowering's meets it; `__alignof__' and a type's name none
-ccl_alignof_mark(Sp, alignof_expr(_), L, S) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !, ccl_word_put([alignof_gnu(Sp)], F, L, S, 5000).
+ccl_alignof_mark(Sp, alignof_expr(E), L, S) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !, ccl_word_put([alignof_gnu(Sp)], F, L, S, 5000), ccl_uneval_cpp(E, L, S).
 ccl_alignof_mark(_, _, _, _).
 %% PLACEMENT arguments are KEPT: `::new ((void *) p) T(args)' constructs where it is told and allocates nothing,
 %% which is what every libc++ container builds its elements with (`std::__construct_at')
@@ -6371,9 +6394,9 @@ ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL),
     ccl_attrs, ( ccl_p('('), !, ccl_params(Env, Ps, LV), ccl_p(')') ; { Ps = [] } ), ccl_lambda_specs(Ms), ( ccl_p('->'), !, ccl_type_name(Env, Ret) ; { Ret = none } ),
     ( ccl_kw(requires), ccl_constraint(R2), ! ; { R2 = none } ),                                                       % C++20: a TRAILING requires-clause on a lambda (libc++'s __synth_three_way), kept too: the desugaring checks both as the operator template's constraint
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
-    ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lambda_capture_fault(Caps, Ps, Body) }.
-ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
-    ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E } ), ccl_p(')').
+    ccl_push_scope, { ccl_declare_params(Ps), ccl_notes_mark(NM) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
+ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
+    ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ccl_uneval_cpp(E, L, S0) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
     ccl_targs(genv, Ts), ccl_macro_args(N, 1, As), { ccl_typed_call(N, Ts, As, L, E) }.
 ccl_primary_(id, N, E) --> ccl_typed_name_ahead(N), [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts), ccl_typed_name_args(As),
