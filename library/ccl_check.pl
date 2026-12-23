@@ -1793,7 +1793,7 @@ ck_borrows_from(call(id(F), _), _, '$alloca') :- memberchk(F, [alloca, alloca_un
 %% A LOCAL THAT HOLDS BORROWS IN ITS STORAGE (0.217, ck_hold_key/6): its value carries what it holds -- a struct with a
 %% pointer member given `&x', a library object handed one --, the borrow that can dangle first; its address is its own
 ck_borrows_from(id(N), St, P) :- ck_holder(N), \+ ck_arrlocal(N), ck_held_borrow(St, N, P), !.
-ck_borrows_from(id(N), St, P) :- ck_state(St, N, S), !, ( S == anchor -> ck_local_type(N, T), ccl_resolve_type(T, arr(_, _)), P = N ; ck_borrow_source(N, S, P) ).
+ck_borrows_from(id(N), St, P) :- ck_state(St, N, S), !, \+ ck_plain_null(St, id(N)), ( S == anchor -> ck_local_type(N, T), ccl_resolve_type(T, arr(_, _)), P = N ; ck_borrow_source(N, S, P) ).
 ck_borrows_from(E, St, P) :- ( E = index(_, _) ; E = member(_, _) ), ck_elem_key(E, K), ck_elem_holds(St, K, Ss, Own), findall(P0, ( member(S, Ss), ( S = borrow(P0) ; S = dangling(P0) ) ), Bs), ( Bs \== [] ; Own == yes ), !, Bs = [_|_], ck_first_of(Bs, P).   % one element of a local array (1.6.201, ck_elem_key/2)
 ck_borrows_from(member(E, F), St, P) :- ck_path(member(E, F), K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
 ck_borrows_from(member(E, F), St, P) :- ck_own_elem(member(E, F), K), ck_state(St, K, array), !, P = K.   % an own field of an element of a global array of records: a borrow of its key (1.6.128)
@@ -2751,10 +2751,10 @@ ck_local_elem(A, N) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(c
 ck_array_path(id(_)).
 ck_array_path(member(X, _)) :- ck_array_path(X).
 ck_array_path(index(X, _)) :- ck_array_path(X).
-%% what an element or a member of one holds: the states under its key, and those of the one key of each array that it is in; own is yes where a store by its own index told it
+%% what an element or a member of one holds: the states under its key, and those of the one key of each array and record that it is in; own is yes where a store by its own index told it
 ck_elem_holds(St, K, Ss, Own) :- ck_under_states(St, K, Ps), findall(S, member(_-S, Ps), S1), ( S1 == [] -> Own = no ; Own = yes ),
-    findall(S, ( sub_atom(K, B, _, _, '.['), sub_atom(K, 0, B, _, K0), atom_concat(K0, '.$held', G), ck_state(St, G, S) ), S2), append(S1, S2, Ss).
-ck_elem_read(St, K) :- ck_elem_holds(St, K, Ss, _), ( member(dangling(P), Ss) -> sub_atom(K, B, _, _, '.['), !, sub_atom(K, 0, B, _, N), ck_fail_dangling(N, P) ; true ).
+    findall(S, ( sub_atom(K, B, _, _, '.'), sub_atom(K, 0, B, _, K0), atom_concat(K0, '.$held', G), ck_state(St, G, S) ), S2), append(S1, S2, Ss).
+ck_elem_read(St, E, K) :- ck_elem_holds(St, K, Ss, _), ( member(dangling(P), Ss), catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_carries_type(T) -> sub_atom(K, B, _, _, '.['), !, sub_atom(K, 0, B, _, N), ck_fail_dangling(N, P) ; true ).
 ck_holds_itself(E) :- ck_lib_obj_type(E, T), ( ck_is_pointer_type(T) -> true ; ck_value_like(T) ).
 %% a value that is a reference to what it borrows, never a holder of it: a closure, a library view, an iterator, a range
 %% adaptor -- its own state is the borrow, as a pointer's is
@@ -4276,12 +4276,12 @@ ck_expr(imagi(_, _), St, St) :- !.
 ck_expr(chr(_), St, St) :- !.
 ck_expr(str(_), St, St) :- !.
 ck_expr(label_addr(_, _), St, St) :- !.   % GNU's address of a label (1.6.79)
-ck_expr(member(E, F), St0, St) :- ck_elem_key(member(E, F), K), !, ck_elem_read(St0, K), St = St0.   % (1.6.201)
+ck_expr(member(E, F), St0, St) :- ck_elem_key(member(E, F), K), !, ck_elem_read(St0, member(E, F), K), St = St0.   % (1.6.201)
 ck_expr(member(E, F), St0, St) :- ck_path(member(E, F), K), ck_state(St0, K, S), !, ck_base_read(E, St0, St), ck_read(K, S), ck_held_read(St, K).
 ck_expr(member(E, F), St0, St) :- !, ck_base_read(E, St0, St), ( ck_path(member(E, F), K) -> ck_held_read(St, K), ck_held_member_read(St, member(E, F), K) ; true ).   % a member reads what it holds, not its siblings (0.217)
 ck_expr(arrow(E, F), St0, St) :- ck_path(arrow(E, F), K), ck_state(St0, K, S), !, ck_expr(E, St0, St), ck_read(K, S).
 ck_expr(arrow(E, _), St0, St) :- !, ck_expr(E, St0, St).
-ck_expr(index(A, I), St0, St) :- ck_elem_key(index(A, I), K), !, ck_elem_read(St0, K), St = St0.   % (1.6.201)
+ck_expr(index(A, I), St0, St) :- ck_elem_key(index(A, I), K), !, ck_elem_read(St0, index(A, I), K), St = St0.   % (1.6.201)
 ck_expr(index(A, I), St0, St) :- !, ck_expr(A, St0, St1), ck_expr(I, St1, St).
 ck_expr(bin(Op, A, B), St0, St) :- Op \== '&&', Op \== '||', !, ck_expr(A, St0, St1), ck_expr(B, St1, St).
 ck_expr(E, St0, St) :- ck_sj_written(E, SjL), ( ck_state(St0, '$sj', sj(_, _)) -> true ; ck_res_local(SjL) ), \+ ck_sj_walking(E), !, ck_sj_walk(E, St0, St).   % A KEY GIVEN A VALUE SINCE A SETJMP (1.6.17): walked by the clauses below, then noted (ck_sj_write/3)
