@@ -234,3 +234,5 @@ stray|w|sc14.c|
 ppwords|w|pe1.c|-E
 ppwords|w|pe2.c|-E
 macargs|w|pe2.c|-E -w
+stray|w|sc15.c|
+stray|w|sc16.c|

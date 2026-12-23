@@ -2500,7 +2500,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   with it. A LITERAL WHOSE ESCAPE OR CHARACTERS ARE NONE IS AN ERROR OF ITS LINE (`pp_lit_mend/3`): `\x used with no following hex digits`,
   `incomplete universal character name`, `invalid universal character`, `wide character literals may not contain multiple characters`. The
   driver's raw reads of the file go on past such a character and end such a literal at its line (`dr_raw_tokens/2`): the raw lexer took the
-  lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc14.c`. (1.6.202)
+  lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc16.c`. (1.6.202)
 - FIVE SYNTAX STOPS MORE (1.6.196, `dr_syn_walk/7`): `{ 1, 2, 3;` is `expected '}'` with the note of the list's own
   brace, `f(1, );` `expected expression`, `int if = 3;` and `mytype * ;` `expected identifier or '('` (C++'s `expected
   unqualified-id`), and a statement `retrun 0;` whose name the file writes once, with no directive that could declare
