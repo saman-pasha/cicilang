@@ -4391,8 +4391,13 @@ ck_whole_dropped(_, R) :- ccl_lang(cpp), ck_local_type(R, T), \+ ck_is_param(R),
 ck_whole_dropped(_, R) :- nb_current('$ck_ctext', no), ck_global_name(R), catch(ccl_declared(R, GT), _, fail), ck_dropped_elem(GT), !.
 %% a C++ destructor's dying parameter, its `this' (cpp_this_type/4 with the mark dying), where an instance's drop names its own
 ck_dtor_this(Callee, I) :- ccl_lang(cpp), ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(_, this)), !.
-ck_param_const_pointee(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)),
-    ( ( PT = ref(_, T) ; PT = rref(_, T) ) -> ck_const_type(T) ; catch(ccl_resolve_type(PT, ptr(_, base(Q, _))), _, fail), memberchk(const, Q) ), !.   % C++: a reference to const (0.272)
+%% THE POINTEE'S CONST MAY STAND IN A TYPEDEF (1.6.196; C17 6.7.8/3, [dcl.typedef]/2: a typedef's name is a synonym of the type,
+%% its qualifiers with it): `typedef const vector<int> ints; int sum(const int *p, ints *v);' called as `sum(data(v), &v)' was `a
+%% borrow handed to a call that may replace its owner', and with `typedef const struct buf cbuf;' a borrow used after a call over
+%% `cbuf *' the same, where `const vector<int> *v' built: the pointee's type is resolved before its const is asked. In C++ an
+%% alias of the reference itself too, `using R = const Buf &;'
+ck_param_const_pointee(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)), catch(ccl_resolve_type(PT, R), _, fail),
+    ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ), !, ck_const_type(T).   % C++: a reference to const (0.272)
 ck_null_live([], St, St).
 ck_null_live([F|Fs], St0, St) :- ( ck_state(St0, F, null) -> ck_set(St0, F, live, St1) ; St1 = St0 ), ck_null_live(Fs, St1, St).
 %% `this' HANDED OUT OF A CONSTRUCTOR (0.133; "not followed" since 0.37): a constructor's own fields start unset (the
