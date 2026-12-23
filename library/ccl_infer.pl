@@ -1942,10 +1942,24 @@ ccl_add_cc(K, arr(N, T0), arr(N, T)) :- ccl_add_cc(K, T0, T).
 ccl_add_cc_q(base(Q, B), K, base([gattr(cc(K))|Q], B)).
 ccl_add_cc_q(ptr(Q, T), K, ptr([gattr(cc(K))|Q], T)).
 %% AN OPERAND SPELLED AS CLANG'S WORDS PRINT IT (1.6.41; a typeof's and a decltype's in a void variable's words): a name, an integer
-%% literal, a call of a name over such operands; no other form
-ccl_spell_operand(id(N), N) :- atom(N), !.
-ccl_spell_operand(int(K), K) :- integer(K), !.
-ccl_spell_operand(call(id(F), As), S) :- atom(F), ccl_spell_operands(As, Ss), atomic_list_concat(Ss, ', ', A), atomic_list_concat([F, '(', A, ')'], S).
+%% literal, a call of a name over such operands; since 1.6.196 each operator too (clang's StmtPrinter), the parentheses those that the precedences ask,
+%% since the tree has not the written ones, and a comma operator's its own, `(1 , 2)'
+ccl_spell_operand(E, S) :- ccl_spell_at(E, 0, S).
+ccl_spell_at(id(N), _, N) :- atom(N), !.
+ccl_spell_at(int(K), _, K) :- integer(K), !.
+ccl_spell_at(call(id(F), As), _, S) :- atom(F), !, ccl_spell_operands(As, Ss), atomic_list_concat(Ss, ', ', A), atomic_list_concat([F, '(', A, ')'], S).
+ccl_spell_at(member(E, M), _, S) :- atom(M), !, ccl_spell_at(E, 15, A), atomic_list_concat([A, '.', M], S).
+ccl_spell_at(arrow(E, M), _, S) :- atom(M), !, ccl_spell_at(E, 15, A), atomic_list_concat([A, '->', M], S).
+ccl_spell_at(index(E, I), _, S) :- !, ccl_spell_at(E, 15, A), ccl_spell_at(I, 0, B), atomic_list_concat([A, '[', B, ']'], S).
+ccl_spell_at(E, P, S) :- E =.. [K, A], memberchk(K-Op, [neg-'-', pos-'+', not-'!', bitnot-'~', addr-'&', deref-'*', preinc-'++', predec-'--']), !, ccl_spell_at(A, 14, X), atom_concat(Op, X, S0), ccl_spell_in(14, P, S0, S).
+ccl_spell_at(E, _, S) :- E =.. [K, A], memberchk(K-Op, [postinc-'++', postdec-'--']), !, ccl_spell_at(A, 15, X), atom_concat(X, Op, S).
+ccl_spell_at(cast(T, A), P, S) :- !, ck_c_type_text(T, X), ccl_spell_at(A, 14, Y), atomic_list_concat(['(', X, ')', Y], S0), ccl_spell_in(14, P, S0, S).
+ccl_spell_at(sizeof_type(T), _, S) :- !, ck_c_type_text(T, X), atomic_list_concat(['sizeof(', X, ')'], S).
+ccl_spell_at(bin(Op, A, B), P, S) :- ccl_binop_level(Op, Q), !, Q1 is Q + 1, ccl_spell_at(A, Q, X), ccl_spell_at(B, Q1, Y), atomic_list_concat([X, ' ', Op, ' ', Y], S0), ccl_spell_in(Q, P, S0, S).
+ccl_spell_at(cond(C, A, B), P, S) :- !, ccl_spell_at(C, 4, X), ccl_spell_at(A, 0, Y), ccl_spell_at(B, 3, Z), atomic_list_concat([X, ' ? ', Y, ' : ', Z], S0), ccl_spell_in(3, P, S0, S).
+ccl_spell_at(comma(A, B), _, S) :- !, ccl_spell_at(A, 1, X), ccl_spell_at(B, 1, Y), atomic_list_concat(['(', X, ' , ', Y, ')'], S).
+ccl_spell_in(Q, P, S0, S) :- ( Q >= P -> S = S0 ; atomic_list_concat(['(', S0, ')'], S) ).
+ccl_binop_level(Op, L) :- member(L-Ops, [13-['*', '/', '%'], 12-['+', '-'], 11-['<<', '>>'], 9-['<', '>', '<=', '>='], 8-['==', '!='], 7-['&'], 6-['^'], 5-['|'], 4-['&&'], 3-['||']]), memberchk(Op, Ops), !.
 ccl_spell_operands([], []).
 ccl_spell_operands([A|As], [S|Ss]) :- ccl_spell_operand(A, S), ccl_spell_operands(As, Ss).
 ccl_gattr_of(base(Q, _), G) :- memberchk(gattr(G), Q), !.

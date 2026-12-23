@@ -2403,8 +2403,14 @@ ir_assign_notes(A, To, [n(P, ['candidate function (the implicit copy assignment 
     catch(( cpp_rec_tag(To, C), \+ cpp_lib_class(C), \+ catch(cpp_class_l(C, _), _, fail) ), _, fail), atom(C), C \== anon, ir_type_aka(base([], [typedef(C)]), S), !, P = class(C).
 ir_assign_notes(_, _, []).
 %% ... with a note a constructor of the class, the implicit ones of a plain struct (1.6.196, cpp_ctor_notes/4)
+ir_conv_notes(From, To, Ns) :- \+ catch(cpp_rec_tag(To, _), _, fail), catch(cpp_class_of_type(From, C), _, fail), !, ( catch(ir_conv_fn_notes(C, Ns0), _, fail) -> Ns = Ns0 ; Ns = [] ).   % a class's value for what is no class: each conversion function (1.6.196)
 ir_conv_notes(From, To, Ns) :- catch(( cpp_rec_tag(To, C), cpp_ctor_notes(copy, C, [ccast(static, From, int(0))], Ns) ), _, fail), !.
 ir_conv_notes(_, _, []).
+ir_conv_fn_notes(C, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !, cpp_class_l(C, cls(_, Data, _, _, _)), \+ member(member(_, _, _), Data), \+ '$cpp_mt'(C, operator('()'), _, _),   % a closure's with no capture, at its place
+    cpp_closure_spelled(C, A), atomic_list_concat(Ps, ':', A), append(_, [L0, _], Ps), atom_number(L0, L), integer(L).
+ir_conv_fn_notes(C, Ns) :- \+ cpp_lib_class(C), \+ '$cpp_mt'(C, operator(conv(_)), _, _), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    findall(n(L, [W]), ( member(method(L, Qs, _, operator(conv(_)), _, _, _), Ms), integer(L), L > 0, \+ memberchk(explicit, Qs), W = 'candidate function' ), Ns1),
+    ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ), findall(Ns2, ( member(B, Bs), ir_conv_fn_notes(B, Ns2) ), Nss), append([Ns1|Nss], Ns).
 %% ... the hint of a value that is the place's type but for a `*' or a `&' (1.6.196; clang's ConversionFixItGenerator)
 ir_site_hint(E, From, To, H) :- catch(( ccl_type_canon(To, KT), ( E = addr(X) -> ccl_type_of(X, XT), ccl_type_canon(XT, KT), H = remove_amp
     ;   ccl_type_canon(ptr([], From), KT) -> ( E = deref(_) -> H = remove_star ; ir_c_lvalue(E), H = addr ) ; ccl_resolve_type(From, ptr(_, P)), ccl_type_canon(P, KT), H = deref ) ), _, fail), !.
@@ -2451,6 +2457,7 @@ ir_unary_bad(_, _, ptr) :- !.
 ir_unary_bad(bitnot, T0, L0) :- ( ir_fp_ll(L0) -> true ; catch(ccl_decimal_kind(T0, _), _, fail) ), !.
 %% a type in the message: C's spelling (ck_c_type_text/2), a struct that a typedef of its own tag names by that name --
 %% an instance's `bitset_12', which `typedef struct bitset_12 { ... } bitset_12;' declares
+ir_type_text(T, Text) :- compound(T), ck_sub_term(X, T), compound(X), X = typeof(_), !, ir_untypeof(T, T1), T1 \== T, ir_type_text(T1, Text).   % a typeof of an operand by its type (1.6.196): the term was printed
 ir_type_text(base(Q, [struct(Tag, _)]), Text) :- atom(Tag), catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [struct(Tag1, _)])), _, fail), Tag1 == Tag, !,
     ir_type_text(base(Q, [typedef(Tag)]), Text).
 ir_type_text(base(Q, [union(Tag, _)]), Text) :- ccl_lang(cpp), atom(Tag), Tag \== anon, catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [union(Tag1, _)])), _, fail), Tag1 == Tag, !,
@@ -2476,6 +2483,12 @@ ir_anon_ns_off(T, T).
 %% name, `'P'', as clang spells it -- it has no spelling of its own (ck_c_spec_text/2) --, and a C++ class's name is no
 %% typedef (1.6.25: the two guards for them were dead, their broken copies caught by nothing). The words of cicilang's
 %% own, `no conversion from', keep the type as written
+ir_untypeof(base(Q, [typeof(X)]), T) :- catch(ccl_resolve_type(base([], [typeof(X)]), T0), _, fail), \+ T0 = base(_, [typeof(_)]), !, ( Q == [] -> T = T0 ; catch(ccl_add_quals(Q, T0, T), _, fail) -> true ; T = T0 ).
+ir_untypeof(ptr(Q, T0), ptr(Q, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(ref(Q, T0), ref(Q, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(rref(Q, T0), rref(Q, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(arr(N, T0), arr(N, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(T, T).
 ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T = T0 ), ir_type_text(T, Text0),
     ( atom(Text0), catch(ir_aka_text(T, Text0, A), _, fail) -> char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text) ; Text = Text0 ).   % the driver closes it at the mark, code 1 (dr_aka_close/2)
 %% ... A QUALIFIED UNNAMED RECORD BY ITS TYPEDEF (1.6.157): `&v' of `typedef volatile struct { int a; } VS; VS v;' is clang's `'VS *' (aka

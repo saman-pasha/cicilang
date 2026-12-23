@@ -5719,7 +5719,87 @@ dr_dup_next([_|Ts], L, N, L1, Rest) :- dr_dup_next(Ts, L, N, L1, Rest).
 %% unused definition of the program's own header, ir_trial_says/1): its words are made and dropped, the counts as they were
 dr_error_worded(error(W, Ctx)) :- findall(K-V, ( member(K, ['$dr_errors', '$dr_file_errors', '$dr_fatal_said', '$dr_e_lead', '$dr_ut_said']), nb_current(K, V) ), St),
     ( catch(with_output_to(atom(T0), dr_diag(none, W, Ctx)), _, T0 = '') -> T = T0 ; T = '' ), forall(member(K-V, St), nb_setval(K, V)), T \== '', \+ sub_atom(T, _, _, _, 'not lowered yet').
-dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
+dr_error(F, L, Ps0) :- ( catch(dr_wr_words(F, L, Ps0, Ps), _, fail) -> true ; Ps = Ps0 ), dr_error_as(F, L, error, Ps).
+%% A TYPE AS THE DECLARATION WROTE IT IN C++'S WORDS OF A CONVERSION (1.6.196; clang's TypePrinter prints a type as the program wrote it, its canonical type
+%% after `aka' where that is another): `struct Fo f; int *p = f;' is `from 'struct Fo'', `typename C::P p = r;' `to 'typename C::P' (aka 'int *')',
+%% `decltype(lam) g = lam; int x = g;' `from 'decltype(lam)' (aka '(lambda at f.cpp:1:25)')', and an enumeration's `S::Dir x;' in S's own body
+%% `'S::Dir''. The desugared type has lost the words, so they are found in the file's text: the objects that the site names, by the statement of the
+%% error's line, and the last declaration of each name before it. What the text does not show plainly keeps the words as they were
+dr_wr_words(F, L, Ps0, Ps) :- atom(F), integer(L), dr_wr_form(Ps0, K, T, S, T1, S1, Ps), !, dr_tok_file(F, Ts),
+    findall(Rk-r(T1, S1), ( dr_wr_site(Ts, L, K, X, Y, Amp), \+ dr_wr_itself(Ts, L, X, Y), dr_wr_rank(Ts, L, X, T, Rk1), dr_wr_source_rank(Ts, L, Y, Amp, S, Rk2), findall(z, member(sure, [Rk1, Rk2]), Zs), length(Zs, Rk), dr_wr_of(Ts, L, X, no, T, T1), dr_wr_of(Ts, L, Y, Amp, S, S1) ), Rs0),
+    ( memberchk(2-_, Rs0) -> findall(R, member(2-R, Rs0), Rs1) ; findall(R, member(_-R, Rs0), Rs1) ), sort(Rs1, [r(T1, S1)]), \+ ( T1 == T, S1 == S ).   % a site whose two declarations the words name, else the line's one site
+dr_wr_form(['assigning to \'', T, '\' from incompatible type \'', S, '\''|R], assign, T, S, T1, S1, ['assigning to \'', T1, '\' from incompatible type \'', S1, '\''|R]).
+dr_wr_form(['cannot initialize a variable of type \'', T, '\' with an ', C, ' of type \'', S, '\''|R], init, T, S, T1, S1, ['cannot initialize a variable of type \'', T1, '\' with an ', C, ' of type \'', S1, '\''|R]).
+dr_wr_form(['no viable conversion from \'', S, '\' to \'', T, '\''|R], init, T, S, T1, S1, ['no viable conversion from \'', S1, '\' to \'', T1, '\''|R]).
+dr_wr_form(['cannot initialize return object of type \'', T, '\' with an ', C, ' of type \'', S, '\''|R], return, T, S, T1, S1, ['cannot initialize return object of type \'', T1, '\' with an ', C, ' of type \'', S1, '\''|R]).
+dr_wr_form(['no viable conversion from returned value of type \'', S, '\' to function return type \'', T, '\''|R], return, T, S, T1, S1, ['no viable conversion from returned value of type \'', S1, '\' to function return type \'', T1, '\''|R]).
+dr_wr_form([H, 'initializing \'', T, '\' with an expression of type \'', S, '\''|R], init, T, S, T1, S1, [H, 'initializing \'', T1, '\' with an expression of type \'', S1, '\''|R]).   % C's
+dr_wr_form([H, 'assigning to \'', T, '\' from \'', S, '\''|R], assign, T, S, T1, S1, [H, 'assigning to \'', T1, '\' from \'', S1, '\''|R]).
+dr_wr_form([H, 'returning \'', S, '\' from a function with result type \'', T, '\''|R], return, T, S, T1, S1, [H, 'returning \'', S1, '\' from a function with result type \'', T1, '\''|R]).
+%% each site of the kind on the line: the target's name, or none, and the source's, whose address is taken or not
+dr_wr_site(Ts, L, K, X, Y, Amp) :- append(P, [tok(_, V, L0)|R], Ts), L0 == L, dr_wr_open(K, V, P, X), dr_wr_source(R, Y, Amp).
+dr_wr_open(return, return, _, none).
+dr_wr_open(assign, '=', P, X) :- reverse(P, [tok(id, X0, _)|R]), \+ dr_wr_declared(R), \+ R = [tok(p, ',', _)|_], ( R = [tok(p, Q, _)|_], memberchk(Q, ['.', '->']) -> X = m(X0) ; X = X0 ).
+dr_wr_open(init, '=', P, X) :- reverse(P, [tok(id, X, _)|R]), dr_wr_declared(R).
+dr_wr_declared([tok(p, P, _)|R]) :- memberchk(P, ['*', '&', '&&']), !, dr_wr_declared(R).
+dr_wr_declared([tok(id, _, _)|_]) :- !.
+dr_wr_declared([tok(kw, K, _)|_]) :- !, \+ memberchk(K, [return, else, do, case, goto, throw, new, delete, sizeof]).
+dr_wr_declared(R) :- once(dr_wr_rev(R, _, _)).
+dr_wr_source([tok(p, '&', _)|R], Y, yes) :- dr_wr_chain(R, Y), !.
+dr_wr_source([tok(id, Y, _), tok(p, '[', _)|R], Y, yes) :- append(_, [tok(p, ']', _), tok(p, P, _)|_], R), !, memberchk(P, [';', ',']).   % an array's element
+dr_wr_source(R, Y, no) :- ( dr_wr_chain(R, Y0) -> Y = Y0 ; Y = none ).
+dr_wr_chain([tok(id, X0, _), tok(p, P, _)|R], X) :- ( memberchk(P, ['.', '->']) -> dr_wr_chain(R, X1), ( X1 = m(_) -> X = X1 ; X = m(X1) ) ; memberchk(P, [';', ',', '}']), X = X0 ).   % a member, m(Name), or an object's own name
+%% `decltype(lam) g = lam;' is no site of an error
+dr_wr_itself(Ts, L, X, Y) :- atom(X), atom(Y), X \== none, Y \== none, dr_wr_last(Ts, L, X, R), once(dr_wr_rev(R, _, w(spelled(W, _), _))), atomic_list_concat(['decltype(', Y, ')'], W).
+%% whether the target's declaration is that of the words' type: a builtin one's text, a class's or an enumeration's name in it; one of another builtin type is not
+dr_wr_rank(_, _, none, _, sure) :- !.
+dr_wr_rank(Ts, L, X, T, Rk) :- ( dr_wr_last(Ts, L, X, R) -> true ; R = [] ), \+ R = [tok(kw, auto, _)|_],
+    ( dr_wr_builtin(R, '', B) -> B == T, Rk = sure ; once(dr_wr_rev(R, _, w(W, _))), ( W = elab(_, N) ; W = path(_, N) ), dr_wr_named(T, N, _, _) -> Rk = sure ; Rk = open ).
+dr_wr_source_rank(_, _, none, _, _, open) :- !.
+dr_wr_source_rank(Ts, L, Y, yes, S, Rk) :- !, ( dr_wr_last(Ts, L, Y, R), once(dr_wr_rev(R, _, w(elab(_, N), _))) -> dr_wr_named(S, N, _, _), Rk = sure ; Rk = open ).
+dr_wr_source_rank(Ts, L, Y, no, S, Rk) :- dr_wr_last(Ts, L, Y, R), once(dr_wr_rev(R, _, w(elab(_, N), _))), !, dr_wr_named(S, N, _, _), Rk = sure.   % one of another class is not the words' source
+dr_wr_source_rank(Ts, L, Y, no, S, Rk) :- dr_wr_rank(Ts, L, Y, S, Rk).
+dr_wr_builtin([tok(p, '*', _)|R], Sf, B) :- !, atom_concat('*', Sf, Sf1), dr_wr_builtin(R, Sf1, B).
+dr_wr_builtin([tok(kw, K, _)|R], Sf, B) :- memberchk(K, [int, char, bool, double, float]), \+ ( R = [tok(kw, K2, _)|_], \+ memberchk(K2, [static, constexpr, extern, inline]) ), ( Sf == '' -> B = K ; atomic_list_concat([K, ' ', Sf], B) ).
+%% the tokens before the name at its last declaration, the last first
+dr_wr_last(Ts, L, X0, R) :- ( X0 = m(X) -> In = yes ; X = X0, In = no ), findall(R0, ( append(P, [tok(id, X, L0), tok(p, N, _)|_], Ts), integer(L0), L0 =< L, memberchk(N, [';', '=', ',', ')', '{', '[', '(', ':']), reverse(P, R0), dr_wr_declared(R0), ( dr_wr_in_class(R0, 0) -> In == yes ; In == no ) ), Rs), last(Rs, R).
+%% whether the declaration stands in a class's body: the brace that it is in opens one
+dr_wr_in_class([tok(p, P, _)|R], D) :- memberchk(P, ['{', '}', '(', ')']), !, ( memberchk(P, ['}', ')']) -> D1 is D + 1, dr_wr_in_class(R, D1) ; D > 0 -> D1 is D - 1, dr_wr_in_class(R, D1) ; P == '{', dr_wr_class_head(R) ).
+dr_wr_in_class([_|R], D) :- dr_wr_in_class(R, D).
+dr_wr_class_head([tok(kw, K, _)|_]) :- memberchk(K, [struct, class, union]), !.
+dr_wr_class_head([tok(_, V, _)|R]) :- \+ memberchk(V, [';', '{', '}', ')']), dr_wr_class_head(R).
+dr_wr_of(_, _, none, _, T, T) :- !.
+dr_wr_of(Ts, L, X, Amp, T, T1) :- ( dr_wr_last(Ts, L, X, R), once(dr_wr_rev(R, D, W)), dr_wr_fit(W, D, Amp, T, T2) -> T1 = T2 ; T1 = T ).
+%% ... read back: its pointers and references, then the type, elab(Text, Tag), path(Text, Last) or spelled(Text), and whether a const stands before it
+dr_wr_rev([tok(p, P, _)|R], [P|D], W) :- memberchk(P, ['*', '&', '&&']), !, dr_wr_rev(R, D, W).
+dr_wr_rev([tok(p, ',', _)|R], [], W) :- !, dr_wr_first(R, W).
+dr_wr_rev([tok(p, '}', _)|R], [], w(elab(W, N), CV)) :- !, dr_wr_open_of(R, '{', '}', 0, [], _, R1), append(H, [tok(kw, K, _)|R2], R1), memberchk(K, [struct, class, union]), !,
+    \+ ( member(tok(p, P, _), H), memberchk(P, [';', '{', '}', '(']) ), last(H, tok(id, N, _)), dr_wr_start(R2, CV), atomic_list_concat([K, ' ', N], W).
+dr_wr_rev([tok(p, ')', _)|R], [], w(spelled(W, none), CV)) :- !, dr_wr_open_of(R, '(', ')', 0, [], In, [tok(_, K, _)|R2]), ( K == decltype -> Pre = 'decltype(' ; memberchk(K, [typeof, '__typeof__', '__typeof']), Pre = 'typeof (' ),
+    dr_wr_start(R2, CV), ( In = [tok(id, ES, _)] -> true ; phrase(ccl_cond_expr(E), In, []), ccl_spell_operand(E, ES) ), atomic_list_concat([Pre, ES, ')'], W).
+dr_wr_rev(R, [], w(W, CV)) :- dr_wr_path(R, Ps, R1), atomic_list_concat(Ps, '::', N), last(Ps, N1),
+    (   R1 = [tok(kw, K, _)|R2], memberchk(K, [struct, class, union]) -> atomic_list_concat([K, ' ', N], E), W = elab(E, N1)
+    ;   R1 = [tok(kw, typename, _)|R2] -> Ps = [P1|_], \+ ( append(_, [tok(kw, K, _), tok(id, P1, _)|_], R2), memberchk(K, [typename, class]) ), \+ ( append(_, [tok(id, P1, _), tok(kw, K, _)|_], R2), memberchk(K, [typename, class]) ), atom_concat('typename ', N, E), W = spelled(E, N1)   % a template's parameter is the instance's argument there, which the text has not
+    ;   R2 = R1, W = path(N, N1) ), dr_wr_start(R2, CV).
+%% a later declarator's, `struct Fo a, b;': the first's type
+dr_wr_first([tok(id, _, _)|R], W) :- once(dr_wr_rev(R, _, W)), !.
+dr_wr_first([tok(_, V, _)|R], W) :- \+ memberchk(V, [';', '{', '(']), dr_wr_first(R, W).
+dr_wr_open_of([tok(p, O, _)|R], O, _, 0, In, In, R) :- !.
+dr_wr_open_of([T|R], O, C, D, Ac, In, R1) :- ( T = tok(p, C, _) -> D1 is D + 1 ; T = tok(p, O, _) -> D1 is D - 1 ; D1 = D ), dr_wr_open_of(R, O, C, D1, [T|Ac], In, R1).
+dr_wr_path([tok(id, N, _)|R], Ps, R1) :- dr_wr_path_(R, [N], Ps, R1).
+dr_wr_path_([tok(p, '::', _), tok(id, M, _)|R], Ac, Ps, R1) :- !, dr_wr_path_(R, [M|Ac], Ps, R1).
+dr_wr_path_(R, Ps, Ps, R) :- \+ R = [tok(p, '::', _)|_].
+dr_wr_start([], no).
+dr_wr_start([tok(p, P, _)|_], no) :- memberchk(P, [';', '{', '}', '(', ',', ':', '>', ')']), !.
+dr_wr_start([tok(kw, K, _)|R], CV) :- ( memberchk(K, [static, constexpr, extern, inline, mutable, register, thread_local]) -> dr_wr_start(R, CV) ; memberchk(K, [const, volatile]), dr_wr_start(R, _), CV = yes ).
+%% the words T with the written type in the class's or the enumeration's place, or before its canonical type
+dr_wr_fit(w(W, CV), D, Amp, T, T1) :- ( W = elab(Tx, N) ; W = path(Tx, N) ; W = spelled(Tx, N) ), !, \+ sub_atom(T, 0, _, _, Tx),
+    (   N \== none, \+ sub_atom(T, _, _, _, 'aka'), dr_wr_named(T, N, Pre, Suf) -> atomic_list_concat([Pre, Tx, Suf], T1)
+    ;   W \= elab(_, _), \+ W = path(N, N), ( D == [] -> Tx1 = Tx ; W = spelled(_, _), D = ['*'], atom_concat(Tx, ' *', Tx1) ), Amp == no, CV == no, ( sub_atom(T, B, _, A, '\' (aka \'') -> B >= 0, sub_atom(T, _, A, 0, C) ; char_code(Mk, 1), atom_concat(T, Mk, C) ), atomic_list_concat([Tx1, '\' (aka \'', C], T1) ).   % the driver closes it at the mark (dr_aka_close/2)
+%% the class N's name in the words, `const Go::In *': what stands before its scopes and what after it
+dr_wr_named(T, N, Pre, Suf) :- sub_atom(T, B, Ln, A, N), sub_atom(T, 0, B, _, P0), sub_atom(T, _, A, 0, Suf), Ln > 0, ( A =:= 0 -> true ; sub_atom(Suf, 0, 1, _, C), memberchk(C, [' ', '[', '*', '&']) ),
+    ( P0 == '' -> Pre = '' ; atom_concat(_, ' ', P0) -> Pre = P0 ; atom_concat(_, '::', P0), ( findall(I, sub_atom(P0, I, 1, _, ' '), Is), last(Is, I1) -> I2 is I1 + 1, sub_atom(P0, 0, I2, _, Pre) ; Pre = '' ) ),
+    \+ ( member(K, ['struct ', 'class ', 'union ', 'typename ']), atom_concat(_, K, Pre) ), !.
 %% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): a diagnostic's file and line are those that
 %% the last `#line N "F"' or GNU linemarker `# N "F"' above the line gives -- `orig.c:40' for the second line after
 %% `#line 40 "orig.c"', where it said `ln.c:2' (ccl_presumed/4). The preprocessor keeps each mapping from its line on ('$pp_linesegs',

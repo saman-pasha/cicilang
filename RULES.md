@@ -2680,6 +2680,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   moving the next item to the member after it. The brace's I-th item was taken, so `{ .two = 1, true }` had two words
   for clang's one, and an item of a later line had the word of another's line. Where a statement has several items for
   the member that are not alike, the older place stands. Fixture `onebit1.c`. (1.6.196)
+- A CONVERSION'S WORDS NAME A TYPE AS THE DECLARATION WROTE IT (1.6.196; clang's TypePrinter; `dr_wr_words/4`, asked
+  by `dr_error/3` for each error): `struct Fo f; int *p = f;` is `from 'struct Fo'`, `typename C::P p = r;` `to
+  'typename C::P' (aka 'int *')`, `decltype(lam) g = lam; int x = g;` `from 'decltype(lam)' (aka '(lambda at
+  f.cpp:1:25)')`, `S::Dir x = Up; x = 1;` in S's body `'S::Dir'`, and C's `typeof (s.m)` `'typeof (s.m)' (aka 'int')`.
+  The desugared type has lost the words, so they are read out of the file's tokens: the sites of the word's kind on
+  the error's line -- an initialization, an assignment, a return -- each with its target's name and its source's, and
+  the last declaration of each name before it (`dr_wr_site/6`, `dr_wr_last/4`, `dr_wr_rev/3`). A site whose
+  declarations the words cannot mean falls out (`dr_wr_rank/5`), and where the sites that are left do not agree, a
+  template's parameter names the scope or the text does not show the type plainly, the words stay as they were.
+  Fixtures `written1.cpp`, `written2.c`. (1.6.196)
+- A TYPEOF'S OPERAND IS SPELLED WITH EACH OPERATOR (1.6.196; clang's StmtPrinter; `ccl_spell_operand/2`,
+  `ccl_spell_at/3`): a member, an index, the unary and the binary operators, a cast, a `sizeof` of a type, a
+  conditional and a comma, the parentheses those that the precedences ask. And a type's text in the lowering's words
+  is the operand's type where nothing resolved the `typeof` (`ir_untypeof/2`): `from 'base([],[typeof(...)])'` was
+  printed. Fixture `written2.c`. (1.6.196)
 
 ## The lexers
 
@@ -10436,6 +10451,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A LIBRARY CLASS'S STATIC MEMBER FUNCTION WITH AN ELLIPSIS IS A VALUE TOO (1.6.196; `cpp_static_va_clone/5`): where
   its header has its body, the class's emission makes `<Name>.fn` beside it, as 1.6.57 does for the program's; it was
   `not lowered yet: static_member_ellipsis_value(sum)`. Fixture `libva1.cpp`. (1.6.196)
+- A CLASS'S VALUE FOR WHAT IS NO CLASS HAS A NOTE FOR EACH CONVERSION FUNCTION (1.6.196; [over.match.conv];
+  `ir_conv_fn_notes/2`): `no viable conversion from 'C' to 'int *'`, then `candidate function` at each that is not
+  explicit, a base's too, and at a closure's place where it captured nothing. Fixtures `convfn1.cpp`, `convfn2.cpp`.
+  (1.6.196)
+- A CLASS'S VALUE FOR A GLOBAL OF A SCALAR TYPE THAT NOTHING CONVERTS IS REFUSED (1.6.196; [dcl.init.general]/16.7;
+  `cpp_global_record_scalar/2`): `int w = S{3};` and `int y = [](int k) { return k; };` at file scope built with no
+  word, the first member's bytes taken; a function's value alone was asked. Fixture `globrec1.cpp`. (1.6.196)
+- A CONDITIONAL `explicit` OF A CONSTRUCTOR TEMPLATE IS ASKED ONCE ITS PARAMETERS ARE DEDUCED (1.6.196;
+  [dcl.fct.spec]/4; `cpp_member_template_ctor/3`, `cpp_try_ctor/5`): `template <class U = T>
+  explicit(!std::is_convertible_v<U, T>) Opt(U &&u)` was asked over an unbound `U` where a copy-initialization chose
+  among the constructors, and it was explicit always. A plain `explicit` falls out before the deduction. Fixture
+  `tmplctor1.cpp`. (1.6.196)
+- A CONSTRUCTOR TEMPLATE ALONE GIVES A CLASS NO DEFAULT CONSTRUCTOR (1.6.196; [class.default.ctor]/1;
+  `cpp_default_ctor_exists/1`): a class whose one constructor is a template that takes an argument has none, so
+  `struct Hd { Opt<int> o; };` over such a class is refused where an `Hd` is made with no item, not at its definition,
+  and a class derived from it as well. Fixtures `tmplctor1.cpp`, `tmplctor2.cpp`. (1.6.196)
 
 ## Templates
 
@@ -26863,20 +26894,19 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - THE WORDS OF A VOID VALUE FOR A CLOSURE ARE NOT CLANG'S WHOLE (found at 1.6.14, narrowed at 1.6.41 and at 1.6.58,
   whose void variables of a `typeof` or a `decltype` type name the type as written; a void value through `printf`'s
   ellipsis has the format's type since 1.6.27, and a closure's call given one clang++'s `no matching function for call
-  to object of type '(lambda at f.cpp:7:14)'` since 1.6.58): a class defined in its object's own declaration, `struct Fo
-  { ... } fo;`, is spelled `'Fo'` in the lowering's words, `no viable conversion from 'Fo' to 'int'`, where clang++
-  writes the elaborated `'struct Fo'` -- the desugared program's classes are C's structs --; a closure's type named by a
-  `decltype`, `decltype(lam) l2;` and a member `decltype(lam) f;`, is spelled as the closure, `'(lambda at
-  f.cpp:1:12)'`, where clang++ writes `'decltype(lam)' (aka '(lambda at f.cpp:1:12)')` -- a member's type and a local's
-  are kept resolved. An operand of a `typeof` that is no name, literal or call of a name over such operands keeps the
-  plain words (`ccl_spell_operand/2`).
+  to object of type '(lambda at f.cpp:7:14)'` since 1.6.58): the elaborated names, the `decltype`s and the `typeof`s
+  of the declarations are the words' since 1.6.196 (the driver's topic, `dr_wr_words/4`), but in a candidate's note,
+  whose parameter is `'Fo'` for clang++'s `'struct Fo'`, in the words of an object's call, and where several
+  statements of ONE LINE fit the word and disagree. An operand of a `typeof` that is a cast to a class, a braced value
+  or a lambda keeps the plain words (`ccl_spell_operand/2`).
 - A TYPEDEF'S NAME IN A MESSAGE, WHAT 1.6.68 LEAVES (found at 1.6.14; 1.6.24 gives clang's `(aka ...)` where the words
   are clang's, 1.6.26 C's sites of a value of no conversion and C++'s casts of a floating value and a pointer, and
-  1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a class's
-  typedef, a namespace's and a decltype, and a class named with its scope, 1.6.67 a C++ block's typedef and alias,
-  1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`, so a cast through `typename C::D`
-  names `'C::D' (aka 'int')` and a variable of `typename T::P` its target, `'int *'`, where clang++ writes `'typename
-  C::D' (aka 'int')` and `'typename C::P' (aka 'int *')`.
+  1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a
+  class's typedef, a namespace's and a decltype, and a class named with its scope, 1.6.67 a C++ block's typedef and
+  alias, 1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`: a declaration's is found
+  in the file's text since 1.6.196 (the driver's topic), but a cast through `typename C::D` names `'C::D' (aka
+  'int')`, and a variable of `typename T::P` in a template names its target, `'int *'`, where clang++ writes
+  `'typename C::D' (aka 'int')` and `'typename C::P' (aka 'int *')` with the instance's argument.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads'
@@ -27070,10 +27100,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   int>>::type' (aka 'const int')`.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   a candidate's note names an enumeration of no name `'int'` and a parameter's type by its namespace, `'N::Dir'` for
-  clang++'s `'Dir'`; an assignment to a local of a class's enumeration in the class's body names it bare whatever the
-  local's declaration wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A
-  bit-field's word where a statement has several items for the member that are not alike, `{ { .two = true, 1 }, [1] =
-  { 1, .three = true } }`, is found by the older places.
+  clang++'s `'Dir'`. A bit-field's word where a statement has several items for the member that are not alike, `{ {
+  .two = true, 1 }, [1] = { 1, .three = true } }`, is found by the older places.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - `-g` on a Mac (0.245) keeps the objects the debug map names in `~/.cicilang/objects` and makes no `.dSYM` (`dsymutil`

@@ -265,3 +265,10 @@ constev|r|constev3.cpp|-std=c++20
 constev|l|constev5.cpp|-std=c++20 -isystem libva
 constev|r|constev6.cpp|-std=c++20
 constev|l|constev7.cpp|-std=c++20
+tmplctor|r|tmplctor1.cpp|-std=c++20
+tmplctor|l|tmplctor2.cpp|
+written|l|written1.cpp|
+written|l|written2.c|
+convfn|l|convfn1.cpp|
+convfn|l|convfn2.cpp|
+globrec|l|globrec1.cpp|

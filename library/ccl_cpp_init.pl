@@ -389,6 +389,11 @@ cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
 %% where the written one reached the lowering, `no viable conversion from 'X' to 'int''
 cpp_init_has_conv(I) :- cpp_term_mentions_functor(I, call), cpp_sub_conv_call(I), !.
 cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, _, _, _, '.op.conv_') -> true ; T =.. [_|As], member(A, As), cpp_sub_conv_call(A) ), !.
+%% A CLASS'S VALUE FOR A GLOBAL OF A SCALAR TYPE THAT NOTHING CONVERTS (1.6.196; [dcl.init.general]/16.7): `int w = S{3};' and `int y = [](int k) { return k; };'
+%% at file scope built, the first member's bytes taken, with no word; a function's value was asked
+cpp_global_record_scalar(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), nonvar(I), compound(I), I \= init(_), I \= ctor(_), catch(cpp_dyn_scalar_type(T), _, fail),
+        catch(( ccl_type_of(I, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ( cpp_class_of_type(IT, _) -> true ; ccl_record_type(IT) ) ), _, fail)
+    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_type_aka(IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
 %% ... AND A CLASS OF PLAIN DATA THAT NO CONSTRUCTOR MAKES (1.6.172; [dcl.init.aggr]/1, [basic.start.dynamic]/1): a class with a member
 %% function, a base, or one that another class derives from is a class to the desugaring and no record of C's, and `Pt g = {f(), 3};'
