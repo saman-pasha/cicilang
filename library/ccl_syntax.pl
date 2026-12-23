@@ -1017,7 +1017,7 @@ ccl_tab_del_first([E|B], K, [E|B1]) :- ccl_tab_del_first(B, K, B1).
 ccl_log_open(G) :- nb_setval(G, 0).
 ccl_log_add(G, E) :- nb_getval(G, I0), I is I0 + 1, atomic_list_concat([G, ':', I], K), nb_setval(K, E), nb_setval(G, I).
 ccl_log_item(G, I, E) :- atomic_list_concat([G, ':', I], K), nb_getval(K, E).
-ccl_log_put(G, I, E) :- atomic_list_concat([G, ':', I], K), nb_setval(K, E).
+ccl_log_put(G, I, E) :- atomic_list_concat([G, ':', I], K), ccl_undo_note(G, K), nb_setval(K, E).
 %% every entry, the oldest first, and the newest first, as a list with each entry in front of the one before it holds them
 ccl_log_list(G, Es) :- nb_getval(G, N), ccl_log_down(N, G, [], Es).
 ccl_log_down(0, _, Es, Es) :- !.
@@ -1026,10 +1026,16 @@ ccl_log_back(G, Es) :- nb_getval(G, N), ccl_log_up(1, N, G, [], Es).
 ccl_log_up(I, N, _, Es, Es) :- I > N, !.
 ccl_log_up(I, N, G, Es0, Es) :- ccl_log_item(G, I, E), I1 is I + 1, ccl_log_up(I1, N, G, [E|Es0], Es).
 ccl_nm_open(P) :- ( nb_current(P, G0), integer(G0) -> G is G0 + 1 ; G = 1 ), nb_setval(P, G).
-ccl_nm_put(P, N, V) :- ( nb_current(P, G) -> true ; ccl_nm_open(P), nb_getval(P, G) ), ccl_nm_key(P, N, K), nb_setval(K, nm(G, V)).
+ccl_nm_put(P, N, V) :- ( nb_current(P, G) -> true ; ccl_nm_open(P), nb_getval(P, G) ), ccl_nm_key(P, N, K), ccl_undo_note(P, K), nb_setval(K, nm(G, V)).
 ccl_nm_get(P, N, V) :- nb_current(P, G), ccl_nm_key(P, N, K), nb_current(K, nm(G, V)).
 %% ... a key's count, one more at each ask
 ccl_nm_count(P, N, C) :- ( ccl_nm_get(P, N, C0) -> C is C0 + 1 ; C = 1 ), ccl_nm_put(P, N, C).
+%% ... AND A WALK WHOSE ENTRIES GO AFTER IT (1.6.200; the lowering's of an unused function, ir_trial_keep/1): while `'$ccl_undo'' names a
+%% table or a log, what an entry of it held before is kept, and put back at the walk's end. A log's count takes its own back, but a
+%% name's entry stayed: a struct that such a function was the first to name had its mark and no definition, and LLVM refused the module
+ccl_undo_note(P, K) :- ( nb_current('$ccl_undo', Ps), Ps \== [], memberchk(P, Ps) -> ( nb_current(K, V) -> true ; V = none ), ccl_log_add('$ccl_undos', K-V) ; true ).
+ccl_undo_open(Ps) :- ccl_log_open('$ccl_undos'), nb_setval('$ccl_undo', Ps).
+ccl_undo_back :- nb_setval('$ccl_undo', []), ccl_log_back('$ccl_undos', KVs), forall(member(K-V, KVs), nb_setval(K, V)).
 ccl_nm_key(P, N, K) :- ( atomic(N) -> atomic_list_concat([P, '=', N], K) ; term_to_atom(N, T), atomic_list_concat([P, '=', T], K) ).
 %% A LONG SCOPE'S OLDER NAMES STAND APART (1.6.196): `$ccl_scope', the lowering's `$ir_env' and its `$ir_defers' are the open scopes,
 %% innermost first, each a list of its entries, and the global is written whole at each block that opens or closes and at each name

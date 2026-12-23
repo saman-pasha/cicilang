@@ -1768,12 +1768,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ir_header_defs/2`): the lowering lowers what the unit uses alone, and `static int g(void) { return q; }` of a header said
   nothing; 1.6.188 asked an unused definition for a name that nothing declares. Since 1.6.196 each stands at its place among
   the header's definitions as `'$hdr_trial'(Item)` and is lowered into nothing (`ir_item/1`): its words are said, as the
-  file's own unused functions' are, the module's state is put back after it (`ir_trial_keys/1`), an error of clang's words
+  file's own unused functions' are, the module's state is put back after it (`ir_trial_keys/1`; an entry of a named table by its older value, `ccl_undo_note/2`,
+  1.6.200: a struct that such a function was the first to name had a mark and no definition), an error of clang's words
   stops the build at the header's line, and a form that is not lowered yet refuses no program that never calls it
   (`ir_trial_says/1`, `dr_error_worded/1`); the safe part reads none of them. `return p;` of an `int *` in a function of
   type int, a member that is not there and `static int *ip = "x";` in a header that no code uses built with no word. In C;
   C++'s own headers are the unit's items. The driver gate's check of `test/c/laterwords`; `test/c/group196/A/hu1.c` to
-  `hu4.c`. (1.6.36, 1.6.188, 1.6.196)
+  `hu6.c`. (1.6.36, 1.6.188, 1.6.196)
 - A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.199): `typedef struct in { int w; } in_t` with no `;` as a header's last line,
   the includer's next item after it, is `expected ';' after top level declarator` at the header's line, `int x =` before
   the includer's `;` `expected expression` at the includer's, and a header that leaves a function's body open `function
@@ -22574,6 +22575,13 @@ in the first topic (The ccllib gate).
   clang++'s `use of undeclared identifier 'N'` (`ir_undeclared/1`), where it was `not lowered yet: undeclared(N)`. GCC's
   quad builtins, `__builtin_infq()`, `__builtin_fabsq(x)` and kin, are such names to clang 23, and so are they here. The
   driver gate's check of 1.6.96. (1.6.96)
+- THE GREATER AND THE LESSER ONE AND THE FLAG OF A BYTE, ATOMICALLY (1.6.200; GCC's manual, `__atomic` Builtins, and clang's
+  C11 names): `__atomic_fetch_max`, `__atomic_max_fetch`, min's, `__c11_atomic_fetch_max`, `_min` and `_nand` are LLVM's
+  atomicrmw max and min of a signed type, umax and umin of another (`ir_rmw_of/4`), the value after chosen by a compare;
+  `__atomic_test_and_set` and `__atomic_clear` an exchange of a byte with 1 and an atomic store of 0. Each was `call to
+  undeclared function`. The value of each atomic built-in has the object's type for `auto` and `sizeof`
+  (`ccl_atomic_result/1`): `auto r = __atomic_fetch_or(&g, 1, 5);` was `not lowered yet: auto(r)`. `test/c/group196/A/at1.c`,
+  `at2.cpp`. (1.6.200)
 - GCC'S `__atomic_compare_exchange_n(p, expected, desired, weak, success, failure)` (1.6.164; `ir_call/4`'s clause, the generic
   one's `ir_atomic_cas_mem/8` over the desired value in a slot of its own): a bool, the value found written to `*expected`,
   the desired value converted to the element's type, the weak flag a constant's; it was `call to undeclared function
