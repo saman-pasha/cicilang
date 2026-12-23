@@ -7621,7 +7621,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_kb_dirs_key/2`) and each as given (1.6.192): a read resolves its `#include` lines by them, and one kept under `-I a` was served under `-I b`,
   a's header in place of b's; a build with none keeps its key. ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a
   report of another program's author; `ccl_kb_macros_key/2`): the command line's `-D` and `-U` (`ccl_cmdline_key/1`), the
-  target where it is not the host (`ccl_target_key/1`), and `-fno-rtti`, `-fno-exceptions` and `-O`'s macros
+  target where it is not the host and the root of its headers that the command names, whose C library libc++'s headers
+  read (`ccl_target_key/1`; `rootsum1.cpp` in `test/c/group196/G`, under one root and then another over one home), and
+  `-fno-rtti`, `-fno-exceptions` and `-O`'s macros
   (`ccl_config_key/1`), each where it is given, `V` then `mac(V, Text)`, as a C++ summary is keyed (`ccl_sum_file/2`):
   through the library's door a read of a file under `-DWITH_FNS` after one with none was the first read, `[main]` where
   four functions stand, in one process and in the next. A FILE THAT HOLDS `#line` OR A LINEMARKER IS KEPT IN NO STORE
@@ -14587,6 +14589,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `_ZNSt3__11aIiTnT_Li3EEEiS1_S1_`. A value that is an address is spelled since 0.236 (below); an array's address (`so`)
   by no clause, and the instance keeps this compiler's name. `test/cpp.pl`'s `c47` (nine symbols as clang++ 18 and 21
   spell them). (0.221)
+- A LIBRARY TYPE IS ONE TYPE BY EITHER HEADER'S KEY (1.6.174, 1.6.196): libc++'s `size_t` is keyed `size_t` or
+  `std.size_t` by whether a C header defined one first, and the mangler spells a key that no table holds by its bare
+  name's type; `size_t`, `uint32_t`, `ptrdiff_t`, `time_t`, `int8_t`, `tm`, `max_align_t` and `FILE` are one type with
+  std::'s in a specialization, an overload, an instance's statics and a container's argument, the headers in either
+  order: `typekey1.cpp`, `typekey2.cpp` in `test/c/group196/G`, and two units of the two orders share their instances.
 - A CLASS TEMPLATE'S PACK IS ONE ARGUMENT TOO (1.6.196; Itanium 5.1.5.4; `cpp_ita_pack_split/5`; `packsym1.cpp` in
   `test/c/group196/G`): `Tup<int, char>` of `template <class... Ts> struct Tup` is `3TupIJicEE`, `Tup<>` `3TupIJEE`, a
   value pack's `3SeqIJLi1ELi2EEE`, and in a pattern's words `3TupIJDpT_EE` and `3SeqIJXspT_EEE`. The arguments stood
@@ -26156,12 +26163,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives has no note `in instantiation
   of template class 'T<5>' requested here`, and one below its type's own says nothing; a class's own `alignas` below its
-  members' says nothing. A framework's Modules are not read. A library type's key follows the order of the headers
-  that
-  note it -- libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a
-  key that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not held to
-  one rule. The root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is
-  held by no check on this box.
+  members' says nothing. A framework's Modules are not read.
 
 ### The safe part
 

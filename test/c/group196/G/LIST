@@ -178,3 +178,8 @@ noexc|l|noexc2.cpp|
 noexc|r|nxswap1.cpp|
 alignnew|l|alignnew1.cpp|--target=x86_64-apple-macos10.12 -std=c++17
 alignnew|l|alignnew2.cpp|--target=x86_64-apple-macos10.12 -std=c++17
+rootsum|w|rootsum1.cpp|--sysroot=rootsum/A
+rootsum|w|rootsum1.cpp|--sysroot=rootsum/B
+rootsum|w|rootsum1.cpp|--sysroot=rootsum/A -DAGAIN
+typekey|r|typekey1.cpp|
+typekey|r|typekey2.cpp|
