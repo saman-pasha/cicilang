@@ -26865,8 +26865,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   constant or object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr
   global array of objects is made at run time, so its elements are no constants of the program.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
-  is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to requirement
-  'k == 4'` with its note is `static assertion failed`, is said without the note of the instantiation that asked for
+  is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to
+  requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked for
   it. (1.6.193)
 - WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
