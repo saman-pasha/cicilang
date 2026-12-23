@@ -184,7 +184,7 @@ ir_rc_drop(sn(_, M)) :- ir_rc_get('$ir_warnings', Ws), length(Ws, N), K is N - M
 ir_rc_redo(declaration(L, Sto, B, Vs), _, Sn) :- Vs = [_, _|_], !, ir_rc_drop(Sn), ir_rc_vars(Vs, L, Sto, B).
 ir_rc_redo(declaration(_, Sto, _, [var(N, T, I)]), E, _) :- !, ir_rc_bounds(T, Bs), ir_rc_head(E, [Bs, I]), ir_rc_declare(N, T, Sto).
 ir_rc_redo(if(L, C, T, F), _, Sn) :- !, ir_rc_drop(Sn),
-    ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(if, L, C), ir_unseq_stmt(if(L, C, T, F)), ( T == empty, F == none -> ir_kw_warn(empty_body(if), L) ; true ) ), [C]),
+    ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(if, L, C), ir_unseq_stmt(if(L, C, T, F)) ), [C]), ( T == empty, F == none -> ir_line(L), ir_kw_warn(empty_body(if), L) ; true ),   % clang says it of a refused condition too (1.6.196)
     ir_stmt(T), ( F == none -> true ; ir_stmt(F) ).
 ir_rc_redo(while(L, C, S), _, Sn) :- !, ir_rc_drop(Sn),
     ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(while, L, C), ir_unseq_stmt(while(L, C, S)), ( S == empty -> ir_kw_warn(empty_body(while), L) ; true ) ), [C]), ir_rc_body(S, le).
@@ -249,7 +249,7 @@ ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
 %% that is refused leaves the expression over it silent, as clang's RecoveryExpr does. Where no part of the expressions is
 %% refused, E is the statement's own -- a conversion at its site --, and it is silent where the expressions name an invalid
 %% declaration. The walk gives the errors that an expression has wherever it stands, by the kind of the error (ir_rc_own/1)
-ir_rc_head(E00, Xs) :- ( Xs = [Xv], ir_rc_inc(cast(base([], [void]), Xv), E00, E) -> true ; E = E00 ), ir_rc_the_note(E, Nt0), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs(Xs, Q), nb_getval('$ir_rx', Rs0), reverse(Rs0, Rs), E = error(X, W),
+ir_rc_head(E00, Xs) :- ( Xs = [Xv], ir_rc_inc(cast(base([], [void]), Xv), E00, E0x), E0x \== E00 -> E = E0x ; Xs = [Xv], E00 = error(not_lowered(W00), Wh0), ccl_lang(c), W00 =.. [Kw, _], memberchk(Kw, [scalar_statement, switch_operand]), catch(ir_rc_src(Xv, Tx), _, fail) -> Wx =.. [Kw, Tx], E = error(not_lowered(Wx), Wh0) ; E = E00 ), ir_rc_the_note(E, Nt0), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs(Xs, Q), nb_getval('$ir_rx', Rs0), reverse(Rs0, Rs), E = error(X, W),
     (   Rs == [] -> ( nb_getval('$ir_rx_poison', yes) -> true ; Q == bad, X = not_lowered(X1), ir_rc_own(X1), \+ ir_rc_class(E, clang, _) -> true ; nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt0), ir_rc_note(E) )
     ;   member(e(_, _), Rs) -> forall(member(R, Rs), ir_rc_say(R, W))
     ;   forall(member(R, Rs), ir_rc_say(R, W)), ir_rc_note(E) ).
@@ -265,13 +265,36 @@ ir_rc_rx(id(N), Q) :- atom(N), !, ( ir_rc_poisoned(N) -> nb_setval('$ir_rx_poiso
 ir_rc_rx(X, Q) :- X = call(id(F), As), atom(F), !, ( ir_rc_poisoned(F) -> nb_setval('$ir_rx_poison', yes), Q0 = bad ; Q0 = ok ), ( catch(ir_implicit_kind(F, _), _, fail) -> ir_rc_add(implicit(F)) ; true ),
     ir_rc_rxs(As, Q1), ir_rc_over(X, Q0, Q1, Q).
 ir_rc_rx(X, Q) :- ( X = member(B, M) ; X = arrow(B, M) ), atom(M), nb_getval('$ir_mpoison', Ms), memberchk(M, Ms), !, ir_rc_rx(B, _), nb_setval('$ir_rx_poison', yes), Q = bad.
+%% ... a store into `->' over a record in C says after its member's error that it is not assignable, where the value is refused by nothing (clang's
+%% RecoveryExpr is no lvalue)
+ir_rc_rx(X, bad) :- ir_rc_arrow_store(X, A, R), !, ir_rc_rx(A, _), ( R == none -> Q = ok ; ir_rc_rx(R, Q) ), ( Q == ok -> ir_rc_add(e(not_assignable, none)) ; true ).
 ir_rc_rx(X, Q) :- ir_rc_kids(X, Ks, How), !, ir_rc_rxs(Ks, Q1), ( How == list -> Q = Q1 ; ir_rc_over(X, ok, Q1, Q) ).
 ir_rc_rx(X, Q) :- functor(X, K, _), memberchk(K, [sizeof_type, alignof_type, offsetof]), !, ir_rc_over(X, ok, ok, Q).
 ir_rc_rx(_, ok).
+ir_rc_arrow_store(X, arrow(B, M), R) :- \+ ccl_lang(cpp), ( X = assign(_, arrow(B, M), R) -> true ; functor(X, K, 1), memberchk(K, [preinc, predec, postinc, postdec]), arg(1, X, arrow(B, M)), R = none ),
+    ir_rc_try(arrow(B, M), E), nonvar(E), E = error(not_lowered(pointer_operand(arrow(record), _)), _), \+ ir_rc_poisoned_in(B).
+ir_rc_poisoned_in(B) :- ck_sub_term(Y, B), nonvar(Y), Y = id(N), atom(N), ir_rc_poisoned(N), !.
 %% an expression over its operands: silent where one is refused, else its own error where its lowering throws one of its own
 ir_rc_over(_, Q0, Q1, bad) :- ( Q0 == bad ; Q1 == bad ), !.
 ir_rc_over(X, _, _, ok) :- ck_sub_term(Y, X), compound(Y), Y = stmt_expr(_), !.
-ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E0), ( nonvar(E0), E0 = error(not_lowered(struct(_)), Wh), ( X = member(B, _), catch(ccl_type_of(B, T), _, fail) ; X = arrow(B, _), catch(( ccl_type_of(B, T0), ccl_resolve_type(T0, ptr(_, T)) ), _, fail) ), ir_incomplete_type(T, Tx) -> E = error(not_lowered(incomplete_member(Tx)), Wh) ; ir_rc_inc(X, E0, E) ), ( var(E) -> Q = ok ; \+ ccl_lang(cpp), \+ ir_rc_class(E, clang, _), ir_inc_value(X, _) -> Q = ok ; E = error(not_lowered(W), _), ir_rc_own(W), ir_rc_class(E, clang, _) -> ir_rc_the_note(E, Nt), ir_rc_add(e(W, Nt)), ir_rc_abs(X, W), Q = bad ; Q = bad ).
+ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E0), ( nonvar(E0), E0 = error(not_lowered(struct(_)), Wh), ( X = member(B, _), catch(ccl_type_of(B, T), _, fail) ; X = arrow(B, _), catch(( ccl_type_of(B, T0), ccl_resolve_type(T0, ptr(_, T)) ), _, fail) ), ir_incomplete_type(T, Tx) -> E = error(not_lowered(incomplete_member(Tx)), Wh) ; ir_rc_inc(X, E0, E) ), ( var(E) -> Q = ok ; \+ ccl_lang(cpp), \+ ir_rc_class(E, clang, _), ir_inc_value(X, _) -> Q = ok ; E = error(not_lowered(W), _), ir_rc_own(W), ir_rc_class(E, clang, _) -> ir_rc_the_note(E, Nt), ir_rc_texts(X, W, Wx), ir_rc_add(e(Wx, Nt)), ir_rc_abs(X, W), Q = bad ; Q = bad ).
+%% ... THE TYPES OF AN ERROR'S OPERANDS AS THE PROGRAM WRITES THEM (1.6.196; clang's TypedefType in its diagnostics), in C: `'np' (aka 'struct node *')' of an object of the
+%% typedef `np', whose value's type the lowering has resolved, `node *'; a type's second mention has no aka
+ir_rc_texts(X, W, W1) :- ccl_lang(c), catch(ir_rc_text(X, W, W1), _, fail), !.
+ir_rc_texts(_, W, W).
+ir_rc_text(member(B, _), W, W1) :- W =.. [K, _], memberchk(K, [member_ref_ptr, member_ref_base]), ir_rc_src(B, T), W1 =.. [K, T].
+ir_rc_text(bin(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- ir_rc_pair(A, B, TA, TB).
+ir_rc_text(assign(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- ir_rc_pair(A, B, TA, TB).
+ir_rc_text(assign(_, A, _), arr_assign(_), arr_assign(T)) :- ir_rc_src(A, T).
+ir_rc_text(assign(_, A, _), c_int_conversion(D, assigning, S, _, H), c_int_conversion(D, assigning, S, T, H)) :- ir_rc_src(A, T).
+ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(K, assigning, S, T)) :- ir_rc_src(A, T1), ( T0 = amp(_) -> T = amp(T1) ; T = T1 ).
+ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
+ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
+ir_rc_text(X, scalar_required(_), scalar_required(T)) :- X = cond(A, _, _), ir_rc_src(A, T).
+ir_rc_src(E, A) :- ccl_type_of(E, T0), T0 \== unknown, ( ir_unqual(T0, T) -> true ; T = T0 ), ( ir_has_typedef(T) -> ir_type_aka(T, A) ; \+ ir_anon_in(T), ck_c_type_text(T, A) ), atom(A).
+ir_rc_pair(A, B, TA, TB) :- ir_rc_operand(A, TA), ir_rc_operand(B, TB0), ( TB0 == TA, ccl_type_of(B, T), ir_has_typedef(T) -> ir_type_text(T, TB) ; TB = TB0 ).
+ir_rc_operand(E, A) :- ccl_type_of(E, T), T \== unknown, ( ir_has_typedef(T) -> ir_type_aka(T, A) ; \+ ir_anon_in(T), ck_c_type_text(T, A) ), atom(A).
+ir_anon_in(T) :- ck_sub_term(X, T), X == anon, !.
 %% ... a record that is declared only, where the expression wants it whole, by the form that wants it (1.6.196, ir_inc_node/2)
 ir_rc_inc(X, E0, E) :- nonvar(E0), \+ ccl_lang(cpp), ( E0 == none -> true ; \+ ir_rc_class(E0, clang, _) ), catch(ir_inc_node(X, W), _, fail), !, ir_where(Wh), E = error(not_lowered(W), Wh).
 ir_rc_inc(_, E, E).

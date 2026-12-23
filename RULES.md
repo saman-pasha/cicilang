@@ -2509,6 +2509,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - CLANG SAYS THE WORD OF A CALL WITHOUT A PROTOTYPE AT ONCE (1.6.196; Sema's ActOnCallExpr): `passing arguments to 'g'
   without a prototype` stands before the words that wait for the function's end (`ir_warn_at_once/1`), where it stood
   among them, and a call of an argument that names nothing says none (`ir_arg_count/4`). (`group196/D` noproto.)
+- AN ERROR NAMES ITS OPERANDS' TYPES AS THE PROGRAM WRITES THEM, IN C (1.6.196; clang's TypedefType in its diagnostics):
+  an object of the typedef `np` is `'np' (aka 'struct node *')` in an operator's, a member's, a step's, a condition's, a
+  switch's, an assignment's and a comparison's words, a type's second mention without its aka, where the lowering had
+  resolved it to `'node *'` (`ir_rc_texts/3` over the expression that is refused, `ir_src_aka/3` and `ir_cmp_text/3` in
+  the lowering). A record's member words name its tag, `'struct node'`, where a typedef has the tag's name too
+  (`ir_record_name/2`); a string literal called is `'char[2]'`. The hint `; remove &` stands after an address given for
+  its object's type, a pointer's too (`ir_int_conv_hint/5`, `amp(B)`). (`group196/D` typename, membername.)
+- WHAT CLANG SAYS AFTER A REFUSED OPERAND (1.6.196): a store into `q->x` over a record says `expression is not
+  assignable` after the member's error, where nothing else of it is refused (`ir_rc_arrow_store/3`), and `if (zz) ;` its
+  empty body's word. A warning of an argument to a library function has the note of the parameter in the library's
+  header, as an error's has (`noted(W, lib(C, I))`). (`group196/D` arrowstore, emptybody, libargnote.)
 
 ### Compile and link
 
@@ -4942,6 +4953,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name that nothing declares its own error, a range's bounds too, at the declaration's line (`ir_at_index/3`,
   `ir_io_ranges/3` over a case's `ir_case_nonconst/3`). It was `not lowered yet: designator(id(w))`, and a range took no
   word. (`group196/D` designconst.)
+- AN ARRAY'S INITIALIZER IS A LIST OR A STRING LITERAL OF ITS ELEMENT'S KIND (1.6.196; C17 6.7.9/14 to /16,
+  [dcl.init.string], [dcl.init.aggr]; `ccl_array_init/5` where a declarator is read): `int x[2] = 5;`, `= p` and `=
+  other_array` are clang's `array initializer must be an initializer list or wide string literal`, a char array's `or
+  string literal`, another's `must be an initializer list`; `int a[] = "ab";` `initializing wide char array with
+  non-wide string literal`, `char c[] = L"a";` `initializing char array with wide string literal`, and a wide literal of
+  another kind its own words. Each was built with no word, `int z[] = g;` `variable-sized object may not be
+  initialized`. In C++ an array of scalars out of a template. A compound literal is GNU's initializer: its list is the
+  array's, a bound of none its bound, where the program was refused. (`group196/D` arrinit.)
 
 ### Typedef names and the symbol table
 
@@ -26919,15 +26938,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   word that is said at once. AN OPERAND THAT IS NOT EVALUATED (1.6.196): `sizeof(int[i = 2.5])` says a conversion's word
   that clang says not, an unchosen association's shift word in an enumerator and a static assertion is not said, and in
   C++ a side effect on a member that its own class's body names bare, `int f() { return sizeof(x++); }`, says none. THE
-  NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first `expanded from macro`. THE LINES:
-  the words of a for's parts on several lines stand at the statement's line; two C++ objects on one line, one a constant
-  and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): in C++ a
-  bit-field's width over a variable, `int b : n;`, and an enumerator's `k % z` over a constexpr zero are taken, an
-  undeclared name in an enumerator or a static assertion has a constant's words, and after a static assertion that fails
-  in a function its later ones are not said; a `_BitInt`'s constant overflow and its conversion's change of value are
-  folded and say no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal
-  error, and C++ says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr
-  function's overflow are taken; a statement expression's last value says no overflow.
+  NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first `expanded from macro`. AFTER AN
+  ERROR OF A WARNING'S GROUP (`-Wint-conversion`, `-Wincompatible-pointer-types`) clang's expression stays whole and
+  what stands around it has its words, the unused result of `strlen(5);`, the excess items after a bad one of a braced
+  list; those are not said, and two errors of one line with the same words are said once. THE LINES: the words of a
+  for's parts on several lines stand at the statement's line; two C++ objects on one line, one a constant and one that
+  the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): in C++ a bit-field's
+  width over a variable, `int b : n;`, and an enumerator's `k % z` over a constexpr zero are taken, an undeclared name
+  in an enumerator or a static assertion has a constant's words, and after a static assertion that fails in a function
+  its later ones are not said; a `_BitInt`'s constant overflow and its conversion's change of value are folded and say
+  no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and C++
+  says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr function's overflow
+  are taken; a statement expression's last value says no overflow.
 - AN UNUSED `static` FUNCTION OF THE PROGRAM'S OWN HEADER IS NEITHER CHECKED NOR LOWERED (found by 1.6.161's probes;
   `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls
   says nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is

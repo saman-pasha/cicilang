@@ -348,3 +348,17 @@ constnote|w|constnote2.cpp|
 constnote|w|constnote3.cpp|
 constnote|w|constnote4.cpp|
 outofline|w|outofline12.cpp|
+typename|w|typename1.c|
+typename|w|typename2.c|
+typename|w|typename3.c|
+typename|w|typename4.c|
+membername|w|membername9.c|
+arrowstore|w|arrowstore1.c|
+emptybody|w|emptybody1.c|
+typename|w|typename5.c|
+arrinit|w|arrinit1.c|
+arrinit|r|arrinit2.c|
+arrinit|w|arrinit3.cpp|
+arrinit|r|arrinit4.cpp|
+arrinit|w|arrinit5.c|
+libargnote|w|libargnote1.c|
