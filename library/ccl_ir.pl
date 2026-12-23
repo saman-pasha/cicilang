@@ -7622,9 +7622,31 @@ ir_warn_mark(N) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, N) ; N = 0 ).
 ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old, Ws), !,
     reverse(New, Fwd), ir_warn_split(Fwd, Now, Late),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
-    append([Now, Late, Rs], Fwd1),
+    append([Now, Late, Rs], Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
+%% AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED IT (1.6.196; Sema::PrintInstantiationStack, where the stack is not the last
+%% word's): `in instantiation of function template specialization 'f<int>' requested here' at the call's line, a member template's
+%% `'S::m<int>'', a generic lambda's `'main()::(lambda)::operator()<int>'', and each instance whose body asked it after. The words stand
+%% between two marks, '$inst'(on(Notes)) and '$inst'(off), which the driver reads (dr_inst_say/1). None had a note
+ir_inst_marked(Ws, Name, Us) :- Ws = [w(_, P, L)|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, last(Ws, w(_, P1, L1)), append([w('$inst'(on(Ns)), P, L)|Ws], [w('$inst'(off), P1, L1)], Us).
+ir_inst_marked(Ws, _, Ws).
+ir_inst_chain(Name, D, [n(L, T)|Ns]) :- D > 0, atom(Name), catch('$cpp_inst_at'(Name, L, P), _, fail), catch(ir_inst_text(Name, T), _, fail), !, D1 is D - 1, ir_inst_chain(P, D1, Ns).
+ir_inst_chain(_, _, []).
+ir_inst_text(Name, T) :- '$cpp_fninst'(Name, F, TPs, B, _, _, _), !, ir_inst_args(TPs, B, As), atomic_list_concat(['function template specialization ''', F, '<', As, '>'''], T).
+ir_inst_text(Name, T) :- '$cpp_minst'(Name, C, M, TPs, B, _, _, _, _), ir_inst_args(TPs, B, As), ( M = operator(O) -> atom_concat(operator, O, Mt) ; Mt = M ),
+    ( sub_atom(C, 0, _, _, 'lambda.') -> ir_inst_closure(Name, Ct) ; ir_type_text(base([], [typedef(C)]), Ct) ), atomic_list_concat(['function template specialization ''', Ct, '::', Mt, '<', As, '>'''], T).
+ir_inst_args(TPs, B, A) :- findall(T, ( member(tparam(_, P, _), TPs), memberchk(P-X, B), ( X = pack(Xs) -> member(Y, Xs) ; Y = X ), ir_inst_arg(Y, T) ), Ts), atomic_list_concat(Ts, ', ', A).
+ir_inst_arg(X, T) :- ( compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, llong, ullong]) -> arg(1, X, T) ; X = bool(V) -> ( V == 0 -> T = false ; T = true ) ; atomic(X) -> T = X ; ir_type_text(X, T), atom(T) ).
+%% ... the function that a closure is made in, by the closure's symbol, `_ZZ' and that function's before an `E', demangled: `gt(S &)', no
+%% result and no template's arguments
+ir_inst_closure(Name, T) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZZ', R, S), sub_atom(R, B, 1, _, 'E'), sub_atom(R, 0, B, _, Fn), atom_concat('_Z', Fn, S1), cpp_demangle(S1, D), !,
+    ( sub_atom(D, PB, 1, _, '(') -> sub_atom(D, 0, PB, _, H), sub_atom(D, PB, _, 0, Ps) ; H = D, Ps = '()' ), atom_codes(H, Hs0), ir_inst_plain(Hs0, 0, [], Hs), atom_codes(Ps, Cs0), ir_inst_spaced(Cs0, Cs), append(Hs, Cs, Fs), atom_codes(F, Fs), atom_concat(F, '::(lambda)', T).
+ir_inst_plain([], _, A, Hs) :- reverse(A, Hs).
+ir_inst_plain([C|Cs], D, A, Hs) :- ( C =:= 0'< -> D1 is D + 1, ir_inst_plain(Cs, D1, A, Hs) ; C =:= 0'> -> D1 is D - 1, ir_inst_plain(Cs, D1, A, Hs) ; D > 0 -> ir_inst_plain(Cs, D, A, Hs) ; C =:= 0'  -> ir_inst_plain(Cs, D, [], Hs) ; ir_inst_plain(Cs, D, [C|A], Hs) ).
+ir_inst_spaced([C, X|Cs], [C, 0' |Ds]) :- memberchk(X, [0'&, 0'*]), \+ memberchk(C, [0'&, 0'*, 0' , 0'(]), !, ir_inst_spaced([X|Cs], Ds).
+ir_inst_spaced([C|Cs], [C|Ds]) :- !, ir_inst_spaced(Cs, Ds).
+ir_inst_spaced([], []).
 %% C++'S LAMBDA AND A GLOBAL'S INITIALIZER HAVE THEIR WORDS WHERE THEY STAND (1.6.196; clang's parse says a word where it reads the
 %% expression): a lambda's body is a function that is lowered after the one that holds it, and its words came after that function's; and
 %% what the run time initializes at namespace scope is one function at the unit's end, `$cpp_ginit', whose words came last. The words of
