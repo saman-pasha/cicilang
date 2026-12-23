@@ -20,7 +20,7 @@
 
 %% ---- the state -----------------------------------------------------------------------------------------------------------
 ir_rc_on :- nb_current('$ir_goon', yes).
-ir_rc_begin :- nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
+ir_rc_begin :- nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
 %% an error that the recovery hands on: a run's end, a resource's, the driver's own stops
 ir_rc_through(E) :- \+ E = error(_, _), !.
 ir_rc_through(error(resource_error(_), _)).
@@ -97,10 +97,11 @@ ck_faults(G, [Ln-W|Ps], Fn) :- nb_setval('$ck_line', Ln), ( ir_rc_on -> catch(ca
 %% ---- the unit's items ---------------------------------------------------------------------------------------------------
 %% an item under the recovery: a function that throws is lowered again, statement by statement; another item's error is noted,
 %% its declarators each on its own; and the errors that wait up to the next item's line are said in their places
-ir_rc_item(I, Is) :- ( nb_getval('$ir_pend', [_|_]), ir_rc_next_line([I], L0) -> ir_rc_flush(L0, 1000000000) ; true ), ir_rc_words(W0),   % ... those that wait for a line before the item's first
+ir_rc_item(I, Is) :- nb_getval('$ir_rc_nl', O0), ( ir_rc_next_line(Is, O1) -> nb_setval('$ir_rc_nl', O1) ; true ), ( nb_getval('$ir_pend', [_|_]), ir_rc_next_line([I], L0) -> ir_rc_flush(L0, 1000000000) ; true ), ir_rc_words(W0),   % ... those that wait for a line before the item's first
     nb_getval('$ir_errs', Er0), nb_setval('$ir_errs0', Er0), nb_setval('$ir_fn_err', no), ir_rc_get('$ir_implicit_lib', Ls), nb_setval('$ir_rc_lib', Ls),
     ( ir_rc_waits(I) -> E = error(not_lowered(waits), none) ; catch(\+ \+ ir_item(I), E, true) -> true ; ir_item_name(I, N), E = error(not_lowered(item(N)), where(file, line(0))) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_failed(I, E, W0) ),
+    nb_setval('$ir_rc_nl', O0),   % the line of the item after a namespace's last is the next one's of the file
     ir_rc_item_end(I, Is, W0).
 %% a function whose own names wait as errors is walked by its statements at once: a pointer to an unknown type is lowered, and
 %% the names that its declaration did not declare to clang are in its uses
@@ -131,7 +132,7 @@ ir_rc_gpoison(N) :- nb_getval('$ir_gpoison', Ns), ( memberchk(N, Ns) -> true ; n
 %% has an error of clang's, whose flow analyses walk no such body. Those of the lines up to the next item's come after it
 ir_rc_item_end(I, Is, ws(Ws0, _, _, _, _)) :- nb_getval('$ir_pend', Es), ( Es == [] -> true ; ir_rc_item_end_(I, Is, Ws0, Es) ).
 ir_rc_item_end_(I, Is, Ws0, Es) :-
-    ( ir_rc_next_line(Is, NL) -> true ; NL = none ),
+    ( ir_rc_next_line(Is, NL) -> true ; nb_getval('$ir_rc_nl', NL) ),
     (   I = function(FL0, _, _, Name, _, _, B), B \== none, ( ir_rc_of_header(I) -> FL = header ; FL = FL0 ), partition(ir_rc_pend_of(Name, FL, NL), Es, Mine0, _), Mine0 \== []
     ->  ( memberchk(pe(_, _, _, _, _, safe), Mine0), ir_rc_owns(I) -> nb_setval('$ir_warnings', Ws0), nb_getval('$ir_errs0', Er0), nb_setval('$ir_errs', Er0), nb_setval('$ir_fn_err', no), Mine1 = [] ; Mine1 = Mine0 ),
         ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
@@ -162,7 +163,7 @@ ir_rc_of_header(I) :- ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _
 ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ( ir_rc_pnote(E, Nt), ir_rc_put(w(err(E, Nt), P, L)) )) ).
 ir_rc_pnote(E, N) :- ( nb_getval('$ir_pnotes', Ps), member(n(E0, N0), Ps), E0 == E -> N = N0 ; N = none ).
 ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
-         L < NL -> true ; L =:= NL, IL =< L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
+         L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
 %% a statement's refusal is noted and the walk goes on after it. The state of the walk is the statement's before it: the
