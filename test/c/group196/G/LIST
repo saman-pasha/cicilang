@@ -160,7 +160,7 @@ vecavx|l|vecavx1.c|-mavx
 vecwords|w|vecw30.c
 vecwords|w|vecw31.c
 vecwords|w|vecw32.c
-vecwords|f|vecwx09.cpp|
+vecwords|w|vecwx09.cpp|
 arm64e|f|arm64e1.cpp|--target=arm64e-apple-macos15
 vmtype|r|vmtype1.c|
 vmtype|r|vmtype2.c|
@@ -202,8 +202,8 @@ dstore|k|dstore1.c|-D_GNU_SOURCE
 dstore|k|dstore1.c|-U__linux__ -DFOO=3
 dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z1 -DNAME=z1
 dstore|k|dstore2.c|-Dmalloc=mymalloc -Dmymalloc=z2 -DNAME=z2
-dstore|k|dstore3.c|
-dstore|k|dstore3.c|-D_GNU_SOURCE
+dstore|k|dstore3.c|-lm
+dstore|k|dstore3.c|-D_GNU_SOURCE -lm
 dstore|k|dstore4.c|-Dlogb=mylogb -Dmylogb=z1 -DDCL4=z1
 dstore|k|dstore4.c|-Dlogb=mylogb -Dmylogb=z2 -DDCL4=z2
 cmdmac|r|cmdmac1.c|-w

@@ -1,1 +1,0 @@
-vecwx09.cpp:2: error: cannot initialize a parameter of type 'I4' (vector of 4 'int' values) with an lvalue of type 'I2' (vector of 2 'int' values)
