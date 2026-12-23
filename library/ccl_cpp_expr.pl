@@ -1232,10 +1232,37 @@ cpp_nx_note_dtor(_, _).
 cpp_nx_note_fn(NxD, N, Name, Ps) :- nb_current('$cpp_throws', yes), cpp_fn_nothrow_def(NxD, N, Name, Ps), !, ccl_set_add('$cpp_nxfns', Name).
 cpp_nx_note_fn(_, _, _, _).
 cpp_fn_nothrow_def(def(_, E), _, _, _) :- E == bool(true), !.
-cpp_fn_nothrow_def(def(Cx, E), _, _, Ps) :- !, nb_getval('$cpp_in_lib', no), cpp_nx_cond_value(Cx, E, Ps, true).
+cpp_fn_nothrow_def(def(Cx, E), _, _, Ps) :- nb_getval('$cpp_in_lib', no), !, cpp_nx_cond_value(Cx, E, Ps, true).
+cpp_fn_nothrow_def(def(Cx, E), _, _, Ps) :- cpp_nx_traits_only(E), !, catch(cpp_nx_cond_value(Cx, E, Ps, V), _, fail), V == true.
 cpp_fn_nothrow_def(none, N, N, _) :- nb_current('$cpp_in_lib', yes), ccl_lib_nothrow(N), \+ '$cpp_nxsrc'(N, _, _), !.   % a library function by its summary's set; the program's definition carries its own (ccl_nx_sto/3)
 cpp_nx_said_nothrow(_, Qs, _) :- memberchk(noexcept, Qs), !.
-cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_qs_nothrow(C, Qs, Ps).
+cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), !, cpp_qs_nothrow(C, Qs, Ps).
+cpp_nx_said_nothrow(C, Qs, Ps) :- memberchk(noexcept(E), Qs), cpp_nx_traits_only(E), cpp_nx_member_value(C, E, Ps, true).
+%% ... A LIBRARY FUNCTION'S CONDITION OF TYPE TRAITS ALONE IS EVALUATED (1.6.196): `noexcept(is_nothrow_move_constructible<_Tp>::value &&
+%% ...)' of std::swap asks no call, which a library's binding may not settle; one with a call in it stays an invoke
+cpp_nx_traits_only(E) :- var(E), !, fail.
+cpp_nx_traits_only(bool(_)) :- !.
+cpp_nx_traits_only(paren(E)) :- !, cpp_nx_traits_only(E).
+cpp_nx_traits_only(bin(Op, A, B)) :- !, memberchk(Op, ['&&', '||']), cpp_nx_traits_only(A), cpp_nx_traits_only(B).
+cpp_nx_traits_only(not(A)) :- !, cpp_nx_traits_only(A).
+cpp_nx_traits_only(un('!', A)) :- !, cpp_nx_traits_only(A).
+cpp_nx_traits_only(scoped(_, value)) :- !.
+cpp_nx_traits_only(noexcept_expr(call(member(id(A), swap), [id(B)]))) :- !, atom(A), atom(B).   % a container's swap, by its member's
+cpp_nx_traits_only(tmpl(N, _)) :- atom(N), sub_atom(N, _, 2, 0, '_v').
+cpp_nx_traits_only(tmpl_id(N, _)) :- atom(N), sub_atom(N, _, 2, 0, '_v').
+%% ... A LIBRARY FUNCTION THAT THE SHIPPED LIBRARY DEFINES (1.6.196), `std::current_exception()', by its symbol: declared noexcept, of one
+%% declaration, its call plain as clang++'s is; it was an invoke with a landing pad
+cpp_nx_note_shipped(F, Name) :- nb_current('$cpp_throws', yes), ccl_lib_nothrow(F), \+ ccl_set_has('$cpp_nxfns', Name), findall(K, '$cpp_fn'(F, K, _, _, _), Ks0), sort(Ks0, [_]), !, ccl_set_add('$cpp_nxfns', Name).
+cpp_nx_note_shipped(_, _).
+%% ... A VIRTUAL FUNCTION'S CALL THROUGH THE TABLE (1.6.196): the class's own final function of the slot says whether it throws
+%% ([except.spec]/3), the nearest class of the object's static type that declares it; asked once a table's slot
+cpp_nx_slot(C, VT, Slot) :- nb_current('$cpp_throws', yes), \+ '$cpp_nx_slot'(VT, Slot, _), !, ( catch(cpp_nx_slot_nothrow(C, Slot), _, fail) -> V = yes ; V = no ), assertz('$cpp_nx_slot'(VT, Slot, V)).
+cpp_nx_slot(_, _, _).
+cpp_nx_slot_nothrow(C, Slot) :- cpp_class_l(C, cls(_, _, _, _, Slots)), member(slot(M, K, _, Ps, _), Slots), cpp_slot_name(M, K, Slot), !, ( memberchk(M, ['$dtor', '$dtor_del']) -> cpp_dtor_nothrow(C) ; length(Ps, N), cpp_nx_overrider(C, M, N, Ps, 0) ).
+cpp_nx_overrider(C, M, N, Ps, D) :- D < 24, cpp_class(C, cls(B, _, Ms, _, _, _)), findall(Qs-Ps1, ( member(method(_, Qs, _, M, Ps1, _, _), Ms), length(Ps1, N) ), Os),
+    (   Os = [Qs1-P1] -> cpp_qs_nothrow(C, Qs1, P1)
+    ;   Os = [_, _|_] -> \+ ( member(Qs2-P2, Os), \+ cpp_qs_nothrow(C, Qs2, P2) )
+    ;   atom(B), B \== none, D1 is D + 1, cpp_nx_overrider(B, M, N, Ps, D1) ).
 cpp_nx_note_items([]).
 cpp_nx_note_items([F|Fs]) :- ( cpp_nx_item_name(F, N) -> ccl_set_add('$cpp_nxfns', N) ; true ), cpp_nx_note_items(Fs).
 cpp_nx_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
@@ -2632,7 +2659,7 @@ cpp_lib_arg_count(_, _).
 %% a member pointer applied to an object: the object's address first, the pointer called as the function it is
 cpp_memptr_call(F, O, As, E) :-
     cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, fn(R, Ps, VQ))), cpp_memptr_object(O, C, P), cpp_fn_q(VQ, V, Qs), cpp_memptr_obj_ok(O, C, Qs),
-    FnT = ptr([], fn(R, [param(ptr([], base([], [typedef(C)])), '$this')|Ps], V)),
+    ( nonvar(VQ), VQ = q(_, NQs), is_list(NQs), memberchk(noexcept, NQs) -> V9 = q(V, [noexcept]) ; V9 = V ), FnT = ptr([], fn(R, [param(ptr([], base([], [typedef(C)])), '$this')|Ps], V9)),   % its noexcept kept, for the call (1.6.196)
     MT = memptr(C, [], fn(R, Ps, VQ)),
     ccl_gensym('$pm', M), ccl_gensym('$pf', Fn),
     ( ccl_memptr_arm -> Adj = bin('>>', member(id(M), adj), int(1)) ; Adj = member(id(M), adj) ),   % ARM's adj is twice the adjustment (0.161)
@@ -2773,7 +2800,7 @@ cpp_unavailable_use(_).
 %% base first, so the derived class's table struct extends the owner's, and the pointer is cast to it; its tag is
 %% noted here where the walk meets it first, before the class's items are.
 cpp_dispatch(P, C, Slot, As, call(arrow(cast(ptr([], base([], [struct(VT, none)])), Vptr), Slot), [P|As])) :-
-    cpp_data_member(C, '$vptr', Hops), cpp_access(P, '$vptr', Hops, Vptr), cpp_vt_tag(C, VT),
+    cpp_data_member(C, '$vptr', Hops), cpp_access(P, '$vptr', Hops, Vptr), cpp_vt_tag(C, VT), cpp_nx_slot(C, VT, Slot),
     (   ccl_tag(VT, _) -> true
     ;   cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_vt_struct(0, C, Slots, declare(_, base(_, [struct(VT, VMs)]))), ccl_note_tag(VT, VMs) ).
 %% a value whose dynamic type is its static one: a named object, or a member of one; not a reference

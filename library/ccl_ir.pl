@@ -105,6 +105,7 @@ ccl_ir_units(Units00, IR) :-
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
     ir_cpp_trace(phase(check)),
     ( ccl_check_noted(Units) -> true ; ir_fail(phase(check)) ),          % the safe part first: a violation is a compile error
+    ( nb_getval('$ir_eh', yes), ccl_lang(cpp) -> ir_nx_implicit(Units) ; true ),
     nb_setval('$ir_fdefs', 0), nb_setval('$ir_gdefs', []), nb_setval('$ir_vtg', []), nb_setval('$ir_tent', []), nb_setval('$ir_tent_warns', []),               % a function's text is a global of its own, `'$ir_fdef:K'' (below): a list of every text so far was COPIED at each addition
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
@@ -949,7 +950,10 @@ ir_dbg_type_text(base(_, [typedef(N)]), Ref, Text) :- atom(N), ccl_resolve_type(
     atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_typedef, name: "', EN, '"', FL, ', baseType: ', B, ')'], Text).
 ir_dbg_type_text(ptr(_, E), Ref, Text) :- !, ir_dbg_type(E, B),
     atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_pointer_type, baseType: ', B, ', size: 64)'], Text).
-ir_dbg_type_text(memptr(C, _, T), Ref, Text) :- !, ( catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> Sz = 128 ; Sz = 64 ), ir_dbg_type(T, B), ir_dbg_class_ref(C, CR),   % C++'s pointer to a member (1.6.196): its type was `?'
+ir_dbg_type_text(memptr(C, Q, T), Ref, Text) :- !, ir_dbg_class_ref(C, CR),   % C++'s pointer to a member (1.6.196): its type was `?'
+    (   catch(ccl_resolve_type(T, fn(R, Ps, V)), _, fail) -> Sz = 128, ir_dbg_cv(Q, Cv), ir_dbg_this(C, CR, Cv, TR), ( ir_variadic(V) -> V1 = true ; V1 = false ), ir_dbg_fn_type(R, [this(TR)|Ps], V1, FT),
+        ir_dbg_next(K), atom_concat('!', K, B), atomic_list_concat([B, ' = ', FT], BT), ir_dbg_md(BT)
+    ;   Sz = 64, ir_dbg_type(T, B) ),
     atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_ptr_to_member_type, baseType: ', B, ', size: ', Sz, ', extraData: ', CR, ')'], Text).
 ir_dbg_type_text(fn(R, Ps, V), Ref, Text) :- !, ir_dbg_fn_type(R, Ps, V, FT), atomic_list_concat([Ref, ' = ', FT], Text).
 ir_dbg_type_text(ref(_, E), Ref, Text) :- !, ir_dbg_type(E, B), atomic_list_concat([Ref, ' = !DIDerivedType(tag: DW_TAG_reference_type, baseType: ', B, ', size: 64)'], Text).
@@ -6379,7 +6383,7 @@ ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum
 ir_call(F, Args, V, RT) :-
     ir_expr(F, FV, FT), ccl_resolve_type(FT, FT1),
     ( FT1 = ptr(_, FnT) -> true ; FnT = FT1 ), ccl_resolve_type(FnT, fn(RT, Ps, Var)), !, ir_arg_count(pointer, Ps, Var, Args),
-    ir_call_(FV, RT, Ps, Var, Args, V).
+    ( ccl_lang(cpp), ir_nothrow_pointer(F, Var) -> Callee = nothrow(FV) ; Callee = FV ), ir_call_(Callee, RT, Ps, Var, Args, V).
 ir_call(F, _, _, _) :- ir_uncallable(F, B), !, ir_fail(not_callable(B)).   % ... AN OBJECT THAT IS NO FUNCTION (1.6.74)
 ir_call(F, _, _, _) :- ir_fail(call(F)).
 %% a _chk builtin's name, C++'s one library builtin by its name (1.6.167, ir_call/4's clause of the library builtins)
@@ -7002,6 +7006,18 @@ ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), cpp_math_stem(N, _, _), ir_math_
 ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), sub_atom(N, 0, 2, _, '_Z'), catch('$cpp_ita'(F, _, N), _, fail), atom(F), catch(ccl_nothrow(F), _, fail), \+ catch(ccl_set_has('$ccl_nxconds', F), _, fail),   % ... AND THE PROGRAM'S FUNCTION DECLARED `noexcept' WITH NO CONDITION, OF ONE DECLARATION, by its Itanium symbol (1.6.156): its call is plain, as clang++'s, so GCC's `error' on it is said
     findall(K, catch('$cpp_ita'(F, K, _), _, fail), Ks0), sort(Ks0, [_]), !.
 ir_nothrow_callee(N) :- atom(N), ccl_lang(cpp), catch(cpp_alloc_sym(D, _, N), _, fail), ( D == delete ; D == 'delete[]' ), !.   % a deallocation function ([except.spec]/10: non-throwing with no noexcept-specifier)
+%% ... a call through a pointer to a noexcept function type, and one through a table's slot whose function does not throw (1.6.196)
+ir_nothrow_pointer(_, Var) :- nonvar(Var), Var = q(_, Qs), is_list(Qs), memberchk(noexcept, Qs), !.
+ir_nothrow_pointer(arrow(cast(ptr(_, base(_, [struct(VT, none)])), _), Slot), _) :- atom(VT), atom(Slot), catch('$cpp_nx_slot'(VT, Slot, yes), _, fail), !.
+%% AN IMPLICIT SPECIAL MEMBER THROWS WHERE A CALL OF ITS OWN DOES (1.6.196; [except.spec]/8 and /9): its body, which the desugaring wrote, is
+%% the calls of its parts' members, so one whose every callee does not throw is a function that does not, its calls plain; two
+%% that call each other are asked together. clang++ knows it by what it calls, and each was an invoke with a landing pad
+ir_nx_implicit(Units) :-
+    findall(N, ( catch('$cpp_implicit_copy'(_, _, N), _, fail) ; catch('$cpp_implicit_assign'(_, _, N), _, fail) ; catch('$cpp_implicit_ctor'(N), _, fail) ), Ns0), sort(Ns0, Ns1), findall(N, ( member(N, Ns1), atom(N), \+ ccl_set_has('$cpp_nxfns', N) ), Ns),
+    ( Ns == [] -> true ; findall(N-Cs, ( member(unit(Is), Units), member(function(_, _, _, N, _, _, B), Is), atom(N), memberchk(N, Ns), ir_nx_callees(B, Cs) ), Fs), ir_nx_fix(Fs) ).
+ir_nx_callees(B, Cs) :- findall(F, ( ck_sub_term(X, B), compound(X), X = call(F0, _), ( F0 = id(F1), atom(F1) -> F = F1 ; F = '?' ) ), Cs0), sort(Cs0, Cs), \+ ( ck_sub_term(X, B), compound(X), functor(X, T, _), memberchk(T, [throw, asm, stmt_asm]) ).
+ir_nx_fix(Fs) :- findall(N, member(N-_, Fs), Ns), findall(N-Cs, ( member(N-Cs, Fs), \+ ( member(C, Cs), \+ memberchk(C, Ns), \+ ir_nothrow_callee(C) ) ), Gs),
+    ( length(Fs, K), length(Gs, K) -> forall(member(N, Ns), ccl_set_add('$cpp_nxfns', N)) ; ir_nx_fix(Gs) ).
 ir_invoke_needed :- nb_current('$ir_eh', yes), nb_getval('$ir_unwinding', no),
     ( nb_getval('$ir_tries', [_|_]) -> true ; nb_getval('$ir_defers', Fs), member(F, Fs), F \== [] ), !.
 ir_eh_slots(E, S) :- nb_getval('$ir_ehslots', X), ( X = slots(E, S) -> true ; ir_tmp(ptr, E), ir_tmp(i32, S), nb_setval('$ir_ehslots', slots(E, S)) ).

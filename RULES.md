@@ -14580,6 +14580,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `_ZNSt3__11aIiTnT_Li3EEEiS1_S1_`. A value that is an address is spelled since 0.236 (below); an array's address (`so`)
   by no clause, and the instance keeps this compiler's name. `test/cpp.pl`'s `c47` (nine symbols as clang++ 18 and 21
   spell them). (0.221)
+- A CLASS TEMPLATE'S PACK IS ONE ARGUMENT TOO (1.6.196; Itanium 5.1.5.4; `cpp_ita_pack_split/5`; `packsym1.cpp` in
+  `test/c/group196/G`): `Tup<int, char>` of `template <class... Ts> struct Tup` is `3TupIJicEE`, `Tup<>` `3TupIJEE`, a
+  value pack's `3SeqIJLi1ELi2EEE`, and in a pattern's words `3TupIJDpT_EE` and `3SeqIJXspT_EEE`. The arguments stood
+  bare, `3TupIicE`, in every member's symbol, the type information's and a function's over one, and no unit of clang++'s
+  met them.
 - A member is `_ZN [K] <class chain> <member> E <parameters>`, `K` for a const method; a constructor is `C1`, a
   destructor `D1` (`cpp_ita_member_name`). An operator has the ABI's code (`cpp_ita_op`: `rs`, `ls`, `pL` ...), the
   unary one with no parameter (`cpp_ita_unary`). (0.73, 0.75)
@@ -14873,7 +14878,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   invokes; a condition, `noexcept(sizeof(int) > 8)`, keeps the invoke, as the reader notes such a name apart. A function
   that the program declares `noexcept` and another unit defines was an invoke where a destructor waits, where clang++
   makes a plain call, so GCC's `error` on it built: `test/cpp/nxerr_call.cpp`, and `inline_a.cpp`'s `quiet`, beside its
-  `maybe` of a condition and its `twin` overloads, whose exceptions the invokes catch. (0.232, 1.6.156)
+  `maybe` of a condition and its `twin` overloads, whose exceptions the invokes catch. (0.232, 1.6.156) AND FIVE KINDS
+  OF CALLEE MORE (1.6.196; `noexc1.cpp`, `noexc2.cpp`, `nxswap1.cpp` in `test/c/group196/G`): a call through a pointer
+  to a noexcept function and through a pointer to a noexcept member function, by the type (`ir_nothrow_pointer/2`);
+  through a table's slot whose function in the object's static class does not throw (`cpp_nx_slot/3`), a destructor's by
+  the class's; an implicit special member by what its body calls, two that call each other together (`ir_nx_implicit/1`;
+  [except.spec]/8); a library function that the shipped library defines, `std::current_exception()`
+  (`cpp_nx_note_shipped/2`); and a library function whose condition is of type traits alone or a member's swap,
+  `std::swap`'s (`cpp_nx_traits_only/1`).
 - A CLEANUP RUN AT A NORMAL EXIT RUNS UNDER WHAT IS LEFT TO RUN AND UNDER THE TRIES THAT ENCLOSE ITS FRAME (0.201;
   `ir_run_exit/2`, `ir_run_exit_bodies/3`, `ir_tries_within/3`): while a frame's defers run at a block's end, a `return`,
   a `break`, a `continue` or a `goto`, the defer stack holds the bodies not run yet and the frames outside, so a call in
@@ -22708,6 +22720,13 @@ in the first topic (The ccllib gate).
   pointer `int (*a)[n]`, and its bounds are kept in the parameter's type, `ptr(Q, arr(vla(Reg), E))`, so `a[i]` steps i rows
   of the bytes they make and `sizeof(a[0])` and `sizeof(*a)` read them. The row's LLVM type was `[0 x i32]`, and every row
   lay at a[0]. `test/c/run/c17forms.c`.
+- ... AND EVERY OTHER VARIABLY MODIFIED TYPE'S WHERE THE TYPE IS WRITTEN, ONCE (1.6.196; C17 6.7.6.2/5, 6.7.8/3;
+  `ir_vm/1`, `ir_vm_fix/2`, `ir_ptr_gep/4`): a pointer's to a variable length array, an array's of them, a cast's type,
+  `sizeof(int[n])` and a block's typedef, each bound `vla(Value)` from there on. `int (*p)[n] = w;` had `p[1]` at p[0]
+  and `p + 1` at p, `q[2][3]` over new memory was q[0][3], `sizeof(row)` of `typedef int row[n];` was 0 and an object of
+  it had the later n: each built with no word. A variable length array's bound is compatible with every bound
+  (6.7.6.2/6; `ck_unqual/2`), and a conditional of two such pointers has the known bound's type. `vmtype1.c` to
+  `vmtype5.c` in `test/c/group196/G`.
 
 ### Builtins
 
@@ -23153,8 +23172,8 @@ in the first topic (The ccllib gate).
 - THE TYPES (0.130), DWARF's from the C types, each described once per module (`ir_dbg_type/2` over `'$ir_dbg_types'`,
   keyed by `ir_dbg_key/2`: a tag by its kind and name and a C++ class name by its tag, so `struct point` named through a
   pointer, a typedef and itself is one type): the base types by their encoding (`ir_dbg_encoding/2`: boolean, complex,
-  decimal, float, UTF, signed or unsigned char, signed, unsigned), pointers (a pointer to a function points to the shared
-  `!4`), references, rvalue references, `const` and `volatile`, typedefs (not a C++ class name, which is its class),
+  decimal, float, UTF, signed or unsigned char, signed, unsigned), pointers, references, rvalue references, `const` and
+  `volatile`, typedefs (not a C++ class name, which is its class),
   arrays with their `DISubrange`, structs, unions and classes with their members at their bit offsets (a bitfield
   `DIFlagBitField` with its storage offset, a base sub-object `$base`, `$base$2` ... a `DW_TAG_inheritance`, an anonymous
   member unnamed, the table pointer and the compiler's other names left out; `ir_dbg_composite/5` over
@@ -23162,6 +23181,36 @@ in the first topic (The ccllib gate).
   `ccl_scoped_enum/1`). A tag named alone takes its members from the tag table (`ir_dbg_tag_members/3`). A type's number
   is taken BEFORE its members are described, so a struct that points to itself names its own number; a type with no
   description is described by its size alone (`ir_dbg_sized/3`). (0.130)
+- EACH TYPE AS CLANG DESCRIBES IT (1.6.196; CGDebugInfo; held to clang's entries by `test/dies.awk`, `dies1.c` and
+  `dies2.c` in `test/c/group196/G`): each qualifier is a type of its own in clang's order, const, volatile, `restrict`,
+  then `_Atomic`'s (`ir_dbg_cv_tag/2`), of a pointer as of a base type; a pointer to a function points to the function's
+  type, `...` and C's `()` a `null` at its end (`ir_dbg_fn_type/4`); an array of arrays is one type of as many
+  subranges, a bound that is not there -1 (`ir_dbg_dims/3`); a base type has clang's name, `unsigned int`, `long`,
+  `complex`, `_BitInt(37)` (`ir_dbg_base_name/2`); a tag that is declared only is a declaration of its name; C's typedef
+  of a struct of one name with it is a typedef beside it; an enumeration's type is the one that its values have. A
+  pointer to a struct declared only was `? *`, one to a function `void (*)()`, `const char *const` a `const char *`. A
+  VARIABLE LENGTH ARRAY'S bound is an artificial variable, `__vla_expr0` ..., its value kept in a slot of its own
+  (`ir_dbg_vla/2`), which the array's type names: a debugger showed zeros for the elements.
+- WHERE A TYPE, A MEMBER AND A TYPEDEF ARE DECLARED (1.6.196; `DW_AT_decl_file` and `DW_AT_decl_line`;
+  `ir_dbg_places/0`): the tree has no line of a tag or a member, so the tokens of the file and of the program's own
+  headers say it (`ir_dbg_scan/5`): each `struct N {`, `typedef ... N;` and `using N =` by the scopes that hold it, and
+  a member among its record's tokens; of several places the one of the record's own members, or the last before the line
+  that names it (`ir_dbg_pick/2`). A type that a macro writes and a library header's have no line. A type of a
+  function's body is in the function's scope, and two blocks' typedefs of one name are two.
+- THE SCOPES AND THE LINKAGE (1.6.196): a `for`'s variables are in a block of the loop's own, and were the function's
+  after it; a label is a `DILabel` (`ir_dbg_label/2`); a `static` function and object are the unit's own,
+  `DISPFlagLocalToUnit` and `isLocal`. What clang has and this has not: a string literal's object, and a type that only
+  a cast names.
+- C++'S CLASSES AS THEIR PROGRAM DECLARES THEM (1.6.196; `cpp_dbg_methods/2`, `cpp_dbg_bases/2`, `cpp_dbg_targs/2`;
+  `dies1.cpp`, `dies2.cpp`): each member function of a class of the program is declared in it, with its access where
+  that is not the class key's own, its slot in the table, `explicit`, and the qualifiers of `this`; its definition names
+  the declaration. A function and an object have their symbols (`linkageName`, `ir_dbg_linkage/3`), by which a debugger
+  tells overloads apart; a base has its access, and a virtual one its offset's place in the table; a class its table
+  pointer's member, `_vptr$B`, the base that has it and how it is passed; an instance its template's parameters, a pack
+  among them; a pointer to a member its class; a closure's class has no name; and an object that its namespace keys
+  beside the file's own, `n::b` beside `b`, its own namespace, where the file's `b` was described in it. A library's
+  class lists the members that the unit has. A constructor's and a destructor's declarations have no symbol, where clang
+  writes `C4` and `D4`, and an implicit member is a definition in the class.
 - THE LEXICAL BLOCKS (0.130): a block of statements is a `distinct !DILexicalBlock` inside the scope around it
   (`ir_dbg_block_enter/1`, `ir_dbg_block_leave/0` around `ir_stmt(block(Is))`; its line the first statement's), which its
   variables and its instructions' locations name; the function's own body is the subprogram's scope (`'$ir_dbg_top'`).
@@ -23175,7 +23224,7 @@ in the first topic (The ccllib gate).
   of its object's declaration, and a debugger stopped at the declaration on the way out of the scope. The driver gate's
   check, read back by `llvm-dwarfdump --debug-line`. (0.139)
 - EACH FUNCTION HAS ITS TYPE (0.130): a `DISubroutineType` of its result (`null` for void) and its parameters' types
-  (`ir_dbg_fn_type/3`), `flags: DIFlagPrototyped`; gdb's `ptype twice` is `int (int, const char *)` and `finish` prints
+  (`ir_dbg_fn_type/4`), `flags: DIFlagPrototyped`; gdb's `ptype twice` is `int (int, const char *)` and `finish` prints
   the value returned. (0.130)
 - C++'S NAMES AND SCOPES (0.130; `cpp_dbg_fn/2`, `cpp_dbg_global/2`, `cpp_dbg_class_path/3` in the desugaring, asked by
   `ir_dbg_fn_scope/3`, `ir_dbg_global_scope/3` and `ir_dbg_tag_scope/3`): this compiler's own names stay the symbols,
@@ -23202,8 +23251,8 @@ in the first topic (The ccllib gate).
   `DW_LANG_C11` or `DW_LANG_C_plus_plus_14`, producer `cicilang <version>`, `emissionKind: FullDebug` or, under
   `debug(lines)`, `LineTablesOnly`, the globals, `nameTableKind: None` as clang has it on Linux, so gdb meets no
   `.debug_names` it ignores), `!1` and `!2` the two module flags LLVM asks (`Dwarf Version` 5, `Debug Info Version` 3),
-  `!3` the `DIFile` (the base name and the directory of the absolute path), `!4` the type a function pointer points to
-  and every subprogram has under `debug(lines)`, then the rest from `!5` on (`'$ir_dbg_md'`, `'$ir_dbg_n'`). A name or a
+  `!3` the `DIFile` (the base name and the directory of the absolute path), `!4` the type that every subprogram has
+  under `debug(lines)`, then the rest from `!5` on (`'$ir_dbg_md'`, `'$ir_dbg_n'`). A name or a
   path is escaped for a metadata string (`ir_dbg_escape/2`). Under `debug(lines)` (`ir_dbg_full/0` false) nothing but
   the subprograms, the blocks and the locations is made. (0.128, 0.130)
 - ON A MAC THE MACROS ARE DWARF 4's (0.225): under `-fdebug-macro` the module is DWARF 4 and its macros
@@ -26336,7 +26385,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   changed in turn, ended each in a second. The report asks for a check of the store, or a time cap on the wait for its
   lock, which would name the next one: a lock is taken over where its process is gone or it is an hour old (`kb_lock`),
   and a build that does not end holds it till then.
-- `-g` (0.130) leaves out what clang's has beyond the variables, the types and the scopes: a statement whose text does
+- `-g` (0.130) leaves out what clang's has beyond the variables, the types and the scopes, and a string literal's
+  object: a statement whose text does
   not align with its tokens -- a macro's expansion, a form the C++ desugaring made -- keeps its statement's column
   (0.161), C++ keeps 0.161's places for what follows a statement and a block, and an instruction that this lowering
   emits where clang folds it or emits another (a constant global's member load, `creal`, a bit-field's no-op
@@ -26344,11 +26394,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - A C++ read never uses the store: `cicilang++` runs `--no-kb` (M5), its cache the summary and the AST beside it (0.35,
   0.45). A process that adds a row to a predicate still rewrites all of it, which one predicate per file serves. A store
   takes one writer at a time (measured at 0.240, the Findings), where `make -j` runs C++ builds at once.
-- A call of a callee that does not throw is a plain call since 0.232 (the Exceptions topic). What is left: an implicit
-  special member is not noted (clang++ knows it noexcept by what it calls), nor a library function declared and not
-  defined (its summary's set names it, the emission does not), nor a library function whose noexcept is a condition (the
-  Exceptions topic: evaluated at its emission it met calls no binding settles); and a call through a pointer to a
-  noexcept function type is an invoke.
+- A call of a callee that does not throw is a plain call since 0.232 (the Exceptions topic). What is left: a library
+  function whose noexcept is a condition with a call in it, a `swap` of a member apart (the Exceptions topic: evaluated
+  at its emission it met calls no binding settles).
 - A WARM BUILD'S TIME IS ITS DESUGARING (0.241: 133.8 s of twelve fixtures' 172.7 s, the lowering 29.5 s, the summaries'
   reads 9.1 s, the check 0.26 s); its next leaders spread over the copies of globals and the retries of `cpp_type/2` (in
   `stdstringstream.cpp`'s RUN view, 30.0 s: `nb_setval/2` 7.1 %, `cpp_type/2`'s retries 6.6 %, `member/2` 6.2 %,

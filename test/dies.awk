@@ -26,7 +26,7 @@ function flush(  i, k, t, s, p, drop) {
     delete at; tag = ""
 }
 function up(d,  i) { for (i = d - 1; i > 0; i--) if (i in path) return i; return 0 }
-/^0x[0-9a-f]+:/ {
+/^0x[0-9a-f]+: +(DW_TAG_|NULL)/ {
     flush(); match($0, /:[ ]+/); depth = RLENGTH; tag = $2; sub(/^DW_TAG_/, "", tag)
     for (d in path) if (d + 0 >= depth) { delete path[d]; delete held[d] }
     next

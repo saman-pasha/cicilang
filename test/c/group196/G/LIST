@@ -169,3 +169,10 @@ vmtype|r|vmtype4.c|
 vmtype|r|vmtype5.c|
 vmtype|r|vmtype1.c|-g
 packsym|r|packsym1.cpp|
+dies|l|dies1.c|-g
+dies|l|dies2.c|-g
+dies|l|dies1.cpp|-g
+dies|l|dies2.cpp|-g
+noexc|r|noexc1.cpp|
+noexc|l|noexc2.cpp|
+noexc|r|nxswap1.cpp|
