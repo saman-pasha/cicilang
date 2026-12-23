@@ -115,8 +115,8 @@ cpp_dynamic_init(Cx, Sto, N, T0, C, init(Items)) :- cpp_own_item(Items, C), !, I
 cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
     ( T0 = base(_, TS0), memberchk(auto, TS0) -> TN = base([], [typedef(C)]) ; TN = T0 ),   % `auto w = B(7);' constructs its class (1.6.113): it was `not lowered yet: auto'
-    ( nb_getval('$cpp_in_lib', no), As = [_], I0 \= init(_), I0 \= ctor(_) -> TW = '$copied'(TN) ; TW = TN ),
-    ( I0 = init(ItemsD), ( cpp_designated(ItemsD) -> true ; nb_getval('$cpp_in_lib', no), ItemsD \== [] ), cpp_aggregate_class(C) -> S0 = expr(0, '$agg_at'(id(N), C, ItemsD)) ; S0 = expr(0, new_at([addr(id(N))], new(TW, As))) ),   % a designated list by its members (1.6.196), whose designators were dropped; a copy-initialization by the value's own conversion function too (1.6.115; since 1.6.196 by cpp_new_at/5)
+    ( nb_getval('$cpp_in_lib', no), As = [_], I0 \= init(_), I0 \= ctor(_) -> TW = '$copied'(TN) ; TW = TN ), cpp_decl_line(GL),
+    ( I0 = init(ItemsD), ( cpp_designated(ItemsD) -> true ; nb_getval('$cpp_in_lib', no), ItemsD \== [] ), cpp_aggregate_class(C) -> S0 = expr(GL, '$agg_at'(id(N), C, ItemsD)) ; S0 = expr(GL, new_at([addr(id(N))], new(TW, As))) ),   % a designated list by its members (1.6.196), whose designators were dropped; a copy-initialization by the value's own conversion function too (1.6.115; since 1.6.196 by cpp_new_at/5)
     ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
     cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
@@ -137,6 +137,8 @@ cpp_gdtor_reg_stmts(N, Ss, expr(0, call(id(atexit), [id(W)]))) :-   % the wrappe
     atom_concat('$cpp_gdtor.', N, W), Void = base([], [void]), ccl_declare(W, fn(Void, [], false)),
     cpp_math_declared(atexit, base([], [int]), [param(ptr([], fn(Void, [], false)), f)]),
     nb_getval('$cpp_ginit_fns', Fs0), append(Fs0, [function(0, static, Void, W, [], false, block(Ss))], Fs1), nb_setval('$cpp_ginit_fns', Fs1).
+%% ... the line of the program's declaration that is walked, for the words of its initializer (1.6.196); 0 in a library's
+cpp_decl_line(L) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 %% AN OBJECT OF STATIC OR THREAD STORAGE THAT IS NOT DESTROYED (1.6.196; clang's no_destroy and always_destroy, and
 %% -fno-c++-static-destructors, under which each object that has not always_destroy is one): `[[clang::no_destroy]] S a;' registers
 %% no destructor. The attribute was dropped, and ~S ran after main
@@ -294,7 +296,7 @@ cpp_cx_value(T, I, I1) :- catch(cpp_class_of_type_of(I, _), _, fail), \+ catch(c
 cpp_cx_value(_, I, I).
 %% AN EVALUATION THAT IS WATCHED, AND WHAT IT SAYS WHERE IT STOPS (1.6.196): the notes that clang++ writes under the error -- the cause at its
 %% line, each call that it stands in, the innermost first, and the declaration that a note names (dr_eval_note/3)
-cpp_eval_watch :- nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted', no), nb_setval('$cpp_eval_line', 0), nb_setval('$cpp_eval_frames', []).
+cpp_eval_watch :- nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted', no), nb_setval('$cpp_eval_line', 0), nb_setval('$cpp_eval_callers', []).
 %% ... the whole expression by the evaluator, whose operations note what stops them where the fold of its parts said nothing
 cpp_eval_asked(E) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], _)), _, fail).
 cpp_eval_truth(E, B) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], V)), _, fail), ( cpp_eval_false(V) -> B = false ; B = true ).
@@ -345,6 +347,20 @@ cpp_eval_frame_args([P|Ps], [A|As], [V|Vs], [T|Ts]) :- ( P = param(PT, _) ; P = 
 cpp_eval_frame_arg(PT, A, '$cellv'(Id), T) :- !, cpp_ec_get(Id, V0), cpp_eval_lit(V0, V), cpp_eval_frame_arg(PT, A, V, T).   % a parameter's value where the evaluation stopped
 cpp_eval_frame_arg(PT, _, int(V), T) :- catch(ccl_resolve_type(PT, R), _, fail), ccl_is_integer(R), !, ( ccl_is_bool_type(R) -> ( V == 0 -> T = false ; T = true ) ; V = big(T0) -> T = T0 ; T = V ).
 cpp_eval_frame_arg(PT, A, _, T) :- catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), !, ( ( A == nullptr ; A == int(0) ) -> T = nullptr ; A = id(N), catch(ccl_type_of(A, AT), _, fail), catch(ccl_resolve_type(AT, arr(_, _)), _, fail) -> atomic_list_concat(['&', N, '[0]'], T) ; A = addr(id(N)) -> atom_concat('&', N, T) ; A = addr(index(id(N), int(K))), atomic_list_concat(['&', N, '[', K, ']'], T) ).
+%% ... AND ONE WHOSE EVALUATION MEETS AN UNDEFINED STEP IN A FUNCTION THAT IT CALLS (1.6.196; [expr.const]/5.8): `constexpr int a = f(2147483647);' over
+%% `return x + 1;' was built with -2147483648 for it. The fold is watched as a constant's is (ccl_const_ub/2), and the step's note stands at
+%% the line of the function's statement, then the calls that it was evaluated in, clang++'s `in call to 'f(2147483647)''
+cpp_ub_watched(base(Q, _), L, Vs, G) :- memberchk(constexpr, Q), nb_getval('$cpp_in_lib', no), !, cpp_ub_during(L, G, R, U),
+    ( U = ub(K, Fs), member(var(N, _, I), Vs), I \== none, atom(N) -> W = constexpr_ub(N, K, Fs), ( L == 0 -> cpp_refuse_stmt(W) ; cpp_refuse(L, W) ) ; true ), R == yes.
+cpp_ub_watched(_, _, _, G) :- call(G).
+cpp_ub_during(L, G, R, U) :- ( nb_current('$ccl_cv_ub', Old) -> true ; Old = off ), nb_setval('$ccl_cv_ub', none), nb_setval('$cpp_eval_line', L), nb_setval('$cpp_eval_frames', none),
+    ( catch(G, E, ( nb_setval('$ccl_cv_ub', Old), throw(E) )) -> R = yes ; R = no ), nb_getval('$ccl_cv_ub', K), nb_setval('$ccl_cv_ub', Old),
+    ( K \== none, K \== off, nb_getval('$cpp_eval_frames', Fs), Fs \== none -> U = ub(K, Fs) ; U = none ).
+%% ... an assertion's and an enumerator's, whose words the driver has with the notes that the read kept for its own (dr_refusal_notes/3)
+cpp_ub_refused(ub(K, Fs), L, Ws) :- integer(L), nb_getval('$cpp_in_lib', no), nb_current('$ccl_src_file', F), catch(dr_eval_notes(K, Fs, F, L, Ns), _, fail), ccl_ref_note(F, L, Ws, Ns).
+%% ... the step's line and each call around it, the innermost first
+cpp_eval_ub_frame(F, Params, Args, CL) :- ( nb_current('$ccl_cv_ub', U), U \== none, U \== off, nb_current('$cpp_eval_frames', Fs0) -> ( Fs0 == none -> nb_getval('$cpp_eval_ub_at', SL), Fs = [at(SL)] ; Fs = Fs0 ), append(Fs, [fr(CL, F, Params, Args)], Fs1), nb_setval('$cpp_eval_frames', Fs1) ; true ), nb_setval('$cpp_eval_line', CL).
+cpp_eval_at(S) :- ( compound(S), arg(1, S, L), integer(L), L > 0 -> nb_setval('$cpp_eval_line', L) ; true ).
 cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
     atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q) ), \+ '$cpp_cxaddr'(N),   % a constexpr pointer written as the address that it is (1.6.196)
     cpp_in_class_if(Ctx, cpp_dyn_scalar_type(T)),
@@ -590,7 +606,7 @@ cpp_fold_enumerators(_, [], _, _, []).
 cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es]) :- !,
     (   X0 == none -> V = K, X = none
     ;   cpp_replace_ids(X0, Seen, X1), catch(ccl_const_eval(X1, V0), _, fail) -> V = V0, X = X0
-    ;   cpp_replace_ids(X0, Seen, X1), catch(( cpp_expr(none, X1, X2), ( cpp_watched_value(X2, V0) -> true ; cpp_eval_asked(X2), fail ) ), _, fail), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
+    ;   cpp_replace_ids(X0, Seen, X1), cpp_ub_during(L, catch(( cpp_expr(none, X1, X2), ( cpp_watched_value(X2, V0) -> true ; cpp_eval_asked(X2), fail ) ), _, fail), Rd, U), ( cpp_ub_refused(U, L, ['expression is not an integral constant expression']) -> fail ; Rd == yes ), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
     ;   nb_current('$cpp_eval_why', why(_, _, _)), cpp_eval_said(L, ENs) -> cpp_refuse(L, with_notes(enumerator_not_constant(M), ENs))
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),

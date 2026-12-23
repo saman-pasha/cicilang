@@ -637,7 +637,8 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     ;   Bases = [base(_, B0)] -> cpp_base_name(B0, Base), cpp_path_holder(C, Bases, Base)
     ;   cpp_extra_bases(L, C, Bases, Base) ),
 
-    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ),
+    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = none ), nb_setval('$cpp_reg_base', C-Base),
+    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ), nb_setval('$cpp_reg_base', RB0),
     ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _) -> cpp_slots(none, Base, Ms, C, Slots) ; cpp_slots(Base, none, Ms, C, Slots) ),   % over a VIRTUAL base the table is the class's own: the shared base keeps its own pointer inside its sub-object, and an override of its functions is a slot of the class's own table (0.177) -- but a NEARLY EMPTY one is the primary, its slots the table's first (0.174)
     (   ( Slots \== [], ( '$cpp_vbase'(C) ; \+ cpp_has_table(Base) ) ; '$cpp_vbase'(C) ; '$cpp_lvb'(C, _, _), \+ cpp_has_table(Base) )      % the class introduces the table: its pointer is a member of its own -- and a class over a VIRTUAL base always has one (0.160): its table carries the base's offset

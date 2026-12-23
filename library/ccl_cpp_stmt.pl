@@ -469,7 +469,8 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
 cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> true ; \+ nb_current('$cpp_uneval', yes) ),
-    cpp_eval_watch, ( catch(( cpp_expr(Ctx, E, E1), ( cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), cpp_eval_truth(E1, V0) ) ), _, fail) -> V = V0 ; V = unfolded ),
+    cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( cpp_with_ce(( cpp_const_bool(E1, V0) -> true ; cpp_float_operand_in(E1), cpp_const_bool(bin('!=', E1, int(0)), V0) )) -> true ; nb_getval('$cpp_in_lib', no), cpp_eval_truth(E1, V0) ) ), _, fail), R, U),
+    ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
     ( V == unfolded -> ( nb_getval('$cpp_in_lib', no), catch(cpp_eval_said(L, Ns), _, fail) -> Err = static_assert_unfolded(Ns) ; Err = static_assert_unfolded ) ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), ( nb_getval('$cpp_in_lib', no) -> dr_assert_note(E, L, Text) ; true ), Err = static_assert_failed(Text) ),
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
@@ -491,9 +492,12 @@ cpp_binding_count(T, K) :- ccl_resolve_type(T, base(_, [struct(_, SMs)])), finda
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
 %% BASES (one `__tuple_leaf' per element) and has no data member of its own, so the member road found none and
 %% refused bindings_count. An E that is no tuple simply has no such constant, and the member road stands.
-cpp_tuple_size(T, K) :- ( cpp_class_of_type(T, _) -> true ; cpp_tuple_struct(T) ), once(catch(cpp_tuple_size_(T, K), _, fail)).
-%% ... a plain struct where the program specializes tuple_size for it (1.6.196)
-cpp_tuple_struct(T) :- nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, C), atom(C), catch('$cpp_spec'(tuple_size, _, Pat, _), _, fail), ck_sub_term(X, Pat), nonvar(X), X = typedef(N), ( N == C ; nonvar(N), N = scoped(_, N1), atom(N1), ( N1 == C ; atom_concat('.', N1, S), atom_concat(_, S, C) ) ), !.   % named with its scope there
+%% ... A PLAIN STRUCT HAS IT TOO, AND A CLASS'S MEMBER `get' COMES FIRST (1.6.196; [dcl.struct.bind]/4): `std::tuple_size<W>' over `struct W { int
+%% a; };' was not asked, so the names were its members -- `bindings_count' where the protocol has another count, the members' values and
+%% types where it has the same, with no word --, a tuple_size whose value is an enumerator gave none, and `x.get<I>()' was never called
+cpp_tuple_size(T, K) :- cpp_tuple_tag(T, _), once(catch(cpp_tuple_size_(T, K), _, fail)).
+cpp_tuple_tag(T, C) :- cpp_class_of_type(T, C), !.
+cpp_tuple_tag(T, C) :- catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail), atom(C), C \== anon.
 %% ... AND ITS `get' IS FOUND BY ARGUMENT-DEPENDENT LOOKUP ([dcl.struct.bind]/4; 0.132), in the namespace of E's class,
 %% which the flattening keys apart where it collides: `subrange''s `get' is libc++'s `ranges.get', and `auto [__begin,
 %% __end] = ranges::search(...)' in split_view's `__find_next' found only std's 44 overloads (deduction_failed(tuple))
@@ -503,19 +507,22 @@ cpp_tuple_struct(T) :- nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, C), atom(C),
 %% template_without_body(get)', and one that answers a value no reference bound
 cpp_binding_element(T, TT, Tmp, I, RT, VT, Get) :- nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, C), \+ cpp_lib_class(C), !, ( RT \== none, cpp_type_const(RT), RT \= ref(_, _), RT \= rref(_, _) -> VT = ref([], base([const], [auto])) ; VT = rref([], base([], [auto])) ),
     ( TT = ref(_, _) -> E = id(Tmp) ; E = ccast(static, rref([], TT), id(Tmp)) ),
-    ( cpp_member_get(C) -> Get = call(member(E, tmpl(get, [int(I)])), []) ; cpp_adl_fn(C, get, G), Get = call(tmpl(G, [int(I)]), [E]) ).
-cpp_binding_element(T, _, Tmp, I, _, ref([], base([], [auto])), call(tmpl(G, [int(I)]), [id(Tmp)])) :- cpp_binding_get(T, G).
+    cpp_binding_init(T, E, I, Get).
+cpp_binding_element(T, _, Tmp, I, _, ref([], base([], [auto])), Get) :- cpp_binding_init(T, id(Tmp), I, Get).
 %% a name's tuple_element<i, E>::type, E with the head's qualifiers: decltype of `const auto [a, b] = pair;''s a was `int' for clang++'s `const int'
 cpp_binding_elem_type(I, T, Tc, RT) :- member(X, [Tc, T]), catch(( cpp_instantiate_class(tuple_element, [int(I), X], TE), cpp_class_typedef(TE, type, RT0), ccl_resolve_type(RT0, RR) ), _, fail), !,
     ( cpp_type_const(Tc), RR \= ref(_, _), RR \= rref(_, _), \+ cpp_type_const(RT0), catch(ccl_add_quals([const], RR, RT1), _, fail) -> RT = RT1 ; RT = RT0 ).
 cpp_binding_elem_type(_, _, _, none).
 %% the library's tuple_size of a const type, which asks the type's own, is declared
 cpp_tuple_quals_lib :- catch('$cpp_spec'(tuple_size, _, Pat, _), _, fail), ck_sub_term(X, Pat), X == '__enable_if_tuple_size_imp', !.
-cpp_member_get(C) :- '$cpp_mt'(C, get, [tparam(K, _, _)|_], _), \+ memberchk(K, [type, pack, template]), !.
-cpp_member_get(C) :- cpp_base_scope(C, B), cpp_member_get(B), !.
-cpp_binding_get(T, G) :- cpp_class_of_type(T, C), !, cpp_adl_fn(C, get, G).
+cpp_binding_get(T, G) :- cpp_tuple_tag(T, C), !, cpp_adl_fn(C, get, G).
 cpp_binding_get(_, get).
-cpp_tuple_size_(T, K) :- cpp_template(tuple_size, _, _), cpp_instantiate_class(tuple_size, [T], C), cpp_static_const(C, value, V), ccl_const_eval(V, K).
+%% the initializer of the I-th name: the class's own `get' where it has a member template of that name over a value, else the function
+cpp_binding_init(T, E, I, call(member(E, tmpl(get, [int(I)])), [])) :- cpp_class_of_type(T, C), cpp_member_get(C, 8), !.
+cpp_binding_init(T, E, I, call(tmpl(G, [int(I)]), [E])) :- cpp_binding_get(T, G).
+cpp_member_get(C, _) :- '$cpp_mt'(C, get, [tparam(K, _, _)|_], _), \+ memberchk(K, [type, pack, template]), !.
+cpp_member_get(C, K) :- K > 0, K1 is K - 1, cpp_base_scope(C, B), cpp_member_get(B, K1), !.
+cpp_tuple_size_(T, K) :- cpp_template(tuple_size, _, _), cpp_instantiate_class(tuple_size, [T], C), ( cpp_static_const(C, value, V) -> true ; cpp_expr(none, scoped([C], value), V) ), ccl_const_eval(V, K).   % ... an enumerator's too (1.6.196)
 cpp_binding_vt(MT, _, _, ref([], base([], [auto]))) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !.
 cpp_binding_vt(MT, _, _, ref([], base([], [auto]))) :- catch(ccl_resolve_type(MT, arr(_, _)), _, fail), !.   % ... AND A BINDING TO AN ARRAY MEMBER IS THE ARRAY (1.6.134; [dcl.struct.bind]/5): the member of the hidden object, never a pointer to its first element -- its size the array's, its elements const where the binding's head is
 cpp_binding_vt(_, W, Qs, base(Qs, [auto])) :- \+ ccl_plain_width(W), !.   % ... a bit-field's a copy, which no reference names, with the head's qualifiers (1.6.186)
@@ -1198,7 +1205,7 @@ cpp_opt_expr(Ctx, E, E1) :- cpp_expr(Ctx, E, E1).
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
     cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
-    cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto),   % an object of an abstract class (1.6.76), `register' (1.6.77)
+    cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs),   % an object of an abstract class (1.6.76), `register' (1.6.77)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces0),
     ( Sto == nrvo, Vs = [var(N, _, _)] -> cpp_nrvo_pieces(L, N, Pieces0, Pieces) ; Pieces = Pieces0 ),   % the named return value (0.199, cpp_nrvo/3)
     ( Sto == static, ccl_locals([_|_]) -> forall(( member(var(N, _, _), Vs), atom(N) ), ccl_declare('$sl'(N), static)) ; true ),   % a static local marked in its frame (0.197): no implicitly movable entity
@@ -1862,7 +1869,7 @@ cpp_braced_bound(_, T, _, T).
 %% (cpp_with_ce/1) and the folded value IS the initializer -- `constexpr bool ce = std::is_constant_evaluated();' was 0
 cpp_note_const(B, N, T, I, I1) :- ccl_resolve_type(T, R), R = base(Q, _), memberchk(const, Q), \+ ccl_is_float(R),
     (   ccl_const_eval(I, V) -> I1 = I, cpp_constexpr_scalar(0, B, N, I, T)
-    ;   ( B = base(BQ, _), memberchk(constexpr, BQ) -> BU = yes ; BU = no ), cpp_init_folds(BU, T, I, Ic), catch(cpp_with_ce(cpp_const_value(Ic, V0)), _, fail) -> ( V0 = bool(B) -> ( B == true -> V = 1 ; V = 0 ) ; V = V0 ),   % a CONSTEXPR CALL folds through the evaluator (0.104): libc++'s `constexpr _CCC __cat = __compute_comp_type(__type_kinds);'
+    ;   ( B = base(BQ, _), memberchk(constexpr, BQ) -> BU = yes ; BU = no ), cpp_init_folds(BU, T, I, Ic), cpp_ub_watched(B, 0, [var(N, T, I)], catch(cpp_with_ce(cpp_const_value(Ic, V0)), _, fail)) -> ( V0 = bool(B) -> ( B == true -> V = 1 ; V = 0 ) ; V = V0 ),   % a CONSTEXPR CALL folds through the evaluator (0.104): libc++'s `constexpr _CCC __cat = __compute_comp_type(__type_kinds);'
         ( integer(V) -> I1 = int(V) ; V = big(_) -> I1 = int(V) ; I1 = I )
     ;   cpp_trace(const_not_folded(N, I)), cpp_constexpr_folds(0, B, N, I, T), fail ), !,   % a constexpr local over a call that is not constexpr, refused (1.6.22)
     ccl_declare('$cv'(N), V), cpp_lconst_push(N-V).
