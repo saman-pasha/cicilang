@@ -449,16 +449,26 @@ ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- ccl_rc_fndef(Ts, St, [T|Hd], Out).
 %% A TOKEN THAT FITS NO PLACE (1.6.202, dr_stray_stop/5), left out as clang's parser skips it: to the `)' or the `]' that closes what
 %% it stands in; after an expression a `;' is put in and the token begins the next statement, `expected expression'; a declaration
 %% ends before it, or before its `=', a return's and any other statement goes, a call's too, each up to its `;'
-ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected \']\'', !, ccl_rc_to_close(R, ']', 0, R1), append(Pre, R1, Ts).
+ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected \']\'', !, ccl_rc_bracket(R, Pre, Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected \')\'', !, ccl_rc_stray_start(Pre, Pre1, St),
     ( St = [tok(kw, W, _), tok(p, '(', _)|In], memberchk(W, [if, while, switch]), ccl_rc_depth(In, 0, 0) -> ccl_rc_to_close(R, ')', 0, R1), append(Pre, R1, Ts)
+    ; ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) -> ccl_rc_stray_param(R, Pre, Ts)
     ; Pre1 \== [], \+ ccl_rc_declares(St), ccl_rc_past_semi(R, R1), last(Pre, tok(_, _, L)), append(Pre1, [tok(p, ';', L)|R1], Ts) ).
-ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected \';\' after expression', !, last(Pre, tok(_, _, L)), nb_setval('$ccl_rc_last', none), append(Pre, [tok(p, ';', L), tok(other, 0, L)|R], Ts).
+ccl_rc_stray(M, R, Pre, Ts) :- memberchk(M, ['expected \';\' after expression', 'expected \';\' after struct', 'expected \';\' after union', 'expected \';\' after enum']), !, last(Pre, tok(_, _, L)), nb_setval('$ccl_rc_last', none), append(Pre, [tok(p, ';', L), tok(other, 0, L)|R], Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), !, ccl_rc_past_semi(R, R1), last(Pre, tok(_, _, L)), append(Pre, [tok(p, ';', L)|R1], Ts).
 ccl_rc_stray(M, R, Pre, Ts) :- memberchk(M, ['expected expression', 'expected identifier or \'(\'', 'expected unqualified-id']), ccl_rc_stray_start(Pre, Pre1, St), ccl_rc_past_semi(R, R1),
     (   Pre1 == [], \+ ( append(D, [tok(p, '=', _)|_], St), \+ memberchk(tok(p, '[', _), D) ) -> ccl_rc_names(St), Ts = R1
     ;   append(D, [tok(p, '=', L)|_], St), ccl_rc_declares(D), \+ memberchk(tok(p, '[', _), D) -> append(Pre1, D, P2), append(P2, [tok(p, ';', L)|R1], Ts)
     ;   last(Pre, tok(_, _, L)), ( ccl_rc_declares(St) -> ccl_rc_names(St) ; true ), append(Pre1, [tok(p, ';', L)|R1], Ts) ).
+ccl_rc_stray(M, R, Pre, Ts) :- M == 'expected parameter declarator', !, ccl_rc_stray_param(R, Pre, Ts).
+ccl_rc_stray(M, R, Pre, Ts) :- ( sub_atom(M, 0, _, _, 'expected \'}\' or') ; sub_atom(M, 0, _, _, 'expected \'= constant') ), !, ccl_rc_to_sep(R, R1), append(Pre, R1, Ts).
+ccl_rc_stray(M, R, Pre, Ts) :- ( M == 'type name requires a specifier or qualifier' ; sub_atom(M, 0, _, _, 'expected member name') ), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_past_semi(R, R1), append(Pre1, R1, Ts).
+%% ... a bound goes on at its `]', and a subscript's statement goes, whose value is none
+ccl_rc_bracket(R, Pre, Ts) :- ccl_rc_stray_start(Pre, Pre1, St), ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) -> ccl_rc_to_close(R, ']', 0, R1), append(Pre, R1, Ts)
+    ;   ccl_rc_past_semi(R, R1), last(Pre, tok(_, _, L)), ( ccl_rc_declares(St), append(D, [tok(p, '=', _)|_], St) -> append(Pre1, D, P2) ; P2 = Pre1 ), append(P2, [tok(p, ';', L)|R1], Ts) ).
+%% ... a parameter list goes on at its `)', less a `,' before the token
+ccl_rc_stray_param(R, Pre, Ts) :- ccl_rc_to_close(R, ')', 0, R1), ( append(P1, [tok(p, ',', _)], Pre) -> true ; P1 = Pre ), append(P1, R1, Ts).
+ccl_rc_to_sep([T|Ts], R) :- ( T = tok(p, X, _), memberchk(X, [',', '}']) -> R = [T|Ts] ; ccl_rc_to_sep(Ts, R) ).
 %% ... the statement's start, a conditional's `:' no label's
 ccl_rc_stray_start(Pre, Pre1, St) :- ccl_rc_stmt_start(Pre, P1, S1), ( append(P2, [tok(p, ':', L)], P1), ccl_rc_stray_start(P2, P3, S3), memberchk(tok(p, '?', _), S3) -> Pre1 = P3, append(S3, [tok(p, ':', L)|S1], St) ; Pre1 = P1, St = S1 ).
 ccl_rc_to_close([T|Ts], C, D, R) :- ( T = tok(p, C, _), D =:= 0 -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> fail ; ccl_rc_depth([T], D, D1), ccl_rc_to_close(Ts, C, D1, R) ).
@@ -497,7 +507,7 @@ ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', T = tok(kw, _, L), ccl
 ccl_rc_at(M, [_|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected identifier', 'expected parentheses around type name in sizeof expression']), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).
 ccl_rc_at(M, [tok(p, '(', L), tok(p, ')', L1)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(kw, W, _)), memberchk(W, [if, while, switch]), !, append(Pre, [tok(p, '(', L), tok(int, 1, L), tok(p, ')', L1)|R], Ts).
 ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, _, St), \+ ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) ), !, append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts).
-ccl_rc_at(M, [T|R], Pre, Ts) :- M == 'expected \']\'', !, ccl_rc_to_close(R, ']', 0, R1), append(Pre, [T|R1], Ts).   % ... two values, which go on at their `]' (1.6.202)
+ccl_rc_at(M, [T|R], Pre, Ts) :- M == 'expected \']\'', append(Pre, [T], Pre1), !, ccl_rc_bracket(R, Pre1, Ts).   % ... two values (1.6.202)
 ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \'}\'', !, append(Pre, [V, tok(p, '}', L), tok(p, ';', L)|R], Ts).   % a list's that a `;' ends (1.6.196)
 %% ... A LIST OF TWO VALUES WITH NO COMMA, `struct P p = { { 1 2 }, 3 };', IS NO INITIALIZER (1.6.196; clang's ParseBraceInitializer gives an invalid
 %% one, and its object stays): the whole list is left out with its `=', so that nothing of its items is said; an argument's leaves its

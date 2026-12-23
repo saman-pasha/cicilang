@@ -2493,14 +2493,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the read ended at the first `@`, backquote, `\`, stray `#` or literal left open, and every later error of the file was lost. Each is a token
   that fits no place, `tok(other, Code, Line)`: its item stops there with the words of 1.6.91's walk over the item's tokens
   (`dr_stray_stop/5`), the note of each macro whose text writes it (`dr_stray_notes/3`), and the read goes on as clang's parser skips
-  (`ccl_rc_stray/4`): past the `)` of an `if`'s condition or the `]` of a subscript, after an expression at the token itself, whose own
+  (`ccl_rc_stray/4`): to the `)` of an `if`'s condition or of a parameter list, the `]` of a subscript or an enumerator's `,`, after an expression at the token itself, whose own
   `expected expression` follows the `;`'s word, and otherwise past the statement's `;`, a declaration kept without its value. A literal left
   open takes the rest of its line, its warning said there and at a `#define` that writes it; `''` is `empty character constant`; a
   character past ASCII is `unexpected character <U+201C>` between tokens, left out, and `not allowed in an identifier` in a name, which goes on
   with it. A LITERAL WHOSE ESCAPE OR CHARACTERS ARE NONE IS AN ERROR OF ITS LINE (`pp_lit_mend/3`): `\x used with no following hex digits`,
   `incomplete universal character name`, `invalid universal character`, `wide character literals may not contain multiple characters`. The
   driver's raw reads of the file go on past such a character and end such a literal at its line (`dr_raw_tokens/2`): the raw lexer took the
-  lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc12.c`. (1.6.202)
+  lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc13.c`. (1.6.202)
 - FIVE SYNTAX STOPS MORE (1.6.196, `dr_syn_walk/7`): `{ 1, 2, 3;` is `expected '}'` with the note of the list's own
   brace, `f(1, );` `expected expression`, `int if = 3;` and `mytype * ;` `expected identifier or '('` (C++'s `expected
   unqualified-id`), and a statement `retrun 0;` whose name the file writes once, with no directive that could declare
@@ -26925,8 +26925,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   itself, with the first value.
 - THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.202 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there or
   newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of the
-  macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray character in a
-  function's parameters, `int k(int a, @ int b)`, leaves the function out, where clang reads its body; an apostrophe that swallows
+  macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; an apostrophe's name in
+  a record, `struct s { it's; };`, has the word of a statement's; an apostrophe that swallows
   a function's `}`, `{ it's; return 1; }`, has `expected '}'` at the line of the last token kept; a call that the file's end cuts has
   its own error alone, not the parser's after it; and an address for a narrower integer in a list's item or a static local, `int a[1] = {
   "x" };`, has its first word alone.

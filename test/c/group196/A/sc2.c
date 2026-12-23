@@ -8,4 +8,5 @@ int main(void) {
   puts(undeclared2);
   return 0;
 }
+int k(int a, @ int b) { return b; }
 int l = undeclared3;

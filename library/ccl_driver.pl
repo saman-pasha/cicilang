@@ -2238,8 +2238,12 @@ dr_lex_directive(tok(pp, _, _)).   % a directive's line, one token of the raw le
 dr_stray_stop(File, Ts, N, L, Ws) :- memberchk(tok(other, _, _), Ts), append(Pre, [tok(other, C, L)|R], Ts), !, integer(N), N =< L,
     \+ ( ccl_lang(cpp), dr_lex_cpp_only(Pre) ), dr_syn_file_types(File, Tys), dr_lex_walk(Pre, Tys, [], [], K, S), reverse(S, St0), dr_lex_strip(St0, St),
     ( Pre = [tok(_, _, L0)|_] -> true ; L0 = L ), dr_file_tokens(File, All), dr_toks_before(All, L0, Bf), append(Bf, Pre, Bfs),
-    length([L|R], Kl), ( St = [tok(id, X, _)], dr_lex_unknown_head(St, Bfs, Tys), \+ ccl_lang(cpp) -> atomic_list_concat(['use of undeclared identifier \'', X, '\''], W), Ws = [W], Kl1 is Kl + 1, nb_setval('$dr_syn_left', Kl1), nb_setval('$dr_stray', name)
+    length([L|R], Kl), ( St = [tok(id, X, _)], K = [brace(block, _)|_], dr_lex_unknown_head(St, Bfs, Tys), \+ ccl_lang(cpp) -> atomic_list_concat(['use of undeclared identifier \'', X, '\''], W), Ws = [W], Kl1 is Kl + 1, nb_setval('$dr_syn_left', Kl1), nb_setval('$dr_stray', name)
     ; dr_lex_words(K, St, Bfs, Tys, Ws0), !, dr_lex_lang_words(Ws0, St, K, Ws), nb_setval('$dr_syn_left', Kl), nb_setval('$dr_stray', Kl) ), nb_setval('$dr_syn_rest', [tok(other, C, L)|R]).
+%% ... and what clang's parser says after some words, the token still there: a parameter list's `)', a member's name and its `;'
+dr_stray_more(['expected parameter declarator'], ['expected '')''']).
+dr_stray_more(['expected member name or '';'' after declaration specifiers'], ['expected '';'' at end of declaration list']) :- \+ ccl_lang(cpp).
+dr_stray_more(['type name requires a specifier or qualifier'], ['expected member name or '';'' after declaration specifiers', 'expected '';'' at end of declaration list']).
 %% ... one that a macro's text holds, `#define TICK `', with the note of each macro down to it
 dr_stray_notes(File, Ts, L) :- member(tok(other, C, L), Ts), !, ( catch(( dr_file_tokens(File, Fs), \+ memberchk(tok(other, C, L), Fs), member(tok(id, M, L), Fs), dr_stray_chain(M, C, [], Ms) ), _, fail) -> forall(member(N, Ms), ( catch(pp_macro_place(N, F, DL), _, fail) -> atomic_list_concat(['expanded from macro \'', N, '\''], T), dr_note_line(F, DL, [T]) ; true )) ; true ).
 dr_stray_chain(M, C, Seen, [M|Ms]) :- atom(M), \+ memberchk(M, Seen), pp_macro(M, _, B), ( memberchk(tok(other, C, _), B) -> Ms = [] ; member(tok(id, M2, _), B), dr_stray_chain(M2, C, [M|Seen], Ms) -> true ).
@@ -2331,8 +2335,9 @@ dr_lex_words([brace(record, _)|_], St, Ts, Tys, [W]) :- !, \+ dr_lex_unknown_hea
     ;   dr_lex_ends_value(St, Tys) -> W = 'expected '';'' at end of declaration list' ).
 dr_lex_words([brace(enum, _)|_], St, _, Tys, [W]) :- !,
     (   ( St == [] ; last(St, tok(p, ',', _)) ) -> W = 'expected identifier'
-    ;   last(St, tok(id, _, _)) -> W = 'expected ''= constant-expression'' or end of enumerator definition'
-    ;   \+ dr_lex_ends_value(St, Tys) -> W = 'expected expression' ).
+    ;   last(St, tok(id, _, _)), \+ memberchk(tok(p, '=', _), St) -> W = 'expected ''= constant-expression'' or end of enumerator definition'
+    ;   dr_lex_ends_value(St, Tys) -> W = 'expected ''}'' or '','''   % (1.6.202)
+    ;   W = 'expected expression' ).
 dr_lex_words(K, St, _, _, ['expected class name']) :- ccl_lang(cpp), \+ K = [brace(block, _)|_], append(_, [tok(p, C, _)], St), memberchk(C, [':', ',']), append(_, [tok(kw, struct, _), tok(id, _, _), tok(p, ':', _)|_], St), !.   % a base clause's (1.6.196)
 dr_lex_words(K, St, Ts, Tys, Ws) :- ( K = [brace(B0, _)|_], memberchk(B0, [block, lam]) -> B = block ; ( K == [] ; K = [brace(ns, _)|_] ) -> B = file ),
     (   St == [] -> ( B == file -> Ws = ['expected identifier or ''('''] ; Ws = ['expected expression'] )
@@ -2437,7 +2442,7 @@ dr_diag(F0, syntax_error(cicilang_ast(_, line(_), near(N))), W) :- \+ nb_current
     nb_getval('$ccl_lfiles', Fs0), dr_in_order(Ts, none, Ts1), Ts1 = [tok(_, _, L1)|_], ccl_line_plain(L1, F1, _), findall(C1, ( nth1(K, Ts, tok(_, _, C0)), ( C0 =:= N -> true ; N < 67108864, C0 /\ 67108863 =:= N ), nth1(K, Ts1, tok(_, _, C1)) ), Cs), ( Cs == [] -> last(Ts1, tok(_, _, N1)) ; last(Cs, N1) ),
     nb_setval('$ccl_stuck', Ts1), nb_setval('$dr_renum', yes), ( catch(dr_diag(F0, syntax_error(cicilang_ast(F1, line(L1), near(N1))), W), E, true) -> true ; true ),
     nb_setval('$dr_renum', no), nb_setval('$ccl_stuck', Ts), nb_setval('$ccl_lfiles', Fs0), ( nonvar(E) -> throw(E) ; true ).
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_stray_stop(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps), dr_stray_notes(File, Ts, L), ignore(dr_match_note(File, Ts, L, Ps)).   % A TOKEN THAT FITS NO PLACE (1.6.202, dr_stray_stop/5)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_stray_stop(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps), dr_stray_notes(File, Ts, L), ignore(dr_match_note(File, Ts, L, Ps)), ( dr_stray_more(Ps, Ms) -> forall(member(P1, Ms), ( dr_error(File, L, [P1]), ignore(dr_match_note(File, Ts, L, [P1])) )) ; true ).   % A TOKEN THAT FITS NO PLACE (1.6.202, dr_stray_stop/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
