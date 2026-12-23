@@ -298,10 +298,11 @@ ck_function(L, Ret, Name, Params0, Body0) :-
 %% walk): `non-void function does not return a value [-Wreturn-type]' where no path returns, `... in all control paths' where
 %% one does -- `main' none, its end returning 0 -- said at the body's closing brace, which the driver finds from the function's
 %% line in its file (dr_close_line/3); it built with no word
-ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
+ck_return_type_warn(Name, Ret, L) :- Name \== main, \+ ck_library_fn(Name), \+ ck_naked_fn(Name, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !,
     ( nb_current('$ck_live_return', yes) -> K = some ; K = none ),
     ( nb_current('$ck_return_warns', Ws) -> true ; Ws = [] ), nb_setval('$ck_return_warns', [Name-w(return_type(K, Name, L), none, L)|Ws]).   % said at the function's end of the lowering's words (ir_warn_order/2)
 ck_return_type_warn(_, _, _).
+ck_naked_fn(N, Ret) :- ( ccl_gattr_of(Ret, naked(_)) -> true ; catch(ccl_tab_all('$ccl_gscope', N, Ts), _, fail), member(T, Ts), nonvar(T), ccl_gattr_of(T, naked(_)) ), !.   % GCC's naked: its asm returns (1.6.196)
 %% ... AND WHERE THE SAFE PART'S PATH ENDS AT A CALL OF A FUNCTION WHOSE BODY RETURNS NEVER (1.6.105, '$ck_noreturn_fns'): clang knows
 %% no such function but a declared one, walks on to the body's end and warns. The end is clang's where the body ends by such a
 %% call by the safe part's rules and not by clang's (ck_cl_ends/1: a return, a call that does not return -- a declared one alone
@@ -325,7 +326,7 @@ ck_cl_ends_list([S|Ss]) :- ( ck_cl_ends(S) -> true ; \+ ck_free_jump(S, break), 
 %% a switch's statements in their order, whether a path reaches each: a label starts one, a statement that ends stops it, and a
 %% break that a path reaches leaves the switch (brk); the end is `no' where no path falls past the last
 ck_cl_scan([], L, L).
-ck_cl_scan([I|Is], L0, L) :- ck_cl_unlabel(I, S, L0, L1), ( L1 == yes, ck_cl_brk(S) -> L = brk ; ( L1 == yes, \+ ck_cl_ends(S) -> L2 = yes ; L2 = no ), ck_cl_scan(Is, L2, L) ).
+ck_cl_scan([I|Is], L0, L) :- ck_cl_unlabel(I, S, L0, L1a), ( L1a \== yes, ck_inner_label(S) -> L1 = yes ; L1 = L1a ), ( L1 == yes, ck_cl_brk(S) -> L = brk ; ( L1 == yes, \+ ck_cl_ends(S) -> L2 = yes ; L2 = no ), ck_cl_scan(Is, L2, L) ).
 ck_cl_unlabel(case(_, _, S0), S, _, L) :- !, ck_cl_unlabel(S0, S, yes, L).
 ck_cl_unlabel(default(_, S0), S, _, L) :- !, ck_cl_unlabel(S0, S, yes, L).
 ck_cl_unlabel(S, S, L, L).
@@ -374,21 +375,38 @@ ck_form_fail(bypass(K)) :- nb_getval('$ck_line', L), ck_jump_bypass_fail(K, L).
 %% a computed goto for each label whose address the function takes, whose label stands in the scope of such a declaration
 %% or defer -- its block encloses the label and it comes first -- where the goto does not, is clang's `cannot jump from this
 %% goto statement to its label' or `cannot jump from this indirect goto statement to one of its possible targets' at the
-%% goto's line. Each statement is numbered in the order of the text, each block given a number of its own
-ck_goto_bypass(Body, Ln, K) :- nb_setval('$ck_gs', []), nb_setval('$ck_gs_n', 0), nb_setval('$ck_gs_id', 0), ck_gs(Body, []), nb_getval('$ck_gs', Ns),
+%% goto's line. Each statement is numbered in the order of the text, each block given a number of its own. A SWITCH JUMPS TO
+%% EACH OF ITS LABELS, HOWEVER DEEP (1.6.196): a case or a default whose label stands in such a scope where the switch does
+%% not is `cannot jump from switch statement to this case label' at the label's line; and a for's initialized declaration, a
+%% statement expression and a try block are scopes that no jump enters too
+ck_goto_bypass(Body, Ln, K) :- nb_setval('$ck_gs', []), nb_setval('$ck_gs_open', []), nb_setval('$ck_gs_sw', none), nb_setval('$ck_gs_n', 0), nb_setval('$ck_gs_id', 0), ck_gs(Body, []), nb_getval('$ck_gs', Ns),
     findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), As),
     (   member(goto(N, PG, Ln)-KG, Ns), K = goto, member(label(N, PL)-KL, Ns)
-    ;   member(igoto(PG, Ln)-KG, Ns), K = igoto, member(N, As), member(label(N, PL)-KL, Ns) ),
+    ;   member(igoto(PG, Ln)-KG, Ns), K = igoto, member(N, As), member(label(N, PL)-KL, Ns)
+    ),
     member(decl(PD)-KD, Ns), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG).
+ck_goto_bypass(_, Ln, switch) :- nb_getval('$ck_gs', Ns), member(case(Ln)-_, Ns).
 ck_gs(X, _) :- var(X), !.
-ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), ck_gs_args(Is, [I|P]).
+ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), ck_gs_args(Is, [I|P]), nb_setval('$ck_gs_open', O).
 ck_gs(label(_, N, S), P) :- atom(N), !, ck_gs_note(label(N, P)), ck_gs(S, P).
 ck_gs(goto(Ln, N), P) :- atom(N), !, ck_gs_note(goto(N, P, Ln)).
 ck_gs(igoto(Ln, _), P) :- !, ck_gs_note(igoto(P, Ln)).
-ck_gs(declaration(_, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> ck_gs_note(decl(P)) ; true ).
-ck_gs(defer(_, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ck_gs_note(decl(P)) ; true ).
+ck_gs(declaration(_, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> ck_gs_decl(P) ; true ).
+ck_gs(defer(_, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ck_gs_decl(P) ; true ).
+ck_gs(switch(_, E, S), P) :- !, ck_gs(E, P), nb_getval('$ck_gs_sw', Sw0), nb_setval('$ck_gs_sw', sw(P)), ck_gs(S, P), nb_setval('$ck_gs_sw', Sw0).
+ck_gs(case(L, _, S), P) :- !, ck_gs_case(L, P), ck_gs(S, P).
+ck_gs(default(L, S), P) :- !, ck_gs_case(L, P), ck_gs(S, P).
+ck_gs(for(_, decl(_, Vs), _, _, S), P) :- !, ck_gs_into(( ck_initialized_local(none, Vs) -> true ; fail ), S, P).
+ck_gs(stmt_expr(S), P) :- !, ck_gs_into(true, S, P).
+ck_gs(try(_, B, Cs), P) :- Cs \= [catch(terminate, _)], !, ck_gs_into(true, B, P), ck_gs(Cs, P).
 ck_gs(S, P) :- compound(S), !, S =.. [_|As], ck_gs_args(As, P).
 ck_gs(_, _).
+%% S in a scope of its own, which a jump into S enters where G holds
+ck_gs_into(G, S, P) :- nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), ( call(G) -> ck_gs_decl([I|P]) ; true ), ck_gs(S, [I|P]), nb_setval('$ck_gs_open', O).
+%% a switch's label, noted where a block between it and its switch has such a declaration before it: '$ck_gs_open' holds the
+%% blocks open that do, so that a label asks its few blocks alone
+ck_gs_case(L, P) :- ( integer(L), nb_getval('$ck_gs_sw', sw(SP)), nb_getval('$ck_gs_open', O), O \== [], append(New, SP, P), !, member(I, New), memberchk(I, O) -> ck_gs_note(case(L)) ; true ).
+ck_gs_decl(P) :- ck_gs_note(decl(P)), ( P = [I|_] -> nb_getval('$ck_gs_open', O), nb_setval('$ck_gs_open', [I|O]) ; true ).
 ck_gs_args([], _).
 ck_gs_args([A|As], P) :- ck_gs(A, P), ck_gs_args(As, P).
 ck_gs_note(X) :- nb_getval('$ck_gs_n', K0), K is K0 + 1, nb_setval('$ck_gs_n', K), nb_getval('$ck_gs', L), nb_setval('$ck_gs', [X-K|L]).
@@ -944,6 +962,11 @@ ck_ref_decl(N, T0, Init00, T, Init) :-
     ;   T = T0, Init = Init00,
         ( nb_getval('$ck_refs', Rs), memberchk(N, Rs) -> ccl_delete_one(Rs, N, Rs1), nb_setval('$ck_refs', Rs1) ; true ) ).
 ck_is_ref(N) :- nb_getval('$ck_refs', Rs), memberchk(N, Rs).
+%% A REFERENCE OWNS NOTHING THAT ITS SCOPE'S END COULD LEAK (1.6.196; [dcl.ref]): `int &g = p->k;' over a global pointer p, `for (int &x :
+%% p->a)' and `const int &a = n::A;' of an enumerator were `plain pointer not consumed: 'g'', the pointer that the check has for
+%% the reference taken for one to new memory; one bound to an object of a new-expression, `int &r = *new int;', holds it still
+ck_ref_to_place(N, Init) :- ck_is_ref(N), \+ ( ck_sub_term(X, Init), compound(X), ck_new_memory_call(X) ).
+
 %% A REFERENCE BOUND TO A MEMBER OF AN XVALUE BINDS THE MEMBER'S PLACE (1.6.152; [dcl.init.ref]/5.3, [expr.ref]/6.2): `double &&z =
 %% std::move(a).val;', the desugaring's `move(a.val)', and `int &&k = static_cast<A &&>(a).k;' move nothing -- the first was `move of a
 %% non-owner: 'a.val'' over a local and the second reference of two `plain pointer not consumed'
@@ -993,7 +1016,7 @@ ck_static_value(u16str(_)) :- !.
 ck_static_value(u32str(_)) :- !.
 ck_static_value(u8str(_)) :- !.   % C23's and C++20's u8 literal (0.196)
 ck_static_value(label_addr(_, _)) :- !.   % GNU's address of a label: code, which lives as long as the program (1.6.79)
-ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.   % a code or a frame address, which nothing frees (1.6.81)
+ck_static_value(call(id(F), _)) :- memberchk(F, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr', '__builtin_thread_pointer']), !.   % a code or a frame address, which nothing frees (1.6.81)
 ck_static_value(E) :- ck_global_slot(E), !.   % a pointer read out of a plain slot of the program's global object (1.6.31, ck_global_slot/1)
 ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
@@ -2428,9 +2451,9 @@ ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dea
 %% body that only the goto reaches never walked, where clang builds it; the body is walked from the goto's edge, as a block's is
 %% (1.6.79), and the loop from where that pass ends, a for's step first and a do's condition with it. A body that breaks or
 %% continues, and a for that declares its variable, stay `not_checked'
-ck_stmt(while(L, C, S), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_stmt(while(L, C, S), St1, St).
-ck_stmt(do(L, S, C), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_stmt(while(L, C, S), St1, St).
-ck_stmt(for(L, Init, C, Step, S), dead, St) :- Init \= decl(_, _), ck_loop_label(S), !, ck_stmt(S, dead, St1), ( Step == none -> St2 = St1 ; ck_expr(Step, St1, St2) ), ck_stmt(for(L, none, C, Step, S), St2, St).
+ck_stmt(while(L, C, S), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_loop_again(while(L, C, S), St1, St).
+ck_stmt(do(L, S, C), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_loop_again(while(L, C, S), St1, St).
+ck_stmt(for(L, Init, C, Step, S), dead, St) :- Init \= decl(_, _), ck_loop_label(S), !, ck_stmt(S, dead, St1), ( ( Step == none ; St1 == dead ) -> St2 = St1 ; ck_expr(Step, St1, St2) ), ck_loop_again(for(L, none, C, Step, S), St2, St).
 %% ... AND ONE WHOSE BODY BREAKS OR CONTINUES (1.6.103): the loop is walked as a live one is, its first pass from the dead state, so
 %% that the goto's edge at the label starts the pass; a break's and a continue's frames are closed to the depth of the loop's
 %% start, which a dead state does not hold, so the loop's record keeps the length of the frames' path there (ck_loop_enter/2,
@@ -2448,7 +2471,7 @@ ck_stmt(for(L, decl(_, Vs), C, Step, S), dead, St) :- ck_holds_label(S), !,
     ccl_scope_push, ck_bpath_push, ck_dead_decls(none, Vs),
     ck_stmt(for(L, none, C, Step, S), dead, St1), ck_scope_end(St1, St), ck_bpath_pop, ccl_scope_pop.
 ck_stmt(declaration(_, Sto, _, Vs), dead, dead) :- !, ck_dead_decls(Sto, Vs).   % a declaration that a goto jumps past (1.6.131, below)
-ck_stmt(S, dead, dead) :- S \= label(_, _, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
+ck_stmt(S, dead, dead) :- S \= label(_, _, _), S \= case(_, _, _), S \= default(_, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
 ck_stmt(block(Is), St0, St) :- !, ck_sj_mark(M), ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Is, St1, St2), ck_scope_end(St2, St), ck_bpath_pop, ccl_scope_pop, ck_sj_dead_block(St, Is, M).
 ck_stmt('$splice'(Is), St0, St) :- !, ck_stmts(Is, St0, St).
 ck_stmt(declaration(L, Sto, Base, Vs), St0, St) :- !, ck_line(L), ( memberchk(Sto, [static, extern]) -> ck_note_statics(Vs) ; true ), ck_decls(Vs, St0, St1), ccl_note_block_constants(Base, Vs),
@@ -2459,6 +2482,7 @@ ck_stmt(directive(_, _), St, St) :- !.
 ck_stmt(include(_, _, _), St, St) :- !.
 ck_stmt(static_assert(_, _, _), St, St) :- !.
 ck_stmt(expr(_, bind_ref(_, E)), St0, St) :- !, ck_expr(E, St0, St).   % a REFERENCE MEMBER BOUND: the object outlives its holder, as a reference capture's does -- the safe part follows neither
+ck_stmt(expr(L, born(P, E)), St0, St) :- !, ck_stmt(expr(L, assign('=', P, E)), St0, St).   % an object made where it stands (1.6.196)
 ck_stmt(empty, St, St) :- !.
 ck_stmt(expr(L, E), _, _) :- ck_dropped_value(E), !, ck_line(L), ck_fail(dropped_temporary, temporary, E).   % a call's value that has a drop, thrown away (0.262)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % new memory thrown away (0.309)
@@ -2519,13 +2543,13 @@ ck_stmt(label(Ln, L, S), St0, St) :- !, ck_label_in(L, Ln, St0, StL), ck_stmt(S,
 ck_stmt(switch(L, E, S), St0, St) :- !, ck_line(L),
     ck_cond_expr(E, St0, St1),
     ( S = block(Is) -> true ; Is = [S] ),
-    ck_switch_defers(Is, no),
-    ccl_scope_push, ck_bpath_push, ck_push(St1, St2), ck_switch_entry(E, Is, St1, St2, Entry, Miss), ( Entry = sj(_, _) -> Start = dead ; Start = St2 ), ck_loop_enter(St2, switch), ck_switch_items(Is, Entry, Start, St3), ck_loop_leave(Brk),   % no statement before a switch's first label is reached: a setjmp's roads start at their labels (1.6.129)
-    ck_merge_all([St3|Brk], St4), ( ck_has_default(Is) -> St5 = St4 ; ck_merge(St4, Miss, St5) ),
+    ck_switch_defers(Is, no), ck_case_flat(Is, Fl), ( nb_current('$ck_sw', Sw0) -> true ; Sw0 = [] ),
+    ccl_scope_push, ck_bpath_push, ck_push(St1, St2), ck_switch_entry(E, Fl, St1, St2, Entry, Miss), ( ( Entry = sj(_, _) ; Is = [I1|_], I1 \= case(_, _, _), I1 \= default(_, _), ck_inner_label(I1) ) -> Start = dead ; Start = St2 ), ck_case_edges(Is, Entry), ck_loop_enter(St2, switch), ck_switch_items(Is, Entry, Start, St3), ck_loop_leave(Brk), nb_setval('$ck_sw', Sw0),   % no statement before a switch's first label is reached: a setjmp's roads start at their labels (1.6.129)
+    ck_merge_all([St3|Brk], St4), ( memberchk(default(_, _), Fl) -> St5 = St4 ; ck_merge(St4, Miss, St5) ),
     ck_scope_end(St5, St), ck_bpath_pop, ccl_scope_pop.
 ck_stmt(assume(L, E), St0, St) :- !, ck_line(L), ck_expr(E, St0, St).   % C++23's [[assume(e)]]: its expression is read, nothing else
-ck_stmt(case(_, _, S), St0, St) :- !, ck_stmt(S, St0, St).
-ck_stmt(default(_, S), St0, St) :- !, ck_stmt(S, St0, St).
+ck_stmt(case(L, E, S), St0, St) :- !, ck_case_in(L, E, St0, St1), ck_stmt(S, St1, St).
+ck_stmt(default(L, S), St0, St) :- !, ck_case_in(L, default, St0, St1), ck_stmt(S, St1, St).
 %% GNU'S ASM STATEMENT (0.215): its inputs are read and its outputs written, as an expression's operands are; an output
 %% whose value carries a pointer (ck_carries_type/1: a pointer, an array of them, a struct holding one) is refused by
 %% name, since the safe part follows no pointer that an asm makes. `asm goto''s labels (0.231) are each a `goto''s edge,
@@ -2536,8 +2560,13 @@ ck_stmt(gnu_asm(L, ext(_, _, Os, Is, _, Ls)), St0, St) :- !, ck_line(L), ck_asm_
 ck_stmt(S, _, _) :- functor(S, F, _), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(F), where(Fn, line(L)))).   % a form of C++'s later steps
 %% A BLOCK THAT HOLDS A LABEL IS WALKED IN DEAD CODE (1.6.79): `goto in; { int a = 4; in: r = 2; }' was `not_checked', the block
 %% that only the goto reaches never walked; its label takes the goto's edge, as one at the function's own level does
-ck_block_label(block(Is)) :- is_list(Is), ck_sub_term(X, Is), nonvar(X), X = label(_, _, _), !.
+ck_block_label(block(Is)) :- is_list(Is), ck_holds_label(Is).
 ck_holds_label(T) :- ck_sub_term(X, T), nonvar(X), X = label(_, _, _), !.
+ck_holds_label(T) :- nb_current('$ck_sw', [_|_]), ck_inner_label(T).   % ... or a label of the switch around it (1.6.196, ck_case_edges/2)
+%% ... a body whose pass from the label ends each path -- `goto in; for (;;) { in: return 3; }' -- has no pass after it (1.6.196): the
+%% walk asked the loop again from the dead state, whose body holds the label still, and did not end
+ck_loop_again(_, dead, dead) :- !.
+ck_loop_again(S, St0, St) :- ck_stmt(S, St0, St).
 ck_loop_label(S) :- ck_holds_label(S), \+ ( ck_sub_term(X, S), nonvar(X), ( X = break(_) ; X = continue(_) ) ).   % a loop's body of a label and no exit of its own (1.6.97)
 %% A DECLARATION THAT A GOTO JUMPS PAST, IN CODE THAT NO OTHER PATH REACHES, IS A DECLARATION WITH NO INITIALIZER AT THE LABEL
 %% (1.6.131; C17 6.8.6.1 and 6.2.4/6: the object lives from its block's entry, and its value is indeterminate where the jump
@@ -2791,11 +2820,32 @@ ck_switch_entry(E, Is, St1, _, sj(First, Second), Second) :- St1 = st(_), ck_set
 ck_switch_entry(_, _, _, St2, St2, St2).
 ck_label_entry(sj(First, Second), V, E0) :- !, ( V \== default, ck_zero(V) -> E0 = First ; E0 = Second ).
 ck_label_entry(Entry, _, Entry).
-ck_case_zero(Is) :- member(I, Is), ck_case_zero_(I), !.
-ck_case_zero_(case(_, V, S)) :- ( ck_zero(V) -> true ; ck_case_zero_(S) ).
-ck_case_zero_(default(_, S)) :- ck_case_zero_(S).
-ck_has_default(Is) :- member(default(_, _), Is), !.
-ck_has_default(Is) :- member(case(_, _, S), Is), ck_has_default([S]), !.
+ck_case_zero(Fl) :- member(case(_, V, _), Fl), ck_zero(V), !.
+%% A SWITCH'S LABEL IN A STATEMENT NESTED IN ITS BODY (1.6.196; C17 6.8.4.2/2-3 and 6.8.1/2, [stmt.switch]/4: a label belongs to
+%% the closest switch around it, whatever statements stand between them): Duff's device, `switch (c % 4) { case 0: do { n++; case 3:
+%% n++; ... } while (--k > 0); }', and `if (0) { case 1: ... }' lost each such label, in the lowering and here, with no word,
+%% and the program did what no case said. ck_case_flat/2 gives the labels of a switch's body in the order of the text, each
+%% with no statement; the switch's jump to one that is not at its body's own level is an edge as a forward goto's is
+%% ('$ck_fwd', ck_label_in/4), so that the blocks that it enters, the declarations that it jumps past and the loops that it
+%% enters are followed as a goto's are; '$ck_sw' names the switches open, since two of them may hold one label
+ck_case_flat(Is, Fl) :- findall(X, ck_own_label(Is, X), Fl).
+ck_own_label(T, X) :- compound(T),
+    (   T = case(L, E, S) -> ( X = case(L, E, empty) ; ck_own_label(S, X) )
+    ;   T = default(L, S) -> ( X = default(L, empty) ; ck_own_label(S, X) )
+    ;   T = switch(_, _, _) -> fail
+    ;   arg(_, T, A), ck_own_label(A, X) ).
+%% ... those of the nested statements alone
+ck_nested_label(Is, X) :- member(I, Is), ck_past_labels(I, S), ck_own_label(S, X).
+ck_past_labels(case(_, _, S0), S) :- !, ck_past_labels(S0, S).
+ck_past_labels(default(_, S0), S) :- !, ck_past_labels(S0, S).
+ck_past_labels(S, S).
+ck_case_edges(Is, Entry) :- findall(X, ck_nested_label(Is, X), Xs), ( nb_current('$ck_sw', Sw) -> true ; Sw = [] ),
+    ( nb_current('$ck_bid', B) -> true ; B = 0 ), nb_setval('$ck_sw', [B|Sw]), ck_bpath_root(GP), ck_case_edges_(Xs, B, GP, Entry).
+ck_case_edges_([], _, _, _).
+ck_case_edges_([X|Xs], B, GP, Entry) :- ( X = case(L, V, _) -> true ; X = default(L, _), V = default ), ck_label_entry(Entry, V, E0),
+    nb_getval('$ck_fwd', F0), nb_setval('$ck_fwd', [g('$case'(B, L, V), E0, GP, L)|F0]), ck_case_edges_(Xs, B, GP, Entry).
+ck_case_in(L, V, St0, St) :- nb_current('$ck_sw', [B|_]), nb_getval('$ck_fwd', F), memberchk(g('$case'(B, L, V), _, _, _), F), !, ck_label_in('$case'(B, L, V), L, St0, St).
+ck_case_in(_, _, St, St).
 %% A CASE LABEL AFTER A DEFER OF THE SWITCH'S OWN BLOCK (0.262), or of a block in it (1.6.25) -- a `defer', an object's drop, a C++ local's destructor
 %% -- is refused, `goto_over_defer': the jump from the switch passes the defer, which runs at the block's end all the
 %% same, over an object never set (C++'s [stmt.dcl]/3, "jump bypasses variable initialization")
@@ -2806,6 +2856,7 @@ ck_switch_defers([defer(_, Tag, _)|Is], Seen0) :- !, ( ck_jumpless_defer(Tag), S
 ck_switch_defers([declaration(_, Sto, _, Vs)|Is], Seen0) :- ck_initialized_local(Sto, Vs), !, ( Seen0 == yes -> Seen = yes ; Seen = clang ), ck_switch_defers(Is, Seen).   % C++: an initialization (1.6.25)
 ck_switch_defers(['$splice'(Ss)|Is], Seen) :- !, append(Ss, Is, Is1), ck_switch_defers(Is1, Seen).   % C23's declaration after a label, and its object's drop
 ck_switch_defers([block(Bs)|Is], Seen) :- is_list(Bs), !, ck_switch_defers(Bs, Seen), ck_switch_defers(Is, Seen).   % A NESTED BLOCK'S CASE LABEL after its block's defer (1.6.25): `case 1: { D d; case 2: ...}' was built, a jump past d's construction; the block's defers end with it
+ck_switch_defers([S|Is], Seen) :- S \= switch(_, _, _), ccl_stmt_kids(S, Ks), !, ( member(K, Ks), ck_switch_defers([K], Seen), fail ; true ), ck_switch_defers(Is, Seen).   % ... and one in a loop, a branch or a labeled statement (1.6.196)
 ck_switch_defers([_|Is], Seen) :- ck_switch_defers(Is, Seen).
 ck_case_label(default, default) :- !.
 ck_case_label(E, N) :- ( E = int(V) -> true ; E = chr(V) -> true ; V = '...' ), atomic_list_concat([case, ' ', V], N).
@@ -2846,7 +2897,7 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
             ;   ck_borrowing_type(T), ck_borrows_from(Init, St5a, P0) -> ck_complit_key(St5a, P0, St5b, P), ck_bind_var(N, P, var(N, Init), St5b, St6)   % a closure of a reference capture is a borrow of the captured local (0.100)
             ;   ck_is_pointer_type(T), ck_plain_value(St5a, Init, _) -> ck_declare(St5a, N, null, St6)   % A POINTER only (0.100): `int x = n' had made x an owner in the null state, and a closure capturing x by value borrowed it                 % a COPY OF A NULL, OR OF A LOCAL WITH NO OWNERSHIP STATE, IS NULL TO THE CHECK (0.99): `int *q = p' with p null was a fresh value, and q `not consumed'; and its sum with an integer, and of an anchored pointer (0.299, ck_plain_value/3)
             ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_static_value(Init) -> ck_static_name(Init, SN), ck_bind_var(N, static(SN), var(N, Init), St5a, St6)   % STATIC STORAGE, a borrow that nothing ends (0.294)
-            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(Init) -> ck_declare(St5a, N, loose, St6), ck_note_realloc(N, Init)
+            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(Init), \+ ck_ref_to_place(N, Init) -> ck_declare(St5a, N, loose, St6), ck_note_realloc(N, Init)
             ;   ck_is_pointer_type(T), ck_null(Init), \+ ck_is_static(N) -> ck_declare(St5a, N, none, St6)   % A PLAIN POINTER DECLARED NULL IS A KEY OF ITS FRAME (1.6.20), a static local's kept as it was, one that holds nothing the check follows: in no frame, a label's join took it for a declaration that a goto jumped over
             ;   ck_no_owner_behind(N, T, Init, var(N, Init)), ck_note_static_copy(N, T, Init), St6 = St5a ) ) ),
     ck_decls(Vs, St6, St).
@@ -3344,7 +3395,7 @@ ck_skipped_owner(S0, K, L) :- ( memberchk(S0, [loose, array]) -> ck_fail(goto_wi
 %% the walk of a function's body, again while a back edge changes a label's state
 ck_walk_body(Body, St0, St) :- ck_walk_snapshot(Snap), nb_setval('$ck_seed', []), nb_setval('$ck_sj_seed', []), findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), Ns0), sort(Ns0, Ns), nb_setval('$ck_addr_labels', Ns), ck_walk_iter(Body, St0, Snap, 1, St).
 ck_walk_iter(Body, St0, Snap, I, St) :-
-    ck_walk_restore(Snap), nb_setval('$ck_bpath', []), nb_setval('$ck_labels', []), nb_setval('$ck_fwd', []), nb_setval('$ck_dds', []), nb_setval('$ck_back', []), nb_setval('$ck_setjmps', []), nb_setval('$ck_sj_seq', 0), nb_setval('$ck_sj_writes', []), nb_setval('$ck_sj_walking', []), nb_setval('$ck_sj_vol', []),
+    ck_walk_restore(Snap), nb_setval('$ck_bpath', []), nb_setval('$ck_labels', []), nb_setval('$ck_sw', []), nb_setval('$ck_fwd', []), nb_setval('$ck_dds', []), nb_setval('$ck_back', []), nb_setval('$ck_setjmps', []), nb_setval('$ck_sj_seq', 0), nb_setval('$ck_sj_writes', []), nb_setval('$ck_sj_walking', []), nb_setval('$ck_sj_vol', []),
     ck_stmt(Body, St0, St1),
     ck_undeclared_label(Body), nb_getval('$ck_fwd', Pend), ( Pend = [g(PL, _, _, PLn)|_] -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
     nb_getval('$ck_back', Back), nb_getval('$ck_seed', Seed0), ck_seed_merge(Back, Seed0, Seed1),
@@ -3593,6 +3644,7 @@ ck_expr(delete_array(E), St0, St) :- !, ck_expr(call(id(free), [E]), St0, St).
 ck_expr(delete_poly(E, D, _), St0, St) :- !, ck_quiet(ck_expr(D, St0, St1)), ck_expr(call(id(free), [E]), St1, St), ck_dtor_throw_point(D, St).   % the destructor, then the free of the complete object (0.108)
 ck_expr(alloc(_, _, Call), St0, St) :- !, ( Call = call(AF, As) -> ck_exprs(As, St0, St), ck_throw_point(AF, St) ; St = St0 ).   % a new-expression's block (0.202): the allocation function's arguments read, the block fresh
 ck_expr(dealloc(D, _, X), St0, St) :- !, ( D == none -> St1 = St0 ; ck_quiet(ck_expr(D, St0, St1)) ), ck_expr(call(id(free), [X]), St1, St), ck_dtor_throw_point(D, St).   % a delete-expression (0.202): the destructor, then the block given back -- a free of the pointer to the check
+ck_expr(call(id(F), Args), St0, St) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, Args, ok(N)), N \== F, !, ck_expr(call(id(N), Args), St0, St).   % clang's overloadable (1.6.196)
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
 ck_expr(call(id(F), [addr(_)]), St, St) :- ck_lib_dtor(F), !.   % a library object's destructor reads nothing it holds (0.216)
@@ -4012,10 +4064,11 @@ ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
 ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ( ck_c_nx(V) -> NX = ' noexcept' ; NX = '' ),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
-ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1) ; B1 = B0 ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
+ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
 %% ... a pointer's qualifiers after its glyph, in clang's order, `int *const volatile restrict' (1.6.24: `volatile' and
 %% `restrict' were left out, `'int' vs 'int'' for clang's `'int' vs 'volatile int''), and a base's, `const volatile int'
-ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws0), ( ck_c_as_text(Q, AT) -> append(Ws0, [AT], Ws) ; Ws = Ws0 ), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+ck_c_as_text(Q, T) :- is_list(Q), member(gattr(as(N)), Q), !, atomic_list_concat(['__attribute__((address_space(', N, ')))'], T).   % clang's address_space (1.6.196, ccl_as_take/2)
 ck_c_bound_text(int(K), K) :- !.
 ck_c_bound_text(_, '').
 %% ... a pointer's declarator and its glyph: `*', and `^' of Apple's block pointer, `void (^)(void)' as clang spells it (1.6.14),

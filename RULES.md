@@ -335,13 +335,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   reference build too, with its exit status and its words, lists both objects' undefined and weak symbols (`nm -m`), and
   writes the reads of the fixture's headers (`NAME.reads`). (1.6.166)
 - `sh test/gates.sh` runs the toolchain check first (0.223), then the flow gate (`test/flow.sh`), then the reader,
-  compile, driver and objects gates, the proof and the cross gate one after another, then the library read
-  (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): ten gates
+  compile, driver, lists (1.6.196) and objects gates, the proof and the cross gate one after another, then the library read
+  (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): eleven gates
   after the check. Each prints `== NAME: GREEN in N s` or `== NAME: RED (exit N) in N s`. The first RED stops the
   chain, by its exit status, never by a log read. A full pass prints `ALL GREEN`. The flow gate is first because it
   runs nothing and takes a minute: a mis-edit that it can see (a call that nothing answers, a name given twice) stops
   the chain there, where the C++ gate met it after an hour. The ccllib gate is last: its C++ builds read the summaries
   that the library read left warm. (0.105, 0.144, 0.273)
+- THE LISTS' GATE, `test/lists.sh`, HOLDS A PROGRAM A LINE TO CLANG'S OWN RUN: `test/c/GROUP/AREA/LIST` has the lines
+  `TOPIC|MODE|FILE|FLAGS`, a `.c` for cicilang and clang, a `.cpp` for cicilang++ and clang++ over libc++, and the lines of
+  one topic are one line of the gate. The modes: `w`, the words and the exit status of `-fsyntax-only`; `l`, those of `-c`;
+  `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
+  run; `e` and `f`, where clang cannot judge -- ccllib, the language's own forms, the safe part --, the program's output
+  and a refusal's words held to `NAME.expect`. A probe that was written for a rule is a line here and needs no check of
+  the driver gate and no kept output, so nothing that clang says can be copied wrong. `LISTS_ONLY='ERE'` runs the lines
+  whose `AREA|TOPIC|MODE|FILE|FLAGS` matches. It runs after the driver gate, four lines at a time, each cicilang run under
+  2800 MB of address space and a time cap. (1.6.196)
 - THE CHAIN RUNS OVER A LIBC++: `LLVM=/usr/lib/llvm-23 sh test/gates.sh`, then the library read, the C++ gate and the
   ccllib gate over each other tree, `LLVM=/usr/lib/llvm-18`, `-21` and `-22` (the C gates do not read libc++). The tree
   is read and linked (`ccl_cxx_dirs`); without `$LLVM` the newest installed one is, libc++ 23 on the Ubuntu box. The
@@ -4474,6 +4483,53 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   inline` definition is the first, `redefinition of a 'extern inline' function 'k' is not supported in C99 mode`, as
   clang's default gnu17 says; under `-std=c99`, `c11`, `c17` and `c23`, and where it is the second, `redefinition of
   'k'`. The driver gate's two checks, the second over two files in one build.
+- GCC'S `ifunc`, `weakref`, `naked`, `visibility` AND `tls_model` AND CLANG'S `internal_linkage` (1.6.196; GCC's manual, the common
+  function and variable attributes; `ccl_gattr_word/2`, `ccl_sym_word/2`, `ccl_weakref_note/0`, `ir_gattr_any/3`,
+  `ir_vis_word/5`, `ir_tls_word/3`, `ir_ifunc_def/4`, `ir_naked_body/3`): each is the declarator's `gattr(K)`, taken in GNU's
+  syntax and in the brackets' (`ccl_sym_scoped/2`, where `[[gnu::weak]]`, `[[gnu::alias("f")]]` and `[[gnu::section("s")]]`
+  were dropped too), and the lowering writes LLVM's own word: `@f = ifunc i32 (i32), ptr @resolve`, the resolver's symbol
+  asked of the unit as an alias's target is; a weakref's name is its target's symbol, `extern_weak` while no other name of the
+  unit asks it (`ir_note_extern/2`); `define hidden`, `external hidden global`, `protected` where the format has it;
+  `thread_local(initialexec)`; `internal`, which C++ makes `static` at a namespace's scope (`ccl_intlink_sto/2`); and a naked
+  function has LLVM's `naked`, no slot of a parameter and no code beside its asm. They were read and dropped: an ifunc and a
+  weakref met the link, every hidden name was exported, a naked function had a prologue -- on arm64 each call lost sixteen
+  bytes of the stack -- and a false `-Wreturn-type`. A name's attribute is any declaration's of it (`ir_gattr_any/3`), so an
+  earlier prototype's `weak` holds for the definition. In a C++ library header's read all but alias and section are dropped as
+  before (`ccl_sym_here/1`): libc++ writes `hidden` on each of its functions. A static local takes its `section` and its
+  `tls_model` as a global does. `sym1.c`, `sym4.c`.
+- ... THE VISIBILITY OF A REGION, OF A CLASS AND OF A BUILD (1.6.196; GCC's manual, Visibility Pragmas; `pp_decl_pragma/2`,
+  `ccl_dst_pass/3`, `ccl_dst_gattrs/3`, `ccl_vis_split/3`, `ir_cls_vis/2`, `ir_rtti_vis/2`): `#pragma GCC visibility push(hidden)`
+  and `pop`, `_Pragma`'s form too, are tokens that the reader's pass turns into the state of the items after them,
+  `tok(pragma, dst(Vs), L)`, where an item of the file, of a namespace or of a linkage specification begins; a declarator that
+  says no visibility of its own takes the state's. The state crosses the program's own header both ways, as `#pragma pack`'s
+  cap does (`'$pp_dst_incs'`), and such a header's read is kept in no store. A class's attribute, a namespace's
+  `[[gnu::visibility("hidden")]]` and the state are the marker `vis(K)` of the class: its members, its tables, its typeinfo and a
+  template's instance over it are hidden. `-fvisibility=K` is the word of a definition that says none, never a declaration's nor
+  the C++ library's. All were dropped, and a shared library exported each inner name. `sym2.c`, `sym3.cpp`, each under the flag
+  and with none, asked by `dlsym`.
+- ... AND THEIR FAULTS, in clang's words (1.6.196; `ir_naked_body/3`, `ir_section_note/3`, `ir_sym_faults/3`, `pp_vis_fault/2`,
+  `pp_vis_more/3`): `non-ASM statement in naked function is not supported`, the first alone, and `parameter references not allowed
+  in naked functions`, each with `attribute is here`; `'s2' causes a section type conflict with 's1'` with `declared here`, where
+  a constant, a written object and a function are of three kinds and the first definition in a section gives it its own (a
+  tentative one in C is none); `weakref declaration must have internal linkage`, `weakref declaration of 'f' must also have an
+  alias attribute`, `weak declaration cannot have internal linkage`; the pragma's `no matching #pragma visibility push`, an
+  error, and its warnings of a missing parenthesis, a missing name, an unknown kind and extra tokens; and C's `this pragma cannot
+  appear in struct declaration`. `symw1.c` to `symw5.cpp`. The lowering says a word of its own at a line that it names by
+  `ir_say/2`, `say(Words, Flag, Notes)`, `error` the flag of one that the build goes on from.
+- AN ASM LABEL OF ANY CHARACTERS (1.6.196; `ir_asm_sym/2`, `ir_sym_plain/1`): `int v __asm__("a b")` and `__asm__("vc@@8")` are LLVM's
+  quoted names; the text wrote `@a b`, `LLVM: ir_parse_failed`. `sym1.c`.
+- A FUNCTION'S CALLING CONVENTION (1.6.196; GCC's manual, x86 Function Attributes; clang's AttributeReference; `ccl_cc_word/2`,
+  `ccl_add_cc/3`, `ccl_cc_take/3`, `ccl_cc_inherit/3`, `ir_cc_ll/2`, `ir_win64_abi/3`): `ms_abi`, `sysv_abi`, `regcall`,
+  `vectorcall`, `preserve_most`, `preserve_all`, `preserve_none`, `swiftcall`, `swiftasynccall` and `aarch64_vector_pcs` are the
+  function type's `gattr(cc(K))`, on the declarator's function or on the one that its pointer names -- a member's, a parameter's
+  and a cast's among them, and `(__attribute__((ms_abi)) *p)`, which was a syntax error --, and a function declared again with none
+  takes its earlier declaration's. The lowering writes LLVM's convention before the result at the definition, the declaration and
+  each call. `ms_abi` on x86-64 has the Windows ABI's classes: an aggregate of 1, 2, 4 or 8 bytes an integer, any other and an
+  __int128 a pointer to a copy, `<2 x i64>` an __int128's result, no extension but a bool's, and `__builtin_ms_va_list` a pointer into
+  eight-byte slots; `$ir_cc` is the convention of the signature or the call that is written. A regcall function's symbol in C is
+  `__regcall3__f`; in C++ the function types of `ms_abi`, `swiftcall` and `swiftasynccall` have the vendor's qualifier,
+  `PU6ms_abiFiiE`. Each was dropped with no word: a call of an ms_abi function handed its arguments in the wrong registers.
+  `cconv1.c` (at -O0 and -O2, where LLVM makes a call of another convention unreachable), `cconv2.cpp`, `cconv3.c`, `cconv4.c`.
 - GCC'S `weak`, `alias("target")` AND `section("name")` (1.6.40, reader 220, lowering 209; GCC's manual, the common
   function and variable attributes): each, `__weak__`, `__alias__` and `__section__` too, a note of the item's scan
   (`ccl_gattr_note/1` in `ccl_layout_scan/1`), reset with the other notes of an item (`ccl_run_notes_reset/0`, which
@@ -6774,6 +6830,33 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   noted (`ccl_note_module`). `export` before an item or a braced group notes its names (`ccl_note_export`). `import
   <h>;` and `import "h";` are includes; `import M;` reads M's interface unit (`ccl_import`), else refuses
   `module_not_found(N)`. (0.108, 0.110)
+- USING ENUM, AND A USING-DECLARATION OF AN ENUMERATOR (1.6.196; [enum.udecl], [namespace.udecl]/1): the enumerators
+  are names of the scope that the declaration stands in. `ccl_ue_note/2` puts each in the block's frame of the symbol
+  table as `'$ue'(N)-Path`, or in the file's or the namespace's list, and a bare use that finds one before any other
+  declaration of the name is read as the path, `E::t` (`ccl_ue_name/2`); a class's `using enum E;` is read as the
+  constants `static constexpr E t = E::t;`, so that `S::t` names them. `enum { t = 11 }; enum class E { t = 5 }; ... {
+  using enum E; t }` was 11 for clang++'s 5, and an outer local or a file's object of the name was read, with no word.
+  A scoped enumeration's enumerator is no name of the enumeration's scope (`ccl_use_known/1`; [dcl.enum]/11): `return
+  t;` built. A program with a `using enum` keeps its words from the rules of forms said by others
+  (`ccl_alike_spelled/1`), which would rename a local over them. Fixtures `test/c/group196/E/uenum1.cpp` to
+  `uenum6.cpp`, the check `using-enum`. (1.6.196)
+- A PATH NAMES NO LOCAL (1.6.196; [basic.lookup.qual]/1). `int &w = ::w;` over a using-directive's or an inline
+  namespace's w was bound to its own slot, with no word, and crashed; `int *v = &v::v;` was refused by the safe part:
+  a path in a declarator's own initializer is walked with the name declared (`cpp_self_init/4`). `auto p = n::f;` and
+  `auto a = n::arr;` beside a local of the name took the local's type in the reader, which now leaves the type to the
+  desugaring (`ccl_type_of/2` of `scoped`). `decltype((::o))` and `decltype((n::m))` over a path are references
+  (`cpp_decltype_paren/2`), where the declared name was a copy. `::f` before the file's f asks the file's scope alone,
+  where a namespace's f made it known (`ccl_use_ns_only/1`). Fixtures `path1.cpp` to `path6.cpp`, `shadow1.cpp` to
+  `shadow3.cpp` and `gpath1.cpp` of `test/c/group196/E`. (1.6.196)
+- A NAME THAT ITS NAMESPACE DECLARES FURTHER ON IS THE OUTER ONE (1.6.196; [basic.lookup.unqual]/4): `enum { A = 1 };
+  int v = 2; namespace n { int k() { return A * 100 + v; } enum { A = 9 }; int v = 7; }` was 907 for clang++'s 102,
+  with no word. The namespaces' pass notes what the unit's items have declared so far (`'$cpp_ns_seen'/2`) and leaves
+  the key of an enumerator, an object or a type out of an item before its declaration, where an enclosing scope has
+  the name already (`cpp_ns_not_late/3`); a function's name keeps the calls' road. Two namespaces' typedefs of one
+  name are keyed as a header's are (`cpp_ns_typedef_quals/4`): `typedef int T; namespace n { typedef long T; }` was
+  one T. A path whose last segment is a namespace and another namespace's enumeration, `n::t` beside `m::n::t`, is the
+  nearer one's from the namespace of the use (`cpp_ns_before_enum/3`, `'$cpp_ns_at'`). Fixtures `late1.cpp` to
+  `late3.cpp`, `nstypedef1.cpp`, `nsenum1.cpp` and `nsenum2.cpp` of `test/c/group196/E`. (1.6.196)
 
 ### Expressions and statements
 
@@ -9258,6 +9341,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `staticsv.cpp`, `widesv.cpp`. (0.115)
 - A header's inline global of an empty class is its zero bytes, no constructor run (`cpp_lazy_inline_var`): `nullopt`,
   `in_place`, `piecewise_construct`. (0.82)
+- THE INITIALIZER OF A STATIC DATA MEMBER DEFINED OUT OF ITS CLASS IS IN THE CLASS'S SCOPE (1.6.196;
+  [basic.lookup.unqual]/9): `int M::g = f();` and `int M::q = e + k;` over M's static function and constants were `use
+  of undeclared identifier`, or the file's function of the name. The reader opens the class's names while it reads the
+  initializer (`ccl_var_init_in/5`), and the desugaring walks it in the class. Fixtures `sminit1.cpp` and
+  `sminit2.cpp` of `test/c/group196/E`. (1.6.196)
 
 ### Defaulted and deleted members
 
@@ -18430,6 +18518,10 @@ in the first topic (The ccllib gate).
   `test/c/safe/interior_free.c`, `interior_handout.c`, `interior_maybe.c`, `copies_one_freed.c`, `copy_sum_test.c`;
   `test/c/run/stmtcopies.c` and `test/cpp/run/wholecopiescpp.cpp`, as clang's and clean under valgrind, and
   `test/cpp/deleted_interior.cpp`, refused (1.6.128). (1.6.126, 1.6.128)
+- A REFERENCE OWNS NOTHING (1.6.196; [dcl.ref]): the pointer that the check has for `int &g = p->k;` over a global
+  pointer p, for `for (int &x : p->a)` and for `const int &a = n::A;` of an enumerator was taken for one to new
+  memory, `plain pointer not consumed: 'g'`; one bound to a new-expression's object holds it still
+  (`ck_ref_to_place/2`). Fixtures `refloose1.cpp` to `refloose3.cpp` of `test/c/group196/E`. (1.6.196)
 
 ### Own arrays and their drains
 
@@ -20311,6 +20403,21 @@ in the first topic (The ccllib gate).
 - A range-for over an array is `for (int i = 0; i < N; i++) { T x = xs[i]; S }` for both passes
   (`ccl_for_each_as_for/2`); `auto &` and `auto &&` bind a reference. Any other range-for that reaches the lowering is
   `range_for_over_non_array`. (0.32)
+- A SWITCH'S LABEL IN A STATEMENT NESTED IN ITS BODY (1.6.196; C17 6.8.4.2/2-3, [stmt.switch]/4: a label belongs to
+  the closest switch around it, whatever statements stand between them). Duff's device, `switch (c % 4) { case 0: do {
+  n++; case 3: n++; ... } while (--k > 0); }`, `if (0) { case 1: ... }` and `{ { case 5: ... } }` lost each such label
+  with no word, and the program did what no case said. `ck_case_flat/2` gives the labels of a switch's body in the
+  order of the text, however deep, a nested switch's left out. The lowering makes each a target of its `switch`
+  instruction, and the label's block begins where the walk meets it (`ir_switch_open/4`, `ir_case_here/2`, `'$ir_sw'`
+  the switches open); the duplicates, the ranges and the switch's warnings ask the same list. The safe part takes the
+  jump to a nested label as a forward goto's edge (`ck_case_edges/2`, `ck_case_in/4`, `'$case'(Switch, Line, Value)`
+  in `'$ck_fwd'`), so that the declarations that it passes and the loops that it enters are followed as a goto's are;
+  the statements before a first label are reached by no path. A jump into the scope of a C++ initialization, a
+  cleanup, a for's declaration, a try block, a statement expression or a variable-length array is clang's `cannot jump
+  from switch statement to this case label` (`ck_gs_case/2`), and a goto's into a for's declaration or a try block its
+  own words. The constant evaluator goes on from a nested label (`cpp_eval_nested_hit/4`, `cpp_eval_into/5`). A loop
+  whose pass from a label ends each path has no pass after it (`ck_loop_again/3`): the walk of `goto in; for (;;) {
+  in: return 3; }` did not end. Fixtures `test/c/group196/E/nest1.c` to `nest11.c`, the check `nested-case`. (1.6.196)
 
 ### References, temporaries, moves and new (C++)
 
@@ -20483,6 +20590,19 @@ in the first topic (The ccllib gate).
   through the hidden pointer, its initializer built there (`ir_locals/2`), and a return of it is `ret void` after the
   defers (`ir_stmt_/1`); elsewhere it is a local of its own, as before. A free function's `nxif(E, Sto)` storage is its
   storage to the lowering (`ir_item/1`).
+- AN OBJECT IS BORN WHERE IT STANDS (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]/1). A call's prvalue of
+  the class, and a conditional whose arms are prvalues of it, is the global, the member, the element, the new object
+  or the captured copy that it initializes: the desugaring writes `born(Place, Value)` (`cpp_born_value/2`,
+  `cpp_born_elided/3`), and the lowering hands the callee the place (`ir_init/3`). `S g = mk(5);` over a class with a
+  destructor made a temporary, a copy and two destructions; `W w = {mk(1), 5};`, `: s(mk(x))`, `S s = mk(30);` of a
+  member and `new S(mk(6))` ran a copy constructor of the class's own; `S a[2] = {mk(1), mk(2)};` was the bytes of the
+  calls' slots, so that a class that holds its own address named a dead one; and `[s = mk(7)]` made two members by two
+  calls (`cpp_captures/5` takes each init-capture once) -- each with no word. A static local of a class with no
+  constructor takes a value that the run time makes. Fixtures `test/c/group196/E/birth1.cpp` to `birth6.cpp`, the
+  check `birth`. (1.6.196)
+- A REFERENCE TO CONST OVER A BIT-FIELD binds a temporary of its value (1.6.196; [class.bit]/3, [dcl.init.ref]/5.4;
+  `ir_ref_converts/3`, `cpp_bitfield_width/2`, one of an anonymous struct or union in the object among them), where it
+  was `address of bit-field requested`. Fixtures `refbits1.cpp` and `refbits2.cpp` of `test/c/group196/E`. (1.6.196)
 
 ### Statics, globals and initializers
 
@@ -22212,6 +22332,22 @@ in the first topic (The ccllib gate).
   no effect in an unevaluated context` at the read (`ccl_uneval_cpp/3`, `ccl_cpp_effect/1`): a step or an assignment of
   a scalar, a new, a delete or a throw; a class's own operator none, an inner such operand its own word alone, an
   operand over a template's parameter none. (`group196/D` unevalcpp.)
+- A REFERENCE OF STATIC STORAGE THAT THE RUN TIME BINDS (1.6.196; [basic.start.dynamic]/1, [stmt.dcl]/3,
+  [class.temporary]/6). `double &g = h('x');`, `int &w = hr();`, `int &r = *p;` at file scope or in a namespace, `int
+  &M::m = hr();` and `static int &w = hr();` in a function are bound where the unit's initialization function, or the
+  local's guard, reaches them (`expr(L, bind_ref(id(N), E))`, `ir_bind_ref/2`); one to const or an rvalue reference
+  over a value -- `const S &r = mk(5);`, `int &&rr = h();`, `const double &d = i;`, `const std::string &s = "text";`
+  -- names an object of its own, `$rt.N`, that every rule of a global or of a static local makes and destroys.
+  `cpp_static_ref/5` says which of the two an initializer asks, or that its address is a constant; a reference bound
+  to another one is bound to that one's object (`'$cpp_rt_ref'/2`). Each was `not lowered yet: global_init(...)`, and
+  with no word `int &r5 = r1;` over a reference r1 read an address for an int, `const double &c = kc;` an int's bytes
+  for a double's, and `static int &r = k;` over a local k named an object that the unit has not. A bit-field's value
+  and a prvalue's member are temporaries too. Fixtures `test/c/group196/E/gref1.cpp` to `gref7.cpp`, the check
+  `static-ref`. (1.6.196)
+- `decltype(auto) d = (o);` IS `decltype((o)) d = o;` (1.6.196; [dcl.type.auto.deduct]/5): the reader keeps the
+  parentheses of a name or a member's access that the whole initializer is (`ccl_paren_auto/4`), so that d is a
+  reference, where it was a copy with no word; a global one's type is its initializer's decltype. Fixtures
+  `dparen1.cpp` and `dparen2.cpp` of `test/c/group196/E`. (1.6.196)
 
 ### Decimal floating types
 
@@ -22837,6 +22973,14 @@ in the first topic (The ccllib gate).
   `wcschr`, `wmemchr`, `wmemcmp`, `wmemcpy` and `wmemmove`, are library builtins (`ccl_lib_proto/4` by
   `ir_wchar_words/3`, the target's own `wchar_t`), declared again with other types in clang's words; C++'s
   `fmaximum_num` and `fminimum_num` are the math shapes of two of one type (`cpp_math_shape/3`).
+- A FUNCTION OF C++ LINKAGE IS NO LIBRARY BUILTIN, AND AN EXTERNAL abs IS ONE (1.6.196; clang's
+  `FunctionDecl::getBuiltinID`). The program's `double ceil(double x) { return x + 3; }`, a namespace's `double
+  fabs(double x) { return -x; }`, `round`, `ceilf`, `fmin` and `fma` in C++ were LLVM's intrinsics at their calls,
+  with no word, and never called: the test of a library function's call (`ir_math_call_fits/2`) asked the name and the
+  type and not the linkage, which `ir_lib_name_own/1` now answers, as it does for the warnings of a library function.
+  The calls of `abs`, `labs` and `llabs` by the library's declaration, or by the program's own external definition in
+  C, are `llvm.abs`, as clang's are, the argument converted and worded as any call's (`int_abs/2`). Fixtures
+  `test/c/group196/E/math1.cpp` to `math6.cpp`, the check `own-math`. (1.6.196)
 
 ### GNU's inline assembly
 
@@ -25490,15 +25634,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   LIBRARY FUNCTION'S CALL IN A FORMAT MACRO'S ARGUMENT IN C, which no header declares, has no note of its header. ONE
   refusal is given, the first, where clang gives each.
 - THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros): a class's names are found by a scan of
-  its body's tokens; a class named otherwise than by its own segments -- a template's argument -- is not probed (a base named
-  by a typedef or an alias is followed since 1.6.157); a base that the program's text does not define, a library class, brings none of its
-  members: a call `print(x)` in a class derived from a library class whose member is `print` is the global macro's. A
-  FORMAT MACRO'S ARGUMENT THAT NAMES A DATA MEMBER of a base that the program's text does not define is refused `macro:
-  cannot_format(id(n))`. A FUNCTION OF A NAMESPACE is the program's name in any namespace's body and after any using of
-  the program's since 1.6.73 -- the reader keeps the namespaces' depth, not their names --; at file scope a call is the
+  its body's tokens; a class named otherwise than by its own segments -- a template's argument -- is not probed (a
+  base named by a typedef or an alias is followed since 1.6.157); a base that the program's text does not define, a
+  library class, brings none of its members: a call `print(x)` in a class derived from a library class whose member is
+  `print` is the global macro's. A FORMAT MACRO'S ARGUMENT THAT NAMES A DATA MEMBER of a base that the program's text
+  does not define is refused `macro: cannot_format(id(n))`. A FUNCTION OF A NAMESPACE is the program's name in that
+  namespace's body, in one nested in it (1.6.196) and after any using of the program's; at file scope a call is the
   program's where an argument's class is named through a namespace whose body declares the name, or one that encloses
-  it, since 1.6.74, and the macro's where the reader names the argument's class otherwise -- a typedef's, an alias's, a
-  call's result.
+  it, since 1.6.74, and the macro's where the reader names the argument's class otherwise -- a typedef's, an alias's,
+  a call's result.
 
 
 - A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
@@ -26247,92 +26391,67 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the
   file and says the errors after it; a C++ build stops at the error (a C build reads it since 1.6.187). (The `va_list` argument on aarch64 Linux and the note
   of a value thrown away in a library header's macro's argument are done, 1.6.171.)
-- WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an operator of the global namespace that a
-  namespace's own operator hides is taken for operands whose namespaces do not hold it -- in `namespace b { int
+- WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an operator of the global namespace that
+  a namespace's own operator hides is taken for operands whose namespaces do not hold it -- in `namespace b { int
   operator+(S, S); ... t + s ... }` with `int operator+(a::S, b::S);` at file scope, clang++ says `invalid operands to
-  binary expression`; `::f(x)` before the file's `int f(int)` is taken where a namespace declares an `f` at the use
-  (`ccl_use_known/1` asks any declaration of the name); braces for a class with a private or protected data
-  member, which is no aggregate ([dcl.init.aggr]/1.2), are taken, where clang++ says `no matching constructor for
-  initialization of 'P'`, and the same words of a class with a virtual function come out one line late. INSTANCES:
-  `sizeof(*p)` over an instance that only a pointer names and whose body is refused says `not lowered yet: sizeof(...)`,
-  where clang++ says the body's fault. SYMBOLS: an unnamed namespace's functions and objects are external symbols with a
-  tag of their unit (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline namespace is not
-  in them; the type information of a class whose key function another unit defines is weak in every unit, where
-  clang++'s is the key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal
-  constant or object that nothing names is emitted, C's and C++'s, where clang emits none; an unnamed type's objects in
-  a namespace are external, where clang++'s are internal. STATIC STORAGE: a global array of objects
-  with a designated item, or a thread's keeps the old road, and a constexpr one is made at run time, so its
-  elements are no constants of the program; a global instance of a type macro given a literal, `const vector<int> gv =
-  {1, 2, 3};`, takes the literal's items as the struct's members; a namespace's `thread_local` object with a run-time
-  initializer is `not lowered yet: global_init(...)`; `--target=arm64-apple-macos` with no version builds a thread's object, where
-  clang says `thread-local storage is not supported for the current target`; one `auto` whose declarators are a plain
-  one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s link by `__next_prime`'s symbol waits for the mac
-  job over 1.6.171's commit.
-- WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. BESIDE A LOCAL OF THE NAME: `auto p = n::f;` of a
-  function is `cannot initialize a variable of type 'int' with an rvalue of type 'int (int)'` (`int (*p)(int) = n::f;` is taken), and
-  a member of `auto o = n::s;`, a plain struct's object, is asked of the local's type, `member reference base type 'char' is not a
-  structure or union`. `double &g = h('x');` at file scope, a call that the run time makes, is refused.
-  `decltype(auto) d = (o);` loses its parentheses and is a copy, with no word, where clang++ binds a reference. CLASSES: `typedef
-  struct { struct { int a; int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is
-  `not lowered yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a ==
-  2`. WORDS: clang++'s `static assertion failed due to requirement 'k == 4'` with its note is `static assertion failed`, and its
-  `anonymous non-C-compatible type given name for linkage purposes by typedef declaration` is not said; two of a line's words
-  may come in the other order. (1.6.193)
-- WHAT 1.6.194 LEAVES, each against clang++ 23 and each so in 1.6.192 too. SCOPED ENUMERATIONS: `using enum E;` in a block whose outer scope
-  has an enumerator of E's name leaves the outer one, `enum { t = 11 }; ... enum class E { t = 5 }; { using enum E; t }` is 11 for
-  clang++'s 5, with no word; a bare `t` that only a scoped enumeration holds builds, where clang++ says `use of undeclared
-  identifier 't'`; a switch over `enum class E : unsigned long long { a = 1ULL << 63 }` says `no case matching constant switch
-  condition` with the case there. CLASSES: `union { struct { int a; int f() { return a; } } in; long l; } u;`, a class with a member
-  function in an unnamed union that has none, is `not lowered yet: no_member(f, ...)`. REFERENCES, by a bare name as by a path: `int
-  &g = p->k;` and `for (int &x : p->a)` of a global pointer, and `const int &a = A;` of an enumerator, are `plain pointer not
-  consumed`; `const unsigned &q = bf;` of an anonymous union's bit-field is `address of bit-field requested`; `A x = {v, c};` at file
-  scope, a struct of references, is refused by its assignment operator; `S &r() { return n::s; }` of a `const S` builds, where clang++
-  says that it drops the qualifier. (1.6.194)
-- WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static int sv;
-  static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv; auto & q =
-  C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5 }; const int & t =
-  11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum class E { t = 5 }; enum { t = 11 };
-  int a[(int) E::t]; struct S { int b : (int) E::t; }; const int k = (int) E::t; int main() { switch (E::t) { { case E::t :
-  printf("ok "); } } }` ends with 0 where clang 23's prints `ok`, with no word; `int main() { { enum E : long long { B = 1 };
-  auto && e = B; } }` is refused, `plain pointer not consumed: 'e' in scope_end (function main)`; `enum class E { t = 5 }; const
-  auto & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum { t = 11 }; int main() {
-  enum class q { t = 5 }; enum { q = t }; int a[t]; printf("%d %d %d\n", q, (int) sizeof a, (int) q::t); }` is refused, `use of
-  undeclared identifier 'q'`; `struct S { int * p; }; void put(S & s) { auto && x = 1; s.p = & x; } int main() { }` is refused,
-  `no owner behind: 's->p' in assign(=,member(id(s),p),addr(id(x))) (function put)`; `namespace ns { struct S { int v; }; int
-  twice(int k) { return k * 2; } } typedef ns::S twice; twice other(int k) { return twice { k + 1 }; } int main() { int(&
-  tw)(int) = ns::twice; auto & h = ns::twice; twice(& ot)(int) = ::other; }` is refused, `no viable conversion from returned
-  value of type 'int' to function return type 'twice' (aka 'ns::S')`; `enum class E { }; int x; int arr[3]; namespace n_b { long
-  E[4]; } template < int * P > int t_b() { } template < long * P > int w() { } int main_b_() { return t_b < & x > () + t_b < arr
-  > () + w < n_b::E > (); } int main() { }` is refused, `not lowered yet: kind_mismatch('P') (function file)`; `extern "C" {
-  static double sqrt(double x) { return x + 1; } } namespace { double floor(double x) { return x + 2; } } double ceil(double x)
-  { return x + 3; } int main() { printf("%g %g %g\n", sqrt(4.0), floor(4.0), ceil(4.0)); return 0; }` prints `5 6 4` where clang
-  23's prints `5 6 7`, with no word; `namespace m { enum class n { t = 5 }; } namespace n { enum { t = 11 }; } int main() {
-  printf("%d %d\n", (int) m::n::t, n::t); }` prints `5 5` where clang 23's prints `5 11`, with no word; `enum E : unsigned char
-  { A = 1, C = 3 }; int f() { enum E : long long { A = 1LL << 40, D }; E e = D; return sizeof e; } int g() { E e = C; printf("%d
-  %d %d\n", (int) sizeof(E), A, e); printf("%d %d\n", (int) sizeof(E), A); return 0; } int h() { { enum E : short { Q };
-  printf("%d ", (int) sizeof(E)); } { enum E : int { Q2 }; printf("%d ", (int) sizeof(E)); } { enum E : long { Q3 };
-  printf("%d\n", (int) sizeof(E)); } return 0; } namespace n { int k() { E e = A; enum E : char { Z = 2 }; E z = Z; return e *
-  100 + sizeof(e) * 10 + sizeof(z) + z; } enum E : short { A = 9 }; } int main() { f(); g(); h(); printf("%d\n", n::k()); }`
-  prints `1 1 3 1 1 2 4 8 923` where clang 23's prints `1 1 3 1 1 2 4 8 113`, with no word; `int printf(const char *, ...); int
-  g(void) { return 7; } int h2(void) { return 9; } int v = 3; #pragma weak h = g int h(void); #pragma weak wv = v extern int wv;
-  _Pragma("weak h2 = g2") int h2(void); #ifdef __ELF__ /* an undefined weak function: ELF's linker gives it the address 0;
-  Mach-O's refuses the link (1.6.166) */ _Pragma("weak w") int w(void); #define W_THERE (w ? 1 : 0) #else #define W_THERE 0
-  #endif int main(void) { printf("%d %d %d %d\n", h(), wv, h2(), W_THERE); return 0; }` is refused, `call to 'h2' is ambiguous`;
-  `namespace w_ { int w = 2; } using namespace w_; int main() { int & w = ::w; w = 8; printf("%d\n", w); }` ends with 139 where
-  clang 23's prints `8`, with no word; `auto && o = 1; int main() { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` prints
-  `1` where clang 23's prints `2`, with no word; `inline namespace w_ { int o = 1; } int main() { decltype((::o)) d = ::o; d++;
-  printf("%d\n", o); }` prints `1` where clang 23's prints `2`, with no word; `namespace w_ { int o = 1; } using namespace w_;
-  int main() { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` prints `1` where clang 23's prints `2`, with no word; `struct
-  T { int T = 4; } T, * p = & T; int main() { auto c = T; }` is refused, `no matching constructor for initialization of 'T'`;
-  `int main() { auto l = [] { enum M : short { R = 3 }; auto && r = R; }; }` is refused, `not lowered yet: auto(r) (function
-  file)`; `int main() { struct { } M = { }; auto l = [] { enum M : short { R = 3 }; M r = R; return (int) sizeof(r) + r; }; }`
-  is refused, `not lowered yet: lambda_result_type (function file)`; `namespace v { int v = 2; } int main() { int * v = & v::v;
-  }` is refused, `plain pointer not consumed: 'v' in scope_end (function main)`; `static_assert(""); int main() { }` is refused,
-  `static assertion expression is not an integral constant expression`; `int main() { auto l = [] { enum l : int { S2 = 2 }; l e
-  = S2; }; }` is refused, `unknown type name 'l'`; `int main() { int t = 9; enum class s { t = 5 }; { int s = t; printf("%d
-  %d\n", s, (int) s::t); } }` is refused, `use of undeclared identifier 's'`; `namespace n { enum n { t = 11 }; } int E(n::n) {
-  return 1; } int main() { enum class E { t = 5 }; printf("%d %d\n", E(n::t), n::t + 1); }`, which 1.6.194 refused, prints `1
-  12` where clang 23's prints `11 12`, with no word, by a fault that 1.6.194 has in the form that the rules write. (1.6.195)
+  binary expression`; braces for a class with a private or protected data member, which is no aggregate
+  ([dcl.init.aggr]/1.2), are taken, where clang++ says `no matching constructor for initialization of 'P'`, and the
+  same words of a class with a virtual function come out one line late. INSTANCES: `sizeof(*p)` over an instance that
+  only a pointer names and whose body is refused says `not lowered yet: sizeof(...)`, where clang++ says the body's
+  fault. SYMBOLS: an unnamed namespace's functions and objects are external symbols with a tag of their unit
+  (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline namespace is not in them; the
+  type information of a class whose key function another unit defines is weak in every unit, where clang++'s is the
+  key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal constant or
+  object that nothing names is emitted, C's and C++'s, where clang emits none; an unnamed type's objects in a
+  namespace are external, where clang++'s are internal. STATIC STORAGE: a global array of objects with a designated
+  item, or a thread's keeps the old road, and a constexpr one is made at run time, so its elements are no constants of
+  the program; a global instance of a type macro given a literal, `const vector<int> gv = {1, 2, 3};`, takes the
+  literal's items as the struct's members; a namespace's `thread_local` object with a run-time initializer is `not
+  lowered yet: global_init(...)`; `--target=arm64-apple-macos` with no version builds a thread's object, where clang
+  says `thread-local storage is not supported for the current target`; one `auto` whose declarators are a plain one
+  and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s link by `__next_prime`'s symbol waits for the mac job
+  over 1.6.171's commit.
+- WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: `typedef struct { struct { int a;
+  int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is `not lowered
+  yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a == 2`.
+  WORDS: clang++'s `static assertion failed due to requirement 'k == 4'` with its note is `static assertion failed`,
+  and its `anonymous non-C-compatible type given name for linkage purposes by typedef declaration` is not said; two of
+  a line's words may come in the other order. (1.6.193)
+- WHAT 1.6.194 LEAVES, each against clang++ 23 and each so in 1.6.192 too. SCOPED ENUMERATIONS: a switch over `enum
+  class E : unsigned long long { a = 1ULL << 63 }` says `no case matching constant switch condition` with the case
+  there. CLASSES: `union { struct { int a; int f() { return a; } } in; long l; } u;`, a class with a member function
+  in an unnamed union that has none, is `not lowered yet: no_member(f, ...)`. REFERENCES, by a bare name as by a path:
+  `A x = {v, c};` at file scope, a struct of references, is refused by its assignment operator; `S &r() { return n::s;
+  }` of a `const S` builds, where clang++ says that it drops the qualifier. (1.6.194)
+- WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static
+  int sv; static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv;
+  auto & q = C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5
+  }; const int & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum class E
+  { t = 5 }; const auto & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum
+  { t = 11 }; int main() { enum class q { t = 5 }; enum { q = t }; int a[t]; printf("%d %d %d\n", q, (int) sizeof a,
+  (int) q::t); }` is refused, `use of undeclared identifier 'q'`; `struct S { int * p; }; void put(S & s) { auto && x
+  = 1; s.p = & x; } int main() { }` is refused, `no owner behind: 's->p' in assign(=,member(id(s),p),addr(id(x)))
+  (function put)`; `namespace ns { struct S { int v; }; int twice(int k) { return k * 2; } } typedef ns::S twice;
+  twice other(int k) { return twice { k + 1 }; } int main() { int(& tw)(int) = ns::twice; auto & h = ns::twice;
+  twice(& ot)(int) = ::other; }` is refused, `no viable conversion from returned value of type 'int' to function
+  return type 'twice' (aka 'ns::S')`; `enum class E { }; int x; int arr[3]; namespace n_b { long E[4]; } template <
+  int * P > int t_b() { } template < long * P > int w() { } int main_b_() { return t_b < & x > () + t_b < arr > () + w
+  < n_b::E > (); } int main() { }` is refused, `not lowered yet: kind_mismatch('P') (function file)`; `int
+  printf(const char *, ...); int g(void) { return 7; } int h2(void) { return 9; } int v = 3; #pragma weak h = g int
+  h(void); #pragma weak wv = v extern int wv; _Pragma("weak h2 = g2") int h2(void); #ifdef __ELF__ /* an undefined
+  weak function: ELF's linker gives it the address 0; Mach-O's refuses the link (1.6.166) */ _Pragma("weak w") int
+  w(void); #define W_THERE (w ? 1 : 0) #else #define W_THERE 0 #endif int main(void) { printf("%d %d %d %d\n", h(),
+  wv, h2(), W_THERE); return 0; }` is refused, `call to 'h2' is ambiguous`; `struct T { int T = 4; } T, * p = & T; int
+  main() { auto c = T; }` is refused, `no matching constructor for initialization of 'T'`; `int main() { auto l = [] {
+  enum M : short { R = 3 }; auto && r = R; }; }` is refused, `not lowered yet: auto(r) (function file)`; `int main() {
+  struct { } M = { }; auto l = [] { enum M : short { R = 3 }; M r = R; return (int) sizeof(r) + r; }; }` is refused,
+  `not lowered yet: lambda_result_type (function file)`; `static_assert(""); int main() { }` is refused, `static
+  assertion expression is not an integral constant expression`; `int main() { auto l = [] { enum l : int { S2 = 2 }; l
+  e = S2; }; }` is refused, `unknown type name 'l'`; `int main() { int t = 9; enum class s { t = 5 }; { int s = t;
+  printf("%d %d\n", s, (int) s::t); } }` is refused, `use of undeclared identifier 's'`; `namespace n { enum n { t =
+  11 }; } int E(n::n) { return 1; } int main() { enum class E { t = 5 }; printf("%d %d\n", E(n::t), n::t + 1); }`,
+  which 1.6.194 refused, prints `1 12` where clang 23's prints `11 12`, with no word, by a fault that 1.6.194 has in
+  the form that the rules write. (1.6.195)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build

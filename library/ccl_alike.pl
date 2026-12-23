@@ -39,6 +39,8 @@ ccl_alike_rounds(K, Ts0, Ts) :-
     ( ( Ts1 == Ts0 ; K =< 1 ) -> Ts = Ts1 ; K1 is K - 1, ccl_alike_rounds(K1, Ts1, Ts) ).
 %% a program that asks how a type or a function is spelled keeps every name
 ccl_alike_spelled(Ts) :- member(tok(_, W, _), Ts), memberchk(W, [typeid, '__PRETTY_FUNCTION__', '__FUNCSIG__']), !.
+%% ... and one with a `using enum', whose names no word of the text shows (1.6.196)
+ccl_alike_spelled(Ts) :- append(_, [tok(_, using, _), tok(_, enum, _)|_], Ts), !.
 ccl_alike_wanted(Ts) :- member(tok(_, W, _), Ts), ccl_alike_key(W), !.
 ccl_alike_tree(Ts, Ns) :- ccl_alike_nodes(Ts, end(file), Ns, _, _).
 ccl_alike_nodes([], _, [], none, []).
