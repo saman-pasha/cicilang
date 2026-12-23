@@ -161,3 +161,13 @@ filenothing|w|filenothing2.cpp|
 absolute|w|absolute1.cpp|
 absolute|w|absolute2.cpp|
 absolute|w|absolute3.cpp|
+cands|w|memcand1.cpp|
+cands|w|memcand2.cpp|
+cands|w|memcand3.cpp|
+cands|w|memcand4.cpp|
+cands|w|tmplcand1.cpp|
+cands|w|tmplcand2.cpp|
+bracearg|w|bracearg1.cpp|
+bracearg|w|bracearg2.cpp|
+bracearg|w|bracearg3.cpp|
+bracearg|w|bracearg4.cpp|

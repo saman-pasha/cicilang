@@ -1785,7 +1785,7 @@ cpp_const_agg_type(T) :- catch(cpp_eval_agg_kind(T, _), _, fail), ccl_resolve_ty
 cpp_plain_init('$cpp_walked'(X), _, '$cpp_walked'(X)) :- !.
 cpp_plain_init(ctor([X]), _, X) :- !.
 cpp_plain_init(ctor([]), T, Z) :- !, ( cpp_braced_scalar_type(T) -> cpp_zero_of(T, Z) ; Z = init([]) ).   % `int arr[9] = {}', `S s{}': an aggregate's empty list is value-initialization of every element (0.99: it had been the scalar zero, `sext i32 0 to [9 x i32]')
-cpp_plain_init(init([item(_, X)]), T, X) :- cpp_braced_scalar_type(T), !.   % a braced SCALAR; a plain one-member struct, `S s = {7}', is the aggregate it looks like (0.99: it had been taken as its one item, `sext i32 7 to %struct.S')
+cpp_plain_init(init([item(_, X0)]), T, X) :- cpp_braced_scalar_type(T), !, cpp_brace_strip(X0, X).   % a braced SCALAR; a plain one-member struct, `S s = {7}', is the aggregate it looks like (0.99: it had been taken as its one item, `sext i32 7 to %struct.S')
 cpp_plain_init(init([]), T, Z) :- cpp_braced_scalar_type(T), !, cpp_zero_of(T, Z).
 cpp_plain_init(init(Items), T, init(Items1)) :- cpp_class_of_type(T, C), cpp_aggregate_class(C), cpp_agg_skip_bases(C, Items, Items1), Items1 \== Items, !.   % AN AGGREGATE WITH EMPTY BASES (0.121), below
 cpp_plain_init(I, _, I).
@@ -2038,7 +2038,9 @@ cpp_reorder_walk([item(Ds, _)|Is], Ms, I) :-
 %% ... BRACES AROUND A SCALAR PARAMETER'S ARGUMENT AND A SCALAR'S RESULT (1.6.122; clang's warn_braces_around_init): `f({7})' over
 %% `int f(char)', a member's and a closure's, and `return {3};' from a scalar function, each at its statement's line; a template's
 %% instance says none, as clang says none of a dependent list ('$cpp_making'). The lowering says a sub-object's (ir_gbraced/3)
-cpp_braced_warn(ret, init(_)) :- !.   % `return {{1}};' is the lowering's `too many braces' alone (1.6.196)
+%% each list in a scalar's list is one brace too many (1.6.196; clang's warn_many_braces_around_init): `int x{{4}};' and an argument `s.m({{2}})'
+cpp_brace_strip(X, Y) :- ( nonvar(X), X = init([item([], X1)]) -> cpp_warn(many_braces), cpp_brace_strip(X1, Y) ; Y = X ).
+cpp_braced_warn(_, init(_)) :- !.   % `return {{1}};' is the lowering's `too many braces' alone, and an argument's its list's (1.6.196)
 cpp_braced_warn(K, X) :- ( nb_current('$cpp_making', Ms), Ms \== [] -> true ; cpp_warn(braced_scalar(K, X)) ).
 cpp_warn(W) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L), L > 0 -> ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), nb_setval('$cpp_warns', [w(W, none, L)|Ws]) ; true ).
 %% A DESIGNATED TEMPORARY OF AN AGGREGATE CLASS, `T{.a = 1}' (0.112): built member by member over its zero bytes

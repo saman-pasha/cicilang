@@ -1506,7 +1506,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ->  cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(FC, Name, As1), cpp_object_arg(Name, addr(XM), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2])
     ;   atom(M), cpp_pointee_class_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % ... and through a pointer, `p->pick(5)' (1.6.57)
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; E = call(F0, As) )
-    ;   atom(M), cpp_pointee_class_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... and one that an argument misfits by its type (1.6.64)
+    ;   atom(M), cpp_pointee_class_of(X, C), ( cpp_member_type_misfit(C, M, As, yes, W) -> true ; cpp_member_tmpl_misfit(C, M, W) ) -> cpp_refuse_prog(W)   % ... and one that an argument misfits by its type (1.6.64), a member template's too (1.6.196)
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), catch(ccl_type_of(X, PT0), _, fail), nonvar(PT0), ccl_unref(PT0, PT1), catch(ccl_resolve_type(PT1, ptr(_, base(PQ, _))), _, fail), memberchk(const, PQ) -> cpp_const_this_refuse(M, C)   % ... and a non-const member through a pointer to a const object (1.6.76)
     ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), cpp_ptr_vol(X, vol) -> cpp_vol_this_refuse(M, C)   % ... and one that is not volatile through a pointer to a volatile object (1.6.152)
     ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_refuse(0, no_member(M, XT))   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
@@ -1521,7 +1521,7 @@ cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp
     ;   ( Hops == [] -> P = id(this) ; cpp_hops(deref(id(this)), Hops, B), P = addr(B) ), cpp_object_arg(Name, P, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) ).
 %% ... AND A MEMBER'S OWN CALL OF ITS CLASS'S MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64, cpp_member_type_misfit/5): no
 %% object at hand in a static member function; it was `use of undeclared identifier 'g''
-cpp_call(Ctx, id(M), As, _) :- atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M), ( cpp_static_body_now(Ctx) -> Obj = no ; Obj = yes ), cpp_member_type_misfit(Ctx, M, As, Obj, W), !, cpp_refuse_prog(W).
+cpp_call(Ctx, id(M), As, _) :- atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M), ( cpp_static_body_now(Ctx) -> Obj = no ; Obj = yes ), ( cpp_member_type_misfit(Ctx, M, As, Obj, W) -> true ; cpp_member_tmpl_misfit(Ctx, M, W) ), !, cpp_refuse_prog(W).
 %% A NESTED CLASS CALLS A STATIC MEMBER FUNCTION OF ITS ENCLOSING CLASS BY NAME ([class.nest]/1, [expr.prim.id]/2; 0.117): the
 %% nested class's scope is inside the holder's, so `compute()' in `A::N::get' is `A::compute()' -- with no object, since it is static
 %% (a non-static one needs an object of the holder, which a nested class has none of). The data statics were found so since 0.112
@@ -1631,6 +1631,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_a
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
+cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !,
     nb_setval('$cpp_fn_refusal', none),
@@ -1639,7 +1640,7 @@ cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_i
     ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> ( cpp_site_refused(W0, L0) -> cpp_refuse(L0, W0) ; cpp_refuse(0, W0) )        % a template HELD and its body refused: no plain overload stands in for it; a site's words at the body's line (1.6.67)
     ;   nb_getval('$cpp_fn_refusal', W2), W2 = deleted_call(_, _, _) -> cpp_refuse_prog(W2)            % a DELETED template or specialization chosen (0.258): no plain overload stands in for it either, and the call's line is the refusal's
     ;   cpp_fn_best(F, As, Ps, D) -> cpp_free_call(F, Ps, D, As, E)                                % no template held: the plain overloads of the name, ONE overload set with them
-    ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> cpp_refuse(0, no_matching_template(F)) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; W1 == argument_mismatch, nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'
+    ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> cpp_refuse(0, no_matching_template(F)) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; ( W1 == argument_mismatch ; cpp_prog_undeduced(F, W1) ), nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'
 cpp_call(Ctx, id(N), As, E) :- Ctx \== none, \+ cpp_local(N), cpp_class_typedef(Ctx, N, T0),   % a class-scope TYPE named bare inside its class: `__destroy_vector(*this)' a nested class, `size_type(~0)' a cast
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 cpp_call(none, id(N), As, E) :- \+ cpp_local(N), cpp_class_ctx(Cx), cpp_class_typedef(Cx, N, T0),   % ... AND IN A HIDDEN FRIEND's body, walked with no `this' in its class's words ([class.friend]/7; 0.132): iota_view's iterator writes `return difference_type(difference_type(__x.__value_) - difference_type(__y.__value_));' in its friend `operator-', and the calls reached the lowering raw, `undeclared(difference_type)' (views::common over views::iota, `cv.end() - cv.begin()')
@@ -1729,7 +1730,7 @@ cpp_call_member_(Ctx, X, M, As, E) :-
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64): it was `no_member(g, O)'
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_tmpl_misfit(C, M, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER TEMPLATE THAT AN ARGUMENT MISFITS (1.6.66): it was `no_member(g, A)'
     ;   atom(M), ( ccl_type_of(X, XT0) -> ccl_unref(XT0, XT) ; XT = unknown ),
-        ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_class_method(XC0, M, _, _, _, _) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
+        ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_class_method(XC0, M, MQs, _, _, _), \+ memberchk(const, MQs) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
         ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), cpp_obj_vol(X, vol), cpp_class_method(XC0, M, _, _, _, _) -> cpp_vol_this_refuse(M, XC0)   % ... and a member that is not volatile of a volatile object (1.6.152)
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_no_member(M, XT)   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
         ; cpp_scalar_object(XT) -> cpp_no_member(M, XT)                       % ... and a SCALAR has no member at all (0.127): `decltype(c.size(), 0)' over an int held, and the lowering refused the body
@@ -1769,8 +1770,15 @@ cpp_surrogate_call(F, As, call(E1, As)) :- atom(F), catch(cpp_class_of_type_of(i
 %% clang++'s `no matching function for call to 'f'' in the program's code (1.6.56), as the deduced road's (cpp_call/4): it was
 %% `not lowered yet: argument_mismatch'
 cpp_instantiate_prog(F, TArgs, As, Name) :- nb_getval('$cpp_in_lib', no), !,
-    catch(cpp_instantiate_function(F, TArgs, As, Name), error(not_lowered(argument_mismatch), _), cpp_refuse_prog(no_matching_call(F))).
+    catch(cpp_instantiate_function(F, TArgs, As, Name), error(not_lowered(W), H), ( ( W == argument_mismatch ; cpp_prog_undeduced(F, W) ) -> cpp_refuse_prog(no_matching_call(F)) ; throw(error(not_lowered(W), H)) )).
 cpp_instantiate_prog(F, TArgs, As, Name) :- cpp_instantiate_function(F, TArgs, As, Name).
+%% EVERY FUNCTION OF THE PROGRAM'S NAME HAS A SCALAR WHERE THE CALL GIVES A LIST THAT INITIALIZES NONE (1.6.196; [over.ics.list]/10): two items, or a
+%% list in the list -- `h({{2}})' over `void h(int)', `not lowered yet: expr(init(...))'
+cpp_list_misfits(F, As) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), \+ catch('$cpp_tmpl'(F, _, _), _, fail), findall(Ps, catch('$cpp_fn'(F, _, Ps, _, _), _, fail), Pss), Pss = [_|_], \+ ( member(Ps, Pss), \+ cpp_list_misfit(Ps, As, _, _) ).
+cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, _|_] ; Is = [item([], X)], nonvar(X), X = init([_|_]) ), cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), catch(cpp_braced_scalar_type(PT), _, fail), \+ PT = ref(_, _), \+ PT = rref(_, _) -> T = PT, A1 = A ; cpp_list_misfit(Ps, As, T, A1) ).
+%% ... and of the program's template that its arguments deduce not (1.6.196; [temp.deduct.call]): `t(3)' over `template <class T> void t(T *)' was
+%% `not lowered yet: cannot_deduce('T')' at no line
+cpp_prog_undeduced(F, W) :- W = cannot_deduce(_), atom(F), \+ catch('$cpp_lib'(F), _, fail).
 %% A CALL WHOSE RESULT IS AN OBJECT OF A CLASS WHOSE DESTRUCTOR IS NOT THERE (1.6.56; [class.dtor]/15, [class.temporary]/1):
 %% clang++ binds a call's class prvalue to a temporary that its destructor ends, wherever the result goes -- thrown away,
 %% an argument, a member's object, a return of it --, and says `attempt to use a deleted function' at the call. `f();' of
@@ -2246,7 +2254,7 @@ cpp_member_misfit(Ctx, C, M, As, W) :- nb_getval('$cpp_in_lib', no), atom(M), \+
     ( Ctx \== none, ( catch(cpp_base_hops(Ctx, C, _), _, fail) -> true ; cpp_closure_this(Ctx, EC), catch(cpp_base_hops(EC, C, _), _, fail) ) -> Obj = yes ; Obj = no ),
     length(As, K),
     (   St == member, Obj == no -> ( Ctx \== none, cpp_closure_class(Ctx) -> W = this_not_captured ; W = nonstatic_no_object )
-    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W) -> true ; cpp_arg_misfit_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
+    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W) -> true ; cpp_arg_misfit_words(Ps0, As, W) -> true ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
     ;   ( TQs \== [] -> true ; \+ ( member(_-Ps1-V1, L), cpp_count_takes(Ps1, V1, K), \+ cpp_arg_misfit_words(Ps1, As, _) ) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
 %% a member template's qualifiers, its method's: the static road refused the call before this rule, so a set with one has no
 %% candidate that takes it (1.6.27: `S::g()' over a static member template was `not lowered yet: undeclared('S.g')', and a
@@ -2276,8 +2284,12 @@ cpp_found_type_misfit(C, M, Name, As, Obj, W) :- nb_getval('$cpp_in_lib', no), a
 %% call (1.6.26's, `too many arguments to function call, expected single argument 'p', have 2 arguments'), else its argument's
 cpp_member_type_misfit(C, M, As, Obj, W) :- nb_getval('$cpp_in_lib', no), atom(M), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, M, _, _), _, fail),
     findall(Ps0-V0, cpp_class_method(C, M, _, _, Ps0, V0), L), L \== [], length(As, K),
-    (   L = [Ps1-V1] -> ( cpp_count_takes(Ps1, V1, K) -> cpp_arg_misfit_words(Ps1, As, W) ; ( V1 == true -> V = true ; V = false ), cpp_count_words(callee(id(M)), Ps1, V, K, W) )
-    ;   \+ ( member(Ps2-V2, L), cpp_count_takes(Ps2, V2, K), \+ cpp_arg_misfit_words(Ps2, As, _) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
+    (   L = [Ps1-V1] -> ( cpp_count_takes(Ps1, V1, K) -> ( cpp_arg_misfit_words(Ps1, As, W) -> true ; cpp_arg_plain_words(Ps1, As, W) ) ; ( V1 == true -> V = true ; V = false ), cpp_count_words(callee(id(M)), Ps1, V, K, W) )
+    ;   \+ ( member(Ps2-V2, L), cpp_count_takes(Ps2, V2, K), \+ cpp_arg_misfit_words(Ps2, As, _), \+ cpp_arg_plain_words(Ps2, As, _) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
+%% ... an argument of no pointer for one and of a pointer for none, `cannot initialize a parameter of type 'int' with an lvalue of type 'const
+%% char[2]'' (1.6.196): the call found no member, `no member named 'k' in 'S''
+cpp_arg_plain_words([P|_], [A|_], cpp_no_conversion(initializing, B, R)) :- cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), PT = base(_, _), cpp_class_of_type(PT, C), cpp_rc_no_one_ctor(C), catch(( cpp_arg_type(A, AT0), ccl_unref(AT0, AT) ), _, fail), ccl_is_arith(AT), !, cpp_rc_arg_word(A, B), ir_type_aka(PT, R0), cpp_ctx_short(R0, R).   % a class that no one value makes
+cpp_arg_plain_words([P|Ps], [A|As], W) :- ( cpp_rc_plain_misfit(P, A, param_mismatch(R, none, B0)) -> ( A = str(_) -> cpp_rc_arg_word(A, B), Cat = lvalue ; B = B0, ( catch(cpp_lvalue(A), _, fail) -> Cat = lvalue ; Cat = rvalue ) ), W = param_mismatch(R, Cat, B) ; cpp_arg_plain_words(Ps, As, W) ).
 cpp_arg_misfit_words([P|Ps], [A|As], W) :- ( cpp_arg_misfit_word(P, A, W0) -> W = W0 ; cpp_arg_misfit_words(Ps, As, W) ).
 cpp_arg_misfit_word(P, A, W) :- A == nullptr, !, cpp_param_type_of(P, PT0), catch(ccl_resolve_type(PT0, RT0), _, fail), cpp_null_param_word(PT0, RT0, W).   % `nullptr' for a scalar (1.6.74), below
 cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), W).   % ... a braced list, the list's own words (1.6.65)
@@ -2752,6 +2764,7 @@ cpp_scalar_arrow(X, XT) :- ccl_type_of(X, XT0), XT0 \== unknown, ccl_unref(XT0, 
 %% A NON-CONST MEMBER FUNCTION CALLED ON A CONST OBJECT (1.6.76; [over.match.funcs]/5, [class.this]/2): clang++'s `'this'
 %% argument to member function 'f' has type 'const S', but function is not marked const', in the program's code at the
 %% statement's line
+cpp_const_this_refuse(M, C) :- nb_getval('$cpp_in_lib', no), findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]), !, cpp_refuse_stmt(no_matching_member(M)).   % of several, the set's words (1.6.196)
 cpp_const_this_refuse(M, C) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse_stmt(const_this(M, C)).
 cpp_const_this_refuse(M, C) :- cpp_refuse(0, non_const_member_on_const(M, C)).
 %% ... THE OBJECT'S TYPE BY ITS TYPEDEF'S NAME, AND WHAT IT NAMES (1.6.83): `has type 'CS' (aka 'const S')'
