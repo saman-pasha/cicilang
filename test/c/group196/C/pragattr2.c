@@ -1,3 +1,5 @@
+#pragma clang attribute push(__attribute__((section("k"), packed)), apply_to = variable(is_global))
+#pragma clang attribute pop
 #pragma clang attribute push(__attribute__((annotate("x"))), apply_to = function)
 int f(void);
 #pragma clang attribute pop

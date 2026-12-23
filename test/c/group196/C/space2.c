@@ -17,3 +17,4 @@ int h(int a __attribute__((address_space(1))));
 int k __attribute__((address_space(1))) __attribute__((address_space(2)));
 struct __attribute__((address_space(1))) V { int a; }; struct V v; union { int a; } __attribute__((address_space(257))) w;
 int main(void) { int x __attribute__((address_space(1))) = 0; static int y __attribute__((address_space(1))); struct V *p = &v; return w.a + p->a; }
+void k2(void) { extern __attribute__((address_space(1))) struct V e2; __attribute__((address_space(1))) struct V l; }

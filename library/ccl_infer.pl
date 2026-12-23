@@ -1139,6 +1139,7 @@ ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
 ccl_type_of(id(N), T) :- !, ( ccl_declared(N, T0) -> ccl_unref(T0, T1), ( ccl_c_int_enumerator(N, T1) -> T = base([], [int]) ; T = T1 ) ; atom(N), nb_getval('$ccl_enums', L), memberchk(N-_, L) -> ccl_enumerator_type(N, L, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
+ccl_type_of(call(id(F), As), T) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, As, R), R \== ok(F), !, ( R = ok(N) -> ccl_type_of(call(id(N), As), T) ; T = unknown ).   % clang's overloadable (1.6.196)
 ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ), !.
 ccl_type_of(call(id(B), [_, _]), base([], [bool])) :- memberchk(B, ['__atomic_always_lock_free', '__atomic_is_lock_free']), !.   % GCC's lock-free questions (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange']), !.   % GCC's generic atomic builtins (0.194): through pointers, no value
@@ -1904,3 +1905,42 @@ ccl_c_rvalue_form(cast(_, _)).
 ccl_c_rvalue_form(addr(_)).
 ccl_c_rvalue_form(member(E, _)) :- ccl_c_rvalue_form(E).
 ccl_c_rvalue_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V).   % A LITERAL IS NO LVALUE (1.6.76; C17 6.5.1/4, 6.4.4): `&5' was the safe part's `plain pointer not consumed', a string literal aside, which is one
+%% A CALL OF AN OVERLOADED NAME IN C (1.6.196; clang's Attributes in Clang, overloadable: C++'s ranking, with two ranks more, a
+%% conversion that C alone has, `void *' to `int *' and a pointer to an incompatible type): ccl_ovl_pick(Name, Args, R), R ok(Symbol),
+%% ambiguous(Cands) or none(Cands), each candidate o(Name, Symbol, Type); a name that a block's object hides is none of it. A
+%% function that has the name with no attribute is a candidate by its plain name
+ccl_ovl_pick(F, As, R) :- atom(F), nb_current('$ccl_ovl', Os), findall(o(F, N, T), member(o(F, N, T), Os), Cs0), Cs0 \== [], ccl_ovl_plain(F, Cs0, Cs),
+    findall(TA, ( member(A, As), ( catch(ccl_type_of(A, TA0), _, fail) -> TA = TA0 ; TA = unknown ) ), TAs), length(As, NA), length(TAs, NA),
+    findall(v(Rs, Va, C), ( member(C, Cs), C = o(_, _, fn(_, Ps0, V)), ccl_ovl_params(Ps0, Ps), ( ccl_ovl_variadic(V) -> Va = 1 ; Va = 0 ), ccl_ovl_ranks(As, TAs, Ps, Va, Rs) ), Vs),
+    (   Vs == [] -> R = none(Cs)
+    ;   member(v(Rs, Va, o(_, N, _)), Vs), \+ ( member(v(Rs2, Va2, o(_, N2, _)), Vs), N2 \== N, \+ ccl_ovl_better(Rs, Va, Rs2, Va2) ) -> R = ok(N)
+    ;   findall(C, member(v(_, _, C), Vs), Am), R = ambiguous(Am) ).
+ccl_ovl_plain(F, Cs0, Cs) :- (   catch(ccl_declared(F, T0), _, fail), nonvar(T0) -> ( catch(ccl_resolve_type(T0, fn(R, Ps, V)), _, fail) -> ( ( ccl_gattr_of(R, ovl(F, _)) ; ccl_gattr_of(R, overloadable) ) -> Cs = Cs0 ; append(Cs0, [o(F, F, fn(R, Ps, V))], Cs) ) ; fail ) ; Cs = Cs0 ).
+ccl_ovl_params(Ps0, Ps) :- ( Ps0 = [P], ( P = param(base(_, [void]), _) ; P = param(base(_, [void]), _, _) ) -> Ps = [] ; findall(T, ( member(P, Ps0), ( P = param(T, _) ; P = param(T, _, _) ) ), Ps) ).
+ccl_ovl_ranks([], [], [], _, []).
+ccl_ovl_ranks([_|As], [_|TAs], [], 1, [9|Rs]) :- !, ccl_ovl_ranks(As, TAs, [], 1, Rs).
+ccl_ovl_ranks([A|As], [TA|TAs], [P|Ps], Va, [R|Rs]) :- catch(ccl_ovl_rank(A, TA, P, R), _, fail), ccl_ovl_ranks(As, TAs, Ps, Va, Rs).
+ccl_ovl_better(Rs1, Va1, Rs2, Va2) :- ccl_ovl_no_worse(Rs1, Rs2), ( ccl_ovl_some_better(Rs1, Rs2) -> true ; Va1 < Va2 ).
+ccl_ovl_no_worse([], []).
+ccl_ovl_no_worse([A|As], [B|Bs]) :- A =< B, ccl_ovl_no_worse(As, Bs).
+ccl_ovl_some_better([A|As], [B|Bs]) :- ( A < B -> true ; ccl_ovl_some_better(As, Bs) ).
+%% ... an argument's conversion to a parameter: 0 the same type, 1 a qualifier added, 2 a promotion, 3 a conversion of C++'s, 5 a
+%% qualifier dropped or a pointer from `void *', 6 a pointer to an incompatible type
+ccl_ovl_rank(A, TA0, TP0, R) :- ccl_resolve_type(TP0, TP1), ccl_ovl_decay(TP1, TP), ( TA0 == unknown -> R = 3 ; ccl_resolve_type(TA0, TA1), ccl_ovl_decay(TA1, TA), ccl_ovl_rank_(A, TA, TP, R) ).
+ccl_ovl_decay(arr(_, E), ptr([], E)) :- !.
+ccl_ovl_decay(T, ptr([], T)) :- T = fn(_, _, _), !.
+ccl_ovl_decay(T, T).
+ccl_ovl_rank_(_, TA, TP, 0) :- ccl_strip_quals(TA, A1), ccl_strip_quals(TP, P1), ccl_type_canon(A1, K), ccl_type_canon(P1, K2), K == K2, !.
+ccl_ovl_rank_(_, TA, TP, R) :- ( ccl_is_integer(TA) ; ccl_is_float(TA) ), ( ccl_is_integer(TP) ; ccl_is_float(TP) ), !,
+    (   ccl_is_integer(TA), ccl_promote(TA, Pr), ccl_type_canon(Pr, K), ccl_strip_quals(TP, P1), ccl_type_canon(P1, K2), K == K2 -> R = 2
+    ;   TA = base(_, [float]), TP = base(_, [double]) -> R = 2
+    ;   R = 3 ).
+ccl_ovl_rank_(_, ptr(_, _), TP, 3) :- TP = base(_, S), ( memberchk('_Bool', S) ; memberchk(bool, S) ), !.
+ccl_ovl_rank_(A, TA, ptr(_, _), 3) :- ccl_is_integer(TA), !, catch(ccl_const_eval(A, V), _, fail), V == 0.
+ccl_ovl_rank_(A, ptr(_, X0), ptr(_, Y0), R) :- ccl_resolve_type(X0, X), ccl_resolve_type(Y0, Y), ( ( X = base(QX, _) ; X = ptr(QX, _) ) -> true ; QX = [] ), ( ( Y = base(QY, _) ; Y = ptr(QY, _) ) -> true ; QY = [] ),
+    ccl_strip_quals(X, X1), ccl_strip_quals(Y, Y1), ( member(Q, [const, volatile]), memberchk(Q, QX), \+ memberchk(Q, QY) -> Drop = yes ; Drop = no ),
+    (   ccl_type_canon(X1, K), ccl_type_canon(Y1, K2), K == K2 -> ( Drop == yes -> R = 5 ; R = 1 )
+    ;   A = cast(_, int(0)), X1 = base(_, [void]) -> R = 3
+    ;   Y1 = base(_, [void]) -> ( Drop == yes -> R = 5 ; R = 3 )
+    ;   X1 = base(_, [void]) -> R = 5
+    ;   R = 6 ).

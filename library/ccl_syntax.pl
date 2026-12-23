@@ -1375,18 +1375,25 @@ ccl_enum_tag_entries([], _, E, E).
 ccl_enum_tag_entries([enumerator(N, _)|Es], Tag, ['$t'(N)-Tag|E0], E) :- !, ccl_enum_tag_entries(Es, Tag, E0, E).
 ccl_enum_tag_entries([_|Es], Tag, E0, E) :- ccl_enum_tag_entries(Es, Tag, E0, E).
 
-ccl_note_item(declaration(L, S, Base, Ds)) :- !, ccl_note_tags(Base),
+ccl_note_item(declaration(L, S, Base, Ds)) :- !, ccl_note_tags(Base), ( ccl_lang(c), Ds = [_|_] -> ccl_ovl_notes(Ds) ; true ),
     ( ccl_lang(c), \+ ccl_in_block -> ccl_kind_clashes(Ds), ccl_note_own_constant(declaration(L, S, Base, Ds)), ccl_declare_vars(Ds)   % a FILE-SCOPE one: a block's would stay in the table after its block
     ; ccl_declare_vars(Ds), ( ccl_in_block -> ccl_note_block_constants(Base, Ds), ccl_note_static_locals(S, Ds) ; true ) ).
 ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_note_typedefs(Ds) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
 ccl_note_item(declare(_, Base)) :- !, ccl_note_tags(Base).
 ccl_note_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !.
-ccl_note_item(function(_, _, Ret, Name, Ps, V, _)) :- !, ccl_note_tags(Ret), ccl_note_params(Ps), ccl_declare(Name, fn(Ret, Ps, V)).
+ccl_note_item(function(_, _, Ret, Name, Ps, V, _)) :- !, ccl_note_tags(Ret), ccl_note_params(Ps), ccl_declare(Name, fn(Ret, Ps, V)), ccl_ovl_note(Name, fn(Ret, Ps, V)).
 ccl_note_item(namespace(_, _, Is)) :- !, ccl_note_each(Is).
 ccl_note_item(extern_c(_, Is)) :- !, ccl_note_each(Is).
 ccl_note_item(template(_, _, I)) :- ( I = typedef(_, _) ; I = declaration(_, _, _, _) ), !.
 ccl_note_item(template(_, _, I)) :- !, ccl_note_item(I).
 ccl_note_item(_).
+%% ... the unit's overloadable functions, '$ccl_ovl', a list of o(Name, Symbol, Type) (1.6.196): the name written is declared too, for
+%% the read's rule of a call of a name that nothing declares
+ccl_ovl_notes([]).
+ccl_ovl_notes([D|Ds]) :- ( D = var(N, T, _), nonvar(T), T = fn(_, _, _) -> ccl_ovl_note(N, T) ; true ), ccl_ovl_notes(Ds).
+ccl_ovl_note(N, T) :- T = fn(R, _, _), nonvar(R), ( R = base([_|_], _) ; R = ptr(_, _) ), ccl_gattr_of(R, ovl(F, _)), !, ( nb_current('$ccl_ovl', Os) -> true ; Os = [] ), findall(o(G, M, U), ( member(o(G, M, U), Os), M \== N ), Os1),
+    nb_setval('$ccl_ovl', [o(F, N, T)|Os1]), ( catch(ccl_gdeclared(F, _), _, fail) -> true ; ccl_declare(F, T) ).
+ccl_ovl_note(_, _).
 %% A NAME DECLARED AT FILE SCOPE AGAIN AS ANOTHER KIND OF SYMBOL IS REFUSED (C17 6.7/3 and /4: no name declared again in
 %% one scope but a typedef as the same type, and the declarations of one object or function of compatible types; 0.298),
 %% with clang's words: an object and a function of one name -- `static unsigned t(unsigned i)' over a header's `static
@@ -2362,7 +2369,21 @@ ccl_external(Env, Env, deduction_guide(L, N, Ps, T)) --> ccl_cpp, ccl_line(L), c
 ccl_external(Env, Env, Item) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), { ccl_prefix_quals(Qs0, Qs2) }, ccl_qname(Env, type, Q), ccl_qdef_kind(Q, K), !,
     ccl_qdef(K, Env, L, Qs0, Qs2, Q, Item).
 ccl_external(Env, Env, static_assert(L, E, Msg)) --> ccl_cpp, ccl_line(L), ccl_kw(static_assert), !, ccl_p('('), ccl_cond_expr(E), ( ccl_p(','), ccl_primary(Msg), ! ; { Msg = none } ), ccl_p(')'), ccl_p(';').
-ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval('$ccl_hidden_lead', no) ; nb_setval('$ccl_hidden', no) ), b_setval('$ccl_gnu_inline', no) }, ccl_decl_specs(Env0, file, Sto0, Base), { ccl_intlink_sto(Sto0, Sto) }, ccl_external_rest(Env0, Env, L, Sto, Base, Item0), { ccl_gnu_inline_item(Base, Item0, Item) }.
+ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval('$ccl_hidden_lead', no) ; nb_setval('$ccl_hidden', no) ), b_setval('$ccl_gnu_inline', no) }, ccl_decl_specs(Env0, file, Sto0, Base), { ccl_intlink_sto(Sto0, Sto) }, ccl_external_rest(Env0, Env, L, Sto, Base, Item0), { ccl_gnu_inline_item(Base, Item0, Item1), ccl_ovl_item(Item1, Item) }.
+%% CLANG'S `overloadable' IN C (1.6.196; clang's Attributes in Clang: "allows functions to be overloaded in C"): a declaration that has
+%% it is a function of its own whose name in the unit is its symbol, the Itanium name of the function by its parameters, `_Z1fi',
+%% with gattr(ovl(Name, Line)) on its result; a call by the name written chooses one (ccl_ovl_pick/3). Two such functions were
+%% `conflicting types for 'f''
+ccl_ovl_item(declaration(L, S, B, Ds0), declaration(L, S, B, Ds)) :- ccl_lang(c), ccl_ovl_any(Ds0), !, ccl_ovl_decls(Ds0, S, L, Ds).
+ccl_ovl_item(function(L, S, Ret0, N0, Ps, V, B), function(L, S, Ret, N, Ps, V, B)) :- ccl_lang(c), atom(N0), ccl_gattr_of(Ret0, overloadable), !, ccl_ovl_name(N0, S, Ps, V, N), ccl_add_gattr(ovl(N0, L), Ret0, Ret).
+ccl_ovl_item(I, I).
+ccl_ovl_any(Ds) :- member(var(N, fn(R, _, _), _), Ds), atom(N), ccl_gattr_of(R, overloadable), !.
+ccl_ovl_decls([], _, _, []).
+ccl_ovl_decls([D0|Ds0], S, L, [D|Ds]) :- ( D0 = var(N0, fn(R0, Ps, V), I), atom(N0), ccl_gattr_of(R0, overloadable) -> ccl_ovl_name(N0, S, Ps, V, N), ccl_add_gattr(ovl(N0, L), R0, R), D = var(N, fn(R, Ps, V), I) ; D = D0 ), ccl_ovl_decls(Ds0, S, L, Ds).
+ccl_ovl_name(N0, S, Ps, V, N) :- ensure_loaded(library(ccl_cpp)), ( nb_current('$ccl_ovl_reg', yes) -> true ; cpp_register_units([]), nb_setval('$ccl_ovl_reg', yes) ), (   % C's run has no registry of classes that the mangler asks
+      ccl_ovl_variadic(V) -> V1 = true ; V1 = false ), catch(cpp_program_ita([], N0, Ps, V1, N1), _, fail), !, ( S == static, sub_atom(N1, 0, 2, _, '_Z') -> sub_atom(N1, 2, _, 0, R), atom_concat('_ZL', R, N) ; N = N1 ).
+ccl_ovl_name(N, _, _, _, _) :- ccl_refuse(['an overloadable function of these parameters, \'', N, '\'']).
+ccl_ovl_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 %% GNU'S `extern inline' WITH `gnu_inline' IS NO DEFINITION OF THE FUNCTION (1.6.39; GCC's manual, the gnu_inline attribute,
 %% GNU89's `extern inline', which the driver's levels, C99 to C23, take only so): its body is for inlining alone, and clang emits no symbol for it, so that the
 %% function's external definition after it is the one that a call calls -- `extern inline __attribute__((gnu_inline)) int
@@ -4938,6 +4959,7 @@ ccl_gattr_word(alias, alias).   ccl_gattr_word('__alias__', alias).   ccl_gattr_
 ccl_gattr_word(ifunc, ifunc).   ccl_gattr_word('__ifunc__', ifunc).   ccl_gattr_word(weakref, weakref).   ccl_gattr_word('__weakref__', weakref).
 ccl_gattr_word(visibility, visibility).   ccl_gattr_word('__visibility__', visibility).   ccl_gattr_word(tls_model, tls_model).   ccl_gattr_word('__tls_model__', tls_model).
 ccl_sym_word(naked, naked).   ccl_sym_word('__naked__', naked).   ccl_sym_word(weakref, weakref).   ccl_sym_word('__weakref__', weakref).
+ccl_sym_word(overloadable, overloadable).   ccl_sym_word('__overloadable__', overloadable).
 ccl_sym_word(internal_linkage, internal_linkage).   ccl_sym_word('__internal_linkage__', internal_linkage).
 %% GCC'S `nothrow' ON A FUNCTION IN C++ (1.6.196; GCC's manual, the common function attributes; clang's canThrow): the function's
 %% name is noted as a noexcept one's is, `noexcept(f())' is true and its call no invoke; a member's is among its qualifiers. It
@@ -4969,7 +4991,7 @@ ccl_cc_gnu(K) :- memberchk(K, [ms_abi, sysv_abi, regcall]).
 ccl_sym_scoped(G, W) :- memberchk(W, [no_destroy, '__no_destroy__', always_destroy, '__always_destroy__']), !, ccl_lang(cpp), memberchk(G, [clang, '_Clang']).
 ccl_sym_scoped(G, W) :- memberchk(W, [nothrow, '__nothrow__']), !, ccl_lang(cpp), memberchk(G, [gnu, '__gnu__']).
 ccl_sym_scoped(G, W) :- ccl_cc_word(W, K), !, ( memberchk(G, [gnu, '__gnu__']) -> ccl_cc_gnu(K) ; memberchk(G, [clang, '_Clang']), \+ ccl_cc_gnu(K) ).
-ccl_sym_scoped(G, W) :- ( memberchk(G, [gnu, '__gnu__']) -> ( memberchk(W, [weak, '__weak__']) -> true ; ccl_gattr_word(W, _) -> true ; ccl_sym_word(W, K), K \== internal_linkage ) ; memberchk(G, [clang, '_Clang']), ccl_sym_word(W, internal_linkage) ), !.
+ccl_sym_scoped(G, W) :- ( memberchk(G, [gnu, '__gnu__']) -> ( memberchk(W, [weak, '__weak__']) -> true ; ccl_gattr_word(W, _) -> true ; ccl_sym_word(W, K), \+ memberchk(K, [internal_linkage, overloadable]) ) ; memberchk(G, [clang, '_Clang']), ccl_sym_word(W, K), memberchk(K, [internal_linkage, overloadable]) ), !.
 %% ... A WEAKREF'S NAME STANDS FOR ITS TARGET'S SYMBOL (1.6.196; GCC's manual: `static int x() __attribute__ ((weakref ("y")));',
 %% or `weakref, alias("y")'), so it is the declarator's asm label too (ccl_asm_take/3), and the declaration of a symbol that no
 %% other name of the unit asks is `extern_weak' (ir_note_extern/2): a call of the name was an undefined reference at the link
