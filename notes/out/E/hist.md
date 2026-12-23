@@ -58,3 +58,11 @@ A global aggregate with a member that a constructor makes, or a reference, is wa
 = S(1)}, ...}` destroyed a temporary a member, and a struct of references was refused. clang++'s `-Wc99-designator`
 word of an array's designator in C++ is not said, as before.
 
+STATIC OBJECTS' TYPES (area E). `const vector<int> gv = {1, 2, 3};` in C built with no word and aborted: the braces
+are a struct's in C, and nothing held a file-scope item to its member's type. The cause was wider than the item: no
+static initializer of C was typed -- `int *p = 4;`, `int *p = &c;`, `int n = "abc";` built --, 20 of 22 probes
+differed from clang 23. Each item is now asked the test that a local's is asked; the probes beside it found a flat
+list of strings for rows of pointers refused by LLVM's parser, `long a = (long) &x;` refused, and clang's words of a
+non-literal zero and of an address as a truth value, which are said at every site. The literal that a type macro takes
+at file scope is `[1, 2, 3]`, which was right. clang says each error of a file; cicilang still stops at the first.
+

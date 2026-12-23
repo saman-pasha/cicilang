@@ -1,7 +1,15 @@
 {
+ "B1": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B10": {
   "s": "stale",
   "why": "works as clang in 1.6.195"
+ },
+ "B100": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B101": {
   "s": "done",
@@ -74,6 +82,10 @@
  "B148": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B149": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B150": {
   "s": "done",
@@ -283,9 +295,61 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B72": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B73": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B74": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B75": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B76": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B77": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B78": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B79": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
  "B8": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B80": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B81": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B82": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B83": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
+ },
+ "B84": {
+  "s": "done",
+  "why": "1.6.196: a deprecated name in C where the read folds, in own headers, of types of no name, through macros, by place"
  },
  "B85": {
   "s": "done",
@@ -318,5 +382,9 @@
  "B96": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B99": {
+  "s": "done",
+  "why": "1.6.196"
  }
 }

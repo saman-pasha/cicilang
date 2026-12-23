@@ -8,8 +8,8 @@
   "why": "excessline (C++: the first error's line; its second error is the recovery's)"
  },
  "D3": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "the lines were the trunk's splice's, the columns this round's; held by no LIST mode"
  },
  "D4": {
   "s": "done",
@@ -252,8 +252,8 @@
   "why": "incuse"
  },
  "D75": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "typo1-23 (C alone)"
  },
  "D77": {
   "s": "done",

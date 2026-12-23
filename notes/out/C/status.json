@@ -238,5 +238,37 @@
 "C18i": {
 "s": "done",
 "why": "no_split_stack answers 1"
+},
+"C20": {
+"s": "done",
+"why": "-fno-math-errno, -ffast-math, -ffp-model="
+},
+"C21": {
+"s": "done",
+"why": "musl, Android, FreeBSD, Fuchsia, Haiku"
+},
+"C22": {
+"s": "done",
+"why": "clang 23's 342 names and C23's"
+},
+"C27": {
+"s": "done",
+"why": "each own header's words; two declarations across a header and the file are not held to each other"
+},
+"C40": {
+"s": "done",
+"why": ""
+},
+"C41": {
+"s": "done",
+"why": ""
+},
+"C42": {
+"s": "done",
+"why": ""
+},
+"C111": {
+"s": "done",
+"why": "at each call, C and C++, members too"
 }
 }

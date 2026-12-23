@@ -43,8 +43,24 @@ later line declares, over a class of a namespace that has the function, called t
 the macros that write an undeclared name; 21 library functions; `#pragma clang diagnostic`; `void v;` at file scope and a prototype's two
 parameters of one name; a macro's refusal at a name that a later line declares.
 
+**A template's undeclared names (A54).** `template <class T> int t() { return nope; }` built where no instance was made. The definition is
+asked now (`cpp_tmpl_names/1`), function templates, class templates and member templates, and what the walk cannot see is let pass: a base's
+member, a block's using. The first text of the rule did nothing at all: its helper had the name `cpp_tmpl_item/4` of a predicate of
+ccl_cpp_template.pl, whose clauses answered first. Probed over the 401 programs of test/cpp/run with templates of their own: none refused.
+
+**Stops (A21, A27).** A header whose last line has no `;` said `syntax error: could not read this item`, and so did every later stop of a
+header that has a piece put in place in it: the farthest line that the read reached was the largest number, and a piece's lines carry their
+file in the high bits, so `near line 1` stood for a line further down and no walk of the words reached it. An enumerator's value before a
+stray `;`, bracket or keyword has clang's words.
+
+FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED (C++ names, no item of this area's list): `$M/out/A/found/ns_anon_transitive.cpp`, a name of an
+unnamed namespace that stands in a namespace found through a second using-directive, and a directive in an unnamed namespace, valid
+programs refused `use of undeclared identifier`; `$M/out/A/found/block_using_beside_member.cpp`, `using std::swap; swap(b, o.b);` in a member
+function named swap, refused `too many arguments to function call`.
+
 FOR THE MAIN SESSION. The reader's reads change (own headers in the stream, `own` rows of the store, coded lines, `#pack` and the tables' rows,
-typedefs' names) and so does what the lowering emits: both versions rise. `test/reader.pl`'s k9, k12 and k184 are edited. Driver checks whose
+typedefs' names) and so does what the lowering emits: both versions rise. `test/reader.pl`'s k9, k12 and k184 are edited, and k184b is new: it is what
+catches copy A38, which no word and no value shows. Driver checks whose
 expected words change, seen by reading test/driver.sh: line 2984, "a diagnostic of a row that an #include puts in place names the #include's
 line": clang's and ours are now `./ipbad.inc:1` for `ipbad.c:3`; the check of `test/c/fmtuse_lib.c`: the note of `<string.h>` follows the error,
 as clang's does. `library/include/stddef.h` changed, so every kept read of it is old.

@@ -40,5 +40,16 @@
   attributes, and `_Pragma("message(...)")` with clang's scratch space's line counted.
 - THE SEQUENCE CHECK IN C++ (D43): asked of the read's own tree, since the desugaring's has other operators. Held to clang++ over sixteen
   seeds of 300 random expressions; seed 14 found an assignment's left operand walked as a value.
-- FOUND AND LEFT: `const std::type_info &ti = typeid(r);` over a reference, and `= typeid(int)`, are `not lowered yet: expr(rtti_dyn(...))`, in 1.6.195
-  too.
+- FOUND BESIDE THEM: `const std::type_info &ti = typeid(r);` was `not lowered yet: expr(rtti_dyn(...))`, in 1.6.195 too; typeid's result is an lvalue.
+- C++'S DEPRECATED NAMES (D37, D38, D40): C's rules walk the tree with the names in it, which the desugaring's tree has not. The file's tokens are
+  scanned once for what the attribute marks, and the parse asks where it takes a name. Found by the probes: a function's and an object's `[[deprecated]]` said
+  nothing in C++ either, `int k = df();` over `[[deprecated]] int df();`; both are said now.
+- CLANG'S SPELLING CORRECTION (D75), in C: `did you mean 'counter'?` with its note, held to clang over five seeds of 40 random typos in one
+  program of 29 lines: each difference that is left is a read's stop (`whle (a) a--;`, `fror (...)`) or the safe part's error first. Found beside it: a case's undeclared
+  name was `expression is not an integer constant expression`, a definition whose result type has a typo `conflicting types for 'r'`, and
+  `eturn x > 1;` and `statik int z;` could not be read.
+- `-M`'S LIBC++ BY CLANG++'S NAME (D19); THE COLUMNS OF A FILE PUT IN PLACE UNDER `-g` (D3, whose lines the trunk's splice had done).
+- THE MERGE'S OWN FAULTS, found by the lists: the overloaded functions of area C in a dry lowering at the read (`sizeof(sq(1L))` was refused), its new globals
+  unset there (a format's word lost), and area B's prvalues made in place, whose statements have no line.
+- A `_BitInt` IN A CONSTANT, found beside the overflow's rules: `(_BitInt(5))20` was 20 for clang's -12 and `int arr[(unsigned _BitInt(3))10];` held ten elements for two, in 1.6.195 too, with
+  no word; a cast took the width of the type's bytes, and a small operation's fast path asked no type.

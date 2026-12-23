@@ -208,19 +208,19 @@
   "why": "the words after the first error"
  },
  "A21": {
-  "s": "left",
-  "why": "a stop at an inner header's end"
+  "s": "done",
+  "why": "dr_mixed_stop/4: an item that two files write; the farthest line after a piece; sm1 to sm4"
  },
  "A27": {
-  "s": "left",
-  "why": "not started"
+  "s": "done",
+  "why": "the first error of each form, es1 to es7; the words after a first error that runs into the file's end are A18's"
  },
  "A5": {
   "s": "left",
   "why": "clang's correction to printf"
  },
  "A54": {
-  "s": "left",
-  "why": "not started"
+  "s": "done",
+  "why": "cpp_tmpl_names/1 asks the definition; fixtures tn1 to tn6"
  }
 }

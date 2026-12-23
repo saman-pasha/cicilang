@@ -30,3 +30,17 @@ name built with no word (`ccl_redef_storage/7`, `ccl_refuse_kind/1`).
 THE PROOF. The IR and the words of the 349 C run fixtures are the ones of 1.6.195, byte for byte. A net of two errors: each of
 299 C++ refusal fixtures with a function of an undeclared name put at its end; of these 24 stopped before the second error with
 the first form of the C++ part and 2 with the last. The extra words of the net are the safe part's, which clang has not.
+
+LATER IN THE ROUND. A static assertion says its requirement and its value as clang writes them (`dr_assert_note/3`; `static assertion failed:
+no` was all). `extern int q; double q;` in one block built with no word (`ck_linkage_clash/3`). A name in a statement of several lines is said
+at its own line, and a static local's at its function's (`ir_gconst/3` took the last file-scope object's). `P(+, -)` over `a ## b` is clang's
+`pasting formed '+-', an invalid preprocessing token` -- the first form said it of GNU's `, ## __VA_ARGS__`, which a probe of a valid program
+beside it showed. Each number that is no constant is an error; the native lexer does not end on `1.5e;`, which no file had reached, the
+run having ended before the driver's walks, and the driver's lexer reads such a number as a name (`dr_number_codes/2`). `-nobuiltininc` and a
+library header that wants <stddef.h>: clang's fatal error at `stdio.h:34`. The items of a C++ namespace, class and template are read on after a stop
+as the file's are; a first form ended the read there, by a guard that no fixture could catch, and is gone. The words of the lines
+before a missing header are said (`dr_words_before/3`). `test/c/enumfaults.c`, a fixture of the driver gate, had each word twice for a day: an
+enumerator's stop says the file's later enumerations' faults too, and each of them had a stop of its own (`ccl_rc_own_words/2`).
+
+A macro whose body is an attribute's name and its argument alone, `#define B aligned(3)` in `__attribute__((B))`, was asked by no
+walk of the driver's, which put the macros in place only where one of them held `__attribute__` (C60; `attrs4.c`, `attrs5.c`).

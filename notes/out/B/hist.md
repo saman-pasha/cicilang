@@ -40,3 +40,15 @@
 - FALSE WORDS TAKEN OUT: two words of a value that a macro's body writes, a size word in `sizeof(memset(...))`, a nonnull word in
   code that nothing reaches. FOUND BESIDE THEM: the file's tokens of an attribute inside a namespace's or a linkage specification's
   braces said nothing after this area's first commit; the read keeps the preprocessor's flag now (`attrns1.cpp`).
+- A CALL WHOSE RESULT IS TO BE USED (B134, B135, B136): clang's isUnusedResultAWarning over every form -- a comma's right operand, a
+  statement expression's last, an integer's cast, a conditional's last arm, `&&` and `||` -- and getUnusedResultAttr's three places, the
+  callee's declaration (a pointer's, a member's), the result's tag, its typedef. 41 forms asked. FOUND BESIDE IT: a pointer's `const`
+  said a function's word; `struct [[nodiscard]] S { ... } f(void);` marked f; a loop's empty body was said before the later words of its block.
+- A DEPRECATED NAME IN C (B72 to B84, 13 items): in what the read folds or drops, in the program's own headers' declarations, of types
+  of no name, through a typedef of the tag, by place in lists that elide braces and in compound literals, beside the same name that a macro
+  writes, and by the declarations before the use alone.
+- C++ (B1, B99, B100, B149): a captured array's size words, a reference's object unknown, a lambda's and a global's words in their place.
+  FOUND BY B1'S PROBE, A MISCOMPILE WITH NO WORD: a lambda captured an array by copy as a pointer to it -- `[b]() mutable { b[0] = 'X'; }`
+  wrote the outer b, and a later write of b was read through the closure. It is copied whole now.
+- THE TRUNK'S STREAM OF THE OWN HEADERS (area A) replaced the record of their live lines that this area's header words read; the words
+  take the run's entries and their skipped groups now (`pp_own_entry/1`).

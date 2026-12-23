@@ -20,16 +20,16 @@
   "why": ""
  },
  "A53": {
-  "s": "left",
-  "why": "the case, the conflict, the const, the redefinition and the wrong argument have clang's notes, in C++ too; a static assertion's `due to requirement '...'' and `expression evaluates to' are not said"
+  "s": "done",
+  "why": "sassert1.c, sassert2.cpp: the requirement and the value too"
  },
  "A61": {
   "s": "left",
-  "why": "the #define's own faults are said; a paste that makes no token (`pasting formed '+-'') and a stringized `\\x' are not"
+  "why": "the #define's own faults and a paste that makes no token are said (defs1.c, defs2.c, paste1.c); the escape of a stringized `\\x' (A57_pp/str1.c) is not"
  },
  "B27": {
   "s": "left",
-  "why": "clang's column: not judged yet"
+  "why": "judged: no node of the tree has a place, so a column can be right only for the words that name a token of the line (an undeclared name, a member, a redefinition), found at the word's print with no cost to the reads; the driver gate's expectations have no column, so it has to be asked for by a flag (-fshow-column) or the gates changed by the main session"
  },
  "B29": {
   "s": "done",
@@ -53,11 +53,11 @@
  },
  "C36": {
   "s": "left",
-  "why": "C36b and C36c are clang's; C36_ctorargs (order of one line's words, the 'mode' of a name), C36d (several cleanup faults in one function: the reader's cleanup refusals throw)"
+  "why": "C36b, C36c and C36d are clang's; in C36_ctorargs.c two words of line 7 stand in the other order, clang's by their columns"
  },
  "C60": {
-  "s": "left",
-  "why": "C60_stop.c and C60d are clang's; an attribute that a macro's argument writes (C60b, C60c) is not found by the words' walk"
+  "s": "done",
+  "why": "C60_stop.c, C60b, C60c, C60d are clang's; attrs4.c, attrs5.c"
  },
  "C116": {
   "s": "done",
@@ -65,15 +65,15 @@
  },
  "D21": {
   "s": "left",
-  "why": "D28 (all), st10 are clang's; D30_declerr4 (`non-extern declaration of 'q' follows extern declaration'), D74_bounds and D5_bound (undeclared names in bounds, area D's), D76_num and lx6 (several faults of numbers), D105_decl (a name's own line in a statement of several)"
+  "why": "D28 (all), D30_declerr4, D76_num, D105_decl, st10, lx6 are clang's; D74_bounds and D5_bound (an undeclared name in a member's bound) are left: the reader takes the member (area D's items D5 and D82 are the same)"
  },
  "D23": {
   "s": "done",
   "why": ""
  },
  "D34": {
-  "s": "left",
-  "why": "to be probed with -nobuiltininc"
+  "s": "done",
+  "why": "nobuiltin1.c: the fatal error at the library header's line, under -nobuiltininc and -nostdinc"
  },
  "D36": {
   "s": "done",
@@ -97,10 +97,10 @@
  },
  "F21": {
   "s": "left",
-  "why": "an argument's column: with B27"
+  "why": "with B27"
  },
  "F46": {
   "s": "left",
-  "why": "F46_first.cpp is clang's; F23_elab3 (`struct Fo' in the words), F53_unasg4 (a union for an int * built), F16_nceforms (the notes of a constant evaluation) are area F's words now; their recovery is done"
+  "why": "F46_first.cpp is clang's, and every error of a C++ unit is said; F16_nceforms (the notes of a constant evaluation), F23_elab3 (`struct Fo' in the words) and F53_unasg4 (a union returned for an int * is built) differ still by words of single errors"
  }
 }

@@ -34,5 +34,14 @@ COPIES = [
  ('J33', R, "cpp_rc_undeclared(E, L, X, several(Es)) :- \\+ ir_rc_class(E, clang, _),", "cpp_rc_undeclared(E, L, X, several(Es)) :- fail, \\+ ir_rc_class(E, clang, _),", ['cppstmt4.cpp'], "auto of an undeclared name is a form not done"),
  ('J34', R, "ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !,", "ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- fail, !,", ['cppstmt4.cpp'], "a range-based for over an undeclared name says nothing"),
  ('J35', R, "( nb_getval('$ir_pend', [_|_]), ir_rc_next_line([I], L0) -> ir_rc_flush(L0, 1000000000) ; true )", "true", ['cppstop3.cpp', 'cppstop6.cpp'], "an error that waits for a line before the first item's comes after the item"),
+ ('J36', R, "ccl_rc_parse(Ts0, G) :- ccl_rc_holds_items(Ts0), !, nb_getval('$ccl_rc_ns', N0),", "ccl_rc_parse(Ts0, G) :- ccl_rc_holds_items(Ts0), fail, !, nb_getval('$ccl_rc_ns', N0),", ['cppns1.cpp'], "a namespace is one item of the read"),
+ ('J37', R, "( nb_getval('$ccl_rc_ns', 0) -> true ; \\+ Ts0 = [tok(p, '}', _)|_] ),", "", ['cppns1.cpp', 'cppns2.cpp'], "a namespace's end is a stop"),
+ ('J38', R, "ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E),", "ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E), fail,", ['cppns3.cpp', 'cppns1.cpp'], "a missing `;' after an expression's error is said"),
+ ('J39', 'library/ccl_driver.pl', "dr_missing_first(F, AST, ML), dr_words_before(F, AST, ML), dr_missing_include(F, AST)", "dr_missing_first(F, AST, ML), dr_soft_say(F, ML), dr_missing_include(F, AST)", ['before1.c', 'before2.c', 'before4.cpp'], "the words of the lines before a missing header"),
+ ('J40', R, "( nb_current('$ir_rc_cut', yes) -> Tn = [] ;", "( nb_current('$ir_rc_cut', no) -> Tn = [] ;", ['before1.c'], "a tentative definition's error before a missing header"),
+ ('J41', R, "exclude(ccl_rc_said(Said), Ws00, Ws1),", "Ws1 = Ws00,", ['enumfaults2.c'], "an enumerator's words again at its own enumeration's stop"),
+ ('J42', R, "( Gs = [_, _|_] -> forall(", "( Gs = [none, _|_] -> forall(", ['enumfaults2.c'], "the words of three enumerations at the first one's line"),
+ ('J43', 'library/ccl_driver.pl', "dr_macro_holds(F, words([aligned, '__aligned__', '_Alignas', alignas]))", "dr_macro_holds(F, words([]))", ['attrs4.c'], "an alignment that a macro's body writes alone"),
+ ('J44', 'library/ccl_driver.pl', "dr_macro_holds(F, words([section, '__section__']))", "dr_macro_holds(F, words([]))", ['attrs5.c'], "a section that a macro's body writes alone"),
 ]
 COPIES = [c for c in COPIES if c[4]]

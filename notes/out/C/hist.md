@@ -1,0 +1,43 @@
+## Area C of 1.6.196: attributes, the targets' words, the Mac's records
+
+Each item was probed against clang 23.1.6 over its reduction, the forms beside it and the older attribute fixtures. No gate, chain or net of the repository ran. The words "were wrong before" are 1.6.195's, the base tree's.
+
+**Symbols (C18a to C18e, C104, C123, C131, C134, C121, C115).** `ifunc`, `weakref`, `naked`, `visibility` (the attribute, `#pragma GCC visibility`, `-fvisibility=`, a class's and a namespace's), `tls_model` and `internal_linkage` were read and dropped: an ifunc and a weakref met the link, every hidden name was exported, a naked function had a prologue. Each is the declarator's `gattr(K)` and LLVM's own word (`ir_gattr_any/3`, `ir_vis_word/5`, `ir_tls_word/3`, `ir_ifunc_def/4`, `ir_naked_body/3`), with clang's errors (`ir_section_note/3`, `ir_sym_faults/3`, `pp_vis_fault/2`). An asm label of any characters is LLVM's quoted name. The calling conventions `ms_abi` with the Windows classes, `sysv_abi`, `regcall`, `vectorcall`, `preserve_most`, `preserve_all`, `preserve_none`, `swiftcall`, `swiftasynccall` and `aarch64_vector_pcs` were dropped with no word, and a call of an ms_abi function handed its arguments in the wrong registers. In C++ a regcall function keeps its plain Itanium name.
+
+**C++'s destruction and exceptions (C112, C133).** GCC's `nothrow` in C++ and clang's `no_destroy`, `always_destroy` and `-fno-c++-static-destructors` were dropped: `noexcept(f())` was false and `~S` ran after main.
+
+**Statements and places (C120, C124, C108).** clang's `musttail`, GNU's attributes before a statement, the attributes of a declared name before `[`, `(` and `:`, and the brackets at a type's place, whose meaning is none and was taken for the declaration (`int f(int) [[gnu::weak]];` was a weak function).
+
+**Layout (C103).** `ms_struct`, `gcc_struct` and `#pragma ms_struct`: `struct { char a : 3; int b : 5; }` was four bytes where clang's is eight. Beside it a bit-field past a gap of its unit and `#pragma pack` over an attribute after the key were laid wrong.
+
+**The pragmas (C113).** `#pragma clang attribute push`, `apply_to` and `pop`: a section of a region's objects was lost with no word.
+
+**Address spaces (C53, C105, C105c).** clang's `address_space` was dropped: `*(long __seg_fs *)0` read the flat address 0 and the program died. The segments 256 to 258 are LLVM's; the errors of the declarations and the conversions are clang's; 270 and 271, 32-bit pointers, are refused by name; C++'s conversions between spaces have no words. `__builtin_thread_pointer`.
+
+**`__STDC_WANT_*` (C19).** A name that one library header defines and another asks in its own text is read as defined there. A name that only a header included by the second one asks is undefined still.
+
+**C's overloadable (C18g).** Two functions of one name were `conflicting types`; each has its Itanium symbol, a call chooses by C++'s ranking with C's two conversions more. Two that differ by an ellipsis alone are ambiguous, as clang has it (a tie-break that this round had written wrong first).
+
+**unavailable and deprecated (C57, C126).** Each use that a deprecated name tells is told of an unavailable one, an error that the build goes on from; a parameter's too. C++'s members, enumerators, typedefs and tags are not (C2 to C4).
+
+**Function specifiers (C122), vectors (C35), init_priority (C55).** clang's words of `inline` and `_Noreturn` on no function; a vector attribute among the specifiers was dropped where the declarator had a `*` or parameters; init_priority's three errors.
+
+**The attribute walk (C34, C37, C38, C56, C129, C50, C43 to C45, C47 to C49, C1, C52, C54).** The words by an argument's value, by a string and by the function's result; `nomerge` and the kernels; `counted_by()`; a macro of a number as a scope in a block and a record; every declaration's list in the brackets' syntax; the subjects that the walk did not tell -- a final class, a list after a body with objects, a constant width, member functions, constructors, operators and friends, qualified types, direct initialization, a declaration of functions and objects --; `packed` by the same walk, `used`, `retain` and `NSObject`. Found beside them: `int S::a __attribute__((used)) = 1;` was a syntax error (`ccl_declarator_id_end//0`); `int a = 3 __attribute__((cold));` built where clang says `expected ';' after top level declarator`; `static __thread int t __attribute__((tls_model("local-exec")))` in a block was refused by the table's word of a plain object since this step's value words, mended in the round.
+
+**The attribute tests (C17, C18, C18i).** `__has_constexpr_builtin` with clang 23's 246 names (254 in C++, 315 at C23); in the program's own text `__has_attribute`, `__has_c_attribute` and `__has_cpp_attribute` have clang's answer for each name, less 38 attributes that change a program and that the compiler honours not (`pp_attr_unmet/1`). 636 answers in C and 684 in C++ on four targets were compared; only those 38 differ. A library header is answered as before, and `overloadable` 1.
+
+**Two declarations (C40, C41, C42).** clang was asked each attribute that it knows over a definition and a declaration, two declarations in both orders, and each pair of 123 attributes for a function and 65 for an object. The rules are in RULES.md; 1400 random triples have clang's words but for `selectany`, `carries_dependency` and `require_constant_initialization`. Beside them: an attribute after the definition is dropped by clang and was honoured here (`weak`, a visibility, a section, a deprecation): `ccl_late_take/3`. And C++'s exception specifications over two declarations, `int f(int); int f(int) noexcept;`, which built with no word, are clang's errors; the nothrow warning of this step was said three times and of another namespace's function, mended.
+
+**Own headers (C27).** The attribute words of each own header, errors too, in the header after the include's chain.
+
+**diagnose_if (C111).** clang's own warnings and errors at a call, in C and C++.
+
+**No errno (C20, C21).** `-fno-math-errno`, `-ffast-math`, `-ffp-model=`, and musl, Android, FreeBSD, Fuchsia and Haiku: the const warning and LLVM's intrinsics. Found beside it: the C++ IR cache's key held neither `-fvisibility=` nor `-fno-c++-static-destructors`, so that a kept IR of one flag was served under another.
+
+**Library redeclarations (C22).** clang 23 was asked every identifier of its own library: 342 names, 390 at C23. Each has the warning and the note, on three targets and five levels compared line by line; the GNU mode's 22 names have none under an ISO level.
+
+**Stale records.** C23, C24, C25, C26, C46 and C51 were right already; C33, C18h and C21c name machines that the compiler does not build for. C10, C12, C15 and C16 need a Mac's run.
+
+**Found of another area.** An angle include of a header outside the library directories had no macro table after area A's stream of own headers (`pp_ready_one/2`, mended in the merge). `test/cpp/run/castclass.cpp` prints one move less than its expectation since area E's rule of an object born where it stands (`static_cast<R>(std::forward<R>(a))` for a parameter `R &&`): seen in E's and F's trees too, not mended here.
+
+**What changes.** The reader's reads change (attributes' notes and qualifiers, `ccl_reader_version/1` to be raised) and so does what the lowering emits (`ccl_lowering_version/1`). No module changed.
