@@ -181,10 +181,9 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     true,   % EACH NAME THE HIDDEN OBJECT'S MEMBER OR ELEMENT (1.6.186; [dcl.struct.bind]/5: "an lvalue that refers to the member"): a reference to it, by value as by reference -- `auto [a, b] = s;' named two copies, `&b - &a' not the members' distance, and a volatile head's names were copies that are volatile
     (   cpp_tuple_size(T, K0)                                                    % THE TUPLE PROTOCOL, below
     ->  ( K0 =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
-        cpp_binding_get(T, G),
-        findall(declaration(L, none, base([], [auto]), [var(N, ref([], base([], [auto])), call(tmpl(G, [int(I0)]), [id(Tmp)]))]),
-                ( nth1(I, Ns, N), N \== '_', I0 is I - 1 ), Decls),
-        findall(N-RT, ( nth1(I, Ns, N), N \== '_', I0 is I - 1, ( catch(( cpp_instantiate_class(tuple_element, [int(I0), T], TE), cpp_class_typedef(TE, type, RT) ), _, fail) -> true ; RT = none ) ), RTs)
+        findall(declaration(L, none, base([], [auto]), [var(N, ref([], base([], [auto])), G)]),
+                ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_init(T, Tmp, I0, G) ), Decls),
+        findall(N-RT, ( nth1(I, Ns, N), N \== '_', I0 is I - 1, ( cpp_binding_element(I0, Tc, RT) -> true ; Qs \== [], cpp_binding_element(I0, T, RT0) -> ( cpp_cv_top(Qs, RT0, RT) -> true ; RT = RT0 ) ; RT = none ) ), RTs)
     ;   catch(( ccl_resolve_type(T, arr(NE0, ET)), ccl_const_eval(NE0, NE) ), _, fail), integer(NE)   % AN ARRAY (1.6.108; [dcl.struct.bind]/2): each name its element
     ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, none, Qs, VTn) ), Decls),
@@ -469,13 +468,25 @@ cpp_binding_count(T, K) :- ccl_resolve_type(T, base(_, [struct(_, SMs)])), finda
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
 %% BASES (one `__tuple_leaf' per element) and has no data member of its own, so the member road found none and
 %% refused bindings_count. An E that is no tuple simply has no such constant, and the member road stands.
-cpp_tuple_size(T, K) :- cpp_class_of_type(T, _), once(catch(cpp_tuple_size_(T, K), _, fail)).
+%% ... A PLAIN STRUCT HAS IT TOO, AND A CLASS'S MEMBER `get' COMES FIRST (1.6.196; [dcl.struct.bind]/4): `std::tuple_size<W>' over `struct W { int
+%% a; };' was not asked, so the names were its members -- `bindings_count' where the protocol has another count, the members' values and
+%% types where it has the same, with no word --, a tuple_size whose value is an enumerator gave none, and `x.get<I>()' was never called
+cpp_tuple_size(T, K) :- cpp_tuple_tag(T, _), once(catch(cpp_tuple_size_(T, K), _, fail)).
+cpp_tuple_tag(T, C) :- cpp_class_of_type(T, C), !.
+cpp_tuple_tag(T, C) :- catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail), atom(C), C \== anon.
 %% ... AND ITS `get' IS FOUND BY ARGUMENT-DEPENDENT LOOKUP ([dcl.struct.bind]/4; 0.132), in the namespace of E's class,
 %% which the flattening keys apart where it collides: `subrange''s `get' is libc++'s `ranges.get', and `auto [__begin,
 %% __end] = ranges::search(...)' in split_view's `__find_next' found only std's 44 overloads (deduction_failed(tuple))
-cpp_binding_get(T, G) :- cpp_class_of_type(T, C), !, cpp_adl_fn(C, get, G).
+cpp_binding_get(T, G) :- cpp_tuple_tag(T, C), !, cpp_adl_fn(C, get, G).
 cpp_binding_get(_, get).
-cpp_tuple_size_(T, K) :- cpp_template(tuple_size, _, _), cpp_instantiate_class(tuple_size, [T], C), cpp_static_const(C, value, V), ccl_const_eval(V, K).
+%% the initializer of the I-th name: the class's own `get' where it has a member template of that name over a value, else the function
+cpp_binding_init(T, Tmp, I, call(member(id(Tmp), tmpl(get, [int(I)])), [])) :- cpp_class_of_type(T, C), cpp_member_get(C, 8), !.
+cpp_binding_init(T, Tmp, I, call(tmpl(G, [int(I)]), [id(Tmp)])) :- cpp_binding_get(T, G).
+%% the referenced type, tuple_element<I, E>::type over E with the head's qualifiers ([dcl.struct.bind]/4), so that `const auto &[x] = t;' names a const int
+cpp_binding_element(I, T, RT) :- catch(( cpp_instantiate_class(tuple_element, [int(I), T], TE), cpp_class_typedef(TE, type, RT) ), _, fail), !.
+cpp_member_get(C, _) :- '$cpp_mt'(C, get, [tparam(K, _, _)|_], _), \+ memberchk(K, [type, pack]), !.
+cpp_member_get(C, K) :- K > 0, K1 is K - 1, cpp_base_scope(C, B), cpp_member_get(B, K1), !.
+cpp_tuple_size_(T, K) :- cpp_template(tuple_size, _, _), cpp_instantiate_class(tuple_size, [T], C), ( cpp_static_const(C, value, V) -> true ; cpp_expr(none, scoped([C], value), V) ), ccl_const_eval(V, K).   % ... an enumerator's too (1.6.196)
 cpp_binding_vt(MT, _, _, ref([], base([], [auto]))) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !.
 cpp_binding_vt(MT, _, _, ref([], base([], [auto]))) :- catch(ccl_resolve_type(MT, arr(_, _)), _, fail), !.   % ... AND A BINDING TO AN ARRAY MEMBER IS THE ARRAY (1.6.134; [dcl.struct.bind]/5): the member of the hidden object, never a pointer to its first element -- its size the array's, its elements const where the binding's head is
 cpp_binding_vt(_, W, Qs, base(Qs, [auto])) :- \+ ccl_plain_width(W), !.   % ... a bit-field's a copy, which no reference names, with the head's qualifiers (1.6.186)

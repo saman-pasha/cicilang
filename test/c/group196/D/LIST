@@ -119,3 +119,9 @@ memberbound|w|bound9.c|
 memberbits|w|bfanon1.c|
 memberclass|w|incmem1.cpp|
 memberclass|r|incmem2.cpp|
+tupleproto|r|tuple1.cpp|
+tupleproto|r|tuple2.cpp|
+tupleproto|r|tuple3.cpp|
+tupleproto|r|tuple4.cpp|
+tupleproto|r|tuple5.cpp|
+tupleproto|r|tuple6.cpp|
