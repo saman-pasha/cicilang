@@ -1060,7 +1060,7 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
-    cpp_reset('$cpp_extern_var'/1), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
+    cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
@@ -1550,9 +1550,11 @@ cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(scoped(Path, _), _, _),
     findall(V1, ( member(V, Vs0), ( V = var(scoped(P, N), T, I), cpp_member_path_class(P, C) -> V1 = var(scoped([C], N), T, I) ; V1 = V ) ), Vs), cpp_item(declaration(L, Sto, B, Vs), Out).
 cpp_item(declaration(L, Sto, B, Vs), Out) :- Vs = [_, _|_], member(var(scoped([C], _), _, _), Vs), cpp_class_l(C, _), !,
     findall(declaration(L, Sto, B, [V]), member(V, Vs), Ds), cpp_items(Ds, Out).
+cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T00, I0)]), Out) :- cpp_class_l(C, _), I0 \== none, catch(cpp_in_class(C, cpp_ref_written(T00, T0)), _, fail),   % A STATIC DATA MEMBER THAT IS A REFERENCE THE RUN TIME BINDS (1.6.196, cpp_static_ref/5)
+    atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_global_ref_decls(L, C, Sto, B, Name, T0, I0, Out)), !.
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L, Sto1, B, Vs1)]) :- cpp_class_l(C, _), !,
     ( catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail) -> T = T1 ; T = T0 ),   % ITS TYPE RESOLVED IN ITS CLASS'S SCOPE (0.218; [basic.scope.class]): `std::vector<int> K::all;' reached the lowering as `typedef(scoped([std], tmpl(vector, ...)))', and no constructor ran; `int K::arr[N]' over the class's N was `global_init(arr(id('N'), ...))'; a type it does not resolve goes on as before
-    atomic_list_concat([C, '.', N], Name), cpp_with_access_scope(C, cpp_expr(none, Init, Init1)), cpp_static_enum_check(L, T0, Name, T, Init, Init1),   % a literal for its enumeration (1.6.121)   % the initializer is in the class's scope ([basic.scope.class]): its private statics are the program's to name (0.117)
+    atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_with_access_scope(C, cpp_expr(C, Init, Init1))), cpp_static_enum_check(L, T0, Name, T, Init, Init1),   % a literal for its enumeration (1.6.121)   % the initializer is in the class's scope ([basic.scope.class]): its private statics are the program's to name (0.117)
     cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2),                                    % a class-typed one constructed (0.186)
     cpp_dynamic_scalars(L, C, Sto, B, [var(Name, T, Init)], [var(Name, T, Init2)], Vs1), cpp_global_plain_dtors(Sto, [var(Name, T0, Init)], [var(Name, T, Init1)]), cpp_static_array_dtor(Sto, Name, T0, T),   % one of a class with a destructor that no constructor makes is destroyed at exit, and an array of objects (1.6.172)
     ( Sto == inline -> Sto1 = linkonce ; Sto1 = Sto ).   % an inline one linkonce (0.192); a const one keeps its class's external linkage
@@ -1608,7 +1610,9 @@ cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(scoped(Path, M), fn
 cpp_item(explicit_instantiation(L, ctor_def(_, N, [pattern(Args)], Ps, _, none)), []) :- nb_getval('$cpp_in_lib', no), atom(N), !, cpp_at_line(L, cpp_explicit_member_def(L, tmpl(N, Args), '$ctor', fn(none, Ps, false))).
 cpp_item(explicit_instantiation(L, _), _) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse(L, explicit_instantiation).   % a variable template's and a nested class's: refused by name, where it was dropped (1.6.148)
 cpp_item(concept(_, _, _), []) :- !.                                                               % C++20: a constraint, checked where a template is instantiated
-cpp_item(namespace(L, N, Is), [namespace(L, N, Js)]) :- !, cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
+cpp_item(namespace(L, N, Is), Out) :- ( nb_current('$cpp_ns_at', At0) -> true ; At0 = [] ), atom(N), N \== anon, !, append(At0, [N], At1), nb_setval('$cpp_ns_at', At1),   % the namespaces around the item (1.6.196, cpp_ns_before_enum/4)
+    ( catch(cpp_ns_item_in(L, N, Is, Out), E, ( nb_setval('$cpp_ns_at', At0), throw(E) )) -> nb_setval('$cpp_ns_at', At0) ; nb_setval('$cpp_ns_at', At0), fail ).
+cpp_item(namespace(L, N, Is), Out) :- !, cpp_ns_item_in(L, N, Is, Out).
 cpp_item(extern_c(L, Is), [extern_c(L, Js)]) :- !, cpp_items(Is, Js).
 cpp_item(using(L, U), Is) :- cpp_cplxlit_using(U, Sx), \+ cpp_cplxlit_covered(Sx), !, nb_getval('$cpp_cplxlit', C0), cpp_relops_join(C0, Sx, C), nb_setval('$cpp_cplxlit', C), cpp_item(using(L, U), Is).   % <complex>'s literal operators made visible at namespace scope (0.179): noted, and the using taken as before
 cpp_item(using(L, U), [using(L, U)]) :- ( cpp_hdr_using(U, Us) ; cpp_hdr_type_using(U, Us) ), !, ( nb_current('$cpp_usings', U0) -> true ; U0 = [] ), append(Us, U0, U1), nb_setval('$cpp_usings', U1).   % a header namespace's names at namespace scope (0.160): in force for the rest of the unit -- and a using-declaration of its keyed TYPE (0.161), which a block takes by the substitution of 0.121 (cpp_stmts)
@@ -1620,6 +1624,7 @@ cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0),
     cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), cpp_fold_enumerators(L, Es0, 0, [], Es), E =.. [F, Tag, Es].
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
+cpp_ns_item_in(L, N, Is, [namespace(L, N, Js)]) :- cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
 cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(none, I, E), !.
 %% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
@@ -1635,6 +1640,10 @@ cpp_global_decl(L, Sto, B, Vs0, Out) :- member(V9, Vs0), cpp_ref_place_var(V9, _
     findall(V, ( member(V0, Vs0), ( cpp_ref_place_var(V0, V1) -> V = V1 ; V = V0 ) ), Vs), cpp_global_decl(L, Sto, B, Vs, Out).
 cpp_global_decl(_, _, _, [var(N, ref(Q, _), member(id(Obj), F))], []) :- is_list(Q), memberchk('$anon_bit', Q), !,
     nb_setval('$cpp_anon_bits', yes), assertz('$cpp_anon_bit'(N, Obj, F)).
+cpp_global_decl(L, Sto, B, [var(N, T00, I0)], Out) :- Sto \== extern, atom(N), I0 \== none, cpp_ref_written(T00, T0), \+ cpp_thread_local_q(B),   % A REFERENCE THAT THE RUN TIME BINDS (1.6.196, cpp_static_ref/5)
+    cpp_unknown_decl_check(L, [var(N, T0, I0)]), cpp_global_ref_check([var(N, T0, I0)]), ( cpp_global_ref_decls(L, none, Sto, B, N, T0, I0, Out) -> true ; cpp_static_ref_note(N, T0, I0), fail ), !.
+cpp_global_decl(L, Sto, B, Vs, Out) :- Vs = [_, _|_], Sto \== extern, member(var(N9, T90, I9), Vs), atom(N9), cpp_ref_written(T90, T9), catch(cpp_static_ref(none, T9, I9, _, _), _, fail), !,   % ... each declarator a declaration of its own where one is
+    findall(declaration(L, Sto, B, [V]), member(V, Vs), Ds), cpp_items(Ds, Out).
 cpp_global_decl(L, extern, B, Vs, Out) :- Vs \== [],   % AN `extern' DEFINITION WHOSE INITIALIZER THE RUN TIME MAKES (1.6.172; [basic.def]/2, [basic.start.dynamic]/1): `extern const int dyn = f();', `extern const Pt p = {f(), 2};', `extern int e = f();' and `extern const S es(3);' over a constructor that is no constexpr define objects of external linkage ('$cpp_extern_var') and are made before main, as the declarations with no `extern' are; they were `not lowered yet: global_init(call(id(f),[]))' and `dynamic_initialization_of_global(es,'S')', the dynamic roads being the plain definitions' alone
     forall(member(var(N, T, I), Vs), ( atom(N), I \== none, T \= fn(_, _, _) )),
     member(var(N1, T1, I1), Vs), ( cpp_runtime_init(I1) -> true ; catch(cpp_global_object(none, N1, T1, I1, _), _, fail) ), !,

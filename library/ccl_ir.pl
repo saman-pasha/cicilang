@@ -1651,7 +1651,7 @@ ir_ref_converts(E, RefT, RT) :-
     (   RefT = rref(_, _) -> true ; RT = base(Qs, _), memberchk(const, Qs) ),   % only a reference that may bind a temporary: a `T &&', a `const T &' -- a non-const lvalue reference binds a reference-related lvalue and nothing else, so it keeps the lvalue's address whatever the inference says of its type
     catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown, ccl_unref(ET0, ET1), ccl_resolve_type(ET1, ET), ir_arith_value(ET),
     ir_type(RT, RL), ir_type(ET, EL),
-    (   RL \== EL -> true ; ir_is_bool(RT), \+ ir_is_bool(ET) ).
+    (   RL \== EL -> true ; ir_is_bool(RT), \+ ir_is_bool(ET) -> true ; cpp_bitfield_width(E, _) ).   % A BIT-FIELD HAS NO ADDRESS ([class.bit]/3, [dcl.init.ref]/5.4; 1.6.196): `const unsigned &q = s.a;' binds a temporary of its value, where it was `address of bit-field requested'
 ir_ref_convert(E, RT, P) :-
     ir_type(RT, RL), ir_expr(E, V0, T0, L0), ir_const_conv_warn(E, T0, RT), ir_convert(V0, T0, L0, RT, RL, V),   % its conversion's words (1.6.116)
     ir_fresh(P), ir_alloca_typed(P, RT), ir_ins(['store ', RL, ' ', V, ', ptr ', P]).
@@ -6870,6 +6870,7 @@ ir_complex_slot(E, I, Slot, T, LL) :- ir_lval(E, Slot0, T0, L0), ir_slot_addr(Sl
 ir_ref_member(Slot0, T0, Slot, T) :- ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, ir_slot_addr(Slot0, A0), ir_ref_slot(A0, T0, Slot, T).
 ir_ref_member(Slot, T, Slot, T).
 %% BINDING a reference member: the address goes into the SLOT, where every use of that member reads through it
+ir_bind_ref(id(N), V) :- !, ir_lookup(N, loc(A, T)), ccl_resolve_type(T, RT), ir_bind_into(A, RT, V).   % a reference of static storage, bound by the run time (1.6.196)
 ir_bind_ref(arrow(E, N), V) :- !, ir_expr(E, P, PT, _), ir_elem(PT, ST), ir_member_slot(P, ST, N, Slot, MT), ir_bind_into(Slot, MT, V).
 ir_bind_ref(member(E, N), V) :- !, ir_lval(E, Base, BT, _), ccl_resolve_type(BT, ST), ir_member_slot(Base, ST, N, Slot, MT), ir_bind_into(Slot, MT, V).
 %% A STRING LITERAL IS AN LVALUE OF ITS ARRAY TYPE ([expr.prim.literal]/1; 0.227): a reference to an array binds it directly, its
@@ -7752,7 +7753,11 @@ ir_stmt_(ifce(_, _, RT)) :- !, ir_stmt(RT).                                     
 ir_stmt_(expr(L, assign('=', id(N), R))) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _),
     ccl_resolve_type(T0, T), ir_sret_call(R, T), !, ir_line(L),
     nb_setval('$ir_sret_into', Addr), ir_expr(R, _, _, _), nb_setval('$ir_sret_into', none).
+ir_stmt_(expr(L, born(P, E))) :- !, ir_line(L), ir_lval(P, Slot, T, _), ir_slot_addr(Slot, Addr), ir_init(Addr, T, E).
 ir_stmt_(expr(L, E)) :- !, ir_line(L), ir_warn_mark(M), ir_vol_disc(E), ir_expr(E, _, _), ir_unused_warn_at(L, E), ir_warn_stage(M).
+%% AN OBJECT'S BIRTH (1.6.196; [dcl.init.general]/16.6.1): the desugaring's `born(Place, Value)', a prvalue of the class made where the
+%% object stands -- the call hands the callee the place, a conditional's arm taken builds there (ir_init/3) -- where an
+%% assignment copied the bytes of the call's own slot, and an object that holds its own address, a std::list, named it
 %% C++20 COROUTINES (0.108), LLVM's switch-resumed lowering: the desugaring makes the body a skeleton of these nodes
 %% -- the promise declared, `coro_begin' (the frame allocated through operator new and begun over the promise),
 %% `coro_ret' (the return object kept for the ramp), the initial await, `coro_body' (the user's body, whose
@@ -9113,7 +9118,7 @@ ir_gconst(cast(T, E), _, Text) :- ccl_resolve_type(T, memptr(_, _, F)), ccl_reso
 %% the object is the function's private global, `@f.s.1' (ir_static_locals/1). A name in a constant address is the static
 %% local's symbol where the function that is lowered now has one of that name (ir_static_local_sym/3), else the global's
 ir_gconst(addr(id(N)), _, Ref) :- ir_static_local_sym(N, _, Ref), !.
-ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref).
+ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ( catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> ir_note_extern(S, T) ; true ).
 ir_gconst(addr(compound_lit(CT, I)), _, Ref) :- !, ir_complit_global(CT, I, Ref).   % A COMPOUND LITERAL'S ADDRESS AT FILE SCOPE (1.6.94)
 ir_gconst(compound_lit(CT, I), T, Ref) :- ccl_resolve_type(CT, arr(_, _)), nonvar(T), ccl_resolve_type(T, ptr(_, _)), !, ir_complit_global(CT, I, Ref).   % ... and an array's, which decays
 ir_gconst(addr(member(id(N), F)), _, C) :- ir_static_local_sym(N, T, Ref), ir_type(T, LL), nb_getval('$ir_maps', Maps), memberchk(LL-shape(_, Map), Maps), memberchk(m(F, Idx, _, none), Map), integer(Idx), !,
@@ -9363,7 +9368,7 @@ ir_ref_temp_global(OT, V, Ref) :- ir_type(OT, LL0), ir_gconst_t(V, OT, LL0, LL, 
     atomic_list_concat(['@.reftemp.', K], Ref), atomic_list_concat([Ref, ' = internal global ', LL, ' ', C], Def), nb_setval('$ir_strings', [Def|Ss]).
 ir_named_type(base(_, [S])) :- compound(S), functor(S, F, _), memberchk(F, [struct, union]).
 %% the object that a reference at namespace scope names: a name, a member of one, an element of one at a constant place
-ir_gref_object(id(N)) :- atom(N).
+ir_gref_object(id(N)) :- atom(N), \+ ( ccl_enum_value(N, _), \+ catch(ccl_gdeclared(N, _), _, fail) ).   % an enumerator is no object (1.6.196): `const K &h = q;' at file scope is a temporary's address
 ir_gref_object(member(E, M)) :- atom(M), ir_gref_object(E).
 ir_gref_object(index(E, I)) :- ir_gref_object(E), catch(once(ccl_const_eval(I, K)), _, fail), integer(K).
 %% A COMPOUND LITERAL AT FILE SCOPE (1.6.94; C17 6.5.2.5/5, static storage): an internal global of its own, its constant the one

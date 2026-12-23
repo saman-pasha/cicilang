@@ -163,6 +163,7 @@ cpp_eval_stmt(using(_, _), Env, Env, next) :- !.   % A USING-DECLARATION OR -DIR
 cpp_eval_stmt(assume(_, _), Env, Env, next) :- !.
 cpp_eval_stmt(declaration(_, _, _, Vars), Env0, Env, next) :- !, cpp_eval_decls(Vars, Env0, Env).
 cpp_eval_stmt(expr(_, bind_ref(P, E)), Env, Env, next) :- !, cpp_eval_arg(ref([], none), E, Env, '$val'(A)), cpp_eval_store(P, A, Env, _).   % A REFERENCE MEMBER BOUND in a constructor (0.257): its slot holds the referent's address, as the lowering binds it (ir_bind_ref/2) -- std::vector's `__destroy_vector(vector &__vec) : __vec_(__vec)'
+cpp_eval_stmt(expr(L, born(P, E)), Env0, Env, R) :- !, cpp_eval_stmt(expr(L, assign('=', P, E)), Env0, Env, R).   % an object's birth (1.6.196)
 cpp_eval_stmt(expr(_, E), Env0, Env, next) :- !, cpp_eval_effect(E, Env0, Env, _).
 cpp_eval_stmt(return(_, E), Env, Env, ret(V)) :- memberchk('$retref'-yes, Env), !, cpp_eval_arg(ref([], none), E, Env, '$val'(V0)), cpp_eval_conv_ret(Env, E, V0, V).   % a reference's return: the place (0.168)
 cpp_eval_stmt(return(_, E), Env, Env, ret(V)) :- !, cpp_eval_expr(E, Env, V0), cpp_eval_conv_ret(Env, E, V0, V).

@@ -961,6 +961,11 @@ ck_ref_decl(N, T0, Init00, T, Init) :-
     ;   T = T0, Init = Init00,
         ( nb_getval('$ck_refs', Rs), memberchk(N, Rs) -> ccl_delete_one(Rs, N, Rs1), nb_setval('$ck_refs', Rs1) ; true ) ).
 ck_is_ref(N) :- nb_getval('$ck_refs', Rs), memberchk(N, Rs).
+%% A REFERENCE OWNS NOTHING THAT ITS SCOPE'S END COULD LEAK (1.6.196; [dcl.ref]): `int &g = p->k;' over a global pointer p, `for (int &x :
+%% p->a)' and `const int &a = n::A;' of an enumerator were `plain pointer not consumed: 'g'', the pointer that the check has for
+%% the reference taken for one to new memory; one bound to an object of a new-expression, `int &r = *new int;', holds it still
+ck_ref_to_place(N, Init) :- ck_is_ref(N), \+ ( ck_sub_term(X, Init), compound(X), ck_new_memory_call(X) ).
+
 %% A REFERENCE BOUND TO A MEMBER OF AN XVALUE BINDS THE MEMBER'S PLACE (1.6.152; [dcl.init.ref]/5.3, [expr.ref]/6.2): `double &&z =
 %% std::move(a).val;', the desugaring's `move(a.val)', and `int &&k = static_cast<A &&>(a).k;' move nothing -- the first was `move of a
 %% non-owner: 'a.val'' over a local and the second reference of two `plain pointer not consumed'
@@ -2476,6 +2481,7 @@ ck_stmt(directive(_, _), St, St) :- !.
 ck_stmt(include(_, _, _), St, St) :- !.
 ck_stmt(static_assert(_, _, _), St, St) :- !.
 ck_stmt(expr(_, bind_ref(_, E)), St0, St) :- !, ck_expr(E, St0, St).   % a REFERENCE MEMBER BOUND: the object outlives its holder, as a reference capture's does -- the safe part follows neither
+ck_stmt(expr(L, born(P, E)), St0, St) :- !, ck_stmt(expr(L, assign('=', P, E)), St0, St).   % an object made where it stands (1.6.196)
 ck_stmt(empty, St, St) :- !.
 ck_stmt(expr(L, E), _, _) :- ck_dropped_value(E), !, ck_line(L), ck_fail(dropped_temporary, temporary, E).   % a call's value that has a drop, thrown away (0.262)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % new memory thrown away (0.309)
@@ -2890,7 +2896,7 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
             ;   ck_borrowing_type(T), ck_borrows_from(Init, St5a, P0) -> ck_complit_key(St5a, P0, St5b, P), ck_bind_var(N, P, var(N, Init), St5b, St6)   % a closure of a reference capture is a borrow of the captured local (0.100)
             ;   ck_is_pointer_type(T), ck_plain_value(St5a, Init, _) -> ck_declare(St5a, N, null, St6)   % A POINTER only (0.100): `int x = n' had made x an owner in the null state, and a closure capturing x by value borrowed it                 % a COPY OF A NULL, OR OF A LOCAL WITH NO OWNERSHIP STATE, IS NULL TO THE CHECK (0.99): `int *q = p' with p null was a fresh value, and q `not consumed'; and its sum with an integer, and of an anchored pointer (0.299, ck_plain_value/3)
             ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_static_value(Init) -> ck_static_name(Init, SN), ck_bind_var(N, static(SN), var(N, Init), St5a, St6)   % STATIC STORAGE, a borrow that nothing ends (0.294)
-            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(Init) -> ck_declare(St5a, N, loose, St6), ck_note_realloc(N, Init)
+            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(Init), \+ ck_ref_to_place(N, Init) -> ck_declare(St5a, N, loose, St6), ck_note_realloc(N, Init)
             ;   ck_is_pointer_type(T), ck_null(Init), \+ ck_is_static(N) -> ck_declare(St5a, N, none, St6)   % A PLAIN POINTER DECLARED NULL IS A KEY OF ITS FRAME (1.6.20), a static local's kept as it was, one that holds nothing the check follows: in no frame, a label's join took it for a declaration that a goto jumped over
             ;   ck_no_owner_behind(N, T, Init, var(N, Init)), ck_note_static_copy(N, T, Init), St6 = St5a ) ) ),
     ck_decls(Vs, St6, St).
