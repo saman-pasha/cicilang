@@ -600,8 +600,8 @@ ccl_inc_kind(_, local).
 %% of -I is a user's, SrcMgr::C_User): `#include <aocfg.h>' under `-Iangleown' reads angleown/aocfg.h as the program's, its #warning,
 %% a macro of it defined again and the includer's macros its own; it was read as a library's, `#ifdef' of the includer's macro false
 %% in it and its words not said
-ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), is_list(Ks), memberchk(usr(_), Ks),
-    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !, member(usr(U), Ks), atom(U), ccl_same_dir(U, D), !.   % the first directory that holds it a user's (1.6.184): a system directory's file stays the system's
+ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), Ks = [_|_],
+    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !, member(K, Ks), arg(1, K, U), atom(U), ccl_same_dir(U, D), ( K = usr(_) -> true ; ccl_own_header(F) ), !.   % the first directory that holds it a user's (1.6.184): a system directory's file stays the system's
 %% ... a user's directory by its absolute path, its trailing slashes aside: the first directory that holds the name was taken where
 %% any user's directory stood, so $CPATH's made <assert.h> of the SDK's directory a quoted #include, whose inclusion applied no
 %% NDEBUG (pp_assert_include/1) -- the mac job over 1.6.183, the -D and -U check's assertion

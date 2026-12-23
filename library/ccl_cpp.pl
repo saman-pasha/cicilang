@@ -114,7 +114,7 @@ cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),
 cpp_tmpl_unknown(Is, P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), member(base(_, B), Bs), \+ ( B = tmpl(_, As), ck_sub_term(typedef(V), As), T = template(_, Ps, _), member(tparam(_, V, _), Ps) ) ),
     \+ ( member(U, [using(_, namespace(_)), using(_, enum(_)), using(_)]), ck_sub_term(U, T) ),
     ( T = template(_, _, X) -> true ; findall(X0, ( ck_sub_term(template(_, _, X0), T) ), Xs), member(X, Xs) ), findall(N, cpp_tmpl_value(X, N), Ns0), sort(Ns0, Ns),
-    findall(LQ-N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), \+ ( \+ \+ ck_sub_term(using(_, namespace(_)), Is), cpp_tmpl_own(Is, N) ), findall(LS, ( ck_sub_term(S, X), compound(S), arg(1, S, LS), integer(LS), LS > 0, ck_sub_term(Y, S), Y == id(N) ), Ls), ( Ls == [] -> LQ = L0 ; max_list(Ls, LQ) ) ), LQs),
+    findall(LQ-N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), \+ ( \+ \+ ck_sub_term(using(_, namespace(_)), Is), ( cpp_tmpl_own(Is, N) -> true ; atom_concat('.', N, DN), cpp_tmpl_keyed(Is, DN) ) ), findall(LS, ( ck_sub_term(S, X), compound(S), arg(1, S, LS), integer(LS), LS > 0, ck_sub_term(Y, S), Y == id(N) ), Ls), ( Ls == [] -> LQ = L0 ; max_list(Ls, LQ) ) ), LQs),
     msort(LQs, [L-Q|_]), !.
 cpp_tmpl_value(T, N) :- compound(T),
     (   T = id(N0) -> atom(N0), N = N0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.')
@@ -122,6 +122,7 @@ cpp_tmpl_value(T, N) :- compound(T),
     ;   T = call(id(_), As), is_list(As), \+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As), cpp_tmpl_value(A, N)
     ;   arg(_, T, A), cpp_tmpl_value(A, N) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
+cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
 %% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
 %% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
 %% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
