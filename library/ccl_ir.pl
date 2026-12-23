@@ -238,11 +238,16 @@ ir_name_nowhere(Q) :- \+ sub_atom(Q, 0, _, _, '__'), \+ catch(ccl_declared(Q, _)
 %% header includes; Top the header the program includes, How the read and Path the file of the header that holds the item
 ir_hdr_incs([], _, _, S, S, C, C).
 ir_hdr_incs([I|Is], Lib0, Top0, S0, S, C0, C) :-
-    (   I = include(_, _, file(P, How, U0)), atom(P), ( catch(absolute_file_name(P, K0), _, fail) -> K = K0 ; K = P ), \+ memberchk(path(K), S0), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js)   % a header once by its file, not by its spelling (1.6.178)
+    (   I = include(_, _, file(P, How, U0)), atom(P), ( catch(absolute_file_name(P, K0), _, fail) -> K = K0 ; K = P ), ( \+ memberchk(path(K), S0) -> true ; How == preprocessed, Lib0 == no, ccl_text_header(P) ), ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(Js)   % a header once by its file, not by its spelling (1.6.178)
     ->  ( ( Lib0 == yes ; ir_hdr_lib_path(P) ) -> Lib = yes ; Lib = no ), ( Top0 == none -> Top = P ; Top = Top0 ),
         ir_hdr_items(Js, Lib, s(Top, How, P), [path(K)|S0], S1, C0, C1)
     ;   S1 = S0, C1 = C0 ),
     ir_hdr_incs(Is, Lib0, Top0, S1, S, C1, C).
+%% ... BUT THE PROGRAM'S OWN HEADER IN C AT EACH INCLUSION (1.6.196; C17 6.10.2/3): the read gives an inclusion what the file's run
+%% took of the header there (ccl_stream_item/5), nothing where its guard is in force, so a header with no guard that the program
+%% includes again under other macros -- `#define NAME two' before the second -- defines its functions and its objects again; the
+%% second one's were declared and never defined, `undefined reference to `two''. A macro file's C header, which the reader reads
+%% alone at each inclusion, is once
 ir_hdr_lib_path(P) :- cpp_system_path(P), !.
 ir_hdr_lib_path(P) :- ccl_own_include_dirs(Ds), member(D, Ds), atom_concat(D, '/', D1), sub_atom(P, 0, _, _, D1), !.
 ir_hdr_items([], _, _, S, S, C, C).
@@ -424,8 +429,14 @@ ir_dbg_has_value([_|Cs]) :- ir_dbg_has_value(Cs).
 ir_dbg_type_name([34|_]) :- !.
 ir_dbg_type_name(Cs) :- member(A, ['struct.', 'union.', 'class.']), atom_codes(A, P), append(P, _, Cs), !.
 ir_dbg_loc(SP, L0, M) :- nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> L = L1, ( nb_current('$ir_col', C0) -> C = C0 ; C = 1 ) ; L = L0, C = 1 ), ir_dbg_scope(SP, Sc), ir_dbg_loc_at(L, C, Sc, M).
+ir_dbg_loc_at(L0, C, Sc0, M) :- ccl_line_plain(L0, P, L), !, ir_dbg_hfile(P, FRef), ( nb_getval('$ir_dbg_file', FRef) -> Sc = Sc0 ; ir_dbg_file_scope(Sc0, FRef, Sc) ), ir_dbg_loc_at(L, C, Sc, M).   % a file put in place inside a function (1.6.196)
 ir_dbg_loc_at(L, C, Sc, M) :- nb_getval('$ir_dbg_locs', Ls),
     ( memberchk(at(L, C, Sc, M0), Ls) -> M = M0 ; ir_dbg_next(M), atomic_list_concat(['!', M, ' = !DILocation(line: ', L, ', column: ', C, ', scope: !', Sc, ')'], T), ir_dbg_md(T), nb_setval('$ir_dbg_locs', [at(L, C, Sc, M)|Ls]) ).
+%% ... a line as its file has it, with the file's reference, for what stands in FRef0's file else
+ir_dbg_at(C, _, L, FRef) :- ccl_line_plain(C, P, L), !, ir_dbg_hfile(P, FRef).
+ir_dbg_at(L, FRef, L, FRef).
+%% ... clang's DILexicalBlockFile, a scope of the function in another file
+ir_dbg_file_scope(Sc0, FRef, Sc) :- nb_getval('$ir_dbg_locs', Ls), ( memberchk(fs(Sc0, FRef, Sc), Ls) -> true ; ir_dbg_next(Sc), atomic_list_concat(['!', Sc, ' = !DILexicalBlockFile(scope: !', Sc0, ', file: ', FRef, ', discriminator: 0)'], T), ir_dbg_md(T), nb_setval('$ir_dbg_locs', [fs(Sc0, FRef, Sc)|Ls]) ).
 ir_dbg_next(N) :- nb_getval('$ir_dbg_n', N), N1 is N + 1, nb_setval('$ir_dbg_n', N1).
 ir_dbg_md(T) :- nb_getval('$ir_dbg_md', Ms), nb_setval('$ir_dbg_md', [T|Ms]).
 %% A STATEMENT'S COLUMN (`-g', 0.161): every instruction of a statement has the column where the statement begins on its line --
@@ -702,9 +713,9 @@ ir_xpunct([K]) :- member(K, [40, 41, 91, 93, 123, 125, 46, 38, 42, 43, 45, 126, 
 %% symbol is the ELF symbol's), its line, its type (the result and the parameters' types), the one file
 ir_dbg_begin(Name, Line, Ret, Params, Att) :-
     (   ir_dbg_on(_), \+ catch(cpp_library_function(Name), _, fail)
-    ->  ( integer(Line), Line > 0 -> L = Line ; L = 0 ),
+    ->  ( ccl_line_plain(Line, HP, L) -> true ; HP = none, ( integer(Line), Line > 0 -> L = Line ; L = 0 ) ),
         ir_dbg_fn_scope(Name, Src, Scope), ir_dbg_escape(Src, EN),
-        ( ir_dbg_full -> ir_dbg_fn_type(Ret, Params, FT) ; FT = '!4' ), ir_dbg_def_file(Name, FRef), nb_setval('$ir_dbg_file', FRef), ir_dbg_next(SP),
+        ( ir_dbg_full -> ir_dbg_fn_type(Ret, Params, FT) ; FT = '!4' ), ( HP == none -> ir_dbg_def_file(Name, FRef) ; ir_dbg_hfile(HP, FRef) ), nb_setval('$ir_dbg_file', FRef), ir_dbg_next(SP),
         atomic_list_concat(['!', SP, ' = distinct !DISubprogram(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', L, ', type: ', FT, ', scopeLine: ', L, ', flags: DIFlagPrototyped, spFlags: DISPFlagDefinition, unit: !0)'], T),
         ir_dbg_md(T), nb_setval('$ir_dbg_sp', sp(SP, L)), nb_setval('$ir_dbg_locs', []), nb_setval('$ir_dbg_scopes', []), nb_setval('$ir_dbg_top', yes), atom_concat(' !dbg !', SP, Att)
     ;   nb_setval('$ir_dbg_sp', none), Att = '' ).
@@ -740,8 +751,8 @@ ir_dbg_block_enter(Is) :-
     ->  nb_getval('$ir_dbg_scopes', Ss),
         (   nb_getval('$ir_dbg_top', yes) -> nb_setval('$ir_dbg_top', no), nb_setval('$ir_dbg_scopes', [SP|Ss])
         ;   ( ir_dbg_first_line(Is, L) -> true ; nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> L = L1 ; L = L0 ) ),
-            ir_dbg_scope(SP, P), ir_dbg_next(B), nb_getval('$ir_dbg_file', FRef),
-            atomic_list_concat(['!', B, ' = distinct !DILexicalBlock(scope: !', P, ', file: ', FRef, ', line: ', L, ', column: 1)'], T), ir_dbg_md(T),
+            ir_dbg_scope(SP, P), ir_dbg_next(B), nb_getval('$ir_dbg_file', FRef0), ir_dbg_at(L, FRef0, LP, FRef),
+            atomic_list_concat(['!', B, ' = distinct !DILexicalBlock(scope: !', P, ', file: ', FRef, ', line: ', LP, ', column: 1)'], T), ir_dbg_md(T),
             nb_setval('$ir_dbg_scopes', [B|Ss]) )
     ;   true ).
 ir_dbg_block_leave :- ( nb_getval('$ir_dbg_sp', sp(_, _)), nb_getval('$ir_dbg_scopes', [_|Ss]) -> nb_setval('$ir_dbg_scopes', Ss) ; true ).
@@ -763,8 +774,8 @@ ir_dbg_var(N, T, Addr) :-
     ->  nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> L = L1 ; L = L0 ),
         ( nb_getval('$ir_dbg_args', As), memberchk(N-K, As) -> atomic_list_concat([', arg: ', K], ArgT) ; ArgT = '' ),
         ( N == this -> FlT = ', flags: DIFlagArtificial | DIFlagObjectPointer' ; FlT = '' ),
-        ir_dbg_scope(SP, Sc), ir_dbg_next(V), ir_dbg_escape(N, EN), nb_getval('$ir_dbg_file', FRef),
-        atomic_list_concat(['!', V, ' = !DILocalVariable(name: "', EN, '"', ArgT, ', scope: !', Sc, ', file: ', FRef, ', line: ', L, ', type: ', TI, FlT, ')'], Text), ir_dbg_md(Text),
+        ir_dbg_scope(SP, Sc), ir_dbg_next(V), ir_dbg_escape(N, EN), nb_getval('$ir_dbg_file', FRef0), ir_dbg_at(L, FRef0, LP, FRef),
+        atomic_list_concat(['!', V, ' = !DILocalVariable(name: "', EN, '"', ArgT, ', scope: !', Sc, ', file: ', FRef, ', line: ', LP, ', type: ', TI, FlT, ')'], Text), ir_dbg_md(Text),
         ir_dbg_name_col(L, N, C), ir_dbg_loc_at(L, C, Sc, M),
         ir_note_extern('llvm.dbg.declare', raw('declare void @llvm.dbg.declare(metadata, metadata, metadata)')),
         ( ir_terminated(yes) -> ir_label(Lb), ir_emit([Lb, ':']), ir_set_term(no) ; true ),
@@ -774,8 +785,8 @@ ir_dbg_global(N, T, Att) :-
     (   ir_dbg_on(_), ir_dbg_full, atom(N), \+ sub_atom(N, 0, 1, _, '$'), ir_dbg_global_scope(N, Src, Scope, DeclAtt), catch(ir_dbg_type(T, TI), _, fail)
     ->  (   nb_getval('$ir_dbg_gvars', Gv), memberchk(N-E0, Gv) -> E = E0             % a tentative definition and the definition: one variable
         ;   nb_getval('$ir_gline', L),
-            ir_dbg_next(G), ir_dbg_next(E), ir_dbg_escape(Src, EN), ir_dbg_def_file(N, FRef),
-            atomic_list_concat(['!', G, ' = distinct !DIGlobalVariable(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', L, ', type: ', TI, ', isLocal: false, isDefinition: true', DeclAtt, ')'], GT), ir_dbg_md(GT),
+            ir_dbg_next(G), ir_dbg_next(E), ir_dbg_escape(Src, EN), ir_dbg_def_file(N, FRef0), ir_dbg_at(L, FRef0, LP, FRef),
+            atomic_list_concat(['!', G, ' = distinct !DIGlobalVariable(name: "', EN, '", scope: ', Scope, ', file: ', FRef, ', line: ', LP, ', type: ', TI, ', isLocal: false, isDefinition: true', DeclAtt, ')'], GT), ir_dbg_md(GT),
             atomic_list_concat(['!', E, ' = !DIGlobalVariableExpression(var: !', G, ', expr: !DIExpression())'], ET), ir_dbg_md(ET),
             nb_getval('$ir_dbg_globals', Gs), nb_setval('$ir_dbg_globals', [E|Gs]), nb_getval('$ir_dbg_gvars', Gv1), nb_setval('$ir_dbg_gvars', [N-E|Gv1]) ),
         atom_concat(', !dbg !', E, Att)
@@ -805,7 +816,7 @@ ir_dbg_class_ref(C, Ref) :- atom(C), catch(ccl_resolve_type(base([], [typedef(C)
 %% with it (`f17.c' of the Ambitious session's twelfth phase: `if (n > 0) { static int count = 0; ... }' with -g)
 ir_dbg_static_local(N, T, Att) :-
     (   nb_getval('$ir_dbg_sp', sp(SP, L0)), ir_dbg_full, atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ir_dbg_type(T, TI), _, fail)
-    ->  nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> L = L1 ; L = L0 ), ir_dbg_next(G), ir_dbg_next(E), ir_dbg_escape(N, EN), nb_getval('$ir_dbg_file', FRef),
+    ->  nb_getval('$ir_line', L1), ( integer(L1), L1 > 0 -> LC = L1 ; LC = L0 ), ir_dbg_next(G), ir_dbg_next(E), ir_dbg_escape(N, EN), nb_getval('$ir_dbg_file', FRef0), ir_dbg_at(LC, FRef0, L, FRef),
         atomic_list_concat(['!', G, ' = distinct !DIGlobalVariable(name: "', EN, '", scope: !', SP, ', file: ', FRef, ', line: ', L, ', type: ', TI, ', isLocal: true, isDefinition: true)'], GT), ir_dbg_md(GT),
         atomic_list_concat(['!', E, ' = !DIGlobalVariableExpression(var: !', G, ', expr: !DIExpression())'], ET), ir_dbg_md(ET),
         (   ir_dbg_locals_form(retained) -> nb_getval('$ir_dbg_retained', Rs), nb_setval('$ir_dbg_retained', [SP-E|Rs])

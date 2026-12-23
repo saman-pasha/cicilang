@@ -90,8 +90,9 @@ k7 :- check('and printf is declared somewhere under it',
 k8 :- check('and malloc under <stdlib.h>, as a function returning a pointer',
     ( unit('hello.c', U), ccl_declares(U, malloc, declaration(_, _, _, [var(malloc, fn(ptr(_, _), _, _), _)])) )).
 
-k9 :- check('a quoted include is found beside the file and read raw',
-    ( c('local.h', LH), unit('uses.c', unit([include(1, local('local.h'), file(LH, raw, unit([typedef(1, _)])))|_])) )).
+%% the program's own header is the file's text (1.6.196, pp_stream_include/5): its tokens are the file's run's, `preprocessed'
+k9 :- check('a quoted include is found beside the file and read where its #include stands, its directives run',
+    ( c('local.h', LH), unit('uses.c', unit([include(1, local('local.h'), file(LH, preprocessed, unit([typedef(1, _)])))|_])) )).
 
 k10 :- check('and its typedef makes \'Parcel * p = 0;\' a declaration in the includer',
     ( fn_body('uses.c', f, [I|_]), functor(I, declaration, _) )).
@@ -99,8 +100,8 @@ k10 :- check('and its typedef makes \'Parcel * p = 0;\' a declaration in the inc
 k11 :- check('a header that is nowhere is missing, and the file still reads',
     unit('missing.c', unit([include(1, local('nope.h'), missing), declaration(2, _, _, _)]))).
 
-k12 :- check('a cycle of headers is cut, not followed',
-    ( c('a.h', AH), unit('cyc.c', unit([include(1, _, file(_, raw, unit([include(1, _, file(_, raw, unit([include(1, _, cyclic(AH))|_])))|_])))])) )).
+k12 :- check('a cycle of headers with no include guard is refused at the two hundredth, in clang\'s words',
+    ( c('a.h', AH), c('cyc.c', P), catch(( cicilang_ast(P, _), fail ), error(refusal('#include nested too deeply', here(AH, 1)), _), true) )).
 
 k13 :- check('the toolchain\'s inclusion path comes from the SDK\'s and LLVM\'s conventional places, no tool run',
     ( ccl_include_path(Ds), length(Ds, N), N > 1 )).
@@ -960,12 +961,12 @@ k183 :- check('a long file under #line goes through the doors over the store: 1,
       var(E), memberchk(function(100, _, _, f1, _, _, _), Is), memberchk(function(1299, _, _, f1200, _, _, _), Is), memberchk(function(1300, _, _, main, _, _, _), Is),
       sub_atom(IR, _, _, _, 'define i32 @f1200('), \+ ( catch(clause('$ccl_lm_raw'(_, _, _), true), _, fail) ) ))).
 %% A LIBRARY HEADER THAT DEFINES A __STDC_WANT_* NAME GIVES NO LATER #include A CONFIGURATION OF ITS OWN (1.6.166, pp_ftm_lib_table/1):
-%% the program's own header after it is read once, one key of it in the process's unit cache -- it was read a second time, in
-%% the file's parse, under the key of a configuration that only Apple's <sys/cdefs.h> made. The library header is test/c/syslib's,
+%% the program's own header after it was read a second time, in the file's parse, under the key of a configuration that only
+%% Apple's <sys/cdefs.h> made. It is the file's text now (1.6.196), and no key of it stands in the process's unit cache. The library header is test/c/syslib's,
 %% which the gate's run names as a library directory
-k184 :- check('a library header that defines a __STDC_WANT_* name gives no later #include a configuration of its own: the program\'s own header after it is read once, and the unit\'s #pragma weak names stand',
+k184 :- check('a library header that defines a __STDC_WANT_* name gives no later #include a configuration of its own: the program\'s own header after it is the file\'s text, no read of its own, and the unit\'s #pragma weak names stand',
     once(( c('syslib_weak.c', P), c('syslib_weak.h', H), cicilang_ast(P, unit(Is)),
-      nb_getval('$ccl_unit_paths', Ks), atom_concat(H, '@', Pre), findall(K, ( member(K, Ks), sub_atom(K, _, _, _, Pre) ), Hs0), sort(Hs0, [_]),
+      nb_getval('$ccl_unit_paths', Ks), atom_concat(H, '@', Pre), findall(K, ( member(K, Ks), sub_atom(K, _, _, _, Pre) ), Hs0), Hs0 == [],
       member(function(_, _, _, lk_want_fn, _, _, _), Is),
       member(declaration(_, _, _, Vs), Is), memberchk(var(twice_alias, _, _), Vs) ))).
 %% A LIBRARY HEADER'S READ IS RAW WHERE THE RAW READ IS ITS TEXT, AND PREPROCESSED WHERE IT IS NOT (1.6.166, ccl_read_unit/3): the
