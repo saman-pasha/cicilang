@@ -294,6 +294,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     cpp_note_specials(C, Ms00),                                                                  % what the class DECLARES of its special members, before the record drops a deleted one (0.200)
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
     forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused
+    ( memberchk(vis(VK), Ms00), \+ '$cpp_cls_vis'(C, _) -> assertz('$cpp_cls_vis'(C, VK)) ; true ),   % its visibility (1.6.196), its implicit members', its tables' and its typeinfo's (ir_cls_vis/2)
     ( memberchk(abi_tag(Ts), Ms00), \+ '$cpp_abi_tag'(C, _) -> assertz('$cpp_abi_tag'(C, Ts)) ; true ),   % its ABI tags (0.236), which the mangler spells
     cpp_inherit_ctors(L, Bases, Ms00, Ms01i), cpp_mark_inherited(Ms00, Ms01i, Ms01), cpp_inherit_methods(L, C, Bases, Ms01, Ms0),
     ( cpp_norm_members(Ms0, Bases, Ms) -> true ; cpp_refuse(L, members_not_normalized(C)) ),
@@ -544,7 +545,7 @@ cpp_ns_enum_tag(Path, N, NK, Tag) :- is_list(Path), Path = [_|_], cpp_ns_named_p
 %% by the header index in a namespace whose named path ends with the path's, and the path names no class.
 cpp_hdr_enum_tag(Path, N, Tag) :- is_list(Path), Path = [_|_], forall(member(S, Path), ( atom(S) ; S = inline(_) )),
     cpp_ns_named_path(Path, Q0), delete(Q0, global, Q), Q \== [],
-    nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, Tag), atom(Tag), \+ ccl_scoped_enum(Tag),
+    ccl_enumerator_tag(N, Tag), atom(Tag), \+ ccl_scoped_enum(Tag),
     ( catch('$cpp_hdr_ns'(Tag, P0), _, fail) -> true ; catch('$cpp_hdr_ast_ns'(Tag, P0), _, fail) ), is_list(P0), cpp_ns_named_path(P0, NP), append(_, Q, NP),
     \+ catch(cpp_scope_class(Path, _), _, fail), !.
 cpp_enum_value(Tag, N, V) :- '$cpp_enumv'(Tag, N, V0), !, V = V0.

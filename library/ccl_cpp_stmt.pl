@@ -8,6 +8,7 @@
 %% A temporary of a class with a DESTRUCTOR is declared in a block wrapped around the statement and destroyed by a
 %% call after it -- `v.push_back(Tag(1))' constructed the temporary and left it alive for good, and a class holding
 %% an owner leaked one buffer per call.
+cpp_stmt(Ctx, S, Out) :- cpp_rc_walks, !, cpp_rc_stmt(Ctx, S, Out).   % an error of the statement noted, the walk goes on (1.6.196, ccl_recover.pl)
 cpp_stmt(Ctx, S, Out) :-
     ( compound(S), arg(1, S, SL), integer(SL), SL > 0 -> nb_setval('$cpp_line', SL) ; true ),   % the line a refusal made inside the statement's expressions is reported at (0.117; the access control)
     ccl_global('$cpp_temps', Outer, none), nb_setval('$cpp_temps', []),
@@ -193,8 +194,8 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, none, Qs, VTn) ), Decls),
         findall(N-RT, ( member(N, Ns), N \== '_', cpp_binding_rt(ET, T, Qs, RT) ), RTs)
-    ;   (   cpp_class_of_type(T, C) -> cpp_class_l(C, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr' ), Ms)
-        ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, member(member(MT, M, W), SMs), Ms)
+    ;   (   cpp_class_of_type(T, C) -> cpp_class_l(C, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms)   % ... and no unnamed bit-field (1.6.196)
+        ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, ( member(member(MT, M, W), SMs), M \== anon ), Ms)
         ;   cpp_refuse(L, bindings_of(T)) ),
         ( length(Ms, K) -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, member(id(Tmp), M))]), ( nth1(I, Ns, N), nth1(I, Ms, M-MT-W), N \== '_', cpp_binding_vt(MT, W, Qs, VTn) ), Decls),
@@ -424,7 +425,7 @@ cpp_for_redef(_, _).
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
 cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
     ( catch(( ccl_type_of(E1, T0), ccl_promote(T0, P1), ccl_resolve_type(P1, PT) ), _, fail), ccl_is_integer(PT) -> true ; PT = none ),
-    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, W) -> cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
+    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, V, W) -> memberchk(L0-_-V, Cs), nb_setval('$ir_fail_note', case(L0)), cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
 cpp_switch_dups(_, _, _).
 cpp_case_zip([], [], []).
 cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).
@@ -472,7 +473,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> true ; \+ nb_current('$cpp_uneval', yes) ),
     cpp_eval_watch, ( catch(( cpp_expr(Ctx, E, E1), ( cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), cpp_eval_truth(E1, V0) ) ), _, fail) -> V = V0 ; V = unfolded ),
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
-    ( V == unfolded -> ( nb_getval('$cpp_in_lib', no), catch(cpp_eval_said(L, Ns), _, fail) -> Err = static_assert_unfolded(Ns) ; Err = static_assert_unfolded ) ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), Err = static_assert_failed(Text) ),
+    ( V == unfolded -> ( nb_getval('$cpp_in_lib', no), catch(cpp_eval_said(L, Ns), _, fail) -> Err = static_assert_unfolded(Ns) ; Err = static_assert_unfolded ) ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), ( nb_getval('$cpp_in_lib', no) -> dr_assert_note(E, L, Text) ; true ), Err = static_assert_failed(Text) ),
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
     throw(error(Err, here(none, L1))).
 cpp_static_assert(_, _, _, _).
@@ -486,7 +487,7 @@ cpp_binding_names(L, T, Ns0, Ns) :- append(Pre, [pack(X)|Post], Ns0), !,
     append([Pre, XNs, Post], Ns), nb_setval('$cpp_bindpack', [X-vpack(Ids)]).
 cpp_binding_names(_, _, Ns, Ns).
 cpp_binding_count(T, K) :- cpp_tuple_size(T, K), !.
-cpp_binding_count(T, K) :- cpp_class_of_type(T, C), !, cpp_class_l(C, cls(_, Data, _, _, _)), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr' ), Ms), length(Ms, K).
+cpp_binding_count(T, K) :- cpp_class_of_type(T, C), !, cpp_class_l(C, cls(_, Data, _, _, _)), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms), length(Ms, K).
 cpp_binding_count(T, K) :- ccl_resolve_type(T, base(_, [struct(_, SMs)])), findall(M, member(member(_, M, _), SMs), Ms), length(Ms, K).
 %% THE TUPLE PROTOCOL ([dcl.struct.bind]/4): where `std::tuple_size<E>::value' is a constant, THAT many bindings
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
@@ -780,6 +781,8 @@ cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT
 cpp_lvalue(id(_)).
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one
+cpp_lvalue(rtti(_)).   % `typeid(X)' is an lvalue ([expr.typeid]/1; 1.6.196): `const std::type_info &r = typeid(d);' made a temporary of it, `not lowered yet: expr(rtti_dyn(id(d)))'
+cpp_lvalue(rtti_dyn(_)).
 cpp_lvalue(member(_, _)).
 cpp_lvalue(ccast(_, ref(_, _), _)).                                       % a cast to an lvalue reference is an lvalue (`const_cast<T &>(x)'); to `T &&' an xvalue, which forwards as a temporary does
 cpp_lvalue(cast(ref(_, _), _)).   % ... AND SO IS A C-STYLE CAST TO ONE ([expr.cast]/1; 1.6.6): libc++'s `operator>>(basic_istream<char, _Traits> &, unsigned char &)' is `__is >> (char &)__c', and its operand, taken for an rvalue, misfit the free operator's `char &' (cpp_operands_misfit/2) -- `cin >> uc' read nothing
@@ -803,6 +806,7 @@ cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A 
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 cpp_stmts(_, [], []).
+cpp_stmts(Ctx, Ss, Out) :- cpp_rc_walks, Ss = [_|_], !, cpp_rc_stmts(Ctx, Ss, Out).
 %% A TYPEDEF IN A BLOCK IS SUBSTITUTED INTO THE STATEMENTS THAT FOLLOW IT, as a template's parameter already is.
 %% libc++ writes `using _ValueType = typename iterator_traits<_ContiguousIterator>::value_type;' inside
 %% __uninitialized_allocator_relocate and names _ValueType in the lines below -- and the typedef TABLE is one per
@@ -1580,6 +1584,7 @@ cpp_once_thread(B, T) :- ( cpp_thread_local_q(B) ; cpp_thread_local_q(T) ), !.
 cpp_once_guard(B, T, L, N, G, GT, not(id(G)), expr(L, assign('=', id(G), int(1))), block([])) :- cpp_once_thread(B, T), !,
     atom_concat('$tguard.', N, G), GT = base([thread_local], [char]), ccl_declare(G, GT).
 cpp_once_guard(_, _, L, N, G, GT, Acq, Rel, Abort) :- cpp_static_guard(L, N, G, GT, Acq, Rel), cpp_guard_abort(L, G, GT, Abort).
+cpp_once_atexit(_, T, L, N, _, expr(L, cast(base([], [void]), int(0)))) :- cpp_no_destroy(N, T), !.   % (1.6.196)
 cpp_once_atexit(B, T, L, N, DName, expr(L, call(id(F), [cast(FT, id(DName)), cast(VP, addr(id(N)))|As]))) :- cpp_once_thread(B, T), !,
     VP = ptr([], base([], [void])), FT = ptr([], fn(base([], [void]), [param(VP, p)], false)),
     (   pp_os(OS), OS == darwin -> F = '_tlv_atexit', As = [], cpp_math_declared(F, base([], [void]), [param(FT, f), param(VP, p)])
@@ -1989,6 +1994,7 @@ cpp_aggregate_inits(Data0, Es0, Obj, L, Inits) :- ( cpp_agg_defaults(Obj, Defs0)
 %% A UNION'S BRACED LIST INITIALIZES ONE MEMBER ([dcl.init.aggr]/5, /18; 1.6.55): the first, or the one a designator names, from its
 %% item; an empty list the member that a default member initializer gives, else the first. Each member took its item or its
 %% default in turn, and `U w = {7}' over `union U { int a; float f = 2.5f; }' kept f's 2.5 over a's 7
+cpp_union_agg([member(_, anon, W)|Data], Es, Defs, Data1, Es1) :- W \== none, !, cpp_union_agg(Data, Es, Defs, Data1, Es1).
 cpp_union_agg(Data, [], Defs, [D], []) :- !, ( member(D, Data), D = member(_, M, _), memberchk(M-_, Defs) -> true ; Data = [D|_] ).
 cpp_union_agg([_|Data], ['$no_item'|Es], Defs, Data1, Es1) :- !, cpp_union_agg(Data, Es, Defs, Data1, Es1).
 cpp_union_agg([D|_], [E|_], _, [D], [E]).
@@ -2038,6 +2044,7 @@ cpp_this_are([], _, []).
 cpp_this_are([A|As], P, [B|Bs]) :- cpp_this_is(A, P, B), cpp_this_are(As, P, Bs).
 cpp_agg_inits([], _, _, _, _, []).
 cpp_agg_inits([member(_, '$vptr', _)|Ds], Es, Defs, Obj, L, Inits) :- !, cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits).
+cpp_agg_inits([member(_, anon, W)|Ds], Es, Defs, Obj, L, Inits) :- W \== none, !, cpp_agg_inits(Ds, Es, Defs, Obj, L, Inits).   % an unnamed bit-field takes no item ([dcl.init.aggr]/8; 1.6.196)
 %% FEWER ITEMS THAN MEMBERS: the rest are VALUE-INITIALIZED ([dcl.init.aggr]/5) -- an array zeroed, a class default-
 %% constructed, a scalar zero -- where they were left as garbage; `Grid2 g2{}' names nothing and gets all three
 cpp_agg_inits([member(MT, M, _)|Ds], [], Defs, Obj, L, Inits) :- !,
@@ -2086,7 +2093,7 @@ cpp_agg_member_fault(MT, W) :- nb_getval('$cpp_in_lib', no), cpp_default_ctor_fa
 %% place, an item without a designator at the next one, a member the list skips the hole `'$no_item'', trailing holes
 %% dropped. A list without designators is as written. Why: the values were taken in order with their designators
 %% dropped, so `F l{.b_ = true}' set the FIRST member (`aggconst.cpp').
-cpp_agg_values(Data, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, cpp_agg_slots(Items, Data, 0, [], Slots), !, cpp_reorder_check(Items, Data),   % C++'s order (1.6.122)
+cpp_agg_values(Data0, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, ccl_initialized_members(Data0, Data), cpp_agg_slots(Items, Data, 0, [], Slots), !, cpp_reorder_check(Items, Data),   % C++'s order (1.6.122)
     findall(I, member(I-_, Slots), Is), max_list(Is, Max), cpp_agg_holes(0, Max, Slots, Vs).
 cpp_agg_values(_, Items, Vs) :- findall(V, member(item(_, V), Items), Vs).
 cpp_agg_holes(I, Max, _, []) :- I > Max, !.
@@ -2096,7 +2103,7 @@ cpp_designated(Items) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, !.
 %% for a plain record's): `D e = { .c = 1, .b = 2 };' over a class with default member initializers. THE DESUGARING'S OWN
 %% WARNINGS (cpp_warn/1): w(What, none, Line) in '$cpp_warns', at the statement's line, the program's code alone; the driver
 %% says each once among the others by its line (dr_ir_warnings/1), a walk that a candidate's check runs again adding none
-cpp_reorder_check(Items, Data) :- findall(M, ( member(member(_, M, _), Data), atom(M), \+ sub_atom(M, 0, 1, _, '$') ), Ms), cpp_reorder_walk(Items, Ms, 0).
+cpp_reorder_check(Items, Data) :- findall(M, ( member(member(_, M, _), Data), atom(M), M \== anon, \+ sub_atom(M, 0, 1, _, '$') ), Ms), cpp_reorder_walk(Items, Ms, 0).
 cpp_reorder_walk([], _, _).
 cpp_reorder_walk([item(Ds, _)|Is], Ms, I) :-
     ( Ds = [field(F)|_], nth0(I0, Ms, F) -> ( I0 < I - 1, nth1(I, Ms, Prev) -> cpp_warn(reorder_init(Prev, F)) ; true ), I1 is I0 + 1 ; I1 is I + 1 ), cpp_reorder_walk(Is, Ms, I1).
@@ -2121,6 +2128,11 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% ONE MEMBER FROM ITS ITEM: an array from a nested braced list element by element (the rest zero) or from an array
 %% value as its bytes; a nested aggregate from its own braced list; a class with constructors through them (the
 %% initializer_list one first); a scalar assigned
+%% A CHARACTER ARRAY FROM A STRING LITERAL, bare or in braces ([dcl.init.string]; 1.6.196): the array of the literal, zeros past it,
+%% copied into the member. `struct U { int i; M m; char s[6]; } u = { 5, M(2), "hello" };' was `not lowered yet: lvalue(str(...))', a
+%% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
+cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
+    nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
 cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !,
     findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,

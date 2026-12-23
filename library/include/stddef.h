@@ -6,11 +6,13 @@ typedef long ptrdiff_t;
 #ifndef __cplusplus
 typedef __WCHAR_TYPE__ wchar_t;   /* the target's: an int, and on aarch64 Linux an unsigned int (1.6.181) */
 #endif
+#ifdef __APPLE__
 typedef long double max_align_t;
-#ifdef __cplusplus
-#define NULL __null   /* C++'s, as clang's header gives it: no written `(void *)0', which C++ takes for no null pointer constant */
-#else
-#define NULL ((void*)0)   /* clang's spelling, token for token: a program's own #define of the same is no redefinition (1.6.167) */
+#else   /* GCC's and clang's struct, 32 bytes (1.6.196): a long double had another size, and its overloads were long double's */
+typedef struct {
+  long long __clang_max_align_nonce1 __attribute__((__aligned__(__alignof__(long long))));
+  long double __clang_max_align_nonce2 __attribute__((__aligned__(__alignof__(long double))));
+} max_align_t;
 #endif
 #define offsetof(t, m) __builtin_offsetof(t, m)
 /* C23: nullptr's own type, and unreachable() -- the store keys a C23 read apart from the C17 one */
@@ -19,6 +21,13 @@ typedef typeof(nullptr) nullptr_t;
 #define unreachable() __builtin_unreachable()
 #define __STDC_VERSION_STDDEF_H__ 202311L
 #endif
+#endif
+/* NULL is defined again at each inclusion, as clang's header defines it, whatever the program did to it (1.6.196) */
+#undef NULL
+#ifdef __cplusplus
+#define NULL __null   /* C++'s, as clang's header gives it: no written `(void *)0', which C++ takes for no null pointer constant */
+#else
+#define NULL ((void*)0)   /* clang's spelling, token for token: a program's own #define of the same is no redefinition (1.6.167) */
 #endif
 /* A request of one piece (glibc's `#define __need_size_t' before `#include <stddef.h>') is answered by the whole header
    and cleared on every inclusion, as clang's header clears it (0.179): left defined, it made every later inclusion one

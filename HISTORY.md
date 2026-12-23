@@ -512,6 +512,11 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.193 | a group of Not done, the wrong programs first: a qualified name beside a local of the name, a block's enumeration that hides another (C and C++), a block's `thread_local` object of class type, a store that served an old build after an `#embed`'s, a link's or a found header's change; then the refused ones: a long double in constants, arrays of arrays of objects, unnamed classes with member functions, anonymous structs in unions, range-for over an overloaded call's array and over a row, a type name's enumeration, swizzles; and `-Wxor-used-as-pow` | fourteen driver checks against clang 23, all GREEN; 60 of 60 broken copies caught; 319 driver checks beside the change; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 | 1.6.194 | over 1.6.193, four things that its owner's probes named and a fault of 1.6.193's own: the reader gate's stamp; a scoped enumeration's enumerators, no names of the scope around it; a class with a member function in an unnamed struct that has none; a reference bound to an object that a path names | three driver checks against clang 23, GREEN; 22 of 22 broken copies caught; 361 driver checks beside the change; the reader, compile and objects gates GREEN; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 | 1.6.195 | forms that the language says by others, written as those before the words are parsed (`library/ccl_alike.pl`): twelve rules of C++, each a sentence of the standard; 51 programs that 1.6.194 refuses (33) or builds wrong with no word (18) are clang 23's now; found, written and tested by the reasoning loop, no model asked | a check for each rule against clang 23, GREEN, each of their 51 files RED over 1.6.194's library; 12 of 12 broken copies caught; the compile gate (113 s), the objects gate (10 s), the reader gate (19 s), the flow gate (743 s), the driver gate whole (816 checks, 1028 s in parts) GREEN; THE CHAIN DID NOT RUN YET |
+| 1.6.196 | a stage of the whole Not done list (areas A, E), saved while the work goes on, each change named in its entry | each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.197 | a stage of the whole Not done list (area C), saved while the work goes on, each change named in its entry | each line of the areas' lists (158) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.198 | a stage of the whole Not done list (area G), saved while the work goes on, each change named in its entry | each line of the areas' lists (224) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.199 | a stage of the whole Not done list (area J), saved while the work goes on, each change named in its entry | each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.200 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | each line of area A's list (168) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -39827,3 +39832,181 @@ write, and stand in what is left. The compile gate (113 s), the objects gate (10
 `test/cpp/run/vbempty.cpp`, the longest of the C++ fixtures that read no library header, where 1.6.194 takes 0.357 s.
 `ccl_lowering_version/1` is 349, `ccl_reader_version/1` is 322, so what an older version kept is made again. THE CHAIN DID
 NOT RUN YET: the owner runs it.
+
+## 1.6.196 — the Not done list, a stage
+
+**1.6.196: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas A, E gave:
+
+1. A1 (first mend): a header that includes an own header is read as the program's file is, so its #define and #undef
+   lines reach the header
+2. the program's own headers in C are the file's text, one stream: the top run runs each at its #include and the parse
+   reads its tokens there (A1, A13, A20, A22, A23, A29, A43, A44, A48 in C)
+3. a switch's labels in nested statements, and a program's own function of a math name in C++
+4. #if has an evaluator of its own, clang's: 64 bits, dead operands, its errors and warnings; a macro's call of another
+   count of arguments is refused; _Pragma pack in the run's stack, #embed's warning (A57 to A60, A62, A63)
+5. the stream of the program's own headers in C++ too (A18 in part, A22, A48, A49)
+6. a line that carries its file: a file put in place and, in C++, the program's own headers say their words at their own
+   lines; the store keeps a header's items in the file's rows; the code that the stream makes dead goes (A10, A35, A41
+   in part, A50)
+7. a C++ header's stop and its static_assert are the build's (A41, A45 in C++)
+8. C++: the items of the program's own headers are the unit's list where they stand
+9. a name used before its declaration in the program's own header, words of a file put in place at its own lines;
+   fixtures of the stream (A4, A10)
+10. the includer's macros of a header's own read go: the stream reads the header where they stand
+11. the reader's checks of the program's own headers, as the stream reads them
+12. references of static storage bound at run time, an object born where it stands, using enum, paths beside locals, a
+    namespace's later names, references that own nothing
+13. the lists' gate, test/lists.sh: a program a line, held to clang's own words, exit status and output (each area's
+    probes); a cache that a fixture's run left in the tree goes
+
+What was seen of it: each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37
+C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
+they run once, over the finished list.
+
+## 1.6.197 — the Not done list, a stage
+
+**1.6.197: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area C gave:
+
+1. area C: ifunc, weakref, naked, visibility (attribute, pragma, flag, class), internal_linkage, tls_model, section
+   conflicts, quoted asm labels
+2. area C: calling conventions (ms_abi with the Windows classes, sysv_abi, regcall, vectorcall, preserve_*, swiftcall)
+3. area C: GCC's nothrow in C++, clang's no_destroy, always_destroy and -fno-c++-static-destructors
+4. area C: musttail, GNU's attributes on a statement, the brackets after a declared name and at a type's place
+5. area C: ms_struct and its pragma, a bit-field past a gap, #pragma pack over an attribute after the key, clang's
+   attribute pragma
+6. area C: clang's address_space with x86-64's segments, __builtin_thread_pointer, a __STDC_WANT_* name that a library
+   header asks
+7. area C: clang's overloadable in C, address spaces' conversions, the attribute pragma's error states
+
+What was seen of it: each line of the areas' lists (158) against clang 23 and a sample of the run fixtures, 44 C and 17
+C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
+they run once, over the finished list.
+
+## 1.6.198 — the Not done list, a stage
+
+**1.6.198: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area G gave:
+
+1. G: one walk of a file's #define lines keeps every name's (G170), and a complex value where any arithmetic one stands:
+   its truth value, comparisons in conditions, compound assignments, steps, conjugate, conversions, lists and constants
+   (G46, G47, G48, G163, G166, G167)
+2. The ABI of a record as clang classifies it, bit-field runs at their place, unnamed bit-fields in a list, the implicit
+   assignment's arrays G49, G50, G51, G53, G4 to G7, G122, G126, G127, G165, G56, G57, G58, G3: x86-64's classes and
+   AAPCS64's aggregates are clang's (ir_xclass/4, ir_hfa_of/3), and Apple arm64's va_arg of illegal vectors and _BitInt.
+   G162: an unnamed bit-field takes no item; the gap before a bit-field's run is padding in the LLVM type. G87, G100: an
+   array member is assigned element by element, the implicit assignment by its Itanium name.
+3. Closures and their instances by clang++'s names and linkage, every template argument spelled, objects for reference
+   parameters, vectors as conditions G41, G42, G9, G10, G11, G15: an instance over a unit's own closure or local class
+   is internal; a header's closures are one definition wherever they stand; an inline variable's guard is the ABI's.
+   G14: two local classes of one text on one line are two. G88: typeid is static storage and an lvalue. G8: a reference
+   parameter's argument is the object. G120, G131 to G135: the mangler's template arguments, dependent types, ABI tags,
+   vectors. G104: max_align_t is clang's struct; two types of no tag are two parameter types. G95: C++'s ?:, !, && and
+   || over vectors. An in-class override's thunk is no strong symbol. The functions of a system directory's header are
+   not the safe part's (G101, in part).
+
+What was seen of it: each line of the areas' lists (224) against clang 23 and a sample of the run fixtures, 44 C and 17
+C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
+they run once, over the finished list.
+
+## 1.6.199 — the Not done list, a stage
+
+**1.6.199: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area J gave:
+
+1. 1.6.196 (J, in work): the build goes on after an error: the lowering's and the check's errors of a C unit, each said
+   in its place
+2. 1.6.196 (J, in work): the recovery's ends
+3. 1.6.196 (J, in work): the read goes on after an error of the program's C file
+4. 1.6.196 (J, in work): clang's notes of an error
+5. 1.6.196 (J, in work): notes
+6. 1.6.196 (J, in work): notes of a library's parameter, words of an absolute value
+7. 1.6.196 (J, in work): the notes' places
+8. 1.6.196 (J, in work): the preprocessor's faults go on
+9. 1.6.196 (J, in work): an #if's condition checked by clang's own order
+10. 1.6.196 (J, in work): the C++ desugaring goes on after an error
+11. 1.6.196 (J, in work): a C++ unit without the item that its own passes refuse; a C++ header's errors in its file
+12. 1.6.196 (J, in work): the read of a C++ file goes on after a refusal
+13. 1.6.196 (J, in work): clang++'s notes of a call's candidates; fixtures
+14. 1.6.196 (J, in work): a C++ redefinition's note
+15. 1.6.196 (J, in work): the errors of the program's own headers, in the file's text
+16. 1.6.196 (J): RULES.md of the errors that go on; fixtures
+17. 1.6.196 (J): a static assertion's requirement and its value, as clang writes them
+18. 1.6.196 (J): each cleanup attribute that is refused, a word
+19. 1.6.196 (J): each number that is no constant is an error
+20. 1.6.196 (J): a block's extern object beside another of its name; an undeclared name at its own line
+21. 1.6.196 (J): the read goes on inside C++'s classes, templates and namespaces; pastes, numbers and a library header's
+    missing header are errors
+22. 1.6.196 (J): the errors of a namespace's items in their places
+23. 1.6.196 (J): the words of the lines before a missing header
+24. 1.6.196 (J): RULES.md of a missing header's lines before
+25. 1.6.196 (J): each enumeration's faults once, at their lines
+26. 1.6.196 (J): a macro whose body is an attribute's name and its argument alone
+27. 1.6.196 (J): two words of one line in its order, and two objects of one line with one error's words
+28. 1.6.196 (J): a statement that an undeclared name begins, and every stop of a line
+29. 1.6.196 (J): the words of the tokens on lines of their own, each said
+30. 1.6.196 (J): a do's statement that an undeclared name begins
+
+What was seen of it: each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a
+sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over
+it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.200 — the Not done list, a stage
+
+**1.6.200: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area A gave:
+
+1. wip: unused definitions of own headers lowered into nothing, pointer conversions of static initializers, conditionals
+   and floating comparisons in them
+2. wip: library headers under a pack cap, the tables' time (EOF, NULL, a guarded header again), a typedef declared again
+   with another alignment
+3. wip: format macros in templates, two-phase calls, void at file scope, duplicate parameters of a declaration, faults
+   in own headers at their file
+4. wip: folds of own headers
+5. wip: own headers' tokens and literals asked as the file's, macro notes of undeclared names, 21 library functions, the
+   walks of nested macros once each
+6. #pragma clang and GCC diagnostic by the text's order; fixtures of the headers' text, the folds, the macro notes, the
+   library's functions
+7. RULES.md: the stream, the lines that carry their file, the tables' time, the pack caps of library headers, the
+   diagnostics' pragmas, the static initializers, the typedefs' alignments; what is done leaves Not done
+8. A name that nothing declares in a template is the definition's error (A54); an unused definition of an own header
+   leaves nothing in the module, proved by k184b
+9. area A: a stop in an item that two files write, an enumerator's value before a stray token (A21, A27)
+10. area A: a guarded -isystem header included twice, the place of the table that gives a macro's value
+11. wip: -isystem's headers in the stream
+12. area A: -isystem's headers are the file's text (A39); a library path's tables by the reader gate's k184c; a header's
+    Mach-O section said once
+13. area A: each undeclared name of a template's definition, once
+14. area A: the depth of #includes once, area J's clause that the merge lost
+15. area A: clang's correction of println to printf (A5)
+16. area A: a template's names by the program's own using-directives, builtins that this compiler has not in an unused
+    function of a header
+17. area A: a using-directive alone lets a template's name pass
+18. area A: each call's own correction to printf
+19. area A: the rules' version
+20. library/ccl_recover.pl among the files that the flow gate charts and in CLAUDE.md's list
+
+What was seen of it: each line of area A's list (168) and 60 of the other areas' by chance, all against clang 23, and a
+sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over
+it, so nothing here is claimed GREEN; they run once, over the finished list.
