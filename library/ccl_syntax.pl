@@ -3527,8 +3527,8 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% Scope is file or block: at file scope `name * x;' is a declaration, so an
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
 ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
-    { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs),   % a cleanup's and a constructor's notes start empty (1.6.8)
-    { Specs \== [], ccl_spec_combo(Specs), ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
+    { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_comma_here(T0), ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs), ccl_comma_here(T1),   % a cleanup's and a constructor's notes start empty (1.6.8)
+    { Specs \== [], ( Sto0 == [], \+ memberchk(thread_local, Quals0), \+ ( Scope == param, memberchk(constexpr, Quals0) ) -> true ; ccl_sto_check(Scope, T0, T1) ), ccl_spec_combo(Specs), ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
 %% THE SPECIFIERS THAT MAKE NO TYPE (1.6.196; C17 6.7.2/2, [dcl.type]/2; clang's DeclSpec::SetTypeSpecType, SetTypeSpecWidth, SetTypeSpecSign and Finish): `int int x;', `char int', `long short',
 %% `signed unsigned' are `cannot combine with previous 'int' declaration specifier', `unsigned double' `'double' cannot be signed or unsigned', `short double' and `long long double' `'short double' is
 %% invalid'. Each was taken, one of the words deciding the type
@@ -3551,6 +3551,56 @@ ccl_spec_part('_Complex', other) :- !.
 ccl_spec_part(typedef(_), type('type-name')) :- !.
 ccl_spec_part(bitint(_), type('_BitInt')) :- !.
 ccl_spec_part(X, type(K)) :- compound(X), functor(X, K, _), memberchk(K, [struct, union, enum]).
+%% THE STORAGE WORDS OF A DECLARATION (1.6.196; C17 6.7.1/2 and /7, 6.7.4/2, 6.7.6.3/2, 6.8.5/3, 6.9/2, [dcl.stc]/1, [dcl.inline]/5; clang's DeclSpec::SetStorageClassSpec, Finish and
+%% DiagnoseFunctionSpecifiers): `static extern int x;' is `cannot combine with previous 'static' declaration specifier' at the second word, `register int r;' and `auto int f(void);' at file scope
+%% `illegal storage class on file-scoped variable' and `... on function', `static int g(void);' in a block `function declared in block scope cannot have 'static' storage class', `inline int x;' and
+%% `_Noreturn int x;' `'inline' can only appear on functions', a parameter's `static' `invalid storage class specifier in function declarator', a C member's `type name does not allow storage class to
+%% be specified'. Each was taken, one of the words deciding. The words are read off the specifiers' own tokens, and the declarators' kinds off those after them; the declaration goes on without the word
+ccl_sto_check(_, _, _) :- ( nb_current('$ccl_lib_unit', yes) ; catch(b_getval('$ccl_in_ctext', yes), _, fail) ), !.
+ccl_sto_check(Scope, T0, T1) :- ccl_sto_words_of(T0, T1, Ws), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws), ccl_sto_declarators(T1, Ds),
+    findall(M-L-N, ( ( Cs = [C|_], X = C ; member(X, Ws), X = w(W, _, _), \+ ccl_sto_class(W) ), ccl_sto_fault(Scope, X, Cs, Ds, M, L, N) ), Es), ccl_here(F, _), forall(member(M-L-N, Es), ccl_refuse_on(F, L, [M], left(N))).
+ccl_sto_class(W) :- memberchk(W, [typedef, extern, static, auto, register, mutable]).
+ccl_sto_words_of(T0, T1, []) :- ( T0 = [] ; T0 == T1 ), !.
+ccl_sto_words_of([tok(p, O, _)|T], T1, Ws) :- memberchk(O, ['(', '[', '{']), !, ccl_scan_group(T, 1, R), ccl_sto_words_of(R, T1, Ws).
+ccl_sto_words_of([tok(_, W0, L)|T], T1, Ws) :- ( ccl_sto_word_of(W0, W) -> length(T, N), Ws = [w(W, L, N)|Ws1] ; Ws = Ws1 ), ccl_sto_words_of(T, T1, Ws1).
+ccl_sto_word_of(W, W) :- memberchk(W, [typedef, extern, static, register, mutable, inline, '_Noreturn', '_Thread_local', '__thread', constexpr]), !.
+ccl_sto_word_of(auto, auto) :- ccl_lang(c), \+ ccl_c_at_least(23).
+ccl_sto_word_of(thread_local, W) :- ( ccl_lang(cpp) -> W = 'thread_local' ; W = '_Thread_local' ).
+ccl_sto_word_of(W0, inline) :- memberchk(W0, ['__inline', '__inline__']).
+%% past the bracket that closes a group
+ccl_scan_group([], _, []).
+ccl_scan_group([tok(p, O, _)|T], D, R) :- memberchk(O, ['(', '[', '{']), !, D1 is D + 1, ccl_scan_group(T, D1, R).
+ccl_scan_group([tok(p, O, _)|T], D, R) :- memberchk(O, [')', ']', '}']), !, ( D =:= 1 -> R = T ; D1 is D - 1, ccl_scan_group(T, D1, R) ).
+ccl_scan_group([_|T], D, R) :- ccl_scan_group(T, D, R).
+%% two storage classes, and a thread's object that is typedef's, auto's or register's
+ccl_sto_combos([w(A, _, _)|Cs], Ws) :- !, ccl_here(F, _), forall(( member(w(B, L, N), Ws), ( memberchk(w(B, L, N), Cs), B \== A ; memberchk(B, ['_Thread_local', '__thread', thread_local]), memberchk(A, [typedef, auto, register]) ) ),
+    ccl_refuse_on(F, L, ['cannot combine with previous \'', A, '\' declaration specifier'], left(N))).
+ccl_sto_combos(_, _).
+%% each declarator's kind, fn or var, its name and its line; d(none, _, _) where the specifiers stand alone. A name bound to a register by GNU's asm is asm
+ccl_sto_declarators([tok(p, ';', L)|_], [d(none, none, L)]) :- !.
+ccl_sto_declarators(T, Ds) :- ccl_sto_declarator(T, K, N, L, R), ( ccl_sto_next(R, As, R1) -> true ; As = no, R1 = [] ), ( As == yes -> D = d(asm, N, L) ; D = d(K, N, L) ), Ds = [D|Ds1], ( R1 = [_|_] -> ccl_sto_declarators(R1, Ds1) ; Ds1 = [] ).
+ccl_sto_declarator([tok(id, G, _), tok(p, '(', _)|T], K, N, L, R) :- ccl_gnu_word(G), !, ccl_scan_group(T, 1, R0), ccl_sto_declarator(R0, K, N, L, R).
+ccl_sto_declarator([tok(p, O, _)|T], K, N, L, R) :- memberchk(O, ['*', '&', '&&']), !, ccl_sto_declarator(T, K, N, L, R).
+ccl_sto_declarator([tok(kw, Q, _)|T], K, N, L, R) :- ccl_qualifier(Q), !, ccl_sto_declarator(T, K, N, L, R).
+ccl_sto_declarator([tok(id, N, L), tok(p, '(', _)|T], fn, N, L, T1) :- T = [A|T2], ( ccl_lang(c) ; A = tok(p, ')', _) ; A = tok(kw, W, _), ( ccl_basic_type(W) ; ccl_qualifier(W) ), T2 = [B|_], B \= tok(p, '(', _) ), !, ccl_scan_group(T, 1, T1).
+ccl_sto_declarator([tok(K0, N, L)|T], var, N1, L, T) :- ( K0 == id -> N1 = N ; N1 = none ).
+%% past a declarator's end, its `,' or the declaration's; As, whether an asm label stands on the way
+ccl_sto_next([], no, []).
+ccl_sto_next([tok(p, O, _)|_], no, []) :- memberchk(O, [';', '{']), !.
+ccl_sto_next([tok(p, ',', _)|T], no, T) :- !.
+ccl_sto_next([tok(p, '=', _), tok(p, '{', _)|T], As, R) :- !, ccl_scan_group(T, 1, R0), ccl_sto_next(R0, As, R).
+ccl_sto_next([tok(p, O, _)|T], As, R) :- memberchk(O, ['(', '[']), !, ccl_scan_group(T, 1, R0), ccl_sto_next(R0, As, R).
+ccl_sto_next([tok(_, W, _)|T], As, R) :- memberchk(W, [asm, '__asm__', '__asm']), !, As = yes, ccl_sto_next(T, _, R).
+ccl_sto_next([_|T], As, R) :- ccl_sto_next(T, As, R).
+%% one word's fault by its scope and its declarators
+ccl_sto_fault(param, w(W, L, N), _, _, M, L, N) :- !, ccl_param_sto_word(W, M).
+ccl_sto_fault(member, w(W, L, N), _, _, M, L, N) :- ccl_lang(c), !, ( memberchk(W, [inline, '_Noreturn']) -> M = 'type name does not allow function specifier to be specified' ; ccl_sto_class(W) -> M = 'type name does not allow storage class to be specified' ).
+ccl_sto_fault(member, w(W, L, N), Cs, Ds, M, L, N) :- !, ( memberchk(W, [extern, register]) -> M = 'storage class specified for a member declaration' ; W == inline, Cs == [], Ds = [d(var, _, _)|_] -> M = '\'inline\' can only appear on functions and non-local variables' ).
+ccl_sto_fault(file, w(W, L, N), _, Ds, M, L1, N1) :- memberchk(W, [auto, register]), !, nth0(I, Ds, d(K, _, LD)), ( K == fn, I =:= 0, M = 'illegal storage class on function', L1 = L, N1 = N ; K == var, M = 'illegal storage class on file-scoped variable', L1 = LD, N1 = d(N, I) ).
+ccl_sto_fault(block, w(W, L, N), _, Ds, M, L, N) :- memberchk(W, [static, auto, register]), !, Ds = [d(fn, _, _)|_], ( W == static -> M = 'function declared in block scope cannot have \'static\' storage class' ; M = 'illegal storage class on function' ).
+ccl_sto_fault(block, w(inline, L, N), Cs, [d(K, X, _)|_], M, L, N) :- ccl_lang(cpp), Cs \= [w(typedef, _, _)|_], K \== none, !, atomic_list_concat(['inline declaration of \'', X, '\' not allowed in block scope'], M).
+ccl_sto_fault(S, w(W, L, N), Cs, Ds, M, L, N) :- memberchk(S, [file, block]), memberchk(W, [inline, '_Noreturn']), !, ( Cs = [w(typedef, _, _)|_] ; member(d(K, _, _), Ds), ( K == none ; K == var, ( W == '_Noreturn' ; ccl_lang(c) ) ) ), !, ccl_param_sto_word(W, M).
+ccl_sto_fault(S, w(W, L, N), _, [d(fn, _, _)|_], M, L, N) :- memberchk(S, [file, block]), memberchk(W, ['_Thread_local', '__thread', thread_local]), ccl_param_sto_word(W, M).
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in
 %% clang's words. `unsigned _BitInt(0)' reached LLVM as `i0', which it refused, and one past 128 bits on arm64 was lowered
@@ -6106,7 +6156,35 @@ ccl_param_dups(_, _).
 %% prototype before it (ccl_declare/2). C23 and C++ read `()' as `(void)'
 ccl_empty_params(Var) :- ( ccl_lang(cpp) -> Var = false ; ccl_c23_ -> Var = false ; Var = q(false, [noproto]) ).
 ccl_param_list(_, [], true) --> ccl_p('...'), !.
-ccl_param_list(Env, [P|Ps], Var) --> ccl_param(Env, P), ( ccl_p(','), !, ccl_param_list(Env, Ps, Var) ; { Ps = [], Var = false } ).
+%% A PARAMETER WITH NO TYPE IN C (1.6.196; C99 6.7.2/2): `int f(int a, b)', `int f(const x)', `int f(register r, *p)' are clang's `type specifier missing, defaults to 'int'' at the
+%% declarator, each of them, and the list goes on; none before C99, and at C23 the name is an unknown type's
+ccl_param_list(Env, [P|Ps], Var) --> ccl_param_or_int(Env, first, P), ccl_param_more(Env, Ps, Var).
+ccl_param_more(Env, Ps, Var) --> ccl_p(','), !, ( ccl_p('...'), !, { Ps = [], Var = true } ; ccl_param_or_int(Env, next, P), { Ps = [P|Ps1] }, ccl_param_more(Env, Ps1, Var) ).
+ccl_param_more(_, [], false) --> [].
+ccl_param_or_int(Env, At, P) --> ccl_comma_here(T0), ccl_param_quals(Qs, W), ccl_line(L), ccl_param_intless(Env, At, W), !, ccl_comma_here(T1), { ccl_sto_check(param, T0, T1) }, ccl_implicit_int(L), ccl_param_rest(Env, base(Qs, [int]), P).
+ccl_param_or_int(Env, At, param(T, anon)) --> { ccl_lang(c), ccl_c_at_least(23) }, ccl_comma_here(T0), ccl_param_quals(Qs, W), ccl_comma_here(T1), [tok(id, N, L)], { ( At == next ; W == yes ), \+ ccl_known_typedef(Env, N) }, ccl_param_ends, !,
+    ccl_param_unknown(N, L), { ccl_sto_check(param, T0, T1) }, ccl_param_rest(Env, base(Qs, [int]), P), { arg(1, P, T) }.
+ccl_param_or_int(Env, _, P) --> ccl_param(Env, P).
+ccl_param_ends(S, S) :- S = [tok(p, O, _)|_], memberchk(O, [',', ')', '[']).
+ccl_param_unknown(N, L, S, S) :- length(S, K), ccl_here(F, _), ccl_refuse_on(F, L, ['unknown type name \'', N, '\''], left(K)).   % C23's, which has no implicit int: the parameter has no name then, and its uses are undeclared
+%% the qualifiers and the storage words before a parameter's declarator; W, whether any is there
+ccl_param_quals(Qs, yes) --> [T], { ccl_param_word(T, Q), ( memberchk(Q, [const, volatile, restrict]) -> Qs = [Q|Qs0] ; ( Q == register ; ccl_param_sto_word(Q, _) ), Qs = Qs0 ) }, !, ccl_param_quals(Qs0, _).
+ccl_param_quals([], no) --> [].
+ccl_param_intless(Env, At, W, [T|S], [T|S]) :- ( ccl_lang(c), T = tok(id, N, _), ccl_param_ends(S, S) -> \+ ccl_c_at_least(23), ( At == next ; W == yes ), \+ ccl_known_typedef(Env, N) ; T = tok(p, O, _), ( O == '*', ccl_lang(c) ; W == yes, memberchk(O, ['*', '&', ',', ')', '[']) ) ), !.
+%% A STORAGE WORD OF A PARAMETER (1.6.196; C17 6.7.6.3/2, [dcl.stc]/1, [dcl.inline]/5, [dcl.constexpr]/1): `int f(int a, static int b)' was taken; each is an error at the word and the
+%% parameter goes on without it (ccl_sto_check/3)
+ccl_param_word(tok(K, W, _), W) :- ( K == kw -> true ; K == id, memberchk(W, [constexpr, thread_local]), ccl_lang(c), ccl_c_at_least(23) ).
+ccl_param_sto_word(W, 'invalid storage class specifier in function declarator') :- ( memberchk(W, [static, extern, typedef]) ; W == auto, ccl_lang(c), \+ ccl_c_at_least(23) ), !.
+ccl_param_sto_word(inline, M) :- ( ccl_lang(cpp) -> M = '\'inline\' can only appear on functions and non-local variables' ; M = '\'inline\' can only appear on functions' ).
+ccl_param_sto_word('_Noreturn', '\'_Noreturn\' can only appear on functions').
+ccl_param_sto_word('_Thread_local', '\'_Thread_local\' is only allowed on variable declarations').
+ccl_param_sto_word('__thread', '\'__thread\' is only allowed on variable declarations').
+ccl_param_sto_word(thread_local, M) :- ( ccl_lang(cpp) -> M = '\'thread_local\' is only allowed on variable declarations' ; M = '\'_Thread_local\' is only allowed on variable declarations' ).
+ccl_param_sto_word(constexpr, 'function parameter cannot be constexpr').
+ccl_param_sto_word(register, 'ISO C++17 does not allow \'register\' storage class specifier [-Wregister]') :- ccl_lang(cpp).
+%% ... two on one line are two errors, so each is kept by its place among the tokens
+ccl_implicit_int(L, S, S) :- length(S, N), ccl_here(F, _),
+    ( ccl_lang(c), \+ ccl_c_at_least(23) -> M = 'type specifier missing, defaults to \'int\'; ISO C99 and later do not support implicit int [-Wimplicit-int]' ; M = 'a type specifier is required for all declarations' ), ccl_refuse_on(F, L, [M], left(N)).
 %% C++23: an explicit object parameter, `this Self &self': its type wrapped as this(T), for the desugaring
 ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
 ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
