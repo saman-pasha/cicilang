@@ -2894,6 +2894,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [-Wignored-pragmas]`, and a push left at the run's end `unterminated '#pragma pack (push, ...)' at end of file
   [-Wpragma-pack]` at the push's line, each said at every build, as a `#warning` is, and none under `-w`; they said
   nothing. The structs' caps are the reader's pass's still. The driver gate's check of 1.6.103. (1.6.103)
+- ... AND `_Pragma("pack(pop)")`'S (1.6.196; C17 6.10.9, the operator is the directive; `pp_toks/6`): the operator's cap counts in the
+  run's stack as the directive's does, so a push that `_Pragma("pack(pop)")` pops -- in the text or out of a macro's body -- is no
+  `unterminated '#pragma pack (push, ...)' at end of file`; the layouts were right. `test/c/group196/A/pp1.c`. (1.6.196)
 - ... AND ACROSS THE PROGRAM'S OWN HEADERS (1.6.104; `pp_pack_before/2`, `pp_pack_after/4`, `ccl_pack_start/2`,
   `ccl_pack_header/1`): the cap and the stack at a header's `#include` in the top run are its read's start
   (`'$pp_pack_incs'`, kept as `'$ccl_pack_incs'` by the header's path), and so are they for each own header that the run
@@ -3015,8 +3018,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   goal's parse was thrown; and a `/*` that the file's end leaves open `unterminated /* comment` at its line, kept beside
   the file's lines (`'$pp_cmt:'` and the path) since a prescan reads them first. Each was taken with no word: the stray
   directive ignored, the open group run to the file's end. The words are the run's own (`'$pp_top'`); a header read for
-  its summary asks none. AN ASKED CONDITION'S NUMBERS (1.6.89; C17 6.10.1/1, 6.4.4.1; reader 245; `pp_cond_nums/2`,
-  `pp_elif_asked/2`): a number that is no constant in an `#if`'s condition, `#if 0 && 08` and `#if 1 || 0x`, or in an
+  its summary asks none. AN ASKED CONDITION'S NUMBERS (1.6.89; C17 6.10.1/1, 6.4.4.1; reader 245; `pp_ev_num/7` since
+  1.6.196): a number that is no constant in an `#if`'s condition, `#if 0 && 08` and `#if 1 || 0x`, or in an
   `#elif`'s that a false group before it asks, `#elif 1 && 09`, is its fault in clang's words at the directive's line --
   `invalid digit '8' in octal constant`, `invalid suffix 'x' on integer constant`: clang reads every token of the
   condition, the side that the evaluation skips among them --, and an asked `#elif` of no expression `expected value in
@@ -3042,7 +3045,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `../twospell/q.h`; the driver gate's check): the walk of the headers' definitions keeps a header's absolute path, so a
   header that two spellings include says each word once, where each word of it was said once a spelling.
 - A NAME THAT NOTHING DEFINES BEFORE A `(` IN A CONDITION IS CLANG'S ERROR (1.6.166; clang's `EvaluateValue`,
-  err_pp_function_like_macro_not_defined; reader 294; `pp_cond_fnlike/2` in `pp_cond_nums/2`): `#if FOO(1)` is
+  err_pp_function_like_macro_not_defined; reader 294; `pp_ev_prec/4` since 1.6.196): `#if FOO(1)` is
   `function-like macro 'FOO' is not defined` at the directive's line, in an operand that `&&` or `||` does not evaluate
   too (`#if defined(BAR) && BAR(2)`, `#if 0 && ZED(3)`), and with white space before the `(`; `defined(` is the operator,
   and a builtin test's name and a macro's are none. It was 0 with no word, and the `#else` was taken.
@@ -3179,6 +3182,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   bytes as ints where the directive stood, in C and C++, file or header (`pp_do_embed`). The name resolves as an
   `#include`'s; a code past 255 goes in as UTF-8; a resource nowhere is a `pp_error`. Reader `k89`. (0.93)
 
+- `#embed` BEFORE C23 AND IN C++ IS CLANG'S WARNING (1.6.196; `pp_embed_ext/1`): `#embed is a C23 extension [-Wc23-extensions]` at the
+  directive, and in C++, C++26 too, `#embed is a Clang extension [-Wc23-extensions]`; nothing was said. `test/c/group196/A/pp2.c`,
+  `pp3.cpp`. (1.6.196)
 - `#pragma message` AND `#pragma GCC warning` ARE WORDS OF THE FILE'S RUN (1.6.184; clang's PragmaMessageHandler,
   `-W#pragma-messages`): `#pragma message "T"`, `#pragma message("T")`, `#pragma GCC warning "T"` and `("T")`, adjacent strings
   joined and the escapes their values (`pp_pragma_texts/2`, `pp_pragma_strs/3`, `pp_str_body/3`, `pp_msg_text/2`), say `file:line:
@@ -3280,15 +3286,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   escape of the string made and a literal that does not read back as one token is its body's bytes (`pp_lit_body/2`,
   `pp_utf8_bytes/2`). It was the string's value, spelled from its characters (`pp_str_decode/3`, gone), and `-E` wrote
   the value's bytes, `"caf\303\251"` for `S(caf\u00e9)`. `test/c/run/ucnspell.c`. (0.228)
-- `#if` (`pp_eval/1`): `defined` and the built-ins (`pp_defined_pass/2`), the expansion, the built-ins again; a name
-  left is 0 and `true` 1 (`pp_normalize`); then `ccl_cond_expr//1` and `ccl_const_eval/2`. What does not evaluate is
-  false. The evaluation is C's `#if` arithmetic (C 6.10.1/4): `pp_eval_/1` sets `'$ccl_cv_pp'` around it, and every
-  unsigned operation is done in `uintmax_t`, 64 bits (`ccl_cv_width/2`), so `#if ~0u == 0xFFFFFFFFFFFFFFFF` holds; the
-  global is put back on success, failure and throw. `test/c/run/unsignedconst.c`. An int there is an `intmax_t` (C
-  6.10.1/4, [cpp.cond]/12; 0.201): a hex, octal or binary literal with no `u` that the lexers make an unsigned int past
-  INT_MAX (the Integer literals topic) is signed in `#if` (`pp_normalize/2`), as clang evaluates `#if 0x80000000 > -1`.
-  `pp_norm/2` puts the lexer's mode back before its answer meets the caller's: a bound answer that did not unify left
-  the mode `line` behind it. `littype.c`. (M5, 0.128, 0.201)
+- `#if` (`pp_eval/2`): `defined` and the built-ins (`pp_defined_pass/2`), the expansion, the built-ins again, then THE
+  CONDITION'S VALUE BY AN EVALUATOR OF ITS OWN (1.6.196; C17 6.10.1/4, [cpp.cond]/12; clang's PPExpressions.cpp, EvaluateValue and
+  EvaluateDirectiveSubExpr, precedence by precedence; `pp_ev_value/6`, `pp_ev_sub/7`, `pp_ev_op/6`): every operand is an `intmax_t` or
+  an `uintmax_t`, `v(Bits, Unsigned, Name)`, and a result is taken modulo 2^64 (`pp_i64_op/5`, `pp_u64_div/4`: cocolog's integers stop
+  at 2^63 with an error). AN OPERAND THAT `&&`, `||` OR `?:` DOES NOT EVALUATE DECIDES NOTHING (6.5.13/4, 6.5.14/4, 6.5.15/4): `#if 2 ||
+  1/0` was false, and `#if 9223372036854775807 + 1 < 0` too, and another branch than clang's was built with no word -- the condition
+  was the reader's constant expression, and one that it did not fold was false. Clang's errors where the condition was false or its
+  first part's value: a division or a remainder by zero that is evaluated, a floating, an imaginary or a string literal, a user-defined
+  suffix, a literal past 64 bits, a digit separator before C23 (the constant ends at it), an operator that is none, a `:` with no `?`, a
+  parenthesis or a `?` that is not closed, with its note (`pp_ev_unmatched/3`), a malformed `defined`, and tokens past the expression,
+  `#if 1, 2`. Clang's warnings: `integer overflow in preprocessor expression`, `left side of operator converted from negative value to
+  unsigned: -1 to 18446744073709551615`, a decimal literal that only an unsigned type holds, a character constant's words, and C's
+  `'true' is not defined, evaluates to 0` before C23; an operand that is not evaluated has none. The error stops the build at the
+  directive's line in the program's file and in its own header; in a library header's run the condition is false. 450 conditions made by
+  chance have clang's values and words. `test/c/group196/A/pi*`, `test/c/run/unsignedconst.c`, `littype.c`. (M5, 0.128, 0.201, 1.6.196)
+- A MACRO'S CALL OF ANOTHER COUNT OF ARGUMENTS IS CLANG'S ERROR (1.6.196; C17 6.10.3/4, a constraint, [cpp.replace.general]/5; clang's
+  ReadMacroCallArgumentList; `pp_args_fault/5`, `pp_args_refuse/3`): `#define A(x) x` and `A(1, 2)` was built as 1, the second argument
+  dropped with no word -- in C++ `A(P<int, int>)` is the usual case --, and too few arguments were `use of undeclared identifier 'y'` of
+  the macro's own parameter. `too many arguments provided to function-like macro invocation`, `too few arguments ...` and, where the
+  file ends inside the call, `unterminated function-like macro invocation`, each with the note `macro 'A' defined here` at its #define;
+  the call's tokens go and the name stands there as an identifier, whose own word follows, as clang's. `A()` of one parameter is a call
+  of an empty argument, and a variadic macro's call may give nothing for its variadic parameter. In the program's own text, `-E`'s too.
+  `test/c/group196/A/pa*`. (1.6.196)
 - Built-ins (`pp_builtin_answer/3`): `__has_include(_next)` resolve for real (`ccl_resolve_include/3`) -- in a text line
   each is clang's `'__has_include' must be used within a preprocessing directive` at its line (1.6.84,
   `ccl_primary_//3`; a syntax error before) --, their operand and `__has_embed`'s macro-replaced where it begins with no
