@@ -209,20 +209,30 @@ cpp_eval_decls([var(N, T, Init)|Vs], Env0, Env) :- atom(N), \+ ccl_resolve_type(
     ( Init == none -> V = 0 ; Init = init([item([], E)]) -> cpp_eval_effect(E, Env0, Env1, V0), cpp_eval_conv_ptr(T, E, Env0, V0, V) ; Init = init([]) -> V = 0 ; Init \= init(_), cpp_eval_effect(Init, Env0, Env1, V0), cpp_eval_conv_ptr(T, Init, Env0, V0, V) ),
     ( var(Env1) -> Env1 = Env0 ; true ), cpp_ec_new(V, Id), cpp_eval_decls(Vs, [N-'$cell'(Id), '$t'(N)-T|Env1], Env).
 %% an expression with its effects: the assignments and the increments change the environment, the rest folds
-cpp_eval_effect(assign('=', P, E), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_effect(E, Env0, Env1, V0), ( cpp_eval_type_of(P, Env1, PT) -> cpp_eval_conv_ptr(PT, E, Env0, V0, V) ; V = V0 ), cpp_eval_store(P, V, Env1, Env).
-cpp_eval_effect(assign(Op, P, E), Env0, Env, V) :- cpp_eval_placeish(P), atom_concat(BinOp, '=', Op), !, cpp_eval_effect(E, Env0, Env1, RV), cpp_eval_place(P, Env1, LV), cpp_eval_binop(BinOp, LV, RV, V0), ( cpp_eval_type_of(P, Env1, PT) -> cpp_eval_conv_ptr(PT, E, Env0, V0, V) ; V = V0 ), cpp_eval_store(P, V, Env1, Env).
-cpp_eval_effect(preinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V0), cpp_eval_add(V0, 1, V), cpp_eval_store(P, V, Env0, Env).
-cpp_eval_effect(predec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V0), cpp_eval_add(V0, -1, V), cpp_eval_store(P, V, Env0, Env).
-cpp_eval_effect(postinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, 1, V1), cpp_eval_store(P, V1, Env0, Env).
-cpp_eval_effect(postdec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, -1, V1), cpp_eval_store(P, V1, Env0, Env).
+cpp_eval_effect(assign('=', P, E), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_effect(E, Env0, Env1, V0), cpp_eval_place_conv(P, E, Env1, Env0, V0, V), cpp_eval_store(P, V, Env1, Env).
+cpp_eval_effect(assign(Op, P, E), Env0, Env, V) :- cpp_eval_placeish(P), atom_concat(BinOp, '=', Op), !, cpp_eval_effect(E, Env0, Env1, RV), cpp_eval_place(P, Env1, LV), cpp_eval_binop(BinOp, P, LV, E, RV, Env1, V0), cpp_eval_place_conv(P, E, Env1, Env0, V0, V), cpp_eval_store(P, V, Env1, Env).
+cpp_eval_effect(preinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V0), cpp_eval_add(V0, 1, V1), cpp_eval_stepped(P, Env0, V1, V), cpp_eval_store(P, V, Env0, Env).
+cpp_eval_effect(predec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V0), cpp_eval_add(V0, -1, V1), cpp_eval_stepped(P, Env0, V1, V), cpp_eval_store(P, V, Env0, Env).
+cpp_eval_effect(postinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, 1, V1), cpp_eval_stepped(P, Env0, V1, V2), cpp_eval_store(P, V2, Env0, Env).
+cpp_eval_effect(postdec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, -1, V1), cpp_eval_stepped(P, Env0, V1, V2), cpp_eval_store(P, V2, Env0, Env).
 cpp_eval_effect(comma(A, B), Env0, Env, V) :- !, cpp_eval_effect(A, Env0, Env1, _), cpp_eval_effect(B, Env1, Env, V).
 cpp_eval_effect(cond(C, A, B), Env0, Env, V) :- !, cpp_eval_effect(C, Env0, Env1, CV), ( \+ cpp_eval_false(CV) -> cpp_eval_effect(A, Env1, Env, V) ; cpp_eval_effect(B, Env1, Env, V) ).
 cpp_eval_effect(bin('&&', A, B), Env0, Env, V) :- !, cpp_eval_effect(A, Env0, Env1, AV), ( cpp_eval_false(AV) -> Env = Env1, V = 0 ; cpp_eval_effect(B, Env1, Env, BV), ( cpp_eval_false(BV) -> V = 0 ; V = 1 ) ).
 cpp_eval_effect(bin('||', A, B), Env0, Env, V) :- !, cpp_eval_effect(A, Env0, Env1, AV), ( \+ cpp_eval_false(AV) -> Env = Env1, V = 1 ; cpp_eval_effect(B, Env1, Env, BV), ( cpp_eval_false(BV) -> V = 0 ; V = 1 ) ).
-cpp_eval_effect(bin(Op, A, B), Env0, Env, V) :- cpp_eval_side_effects(A), !, cpp_eval_effect(A, Env0, Env1, AV), cpp_eval_effect(B, Env1, Env, BV), ccl_const_op(Op, AV, BV, V).   % an increment inside an operand, `n-- > 1': its effect is kept
-cpp_eval_effect(bin(Op, A, B), Env0, Env, V) :- cpp_eval_side_effects(B), !, cpp_eval_effect(A, Env0, Env1, AV), cpp_eval_effect(B, Env1, Env, BV), ccl_const_op(Op, AV, BV, V).
-cpp_eval_effect(cast(_, E), Env0, Env, V) :- cpp_eval_side_effects(E), !, cpp_eval_effect(E, Env0, Env, V).
+cpp_eval_effect(bin(Op, A, B), Env0, Env, V) :- cpp_eval_side_effects(A), !, cpp_eval_effect(A, Env0, Env1, AV), cpp_eval_effect(B, Env1, Env, BV), cpp_eval_values_op(Op, A, AV, B, BV, Env, V).   % an increment inside an operand, `n-- > 1': its effect is kept
+cpp_eval_effect(bin(Op, A, B), Env0, Env, V) :- cpp_eval_side_effects(B), !, cpp_eval_effect(A, Env0, Env1, AV), cpp_eval_effect(B, Env1, Env, BV), cpp_eval_values_op(Op, A, AV, B, BV, Env, V).
+cpp_eval_effect(cast(T, E), Env0, Env, V) :- cpp_eval_side_effects(E), !, cpp_eval_effect(E, Env0, Env, V0), ( T = base(_, [void]) -> V = V0 ; cpp_eval_conv_ptr(T, E, Env0, V0, V) ).   % ... of the cast's type (1.6.196): `(unsigned char)(x += 300)' was the whole value
 cpp_eval_effect(E, Env, Env, V) :- cpp_eval_expr(E, Env, V).
+%% A STORED VALUE IS OF ITS PLACE'S TYPE, A STEP'S AND A BIT-FIELD'S TOO (1.6.196; [expr.pre.incr]/1, [class.bit]/1): `v--' over an unsigned 0 kept -1,
+%% `s++' over a signed char 127 kept 128, and `v.a = 9' over `unsigned a : 3' was 9 in a constant and 1 at run time
+cpp_eval_stepped(_, _, V, V) :- integer(V), V >= 0, V < 2, !.
+cpp_eval_stepped(P, Env, V0, V) :- ( cpp_eval_scalar(V0) -> cpp_eval_place_conv(P, P, Env, Env, V0, V) ; V = V0 ).
+cpp_eval_place_conv(P, E, Env, Env0, V0, V) :- ( cpp_eval_type_of(P, Env, PT) -> cpp_eval_conv_ptr(PT, E, Env0, V0, V1) ; V1 = V0 ), ( cpp_eval_scalar(V1), cpp_eval_bit_place(P, Env, MT, W) -> cpp_eval_bits(MT, W, V1, V) ; V = V1 ).
+cpp_eval_bit_place(P, Env, MT, W) :- ( P = member(E, F) -> cpp_eval_type_of(E, Env, T0), cpp_eval_unref(T0, T) ; P = arrow(E, F), cpp_eval_type_of(E, Env, T0), ccl_resolve_type(T0, ptr(_, T)) ), cpp_eval_agg_kind(T, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, W), Ms), W \== none, !.
+cpp_eval_bits(MT, W, V0, V) :- cpp_eval_scalar(V0), catch(ccl_const_eval(W, N), _, fail), integer(N), catch(ccl_resolve_type(MT, RT), _, fail), ccl_cast_shape(RT, Bs, Sg), !, ( Sg == bool -> ccl_w_wrap(V0, 1, bool, V) ; N >= Bs -> V = V0 ; ccl_w_wrap(V0, N, Sg, V) ).
+cpp_eval_bits(_, _, V, V).
+%% an operation over two values that the operands' effects gave, of the operands' types
+cpp_eval_values_op(Op, A, AV, B, BV, Env, V) :- cpp_eval_lit(AV, A1), cpp_eval_lit(BV, B1), cpp_eval_bin(Op, A, A1, B, B1, Env, R), cpp_eval_value(R, V).
 cpp_eval_side_effects(E) :- compound(E), ( E = assign(_, _, _) ; E = preinc(_) ; E = predec(_) ; E = postinc(_) ; E = postdec(_) ), !.
 cpp_eval_side_effects(E) :- compound(E), \+ cpp_eval_inert(E), E =.. [_|As], member(A, As), cpp_eval_side_effects(A), !.
 cpp_eval_inert(str(_)).  cpp_eval_inert(u8str(_)).   % a literal, a name or a value holds no effect, and a string's codes were walked a code at a time (0.165)
@@ -360,8 +370,9 @@ cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_ptr_cast(T, E, Env, R), !.  
 cpp_eval_reduce(call(id('__builtin_is_within_lifetime'), [P]), Env, int(R)) :- cpp_eval_expr(P, Env, A), A = ptr(C, _), !, \+ ( C = cell(Id), cpp_ec_get(Id, '$unseen'(_)) ), ( cpp_eval_alive(A) -> R = 1 ; R = 0 ).   % C++26's std::is_within_lifetime (0.234)
 cpp_eval_reduce(call(id(F), [X|Rest]), Env, int(R)) :- cpp_bitcount(F, Dir, W0), cpp_eval_bitcount(Dir, W0, X, Rest, Env, R), !.   % THE BIT COUNTS (0.126): libc++ 21 writes `__countl_zero' as `__builtin_clzg(__t, numeric_limits<_Tp>::digits)' and its radix sort's `static constexpr auto __radix_size = std::__bit_log2<uint64_t>(...)' folds through the evaluator -- the desugaring folded a count of a CONSTANT argument alone (cpp_builtin_call), and the argument here is the callee's parameter (stdalgorithm6.cpp)
 cpp_eval_reduce(call(id(F), [X]), Env, int(R)) :- ccl_bswap_builtin(F, W, _), W =< 32, cpp_eval_reduce(X, Env, XR), cpp_eval_value(XR, V), integer(V), !, U is V /\ ((1 << W) - 1), cpp_bswap_bits(U, W, R).   % A BYTE SWAP of 16 or 32 bits (0.206): a constant expression, as std::byteswap is
-cpp_eval_reduce(bin(Op, A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1), cpp_eval_bin_rest(Op, A1, B1, R).
-cpp_eval_reduce(neg(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ir_fp_neg(X, Y), R = '$val'(flt(K, Y)) ; R = neg(E1) ).   % a floating value's negation (0.258)
+cpp_eval_reduce(bin(Op, A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1), cpp_eval_bin(Op, A, A1, B, B1, Env, R).
+cpp_eval_reduce(neg(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ir_fp_neg(X, Y), R = '$val'(flt(K, Y)) ; cpp_eval_leaf(E, E1, Env, E2), R = neg(E2) ).   % a floating value's negation (0.258)
+cpp_eval_reduce(bitnot(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), cpp_eval_leaf(E, E1, Env, E2), R = bitnot(E2).   % (1.6.196, cpp_eval_leaf/4)
 cpp_eval_reduce(not(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ( cpp_eval_fzero(X) -> R = int(1) ; R = int(0) ) ; R = not(E1) ).
 cpp_eval_reduce(E, Env, R) :- \+ ( cpp_eval_tried(E), cpp_eval_side_effects(E) ), E =.. [F|Xs], cpp_eval_reduce_list(Xs, Env, Ys), R =.. [F|Ys].   % never again a term whose own clauses above reduced its effect once (0.164)
 %% the replaceable global allocation functions, one object's or an array's, and their deallocation functions ([new.delete])
@@ -398,6 +409,30 @@ cpp_bswap_bits(U, 32, R) :- R is ((U /\ 255) << 24) \/ (((U >> 8) /\ 255) << 16)
 cpp_eval_reduce_list([], _, []).
 cpp_eval_reduce_list([X|Xs], Env, [Y|Ys]) :- cpp_eval_reduce(X, Env, Y), cpp_eval_reduce_list(Xs, Env, Ys).
 %% two reduced operands: pointer arithmetic or a comparison of pointers where one is a value, else the operation rebuilt
+%% AN OPERATION OF THE EVALUATOR'S IS OF ITS OPERANDS' TYPES (1.6.196; [expr.arith.conv]/1, [basic.fundamental]/2): a value is held as its number
+%% alone, so `(v - 4) / 2' over `unsigned v = 3' was -1 / 2, 0, where the subtraction wraps and clang++ gives 2147483647: a wrong constant
+%% with no word, in an array's bound, a template's argument and a case too. An operation whose operands and result are small and not negative is
+%% the same in every type and is done at once; any other keeps each operand under a cast to the type that its text has
+%% (cpp_eval_stype/3), and the one evaluator's rule converts and wraps (ccl_cv_binary/7)
+cpp_eval_bin(Op, _, int(X), _, int(Y), _, R) :- ccl_cv_small(X), ccl_cv_small(Y), ccl_const_op(Op, X, Y, V), ccl_cv_small(V), !, R = int(V).
+cpp_eval_bin(Op, A, A1, B, B1, Env, R) :- cpp_eval_bin_rest(Op, A1, B1, R0), ( R0 = bin(_, _, _) -> cpp_eval_leaf(A, A1, Env, A2), cpp_eval_leaf(B, B1, Env, B2), R = bin(Op, A2, B2) ; R = R0 ).
+%% a value's literal as an operand, of the type that the written operand E has where that is an integer type other than int
+cpp_eval_leaf(E, int(X), Env, R) :- \+ E = int(_), cpp_eval_stype(E, Env, T0), catch(ccl_resolve_type(T0, T), _, fail), ccl_is_integer(T), \+ T = base(_, [int]), !, R = cast(T, int(X)).
+cpp_eval_leaf(_, E1, _, E1).
+%% THE TYPE THAT AN EXPRESSION OF A BODY HAS: a place's by its declaration, and any other's by the inference over the expression with each name of
+%% the body as a value of its type (cpp_eval_shadow/3)
+cpp_eval_stype(E, Env, T) :- cpp_eval_shadow(E, Env, E1), ( E1 = cast(T0, int(0)) -> true ; catch(ccl_type_of(E1, T0), _, fail), T0 \== unknown ), cpp_eval_unref(T0, T).
+cpp_eval_shadow(E, _, E) :- \+ compound(E), !.
+cpp_eval_shadow(E, _, E) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = str(_) ; E = chr(_) ; E = sizeof_type(_) ), !.
+cpp_eval_shadow(cast(T, _), _, cast(T, int(0))) :- !.
+cpp_eval_shadow(ccast(_, T, _), _, cast(T, int(0))) :- !.
+cpp_eval_shadow(E, Env, cast(T, int(0))) :- cpp_eval_type_of(E, Env, T0), !, cpp_eval_unref(T0, T).
+cpp_eval_shadow(call(id(F), _), _, cast(T, int(0))) :- cpp_eval_ret_type(F, T0), !, cpp_eval_unref(T0, T).
+cpp_eval_shadow(E, Env, E1) :- cpp_eval_effect_place(E, P), !, cpp_eval_shadow(P, Env, E1).
+cpp_eval_shadow(comma(_, B), Env, B1) :- !, cpp_eval_shadow(B, Env, B1).
+cpp_eval_shadow(E, Env, E1) :- E =.. [F|Xs], cpp_eval_shadow_l(Xs, Env, Ys), E1 =.. [F|Ys].
+cpp_eval_shadow_l([], _, []).
+cpp_eval_shadow_l([X|Xs], Env, [Y|Ys]) :- cpp_eval_shadow(X, Env, Y), cpp_eval_shadow_l(Xs, Env, Ys).
 cpp_eval_bin_rest(Op, A1, B1, R) :- ( cpp_eval_float_term(A1) ; cpp_eval_float_term(B1) ), cpp_eval_fbin(Op, A1, B1, V), !, cpp_eval_lit(V, R).   % an operation over a floating value (0.258)
 cpp_eval_bin_rest(Op, A1, B1, R) :- ( ( A1 = '$val'(_) ; B1 = '$val'(_) ), cpp_eval_ptr_bin(Op, A1, B1, V) -> cpp_eval_lit(V, R) ; R = bin(Op, A1, B1) ).
 cpp_eval_tried(index(_, _)).
@@ -471,9 +506,9 @@ cpp_eval_cookie(Id, Ck) :- cpp_ec_get(Id, W), W = obj(Ps), memberchk('$ck'-Ck, P
 cpp_eval_add(P, K, V) :- P = ptr(_, _), !, cpp_eval_padd(P, K, V).
 cpp_eval_add(flt(FK, X), K, V) :- !, cpp_eval_fbin('+', flt(FK, X), K, V).   % `x++' over a floating x (0.258)
 cpp_eval_add(A, K, V) :- ccl_const_op('+', A, K, V).
-cpp_eval_binop(Op, L, RV, V) :- L = ptr(_, _), !, ( Op == '+' -> cpp_eval_padd(L, RV, V) ; Op == '-' -> K is -RV, cpp_eval_padd(L, K, V) ).
-cpp_eval_binop(Op, L, RV, V) :- ( L = flt(_, _) ; RV = flt(_, _) ), !, cpp_eval_fbin(Op, L, RV, V).   % `x += 0.5' (0.258)
-cpp_eval_binop(Op, L, RV, V) :- ccl_const_op(Op, L, RV, V).
+cpp_eval_binop(Op, _, L, _, RV, _, V) :- L = ptr(_, _), !, ( Op == '+' -> cpp_eval_padd(L, RV, V) ; Op == '-' -> K is -RV, cpp_eval_padd(L, K, V) ).
+cpp_eval_binop(Op, _, L, _, RV, _, V) :- ( L = flt(_, _) ; RV = flt(_, _) ), !, cpp_eval_fbin(Op, L, RV, V).   % `x += 0.5' (0.258)
+cpp_eval_binop(Op, P, L, E, RV, Env, V) :- cpp_eval_values_op(Op, P, L, E, RV, Env, V).
 cpp_eval_scalar(V) :- ( integer(V) ; V = big(_) ), !.
 %% AGGREGATES IN A CONSTEXPR BODY (0.97): a local ARRAY or STRUCT is a VALUE of the environment -- `arr(Elems)' of
 %% values, `obj([Name-Value ...])' over the struct's data members in order -- built from its braced initializer (an
@@ -545,7 +580,7 @@ cpp_eval_fields([item([], E)|Is], Ms, I, Ps0, Env0, Env, Ps) :- E \= init(_), nt
     cpp_eval_put_field(F, arr(L), Ps0, Ps1), I1 is I + 1, cpp_eval_fields(Rest, Ms, I1, Ps1, Env2, Env, Ps).
 cpp_eval_fields([item(Ds, E)|Is], Ms, I0, Ps0, Env0, Env, Ps) :-
     ( Ds = [field(F)|_] -> nth0(I, Ms, member(MT, F, _)) ; Ds == [], I = I0, nth0(I, Ms, member(MT, F, _)) ),
-    cpp_eval_init(MT, E, Env0, Env1, V), cpp_eval_put_field(F, V, Ps0, Ps1), I1 is I + 1, cpp_eval_fields(Is, Ms, I1, Ps1, Env1, Env, Ps).
+    cpp_eval_init(MT, E, Env0, Env1, V0), ( nth0(I, Ms, member(_, _, W)), W \== none -> cpp_eval_bits(MT, W, V0, V) ; V = V0 ), cpp_eval_put_field(F, V, Ps0, Ps1), I1 is I + 1, cpp_eval_fields(Is, Ms, I1, Ps1, Env1, Env, Ps).   % a bit-field's item of its width (1.6.196)
 cpp_eval_take(0, Is, [], Is) :- !.
 cpp_eval_take(_, [], [], []) :- !.
 cpp_eval_take(K, [I|Is], [I|Ts], Rest) :- K1 is K - 1, cpp_eval_take(K1, Is, Ts, Rest).
@@ -628,8 +663,8 @@ cpp_eval_sizeof(E, Env, S) :- cpp_eval_type_of(E, Env, T0), ( cpp_eval_ref_type(
 cpp_eval_type_of(id(N), Env, T) :- memberchk('$t'(N)-T, Env), !.
 cpp_eval_type_of(index(E, _), Env, ET) :- cpp_eval_type_of(E, Env, T), ( ccl_resolve_type(T, arr(_, ET)) ; ccl_resolve_type(T, ptr(_, ET)) ), !.
 cpp_eval_type_of(deref(E), Env, ET) :- cpp_eval_type_of(E, Env, T), ( ccl_resolve_type(T, ptr(_, ET)) ; ccl_resolve_type(T, arr(_, ET)) ), !.
-cpp_eval_type_of(member(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T0), ( cpp_eval_ref_type(T0) -> T0 =.. [_, _, T] ; T = T0 ), cpp_eval_agg_kind(T, obj(Ms)), memberchk(member(MT, F, _), Ms), !.   % a reference's member is its referent's (0.168)
-cpp_eval_type_of(arrow(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T), ccl_resolve_type(T, ptr(_, PT)), cpp_eval_agg_kind(PT, obj(Ms)), memberchk(member(MT, F, _), Ms), !.
+cpp_eval_type_of(member(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T0), ( cpp_eval_ref_type(T0) -> T0 =.. [_, _, T] ; T = T0 ), cpp_eval_agg_kind(T, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, _), Ms), !.   % a reference's member is its referent's (0.168)
+cpp_eval_type_of(arrow(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T), ccl_resolve_type(T, ptr(_, PT)), cpp_eval_agg_kind(PT, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, _), Ms), !.
 cpp_eval_place(P, Env, V) :- cpp_eval_addr(P, Env, A), cpp_eval_load(A, V).
 %% A REFERENCE MEMBER NAMES ITS REFERENT (0.168): its slot holds the address it was bound to -- a closure's `$this' and its
 %% captures by reference, built as a compound literal of addresses -- so the place `x.r' is that address; the tuple
@@ -658,6 +693,7 @@ cpp_eval_conv_val(T, A, Env, '$val'(P0), '$val'(P)) :- !, cpp_eval_conv_ptr(T, A
 cpp_eval_conv_val(T, A, Env, V0, '$val'(V)) :- cpp_eval_float_kind(T, _), !, cpp_eval_value(V0, X0), cpp_eval_conv_ptr(T, A, Env, X0, V).   % an argument of a floating parameter, of the parameter's type (0.258)
 cpp_eval_conv_val(T, _, _, V0, int(V)) :- cpp_eval_float_term(V0), cpp_eval_int_type(T), cpp_eval_value(V0, flt(_, X)), !, ccl_w_cast(T, X, V).
 cpp_eval_conv_val(T, _, _, int(X), int(V)) :- integer(X), cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % AN INTEGER ARGUMENT OF AN INTEGER PARAMETER is of the parameter's width (1.6.22): `f8(200)' over a `signed char' is -56
+cpp_eval_conv_val(T, _, _, V0, int(V)) :- V0 \= int(_), cpp_eval_int_type(T), cpp_eval_value(V0, X), cpp_eval_scalar(X), !, ccl_w_cast(T, X, V).   % ... AND ONE THAT ITS REDUCTION LEFT AN OPERATION (1.6.196), `g(-2)' over an unsigned parameter, `neg(int(2))': it was bound as -2, and `v / 2' gave -1
 cpp_eval_conv_val(_, _, _, V, V).
 cpp_eval_conv_ret(Env, E, V0, V) :- ( memberchk('$ret'-RT, Env) -> cpp_eval_conv_ptr(RT, E, Env, V0, V) ; V = V0 ).
 cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ), !.
