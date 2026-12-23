@@ -3562,6 +3562,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `_LIBCPP_NOINLINE` or `__attribute__((__deprecated__))`, which clang++'s build writes; std::string's size words and
   the stream's fill over the new roads lay as clang's (`libattr.cpp`, over libc++ 18 and 21). glibc's `__COLD`,
   `__returns_nonnull` and `__attribute_artificial__` take their attributes too. (0.87, 0.221)
+- ... AND IN THE PROGRAM'S OWN TEXT THE ANSWER IS CLANG'S (1.6.196; clang 23's for each name, language and machine,
+  `ccl_attr_has/4` of `library/ccl_attrs.pl`; `pp_prog_attr/2`, `pp_attr_unmet/1`): `__has_attribute(visibility)`,
+  `(tls_model)`, `(ifunc)`, `(nodebug)`, `(no_split_stack)`, `(overloadable)`, `(acquired_after)` and some four hundred
+  names more are 1 in the program's file and its own headers, in C and C++, plain and by `gnu::` and `clang::`. An
+  attribute that changes what a program does and that the compiler honours not is 0 still, the 39 names of
+  `pp_attr_unmet/1` -- `target`, `target_clones`, `enable_if`, `diagnose_if`, `pass_object_size`, `interrupt`,
+  `trivial_abi`, `returns_twice` among them --, so that a program takes the branch that it wrote for a compiler without
+  it. A library header is answered by what the compiler was proved to take of it, as before, and by `overloadable`.
+  `has1.c`, `has2.cpp`.
+- CLANG'S `__has_constexpr_builtin(X)` (1.6.196; clang's Language Extensions; `pp_cx_builtin/1`) is a name of the
+  preprocessor in C and C++, in a text line too, 1 for a builtin that a constant expression may call: clang 23's answer
+  for each name of its own library, 246 in C, C23's `stdc_` functions beside them and C++'s `std::move` and its kin, the
+  same on x86-64 and aarch64. In a library header's text it is 0, libc++'s own answer for a compiler without it: this
+  compiler's evaluator folds not all of them. `#ifdef` found it undefined. `has1.c`, `has2.cpp`.
 - AN ATTRIBUTE IS ANSWERED BY THE SPELLING THAT CLANG GIVES IT, AND EACH LANGUAGE HAS ITS OWN ATTRIBUTE TEST (1.6.166;
   clang 23's Attr.td and `Preprocessor::RegisterBuiltinMacros`; reader 294; `pp_vendor_attribute/2`,
   `pp_c_clang_attribute/1`, `pp_gnu_attribute/1`, `pp_builtin_name/1`, `pp_text_builtin/1`): `nocf_check` is x86's alone
@@ -26294,9 +26308,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   this box; the mac job is to say.) A LIBRARY HEADER'S INLINE FUNCTION OF C++ LINKAGE, Apple's `<_ctype.h>`'s `toupper`
   outside its linkage specification, keeps its C name, `toupper`, where clang++'s is `_Z7toupperi`, and libc++'s preferred
   overloads, `_Z6wcschrB9...Ua9enable_ifILb1EEPKww`, are not called: the C library's are. The C++ math calls' check, whose output is empty on a Mac;
-  `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an alias, mended in 1.6.171, the mac job to say);
-  and `__has_constexpr_builtin`, a test of clang's that the compiler has not.
-  @C18@ A `__STDC_WANT_*` name that one library header defines and that only a header included by another asks is read as undefined there (the header that asks it in its own text is right since 1.6.196). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
+  `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an alias, mended in 1.6.171, the mac job to say); (`__has_constexpr_builtin` is done in 1.6.196.)
+  AN ATTRIBUTE THAT THE COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `target`, `target_clones`, `enable_if`, `diagnose_if`, `interrupt`, `returns_twice` and the rest of `pp_attr_unmet/1`; a library header's question is answered by the names that the compiler was proved to take of one, so that Apple's headers may take another branch than clang's. A `__STDC_WANT_*` name that one library header defines and that only a header included by another asks is read as undefined there (the header that asks it in its own text is right since 1.6.196). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
   of a const call thrown away): `-fno-math-errno` and the other targets whose math functions set no errno (musl,
   Android, FreeBSD) are not read, so their math calls say nothing; a library builtin outside the table of prototypes
   that the program declares with another type, clang's `incompatible redeclaration of library function 'wcschr'` with
