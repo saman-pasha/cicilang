@@ -188,3 +188,6 @@ anon-inline|r|inlanon1.cpp|
 vb-init|r|vbinit1.cpp|
 vb-init|r|vbinit2.cpp|
 anon-sym|r|anonop1.cpp|
+using-fn|w|usingfn1.cpp|
+using-fn|w|usingfn2.cpp|
+using-fn|w|usingfn3.cpp|

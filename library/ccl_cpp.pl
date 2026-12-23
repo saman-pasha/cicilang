@@ -1357,6 +1357,11 @@ cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+
 %% [dcl.constexpr]/1; 1.6.156): noted by name, '$cpp_inline_def'/1 -- a constructor's base variant is an item of the list too --, the
 %% lowering defines each `linkonce_odr' where it has its Itanium symbol (ir_cpp_inline_sto/4), as an `inline' function is; two units that each define one linked to two
 %% definitions, `multiple definition of 'gg()'', and a clang++ unit's copy kept a static local apart
+cpp_file_fn(function(L, _, _, N, Ps, _, _), L, N, Ps) :- atom(N), is_list(Ps).
+cpp_file_fn(declaration(L, _, _, [var(N, fn(_, Ps, _), _)]), L, N, Ps) :- atom(N), is_list(Ps).
+cpp_math_target(N, Ps, TL) :- nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_ns_at', At), At \== [] ), ( N == abs, catch(cpp_header_c_name(N), _, fail) -> true ; catch(cpp_header_c_name(sqrt), _, fail) ), \+ ( memberchk(N, [isinf, isnan]), Ps = [P1], arg(1, P1, base(_, [double])) ),
+    findall(I, '$cpp_hdr_ast'(N, I), Is), findall(P, '$cpp_hdr_ast_ns'(N, P), NPs), catch(cpp_cross_zip(Is, NPs, IPs), _, fail), catch(cpp_params_key(Ps, K), _, fail),
+    member(function(TL, _, _, N, Ps1, _, _)-Path, IPs), is_list(Path), last(Path, '__math'), catch(cpp_params_key(Ps1, K1), _, fail), K1 == K, !.
 cpp_note_inline_defs(Items) :- forall(( member(I, Items), nonvar(I), I = function(_, S, _, N, _, _, _), atom(N), N \== main, ( S == none ; S == inline ), \+ '$cpp_inline_def'(N) ),
     assertz('$cpp_inline_def'(N))).
 cpp_ita_local_odr(C, Ns) :- ( cpp_lodr(C) -> forall(( member(N, Ns), \+ '$cpp_ita_odr'(N) ), assertz('$cpp_ita_odr'(N))) ; true ).
@@ -1587,6 +1592,12 @@ cpp_fd_names(T, X) :- compound(T), ( T = typedef(X) -> true ; T =.. [_|As], memb
 cpp_items([], []).
 cpp_items([I|Is], Out) :- ( compound(I), arg(1, I, IL), integer(IL) -> nb_setval('$cpp_item_line', IL) ; nb_setval('$cpp_item_line', 0) ), cpp_rc_item(I, Js), append(Js, Out1, Out), cpp_items(Is, Out1).   % the item's line, a closure's where no statement is walked (1.6.56, cpp_closure_line/1)
 %% a class: the struct, the statics, then its members as functions
+%% A FILE'S FUNCTION THAT A LIBRARY HEADER'S USING-DECLARATION NAMES ALREADY (1.6.196; [namespace.udecl]/14, clang's err_using_decl_conflict_reverse):
+%% libc++'s <math.h> writes `using std::__math::sqrt;' at file scope, so `float sqrt(float x) { ... }' of the program after <cmath> is
+%% `declaration conflicts with target of using declaration already in scope', and `long double abs(long double)' after <cstdlib>, whose
+%% <stdlib.h> has abs's alone; each built. The library's overload of the same parameters, no template and none under `enable_if' (isinf's and isnan's of a double), whose
+%% header is in force where the C library's sqrt, or its abs, was read ('$cpp_hdr_ast_ns'/2's `c')
+cpp_item(I, _) :- cpp_file_fn(I, L, N, Ps), cpp_math_target(N, Ps, TL), !, ( cpp_header_c_name(sqrt) -> H = 'math.h' ; H = 'stdlib.h' ), nb_setval('$ir_fail_note', math_using(N, TL, H)), cpp_refuse(L, using_conflict).
 cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), integer(L), is_list(Vs),   % C++20'S VOLATILE PARAMETER AND RESULT OF A PROTOTYPE (1.6.183;
     ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L),   % a definition's are the lowering's, ir_vol_sig_warn/2)
     forall(( member(var(N, fn(Ret, Ps, _), _), Vs), atom(N), is_list(Ps) ), ( forall(( member(P, Ps), ( P = param(T, PN) ; P = param(T, PN, _) ), PN \== this, ir_vol_top(T, A) ), cpp_warn(vol_param(A))), ( ir_vol_top(Ret, A) -> cpp_warn(vol_ret(A)) ; true ) )),

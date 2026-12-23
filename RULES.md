@@ -6519,6 +6519,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [namespace.def]/7; `cpp_anon_inner/2` in `cpp_anon_reopen/5`): `namespace w { inline namespace v4 { namespace {
   struct S { ... }; } } int u() { S s; ... } }` was `variable has incomplete type 'S'`, the implicit directive
   standing in v4 alone. `test/c/group196/E/inlanon1.cpp`. (1.6.196)
+- A FILE'S FUNCTION THAT A HEADER'S USING-DECLARATION NAMES ALREADY IS REFUSED (1.6.196; [namespace.udecl]/14;
+  `cpp_math_target/3` before each item of the program's at file scope): libc++'s <math.h> writes `using
+  std::__math::sqrt;` and its kin at file scope, and its <stdlib.h> abs's, so `float sqrt(float x) { ... }` after
+  <cmath>, a prototype, a static one and an `extern "C"` one too, is clang++'s `declaration conflicts with target of
+  using declaration already in scope`, with the notes of the library's overload and of its using-declaration. An
+  overload of other parameters, a template of the library's and isinf's and isnan's of a double, which stand under
+  `enable_if`, are no conflict. Each built. `test/c/group196/E/usingfn1.cpp` to `usingfn3.cpp`. (1.6.196)
 
 ### The mode and the level
 

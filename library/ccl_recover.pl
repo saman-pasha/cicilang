@@ -476,6 +476,9 @@ dr_en(_, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in in
 dr_en(_, gone(Ns), F) :- !, forall(member(N, Ns), dr_en_gone(N, F)).
 dr_en(_, ambig(N, L, CN), F) :- !, dr_en_fn_lines(F, N, L, CN, Ls), forall(member(L0, Ls), dr_note_line(F, L0, ['candidate function'])).   % (1.6.196, cpp_joined_tie/3)
 dr_en(_, ctors(C, Ws), F) :- !, dr_en_class_line(F, C, CL), forall(member(c(L0, K, T), Ws), ( ( L0 == class -> L = CL ; L = L0 ), ( K == copy -> Kw = ' (the implicit copy constructor)' ; K == move -> Kw = ' (the implicit move constructor)' ; K == default -> Kw = ' (the implicit default constructor)' ; Kw = '' ), dr_note_line(F, L, ['candidate constructor', Kw, ' not viable: ', T]) )).
+dr_en(_, math_using(N, TL, H), F) :- !, ccl_resolve_include(system(H), F, P), atom_concat(V, H, P), atomic_list_concat([V, '__math'], D), directory_files(D, Fs0), atom_concat(N, '(', NP), atomic_list_concat(['::', N, ';'], UN),
+    member(F0, Fs0), sub_atom(F0, _, 2, 0, '.h'), atomic_list_concat([D, '/', F0], TF), dr_file_lines(TF, Ss), nth1(TL, Ss, S0), dr_en_holds(S0, NP), !, dr_file_lines(P, Us), nth1(UL, Us, S1), dr_en_holds(S1, 'using std::__math'), dr_en_holds(S1, UN), !,
+    dr_note_line(TF, TL, ['target of using declaration']), dr_note_line(P, UL, ['using declaration']).   % (1.6.196, cpp_math_target/3)
 dr_en(_, member_at(M, L), F) :- !, dr_note_line(F, L, ['''', M, ''' declared here']).
 dr_en(_, prev_at(K, here(F0, L)), F) :- !, ( F0 == none -> F1 = F ; F1 = F0 ), dr_note_line(F1, L, ['previous ', K, ' is here']).
 dr_en(_, case(L), F) :- !, dr_note_line(F, L, ['previous case defined here']).
@@ -496,6 +499,7 @@ dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
 %% the line where the header P declares the function C
+dr_en_holds(S, A) :- string_codes(S, Cs), atom_codes(L, Cs), sub_atom(L, _, _, _, A), !.
 dr_en_lib(P, C, DL) :- dr_file_lines(P, Ss), nth1(DL, Ss, S), string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, B, _, Af, C), Af > 0, sub_atom(A, _, Af, 0, R0), ( sub_atom(R0, 0, 2, _, ' (') ; sub_atom(R0, 0, 1, _, '(') ), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), memberchk(Ch, [' ', '*', '\t']) ), \+ sub_atom(A, 0, _, _, '#'), !.
 dr_en_line(error(_, where(_, line(L))), L) :- !.
 dr_en_line(_, 0).
