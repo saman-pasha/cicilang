@@ -220,3 +220,10 @@ seqcpp|w|seqcpp3.cpp|
 seqcpp|w|seqcpp4.cpp|
 unevalcpp|w|unevalcpp1.cpp|
 unevalcpp|w|unevalcpp2.cpp|
+depcpp|w|depcpp1.cpp|
+depcpp|w|depcpp2.cpp|
+depcpp|w|depcpp3.cpp|
+depcpp|w|depcpp4.cpp|
+depcpp|w|depcpp5.cpp|
+depcpp|w|depcpp6.cpp|
+depcpp|w|depcpp1.cpp|-Werror

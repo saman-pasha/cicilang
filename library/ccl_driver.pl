@@ -848,10 +848,15 @@ dr_deps_targets(F, Options, Ts) :-
     ;   memberchk(out(O), Options), \+ memberchk(deps(_, print), Options) -> dr_dep_quote(target, O, T), Ts = [T]
     ;   file_base_name(F, B), dr_deps_ext(B, o, T0), dr_dep_quote(target, T0, T), Ts = [T] ).
 dr_deps_text(F, K, Deps0, Options, Codes) :- ( memberchk(dep_nmake, Options) -> nb_setval('$dr_dep_fmt', nmake) ; nb_setval('$dr_dep_fmt', make) ),   % -MV: NMake's form
-    ( K == usr -> findall(N, member(N-usr, Deps0), Ns) ; findall(N, member(N-_, Deps0), Ns) ),
+    ( K == usr -> findall(N, member(N-usr, Deps0), Ns) ; findall(N, ( member(N0-_, Deps0), dr_dep_libcxx(N0, N) ), Ns) ),
     dr_deps_targets(F, Options, Ts), dr_dep_tline(Ts, 0, C0, TPs), C1 is C0 + 1, dr_dep_fline(Ns, C1, FPs),
     ( memberchk(dep_phony, Options), pp_dep_name(F, NF), select(NF, Ns, Rest) -> findall(X, ( member(N, Rest), dr_dep_quote(name, N, E), atom_concat(E, ':\n', X) ), PPs) ; PPs = [] ),   % each but the file itself (1.6.184: the first, which an SDK's settings are now)
     append([TPs, [':'], FPs, ['\n'], PPs], Ps), atomic_list_concat(Ps, A), atom_codes(A, Codes).
+%% ... libc++'s headers by the name that clang++'s driver gives their directory, `<its own directory>/../include/c++/v1' (1.6.196; Gnu.cpp's and Darwin.cpp's
+%% AddClangCXXStdlibIncludeArgs): `/usr/lib/llvm-23/bin/../include/c++/v1/cstddef', where the tree that holds them holds a clang++
+dr_dep_libcxx(P, Q) :- atom(P), sub_atom(P, B, _, A, '/include/c++/v1/'), B > 0, \+ sub_atom(P, _, _, _, '/bin/../'), sub_atom(P, 0, B, _, D), atom_concat(D, '/bin/clang++', X), exists_file(X), !,
+    sub_atom(P, _, A, 0, R), atomic_list_concat([D, '/bin/../include/c++/v1/', R], Q).
+dr_dep_libcxx(P, P).
 dr_dep_tline([], C, C, []).
 dr_dep_tline([T|Ts], C0, C, [Sep, T|Ps]) :- atom_length(T, N),
     ( C0 =:= 0 -> Sep = '', C1 = N ; C0 + N + 2 > 75 -> Sep = ' \\\n  ', C1 is N + 2 ; Sep = ' ', C1 is C0 + N + 1 ),
@@ -3028,7 +3033,12 @@ dr_dep_attr_macro(Mc, Note) :- atom(Mc), catch(dr_macro_body(Mc, _, Body), _, fa
 dr_dep_attr_macro(Mc, n(DF, BL, Mc)) :- atom(Mc), \+ catch(dr_macro_body(Mc, _, _), _, fail), catch(pp_macro_place(Mc, DF, DL0), _, fail), integer(DL0),   % a library header's macro that the file does not name: the run's table has it not, the header's has (pp_header_macro/3)
     catch(pp_header_macro(Mc, _, Cs0), _, fail), ( Cs0 = codes(Cs) -> true ; Cs = Cs0 ), is_list(Cs), atom_codes(A, Cs), sub_atom(A, B, _, _, deprecated), !,
     sub_atom(A, 0, B, _, Pre), atom_codes(Pre, PCs), findall(x, member(10, PCs), Xs), length(Xs, K), BL is DL0 + K.
-dr_dep_attr_note(F, NF, DL, Note) :- ( NF == F -> dr_tok_file(F, Ts) ; dr_file_tokens(NF, Ts) ), member(tok(id, W, DL), Ts), dr_dep_attr_macro(W, Note), !.
+dr_dep_attr_note(F, NF, DL, N, Note) :- ( NF == F -> dr_tok_file(F, Ts) ; dr_file_tokens(NF, Ts) ), findall(W, member(tok(_, W, DL), Ts), Ws), dr_dep_nearest(Ws, N, W1), !, W1 = m(Note).
+%% ... of several on the line, the one next after the name, else the last one before it, else the first (1.6.196): `struct A { DEP("use g") int f(int); DEPR int data; };'
+dr_dep_nearest(Ws, N, X) :- append(Pre, [N|Post], Ws), Post = [W|_], dr_dep_marks(W, X0), !, X = X0, Pre = Pre.
+dr_dep_nearest(Ws, N, X) :- append(Pre, [N|_], Ws), !, reverse(Pre, Rev), ( member(W, Rev), dr_dep_marks(W, X0) -> X = X0 ; member(W, Ws), dr_dep_marks(W, X0) -> X = X0 ).
+dr_dep_nearest(Ws, _, X) :- member(W, Ws), dr_dep_marks(W, X), !.
+dr_dep_marks(W, X) :- ( memberchk(W, [deprecated, '__deprecated__']) -> X = none ; dr_dep_attr_macro(W, Note) -> X = m(Note) ).
 dr_dep_named(top, Ts, N, DL) :- !, dr_top_id(Ts, 0, N, DL).
 dr_dep_named(tag, Ts, N, DL) :- !, member(tok(id, N, LN), Ts), LN =< DL + 3, !.
 dr_dep_named(_, Ts, N, DL) :- member(tok(id, N, LN), Ts), abs(LN - DL) =< 3, !.
@@ -3714,7 +3724,7 @@ dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfi
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
 dr_warn_note(deprecated(N, M, X, mac(NF, Note)), F, L) :- !, dr_mnote_one(Note), dr_warn_note(deprecated(N, M, X, NF), F, L).   % 1.6.125: a macro's name first (dr_dep_macro/6)
 dr_warn_note(deprecated(N, _, X, NF), F, _) :- !, ( X = at(DL, NN, _) -> true ; DL = X, NN = N ),   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3); 1.6.125: a deprecated enumeration's name under its enumerator's word
-    dr_note_line(NF, DL, ['\'', NN, '\' has been explicitly marked deprecated here']), ( catch(dr_dep_attr_note(F, NF, DL, MN), _, fail) -> dr_mnote_one(MN) ; true ), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
+    dr_note_line(NF, DL, ['\'', NN, '\' has been explicitly marked deprecated here']), ( catch(dr_dep_attr_note(F, NF, DL, NN, MN), _, fail) -> dr_mnote_one(MN) ; true ), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
 dr_warn_note(strncat_size(_, yes), F, L) :- !, dr_note_line(F, L, ['change the argument to be the free space in the destination buffer minus the terminating null byte']).   % 1.6.125
 dr_warn_note(memaccess_expr(_, _, _, Act), F, L) :- !,   % 1.6.124
     ( Act == length -> T = 'did you mean to provide an explicit length?' ; Act == addressof -> T = 'did you mean to remove the addressof in the argument to \'sizeof\' (and multiply it by the number of elements)?' ; T = 'did you mean to dereference the argument to \'sizeof\' (and multiply it by the number of elements)?' ),

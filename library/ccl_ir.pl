@@ -7827,10 +7827,18 @@ ir_dry_words(_, []).
 ir_dry_asked(E) :- compound(E), \+ \+ ( ck_sub_term(X, E), compound(X), functor(X, K, _), memberchk(K, [bin, cast, cond, call, float, ldbl, not, neg, bitnot, assign, comma, preinc, predec, postinc, postdec, addr, deref, index, member, arrow, stmt_expr]) ).
 ir_dry(E, Ws, R) :-
     findall(K1, ( nb_current(K1, _), ir_dry_key(K1) ), Ks0), ( nb_current('$ccl_scope', _) -> Ks = ['$ccl_scope'|Ks0] ; Ks = Ks0 ), ir_dry_values(Ks, Vs),
-    ( nb_current('$ir_fn', _) -> true ; ir_reset, ( nb_current('$ccl_dry_line', DL) -> nb_setval('$ir_line', DL) ; true ) ), nb_setval('$ir_warnings', []), nb_setval('$ir_dead', no), nb_setval('$ir_unreached', no),
+    ( nb_current('$ir_fn', _) -> true ; ir_reset, forall(( ir_dry_first(K0, V0), \+ nb_current(K0, _) ), nb_setval(K0, V0)), ( nb_current('$ccl_dry_line', DL) -> nb_setval('$ir_line', DL) ; true ) ), nb_setval('$ir_warnings', []), nb_setval('$ir_dead', no), nb_setval('$ir_unreached', no),
     catch(( ir_expr(E, _, T, _) -> R = type(T) ; R = none ), Er, R = error(Er)), nb_getval('$ir_warnings', Ws0),
     findall(K2, ( nb_current(K2, _), ir_dry_key(K2), \+ memberchk(K2, Ks) ), New), forall(member(K3, New), nb_delete(K3)), ir_dry_restore(Ks, Vs),
     findall(W, member(w(W, _, _), Ws0), Ws1), reverse(Ws1, Ws).
+%% ... what the units' lowering sets before its first item, which the read has not (ccl_ir_units/2)
+ir_dry_first('$ir_musttail', no).
+ir_dry_first('$ir_musttails', []).
+ir_dry_first('$ir_seg', no).
+ir_dry_first('$ir_gdefs', []).
+ir_dry_first('$ir_vtg', []).
+ir_dry_first('$ir_eh', no).
+ir_dry_first('$ir_darwin_pre', no).
 ir_dry_key(K) :- atom(K), sub_atom(K, 0, 4, _, '$ir_'), \+ memberchk(K, ['$ir_fdefs', '$ir_unit_defs']).
 ir_dry_values([], []).
 ir_dry_values([K|Ks], [V|Vs]) :- nb_getval(K, V), ir_dry_values(Ks, Vs).
@@ -8688,7 +8696,7 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), \+ ( ccl_lang(cpp), atom(A), sub_atom(A, 0, 1, _, '@'), nb_current('$ccl_cdeps', Cds), memberchk(cd(fn(_), N, _, _, _, _, _), Cds) ), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
 ir_deprecated_use(_, _, _).
 ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), \+ ( catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _) ), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name of a function: a pointer's name is a value, whose use says its word once (1.6.181)
 ir_deprecated_call(_).
