@@ -68,7 +68,12 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% directive item; a `#cocolog ... #end' block is the reader's, one token of
 %% its raw lines; a `.pl' include is the reader's macro file. A line that
 %% does not lex whole is the lexical error it always was.
-ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_header_warns, pp_cmdline_warns, pp_pack_end, pp_dst_end(Path), ( \+ ccl_rc_on, memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens0, Files), pp_text_warns(Path, Tokens0), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_header_warns, pp_cmdline_warns, pp_pack_end, pp_dst_end(Path), ( ccl_rc_on -> pp_hash_strays(Tokens0, Tokens) ; Tokens = Tokens0 ), ( \+ ccl_rc_on, memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+%% ... a `#' or a `##' of the text, which no place takes (1.6.202, pp_stray/4)
+pp_hash_strays(Ts0, Ts) :- ( memberchk(tok(p, '#', _), Ts0) ; memberchk(tok(p, '##', _), Ts0) ), !, pp_hash_strays_(Ts0, Ts).
+pp_hash_strays(Ts, Ts).
+pp_hash_strays_([], []).
+pp_hash_strays_([T|Ts], [U|Us]) :- ( T = tok(p, P, L), memberchk(P, ['#', '##']) -> U = tok(other, 0'#, L) ; U = T ), pp_hash_strays_(Ts, Us).
 ccl_pp_run(Path, Top, Tokens, Files) :-
     ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_angle_beside', []) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
@@ -911,6 +916,7 @@ pp_directive_line(d(A), Body) :- atom_codes(A, Cs), pp_ws(Cs, R), pp_hash_intro(
 %% a text line's tokens, at its line; a macro body or a directive's tail --
 %% all in the preprocessor's mode: `#' and `##' punctuators, a number as spelled;
 %% a text line's tokens that white space precedes marked, h(T, ['$sp']) (0.209)
+pp_lex_line(N, A0, Toks) :- nb_getval('$pp_top', yes), ( ccl_ucn_text(A0) -> true ; ccl_lex_atom_marked(A0, N, Ts, _), ( memberchk(tok(other, _, _), Ts) ; memberchk(h(tok(other, _, _), _), Ts) ) ), ccl_rc_on, pp_lit_mend(A0, N, A1), !, pp_lex_line(N, A1, Toks).
 pp_lex_line(N, A, Toks) :-
     (   ( ccl_digit_quotes(A, A1) -> ccl_lex_atom_marked(A1, N, T0, Rest), ccl_quotes_joined(T0, A, T) ; ccl_lex_atom_marked(A, N, T, Rest) ) -> ( Rest \== [], nb_getval('$pp_top', yes) -> pp_lex_refuse(N) ; true ),
         ( nb_getval('$pp_top', yes), ( memberchk(tok(other, _, _), T) ; memberchk(h(tok(other, _, _), _), T) ), ccl_rc_on -> pp_stray(A, N, T, Toks) ; Toks = T ), ( nonvar(T0), T0 \== T -> true ; pp_lit_warns(A, T) )   % ... a constant that no space parts from a number is converted nowhere (1.6.196)
@@ -929,7 +935,7 @@ pp_stray_toks([], _, []).
 pp_stray_toks([X, tok(other, C, N)|Ts0], F, Us) :- C >= 128, pp_unwrap(X, tok(K, V, L), HS), memberchk(K, [id, kw]), atom(V), !,   % ... in a name, which goes on with it, as clang's lexer carries on
     dr_hex4(C, H), pp_warn(F, N, ['character <U+', H, '> not allowed in an identifier'], error), atom_codes(V, Vs), append(Vs, [C], Vs1), ( Ts0 = [tok(K2, V2, _)|Ts1], memberchk(K2, [id, kw]), atom(V2) -> atom_codes(V2, C2), append(Vs1, C2, Vs2), Ts = Ts1 ; Vs2 = Vs1, Ts = Ts0 ),
     atom_codes(V1, Vs2), ( HS == [] -> X1 = tok(id, V1, L) ; X1 = h(tok(id, V1, L), HS) ), pp_stray_toks([X1|Ts], F, Us).
-pp_stray_toks([X, tok(other, Q, _)|Ts], F, Us) :- pp_unwrap(X, tok(other, C, _), _), memberchk(C, "LuU"), memberchk(Q, [0'', 0'"]), !, pp_stray_toks([X|Ts], F, Us).
+pp_stray_toks([X, T|Ts], F, Us) :- pp_unwrap(X, tok(other, C, _), _), memberchk(C, "LuU"), T = tok(other, Q, _), memberchk(Q, [0'', 0'"]), !, pp_stray_toks([T|Ts], F, Us).
 pp_stray_toks([X, tok(other, 0'', _)|Ts], F, [X|Us]) :- pp_unwrap(X, tok(other, 0'', N), _), !, pp_warn(F, N, ['empty character constant'], ' [-Winvalid-pp-token]'), pp_stray_toks(Ts, F, Us).
 pp_stray_toks([X|Ts], F, Us) :- pp_unwrap(X, tok(other, C, N), _), C >= 128, !,
     dr_hex4(C, H), ( catch(ccl_id_cp(more, C), _, fail) -> W = ['character <U+', H, '> not allowed at the start of an identifier'] ; W = ['unexpected character <U+', H, '>'] ), pp_warn(F, N, W, error), pp_stray_toks(Ts, F, Us).
@@ -955,6 +961,28 @@ pp_word_back([C|R], W0, W) :- ( code_type(C, alnum) ; C =:= 0'_ ; C =:= 0'. ; C 
 pp_word_back(_, W, W).
 pp_open_prefix(R0, R) :- pp_word_back(R0, W), memberchk(W, ["L", "u", "U", "u8"]), !, reverse(W, WR), append(WR, R, R0).
 pp_open_prefix(R, R).
+%% ... AND A LITERAL WHOSE ESCAPE OR WHOSE CHARACTERS ARE NONE (1.6.202; clang's ProcessCharEscape, ProcessUCNEscape and
+%% CharLiteralParser): `\x' and `\u' with no digit, `\U1', a surrogate and `L'ab'' were a lexical error, or taken. Each has clang's error at its
+%% line, and the literal is read with a character in its place, so that the declaration's other words are said
+pp_lit_mend(A, N, A1) :- atom_codes(A, Cs), pp_mend(Cs, none, [], Out, Ws), Ws \== [], pp_current_file(F), forall(member(W, Ws), pp_warn(F, N, [W], error)), atom_codes(A1, Out).
+pp_mend([], _, _, [], []).
+pp_mend([0'R, 0'"|Cs], _, _, [0'R, 0'"|Cs], []) :- !.   % a raw string's line stays
+pp_mend([Q|Cs], P, R0, Out, Ws) :- memberchk(Q, [0'", 0'']), \+ ( Q =:= 0'', pp_digit_sep(R0, Cs) ), pp_mend_body(Cs, Q, Es, Cs1, Ws1), !,
+    length(Es, K), ( Q =:= 0'', K > 1, pp_word_back(R0, Pf), memberchk(Pf, ["L", "u", "U"]) -> ( Pf = "L" -> W = 'wide' ; W = 'Unicode' ), atomic_list_concat([W, ' character literals may not contain multiple characters'], M), append(Ws1, [M|Ws2], Ws), Es1 = ["a"] ; append(Ws1, Ws2, Ws), Es1 = Es ),
+    append(Es1, Body), append([Q|Body], [Q|Out1], Out), pp_mend(Cs1, P, [], Out1, Ws2).
+pp_mend([C|Cs], P, R0, [C|Out], Ws) :- pp_mend(Cs, P, [C|R0], Out, Ws).
+pp_mend_body([Q|Cs], Q, [], Cs, []) :- !.
+pp_mend_body([92, U|Cs], Q, [E|Es], R, Ws) :- memberchk(U-Max, [0'x-0, 0'u-4, 0'U-8]), !, pp_hex_run(Cs, Max, Hs, Cs1), length(Hs, K),
+    (   K =:= 0 -> atom_codes(Ua, [U]), atomic_list_concat(['\\', Ua, ' used with no following hex digits'], W), Ws = [W|Ws1], E = "\\0"
+    ;   Max > 0, K < Max -> Ws = ['incomplete universal character name'|Ws1], E = "\\0"
+    ;   Max > 0, pp_hex_value(Hs, V), ( V >= 0xD800, V =< 0xDFFF ; V > 0x10FFFF ) -> Ws = ['invalid universal character'|Ws1], E = "\\0"
+    ;   Ws = Ws1, E = [92, U|Hs] ), pp_mend_body(Cs1, Q, Es, R, Ws1).
+pp_mend_body([92, C|Cs], Q, [[92, C]|Es], R, Ws) :- !, pp_mend_body(Cs, Q, Es, R, Ws).
+pp_mend_body([C|Cs], Q, [[C]|Es], R, Ws) :- pp_mend_body(Cs, Q, Es, R, Ws).
+pp_hex_run([C|Cs], Max, [C|Hs], R) :- Max =\= 1, pp_hex_digit(C), !, ( Max =:= 0 -> M1 = 0 ; M1 is Max - 1 ), pp_hex_run(Cs, M1, Hs, R).
+pp_hex_run([C|Cs], 1, [C], Cs) :- pp_hex_digit(C), !.
+pp_hex_run(Cs, _, [], Cs).
+pp_hex_value(Hs, V) :- append("0x", Hs, Cs), number_codes(V, Cs).
 %% ... a line that does not lex whole, in the file or in its own header, whose text the file's run takes (1.6.196)
 pp_lex_refuse(N) :- ( nb_current('$pp_own_text', yes) -> pp_current_file(F), pp_own_stop(F), throw(error(syntax_error(cicilang_ast(F, lexical, line(N))), cicilang_ast(F))) ; throw(lexical(N)) ).
 pp_lex_body(Codes, Toks) :- atom_codes(A, Codes), ( ccl_lex_atom(A, 0, T, _) -> Toks = T ; Toks = [] ).

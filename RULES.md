@@ -2489,6 +2489,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `to match this '('` by the tokens before the stop (`dr_lex_note/3`), and a literal left open its warning before the
   error, `missing terminating '"' character` (`dr_lex_open_quote/2`). Where the walk does not know the place the stop is
   `lexical error` as before. (`group196/D` lexstop, lexs1 to lexs41.)
+- A CHARACTER THAT BEGINS NO TOKEN ENDS NO READ (1.6.202; clang's lexer, tok::unknown; `pp_stray/4`): in a build that goes on after an error
+  the read ended at the first `@`, backquote, `\`, stray `#` or literal left open, and every later error of the file was lost. Each is a token
+  that fits no place, `tok(other, Code, Line)`: its item stops there with the words of 1.6.91's walk over the item's tokens
+  (`dr_stray_stop/5`), the note of each macro whose text writes it (`dr_stray_notes/3`), and the read goes on as clang's parser skips
+  (`ccl_rc_stray/4`): past the `)` of an `if`'s condition or the `]` of a subscript, after an expression at the token itself, whose own
+  `expected expression` follows the `;`'s word, and otherwise past the statement's `;`, a declaration kept without its value. A literal left
+  open takes the rest of its line, its warning said there and at a `#define` that writes it; `''` is `empty character constant`; a
+  character past ASCII is `unexpected character <U+201C>` between tokens, left out, and `not allowed in an identifier` in a name, which goes on
+  with it. A LITERAL WHOSE ESCAPE OR CHARACTERS ARE NONE IS AN ERROR OF ITS LINE (`pp_lit_mend/3`): `\x used with no following hex digits`,
+  `incomplete universal character name`, `invalid universal character`, `wide character literals may not contain multiple characters`. The
+  driver's raw reads of the file go on past such a character and end such a literal at its line (`dr_raw_tokens/2`): the raw lexer took the
+  lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc12.c`. (1.6.202)
 - FIVE SYNTAX STOPS MORE (1.6.196, `dr_syn_walk/7`): `{ 1, 2, 3;` is `expected '}'` with the note of the list's own
   brace, `f(1, );` `expected expression`, `int if = 3;` and `mytype * ;` `expected identifier or '('` (C++'s `expected
   unqualified-id`), and a statement `retrun 0;` whose name the file writes once, with no directive that could declare
@@ -3512,7 +3524,34 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   file ends inside the call, `unterminated function-like macro invocation`, each with the note `macro 'A' defined here` at its #define;
   the call's tokens go and the name stands there as an identifier, whose own word follows, as clang's. `A()` of one parameter is a call
   of an empty argument, and a variadic macro's call may give nothing for its variadic parameter. In the program's own text, `-E`'s too.
-  `test/c/group196/A/pa*`. (1.6.196)
+  Each word stands at clang's line (1.6.202, `pp_args_line/7`): too few at the call's `)`, too many at the first token of the first
+  argument past the last one, an unterminated call at its name; it was the name's for each. A BRACED LIST'S COMMAS ARE THE MACRO'S
+  (1.6.202; clang's GenerateNewArgTokens, `pp_brace_fix/6`): `F((struct s){1, 2})` of one parameter has the note `parentheses are
+  required around macro argument containing braced initializer list` and goes on with the argument in parentheses, and `F({1, 2})`
+  `cannot use initializer list at the beginning of a macro argument`. `test/c/group196/A/pa*`, `ma5.c`, `ma6.cpp`. (1.6.196, 1.6.202)
+- A DIRECTIVE INSIDE A MACRO'S ARGUMENTS RUNS, AND THE ARGUMENTS GO ON (1.6.202; C17 6.10.3/11 leaves it undefined, and clang and gcc take
+  it; `pp_pull_arg/3`, `pp_arg_refuse/2`): `F(`, `#ifdef Q`, ` 1`, `#else`, ` 2`, `#endif`, ` , 3)` over five lines closed the call at the
+  `#ifdef`, so a valid program was refused, `too few arguments ...` or a name undeclared. A conditional, a `#define`, an `#undef`, a
+  `#line`, a `#warning` and an `#error` are run where they stand; `#include` and its kin, `#embed` and `#pragma` are clang's error, `embedding
+  a #include directive within macro arguments is not supported`, with the note `expansion of macro 'F' requested here` at the macro's name,
+  and their line goes. A word said while the arguments are read stands before the words of the text from the macro's name on (`at(L, Note)`,
+  `pp_in_args/2`), as clang reads the call first. A BLANK LINE OR A COMMENT'S BETWEEN A MACRO'S NAME AND ITS `(` is passed over
+  (`pp_paren_next/4`): the name was no call. `ma1.c`, `ma2.cpp`, built and run, `ma3.c`, `ma4.cpp`. (1.6.202)
+- `-w` SILENCES NO ERROR OF THE PREPROCESSOR (1.6.202; `dr_pp_error/1`, `dr_hard_word/1`): since 1.6.196 kept them among the words, `cicilang -w`
+  dropped `#foo`'s, a stray `#endif`'s and a macro's call of too many arguments, and built the file with exit status 0. They are said, and
+  so is one in a system header's lines, whose warnings alone are not. `pw1.c`, `pw2.c`, `px2.c`. (1.6.202)
+- THE PREPROCESSOR'S WORDS OF A #line, A LINEMARKER, AN #include, A #define, A PRAGMA AND A GUARD (1.6.202, each held to clang 23's):
+  `#line 0x10` is `requires a simple digit sequence`, `#line 010` decimal with its warning, a name that is no string `invalid filename for
+  #line directive`, a linemarker's flag that is none `invalid flag line marker directive` and a 2 that leaves no file `cannot pop empty
+  include stack` (`pp_line_refusal/5`, `pp_mark_flags/5`), and a directive in error maps no line; `#include ""` is `empty filename`, a `<`
+  that nothing closes `expected '>'` with its note, and what stands past the name that a macro makes the extra tokens' warning with the
+  macro's note (`pp_computed_extra/3`); `#assert` is `invalid preprocessing directive` and `#ident x` `invalid #ident directive`; no white space
+  after a macro's name, `#define A-1`, is C99's extension (`pp_define_warn/2`); `#pragma STDC` of another name or switch
+  (`pp_stdc_fault/3`), `push_macro` and `pop_macro` with no string or nothing to pop, `GCC poison` of what is no name or of a macro's, and
+  `_Pragma` of no string (`pp_pragma_bad/5`; a string that a macro writes is one) have their words; a poisoned name's use is an error that
+  the build goes on from (`pp_poison_use/1`), each use of the file; and a file whole in `#ifndef FOO_H` whose #define names another macro no
+  further from it than half of its length, the guard not defined at the file's end, is `-Wheader-guard`'s with its note (`pp_guard_warn/1`).
+  Most were taken with no word, and a poisoned name ended the read. `px1.c` to `px8.c`. (1.6.202)
 - Built-ins (`pp_builtin_answer/3`): `__has_include(_next)` resolve for real (`ccl_resolve_include/3`) -- in a text line
   each is clang's `'__has_include' must be used within a preprocessing directive` at its line (1.6.84,
   `ccl_primary_//3`; a syntax error before) --, their operand and `__has_embed`'s macro-replaced where it begins with no
@@ -22436,6 +22475,12 @@ in the first topic (The ccllib gate).
   the function's later words and the later functions' are said; the build fails at its end. `abs`, `labs` and `llabs`
   with no `<stdlib.h>` go on by clang's own builtins (`ccl_abs_builtin/2`). The error ended the unit's walk, and every
   word after it was lost. At C23 a name that the table has not is `use of undeclared identifier`, which ends the walk.
+  The word stands at the name's own line in a statement of several (1.6.202). A FILE'S INITIALIZER THAT CALLS SUCH A NAME
+  (1.6.202; `ir_rc_ginit/2`, `ir_rc_gcall/2`): `int j = 1 + Q(1);` has the same word, and where the call is evaluated, in a
+  static local too, `initializer element is not a compile-time constant` after it; it was `use of undeclared identifier
+  'Q'`. The name is declared from there on, in the file's later initializers and functions (`'$ir_gimplicit'`), a sizeof's
+  operand's too, where a function's call declares it in that function alone. AND AN ADDRESS FOR A NARROWER INTEGER, `int i =
+  "x";` at file scope, is no constant after its own word (`ir_rc_ginit_addr/3`). `ig1.c` to `ig5.c`.
 - THE OBJECT SIZE OF TYPE 1 AND 3, THE CLOSEST SUBOBJECT (1.6.170; clang's object size; `ir_fort_osize/2`,
   `ir_fort_sub/3`, `ir_fort_sub_ptr/3`, `ir_fort_trailing_unknown/1`; fixture `test/c/objsizes.c`): in a `_chk` form's
   `__builtin_object_size(p, 1)` a member that is an array is its own size, whatever follows it in its record and
@@ -26628,8 +26673,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   builds; an instance made only to be named is refused by its body's faults. (Found at 1.6.101.)
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
-  1.6.196), and of a file that a character past ASCII or a stray `#` stops, `“a”`, `x = 1 # 2;`, the warnings that
-  clang says before the error are not said.
+  1.6.196; a build that goes on has no such stop since 1.6.202).
 - CLANG'S WORDS OF A FAULT, WHAT 1.6.85 LEAVES (the Preprocessor's, the C reader's and the driver's topics): a
   user-defined literal of a raw string over several lines, and one that a function-like macro's argument writes, keep
   the reading of 1.6.100. (C17's `1'000` and a literal's spelling are done in 1.6.196.)
@@ -26879,6 +26923,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
   of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
   itself, with the first value.
+- THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.202 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there or
+  newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of the
+  macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray character in a
+  function's parameters, `int k(int a, @ int b)`, leaves the function out, where clang reads its body; an apostrophe that swallows
+  a function's `}`, `{ it's; return 1; }`, has `expected '}'` at the line of the last token kept; a call that the file's end cuts has
+  its own error alone, not the parser's after it; and an address for a narrower integer in a list's item or a static local, `int a[1] = {
+  "x" };`, has its first word alone.
 - A NAME DECLARED TWICE, WHAT 1.6.202 LEAVES (the C reader's topic): a tag or an enumerator that a type's name in an
   expression defines, `int v = sizeof(struct s { int a; }); struct s { int b; };`, joins no scope, and C++'s words of one,
   `'s' cannot be defined in a type specifier`, are not said; a header with no guard included three times has its errors once,
@@ -27183,8 +27234,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   twice or undefines is read as the run's end left it, and a body with `#` or `##` is not put in place; IN C++ a plain
   call and a builtin's of one memory function on one line are both named by the builtin, and a size's word in a global's
   initializer and in a lambda's body is said after the functions', where clang++ says each at its place;
-  a wide character constant of several characters, clang's `wide character literals may not contain multiple
-  characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
+  THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an operator of the global namespace that
