@@ -23224,6 +23224,10 @@ in the first topic (The ccllib gate).
   and its header's lines with clang's object (`llvm-dwarfdump --debug-macro`). The headers' and the predefined macros are
   this compiler's own (`library/include`'s headers, its predefined table), so their counts differ a little from clang's:
   765 and 741 definitions for a program over `<stdio.h>`. (0.134)
+- THE CODE OF A FILE PUT IN PLACE STANDS AT ITS OWN LINES AND COLUMNS (1.6.196): the tokens of an `#include` inside a
+  function carry their file with their line, the place is a `DILexicalBlockFile` of that file (`ir_dbg_loc_at/4`), and a
+  statement's column is found in that file's text (`ir_dbg_src_line/2`'s first clause). It stood at the `#include`'s
+  line, then at column 1. No line of `group196/D` holds it, the probes' modes having none of an IR text.
 
 ### The embedded LLVM
 
@@ -25638,11 +25642,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
    measured: Apple's libc chooses its names by `_ANSI_SOURCE`, `_POSIX_C_SOURCE` and `_DARWIN_C_SOURCE`, its headers'
    reads under the ISO modes are no gate's, and `gnuasm.c` and `gnuasm.cpp` name its sections and its symbols'
    underscore without a run there.
-
-- A TABLE'S BOUND AND A FILE PUT IN PLACE (0.310; the Preprocessor's topic of the user's file, the C reader's of
-  initializers; narrowed at 1.6.157, whose words stand at the first excess item's line): (an excess item of no literal
-  beside a list of its own shape has its line since 1.6.196.) WITH `-g` the code of a file put in place stands at the
-  `#include`'s line of the program's file, where clang names the file's own lines.
 
 - A NAME USED BEFORE ITS DECLARATION (1.1.2; the C reader's topic of the symbol table, the lowering's of a name that
   nothing declares): what is left. THE PROGRAM'S OWN HEADER is not checked: a function of it that calls one that the

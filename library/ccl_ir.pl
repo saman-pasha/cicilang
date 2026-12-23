@@ -512,6 +512,10 @@ ir_dbg_ascii([K|Ks]) :- K < 128, ir_dbg_ascii(Ks).
 ir_dbg_first_col(Text, C) :- atom_codes(Text, Cs), ir_dbg_blanks(Cs, 0, B), C is B + 1.
 ir_dbg_blanks([K|Ks], N0, N) :- ( K =:= 32 ; K =:= 9 ), !, N1 is N0 + 1, ir_dbg_blanks(Ks, N1, N).
 ir_dbg_blanks(_, N, N).
+%% ... and the text of a file put in place, by its lines' codes (1.6.196): its statements stood at column 1
+ir_dbg_src_line(L, Text) :- ccl_line_plain(L, P, L1), !, ir_dbg_on(_), ( nb_current('$ir_dbg_srcp', Ps) -> true ; Ps = [] ), Base is L - L1,
+    ( memberchk(P-Base, Ps) -> true ; nb_setval('$ir_dbg_srcp', [P-Base|Ps]), ( catch(read_file_to_codes(P, Cs), _, fail) -> atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A), N1 is Base + 1, ir_dbg_note_lines(Ls, N1) ; true ) ),
+    atom_concat('$ir_dbg_l:', L, K), nb_current(K, Text).
 ir_dbg_src_line(L, Text) :- ir_dbg_on(F), ( nb_current('$ir_dbg_srcf', F) -> true ; ir_dbg_load_src(F) ), atom_concat('$ir_dbg_l:', L, K), nb_current(K, Text).
 ir_dbg_load_src(F) :- nb_setval('$ir_dbg_srcf', F),
     ( catch(read_file_to_codes(F, Cs), _, fail) -> atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A), ir_dbg_note_lines(Ls, 1) ; true ).
