@@ -5303,7 +5303,8 @@ ccl_own_fn_nx(_, Ss, Ss).
 %% declarator holding the pointer to member -- so `int (A::*)(int) const' is no `int (A::*)(int)' to the type key, the mangler
 %% (`M1AKFiiE'), the type information, a specialization's pattern, an overload and the choice of an overloaded member's
 %% address. They were read and dropped. A pointer to member among the level's own pointers (`int A::*f() const') takes none.
-ccl_memptr_quals(Ptrs, Direct, Sfx0, Sfx) --> ccl_cpp, { ccl_memptr_decl(Ptrs, Direct) }, !, ccl_mptr_quals(Qs0), { ccl_mfn_mark(Ptrs, Direct, Qs0, Sfx0, Sfx) }.
+%% They are the method's own there (1.6.196): `double S::*p() const;' lost its `const', so its symbol was `_ZN1G1pEv' for `_ZNK1G1pEv' and a const object's call of it was refused
+ccl_memptr_quals(_, Direct, Sfx0, Sfx) --> ccl_cpp, { ccl_memptr_decl([], Direct) }, !, ccl_mptr_quals(Qs0), { ccl_mfn_mark(Direct, Qs0, Sfx0, Sfx) }.
 ccl_memptr_quals(_, _, Sfx, Sfx) --> [].
 ccl_mptr_quals([K|Qs]) --> ccl_kw(K), { memberchk(K, [const, volatile]) }, !, ccl_mptr_quals(Qs).
 ccl_mptr_quals([R|Qs]) --> ( ccl_p('&&'), !, { R = '&&' } ; ccl_p('&'), { R = '&' } ), !, ccl_mptr_quals(Qs).
@@ -5311,10 +5312,10 @@ ccl_mptr_quals([R|Qs]) --> ( ccl_p('&&'), !, { R = '&&' } ; ccl_p('&'), { R = '&
 %% <functional>'s __strip_signature specializes over: `_Rp (_Gp::*)(_Ap...) const noexcept' and every other
 %% combination of the three. ccl_suffix_quals is the one rule for `noexcept' and `throw(...)'; it is empty-safe.
 ccl_mptr_quals([]) --> ccl_suffix_quals.
-ccl_mfn_mark(Ptrs, Direct, Qs0, [fn(Ps, V0)|Ss], [fn(Ps, q(V, Qs))|Ss]) :- Qs0 \== [], \+ memberchk(memptr(_, _), Ptrs), ccl_memptr_decl([], Direct), !,
+ccl_mfn_mark(Direct, Qs0, [fn(Ps, V0)|Ss], [fn(Ps, q(V, Qs))|Ss]) :- Qs0 \== [], ccl_memptr_decl([], Direct), !,
     ( V0 = q(V, Q0) -> true ; V = V0, Q0 = [] ),
     findall(Q, ( member(Q, [const, volatile, '&', '&&']), memberchk(Q, Qs0) ), Qs1), ( ( memberchk(noexcept, Q0) ; ccl_nx_flag(yes) ) -> append(Qs1, [noexcept], Qs) ; ( memberchk(nxif(NE), Q0) -> true ; ccl_nx_flag(cond(NE)) ) -> append(Qs1, [nxif(NE)], Qs) ; Qs = Qs1 ).   % ... and its noexcept after them (0.198), a conditional one nxif(E) (0.205)
-ccl_mfn_mark(_, _, _, Sfx, Sfx).
+ccl_mfn_mark(_, _, Sfx, Sfx).
 ccl_memptr_decl(Ptrs, _) :- memberchk(memptr(_, _), Ptrs), !.
 ccl_memptr_decl(_, paren(decl(Ps, D, _))) :- ccl_memptr_decl(Ps, D).
 ccl_pointers([ref(Qs)|Ps]) --> ccl_cpp, ccl_p('&'), !, ccl_quals(Qs), ccl_pointers(Ps).      % C++'s references

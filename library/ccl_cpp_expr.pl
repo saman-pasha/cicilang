@@ -2849,7 +2849,10 @@ cpp_ctad_bind([tparam(pack, P, _)|TPs], B, Args) :- memberchk(P-pack(L), B), is_
 cpp_ctad_bind([tparam(_, P, D)|TPs], B, [A|Args]) :- ( memberchk(P-A0, B) -> A = A0 ; D \== none, cpp_subst(D, B, A) ), cpp_ctad_bind(TPs, B, Args).
 %% every argument a type or a constant: an expression that did not fold would name an instance by its spelling
 cpp_targs_settled([]).
-cpp_targs_settled([A|As]) :- ( cpp_is_type(A) -> true ; cpp_settled_value(A) -> true ; A = tname(_) ), cpp_targs_settled(As).
+cpp_targs_settled([A|As]) :- ( cpp_is_type(A) -> true ; cpp_settled_value(A) -> true ; A = tname(_) -> true ; cpp_settled_place(A) ), cpp_targs_settled(As).
+%% ... an object's address, an array's name, a null pointer and a pointer to member (1.6.196): `Get<&gg>().at()' and `Get<&S::d>{}.at(s)' were `not
+%% lowered yet: expr(tmpl('Get', ...))'
+cpp_settled_place(A) :- ( A == nullptr -> true ; A = addr(scoped([C], N)) -> atom(C), atom(N) ; ( A = addr(id(G)) ; A = id(G) ), atom(G), \+ cpp_local(G), catch(ccl_gdeclared(G, _), _, fail) ), !.
 %% a value argument that names its instance: a literal of any integral kind or a bool, a typed value's cast (0.199: `S<5u>'
 %% was `uint(5)' no longer turned into an int, and `S<5u>{}' over `template <auto N>' reached the lowering as the template-id)
 cpp_settled_value(A) :- compound(A), functor(A, F, 1), memberchk(F, [int, uint, long, ulong, chr, wchr, u16chr, u32chr, bool]), !.

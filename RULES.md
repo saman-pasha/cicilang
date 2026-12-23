@@ -10153,6 +10153,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_bare_template_name/1`, `cpp_type_name_only/1`): a template's bare name is no type -- `ranges::to<std::vector>(r)`
   bound `vector` to the overload whose `_Container` is a type, and its result was the bare name -- and a type's name (a
   typedef or a class, and no template) is no template, `not_a_template_name(X)`.
+- A POINTER TO MEMBER AS A TEMPLATE ARGUMENT STAYS THE MEMBER THAT IT NAMES (1.6.196; [temp.arg.nontype]/2, Itanium
+  5.1.5.4): `template<int S::*M> int m(S s) { return s.*M; }` over `&S::m` had the member's offset for M and refused
+  its body, `pointer_to_member_function_read`; `cpp_targ_value/2` keeps `&S::m` by the class that declares it
+  (`cpp_targ_member/3`), a walked address read back to its member (`cpp_targ_member_at/4`), so the body's M is `&S::m`
+  as if written there, a placeholder's, a member function's and a virtual one's too. Its key is `S_at_m`, its symbol
+  `XadL_ZN1S1mEEE`, a member function's its encoding, `XadL_ZNK1S1hEvEE`, the class's prefixes candidates
+  (`cpp_ita_member_targ/5`); `T C::*M` over the template's own parameters is `TnMT_T0_`, and `nullptr` `LM1Si0E`. A
+  class template's temporary over an object's address or a pointer to member, `Get<&gg>().at()`, is one
+  (`cpp_settled_place/1`). Fixtures: `test/c/group196/E/memarg1.cpp` to `memarg5.cpp`.
+- A MEMBER FUNCTION THAT GIVES A POINTER TO MEMBER KEEPS ITS OWN QUALIFIERS (1.6.196; [dcl.fct]/1): `double S::*p()
+  const;` lost its `const` to the rule of a pointer to member function's type, so its symbol was `_ZN1G1pEv` and a
+  const object's call of it found another overload. `ccl_memptr_quals/6` reads them only where the parenthesized
+  declarator holds the pointer to member. Fixture: `test/c/group196/E/memarg3.cpp`.
 
 ### Substitution
 
@@ -22200,6 +22213,20 @@ in the first topic (The ccllib gate).
   *t[2][2] = {"a", "b", "c", "d"};` at file scope was an IR that LLVM refused, with an excess item's word;
   `ccl_string_for/2` says where a literal is an array's whole value, an array of characters alone. Fixture:
   `test/c/group196/E/elidestr1.c`.
+- AN OBJECT WHOSE TYPE HAS NO LINKAGE IS ITS UNIT'S OWN IN C++ (1.6.196; [basic.link]/8 and /9, clang's
+  getLVForNamespaceScopeDecl): an unnamed class, union or enumeration that no typedef names for linkage, a class of an
+  unnamed namespace, a closure, and a pointer, an array, a function type or a template's instance over one,
+  `ir_unit_global/2`; `extern "C"`'s and a class's static member's are external, as clang++'s. Two units that each had
+  `struct { int a; } cfg;` were a multiple definition at the link; and an unnamed class's member functions,
+  `_ZN9__anon_cfg1gEv`, are internal too (`ir_sym_unit_own/1`): two units' were one weak function, the second unit
+  running the first's body with no word. AN INSTANCE OVER AN UNNAMED TYPE IS NOT ITS HOLDER (`cpp_unnamed_argued/2`):
+  `W<decltype(top)>` over `template<class X> struct W { X x; };` named the type by W's instance and W's by the type,
+  and the build never ended. Fixtures: `test/c/group196/E/unnamed1.cpp` with `unnamed1b.cpp`, `unnamed2.cpp`.
+- THE DELETING DESTRUCTOR OF AN INLINE DESTRUCTOR IS WEAK IN EACH UNIT (1.6.196; Itanium 5.2.3): 1.6.172 made
+  `_ZN1KD0Ev` strong in the unit that defines the destructor where another unit has the table, and an in-class
+  destructor is defined in every unit, so three units over a class with a key function were `multiple definition of
+  `K::~K()'`. `cpp_d0_strong_note/2` asks `'$cpp_inline_def'/1`. Fixture: `test/c/group196/E/keyd0a.cpp` with
+  `keyd0b.cpp` and `keyd0c.cpp`.
 
 ### Decimal floating types
 
@@ -26248,12 +26275,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline namespace is not in them; the
   type information of a class whose key function another unit defines is weak in every unit, where clang++'s is the
   key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal constant or
-  object that nothing names is emitted, C's and C++'s, where clang emits none; an unnamed type's objects in a
-  namespace are external, where clang++'s are internal. STATIC STORAGE: a constexpr global array of objects is made at
-  run time, so its elements are no constants of the program; `--target=arm64-apple-macos` with no version builds a
-  thread's object, where clang says `thread-local storage is not supported for the current target`; one `auto` whose
-  declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s link by `__next_prime`'s
-  symbol waits for the mac job over 1.6.171's commit.
+  object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr global
+  array of objects is made at run time, so its elements are no constants of the program; `--target=arm64-apple-macos`
+  with no version builds a thread's object, where clang says `thread-local storage is not supported for the current
+  target`; one `auto` whose declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s
+  link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: `typedef struct { struct { int a;
   int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is `not lowered
   yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a == 2`.

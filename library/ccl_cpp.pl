@@ -849,7 +849,10 @@ cpp_table_links_([I|Is0], Ds, [I|Is]) :- cpp_table_links_(Is0, Ds, Is).
 %% D1 and D2 where the destructor is defined): where the table is another unit's and this unit defines the class's destructor,
 %% its D0 is the unit's own external definition, as D1 is -- the D0 was `linkonce_odr', which nothing of the unit names where the
 %% table is declared alone, so LLVM dropped it, and clang++'s table of `VB' found no `VB::~VB()' at the link
-cpp_d0_strong_note(C, Ds) :- ( catch(cpp_own_dtor(C, D1), _, fail), memberchk(D1, Ds), catch(cpp_d0_name(C, D0), _, fail) -> ( catch('$cpp_d0_strong'(D0), _, fail) -> true ; assertz('$cpp_d0_strong'(D0)) ) ; true ).
+cpp_d0_strong_note(C, Ds) :- ( \+ cpp_d0_weak(C), catch(cpp_own_dtor(C, D1), _, fail), memberchk(D1, Ds), catch(cpp_d0_name(C, D0), _, fail) -> ( catch('$cpp_d0_strong'(D0), _, fail) -> true ; assertz('$cpp_d0_strong'(D0)) ) ; true ).
+%% ... AN INLINE DESTRUCTOR'S IS WEAK IN EACH UNIT (1.6.196): `struct K { virtual int f(); virtual ~K() {} };' in three units, the key function
+%% in one, was `multiple definition of `K::~K()'' at the link, its deleting destructor strong in each unit that defined none
+cpp_d0_weak(C) :- atom_concat(C, '.dtor.0', D1), catch('$cpp_inline_def'(D1), _, fail), !.
 cpp_d0_strong([], []).
 cpp_d0_strong([function(L, linkonce, R, D0, Ps, V, B)|Is0], [function(L, none, R, D0, Ps, V, B)|Is]) :- atom(D0), catch('$cpp_d0_strong'(D0), _, fail), !, cpp_d0_strong(Is0, Is).
 cpp_d0_strong([I|Is0], [I|Is]) :- cpp_d0_strong(Is0, Is).
