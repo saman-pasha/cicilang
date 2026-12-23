@@ -7121,6 +7121,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   enumeration's value makes no other's. `: c({5})`, `C({5})` and `C c({5});` over a scalar are `cannot initialize
   non-class type 'C' with a parenthesized initializer list`. A scalar's braced argument ranks as its item does.
   Fixtures `enumlist1.cpp` to `enumlist5.cpp`. (1.6.196)
+- THE BOUND THAT A LIST GIVES COUNTS A CLASS'S ELEMENTS, NOT ITS ITEMS (1.6.196; [dcl.init.aggr]/16;
+  `ccl_record_type/1`, `ccl_ctor_item/1`): `S s[] = {1, 2, 3, 4};` over `struct S { int a, b; int sum() const; };` or
+  a class with default member initializers had 4 elements for 2, so `sizeof s` was wrong with no word. A class with a
+  base is still counted by its items (Not done). Fixture `aggarr8.cpp`. (1.6.196)
 
 ## Includes, summaries and the store
 
@@ -10065,6 +10069,23 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   it, `struct C : B, A` over `B : A`, builds with clang++'s warning `direct base 'A' is inaccessible due to
   ambiguity:` and a line for each path, `struct C -> B -> A`, which `bin/cicilang` passes; a virtual base that every
   path shares is no such base. Fixtures `basetwice1.cpp` to `basetwice3.cpp`. (1.6.196)
+- A GLOBAL'S `= E` IS A COPY-INITIALIZATION (1.6.196; [dcl.init.general]/14; `cpp_as_copy_init/2`, `'$copied'(Type)`
+  in a new's type): `E1 g = 1;` at file scope over `explicit E1(int)` beside `E1(long)` took the explicit constructor,
+  with no word, as a local's did until this version; an array's element and an arm of a conditional too. Fixture
+  `ambigctor4.cpp`. (1.6.196)
+- AN ARRAY OF AGGREGATES THAT HOLD A MEMBER WHICH CONSTRUCTS IS MADE ELEMENT BY ELEMENT (1.6.196; [dcl.init.aggr]/4,
+  /16; `cpp_elem_made/1`, `cpp_agg_member_constructs/1` at any depth, `'$agg_at'(Place, Class, Items)` of a global's
+  element): over `struct A { W w; int k = 4; };` and a W with `W(long)` and `W(const char *)` alone, which leave A no
+  default constructor, `A a[2] = {{5}, {"z"}};` took the items' bytes, W's constructor never run, the literal's
+  address in the long and k zero, with no word -- a local's, a static's, a member's, an argument's, a vector's list
+  and `struct B { A a; } b = {{3}};` too --; a global's was LLVM's parser's error or lost k, and `new A[2]{{1}, {2}}`
+  was refused. The items of an element whose braces are elided are braced first (`cpp_vals_braced/3`,
+  `cpp_items_braced/3`), and a class's value that is none of the element's is its first member's (`cpp_val_elided/2`).
+  A global's designated list over a class with constructors' members, `A g{.t = 12, .k = 13};`, had its designators
+  dropped. Fixtures `aggarr1.cpp` to `aggarr7.cpp`, `aggarr9.cpp`. (1.6.196)
+- AN AGGREGATE'S MEMBER OR ELEMENT OF A CLASS WITH NO CONSTRUCTOR TAKES A VALUE BY THAT VALUE'S CONVERSION FUNCTION
+  (1.6.196; [over.match.copy]/1; `cpp_member_from/6`): `Q q = {c, 5};` and `R r[1] = {c};` over `Cv::operator R()`
+  were `no viable overloaded '='`. Fixture `aggconv1.cpp`. (1.6.196)
 
 ## Templates
 
@@ -12635,6 +12656,19 @@ is in `test/cpp/run/`.
   constructor for 'M' first required here` for each class on the way and `initializing field 'r' with default member
   initializer`, and the error is said once, where the class's constructor is first asked (`ir_rc_once/2`). Fixtures
   `reftemp1.cpp` to `reftemp3.cpp`. (1.6.196)
+- TWO USER-DEFINED CONVERSIONS BY TWO FUNCTIONS TIE, AND A CLASS'S CONSTRUCTORS ARE RANKED AS FUNCTIONS ARE (1.6.196;
+  [over.ics.rank]/3.3, [over.match.best]/2; `cpp_user_convs/3`, `cpp_uc_by/3`, `cpp_ctor_pick/5`,
+  `cpp_refuse_tied/3`): `f(3)` of `f(X)` beside `f(Y)` over `X(int)` and `Y(int)`, an inherited constructor's class
+  among them, and `f({3})`; `W w(3);` of `W(long)` beside `W(unsigned long)`, `W(1, 2)` of `W(int, long)` beside
+  `W(long, int)` and `V v(i);` of `V(int)` beside `V(int &)` took the first declared, with no word. The program's
+  classes are asked, and of the library's a string and a string's view over a character pointer. Each ambiguity's
+  error has clang++'s notes, the overloads that the best one does not beat (`cpp_tied/3`), ordered by the first
+  argument whose conversions differ and then by the file; the words are the site's: `call to member function 'g' is
+  ambiguous`, `use of overloaded operator '[]' is ambiguous (with operand types 'W' and 'int')`, `call to object of
+  type 'W' is ambiguous`, `call to constructor of 'W' is ambiguous`, a copy-initialization's `conversion from 'int' to
+  'W' is ambiguous` with an argument's note of its parameter, and a cast's `ambiguous conversion for C-style cast from
+  'int' to 'W'`. A free operator's ambiguity is not asked. Fixtures `ambigconv1.cpp` to `ambigconv6.cpp`,
+  `ambigctor1.cpp` to `ambigctor3.cpp`. (1.6.196)
 
 ## Lambdas
 

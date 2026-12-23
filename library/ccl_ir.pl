@@ -8543,7 +8543,7 @@ ir_switch_warns(L, E, T0, Is) :- ( catch(ir_switch_warns_(L, E, T0, Is), _, fail
 ir_switch_warns_(L, E, T0, Is) :-
     ( ir_bool_valued(E, T0) -> ir_warn_at(L, switch_bool) ; true ),
     ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(member(c(CL, V, V), RCs), ir_switch_overflow(T0, CL, V)) ; true ),   % C's: C++ converts a case to the promoted type
-    (   Def == no, ir_switch_const(E, T0, CV) -> ( member(c(_, Lo, Hi), Cs), ir_switch_conv(T0, Lo, Lo1), ir_switch_conv(T0, Hi, Hi1), ccl_w_cmp(Lo1, CV, O1), O1 \== (>), ccl_w_cmp(CV, Hi1, O2), O2 \== (>) -> true ; ir_warn_at(L, switch_const(CV)) )   % a constant condition of no default: no enumeration's word (1.6.183, below)
+    (   Def == no, ir_switch_const(E, T0, CV) -> ( member(c(_, Lo, Hi), Cs), ir_switch_conv(T0, Lo, Lo1), ir_switch_conv(T0, Hi, Hi1), ccl_w_cmp(Lo1, CV, O1), O1 \== (>), ccl_w_cmp(CV, Hi1, O2), O2 \== (>) -> true ; nb_current('$cpp_rc_cases', RLs), member(RL, RLs), RL >= L -> true ; ir_warn_at(L, switch_const(CV)) )   % a constant condition of no default: no enumeration's word (1.6.183, below)
     ;   (   ( ir_switch_enum(T0, Text, Pairs) -> true ; catch(ccl_type_of(E, TE), _, fail), TE \== unknown, ir_switch_enum(TE, Text, Pairs) )   % a bit-field of an enumeration's type, promoted where it is read
     ->  findall(V-CL, ( member(c(CL, V, V), Cs), \+ memberchk(_-V, Pairs) ), Ns0), msort(Ns0, Ns), forall(member(_-CL, Ns), ir_warn_at(CL, switch_not_enum(Text))),
         ( Def == no -> ir_switch_missing(L, Cs, Pairs) ; true )
