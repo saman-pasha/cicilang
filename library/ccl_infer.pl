@@ -281,11 +281,11 @@ ccl_body_constant(N, V) :- nb_current('$cpp_lconsts', LC), memberchk(N-V0, LC), 
 %% -1073741824 -- a global's initializer, an enumerator and a static assertion computed the mathematical
 %% sum, 0 and 1073741824, under that very word
 ccl_cv_unary(E, V1, V) :-
-    (   ccl_cv_small(V1) -> V = V1
+    (   ccl_cv_small(V1), \+ nb_current('$ccl_bitint_read', yes) -> V = V1
     ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_is_integer(T1) ), _, fail) -> ccl_cv_wrapped(T1, V1, V)
     ;   V = V1 ).
 ccl_cv_binary(Op, A, B, X, Y, V0, V) :-
-    (   ccl_cv_small(X), ccl_cv_small(Y), ccl_cv_small(V0) -> V = V0
+    (   ccl_cv_small(X), ccl_cv_small(Y), ccl_cv_small(V0), \+ nb_current('$ccl_bitint_read', yes) -> V = V0   % ... a file that names a _BitInt, whose arithmetic promotes nothing (C23 6.3.1.1/2), asks each operation's type (1.6.196): `(unsigned _BitInt(8))200 + (unsigned _BitInt(8))100' is 44
     ;   ccl_cv_typed_op(Op, Rel),
         catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, T) ), _, fail)
     ->  ( ccl_cv_unsigned(T) -> ccl_w_cast(T, X, X1), ccl_w_cast(T, Y, Y1), ccl_const_op(Op, X1, Y1, V1) ; V1 = V0 ), ( Rel == yes -> V = V1 ; ccl_cv_wrapped(T, V1, V) )
@@ -295,7 +295,7 @@ ccl_cv_wrapped(T, V0, V) :- ccl_w_cast(T, V0, V), ( V \== V0, nb_current('$ccl_c
 %% a shift by clang's rule, its left operand's promoted type T of W bits: the operand as T holds it, a negative count the
 %% other shift, a count past the width W - 1; an operand of no known type keeps the mathematical shift, its count not negative
 ccl_cv_shift(Op, A, X, Y, V) :- catch(( ccl_type_of(A, AT), AT \== unknown, ccl_promoted_or_unknown(AT, T), T \== unknown, ccl_is_integer(T) ), _, fail), !,
-    ccl_size_of(T, Sz), W is Sz * 8, ccl_w_cast(T, X, X1),
+    ( ccl_resolve_type(T, base(_, BS)), memberchk(bitint(BE), BS) -> ccl_bitint_width(BE, W) ; ccl_size_of(T, Sz), W is Sz * 8 ), ccl_w_cast(T, X, X1),
     ( ccl_w_cmp(Y, 0, <) -> ccl_w_neg(Y, Y1), ( Op == '<<' -> Op1 = '>>' ; Op1 = '<<' ) ; Y1 = Y, Op1 = Op ),
     ( integer(Y1), Y1 < W -> Y2 = Y1 ; Y2 is W - 1 ), ccl_const_op(Op1, X1, Y2, V0), ccl_w_cast(T, V0, V),
     ( nb_current('$ccl_cv_ub', none), ( ( Op1 \== Op ; Y2 \== Y1 ) -> U = shift(Y, T) ; Op1 == '<<', \+ ccl_cv_unsigned(T), \+ ( ccl_lang(cpp), ccl_std_at_least(20) ), ( ccl_w_cmp(X1, 0, <) -> U = shl_negative(X1) ; ccl_w_wrap(V0, W, false, V0) -> fail ; U = shl_discards ) ) -> ccl_cv_ub(U) ; true ).
@@ -467,6 +467,7 @@ ccl_bits_int([B|Bs], I0, I) :- I1 is I0 * 2 + B, ccl_bits_int(Bs, I1, I).
 ccl_float_scale2(0, F, F) :- !.
 ccl_float_scale2(E, F0, F) :- F1 is F0 * 2.0, E1 is E - 1, ccl_float_scale2(E1, F1, F).
 ccl_cast_shape(base(_, S), 1, bool) :- ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
+ccl_cast_shape(base(_, S), Bits, Signed) :- memberchk(bitint(E), S), !, ccl_bitint_width(E, Bits), ( memberchk(unsigned, S) -> Signed = false ; Signed = true ).   % a _BitInt's own width, not its bytes' (1.6.196): `(_BitInt(5))20' was 20 for -12
 ccl_cast_shape(RT, Bits, Signed) :- ccl_is_integer(RT), ccl_size_of(RT, Bytes), Bits is Bytes * 8, ( ccl_int_rank(RT, _, true) -> Signed = false ; Signed = true ).
 ccl_w_wrap(X, 1, bool, V) :- !, ( X == 0 -> V = 0 ; V = 1 ).
 ccl_w_wrap(X, Bits, Signed, V) :- integer(X), Bits =< 32, !, P is 1 << Bits, M0 is X mod P, ( M0 < 0 -> M is M0 + P ; M = M0 ), H is P // 2, ( Signed == true, M >= H -> V is M - P ; V = M ).

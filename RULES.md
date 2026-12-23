@@ -12927,6 +12927,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `ccl_cpp_ub_check/3`, `ccl_cpp_ub_vars/3`), where each took the value. A shift's and a division's words and a logical
   operator's constant ask that their operand's value came by no such step (`ir_const_defined/1`). (`group196/D`
   constbound, constub.)
+- A _BitInt IN A CONSTANT IS OF ITS OWN WIDTH AND PROMOTES NOTHING (1.6.196; C23 6.3.1.1/2, 6.3.1.3): `(_BitInt(5))20`
+  was 20 for -12, `(_BitInt(40))(1L << 39)` positive, `(unsigned _BitInt(8))200 + (unsigned _BitInt(8))100` 300 for 44,
+  `int arr[(unsigned _BitInt(3))10];` forty bytes for eight, each with no word, as a cast took the width of the type's
+  bytes and an operation over small values asked no type. A cast's shape is the written width (`ccl_cast_shape/3`), a
+  shift's too, and a file that names a `_BitInt` asks each operation's type (`'$ccl_bitint_read'` in `ccl_cv_binary/7`
+  and `ccl_cv_unary/3`). (`group196/D` bitintconst.)
 
 ### 64-bit arithmetic
 
@@ -26529,8 +26535,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   return sizeof(x++); }`, says none. THE NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the
   first `expanded from macro`. THE LINES: the words of a for's parts on several lines stand at the statement's line; two
   C++ objects on one line, one a constant and one that the run time makes, say their words in the other order. A
-  CONSTANT'S FOLD (1.6.196's rules): `(unsigned _BitInt(8))200 + (unsigned _BitInt(8))100` folds to 300, its small sums
-  not wrapped; `int a[1ul << 62]` is an internal error where clang says `array is too large`; in C++ a template's
+  CONSTANT'S FOLD (1.6.196's rules): a `_BitInt`'s constant overflow and its conversion's change of value are folded and
+  say no word; `int a[1ul << 62]` is an internal error where clang says `array is too large`; in C++ a template's
   argument over an undefined step and a constexpr function's overflow are taken; a statement expression's last value
   says no overflow, and `const int K = 32768; short s = K;` no conversion. A TYPEDEF'S ENUM OF NO TAG DEFINED AGAIN by
   the program says its first enumerator's word alone, at the item's line, where clang names each enumerator at its own

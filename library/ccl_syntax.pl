@@ -3319,7 +3319,7 @@ ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_c23, ccl_id(thread_local), !, 
 %% C23's BIT-PRECISE INTEGER, `_BitInt(N)', which clang offers in C++ too and libc++ writes in its bit algorithms
 %% (`template <int _Np> _BitInt(_Np) abs(_BitInt(_Np) __x)'). READ as the specifier it is; nothing lowers one yet,
 %% and a program that uses one is refused by name where it is used rather than stopping the header at its line.
-ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_BitInt'), ccl_p('('), ccl_expr(N), ccl_p(')'), !, ccl_specs(Env, Sc, St0, Q0, [bitint(N)|S0], St, Q, S).
+ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_BitInt'), ccl_p('('), ccl_expr(N), ccl_p(')'), !, { nb_setval('$ccl_bitint_read', yes) }, ccl_specs(Env, Sc, St0, Q0, [bitint(N)|S0], St, Q, S).
 %% THE GNU SPELLINGS of the keywords, which Apple's SDK writes and clang takes as the words themselves:
 %% `typedef __signed char __int8_t;' in <sys/_types/_int8_t.h> stopped the reader at <iostream>'s 170th line, the
 %% double underscore being a spelling and not a word of its own. Read HERE rather than in the lexer, since the
