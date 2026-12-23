@@ -20,7 +20,7 @@
 int c3 = __COUNTER__;
 int main(void) {
   printf("%d %d %d %d %d\n", (int) sizeof(struct sw), sz, big, late, impl());
-  printf("%d %d %d %d\n", two(), three(), g_two[1], g_three[2]);
+  printf("%d %d %d %d\n", two(), three(), g_two[1], g_three[1]);
   printf("%d %d\n", (int) sizeof(struct pk), (int) sizeof(struct wide));
   printf("%d %d %d %d %d\n", c0, c1, c2, c3, reached);
   printf("%d %d\n", copied(), (int) sizeof(word_t));

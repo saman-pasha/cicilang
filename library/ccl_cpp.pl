@@ -107,7 +107,7 @@ cpp_text_units(Us0, Us) :- ( nb_current('$ccl_text_paths', Ps), Ps \== [] -> map
 cpp_text_unit(Ps, unit(Is0), unit(Is)) :- !, cpp_text_items(Is0, Ps, Is, []).
 cpp_text_unit(_, U, U).
 cpp_text_items([], _, Is, Is).
-cpp_text_items([I|Is0], Ps, Is, T) :- ( I = include(_, _, file(P, raw, unit(Js))), memberchk(P, Ps) -> cpp_text_items(Js, Ps, Is, T1) ; Is = [I|T1] ), cpp_text_items(Is0, Ps, T1, T).
+cpp_text_items([I|Is0], Ps, Is, T) :- ( I = include(_, _, file(P, raw, unit(Js))), memberchk(P, Ps) -> cpp_text_items(Js, Ps, Is, T1) ; I = extern_c(X, Js), is_list(Js) -> cpp_text_items(Js, Ps, Js1, []), Is = [extern_c(X, Js1)|T1] ; Is = [I|T1] ), cpp_text_items(Is0, Ps, T1, T).
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
 %% and reported once the units are desugared, or before a later error -- a probe that made the instance caught the throw, and the

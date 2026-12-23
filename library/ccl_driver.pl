@@ -1389,6 +1389,7 @@ dr_report(F, E) :- once(dr_error(F, 0, [E])).
 %% header gives ('$ir_hfile'/2, ir_hdr_take/6, for the debug information), a library header's too, as clang names it.
 %% It was the user's file with the header's line: `main.c:5: error: plain pointer not consumed' for line
 %% 5 of `leak.h', where clang names `./leak.h:5'
+dr_where_file(F, here(P, L), P) :- atom(P), P \== none, P \== F, integer(L), ccl_text_header(P), !.   % the reader's own place in the program's header (1.6.196)
 dr_where_file(_, W, P) :- ccl_where_hfile(W, P), !.   % the header that the lowering named (ir_unknown_types/1), or the one that defines the function
 dr_where_file(F, _, F).
 %% A REPORT THAT RAISES AN ERROR OF ITS OWN STILL COUNTS ITS ERROR (0.302): the error and the report's own are said as they are.
@@ -3585,7 +3586,11 @@ dr_param_line(F, N, DL, I, PN, PL, PN1) :- dr_file_tokens(F, Ts), append(_, [tok
     (   atom(PN), member(tok(id, PN, L2), Seg) -> PL = L2, PN1 = PN
     ;   Seg = [_, _|_], findall(X-LX, ( append(_, [tok(id, X, LX)|After], Seg), ( After == [] ; After = [tok(p, '[', _)|_] ) ), Ns), last(Ns, PN1-PL) -> true
     ;   PL = L0, PN1 = none ).
-dr_file_tokens(F, Ts) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), exclude(dr_lex_directive, Ts0, Ts).
+dr_file_tokens(F, Ts) :- read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts0, _), ( nb_current('$pp_splice_at', As), memberchk(sa(F, _, _), As) -> dr_splice_toks(Ts0, F, As, Ts) ; exclude(dr_lex_directive, Ts0, Ts) ).
+%% ... with the tokens of each file that the run put in place at its #include (1.6.196, pp_splice_at/3), their lines with their file
+dr_splice_toks([], _, _, []).
+dr_splice_toks([T|Ts0], F, As, Ts) :- (   T = tok(pp, _, L) -> ( memberchk(sa(F, L, P), As), catch(dr_file_tokens(P, Ps0), _, fail) -> findall(tok(K, V, C), ( member(tok(K, V, L1), Ps0), ccl_line_code(P, L1, C) ), Ps), append(Ps, Ts1, Ts) ; Ts = Ts1 ) ; Ts = [T|Ts1] ),
+    dr_splice_toks(Ts0, F, As, Ts1).
 %% THE LOWERING'S CANDIDATES THAT THE FILE'S TOKENS CONFIRM (1.6.107, ir_kw_warn/2): the K-th statement of its kind at the line whose
 %% condition holds an `=' at its top, or whose `)' a `;' follows with no else; an assignment wrapped in parentheses and a `;' on a
 %% line of its own say nothing. The file's tokens are read once ('$dr_tok_file')

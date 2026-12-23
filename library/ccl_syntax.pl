@@ -1535,9 +1535,13 @@ ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ 
 ccl_use_call(_, _, _, _).
 ccl_use_note(call, N, L) :- ccl_weak_amb(N, L, _), !, ccl_refuse_line(L, ['call to ''', N, ''' is ambiguous']).   % a weak alias's name that the file named before its pragma (1.6.98, ccl_weak_top/4)
 ccl_use_note(value, N, L) :- ccl_weak_amb(N, L, T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !, ccl_refuse_line(L, ['reference to ''', N, ''' is ambiguous']).
-ccl_use_note(K, N, L) :- nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known(N), \+ ccl_weak_known(N, L), !,
-    ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), b_setval('$ccl_uses', u([use(K, N, L)|Us])).
+ccl_use_note(K, N, L) :- ccl_use_here(F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known(N), \+ ccl_weak_known(N, L), !,
+    ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), ccl_line_code(F, L, C), b_setval('$ccl_uses', u([use(K, N, C)|Us])).
 ccl_use_note(_, _, _).
+%% THE TEXT THAT IS WATCHED: the program's file, and its own headers, whose text the file's run gave the parse (1.6.196; C17 6.10.2/3): a
+%% header's function that calls one that the header or the file defines further down is clang's error at the header's line, a note's line
+%% with its file (ccl_line_code/3). It built: a header's read alone kept no note
+ccl_use_here(F) :- nb_current('$ccl_use_file', F0), F0 \== none, nb_getval('$ccl_file', F), ( F == F0 -> true ; nb_current('$ccl_sent', E), E > 0 ), !.
 %% ... AND A QUALIFIED NAME OF THE GLOBAL NAMESPACE OR OF A NAMESPACE (1.6.172; [basic.lookup.qual]/1, [namespace.qual]/2): `::f(x)'
 %% before `int f(int)', `x + ::v' before `int v', `n::f(x)' and `&n::m::f' before the namespace's later block that declares
 %% the name, in a function's body, a class's member's and a template's -- a qualified name is looked up where it is written
@@ -1550,7 +1554,7 @@ ccl_use_qual(_, _).
 %% ... a function's name taken as a value has the words of its site, `initializing 'int (*)(void)' with an expression of incompatible
 %% type '<overloaded function type>'', and it is not refused (1.6.98)
 ccl_weak_amb(N, L, T) :- ccl_lang(c), nb_current('$ccl_weak_amb', As), As \== [], atom(N), memberchk(N-Lp, As), integer(L), L > Lp,
-    nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), nb_getval('$ccl_scope', Ls), \+ ccl_in_frames(Ls, N, _), catch(ccl_gdeclared(N, T), _, fail), !.
+    ccl_use_here(_), nb_getval('$ccl_scope', Ls), \+ ccl_in_frames(Ls, N, _), catch(ccl_gdeclared(N, T), _, fail), !.
 %% a weak alias's name (1.6.96, ccl_weak_orphans/2), after its pragma, once its target is declared
 ccl_weak_known(N, L) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], member(w(N, Tg, Lp), Ws), integer(L), Lp =< L, catch(ccl_declared(Tg, _), _, fail), !.
 ccl_use_known(N) :- catch(ccl_declared(N, _), _, fail), !.
@@ -1566,10 +1570,10 @@ ccl_use_quiet(Q) :- ( nb_current('$ccl_use_off', o(Q0)) -> Q = Q0 ; Q = no ), b_
 ccl_use_tmpl(Q) :- ( nb_current('$ccl_use_tmplf', t(Q0)) -> Q = Q0 ; Q = no ), b_setval('$ccl_use_tmplf', t(yes)).
 ccl_use_in_tmpl :- nb_current('$ccl_use_tmplf', t(yes)).
 ccl_use_lit_arg(A) :- A =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, float, bool, str]), !.
-ccl_use_pend(N) :- atom(N), N \== anon, nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), !,
+ccl_use_pend(N) :- atom(N), N \== anon, ccl_use_here(_), !,
     ( nb_current('$ccl_use_pending', p(Ps)) -> true ; Ps = [] ), b_setval('$ccl_use_pending', p([N|Ps])).
 ccl_use_pend(_).
-ccl_uses_keep :- nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), !,
+ccl_uses_keep :- ccl_use_here(_), \+ nb_current('$ccl_use_off', o(yes)), !,
     ( nb_current('$ccl_uses', u(Us)), Us \== [] -> nb_getval('$ccl_uses_all', A), append(Us, A, A1), nb_setval('$ccl_uses_all', A1) ; true ),
     ( nb_current('$ccl_seen', s(Ss)), Ss \== [] -> ( nb_current('$ccl_seen_all', B) -> true ; B = [] ), append(Ss, B, B1), nb_setval('$ccl_seen_all', B1) ; true ).
 ccl_uses_keep.
@@ -1582,7 +1586,7 @@ ccl_uses_keep.
 %% DEPENDENT is noted so too (1.6.73; [temp.res.general]/6, [temp.nondep]/1: its names are bound where the template is
 %% defined; ccl_use_call/4 tells it apart), in a function template's body and a class template's member: `return later(1);'
 %% there called the later overload at the instance
-ccl_call_seen(N, L) :- ccl_lang(cpp), nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), \+ nb_current('$ccl_use_off', o(yes)), atom(N),
+ccl_call_seen(N, L) :- ccl_lang(cpp), ccl_use_here(_), \+ nb_current('$ccl_use_off', o(yes)), atom(N),
     findall(Ps, ( ccl_tab_member('$ccl_gscope', N, T), nonvar(T), T = fn(_, Ps, _) ), PsL), PsL \== [], !,
     ( ccl_stmt_line_now(SL), SL > 0 -> LS = SL ; LS = L ), ( nb_current('$ccl_seen', s(S0)) -> true ; S0 = [] ), b_setval('$ccl_seen', s([seen(N, LS, PsL)|S0])).   % at its statement's line (1.6.73)
 ccl_call_seen(_, _).
@@ -1590,7 +1594,7 @@ ccl_stmt_line_now(L) :- ( catch(b_getval('$ccl_stmt_line', L0), _, fail), intege
 %% A DO'S CONDITION AT ITS OWN LINE (1.6.74): the program's file notes the line of each do's condition by the do's, and the desugaring
 %% walks the condition at it (cpp_do_cond_line/1) -- `} while (later(1) == 1 ...);' called the later overload, its calls noted at
 %% the do's line and walked at the body's last statement's
-ccl_do_line_note(L, LC) :- ( ccl_lang(cpp), integer(L), integer(LC), LC =\= L, nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), nb_current('$ccl_do_lines', D0) -> ( memberchk(L-LC, D0) -> true ; nb_setval('$ccl_do_lines', [L-LC|D0]) ) ; true ).
+ccl_do_line_note(L, LC) :- ( ccl_lang(cpp), integer(L), integer(LC), LC =\= L, ccl_use_here(_), nb_current('$ccl_do_lines', D0) -> ( memberchk(L-LC, D0) -> true ; nb_setval('$ccl_do_lines', [L-LC|D0]) ) ; true ).
 %% the program's file, read in C, is watched (ccl_read_file_/3), and its notes are asked at its end, inside its read --
 %% AND IN C++ (1.6.70; [basic.lookup.general]/1, [basic.lookup.unqual]/4): a name that a free function's body, a global's
 %% initializer, a default argument or a lambda's body uses before any declaration of it, a later function's, object's or
@@ -2751,7 +2755,7 @@ ccl_lambda_capture_fault(Caps, Ps, Body) :-
     ;   true ).
 %% ... AT THE NAME'S OWN LINE (1.6.152): a use of a member of a block's anonymous union is noted with its line as it is read, and the
 %% refusal takes the first one at or after its statement's first line -- clang++'s line where the statement is written over several
-ccl_anon_line_note(N, L) :- ( ccl_lang(cpp), integer(L), nb_current('$ccl_use_file', F), F \== none, nb_getval('$ccl_file', F), ccl_anon_union_name(N)
+ccl_anon_line_note(N, L) :- ( ccl_lang(cpp), integer(L), ccl_use_here(_), ccl_anon_union_name(N)
     ->  ( nb_current('$ccl_anon_lines', As) -> true ; As = [] ), nb_setval('$ccl_anon_lines', [N-L|As]) ; true ).
 ccl_anon_use_line(N, L0, L) :- nb_current('$ccl_anon_lines', As), findall(L1, ( member(N-L1, As), L1 >= L0 ), Ls), Ls \== [], min_list(Ls, L), !.
 ccl_anon_use_line(_, L, L).

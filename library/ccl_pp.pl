@@ -1849,7 +1849,8 @@ pp_tri_say(_, _, C, R, [C|R], Len, [m(Col, 'trigraph ignored', ' [-Wtrigraphs]')
 pp_pack_left(P0, L) :- ( nb_current('$pp_packst', P1) -> true ; P1 = pk(none, []) ),
         ( P1 == P0 -> true ; nb_current('$pp_own_text', yes) -> true ; P0 = pk(C0, _), P1 = pk(C1, _), C0 == C1 -> true   % the value alone, as clang compares it: a push that sets nothing is no change (1.6.159)
         ; pp_current_file(F), W = ['the current #pragma pack alignment value is modified in the included file'],
-          ( nb_current('$pp_pack_at', at(NF, NL)) -> pp_warn_note(F, L, W, ' [-Wpragma-pack]', note(NF, NL, 'previous \'#pragma pack\' directive that modifies alignment is here')) ; pp_warn(F, L, W, ' [-Wpragma-pack]') ) ).
+          ( nb_current('$pp_pack_at', at(NF, NL)) -> true ; NF = none, NL = none ),   % no place where the header popped to the target's value, as clang's note has none (1.6.196)
+          pp_warn_note(F, L, W, ' [-Wpragma-pack]', note(NF, NL, 'previous \'#pragma pack\' directive that modifies alignment is here')) ).
 pp_pack_items(Cs0, []) :- pp_ws(Cs0, [0')|_]), !.
 pp_pack_items(Cs0, [A|As]) :- pp_ws(Cs0, Cs1), pp_pack_item(Cs1, A, Cs2), pp_ws(Cs2, Cs3), ( Cs3 = [0',|Cs4] -> pp_pack_items(Cs4, As) ; Cs3 = [0')|_], As = [] ).
 pp_pack_item([C|Cs], N, Rest) :- C >= 0'0, C =< 0'9, !, pp_pack_digits([C|Cs], Ds, Rest), number_codes(N, Ds).
@@ -2063,7 +2064,7 @@ pp_splice_include(Path, L, Out0, Out) :-
     (   pp_once_in(Path) -> Out0 = Out
     ;   nb_setval('$pp_mt_line', L), pp_current_file(From), ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
         pp_include_file(Path, Out0, Out), nb_setval('$pp_own_chain', Ch0),
-        ( Out0 = [pp_out(K)|_] -> pp_code_key(K, Path) ; true ),
+        ( Out0 = [pp_out(K)|_] -> pp_code_key(K, Path), pp_splice_at(From, L, Path) ; true ),
         pp_spliced_note(Path) ).
 %% ... AND A FILE THAT AN #embed READS (1.6.193; C23 6.10.4): its bytes are the read's, and a change of it alone was served the old
 %% ones. And WHAT THE RUN LOOKED FOR, find(Spec, From, Path or none), by `__has_include', `__has_embed' and #embed in the program's own
@@ -2129,7 +2130,7 @@ pp_depth_word(id).
 %% pp_splice_include/4): the run's depth runs over the header from a fence, a brace that holds items, and a depth that comes back to
 %% the fence with no item begun is a header whole
 pp_streaming :- nb_getval('$pp_top', yes), \+ nb_current('$pp_prologue', yes).
-pp_streams_reset :- nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no).
+pp_streams_reset :- nb_setval('$pp_splice_at', []), nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no).
 pp_stream_include(Path, L, Text, Out0, Out) :-
     nb_getval('$pp_stack', St), pp_current_file(From), length(St, Depth),
     ( Depth >= 200 -> pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth
@@ -2142,13 +2143,15 @@ pp_stream_include(Path, L, Text, Out0, Out) :-
     pp_pack_left(P0, L),
     (   nb_getval('$pp_depth', d([b(outer)|O1], [], _)), O1 == O0
     ->  nb_setval('$pp_depth', D0), Out0 = [tok(pp, Text, L), tok(pragma, own(E, Path), L)|Out]
-    ;   nb_getval(K, Ts), pp_depth_walk(Ts, [], D0, D), nb_setval('$pp_depth', D), pp_code_key(K, Path), pp_spliced_note(Path), Out0 = [pp_out(K)|Out] ).
+    ;   nb_getval(K, Ts), pp_depth_walk(Ts, [], D0, D), nb_setval('$pp_depth', D), pp_code_key(K, Path), pp_splice_at(From, L, Path), pp_spliced_note(Path), Out0 = [pp_out(K)|Out] ).
 %% the tokens of the run's entries, each made the reader's as the file's own are (pp_finish/2)
 pp_streams_finish :- nb_getval('$pp_sents', Es), forall(member(E, Es), ( atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts),
     ( Ts == none -> true ; pp_finish(Ts, Ts1), nb_setval(K, Ts1), ( ccl_lang(cpp) -> atom_concat('$pp_spath:', E, KP), nb_getval(KP, P), pp_code_key(K, P) ; true ) ) )).   % `none', one whose tokens stand in place
 %% ... and in C++ each line of them carries the header (1.6.196, ccl_line_code/3)
 pp_line_file(P) :- ( nb_current('$pp_own_chain', Ch), last(Ch, _-Top) -> true ; Top = 0 ), ccl_line_file(P, Top).
 pp_code_key(K, P) :- nb_getval(K, Ts0), pp_code_list(Ts0, P, Ts), nb_setval(K, Ts).
+%% ... the places where a file stands in place, for the scans of the includer's tokens (the driver's dr_file_tokens/2)
+pp_splice_at(From, L, P) :- nb_getval('$pp_splice_at', As), nb_setval('$pp_splice_at', [sa(From, L, P)|As]).
 pp_code_list([], _, []).
 pp_code_list([X|Xs], P, [Y|Ys]) :- pp_code_el(X, P, Y), pp_code_list(Xs, P, Ys).
 pp_code_el(h(T, HS), P, h(T1, HS)) :- !, pp_code_el(T, P, T1).
