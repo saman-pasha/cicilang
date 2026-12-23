@@ -234,5 +234,25 @@
  "G129": {
   "s": "done",
   "why": "std::format builds and runs over the merged tree (2 min 29 s, 1 2.5): the trunk's own headers' stream mended it, no code of mine; test/cpp/run/stdformat.cpp is its fixture"
+ },
+ "G101": {
+  "s": "done",
+  "why": "another project's headers: sysown*, missinc*, libcfg*, incnext1 (L1 0 of 21)"
+ },
+ "G32": {
+  "s": "done",
+  "why": "another project's headers: sysown*, missinc*, libcfg*, incnext1 (L1 0 of 21)"
+ },
+ "G105": {
+  "s": "done",
+  "why": "another project's headers: sysown*, missinc*, libcfg*, incnext1 (L1 0 of 21)"
+ },
+ "G31": {
+  "s": "done",
+  "why": "another project's headers: sysown*, missinc*, libcfg*, incnext1 (L1 0 of 21)"
+ },
+ "G33": {
+  "s": "done",
+  "why": "another project's headers: sysown*, missinc*, libcfg*, incnext1 (L1 0 of 21)"
  }
 }

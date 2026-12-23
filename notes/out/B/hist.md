@@ -52,3 +52,15 @@
   wrote the outer b, and a later write of b was read through the closure. It is copied whole now.
 - THE TRUNK'S STREAM OF THE OWN HEADERS (area A) replaced the record of their live lines that this area's header words read; the words
   take the run's entries and their skipped groups now (`pp_own_entry/1`).
+- A TEMPLATE'S INSTANCE (B26, B146, B25 and B38 in part): clang's note of what asked the instance under its first word, at the call's own
+  line, with the chain of the instances whose bodies asked it. What clang says at the template's definition is left.
+- `int x[static 3]` (B153): a null pointer and an array too small, by the declaration's tokens. <limits.h> (B12): each #define on clang 23's line.
+- `strncat`'S SIZE IN C++ (B93): clang's rule of 1.6.125 was C's alone here by a guard with no reason written; the guard is gone.
+- THE C LIBRARY'S NAMES DECLARED BY HAND (B95): `vprintf` was the record's one name; clang was asked of the C library's 2920 -- 46 more
+  had no word, the seven over a FILE have a word of their own, a block's declaration had none, a static function's and an ISO level's GNU
+  names had one that clang does not say. FOUND BESIDE IT: `int free;` at file scope was built, where clang refuses it.
+- TWO MISCOMPILES WITH NO WORD, AND A VALID PROGRAM REFUSED, found by a K&R definition of a builtin's name: `int r(x) char x; { return x; }`
+  called r(300) gave 300, clang 44; `float x` of a K&R list was a double in the body; and GNU C's `float q(float); float q(x) float x; {...}`
+  was `conflicting types for 'q'`.
+- A TAG THAT A PARAMETER LIST DECLARES (B94, -Wvisibility): by a walk of the unit's items with the scopes of the open lists; no word before.
+- TWO CALLS OF ONE MEMORY FUNCTION ON A LINE (B98, B97 in part): each word finds its own call, by the program's own name of it and by the macro that wrote it.

@@ -44,3 +44,16 @@ enumerator's stop says the file's later enumerations' faults too, and each of th
 
 A macro whose body is an attribute's name and its argument alone, `#define B aligned(3)` in `__attribute__((B))`, was asked by no
 walk of the driver's, which put the macros in place only where one of them held `__attribute__` (C60; `attrs4.c`, `attrs5.c`).
+
+Two words of one line stand in the line's order where each names a token (C36): the walks of the tokens stood before every error of their
+line. The net of that rule showed a stop of the C++ unit's loop: `const int a; const int b;` on one line, or `const int a, b;`, gave the
+same words twice, and the loop took the second for the first one again and ended the unit (`cpp_rc_own_fault/5`, `cpp_rc_apart/3`).
+
+A net of random faults (a name, a `;`, a parenthesis, a brace, a keyword or a comma changed in a C fixture, the errors held to clang's)
+found what the written pairs had not: a statement that an undeclared name begins ended the unit in `could not read this item`; two
+stops of one line said the first alone; a unit of two such statements was TAKEN, with no word and exit 0, since the item left out had
+said nothing (now the first stop is an error in any case); and a statement's typedef with an attribute, `ai y;`, was for a day a name
+that nothing declares, whose object the rest of the function then had not.
+
+A comparison of the words of every file of `test/c` between two trees found that the ordering of a line's words had lost the attributes'
+words of twelve fixtures of the driver gate where a word with a note stood on the next line; `order2.c` holds it.

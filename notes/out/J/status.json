@@ -25,7 +25,7 @@
  },
  "A61": {
   "s": "left",
-  "why": "the #define's own faults and a paste that makes no token are said (defs1.c, defs2.c, paste1.c); the escape of a stringized `\\x' (A57_pp/str1.c) is not"
+  "why": "the #define's own faults and a paste that makes no token are said; the escapes' words are area B's (B174, in its tree: h2.c's 32 forms are clang's there); left is a stringized argument's, `S(\\x)', whose notes name `<scratch space>:N', N a count of every paste, stringizing and builtin macro of the unit, its library headers' too: known only in a file with no library header"
  },
  "B27": {
   "s": "left",
@@ -52,8 +52,8 @@
   "why": ""
  },
  "C36": {
-  "s": "left",
-  "why": "C36b, C36c and C36d are clang's; in C36_ctorargs.c two words of line 7 stand in the other order, clang's by their columns"
+  "s": "done",
+  "why": "C36b, C36c, C36d and C36_ctorargs.c are clang's; order1.c"
  },
  "C60": {
   "s": "done",
@@ -65,7 +65,7 @@
  },
  "D21": {
   "s": "left",
-  "why": "D28 (all), D30_declerr4, D76_num, D105_decl, st10, lx6 are clang's; D74_bounds and D5_bound (an undeclared name in a member's bound) are left: the reader takes the member (area D's items D5 and D82 are the same)"
+  "why": "D28 (all), D30_declerr4, D76_num, D105_decl, st10, lx6 are clang's; D74_bounds and D5_bound wait for area D's items D5 and D82 (done in its tree, not in the trunk yet): the first error of each is right there, and all of them are to be probed after the merge"
  },
  "D23": {
   "s": "done",
@@ -100,7 +100,7 @@
   "why": "with B27"
  },
  "F46": {
-  "s": "left",
-  "why": "F46_first.cpp is clang's, and every error of a C++ unit is said; F16_nceforms (the notes of a constant evaluation), F23_elab3 (`struct Fo' in the words) and F53_unasg4 (a union returned for an int * is built) differ still by words of single errors"
+  "s": "done",
+  "why": "F46_first.cpp is clang's and every error of a C++ unit is said; what F16_nceforms, F23_elab3 and F53_unasg4 still miss are words of single errors, area F's items F16, F23 and F53"
  }
 }

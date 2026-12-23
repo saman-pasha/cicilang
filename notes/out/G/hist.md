@@ -71,3 +71,15 @@ stddef.h has the struct but on Apple. FOUND BESIDE IT: `typedef struct { int a; 
 typedef's name, and `typeid(div_t)`, a library header's typedef, refused. **G95**: C++'s conditional, `!`, `&&` and `||` over vectors, lane by
 lane. **G129** (`std::format` refused over libc++ 23, a regression of 1.6.194) builds and prints `1 2.5` over the merged tree, with no
 change of this area.
+
+ANOTHER PROJECT'S HEADERS (G101, G32, G105, G31, G33). A header of `-isystem`, of `-iframework` or of a root is the system's to the safe part
+too, in C and in C++ (`ck_sys_fns/1`): its `static inline` function that keeps malloc's memory stopped the program's build. A probe of its
+lost #include showed a fault that no record had: such a header was read under the feature-test macros alone, so a macro that the program
+defines before the #include -- a library's width, its implementation's mark -- was not seen, and the other arm of the header's conditional
+was read with no word: a program printed 1 for clang's 2, and a header that asks a definition by an #error built with nothing read. The
+configuration of such a header holds the program's macros that its text names now (`pp_prog_asked/4`), the names that it undefines are gone
+after it, and `#include_next` from a header in a directory of the path's goes on after that directory, where it found itself. Over it the
+first #include of a library header that no directory holds, and its #error, stop the build at the header's line, as clang's do
+(`#missing`, a row of the header's table); 213 headers of this box, each alone, were held to clang with no false stop. The words of what
+stands before a lost #include are said (`pp_fatal_stop/1`, `dr_words_before/2`): the read threw at the directive, and nothing before it was
+looked at.

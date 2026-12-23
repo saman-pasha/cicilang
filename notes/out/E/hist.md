@@ -66,3 +66,9 @@ list of strings for rows of pointers refused by LLVM's parser, `long a = (long) 
 non-literal zero and of an address as a truth value, which are said at every site. The literal that a type macro takes
 at file scope is `[1, 2, 3]`, which was right. clang says each error of a file; cicilang still stops at the first.
 
+THE GLOBAL MACROS BESIDE LIBRARY CLASSES AND NAMESPACES (area E). A class over a library class called the global
+`format` for the class's own, with no word; the reader now asks the library's items for the four names. Beside it: a
+base that a class's own typedef names, a format macro's argument that names a library base's data member, and a
+namespace's `println` found by its argument's class through a typedef, an alias, an `auto` and a call's result, where
+only a class written by its path was found.
+

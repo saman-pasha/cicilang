@@ -35,6 +35,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B12": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B120": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -79,6 +83,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B146": {
+  "s": "done",
+  "why": "1.6.196: notes of what asked an instance"
+ },
  "B148": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -98,6 +106,10 @@
  "B152": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B153": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B154": {
   "s": "done",
@@ -174,6 +186,10 @@
  "B2": {
   "s": "done",
   "why": "1.6.196, area B"
+ },
+ "B26": {
+  "s": "done",
+  "why": "1.6.196: notes of what asked an instance"
  },
  "B28": {
   "s": "stays",
@@ -379,9 +395,29 @@
   "s": "stale",
   "why": "works as clang in 1.6.195"
  },
+ "B93": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B94": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B95": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B96": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B97": {
+  "s": "stays",
+  "why": "the size's and the comma's words are named by the macro now (1.6.196); the note '<scratch space>:N' is left, whose N counts every token that the run pasted, made a string or gave a builtin macro before it, the library headers' too, which cicilang reads from its store"
+ },
+ "B98": {
+  "s": "done",
+  "why": "1.6.196"
  },
  "B99": {
   "s": "done",

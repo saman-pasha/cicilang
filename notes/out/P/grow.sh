@@ -18,9 +18,11 @@ globals  c  300  c
 funcs    c   60  c
 structs  s  300  c
 body     c  150  c
-locals   c  150  c
+names    s 1500  c
 labels   c  120  c
+desig    c  400  c
 defines  s 1500  c
+conds    s 1500  c
 macros   s  100  c
 header   s 1500  c
 xclass   s  100  cpp
@@ -39,7 +41,9 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "funcs") { for (i = 0; i < n; i++) print "static int f" i "(int a, int b) { int c = a * " i " + b; if (c > 10) c -= b; return c; }\nint g" i "(int x) { return f" i "(x, " i "); }"; print m }
   if (f == "structs") { for (i = 0; i < n; i++) print "struct s" i " { int a; char *b; double c; };\nstruct s" i " v" i ";"; print m }
   if (f == "body") { print "int main(void) { int s = 0; int i;"; for (i = 0; i < n; i++) print "  for (i = 0; i < " i "; i++) { s += i; if (s > 100) break; }"; print "  return s & 1; }" }
-  if (f == "locals") { print "int main(void) { int s = 0;"; for (i = 0; i < n; i++) print "  int x" i " = s + " i "; s += x" i ";"; print "  return s & 1; }" }
+  if (f == "names") { print "int main(void) {"; for (i = 0; i < n; i++) print "  int x" i ";"; print "  return 0; }" }
+  if (f == "desig") { print "int a[" n "] = {"; for (i = 0; i < n; i++) print "  [" i "] = " i ","; print "};\n" m }
+  if (f == "conds") { for (i = 0; i < n; i++) print "#ifdef X" i "\nint x" i ";\n#endif"; print "#define ONE const\nONE int one = 1;\n" m }
   if (f == "labels") { print "int main(void) { int a = 0;"; for (i = 0; i < n; i++) print "L" i ": a += 1; if (a == -" i + 1 ") goto L" (i * 7) % n ";"; print "  return a & 1; }" }
   if (f == "defines") { for (i = 0; i < n; i++) print "#define M" i " " i; print m }
   if (f == "macros") { for (i = 0; i < 12; i++) print "#define A" i "(x) ((x) + K" i ")\n#define K" i " " i; for (i = 0; i < n; i++) print "static int f" i "(int a) { return A" i % 12 "(a) + " i "; }\nint g" i "(void) { return f" i "(1); }"; print m }

@@ -136,8 +136,8 @@
   "why": "lm3.c"
  },
  "A39": {
-  "s": "left",
-  "why": "a guarded header again is right (lm6.c); a library header whose own text uses a name that another header changed (l3.h) is not"
+  "s": "done",
+  "why": "-isystem's headers are the file's text: st20, st21; a library path's by its table, k184c"
  },
  "A6": {
   "s": "done",
@@ -204,12 +204,12 @@
   "why": "pl-incl.h 13 s, pl-thread.c 62 s with the safe part's refusal"
  },
  "A18": {
-  "s": "left",
-  "why": "the words after the first error"
+  "s": "done",
+  "why": "the read goes on (J's); each definition in the open block, the file's end and the note; ob1 to ob3"
  },
  "A21": {
   "s": "done",
-  "why": "dr_mixed_stop/4: an item that two files write; the farthest line after a piece; sm1 to sm4"
+  "why": "dr_two_files/3, dr_in_order/3; sm1 to sm4"
  },
  "A27": {
   "s": "done",

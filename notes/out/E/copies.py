@@ -55,4 +55,9 @@ COPIES = [
 ('E54', 'library/ccl_infer.pl', "\\+ ccl_string_for(V, E1) ), !.", "\\+ ccl_string_item(V) ), !.", ['elidestr1.c'], "a string is a row of pointers' whole value"),
 ('E55', 'library/ccl_ir.pl', "( E = str(_) ; ir_gaddr(E, _, _) ; catch((", "( fail ; catch((", ['ginit9.c', 'ginit10.c'], "an address is no truth value of a static object"),
 ('E56', 'library/ccl_ir.pl', "ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).", "fail, ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).", ['ginit11.c'], "an address in a long is no constant"),
+('E57', 'library/ccl_syntax.pl', "ccl_lib_cls_names(Q, Ms), Ms \\== [] -> append(Ms, Ns0, Ns1)", "fail -> append(Ms, Ns0, Ns1)", ['libmacro1.cpp'], "a library class's member is the global macro's"),
+('E58', 'library/ccl_syntax.pl', "ccl_cls_member_alias(Q, B), ( ccl_cls_known", "fail, ccl_cls_member_alias(Q, B), ( ccl_cls_known", ['libmacro2.cpp', 'libmacro1.cpp'], "a base that a class's own typedef names brings no member"),
+('E59', 'library/ccl_syntax.pl', "ccl_adl_type_path(T, D, P) :- D < 6,", "ccl_adl_type_path(T, D, P) :- fail, D < 6,", ['adlmacro1.cpp'], "a typedef's class has no namespace"),
+('E60', 'library/ccl_syntax.pl', "ccl_adl_type_path(T, _, P) :- ccl_sub_typedef(T, N), nb_current", "ccl_adl_type_path(T, _, P) :- fail, ccl_sub_typedef(T, N), nb_current", ['adlmacro1.cpp'], "a call's result has no namespace"),
+('E61', 'library/ccl_syntax.pl', "ccl_cls_typed_path(E, L, BT) -> true ; ccl_lib_cls_types(Q, BT) )", "ccl_cls_typed_path(E, L, BT) -> true ; fail )", ['libmacro3.cpp'], "a library base's member is no name in a format macro"),
 ]

@@ -53,3 +53,13 @@
   unset there (a format's word lost), and area B's prvalues made in place, whose statements have no line.
 - A `_BitInt` IN A CONSTANT, found beside the overflow's rules: `(_BitInt(5))20` was 20 for clang's -12 and `int arr[(unsigned _BitInt(3))10];` held ten elements for two, in 1.6.195 too, with
   no word; a cast took the width of the type's bytes, and a small operation's fast path asked no type.
+- FOUND BY THE TYPOS' NET: `index = 1;` over <string.h>'s function, no variable of the name, was taken and stored into the function's code. A function assigned, stepped or compound assigned has
+  clang's words now. And C's array of 2^61 bytes, an internal error, has its own.
+- A NET OF ONE-TOKEN CHANGES of a C program of 14 lines, its first error and its acceptance held to clang: two parameters of one name in a prototype and arithmetic over a union were
+  taken, a called `const int` named with its `const`, `sizeof t["z"]` taken, a conditional's undeclared arm `not lowered yet: type(unknown)`. Most of the other
+  differences are the read's stops (`could not read this item`), which are not this area's.
+- THE TYPE SPECIFIERS THAT MAKE NO TYPE: the net's `int int *v` was taken; of 40 pairs and triples of specifiers 27 that clang refuses were taken, `unsigned double x;` and `short long` among
+  them, one of the words deciding the type. Clang's DeclSpec is a state of one type, one width and one sign, and so is the rule.
+- C++'S DEFINITIONS OUT OF THEIR CLASS: the net of one-token changes over a C++ program of 14 lines showed `int Derived::q = 0;` of no such member taken; of fifteen forms beside it fourteen were,
+  a function of another count of parameters, of another const, defined twice, a namespace's undeclared name.
+- FOUND AND LEFT: `TD_t::t()` through `typedef struct TD { int t(); } TD_t;` is `not lowered yet: member_of_class(...)`.
