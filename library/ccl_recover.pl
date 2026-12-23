@@ -572,6 +572,7 @@ dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), 
 dr_en(E, callee(N, block), F) :- !, dr_en_line(E, L), dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['''', N, ''' declared here']).
 dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), dr_note_line(F, L0, ['candidate function not viable: ', T])).
+dr_en(_, cands_at(Ws), F) :- !, forall(member(c(L0, T), Ws), dr_note_line(F, L0, ['candidate function not viable: ', T])).
 dr_en(_, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in instantiation of template class \'', S, '\' requested here']).
 dr_en(_, gone(Ns), F) :- !, forall(member(N, Ns), dr_en_gone(N, F)).
 dr_en(_, ambig(N, L, CN), F) :- !, dr_en_fn_lines(F, N, L, CN, Ls), forall(member(L0, Ls), dr_note_line(F, L0, ['candidate function'])).   % (1.6.196, cpp_joined_tie/3)
@@ -817,6 +818,16 @@ ir_rc_refused_stmt(K) :- nb_getval('$cpp_rc_errs', Es), memberchk(r(K, E, Nt, Ns
 cpp_rc_cands(error(not_lowered(no_matching_call(F)), _), L, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(F), findall(As, ( ck_sub_term(Y, X), nonvar(Y), Y = call(id(F0), As), F0 == F ), [As]), is_list(As), \+ catch('$cpp_tmpl'(F, _, _), _, fail),
     findall(K-c(Ps, V), ( catch('$cpp_fn'(F, K, Ps, _, O), _, fail), ( O = decl(_, V) ; O = own(V) ) ), Cs0), cpp_rc_once(Cs0, [], Cs), Cs \== [], \+ ( catch('$cpp_fn'(F, _, _, _, O1), _, fail), \+ O1 = decl(_, _), \+ O1 = own(_) ),
     length(As, N), length(Cs, CN), findall(S-c(I, T), ( nth1(I, Cs, _-c(Ps1, V1)), cpp_rc_why(Ps1, V1, As, N, S, T) ), Ws0), length(Ws0, CN), !, keysort(Ws0, Ws1), findall(W, member(_-W, Ws1), Ws), nb_setval('$ir_fail_note', cands(F, L, CN, Ws)).
+%% ... and an operator's, `b + b' over a class that no free operator function of the program takes: each that the lookup finds from there, where
+%% the left operand's class has no member of the operator and no template is one
+cpp_rc_cands(error(not_lowered(binary_operands(_, _)), _), L, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), findall(Op-[A, B], ( ck_sub_term(Y, X), nonvar(Y), Y = bin(Op, A, B) ), [Op-As]), As = [A1|_], cpp_free_operator(Op, As, F), \+ catch('$cpp_tmpl'(F, _, _), _, fail),
+    \+ ( catch(cpp_class_of_type_of(A1, C), _, fail), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, _, _, operator(Op), _, _, _), Ms) ),
+    findall(K-c(Ps, V), ( catch('$cpp_fn'(F, K, Ps, _, O), _, fail), ( O = decl(_, V) ; O = own(V) ), cpp_rc_op_seen(F, K), atomic_list_concat([F, '.', K], FK), \+ catch(cpp_op_hidden(F, FK, As), _, fail) ), Cs0), cpp_rc_once(Cs0, [], Cs), Cs \== [],
+    length(Cs, CN), findall(S-c(I, T), ( nth1(I, Cs, K1-c(Ps1, V1)), cpp_rc_why(Ps1, V1, As, 2, S, T1), cpp_rc_in_ns(F, K1, T1, T) ), Ws0), length(Ws0, CN), !, keysort(Ws0, Ws1), findall(W, member(_-W, Ws1), Ws), nb_setval('$ir_fail_note', cands(operator(Op), L, CN, Ws)).
+%% ... a member's of the left operand's class, where no free one is there
+cpp_rc_cands(error(not_lowered(binary_operands(_, _)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), findall(Op-[A, B], ( ck_sub_term(Y, X), nonvar(Y), Y = bin(Op, A, B) ), [Op-[A1, A2]]), cpp_free_operator(Op, [A1, A2], F), \+ catch('$cpp_tmpl'(F, _, _), _, fail), \+ catch('$cpp_fn'(F, _, _, _, _), _, fail),
+    catch(cpp_class_of_type_of(A1, C), _, fail), \+ catch('$cpp_mt'(C, operator(Op), _, _), _, fail), catch(cpp_class(C, cls(none, _, Ms, _, _, _)), _, fail), findall(c(L0, Ps), member(method(L0, _, _, operator(Op), Ps, _, _), Ms), Cs), Cs \== [],
+    findall(c(L1, T), ( member(c(L1, Ps1), Cs), integer(L1), cpp_rc_why(Ps1, false, [A2], 1, _, T) ), Ws), length(Cs, CN), length(Ws, CN), !, nb_setval('$ir_fail_note', cands_at(Ws)).
 %% ... and a construction's, the implicit copy and move constructors, at the class's line, among them
 cpp_rc_cands(error(not_lowered(W), _), _, X) :- ( W = no_constructor(C, N) ; W = no_matching_ctor(C), N = none ), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(C), \+ sub_atom(C, _, _, _, '.'), \+ catch('$cpp_lib'(C), _, fail),
     ( ( N == 0 ; X = var(_, _, none) ) -> As = [] ; ck_sub_term(Y, X), nonvar(Y), Y = ctor(As), is_list(As) -> true ; cpp_rc_braced_args(X, C, N, As) ), !, length(As, N1), ( N == none -> true ; N == N1 ), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), \+ ( member(M, Ms), nonvar(M), M = template(_, _, _) ),
@@ -857,6 +868,10 @@ cpp_rc_braced_args(X, C, N, As) :- integer(N), findall(As0, ( ck_sub_term(Y, X),
 %% an argument's type in clang's words, a string literal's its array
 cpp_rc_arg_word(A, B) :- A = str(_), catch(ccl_literal_bytes(A, N), _, fail), !, atomic_list_concat(['const char[', N, ']'], B).
 cpp_rc_arg_word(A, B) :- catch(( cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, B0) ), _, fail), cpp_ctx_short(B0, B).
+%% ... one that a namespace around the expression declares
+cpp_rc_op_seen(F, K) :- ( catch('$cpp_op_ns'(F, K, NP), _, fail), NP \== [] -> nb_current('$cpp_ns_at', At), cpp_ns_named_path(At, Cur), append(NP, _, Cur) ; true ), !.
+%% ... a parameter's class of the operator's own namespace is written there with no scope
+cpp_rc_in_ns(F, K, T0, T) :- ( catch('$cpp_op_ns'(F, K, NP), _, fail), NP = [_|_], atomic_list_concat(NP, '::', S), atomic_list_concat([' to \'', S, '::'], X), atomic_list_concat([A, B], X, T0) -> atomic_list_concat([A, ' to \'', B], T) ; T = T0 ).
 cpp_rc_once([], _, []).
 cpp_rc_once([K-C|Cs], Seen, Out) :- ( memberchk(K, Seen) -> Out = Out1 ; Out = [K-C|Out1] ), cpp_rc_once(Cs, [K|Seen], Out1).
 cpp_rc_why(Ps, V, As, N, k(1, D, O), T) :- length(Ps, Max), findall(x, ( member(P, Ps), \+ P = param(_, _, _) ), Xs), length(Xs, Min), ( N < Min -> D is Min - N, O = 0 ; N > Max, V \== true, D is N - Max, O = 1 ), !,
@@ -871,8 +886,14 @@ cpp_rc_why_words(lvalue, _, I, T) :- !, cpp_rc_ordinal(I, O), atomic_list_concat
 cpp_rc_why_words(W, A, I, T) :- ( W = cpp_no_conversion(_, B0, R) ; W = param_mismatch(R, _, B0) ), ( A = str(_), cpp_rc_arg_word(A, B1) -> B = B1 ; B = B0 ), cpp_rc_ordinal(I, O), ( cpp_rc_const_lost(B, R) -> atomic_list_concat([O, ' argument (\'', B, '\') would lose const qualifier'], T) ; cpp_rc_fix_word(A, B, R, Fx), atomic_list_concat(['no known conversion from \'', B, '\' to \'', R, '\' for ', O, ' argument', Fx], T) ).
 %% ... a number for a pointer and a pointer for a number, whose words the call's own rules do not need
 cpp_rc_plain_misfit(P, A, lvalue) :- cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT1), _, fail), PT1 = ref(_, T), \+ catch(cpp_type_const(T), _, fail), \+ catch(cpp_arg_lvalue(A), _, fail), A =.. [K, _], memberchk(K, [int, uint, long, ulong, float, chr]), !.
+cpp_rc_plain_misfit(P, A, param_mismatch(RS, none, AS)) :- cpp_param_type_of(P, PT0), PT0 = ref(_, T0), catch(( ccl_resolve_type(T0, RT), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ccl_resolve_type(AT, RA) ), _, fail), cpp_rc_records_apart(RT, RA, A), !,
+    ( catch(cpp_type_const(T0), _, fail) -> RT0 = T0 ; RT0 = PT0 ), ir_type_aka(RT0, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS).   % a record for a reference to another
 cpp_rc_plain_misfit(P, A, param_mismatch(RS, none, AS)) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(( ccl_resolve_type(PT, RT), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ccl_resolve_type(AT, RA) ), _, fail), \+ A = int(0),
-    ( RT = ptr(_, _), ccl_is_arith(RA) ; RA = ptr(_, _), ccl_is_arith(RT), \+ RT = base(_, ['_Bool']), \+ RT = base(_, [bool]) ; cpp_record_type(RT), \+ ( cpp_class_of_type(RT, C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(ctor(_, _, _, _, _), Ms) ), ( ccl_is_arith(RA) ; RA = ptr(_, _) ) ), !, ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS).
+    ( RT = ptr(_, _), ccl_is_arith(RA) ; RA = ptr(_, _), ccl_is_arith(RT), \+ RT = base(_, ['_Bool']), \+ RT = base(_, [bool]) ; cpp_record_type(RT), \+ ( cpp_class_of_type(RT, C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(ctor(_, _, _, _, _), Ms) ), ( ccl_is_arith(RA) ; RA = ptr(_, _) ) ; cpp_rc_records_apart(RT, RA, A) ), !, ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS).
+%% ... a record for another that neither derives from it nor converts to it, its bases' conversions not asked
+cpp_rc_records_apart(RT, RA, A) :- cpp_record_type(RT), cpp_record_type(RA), RT = base(_, [S1]), RA = base(_, [S2]), cpp_rc_record_name(S1, C), cpp_rc_record_name(S2, D), C \== D, \+ sub_atom(C, _, _, _, '.'), \+ sub_atom(D, _, _, _, '.'),
+    \+ ( catch(cpp_class(D, cls(B, _, Ms, _, _, _)), _, fail), ( B \== none ; member(method(_, _, _, operator(conv(_)), _, _, _), Ms) ) ), \+ catch('$cpp_mt'(D, operator(conv(_)), _, _), _, fail), \+ catch(cpp_converting_ctor(C, A), _, fail).
+cpp_rc_record_name(S, N) :- compound(S), arg(1, S, N0), ( S = class(_, N1, _, _) -> N = N1 ; N = N0 ), atom(N), N \== anon.
 cpp_rc_const_lost(B, R) :- atom_concat('const ', B1, B), B1 == R, sub_atom(R, _, 1, 0, '*').
 cpp_rc_fix_word(addr(_), B, R, '; remove &') :- cpp_rc_pointee(B, R), !.
 cpp_rc_fix_word(A, B, R, '; take the address of the argument with &') :- cpp_rc_pointee(R, B), catch(cpp_lvalue(A), _, fail), !.
@@ -887,8 +908,10 @@ dr_en_member_line(CL, N, L) :- nb_current('$ccl_mlines', Ls), findall(X, ( membe
 dr_en_member_line(L, _, L).
 dr_en_class_line(F, C, L) :- dr_en_toks(F, Ts), append(_, [tok(kw, K, _), tok(id, C, L), tok(p, X, _)|_], Ts), memberchk(K, [struct, class, union]), memberchk(X, ['{', ':']), !.
 %% ... each at its own declaration, those before the call in the file's order
+dr_en_cands(F, operator(Op), L, CN, Ls) :- !, dr_en_back(F, L, Rs), reverse(Rs, Ts), findall(L0, ( append(_, [tok(kw, operator, L0), tok(p, Op, _), tok(p, '(', _)|R], Ts), dr_en_commas(R, 1, 0, 1) ), Ls), length(Ls, CN).   % ... an operator's of two parameters: a member's has one
 dr_en_cands(F, N, L, CN, Ls) :- dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), dr_en_all(Rs, N, [], Ls), length(Ls, CN).
 dr_en_on(L, tok(_, _, L)).
+dr_en_commas([tok(K, X, _)|Ts], D, N0, N) :- ( K == p, memberchk(X, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(X, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), ( K == p, X == ',', D =:= 1 -> N1 is N0 + 1 ; N1 = N0 ), ( D1 =:= 0 -> N = N1 ; dr_en_commas(Ts, D1, N1, N) ).
 %% ... the lines of a function's declarations at any depth of the file's namespaces, a name before `(' after a type's last word (1.6.196)
 dr_en_fn_lines(F, N, L, CN, Ls) :- dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), findall(L0, ( append(_, [tok(p, '(', _), tok(id, N, L0), tok(K, W, _)|_], Rs), ( K == id ; K == kw, \+ memberchk(W, [return, else, throw, new, delete, do, goto, case, sizeof, co_return, co_await, co_yield, operator]) ) ), Ls0), reverse(Ls0, Ls), length(Ls, CN).
 dr_en_all(Rs, N, A, Ls) :- ( dr_en_decl(Rs, N, 0, any, L0) -> append(_, [tok(id, N, L0)|Rs1], Rs), !, dr_en_all(Rs1, N, [L0|A], Ls) ; Ls = A ).

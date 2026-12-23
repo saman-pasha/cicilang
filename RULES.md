@@ -11763,6 +11763,16 @@ is in `test/cpp/run/`.
 - A CLASS'S CONVERSION TO A REFERENCE GIVES A BUILT-IN OPERATOR ITS OPERAND (1.6.196; [over.built]/2;
   `cpp_arith_conv_result/2`): `r + 3` over a `std::reference_wrapper<int> r`, or any class with `operator int &()`,
   was `no_operator(+)`. `test/c/group196/E/refconv1.cpp`. (1.6.196)
+- AN OPERATOR THAT NO CANDIDATE TAKES SAYS EACH ONE'S REASON (1.6.196; clang's OverloadCandidateSet::NoteCandidates;
+  `cpp_rc_cands/3` of `binary_operands`): `b + b` over `int operator+(A, A)` is `invalid operands to binary expression
+  ('B' and 'B')` with `candidate function not viable: no known conversion from 'B' to 'A' for 1st argument` at the
+  operator's line, one note a free operator function that the lookup finds from there -- the file's, those of the
+  namespaces around the expression that no nearer one hides, a parameter's class of the operator's own namespace
+  written bare --, or one a member of the left operand's class. A template of the operator, a base's member, and a
+  member beside a free one say none. A class for another class's parameter, by value or by reference, is such a reason
+  of a call's candidates too (`cpp_rc_records_apart/3`). An operator over a class of the program's that its member
+  takes not has the words, where it was `not lowered yet: no_operator(+)` (`cpp_class_op_words/4`).
+  `test/c/group196/E/opcand1.cpp` to `opcand3.cpp`. (1.6.196)
 
 ### The roads and their order
 
@@ -27473,10 +27483,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
-- WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: `invalid operands to binary expression`
-  says no note of the operator functions that do not take the operands, and an array's braced elements of a class that
-  no constructor makes say the first's words alone. SYMBOLS: the type information of a class of secondary tables whose
-  key function another unit defines is weak in every unit.
+- WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an array's braced elements of a class
+  that no constructor makes say the first's words alone. SYMBOLS: the type information of a class of secondary tables
+  whose key function another unit defines is weak in every unit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. WORDS: clang++'s `static assertion failed
   due to requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked
   for it; and a variable template's array of class objects is no constant, `tv<3>[1].a`. (1.6.193, 1.6.196)

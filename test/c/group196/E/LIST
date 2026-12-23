@@ -197,3 +197,6 @@ const-obj|r|constobj3.cpp|
 const-obj|w|constobj4.cpp|
 dead-def|r|deaddef1.cpp|
 dead-def|r|deaddef1.c|
+op-cand|w|opcand1.cpp|
+op-cand|w|opcand2.cpp|
+op-cand|w|opcand3.cpp|
