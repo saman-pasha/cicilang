@@ -266,23 +266,21 @@ ccl_body_constant(N, V) :- nb_current('$cpp_lconsts', LC), memberchk(N-V0, LC), 
 %% -1, `-1 < 0u' held, and `_Static_assert(~0UL / 3 == 0x5555555555555555UL)' failed. The values themselves stay untyped mathematical
 %% integers; an operation whose operands and result are all small and not negative is the same in every type and is answered at once,
 %% and only the rest asks the operands' types: where their common type is unsigned, the operands are converted to it, the operation is
-%% done, and the result wraps to it (a comparison answers 0 or 1). In `#if' every unsigned type is uintmax_t ('$ccl_cv_pp', C 6.10.1/4):
-%% `#if ~0u == 0xFFFFFFFFFFFFFFFF' holds, which it did not.
+%% done, and the result wraps to it (a comparison answers 0 or 1). `#if' has an evaluator of its own, every type 64 bits wide there
+%% (1.6.196, pp_eval/2)
 ccl_cv_unary(E, V1, V) :-
     (   ccl_cv_small(V1) -> V = V1
-    ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_cv_unsigned(T1) ), _, fail) -> ccl_cv_width(T1, T), ccl_w_cast(T, V1, V)
+    ;   catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_promoted_or_unknown(T0, T1), T1 \== unknown, ccl_cv_unsigned(T1) ), _, fail) -> ccl_w_cast(T1, V1, V)
     ;   V = V1 ).
 ccl_cv_binary(Op, A, B, X, Y, V0, V) :-
     (   ccl_cv_small(X), ccl_cv_small(Y), ccl_cv_small(V0) -> V = V0
     ;   ccl_cv_typed_op(Op, Rel),
         catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, T0), ccl_cv_unsigned(T0) ), _, fail)
-    ->  ccl_cv_width(T0, T), ccl_w_cast(T, X, X1), ccl_w_cast(T, Y, Y1), ccl_const_op(Op, X1, Y1, V1), ( Rel == yes -> V = V1 ; ccl_w_cast(T, V1, V) )
+    ->  ccl_w_cast(T0, X, X1), ccl_w_cast(T0, Y, Y1), ccl_const_op(Op, X1, Y1, V1), ( Rel == yes -> V = V1 ; ccl_w_cast(T0, V1, V) )
     ;   Op == '>>', \+ ccl_cv_small(X), catch(( ccl_type_of(A, TA0), TA0 \== unknown, ccl_promoted_or_unknown(TA0, TL0), TL0 \== unknown, ccl_cv_unsigned(TL0) ), _, fail)
-    ->  ccl_cv_width(TL0, TL), ccl_w_cast(TL, X, X1), ccl_const_op('>>', X1, Y, V)
+    ->  ccl_w_cast(TL0, X, X1), ccl_const_op('>>', X1, Y, V)
     ;   V = V0 ).
 ccl_cv_small(X) :- integer(X), X >= 0, X < 2147483648.
-ccl_cv_pp :- nb_current('$ccl_cv_pp', yes).
-ccl_cv_width(T0, T) :- ( ccl_cv_pp -> T = base([], [unsigned, long]) ; T = T0 ).   % `#if' computes in uintmax_t (C 6.10.1/4): an unsigned operation is 64 bits wide there
 ccl_cv_unsigned(T) :- ccl_is_integer(T), \+ ccl_is_bool_type(T), ccl_int_rank(T, _, true), !.
 ccl_is_bool_type(T) :- ccl_resolve_type(T, base(_, S)), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 ccl_cv_typed_op('+', no). ccl_cv_typed_op('-', no). ccl_cv_typed_op('*', no). ccl_cv_typed_op('/', no). ccl_cv_typed_op('%', no).
@@ -1204,6 +1202,11 @@ ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( 
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
 ccl_type_of(scoped(P, N), T) :- atom(N), ccl_lang(cpp), ( cpp_hidden_global(P, N, T0) ; cpp_hidden_through(P, N, T0) ; cpp_hidden_function(P, N), ccl_gdeclared(N, T0) ), !, T = T0.   % `n::t' beside a local t (1.6.193)
+%% A QUALIFIED NAME NAMES NO LOCAL (1.6.196; [basic.lookup.qual]/1): `int f = 1; auto p = n::f;' and `auto a = n::arr;' beside a local
+%% arr gave the auto the local's type in the reader, and the initializer was refused for it; the type is not known there, and
+%% the desugaring deduces it, where the namespaces' names are. A class's data member that a method's body names by its class
+%% stands in a frame of its own ('$ccl_cls_frame'), and keeps its type
+ccl_type_of(scoped(_, N), T) :- ccl_lang(cpp), atom(N), ccl_locals(Fs), Fs \== [], ccl_frame_with(Fs, N, _), \+ ( nb_current('$ccl_cls_frame', f(Cs)), memberchk(N, Cs) ), !, T = unknown.
 ccl_type_of(scoped(_, N), T) :- !, ccl_type_of(id(N), T).
 ccl_type_of(ccast(_, T0, _), T) :- !, ccl_unref(T0, T).   % a C++ cast to a REFERENCE type names the object, as every other lvalue does: `const_cast<value_type &>(*p)' has the value's type here (deduction took the reference as the argument's type and addressof's `_Tp &' became a reference to a reference)
 ccl_type_of(new(T, _), ptr([], T)) :- !.

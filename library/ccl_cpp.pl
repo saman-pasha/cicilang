@@ -93,8 +93,21 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_run_units(Units0, Units0q), cpp_qual_defs(Units0q, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+%% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
+%% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
+%% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
+%% were walked before the file's by a road of their own (cpp_register_header/1, cpp_include_fns/1): of `int over(int)' and `int
+%% over(double)' in a header the first alone had a body, an undefined symbol at the link; a function with no `inline' was `linkonce_odr',
+%% and gone where the unit does not call it; `main' in a file that another includes was no `main' of the link; a header's use of a name
+%% before its declaration built; and its walks of a second definition were its own. The road stays for a header that the reader reads
+%% alone: a macro file's C header, a header unit that `import' names
+cpp_text_units(Us0, Us) :- ( nb_current('$ccl_text_paths', Ps), Ps \== [] -> maplist(cpp_text_unit(Ps), Us0, Us) ; Us = Us0 ).
+cpp_text_unit(Ps, unit(Is0), unit(Is)) :- !, cpp_text_items(Is0, Ps, Is, []).
+cpp_text_unit(_, U, U).
+cpp_text_items([], _, Is, Is).
+cpp_text_items([I|Is0], Ps, Is, T) :- ( I = include(_, _, file(P, raw, unit(Js))), memberchk(P, Ps) -> cpp_text_items(Js, Ps, Is, T1) ; I = extern_c(X, Js), is_list(Js) -> cpp_text_items(Js, Ps, Js1, []), Is = [extern_c(X, Js1)|T1] ; Is = [I|T1] ), cpp_text_items(Is0, Ps, T1, T).
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
 %% and reported once the units are desugared, or before a later error -- a probe that made the instance caught the throw, and the
@@ -127,7 +140,7 @@ cpp_qd_match([Q|Qs], [S|P]) :- ( S == Q -> true ; S == inline(Q) ), cpp_qd_match
 cpp_qd_items([], _, []).
 cpp_qd_items([I|Is], C, [J|Js]) :- ( cpp_qd_item(I, C, J0) -> J = J0 ; J = I ), cpp_qd_items(Is, C, Js).
 cpp_qd_item(declare(L, base(Q, [S])), c(Ps, Ds, _), J) :- compound(S), cpp_qd_split(S, Qs, T, S1), is_list(Qs), Qs \== [], atom(T), member(P, Ps), cpp_qd_match(Qs, P), !,
-    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), Ld < L -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J)
+    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), ccl_line_before(Ld, L) -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J)
     ; cpp_qd_key(S, K), atomic_list_concat(Qs, '::', NsN), throw(error(not_lowered(qual_def_undeclared(K, T, NsN)), where(file, line(L)))) ).   % before the walk, whose trace is not open
 cpp_qd_item(declare(L, base(Q, [S])), c(Ps, _, Is), J) :- compound(S), cpp_qd_split(S, Qs, T, _), is_list(Qs), atom(T),
     findall(N-P-Rest, ( append(Q1, Rest, Qs), Q1 \== [], Rest = [A|_], member(P, Ps), cpp_qd_match(Q1, P), length(Q1, N0), ( cpp_qd_class_at(Is, P, A, _) -> N = N0-1 ; N = N0-0 ) ), Cs),
@@ -321,11 +334,10 @@ cpp_ea_base_text(Sp, S) :- ir_type_text(base([], Sp), S0), atom(S0), S = S0.
 %% function's overloads are one kind, a class's or an enumeration's tag no name of these, and a namespace's names are
 %% its own scope's; C's file scope is the reader's (ccl_kind_clash/2)
 cpp_kind_clashes([]).
-cpp_kind_clashes([unit(Is0)|Us]) :- !, nb_setval('$cpp_kind_file', none), cpp_live_units(Is0, Is), cpp_kind_walk(Is, [], _), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
+cpp_kind_clashes([unit(Is)|Us]) :- !, cpp_kind_walk(Is, [], _), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
 cpp_kind_clashes([_|Us]) :- cpp_kind_clashes(Us).
 cpp_kind_walk([], K, K).
 cpp_kind_walk([extern_c(_, Js)|Is], K0, K) :- !, cpp_kind_walk(Js, K0, K1), cpp_kind_walk(Is, K1, K).
-cpp_kind_walk(['$live_header'(P, Js)|Is], K0, K) :- !, cpp_kind_in(P, cpp_kind_walk(Js, K0, K1)), cpp_kind_walk(Is, K1, K).   % THE PROGRAM'S OWN HEADER AS THE RUN KEPT IT (1.6.42), below
 
 cpp_kind_walk([namespace(_, Nm, Js)|Is], K0, K) :- atom(Nm), is_list(Js), !, cpp_kind_walk_ns([Nm], Js, K0, K1), cpp_kind_walk(Is, K1, K).   % A NAMESPACE'S ITEMS (1.6.28), its blocks one scope
 cpp_kind_walk([I|Is], K0, K) :- findall(N-Kd-L, cpp_item_kind(I, N, Kd, L), NKs), cpp_kind_note(NKs, K0, K1), cpp_kind_walk(Is, K1, K).
@@ -335,45 +347,11 @@ cpp_item_kind(declaration(L, _, B, Vs), N, Kd, L) :- ( member(var(N, T, _), Vs),
 cpp_item_kind(declare(L, B), N, enumerator, L) :- cpp_base_enumerator(B, N).
 cpp_item_kind(typedef(L, Vs), N, type, L) :- member(var(N, _, _), Vs), atom(N).
 cpp_base_enumerator(base(_, [enum(_, Es)]), N) :- is_list(Es), member(enumerator(N, _), Es), atom(N).
-%% ... A HEADER AS THE FILE'S RUN KEPT IT IS WALKED WHERE IT STANDS (1.6.42), and a clash in it is refused at the header's
-%% line, the header named as the `#include' found it (`'$cpp_kind_file'', which the driver reads through `'$ir_fail_file'',
-%% dr_where_file/3), as clang++ names it: `int f(int); int f;' in the header, and `int t;' in the file before an `#include'
-%% whose `int t(void);' clashes, are `./h.h:2:5: error: redefinition of 'f' as different kind of symbol', and a header's
-%% second definition of a function, or one beside the file's, `redefinition of 'f''. They built, the header's first
-%% function called, or met LLVM's `invalid redefinition of function'. The reader reads a header of the program's own at
-%% each `#include', raw, so that a guarded header's second inclusion, a `#pragma once' one's and both arms of its
-%% conditionals stand among the unit's items: the run of the file records the lines that it keeps of each, as C's does
-%% (pp_live_end/1, ccl_live_top/2, `'$cpp_live''), and the walks take a header's item only where a range holds its line
-%% (ccl_redef_live/2), an `extern "C"' block's too. A header that the run did not run (ccl_redef_entry/5) -- a macro file's C
-%% header, which the reader includes -- is no text of the program's, as in C, and where the run left no record a header
-%% is not walked. Through 1.6.41 a header was noted before the items after it with no refusal of its own (1.6.28,
-%% cpp_kind_seed/3), each name keeping its first kind (1.6.32), which cpp_kind_note/3 keeps now
-cpp_kind_in(P, G) :- nb_getval('$cpp_kind_file', P0), nb_setval('$cpp_kind_file', P), call(G), nb_setval('$cpp_kind_file', P0).
-cpp_live_units(Is0, Is) :- ( nb_current('$cpp_live', Es), Es \== none -> cpp_live_items(Is0, all, Es, _, Is) ; Is = Is0 ).
-cpp_live_items([], _, Es, Es, []).
-cpp_live_items([I|Is], Live, Es0, Es, Out) :- cpp_live_item(I, Live, Es0, Es1, Out, Out1), cpp_live_items(Is, Live, Es1, Es, Out1).
-cpp_live_item(I, Live, Es0, Es, Out, Out1) :- I = include(L, local(_), file(P, _, unit(Js))), atom(P), \+ cpp_system_path(P), !,
-    (   ccl_redef_live(Live, L), ccl_redef_entry(Es0, P, L, Rs, Es1) -> cpp_live_items(Js, Rs, Es1, Es, Js1), Out = ['$live_header'(P, Js1)|Out1]
-    ;   Es = Es0, Out = Out1 ).   % one that the run did not run, a macro file's C header, is no text of the program's
-cpp_live_item(extern_c(X, Js), Live, Es0, Es, [extern_c(X, Js1)|Out1], Out1) :- is_list(Js), !, cpp_live_items(Js, Live, Es0, Es, Js1).
-cpp_live_item(I, Live, Es, Es, Out, Out1) :- ( compound(I), functor(I, F, _), memberchk(F, [function, declaration, declare, typedef]), arg(1, I, L), \+ cpp_live_at(Live, L) -> Out = Out1 ; Out = [I|Out1] ).
-cpp_live_at(Live, L) :- ( integer(L) -> ccl_redef_live(Live, L) ; true ).
-%% ... AND THE DESUGARING TAKES SUCH A HEADER AS THE RUN KEPT IT (1.6.72; [cpp.cond]/1, [cpp.include]/7): its items at the lines
-%% that the run kept at this `#include', a nested header's at its own, where it took the reader's items whole -- a header whose
-%% guard the file defined first, `#define G_H' before `#include "g.h"', and the file's own `gf' beside it were LLVM's `invalid
-%% redefinition of function 'gf'', where clang++ builds it. A header that the run left no record of, a macro file's C header, is
-%% taken whole, as before
-cpp_run_units([], []).
-cpp_run_units([unit(Is0)|Us], [unit(Is)|Vs]) :- !, ( nb_current('$cpp_live', Es), Es \== none -> cpp_run_items(Is0, all, Es, _, Is) ; Is = Is0 ), cpp_run_units(Us, Vs).
-cpp_run_units([U|Us], [U|Vs]) :- cpp_run_units(Us, Vs).
-cpp_run_items([], _, Es, Es, []).
-cpp_run_items([I|Is], Live, Es0, Es, Out) :-
-    (   I = include(L, K, file(P, How, unit(Js))), K = local(_), atom(P), \+ cpp_system_path(P), ccl_redef_live(Live, L), ccl_redef_entry(Es0, P, L, Rs, Es1)
-    ->  cpp_run_items(Js, Rs, Es1, Es2, Js1), Out = [include(L, K, file(P, How, unit(Js1)))|Out1]
-    ;   I = extern_c(X, Js), is_list(Js), Live \== all -> cpp_run_items(Js, Live, Es0, Es2, Js1), Out = [extern_c(X, Js1)|Out1]
-    ;   Live \== all, compound(I), functor(I, F, _), memberchk(F, [function, declaration, declare, typedef, template]), arg(1, I, L), \+ cpp_live_at(Live, L) -> Es2 = Es0, Out = Out1
-    ;   Es2 = Es0, Out = [I|Out1] ),
-    cpp_run_items(Is, Live, Es2, Es, Out1).
+%% ... A HEADER OF THE PROGRAM'S OWN IS WALKED WHERE IT STANDS (1.6.42; its items the unit's since 1.6.196, cpp_text_units/2), and a
+%% clash in it is refused at the header's line under its name, as clang++ names it: `int f(int); int f;' in the header, and `int t;' in
+%% the file before an `#include' whose `int t(void);' clashes, are `./h.h:2:5: error: redefinition of 'f' as different kind of
+%% symbol', and a header's second definition of a function, or one beside the file's, `redefinition of 'f''. A header that the reader
+%% read alone -- a macro file's C header, a header unit that `import' names -- is no text of the program's, as in C
 %% ... AND A NAMESPACE'S, ITS BLOCKS ONE SCOPE (1.6.28; [namespace.def]/2: a namespace's later blocks extend it): each name
 %% keyed by its namespace, `ns([n], t)', and refused by its own name, `int t();' in one block of n and `int t;' in another
 %% as in one, which built; a nested namespace is its own scope
@@ -394,7 +372,6 @@ cpp_kind_note([N-Kd-L|T], K0, K) :- ( memberchk(N-Kd0, K0), Kd0 \== Kd -> ( N = 
 cpp_redef_walk([], S, S).
 cpp_redef_walk([extern_c(_, Js)|Is], S0, S) :- !, cpp_redef_walk(Js, S0, S1), cpp_redef_walk(Is, S1, S).
 cpp_redef_walk([namespace(_, Nm, Js)|Is], S0, S) :- is_list(Js), !, cpp_const_walk(Js), cpp_redef_ns(Nm, Js, S0, S1), cpp_redef_walk(Is, S1, S).   % a namespace's const objects (1.6.43), below; its second definitions (1.6.74, cpp_redef_ns/4)
-cpp_redef_walk(['$live_header'(P, Js)|Is], S0, S) :- !, cpp_kind_in(P, cpp_redef_walk(Js, S0, S1)), cpp_redef_walk(Is, S1, S).   % the program's own header as the run kept it (1.6.42)
 cpp_redef_walk([I|Is], S0, S) :- ( cpp_redef_item(I, S0, S1) -> true ; S1 = S0 ), cpp_redef_walk(Is, S1, S).
 cpp_redef_item(function(L, Sto, R, N, Ps, V, block(_)), S0, [fn(N, Sig)|S1]) :- atom(N), Sto \== linkonce, catch(cpp_redef_sig(Ps, V, Sig), _, fail),
     ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ), cpp_redef_ret(N, Sig, R, L, S0, S1).
@@ -664,7 +641,7 @@ cpp_ns_fwd(C) :- nb_current('$cpp_ns_fwds', Ks), memberchk(C, Ks), !.
 %% ... AND A NAMESPACE'S DEFINITION OF IT BEFORE THE RECORD'S LINE (1.6.101), '$cpp_ns_defs' of K-Line: a `q::I' that a later
 %% namespace defines after the member is incomplete there, as clang++ says it; a qualified definition, `struct q::I { ... };', is
 %% the namespace's own by then (cpp_qual_defs/2)
-cpp_ns_def(C, L) :- nb_current('$cpp_ns_defs', Ds), member(C-Ld, Ds), ( integer(L), integer(Ld) -> Ld < L ; true ), !.
+cpp_ns_def(C, L) :- nb_current('$cpp_ns_defs', Ds), member(C-Ld, Ds), ( integer(L), integer(Ld) -> ccl_line_before(Ld, L) ; true ), !.
 cpp_ns_fwds_note(Us) :- findall(K, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', fwd, K-_) ), Ks0), sort(Ks0, Ks), nb_setval('$cpp_ns_fwds', Ks),
     findall(KL, ( member(unit(Is), Us), cpp_ns_fwd_in(Is, '', def, KL) ), Ds), nb_setval('$cpp_ns_defs', Ds).
 cpp_ns_fwd_in(Is, P, W, K) :- is_list(Is), member(I, Is), cpp_ns_fwd_item(I, P, W, K).
@@ -851,7 +828,7 @@ cpp_const_member_ok(T) :- catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ar
 cpp_const_walk([]).
 cpp_const_walk([I|Is]) :- ( I = namespace(_, _, Js), is_list(Js) -> cpp_const_walk(Js) ; I = extern_c(_, Js), is_list(Js) -> cpp_const_walk(Js)
     ; I = declaration(L, Sto, B, Vs), Sto \== typedef, Sto \== linkonce -> cpp_const_defaults(B, Sto, L, Vs) ; true ), cpp_const_walk(Is).
-cpp_redef_throw(W, L) :- ( nb_current('$cpp_kind_file', P), atom(P), P \== none -> nb_setval('$ir_fail_file', P) ; true ), throw(error(not_lowered(W), where(file, line(L)))).   % a line of the program's own header is named by its file (1.6.42)
+cpp_redef_throw(W, L) :- throw(error(not_lowered(W), where(file, line(L)))).   % a line of the program's own header is named by its file (1.6.42)
 %% a function's parameter types as they make its type: adjusted, then each level's typedefs resolved and its qualifiers
 %% sorted; a variadic one apart
 cpp_redef_sig(Ps, V, sig(Ks, Va)) :- findall(K, ( member(P, Ps), arg(1, P, T), cpp_redef_ptype(T, K) ), Ks), length(Ps, N), length(Ks, N), ( ck_c_variadic(V) -> Va = yes ; Va = no ).
@@ -1075,7 +1052,7 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
-    cpp_reset('$cpp_extern_var'/1), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
+    cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
@@ -1565,9 +1542,11 @@ cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(scoped(Path, _), _, _),
     findall(V1, ( member(V, Vs0), ( V = var(scoped(P, N), T, I), cpp_member_path_class(P, C) -> V1 = var(scoped([C], N), T, I) ; V1 = V ) ), Vs), cpp_item(declaration(L, Sto, B, Vs), Out).
 cpp_item(declaration(L, Sto, B, Vs), Out) :- Vs = [_, _|_], member(var(scoped([C], _), _, _), Vs), cpp_class_l(C, _), !,
     findall(declaration(L, Sto, B, [V]), member(V, Vs), Ds), cpp_items(Ds, Out).
+cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T00, I0)]), Out) :- cpp_class_l(C, _), I0 \== none, catch(cpp_in_class(C, cpp_ref_written(T00, T0)), _, fail),   % A STATIC DATA MEMBER THAT IS A REFERENCE THE RUN TIME BINDS (1.6.196, cpp_static_ref/5)
+    atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_global_ref_decls(L, C, Sto, B, Name, T0, I0, Out)), !.
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L, Sto1, B, Vs1)]) :- cpp_class_l(C, _), !,
     ( catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail) -> T = T1 ; T = T0 ),   % ITS TYPE RESOLVED IN ITS CLASS'S SCOPE (0.218; [basic.scope.class]): `std::vector<int> K::all;' reached the lowering as `typedef(scoped([std], tmpl(vector, ...)))', and no constructor ran; `int K::arr[N]' over the class's N was `global_init(arr(id('N'), ...))'; a type it does not resolve goes on as before
-    atomic_list_concat([C, '.', N], Name), cpp_with_access_scope(C, cpp_expr(none, Init, Init1)), cpp_static_enum_check(L, T0, Name, T, Init, Init1),   % a literal for its enumeration (1.6.121)   % the initializer is in the class's scope ([basic.scope.class]): its private statics are the program's to name (0.117)
+    atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_with_access_scope(C, cpp_expr(C, Init, Init1))), cpp_static_enum_check(L, T0, Name, T, Init, Init1),   % a literal for its enumeration (1.6.121)   % the initializer is in the class's scope ([basic.scope.class]): its private statics are the program's to name (0.117)
     cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2),                                    % a class-typed one constructed (0.186)
     cpp_dynamic_scalars(L, C, Sto, B, [var(Name, T, Init)], [var(Name, T, Init2)], Vs1), cpp_global_plain_dtors(Sto, [var(Name, T0, Init)], [var(Name, T, Init1)]), cpp_static_array_dtor(Sto, Name, T0, T),   % one of a class with a destructor that no constructor makes is destroyed at exit, and an array of objects (1.6.172)
     ( Sto == inline -> Sto1 = linkonce ; Sto1 = Sto ).   % an inline one linkonce (0.192); a const one keeps its class's external linkage
@@ -1623,7 +1602,9 @@ cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(scoped(Path, M), fn
 cpp_item(explicit_instantiation(L, ctor_def(_, N, [pattern(Args)], Ps, _, none)), []) :- nb_getval('$cpp_in_lib', no), atom(N), !, cpp_at_line(L, cpp_explicit_member_def(L, tmpl(N, Args), '$ctor', fn(none, Ps, false))).
 cpp_item(explicit_instantiation(L, _), _) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse(L, explicit_instantiation).   % a variable template's and a nested class's: refused by name, where it was dropped (1.6.148)
 cpp_item(concept(_, _, _), []) :- !.                                                               % C++20: a constraint, checked where a template is instantiated
-cpp_item(namespace(L, N, Is), [namespace(L, N, Js)]) :- !, cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
+cpp_item(namespace(L, N, Is), Out) :- ( nb_current('$cpp_ns_at', At0) -> true ; At0 = [] ), atom(N), N \== anon, !, append(At0, [N], At1), nb_setval('$cpp_ns_at', At1),   % the namespaces around the item (1.6.196, cpp_ns_before_enum/4)
+    ( catch(cpp_ns_item_in(L, N, Is, Out), E, ( nb_setval('$cpp_ns_at', At0), throw(E) )) -> nb_setval('$cpp_ns_at', At0) ; nb_setval('$cpp_ns_at', At0), fail ).
+cpp_item(namespace(L, N, Is), Out) :- !, cpp_ns_item_in(L, N, Is, Out).
 cpp_item(extern_c(L, Is), [extern_c(L, Js)]) :- !, cpp_items(Is, Js).
 cpp_item(using(L, U), Is) :- cpp_cplxlit_using(U, Sx), \+ cpp_cplxlit_covered(Sx), !, nb_getval('$cpp_cplxlit', C0), cpp_relops_join(C0, Sx, C), nb_setval('$cpp_cplxlit', C), cpp_item(using(L, U), Is).   % <complex>'s literal operators made visible at namespace scope (0.179): noted, and the using taken as before
 cpp_item(using(L, U), [using(L, U)]) :- ( cpp_hdr_using(U, Us) ; cpp_hdr_type_using(U, Us) ), !, ( nb_current('$cpp_usings', U0) -> true ; U0 = [] ), append(Us, U0, U1), nb_setval('$cpp_usings', U1).   % a header namespace's names at namespace scope (0.160): in force for the rest of the unit -- and a using-declaration of its keyed TYPE (0.161), which a block takes by the substitution of 0.121 (cpp_stmts)
@@ -1635,6 +1616,7 @@ cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0),
     cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), cpp_fold_enumerators(L, Es0, 0, [], Es), E =.. [F, Tag, Es].
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
+cpp_ns_item_in(L, N, Is, [namespace(L, N, Js)]) :- cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
 cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(none, I, E), !.
 %% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
@@ -1650,6 +1632,10 @@ cpp_global_decl(L, Sto, B, Vs0, Out) :- member(V9, Vs0), cpp_ref_place_var(V9, _
     findall(V, ( member(V0, Vs0), ( cpp_ref_place_var(V0, V1) -> V = V1 ; V = V0 ) ), Vs), cpp_global_decl(L, Sto, B, Vs, Out).
 cpp_global_decl(_, _, _, [var(N, ref(Q, _), member(id(Obj), F))], []) :- is_list(Q), memberchk('$anon_bit', Q), !,
     nb_setval('$cpp_anon_bits', yes), assertz('$cpp_anon_bit'(N, Obj, F)).
+cpp_global_decl(L, Sto, B, [var(N, T00, I0)], Out) :- Sto \== extern, atom(N), I0 \== none, cpp_ref_written(T00, T0), \+ cpp_thread_local_q(B),   % A REFERENCE THAT THE RUN TIME BINDS (1.6.196, cpp_static_ref/5)
+    cpp_unknown_decl_check(L, [var(N, T0, I0)]), cpp_global_ref_check([var(N, T0, I0)]), ( cpp_global_ref_decls(L, none, Sto, B, N, T0, I0, Out) -> true ; cpp_static_ref_note(N, T0, I0), fail ), !.
+cpp_global_decl(L, Sto, B, Vs, Out) :- Vs = [_, _|_], Sto \== extern, member(var(N9, T90, I9), Vs), atom(N9), cpp_ref_written(T90, T9), catch(cpp_static_ref(none, T9, I9, _, _), _, fail), !,   % ... each declarator a declaration of its own where one is
+    findall(declaration(L, Sto, B, [V]), member(V, Vs), Ds), cpp_items(Ds, Out).
 cpp_global_decl(L, extern, B, Vs, Out) :- Vs \== [],   % AN `extern' DEFINITION WHOSE INITIALIZER THE RUN TIME MAKES (1.6.172; [basic.def]/2, [basic.start.dynamic]/1): `extern const int dyn = f();', `extern const Pt p = {f(), 2};', `extern int e = f();' and `extern const S es(3);' over a constructor that is no constexpr define objects of external linkage ('$cpp_extern_var') and are made before main, as the declarations with no `extern' are; they were `not lowered yet: global_init(call(id(f),[]))' and `dynamic_initialization_of_global(es,'S')', the dynamic roads being the plain definitions' alone
     forall(member(var(N, T, I), Vs), ( atom(N), I \== none, T \= fn(_, _, _) )),
     member(var(N1, T1, I1), Vs), ( cpp_runtime_init(I1) -> true ; catch(cpp_global_object(none, N1, T1, I1, _), _, fail) ), !,

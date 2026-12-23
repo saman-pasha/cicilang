@@ -191,6 +191,7 @@ cpp_eval_stmt(using(_, _), Env, Env, next) :- !.   % A USING-DECLARATION OR -DIR
 cpp_eval_stmt(assume(_, _), Env, Env, next) :- !.
 cpp_eval_stmt(declaration(_, _, _, Vars), Env0, Env, next) :- !, cpp_eval_decls(Vars, Env0, Env).
 cpp_eval_stmt(expr(_, bind_ref(P, E)), Env, Env, next) :- !, cpp_eval_arg(ref([], none), E, Env, '$val'(A)), cpp_eval_store(P, A, Env, _).   % A REFERENCE MEMBER BOUND in a constructor (0.257): its slot holds the referent's address, as the lowering binds it (ir_bind_ref/2) -- std::vector's `__destroy_vector(vector &__vec) : __vec_(__vec)'
+cpp_eval_stmt(expr(L, born(P, E)), Env0, Env, R) :- !, cpp_eval_stmt(expr(L, assign('=', P, E)), Env0, Env, R).   % an object's birth (1.6.196)
 cpp_eval_stmt(expr(_, E), Env0, Env, next) :- !, cpp_eval_effect(E, Env0, Env, _).
 cpp_eval_stmt(return(_, E), Env, Env, ret(V)) :- memberchk('$retref'-yes, Env), !, cpp_eval_arg(ref([], none), E, Env, '$val'(V0)), cpp_eval_conv_ret(Env, E, V0, V).   % a reference's return: the place (0.168)
 cpp_eval_stmt(return(_, E), Env, Env, ret(V)) :- !, cpp_eval_expr(E, Env, V0), cpp_eval_conv_ret(Env, E, V0, V).
@@ -207,12 +208,14 @@ cpp_eval_stmt(for(_, Init, C, Step, S), Env0, Env, R) :- !, length(Env0, N0),
     ( Init == none -> Env1 = Env0 ; cpp_eval_stmt(Init, Env0, Env1, next) ),
     cpp_eval_for(C, Step, S, Env1, Env2, R), length(Env2, N2), K is N2 - N0, cpp_eval_drop(K, Env2, Env).
 cpp_eval_stmt(switch(_, E, S), Env0, Env, R) :- !, cpp_eval_effect(E, Env0, Env1, V),
-    ( S = block(Is) -> true ; Is = [S] ), cpp_eval_switch_flat(Is, Flat),
+    ( S = block(Is) -> true ; Is = [S] ), cpp_eval_switch_flat(Is, Flat), cpp_eval_nested_hit(Is, Env1, V, Hit),
     (   append(_, [label(C)|Rest], Flat), C \== default, cpp_eval_expr(C, Env1, CV), CV == V -> true
     ;   append(_, [label(default)|Rest], Flat) -> true
     ;   Rest = [] ),
-    length(Env1, N0), cpp_eval_switch_run(Rest, Env1, Env2, R1), length(Env2, N2), K is N2 - N0, cpp_eval_drop(K, Env2, Env),
+    length(Env1, N0), ( Hit \== none -> cpp_eval_enter(Is, Hit, Env1, Env2, R1) ; cpp_eval_switch_run(Rest, Env1, Env2, R1) ), length(Env2, N2), K is N2 - N0, cpp_eval_drop(K, Env2, Env),
     ( R1 == break -> R = next ; R = R1 ).
+cpp_eval_stmt(case(_, _, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).   % a nested label that the evaluation passes (1.6.196)
+cpp_eval_stmt(default(_, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).
 cpp_eval_stmt(for_each(_, var(N, _, _), Range, S), Env0, Env, R) :- !, cpp_eval_place(Range, Env0, arr(L)), cpp_eval_foreach(L, N, S, Env0, Env, R).
 cpp_eval_while(C, S, Env0, Env, R) :- cpp_eval_step,
     ( C == none -> CV = 1 ; cpp_eval_effect(C, Env0, Env1, CV) ), ( C == none -> Env1 = Env0 ; true ),
@@ -894,6 +897,23 @@ cpp_global_agg(N, V) :- atom(N), atom_concat('$cpp_gagg:', N, K), nb_current(K, 
 cpp_global_ref(N, P) :- atom(N), ccl_locals(Fs), ( ccl_frame_with(Fs, N, F) -> memberchk('$lagg'(N)-agg(T, '$value'(P)), F) ; atom_concat('$cpp_gagg:', N, K), nb_current(K, agg(T, '$value'(P), global)) ), cpp_eval_ref_type(T), P = ptr(_, _).
 cpp_agg_value(_, '$value'(V0), V) :- !, V = V0.   % a constexpr local object's VALUE itself (0.257)
 cpp_agg_value(T, Init, V) :- cpp_eval_init(T, Init, [], _, V).
+%% A LABEL IN A NESTED STATEMENT OF THE SWITCH'S BODY (1.6.196; [stmt.switch]/4): `constexpr int d(int c) { ... switch (c % 4) { case
+%% 0: do { n++; case 3: n++; ... } while (--k > 0); }' is a constant expression, the evaluation going on from the label, in the
+%% middle of the block, the branch or the loop that holds it: Hit the label that the value takes where it is a nested one,
+%% `none' where the body's own level holds it or no nested label is there
+cpp_eval_nested_hit(Is, Env, V, Hit) :- findall(X, ck_nested_label(Is, X), Xs), Xs \== [], !, ck_case_flat(Is, Fl),
+    ( member(H, Fl), H = case(_, C, _), cpp_eval_expr(C, Env, CV), CV == V -> true ; member(H, Fl), H = default(_, _) -> true ; H = none ), ( memberchk(H, Xs) -> Hit = H ; Hit = none ).
+cpp_eval_nested_hit(_, _, _, none).
+cpp_eval_enter([I|Is], H, Env0, Env, R) :- ( I = '$splice'(Ss) -> append(Ss, Is, Is1), cpp_eval_enter(Is1, H, Env0, Env, R) ; ck_own_label(I, H) -> cpp_eval_into(I, H, Env0, Env1, R1), ( R1 == next -> cpp_eval_switch_flat(Is, Flat), cpp_eval_switch_run(Flat, Env1, Env, R) ; Env = Env1, R = R1 ) ; cpp_eval_enter(Is, H, Env0, Env, R) ).
+cpp_eval_into(case(L, C, S), H, Env0, Env, R) :- !, ( H == case(L, C, empty) -> cpp_eval_stmt(S, Env0, Env, R) ; cpp_eval_into(S, H, Env0, Env, R) ).
+cpp_eval_into(default(L, S), H, Env0, Env, R) :- !, ( H == default(L, empty) -> cpp_eval_stmt(S, Env0, Env, R) ; cpp_eval_into(S, H, Env0, Env, R) ).
+cpp_eval_into(label(_, _, S), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env, R).
+cpp_eval_into(block(Ss), H, Env0, Env, R) :- length(Env0, N0), cpp_eval_enter(Ss, H, Env0, Env1, R), length(Env1, N1), K is N1 - N0, cpp_eval_drop(K, Env1, Env).
+cpp_eval_into(if(_, _, T, E), H, Env0, Env, R) :- ( ck_own_label(T, H) -> cpp_eval_into(T, H, Env0, Env, R) ; cpp_eval_into(E, H, Env0, Env, R) ).
+cpp_eval_into(while(_, C, S), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env1, R1), ( R1 = ret(_) -> Env = Env1, R = R1 ; R1 == break -> Env = Env1, R = next ; cpp_eval_while(C, S, Env1, Env, R) ).
+cpp_eval_into(do(_, S, C), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env1, R1), ( R1 = ret(_) -> Env = Env1, R = R1 ; R1 == break -> Env = Env1, R = next ; cpp_eval_while(C, S, Env1, Env, R) ).
+cpp_eval_into(for(_, _, C, Step, S), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env1, R1),
+    ( R1 = ret(_) -> Env = Env1, R = R1 ; R1 == break -> Env = Env1, R = next ; ( Step == none -> Env2 = Env1 ; cpp_eval_effect(Step, Env1, Env2, _) ), cpp_eval_for(C, Step, S, Env2, Env, R) ).
 cpp_eval_switch_flat([], []).
 cpp_eval_switch_flat([case(_, C, S)|Is], [label(C)|Flat]) :- !, cpp_eval_switch_flat([S|Is], Flat).
 cpp_eval_switch_flat([default(_, S)|Is], [label(default)|Flat]) :- !, cpp_eval_switch_flat([S|Is], Flat).
