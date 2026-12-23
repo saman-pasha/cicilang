@@ -4817,7 +4817,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   checks of 1.6.120. (1.6.120)
 - Designated initializers work in arrays and nested (`[3] = x`, `.a.b = y`); a global's list is made positional
   (`ccl_init_norm`, C 6.7.9). `offsetof` folds through members, elements and anonymous members (`ccl_offsetof`).
-  `test/c/run/designated.c`. (0.108)
+  `test/c/run/designated.c`. A GLOBAL UNION KEEPS THE MEMBER THAT ITS LIST GIVES LAST (1.6.196; C17 6.7.9/19): `union u {
+  int i; char c[4]; } u = { .i = 5, .c = { 'a' } };` was 5, the first one, with no word, where clang has 97. The list's
+  slots are kept with the greatest place so far, so an item past every one before it is looked for nowhere, and they are
+  written out sorted by their places (`ccl_init_place/6`, `ccl_init_set/5`, `ccl_init_take/4`).
+  `test/c/group196/P/desig1.c`, `desig2.c`; the growth check's `desig`. (0.108, 1.6.196)
 - Tentative definitions are one object (C 6.9.2; `ir_flush_tentatives`). An array argument to a function without a
   prototype decays. (0.108)
 
@@ -4832,10 +4836,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_env_member/2`), a lambda's head too since 0.187, which handed on the list of every name and walked it to its
   end at each name it asked. Why: a replace dropped C++'s class names. (0.44, 0.46, 0.187)
 - The table kept while parsing: `'$ccl_scope'` the OPEN frames of Name-Type, innermost first, `[]` at file scope
-  (pushed by `ccl_compound`, and at a function's parameters only when `{` is next); `'$ccl_gscope'` the file scope;
-  `'$ccl_typedefs'`; `'$ccl_tags'` (a C++ class without its bodies, `ccl_slim_members`) -- these three in 128 buckets
-  each since 0.120 (the Tables topic of Time and memory); `'$ccl_enums'`. `library(ccl_infer)` answers over it
-  (`ccl_type_of/2`, `ccl_resolve_type/2`, `ccl_size_of/2`, LP64). Reader `k25`. (M1b, 0.120)
+  (pushed by `ccl_compound`, and at a function's parameters only when `{` is next), each a frame `fr(Cs, M, L)`
+  (`ccl_fr_push/1`, `ccl_fr_add/2`, `ccl_fr_find/3`; the Tables topic of Time and memory); `'$ccl_gscope'` the file
+  scope; `'$ccl_typedefs'`; `'$ccl_tags'` (a C++ class without its bodies, `ccl_slim_members`); `'$ccl_enums'`, the
+  enumerators -- these four in 128 buckets each, the first three since 0.120. `library(ccl_infer)` answers over it
+  (`ccl_type_of/2`, `ccl_resolve_type/2`, `ccl_size_of/2`, LP64). Reader `k25`. (M1b, 0.120, 1.6.196)
+- AN ENUMERATOR OF C'S FILE SCOPE IS DECLARED BY ITS ENUM'S TAG AND ITS FIRST ENUMERATOR, `'$enumr'(Tag, First)`
+  (1.6.196; `ccl_declare_enumr/2`, `ccl_gdeclared/2`, `ccl_enumr_members/3`): each entry held the enum's whole list, so
+  an enumeration of N names wrote N lists of N names -- 2,000 names 13.5 s of a read and 1,060 MB, and they take 0.4 s
+  --, and each question of an enumerator's type or value walked one. The list is found among the tag's entries by its
+  first enumerator, since a block's enum may stand before the file's under one tag; what is asked of an enum -- whether
+  an int holds it, its best type, its signedness -- is told once an enum (`ccl_enum_memo/4`, `ccl_enumr_int/2`).
+  `test/c/group196/P/longenum1.c`, `longenum2.cpp`; the growth check's `enum`, `enums` and `xenum`. (1.6.196)
 - `ccl_declare/2` puts a name in the innermost open frame, else `ccl_gdeclare/1`; `ccl_declared/2` asks the open frames,
   then `ccl_gdeclared/2`; `ccl_scope/1` answers all frames, file scope last; `ccl_locals/1` the open ones;
   `ccl_scope_add/1` adds a list. Why: `nb_getval/2` copies, and a local must not copy the file scope. AT FILE SCOPE
@@ -4847,9 +4859,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   table set once, the unit's own items before its includes' (`ccl_own_first`). Why: per item it was quadratic, and a
   unit's own definition shadows a header's declaration. (0.78)
 - Answers are cached: `ccl_cached/4` for small values, `ccl_cached_named/4` with a global per name for large ones.
-  `ccl_tables_changed/0` empties them wherever a table is written. A cached predicate is not re-entrant. (2026-09-06)
+  `ccl_tables_changed/0` empties them wherever a table is written, by a new generation of each (1.6.196). A cached
+  predicate is not re-entrant. (2026-09-06, 1.6.196)
 - An enumerator is of its ENUM's type in C++ ([dcl.enum]/5) and an `int` in C and for an unnamed enum
-  (`ccl_type_of(id(N))` through `ccl_enumerator_type/3`): the table of values keeps each enumerator's enum beside its
+  (`ccl_type_of(id(N))` through `ccl_enumerator_type/2`): the table of values keeps each enumerator's enum beside its
   value, `'$t'(Name)-Tag`, and a scoped enum's tag as `'$s'(Tag)-1` (the parser's `ccl_declare_enumerators/2`, which
   declares the enumerator with that type, and the bulk noter's `ccl_collect_enum_tags/4`). A compound key never answers
   a lookup of a value by name, so every writer, save and restore of the table carries the two kinds of entry without a
@@ -4866,7 +4879,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang++ has 7 and 8), else refuses the program's own, in clang++'s words since 1.6.94, `expression is not an integral
   constant expression` (`test/cpp/enumnotconst.cpp`); it took the value after the one before it, silently. The next
   value is wide (`ccl_w_add/3`), past 2^60 a `big(_)`, and an enumerator of a value no int holds is typed as a literal
-  of it, an int else (`ccl_enumerator_type/3`, `ir_expr(id(N))` over `ir_expr(int(V))`): `i32 18446744073709551600`
+  of it, an int else (`ccl_enumerator_type/2`, `ir_expr(id(N))` over `ir_expr(int(V))`): `i32 18446744073709551600`
   reached LLVM. `enumconstexpr.cpp`, `test/c/run/enumfloat.c`. (0.100, 0.127, 0.160)
 - AN ENUMERATOR'S VALUE THAT NAMES ANOTHER ENUM'S, A HEADER'S OR A CONSTANT (0.195): the bulk noter sets the unit's table
   once, at the end, and folded each enum with its own enumerators alone, so `enum B { Y = X + 1 };` after `enum A { X = 5
@@ -5396,7 +5409,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and before a statement -- `[[fallthrough]];` in a switch was a list literal, `not lowered yet:
   list_literal_with_no_type_given` (1.6.82; `ccl_statement_//2`, `test/c/run/c23stmtattrs.c`) --; and `enum E : unsigned
   char` (`ccl_enum_base//1`, `enum_base(T)` the first member), its enumerators of its type (`ccl_enum_typed/2`,
-  `ccl_enumerator_type/3`; each a syntax error under -std=c17 until 1.6.84, `gnusync.c`); from C23, `auto x = e` deduced
+  `ccl_enumerator_type/2`; each a syntax error under -std=c17 until 1.6.84, `gnusync.c`); from C23, `auto x = e` deduced
   (`ccl_auto_decl/5`); `static_assert(e[, "msg"])` at file scope and in a block. `_Static_assert` is read in every C.
   (0.57, 1.6.84)
 - C23'S WORDS BELOW C23 ARE CLANG'S (1.6.85; `ccl_primary_//3`, `dr_c23_stop/4` over the tokens where the read stopped,
@@ -5510,7 +5523,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN ENUM WITH A FIXED UNDERLYING TYPE IS ITS BASE'S SIZE AND ITS ENUMERATORS ARE OF ITS TYPE (C23 6.7.2.2/5, /15;
   [dcl.enum]; 0.194): in C23 a named enum with a written base is noted as C++'s are (`ccl_enum_typed/2` in the bulk
   noter's `ccl_collect_enum_tags/4` and the parser's `ccl_declare_enumerators/2`), its enumerators typed `enum(Tag, Ms)`
-  (`ccl_enumerator_type/3`), and `enum E` named alone resolves to the tag's members, its base among them, in C and C++
+  (`ccl_enumerator_type/2`), and `enum E` named alone resolves to the tag's members, its base among them, in C and C++
   (`ccl_resolve_base/3` on `enum(Tag, none)`): `sizeof(Y)` of `enum Big : unsigned long long` and `enum E e;` were an
   int's 4. `c23enum.c` (`-std=c23`), `enumelab.cpp`.
 - A static assertion is CHECKED where it folds: in C at the read (`ccl_assert_holds/3` throws
@@ -7227,9 +7240,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   file did not find stops the build since 1.6.22. A build with no error says nothing still. (0.44, 0.290, 1.6.22)
 - `ccl_with_file/2` saves and restores around a nested read, on success, failure and a throw: `'$ccl_file'`, the
   env's names (`ccl_env_names/1`, put back by `ccl_env_put/1`), `'$ccl_far'`, `'$ccl_macros'`, the tables
-  (`'$ccl_scope'`, `'$ccl_gscope'`, `'$ccl_typedefs'`, `'$ccl_tags'`; the last three bucket by bucket, `ccl_tab_save/2`
-  and `ccl_tab_restore/2`), `'$ccl_enums'` and `'$ccl_expansions'`. `ccl_tables_changed` follows the restore. (M1b,
-  0.120, 0.187)
+  (`'$ccl_scope'`, `'$ccl_gscope'`, `'$ccl_typedefs'`, `'$ccl_tags'`, `'$ccl_enums'`; the last four bucket by bucket,
+  `ccl_tab_save/2` and `ccl_tab_restore/2`) and `'$ccl_expansions'`. `ccl_tables_changed` follows the restore. (M1b,
+  0.120, 0.187, 1.6.196)
 - A `.pl` include is a macro file (owner's rule): `ccl_load_macros/2` loads it, and the node is
   `macros(Path, [macro(CName, Pred, Arity | dcg) ...])`. (M1b)
 - **THE FILES THAT A MACRO FILE LOADS BY A DIRECTIVE ARE ITS UNIT'S TOO** (0.282): a macro file may load another --
@@ -13660,7 +13673,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   names the enum by its tag alone, and its members are the tag's. Until 1.6.106 each such enum was an int: `a.u = 2;
   return a.u;` over `enum U u : 2` gave -2. `test/c/run/enumtypes.c`, `test/cpp/run/enumkept.cpp`. (1.6.106)
 - ... AND ONE THAT AN INT OR AN UNSIGNED INT HOLDS NOT IS THE LONG THAT HOLDS IT (1.6.109, reader 258; clang's
-  `ActOnEnumBody`; `ccl_enum_best/2`, `ccl_enum_wide/1`, `ccl_enum_typed/2`, `ccl_enumerator_type/3`,
+  `ActOnEnumBody`; `ccl_enum_best/2`, `ccl_enum_wide/1`, `ccl_enum_typed/2`, `ccl_enumerator_type/2`,
   `ccl_size_align/3`, `ir_base/2`): in C, with a negative value an int where each value fits one, else a long, else a
   long long; with none an unsigned int, else an unsigned long; its size, its LLVM type and its sign that type's, and an
   enumerator that no int holds of that type, `sizeof F1` eight -- a C named enum's enumerators name their enum in the
@@ -13668,7 +13681,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   -1, F1 = 0x100000000 }` stored F1 as 0, and `F1 > 0` was false. `test/c/run/wideenums.c`,
   `test/cpp/run/wideenumscpp.cpp`; the driver gate's checks of 1.6.109. (1.6.109)
 - ... AND ITS ENUMERATORS (1.6.110, reader 259; C23 6.7.2.2, clang in C17 too; `ccl_type_of/2`,
-  `ccl_c_int_enumerator/2`, `ccl_enumerator_type/3`, `ir_expr_/4`): in C an enumerator of an enum whose values all fit
+  `ccl_c_int_enumerator/2`, `ccl_enumerator_type/2`, `ir_expr_/4`): in C an enumerator of an enum whose values all fit
   an int is an int, and of one with a value that an int holds not the enum's type, every enumerator of it: `U0 > -1` of
   `enum U { U0, U1 = 0x80000000 }` is 0, `sizeof(N0)` of `enum N { N0 = -1, N1 = 0x80000000 }` 8; the table names an
   enumerator by its enum still, for the comparison of two enumerations' words, and the lowering takes the enumerator's
@@ -13734,7 +13747,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   aarch64-linux-gnu-gcc under qemu both ways by the cross gate (0.131). (M3, 0.131)
 - AN UNNAMED BIT-FIELD TAKES NO PART IN AN INITIALIZATION, A COPY OR A BINDING (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8,
   [dcl.struct.bind]/5; `ccl_init_at/3`, `ccl_init_left/3`, asked by `ir_init_items/4`, `ir_gelide/4`, `ir_gvalues/4`,
-  `ir_ginit_rec/4`, `ccl_init_place/5`, `ck_slot/6`, `cpp_agg_inits/6`, `cpp_agg_values/3`): `struct { int a; int : 4;
+  `ir_ginit_rec/4`, `ccl_init_place/6`, `ck_slot/6`, `cpp_agg_inits/6`, `cpp_agg_values/3`): `struct { int a; int : 4;
   int b; } z = { k, k + 1 };` in a function gave the second item to the bit-field and b was 0, with no word, and `int :
   0` was `no member named 'anon'`, which the copy of any C++ class with a constructor and an unnamed bit-field was too.
   AN ANONYMOUS STRUCT OF A C++ CLASS, whose members are the class's own, KEEPS ITS BOUNDS (`cpp_anon_bounds/2`): a
@@ -17697,7 +17710,8 @@ in the first topic (The ccllib gate).
   function. `test/c/run/longjmps.c` (functions that catch their own jumps, by each head, and one whose setjmp of its own
   buffer is in a branch); refused, `test/c/safe/lj_fn_value.c` (a signal's handler), `lj_fn_global.c`,
   `lj_late_setjmp.c`, `lj_head_call.c`. (1.6.17)
-- A `goto` IS AN EDGE OF THE FLOW (0.133; `ck_walk_body`, `'$ck_bpath'`, `'$ck_fwd'`, `'$ck_back'`, `'$ck_seed'`): every
+- A `goto` IS AN EDGE OF THE FLOW (0.133; `ck_walk_body`, `'$ck_bpath'`, `'$ck_fwd'`, `'$ck_back'`, `'$ck_seeds'`, each
+  label's entries under its own name since 1.6.196, `ck_label_note/2`, `ck_fwd_take/2`, `ck_backs/1`): every
   frame the check pushes has an id, and a label is where a goto's state -- the frames it leaves closed, their defers run,
   their owners consumed or leaked, their borrows dangling, as a `break` closes them -- joins the state that falls
   through. A FORWARD goto's state waits for its label; a BACKWARD one, the label walked already, is closed down to the
@@ -19237,10 +19251,11 @@ in the first topic (The ccllib gate).
   (`ccl_cpp_units/2`), builds the table again, and runs `ir_cpp_prelude/0`. Then come the check
   (`ccl_check_noted/1`), the drains, every item, and the text (`ir_assemble/1`). A phase that merely fails names
   itself: `ir_fail(phase(desugaring | check | lowering))`. (M2, 0.53)
-- Each item is lowered inside `\+ \+` (`ir_items/1`). A function's text goes to a global of its own (`'$ir_fdef:K'`,
-  `ir_add_fdef/1`). An item that merely fails is `ir_fail(item(W))` (`ir_item_name/2`). An error inside an item carries
+- Each item is lowered inside `\+ \+` (`ir_items/1`). A function's text goes to a global of its own (`'$ir_fdefs:K'`, a
+  log's entry, `ccl_log_add/2`), and so do each line of the body that is lowered, each string, global, struct type and
+  external (1.6.196, the Tables topic of Time and memory). An item that merely fails is `ir_fail(item(W))` (`ir_item_name/2`). An error inside an item carries
   the item (`ir_item_error/2`: `item(W, raised(E))`); a `not_lowered` passes as it is, and the C++ trace prints it
-  with the whole item (`item_failed(X, I)`). (0.54, 0.80)
+  with the whole item (`item_failed(X, I)`). (0.54, 0.80, 1.6.196)
 - `ir_fail(What)` throws `error(not_lowered(What), Where)`. A C++ form that the desugaring removes is refused by name
   if one arrives: in `ir_item` (`operator`, `member_of_class`, `class`, `constructor`, `destructor`, `method`,
   `template`), `ir_expr` (`lambda`, `throw`) and `ir_base` (`class`, `auto`). Namespace and `extern_c` items lower
@@ -21160,7 +21175,11 @@ in the first topic (The ccllib gate).
   decides. C ALONE: in C++ a condition is converted to bool, clang's builder meets that conversion where it asks for the
   operator, and it knows a constant alone -- `if (i * 0) { k = 1 << 40; }` says its shift's word in C++ --, so C++ keeps
   the constant's rule. Each such word was said. `test/c/cfgknown.c`, `test/cpp/cfgknown.cpp`, `test/c/unsequenced.c`;
-  the driver gate.
+  the driver gate. A CHAIN OF LOGICAL OPERATORS IS WALKED ONCE (1.6.196; `ir_us_logic/4`, `ir_cfg_join/6`,
+  `ir_us_fold/2`): the sequence walk of an operator gives its two sides, whether it can be true and can be false, to the
+  operator over it, made of its operands' sides alone; each level asked the levels below it again, and those the ones
+  below them, so a condition of 75 `a != N &&` took 8 million steps of the engine and one of 150 took 56, where they take
+  1 and 2.7. `test/c/group196/P/logic1.c`; the growth check's `logic`. (1.6.168, 1.6.196)
 - ... A VALUE THROWN AWAY WHERE NO PATH REACHES ITS PART, AND THE ORDER OF A FULL EXPRESSION'S END (1.6.168; clang's
   Expr::isUnusedResultAWarning names a conditional's last arm and a comma's right operand, and Sema::ActOnFinishFullExpr
   says the value thrown away, then CheckCompletedExpr's conversions and comparisons, then the sequence check;
@@ -21561,10 +21580,11 @@ in the first topic (The ccllib gate).
   tokens show none; A SPECIFIER WRITTEN TWICE, `packed` THAT PACKS NOTHING AND A DOUBLE THAT ROUNDS TO ZERO are scanned
   again over the whole file's, and each word that the file's own tokens did not give is said -- THE WHOLE FILE ONLY WHERE
   A MACRO THAT IT NAMES HOLDS WHAT THE SCAN READS (`dr_macro_holds/2`, `dr_used_macros/2`,
-  `dr_reached_macros/2`, each macro reached once since 1.6.196, `dr_body_has/3`): a qualifier, a storage word, a sign, a record's key or an attribute; a floating token of value zero;
-  a number that only an unsigned type holds or a literal that has a word; in its own body or in a macro's that it names,
-  six deep. A file of 22,500 lines over six headers' macros and five of its own, none of them such, builds in 66 s,
-  1.6.166's 64; the first form read every file so, 77 s. Each stands at the line
+  `dr_reached_macros/2`, each macro reached once since 1.6.196, `dr_body_has/3`): a qualifier, a storage word, a sign, a
+  record's key or an attribute; a floating token of value zero; a number that only an unsigned type holds or a literal
+  that has a word; in its own body or in a macro's that it names, six deep (the growth check's `web`: the walk asked a
+  macro again at every road to it). A file of 22,500 lines over six headers' macros and five of its own, none of them
+  such, builds in 66 s, 1.6.166's 64; the first form read every file so, 77 s. Each stands at the line
   that uses the macro, with clang's note `expanded from macro 'M'` at the #define's line that holds the token -- the
   second of a duplicate, the `!`, the `else`, the `/` --, each of a logical not's two notes with it. `#define NOT(a, b)
   (!a == b)`, `#define TWICE const const int` and `#define TINY 1e-400` said nothing at their uses.
@@ -21587,10 +21607,12 @@ in the first topic (The ccllib gate).
   an `#undef` is no macro's; a use before the file's first such line, and a macro of a header, the run's table's. A macro that
   the file `#undef`s before its end is walked too, and a macro's use in another's body by the outer use's line, as clang
   expands it. `test/c/laterwords/mc1.c` to `mc4.c`, `me1.c` to `me13.c`. ONE WALK OF THE LINES KEEPS EVERY
-  NAME'S (1.6.196, `dr_defs_walk/3`, `dr_defs_keep/2`): the memo kept the last name's lines alone, so once a macro that the
+  NAME'S (1.6.196, `dr_defs_table/2`, `dr_defs_put/3`): the memo kept the last name's lines alone, so once a macro that the
   file uses held a specifier every identifier that was not the one before walked the whole file, and `-fsyntax-only` was
   quadratic in the file's length -- `#define CTX const int *p, int n` over 400 functions, 1,600 lines, 16 s where it is
-  2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. (1.6.188, 1.6.196)
+  2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. The skipped groups are
+  walked beside the lines (`dr_live_line/5`), where each line was held to every group: `test/c/group196/P/macros2.c`, the
+  growth check's `conds`. (1.6.188, 1.6.196)
 - ... A DEPRECATED NAME THROUGH A FUNCTION-LIKE MACRO AND A VALUE THAT A HEADER'S MACRO WRITES (1.6.167;
   `dr_dep_macro/6`, `dr_obj_define_at/4`, `dr_macro_chain/3`, `dr_io_mnote/3`): `#define OLD(x) old(x)` has clang's note
   at the line of the #define that holds the name, as an object-like macro's had (1.6.125); and the note of a
@@ -22205,7 +22227,7 @@ in the first topic (The ccllib gate).
   typedef, `'AT'` (1.6.111; C's `'$ta'(Name)-Typedef` beside its value, `ccl_typedef_enum/2`); a cast to an integer
   none. It compared with no word. The driver gate's checks of 1.6.109 and 1.6.111. (1.6.109, 1.6.111)
 - C++: AN UNNAMED ENUM THAT A TYPEDEF NAMES IS OF THAT NAME (1.6.111; [dcl.enum]/5, [dcl.typedef]/9;
-  `ccl_typedef_enum/2`, `ccl_collect_typedef_enum/3`, `ccl_enumerator_type/3`): each enumerator of `typedef enum { A0,
+  `ccl_typedef_enum/2`, `ccl_collect_typedef_enum/3`, `ccl_enumerator_type/2`): each enumerator of `typedef enum { A0,
   A1 } AT;` is an `AT`, its enum's name beside it (`'$t'(A0)-'AT'`) in the read's table and in the passes' rebuild, the
   first typedef's; it was an int, so that `f(A0)` over `int f(AT)` was `no matching function for call to 'f'` and `a ==
   A1` of `AT a` compared two enumerations. An enum with no typedef keeps its enumerators ints. Fixture `enumdeduce.cpp`.
@@ -23506,7 +23528,8 @@ in the first topic (The ccllib gate).
 - Large text is built a hundred items at a time, each chunk inside `\+ \+` (`ccl_ast_chunks`, `ccl_sum_chunks`).
   (0.71)
 - `ck_items` scopes each checked function and `ir_items` each lowered item. A function's text is a global of its own
-  (`'$ir_fdef:K'`, `ir_add_fdef/1`), never a list copied at each addition. (0.80)
+  (`'$ir_fdefs:K'`), never a list copied at each addition (0.80), as every entry of a log is since 1.6.196 (the next
+  topic). (0.80, 1.6.196)
 - Each emission road of the desugaring runs inside `\+ \+`: `cpp_instantiate_class_` (an instance's whole body),
   `cpp_make_lazy`, `cpp_use_fn`, `cpp_instantiate_function_`, `cpp_make_member`, `cpp_nested_class`, `cpp_hdr_load`,
   `cpp_implicit_copy_ctor`, `cpp_implicit_assign`. Their facts and globals survive. (0.68, 0.80)
@@ -23525,6 +23548,55 @@ in the first topic (The ccllib gate).
   once per unit tree (per-item writes were quadratic), and the file scope is its own table (`'$ccl_gscope'`, in buckets
   since 0.120, below): `'$ccl_scope'` holds only the open frames, and `ccl_declare/2` and `ccl_declared/2` never copy
   the headers' names.
+- WHAT A RUN ONLY ADDS TO IS A KEY AN ENTRY (1.6.196; `ccl_log_open/1`, `ccl_log_add/2`, `ccl_log_item/3`,
+  `ccl_log_list/2`, `ccl_log_back/2`): a list in a global that takes one entry more is copied whole at each entry, so
+  the build's time grew as the square of the file. A LOG is a count, the global `G` itself, and the K-th entry the
+  global `G:K` (0.294's macro names were the first): an entry costs one write of itself, and a count put back drops the
+  entries after it, so a run saves it and restores it as it did the list. The logs: the lines of the body that is
+  lowered and its allocas (`'$ir_body'`, `'$ir_allocas'`), the unit's strings, structs, globals, tentative ones,
+  functions and externals (`'$ir_strings'`, `'$ir_structs'`, `'$ir_gdefs'`, `'$ir_tent'`, `'$ir_fdefs'`,
+  `'$ir_externs'`), the check's labels, gotos and globals (`'$ck_labels'`, `'$ck_fwd'`, `'$ck_back'`, `'$ck_gs'`,
+  `'$ck_dds'`), a run's macro names (`'$pp_names'`, `'$pp_sguard_no'`) and the keys of a set's buckets. A string's name
+  `@.str.N` takes its number from the log's count, as it did from the list's length, so the IR is the same, byte for
+  byte. One function of 1,000 loops, 24,000 lines of IR, took 21 s in the writes of `'$ir_body'` alone. The growth
+  check's `body`, `strings`, `globals`, `funcs`, `structs`, `labels` and `header`; `test/c/group196/P/strings1.c`,
+  `labels1.c`. (1.6.196)
+- WHAT IS ASKED FOR BY A NAME IS A GLOBAL A NAME, WITH A GENERATION (1.6.196; `ccl_nm_open/1`, `ccl_nm_put/3`,
+  `ccl_nm_get/3`, `ccl_nm_count/3`): a NAMED TABLE `P` keeps its generation, a number, in the global `P`, and each name's
+  value in the global `P=N` beside the generation that wrote it, `nm(G, V)`; a reset raises the generation, so nothing
+  is cleared, and a name of an older one is not there. The lists that `memberchk/2` asked for a name at each name of the
+  file are such tables: the lowering's globals, formats, struct types, declared functions, labels and seen functions
+  (`'$ir_gmap'`, `'$ir_gdecl'`, `'$ir_struct'`, `'$ir_fdecls'` ...), the names that the redefinition's walk has met
+  (`ccl_redef_seen/3`, a table a kind), the program's names (`'$ccl_prog_names'`), the driver's macro memos and the
+  caches of the symbol table (below). `test/c/group196/P/two_a.c` with `two_b.c`, two files of one command whose names
+  are of other kinds; the growth check's `enums`, `globals` and `structs`. (1.6.196)
+- A LONG SCOPE'S OLDER NAMES STAND APART (1.6.196; `ccl_fr_push/1`, `ccl_fr_add/2`, `ccl_fr_in/3`, `ccl_fr_find/3`,
+  `ccl_fr_list/2`): the open scopes of the reader (`'$ccl_scope'`) and of the lowering (`'$ir_env'`, `'$ir_defers'`) are
+  one global each, written at each block that opens or closes and at each name, so a function's locals were copied at
+  each. A frame is `fr(Cs, M, L)`: L its M newest entries, 32 at most, and Cs the numbers of the chunks before them, each
+  a global written once and never again, `'$ccl_frc:C'`, whose number is given to no other chunk -- so a scope that a run
+  saves and puts back holds what it held. A code that wants a frame as a list asks `ccl_fr_list/2`, never the term.
+  `test/c/group196/P/scopes1.c`, `scopes2.c`; the growth check's `names`. (1.6.196)
+- A TEST THAT HAS MORE THAN ONE ANSWER STANDS NOT BEFORE AN EXPENSIVE ONE THAT MAY FAIL (1.6.196): `member(Item, Items)`
+  as a question, with no `once/1`, gives its next answer when the test after it fails, and the test runs again for each.
+  Three such were found by the steps' count at N and at 2N: a call by an overloaded name asked the rule of a call that
+  none fits once an overload (`cpp_no_overload_fits/2`, 40 overloads each called once 4.8 s of a read and now 1.1 s,
+  250 more than 200 s), a global's list of designated items was cut once an item (`ir_gexcess_cut/3`), and a list's items
+  were each looked for among the slots of all before them (`ccl_init_norm/3`, now by the greatest place so far). The
+  growth check's `xover` and `desig`. (1.6.196)
+- A CHAIN'S TYPE IS ASKED AT EACH OF ITS LEVELS, SO WHAT IT ASKS AT ONE IS SHORT (1.6.196; `ccl_type_of/2`,
+  `ccl_one_arith/1`): the check and the lowering ask the type of `a ? 1 : b ? 2 : ...` and of `a + b + c + ...` at each
+  operator, and the answer walks what is below it. Two operands of one plain type that promotes to itself -- `int`,
+  `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
+  operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
+  (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
+- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 21 forms, each a file that awk writes at N and at 4N lines or
+  names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
+  shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
+  mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED
+  WHAT IT COSTS AT 4N: the count of the engine's steps (`statistics(inferences, N)`) at N and at 2N tells a search in
+  clauses, whatever else runs on the box, and tells nothing of a copy or of a native walk (`memberchk/2`, `length/2`),
+  which the processor time alone shows. (1.6.196)
 - The globals are set once per process (`ccl_ensure_globals/0`) and read bare. `ccl_global/3` calls it first, so code
   that the initialization reaches reads with a bare `nb_current(K, V)` (`ccl_set_has/2`, `ccl_set_new_bucket/2`); else
   the initialization re-enters itself. A global that may be unset is read with `nb_current/2` (cocolog 1.12.0), which
@@ -23535,7 +23607,9 @@ in the first topic (The ccllib gate).
   throw (`time_file/2`, `proc_run/4`, a macro call, a candidate check), never around a hot read. (0.46, 0.149)
 - A name set that the parser asks at every identifier is held in buckets, a global each (`ccl_set_has/2`,
   `ccl_set_add/2`, `ccl_set_new/3` over `'$ccl_envs'`, `'$ccl_tmpls'`, `'$ccl_ftmpls'`, and since 0.188 the no-throw
-  names `'$ccl_nxs'`). A bucket's key is the name's
+  names `'$ccl_nxs'`). A QUESTION MAKES NO BUCKET (1.6.196): `ccl_set_has/2` of a name whose bucket nothing had made made
+  it, and the list of the buckets, copied at each new one, grew with the names that the file asks for; the buckets'
+  keys are a log now (`ccl_set_keys/2`). A bucket's key is the name's
   first and last character and its length modulo 7, taken from its list of characters (`ccl_set_bucket/3`:
   `atom_chars/2`, `last/2` and `length/2`, a step each, 0.187; two calls of `sub_atom/5`, clauses over `between/3`
   since cocolog 2.5.0, took 0.68 s where they take 0.39 s for 240,000 keys, the count a read of `<thread>`'s
@@ -23547,9 +23621,11 @@ in the first topic (The ccllib gate).
   that a template head's leave takes away those logged after its mark (`ccl_env_since/2`). A deep grammar rule passes
   `genv` for the global env (`ccl_env_member/2`). A C++ tag is noted without its bodies (`ccl_slim_members/2`,
   `ccl_sum_slim/2`). (0.46, 0.187, 0.188)
-- THREE TABLES ARE BUCKETED (0.120): the file scope `'$ccl_gscope'`, the typedefs `'$ccl_typedefs'` and the tags
-  `'$ccl_tags'` are 128 globals each, `P_0` to `P_127` (`ccl_tab_g/3`), and an entry lives in the bucket its key's
-  characters hash to (`ccl_tab_bucket/2`; a key that is no atom, a method defined out of its class, is in bucket 0,
+- FOUR TABLES ARE BUCKETED (0.120, 1.6.196): the file scope `'$ccl_gscope'`, the typedefs `'$ccl_typedefs'`, the tags
+  `'$ccl_tags'` and since 1.6.196 the enumerators `'$ccl_enums'` are 128 globals each, `P_0` to `P_127`
+  (`ccl_tab_g/3`), and an entry lives in the bucket its key's
+  characters hash to (`ccl_tab_bucket/2`; a mark beside an enumerator, `'$t'(Name)`, hashes as its name,
+  `ccl_tab_mark/2`; another key that is no atom, a method defined out of its class, is in bucket 0,
   which the file scope keeps none of since 0.188, the symbol table's topic). A
   write or a lookup copies ONE bucket, 150 entries at 20,000 names: `ccl_tab_add/2` (one entry, or a bulk grouped by
   bucket), `ccl_tab_find/3` (by key), `ccl_tab_member/3`, `ccl_tab_list/2` (every entry, the buckets concatenated, for a
@@ -23559,7 +23635,7 @@ in the first topic (The ccllib gate).
   gets the first bucket's (every caller asks with the name). The drain functions follow `ccl_tab_list`, which is why the
   lowering version moved. `ck_declare_at/4` asks the open frames and the file scope apart for the same reason (the file
   scope is the LAST frame). Why: 800 file-scope declarations into 3,000 names and 6,000 lookups were 6 of the 15 CPU
-  seconds of a `std::vector` build, and one write was 40 ms at 20,000 names. (0.120, 0.188)
+  seconds of a `std::vector` build, and one write was 40 ms at 20,000 names. (0.120, 0.188, 1.6.196)
 - SEVEN OF THE DESUGARING'S REGISTRIES, lists in a global until 0.119, are facts (0.120): the class typedefs
   `'$cpp_ctype'(Class, Name, Type)`, the enclosing classes `'$cpp_encl'(Nested, Enclosing)`, the static initializers
   `'$cpp_sinit'(Class, Name, Init)`, the lazy library classes `'$cpp_lazy_c'(Class)`, the destructors defined out of their
@@ -23616,27 +23692,31 @@ in the first topic (The ccllib gate).
 ### Caches of the symbol table
 
 - `ccl_cached(Cache, Key, Value, Goal)` keeps the Key-Value pairs found so far in one global, for a term key and a
-  small value: layouts (`'$ccl_laycache'`), `ir_type/2` (`'$ir_tcache'`), `ir_abi/2` (`'$ir_abicache'`). A CACHED ANSWER
+  small value: layouts (`'$ccl_laycache'`), `ir_type/2` (`'$ir_tcache'`), `ir_abi/2` (`'$ir_abicache'`). THE PAIRS STAND
+  BY A WORD OF THE KEY since 1.6.196 (`ccl_cache_word/2`: a type's first specifier or its tag, through pointers and
+  arrays, a member list's first name), a list a word in a named table: one list of them all was copied at each new key,
+  and a file of 1,000 structs wrote its 5,000 types so. A CACHED ANSWER
   IS ONE ANSWER (0.178): the goal of a miss runs under `once/1`, in both forms, as a hit gives one value. A caller that
   backtracked into a first ask got the goal's next answer, and the cache kept that one for every later ask: a struct's
   layout, which has an answer for each member it may skip, laid `I : virtual A` out without A, eight bytes for 24, where
-  `cpp_vprim_inside/1` tested the size after the ask. (0.178)
-- `ccl_cached_named(Prefix, Name, Value, Goal)` keeps a global per name and an index of the names, for a large value:
+  `cpp_vprim_inside/1` tested the size after the ask. (0.178, 1.6.196)
+- `ccl_cached_named(Prefix, Name, Value, Goal)` keeps a global per name, a named table's (1.6.196), for a large value:
   typedefs (`'$ccl_td:'`), tags (`'$ccl_tag:'`), struct forms (`'$ccl_ts:'`), resolutions (`'$ccl_r:'`), the file
   scope (`'$ccl_g:'`), `ck_has_own_array/1` (`'$ck_oa:'`), a summary's tables (`'$ccl_sumload:'`), the asm labels
-  (`'$ccl_asm:'`, 0.194). THE INDEX IS A GLOBAL THAT NO NAME'S OWN IS (0.194; `ccl_cache_index/2`): `'$ccl_cidx'` and the
-  prefix, where a name's global is the prefix and the name. It was the prefix and `names`, the global of the name `names`
+  (`'$ccl_asm:'`, 0.194), an enum's facts by its first enumerator (`'$ccl_ek:'`, `'$ccl_et:'`, 1.6.196). NO GLOBAL OF
+  THE CACHE'S OWN IS A NAME'S (0.194): the prefix alone holds the generation, and a name's global is the prefix, `=` and
+  the name. An index of the names stood at the prefix and `names`, the global of the name `names`
   too: the first ask of that name wrote its value there and the index over it, and every later ask answered the index, a
-  list. A typedef, a tag or a file-scope name `names` asked twice took the list as its type, since 2026-09-06 (`typedef
+  list; it had a key of its own from 0.194 and is gone since 1.6.196. A typedef, a tag or a file-scope name `names` asked twice took the list as its type, since 2026-09-06 (`typedef
   int names;` refused `phase(check)`, a class `names` lowered as `type([names])`), and a C global `names` took it as its
   asm label at 0.194, whose lowering asks the label of every global (`memory.c` in the compile gate's one process).
-  A NAME THAT IS NO ATOM IS KEYED BY ITS WRITING (0.254; `ccl_cache_key/3`, `term_to_atom/2`): `ck_has_own_array/1` asks
+  A NAME THAT IS NO ATOM IS KEYED BY ITS WRITING (0.254; `ccl_nm_key/3`, `term_to_atom/2`): `ck_has_own_array/1` asks
   of a union whose tag is a template-id, libc++ 18's `__union<_DestructibleTrait, _Index>`; cocolog 2.x gave
   `atom_concat/3` a term's writing as its text, and 3.0.0 raises `type_error(atomic, T)` there, as swipl does
   (`stdvector.cpp` and nine more of the cross gate's C++ part stopped). `test/c/run/cachenames.c`,
   `test/cpp/run/cachenames.cpp`.
-- `ccl_tables_changed/0` empties the small caches and the index of each `ccl_named_caches/1` prefix wherever a table
-  is written (the noters, a summary's note, `ccl_scope_init/0`, `ccl_with_file/2`'s restore). `ccl_sum_forget/1`
+- `ccl_tables_changed/0` opens a new generation of the small caches and of each `ccl_named_caches/1` prefix wherever a
+  table is written (the noters, a summary's note, `ccl_scope_init/0`, `ccl_with_file/2`'s restore). `ccl_sum_forget/1`
   empties `'$ccl_sumload:'`.
 - A miss is remembered as `'$ccl_miss'` for the `ccl_caches_misses/1` prefixes (`'$ccl_tag:'`, `'$ccl_td:'`,
   `'$ccl_ts:'`, `'$ccl_g:'`), only for an atom name asked with the value unbound. `ccl_gdeclare/1` marks each
@@ -23808,7 +23888,8 @@ in the first topic (The ccllib gate).
   wrong edit. A bad thing in a trace is not THE cost until the CPU time says so. A dominant cost hides the rest, so
   measure again after each fix. A rise can be right, where work had been skipped. (0.65, 0.68, 0.92, 0.95)
 - A RUN'S MACRO NAMES ARE A KEY EACH (0.294; `pp_note_run_name/1`, `pp_run_names/1`): the K-th name that a run of the
-  preprocessor defines is the value of `$pp_n:K`, and `$pp_nnames` their count, which `pp_reset/0` makes 0;
+  preprocessor defines is the value of `$pp_names:K`, and `$pp_names` their count, which `pp_reset/0` makes 0, a log since
+  1.6.196;
   `ccl_pp_macros/1` reads them at the run's end. They were one list, the value of one global, and `nb_setval/2` copies
   its whole value, so each `#define` copied every name before it: a run's cost grew as the square of its macros (2.2 s
   for 12,684 names, 0.17 s for 3,338, against 0.015 s and 0.003 s a key a name). A unit that includes `<openssl/ssl.h>`
@@ -24015,7 +24096,7 @@ in the first topic (The ccllib gate).
   declares a predicate dynamic. 3.16.0: `library(stream)`'s errors. Searched first: the library's `'[]'` is the
   subscript operator's name, quoted alike wherever it stands; it defines no `term_expansion/2` or `goal_expansion/2`,
   sets no `double_quotes`, and gives `atom_concat/3` and `sub_atom/5` no list. The chain then found two places, each
-  kept as 2.x answered it: a cache keyed a term by `atom_concat/3` (the named caches' bullet, `ccl_cache_key/3`), and a
+  kept as 2.x answered it: a cache keyed a term by `atom_concat/3` (the named caches' bullet, `ccl_nm_key/3`), and a
   type's key asked `memberchk/2` of an open qualifier list (the keys' bullet, `cpp_q_in/2`). And the reader is 168: a
   summary or a store that 2.x wrote holds the subscript operator's name as `[]`, which 3.x reads back as the empty list
   (probed: `t(operator([]))` gives `[]`, no atom), so every one starts afresh. The update took `make` 171 s (peak
@@ -26261,6 +26342,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 ### Tools and performance
 
+- WHAT STAYS THE SQUARE OF A FORM'S LENGTH (1.6.196, the growth check's rule in Time and memory; each with a small
+  constant, under the linear part at the sizes named): the type of a chain of operators or of conditionals, asked at each
+  of its levels by the check and the lowering (`ccl_type_of/2`; 150 levels 1.8 million steps); blocks nested in blocks,
+  some hundreds deep; a C++ function of N objects with destructors, whose N landing pads each run every destructor that
+  may run there, N squared lines of IR where clang's pads branch into one chain (250 objects 26 s); N overloads of one
+  name called N times, whose every pair is ranked (250 of them 8 s); a file of hundreds of warnings, each of which looks
+  for its place among the file's tokens; and the lists of one entry an own header's `#define`, a skipped group, an
+  included file or a namespace's name (`'$pp_yield'`, `'$pp_skipped'`, `'$pp_files'`, `'$ccl_prog_nsdecl'`), written
+  whole at each, some thousands of entries before it is seen. (1.6.196)
 - `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
   `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
