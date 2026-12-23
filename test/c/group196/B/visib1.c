@@ -28,3 +28,5 @@ void f2(struct S *a,
 void q(const struct K1 *a, enum K2 *b);
 __attribute__((unused)) static void at(struct __attribute__((packed)) K3 { int a; } *p) { }
 struct HS { int a; }; void hb(struct HS *p); struct Own; void ho(struct Own *p); void hd(struct HD *p);
+int sz2 = sizeof(struct V2 *);
+void v2(struct V2 *);

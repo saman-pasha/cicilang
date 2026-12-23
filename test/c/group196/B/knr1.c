@@ -14,6 +14,8 @@ double d1(double, float);
 double d1(a, b) float a, b; { a += 1; return a + b + sizeof a; }
 typedef float F;
 F tf(x) F x; { return x / 3; }
+float tq(F);
+float tq(x) float x; { return x * 4; }
 int arr(a, n) int a[]; int n; { return a[n]; }
 int bb(x) _Bool x; { return x; }
 static int add(a,
@@ -37,6 +39,7 @@ int main(void) {
   int v[3] = {1, 2, 3};
   printf("%d %d %d %d\n", r(300), r2(70000, 511), f1(1.0f), f2(0.1f, 2));
   printf("%g %d %d %g %g %d %d\n", q(1.5f), c1(300, 70000), c2(300), d1(0.1, 0.2f), tf(1.0f), arr(v, 1), bb(1));
+  printf("%g\n", tq(1.25f));
   printf("%d %d %d %d\n", go(), up(300), fp(1.0f), shadow(2));
   return 0;
 }
