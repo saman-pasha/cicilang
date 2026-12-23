@@ -2369,9 +2369,6 @@ ir_record_mismatch(L0, LL) :- L0 \== LL, ir_named_ll(LL), ( ir_named_ll(L0) ; ir
 ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(Lv) -> S = assigning ; S = S0 ), ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % the place by its own typedef (1.6.196)
     ( ir_site_hint(E, F1, To, H) -> true ; H = none ),
     ir_fail(site_conversion(S, A, B, H)).
-%% ... the hint of a value that is the place's type but for a `*' or a `&' (1.6.196; clang's ConversionFixItGenerator)
-ir_site_hint(E, From, To, H) :- catch(( ccl_type_canon(To, KT), ( E = addr(X) -> ccl_type_of(X, XT), ccl_type_canon(XT, KT), H = remove_amp
-    ;   ccl_type_canon(ptr([], From), KT) -> ( E = deref(_) -> H = remove_star ; ir_c_lvalue(E), H = addr ) ; ccl_resolve_type(From, ptr(_, P)), ccl_type_canon(P, KT), H = deref ) ), _, fail), !.
 %% ... AND IN C++, clang++'s words of the site (1.6.59): an initialization's `no viable conversion from 'S' to 'int *'', an
 %% assignment's to a scalar `assigning to 'int *' from incompatible type 'S'' and to a class `no viable overloaded '=''', a
 %% return's `no viable conversion from returned value of type 'S' to function return type 'int *''; a closure is spelled
@@ -2381,6 +2378,9 @@ ir_no_conversion(From, To) :- ccl_lang(cpp), nb_current('$ir_conv_site', site(S0
     ir_cpp_type_words(From, A), ir_cpp_type_words(To, B),
     ( S == assigning, catch(( ir_type(To, TL), ir_named_ll(TL) ), _, fail) -> ir_fail(no_viable_assign) ; ir_fail(cpp_no_conversion(S, A, B)) ).
 ir_no_conversion(From, To) :- ir_type_text(From, A), ir_type_text(To, B), ir_fail(no_conversion(A, B)).
+%% ... the hint of a value that is the place's type but for a `*' or a `&' (1.6.196; clang's ConversionFixItGenerator)
+ir_site_hint(E, From, To, H) :- catch(( ccl_type_canon(To, KT), ( E = addr(X) -> ccl_type_of(X, XT), ccl_type_canon(XT, KT), H = remove_amp
+    ;   ccl_type_canon(ptr([], From), KT) -> ( E = deref(_) -> H = remove_star ; ir_c_lvalue(E), H = addr ) ; ccl_resolve_type(From, ptr(_, P)), ccl_type_canon(P, KT), H = deref ) ), _, fail), !.
 ir_cpp_type_words(T, W) :- ( nonvar(T), T = base(_, [typedef(C)]) -> true ; catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail) ), atom(C), catch(cpp_closure_spelled(C, W0), _, fail), !, W = W0.
 ir_cpp_type_words(T, W) :- ir_type_aka(T, W).   % a typedef's name with its (aka ...) (1.6.61)
 %% ... AT A SITE OF C'S, CLANG'S WORDS OF THE SITE (1.6.26; C17 6.5.16.1/1, which an argument and a return take as by
