@@ -3,7 +3,7 @@ tdconst|e|tdconst2.c|
 tdconst|f|tdconst_bad1.c|
 tdconst|w|tdconst3.c|-Down=
 noreturn|r|noreturn1.c|
-noreturn|r|noreturn2.cpp|
+noreturn|e|noreturn2.cpp|
 noreturn|f|noreturn_bad1.c|
 noreturn|f|noreturn_bad2.c|
 noreturn|f|noreturn_bad3.c|
@@ -55,3 +55,4 @@ objcall|r|objcall2.cpp|
 objcall|r|objcall3.cpp|
 objcall|r|objcall4.cpp|
 objcall|r|objcall5.cpp|
+noreturn|r|noreturn3.cpp|-isystem sysh
