@@ -2103,7 +2103,7 @@ dr_diag(F, static_assert_unfolded, here(_, L)) :- !, dr_error(F, L, ['static ass
 dr_diag(F, no_member(What, T), here(_, L)) :- !, dr_error(F, L, ['no member ', What, ' in ', T]).
 dr_diag(F, macro_error(M, here(_, L)), _) :- !, dr_error(F, L, ['macro: ', M]).
 dr_diag(F, refusal2(M1, M2, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_error(H, L, [M1]), dr_error(H, L, [M2]) ; dr_error(F, L, [M1]), dr_error(F, L, [M2]) ).   % the reader's two words of one place (1.6.183, ccl_undecl_operand/1)
-dr_diag(F, refusal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_error(H, L, [M]) ; dr_error(F, L, [M]) ).   % the reader's own refusal by name (ccl_refuse/1, 0.290), at its own file's line: a header's, the header's (0.298)
+dr_diag(F, refusal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_error(H, L, [M]) ; dr_error(F, L, [M]) ), dr_refusal_notes(M, H, L).   % the reader's own refusal by name (ccl_refuse/1, 0.290), at its own file's line: a header's, the header's (0.298)
 %% an error inside a macro: the call site, then where it went wrong in the macro
 dr_diag(F, macro_error(N, As, E), here(_, L, in_macro(P, MF))) :- !,
     dr_prolog_error(E, Text), dr_error(F, L, ['in the expansion of macro \'', N, '\': ', Text]), dr_note_macro(F, L, P, MF, As).
@@ -3059,9 +3059,9 @@ dr_ir_warnings_([w(init_over(K, NR, OR, SE, N, Total), P, L)|Ws], F0, Last) :- !
     ( catch(dr_io_lines(F, L, N, Total, Rs), _, fail) -> dr_io_line(NR, Rs, L, LW, MW), dr_io_line(OR, Rs, L, LN, MN) ; LW = L, LN = L, MW = none, MN = none ),
     dr_io_mnote(F, MW, NW), dr_io_mnote(F, MN, NN), nb_setval('$dr_mnote', NW),   % an item that a macro writes: clang's note of the macro (1.6.115)
     dr_ir_warnings_([w(init_over_at(K, SE, LN, NN), P, LW)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
-dr_ir_warnings_([w(mb(Tok, bool_cmp(K, R, in)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a truth value beside a macro's 0 or 1 says nothing, stdbool's `true' and `false' and `YES' and `NO' apart, as clang's IsEnumConstOrFromMacro has them (1.6.168)
+dr_ir_warnings_([w(mb(Tok, bool_cmp(K, R, In)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a truth value beside a macro's 0 or 1 says nothing, stdbool's `true' and `false' and `YES' and `NO' apart, as clang's IsEnumConstOrFromMacro has them (1.6.168)
     (   catch(dr_macro_body_word(F, L, Tok), _, fail), \+ catch(dr_line_bool_macro(F, L), _, fail) -> dr_ir_warnings_(Ws, F0, Last)
-    ;   dr_ir_warnings_([w(bool_cmp(K, R, in), P, L)], F0, Last), dr_ir_warnings_(Ws, F0, F) ).
+    ;   dr_ir_warnings_([w(bool_cmp(K, R, In), P, L)], F0, Last), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a value thrown away that a macro's body writes says nothing (1.6.115)
     (   catch(dr_macro_body_word(F, L, Tok), _, fail) -> dr_ir_warnings_(Ws, F0, Last)
     ;   ( W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
@@ -3385,6 +3385,21 @@ dr_skip_braces(Ts, 0, Ts) :- !.
 dr_skip_braces([T|Ts], D, R) :- dr_tok_depth(T, D, D1), dr_skip_braces(Ts, D1, R).
 dr_value_tok(tok(K, X, _), V) :- memberchk(K, [int, float]), number(X), dr_value_num(V, V0), ( X =:= V0 -> true ; V0 < 0, X =:= -V0 ), !.
 dr_value_tok(tok(id, M, _), V) :- catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_value(M, V), _, fail).
+%% how a number of the value V is spelled on a line of a file, a macro's body in place: decimal, or radix -- hexadecimal, octal or binary (1.6.196,
+%% ir_radix_literal/2)
+dr_num_spelled(F, L, V, R) :- dr_src_line(F, L, Cs), atom_codes(A, Cs), ccl_lex_native(A, L, punct, c, Ts, []), dr_num_toks(Ts, 3, Ns), member(N, Ns), dr_num_radix(N, V1, R0), V1 =:= V, !, R = R0.
+dr_num_toks([], _, []).
+dr_num_toks([tok(num, Ds, _)|Ts], K, [Ds|Ns]) :- !, dr_num_toks(Ts, K, Ns).
+dr_num_toks([tok(id, M, _)|Ts], K, Ns) :- K > 0, catch(pp_macro(M, _, B), _, fail), is_list(B), !, K1 is K - 1, dr_num_toks(B, K1, Ns0), append(Ns0, Ns1, Ns), dr_num_toks(Ts, K, Ns1).
+dr_num_toks([tok(int, V, _)|Ts], K, [dec(V)|Ns]) :- integer(V), !, dr_num_toks(Ts, K, Ns).
+dr_num_toks([_|Ts], K, Ns) :- dr_num_toks(Ts, K, Ns).
+dr_num_radix(dec(V), V, decimal) :- !.
+dr_num_radix([0'0, X|Ds], V, radix) :- ( memberchk(X, `xX`) -> B = 16, Ds0 = Ds ; memberchk(X, `bB`) -> B = 2, Ds0 = Ds ; B = 8, Ds0 = [X|Ds] ), !, dr_num_fold(Ds0, B, 0, V).
+dr_num_radix(Ds, V, decimal) :- dr_num_fold(Ds, 10, 0, V).
+dr_num_fold([], _, V, V).
+dr_num_fold([0''|Ds], B, V0, V) :- !, dr_num_fold(Ds, B, V0, V).
+dr_num_fold([D|Ds], B, V0, V) :- ( D >= 0'0, D =< 0'9 -> X is D - 0'0 ; D >= 0'a, D =< 0'f -> X is D - 0'a + 10 ; D >= 0'A, D =< 0'F -> X is D - 0'A + 10 ; X = none ),
+    ( X \== none, X < B, V0 < 1 << 50 -> V1 is V0 * B + X, dr_num_fold(Ds, B, V1, V) ; V = V0 ).
 dr_value_num(V, V0) :- ( number(V) -> V0 = V ; atom(V), catch(atom_number(V, V0), _, fail), number(V0) ).
 dr_vl_next(F, L, V, K) :- ( nb_current('$dr_pc_seen', S0) -> true ; S0 = [] ), Key = vl(F, L, V),
     ( select(Key-K0, S0, S1) -> K is K0 + 1 ; K = 1, S1 = S0 ), nb_setval('$dr_pc_seen', [Key-K|S1]).
@@ -3396,6 +3411,7 @@ dr_vl_next(F, L, V, K) :- ( nb_current('$dr_pc_seen', S0) -> true ; S0 = [] ), K
 %% has two; a macro of a header's, `INT_MAX', says none, as its <built-in> line is clang's own. An assignment's bit-field word,
 %% at(N), is the `=''s
 dr_valued(const_conv(_, _, V, _, _), V).
+dr_valued(int_fp_conv(_, _, V, _), V).
 dr_valued(lit_conv(_, _, V, _), V).
 dr_valued(bitfield_trunc(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bitfield_one(_, V, _, Nm), V) :- \+ Nm = at(_).
@@ -3550,6 +3566,7 @@ dr_warn_note(reorder_at(Prev, _, LN), F, _) :- !, dr_note_line(F, LN, ['previous
 dr_warn_note(reorder_init(Prev, _), F, L) :- !, dr_note_line(F, L, ['previous initialization for field \'', Prev, '\' is here']).   % 1.6.122
 dr_warn_note(init_over_at(_, no, LN, NN), F, _) :- !, dr_note_line(F, LN, ['previous initialization is here']), nb_setval('$dr_mnote', NN), dr_mnote_say.   % 1.6.115, ir_io_check/4
 dr_warn_note(init_over_at(_, yes, LN, NN), F, _) :- !, dr_note_line(F, LN, ['previous initialization with side effects is here (side effects will not occur at run time)']), nb_setval('$dr_mnote', NN), dr_mnote_say.
+dr_warn_note(fold_ub(U), F, L) :- !, dr_ub_words(U, Ws), dr_note_line(F, L, Ws).   % 1.6.196
 dr_warn_note(checked(W), F, L) :- !, dr_warn_note(W, F, L).
 dr_warn_note(assign_cond(_, _), F, L) :- !, dr_note_line(F, L, ['place parentheses around the assignment to silence this warning']), dr_note_line(F, L, ['use \'==\' to turn this assignment into an equality comparison']).
 dr_warn_note(empty_body(_, _), F, L) :- !, dr_note_line(F, L, ['put the semicolon on a separate line to silence this warning']).
@@ -3560,6 +3577,17 @@ dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL)
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
 dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109; an integer conversion's on a Darwin target (1.6.166)
 dr_warn_note(_, _, _).
+%% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
+dr_refusal_notes(M, H, L) :- nb_current('$ccl_ref_notes', Rs), memberchk(r(M, H, L, Ns), Rs), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
+dr_refusal_notes(_, _, _).
+%% clang's notes of an undefined step in a constant (1.6.196, ccl_const_ub/2)
+dr_ub_words(range(V, T), ['value ', D, ' is outside the range of representable values of type \'', S, '\'']) :- dr_ub_num(V, D), ir_type_aka(T, S).
+dr_ub_words(shift(Y, _), ['negative shift count ', D]) :- ccl_w_cmp(Y, 0, <), !, dr_ub_num(Y, D).
+dr_ub_words(shift(Y, T), ['shift count ', D, ' >= width of type \'', S, '\' (', W, ' bits)']) :- dr_ub_num(Y, D), ir_type_aka(T, S), ccl_size_of(T, Sz), W is Sz * 8.
+dr_ub_words(shl_negative(X), ['left shift of negative value ', D]) :- dr_ub_num(X, D).
+dr_ub_words(shl_discards, ['signed left shift discards bits']).
+dr_ub_num(big(A), A) :- !.
+dr_ub_num(V, V).
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
 dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
@@ -4953,6 +4981,7 @@ dr_warn_words(shift_overflow, 'shift count >= width of type', ' [-Wshift-count-o
 dr_warn_words(shift_negative, 'shift count is negative', ' [-Wshift-count-negative]') :- !.
 dr_warn_words(div_zero(K), M, ' [-Wdivision-by-zero]') :- !, atomic_list_concat([K, ' by zero is undefined'], M).
 dr_warn_words(noted(W, _), M, Fl) :- !, dr_warn_words(W, M, Fl).   % a warning with a note of its own (1.6.106, dr_warn_note/3)
+dr_warn_words(int_fp_conv(S, B, V, T1), M, ' [-Wimplicit-const-int-float-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', S, '\' to \'', B, '\' changes value from ', V, ' to ', T1], M).   % an integer constant for a floating type (1.6.196, ir_int_fp_conv/4)
 dr_warn_words(lit_conv(S, B, V, T1), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', S, '\' to \'', B, '\' changes value from ', V, ' to ', T1], M).   % a floating literal for an integer (1.6.106, ir_lit_conv/3)
 dr_warn_words(lit_range(S, B), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion of out of range value from \'', S, '\' to \'', B, '\' is undefined'], M).
 dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's, said at once (1.6.119)
@@ -4961,6 +4990,7 @@ dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-co
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(uchar_mix(K, A, B), M, ' [-Wcharacter-conversion]') :- !, ( K == cmp -> atomic_list_concat(['comparing values of different Unicode code unit types \'', A, '\' and \'', B, '\' may compare different code points'], M) ; memberchk(K-H, [arith-'arithmetic between', bit-'bitwise operation between', cond-'conditional expression between', compound-'compound assignment of']), atomic_list_concat([H, ' different Unicode character types \'', A, '\' and \'', B, '\''], M) ).   % 1.6.182, ir_uchar_mix_warn/3
 dr_warn_words(switch_const(V), M, '') :- !, ( V = big(T) -> true ; T = V ), atomic_list_concat(['no case matching constant switch condition \'', T, '\''], M).   % 1.6.183, ir_switch_const/3
+dr_warn_words(fold_ub(_), M, G) :- !, dr_warn_words(fold_vla(none), M, G).   % a bound whose evaluation meets an undefined step (1.6.196, ccl_ub_fold_at/3)
 dr_warn_words(fold_vla(_), 'variable length array folded to constant array as an extension', ' [-Wgnu-folding-constant]') :- !.
 dr_warn_words(fold_comma, 'left operand of comma operator has no effect', ' [-Wunused-value]') :- !.
 dr_warn_words(fold_cmp(K), M, ' [-Wunused-comparison]') :- !, atomic_list_concat([K, ' comparison result unused'], M).   % a comparison's (1.6.184)   % a comma's in a constant that the read folds (1.6.184)   % 1.6.183, ir_fold_item/1
@@ -4990,6 +5020,7 @@ dr_warn_words(null_cmp(K, N, Op, R), M, ' [-Wtautological-pointer-compare]') :- 
     atomic_list_concat(['comparison of ', W, ' ', E, ' to a null pointer is always ', R], M).   % 1.6.107, ir_null_cmp_warn/3
 dr_warn_words(int_bool(shift, R), M, ' [-Wtautological-constant-compare]') :- !, atomic_list_concat(['converting the result of \'<<\' to a boolean always evaluates to ', R], M).   % 1.6.168 (ir_int_bool_warn/1)
 dr_warn_words(int_bool(cond, _), 'converting the result of \'?:\' with integer constants to a boolean always evaluates to \'true\'', ' [-Wtautological-constant-compare]') :- !.
+dr_warn_words(bool_cmp(K, R, ty(S)), M, ' [-Wtautological-constant-compare]') :- !, ( integer(K) -> Cs = 'constant ' ; Cs = '' ), atomic_list_concat(['result of comparison of ', Cs, K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.196 (ir_cmp_bool_fixed/5)
 dr_warn_words(bool_cmp(K, R, In), M, Fl) :- !, ( In == in -> Fl = ' [-Wtautological-constant-compare]' ; Fl = ' [-Wtautological-constant-out-of-range-compare]' ), atomic_list_concat(['result of comparison of constant ', K, ' with boolean expression is always ', R], M).   % 1.6.168 (ir_bool_cmp_warn/3)
 dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-compare]') :- !, atomic_list_concat(['result of comparison of constant ', K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.107
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)

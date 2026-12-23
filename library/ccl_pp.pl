@@ -1405,7 +1405,7 @@ pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Res
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
-pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
+pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval_at(L, Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L, N), Ls1 = Ls ).
 pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
@@ -2267,7 +2267,7 @@ pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 %% a false group: past its lines to the branch that follows, and that branch's fate
 pp_skip_false(Ls, Ls1, K) :-
     pp_skip_group(Ls, [], Found, Rest), pp_skip_note(Ls, Rest),
-    (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
+    (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval_at(N, Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
     ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open_else   % a group that its #else opens: a later #else or #elif of it is clang's error (1.6.189)
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
 %% the lines of a skipped group, to the #elif, #else or #endif of its own level: D holds the nested conditionals that the
@@ -2344,10 +2344,60 @@ pp_macro_name_check(Rest, L) :- pp_ws(Rest, R1), ( R1 == [] -> pp_dir_refuse(L, 
 pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
 
 %% ---- #if: defined, the built-ins, expansion, then the reader's constant expression ----
-pp_eval(Ts) :- once(catch(pp_eval_(Ts), _, fail)).
+pp_eval_at(L, Ts) :- nb_setval('$pp_if_line', L-Ts), once(catch(pp_eval_(Ts), _, fail)).
 pp_eval_(Ts) :-
     pp_defined_pass(Ts, T1), pp_expand_all(T1, T2), pp_defined_pass(T2, T3), pp_normalize(T3, T4),   % a built-in a macro expanded to is answered too
-    phrase(ccl_cond_expr(E), T4, _), nb_setval('$ccl_cv_pp', yes), ( catch(ccl_const_eval(E, V), Err, ( nb_setval('$ccl_cv_pp', no), throw(Err) )) -> nb_setval('$ccl_cv_pp', no) ; nb_setval('$ccl_cv_pp', no), fail ), V =\= 0.   % C's intmax arithmetic, untyped (0.128: the evaluator types the program's constants)
+    phrase(ccl_cond_expr(E), T4, _), pp_if_lits(T3), pp_ev(E, live, V, _), V \== 0.   % C's intmax arithmetic (0.128), by clang's own rules (1.6.196)
+%% #if'S ARITHMETIC IS CLANG'S (1.6.196; C17 6.10.1/4, intmax_t and uintmax_t, clang's PPExpressions.cpp): each value is 64 bits wide and
+%% signed or unsigned, a literal past 2^63 - 1 unsigned; an operator but a shift takes its operands to unsigned where one is; a signed
+%% result that 64 bits do not hold wraps, a shift by 64 or more -- by a negative count too -- is 0 to the left and the sign to the right,
+%% and each of those where the value is live says `integer overflow in preprocessor expression', a negative operand made unsigned `left
+%% side of operator converted from negative value to unsigned: -1 to 18446744073709551615'. `9223372036854775807 + 1 < 0' was the
+%% mathematical sum's 0, the #else taken with no word, and `(1 << 63) < 0' wrong by the int's width
+pp_ev(E, _, V, s) :- E = int(V), integer(V), !.
+pp_ev(E, _, V, U) :- compound(E), functor(E, F, 1), memberchk(F-U0, [int-s, long-s, uint-u, ulong-u]), !, arg(1, E, V0), ( U0 == u -> U = u ; pp_ev_fits(s, V0) -> U = s ; U = u ), pp_ev_wrap(U, V0, V).
+pp_ev(cast(_, E), Lv, V, U) :- !, pp_ev(E, Lv, V, U).   % the reader's `5ull' and `5ll'
+pp_ev(neg(E), Lv, V, U) :- !, pp_ev(E, Lv, V0, U), ccl_w_neg(V0, V1), pp_ev_ranged(U, '-', Lv, V1, V).
+pp_ev(pos(E), Lv, V, U) :- !, pp_ev(E, Lv, V, U).
+pp_ev(bitnot(E), Lv, V, U) :- !, pp_ev(E, Lv, V0, U), ccl_w_sub(-1, V0, V1), pp_ev_wrap(U, V1, V).
+pp_ev(not(E), Lv, V, s) :- !, pp_ev(E, Lv, V0, _), ( V0 == 0 -> V = 1 ; V = 0 ).
+pp_ev(comma(A, B), Lv, V, U) :- !, pp_ev(A, Lv, _, _), pp_ev(B, Lv, V, U).
+pp_ev(cond(C, A, B), Lv, V, U) :- !, pp_ev(C, Lv, V0, _), ( V0 == 0 -> LA = dead, LB = Lv ; LA = Lv, LB = dead ), pp_ev(A, LA, VA, UA), pp_ev(B, LB, VB, UB),
+    ( ( UA == u ; UB == u ) -> U = u ; U = s ), ( V0 == 0 -> V1 = VB ; V1 = VA ), pp_ev_wrap(U, V1, V).
+pp_ev(bin(Op, A, B), Lv, V, s) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, pp_ev(A, Lv, VA, _), ( VA == 0 -> X = 0 ; X = 1 ), ( X == Z -> pp_ev(B, dead, _, _), V = Z ; pp_ev(B, Lv, VB, _), ( VB == 0 -> V = 0 ; V = 1 ) ).
+pp_ev(bin(Op, A, B), Lv, V, U) :- memberchk(Op, ['<<', '>>']), !, pp_ev(A, Lv, X, U), pp_ev(B, Lv, Y, _), ( integer(Y), Y >= 0, Y < 64 -> N = Y ; N = none ),
+    (   Op == '<<', N == none -> pp_ev_over(Lv, Op), V = 0
+    ;   Op == '<<' -> ccl_w_shl(X, N, V0), pp_ev_wrap(U, V0, V), ( V \== V0 -> pp_ev_over(Lv, Op) ; true )
+    ;   ( N == none -> pp_ev_over(Lv, Op), S = 63 ; S = N ), ccl_w_shr(X, S, V) ).
+pp_ev(bin(Op, A, B), Lv, V, U) :- !, pp_ev(A, Lv, X0, UA), pp_ev(B, Lv, Y0, UB), ( ( UA == u ; UB == u ) -> U0 = u, pp_ev_side(left, UA, Op, Lv, X0, X), pp_ev_side(right, UB, Op, Lv, Y0, Y) ; U0 = s, X = X0, Y = Y0 ),
+    (   memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']) -> ccl_const_op(Op, X, Y, V), U = s
+    ;   memberchk(Op, ['/', '%']), Y == 0 -> Lv == dead, V = 0, U = U0
+    ;   ccl_const_op(Op, X, Y, V0), U = U0, ( memberchk(Op, ['+', '-', '*', '/']) -> pp_ev_ranged(U, Op, Lv, V0, V) ; pp_ev_wrap(U, V0, V) ) ).
+pp_ev(E, _, V, U) :- nb_setval('$ccl_cv_pp', yes), ( catch(ccl_const_eval(E, V), Err, ( nb_setval('$ccl_cv_pp', no), throw(Err) )) -> nb_setval('$ccl_cv_pp', no) ; nb_setval('$ccl_cv_pp', no), fail ), ( ccl_w_cmp(V, 0, <) -> U = s ; pp_ev_fits(s, V) -> U = s ; U = u ).
+pp_ev_fits(_, V) :- integer(V), V >= 0, !.
+pp_ev_fits(U, V) :- pp_ev_wrap(U, V, V1), ccl_w_cmp(V1, V, =).
+pp_ev_wrap(s, V0, V) :- integer(V0), !, V = V0.   % the host's integers are 61 bits wide
+pp_ev_wrap(_, V0, V) :- integer(V0), V0 >= 0, !, V = V0.
+pp_ev_wrap(U, V0, V) :- ( U == s -> Sg = true ; Sg = false ), ccl_w_wrap(V0, 64, Sg, V).
+pp_ev_ranged(U, Op, Lv, V0, V) :- pp_ev_wrap(U, V0, V), ( U == s, V \== V0 -> pp_ev_over(Lv, Op) ; true ).
+pp_ev_side(Side, s, Op, Lv, X0, X) :- ccl_w_cmp(X0, 0, <), !, pp_ev_wrap(u, X0, X), ( Lv == live -> pp_ev_text(X0, T0), pp_ev_text(X, T), pp_ev_say([Side, ' side of operator converted from negative value to unsigned: ', T0, ' to ', T], '', Op) ; true ).
+pp_ev_side(_, _, _, _, X, X).
+pp_ev_text(big(A), A) :- !.
+pp_ev_text(V, V).
+pp_ev_over(live, Op) :- !, pp_ev_say(['integer overflow in preprocessor expression'], '', Op).
+pp_ev_over(_, _).
+%% ... said of the program's own text alone, at the directive's line, with the macro's note where one macro that the directive names
+%% writes the operator Op and the directive's own text holds none
+pp_ev_say(Ws, Fl, Op) :- nb_getval('$pp_if_line', L-Ts), integer(L), ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), pp_current_file(F), F \== none, !,
+    ( pp_ev_macro(Op, Ts, M, F0, L0) -> atomic_list_concat(['expanded from macro \'', M, '\''], Nt), pp_warn_note(F, L, Ws, Fl, note(F0, L0, Nt)) ; pp_warn(F, L, Ws, Fl) ).
+pp_ev_say(_, _, _).
+pp_ev_macro(Op, Ts, M, F0, L0) :- Op \== none, \+ memberchk(tok(p, Op, _), Ts), findall(N, ( member(tok(id, N, _), Ts), once(pp_macro(N, _, B)), member(tok(p, Op, _), B) ), [M]), pp_macro_place(M, F0, L0).
+%% ... a decimal literal with no suffix `u' past 2^63 - 1, clang's ext_integer_literal_too_large_for_signed
+pp_if_lits([]).
+pp_if_lits([tok(num, Cs, _)|Ts]) :- Cs = [D|_], D \== 0'0, length(Cs, N), N >= 19, \+ memberchk(0'u, Cs), \+ memberchk(0'U, Cs), include(pp_digit_code, Cs, Ds), atom_codes(A, Ds), \+ pp_ev_fits(s, big(A)), !,
+    pp_ev_say(['integer literal is too large to be represented in a signed integer type, interpreting as unsigned'], ' [-Wimplicitly-unsigned-literal]', none), pp_if_lits(Ts).
+pp_if_lits([_|Ts]) :- pp_if_lits(Ts).
+pp_digit_code(C) :- C >= 0'0, C =< 0'9.
 pp_defined_pass([], []).
 pp_defined_pass([tok(id, defined, L), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
 pp_defined_pass([tok(id, defined, L), tok(K, N, _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
