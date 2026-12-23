@@ -52,3 +52,6 @@ cppstmt|w|cppstmt1.cpp|
 cppstmt|w|cppstmt2.cpp|
 cands|w|cands1.cpp|
 cands|w|cands2.cpp|
+cppredef|w|cppredef1.cpp|
+fns|w|fns4.cpp|
+cands|w|cands3.cpp|

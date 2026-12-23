@@ -34,7 +34,6 @@ int main() {
   t(cs);
   w(i);
   n0(1);
-  tt(3);
   p(&ip);
   return 0;
 }
