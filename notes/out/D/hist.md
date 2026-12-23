@@ -67,3 +67,9 @@
   name in an enumerator, an assertion and a bound. Files of several faults, one of clang's errors each, showed what the merge lost and what no list held: an incomplete record's use had no words in the second walk (`ir_rc_inc/3`), a case value of no constant was `not lowered yet` there
   (`ir_rc_case_label/1`), the note of a static declaration after a definition said `declaration`, and a C++ member of an incomplete class was said twice, so the read's own rule of it is out again.
 - FOUND BESIDE IT, each taken or a word of the compiler's before: designators and range bounds that are no constants, `sizeof(int[-1])`, a bound past 64 bits (an internal error), and the word of a call without a prototype, which clang says at once.
+- C++'S CONSTANTS THAT ARE NONE: the notes of clang++ after the three errors, by nine forms of a file of 27 lines. FOUND AND LEFT: a bit-field's width over a variable, `int b : n;`, is taken in C++; `k % z` over a constexpr zero in an enumerator too; an undeclared name in a C++ enumerator or a static
+  assertion has the words of a constant; and after a static assertion that fails in a C++ function its later ones are not said.
+- FILES OF ORDINARY SLIPS, one or more a line, held to clang's whole output now that the build goes on: seven files of 15 to 25 lines showed the operands' types without their typedefs in every error of an operator, `int x[2] = 5;` and `int a[] = "ab";` built with no word in C and in C++, `int a[] = (int[]){ 1, 2 };` refused, and no note of a library
+  function's parameter in a warning.
+- FOUND AND LEFT: an error that clang makes of a warning's group (`-Wint-conversion`, `-Wincompatible-pointer-types`) leaves its expression whole, so clang goes on to the words of what stands around it -- the unused result of `strlen(5);`, the excess items after a bad one in a braced list --; those are not said. Two errors of one line with the same words
+  are said once.

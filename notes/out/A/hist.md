@@ -69,9 +69,11 @@ unnamed namespace that stands in a namespace found through a second using-direct
 programs refused `use of undeclared identifier`; `$M/out/A/found/block_using_beside_member.cpp`, `using std::swap; swap(b, o.b);` in a member
 function named swap, refused `too many arguments to function call`.
 
-And four of C's vectors and atomics that clang takes, found while looking for a form that is not lowered yet: `$M/out/A/found/atomic_fetch_max.c`
-and `atomic_clear.c`, `__atomic_fetch_max`, `__atomic_clear` and `__atomic_test_and_set` refused as undeclared functions, `extvec_condition.c`, `c ? a : b` over
-ext vectors, and `boolvec_compare.c`, `a > 2` as a vector of _Bool: both text that LLVM refuses.
+And two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
+`a > 2` as a vector of _Bool.
+
+**Atomics, beside the list.** The search for a form that is not lowered yet met `__atomic_fetch_max`, `__atomic_clear` and
+`__atomic_test_and_set`, valid C refused as undeclared functions: done, with C11's names and the type of an atomic built-in's value for `auto`.
 
 FOR THE MAIN SESSION. The reader's reads change (own headers in the stream, `own` rows of the store, coded lines, `#pack` and the tables' rows,
 typedefs' names) and so does what the lowering emits: both versions rise. `test/reader.pl`'s k9, k12 and k184 are edited, k184b is new: it is what

@@ -455,6 +455,14 @@
   "s": "stale",
   "why": "works as clang in 1.6.195"
  },
+ "B90": {
+  "s": "done",
+  "why": "1.6.196"
+ },
+ "B91": {
+  "s": "done",
+  "why": "1.6.196"
+ },
  "B92": {
   "s": "stale",
   "why": "works as clang in 1.6.195"

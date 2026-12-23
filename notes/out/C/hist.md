@@ -40,4 +40,18 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 
 **Found of another area.** An angle include of a header outside the library directories had no macro table after area A's stream of own headers (`pp_ready_one/2`, mended in the merge). `test/cpp/run/castclass.cpp` prints one move less than its expectation since area E's rule of an object born where it stands (`static_cast<R>(std::forward<R>(a))` for a parameter `R &&`): seen in E's and F's trees too, not mended here.
 
+**The order of the words (C28, C29, C30, C31, C39).** A declaration's words over several lines and two declarations on one line are said in clang's order; `cmse_nonsecure_call`, `riscv_vls_cc` and Swift's names have theirs.
+
+**Macros' arguments (C58, C59, C132).** A value and an attribute that a macro's argument holds have clang's notes, each level's; the line after a macro's call that is a whole declaration said the call's word.
+
+**nonnull (C106).** `-Wnonnull`, `-Wsentinel` and the first test of a nonnull parameter, by the function's, the parameter's and a pointer's attribute, `_Nonnull`, glibc's headers and clang's own builtins. Clang was asked every library name with each pointer null: the printf and scanf families are nonnull with no header. Found beside it: a call of `__builtin_printf` had no format word in either language, and `__builtin_fprintf` and its three kin were unknown builtins; the seven builtins over a FILE have the incompatible redeclaration's word, or the header's where FILE is not declared.
+
+**C++'s deprecated and nodiscard (C2, C3, C4, C11, C11b, C11c, C107).** Eight kinds of a use that said nothing: functions, members, constructors, operators, conversions, virtual calls, data members, types, namespaces, enumerators, default arguments. A decltype of a deprecated function's call made its object deprecated. One torture file built under five attributes prints one output.
+
+**Apple's __weak (C32).** `objc_gc`'s words, and `__weak`'s by its name on a Darwin target.
+
+**A system header's C++ names (C13).** A C++ library with its header in a system directory did not link: `int ext(int);` was called as `ext`. Its functions and its classes' members have their Itanium names; 1,659 addresses of the C library's functions over 60 headers are clang++'s, symbol for symbol.
+
+**Found and left, of the base too.** `struct C { C(int); }; template <class T> struct H { T h; }; H<C> h{C(1)};` at file scope is refused, `no matching constructor`; `Q<decltype(f)>::v` of a function's type in a body is `use of undeclared identifier 'v'`.
+
 **What changes.** The reader's reads change (attributes' notes and qualifiers, `ccl_reader_version/1` to be raised) and so does what the lowering emits (`ccl_lowering_version/1`). No module changed.

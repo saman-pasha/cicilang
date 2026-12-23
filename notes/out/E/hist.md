@@ -72,3 +72,10 @@ base that a class's own typedef names, a format macro's argument that names a li
 namespace's `println` found by its argument's class through a typedef, an alias, an `auto` and a call's result, where
 only a class written by its path was found.
 
+LINKAGE AND POINTERS TO MEMBERS (area E). In C++ an object of an unnamed type is internal, and so are an unnamed
+class's member functions, which two units shared with no word; the deleting destructor of an in-class destructor is
+weak in each unit; `template<int S::*M>` keeps the member that its argument names, in the body, the instance's key and
+the symbol -- 16 symbols of a net of its forms are clang++'s --, where it had the offset and refused the body. The
+nets found beside them: a build that never ended over `W<decltype(top)>` of an unnamed `top`, a method that gives a
+pointer to member losing its `const`, and a class template's temporary over an address, `Get<&gg>()`, refused.
+

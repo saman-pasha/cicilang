@@ -73,3 +73,9 @@
   valid programs were refused, `constexpr double d = 2.0; float x{d};` in a block and `const int k = 3; static int s = k;`.
 - A DEFAULT MEMBER INITIALIZER'S WORDS (B21, B22, B23): at the class, in each constructor, and at the first use of an implicit one with clang's
   note, by Sema's stack of what is being made (held words after it).
+- A MEMORY FUNCTION OVER A CLASS (B90, B91): clang++'s `-Wdynamic-class-memaccess` and `-Wnontrivial-memcall` with their note. FOUND BESIDE IT, TWO
+  SILENT MISCOMPILES: a class whose base or member has a copy constructor of its own was trivially copyable to the traits -- `std::vector`'s growth and
+  `std::copy` moved its bytes and called no constructor --, and `new B[3]` of a class whose base has a default constructor constructed
+  nothing (clang prints 7 7 7, 1.6.195 0 0 0). The traits ask each operation of its parts now (`cpp_special/3`), what may throw of the bases too, and
+  an array, a reference and a const object are asked as the standard has them.
+- A HEADER READ TWICE says the words of its text at each `#include`, the later ones after their own `In file included from` lines (`hdrtwice.c`).

@@ -306,5 +306,41 @@
  "C32": {
   "s": "done",
   "why": "the words of __weak and objc_gc; an unknown type name inside a struct (__autoreleasing) is area J's recovery"
+ },
+ "C2": {
+  "s": "done",
+  "why": "a typedef and an alias, their uses by the file tokens"
+ },
+ "C3": {
+  "s": "done",
+  "why": "data members, member functions and statics"
+ },
+ "C4": {
+  "s": "done",
+  "why": "classes, enumerations, enumerators"
+ },
+ "C11": {
+  "s": "done",
+  "why": "functions, members, templates, virtual calls"
+ },
+ "C11b": {
+  "s": "done",
+  "why": "a global initializer, a default argument, a lambda, an address"
+ },
+ "C11c": {
+  "s": "done",
+  "why": "a namespace, constructors, operators, conversions, a constexpr object"
+ },
+ "C107": {
+  "s": "done",
+  "why": "functions, classes, enumerations, constructors; a library function marked nodiscard says none still"
+ },
+ "C28": {
+  "s": "done",
+  "why": "each declaration of a line in its order"
+ },
+ "C13": {
+  "s": "done",
+  "why": "a system header's functions and classes at the global namespace"
  }
 }

@@ -82,7 +82,7 @@ grow_said() { : "${GROW_ROOT:?}" "${GROW_DIR:?}"; mkdir -p "$GROW_DIR"; echo 'in
       _gr_w=$(cat "$GROW_DIR/$1_$3.$4.said" "$GROW_DIR/$1_$_gr_4.$4.said" | head -1); [ -z "$_gr_w" ] || break
       awk -v r="${_gr_r%% *}" -v m="$GROW_BOUND" 'BEGIN { exit !(r > m) }' || break
     done
-    if [ -n "$_gr_w" ]; then echo "$1 BAD: $_gr_w"; elif awk -v r="${_gr_r%% *}" -v m="$GROW_BOUND" 'BEGIN { exit !(r > m) }'; then echo "$1 BAD x$_gr_r"; else echo "$1 ok${GROW_BARE:+}$([ -n "$GROW_BARE" ] || echo " x$_gr_r")"; fi
+    if [ -n "$_gr_w" ]; then echo "$1 BAD: $_gr_w"; elif awk -v r="${_gr_r%% *}" -v m="$GROW_BOUND" 'BEGIN { exit !(r > m) }'; then echo "$1 BAD x$_gr_r"; elif [ -n "${GROW_BARE:-}" ]; then echo "$1 ok"; else echo "$1 ok x$_gr_r"; fi
   done; }
 case ${0##*/} in grow.sh)
   [ $# -gt 0 ] || { echo "sh grow.sh ROOT [NAME ...]" >&2; exit 2; }
