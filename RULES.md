@@ -23414,6 +23414,13 @@ in the first topic (The ccllib gate).
   level, which said them; `-fno-builtin`, `-ffreestanding` and `-fno-builtin-NAME` take the words away. A K&R definition of
   such a name is compared by its parameters' types, promoted, and has no word of a definition without a prototype.
   `test/c/group196/B/libdecl1.c` to `libdecl4.c`. (1.6.196)
+- A TAG THAT A PARAMETER LIST DECLARES (1.6.196; C17 6.2.1/4 and /7, 6.7.2.3/7; clang's -Wvisibility, on by default; `ir_vis_units/1`):
+  `void f(struct S *p);` with no `struct S` before it declares a type of that list alone, `declaration of 'struct S' will not
+  be visible outside of this function`, at the tag, once a list. The unit's items are walked in their order, the program's own
+  headers in their places, with the file's tags so far and each open list's -- an inner prototype's within the outer's, a
+  struct's members in the scope around it --; a tag that a library header names is known (`ir_vis_hdr/1`, one walk of the
+  headers' items, made only where the file itself has not the tag), and one that an expression declared before, `sizeof(struct
+  S *)`, is found among the tokens (`dr_vis_place/5`). C's. `test/c/group196/B/visib1.c`. (1.6.196)
 - AN OBJECT WITH LINKAGE OF A LIBRARY BUILTIN'S NAME IS REFUSED (1.6.196; clang's `redefinition of 'free' as different kind of
   symbol`, with its two notes; `ir_lib_objects/3`): `int free;`, `int index;`, `extern int realloc;` at file scope or in a block
   of C that declares no such function. It was built, and the C library's own calls of the name met the object. A `static`
@@ -26063,7 +26070,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
   assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
   `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
-  Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wknr-promoted-parameter` of a definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
+  Clang's default warnings that have no rule here: `-Wvisibility` of a block's own prototype, of one in an expression's type, `(int (*)(struct S *))p`, and of an enumeration of no name in a parameter list, and `-Wknr-promoted-parameter` of a definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
   'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.

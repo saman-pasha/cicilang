@@ -101,7 +101,7 @@ ccl_ir_units(Units00, IR) :-
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
-    ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units), ir_header_decls(Units0, Units) ),
+    ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units), ir_vis_units(Units0), ir_header_decls(Units0, Units) ),
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
     ir_cpp_trace(phase(check)),
     ( ccl_check_noted(Units) -> true ; ir_fail(phase(check)) ),          % the safe part first: a violation is a compile error
@@ -217,6 +217,36 @@ ir_header_defs(Units0, Units) :-
         ( Sel == [] -> Units = Units0 ; Units = [unit(Sel)|Units0] ) ).
 %% ... clang's overloadable functions of the unit and of its headers' reads (ccl_ovl_note/3), Symbol-o(Name, Symbol, Type)
 ir_ovl_notes([I|Is], O) :- ( I = '$gnu_folds'(Fs) -> member(ovl(F, _, N, T), Fs), O = N-o(F, N, T) ; I = include(_, _, file(_, _, unit(Js))), ir_ovl_notes(Js, O) ).
+%% A TAG THAT A PARAMETER LIST DECLARES (1.6.196; C17 6.2.1/4 and /7, 6.7.2.3/7; clang's -Wvisibility): `void f(struct S *p);' with no
+%% struct S before it declares a type of that list alone, which no caller has, `declaration of 'struct S' will not be visible
+%% outside of this function' at the tag. The items are walked in their order with the file's tags that they declare and the
+%% lists' own, an inner list's within the outer's; a tag that a library header names is known (ir_vis_hdr/1, one walk of the
+%% headers' items, made where the file itself has not the tag). A tag that only an expression declared before, `sizeof(struct S *)',
+%% is the driver's to find among the tokens (dr_vis_place/5). A block's own prototypes and a list's struct of no name say none
+ir_vis_units(Us) :- forall(member(unit(Is), Us), ( nb_setval('$ir_vis_hdr', none(Is)), nb_setval('$ir_vis_file', none), ir_vis_items(Is, v([], []), _) )), nb_setval('$ir_vis_hdr', []).
+ir_vis_items([], S, S).
+ir_vis_items([I|Is], S0, S) :- ( ir_vis_item(I, S0, S1) -> true ; S1 = S0 ), ir_vis_items(Is, S1, S).
+ir_vis_item(include(_, _, file(P, _, unit(Js))), S0, S) :- is_list(Js), ccl_own_header(P), !, nb_getval('$ir_vis_file', F0), nb_setval('$ir_vis_file', P), ir_vis_items(Js, S0, S), nb_setval('$ir_vis_file', F0).   % the program's own header, in its place
+ir_vis_item(declaration(L, _, B, Vs), S0, S) :- ir_vis_type(B, L, S0, S1), ir_vis_vars(Vs, L, S1, S).
+ir_vis_item(typedef(L, Vs), S0, S) :- ir_vis_vars(Vs, L, S0, S).
+ir_vis_item(declare(L, B), S0, S) :- ir_vis_type(B, L, S0, S).
+ir_vis_item(function(L, _, R, _, Ps, _, _), S0, S) :- ir_vis_type(fn(R, Ps, false), L, S0, S).
+ir_vis_vars([], _, S, S).
+ir_vis_vars([V|Vs], L, S0, S) :- ( arg(2, V, T), ir_vis_type(T, L, S0, S1) -> true ; S1 = S0 ), ir_vis_vars(Vs, L, S1, S).
+ir_vis_type(base(_, Sp), L, S0, S) :- is_list(Sp), !, ir_vis_specs(Sp, L, S0, S).
+ir_vis_type(fn(R, Ps, _), L, S0, S) :- is_list(Ps), !, ir_vis_type(R, L, S0, S1), ( S1 = v(Fs, Ss), is_list(Ss) -> ir_vis_params(Ps, L, v(Fs, [[]|Ss]), v(Fs1, [_|Ss1])), S = v(Fs1, Ss1) ; ir_vis_params(Ps, L, S1, S) ).
+ir_vis_type(T, L, S0, S) :- compound(T), functor(T, F, 2), memberchk(F, [ptr, arr, block]), !, arg(2, T, X), ir_vis_type(X, L, S0, S).
+ir_vis_type(_, _, S, S).
+ir_vis_params([], _, S, S).
+ir_vis_params([P|Ps], L, S0, S) :- arg(1, P, T), ir_vis_type(T, L, S0, S1), ir_vis_params(Ps, L, S1, S).
+ir_vis_specs([], _, S, S).
+ir_vis_specs([X|Xs], L, S0, S) :- ( compound(X), functor(X, K, 2), memberchk(K, [struct, union, enum]), arg(1, X, Tag), atom(Tag), Tag \== anon -> ir_vis_tag(K, Tag, L, S0, S1), arg(2, X, Ms), ( K \== enum, is_list(Ms) -> ir_vis_params(Ms, L, S1, S2) ; S2 = S1 ) ; S2 = S0 ), ir_vis_specs(Xs, L, S2, S).
+ir_vis_tag(_, Tag, _, S, S) :- S = v(Fs, Ss), ( memberchk(Tag, Fs) -> true ; Ss \== header, member(T, Ss), memberchk(Tag, T) -> true ), !.
+ir_vis_tag(_, Tag, _, v(Fs, Ss), v([Tag|Fs], Ss)) :- ( memberchk(Ss, [[], header]) -> true ; ir_vis_hdr(Tag) ), !.
+ir_vis_tag(K, Tag, L, v(Fs, [T|Ss]), v(Fs, [[Tag|T]|Ss])) :- atomic_list_concat([K, ' ', Tag], W), nb_getval('$ir_vis_file', P), ir_fold_note(visibility(W, Tag), P, L).
+%% the tags that the library headers' items name, sorted, found once
+ir_vis_hdr(Tag) :- nb_getval('$ir_vis_hdr', V), ( V = none(Is) -> findall(N, ir_vis_hdr_tag(Is, N), Ns0), sort(Ns0, Ns), nb_setval('$ir_vis_hdr', Ns) ; Ns = V ), memberchk(Tag, Ns).
+ir_vis_hdr_tag(Is, N) :- member(include(_, _, file(P, _, unit(Js))), Is), is_list(Js), ( ir_vis_hdr_tag(Js, N) ; \+ ccl_own_header(P), ir_vis_items(Js, v([], header), v(Ns, _)), member(N, Ns) ).
 ir_ovl_notes([_|Is], O) :- ir_ovl_notes(Is, O).
 %% ... every overload of an overloadable name that the program names (1.6.196)
 ir_ovl_refs(R0, R) :- ( nb_current('$ccl_ovl', Os), Os = [_|_] -> findall(N, ( member(o(F, N, _), Os), memberchk(F, R0) ), Ns), append(Ns, R0, R) ; R = R0 ).

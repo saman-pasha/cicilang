@@ -3178,6 +3178,8 @@ dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
     (   ( LT = b(_, _, _) -> true ; LT == none, catch(dr_macro_body_word(F, L, Tok), _, fail) ) -> dr_ir_warnings_(Ws, F0, Last)
     ;   ( W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
         dr_ir_warnings_([w(W, P, L)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
+dr_ir_warnings_([w(visibility(W, Tag), P, L)|Ws], F0, Last) :- Tag \== said, !, ( P == none -> F = F0 ; F = P ),   % a tag of a parameter list, at the tag (1.6.196, ir_vis_units/1)
+    ( catch(dr_vis_place(F, L, W, Tag, LT), _, fail) -> dr_ir_warnings_([w(visibility(W, said), P, LT)|Ws], F0, Last) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, L0), P, L)|Ws], F0, Last) :- L0 \= at(_), !, ( P == none -> F = F0 ; F = P ),   % a K&R parameter's, at its own declaration (1.6.196, ir_knr_promoted/4)
     ( catch(dr_knr_place(F, L, Fn, N, LT), _, fail) -> true ; LT = L ), ( catch(dr_knr_proto(F, L0, Fn, I, NL), _, fail) -> true ; NL = L0 ),
     dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, at(NL)), P, LT)|Ws], F0, Last).
@@ -3689,6 +3691,16 @@ dr_brace_scan([T|Ts], St, Prev, Bs) :-
 %% ... a declaration of the function whose I-th parameter's bound has `static', its line: the file's, else its own headers'
 dr_static_param(F, N, I, NF, NL) :- ( NF = F ; nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F ), ( NF == F -> dr_tok_file(F, Ts) ; dr_file_tokens(NF, Ts) ),
     append(_, [tok(id, N, _), tok(p, '(', _)|R], Ts), dr_io_close(R, 0, ')', Rest), append(In, Rest, R), dr_ar_parts(In, 0, [], Ps), nth1(I, Ps, P), append(_, [tok(p, '[', NL)|B], P), member(tok(_, static, _), B), !.
+%% the K-th `struct Tag' from the item's line on (1.6.196): none where an expression before it declared the tag, `sizeof(struct S *)'
+dr_vis_place(F, L, W, Tag, LT) :- dr_tok_file(F, Ts), once(( append(Before, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_vis_toks(Before, none, none, Tag, Ps0), \+ memberchk(p(_, expr), Ps0),
+    dr_vis_toks(Run, none, none, Tag, Ps), dr_vl_next(F, L, vis(W), K), nth1(K, Ps, p(LT, C)), C \== expr.
+dr_vis_toks([], _, _, _, []).
+dr_vis_toks([T|Ts], P1, P2, Tag, Ps) :-
+    (   T = tok(kw, K, _), memberchk(K, [struct, union, enum]), dr_vis_tag(Ts, Tag, LT)
+    ->  ( P1 = tok(p, '(', _), \+ P2 = tok(id, _, _), \+ P2 = tok(p, ')', _) -> C = expr ; C = decl ), Ps = [p(LT, C)|Ps1] ; Ps = Ps1 ),
+    dr_vis_toks(Ts, T, P1, Tag, Ps1).
+dr_vis_tag([tok(id, Tag, LT)|_], Tag, LT) :- !.
+dr_vis_tag([tok(id, A, _), tok(p, '(', _)|R], Tag, LT) :- memberchk(A, ['__attribute__', '__attribute']), dr_io_close(R, 0, ')', R1), dr_vis_tag(R1, Tag, LT).
 %% a K&R parameter's own line in its definition's list of declarations, and its prototype's (1.6.196, ir_knr_promoted/4)
 dr_knr_place(F, L, Fn, N, LT) :- dr_tok_file(F, Ts), append(_, [tok(id, Fn, L1), tok(p, '(', _)|R], Ts), L1 >= L, dr_io_close(R, 0, ')', Rest), dr_knr_decl(Rest, N, LT), !.
 dr_knr_decl([tok(id, N, LT)|_], N, LT) :- !.
@@ -5543,6 +5555,7 @@ dr_warn_words(unseq(moduse, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_lis
 dr_warn_words(lib_header(N), W, ' [-Wbuiltin-requires-header]') :- !, atomic_list_concat(['declaration of built-in function \'', N, '\' requires inclusion of the header <stdio.h>'], W).   % 1.6.196
 dr_warn_words(lib_redecl(N, _, _), W, ' [-Wincompatible-library-redeclaration]') :- !, atomic_list_concat(['incompatible redeclaration of library function \'', N, '\''], W).   % 1.6.159
 dr_warn_words(noproto_decl(_), 'a function declaration without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
+dr_warn_words(visibility(T, _), W, ' [-Wvisibility]') :- !, atomic_list_concat(['declaration of \'', T, '\' will not be visible outside of this function'], W).   % 1.6.196
 dr_warn_words(knr_promoted(_, _, _, A, B, _), W, ' [-Wknr-promoted-parameter]') :- !, atomic_list_concat(['promoted type \'', A, '\' of K&R function parameter is not compatible with the parameter type \'', B, '\' declared in a previous prototype'], W).   % 1.6.196
 dr_warn_words(knr_definition, 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
