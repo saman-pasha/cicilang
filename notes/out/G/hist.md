@@ -64,3 +64,10 @@ local, and `&R` was refused. The argument is marked before anything folds it (`c
 member by its member, a function's encoding once, a value of class type, a template as an argument with its parameter's list,
 `typename T::type`, `V<V<T>>`, a conversion function template, an ABI tag, the two vector types -- each kept this compiler's name or
 another's. Three fixtures link with a unit that names clang++'s 116 symbols.
+
+**G104, `max_align_t`** was a long double, 16 bytes and `e` in a symbol, for clang's struct of 32, `11max_align_t`; the library's
+stddef.h has the struct but on Apple. FOUND BESIDE IT: `typedef struct { int a; } T; typedef struct { long b; } U; void f(T) {} void f(U) {}` was
+`redefinition of 'f'` (`cpp_redef_deep_/2`), and `div_t` beside a type of the program so; `typeid` of a type of no tag was `4anon` for its
+typedef's name, and `typeid(div_t)`, a library header's typedef, refused. **G95**: C++'s conditional, `!`, `&&` and `||` over vectors, lane by
+lane. **G129** (`std::format` refused over libc++ 23, a regression of 1.6.194) builds and prints `1 2.5` over the merged tree, with no
+change of this area.

@@ -16,10 +16,10 @@ def sub1(s, a, b):
     if s.count(a) != 1: sys.exit('stands %d times: %s' % (s.count(a), a[:80]))
     return s.replace(a, b)
 assert not sh('git status --porcelain -uno'), 'T is not clean'
-sh('git pull -q --ff-only'); last = sh("git log -1 --format=%H --grep='^stage 1\\.6\\.'", ok=True) or 'badc788'
+last = sh("git log -1 --format=%H --grep='^stage 1\\.6\\.'", ok=True) or 'badc788'
 P = '.'.join(V.split('.')[:2] + [str(int(V.split('.')[2]) - 1)])
 subs = [l for l in sh('git log --reverse --no-merges --format=%%s%%x01%%b%%x02 %s..HEAD' % last).split('\x02') if l.strip()]
-subs = [x.replace('\x01', '\n').strip() for x in subs]; assert subs, 'nothing new in the trunk'
+subs = [x.replace('\x01', '\n').strip() for x in subs]; subs = [x for x in subs if not re.match(r'\d+\.\d+\.\d+: |stage \d', x)]; assert subs, 'nothing new in the trunk'
 areas = sorted(set(re.findall(r'group196/([A-K])/', sh('git diff --name-only %s..HEAD' % last))))
 # the versions
 s = rd('module/cicilang.cicili'); wr('module/cicilang.cicili', sub1(s, '"%s"' % P, '"%s"' % V))
@@ -42,12 +42,13 @@ e += ['', w('What was seen of it: %s. No gate, no broken copy and no chain ran o
 wr('HISTORY.md', h.rstrip('\n') + '\n' + '\n'.join(e))
 for f in ('lists.sh',):
     if not os.path.exists(T + '/test/' + f): sys.exit('no test/' + f)
-sh('git add -A'); bad = [l for l in sh('git diff --cached --name-only --diff-filter=A').split('\n') if re.search(r'(\.cicilang/|\.sum$|\.mac$|\.so$|\.o$|\.log$)', l)]
+subprocess.run('true', shell=True); sh('git add -A'); bad = [l for l in sh('git diff --cached --name-only --diff-filter=A').split('\n') if re.search(r'(\.cicilang/|\.sum$|\.mac$|\.so$|\.o$|\.log$)', l)]
 if bad: sys.exit('scratch: %s' % bad[:5])
 sh('git commit -q -m "stage %s"' % V); print('T at', sh('git rev-parse --short HEAD'), 'reader', rn, 'lowering', ln, 'areas', areas, len(subs), 'changes')
 # main
 sh('git fetch -q origin main && git merge -q --ff-only origin/main', R)
-if sh('git rev-parse HEAD', R) != sh('git rev-parse %s' % (sh("git log -1 --format=%H --grep='^main '", ok=True) and 'HEAD^{/^main }^2' or 'badc788'), T, ok=True): print('note: main moved since the last stage')
+# main's head must be in T's history, or T's tree would take another session's commit back: merge it into the trunk first
+if subprocess.run('git fetch -q --update-shallow %s/.git HEAD && git merge-base --is-ancestor $(git -C %s rev-parse HEAD) FETCH_HEAD || git merge-base --is-ancestor $(git -C %s rev-parse HEAD) HEAD' % (R, R, R), shell=True, cwd=T, env=ENV).returncode: sys.exit('main has commits that the trunk has not: merge origin/main into the trunk first')
 assert not sh('git status --porcelain', R), 'the repository is not clean'
 sh('git fetch -q --update-shallow %s/.git HEAD && git read-tree -m -u HEAD FETCH_HEAD' % T, R)
 sh('HOME=/root CICILI=/root/Projects/GitHub/cicili COCOLOG=/root/Projects/GitHub/cocolog sh module/build.sh > %s/end/build.log 2>&1' % M, R)

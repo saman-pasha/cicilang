@@ -28,3 +28,15 @@
 - A CHAINED COMPARISON (B103), an error by default that a flag makes a warning. AN ATOMIC BUILTIN'S TYPE with no lowering (B173). A NULL
   POINTER CONSTANT THAT IS NO LITERAL ZERO (B167): `int *p = 1 - 1;` in a function was refused, `plain pointer not consumed`, and clang's
   -Wnon-literal-null-conversion had no rule.
+- WHERE A VALUE'S WORD STANDS (B120, B34, B143, B36, B133, B152): a value of a declaration, a call's argument, a return, an assignment
+  is asked of the file's tokens with the macros in place, by its site and by its number at the site (`dr_vp_*`), and an operator's word
+  by the operator's own token (`dr_op_*`): `char a = 300,\n b = 400;` said the statement's line for both, `x = (y\n == 3);` the first.
+- THE CLASSES BESIDE THE ITEMS: `int *p = 0 * 0;` and kin by C's integer constant expression, a floating constant in an integer, an
+  enumeration converted to another in C, `x = -x` over an unsigned of the same width, a shift assignment, a comparison out of a type's
+  range, a switch's empty range, an empty format, a format in an operand that is not evaluated, _Generic's operands, a packed member's
+  address, a label's attribute, `va_start` of a parameter that is not the last, `nonnull` of a prototype, `__sync_*_nand`,
+  `__builtin_cpu_supports`, an array's bound that folds in a static assertion (B141, B142, B148, B151, B154, B155, B157 to B162, B164,
+  B166, B168 to B170, B2, B3, B4, B48, B49, B51). Each was built with no word, or with a wrong one.
+- FALSE WORDS TAKEN OUT: two words of a value that a macro's body writes, a size word in `sizeof(memset(...))`, a nonnull word in
+  code that nothing reaches. FOUND BESIDE THEM: the file's tokens of an attribute inside a namespace's or a linkage specification's
+  braces said nothing after this area's first commit; the read keeps the preprocessor's flag now (`attrns1.cpp`).

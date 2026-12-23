@@ -174,5 +174,53 @@
  "A46": {
   "s": "done",
   "why": "the rest are gaps of the file itself"
+ },
+ "A7": {
+  "s": "done",
+  "why": "lf*.c"
+ },
+ "A8": {
+  "s": "done",
+  "why": "the note of the header; println itself is the owner's macro"
+ },
+ "A55": {
+  "s": "done",
+  "why": "ml1.cpp, ml2.cpp"
+ },
+ "A47": {
+  "s": "done",
+  "why": "dg*.c"
+ },
+ "A19": {
+  "s": "done",
+  "why": "mn1.c, mn3.c"
+ },
+ "A30": {
+  "s": "done",
+  "why": "mn2.c, mn4.c"
+ },
+ "A28": {
+  "s": "done",
+  "why": "pl-incl.h 13 s, pl-thread.c 62 s with the safe part's refusal"
+ },
+ "A18": {
+  "s": "left",
+  "why": "the words after the first error"
+ },
+ "A21": {
+  "s": "left",
+  "why": "a stop at an inner header's end"
+ },
+ "A27": {
+  "s": "left",
+  "why": "not started"
+ },
+ "A5": {
+  "s": "left",
+  "why": "clang's correction to printf"
+ },
+ "A54": {
+  "s": "left",
+  "why": "not started"
  }
 }

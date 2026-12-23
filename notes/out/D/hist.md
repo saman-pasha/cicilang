@@ -25,3 +25,20 @@
   `(unsigned _BitInt(8))200 + ...100` folds to 300; a C++ template's argument over an undefined step and a constexpr function's overflow are
   taken; C++'s `case 0xffffffff` of an int lacks the narrowing's error; `({ O; })` as a last value says no overflow; `static int puts(...)` after
   <stdio.h> is taken; `const int K = 32768; short s = K;` says no word in C.
+- WORDS OF WHAT IS NOT EVALUATED (D44, D50, D51, D53, D77, D78, D54): sizeof's, `_Alignof`'s, typeof's and `_Generic`'s operands said none of the
+  words that clang's parser says inside them, and their errors were taken: `sizeof(*s)` of a struct's value, a call of too few arguments
+  in an unchosen association. The road is one lowering whose IR is thrown away, `ir_dry/3`, every `$ir_` global kept and put back: what it said is
+  asked by the word's kind, the parse's said, the CFG's and the sequence check's not. Found: `sizeof(*fn)` was `not lowered yet`; a throw of an error
+  inside a dry lowering vanished in the line keeper's catch until it was kept beside. C++'s operands say theirs at the read.
+- CLANG'S TREE OF A COMMA AND OF A COMPARISON (D62, D56, D60, D55, D59, D81): the reader grouped `a, b, c` to the right; to the left now, as C17
+  6.5.17 writes it, `test/reader.pl`'s check of the tree with it. Found by the probes: `a < b < c` is an ERROR of clang 23 by default,
+  `-Wparentheses` made one, and it was taken with no word: the first word of the driver that is an error unless a flag says otherwise.
+- WHAT CLANG'S CFG KNOWS (D45, D47, D48, D49): the parentheses of a conditional's condition stop it, a loop's end is not reached, C++'s truth values are
+  known by C's rules.
+- A POINTER TO AN INCOMPLETE RECORD (D74): fourteen forms were `not lowered yet`; clang's words of each with the note at the tag's first line.
+- PLACES (D1, D2, D24, D31, D22): an excess item's own line, a C++ object's words that the run time makes at its declaration's place, the own header's unknown
+  attributes, and `_Pragma("message(...)")` with clang's scratch space's line counted.
+- THE SEQUENCE CHECK IN C++ (D43): asked of the read's own tree, since the desugaring's has other operators. Held to clang++ over sixteen
+  seeds of 300 random expressions; seed 14 found an assignment's left operand walked as a value.
+- FOUND AND LEFT: `const std::type_info &ti = typeid(r);` over a reference, and `= typeid(int)`, are `not lowered yet: expr(rtti_dyn(...))`, in 1.6.195
+  too.

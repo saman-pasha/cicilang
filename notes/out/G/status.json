@@ -222,5 +222,17 @@
  "G135": {
   "s": "done",
   "why": "mangle1 to mangle3"
+ },
+ "G104": {
+  "s": "done",
+  "why": "maxalign1, maxalign2"
+ },
+ "G95": {
+  "s": "done",
+  "why": "veccond1.cpp"
+ },
+ "G129": {
+  "s": "done",
+  "why": "std::format builds and runs over the merged tree (2 min 29 s, 1 2.5): the trunk's own headers' stream mended it, no code of mine; test/cpp/run/stdformat.cpp is its fixture"
  }
 }

@@ -47,6 +47,18 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B134": {
+  "s": "done",
+  "why": "1.6.196: clang's isUnusedResultAWarning, getUnusedResultAttr"
+ },
+ "B135": {
+  "s": "done",
+  "why": "1.6.196: clang's isUnusedResultAWarning, getUnusedResultAttr"
+ },
+ "B136": {
+  "s": "done",
+  "why": "1.6.196: clang's isUnusedResultAWarning, getUnusedResultAttr"
+ },
  "B141": {
   "s": "done",
   "why": "1.6.196, area B"

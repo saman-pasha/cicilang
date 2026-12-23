@@ -72,8 +72,8 @@
   "why": "by design: the compiler's own headers are its own"
  },
  "D19": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "the -M words are held by no LIST mode: seen by hand"
  },
  "D20": {
   "s": "stale",
@@ -116,24 +116,24 @@
   "why": "lexical stop, fixture lexstop"
  },
  "D37": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "depcpp"
  },
  "D38": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "depcpp (a member of an object whose type the read does not know is left)"
  },
  "D39": {
   "s": "done",
   "why": "convwords"
  },
  "D40": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "depcpp"
  },
  "D43": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "seqcpp1-4 (left in the Not done list: a template instance's word, a data member in its class's functions)"
  },
  "D44": {
   "s": "done",
@@ -176,8 +176,8 @@
   "why": "unevalmac"
  },
  "D54": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "unevalcpp1-2 (a member named bare in its own class's body says nothing)"
  },
  "D55": {
   "s": "done",

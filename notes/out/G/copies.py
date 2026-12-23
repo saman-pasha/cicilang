@@ -78,4 +78,10 @@ COPIES = [
     ('G77', 'library/ccl_cpp_mangle.pl', 'cpp_ita_value(id(G), ref(RQ, RT), Subs0, Canon, Text, Subs) :- cpp_ita_ref_cast(G, RT),', 'cpp_ita_value(id(G), ref(RQ, RT), Subs0, Canon, Text, Subs) :- fail, cpp_ita_ref_cast(G, RT),', ['mangle2.cpp'], 'an object with fewer qualifiers is converted'),
     ('G78', 'library/ccl_cpp_mangle.pl', "( VK == ext -> VP = '$x' ; VP = '' )", "( VK == ext -> VP = '' ; VP = '' )", ['mangle3.cpp'], 'the two vector types are no substitution of one another'),
     ('G79', 'library/ccl_syntax.pl', 'sort(Ts, Ts1), ccl_gattr_note(abi_tag(Ts1)) ; true ).', 'true ; true ).', ['mangle2.cpp', 'mangle3.cpp'], "a function's abi_tag"),
+    ('G80', 'library/ccl_ir.pl', '( K == ext -> Op = slt ; Op = ne ), ir_fresh(M),', 'Op = slt, ir_fresh(M),', ['veccond1.cpp'], "an ext vector's condition is its lanes' top bits"),
+    ('G81', 'library/ccl_cpp_expr.pl', "cpp_expr_logic(Ctx, Op, A1, B, bin(BOp, bin('!=', A1, int(0)), bin('!=', B1, int(0)))) :- cpp_vector_operand(A1), !,", "cpp_expr_logic(Ctx, Op, A1, B, bin(BOp, bin('!=', A1, int(0)), bin('!=', B1, int(0)))) :- fail, cpp_vector_operand(A1), !,", ['veccond1.cpp'], "a vector's logical operators go lane by lane"),
+    ('G82', 'library/ccl_cpp.pl', 'cpp_redef_deep_(base(Q, [S]), base(Q1, [S])) :- ( S = struct(anon, _) ; S = union(anon, _) ; S = enum(anon, _) ), !,', 'cpp_redef_deep_(base(Q, [S]), base(Q1, [S])) :- fail, ( S = struct(anon, _) ; S = union(anon, _) ; S = enum(anon, _) ), !,', ['anonname1.cpp', 'anonname3.cpp'], 'two types of no name are two in a second definition'),
+    ('G83', 'library/ccl_cpp_virtual.pl', "( cpp_rtti_mangled(TS, N0), N0 \\== '4anon' -> true ; cpp_rtti_mangled(T, N0) )", 'cpp_rtti_mangled(T, N0)', ['anonname2.cpp'], "the type information of a type of no tag is its typedef's"),
+    ('G84', 'library/ccl_cpp_expr.pl', 'cpp_expr(Ctx, typeid(id(N)), E) :- atom(N),', 'cpp_expr(Ctx, typeid(id(N)), E) :- fail, atom(N),', ['anonname2.cpp'], "typeid of a library header's typedef"),
+    ('G85', 'library/ccl_cpp_init.pl', "assertz('$cpp_gvguard'(N, G)),", '', ['closure2.cpp'], "an inline variable's guard"),
 ]

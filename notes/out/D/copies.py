@@ -59,3 +59,49 @@ def _more(fx):
     k = {(_re.match('[a-z]+', f).group(), f.rsplit('.', 1)[1]) for f in fx}
     return fx + [f for f in _ALL if f not in fx and (_re.match('[a-z]+', f).group(), f.rsplit('.', 1)[1]) in k]
 COPIES = [(i, f, o, n, _more(x), w) for i, f, o, n, x, w in COPIES]
+
+# ---- the second part: each copy's fixtures are its topics' whole
+import os as _os
+_FX = sorted(x for x in _os.listdir('%s/wt/D/test/c/group196/D' % (lambda: 0).__code__.co_filename.rsplit('/out/', 1)[0]) if x.endswith(('.c', '.cpp')))
+def _t(*ts): return [x for x in _FX if any(_re.fullmatch(t + r'\d*\.(c|cpp)', x) for t in ts)]
+P = 'library/ccl_pp.pl'; I = 'library/ccl_infer.pl'
+def _f(o, k=':- '): return o.replace(k, k + 'fail, ', 1)
+_N = [
+ (R, "ir_uneval_inner(sizeof(E)) :- \\+ ir_uneval_vla(E), ir_dry_asked(E), !,", None, _t('uneval', 'unevalerr'), "the parse's words inside a sizeof's operand"),
+ (R, "ir_uneval_inner(sizeof(E)) :- \\+ ir_uneval_vla(E), ck_sub_term(addr(X), E),", None, _t('unevalerr'), "the address of an rvalue in one"),
+ (R, "R = error(error(not_lowered(X), _)), ir_constraint(X) -> throw(uneval_error(X)) ; true ).\nir_uneval_inner(_).", "R = error(error(not_lowered(X), _)), ir_constraint(X), fail -> throw(uneval_error(X)) ; true ).\nir_uneval_inner(_).", _t('unevalerr'), "the operand's errors"),
+ (R, "ir_uneval_decay(sizeof(E), J, Tot, Form) :- compound(E),", None, _t('uneval'), "an array that decays in one"),
+ (S, "ccl_uneval_at(L, E, S) :- compound(E),", None, _t('uneval'), "a bound's, an enumerator's, a case's sizeof"),
+ (S, "ccl_typeof_words(L, E, S) :- compound(E),", None, _t('uneval'), "typeof's operand"),
+ (S, "ccl_generic_words(C, As, E, L, S) :- ccl_uneval_here(", None, _t('uneval', 'unevalerr'), "a _Generic's operands that are not evaluated"),
+ (D, "dr_uneval_shown([tok(p, P, L)|_], St) :- dr_unseq_op(P),", None, _t('unevalmac', 'uneval'), "an operand that a macro writes in part"),
+ (S, "ccl_expr_more(A, E) --> ccl_p(','), !, ccl_assign_expr(B), ccl_expr_more(comma(A, B), E).", "ccl_expr_more(A, comma(A, E)) --> ccl_p(','), !, ccl_assign_expr(B), ccl_expr_more(B, E).", _t('commaleft', 'commatype'), "a comma groups to the left"),
+ (I, "( ccl_lang(c), catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> ccl_decay(T0, T) ; T = T0 )", "T = T0", _t('commatype'), "C's comma decays an array"),
+ (S, "ccl_chained_cmp(Op, A, B, L, S) :- nonvar(A),", None, _t('chaincmp'), "a chained comparison"),
+ (S, "ccl_ext_word(W, L, S, I) :- ( ", "ccl_ext_word(W, L, S, I) :- ( fail, ", _t('extword'), "the declarations' extension words"),
+ (S, "ccl_uneval_cpp(E, L, S) :- ( ccl_lang(cpp),", "ccl_uneval_cpp(E, L, S) :- ( fail, ccl_lang(cpp),", _t('unevalcpp'), "C++'s operands with side effects"),
+ (S, "\\+ ( ccl_use_in_tmpl, ccl_cpp_unknown_in(E) )", "true", _t('unevalcpp'), "a template's dependent operand says none"),
+ (S, "ccl_alignof_mark(Sp, alignof_expr(E), L, S) :- ccl_lang(cpp),", None, _t('alignofgnu', 'unevalcpp'), "C++'s alignof of an expression"),
+ (R, "ir_cond_parens(C) :- compound(C),", None, _t('cfgfold'), "the parentheses of a conditional's condition"),
+ (R, "ir_ends(S0) :- ( S0 = while(L, C, B),", "ir_ends(S0) :- fail, ( S0 = while(L, C, B),", _t('cfgfold'), "a loop whose condition the CFG knows"),
+ (R, "ir_cfg_bool_form(bin(Op, _, _)) :- memberchk(Op,", "ir_cfg_bool_form(bin(Op, _, _)) :- fail, memberchk(Op,", _t('cfgfold'), "C++'s truth values"),
+ (R, "ir_us_float(A, F) :- \\+ (", "ir_us_float(A, F) :- fail, \\+ (", _t('cfgfold'), "a comparison of floating literals"),
+ (P, "pp_xor_side([line(L, A)|Ls], K, Ts0, Ts, Cs0, Cs) :- atom(A),", None, _t('xorpow'), "a pair's neighbour on another line"),
+ (D, "dr_cmp_notes(F, L, K, Ns) :- dr_xtok_file(F, Xs, _),", None, _t('cmpmacro'), "a comparison's macro notes"),
+ (D, "dr_seq_same(A, B) :- ( A == B ; ", "dr_seq_same(A, B) :- ( ", _t('seqmac'), "an unsequenced word's argument by its first other use"),
+ (R, "ir_inc_fault(E, W) :- compound(E),", None, _t('incuse'), "a pointer to an incomplete record, used"),
+ (D, "dr_inc_words(subscript, A, ['subscript of pointer to incomplete type \\'', A, '\\'']).", "dr_inc_words(subscript, A, ['subscript of incomplete type \\'', A, '\\'']).", _t('incuse'), "a subscript's words"),
+ (D, "dr_excess_line(F, L, d(Shape, X), R, Later, L1) :- integer(L),", None, _t('excessline'), "an excess item's own line"),
+ (R, "ir_ginit_place(N0, Name) :- atom(Name),", None, _t('ginitorder'), "a run-time object's words at its declaration"),
+ (R, "ir_warn_move(A, B) :- (", "ir_warn_move(A, B) :- fail, (", _t('ginitorder', 'seqcpp'), "a for's step's words before its body's"),
+ (D, "dr_uattr_own(F, Ws) :- nb_current(", None, _t('hdrattr'), "an own header's unknown attributes"),
+ (P, "pp_pragma_message(Xs, Ls, L, Out0, Out1) :- pp_paren_next(", None, _t('pragmaop'), "_Pragma's message"),
+ (P, "nb_current('$pp_scratch', N), integer(N) -> N1 is N + K,", "nb_current('$pp_scratch', N), integer(N) -> N1 is N + 1 + 0 * K,", _t('pragmaop'), "the scratch space's count"),
+ (P, "pp_pragma_other([X1, X2, X3|_], A) :- pp_unwrap(", None, _t('pragmaop'), "-E's pragma in the middle of a line"),
+ (R, "ir_unseq_words(S, Ws) :- ( S = part(", "ir_unseq_words(S, Ws) :- fail, ( S = part(", _t('seqcpp'), "C++'s sequence check"),
+ (R, "ir_us_order(A, B) :- nb_getval('$us_region', Old), ir_us_alloc(AR), ir_us_alloc(BR),", "ir_us_order(A, B) :- nb_getval('$us_region', Old), AR = Old, BR = Old,", _t('seqcpp'), "C++17's sequenced operands"),
+ (S, "ccl_unseq_inits(Ps, Is, L, S0) :- ( Is \\== [],", "ccl_unseq_inits(Ps, Is, L, S0) :- ( fail, Is \\== [],", _t('seqcpp'), "a constructor's initializers"),
+ (S, "ccl_notes_before(N) :- ( nb_current(", "ccl_notes_before(N) :- ( fail, nb_current(", _t('seqcpp'), "a lambda's words before its function's"),
+ (R, "ir_us_lvalue(E) :- compound(E), ( E = id(_) ;", "ir_us_lvalue(E) :- compound(E), ( fail ;", _t('seqcpp'), "an lvalue's use is no access"),
+]
+COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]

@@ -158,5 +158,85 @@
 "C35": {
 "s": "done",
 "why": "vector_size and ext_vector_type errors; among the specifiers it is their type's"
+},
+"C55": {
+"s": "done",
+"why": "init_priority's errors"
+},
+"C56": {
+"s": "done",
+"why": "nomerge, the kernels"
+},
+"C37": {
+"s": "done",
+"why": "a macro scope in a block and a record"
+},
+"C38": {
+"s": "done",
+"why": "counted_by() and kin"
+},
+"C34": {
+"s": "done",
+"why": "constant arguments and the words by value"
+},
+"C129": {
+"s": "done",
+"why": "words by type and string"
+},
+"C50": {
+"s": "done",
+"why": "the brackets' lists of every declaration"
+},
+"C44": {
+"s": "done",
+"why": "any constant width"
+},
+"C45": {
+"s": "done",
+"why": "a list after a body"
+},
+"C48": {
+"s": "done",
+"why": "final"
+},
+"C49": {
+"s": "done",
+"why": "member functions, constructors, operators, friends"
+},
+"C49b": {
+"s": "done",
+"why": "a class template's members"
+},
+"C47": {
+"s": "done",
+"why": "direct initialization"
+},
+"C43": {
+"s": "done",
+"why": "each declarator"
+},
+"C1": {
+"s": "done",
+"why": "qualified names among the specifiers"
+},
+"C52": {
+"s": "done",
+"why": "NSObject"
+},
+"C54": {
+"s": "done",
+"why": "used, retain"
+},
+"C17": {
+"s": "done",
+"why": "__has_constexpr_builtin"
+},
+"C18": {
+"s": "done",
+"why": "clang's answers in the program's text; 39 names not honoured stay 0"
+},
+"C18i": {
+"s": "done",
+"why": "no_split_stack answers 1"
 }
 }
