@@ -1056,7 +1056,7 @@ ir_load_at(PL, Addr, Off, V) :- ir_fresh(G), ir_ins([G, ' = getelementptr inboun
 ir_callable_type(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = fn(_, _, _) -> true ; ( R = ptr(_, X) ; R = ref(_, X) ; R = rref(_, X) ), catch(ccl_resolve_type(X, fn(_, _, _)), _, fail) ), !.
 ir_where(where(F, line(L))) :- nb_getval('$ir_fn', F), nb_getval('$ir_line', L0),
     ( L0 == 0, nb_current('$ir_line_seen', L1) -> L = L1 ; L = L0 ).   % a statement the desugaring made, of line 0, refuses at the last line seen (1.6.14): `new int(f())' was refused at no line
-ir_fail(What) :- ir_where(W), throw(error(not_lowered(What), W)).
+ir_fail(What) :- nb_setval('$ir_fail_note', none), ir_where(W), throw(error(not_lowered(What), W)).
 %% A TYPE NAME THAT NOTHING DECLARES IS REFUSED AT ITS DECLARATION'S LINE (1.6.36; C17 6.7.2/2, 6.7.8/3: a typedef name is
 %% one that a typedef declares), in clang's words, `unknown type name 'foo'': in a declaration of the file or of a header
 %% of the program's own -- a member of a struct at its declaration's line, a parameter and a result at the function's --
@@ -5779,6 +5779,7 @@ ir_call(F, _, _, _) :- ir_fail(call(F)).
 ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
     (   catch(dr_lib_fn(N, _, _), _, fail) -> atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), K = lib(B)   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
     ;   \+ ccl_c_at_least(23), K = fn ).
+ir_implicit_note(N) :- ir_rc_on, catch(ir_rc_poisoned(N), _, fail), !.   % a name that the read left out (1.6.196)
 ir_implicit_note(N) :- ( ir_implicit_kind(N, lib(_)) -> K = '$ir_implicit_lib', W = undeclared_lib(N) ; K = '$ir_implicit_fns', W = undeclared_fn(N) ),
     ( nb_current(K, Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval(K, [N|Ns0]), ir_warn(W) ).
 %% a _chk builtin's name, C++'s one library builtin by its name (1.6.167, ir_call/4's clause of the library builtins)
@@ -5844,10 +5845,10 @@ ir_arg_count(Who, [], V, Args) :- V == q(false, [noproto]), !,
     ;   true ).
 ir_arg_count(Who, Ps, V, Args) :- length(Ps, N), length(Args, M),
     (   V == q(false, [noproto]) -> ( M =:= N -> true ; Who = callee(F) -> ( M > N -> D = many ; D = few ), ir_warn(knr_arg_count(D, F)) ; true )
-    ;   ir_variadic(V) -> ( M >= N -> true ; ir_arg_words(few_at_least, Who, Ps, N, M, W), ir_fail(W) )
+    ;   ir_variadic(V) -> ( M >= N -> true ; ir_arg_words(few_at_least, Who, Ps, N, M, W), ir_fail_noted(W, Who) )
     ;   M =:= N -> true
-    ;   M > N -> ir_arg_words(many, Who, Ps, N, M, W), ir_fail(W)
-    ;   ir_arg_words(few, Who, Ps, N, M, W), ir_fail(W) ).
+    ;   M > N -> ir_arg_words(many, Who, Ps, N, M, W), ir_fail_noted(W, Who)
+    ;   ir_arg_words(few, Who, Ps, N, M, W), ir_fail_noted(W, Who) ).   % ... with the callee, for clang's `declared here' (1.6.196, dr_en/3)
 %% A CALL OF A FUNCTION WITH NO PROTOTYPE IS BUILT WITH CLANG'S WARNINGS (1.6.126; C17 6.5.2.2/6: undefined where the count or
 %% the promoted types differ, no constraint; clang's -Wdeprecated-non-prototype): a K&R definition's other count of
 %% arguments was refused, `too few arguments in call to 'h'', where clang says the words as a warning and builds the call
@@ -7514,7 +7515,7 @@ ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postin
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
 ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
-ir_warn_at_once(w(err(_), _, _)).   % an error that the build goes on from (1.6.196)
+ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
 ir_warn_at_once(w(ca_done(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % a sealed conversion warning (1.6.113, ir_ca_seal/2)
@@ -8595,7 +8596,7 @@ ir_switch_cases([_|Is], Cs, D) :- ir_switch_cases(Is, Cs, D).
 %% `'2'' for `1 + 1'' -- else `duplicate case value: 'P' and 'C' both equal 'V''. LLVM's parser met it, `duplicate case
 %% value in switch'. The labels of the switch's own statements, as ir_switch_cases/3 walks them; the C++ desugaring asks
 %% the same of the labels as written and as folded (cpp_switch_dups/4), the value converted to the promoted condition's type
-ir_case_dups(Is, PT) :- ir_case_list(Is, Ps), findall(L-E-E, member(L-E, Ps), Es), ir_case_named(Es, PT, Cs), ( ir_case_dup(Cs, L, W) -> ir_line(L), ir_fail(W) ; true ).
+ir_case_dups(Is, PT) :- ir_case_list(Is, Ps), findall(L-E-E, member(L-E, Ps), Es), ir_case_named(Es, PT, Cs), ( ir_case_dup(Cs, L, V, W) -> ir_line(L), memberchk(L0-_-V, Cs), ir_fail_noted(W, case(L0)) ; true ).
 ir_case_list([], []).
 ir_case_list([case(_, gnu_range(_, _), St)|Is], Ps) :- !, ir_case_list([St|Is], Ps).   % a range, ir_case_ranges/2's
 ir_case_list([case(L, E, St)|Is], [L-E|Ps]) :- !, ir_case_list([St|Is], Ps).
@@ -8620,7 +8621,7 @@ ir_case_name(cast(_, X), N) :- !, ir_case_name(X, N).
 ir_case_name(id(N), N) :- atom(N), \+ memberchk(N, [true, false, nullptr]), !.
 ir_case_name(scoped(_, N), N) :- atom(N), !.
 ir_case_name(_, '').
-ir_case_dup(Cs, L, W) :- findall(V, ( append(_, [_-_-V|R], Cs), memberchk(_-_-V, R) ), Ds), Ds \== [], min_list(Ds, V), append(_, [_-P-V|R], Cs), !, memberchk(L-C-V, R), ir_case_words(P, C, V, W).
+ir_case_dup(Cs, L, V, W) :- findall(V, ( append(_, [_-_-V|R], Cs), memberchk(_-_-V, R) ), Ds), Ds \== [], min_list(Ds, V), append(_, [_-P-V|R], Cs), !, memberchk(L-C-V, R), ir_case_words(P, C, V, W).
 ir_case_words(P, P, V, dup_case(T)) :- !, ( P == '' -> T = V ; T = P ).
 ir_case_words(P, C, V, dup_case2(PT, CT, V)) :- ( P == '' -> PT = V ; PT = P ), ( C == '' -> CT = V ; CT = C ).
 ir_case_lines([], _, _, []).

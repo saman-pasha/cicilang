@@ -9,7 +9,7 @@
 %%
 %%   the check     each function is checked (ck_fn_checked/5), its refusal pending ('$ir_pend'), and the unit's own faults each
 %%   the lowering  a function that throws is lowered again with '$ir_rec' set (ir_rc_function/4): each statement is a unit of
-%%                 recovery (ir_rc_stmt/1), its error noted among the lowering's words as w(err(E), P, L), in its place
+%%                 recovery (ir_rc_stmt/1), its error noted among the lowering's words as w(err(E, Note), P, L), in its place
 %%   the end       the unit's words, its errors among them, are the driver's to say (error(ir_errors, _))
 %%
 %% THE WORDS ARE CLANG'S OR THEY ARE NOT SAID: an error whose words are the compiler's own -- a form that is not done, the safe
@@ -35,7 +35,7 @@ ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_
 %% AN ERROR NOTED among the words, at its line in its file; one that the pass over the unit's names or the check gave already
 %% and that waits ('$ir_pend') is that one, met at its place
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
-ir_rc_note(E, T) :- ir_rc_place(E, P, L), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_put(w(err(E), P, L)).
+ir_rc_note(E, T) :- ir_rc_the_note(E, Nt), nb_setval('$ir_fail_note', none), ir_rc_place(E, P, L), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_put(w(err(E, Nt), P, L)).
 ir_rc_put(W) :- ir_rc_get('$ir_warnings', Ws), nb_setval('$ir_warnings', [W|Ws]).
 ir_rc_place(error(R, W), P, L) :- ( R = refusal(_, here(P0, L0)) ; R = refusal2(_, _, here(P0, L0)) ; R = said([err(P0, L0, _, _)|_]) ; W = here(P0, L0) ), !, nb_setval('$ir_fail_file', none),
     ( ( \+ atom(P0) ; nb_current('$ccl_src_file', F), F == P0 ) -> P = none ; P = P0 ), ( integer(L0) -> L = L0 ; L = 0 ).   % the program's file is `none' among the words
@@ -49,8 +49,8 @@ ir_rc_pend(E, Fn) :- ir_rc_class(E, K, T), ( K == own -> ir_rc_keep_first(E) ; (
 %% THE UNIT'S NAMES THAT NAME NO TYPE (ir_unknown_types/1), each an error that waits, and what clang makes of each declaration
 %% that names one: a file's object, a function and a record's member are invalid declarations, whose uses say nothing, and a
 %% typedef is one of int
-ir_rc_ut(Us, Units) :- findall(N, ( member(u(_, _, _, W), Us), arg(1, W, N) ), Ns0), sort(Ns0, Ns), nb_setval('$ir_ut_names', Ns),
-    forall(member(u(P, F, L, W), Us), ( nb_setval('$ir_fail_file', P), ir_rc_pend(error(not_lowered(W), where(F, line(L))), F) )), nb_setval('$ir_fail_file', none),
+ir_rc_ut(Us, Units) :- findall(N, ( member(u(_, _, _, W), Us), arg(1, W, N) ), Ns0), sort(Ns0, Ns), nb_setval('$ir_ut_names', Ns), nb_getval('$ir_apoison', Ap),
+    forall(( member(u(P, F, L, W), Us), arg(1, W, N1), \+ memberchk(N1, Ap) ), ( nb_setval('$ir_fail_file', P), ir_rc_pend(error(not_lowered(W), where(F, line(L))), F) )), nb_setval('$ir_fail_file', none),
     forall(( ir_ut_own_item(Units, none, _, I), ir_rc_ut_item(I, Ns) ), true).
 ir_rc_ut_item(typedef(L, Vs), Ns) :- is_list(Vs), !, forall(( member(var(N, T, _), Vs), atom(N), ir_rc_unknown_in(T, Ns) ), ( ccl_tab_del('$ccl_typedefs', N), ccl_note_items([typedef(L, [var(N, base([], [int]), none)])]) )), ccl_tables_changed.
 ir_rc_ut_item(declaration(_, _, B, Vs), Ns) :- !, forall(( member(var(N, T, _), Vs), atom(N), ir_rc_unknown_out(T, Ns) ), ir_rc_gpoison(N)), ir_rc_ut_members(B, Ns).
@@ -62,7 +62,7 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 
 %% THE UNIT'S END: the errors that wait still, then every word is the driver's (error(ir_errors, _)); with no error of clang's
 %% the first of the compiler's own is thrown, the words as they stood when it was met
-ir_rc_finish :- ir_rc_flush(all, 0), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+ir_rc_finish :- ir_rc_flush(all, 0), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ) -> catch(ir_flush_tentatives, _, true), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 
 %% ---- the check -----------------------------------------------------------------------------------------------------------
 %% a function that the check refuses is one whose error waits, and the check goes on at the next; the scope is the file's again
@@ -78,7 +78,7 @@ ck_faults(G, [Ln-W|Ps], Fn) :- nb_setval('$ck_line', Ln), ( ir_rc_on -> catch(ca
 %% ---- the unit's items ---------------------------------------------------------------------------------------------------
 %% an item under the recovery: a function that throws is lowered again, statement by statement; another item's error is noted,
 %% its declarators each on its own; and the errors that wait up to the next item's line are said in their places
-ir_rc_item(I, Is) :- ir_rc_words(W0), nb_setval('$ir_fn_err', no), ir_rc_get('$ir_implicit_lib', Ls), nb_setval('$ir_rc_lib', Ls),
+ir_rc_item(I, Is) :- ir_rc_words(W0), nb_getval('$ir_errs', Er0), nb_setval('$ir_errs0', Er0), nb_setval('$ir_fn_err', no), ir_rc_get('$ir_implicit_lib', Ls), nb_setval('$ir_rc_lib', Ls),
     ( ir_rc_waits(I) -> E = error(not_lowered(waits), none) ; catch(\+ \+ ir_item(I), E, true) -> true ; ir_item_name(I, N), E = error(not_lowered(item(N)), where(file, line(0))) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_failed(I, E, W0) ),
     ir_rc_item_end(I, Is, W0).
@@ -113,22 +113,26 @@ ir_rc_item_end(I, Is, ws(Ws0, _, _, _, _)) :- nb_getval('$ir_pend', Es), ( Es ==
 ir_rc_item_end_(I, Is, Ws0, Es) :-
     ( ir_rc_next_line(Is, NL) -> true ; NL = none ),
     (   I = function(FL, _, _, Name, _, _, B), B \== none, partition(ir_rc_pend_of(Name, FL, NL), Es, Mine0, _), Mine0 \== []
-    ->  ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
-        ( ( nb_current('$ir_fn_err', yes) ; memberchk(pe(_, _, _, _, _, clang), Mine0) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
+    ->  ( memberchk(pe(_, _, _, _, _, safe), Mine0), ir_rc_owns(I) -> nb_setval('$ir_warnings', Ws0), nb_getval('$ir_errs0', Er0), nb_setval('$ir_errs', Er0), nb_setval('$ir_fn_err', no), Mine1 = [] ; Mine1 = Mine0 ),
+        ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
+        ( ( nb_current('$ir_fn_err', yes) ; memberchk(pe(_, _, _, _, _, clang), Mine1) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
         reverse(New, Fwd), ir_rc_insert(Mine, Fwd, Fwd1), reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1),
         subtract(Es, Mine0, Es1)
     ;   Es1 = Es ),
     nb_setval('$ir_pend', Es1), ( I =.. [_, IL|_], integer(IL) -> true ; IL = 1000000000 ), ir_rc_flush(NL, IL).
 ir_rc_pend_of(Name, FL, NL, pe(P, Fn, L, _, _, _)) :- L >= FL, ( Fn == Name -> true ; Fn == file, P == none, ( integer(NL) -> L < NL ; true ) ).   % ... and the read's of its lines
 ir_rc_pend_safe(pe(_, _, _, _, _, safe)).
+%% ... BUT A FUNCTION THAT OWNS, in cicilang's C, and that the safe part refuses has the safe part's word: the lowering of what it
+%% refused calls the drains and the releases that the refusal is about, and its errors are none of clang's
+ir_rc_owns(I) :- ck_sub_term(X, I), nonvar(X), ( X == own ; X = own(_) ; X = release(_) ; X = '$autodrop'(_) ), !.
 ir_rc_insert([], Ws, Ws).
-ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- W = w(err(E), P, L), ( E = error(ownership(undeclared_label, _, _), _) -> Lb = yes ; Lb = no ),
+ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- W = w(err(E, none), P, L), ( E = error(ownership(undeclared_label, _, _), _) -> Lb = yes ; Lb = no ),
     ( ( E = error(R, _), \+ R = not_lowered(_), \+ R = ownership(_, _, _) -> L0 is L - 1 ; L0 = L ), append(Pre, [X|Post], Ws0), ir_rc_after(X, L0, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
 ir_rc_after(X, _, yes) :- !, \+ ir_warn_at_once(X).
 ir_rc_after(X, L, _) :- ( X = w(_, _, L1), integer(L1), L1 > L -> true ; \+ ir_warn_at_once(X) ).
 ir_rc_next_line([I|Is], L) :- ( compound(I), arg(1, I, L0), integer(L0), L0 > 0 -> L = L0 ; ir_rc_next_line(Is, L) ).
 %% those of the program's file whose lines come before the line NL, in their order
-ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ir_rc_put(w(err(E), P, L))) ).
+ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ir_rc_put(w(err(E, none), P, L))) ).
 ir_rc_before(NL, IL, pe(P, _, L, _, E, _)) :- ( NL == all -> true ; P == none, integer(NL), ( L < NL -> true ; L =:= NL, IL =< L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
@@ -138,7 +142,7 @@ ir_rc_stmt(S) :- ( S = declaration(L, Sto, B, Vs) ; S = typedef(L, Vs), Sto = ty
 ir_rc_stmt(S) :- ir_rc_snap(Sn), ( catch(ir_stmt_x(S), E, true) -> true ; E = error(not_lowered(stmt(S)), where(none, line(0))) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_redo(S, E, Sn) ).
 ir_rc_keys(['$ir_env', '$ir_defers', '$ccl_scope', '$ir_bpath', '$ir_loops', '$ir_tries', '$ir_xroot', '$ir_ca_nest', '$ir_quiet', '$ir_dead', '$ir_unreached', '$ir_unwinding', '$ir_sret_into', '$us_again',
-    '$ir_in_addr', '$ir_conv_site', '$ir_arg_note', '$ir_call_note', '$ir_init_of', '$ir_lit_inner', '$ir_vol_disc', '$ir_vcall', '$ir_szdiv', '$ir_fmt_unc', '$ir_line', '$ir_rec']).
+    '$ir_in_addr', '$ir_conv_site', '$ir_call_note', '$ir_init_of', '$ir_lit_inner', '$ir_vol_disc', '$ir_vcall', '$ir_szdiv', '$ir_fmt_unc', '$ir_line', '$ir_rec']).
 ir_rc_snap(sn(KVs, M)) :- ir_rc_keys(Ks), findall(K-V, ( member(K, Ks), nb_current(K, V) ), KVs), ir_warn_mark(M).
 ir_rc_restore(sn(KVs, _)) :- memberchk('$ccl_scope'-S0, KVs), length(S0, D), ir_rc_scope_to(D), forall(( member(K-V, KVs), K \== '$ccl_scope' ), nb_setval(K, V)).
 %% the statement's words dropped, where it is walked again part by part
@@ -178,7 +182,7 @@ ir_rc_part(G, Xs) :- ir_rc_snap(Sn), ( catch(G, E, true) -> true ; E = none ), (
 %% A BLOCK'S DECLARATION THAT NAMES AN UNKNOWN TYPE: one that a storage class, a qualifier or a record leads is a declaration to
 %% clang, its names invalid; `foo_t x;' is an expression, whose names are undeclared each -- `foo_t *y = z' the product of the
 %% two --, and no name is declared by it
-ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- Sto == none, B = base([], [typedef(N)]), memberchk(N, Ns), !, nb_setval('$ir_line', L), ir_where(W),
+ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- Sto == none, B = base([], [typedef(N)]), memberchk(N, Ns), nb_getval('$ir_apoison', Ap), \+ memberchk(N, Ap), !, nb_setval('$ir_line', L), ir_where(W),
     ir_rc_note(error(not_lowered(undeclared_use(N)), W)),
     ( Vs = [var(_, T, _)|_], T = ptr(_, _) -> forall(( member(V, Vs), ir_rc_decl_name(V, X) ), ir_rc_note(error(not_lowered(undeclared_use(X)), W))) ; true ).
 ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- nb_setval('$ir_line', L), nb_setval('$ir_rx', []),
@@ -203,17 +207,17 @@ ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
 %% that is refused leaves the expression over it silent, as clang's RecoveryExpr does. Where no part of the expressions is
 %% refused, E is the statement's own -- a conversion at its site --, and it is silent where the expressions name an invalid
 %% declaration. The walk gives the errors that an expression has wherever it stands, by the kind of the error (ir_rc_own/1)
-ir_rc_head(E, Xs) :- nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs(Xs, Q), nb_getval('$ir_rx', Rs0), reverse(Rs0, Rs), E = error(X, W),
-    (   Rs == [] -> ( nb_getval('$ir_rx_poison', yes) -> true ; Q == bad, X = not_lowered(X1), ir_rc_own(X1), \+ ir_rc_class(E, clang, _) -> true ; ir_rc_note(E) )
-    ;   member(e(_), Rs) -> forall(member(R, Rs), ir_rc_say(R, W))
+ir_rc_head(E, Xs) :- ir_rc_the_note(E, Nt0), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs(Xs, Q), nb_getval('$ir_rx', Rs0), reverse(Rs0, Rs), E = error(X, W),
+    (   Rs == [] -> ( nb_getval('$ir_rx_poison', yes) -> true ; Q == bad, X = not_lowered(X1), ir_rc_own(X1), \+ ir_rc_class(E, clang, _) -> true ; nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt0), ir_rc_note(E) )
+    ;   member(e(_, _), Rs) -> forall(member(R, Rs), ir_rc_say(R, W))
     ;   forall(member(R, Rs), ir_rc_say(R, W)), ir_rc_note(E) ).
-ir_rc_say(e(X), W) :- ir_rc_note(error(not_lowered(X), W)).
+ir_rc_say(e(X, Nt), W) :- nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt), ir_rc_note(error(not_lowered(X), W)).
 ir_rc_say(implicit(F), _) :- ir_implicit_note(F).
 ir_rc_add(X) :- nb_getval('$ir_rx', Rs), nb_setval('$ir_rx', [X|Rs]).
 ir_rc_rxs([], ok).
 ir_rc_rxs([X|Xs], Q) :- ir_rc_rx(X, Q1), ir_rc_rxs(Xs, Q2), ( Q1 == ok, Q2 == ok -> Q = ok ; Q = bad ).
 ir_rc_rx(X, ok) :- \+ compound(X), !.
-ir_rc_rx(id(N), Q) :- atom(N), !, ( ir_rc_poisoned(N) -> nb_setval('$ir_rx_poison', yes), Q = bad ; ir_rc_try(id(N), E), nonvar(E), E = error(not_lowered(W), _), memberchk(W, [undeclared_use(_), undeclared_call(_)]) -> ir_rc_add(e(undeclared_use(N))), Q = bad ; Q = ok ).
+ir_rc_rx(id(N), Q) :- atom(N), !, ( ir_rc_poisoned(N) -> nb_setval('$ir_rx_poison', yes), Q = bad ; ir_rc_try(id(N), E), nonvar(E), E = error(not_lowered(W), _), memberchk(W, [undeclared_use(_), undeclared_call(_)]) -> ir_rc_add(e(undeclared_use(N), none)), Q = bad ; Q = ok ).
 ir_rc_rx(X, Q) :- X = call(id(F), As), atom(F), !, ( ir_rc_poisoned(F) -> nb_setval('$ir_rx_poison', yes), Q0 = bad ; Q0 = ok ), ( catch(ir_implicit_kind(F, _), _, fail) -> ir_rc_add(implicit(F)) ; true ),
     ir_rc_rxs(As, Q1), ir_rc_over(X, Q0, Q1, Q).
 ir_rc_rx(X, Q) :- ( X = member(B, M) ; X = arrow(B, M) ), atom(M), nb_getval('$ir_mpoison', Ms), memberchk(M, Ms), !, ir_rc_rx(B, _), nb_setval('$ir_rx_poison', yes), Q = bad.
@@ -222,9 +226,9 @@ ir_rc_rx(_, ok).
 %% an expression over its operands: silent where one is refused, else its own error where its lowering throws one of its own
 ir_rc_over(_, Q0, Q1, bad) :- ( Q0 == bad ; Q1 == bad ), !.
 ir_rc_over(X, _, _, ok) :- ck_sub_term(Y, X), compound(Y), Y = stmt_expr(_), !.
-ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E), ( var(E) -> Q = ok ; E = error(not_lowered(W), _), ir_rc_own(W), ir_rc_class(E, clang, _) -> ir_rc_add(e(W)), Q = bad ; Q = bad ).
+ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E), ( var(E) -> Q = ok ; E = error(not_lowered(W), _), ir_rc_own(W), ir_rc_class(E, clang, _) -> ir_rc_the_note(E, Nt), ir_rc_add(e(W, Nt)), Q = bad ; Q = bad ).
 %% the lowering of an expression asked for its error alone: no word, no state left
-ir_rc_try(X, E) :- ir_rc_snap(Sn), nb_setval('$ir_quiet', yes), nb_setval('$ir_rec', no), ( catch(\+ \+ ir_expr(X, _, _, _), E0, true) -> true ; E0 = none ),
+ir_rc_try(X, E) :- nb_setval('$ir_fail_note', none), ir_rc_snap(Sn), nb_setval('$ir_quiet', yes), nb_setval('$ir_rec', no), ( catch(\+ \+ ir_expr(X, _, _, _), E0, true) -> true ; E0 = none ),
     ir_rc_restore(Sn), ( nonvar(E0), ir_rc_through(E0), E0 \== none -> throw(E0) ; true ), E = E0.
 %% an expression's operands, in the order of the text; `list' where it is no expression of its own
 ir_rc_kids(bin(_, A, B), [A, B], x).
@@ -271,13 +275,13 @@ ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
 %% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
 ccl_rc_item_stop(Ts0, Ts) :- nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none),
     (   nb_getval('$ccl_rc_threw', yes) -> M = none
-    ;   nb_getval('$ccl_rc_again', yes), ccl_rc_unworded(Ts0) -> M = none   % an item that was put right once and stops again, in no words of clang's: it is left out
+    ;   ( nb_getval('$ccl_rc_again', left) ; nb_getval('$ccl_rc_again', yes), ccl_rc_unworded(Ts0) ) -> M = none   % an item that was put right once and stops again, in no words of clang's: it is left out
     ;   nb_getval('$ccl_soft', Es), length(Es, K1), nb_getval('$ccl_rc_n0', K0), nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0),
         dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), Ws), Ws = [err(_, L, _, Ps)|_], catch(dr_parts_text(Ps, M0), _, fail),
         ( sub_atom(M0, 0, _, _, 'syntax error') -> nb_setval('$ccl_rc_own', error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none))), nb_setval('$ccl_rc_n', 60) ; true ), ( nb_getval('$ccl_rc_n', 60) -> true ; K1 > K0 -> true ; nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> true ; ccl_soft(error(said(Ws), where(file, line(L)))) ),
         ( nb_getval('$ccl_rc_again', yes), nb_getval('$ccl_rc_last', L) -> M = none ; M = M0 ), nb_setval('$ccl_rc_last', L) ),   % a second stop of the item at the line of the first says nothing
     (   nb_getval('$ccl_rc_n', 60) -> Ts = []   % a stop that has no words of clang's ends the read: what the reader does not read may be C
-    ;   nb_getval('$dr_syn_left', K), once(ccl_rc_fix(M, K, Ts0, Ts)), Ts \== Ts0, nb_setval('$ccl_rc_again', yes) ).
+    ;   nb_getval('$dr_syn_left', K), once(ccl_rc_fix(M, K, Ts0, Ts)), Ts \== Ts0, ( M == none -> nb_setval('$ccl_rc_again', left) ; nb_setval('$ccl_rc_again', yes) ) ).
 ccl_rc_unworded(Ts0) :- nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0), dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), Ws),
     \+ ( Ws = [err(_, _, _, Ps)|_], catch(dr_parts_text(Ps, M), _, fail), \+ sub_atom(M, 0, _, _, 'syntax error') ).
 %% THE TOKENS THAT THE PARSE GOES ON WITH after the words M, whose place is K tokens before the end: clang's parser, a form each
@@ -350,3 +354,89 @@ ccl_rc_enum_value([], _, []).
 ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es), forall(member(E, Es), ir_rc_pend(E, file)),
     ( nb_current('$ccl_rc_own', Eo), Eo \== none -> ir_rc_words(W), nb_setval('$ir_rc_first', f(Eo, W)) ; true ),   % a stop with no words of clang's, said where no error of clang's is
     ( nb_current('$ccl_rc_names', Ns), is_list(Ns) -> true ; Ns = [] ), nb_setval('$ir_apoison', Ns), ( nb_current('$ccl_rc_members', Ms), is_list(Ms) -> true ; Ms = [] ), nb_setval('$ir_mpoison', Ms).
+
+%% ---- clang's notes of an error -------------------------------------------------------------------------------------------
+%% AN ERROR'S NOTE NAMES THE OTHER PLACE THAT IT IS ABOUT (1.6.196): the earlier definition or declaration of a name, the case that
+%% has the value, the declaration of a const object, the parameter that an argument is passed to, the function that is called
+%% with another count, the declaration of an incomplete tag. The refusal gives what only the lowering knows ('$ir_fail_note'):
+%% the callee, the parameter, the earlier case; the place of a declaration is found among the file's tokens, once, after the
+%% error (dr_en_decl/5). None is said where the place is not found
+ir_fail_noted(What, Note) :- ir_where(W), nb_setval('$ir_fail_note', Note), throw(error(not_lowered(What), W)).
+ir_rc_the_note(error(not_lowered(W), _), N) :- compound(W), ir_rc_passing(W), nb_current('$ir_arg_note', a(C, DL, I, PN)), !, N = param(C, DL, I, PN).
+ir_rc_the_note(_, N) :- nb_current('$ir_fail_note', N0), N0 \== none, !, N = N0.
+ir_rc_the_note(_, none).
+ir_rc_passing(W) :- W =.. [F|As], memberchk(F, [c_int_conversion, ptr_conversion, site_conversion]), memberchk(passing, As), !.
+%% the note of the error E said in the file F, of its own note N, else of its kind
+dr_error_note(F0, E, N) :- E = error(_, W), dr_where_file(F0, W, F), ignore(catch(dr_en(E, N, F), _, fail)), nb_setval('$ir_fail_note', none).
+dr_en(E, param(C, DL, I, PN), F) :- !, dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
+dr_en(_, callee(N), F) :- !, atom(N), \+ dr_lib_fn(N, _, _), nb_current('$ir_fdecls', Ds), memberchk(N-DL, Ds), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
+dr_en(_, case(L), F) :- !, dr_note_line(F, L, ['previous case defined here']).
+dr_en(error(refusal(_, here(_, _)), prev(K, N, L)), _, F) :- !, dr_en_prev(K, N, L, F).
+dr_en(error(ownership(redefinition, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
+dr_en(error(not_lowered(redef_type(redefinition, N, _, _)), where(Fn, line(L))), _, F) :- Fn \== file, !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
+dr_en(error(ownership(redefinition_param, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
+dr_en(error(ownership(label_twice, N, _), where(_, line(L))), _, F) :- !, dr_en_label(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
+dr_en(error(not_lowered(const_var(N, _)), where(_, line(L))), _, F) :- !, dr_en_const(N, L, F).
+dr_en(error(ownership(assign_to_const, N, const_type(_)), where(_, line(L))), _, F) :- !, dr_en_const(N, L, F).
+dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
+dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
+    dr_en_toks(F, Ts), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+dr_en_line(error(_, where(_, line(L))), L) :- !.
+dr_en_line(_, 0).
+dr_en_toks(F, Ts) :- dr_file_tokens(F, Ts).
+dr_en_const(N, L, F) :- dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['variable ''', N, ''' declared const here']).
+%% the tag that an incomplete type names, by its own name or its typedef's: `struct S', `T' (aka 'struct S''
+dr_en_tag(A, Key, Tag) :- member(Key, [struct, union, class]), atom_concat(Key, ' ', K1), sub_atom(A, B, _, _, K1), atom_length(K1, KL), B1 is B + KL, sub_atom(A, B1, _, 0, R), atom_codes(R, Cs), dr_en_ident(Cs, Is), Is \== [], !, atom_codes(Tag, Is).
+dr_en_tag(A, class, A) :- ccl_lang(cpp), \+ sub_atom(A, _, _, _, ' ').
+dr_en_ident([C|Cs], [C|Is]) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ), !, dr_en_ident(Cs, Is).
+dr_en_ident(_, []).
+dr_en_first_tag(Ts, Key, Tag, L, L0) :- append(_, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), ( K == Key ; ccl_lang(cpp), memberchk(K, [struct, class, union]) ), integer(L0), ( L0 =< L -> true ; ! , fail ), !.
+%% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there
+dr_en_back(F, L, Rs) :- dr_en_toks(F, Ts), dr_en_upto(Ts, L, [], Rs).
+dr_en_upto([T|Ts], L, A, Rs) :- T = tok(_, _, L1), integer(L1), L1 =< L, !, dr_en_upto(Ts, L, [T|A], Rs).
+dr_en_upto(_, _, Rs, Rs).
+dr_en_same(F, N, L, L0) :- dr_en_back(F, L, Rs), dr_en_drop(Rs, none, N, R1), dr_en_decl(R1, N, 0, same, L0), !.
+dr_en_any(F, N, L, L0) :- dr_en_back(F, L, Rs), dr_en_decl(Rs, N, 0, any, L0), !.
+dr_en_drop([T|Rs], Nx, N, R) :- ( T = tok(id, N, _), dr_en_after(Nx) -> R = [tok(p, ';', 0)|Rs] ; dr_en_drop(Rs, T, N, R) ).
+dr_en_after(tok(p, X, _)) :- memberchk(X, [';', ',', '=', '[', '(', ')', ':']).
+%% ... D the braces closed on the way back; `same' looks no further than the block, and the parameters of a body's function
+dr_en_decl(Rs, N, D, M, L0) :- dr_en_decl(Rs, none, N, D, M, L0).
+dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
+    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), dr_en_declares(Rs) -> L0 = L1
+    ;   T = tok(p, '}', _) -> D1 is D + 1, dr_en_decl(Rs, T, N, D1, M, L0)
+    ;   T = tok(p, '{', _), D > 0 -> D1 is D - 1, dr_en_decl(Rs, T, N, D1, M, L0)
+    ;   T = tok(p, '{', _), M == same -> Rs = [tok(p, ')', _)|_], dr_en_params(Rs, 0, Ps), dr_en_decl(Ps, none, N, 0, params, L0)
+    ;   dr_en_decl(Rs, T, N, D, M, L0) ).
+dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
+%% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration
+dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', ',', '(']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
+dr_en_stmt([], _, St, St).
+dr_en_stmt([T|Rs], D, St0, St) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0, St0 \== [] -> St = St0 ; D1 is D + 1, dr_en_stmt(Rs, D1, [T|St0], St) )
+    ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> St = St0 ; D1 is D - 1, dr_en_stmt(Rs, D1, [T|St0], St) )
+    ; T = tok(p, ';', _), D =:= 0 -> St = St0 ; dr_en_stmt(Rs, D, [T|St0], St) ).
+dr_en_label(F, N, L, L0) :- dr_en_back(F, L, Rs), findall(L1, ( append(_, [tok(p, ':', _), tok(id, N, L1), tok(p, X, _)|_], Rs), memberchk(X, [';', '{', '}', ':', ')']) ), Ls), Ls = [_|Ls1], last(Ls1, L0), !.
+dr_en_const_member([tok(kw, const, _)|Ts], M, L, L0) :- append(Pre, [tok(id, M, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '[', ':']), \+ ( member(tok(p, Y, _), Pre), memberchk(Y, [';', '{', '}', '(', ')', '=']) ), integer(L0), L0 =< L.
+dr_en_const_member([_|Ts], M, L, L0) :- dr_en_const_member(Ts, M, L, L0).
+%% ... a file scope's name defined or declared before, in the file or in a header of the program's own (ccl_redefinitions/3)
+dr_en_prev(member, N, L, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
+dr_en_prev(K, N, L, F) :- dr_en_back(F, L, Rs0), dr_en_file_drop(Rs0, K, N, Rs),
+    (   dr_en_file(Rs, none, K, N, L0, W) -> P = F
+    ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W) ), !,
+    dr_note_line(P, L0, [W]).
+dr_en_file_drop([T|Rs], K, N, R) :- ( T = tok(id, N, _) -> R = Rs ; dr_en_file_drop(Rs, K, N, R) ).
+dr_en_file([T|Rs], After, K, N, L0, W) :-
+    (   T = tok(p, '}', _) -> dr_en_braces(Rs, 1, In, Rs1), dr_en_in(K, In, Rs1, N, L0, W, Rs2), ( var(Rs2) -> true ; dr_en_file(Rs2, [tok(p, '{', 0)], K, N, L0, W) )
+    ;   T = tok(id, N, L1), dr_en_kind(K, T, Rs, After, W0) -> L0 = L1, W = W0
+    ;   ( After == none -> A1 = [T] ; A1 = [T|After] ), dr_en_file(Rs, A1, K, N, L0, W) ).
+dr_en_braces([T|Rs], D, In, R) :- ( T = tok(p, '}', _) -> D1 is D + 1 ; T = tok(p, '{', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> In = [], R = Rs ; In = [T|In1], dr_en_braces(Rs, D1, In1, R) ).
+%% ... an enumerator stands in its enumeration's braces, the last token first
+dr_en_in(K, In, Rs, N, L0, 'previous definition is here', _) :- memberchk(K, [enumerator, any, kind]), ( Rs = [tok(kw, enum, _)|_] ; Rs = [tok(id, _, _), tok(kw, enum, _)|_] ), append(Pre, [tok(id, N, L0)|Po], In), ( Pre == [] ; last(Pre, tok(p, X, _)), memberchk(X, [',', '=']) ), ( Po == [] ; Po = [tok(p, ',', _)|_] ), !.
+dr_en_in(_, _, Rs, _, _, _, Rs).
+%% ... a declaration's kind by what follows its name: a body or an initializer defines, `extern' and a prototype declare
+dr_en_kind(tag, _, [tok(kw, W, _)|_], [tok(p, '{', _)|_], 'previous definition is here') :- !, memberchk(W, [struct, union, enum]).
+dr_en_kind(use, _, [tok(kw, W, _)|_], _, 'previous use is here') :- !, memberchk(W, [struct, union, enum]).
+dr_en_kind(incompatible, _, _, _, _) :- !, fail.
+dr_en_kind(K, _, Rs, After, W) :- \+ ( Rs = [tok(kw, X, _)|_], memberchk(X, [struct, union, enum]) ), After = [A|_], dr_en_after(A), dr_en_declares(Rs), dr_en_stmt(Rs, 0, [], St),
+    ( append(Pre, [tok(p, '{', _)|_], After), \+ memberchk(tok(p, ';', _), Pre), A = tok(p, '(', _) -> Df = body ; memberchk(tok(kw, extern, _), St), A \= tok(p, '=', _) -> Df = no ; A = tok(p, '(', _) -> Df = no ; A = tok(p, '=', _) -> Df = init ; Df = tentative ),
+    ( K == fn -> Df == body ; K == obj -> Df == init ; K == typedef -> memberchk(tok(kw, typedef, _), St) ; memberchk(K, [any, kind]) ),
+    ( Df == no, \+ memberchk(tok(kw, typedef, _), St), K \== typedef -> W = 'previous declaration is here' ; W = 'previous definition is here' ).
