@@ -7827,7 +7827,7 @@ ir_dry_words(_, []).
 ir_dry_asked(E) :- compound(E), \+ \+ ( ck_sub_term(X, E), compound(X), functor(X, K, _), memberchk(K, [bin, cast, cond, call, float, ldbl, not, neg, bitnot, assign, comma, preinc, predec, postinc, postdec, addr, deref, index, member, arrow, stmt_expr]) ).
 ir_dry(E, Ws, R) :-
     findall(K1, ( nb_current(K1, _), ir_dry_key(K1) ), Ks0), ( nb_current('$ccl_scope', _) -> Ks = ['$ccl_scope'|Ks0] ; Ks = Ks0 ), ir_dry_values(Ks, Vs),
-    ( nb_current('$ir_fn', _) -> true ; ir_reset, forall(( ir_dry_first(K0, V0), \+ nb_current(K0, _) ), nb_setval(K0, V0)), ( nb_current('$ccl_dry_line', DL) -> nb_setval('$ir_line', DL) ; true ) ), nb_setval('$ir_warnings', []), nb_setval('$ir_dead', no), nb_setval('$ir_unreached', no),
+    ( nb_current('$ir_fn', _) -> true ; ir_reset, forall(( ir_dry_first(K0, V0), \+ nb_current(K0, _) ), nb_setval(K0, V0)), ( nb_current('$ccl_ovl', Os), Os = [_|_], nb_current('$ccl_scope', _) -> ccl_scope_push, forall(member(o(_, ON, OT), Os), ccl_declare(ON, OT)) ; true ), ( nb_current('$ccl_dry_line', DL) -> nb_setval('$ir_line', DL) ; true ) ), nb_setval('$ir_warnings', []), nb_setval('$ir_dead', no), nb_setval('$ir_unreached', no),
     catch(( ir_expr(E, _, T, _) -> R = type(T) ; R = none ), Er, R = error(Er)), nb_getval('$ir_warnings', Ws0),
     findall(K2, ( nb_current(K2, _), ir_dry_key(K2), \+ memberchk(K2, Ks) ), New), forall(member(K3, New), nb_delete(K3)), ir_dry_restore(Ks, Vs),
     findall(W, member(w(W, _, _), Ws0), Ws1), reverse(Ws1, Ws).
