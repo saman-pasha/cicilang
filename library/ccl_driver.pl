@@ -676,17 +676,29 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
     ccl_rc_begin, ( ( nb_current('$ccl_why', yes) ; memberchk(ast, Options) ) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
     (   dr_catch(ccl_read_whole(F, AST), E1, (dr_read_stopped(F, E1), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
-        (   nb_setval('$ccl_goon', no), dr_missing_first(F, AST, ML), dr_soft_say(F, ML), dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
+        (   nb_setval('$ccl_goon', no), dr_missing_first(F, AST, ML), dr_words_before(F, AST, ML), dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options) -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162)
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', no) ; nb_setval('$ir_goon', yes) ), nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$ir_goon', no), nb_setval('$dr_en_bad', []), ( E2 = error(syntax_error(cicilang_ast(_, _, _)), _) -> nb_setval('$ir_warnings', []), dr_read_stopped(F, E2) ; E2 = error(ir_errors, _) -> nb_setval('$dr_ut_said', []), nb_setval('$ir_unit_folds', []) ; nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), ir_rc_the_note(E2, Nt2), dr_report(F, E2), dr_error_note(F, E2, Nt2), nb_setval('$dr_err_pending', none) ), dr_folds_after(F), dr_ir_warnings(F), nb_setval('$dr_ut_said', none), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+            (   dr_ir_run(F, AST, IR)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
     ;   Objs = Objs1 ).
+%% the unit's check and lowering under the recovery, its error's words or its IR (written once: the build's, and the words before a
+%% missing header, dr_words_before/3)
+dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', no) ; nb_setval('$ir_goon', yes) ), nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$ir_goon', no), nb_setval('$dr_en_bad', []), ( E2 = error(syntax_error(cicilang_ast(_, _, _)), _) -> nb_setval('$ir_warnings', []), dr_read_stopped(F, E2) ; E2 = error(ir_errors, _) -> nb_setval('$dr_ut_said', []), nb_setval('$ir_unit_folds', []) ; nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), ir_rc_the_note(E2, Nt2), dr_report(F, E2), dr_error_note(F, E2, Nt2), nb_setval('$dr_err_pending', none) ), dr_folds_after(F), dr_ir_warnings(F), nb_setval('$dr_ut_said', none), dr_late_warnings(F), fail)).   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+%% THE WORDS OF THE LINES BEFORE AN #include THAT FINDS NO FILE (1.6.196): clang has said each error and each warning of them when it
+%% meets the directive; the build said the read's alone. The unit is cut at the line and lowered for its words, the read's errors
+%% of the lines before among them; what waits for the unit's end is not said, the end not being met
+dr_words_before(F, unit(Is), ML) :- integer(ML), ML > 0, nb_current('$ccl_goon', no), \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !,
+    ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ir_rc_place(E, P, L), ( P \== none ; L < ML ) ), Es), nb_setval('$ccl_soft', Es),
+    nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F).
+dr_words_before(F, _, ML) :- dr_soft_say(F, ML).
+dr_item_before(I, ML) :- compound(I), ( arg(1, I, L), integer(L) -> ( ccl_line_plain(L, _, _) -> true ; L < ML ) ; true ).
+dr_word_at_end(w(tent_array, _, _)).
 %% A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS (0.290): the include layer keeps
 %% going over a header that no read takes (`unreadable', library(ccl_include)) and over one whose read stopped (a partial
 %% read is silent), and the program then fails at the first name that the header would have declared,

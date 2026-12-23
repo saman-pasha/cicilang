@@ -84,3 +84,7 @@ cppstop|w|cppstop1.cpp|
 cppns|w|cppns1.cpp|
 cppns|r|cppns2.cpp|
 cppns|w|cppns3.cpp|
+before|w|before1.c|
+before|w|before2.c|
+before|w|before3.c|
+before|w|before4.cpp|
