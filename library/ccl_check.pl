@@ -2751,6 +2751,22 @@ ck_local_elem(A, N) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(c
 ck_array_path(id(_)).
 ck_array_path(member(X, _)) :- ck_array_path(X).
 ck_array_path(index(X, _)) :- ck_array_path(X).
+%% A LOOP OF A CONSTANT COUNT OVER THE ELEMENTS OF A LOCAL ARRAY OF POINTERS IS ITS PASSES IN ORDER (1.6.201; C17 6.8.5.3): `for (int i = 0; i < 2; i++) free(v[i]);' over `v[0] = a;
+%% v[1] = b;' frees each block that an element holds, where one walk of the body with an index that is no constant had one borrow for all, `a borrow
+%% consumed: 'a''. Eight passes at most, of a body that neither leaves the loop nor writes its counter
+ck_unrolled(Init, C, Step, S, Ss) :- nonvar(C), C = bin(Op, id(I), N0), memberchk(Op, ['<', '<=']), atom(I), ck_count_start(Init, I, A), ck_count_step(Step, I), ck_int_const(N0, N1), integer(N1), ( Op == '<' -> N = N1 ; N is N1 + 1 ), N - A =< 8, N > A,
+    once(( ck_sub_term(X, S), nonvar(X), X = index(V, J), J == id(I), nonvar(V), ck_local_elem(V, _) )),
+    \+ ( ck_sub_term(Y, S), nonvar(Y), ( Y = break(_) ; Y = continue(_) ; Y = goto(_, _) ; Y = label(_, _, _) ; Y = igoto(_, _) ; Y = var(I1, _, _), I1 == I ) ), \+ ck_ptr_write(S, I, _),
+    N9 is N - 1, findall(S1, ( between(A, N9, K), ck_count_put(S, I, K, S1) ), Ss).
+ck_count_start(decl(_, [var(I0, _, V)]), I, A) :- !, I0 == I, nonvar(V), ck_int_const(V, A), integer(A).
+ck_count_start(E0, I, A) :- nonvar(E0), ( E0 = expr(_, E) -> true ; E = E0 ), E = assign('=', X, V), X == id(I), ck_int_const(V, A), integer(A).
+ck_count_step(E, I) :- nonvar(E), ( E = postinc(X) ; E = preinc(X) ; E = assign('+=', X, int(1)) ), !, X == id(I).
+ck_count_put(T, _, _, T) :- var(T), !.
+ck_count_put(id(X), I, K, T) :- !, ( X == I -> T = int(K) ; T = id(X) ).
+ck_count_put(T, I, K, T1) :- compound(T), !, T =.. [F|As], ck_count_put_(As, I, K, Bs), T1 =.. [F|Bs].
+ck_count_put(T, _, _, T).
+ck_count_put_([], _, _, []).
+ck_count_put_([A|As], I, K, [B|Bs]) :- ck_count_put(A, I, K, B), ck_count_put_(As, I, K, Bs).
 %% what an element or a member of one holds: the states under its key, and those of the one key of each array and record that it is in; own is yes where a store by its own index told it
 ck_elem_holds(St, K, Ss, Own) :- ck_under_states(St, K, Ps), findall(S, member(_-S, Ps), S1), ( S1 == [] -> Own = no ; Own = yes ),
     findall(S, ( sub_atom(K, B, _, _, '.'), sub_atom(K, 0, B, _, K0), atom_concat(K0, '.$held', G), ck_state(St, G, S) ), S2), append(S1, S2, Ss).
@@ -2959,6 +2975,7 @@ ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dea
 %% continues, and a for that declares its variable, stay `not_checked'
 ck_stmt(while(L, C, S), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_loop_again(while(L, C, S), St1, St).
 ck_stmt(do(L, S, C), dead, St) :- ck_loop_label(S), !, ck_stmt(S, dead, St1), ck_loop_again(while(L, C, S), St1, St).
+ck_stmt(for(L, Init, C, Step, S), St0, St) :- St0 = st(_), ck_unrolled(Init, C, Step, S, Ss), !, ck_stmt(block([expr(L, int(0))|Ss]), St0, St).   % a loop over the elements of a local array of pointers (1.6.201)
 ck_stmt(for(L, Init, C, Step, S), dead, St) :- Init \= decl(_, _), ck_loop_label(S), !, ck_stmt(S, dead, St1), ( ( Step == none ; St1 == dead ) -> St2 = St1 ; ck_expr(Step, St1, St2) ), ck_loop_again(for(L, none, C, Step, S), St2, St).
 %% ... AND ONE WHOSE BODY BREAKS OR CONTINUES (1.6.103): the loop is walked as a live one is, its first pass from the dead state, so
 %% that the goto's edge at the label starts the pass; a break's and a continue's frames are closed to the depth of the loop's
