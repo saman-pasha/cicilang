@@ -93,3 +93,6 @@ member-arg|r|memarg3.cpp|
 member-arg|r|memarg4.cpp|
 unit-types|r|unnamed2.cpp|
 member-arg|r|memarg5.cpp|
+assert-bool|w|assertbool1.cpp|
+assert-bool|w|assertbool2.cpp|
+assert-bool|w|assertbool3.cpp|

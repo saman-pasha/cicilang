@@ -470,6 +470,8 @@ cpp_first_return_in_([declaration(L, Sto, B, Vs)|Ss], Ctx, E) :- B = base(_, [cl
 cpp_first_return_in_([typedef(_, Vs)|Ss], Ctx, E) :- !,   % A BLOCK TYPEDEF OF A NESTED BLOCK (0.132), as the body's own (cpp_body_typedefs): libc++'s ranges::to deduces its container in `if constexpr (...) { using _Result = decltype(_Container(...)); return type_identity<_Result>{}; }', and the free `_Result' was the deduced type
     ( catch(( cpp_vars(none, Vs, Vs1), cpp_block_typedefs(Vs1, B) ), Err, ( Err = error(not_lowered(W), _), cpp_unthis_word(W) -> throw(Err) ; cpp_trace(body_typedef_refused(Err)), fail )), B \== [] -> cpp_subst(Ss, B, Ss1) ; Ss1 = Ss ),
     cpp_first_return_in_(Ss1, Ctx, E).
+cpp_first_return_in_([S|Ss], Ctx, E) :- ( cpp_tag_step(plain, S, Ss, Ss1) -> true ; cpp_tag_step(enum, S, Ss, Ss1) ), !, cpp_first_return_in_(Ss1, Ctx, E).   % a plain class, a union or an enumeration of the body (1.6.196)
+cpp_first_return_in_([S|Ss], Ctx, E) :- S = declare(_, base(_, [E0])), compound(E0), functor(E0, F, _), memberchk(F, [enum, enum_class, struct, union]), !, cpp_enum_note_own(S), cpp_declare_only(Ctx, S), cpp_enum_in_frame(E0), cpp_first_return_in_(Ss, Ctx, E).
 cpp_first_return_in_([S|Ss], Ctx, E) :- S = bindings(_, _, Ns, _), memberchk(pack(_), Ns), !,   % A STRUCTURED BINDING PACK (0.198, cpp_binding_names): the statements after it name its elements, as cpp_stmts has them
     nb_setval('$cpp_bindpack', none), cpp_declare_only(Ctx, S), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
     ( PB == none -> Ss1 = Ss ; cpp_subst(Ss, PB, Ss1) ), cpp_first_return_in_(Ss1, Ctx, E).
@@ -477,6 +479,9 @@ cpp_first_return_in_([S|Ss], Ctx, E) :-
     (   ( S = declaration(_, _, _, _) ; S = bindings(_, _, _, _) ) -> cpp_declare_only(Ctx, S), cpp_first_return_in_(Ss, Ctx, E)
     ;   cpp_first_return_in(Ctx, S, E) -> true
     ;   cpp_first_return_in_(Ss, Ctx, E) ).
+%% an unscoped enumeration's enumerators, objects of its type to the deduction (1.6.196): `enum { X = 3 }; ... return (int) z + X;'
+cpp_enum_in_frame(enum(N, Es)) :- is_list(Es), !, ( N == anon -> T = base([], [enum(anon, Es)]) ; T = base([], [enum(N, none)]) ), forall(( member(enumerator(A, _), Es), atom(A) ), ccl_declare(A, T)).
+cpp_enum_in_frame(_).
 cpp_declare_only(Ctx, S) :- ( catch(cpp_stmt(Ctx, S, _), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'

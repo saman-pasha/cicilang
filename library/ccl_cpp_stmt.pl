@@ -451,12 +451,26 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
 cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> true ; \+ nb_current('$cpp_uneval', yes) ),
-    ( catch(( cpp_expr(Ctx, E, E1), cpp_with_ce(cpp_const_bool(E1, V0)) ), _, fail) -> V = V0 ; V = unfolded ),
+    ( catch(( cpp_expr(Ctx, E, E1), cpp_with_ce(cpp_const_bool(E1, V0)) ), _, fail) -> V = V0 ; nb_getval('$cpp_in_lib', no), catch(cpp_assert_truth(Ctx, L, E, V0), _, fail) -> V = V0 ; V = unfolded ),
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
     ( V == unfolded -> Err = static_assert_unfolded ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), Err = static_assert_failed(Text) ),
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
     throw(error(Err, here(none, L1))).
 cpp_static_assert(_, _, _, _).
+%% ... THE CONDITION IS CONTEXTUALLY CONVERTED TO bool (1.6.196; [dcl.pre]/10, [conv.bool]/1): an address, a string, a function's name, a
+%% captureless closure's pointer, a class's value by its conversion, a floating constant and a null pointer were `static assertion
+%% expression is not an integral constant expression', each with the word that clang says of it as a truth value
+cpp_assert_truth(_, _, E, V) :- E \== int(0), cpp_assert_null(E, V0), !, V = V0.
+cpp_assert_truth(_, L, E, V) :- E = bin(Op, A, B), memberchk(Op, ['==', '!=']), !, ( cpp_assert_null(B, false) -> X = A ; cpp_assert_null(A, false), X = B ),
+    ( cpp_assert_null(X, NV) -> true ; ir_never_null(X, _, _), NV = true ), ( NV == false -> Eq = true ; Eq = false ), ( Op == '==' -> V = Eq ; Eq == true -> V = false ; V = true ),
+    ( ir_never_null(X, K, N) -> cpp_at_line(L, cpp_warn(null_cmp(K, N, Op, V))) ; true ).
+cpp_assert_truth(_, L, E, true) :- ir_never_null(E, K, N), !, cpp_at_line(L, cpp_warn(ptr_bool(K, N))).
+cpp_assert_truth(Ctx, L, E, V) :- cpp_expr(Ctx, not(not(E)), E2), cpp_with_ce(cpp_const_bool(E2, V)), ( catch(( ccl_type_of(E, T), ir_const_conv_word(E, T, base([], [bool]), W) ), _, fail) -> cpp_at_line(L, cpp_warn(W)) ; true ).
+%% the truth of what is known null or not with no word: a null pointer, a string, a place in one, a closure's pointer
+cpp_assert_null(nullptr, false).
+cpp_assert_null(X, false) :- X == int(0).
+cpp_assert_null(cast(ptr(_, _), X), false) :- X == int(0).
+cpp_assert_null(X, true) :- compound(X), ( ccl_string_item(X) ; X = addr(index(S, I)), ccl_string_item(S), ccl_const_eval(I, _) ; X = pos(lambda(Cs, _, _, _)), is_list(Cs), \+ ( member(C, Cs), C \= at(_, _) ) ), !.
 %% A STRUCTURED BINDING PACK (C++26, [dcl.struct.bind]/1, P1061; 0.198): `auto [a, ...xs, z] = e' -- the pack is the elements the other
 %% names leave, each a binding of its own, `xs$1' ... `xs$k'; the statements after the declaration name xs as the pack of them, a
 %% parameter pack's way (cpp_stmts, over '$cpp_bindpack': a fold, `sizeof...(xs)', an expansion `f(xs...)', `xs...[I]')
@@ -810,11 +824,7 @@ cpp_stmts(Ctx, [declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ts) :- atom(N
 %% local struct, of each instance: `variable_template_not_constant'). It stays C's, its members' types resolved, named once per text as
 %% the instance has it (`X.local_7_<tag>'); one that a member of class type promotes, a `std::string' among them, takes the local class
 %% road, as a file-scope one is promoted (cpp_struct_promotes). The statements after it name it by its new name.
-cpp_stmts(Ctx, [declare(L, base(Q, [S0]))|Ss], Ts) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !,
-    (   K == struct, cpp_struct_promotes(N, Ms0)
-    ->  cpp_stmts(Ctx, [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss], Ts)
-    ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1),
-        cpp_stmts(Ctx, [declare(L, base(Q, [S]))|Ss1], Ts) ).
+cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(plain, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
 %% A BLOCK'S UNION WITH A MEMBER FUNCTION IS A LOCAL CLASS (1.6.193; [class.local], [class.union]/1), declared alone, with its objects or in a
 %% typedef: the reader gives it C's form, which has no member `d', and `typedef union { int x; int d(); } TU;' was `no member named 'd''
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C, S0, S), cpp_stmts(Ctx, [S|Ss], Ts).
@@ -823,12 +833,8 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C
 %% and the outer's A, `enum { A = 70 };' in a block the file's A, and three blocks' `E' the first one's size, each with no word. Where its
 %% name or an enumerator's is known already, the enumeration takes a name of its own, `E.local_7', as a plain local struct does (0.201), and so
 %% does each enumerator of an unscoped one, in the statements after it up to a declaration that hides the name again (cpp_hid_list/3)
-cpp_stmts(Ctx, [declare(L, base(Q, [E0]))|Ss], Ts) :- cpp_enum_hides(E0, F, N, Es0), !,
-    cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ), cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1), cpp_stmts(Ctx, [declare(L, base(Q, [E1]))|Ss1], Ts).
-cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [E0]), Vs)|Ss], Ts) :- Vs \== [], cpp_enum_hides(E0, _, N, Es0), !,   % ... with its objects, `enum E { B } e = B;'
-    (   N == anon -> cpp_enum_local_name(L, N, Es0, _, Es, Map0), cpp_hid_keyed(Map0, Map), E1 = enum(anon, Es), cpp_enum_local_note(E1),
-        cpp_subst_term(E0, E1, Vs, Vs1), cpp_hid_vars(Vs1, Map, Vs2), cpp_hid_list([declaration(L, Sto, base(Q, [E1]), Vs2)|Ss], Map, Ss1), cpp_stmts(Ctx, Ss1, Ts)
-    ;   cpp_subst_term(E0, enum(N, none), declaration(L, Sto, base(Q, [E0]), Vs), D1), cpp_stmts(Ctx, [declare(L, base([], [E0])), D1|Ss], Ts) ).
+cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(enum, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
+cpp_stmts(_, [S0|_], _) :- cpp_enum_note_own(S0), fail.
 %% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
 %% other storage-class-specifier appears"; 1.6.172): `thread_local int n = 8;' in a body was an automatic object, made again in each
 %% call, so `n++' kept nothing where clang++'s program counts by thread
@@ -836,14 +842,9 @@ cpp_stmts(Ctx, [declaration(L, none, B, Vs)|Ss], Ts) :- cpp_thread_local_q(B), !
 %% AN UNNAMED PLAIN LOCAL STRUCT OR UNION OF THE PROGRAM'S (0.236; [class.local]) is a class of its own too: `struct { int z; } v;' in a
 %% function is named where it is met, its variables' type that name, its type information its local name, `Z2nlvE3$_0' -- it was
 %% `4anon', and two such structs of one text one type
-cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [S0]), Vs)|Ss], Ts) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), \+ nb_current('$cpp_in_lib', yes), !,
-    cpp_unnamed_local_name(L, K, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S),
-    cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1), cpp_stmts(Ctx, [declare(L, base([], [S])), D1|Ss], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), N \== anon, !,   % A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int); } o;'
     cpp_sco_tag(K, N, E), cpp_subst_term(class(K, N, Bases, Ms), E, declaration(L, Sto, B, Vs), D1),   % (1.6.22): the class, then the declaration of its objects by its name, each object's type, elaborated (1.6.71)
     cpp_stmts(Ctx, [declare(L, base([], [class(K, N, Bases, Ms)])), D1|Ss], Ts).          % too -- `o.m(1)' was `no_member(m, ...)'
-cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [E0]), compound(E0), E0 = enum_class(N, Es), atom(N), N \== anon, is_list(Es), Vs \== [], !,   % ... AND A SCOPED ENUMERATION (1.6.172; [dcl.enum]/5): `enum class L : char { M, N } l1 = L::N;' in a body was an int, four bytes; the enumeration, then its objects by its name
-    cpp_subst_term(E0, enum(N, none), declaration(L, Sto, B, Vs), D1), cpp_stmts(Ctx, [declare(L, base([], [E0])), D1|Ss], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [C0]), Vs)|Ss], Ts) :- compound(C0), C0 = class(K, anon, _, _), nb_current('$cpp_anon_objs', AO), member(C1-N, AO), C1 == C0, !,   % `auto c = ob;' over a file's object of an unnamed class (1.6.193, cpp_sco_items/2)
     cpp_sco_tag(K, N, CE), cpp_subst_term(C0, CE, declaration(L, Sto, base(Q, [C0]), Vs), D1), cpp_stmts(Ctx, [D1|Ss], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, anon, Bases, Ms)]), !,
@@ -860,6 +861,26 @@ cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- S = bindings(L, _, Ns, _), memberchk(pack(_),
     nb_setval('$cpp_bindpack', none), cpp_where(stmt(bindings, L), cpp_stmt(Ctx, S, S1)), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
     ( PB == none -> Ss1 = Ss ; cpp_subst(Ss, PB, Ss1) ), cpp_stmts(Ctx, Ss1, Ts).
 cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- ( S =.. [F, L|_], integer(L) -> W = stmt(F, L) ; W = stmt ), cpp_where(W, cpp_stmt(Ctx, S, S1)), cpp_stmts(Ctx, Ss, Ts).
+%% A BLOCK'S STATEMENT THAT DEFINES A PLAIN CLASS, A UNION OR AN ENUMERATION, WITH OR WITHOUT ITS OBJECTS, under the name of its own that the block
+%% gives it, the statements after it with it: one step for the body's walk (cpp_stmts/3, whose comments say each) and for the walk that
+%% deduces a result (cpp_first_return_in_/3; 1.6.196) -- a lambda that returned an object of its body's own struct, or whose
+%% body defined an `enum class' before its return, was `lambda_result_type' or `unknown type name'
+cpp_tag_step(plain, declare(L, base(Q, [S0])), Ss, Ss2) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !,
+    (   K == struct, cpp_struct_promotes(N, Ms0)
+    ->  Ss2 = [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss]
+    ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1),
+        Ss2 = [declare(L, base(Q, [S]))|Ss1] ).
+cpp_tag_step(enum, declare(L, base(Q, [E0])), Ss, Ss2) :- cpp_enum_hides(E0, F, N, Es0), !,
+    cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ), cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1), Ss2 = [declare(L, base(Q, [E1]))|Ss1].
+cpp_tag_step(enum, declaration(L, Sto, base(Q, [E0]), Vs), Ss, Ss2) :- Vs \== [], cpp_enum_hides(E0, _, N, Es0), !,   % ... with its objects, `enum E { B } e = B;'
+    (   N == anon -> cpp_enum_local_name(L, N, Es0, _, Es, Map0), cpp_hid_keyed(Map0, Map), E1 = enum(anon, Es), cpp_enum_local_note(E1),
+        cpp_subst_term(E0, E1, Vs, Vs1), cpp_hid_vars(Vs1, Map, Vs2), cpp_hid_list([declaration(L, Sto, base(Q, [E1]), Vs2)|Ss], Map, Ss2)
+    ;   cpp_subst_term(E0, enum(N, none), declaration(L, Sto, base(Q, [E0]), Vs), D1), Ss2 = [declare(L, base([], [E0])), D1|Ss] ).
+cpp_tag_step(enum, declaration(L, Sto, base(Q, [S0]), Vs), Ss, Ss2) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), \+ nb_current('$cpp_in_lib', yes), !,
+    cpp_unnamed_local_name(L, K, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S),
+    cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1), Ss2 = [declare(L, base([], [S])), D1|Ss].
+cpp_tag_step(enum, declaration(L, Sto, B, Vs), Ss, Ss2) :- B = base(_, [E0]), compound(E0), E0 = enum_class(N, Es), atom(N), N \== anon, is_list(Es), Vs \== [], !,   % ... AND A SCOPED ENUMERATION (1.6.172; [dcl.enum]/5): `enum class L : char { M, N } l1 = L::N;' in a body was an int, four bytes; the enumeration, then its objects by its name
+    cpp_subst_term(E0, enum(N, none), declaration(L, Sto, B, Vs), D1), Ss2 = [declare(L, base([], [E0])), D1|Ss].
 cpp_block_fn_decls(Vs, Ds) :- is_list(Vs), Vs \== [], findall(N-Ps, ( member(V, Vs), V = var(N, fn(_, Ps, _), none), atom(N) ), Ds), length(Ds, K), length(Vs, K).
 cpp_block_typedefs([], []).
 cpp_block_typedefs([var(N, T, _)|Vs], [N-T|B]) :- atom(N), !, cpp_block_typedefs(Vs, B).
@@ -1033,11 +1054,18 @@ cpp_block_union(S, U, class(union, N, [], Ms)) :- nb_getval('$cpp_in_lib', no), 
     compound(U), U = union(N, Ms), is_list(Ms), cpp_union_class_members(Ms), !.
 %% an enumeration of a block that hides: the program's, defined there, whose name is a type's already or one of whose enumerators' (an
 %% unscoped one's) is declared already; one that this walk named is none
-cpp_enum_hides(E0, F, N, Es) :- compound(E0), ( E0 = enum(N, Es), F = enum ; E0 = enum_class(N, Es), F = enum_class ), is_list(Es), atom(N), nb_getval('$cpp_in_lib', no), \+ '$cpp_localst'(_, N),
+cpp_enum_hides(E0, F, N, Es) :- compound(E0), ( E0 = enum(N, Es), F = enum ; E0 = enum_class(N, Es), F = enum_class ), is_list(Es), atom(N), nb_getval('$cpp_in_lib', no), \+ '$cpp_localst'(_, N), \+ cpp_enum_own(N, Es),
     \+ ( member(enumerator(A0, _), Es), atom(A0), once(sub_atom(A0, _, _, _, '.local_')) ),
     (   N \== anon, cpp_enum_known_type(N) -> true
     ;   F == enum, member(enumerator(A, _), Es), atom(A), ( ccl_enum_value(A, _) -> true ; catch(ccl_declared(A, _), _, fail) ) ), !.
 %% the enumeration in the tables, each enumerator's value its frame's constant too, which a static assertion and a bound read
+%% ... AND A BLOCK'S ENUMERATION THAT HIDES NOTHING IS IN THE TABLES TOO (1.6.196): in a lambda's body, whose frame the reader's tables left, `M r = R;' over
+%% `enum M : short { R = 3 };' beside an outer object M was `unknown type name 'M''; noted once a place and function, so that a second walk of
+%% the body takes it for no enumeration that hides
+cpp_enum_note_own(declare(_, base(_, [E]))) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), atom(N), is_list(Es), nb_getval('$cpp_in_lib', no), \+ '$cpp_localst'(_, N), \+ cpp_enum_own(N, Es), !,
+    cpp_local_key(0, K), assertz('$cpp_enum_own'(N, K-Es)), cpp_enum_local_note(E).
+cpp_enum_note_own(_).
+cpp_enum_own(N, Es) :- catch('$cpp_enum_own'(N, K-Es1), _, fail), Es1 == Es, cpp_local_key(0, K1), K1 == K, !.
 cpp_enum_local_note(E) :- ccl_note_spec(E), ( E = enum(_, Es) -> forall(( member(enumerator(A, _), Es), ccl_enum_value(A, V) ), ccl_declare('$cv'(A), V)) ; true ).
 cpp_enum_known_type(N) :- ccl_tab_member('$ccl_tags', N, _), !.
 cpp_enum_known_type(N) :- ccl_tab_member('$ccl_typedefs', N, _), !.
