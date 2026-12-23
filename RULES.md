@@ -23695,8 +23695,22 @@ in the first topic (The ccllib gate).
   address of the argument with &`, `1st argument ('const char *') would lose const qualifier`, `expects an lvalue for
   1st argument`; the conversions' before the counts' and those by their distance. A construction notes its class's
   constructors, the implicit copy and move ones among them at the class's line, and a member function of one declaration
-  `'get' declared here`. Where a template is among the candidates, or one whose reason is not known, no note is said.
+  `'get' declared here`. Where a library's template is among the candidates, or one whose reason is not known, no note is said.
   `cands1.cpp` to `cands3.cpp`. (1.6.196)
+- ... AND A MEMBER FUNCTION'S AND A FUNCTION TEMPLATE'S (1.6.196; clang's `NoteCandidates` and `DiagnoseBadDeduction`; `cpp_rc_methods_all/2`,
+  `cpp_rc_tmpl_why/7`, `cpp_rc_deduced/5`): `s.two(1.5, 2)` over a class's own set has each declaration's reason at its line, a const object's too, `'this'
+  argument has type 'const S', but method is not marked const`; the one member that an argument misfits has `passing argument to parameter 'q'
+  here`, after the implicit copy and move constructors of a class that the value makes not (`cpp_rc_made_notes/4`), and says the argument's words
+  where the call was `no member named 'k' in 'S'` (`cpp_arg_plain_words/3`: a literal for a pointer, a pointer for a number, a value for a class
+  with no constructor of one). Of the program's templates, `candidate template ignored: could not match 'T *' against 'int'`, `deduced conflicting types
+  for parameter 'T' ('int' vs. 'double')`, `couldn't infer template argument 'T'` and `candidate function template not viable: requires ...`, the
+  conversions' notes first, then the deductions', then the counts'; `t(3)` over `void t(T *)` was `not lowered yet: cannot_deduce('T')` at no line. TWO
+  ARITHMETIC TYPES DEDUCED FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE ([temp.deduct.type]/2; the program's templates, `cpp_signature_holds_/7`):
+  `t2(1, 2.5)` over `t2(T, T)` took the first. `test/c/group196/B/memcand1.cpp` to `memcand4.cpp`, `tmplcand1.cpp`, `tmplcand2.cpp`. (1.6.196)
+- A LIST IN A SCALAR'S LIST (1.6.196; clang's warn_many_braces_around_init, [over.ics.list]/10): each list past the first is `too many braces around scalar
+  initializer`, a local's, a global's, a result's and a member function's argument's (`cpp_brace_strip/2`); a function of an overload set whose scalar
+  parameter is given such a list, or one of two items, is no candidate, `cannot convert initializer list argument to 'int'` (`cpp_list_misfits/2`): it was
+  `not lowered yet: expr(init(...))`. `test/c/group196/B/bracearg1.cpp` to `bracearg4.cpp`. (1.6.196)
 - AFTER AN ANGLE INCLUDE THAT ONLY THE FILE'S DIRECTORY HOLDS a C++ file is read on too (1.6.196; `pp_angle_beside/4`,
   C's since 1.6.187). `angle1.cpp`, `angle2.cpp`. (1.6.196)
 - A STATIC ASSERTION'S REQUIREMENT (1.6.196; clang's findFailedBooleanCondition and DiagnoseStaticAssertDetails;
@@ -26272,8 +26286,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   lowering's): a reference bound to an object of static storage as a fortify destination, `S &u = t;` of a static t; a format in the operand of `typeof`, which the read folds; a
   macro of the compiler's own header, `char c = INT_MAX;`, noted at this compiler's `library/include/limits.h`, where
   clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); an array parameter's
-  `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
-  conversion from 'int' to 'U' for 1st argument`; in C++, a call that the desugaring folds to a constant says no
+  `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; in C++, a library's function's candidates and those of an ambiguous call have no notes, a member function's rvalue reference parameter takes
+  an lvalue, `s.rr(i)`, which clang++ refuses, and a word of the desugaring stands before an error on its line; in C++, a call that the desugaring folds to a constant says no
   argument's conversion (`constexpr int d8 = f8(200);` over a `signed char` parameter, where clang++ says the word of a
   value as wide as its signed target, and in an initializer that is no constexpr object's every word), a default member initializer's word in each instance of
   a class template, which clang says at the template and three times for an instance's implicit constructor, once here; a default
@@ -26302,7 +26316,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Clang's default warnings that have no rule here: `-Wvisibility` of a block's own prototype, of one in an expression's type, `(int (*)(struct S *))p`, and of an enumeration of no name in a parameter list, and `-Wknr-promoted-parameter` of a definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
-  'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
+  'Tag' to 'const Plain &' for 1st argument` and its kin (a member function's argument has its notes since 1.6.196).
   (1.6.112, 1.6.113, 1.6.114, 1.6.115)
 - C++: A LAMBDA AND A STATIC LOCAL, WHAT 1.6.132 LEAVES (the Lambdas topic): the closure holds a reference to each
   static local that its body names and that is no constant, so a lambda with no capture that names one converts to no

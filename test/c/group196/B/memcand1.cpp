@@ -18,3 +18,6 @@ void w9() { k("a"); }
 void w10() { S s; double d = 1; s.p(&d); }
 void w11() { S s; s.k(nullptr); }
 void w12() { S::st("a"); }
+union UN { int a; float b; };
+struct S5 { void m(UN u); };
+void w13() { S5 s; s.m(3); }
