@@ -21264,7 +21264,11 @@ in the first topic (The ccllib gate).
   name the body of the last before the use's line, read from its line, a function-like one's parameters with it; a use under
   an `#undef` is no macro's; a use before the file's first such line, and a macro of a header, the run's table's. A macro that
   the file `#undef`s before its end is walked too, and a macro's use in another's body by the outer use's line, as clang
-  expands it. `test/c/laterwords/mc1.c` to `mc4.c`, `me1.c` to `me13.c`. (1.6.188)
+  expands it. `test/c/laterwords/mc1.c` to `mc4.c`, `me1.c` to `me13.c`. ONE WALK OF THE LINES KEEPS EVERY
+  NAME'S (1.6.196, `dr_defs_walk/3`, `dr_defs_keep/2`): the memo kept the last name's lines alone, so once a macro that the
+  file uses held a specifier every identifier that was not the one before walked the whole file, and `-fsyntax-only` was
+  quadratic in the file's length -- `#define CTX const int *p, int n` over 400 functions, 1,600 lines, 16 s where it is
+  2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. (1.6.188, 1.6.196)
 - ... A DEPRECATED NAME THROUGH A FUNCTION-LIKE MACRO AND A VALUE THAT A HEADER'S MACRO WRITES (1.6.167;
   `dr_dep_macro/6`, `dr_obj_define_at/4`, `dr_macro_chain/3`, `dr_io_mnote/3`): `#define OLD(x) old(x)` has clang's note
   at the line of the #define that holds the name, as an object-like macro's had (1.6.125); and the note of a
@@ -22101,7 +22105,9 @@ in the first topic (The ccllib gate).
   usual arithmetic conversions give the complex of the common real type (`ccl_complex_usual/3`). (0.100, 0.103)
 - A complex conversion is decided by the C types (`ccl_is_complex/1` in `ir_complex_convert/6`), never by the LLVM
   shape: an ABI piece `{ i64, i64 }` is no complex. A real becomes a complex with a zero imaginary part; a complex
-  becomes a real by its real part. (0.100, 0.103)
+  becomes a real by its real part, and a truth value by either part (1.6.196; C17 6.3.1.2: `_Bool b = 2i` was 0). A value
+  that is no arithmetic one is refused by the complex's own name, `_Complex double` as clang spells it. (0.100, 0.103,
+  1.6.196)
 - `+` and `-` work per component, `==` and `!=` compare both components, and negation negates both. A floating `*` or
   `/` calls the Annex G runtime, which recovers the infinities (`ir_complex_rt/8`). An integer one uses the textbook
   formulas and divides with `sdiv` or `udiv` (`ir_complex_op/9`), as clang does:
@@ -22114,9 +22120,25 @@ in the first topic (The ccllib gate).
 
   (0.101, 0.103, 0.108)
 - An imaginary literal (`imag`, `imagf`, `imagi(Specs, N)`) is the constant `{ 0, F }` of its type. A global's
-  complex constant is spelled per component (`ir_complex_text/3`, `ir_imag_const/2`; a `big(A)` through
-  `ir_big_text/2`). `__builtin_complex(x, y)`, C11's `CMPLX`, builds one. `test/c/run/complex.c`, `complex2.c`,
-  `complex3.c`. (0.100, 0.101, 0.104)
+  complex constant is spelled per component (`ir_complex_text/3`; a `big(A)` through
+  `ir_big_text/2`), each component a real constant expression made of the complex one by the operators' own rules
+  (1.6.196; C17 6.6/8; `ir_complex_tree/3`, `ir_complex_num/4`): `1 + 2 * I`, `I * I`, `(1 + 2 * I) / 2` and a cast at
+  file scope were `not lowered yet: item(declaration(z))`, four forms aside. `__builtin_complex(x, y)`, C11's `CMPLX`,
+  builds one. `test/c/run/complex.c`, `complex2.c`, `complex3.c`, `test/c/group196/G/cplx3.c`. (0.100, 0.101, 0.104,
+  1.6.196)
+- **A COMPLEX VALUE WHERE ANY ARITHMETIC ONE STANDS** (1.6.196; C17 6.3.1.2, 6.5.9/4, 6.5.16.2, 6.5.2.2/6 and /7, 6.8.6.4/3,
+  and clang's GNU forms): as a truth value it is true where either part is not zero (`ir_complex_neq/6`, in `ir_cond_/2`);
+  two of them compare in a condition as in a value (`ir_complex_cmp/8`); a compound assignment, `z += w`, `z *= l`, `d += z`,
+  takes the binary operator's road (`ir_complex_binary/10`, in `ir_binary_v/10`); `~z` is the conjugate; `z++` steps the
+  real part; an argument and a return are converted to the complex type; an argument of `...` is not promoted; a
+  conditional with one complex arm, whichever, is complex (`ccl_complex_arms/2`); and `{re, im}` is clang's list of the
+  two parts, at file scope too, a third item its excess (`ir_complex_items/4`). A REAL OPERAND KEEPS ITS DOMAIN (6.3.1.8/1,
+  G.5.1): `z + d` keeps z's imaginary part, `z * d` and `z / d` scale both, and only `d / z` takes a zero one, as clang
+  does; brought to a complex first, `z + 1.0` over an imaginary part of -0.0 gave 0.0. `z += 2.0` dropped the imaginary
+  part and `c ? 1.0 : z` too, a `float _Complex` through `...` came back as rubbish, each with no word; `if (z)`, `z--`,
+  `~z` and `return a` of an int were LLVM's `ir_parse_failed`, `if (a == b)`, `z += w` and `{3, 4}` `not lowered yet`. A
+  complex beside a pointer, a record or an operator that takes none is clang's `invalid operands to binary expression`
+  (`ir_operand_kind/3`'s `cx`). `test/c/group196/G/cplx1.c`, `cplx2.cpp`, `cplx4.c` to `cplx9.c`. (1.6.196)
 - `__real__ z` and `__imag__ z` are values and places: a component's address inside the complex (`ir_complex_slot/5`).
   The imaginary part of a real as a place is `imaginary_part_of_a_real_as_a_place`, as clang refuses it (`expression is
   not assignable`). A complex crosses a call as its

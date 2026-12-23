@@ -4042,6 +4042,7 @@ ck_c_spec_text([enum(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('en
 ck_c_spec_text(S, T) :- select(bitint(E), S, S1), ck_all_atoms(S1), catch(ccl_bitint_width(E, W), _, fail), integer(W), !,   % C23's `_BitInt(16)' and `unsigned _BitInt(7)', as clang spells them (1.6.89): the term was printed
     ( memberchk(unsigned, S1) -> P = 'unsigned ' ; P = '' ), atomic_list_concat([P, '_BitInt(', W, ')'], T).
 ck_c_spec_text(['_Bool'], bool) :- ccl_lang(c), ( ccl_c23_ ; catch(pp_macro(bool, obj, [B]), _, fail), arg(2, B, '_Bool') ), !.   % C's _Bool as clang spells it (1.6.119): `bool' at C23 and where the macro bool is _Bool, its state at the file's end
+ck_c_spec_text(S, T) :- ck_all_atoms(S), memberchk('_Complex', S), !, findall(X, ( member(X, S), X \== '_Complex' ), S1), ( S1 == [] -> R = double ; ck_c_spec_text(S1, R) ), atom_concat('_Complex ', R, T).   % C's complex types as clang spells them, `_Complex double' (1.6.196): `double _Complex' was the program's own order
 ck_c_spec_text(S, T) :- ck_all_atoms(S), ck_int_spelling(S, T), !.
 ck_c_spec_text(S, T) :- ck_all_atoms(S), atomic_list_concat(S, ' ', T).
 %% AN UNNAMED RECORD THAT A TYPEDEF NAMES ([dcl.typedef]/9, C17 6.7.8; 1.6.157): a typedef of the record itself gives it its name, and

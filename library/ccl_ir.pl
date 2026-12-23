@@ -2665,9 +2665,11 @@ ir_route_desig_([], D, D).
 ir_route_desig_([N|Ns], D0, D) :- ir_route_desig_(Ns, member(D0, N), D).
 ir_isfn(T) :- ccl_resolve_type(T, fn(_, _, _)).
 ir_complex_convert(V, _, FL, _, TL, V) :- FL == TL, !.
+ir_complex_convert(_, From, _, To, _, _) :- ( \+ ccl_is_complex(From), \+ ccl_is_arith(From) ; \+ ccl_is_complex(To), \+ ccl_is_arith(To) ), !, ir_no_conversion(From, To).   % a pointer's or a record's value (1.6.196): the words named the component's type
 ir_complex_convert(V, From, FL, To, TL, V1) :- ccl_is_complex(From), ccl_is_complex(To), !, ir_complex_parts(V, FL, R, I), ir_complex_elem(FL, FE), ir_complex_elem(TL, TE),
     ccl_complex_real(From, FR), ccl_complex_real(To, TR), ir_convert(R, FR, FE, TR, TE, R1), ir_convert(I, FR, FE, TR, TE, I1), ir_complex_make(TL, R1, I1, V1).
 ir_complex_convert(V, From, FL, To, TL, V1) :- ccl_is_complex(To), !, ir_complex_elem(TL, EL), ccl_complex_real(To, RT), ir_convert(V, From, FL, RT, EL, R), ir_zero(EL, Z), ir_complex_make(TL, R, Z, V1).
+ir_complex_convert(V, _, FL, To, TL, V1) :- ir_is_bool(To), !, ir_complex_parts(V, FL, R, I), ir_complex_neq(FL, R, I, zero, zero, C), ir_op1(zext, i1, C, TL, V1).   % a truth value: either part (1.6.196; C17 6.3.1.2): `_Bool b = 2i' was 0
 ir_complex_convert(V, From, FL, To, TL, V1) :- ir_complex_parts(V, FL, R, _), ir_complex_elem(FL, EL), ccl_complex_real(From, RT), ir_convert(R, RT, EL, To, TL, V1).
 ir_is_bool(T) :- ccl_resolve_type(T, base(_, S)), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.   % C's _Bool too (0.108): `_Bool b = 42' is 1
 ir_to_bool(V, From, FL, V1) :- ccl_decimal_kind(From, K), !, ir_dec_nonzero(K, FL, V, C), ir_fresh(V1), ir_ins([V1, ' = zext i1 ', C, ' to i8']).   % a decimal is true where it is no zero (0.129)
@@ -3010,6 +3012,7 @@ ir_cond_(E, C) :-
     ; ir_data_memptr(T) -> ir_fresh(C), ir_ins([C, ' = icmp ne i64 ', V, ', -1'])   % `if (pm)' of a pointer to a data member: null is -1 (0.161)
     ; ir_fp_ll(LL) -> ir_fresh(C), ir_zero(LL, Z0), ir_ins([C, ' = fcmp une ', LL, ' ', V, ', ', Z0])
     ; LL == ptr -> ir_fresh(C), ir_ins([C, ' = icmp ne ptr ', V, ', null'])
+    ; ir_complex_ll(LL) -> ir_complex_parts(V, LL, R, I), ir_complex_neq(LL, R, I, zero, zero, C)   % a complex value: either component is not zero (1.6.196; C17 6.3.1.2, 6.8.4.1/2): `if (z)', `!z', `z && 1' were LLVM's `ir_parse_failed'
     ; ir_fresh(C), ir_ins([C, ' = icmp ne ', LL, ' ', V, ', 0']) ).
 ir_cmp_op(bin(Op, _, _), Op) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']).
 %% A RECORD WHERE C TAKES A SCALAR (1.6.1, the forms beside the operands' finding; C17 6.5.3.3/1, 6.5.13/2, 6.5.14/2,
@@ -3559,19 +3562,8 @@ ir_expr_(bin('||', A, B), V, T, LL) :- !, ir_scalar_pair(A, B), ir_logic_const_w
     ir_label(LB), ir_label(LE), ir_cond(A, CA), ir_arm_join(true, ['br i1 ', CA, ', label %', LE, ', label %', LB], InA),
     ir_block(LB), ir_dead_when(A, nonzero, ir_cond(B, CB)), ir_arm_join(CB, ['br label %', LE], InB),
     ir_block(LE), ir_phi(i1, [InA, InB], C), ir_truth(C, V, T, LL).
-ir_expr_(bin(Op, A, B), V, T, BL) :- memberchk(Op, ['==', '!=']), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ( ccl_is_complex(TA0) ; ccl_is_complex(TB0) ), !,   % two complex values are equal when both components are (0.100)
-    ccl_complex_usual(TA0, TB0, CT), ir_type(CT, LL), ir_complex_elem(LL, EL),
-    ir_expr(A, VA, TA, LA), ir_expr(B, VB, TB, LB), ir_convert(VA, TA, LA, CT, LL, A1), ir_convert(VB, TB, LB, CT, LL, B1),
-    ir_complex_parts(A1, LL, Ar, Ai), ir_complex_parts(B1, LL, Br, Bi),
-    ( ir_fp_ll(EL) -> Cmp = 'fcmp oeq' ; Cmp = 'icmp eq' ),                                       % an integer complex compares its integer components (0.103)
-    ir_fresh(C1), ir_ins([C1, ' = ', Cmp, ' ', EL, ' ', Ar, ', ', Br]), ir_fresh(C2), ir_ins([C2, ' = ', Cmp, ' ', EL, ' ', Ai, ', ', Bi]),
-    ir_fresh(C3), ir_ins([C3, ' = and i1 ', C1, ', ', C2]), ( Op == '==' -> C = C3 ; ir_fresh(C), ir_ins([C, ' = xor i1 ', C3, ', true']) ), ir_truth(C, V, T, BL).
 ir_expr_(bin(Op, A, B), V, T, LL) :- ir_cmp_op(bin(Op, A, B), _), !, ir_warn_mark(M0), ir_expr(A, VA, TA, LA), ir_warn_mark(M1), ir_expr(B, VB, TB, LB), ir_warn_mark(M2), ir_cmp_warn(Op, A, TA, B, TB), ir_ca_blocks([M0, M1, M2], keep),
     ( ( ir_vec_ll(LA) ; ir_vec_ll(LB) ) -> ir_vec_cmp(Op, VA, TA, LA, VB, TB, LB, V, T, LL) ; ir_cmp_values(Op, VA, TA, LA, VB, TB, LB, C), ir_truth(C, V, T, LL) ).   % a vector's comparison is its mask (0.162)
-ir_expr_(bin(Op, A, B), V, T, LL) :- memberchk(Op, ['+', '-', '*', '/']), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ( ccl_is_complex(TA0) ; ccl_is_complex(TB0) ), !,   % COMPLEX ARITHMETIC (Annex G's formulas without the special cases; 0.100)
-    ccl_complex_usual(TA0, TB0, T), ir_type(T, LL), ir_complex_elem(LL, EL),
-    ir_expr(A, VA, TA, LA), ir_expr(B, VB, TB, LB), ir_convert(VA, TA, LA, T, LL, A1), ir_convert(VB, TB, LB, T, LL, B1),
-    ir_complex_parts(A1, LL, Ar, Ai), ir_complex_parts(B1, LL, Br, Bi), ccl_complex_real(T, RT), ir_complex_op(Op, RT, EL, Ar, Ai, Br, Bi, Rr, Ri), ir_complex_make(LL, Rr, Ri, V).
 ir_expr_(bin(Op, A, B), V, T, LL) :- !, ( Op == '+' -> ir_str_plus_warn(A, B) ; true ), ir_expr(A, VA, TA, LA), ir_binary(Op, A, VA, TA, LA, B, V, T, LL), ( ccl_lang(cpp), catch(ccl_type_of(B, TB), _, fail) -> ir_uchar_mix_warn(Op, TA, TB) ; true ).
 ir_expr_(neg(E), V, T, LL) :- ccl_type_of(E, T0), ccl_is_complex(T0), !, ir_expr(E, V0, T, LL), ir_complex_parts(V0, LL, R, I), ir_complex_elem(LL, EL),   % the negation of a complex: both components
     ( ir_fp_ll(EL) -> ir_fresh(R1), ir_ins([R1, ' = fneg ', EL, ' ', R]), ir_fresh(I1), ir_ins([I1, ' = fneg ', EL, ' ', I])
@@ -3586,7 +3578,9 @@ ir_expr_(neg(E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_unary_operand(neg, T
 ir_expr_(pos(E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_unary_operand(pos, T0, L0),   % C17 6.5.3.3/2: the promoted operand (1.6.1)
     ( ir_bits(L0, _), \+ catch(ccl_decimal_kind(T0, _), _, fail) -> ccl_promote(T0, T), ir_type(T, LL), ir_convert(V0, T0, L0, T, LL, V) ; V = V0, T = T0, LL = L0 ).
 ir_expr_(bitnot(E), V, T, LL) :- !, ir_expr(E, V0, T0, L0), ir_unary_operand(bitnot, T0, L0),
-    (   ir_vec_ll(L0) -> T = T0, LL = L0, ir_vec_unary(bitnot, V0, T0, L0, V)   % a vector, lane by lane (0.162)
+    (   ir_complex_ll(L0), ccl_is_complex(T0) -> T = T0, LL = L0, ir_complex_parts(V0, LL, R, I0), ir_complex_elem(LL, EL),   % GNU's conjugate (1.6.196): the imaginary part negated; it was `xor { double, double }', LLVM's words
+            ( ir_fp_ll(EL) -> ir_fresh(I), ir_ins([I, ' = fneg ', EL, ' ', I0]) ; ir_fop(sub, EL, 0, I0, I) ), ir_complex_make(LL, R, I, V)
+    ;   ir_vec_ll(L0) -> T = T0, LL = L0, ir_vec_unary(bitnot, V0, T0, L0, V)   % a vector, lane by lane (0.162)
     ;   ccl_promote(T0, T), ir_type(T, LL), ir_convert(V0, T0, L0, T, LL, V1), ir_fresh(V), ir_ins([V, ' = xor ', LL, ' ', V1, ', -1']) ).
 ir_expr_(not(E), V, T, LL) :- !, ir_scalar_expr(unary, E), ir_cond(E, C), ir_fresh(C1), ir_ins([C1, ' = xor i1 ', C, ', true']), ir_truth(C1, V, T, LL).
 ir_expr_(addr(member(E, N)), _, _, _) :- ir_ext_swizzle(E, N, _, _), !, ir_fail(address_of_vector_element).   % `&v.y' of an ext vector, clang's words (1.6.165)
@@ -3695,6 +3689,7 @@ ir_expr_(cond(_, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, TA0), ccl_t
 ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C),
     ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
     ( ccl_is_arith(TA), ccl_is_arith(TB) -> ccl_cond_arith(TA, TB, T)   % one arithmetic type in C++ is the conditional's (0.127)
+    ; ccl_complex_arms(TA, TB) -> ccl_complex_usual(TA, TB, T)   % a complex arm beside a real one (1.6.196; C17 6.5.15/5)
     ; ccl_null_constant(A), ccl_is_pointer(TB) -> T = TB      % `c ? 0 : p' is a POINTER, the literal zero a null pointer constant ([expr.cond]/7, C 6.5.15/6): it was an int, the pointer arm went through `ptrtoint ... to i32' and back, and a heap address lost its high half (libc++'s `deque::end()': `__map_.empty() ? 0 : *__mp + ...', a crash at the first push_back)
     ; ccl_nullptr_type(TA), \+ ccl_nullptr_type(TB) -> ( TB \== unknown -> T = TB ; T = ptr([], base([], [void])) )   % A `std::nullptr_t' ARM TAKES THE OTHER'S TYPE ([expr.cond]/7, as ccl_type_of/2 has it; 0.206): `refuse ? nullptr : std::malloc(n)' was a `std::nullptr_t', null whichever arm was taken
     ; \+ ccl_lang(cpp), ccl_is_integer(TA), ccl_is_pointer(TB) -> T = TB   % C: an integer beside a pointer is the pointer (1.6.114): `c ? 7 : p' cut the pointer to 32 bits
@@ -3733,7 +3728,7 @@ ir_cpp_sizeof_refused(T) :- ccl_lang(cpp), ( ccl_void_typed(T) -> ir_fail(void_s
 ir_c_cast_check(T, T0, L0) :-
     (   ir_record_type(T) -> ( ir_same_record(T, T0) -> true ; ir_union_cast(T, T0) )
     ;   ( ir_void_operand(T0, L0) -> true ; ir_record_type(T0) ) -> ir_rvalue_text(T0, A), ir_fail(cast_operand(A))
-    ;   ir_type(T, LL), ( LL == ptr, ir_fp_ll(L0) -> ir_rvalue_text(T0, A), ir_fail(cast_to_pointer(A)) ; ir_fp_ll(LL), L0 == ptr -> ir_type_text(T, B), ir_fail(pointer_cast_to(B)) ; true ) ).
+    ;   ir_type(T, LL), ( LL == ptr, ( ir_fp_ll(L0) ; ir_complex_ll(L0) ) -> ir_rvalue_text(T0, A), ir_fail(cast_to_pointer(A)) ; ( ir_fp_ll(LL) ; ir_complex_ll(LL) ), L0 == ptr -> ir_type_text(T, B), ir_fail(pointer_cast_to(B)) ; true ) ).
 ir_same_record(T, T0) :- catch(( ccl_resolve_type(T, base(_, [S])), ccl_resolve_type(T0, base(_, [S0])) ), _, fail),
     ( S = struct(Tag, _), S0 = struct(Tag0, _) ; S = union(Tag, _), S0 = union(Tag0, _) ), ( Tag \== anon -> Tag == Tag0 ; S == S0 ), !.
 ir_union_cast(T, T0) :- catch(ccl_resolve_type(T, base(_, [union(_, _)])), _, fail), !,
@@ -3960,6 +3955,52 @@ ir_complex_elem('{ i16, i16 }', i16).   ir_complex_elem('{ i8, i8 }', i8).
 ir_complex_parts(V, LL, R, I) :- ir_fresh(R), ir_ins([R, ' = extractvalue ', LL, ' ', V, ', 0']), ir_fresh(I), ir_ins([I, ' = extractvalue ', LL, ' ', V, ', 1']).
 ir_complex_make(LL, R, I, V) :- ir_complex_elem(LL, EL), ir_fresh(V1), ir_ins([V1, ' = insertvalue ', LL, ' undef, ', EL, ' ', R, ', 0']), ir_fresh(V), ir_ins([V, ' = insertvalue ', LL, ' ', V1, ', ', EL, ' ', I, ', 1']).
 ir_fop(Op, EL, A, B, V) :- ir_fresh(V), ir_ins([V, ' = ', Op, ' ', EL, ' ', A, ', ', B]).
+%% A COMPLEX VALUE AND ANOTHER, OR A REAL ONE (1.6.196; C17 6.3.1.8/1: the real operand keeps its type domain, G.5.1/2 and
+%% G.5.2/2): a real operand has no imaginary part, so a sum keeps the other's, a product and a quotient by it scale both
+%% parts and only a real divided by a complex takes a zero one, as clang does -- brought to a complex first, `z + 1.0' over an
+%% imaginary part of -0.0 gave 0.0, and a product by an infinity two NaNs. One predicate for the binary expression and the
+%% compound assignment: `z += w', `z *= l', `x += z' were `type(unknown)', and `z += 2.0' dropped the imaginary part
+ir_complex_binary(Op, VA, TA, LA, VB, TB, LB, V, T, LL) :-
+    ( memberchk(Op, ['+', '-', '*', '/']) -> true ; ir_type_text(TA, SA), ir_type_text(TB, SB), ir_fail(binary_operands(SA, SB)) ),
+    ccl_complex_usual(TA, TB, T), ir_type(T, LL), ir_complex_elem(LL, EL), ccl_complex_real(T, RT),
+    (   ir_fp_ll(EL), \+ ccl_is_complex(TB) -> ir_convert(VA, TA, LA, T, LL, A1), ir_convert(VB, TB, LB, RT, EL, B), ir_complex_parts(A1, LL, Ar, Ai), ir_arith_op(Op, RT, EL, F), ir_fop(F, EL, Ar, B, Rr), ( memberchk(Op, ['*', '/']) -> ir_fop(F, EL, Ai, B, Ri) ; Ri = Ai )
+    ;   ir_fp_ll(EL), \+ ccl_is_complex(TA), Op \== '/' -> ir_convert(VA, TA, LA, RT, EL, A), ir_convert(VB, TB, LB, T, LL, B1), ir_complex_parts(B1, LL, Br, Bi), ir_arith_op(Op, RT, EL, F), ir_fop(F, EL, A, Br, Rr),
+            ( Op == '*' -> ir_fop(F, EL, A, Bi, Ri) ; Op == '-' -> ir_fresh(Ri), ir_ins([Ri, ' = fneg ', EL, ' ', Bi]) ; Ri = Bi )
+    ;   ir_convert(VA, TA, LA, T, LL, A1), ir_convert(VB, TB, LB, T, LL, B1), ir_complex_parts(A1, LL, Ar, Ai), ir_complex_parts(B1, LL, Br, Bi), ir_complex_op(Op, RT, EL, Ar, Ai, Br, Bi, Rr, Ri) ),
+    ir_complex_make(LL, Rr, Ri, V).
+%% A COMPLEX CONSTANT EXPRESSION'S TWO PARTS, EACH A REAL EXPRESSION (1.6.196; C17 6.6/8, 6.7.9/4): what the operators above
+%% do to the values is done to the trees, and the real folder evaluates each part at its own type -- `1 + 2 * I', `-(1 + I)',
+%% `I * I', `(1 + 2 * I) / 2' and a cast at file scope were `item(declaration(z))', the four forms of 0.100 and 0.101 aside. A
+%% real expression's imaginary part is `none'
+ir_complex_tree(E, _, _) :- var(E), !, fail.
+ir_complex_tree(imag(F), float(0.0), float(F)) :- !.
+ir_complex_tree(imagf(F), cast(T, float(0.0)), cast(T, float(F))) :- !, T = base([], [float]).
+ir_complex_tree(imagl(A), cast(base([], [long, double]), float(0.0)), ldbl(A)) :- !.
+ir_complex_tree(imagi(Sp, N), cast(T, int(0)), cast(T, long(N))) :- !, T = base([], Sp).
+ir_complex_tree(call(id('__builtin_complex'), [A, B]), A, B) :- !.
+ir_complex_tree(E, E, none) :- catch(ccl_type_of(E, T), _, fail), ccl_is_arith(T), !.
+ir_complex_tree(cast(T, E), R, I) :- !, ccl_is_complex(T), ccl_complex_real(T, RT), ir_complex_tree(E, R0, I0), R = cast(RT, R0), ( I0 == none -> I = cast(RT, int(0)) ; I = cast(RT, I0) ).
+ir_complex_tree(neg(E), neg(R), neg(I)) :- !, ir_complex_tree(E, R, I).
+ir_complex_tree(pos(E), R, I) :- !, ir_complex_tree(E, R, I).
+ir_complex_tree(bitnot(E), R, neg(I)) :- !, ir_complex_tree(E, R, I).
+ir_complex_tree(bin(Op, A, B), R, I) :- ir_complex_tree(A, Ar, Ai), ir_complex_tree(B, Br, Bi), ir_complex_tree_op(Op, Ar, Ai, Br, Bi, R, I).
+ir_complex_tree_op(Op, Ar, Ai, Br, none, bin(Op, Ar, Br), I) :- memberchk(Op, ['+', '-']), !, I = Ai.
+ir_complex_tree_op(Op, Ar, Ai, Br, none, bin(Op, Ar, Br), bin(Op, Ai, Br)) :- memberchk(Op, ['*', '/']), !.
+ir_complex_tree_op(Op, Ar, none, Br, Bi, bin(Op, Ar, Br), I) :- memberchk(Op, ['+', '-']), !, ( Op == '-' -> I = neg(Bi) ; I = Bi ).
+ir_complex_tree_op('*', Ar, none, Br, Bi, bin('*', Ar, Br), bin('*', Ar, Bi)) :- !.
+ir_complex_tree_op(Op, Ar, Ai, Br, Bi, bin(Op, Ar, Br), bin(Op, Ai, Bi)) :- memberchk(Op, ['+', '-']), !.
+ir_complex_tree_op('*', Ar, Ai, Br, Bi, bin('-', bin('*', Ar, Br), bin('*', Ai, Bi)), bin('+', bin('*', Ar, Bi), bin('*', Ai, Br))) :- !.
+ir_complex_tree_op('/', Ar, Ai0, Br, Bi, bin('/', bin('+', bin('*', Ar, Br), bin('*', Ai, Bi)), D), bin('/', bin('-', bin('*', Ai, Br), bin('*', Ar, Bi)), D)) :- ( Ai0 == none -> Ai = int(0) ; Ai = Ai0 ), D = bin('+', bin('*', Br, Br), bin('*', Bi, Bi)).
+%% ... a part's value at the component's type
+ir_complex_num(none, _, _, 0) :- !.
+ir_complex_num(E, RT, EL, V) :- ( ir_fp_ll(EL) -> ir_fp_value(cast(RT, E), V) ; catch(ccl_type_of(E, T), _, fail), ccl_is_integer(T) -> ccl_const_eval(cast(RT, E), V) ; ir_fp_value(cast(RT, E), V) ).
+%% ... two of them compared: equal where both components are (C17 6.5.9/4), in a condition as in a value (1.6.196: `if (a ==
+%% b)' and `while (a != b)' over two complex values were `type(unknown)')
+ir_complex_cmp(Op, VA, TA, LA, VB, TB, LB, C) :- ccl_complex_usual(TA, TB, CT), ir_type(CT, LL), ir_convert(VA, TA, LA, CT, LL, A1), ir_convert(VB, TB, LB, CT, LL, B1),
+    ir_complex_parts(A1, LL, Ar, Ai), ir_complex_parts(B1, LL, Br, Bi), ( Op == '!=' -> ir_complex_neq(LL, Ar, Ai, Br, Bi, C) ; ir_complex_elem(LL, EL), ir_complex_pair(EL, 'fcmp oeq', 'icmp eq', and, Ar, Ai, Br, Bi, C) ).
+ir_complex_neq(LL, Ar, Ai, Br0, Bi0, C) :- ir_complex_elem(LL, EL), ( Br0 == zero -> ir_zero(EL, Br), Bi = Br ; Br = Br0, Bi = Bi0 ), ir_complex_pair(EL, 'fcmp une', 'icmp ne', or, Ar, Ai, Br, Bi, C).
+ir_complex_pair(EL, F, I, J, Ar, Ai, Br, Bi, C) :- ( ir_fp_ll(EL) -> P = F ; P = I ), ir_fresh(C1), ir_ins([C1, ' = ', P, ' ', EL, ' ', Ar, ', ', Br]), ir_fresh(C2), ir_ins([C2, ' = ', P, ' ', EL, ' ', Ai, ', ', Bi]),
+    ir_fresh(C), ir_ins([C, ' = ', J, ' i1 ', C1, ', ', C2]).
 ir_complex_op('+', _, EL, Ar, Ai, Br, Bi, Rr, Ri) :- ( ir_fp_ll(EL) -> Op = fadd ; Op = add ), ir_fop(Op, EL, Ar, Br, Rr), ir_fop(Op, EL, Ai, Bi, Ri).
 ir_complex_op('-', _, EL, Ar, Ai, Br, Bi, Rr, Ri) :- ( ir_fp_ll(EL) -> Op = fsub ; Op = sub ), ir_fop(Op, EL, Ar, Br, Rr), ir_fop(Op, EL, Ai, Bi, Ri).
 %% AN INTEGER COMPLEX MULTIPLIES AND DIVIDES BY THE TEXTBOOK FORMULAS (0.103), as clang does for `_Complex int' -- no
@@ -4204,7 +4245,8 @@ ir_lit_abs(E, K) :- ir_lit_abs(E, K, _).
 ir_lit_abs(E, K, F) :- ( ir_cfg_num(E, K) -> functor(E, F, _) ; nonvar(E), E = neg(X), ir_cfg_num(X, K), functor(X, F, _) ).
 %% two lowered operands compared, the answer an i1
 ir_cmp_values(Op, VA, TA, LA, VB, TB, LB, C) :- ir_binary_operands(Op, TA, TA, LA, TB, TB, LB),   % the pair (1.6.14): a void operand, and C's record
-    (   memberchk(Op, ['==', '!=']), ( ir_memptr_type(TA) ; ir_memptr_type(TB) ) -> ir_memptr_cmp(Op, VA, TA, LA, VB, TB, LB, C)
+    (   ( ir_complex_ll(LA), ccl_is_complex(TA) ; ir_complex_ll(LB), ccl_is_complex(TB) ) -> ir_complex_cmp(Op, VA, TA, LA, VB, TB, LB, C)
+    ;   memberchk(Op, ['==', '!=']), ( ir_memptr_type(TA) ; ir_memptr_type(TB) ) -> ir_memptr_cmp(Op, VA, TA, LA, VB, TB, LB, C)
     ;   ( LA == ptr ; LB == ptr ) -> ir_to_ptr(VA, TA, LA, PA), ir_to_ptr(VB, TB, LB, PB), ir_icmp(Op, false, ptr, PA, PB, C)
     ;   ccl_usual(TA, TB, T), ccl_decimal_kind(T, K) -> ir_type(T, LL), ir_convert(VA, TA, LA, T, LL, A1), ir_convert(VB, TB, LB, T, LL, B1), ir_dec_cmp(Op, K, LL, A1, B1, C)   % decimals: libgcc's comparisons (0.129)
     ;   ccl_usual(TA, TB, T), ir_type(T, LL), ir_convert(VA, TA, LA, T, LL, A1), ir_convert(VB, TB, LB, T, LL, B1),
@@ -5053,6 +5095,7 @@ ir_neg_warn(_, _).
 ir_operand_shown(E, T, S) :- ( catch(ccl_type_of(E, S0), _, fail), S0 \== unknown, catch(ccl_resolve_type(S0, arr(_, _)), _, fail) -> S = S0 ; S = T ).
 ir_binary_v(Op, VA, TA, LA, VB, TB, LB, V, T, LL) :-
     (   ( ir_vec_ll(LA) ; ir_vec_ll(LB) ) -> ir_vec_binary(Op, VA, TA, LA, VB, TB, LB, V, T, LL)   % a vector (0.162)
+    ;   ( ir_complex_ll(LA), ccl_is_complex(TA) ; ir_complex_ll(LB), ccl_is_complex(TB) ) -> ir_complex_binary(Op, VA, TA, LA, VB, TB, LB, V, T, LL)   % a complex value, a compound assignment's too (1.6.196)
     ;   Op == '-', LA == ptr, LB == ptr ->                                          % p - q
             ir_elem(TA, E), ir_step_size(E, Sz), ir_long(T), LL = i64,
             ir_op1(ptrtoint, ptr, VA, i64, A1), ir_op1(ptrtoint, ptr, VB, i64, B1),
@@ -5087,6 +5130,7 @@ ir_binary_operands(Op, SA, TA, LA, SB, TB, LB) :- ir_operand_kind(TA, LA, KA), i
     ->  ir_type_text(SA, A), ir_type_text(SB, B), ir_fail(incompatible_pointers(A, B))
     ;   true ).
 %% an operand's kind by its LLVM type, and a decimal's by its C type: a decimal's carrier is an integer (0.129)
+ir_operand_kind(T, LL, cx) :- ir_complex_ll(LL), ccl_is_complex(T), !.   % a complex value (1.6.196)
 ir_operand_kind(_, LL, vec) :- ir_vec_ll(LL), !.
 ir_operand_kind(_, ptr, ptr) :- !.
 ir_operand_kind(T, _, fp) :- catch(ccl_decimal_kind(T, _), _, fail), !.
@@ -5097,6 +5141,7 @@ ir_operand_kind(_, _, other).
 %% the pairs that an operator refuses; a vector or an operand of another kind asks nothing here
 ir_operands_bad(_, KA, KB) :- ( memberchk(KA, [vec, other]) ; memberchk(KB, [vec, other]) ), !, fail.
 ir_operands_bad(_, KA, KB) :- ( KA == rec ; KB == rec ), !.
+ir_operands_bad(Op, KA, KB) :- ( KA == cx ; KB == cx ), !, ( memberchk(ptr, [KA, KB]) ; \+ memberchk(Op, ['+', '-', '*', '/', '==', '!=']) ), !.   % a complex value beside a pointer, or under an operator that takes none (1.6.196; C17 6.5.5/2, 6.5.6/2, 6.5.8/2)
 ir_operands_bad(Op, KA, KB) :- memberchk(Op, ['*', '/']), !, ( KA == ptr ; KB == ptr ), !.
 ir_operands_bad(Op, KA, KB) :- memberchk(Op, ['%', '<<', '>>', '&', '|', '^']), !, ( KA \== int ; KB \== int ), !.
 ir_operands_bad('+', KA, KB) :- !, ( KA == ptr, KB \== int ; KB == ptr, KA \== int ), !.
@@ -5240,6 +5285,8 @@ ir_step_new(Op, T, LL, Cur, New) :-
     ir_fresh(New),
     (   ccl_decimal_kind(T, K) -> ( Op == add -> DOp = '+' ; DOp = '-' ), ir_dec_one(K, One), ir_dec_arith_into(DOp, K, LL, Cur, One, New)   % a decimal steps by its one (0.129)
     ;   LL == ptr -> ir_elem(T, El), ir_step_ll(El, ELL), ( Op == add -> D = 1 ; D = -1 ), ir_ins([New, ' = getelementptr inbounds ', ELL, ', ptr ', Cur, ', i64 ', D])
+    ;   ir_complex_ll(LL) -> ir_complex_elem(LL, EL), ir_complex_parts(Cur, LL, R0, _), ( ir_fp_ll(EL) -> ( Op == add -> F = fadd ; F = fsub ), ir_fp_const(1.0, EL, One) ; F = Op, One = 1 ),   % GNU's step of a complex: its real part's (1.6.196); it was `add nsw { double, double }'
+            ir_fop(F, EL, R0, One, R1), ir_ins([New, ' = insertvalue ', LL, ' ', Cur, ', ', EL, ' ', R1, ', 0'])
     ;   ir_fp_ll(LL) -> ( Op == add -> F = fadd ; F = fsub ), ir_fp_const(1.0, LL, One), ir_ins([New, ' = ', F, ' ', LL, ' ', Cur, ', ', One])
     ;   ir_signed(T) -> ir_ins([New, ' = ', Op, ' nsw ', LL, ' ', Cur, ', 1'])
     ;   ir_ins([New, ' = ', Op, ' ', LL, ' ', Cur, ', 1']) ).
@@ -6436,6 +6483,7 @@ ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
     ;   ir_transparent_union(PT), ir_type(PT, PL), L0 \== PL -> ir_tmp(PL, Tmp), ir_ins(['store ', L0, ' ', V0, ', ptr ', Tmp]), ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr ', Tmp])   % GCC'S TRANSPARENT UNION (1.6.83): an argument of a member's type is the union of it, passed as the first member, as its bytes lie
     ;   ir_ref_value_type(T0, RV) -> ir_type(PT, PL), ir_convert(V0, RV, L0, PT, PL, V)   % A REFERENCE HANDED TO A BY-VALUE AGGREGATE PARAMETER IS READ THROUGH (0.112): its value is the address, and `std::invoke' of a generic lambda forwards `_Args &&' to an `auto' parameter -- stored as the struct, LLVM refused `store %struct.monostate ptr'
     ;   ir_type(PT, PL), ir_record_mismatch(L0, PL) -> ir_site(passing, A, ir_no_conversion(T0, PT))   % a value of another type handed to a record parameter (0.286): it was stored as the parameter's type, and LLVM refused the text
+    ;   ccl_is_complex(PT) -> ir_type(PT, PL), ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V))   % a complex parameter takes its argument converted (1.6.196; C17 6.5.2.2/7): an int was stored as the pair
     ;   V = V0 ),
     ir_arg_parts(Abi, PT, V, P1, L1), ir_args_(As, Ps, R1, P2, L2), append(P1, P2, Parts), append(L1, L2, PLLs).
 %% THE VARIADIC TAIL: the default promotions, each argument's parts after the fixed ones. They are no parameter of the callee,
@@ -6479,6 +6527,7 @@ ir_piece_loads([], _, [], []).
 ir_piece_loads([piece(P, Off)|Ps], Tmp, [Part|Parts], [P|LLs]) :- ir_load_at(P, Tmp, Off, V), atomic_list_concat([P, ' ', V], Part), ir_piece_loads(Ps, Tmp, Parts, LLs).
 ir_promote_arg(V0, T0, V, T) :-
     ( ccl_resolve_type(T0, arr(_, E)) -> V = V0, T = ptr([], E)                         % an array member or element passed on: its address (0.108; the value was, the type was not)
+    ; ccl_is_complex(T0) -> V = V0, T = T0   % a complex argument is not promoted (1.6.196; C17 6.5.2.2/6): a `float _Complex' lost its imaginary part and went as a double, which the callee's va_arg read as two floats
     ; ccl_resolve_type(T0, base(_, S)), memberchk(float, S) -> T = base([], [double]), ir_convert(V0, T0, T, V)
     ; ir_is_int(T0), ccl_int_rank(T0, R, _), R < 3 -> ir_int(T), ir_convert(V0, T0, T, V)
     ; V = V0, T = T0 ).
@@ -6898,7 +6947,14 @@ ir_init(Slot, T, init(Items)) :- once(ccl_resolve_type(T, T1)), \+ T1 = arr(_, _
     (   Items = [] -> ir_init(Slot, T, int(0)) ; Items = [item([], V)] -> ( nonvar(V), V = init([item([], _)]) -> ir_warn(many_braces) ; true ), ir_init(Slot, T, V)   % a second pair of braces (1.6.122, ir_gbraced/3)
     ;   Items = [item([], V1), _|_], \+ ccl_is_complex(T1), ccl_lang(c) -> Items = [_|XR], ir_excess_of(scalar, XR, XW), ir_excess_warn(XW), ir_init(Slot, T, V1)   % C's warning, the first item's value (1.6.104, ir_excess_warn/1)
     ;   Items = [item([], _), _|_], \+ ccl_is_complex(T1) -> Items = [_|XR], ir_excess_of(scalar, XR, XW), ir_init_refuse(XW)   % `int x = {1, 2}' (0.302, ir_init_refuse/1)
-    ;   ir_fail(initializer_of_a_scalar(T)) ).
+    ;   ir_complex_items(Items, A, B, W), ir_type(T1, LL), ir_complex_elem(LL, EL), ccl_complex_real(T1, RT), ir_expr(A, VA, TA, LA), ir_convert(VA, TA, LA, RT, EL, R), ir_expr(B, VB, TB, LB), ir_convert(VB, TB, LB, RT, EL, I),
+        ( W == [] -> true ; ir_excess_warn(W) ), ir_complex_make(LL, R, I, V), ir_store_slot(Slot, T, LL, V) ).
+%% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
+%% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third
+%% and what follows clang's excess of a scalar; one item is the complex value itself. It was `initializer_of_a_scalar(...)', and at
+%% file scope `item(declaration(y))'
+ir_complex_items([item([], A0), item([], B0)|Xs], A, B, W) :- ir_unbraced(A0, A), ir_unbraced(B0, B), ( Xs == [] -> W = [] ; ir_excess_of(scalar, Xs, W) ).
+ir_unbraced(E0, E) :- ( nonvar(E0), E0 = init([item([], X)]) -> ir_warn(braced_scalar), E = X ; E = E0 ).
 %% A STRING LITERAL IN BRACES INITIALIZES AN ARRAY OF ITS CHARACTERS as the literal alone does (C17 6.7.9/14-15, "optionally
 %% enclosed in braces"; [dcl.init.string]/1; 0.302): `char s[4] = {"abc"}' was an array's list of one item, and the literal's
 %% address went into s[0] -- the program printed nothing
@@ -7859,9 +7915,9 @@ ir_stmt_(return(L, E)) :- !, ir_line(L),
     nb_getval('$ir_ret', RT), nb_getval('$ir_ret_abi', Abi), ir_expr(E, V0, T0, L0), ir_void_check(returning, T0, RT),
     ( ccl_lang(c), ccl_resolve_type(RT, base(_, [void])), \+ ccl_void_typed(T0), nb_getval('$ir_fn', F), atom(F) -> ir_fail(ret_value(F)) ; true ),   % ... AND A VALUE IN A VOID FUNCTION (1.6.76; C17 6.8.6.4/1): `return 5;' in `void f(void)' built, the value dropped
     (   ccl_resolve_type(RT, base(_, [void])) -> ir_run_defers(all), ir_end(['ret void'])
-    ;   Abi = direct(Pcs) -> ir_type(RT, LL), ir_pieces_type(Pcs, CL), ir_cover_ll(RT, LL, Pcs, TL), ir_tmp(TL, Tmp), ( ir_bitint_type(RT) -> ir_site(returning, E, ir_convert(V0, T0, L0, RT, LL, VD)) ; ir_ref_value_type(T0, _) -> ir_convert(V0, T0, L0, RT, LL, VD) ; ir_record_mismatch(L0, LL) -> ir_site(returning, E, ir_no_conversion(T0, RT)) ; VD = V0 ), ir_ins(['store ', LL, ' ', VD, ', ptr ', Tmp]),
+    ;   Abi = direct(Pcs) -> ir_type(RT, LL), ir_pieces_type(Pcs, CL), ir_cover_ll(RT, LL, Pcs, TL), ir_tmp(TL, Tmp), ( ir_bitint_type(RT) -> ir_site(returning, E, ir_convert(V0, T0, L0, RT, LL, VD)) ; ccl_is_complex(RT), \+ ir_record_mismatch(L0, LL) -> ir_site(returning, E, ir_convert(V0, T0, L0, RT, LL, VD)) ; ir_ref_value_type(T0, _) -> ir_convert(V0, T0, L0, RT, LL, VD) ; ir_record_mismatch(L0, LL) -> ir_site(returning, E, ir_no_conversion(T0, RT)) ; VD = V0 ), ir_ins(['store ', LL, ' ', VD, ', ptr ', Tmp]),
             ir_fresh(C), ir_ins([C, ' = load ', CL, ', ptr ', Tmp]), ir_run_defers(all), ir_end(['ret ', CL, ' ', C])
-    ;   ( Abi = memory(_, _) ; Abi = indirect(_, _) ) -> ir_type(RT, LL), ( ir_bitint_type(RT) -> ir_site(returning, E, ir_convert(V0, T0, L0, RT, LL, V1)) ; ir_ref_value_type(T0, _) -> ir_convert(V0, T0, L0, RT, LL, V1) ; ir_record_mismatch(L0, LL) -> ir_site(returning, E, ir_no_conversion(T0, RT)) ; V1 = V0 ), ir_ins(['store ', LL, ' ', V1, ', ptr %agg.result']), ir_run_defers(all), ir_end(['ret void'])   % a value that is a REFERENCE (`return std::move(s);' of a plain struct, `static_cast<S &&>(s)'; 0.122) is read through: its value is the address
+    ;   ( Abi = memory(_, _) ; Abi = indirect(_, _) ) -> ir_type(RT, LL), ( ( ir_bitint_type(RT) ; ccl_is_complex(RT), \+ ir_record_mismatch(L0, LL) ) -> ir_site(returning, E, ir_convert(V0, T0, L0, RT, LL, V1)) ; ir_ref_value_type(T0, _) -> ir_convert(V0, T0, L0, RT, LL, V1) ; ir_record_mismatch(L0, LL) -> ir_site(returning, E, ir_no_conversion(T0, RT)) ; V1 = V0 ), ir_ins(['store ', LL, ' ', V1, ', ptr %agg.result']), ir_run_defers(all), ir_end(['ret void'])   % a value that is a REFERENCE (`return std::move(s);' of a plain struct, `static_cast<S &&>(s)'; 0.122) is read through: its value is the address
     ;   ir_type(RT, LL), ir_int_ptr_check(returning, E, T0, RT), ir_site(returning, E, ir_convert(V0, T0, L0, RT, LL, V)), ir_scalar_abi_ll(RT, AL), ir_to_abi(LL, AL, V, VA), ir_run_defers(all), ir_end(['ret ', AL, ' ', VA]) ).
 ir_stmt_(break(L)) :- !, ir_line(L), ir_loop_top(LE, _, Depth), ir_depth(D), K is D - Depth, ir_run_defers(K), ir_end(['br label %', LE]).
 ir_stmt_(continue(L)) :- !, ir_line(L), ir_continue_target(LC, Depth), ir_depth(D), K is D - Depth, ir_run_defers(K), ir_end(['br label %', LC]).
@@ -9037,18 +9093,11 @@ ir_float_builtin('__builtin_infl', '0x7FF0000000000000', base([], [long, double]
 ir_float_builtin('__builtin_huge_vall', '0x7FF0000000000000', base([], [long, double]), double).
 ir_float_builtin('__builtin_nanl', '0x7FF8000000000000', base([], [long, double]), double).
 ir_float_builtin('__builtin_nansl', '0x7FF4000000000000', base([], [long, double]), double).
-ir_imag_const(imag(F), F).
-ir_imag_const(imagf(F), F).
-ir_imag_const(imagl(A), V) :- ir_ld_value(A, V).   % its text rounded to the long double's format (0.154)
-ir_imag_const(imagi(_, N), N).   % `3i' (0.103); a `big(A)' spelled by ir_complex_text
-ir_imag_const(neg(X), F) :- ir_imag_const(X, F0), ir_fp_neg(F0, F).
+ir_gconst(init([item([], E)]), T, Text) :- ccl_is_complex(T), !, ir_gconst(E, T, Text).   % `float _Complex g = {1}' (1.6.196)
 ir_gconst(E, T, Text) :- ccl_is_complex(T), !, ccl_complex_real(T, RT), ir_type(RT, EL),                          % a complex global's constant: `{ double R, double I }' (0.100)
-    (   E == none -> R = 0, I = 0 ; E = call(id('__builtin_complex'), [A, B]) -> ir_num_const(A, R), ir_num_const(B, I)
-    ;   ir_imag_const(E, I) -> R = 0                                                                       % `2.0i' (0.101)
-    ;   E = bin('+', A, Im), ir_imag_const(Im, I) -> ir_num_const(A, R)                                   % `1.0 + 2.0i'
-    ;   E = bin('+', Im, A), ir_imag_const(Im, I) -> ir_num_const(A, R)
-    ;   E = bin('-', A, Im), ir_imag_const(Im, I0) -> ir_num_const(A, R), ir_fp_neg(I0, I)                % `1.0 - 2.0i'
-    ;   ir_num_const(E, R), I = 0 ),
+    (   ( E == none ; E == init([]) ) -> R = 0, I = 0
+    ;   ( E = init(Is) -> ir_complex_items(Is, RE, IE, W), ( W == [] -> true ; ir_excess_warn(W) ) ; ir_complex_tree(E, RE, IE) ) -> ir_complex_num(RE, RT, EL, R), ir_complex_num(IE, RT, EL, I)
+    ;   ir_gconst_refuse(E) ),
     ir_complex_text(R, EL, RT1), ir_complex_text(I, EL, IT1), atomic_list_concat(['{ ', EL, ' ', RT1, ', ', EL, ' ', IT1, ' }'], Text).
 ir_gconst(label_addr(_, N), _, Text) :- !, ir_label_addr_text(N, Text).   % a static local's table of labels' addresses (1.6.79)
 ir_gconst(bin('-', label_addr(_, A), label_addr(_, B)), T, Text) :- !, ir_label_addr_text(A, TA), ir_label_addr_text(B, TB),   % ... AND OF THEIR DIFFERENCES, GCC's relative table (1.6.80): `&&bar - &&foo', LLVM's constant expression as clang emits it
@@ -9148,9 +9197,10 @@ ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_current('$ir_gline', GL
 %% function, a division or a remainder by zero -- is clang's `initializer element is not a compile-time constant' at the
 %% declaration's line, a global's or a static local's, the declaration's own warnings said after it, as clang says them
 %% ('$ir_late_warns'); it was `not lowered yet: global_init(...)' at no line
-ir_gconst(E, _, _) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
+ir_gconst(E, _, _) :- ir_gconst_refuse(E).
+ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
     ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_getval('$ir_line', L), ir_late_warns(L), ir_fail(not_constant_init).
-ir_gconst(E, _, _) :- ir_fail(global_init(E)).
+ir_gconst_refuse(E) :- ir_fail(global_init(E)).
 ir_gnot_constant(E) :- ck_sub_term(X, E), compound(X), ir_gnot_constant_(X), !.
 ir_gnot_constant_(bin(Op, _, B)) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V == 0.
 ir_gnot_constant_(sizeof_type(T)) :- ccl_c_vla_type(T).   % sizeof of a variable length array's type (1.6.185)
