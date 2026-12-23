@@ -53,6 +53,7 @@
 %%   ccl_unit_typedefs(+Unit, -Names)       every typedef name, includes too
 
 :- use_module(library(ccl_syntax)).
+:- use_module(library(ccl_alike)).
 :- use_module(library(ccl_infer)).
 :- use_module(library(ccl_pp)).
 :- use_module(library(process)).

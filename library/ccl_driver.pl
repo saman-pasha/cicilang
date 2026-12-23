@@ -17,6 +17,7 @@
 
 :- use_module(library(process)).
 
+ccl_drive(A, B) :- A = [_], ccl_alike_door(ccl_drive), !, ccl_alike_command(ccl_drive(A, B)).   % one file: refused with other words than its own, it is told of as it stands (library(ccl_alike))
 ccl_drive(Inputs, Options0) :- dr_arch_opts(Options0, Options), once(dr_drive(Inputs, Options)).          % one answer: the query loop would re-run a second
 %% -arch AS CLANG'S DRIVER TAKES IT (1.6.186; its Darwin toolchain's getArchTypeForMachOArchName): the architecture of an Apple
 %% system's triple, the command's or a Mac host's -- x86_64, x86_64h, arm64 or arm64e in place of the triple's own, an x86 iOS its

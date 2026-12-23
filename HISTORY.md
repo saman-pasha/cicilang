@@ -511,6 +511,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.192 | the store names a file by itself, whatever the working directory is: two files of one relative name and one time in two directories were one unit, and `make -C a; make -C b` built a's program in b with no word -- the units, their IRs, the C++ IR and summaries, own headers, macro files and relative search directories | six driver checks against clang, 5 of them RED over 1.6.191's library and all GREEN over this; 10 of 10 broken copies caught; the flow gate 0 findings, the reader gate, 105 driver checks beside the change; THE CHAIN DID NOT RUN YET. 1.6.191's chain, run after its commit: GREEN |
 | 1.6.193 | a group of Not done, the wrong programs first: a qualified name beside a local of the name, a block's enumeration that hides another (C and C++), a block's `thread_local` object of class type, a store that served an old build after an `#embed`'s, a link's or a found header's change; then the refused ones: a long double in constants, arrays of arrays of objects, unnamed classes with member functions, anonymous structs in unions, range-for over an overloaded call's array and over a row, a type name's enumeration, swizzles; and `-Wxor-used-as-pow` | fourteen driver checks against clang 23, all GREEN; 60 of 60 broken copies caught; 319 driver checks beside the change; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 | 1.6.194 | over 1.6.193, four things that its owner's probes named and a fault of 1.6.193's own: the reader gate's stamp; a scoped enumeration's enumerators, no names of the scope around it; a class with a member function in an unnamed struct that has none; a reference bound to an object that a path names | three driver checks against clang 23, GREEN; 22 of 22 broken copies caught; 361 driver checks beside the change; the reader, compile and objects gates GREEN; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
+| 1.6.195 | forms that the language says by others, written as those before the words are parsed (`library/ccl_alike.pl`): twelve rules of C++, each a sentence of the standard; 51 programs that 1.6.194 refuses (33) or builds wrong with no word (18) are clang 23's now; found, written and tested by the reasoning loop, no model asked | a check for each rule against clang 23, GREEN, each of their 51 files RED over 1.6.194's library; 12 of 12 broken copies caught; the compile gate (113 s), the objects gate (10 s), the reader gate (19 s), the flow gate (743 s), the driver gate whole (816 checks, 1028 s in parts) GREEN; THE CHAIN DID NOT RUN YET |
 
 ## M5 — the C++ mode
 
@@ -39753,3 +39754,76 @@ under two minutes, whole: the reader 190 GREEN (14 s), run
 twice over one store, the compile gate 748 GREEN (112 s), the objects 29 GREEN (10 s). The flow gate GREEN, 0 findings (1482 s, another program
 running on the box). The reader's version is 321 and the lowering's 348. THE CHAIN DID NOT RUN YET: the
 owner runs it, 1.6.193's now.
+
+## 1.6.195 — forms that the language says by others, written as those before the words are parsed
+
+**1.6.195: A CHANGE THAT THE REASONING LOOP FOUND, WROTE AND TESTED, NO MODEL ASKED** (github.com/saman-pasha/reasoning:
+`coding/repo/mend.pl` made the change, `coding/repo/mend_step.pl` this step, its notes too). The loop was given 65 programs
+of a few lines that 1.6.194 refuses or builds wrong and clang 23 takes; 51 of them are clang 23's now, all in
+`test/c/group195`, 33 refused before and 18 built wrong with no word. The clauses that had these forms wrong are as they
+were. A form that the compiler has wrong is often one that the language itself says by another, which the compiler has right,
+so `library/ccl_alike.pl` writes the one as the other, over the words of the program's own C++ file, before `ccl_unit/3`
+parses them (`ccl_alike_pass/2`). A C program's words, and those of a header, are not changed.
+
+1. `tag`: an unnamed type of an object may have a name where no other file sees it: in a function, in an unnamed class.
+   `struct { struct { int a = 7; } in; } in; int main() { }` was refused, `field has incomplete type 'struct __anon_in'`.
+   `test/c/group195/ta1.cpp` to `ta3.cpp`.
+2. `apart`: a local that hides a name may have any other name ([basic.scope.block]), a for's own name too, and a parameter.
+   `namespace n { int w[3] = { }; } int main() { auto & w = n::w; }` was refused, `variable 'w' declared with deduced type
+   'auto &' cannot appear in its own initializer`. `test/c/group195/ap1.cpp` to `ap25.cpp`.
+3. `enum_apart`: a block's enumeration is one of its own: its name and its enumerators' may be any others ([dcl.enum]/11, C
+   6.2.1). `int main() { double R = 0.5; auto l = [] { enum M : short { R = 3 }; M r = R; return (int) sizeof(r) + r; }; }`
+   was refused, `not lowered yet: lambda_result_type (function file)`. `test/c/group195/ea1.cpp`.
+4. `defined`: a class defined in the declaration of its objects may be defined before it ([class.pre]/1), and is named after
+   its key where an object has its name ([dcl.type.elab]). `struct T { int a; } g1 = { 6 }; auto g2 = g1; int main() {
+   printf("%d\n", g2.a); }` was refused, `redefinition of 'T'`. `test/c/group195/de1.cpp` to `de6.cpp`.
+5. `function`: a class may declare one static member function more, which nobody calls ([class.static.mfct]), an unnamed one
+   too. `union { struct { struct { int a; int f() { return a; } } d; } in; } nest = { { { 44 } } }; static struct { struct In
+   { int a; int f() { return a * 2; } } in; } s2 = { { 3 } }; int main() { printf("%d %d\n", nest.in.d.f(), s2.in.f()); }`
+   was refused, `not lowered yet:
+   no_member(f,base([],[class(struct,anon,[],[member(base([],[int]),a,none),method(2,[],base([],[int]),f,[],false,block([return(2,id(a))]))])]))
+   (function file)`. `test/c/group195/fu1.cpp`, `fu2.cpp`.
+6. `key`: an enumeration's name and that name after `enum` are the same type ([dcl.type.elab]). `struct S { int m() { enum F
+   { A = 2 }; F e = A; return e; } }; int main() { printf("%d\n", S().m()); }` was refused, `unknown type name 'F'`.
+   `test/c/group195/ke1.cpp`, `ke2.cpp`.
+7. `tag_apart`: a type may have any other name than an object beside it (C 6.2.3), in C++ in a function, where no symbol has
+   it ([basic.scope.hiding]/2). `int main() { int t = 9; enum class s { t = 5 }; int s = t; printf("%d %d\n", s, (int) s::t);
+   }` was refused, `use of undeclared identifier 's'`. `test/c/group195/tg1.cpp`, `tg2.cpp`.
+8. `alias`: a namespace that has a member of its own name may be called by another name, an alias's ([namespace.alias]).
+   `namespace n { struct n { int k; }; n s = { }; } int main() { n::n & w = n::s; }` was refused, `not lowered yet:
+   no_member_type(n,n) (function file)`. `test/c/group195/al1.cpp` to `al3.cpp`.
+9. `using`: a using-declaration brings a namespace's name into a block ([namespace.udecl]), and one of the file's own. `int v
+   = 4; int main() { int *p = &::v; printf("%d\n", *p); }` was refused, `plain pointer not consumed: 'p' in scope_end
+   (function main)`. `test/c/group195/us1.cpp` to `us3.cpp`.
+10. `bare`: `::` and a name that nothing else in the program has is that name ([basic.lookup.unqual]). `int o = 1; int main()
+    { decltype((::o)) d = ::o; d++; printf("%d\n", o); }` was built and prints `1` where clang 23's prints `2`, with no word.
+    `test/c/group195/ba1.cpp`, `ba2.cpp`.
+11. `ref_init`: a reference initialized in ( ) is one with = ([dcl.init.ref]), or in { }. `namespace n { int v = 2; } int
+    main() { int &v{n::v}; v = 8; printf("%d\n", n::v); }` was refused, `plain pointer not consumed: 'v' in scope_end
+    (function main)`. `test/c/group195/ri1.cpp`.
+12. `value`: a reference to const bound to a value is an object of its own with that value ([dcl.init.ref]/5). `enum { t = 11
+    }; int main() { const auto & r = t; }` was refused, `plain pointer not consumed: 'r' in scope_end (function main)`.
+    `test/c/group195/va1.cpp`.
+
+**WHAT ANOTHER FILE SEES.** A program may be one file of several, so no rule changes a symbol that clang 23's object has: a
+class is given a name only in a function or an unnamed class, and in no function that other units may have too; a namespace
+is called by an alias of it. A name made here is told to nobody. `ccl_drive/2` asks first (`ccl_alike_door/1`): where a
+command's one file is refused after its words were changed, the same command runs once more with the words as they stand, and
+that is its answer, so a wrong program has the messages it had and none that was taken is refused; any other answer says the
+program's own names. A debugger is told them too (`ir_dbg_escape/2`, `ccl_alike_shown/2`).
+
+**PROOF.** clang 23 was asked of the rules before the compiler was: 2490 programs and forms of them give the same answer and
+the same symbols as they stand and as a rule writes them, or are refused both ways, and none another. Twelve checks are
+GREEN, one a rule, and each of their 51 files is RED over 1.6.194's library. TWELVE BROKEN COPIES, one rule taken out of
+each, are each caught. 307 of the repository's 4032 programs with a main have words that the rules change: each answers as
+before, and another file sees in it what it saw. Of 802 forms beside the programs of the list 595 are right that were not,
+and none that was right is wrong. Of 1788 texts beside them that clang 23 refuses, most of them one of these with a word
+taken out, none loses a refusal in clang 23's own words, and none is made a program by a rule; 70 that were refused for
+another reason, a fault that is mended now, are built, as 1.6.194 has no word for what is wrong in them in any form. The
+loop's own review of it: 1050 programs, these and forms of them and beside them, 1007 right, and none that 1.6.194 had right
+is wrong; one kind of them that it refused is built wrong now with no word, by a fault that it has in the form that the rules
+write, and stand in what is left. The compile gate (113 s), the objects gate (10 s), the reader gate (19 s), the flow gate
+(743 s), the driver gate whole (816 checks, 1028 s in parts) GREEN. THE COST: 0.417 s for the 1402 words of
+`test/cpp/run/vbempty.cpp`, the longest of the C++ fixtures that read no library header, where 1.6.194 takes 0.357 s.
+`ccl_lowering_version/1` is 349, `ccl_reader_version/1` is 322, so what an older version kept is made again. THE CHAIN DID
+NOT RUN YET: the owner runs it.
