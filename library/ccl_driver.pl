@@ -3476,6 +3476,11 @@ dr_ir_warnings_([], _, _).
 dr_ir_warnings_(Ws, F0, _) :- nb_current('$dr_dry', D), D \== no, !, ( D == collect -> nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [warns(Ws, F0)|Cs]) ; true ).   % words about a stop, asked and not said (1.6.196, dr_collect/3)
 dr_ir_warnings_([w(err(E, Nt), P, _)|Ws], F0, _) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$ir_fail_file', P), dr_report(F0, E), dr_error_note(F0, E, Nt), nb_setval('$ir_fail_file', none), dr_ir_warnings_(Ws, F0, F).   % an error that the build went on from (1.6.196, library(ccl_recover))
 dr_ir_warnings_([w(mnoted(X, Ns), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).   % a word of the tokens with the bodies in place, its macro's note with it (1.6.167, dr_xscan_new/4)
+dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ), catch(dr_bf_place(F, L, N, I, Ns, It), _, fail), !,   % a bit-field's word at its item (1.6.196)
+    (   dr_bf_true(X, _), dr_true_first(It), catch(pp_macro(true, obj, _), _, fail), \+ catch(dr_obj_define_line(F, true, _), _, fail) -> true
+    ;   dr_first_line(It, L1), ( It = [tok(id, M, _)|_], catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_chain(F, M, Mn), _, fail) -> true ; Mn = none ),
+        nb_setval('$dr_mnote', Mn), dr_ir_warning(F, Last, X, L1), nb_setval('$dr_mnote', none) ),
+    dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_bf_true(X, Nm), ( P == none -> F = F0 ; F = P ), catch(dr_true_start(F, L, Nm), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % stdbool's `true' for a one-bit field (1.6.121)
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_valued(X, V), ( P == none -> F = F0 ; F = P ), catch(dr_value_line(F, L, V, L1), _, fail), !,   % a value on a later line of its statement (1.6.122)
     nb_setval('$dr_moved', yes), ( catch(dr_ir_warnings_([w(X, P, L1)], F0, Last), E, ( nb_setval('$dr_moved', no), throw(E) )) -> true ; true ), nb_setval('$dr_moved', no), dr_ir_warnings_(Ws, F0, F).
@@ -3963,6 +3968,21 @@ dr_true_start(F, L, Nm) :- integer(L), catch(pp_macro(true, obj, _), _, fail), \
 dr_true_at(Ts, L, at(N)) :- append(_, [tok(id, N, L0), tok(p, '=', _)|R], Ts), L0 == L, dr_true_first(R), !.
 dr_true_at(Ts, L, item(N, _)) :- append(_, [tok(p, '.', _), tok(id, N, L0), tok(p, '=', _)|R], Ts), L0 == L, !, dr_true_first(R).   % a designator names it
 dr_true_at(Ts, L, item(_, I)) :- integer(I), append(_, [tok(p, '{', L0)|R], Ts), L0 == L, dr_brace_items(R, 0, [], Items), nth0(I, Items, It), dr_true_first(It), !.
+%% THE ITEM OF A BIT-FIELD IN ITS STATEMENT'S BRACES (1.6.196; C17 6.7.9/17): each brace of the statement gives its items their members, a designator
+%% `.two = 1' its own and the next item the member after it, and the item of the member N, its I-th, is the word's place and what `true' is asked of.
+%% The brace's I-th item was taken, so `{ .two = 1, true }' said two words for clang's one, and none stood at an item of a later line. Where the
+%% statement has several such items that are not alike, the older places stand
+dr_bf_place(F, L, N, I, Ns, It) :- integer(L), dr_tok_file(F, Ts), dr_bf_from(Ts, L, Ts1), dr_bf_statement(Ts1, L, Ss),
+    findall(X, ( append(_, [tok(p, '{', _)|R], Ss), dr_bf_closed(R, 0), dr_brace_items(R, 0, [], Is), \+ member([tok(p, '[', _)|_], Is), dr_bf_member(Is, 0, Ns, N, I, X), \+ X = [tok(p, '{', _)|_] ), [It|Its]), dr_first_line(It, L1), \+ ( member(X, Its), ( X == It -> fail ; \+ dr_alike(X, It, L1) ) ).
+dr_alike([tok(K, V, L)|_], [tok(K, V, _)|_], L).
+dr_bf_from([tok(K, V, L0)|Ts], L, Ts1) :- ( integer(L0), L0 >= L -> Ts1 = [tok(K, V, L0)|Ts] ; dr_bf_from(Ts, L, Ts1) ).
+%% the statements of the line, each to its `;', and a brace that the statement closes
+dr_bf_closed([T|Ts], D) :- ( D == 0, T = tok(p, '}', _) -> true ; dr_tok_depth(T, D, D1), dr_bf_closed(Ts, D1) ).
+dr_bf_statement(Ts, L, Ss) :- append(Ss0, [tok(p, ';', _)|R], Ts), !, ( Ss = Ss0 ; R = [tok(_, _, L1)|_], L1 == L, dr_bf_statement(R, L, Ss) ).
+dr_bf_member([It0|Is], K, Ns, N, I, X) :-
+    ( It0 = [tok(p, '.', _), tok(id, M, _)|R0] -> nth0(K1, Ns, M), ( R0 = [tok(p, '=', _)|It] -> true ; It = [tok(p, '{', 0)] ) ; K1 = K, It = It0 ), !,
+    ( K1 =:= I, It = [_|_], X = It ; K2 is K1 + 1, dr_bf_member(Is, K2, Ns, N, I, X) ).
+dr_first_line([tok(_, _, L)|_], L) :- integer(L).
 dr_true_first([tok(p, '(', _)|R]) :- !, dr_true_first(R).
 dr_true_first([tok(id, true, _)|_]).
 %% a brace's items at its top, to its `}'

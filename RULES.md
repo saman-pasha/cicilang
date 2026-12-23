@@ -2675,6 +2675,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   after it in that file says no `In file included from` again (`'$dr_note_file'`, dr_ir_warning/4): a header's `#pragma
   pack(push, 1)` says the includer's word, the note at the header's line and the header's word with no chain between.
   (1.6.159)
+- A BIT-FIELD'S WORD STANDS AT ITS ITEM (1.6.196; C17 6.7.9/17; `dr_bf_place/6`): the lowering gives the bit-field's
+  place with its record's member names, and the driver walks the statement's braces with them, a designator `.two = 1`
+  moving the next item to the member after it. The brace's I-th item was taken, so `{ .two = 1, true }` had two words
+  for clang's one, and an item of a later line had the word of another's line. Where a statement has several items for
+  the member that are not alike, the older place stands. Fixture `onebit1.c`. (1.6.196)
 
 ## The lexers
 
@@ -15518,6 +15523,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   of the library's and the compiler's own names kept the plain name, and a unit of clang++'s did not link with it. A
   name of C linkage and a header's C function keep theirs (`cpp_c_name/1`, `cpp_header_c_name/1`). The net
   `test/cpp/symnet_under.cpp`, 10 symbols.
+- AN EMPTY BASE THAT IS MOVED GOES PAST THE CLASS'S OWN TABLE POINTER (1.6.196; the Itanium ABI 2.4 II.1 and II.3;
+  `ccl_start_bits/2`): the pointer of a class that introduces its table, or a nearly empty primary virtual base, is
+  laid before the bases, so the data that an empty base in conflict goes past is 8 bytes: `struct C : A, B { virtual
+  int f(); };` over an empty `B : A` is 16 bytes with B at 8, and `struct C : A, virtual B {};` over a nearly empty `B
+  : A` too. B lay at 1 and C was 8 bytes, with no word. An empty virtual base that meets an empty subobject is still
+  laid otherwise (Not done). Fixtures `layempty1.cpp` to `layempty4.cpp`. (1.6.196)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 
@@ -27041,8 +27052,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a candidate's note names an enumeration of no name `'int'` and a parameter's type by its namespace, `'N::Dir'` for
   clang++'s `'Dir'`; an assignment to a local of a class's enumeration in the class's body names it bare whatever the
   local's declaration wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A
-  one-bit field's `true` whose first token is stdbool's in C, at an item that a designator before it moves, `{ .two =
-  1, true }`, is found at the item's member's place among the braces, not at the item's own.
+  bit-field's word where a statement has several items for the member that are not alike, `{ { .two = true, 1 }, [1] =
+  { 1, .three = true } }`, is found by the older places.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - `-g` on a Mac (0.245) keeps the objects the debug map names in `~/.cicilang/objects` and makes no `.dSYM` (`dsymutil`

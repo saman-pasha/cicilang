@@ -1706,7 +1706,7 @@ ccl_members_layout(Ms, Lays, Size, Align) :- ccl_members_layout(Ms, Lays, Size, 
 ccl_members_layout(Ms, Lays, Size, Align, DSize) :- ccl_cached('$ccl_laycache', Ms, lay(Lays, Size, Align, DSize), ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize)).   % ... and the DATA SIZE beside them (0.135): the bytes up to the end of the last data member, the tail padding left out
 ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_record(Ms), !, ccl_ms_pack(Ms, Pk, Cap), ccl_ms_layout(Ms, Pk, Cap, 0, 0, 0, 1, Lays, Bits, Align), DSize is (Bits + 7) // 8, ccl_round_up(DSize, Align, Size).   % 1.6.196
 ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ),   % a PACKED struct (GCC's, 0.203)
-    ccl_vprim_seed(Ms, SeenP), ccl_empty_bases_at(Ms, start, 0, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
+    ccl_vprim_seed(Ms, SeenP), ccl_start_bits(Ms, StB), ccl_empty_bases_at(Ms, start, StB, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
     ccl_members_layout_(Ms, 0, Al0, acc(Seen0, EE0, Pk, Ms), Lays1, Bits, Align, EE), Lays = Lays0, DSize is (Bits + 7) // 8, Bytes is max(DSize, EE), ccl_round_up(Bytes, Align, Size).
 %% A RECORD LAID AS MICROSOFT'S COMPILER LAYS ITS BIT-FIELDS (1.6.196; GCC's manual, x86 Variable Attributes: ms_struct; clang's
 %% ItaniumRecordLayoutBuilder::LayoutBitField under IsMsStruct): a bit-field takes a whole unit of its declared type, aligned as
@@ -1738,6 +1738,11 @@ ccl_ms_field_align(T, B) :- ( ( T = base(Q, _) ; T = ptr(Q, _) ), member(aligned
 %% e at 1, `struct Z : E { E e; }' too, as clang++ lays them; e lay at 0. A base before it keeps offset 0 and the empty base moves: `C3
 %% : C1, C0' over `C1 : C0 { virtual int f1(); int m; }' lays C1 at 0 and the C0 at 12, 24 bytes, as clang does -- every empty base lay
 %% at 0 first, and the walk moved C1 to 8, 32 bytes (0.235's first form)
+%% ... the data that lies there already is the class's own table pointer, or its nearly empty primary virtual base (1.6.196; the Itanium ABI 2.4
+%% II.1): an empty base that another of its type moves goes past it, `struct C : A, B { virtual int f(); }' over an empty `B : A' with B at 8 and 16
+%% bytes, where B lay at 1 and C was 8, with no word
+ccl_start_bits(Ms, 64) :- ( memberchk(member(_, '$vptr', _), Ms) -> true ; memberchk(vbase_ref('$base', _, _), Ms), \+ memberchk(virtual_base_of(_), Ms) ), !.
+ccl_start_bits(_, 0).
 ccl_empty_bases_at(Ms, After, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays) :-
     findall(K-T, ( member(M, Ms), ( M = empty_sub(T, A), K = '$empty' ; M = empty_vsub(T, A), K = '$vempty' ), A == After ), Ts), ccl_empty_bases_place(Ts, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays).
 ccl_empty_bases_place([], _, Al, Seen, EE, Seen, EE, Al, Lays, Lays).
