@@ -172,8 +172,16 @@ ck_item_in(Is, I) :- member(I0, Is), ( ck_item_container(I0, Js) -> ck_item_in(J
 %% AN ARRAY OF A NEGATIVE SIZE (1.6.76; C17 6.7.6.2/1, [dcl.array]/1) at any depth of a declarator -- `int (*p)[-4]'
 %% too -- is clang's `'a' declared as an array with a negative size', the first by its line: a file's and a block's
 %% object, a typedef, a parameter, a record's member at its record's line; a library's function's body is not walked
-ck_neg_arrays(Units) :- findall(Ln-W, ( ck_unit_item(Units, I), ck_decl_fault(I, Ln, W) ), Ps), keysort(Ps, [Ln-W|_]), !, nb_setval('$ck_fn', file), nb_setval('$ck_line', Ln), ck_decl_fail(W).
+%% ... IN THE PROGRAM'S OWN HEADERS TOO, IN THE TEXT'S ORDER AND AT THE HEADER'S LINE (1.6.196): the fault of a header's typedef or
+%% prototype had no word, and a definition's was said at its line of the includer. The items are the file's with each own header's
+%% where its #include stands (ir_ut_own_item/4); a header's definition that stands before the units for the lowering
+%% (ir_header_defs/2) is met there, and is passed over here
+ck_neg_arrays(Units) :- findall(X, ck_text_item(Units, X), Xs), nth1(_, Xs, t(P, I)), findall(Ln-W, ck_decl_fault(I, Ln, W), Ps), Ps \== [], keysort(Ps, [Ln-W|_]), !,
+    ( P == none -> true ; nb_setval('$ir_fail_file', P) ), nb_setval('$ck_fn', file), nb_setval('$ck_line', Ln), ck_decl_fail(W).
 ck_neg_arrays(_).
+ck_text_item(Units, t(P, I)) :- ir_ut_own_item(Units, none, P, I0), ck_item_in([I0], I), \+ ( P == none, ck_item_name(I, N), catch('$ir_hfile'(N, _), _, fail) ).
+ck_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
+ck_item_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- atom(N).
 ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
 ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
 ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N, T, _), Vs), atom(N), ck_neg_bound(T).

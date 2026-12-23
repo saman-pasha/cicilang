@@ -1459,7 +1459,10 @@ ccl_macro_ball(error(refusal(_, here(_, _)), _)).   % the reader's own refusal b
 ccl_macro_file(P, File) :- ( nb_getval('$ccl_macro_files', L), member(File-Preds, L), memberchk(macro(_, P, _), Preds) -> true ; File = unknown ).
 ccl_note_expansion(L, N, As) :- nb_getval('$ccl_expansions', Es), nb_setval('$ccl_expansions', [expansion(L, N, As)|Es]).
 ccl_call_or_macro(id(move), [E], move(E)) :- !.                      % the safe part: ownership leaves E
-ccl_call_or_macro(id(N), As, R) :- length(As, K), ccl_is_macro(N, K), \+ ccl_prog_named(N), \+ ccl_adl_named(N, As), !, ccl_expand_macro(N, As, R).
+ccl_call_or_macro(id(N), As, R) :- length(As, K), ccl_is_macro(N, K), \+ ccl_prog_named(N), \+ ccl_adl_named(N, As), !,
+    (   ccl_lang(cpp), ccl_use_in_tmpl, memberchk(N, [format, print, println, clone])
+    ->  catch(ccl_expand_macro(N, As, R), error(macro_error(W, here(_, _)), _), ( ( W = cannot_format(_) ; W = cannot_clone(_) ) -> R = call(id(N), As) ; ccl_macro_error(W) ))   % A TEMPLATE'S CALL OVER A DEPENDENT ARGUMENT IS THE INSTANCE'S (1.6.196; [temp.dep.candidate]/1): `template <class T> void show(T t) { println("{}", t); }' was `macro: cannot_format(id(t))' where the template is never instantiated and where the argument's namespace has a println, each valid C++; at the instance it is that println, or a name that nothing declares
+    ;   ccl_expand_macro(N, As, R) ).
 ccl_call_or_macro(id(N), [A|As], R) :- ccl_inst_ensure(N), \+ ccl_inst_made(N), ccl_inst_call(N, A, As, R), !.   % an instance's function by its own name (0.274); by its full name it is a plain call
 ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N) ; true ), ccl_lit_args(F, As, Bs).
 %% A NAME THAT THE PROGRAM DECLARES IS NO MACRO'S (1.6.2; the review of 1.1.3 to 1.6.0, its first item): a macro file's

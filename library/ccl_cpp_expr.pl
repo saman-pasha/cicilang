@@ -2281,6 +2281,13 @@ cpp_undeclared_args(F, As) :- ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cp
 cpp_dep_unfound(id(N), As) :- atom(N), nb_getval('$cpp_in_lib', no), nb_current('$ccl_dep_later', DL), DL \== [], nb_current('$cpp_line', L), memberchk(N-L, DL),
     \+ ( member(A, As), ( cpp_adl_arg_class(A, _) -> true ; \+ ( catch(ccl_type_of(A, T), _, fail), T \== unknown ) ) ), !, cpp_refuse_prog(dep_unfound(N, L)).   % its line in the words: a candidate's check keeps the refusal and says it at no line
 cpp_dep_unfound(_, _).
+%% ... AND WHERE AN ARGUMENT BRINGS A NAMESPACE, THE CALL IS THAT NAMESPACE'S FUNCTION ALONE (1.6.196; [temp.dep.candidate]/1, the
+%% unqualified lookup is the template's definition's): `template <class T> void show(T t) { foo("{}", t); }' before a file's
+%% `foo(F, T)' and a namespace n's `foo(F, s)', over an n::s, called the file's, which the definition does not see, a silent wrong
+%% answer; no argument of the call has a class at the file's scope, whose lookup would find it
+cpp_dep_adl_only(F, As, Ks) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_dep_later', DL), DL \== [], nb_current('$cpp_line', L), memberchk(F-L, DL),
+    findall(CP, ( member(A, As), cpp_adl_arg_class(A, C), ( cpp_own_class_path(C, CP) -> true ; CP = none ) ), CPs), CPs \== [], \+ memberchk([], CPs), \+ memberchk(none, CPs),
+    findall(K, ( member(CP, CPs), cpp_ns_key(CP, F, K), K \== F ), Ks0), sort(Ks0, Ks), Ks \== [].
 %% ... a function template's call alone (1.6.29): the rule of 1.6.27 asked every call's arguments, in every walk, and 1.6.27's
 %% nets found fourteen fixtures of the C++ gate refused -- `offsetof(M2, b)', whose member's name is no value, `decltype(up(orig))'
 %% of an earlier parameter in a parameter's type, unevaluated, and a member typedef that a walk that recovers took for a name;
@@ -2346,6 +2353,7 @@ cpp_object_unfit(F1, As, C) :- cpp_class_of_type_of(F1, C), \+ cpp_method(C, ope
 %% pill's key: the bare name is asked, and the program's `ns::strong_order(const Q &, const Q &)' is the one found. A qualified
 %% call comes as `scoped(...)' and asks no argument's namespace ([basic.lookup.argdep]/1)
 cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call(Ctx, F, As, E).   % `(g)(a)' looks in no argument's namespace (1.6.22, the reader's paren_callee/1)
+cpp_call_adl(_, id(F), As, E) :- atom(F), cpp_dep_adl_only(F, As, Ks), !, ( member(K, Ks), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail) -> E = E0 ; nb_current('$cpp_line', L), cpp_refuse_prog(dep_unfound(F, L)) ).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined(F, As, K, Ps), !, cpp_fn_defined(K, Ps, D), cpp_free_call(K, Ps, D, As, E).   % the argument's namespace's overload where it wins (1.6.22, cpp_adl_joined/4)
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), cpp_adl_own_key(Ctx, F, As, K), cpp_adl_call(K, As, E0), !, E = E0.
 cpp_call_adl(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).

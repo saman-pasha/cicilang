@@ -98,6 +98,7 @@ ccl_lowering_version(349).   % 349 (1.6.195): the words of a C++ program's own f
 ccl_ir_units(Units00, IR) :-
     ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
     nb_setval('$ir_darwin_pre', no), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    ir_dup_params(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
@@ -1076,6 +1077,14 @@ ir_unknown_types(Units) :- \+ ir_ut_stopped(Units), nb_setval('$ir_ut_found', []
     nb_getval('$ir_ut_found', Us0), nb_setval('$ir_ut_found', []), reverse(Us0, Us1), ( memberchk(u(_, _, _, _), Us1) -> findall(u(P, F, L, W), ( member(U, Us1), U =.. [_, P, F, L, W] ), Us) ; Us = [] ),
     ( Us \== [] -> ir_ut_raise(Us) ; nonvar(E) -> throw(E) ; true ), !.   % ... a global's undeclared name among them, v/4, where another is said (1.6.188, ir_ut_note/1)
 ir_unknown_types(_).
+%% TWO PARAMETERS OF ONE NAME IN A DECLARATION (1.6.196; C17 6.7.6.3 with 6.7/3, [basic.scope.param]): a prototype's, a typedef's,
+%% a member pointer's, a parameter's own list, `int f(int a, int a);' and `struct s { int (*p)(int b, int b); };', in the file and in
+%% the program's own headers, are `redefinition of parameter 'a'' as a definition's are (ck_form_errors/4), and were taken with no word.
+%% A body's are not walked
+ir_dup_params(Units) :- ir_ut_own_item(Units, none, P, I), compound(I), ( arg(1, I, L), integer(L) -> true ; L = 0 ), \+ I = function(_, _, _, _, _, _, block(_)), ir_dup_param(I, N), !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(dup_param(N)), where(file, line(L)))).
+ir_dup_params(_).
+ir_dup_param(T, N) :- compound(T), T \= block(_), ( T = [X|R], ir_param_named(X, N), member(Y, R), ir_param_named(Y, N) -> true ; arg(_, T, A), ir_dup_param(A, N) ).
+ir_param_named(X, N) :- nonvar(X), ( X = param(_, N0) ; X = param(_, N0, _) ), atom(N0), N0 \== anon, N0 \== none, N = N0.
 %% EACH NAME THAT NAMES NO TYPE IS SAID (1.6.188; clang's Sema goes on after `unknown type name'): the walk notes each
 %% (`'$ir_ut_found'', ir_ut_known/5) and raises them together once it is done, in the file's order -- `struct s { foo_t *p;
 %% foo_t q[3]; };' is two errors, as clang's; the first alone was said. One name is raised as before; several are
@@ -8115,7 +8124,7 @@ ir_locals([var(N, T, Init)|Vs], Sto) :-
     ;   ( T1 = fn(_, _, _) ; Sto == extern ), ir_block_extern_sym(N, T1, Sym) -> ir_note_extern(Sym, T), atom_concat('@', Sym, SA), nb_getval('$ir_env', [F0|E0]), nb_setval('$ir_env', [[N-loc(SA, T1)|F0]|E0])   % C++: one that the unit declares nowhere else (1.6.171, below)
     ;   T1 = fn(_, _, _) -> ir_note_extern(N, T), ir_local_extern(N, T1)   % a local prototype
     ;   Sto == extern -> ir_note_extern(N, T), ir_local_extern(N, T1)
-    ;   ccl_void_typed(T1) -> ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_void_typedef_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_fail(void_variable) )   % `void x;', `auto x = f();' (1.6.14): `variable has incomplete type 'void''; a typeof type as written (1.6.41)
+    ;   ccl_void_typed(T1) -> ir_void_variable(T)   % `void x;', `auto x = f();' (1.6.14): `variable has incomplete type 'void''; a typeof type as written (1.6.41)
     ;   ir_has_vla(T1)                                                     % A VARIABLE LENGTH ARRAY (C99, mandatory in C17): allocated HERE, in the body, with the bound's value -- the entry block's allocas are fixed
     ->  ( Init == none -> true ; Init == init([]) -> true ; ir_fail(vla_initialized(N)) ),   % C23 6.7.10: `{}' is the one initializer a VLA takes (0.117)
         %% THE BOUNDS ARE EVALUATED ONCE, at the declaration ([dcl.array], C 6.7.6.2/5), and kept in the type the
@@ -8812,6 +8821,10 @@ ir_incomplete_type(base(_, [S]), W) :- compound(S), ( S = struct(Tag, none), K =
     atomic_list_concat([K, ' ', Tag], W).
 %% a name that the program spells as a class's and that resolves to no class: one of its own items' that the desugaring did not register
 ir_cpp_incomplete_name(N) :- atom(N), ir_cpp_class_spelled(N), \+ catch(cpp_class_l(N, _), _, fail), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]) ).
+ir_void_variable(T) :- ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_void_typedef_words(T, W) -> ir_fail(void_variable_as(W)) ; ir_fail(void_variable) ).
+%% ... AND A FILE'S VARIABLE OF TYPE void (1.6.196; C17 6.2.5/19, 6.7/7, [basic.types.general]/5): `void v;' and `static void sv;' at
+%% file scope were taken with no word, where a local was refused; `extern void ev;' is C's
+ir_incomplete_vars(Vs, Sto, global) :- Sto \== extern, Sto \== typedef, member(var(_, T, _), Vs), catch(( ccl_resolve_type(T, T1), ccl_void_typed(T1) ), _, fail), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_void_variable(T).
 ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T, _), Vs), ir_incomplete_type(T, W), !,
     ( K == global, ccl_lang(c) -> ir_type_refuse(incomplete_tentative(W)) ; ir_type_refuse(incomplete_var(W)) ).
 ir_incomplete_vars(_, _, _).

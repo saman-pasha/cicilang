@@ -2137,7 +2137,8 @@ dr_diag(F, ownership(vla_file(vm), _, _), where(_, line(L))) :- !, dr_error(F, L
 dr_diag(F, ownership(vla_storage(static), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration cannot have ''static'' storage duration']).
 dr_diag(F, ownership(vla_storage(extern), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration cannot have ''extern'' linkage']).
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
-dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of parameter ''', N, '''']).
+dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_dup_param(F, L, N).
+dr_diag(F, not_lowered(dup_param(N)), where(_, line(L))) :- !, dr_dup_param(F, L, N).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
 dr_diag(F, not_lowered(neg_array(N)), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).   % a template's instance's member array (1.6.172, cpp_instance_bounds_check/1)
 dr_diag(F, not_lowered(typedef(Nm)), where(_, line(L0))) :- atom(Nm), catch('$cpp_inst_fault'(Nm, error(not_lowered(W), where(_, line(L1)))), _, fail), !,   % A USE THAT ASKS COMPLETE AN INSTANCE WHOSE BODY WAS REFUSED where a pointer named it says the refusal (1.6.172, cpp_type_named/2), at the template's member's line where the desugaring found it
@@ -5070,6 +5071,11 @@ dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W =
 %% (1.6.184, pp_e_chain_note/1)
 dr_e_lead(F) :- nb_current('$dr_e_lead', last(F0)), !, ( F0 == F -> true ; dr_included_from(F), nb_setval('$dr_e_lead', last(F)) ).
 dr_e_lead(_).
+%% two parameters of one name, the second at its line and the first's in clang's note (1.6.196)
+dr_dup_param(F, L, N) :- ( catch(dr_dup_lines(F, L, N, L1, L2), _, fail) -> true ; L1 = L, L2 = L ), dr_error(F, L2, ['redefinition of parameter ''', N, '''']), dr_note_line(F, L1, ['previous declaration is here']).
+dr_dup_lines(F, L, N, L1, L2) :- dr_file_tokens(F, Ts), dr_dup_next(Ts, L, N, L1, Rest), dr_dup_next(Rest, L, N, L2, _).
+dr_dup_next([tok(id, N0, L0), tok(p, P, _)|Ts], L, N, L1, [tok(p, P, L0)|Ts]) :- N0 == N, integer(L0), L0 >= L, memberchk(P, [',', ')', '[']), !, L1 = L0.
+dr_dup_next([_|Ts], L, N, L1, Rest) :- dr_dup_next(Ts, L, N, L1, Rest).
 %% whether an error of the lowering has words of its own, clang's, where `not lowered yet: ...' names the form alone (1.6.196; an
 %% unused definition of the program's own header, ir_trial_says/1): its words are made and dropped, the counts as they were
 dr_error_worded(error(W, Ctx)) :- findall(K-V, ( member(K, ['$dr_errors', '$dr_file_errors', '$dr_fatal_said', '$dr_e_lead', '$dr_ut_said']), nb_current(K, V) ), St),
