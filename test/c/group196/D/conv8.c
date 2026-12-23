@@ -7,3 +7,4 @@ int g(int i, _Bool b) {
   short s = (i, 70000);
   return e + c + (int)f + b + u + s;
 }
+int bl1 = !0.5; int bl2 = 1.5 && 0; _Bool bl3 = 0.5;

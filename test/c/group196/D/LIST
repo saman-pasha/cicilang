@@ -35,6 +35,7 @@ convwords|w|conv7.c|
 convwords|w|conv7.cpp|
 convwords|w|conv8.c|
 convwords|w|conv8.cpp|
+convmac|w|convmac1.c|
 vlatype|r|vlaptr1.c|
 vlatype|r|vlaptr2.c|
 vlatype|r|vlaptr3.c|

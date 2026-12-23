@@ -172,8 +172,16 @@ ck_item_in(Is, I) :- member(I0, Is), ( ck_item_container(I0, Js) -> ck_item_in(J
 %% AN ARRAY OF A NEGATIVE SIZE (1.6.76; C17 6.7.6.2/1, [dcl.array]/1) at any depth of a declarator -- `int (*p)[-4]'
 %% too -- is clang's `'a' declared as an array with a negative size', the first by its line: a file's and a block's
 %% object, a typedef, a parameter, a record's member at its record's line; a library's function's body is not walked
-ck_neg_arrays(Units) :- findall(Ln-W, ( ck_unit_item(Units, I), ck_decl_fault(I, Ln, W) ), Ps), Ps \== [], !, keysort(Ps, Ss), nb_setval('$ck_fn', file), ck_faults(ck_decl_fail, Ss, file).
+%% ... IN THE PROGRAM'S OWN HEADERS TOO, IN THE TEXT'S ORDER AND AT THE HEADER'S LINE (1.6.196): the fault of a header's typedef or
+%% prototype had no word, and a definition's was said at its line of the includer. The items are the file's with each own header's
+%% where its #include stands (ir_ut_own_item/4); a header's definition that stands before the units for the lowering
+%% (ir_header_defs/2) is met there, and is passed over here
+ck_neg_arrays(Units) :- findall(X, ck_text_item(Units, X), Xs), findall(P-Ps, ( member(t(P, I), Xs), findall(Ln-W, ck_decl_fault(I, Ln, W), Ps0), Ps0 \== [], keysort(Ps0, Ps) ), PPs), PPs \== [], !,
+    forall(member(P-Ps, PPs), ( nb_setval('$ir_fail_file', P), nb_setval('$ck_fn', file), ck_faults(ck_decl_fail, Ps, file) )), nb_setval('$ir_fail_file', none).   % each fault, where the build goes on (ck_faults/3)
 ck_neg_arrays(_).
+ck_text_item(Units, t(P, I)) :- ir_ut_own_item(Units, none, P, I0), ck_item_in([I0], I), \+ ( P == none, ck_item_name(I, N), catch('$ir_hfile'(N, _), _, fail) ).
+ck_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
+ck_item_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- atom(N).
 ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
 ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
 ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N, T, _), Vs), atom(N), ck_neg_bound(T).
@@ -356,7 +364,7 @@ ck_cl_default(T) :- compound(T), \+ T = switch(_, _, _), T =.. [_|As], member(A,
 ck_form_errors(Name, _, _, _) :- ck_library_fn(Name), !.
 ck_form_errors(_, L, Ps, Body) :-
     findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), PNs),
-    findall(E, ( append(_, [N|R], PNs), memberchk(N, R) -> ck_param_dup_line(N, L, L9), E = L9-redef_param(N) ; fail ), E0),
+    findall(E, ( append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
     findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1),   % the parameters' types too (1.6.85)
     findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
     findall(Ln-multi_default(L2), ck_switch_twice(Body, Ln, L2), E3),
@@ -368,9 +376,6 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(Ln-W9, ck_linkage_clash(Body, Ln, W9), E90), sort(E90, E9),
     append([E0, E1, E2, E3, E4, E5, E6, E7, E8, E9], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
 ck_form_errors(_, _, _, _).
-%% ... the second parameter's own line (1.6.196, the reader's ccl_param_dups/3)
-ck_param_dup_line(N, L, L9) :- nb_current('$ccl_param_dup', Ds), member(d(N, L2), Ds), integer(L2), L2 >= L, \+ ( member(d(N, L3), Ds), L3 >= L, L3 < L2 ), !, L9 = L2.
-ck_param_dup_line(_, L, L).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).
 ck_form_fail(redef_type(N, A, B)) :- nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(redef_type(redefinition, N, A, B)), where(Fn, line(L)))).
@@ -4118,7 +4123,7 @@ ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noe
 ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ block's typedef as the block wrote it (1.6.67, cpp_blktd_named/3)
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_member_enum(N, S0), !, S = S0.   % a class's enumeration, `S::E' (1.6.74)
-ck_c_spec_text([typedef(N)], N) :- atom(N), !.
+ck_c_spec_text([typedef(N0)], N) :- atom(N0), !, ( sub_atom(N0, B, 1, _, '@') -> sub_atom(N0, 0, B, _, N) ; N = N0 ).   % a typedef declared again with another alignment by its own name (1.6.196, ccl_typedef_vers/2)
 ck_c_spec_text([R], N) :- compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), ck_anon_typedef(K, Ms, N), !.   % an unnamed record that a typedef names, by the typedef's name (1.6.157, ck_anon_typedef/3)
 ck_c_spec_text([struct(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('struct ', Tag, T).
 ck_c_spec_text([union(Tag, _)], T) :- atom(Tag), Tag \== anon, !, atom_concat('union ', Tag, T).

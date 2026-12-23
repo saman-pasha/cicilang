@@ -248,7 +248,7 @@ ccl_read_file_(File, AST, Rest) :-
           pp_error(PL, PM), throw(error(pp_error(PM), here(File, PL)))),                                                                     % its own #error, an #embed of nothing
     ( nb_current('$pp_spliced', Sp) -> true ; Sp = [] ),   % the files whose text the run put in place, taken before the parse, whose reads of own headers run top runs of their own (0.310)
     ( nb_current('$ccl_reading', []) -> ccl_inst_reset ; true ),   % THE INSTANCES THAT THE PREPROCESSOR'S READS MADE ARE NOBODY'S (0.261): its run reads each header for its macros, and the parse reads one that met an instance again
-    ccl_uses_open(File),   % its names used before any declaration of them, asked at its end (1.1.2, ccl_uses_check/1)
+    nb_setval('$ccl_macro_late', []), ccl_uses_open(File),   % its names used before any declaration of them, asked at its end (1.1.2, ccl_uses_check/1)
     ccl_with_file(File, ( ccl_unit(Tokens, AST0, Rest), ccl_farthest(F), ccl_friend_fns(AST0, FNs), b_setval('$ccl_friend_fns', f(FNs)), ccl_uses_check(File), ccl_redefinitions(File, Rest, AST0), ( Rest == [] -> ccl_ool_check(File, AST0) ; true ) )), ccl_with_spliced(Sp, AST0, AST),
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
@@ -601,8 +601,8 @@ ccl_inc_kind(_, local).
 %% of -I is a user's, SrcMgr::C_User): `#include <aocfg.h>' under `-Iangleown' reads angleown/aocfg.h as the program's, its #warning,
 %% a macro of it defined again and the includer's macros its own; it was read as a library's, `#ifdef' of the includer's macro false
 %% in it and its words not said
-ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), is_list(Ks), memberchk(usr(_), Ks),
-    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !, member(usr(U), Ks), atom(U), ccl_same_dir(U, D), !.   % the first directory that holds it a user's (1.6.184): a system directory's file stays the system's
+ccl_angle_own(N, F) :- atom(N), \+ sub_atom(N, 0, 1, _, '/'), nb_current('$ccl_inc_kinds', Ks), Ks = [_|_],
+    ccl_include_path(Dirs), member(D, Dirs), atom(D), ccl_dir_file(D, N, F), !, member(K, Ks), arg(1, K, U), atom(U), ccl_same_dir(U, D), ( K = usr(_) -> true ; ccl_own_header(F) ), !.   % the first directory that holds it a user's (1.6.184): a system directory's file stays the system's
 %% ... a user's directory by its absolute path, its trailing slashes aside: the first directory that holds the name was taken where
 %% any user's directory stood, so $CPATH's made <assert.h> of the SDK's directory a quoted #include, whose inclusion applied no
 %% NDEBUG (pp_assert_include/1) -- the mac job over 1.6.183, the -D and -U check's assertion
@@ -1034,8 +1034,9 @@ ccl_raw_defines([_|Is], Ds, Ts) :- ccl_raw_defines(Is, Ds, Ts).
 %% the program's own header: one under no system path and not among the compiler's own (ir_hdr_lib_path/1)
 ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
 %% ... whose text the file's run takes at its #include (1.6.196, the preprocessor's pp_stream_include/5): each but a macro file's C
-%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone
-ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h').
+%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone, and one that `<...>' found in a directory of the
+%% command's -isystem, whose macros are a table's as a library's (1.6.199): a guarded one included twice was `redefinition of 'lg''
+ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h'), \+ ( catch(ccl_sys_header(P), _, fail), \+ ( nb_current('$ccl_text_paths', Ps), memberchk(P, Ps) ) ).
 %% A HEADER OF A SYSTEM DIRECTORY (1.6.176; clang's SrcMgr::C_System, InitHeaderSearch's groups): one under a directory that
 %% the command names -isystem, -iwithsysroot, -idirafter, -iwithprefix, -iframework or -iframeworkwithsysroot ('$ccl_sys_dirs',
 %% dr_setup/2), or that the root holds (ccl_root/1: its usr/local/include, its headers' directories and a Darwin root's
