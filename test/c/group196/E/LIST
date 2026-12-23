@@ -200,3 +200,14 @@ dead-def|r|deaddef1.c|
 op-cand|w|opcand1.cpp|
 op-cand|w|opcand2.cpp|
 op-cand|w|opcand3.cpp|
+birth|r|birth9.cpp|
+drop-value|r|dropval1.cpp|-Wno-unused-value
+drop-value|r|dropval2.cpp|-Wno-unused-value
+drop-value|r|dropval3.cpp|-Wno-unused-value
+drop-value|r|dropval4.cpp|-Wno-unused-value
+drop-value|w|unusedcall1.c|
+drop-value|w|unusedcall2.cpp|
+comma-op|r|commaop1.cpp|-w
+comma-op|r|commaop2.cpp|-w
+comma-op|r|commaop3.cpp|-w
+op-cand|w|tmplrec1.cpp|

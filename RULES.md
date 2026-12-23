@@ -8254,6 +8254,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `d.Base::b` over `struct D : Base` of a namespace beside a `struct Base` of the file was
   `qualified_member_not_a_base` -- the name is looked up in the object's class first (`cpp_object_base_class/3`).
   `test/c/group196/E/vbinit1.cpp`, `vbinit2.cpp`. (1.6.196)
+- A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF ITS FULL EXPRESSION AND IS DESTROYED AT ITS END (1.6.196;
+  [class.temporary]/4, [stmt.expr]/1, [conv.rval]; `cpp_dropped/2` at an expression statement, a comma's left operand,
+  a for's init and step; `cpp_dropped_/2` through a cast to void, a comma's right operand and a conditional's arms,
+  each arm's under its flag, `cpp_dropped_arm/2`): `get(7);`, `(void)get(8);`, `(get(1), f());`, `c ? f() : g();` and
+  `for (...; get(i))` over a class with a destructor never ran it, in every version up to 1.6.195, with no word -- a
+  string or a vector that a function gave back leaked, a guard's release never came. The value initializes a hidden
+  `$tmp`, flagged and destroyed on unwinding as any temporary is. The words of the call itself, `ignoring return value
+  of function declared with pure attribute`, are asked of the call in its temporary (`ir_dropped_seen/2`).
+  `test/c/group196/E/dropval1.cpp` to `dropval4.cpp`. (1.6.196)
+- A CLASS'S VALUE CAST TO ITS OWN CLASS IS THAT VALUE (1.6.196; [expr.static.cast]/4, [dcl.init.general]/16.6.1; the
+  second clause of `cpp_cast_made/3`, the first of `cpp_temporary/4`): `f(static_cast<R>(get(1)))`, `(R)get(2)` and
+  `R(get(3))` made a second object, by a move, one of the two destroyed by nothing, and `static_cast<R>(get(6)).id`
+  was `not lowered yet: lvalue(cast(...))`. A new-expression's one argument is the new object where it is of the
+  object's class alone (`cpp_new_ctor/6`): `new Leaf<R>(static_cast<R>(x))` constructs a Leaf from an R.
+  `test/c/group196/E/dropval2.cpp`, `birth9.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -8971,10 +8986,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   such, takes a flagged temporary in each arm, as a by-value argument's (1.6.115, `cpp_byval_arm/3`): none was
   destroyed. `tempref.cpp`.
 - A temporary in a loop's condition or step is built and destroyed at every evaluation ([class.temporary]/4;
-  `cpp_cond_once/4`, `cpp_expr_once/4`): an expression whose walk registered temporaries becomes a statement expression
-  of its own (`cpp_temps_around/5`) -- the temporaries declared, the value kept in `$cv` after a condition's contextual
-  conversion to bool, the destructors run, the value last. Refused as `temporary_in_a_loop_condition` from 0.62, now
-  only where the value has no type. `looptemp.cpp`. (0.62, 0.112)
+  `cpp_cond_once/4`, `cpp_expr_once/4`): an expression whose walk registered temporaries becomes a statement
+  expression of its own (`cpp_temps_around/5`) -- the temporaries declared, the value kept in `$cv` after a
+  condition's contextual conversion to bool, the destructors run, the value last. Each has its flag and its unwinding
+  cleanup as a statement's have (`cpp_temp_scope_parts/4`, 1.6.196: a step that threw destroyed nothing), and a for's
+  init and a switch's condition are full-expressions of their own too, whose temporaries died after the loop and after
+  the body. Refused as `temporary_in_a_loop_condition` from 0.62, now only where the value has no type.
+  `looptemp.cpp`. (0.62, 0.112)
 - THE CONDITION OF AN `if` IS A FULL-EXPRESSION ([intro.execution]/5, [stmt.pre]; 0.201; `cpp_if_cond/4` over
   `cpp_temps_around/5`): its temporaries die when its evaluation ends, before a branch runs, as a loop's condition's do;
   they were the whole statement's, destroyed after the branch. A value the inference cannot type leaves them the
@@ -10435,6 +10453,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`'$cpp_inst_fault'/2`), with clang++'s `in instantiation of template class 'D<P>' requested here` at the statement
   that asked, where one instance has the fault (`cpp_rc_cands/3`). `test/c/group196/E/instsize1.cpp` to
   `instsize3.cpp`. (1.6.196)
+- A FUNCTION TEMPLATE'S PARAMETER OF A PLAIN STRUCT OR UNION TAKES NO ARGUMENT OF ANOTHER TYPE (1.6.196;
+  [temp.deduct.call], CWG 1391; `cpp_rec_misfit_prog/2` in `cpp_params_accept/3`, the program's own templates'): `3 +
+  p` beside `template <class T> V operator+(V a, const T &t)` held, since a struct of plain members is no registered
+  class, and the fault of the body made over the T was said, where clang++ says that no operator takes the operands;
+  an overload that does take them was not asked. `test/c/group196/E/tmplrec1.cpp`. (1.6.196)
 
 ### Instantiation on use and the registries
 
@@ -11773,6 +11796,11 @@ is in `test/cpp/run/`.
   of a call's candidates too (`cpp_rc_records_apart/3`). An operator over a class of the program's that its member
   takes not has the words, where it was `not lowered yet: no_operator(+)` (`cpp_class_op_words/4`).
   `test/c/group196/E/opcand1.cpp` to `opcand3.cpp`. (1.6.196)
+- THE PROGRAM'S COMMA OPERATOR IS CALLED (1.6.196; [over.match.oper]/2, /3; `cpp_comma_call/3` at the comma's
+  expression): `(o, 1)` over a class with an `operator,(int)`, `(a, b)` beside a free one or a template of one, and
+  `(e1, e2)` over an enumeration were the built-in comma, in every version, with no word: a wrong value. It is asked
+  where an operand is of a class, a plain struct or an enumeration and none is void, a fold's comma too; where no
+  operator takes the operands the comma is C's. `test/c/group196/E/commaop1.cpp` to `commaop3.cpp`. (1.6.196)
 
 ### The roads and their order
 
@@ -22206,19 +22234,21 @@ in the first topic (The ccllib gate).
   that `#if 0` opens is none. The driver gate's check of 1.6.123 and its check of 1.6.124's leftovers. (1.6.123,
   1.6.124)
 - ... C'S RESULT THROWN AWAY OF A FUNCTION OF `warn_unused_result` OR `[[nodiscard]]` (1.6.124; clang's
-  `DiagnoseNoDiscard`, C23 6.7.12.2; `ir_call_fattr/2`, `ir_fattr_result/3`, `ir_fn_void/1`, `ir_attr_void_warn/3`, the
-  reader's notes of the C reader's topic): a call whose value a statement, a comma's left operand or a for's part throws
-  away is `ignoring return value of function declared with 'warn_unused_result' attribute [-Wunused-result]`, `...
-  'nodiscard' attribute`, and with the attribute's words `... 'nodiscard' attribute: keep it`; C23's
+  `DiagnoseNoDiscard`, C23 6.7.12.2; `ir_call_fattr/2`, `ir_fattr_result/3`, `ir_fn_void/1`, `ir_attr_void_warn/3`,
+  the reader's notes of the C reader's topic): a call whose value a statement, a comma's left operand or a for's part
+  throws away is `ignoring return value of function declared with 'warn_unused_result' attribute [-Wunused-result]`,
+  `... 'nodiscard' attribute`, and with the attribute's words `... 'nodiscard' attribute: keep it`; C23's
   `[[gnu::warn_unused_result]]` says `... 'gnu::warn_unused_result' attribute`, its scope as written,
   `'__gnu__::warn_unused_result'` (1.6.125), and on a function of no value `attribute 'gnu::warn_unused_result' cannot
-  be applied ...`, the scope `gnu` however written; these stand before GCC's `const` and `pure` words (1.6.113) where a
-  function has both, and a conditional whose two arms are such calls says its last arm's words, one whose first arm is a
-  plain call none, as clang's `isUnusedResultAWarning` has it. A cast to void and a used value say none. A function of
-  no value says none at its call, and at each of its declarations in the file `attribute 'warn_unused_result' cannot be
-  applied to functions without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the
-  header's name after the include's chain. They are said at once, in the function's order of its words
-  (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
+  be applied ...`, the scope `gnu` however written; these stand before GCC's `const` and `pure` words (1.6.113) where
+  a function has both, and a conditional whose two arms are thrown away with no use says its last arm's words, a comma
+  its right operand's (`ir_unused_call/2`, 1.6.196: `f(1), pi(2);`, `f(1), (k ? pi(3) : ci(4));` and `pi(2) && ci(3);`
+  said nothing, C and C++; `test/c/group196/E/unusedcall1.c`), one whose first arm is a plain call none, as clang's
+  `isUnusedResultAWarning` has it. A cast to void and a used value say none. A function of no value says none at its
+  call, and at each of its declarations in the file `attribute 'warn_unused_result' cannot be applied to functions
+  without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the header's name after
+  the include's chain. They are said at once, in the function's order of its words (`ir_warn_at_once/1`). Each built
+  with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
 - ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3; `ir_deprecated_use/3`,
   `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`, `dr_deprecated_file/5`, `dr_top_id/4`): a
   name whose declaration has `deprecated` -- GCC's `__attribute__((deprecated))` and `((deprecated("words")))`, C23's

@@ -29,6 +29,8 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
 cpp_expr(Ctx, arrow(this, '$this'), arrow(id(this), '$this')) :- cpp_closure_this(Ctx, _), !.   % the closure's OWN member holding the captured object, named by a generated body (its destructor's, its copy's): the closure's this, never the enclosing object's (0.101)
 cpp_expr(Ctx, this, E) :- cpp_closure_this(Ctx, _), !, cpp_closure_object([], E).      % inside a lambda that captured it, `this' is the enclosing object's address
 cpp_expr(Ctx, '$cpp_fill'(P0, T0, A), stmt_expr(block(Ss1))) :- !, cpp_expr(Ctx, P0, P), cpp_type(T0, T1), cpp_tls_plain(T1, T), cpp_expr(Ctx, A, V), cpp_elem_from(T, P, V, 0, Ss, []), append(Ss, [expr(0, int(0))], Ss1).   % an aggregate made member by member where it stands (1.6.196)
+cpp_expr(Ctx, '$dropped'(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_dropped(X1, E).   % (1.6.196, cpp_dropped/2)
+cpp_expr(Ctx, comma(A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), ( cpp_comma_call(A1, B1, E) -> true ; cpp_dropped(A1, A2), E = comma(A2, B1) ).
 cpp_expr(Ctx, '$cpp_make'(P0, _, A), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx, A, A1), ( cpp_prvalue_in_place(A1, P, S) -> E = stmt_expr(block([S, expr(0, int(0))])) ; cpp_temp_elide(A1, A2), E = born(P, A2) ).   % an object made by a prvalue of its class, where it stands (1.6.196, cpp_made_by/3)
 cpp_expr(Ctx, '$cpp_conv_init'(T, A), E) :- !, cpp_expr(Ctx, A, A1), ( catch(cpp_conv_to(A1, T, E0), _, fail) -> E = E0 ; E = A1 ).   % a member made by its value's conversion function (cpp_member_inits/6, 1.6.114)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
@@ -2990,6 +2992,7 @@ cpp_addressable(index(_, _)).
 cpp_addressable(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !.   % a call whose result is a REFERENCE names an object: `std::declval<_WithoutKey>()(args...)', the type libc++'s __try_key_extraction returns
 %% A TEMPORARY OF THE PROGRAM'S CLASS WHOSE DEFAULT CONSTRUCTOR OR DESTRUCTOR IS NOT THERE (1.6.55): `X()' value-initializes
 %% ([dcl.init]/9, cpp_default_ctor_fault/3), and a temporary is destroyed at its full-expression's end, a returned one by its caller
+cpp_temporary(_, C, [V], V) :- cpp_born_value(V, C), !.   % `R(get(3))': a call's value of the class is the object, and no move constructor runs (1.6.196; [dcl.init.general]/16.6.1)
 cpp_temporary(T, C, As, _) :- nb_getval('$cpp_in_lib', no), cpp_temp_fault(T, C, As, W), !, cpp_refuse_stmt(W).
 %% a temporary of the class: constructed in a statement expression, its value the last expression
 cpp_temporary(T, C, [A], E1) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_converting_ctor(C, A), cpp_conv_to(A, T, E1), E1 \== A, !.   % `__self_view(__str)': the class has no constructor taking the argument, and the argument's class CONVERTS to it -- the operator's result is the temporary ([over.match.copy])
@@ -3032,6 +3035,11 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
     ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, consteval_call_not_constant(C, Msg))   % at the statement's line, as clang++ names it
     ;   cpp_trace(consteval_ctor_unevaluated(C)) ).
 cpp_ce_check(_, _, _).
+%% THE PROGRAM'S COMMA OPERATOR (1.6.196; [over.match.oper]/2, [expr.comma]): `(o, 1)' over a class with an `operator,(int)', and `(a, b)' beside a
+%% free one, were the built-in comma, in every version, with no word. One that takes the operands is called; where none does the comma is C's
+cpp_comma_call(A, B, E) :- ( cpp_op_operand(A) -> true ; cpp_op_operand(B) ), !, \+ cpp_void_value(A), \+ cpp_void_value(B),
+    ( catch(cpp_class_of_type_of(A, C), _, fail), cpp_method_on(A, C, operator(','), [B], _, _) -> cpp_operator(',', A, [B], comma(A, B), E) ; cpp_free_operator_call(',', A, [B], E0), cpp_copies(E0, E) ), !.
+cpp_comma_call(A, B, E) :- cpp_enum_operator_call(',', A, [B], E0), cpp_copies(E0, E), !.   % ... over an enumeration
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
@@ -3259,7 +3267,7 @@ cpp_new_incomplete(T) :- nb_getval('$cpp_in_lib', no), T = base(_, [typedef(N)])
 %% member of `new R()' that R's implicit constructor leaves alone.
 cpp_new_default(Spec, T, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, cpp_new_ctor(Spec, garbage, T, C, [], E).
 cpp_new_default(Spec, T, E) :- ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [], E).
-cpp_new_ctor(Spec, _, T, C, [V], E) :- ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % `new S(mk(6))', `new S(S(9))': the prvalue is the new object (1.6.196, cpp_born_value/2), where a copy constructor ran and the value's destructor
+cpp_new_ctor(Spec, _, T, C, [V], E) :- ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; catch(cpp_class_of_type_of(V, VC), _, fail), VC == C, cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % `new S(mk(6))', `new S(S(9))': the prvalue is the new object (1.6.196, cpp_born_value/2), where a copy constructor ran and the value's destructor
 cpp_new_ctor(Spec, Mode, T, C, As00, E) :-
     cpp_copy_init_conv(ctor(As00), T, C, As00, As),   % a value that only its conversion function makes the class (1.6.113): `new Plain(Conv{})'
     length(As, N), ( cpp_ctor(C, As, Name) -> true ; cpp_refuse_stmt(no_constructor(C, N)) ), cpp_fill_defaults(Name, As, As0), cpp_ref_args_of(Name, As0, As1), ccl_gensym('$new', P),

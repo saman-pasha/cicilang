@@ -129,7 +129,7 @@ cpp_params_accept(Ps, [], B) :- !, cpp_params_resolve(Ps, B).
 cpp_params_accept([param(pack(_), _)|_], _, _) :- !.
 cpp_params_accept([P|Ps], [A|As], B) :- ( P = param(PT0, _) ; P = param(PT0, _, _) ), !,
     cpp_subst(PT0, B, PT0a), ( cpp_param_ref(PT0a, PT) -> true ; PT = PT0a ),   % RESOLVED IN ITS CLASS before it is judged (0.66's rule, in the road that never took it): `const deleter_type &' is unique_ptr's own typedef of `__destruct_n &', which the INFERENCE cannot resolve -- so the reference was never seen, the class test (which must not unref, 0.51) met one, and `(pointer, const deleter_type &)' was refused `argument_mismatch'
-    ( cpp_param_accepts(PT, A), \+ cpp_lref_misfit_prog(PT, A), \+ cpp_ptr_misfit_prog(PT, A) -> true ; cpp_refuse(0, argument_mismatch) ), cpp_params_accept(Ps, As, B).
+    ( cpp_param_accepts(PT, A), \+ cpp_lref_misfit_prog(PT, A), \+ cpp_ptr_misfit_prog(PT, A), \+ cpp_rec_misfit_prog(PT, A) -> true ; cpp_refuse(0, argument_mismatch) ), cpp_params_accept(Ps, As, B).
 cpp_params_accept([_|Ps], [_|As], B) :- cpp_params_accept(Ps, As, B).
 %% ... AND A TEMPLATE'S NON-CONST LVALUE REFERENCE TAKES NO RVALUE AND NO LVALUE OF ANOTHER TYPE (1.6.56; [dcl.init.ref]/5,
 %% 1.6.49's and 1.6.51's rules, cpp_rvalue_lref_pair/2, cpp_lvalue_lref_pair/2): `f(1, 2)' of `template <class T> int f(T, S &)'
@@ -140,6 +140,11 @@ cpp_lref_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ow
 %% [conv.qual], [conv.fctptr]; cpp_ptr_misfit_pair/2): `g(&x, &l)' of `template <class T> int g(T *, int *)' over a `long l' built,
 %% and so did a void pointer, one that drops a qualifier and a member template's -- clang++'s `no matching function for call to 'g''
 cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), catch(cpp_ptr_misfit_pair(PT, A), _, fail), !.
+%% ... AND A PARAMETER OF A PLAIN STRUCT OR UNION TAKES NO ARGUMENT OF ANOTHER TYPE (1.6.196; [temp.deduct.call]/1, CWG 1391, clang++'s
+%% check of the parameters that depend on no template parameter before the body is made): `3 + p' beside `template <class T> V operator+(V a, const
+%% T &t)' held, and the body's own fault over the T was said, where clang++ says that no operator takes the operands
+cpp_rec_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), A \= init(_), ccl_unref(PT, PT1), \+ cpp_class_of_type(PT1, _),
+    ccl_resolve_type(PT1, base(_, [K])), compound(K), functor(K, KF, 2), memberchk(KF, [struct, union]), catch(cpp_arg_fit(PT, A, 0), _, fail), !.
 %% ... THE PROGRAM'S OWN FUNCTION TEMPLATE'S ('$cpp_own_tmplfn'/3), the flag `'$cpp_own_sig'' set while its parameters are asked: a
 %% library template that a program's requirement asks is asked with `'$cpp_in_lib'' `no' too, and std::random_access_iterator<const
 %% char *> was false, and every view over an array refused (1.6.56's first net, 21 fixtures of the C++ gate)

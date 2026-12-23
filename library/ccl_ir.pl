@@ -7192,8 +7192,13 @@ ir_trailing_member(M) :- ( M = member(X, F) ; M = arrow(X0, F), catch(ccl_type_o
 %% the comma stands, at the top or not (ir_comma_warn/1): of no effect `left operand of comma operator has no effect', a
 %% comparison its words. A for's init too, each said after its operands' own words, as clang says them. A parenthesized comparison, which the read keeps no group of, takes the comparison's words where clang says
 %% the value's. Each built with no word
-ir_unused_warn(E) :- catch(ir_unused_kind(E, W), _, fail), \+ ir_unused_dead(E), !, ir_unused_tok(E, Tok), ir_paren_pair_at(Tok, W, unused_value).
+ir_unused_warn(E0) :- ir_dropped_seen(E0, E), catch(ir_unused_kind(E, W), _, fail), \+ ir_unused_dead(E), !, ir_unused_tok(E, Tok), ir_paren_pair_at(Tok, W, unused_value).
 ir_unused_warn(_).
+%% ... a call's class value in the temporary that the desugaring gives it (cpp_dropped/2, 1.6.196) is the call, for the words
+ir_dropped_seen(stmt_expr(block([expr(0, assign('=', id(N), E))|Is])), E) :- atom(N), E = call(_, _), sub_atom(N, 0, 4, _, '$tmp'), \+ ( member(I, Is), I = expr(_, call(_, _)) ), !.
+ir_dropped_seen(cond(C, A0, B0), cond(C, A, B)) :- !, ir_dropped_seen(A0, A), ir_dropped_seen(B0, B).
+ir_dropped_seen(comma(A, B0), comma(A, B)) :- !, ir_dropped_seen(B0, B).
+ir_dropped_seen(E, E).
 %% ... NONE WHERE NO PATH REACHES THE PART THAT THE WORD STANDS AT (1.6.168; clang's Expr::isUnusedResultAWarning names a
 %% conditional's last arm and a comma's right operand, and Sema::DiagRuntimeBehavior says the word where the CFG reaches
 %% that part): `(3 ? k : *p);', `(f(i), (2 ? j : 2));' and `((2 ? k : 0), ++i);' say none, the false arm behind a condition
@@ -7202,9 +7207,15 @@ ir_unused_warn(_).
 ir_unused_dead(comma(_, B)) :- !, ir_unused_dead(B).
 ir_unused_dead(cond(C, _, B)) :- ( ir_cfg_never(C, nonzero), \+ ir_cond_parens(C) -> true ; ir_unused_dead(B) ).
 ir_unused_kind(bin(Op, A, _), unused_cmp(K, Nt)) :- ir_cmp_word(Op, K), !, ir_cmp_note(K, A, Nt).
-ir_unused_kind(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail), !.   % a call of a const or pure function (1.6.113, below)
-ir_unused_kind(cond(_, call(FA, _), call(FB, _)), fattr_unused(A)) :- catch(ir_call_fattr(FA, _), _, fail), catch(ir_call_fattr(FB, A), _, fail), !.   % a conditional of two such calls: the last arm's words (1.6.124, clang's isUnusedResultAWarning)
+ir_unused_kind(E, W) :- ir_unused_call(E, W), !.   % a call of a const or pure function (1.6.113, below)
 ir_unused_kind(E, W) :- ir_unused_res(E, WE), !, ( WE = cast(ptr([], base([], [void])), _) -> W = unused_voidptr ; WE = se(L2, _) -> W = se(L2, unused_value) ; W = unused_value ).   % `(void *)p;' clang's own words, a comparison under a comma the value's (1.6.112)
+%% ... a call's own words through a conditional whose two arms are each thrown away with no use, the last arm's (1.6.124; clang's
+%% Expr::isUnusedResultAWarning), and through a comma's right operand (1.6.196): `f(1), pi(2);', `f(1), (k ? pi(3) : ci(4));',
+%% `k ? (f(1), pi(2)) : (f(1), ci(2));' and `f(1), wu(4);' of a warn_unused_result function said nothing, C and C++, in every version
+ir_unused_call(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail).
+ir_unused_call(cond(_, A, B), W) :- ir_unused_opnd(A), ir_unused_call(B, W).
+ir_unused_call(comma(_, B), W) :- ir_unused_call(B, W).
+ir_unused_opnd(E) :- ( ir_unused_call(E, _) -> true ; ir_unused_res(E, _) ), !.   % an operand that clang counts as unused: `pi(2) && ci(3);' is `expression result unused'
 %% A CALL OF A FUNCTION OF GCC'S CONST OR PURE ATTRIBUTE THROWN AWAY (1.6.113; clang's Expr::isUnusedResultAWarning of a CallExpr):
 %% `fc(x);' over `__attribute__((const)) int fc(int);' is `ignoring return value of function declared with const attribute
 %% [-Wunused-value]', `pure' its own, glibc's strlen and abs by their declarations, and clang's builtins that its table marks const
@@ -7279,10 +7290,10 @@ ir_unused_warn_at(L, E) :- ( nb_current('$ir_line', L1) -> true ; L1 = 0 ), nb_s
 %% macro's `(a, b)' are `left operand of comma operator has no effect [-Wunused-value]', a comparison `equality comparison result
 %% unused [-Wunused-comparison]' and its kin; a cast to void, a call, an assignment and a step have their effects. Only a
 %% statement's comma said it
-ir_comma_warn(A) :- catch(ir_comma_kind(A, W), _, fail), \+ ir_unused_dead(A), !, ir_unused_tok(A, Tok), ir_paren_pair_at(Tok, W, comma_left).
+ir_comma_warn(A0) :- ir_dropped_seen(A0, A), catch(ir_comma_kind(A, W), _, fail), \+ ir_unused_dead(A), !, ir_unused_tok(A, Tok), ir_paren_pair_at(Tok, W, comma_left).
 ir_comma_warn(_).
 ir_comma_kind(bin(Op, A, _), unused_cmp(K, Nt)) :- ir_cmp_word(Op, K), !, ir_cmp_note(K, A, Nt).
-ir_comma_kind(call(F, _), fattr_unused(A)) :- catch(ir_call_fattr(F, A), _, fail), !.   % a const or pure function's call (1.6.116, as a statement's: ir_unused_kind/2)
+ir_comma_kind(A, W) :- ir_unused_call(A, W), !.   % a const or pure function's call (1.6.116, as a statement's: ir_unused_kind/2)
 ir_comma_kind(A, W) :- ir_unused_res(A, WE), ( WE = se(L2, _) -> W = se(L2, comma_left) ; W = comma_left ).
 %% ... and clang's note where the left operand is an lvalue, a const one too: `use '=' to turn this equality comparison into an
 %% assignment', `use '|=' to turn this inequality comparison into an or-assignment' (the driver's dr_warn_note/3)
@@ -7341,9 +7352,9 @@ ir_unused_res(stmt_expr(block(Is)), se(L2, W)) :- last(Is, expr(L1, X)), !,
     (   X = stmt_expr(_) -> ir_unused_res(X, se(L2, W))
     ;   X = id(N), member(declaration(_, _, _, Vs), Is), member(var(N, T, _), Vs) -> L2 = L1, \+ ir_volatile_type(T), W = X   % a name that the block declares, out of scope where the value is asked: `({ int z = 3; z; });'
     ;   L2 = L1, ir_unused_res(X, W) ).
-ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, ir_unused_res(A, _), ir_unused_res(B, _).
+ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, ir_unused_opnd(A), ir_unused_opnd(B).
 ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- !.
-ir_unused_res(cond(_, A, B), W) :- !, ir_unused_res(A, _), ir_unused_res(B, W).
+ir_unused_res(cond(_, A, B), W) :- !, ir_unused_opnd(A), ir_unused_res(B, W).
 ir_unused_res(cast(T, X), cast(T, X)) :- !, \+ catch(ccl_resolve_type(T, base(_, [void])), _, fail).
 ir_unused_res(E, E) :- ( E = neg(_) ; E = pos(_) ; E = not(_) ; E = bitnot(_) ; E = addr(_) ), !.
 ir_unused_res(E, E) :- ( E = deref(_) ; E = member(_, _) ; E = arrow(_, _) ; E = index(_, _) ; E = id(_) ), !, catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ir_volatile_type(T).
@@ -8517,7 +8528,7 @@ ir_stmt_(ifce(_, _, RT)) :- !, ir_stmt(RT).                                     
 %% address -- a std::function's small buffer -- pointed into that slot, and its destructor freed the stack.
 ir_stmt_(expr(L, assign('=', id(N), R))) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _),
     ccl_resolve_type(T0, T), ir_sret_call(R, T), !, ir_line(L),
-    nb_setval('$ir_sret_into', Addr), ir_expr(R, _, _, _), nb_setval('$ir_sret_into', none).
+    nb_setval('$ir_sret_into', Addr), ir_expr(R, _, _, _), nb_setval('$ir_sret_into', none), ( L > 0 -> ir_unused_warn_at(L, R) ; true ).   % the statement's call thrown away (cpp_dropped/2, 1.6.196) has its own words
 ir_stmt_(expr(L, born(P, E))) :- !, ir_line(L), ir_lval(P, Slot, T, _), ir_slot_addr(Slot, Addr), ir_init(Addr, T, E).
 ir_stmt_(expr(L, E)) :- !, ir_line(L), ir_warn_mark(M), ir_vol_disc(E), ir_expr(E, _, _), ir_unused_warn_at(L, E), ir_warn_stage(M).
 %% AN OBJECT'S BIRTH (1.6.196; [dcl.init.general]/16.6.1): the desugaring's `born(Place, Value)', a prvalue of the class made where the

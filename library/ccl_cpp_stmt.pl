@@ -23,12 +23,12 @@ cpp_stmt(Ctx, S, Out) :-
 %% `return' needs in any case, the defers running after its value is computed. The temporaries are newest first:
 %% declared in construction order, destroyed in the reverse, as C++ has it.
 cpp_temp_scope(S0, Ts, S, '$splice'(Js)) :- ( S0 = expr(_, _) ; S0 = declaration(_, _, _, _) ), !,
-    reverse(Ts, Order), cpp_temp_decls(Order, Ds), findall(C, (member(X, Ts), cpp_temp_end(X, C)), Cs),
-    findall(eh_cleanup(0, block([C])), ( member(X, Order), cpp_temp_flagged(X), cpp_temp_dtor(X, C) ), Es),
-    findall(eh_drop(0, block([C])), ( member(X, Ts), cpp_temp_flagged(X), cpp_temp_dtor(X, C) ), Xs),
-    ( S = '$splice'(Is) -> true ; Is = [S] ), append([Ds, Es, Is, Cs, Xs], Js).
+    reverse(Ts, Order), cpp_temp_scope_parts(Order, Ts, Pre, Post), ( S = '$splice'(Is) -> true ; Is = [S] ), append([Pre, Is, Post], Js).
 cpp_temp_scope(_, Ts, S, block(Js)) :- reverse(Ts, Order), cpp_temp_decls(Order, Ds),
     findall(defer(0, [], block([C])), (member(X, Order), cpp_temp_dtor(X, C)), Fs), append(Ds, Fs, Pre), append(Pre, [S], Js).
+cpp_temp_scope_parts(Order, Ts, Pre, Post) :- cpp_temp_decls(Order, Ds), findall(C, (member(X, Ts), cpp_temp_end(X, C)), Cs),
+    findall(eh_cleanup(0, block([C])), ( member(X, Order), cpp_temp_flagged(X), cpp_temp_dtor(X, C) ), Es),
+    findall(eh_drop(0, block([C])), ( member(X, Ts), cpp_temp_flagged(X), cpp_temp_dtor(X, C) ), Xs), append(Ds, Es, Pre), append(Cs, Xs, Post).
 %% ... A FLAGGED TEMPORARY OF AN EXPRESSION OR A DECLARATION IS DESTROYED ON UNWINDING TOO, where it was built (0.207): an
 %% unwinding-only cleanup that asks its flag (the lowering's eh_only) runs while the statement does, dropped at its end
 %% (`eh_drop'), and the statement's own end clears the flag before the destructor runs, so a destructor that throws is not run
@@ -101,14 +101,14 @@ cpp_opt_expr_once(_, _, none, none) :- !.
 cpp_opt_expr_once(Ctx, L, E, E1) :- cpp_expr_once(Ctx, L, E, E1).
 cpp_opt_cond_once(_, _, none, none) :- !.
 cpp_opt_cond_once(Ctx, L, E, E1) :- cpp_cond_once(Ctx, L, E, E1).
-cpp_expr_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, E, E0, Ts), ( Ts == [] -> E1 = E0 ; cpp_temps_around(L, Ts, E0, none, E1) ).
+cpp_expr_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, '$dropped'(E), E0, Ts), ( Ts == [] -> E1 = E0 ; cpp_temps_around(L, Ts, E0, none, E1) ).
 cpp_cond_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, E, E0, Ts), cpp_cond_bool(E0, Eb), ( Ts == [] -> E1 = Eb ; cpp_temps_around(L, Ts, Eb, value, E1) ).
 cpp_expr_temps(Ctx, E, E0, Ts) :- nb_getval('$cpp_temps', B), nb_setval('$cpp_temps', []),
     (   catch(cpp_expr(Ctx, E, E0), X, (nb_setval('$cpp_temps', B), throw(X)))
     ->  nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', B)
     ;   nb_setval('$cpp_temps', B), fail ).
-cpp_temps_around(L, Ts, E0, How, stmt_expr(block(Ss))) :-
-    reverse(Ts, Order), cpp_temp_decls(Order, Ds), findall(C, (member(X, Ts), cpp_temp_dtor(X, C)), Cs),
+cpp_temps_around(L, Ts0, E00, How, stmt_expr(block(Ss))) :-
+    cpp_cond_flags(Ts0, E00, E0, Ts1), cpp_temps_built_order(Ts1, E0, Ts), reverse(Ts, Order), cpp_temp_scope_parts(Order, Ts, Ds, Cs),   % ... and on unwinding, as a statement's (1.6.196): `for (;; get(4), boom(i))' whose step threw destroyed nothing
     (   How == value
     ->  ( ccl_type_of(E0, VT), VT \== unknown -> true ; cpp_refuse(L, temporary_in_a_loop_condition) ), ccl_gensym('$cv', V), ccl_declare(V, VT),
         append(Ds, [declaration(L, none, VT, [var(V, VT, E0)])|Cs], S0), append(S0, [expr(L, id(V))], Ss)
@@ -209,7 +209,7 @@ cpp_stmt_(_, '$bind_names'(Ns, RTs), empty) :- !, cpp_mark_bindings(Ns, RTs).
 cpp_stmt_(_, '$anon_bits'(Obj, Ns), empty) :- !, nb_setval('$cpp_anon_bits', yes), forall(member(N, Ns), ccl_declare('$ab'(N), Obj)).   % a block's anonymous union's bit-fields, marked in the frame (1.6.134, cpp_anon_bit/2)
 cpp_stmt_(Ctx, expr(L, call(id(B), [A, C])), expr(L, call(id(B), [A1, C1]))) :- memberchk(B, ['__builtin_expect']), nb_getval('$cpp_in_lib', no), \+ cpp_local(B), !,   % A STATEMENT OF __builtin_expect (1.6.115):
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, C, C1).   % the call kept, whose value the lowering says thrown away in clang++'s const words; the call folded to its first argument (cpp_builtin_call/3)
-cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).
+cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E2), ( E2 = stmt_expr(block([expr(_, A), expr(_, int(0))])), E0 = call(_, _) -> E1 = A ; E1 = E2 ).
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
 cpp_stmt_(Ctx, assume(L, E), assume(L, E1)) :- !, cpp_expr(Ctx, E, E1).                       % C++23's [[assume(e)]]
 cpp_stmt_(_, using(_, enum(_)), empty) :- !.                                                    % C++20: the enumerators are in scope already (a namespace flattens)
@@ -270,7 +270,7 @@ cpp_stmt_(Ctx, for(L, decl(B, Vs), C, Step, S), Out) :- !,                      
     cpp_for_redef(Vs, S),   % a name of the declaration that the body's own block declares again (1.6.76)
     cpp_stmt_(Ctx, block([declaration(L, none, B, Vs), for(L, none, C, Step, S)]), Out).
 cpp_stmt_(Ctx, for(L, Init, C, Step, S), for(L, Init1, C1, Step1, S1)) :- !,
-    cpp_in_frame(( ( Init = decl(B, Vs) -> cpp_vars(Ctx, Vs, Vs1), ccl_declare_vars(Vs1), Init1 = decl(B, Vs1) ; cpp_opt_expr(Ctx, Init, Init1) ),
+    cpp_in_frame(( ( Init = decl(B, Vs) -> cpp_vars(Ctx, Vs, Vs1), ccl_declare_vars(Vs1), Init1 = decl(B, Vs1) ; cpp_opt_expr_once(Ctx, L, Init, Init1) ),
                    cpp_opt_cond_once(Ctx, L, C, C1), cpp_opt_expr_once(Ctx, L, Step, Step1), cpp_stmt(Ctx, S, S1) )).
 cpp_stmt_(Ctx, for_each(L, V, R0, S), Out) :- cpp_ref_place(Ctx, R0, R), !, cpp_stmt_(Ctx, for_each(L, V, R, S), Out).   % `for (auto &x : n::a)', the range a reference to the array (1.6.194)
 %% A RANGE-FOR OVER AN OBJECT WITH begin() AND end() IS C++'s: `auto __b = r.begin(), __e = r.end(); for (; __b != __e;
@@ -371,7 +371,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ->  E2 = deref(cast(ptr([], base([], [typedef(C)])), addr(E1)))
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
-cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
+cpp_stmt_(Ctx, switch(L, E, S), switch(L, E2, S1)) :- !, cpp_expr_temps(Ctx, E, E1, Ts), ( Ts == [] -> E2 = E1 ; cpp_temps_around(L, Ts, E1, value, E2) ), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
     ( catch(cpp_const_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
@@ -716,6 +716,7 @@ cpp_glvalue_arg(move(_)) :- !.
 cpp_glvalue_arg(E) :- cpp_xvalue_object(E), !.
 cpp_glvalue_arg(E) :- cpp_arg_lvalue(E).
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = stmt_expr(_), cpp_class_of_type(T, _).   % a cast to a class that MADE its prvalue is that prvalue, which the elisions see (0.201)
+cpp_cast_made(T, X1, X2) :- X2 == X1, cpp_class_of_type(T, C), cpp_born_value(X1, C).   % ... and so is a call's value of the class (1.6.196; [expr.static.cast]/4, [dcl.init.general]/16.6.1): `f(static_cast<R>(get(1)))' made a temporary that no destructor ended, and `static_cast<R>(get(6)).id' was `not lowered yet: lvalue(cast(...))'
 cpp_conv_op(How, C, T, Name, Hops) :- ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
 %% A CONVERSION FUNCTION TEMPLATE ([temp.deduct.conv]/1, [over.match.conv]; 1.6.21): its template arguments are deduced
@@ -1191,6 +1192,22 @@ cpp_tag_redef_in(T, N) :- compound(T), ( cpp_tag_redef(T, N) -> true ; T =.. [_|
 cpp_tag_redef(declare(_, base(_, [S])), N) :- cpp_tag_def_spec(S, N).
 cpp_tag_redef(declaration(_, _, base(_, [S]), _), N) :- cpp_tag_def_spec(S, N).
 cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =.. [K, N1, Ms], memberchk(K, [struct, union]) ), N1 == N, is_list(Ms).
+%% A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF THE STATEMENT, DESTROYED AT ITS END (1.6.196; [class.temporary]/4, [stmt.expr]/1,
+%% [conv.rval], the discarded-value expression's materialization): `get(7);', `(void)get(8);', a comma's left operand, `static_cast<R>(get(9));', the
+%% two arms of `c ? f() : g();' and a for's step never ran the destructor, in every version, with no word -- a string that a function gave back
+%% leaked, a guard's release never came. Its value initializes a registered temporary; the call's own words, [[nodiscard]]'s, are asked of
+%% the assignment (the lowering's ir_unused_kind/2)
+cpp_dropped(E, E1) :- ( nonvar(E), ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_dropped_(E, E1) -> true ; E1 = E ).
+cpp_dropped_(E, stmt_expr(block([expr(0, assign('=', id(Tmp), E)), expr(0, int(0))]))) :- E = call(_, _), cpp_dropped_class(E, T, Dtor), !, ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
+cpp_dropped_(cast(V, X), cast(V, X1)) :- ccl_resolve_type(V, base(_, [void])), !, cpp_dropped_(X, X1).
+cpp_dropped_(ccast(K, V, X), ccast(K, V, X1)) :- ccl_resolve_type(V, base(_, [void])), !, cpp_dropped_(X, X1).
+cpp_dropped_(comma(A, B), comma(A, B1)) :- !, cpp_dropped_(B, B1).
+cpp_dropped_(cond(C, A, B), cond(C, A1, B1)) :- cpp_dropped_arm(A, A1), cpp_dropped_arm(B, B1), \+ ( A1 == A, B1 == B ).
+cpp_dropped_arm(A, A1) :- cpp_dtor_prvalue(A, _, Dtor), !, cpp_byval_arm(A, Dtor, A1).   % ... an arm's under a flag, built where the arm is taken
+cpp_dropped_arm(cast(V, A), cast(V, A1)) :- ccl_resolve_type(V, base(_, [void])), !, cpp_dropped_arm(A, A1).
+cpp_dropped_arm(A, A).
+cpp_dropped_class(E, T, Dtor) :- cpp_dtor_prvalue(E, T, Dtor), !.
+cpp_dropped_class(E, base([], [typedef(C)]), Dtor) :- cpp_class_of_type_of(E, C), cpp_dtor(C, Dtor), cpp_born_value(E, C).
 cpp_opt_expr(_, none, none) :- !.
 cpp_opt_expr(Ctx, E, E1) :- cpp_expr(Ctx, E, E1).
 %% a declaration: a local of a class type with a constructor is declared, then
