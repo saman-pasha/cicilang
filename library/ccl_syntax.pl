@@ -2732,7 +2732,7 @@ ccl_template_name(_, none).
 %% instantiation knows it, so `auto' stays and cpp_decl_pieces deduces it there.
 ccl_auto_decl(L, N, E, R, D) :-
     (   \+ ( R == ref, ccl_lang(cpp), ccl_auto_ref_deferred(E) ),   % `auto &o = arr;' is the desugaring's to deduce, a reference to the array (1.6.133, ccl_auto_ref_deferred/1)
-        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
+        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D00), ccl_auto_undefine(D00, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D).
 %% ... AND A NAME WHOSE TYPE THE READER TOOK SO IS NOTED (1.6.68): the type is the reader's guess where a part of the initializer
@@ -2742,6 +2742,14 @@ ccl_note_auto_name(N) :- ( ccl_lang(cpp), atom(N) -> ( nb_current('$ccl_auto_nam
 %% ... BUT NOT ONE WHOSE INITIALIZER'S TYPE THE PROGRAM WROTE (1.6.69): a literal, a cast, a name that the program declares and
 %% that no `auto' declares, its address -- `auto r = q;' at file scope or in a namespace has q's type, so `p - r' over an
 %% `int *' and a `long *' is clang++'s words, where the rule asked no such name
+%% ... AN ENUMERATION OR A CLASS THAT THE DEDUCED TYPE NAMES IS NOT DEFINED AGAIN THERE (1.6.196; [dcl.spec.auto]): `enum e { e1 = 6 } o = e1;' has its
+%% definition in o's type, so `auto g = o;' in a block was a block's enumeration of its own, refused
+ccl_auto_undefine(declaration(L, S, B0, [var(N, T0, E)]), declaration(L, S, B, [var(N, T, E)])) :- ccl_lang(cpp), !, ccl_type_undefine(B0, B), ccl_type_undefine(T0, T).
+ccl_auto_undefine(D, D).
+ccl_type_undefine(base(Q, [enum(N, Es)]), base(Q, [enum(N, none)])) :- atom(N), N \== anon, is_list(Es), !.
+ccl_type_undefine(base(Q, [enum_class(N, Es)]), base(Q, [enum_class(N, none)])) :- atom(N), N \== anon, is_list(Es), !.
+ccl_type_undefine(ptr(Q, T0), ptr(Q, T)) :- !, ccl_type_undefine(T0, T).
+ccl_type_undefine(T, T).
 ccl_auto_sure(E) :- E =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, float, bool, str]), !.
 ccl_auto_sure(nullptr) :- !.
 ccl_auto_sure(cast(_, _)) :- !.

@@ -8748,6 +8748,7 @@ ir_case_nonconst(F, PT, W) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), ca
 ir_case_nonconst(_, _, W) :- ( ccl_lang(cpp) -> W = case_nonconst_cpp ; W = case_nonconst ).
 ir_case_wide(cast(_, X)) :- !, ir_case_wide(X).
 ir_case_wide(X) :- compound(X), X =.. [K, V], memberchk(K, [int, uint, long, ulong]), ( integer(V) ; V = big(_) ), !.
+ir_case_wide(X) :- catch(ir_const_int(X, V), _, fail), V = big(_), !.   % ... an enumerator's and a folded one's too (1.6.196): `enum class E : unsigned long long { a = 1ULL << 63 }; ... case E::a:' was `case value is not a constant expression'
 ir_case_wrap(V0, PT, V) :- PT \== none, catch(ccl_cast_shape(PT, Bits, Signed), _, fail), ccl_w_wrap(V0, Bits, Signed, W), integer(W), !, V = W.
 ir_case_wrap(V, _, V).
 ir_case_name(cast(_, X), N) :- !, ir_case_name(X, N).
