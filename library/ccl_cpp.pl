@@ -102,9 +102,9 @@ ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_a
 %% arguments are all literals -- another call waits for its arguments' types --, that no declaration of the unit, no class, template
 %% or namespace names and that stands in the whole item in no other place than as a value: a declarator's, a member's, a parameter's,
 %% a binding's, a capture's and a label's name are the item's own. A class with a base that is no template-id of its own parameters
-%% is not asked, the name may be the base's, a local one's among them; where the program has a using-directive or a `using enum',
-%% in a block too, a name that anything in the unit declares is let pass
-cpp_tmpl_names(Units) :- findall(L-Q, ( member(unit(Is), Units), findall(I, ( member(I, Is), I \= include(_, _, _) ), Js), ( member(U, [using(_, namespace(_)), using(_, enum(_)), using(_)]), ck_sub_term(U, Js) -> Un = Is ; Un = [] ), cpp_tmpl_text(Js, [], P, T, L0), cpp_tmpl_unknown(Un, P, T, L0, Q, L) ), Us), Us \== [], !, ( ir_rc_on -> forall(member(U, Us), cpp_tmpl_say(U, pend)) ; Us = [U|_], cpp_tmpl_say(U, throw) ).   % each one, where the build goes on
+%% is not asked, the name may be the base's, a local one's among them; where the program has a using-directive, a block's too, a
+%% name that anything in the unit declares is let pass
+cpp_tmpl_names(Units) :- findall(L-Q, ( member(unit(Is), Units), findall(I, ( member(I, Is), I \= include(_, _, _) ), Js), ( ck_sub_term(using(_, namespace(_)), Js) -> Un = Is ; Un = [] ), cpp_tmpl_text(Js, [], P, T, L0), cpp_tmpl_unknown(Un, P, T, L0, Q, L) ), Us), Us \== [], !, ( ir_rc_on -> forall(member(U, Us), cpp_tmpl_say(U, pend)) ; Us = [U|_], cpp_tmpl_say(U, throw) ).   % each one, where the build goes on
 cpp_tmpl_names(_).
 cpp_tmpl_say(L-Q, K) :- nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), E = error(not_lowered(undeclared_use(Q)), where(file, line(L1))), ( K == throw -> throw(E) ; ir_rc_pend(E, file), nb_getval('$ir_rc_tmpl', Ss), nb_setval('$ir_rc_tmpl', [L-Q|Ss]), nb_setval('$ir_fail_file', none) ).
 cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),

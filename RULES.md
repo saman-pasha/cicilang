@@ -9988,7 +9988,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member's, a parameter's, a binding's, a capture's and a label's name are the item's own. NOT ASKED, because the name may
   be declared where the walk does not look: an item with a class that has a base, a local class among them, but a base
   that is a template-id of the item's own parameters, in which C++ does not look either; a name that anything in the
-  unit declares, where the program has a using-directive or a `using enum`, a block's too.
+  unit declares, where the program has a using-directive, a block's too.
   401 programs of `test/cpp/run` that have templates of their own are refused nowhere by it. EACH such name is an
   error at its statement's line, where the build goes on, and an instance says none of them again (`'$ir_rc_tmpl'`). A
   name declared later in the file is the rule of 1.6.71. `test/c/group196/A/tn1.cpp` to `tn9.cpp`. (1.6.198)
