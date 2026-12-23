@@ -1303,7 +1303,15 @@ cpp_unlined_list([A|As], [U|Us]) :- cpp_unlined(A, U), cpp_unlined_list(As, Us).
 cpp_line_functor(F) :- memberchk(F, [assume, break, case, continue, declaration, declare, default, defer, do, expr, for, for_each, goto, if, ifce, label, return, static_assert, switch, try, typedef, using, while, if_constexpr, if_consteval, co_return, bindings, function, method, ctor, dtor, template, include, directive, extern_c, namespace]).
 cpp_fn_merge_defaults(F, Cands, Merged) :-
     findall(k(K, TPs, Fn), ( member(TPs-Fn, Cands), Fn = function(_, _, _, _, Ps, _, _), cpp_params_key(Ps, K) ), Keyed),   % each key once
-    findall(TPs1-Fn, ( member(k(K, TPs0, Fn), Keyed), cpp_fn_lend_defaults(F, K, TPs0, Keyed, TPs1) ), Merged).
+    findall(TPs1-Fn, ( member(k(K, TPs0, Fn0), Keyed), cpp_fn_lend_defaults(F, K, TPs0, Keyed, TPs1), cpp_fn_lend_params(TPs0, Fn0, Keyed, Fn) ), Merged).
+%% ... AND THE DEFAULTS OF ITS FUNCTION PARAMETERS ([dcl.fct.default]/4; 1.6.196): `template <class T> T f(T a, T b = 5); template <class T> T f(T a, T b) { ... }' called `f(1)' took the declaration, which
+%% has no body, and the link had no `int f<int>(int, int)'; the declaration's template parameters renamed to the definition's (`template <class U> U f(U x, U y) { ... }')
+cpp_fn_lend_params(TPs0, function(L, S, R, N, Ps0, V, B), Keyed, function(L, S, R, N, Ps, V, B)) :- B \== none, is_list(Ps0), length(Ps0, NP), length(TPs0, NT),
+    member(k(_, TPs2, function(_, _, _, _, Ps2, V2, none)), Keyed), is_list(Ps2), member(param(_, _, _), Ps2), length(Ps2, NP), length(TPs2, NT), V2 == V,
+    catch(( cpp_rename_params(TPs2, TPs0, Rn), ( Rn == [] -> Ps3 = Ps2 ; cpp_subst(Ps2, Rn, Ps3) ) ), _, fail), cpp_params_alike(Ps3, Ps0), !, cpp_params_join(Ps0, Ps3, Ps).
+cpp_fn_lend_params(_, Fn, _, Fn).
+cpp_params_alike([], []).
+cpp_params_alike([P|Ps], [Q|Qs]) :- cpp_param_t(P, T1), cpp_param_t(Q, T2), T1 == T2, cpp_params_alike(Ps, Qs).
 cpp_fn_lend_defaults(F, K, TPs0, Keyed, TPs) :-
     findall(F-tmpl(TPs2, x), ( member(k(K, TPs2, _), Keyed), TPs2 \== TPs0, cpp_same_tparams(TPs0, TPs2) ), Ts),
     ( Ts == [] -> TPs = TPs0 ; cpp_merge_defaults(F, TPs0, Ts, TPs) ).

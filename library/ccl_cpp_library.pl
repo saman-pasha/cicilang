@@ -37,6 +37,8 @@ cpp_raw_params(Ps) :- member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), c
 %% an overload that a block's declarations of its name do not name, in the rest of that block (1.6.22, '$cpp_blkfns'):
 %% the parameters' types as a call sees them, the top-level qualifiers off and an array or a function a pointer
 cpp_blk_hidden(F, Ps0) :- nb_current('$cpp_blkfns', B), B \== [], memberchk(F-_, B), \+ ( member(F-Ps, B), cpp_same_params(Ps, Ps0) ).
+%% ... whose default arguments are that declaration's ([dcl.fct.default]/4: a declaration in another scope has a set of its own; 1.6.196): `{ int f(int a, int b = 11); f(1); }' was `too few arguments'
+cpp_blk_defaults(F, As, As1) :- nb_current('$cpp_blkfns', B), B \== [], length(As, N), member(F-Ps, B), length(Ps, M), M > N, cpp_arity_fits(Ps, N), !, cpp_defaults_of(Ps, Ds), cpp_drop(N, Ds, Rest), cpp_exprs(none, Rest, Tail), append(As, Tail, As1).
 cpp_same_params([], []).
 cpp_same_params([P|Ps], [Q|Qs]) :- arg(1, P, T), arg(1, Q, U), cpp_param_core(T, K), cpp_param_core(U, K1), K == K1, cpp_same_params(Ps, Qs).
 cpp_param_core(T, K) :- catch(ccl_resolve_type(T, R), _, fail), !, ( R = base(_, S) -> K = base([], S) ; R = ptr(_, X) -> K = ptr([], X) ; R = arr(_, X) -> K = ptr([], X) ; R = fn(_, _, _) -> K = ptr([], R) ; K = R ).
@@ -251,7 +253,7 @@ cpp_use_mangled(F, _, Name) :- Name == F, !, cpp_use_cdecl(F).
 cpp_use_mangled(F, Ps, Name) :-
     (   '$cpp_fn'(F, _, Ps, no, decl(Ret0, V)), \+ cpp_instance_done(Name)
     ->  cpp_instance_note(Name, mangled), cpp_resolved_type(Ret0, Ret), cpp_resolved_params(Ps, Ps1),   % ITS TYPES RESOLVED, as a header's inline function's are (0.58): libc++ declares `string to_string(int)' and the passes rebuild the tables from the summary, where `string' is the raw alias -- `std::to_string(x) + "!"' then deduced nothing for `operator+(const basic_string<_CharT, _Traits, _Allocator> &, const _CharT *)', and the concatenation stayed a raw `+' on a struct
-        cpp_params_bare(Ps1, Ps2), ccl_gdeclare([Name-fn(Ret, Ps2, V)]), cpp_note_defaults(Name, Ps),   % DECLARED AT FILE SCOPE (0.117), not in the innermost frame -- an instance's body walk is one, and the name was noted done: the second function that called `__thread_local_data()' met a call of no type, and `.set_pointer(...)' on it no_member. Its DEFAULT ARGUMENTS under the symbol it is called by (0.108): stoi's `size_t *__idx = nullptr, int __base = 10'
+        cpp_params_bare(Ps1, Ps2), ccl_gdeclare([Name-fn(Ret, Ps2, V)]), ( '$cpp_dflt'(Name, _) -> true ; cpp_note_defaults(Name, Ps) ),   % DECLARED AT FILE SCOPE (0.117), not in the innermost frame -- an instance's body walk is one, and the name was noted done: the second function that called `__thread_local_data()' met a call of no type, and `.set_pointer(...)' on it no_member. Its DEFAULT ARGUMENTS under the symbol it is called by (0.108): stoi's `size_t *__idx = nullptr, int __base = 10'
         cpp_as_lib(yes, cpp_add_instance_items([function(0, extern, Ret, Name, Ps2, V, none)]))
     ;   true ).
 %% A C FUNCTION A HEADER DECLARES IN C++'S WORDS (0.227): libc++ 22 declares `void *__cxa_allocate_exception(std::size_t)
@@ -341,9 +343,11 @@ cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(operator
              ( catch(ccl_declared(Name, _), _, fail) -> true ; ccl_declare(Name, fn(Ret, Ps1, V)) ), cpp_note_defaults(Name, Ps) )),
     cpp_register_(Is).
 cpp_register_([function(_, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
-    cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_defaults(Name, Ps),
+    cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_join_defaults(N, Ps, Name),
     ( Name == N -> true ; ccl_declare(Name, fn(Ret, Ps, V)) ),                                     % an overload's own name is not in the table the reader built
     cpp_register_(Is).
+cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(N0, fn(_, Ps0, _), _), Vs), atom(N0), member(param(_, _, _), Ps0), !,   % a function's declaration with default arguments (1.6.196, cpp_note_join_defaults/3)
+    forall(( member(var(N, fn(_, Ps, V), _), Vs), atom(N), member(param(_, _, _), Ps) ), ( cpp_fn_defined(N, Ps, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_join_defaults(N, Ps, Name) )), cpp_register_(Is).
 cpp_register_([dtor_def(_, C, _, _)|Is]) :- !, asserta('$cpp_dtor_def'(C)), cpp_register_(Is).
 cpp_register_([namespace(_, _, Js)|Is]) :- !, cpp_register_(Js), cpp_register_(Is).
 cpp_register_([extern_c(_, Js)|Is]) :- !, cpp_register_(Js), cpp_register_(Is).
@@ -363,6 +367,10 @@ cpp_register_([declare(L, base(Q, [struct(N, Ms)]))|Is]) :- atom(N), Ms \== none
 cpp_register_([declare(L, base(_, [union(N, Ms)]))|Is]) :- atom(N), N \== anon, cpp_union_class_decl(Ms), \+ cpp_class_l(N, _), !,
     ( '$cpp_union'(N) -> true ; assertz('$cpp_union'(N)) ), cpp_trace(union_class(N)), cpp_register_class(union, L, N, [], Ms), cpp_register_(Is).
 cpp_register_([_|Is]) :- cpp_register_(Is).
+%% ... noted under the symbol that a call of the function names, joined over its declarations (cpp_params_join/3)
+cpp_note_join_defaults(N, Ps, Name) :- cpp_params_key(Ps, K), findall(Qs, ( '$cpp_fn'(N, K, Qs, _, _), length(Ps, L), length(Qs, L) ), Qss), cpp_join_all(Qss, Ps, Ps1), cpp_note_defaults(Name, Ps1).
+cpp_join_all([], Ps, Ps).
+cpp_join_all([Qs|Qss], Ps0, Ps) :- cpp_params_join(Ps0, Qs, Ps1), cpp_join_all(Qss, Ps1, Ps).
 %% THE PROGRAM'S DELETED FUNCTION TEMPLATE IS A CANDIDATE (0.258; [over.match]/2, [dcl.fct.def.delete]/2): its declaration is the function
 %% item whose body is `'$deleted'(Why)', deduced and ranked as any template's, and refused where it is chosen
 %% (cpp_deleted_body_check/3) -- so is an explicit specialization `= delete', which an instance takes as its body (cpp_fspec_for/6).
