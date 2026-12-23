@@ -1910,14 +1910,25 @@ cpp_plain_init(I, _, I).
 %% elision moves the positions), is left as it is, and so is a class with constructors, whose items are its
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
-cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items, Rs),   % the written items, a literal's own (1.6.121)
+cpp_init_convs(T, init(Items0), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items0, Rs0), cpp_convs_elided(elems(ET), Items0, Rs0, Items, Rs),   % the written items, a literal's own (1.6.121)
     forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
-    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, cpp_agg_all_braced(MTs, Items) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
-    ( Arr == no, member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
-    cpp_take_raw(ItemsE, Rs), forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
+    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, ( cpp_agg_all_braced(MTs, Items) -> true ; \+ cpp_item_whole(Items) ) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
+    cpp_take_raw(Items, Rs0), ( Arr == yes, cpp_agg_all_braced(MTs, Items) -> ItemsE = Items, Rs = Rs0 ; cpp_convs_elided(record(RT), Items, Rs0, ItemsE, Rs) ),   % a record member's items braced first, as the lowering takes them (1.6.69), and an array member's (1.6.196)
+    forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
 cpp_init_convs(_, I, I).
+%% THE ITEMS OF A LIST THAT ELIDES BRACES, EACH AT ITS MEMBER OR ELEMENT (1.6.196; [dcl.init.aggr]/14 to 16; ccl_elide_record/4, ccl_arr_elide/3): over `struct
+%% V { Dir d[2]; int n; }', `V b = {l, 1, 2};' and `V a[2] = {l, r, 3, 1, 2, 3};' built, an int for a Dir, since such a list was asked nothing; and
+%% the written list goes with it, its items at their new places. A list that holds an array's own value is left as it is
+cpp_convs_elided(K, Is0, Rs0, Is, Rs) :- \+ ( member(item(D, _), Is0), D \== [], D \== none ), member(item(_, V), Is0), V \= init(_), \+ ( K = elems(_), cpp_item_whole(Is0) ),
+    ( K = elems(ET) -> catch(ccl_arr_elide(Is0, ET, Is), _, fail) ; K = record(RT), catch(ccl_elide_record(RT, Is0, Sub, Rest), _, fail), append(Sub, Rest, Is) ), Is \== Is0, !,
+    ( Rs0 == none -> Rs = none ; cpp_elide_raw(Is, Is0, Rs0, Rs, _, _) -> true ; Rs = none ).
+cpp_convs_elided(_, Is, Rs, Is, Rs).
+cpp_elide_raw([], Is, Rs, [], Is, Rs).
+cpp_elide_raw([item(_, W)|Es], [item(D, V)|Is0], [R|Rs0], [R1|Out], Is, Rs) :- ( W == V -> R1 = R, Is1 = Is0, Rs1 = Rs0 ; W = init(Sub), cpp_elide_raw(Sub, [item(D, V)|Is0], [R|Rs0], Sub1, Is1, Rs1), R1 = item([], init(Sub1)) ),
+    cpp_elide_raw(Es, Is1, Rs1, Out, Is, Rs).
+cpp_item_whole(Is) :- member(item(_, V), Is), V \= init(_), \+ ccl_string_item(V), catch(( ccl_type_of(V, T0), ccl_unref(T0, T), ccl_resolve_type(T, R) ), _, fail), R = arr(_, _), !.
 cpp_init_convs_([MT|MTs], [item(D, V)|Is], T, K, Rs, [item(D, V1)|Is1]) :- !, cpp_item_at(V, ( cpp_ref_init_check(MT, V), cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V) )),   % at the item's own line (1.6.122); a reference member's item judged as a declaration's initializer is (1.6.133, cpp_ref_init_check/2)
     ( V = init(_), catch(ccl_resolve_type(MT, arr(_, _)), _, fail) -> once(cpp_agg_written_call(T, K, cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1)))) ; once(cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1))) ),
     K1 is K + 1, cpp_init_convs_(MTs, Is, T, K1, Rs, Is1).

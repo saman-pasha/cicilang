@@ -6401,7 +6401,7 @@ ccl_binds_own_(sub(Ps)) :- ccl_binds_own(Ps).
 ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
 ccl_cast_expr(E) --> ccl_unary(E).
 ccl_cast_rest(Sto, T, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T) }, ccl_initializer(I), { ccl_sized_by_init(T, I, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185)
-ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E).
+ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E0), { E0 == long(0), T = ptr([], base([], [void])), ccl_lang(cpp) -> E = cast(base([], [long]), int(0)) ; E = E0 }.   % C++'s `(void *)0L' is a void pointer's value, no null pointer constant ([conv.ptr]/1), and `cast(void *, long(0))' is the tree of `__null' (1.6.196): `int *p = (void *)0L;' built
 %% A COMPOUND LITERAL'S BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.185; C17 6.5.2.5/1, which takes no variable length
 %% array): clang folds it with its word, `variable length array folded to constant array as an extension', at once where it reads
 %% the type, in a file's initializer as a file's object's and in a block as a block's static's before the function's other words

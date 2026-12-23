@@ -7125,6 +7125,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_record_type/1`, `ccl_ctor_item/1`): `S s[] = {1, 2, 3, 4};` over `struct S { int a, b; int sum() const; };` or
   a class with default member initializers had 4 elements for 2, so `sizeof s` was wrong with no word. A class with a
   base is still counted by its items (Not done). Fixture `aggarr8.cpp`. (1.6.196)
+- C++'S WRITTEN `(void *)0L` IS A VOID POINTER'S VALUE, NOT `__null` (1.6.196; [conv.ptr]/1; `ccl_cast_rest//3`):
+  `__null`'s tree is `cast(void *, long(0))`, and a written cast of that form has `cast(long, int(0))` under it, so
+  `int *p = (void *)0L;` is clang++'s `cannot initialize a variable of type 'int *' with an rvalue of type 'void *'`;
+  it built. Fixtures `null0l1.cpp`, `null0l2.cpp`. (1.6.196)
+- A LIST THAT ELIDES THE BRACES OF AN ARRAY MEMBER IS ASKED ITS ITEMS' RULES TOO, C++'S (1.6.196; [dcl.init.aggr]/14
+  to 16; `cpp_convs_elided/5`, `cpp_elide_raw/6`): over `struct V { Dir d[2]; int n; }` the lists `V b = {l, 1, 2};`
+  and `V a[2] = {l, r, 3, 1, 2, 3};` built, an int for a Dir; the items are braced as the lowering takes them before
+  they are asked, the written list with them. A class's value among them is converted at its place, `V v = {l, r,
+  cv};`. Fixtures `elide1.cpp` to `elide3.cpp`. (1.6.196)
 
 ## Includes, summaries and the store
 
@@ -23750,6 +23759,13 @@ in the first topic (The ccllib gate).
   The unit is cut at the line and lowered for its words; what waits for the unit's end -- a tentative definition's
   error, a tentative array's warning -- is not said, the end not being met. `before1.c` to `before3.c`, `before4.cpp`.
   (1.6.196)
+- BRACE ELISION, WHAT A RECORD'S VALUE AND A STRING LITERAL ARE THE VALUE OF (1.6.196; C17 6.7.9/13, /14, /20;
+  `ccl_record_elided/2`, `ccl_record_tag/2`, `ccl_literal_of/2`, `ccl_elem_elided/2`): a record's value is the first
+  member's where the element is of another record type, `struct W ws[2] = {a, r, {{l, l, 6}, l}};` over `struct W {
+  struct V v; enum Dir e; }` and a V `a`, which was refused in C and in C++; and a string literal is the value of an
+  array of characters alone, so of an array of arrays it is the first element's: C's `char m[2][2][3] = {"ab", "cd",
+  "ef"};` gave m[1][0] the wrong literal, with clang's warning of excess elements that clang does not say. Fixtures
+  `elide4.c`, `elide5.c`, `elide6.cpp`. (1.6.196)
 
 ## Time and memory
 
@@ -26267,12 +26283,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C::D' (aka 'int')` and `'typename C::P' (aka 'int *')`.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
-- C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads' topic):
-  a nested class's name is shortened by the class whose member the call stands in alone, so a class two levels in,
-  `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so. The list of a C text's
-  functions is made afresh at each file's read (`ccl_read_file/3`), which no fixture holds: each gate's build is a
-  process of its own. A written `(void *)0L` is taken as `NULL` is, since the reader reads `__null` a void pointer of a
-  long zero (1.6.68), where clang++ refuses it as it refuses `(void *)0`.
+- C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads'
+  topic): a nested class's name is shortened by the class whose member the call stands in alone, so a class two levels
+  in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so.
 - A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
@@ -26410,12 +26423,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   int>>::type' (aka 'const int')`.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
   an anonymous enumeration's enumerator written bare inside its namespace is named `'int'`, where clang++ names
-  `'N::(unnamed enum at F:L:C)'` (a qualified one and one of the file scope are clang++'s words since 1.6.159); a list
-  that elides a brace over a struct with an array member is left as it is, its items asked not; an assignment to a
-  local of a class's enumeration in the class's body names it bare whatever the local's declaration wrote, `S::Dir x =
-  Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A one-bit field's `true` whose first
-  token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is found at the item's
-  member's place among the braces, not at the item's own.
+  `'N::(unnamed enum at F:L:C)'` (a qualified one and one of the file scope are clang++'s words since 1.6.159); an
+  assignment to a local of a class's enumeration in the class's body names it bare whatever the local's declaration
+  wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A one-bit field's
+  `true` whose first token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is
+  found at the item's member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - `-g` on a Mac (0.245) keeps the objects the debug map names in `~/.cicilang/objects` and makes no `.dSYM` (`dsymutil`

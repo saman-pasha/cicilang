@@ -212,3 +212,11 @@ aggarr|r|aggarr8.cpp|
 aggconv|r|aggconv1.cpp|
 aggarr|r|aggarr9.cpp|-std=c++20
 ambigconv|l|ambigconv6.cpp|
+null0l|l|null0l1.cpp|
+null0l|r|null0l2.cpp|
+elide|l|elide1.cpp|
+elide|r|elide2.cpp|
+elide|r|elide3.cpp|
+elide|r|elide4.c|
+elide|r|elide5.c|
+elide|r|elide6.cpp|
