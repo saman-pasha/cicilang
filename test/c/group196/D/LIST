@@ -264,3 +264,9 @@ typeidref|w|typeidref1.cpp|
 typeidref|w|typeidref2.cpp|
 bitintconst|r|bitintconst1.c|-w
 bitintconst|r|bitintconst2.c|
+bigarray|w|bigarray1.c|
+bigarray|w|bigarray2.c|
+bigarray|w|bigarray3.c|
+bigarray|w|bigarray4.c|
+bigarray|w|bigarray5.c|
+bigarray|w|bigarray6.c|

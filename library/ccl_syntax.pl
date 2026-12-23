@@ -5794,8 +5794,12 @@ ccl_apply_pointers([ref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, ref(Q, T0), T).
 ccl_apply_pointers([rref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, rref(Q, T0), T).
 ccl_apply_suffixes([], T, T).
 ccl_apply_suffixes([S|Ss], T0, T) :- ccl_apply_suffixes(Ss, T0, T1), ccl_wrap_suffix(S, T1, T).
-ccl_wrap_suffix(arr(N), T, arr(N, T)).
+ccl_wrap_suffix(arr(N), T, arr(N, T)) :- ( ( N == none ; N = int(_), \+ T = arr(_, _) ) -> true ; ccl_array_large(N, T) -> true ; true ).
 ccl_wrap_suffix(fn(Ps, V), T, fn(T, Ps, V)).
+%% C'S ARRAY OF 2^61 BYTES OR MORE (1.6.196; clang's BuildArrayType over ConstantArrayType::getMaxSizeBits, 61 bits of a 64-bit size): `array is too large (4'611'686'018'427'387'904
+%% elements)' in every declarator; a file's was `not lowered yet: item(...,raised(error(type_error(text,big(...` and a member's, a typedef's and a parameter's were taken
+ccl_array_large(N, T) :- ccl_lang(c), compound(N), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_const_eval(N, V), _, fail), ( integer(V) -> V > 1024 ; V = big(_) ), ccl_w_cmp(V, 0, >),
+    ( catch(ccl_size_of(T, Sz), _, fail), integer(Sz), Sz > 0 -> ccl_w_mul(V, Sz, Tot) ; Tot = V ), \+ ccl_w_cmp(Tot, big('2305843009213693952'), <), !, ir_digit_groups(V, G), ccl_refuse(['array is too large (', G, ' elements)']).
 
 %% a type name, in casts and sizeof
 ccl_type_name(Env, T) --> ccl_type_name_sto(Env, _, T).

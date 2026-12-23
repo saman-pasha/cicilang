@@ -4873,6 +4873,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_named_in/2`: none of offsetof's designator, a statement expression or a list): the member took no word and had no
   size. In C++ a name that the file writes nowhere else, with no header that could declare it. (`group196/D` vlatype,
   memberbound.)
+- C'S ARRAY OF 2^61 BYTES OR MORE IS CLANG'S `array is too large (4'611'686'018'427'387'904 elements)` (1.6.196;
+  ConstantArrayType::getMaxSizeBits; `ccl_array_large/2` where a declarator's suffix wraps its type,
+  `ccl_wrap_suffix/3`), a file's, a block's, a member's, a parameter's, a typedef's and a type's name's: the first two
+  were an internal error, the rest taken. (`group196/D` bigarray.)
 
 ### Initializers and objects
 
@@ -26536,9 +26540,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   first `expanded from macro`. THE LINES: the words of a for's parts on several lines stand at the statement's line; two
   C++ objects on one line, one a constant and one that the run time makes, say their words in the other order. A
   CONSTANT'S FOLD (1.6.196's rules): a `_BitInt`'s constant overflow and its conversion's change of value are folded and
-  say no word; `int a[1ul << 62]` is an internal error where clang says `array is too large`; in C++ a template's
-  argument over an undefined step and a constexpr function's overflow are taken; a statement expression's last value
-  says no overflow, and `const int K = 32768; short s = K;` no conversion. A TYPEDEF'S ENUM OF NO TAG DEFINED AGAIN by
+  say no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and
+  C++ says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr function's
+  overflow are taken; a statement expression's last value says no overflow. A TYPEDEF'S ENUM OF NO TAG DEFINED AGAIN by
   the program says its first enumerator's word alone, at the item's line, where clang names each enumerator at its own
   line and says `typedef redefinition with different types ('enum t' vs 'enum t')` after them; an enum's enumerators on
   several lines have their words at the item's line too.
