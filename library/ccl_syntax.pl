@@ -2772,7 +2772,7 @@ ccl_name_line(T, N, L) :- compound(T), T =.. [_|As],
 ccl_note_plain_fn(base(Q, _), Name, L, Ps) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ccl_fn_key(Name, K),
     (   \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q) -> assertz('$ccl_plainfn'(L, K)), assertz('$ccl_fnword'(L, K, Ps, plain))
     ;   assertz('$ccl_fnword'(L, K, Ps, cx)) ).   % ... and the constexpr one's word too (1.6.196): of two definitions of one name on a line the parameters tell (cpp_plain_fn/3)
-ccl_note_plain_fn(base(Q, _), Name, L, _) :- ccl_lang(cpp), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), !, ccl_fn_key(Name, K), assertz('$ccl_fnword'(L, K, lib, plain)).   % ... and a library header's plain one (1.6.196, ccl_ast_lines/3)
+ccl_note_plain_fn(base(Q, _), Name, L, _) :- ccl_lang(cpp), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), !, ccl_fn_key(Name, K), ( catch(ccl_here(F, _), _, fail), atom(F) -> true ; F = none ), assertz('$ccl_fnword'(L, K, lib(F), plain)).   % ... and a library header's plain one (1.6.196, ccl_ast_lines/3)
 ccl_note_plain_fn(_, _, _, _).
 %% ... AND ONE DECLARED WITH NO `constexpr' (1.6.100), '$ccl_plainfn'(decl, K): a later definition of it is no constexpr one
 %% ([dcl.constexpr]/1, the declarations agree), so a call of it in a member's bound is of no constant (ccl_mf_constexpr_callee/1),

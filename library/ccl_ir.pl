@@ -5934,16 +5934,15 @@ ir_param_named(P, Nm) :- compound(P), arg(2, P, Nm), atom(Nm), Nm \== anon.
 %% THE VERBOSE TRAP'S ARGUMENTS (1.6.10) point to constant strings with no `$' in them -- clang names its debug frame by them,
 %% `__clang_trap_msg$CATEGORY$MESSAGE' --, else the call is refused in clang's words (its Sema's checkBuiltinVerboseTrap). The
 %% strings read here: a literal, a cast of one to a pointer, one moved by a constant (`"abc" + 1', `&"abc"[1]'), a conditional
-%% whose condition folds, the function's own name (`__func__'), each up to its first null character. Refused in clang's words
-%% (ir_trap_no_string/1): a value of no pointer to characters (`0', a wide literal), the name of an object that is no constant.
-%% Any other form is refused by name, not lowered yet -- a constant object's name, which clang's evaluator reads (a const array
+%% whose condition folds, the function's own name (`__func__'), each up to its first null character. Any other form is refused in
+%% clang's words (1.6.196; until then by name where clang's evaluator reads more than this one did). In C++ the desugaring gives the string
+%% that its evaluator reads (cpp_builtin_call/3) -- a constant object's name, which clang's evaluator reads (a const array
 %% of characters, a `const char *const', in C++ a constexpr pointer, whose type here holds its const on the characters), a call
 ir_trap_strings([], []).
 ir_trap_strings([A|As], [S|Ss]) :-
     ir_trap_param(A),
     (   ir_trap_string(A, S0) -> ( memberchk(36, S0) -> ir_fail(verbose_trap_arg(dollar)) ; S = S0 )
-    ;   ir_trap_no_string(A) -> ir_fail(verbose_trap_arg(string))
-    ;   ( A = id(N) -> W = N ; functor(A, W, _) ), ir_fail(verbose_trap_string(W)) ),
+    ;   ir_fail(verbose_trap_arg(string)) ),   % whatever the evaluation leaves, clang's word (1.6.196): `verbose_trap_string(index)' by name before
     ir_trap_strings(As, Ss).
 ir_trap_string(str(Cs), S) :- !, ( append(S0, [0|_], Cs) -> S = S0 ; S = Cs ).
 ir_trap_string(cast(T, E), S) :- !, ccl_resolve_type(T, ptr(_, _)), ir_trap_string(E, S).
@@ -6008,10 +6007,6 @@ ir_trap_key(A, A) :- sub_atom(A, 0, 1, _, '@'), !.
 ir_trap_key(A, F-A) :- nb_getval('$ir_fn', F).
 ir_note_local_traps([]).
 ir_note_local_traps([var(N, T, Init)|Vs]) :- ( atom(N), Init \== none, ir_lookup(N, loc(A, _)), ir_trap_key(A, K) -> ir_note_trap_init(K, T, Init) ; true ), ir_note_local_traps(Vs).
-ir_trap_no_string(A) :- catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, ccl_resolve_type(T0, T), \+ ir_trap_chars(T), !.
-ir_trap_no_string(A) :- ( A = cast(_, E) ; A = ccast(_, _, E) ), ir_trap_wide_lit(E), !.   % a cast of a wide literal (1.6.42), whose characters are no string
-ir_trap_no_string(id(N)) :- atom(N), ir_lookup(N, loc(_, T0)), ccl_resolve_type(T0, T), \+ ir_trap_const_obj(T).
-ir_trap_wide_lit(E) :- compound(E), functor(E, K, 1), memberchk(K, [wstr, u16str, u32str]).
 ir_trap_chars(ptr(_, E)) :- ccl_resolve_type(E, base(_, Ss)), memberchk(char, Ss).
 ir_trap_chars(arr(_, E)) :- ccl_resolve_type(E, base(_, Ss)), memberchk(char, Ss).
 ir_trap_const_obj(arr(_, E)) :- ccl_resolve_type(E, base(Q, _)), memberchk(const, Q).
@@ -9107,6 +9102,7 @@ ir_gconst(addr(member(id(N), F)), _, C) :- ir_static_local_sym(N, T, Ref), ir_ty
 ir_gconst(addr(member(id(N), F)), _, C) :- ccl_declared(N, T), ir_type(T, LL), nb_getval('$ir_maps', Maps), memberchk(LL-shape(_, Map), Maps), memberchk(m(F, Idx, _, none), Map), integer(Idx), !,   % THE ADDRESS OF A GLOBAL'S MEMBER (0.172): a table's slots, `&D.ctvtable$base.$vt', as the VTT holds them
     ir_gname(N, T, NS), atomic_list_concat(['getelementptr inbounds (', LL, ', ptr @', NS, ', i32 0, i32 ', Idx, ')'], C).   % by its symbol, a class's table `_ZTV2D2' in its VTT (1.6.151)
 ir_gconst(chr(C), _, C) :- !.
+ir_gconst(addr(index(str(S), int(K))), T, C) :- integer(K), K >= 0, !, ir_gconst(bin('+', str(S), int(K)), T, C).   % an element's address, `&"abc"[1]' (1.6.196): `not lowered yet: global_init(addr(index(...)))', in C too
 ir_gconst(bin('+', str(S), int(K)), _, C) :- integer(K), !, ir_string(S, R), atomic_list_concat(['getelementptr inbounds (i8, ptr ', R, ', i64 ', K, ')'], C).   % a pointer into a literal, folded by the constexpr evaluator (0.112)
 %% ... A WIDE LITERAL as a pointer's constant, or a pointer into one (0.115): `wstring_view{L"true"}' folded by the
 %% evaluator, std::format's `__bool_strings<wchar_t>' (`widesv.cpp')
@@ -9364,7 +9360,8 @@ ir_gconst_aggregate(base(_, [union(_, _)])).
 ir_gconst_agg(T1, Items0, _, LL, C) :- T1 = base(_, [union(_, _)]), !,
     ( append(Pre, [item([], X)|Xs], Items0), Pre = [_|_], ccl_lang(c) -> ir_excess_of(union, [item([], X)|Xs], W), ir_excess_warn(W), Items1 = Pre   % C's warning, the items before the excess one (1.6.104)
     ; append(_, [_, item([], X)|Xs], Items0) -> ir_excess_of(union, [item([], X)|Xs], W), ir_init_refuse(W) ; Items1 = Items0 ),   % one item by its place, the first (0.302, as a local's): the rest were dropped
-    ccl_init_norm(T1, Items1, Items), ir_gunion(Items, T1, LL, C).
+    ( Items1 = [item([field(UF)|UR], UV)] -> ( UR == [] -> UI = UV ; UI = init([item(UR, UV)]) ), Items = [item([field(UF)], UI)]   % ONE DESIGNATED ITEM IS ITS MEMBER'S ([dcl.init.aggr]/3.1; 1.6.196): made positional it stood a place on in C++, whose union's tag
+    ; ccl_init_norm(T1, Items1, Items) ), ir_gunion(Items, T1, LL, C).                                                                                  % list begins with a marker -- `U u{.f = 2.5f}' at file scope was the first member's 2 with no word, and `U b = {.i = 3}' `not lowered yet: item(declaration(b))'
 ir_gconst_agg(T1, Items0, LL0, LL, C) :- T1 = base(_, [struct(_, _)]), !, ir_reorder_list(T1, Items0), ir_gelide_pre(T1, Items0, ItemsP), ir_gexcess_cut(T1, ItemsP, ItemsC), ccl_init_norm(T1, ItemsC, Items), ir_gstruct_t(Items, T1, LL0, LL, C).
 ir_gconst_agg(arr(NE, E), Items0, LL0, LL, C) :- ir_arr_count(NE, K),
     forall(member(item([at(X)|_], _), Items0), ir_at_index(arr(NE, E), X, _)),   % each designator within the bounds (0.302): the list made positional ran past them

@@ -58,3 +58,46 @@ cxliteral|w|cxliteral10.cpp|-std=c++20
 cxliteral|w|cxliteral11.cpp|-std=c++20
 cxliteral|w|cxliteral12.cpp|-std=c++20
 cxliteral|w|cxliteral13.cpp|-std=c++20
+cxvalue|r|cxvalue1.cpp|-std=c++20
+cxvalue|r|cxvalue2.cpp|-std=c++20
+cxvalue|r|cxvalue3.cpp|-std=c++20
+cxvalue|w|cxvalue4.cpp|-std=c++20
+cxvalue|r|cxvalue5.c|
+cxvalue|r|cxvalue6.cpp|
+cxplain|w|cxplain1.cpp|
+cxplain|w|cxplain2.cpp|
+cxplain|w|cxplain3.cpp|
+cxplain|w|cxplain4.cpp|
+cxplain|w|cxplain5.cpp|
+cxplain|w|cxplain6.cpp|
+cxplain|w|cxplain7.cpp|
+cxplain|w|cxplain8.cpp|
+cxuninit|w|cxuninit1.cpp|-std=c++20
+cxuninit|w|cxuninit2.cpp|-std=c++20
+cxuninit|w|cxuninit3.cpp|-std=c++20
+cxuninit|w|cxuninit4.cpp|-std=c++20
+cxuninit|w|cxuninit5.cpp|-std=c++20
+cxstatic|w|cxstatic1.cpp|-std=c++20
+cxlib|w|cxlib1.cpp|-isystem sys
+cxlib|f|cxlib2.cpp|
+cxfault|w|cxfault37.cpp|-std=c++20
+cxlib|w|cxlib3.cpp|-std=c++23
+cxfold|w|cxfold1.cpp|
+cxvalue|r|cxvalue7.cpp|
+trapstr|r|trapstr1.cpp|-std=c++20
+trapstr|r|trapstr2.cpp|-std=c++20
+trapstr|r|trapstr3.cpp|-std=c++20
+trapstr|r|trapstr4.cpp|-std=c++20
+trapstr|l|trapstr5.cpp|
+cxplace|w|cxplace1.cpp|-isystem sys
+cxplace|w|cxplace2.cpp|-isystem sys
+cxplace|w|cxplace3.cpp|-isystem sys
+cxplace|w|cxplace4.cpp|-isystem sys
+cxplace|w|cxplace5.cpp|-isystem sys
+cxplace|w|cxplace6.cpp|-isystem sys
+cxplace|w|cxplace7.cpp|-isystem sys
+cxplace|w|cxplace8.cpp|-isystem sys
+cxplace|w|cxplace9.cpp|-isystem sys
+cxplace|w|cxplace10.cpp|-isystem sys
+cxplace|w|cxplace11.cpp|-isystem sys
+cxplace|w|cxplace12.cpp|-isystem sys

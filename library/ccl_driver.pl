@@ -2360,6 +2360,7 @@ dr_value_text(redef(N), ['redefinition of ''', N, '''']).   % a for's declaratio
 dr_value_text(case_float(A), ['integer constant expression must have integer type, not ''', A, '''']).   % a case value of no constant (1.6.77)
 dr_value_text(case_float_cpp(A, P), ['conversion from ''', A, ''' to ''', P, ''' is not allowed in a converted constant expression']).
 dr_value_text(case_nonconst, ['expression is not an integer constant expression']).
+dr_value_text(targ_not_constant, ['non-type template argument is not a constant expression']).   % 1.6.196, cpp_targ_value/2
 dr_value_text(case_nonconst_cpp, ['case value is not a constant expression']).
 dr_value_text(dup_case(V), ['duplicate case value ''', V, '''']).   % a case value twice in a switch (1.6.76)
 dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C, ''' both equal ''', V, '''']).
@@ -3565,7 +3566,7 @@ dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !
 dr_warn_note(_, _, _).
 %% the notes that an error brings (1.6.196): n(Line, Words), and n(decl(N, L), Words) at the declaration of N that stands before line L
 dr_eval_notes([], _).
-dr_eval_notes([n(L0, Ws)|Ns], F) :- ( integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; true ), dr_eval_notes(Ns, F).
+dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; true ), dr_eval_notes(Ns, F).
 dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the declaration of a name before a line
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).

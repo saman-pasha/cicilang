@@ -1176,7 +1176,7 @@ ccl_ast_write(F, unit(Is)) :- ccl_ast_file(F, A), ccl_flat_items([], Is, Flat), 
 %% cocolog 3.67.0's loads say what the style check leaves on -- `Clauses of $cpp_hdr_ast_ns/2 are not together in the
 %% source-file', a warning a pair, every time a build loaded a summary's AST (cpp_load_ast/1), which the driver's
 %% diagnostics kept from the user and a query's load printed
-ccl_ast_head(H) :- atom_codes(':- discontiguous(\'$cpp_hdr_ast\'/2).\n:- discontiguous(\'$cpp_hdr_ast_ns\'/2).\n:- discontiguous(\'$cpp_hdr_plain\'/2).\n', H).
+ccl_ast_head(H) :- atom_codes(':- discontiguous(\'$cpp_hdr_ast\'/2).\n:- discontiguous(\'$cpp_hdr_ast_ns\'/2).\n:- discontiguous(\'$cpp_hdr_plain\'/3).\n', H).
 %% THE TEXT IS BUILT A HUNDRED ITEMS AT A TIME, each chunk inside \+ \+: cocolog reclaims the heap on backtracking only,
 %% and term_to_atom over three thousand items in one deterministic run held a gigabyte of intermediates beside the two
 %% megabytes of text it was making (the cold read of <iostream>: 2598 MB). A CHUNK'S TEXT IS THE ATOMS term_to_atom/2
@@ -1226,15 +1226,15 @@ ccl_ast_lines([in(Path, I)|Is], Qs, Out) :-
         ( Key0 == N -> Key = N, I0 = I ; cpp_qualify_item(N, Key0, I, Iq) -> Key = Key0, I0 = Iq ; Key = N, I0 = I ),
         cpp_qualify_body(Qs, Path, I0, I1),                                     % the deeper namespace's bare uses of a colliding name go to its key (0.100)
         ccl_float_freeze(I1, I2), ccl_ast_clause('$cpp_hdr_ast'(Key, I2), Out, O1), ccl_ast_clause('$cpp_hdr_ast_ns'(Key, Path), O1, O1a),   % a float kept exactly (0.132)
-        ( ccl_plain_item(I, N, PL) -> ccl_ast_clause('$cpp_hdr_plain'(Key, PL), O1a, O2) ; O1a = O2 )   % a function that is not constexpr (1.6.196)
+        ( ccl_plain_item(I, N, PL, PF) -> ccl_ast_clause('$cpp_hdr_plain'(Key, PL, PF), O1a, O2) ; O1a = O2 )   % a function that is not constexpr (1.6.196)
     ;   catch(cpp_enum_ns_name(I, EN), _, fail) -> ccl_ast_clause('$cpp_hdr_ast_ns'(EN, Path), Out, O2)   % a header's enum, its namespace path alone (0.112)
     ;   catch(cpp_keyed_typedef_item(Qs, Path, I, Key, I1), _, fail) -> ccl_float_freeze(I1, I2), ccl_ast_clause('$cpp_hdr_ast'(Key, I2), Out, O1), ccl_ast_clause('$cpp_hdr_ast_ns'(Key, Path), O1, O2)   % a keyed namespace-scope typedef, as the index has it (0.201)
     ;   catch(cpp_fwd_class_item(I, FN), _, fail) -> ccl_ast_clause('$cpp_hdr_ast_ns'(FN, Path), Out, O2)   % a class declared and never defined, its namespace path alone (0.201)
     ;   Out = O2 ),
     ccl_ast_lines(Is, Qs, O2).
 ccl_ast_clause(T, [A, '.\n'|O], O) :- term_to_atom(T, A).
-ccl_plain_item(template(_, _, I), N, L) :- !, ccl_plain_item(I, N, L).
-ccl_plain_item(function(L, _, _, N, _, _, _), N, L) :- atom(N), '$ccl_fnword'(L, N, lib, plain), !.
+ccl_plain_item(template(_, _, I), N, L, F) :- !, ccl_plain_item(I, N, L, F).
+ccl_plain_item(function(L, _, _, N, _, _, _), N, L, F) :- atom(N), '$ccl_fnword'(L, N, lib(F), plain), !.
 ccl_sum_mnames([], []) :- !.
 ccl_sum_mnames(Ms, [mnames(Ns)|Out]) :- ccl_sum_mnames_(Ms, 100, Ns, Rest), ccl_sum_mnames(Rest, Out).
 ccl_sum_mnames_([], _, [], []) :- !.

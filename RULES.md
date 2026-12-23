@@ -13382,6 +13382,55 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`cpp_eval_conv_val/5`); a step's, a compound assignment's and a bit-field's value is of its place
   (`cpp_eval_stepped/4`, `cpp_eval_place_conv/6`, `cpp_eval_bits/4`), a bit-field's item in a braced list too.
   Fixtures `cxarith1.cpp` to `cxarith5.cpp` of `test/c/group196/F`.
+- A CONSTEXPR VARIABLE WHOSE INITIALIZER IS NO CONSTANT EXPRESSION IS REFUSED WHERE THE EVALUATION STOPS, WITH
+  CLANG++'S NOTES (1.6.196; [expr.const]/5, [dcl.constexpr]/10; `cpp_eval_fault/1`, `cpp_eval_said/2`,
+  `cpp_constexpr_folds/5`, `cpp_constexpr_scalar/5`, `cpp_object_faulted/1`): `constexpr int x = f(0);` over `return 1
+  / a;` was made at run time with no word, and so was an overflow (0.72's road folded it), a shift by 40, an element
+  past an array's end, a read of a scalar that nothing wrote (it was 0), a body that ends with no value, a throw, a
+  null pointer read or stored through, a block that nothing frees and a read of an object that is not const. The
+  evaluator notes the first fault of an evaluation, `why(Kind, Line, Frames)`: the line of the statement that runs
+  (`cpp_eval_at_stmt/1`) and the calls that it stands in, each with its written arguments and the cells of its
+  parameters (`cpp_eval_in_frame/5`); the error is `constexpr variable 'x' must be initialized by a constant
+  expression`, a static assertion's, a template argument's (`non-type template argument is not a constant expression`;
+  `T<f(0)>` built), a case label's and an enumerator's their own, and the notes follow it, `with_notes(W, Notes)`
+  (`dr_eval_notes/2`): the cause, `in call to 'f(0)'` of each frame, and `declared here`. A failure that the evaluator
+  has no fault for keeps the run-time road, since it does not take every constant expression; the arms that an unknown
+  condition leaves note nothing (`cpp_eval_unfaulted/1`). Fixtures `cxfault*.cpp`, `cxuninit*.cpp`, `cxplace*.cpp` of
+  `test/c/group196/F`. Not said: clang++'s `constexpr function never produces a constant expression`.
+- A CONSTEXPR VARIABLE IS OF A LITERAL TYPE (1.6.196; [dcl.constexpr]/6, [basic.types.general]/10;
+  `cpp_literal_fault/3`, `cpp_nonliteral/3`): `struct S { S(int); }; constexpr S s(3);` and one of a class whose
+  destructor the program wrote built, made at run time; they are clang++'s `constexpr variable cannot have non-literal
+  type 'const S'` and its note of the reason -- the destructor (from C++20 one that is not constexpr), a class that is
+  no aggregate and has no constexpr constructor but a copy's or a move's, a base's or a member's type. A class of the
+  library's is asked nothing, and a static data member initialized in its class is not asked (the reader drops its
+  `constexpr`). Fixtures `cxliteral*.cpp`.
+- WHICH FUNCTIONS ARE NOT CONSTEXPR, WHAT 1.6.196 ADDS TO 0.258'S NOTE: a conversion function called implicitly,
+  `constexpr int a = s;` (`cpp_cx_value/3`), and one defined out of its class; a friend defined in its class
+  (`cpp_friend_word/4`); of two definitions of one name on one line the plain one alone, told by the parameters
+  (`'$ccl_fnword'(Line, Name, Params, plain or cx)`, `cpp_plain_fn/3`); a closure whose body defines a static object,
+  before C++23 (`cpp_static_in/1`); AND A LIBRARY'S, where the program's own expression or constexpr function calls it
+  (`cpp_eval_ncl/1`): a header's free function by the note of its read, which the header's kept tree carries
+  (`'$cpp_hdr_plain'(Name, Line, Header)`, `ccl_ast_lines/3`), a member by its declarations in the class's own text
+  (`cpp_ncl_declared/3`: a definition out of the class has not the word), and a C library's function that no text
+  defines (`cpp_eval_open_read/2`), but where the program wrote its builtin's name (`cpp_builtin_named/1`). `constexpr
+  double b = std::sqrt(4.0);`, `= std::atoi("12")` and `= plain3(4)` over an -isystem header were taken. The library's
+  own bodies call any, as before: the evaluator takes libc++'s run-time branches. Fixtures `cxplain*.cpp`,
+  `cxlib*.cpp`, `cxstatic1.cpp`, `cxfold1.cpp`.
+- A CONSTEXPR POINTER, REFERENCE, UNION, POINTER TO MEMBER AND OBJECT OF ANY VALUE IS A CONSTANT (1.6.196;
+  [expr.const]/4, /10; `cpp_cx_pointer/3`, `cpp_global_ref/2`, `cpp_const_value/2`'s last clause, `cpp_eval_truth/2`):
+  the evaluator's value of it is kept beside the constant aggregates', a reference's as its referent's address, and a
+  pointer that the run time would have made is written as the address that it is, by the name of the object of static
+  storage that it points into (`cpp_eval_init_term/2`, `'$cpp_cxaddr'`). `static_assert(*m == 1)` over `constexpr
+  const int *m = k + 1;`, `m == &k[1]`, an integer over a constexpr reference, `v.substr(2, 3) == "mes"` of a
+  string_view, `*o == 5` of an optional, `u.i` of a union, `pp.*mp`, `fp(2)` and a virtual call through a constexpr
+  reference were `static assertion expression is not an integral constant expression`, and `constexpr const int *m =
+  big(k, k + 3);` at file scope was made at run time and refused by the safe part, `no owner behind: 'm'`. The
+  evaluator also takes a constexpr scalar's initializer of any form (`cpp_init_folds/4`), a character array made of a
+  literal, the comparisons of characters (`memcmp`, `memchr`, `strcmp` and the wide ones, by the builtins' names or in
+  the library's bodies), a union's member that its zeroing begins and a class's value cast to its class. Fixtures
+  `cxvalue*.cpp`; `cxvalue6.cpp` holds what its probes found beside: a union with a designated item at file scope in
+  C++, `U u{.f = 2.5f};`, was the first member's 2 with no word (`ir_gconst_agg/5`), and `cxvalue5.c` C's `&"abc"[1]`
+  at file scope.
 
 ## Object layout and the ABI
 
@@ -25366,14 +25415,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   base-variant form's nearly empty primary, which only the complete object's tables can name. (0.110, 0.117, 0.160,
   0.163, 0.171, 0.172, 0.173, 0.174, 0.175, 0.176, 0.177, 0.178, 0.235).
 
-- THE LIMITS OF 0.258'S RULES. A deleted constructor that the program's
-  class meets in the library's body is refused in other words than clang++'s: cicilang names the deleted constructor at
-  the program's line, clang++ the failed `std::__construct_at` at libc++'s; and a library class's own deleted members
-  are asked in the program's code alone. The functions that are not constexpr are the program's: a library function that
-  is not constexpr folds still; a conversion operator defined out of its class, a friend function defined in its class
-  and an instance of a template of a namespace may go unnoted, so a call of one may fold where clang++ refuses it; and
-  the reader's note is keyed by the definition's line and its name's last segment (`'$ccl_plainfn'`), so of two
-  definitions of one name on one line the plain one marks both.
+- THE LIMITS OF 0.258'S RULES. A deleted constructor that the program's class meets in the library's body is refused
+  in other words than clang++'s: cicilang names the deleted constructor at the program's line, clang++ the failed
+  `std::__construct_at` at libc++'s; and a library class's own deleted members are asked in the program's code alone.
+  What 1.6.196 leaves of the constant expressions: a static data member's initializer in its class and a bit-field's
+  width that are no constant expressions are taken; a call of a C library function in one has no note of its
+  declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the program is
+  refused, as clang++ refuses it, in a constexpr variable alone.
 - THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.69 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
   guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls, conditionals,
   operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and an `auto` of a
@@ -25427,11 +25475,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   7 GB holds the smoke job: a C++ rule is gated on Linux over libc++ 18, 21 and 22 (the full job: The CI job), on the
   Intel Mac over libc++ 18 (the C++ job: The Mac's job), and on Apple's arm64 by the driver gate's C++ checks and, since 1.6.158, the Mac's gate's 36 fixtures and 12 ABI pairs in the CI's mac job.
 - THE VERBOSE TRAP'S LIMITS (1.6.10, narrowed at 1.6.39, whose constant objects' names are their initializers', and at
-  1.6.42, whose arguments are their `const char *` parameters' in clang 23's words; the lowering's topic): a call that
-  folds to a string (`v.data()` of a constexpr `string_view`), which clang's evaluator reads, is refused by name, `not
-  lowered yet: verbose_trap_string(call)`: the lowering folds no call. Clang names an argument's column, which the
-  lowering does not keep. C++'s `-fsyntax-only`, which stops after the reader, refuses no misuse of a trap, where a
-  build does.
+  1.6.42, whose arguments are their `const char *` parameters' in clang 23's words; the lowering's topic): clang names
+  an argument's column, which the lowering does not keep. (A string that a constexpr call, a constexpr object's member
+  or an array gives is evaluated since 1.6.196, `cpp_builtin_call/3`, and what is none is refused in clang's words.)
 - THE WORDS OF A VOID VALUE FOR A CLOSURE ARE NOT CLANG'S WHOLE (found at 1.6.14, narrowed at 1.6.41 and at 1.6.58,
   whose void variables of a `typeof` or a `decltype` type name the type as written; a void value through `printf`'s
   ellipsis has the format's type since 1.6.27, and a closure's call given one clang++'s `no matching function for call

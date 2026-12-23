@@ -370,7 +370,7 @@ cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
-    ( catch(cpp_const_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
+    ( catch(cpp_watched_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; cpp_unfolded_said(E1, L, case_nonconst_cpp) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
@@ -447,7 +447,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
 cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> true ; \+ nb_current('$cpp_uneval', yes) ),
-    cpp_eval_watch, ( catch(( cpp_expr(Ctx, E, E1), ( cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; cpp_eval_asked(E1), fail ) ), _, fail) -> V = V0 ; V = unfolded ),
+    cpp_eval_watch, ( catch(( cpp_expr(Ctx, E, E1), ( cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), cpp_eval_truth(E1, V0) ) ), _, fail) -> V = V0 ; V = unfolded ),
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
     ( V == unfolded -> ( nb_getval('$cpp_in_lib', no), catch(cpp_eval_said(L, Ns), _, fail) -> Err = static_assert_unfolded(Ns) ; Err = static_assert_unfolded ) ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), Err = static_assert_failed(Text) ),
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
@@ -1703,9 +1703,11 @@ cpp_note_const(B, N, T, I, I1) :- ccl_resolve_type(T, R), R = base(Q, _), member
 %% one has been since 0.97 (cpp_note_local_agg/3): libc++'s `__get_comp_type' writes `constexpr _CCC __type_kinds[] =
 %% {_StrongOrd, __type_to_enum<_Ts>()...};' and hands it to a constexpr function by reference
 cpp_note_const(B, N, T, I, I) :- I \== none, atom(N), cpp_agg_usable(B), cpp_cx_value(T, I, Ic), cpp_eval_note_flt(T, Ic, V), !, ccl_declare('$cvf'(N), V), cpp_lconst_push('$cvf'(N)-V).   % A CONSTEXPR FLOATING LOCAL's value (0.258, cpp_eval_flt_const/2)
+cpp_note_const(B, N, T, I, I1) :- I \== none, atom(N), cpp_agg_usable(B), nb_current('$cpp_in_lib', no), cpp_cx_pointer(T, I, V), !, nb_setval('$cpp_cx_seen', yes), cpp_note_local_agg(N, T, '$value'(V)),
+    ( cpp_runtime_init(I), \+ cpp_eval_ref_type(T), cpp_eval_init_term(V, I1) -> true ; I1 = I ).   % a constexpr pointer's or reference's value (1.6.196, cpp_cx_pointer/3)
 cpp_note_const(B, N, T, I, I) :- I \== none, atom(N), cpp_const_agg_type(T), cpp_agg_usable(B), !,
     (   catch(cpp_eval_init(T, I, [], _, _), Err, ( cpp_trace(const_agg_error(N, Err)), fail ))
-    ->  cpp_note_local_agg(N, T, I), cpp_trace(const_local_agg(N))
+    ->  cpp_note_local_agg(N, T, I), ( nb_current('$cpp_in_lib', no) -> nb_setval('$cpp_cx_seen', yes) ; true ), cpp_trace(const_local_agg(N))
     ;   cpp_trace(const_agg_not_folded(N, I)), cpp_agg_items_trace(I) ).
 cpp_note_const(_, _, _, I, I).
 %% AN AGGREGATE OF THE PROGRAM'S IS USABLE IN CONSTANT EXPRESSIONS ONLY WHERE IT IS `constexpr' ([expr.const]/4; 0.258): `const A a =
@@ -1721,7 +1723,7 @@ cpp_agg_usable(base(Q, _)) :- memberchk(constexpr, Q).
 %% `static_assert(!none.has_value() && yes.has_value())' did not fold (within.cpp, libc++ 22) -- it passed unasked until a
 %% condition that does not fold was refused
 cpp_note_constexpr_object(N, T, CName, Args) :- atom(N), cpp_eval_watch, catch(cpp_with_ce(cpp_eval_construct(T, CName, Args, AV)), _, fail), !,
-    cpp_note_local_agg(N, T, '$value'(AV)).
+    cpp_note_local_agg(N, T, '$value'(AV)), ( nb_current('$cpp_in_lib', no) -> nb_setval('$cpp_cx_seen', yes) ; true ).
 cpp_note_constexpr_object(N, _, _, _) :- ( atom(N), nb_current('$cpp_in_lib', no) -> cpp_object_faulted(N) ; true ).
 %% A LOCAL'S NOTED AGGREGATE IS AN ENTRY OF THE FRAME THAT DECLARES IT, `'$lagg'(N)-agg(T, Init)' (0.257), as a local integral
 %% constant's value is, `'$cv'(N)': the innermost open frame that holds the name decides (cpp_global_agg/2), so a parameter or a
