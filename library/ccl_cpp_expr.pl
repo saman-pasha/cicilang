@@ -1665,6 +1665,7 @@ cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_local_fn_pointer(F), !, cpp_call_val
 %% overload fitted it
 cpp_call(Ctx, id(F), As, call(id(F), As1)) :- atom(F), sub_atom(F, 0, _, _, '__ccl_drop_anon_'), !, cpp_exprs(Ctx, As, As1).
 cpp_call(_, id(F), As, E) :- !, ( cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload_fits(F, As) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_free_call(F, Ps, D, As, E) )   % the overload the arguments fit best; a name with one definition keeps it, as C does -- and none where every candidate misfits by its types (1.6.28: the choice took one, `f(c)' of `int f(int *)' over a char array)
+    ;   cpp_enif_left(F) -> cpp_refuse_prog(no_matching_call(F))   % ... AND A FUNCTION THAT clang's `enable_if' DISABLES (1.6.196, cpp_enif_cands/3)
     ;   cpp_seen_left(F) -> cpp_refuse_prog(no_matching_call(F))   % ... AND A CALL THAT ONLY A LATER OVERLOAD TAKES (1.6.72, cpp_seen_cands/3)
     ;   cpp_deleted_hdr_fn(F) -> cpp_refuse(0, deleted_function(F))   % A HEADER'S DELETED FUNCTION, a poison pill (0.219, cpp_deleted_hdr_fn/1)
     ;   cpp_libq_elsewhere(F) -> cpp_refuse(0, no_member_of_std(F))   % ... AND A NAME THAT std DECLARES NOTHING OF HERE (0.221, cpp_object_elsewhere/2)
@@ -1707,6 +1708,7 @@ cpp_call_member_(Ctx, X, M, As, E) :-
     ;   atom(M), ( ccl_type_of(X, XT0) -> ccl_unref(XT0, XT) ; XT = unknown ),
         ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_class_method(XC0, M, _, _, _, _) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
         ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), cpp_obj_vol(X, vol), cpp_class_method(XC0, M, _, _, _, _) -> cpp_vol_this_refuse(M, XC0)   % ... and a member that is not volatile of a volatile object (1.6.152)
+        ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), \+ cpp_lib_class(XC0), cpp_class_method(XC0, M, _, _, _, _) -> cpp_refuse_prog(no_matching_member(M))   % ... AND A MEMBER THAT NO OVERLOAD OF TAKES THE ARGUMENTS (1.6.196): `s.m(2.5, 1)' beside `m(int)' and `m(const char *, int)' was `no member named 'm' in 'S''
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_no_member(M, XT)   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
         ; cpp_scalar_object(XT) -> cpp_no_member(M, XT)                       % ... and a SCALAR has no member at all (0.127): `decltype(c.size(), 0)' over an int held, and the lowering refused the body
         ; cpp_callee_count_wrong(member(X, M), As, W) -> cpp_refuse_prog(W)               % ... and one called with another count of arguments than its type's (0.302)

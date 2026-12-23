@@ -4053,6 +4053,7 @@ ccl_skip_attr --> { ccl_use_marks }, [tok(id, W, _)], { memberchk(W, [nodiscard,
     { ccl_gattr_note(fattr(nodiscard(M))) }, ccl_skip_attr.
 ccl_skip_attr --> { ccl_use_marks }, [tok(id, W, L)], { ccl_deprecated_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,
     { ccl_gattr_note(deprecated(L, M)) }, ccl_skip_attr.
+ccl_skip_attr --> ccl_clang_scope, [tok(id, W, L)], { memberchk(W, [enable_if, '__enable_if__']) }, ccl_p('('), ccl_enif_args(E, M), !, { ccl_enif_note(E, M, L) }, ccl_skip_attr.   % clang's enable_if (1.6.196, ccl_enif_of/2)
 ccl_skip_attr --> ccl_clang_scope, [tok(id, W, L)], { ccl_unavailable_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !, { ccl_unavailable_note(L, M) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, _)], { ccl_error_attr_word(W) }, ccl_p('('), [tok(str, Cs, _)], ccl_p(')'), !, { atom_codes(M, Cs), ccl_error_attr_note(M) }, ccl_skip_attr.   % GCC's error (1.6.29), ccl_error_attr_note/1   % GCC's and clang's unavailable (1.6.25)   % ... and `[[noreturn]]' (1.6.15, ccl_noreturn_note/1), `[[gnu::noreturn]]' after the clause below passed `gnu' and `::'
 %% GCC'S weak, alias, section, ifunc, weakref, visibility, tls_model AND naked AND CLANG'S internal_linkage IN THE STANDARD SPELLING
@@ -4124,6 +4125,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_stru
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- memberchk(W, [address_space, '__address_space__']), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), catch(ccl_const_eval(E, N), _, fail), integer(N), !, ccl_as_note(N, L), ccl_layout_scan(R1).   % clang's address_space (1.6.196, ccl_as_take/2)
 ccl_layout_scan([tok(id, W, L)|R0]) :- ccl_nn_word(W, K), ( K == nonnull -> true ; ccl_prog_text ), ( R0 = [tok(p, '(', _)|R1] -> ccl_attr_args(R1, Ts, R), findall(I, member(tok(int, I, _), Ts), Is) ; R = R0, Is = [] ), !, ccl_nn_note(K, L, Is), ccl_layout_scan(R).   % GCC's nonnull, returns_nonnull and sentinel (1.6.196, ir_nonnull_call/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- memberchk(W, [diagnose_if, '__diagnose_if__']), ccl_prog_text, phrase(ccl_diagif_args(E, M, K), R0, R1), !, ccl_gattr_note(diagif(E, M, K, L)), ccl_layout_scan(R1).   % clang's diagnose_if (1.6.196, ir_diagif_call/2)
+ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- memberchk(W, [enable_if, '__enable_if__']), phrase(ccl_enif_args(E, M), R0, R1), !, ccl_enif_note(E, M, L), ccl_layout_scan(R1).   % clang's enable_if (1.6.196, ccl_enif_of/2)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), E \= str(_), E \= float(_), !, b_setval('$ccl_vec', vec(K, E, L)), ccl_layout_scan(R1).   % a string or a floating number is no count: clang's word, said of the tokens (1.6.169)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, ccl_undecl_attr(E), nb_setval('$ccl_galign', E), ( R = [tok(_, _, GL)|_] -> ccl_comma_at(GL, E, R) ; true ), ccl_layout_scan(R1).   % its commas (1.6.184)
@@ -5349,6 +5351,7 @@ ccl_init_take_own(T0, T) :- ( nb_current('$ccl_inits', i(Own)) -> true ; Own = [
     ( Own \== [], T0 = fn(R0, Ps, V) -> ccl_add_inits(Own, R0, R), T = fn(R, Ps, V) ; T = T0 ).
 %% ... AND clang's diagnose_if WITH THE FUNCTION'S NAME AND ITS PARAMETERS (1.6.196; clang's Attributes in Clang): its condition is asked of
 %% each call's arguments (ir_diagif_call/2)
+ccl_unavailable_named(N, fn(R0, Ps, V), T) :- atom(N), nonvar(R0), ccl_gattr_of(R0, enif(_, _, _)), !, ccl_enif_take(R0, Cs, R), ccl_enif_put(N, Ps, Cs, Ps1), ccl_unavailable_named(N, fn(R, Ps1, V), T).   % clang's enable_if (1.6.196, ccl_enif_of/2)
 ccl_unavailable_named(N, fn(R0, Ps, V), T) :- atom(N), nonvar(R0), ccl_gattr_of(R0, diagif(_, _, _, _)), !, findall(PN-PT, ( member(P, Ps), ( P = param(PT, PN) -> true ; P = param(PT, PN, _) ) ), Pns), ccl_diagif_named(R0, N, Pns, R), ccl_unavailable_named(N, fn(R, Ps, V), T).
 ccl_unavailable_named(N, fn(base(Q, B), Ps, V), fn(base([unavailable(L, M, N)|Q0], B), Ps, V)) :- ccl_lang(cpp), atom(N), select(unavailable(L, M), Q, Q0), !.
 ccl_unavailable_named(_, T, T).
@@ -5357,6 +5360,20 @@ ccl_diagif_named(ptr(Q0, T), N, Ps, ptr(Q, T)) :- !, ccl_diagif_quals(Q0, N, Ps,
 ccl_diagif_named(T, _, _, T).
 ccl_diagif_quals([], _, _, []).
 ccl_diagif_quals([X|Xs], N, Ps, [Y|Ys]) :- ( X = gattr(diagif(E, M, K, L)) -> Y = gattr(diagif(E, M, K, L, N, Ps)) ; Y = X ), ccl_diagif_quals(Xs, N, Ps, Ys).
+%% CLANG'S `enable_if' (1.6.196; clang's Attributes in Clang, enable_if): the conditions of a function's candidacy, in the order written,
+%% on its LAST parameter's type, gattr(enif(Cs)), each c(Condition, Message, Line) with the parameters by their places, `$fp0' the first --
+%% there every table of overloads keeps two functions apart that differ by them (cpp_params_key/2), as clang does, and a call asks
+%% them of its arguments (ccl_enif_holds/3). A function of no parameter has them only where they are true
+ccl_enif_args(E, M) --> ccl_cond_expr(E), [tok(p, ',', _), tok(str, MCs, _)], ccl_enif_more(MCs, Cs), [tok(p, ')', _)], !, { atom_codes(M, Cs) }.
+ccl_enif_more(Cs0, Cs) --> [tok(str, C1, _)], !, { append(Cs0, C1, Cs1) }, ccl_enif_more(Cs1, Cs).
+ccl_enif_more(Cs, Cs) --> [].
+ccl_enif_note(E, M, L) :- ( nb_current('$ccl_enif_n', N0), integer(N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$ccl_enif_n', N), ccl_gattr_note(enif(E, M, N-L)).   % counted: the specifiers' stand after the declarator's in the type
+ccl_enif_take(T0, Cs, T) :- T0 =.. [F, Q0|Xs], findall(N-c(E, M, L), member(gattr(enif(E, M, N-L)), Q0), Cs0), keysort(Cs0, Cs1), findall(C, member(_-C, Cs1), Cs), findall(X, ( member(X, Q0), X \= gattr(enif(_, _, _)) ), Q), T =.. [F, Q|Xs].
+ccl_enif_put(_, Ps0, Cs0, Ps) :- append(Ps1, [P0], Ps0), P0 =.. [param, T0|Xs], T0 \= base(_, [void]), T0 =.. [F, Q0|Ys], is_list(Q0), !,
+    findall(N-id(R), ( nth0(I, Ps0, P), arg(2, P, N), atom(N), N \== anon, atom_concat('$fp', I, R) ), Map), findall(c(E, M, L), ( member(c(E0, M, L), Cs0), ir_diagif_put(E0, Map, E) ), Cs),
+    T =.. [F, [gattr(enif(Cs))|Q0]|Ys], P1 =.. [param, T|Xs], append(Ps1, [P1], Ps).
+ccl_enif_put(_, Ps, Cs, Ps) :- forall(member(c(E, _, _), Cs), ( catch(ccl_const_eval(E, V), _, fail), V =\= 0 )), !.
+ccl_enif_put(N, _, [c(_, _, L)|_], _) :- ccl_refuse_line(L, ['clang''s enable_if on these parameters of \'', N, '\'']).
 %% ... its arguments: the condition, the words, `warning' or `error', and a warning group's name
 ccl_diagif_args(E, M, K) --> ccl_cond_expr(E), [tok(p, ',', _), tok(str, MCs, _), tok(p, ',', _), tok(str, KCs, _)], ( [tok(p, ',', _), tok(str, _, _)] ; [] ), [tok(p, ')', _)], !, { atom_codes(M, MCs), atom_codes(K, KCs), memberchk(K, [warning, error]) }.
 ccl_add_inits([], R, R).
