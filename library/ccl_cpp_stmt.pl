@@ -1985,6 +1985,7 @@ cpp_reorder_walk([item(Ds, _)|Is], Ms, I) :-
 %% ... BRACES AROUND A SCALAR PARAMETER'S ARGUMENT AND A SCALAR'S RESULT (1.6.122; clang's warn_braces_around_init): `f({7})' over
 %% `int f(char)', a member's and a closure's, and `return {3};' from a scalar function, each at its statement's line; a template's
 %% instance says none, as clang says none of a dependent list ('$cpp_making'). The lowering says a sub-object's (ir_gbraced/3)
+cpp_braced_warn(ret, init(_)) :- !.   % `return {{1}};' is the lowering's `too many braces' alone (1.6.196)
 cpp_braced_warn(K, X) :- ( nb_current('$cpp_making', Ms), Ms \== [] -> true ; cpp_warn(braced_scalar(K, X)) ).
 cpp_warn(W) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L), L > 0 -> ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), nb_setval('$cpp_warns', [w(W, none, L)|Ws]) ; true ).
 %% A DESIGNATED TEMPORARY OF AN AGGREGATE CLASS, `T{.a = 1}' (0.112): built member by member over its zero bytes

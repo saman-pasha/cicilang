@@ -21848,6 +21848,52 @@ in the first topic (The ccllib gate).
   the record's, and a record's body is not read, so a member's is none and a member's declaration of a tag alone is the
   lowering's. A group that `#if 0` opens is none. They said nothing. The driver gate's check of 1.6.125. In C++ the class key
   is a struct's, its bases passed over before its body; C++ said none of them before 1.6.180. (1.6.125, 1.6.180)
+- AN ATOMIC BUILTIN'S TYPE (1.6.196; clang's `AtomicExpr`; `ccl_atomic_expr/2`): `__atomic_*` and `__c11_atomic_*` have the type
+  that clang gives them -- the pointee's with no qualifier and no `_Atomic` for a load, an exchange and a fetch, `_Bool` for a
+  compare and exchange, void for a store -- wherever a type is asked with no lowering: `sizeof` and `__typeof__` of such a call
+  were `not lowered yet`. Each is a side effect in an operand that is not evaluated. `test/c/group196/B/atomictype1.c`. (1.6.196)
+- C'S NULL POINTER CONSTANT IS ANY INTEGER CONSTANT EXPRESSION OF VALUE 0 (1.6.196; C17 6.3.2.3/3; `ck_null/1`, `ir_null_expr/3`):
+  `int *p = 1 - 1;`, `'\0'`, `0 * 1` and an enumerator of value zero in a function are null to the safe part, where each was
+  `plain pointer not consumed`, new memory; and at an initializer, an assignment, an argument and a return, at file scope too,
+  one that is no literal zero is `expression which evaluates to zero treated as a null pointer constant of type 'int *'
+  [-Wnon-literal-null-conversion]`. A const object of value 0 is none (6.6/6). `test/c/group196/B/nullexpr1.c`,
+  `nullexpr2.c`. (1.6.196)
+- A SPECIFIER WHERE NONE OF ITS KIND MAY STAND IS CLANG'S ERROR IN C (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1, 6.7.3/2, 6.7.4/2, 6.7.6.3/2;
+  `dr_spec_faults/2`, `dr_sf_scan/4`, `dr_sf_run/4`, `dr_sf_decl/4`), read from the file's tokens with the macros' bodies in place:
+  a second storage word is `cannot combine with previous 'typedef' declaration specifier`; `inline` and `_Noreturn` on what is no
+  function, a tag's declaration alone among them, `'inline' can only appear on functions`, once a declarator; `restrict` over what
+  is no pointer `restrict requires a pointer or reference ('int' is invalid)`, by the typedef's name with its aka; a storage word
+  or `inline` on a member `type name does not allow storage class to be specified`, any but `register` on a parameter `invalid
+  storage class specifier in function declarator`; `register` and `auto` at file scope and a block's `static` function in their
+  words. Each was built with no word. `volatile` alone on a declaration of a tag alone is said WITH NO PLACE, as clang 23 says it
+  (`noplace(Words, Flag)`; the command takes a line that begins `warning: ` for a diagnostic). An own header's warnings of its
+  specifiers are said at the header (`dr_own_specs/3`). `test/c/group196/B/specs1.c` to `specs3.c`, `tagspec1.c`,
+  `tagspec2.cpp`. (1.6.196)
+- AN ATTRIBUTE AFTER THE DEFINITION IS DROPPED, AND TWO OVER TWO DECLARATIONS CLASH, IN C (1.6.196; clang's
+  `checkNewAttributesAfterDef` and `mergeDeclAttributes`; `dr_attr_redecl/2`, `dr_ar_walk/4`): the file's declarations are walked
+  in their order, and an attribute on a later declaration of a function, an object of an initializer or a tag that is defined is
+  `attribute declaration must precede definition [-Wignored-attributes]` at the attribute with the note `previous definition is
+  here` -- one that the definition has, one of the type (`noreturn`, a calling convention) and one that has a word of its own
+  aside --, a name that a macro writes among them, under its note; before the definition, `hot` on one declaration and `cold` on
+  another are the error of one declaration's two. The first said nothing, the second was built. `test/c/group196/B/precede1.c`,
+  `precede2.c`, `hotcold1.c`, `hotcold2.c`. (1.6.196)
+- C++'S RECORDS OF NO NAME AND NO DECLARATOR (1.6.196; [class.union.anon], clang's `BuildAnonymousStructOrUnion`;
+  `dr_anon_records/2`, `dr_an_words/6`, `dr_an_member/4`), read from the file's tokens: outside a class `class { int a; };` is `anonymous structs
+  and classes must be class members`, and a union at namespace scope with no `static` its own error; in the record a private or
+  protected member, a member function, a type, a static object, a friend and a template are each an error in clang's words, the
+  static object's first; then `declaration does not declare anything [-Wmissing-declarations]` of an empty one. A class's member
+  and a file's declaration of type words or qualifiers alone, `int;`, `const;`, is that warning, and `typedef int;` in a class
+  `typedef requires a name`, which the reader takes there now (`ccl_member_nothing//0`) -- it stopped there. The lowering's word
+  is C's and a block's: a class's `enum K : int;` said it, a false warning. The reader's refusal of the first such record at
+  file scope (1.6.191) stays for a file that is no compiled one. `test/c/group196/B/anonrec1.cpp`, `anonrec2.cpp`,
+  `memnothing1.cpp`, `opaquenum1.cpp`, `filenothing1.cpp`. (1.6.196)
+- A CHAINED COMPARISON IS A WARNING THAT IS AN ERROR BY DEFAULT (1.6.196; clang 23's -Wparentheses, `chained comparison 'X < Y <
+  Z' does not behave the same as a mathematical expression`; `dr_chain_words/2`, `dr_chain_scan/4`): C's are read from the
+  file's tokens with the macros' bodies in place -- a comparison whose left operand is a comparison in no parentheses -- wherever
+  they stand, a file's constants among them; `-Wno-parentheses` and `-w` turn it off, `-Wno-error=parentheses` makes it a
+  warning (`err(Flag)`, `dr_err_flag/1`, `dr_err_state/2`). A file that loads a macro file is read by the lowering's candidate
+  alone (`chain/2`), since its `<` may open a type's arguments, and so is C++'s. `test/c/group196/B/chain1.c`, `chain2.c`,
+  `chain3.cpp`. (1.6.196)
 - ... strncat'S SIZE (1.6.125; clang's `CheckStrncatArguments`, -Wstrncat-size; `ir_strncat_call/2`,
   `ir_strncat_warn/3`, `ir_strip_casts/2`, `ir_same_name/2`): the size that is the sizeof of the destination,
   `strncat(buf, src, sizeof(buf))`, or that less the destination's length, `sizeof buf - strlen(buf)`, is `the value of
@@ -25580,9 +25626,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   a global's `sizeof`'s (a function's `sizeof`'s since 1.6.191), says none where clang says its word; a sizeof division and a
   logical not in a global's initializer say none, which no lowering of an expression reaches; a
   typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
-  them first; a C++ class's member declaration that declares nothing says none, and C++'s
-  `class { int a; };` at file scope is taken where clang++ refuses it twice, and `struct {};` says no `declaration does not declare
-  anything` after its error (a struct of no name is refused since 1.6.191). OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
+  them first; an anonymous struct's member that a class has already (`member of anonymous struct
+  redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
   are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; a library
   header's deprecated function says clang's first note and not `expanded from macro '__attribute_deprecated__'`; the
   attribute on a function of no value says none at a header's prototype. OF 1.6.125'S WARNINGS: a deprecated record or
@@ -25594,10 +25639,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   after an item that elides a brace says none, and one in a compound literal or in a later declarator's list stands at
   the statement's line; a name that a macro writes beside the same name
   written in its statement has no note `expanded from macro`; the attribute of a declaration after the use counts,
-  where clang takes those before it. `volatile` alone on a declaration of a tag alone says none, where
-  clang 23 says it with no place; `restrict`, `inline` and a storage word beside `typedef` there are clang's errors, not
-  said; `attribute declaration must precede definition` is not said of a name that a macro writes; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --,
-  nor has `'hot' and 'cold' attributes are not compatible`. A memory function's size says no
+  where clang takes those before it. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
   `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone.
   Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the

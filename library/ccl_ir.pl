@@ -2349,12 +2349,45 @@ ir_ptr_warn(_, _, _, _).
 %% after the promotions; a signed target holds its own range, an unsigned one its width's values and the negative ones that fit
 %% its width as signed (`unsigned u = -1;' is the sign's warning, which clang says not by default), and `_Bool' every value.
 %% It built with no word
+ir_const_conv_warn(E, _, T) :- ir_conv_arms(E, T, As), !, forall(member(X-XT, As), ir_const_conv_warn(X, XT, T)).
 ir_const_conv_warn(E, ET, T) :- ir_const_conv_word(E, ET, T, W), !, ir_warn(W).
 ir_const_conv_warn(_, _, _).
+%% ... a conditional's arms, each fed to the target, one that a constant condition drops aside (1.6.196; clang's
+%% CheckConditionalOperator): `char c = b ? 300 : 1;' said nothing
+ir_conv_arms(cond(C, A, B), T, As) :- catch(ccl_is_arith(T), _, fail), ( catch(ccl_const_eval(C, V), _, fail) -> ( V == 0 -> Xs = [B] ; Xs = [A] ) ; Xs = [A, B] ), ( catch(( ccl_type_of(cond(C, A, B), CT), ccl_is_float(CT) ), _, fail) -> Fl = yes ; Fl = no ),
+    findall(X-XT, ( member(X, Xs), catch(ccl_type_of(X, XT), _, fail), \+ ( Fl == yes, catch(ccl_is_integer(XT), _, fail) ) ), As0),   % an integer arm of a floating conditional is converted to its type, the conditional's own word
+    ( nb_current('$ir_xroot', in) -> reverse(As0, As) ; As = As0 ).   % in an expression that turns its words back (ir_ca_root/1), from the right
 ir_const_conv_word(E, _, T, W) :- ir_lit_past64(E), !, ULL = base([], [unsigned, long, long]), ir_const_conv_word(cast(ULL, E), ULL, T, W).   % a literal past 64 bits is clang's unsigned long long of its low bits after its error (1.6.188, pp_big_past64/1)
+ir_const_conv_word(E, ET, T, null_expr(B)) :- ccl_lang(c), ir_null_expr(E, ET, T), !, ir_type_aka(T, B).
 ir_const_conv_word(E, ET, T, W) :- ir_uchar_conv_word(E, ET, T, W), W \== none, !.
 ir_const_conv_word(E, ET, T, W) :- ET \== unknown, catch(( ccl_resolve_type(ET, RT), ir_const_conv(E, RT, T, W0) ), _, fail), !, ir_const_conv_source(ET, RT, W0, W1), ir_enum_conv_source(E, RT, W1, W).
+ir_const_conv_word(E, ET, T, W) :- catch(ir_int_float(E, ET, T, W), _, fail), !.
 ir_const_conv_word(E, _, T, W) :- catch(ir_lit_conv(E, T, W), _, fail).
+%% ... A NULL POINTER CONSTANT THAT IS NO LITERAL ZERO (1.6.196; C17 6.3.2.3/3, an integer constant expression of value 0; clang's
+%% -Wnon-literal-null-conversion): `int *p = 1 - 1;', `'\0'', `(int)0' and an enumerator of value zero are `expression which evaluates
+%% to zero treated as a null pointer constant of type 'int *'' at an initializer, an assignment, an argument and a return, in
+%% whatever type; `0', `0L' and `(void *)0' are not. None said it, and a local pointer's was refused, new memory to the check
+%% (ck_null/1)
+ir_null_expr(E, ET, T) :- nonvar(E), E \= cast(base([], [_, long, long]), ulong(0)), E \= cast(base([], [long, long]), long(0)), E \= int(_), E \= long(_), E \= uint(_), E \= ulong(_), ET \== unknown, catch(( ccl_resolve_type(T, ptr(_, _)), ccl_resolve_type(ET, R), ccl_is_integer(R), ccl_const_eval(E, V), \+ ccl_nonice(E) ), _, fail), V == 0.
+%% ... AN INTEGER CONSTANT THAT ITS FLOATING TARGET DOES NOT HOLD (1.6.196; clang's -Wimplicit-const-int-float-conversion): a
+%% constant of more bits than the target's precision whose conversion rounds is `implicit conversion from 'int' to 'float' changes
+%% value from 16777217 to 16777216', at an initializer, an assignment, an argument, a return and beside a floating operand; the
+%% rounded value is printed as LLVM's APFloat prints it, `1.6777216E+11' past three zeros. None said it, a global's 1.6.106 among
+%% them
+ir_int_float(E, ET, T, int_float(SA, SB, V, V1)) :- ET \== unknown, ccl_resolve_type(T, R), R = base(_, _), ir_int_float_prec(R, P), ccl_resolve_type(ET, RT), ccl_is_integer(RT), ccl_const_eval(E, V0), \+ ( ccl_lang(c), ccl_nonice(E) ),
+    ccl_wide(V0, w(S, M)), ccl_mag_bits_be(M, Bits), length(Bits, N), N > P, length(Hi, P), append(Hi, [Rb|Lo], Bits), ( Rb =:= 1 -> true ; memberchk(1, Lo) ), !,
+    ccl_mag_of_bits_be(Hi, H0), ( Rb =:= 1, ( memberchk(1, Lo) -> true ; last(Hi, 1) ) -> ccl_mag_add(H0, [1], H) ; H = H0 ), Sh is N - P, ccl_mag_shl(H, Sh, M1), ccl_mag_dec(M1, Ds), ir_float_pretty(Ds, P, Cs0),
+    ( S < 0 -> Cs = [0'-|Cs0] ; Cs = Cs0 ), atom_codes(V1, Cs), ( integer(V0) -> V = V0 ; ccl_mag_dec(M, D0), ( S < 0 -> D1 = [0'-|D0] ; D1 = D0 ), atom_codes(V, D1) ), ir_type_aka(ET, SA), ( ccl_lang(cpp) -> TU = T ; ir_canon_top_noq(T, TU) ), ir_type_aka(TU, SB).   % the target's qualifiers C++'s alone
+ir_int_float_prec(R, P) :- ccl_is_float(R), ir_type(R, LL), memberchk(LL-P, [half-11, bfloat-8, float-24, double-53, x86_fp80-64, fp128-113]).
+ir_float_pretty(Ds, P, Cs) :- reverse(Ds, Rv), ir_zeros_off(Rv, 0, Z, Rv1), reverse(Rv1, Sig), length(Sig, ND),
+    (   ( Z > 3 ; ND + Z > P ) -> Sig = [D|Fs], Ex is Z + ND - 1, number_codes(Ex, ECs), ( Fs == [] -> F1 = [0'0] ; F1 = Fs ), append([D, 0'.|F1], [0'E, 0'+|ECs], Cs)
+    ;   Cs = Ds ).
+ir_zeros_off([0'0|Ds], Z0, Z, Rs) :- !, Z1 is Z0 + 1, ir_zeros_off(Ds, Z1, Z, Rs).
+ir_zeros_off(Ds, Z, Z, Ds).
+%% ... beside a floating operand of an arithmetic operator or a comparison, the integer converted to the other's type
+ir_int_float_operands(Op, A, TA, B, TB) :- \+ memberchk(Op, ['&&', '||', '<<', '>>', '%', '&', '|', '^']), !, ir_int_float_operand(A, TA, TB), ir_int_float_operand(B, TB, TA).
+ir_int_float_operands(_, _, _, _, _).
+ir_int_float_operand(E, ET, T) :- ( catch(( ir_unqual(T, TU), ir_int_float(E, ET, TU, W) ), _, fail) -> ir_warn(W) ; true ).
 ir_lit_past64(E) :- nonvar(E), E =.. [K, big(A)], memberchk(K, [int, uint, long, ulong]), catch(pp_big_past64(A), _, fail), !.
 %% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
 %% the declared callee and the argument's index ('$ir_arg_note', ir_arg_note/2), the driver's to place (dr_arg_line/5); `g(1, 2),
@@ -2404,6 +2437,7 @@ ir_vol_quals(arr(_, E), Q) :- !, catch(ccl_resolve_type(E, R), _, fail), ir_vol_
 ir_uchar_size(char8_t, 1).
 ir_uchar_size(char16_t, 2).
 ir_uchar_size(char32_t, 4).
+ir_site_conv_warn(passing, E, _, T) :- ir_conv_arms(E, T, As), !, forall(member(X-XT, As), ir_site_conv_warn(passing, X, XT, T)).   % an argument's arms (1.6.196)
 ir_site_conv_warn(passing, E, ET, T) :- nb_current('$ir_arg_note', a(C, _, I, _)), ir_const_conv_word(E, ET, T, W), !, ir_warn(noted(W, arg(C, I))).
 ir_site_conv_warn(_, E, ET, T) :- ir_const_conv_warn(E, ET, T).
 %% C AND C++: A FLOATING LITERAL FOR AN INTEGER (1.6.106; clang's -Wliteral-conversion): a literal, `-' before it too, whose value
@@ -3566,7 +3600,7 @@ ir_expr_(bin(Op, A, B), V, T, BL) :- memberchk(Op, ['==', '!=']), ccl_type_of(A,
     ( ir_fp_ll(EL) -> Cmp = 'fcmp oeq' ; Cmp = 'icmp eq' ),                                       % an integer complex compares its integer components (0.103)
     ir_fresh(C1), ir_ins([C1, ' = ', Cmp, ' ', EL, ' ', Ar, ', ', Br]), ir_fresh(C2), ir_ins([C2, ' = ', Cmp, ' ', EL, ' ', Ai, ', ', Bi]),
     ir_fresh(C3), ir_ins([C3, ' = and i1 ', C1, ', ', C2]), ( Op == '==' -> C = C3 ; ir_fresh(C), ir_ins([C, ' = xor i1 ', C3, ', true']) ), ir_truth(C, V, T, BL).
-ir_expr_(bin(Op, A, B), V, T, LL) :- ir_cmp_op(bin(Op, A, B), _), !, ir_warn_mark(M0), ir_expr(A, VA, TA, LA), ir_warn_mark(M1), ir_expr(B, VB, TB, LB), ir_warn_mark(M2), ir_cmp_warn(Op, A, TA, B, TB), ir_ca_blocks([M0, M1, M2], keep),
+ir_expr_(bin(Op, A, B), V, T, LL) :- ir_cmp_op(bin(Op, A, B), _), !, ir_warn_mark(M0), ir_expr(A, VA, TA, LA), ir_warn_mark(M1), ir_expr(B, VB, TB, LB), ir_warn_mark(M2), ir_cmp_warn(Op, A, TA, B, TB), ir_int_float_operands(Op, A, TA, B, TB), ir_ca_blocks([M0, M1, M2], keep),
     ( ( ir_vec_ll(LA) ; ir_vec_ll(LB) ) -> ir_vec_cmp(Op, VA, TA, LA, VB, TB, LB, V, T, LL) ; ir_cmp_values(Op, VA, TA, LA, VB, TB, LB, C), ir_truth(C, V, T, LL) ).   % a vector's comparison is its mask (0.162)
 ir_expr_(bin(Op, A, B), V, T, LL) :- memberchk(Op, ['+', '-', '*', '/']), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ( ccl_is_complex(TA0) ; ccl_is_complex(TB0) ), !,   % COMPLEX ARITHMETIC (Annex G's formulas without the special cases; 0.100)
     ccl_complex_usual(TA0, TB0, T), ir_type(T, LL), ir_complex_elem(LL, EL),
@@ -3700,8 +3734,8 @@ ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C
     ; \+ ccl_lang(cpp), ccl_is_integer(TA), ccl_is_pointer(TB) -> T = TB   % C: an integer beside a pointer is the pointer (1.6.114): `c ? 7 : p' cut the pointer to 32 bits
     ; T = TA ), ir_type(T, LL), ir_cond_mismatch_warn(A, TA, B, TB), ir_uchar_mix_warn(cond, TA, TB),
     ir_label(LT), ir_label(LF), ir_label(LE), ir_cond(C, CC), ir_end(['br i1 ', CC, ', label %', LT, ', label %', LF]), ir_warn_mark(M1),
-    ir_block(LT), ir_dead_when(C, zero, ir_expr(A, VA0, TA1, LA)), ir_convert(VA0, TA1, LA, T, LL, VA), ir_arm_join(VA, ['br label %', LE], InA), ir_warn_mark(M2),
-    ir_block(LF), ir_dead_when(C, nonzero, ir_expr(B, VB0, TB1, LB)), ir_convert(VB0, TB1, LB, T, LL, VB), ir_arm_join(VB, ['br label %', LE], InB),
+    ir_block(LT), ir_dead_when(C, zero, ir_expr(A, VA0, TA1, LA)), ir_int_float_operand(A, TA1, T), ir_convert(VA0, TA1, LA, T, LL, VA), ir_arm_join(VA, ['br label %', LE], InA), ir_warn_mark(M2),
+    ir_block(LF), ir_dead_when(C, nonzero, ir_expr(B, VB0, TB1, LB)), ir_int_float_operand(B, TB1, T), ir_convert(VB0, TB1, LB, T, LL, VB), ir_arm_join(VB, ['br label %', LE], InB),
     ir_block(LE), ir_phi(LL, [InA, InB], V), ir_ca_blocks([M0, M1, M2], rev).
 ir_expr_(comma(A, _), _, _, _) :- ir_vol_disc(A), fail.   % its left operand thrown away (1.6.183)
 ir_expr_(comma(A, B), V, T, LL) :- !, ( nb_current('$ir_line', L0) -> true ; L0 = 0 ), ir_expr(A, _, _, _), ir_dep_at(L0, ir_comma_warn(A)), ir_expr(B, V, T, LL).   % the left operand's own words, then the comma's, as clang's parse says them (1.6.168), at the line where the comma's expression began: a statement expression on the left moves the line
@@ -3795,7 +3829,7 @@ ir_assign('=', L, R, Slot, V, LT, LL) :- !, ir_c_assignable(L), ir_warn_mark(M0)
 %% RIGHT operand comes first, then the place and the load of the left (0.197, as `='): `n += next()' over a next() that
 %% increments n read the n it left, where the load came before the call.
 ir_assign(Op, L, R, Slot, V, LT, LL) :-
-    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_arith_warn(BinOp, L, LT, R, RT), ir_uchar_mix_warn(compound(BinOp), LT, RT),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
+    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_arith_warn(BinOp, L, LT, R, RT), ir_int_float_operand(R, RT, LT), ir_uchar_mix_warn(compound(BinOp), LT, RT),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
     (   ir_atomic_binop(BinOp, RmwOp0), atom(Slot), ir_atomic_q(LT), ( ir_int_ll(LL) ; memberchk(LL, [float, double, half, fp128]), memberchk(RmwOp0, [add, sub]) )   % `x += n' on an `_Atomic' object: one atomicrmw (0.99), a float's `fadd' or `fsub' (0.206; C17 6.5.16.2/3)
     ->  ir_rmw_fp(LL, RmwOp0, RmwOp), ir_convert(RV0, RT, RL, LT, LL, RV), ir_fresh(Old), ir_ins([Old, ' = atomicrmw ', RmwOp, ' ptr ', Slot, ', ', LL, ' ', RV, ' seq_cst']),
         ir_fresh(V), ir_ins([V, ' = ', RmwOp, ' ', LL, ' ', Old, ', ', RV])
@@ -4042,13 +4076,14 @@ ir_load_or_decay(Addr, T, LL, V) :-
 ir_load_op(T, Op) :- ( ir_volatile_q(T) -> Op = ' = load volatile ' ; Op = ' = load ' ).   % a volatile object's load (0.201, ir_volatile_q/1)
 
 ir_expr_i1(bin(Op, A, B), C) :-
-    ir_warn_mark(M0), ir_expr(A, VA, TA, LA), ir_warn_mark(M1), ir_expr(B, VB, TB, LB), ir_warn_mark(M2), ir_cmp_warn(Op, A, TA, B, TB), ir_ca_blocks([M0, M1, M2], keep),
+    ir_warn_mark(M0), ir_expr(A, VA, TA, LA), ir_warn_mark(M1), ir_expr(B, VB, TB, LB), ir_warn_mark(M2), ir_cmp_warn(Op, A, TA, B, TB), ir_int_float_operands(Op, A, TA, B, TB), ir_ca_blocks([M0, M1, M2], keep),
     ( ( ir_vec_ll(LA) ; ir_vec_ll(LB) ) -> ir_fail(vector_condition(Op)) ; ir_cmp_values(Op, VA, TA, LA, VB, TB, LB, C) ).   % a vector's comparison is no truth value (0.162)
 %% C'S POINTER COMPARED WITH AN INTEGER (1.6.105; C17 6.5.9/2 and 6.5.8/2, constraints that clang takes with a warning): an integer that
 %% is no null pointer constant beside a pointer, an array or a function -- each named by its pointer, the operands in their order --
 %% is `comparison between pointer and integer ('int *' and 'int') [-Wpointer-integer-compare]', and `<', `>', `<=' and `>=' are
 %% `ordered comparison between pointer and integer (...)', which no group names; a character constant zero is `comparing a pointer
 %% to a null character constant; did you mean to compare to (void *)0? [-Wpointer-compare]'. Each was compared with no word
+ir_cmp_warn(Op, A, _, _, _) :- ( ccl_lang(cpp) -> true ; nb_current('$ccl_macro_file', yes) ), memberchk(Op, ['<', '>', '<=', '>=']), A = bin(Op1, _, _), memberchk(Op1, ['<', '>', '<=', '>=']), nb_getval('$ir_line', L), ir_kw_warn(chain(Op1, Op), L), fail.   % a chained comparison (1.6.196), C's by the file's tokens alone (dr_chain_words/2)
 ir_cmp_warn(Op, A, _, B, _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_lnot_warn(Op, A, B), fail.   % a logical not on its left (1.6.123), said first, as clang's CheckCompareOperands says it
 ir_cmp_warn(Op, A, TA, B, TB) :- ir_cmp_more(Op, A, TA, B, TB), fail.
 %% ... A COMPARISON AGAINST A STRING LITERAL, AND C'S COMPARISON OF TWO POINTERS TO OTHER TYPES (1.6.123; clang's -Wstring-compare and
@@ -4240,7 +4275,7 @@ ir_fcmp_pred('==', oeq). ir_fcmp_pred('!=', une). ir_fcmp_pred('<', olt). ir_fcm
 %% a binary arithmetic/bitwise/shift operator over a lowered left operand, and over two lowered operands (ir_binary_v/10,
 %% a compound assignment's, whose right operand is evaluated first)
 ir_binary(Op, A, VA, TA, LA, B, V, T, LL) :- ir_expr(B, VB, TB, LB),
-    ir_operand_shown(A, TA, SA), ir_operand_shown(B, TB, SB), ir_binary_operands(Op, SA, TA, LA, SB, TB, LB), ir_arith_warn(Op, A, TA, B, TB), ir_prec_warn(Op, A, B),
+    ir_operand_shown(A, TA, SA), ir_operand_shown(B, TB, SB), ir_binary_operands(Op, SA, TA, LA, SB, TB, LB), ir_arith_warn(Op, A, TA, B, TB), ir_int_float_operands(Op, A, TA, B, TB), ir_prec_warn(Op, A, B),
     ir_binary_v(Op, VA, TA, LA, VB, TB, LB, V, T, LL).
 %% C'S SHIFT BY A CONSTANT PAST ITS LEFT OPERAND'S WIDTH OR BELOW ZERO, AND C'S INTEGER DIVISION BY A CONSTANT ZERO (1.6.105; C17 6.5.7/3
 %% and 6.5.5/5, undefined behaviour that clang warns of): `shift count >= width of type [-Wshift-count-overflow]', the promoted
@@ -4932,7 +4967,11 @@ ir_record_arm(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), ( S = str
 %% empty body' with clang's note, at the `;'. The read keeps no parentheses and no `;''s line, so each is a candidate here, the K-th
 %% of its kind at its statement's line ('$ir_kw_seen'), and the driver finds it among the file's tokens, its line there, and says
 %% none where the parentheses wrap the assignment or the `;' stands on a line of its own (dr_token_line/4)
-ir_cond_word(K, L, C) :- ( C = assign('=', _, _) -> ir_kw_warn(assign_cond(K), L) ; true ).
+ir_cond_word(K, L, C) :- ( C = assign('=', _, _) -> ir_kw_warn(assign_cond(K), L) ; C = bin('==', A, _), catch(ir_paren_eq_left(A), _, fail) -> ir_kw_warn(paren_eq(K), L) ; true ).
+%% ... AND AN EQUALITY THAT THE CONDITION'S OWN PARENTHESES HOLD ALONE (1.6.196; clang's DiagnoseEqualityWithExtraParens,
+%% -Wparentheses-equality): `if ((n == 1))' whose left operand is a place that an assignment may change is `equality comparison with
+%% extraneous parentheses' at its `==', where the file's tokens show the parentheses (dr_token_line/4). It said nothing
+ir_paren_eq_left(A) :- ir_cmp_assignable(A), ccl_type_of(A, T), ccl_resolve_type(T, R), \+ R = arr(_, _), \+ ir_const_object_type(R).
 ir_kw_warn(W0, L) :- integer(L), L > 0, W0 =.. [F|As], ( nb_current('$ir_fn', Fn) -> true ; Fn = none ), ( nb_current('$ir_kw_seen', S0) -> true ; S0 = [] ),
     Key = k(Fn, F, As, L), ( memberchk(Key-N0, S0) -> N is N0 + 1 ; N = 1 ), nb_setval('$ir_kw_seen', [Key-N|S0]), append(As, [N], As1), W =.. [F|As1], !, ir_warn(W).
 ir_kw_warn(_, _).
@@ -7503,9 +7542,10 @@ ir_uneval_vla(E) :- catch(ccl_type_of(E, T0), _, fail), catch(ccl_resolve_type(T
 ir_type_has_vla(arr(B, ET)) :- ( nonvar(B), B = vla(_) -> true ; compound(B), \+ catch(ccl_const_eval(B, _), _, fail) -> true ; ir_type_has_vla(ET) ).
 ir_side_effect(E) :- compound(E), \+ ir_sizeof_like(E), ( ir_side_effect_node(E) -> true ; E =.. [_|As], member(A, As), ir_side_effect(A) ), !.
 ir_side_effect_node(assign(_, _, _)).
+ir_side_effect_node(call(id(B), _)) :- ccl_atomic_expr(B, _).   % clang's AtomicExpr (1.6.196)
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
@@ -7557,7 +7597,7 @@ ir_ca_split([], [], []).
 ir_ca_split([W|Ws], N, C) :- ( ir_ca_warn(W) -> C = [W|C1], N = N1 ; N = [W|N1], C = C1 ), ir_ca_split(Ws, N1, C1).
 ir_ca_warn(w(noted(W, _), P, L)) :- !, ir_ca_warn(w(W, P, L)).
 ir_ca_warn(w(mb(_, W), P, L)) :- !, ir_ca_warn(w(W, P, L)).   % C's truth value beside 0 or 1, with its token (1.6.168)
-ir_ca_warn(w(W, _, _)) :- functor(W, F, _), memberchk(F, [range_cmp, bool_cmp, const_conv, lit_conv, lit_range, bitfield_trunc, bitfield_one]).
+ir_ca_warn(w(W, _, _)) :- functor(W, F, _), memberchk(F, [range_cmp, bool_cmp, const_conv, int_float, lit_conv, lit_range, bitfield_trunc, bitfield_one]).
 ir_string_cut(S, S0, S1) :- length(S, L), length(S0, L0), L0 < L, !, S1 = S0.   % the characters that the bound held, where C's warning dropped the rest
 ir_string_cut(S, _, S).
 %% AN ARRAY'S DESIGNATOR NAMES ONE OF ITS ELEMENTS (C17 6.7.9/6, a constraint; 0.302): `[K]' is an integer constant expression,
@@ -8678,7 +8718,7 @@ ir_item(I) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), \+ ccl_lang(c
 ir_item(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_file(L, ir_dep_decl(B, [], noinit)), fail.   % the deprecated names of a record's members (1.6.125)
 ir_item(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_file(L, ir_dep_typedef(Vs)), fail.
 ir_item(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_file(L, ir_dep_expr(E)), fail.
-ir_item(declare(L, B)) :- ir_declares_nothing(B), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setval('$ir_fn', file), nb_setval('$ir_gname', none), ir_warn(no_declaration), fail.   % C's `int;' and `struct { int a; };' (1.6.123)
+ir_item(declare(L, B)) :- \+ ccl_lang(cpp), ir_declares_nothing(B), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), nb_setval('$ir_fn', file), nb_setval('$ir_gname', none), ir_warn(no_declaration), fail.   % C's `int;' and `struct { int a; };' (1.6.123); C++'s are the tokens' (1.6.196, dr_an_nothing/2): a class's `enum K : int;' reaches here as its type's words, and said it
 ir_item(declare(_, base(_, [class(_, N, _, _)]))) :- !, ir_fail(class(N)).
 ir_item(ctor(_, _, _, _, _)) :- !, ir_fail(constructor).
 ir_item(dtor(_, _, _)) :- !, ir_fail(destructor).
