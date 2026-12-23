@@ -1308,7 +1308,12 @@ cpp_note_hdr_fns([function(L, Sto, Ret, operator(Op), Ps, V, Body)|Is]) :- Body 
     cpp_note_hdr_fns([function(L, Sto, Ret, N0, Ps, V, Body)|Is]).
 cpp_note_hdr_fns([I|Is]) :- cpp_note_fns([I]), cpp_note_hdr_fns(Is).
 cpp_fn_put(N, Ps, Body, Origin) :- ( Body == none -> D = no ; D = yes ), cpp_params_key(Ps, K),
-    ( '$cpp_fn'(N, K, _, D, O0), cpp_fn_same_ellipsis(O0, Origin) -> true ; assertz('$cpp_fn'(N, K, Ps, D, Origin)) ).
+    ( '$cpp_fn'(N, K, Ps0, D, O0), cpp_fn_same_ellipsis(O0, Origin) -> ( cpp_params_join(Ps, Ps0, Ps1), Ps1 \== Ps0 -> assertz('$cpp_fn'(N, K, Ps1, D, Origin)) ; true ) ; assertz('$cpp_fn'(N, K, Ps, D, Origin)) ).
+%% THE DEFAULT ARGUMENTS OF A FUNCTION'S DECLARATIONS ARE ONE SET ([dcl.fct.default]/4; 1.6.196): a parameter's default is the one that
+%% any of them gives. `int d(int a, int b = 5); int d(int a, int b) { ... }' called `d(1)' with ONE argument, where a function of one
+%% definition is called by its own name and the declaration's defaults were noted under none (cpp_note_join_defaults/3)
+cpp_params_join([], [], []).
+cpp_params_join([P|Ps], [Q|Qs], [R|Rs]) :- ( P = param(_, _, _) -> R = P ; Q = param(_, _, D), P = param(T, N) -> R = param(T, N, D) ; R = P ), cpp_params_join(Ps, Qs, Rs).
 %% two noted functions of one name and key are one where both have the ellipsis or neither has it (1.6.38, below)
 cpp_fn_same_ellipsis(O1, O2) :- ( cpp_fn_variadic(O1) -> cpp_fn_variadic(O2) ; \+ cpp_fn_variadic(O2) ).
 %% GCC'S ALIAS WHOSE TARGET IS THE ITANIUM NAME OF WHAT THE PROGRAM DEFINES (1.6.58; GCC's manual, Common Function Attributes,

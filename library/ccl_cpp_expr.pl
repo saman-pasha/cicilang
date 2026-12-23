@@ -1668,6 +1668,7 @@ cpp_call(_, scoped(Path, M), As, _) :- atom(M), cpp_scope_class(Path, C), \+ cpp
 %% and `ov(3)' beside `int (*ov)(int) = dbl;' called the file's `ov(int)', where a name of one function only went to the
 %% local by the lowering's choice alone (cpp_local_fn_pointer/1)
 cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_local_fn_pointer(F), !, cpp_call_value(Ctx, id(F), As, E).
+cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_blk_defaults(F, As, As1), !, cpp_call(Ctx, id(F), As1, E).   % ... and a block's declaration of a function gives its own defaults (1.6.196, cpp_blk_defaults/3)
 %% THE DROP OF A STRUCT OF NO TAG AND NO TYPEDEF (1.6.147, library(ccl_syntax)'s ccl_sdrop_key/4) is the read's own call over the
 %% object's address: each `struct { ... }' is a type of its own in C++, the drop's parameter's another than the object's, and no
 %% overload fitted it
@@ -1857,7 +1858,7 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% whose result is a Box, are clang++'s `no viable conversion from 'Tag' to 'Box<int>'' and `no viable conversion from returned
 %% value of type 'Tag' to function return type 'Box''. Each built, the value converted twice. A class with a constructor
 %% template, whose deduction takes the value as it is, is never asked
-cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_misfit(C, A), !,
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) ), !,
     cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_refuse(L, cpp_no_conversion(K, AS, CS)).
 cpp_copy_init_users(_, _, _, _).
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
@@ -1869,6 +1870,9 @@ cpp_copy_init_conv(I, T, C, [A], [A1]) :- I \= ctor(_), I \= init(_), I \== none
 cpp_copy_init_conv(ctor([_]), T, C, [A], [A1]) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ cpp_ctor_takes_class(C, D),   % ... and a DIRECT-initialization where no
     \+ cpp_converting_ctor(C, A), catch(cpp_conv_result(D, T, _), _, fail), catch(cpp_conv_to(A, T, A1), _, fail), A1 \== A, !.             % converting constructor takes the value at all, its copy constructor's argument ([dcl.init]/17.6.2): `Plain p(Conv{});', `new Plain(Conv{})'
 cpp_copy_init_conv(_, _, _, As, As).
+%% ... a scalar that only an explicit constructor of the program's class takes (1.6.196; [class.conv.ctor]/2): `A a = 5;' over `explicit A(int)' was made by it
+cpp_explicit_alone(C, A) :- \+ cpp_lib_class(C), A \== nullptr, A \= init(_), \+ '$cpp_mt'(C, ctor, _, _), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, R), _, fail), ( ccl_is_arith(R) -> true ; R = ptr(_, _) ),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1), Ps \== [], !, \+ catch(cpp_converting_ctor(C, A), _, fail).
 cpp_copy_init_misfit(C, A) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ '$cpp_mt'(C, ctor, _, _),
     \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_ctor_takes_class(C, D), cpp_converting_ctor(C, A).
 cpp_ctor_takes_class(C, D) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1),

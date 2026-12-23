@@ -448,3 +448,12 @@ redecl|w|redecl5.cpp|
 condundecl|w|condundecl2.c|
 ovlrank|r|ovlrank1.cpp|
 exprnet|w|exprnet1.c|
+cxxforms|w|cxxforms1.cpp|
+cxxforms|w|cxxforms2.cpp|
+cxxforms|r|cxxforms4.cpp|
+dflt|r|dflt1.cpp|
+dflt|r|dflt2.cpp|
+dflt|r|dflt3.cpp|
+dflt|r|dflt4.cpp|
+dflt|r|dflt5.cpp|
+cxxforms|f|cxxforms3.cpp|

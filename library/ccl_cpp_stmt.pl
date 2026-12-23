@@ -1945,19 +1945,14 @@ cpp_agg_defaults(Obj, Defs) :- catch(( ccl_type_of(Obj, T), cpp_class_of_type(T,
 %% as `a', `use of undeclared identifier 'a'', and `Y y = Y(5);' as a call of `Y'. The global's road desugars them so
 %% (cpp_agg_default/3); a constructor's are its body's statements
 cpp_agg_dmis(C, Obj, Defs0, Defs) :- findall(M-D, ( member(M-D0, Defs0), once(cpp_agg_dmi(C, Obj, D0, D)) ), Defs).
-cpp_agg_dmi(C, Obj, D0, D) :- cpp_dmi_members(C, D0, D00), catch(cpp_in_class(C, cpp_agg_default(C, D00, D1)), error(not_lowered(_), _), fail), !, cpp_this_is(D1, addr(Obj), D).
+cpp_agg_dmi(C, Obj, D0, D) :- cpp_dflt_unhide(D0, C, D00), ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),   % `this' has its type there: `int n = v.size();' over a class member had no type to ask (1.6.196)
+    ( catch(cpp_in_class(C, cpp_agg_default(C, D00, D1)), error(not_lowered(_), _), fail) -> cpp_dmi_leave ; ccl_scope_pop, fail ), !, cpp_this_is(D1, addr(Obj), D).
 cpp_agg_dmi(_, _, D, D).
+cpp_dmi_leave :- nb_getval('$ccl_scope', [F|_]), ccl_fr_list(F, Es), ccl_scope_pop, forall(( member(N-T, Es), N \== this, atom(N) ), ccl_declare(N, T)).   % the temporaries that it made are the function's
 %% A MEMBER'S NAME IN A DEFAULT MEMBER INITIALIZER IS THE MEMBER, WHATEVER LOCAL THE FUNCTION HAS OF THAT NAME (1.6.133;
 %% [basic.scope.class]/1, [class.mem.general]/12): the initializer is desugared where the aggregate is made, among the function's
 %% locals, so `int &r = x;' in `struct A { int x; int &r = x; }' bound r to the local `x' of the function that wrote `A a{1};' --
-%% each data member's bare name that a local hides is written `this->x' first
-cpp_dmi_members(C, D0, D) :- ( catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), findall(M, ( member(member(_, M, _), Data), atom(M), cpp_local(M) ), Ms), Ms \== [] -> cpp_dmi_subst(D0, Ms, D) ; D = D0 ).
-cpp_dmi_subst(X, _, X) :- var(X), !.
-cpp_dmi_subst(id(M), Ms, arrow(this, M)) :- atom(M), memberchk(M, Ms), !.
-cpp_dmi_subst(X, Ms, Y) :- compound(X), !, X =.. [F|As], cpp_dmi_subst_l(As, Ms, Bs), Y =.. [F|Bs].
-cpp_dmi_subst(X, _, X).
-cpp_dmi_subst_l([], _, []).
-cpp_dmi_subst_l([A|As], Ms, [B|Bs]) :- cpp_dmi_subst(A, Ms, B), cpp_dmi_subst_l(As, Ms, Bs).
+%% each name that a local hides is written as the class's or the file's first (cpp_dflt_unhide/3, 1.6.196)
 cpp_this_is(X, _, X) :- var(X), !.
 cpp_this_is(this, P, P) :- !.
 cpp_this_is(id(this), P, P) :- !.
