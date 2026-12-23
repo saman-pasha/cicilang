@@ -672,7 +672,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
     dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
     nb_setval('$ccl_top_missing', none),
-    ccl_rc_begin, ( ( ccl_lang_of_file(F, cpp) ; nb_current('$ccl_lang_forced', cpp) ; nb_current('$ccl_why', yes) ; memberchk(ast, Options) ) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
+    ccl_rc_begin, ( ( nb_current('$ccl_why', yes) ; memberchk(ast, Options) ) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
     (   dr_catch(ccl_read_whole(F, AST), E1, (dr_read_stopped(F, E1), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   nb_setval('$ccl_goon', no), dr_missing_first(F, AST, ML), dr_soft_say(F, ML), dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
