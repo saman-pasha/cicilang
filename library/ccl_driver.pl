@@ -170,7 +170,7 @@ dr_setup(Options, Flags) :-
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
-    ( memberchk(aligned_alloc, Options) -> nb_setval('$ccl_aligned_alloc', yes) ; nb_setval('$ccl_aligned_alloc', no) ), ( findall(FV, member(visibility(FV), Options), FVs), last(FVs, FV1) -> nb_setval('$ccl_fvis', FV1) ; nb_setval('$ccl_fvis', none) ),   % -fvisibility=K, the last (1.6.196, ir_vis_word/5)
+    ( memberchk(aligned_alloc, Options) -> nb_setval('$ccl_aligned_alloc', yes) ; nb_setval('$ccl_aligned_alloc', no) ), ( findall(SD, member(static_dtors(SD), Options), SDs), last(SDs, no) -> nb_setval('$ccl_no_static_dtors', yes) ; nb_setval('$ccl_no_static_dtors', no) ), ( findall(FV, member(visibility(FV), Options), FVs), last(FVs, FV1) -> nb_setval('$ccl_fvis', FV1) ; nb_setval('$ccl_fvis', none) ),   % -fvisibility=K, the last (1.6.196, ir_vis_word/5)
     % -faligned-allocation (1.6.164, cpp_aligned_check/1)
     ( findall(EL, member(error_limit(EL), Options), ELs), last(ELs, EL1), integer(EL1) -> nb_setval('$dr_error_limit', EL1) ; nb_setval('$dr_error_limit', 19) ),   % -ferror-limit=N, the last; clang's driver gives 19 (1.6.169, dr_error_count/0)
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
@@ -3517,7 +3517,7 @@ dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0,
     ( ( F == Last ; nb_current('$dr_note_file', NF0), NF0 == F ), \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F), nb_setval('$dr_chain_owed', none) ), nb_setval('$dr_note_file', none), dr_warn_level(Fl, K, Fl1),   % a note's file is the last place said, as clang's (1.6.159): a word after a note in its header says no chain again   % a warning or, by -Werror, an error (1.6.120)
     dr_place(F, L), write(': '), write(K), write(': '), write(M), write(Fl1), nl, dr_mnote_say, dr_warn_note(What, F, L).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
-dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(n(NL, W), Ns), dr_note_line(F, NL, [W])).   % 1.6.196 (ir_say/2)
+dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = n(NL, W) -> dr_note_line(F, NL, [W]) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
 dr_warn_note(lib_redecl(N, W), F, L) :- !, dr_note_line(F, L, ['\'', N, '\' is a builtin with type ', W]).   % 1.6.159 (ir_lib_redecl/4)
 dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).   % 1.6.126 (ir_seen_fn_note/4)

@@ -14,3 +14,7 @@ cconv|r|cconv1.c|-O2
 cconv|r|cconv2.cpp|-rdynamic -Wl,--no-as-needed -lc++abi
 cconv|r|cconv3.c
 cconv|r|cconv4.c
+destroy|r|destroy1.cpp|-Wl,--no-as-needed -lc++abi
+destroy|r|destroy1.cpp|-Wl,--no-as-needed -lc++abi -fno-c++-static-destructors
+nothrow|r|nothrow1.cpp|-Wl,--no-as-needed -lc++abi
+nothrow|w|nothrow1.cpp

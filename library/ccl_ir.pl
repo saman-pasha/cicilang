@@ -96,7 +96,7 @@ ccl_lowering_version(349).   % 349 (1.6.195): the words of a C++ program's own f
 %% ccl_lowering_version(41).   % 41: a literal past 2^60 spelled whole; 40.   % 40: a base clause naming a bound type parameter takes its class, a scope name is the class's own typedef first (libc++ 18), -lc++ on Linux; 39: C23 (_BitInt as iN, the overflow builtins, unreachable), a VLA at run time, thread_local, the wide literals, [[assume]]; 38: a conditional over two lvalues is an lvalue, and its address the phi of theirs;  % 37: wchar_t, char16_t and char32_t have LLVM types, and a function template's shipped instance its Itanium symbol;  % 36: an rvalue prefers `T &&' where a TEMPLATE's candidate is judged (cpp_ref_rank), so std::get answers `int &&' and not `int &';  % 35: a CAST TO A REFERENCE converts from the operand's class to the cast's own target, so a reference or a pointer to a SECOND base is offset (ir_ref_to);  % 34: an empty class is one byte, an `alignas' one padded to its alignment, and a `[[no_unique_address]]' empty member a zero-sized element -- every struct's shape may move
 
 ccl_ir_units(Units00, IR) :-
-    ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
+    ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MA, MS), member(mt(_, ML, MA, MS), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
     nb_setval('$ir_darwin_pre', no), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -6345,6 +6345,7 @@ ir_bits_to(LL, IL, V, W) :- ir_fresh(W), ir_ins([W, ' = bitcast ', LL, ' ', V, '
 %% back as the struct; a struct argument is handed over the same way
 ir_call_(Callee, RT, Ps, Var, Args, V) :- ir_cc_in(RT, CC0), ir_call_cc(Callee, RT, Ps, Var, Args, V), ir_cc_out(CC0).
 ir_call_cc(Callee, RT, Ps, Var, Args, V) :-
+    nb_getval('$ir_musttail', MT), nb_setval('$ir_musttail', no),
     ir_ret_abi(RT, RetAbi),
     nb_getval('$ir_sret_into', Into), nb_setval('$ir_sret_into', none),   % THE DESTINATION OF THIS CALL'S RESULT, if its consumer named one (ir_init, the return of a call): read first, so that no call in the arguments takes it
     (   ( RetAbi = memory(_, _) ; RetAbi = indirect(_, _) )
@@ -6353,7 +6354,9 @@ ir_call_cc(Callee, RT, Ps, Var, Args, V) :-
     ir_regs_start(RetAbi, R0), ir_args_noted(Callee, Ps, ir_args_(Args, Ps, R0, Parts0, PLLs0)), append(Lead, Parts0, Parts), append(LeadLL, PLLs0, PLLs), ir_join(Parts, ', ', ArgTxt),
     ( RetAbi == scalar, CL \== void -> ir_ext(RT, CL, RE) ; RE = none ), ir_ext_ret(RE, CL, CLA),
     ( ir_variadic(Var) -> ( PLLs == [] -> PL = '...' ; ir_join(PLLs, ', ', PL0), atom_concat(PL0, ', ...', PL) ), atomic_list_concat([CLA, ' (', PL, ')'], Sig0) ; Sig0 = CLA ), ir_cc_ll(RT, CCW), ( CCW == '' -> Sig = Sig0 ; atom_concat(CCW, Sig0, Sig) ),
-    (   CL == void
+    (   MT == yes -> ir_run_defers(all), ( Callee = nothrow(C1) -> true ; C1 = Callee ), V = none,   % the call and the return after it, with nothing between them (1.6.196)
+        ( CL == void -> ir_ins(['musttail call ', Sig, ' ', C1, '(', ArgTxt, ')']), ir_end(['ret void']) ; ir_fresh(R0m), ir_ins([R0m, ' = musttail call ', Sig, ' ', C1, '(', ArgTxt, ')']), ir_end(['ret ', CL, ' ', R0m]) )
+    ;   CL == void
     ->  ir_emit_call(none, Sig, Callee, ArgTxt),
         ( RetAbi == scalar -> V = none ; Into \== none -> V = Sret ; ir_fresh(V), ir_ins([V, ' = load ', RLL, ', ptr ', Sret]) )
     ;   ir_fresh(R), ir_emit_call(R, Sig, Callee, ArgTxt),
@@ -7879,6 +7882,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_block(LE), ir_run_defers(1), ir_env_pop.
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ir_fail(ret_novalue(F)).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
+ir_stmt_(return(L, E)) :- ir_musttail_at(L, AL, Sp), !, ir_line(L), ir_musttail_drop(L), ir_musttail(L, E, AL, Sp).   % clang's musttail (1.6.196)
 ir_stmt_(return(L, E)) :- nb_getval('$ir_ret', RT), ( RT = ref(_, _) ; RT = rref(_, _) ), !, ir_line(L),   % C++: a reference result is the address
     ir_ref_of(E, P), ir_run_defers(all), ir_end(['ret ptr ', P]).
 %% ... AND A RETURNED ONE IS CONSTRUCTED IN THE RESULT (0.121): a function that returns its class through the hidden pointer builds `return T(args)' over `%agg.result', where it was built in a slot and stored there
@@ -8705,7 +8709,7 @@ ir_switch_body([S|Is], Cases, D) :- ir_stmt(S), ir_switch_body(Is, Cases, D).
 
 %% ---- functions and globals -------------------------------------------------------------------
 ir_item(function(FL, _, Ret, Name, Ps, _, _)) :- ccl_lang(cpp), ccl_std_at_least(20), atom(Name), \+ ck_library_fn(Name), is_list(Ps), ir_dep_file(FL, ir_vol_sig_warn(Ret, Ps)), fail.   % a volatile parameter and result (1.6.183, ir_vol_sig_warn/2)
-ir_item('$gnu_folds'(Fs)) :- !, forall(member(X, Fs), ( X = f(F, L, N) -> ir_fold_warn(F, L, N) ; X = c(F, L, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_comma), F, L) ; X = k(F, L, K, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_cmp(K)), F, L) ; X = l(F, L, W, _, At) -> ( At == file -> ir_fold_note(fold_lead(file, W), F, L) ; ir_fold_note(fold_now(W, At), F, L) ) ; X = g(F, L, N, TL) -> ir_fold_note(fold_vla_fn(N, TL), F, L) ; true )).   % C's bounds that fold and are no constant expression (1.6.183, below)
+ir_item('$gnu_folds'(Fs)) :- !, forall(member(X, Fs), ( X = f(F, L, N) -> ir_fold_warn(F, L, N) ; X = c(F, L, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_comma), F, L) ; X = k(F, L, K, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_cmp(K)), F, L) ; X = l(F, L, W, _, At) -> ( At == file -> ir_fold_note(fold_lead(file, W), F, L) ; ir_fold_note(fold_now(W, At), F, L) ) ; X = g(F, L, N, TL) -> ir_fold_note(fold_vla_fn(N, TL), F, L) ; X = w(F, L, W, K, Ns) -> ir_fold_note(fold_lead(file, say(W, K, Ns)), F, L) ; true )).   % C's bounds that fold and are no constant expression (1.6.183, below)
 ir_item(function(_, _, _, operator(Op), _, _, _)) :- !, ir_fail(operator(Op)).                     % C++: the class step's
 ir_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !, ir_fail(member_of_class(Name)).
 ir_item(dtor_def(_, _, _, _)) :- !, ir_fail(destructor).
@@ -9712,6 +9716,27 @@ ir_vis_ll(internal, 'hidden ').
 ir_vis_ll(protected, W) :- ( catch(pp_os(darwin), _, fail) -> W = '' ; W = 'protected ' ).
 %% GCC'S `tls_model("initial-exec")' (1.6.196): LLVM's `thread_local(initialexec)'; it was dropped, each access the general model's
 ir_tls_word(N, T, W) :- ( ir_gattr_any(N, T, tls_model(M)), memberchk(M-L, ['initial-exec'-initialexec, 'local-exec'-localexec, 'local-dynamic'-localdynamic]) -> atomic_list_concat(['thread_local(', L, ') '], W) ; W = 'thread_local ' ).
+%% CLANG'S musttail (1.6.196; clang's Sema::checkMustTailAttr, LLVM's musttail): the return's value is a call -- in parentheses too --
+%% of the function's own type, result and parameters, and it is LLVM's `musttail call' with the `ret' right after it; a value that is
+%% no call and a callee of another type are clang's errors, with the notes of the mismatch and of the attribute
+ir_musttail_at(L, AL, Sp) :- nb_current('$ir_musttails', Ms), Ms \== [], memberchk(m(L, AL, Sp), Ms), !.
+ir_musttail_drop(L) :- nb_getval('$ir_musttails', Ms0), select(m(L, _, _), Ms0, Ms), !, nb_setval('$ir_musttails', Ms).
+ir_musttail(L, E0, AL, Sp) :- ir_musttail_strip(E0, E),
+    (   \+ E = call(_, _), \+ E = comma(_, _) -> atomic_list_concat(['\'', Sp, '\' attribute requires that the return value is the result of a function call'], W), ir_say(L, say(W, error, [])), ir_stmt_(return(L, E0))
+    ;   E = call(F, _), ir_musttail_misfit(F, D, Nt) -> atomic_list_concat(['cannot perform a tail call to function \'', D, '\' because its signature is incompatible with the calling function'], W), atomic_list_concat(['tail call required by \'', Sp, '\' attribute here'], W2), append(Nt, [n(AL, W2)], Ns), ir_say(L, say(W, error, Ns)), ir_stmt_(return(L, E0))
+    ;   nb_getval('$ir_ret_abi', Abi), ( ( Abi = memory(_, _) ; Abi = indirect(_, _) ) -> nb_setval('$ir_sret_into', '%agg.result') ; true ),
+        nb_setval('$ir_musttail', yes), ir_expr(E, V, T), nb_setval('$ir_musttail', no), nb_setval('$ir_sret_into', none), ( ir_terminated(yes) -> true ; ir_musttail_ret(L, E0, V, T) ) ).
+ir_musttail_strip(paren(E0), E) :- !, ir_musttail_strip(E0, E).
+ir_musttail_strip(E, E).
+%% ... a builtin's call is no function's: its value is returned as any other
+ir_musttail_ret(_, _, V, T) :- nb_getval('$ir_ret', RT), ( V == none -> ir_run_defers(all), ir_end(['ret void']) ; ir_convert(V, T, RT, V1), ir_type(RT, LL), ir_scalar_abi_ll(RT, AL), ir_to_abi(LL, AL, V1, V2), ir_run_defers(all), ir_end(['ret ', AL, ' ', V2]) ).
+ir_musttail_misfit(id(N), D, Nt) :- ccl_lang(c), atom(N), \+ sub_atom(N, 0, _, _, '__builtin_'), catch(ccl_declared(N, T0), _, fail), catch(ccl_resolve_type(T0, fn(R, Ps, _)), _, fail), nb_current('$ir_fsig', c(Ret, _, Qs, _)), ck_display_name(N, D), ir_musttail_line(N, NL),
+    (   length(Ps, KP), length(Qs, KQ), KP =\= KQ -> atomic_list_concat(['target function has different number of parameters (expected ', KQ, ' but has ', KP, ')'], W)
+    ;   \+ ir_same_canon(R, Ret) -> ir_type_text(Ret, A), ir_type_text(R, B), atomic_list_concat(['target function has different return type (\'', A, '\' expected but has \'', B, '\')'], W)
+    ;   nth1(I, Ps, P), nth1(I, Qs, Q), arg(1, P, PT), arg(1, Q, QT), \+ ir_same_canon(PT, QT) -> ir_type_text(QT, A), ir_type_text(PT, B), ir_ordinal(I, O), atomic_list_concat(['target function has type mismatch at ', O, ' parameter (expected \'', A, '\' but has \'', B, '\')'], W) ),
+    Nt = [n(NL, W)].
+ir_same_canon(A, B) :- catch(ccl_type_canon(A, K), _, fail), catch(ccl_type_canon(B, K1), _, fail), K == K1.
+ir_musttail_line(N, L) :- ( nb_current('$ir_gdecl', Gs), memberchk(N-L, Gs) -> true ; L = 0 ).
 %% GCC'S `ifunc("resolver")' (1.6.196; GCC's manual): `@f = ifunc i32 (i32), ptr @resolve', a line of its own as an alias's is, the
 %% name noted defined; the resolver is a function that the unit defines, asked at the unit's end as an alias's target is
 ir_ifunc_def(N, T, fn(RT, Ps, Var), Rs) :- ir_gname(N, T, GS), ir_fn_sym(Rs, RS), ir_fn_sig(RT, Ps, Var, RL, _, PLs0), ir_lls_bare(PLs0, PLs), ir_join(PLs, ', ', PL),

@@ -1468,6 +1468,7 @@ cpp_once_thread(B, T) :- ( cpp_thread_local_q(B) ; cpp_thread_local_q(T) ), !.
 cpp_once_guard(B, T, L, N, G, GT, not(id(G)), expr(L, assign('=', id(G), int(1))), block([])) :- cpp_once_thread(B, T), !,
     atom_concat('$tguard.', N, G), GT = base([thread_local], [char]), ccl_declare(G, GT).
 cpp_once_guard(_, _, L, N, G, GT, Acq, Rel, Abort) :- cpp_static_guard(L, N, G, GT, Acq, Rel), cpp_guard_abort(L, G, GT, Abort).
+cpp_once_atexit(_, T, L, N, _, expr(L, cast(base([], [void]), int(0)))) :- cpp_no_destroy(N, T), !.   % (1.6.196)
 cpp_once_atexit(B, T, L, N, DName, expr(L, call(id(F), [cast(FT, id(DName)), cast(VP, addr(id(N)))|As]))) :- cpp_once_thread(B, T), !,
     VP = ptr([], base([], [void])), FT = ptr([], fn(base([], [void]), [param(VP, p)], false)),
     (   pp_os(OS), OS == darwin -> F = '_tlv_atexit', As = [], cpp_math_declared(F, base([], [void]), [param(FT, f), param(VP, p)])
