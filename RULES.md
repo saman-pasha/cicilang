@@ -2495,12 +2495,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_stray_stop/5`), the note of each macro whose text writes it (`dr_stray_notes/3`), and the read goes on as clang's parser skips
   (`ccl_rc_stray/4`): to the `)` of an `if`'s condition or of a parameter list, the `]` of a subscript or an enumerator's `,`, after an expression at the token itself, whose own
   `expected expression` follows the `;`'s word, and otherwise past the statement's `;`, a declaration kept without its value. A literal left
-  open takes the rest of its line, its warning said there and at a `#define` that writes it; `''` is `empty character constant`; a
+  open takes the rest of its line, its warning said there and at a `#define` that writes it (`pp_lit_toks/2`, `ccl_pp_token//3`); a
   character past ASCII is `unexpected character <U+201C>` between tokens, left out, and `not allowed in an identifier` in a name, which goes on
-  with it. A LITERAL WHOSE ESCAPE OR CHARACTERS ARE NONE IS AN ERROR OF ITS LINE (`pp_lit_mend/3`): `\x used with no following hex digits`,
-  `incomplete universal character name`, `invalid universal character`, `wide character literals may not contain multiple characters`. The
-  driver's raw reads of the file go on past such a character and end such a literal at its line (`dr_raw_tokens/2`): the raw lexer took the
-  lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc16.c`. (1.6.203)
+  with it. A literal whose escape or characters are none is a value with its own words (`pp_lit_words/2`, `pp_lit_bad/3`). The driver's raw
+  reads of the file go on past such a character and end such a literal at its line (`dr_raw_tokens/2`, `dr_file_codes/2`): the raw lexer
+  took the lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc16.c`. (1.6.203)
 - FIVE SYNTAX STOPS MORE (1.6.196, `dr_syn_walk/7`): `{ 1, 2, 3;` is `expected '}'` with the note of the list's own
   brace, `f(1, );` `expected expression`, `int if = 3;` and `mytype * ;` `expected identifier or '('` (C++'s `expected
   unqualified-id`), and a statement `retrun 0;` whose name the file writes once, with no directive that could declare
