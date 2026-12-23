@@ -7633,7 +7633,7 @@ ir_us_visit(init(Items)) :- is_list(Items), !, forall(member(item(_, V), Items),
 ir_us_visit(_).
 %% a logical operator, with its two sides as the CFG has them, s(CanBeTrue, CanBeFalse) (ir_cfg_join/6), which the operator over it
 %% asks: a chain of them is walked once (1.6.196) -- each level asked again of every level below it, and that one of those below, so a
-%% condition of 150 `a != N &&' took 146 million steps and one of 300 eight times as many
+%% condition of 75 `a != N &&' took 8 million steps of the engine and one of 150 took 56
 ir_us_logic(Op, A, B, S) :- nb_getval('$us_region', Old), ir_us_alloc(LR), ir_us_alloc(RR),
     nb_setval('$us_region', LR), ir_us_seq(ir_us_rv_sides(A, SA)), SA = s(AT, AF),
     (   ir_us_truth(A, K), ( Op == '&&' -> K =:= 0 ; K =\= 0 ) -> ir_cfg_op(B, BT, BF), SB = s(BT, BF)       % the walk's own fold: the right operand is not evaluated

@@ -4807,7 +4807,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   checks of 1.6.120. (1.6.120)
 - Designated initializers work in arrays and nested (`[3] = x`, `.a.b = y`); a global's list is made positional
   (`ccl_init_norm`, C 6.7.9). `offsetof` folds through members, elements and anonymous members (`ccl_offsetof`).
-  `test/c/run/designated.c`. (0.108)
+  `test/c/run/designated.c`. A GLOBAL UNION KEEPS THE MEMBER THAT ITS LIST GIVES LAST (1.6.196; C17 6.7.9/19): `union u {
+  int i; char c[4]; } u = { .i = 5, .c = { 'a' } };` was 5, the first one, with no word, where clang has 97. The list's
+  slots are kept with the greatest place so far, so an item past every one before it is looked for nowhere, and they are
+  written out sorted by their places (`ccl_init_place/6`, `ccl_init_set/5`, `ccl_init_take/4`).
+  `test/c/group196/P/desig1.c`, `desig2.c`; the growth check's `desig`. (0.108, 1.6.196)
 - Tentative definitions are one object (C 6.9.2; `ir_flush_tentatives`). An array argument to a function without a
   prototype decays. (0.108)
 
@@ -13666,7 +13670,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   aarch64-linux-gnu-gcc under qemu both ways by the cross gate (0.131). (M3, 0.131)
 - AN UNNAMED BIT-FIELD TAKES NO PART IN AN INITIALIZATION, A COPY OR A BINDING (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8,
   [dcl.struct.bind]/5; `ccl_init_at/3`, `ccl_init_left/3`, asked by `ir_init_items/4`, `ir_gelide/4`, `ir_gvalues/4`,
-  `ir_ginit_rec/4`, `ccl_init_place/5`, `ck_slot/6`, `cpp_agg_inits/6`, `cpp_agg_values/3`): `struct { int a; int : 4;
+  `ir_ginit_rec/4`, `ccl_init_place/6`, `ck_slot/6`, `cpp_agg_inits/6`, `cpp_agg_values/3`): `struct { int a; int : 4;
   int b; } z = { k, k + 1 };` in a function gave the second item to the bit-field and b was 0, with no word, and `int :
   0` was `no member named 'anon'`, which the copy of any C++ class with a constructor and an unnamed bit-field was too.
   AN ANONYMOUS STRUCT OF A C++ CLASS, whose members are the class's own, KEEPS ITS BOUNDS (`cpp_anon_bounds/2`): a
@@ -21094,7 +21098,11 @@ in the first topic (The ccllib gate).
   decides. C ALONE: in C++ a condition is converted to bool, clang's builder meets that conversion where it asks for the
   operator, and it knows a constant alone -- `if (i * 0) { k = 1 << 40; }` says its shift's word in C++ --, so C++ keeps
   the constant's rule. Each such word was said. `test/c/cfgknown.c`, `test/cpp/cfgknown.cpp`, `test/c/unsequenced.c`;
-  the driver gate.
+  the driver gate. A CHAIN OF LOGICAL OPERATORS IS WALKED ONCE (1.6.196; `ir_us_logic/4`, `ir_cfg_join/6`,
+  `ir_us_fold/2`): the sequence walk of an operator gives its two sides, whether it can be true and can be false, to the
+  operator over it, made of its operands' sides alone; each level asked the levels below it again, and those the ones
+  below them, so a condition of 75 `a != N &&` took 8 million steps of the engine and one of 150 took 56, where they take
+  1 and 2.7. `test/c/group196/P/logic1.c`; the growth check's `logic`. (1.6.168, 1.6.196)
 - ... A VALUE THROWN AWAY WHERE NO PATH REACHES ITS PART, AND THE ORDER OF A FULL EXPRESSION'S END (1.6.168; clang's
   Expr::isUnusedResultAWarning names a conditional's last arm and a comma's right operand, and Sema::ActOnFinishFullExpr
   says the value thrown away, then CheckCompletedExpr's conversions and comparisons, then the sequence check;
@@ -21526,7 +21534,9 @@ in the first topic (The ccllib gate).
   NAME'S (1.6.196, `dr_defs_walk/3`, `dr_defs_keep/2`): the memo kept the last name's lines alone, so once a macro that the
   file uses held a specifier every identifier that was not the one before walked the whole file, and `-fsyntax-only` was
   quadratic in the file's length -- `#define CTX const int *p, int n` over 400 functions, 1,600 lines, 16 s where it is
-  2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. (1.6.188, 1.6.196)
+  2.9 s now, as with no macro; another program's author reported it. `test/c/group196/G/defs1.c`. The skipped groups are
+  walked beside the lines (`dr_live_line/5`), where each line was held to every group: `test/c/group196/P/macros2.c`, the
+  growth check's `conds`. (1.6.188, 1.6.196)
 - ... A DEPRECATED NAME THROUGH A FUNCTION-LIKE MACRO AND A VALUE THAT A HEADER'S MACRO WRITES (1.6.167;
   `dr_dep_macro/6`, `dr_obj_define_at/4`, `dr_macro_chain/3`, `dr_io_mnote/3`): `#define OLD(x) old(x)` has clang's note
   at the line of the #define that holds the name, as an object-like macro's had (1.6.125); and the note of a
@@ -23470,6 +23480,19 @@ in the first topic (The ccllib gate).
   250 more than 200 s), a global's list of designated items was cut once an item (`ir_gexcess_cut/3`), and a list's items
   were each looked for among the slots of all before them (`ccl_init_norm/3`, now by the greatest place so far). The
   growth check's `xover` and `desig`. (1.6.196)
+- A CHAIN'S TYPE IS ASKED AT EACH OF ITS LEVELS, SO WHAT IT ASKS AT ONE IS SHORT (1.6.196; `ccl_type_of/2`,
+  `ccl_one_arith/1`): the check and the lowering ask the type of `a ? 1 : b ? 2 : ...` and of `a + b + c + ...` at each
+  operator, and the answer walks what is below it. Two operands of one plain type that promotes to itself -- `int`,
+  `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
+  operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
+  (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
+- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 21 forms, each a file that awk writes at N and at 4N lines or
+  names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
+  shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
+  mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED
+  WHAT IT COSTS AT 4N: the count of the engine's steps (`statistics(inferences, N)`) at N and at 2N tells a search in
+  clauses, whatever else runs on the box, and tells nothing of a copy or of a native walk (`memberchk/2`, `length/2`),
+  which the processor time alone shows. (1.6.196)
 - The globals are set once per process (`ccl_ensure_globals/0`) and read bare. `ccl_global/3` calls it first, so code
   that the initialization reaches reads with a bare `nb_current(K, V)` (`ccl_set_has/2`, `ccl_set_new_bucket/2`); else
   the initialization re-enters itself. A global that may be unset is read with `nb_current/2` (cocolog 1.12.0), which

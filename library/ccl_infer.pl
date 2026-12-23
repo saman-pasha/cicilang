@@ -1340,7 +1340,7 @@ ccl_type_of(bin(Op, A, B), T) :- !,
 ccl_type_of(_, unknown).
 %% TWO OPERANDS OF ONE PLAIN TYPE THAT PROMOTES TO ITSELF GIVE THAT TYPE (1.6.196; C17 6.3.1.8/1): what the roads of a conditional
 %% and of an operator come to for an int beside an int, answered before them. The type of a chain is asked at each of its levels
-%% by the check and by the lowering, so a chain of 150 conditionals asked 67,000, each through all the roads
+%% by the check and by the lowering, so a chain of 40 conditionals asked 4,760 types, each through all the roads
 ccl_one_arith(base([], S)) :- memberchk(S, [[int], [long], [double], [unsigned, long], [unsigned]]).
 %% a conditional's type by its arms' types
 ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
