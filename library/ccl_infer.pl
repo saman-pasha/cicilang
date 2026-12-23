@@ -869,10 +869,20 @@ ccl_aligned_for(PT, K) :- ccl_resolve_type(PT, ptr(_, E)), once(( ccl_resolve_ty
 %% `struct sigaction sa = {0};' (glibc's begins with a union) reached LLVM as `sext i32 0 to { i64 }', and `struct P {
 %% struct Q q; int c; } p = {1, 2, 3};' gave q the 1 as its value. The lowering's two roads ask it (ir_init_items,
 %% ir_gelide); only an array member was elided before (0.91, 0.164)
-ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T), _, fail), T \== unknown, ccl_scalar_value_type(T) ), !.
+ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), \+ ccl_built_class(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T), _, fail), T \== unknown, ccl_scalar_value_type(T) ), !.
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   % ... AND IN C++ A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD (1.6.156; [dcl.init.aggr]/16): `O o = { X(), 2 };' over
-    catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), \+ cpp_class_of_type(MT, _), \+ cpp_conv_op(implicit, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
-ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ), !.
+    catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), ( cpp_class_of_type(MT, C) -> XC \== C, \+ ccl_built_class(MT), \+ cpp_derives(XC, C) ; true ), \+ cpp_conv_op(implicit, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
+ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196)
+%% the class of an item as the reader has it, `Q{6}', `E(3)', a name or a call of the type, and its term
+ccl_read_class(V, C, R) :- ( ( V = braced_temp(call(id(N), _)) ; V = call(id(N), _) ), atom(N), catch(ccl_resolve_type(base([], [typedef(N)]), T), _, fail), T = base(_, [R]), ccl_tag_name(R, C) -> true ; catch(( ccl_type_of(V, T0), ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), T = base(_, [R]), ccl_tag_name(R, C) ).
+ccl_tag_name(R, C) :- ( R = struct(C, _) ; R = union(C, _) ; R = class(_, C, _, _) ), atom(C), !.
+%% ... it converts, and the item is the element: by the registered class, else, at the read, where it has a base or a conversion function
+ccl_read_converts(_, XC, C, MT) :- catch(cpp_class_l(XC, _), _, fail), !, ( cpp_derives(XC, C) ; catch(cpp_conv_op(implicit, XC, MT, _, _), _, fail) ), !.
+ccl_read_converts(class(_, _, Bs, Ms), _, _, _) :- ( Bs \== [] -> true ; member(M, Ms), nonvar(M), M = method(_, _, _, operator(conv(_)), _, _, _) ), !.
+ccl_built_class(T) :- ccl_lang(cpp), catch(( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), _, fail), !.   % a class of constructors takes one item, `struct O { M m; int n; } os[2] = {1, 2, 3, 4};' over `M(int)' (1.6.196)
+ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ; R = class(_, _, [], Ms), ccl_class_aggregate(Ms) ), !.
+%% ... the reader's own term of a C++ class with a member function or a destructor that is an aggregate still ([dcl.init.aggr]/1): `P d[] = {1, 2, 3, 4};' has two elements (1.6.196)
+ccl_class_aggregate(Ms) :- is_list(Ms), \+ ( member(M, Ms), nonvar(M), ( M = ctor(_, _, _, _, _) ; M = template(_, _, ctor(_, _, _, _, _)) ; M = access(A), A \== (public) ; ( M = method(_, Q, _, _, _, _, _) ; M = dtor(_, Q, _) ), is_list(Q), memberchk(virtual, Q) ) ).
 %% ... and AN ARRAY'S ELEMENT that is a record or an array, given an item that is no braced list (a scalar; a string only for a
 %% record, since it is a char array's own value): `int a[2][2] = {1, 2, 3, 4};', `struct P ps[2] = {1, 2, 3, 4, 5, 6};'
 ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; catch(ccl_resolve_type(El, arr(_, E1)), _, fail), \+ ccl_string_for(V, E1) ), !.   % a string is a character array's own item, and a row of pointers' first element (1.6.196): `const char *t[2][2] = {"a", "b", {"c", "d"}};' was an IR that LLVM refused

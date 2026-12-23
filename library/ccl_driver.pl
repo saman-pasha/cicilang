@@ -5219,7 +5219,7 @@ dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- ( ccl_lang(c
 dr_anon_records(F, Ws) :- ccl_lang(cpp), dr_tok_file(F, Ts), dr_an_scan(Ts, none, [file], Ws), Ws \== [].
 dr_an_scan([], _, _, []).
 dr_an_scan([T|Ts], P, [C|Cs], Ws) :-
-    ( T = tok(kw, K, L), memberchk(K, [struct, union, class]), Ts = [tok(p, '{', _)|B], dr_an_start(P), dr_group_braces(B, 0, In, [tok(p, ';', _)|_]) -> dr_an_words(K, L, P, C, In, W0)
+    ( T = tok(kw, K, L), memberchk(K, [struct, union, class]), Ts = [tok(p, '{', _)|B], dr_an_start(P), dr_group_braces(B, 0, In, Af), Af = [tok(p, ';', _)|_] -> dr_an_words(K, L, P, C, In, W0)
     ; memberchk(C, [record, file]), dr_an_start(P), dr_an_nothing([T|Ts], W0) -> true ; W0 = [] ),
     ( T = tok(p, '{', _) -> dr_an_brace(P, K1), Cs1 = [K1, C|Cs] ; T = tok(p, '}', _), Cs = [_|_] -> Cs1 = Cs ; Cs1 = [C|Cs] ),
     ( T = tok(p, '}', L9), C == record -> P1 = tok(id, '}', L9) ; dr_an_prev(P, T, P1) ), append(W0, Ws1, Ws), dr_an_scan(Ts, P1, Cs1, Ws1).   % what follows a record's brace is its declaration's, `struct G { int g; } const;'
@@ -5254,10 +5254,12 @@ dr_an_member([tok(kw, static_assert, _)|_], _, _, []) :- !.
 dr_an_member([tok(kw, W, L)|_], k(K, _), _, [W1]) :- memberchk(W, [friend, template]), !, dr_an_w(['anonymous ', K, ' can only contain non-static data members'], L, W1).
 dr_an_member(M, k(K, K0), A, Ws) :- ( M = [tok(kw, W0, L0)|M1] -> true ; W0 = none, M1 = M ), ( memberchk(W0, [struct, union, class, enum]), M1 = [tok(id, _, _)|M2], ( M2 == [] ; M2 = [tok(p, X0, _)|_], memberchk(X0, ['{', ':']) ) ; W0 == enum, M1 = [tok(p, '{', _)|_], M2 = M1 ; W0 == using ), !,   % a type that it declares, with its objects or none
     dr_an_type(K, L0, W1), ( W0 \== using, append(_, [tok(p, '}', _)|M3], M2) -> dr_an_member(M3, k(K, K0), A, Ws1) ; Ws1 = [] ), Ws = [W1|Ws1].
-dr_an_member(M, k(K, K0), A, Ws) :- ( M = [tok(kw, S, _)|_] -> true ; S = none ), dr_ar_parts(M, 0, [], Ps),
+dr_an_member(M0, k(K, K0), A, Ws) :- dr_an_outer(M0, M), ( M = [tok(kw, S, _)|_] -> true ; S = none ), dr_ar_parts(M, 0, [], Ps),
     findall(W, ( member(P, Ps), once(( append(_, [tok(id, N, L)|R], P), ( R == [] ; R = [tok(p, X, _)|_], memberchk(X, ['(', '[', '=', ':']) ) )), N \== '__attribute__',
         ( S == typedef -> dr_an_type(K, L, W) ; R = [tok(p, '(', _)|_] -> dr_an_w(['functions cannot be declared in an anonymous ', K], L, W) ; S == static -> dr_an_w(['static data member \'', N, '\' not allowed in anonymous ', K0], L, W)
         ; memberchk(A, [private, protected]), dr_an_w(['anonymous ', K, ' cannot contain a ', A, ' data member'], L, W) ) ), Ws).
+%% ... the member's own tokens, what a record of no name holds between its braces left out: `struct { int a; int f() { return a; } } in;'
+dr_an_outer(Ts, Out) :- ( append(A, [T|B], Ts), T = tok(p, '{', _) -> ( dr_group_braces(B, 0, _, R) -> dr_an_outer(R, R1) ; R1 = [] ), append(A, [T|R1], Out) ; Out = Ts ).
 dr_an_static(w(tokw(T, _), _, _)) :- sub_atom(T, 0, _, _, 'static data member ').
 dr_an_type(K, L, W) :- dr_an_w(['types cannot be declared in an anonymous ', K], L, W).
 dr_an_w(Ps, L, w(tokw(T, error), none, L)) :- atomic_list_concat(Ps, T).
@@ -6382,7 +6384,6 @@ dr_warn_words(va_start_last, 'second argument to \'va_start\' is not the last no
 dr_warn_words(va_start_promotes(_, _), 'passing an object that undergoes default argument promotion to \'va_start\' has undefined behavior', ' [-Wvarargs]') :- !.
 dr_warn_words(packed_addr(N, Tag), M, ' [-Waddress-of-packed-member]') :- !, atomic_list_concat(['taking address of packed member \'', N, '\' of class or structure \'', Tag, '\' may result in an unaligned pointer value'], M).   % 1.6.196, ir_packed_addr/3
 dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-compare]') :- !, atomic_list_concat(['result of comparison of constant ', K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.107
-dr_warn_words(nonlit_null(T), M, ' [-Wnon-literal-null-conversion]') :- !, atomic_list_concat(['expression which evaluates to zero treated as a null pointer constant of type \'', T, '\''], M).   % ir_nonlit_null/3 (1.6.196)
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)
 dr_warn_words(ptr_bool(K, N), M, ' [-Wpointer-bool-conversion]') :- !, dr_never_null_words(K, N, W), atomic_list_concat(['address of ', W, ' will always evaluate to \'true\''], M).   % 1.6.107, ir_ptr_bool_warn/1
 dr_warn_words(abs_unsigned(S, _), M, ' [-Wabsolute-value]') :- !, atomic_list_concat(['taking the absolute value of unsigned type \'', S, '\' has no effect'], M).   % 1.6.123

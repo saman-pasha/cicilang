@@ -23805,7 +23805,7 @@ in the first topic (The ccllib gate).
 - A ZERO THAT IS NO LITERAL, AS A NULL POINTER, AND AN ADDRESS AS A TRUTH VALUE, at an initializer, an assignment, an
   argument and a return (1.6.196; clang's CheckPointerConversion and CheckImplicitConversion): `int *p = 1 - 1;` is
   `expression which evaluates to zero treated as a null pointer constant of type 'int *'
-  [-Wnon-literal-null-conversion]` in C (`ir_nonlit_null/3`), and `_Bool b = arr;` is `address of array 'arr' will
+  [-Wnon-literal-null-conversion]` in C (`ir_null_expr/3`), and `_Bool b = arr;` is `address of array 'arr' will
   always evaluate to 'true'`, C's and C++'s, a static object's the constant 1 (`ir_int_ptr_check/4`'s first clause).
   `(char *)0` for an `int *` is no null pointer constant and is refused (`ir_ptr_clash/4`). Fixtures:
   `test/c/group196/E/ginit9.c`, `boolptr1.cpp`.

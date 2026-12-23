@@ -2706,7 +2706,7 @@ ir_ptr_site_check(Site, E, ET, T) :-
     (   nb_current('$ir_seg', S), S \== no, catch(ir_ptr_warn_kind(E, ET, T, K0), _, fail), K0 == address -> ir_ptr_warn(Site, E, ET, T)   % clang's address spaces come first (1.6.196)
     ;   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R00), _, fail), ( R00 = arr(_, _) ; R00 = fn(_, _, _) ) -> ir_type_aka(ET0, A), H = none ; ir_src_aka(E, ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail_on(c_int_conversion(Dir, Site, A, B, H), E)   % an array by its own type, a hint, C's flag (1.6.77)
     ;   ir_ptr_clash(E, ET, T, K) -> ( ir_str_arr_text(E, A) -> true ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A) ; ir_src_aka(E, ET, A) ), ir_type_aka(T, B0), ( E = addr(X0), catch(ccl_type_of(X0, X1), _, fail), catch(ccl_type_canon(X1, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2 -> B = amp(B0) ; B = B0 ), ir_fail_on(ptr_conversion(K, Site, A, B), E)   % an array by its own type, `'char[4]''
-    ;   ir_nonlit_null(E, ET, T), ir_ptr_warn(Site, E, ET, T) ).
+    ;   ir_ptr_warn(Site, E, ET, T) ).
 %% ... an error that clang makes of a warning's group leaves the expression whole (1.6.196; -Wint-conversion, -Wincompatible-pointer-types): in the build that goes on
 %% the value is converted as a cast converts it, and what stands around it has its words, `strlen(5);' the unused result's, `{ "a", 2, 3 }' the excess item's
 ir_fail_on(What, E) :-
@@ -2721,10 +2721,6 @@ ir_int_ptr_check_to(L, E, ET, T) :- ( ccl_lang(c), nb_current('$ir_rec', yes) ->
 ir_src_aka(E, _, A) :- ( E = sizeof_type(_) ; E = sizeof(_) ), pp_arch(Ar), memberchk(Ar, [x86_64, aarch64, arm64]), !, ir_fmt_tx('$size_t', A).   % `'__size_t' (aka 'unsigned long')'
 ir_src_aka(E, _, A) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ir_has_typedef(T), !, ( ir_unqual(T, U) -> true ; U = T ), ir_type_aka(U, A).
 ir_src_aka(_, T, A) :- ir_type_aka(T, A).
-%% ... AN EXPRESSION WHOSE VALUE IS ZERO, no literal 0, as a null pointer (1.6.196; clang's CheckPointerConversion, -Wnon-literal-null-conversion):
-%% `enum { Z }; int *p = Z;' and `int *p = 1 - 1;' are null pointer constants (C17 6.3.2.3/3) that clang says a word of
-ir_nonlit_null(E, ET, T) :- ccl_lang(c), compound(E), \+ memberchk(E, [int(_), uint(_), long(_), ulong(_)]), ET \== unknown, catch(( ccl_resolve_type(T, ptr(_, _)), ccl_resolve_type(ET, R), ccl_is_integer(R), \+ ir_bool_type(R), ccl_const_eval(E, V), V == 0 ), _, fail), !, ir_type_aka(T, A), ir_warn(nonlit_null(A)).
-ir_nonlit_null(_, _, _).
 %% ... AND THE POINTERS THAT CLANG TAKES WITH A WARNING (1.6.105): a pointee of an integer type of the other sign, `converts between
 %% pointers to integer types with different sign [-Wpointer-sign]', or where one is plain `char', `... where one is of the unique
 %% plain 'char' type and the other is not'; else a pointee's qualifier that the target's has not, `discards qualifiers

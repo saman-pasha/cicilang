@@ -1389,7 +1389,7 @@ cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I0)|Vs], Pieces) :-
     atom(N), cpp_type(T0, T1), cpp_size_by_init(T1, I0, T), ccl_resolve_type(T, arr(Bd, ET)),
     cpp_elem_class(ET, EC), cpp_elem_built(EC), I0 \= '$cpp_walked'(_), !,
     ccl_declare(N, T), cpp_note_const_array(B, N, T, I0), cpp_array_bound_n(arr(Bd, ET), K), K1 is K - 1,
-    (   I0 = init(Items) -> findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Es)
+    (   I0 = init(Items) -> findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Es1), cpp_elems_braced(ET, Es1, Es)
     ;   I0 == none -> Es = []
     ;   cpp_refuse(L, array_of_objects_initialized(N)) ),
     ( cpp_dtor(EC, _) -> cpp_elems_unwind(0, K1, ET, id(N), Es, L, Inits0, []) ; cpp_elems_from(0, K1, ET, id(N), Es, L, Inits0, []) ),
@@ -1458,7 +1458,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :-
     Sto \== static, Sto \== extern, atom(N), cpp_type(T0, T1), cpp_size_by_init(T1, I0, T), ccl_resolve_type(T, arr(Bd, ET)),
     cpp_elem_class(ET, EC), cpp_elem_built(EC), !,                        % AN ARRAY OF ARRAYS OF OBJECTS TOO (0.117): each outer element is an array the member road builds (cpp_member_from, cpp_value_init) and the destruction walks (cpp_member_dtor)
     ccl_declare(N, T), cpp_note_const_array(B, N, T, I0), cpp_array_bound_n(arr(Bd, ET), K), K1 is K - 1,
-    (   I0 = init(Items) -> findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Es)
+    (   I0 = init(Items) -> findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Es1), cpp_elems_braced(ET, Es1, Es)
     ;   I0 == none -> Es = []
     ;   cpp_refuse(L, array_of_objects_initialized(N)) ),
     ( cpp_dtor(EC, _) -> cpp_elems_unwind(0, K1, ET, id(N), Es, L, Inits0, []), Inits = [block(Inits0)] ; cpp_elems_from(0, K1, ET, id(N), Es, L, Inits, []) ),
@@ -1811,7 +1811,7 @@ cpp_ext_arm(stmt_expr(block(Is)), X, Ts, XT, XD, Y, Is1) :- is_list(Is), append(
 cpp_ext_arm(A, X, _, XT, XD, none, [expr(0, assign('=', id(X), A))]) :- A = call(_, _), cpp_dtor_prvalue(A, XT, XD), !.
 cpp_ext_flag_set(F, expr(_, assign('=', id(F1), int(1)))) :- F1 == F.
 cpp_ext_taken(Ys, tmp(Y, _, _)) :- memberchk(Y, Ys).
-cpp_size_by_init(arr(none, E), init(Items), arr(int(K), E)) :- \+ member(item(_, pack(_)), Items), !, length(Items, K).
+cpp_size_by_init(arr(none, E), init(Items), arr(int(K), E)) :- \+ member(item(_, pack(_)), Items), !, findall(V, member(item(_, V), Items), Vs), cpp_elems_braced(E, Vs, Es), length(Es, K).
 cpp_size_by_init(T, _, T).
 %% ITS INITIALIZER IS MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20; 0.197): a `const' integral local initialized by a
 %% constant expression is usable in constant expressions, so its call is folded with std::is_constant_evaluated() true
@@ -1887,6 +1887,8 @@ cpp_plain_init(I, _, I).
 %% elision moves the positions), is left as it is, and so is a class with constructors, whose items are its
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
+cpp_init_convs(T, init(Items0), I) :- once(ccl_resolve_type(T, arr(_, ET))), member(item(_, V0), Items0), V0 \= init(_), cpp_class_of_type_of(V0, _), \+ ( member(item(D0, _), Items0), D0 \== [], D0 \== none ), cpp_item_elided(ET, V0), !,   % an element's braces that a class's value stands without (1.6.196)
+    ccl_arr_elide(Items0, ET, Items), cpp_init_convs(T, init(Items), I).
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items, Rs),   % the written items, a literal's own (1.6.121)
     forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
@@ -1894,7 +1896,13 @@ cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), (
     ( Arr == no, member(item(_, V0), Items), V0 \= init(_), catch(ccl_elide_record(RT, Items, Sub, Rest), _, fail) -> append(Sub, Rest, ItemsE) ; ItemsE = Items ),   % a record member's items braced first, as the lowering takes them (1.6.69)
     cpp_take_raw(ItemsE, Rs), forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
+cpp_init_convs(T, I, I1) :- I \= init(_), cpp_sliced(T, I, I1), !.
 cpp_init_convs(_, I, I).
+%% A DERIVED CLASS'S OBJECT WHERE A RECORD WITH NO CONSTRUCTOR IS INITIALIZED IS ITS BASE SUB-OBJECT ([dcl.init.general]/16.6.2, [class.copy.ctor]/14;
+%% 1.6.196): `I b = e;', `I a[2] = {e, E(6)};' and `O o = {e, 3};' over `struct E : I' were `no viable conversion from 'E' to 'I'', programs
+%% that clang++ builds
+cpp_sliced(T, V, V1) :- cpp_class_of_type(T, TC), nonvar(V), ( V = move(X) -> Mv = yes ; X = V, Mv = no ), cpp_class_of_type_of(X, C), C \== TC, cpp_class_fits(C, TC),
+    Sub = deref(cast(ptr([], base([], [typedef(TC)])), addr(X))), ( Mv == yes -> V1 = move(Sub) ; V1 = Sub ).
 cpp_init_convs_([MT|MTs], [item(D, V)|Is], T, K, Rs, [item(D, V1)|Is1]) :- !, cpp_item_at(V, ( cpp_ref_init_check(MT, V), cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V) )),   % at the item's own line (1.6.122); a reference member's item judged as a declaration's initializer is (1.6.133, cpp_ref_init_check/2)
     ( V = init(_), catch(ccl_resolve_type(MT, arr(_, _)), _, fail) -> once(cpp_agg_written_call(T, K, cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1)))) ; once(cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1))) ),
     K1 is K + 1, cpp_init_convs_(MTs, Is, T, K1, Rs, Is1).
@@ -1929,7 +1937,8 @@ cpp_init_conv(MT, init(Is), V) :- !, cpp_init_convs(MT, init(Is), V).
 %% cpp_paren_items/3 wrote kept the lowering's words of the conversion back, `P p(300, 1);' of C++20 said none where clang++ says
 %% `implicit conversion from 'int' to 'signed char' changes value from 300 to 44'
 cpp_init_conv(MT, cast(base(Q, _), A), V) :- is_list(Q), memberchk(paren_item, Q), !, cpp_init_conv(MT, A, V).
-cpp_init_conv(MT, V, V1) :- \+ cpp_class_of_type(MT, _), cpp_class_of_type_of(V, C), !, ( cpp_closure_constant(V, C, MT, Inv) -> V1 = addr(id(Inv)) ; cpp_conv_to(V, MT, V1) ).
+cpp_init_conv(MT, V, V1) :- cpp_sliced(MT, V, V1), !.
+cpp_init_conv(MT, V, V1) :- \+ ( cpp_class_of_type(MT, TC), cpp_has_ctors(TC) ), cpp_class_of_type_of(V, C), !, ( cpp_closure_constant(V, C, MT, Inv) -> V1 = addr(id(Inv)) ; cpp_conv_to(V, MT, V1) ).
 cpp_init_conv(_, V, V).
 %% ... AND AN ITEM OF A POINTER FOR A SCALAR MEMBER, OR OF A SCALAR FOR A POINTER MEMBER, IS clang++'S WORDS OF A MEMBER
 %% SUBOBJECT (1.6.67; [dcl.init.aggr]/4.2, [conv.ptr]; cpp_int_ptr_check/3's site of a member's initializer): `S s{d};'
@@ -2074,6 +2083,9 @@ cpp_agg_inits([member(MT, M, _)|Ds], ['$anon_item'(F, V)|Es], Defs, Obj, L, Init
 %% `{ int __elems_[4]; }' -- ONE member and four items -- and libc++ writes every `std::array' so. The
 %% guard is that more items than members REMAIN, which is what tells this from 0.84's array member taken
 %% from an array VALUE (`S s = {arr}': one item, one member, and its bytes are meant).
+cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= '$anon_item'(_, _), catch(ccl_resolve_type(MT, arr(B, ET)), _, fail), cpp_item_elided(ET, E), catch(ccl_const_eval(B, K), _, fail), \+ ( member(X, Es), ( X == '$no_item' ; X = '$anon_item'(_, _) ) ), !,   % ... an array's of aggregates or of arrays, each element its own members' (1.6.196, cpp_elems_braced/3)
+    findall(item([], X), member(X, [E|Es]), Its), ccl_elide_elems(K, ET, Its, Sub, Rest0), findall(X, member(item(_, X), Rest0), Rest),
+    cpp_member_from(MT, member(Obj, M), init(Sub), L, Inits, Inits1), cpp_agg_inits(Ds, Rest, Defs, Obj, L, Inits1).
 cpp_agg_inits([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(_), E \== '$no_item',
     ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
     ( K > 1, length(Ds, ND), length(Es, NE), NE > ND -> true ; ccl_elided_item(E, ET) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
@@ -2159,7 +2171,7 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
 cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !, cpp_own_zero(Place),
-    findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+    findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
     cpp_agg_inits(Data, Vs, Defs, Place, L, Sub), append(Sub, Rest, Inits).
@@ -2177,6 +2189,9 @@ cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- E \= init(_), cpp_class_of_t
 cpp_member_from(MT, Place, E, L, [expr(L, born(P1, E1))|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_born_elided(E, MC, E1), !, cpp_init_place(MT, Place, P1).   % a call's prvalue is the member (1.6.196)
 cpp_member_from(MT, Place, E, L, [expr(L, call(id(CName), [addr(Place), X]))|Rest], Rest) :- E \= init(_), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), cpp_ret_constructs(MC),   % an aggregate class's object copied into its place (1.6.196, cpp_copies_by_members/1)
     ( cpp_lvalue(E) -> X = E, Arg = E ; E = move(X) -> Arg = E ; cpp_xvalue_arg(E, X), Arg = move(X) ), cpp_class_of_type_of(X, D), D == MC, cpp_copy_ctor(MC, _), cpp_ctor(MC, [Arg], CName), !.
+cpp_member_from(MT, Place, E, L, Inits, Rest) :- E \= init(_), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), cpp_sliced(MT, E, E1), !, cpp_member_from(MT, Place, E1, L, Inits, Rest).
+cpp_member_from(MT, Place, E, L, [expr(L, born(Place, E1))|Rest], Rest) :- nb_getval('$cpp_in_lib', no), E \= init(_), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), cpp_class_of_type_of(E, D), D \== MC, \+ cpp_derives(D, MC),
+    catch(cpp_conv_to(E, MT, E0), _, fail), E0 \== E, cpp_born_elided(E0, MC, E1), !.   % ... made by the value's conversion function (1.6.196)
 cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !, cpp_void_init_check(conversion, MT, E, L), cpp_copy_init_users(initializing, MT, E, L),   % an element's or a member's item is copy-initialization's (1.6.14), never through two user conversions (1.6.114)
     (   nb_getval('$cpp_in_lib', no), catch(cpp_member_conv_fits(copy, MT, MC, E), _, fail)   % ... the value's own conversion function where no constructor takes it as it is (1.6.115)
     ,   catch(cpp_conv_to(E, MT, E1), _, fail), E1 \== E   % the item is walked already: its conversion made here
@@ -2215,6 +2230,12 @@ cpp_elems_unwind(I, K1, ET, Arr, Es, L, Inits, Rest) :- Place = index(Arr, int(I
     ( Es = [E|Es1] -> cpp_elem_from(ET, Place, E, L, Inits, Inits1) ; Es1 = [], cpp_value_init(ET, Place, L, Inits, Inits1) ),
     ( cpp_member_dtor(ET, Place, L, Ds), Ds \== [] -> Inits1 = [eh_cleanup(L, block(Ds))|Inits2] ; Inits2 = Inits1 ),
     I1 is I + 1, cpp_elems_unwind(I1, K1, ET, Arr, Es1, L, Inits2, Rest).
+%% THE ELIDED BRACES OF AN ARRAY OF OBJECTS ([dcl.init.aggr]/14 to /16; 1.6.196): `struct Q { int id; ~Q(); }; Q b[2] = {5, 6};', `P c[] = {1, 2,
+%% 3, 4};' and `Q e[2][2] = {1, 2, 3, 4};' in a block, and such a member's items, were `no viable overloaded '='': each element that is an
+%% aggregate or an array takes the items that its own members need, where no conversion makes the item the element (ccl_elide_elems/5)
+cpp_elems_braced(ET, Es0, Es) :- member(E, Es0), cpp_item_elided(ET, E), !, length(Es0, K), findall(item([], V), member(V, Es0), Is), ccl_elide_elems(K, ET, Is, Js, _), findall(V, member(item(_, V), Js), Es).
+cpp_elems_braced(_, Es, Es).
+cpp_item_elided(ET, E) :- nonvar(E), E \== '$no_item', ccl_elem_elided(ET, E), \+ ( catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), \+ ccl_string_item(E) ).
 cpp_elem_from(ET, Place, E, _, [S|Rest], Rest) :-   % A PRVALUE OF THE ELEMENT'S CLASS IS BUILT IN THE ELEMENT (0.206; [dcl.init.aggr]/4.2, [class.copy.elision]/1), as a member's is: it was its temporary's bytes, and a list's sentinel pointed into it
     cpp_class_of_type(ET, C), cpp_class_of_type_of(E, C), \+ cpp_lvalue(E), \+ ( E = move(X), cpp_lvalue(X) ), cpp_prvalue_in_place(E, Place, S), !.
 cpp_elem_from(ET, Place, E, L, [expr(L, born(Place, E1))|Rest], Rest) :-   % A CALL'S VALUE TOO, and a conditional's arms (1.6.196): `S a[2] = {mk(1), c ? mk(2) : mk(3)};' were the bytes of the calls' own slots, so an object that holds its own address named a dead one, with no word

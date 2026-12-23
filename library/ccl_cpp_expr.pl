@@ -1344,8 +1344,8 @@ cpp_new_objects(Ctx, Spec, T, C, N1, Items, E) :-
 %% ... the elements the items do not cover default-constructed by a loop, unless the bound is a constant they cover (0.202): `new A[2]{A(1),
 %% A(2)}' of a class with no default constructor is well-formed, and the loop that never ran named one
 cpp_items_cover(N, K) :- K > 0, catch(ccl_const_eval(N, V), _, fail), integer(V), V =< K.
-cpp_new_items(Items, T, P, Placed, K) :- cpp_new_items_(Items, T, P, none, 0, Placed, K).   % a placement array new's: no count of the elements built
-cpp_new_items(Items, T, P, Bt, Placed, K) :- cpp_new_items_(Items, T, P, Bt, 0, Placed, K).
+cpp_new_items(Items, T, P, Placed, K) :- cpp_new_items(Items, T, P, none, Placed, K).   % a placement array new's: no count of the elements built
+cpp_new_items(Items0, T, P, Bt, Placed, K) :- findall(V, ( member(I, Items0), ( I = item(_, V0) -> V = V0 ; V = I ) ), Vs), cpp_elems_braced(T, Vs, Items), cpp_new_items_(Items, T, P, Bt, 0, Placed, K).   % the elided braces of `new W[2]{1, 2, 3, 4}' (1.6.196)
 cpp_new_items_([], _, _, _, K, [], K).
 cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, new_at([addr(index(id(P), int(K0)))], new(T, As)))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), ( V = init(Sub) -> findall(X, member(item(_, X), Sub), As) ; As = [V] ),
     ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), K1 is K0 + 1, cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
