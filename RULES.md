@@ -7285,7 +7285,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   word where the counts agree; a `tuple_size` whose `value` is an enumerator gave none; and `x.get<I>()`, which comes
   before the function, was never called. `cpp_tuple_tag/2`, `cpp_tuple_size_/2`, `cpp_binding_init/4` and
   `cpp_member_get/2`; a name's type is `tuple_element<I, E>` over E with the head's qualifiers, `const auto &[x]` a
-  const int (`cpp_binding_element/3`). The read marks a program that writes `tuple_size` (`'$ccl_own_tuple_size'`), and
+  const int (`cpp_binding_elem_type/4`). The read marks a program that writes `tuple_size` (`'$ccl_own_tuple_size'`), and
   no binding over a struct is typed as its members' there. (`group196/D` tupleproto.)
 
 ### Forms by level
@@ -10372,7 +10372,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (1.6.196; [over.match.copy]/1; `cpp_member_from/6`): `Q q = {c, 5};` and `R r[1] = {c};` over `Cv::operator R()`
   were `no viable overloaded '='`. Fixture `aggconv1.cpp`. (1.6.196)
 - A STRUCTURED BINDING OVER THE PROGRAM'S OWN TUPLE PROTOCOL (1.6.196; [dcl.struct.bind]/4, /7;
-  `cpp_binding_element/7`, `cpp_member_get/1`, `cpp_tuple_struct/1`): a class's member template `get` whose first
+  `cpp_binding_element/7`, `cpp_binding_init/4`, `cpp_member_get/2`): a class's member template `get` whose first
   parameter is a value's is called on the hidden object, an xvalue where the binding holds it by value, else the
   `get<i>(e)` that the argument finds; a get that answers a value keeps it as the name's own object, to the block's
   end; and a plain struct for which the program specializes `std::tuple_size` is such a type too. They were `not
@@ -10419,6 +10419,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   function that a constant evaluation refuses: `constexpr B b(3);` over `using A::A;` and `constexpr H h(b1);` over `:
   b(x)` were `must be initialized by a constant expression`. Fixtures `inhctor1.cpp`, `inhctor2.cpp`, `copycx1.cpp`.
   (1.6.196)
+- A NESTED AGGREGATE'S DEFAULT MEMBER INITIALIZERS ARE ITS MEMBERS' (1.6.196; [dcl.init.aggr]/5,
+  [class.mem.general]/12; `cpp_agg_dmis/4`, `cpp_agg_named/3`, `cpp_array_unnamed/7`, `cpp_has_dmi/1`): over `struct A
+  { int a = 1; int b = a + 1; };`, `B b{{4}, 8};`, `D d{{1, 2}};` and `new A[2]{{5}}` were `use of undeclared
+  identifier 'a'`, or 0 in b with no word. A nested list's default is desugared in the member's class with the member
+  as its `this`; a constant initializer takes the value of a member before it, `A g{7};`, and the object is made
+  before main where that value is no constant; the elements that an array's list leaves are made of `{}`, by their
+  constructor or their defaults, where they were zero bytes; an array new makes the elements of a class with a default
+  member initializer; and `U{{{5}}}` over a member with one is built member by member. Fixtures `dmiagg1.cpp` to
+  `dmiagg5.cpp`. (1.6.196)
 
 ## Templates
 

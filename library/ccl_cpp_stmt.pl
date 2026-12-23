@@ -2208,12 +2208,13 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
-cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !,
-    findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(B9, ET)), !,
+    findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Inits1), length(Vs, NV), cpp_array_unnamed(NV, arr(B9, ET), ET, Place, L, Inits1, Rest).
 cpp_member_from(MT, Place, init([item(_, E)]), L, Inits, Rest) :- nonvar(E), E \= init(_), cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_class_of_type_of(E, C1), C1 == MC, !, cpp_member_from(MT, Place, E, L, Inits, Rest).   % ... braces around one value of the class itself (1.6.196)
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
-    cpp_agg_inits(Data, Vs, Defs, Place, L, Sub), append(Sub, Rest, Inits).
+    ( Defs \== [], \+ cpp_raw_place(Place) -> cpp_agg_dmis(MC, Place, Defs, Defs1) ; Defs1 = Defs ),   % a nested list's defaults in the member's class and words (1.6.196): `B b{{4}, 8};' over `int b = a + 1;' named an `a' that nothing declares
+    cpp_agg_inits(Data, Vs, Defs1, Place, L, Sub), append(Sub, Rest, Inits).
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_trivial_default(MC), !, cpp_zero_fill(MT, Place, L, Inits, Rest).   % `m{}' OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED AND HAS NOTHING TO DO is value-initialized, its bytes zero ([dcl.init.list]/3.5, [dcl.init]/8; 0.201): the constructor road named an implicit constructor that is never made -- <mdspan>'s `__extents_{}' -- and an empty class's byte is no byte to write (cpp_zero_fill)
 cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
     ( cpp_il_ctor_for(MC, Items, ET) -> cpp_init_list(ET, Items, IL), Args = [IL] ; findall(V, member(item(_, V), Items), Args) ),
@@ -2250,6 +2251,8 @@ cpp_no_item_ctor(L, _, MC, _) :- cpp_refuse(L, member_not_constructed(MC, 1)).
 %% ir_place_drop/2), and a member that a constructor makes holds none
 cpp_init_place(MT, Place, '$init'(Place)) :- cpp_elem_drop(MT), !.
 cpp_init_place(_, Place, Place).
+%% a place in a constructor's prologue, which is walked after it is written: its base is the raw `this'
+cpp_raw_place(P) :- compound(P), ( P = arrow(this, _) -> true ; arg(1, P, P1), cpp_raw_place(P1) ).
 cpp_plain_aggregate(MT) :- \+ cpp_class_of_type(MT, _), ccl_resolve_type(MT, base(_, [S])), compound(S), ( S = struct(_, _) ; S = union(_, _) ), !.
 %% a member of a VECTOR type, resolved in the class's words: its braced list is its lanes, the rest zero (0.162: `v4 r{7};'
 %% is {7, 0, 0, 0} as clang has it, and it reached the lowering as a bare braced expression)
@@ -2275,6 +2278,13 @@ cpp_elem_from(ET, Place, E, L, [expr(L, born(Place, E1))|Rest], Rest) :-   % A C
 cpp_elem_from(ET, Place, E, L, Inits, Rest) :- cpp_member_from(ET, Place, E, L, Inits, Rest).
 cpp_array_items([], _, _, _, _, Inits, Inits).
 cpp_array_items([V|Vs], I, ET, Place, L, Inits, Rest) :- cpp_elem_from(ET, index(Place, int(I)), V, L, Inits, Inits1), I1 is I + 1, cpp_array_items(Vs, I1, ET, Place, L, Inits1, Rest).   % an element that is a prvalue of its class is the element ([dcl.init.aggr]/4.2, C++17's elision), also in a nested list: `N g[2][2] = {{N(1), N(2)}, {N(3), N(4)}}' destroyed four temporaries at once (0.117)
+%% the elements past the items, each from `{}' ([dcl.init.aggr]/5; 1.6.196): they were the zero bytes alone, with no word, over a class whose constructor or
+%% default member initializer makes them
+cpp_array_unnamed(NV, AT, ET, Place, L, Inits, Rest) :- catch(cpp_elem_class(ET, C), _, fail), ( cpp_has_ctors(C) -> true ; cpp_has_dmi(C) -> true ; cpp_agg_member_constructs(C) ), catch(cpp_array_bound_n(AT, N), _, fail), integer(N), NV < N, !,
+    N1 is N - 1, cpp_array_from_empty(NV, N1, ET, Place, L, Inits, Rest).
+cpp_array_unnamed(_, _, _, _, _, Rest, Rest).
+cpp_array_from_empty(I, N1, _, _, _, Rest, Rest) :- I > N1, !.
+cpp_array_from_empty(I, N1, ET, Place, L, Inits, Rest) :- cpp_member_from(ET, index(Place, int(I)), init([]), L, Inits, Inits1), I1 is I + 1, cpp_array_from_empty(I1, N1, ET, Place, L, Inits1, Rest).
 cpp_array_elems(I, N1, _, _, _, _, Inits, Inits) :- I > N1, !.
 cpp_array_elems(I, N1, ET, Place, Src0, L, Inits, Rest) :- ( Src0 = move(Src) -> SrcI = move(index(Src, int(I))) ; SrcI = index(Src0, int(I)) ),
     cpp_member_from(ET, index(Place, int(I)), SrcI, L, Inits, Inits1), I1 is I + 1, cpp_array_elems(I1, N1, ET, Place, Src0, L, Inits1, Rest).

@@ -503,7 +503,7 @@ cpp_agg_constant(C, init(Items0), init(Items)) :-
     cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data),   % an unnamed bit-field takes no item (1.6.196; [class.bit]/2)
     length(Items0, NI), length(Data, ND), NI =< ND,   % more items than members is BRACE ELISION, the lowering's (ir_gelide)
     \+ ( member(member(_, N, _), Data), sub_atom(N, 0, 1, _, '$') ),
-    cpp_agg_slots(Items0, Data, 0, [], Slots), cpp_agg_fill(Data, 0, Slots, C, Defs, Items).
+    cpp_agg_slots(Items0, Data, 0, [], Slots), cpp_agg_fill(Data, 0, Slots, C, Defs, [], Items).
 cpp_agg_slots([], _, _, S, S).
 cpp_agg_slots([item(Ds, V)|Is], Data, I0, S0, S) :-
     (   ( Ds == [] ; Ds == none ) -> I = I0, V1 = V
@@ -516,12 +516,18 @@ cpp_agg_slots([item(Ds, V)|Is], Data, I0, S0, S) :-
 %% had stored the whole `__std' into the union's bytes as a conversion LLVM refused.
 cpp_anon_member(A) :- atom(A), atom_concat('$anon', _, A).
 cpp_anon_field(UT, F, FT) :- ccl_members_of(UT, Ms), memberchk(member(FT, F, _), Ms).
-cpp_agg_fill([], _, _, _, _, []).
-cpp_agg_fill([member(MT, N, _)|Ds], I, Slots, C, Defs, [item([], V)|Is]) :-
+cpp_agg_fill([], _, _, _, _, _, []).
+cpp_agg_fill([member(MT, N, _)|Ds], I, Slots, C, Defs, Ks, [item([], V)|Is]) :-
     (   memberchk(I-V0, Slots) -> G = yes(V0)
-    ;   memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D1))), G = yes(D1)
+    ;   memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D1))), cpp_agg_named(D1, Ks, D2), \+ cpp_mentions(D2, this), G = yes(D2)
     ;   G = no ),
-    cpp_agg_member(MT, G, V), I1 is I + 1, cpp_agg_fill(Ds, I1, Slots, C, Defs, Is).
+    cpp_agg_member(MT, G, V), I1 is I + 1, ( V = init(_) -> Ks1 = Ks ; Ks1 = [N-V|Ks] ), cpp_agg_fill(Ds, I1, Slots, C, Defs, Ks1, Is).
+%% a default member initializer that names a member before it, `int b = a + 1;' (1.6.196; [class.mem.general]/12), has that member's value where it is
+%% a constant, else the object is made before main: `A g{7};' had 0 in b with no word
+cpp_agg_named(X, _, X) :- var(X), !.
+cpp_agg_named(arrow(P, N), Ks, V) :- ( P == this ; P == id(this) ), atom(N), memberchk(N-V, Ks), ( cpp_eval_lit_term(V) -> true ; catch(ccl_const_eval(V, _), _, fail) ), !.
+cpp_agg_named(X, Ks, Y) :- compound(X), !, X =.. [F|As], findall(B, ( member(A, As), once(cpp_agg_named(A, Ks, B)) ), Bs), Y =.. [F|Bs].
+cpp_agg_named(X, _, X).
 cpp_agg_default(C, init(Items), init(Items1)) :- !, findall(item(Ds, V1), ( member(item(Ds, V0), Items), once(cpp_agg_default(C, V0, V1)) ), Items1).
 cpp_agg_default(C, E0, E) :- cpp_expr(C, E0, E).
 cpp_agg_member(MT, G, V) :- cpp_class_of_type(MT, MC), !,
@@ -1139,7 +1145,7 @@ cpp_base_agg(L, B, Pl, [], Inits, Ss) :- memberchk(init(B, []), Inits), \+ cpp_e
 %% (`'$cpp_make'(Place, T, E)'), its items walked as a local's are, so an item `D{63}' is the member and no temporary that dies at once
 cpp_agg_in_place(MT, Pl, Items, L, [expr(L, '$cpp_make'(Pl, MT, A))|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_own_item(Items, MC), Items = [item(_, A)], !.   % `D f{D{32}}': the one item of the class itself (CWG1467)
 cpp_agg_in_place(MT, Pl, Items, L, [expr(L, '$cpp_make'(Pl, MT, braced_temp(call(id(MC), As))))|Rest], Rest) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(MT, MC),
-    ( cpp_dtor(MC, _) -> true ; cpp_agg_member_constructs(MC) ), \+ cpp_designated_items(Items), !, findall(A, member(item(_, A), Items), As).
+    ( cpp_dtor(MC, _) -> true ; cpp_agg_member_constructs(MC) -> true ; cpp_implicit_ctor_needed(MC) ), \+ cpp_designated_items(Items), !, findall(A, member(item(_, A), Items), As).
 cpp_agg_in_place(MT, Pl, Items, L, Ss, Rest) :- cpp_member_from(MT, Pl, init(Items), L, Ss, Rest).
 cpp_own_item([item(D, A)], MC) :- ( D == [] ; D == none ), nb_getval('$cpp_in_lib', no), A \= init(_), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_prvalue_same(Cx, A, MC), !.
 %% ... an array, a reference and a function are no scalars of one braced item (1.6.79, mended after its chain): `first_{0}'
