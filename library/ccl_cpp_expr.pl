@@ -448,6 +448,16 @@ cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A),
     cpp_fsig_now(fsig(member, C, M, _, _, _, FQs, _)), atom(C), \+ memberchk(closure, FQs), \+ catch('$cpp_pf_closure'(C, _, _), _, fail),
     catch(ir_c_const_place(A, W0), _, fail), cpp_this_const_words(A, C, M, FQs, W0, W).
+%% ... AND THROUGH A LAMBDA'S CAPTURED OBJECT (1.6.196; [expr.prim.this]/2, cpp_this_quals/2): `[this] { k = 5; }' in a const member
+%% function is the same words, the member function's name in them, and in a lambda that is not mutable `[*this]''s copy is const,
+%% `read-only variable is not assignable'; each built
+cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_captured_path(A, [], Path),
+    cpp_fsig_now(F), F = fsig(member, C0, _, _, _, _, _, _), cpp_closure_this(C0, EC), cpp_this_of_closure(O), cpp_obj_const(O, const), cpp_member_kept(EC, Path, plain),
+    (   catch(cpp_class_l(C0, cls(_, Data, _, _, _)), _, fail), memberchk(member(TT, '$this', _), Data), ( TT = ref(_, _) -> true ; TT = base(TQ, _), memberchk(const, TQ) ), cpp_closure_outer_name(F, 0, M) -> W = const_method_member(M) ; W = read_only ).
+cpp_captured_path(E, P0, P) :- E = member(X, F), atom(F), !, ( cpp_this_of_closure(X) -> P = [F|P0] ; cpp_captured_path(X, [F|P0], P) ).
+cpp_captured_path(index(X, _), P0, P) :- cpp_array_place(X), cpp_captured_path(X, P0, P).
+cpp_closure_outer_name(Encl, D, M) :- D < 16, cpp_fsig_unwrap(Encl, fsig(member, C0, M0, _, _, _, _, _)), atom(C0),
+    ( catch('$cpp_pf_closure'(C0, Encl1, _), _, fail) -> D1 is D + 1, cpp_closure_outer_name(Encl1, D1, M) ; M = M0 ).
 %% a write through a reference member that is not a reference to const, or to a part of what it refers to, is no write of the object
 %% that holds the reference (1.6.134, cpp_ref_member_of/3)
 cpp_ref_member_write(member(O, M)) :- catch(cpp_obj_const(member(O, M), nonconst), _, fail), cpp_ref_member_of(O, M, _), !.
@@ -1487,8 +1497,8 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
         ;   Hops \== [], cpp_hops_class(C, Hops, HC), cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(deref(X), Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)   % a virtual method of a BASE the class does not name: that base's table (a virtual base's, the diamond's final overrider behind it)
         ;   ( Hops == [] -> P = X ; cpp_hops(deref(X), Hops, B), P = addr(B) ), cpp_object_arg(Name, P, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) )
     ;   atom(M), ( cpp_pointee_class_of(X, C) -> cpp_data_member(C, M, DH), cpp_hops(deref(X), DH, B), XM = member(B, M) ; XM = arrow(X, M) ),   % ... AND THROUGH A POINTER, `p->f(x)' (1.6.21): `this->m_(a, b)' was `call(arrow(id(this), m_))'; a plain struct's member too (1.6.72)
-        cpp_class_of_type_of(XM, FC), cpp_method(FC, operator('()'), As, Name, _)
-    ->  cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(FC, Name, As1), cpp_object_arg(Name, addr(XM), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2])
+        cpp_class_of_type_of(XM, FC), cpp_op_call_method(XM, FC, As, Name, FH)
+    ->  cpp_op_call(XM, FC, Name, FH, As, E)
     ;   atom(M), cpp_pointee_class_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % ... and through a pointer, `p->pick(5)' (1.6.57)
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; E = call(F0, As) )
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... and one that an argument misfits by its type (1.6.64)
@@ -1518,16 +1528,16 @@ cpp_call(Ctx, id(M), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_enc
     cpp_check_access(Ctx, Enc, M), cpp_fill_defaults(Name, As, As1), cpp_object_arg(Name, nullptr, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]).
 cpp_call(Ctx, id(M), As, _) :- atom(M), cpp_closure_uncaptured(Ctx, EC, K), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_unthis_words(K, call, W), cpp_refuse_prog(W).
 cpp_call(Ctx, id(M), As, E) :- nb_current('$cpp_uneval', yes), atom(M), cpp_closure_unthis(Ctx, EC, member), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_null_object(EC, P), cpp_expr(Ctx, call(arrow(P, M), As), E).   % ... unevaluated, typed through a null object, as a member is (1.6.69): a generic lambda's result was `not lowered yet: auto_result(...)'   % ... no `this' captured (1.6.29), below; a static member function, the class's or a base's, is the road above's (1.6.33: its test here held nothing)
-cpp_call(Ctx, id(M), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(M), length(As, N), cpp_method(EC, M, As, Name, Hops), !,   % a lambda's captured this: the enclosing class's method
+cpp_call(Ctx, id(M), As, _) :- nb_getval('$cpp_in_lib', no), cpp_closure_this(Ctx, EC), atom(M), \+ cpp_local(M), cpp_this_of_closure(O), cpp_obj_const(O, const), cpp_method(EC, M, As, _, _), \+ cpp_method_on(O, EC, M, As, _, _), !, cpp_const_this_refuse(M, EC).   % a member function that is not const, called in a lambda of a const one, or by `[*this]' (1.6.196, cpp_this_quals/2)
+cpp_call(Ctx, id(M), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(M), length(As, N), ( cpp_this_of_closure(O), cpp_method_on(O, EC, M, As, Name, Hops) -> true ; cpp_method(EC, M, As, Name, Hops) ), !,   % a lambda's captured this: the enclosing class's method, by the object's const (1.6.196)
     cpp_fill_defaults(Name, As, As1), cpp_closure_object(Hops, P),
     (   cpp_slot_call(EC, M, N, Name, Slot) -> cpp_dispatch(Name, P, EC, Slot, As1, E)
     ;   cpp_object_arg(Name, P, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) ).
 %% ... AND THE ENCLOSING CLASS'S CALLABLE DATA MEMBER (1.6.21), as its member function calls one (below): through its own class's
 %% operator(), or through the pointer where it is a pointer to function. libc++ 23's mdspan::operator[] is a lambda over `[&]'
 %% that writes `__map_(...)', the mapping's operator(), and the name was undeclared (`undeclared('__map_')')
-cpp_call(Ctx, id(F), As, call(id(Name), [Obj|As2])) :- cpp_closure_this(Ctx, EC), \+ cpp_local(F), cpp_data_member(EC, F, Hops),
-    cpp_closure_member(F, Hops, X), cpp_class_of_type_of(X, C), cpp_method(C, operator('()'), As, Name, _), !,
-    cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(C, Name, As1), cpp_ref_args_of(Name, As1, As2), cpp_object_arg(Name, addr(X), Obj).
+cpp_call(Ctx, id(F), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(F), cpp_data_member(EC, F, Hops),
+    cpp_closure_member(F, Hops, X), cpp_class_of_type_of(X, C), cpp_op_call_method(X, C, As, Name, FH), !, cpp_op_call(X, C, Name, FH, As, E).
 cpp_call(Ctx, id(F), As, call(X, As)) :- cpp_closure_this(Ctx, EC), \+ cpp_local(F), cpp_data_member(EC, F, Hops),
     cpp_closure_member(F, Hops, X), catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, ptr(_, FT)), ccl_resolve_type(FT, fn(_, _, _)), !.
 cpp_call(Ctx, scoped([std], move), [X], E) :- !, cpp_expr(Ctx, move(X), E).                     % std::move is Cicili's move: the fields go, the source is emptied; of an int, the int
@@ -1563,7 +1573,7 @@ cpp_call(_, scoped(Path, F), As, E) :- atom(F), \+ cpp_scope_class(Path, _), \+ 
 %% with `S::operator V()', stored the S as a V, and libc++ 18's `__invoke', whose `static_cast<_Fp &&>(__f)(static_cast<_Args &&>(
 %% __args)...)' calls the parameter `__f', cast a std::string to the std::string_view of a transparent hash (`std::invoke(h, s)',
 %% `std::is_invocable_r_v'; the unordered containers' static assertion `__check_hash_requirements' makes that instance)
-cpp_call(_, id(F), As, call(id(Name), [Obj|As2])) :- cpp_local(F), cpp_class_of_type_of(id(F), C), cpp_method_on(id(F), C, operator('()'), As, Name, _), !, cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(C, Name, As1), cpp_ref_args_of(Name, As1, As2), cpp_object_arg(Name, addr(id(F)), Obj).   % a lambda, or any object with operator()
+cpp_call(_, id(F), As, E) :- cpp_local(F), cpp_class_of_type_of(id(F), C), cpp_method_on(id(F), C, operator('()'), As, Name, FH), !, cpp_op_call(id(F), C, Name, FH, As, E).   % a lambda, or any object with operator()
 %% A NAMESPACE-SCOPE OBJECT IS NOT SEEN BY ITS OWN CLASS'S MEMBERS (0.219; [basic.scope.pdecl]/1, [temp.res.general]/1,
 %% [basic.lookup.argdep]/4): its initializer makes its class complete first, so a member's unqualified call of its name finds
 %% what was declared before the class, and argument-dependent lookup finds functions alone. libc++ 18's `__strong_order::__fn'
@@ -1580,9 +1590,8 @@ cpp_call(Ctx, id(F), As, E) :- atom(F), Ctx \== none, \+ cpp_local(F), atom(Ctx)
 %% local of such a class already was: libc++'s scope guard holds the closure it was made with and its destructor
 %% writes `__func_()', which is the whole of how `basic_string' unwinds an append. The member is reached the way
 %% every bare member name is (this->f_, a base's hops with it), and the closure's call takes its address.
-cpp_call(Ctx, id(F), As, call(id(Name), [Obj|As2])) :- Ctx \== none, \+ cpp_local(F), cpp_data_member(Ctx, F, Hops), ( cpp_static_body_now(Ctx) -> cpp_refuse_prog(static_member_use(F)) ; true ),
-    cpp_access(id(this), F, Hops, X), cpp_class_of_type_of(X, C), cpp_method(C, operator('()'), As, Name, _), !,
-    cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(C, Name, As1), cpp_ref_args_of(Name, As1, As2), cpp_object_arg(Name, addr(X), Obj).
+cpp_call(Ctx, id(F), As, E) :- Ctx \== none, \+ cpp_local(F), cpp_data_member(Ctx, F, Hops), ( cpp_static_body_now(Ctx) -> cpp_refuse_prog(static_member_use(F)) ; true ),
+    cpp_access(id(this), F, Hops, X), cpp_class_of_type_of(X, C), cpp_op_call_method(X, C, As, Name, FH), !, cpp_op_call(X, C, Name, FH, As, E).
 %% A DATA MEMBER OF POINTER-TO-FUNCTION TYPE named bare and called is a call through the pointer, as C calls one (0.112):
 %% libc++ 18's `__output_buffer::__flush()' writes `__flush_(__ptr_, __size_, __obj_)', and read as a free function the
 %% name was undeclared (`fnptrmember.cpp')
@@ -1698,8 +1707,8 @@ cpp_call_member_(Ctx, X, M, As, E) :-
         ;   \+ cpp_static_object(X), cpp_hops_class(C, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, V, Slot) -> cpp_hops(X, Hops, B), cpp_dispatch(Name, cast(ptr([], base([], [typedef(V)])), addr(B)), V, Slot, As1, E)   % an override of a VIRTUAL base's slot: through that base's table (0.139)
         ;   cpp_hops(X, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) )
     ;   atom(M), ( cpp_class_of_type_of(X, C) -> cpp_data_member(C, M, DH), cpp_hops(X, DH, B), XM = member(B, M) ; XM = member(X, M) ),   % A DATA MEMBER OF CLASS TYPE CALLED THROUGH AN OBJECT, `c.f(x)': its class's operator() -- the closure a range adaptor holds (0.66's rule named bare, one object further out); a plain struct's member too (1.6.72), `s.f(1)' over `struct S { decltype(lam) f; }', which was `not lowered yet: call(member(id(s),f))'
-        cpp_class_of_type_of(XM, FC), cpp_method(FC, operator('()'), As, Name, _)
-    ->  cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(FC, Name, As1), cpp_object_arg(Name, addr(XM), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2])
+        cpp_class_of_type_of(XM, FC), cpp_op_call_method(XM, FC, As, Name, FH)
+    ->  cpp_op_call(XM, FC, Name, FH, As, E)
     ;   atom(M), cpp_class_of_type_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % A STATIC POINTER TO A FUNCTION CALLED THROUGH AN OBJECT, `m.pick(5)' (1.6.57; [expr.ref]/6.1): the static's own value, as `M::pick(5)'; it was no_member(pick, M)
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; E = call(F0, As) )
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64): it was `no_member(g, O)'
@@ -2769,7 +2778,11 @@ cpp_dispatch(P, C, Slot, As, call(arrow(cast(ptr([], base([], [struct(VT, none)]
     ;   cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_vt_struct(0, C, Slots, declare(_, base(_, [struct(VT, VMs)]))), ccl_note_tag(VT, VMs) ).
 %% a value whose dynamic type is its static one: a named object, or a member of one; not a reference
 cpp_static_object(id(N)) :- ccl_declared(N, T), \+ T = ref(_, _), \+ T = rref(_, _).
-cpp_static_object(member(X, _)) :- cpp_static_object(X).
+cpp_static_object(member(X, M)) :- cpp_static_object(X), \+ cpp_member_is_ref(X, M).
+%% ... NOR A REFERENCE MEMBER OF ONE (1.6.196; [class.virtual]/1): `h.v.f()' over `struct H { V &v; } h{w};' and an overrider in W called
+%% V's own f, with no word
+cpp_member_is_ref(X, M) :- atom(M), ( catch(cpp_class_of_type_of(X, C), _, fail), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data) -> true ; catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_unref(XT, XT1), catch(ccl_members_of(XT1, Ms), _, fail), memberchk(member(T, M, _), Ms) ),
+    nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), !.
 %% A METHOD THAT ANOTHER PATH OVERRIDES ([class.member.lookup]/6: the override in a class derived from the base dominates it): a call on a
 %% named object of a class over a shared virtual base -- `z.f()' with `Z : X1, X2' where X2 overrides I's f -- is the final overrider's
 %% (0.174), where the lookup down the first base found I's
@@ -2912,6 +2925,20 @@ cpp_base_operator_call(X, C, Hops0, As, E) :-
     cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(C, Name, As1), cpp_ref_args_of(Name, As1, As2),
     (   cpp_slot_call(C, operator('()'), N, Name, Slot), \+ cpp_static_object(X) -> cpp_dispatch_copied(Name, addr(B), C, Slot, As2, E)
     ;   cpp_object_arg(Name, addr(B), Obj), E = call(id(Name), [Obj|As2]) ).
+%% THE operator() OF AN OBJECT THAT A MEMBER IS (1.6.196; [over.call.object]/1, [over.match.funcs]/4): the object X -- `h.f', `p->f', `this->f'
+%% by its bare name, a lambda's member of its captured `this' -- chooses among its class's operator()s by its own const, volatile and
+%% value category, as a named object's call and a named member's do: `const H h; h.f()' and `int g() const { return f(); }' over
+%% `struct F { int operator()(); int operator()() const; }' called the first, with no word, and `h.f()' over a class of the first
+%% alone was built. A call in the library's own bodies whose const fits none keeps the choice by the arguments, as it was: a
+%% `mutable' and a typedef's const are not told there (cpp_member_own_const_/3)
+cpp_op_call_method(X, C, As, Name, Hops) :- cpp_method_on(X, C, operator('()'), As, Name, Hops), !.
+cpp_op_call_method(_, C, As, Name, Hops) :- nb_getval('$cpp_in_lib', yes), cpp_method(C, operator('()'), As, Name, Hops).
+%% ... AND A VIRTUAL operator() IS THE DYNAMIC TYPE'S ([class.virtual]/1, 13): through a reference, a pointer's pointee and a reference
+%% member, as a named method's call is (cpp_call_member_/5) -- `V &v = w; v()' and `h.v()' over a member `V &v' called V's own
+cpp_op_call(X, C, Name, Hops, As, E) :- length(As, N), cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(C, Name, As1),
+    (   \+ cpp_static_object(X), cpp_slot_call(C, operator('()'), N, Name, Slot) -> cpp_dispatch(Name, addr(X), C, Slot, As1, E)
+    ;   \+ cpp_static_object(X), Hops \== [], cpp_hops_class(C, Hops, HC), cpp_slot_call(HC, operator('()'), N, Name, Slot) -> cpp_hops(X, Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)
+    ;   cpp_hops(X, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) ).
 %% a scalar parameter given a PLAIN struct or union, which converts to nothing (0.127)
 cpp_scalar_param_plain_arg(PT0, A) :- cpp_param_ref(PT0, PT), \+ cpp_class_of_type(PT, _), ccl_resolve_type(PT, RT), ( ccl_is_arith(RT) ; RT = ptr(_, _) ),
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), cpp_plain_record(AT1), !.

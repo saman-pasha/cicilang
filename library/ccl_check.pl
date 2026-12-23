@@ -143,8 +143,51 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units), ck_note_units(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units) :- nb_setval('$ck_return_warns', []), ck_sys_fns(Units), ck_neg_arrays(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units0) :- nb_setval('$ck_return_warns', []), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units0) :- nb_setval('$ck_return_warns', []), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_units(Units).   % on the table the caller built
+%% A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.196; C17 6.5.2.2/1, 6.7.3/6: a const object is
+%% modified by nothing that the program may do): `static void (*const die)(int) = exit; ... die(3);' went on past the call, `use
+%% after free' of what the branch had freed, and `static void (*const rel)(void *) = free; rel(p);' consumed nothing, `plain
+%% pointer not consumed', where clang builds both. A pointer to a function is so where it is initialized by a function's name
+%% -- a const one, at file scope or in a block; one that is not const where it is a block's or a static one and the unit names
+%% it nowhere but as the callee of a call -- and no volatile one. The check reads the units with each such call written as the
+%% call of the function (ck_const_callees/2), so that every rule of a call by its name holds there: what free, a closer or an
+%% own parameter consumes, a call that does not return, a flow, a function that may longjmp. A pointer whose every use is
+%% such a call loses its initializer there: it hands the function's name to nobody (ck_jumping_fn_value/1). A name that a
+%% parameter or another declaration of the function has is that one's
+ck_const_callees(Units, Units1) :- findall(P-G, ( ck_unit_item(Units, declaration(_, Sto, _, Vs)), Sto \== extern, is_list(Vs), member(var(P, T, I), Vs), ck_const_callee(P, T, I, G, K), ( K == const -> true ; Sto == static, ck_only_called(Units, P) ) ), Gs0), sort(Gs0, Gs),
+    ( Gs == [], \+ ck_block_callee(Units) -> Units1 = Units ; ck_cc_units(Units, Gs, Units1) ).
+%% a declarator of a pointer to a function given a function's name: const, or not
+ck_const_callee(P, T, I, G, K) :- atom(P), nonvar(I), ck_fn_named(I, G), G \== P, catch(ccl_resolve_type(T, ptr(Q, F)), _, fail), catch(ccl_resolve_type(F, fn(_, _, _)), _, fail), \+ memberchk(volatile, Q),
+    \+ ck_local_type(G, _), catch(ccl_gdeclared(G, GT), _, fail), catch(ccl_resolve_type(GT, fn(_, _, _)), _, fail), ( memberchk(const, Q) -> K = const ; K = plain ).
+ck_fn_named(id(G), G) :- atom(G).
+ck_fn_named(addr(E), G) :- nonvar(E), ck_fn_named(E, G).
+%% every use of the name P in a term is the callee of a call, `p(x)' or `(*p)(x)'
+ck_only_called(T, P) :- findall(x, ( ck_sub_term(X, T), X == id(P) ), All), findall(x, ( ck_sub_term(X, T), nonvar(X), X = call(C, _), ck_callee_of(C, P) ), Cs), length(All, N), length(Cs, N).
+ck_callee_of(C, P) :- nonvar(C), ( C = id(P0) -> P0 == P ; C = deref(C1), ck_callee_of(C1, P) ).
+ck_block_callee(Units) :- ck_unit_item(Units, function(_, _, _, F, _, _, B)), \+ ck_library_fn(F), ck_sub_term(D, B), nonvar(D), D = declaration(_, _, _, Vs), is_list(Vs), member(V, Vs), nonvar(V), V = var(P, T, I), ck_const_callee(P, T, I, _, _), !.
+ck_cc_units([], _, []).
+ck_cc_units([unit(Is)|Us], Gs, [unit(Js)|Vs]) :- !, findall(P, ( member(P-_, Gs), ck_only_called([unit(Is)|Us], P) ), Os), ck_cc_items(Is, Gs, Os, Js), ck_cc_units(Us, Gs, Vs).
+ck_cc_units([U|Us], Gs, [U|Vs]) :- ck_cc_units(Us, Gs, Vs).
+ck_cc_items([], _, _, []).
+ck_cc_items([I|Is], Gs, Os, [J|Js]) :- ck_cc_item(I, Gs, Os, J), ck_cc_items(Is, Gs, Os, Js).
+ck_cc_item(namespace(A, B, Js0), Gs, Os, namespace(A, B, Js)) :- !, ck_cc_items(Js0, Gs, Os, Js).
+ck_cc_item(extern_c(A, Js0), Gs, Os, extern_c(A, Js)) :- !, ck_cc_items(Js0, Gs, Os, Js).
+ck_cc_item(declaration(L, Sto, B, Vs0), _, Os, declaration(L, Sto, B, Vs)) :- Os \== [], is_list(Vs0), member(var(P, _, _), Vs0), memberchk(P, Os), !, ck_cc_vars(Vs0, Os, Vs).
+ck_cc_item(function(L, Sto, R, F, Ps, V, B0), Gs, _, function(L, Sto, R, F, Ps, V, B)) :- B0 \== none, \+ ck_library_fn(F), !,
+    findall(N, ( member(X, Ps), compound(X), arg(2, X, N), atom(N) ), PNs), findall(N, ( ck_sub_term(X, B0), nonvar(X), X = var(N, _, _), atom(N) ), Ns0), append(PNs, Ns0, Ns),
+    findall(P-G, ( ck_sub_term(D, B0), nonvar(D), D = declaration(_, Sto1, _, Vs), Sto1 \== extern, is_list(Vs), member(V1, Vs), nonvar(V1), V1 = var(P, T, I), ck_const_callee(P, T, I, G, K), \+ memberchk(G, Ns), findall(x, ( member(N1, Ns), N1 == P ), [_]), ( K == const -> true ; ck_only_called(B0, P) ) ), Ls),
+    findall(P-G, ( member(P-G, Gs), \+ memberchk(P, Ns), \+ memberchk(G, Ns) ), Gs1), append(Ls, Gs1, Map), findall(P, ( member(P-_, Ls), ck_only_called(B0, P) ), Os1),
+    ( Map == [] -> B = B0 ; ck_cc_term(B0, Map, Os1, B) ).
+ck_cc_item(I, _, _, I).
+ck_cc_vars([], _, []).
+ck_cc_vars([V|Vs0], Os, [W|Vs]) :- ( V = var(P, T, _), memberchk(P, Os) -> W = var(P, T, none) ; W = V ), ck_cc_vars(Vs0, Os, Vs).
+ck_cc_term(T, _, _, T) :- \+ compound(T), !.
+ck_cc_term(call(C, As0), Map, Os, call(id(G), As)) :- member(P-G, Map), ck_callee_of(C, P), !, ck_cc_term(As0, Map, Os, As).
+ck_cc_term(var(P, T, _), _, Os, var(P, T, none)) :- memberchk(P, Os), !.
+ck_cc_term(T0, Map, Os, T) :- T0 =.. [F|As0], ck_cc_args(As0, Map, Os, As), T =.. [F|As].
+ck_cc_args([], _, _, []).
+ck_cc_args([A0|As0], Map, Os, [A|As]) :- ck_cc_term(A0, Map, Os, A), ck_cc_args(As0, Map, Os, As).
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
 ck_units([]).
@@ -330,7 +373,7 @@ ck_cl_ends(if(_, _, T, E)) :- !, ck_cl_ends(T), ck_cl_ends(E).
 ck_cl_ends(case(_, _, S)) :- !, ck_cl_ends(S).
 ck_cl_ends(default(_, S)) :- !, ck_cl_ends(S).
 ck_cl_ends(switch(_, _, block(Is))) :- !, ck_cl_default(Is), ck_cl_scan(Is, no, no).   % no path past the last statement, nor to a break
-ck_cl_ends(S) :- ( S = while(_, _, _) ; S = do(_, _, _) ; S = for(_, _, _, _, _) ), ck_never(S).
+ck_cl_ends(S) :- ( S = while(_, _, _) ; S = do(_, _, _) ; S = for(_, _, _, _, _) ), ck_unended(S).
 ck_cl_ends_list([S|Ss]) :- ( ck_cl_ends(S) -> true ; \+ ck_free_jump(S, break), \+ ck_free_jump(S, continue), ck_cl_ends_list(Ss) ).
 %% a switch's statements in their order, whether a path reaches each: a label starts one, a statement that ends stops it, and a
 %% break that a path reaches leaves the switch (brk); the end is `no' where no path falls past the last
@@ -2654,41 +2697,112 @@ ck_noreturn_call(call(id(F), _)) :- atom(F), catch(ccl_type_of(id(F), T), _, fai
 ck_noreturn_call(cast(T, E)) :- ccl_void_typed(T), !, ck_noreturn_call(E).                 % `(void)exit(1);'
 ck_noreturn_call(comma(A, B)) :- ( ck_noreturn_call(A) -> true ; ck_noreturn_call(B) ), !.   % `(free(p), exit(1));': a comma evaluates both
 ck_noreturn_call(cond(_, A, B)) :- ck_noreturn_call(A), ck_noreturn_call(B), !.             % `c ? exit(1) : abort();': both arms end
-ck_noreturn_call(call(id(F), _)) :- atom(F), nb_current('$ck_noreturn_fns', Fs), memberchk(F, Fs), !.   % a function whose body returns never (1.6.17, below)
+ck_noreturn_call(call(id(F), _)) :- atom(F), nb_current('$ck_noreturn_fns', Fs), memberchk(F, Fs), \+ ck_local_type(F, _), !.   % a function whose body returns never (1.6.17, below)
 ck_noreturn_call(eh_throw(_, _, _)) :- !.   % A THROW ENDS ITS PATH (1.6.17): the walk goes on in a handler, from the try's notes (ck_try_note/1), never after it
 ck_noreturn_call(eh_rethrow) :- !.          % ... and `throw;'
-ck_noreturn_call(stmt_expr(block(Is))) :- ck_never_list(Is), !.   % `throw x;', the desugaring's block that throws at its end
-%% A FUNCTION WHOSE BODY RETURNS NEVER (1.6.17): a function of the program's units, not the library's, whose body holds no
-%% `return' and no label -- a `goto''s target, which is in the function or the goto is refused (C17 6.8.6.1/1), or an
-%% `asm goto''s (ck_leaves_by_name/1) --, and whose end no path reaches by these rules (ck_never/1): a call that does not
-%% return, these functions' among them, or a throw; an `if' whose two branches end so; a loop whose condition is left out or an integer
-%% constant other than zero, which no break leaves; a block one of whose statements ends so, none before it leaving by a
-%% break or a continue (ck_free_jump/2). A least fixpoint: a function that ends in a call of one already found is found in
-%% a later round, and a recursion alone proves nothing. Its calls end the caller's path as a declared one's do
-%% ('$ck_noreturn_fns'); the lowering ends no block after them, as clang's does not. A switch and a try other than a
-%% noexcept function's guard are not followed: a function that ends in one is not found, and its calls go on as before.
-%% `static void die(int c) { exit(c); }' was a call that goes on, and new memory live after `die(9);' was refused
+ck_noreturn_call(stmt_expr(block(Is))) :- ck_never(block(Is)), !.   % `throw x;', the desugaring's block that throws at its end
+%% A FUNCTION WHOSE BODY RETURNS NEVER (1.6.17): a function of the program's units, not the library's, no path of whose body
+%% reaches a `return' or the body's end. Its calls end the caller's path as a declared one's do ('$ck_noreturn_fns'); the
+%% lowering ends no block after them, as clang's does not. `static void die(int c) { exit(c); }' was a call that goes on, and new
+%% memory live after `die(9);' was refused.
+%% THE PATHS ARE FOLLOWED THROUGH THE BODY'S STATEMENTS (1.6.196; ck_reach/6): a statement is walked with whether a path reaches it,
+%% and gives whether one reaches its end, with the breaks, the continues, the gotos and the returns that a path reaches. A
+%% label is reached where a goto of it is, which the walk asks again until no goto is new (ck_reach_body/2); a switch's label
+%% wherever the switch is, at any depth (C17 6.8.4.2/2); a handler wherever its try is. Until 1.6.196 a text rule asked the
+%% body's last statements: a function that ends through a goto to a label or a loop by hand (`again: if (n-- == 0) exit(3); goto
+%% again;'), a try whose handlers end so too, a switch with a label in an inner block, and `exit(c); return 0;', whose return no
+%% path reaches, were calls that go on -- `free(p); die(3); } free(p);' was `use after free', which clang builds.
+%% A CALL OF THE FUNCTION ITSELF, AND A RING OF SUCH CALLS, RETURNS NEVER WHERE NO PATH PAST IT RETURNS: `static void run(int n) {
+%% if (n == 0) exit(3); run(n - 1); }' has an end that is reached only where a run has returned, and the first run that returns would need one
+%% that returned before it. So the functions that may return are found first, the least set of them ('$ck_may_return'): each function
+%% whose return or end a path reaches with the calls of the others not yet in the set ending their paths; what is left returns never
 ck_noreturn_fns(Units) :- nb_setval('$ck_noreturn_fns', []),
-    findall(F-B, ( ck_unit_item(Units, function(_, _, _, F, _, _, B)), atom(F), B \== none, \+ ck_library_fn(F), \+ ck_leaves_by_name(B) ), Cs),
-    ck_noreturn_rounds(Cs).
-ck_noreturn_rounds(Cs) :- ck_noreturn_round(Cs, Rest, Found), ( Found == no -> true ; ck_noreturn_rounds(Rest) ).
-ck_noreturn_round([], [], no).
-ck_noreturn_round([F-B|Cs], Rest, Found) :-
-    (   ck_never(B) -> nb_getval('$ck_noreturn_fns', Fs), nb_setval('$ck_noreturn_fns', [F|Fs]), Found = yes, ck_noreturn_round(Cs, Rest, _)
-    ;   Rest = [F-B|Rest1], ck_noreturn_round(Cs, Rest1, Found) ).
-ck_leaves_by_name(B) :- ck_sub_term(T, B), compound(T), functor(T, Fn, Ar), ck_leaving_form(Fn, Ar), !.
-ck_leaving_form(return, 1).
-ck_leaving_form(return, 2).
-ck_leaving_form(label, 3).   % a goto's target, or an `asm goto''s
-ck_never(expr(_, E)) :- !, ck_noreturn_call(E).
-ck_never(block(Is)) :- !, ck_never_list(Is).
-ck_never(if(_, _, T, E)) :- !, ck_never(T), ck_never(E).   % an `if' with no `else' has `none', which ends no path
-ck_never(while(_, C, S)) :- !, ck_loop_ends(C, never), \+ ck_free_jump(S, break).
-ck_never(do(_, S, C)) :- !, ( ck_never(S) -> true ; ck_loop_ends(C, never), \+ ck_free_jump(S, break) ).
-ck_never(for(_, _, C, _, S)) :- !, ck_loop_ends(C, never), \+ ck_free_jump(S, break).
-ck_never(switch(_, _, S)) :- !, ck_switch_never(S).   % a switch that no path leaves (1.6.128, below)
-ck_never(try(_, B, [catch(terminate, _)])) :- !, ck_never(B).
-ck_never_list([S|Ss]) :- ( ck_never(S) -> true ; \+ ck_free_jump(S, break), \+ ck_free_jump(S, continue), ck_never_list(Ss) ).
+    findall(F-B, ( ck_unit_item(Units, function(_, _, Ret, F, _, _, B)), atom(F), B \== none, \+ ck_library_fn(F), \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
+    findall(F, member(F-_, FBs), Fs0), sort(Fs0, Fs),
+    findall(c(F, B, Ks, J), ( member(F-B, FBs), ck_ending_callees(B, Fs, Ks), ( ck_expr_jumps(B) -> J = yes ; J = no ) ), Cs),
+    nb_setval('$ck_noreturn_fns', Fs), ck_noreturn_rounds(Cs, all), nb_setval('$ck_reach_se', yes).
+%% a round: each function left whose callees lost one of theirs in the round before is asked again
+ck_noreturn_rounds(Cs, Lost) :- findall(F, ( member(c(F, B, Ks, J), Cs), ( Lost == all -> true ; ck_sorted_meet(Lost, Ks, [_|_]) ), nb_setval('$ck_reach_se', J), \+ ck_never(B) ), New0), sort(New0, New),
+    (   New == [] -> true
+    ;   nb_getval('$ck_noreturn_fns', Fs), ck_sorted_less(Fs, New, Fs1), nb_setval('$ck_noreturn_fns', Fs1), findall(c(F, B, Ks, J), ( member(c(F, B, Ks, J), Cs), \+ memberchk(F, New) ), Cs1), ck_noreturn_rounds(Cs1, New) ).
+ck_ending_callees(B, Fs, Ks) :- findall(K, ( ck_sub_term(X, B), nonvar(X), X = call(id(K), _), atom(K) ), Ks0), sort(Ks0, Ks1), ck_sorted_meet(Ks1, Fs, Ks).
+%% two sorted lists: what both hold, and what the first alone holds
+ck_sorted_meet([X|Xs], [Y|Ys], Zs) :- !, compare(O, X, Y), ( O = (=) -> Zs = [X|Zs1], ck_sorted_meet(Xs, Ys, Zs1) ; O = (<) -> ck_sorted_meet(Xs, [Y|Ys], Zs) ; ck_sorted_meet([X|Xs], Ys, Zs) ).
+ck_sorted_meet(_, _, []).
+ck_sorted_less([X|Xs], [Y|Ys], Zs) :- !, compare(O, X, Y), ( O = (=) -> ck_sorted_less(Xs, Ys, Zs) ; O = (<) -> Zs = [X|Zs1], ck_sorted_less(Xs, [Y|Ys], Zs1) ; ck_sorted_less([X|Xs], Ys, Zs) ).
+ck_sorted_less(Xs, _, Xs).
+%% S ends no path: neither its end nor a return, a break or a continue that leaves it is reached
+ck_never(S) :- ck_reach_body(S, r(no, no, no, no)).
+%% ... and the end alone, whatever returns: a loop to clang's rules (ck_cl_ends/1)
+ck_unended(S) :- ck_reach_body(S, r(no, _, _, _)).
+ck_reach_body(S, R) :- ( nb_current('$ck_reach_ls', Ls0) -> true ; Ls0 = [] ), ( ck_reach_rounds(S, [], R0) -> nb_setval('$ck_reach_ls', Ls0), R = R0 ; nb_setval('$ck_reach_ls', Ls0), fail ).
+ck_reach_rounds(S, Ls, R) :- nb_setval('$ck_reach_ls', Ls), ck_reach(S, no, yes, Out, a(no, no, no, []), a(B, C, Rt, Gs0)), sort(Gs0, Gs),
+    ( subtract(Gs, Ls, []) -> R = r(Out, B, C, Rt) ; append(Gs, Ls, Ls1), sort(Ls1, Ls2), ck_reach_rounds(S, Ls2, R) ).
+%% ck_reach(+S, +Sw, +In, -Out, +A0, -A): Sw whether the switch around it is reached; A the breaks, the continues, the returns and
+%% the gotos' labels that a path reaches
+ck_reach(S, _, In, In, A, A) :- \+ compound(S), !.
+ck_reach(block(Is), Sw, In, Out, A0, A) :- !, ck_reach_list(Is, Sw, In, Out, A0, A).
+ck_reach('$splice'(Is), Sw, In, Out, A0, A) :- !, ck_reach_list(Is, Sw, In, Out, A0, A).
+ck_reach(expr(_, E), _, In, Out, A0, A) :- !, ck_reach_expr(E, In, Out, A0, A).
+ck_reach(return(_), _, In, no, A0, A) :- !, ck_reach_note(In, ret, A0, A).
+ck_reach(return(_, E), _, In, no, A0, A) :- !, ck_reach_expr(E, In, M, A0, A1), ck_reach_note(M, ret, A1, A).
+ck_reach(break(_), _, In, no, A0, A) :- !, ck_reach_note(In, brk, A0, A).
+ck_reach(continue(_), _, In, no, A0, A) :- !, ck_reach_note(In, cont, A0, A).
+ck_reach(goto(_, L), _, In, no, A0, A) :- !, ck_reach_note(In, to(L), A0, A).
+ck_reach(igoto(_, _), _, In, no, A0, A) :- !, ck_reach_note(In, ret, A0, A).   % a computed goto: any label's, taken for a return
+ck_reach(label(_, L, S), Sw, In, Out, A0, A) :- !, ( In == no, nb_getval('$ck_reach_ls', Ls), memberchk(L, Ls) -> In1 = yes ; In1 = In ), ck_reach(S, Sw, In1, Out, A0, A).
+ck_reach(case(_, _, S), Sw, In, Out, A0, A) :- !, ck_reach_or(In, Sw, In1), ck_reach(S, Sw, In1, Out, A0, A).
+ck_reach(default(_, S), Sw, In, Out, A0, A) :- !, ck_reach_or(In, Sw, In1), ck_reach(S, Sw, In1, Out, A0, A).
+ck_reach(if(_, C, T, E), Sw, In, Out, A0, A) :- !, ck_reach_expr(C, In, M, A0, A1), ck_reach(T, Sw, M, O1, A1, A2), ck_reach(E, Sw, M, O2, A2, A), ck_reach_or(O1, O2, Out).   % an `if' with no `else' has `none', whose end is its start's
+ck_reach(ifce(_, _, RT), Sw, In, Out, A0, A) :- !, ck_reach(RT, Sw, In, Out, A0, A).
+ck_reach(while(_, C, S), Sw, In, Out, A0, A) :- !, ck_reach_expr(C, In, M, A0, A1), ck_loop_ends(C, Ends), ck_reach_loop(S, Sw, Ends, M, Out, A1, A).
+ck_reach(for(_, _, C, _, S), Sw, In, Out, A0, A) :- !, ck_loop_ends(C, Ends), ck_reach_loop(S, Sw, Ends, In, Out, A0, A).
+ck_reach(for_each(_, _, _, S), Sw, In, Out, A0, A) :- !, ck_reach_loop(S, Sw, cond, In, Out, A0, A).
+ck_reach(do(_, S, C), Sw, In, Out, A0, A) :- !, ck_loop_ends(C, Ends), ck_reach_pass(S, Sw, In, Back, Brk, A0, A), ( Ends == never -> Out = Brk ; ck_reach_or(Back, Brk, Out) ).
+ck_reach(switch(_, E, S), _, In, Out, a(B0, C0, R0, G0), a(B0, C, R, G)) :- !, ck_reach_expr(E, In, M, a(no, C0, R0, G0), A1),
+    ( S = block(Is) -> true ; Is = [S] ), ck_reach_list(Is, M, no, O1, A1, a(B, C, R, G)), ck_case_flat(Is, Fl), ( memberchk(default(_, _), Fl) -> O2 = no ; O2 = M ),
+    ck_reach_or(O1, B, O3), ck_reach_or(O3, O2, Out).   % left by its body's end, a break, and with no `default' by a value that no label takes
+ck_reach(try(_, B, [catch(terminate, _)]), Sw, In, Out, A0, A) :- !, ck_reach(B, Sw, In, Out, A0, A).   % a noexcept function's guard
+ck_reach(try(_, B, Cs), Sw, In, Out, A0, A) :- !, ck_reach(B, Sw, In, O1, A0, A1), ck_reach_catches(Cs, Sw, In, O1, Out, A1, A).
+ck_reach(defer(_, _, _), _, In, In, A, A) :- !.   % run where its scope ends, by no path of its own
+ck_reach(eh_cleanup(_, _), _, In, In, A, A) :- !.
+ck_reach(eh_drop(_, _), _, In, In, A, A) :- !.
+ck_reach(gnu_asm(_, ext(_, _, _, _, _, Ls)), _, In, In, A0, A) :- !, ck_reach_tos(Ls, In, A0, A).   % `asm goto''s labels, and its end
+ck_reach(declaration(_, _, _, Vs), _, In, Out, A0, A) :- is_list(Vs), !, ck_reach_vars(Vs, In, Out, A0, A).
+ck_reach(S, _, In, In, A0, A) :- functor(S, F, _), ( sub_atom(F, 0, _, _, coro_) -> ck_reach_note(In, ret, A0, A) ; ck_reach_inner(S, In, A0, A) ).
+ck_reach_list([], _, In, In, A, A).
+ck_reach_list([S|Ss], Sw, In, Out, A0, A) :- ck_reach(S, Sw, In, M, A0, A1), ck_reach_list(Ss, Sw, M, Out, A1, A).
+ck_reach_catches([], _, _, O, O, A, A).
+ck_reach_catches([C|Cs], Sw, In, O0, O, A0, A) :- C =.. [_|As], last(As, B), ck_reach(B, Sw, In, O1, A0, A1), ck_reach_or(O0, O1, O2), ck_reach_catches(Cs, Sw, In, O2, O, A1, A).
+ck_reach_vars([], In, In, A, A).
+ck_reach_vars([V|Vs], In, Out, A0, A) :- ( V = var(_, _, I) -> ck_reach_expr(I, In, M, A0, A1) ; M = In, A1 = A0 ), ck_reach_vars(Vs, M, Out, A1, A).
+%% a loop whose test comes first: left where its condition may fail, before a pass or after one, and by its breaks
+ck_reach_loop(S, Sw, Ends, In, Out, A0, A) :- ( Ends == once -> In1 = no ; In1 = In ), ck_reach_pass(S, Sw, In1, Back, Brk, A0, A),
+    ( Ends == never -> Out = Brk ; ck_reach_or(In, Back, O1), ck_reach_or(O1, Brk, Out) ).
+%% its body: entered from the loop's start or from its own end, where a label in it is what a goto reaches
+ck_reach_pass(S, Sw, In, Back, Brk, a(B0, C0, R0, G0), a(B0, C0, R, G)) :- ck_reach(S, Sw, In, O, a(no, no, R0, G0), a(B1, C1, R1, G1)), ck_reach_or(O, C1, Back1),
+    ( In == no, Back1 == yes -> ck_reach(S, Sw, yes, O2, a(no, no, R1, G1), a(B2, C2, R, G)), ck_reach_or(O2, C2, Back), ck_reach_or(B1, B2, Brk) ; Back = Back1, Brk = B1, R = R1, G = G1 ).
+%% an expression: a call that does not return ends its path; a statement expression that holds a jump or a label of its own is
+%% taken for a return (ck_reach_inner/4)
+ck_reach_expr(E, In, Out, A0, A) :- ( compound(E) -> ( ck_noreturn_call(E) -> Out = no ; Out = In ), ck_reach_inner(E, In, A0, A) ; Out = In, A = A0 ).
+ck_reach_inner(_, _, A, A) :- nb_current('$ck_reach_se', no), !.   % a body with none, asked once (ck_noreturn_fns/1)
+ck_reach_inner(E, _, A0, A) :- ( ck_expr_jumps(E) -> ck_reach_note(yes, ret, A0, A) ; A = A0 ).
+ck_expr_jumps(E) :- ck_sub_term(X, E), nonvar(X), X = stmt_expr(S), ck_sub_term(Y, S), compound(Y), functor(Y, F, N), ck_jumping_form(F, N), !.
+ck_jumping_form(return, 1).
+ck_jumping_form(return, 2).
+ck_jumping_form(goto, 2).
+ck_jumping_form(igoto, 2).
+ck_jumping_form(label, 3).
+ck_jumping_form(break, 1).
+ck_jumping_form(continue, 1).
+ck_reach_tos([], _, A, A).
+ck_reach_tos([L|Ls], In, A0, A) :- ck_reach_note(In, to(L), A0, A1), ck_reach_tos(Ls, In, A1, A).
+ck_reach_or(A, B, C) :- ( A == yes -> C = yes ; C = B ).
+ck_reach_note(no, _, A, A) :- !.
+ck_reach_note(_, brk, a(_, C, R, G), a(yes, C, R, G)).
+ck_reach_note(_, cont, a(B, _, R, G), a(B, yes, R, G)).
+ck_reach_note(_, ret, a(B, C, _, G), a(B, C, yes, G)).
+ck_reach_note(_, to(L), a(B, C, R, G), a(B, C, R, [L|G])).
 %% a break or a continue in S that leaves S: none that a loop of S catches, nor a break that a switch of S catches
 ck_free_jump(break(_), break) :- !.
 ck_free_jump(continue(_), continue) :- !.
@@ -2698,19 +2812,7 @@ ck_jump_catcher(do(_, _, _), _).
 ck_jump_catcher(for(_, _, _, _, _), _).
 ck_jump_catcher(for_each(_, _, _, _), _).
 ck_jump_catcher(switch(_, _, _), break).
-%% A SWITCH THAT NO PATH LEAVES (1.6.128): a `default' label, so that a label takes each value; no break and no continue
-%% that leaves it; its labels at the body's own level; and the statements from its last label on end no path but by a
-%% call that does not return (ck_never_list/1) -- an earlier label's statements end so themselves, or fall through to
-%% them. `static void die(int c) { switch (c) { case 1: exit(1); default: abort(); } }' was a call that goes on
-ck_switch_never(block(Is)) :- is_list(Is), \+ ck_free_jump(block(Is), break), \+ ck_free_jump(block(Is), continue),
-    ck_switch_flat(Is, Fs), memberchk(lab(default), Fs), \+ ( member(st(S), Fs), ck_inner_label(S) ),
-    reverse(Fs, Rs), ck_switch_tail(Rs, [], Tail), ck_never_list(Tail).
-ck_switch_flat([], []).
-ck_switch_flat([case(_, _, S)|Is], [lab(case)|Fs]) :- !, ck_switch_flat([S|Is], Fs).
-ck_switch_flat([default(_, S)|Is], [lab(default)|Fs]) :- !, ck_switch_flat([S|Is], Fs).
-ck_switch_flat([S|Is], [st(S)|Fs]) :- ck_switch_flat(Is, Fs).
-ck_switch_tail([st(S)|Rs], Acc, Tail) :- !, ck_switch_tail(Rs, [S|Acc], Tail).
-ck_switch_tail([lab(_)|_], Tail, Tail).
+%% a switch's label in a statement, none of a switch in it
 ck_inner_label(T) :- compound(T), ( T = case(_, _, _) -> true ; T = default(_, _) -> true ; T = switch(_, _, _) -> fail ; T =.. [_|As], member(A, As), ck_inner_label(A) ), !.
 %% AN OBJECT'S DROP AT AN EXIT (0.262; library(ccl_syntax)'s ccl_autodrop_decl/2): the drop of V ran, so V's own fields
 %% are gone, each live, null, moved or partial -- a move left it null behind (the lowering's `move'), and the drop frees
@@ -4067,8 +4169,10 @@ ck_const_owner_slot(L) :- ck_const_place(L), ck_path_root(L, N), atom(N), catch(
 ck_const_owner_slot(_).
 %% the object's type as clang writes it: a C++ reference's -- the pointer that the check sees it as (ck_ref_as_ptr/2) --
 %% is its referent's and `&'
-ck_const_text(N, ptr(_, T), Text) :- ck_is_ref(N), !, ck_c_type_text(T, B), atom_concat(B, ' &', Text).
-ck_const_text(_, T, Text) :- ck_c_type_text(T, Text).
+%% ... with a typedef's own type behind it, `'cbuf *' (aka 'const struct buf *')' (1.6.196, ir_type_aka/2): the lowering's words of the
+%% same store have it, and the two were two errors of one line
+ck_const_text(N, ptr(_, T), Text) :- ck_is_ref(N), !, ir_type_aka(ref([], T), Text).
+ck_const_text(_, T, Text) :- ir_type_aka(T, Text).
 ck_const_place(arrow(E, _)) :- !, catch(ccl_type_of(E, T), _, fail), catch(ccl_resolve_type(T, ptr(_, P)), _, fail), ck_const_type(P).
 ck_const_place(member(id(R), F)) :- ck_is_ref(R), !, ck_const_place(arrow(id(R), F)).   % C++: r.f with r a reference is the referent's field, r->f (ck_path/2)
 ck_const_place(member(E, _)) :- ( catch(ccl_type_of(E, T), _, fail), ck_const_type(T) -> true ; ck_const_place(E) ).
@@ -4391,8 +4495,13 @@ ck_whole_dropped(_, R) :- ccl_lang(cpp), ck_local_type(R, T), \+ ck_is_param(R),
 ck_whole_dropped(_, R) :- nb_current('$ck_ctext', no), ck_global_name(R), catch(ccl_declared(R, GT), _, fail), ck_dropped_elem(GT), !.
 %% a C++ destructor's dying parameter, its `this' (cpp_this_type/4 with the mark dying), where an instance's drop names its own
 ck_dtor_this(Callee, I) :- ccl_lang(cpp), ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(_, this)), !.
-ck_param_const_pointee(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)),
-    ( ( PT = ref(_, T) ; PT = rref(_, T) ) -> ck_const_type(T) ; catch(ccl_resolve_type(PT, ptr(_, base(Q, _))), _, fail), memberchk(const, Q) ), !.   % C++: a reference to const (0.272)
+%% THE POINTEE'S CONST MAY STAND IN A TYPEDEF (1.6.196; C17 6.7.8/3, [dcl.typedef]/2: a typedef's name is a synonym of the type,
+%% its qualifiers with it): `typedef const vector<int> ints; int sum(const int *p, ints *v);' called as `sum(data(v), &v)' was `a
+%% borrow handed to a call that may replace its owner', and with `typedef const struct buf cbuf;' a borrow used after a call over
+%% `cbuf *' the same, where `const vector<int> *v' built: the pointee's type is resolved before its const is asked. In C++ an
+%% alias of the reference itself too, `using R = const Buf &;'
+ck_param_const_pointee(Callee, I) :- ck_callee_params(Callee, Ps), ccl_nth(I, Ps, param(PT, _)), catch(ccl_resolve_type(PT, R), _, fail),
+    ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ), !, ck_const_type(T).   % C++: a reference to const (0.272)
 ck_null_live([], St, St).
 ck_null_live([F|Fs], St0, St) :- ( ck_state(St0, F, null) -> ck_set(St0, F, live, St1) ; St1 = St0 ), ck_null_live(Fs, St1, St).
 %% `this' HANDED OUT OF A CONSTRUCTOR (0.133; "not followed" since 0.37): a constructor's own fields start unset (the
