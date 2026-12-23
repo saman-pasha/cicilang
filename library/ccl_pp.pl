@@ -68,7 +68,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% directive item; a `#cocolog ... #end' block is the reader's, one token of
 %% its raw lines; a `.pl' include is the reader's macro file. A line that
 %% does not lex whole is the lexical error it always was.
-ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_cmdline_warns, pp_pack_end, ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), ccl_pp_top_run(Path, [], Tokens, Files), pp_text_warns(Path, Tokens), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_header_warns, pp_cmdline_warns, pp_pack_end, ( memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 ccl_pp_run(Path, Top, Tokens, Files) :-
     ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), nb_setval('$pp_angle_beside', []), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
@@ -1646,9 +1646,15 @@ pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_wa
 pp_warn_lex(F, L, C, M, Flag) :- ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, lex(C))|Ws]).   % with its column in the line (1.6.167), by which the driver finds the literal that a macro's argument is (dr_lit_macro_warns/5)
 pp_skip_note(Ls, Rest) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), Ls = [line(A, _)|_], !, ( Rest = [line(B, _)|_] -> true ; B = 1000000000 ),
     ( nb_current('$pp_skipped', S0) -> true ; S0 = [] ), nb_setval('$pp_skipped', [s(A, B)|S0]).
+pp_skip_note(Ls, Rest) :- pp_streaming, nb_getval('$pp_sent', E), E > 0, Ls = [line(A, _)|_], !, ( Rest = [line(B, _)|_] -> true ; B = 1000000000 ),   % an own header's, by its #include (1.6.196, pp_header_warns/0)
+    nb_getval('$pp_hskipped', S0), nb_setval('$pp_hskipped', [hs(E, A, B)|S0]).
 pp_skip_note(_, _).
-pp_lit_warns(A, T) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), atom(A), ( atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] ), !, pp_lit_toks(T, F).
+pp_lit_warns(A, T) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), pp_lit_held(A), !, pp_lit_toks(T, F).
+pp_lit_warns(A, T) :- pp_streaming, nb_getval('$pp_sent', E), E > 0, pp_lit_held(A), !, pp_current_file(F),
+    ( nb_current('$pp_lits', Ls0) -> true ; Ls0 = [] ), nb_setval('$pp_lits', []), pp_lit_toks(T, F), nb_getval('$pp_lits', Ls), nb_setval('$pp_lits', Ls0),
+    ( Ls == [] -> true ; nb_getval('$pp_hlits', Hs0), nb_setval('$pp_hlits', [E-Ls|Hs0]) ).
 pp_lit_warns(_, _).
+pp_lit_held(A) :- atom(A), ( atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] ).
 pp_lit_toks(Xs, F) :- pp_lit_toks(Xs, F, 0).
 pp_lit_toks([], _, _).
 pp_lit_toks([X|Xs], F, D) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), catch(pp_lit_one(A, A, L, D), _, fail) -> true ; true ), pp_lit_depth(T, Xs, D, D1), pp_lit_toks(Xs, F, D1).
@@ -1719,6 +1725,20 @@ pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs),
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes ; Tri = no ), ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ),
     pp_rawl(Phys, 1, out, Tri, Sk, E3), append([E1, E2, E3], Es), Es \== [],
     findall(k(L, C, I)-e(M, Fl), nth1(I, Es, e(L, C, M, Fl)), Ks0), keysort(Ks0, Ks), forall(member(k(L, C, _)-e(M, Fl), Ks), pp_warn_lex(Path, L, C, M, Fl)).
+%% ... AND THE PROGRAM'S OWN HEADERS' (1.6.196; clang's lexer reads them as the file): an octal escape past its range in a header's
+%% literal, `"\777"', was taken where clang's error stops the build, and an unknown escape, a comment in a comment and a number past
+%% the signed types had no word there. Each header once, at its first #include, with the literals of its lines, its entry's tokens and
+%% the lines that its run skipped
+pp_header_warns :- nb_getval('$pp_sents', Es0), Es0 \== [], !, reverse(Es0, Es), nb_getval('$pp_hlits', Hs), nb_getval('$pp_hskipped', Ss), ( nb_current('$pp_skipped', Sk0) -> true ; Sk0 = [] ), nb_setval('$pp_hsk', []),
+    pp_header_warns_(Es, [], Hs, Ss), nb_setval('$pp_skipped', Sk0), nb_setval('$pp_lits', []).
+pp_header_warns.
+pp_header_warns_([], _, _, _).
+pp_header_warns_([E|Es], Seen, Hs, Ss) :- atom_concat('$pp_spath:', E, KP), nb_getval(KP, P),
+    (   memberchk(P, Seen) -> true
+    ;   findall(L, ( member(E1-Ls, Hs), E1 == E, member(L, Ls) ), Lits), findall(s(A, B), member(hs(E, A, B), Ss), Sk), nb_getval('$pp_hsk', Hk), nb_setval('$pp_hsk', [P-Sk|Hk]),
+        atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts0), ( Ts0 == none -> Ts = [] ; ccl_lang(cpp) -> ccl_plain_lines(Ts0, Ts) ; Ts = Ts0 ),
+        nb_setval('$pp_lits', Lits), nb_setval('$pp_skipped', Sk), pp_text_warns(P, Ts), ( catch(pp_xor_warns(P), _, fail) -> true ; true ) ),
+    pp_header_warns_(Es, [P|Seen], Hs, Ss).
 %% `2 ^ 8' AND `10 ^ 3' THAT LOOK LIKE A POWER (1.6.193; clang's diagnoseXorMisusedAsPow, -Wxor-used-as-pow, a default warning): `result of
 %% '2 ^ 8' is 10; did you mean '1 << 8' (256)?' and its note. The left operand is a decimal 2 or 10 as the file writes it, the right one a
 %% decimal literal, with a sign or none; one of the two may be a macro's name whose body is the number, both not, and none stands in a
@@ -2101,7 +2121,7 @@ pp_depth_word(id).
 %% pp_splice_include/4): the run's depth runs over the header from a fence, a brace that holds items, and a depth that comes back to
 %% the fence with no item begun is a header whole
 pp_streaming :- nb_getval('$pp_top', yes), \+ nb_current('$pp_prologue', yes).
-pp_streams_reset :- nb_setval('$pp_splice_at', []), nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no).
+pp_streams_reset :- nb_setval('$pp_splice_at', []), nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_hlits', []), nb_setval('$pp_hskipped', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no).
 pp_stream_include(Path, L, Text, Out0, Out) :-
     nb_getval('$pp_stack', St), pp_current_file(From), length(St, Depth),
     ( Depth >= 200 -> pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth

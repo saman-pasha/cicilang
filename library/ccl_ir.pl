@@ -1083,8 +1083,8 @@ ir_unknown_types(_).
 %% A body's are not walked
 ir_dup_params(Units) :- ir_ut_own_item(Units, none, P, I), compound(I), ( arg(1, I, L), integer(L) -> true ; L = 0 ), \+ I = function(_, _, _, _, _, _, block(_)), ir_dup_param(I, N), !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(dup_param(N)), where(file, line(L)))).
 ir_dup_params(_).
-ir_dup_param(T, N) :- compound(T), T \= block(_), ( T = [X|R], ir_param_named(X, N), member(Y, R), ir_param_named(Y, N) -> true ; arg(_, T, A), ir_dup_param(A, N) ).
-ir_param_named(X, N) :- nonvar(X), ( X = param(_, N0) ; X = param(_, N0, _) ), atom(N0), N0 \== anon, N0 \== none, N = N0.
+ir_dup_param(T, N) :- compound(T), T \= block(_), ( T = [X|R], ir_dup_named(X, N), member(Y, R), ir_dup_named(Y, N) -> true ; arg(_, T, A), ir_dup_param(A, N) ).
+ir_dup_named(X, N) :- nonvar(X), ( X = param(_, N0) ; X = param(_, N0, _) ), atom(N0), N0 \== anon, N0 \== none, N = N0.
 %% EACH NAME THAT NAMES NO TYPE IS SAID (1.6.188; clang's Sema goes on after `unknown type name'): the walk notes each
 %% (`'$ir_ut_found'', ir_ut_known/5) and raises them together once it is done, in the file's order -- `struct s { foo_t *p;
 %% foo_t q[3]; };' is two errors, as clang's; the first alone was said. One name is raised as before; several are
