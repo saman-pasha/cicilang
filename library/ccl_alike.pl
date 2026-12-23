@@ -435,8 +435,10 @@ ccl_alike_find_enumerators(Ns) :-
 ccl_alike_enumerator_in(Ns, N) :-
     append(_, [tok(_, enum, _)|R], Ns), \+ ( R = [tok(_, C, _)|_], memberchk(C, [class, struct]) ),
     append(H, [G|_], R), G = g(tok(_, '{', _), Is, _), !, \+ member(tok(_, ';', _), H), ccl_alike_enumerator(Is, N).
-ccl_alike_enumerator_in(Ns, N) :- append(_, [tok(_, ';', _)|R], Ns), !, ccl_alike_enumerator_in(R, N).
-ccl_alike_enumerator_in(Ns, N) :- member(g(_, Is, _), Ns), ccl_alike_enumerator_in(Is, N).
+ccl_alike_enumerator_in(Ns, N) :- ccl_alike_last_unit(Ns, Ns, R), member(g(_, Is, _), R), ccl_alike_enumerator_in(Is, N).
+%% ... what stands after a list's last `;' (1.6.196): the list was searched for an `enum' again from each `;' of it on
+ccl_alike_last_unit([], R, R).
+ccl_alike_last_unit([T|Ns], R0, R) :- ( T = tok(_, ';', _) -> R1 = Ns ; R1 = R0 ), ccl_alike_last_unit(Ns, R1, R).
 %% ... each name that an enumerator without a scope has: it hides a type of that name ([basic.scope.hiding]/2)
 ccl_alike_an_enumerator(N) :- nb_getval('$ccl_alike_all_enumerators', Es), memberchk(N, Es).
 ccl_alike_find_all_enumerators(Ns) :-
