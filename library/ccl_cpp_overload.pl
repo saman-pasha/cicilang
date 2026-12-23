@@ -274,9 +274,12 @@ cpp_void_ctor_check(C, Args, At) :- ( member(A, Args), cpp_void_value(A) -> ( At
 %% constructor of a count that takes the arguments misfits them so; it was the lowering's `no conversion from 'int' to 'S''. A
 %% constructor template is asked not
 cpp_plain_ctor_check(C, Args) :- ( cpp_plain_ctors_misfit(C, Args) -> cpp_refuse_prog(no_matching_ctor(C)) ; true ).
-cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N),
+cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N), \+ cpp_own_value_args(Args, C),
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
     forall(member(Ps, PsL), cpp_plain_class_misfit(Ps, Args, _, _)).
+%% ... an object of the class itself is its implicit copy's or move's (1.6.196): `Hd r = q;' over `struct Hd { Ag a; Hd(const Ag &); };' of a plain `Ag' was
+%% `no matching constructor for initialization of 'Hd''
+cpp_own_value_args([A0], C) :- ( A0 = move(A) -> true ; A = A0 ), catch(cpp_class_of_type_of(A, D), _, fail), ( D == C -> true ; catch(cpp_derives(D, C), _, fail) ), !.
 %% A DELETED CONSTRUCTOR OF THE PROGRAM'S CLASS IS ASKED IN THE LIBRARY'S BODY TOO (0.258): `v.push_back(a)' over a std::vector<NC>
 %% whose element's copy is deleted copied a's bytes through std::__construct_at, where clang++ refuses the call (`no matching function
 %% for call to __construct_at', its SFINAE over the construction). A library class's own deleted members steer libc++'s lookups, and

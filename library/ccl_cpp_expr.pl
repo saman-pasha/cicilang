@@ -163,7 +163,6 @@ cpp_expr(Ctx, scoped(Path, N), E) :- cpp_scope_class(Path, C), !, cpp_check_acce
     ;   cpp_qualified_data_member(Ctx, C, N, E) -> true
     ;   nb_current('$cpp_uneval', yes), atom(C), cpp_data_member(C, N, Hops) -> cpp_null_object(C, P), cpp_access(P, N, Hops, E)   % AN UNEVALUATED OPERAND'S `S::a' with no object (1.6.31; [expr.prim.id.general]/4): typed through a null S -- in a lambda that captured no `this' it was `undeclared('S.a')'
     ;   atomic_list_concat([C, '.', N], Name), E = id(Name) ).
-cpp_expr(_, base(_, [typedef(X)]), E) :- cpp_member_vt_id(X, MN, Args0), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E).
 cpp_expr(_, base(_, [typedef(X)]), E) :- cpp_template_id(X, N, Args0), cpp_variable_template(N), !,   % a variable template READ AS A TYPE in an expression: `!__has_max_size_v<const _Ap>' -- the reader cannot tell, and unevaluated it made the negation false
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E).
 cpp_expr(_, tmpl(N, Args0), E) :- atom(N), cpp_nested_template(N, MN), cpp_variable_template(MN), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E).
@@ -316,7 +315,7 @@ cpp_expr(Ctx, compound_lit(T0, init(Items)), E) :- cpp_designated(Items), cpp_ty
 %% place from its item, one past the items from none, and all are destroyed at the end of the full-expression, the last first (cpp_obj_array/5,
 %% a braced argument's road). The items' bytes were copied and no constructor and no destructor ran, in every version, with no word
 cpp_expr(Ctx, compound_lit(T0, init(Items)), stmt_expr(block(Ss))) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), \+ cpp_designated(Items), cpp_type(T0, T), ccl_resolve_type(T, arr(NB, ET0)), cpp_type(ET0, ET),
-    cpp_elem_class(ET, EC), ( cpp_has_ctors(EC) ; cpp_dtor(EC, _) ), !, length(Items, N), ( NB == none -> K = 0 ; ccl_const_eval(NB, NV), K is max(0, NV - N) ), length(Ps, K), maplist(=(item([], init([]))), Ps), append(Items, Ps, Is),
+    cpp_elem_class(ET, EC), cpp_elem_built(EC), !, length(Items, N), ( NB == none -> K = 0 ; ccl_const_eval(NB, NV), K is max(0, NV - N) ), length(Ps, K), maplist(=(item([], init([]))), Ps), append(Items, Ps, Is),
     findall(E2, ( member(item(_, E1), Is), once(cpp_expr(Ctx, E1, E10)), once(cpp_il_item(ET, E10, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss).
 cpp_expr(Ctx, compound_lit(T0, I), compound_lit(T, I1)) :- !, cpp_type(T0, T), cpp_expr(Ctx, I, I1).
 %% `Gen{h}' inside the class template Gen is read as a functional cast (the reader knows Gen as a template there):
@@ -3268,6 +3267,8 @@ cpp_new(Spec, T, As, E) :- \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, ar
     cpp_new_block(Spec, T, garbage, P, [expr(NL, assign('=', deref(id(P)), compound_lit(T, init(Items))))], E).
 cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, ( As == [], cpp_value_zeroes(C) -> M = zeroed ; M = garbage ), cpp_new_ctor(Spec, M, T, C, As, E).
 cpp_new(Spec, T, [], E) :- !, cpp_new_zeroed(Spec, T, E).
+cpp_new(Spec, T, [A], E) :- cpp_class_of_type(T, C), cpp_ret_constructs(C), ( cpp_lvalue(A) -> X = A, K = ref ; A = move(X) -> K = rref ; cpp_xvalue_arg(A, X), K = rref ), catch(cpp_class_of_type_of(X, D), _, fail), D == C, cpp_copy_ctor(C, _), !,   % an aggregate class copied (1.6.196)
+    ( K == rref -> Arg = move(X) ; Arg = X ), cpp_ctor(C, [Arg], CN), ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [expr(0, call(id(CN), [id(P), X]))], E).
 cpp_new(Spec, T, [A], E) :- !, cpp_void_init_check(new_value, T, A), cpp_plain_copy_check(T, A), ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [expr(0, assign('=', deref(id(P)), A))], E).   % `new T(v)' of a type with no constructor: v stored
 cpp_new(_, T, _, _) :- cpp_refuse(0, new_with_constructor(T)).
 cpp_new_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L0), integer(L0) -> L = L0 ; L = 0 ).
@@ -3310,6 +3311,11 @@ cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, 
     cpp_aggregate_inits(Data, As, deref(id(N)), 0, Inits), append(Inits, [expr(0, id(N))], Ss).
 cpp_new_at(_, [P], T, [V], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, born(deref(id(N)), V1)), expr(0, id(N))]))) :-   % ... nor over a call's prvalue of the class, which is the object (1.6.196, cpp_born_value/2)
     cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_born_elided(V, C, V1), !, ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT).
+cpp_new_at(_, [P], T, [V], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), S, expr(0, id(N))]))) :-   % ... nor over a temporary of the class, `new M[2]{M(30), 31}' (1.6.196)
+    cpp_class_of_type(T, C), cpp_has_ctors(C), catch(cpp_class_of_type_of(V, VC), _, fail), VC == C, ccl_gensym('$at', N), cpp_prvalue_in_place(V, deref(id(N)), S), !, PT = ptr([], T), ccl_declare(N, PT).
+cpp_new_at(_, [P], T, [A], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, call(id(CName), [id(N), X])), expr(0, id(N))]))) :-   % an aggregate class's object copied where it stands, `throw a;' too (1.6.196, cpp_copies_by_members/1)
+    cpp_class_of_type(T, C), \+ cpp_has_ctors(C), cpp_ret_constructs(C), ( cpp_lvalue(A) -> X = A, Arg = A ; A = move(X) -> Arg = A ; cpp_xvalue_arg(A, X), Arg = move(X) ), catch(cpp_class_of_type_of(X, D), _, fail), D == C,
+    cpp_copy_ctor(C, _), cpp_ctor(C, [Arg], CName), !, ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT).
 cpp_new_at(Init, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-
     cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_trivial_copy_init(C, As), !,
     length(As, K), ( cpp_ctor(C, As, CName) -> true ; cpp_refuse_stmt(no_constructor(C, K)) ), cpp_fill_defaults(CName, As, As0), cpp_ref_args_of(CName, As0, As1), cpp_copies(call(id(CName), [id(N)|As1]), Call),   % ... and converted (1.6.113)   % the copy pass, as a temporary's constructor call has it (0.83): a converting constructor's argument

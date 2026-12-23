@@ -9443,6 +9443,24 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A CALL RETURNING `T &&` NAMES AN OBJECT, as `std::move(x)` does (0.132): a local initialized by one takes the move
   constructor, never the elision a prvalue has (`\+ cpp_xvalue_object(E0)` in `cpp_decl_pieces`); `std::string t =
   take(s);` over `std::string &&take(std::string &)` made t the bytes of s. `refresult.cpp`.
+- A CLASS THAT DECLARES NO COPY CONSTRUCTOR AND WHOSE MEMBER, ELEMENT OR BASE HAS ONE THAT IS NOT TRIVIAL IS COPIED BY
+  ITS IMPLICIT ONE, MEMBER BY MEMBER, WHEREVER ONE OF ITS OBJECTS INITIALIZES ANOTHER (1.6.196; [class.copy.ctor]/6,
+  /14; `cpp_copies_by_members/1`, which `cpp_ret_constructs/1` and `cpp_copy_ctor/2` ask, the answer kept a class in
+  `'$cpp_cbm'/2`): `struct M { M(const M &); }; struct Ag { M m; int k; };` was copied as its bytes, in every version
+  and with no word, by a local's initializer, a by-value parameter, a result, a capture by value, an item of a braced
+  list, a member's initializer, a new-expression, a throw and a handler's parameter; and with a destructor among its
+  members, a `struct Rec { std::string s; int k; };`, refused as a result and as a local,
+  `return_of_a_class_with_destructor('Rec')`. Not a class that holds an owner of the safe part's or an instance of a
+  type macro, nor one whose copy is deleted (`cpp_special_there/2`). `test/c/group196/E/aggcopy1.cpp` to
+  `aggcopy3.cpp`. (1.6.196)
+- AN OBJECT OF A CLASS WHOSE CONSTRUCTORS TAKE A PLAIN STRUCT IS COPIED STILL (1.6.196; `cpp_own_value_args/2` in
+  `cpp_plain_ctors_misfit/2`): `struct Hd { Ag a; Hd(const Ag &); };` with `Hd r = q;` was `no matching constructor
+  for initialization of 'Hd'`. A RETURNED CONDITIONAL'S ARM THAT NAMES A LOCAL IS COPIED, NEVER MOVED
+  ([class.copy.elision]/3; `cpp_ret_arm/3`): `M x(1), y(2); return b ? x : y;` ran the move constructor. A new array's
+  item that is a temporary of the element's class is the element, `new M[2]{M(30), 31}` (`cpp_new_at/5`). A question
+  of an argument's type registers no temporary of its statement (`cpp_arg_type/2`): `Ag g{M(7)};` destroyed one that
+  was never made, a fault of this version's own first stage. `test/c/group196/E/aggcopy4.cpp`, `onetemp1.cpp`,
+  `lifenet1.cpp`, `lifenet2.cpp`. (1.6.196)
 
 ### Aggregates and braced initialization
 
