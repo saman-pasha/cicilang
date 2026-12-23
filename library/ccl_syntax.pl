@@ -930,7 +930,7 @@ ccl_nth(I, [_|T], X) :- I > 1, I1 is I - 1, ccl_nth(I1, T, X).
 %% '$ccl_scope' is a list of frames, innermost first, each [Name-Type ...];
 %% '$ccl_typedefs' is [Name-Type ...]; '$ccl_tags' is [Tag-Members ...].
 %% Enumerators are declared as int. Filled here, read by library(ccl_infer).
-ccl_scope_init :- nb_setval('$ccl_tn_enums', []), ccl_tables_changed, nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_consts', []).
+ccl_scope_init :- nb_setval('$ccl_tn_enums', []), nb_setval('$ccl_cexprs', []), ccl_tables_changed, nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_consts', []).
 ccl_push_scope --> { ccl_scope_push }.
 ccl_pop_scope --> { ccl_scope_pop }.
 ccl_scope_push :- ccl_fr_push('$ccl_scope').
@@ -1176,7 +1176,7 @@ ccl_own_first([I|Is], [I|Own], Incs) :- ccl_own_first(Is, Own, Incs).
 %% -- and the desugaring folds those as it did (cpp_global_const/2).
 ccl_note_own_constants([]).
 ccl_note_own_constants([I|Is]) :- ccl_note_own_constant(I), ccl_note_own_constants(Is).
-ccl_note_own_constant(declaration(_, _, base(Q, _), Vs)) :- memberchk(const, Q), \+ memberchk(volatile, Q), !,
+ccl_note_own_constant(declaration(_, _, base(Q, _), Vs)) :- memberchk(const, Q), \+ memberchk(volatile, Q), !, ( ccl_lang(c), memberchk(constexpr, Q) -> forall(( member(var(N0, _, _), Vs), atom(N0) ), ( nb_current('$ccl_cexprs', Cx0) -> nb_setval('$ccl_cexprs', [N0|Cx0]) ; true )) ; true ),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
            ( ( nb_current('$ccl_consts', L) -> true ; L = [] ), nb_setval('$ccl_consts', [N-V|L]) )),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ( ccl_lang(cpp) -> memberchk(constexpr, Q) ; true ), catch(( ccl_resolve_type(T, RT), ccl_is_float(RT) ), _, fail) ),   % ... and a floating one's initializer, fconst(E), which the narrowing's fold reads (1.6.89, cpp_fp_fold/2): in C++ a constexpr one's alone, [expr.const]/4, and in C a const one's, which an array's bound folds as GNU's extension (1.6.90, ck_runtime_term/2)
@@ -1498,7 +1498,7 @@ ccl_ool_core(base(_, S), K) :- ccl_type_canon(base([], S), K).
 ccl_ool_own(Q0, TPs, Q, Tx) :- is_list(Q0), member(tmpl(_, _), Q0), !, findall(N, member(tparam(_, N, _), TPs), Ns), length(TPs, K), length(Ns, K), ccl_ool_own_(Q0, TPs, Ns, Q), ( last(Q0, tmpl(C, _)) -> findall(X, ( member(tparam(Kd, N, _), TPs), ( ccl_ool_packed(Kd) -> atom_concat(N, '...', X) ; X = N ) ), Xs), atomic_list_concat(Xs, ', ', A), atomic_list_concat([C, '<', A, '>'], Tx) ; Tx = none ).
 ccl_ool_packed(K) :- K \== type, ck_sub_term(X, K), ( X == pack ; compound(X), functor(X, pack, _) ), !.
 ccl_ool_own_([], _, _, []).
-ccl_ool_own_([X|Xs], TPs, Ns, [Y|Ys]) :- ( X = tmpl(Y, As) -> atom(Y), length(As, K), length(Ns, K), K > 0, findall(N, ( member(A, As), ( A = pack(A1) -> true ; A1 = A ), ( A1 = base([], [typedef(N)]) ; A1 = id(N) ) ), Ms), Ms == Ns ; atom(X), Y = X ), ccl_ool_own_(Xs, TPs, Ns, Ys).
+ccl_ool_own_([X|Xs], TPs, Ns, [Y|Ys]) :- ( X = tmpl(Y, As) -> atom(Y), length(As, K), length(Ns, K), findall(N, ( member(A, As), ( A = pack(A1) -> true ; A1 = A ), ( A1 = base([], [typedef(N)]) ; A1 = id(N) ) ), Ms), Ms == Ns ; atom(X), Y = X ), ccl_ool_own_(Xs, TPs, Ns, Ys).
 ccl_ool_text(K, Tx, A) :- ( Tx == none -> atomic_list_concat(K, '::', A) ; append(K1, [_], K), append(K1, [Tx], K2), atomic_list_concat(K2, '::', A) ).
 ccl_ordinal(N, O) :- ( N =:= 1 -> O = '1st' ; N =:= 2 -> O = '2nd' ; N =:= 3 -> O = '3rd' ; atom_concat(N, th, O) ).
 ccl_ool_const(S) :- ck_sub_term(X, S), ( X == const ; compound(X), functor(X, const, _) ), !.
@@ -1688,7 +1688,7 @@ ccl_comma_once([], _, []).
 ccl_comma_once([X|Xs], Seen, Ys) :- ( ( X = c(_, _, K, _) ; X = k(_, _, _, K, _) ; X = l(_, _, _, K, _) ; X = h(_, _, _, K, _) ), K \== none -> ( memberchk(K, Seen) -> Ys = Ys1, Seen1 = Seen ; Ys = [X|Ys1], Seen1 = [K|Seen] ) ; Ys = [X|Ys1], Seen1 = Seen ), ccl_comma_once(Xs, Seen1, Ys1).
 %% ... what C17 6.6/6 takes not: an object's name (an enumerator is a constant), a floating value but a cast's own literal, a
 %% comma, an address; an operand of sizeof, alignof and offsetof is no part of it
-ccl_nonice(id(N)) :- !, atom(N), \+ ccl_enum_value(N, _).
+ccl_nonice(id(N)) :- !, atom(N), \+ ccl_enum_value(N, _), \+ ccl_c_constexpr(N).
 ccl_nonice(call(id(F), As)) :- !, ( atom(F), sub_atom(F, 0, _, _, '__builtin_') -> member(A, As), compound(A), ccl_nonice(A), ! ; true ).   % a builtin that folds is a constant over constants
 ccl_nonice(X) :- compound(X), functor(X, F, _), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr, offsetof]), !, fail.
 ccl_nonice(cast(_, E)) :- !, ccl_nonice_operand(E).
@@ -1698,6 +1698,9 @@ ccl_nonice(comma(_, _)) :- !.
 ccl_nonice(addr(_)) :- !.
 ccl_nonice(X) :- compound(X), X =.. [_|As], member(A, As), compound(A), ccl_nonice(A), !.
 ccl_nonice_operand(E) :- compound(E), functor(E, K, 1), memberchk(K, [float, ldbl, quad]), !, fail.   % a floating literal, the cast's own
+%% C23'S constexpr OBJECT IS A CONSTANT (1.6.196; C23 6.6/8): a block's by its frame's value ('$cv'(N)), the file's by its table; `int a[n];' over one had
+%% the word of a folded array, and a comparison beside one none
+ccl_c_constexpr(N) :- ccl_lang(c), nb_getval('$ccl_scope', Fs), ( ccl_frame_with(Fs, N, F) -> ccl_fr_in(F, '$cv'(N), _) ; nb_current('$ccl_cexprs', Cx), memberchk(N, Cx) ), !.
 ccl_nonice_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_is_float(T), _, fail), !.
 ccl_nonice_operand(E) :- ccl_nonice(E).
 %% AN UNDECLARED NAME IN AN OPERAND'S TYPE OF A CONSTANT THAT THE READ FOLDS (1.6.183; the lowering's ir_undeclared_tname/2): C's

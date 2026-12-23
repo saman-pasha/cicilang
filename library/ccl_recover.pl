@@ -440,11 +440,11 @@ ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \';\' in \'for\' statement spe
 ccl_rc_at(M, [tok(p, O, _)|R], Pre, Ts) :- M == 'expected expression', dr_syn_no_begin(O), last(Pre, tok(p, X, _)), memberchk(X, [';', '{', '(']), !, ccl_rc_to_semi(R, R1), append(Pre, R1, Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [tok(p, ';', L), tok(p, ')', L1)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(p, ';', _)), !, nb_getval('$ccl_file', F), ccl_soft(error(refusal('unexpected \';\' before \')\'', here(F, L)), _)), append(Pre, [tok(p, ')', L1)|R], Ts), ccl_rc_past_at(R).
 ccl_rc_at(M, [tok(p, ';', _)|R], Pre, Ts) :- M == 'unexpected \';\' before \')\'', !, append(Pre, R, Ts), ccl_rc_past_at(R).
-%% ... a case's `:', a choice's `:' whose arm is missing too, and a call's two values side by side, whose
-%% later one is left out with what stands before the `)'
+%% ... a call's two values side by side: the call is an error to clang, a name whose uses say nothing
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', T = tok(K, _, _), memberchk(K, [id, int, uint, long, ulong, float, double, chr, str]), V = tok(_, _, L), reverse(Pre, Rs), ccl_rc_call_open(Rs, 0, Rs1), ccl_rc_to_paren([T|R], 0, [tok(p, ')', _)|R1]), !, reverse(Rs1, Pre1), ccl_rc_names([tok(id, '$rc_num', L)]), append(Pre1, [tok(id, '$rc_num', L)|R1], Ts).
+%% ... a case's `:', and a choice's `:' whose arm is missing too
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \':\' after \'case\''), !, V = tok(_, _, L), append(Pre, [V, tok(p, ':', L), T|R], Ts).
 ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \':\'', V = tok(_, _, L0), !, nb_getval('$ccl_file', F), ccl_soft(error(refusal('expected expression', here(F, L)), _)), append(Pre, [V, tok(p, ':', L0), tok(int, 0, L), tok(p, ';', L)|R], Ts).
-ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', T = tok(K, _, _), memberchk(K, [id, int, uint, long, ulong, float, double, chr, str]), reverse(Pre, Rs), ccl_rc_call_open(Rs, 0), !, ccl_rc_to_paren([T|R], 0, R1), append(Pre, [V|R1], Ts).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), \+ ( V = tok(p, ')', _), T = tok(p, ';', _) ), !, V = tok(_, _, L),
     (   memberchk(M, ['expected \';\' at end of declaration', 'expected \';\' after top level declarator']), \+ ccl_rc_decl_word(T) -> ccl_rc_to_semi([T|R], R1), append(Pre, [V|R1], Ts)
     ;   append(Pre, [V, tok(p, ';', L), T|R], Ts) ).
@@ -502,9 +502,9 @@ ccl_rc_item_end([T|Ts], D, [T|Ls], R) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T
 ccl_rc_names(Ts) :- findall(N, member(tok(id, N, _), Ts), Ns0), nb_getval('$ccl_rc_names', Ns1), append(Ns0, Ns1, Ns2), sort(Ns2, Ns), nb_setval('$ccl_rc_names', Ns).
 ccl_rc_type_words([T|Ts], [T|Ws], R) :- ( ccl_rc_decl_word(T) ; T = tok(p, '*', _) ), !, ccl_rc_type_words(Ts, Ws, R).
 ccl_rc_type_words(Ts, [], Ts).
-%% ... the parenthesis that is open there, a call's: a name or a value stands before it, in a statement that is no declaration's head
-ccl_rc_call_open([tok(p, '(', _), P|Rs], 0) :- !, ( P = tok(id, _, _) -> true ; P = tok(p, X, _), memberchk(X, [')', ']']) ), reverse([P|Rs], Pr), ccl_rc_stmt_start(Pr, _, St), \+ ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) ).
-ccl_rc_call_open([T|Rs], D) :- ( T = tok(p, X, _) -> \+ memberchk(X, [';', '{', '}']), ( X == ')' -> D1 is D + 1 ; X == '(' -> D1 is D - 1 ; D1 = D ) ; D1 = D ), ccl_rc_call_open(Rs, D1).
+%% ... the parenthesis that is open there, a named function's call: what stands before the call, the last first
+ccl_rc_call_open([tok(p, '(', _), tok(id, _, _)|Rs], 0, Rs) :- !, \+ ( Rs = [T|_], ( T = tok(id, _, _) ; T = tok(p, '*', _) ; ccl_rc_decl_word(T) ) ).
+ccl_rc_call_open([T|Rs], D, R) :- ( T = tok(p, X, _) -> \+ memberchk(X, [';', '{', '}']), ( X == ')' -> D1 is D + 1 ; X == '(' -> D1 is D - 1 ; D1 = D ) ; D1 = D ), ccl_rc_call_open(Rs, D1, R).
 ccl_rc_to_paren([T|Ts], D, R) :- ( T = tok(p, ')', _), D =:= 0 -> R = [T|Ts] ; T = tok(p, '(', _) -> D1 is D + 1, ccl_rc_to_paren(Ts, D1, R) ; T = tok(p, ')', _) -> D1 is D - 1, ccl_rc_to_paren(Ts, D1, R) ; \+ T = tok(p, ';', _), ccl_rc_to_paren(Ts, D, R) ).
 ccl_rc_jump_end(R, L, R2) :- ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|_] -> R2 = R1 ; R2 = [tok(p, ';', L)|R1] ).
 ccl_rc_to_brace([T|Ts], R) :- ( T = tok(p, '}', _) -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{']) -> fail ; ccl_rc_to_brace(Ts, R) ).

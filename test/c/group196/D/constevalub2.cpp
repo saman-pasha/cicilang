@@ -17,6 +17,8 @@ constexpr int p9 = w(9);
 constexpr int p10 = w(10);
 static_assert(w(3) == 1000 && w(10) != 0, "w");
 static_assert(sizeof(f(2147483647)) == 4 && (true || f(2147483647) < 0));
+constexpr int hh(int x) { return f(x) + f(0); }
+constexpr int hq = hh(2147483647);
 int main() {
   static_assert(w(11) == 5);
   constexpr int sh = f(1 << 30) + f(0);
