@@ -362,5 +362,21 @@
  "F9": {
   "s": "done",
   "why": "ctorvt1.cpp to ctorvt6.cpp; of the list's layouts h01230, h01450 and h01477 are clang's, h01335 is an empty virtual base's place (F7)"
+ },
+ "F7": {
+  "s": "done",
+  "why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
+ },
+ "F7c": {
+  "s": "done",
+  "why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
+ },
+ "F8": {
+  "s": "done",
+  "why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
+ },
+ "F4": {
+  "s": "done",
+  "why": "no hierarchy reaches them: 0.235's 1,818 and this round's 1,000 and 172; the refusals stay by name"
  }
 }

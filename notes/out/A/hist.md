@@ -108,6 +108,14 @@ After the merge with area D the four compared again: the read's word of a call i
 walk of the lexical stop in C++ (`dr_lex_cpp_plain/3`) is the stray character's too, since six of its files said `could not read this item`
 under the new rule until then.
 
+Area D wrote a walk of C++'s names declared again in the same hours. Both stay: this one knows an unguarded header and each name's own line,
+that one a class's functions, templates and aliases, and an error that both say at one place is said once (`ccl_scd_merge/0`). The merge
+also doubled a header's chain of inclusions, whose note then named the later one (`iw5.c`).
+
+A VALID PROGRAM REFUSED, found while a leftover of the names declared twice was read again: `int k = sizeof(struct s { char c[3]; }); struct s l;` was
+`variable has incomplete type 'struct s'`, since no pass saw the definition inside the expression, and a second definition of s was built. The
+read's tree declares the tag before the statement (`ccl_tag_lifts/2`); C++'s words of a type defined in a type specifier or a parameter are said.
+
 FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED: two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
 `a > 2` as a vector of _Bool.
 

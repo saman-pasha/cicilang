@@ -35,6 +35,8 @@ xover    s   16  cpp
 xconst   s  600  cpp
 switch   s 1200  c
 xenum    s 1000  cpp
+condfn   s  150  c
+blktag   s  150  c
 EOT
 }
 # the text of a form at N
@@ -63,6 +65,8 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "xover") { for (i = 0; i < n; i++) print "struct T" i " { int v; };\nint f(T" i " t) { return t.v + " i "; }"; print "int main() { int s = 0;"; for (i = 0; i < n; i++) print "  { T" i " t{1}; s += f(t); }"; print "  return s & 1; }" }
   if (f == "switch" || f == "xenum") { print "enum big {"; for (i = 0; i < n; i++) print "  name_" i ","; print "};\nenum big obj = name_1;" }
   if (f == "switch") { print "int f(enum big e) {\n  switch (e) {"; for (i = 0; i < n; i++) print "  case name_" i ":"; print "    return 1;\n  }\n  return 0;\n}\n" m }
+  if (f == "condfn") { for (i = 0; i < n; i++) print "int f" i "(int a, int b) { int c = a == " i " ? b : a; return a > b ? c : " i "; }"; print m }
+  if (f == "blktag") { for (i = 0; i < n; i++) print "struct s" i " { int a; };\nint g" i "(struct s" i " *p) { { struct s" i " v = *p; if (v.a) return 1; } return p->a; }"; print m }
   if (f == "xenum") { print "int f(enum big e) { return e == name_2 || e == obj; }\n" m }
   if (f == "xconst") { for (i = 0; i < n; i++) print "constexpr int k" i " = " i ";"; print "int main() { int s = 0;"; for (i = 0; i < n; i++) print "  s += k" i ";"; print "  return s & 1; }" }
 }'; }

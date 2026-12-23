@@ -229,3 +229,13 @@ wrong value), an expansion of mem-initializers over the class's bases, a using-d
 overload, a path through an inline namespace, and argument-dependent lookup from a namespace that has the name itself.
 Both nets are fixtures.
 
+A net of objects' lives -- 60 constructions, copies, moves and destructions, each printed, over locals, aggregates,
+parameters, results, arrays, captures, exceptions, extended temporaries and conditions -- stopped at `Agg h = g;` and
+then showed, one behind the other: aggregates with a member that has a copy constructor were copied as their bytes at
+nine places, in every version, silently; a class whose constructor takes a plain struct could not be copied; a
+returned conditional moved a local; a new array's temporary item was moved. And ONE FAULT OF THIS ROUND'S OWN, in the
+trunk since the stage 1.6.199: `Agg g{M(7)};` destroyed a temporary that nothing had made, since the question whether
+the one item is the class's own walked the item and left its temporary in the statement's register. The question of a
+type keeps the register now, wherever it is asked. The net prints clang++'s lines, and is a fixture; a program over
+std::string, a copy of a struct that holds one at eight places, is clang++'s too. 13 broken copies more.
+
