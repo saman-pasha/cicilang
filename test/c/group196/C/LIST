@@ -193,3 +193,5 @@ nodisc|w|nodisc3.cpp
 nodisc|r|nodisc4.cpp|-std=c++17 -Wl,--no-as-needed -lc++abi
 nodisc|w|nodisc5.cpp
 cppdep|w|cppdep14.cpp
+sysname|r|sysname1.cpp|-isystem sysinc
+attrorder|w|attrorder4.c

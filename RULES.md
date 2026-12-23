@@ -4675,9 +4675,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   of `<random>` stopped there -- silently, a partial read -- and `mt19937` was no type (`stdrandom.cpp` over libc++ 21).
 - A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read bare or with an argument
   list (`ccl_gnu_attr_//0`). `_Nullable` and its kin are dropped; `_Nonnull` on a parameter's or a result's pointer is
-  noted in the program's text, and the positions of glibc's `__nonnull ((1))` in the library's too (1.6.196, the rule of
-  a nonnull parameter). Why the list: `__nonnull(params)` arrives as `_Nonnull ( ( 1 ) )`; read bare, it stopped
-  `<stdio.h>` at `fclose`, and `printf` was undeclared. (0.87, 1.6.196)
+  noted in the program's text (1.6.196, the rule of a nonnull parameter). Why the list: `__nonnull(params)` arrives as
+  `_Nonnull ( ( 1 ) )`; read bare, it stopped `<stdio.h>` at `fclose`, and `printf` was undeclared. (0.87, 1.6.196)
 - `__signed`, `__const`, `__volatile`, `__restrict`, `__inline` and their `__x__` forms ARE the words, and GCC's
   `__thread` is C11's `_Thread_local` (1.6.83; `ccl_specs//8`: `__thread int tv = 5;`, `static __thread int n;` and a
   block's `static __thread int local` were a syntax error, where clang builds each as thread-local storage). A fact per

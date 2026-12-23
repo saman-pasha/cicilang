@@ -3901,7 +3901,7 @@ ccl_gnu_attr_ --> ccl_asm_word, !, ccl_p('('), ( ccl_asm_string(S) -> { nb_setva
 %% the `((1))' stopped the read of <stdio.h> at fclose, 69 lines before printf was declared, and
 %% a partial read is silent (0.44) -- which is why it surfaced as `undeclared(printf)'.
 ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable', '__null_unspecified']) },
-    ccl_peek(p, '('), ccl_line(L), !, ccl_p('('), ( ccl_attr_inner(Ts), ccl_p(')') -> { findall(I, member(tok(int, I, _), Ts), Is), ccl_nn_note(nonnull, L, Is) } ; ccl_balanced, ccl_p(')') ).   % (its positions noted, 1.6.196: the C library's strlen, fclose and qsort)
+    ccl_peek(p, '('), !, ccl_p('('), ccl_balanced, ccl_p(')').
 ccl_gnu_attr_ --> [tok(id, A, L)], { memberchk(A, ['_Nonnull', '__nonnull']) }, !, ( { ccl_prog_text }, \+ ccl_peek(p, '*') -> { ccl_gattr_note(nnq(L)) } ; [] ).   % clang's nullability of a pointer, a parameter's and a result's (1.6.196)
 ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['__extension__', '__inline__', '__inline', '__restrict', '__restrict__', '__volatile__', '__const',
                                              '_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable', '__null_unspecified']) }.

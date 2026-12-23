@@ -1179,7 +1179,7 @@ cpp_note_op_ita(_, _, _, _, _).
 %% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's
 %% keep their names. A MEMBER OPERATOR AND A CONVERSION FUNCTION TOO (1.6.147): `P &operator+=(const P &)' is
 %% `_ZN1PpLERKS_', `operator int() const' `_ZNK1PcviEv'; a member allocation function keeps its name
-cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
+cpp_member_itas :- cpp_sys_itas, forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
                           ( assertz('$cpp_ita'(N, K, Sym)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, Sym)),   % the late ones first (cpp_note_ita_/6), as cpp_ita_syms/0 puts them
                             ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ ( '$cpp_ita_late'(N, K3, _, _, _, _), K3 \== K ) -> assertz('$cpp_ita_sym'(N, Sym)) ; true ) )),
     forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
@@ -1253,8 +1253,16 @@ cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+
 cpp_note_inline_defs(Items) :- forall(( member(I, Items), nonvar(I), I = function(_, S, _, N, _, _, _), atom(N), N \== main, ( S == none ; S == inline ), \+ '$cpp_inline_def'(N) ),
     assertz('$cpp_inline_def'(N))).
 cpp_ita_local_odr(C, Ns) :- ( cpp_lodr(C) -> forall(( member(N, Ns), \+ '$cpp_ita_odr'(N) ), assertz('$cpp_ita_odr'(N))) ; true ).
-cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_lname'(C, _, _), _, fail),   % a local class's and a closure's are cpp_ita_local_class/2's (1.6.196): a closure in a member of S is enclosed by S, and its call operator was `_ZNK1S910_fvfsaqclEv'
-    catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ).
+%% A SYSTEM HEADER'S FUNCTION AND CLASS OF C++ LINKAGE AT THE GLOBAL NAMESPACE (1.6.196; [dcl.link]/2, the Itanium ABI 5.1): `int ext(int);'
+%% of a C++ library's header in a system directory was called as `ext' and its class's member as `LkC.m.int', which that library,
+%% clang++'s object, defines not: the link failed. A name that a header declares of C linkage too ('$cpp_hdr_ns'(N, c)) keeps C's
+cpp_sys_itas :- forall(( cpp_sys_name(N), '$cpp_fn'(N, K, Ps0, _, O), is_list(Ps0), ( ( O = own(V) ; O = decl(_, V) ; O = lazy(function(_, _, _, _, _, V, _)) ), nonvar(V) -> true ; V = false ),   % `F.Key', and F alone where it has one key, as the program's (cpp_ita_syms/0)
+        catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita([], N, Ps, V, Sym), _, fail), ( \+ ( '$cpp_fn'(N, K2, _, _, _), K2 \== K ), NN = N ; atom(K), atomic_list_concat([N, '.', K], NN) ), \+ '$cpp_ita_sym'(NN, _) ), assertz('$cpp_ita_sym'(NN, Sym))).
+cpp_sys_name(N) :- findall(X, ( '$cpp_hdr_ns'(X, []) ; '$cpp_hdr_ast_ns'(X, []) ), Xs0), sort(Xs0, Xs), member(N, Xs), atom(N), cpp_sys_only(N), \+ cpp_c_name(N), \+ catch('$cpp_ita'(N, _, _), _, fail).
+cpp_sys_only(N) :- \+ ( ( '$cpp_hdr_ns'(N, P) ; '$cpp_hdr_ast_ns'(N, P) ), P \== [] ).
+cpp_sys_class(C) :- atom(C), \+ catch('$cpp_inst'(C, _), _, fail), ( '$cpp_hdr_ns'(C, []) -> true ; '$cpp_hdr_ast_ns'(C, []) ), !, cpp_sys_only(C).
+cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), ( \+ cpp_lib_class(C) -> true ; cpp_sys_class(C) ), \+ catch('$cpp_lname'(C, _, _), _, fail),   % a local class's and a closure's are cpp_ita_local_class/2's (1.6.196): a closure in a member of S is enclosed by S, and its call operator was `_ZNK1S910_fvfsaqclEv'
+    ( catch(cpp_class_scope(C, Path, Chain), _, fail) -> true ; cpp_sys_class(C), Path = [], cpp_ita_plain(C, C, Lv), Chain = [Lv] ), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ).
 cpp_ita_method_name(C, M, M) :- atom(M), !, M \== C.
 cpp_ita_method_name(C, operator(conv(T0)), operator(conv(T))) :- !, catch(cpp_in_class(C, cpp_resolved_params([param(T0, x)], [param(T, _)])), _, fail).
 cpp_ita_method_name(_, operator(Op), operator(Op)) :- \+ Op = literal(_).
