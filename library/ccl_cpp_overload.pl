@@ -885,6 +885,9 @@ cpp_op_word(new, new) :- !.         cpp_op_word('new[]', new_array) :- !. cpp_op
 cpp_op_word(conv(T), W) :- !, cpp_type_key(T, K), atomic_list_concat([conv, K], '_', W).                 % operator bool(): op.conv_bool
 cpp_op_word(literal(S), W) :- !, atom_concat(literal_, S, W).                                          % operator"" _km: op.literal__km.1 (0.117)
 cpp_op_word(Op, W) :- atom_codes(Op, Cs), atomic_list_concat([op|Cs], '_', W).
+%% ... and the operator that a word names, a conversion function's and a literal operator's none (1.6.196)
+cpp_word_op(W, Op) :- atom_concat('op_', R, W), !, atomic_list_concat(Ns, '_', R), findall(C, ( member(N, Ns), atom_number(N, C) ), Cs), atom_codes(Op, Cs).
+cpp_word_op(W, Op) :- \+ sub_atom(W, 0, _, _, conv_), \+ sub_atom(W, 0, _, _, literal_), cpp_op_word(Op, W), atom(Op), !.
 %% the default arguments of a function, by its (mangled) name: '$cpp_dflt'(Name, [none | E ...]) (0.119: a fact, as a global list it was copied at every call)
 cpp_note_defaults(Name, Ps) :- ( member(param(_, _, _), Ps) -> cpp_defaults_of(Ps, Ds0), length(Ds0, N), cpp_defaults_ctx(Ds0, N, Name, Ds), asserta('$cpp_dflt'(Name, Ds)) ; true ).
 %% ... each lambda in one marked with its parameter's place, counted from the last (1.6.196, cpp_dctx_mark/3)
@@ -897,7 +900,7 @@ cpp_defaults_of([_|Ps], [none|Ds]) :- cpp_defaults_of(Ps, Ds).
 %% declaration, and a default that BUILDS something -- libc++'s `const _Allocator & __a = _Allocator()' on the
 %% constructor template every `std::string s = "abc"' goes through -- reached the lowering as a call to a type.
 cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail0),
-    cpp_with_dflt_site(Name, Tail0, (   cpp_default_ctx(Name, C) -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail)) -> true ; Tail = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
+    cpp_with_dflt_site(Name, Tail0, (   cpp_default_ctx(Name, C) -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
     cpp_braced_defaults(Name, N, Tail1, Tail),
@@ -912,11 +915,16 @@ cpp_with_dflt_site(Name, Tail0, Goal) :-
 %% by the function's name as bare expressions, and `int __n = {}' (libc++'s ranges at C++20, `adv(I, S, int p = {})'
 %% in the fixture) went out as `init([])', which the lowering took for an aggregate of nothing -- garbage where C++
 %% has 0; the parameter's type is read off the function's declaration, position by position
-cpp_braced_defaults(Name, N, Ds, Es) :- ccl_declared(Name, fn(_, Ps, _)), cpp_drop(N, Ps, Rest), !, cpp_braced_defaults_(Rest, Ds, Es).
+%% ... read off the declaration's LAST ones (1.6.196): a member's has its `this' first, so `int m(S a, int b = {})' took S for b's type and
+%% b was what the register held
+cpp_braced_defaults(Name, _, Ds, Es) :- Ds = [_|_], ccl_declared(Name, fn(_, Ps, _)), length(Ds, K), append(_, Rest, Ps), length(Rest, K), !, cpp_braced_defaults_(Rest, Ds, Es).
 cpp_braced_defaults(_, _, Ds, Ds).
 cpp_braced_defaults_([P|Ps], [init(Items)|Ds], [E|Es]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, E), !, cpp_braced_defaults_(Ps, Ds, Es).
+%% ... AND ONE WHOSE CONVERSION CLANG SAYS AT THE PARAMETER IS CONVERTED WITH NO WORD AT THE CALL (1.6.196, cpp_ce_params_in/3)
+cpp_braced_defaults_([P|Ps], [D|Ds], [cast(PT2, D)|Es]) :- nb_getval('$cpp_in_lib', no), ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_dflt_word(PT, D, PT2, _), !, cpp_braced_defaults_(Ps, Ds, Es).
 cpp_braced_defaults_([_|Ps], [D|Ds], [D|Es]) :- !, cpp_braced_defaults_(Ps, Ds, Es).
 cpp_braced_defaults_(_, Ds, Ds).
+cpp_dflt_word(PT, D, T, W) :- compound(D), D \= init(_), catch(( cpp_type(PT, T), ccl_resolve_type(T, RT), ccl_is_arith(RT), ccl_type_of(D, ET), ET \== unknown, ir_const_conv_word(D, ET, T, W) ), _, fail), nonvar(W), !.
 cpp_scalar_braced(PT, Items, E) :- cpp_type(PT, PT1), ccl_unref(PT1, PT2), ccl_resolve_type(PT2, RT), ( RT = base(_, S), \+ ccl_members_of(base([], S), _) ; RT = ptr(_, _) ),
     ( Items = [] -> E = cast(PT2, int(0)) ; Items = [item([], V0)] -> cpp_brace_strip(V0, V), cpp_expr(none, V, E) ; cpp_refuse(0, braced_scalar_argument(PT2)) ).
 cpp_default_ctx(Name, C) :- ccl_declared(Name, fn(_, [param(PT, this)|_], _)), PT = ptr(_, base(_, [typedef(C)])), atom(C).

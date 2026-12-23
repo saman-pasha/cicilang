@@ -6106,7 +6106,10 @@ ccl_opt_expr(E) --> ccl_expr(E), !.
 ccl_opt_expr(none) --> [].
 
 %% ---- expressions, by precedence ----------------------------------------------
-ccl_expr(E) --> ccl_assign_expr(A), ( ccl_p(','), !, ccl_expr(B), { E = comma(A, B) } ; { E = A } ).
+ccl_expr(E) --> ccl_assign_expr(A), ( ccl_p(','), !, ccl_expr_more(B), { E = comma(A, B) } ; { E = A } ).
+%% ... the operands after the first: C++'s last one that is itself a list in parentheses, `a, (b, c)', is `paren(comma(b, c))' (1.6.196), since
+%% the program's `operator,' groups to the left where the tree nests to the right (cpp_comma_seq/5)
+ccl_expr_more(E) --> ccl_assign_expr(A), ( ccl_p(','), !, ccl_expr_more(B), { E = comma(A, B) } ; { A = comma(_, _), ccl_lang(cpp) -> E = paren(A) ; E = A } ).
 
 %% the left of an assignment is read once, as a conditional expression, and
 %% the operator looked for after it (the C grammar's unary-expression there

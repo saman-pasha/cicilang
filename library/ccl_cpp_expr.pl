@@ -327,7 +327,11 @@ cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     ;   E = X1 ).   % move of an int is the int (a template's T); OF A CLASS VALUE IT STAYS ([expr.xvalue]): the value category is what overload resolution reads, and dropped here `t.insert(std::move(nh))' found no `insert(node_type &&)' and took `insert(const value_type &)' through the handle's `operator bool'
 cpp_expr(Ctx, stmt_expr(block(Is0)), stmt_expr(block(Js))) :- !, ( append(Is1, [expr(L, E)], Is0) -> append(Is1, [expr(L, '$value'(E))], Is) ; Is = Is0 ), cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_expr(Ctx, '$dropped'(E), E1) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1).
-cpp_expr(Ctx, comma(A, B), comma(A1, B1)) :- !, cpp_expr(Ctx, A, A0), cpp_dropped(A0, A1), cpp_expr(Ctx, B, B1).
+%% THE COMMA OF A CLASS OR AN ENUMERATION OPERAND IS THE PROGRAM'S `operator,' WHERE ONE TAKES THE OPERANDS ([over.match.oper]/2 and /9;
+%% 1.6.196): `(a, b)' over `A operator,(A, B)' was the built-in comma, b's own value, with no word -- a wrong value built. None is
+%% the built-in's. The tree nests a list to the right, `comma(a, comma(b, c))', and the operator's groups to the left: `l = 1, 2, 3' is
+%% `((l = 1), 2), 3'; a parenthesized list on the right is `paren(...)' (ccl_expr_more/1)
+cpp_expr(Ctx, comma(A, B), E) :- !, cpp_expr(Ctx, A, A0), cpp_comma_seq(B, Ctx, A0, [], E).
 cpp_expr(_, lambda(Caps, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), findall(TN, ( is_list(Caps), member(tparams(TPs), Caps), member(TP, TPs), arg(2, TP, TN) ), Ex), member(P, Ps), compound(P), arg(1, P, PT), cpp_type_unknown_(PT, Ex, W), !, cpp_refuse_prog(W).   % ... a lambda's parameter's, at the statement that makes it (1.6.63), where its call operator was refused at the function's end
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- nb_current('$cpp_anon_bits', yes), cpp_lambda_anon_bits(Ps, Body0, Body), Body \== Body0, !, cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E).   % a block's static anonymous union's bit-field in a lambda's body (1.6.134, cpp_lambda_anon_bits/3)
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E) :- !, cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
@@ -646,7 +650,7 @@ cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-in
 %% written bare is the file scope's enumeration's alone
 cpp_anon_enum_source(W) :- nb_current('$cpp_enum_raw', R0), R0 \== none, cpp_enum_raw_bare(R0, R),
     (   R = scoped(P, A), is_list(P), P \== [], forall(member(X, P), atom(X)), atom(A) -> ir_anon_enum_loc(A, _, Loc), atomic_list_concat(P, '::', PS), atomic_list_concat([PS, '::(unnamed enum at ', Loc, ')'], W)
-    ;   R = id(A), atom(A), ir_anon_enum_loc(A, 0, Loc), atomic_list_concat(['(unnamed enum at ', Loc, ')'], W) ).
+    ;   R = id(A), atom(A), ir_anon_enum_text(id(A), none, W) ).   % ... a bare one by the scopes that hold its enumeration (1.6.196)
 %% ... a string literal's type is its array's, `const char[4]', where the inference answers the pointer it becomes
 cpp_int_ptr_source_type(str(Cs), arr(int(N), base([const], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
 cpp_int_ptr_source_type(B, T) :- catch(ccl_type_of(B, T), _, fail).
@@ -1434,6 +1438,9 @@ cpp_hops(X, [H|Hs], B) :- cpp_hops(member(X, H), Hs, B).
 cpp_access(P, N, [], arrow(P, N)) :- !.
 cpp_access(P, N, Hops, member(B, N)) :- cpp_hops(deref(P), Hops, B).
 %% calls: a method through its object, a method of this, a constructor as a temporary, a free function with its defaults
+%% `abs(u)' OF AN UNSIGNED OVER libc++'S <stdlib.h> IS AMBIGUOUS ([over.best.ics], five conversions of one rank; 1.6.196): the C library's
+%% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program
+cpp_call(_, F, [A], _) :- ( F = id(abs) ; F = scoped(P, abs), memberchk(P, [[std], [global], [global, std]]) ), nb_getval('$cpp_in_lib', no), \+ cpp_local(abs), cpp_abs_ambiguous(A), !, nb_setval('$ir_fail_note', absover), cpp_refuse_prog(ambiguous_call(abs)).
 cpp_call(Ctx, scoped(Path, N), As, E) :- atom(N), As \== [], \+ cpp_scope_class(Path, _), \+ cpp_class_l(N, _), cpp_ctad_args(N, As, Args), !, cpp_call(Ctx, tmpl(N, Args), As, E).   % `std::pair{a, b}': the namespace-qualified name deduces as the bare one does (0.108; libc++'s ranges __unwrap_range)
 cpp_call(Ctx, member(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, X), cpp_qual_call(X, Path, M, As, E).   % `b.A::f()': A's f over b's A sub-object, never virtual (0.112); an operator too, `p->A::operator()(x)' (0.121)
 cpp_call(Ctx, arrow(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_call(deref(P), Path, M, As, E).
@@ -2390,6 +2397,8 @@ cpp_deleted_body_check(Body, Kind, N) :- ( nonvar(Body), Body = '$deleted'(Why) 
 %% pointer or a reference to a function is left as it was ([over.call.object]/2's surrogate call functions)
 cpp_object_unfit(F1, As, C) :- cpp_class_of_type_of(F1, C), \+ cpp_method(C, operator('()'), As, _, _),
     \+ ( cpp_class_method(C, operator(conv(T)), _, _, _, _), cpp_fn_target(T, fn(_, _, _)) ), !.
+cpp_abs_ambiguous(A) :- catch(( cpp_arg_type(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, R0), ( R0 = base(_, [enum(_, _)]) -> ccl_promote(R0, R) ; R = R0 ), R = base(_, Ss) ), _, fail), memberchk(unsigned, Ss), \+ memberchk(char, Ss), \+ memberchk(short, Ss),
+    \+ '$cpp_fn'(abs, _, _, _, own(_)), catch(cpp_hdr_item(abs, I), _, fail), I = template(_, _, _), !.
 %% ARGUMENT-DEPENDENT LOOKUP OF THE PROGRAM'S KEYED FUNCTIONS (0.221; [basic.lookup.argdep]/2, /3): a call written unqualified
 %% whose name the program's namespace keyed apart from the library's (cpp_lib_quals/4), one of whose arguments is of a class of
 %% that namespace, finds the keyed function there where it takes the arguments -- ahead of the library's of the name, which is
@@ -3001,6 +3010,9 @@ cpp_addressable(index(_, _)).
 cpp_addressable(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !.   % a call whose result is a REFERENCE names an object: `std::declval<_WithoutKey>()(args...)', the type libc++'s __try_key_extraction returns
 %% A TEMPORARY OF THE PROGRAM'S CLASS WHOSE DEFAULT CONSTRUCTOR OR DESTRUCTOR IS NOT THERE (1.6.55): `X()' value-initializes
 %% ([dcl.init]/9, cpp_default_ctor_fault/3), and a temporary is destroyed at its full-expression's end, a returned one by its caller
+%% `R(get(6))' OVER A PRVALUE OF R IS THAT PRVALUE ([dcl.init.general]/16.6.1, [class.copy.elision]; 1.6.196): the move constructor ran
+%% and the call's own object was destroyed beside it, where clang++ runs neither
+cpp_temporary(_, C, [A], E) :- cpp_own_prvalue(A, C), !, E = A.
 cpp_temporary(T, C, As, _) :- nb_getval('$cpp_in_lib', no), cpp_temp_fault(T, C, As, W), !, cpp_refuse_stmt(W).
 %% a temporary of the class: constructed in a statement expression, its value the last expression
 cpp_temporary(T, C, [A], E1) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_converting_ctor(C, A), cpp_conv_to(A, T, E1), E1 \== A, !.   % `__self_view(__str)': the class has no constructor taking the argument, and the argument's class CONVERTS to it -- the operator's result is the temporary ([over.match.copy])
@@ -3043,6 +3055,14 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
     ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, consteval_call_not_constant(C, Msg))   % at the statement's line, as clang++ names it
     ;   cpp_trace(consteval_ctor_unevaluated(C)) ).
 cpp_ce_check(_, _, _).
+%% ... the operands of a comma list in their order: the value so far, the ones before it whose values are thrown away
+cpp_comma_seq(B, Ctx, L, Ds0, E) :- ( B = comma(X, Y) -> cpp_comma_step(Ctx, L, X, R, Ds0, Ds), cpp_comma_seq(Y, Ctx, R, Ds, E) ; cpp_comma_step(Ctx, L, B, R, Ds0, Ds), cpp_comma_build(Ds, R, E) ).
+cpp_comma_step(Ctx, L, X, R, Ds0, Ds) :- cpp_comma_operand(L), !, cpp_expr(Ctx, X, X1), ( cpp_operator(',', L, [X1], none, E0), E0 \== none -> R = E0, Ds = Ds0 ; cpp_dropped(L, L1), R = X1, Ds = [L1|Ds0] ).
+cpp_comma_step(Ctx, L, X, R, Ds0, Ds) :- cpp_dropped(L, L1), cpp_expr(Ctx, X, X1), ( cpp_comma_operand(X1), cpp_operator(',', L, [X1], none, E0), E0 \== none -> R = E0, Ds = Ds0 ; R = X1, Ds = [L1|Ds0] ).
+cpp_comma_build([], E, E).
+cpp_comma_build([D|Ds], E0, E) :- cpp_comma_build(Ds, comma(D, E0), E).
+cpp_comma_operand(X) :- cpp_op_operand(X), !.
+cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
@@ -3254,7 +3274,7 @@ cpp_new_incomplete(T) :- nb_getval('$cpp_in_lib', no), T = base(_, [typedef(N)])
 %% member of `new R()' that R's implicit constructor leaves alone.
 cpp_new_default(Spec, T, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, cpp_new_ctor(Spec, garbage, T, C, [], E).
 cpp_new_default(Spec, T, E) :- ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [], E).
-cpp_new_ctor(Spec, _, T, C, [V], E) :- ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % `new S(mk(6))', `new S(S(9))': the prvalue is the new object (1.6.196, cpp_born_value/2), where a copy constructor ran and the value's destructor
+cpp_new_ctor(Spec, _, T, C, [V], E) :- ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; cpp_class_of_type_of(V, VC), VC == C, cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % `new S(mk(6))', `new S(S(9))': the prvalue is the new object (1.6.196, cpp_born_value/2), where a copy constructor ran and the value's destructor
 cpp_new_ctor(Spec, Mode, T, C, As00, E) :-
     cpp_copy_init_conv(ctor(As00), T, C, As00, As),   % a value that only its conversion function makes the class (1.6.113): `new Plain(Conv{})'
     length(As, N), ( cpp_ctor(C, As, Name) -> true ; cpp_refuse_stmt(no_constructor(C, N)) ), cpp_fill_defaults(Name, As, As0), cpp_ref_args_of(Name, As0, As1), ccl_gensym('$new', P),

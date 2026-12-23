@@ -804,7 +804,8 @@ cpp_static_defs(N, Name, Args, Ms1, Ms) :-
                                        member(member(MT, SN, _), Ms1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), Ms1),
                                        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds),
     findall(SN, ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), cpp_static_def_init(Item, SN, none), cpp_mdef_bind(Pat, Args, TPs, _) ), Bare),
-    cpp_static_noinit_defs(Bare, Ms1, Ms2), append(Ms2, Ds, Ms).
+    cpp_static_noinit_defs(Bare, Ms1, Ms2), append(Ms2, Ds, Ms3),
+    findall(dmi_line(SN, DL), ( member(default_init(SN, _), Ds), catch('$cpp_sdef_line'(N, SN, DL), _, fail) ), DLs), forall(member(dmi_line(SN, _), DLs), assertz('$cpp_sdef_out'(Name, SN))), append(Ms3, DLs, Ms).   % the program's definition's line, for its words (1.6.196, cpp_static_inst_note/4)
 cpp_static_def_init(template(_, _, I), SN, Init) :- !, cpp_static_def_init(I, SN, Init).
 cpp_static_def_init(static_def(SN, Init), SN, Init).
 %% THE PROGRAM'S STATIC DATA MEMBER OF A CLASS TEMPLATE DEFINED OUT OF IT WITH NO INITIALIZER (0.218; [temp.inst]/3, [dcl.init]/7):
@@ -1469,6 +1470,8 @@ cpp_tdef_item(template(_, TPs, I), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- !, 
 cpp_tdef_item(function(L, _, R, N, Ps, _, Body), Us, Dep0, t(In), L, Ps, R, Body, Dep, Kd) :- Body = block(_),
     (   N = scoped(Path, _) -> last(Path, C0), ( C0 = tmpl(C, _) -> cpp_tdef_class(Us, C, Ms), append(Ms, [C, this|Dep0], Dep), ( In == none -> Kd = held ; Kd = own ) ; atom(C0), Path = [C0], cpp_tdef_class(Us, C0, _), Dep = Dep0, Kd = in(C0) )
     ;   Dep = Dep0, Kd = own ).
+cpp_tdef_item(declaration(L, _, _, [var(scoped(Path, N), T, E)]), Us, Dep0, t(none), L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, own) :- E \== none, atom(N), last(Path, tmpl(C, _)), cpp_tdef_class(Us, C, Ms),
+    append(Ms, [C, this|Dep0], Dep1), exclude(==(N), Dep1, Dep), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep).   % a static data member's definition, `template <class T> int A<T>::cnt = 4.5;'
 cpp_tdef_item(method(L, _, R, M, Ps, _, Body), _, Dep, In, L, Ps, R, Body, Dep, Kd) :- Body = block(_), M \= operator(conv(_)), ( In = c(tmpl) -> Kd = held ; In = t(c(tmpl)) -> Kd = own ; In = t(c(C)), Kd = in(C) ).
 cpp_tdef_item(declare(_, base(_, Ss)), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- member(class(_, C, Bs, Ms), Ss), !,
     ( In == none -> Dep1 = Dep0, In1 = c(C) ; Bs == [], member(default_init(N, E), Ms), memberchk(dmi_line(N, L), Ms), cpp_tdef_dmi(N, E, Ms, Dep0, C, L, Ps, R, Body, Dep, Kd), Now = yes ; Now = no, Bs == [], cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), In1 = c(tmpl) ), ( Now == yes -> true ; member(M, Ms), cpp_tdef_item(M, Us, Dep1, In1, L, Ps, R, Body, Dep, Kd) ).
