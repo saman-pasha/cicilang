@@ -674,6 +674,7 @@ ccl_pack_set([push|R], Cur, St, Cur1, [Cur|St]) :- !, ( last(R, N), integer(N), 
 ccl_pack_set([pop|_], _, [C|St], C, St) :- !.
 ccl_pack_set([pop|_], _, [], none, []) :- !.
 ccl_pack_set(_, Cur, St, Cur, St).
+ccl_pack_defines([tok(id, A, _), tok(p, '(', _)|Ts]) :- memberchk(A, ['__attribute__', '__attribute']), !, ccl_attr_group(Ts, 0, R), ccl_pack_defines(R).   % an attribute after the key (1.6.196): `struct __attribute__((unused)) S {' under #pragma pack(1) kept its natural layout
 ccl_pack_defines([tok(p, '{', _)|_]) :- !.
 ccl_pack_defines([tok(id, _, _), tok(p, P, _)|_]) :- memberchk(P, ['{', ':']), !.
 ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
@@ -683,7 +684,7 @@ ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
 ccl_pack_start(C, St) :- nb_current('$ccl_pack_incs', Is), Is \== [], nb_current('$ccl_file', F), memberchk(F-pk(C, Ps), Is), !, findall(X, member(p(X, _, _), Ps), St).
 ccl_pack_start(none, []).
 %% THE STATE OF THE PRAGMAS THAT DECLARATIONS TAKE (1.6.196): `dst(Vs)', the pushes of `#pragma GCC visibility', the last first, each
-%% `vis(K)'. The pass makes each such token the whole state after it, `tok(pragma, dst(Vs), L)', where an item of the file, of a
+%% `vis(K)', and `ms' under `#pragma ms_struct on'. The pass makes each such token the whole state after it, `tok(pragma, dst(Vs), L)', where an item of the file, of a
 %% namespace's or of a linkage specification's braces begins; one inside an item -- a function's body, a class's -- goes after the
 %% next `;' of the scope. The items' loop takes it into '$ccl_dst' (ccl_externals/4), which the declarators ask
 %% (ccl_dst_gattrs/3). A header's read starts from the state at its #include ('$ccl_dst_incs'), a library header's from none
@@ -692,10 +693,14 @@ ccl_dst_pass(Ts0, Outer, Ts) :- ( nb_current('$ccl_dst', Outer) -> true ; Outer 
 ccl_dst_start(S) :- nb_current('$ccl_dst_incs', Is), Is \== [], nb_current('$ccl_file', F), memberchk(F-S, Is), !.
 ccl_dst_start(dst([])).
 ccl_dst_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma -> ccl_dst_word(V) ; K == pp, ccl_dst_pp(V, _) ), !.
-ccl_dst_word(V) :- compound(V), functor(V, F, 1), memberchk(F, [vis, dst]).
-ccl_dst_pp(Text, P) :- atom(Text), sub_atom(Text, _, _, _, visibility), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_decl_pragma(R, P).
+ccl_dst_word(V) :- compound(V), ( functor(V, F, 1), memberchk(F, [vis, dst, ms]) -> true ; V = ca(_, _) ).
+ccl_dst_pp(Text, P) :- atom(Text), ( sub_atom(Text, _, _, _, visibility) -> true ; sub_atom(Text, _, _, _, ms_struct) ), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_decl_pragma(R, P).
 ccl_dst_next(dst(Vs), _, dst(Vs)) :- !.
 ccl_dst_next(vis(push(K)), dst(Vs), dst([vis(K)|Vs])) :- !.
+ccl_dst_next(ca(L, push(NS, As)), dst(Vs), dst([at(NS, L, As)|Vs])) :- !.   % clang's attribute pragma (1.6.196)
+ccl_dst_next(ca(_, add(As)), dst(Vs0), dst(Vs)) :- !, ( append(Bs, [at(NS, L, As0)|Vs1], Vs0) -> append(As0, As, As1), append(Bs, [at(NS, L, As1)|Vs1], Vs) ; Vs = Vs0 ).
+ccl_dst_next(ca(_, pop(NS)), dst(Vs0), dst(Vs)) :- !, ( append(Bs, [at(NS, _, _)|Vs1], Vs0) -> append(Bs, Vs1, Vs) ; Vs = Vs0 ).
+ccl_dst_next(ms(K), dst(Vs0), dst(Vs)) :- !, findall(V, ( member(V, Vs0), V \== ms ), Vs1), ( K == on -> Vs = [ms|Vs1] ; Vs = Vs1 ).   % #pragma ms_struct on, off and reset
 ccl_dst_next(vis(pop), dst(Vs0), dst(Vs)) :- ( select(vis(_), Vs0, Vs1) -> Vs = Vs1 ; Vs = Vs0 ).
 %% ... the walk: the state, the braces open (ns for a namespace's or a linkage specification's, in for any other), the token
 %% before (start where an item can begin), the item's first tokens, and whether a state waits for the item's end
@@ -715,6 +720,26 @@ ccl_dst_open([kw-extern, str-_]).
 %% a closing brace's declaration that goes on after it, `struct S { ... } x;'
 ccl_dst_goes_on([tok(p, P, _)|_]) :- memberchk(P, [';', ',', '=', '*', '[']), !.
 ccl_dst_goes_on([tok(id, _, _), tok(p, P, _)|_]) :- memberchk(P, [';', ',', '=', '[']).
+%% ... THE ATTRIBUTES OF THE STATE THAT A DECLARATION TAKES (1.6.196): each whose rule names its kind -- a function, a class's
+%% member function, a file's or a block's object, a record -- is read as the declaration's own list; one that a region ends with
+%% no use of is clang's `unused attribute 'x' in '#pragma clang attribute push' region' ('$ccl_pa_used')
+ccl_pa_apply(Kind) :- nb_current('$ccl_dst', dst(Vs)), Vs = [_|_], ccl_prog_text, !,
+    findall(Ts, ( member(at(_, _, As), Vs), member(a(L, N, Ts, Rs), As), once(( member(r(R, S), Rs), ccl_pa_rule(R, S, Kind) )), ccl_pa_use(L-N) ), Tss), ccl_pa_scan(Tss).
+ccl_pa_apply(_).
+ccl_pa_scan([]).
+ccl_pa_scan([Ts|Tss]) :- ccl_layout_scan(Ts), ccl_pa_scan(Tss).
+ccl_pa_kind(T, K) :- ( nonvar(T), T = fn(_, _, _) -> ( catch(ccl_current_class(_), _, fail) -> K = member ; K = function ) ; ccl_in_block -> ( nb_current('$ccl_blocksto', static) -> K = slocal ; K = local ) ; K = global ).
+ccl_pa_rule(function, none, K) :- memberchk(K, [function, member]).
+ccl_pa_rule(function, is_member, member).
+ccl_pa_rule(variable, S, global) :- memberchk(S, [none, is_global, not(is_parameter)]).
+ccl_pa_rule(variable, S, slocal) :- memberchk(S, [none, is_global, not(is_parameter)]).
+ccl_pa_rule(variable, S, local) :- memberchk(S, [none, is_local, not(is_parameter)]).
+ccl_pa_rule(record, _, record).
+ccl_pa_use(X) :- ( nb_current('$ccl_pa_used', Us) -> true ; Us = [] ), ( memberchk(X, Us) -> true ; nb_setval('$ccl_pa_used', [X|Us]) ).
+ccl_pa_ended(dst(Vs), L) :- nb_current('$ccl_dst', dst(Vs0)), Vs0 \== [], ccl_prog_text, !, ( nb_current('$ccl_pa_used', Us) -> true ; Us = [] ),
+    forall(( member(at(NS, PL, As), Vs0), \+ memberchk(at(NS, PL, _), Vs), member(a(AL, N, _, _), As), \+ memberchk(AL-N, Us) ),
+        ( atomic_list_concat(['unused attribute \'', N, '\' in \'#pragma clang attribute push\' region'], W), ccl_say_note(AL, W, ' [-Wpragma-clang-attribute]', [n(L, '\'#pragma clang attribute push\' regions ends here')]) )).
+ccl_pa_ended(_, _).
 %% a file-scope declarator's visibility by the state where no attribute of its own says one
 ccl_dst_gattrs(T, Gs0, Gs) :- nb_current('$ccl_dst', dst(Vs)), Vs = [_|_], \+ ccl_in_block, memberchk(vis(K), Vs), \+ memberchk(visibility(_), Gs0), nonvar(T), !, append(Gs0, [visibility(K)], Gs).
 ccl_dst_gattrs(_, Gs, Gs).
@@ -2223,7 +2248,7 @@ ccl_farthest(L) :- nb_getval('$ccl_far', L).
 %% each item of each loop takes its own, and an outer item's are kept while a C text's items are read
 ccl_externals(Env, Items, S0, S) :-
     (   S0 = [tok(pp, T, _)|S1], ccl_line_marker(T) -> ccl_externals(Env, Items, S1, S)   % clang -E's `# 93 "file"', dropped
-    ;   S0 = [tok(pragma, D, _)|S1], D = dst(_) -> nb_setval('$ccl_dst', D), ccl_externals(Env, Items, S1, S)   % the pragmas that the items after it take (1.6.196, ccl_dst_pass/3)
+    ;   S0 = [tok(pragma, D, PgL)|S1], D = dst(_) -> ccl_pa_ended(D, PgL), nb_setval('$ccl_dst', D), ccl_externals(Env, Items, S1, S)   % the pragmas that the items after it take (1.6.196, ccl_dst_pass/3)
     ;   ccl_hoist_open(H0),
         (   nb_setval('$ccl_vec', none), nb_setval('$ccl_mode', none), ccl_layout_clear, nb_setval('$ccl_envlog', []), \+ \+ ( ccl_item_line_at(S0), phrase(ccl_external(Env, Env1, I), S0, S2), ccl_env_sync(Env, Env1), ccl_item_length(S0, S2, N), nb_setval('$ccl_item', item(I, N)), ccl_uses_keep )
         ->  nb_getval('$ccl_item', item(I0, N)), nb_setval('$ccl_item', none), ccl_hoist_close(H0, I0, I), ccl_skip(N, S0, S1),
@@ -2706,7 +2731,7 @@ ccl_free_name(typedef(N)) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _),
 ccl_sto_quals(Sto, MQs, Sto2) :- ( memberchk(const, MQs) -> Sto0 = const(Sto) ; Sto0 = Sto ), ( memberchk(volatile, MQs) -> Sto1 = vol(Sto0) ; Sto1 = Sto0 ), ( memberchk(refq(K), MQs) -> Sto2 = refq(K, Sto1) ; Sto2 = Sto1 ).   % ITS VOLATILE (1.6.152): `int A::cv() const volatile { ... }' defines the volatile overload, `vol(Sto)'   % ITS REF-QUALIFIER TOO (1.6.146; [dcl.fct]/6): `int A::lv() & { ... }' defined the member's plain overload, of another name than the class's `lv() &', and a free function's `&' was dropped with no word
 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
-    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
+    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_pa_apply(function), ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
@@ -3852,6 +3877,7 @@ ccl_layout_scan([tok(p, ')', _)|_]) :- !.
 ccl_layout_scan([tok(p, ',', _)|R]) :- !, ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_packed_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_packed', yes), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok(p, ')', _)|R]) :- !, nb_setval('$ccl_packn', N), ccl_layout_scan(R).   % #pragma pack's mark (1.6.82, ccl_pack_pass/2)
+ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_struct__'-attr, gcc_struct-gcc, '__gcc_struct__'-gcc]), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_ms', K), ccl_layout_scan(R).   % (1.6.196, ccl_ms_record/1)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, ccl_undecl_attr(E), nb_setval('$ccl_galign', E), ( R = [tok(_, _, GL)|_] -> ccl_comma_at(GL, E, R) ; true ), ccl_layout_scan(R1).   % its commas (1.6.184)
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_aligned_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_galign', int(16)), ccl_layout_scan(R).
@@ -4033,7 +4059,7 @@ ccl_abi_tag_word('__abi_tag__').
 ccl_abi_tags([T|Ts]) --> [tok(str, Cs, _)], !, { atom_codes(T, Cs) }, ( ccl_p(',') -> ccl_abi_tags(Ts) ; { Ts = [] } ).
 ccl_abi_tags([]) --> [].
 ccl_abi_tag_note(Ts) :- ( nb_current('$ccl_abitag', T0), is_list(T0) -> true ; T0 = [] ), append(T0, Ts, T1), nb_setval('$ccl_abitag', T1).
-ccl_layout_clear :- nb_setval('$ccl_packed', no), nb_setval('$ccl_galign', none), nb_setval('$ccl_abitag', []), nb_setval('$ccl_packn', none), nb_setval('$ccl_transparent', no).
+ccl_layout_clear :- nb_setval('$ccl_packed', no), nb_setval('$ccl_galign', none), nb_setval('$ccl_abitag', []), nb_setval('$ccl_packn', none), nb_setval('$ccl_transparent', no), nb_setval('$ccl_ms', none).
 %% AN ATTRIBUTE BEFORE A STRUCT'S, A UNION'S OR AN ENUM'S KEY IS THE DECLARATION'S, NOT THE TYPE'S (0.203; clang: `attribute ignored,
 %% place it after "struct"'): the note is set aside at the key and put back after the specifier, for the declarators -- a member's
 %% `__attribute__((packed)) struct I { ... } m;' is a packed member of a struct I of its natural layout. It packed the struct
@@ -4045,7 +4071,8 @@ ccl_layout_grab(A0, Ms) :- ( A0 = align(E) -> M0 = [align_as(E)] ; M0 = [] ),
     ( nb_current('$ccl_galign', E1), E1 \== none -> M1 = [align_as(E1)|M0] ; M1 = M0 ),
     ( nb_current('$ccl_abitag', T1), T1 = [_|_] -> sort(T1, Ts), M2 = [abi_tag(Ts)|M1] ; M2 = M1 ),   % its ABI tags (0.236)
     ( nb_current('$ccl_packed', yes) -> M3 = [packed(1)|M2] ; nb_current('$ccl_packn', K), integer(K) -> M3 = [pack(K)|M2] ; M3 = M2 ),   % ... and #pragma pack's cap (1.6.82)
-    ( nb_current('$ccl_transparent', yes) -> Ms = [transparent|M3] ; Ms = M3 ), ccl_layout_clear.   % ... and GCC's transparent_union after a union's brace (1.6.83)
+    ( nb_current('$ccl_transparent', yes) -> M4 = [transparent|M3] ; M4 = M3 ), ( nb_current('$ccl_ms', KM), memberchk(KM, [attr, gcc]) -> M5 = [ms_struct(KM)|M4] ; M5 = M4 ),
+    ( nb_current('$ccl_dst', dst(DVs)), memberchk(ms, DVs) -> Ms = [ms_struct(pragma)|M5] ; Ms = M5 ), ccl_layout_clear.   % ... and GCC's transparent_union after a union's brace (1.6.83)
 %% a member's: `packed' and `aligned(E)' on its type, where its alignment is read (through an array to its element)
 ccl_layout_take(T0, T) :- ( nb_current('$ccl_packed', yes) -> ccl_add_layout_q(packed, T0, T1) ; T1 = T0 ),
     ( nb_current('$ccl_galign', E), E \== none -> ccl_add_layout_q(aligned(E), T1, T) ; T = T1 ), ccl_layout_clear.
@@ -4125,7 +4152,7 @@ ccl_balanced --> [].
 
 ccl_struct_spec(Env, T) --> ccl_kw(K), { K == struct ; K == union ; K == class }, !, { ccl_layout_saved(Sv) },
     ( ccl_struct_body(Env, K, T) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
-ccl_struct_body(Env, K, T) --> { ccl_dep_mark(DG0) }, ccl_attrs_align(A0), { ccl_layout_grab(A0, A00), ccl_dep_split(DG0, D1), ccl_vis_split(DG0, A00, A) }, ccl_id(N), !, { ccl_own_not(N) }, ( ccl_peek(p, '::') -> [] ; { ( ccl_lang(cpp) -> ccl_add_env(N), ccl_note_if_template(N) ; true ) } ), ccl_class_targs(Env, N, Name),   % the head's first name is the class's own only where no `::' follows it (0.109): `friend struct std::__segmented_iterator_traits;' made `std' a type name for the rest of the header
+ccl_struct_body(Env, K, T) --> { ccl_dep_mark(DG0) }, ccl_attrs_align(A0), { ( ccl_lang(c) -> ccl_pa_apply(record) ; true ), ccl_layout_grab(A0, A00), ccl_dep_split(DG0, D1), ccl_vis_split(DG0, A00, A) }, ccl_id(N), !, { ccl_own_not(N) }, ( ccl_peek(p, '::') -> [] ; { ( ccl_lang(cpp) -> ccl_add_env(N), ccl_note_if_template(N) ; true ) } ), ccl_class_targs(Env, N, Name),   % the head's first name is the class's own only where no `::' follows it (0.109): `friend struct std::__segmented_iterator_traits;' made `std' a type name for the rest of the header
     ( ccl_cpp, ccl_class_tail(Env, K, Name, A, T), ! ; ccl_p('{'), !, { ccl_gattrs_saved(GS) }, ccl_members(Env, Ms0), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_dep_split(DG1, D2), ccl_tagdep_note(N, D1, D2), ccl_layout_grab(none, A2), append(A, A2, A3), ccl_align_members(A3, Ms0, Ms), T =.. [K, N, Ms] } ; { T =.. [K, N, none], ccl_tagdep_note(N, D1, none) } ).   % GCC's `packed' and `aligned' before the name and after the brace (0.203, ccl_layout_grab/2)
 ccl_struct_body(Env, K, T) --> ccl_attrs_align(A0), { ccl_layout_grab(A0, A) }, ccl_p('{'), { ccl_gattrs_saved(GS) }, ccl_class_members(Env, anon, [], Ms), { ccl_gattrs_put(GS), ccl_layout_clear }, ccl_p('}'), ccl_attrs, { ccl_layout_grab(none, A2), append(A, A2, A3), ccl_make_class(K, anon, [], Ms, A3, T) }.
 %% THE VISIBILITY OF A CLASS (1.6.196; GCC's manual, the common type attributes): `struct __attribute__((visibility("hidden"))) H {',
@@ -4823,7 +4850,7 @@ ccl_fix_enumerators_(Es, _, _, Es).
 %% `__copy_loop<_AlgPolicy>()(first, last, result)' so, and nothing was copied. `tempcallstmt.cpp'.
 ccl_init_declarators(Env, Base, Ds) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_declarators(Env, Base, Ds).   % (an #include stops a raw read, 0.310)
 ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, ccl_attrs, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).   % GCC's attributes before a declarator past the first, `int a, __attribute__((unused)) b;' (1.6.181)
-ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_fn(T0, Init0), { ccl_braced_string(T1, Init0, Init), ccl_prior_bound(N0, T1, T1p), ccl_sized_by_init(T1p, Init, T), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
+ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_fn(T0, Init0), { ccl_braced_string(T1, Init0, Init), ccl_prior_bound(N0, T1, T1p), ccl_sized_by_init(T1p, Init, T), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
 %% A STRING LITERAL IN BRACES FOR AN ARRAY OF A CHARACTER TYPE IS THE LITERAL (1.6.39, reader 219; C17 6.7.9/14, [dcl.init.string]/1:
 %% "optionally enclosed in braces"): `static const char b[] = { "braced" };' was one item, a bound of 1, and `initializer-string
 %% for char array is too long', where clang reads the string; an array of pointers, `const char *a[] = { "x" }', keeps its items

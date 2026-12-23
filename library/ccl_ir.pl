@@ -1583,7 +1583,7 @@ ir_shape(Mode, Ov, [lay(N, T, Off, none)|Ls], Cur, Idx, Elems, Map, End) :- !,
 ir_shape(Mode, Ov, [lay(N, T, Off, Bits)|Ls], Cur, Idx, Elems, Map, End) :-
     ir_bit_run([lay(N, T, Off, Bits)|Ls], none, none, Run, Rest, Start, Last),
     K is Last - Start + 1,
-    ir_pad_to(Start, Start, Cur, Idx, Elems, Elems1, Idx1),
+    ir_pad_to(Start, Cur, Cur, Idx, Elems, Elems1, Idx1),   % A BIT-FIELD PAST A GAP (1.6.196): the run's element is bytes, aligned at one, so the gap is an element too -- `struct { char c; int b : 30; }' wrote b at byte 1 where its layout and clang have it at 4
     atomic_list_concat(['[', K, ' x i8]'], El), Elems1 = [El|Elems2], RBits is K * 8, atom_concat(i, RBits, RunLL),
     ir_run_map(Run, Idx1, Start, RunLL, Map1), append(Map1, Map2, Map),
     Cur1 is Start + K, Idx2 is Idx1 + 1,

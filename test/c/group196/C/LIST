@@ -28,3 +28,7 @@ declid|r|declid2.cpp
 declid|w|tyattr1.c|-std=c23
 declid|w|tyattr1.c
 declid|w|tyattr2.cpp
+pragattr|r|pragattr1.c
+pragattr|w|pragattr2.c
+msstruct|r|msstruct1.c
+msstruct|r|bitgap1.c
