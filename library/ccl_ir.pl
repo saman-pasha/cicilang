@@ -9309,8 +9309,18 @@ ir_cpp_written(F, Args, B) :- ccl_lang(cpp), nb_current('$cpp_bwritten', Ws), Ws
     ;   integer(L), L > 0, findall(B0, member(w(L, F, B0, _), Ws), Bs), Bs \== [] -> ir_cpp_written_k(Bs, L, F, B1)
     ;   member(w(0, F, B1, As), Ws), As == Args ), !, B = B1.
 ir_cpp_written_k(Bs0, L, F, B) :- sort(Bs0, U), ( U = [B1] -> B = B1 ; ( nb_current('$ir_bwk', Ks) -> true ; Ks = [] ), ( memberchk(k(L, F, K0), Ks) -> true ; K0 = 0 ), K is K0 + 1, nb_setval('$ir_bwk', [k(L, F, K)|Ks]), length(Bs0, N), J is N - K0 mod N, nth1(J, Bs0, B) ).
-ir_memaccess_warn(N, LenI, Args) :- nth1(LenI, Args, Len), ( Len = sizeof(SE) -> K = expr(SE) ; Len = sizeof_type(ST), K = type(ST) ), Last is LenI - 1,
-    between(1, Last, I), nth1(I, Args, D), catch(ccl_type_of(D, DT0), _, fail), DT0 \== unknown, ccl_resolve_type(DT0, ptr(_, Pe)), ir_memaccess_fits(K, D, DT0, Pe, N, I, W), !, nb_getval('$ir_memk', [_-J|_]), ir_warn(mem_at(J, W)).
+ir_memaccess_warn(N, LenI, Args) :- nth1(LenI, Args, Len), ( Len = sizeof(SE) -> K = expr(SE) ; Len = sizeof_type(ST) -> K = type(ST) ; K = none ), Last is LenI - 1,
+    between(1, Last, I), nth1(I, Args, D), catch(ccl_type_of(D, DT0), _, fail), DT0 \== unknown, ( ccl_resolve_type(DT0, ptr(_, Pe)), ir_memaccess_fits(K, D, DT0, Pe, N, I, W) -> true ; ccl_lang(cpp), ir_memaccess_class(N, I, DT0, W) ), !, nb_getval('$ir_memk', [_-J|_]), ir_warn(mem_at(J, W)).
+%% C++: A CLASS THAT ITS BYTES DO NOT HOLD WHOLE (1.6.196; clang's CheckMemaccessArguments): an argument that points to a class with a
+%% table, or an array of one, is `destination for this 'memset' call is a pointer to dynamic class 'V'; vtable pointer will be
+%% overwritten' [-Wdynamic-class-memaccess] -- the source of a copy `copied' or `moved', a comparison's operands `compared', a class
+%% that holds such a member `class containing a dynamic class' --, and a destination of a class that is not trivially copyable `first
+%% argument in call to 'memset' is a pointer to non-trivially copyable type 'N'' [-Wnontrivial-memcall], each with the note `explicitly
+%% cast the pointer to silence this warning'. A `void *' says none, and the first argument that has a word ends the call's
+ir_memaccess_class(N, I, DT0, memaccess_dyn(N, I, W, Ct, CT, Op)) :- ( ccl_resolve_type(DT0, ptr(_, Pe)) -> true ; ccl_resolve_type(DT0, arr(_, _)), Pe = DT0 ), ir_memaccess_dynamic(Pe, 6, C, Ct), !, ( catch(ck_cpp_class_text(C, CT0), _, fail) -> true ; CT0 = C ),
+    atomic_list_concat(Ps, '::', CT0), last(Ps, CT), ( atom_concat('__builtin_', B, N) -> true ; B = N ), ( memberchk(B, [memcmp, bcmp]) -> ( I =:= 1 -> W = 'first operand of' ; W = 'second operand of' ), Op = compared ; I =:= 1 -> W = 'destination for', Op = overwritten ; W = 'source of', ( B == memcpy -> Op = copied ; B == memmove -> Op = moved ; Op = overwritten ) ).
+ir_memaccess_class(N, 1, DT0, memaccess_nontriv(N, Tx)) :- ( atom_concat('__builtin_', B, N) -> true ; B = N ), memberchk(B, [memset, bzero, memcpy, memmove]), ccl_resolve_type(DT0, ptr(_, Pe)), cpp_class_of_type(Pe, C), cpp_class_l(C, _), ccl_resolve_type(Pe, R), cpp_trait_of('__is_trivially_copyable', R, V), V == false, ir_type_aka(Pe, Tx).
+ir_memaccess_dynamic(T0, D, C, Ct) :- D > 0, ( catch(ccl_resolve_type(T0, arr(_, E)), _, fail) -> ir_memaccess_dynamic(E, D, C, Ct) ; cpp_class_of_type(T0, K), cpp_class_l(K, cls(_, Data, _, _, _)), ( cpp_dynamic_class(K) -> C = K, Ct = no ; member(member(MT, _, _), Data), D1 is D - 1, ir_memaccess_dynamic(MT, D1, C, _) -> Ct = yes ) ), !.
 ir_memaccess_fits(expr(SE), D, DT0, Pe, N, _, memaccess_expr(N, PeTx, DTx, Act)) :- SE == D, !, ir_type_aka(Pe, PeTx), ir_type_aka(DT0, DTx),
     ( catch(ccl_size_of(Pe, 1), _, fail) -> Act = length ; D = addr(_) -> Act = addressof ; Act = deref ).
 ir_memaccess_fits(expr(SE), D, DT0, Pe, N, I, W) :- catch(ccl_type_of(SE, ST), _, fail), ST \== unknown, ir_memaccess_fits(type(ST), D, DT0, Pe, N, I, W).   % the sizeof of another expression of the pointer's own type, `memcmp(r, q, sizeof q)' at r: the type's words (1.6.167; clang's SizeOfArgTy)
