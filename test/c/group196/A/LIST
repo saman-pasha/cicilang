@@ -84,3 +84,8 @@ libmacros|r|lm3.c|
 libmacros|r|lm4.cpp|
 libmacros|r|lm5.c|
 libmacros|r|lm6.c|-isystem sysl
+tdalign|r|ta1.c|
+tdalign|r|ta2.c|
+tdalign|r|ta3.cpp|
+tdalign|k|ta4.c|
+tdalign|w|ta5.c|
