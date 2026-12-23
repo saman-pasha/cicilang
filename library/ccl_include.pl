@@ -910,7 +910,7 @@ ccl_read_unit(Path, How, Unit) :-
     ccl_global('$ccl_instances', I0, []), ccl_inst_mark(IM),
     ( ccl_read_try(ccl_parse_file(Path, U0, Info0)) -> true ; U0 = unit([]), Info0 = stopped(1, near(1)) ),   % A RAW READ THAT THROWS GOES ON TO THE PREPROCESSED READ (0.290; below)
     ccl_global('$ccl_instances', I1, []),
-    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0)
+    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0), \+ ccl_raw_cfg_names(U0)
     ->  (   \+ ccl_lang(cpp), ccl_own_header(Path), ( ccl_inst_since(IM) -> true ; nb_current('$ccl_in_place', Path) -> true ; ccl_raw_not_its_text(Path, U0) ), nb_setval('$ccl_instances', I0),   % ... or one read in its includer's scope (1.6.190, ccl_include_in_place/3), whose definitions the lowering takes as they are where a raw read's are the header's read preprocessed alone (ir_hdr_resolve/2)
             ccl_read_try(ccl_pp_own_parse(Path, U2, Info2)), Info2 == whole
         ->  How = preprocessed, Unit = U2
@@ -1017,6 +1017,8 @@ ccl_raw_item_in([E|Es], D) :- ( E == item, D > 0 -> true ; E = cond(K, _) -> ( m
 %% shares (`false' under <stdbool.h>) sends the header to its preprocessed read too, which is its text
 ccl_raw_lib_names(Path, unit(Is)) :- \+ ccl_lang(cpp), \+ ccl_own_header(Path), ccl_raw_atoms(Is, As), As \== [],
     ccl_raw_defines(Is, Ds, Ts), member(N, As), ( memberchk(N, Ds) -> true ; catch(pp_predef_macro(N, obj, _), _, fail) -> true ; member(P-Kind, Ts), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail) ), !.
+%% ... AND ONE WHOSE ITEM NAMES A MACRO OF THE PROGRAM'S THAT STANDS AT ITS #include (1.6.196, pp_prog_asked/4): the raw read expands nothing
+ccl_raw_cfg_names(unit(Is)) :- nb_current('$pp_ftm', F), member(N-def(_, _), F), \+ pp_ftm_name(N), ccl_items_name(Is, N), !.
 %% the atoms of the header's own items, each once: no directive's and no included header's
 ccl_raw_atoms(Is, As) :- findall(A, ( member(I, Is), I \= directive(_, _), I \= include(_, _, _), ccl_raw_term_atom(I, A) ), As0), sort(As0, As).
 ccl_raw_term_atom(T, A) :- atom(T), !, T \== [], A = T.
