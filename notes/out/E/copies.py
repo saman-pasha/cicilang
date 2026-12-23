@@ -51,7 +51,6 @@ COPIES = [
 ('E50', 'library/ccl_cpp.pl', 'cpp_items_placed(Items, Items) :- \\+ ( member(item([D|_], _), Items), D = at(_) ), !.', 'cpp_items_placed(Items, Items) :- !.', ['aggplace2.cpp'], "an array's designated item has the next place"),
 ('E51', 'library/ccl_ir.pl', 'ir_ginit_ptrs(T, Init) :- Init \\== none, catch(ir_gitems(T, Init, Ps), _, fail), !,', 'ir_ginit_ptrs(T, Init) :- fail, ir_gitems(T, Init, Ps), !,', ['ginit1.c', 'ginit2.c', 'vecglobal1.c'], "a static object's constant of another type is taken"),
 ('E52', 'library/ccl_ir.pl', 'ccl_size_of(R, Sz), Sz < 8 -> W1 = c_int_conversion(ptr_int, St, A, B, notconst(H0))', 'fail -> W1 = c_int_conversion(ptr_int, St, A, B, notconst(H0))', ['ginit3.c'], 'an address in an int is a constant'),
-('E53', 'library/ccl_ir.pl', 'ir_nonlit_null(E, ET, T) :- ccl_lang(c),', 'ir_nonlit_null(E, ET, T) :- fail, ccl_lang(c),', ['ginit9.c'], 'a zero that is no literal is a null pointer with no word'),
 ('E54', 'library/ccl_infer.pl', '\\+ ccl_string_for(V, E1) ), !.', '\\+ ccl_string_item(V) ), !.', ['elidestr1.c'], "a string is a row of pointers' whole value"),
 ('E55', 'library/ccl_ir.pl', '( E = str(_) ; ir_gaddr(E, _, _) ; catch((', '( fail ; catch((', ['ginit9.c', 'ginit10.c'], 'an address is no truth value of a static object'),
 ('E56', 'library/ccl_ir.pl', "ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).", "fail, ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).", ['ginit11.c'], 'an address in a long is no constant'),

@@ -114,7 +114,13 @@ also doubled a header's chain of inclusions, whose note then named the later one
 
 A VALID PROGRAM REFUSED, found while a leftover of the names declared twice was read again: `int k = sizeof(struct s { char c[3]; }); struct s l;` was
 `variable has incomplete type 'struct s'`, since no pass saw the definition inside the expression, and a second definition of s was built. The
-read's tree declares the tag before the statement (`ccl_tag_lifts/2`); C++'s words of a type defined in a type specifier or a parameter are said.
+read's tree declares the tag before the statement (`ccl_tag_lifts/2`); C++'s words of a type defined in a type specifier, a parameter or a function's
+result are said. Its valid twin met two more: a declaration as a statement's part in C++, `if (n) int z = 1;`, `could not read this item` until then;
+and, after the merge with area B, every C++ object of a record of no name, `struct { int a; } g;`, refused as an anonymous record: `dr_group_braces/4`
+was asked with its last argument bound, so that its first clause did not take the record's own brace. No fixture of either area had such an object.
+
+The merge with area B: its lexer has a literal left open as one token of the line's rest, whose warning this area's `pp_stray/4` said a second time;
+and `''` is a literal's token, whose word is `pp_lit_words/2`'s, but -E's. This area's own reading of a bad escape is gone, area B's stands.
 
 FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED: two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
 `a > 2` as a vector of _Bool.
