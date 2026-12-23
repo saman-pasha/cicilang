@@ -1238,13 +1238,14 @@ ccl_cds_base([T|R], D, B, Bs) :- ( T = tok(p, '<', _) -> D1 is D + 1 ; T = tok(p
 %% ... what the attribute marks, by where it stands
 ccl_cds_marks([tok(kw, K, _)|H], R, St, L, M, F, Ds) :- ( memberchk(K, [union, enum]) -> true ; memberchk(K, [struct, class]) ), !, ( ccl_cds_skip(R, [tok(id, N, _)|_]), ccl_cds_path(St, P), \+ ( H = [tok(kw, friend, _)|_] ) -> Ds = [cd(tag, N, P, L, M, F, N)] ; Ds = [] ).
 ccl_cds_marks(H, _, [enum(En, How)|St], L, M, F, Ds) :- !, ( H = [tok(id, N, _)], ccl_cds_path(St, P) -> Ds = [cd(enumr(En, How), N, P, L, M, F, N)] ; Ds = [] ).
-ccl_cds_marks([tok(id, N, _), tok(kw, using, _)|_], _, St, L, M, F, Ds) :- !, ( ccl_cds_path(St, P) -> Ds = [cd(type, N, P, L, M, F, N)] ; Ds = [] ).
+ccl_cds_marks([tok(id, N, _), tok(kw, using, _)|_], _, St, L, M, F, Ds) :- !, ( ccl_cds_path(St, P) -> Ds = [cd(type, N, P, L, M, F, N)] ; Ds = [cd(btype, N, [], L, M, F, N)] ).
 ccl_cds_marks(H, R0, St, L, M, F, Ds) :- ccl_cds_path(St, P), !, ccl_cds_skip(R0, R), reverse(H, Hf), ccl_cds_until(R, Rd), append(Hf, Rd, All),
     (   memberchk(tok(kw, typedef, _), All) -> ( ccl_cds_tdname(All, N) -> Ds = [cd(type, N, P, L, M, F, N)] ; Ds = [] )
     ;   St = [cls(C)|_], \+ memberchk(tok(kw, friend, _), All) -> ccl_cds_named(H, Hf, Rd, All, Ns), findall(cd(member(C), N, P, L, M, F, N), ( member(N, Ns), N \== C ), Ds)
     ;   \+ ( St = [S1|_], S1 \= ns(_) ), All = [T1|_], \+ T1 = tok(kw, template, _), \+ memberchk(tok(kw, friend, _), All) -> ccl_cds_named(H, Hf, Rd, All, Ns),
         findall(cd(K, N, P, L, M, F, N), ( member(N, Ns), ( ccl_cds_params(N, All, Ps) -> K = fn(Ps) ; K = obj ) ), Ds)
     ;   Ds = [] ).
+ccl_cds_marks(H, R0, _, L, M, F, [cd(btype, N, [], L, M, F, N)]) :- ccl_cds_skip(R0, R), reverse(H, Hf), ccl_cds_until(R, Rd), append(Hf, Rd, All), memberchk(tok(kw, typedef, _), All), ccl_cds_tdname(All, N), !.   % a block's typedef
 ccl_cds_marks(_, _, _, _, _, _, []).
 %% ... the names: the next declarator's after a comma, the last one's before the attribute, or each one's where the attribute stands before the first
 ccl_cds_named([tok(p, ',', _)|_], _, Rd, _, Ns) :- !, ccl_cds_names(Rd, 0, some, Ns0), ( Ns0 = [N|_] -> Ns = [N] ; Ns = [] ).
@@ -1270,6 +1271,7 @@ ccl_cds_names([tok(id, N, _)], 0, Pv, Ns) :- !, ( Pv \== none -> Ns = [N] ; Ns =
 ccl_cds_names([tok(id, N, _), tok(p, P, _)|Ts], 0, Pv, Ns) :- Pv \== none, memberchk(P, ['(', ';', '=', ',', '[', ':']), !, ( P == '(' -> Ns = [N] ; P == ';' -> Ns = [N] ; Ns = [N|Ns1], ccl_cds_names([tok(p, P, 0)|Ts], 0, N, Ns1) ).
 ccl_cds_names([T|Ts], D, _, Ns) :- ( T = tok(p, P, _), ( memberchk(P, ['(', '[', '{']) ; P == '<' ) -> D1 is D + 1 ; T = tok(p, P, _), ( memberchk(P, [')', ']', '}']) ; P == '>' ) -> D1 is D - 1 ; T = tok(p, '>>', _) -> D1 is D - 2 ; D1 = D ), ccl_cds_names(Ts, D1, some, Ns).
 %% ... the uses: a name as a type, an elaborated one too; a bare name as a value; a path; a member of an object
+ccl_cdep_type(N, S) :- atom(N), ccl_cdep_on, nb_getval('$ccl_cdeps', Ds), member(cd(btype, N, _, L, M, F, NN), Ds), S = [tok(_, _, LU)|_], integer(LU), LU >= L, member(cd(hide(L0, L1), N, _, _, _, F0, _), Ds), F0 == F, L >= L0, LU =< L1, !, ccl_cdep_put(N, M, at(L, NN, typedef), F, S).
 ccl_cdep_type(N, S) :- ( atom(N), ccl_cdep_on, nb_getval('$ccl_cdeps', Ds), member(cd(K, N, Own, L, M, F, NN), Ds), memberchk(K, [type, tag]), ccl_cdep_seen(Own), \+ ccl_cdep_hidden(N, S, Ds) -> ccl_cdep_put(N, M, at(L, NN, typedef), F, S) ; true ).
 ccl_cdep_hidden(N, [tok(_, _, L)|_], Ds) :- integer(L), nb_current('$ccl_file', F), member(cd(hide(L0, L1), N, _, _, _, F0, _), Ds), F0 == F, integer(L0), integer(L1), L >= L0, L =< L1, !.
 ccl_cdep_elab(N, T, S0, S, S) :- ( arg(2, T, none), \+ S = [tok(p, ';', _)|_] -> ( atom(N) -> ccl_cdep_type(N, S0) ; ccl_cdep_path(N, S0) ) ; true ).   % `struct C c;', no declaration of C alone
@@ -1306,10 +1308,12 @@ ccl_cdep_put(N, M, X0, F, S, I) :- ( X0 = at(L0, NN, enumerator), nb_current('$c
 ccl_cdep_filter(S, N) :- ( ccl_cdep_on, nb_current('$ccl_gnu_folds', Fs), is_list(Fs), length(Fs, M), K is M - N, K > 0, length(New, K), append(New, Old, Fs), member(X, New), ccl_cdep_at(X, _), ccl_cdep_less(S, New, New1)
     -> append(New1, Old, Fs1), nb_setval('$ccl_gnu_folds', Fs1) ; true ).
 ccl_cdep_less(S, New, New1) :- ccl_cdep_own(S), !, findall(X, ( member(X, New), \+ ccl_cdep_at(X, _) ), New1).
+ccl_cdep_less([tok(kw, template, _), tok(p, '<', _), tok(p, '>', _)|S], New, New1) :- !, ccl_cdep_body(S, P0), findall(X, ( member(X, New), \+ ( ccl_cdep_at(X, P), P > P0 ) ), New1).   % an explicit specialization's head says none, its body's names theirs
 ccl_cdep_less(S, New, New1) :- ccl_cdep_order(S, New, New1).
 %% ... a function's result says its word after its parameters', as clang holds the specifiers' words to the declarator's end
 ccl_cdep_order(S, New, New1) :- ccl_cdep_paren(S, P1, P2), findall(X, ( member(X, New), ccl_cdep_at(X, P), P > P1 ), Rs), Rs \== [], findall(X, ( member(X, New), ccl_cdep_at(X, P), P =< P1, P >= P2 ), Ps), Ps \== [], !,
     findall(X, ( member(X, New), \+ ( ccl_cdep_at(X, P), P >= P2 ) ), Bs), append([Bs, Rs, Ps], New1).
+ccl_cdep_body(S, P) :- ( S = [tok(p, B, _)|_], memberchk(B, ['{', ';']) -> length(S, P) ; S = [tok(p, '(', _)|R] -> ccl_cds_close(R, 1, _, R1), ccl_cdep_body(R1, P) ; S = [_|R], ccl_cdep_body(R, P) ).
 ccl_cdep_at(l(_, _, deprecated(_, _, _, _), _-P-_, _), P) :- integer(P).
 ccl_cdep_paren([tok(kw, template, _), tok(p, '<', _)|S], P1, P2) :- !, ccl_cds_angle(S, 1, S1), ccl_cdep_paren(S1, P1, P2).
 ccl_cdep_paren([tok(p, '(', _)|S], P1, P2) :- !, length(S, P1), ccl_cds_close(S, 1, _, R), length(R, P2).
