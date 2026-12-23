@@ -43,10 +43,10 @@ cpp_method(C, M, Args, Name, Hops) :-
     %% `initializer_list<value_type>', and scoring it outside the class made an instance keyed by the free name
     %% `value_type'. The rule a member template's signature has had since 0.51, for the plain overloads too.
     (   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) ))
-    ->  cpp_member_va_ambiguous(M, [C1|Cs], Qs0-Ps0), cpp_member_cv_ambiguous(C, M, [C1|Cs], Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
+    ->  cpp_member_va_ambiguous(C, M, [C1|Cs], Args, Qs0-Ps0), cpp_member_cv_ambiguous(C, M, [C1|Cs], Args, Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
         cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_member_template_call(C, M, [], Args, Name) -> Hops = []                              % a member template, deduced from the arguments
-    ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_no_clash(Ps, Args) ), Clash0), cpp_viable_mcands(M, Ms, N, Clash0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) )), cpp_member_va_ambiguous(M, [C1|Cs], Qs1-Ps1)   % THE ARITY ALONE IS THE LAST RESORT, after every template (0.63's rule, which cpp_ctor had and this road did not): basic_string's `compare(const _Tp &)' template takes a string_view, and the arity-only `compare(const basic_string &)' took it first and called itself
+    ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_no_clash(Ps, Args) ), Clash0), cpp_viable_mcands(M, Ms, N, Clash0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) )), cpp_member_va_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1))   % THE ARITY ALONE IS THE LAST RESORT, after every template (0.63's rule, which cpp_ctor had and this road did not): basic_string's `compare(const _Tp &)' template takes a string_view, and the arity-only `compare(const basic_string &)' took it first and called itself
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(method(_, Q, _, M, Ps, true, _), Ms), length(Ps, Mx), Mx =< N ), [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) ))   % AN ELLIPSIS IS C++'S WORST MATCH ([over.ics.ellipsis]), tried after every other overload and every template, which is how a detection's `static void __find_base(...)' answers where the template beside it deduces nothing -- the rule 0.47 gave a member TEMPLATE, for the plain overloads too
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
@@ -55,17 +55,17 @@ cpp_method(C, M, Args, Name, Hops) :-
     ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
 %% a member with an ellipsis and its plain twin both among the candidates that a call fits: no conversion of an argument tells
 %% them apart, and clang++ says `call to member function 'm' is ambiguous' (1.6.38, cpp_mark_va_twins/2)
-cpp_member_va_ambiguous(M, Cands, Qs1-Ps1) :- cpp_params_key(Ps1, K), member(Q2-P2, Cands), cpp_params_key(P2, K),
-    ( memberchk(ellipsis_twin, Qs1) -> \+ memberchk(ellipsis_twin, Q2) ; memberchk(ellipsis_twin, Q2) ), !, cpp_refuse_prog(ambiguous_member(M)).
-cpp_member_va_ambiguous(_, _, _).
+cpp_member_va_ambiguous(C, M, Cands, Args, Qs1-Ps1) :- cpp_params_key(Ps1, K), member(Q2-P2, Cands), cpp_params_key(P2, K),
+    ( memberchk(ellipsis_twin, Qs1) -> \+ memberchk(ellipsis_twin, Q2) ; memberchk(ellipsis_twin, Q2) ), !, cpp_refuse_tied(member(C, M, Qs1), [Ps1], Args).
+cpp_member_va_ambiguous(_, _, _, _, _).
 %% ... AND TWO MEMBERS OF ONE PARAMETER LIST WHOSE QUALIFIERS NEITHER HOLDS THE OTHER'S (1.6.155; [over.ics.rank]/3.2.6, the
 %% implicit object parameter): `int f() const; int f() volatile;' over a plain object binds each by a qualification that the
 %% other's is not a part of, and clang++ says `call to member function 'f' is ambiguous'; the const one was called. The
 %% program's own class
-cpp_member_cv_ambiguous(C, M, Cands, Q1-P1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(static, Q1), cpp_params_key(P1, K),
+cpp_member_cv_ambiguous(C, M, Cands, Args, Q1-P1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(static, Q1), cpp_params_key(P1, K),
     cpp_cv_set(Q1, S1), member(Q2-P2, Cands), \+ memberchk(static, Q2), cpp_params_key(P2, K), cpp_cv_set(Q2, S2),
-    \+ subtract(S1, S2, []), \+ subtract(S2, S1, []), !, cpp_refuse_prog(ambiguous_member(M)).
-cpp_member_cv_ambiguous(_, _, _, _).
+    \+ subtract(S1, S2, []), \+ subtract(S2, S1, []), !, cpp_refuse_tied(member(C, M, Q1), [P1], Args).
+cpp_member_cv_ambiguous(_, _, _, _, _).
 cpp_cv_set(Qs, S) :- findall(W, ( member(W, [const, volatile]), memberchk(W, Qs) ), S).
 %% ... AND A MEMBER THAT AN ARGUMENT MISFITS IS NO CANDIDATE WHERE AN ELLIPSIS MEMBER OF THE NAME TAKES THE CALL, or where
 %% another candidate is left (1.6.53, cpp_viable_cands/3): `s.m(a)' of `m(double &)' beside `m(...)' over an `int a' took the
@@ -90,14 +90,13 @@ cpp_member_exact_ranked(C, M, Cands, Args, Q0-P0, Best) :- nb_getval('$cpp_in_li
     findall(K-(Q-P), ( member(Q-P, Cands), \+ memberchk(ellipsis_twin, Q), cpp_mq(Q, MQ0), length(P, N), cpp_exact_params(P, Args), cpp_params_key(P, K) ), KQs0),
     cpp_mexact_keyed(KQs0, [], KQs), KQs = [_, _|_], memberchk(_-(Q0-P0), KQs), !,
     (   member(_-(QX-X), KQs), forall(( member(_-(_-Y), KQs), Y \== X ), cpp_exact_better(X, Y, Args)) -> Best = QX-X
-    ;   memberchk(static, Q0) -> cpp_refuse_prog(ambiguous_call(M))
-    ;   cpp_refuse_prog(ambiguous_member(M)) ).
+    ;   findall(Z, member(_-(_-Z), KQs), Zs), cpp_refuse_tied(member(C, M, Q0), Zs, Args) ).
 cpp_member_exact_ranked(_, _, _, _, Best, Best).
 %% ... AND OF THE PROGRAM'S OWN CLASS'S MEMBERS OF ONE QUALIFICATION WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK,
 %% NONE (1.6.61, cpp_rank_ambiguous/4): `o.m(3)' of `m(long)' beside `m(unsigned long)' took the first declared
 cpp_member_rank_ambiguous(C, M, Cands, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(ellipsis_twin, Q0), cpp_mq(Q0, MQ0), cpp_params_key(P0, K0),
     member(Q-P, Cands), \+ memberchk(ellipsis_twin, Q), cpp_mq(Q, MQ0), cpp_params_key(P, K1), K1 \== K0, cpp_arith_cmps(P0, P, Args, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
-    ( memberchk(static, Q0) -> cpp_refuse_prog(ambiguous_call(M)) ; cpp_refuse_prog(ambiguous_member(M)) ).
+    findall(Z, member(_-Z, Cands), Zs), cpp_refuse_tied(member(C, M, Q0), Zs, Args).
 cpp_member_rank_ambiguous(_, _, _, _, _).
 cpp_mq(Q, MQ) :- findall(X, ( member(X, Q), ( X == const ; X == 'volatile' ; X == 'static' ; X = refq(_) ) ), MQ0), msort(MQ0, MQ).
 cpp_mexact_keyed([], Ks, Ks).
@@ -463,8 +462,8 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
     ;   ( ( E0 = move(_) ; Cat == rvalue ) -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, Name) ).
 cpp_ctor(C, Args, Name) :-
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
-    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !, nb_setval('$cpp_copy_init', none),   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
-    cpp_as_callee(C, cpp_pick(Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
+    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !, ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), nb_setval('$cpp_copy_init', none),   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
+    cpp_as_callee(C, cpp_ctor_pick(C, How, Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, Args, Name) :- \+ ( Args = [E], cpp_class_of_type_of(E, C) ), cpp_member_template_ctor(C, Args, Name), !.   % a constructor template, deduced -- never for the class's own value: that is the copy (implicit, or the class's own), as C++ prefers the non-template
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ; E = E0, Kind = copy ), cpp_class_of_type_of(E, C), \+ cpp_written_copy_ctor(C), !,   % THE IMPLICIT COPY (OR MOVE) CONSTRUCTOR, memberwise, made on demand ([class.copy.ctor]): optional's `__optional_iterator_base' inherits its base's constructors, which brings no copy constructor, and the memberwise copy of `optional' asked its base for one
     cpp_implicit_copy_ctor(C, Kind, Name).
@@ -476,8 +475,8 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_class_of_type_
     cpp_not_abstract(C), ( E0 = move(_) -> cpp_implicit_rvalue_kind(C, Kind) ; cpp_arg_lvalue(E) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_copy_ctor(C, Kind, Name).
 cpp_ctor(C, Args, Name) :-                                                                      % nothing fitted, no template held: the arity alone, as it always was
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
-    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !, nb_setval('$cpp_copy_init', none),
-    cpp_pick(Cands, Args, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
+    cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_no_clash(Ps, Args) ), Cands)), Cands \== [], !, ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), nb_setval('$cpp_copy_init', none),
+    cpp_as_callee(C, cpp_ctor_pick(C, How, Cands, Args, Ps)), cpp_inherited_pick_check(C, Ms, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_mangle(C, C, [], Name).
 %% A COPY-INITIALIZATION AND AN IMPLICIT CONVERSION ASK NO EXPLICIT CONSTRUCTOR ([over.match.copy]/1.1, [class.conv.ctor]/2; 1.6.196):
 %% `A a = 1;', an argument, a return, a member's `= 7' and an item, over `explicit A(int)' beside `A(long)', take the second, as
@@ -486,14 +485,14 @@ cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_mangle(C, C, [], Name)
 %% chosen: a constructor template's body, made by the choice, has direct-initializations of its own
 cpp_ctor_open(C, Qs) :- ( nb_current('$cpp_copy_init', C) -> \+ cpp_is_explicit(C, Qs) ; true ).
 cpp_implicit_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), Args = [A], ( A = move(X) -> true ; X = A ), \+ catch(cpp_own_value(X, C, _), _, fail), !, \+ cpp_ctor_none(copy, C, Args),
-    ( nb_current('$cpp_copy_init', W) -> true ; W = none ), nb_setval('$cpp_copy_init', C),
-    ( catch(cpp_ctor(C, Args, Name), E, ( nb_setval('$cpp_copy_init', W), throw(E) )) -> nb_setval('$cpp_copy_init', W) ; nb_setval('$cpp_copy_init', W), fail ).
+    cpp_as_copy_init(C, cpp_ctor(C, Args, Name)).
 cpp_implicit_ctor(C, Args, Name) :- cpp_ctor(C, Args, Name).
+cpp_as_copy_init(C, G) :- ( nb_current('$cpp_copy_init', W) -> true ; W = none ), nb_setval('$cpp_copy_init', C),
+    ( catch(G, E, ( nb_setval('$cpp_copy_init', W), throw(E) )) -> nb_setval('$cpp_copy_init', W) ; nb_setval('$cpp_copy_init', W), fail ).
 %% ... an object's constructor by its initializer's form: `= E' is a copy-initialization, `(...)' and `{...}' a direct one
 cpp_init_ctor(I, C, Args, Name) :- ( I \= ctor(_), I \= init(_), I \== none -> cpp_implicit_ctor(C, Args, Name) ; cpp_ctor(C, Args, Name) ).
 %% ... and the temporary that an implicit conversion makes of a value (cpp_temporary/4)
-cpp_implicit_temp(T, C, A, E) :- nb_getval('$cpp_in_lib', no), !, ( nb_current('$cpp_copy_init', W) -> true ; W = none ), nb_setval('$cpp_copy_init', C),
-    ( catch(cpp_temporary(T, C, [A], E), X, ( nb_setval('$cpp_copy_init', W), throw(X) )) -> nb_setval('$cpp_copy_init', W) ; nb_setval('$cpp_copy_init', W), fail ).
+cpp_implicit_temp(T, C, A, E) :- nb_getval('$cpp_in_lib', no), !, cpp_as_copy_init(C, cpp_temporary(T, C, [A], E)).
 cpp_implicit_temp(T, C, A, E) :- cpp_temporary(T, C, [A], E).
 %% ... and where none is left, a copy-initialization's words are of the conversion, `no viable conversion from 'int' to 'A'', a
 %% direct one's `no matching constructor for initialization of 'A'' (1.6.196)
@@ -1090,6 +1089,65 @@ cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L)
 cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), L2 > L ).
 cpp_member_notes(C, M, As, Ns) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), findall(cand(in(C, L), 'candidate function', Ps, V, fn), ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, _, _, M, Ps, V0, _), Ms), integer(L), L > 0, ( ( V0 == true ; nonvar(V0), V0 = q(true, _) ) -> V = true ; V = false ) ), Cs), Cs \== []
     -> cpp_cand_notes(call, C, Cs, As, Ns) ; Ns = [] ).
+%% THE OVERLOADS OF A CALL THAT NONE IS BETTER THAN, IN CLANG++'S WORDS (1.6.196; [over.match.best]/2; clang's BestViableFunction and
+%% CompareConversions): the error has a note of each overload that the best one does not beat, and of each that such a one does not. The
+%% order is by the first argument whose conversions differ, a standard one before a user-defined, the better rank first, then the file's. A
+%% constructor's words are of the site: `call to constructor of 'W' is ambiguous', a copy-initialization's `conversion from 'int' to 'W' is
+%% ambiguous', a cast's `ambiguous conversion for C-style cast from 'int' to 'W''. Who is fn(Names), member(Class, Name, Qualifiers) or ctor(Class, How)
+cpp_refuse_tied(Who, Cands, As) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_tied_notes(Who, Cands, As, Ns), _, fail) -> true ; Ns = [] ), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
+cpp_tied_word(fn([F|_]), _, ambiguous_call(F)).
+cpp_tied_word(member(_, operator('()'), _), _, ambiguous_object(S)) :- cpp_obj_expr_now(O), cpp_arg_words(O, S), !.
+cpp_tied_word(member(_, operator(Op), _), As, ambiguous_operator(Op, Ss)) :- Op \= conv(_), cpp_obj_expr_now(O), cpp_tied_texts([O|As], Ss), !.
+cpp_tied_word(member(_, M, Qs), _, W) :- ( memberchk(static, Qs) -> W = ambiguous_call(M) ; W = ambiguous_member(M) ).
+cpp_tied_word(ctor(C, copy), [A], ambiguous_conversion(S, CS)) :- cpp_arg_words(A, S), !, ir_type_aka(base([], [typedef(C)]), CS).
+cpp_tied_word(ctor(C, _), As, ambiguous_ctor(C, S)) :- ( As = [A], cpp_arg_words(A, S) -> true ; S = none ).
+cpp_tied_texts([], []).
+cpp_tied_texts([A|As], [S|Ss]) :- cpp_arg_words(A, S), cpp_tied_texts(As, Ss).
+cpp_tied_notes(Who, Cands, As, Ns) :- cpp_tied(Cands, As, Ts), findall(K, ( member(T, Ts), cpp_params_key(T, K) ), Ks), cpp_tied_places(Who, Ps0),
+    findall(p(L, NsP, X), ( member(p(L, NsP, X), Ps0), cpp_params_key(X, K1), memberchk(K1, Ks) ), Ps1), msort(Ps1, Ps2), findall(R-NsP, ( member(p(_, NsP, X), Ps2), cpp_tied_ranks(X, As, R) ), RNs), keysort(RNs, S), findall(N, ( member(_-NsP, S), member(N, NsP) ), Ns).
+cpp_tied_places(fn(Fs), Ps) :- findall(p(L, [n(fn(F, L), ['candidate function'])], X), ( member(F, Fs), cpp_fn_cand(F, L, X, _) ), Ps).
+cpp_tied_places(member(C, M, _), Ps) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(p(L, [n(in(C, L), ['candidate function'])], X), ( member(method(L, _, _, M, X, _, _), Ms), integer(L), L > 0 ), Ps).
+cpp_tied_places(ctor(C, _), Ps) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(p(L1, NsP, X), ( member(ctor(L, Qs, X, I, _), Ms), integer(L), L > 0, cpp_tied_ctor(C, L, Qs, X, I, L1, NsP) ), Ps).
+cpp_tied_ctor(C, L, Qs, X, [init(B, _)|_], L1, [n(in(B, L1), ['candidate inherited constructor']), n(in(C, L), ['constructor from base class ''', S, ''' inherited here'])]) :- memberchk(inherited, Qs), cpp_params_key(X, K), cpp_class(B, cls(_, _, Ms, _, _, _)),
+    member(ctor(L1, _, X1, _, _), Ms), integer(L1), cpp_params_key(X1, K), !, ir_type_aka(base([], [typedef(B)]), S).   % an inherited one at the base's line, with the using-declaration's
+cpp_tied_ctor(C, L, _, _, _, L, [n(in(C, L), ['candidate constructor'])]).
+%% the rank of each argument's conversion, as clang sorts its notes by: 0 to 2 a standard conversion's, 3 a user-defined one
+cpp_tied_ranks([P|Ps], [A|As], [R|Rs]) :- !, cpp_param_type_of(P, T), ( cpp_uc_class(T, C), catch(cpp_uc_by(C, A, _), _, fail) -> R = 3 ; cpp_arg_fit(T, A, S), ( S >= 3 -> R = 0 ; S > 2 -> R = 1 ; R = 2 ) ), cpp_tied_ranks(Ps, As, Rs).
+cpp_tied_ranks(_, _, []).
+%% the best one and what is tied with it, with each tied one's own
+cpp_tied(Cs, As, Ts) :- ( member(X, Cs), \+ ( member(Y, Cs), Y \== X, cpp_beats(Y, X, As) ) -> true ; Cs = [X|_] ), cpp_tied_from([X], Cs, As, [X], Ts).
+cpp_tied_from([], _, _, Ts, Ts).
+cpp_tied_from([X|Xs], Cs, As, T0, Ts) :- findall(Y, ( member(Y, Cs), \+ ( member(Z, T0), Z == Y ), \+ cpp_beats(X, Y, As) ), Ys), append(T0, Ys, T1), append(Xs, Ys, Xs1), cpp_tied_from(Xs1, Cs, As, T1, Ts).
+cpp_beats(X, Y, As) :- cpp_exact_params(X, As), cpp_exact_params(Y, As), !, cpp_exact_better(X, Y, As).
+cpp_beats(X, Y, As) :- cpp_arith_cmps(X, Y, As, Rs), !, \+ memberchk(worse, Rs), memberchk(better, Rs).
+cpp_beats(X, Y, As) :- cpp_score(X, As, SX), cpp_score(Y, As, SY), SX > SY.
+%% A CLASS'S CONSTRUCTOR IS CHOSEN AS A FUNCTION IS, OR NONE (1.6.196): `W w(3);' of `W(long)' beside `W(unsigned long)', `W(1, 2)' of `W(int, long)'
+%% beside `W(long, int)', and `V v(i);' of `V(int)' beside `V(int &)' took the first declared, with no word. The program's classes alone
+cpp_ctor_pick(C, How, Cands, As, Ps) :- Cands = [_, _|_], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), !, length(As, N),
+    findall(X, ( member(X0, Cands), cpp_exact_count(X0, N, own(C), X), cpp_exact_params(X, As) ), Ex), cpp_exact_keyed(Ex, [], Ks),
+    (   Ks = [_, _|_], \+ ( member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) ) -> cpp_refuse_tied(ctor(C, How), Cands, As) ; true ),
+    cpp_pick(Cands, As, Ps), cpp_params_key(Ps, K0),
+    (   member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ) -> cpp_refuse_tied(ctor(C, How), Cands, As) ; true ).
+cpp_ctor_pick(_, _, Cands, As, Ps) :- cpp_pick(Cands, As, Ps).
+%% ... at a cast the words are the cast's
+cpp_ambig_cast(K, G) :- nb_getval('$cpp_in_lib', no), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_ctor(C, S), Ns), S \== none -> W = with_notes(ambiguous_cast(K, S, C), Ns) ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
+%% ... at a const reference's initializer the class with its qualifiers, at an argument a note of the parameter, and at an assignment of the
+%% class's implicit operators the operator's words
+cpp_ambig_to(T, G) :- nb_getval('$cpp_in_lib', no), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_conversion(S, _), Ns) -> ir_type_aka(T, TS), W = with_notes(ambiguous_conversion(S, TS), Ns) ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
+cpp_ambig_to(_, G) :- call(G).
+cpp_ambig_arg(Name, Ps, As, G) :- nb_getval('$cpp_in_lib', no), !, catch(G, error(not_lowered(W0), Wh), ( ( catch(cpp_ambig_param(W0, Name, Ps, As, W), _, fail) -> true ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
+cpp_ambig_arg(_, _, _, G) :- call(G).
+cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, W) :- ( W0 = ambiguous_conversion(S, _) ; W0 = ambiguous_ctor(C0, S) ), !, cpp_uc_param(Ps, As, PT, N, A), ( PT = ref(_, X) -> true ; PT = rref(_, X) -> true ; X = PT ),
+    (   A = init(_) -> C0 = C0, ir_type_aka(PT, TS), W1 = ambiguous_ctor(text(TS), S) ; ir_type_aka(X, TS), W1 = ambiguous_conversion(S, TS) ),
+    (   ( X == PT ; A = init(_) ), '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) )   % a reference's says none
+    ->  ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ), append(Ns, [n(fn(F, L), Ws)], Ns1) ; Ns1 = Ns ),
+    W = with_notes(W1, Ns1).
+cpp_uc_param([P|Ps], [A|As], PT, N, B) :- (   cpp_param_type_of(P, T), cpp_uc_class(T, C), cpp_class(C, _), \+ cpp_class_of_type_of(A, C), ( A = init(Is) -> findall(E, member(item(_, E), Is), Es) ; Es = [A] ),
+        findall(X, ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, X, _, _), Ms), length(Es, NE), cpp_arity_fits(X, NE), cpp_args_no_clash(X, Es) ), [_, _|_]) -> arg(2, P, N), PT = T, B = A ; cpp_uc_param(Ps, As, PT, N, B) ).
+cpp_ambig_assign(C, A, G) :- nb_getval('$cpp_in_lib', no), \+ cpp_sdecl(C, copy_assign, _), \+ cpp_sdecl(C, move_assign, _), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_ctor(C, S), _), S \== none, cpp_arg_words(A, AS)
+        -> W = with_notes(ambiguous_operator('=', [AS, S]), [n(class(C), ['candidate function (the implicit copy assignment operator)']), n(class(C), ['candidate function (the implicit move assignment operator)'])]) ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
+cpp_ambig_assign(_, _, G) :- call(G).
+cpp_ambig_cast(_, G) :- call(G).
 %% ... and the refusals that carry them
 cpp_refuse_nofn(F, As) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W), cpp_refuse_prog(W).
 cpp_refuse_nomember(C, M, As) :- cpp_member_notes(C, M, As, Ns), cpp_noted(no_matching_member(M), Ns, W), cpp_refuse_prog(W).

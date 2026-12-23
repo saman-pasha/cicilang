@@ -2361,6 +2361,7 @@ dr_site_head(passing, A, Cat, B, ['cannot initialize a parameter of type ''', A,
 %% yet: instance_refused('mk.M', void_cast_class(functional, 'M'))', where clang++ gives the body's words, `no matching conversion for
 %% functional-style cast from 'void' to 'M'', at the template's line, which the refusal names already
 dr_inner_worded(instance_refused(_, W), X) :- !, dr_inner_worded(W, X).
+dr_inner_worded(with_notes(W, Ns), with_notes(X, Ns)) :- !, dr_inner_worded(W, X).   % with its notes (1.6.196)
 dr_inner_worded(W, W) :- ( dr_call_text(W, _) ; dr_value_text(W, _) ), !.
 dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag/3 words by its own clauses (1.6.67): a function template's instance of the program's
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
@@ -2591,6 +2592,12 @@ dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
 dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
 dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
+dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)
+dr_value_text(ambiguous_operator(Op, [A]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand type ''', A, ''')']).
+dr_value_text(ambiguous_operator(Op, [A, B]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand types ''', A, ''' and ''', B, ''')']).
+dr_value_text(ambiguous_ctor(C, _), ['call to constructor of ''', S, ''' is ambiguous']) :- ( C = text(S) -> true ; dr_class_spelled(C, S) ).
+dr_value_text(ambiguous_conversion(A, S), ['conversion from ''', A, ''' to ''', S, ''' is ambiguous']).
+dr_value_text(ambiguous_cast(K, A, C), ['ambiguous conversion for ', W, ' from ''', A, ''' to ''', S, '''']) :- dr_cast_spelled(K, W), dr_class_spelled(C, S).
 dr_value_text(ref_paren_list(T), ['cannot initialize reference type ''', T, ''' with a parenthesized initializer list']).   % (1.6.92)
 dr_value_text(scalar_paren_list(T), ['cannot initialize non-class type ''', T, ''' with a parenthesized initializer list']).   % (1.6.196)
 dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
