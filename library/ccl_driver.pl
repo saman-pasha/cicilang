@@ -2720,7 +2720,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs0), exclude(dr_sys_word(F), PWs0, PWs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
-    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs), dr_fold_place(EWs, F, EWs2), dr_ir_warnings_(EWs2, F, none) ; reverse(Ws, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% ... a word at a line that carries its file is that file's (1.6.196, ccl_line_code/3)
 dr_plain_warns([], _, []).
@@ -2744,7 +2744,7 @@ dr_err_before_end(F, Es, EF, _, FL, w(_, P, _)) :- P == none, dr_fn_close(F, FL,
 %% ... a word that is an error: one that the build goes on from, or one whose words are an error's -- an attribute's argument
 %% that the file's tokens refuse, `'aligned' attribute requires an integer constant'
 dr_error_word(W) :- dr_hard_word(W), !.
-dr_error_word(w(What, _, _)) :- catch(once(dr_warn_words(What, _, Fl)), _, fail), Fl == error, !.
+dr_error_word(w(What, _, _)) :- catch(once(dr_warn_words(What, _, Fl)), _, fail), ( Fl == error ; Fl = hard(_), dr_warn_state_fl(Fl, error) ), !.
 dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, dr_fn_close(F, L0, C), ( member(E, Es), E < C -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.
 dr_fn_close(F, L0, C) :- catch(dr_close_line(F, L0, C0), _, fail), !, C = C0.
 dr_fn_close(_, L0, L0).
@@ -2761,6 +2761,9 @@ dr_hard_word(w(tokw(_, error), _, _)).
 dr_hard_word(w(mnoted(tokw(_, error), _), _, _)).
 dr_hard_word(w(undeclared_lib(_), _, _)).   % ... and the lowering's error that it goes on from (1.6.170)
 dr_hard_word(w(undeclared_fn(_), _, _)).   % ... and a name that nothing declares (1.6.173)
+dr_hard_word(w(chained_cmp(_, _), _, _)).   % ... and a chained comparison (1.6.196), a read's note before its place is found too
+dr_hard_word(w(fold_now(W, _), P, L)) :- dr_hard_word(w(W, P, L)).
+dr_hard_word(w(fold_lead(_, W), P, L)) :- dr_hard_word(w(W, P, L)).
 dr_hard_word(w(macho_section(_), _, _)).   % ... and a Darwin target's section that Mach-O refuses (1.6.173)
 %% A DARWIN TARGET'S SECTION THAT MACH-O REFUSES, FROM THE FILE'S TOKENS (1.6.173; clang's Sema, at each declaration that writes
 %% it): `__attribute__((section("x")))' of a class's static member, a prototype, an extern object, a static local and every
@@ -3194,6 +3197,8 @@ dr_ir_warnings_([w(alignof_gnu(J, Tot, Form), P, L)|Ws], F0, Last) :- !, ( P == 
     ->  ( integer(LT) -> Ns = [] ; catch(dr_arg_notes(LT, fix, Ns), _, fail) -> true ; Ns = [] ),
         ( Ns == [] -> dr_ir_warning(F, Last, alignof_gnu(Sp), L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, alignof_gnu(Sp), L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F)
     ;   dr_ir_warnings_(Ws, F0, Last) ).
+dr_ir_warnings_([w(uneval_at(J, Tot, Form, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... a word at its sizeof's line (1.6.196, ir_uneval_decay/4)
+    ( catch(dr_sizeof_at(F, L, J, Tot, Form, at(_, L1, _)), _, fail) -> true ; L1 = L ), dr_ir_warnings_([w(W, P, L1)|Ws], F0, Last).
 dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_sizeof_at(F, L, J, Tot, Form, R), _, fail), !,   % an unevaluated operand's word at its sizeof's line, none where a macro writes it (1.6.168)
     ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
@@ -3640,8 +3645,8 @@ dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, PN1), _, fail) -> write(PF), write(':'), write(PL), write(': note: passing argument to parameter '),
       ( PN1 \== none -> write('\''), write(PN1), write('\' ') ; true ), write(here), nl ; true ).
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
-dr_warn_note(null_cmp(function, _, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']).
-dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']).
+dr_warn_note(null_cmp(function, N, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), ( catch(dr_fn_called(N, cmp), _, fail) -> dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']) ; true ).
+dr_warn_note(ptr_bool(function, N), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), ( catch(dr_fn_called(N, bool), _, fail) -> dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']) ; true ).
 dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F), nb_setval('$dr_note_file', NF) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
 dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
@@ -5023,7 +5028,7 @@ dr_fold_insert([W|Fs], F, Rs, Ws) :- dr_warn_file(W, F, PF),   % a block's befor
 dr_fold_after(w(fold_lead(block, _), _, LX), W) :- !, dr_fold_now(W, T), integer(LX), LX >= T.   % ... a block's word that clang says at once before its function's commas, which it says at the body's end (1.6.185)
 dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of their read
 dr_fold_after(w(_, _, LX), w(fold_vla_fn(_, T), _, _)) :- !, integer(LX), LX >= T.
-dr_fold_after(w(_, _, LX), w(fold_now(_, _), _, L)) :- !, integer(LX), LX >= L.   % a block's word that clang says at once before its line's words (1.6.185)
+dr_fold_after(X, w(fold_now(_, T), _, L)) :- !, X = w(_, _, LX), integer(LX), ( LX >= L -> true ; integer(T), LX >= T, \+ ir_warn_at_once(X) ).   % ... and before what its function's end says of an earlier line (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_lead(file, _), _, L)) :- !, integer(LX), LX >= L.   % a file's comma before its line's words (1.6.184)
 dr_fold_after(w(_, _, LX), w(_, _, L)) :- integer(LX), LX > L.
 dr_fold_now(w(fold_vla_fn(_, T), _, _), T).
@@ -5094,6 +5099,8 @@ dr_warn_words(lit_range(S, B), M, ' [-Wliteral-conversion]') :- !, atomic_list_c
 dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's, said at once (1.6.119)
 dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
+dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
+dr_warn_words(chained_cmp(A, B), M, hard(' [-Wparentheses]')) :- !, atomic_list_concat(['chained comparison \'X ', A, ' Y ', B, ' Z\' does not behave the same as a mathematical expression'], M).   % 1.6.196 (ccl_chained_cmp//4)
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(uchar_mix(K, A, B), M, ' [-Wcharacter-conversion]') :- !, ( K == cmp -> atomic_list_concat(['comparing values of different Unicode code unit types \'', A, '\' and \'', B, '\' may compare different code points'], M) ; memberchk(K-H, [arith-'arithmetic between', bit-'bitwise operation between', cond-'conditional expression between', compound-'compound assignment of']), atomic_list_concat([H, ' different Unicode character types \'', A, '\' and \'', B, '\''], M) ).   % 1.6.182, ir_uchar_mix_warn/3
 dr_warn_words(switch_const(V), M, '') :- !, ( V = big(T) -> true ; T = V ), atomic_list_concat(['no case matching constant switch condition \'', T, '\''], M).   % 1.6.183, ir_switch_const/3
@@ -5198,6 +5205,10 @@ dr_pp_warnings_([W|Ws]) :- ( W = warning(F, L, M) -> Fl = ' [-W#warnings]' ; W =
 %% (1.6.184, pp_e_chain_note/1)
 dr_e_lead(F) :- nb_current('$dr_e_lead', last(F0)), !, ( F0 == F -> true ; dr_included_from(F), nb_setval('$dr_e_lead', last(F)) ).
 dr_e_lead(_).
+%% ... the note of a call is said where the function takes no argument (1.6.196; clang's DiagnoseAlwaysNonNullPointer): beside a null pointer constant one
+%% whose result is a pointer or an integer, as a truth value one whose result is a bool; `f == 0' over `int f(int)' said it, `if (f)' over `_Bool f(void)' not
+dr_fn_called(N, K) :- atom(N), ccl_type_of(id(N), T), ccl_resolve_type(T, fn(R0, Ps, _)), ( is_list(Ps) -> forall(member(P, Ps), P = param(base(_, [void]), _)) ; true ), ccl_resolve_type(R0, R),
+    ( K == bool -> R = base(_, [B]), memberchk(B, ['_Bool', bool]) ; R = ptr(_, _) ; ccl_is_integer(R) ), !.
 dr_error(F, L, Parts) :- dr_error_as(F, L, error, Parts).
 %% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): a diagnostic's file and line are those that
 %% the last `#line N "F"' or GNU linemarker `# N "F"' above the line gives -- `orig.c:40' for the second line after
@@ -5218,6 +5229,7 @@ dr_pre_display(F, F).
 %% `-Wno-error=NAME' kept one an error and not, the last deciding. The error's words are the warning's, `error:' and
 %% `[-Werror,-WNAME]', and the file's output is not written (dr_c/5); -w says none, as before
 dr_warn_off(Fl) :- dr_warn_state_fl(Fl, off).
+dr_warn_state_fl(hard(Fl), St) :- !, ( nb_current('$dr_wacts', As), As = [_|_] -> atom_concat(' [-W', R, Fl), atom_concat(N, ']', R), foldl(dr_wact(N), As, s(error, false, false), s(Sv, _, _)), ( Sv == ignored -> St = off ; St = Sv ) ; St = error ).   % a word that is an error by default (1.6.196): off by -Wno-NAME, a warning by -Wno-error=NAME alone
 dr_warn_state_fl(Fl, St) :- nb_current('$dr_wacts', [_|_]), atom(Fl), ( Fl == '' -> N = '$none' ; atom_concat(' [-W', R, Fl), atom_concat(N, ']', R) ), dr_warn_state(N, St).
 dr_warn_state(N, St) :- nb_getval('$dr_wacts', As), foldl(dr_wact(N), As, s(warning, false, false), s(Sv, NoWE, Gl)),
     ( Sv == ignored -> St = off ; Sv == error -> St = error ; Gl == true, NoWE == false -> St = error ; St = warning ).
@@ -5232,6 +5244,7 @@ dr_wgroup_above(N, G) :- catch(ccl_wparent(N, P), _, fail), ( P == G -> true ; d
 %% ... a warning's level and its flag's words: an error counted, its file left with no output (1.6.120)
 dr_warn_level(error, K, '') :- !, dr_stop_check, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = error, dr_error_count ),   % an error that the file's tokens tell (1.6.169, dr_uattr_arg_words/6)
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1), nb_getval('$dr_werrors', E), E1 is E + 1, nb_setval('$dr_werrors', E1).
+dr_warn_level(hard(Fl), K, Fl) :- !, ( dr_warn_state_fl(hard(Fl), error) -> dr_warn_level(error, K, _) ; dr_warn_level(Fl, K, _) ).
 dr_warn_level(Fl, K, Fl1) :- dr_stop_check, dr_warn_state_fl(Fl, error), !,
     (   dr_fatal_errors -> K = 'fatal error', Fl1 = Fl, nb_setval('$dr_fatal_said', yes)   % the first error of a file under -Wfatal-errors, its flag as a warning's
     ;   K = error, ( Fl == '' -> Fl1 = ' [-Werror]' ; atom_concat(' [-W', R, Fl), atom_concat(' [-Werror,-W', R, Fl1) ), dr_error_count ),
