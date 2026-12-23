@@ -1033,8 +1033,9 @@ ccl_raw_defines([_|Is], Ds, Ts) :- ccl_raw_defines(Is, Ds, Ts).
 %% the program's own header: one under no system path and not among the compiler's own (ir_hdr_lib_path/1)
 ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
 %% ... whose text the file's run takes at its #include (1.6.196, the preprocessor's pp_stream_include/5): each but a macro file's C
-%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone
-ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h').
+%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone, and one that `<...>' found in a directory of the
+%% command's -isystem, whose macros are a table's as a library's (1.6.198): a guarded one included twice was `redefinition of 'lg''
+ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h'), \+ ( catch(ccl_sys_header(P), _, fail), \+ ( nb_current('$ccl_text_paths', Ps), memberchk(P, Ps) ) ).
 %% A HEADER OF A SYSTEM DIRECTORY (1.6.176; clang's SrcMgr::C_System, InitHeaderSearch's groups): one under a directory that
 %% the command names -isystem, -iwithsysroot, -idirafter, -iwithprefix, -iframework or -iframeworkwithsysroot ('$ccl_sys_dirs',
 %% dr_setup/2), or that the root holds (ccl_root/1: its usr/local/include, its headers' directories and a Darwin root's

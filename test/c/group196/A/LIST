@@ -147,3 +147,4 @@ mixedstop|w|sm1.c|
 mixedstop|w|sm2.c|
 mixedstop|w|sm3.c|
 mixedstop|w|sm4.cpp|
+packlib|r|lc3.c|-isystem sysl
