@@ -3042,6 +3042,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `#include` or `#import` enters it again, as `#pragma once` keeps it; a file that an `#include` entered is not entered by
   `#import`. Its word `#import is a language extension` is `-pedantic`'s alone. It was passed over with no word: `#import
   "h.h"` read nothing, and the build failed at the header's first name.
+- #include_next SEARCHES AFTER THE DIRECTORY OF THE PATH THAT GAVE THE HEADER, AT ANY DEPTH (1.6.196; clang's
+  Preprocessor::getIncludeNextStart; `ccl_dirs_after/4`; `test/c/group196/G/incnext1.c`, `missinc4.c`):
+  `compat/sys/types.h` under `-isystem compat` with `#include_next <sys/types.h>`, the form of a portability library's
+  headers, found no directory of its own in the path, since the header stands in a directory of it, searched from the
+  path's start and found itself: the system's types were not declared, `unknown type name`. The entry is the one whose
+  lookup of the directive's own name is the header, a framework directory's too, else the first that holds the header.
 - #include_next's ABSOLUTE PATH IS READ AS IT IS WRITTEN (1.6.178; `ccl_resolve_include/3`'s next(Spec); the driver gate's
   check over a header that names `test/c/twospell/g.h` by its absolute path): clang's `-Winclude-next-absolute-path` and the
   file; it was `file not found`.
@@ -3689,6 +3695,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   include itself, reads it undefined, as a library header reads no other macro of a header that it does not include.
   `test/c/syslib_weak.c` over `lk_want.h` and `syslib_weak.h`; reader `k184` (the program's own header after the library
   header has one key in the process's unit cache); a driver check. (1.6.166)
+- ANOTHER PROJECT'S HEADER IS READ UNDER THE PROGRAM'S MACROS THAT IT ASKS (1.6.196; C17 6.10.2/3, the header's text
+  stands at its #include, under each macro in force; `pp_prog_asked/4`, `pp_std_header/2`, `pp_lib_texts/2`,
+  `ccl_raw_cfg_names/1`; `test/c/group196/G/libcfg1.c` to `libcfg7.cpp`): `#define LIB_WIDTH 8` before `#include
+  <lib1.h>` of `-isystem`, as `PCRE2_CODE_UNIT_WIDTH` before `<pcre2.h>`. The configuration (the next bullet) held the
+  feature-test macros alone, so such a header was read as if the program had defined nothing: the other arm of its
+  conditional, with no word -- a program ran with the wrong value --, its implementation left out, or the raw text's
+  names not expanded. Its names now are those that the file or its own headers define or undefine before the #include,
+  that hold otherwise than the command line's, and that the header's text names, or that of a header that it includes,
+  with the names in such a definition's body; in the run of such a header, its includer's configuration too. Two
+  #includes of one header under two definitions are two reads, as a template of macros needs. The C library's headers,
+  the C++ library's and the compiler's own ask reserved names alone (C17 7.1.3), so none of theirs is searched. A name
+  that the header undefines is undefined after it in the file (`#undone`, `pp_hdr_undone/2`). A raw read whose item
+  names such a macro gives way to the preprocessed read.
 - A HEADER IS READ UNDER THE CONFIGURATION AT ITS OWN `#include` (0.239; C17 7.1.2/4, `the macros defined at the point
   of the inclusion'; `pp_inc_config/2`), as clang reads a guarded header at its first inclusion: the names of
   `pp_ftm_fixed/1`'s as the file's prologue found them (`'$pp_ftm'`); the `_LIBCPP_*` names that libc++'s `__config`
@@ -7701,6 +7720,26 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   error and built (`ccl_read_whole/2`'s keep). A program's own header's is
   the header's stop still, `-E`'s the run's, and C++'s the build's stop at the error (Not done). `test/c/angbeside/`, the driver
   gate's check. (1.6.170, 1.6.187)
+- ... AND A LIBRARY HEADER'S #include THAT NO DIRECTORY HOLDS (1.6.196; C17 6.10.2/2-3, clang's
+  Preprocessor::LookupFile; `pp_miss_note/3`, `pp_hdr_missing/3`, the table's row `#missing`;
+  `test/c/group196/G/missinc1.c` to `missinc5.c`): the first one that the header's run meets stands in its table with
+  its file, its line and the #include lines down to it, and the top run's #include of the header stops the build there:
+  a header of `-isystem`, a framework's `#include_next` that finds nothing, and `<stdio.h>` with no `<stddef.h>` under
+  `-nobuiltininc`. The header's conditionals are taken under the configuration at the #include, the program's macros
+  that it asks among them (`pp_prog_asked/4`), so a branch that the program's macro skips says nothing. It was passed
+  over with no word, and the file built where nothing used what the lost header declares. ITS #error (C17 6.10.5) IS THE
+  BUILD'S by the same row: it ended the header's run with no word. The stop was held against clang over 213 headers of
+  this box, one at a time, with no false one.
+- ... AND WHAT STANDS BEFORE THE LOST #include IS CHECKED, ITS WORDS SAID (1.6.196; clang's parser is done with a
+  declaration when its preprocessor meets the directive after it; `pp_fatal_stop/1`, `'$pp_cut'`, the driver's
+  `dr_words_before/2`; `missinc3.c`, `missinc6.c` to `missinc9.c`): `static char c = 300;` before the #include says its
+  -Wconstant-conversion word, then the fatal error, in the file, in the program's own header and in a library's. Where
+  the driver asks it, the file's run ends at the directive, the rest of its lines and its includers' dropped, the unit
+  read so far is checked and lowered for its words alone, its IR kept nowhere, and the fatal error follows. A function
+  whose closing brace the directive follows with no token between says none of the words that clang holds to its body's
+  end (`'$ir_cut_fn'`), since the parser asks for the next token as it takes the brace, and what is said at a unit's end
+  is not said. An #include inside an item stops the read as before, and so do the doors, which throw. The read stopped
+  at the directive, and the words before it were lost.
 - ... AND UNDER -E (1.6.179; `pp_do_include/6`'s branch of `'$pp_e_top'`; the driver gate's check over five forms): a header of the
   program's own -- by the file's #include, two levels down, by `-include` and by `-imacros` -- whose #include finds nothing is
   clang's `fatal error: 'X.h' file not found` at the header's line, and an angle #include of a file beside it the angled
@@ -25918,11 +25957,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none (the macros are predefined since 1.6.176).
-- WHAT 1.6.177 AND 1.6.178 LEAVE (the rules of the include path's flags, a system header's marks and `this` on Apple's arm64): a C
-  library header's `#include` that the path does not find says nothing, so `-nobuiltininc` reads `<stdio.h>` with no `<stddef.h>`
-  where clang stops with `'stddef.h' file not found`; under `-Wsystem-headers` a system header's conversion word before a missing
-  header's fatal error is not said, as the read's stop says the preprocessor's words alone, and so of the program's own header and
-  file; the tables pair's run on Apple silicon is the mac job's to prove; and a thunk returns the `this` that it was given where
+- WHAT 1.6.177 AND 1.6.178 LEAVE (the rules of the include path's flags, a system header's marks and `this` on Apple's
+  arm64): the tables pair's run on Apple silicon is the mac job's to prove; and a thunk returns the `this` that it was
+  given where
   clang's returns `undef`, which no caller reads.
 - WHAT 1.6.179 TO 1.6.181 LEAVE (the rules of const and pure, of a predefined macro's line and of a pointer's and a function's
   attributes): a qualified name among C++'s specifiers, `std::size_t`, is read by no rule of its attributes; C++'s use of a
@@ -25952,9 +25989,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   body is checked at no use of it.) decltype of a tuple protocol's name whose `tuple_element` the desugaring does not make is the
   name's reference, as before.
 - WHAT 1.6.187 LEAVES (the rules of `-MJ` under an SDK, an Apple triple of no version, each enumerator that is no constant, a
-  macro's escapes, `_Alignof(N *)` and an angle #include beside the file): `-nobuiltininc` (1.6.177's
-  record) needs a library header's read to stop at a missing compiler header with clang's fatal error, and `_Pragma("message")`
-  (1.6.184's record) a count of the expansions in the library headers' reads, which their kept reads do not hold; C++'s deprecated
+  macro's escapes, `_Alignof(N *)` and an angle #include beside the file): `_Pragma("message")`
+  (1.6.184's record) needs a count of the expansions in the library headers' reads, which their kept reads do not hold;
+  C++'s deprecated
   typedef, member and tag (1.6.181's record) are C's rules alone, `\+ ccl_lang(cpp)`, whose marks the desugaring does not keep; and
   a syntax stop after a fold says none of the read's notes, before its error or after it, as a unit stops at its first error
   (1.6.183's record). (The rest of 1.6.187's record is done in 1.6.188: an enumerator's comma beside a function's call, a macro
@@ -26005,21 +26042,20 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
   enumerator or an object of a library header in an alignment's argument says nothing where the build's tables hold it not, a
-  build that the store serves. A framework's headers under `-iframework` and a root's are read as the program's own unless a
-  library's place holds them, where clang takes them as the system's (their warnings are not said since 1.6.176); a framework
-  header's `#include_next` that finds nothing says no fatal error, as a header that `<...>` finds is read as the library's, whose
-  missing `#include` says nothing; a framework's Modules are not read. A library type's key follows the order of the headers that
+  build that the store serves. A framework's Modules are not read. A library type's key follows the order of the headers
+  that
   note it -- libc++'s `size_t` is `size_t` or `std.size_t` by whether a C header defined one first --, and the mangler spells a
   key that no table holds by its bare name's type alone (1.6.174); a key that the order makes another's elsewhere is not held to
-  one rule. A root's headers are read as the program's own unless a library's place holds them (their warnings are not said since
-  1.6.176, `ccl_sys_header/1`), and the root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is
+  one rule. The root in the C++ summaries' key, which guards a root at a library's place (a Mac's SDK), is
   held by no check on this box.
 
 ### The safe part
 
 - A library header's functions are not checked (`cpp_library_function/1`, `'$cpp_libfn'`): 0.45's decision, which the
   owner confirmed at 0.190; in C, a library header's function that the unit uses and lowers with it is not either
-  (`ck_library_fn/1`, `'$ir_hlib'/1`; 0.212). What a library object holds is followed since 0.216, and what a local's
+  (`ck_library_fn/1`, `'$ir_hlib'/1`; 0.212), and since 1.6.196 one of a header of `-isystem`, of `-iframework`, of a
+  root or of another system place (`ccl_sys_place/2`, `ck_sys_fns/1`), in C and in C++: another project's header is no
+  program's own. What a library object holds is followed since 0.216, and what a local's
   storage holds, where a store lands and what a function of the program stores since 0.217 (the safe part's topics),
   with these limits: a store through a pointer the check does not follow -- a call's result, an own pointer's pointee, a
   pointer member (`s.p->q = &x`), a local pointer whose type is not the borrowed local's -- is accepted; a flow is found

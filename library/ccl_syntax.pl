@@ -2948,7 +2948,7 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% Scope is file or block: at file scope `name * x;' is a declaration, so an
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
 ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
-    { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs),   % a cleanup's and a constructor's notes start empty (1.6.8)
+    { ccl_vec_open(Scope, VO), ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs00), { ccl_vec_specs(VO, Specs00, Specs) },   % a cleanup's and a constructor's notes start empty (1.6.8)
     { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in
@@ -3933,8 +3933,32 @@ ccl_vec_word('__vector_size__', size).
 ccl_vec_word(ext_vector_type, ext).
 ccl_vec_word('__ext_vector_type__', ext).
 ccl_vec_take(T000, T) :- ccl_as_take(T000, T00), ccl_mode_take(T00, T0), ( nb_current('$ccl_vec', vec(K, E)) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, T0, T) ; T = T0 ).   % GCC's mode first, as GCC takes `mode(SI), vector_size(16)' (1.6.103)
+ccl_vec_type(K, E, T0, _) :- ccl_vec_fault(K, E, T0, W), !, ccl_refuse(W).
 ccl_vec_type(K, E, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !.
 ccl_vec_type(_, _, T, T).
+%% AMONG THE SPECIFIERS IT IS THE BASE TYPE'S (1.6.196; GCC's manual, Attribute Syntax: an attribute of the specifiers relates to the
+%% declaration, each declarator of it, and clang applies it to the type that they name): `int __attribute__((vector_size(16))) a, b, *p;'
+%% are two vectors and a pointer to one, and a type name has one too, `(int __attribute__((vector_size(16)))){1, 2, 3, 4}'. The note was
+%% the first declarator's, and none of a pointer's: b was an int, with no word, and p an int's pointer. The specifiers of a type name
+%% or of a parameter inside another declaration keep that one's note apart
+ccl_vec_open(Scope, V) :- ( nb_current('$ccl_vec', V0) -> true ; V0 = none ), ( memberchk(Scope, [typename, param]) -> V = held(V0), nb_setval('$ccl_vec', none) ; V = own ).
+ccl_vec_specs(VO, S0, S) :- ( nb_current('$ccl_vec', vec(K, E)), S0 \== [], S0 \= [auto|_] -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, base([], S0), base(_, S)) ; S = S0 ), ( VO = held(V0) -> nb_setval('$ccl_vec', V0) ; true ).
+%% A VECTOR TYPE'S FAULTS, IN CLANG'S WORDS (1.6.196; Sema::BuildVectorType and BuildExtVectorType): an element that is no integer or
+%% floating type, a count that is no constant, that is negative, zero or past what a vector holds, and bytes that no whole number of
+%% elements fills. Each was a type that the reader took -- an int, with no word -- or the lowering's own words at its first use. A
+%% count or an element of a template's parameter is not asked until the instance
+ccl_vec_fault(K, _, T, ['invalid vector element type ''', A, '''']) :- catch(ccl_resolve_type(T, R), _, fail), ccl_vec_bad_elem(R, K), !, ir_type_aka(T, A).
+ccl_vec_fault(K, E, _, [N, ' attribute requires an integer constant']) :- \+ ( catch(ccl_const_eval(E, V), _, fail), integer(V) ), ccl_vec_no_constant(E), !, ( K == ext -> N = ext_vector_type ; N = vector_size ).
+ccl_vec_fault(K, E, T, [W]) :- catch(ccl_const_eval(E, V), _, fail), integer(V),
+    (   V < 0 -> W = 'vector must have non-negative size'
+    ;   ( K == ext -> V >= 1 << 32 ; V >= 1 << 50 ) -> W = 'vector size too large'
+    ;   V =:= 0 -> W = 'zero vector size'
+    ;   K == size, catch(ccl_resolve_type(T, R), _, fail), ccl_vec_scalar(R), catch(ccl_size_of(R, S), _, fail), integer(S), S > 0, V mod S =\= 0 -> W = 'vector size not an integral multiple of component size' ), !.
+ccl_vec_bad_elem(R, K) :- ( R = ptr(_, _) ; R = arr(_, _) ; R = fn(_, _, _) ; R = base(_, [S]), compound(S), ( functor(S, F, _), memberchk(F, [struct, union, vec]) ; K == size, functor(S, enum, _) )
+    ; R = base(_, Ss), is_list(Ss), ( memberchk(void, Ss) ; memberchk('_Complex', Ss) ; K == size, ( memberchk(bool, Ss) ; memberchk('_Bool', Ss) ) ) ), !.
+ccl_vec_scalar(base(_, Ss)) :- is_list(Ss), Ss \== [], \+ ( member(S, Ss), compound(S), S \= enum(_, _) ).
+%% an object's value, which no constant expression reads: a name that the program declares, not one of a template's
+ccl_vec_no_constant(id(N)) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), R = base(Q, _), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
 %% GCC'S `packed' AND `aligned' ATTRIBUTES (0.203; GCC's manual, Common Type and Variable Attributes, which clang reads) are
 %% NOTED as the attribute goes past, as `vector_size' is, and taken where they stand: on a struct or a union, before its name or
 %% after its closing brace, the layout markers `packed(1)' -- its members aligned at one, a bitfield at the next bit -- and

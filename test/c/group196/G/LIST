@@ -64,3 +64,24 @@ anonname|r|anonname1.cpp
 anonname|r|anonname2.cpp|-lc++abi
 anonname|r|anonname3.cpp
 veccond|r|veccond1.cpp
+sysown|r|sysown1.c|-isystem sysg
+sysown|r|sysown2.c|-iframework fwg
+sysown|w|sysown3.c|--sysroot=rootg
+sysown|r|sysown4.cpp|-isystem sysg
+missinc|w|missinc1.c|-isystem sysg
+missinc|w|missinc2.cpp|-isystem sysg
+missinc|w|missinc3.c|-isystem sysg
+missinc|w|missinc4.c|-iframework fwg
+missinc|w|missinc5.c|-nobuiltininc
+missinc|w|missinc6.c
+missinc|w|missinc7.c
+missinc|w|missinc8.c
+missinc|w|missinc9.c
+libcfg|r|libcfg1.c|-isystem sysg
+libcfg|r|libcfg2.c|-isystem sysg
+libcfg|r|libcfg3.c|-isystem sysg
+libcfg|r|libcfg4.c|-isystem sysg
+libcfg|w|libcfg5.c|-isystem sysg
+libcfg|r|libcfg6.c|-isystem sysg -DLIB_SMALL=9
+libcfg|r|libcfg7.cpp|-isystem sysg
+incnext|r|incnext1.c|-isystem sysg/compat

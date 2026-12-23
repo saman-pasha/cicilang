@@ -672,10 +672,12 @@ dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,           
 dr_c(F, Options, Flags, Objs, Objs1) :-
     dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
-    nb_setval('$ccl_top_missing', none),
-    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_angle_beside(F), dr_pp_warnings, nb_setval('$dr_later_said', no), ( dr_read_missing(F) -> true ; dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after), dr_stop_then_missing(E1) ), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
+    nb_setval('$ccl_top_missing', none), ( memberchk(ast, Options) -> nb_setval('$pp_cut', off), nb_setval('$pp_cut_err', none) ; pp_cut_start(F) ),
+    (   dr_catch(ccl_read_whole(F, AST), E1, (dr_angle_beside(F), dr_pp_warnings, nb_setval('$dr_later_said', no), ( dr_read_missing(F) -> true ; dr_read_folds(F, E1, before), dr_report(F, E1), dr_read_folds(F, E1, after), ( dr_cut_err(EC) -> dr_report(F, EC) ; dr_stop_then_missing(E1) ) ), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
     ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), ( dr_pp_now(AST, Options) -> dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
-        (   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
+        (   dr_cut_err(EC) -> dr_words_before(F, AST), dr_report(F, EC), Objs = Objs1   % a header's lost #include, after the words of what stands before it (1.6.196, pp_fatal_stop/1)
+        ;   dr_missing_cut(F, AST, AST1) -> dr_words_before(F, AST1), dr_missing_include(F, AST), Objs = Objs1   % ... and the file's own
+        ;   dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options) -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162)
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
@@ -686,6 +688,18 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
     ;   Objs = Objs1 ).
+%% THE WORDS OF WHAT STANDS BEFORE AN #include THAT NO DIRECTORY HOLDS (1.6.196; the preprocessor's pp_fatal_stop/1): the declarations
+%% read before it are checked and lowered, their IR kept nowhere, for clang's words and errors of them, which come before its fatal
+%% error; after a fatal error clang says no more, so what it says at a unit's end is not said, nor what it holds to the end of a body
+%% whose closing brace the lost #include follows with no token between: the parser takes the brace by asking for the next token
+dr_cut_err(E) :- nb_current('$pp_cut_err', E), E \== none.
+dr_missing_cut(F, unit(Is), unit(Js)) :- append(Js, [I|_], Is), dr_missing_in(I, _, missing(N)), !, \+ ( I = include(_, system(_), _), catch(pp_beside(F, N), _, fail) ), member(J, Js), J \= include(_, _, _), !.
+dr_words_before(F, AST) :- ( dr_last_fn(AST, N) -> nb_setval('$ir_cut_fn', N) ; nb_setval('$ir_cut_fn', none) ), dr_words_before_(F, AST), nb_setval('$ir_cut_fn', none).
+dr_last_fn(unit(Is), N) :- reverse(Is, Rs), member(I, Rs), I \= directive(_, _), I \= '$spliced_files'(_), !, ( I = function(_, _, _, N, _, _, B) -> atom(N), B \== none ; I = include(_, _, file(P, _, U)), catch(ccl_own_header(P), _, fail), dr_last_fn(U, N) ).
+dr_words_before_(F, AST) :-
+    nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none), nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []),
+    nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none),
+    ( dr_catch(ccl_ir_units([AST], _), E, (nb_setval('$dr_err_pending', F), dr_fold_early(E), dr_unit_err_note(F, E), dr_report(F, E), nb_setval('$dr_err_pending', none), dr_folds_after(F), dr_ir_warnings(F), fail)) -> dr_ir_warnings(F) ; true ).
 %% A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS (0.290): the include layer keeps
 %% going over a header that no read takes (`unreadable', library(ccl_include)) and over one whose read stopped (a partial
 %% read is silent), and the program then fails at the first name that the header would have declared,
@@ -2417,6 +2431,26 @@ dr_value_text(void_vararg_fmt(X), ['cannot pass expression of type ''void'' to v
 dr_value_text(void_vararg_method, ['cannot pass expression of type ''void'' to variadic method']).   % C++: an object's or a member's ellipsis (1.6.58)
 dr_value_text(void_vararg, Ps) :- ( ccl_lang(cpp) -> Ps = ['cannot pass expression of type ''void'' to variadic function'] ; Ps = ['argument type ''void'' is incomplete'] ).
 dr_value_text(void_condition, ['value of type ''void'' is not contextually convertible to ''bool''']).
+%% A VECTOR'S (1.6.196, ir_vec_pair/7 and its kin): its operands', its conditions', its casts' and its components' words
+dr_value_text(vector_condition(A), ['value of type ''', A, ''' is not contextually convertible to ''bool''']).
+dr_value_text(vector_not_integer(A), ['used type ''', A, ''' where integer is required']).
+dr_value_text(vector_pair(non_scalar, A, B), ['cannot convert between vector and non-scalar values (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(sizes, A, B), ['cannot convert between vector values of different size (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(lanes, A, B), ['vector operands do not have the same number of elements (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(truncate(vector), A, B), ['cannot convert between vector type ''', A, ''' and vector type ''', B, ''' as implicit conversion would cause truncation']).
+dr_value_text(vector_pair(truncate(scalar), A, B), ['cannot convert between scalar type ''', A, ''' and vector type ''', B, ''' as implicit conversion would cause truncation']).
+dr_value_text(vector_logic(both, A, B), ['logical expression with vector types ''', A, ''' and ''', B, ''' is only supported in C++']).
+dr_value_text(vector_logic(one, A, B), ['logical expression with vector type ''', A, ''' and non-vector type ''', B, ''' is only supported in C++']).
+dr_value_text(vector_cond(floating, A), ['used type ''', A, ''' where floating point type is not allowed']).
+dr_value_text(vector_cond(lanes, A, B), ['vector condition type ''', A, ''' and result type ''', B, ''' do not have the same number of elements']).
+dr_value_text(vector_cond(size, A, B), ['vector condition type ''', A, ''' and result type ''', B, ''' do not have elements of the same size']).
+dr_value_text(vector_cast(size, A, B), ['invalid conversion between vector type ''', A, ''' and ''', B, ''' of different size']).
+dr_value_text(vector_cast(ext, A, B), ['invalid conversion between ext-vector type ''', A, ''' and ''', B, '''']).
+dr_value_text(vector_cast(integer, A, B), ['invalid conversion between vector type ''', A, ''' and integer type ''', B, ''' of different size']).
+dr_value_text(vector_cast(scalar, A, B), ['invalid conversion between vector type ''', A, ''' and scalar type ''', B, '''']).
+dr_value_text(vector_cast_cpp(KA, A, KB, B), ['C-style cast from ', KA, ' ''', A, ''' to ', KB, ' ''', B, ''' of different size']).
+dr_value_text(vector_component(C), ['illegal vector component name ''', C, '''']).
+dr_value_text(vector_component_past(A), ['vector component access exceeds type ''', A, '''']).
 dr_value_text(void_variable, ['variable has incomplete type ''void''']).
 dr_value_text(void_variable_as(W), ['variable has incomplete type ''', W, ''' (aka ''void'')']).   % a typeof or decltype type as written (1.6.41)
 dr_value_text(void_reference, ['cannot form a reference to ''void''']).
@@ -5229,7 +5263,16 @@ dr_write([P|Ps]) :- ( atomic(P) -> write(P) ; writeq(P) ), dr_write(Ps).
 %% `J' (aka 'int', a mark of code 1 after it, between the message's own quotes, is `'J' (aka 'int')' -- the parenthesis
 %% after the quote that ends it; a text of the driver's own table that holds its `(aka ...)' whole has no mark
 dr_parts_text(Parts, M) :- findall(A, ( member(P, Parts), ( atomic(P) -> A = P ; format(atom(A), '~q', [P]) ) ), As), atomic_list_concat(As, M0), dr_aka_close(M0, M).
-dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M).
+dr_aka_close(M00, M) :- dr_vec_close(M00, M0), char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M).
+%% ... and a vector type's lanes (1.6.196, ir_vec_text/2): the mark of code 2 after `'I4' (vector of 4 'int' values)' takes the message's own
+%% quote away, and a type that the message has said is its name alone, `('F4' (vector of 4 'float' values) and 'F4')'
+dr_vec_close(M0, M) :- char_code(K, 2), sub_atom(M0, _, 1, _, K), !, atomic_list_concat(Ps, K, M0), dr_vec_join(Ps, first, [], Qs), atomic_list_concat(Qs, M).
+dr_vec_close(M, M).
+dr_vec_join([P0], At, _, [P]) :- !, dr_vec_unquote(At, P0, P).
+dr_vec_join([P0|Ps], At, Seen, [Q|Qs]) :- dr_vec_unquote(At, P0, P), atomic_list_concat(Xs, ''' (vector of ', P), append(Hs, [D], Xs), Hs = [_|_], atomic_list_concat(Hs, ''' (vector of ', H),
+    atomic_list_concat(Ns, '''', H), last(Ns, N), ( memberchk(N-D, Seen) -> atom_concat(H, '''', Q) ; Q = P ), dr_vec_join(Ps, more, [N-D|Seen], Qs).
+dr_vec_unquote(more, P0, P) :- sub_atom(P0, 0, 1, A, ''''), !, sub_atom(P0, 1, A, 0, P).
+dr_vec_unquote(_, P, P).
 dr_aka_join([], []).
 dr_aka_join([X|Xs], [Y|Ys]) :- ( sub_atom(X, 0, 1, _, '''') -> sub_atom(X, 1, _, 0, R), atom_concat(''')', R, Y) ; atom_concat(')', X, Y) ), dr_aka_join(Xs, Ys).
 dr_say(Parts) :- ( nb_getval('$dr_verbose', yes) -> write('cicilang: '), dr_write(Parts), nl ; true ).
