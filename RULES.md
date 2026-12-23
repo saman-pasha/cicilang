@@ -5442,8 +5442,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `switch`'s stand in a block of the statement's own; an unnamed enumeration's enumerators are declared the same way, and an unnamed
   record, `offsetof(struct { char c; T m; }, m)`, stays where it is. The walk runs where the read met such a name (`$ccl_tn_tag`). In C++
   the definition is `'s' cannot be defined in a type specifier`, and a parameter's `'pp' cannot be defined in a parameter type`,
-  each at the type's line (`ccl_tn_defines/3`); an alias's type defines one (`ccl_type_id//4`). They were taken.
-  `test/c/group196/A/td1.c` to `td4.cpp`. (1.6.203)
+  each at the type's line (`ccl_tn_defines/3`); an alias's type defines one (`ccl_type_id//4`); and a function's result type is `'rr' cannot
+  be defined in the result type of a function`, a member function's and a pointer's to a function too (`ccl_tn_result/3`). The name has its
+  class's or its namespace's path, `'C::D::q2'`, `'n::(anonymous namespace)::s2'`, no inline namespace's (`ccl_tn_path/1`). They were taken.
+  `test/c/group196/A/td1.c` to `td6.cpp`. (1.6.203)
+- C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.203; [stmt.pre]/1, [stmt.select]/1: its scope is the statement's own):
+  `if (n) int z = 1;`, `else int k = 5;`, `for (;;) struct s { int a; } v;` were `could not read this item`, a valid program refused. A part of an if, a
+  loop or a switch that begins with a type's or a declaration's word is a block of that one declaration (`ccl_substmt//2`,
+  `ccl_sub_decl_ahead//0`); C has none there. AND A RECORD OF NO NAME WITH AN OBJECT IS NO ANONYMOUS RECORD: `struct { int a, b; } g = { 1, 2 };` at
+  file scope or in a function was `anonymous structs and classes must be class members` for the hours between area B's rule of 1.6.196 and
+  this one, since a list bound in the call's head made the walk go past the record's brace (`dr_an_scan/4`).
+  `test/c/group196/A/ds1.cpp`, `an1.cpp`. (1.6.203)
 - AN ENUMERATION THAT A for DECLARES IS IN SCOPE IN ITS OWN DECLARATORS IN C (1.6.203; C17 6.2.1/7, 6.8.5/5; a clause of
   `ccl_cleanup_for/6`): `for (enum { i, j = 3 } k = i; k < j; k++)` was `use of undeclared identifier 'i'`, since a block's
   enumerators are noted where its declaration is an item; the declaration stands before the loop, in a block of the two.
@@ -27472,8 +27481,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   alone.
 - A NAME DECLARED TWICE, WHAT 1.6.203 LEAVES (the C reader's topic): a tag that an enumerator's value defines, `enum { Z = sizeof(struct
   s { char x[7]; }) }; struct s i;`, is not declared (the value is folded as it is read, `variable has incomplete type`), and the note of a
-  tag that a member's bound defines, defined again, is not said; C++'s `'rr' cannot be defined in the result type of a
-  function` and a conversion function's are not said; a header with no guard included three times has its errors once, where
+  tag that a member's bound defines, defined again, is not said; C++'s word of a type that a conversion function's name, a
+  block's function's result or a trailing result defines is not said, nor `cannot be defined in an enumeration`, and `enum class e` after `enum
+  e` is a redefinition, where clang++ says `enumeration previously declared as unscoped`; a declaration that begins with a
+  typedef's name is no statement's part, `if (n) T x = 3;`; a header with no guard included three times has its errors once, where
   clang says them at each later `#include`; a preprocessor's warning of such a header stands by its first inclusion's
   place; C++'s tag defined again under another key at file scope has its two errors in the other order; and a member
   declared again in a class has no `-Wredeclared-class-member`.
