@@ -2608,6 +2608,8 @@ dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(auto_no_init(N, S), ['declaration of variable ''', N, ''' with deduced type ''', S, ''' requires an initializer']).   % C++: an `auto' with no initializer (1.6.73)
+dr_value_text(auto_many_init(N, S), ['initializer for variable ''', N, ''' with type ''', S, ''' contains multiple expressions']).   % (1.6.196)
+dr_value_text(auto_paren_list(N, S), ['cannot deduce type for variable ''', N, ''' with type ''', S, ''' from parenthesized initializer list']).
 dr_value_text(auto_own_init(N, S), ['variable ''', N, ''' declared with deduced type ''', S, ''' cannot appear in its own initializer']).
 dr_value_text(il_conflict(A, B), ['deduced conflicting types (''', A, ''' vs ''', B, ''') for initializer list element type']).
 dr_value_text(auto_member(K), ['''auto'' not allowed in non-static ', K, ' member']).

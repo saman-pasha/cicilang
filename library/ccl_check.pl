@@ -4009,6 +4009,10 @@ ck_moves_library(E) :- ccl_lang(cpp), catch(ccl_type_of(E, T), _, fail), T \== u
 %% array member that no own field of the check names; the reader's walk of the moves follows a, and its drop owns what
 %% the value holds (ck_no_owner_behind/4)
 ck_moves_library(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_is_pointer_type(T), ck_type_drop(T, _), !.
+%% ... AND A CLOSURE (1.6.196; [expr.xvalue], [expr.prim.lambda.closure]/1): `auto g = std::move(f);' over a lambda f was `move of a
+%% non-owner: 'f'' -- a closure is an object of a class that the program does not write, and what the move names is what a copy of
+%% it names, its captures; one that holds an object with a destructor stays refused, its bytes copied would be destroyed twice
+ck_moves_library(E) :- ccl_lang(cpp), catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, base(_, [struct(N, _)])), _, fail), catch('$cpp_pf_closure'(N, _, _), _, fail), \+ catch(cpp_dtor(N, _), _, fail), !.
 %% the parameters of a function type, or of a pointer to one
 ck_fn_params(T, Ps) :- ccl_resolve_type(T, T1), ( T1 = fn(_, Ps, _) -> true ; T1 = ptr(_, FT), ccl_resolve_type(FT, fn(_, Ps, _)) ).
 ck_exprs([], St, St).

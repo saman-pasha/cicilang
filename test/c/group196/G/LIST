@@ -188,3 +188,9 @@ rootsum|w|rootsum1.cpp|--sysroot=rootsum/B
 rootsum|w|rootsum1.cpp|--sysroot=rootsum/A -DAGAIN
 typekey|r|typekey1.cpp|-Wl,--no-as-needed -lc++abi
 typekey|r|typekey2.cpp|-Wl,--no-as-needed -lc++abi
+closnum|r|closnum1.cpp|-Wl,--no-as-needed -lc++abi
+autoparen|r|autoparen1.cpp|
+autoparen|w|autoparen2.cpp|
+autoparen|w|autoparen3.cpp|
+movclos|r|movclos1.cpp|
+closnum|r|closnum2.cpp|-Wl,--no-as-needed -lc++abi
