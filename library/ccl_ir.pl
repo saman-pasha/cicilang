@@ -3610,7 +3610,7 @@ ir_expr_(bin('/', sizeof(E), R), V, T, LL) :- ( R = sizeof(_) ; R = sizeof_type(
     nb_setval('$ir_szdiv', X), ( catch(ir_expr_(X, V, T, LL), Ball, ( nb_setval('$ir_szdiv', none), throw(Ball) )) -> nb_setval('$ir_szdiv', none) ; nb_setval('$ir_szdiv', none), fail ),
     ( catch(ir_sizeof_div_warn(E, R), _, fail) -> true ; true ).
 ir_expr_(call(id(N), _), _, _, _) :- ccl_lang(cpp), atom(N), catch('$cpp_dmi_ctor'(N, _, _), _, fail), ir_warn(ctor_use(N)), fail.   % an implicit default constructor asked (1.6.196, dr_ctor_words/8)
-ir_expr_(call(id(F), [A]), _, _, _) :- ccl_lang(c), ir_abs_fn(F, Pre, K, I), ( catch(ir_abs_warn(F, Pre, K, I, A), _, fail) -> true ; true ), fail.   % C's absolute value functions over an argument of another kind (1.6.123, ir_abs_warn/5)
+ir_expr_(call(id(F0), [A]), _, _, _) :- ir_abs_named(F0, A, F), ir_abs_fn(F, Pre, K, I), ( catch(ir_abs_warn(F, Pre, K, I, A), _, fail) -> true ; true ), fail.   % C's absolute value functions over an argument of another kind (1.6.123, ir_abs_warn/5)
 ir_expr_(int(big(A)), V, T, LL) :- !, ccl_big_type(A, T), ir_type(T, LL), ir_big_text(A, V).   % past 64 bits an i128 (0.129)             % a literal past 2^60 (0.94): spelled into the IR as it is, `u0x...' for the hex form
 ir_expr_(uint(big(A)), V, base([], [unsigned, long]), i64) :- !, ir_big_text(A, V).
 ir_expr_(long(big(A)), V, T, i64) :- !, ccl_big_type(A, T), ir_big_text(A, V).   % `0x8000000000000000l' past LONG_MAX an unsigned long (0.201), as the inference has it
@@ -4127,7 +4127,7 @@ ir_typed_fits([E|Es], PT) :- ( catch(ccl_type_of(E, ET0), _, fail), ET0 \== unkn
 ir_builtin_param(X, XT, PT) :- ir_record_type(XT), !, ir_operand_aka(X, XT, keep, SA), ir_type_aka(PT, SP),   % a record: C's `passing 'struct S' to parameter of
     ( ccl_lang(c) -> ir_fail(site_conversion(passing, SA, SP, none)) ; ir_fail(no_viable_conversion(SA, SP)) ).   % incompatible type 'unsigned int'', C++'s `no viable conversion from 'S' to 'unsigned int''
 ir_builtin_param(X, XT, PT) :- ccl_lang(c), !, nb_setval('$ir_arg_note', none), ir_int_ptr_check(passing, X, XT, PT).
-ir_builtin_param(X, XT0, PT) :- ccl_unref(XT0, XT), ( ir_int_ptr_clash(X, XT, PT, _) -> ( ir_trap_lvalue(X) -> Cat = lvalue ; Cat = rvalue ), ( Cat == rvalue -> ir_unqual(XT, T1) ; T1 = XT ), ir_type_aka(T1, SA), ir_type_aka(PT, SP), ir_fail(param_mismatch(SP, Cat, SA)) ; true ).
+ir_builtin_param(X, XT0, PT) :- ccl_unref(XT0, XT), ( ir_int_ptr_clash(X, XT, PT, _) -> ( ir_trap_lvalue(X) -> Cat = lvalue ; Cat = rvalue ), ( Cat == rvalue -> ir_unqual(XT, T1) ; T1 = XT ), ir_type_aka(T1, SA), ir_type_aka(PT, SP), ir_fail(param_mismatch(SP, Cat, SA)) ; ir_const_conv_warn(X, XT, PT) ).   % a constant's conversion too (1.6.196)
 ir_elem_mangle(EL, M) :- ( ir_lib_intrinsic_type(EL, M0) -> M = M0 ; ir_vec_mangle(EL, M) ).
 ir_elem_vals([], []).
 ir_elem_vals([E|Es], [v(V, T, L)|Vs]) :- ir_expr(E, V, T0, L), ccl_unref(T0, T), ir_elem_vals(Es, Vs).
@@ -10022,6 +10022,9 @@ ir_sizeof_decl_note(Nm, Note) :-
 %% from the called one's rank up, whose parameter holds the argument, a later one of the argument's very type before it
 %% (getBestAbsFunction); a second note names the header where no declaration of the name is in scope, and a name that is declared
 %% and is no function has no note. Each is said at once, before the argument's own conversion's words
+%% ... in C++ the function of C linkage, whose name the program wrote as it is or as the builtin (1.6.196; clang++'s table is of builtins, and the
+%% overloads of std::abs are none)
+ir_abs_named(F, A, F1) :- atom(F), ( ccl_lang(c) -> F1 = F ; ir_abs_fn(F, _, _, _), ( ir_cpp_written(F, [A], F1) -> true ; F1 = F ), ( sub_atom(F1, 0, _, _, '__builtin_') -> true ; \+ catch('$cpp_ita_sym'(F1, _), _, fail), \+ ir_lib_name_own(F1) ) ).
 ir_abs_fn(F, Pre, K, I) :- atom(F), ( atom_concat('__builtin_', B, F) -> Pre = '__builtin_' ; B = F, Pre = '' ), ir_abs_table(B, K, I), !.
 ir_abs_table(abs, int, 1).  ir_abs_table(labs, int, 2).  ir_abs_table(llabs, int, 3).
 ir_abs_table(fabsf, fp, 1).  ir_abs_table(fabs, fp, 2).  ir_abs_table(fabsl, fp, 3).
@@ -10047,6 +10050,7 @@ ir_abs_best(K, I0, R, ASz, J) :- findall(I-PT, ( between(I0, 3, I), ir_abs_param
 ir_abs_same(PT, R) :- ir_type_text(PT, X), ir_type_text(R, Y), X == Y.   % a qualified argument's type is no parameter's very type: `volatile long long' takes `labs'
 %% ... the argument's own type: an lvalue's with its qualifiers, a value's with none
 ir_abs_arg_type(A, T0, T) :- ( nonvar(A), ( A = id(_) ; A = member(_, _) ; A = arrow(_, _) ; A = deref(_) ; A = index(_, _) ) -> T = T0 ; T0 = base(Q, S), Q \== [], is_list(S) -> T = base([], S) ; T = T0 ).
+ir_abs_note(_, K, _, Note) :- ccl_lang(cpp), K \== cx, !, ( member(G, ['_LIBCPP_CSTDLIB', '_LIBCPP_CMATH', '_LIBCPP_STDLIB_H', '_LIBCPP_MATH_H']), catch(pp_macro(G, obj, _), _, fail) -> Note = use('std::abs') ; ( K == int -> H = cstdlib ; H = cmath ), Note = use('std::abs', H) ).   % C++'s one function for every type, its header where none that declares it is read (1.6.196)
 ir_abs_note(Pre, K, J, Note) :- ir_abs_table(B, K, J), atom_concat(Pre, B, N),
     (   Pre \== '' -> Note = use(N)
     ;   ir_declared_type(N, T) -> ( catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> Note = use(N) ; Note = none )

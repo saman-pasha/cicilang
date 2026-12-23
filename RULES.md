@@ -21482,8 +21482,12 @@ in the first topic (The ccllib gate).
   of the argument's kind, from the called one's rank up, whose parameter holds the argument, a later one of the
   argument's very type before it (clang's `getBestAbsFunction`), none where none holds it (`labs` of an `__int128`); a
   second note names the header where nothing declares the function, `include the header <math.h> or explicitly provide a
-  declaration for 'fabs'`, and a name that is an object's has no note. C alone: C++'s call is an overload's. The driver
-  gate's two checks of 1.6.123. (1.6.123)
+  declaration for 'fabs'`, and a name that is an object's has no note. The driver
+  gate's two checks of 1.6.123. IN C++ since 1.6.196 (`ir_abs_named/3`): a call of the function of C linkage or of its builtin, by the name
+  that the program wrote; the note names `std::abs` for every kind but a complex one, its header `<cstdlib>` or `<cmath>` where none that
+  declares it is read (`ir_abs_note/4`); the program's own function of the name is no builtin (`ir_lib_name_own/1`), nor an overload of the
+  library's. AND a constant's conversion to a builtin's parameter is said in C++ too (`ir_builtin_param/3`). `test/c/group196/B/absolute1.cpp`
+  to `absolute3.cpp`. (1.6.123, 1.6.196)
 - ... SIZEOF OVER SIZEOF THAT COUNTS NO ELEMENTS, CONFIRMED BY THE FILE'S TOKENS (1.6.123; clang's
   `DiagnoseDivisionSizeofPointerOrArray`; `ir_sizeof_div_warn/2`, `ir_sizeof_operand_type/2`, `ir_sizeof_decl_note/2`,
   `'$ir_fn_params'`, the driver's `dr_sizeof_div/5`, `dr_sizeof_div_match/7`, `dr_sizeof_text/3`, `dr_decl_note/3`):
@@ -26286,8 +26290,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   instance with its note. A C++ enumerator of an unnamed enumeration in a conversion's words is said as an `int`, where
   clang++ names it by its place and column, `N::(unnamed enum at ns2.cpp:2:15)`. A C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
   The safe part refuses `return &x;` of a local
-  before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: C's absolute value functions say theirs
-  in C alone -- in C++ the call is an overload's, and clang++'s note names `std::abs` --; an anonymous struct's member that a class has already (`member of anonymous struct
+  before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: `abs(u)` of an unsigned over libc++'s <stdlib.h> is taken, where clang++ says `call to 'abs' is ambiguous`; an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
   deprecated class, enumeration, enumerator, typedef or namespace, nor of a member that a braced list initializes, of a pointer to a member, of a
   static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`); a deprecated

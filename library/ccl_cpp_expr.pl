@@ -2592,7 +2592,7 @@ cpp_builtin_call('__builtin_memcpy', As, call(id(memcpy), As)) :- cpp_lib_arg_co
 %% `inline float ceil(float __x) { return __builtin_ceilf(__x); }', which the hash table's rehash calls, and
 %% <unordered_map>'s closure declares no `ceilf'. The long double form is libm's (`sqrtl'), a long double being x87's
 %% 80 bits on x86-64 since 0.108; the prototype is emitted once, as a mangled declaration is (cpp_use_mangled).
-cpp_builtin_call(B, As, call(id(F), As)) :- atom(B), atom_concat('__builtin_', F0, B), cpp_math_fn(F0, F, Ret, Ps), !, cpp_lib_arg_count(B, As), cpp_math_declared(F, Ret, Ps).
+cpp_builtin_call(B, As, call(id(F), As)) :- atom(B), atom_concat('__builtin_', F0, B), cpp_math_fn(F0, F, Ret, Ps), !, cpp_lib_arg_count(B, As), cpp_math_declared(F, Ret, Ps), ( ir_abs_fn(F, _, _, _) -> cpp_builtin_written(B, F, As) ; true ).
 %% THE INTEGER ABSOLUTE VALUES (0.117, 1.6.21) are the lowering's builtins, `llvm.abs' (ccl_abs_builtin/2): libc++'s <stdlib.h>
 %% writes `abs(long)' as `__builtin_labs(__x)', which `std::abs(-4L)' met as an undeclared name, and from 0.117 to 1.6.20
 %% they were the C library's abs, labs and llabs by name -- a name that libc++ 23's `template <class = int> int abs(int)'
@@ -2633,7 +2633,7 @@ cpp_builtin_call(B, As, call(id(F), As)) :- ccl_lib_builtin(B, F, T), !, cpp_lib
 %% is based on a different type 'const char *'', where the function's own name stood from 1.6.124 on. The call's statement's
 %% line names the call, and its desugared arguments where the desugaring has no line; the program's code alone, and the
 %% functions that the rule asks; the table starts with the desugaring's run (ccl_cpp_units/2)
-cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), catch(ir_memaccess_fn(F, _), _, fail), !, ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ),
+cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), ( catch(ir_memaccess_fn(F, _), _, fail) -> true ; ir_abs_fn(F, _, _, _) ), !, ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ),
     ( nb_current('$cpp_bwritten', Ws) -> true ; Ws = [] ), ( member(w(L, F, B, As0), Ws), As0 == As -> true ; nb_setval('$cpp_bwritten', [w(L, F, B, As)|Ws]) ).
 cpp_builtin_written(_, _, _).
 %% a memory function that the program calls by its own name, noted beside the builtins of its line (1.6.196, ir_cpp_written/3)
