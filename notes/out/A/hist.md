@@ -83,6 +83,30 @@ headers made by chance (`$M/scratch/A/r5/gen.py`: guards of three kinds and none
   there, and clang goes on so (`ccl_redef_implicit/0`, `ccl_implicit_calls/2`).
 - `using std::swap; swap(b, o.b);` in a class's member `swap` called the member, a valid program refused (`cpp_block_used/2`); and a
   using-directive is transitive, through an unnamed namespace too (`cpp_dir_closure/3`).
+- A C `for` whose declaration defines an enumeration used in its own declarators was refused (`fe1.c`), and a second declaration's two
+  parameters of one name said nothing (`df9.c`).
+
+**The preprocessor asked by its forms.** 120 files of one to twelve lines, each directive's malformed and rare forms, were held to clang 23
+(`$M/scratch/A/r6/pg`), and four faults were worse than a word:
+
+- VALID PROGRAMS REFUSED, in 1.6.195 too: a directive inside a macro's arguments, `F(`, `#ifdef Q`, ... `#endif`, `, 3)`, closed the call
+  (`pp_pull_arg/3`), and a blank line between a macro's name and its `(` made the name no call (`pp_paren_next/4`).
+- INVALID PROGRAMS BUILT, since 1.6.196: under `-w` every error of the preprocessor was dropped with the warnings -- `#foo`, a stray `#endif`, a
+  macro's call of too many arguments --, and `cicilang -w` gave exit status 0 (`dr_pp_error/1`).
+- A READ THAT ENDED AT THE FIRST STRAY CHARACTER: one `@`, one backquote or one string left open hid every later error of its file. The
+  character is a token that fits no place, the item stops there with the words of the lexical stop's own walk (1.6.91), and the read goes on as
+  clang's parser does (`pp_stray/4`, `dr_stray_stop/5`, `ccl_rc_stray/4`). The first form of the rule read the file's raw tokens past an open
+  literal to the next quote, lines later, so that a name's note was lost: the raw reads end such a literal at its line (`dr_file_codes/2`).
+- The words that were missing: of `#line`, linemarkers, `#include`, `#define`, `#assert`, `#ident`, the pragmas, `_Pragma`, poisoned names and a
+  guard whose #define names another macro; `_Pragma(STR(x))`, whose string a macro writes, was refused by the first form of its rule and
+  found by the merge with area D, whose `_Pragma("message")` expands the operand.
+
+A call of an undeclared function in a file's initializer was `use of undeclared identifier`; it is C's implicit declaration, for the rest of the
+file, and the initializer is no constant (`ir_rc_ginit/2`). In a statement of several lines its word stood at the statement's line.
+
+After the merge with area D the four compared again: the read's word of a call in a sizeof and the lowering's were two (`ig4.c`); area D's own
+walk of the lexical stop in C++ (`dr_lex_cpp_plain/3`) is the stray character's too, since six of its files said `could not read this item`
+under the new rule until then.
 
 FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED: two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
 `a > 2` as a vector of _Bool.
@@ -93,6 +117,11 @@ What an entry held before is kept during such a walk (`ccl_undo_note/2`; `hu6.c`
 
 **Atomics, beside the list.** The search for a form that is not lowered yet met `__atomic_fetch_max`, `__atomic_clear` and
 `__atomic_test_and_set`, valid C refused as undeclared functions: done, with C11's names and the type of an atomic built-in's value for `auto`.
+
+FOR THE MAIN SESSION, THE SECOND ROUND. The driver gate's checks of 1.6.91 to 1.6.103 that take the first `error:` line of a stray character's
+file hold (89 of their programs asked again), and the count in `cicilang: N error(s)` of such a file is higher, since the read goes on. A check that
+holds a whole output of a file with an `@` in it may see clang's later lines. `test/reader.pl`'s k71 reads by the door, where no build goes on:
+the stop is `lexical` as before.
 
 FOR THE MAIN SESSION. The reader's reads change (own headers in the stream, `own` rows of the store, coded lines, `#pack` and the tables' rows,
 typedefs' names) and so does what the lowering emits: both versions rise. `test/reader.pl`'s k9, k12 and k184 are edited, k184b is new: it is what

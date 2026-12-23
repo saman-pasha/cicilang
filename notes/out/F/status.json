@@ -290,5 +290,17 @@
  "F11": {
   "s": "done",
   "why": "libcopy2.cpp"
+ },
+ "F7b": {
+  "s": "done",
+  "why": "layempty1.cpp, layempty2.cpp"
+ },
+ "F47": {
+  "s": "done",
+  "why": "onebit1.c"
+ },
+ "F1": {
+  "s": "done",
+  "why": "libva1.cpp; a member that its header only declares, and a member template, keep the refusal by name"
  }
 }

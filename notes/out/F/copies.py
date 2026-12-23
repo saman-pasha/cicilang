@@ -83,6 +83,18 @@ COPIES = [
 ("F176", "library/ccl_cpp_stmt.pl", "    N1 is N - 1, cpp_array_from_empty(NV, N1, ET, Place, L, Inits, Rest).", "    fail, N1 is N - 1, cpp_array_from_empty(NV, N1, ET, Place, L, Inits, Rest).", ["dmiagg3.cpp"], "the elements that an array's list leaves"),
 ("F177", "library/ccl_cpp_expr.pl", "cpp_has_dmi(C) :- cpp_class_l(", "cpp_has_dmi(C) :- fail, cpp_class_l(", ["dmiagg2.cpp"], "an array new over a class with a default member initializer"),
 ("F178", "library/ccl_cpp_expr.pl", " -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_dtor(C, _), ccl_global(", " -> true ; cpp_dtor(C, _), ccl_global(", ["dmiagg4.cpp"], "a temporary over a member with a default member initializer"),
+("F179", "library/ccl_infer.pl", "ccl_start_bits(Ms, 64) :- (", "ccl_start_bits(Ms, 64) :- fail, (", ["layempty1.cpp"], "an empty base past the table pointer"),
+("F180", "library/ccl_infer.pl", "ccl_start_bits(Ms, 64) :- ( memberchk(member(_, '$vptr', _), Ms) -> true ; memberchk(vbase_ref('$base', _, _), Ms), \\+ memberchk(virtual_base_of(_), Ms) ), !.", "ccl_start_bits(Ms, 64) :- memberchk(member(_, '$vptr', _), Ms), !.", ["layempty3.cpp"], "... past a primary virtual base"),
+("F181", "library/ccl_driver.pl", "dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ),", "fail, dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ),", ["onebit1.c"], "a bit-field's word at its item"),
+("F182", "library/ccl_cpp_expr.pl", "( cpp_static_va_own(C) -> true ; nonvar(Bd), Bd = block(_) ) -> !,", "cpp_static_va_own(C) -> !,", ["libva1.cpp"], "a library class's static member with an ellipsis as a value"),
+("F183", "library/ccl_cpp_init.pl", "cpp_consteval_refuse(L, Name, Shown, E) :- nb_current(", "cpp_consteval_refuse(L, Name, Shown, E) :- fail, nb_current(", ["constev1.cpp"], "clang++'s words of a consteval call that is no constant"),
+("F184", "library/ccl_cpp_init.pl", "cpp_eval_said_word(nonconst(N), L, W, Ns) :- nb_current(", "cpp_eval_said_word(nonconst(N), L, W, Ns) :- fail, nb_current(", ["constev4.cpp"], "... a parameter's"),
+("F185", "library/ccl_cpp_eval.pl", "W = ['function parameter \\''|_].", "fail, W = ['function parameter \\''|_].", ["constev4.cpp"], "a const parameter in a constant"),
+("F186", "library/ccl_cpp_stmt.pl", "cpp_copies(call(id(Name), [This|Args]), E) :- atom(Name), '$cpp_consteval'(Name),", "cpp_copies(call(id(Name), [This|Args]), E) :- fail, atom(Name), '$cpp_consteval'(Name),", ["constev2.cpp"], "a temporary by a consteval constructor"),
+("F187", "library/ccl_cpp_expr.pl", "cpp_consteval_fold(E0, E) :- cpp_consteval_ctor(E0, E1), !, E = E1.", "", ["constev3.cpp"], "a member's initializer by one"),
+("F188", "library/ccl_cpp_stmt.pl", "( B = base(QC, _), memberchk(constexpr, QC) -> cpp_note_constexpr_object(N, T, CName, Args1) ; true ), ", "", ["constev6.cpp"], "a constexpr object of one, for the evaluator"),
+("F189", "library/ccl_cpp_stmt.pl", "nb_setval('$cpp_temps', Outer), cpp_consteval_values(S, S1)", "nb_setval('$cpp_temps', Outer)", ["constev7.cpp"], "a consteval function's address"),
+("F190", "library/ccl_cpp_expr.pl", "cpp_unconsteval(base(Q0, S), base(Q, S)) :- is_list(Q0),", "cpp_unconsteval(base(Q0, S), base(Q, S)) :- fail, is_list(Q0),", ["constev7.cpp"], "consteval is no part of the result's type"),
 ]
 COPIES += [
 ("F13", "library/ccl_cpp_eval.pl", "cpp_eval_bin(Op, _, _, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), !, cpp_eval_fault(div).", "", ["cxfault16.cpp", "cxfault1.cpp"], "a division by zero is a fault"),

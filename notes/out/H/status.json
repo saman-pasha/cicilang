@@ -154,5 +154,105 @@
  "H25": {
   "s": "done",
   "why": "another area's ck_sys_fns/1 of 1.6.196 (a header of -isystem is not walked); probed: builds and prints 3"
+ },
+ "H112": {
+  "s": "done",
+  "why": "a braced mem-initializer by the initializer-list constructor (cpp_il_inits/3); a list of objects waits for the statement walk (cpp_init_list/3)"
+ },
+ "H113": {
+  "s": "done",
+  "why": "a conversion function's const twin has its own symbol, and the object's const chooses (cpp_conv_twin/2, cpp_conv_op/6)"
+ },
+ "H115": {
+  "s": "done",
+  "why": "a reference bound to a braced list is a temporary of the referent (cpp_ref_braced/3)"
+ },
+ "H57": {
+  "s": "done",
+  "why": "the program's typedef of a const type is const in the library's bodies (cpp_const_td/1, cpp_const_td_open/2)"
+ },
+ "H26": {
+  "s": "done",
+  "why": "the targets of a store through a pointer that the walk does not follow (ck_fl2_unknown/4, ck_fx_answer/2)"
+ },
+ "H27": {
+  "s": "done",
+  "why": "the targets of a store through a pointer that the walk does not follow (ck_fl2_unknown/4, ck_fx_answer/2)"
+ },
+ "H28": {
+  "s": "done",
+  "why": "the targets of a store through a pointer that the walk does not follow (ck_fl2_unknown/4, ck_fx_answer/2)"
+ },
+ "H29": {
+  "s": "done",
+  "why": "the targets of a store through a pointer that the walk does not follow (ck_fl2_unknown/4, ck_fx_answer/2)"
+ },
+ "H46": {
+  "s": "done",
+  "why": "the targets of a store through a pointer that the walk does not follow (ck_fl2_unknown/4, ck_fx_answer/2)"
+ },
+ "H30": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H31": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H32": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H33": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H34": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H64": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H103": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H35": {
+  "s": "done",
+  "why": "the flows of what a parameter's object holds (ck_fl2/1, ck_fl2_store/4)"
+ },
+ "H58": {
+  "s": "done",
+  "why": "a block freed on the road of failure, in-out parameters (ck_release_roads/5, ck_out_first_use/3, ck_kept_old/3)"
+ },
+ "H59": {
+  "s": "done",
+  "why": "a block freed on the road of failure, in-out parameters (ck_release_roads/5, ck_out_first_use/3, ck_kept_old/3)"
+ },
+ "H60": {
+  "s": "done",
+  "why": "a block freed on the road of failure, in-out parameters (ck_release_roads/5, ck_out_first_use/3, ck_kept_old/3)"
+ },
+ "H61": {
+  "s": "done",
+  "why": "a parameter handed on to an allocator or a releaser (ck_handers/2)"
+ },
+ "H62": {
+  "s": "done",
+  "why": "each road of the body to its own return, classes by constants (ck_split_body/3, ck_int_const/2)"
+ },
+ "H63": {
+  "s": "done",
+  "why": "each road of the body to its own return, classes by constants (ck_split_body/3, ck_int_const/2)"
+ },
+ "H102": {
+  "s": "done",
+  "why": "each road of the body to its own return, classes by constants (ck_split_body/3, ck_int_const/2)"
+ },
+ "H87": {
+  "s": "done",
+  "why": "the two roads of a condition (ck_cond_walk/4)"
  }
 }

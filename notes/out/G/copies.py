@@ -138,8 +138,7 @@ COPIES = [
     ('G137', 'library/ccl_cpp_concept.pl', '( nth0(I, Vs, B) -> Off is 24 + 8 * I ; Off = 24 )', 'Off = 24', ['dies2.cpp'], "a virtual base's offset by its place in the table (driver: test/dies.awk, cpp=1)"),
     ('G138', 'library/ccl_cpp_mangle.pl', 'cpp_ita_targs_t(N, Args, Subs0, Canon, Text, Subs) :- cpp_ita_pack_split(N, Args, Lead, Rest, VT), !,', 'cpp_ita_targs_t(N, Args, Subs0, Canon, Text, Subs) :- fail, cpp_ita_pack_split(N, Args, Lead, Rest, VT), !,', ['packsym1.cpp'], "a class template's pack is `J ... E' in a symbol"),
     ('G139', 'library/ccl_cpp_mangle.pl', "atomic_list_concat(['Xsp', C0, 'E'], C1), atomic_list_concat(['Xsp', T0, 'E'], T1)", "atomic_list_concat(['X', C0, 'E'], C1), atomic_list_concat(['X', T0, 'E'], T1)", ['packsym1.cpp'], "a value pack's expansion is `XspT_E'"),
-    ('G140', 'library/ccl_ir.pl', 'ir_vm_vars([var(N, T, I)|Vs], [var(N, T1, I)|Ws]) :- !, ( ir_vm(T) -> ir_vm_fix(T, T1) ; T1 = T ),', 'ir_vm_vars([var(N, T, I)|Vs], [var(N, T1, I)|Ws]) :- !, T1 = T,', ['vmtype3.c'], "a block's typedef has its bound where it stands"),
-    ('G141', 'library/ccl_ir.pl', '    (   ir_vla_bytes(E, B) -> ir_fresh(Off),', '    (   fail -> ir_fresh(Off),', ['vmtype1.c', 'vmtype4.c'], 'a pointer to a variable length array steps by its bytes'),
+    ('G140', 'library/ccl_ir.pl', 'ccl_const_eval(B, _), \\+ ir_vm_row(E) -> B1 = B ;', 'fail -> B1 = B ;', ['vmtype4.c'], 'an array of a constant bound of pointers to variable length arrays'),
     ('G142', 'library/ccl_infer.pl', '    ;   KA = arr(NA, _), KB = arr(_, _), ccl_canon_compat(KA, KB)', '    ;   fail, KA = arr(NA, _), KB = arr(_, _), ccl_canon_compat(KA, KB)', ['vmtype5.c'], "a conditional's composite type of two arrays"),
     ('G143', 'library/ccl_check.pl', '( ( N == none ; ccl_const_eval(N, _) ) -> M = N ; true )', 'M = N', ['vmtype2.c', 'vmtype4.c'], "a variable length array's bound is every bound's"),
     ('G144', 'library/ccl_ir.pl', 'ir_nothrow_pointer(_, Var) :- nonvar(Var),', 'ir_nothrow_pointer(_, Var) :- fail, nonvar(Var),', ['noexc2.cpp'], 'a call through a pointer to a noexcept function is plain (driver: no invoke in the IR)'),
@@ -225,4 +224,6 @@ COPIES = [
     ('G226', 'library/ccl_cpp.pl', 'member(var(_, T0, ctor([init(Items)])), Vs0), cpp_paren_list(T0, Items), !,', 'member(var(_, T0, ctor([init(Items)])), Vs0), cpp_paren_list(T0, Items), fail,', ['agglist2.cpp'], "... a global's"),
     ('G227', 'library/ccl_recover.pl', '( Us == [] -> I3 = [c(class, default, false)] ; I3 = [] )', 'I3 = []', ['agglist3.cpp'], "the implicit default constructor's note"),
     ('G228', 'library/ccl_recover.pl', '-> true ; catch(ccl_tag(C, D0), _, fail), D0 = [_|_], Ms = [] )', '-> true ; fail, Ms = [] )', ['agglist3.cpp'], "... a plain struct's constructors"),
+    ('G229', 'library/ccl_cpp_init.pl', 'cpp_list_member(MT), \\+ cpp_aggregate_args([X], MT), !.', 'cpp_list_member(MT), \\+ cpp_aggregate_args([X], MT), fail.', ['agglist6.cpp'], '... an object of the class inside the list is its copy'),
+    ('G230', 'library/ccl_cpp_init.pl', 'cpp_list_member(MT) :- \\+ cpp_class_of_type(MT, _), cpp_plain_aggregate(MT).', 'cpp_list_member(MT) :- \\+ cpp_class_of_type(MT, _), fail, cpp_plain_aggregate(MT).', ['agglist6.cpp'], "... a plain struct's list"),
 ]

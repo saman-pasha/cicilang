@@ -388,12 +388,12 @@
   "why": "tikey1.cpp, tikey1b.cpp; the symbols were compared by hand, no LIST mode reads them"
  },
  "E38": {
-  "s": "left",
-  "why": "not begun (cost)"
+  "s": "done",
+  "why": "a definition that nothing names is not emitted"
  },
  "E39": {
-  "s": "left",
-  "why": "not begun (cost)"
+  "s": "done",
+  "why": "with E38"
  },
  "E43": {
   "s": "done",

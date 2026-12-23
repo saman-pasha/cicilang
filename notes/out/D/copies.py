@@ -296,5 +296,25 @@ _N = [
 
  (R, "\\+ ir_reg_name(N0) -> ir_reg_known(N0) ; true )", "fail -> ir_reg_known(N0) ; true )", ['asmregs1.c', 'asmregs2.c'], "a clobber that is no register"),
  (R, "( Sto == register -> forall((", "( fail -> forall((", ['asmregs1.c', 'asmregs2.c'], "a block's register variable of no register"),
+
+ (S, "ccl_qual_check(Qs, Ss, T0) :- ccl_lang(c),", "ccl_qual_check(Qs, Ss, T0) :- fail, ccl_lang(c),", ['declnet1.c'], "restrict and _Atomic of a type that takes them not"),
+ (S, "ccl_atomic_spec(T, _, _) :- ccl_lang(c),", "ccl_atomic_spec(T, _, _) :- fail, ccl_lang(c),", ['declnet1.c'], "_Atomic(T) of an array and a qualified type"),
+ ('library/ccl_check.pl', "ck_ret_array(R, fn_ret_fn(A)) :- compound(R),", "ck_ret_array(R, fn_ret_fn(A)) :- fail, compound(R),", ['declnet1.c', 'declnet4.cpp'], "a function that returns a function"),
+ ('library/ccl_check.pl', "catch(ccl_resolve_type(E, arr(none, _)), _, fail) -> V = E ; ck_void_arr(E, V)", "ck_void_arr(E, V)", ['declnet1.c', 'declnet4.cpp'], "rows of no size"),
+ (S, "ccl_rows_bad(arr(_, E), B) :- compound(E),", "ccl_rows_bad(arr(_, E), B) :- fail, compound(E),", ['declnet1.c', 'declnet4.cpp'], "a parameter's rows of no size"),
+ (S, "ccl_arr_words(S, S) :- ( S = [", "ccl_arr_words(S, S) :- ( fail, S = [", ['declnet1.c'], "static and a qualifier in a bracket of no parameter"),
+ (S, "ccl_bound_typed(B, L, B1) :- ( compound(B),", "ccl_bound_typed(B, L, B1) :- ( fail, compound(B),", ['declnet1.c'], "a bound that is no integer"),
+ (S, "ccl_param_void(P, L, S0, After, P1) :- P =..", "ccl_param_void(P, L, S0, After, P1) :- fail, P =..", ['declnet2.c', 'declnet4.cpp'], "a parameter of type void"),
+ (S, "ccl_dots_alone(L) :- ( ccl_lang(c),", "ccl_dots_alone(L) :- ( fail, ccl_lang(c),", ['declnet2.c'], "an ellipsis with no parameter before it"),
+ (S, "ccl_enum_empty(Es, L) :- ( Es == [],", "ccl_enum_empty(Es, L) :- ( fail, Es == [],", ['declnet2.c'], "an enumeration of no enumerator"),
+ (S, "ccl_typedef_inits(Ds, L) :- ( member(", "ccl_typedef_inits(Ds, L) :- ( fail, member(", ['declnet2.c', 'declnet4.cpp'], "a typedef's initializer"),
+ (S, "ccl_mf_mended(M, M1) :- ( ccl_lang(c),", "ccl_mf_mended(M, M1) :- ( fail, ccl_lang(c),", ['declnet2.c'], "a record that holds itself"),
+ (V, "( dr_en_inside(Ts, K, Tg, L, L1) ->", "( fail ->", ['declnet2.c'], "the note of a definition that is not complete"),
+ (V, "dr_en_prev(enumerator, N, L, F) :- dr_en_toks(F, Ts),", "dr_en_prev(enumerator, N, L, F) :- fail, dr_en_toks(F, Ts),", ['declnet2.c'], "an enumerator's note on its line"),
+ (S, "b_setval('$ccl_fam', none), ccl_refuse_noted_on(F, L0,", "b_setval('$ccl_fam', none), ( true ; fail ), ccl_refuse_on(F, L0, [x]), ccl_refuse_noted_on(F, L0,", ['declnet2.c'], "the note of a flexible member's next field"),
+ (R, "S = enum(Tag, none), K = enum, ccl_lang(c)", "fail", ['declnet2.c', 'declnet3.c'], "an enumeration that is never completed"),
+ (S, "( B \\== none, ccl_lang(c) -> Es = [enum_base(B)] ;", "( fail -> Es = [enum_base(B)] ;", ['enumopaque1.c'], "an opaque enumeration's fixed type"),
+ (S, "ccl_redef_spec(enum(_, [enum_base(_)]), _, _) :- ccl_lang(c), !.", "", ['enumopaque1.c'], "an opaque enumeration declared again"),
+ (S, "ccl_note_spec(enum(Tag, [enum_base(_)])) :- ccl_lang(c),", "ccl_note_spec(enum(Tag, [enum_base(_)])) :- fail, ccl_lang(c),", ['enumopaque1.c'], "an opaque enumeration after its definition"),
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]

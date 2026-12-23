@@ -178,3 +178,18 @@ text of the elided braces took a string literal for a character, `cs[1][0] == 'c
 "cd"}`; the probe beside it found it. A false assertion's requirement over `kc[1].a`, `*p` and `ps->a` is written,
 with its note, and an empty message as clang's `: `.
 
+E38, E39. The IR of a program over <vector>, <string>, <algorithm> and <memory> held 628 definitions, of which 183
+were reached from nothing: 167 functions, the most of them constructors of the library's traits; 541 KB of text are
+461 KB. The three files of the items have clang's definitions and no other. No mode of the LIST compares an IR's text,
+so no broken copy of the rule itself is listed; one that keeps not what a kept definition names is caught.
+
+The merge with the trunk at area D's 1.6.196: `int *M::p;` over `static int *p;` was `redefinition of 'p' with a
+different type: 'int *' vs 'int *'` in the trunk, the word `static` standing under the pointer (ccl_ool_bare/2); a
+static assertion's floating condition had two roads; a conditional's arms had two; the hints of `remove &` two names.
+The 197 lines of the area's list ran over the merged tree, 13 not ok: 9 of the merge, mended, and 4 of the box's load,
+the same alone.
+
+Beside the list: the notes of an operator's candidates, which the Not done's 1.6.171 part named. 14 errors of three
+files have clang++'s notes word for word; one of a member beside free operators, whose order is clang's own sort, says
+none.
+
