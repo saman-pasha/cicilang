@@ -1917,7 +1917,7 @@ ccl_ovl_pick(F, As, R) :- atom(F), nb_current('$ccl_ovl', Os), findall(o(F, N, T
     findall(v(Rs, Va, C), ( member(C, Cs), C = o(_, _, fn(_, Ps0, V)), ccl_ovl_params(Ps0, Ps), ( ccl_ovl_variadic(V) -> Va = 1 ; Va = 0 ), ccl_ovl_ranks(As, TAs, Ps, Va, Rs) ), Vs),
     (   Cs = [o(_, N, _)] -> R = ok(N)   % one alone: a call of it, with a call's own words
     ;   Vs == [] -> R = none(Cs)
-    ;   member(v(Rs, Va, o(_, N, _)), Vs), \+ ( member(v(Rs2, Va2, o(_, N2, _)), Vs), N2 \== N, \+ ccl_ovl_better(Rs, Va, Rs2, Va2) ) -> R = ok(N)
+    ;   member(v(Rs, _, o(_, N, _)), Vs), \+ ( member(v(Rs2, _, o(_, N2, _)), Vs), N2 \== N, \+ ccl_ovl_better(Rs, Rs2) ) -> R = ok(N)
     ;   findall(C, member(v(_, _, C), Vs), Am), R = ambiguous(Am) ).
 %% ... the name with no call, chosen by the type that it is taken for, `int (*p)(int) = f;' ([over.over]); the symbol's own name, F where
 %% nothing overloads the name
@@ -1937,7 +1937,7 @@ ccl_ovl_params(Ps0, Ps) :- ( Ps0 = [P], ( P = param(base(_, [void]), _) ; P = pa
 ccl_ovl_ranks([], [], [], _, []).
 ccl_ovl_ranks([_|As], [_|TAs], [], 1, [9|Rs]) :- !, ccl_ovl_ranks(As, TAs, [], 1, Rs).
 ccl_ovl_ranks([A|As], [TA|TAs], [P|Ps], Va, [R|Rs]) :- catch(ccl_ovl_rank(A, TA, P, R), _, fail), ccl_ovl_ranks(As, TAs, Ps, Va, Rs).
-ccl_ovl_better(Rs1, Va1, Rs2, Va2) :- ccl_ovl_no_worse(Rs1, Rs2), ( ccl_ovl_some_better(Rs1, Rs2) -> true ; Va1 < Va2 ).
+ccl_ovl_better(Rs1, Rs2) :- ccl_ovl_no_worse(Rs1, Rs2), ccl_ovl_some_better(Rs1, Rs2).
 ccl_ovl_no_worse([], []).
 ccl_ovl_no_worse([A|As], [B|Bs]) :- A =< B, ccl_ovl_no_worse(As, Bs).
 ccl_ovl_some_better([A|As], [B|Bs]) :- ( A < B -> true ; ccl_ovl_some_better(As, Bs) ).

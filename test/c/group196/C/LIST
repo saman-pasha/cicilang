@@ -85,3 +85,8 @@ hasattr|w|has1.c
 hasattr|w|has1.c|-std=c23
 hasattr|w|has2.cpp
 hasattr|r|has2.cpp
+overload|w|overl4.c
+overload|r|overl5.c
+addrspace|r|space5.c
+attrsubj|w|subj13.c
+attrsubj|w|subj14.cpp
