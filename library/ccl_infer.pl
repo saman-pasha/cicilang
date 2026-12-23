@@ -813,7 +813,7 @@ ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   
 ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ), !.
 %% ... and AN ARRAY'S ELEMENT that is a record or an array, given an item that is no braced list (a scalar; a string only for a
 %% record, since it is a char array's own value): `int a[2][2] = {1, 2, 3, 4};', `struct P ps[2] = {1, 2, 3, 4, 5, 6};'
-ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; \+ ccl_string_item(V), catch(ccl_resolve_type(El, arr(_, _)), _, fail) ), !.
+ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; catch(ccl_resolve_type(El, arr(_, E1)), _, fail), \+ ccl_string_for(V, E1) ), !.   % a string is a character array's own item, and a row of pointers' first element (1.6.196): `const char *t[2][2] = {"a", "b", {"c", "d"}};' was an IR that LLVM refused
 ccl_elide_record(MT, Is0, Sub, Rest) :- ccl_resolve_type(MT, MT1), ccl_members_of(MT1, Ms0), ccl_initialized_members(Ms0, Ms1),
     ( MT1 = base(_, [union(_, _)]), Ms1 = [M1|_] -> Ms = [M1] ; Ms = Ms1 ), ccl_elide_members(Ms, Is0, Sub, Rest).
 ccl_initialized_members([], []).
@@ -823,9 +823,10 @@ ccl_elide_members([], Is, [], Is) :- !.
 ccl_elide_members(_, [item(Ds, V)|Is], [], [item(Ds, V)|Is]) :- Ds \== [], !.
 ccl_elide_members([member(T, _, _)|Ms], [item([], V)|Is], [item([], W)|Sub], Rest) :- ccl_elide_one(T, V, Is, W, Is1), ccl_elide_members(Ms, Is1, Sub, Rest).
 ccl_elide_one(T, V, Is, init(S), Is1) :- ccl_record_elided(T, V), !, ccl_elide_record(T, [item([], V)|Is], S, Is1).
-ccl_elide_one(T, V, Is, init(S), Is1) :- V \= init(_), \+ ccl_string_item(V), catch(ccl_resolve_type(T, arr(B, E)), _, fail), catch(ccl_const_eval(B, K), _, fail), K >= 1, !,
+ccl_elide_one(T, V, Is, init(S), Is1) :- V \= init(_), catch(ccl_resolve_type(T, arr(B, E)), _, fail), \+ ccl_string_for(V, E), catch(ccl_const_eval(B, K), _, fail), K >= 1, !,
     ccl_elide_elems(K, E, [item([], V)|Is], S, Is1).   % an array member of the record: its elements, each in turn
 ccl_elide_one(_, V, Is, V, Is).
+ccl_string_for(V, E) :- ccl_string_item(V), catch(ccl_resolve_type(E, R), _, fail), ccl_is_integer(R), !.   % a string literal is the value of an array of characters alone
 ccl_elide_elems(0, _, Is, [], Is) :- !.
 ccl_elide_elems(_, _, [], [], []) :- !.
 ccl_elide_elems(_, _, [item(Ds, V)|Is], [], [item(Ds, V)|Is]) :- Ds \== [], !.
