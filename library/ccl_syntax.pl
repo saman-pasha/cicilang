@@ -1606,7 +1606,7 @@ ccl_static_notes(_, _, _).
 %% words. Each is noted at its item's line as the read makes the item ('$ccl_init_leaves', ccl_init_leaf/3), and joins the notes at the
 %% declaration's end, what clang says at once before the commas; a C++ list that the run time makes is the lowering's, which says them
 ccl_init_notes(Mode, Ds) :- nb_current('$ccl_init_leaves', Ls0), Ls0 = [_|_], !, nb_setval('$ccl_init_leaves', []),
-    (   nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ( ccl_lang(c) -> true ; forall(( member(var(_, _, I), Ds), I \== none ), ccl_init_folds(I)) )
+    (   nb_current('$ccl_file', F), atom(F), ( ccl_lang(c) -> true ; forall(( member(var(_, _, I), Ds), I \== none ), ccl_init_folds(I)) )
     ->  reverse(Ls0, Ls), forall(( member(When, [now, late]), member(leaf(L, P, Ns0), Ls) ), ( ccl_init_when(Ns0, Mode, Now, Late), ( When == now -> ccl_comma_put(Now, F, L, P, 0) ; length(Now, I0), ccl_comma_put(Late, F, L, P, I0) ) ))
     ;   true ).
 ccl_init_notes(_, _).
@@ -1616,7 +1616,7 @@ ccl_init_folds(V) :- ccl_fold_folds(V).
 ccl_init_leaf(V, L, S) :- compound(V), functor(V, K, _), \+ memberchk(K, [int, id, str, init, float, neg, chr, uint, long, addr]), ccl_init_static, integer(L), findall(N, ccl_comma_walk(V, N), Ns), Ns \== [], !,
     length(S, P), ( nb_current('$ccl_init_leaves', Ls) -> true ; Ls = [] ), nb_setval('$ccl_init_leaves', [leaf(L, P, Ns)|Ls]).
 ccl_init_leaf(_, _, _).
-ccl_init_static :- nb_getval('$ccl_scope', S), ( S == [] -> nb_current('$ccl_ext_sto', X), X \== off ; nb_current('$ccl_blocksto', static) ).
+ccl_init_static :- nb_getval('$ccl_scope', S), ( nb_current('$ccl_dmi_static', yes) -> true ; S == [] -> nb_current('$ccl_ext_sto', X), X \== off ; nb_current('$ccl_blocksto', static) ).
 %% ... an initializer that the read folds: C's every one, a C++ one that the evaluator folds -- another C++ initializer is the run
 %% time's, which the lowering lowers and says (1.6.185: `int g = (f(), 1 && 2);' said its operator's word twice)
 ccl_folded_init(I) :- ( ccl_lang(c) -> true ; catch(ccl_const_eval(I, V), _, fail), integer(V) ), !.
@@ -5866,9 +5866,12 @@ ccl_member_declarators(Env, Base, Nua, Ms) --> ccl_member_declarator(Env, Base, 
 ccl_member_declarators(_, _, _, []) --> [].
 %% C++: a default member initializer, `int limit = 100;', kept beside the member, and in the program's code its line beside it,
 %% `dmi_line(N, L)' (1.6.65, reader 227): a refusal of the initializer names the member's line, as clang++ does (cpp_dmi_at/4)
-ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !, ccl_initializer(E), { ccl_dmi_items(N, E, L, Ds) }.      % = e, = { ... }
-ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
+ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !, { ccl_member_static(St) }, ccl_initializer(E), { ccl_member_notes(St, E), ccl_dmi_items(N, E, L, Ds) }.      % = e, = { ... }
+ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, { ccl_member_static(St) }, ccl_initializer(I), { ccl_member_notes(St, I), ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, []) --> [].
+%% ... a static member's list says its items' words as a file's object's does (1.6.196, ccl_init_leaf/3); a member's own is its constructor's
+ccl_member_static(St) :- ( nb_current('$ccl_sto_words', Ws), is_list(Ws), memberchk(static, Ws), \+ ccl_use_in_tmpl -> St = yes ; St = no ), b_setval('$ccl_dmi_static', St).
+ccl_member_notes(St, E) :- b_setval('$ccl_dmi_static', no), ( St == yes -> ccl_init_notes(all, [var(none, none, E)]) ; true ).
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
 ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00), ccl_undecl_bounds(T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_cond_expr(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_dep_at(WL, Bits0, WS), ccl_cpp_ub_check(WL, Bits0, ['expression is not an integral constant expression']), ( ccl_lang(c) -> ccl_undecl_attr(Bits0) ; ccl_cpp_width(WL, Bits0) ) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_note(N, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_cond_expr(Bits).

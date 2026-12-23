@@ -3078,7 +3078,7 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
 cpp_ce_check(_, _, _).
 %% ... two operands, A0 the value so far whose last operand is L (cpp_comma_last/2)
 cpp_comma_two(Ctx, A0, L, B, E) :- cpp_comma_operand(L), !, cpp_expr(Ctx, B, X), ( cpp_operator(',', L, [X], none, E0), E0 \== none -> cpp_comma_put(A0, E0, E) ; cpp_dropped(L, L1), cpp_comma_put(A0, L1, A1), E = comma(A1, X) ).
-cpp_comma_two(Ctx, A0, L, B, E) :- cpp_dropped(L, L1), cpp_expr(Ctx, B, X), ( cpp_comma_operand(X), cpp_operator(',', L, [X], none, E0), E0 \== none -> cpp_comma_put(A0, E0, E) ; cpp_comma_put(A0, L1, A1), E = comma(A1, X) ).
+cpp_comma_two(Ctx, A0, L, B, E) :- cpp_expr(Ctx, B, X), ( cpp_comma_operand(X), cpp_operator(',', L, [X], none, E0), E0 \== none -> cpp_comma_put(A0, E0, E) ; E = comma(A0, X) ).
 %% ... the value of the operands before, the last of them, and another in its place
 cpp_comma_last(comma(_, B), L) :- !, cpp_comma_last(B, L).
 cpp_comma_last(L, L).

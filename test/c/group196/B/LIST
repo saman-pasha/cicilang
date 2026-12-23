@@ -196,6 +196,7 @@ tmpldmi|w|tmpldmi1.cpp|
 tmplnote|w|tmplnote1.cpp|
 tmplops|r|tmplops1.cpp|
 commaop|r|commaop1.cpp|
+commaop|r|commaop2.cpp|
 tmpldef|w|tmpldef5.cpp|
 tmplstat|w|tmplstat1.cpp|
 statinit|r|statinit1.cpp|
@@ -219,13 +220,17 @@ condprec|w|condprec1.c|
 condprec|w|condprec2.c|
 condprec|w|condprec3.cpp|
 condprec|w|condprec4.cpp|
+condprec|w|condprec5.cpp|
 constprec|w|constprec1.c|
 constprec|w|constprec2.cpp|
 initwords|w|initwords1.c|
 initwords|w|initwords2.cpp|-isystem initsys
+initwords|w|initwords3.cpp|
 initcomma|r|initcomma1.c|
 commaconv|w|commaconv1.c|
 commaconv|w|commaconv2.cpp|
+commaconv|w|commaconv3.c|
+commaplace|w|commaplace1.c|
 cearg|w|cearg3.cpp|
 errfirst|w|errfirst1.cpp|
 errfirst|w|errfirst2.cpp|
