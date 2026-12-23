@@ -400,7 +400,11 @@ cpp_vb_nv(V) :- cpp_has_nv_form(V).
 %% such in a depth-first walk of the bases as written, each virtual base walked once -- and shares that sub-object's table pointer:
 %% the holder lays no member for it ('$cpp_vb_claim'(C, I, Hops)), builds it there and reaches it through the tables as before.
 %% `Y : X' over `X : virtual I' is X's pointer and members, then Y's, I at offset 0; `Z : X1, X2' lays I at X1's place.
-cpp_note_claims(C) :- ( '$cpp_vb_holder'(C, _) -> cpp_bases_written(C, WBs), cpp_claim_walk(WBs, C, C, [], [], _) ; true ).
+cpp_note_claims(C) :- ( '$cpp_vb_holder'(C, _) -> cpp_bases_written(C, WBs), cpp_claim_walk(WBs, C, C, [], [], _), cpp_claims_follow(C) ; true ).
+%% ... a claim at a virtual base that a later sub-object claims is at that one's place (1.6.196): `D : virtual A, virtual B, C' over `C : virtual B' and
+%% `B : virtual A' claimed A at B's own member before C claimed B, which has then no member
+cpp_claims_follow(C) :- '$cpp_vb_claim'(C, I, [S|T]), '$cpp_vb_claim'(C, X, H), X \== I, cpp_vb_name(C, X, S), !, retract('$cpp_vb_claim'(C, I, [S|T])), append(H, T, H1), assertz('$cpp_vb_claim'(C, I, H1)), cpp_claims_follow(C).
+cpp_claims_follow(_).
 cpp_claim_walk([], _, _, _, Seen, Seen).
 cpp_claim_walk([B-virtual|Bs], Top, N, H, Seen0, Seen) :- memberchk(B, Seen0), !, cpp_claim_walk(Bs, Top, N, H, Seen0, Seen).
 cpp_claim_walk([B-K|Bs], Top, N, H, Seen0, Seen) :-

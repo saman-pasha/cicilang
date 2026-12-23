@@ -356,7 +356,7 @@ cpp_vtt_type(ptr([], ptr([], base([const], [void])))).
 %% the parameters of a constructor or a destructor: a base variant's take its part of the VTT after `this'
 cpp_vtt_params(C, [This|Ps], Out) :- ( cpp_nv_body(C) -> cpp_vtt_type(T), Out = [This, param(T, '$vtt')|Ps] ; Out = [This|Ps] ).
 %% the polymorphic virtual bases of X, in X's order; X's base-variant bases, the first one's slot `$base'
-cpp_vtt_vbs(X, Vs) :- cpp_vbases_of(X, Vs0), cpp_first_each(Vs0, Vs1), findall(V, ( member(V, Vs1), cpp_polymorphic(V), \+ cpp_empty_class(V) ), Vs).
+cpp_vtt_vbs(X, Vs) :- cpp_vbases_of(X, Vs0), cpp_first_each(Vs0, Vs1), findall(V, ( member(V, Vs1), cpp_data_member(V, '$vptr', _), \+ cpp_empty_class(V) ), Vs).   % ... with a table pointer, whether a virtual function or a virtual base gives it (1.6.196): the VTT named a construction table that nothing made, `undeclared('E.ctvtable$vp$vb')'
 cpp_vtt_children(X, Cs) :- cpp_class_l(X, cls(B, _, _, _, _)), ( B \== none, '$cpp_nv_base'(X, B), \+ '$cpp_vbase'(X) -> C0 = [B-'$base'] ; C0 = [] ),
     findall(E-S, ( '$cpp_base_slot'(X, E, S), '$cpp_nv_base'(X, E) ), C1), append(C0, C1, Cs).
 %% THE SECONDARY VIRTUAL POINTERS OF X (1.6.151; the Itanium ABI 2.6.2, clang's VTTBuilder::LayoutSecondaryVirtualPointers): a

@@ -10527,6 +10527,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A STATIC MEMBER'S `static` UNDER A POINTER OR A REFERENCE IS NO PART OF ITS TYPE (1.6.196; `ccl_ool_bare/2`):
   `static int *p;` and `int *C::p = &n;` were `redefinition of 'p' with a different type: 'int *' vs 'int *'` by this
   version's own rule of a definition out of its class. Fixture `oolref1.cpp`. (1.6.196)
+- A CONSTRUCTION TABLE IS MADE FOR EACH VIRTUAL BASE THAT HAS A TABLE POINTER (1.6.196; the Itanium ABI 2.6.2;
+  `cpp_vtt_vbs/2`): the one table of the virtual bases at an object's own address was made for a base with a virtual
+  function alone, and the VTT named it for one whose table a virtual base gives, so `struct A { int a; }; struct B :
+  virtual A {}; struct C : virtual B, A {}; struct E : virtual C {}; E e;` was `not lowered yet:
+  undeclared('E.ctvtable$vp$vb')`. And a virtual base claimed at another that a later sub-object claims is at that
+  one's place (`cpp_claims_follow/1`): `D : virtual A, virtual B, C` over `C : virtual B` and `B : virtual A` was
+  `vtt_entry_unnamed`. Fixtures `ctorvt1.cpp` to `ctorvt6.cpp`. (1.6.196)
 
 ## Templates
 
