@@ -239,12 +239,15 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        cpp_register_(Friends1), cpp_note_friend_fns(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+        cpp_register_(Friends1), cpp_note_friend_fns(Friends1), assertz('$cpp_friend_inst'(C, Friends1)), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
-%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
-%% the name is the program's, so that a friend alone keeps its road
-cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N), catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) ), cpp_note_fns([F])).
+%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1). EVERY ONE IS SINCE 1.6.196:
+%% beside a C function of its name, `friend int read(Conn &, int)' and <unistd.h>'s, beside another class's friend
+%% (cpp_note_friend_sets/1), and alone, its type in the file's table -- `auto l = [&] { return one(a); };' over a friend was
+%% `not lowered yet: lambda_result_type'
+cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, Ret, N, Ps, V, _), atom(N) ),
+    ( cpp_note_fns([F]), ( cpp_fn_overloaded(N) -> true ; catch(ccl_declared(N, _), _, fail) -> true ; cpp_c_decl_put(N, fn(Ret, Ps, V)) ) )).
 cpp_friends_resolved(_, [], []).
 cpp_friends_resolved(C, [function(L, Sto, Ret0, M, Ps0, V, Body)|Fs], [function(L, Sto, Ret, M, Ps, V, Body)|Rs]) :- !,
     ( catch(cpp_in_class(C, ( cpp_type_or_self(Ret0, Ret), cpp_resolved_params(Ps0, Ps) )), error(not_lowered(_), _), fail) -> true ; Ret = Ret0, Ps = Ps0 ),

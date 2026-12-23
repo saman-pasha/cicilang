@@ -1068,7 +1068,7 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165), before a symbol names one (1.6.196)
-    forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is, [])), cpp_c_headers(Units), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
+    cpp_reset('$cpp_friend_set'/1), cpp_reset('$cpp_friend_inst'/2), cpp_reset('$cpp_friend_only'/1), cpp_note_friend_sets(Units), forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is, [])), cpp_c_headers(Units), cpp_note_friend_only, forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
@@ -1182,10 +1182,6 @@ cpp_note_itas([include(_, _, file(_, raw, unit(Js)))|Is], P) :- !, cpp_note_itas
 cpp_note_itas([function(_, Sto, R, N, Ps, V, _)|Is], P) :- atom(N), !, ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(Sto, R, N, Ps, V, P) ), cpp_note_itas(Is, P).   % AN ASM LABEL NAMES THE SYMBOL (1.6.146): `int gm_seven() asm("gm_impl");' was called as `_Z8gm_sevenv'
 cpp_note_itas([function(_, Sto, _, operator(Op), Ps, V, _)|Is], P) :- !, cpp_note_op_ita(Sto, Op, Ps, V, P), cpp_note_itas(Is, P).
 cpp_note_itas([declaration(_, Sto, _, Vs)|Is], P) :- !, forall(member(var(N, fn(R, Ps, V), _), Vs), ( atom(N), \+ catch(ccl_asm_of(R, N, _), _, fail) -> cpp_note_ita(Sto, R, N, Ps, V, P) ; N = operator(Op) -> cpp_note_op_ita(Sto, Op, Ps, V, P) ; true )), cpp_note_itas(Is, P).
-cpp_note_itas([declare(_, base(_, [class(_, _, _, Ms)]))|Is], P) :- is_list(Ms), !,   % A HIDDEN FRIEND DEFINED IN ITS CLASS (1.6.148; [class.friend]/7): a function of the class's namespace, `_Z4peekRK1H'
-    forall(( member(friend(_, Fs), Ms), is_list(Fs), member(method(_, _, R, N, Ps, V, Body), Fs), Body \== none ),   % the reader's method/7 in friend/2
-           ( atom(N) -> ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(none, R, N, Ps, V, P) ) ; N = operator(Op) -> cpp_note_op_ita(none, Op, Ps, V, P) ; true )),
-    cpp_note_itas(Is, P).
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
 cpp_note_ita(Sto, R, N, Ps, V, P) :- cpp_ita_short(N, P, F0), ( ccl_gattr_of(R, abi_tag(Ts)) -> F = tagged(F0, Ts) ; F = F0 ), cpp_note_ita_(Sto, N, F, Ps, V, P).   % GCC's `abi_tag' of a function (1.6.196): `_Z3u18B5cxx11v'
 cpp_note_ita_(Sto, N, F, Ps, V, P) :- Sto \== static, Sto \= nxif(_, static), N \== main, \+ cpp_c_keeps(N, Ps, V), \+ catch(cpp_ctext_name(N), _, fail), is_list(Ps),   % a type macro's C text is C (1.6.141)
@@ -1205,12 +1201,18 @@ cpp_ita_short(N, _, N).
 %% symbol already (0.202), and a conversion function is a member
 cpp_note_op_ita(Sto, Op, Ps, V, P) :- is_list(Ps), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), !, cpp_note_ita_(Sto, N, free_op(Op), Ps, V, P).
 cpp_note_op_ita(_, _, _, _, _).
+%% ... AND A HIDDEN FRIEND DEFINED IN ITS CLASS (1.6.148; [class.friend]/7), a function of the class's namespace, `_Z4peekRK1H', of each class as
+%% it is registered (1.6.196), a class template's instance and a nested class, which no unit's item shows, among them: `friend int
+%% area(const W &w)' in `W<double>' is `_Z4areaRK1WIdE'; it was `area', one symbol in every unit that made another instance
+cpp_friend_itas :- forall(( '$cpp_friend_inst'(C, Fs), catch(cpp_class_scope(C, P, _), _, fail), \+ ( member(S, P), ( S == '$anon' ; cpp_anon_seg(S) ) ), member(function(_, _, R, N0, Ps, V, _), Fs), is_list(Ps), \+ ( atom(N0), catch(ccl_asm_of(R, N0, _), _, fail) ),
+      ( atom(N0) -> N = N0, cpp_ita_short(N, P, F) ; N0 = operator(Op), catch(cpp_free_operator(Op, Ps, N), _, fail), F = free_op(Op) ),
+      cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ), \+ '$cpp_ita'(N, K, _), \+ catch('$cpp_ita_late'(N, K, _, _, _, _), _, fail) ), assertz('$cpp_ita_late'(N, K, F, Ps, V, P))).
 %% ... the names: `F.Key' always, and F alone where one key of it is noted
 %% ... AND A METHOD OF A CLASS OF THE PROGRAM, static or not, by its class's chain and its const (1.6.140; the road of an
 %% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's
 %% keep their names. A MEMBER OPERATOR AND A CONVERSION FUNCTION TOO (1.6.147): `P &operator+=(const P &)' is
 %% `_ZN1PpLERKS_', `operator int() const' `_ZNK1PcviEv'; a member allocation function keeps its name
-cpp_member_itas :- cpp_sys_itas, forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
+cpp_member_itas :- cpp_sys_itas, cpp_friend_itas, forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail), \+ '$cpp_ita'(N, K, _), catch(cpp_resolved_params(Ps0, Ps), _, fail), catch(cpp_program_ita(P, F, Ps, V, Sym), _, fail) ),
                           ( assertz('$cpp_ita'(N, K, Sym)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, Sym)),   % the late ones first (cpp_note_ita_/6), as cpp_ita_syms/0 puts them
                             ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ ( '$cpp_ita_late'(N, K3, _, _, _, _), K3 \== K ), \+ cpp_c_any(N) -> assertz('$cpp_ita_sym'(N, Sym)) ; true ) )),
     forall(( cpp_ita_prog_class(C, Ms, Path, Chain), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M),
@@ -1312,7 +1314,8 @@ cpp_ita_ctor_ps(C, _, [param(rref([], base([], [typedef(C)])), '$src')], [param(
 cpp_ita_assign_ps(copy, C, [param(ref([], base([const], [typedef(C)])), '$src')]).
 cpp_ita_assign_ps(move, C, [param(rref([], base([], [typedef(C)])), '$src')]).
 cpp_ita_twins(C, MN, T1, T2) :- assertz('$cpp_ita_sym'(MN, T1)), atom_concat(MN, '.nv', NV), ( cpp_has_nv_form(C) -> assertz('$cpp_ita_sym'(NV, T2)) ; assertz('$cpp_ita_alias'(MN, T2)) ).
-cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ cpp_c_any(N) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
+cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( atom_concat(K0, '.z', K), \+ '$cpp_ita'(N, K0, _) -> atomic_list_concat([N, '.', K0], NK0), assertz('$cpp_ita_sym'(NK0, S)) ; true ),   % an ellipsis's is `F.Key.z' only beside its plain twin (cpp_fn_name_va/5; 1.6.196): `f(const char *, ...)' beside `f(int, ...)' kept `f.const_char_p'
+    ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ), \+ cpp_c_any(N) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
 cpp_fn_origin(Ret, V, none, decl(Ret, V)) :- !.                                          % what a DECLARATION alone can say: the result and the ellipsis a mangled name needs
 cpp_fn_origin(_, V, _, own(V)).                                                          % the program's own definition keeps its ELLIPSIS (0.100): `int f(...)' beside a template had the origin `own' alone, so the arity test never fitted it and a call the template rightly refused had no plain overload to fall to
 %% a LIBRARY header's items of one name, before any of them is registered: its definitions kept whole, to emit on use
@@ -1408,7 +1411,21 @@ cpp_c_decl(N, Ps, V) :- \+ '$cpp_clink'(N, _, _), catch(cpp_header_c_name(N), _,
     findall(P, catch(Q, _, fail), Pts), memberchk(c, Pts), findall(I, catch(H, _, fail), Is), cpp_cross_zip(Is, Pts, IPs), member(I1-c, IPs), cpp_item_fn(I1, N, Ps, V).
 %% ... a function of these parameters is the one of C linkage, or nothing says which one is
 cpp_c_keeps(N, Ps, V) :- cpp_c_any(N), findall(c(Ps1, V1), cpp_c_decl(N, Ps1, V1), Cs), ( Cs == [] -> true ; \+ is_list(Ps) -> true ; member(c(Ps1, V1), Cs), is_list(Ps1), \+ cpp_params_surely_differ(Ps1, Ps), ( catch(( cpp_redef_sig(Ps1, false, S1), cpp_redef_sig(Ps, false, S2) ), _, fail) -> S1 == S2 ; true ), ( V == any -> true ; ck_c_variadic(V) -> ck_c_variadic(V1) ; \+ ck_c_variadic(V1) ) ), !.
-cpp_c_headers(Units) :- ( '$cpp_fn'(N, _, _, _, _), N \== main, \+ cpp_c_name(N) -> cpp_lib_names_load(Units) ; true ).
+cpp_c_headers(Units) :- ( ( '$cpp_fn'(N, _, _, _, _) ; member(unit(Is), Units), cpp_friend_def(Is, one, N, _) ), N \== main, \+ cpp_c_name(N) -> cpp_lib_names_load(Units) ; true ).
+%% THE HIDDEN FRIENDS OF ONE NAME IN SEVERAL CLASSES (1.6.196; [class.friend]/7, [basic.scope.namespace]): `friend void swap(A &, A &)'
+%% in A and `friend void swap(B &, B &)' in B are two functions, and so are a class template's friend in each of its instances; each was
+%% emitted by the bare name, LLVM's `invalid redefinition of function 'swap''. Each friend joins its name's set (cpp_note_friend_fns/1),
+%% and a name that a class template defines a friend by is an overload set from the first (cpp_fn_overloaded/1): an instance is
+%% made after the functions that another one's friend stands beside are named
+cpp_note_friend_sets(Units) :- findall(N-K, ( member(unit(Is), Units), cpp_friend_def(Is, one, N, K) ), L), findall(N, member(N-many, L), Ms0), sort(Ms0, Ms), forall(member(N, Ms), assertz('$cpp_friend_set'(N))), findall(N, member(N-_, L), Ns0), sort(Ns0, Ns), nb_setval('$cpp_friend_names', Ns).
+%% ... and those that no other function of the file has, a name that argument-dependent lookup alone finds (cpp_friend_unfound/2)
+cpp_note_friend_only :- nb_getval('$cpp_friend_names', Ns), ( Ns == [] -> true ; findall(S, ( '$cpp_fn'(K, _, _, _, _), atom(K), ( S = K ; atomic_list_concat([_, _|_], '.', K), atomic_list_concat(Ps, '.', K), append(_, [S], Ps) ) ), Ss), forall(( member(N, Ns), \+ memberchk(N, Ss), \+ cpp_c_any(N) ), assertz('$cpp_friend_only'(N))) ).
+cpp_friend_def(Is, K0, N, K) :- is_list(Is), member(I, Is), cpp_friend_def_(I, K0, N, K).
+cpp_friend_def_(namespace(_, _, Js), K0, N, K) :- !, cpp_friend_def(Js, K0, N, K).
+cpp_friend_def_(include(_, _, file(_, _, unit(Js))), K0, N, K) :- !, cpp_friend_def(Js, K0, N, K).
+cpp_friend_def_(template(_, _, I), _, N, K) :- !, cpp_friend_def_(I, many, N, K).
+cpp_friend_def_(declare(_, base(_, [class(_, _, _, Ms)])), K0, N, K) :- is_list(Ms), member(M, Ms),
+    ( M = friend(_, Fs) -> is_list(Fs), member(method(_, _, _, N, _, _, Body), Fs), atom(N), Body \== none, K = K0 ; M = template(_, _, _) -> cpp_friend_def_(M, K0, N, K) ; cpp_nested_name(M, _, NMs), cpp_friend_def_(declare(0, base([], [class(struct, none, [], NMs)])), K0, N, K) ).
 %% C LINKAGE IN THE PROGRAM'S OWN HEADER AND IN A NAMESPACE (1.6.146; [dcl.link]/6, a later declaration of a name keeps
 %% the linkage that its first one gave it): an `extern "C"' block's names there are C names too, as a unit's own block's
 %% are (cpp_note_fns/1). byval.h declares `int here(T t);' in an `extern "C"' block and byval_main.cpp defines it with no
