@@ -72,3 +72,15 @@ linkage|w|linkage1.c|
 linkage|w|linkage2.cpp|
 namelines|w|namelines1.c|
 namelines|w|namelines2.c|
+paste|w|paste1.c|
+nobuiltin|w|nobuiltin1.c|-nobuiltininc
+cppstop|w|cppstop2.cpp|
+cppstop|w|cppstop3.cpp|
+cppstop|w|cppstop4.cpp|
+cppstop|w|cppstop5.cpp|
+cppstop|w|cppstop6.cpp|
+cppstop|w|cppstop7.cpp|
+cppstop|w|cppstop1.cpp|
+cppns|w|cppns1.cpp|
+cppns|r|cppns2.cpp|
+cppns|w|cppns3.cpp|
