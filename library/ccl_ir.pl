@@ -3572,7 +3572,7 @@ ir_expr_(id(N), V, T, LL) :- !,
     ir_ref_slot(Addr0, T00, Addr, T0),
     ccl_resolve_type(T0, T1),
     (   T1 = arr(_, E) -> V = Addr, T = ptr([], E), LL = ptr
-    ;   T1 = fn(_, _, _) -> ir_unavailable_call(id(N)), V = Addr, T = ptr([], T0), LL = ptr   % a function's name: one marked unavailable refused here too (1.6.25)
+    ;   T1 = fn(_, FPs, _) -> ir_unavailable_call(id(N)), ir_enif_value(N, FPs), V = Addr, T = ptr([], T0), LL = ptr   % a function's name: one marked unavailable refused here too (1.6.25)
     ;   ir_type(T1, LL), ir_seg_ptr(T1, Addr, A1), ir_fresh(V), ir_load_op(T1, Ld), ir_ins([V, Ld, LL, ', ', A1]), T = T1 ).   % a volatile one's load volatile (0.201, ir_volatile_q/1)
 %% THE FLOATING CONSTANTS' BUILTINS, which glibc's <math.h> writes INFINITY, NAN, HUGE_VAL and HUGE_VALF on (0.101):
 %% `__builtin_inf()', `__builtin_inff()', `__builtin_nan("")', `__builtin_nanf("")', `__builtin_huge_val()', `__builtin_huge_valf()'
@@ -3600,7 +3600,7 @@ ir_expr_(call(id('__builtin_complex'), [A, B]), V, T, LL) :- !, ccl_type_of(A, T
 ir_expr_(call(F, Args), V, RT, LL) :- !, ir_fmt_count(F, Fc),
     ir_moved_args(F, Args, Args1),
     (   F = id(free), Args1 = [E], ir_drain_free(E, S) -> ir_expr(S, V, RT, LL)
-    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_diagif_call(F, Args1), ir_nonnull_call(F, Args1), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
+    ;   ir_unavailable_call(F), ir_error_attr_call(F), ir_deprecated_call(F), ir_diagif_call(F, Args1), ir_enif_call(F, Args1), ir_nonnull_call(F, Args1), ir_with_call(F, Args1, ir_call(F, Args1, V0, RT0)),
         (   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = fn(_, _, _) -> V = V0, RT = RT2, ir_type(ptr([], RT2), LL)   % a reference TO A FUNCTION is the function's address, nothing to load ([conv.func]): `std::forward<_Func>(__f)' of a function name, which C++23's `and_then' calls -- the load took the first eight bytes of the code
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ), ccl_resolve_type(RT1, RT2), RT2 = arr(_, _) -> V = V0, RT = RT2, LL = ptr   % a reference TO AN ARRAY is the array's address, which decays: nothing to load (0.117) -- libc++'s charconv `__pow()' returns `const uint32_t (&)[10]', and `__pow() + 1' added to a loaded [10 x i32]
         ;   ( RT0 = ref(_, RT1) ; RT0 = rref(_, RT1) ) -> ccl_resolve_type(RT1, RT), ir_type(RT, LL), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', V0])   % C++: a reference result is what it refers to
@@ -5627,11 +5627,12 @@ ir_call(F, Args0, V, RT) :- nb_current('$ccl_ovl', [_|_]), member(A0, Args0), cc
 ir_call(id(F), Args, V, RT) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, Args, R), R \== ok(F), !,
     (   R = ok(N) -> ir_call(id(N), Args, V, RT)
     ;   R =.. [K, Cs], ( K == none -> atomic_list_concat(['no matching function for call to \'', F, '\''], W) ; atomic_list_concat(['call to \'', F, '\' is ambiguous'], W) ),
-        length(Args, NA), findall(Key-n(L, X), ( nth1(I, Cs, o(_, _, fn(CR, Ps0, CV))), ccl_gattr_of(CR, ovl(_, L)), ccl_ovl_params(Ps0, Ps), length(Ps, NP), ir_ovl_why(K, Ps, CV, Args, X), ( sub_atom(X, _, 8, 0, 'remove &') -> H = 0 ; H = 1 ), Key is abs(NP - NA) * 2000 + H * 1000 + I ), KNs), keysort(KNs, KNs1), findall(Nt, member(_-Nt, KNs1), Ns),
+        length(Args, NA), findall(Key-n(L, X), ( nth1(I, Cs, o(_, _, fn(CR, Ps0, CV))), ccl_gattr_of(CR, ovl(_, L)), ccl_ovl_params(Ps0, Ps), length(Ps, NP), ( NP =< NA, ccl_enif_of(Ps0, Es), ir_ovl_why(K, enif(Ps0, Es), CV, Args, X) -> true ; ir_ovl_why(K, Ps, CV, Args, X) ), ( sub_atom(X, _, 8, 0, 'remove &') -> H = 0 ; H = 1 ), Key is abs(NP - NA) * 2000 + H * 1000 + I ), KNs), keysort(KNs, KNs1), findall(Nt, member(_-Nt, KNs1), Ns),
         nb_getval('$ir_line', AL), ir_say(AL, say(W, error, Ns)), V = 0, RT = base([], [int]) ).
 ir_ovl_args([A0|As0], [T|Ts], [A|As]) :- !, ( catch(ccl_ovl_target(A0, T, A1), _, fail) -> A = A1 ; A = A0 ), ir_ovl_args(As0, Ts, As).
 ir_ovl_args(As, _, As).
 ir_ovl_why(ambiguous, _, _, _, 'candidate function') :- !.
+ir_ovl_why(_, enif(Ps, Es), _, Args, X) :- ccl_enif_miss(Es, Ps, Args, M), !, atom_concat('candidate disabled: ', M, X).   % clang's enable_if (1.6.196)
 ir_ovl_why(_, Ps, CV, Args, X) :- length(Ps, N), length(Args, M), ( M < N ; M > N, \+ ccl_ovl_variadic(CV) ), !, ( N =:= 1 -> A = argument ; A = arguments ), ( M =:= 1 -> B = was ; B = were ), ( ccl_ovl_variadic(CV) -> R = 'at least ' ; R = '' ),
     atomic_list_concat(['candidate function not viable: requires ', R, N, ' ', A, ', but ', M, ' ', B, ' provided'], X).
 ir_ovl_why(_, Ps, _, Args, X) :- nth1(I, Ps, P), nth1(I, Args, A), ccl_type_of(A, TA0), \+ ccl_ovl_rank(A, TA0, P, _), !, ir_type_text(TA0, SA), ir_type_text(P, SP), ir_ordinal(I, O), ( catch(ccl_resolve_type(TA0, ptr(_, X0)), _, fail), catch(ccl_ovl_rank(A, X0, P, R0), _, fail), R0 =< 1, A = addr(_) -> Hint = '; remove &' ; Hint = '' ),
@@ -6012,7 +6013,7 @@ ir_call(id(B), Args, V, RT) :- memberchk(B, ['__builtin_alloca', '__builtin_allo
     ccl_lib_builtin(B, _, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args), Args = [A|Rest], Ps = [param(PT, _)|_],
     ( Rest = [Bits] -> ir_alloca_align(Bits, Al) ; ir_suitable_align(Al) ),
     ir_expr(A, V0, T0), ir_convert(V0, T0, PT, V1), ir_fresh(V), ir_ins([V, ' = alloca i8, i64 ', V1, ', align ', Al]).
-ir_call(id(B), Args, V, RT) :- atom(B), ( ccl_lang(c) -> true ; ir_chk_builtin(B) ), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),   % in C++ a _chk builtin alone, which the desugaring leaves its name (1.6.167, cpp_builtin_call/3)
+ir_call(id(B), Args, V, RT) :- atom(B), ( ccl_lang(c) -> true ; ir_chk_builtin(B) -> true ; ccl_str_builtin(B) ), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), !, ir_arg_count(callee(B), Ps, Var, Args),   % in C++ a _chk builtin alone, which the desugaring leaves its name (1.6.167, cpp_builtin_call/3)
     ( ir_math_intrinsic(F, fn(RT, Ps, Var), I) -> ir_math_call_emit(I, RT, Ps, Var, Args, V) ; atom_concat('@', F, Addr), ir_note_extern(F, fn(RT, Ps, Var)), ir_call_(Addr, RT, Ps, Var, Args, V) ),
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).   % `__builtin_abort()' ends its block, as clang's
 %% ... AND THE LIBRARY'S MATH FUNCTION CALLED BY ITS NAME (1.6.159; clang 23's CGBuiltin over a library builtin): `floor(x)' of
@@ -8742,6 +8743,15 @@ ir_diagif_call(id(N), As) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), non
     findall(D, ( member(gattr(D), Q), D = diagif(E, _, _, _, _, Ps), ir_diagif_holds(E, Ps, As) ), Ds), ( member(D1, Ds), arg(3, D1, error) -> Sel = [D1] ; Sel = Ds ), nb_getval('$ir_line', L),
     forall(member(diagif(_, M, K, AL, Nm, _), Sel), ( K == error -> Fl = error, ir_diagif_say(L, M, Fl, AL, Nm) ; ir_diagif_say(L, M, ' [-Wuser-defined-warnings]', AL, Nm) )).
 ir_diagif_call(_, _).
+%% ... AND clang's `enable_if' OF C'S FUNCTION OF ONE DECLARATION (1.6.196; ccl_enif_of/2): a call whose arguments do not make its
+%% conditions true constants has no function, clang's error with the note `candidate disabled:'; it built with no word
+ir_enif_call(id(N), As) :- ccl_lang(c), atom(N), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), T = fn(_, Ps, _), is_list(Ps), ccl_enif_of(Ps, Cs), length(Ps, NP), length(As, NA), NA >= NP, ccl_enif_miss(Cs, Ps, As, M), !,
+    nb_getval('$ir_line', L), ( ccl_nm_get('$ir_fdecls', N, DL) -> true ; DL = L ), ccl_ovl_written(N, F), atomic_list_concat(['no matching function for call to \'', F, '\''], W), atom_concat('candidate disabled: ', M, X), ir_say(L, say(W, error, [n(DL, X)])).
+ir_enif_call(_, _).
+%% ... and its address, which is there only where each condition is true with no argument
+ir_enif_value(N, Ps) :- is_list(Ps), ccl_enif_of(Ps, Cs), \+ ccl_enif_taut(Cs), !, ( ccl_lang(cpp) -> dr_short_name(N, F) ; ccl_ovl_written(N, F) ), nb_getval('$ir_line', L),
+    atomic_list_concat(['cannot take address of function \'', F, '\' because it has one or more non-tautological enable_if conditions'], W), ir_say(L, say(W, error, [])).
+ir_enif_value(_, _).
 ir_diagif_say(L, M, Fl, AL, Nm) :- atomic_list_concat(['from \'diagnose_if\' attribute on \'', Nm, '\':'], NT), ir_say(L, say(M, Fl, [n(AL, NT)])).
 ir_diagif_holds(E, Ps, As0) :- length(Ps, NP), length(As0, NA), ( NA > NP, append(_, As, As0), length(As, NP) -> true ; As = As0 ), ir_diagif_map(Ps, As, Map), ir_diagif_put(E, Map, E1), ir_diagif_true(E1), !.
 ir_diagif_true(E) :- catch(ccl_const_eval(E, V), _, fail), !, number(V), V =\= 0.

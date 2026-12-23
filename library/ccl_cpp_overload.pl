@@ -35,7 +35,7 @@ cpp_args_no_clash([P|Ps], [A|As]) :-
     cpp_args_no_clash(Ps, As).
 cpp_method(C, M, Args, Name, Hops) :-
     cpp_class(C, cls(B, _, Ms, _, _, _)), length(Args, N),
-    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cands0),   % a member whose trailing requires-clause is unmet is no candidate, nor a non-const one on a const object
+    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cands00), cpp_enif_mcands(Cands00, C, Args, Cands0),   % a member whose trailing requires-clause is unmet is no candidate, nor a non-const one on a const object
     cpp_deleted_member_check(C, M, Args, Cands0),   % ... and a deleted member that the arguments choose is refused (0.257)
    
     %% IN ITS OWN CLASS: a candidate's parameter type is written in the class's words and read at the CALL SITE,
@@ -841,6 +841,7 @@ cpp_defined_out_of_class(C, Kind, K) :- '$cpp_mdef'(C, Kind, _, _, Item), cpp_me
 cpp_defined_out_of_class(C, Kind, K) :- cpp_last_segment(C, Last), Last \== C, '$cpp_mdef'(Last, Kind, _, _, Item), cpp_member_shape(Item, Kind, Ps1, B), B \== none, cpp_params_key(Ps1, K), !.   % a nested class's, keyed by its bare name (the reader's spelling of `X<T>::sentry::sentry')
 %% the parameters' types, keyed (cpp_type_key): overloads by type get names of their own; none is `0'
 cpp_params_key([], '0') :- !.
+cpp_params_key(Ps, K) :- ccl_enif_of(Ps, Cs), !, ccl_enif_off(Ps, Ps2), cpp_params_key(Ps2, K0), findall(E, member(c(E, _, _), Cs), Es), term_to_atom(Es, A), atom_codes(A, As), ccl_fold(As, 7, 31, H), atomic_list_concat([K0, '.ei', H], K).   % clang's enable_if tells two functions apart (1.6.196)
 cpp_params_key(Ps, K) :- member(P, Ps), cpp_param_t(P, T), cpp_has_decltype(T), !, cpp_params_keys_seq(Ps, [], Ks), atomic_list_concat(Ks, '.', K).   % A PARAMETER'S NAME IS IN SCOPE IN THE LATER PARAMETERS' TYPES ([basic.scope.param]; 0.109): libc++'s `__rewrap(_Iter __orig_iter, decltype(std::__unwrap_iter(__orig_iter)) __iter)'
 cpp_params_key(Ps, K) :- findall(TK, ( member(P, Ps), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_param_fn_type(T0, T), cpp_type_key(T, TK) ), Ks), atomic_list_concat(Ks, '.', K).
 cpp_param_t(param(T, _), T).
