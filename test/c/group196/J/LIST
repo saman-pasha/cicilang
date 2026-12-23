@@ -10,6 +10,9 @@ walk|w|walk5.c|
 stop|w|stop1.c|
 stop|w|stop2.c|
 stop|w|stop3.c|
+stop|w|stop4.c|-ferror-limit=0
+stop|w|stop5.c|-ferror-limit=0
+stop|w|stop6.c|
 foldstop|w|foldstop1.c|
 foldstop|w|foldstop2.c|
 foldnote|w|foldnote1.c|
@@ -41,6 +44,7 @@ attrs|w|attrs3.c|
 attrs|w|attrs4.c|
 attrs|w|attrs5.c|--target=arm64-apple-macosx14
 order|w|order1.c|-ferror-limit=0
+order|w|order2.c|
 cppitem|w|cppitem3.cpp|
 enumtd|w|enumtd1.c|
 enumtd|w|enumtd2.c|

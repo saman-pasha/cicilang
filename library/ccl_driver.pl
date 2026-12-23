@@ -1497,7 +1497,7 @@ dr_fd_close([_|Ts], D, R) :- dr_fd_close(Ts, D, R).
 %% brace ('}')'; and the end of the tokens with a block open, `expected '}'' at the last token's line. Each was `syntax error:
 %% could not read this item'
 dr_syn_stop([tok(p, '}', L)|_], _, L, ['extraneous closing brace (''}'')']) :- !.
-dr_syn_stop(Ts, N, L, Ps) :- nb_setval('$dr_syn_rest', none), b_setval('$dr_syn_at', Ts), dr_syn_walk(Ts, s(none, none, none), [], [], N, L, Ps), b_getval('$dr_syn_at', At), length(At, K), nb_setval('$dr_syn_left', K).   % the tokens from the fault on, counted, for the read that goes on (1.6.196, ccl_rc_fix/4)
+dr_syn_stop(Ts, N, L, Ps) :- nb_setval('$dr_syn_rest', none), b_setval('$dr_syn_at', Ts), b_setval('$dr_syn_item', Ts), dr_syn_walk(Ts, s(none, none, none), [], [], N, L, Ps), b_getval('$dr_syn_at', At), length(At, K), nb_setval('$dr_syn_left', K).   % the tokens from the fault on, counted, for the read that goes on (1.6.196, ccl_rc_fix/4)
 %% ... AND ITS NOTE OF THE BRACKET THAT NOTHING CLOSES (1.6.188; clang's Parser's `to match this '('', at the innermost such
 %% bracket up to the stop's line): `expected ')'' over `return (1 + 2;' and `expected '}'' at a function's end said none
 %% ... WHERE TWO VALUES STAND SIDE BY SIDE the brackets are walked up to the stop, not to its line's end (1.6.191): `g(1 2, 3);' and
@@ -1561,7 +1561,8 @@ dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, 
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
 dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.198): at that token's line, as clang
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
-dr_syn_side([b|_], V, T, [], _, L, Ps) :- dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
+dr_syn_side([b|_], tok(p, ')', L), T, H, closed(other), L, ['expected '';'' after expression']) :- \+ ccl_lang(cpp), H = [tok(id, W, _)|_], \+ dr_syn_type_name(W), T = tok(K, _, _), K \== kw, dr_syn_no_operator(T), !.
+dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, else, _)|_], \+ ccl_lang(cpp) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !, dr_syn_end_words(H, Ps).
 dr_syn_side([do|St], V, T, H, K, L, Ps) :- !, dr_syn_side(St, V, T, H, K, L, Ps).   % a do's statement that no block holds
 dr_syn_side([n|_], V, T, H, K, L, Ps) :- !, dr_syn_side([], V, T, H, K, L, Ps).   % a namespace's or a linkage block's braces are file scope (1.6.93)
@@ -1570,8 +1571,22 @@ dr_syn_side([], V, T, H, none, L, ['expected '';'' after top level declarator'])
 %% A BLOCK'S STATEMENT THAT A NAME AND A LITERAL BEGIN (1.6.101): `x 2;' alone on its line was `syntax error: could not read this
 %% item', the head before the first value empty; it is clang's `expected ';' after expression', and a type's name before a
 %% literal, `I 2;', a declaration's `expected identifier or '('', in C++ `expected unqualified-id'
-dr_syn_first_pair(tok(id, W, _), tok(K, _, _), Ps) :- memberchk(K, [int, uint, long, ulong, float, double, chr]), \+ dr_syn_attr_name(W), !,
+dr_syn_first_pair(tok(id, W, WL), tok(K, _, _), Ps) :- memberchk(K, [int, uint, long, ulong, float, double, chr]), \+ dr_syn_attr_name(W), ( ccl_lang(cpp) -> true ; dr_syn_type_name(W) -> true ; \+ dr_syn_nodecl(tok(id, W, WL)) ), !,
     ( dr_syn_type_name(W), ccl_lang(cpp) -> Ps = ['expected unqualified-id'] ; dr_syn_type_name(W) -> Ps = ['expected identifier or ''('''] ; Ps = ['expected '';'' after expression'] ).
+%% ... AND ONE THAT A NAME BEGINS WITH A WORD THAT GOES ON WITH NO EXPRESSION (1.6.196; clang's ParseExprStatement, C alone): `retunr p + 1;',
+%% `blent long y;', `x "s";' -- a name that nothing declares is `use of undeclared identifier', and the statement ends at its `;'
+dr_syn_first_pair(V, T, Ps) :- \+ ccl_lang(cpp), V = tok(id, W, _), dr_syn_no_operator(T), \+ dr_syn_attr_name(W), \+ dr_syn_type_name(W), \+ memberchk(W, [asm, '__asm', '__asm__', '__extension__', '__label__', defer, own, drop, move, tie]),
+    ( dr_syn_nodecl(V) -> atomic_list_concat(['use of undeclared identifier \'', W, '\''], M), Ps = [M] ; dr_syn_object(W), Ps = ['expected '';'' after expression'] ).
+dr_syn_no_operator(tok(K, X, _)) :- ( memberchk(K, [str, int, uint, long, ulong, float, double, chr]) -> true ; K == id -> \+ dr_syn_attr_name(X) ; K == kw -> dr_syn_type_word(X) ; K == p, memberchk(X, ['{', '!', '~']) ), !.
+%% no token of the item before it is the name, a statement of the name alone aside, nor has the file it
+dr_syn_nodecl(tok(id, W, L)) :- b_getval('$dr_syn_item', Ts), \+ ( append(_, [P, tok(id, W, L1), Q|_], Ts), integer(L1), L1 =< L, dr_syn_lone(P, Q, L1, L) ),
+    \+ ( catch(ccl_type_of(id(W), Ty), _, fail), Ty \== unknown ), \+ dr_syn_typedef(W).
+dr_syn_lone(P, Q, L1, L) :- \+ ( ( P = tok(p, C, _), memberchk(C, [';', '{', '}', ')', ':']) ; P = tok(kw, X, _), memberchk(X, [else, do]) ), ( Q = tok(p, ';', _) ; L1 == L ) ).
+dr_syn_typedef(W) :- catch(ccl_resolve_type(base([], [typedef(W)]), R), _, fail), R \= base(_, [typedef(_)]), !.
+%% ... an object or a function of the name: the file's, or one that a declaration of the item before it, no typedef, gives
+dr_syn_object(W) :- \+ dr_syn_typedef(W), ( catch(ccl_type_of(id(W), Ty), _, fail), Ty \== unknown -> true
+    ;   b_getval('$dr_syn_item', Ts), append(Pre, [P, tok(id, W, _), tok(p, C1, _)|_], Ts), memberchk(C1, ['=', ';', ',', '[', ')']), ( P = tok(id, _, _) ; P = tok(kw, X, _), dr_syn_type_word(X) ; P = tok(p, C, _), memberchk(C, ['*', ',']) ),
+        append(Pre, [P], Pre1), ccl_rc_stmt_start(Pre1, _, St), \+ memberchk(tok(kw, typedef, _), St) ), !.
 %% TWO VALUES SIDE BY SIDE IN A PARENTHESIS (1.6.93): two literals, a name and a literal, a postfix step and a value, and in C a literal
 %% and a name, and two names in a condition's or a group's; two strings are one, as C joins them, and C++'s literal before a name
 %% is a user-defined literal's
@@ -2167,7 +2182,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- !, dr_error
 dr_diag(_, syntax_error(cicilang_ast(File, char(C), line(L))), _) :- !, dr_hex4(C, H),
     ( catch(ccl_id_cp(more, C), _, fail) -> W = ' not allowed at the start of an identifier' ; W = ' not allowed in an identifier' ),
     dr_error(File, L, ['character <U+', H, '>', W]).
-dr_diag(_, said(Ws), _) :- !, forall(member(W, Ws), ( W = err(F, L, K, Ps) -> dr_error_as(F, L, K, Ps) ; W = warns(Vs, F0) -> dr_ir_warnings_(Vs, F0, F0) ; W = note(F, L, Ns), dr_note_line(F, L, Ns) )).   % a stop's words, made where the read stopped (1.6.196, dr_collect/3)
+dr_diag(_, said(Ws), _) :- !, forall(member(W, Ws), ( W = err(F, L, K, Ps) -> dr_error_as(F, L, K, Ps) ; W = warns(Vs, F0) -> dr_ir_warnings_(Vs, F0, F0) ; W = note(F, L, Ns), dr_note_line(F, L, Ns) ; W = semi(_, _) )).   % a stop's words, made where the read stopped (1.6.196, dr_collect/3)
 dr_diag(F, cannot_infer(N, E), here(_, L)) :- !, dr_error(F, L, ['cannot infer the type of ', N, ' from ', E]).
 dr_diag(F, pp_fatal(M), here(H, L)) :- !, ( H == '<built-in>' -> F1 = H ; F1 = F ), dr_fatal(F1, L, [M]), dr_fw_missing_note_m(F, L, M).   % ... -include's and -imacros's at <built-in> (1.6.178)                      % -E's #include that finds no file (1.6.24)
 dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]), dr_fw_missing_note_m(H, L, M) ; dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M) ).   % ... and an own header's, at the header's line (1.6.170)
