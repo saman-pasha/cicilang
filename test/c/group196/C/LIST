@@ -18,3 +18,13 @@ destroy|r|destroy1.cpp|-Wl,--no-as-needed -lc++abi
 destroy|r|destroy1.cpp|-Wl,--no-as-needed -lc++abi -fno-c++-static-destructors
 nothrow|r|nothrow1.cpp|-Wl,--no-as-needed -lc++abi
 nothrow|w|nothrow1.cpp
+stmtattr|r|tail1.c
+stmtattr|r|tail2.cpp
+stmtattr|w|tail3.c
+stmtattr|r|stmtattr1.c
+stmtattr|w|stmtattr2.c
+declid|r|declid1.c
+declid|r|declid2.cpp
+declid|w|tyattr1.c|-std=c23
+declid|w|tyattr1.c
+declid|w|tyattr2.cpp
