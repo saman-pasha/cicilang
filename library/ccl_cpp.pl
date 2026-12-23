@@ -104,8 +104,9 @@ ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_a
 %% a binding's, a capture's and a label's name are the item's own. A class with a base that is no template-id of its own parameters
 %% is not asked, the name may be the base's, a local one's among them, and nor is a body that a block's using opens; where the unit
 %% has a using-directive, a name that anything in it declares is let pass
-cpp_tmpl_names(Units) :- member(unit(Is), Units), cpp_tmpl_text(Is, [], P, T, L0), cpp_tmpl_unknown(Is, P, T, L0, Q, L), !, nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), throw(error(not_lowered(undeclared_use(Q)), where(file, line(L1)))).
+cpp_tmpl_names(Units) :- findall(L-Q, ( member(unit(Is), Units), cpp_tmpl_text(Is, [], P, T, L0), cpp_tmpl_unknown(Is, P, T, L0, Q, L) ), Us), Us \== [], !, ( ir_rc_on -> forall(member(U, Us), cpp_tmpl_say(U, pend)) ; Us = [U|_], cpp_tmpl_say(U, throw) ).   % each one, where the build goes on
 cpp_tmpl_names(_).
+cpp_tmpl_say(L-Q, K) :- nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), E = error(not_lowered(undeclared_use(Q)), where(file, line(L1))), ( K == throw -> throw(E) ; ir_rc_pend(E, file), nb_getval('$ir_rc_tmpl', Ss), nb_setval('$ir_rc_tmpl', [L-Q|Ss]), nb_setval('$ir_fail_file', none) ).
 cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),
     (   I = namespace(_, N, Js), is_list(Js) -> ( atom(N) -> append(P0, [N], P1) ; P1 = P0 ), cpp_tmpl_text(Js, P1, P, T, L)
     ;   I = extern_c(_, Js), is_list(Js) -> cpp_tmpl_text(Js, P0, P, T, L)
@@ -113,14 +114,15 @@ cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),
     ;   ( I = template(L, _, declare(_, base(_, Ss))) ; I = declare(L, base(_, Ss)), ck_sub_term(template(_, _, _), Ss) ), \+ \+ member(class(_, _, _, _), Ss) -> P = P0, T = I ).
 cpp_tmpl_unknown(Is, P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), member(base(_, B), Bs), \+ ( B = tmpl(_, As), ck_sub_term(typedef(V), As), T = template(_, Ps, _), member(tparam(_, V, _), Ps) ) ),
     \+ ( member(U, [using(_, namespace(_)), using(_, enum(_)), using(_)]), ck_sub_term(U, T) ),
-    ( T = template(_, _, X) -> true ; findall(X0, ( ck_sub_term(template(_, _, X0), T) ), Xs), member(X, Xs) ), findall(N, cpp_tmpl_value(X, N), Ns0), sort(Ns0, Ns),
-    findall(LQ-N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), \+ ( \+ \+ ck_sub_term(using(_, namespace(_)), Is), ( cpp_tmpl_own(Is, N) -> true ; atom_concat('.', N, DN), cpp_tmpl_keyed(Is, DN) ) ), findall(LS, ( ck_sub_term(S, X), compound(S), arg(1, S, LS), integer(LS), LS > 0, ck_sub_term(Y, S), Y == id(N) ), Ls), ( Ls == [] -> LQ = L0 ; max_list(Ls, LQ) ) ), LQs),
-    msort(LQs, [L-Q|_]), !.
-cpp_tmpl_value(T, N) :- compound(T),
-    (   T = id(N0) -> atom(N0), N = N0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.')
+    ( T = template(_, _, X) -> true ; findall(X0, ( ck_sub_term(template(_, _, X0), T) ), Xs), member(X, Xs) ), findall(L1-N, cpp_tmpl_value(X, L0, N, L1), Vs), findall(N, member(_-N, Vs), Ns0), sort(Ns0, Ns),
+    findall(N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), \+ ( \+ \+ ck_sub_term(using(_, namespace(_)), Is), ( cpp_tmpl_own(Is, N) -> true ; atom_concat('.', N, DN), cpp_tmpl_keyed(Is, DN) ) ) ), Qs), Qs \== [],
+    member(L-Q, Vs), memberchk(Q, Qs).
+%% ... the names that stand as values, each with its statement's line
+cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0, T \= int(_) -> L1 = A1 ; L1 = L0 ),
+    (   T = id(N0) -> atom(N0), N = N0, L = L0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.')
     ;   T = call(id('__builtin_offsetof'), _) -> fail                  % a member's name
-    ;   T = call(id(_), As), is_list(As), \+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As), cpp_tmpl_value(A, N)
-    ;   arg(_, T, A), cpp_tmpl_value(A, N) ).
+    ;   T = call(id(_), As), is_list(As), \+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As), cpp_tmpl_value(A, L1, N, L)
+    ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
 cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
 %% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
