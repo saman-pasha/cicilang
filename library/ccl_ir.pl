@@ -8111,12 +8111,6 @@ ir_init(Slot, T, init(Items)) :- once(ccl_resolve_type(T, T1)), \+ T1 = arr(_, _
     ;   Items = [item([], _), _|_], \+ ccl_is_complex(T1) -> Items = [_|XR], ir_excess_of(scalar, XR, XW), ir_init_refuse(XW)   % `int x = {1, 2}' (0.302, ir_init_refuse/1)
     ;   ir_complex_items(Items, A, B, W), ir_type(T1, LL), ir_complex_elem(LL, EL), ccl_complex_real(T1, RT), ir_expr(A, VA, TA, LA), ir_convert(VA, TA, LA, RT, EL, R), ir_expr(B, VB, TB, LB), ir_convert(VB, TB, LB, RT, EL, I),
         ( W == [] -> true ; ir_excess_warn(W) ), ir_complex_make(LL, R, I, V), ir_store_slot(Slot, T, LL, V) ).
-%% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
-%% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third
-%% and what follows clang's excess of a scalar; one item is the complex value itself. It was `initializer_of_a_scalar(...)', and at
-%% file scope `item(declaration(y))'
-ir_complex_items([item([], A0), item([], B0)|Xs], A, B, W) :- ir_unbraced(A0, A), ir_unbraced(B0, B), ( Xs == [] -> W = [] ; ir_excess_of(scalar, Xs, W) ).
-ir_unbraced(E0, E) :- ( nonvar(E0), E0 = init([item([], X)]) -> ir_warn(braced_scalar), E = X ; E = E0 ).
 %% A STRING LITERAL IN BRACES INITIALIZES AN ARRAY OF ITS CHARACTERS as the literal alone does (C17 6.7.9/14-15, "optionally
 %% enclosed in braces"; [dcl.init.string]/1; 0.302): `char s[4] = {"abc"}' was an array's list of one item, and the literal's
 %% address went into s[0] -- the program printed nothing
@@ -8148,6 +8142,12 @@ ir_init(Slot, T, E) :-
     ;   T1 = arr(_, El), ( E = wstr(S) ; E = u16str(S) ; E = u32str(S) ) -> ir_slot_addr(Slot, Addr), ir_type(El, EL), ir_init_zero(Addr, T),   % `wchar_t a[6] = L"..."' (0.99): the code points, one element each, the rest zero
         ir_utf8_decode(S, Us0), ir_wide_units(EL, Us0, Us), ir_string_bound(T1, Us, Us1), ir_init_chars(Us1, EL, Addr, 0)
     ;   ir_expr(E, V0, ET, EL), ir_void_check(initializing, ET, T), ir_type(T, TL), ir_int_ptr_check(initializing, E, ET, T), ir_site(initializing, E, ir_convert(V0, ET, EL, T, TL, V)), ir_with_flag('$ir_bf_init', yes, ir_bitfield_warn(Slot, T, E, ET)), ir_store_slot(Slot, T, TL, V) ).
+%% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
+%% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third
+%% and what follows clang's excess of a scalar; one item is the complex value itself. It was `initializer_of_a_scalar(...)', and at
+%% file scope `item(declaration(y))'
+ir_complex_items([item([], A0), item([], B0)|Xs], A, B, W) :- ir_unbraced(A0, A), ir_unbraced(B0, B), ( Xs == [] -> W = [] ; ir_excess_of(scalar, Xs, W) ).
+ir_unbraced(E0, E) :- ( nonvar(E0), E0 = init([item([], X)]) -> ir_warn(braced_scalar), E = X ; E = E0 ).
 ir_sret_call(call(id(N), _), T) :- atom(N), ccl_declared(N, fn(RT, _, _)), ir_same_object(T, RT), ir_ret_abi(RT, Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), !.
 ir_prvalue_block(stmt_expr(block(Is)), Tmp, TT, Pre) :-
     append(Pre0, [expr(_, id(Tmp))], Is), atom(Tmp), ( sub_atom(Tmp, 0, _, _, '$tmp') ; sub_atom(Tmp, 0, _, _, '$ret') ), ir_take_tmp_decl(Pre0, Tmp, TT, Pre).
