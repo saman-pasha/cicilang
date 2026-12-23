@@ -25,6 +25,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
     cpp_reset('$cpp_using_join'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
     cpp_reset('$cpp_own_ns'/2), forall(( member(N-NP, Pairs), NP \== [] ), assertz('$cpp_own_ns'(N, NP))),   % the namespace of each of the program's own names, where argument-dependent lookup looks (cpp_adl_fn, 0.134)
+    cpp_reset('$cpp_inline_ns'/1), findall(IP, ( member(in(IPath, _), Flat), IPath \== c, append(IPre, [inline(IN)|_], IPath), cpp_ns_plain(IPre, IP0), append(IP0, [IN], IP) ), IPs0), sort(IPs0, IPs), forall(member(IP1, IPs), assertz('$cpp_inline_ns'(IP1))),   % the inline namespaces' paths (cpp_ns_canon/2)
     cpp_reset('$cpp_own_ns_full'/2), forall(( member(in(FPath, FI), Flat), FPath \== c, memberchk(inline(_), FPath), ( catch(once(cpp_index_name(FI, FN)), _, fail) ; cpp_ns_enum_name(FI, FN) ), atom(FN), cpp_ns_plain(FPath, FP) ),
         ( ( '$cpp_own_ns_full'(FN, _) -> true ; assertz('$cpp_own_ns_full'(FN, FP)) ), cpp_ns_named_path(FPath, FNP), append(FNP, [FN], FKs), atomic_list_concat(FKs, '.', FK), ( '$cpp_own_ns_full'(FK, _) -> true ; assertz('$cpp_own_ns_full'(FK, FP)) ) )),   % by its key too (1.6.196): a class of an inline namespace in an unnamed one, `_ZN12_GLOBAL__N_12v21S1gEv';
           % ... and its whole path where an inline namespace is in it, which a local name spells (0.236: `ZN2ns2in2nfEvE1L')
@@ -198,6 +199,11 @@ cpp_ns_rewrite_items([using(L, namespace_alias(N, Q))|Is], P, Qs, [using(L, name
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(scoped(_, N)), atom(N), cpp_ns_named_path(P, NP), memberchk(q(Ns0, N, NP), Qs),
     cpp_using_map(U, NP, Qs, [N-K]), !, ( Ns0 == bare -> KS = N ; atomic_list_concat([Ns0, '.', N], KS) ),
     ( '$cpp_using_join'(KS, K) -> true ; assertz('$cpp_using_join'(KS, K)) ), cpp_ns_rewrite_items(Is, P, Qs, Is1).
+%% ... AND SO DOES A FILE'S USING-DIRECTIVE OF A NAME THAT THE FILE DECLARES TOO (1.6.196; [namespace.udir]/6, /7): `using namespace a; int h(int);' beside
+%% `namespace a { int h(); }' has both at `h()', which was refused `no matching function for call to 'h''
+cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = namespace(_), cpp_ns_named_path(P, []), cpp_using_map(U, [], Qs, Map0), findall(N-K, ( member(N-K, Map0), memberchk(q(bare, N, []), Qs) ), Js), Js \== [], !, subtract(Map0, Js, Map),
+    forall(member(N-K, Js), ( '$cpp_using_join'(N, K) -> true ; assertz('$cpp_using_join'(N, K)) )),
+    cpp_ns_using_seen(U, [], Qs), ( Map == [] -> Is0 = Is ; cpp_using_rename(Is, Map, P, Qs, Is0) ), cpp_ns_rewrite_items(Is0, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
     cpp_ns_using_seen(U, NP, Qs), cpp_using_rename(Is, Map, P, Qs, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
 cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), ( I = using(_, U), cpp_ns_named_path(P, UP) -> cpp_ns_using_seen(U, UP, Qs0) ; true ), cpp_ns_not_late(P, Qs0, Qs),
@@ -271,7 +277,7 @@ cpp_ns_own_name(M, NP, Js, Qs) :- member(using(_, U), Js), cpp_using_names(U, NP
 cpp_using_names(name(scoped(_, N)), _, _, [N]) :- atom(N), !.
 cpp_using_names(namespace(Q), NP, Qs, Ns) :- cpp_using_ns_segs(Q, Segs), Segs \== [], cpp_using_cand(Segs, NP, Qs, Cand), findall(N, member(q(_, N, Cand), Qs), Ns).
 cpp_using_cand([global|Abs], _, _, Abs) :- !.
-cpp_using_cand(Segs, NP, Qs, Cand) :- length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( memberchk(q(_, _, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ), !.   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
+cpp_using_cand(Segs, NP, Qs, Cand) :- length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( memberchk(q(_, _, Cand0), Qs) -> Cand = Cand0 ; cpp_ns_canon(Cand0, Cand1), memberchk(q(_, _, Cand1), Qs) -> Cand = Cand1 ; cpp_anon_in(Cand0, _, Qs, Cand) ), !.   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
 cpp_using_ns_segs(Q, [Q]) :- atom(Q), !.
 cpp_using_ns_segs(scoped(P, X), Segs) :- atom(X), is_list(P), forall(member(S, P), atom(S)), append(P, [X], Segs).
 cpp_using_blocks(T, _, _, T) :- \+ compound(T), !.
@@ -446,7 +452,12 @@ cpp_scoped_last(tmpl(N, _), N) :- atom(N).
 cpp_abs_ns_path([global|P], N, _, Qs, Cand) :- !, forall(member(S, P), atom(S)), ( P \== [], memberchk(q(_, N, P), Qs) -> Cand = P ; cpp_anon_in(P, N, Qs, Cand) ).
 cpp_abs_ns_path(P, N, NP, Qs, Cand) :- P \== [], forall(member(S, P), atom(S)), memberchk(q(_, N, _), Qs),
     length(NP, Len), between(0, Len, J), K is Len - J, length(Pre, K), append(Pre, _, NP), append(Pre, P, Cand0),
-    ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, N, Qs, Cand) ), !.
+    ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_ns_canon(Cand0, Cand1), memberchk(q(_, N, Cand1), Qs) -> Cand = Cand1 ; cpp_anon_in(Cand0, N, Qs, Cand) ), !.
+%% ... a path written through an inline namespace (1.6.196; [namespace.def]/7): `using namespace a::c;' and `using a::c::h;' of `namespace a { inline
+%% namespace c { int h(); } }', whose names are a's, found none of them where the file declares one of their name
+cpp_ns_canon(P, C) :- catch('$cpp_inline_ns'(_), _, fail), !, cpp_ns_canon_(P, [], C), C \== P.
+cpp_ns_canon_([], _, []).
+cpp_ns_canon_([S|Ss], Pre, C) :- append(Pre, [S], P1), ( '$cpp_inline_ns'(P1) -> C = C1 ; C = [S|C1] ), cpp_ns_canon_(Ss, P1, C1).
 %% ... and a namespace's UNNAMED namespace where the namespace itself declares no such name ([namespace.qual]/2: the members of
 %% the namespaces its using-directives nominate, the unnamed one's implicit directive among them; 0.192): `n::deep()' and `::helper()'
 %% ... AND AN UNNAMED NAMESPACE ANYWHERE IN THE PATH (1.6.172): `deep::g' and `using namespace deep;' over `namespace { namespace

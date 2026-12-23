@@ -236,3 +236,12 @@ spec-qual|r|specqual1.cpp|-std=c++20 -w
 spec-qual|w|specqual2.cpp|
 spec-qual|w|specqual3.cpp|-std=c++20
 var-tmpl|r|vartmpl8.cpp|-std=c++20 -w
+cpp-net|r|friendlater1.cpp|-std=c++20 -w
+cpp-net|r|usingdir1.cpp|-std=c++20 -w
+cpp-net|r|usingdir2.cpp|-std=c++20 -w
+cpp-net|r|usingdir3.cpp|-std=c++20 -w
+cpp-net|r|aggbase1.cpp|-std=c++20 -w
+cpp-net|r|packinit1.cpp|-std=c++20 -w
+cpp-net|r|adlkey1.cpp|-std=c++20 -w
+cpp-net|r|cppnet1.cpp|-std=c++20 -w
+cpp-net|r|cppnet2.cpp|-std=c++20 -w

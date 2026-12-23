@@ -6801,6 +6801,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   range_for_over_a_value(array)`, and `for (const D &d : D2{1, 2})` constructed none; the array is an object of its
   own for the loop. The evaluator walks both (`cpp_eval_stmt/4` of `for_each`). `test/c/group196/E/rangelit1.cpp` to
   `rangelit3.cpp`. (1.6.196)
+- A FILE'S USING-DIRECTIVE OF A NAME THAT THE FILE DECLARES TOO JOINS THE TWO OVERLOAD SETS (1.6.196;
+  [namespace.udir]/6; `'$cpp_using_join'/2`, as a using-declaration's, 1.6.71): `using namespace a; int h(int);`
+  beside `namespace a { int h(); }` had `h()` refused, `no matching function for call to 'h'`. A PATH THROUGH AN
+  INLINE NAMESPACE is its enclosing namespace's (`cpp_ns_canon/2`): `using namespace a::c;` and `using a::c::j;` of an
+  inline c brought nothing where the file has the name. `test/c/group196/E/usingdir1.cpp` to `usingdir3.cpp`.
+  (1.6.196)
 
 ### The mode and the level
 
@@ -8332,6 +8338,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A NEW-EXPRESSION OF A STRUCT NESTED IN A CLASS TEMPLATE NAMES THE INSTANCE'S (1.6.196; `cpp_new_incomplete/1`): `new
   Node{v, nullptr}` in a member of `template <class T> struct List { struct Node { ... }; }` was `allocation of
   incomplete type 'Node'`, the rule of 1.6.61 asking the name as it is written. `test/c/group196/E/newnest1.cpp`.
+  (1.6.196)
+- A FRIEND THAT A CLASS TEMPLATE'S INSTANCE DEFINES OVER A CLASS THAT IS NOT COMPLETE THERE WAITS FOR THE UNIT'S END
+  (1.6.196; [temp.inst]/3; `cpp_friends_waiting/3`, `cpp_friends_now/0`): `template <class D> struct Crtp { friend
+  bool operator==(const D &a, const D &b) { return a.val() == b.val(); } };` with `struct Im : Crtp<Im>` had its
+  friend's body walked while Im was read; the instance was refused with no word, and `i == j` was
+  `undeclared('op.eq.2.const_Im_r.const_Im_r')`, in every version. `test/c/group196/E/friendlater1.cpp`. (1.6.196)
+- A BASE THAT IS AN AGGREGATE AND THAT A mem-initializer NAMES (1.6.196; [class.base.init]/7, [dcl.init.aggr];
+  `cpp_agg_base/5` at the first base, a later one and a virtual one): `struct Y : X { Y() : X{8} {} };` over `struct X
+  { int k; int j = 5; };` was `not lowered yet: base_constructor('X')`, and `Y() : X() {}` left the bytes of X's
+  members with no initializer as they were, a wrong value with no word. The base is made in its place as an object of
+  its class with those braces is, its members' default initializers with them. `test/c/group196/E/aggbase1.cpp`.
   (1.6.196)
 
 ### Registration and members
@@ -10534,6 +10551,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   its key was written `volatile-v` in a list, and `volatile` is a prefix operator of cocolog, so the pair was the term
   `volatile(-(v))`; the pairs are written `'-'(volatile, v)` (`cpp_type_key/2`). `test/c/group196/E/specqual1.cpp` to
   `specqual3.cpp`. (1.6.196)
+- A mem-initializer'S EXPANSION OVER THE CLASS'S BASES NAMES THEIR PACK (1.6.196; [temp.variadic]/5;
+  `cpp_names_outside/2`, `cpp_names_in/2` of `init(P, _)`, `cpp_later_params/4`): `template <class... B> struct Mx :
+  B... { Mx(B... b) : B(b)... {} };` was `unknown_initializer('Mx.X_Z', 'B')`, the base's name being no typedef in
+  that term, `B(7)...` left the bases unnamed, and `template <class... U> My(U... u) : B(u)... {}`, whose expansion
+  waits for the constructor's own pack by its parameter's name, was `pack_unexpanded(u)`.
+  `test/c/group196/E/packinit1.cpp`. (1.6.196)
 
 ### Instantiation on use and the registries
 
@@ -11897,6 +11920,11 @@ is in `test/cpp/run/`.
   `(e1, e2)` over an enumeration were the built-in comma, in every version, with no word: a wrong value. It is asked
   where an operand is of a class, a plain struct or an enumeration and none is void, a fold's comma too; where no
   operator takes the operands the comma is C's. `test/c/group196/E/commaop1.cpp` to `commaop3.cpp`. (1.6.196)
+- AN ARGUMENT'S NAMESPACE IS ASKED BY A CALL IN A NAMESPACE THAT DECLARES THE NAME ITSELF (1.6.196;
+  [basic.lookup.argdep]; `cpp_adl_key/3` in `cpp_adl_joined/4`): in `namespace b { int f(int); int g(Y y) { return
+  f(y); } }`, Y of namespace `a` or derived from a class of it, `f` is keyed `b.f`, and the lookup asked a's key of
+  `b.f`: `no matching function for call to 'f'` in every version -- a namespace's own `swap(int &, int &)` beside
+  `swap` of another namespace's class. `test/c/group196/E/adlkey1.cpp`. (1.6.196)
 
 ### The roads and their order
 

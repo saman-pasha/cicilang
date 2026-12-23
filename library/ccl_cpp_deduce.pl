@@ -861,7 +861,7 @@ cpp_subst(requires_expr(Ps, Rs), B, requires_expr(Ps1, Rs1)) :- !, cpp_param_pac
 cpp_subst(fn(R, Ps, X), B, fn(R1, Ps1, X1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(Ps, B1, Ps1), cpp_subst(X, B1, X1).
 cpp_subst(memptr(C0, Q, T0), B, memptr(C, Q, T)) :- !,                                          % the CLASS of a pointer to member is a bare name in the term, so the binding is read by hand: `_Rp _Tp::*'
     ( atom(C0), memberchk(C0-A, B), cpp_class_of_type(A, C1) -> C = C1 ; C = C0 ), cpp_subst(T0, B, T).
-cpp_subst(template(L, TPs, M), B, template(L, TPs1, M1)) :- !, cpp_shadow(TPs, B, B1), cpp_subst_tparams(TPs, B1, TPs1), cpp_subst(M, B1, M1).   % a member template's own parameters shadow; its defaults and value types take the class's bindings (`class _Ap = _Alloc')
+cpp_subst(template(L, TPs, M), B, template(L, TPs1, M1)) :- !, cpp_shadow(TPs, B, B10), cpp_later_params(M, TPs, B10, B1), cpp_subst_tparams(TPs, B1, TPs1), cpp_subst(M, B1, M1).   % a member template's own parameters shadow; its defaults and value types take the class's bindings (`class _Ap = _Alloc')
 %% A BASE CLAUSE NAMING A BOUND TYPE PARAMETER takes the class the parameter is bound to (0.93): libc++ 18 builds its
 %% containers on `__compressed_pair_elem<_Tp, _Idx, true> : private _Tp' (and its tuple on `__tuple_leaf<_Ip, _Hp, true> :
 %% private _Hp'), and a base clause is `base(Access, Name)' with the name a BARE ATOM, which the walk below left as it was
@@ -1029,12 +1029,14 @@ cpp_pack_names(X, B, Ns) :- findall(P, ( member(P-Pk, B), cpp_pack_list(Pk, _), 
 cpp_names_outside(id(P), P) :- !.
 cpp_names_outside(typedef(P), P) :- !.
 cpp_names_outside(scoped(Path, Last), P) :- ( member(S, Path), S == P ; cpp_names_outside(Last, P) ), !.   % ... and inside the last segment's template arguments (0.99): `std::get<_Idx>(__bound_args_)...' names the class's pack _Idx, and unseen the expansion stayed folded (libc++'s __perfect_forward, behind bind_front and not_fn)
+cpp_names_outside(init(P0, _), P) :- atom(P0), P0 == P, !.   % a mem-initializer's base, `B(b)...' over the bases `B...' (1.6.196): the name is no typedef there, and the expansion named b's pack alone
 cpp_names_outside(pack(_), _) :- !, fail.
 cpp_names_outside(sizeof_pack(_), _) :- !, fail.
 cpp_names_outside(T, P) :- compound(T), T =.. [_|As], member(A, As), cpp_names_outside(A, P), !.
 cpp_names_in(id(P), P) :- !.
 cpp_names_in(typedef(P), P) :- !.
 cpp_names_in(scoped(Path, Last), P) :- ( member(S, Path), S == P ; cpp_names_in(Last, P) ), !.   % a parameter as a PATH SEGMENT, or inside the last segment's template arguments (0.99): `__enable_if_t<_Pred::value>...' names the pack _Pred, and unseen the expansion stayed folded -- libc++'s _And held for every predicate
+cpp_names_in(init(P0, _), P) :- atom(P0), P0 == P, !.
 cpp_names_in(sizeof_pack(P), P) :- !.
 cpp_names_in(T, P) :- compound(T), T =.. [_|As], member(A, As), cpp_names_in(A, P), !.
 cpp_dedupe([], []).
@@ -1077,6 +1079,11 @@ cpp_rename_atoms_list([A|As], M, [A1|As1]) :- cpp_rename_atoms(A, M, A1), cpp_re
 cpp_pack_select([], _, _, []).
 cpp_pack_select([P-Pk|B], Ns, I, [P-E|B1]) :- memberchk(P, Ns), cpp_pack_list(Pk, L), !, nth1(I, L, E), cpp_pack_select(B, Ns, I, B1).
 cpp_pack_select([X|B], Ns, I, [X|B1]) :- cpp_pack_select(B, Ns, I, B1).
+%% ... AND A PARAMETER OF ITS OWN PACK WAITS WITH IT (1.6.196): `template <class... U> My(U... u) : B(u)... {}' over the class's bases `B...' names u alone, where
+%% libc++ writes `std::forward<U>(u)', and the class's instantiation expanded it over B, `pack_unexpanded(u)'
+cpp_later_params(M, TPs, B0, B) :- ( M = method(_, _, _, _, Ps, _, _) ; M = ctor(_, _, Ps, _, _) ), is_list(Ps), member(tparam(K, _, _), TPs), cpp_pack_kind(K), !,
+    findall(N-'$later', ( member(param(pack(PT), N), Ps), atom(N), N \== anon, member(tparam(K1, P, _), TPs), cpp_pack_kind(K1), atom(P), cpp_names_in(PT, P) ), Ls), append(Ls, B0, B).
+cpp_later_params(_, _, B, B).
 cpp_shadow([], B, B).
 cpp_shadow([tparam(K, P, _)|TPs], B0, B) :- !, findall(X, ( member(X, B0), X \= P-_ ), B1),
     ( cpp_pack_kind(K), atom(P) -> B2 = [P-'$later'|B1] ; B2 = B1 ), cpp_shadow(TPs, B2, B).   % its own PACK is marked: an expansion naming it waits (pack_zip, cpp_subst_elems)

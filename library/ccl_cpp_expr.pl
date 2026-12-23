@@ -2422,7 +2422,7 @@ cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(
 %% one is called where it wins; where the bare one does, the call takes its road as before. A template of the namespace
 %% takes 0.221's road (cpp_adl_own_key/4)
 cpp_adl_joined(F, As, K, Ps) :- length(As, N),
-    findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
+    findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
     findall(K1-Ps0, ( member(K1, [F|Ks]), catch(cpp_fn_ready(K1), _, fail), '$cpp_fn'(K1, _, Ps0, _, O), \+ cpp_fn_hidden(K1, O, As), \+ cpp_blk_hidden(K1, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), KCs),
     findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie(F, KCs, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
 %% ... A FUNCTION TEMPLATE OF THE ARGUMENT'S NAMESPACE JOINS THE ORDINARY PLAIN ONES (1.6.196; [over.match.best]/2: a template's exact instance is
@@ -2441,6 +2441,10 @@ cpp_joined_tie(F, KCs, As) :- nb_getval('$cpp_in_lib', no), length(As, N), finda
 cpp_joined_tie(_, _, _).
 %% clang++'s `candidate function' at each of the tied, where the file declares no other of the name (1.6.196)
 cpp_ambig_note(F, Ks) :- ( length(Ks, CN), nb_current('$cpp_line', L), integer(L), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ) -> cpp_bare_name(F, N), nb_setval('$ir_fail_note', ambig(N, L, CN)) ; true ).
+%% the key of a name in an argument's namespace, asked by a call of a namespace's own keyed function too (1.6.196): `f(y)' in `b' of a class derived from
+%% `a::X', beside b's `int f(int)', is `a::f(X)', the outermost of the name that keeps it bare; it was `no matching function for call to 'f''
+cpp_adl_key(CP, F, K) :- cpp_ns_key(CP, F, K).
+cpp_adl_key(CP, F, K) :- atom(F), sub_atom(F, _, _, _, '.'), catch('$cpp_type_ns'(F, FP), _, fail), FP \== CP, cpp_bare_name(F, N), catch('$cpp_type_ns'(K, CP), _, fail), cpp_bare_name(K, N).
 cpp_adl_arg_class(A, C) :- catch(cpp_class_of_type_of(A, C0), _, fail), !, cpp_adl_assoc(C0, C).
 cpp_adl_arg_class(A, C) :- catch(cpp_arg_type(A, T), _, fail), ccl_unref(T, T1), catch(ccl_resolve_type(T1, R), _, fail),
     cpp_adl_type_classes(R, 0, C0), cpp_adl_assoc(C0, C).
