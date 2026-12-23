@@ -22605,6 +22605,13 @@ in the first topic (The ccllib gate).
   note. A namespace's template and an operator are named as clang++ names them, `'n1::n2::operator<<int>'` and `'A<int>::operator=='`
   (`ir_inst_fname/3`, `ir_inst_dname/2`, the demangler's operators, `cpp_dm_unq/3`), which were `'op.lt.2<int>'` and no note.
   `instnote1.cpp`, `instnote2.cpp`, `instnote3.cpp`, `tmplnote1.cpp`. (1.6.196)
+- ... A CLASS'S WORDS IN THE ORDER THAT CLANG READS THE CLASS (1.6.196; [class.mem.general]/7, the complete-class contexts; the driver's
+  `dr_co_order/3`, `dr_co_top/2`, `dr_co_body/5`, `dr_co_item/5`): the declarations as they stand, and at the outermost class's end the
+  default arguments, then the default member initializers, then the bodies of its member functions, a nested class's among them. The
+  words were said by their lines. The classes are read off the file's tokens, each place its line and its number, so that two kinds of
+  one line are told apart by a constant's own token; a line whose word tells no kind leaves its class as it was. A default member
+  initializer's word that a constructor of the class says again stays with the constructor's. An object's word before a class on one
+  line comes before the class's (`dr_conv_before/3`). `clsorder1.cpp` to `clsorder4.cpp`. (1.6.196)
 - ... A CONSTANT CALL'S ARGUMENTS SAY THEIR CONVERSIONS THOUGH THE CALL FOLDS (1.6.196; clang's CheckImplicitConversion; the desugaring's
   `cpp_ce_words/1`, `cpp_ce_decl/5`, `cpp_ce_sub/2`, `cpp_ce_word/6`, `'$cpp_ce'`, the lowering's `ir_ce_fn/5`, `ir_ce_file/0`): `constexpr
   int f8(signed char); const int c = f8(400);` folds in the desugaring, and the lowering, which says an argument's word, met the constant.
@@ -26567,7 +26574,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wself-assign-field`
   of `m = m;` in a member function, `-Wunsequenced`, and `'?:' has lower precedence than '+'`. An unnamed enumeration of a
-  function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A C++ class's member function defined in its body, which clang parses at the class's end, has its words at their lines.
+  function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit
+  stand by their lines.
   The safe part refuses `return &x;` of a local
   before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a

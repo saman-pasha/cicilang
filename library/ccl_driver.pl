@@ -2804,7 +2804,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws6),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_header_words(F, HWs0), dr_pp_pending(F, PWs0), partition(dr_header_pow, PWs0, PHs, PWs1), dr_header_merge(PHs, HWs0, F, HWs1), exclude(dr_sys_word(F), HWs1, HWs), exclude(dr_macho_said(HWs), Ws6, Ws), exclude(dr_sys_word(F), PWs1, PWs), findall(k(M, L), ( member(w(tokw(M, error), _, L), GWs) ; member(w(mnoted(tokw(M, error), _), _, L), GWs) ), EKs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
-    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; HWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs2), include(dr_hard_word, HWs, HEs), dr_header_merge(HEs, EWs2, F, EWs3), include(dr_hard_word, PWs, EWs4), append(EWs4, EWs3, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws000), exclude(dr_err_tokens(EKs), Ws000, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1b), dr_brace_place(Ws1b, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2a), dr_header_merge(HWs, Ws2a, F, Ws2b), ( ccl_lang(cpp), catch(dr_dt_sort(Ws2b, F, Ws2), _, fail) -> true ; Ws2 = Ws2b ), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; HWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs2), include(dr_hard_word, HWs, HEs), dr_header_merge(HEs, EWs2, F, EWs3), include(dr_hard_word, PWs, EWs4), append(EWs4, EWs3, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws000), exclude(dr_err_tokens(EKs), Ws000, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1b), dr_brace_place(Ws1b, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2a), dr_header_merge(HWs, Ws2a, F, Ws2b), ( ccl_lang(cpp), catch(dr_dt_sort(Ws2b, F, Ws2c), _, fail) -> true ; Ws2c = Ws2b ), ( ccl_lang(cpp), catch(dr_co_order(Ws2c, F, Ws2), _, fail) -> true ; Ws2 = Ws2c ), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% ... and those of a _Generic's controlling expression, which the read asked (1.6.196, ir_generic_words/2)
 dr_generic_words(Ws) :- nb_current('$ccl_gen_words', G0), G0 \== [], reverse(G0, G1), findall(W, ( member(g(_, _, Ws0), G1), reverse(Ws0, Ws1), member(W, Ws1) ), Ws), Ws \== [].
@@ -3439,8 +3439,81 @@ dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
+dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_float(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
+%% A CLASS'S WORDS IN THE ORDER THAT CLANG READS THE CLASS (1.6.196; [class.mem.general]/7, the complete-class contexts; Parser::ParseLexedMethodDeclarations,
+%% ParseLexedMemberInitializers and ParseLexedMethodDefs): the declarations as they stand, and at the outermost class's end the default
+%% arguments, then the default member initializers, then the bodies of its member functions. `struct Q { int m = 2.5; static constexpr signed
+%% char k = 301; int f() { signed char c = 302; ... } int n = 4.5; };' over lines of its own says k's word, m's, n's, then c's; they
+%% were said by their lines. A line that holds two of the kinds leaves its class as it was
+dr_co_order(Ws0, F, Ws) :- Ws0 = [_, _|_], \+ member(w(err(_, _), _, _), Ws0), dr_tok_file(F, Ts0), dr_co_coded(Ts0, 1, Ts), dr_co_top(Ts, Cs), Cs \== [], dr_co_classes(Cs, Ts, Ws0, Ws).
+%% ... each token's place its line and its number, so that two kinds of a line are told apart
+dr_co_coded([], _, []).
+dr_co_coded([tok(K, V, L)|Ts], I, Us) :- ( integer(L) -> C is L * 16777216 + I, Us = [tok(K, V, C)|Us1] ; Us = [tok(K, V, 0)|Us1] ), I1 is I + 1, dr_co_coded(Ts, I1, Us1).
+dr_co_classes([], _, Ws, Ws).
+dr_co_classes([c(A, B, Gs)|Cs], Ts, Ws0, Ws) :- ( dr_co_class(A, B, Gs, Ts, Ws0, Ws1) -> true ; Ws1 = Ws0 ), dr_co_classes(Cs, Ts, Ws1, Ws).
+dr_co_class(A, B, Gs, Ts, Ws0, Ws) :- Gs \== [], dr_co_take(Ws0, 0, r(A, B, Ts), Pre, In, Post), In = [_, _|_], dr_co_keys(In, Gs, Ts, k(0, 0), [], KWs), keysort(KWs, S), findall(W, member(_-W, S), In1), append([Pre, In1, Post], Ws).
+%% ... a default member initializer's word again is a constructor's of the class, which stands beside the constructor's own
+dr_co_keys([], _, _, _, _, []).
+dr_co_keys([W|Ws], Gs, Ts, K0, Seen, [K-W|KWs]) :- W = w(X, _, L), dr_co_group(X, L, Gs, Ts, K1), ( K1 = k(2, _), memberchk(X-L, Seen) -> K = K0 ; K = K1 ), dr_co_keys(Ws, Gs, Ts, K, [X-L|Seen], KWs).
+%% ... the words of the class's lines, those of a template's instance and a constructor's at its use aside, which stand after them
+dr_co_take([], _, _, [], [], []).
+dr_co_take([W|Ws], D, Cl, Pre, In, Post) :- Cl = r(A, B, Ts), W = w(X, P, L), ( X = '$inst'(on(_)) -> D1 is D + 1 ; X = '$inst'(off) -> D1 is D - 1 ; D1 = D ),
+    (   D =:= 0, D1 =:= 0, P == none, integer(L), dr_co_within(X, L, A, B, Ts), \+ X = ctor_use(_) -> In = [W|In1], dr_co_take(Ws, D1, Cl, Pre0, In1, Post0), ( Pre0 = [] -> Pre = [], Post = Post0 ; Pre = [], append(Pre0, Post0, Post) )
+    ;   dr_co_take(Ws, D1, Cl, Pre0, In, Post0), ( In = [_|_] -> Pre = [W|Pre0], Post = Post0 ; Pre = [], append([W|Pre0], Post0, Post) ) ).
+dr_co_group(X, L, Gs, Ts, G) :- findall(k(G1, C1), ( member(g(C1, C2, G1), Gs), L >= C1 >> 24, L =< C2 >> 24 ), Gs0), sort(Gs0, Gs1),
+    (   Gs1 == [] -> G = k(0, 0)
+    ;   dr_co_place(X, L, Ts, C) -> ( member(g(C1, C2, G1), Gs), C >= C1, C =< C2 -> G = k(G1, C1) ; G = k(0, 0) )
+    ;   Gs1 = [G] ).
+%% ... the token of a conversion's constant, the one of its line
+dr_co_place(X, L, Ts, C) :- dr_conv_text(X, A), ( X = lit_conv(float, _, _, _) -> Kf = floatf ; Kf = float ), findall(C0, ( member(tok(K, V, C0), Ts), number(V), ( float(V) -> K == Kf ; true ), C0 >> 24 =:= L, term_to_atom(V, A1), A1 == A ), [C]).
+dr_co_within(X, L, A, B, Ts) :- L0 is A >> 24, L1 is B >> 24, L >= L0, L =< L1, \+ ( ( L =:= L0 ; L =:= L1 ), dr_co_place(X, L, Ts, C), \+ ( C >= A, C =< B ) ).   % of the class, not beside it on its first or its last line
+%% ... the file's classes, c(First line, Last line, [g(First, Last, Kind)]): 1 a default argument, 2 a default member initializer, 3 a body
+dr_co_top([], []).
+dr_co_top([tok(kw, K, L)|Ts], Cs) :- memberchk(K, [class, struct, union]), dr_co_head(Ts, 0, Ts1), !, dr_co_body(Ts1, L, B, Gs, Ts2), Cs = [c(L, B, Gs)|Cs1], dr_co_top(Ts2, Cs1).
+dr_co_top([tok(p, ')', _)|Ts], Cs) :- dr_co_to_brace(Ts, 6, Ts1), !, dr_co_skip(Ts1, 1, _, Ts2), dr_co_top(Ts2, Cs).   % a function's body
+dr_co_top([_|Ts], Cs) :- dr_co_top(Ts, Cs).
+dr_co_to_brace([tok(p, '{', _)|Ts], _, Ts) :- !.
+dr_co_to_brace([tok(K, V, _)|Ts], N, Ts1) :- N > 0, \+ ( K == p, memberchk(V, [';', ',', ')', '(', '=', '}']) ), N1 is N - 1, dr_co_to_brace(Ts, N1, Ts1).
+%% a class's head to its brace: its name, `final', its bases with their template's arguments
+dr_co_head([tok(p, '{', _)|Ts], 0, Ts) :- !.
+dr_co_head([tok(K, V, _)|Ts], D, Ts1) :- ( K == p -> ( V == '<' -> D1 is D + 1 ; V == '>' -> D > 0, D1 is D - 1 ; memberchk(V, [':', '::', ',', '*', '&']) -> D1 = D ) ; memberchk(K, [id, kw, int]) -> D1 = D ), dr_co_head(Ts, D1, Ts1).
+%% its items to its closing brace
+dr_co_body([tok(p, '}', B)|Ts], _, B, [], Ts) :- !.
+dr_co_body([tok(_, A, _), tok(p, ':', _)|Ts], L, B, Gs, Rest) :- memberchk(A, [public, private, protected]), !, dr_co_body(Ts, L, B, Gs, Rest).
+dr_co_body([tok(p, ';', _)|Ts], L, B, Gs, Rest) :- !, dr_co_body(Ts, L, B, Gs, Rest).
+dr_co_body(Ts, L, B, Gs, Rest) :- Ts = [_|_], dr_co_item(Ts, i(no, no, none), Gs, Gs1, Ts1), dr_co_body(Ts1, L, B, Gs1, Rest).
+%% an item: i(static or a typedef, a parameter list passed, the token before)
+dr_co_item([tok(p, ';', _)|Ts], _, Gs, Gs, Ts) :- !.
+dr_co_item([tok(p, '}', L)|Ts], _, Gs, Gs, [tok(p, '}', L)|Ts]) :- !.
+dr_co_item([tok(kw, K, _)|Ts], i(S, no, _), Gs0, Gs, Rest) :- memberchk(K, [class, struct, union]), dr_co_head(Ts, 0, Ts1), !, dr_co_body(Ts1, 0, _, Gs1, Ts2), append(Gs1, Gs2, Gs0), dr_co_item(Ts2, i(S, no, k), Gs2, Gs, Rest).
+dr_co_item([tok(kw, enum, _)|Ts], i(S, no, _), Gs0, Gs, Rest) :- dr_co_head(Ts, 0, Ts1), !, dr_co_skip(Ts1, 1, _, Ts2), dr_co_item(Ts2, i(S, no, k), Gs0, Gs, Rest).
+dr_co_item([tok(p, '(', L)|Ts], i(S, _, _), Gs0, Gs, Rest) :- !, dr_co_params(Ts, 1, none, L, Gs0, Gs1, Ts1), dr_co_item(Ts1, i(S, yes, ')'), Gs1, Gs, Rest).
+dr_co_item([tok(p, ':', L)|Ts], i(_, yes, _), [g(L, E, 3)|Gs], Gs, Rest) :- !, dr_co_inits(Ts, E, Rest).   % a constructor's initializers and body
+dr_co_item([tok(p, '{', L)|Ts], i(S, F, _), Gs0, Gs, Rest) :- !, dr_co_skip(Ts, 1, E, Ts1), ( F == yes -> Gs0 = [g(L, E, 3)|Gs], Rest = Ts1 ; ( S == yes -> Gs1 = Gs0 ; Gs0 = [g(L, E, 2)|Gs1] ), dr_co_item(Ts1, i(S, F, '}'), Gs1, Gs, Rest) ).
+dr_co_item([tok(p, '=', L)|Ts], i(S, F, _), Gs0, Gs, Rest) :- !, dr_co_value(Ts, 0, L, E, Ts1), ( ( S == yes ; F == yes ) -> Gs1 = Gs0 ; Gs0 = [g(L, E, 2)|Gs1] ), dr_co_item(Ts1, i(S, F, '='), Gs1, Gs, Rest).
+dr_co_item([tok(_, V, _)|Ts], i(S0, F, _), Gs0, Gs, Rest) :- ( memberchk(V, [static, typedef, using]) -> S = yes ; S = S0 ), dr_co_item(Ts, i(S, F, V), Gs0, Gs, Rest).
+dr_co_skip([tok(p, V, L)|Ts], D, E, Rest) :- memberchk(V, ['{', '}']), !, ( V == '{' -> D1 is D + 1 ; D1 is D - 1 ), ( D1 =:= 0 -> E = L, Rest = Ts ; dr_co_skip(Ts, D1, E, Rest) ).
+dr_co_skip([_|Ts], D, E, Rest) :- dr_co_skip(Ts, D, E, Rest).
+%% a value to its `,' or `;'
+dr_co_value([T|Ts], D, L0, E, Rest) :- T = tok(K, V, L), ( K == p, D =:= 0, memberchk(V, [',', ';', '}']) -> E = L0, Rest = [T|Ts] ; ( K == p, memberchk(V, ['(', '{', '[']) -> D1 is D + 1 ; K == p, memberchk(V, [')', '}', ']']) -> D1 is D - 1 ; D1 = D ), dr_co_value(Ts, D1, L, E, Rest) ).
+%% a parameter list, its default arguments
+dr_co_params([tok(p, ')', L)|Ts], 1, Df, _, Gs0, Gs, Ts) :- !, ( Df == none -> Gs = Gs0 ; Gs0 = [g(Df, L, 1)|Gs] ).
+dr_co_params([tok(p, ',', L)|Ts], 1, Df, _, Gs0, Gs, Rest) :- Df \== none, !, Gs0 = [g(Df, L, 1)|Gs1], dr_co_params(Ts, 1, none, L, Gs1, Gs, Rest).
+dr_co_params([tok(p, '=', L)|Ts], 1, _, _, Gs0, Gs, Rest) :- !, dr_co_params(Ts, 1, L, L, Gs0, Gs, Rest).
+dr_co_params([tok(K, V, L)|Ts], D, Df, _, Gs0, Gs, Rest) :- ( K == p, memberchk(V, ['(', '{', '[']) -> D1 is D + 1 ; K == p, memberchk(V, [')', '}', ']']) -> D1 is D - 1 ; D1 = D ), dr_co_params(Ts, D1, Df, L, Gs0, Gs, Rest).
+%% a constructor's initializers, whose braces follow a name, and its body's, which follow a `)' or a `}'
+dr_co_inits(Ts, E, Rest) :- dr_co_inits(Ts, none, E, Rest).
+dr_co_inits([tok(p, '{', _)|Ts], Pv, E, Rest) :- !, dr_co_skip(Ts, 1, E1, Ts1), ( memberchk(Pv, [')', '}']) -> E = E1, Rest = Ts1 ; dr_co_inits(Ts1, '}', E, Rest) ).
+dr_co_inits([tok(_, V, _)|Ts], _, E, Rest) :- dr_co_inits(Ts, V, E, Rest).
+%% `signed char c = 300; struct S { static constexpr signed char k = 301; };' on one line: the object's constant stands before the brace that
+%% opens the class, each found once on the line; a default member initializer in that class is said after the member's, at the class's end
+dr_conv_before(WX, GX, L) :- dr_conv_text(WX, A), dr_conv_text(GX, B), nb_current('$ccl_src_file', F), dr_file_lines(F, Ss), nth1(L, Ss, S0), string_codes(S0, Cs), atom_codes(S, Cs), dr_once_in(S, A, PA), dr_once_in(S, B, PB), PA < PB,
+    N is PB - PA, sub_atom(S, PA, N, _, M), findall(x, sub_atom(M, _, 1, _, '{'), Os), findall(x, sub_atom(M, _, 1, _, '}'), Xs), length(Os, O), length(Xs, X), O > X.
+dr_conv_text(const_conv(_, _, V, _, _), A) :- atomic(V), atom_length(V, N), sub_atom(V, 0, N, 0, A).
+dr_conv_text(lit_conv(_, _, V, _), A) :- atomic(V), atom_length(V, N), sub_atom(V, 0, N, 0, A).
+dr_once_in(S, A, P) :- findall(P0, ( sub_atom(S, P0, N, _, A), P1 is P0 + N, \+ ( sub_atom(S, P1, 1, _, C), \+ memberchk(C, [';', ',', ' ', ')', '}']) ) ), [P]).
 dr_ptr_warn_tail(sign, ' converts between pointers to integer types with different sign', ' [-Wpointer-sign]').
 dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where one is of the unique plain \'char\' type and the other is not', ' [-Wpointer-sign]').
 dr_ptr_warn_tail(discards, ' discards qualifiers', ' [-Wincompatible-pointer-types-discards-qualifiers]').

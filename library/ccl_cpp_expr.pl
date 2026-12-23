@@ -1715,7 +1715,8 @@ cpp_prvalue_temp(X, X, _, _, _).
 %% function that returns a guard ran no destructor, and each such call left its object's memory
 cpp_dropped(comma(A, B0), comma(A, B)) :- !, cpp_dropped(B0, B).
 cpp_dropped(E, E1) :- ( E = cast(T, X) ; E = ccast(_, T, X) ), cpp_class_of_type(T, _), !, cpp_dropped(X, E1).
-cpp_dropped(X, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, id(Tmp))]))) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_member_prvalue(X, T, Dtor), !,
+cpp_dropped(X, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, id(Tmp))]))) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !,   % a value whose type is not told here, `std::swap(a, b)' of two exception_ptr whose name's table entry is the template's, is no object of the statement's (it was `template_argument_free')
+   
     ccl_gensym('$tmpv', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_dropped(X, X).
 %% ... A CONDITIONAL OF TWO SUCH CALLS TOO (1.6.152; [expr.cond]/7, a prvalue of the class): `(c ? lit(5) : lit(6)).v' never destroyed the
