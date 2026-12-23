@@ -939,19 +939,22 @@ ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_sco
 %% then `union S u;', a parameter `union S *p', a block's `enum S e;' and a definition after a forward declaration of another kind are clang's
 %% `use of 'S' with tag type that does not match previous declaration' with its note; only two definitions were compared
 %% (ccl_redef_tag/8), and each other form was built. The parser notes each tag's definition and lone declaration, t(Depth, Tag, Kind, File,
-%% Line); a block's go with its scope, and one of a road that the read left, on a later line than the tag's, is none. A definition and
+%% Line), under the tag's name in a named table (ccl_nm_put/3: one list of every tag was walked at each use of one and at each block's
+%% end, 2,000 enumerations 4 million steps); a block's, whose names '$ccl_tag_blocks' holds, go with its scope, and one of a road that the read left, on a later line than the tag's, is none. A definition and
 %% a declaration alone are held to their own scope's, a use to the innermost's
 ccl_tag_kind(_, N, S, S) :- ccl_lang(cpp), ( N == tuple_size ; S = [tok(p, '::', _), tok(id, tuple_size, _)|_] ), \+ nb_current('$ccl_lib_unit', yes), !, nb_setval('$ccl_own_tuple_size', yes).   % the program's own tuple protocol, asked of a binding over a plain struct (1.6.196, ccl_bindings_decl/5)
 ccl_tag_kind(K, N, S, S) :- nb_setval('$ccl_tag_was', none), ( ccl_lang(c), atom(N), \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, P, L)|_] -> ccl_tag_kind_(K, N, P, L) ; true ).
-ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( nb_current('$ccl_tag_kinds', Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
+ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( ccl_nm_get('$ccl_tag_kinds', N, Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
     (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \== K -> ccl_here(F, _), ccl_refuse_noted_on(F, L, ['use of \'', N, '\' with tag type that does not match previous declaration'], [n(F0, L0, ['previous use is here'])]), nb_setval('$ccl_tag_was', K0)   % ... the redefinition of a file's second definition is the walk's (ccl_redef_tag/6)
-    ;   Own == yes, \+ ( P == '{', nb_current('$ccl_tag_defs', Df), memberchk(D-N, Df) ) -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; nb_setval('$ccl_tag_kinds', [t(D, N, K, F, L)|Es1]) )   % its last declaration's place, clang's `previous use'
-    ;   true ), ( P == '{' -> ( nb_current('$ccl_tag_defs', Df0) -> true ; Df0 = [] ), nb_setval('$ccl_tag_defs', [D-N|Df0]) ; true ).
+    ;   Own == yes, \+ ( P == '{', atomic_list_concat([D, ':', N], DN), ccl_nm_get('$ccl_tag_defs', DN, _) ) -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; ccl_nm_put('$ccl_tag_kinds', N, [t(D, N, K, F, L)|Es1]), ( D > 0 -> ( nb_current('$ccl_tag_blocks', Bs) -> true ; Bs = [] ), nb_setval('$ccl_tag_blocks', [D-N|Bs]) ; true ) )   % its last declaration's place, clang's `previous use'
+    ;   true ), ( P == '{' -> atomic_list_concat([D, ':', N], DN1), ccl_nm_put('$ccl_tag_defs', DN1, yes) ; true ).
 ccl_tag_innermost([], _, _, _, B, B) :- B \== none.
 ccl_tag_innermost([E|Es], N, D, Own, B0, B) :- ( E = t(D1, N, _, _, L1), ( D1 =:= 0 -> true ; D1 =< D, nb_getval('$ccl_tag_line', L), L1 < L ), ( Own == yes -> D1 =:= D ; true ), ( B0 == none -> true ; B0 = t(D2, _, _, _, _), D1 > D2 ) -> B1 = E ; B1 = B0 ), ccl_tag_innermost(Es, N, D, Own, B1, B).
 %% ... and a use that is refused is one of the earlier kind, as clang goes on
 ccl_tag_kind_was(K0, K, S, S) :- ( memberchk(K0, [struct, union]), nb_current('$ccl_tag_was', K1), memberchk(K1, [struct, union]), \+ S = [tok(p, '{', _)|_] -> K = K1 ; K = K0 ).
-ccl_tag_kinds_leave(S1) :- ( nb_current('$ccl_tag_kinds', Es), Es \== [] -> length(S1, D), ccl_tags_within(Es, D, Es1), ( Es1 == Es -> true ; nb_setval('$ccl_tag_kinds', Es1) ) ; true ).
+ccl_tag_kinds_leave(S1) :- ( nb_current('$ccl_tag_blocks', Bs), Bs \== [] -> length(S1, D), ccl_tags_within(Bs, D, Bs1), ( Bs1 == Bs -> true ; nb_setval('$ccl_tag_blocks', Bs1), ccl_tags_drop(Bs, D) ) ; true ).
+ccl_tags_drop([], _).
+ccl_tags_drop([D1-N|Bs], D) :- ( D1 > D, ccl_nm_get('$ccl_tag_kinds', N, Es) -> ccl_tags_within(Es, D, Es1), ccl_nm_put('$ccl_tag_kinds', N, Es1) ; true ), ccl_tags_drop(Bs, D).
 ccl_tags_within([], _, []).
 ccl_tags_within([E|Es], D, Us) :- ( arg(1, E, D1), D1 > D -> Us = Us1 ; Us = [E|Us1] ), ccl_tags_within(Es, D, Us1).
 %% a block's constants leave with it (ccl_note_block_constants/2), and in C its typedefs (ccl_block_typedefs/1, 1.6.2)
@@ -1666,7 +1669,7 @@ ccl_cpp_ub(E, U) :- ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', y
 ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), !, forall(( member(var(N, _, E), Ds), atom(N), compound(E) ), ccl_cpp_ub_check(L, E, ['constexpr variable \'', N, '\' must be initialized by a constant expression'])).
 ccl_cpp_ub_vars(_, _, _).
 ccl_comma_at(L, E, S, Mode) :- \+ nb_current('$ccl_lib_unit', yes), integer(L), compound(E), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !,
-    findall(N, ( ccl_comma_walk(E, N), \+ ( Mode == lowered, N = alignof(_) ) ), Ns), ( S == none -> P = none ; length(S, P) ), ccl_comma_put(Ns, F, L, P, 0).
+    findall(N, ( ccl_comma_walk(E, N), \+ ( Mode == lowered, N = alignof(_) ) ), Ns), ( Ns == [] -> true ; ( S == none -> P = none ; length(S, P) ), ccl_comma_put(Ns, F, L, P, 0) ).   % its place, the tokens after it counted, where it has one (1.6.196)
 ccl_comma_at(_, _, _, _).
 ccl_comma_put([], _, _, _, _).
 ccl_comma_put([N|Ns], F, L, P, I) :- ( P == none -> K = none ; K = F-P-I ), ( nb_getval('$ccl_scope', []) -> Sc = file ; Sc = block ),
