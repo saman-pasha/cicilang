@@ -49,6 +49,8 @@ cpp_expr(Ctx, udl(Sfx, Lit), E) :- cpp_udl_raw(Sfx, Lit, G), !, cpp_expr(Ctx, G,
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- !, cpp_udl_args(Lit, As), length(As, K), length(Qs, K), cpp_free_operator(literal(Sfx), Qs, Name), cpp_udl_check(Sfx, Lit), cpp_expr(Ctx, call(id(Name), As), E).
 %% A LITERAL OPERATOR TEMPLATE CALLED BY ITS NAME WITH ITS ARGUMENTS WRITTEN ([over.literal]/5; 1.6.98), `operator""_t<'1', '2'>()', is
 %% the template keyed as a free operator of no parameter, as `12_t' calls it (cpp_udl_raw/3); its read was `syntax error'
+cpp_expr(Ctx, call(id(operator(Op)), As), E) :- nb_getval('$cpp_in_lib', no), \+ cpp_alloc_op(Op), Op \= literal(_), Op \= conv(_), Op \== '()', Op \== '[]', Op \== '->', Op \== '=',
+    \+ ( Ctx \== none, catch(cpp_has_member(Ctx, operator(Op)), _, fail) ), !, cpp_free_operator(Op, As, N), cpp_expr(Ctx, call(id(N), As), E).   % A FREE OPERATOR CALLED BY ITS NAME, `operator+(s, t)' (1.6.196; [over.oper.general]/5): it was `undeclared(operator(+))'
 cpp_expr(Ctx, call(tmpl(operator(literal(Sfx)), Ts), As), E) :- atom(Sfx), cpp_free_operator(literal(Sfx), [], TN), catch('$cpp_tmpl'(TN, _, _), _, fail), !, cpp_expr(Ctx, call(tmpl(TN, Ts), As), E).
 %% A BIT-FIELD OF AN ANONYMOUS UNION IS THE MEMBER OF THE UNION'S OBJECT (1.6.134; [class.union.anon]/1): no reference names a
 %% bit-field's place, so each use of the name is written `<object>.name' here -- a block's by the mark in its frame, which an
@@ -1471,6 +1473,7 @@ cpp_call(Ctx, scoped(Path, M), As, _) :- catch(cpp_scope_class(Path, C), _, fail
 cpp_call(_, id(N), Args, V) :- ccl_builtin_trait(N), !, cpp_trait(N, Args, V).                 % __is_same(T, U): the compiler's trait, decided here
 cpp_call(_, operator(Op), As, E) :- cpp_operator_new(Op, As, E), !.                           % `::operator new(n)' written out: the allocation the lowering already has
 cpp_call(_, scoped(_, operator(Op)), As, E) :- cpp_operator_new(Op, As, E), !.
+cpp_call(Ctx, scoped(P, operator(Op)), As, E) :- nb_getval('$cpp_in_lib', no), ( P == [global] -> true ; is_list(P), catch(cpp_ns_only(P), _, fail) ), \+ cpp_alloc_op(Op), cpp_free_operator(Op, As, N), !, cpp_call(Ctx, id(N), As, E).   % `n::operator+(a, b)', `::operator+(a, b)' (1.6.196; [over.match.oper]/2's function form): it was `undeclared(operator(+))'
 cpp_call(_, id(N), As, E) :- cpp_builtin_call(N, As, E), !.                                   % the compiler's own builtins libc++ calls, answered as this compiler can
 cpp_call(Ctx, memptr_get(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F),      % `(x.*pm)(args)' ([expr.mptr.oper]), written out by a program
     ( cpp_memptr_call(F, X, As, E) -> true ; cpp_refuse(0, pointer_to_member_call) ).
@@ -1958,6 +1961,7 @@ cpp_int_ptr_pair(PT0, A) :- cpp_param_ref(PT0, PT), \+ cpp_null_to_pointer(PT, A
 %% and of a pointee that is no plain type are reached by no program found (RULES.md's Not done)
 cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT),
     ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA), cpp_misfit_kinds(RT, RA, AT1), !.
+cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A), cpp_ref_class_drops(PT0, A, _), !.   % ... A CONST OBJECT OF A CLASS FOR A NON-CONST LVALUE REFERENCE TO IT (1.6.196): `f(k)' of `int f(S &)' over a `const S k' built
 cpp_type_misfit_pair(PT0, A) :- A == nullptr, cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), cpp_nullptr_misfit(RT), !.   % ... `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PARAMETER (1.6.74, cpp_nullptr_misfit/1): `f(nullptr)' of `int f(int)' built
 cpp_type_misfit_pair(PT0, A) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), _).   % A BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT TAKE (1.6.65): `h({})' of `int h(R)' over a reference member, `no matching function for call to 'h''
 cpp_type_misfit_pair(PT0, A) :- A \= str(_), \+ cpp_void_null(A), cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA),   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64): `f(v)' and `f(&c)' of `int f(int *)'
@@ -2370,6 +2374,7 @@ cpp_object_unfit(F1, As, C) :- cpp_class_of_type_of(F1, C), \+ cpp_method(C, ope
 cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call(Ctx, F, As, E).   % `(g)(a)' looks in no argument's namespace (1.6.22, the reader's paren_callee/1)
 cpp_call_adl(_, id(F), As, E) :- atom(F), cpp_dep_adl_only(F, As, Ks), !, ( member(K, Ks), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail) -> E = E0 ; nb_current('$cpp_line', L), cpp_refuse_prog(dep_unfound(F, L)) ).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined(F, As, K, Ps), !, cpp_fn_defined(K, Ps, D), cpp_free_call(K, Ps, D, As, E).   % the argument's namespace's overload where it wins (1.6.22, cpp_adl_joined/4)
+cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined_tmpl(F, As, K), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail), !, E = E0.
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), cpp_adl_own_key(Ctx, F, As, K), cpp_adl_call(K, As, E0), !, E = E0.
 cpp_call_adl(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).
 cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(N), _, fail), \+ cpp_member_scope(Ctx, N),
@@ -2392,13 +2397,23 @@ cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(
 cpp_adl_joined(F, As, K, Ps) :- length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
     findall(K1-Ps0, ( member(K1, [F|Ks]), catch(cpp_fn_ready(K1), _, fail), '$cpp_fn'(K1, _, Ps0, _, O), \+ cpp_fn_hidden(K1, O, As), \+ cpp_blk_hidden(K1, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), KCs),
-    findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie(F, Cands, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
+    findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie(F, KCs, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
+%% ... A FUNCTION TEMPLATE OF THE ARGUMENT'S NAMESPACE JOINS THE ORDINARY PLAIN ONES (1.6.196; [over.match.best]/2: a template's exact instance is
+%% better than a plain function that converts): `q(n::a)' beside the file's `int q(int)' and `n::q<T>(T)' called the file's, 90 for 9, with
+%% no word. Asked in the program's code where the bare name has no template and no plain candidate takes the arguments exactly
+cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ catch(cpp_template(F, _, _), _, fail), length(As, N),
+    findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ), Ks0), sort(Ks0, Ks), member(K, Ks), catch(cpp_template(K, _, _), _, fail),
+    \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ), !.
 %% ... AND TWO OF THE JOINED SET THAT TAKE THE ARGUMENTS EXACTLY AND RANK ALIKE ARE AMBIGUOUS (1.6.72; [over.ics.rank]/3.2, the
 %% exact overloads' ties of 1.6.52 over one name's keys): `using N::f;' beside the file's `f(int &)', `N::f(int)' and an lvalue
 %% `int', took the file's, where clang++ says `call to 'f' is ambiguous'
-cpp_joined_tie(F, Cands, As) :- nb_getval('$cpp_in_lib', no), length(As, N), findall(C, ( member(C, Cands), cpp_exact_count(C, N, none, C1), cpp_exact_params(C1, As) ), Ex),
-    cpp_exact_keyed(Ex, [], Ks), Ks = [_, _|_], \+ ( member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) ), !, cpp_refuse_prog(ambiguous_call(F)).
+%% ... and each function is its own, two of one parameter list too (1.6.196): the file's `int f(n::S)' beside `n::f(S)', which was called
+cpp_joined_tie(F, KCs, As) :- nb_getval('$cpp_in_lib', no), length(As, N), findall(K, ( member(K-_, KCs) ), Fs0), sort(Fs0, Fs),
+    findall((K-Pk)-C, ( member(K, Fs), findall(C1, ( member(K-C1, KCs), cpp_exact_count(C1, N, none, C2), cpp_exact_params(C2, As) ), Ex), cpp_exact_keyed(Ex, [], EKs), member(Pk-C, EKs) ), Ks), Ks = [_, _|_],
+    \+ ( member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) ), !, cpp_ambig_note(F, Ks), cpp_refuse_prog(ambiguous_call(F)).
 cpp_joined_tie(_, _, _).
+%% clang++'s `candidate function' at each of the tied, where the file declares no other of the name (1.6.196)
+cpp_ambig_note(F, Ks) :- ( length(Ks, CN), nb_current('$cpp_line', L), integer(L), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ) -> cpp_bare_name(F, N), nb_setval('$ir_fail_note', ambig(N, L, CN)) ; true ).
 cpp_adl_arg_class(A, C) :- catch(cpp_class_of_type_of(A, C0), _, fail), !, cpp_adl_assoc(C0, C).
 cpp_adl_arg_class(A, C) :- catch(cpp_arg_type(A, T), _, fail), ccl_unref(T, T1), catch(ccl_resolve_type(T1, R), _, fail),
     cpp_adl_type_classes(R, 0, C0), cpp_adl_assoc(C0, C).
@@ -3086,6 +3101,7 @@ cpp_enum_operator_call(Op, A, Args, E) :-
     member(En, Ens), ( cpp_enum_operand(A, En) -> true ; Args = [B], cpp_enum_operand(B, En) ), !,
     cpp_enum_args([A|Args], En, As1),
     catch(cpp_call(none, id(Name), As1, E), error(not_lowered(_), _), fail), E = call(id(F), _), atom(F), ccl_declared(F, fn(_, Ps, _)),
+    \+ cpp_op_hidden(Name, F, As1),   % ... nor one that a nearer namespace's hides (1.6.196)
     \+ catch(cpp_operands_misfit(Ps, As1), error(not_lowered(_), _), fail), !.   % ... and only where its parameters take the operands (1.6.6), as a free operator over a class: `a.m | c' of an int and a Color, beside `Mask operator|(Mask, Color)', is the built-in operator, where the free one was called and refused, `no conversion from 'int' to 'Mask''
 %% ... AND A HEADER'S OPERATORS JOIN, its templates among them (0.127): a SCOPED enum has no built-in arithmetic, `~b' of a
 %% `std::byte' is libc++'s `operator~(byte)' and `b << 1' its `operator<<(byte, _Integer)' template; with the enum promoted
@@ -3155,7 +3171,18 @@ cpp_free_operator_call(Op, A, Args, E) :-
     (   catch(cpp_call(none, id(Name), [A|Args], E0), error(not_lowered(W), H), ( W = instance_refused(_, _) -> throw(error(not_lowered(W), H)) ; cpp_trace(free_op_refused(Name, W)), fail ))   % a held candidate's body refused: the refusal, never the plain form
     ->  true ; cpp_trace(free_op_none(Name)), fail ),
     ( E0 = call(id(F0), _), ccl_declared(F0, fn(_, Ps, _)) -> true ; cpp_trace(free_op_undeclared(Name, E0)), fail ),
+    \+ cpp_op_hidden(Name, F0, [A|Args]),
     ( catch(cpp_operands_misfit(Ps, [A|Args]), error(not_lowered(_), _), fail) -> cpp_trace(free_op_unfit(Name, F0)), fail ; E = E0 ).
+%% ... NOT ONE THAT A NEARER NAMESPACE'S OPERATOR HIDES (1.6.196; [over.match.oper]/3.2, [basic.lookup.unqual]/1: the operator's name is looked up
+%% from the expression's scope outwards and the first namespace that declares one ends the lookup): `namespace b { int operator+(K, K); int g(a::S
+%% t, a::S s) { return t + s; } }' takes no `int operator+(a::S, a::S)' of the file, clang++'s `invalid operands to binary expression'; it was
+%% called. An operand's class or enumeration of the operator's own namespace finds it still ([basic.lookup.argdep]); a unit that declares an
+%% operator by a using-declaration or that names a namespace in a using-directive is not asked
+cpp_op_hidden(N, F, As) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ns_at', Cur0), Cur0 \== [], cpp_ns_named_path(Cur0, Cur), Cur \== [],
+    findall(X, ( catch('$cpp_op_ns'(N, _, X), _, fail), X \== [], append(X, _, Cur) ), Xs0), Xs0 \== [], findall(L-X, ( member(X, Xs0), length(X, L) ), Xs1), msort(Xs1, Xs2), last(Xs2, _-Near),
+    catch('$cpp_op_ns'(N, K, FP), _, fail), ( F == N -> \+ ( catch('$cpp_op_ns'(N, K2, _), _, fail), K2 \== K ) ; atomic_list_concat([N, '.', K], F) ), !,
+    append(FP, [_|_], Near), \+ ( member(A, As), cpp_adl_arg_class(A, C), ( cpp_own_class_path(C, CP) -> CP == FP ; true ) ),
+    \+ nb_current('$ccl_op_using', yes).
 %% ... ONE WHOSE PARAMETERS TAKE THE OPERANDS, or none ([over.match.viable]/3; 1.6.1, a binary one since 1.6.6): the call's
 %% road takes a lone candidate by its count alone, so `-m' over a class with `operator double()', beside a free `W
 %% operator-(W)', called it and was refused, `no conversion from 'M' to 'W'', and `+m' beside `int operator+(E)' over a

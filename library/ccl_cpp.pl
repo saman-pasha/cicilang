@@ -94,7 +94,7 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_static_places(Units0x), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, cpp_tls_units(Units9, Units).   % a thread's objects through their accessors (1.6.196)
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
 %% being walked, where clang++ says `use of undeclared identifier 'nope'' at the definition. It is asked of the program's function
@@ -124,6 +124,25 @@ cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0
     ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
 cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
+%% A STATIC DATA MEMBER OF A LOCAL CLASS OR OF AN UNNAMED ONE (1.6.196; [class.local]/3, [class.static.data]/2) is clang++'s `static data member
+%% 'x' not allowed in local struct 'q'' or `... in anonymous struct', each at its line: `struct { static const int x = 4; } a;' built. The scope
+%% that decides is the innermost of a function and a class of no name, a typedef's among them; asked where the reader noted a static data
+%% member of the program's ('$ccl_mlines'), over the program's text, a template's body once
+cpp_static_places(Units) :- nb_current('$ccl_mlines', Ls), member(m(_, T0, _), Ls), cpp_static_typed(T0), !,
+    findall(k(N, T)-W, ( member(unit(Is), Units), member(I, Is), I \= include(_, _, _), cpp_static_place(I, file, N, T, W) ), Ps), cpp_static_lines(Ps, [], Ls, Fs00), findall(F, ( append(A, [F|_], Fs00), \+ memberchk(F, A) ), Fs0), keysort(Fs0, Fs),
+    forall(member(L-W, Fs), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H), cpp_static_say(L1, W), nb_setval('$ir_fail_file', none) ; cpp_static_say(L, W) )).
+cpp_static_places(_).
+%% ... each with its line: the k-th static member of a name and a type stands at the k-th line that the reader noted for them
+cpp_static_lines([], _, _, []).
+cpp_static_lines([k(N, T)-W|Ps], Seen, Ls, Fs) :- findall(x, ( member(k(N, T1), Seen), T1 =@= T ), Xs), length(Xs, K), findall(X, ( member(m(N, T2, X), Ls), T2 =@= T ), Ls0), sort(Ls0, Ls1),
+    ( W \== ok, Ls1 \== [] -> ( nth0(K, Ls1, L) -> true ; last(Ls1, L) ), Fs = [L-W|Fs1] ; Fs = Fs1 ), cpp_static_lines(Ps, [k(N, T)|Seen], Ls, Fs1).
+cpp_static_say(L, W) :- E = error(not_lowered(W), where(file, line(L))), ( ir_rc_on -> ir_rc_pend(E, file) ; throw(E) ).
+cpp_static_place(T, C, N, MT, W) :- compound(T),
+    (   ( T = class(K, CN, Bs, Ms) -> true ; T =.. [K, CN, Ms], memberchk(K, [struct, union]), Bs = [] ), is_list(Ms) -> ( CN == anon -> C1 = anon(K) ; C1 = C ),
+        (   member(M, Ms), ( M = member(MT0, N0, _), atom(N0), cpp_static_typed(MT0) -> MT = MT0, N = N0, ( C1 == file -> W = ok ; C1 = anon(K1) -> W = static_unnamed(N, K1) ; W = static_local(N, K, CN) ) ; cpp_static_place(M, C1, N, MT, W) )
+        ;   member(M, Bs), cpp_static_place(M, C1, N, MT, W) )
+    ;   functor(T, F, _), memberchk(F, [function, method, ctor, dtor, lambda]) -> arg(_, T, A), cpp_static_place(A, local, N, MT, W)
+    ;   arg(_, T, A), cpp_static_place(A, C, N, MT, W) ).
 %% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
 %% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
 %% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
@@ -501,6 +520,20 @@ cpp_default_ctor_fault(T0, I, ref_member_temp_at(N, CL)) :- cpp_object_class(T0,
 %% of type 'int &' uninitialized', the type as it names it. Each built, the reference's slot zero
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ref_fault(T0, Items, W).
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ptr_fault(T0, Items, W).   % ... and its pointer member's item of another pointer (1.6.64), below
+%% ... AND A BRACED LIST WITH ITEMS FOR A CLASS THAT IS NO AGGREGATE FOR A PRIVATE OR PROTECTED PART ALONE, AND HAS NO CONSTRUCTOR (1.6.196;
+%% [dcl.init.aggr]/1.2, [dcl.init.list]/3.7; cpp_agg_hidden_part/1): `P p{1, 2}', `return {1, 2};', `new P{1, 2}', an argument, an array's
+%% element and an aggregate's member are clang++'s `no matching constructor for initialization of 'P''. One item of the class's own type copies
+cpp_default_ctor_fault(T0, init(Items), W) :- Items \== [], cpp_agg_hidden_fault(T0, Items, W).
+cpp_agg_hidden_fault(T0, Items, W) :- cpp_object_class(T0, _, array, class(_)), !, cpp_object_resolved(T0, arr(_, E)), member(item(_, V), Items), nonvar(V), V = init(Sub), Sub \== [], cpp_agg_hidden_fault(E, Sub, W), !.
+cpp_agg_hidden_fault(T0, Items, W) :- cpp_object_class(T0, _, object, Cls),
+    (   Cls = class(C), cpp_no_agg_implicit(C) -> \+ cpp_agg_one_own(Items), length(Items, N), W = no_constructor(C, N)
+    ;   cpp_agg_parts(Cls, Data, _), \+ ( member(item(D, _), Items), D \== [], D \== none ), findall(V, member(item(_, V), Items), Vs), cpp_agg_hidden_walk(Data, Vs, W) ).
+%% ... the class is an aggregate but for such a part, or has a virtual function or a virtual base and declares no constructor (1.6.196): its
+%% words at a file's object were those of the walk after them
+cpp_no_agg_implicit(C) :- atom(C), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ '$cpp_udecl_ctor'(C), \+ '$cpp_mt'(C, ctor, _, _), \+ ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, _, _, _), Ms), is_list(Qs), memberchk(inherited, Qs) ).
+cpp_agg_hidden_walk([member(MT, _, _)|Ds], [V|Vs], W) :- ( nonvar(V), V = init(Sub), Sub \== [], cpp_agg_hidden_fault(MT, Sub, W) -> true ; cpp_agg_hidden_walk(Ds, Vs, W) ).
+%% ... an item whose type is not known, of a class, or a list of its own copies, or is not judged here
+cpp_agg_one_own([item(_, V)]) :- ( var(V) -> true ; V = init(_) -> true ; catch(cpp_arg_type(V, VT), _, fail), VT \== unknown, ccl_unref(VT, VT1) -> ( cpp_class_of_type(VT1, _) -> true ; catch(cpp_record_type(VT1), _, fail) ) ; true ), !.
 %% the class's own noted fault, or a data member's class's where the class declares no constructor and gives the member no default
 cpp_implicit_default_temp(C, N, CL) :- catch('$cpp_default_temp'(C, N, CL), _, fail), !.
 cpp_implicit_default_temp(C, N, CL) :- atom(C), \+ '$cpp_udecl_ctor'(C), catch(cpp_class_l(C, cls(_, Data, _, Defaults, _)), _, fail), member(member(MT, M, _), Data), \+ memberchk(M-_, Defaults),
@@ -1070,6 +1103,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
+    cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
     cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
@@ -1209,8 +1243,10 @@ cpp_ita_short(N, _, N).
 %% ... A FREE OPERATOR TOO (1.6.147; <operator-name>): `P operator+(const P &, const P &)', the desugaring's `op.plus.2', is
 %% `_ZplRK1PS1_', in a namespace `_ZN3geoplENS_1PES0_'; a literal operator `_Zli3_kmy'. An allocation function is its
 %% symbol already (0.202), and a conversion function is a member
-cpp_note_op_ita(Sto, Op, Ps, V, P) :- is_list(Ps), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), !, cpp_note_ita_(Sto, N, free_op(Op), Ps, V, P).
+cpp_note_op_ita(Sto, Op, Ps, V, P) :- is_list(Ps), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), !, catch(cpp_note_op_ns(N, Ps, P), _, true), cpp_note_ita_(Sto, N, free_op(Op), Ps, V, P).
 cpp_note_op_ita(_, _, _, _, _).
+%% ... and its namespace's path, a function that ordinary lookup finds there (cpp_op_hidden/4, 1.6.196)
+cpp_note_op_ns(N, Ps, P) :- cpp_params_key(Ps, K), cpp_ns_named_path(P, NP), ( catch('$cpp_op_ns'(N, K, NP), _, fail) -> true ; assertz('$cpp_op_ns'(N, K, NP)) ).
 %% ... the names: `F.Key' always, and F alone where one key of it is noted
 %% ... AND A METHOD OF A CLASS OF THE PROGRAM, static or not, by its class's chain and its const (1.6.140; the road of an
 %% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's

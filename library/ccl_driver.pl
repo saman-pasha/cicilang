@@ -2399,6 +2399,8 @@ dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must
 dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must not contain $']).
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
+dr_value_text(static_local(N, K, C), ['static data member ''', N, ''' not allowed in local ', K, ' ''', C, '''']).   % (1.6.196)
+dr_value_text(static_unnamed(N, K), ['static data member ''', N, ''' not allowed in anonymous ', K]).
 dr_value_text(abstract_param(C), ['parameter type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % (1.6.78)
 dr_value_text(ret_only(_), ['functions that differ only in their return type cannot be overloaded']).
 %% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's

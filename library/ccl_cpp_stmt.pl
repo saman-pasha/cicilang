@@ -1079,17 +1079,17 @@ cpp_enum_local_name(L, N, Es0, Name, Es, Map) :- cpp_local_key(L, LK),
     (   '$cpp_localst'(LK-enum-N-Es1, Name0), Es1 == Es0 -> Name = Name0
     ;   ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), ( N == anon -> Name = G ; atomic_list_concat([N, '.', G], Name) ),
         assertz('$cpp_localst'(LK-enum-N-Es0, Name)), cpp_fsig_now(Encl), ( N == anon -> true ; cpp_local_note(named(N), Name, Encl) ) ),
-    ( N == anon -> M0 = [] ; M0 = [tag(N)-Name] ),
+    ( N == anon -> M0 = [] ; M0 = [tag(N)-Name, call(N)-Name] ),
     cpp_enum_local_es(Es0, Name, M0, 0, [], Es, Map).
 %% ... A SCOPED ONE'S ENUMERATORS ARE NO NAMES OF THE BLOCK (1.6.194; [dcl.enum]/11): they keep their names and none is in the map, `int t = 9;
 %% enum class E { t = 5 }; return t;' was 5, the block's t taken for E's
 cpp_enum_local_scoped(enum, _, _, Es, Map, Es, Map) :- !.
-cpp_enum_local_scoped(_, N, Name, Es1, Map1, Es, [tag(N)-Name]) :- findall(A1-id(A), ( member(A-A1, Map1), atom(A) ), Back), cpp_enum_back(Es1, Back, Es).
+cpp_enum_local_scoped(_, N, Name, Es1, Map1, Es, [tag(N)-Name, call(N)-Name]) :- findall(A1-id(A), ( member(A-A1, Map1), atom(A) ), Back), cpp_enum_back(Es1, Back, Es).
 cpp_enum_back([], _, []).
 cpp_enum_back([enumerator(A1, V)|Es1], Back, [enumerator(A, V1)|Es]) :- memberchk(A1-id(A), Back), !, cpp_replace_ids(V, Back, V1), cpp_enum_back(Es1, Back, Es).
 cpp_enum_back([E|Es1], Back, [E|Es]) :- cpp_enum_back(Es1, Back, Es).
 %% ... and the names as a namespace's own function has them, keyed already (cpp_ns_resolve/2): `E' after the block's enumeration is `n.E' there
-cpp_hid_keyed(M0, M) :- findall(X-V, ( member(X0-V, M0), ( X0 = tag(N) -> true ; N = X0 ), atom_concat('.', N, DN), catch('$cpp_ns_own'(K), _, fail), atom(K), sub_atom(K, _, _, 0, DN), ( X0 = tag(_) -> X = tag(K) ; X = K ) ), M1), append(M0, M1, M).
+cpp_hid_keyed(M0, M) :- findall(X-V, ( member(X0-V, M0), ( X0 = tag(N) -> true ; X0 = call(N) -> true ; N = X0 ), atom_concat('.', N, DN), catch('$cpp_ns_own'(K), _, fail), atom(K), sub_atom(K, _, _, 0, DN), ( X0 = tag(_) -> X = tag(K) ; X0 = call(_) -> X = call(K) ; X = K ) ), M1), append(M0, M1, M).
 cpp_enum_local_es([], _, M, _, _, [], M).
 cpp_enum_local_es([enumerator(A, V0)|Es0], Name, M0, Next, Sf, [enumerator(A1, V)|Es], M) :- !, cpp_enum_local_value(V0, M0, Next, Sf, V, K),
     cpp_enum_local_part(Name, P), atom_concat(A, P, A1), ( integer(K) -> Next1 is K + 1, Sf1 = [A1-K|Sf] ; Next1 = none, Sf1 = Sf ), cpp_enum_local_es(Es0, Name, [A-A1|M0], Next1, Sf1, Es, M).
@@ -1114,10 +1114,12 @@ cpp_hid_vars([], _, []).
 cpp_hid_vars([var(N, T0, I0)|Vs0], M, [var(N, T, I)|Vs]) :- !, cpp_hid(T0, M, T), cpp_hid_minus(M, [N], M1), cpp_hid(I0, M1, I), cpp_hid_vars(Vs0, M1, Vs).
 cpp_hid_vars([V0|Vs0], M, [V|Vs]) :- cpp_hid(V0, M, V), cpp_hid_vars(Vs0, M, Vs).
 cpp_hid_minus([], _, []).
-cpp_hid_minus([K-V|M], Ds, M1) :- ( ( K = tag(E) -> true ; E = K ), ( memberchk(E, Ds) -> true ; member(D, Ds), atom_concat('.', D, DD), sub_atom(E, _, _, 0, DD) ) -> M1 = M2 ; M1 = [K-V|M2] ), cpp_hid_minus(M, Ds, M2).
+%% a type that is declared is `tag(N)' beside N in the list: AN OBJECT HIDES NO TYPE OF ITS NAME BEFORE `::' AND AFTER `enum' ([basic.lookup.qual]/1,
+%% [basic.lookup.elab]; 1.6.196), `enum class s { t = 5 }; { int s = 4; s::t; }' was `use of undeclared identifier 's''
+cpp_hid_minus([K-V|M], Ds, M1) :- ( ( ( memberchk(K, Ds) ; K = call(E0), memberchk(E0, Ds) ) -> true ; ( K = tag(E) -> member(tag(D), Ds) ; atom(K), E = K, member(D, Ds), atom(D) ), atom_concat('.', D, DD), sub_atom(E, _, _, 0, DD) ) -> M1 = M2 ; M1 = [K-V|M2] ), cpp_hid_minus(M, Ds, M2).
 %% the names that a statement declares in the scope that it stands in
 cpp_hid_declares(declaration(_, _, B, Vs), Ds) :- !, cpp_hid_var_names(Vs, D1), cpp_hid_spec_names(B, D2), append(D1, D2, Ds).
-cpp_hid_declares(typedef(_, Vs), Ds) :- !, cpp_hid_var_names(Vs, Ds).
+cpp_hid_declares(typedef(_, Vs), Ds) :- !, cpp_hid_var_names(Vs, Ns), findall(D, ( member(N, Ns), ( D = N ; D = tag(N) ) ), Ds).
 cpp_hid_declares(declare(_, B), Ds) :- !, cpp_hid_spec_names(B, Ds).
 cpp_hid_declares(bindings(_, _, Ns, _), Ds) :- !, findall(N, ( member(X, Ns), ( atom(X) -> N = X ; X = pack(N), atom(N) ) ), Ds).
 cpp_hid_declares(decl(B, Vs), Ds) :- !, cpp_hid_declares(declaration(0, none, B, Vs), Ds).
@@ -1125,7 +1127,7 @@ cpp_hid_declares('$splice'(Is), Ds) :- is_list(Is), !, findall(D, ( member(I, Is
 cpp_hid_declares(_, []).
 cpp_hid_var_names(Vs, Ns) :- ( is_list(Vs) -> findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns) ; Ns = [] ).
 cpp_hid_spec_names(base(_, [S]), Ds) :- compound(S), ( S = class(_, N, _, Ms) -> true ; S =.. [K, N, Ms], memberchk(K, [struct, union, enum, enum_class]) ), is_list(Ms), !,
-    ( S = enum(_, _) -> findall(A, member(enumerator(A, _), Ms), As) ; As = [] ), ( N == anon -> Ds = As ; Ds = [N|As] ).
+    ( S = enum(_, _) -> findall(A, member(enumerator(A, _), Ms), As) ; As = [] ), ( N == anon -> Ds = As ; Ds = [N, tag(N)|As] ).
 cpp_hid_spec_names(_, []).
 cpp_hid(T, [], T) :- !.
 cpp_hid(T, _, T) :- \+ compound(T), !.
@@ -1138,11 +1140,12 @@ cpp_hid(scoped(P, X), _, scoped(P, X)) :- !.
 cpp_hid(block(Is0), M, block(Is)) :- is_list(Is0), !, cpp_hid_list(Is0, M, Is).
 cpp_hid(for(L, I0, C0, S0, B0), M, for(L, I, C, S, B)) :- !, cpp_hid_declares(I0, Ds), cpp_hid_minus(M, Ds, M1), ( I0 = decl(BT0, Vs0) -> cpp_hid(BT0, M, BT), cpp_hid_vars(Vs0, M, Vs), I = decl(BT, Vs) ; cpp_hid_stmt(I0, M, M1, I) ),
     cpp_hid(C0, M1, C), cpp_hid(S0, M1, S), cpp_hid(B0, M1, B).
+cpp_hid(call(id(E), As0), M, call(id(N), As)) :- atom(E), memberchk(call(E)-N, M), !, cpp_hid_args(As0, M, As).   % the enumeration's functional cast, `E(x)' (1.6.196; [expr.type.conv]/1), where no object of the name hides it
 cpp_hid(for_each(L, D0, R0, B0), M, for_each(L, D, R, B)) :- !, cpp_hid(R0, M, R),
     ( D0 = var(N, T0, I) -> cpp_hid(T0, M, T), D = var(N, T, I), Ds = [N] ; D0 = bindings(_, Ns) -> D = D0, Ds = Ns ; cpp_hid(D0, M, D), Ds = [] ), cpp_hid_minus(M, Ds, M1), cpp_hid(B0, M1, B).
 cpp_hid(lambda(Cs0, Ps0, R0, B0), M, lambda(Cs, Ps, R, B)) :- !, cpp_hid_param_names(Ps0, D1), findall(N, ( member(C, Cs0), compound(C), C =.. [cap, K, N, _], memberchk(K, [init, init_ref]) ), D2), append(D1, D2, Ds), cpp_hid_minus(M, Ds, M1),
     cpp_hid(Cs0, M, Cs), cpp_hid(Ps0, M, Ps), cpp_hid(R0, M1, R), cpp_hid(B0, M1, B).
-cpp_hid(class(K, N, Bs0, Ms0), M, class(K, N, Bs, Ms)) :- is_list(Ms0), !, cpp_hid_member_names(Ms0, Ds), cpp_hid_minus(M, [N|Ds], M1), cpp_hid(Bs0, M, Bs), cpp_hid(Ms0, M1, Ms).
+cpp_hid(class(K, N, Bs0, Ms0), M, class(K, N, Bs, Ms)) :- is_list(Ms0), !, cpp_hid_member_names(Ms0, Ds), cpp_hid_minus(M, [N, tag(N)|Ds], M1), cpp_hid(Bs0, M, Bs), cpp_hid(Ms0, M1, Ms).
 cpp_hid(method(L, Q, R0, N, Ps0, V, B0), M, method(L, Q, R, N, Ps, V, B)) :- !, cpp_hid_param_names(Ps0, Ds), cpp_hid_minus(M, Ds, M1), cpp_hid(R0, M, R), cpp_hid(Ps0, M, Ps), cpp_hid(B0, M1, B).
 cpp_hid(enum(N, Es0), M, enum(N, Es)) :- is_list(Es0), !, cpp_hid_enumerators(Es0, M, Es).
 cpp_hid(enum_class(N, Es0), M, enum_class(N, Es)) :- is_list(Es0), !, cpp_hid_enumerators(Es0, M, Es).
@@ -1152,7 +1155,7 @@ cpp_hid(T, M, T1) :- T =.. [F|As], cpp_hid_args(As, M, Bs), T1 =.. [F|Bs].
 cpp_hid_inner(T, Ds) :- functor(T, F, _), memberchk(F, [if, while, switch, if_constexpr, catch, handler, ctor, dtor]), T =.. [_|As], findall(D, ( member(A, As), cpp_hid_head_name(A, D) ), Ds), Ds \== [].
 cpp_hid_head_name(A, D) :- compound(A), ( cpp_hid_declares(A, Ds), member(D, Ds) ; is_list(A), ( cpp_hid_param_names(A, Ds), member(D, Ds) ; cpp_hid_var_names(A, Ds), member(D, Ds) ) ; A = var(D, _, _), atom(D) ; A = param(_, D), atom(D) ; functor(A, F, _), memberchk(F, [cond_decl, init_stmt, declaration]), A =.. [_|Bs], member(B, Bs), cpp_hid_head_name(B, D) ).
 cpp_hid_param_names(Ps, Ns) :- ( is_list(Ps) -> findall(N, ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns) ; Ns = [] ).
-cpp_hid_member_names(Ms, Ns) :- findall(N, ( member(X, Ms), ( X = member(_, N, _) ; X = method(_, _, _, N, _, _, _) ; X = nested(B), cpp_hid_spec_names(B, Ds), member(N, Ds) ), atom(N) ), Ns).
+cpp_hid_member_names(Ms, Ns) :- findall(N, ( member(X, Ms), ( X = member(_, N, _) ; X = method(_, _, _, N, _, _, _) ; X = nested(B), cpp_hid_spec_names(B, Ds), member(N, Ds) ), ( atom(N) -> true ; N = tag(_) ) ), Ns).
 cpp_hid_enumerators([], _, []).
 cpp_hid_enumerators([enumerator(A, V0)|Es0], M, [enumerator(A, V)|Es]) :- !, cpp_hid(V0, M, V), cpp_hid_minus(M, [A], M1), cpp_hid_enumerators(Es0, M1, Es).
 cpp_hid_enumerators([E0|Es0], M, [E|Es]) :- cpp_hid(E0, M, E), cpp_hid_enumerators(Es0, M, Es).
@@ -1184,7 +1187,7 @@ cpp_opt_expr(Ctx, E, E1) :- cpp_expr(Ctx, E, E1).
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B, Vs, S) :-
     cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto),   % an object of an abstract class (1.6.76), `register' (1.6.77)
-    cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces0),
+    cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces0), cpp_autos_same(L, Vs),
     ( Sto == nrvo, Vs = [var(N, _, _)] -> cpp_nrvo_pieces(L, N, Pieces0, Pieces) ; Pieces = Pieces0 ),   % the named return value (0.199, cpp_nrvo/3)
     ( Sto == static, ccl_locals([_|_]) -> forall(( member(var(N, _, _), Vs), atom(N) ), ccl_declare('$sl'(N), static)) ; true ),   % a static local marked in its frame (0.197): no implicitly movable entity
     ( Pieces = [One] -> S = One ; S = '$splice'(Pieces) ).
@@ -1246,6 +1249,7 @@ cpp_decl_pieces(_, _, _, _, [], []).
 %% and the program crashed; `int *v = &v::v;' was `plain pointer not consumed'. The path is walked with the name declared, as
 %% one beside a local of the name is (cpp_hidden_global/3)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N), cpp_self_init(I, Ctx, N, I1), I1 \== I, !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init([item([], V)]))|Vs], Pieces) :- nb_current('$cpp_in_lib', no), cpp_hidden_copy(T, V), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, V)|Vs], Pieces).   % `P c{p}' of a class that is no aggregate for a private member alone (1.6.196)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(Ctx, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `int &w = n::v;' (1.6.194): the object by its own name
 %% A VOID VARIABLE OF A `decltype' TYPE NAMES THE TYPE AS WRITTEN (1.6.41), as clang++'s words do: `'decltype(f())' (aka 'void')',
 %% where the lowering met the type resolved and said `'void''
@@ -1647,9 +1651,18 @@ cpp_ref_init_unasked(X0) :- catch(ccl_resolve_type(X0, X), _, fail), X = base(_,
 cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
 cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), \+ cpp_auto_result(AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).   % an initializer's undeduced `auto' says nothing (1.6.135): `double &l = t5(a);' over an `auto &&t5(A &&)' was `... unrelated type 'auto''
 cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, AS), !.
+cpp_ref_init_words(T, I, W) :- cpp_ref_class_drops(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_lvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_unrelated(T, I, W).
+%% A CONST LVALUE OF THE REFERENCE'S CLASS, OR OF ONE THAT DERIVES FROM IT, FOR A NON-CONST LVALUE REFERENCE (1.6.196; [dcl.init.ref]/5.1.1):
+%% `S &r() { return n::s; }' over `const S s', `S &r = d;' over a const derived object, a member of a const object and `S &m() const { return
+%% *this; }' are clang++'s `binding reference of type 'S' to value of type 'const S' drops 'const' qualifier', as a scalar's are
+%% (cpp_lref_misfit/5); they built, or were `not lowered yet: binds_const(r)'. A qualified name is its namespace's object (cpp_ref_place/3)
+cpp_ref_class_drops(T, I0, ref_drops_bind(RS, AS, const, qualifier)) :-
+    ccl_resolve_type(T, ref(_, X0)), \+ cpp_type_const(X0), ccl_resolve_type(X0, X), cpp_record_type(X), \+ cpp_type_const(X), cpp_ref_class_name(X0, C),
+    ( I0 = deref(this) -> I = deref(id(this)) ; cpp_ref_place(none, I0, I) -> true ; I = I0 ), ccl_lvalue_form(I), cpp_obj_const(I, const), ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, U), cpp_record_type(U),
+    cpp_ref_class_name(T1, C1), cpp_derives(C1, C), !, ir_type_aka(X, RS), ccl_add_quals([const], U, U1), ir_type_aka(U1, AS).
 %% A CLASS'S PRVALUE BY ITS FORM FOR A NON-CONST LVALUE REFERENCE TO ITS CLASS (1.6.133; [dcl.init.ref]/5.1: a prvalue of a
 %% class that is the reference's or derives from it binds no lvalue reference that is not const, and no conversion function
 %% is asked for a reference-related type): `S &a = S();', `S &b = S{1};' and `S &c = make();' over `S make()' built, the
@@ -1801,11 +1814,13 @@ cpp_lconst_push(P) :- cpp_lconsts_now(L), nb_setval('$cpp_lconsts', [P|L]).
 cpp_note_encl_consts(C) :- cpp_lconsts_now(LC), ( LC == [] -> true ; retractall('$cpp_encl_consts'(C, _)), assertz('$cpp_encl_consts'(C, LC)) ).   % a closure's or a local class's (0.258, cpp_in_class/2)
 cpp_agg_items_trace(init(Items)) :- !, forall(member(item(_, E), Items), ( catch(cpp_eval_effect(E, [], _, V), Err, ( V = error(Err) )) -> cpp_trace(agg_item(E, V)) ; cpp_trace(agg_item(E, failed)) )).   % under the trace: which item of a const aggregate the evaluator cannot take
 cpp_agg_items_trace(_).
+cpp_hidden_copy(T, V) :- nonvar(T), nonvar(V), V \= init(_), cpp_agg_one_own([item([], V)]), catch(cpp_class_of_type(T, C), _, fail), atom(C), cpp_agg_hidden_part(C), cpp_aggregate_shape(C), \+ cpp_has_ctors(C).
 cpp_const_agg_type(T) :- catch(cpp_eval_agg_kind(T, _), _, fail), ccl_resolve_type(T, R), ( R = arr(_, ET) -> ccl_resolve_type(ET, base(Q, _)) ; R = base(Q, _) ), memberchk(const, Q).
 cpp_plain_init('$cpp_walked'(X), _, '$cpp_walked'(X)) :- !.
 cpp_plain_init(ctor([X]), _, X) :- !.
 cpp_plain_init(ctor([]), T, Z) :- !, ( cpp_braced_scalar_type(T) -> cpp_zero_of(T, Z) ; Z = init([]) ).   % `int arr[9] = {}', `S s{}': an aggregate's empty list is value-initialization of every element (0.99: it had been the scalar zero, `sext i32 0 to [9 x i32]')
 cpp_plain_init(init([item(_, X)]), T, X) :- cpp_braced_scalar_type(T), !.   % a braced SCALAR; a plain one-member struct, `S s = {7}', is the aggregate it looks like (0.99: it had been taken as its one item, `sext i32 7 to %struct.S')
+cpp_plain_init(init([item([], X)]), T, X) :- nb_getval('$cpp_in_lib', no), cpp_hidden_copy(T, X), !.
 cpp_plain_init(init([]), T, Z) :- cpp_braced_scalar_type(T), !, cpp_zero_of(T, Z).
 cpp_plain_init(init(Items), T, init(Items1)) :- cpp_class_of_type(T, C), cpp_aggregate_class(C), cpp_agg_skip_bases(C, Items, Items1), Items1 \== Items, !.   % AN AGGREGATE WITH EMPTY BASES (0.121), below
 cpp_plain_init(I, _, I).
@@ -2077,6 +2092,8 @@ cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
     cpp_agg_inits(Data, Vs, Defs, Place, L, Sub), append(Sub, Rest, Inits).
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), !,   % A CLASS OF NO CONSTRUCTOR THAT IS NO AGGREGATE (1.6.196), a private member's: `{}' its bytes zero ([dcl.init]/8), one item a copy
+    ( Items == [] -> cpp_zero_fill(MT, Place, L, Inits, Rest) ; Items = [item(_, V)], cpp_member_from(MT, Place, V, L, Inits, Rest) ).
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_trivial_default(MC), !, cpp_zero_fill(MT, Place, L, Inits, Rest).   % `m{}' OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED AND HAS NOTHING TO DO is value-initialized, its bytes zero ([dcl.init.list]/3.5, [dcl.init]/8; 0.201): the constructor road named an implicit constructor that is never made -- <mdspan>'s `__extents_{}' -- and an empty class's byte is no byte to write (cpp_zero_fill)
 cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
     ( cpp_il_ctor_for(MC, Items, ET) -> cpp_init_list(ET, Items, IL), Args = [IL] ; findall(V, member(item(_, V), Items), Args) ),

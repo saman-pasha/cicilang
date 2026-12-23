@@ -14,7 +14,9 @@ cpp_class_encloses(scoped(Path, _), Name) :- !, atomic_list_concat(Path, '.', En
 cpp_class_encloses(_, _).
 cpp_fn_body_mark(none, no) :- !.
 cpp_fn_body_mark(_, yes).
-cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ), !.
+cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ; M = member(T, N, _), atom(N), cpp_static_typed(T) ), !.   % ... and one with a static data member (1.6.196; [class.union]/2): `union U { static int arr[2]; int k; };' was C's, its `U::arr' `member_of_class(...)'
+cpp_static_typed(base(Q, _)) :- !, is_list(Q), memberchk(static, Q).
+cpp_static_typed(T) :- ( T = arr(_, X) ; T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_typed(X).
 cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), memberchk(default_init(_, _), Ms) ).   % ... a union at namespace scope with a default member initializer too (1.6.55)
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is

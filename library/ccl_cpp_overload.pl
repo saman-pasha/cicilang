@@ -737,7 +737,13 @@ cpp_has_ctors(C) :- cpp_implicit_ctor_needed(C).
 %% and the implicit constructor made for a member that constructs do not count -- no constructor template, no
 %% virtual function or base. `Val{"beta", 2}' over a promoted struct holding a string list-initializes member by
 %% member; taken for a class with constructors it asked for `Val(const char *, int)' and refused.
-cpp_aggregate_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, _, I, _), Ms), I \= memberwise(_, _) ), \+ '$cpp_mt'(C, ctor, _, _), \+ cpp_polymorphic(C), \+ '$cpp_vbase'(C), \+ '$cpp_lvb'(C, _, _).
+%% ... AND NO DATA MEMBER THAT IS PRIVATE OR PROTECTED, NOR SUCH A BASE (1.6.196; [dcl.init.aggr]/1.2, /1.4): `P p{1, 2}' over `class P { int
+%% a; public: int b; };' stored the 1 into the private a, where clang++ says `no matching constructor for initialization of 'P''. A class of the
+%% program's, whose accesses are noted ('$cpp_acc'/3)
+cpp_aggregate_class(C) :- cpp_aggregate_shape(C), \+ cpp_agg_hidden_part(C).
+cpp_agg_hidden_part(C) :- '$cpp_acc'(C, N, A), cpp_acc_rank(A, R), R > 0, atom(N), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.
+cpp_agg_hidden_part(C) :- '$cpp_bacc'(C, _, A), cpp_acc_rank(A, R), R > 0, !.
+cpp_aggregate_shape(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, _, I, _), Ms), I \= memberwise(_, _) ), \+ '$cpp_mt'(C, ctor, _, _), \+ cpp_polymorphic(C), \+ '$cpp_vbase'(C), \+ '$cpp_lvb'(C, _, _).
 %% AN AGGREGATE WHOSE MEMBER CONSTRUCTS (1.6.56): a data member of a class with constructors, or an array of them. Such a
 %% member whose class has no default constructor deletes the implicit one (cpp_members_default/2), so the class is none of
 %% cpp_implicit_ctor_needed/1's, and a local's and a global's braces went on as C's: `Z z = {1, 2}' over `struct Z { int a; Y

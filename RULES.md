@@ -6460,6 +6460,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ml2.cpp`. (1.6.196)
 
 ## The C++ reader
+- THE DECLARATORS OF ONE `auto` ARE COMPARED WHATEVER THEIR FORM (1.6.196; [dcl.spec.auto.general]/7;
+  `cpp_autos_same/2` in a block, `cpp_auto_ptrs_same/3` at file scope): `auto a = k, *p = &d;` built; it is clang++'s
+  `'auto' deduced as 'int' in declaration of 'a' and deduced as 'double' in declaration of 'p'`, and so are a pointee
+  of other qualifiers, a forwarding reference's `int &` and a call's of a template beside a pointer. The fault of a
+  file's declarators together is kept where each is walked alone after an error (`cpp_rc_item_/4`).
+  `test/c/group196/E/autosame1.cpp` to `autosame3.cpp`. (1.6.196)
+- A NAME AND A TYPE OF ONE SPELLING (1.6.196; [basic.lookup.qual]/1, [basic.lookup.elab]): a block's object hides the
+  enumeration of its name nowhere before `::`, `enum class s { t = 5 }; { int s = t0; s::t; }` (`tag(N)` beside N in
+  `cpp_hid_minus/3`), an enumeration of a block hides the function of its name in `E(x)`, which is its cast (`call(E)`
+  in the block's map, `cpp_hid/3`; it called the function, 1 for 11, with no word), a file's typedef keeps apart a
+  namespace's function of its name (`cpp_ns_resolve/2`), and a namespace's object or function whose name a file's type
+  has is a template's argument by its key (`cpp_ns_object_targ/2`). `int f(n::n);` over a namespace's enumeration of
+  the namespace's name reads (`ccl_param_no_type/3`): after another error the unit was a syntax error.
+  `test/c/group196/E/enumqual1.cpp` to `enumqual4.cpp`, `tdname1.cpp`, `tdname2.cpp`, `nsarg1.cpp`, `nsarg2.cpp`,
+  `nsenumname1.cpp`. (1.6.196)
 
 ### The mode and the level
 
@@ -7847,6 +7862,32 @@ for none), so each overload by type has its own name. An operator takes its word
 one `.r` or `.rr` after it: each is another function ([over.match.funcs]). A member that a library header declares and
 the shipped library defines keeps its Itanium symbol (`cpp_shipped_member`). A fixture below is `test/cpp/run/NAME.cpp`
 unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
+- A CLASS WITH A PRIVATE OR PROTECTED DATA MEMBER OR BASE IS NO AGGREGATE (1.6.196; [dcl.init.aggr]/1.2, /1.4;
+  `cpp_agg_hidden_part/1` in `cpp_aggregate_class/1`, over the accesses that the registration notes): `P p{1, 2}` over
+  `class P { int a; public: int b; };`, `return {1, 2};`, `new P{1, 2}`, a member's, an element's and an argument's
+  list stored the 1 into the private `a`; each is clang++'s `no matching constructor for initialization of 'P'`
+  (`cpp_default_ctor_fault/3`'s clause of `cpp_agg_hidden_fault/3`), with its notes of the implicit constructors, the
+  default one's among them (`cpp_rc_cands/3`), and the same words of a class with a virtual function stand at a file's
+  object's own line. `P p{}`, `P{}` and a member `P p{};` are its zero bytes, and `P c{p}` a copy
+  (`cpp_hidden_copy/2`); a member `P p{};` of a class was refused, `'a' is a private member of 'P'`.
+  `test/c/group196/E/privagg1.cpp` to `privagg3.cpp`. (1.6.196)
+- A FILE'S OBJECT WHOSE CONSTRUCTION IS REFUSED IS REFUSED AT ITS LINE (1.6.196; `cpp_ginit_line/1`): the construction
+  is walked after the unit's items, and `P p = {1, 2};` over a class with no constructor of two said its words at the
+  file's last line and at each function's before it; the candidates' notes come with them (`cpp_rc_late_cands/4`).
+  `test/c/group196/E/globline1.cpp`. (1.6.196)
+- A STATIC DATA MEMBER OF A LOCAL CLASS OR OF AN UNNAMED ONE (1.6.196; [class.local]/3, [class.static.data]/2;
+  `cpp_static_places/1` over the unit's text) is clang++'s `static data member 't' not allowed in local struct 'q'`
+  and `... not allowed in anonymous struct`, a typedef's unnamed one's too, each at the member's line; each built. A
+  UNION WITH A STATIC DATA MEMBER is a class (`cpp_union_class_members/1`): `auto &q = U::arr;` over `union U { static
+  int arr[2]; };` was `auto(q)`. A MEMBER OF ITS CLASS'S NAME, `struct T { int T = 4; }`, is initialized as a member,
+  where its initializer was taken for a delegating constructor's. `test/c/group196/E/staticlocal1.cpp`,
+  `unionstat1.cpp`, `tagmember1.cpp`. (1.6.196)
+- A CONST OBJECT OF A CLASS FOR A NON-CONST LVALUE REFERENCE (1.6.196; [dcl.init.ref]/5.1.1; `cpp_ref_class_drops/3`):
+  `S &r() { return n::s; }` over `const S s`, `S &r = d;` over a const derived object, a const object's member,
+  `*this` of a const member function and a call's argument are clang++'s `binding reference of type 'S' to value of
+  type 'const S' drops 'const' qualifier` and `no matching function for call to 'f'` with the candidate's `1st
+  argument ('const S') would lose const qualifier`, a scalar's argument's too; the return and the argument built.
+  `test/c/group196/E/refconst1.cpp`, `refconst2.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -11319,6 +11360,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 The desugaring chooses every C++ overload (`library/ccl_cpp_overload.pl`, the candidates and their ranking;
 `ccl_cpp_deduce.pl`, deduction, the checks of a candidate and the ranking of conversions; 0.223). A fixture named alone
 is in `test/cpp/run/`.
+- AN OPERATOR THAT A NEARER NAMESPACE'S HIDES IS NO CANDIDATE (1.6.196; [over.match.oper]/3.2,
+  [basic.lookup.unqual]/1; `cpp_op_hidden/3` in `cpp_free_operator_call/4` and `cpp_enum_operator_call/4`, over
+  `'$cpp_op_ns'(Name, Key, Path)`, which `cpp_note_op_ns/3` notes beside the operator's symbol): the operator's name
+  is looked up from the expression's namespace outwards, and the first that declares one ends the lookup, so in
+  `namespace b { int operator+(K, K); int g(a::S t, a::S s) { return t + s; } }` the file's `int operator+(a::S,
+  a::S)` is not found -- clang++'s `invalid operands to binary expression`, or the built-in operator over an
+  enumeration's or a class's converted values, `100` for `7` before with no word. An operand's class or enumeration of
+  the operator's own namespace finds it still ([basic.lookup.argdep]), and a unit that brings an operator by a
+  using-declaration (`ccl_op_using_seen/1`) is not asked. AN OPERATOR FUNCTION CALLED BY ITS NAME, `operator+(s, t)`,
+  `n::operator+(s, t)` and `::operator+(s, t)`, is the call of it; each was `undeclared(operator(+))`.
+  `test/c/group196/E/ophide1.cpp`, `ophide2.cpp`, `opname1.cpp`. (1.6.196)
+- AN ARGUMENT'S NAMESPACE'S FUNCTION OF THE FILE'S OWN PARAMETER LIST, AND ITS TEMPLATE, JOIN THE CALL (1.6.196;
+  [basic.lookup.argdep]/3, [over.match.best]/2; `cpp_joined_tie/3`, `cpp_adl_joined_tmpl/3`): `f(s)` of `int f(n::S)`
+  beside `n::f(S)` is clang++'s `call to 'f' is ambiguous` -- the two were one by their parameters' key, and the
+  file's was called --, and `q(n::a)` of the file's `int q(int)` beside `template <class T> int n::q(T)` is the
+  template's exact instance, 9, where the plain function's conversion won, 90, with no word. The template is asked
+  where the bare name has none and no plain function takes the arguments exactly. An ambiguous call says clang++'s
+  `candidate function` at each of the tied, where the file declares no other of the name (`cpp_ambig_note/2`,
+  `dr_en_fn_lines/5`). `test/c/group196/E/adlenum1.cpp` to `adlenum4.cpp`. (1.6.196)
 
 ### The roads and their order
 
@@ -12873,6 +12933,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 `ccl_const_eval/2` (`library/ccl_infer.pl`) folds in C and C++; in C++ the desugaring adds a constexpr evaluator
 (`library/ccl_cpp_eval.pl`, 0.223). A fixture named alone is in `test/cpp/run/`.
+- A REFERENCE TO CONST THAT A CONSTANT INITIALIZES IS A CONSTANT (1.6.196; [expr.const]/4.8;
+  `ccl_note_own_constant/1`): `const int &t = 11; int a[t]; static_assert(t == 11);` and `const auto &u = 12;` were no
+  constant expression. `test/c/group196/E/crefconst1.cpp`. (1.6.196)
 
 ### The doors
 
@@ -26673,57 +26736,24 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   characters`, is `lexical error` here. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
-- WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: an operator of the global namespace that
-  a namespace's own operator hides is taken for operands whose namespaces do not hold it -- in `namespace b { int
-  operator+(S, S); ... t + s ... }` with `int operator+(a::S, b::S);` at file scope, clang++ says `invalid operands to
-  binary expression`; braces for a class with a private or protected data member, which is no aggregate
-  ([dcl.init.aggr]/1.2), are taken, where clang++ says `no matching constructor for initialization of 'P'`, and the
-  same words of a class with a virtual function come out one line late. INSTANCES: `sizeof(*p)` over an instance that
-  only a pointer names and whose body is refused says `not lowered yet: sizeof(...)`, where clang++ says the body's
-  fault. SYMBOLS: an unnamed namespace's functions and objects are external symbols with a tag of their unit
-  (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline namespace is not in them; the
-  type information of a class whose key function another unit defines is weak in every unit, where clang++'s is the
-  key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal constant or
-  object that nothing names is emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr global
-  array of objects is made at run time, so its elements are no constants of the program; `--target=arm64-apple-macos`
-  with no version builds a thread's object, where clang says `thread-local storage is not supported for the current
-  target`; one `auto` whose declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s
-  link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
+- WHAT 1.6.171'S AND 1.6.172'S PROBES LEAVE, each against clang++ 23. NAMES: `invalid operands to binary expression`
+  says no note of the operator functions that do not take the operands, and an array's braced elements of a class that
+  no constructor makes say the first's words alone. INSTANCES: `sizeof(*p)` over an instance that only a pointer names
+  and whose body is refused says `not lowered yet: sizeof(...)`, where clang++ says the body's fault. SYMBOLS: an
+  unnamed namespace's functions and objects are external symbols with a tag of their unit (`_GLOBAL__N_<tag>.f`),
+  where clang++'s are internal Itanium names, and its inline namespace is not in them; the type information of a class
+  whose key function another unit defines is weak in every unit, where clang++'s is the key unit's alone; the tables
+  of classes that the unit does not use are in the IR's text; an internal constant or object that nothing names is
+  emitted, C's and C++'s, where clang emits none; STATIC STORAGE: a constexpr global array of objects is made at run
+  time, so its elements are no constants of the program; `--target=arm64-apple-macos` with no version builds a
+  thread's object, where clang says `thread-local storage is not supported for the current target`. ON THE MAC,
+  `stdunorderedmap`'s link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
 - WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
   is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to requirement
   'k == 4'` with its note is `static assertion failed`, and its `anonymous non-C-compatible type given name for
   linkage purposes by typedef declaration` is not said; two of a line's words may come in the other order. (1.6.193)
-- WHAT 1.6.194 LEAVES, each against clang++ 23 and each so in 1.6.192 too. REFERENCES, by a bare name as by a path: `S
-  &r() { return n::s; }` of a `const S` builds, where clang++ says that it drops the qualifier. (1.6.194)
-- WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static
-  int sv; static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv;
-  auto & q = C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5
-  }; const int & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum class E
-  { t = 5 }; const auto & t = 11; static_assert(t == 11); int main() { }` is refused, `static assertion failed`; `enum
-  { t = 11 }; int main() { enum class q { t = 5 }; enum { q = t }; int a[t]; printf("%d %d %d\n", q, (int) sizeof a,
-  (int) q::t); }` is refused, `use of undeclared identifier 'q'`; `struct S { int * p; }; void put(S & s) { auto && x
-  = 1; s.p = & x; } int main() { }` is refused, `no owner behind: 's->p' in assign(=,member(id(s),p),addr(id(x)))
-  (function put)`; `namespace ns { struct S { int v; }; int twice(int k) { return k * 2; } } typedef ns::S twice;
-  twice other(int k) { return twice { k + 1 }; } int main() { int(& tw)(int) = ns::twice; auto & h = ns::twice;
-  twice(& ot)(int) = ::other; }` is refused, `no viable conversion from returned value of type 'int' to function
-  return type 'twice' (aka 'ns::S')`; `enum class E { }; int x; int arr[3]; namespace n_b { long E[4]; } template <
-  int * P > int t_b() { } template < long * P > int w() { } int main_b_() { return t_b < & x > () + t_b < arr > () + w
-  < n_b::E > (); } int main() { }` is refused, `not lowered yet: kind_mismatch('P') (function file)`; `int
-  printf(const char *, ...); int g(void) { return 7; } int h2(void) { return 9; } int v = 3; #pragma weak h = g int
-  h(void); #pragma weak wv = v extern int wv; _Pragma("weak h2 = g2") int h2(void); #ifdef __ELF__ /* an undefined
-  weak function: ELF's linker gives it the address 0; Mach-O's refuses the link (1.6.166) */ _Pragma("weak w") int
-  w(void); #define W_THERE (w ? 1 : 0) #else #define W_THERE 0 #endif int main(void) { printf("%d %d %d %d\n", h(),
-  wv, h2(), W_THERE); return 0; }` is refused, `call to 'h2' is ambiguous`; `struct T { int T = 4; } T, * p = & T; int
-  main() { auto c = T; }` is refused, `no matching constructor for initialization of 'T'`; `int main() { auto l = [] {
-  enum M : short { R = 3 }; auto && r = R; }; }` is refused, `not lowered yet: auto(r) (function file)`; `int main() {
-  struct { } M = { }; auto l = [] { enum M : short { R = 3 }; M r = R; return (int) sizeof(r) + r; }; }` is refused,
-  `not lowered yet: lambda_result_type (function file)`; `static_assert(""); int main() { }` is refused, `static
-  assertion expression is not an integral constant expression`; `int main() { auto l = [] { enum l : int { S2 = 2 }; l
-  e = S2; }; }` is refused, `unknown type name 'l'`; `int main() { int t = 9; enum class s { t = 5 }; { int s = t;
-  printf("%d %d\n", s, (int) s::t); } }` is refused, `use of undeclared identifier 's'`; `namespace n { enum n { t =
-  11 }; } int E(n::n) { return 1; } int main() { enum class E { t = 5 }; printf("%d %d\n", E(n::t), n::t + 1); }`,
-  which 1.6.194 refused, prints `1 12` where clang 23's prints `11 12`, with no word, by a fault that 1.6.194 has in
-  the form that the rules write. (1.6.195)
+- WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
+  namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build

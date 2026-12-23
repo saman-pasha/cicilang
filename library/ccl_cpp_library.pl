@@ -56,7 +56,7 @@ cpp_rvalue_binds(_, _, 0).
 cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed(Cs, [], Ks), Ks = [_, _|_],
     forall(member(K-_, Ks), '$cpp_fn'(F, K, _, _, own(_))),
     (   member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) -> Ps = X
-    ;   cpp_refuse_prog(ambiguous_call(F)) ).
+    ;   cpp_ambig_note(F, Ks), cpp_refuse_prog(ambiguous_call(F)) ).
 cpp_exact_keyed([], Ks, Ks).
 cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
 cpp_exact_better(X, Y, As) :- cpp_ics_cmps(X, Y, As, Rs), \+ memberchk(worse, Rs), memberchk(better, Rs), !.
@@ -92,7 +92,7 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% of its score; each overload of the name the program's, the program's code alone
 cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_twin_cores(Ps, Ks),
     cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
-    cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_prog(ambiguous_call(F)).
+    cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_ambig_note(F, [Ps, Q]), cpp_refuse_prog(ambiguous_call(F)).
 cpp_twin_ambiguous(_, _, _, _).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
@@ -109,7 +109,7 @@ cpp_twin_core(T, K) :- catch(once(ccl_resolve_type(T, R)), _, fail),
 %% Each overload of the name the program's, the program's code alone
 cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_params_key(Ps, K0),
     member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
-    cpp_refuse_prog(ambiguous_call(F)).
+    cpp_ambig_note(F, [Ps, Q]), cpp_refuse_prog(ambiguous_call(F)).
 cpp_rank_ambiguous(_, _, _, _).
 cpp_arith_cmps(_, _, [], []) :- !.
 cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,

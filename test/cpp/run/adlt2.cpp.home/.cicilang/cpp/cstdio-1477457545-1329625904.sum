@@ -1,4 +1,4 @@
-sum('/usr/lib/llvm-23/include/c++/v1/cstdio',key(323,cpp(17))).
+sum('/usr/lib/llvm-23/include/c++/v1/cstdio',key(326,cpp(17))).
 '$fz'(dep('/usr/lib/llvm-23/include/c++/v1/cstdio',st('$fl'(1794836263,0),4263374740188955))).
 '$fz'(dep('/usr/lib/llvm-23/include/c++/v1/__config',st('$fl'(1794836327,0),2282649542137528))).
 '$fz'(dep('/usr/lib/llvm-23/include/c++/v1/__config_site',st('$fl'(1794836343,0),1360362901197967))).
@@ -28,7 +28,7 @@ sum('/usr/lib/llvm-23/include/c++/v1/cstdio',key(323,cpp(17))).
 '$fz'(dep('/usr/include/stdio.h',st('$fl'(896949553,1),3342200473297119))).
 '$fz'(dep('/usr/include/x86_64-linux-gnu/bits/libc-header-start.h',st('$fl'(896949553,1),3911964305743882))).
 '$fz'(dep('/usr/lib/llvm-23/include/c++/v1/stddef.h',st('$fl'(1794836263,0),3373762152962353))).
-'$fz'(dep('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/wt/E/library/include/stddef.h',st('$fl'(3770687984612563,-21),2360311252807247))).
+'$fz'(dep('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/wt/E/library/include/stddef.h',st('$fl'(117836847191193,-16),1084261752853285))).
 '$fz'(dep('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/wt/E/library/include/stdarg.h',st('$fl'(3770687984612563,-21),221538712337434))).
 '$fz'(dep('/usr/include/x86_64-linux-gnu/bits/types.h',st('$fl'(896949553,1),2819942563742498))).
 '$fz'(dep('/usr/include/x86_64-linux-gnu/bits/typesizes.h',st('$fl'(896949553,1),1802812247807836))).
@@ -157,7 +157,7 @@ decl('__overflow',fn(base([],[int]),[param(ptr([],base([],[typedef('FILE')])),an
 typedef(size_t,base([],[decltype(sizeof_type(base([],[int])))])).
 typedef(size_t,base([],[unsigned,long])).
 typedef(ptrdiff_t,base([],[long])).
-typedef(max_align_t,base([],[long,double])).
+typedef(max_align_t,base([],[struct(anon,[member(base([aligned(alignof_type(base([],[long,long])))],[long,long]),'__clang_max_align_nonce1',none),member(base([aligned(alignof_type(base([],[long,double])))],[long,double]),'__clang_max_align_nonce2',none)])])).
 typedef(nullptr_t,base([],[decltype(nullptr)])).
 typedef('__gnuc_va_list',base([],[typedef('__builtin_va_list')])).
 typedef('__u_char',base([],[unsigned,char])).

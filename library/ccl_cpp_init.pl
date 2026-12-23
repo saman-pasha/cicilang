@@ -101,8 +101,8 @@ cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
     ( T0 = base(_, TS0), memberchk(auto, TS0) -> TN = base([], [typedef(C)]) ; TN = T0 ),   % `auto w = B(7);' constructs its class (1.6.113): it was `not lowered yet: auto'
     (   I0 \= ctor(_), I0 \= init(_), I0 \== none, nb_getval('$cpp_in_lib', no), catch(cpp_member_conv_fits(copy, TN, C, I0), _, fail)   % a COPY-initialization by the
-    ->  S0 = expr(0, assign('=', id(N), '$cpp_conv_init'(TN, I0)))                                                                         % value's own conversion function (1.6.115)
-    ;   S0 = expr(0, new_at([addr(id(N))], new(TN, As))) ), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
+    ->  cpp_ginit_line(GL), S0 = expr(GL, assign('=', id(N), '$cpp_conv_init'(TN, I0)))                                                                         % value's own conversion function (1.6.115)
+    ;   cpp_ginit_line(GL), S0 = expr(GL, new_at([addr(id(N))], new(TN, As))) ), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
     cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
 %% A GLOBAL OF GCC'S `init_priority(P)' (1.6.103; GCC's manual, C++ attributes; clang's CodeGenModule): its statements stand in an
@@ -457,6 +457,8 @@ cpp_tls_accessor(N-T0-extern, [declaration(0, extern, base([], [void]), [var(H, 
     cpp_tls_name(N, A), cpp_tls_plain(T0, T), RT = ref([], T), cpp_tls_suffix(N, S), atom_concat('_ZTH', S, H), ccl_gdeclare([A-fn(RT, [], false), H-fn(base([], [void]), [], false)]), ccl_tables_changed.
 cpp_tls_plain(base(Q0, S), base(Q, S)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q).
 cpp_tls_plain(ptr(Q0, E0), ptr(Q, E)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q), cpp_tls_plain(E0, E).
+%% ... at the declaration's line (1.6.196): `P p = {1, 2};' of a file whose constructors take no two was refused at the file's last line, and at each before
+cpp_ginit_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_item_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 cpp_tls_plain(arr(B, E0), arr(B, E)) :- !, cpp_tls_plain(E0, E).
 cpp_tls_plain(T, T).
 %% the walk of its statements marked (1.6.22): a const global's dynamic initialization is an assignment of the
@@ -580,16 +582,23 @@ cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_
 %% &g;', `const auto *p = &g;', `auto **pp = &gp;', `auto *const p = &g;', `auto *p = arr;' and `auto *p = f;' at namespace scope
 %% were `cannot initialize a variable of type 'auto *' with an rvalue of type 'int *'' -- the fit was asked of the written type --
 %% where a block's built; a function's name is its pointer first. The declarators of one `auto' that deduce two pointees are
-%% clang++'s `'auto' deduced as 'int' in declaration of 'p' and deduced as 'double' in declaration of 'q'' (cpp_auto_ptrs_same/3)
+%% clang++'s `'auto' deduced as 'int' in declaration of 'p' and deduced as 'double' in declaration of 'q'' (cpp_auto_ptrs_same/3); and so
+%% are a plain declarator's and a pointer's, a reference's and a closure's (1.6.196: `auto a = k, *p = &d;' built), at file scope and in a
+%% block (cpp_autos_same/2), and a pointee of other qualifiers, `auto *p = &g, *q = &cg;'
 cpp_auto_early(T1, I, Iw, T) :- T1 = ptr(_, _), cpp_has_auto(T1), I \== none, catch(ccl_type_of(Iw, IT0), _, fail), IT0 \== unknown,
     ( catch(ccl_resolve_type(IT0, fn(_, _, _)), _, fail) -> IT = ptr([], IT0) ; IT = IT0 ), catch(cpp_auto_deduce(T1, IT, T), _, fail), !.
 cpp_auto_early(T1, _, _, T1).
-cpp_auto_ptrs_same(L, Vs, Vs1) :- findall(N-A, ( nth1(K, Vs, var(N, T0, _)), atom(N), T0 = ptr(_, _), cpp_has_auto(T0), nth1(K, Vs1, var(_, T, _)), cpp_auto_bound(T0, T, A) ), [N1-A1|Rest]),
+cpp_auto_ptrs_same(L, Vs, Vs1) :- findall(N-A, ( nth1(K, Vs, var(N, T0, _)), atom(N), cpp_has_auto(T0), nth1(K, Vs1, var(_, T, _)), T \== none, cpp_auto_bound(T0, T, A) ), [N1-A1|Rest]),
     member(N2-A2, Rest), catch(ccl_type_canon(A1, K1), _, fail), catch(ccl_type_canon(A2, K2), _, fail), K1 \== K2, !,
     ck_c_type_text(A1, S1), ck_c_type_text(A2, S2), cpp_refuse(L, auto_differs(S1, N1, S2, N2)).
 cpp_auto_ptrs_same(_, _, _).
-cpp_auto_bound(base(_, [auto]), T, A) :- !, ( T = base(_, Sp) -> A = base([], Sp) ; A = T ).
+cpp_auto_bound(base(Q0, [auto]), T, A) :- !, ( T =.. [F, Q1, X], memberchk(F, [base, ptr]) -> findall(Q, ( member(Q, Q1), \+ memberchk(Q, Q0) ), Qs), A =.. [F, Qs, X] ; A = T ).
+cpp_auto_bound(ref(_, X0), ref(_, X), A) :- !, cpp_auto_bound(X0, X, A).
+cpp_auto_bound(rref(_, X0), T, A) :- !, ( T = rref(_, X) -> cpp_auto_bound(X0, X, A) ; A = T ).
 cpp_auto_bound(ptr(_, X0), ptr(_, X), A) :- cpp_auto_bound(X0, X, A).
+cpp_autos_same(L, Vs) :- Vs = [_, _|_], nb_getval('$cpp_in_lib', no), member(var(_, T0, _), Vs), cpp_has_auto(T0), !,
+    findall(var(N, T, none), ( member(var(N, _, _), Vs), ( atom(N), catch(ccl_declared(N, T), _, fail) -> true ; T = none ) ), Vs1), cpp_auto_ptrs_same(L, Vs, Vs1).
+cpp_autos_same(_, _).
 %% ... a global's one item in parentheses or braces, of a scalar type, is the value that the rule asks (1.6.106): `U g(7);' and
 %% `U g{7};' reached the lowering's `not lowered yet: global_init(ctor([int(7)]))'
 cpp_scalar_item(I, T, X) :- ( I = ctor([X0]) ; I = init([item([], X0)]) ), catch(cpp_braced_scalar_type(T), _, fail), !, X = X0.
@@ -820,7 +829,7 @@ cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,     
         append(Inits0, EInits, Inits1), append(VInits, Inits1, Inits),
         cpp_memberwise_making(cpp_ctor_body(L, C, B, Defaults, Inits, block([]), Out)) ).   % its parts asked nothing: a defaulted copy whose part does not copy is deleted, no error (0.257)
 cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [id(this)|DArgs1]))|Body1])) :-
-    cpp_norm_inits(Inits0, Inits), member(init(N, DArgs), Inits), atom(N), cpp_own_name(C, N), !,   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
+    cpp_norm_inits(Inits0, Inits), member(init(N, DArgs), Inits), atom(N), cpp_own_name(C, N), \+ ( catch(cpp_class_l(C, cls(_, OwnMs, _, _, _)), _, fail), is_list(OwnMs), memberchk(member(_, N, _), OwnMs) ), !,   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
     ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body])) :-   % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
