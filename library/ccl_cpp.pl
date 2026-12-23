@@ -94,7 +94,7 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+    catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
 %% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
 %% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
 %% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
@@ -1015,6 +1015,11 @@ cpp_instance_done(Name) :- '$cpp_inst'(Name, _), !.
 cpp_instance_note(Name, What) :- assertz('$cpp_inst'(Name, What)).
 
 %% ---- the classes of the units: '$cpp_classes' = [C-cls(Base, Data, Members, Statics, Defaults) ...] --------
+%% AN ENUMERATION'S `nodiscard' (1.6.196; [dcl.attr.nodiscard]/2): the reader's gattr(tagnd(Name, Attribute)) of a declaration's base,
+%% which no pass of the desugaring keeps, is the class attribute of the enumeration's name (ir_type_nodiscard/2); a class's is its
+%% marker (ccl_layout_marker/1). The program's items and its own headers', no body of a function walked
+cpp_nd_enums(Units) :- forall(( ir_ut_own_item(Units, none, _, I), cpp_nd_sub(I, N, A) ), ( '$cpp_attr'(N, tag, A) -> true ; assertz('$cpp_attr'(N, tag, A)) )).
+cpp_nd_sub(I, N, A) :- compound(I), ( I = gattr(tagnd(N, A)) -> true ; functor(I, F, _), \+ memberchk(F, [function, method, ctor, dtor, block]), arg(_, I, X), cpp_nd_sub(X, N, A) ).
 cpp_register_units(Units) :-
     ( nb_current('$cpp_run_gen', RG0), integer(RG0) -> RG is RG0 + 1 ; RG = 1 ), nb_setval('$cpp_run_gen', RG),   % the run's number, which a memo kept in a global by a name holds (cpp_fn_candidates/2, 1.6.165): a command's files are a run each in one process
     cpp_reset('$cpp_assert_failed'/2),
@@ -1034,7 +1039,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_attr'/3), cpp_reset('$cpp_fattr'/2), cpp_reset('$cpp_init_use'/2), cpp_reset('$cpp_dep_base'/1), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
@@ -1136,8 +1141,8 @@ cpp_system_path(P) :- ( sub_atom(P, 0, _, _, '/usr/') ; sub_atom(P, 0, _, _, '/o
 cpp_note_fns([]).
 cpp_note_fns([namespace(_, _, Js)|Is]) :- !, cpp_note_fns(Js), cpp_note_fns(Is).
 cpp_note_fns([extern_c(_, Js)|Is]) :- !, cpp_c_names(Js), cpp_note_fns(Js), cpp_note_fns(Is).      % extern "C": C linkage, never a mangled name
-cpp_note_fns([function(_, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), !, cpp_fn_origin(Ret, V, Body, O), cpp_fn_put(N, Ps, Body, O), cpp_nx_note_src(N, Ps, Sto), cpp_note_fns(Is).
-cpp_note_fns([declaration(_, _, _, Vs)|Is]) :- !, forall(member(var(N, fn(Ret, Ps, V), I), Vs), ( atom(N) -> cpp_fn_put(N, Ps, none, decl(Ret, V)), cpp_note_fn_del(N, Ps, I) ; N = operator(Op) -> cpp_note_op_del(Op, Ps, I) ; true )), cpp_note_fns(Is).
+cpp_note_fns([function(_, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), !, cpp_dep_base(N, Ret), cpp_fn_origin(Ret, V, Body, O), cpp_fn_put(N, Ps, Body, O), cpp_nx_note_src(N, Ps, Sto), cpp_note_fns(Is).
+cpp_note_fns([declaration(_, _, _, Vs)|Is]) :- !, forall(member(var(N, fn(Ret, Ps, V), I), Vs), ( atom(N) -> cpp_fn_put(N, Ps, none, decl(Ret, V)), cpp_note_fn_del(N, Ps, I), cpp_note_fn_attrs(N, Ps, Ret) ; N = operator(Op) -> cpp_note_op_del(Op, Ps, I) ; true )), cpp_note_fns(Is).
 cpp_note_fns([_|Is]) :- cpp_note_fns(Is).
 %% THE PROGRAM'S OWN C++ FUNCTIONS TAKE CLANG++'S ITANIUM NAMES (1.6.140; the owner's decision of 2026-12-14): a function
 %% of external linkage that a unit defines or declares, at file scope or in a named namespace, is emitted and called by
@@ -1347,6 +1352,11 @@ cpp_swap_one([X|Xs], A, B, [Y|Ys]) :- ( X == A -> Y = B, Ys = Xs ; Y = X, cpp_sw
 %% A FUNCTION DECLARED DELETED (0.257): `'$cpp_fn_del'(N, Key, Why)', its reason or none, which a call that chooses it asks
 %% (cpp_deleted_call/3). It is a candidate as any declaration is ([over.match]/2: a deleted function takes part in overload
 %% resolution), and chosen it was called by a name nothing defines: `undeclared(g)'
+%% the names that some deprecated function has, whose other functions the lowering's count passes (ir_deprecated_use/3)
+cpp_dep_base(N, Ret) :- open('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/scratch/B/dbg.txt', append, DbgS), writeq(DbgS, b(N,Ret)), nl(DbgS), close(DbgS), ( ccl_gattr_of(Ret, deprecated(_, _)), atom(N), \+ '$cpp_dep_base'(N) -> assertz('$cpp_dep_base'(N)) ; true ).
+%% a prototype's `deprecated' and `nodiscard' are its overload's, whose definition may have none (1.6.196; [dcl.attr.grammar], an attribute of an earlier
+%% declaration stays): by the name that the overload's function takes (ir_deprecated_use/3, ir_call_fattr/2)
+cpp_note_fn_attrs(N, Ps, Ret) :- cpp_dep_base(N, Ret), ( member(G, [deprecated(_, _), fattr(nodiscard(_)), fattr(wur), fattr(wur(_))]), ccl_gattr_of(Ret, G) -> cpp_params_key(Ps, K), atomic_list_concat([N, '.', K], NK), ( '$cpp_fattr'(NK, G) -> true ; assertz('$cpp_fattr'(NK, G)) ) ; true ).
 cpp_note_fn_del(N, Ps, I) :- ( ccl_deleted_body(I, Why) -> cpp_params_key(Ps, K), ( '$cpp_fn_del'(N, K, _) -> true ; assertz('$cpp_fn_del'(N, K, Why)) ) ; true ).
 %% ... and a free OPERATOR declared deleted, by its operator and its number of operands, `'$cpp_op_del'(Op, K, Why)', which the
 %% operator's road asks where nothing else answers it (cpp_deleted_operator/3): it is no candidate there, and the operator was

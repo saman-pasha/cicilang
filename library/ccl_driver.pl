@@ -3063,8 +3063,12 @@ dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail)
 %% word, where the lowering asks each member. A name that no token of the statement writes -- a macro's, a member given a
 %% value by its place -- is said at the statement's line
 dr_deprecated_place(F, Ws0, Ws) :- member(w(W0, _, _), Ws0), ( W0 = deprecated(_, _, _) ; W0 = fold_lead(_, W1), nonvar(W1), W1 = deprecated(_, _, _) ; W0 = fold_now(W1, _), nonvar(W1), W1 = deprecated(_, _, _) ), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs), reverse(Rs, Ws).
-dr_deprecated_place(_, Ws, Ws).
+dr_deprecated_place(_, Ws0, Ws) :- ( memberchk(w(dep_other(_), _, _), Ws0) -> findall(W, ( member(W, Ws0), W \= w(dep_other(_), _, _) ), Ws) ; Ws = Ws0 ).
 dr_deprecated_place_([], _, _, []).
+dr_deprecated_place_([w(dep_other(N), P, L)|Ws0], F, Seen, Out) :- !, ( P == none -> FW = F ; FW = P ), dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out).
+dr_deprecated_place_([w(deprecated(cpp(Sh, N), M, DL), P, L)|Ws0], F, Seen, Out) :- !,   % C++'s, found by the name written and said by the name shown (1.6.196, ir_cpp_shown/2)
+    dr_deprecated_place_([w(deprecated(N, M, at(DL, N, member)), P, L)], F, Seen, Os0), findall(W1, ( member(W0, Os0), ( W0 = w(deprecated(N, M, _, Nt), P1, L1) -> W1 = w(deprecated(Sh, M, at(DL, Sh, member), Nt), P1, L1) ; W1 = W0 ) ), Os),
+    ( P == none -> FW = F ; FW = P ), append(Os, Out1, Out), dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at(DL, NN, pos(Path)), !, ( catch(dr_deprecated_file(F, NN, DL, member, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),   % a member given a value by its place: the item's own line
     ( catch(dr_dep_item_line(FW, L, Path, L0), _, fail) -> L1 = L0 ; L1 = L ), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1], dr_deprecated_place_(Ws0, F, Seen, Out1).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X = at(DL, NN, K) -> true ; DL = X, NN = N, K = top ),
@@ -5756,7 +5760,9 @@ dr_warn_words(memaccess_dyn(N, _, W0, Ct, C, Op), W, ' [-Wdynamic-class-memacces
 dr_warn_words(memaccess_nontriv(N, T), W, ' [-Wnontrivial-memcall]') :- !, atomic_list_concat(['first argument in call to \'', N, '\' is a pointer to non-trivially copyable type \'', T, '\''], W).
 dr_warn_words(memaccess_expr(N, Pe, DT, _), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['\'', N, '\' call operates on objects of type \'', Pe, '\' while the size is based on a different type \'', DT, '\''], W).   % 1.6.124
 dr_warn_words(memaccess_type(N, ST, Side, Pe), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['argument to \'sizeof\' in \'', N, '\' call is the same pointer type \'', ST, '\' as the ', Side, '; expected \'', Pe, '\' or an explicit length'], W).
-dr_warn_words(fattr_unused(ty(N, A)), W, ' [-Wunused-value]') :- !, ( A = nodiscard(M) -> K = nodiscard ; M = none, ( A = wur(S) -> atom_concat(S, '::warn_unused_result', K) ; K = warn_unused_result ) ),   % a type's attribute (1.6.196, ir_type_nodiscard/2)
+dr_warn_words(nd_ctor(A0), W, ' [-Wunused-value]') :- !, ( A0 = fattr(A) -> true ; A = A0 ), dr_nd_attr(A, K, M), atomic_list_concat(['ignoring temporary created by a constructor declared with \'', K, '\' attribute'], W0), ( M == none -> W = W0 ; atomic_list_concat([W0, ': ', M], W) ).   % C++'s temporary (1.6.196, ir_nd_temp/2)
+dr_warn_words(nd_temp(N, A), W, ' [-Wunused-value]') :- !, dr_nd_attr(A, K, M), atomic_list_concat(['ignoring temporary of type \'', N, '\' declared with \'', K, '\' attribute'], W0), ( M == none -> W = W0 ; atomic_list_concat([W0, ': ', M], W) ).
+dr_warn_words(fattr_unused(ty(N, A)), W, ' [-Wunused-value]') :- !, dr_nd_attr(A, K, M),   % a type's attribute (1.6.196, ir_type_nodiscard/2)
     atomic_list_concat(['ignoring return value of type \'', N, '\' declared with \'', K, '\' attribute'], W0), ( M == none -> W = W0 ; atomic_list_concat([W0, ': ', M], W) ).
 dr_warn_words(fattr_unused(A), W, ' [-Wunused-value]') :- !, atomic_list_concat(['ignoring return value of function declared with ', A, ' attribute'], W).   % a const or pure function's call thrown away (1.6.113)
 dr_warn_words(unused_voidptr, 'expression result unused; should this cast be to \'void\'?', ' [-Wunused-value]') :- !.   % a cast to `void *' thrown away (1.6.112)
@@ -5852,6 +5858,8 @@ dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> 
 dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
 dr_warn_words(null_expr(B), M, ' [-Wnon-literal-null-conversion]') :- !, atomic_list_concat(['expression which evaluates to zero treated as a null pointer constant of type \'', B, '\''], M).   % (1.6.196, ir_null_expr/3)
 dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, ( Site == assigning, memberchk(K, [address, address_nested]) -> Ps = ['assigning ''', A, ''' to ''', B, ''''] ; dr_int_conv_site(Site, A, B, Ps) ), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
+%% ... an attribute's name in clang's words and its message
+dr_nd_attr(A, K, M) :- ( A = nodiscard(M) -> K = nodiscard ; M = none, ( A = wur(S) -> atom_concat(S, '::warn_unused_result', K) ; K = warn_unused_result ) ).
 dr_fmt_words(type(Rep, Tx, Under), M, ' [-Wformat]') :- ( Under == yes -> U = 'underlying type ' ; U = 'type ' ), atomic_list_concat(['format specifies type ', Rep, ' but the argument has ', U, '''', Tx, ''''], M).
 dr_fmt_words(bool_char(Tx), M, ' [-Wformat]') :- atomic_list_concat(['using ''', Tx, ''' format specifier, but argument has boolean value'], M).
 dr_fmt_words(few, 'more \'%\' conversions than data arguments', ' [-Wformat-insufficient-args]').
