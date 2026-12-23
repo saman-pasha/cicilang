@@ -6771,6 +6771,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the read took an unnamed enum and then a variable named E with a braced initializer, which the lowering refused
   (`global_init(base([], [enum(anon, none)]))`) where the program named the variable. GCC's `__attribute__((packed))` on
   an enum is dropped too, its size an int's (Not done). `enumattr.cpp`, `test/c/run/enumattr.c`, `hdrrest.cpp`. (0.201)
+- A DEFINITION OUT OF ITS CLASS OR NAMESPACE THAT NOTHING THERE DECLARES (1.6.196; [class.mfct]/1,
+  [class.static.data]/3, [namespace.memdef]/2; `ccl_ool_check/2` at the read's end): `int D::count = 0;` of no such
+  member is clang++'s `no member named 'count' in 'D'`; a function of no such name, of another count of parameters or of
+  another `const` `out-of-line definition of 'f' does not match any declaration in 'D'` with `D defined here` and, of
+  the `const`, its note; a data member that is not static `non-static data member defined out-of-line`; an undeclared
+  destructor `definition of implicitly declared destructor`; a second definition `redefinition of 'f'` with its note;
+  and a namespace's name `no member named 'b' in namespace 'n'`. Each was taken. The program's items are walked in their
+  order with their headers' in their places, and what the walk has not met whole -- a class template, a typedef's name,
+  `std`, a library's class -- is asked nothing. (`group196/D` outofline.)
 
 ### Attributes and qualifiers
 
@@ -26577,3 +26586,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls says
   nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is lowered and
   checked.
+- WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's operands,
+  of the type specifiers and of a member's words): in C++ a definition out of a class template, `template <class T> int
+  D<T>::r = 1;` of no such member, one whose result or parameters' types alone differ and a second type of a static
+  member are taken; a member function defined through a typedef's name, `int TD_t::t()` over `typedef struct TD { int
+  t(); } TD_t;`, is `not lowered yet: member_of_class(...)`; an error inside the sizeof of a file's initializer, `int n
+  = sizeof t["z"];`, is taken, where a function's is said; a union's or a record's name in an operand's words has no
+  `(aka 'struct pt')` through a typedef; `p->x` over a pointer to a pointer has the `.`'s words; `g += 1` over a C++
+  function has a pointer's; and a function's undeclared name is said after the safe part's error of that function, where
+  clang's error is the name's.
