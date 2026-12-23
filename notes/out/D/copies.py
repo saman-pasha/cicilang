@@ -277,5 +277,21 @@ _N = [
  (R, "A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval", "fail, ir_rc_abs_word(F, E, What, M) -> nb_setval", ['wholeerr2.c'], "the absolute value's word beside its argument's error"),
 
  (R, "-> nb_setval('$ir_abs_of', As1), ir_warn(", "-> ir_warn(", ['wholeerr2.c'], "the absolute value's word is its call's alone"),
+
+ (S, "ccl_param_or_int(Env, At, P) --> ccl_comma_here(T0),", "ccl_param_or_int(Env, At, P) --> { fail }, ccl_comma_here(T0),", ['paramint1.c', 'paramint2.c'], "a parameter with no type is an int's error"),
+ (S, "ccl_param_or_int(Env, At, param(T, anon)) --> { ccl_lang(c),", "ccl_param_or_int(Env, At, param(T, anon)) --> { fail, ccl_lang(c),", ['paramint1.c', 'paramint2.c'], "C23's parameter of an unknown type's name"),
+ (S, "for all declarations' ), ccl_refuse_on(F, L, [M], left(N)).", "for all declarations' ), ccl_refuse_on(F, L, [M]).", ['paramint1.c', 'paramint2.c'], "two parameters of one line with no type"),
+ (S, "Es), ccl_here(F, _), forall(member(M-L-N, Es), ccl_refuse_on(F, L, [M], left(N))).", "Es).", ['storage1.c', 'storage2.cpp', 'storage3.c'], "a storage word where none stands"),
+ (S, "ccl_refuse_on(F, L, ['cannot combine with previous \\'', A, '\\' declaration specifier'], left(N))).", "true ).", ['storage4.c', 'storage5.cpp'], "two storage classes"),
+ (S, "( As == yes -> D = d(asm, N, L) ;", "( fail -> D = d(asm, N, L) ;", ['storage8.c'], "a name bound to a register"),
+ (S, "ccl_sto_fault(block, w(inline, L, N), Cs,", "ccl_sto_fault(blok, w(inline, L, N), Cs,", ['storage5.cpp'], "C++'s inline in a block"),
+
+ (R, "ir_lookup(N, loc(greg(S), T)) :- nb_current(", "ir_lookup(N, loc(greg(S), T)) :- fail, nb_current(", ['storage8.c', 'storage9.c'], "a global register variable is the register"),
+ (R, "ir_store_slot(greg(S), T, LL, V) :- !, ", "ir_store_slot(greg(S), T, LL, V) :- !, true ; fail, ", ['storage11.c'], "a store into a global register variable"),
+ (R, "\\+ ir_reg_name(S) -> ir_greg_say(", "fail -> ir_greg_say(", ['storage9.c'], "an asm's unknown register"),
+ (R, "B =:= Sz * 8 -> true ; ir_greg_say(L, ['size of", "true -> true ; ir_greg_say(L, ['size of", ['storage9.c'], "a register of another size"),
+ ('library/ccl_cpp.pl', "( ccl_asm_of(T, N, _) ; T = fn(_, _, _) )", "T = fn(_, _, _)", ['storage10.cpp'], "C++'s register beside an asm label"),
+
+ (R, "ir_greg_frame(Body) -> NkA =", "fail -> NkA =", ['storage11.c'], "a frame pointer where the stack pointer is written"),
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]

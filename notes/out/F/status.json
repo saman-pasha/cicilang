@@ -254,5 +254,41 @@
  "F44": {
   "s": "done",
   "why": "elide1.cpp to elide3.cpp"
+ },
+ "F40e": {
+  "s": "done",
+  "why": "ownbind1.cpp to ownbind3.cpp"
+ },
+ "F18": {
+  "s": "done",
+  "why": "autosure1.cpp"
+ },
+ "F19": {
+  "s": "done",
+  "why": "autosure1.cpp"
+ },
+ "F17": {
+  "s": "left",
+  "why": "the words name a library member's type with no typedef of the library: 'long *' for 'value_type *' (aka 'long *')"
+ },
+ "F43": {
+  "s": "done",
+  "why": "anonenum1.cpp, anonenum2.cpp"
+ },
+ "F43b": {
+  "s": "done",
+  "why": "anonenum1.cpp"
+ },
+ "F43c": {
+  "s": "done",
+  "why": "anonenum1.cpp"
+ },
+ "F53": {
+  "s": "done",
+  "why": "unionval1.c, unionval2.cpp"
+ },
+ "F11": {
+  "s": "done",
+  "why": "libcopy2.cpp"
  }
 }

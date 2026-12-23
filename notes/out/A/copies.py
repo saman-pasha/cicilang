@@ -125,7 +125,7 @@ COPIES = [
  ('A129', 'library/ccl_syntax.pl', "ccl_scd_key(P, N, K) :- term_to_atom(P, A), atomic_list_concat([A, '::', N], K).", 'ccl_scd_key(_, N, N).', ['dn7.cpp'], "a namespace's names are its own"),
  ('A130', 'library/ccl_recover.pl', 'N0 == N, L2 == L1, F2 == Fi ), dr_en_kind', 'N0 == N, L2 == L1, ( F2 == Fi ; true ) ), dr_en_kind', ['iw5.c'], "a refused name's place is its file's"),
  ('A131', 'library/ccl_recover.pl', "( dr_en_many(F) -> true ; nb_setval('$dr_en_bad', [b(N, L, F)|Bs]) )", "nb_setval('$dr_en_bad', [b(N, L, F)|Bs])", ['iw5.c'], "a header's first inclusion was not refused"),
- ('A132', 'library/ccl_recover.pl', 'catch(ir_rc_top_line(E, P, L), _, fail), integer(L) ), (', 'catch(dr_top_include_line(P, L), _, fail), integer(L) ), (', ['iw2.c'], "the second #include's place where the errors are said"),
+ ('A132', 'library/ccl_driver.pl', 'dr_warn_top(W, P, IL) :- ( W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ;', 'dr_warn_top(W, P, IL) :- ( fail, W = w(err(E, _), _, _) -> ir_rc_top_line(E, P, IL) ;', ['iw2.c'], "the second #include's place"),
  ('A133', 'library/ccl_syntax.pl', '    ; member(K, [ot, ft, td]), ccl_redef_seen(K, N, _) ->', '    ; fail, member(K, [ot, ft, td]), ccl_redef_seen(K, N, _) ->', ['dn3.c'], "C's enumerator after another kind"),
  ('A134', 'library/ccl_syntax.pl', "['redefinition of \\'', N, '\\''], 'previous definition is here') :- !, S == S0, W == block, ccl_lang(cpp).", "['redefinition of \\'', N, '\\''], 'previous definition is here') :- !, fail, S == S0, W == block.", ['dn5.cpp'], 'two objects of one declaration in C++'),
  ('A135', 'library/ccl_syntax.pl', 'ccl_scd_item(case(_, _, S), Cx, Sc0, Sc) :- !, ccl_scd_items([S], Cx, Sc0, Sc).\n', '', ['dn5.cpp'], "a case's declaration is the block's"),
@@ -145,4 +145,6 @@ COPIES = [
  ('A148', 'library/ccl_cpp_namespace.pl', "-> true ; '$cpp_ns_dir'(Cand0, _), cpp_dir_closure([Cand0], [], [_|Cs]),", '-> true ; fail, cpp_dir_closure([Cand0], [], [_|Cs]),', ['na1.cpp'], "a qualified name through a namespace's directives"),
  ('A149', 'library/ccl_syntax.pl', 'ccl_scd_params([P|Ps], L, F, Es0, Es) :- ( ( P', 'ccl_scd_params([P|Ps], L, F, Es0, Es) :- ( fail, ( P', ['dn1.c', 'dn5.cpp'], "a function's parameters are its body's scope"),
  ('A150', 'library/ccl_syntax.pl', 'ccl_scd_item(template(_, _, I), Cx, Sc0, Sc) :- !, (', 'ccl_scd_item(template(_, _, I), Cx, Sc0, Sc) :- !, ( fail,', ['dn5.cpp'], "a template's body"),
+ ('A151', 'library/ccl_syntax.pl', 'ccl_lang(c), Base = base(_, Sps), member(Sp, Sps), compound(Sp), Sp = enum(_, Es), is_list(Es), !.\n', 'fail, Base = base(_, Sps), member(Sp, Sps), compound(Sp), Sp = enum(_, Es), is_list(Es), !.\n', ['fe1.c'], "a for's enumerator in its own initializer"),
+ ('A152', 'library/ccl_ir.pl', '( ir_rc_on -> ir_rc_pend(E, file), fail ; throw(E) ).', '( ir_rc_on -> ir_rc_pend(E, file) ; throw(E) ), !.', ['df9.c'], "each declaration's two parameters of one name"),
 ]

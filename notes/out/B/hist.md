@@ -102,3 +102,6 @@
 - TWO MISCOMPILES OF A PRVALUE'S CAST, WITH NO WORD, found by the fixture castclass.cpp: `f(static_cast<R>(get(3)))` never destroyed the call's object and `f(R(get(6)))` moved it,
   in every version; and area E's 8652329 (`an object born where it stands') took any class's prvalue in `new G(static_cast<R>(x))` for the new object, so G's
   constructor did not run -- mended here, the prvalue's class asked.
+- A CLASS'S WORDS IN CLANG'S ORDER (B147, and what the record said beside B43): the declarations, then at the class's end the default arguments, the default member
+  initializers and the bodies; they were said by their lines. A REGRESSION OF THIS AREA'S OWN, found by the fixture exceptionptr.cpp: a value thrown away whose type the
+  tables do not tell (`std::swap(a, b)` of two exception_ptr) stopped the build with `template_argument_free('_Tp')` since bb75fd3; its type is asked quietly now.

@@ -265,4 +265,10 @@ COPIES = [
  ('B260', 'library/ccl_cpp_expr.pl', 'cpp_class_of_type_of(V, VC), VC == C, cpp_prvalue_in_place(V, deref(id(P)), S)', 'cpp_prvalue_in_place(V, deref(id(P)), S)', ['newother1.cpp'], 'a prvalue of another class given to a new-expression'),
  ('B261', 'library/ccl_cpp_stmt.pl', 'cpp_cast_made(T, X1, X2) :- X2 == X1, cpp_class_of_type(T, C),', 'cpp_cast_made(T, X1, X2) :- fail, X2 == X1, cpp_class_of_type(T, C),', ['castown1.cpp', 'newother1.cpp'], 'a prvalue cast to its own class'),
  ('B262', 'library/ccl_cpp_expr.pl', 'cpp_temporary(_, C, [A], E) :- cpp_own_prvalue(A, C), !, E = A.\n', '', ['castown1.cpp'], 'a functional cast of a prvalue of its class'),
+ ('B263', 'library/ccl_driver.pl', 'dr_co_order(Ws0, F, Ws) :- Ws0 = [_, _|_],', 'dr_co_order(Ws0, F, Ws) :- fail, Ws0 = [_, _|_],', ['clsorder1.cpp', 'clsorder3.cpp'], "a class's words in clang's order"),
+ ('B264', 'library/ccl_driver.pl', '( K1 = k(2, _), memberchk(X-L, Seen) -> K = K0 ; K = K1 )', 'K = K1', ['clsorder3.cpp'], "a constructor's repeated initializer words"),
+ ('B265', 'library/ccl_driver.pl', 'catch(dr_conv_before(WX, GX, LG), _, fail), !,', 'fail, !,', ['clsorder4.cpp'], "an object's word before a class's on its line"),
+ ('B266', 'library/ccl_driver.pl', '( X = lit_conv(float, _, _, _) -> Kf = floatf ; Kf = float )', 'Kf = _', ['clsorder4.cpp'], 'a float literal beside a double one of its value'),
+ ('B267', 'library/ccl_driver.pl', '\\+ ( ( L =:= L0 ; L =:= L1 ), dr_co_place(X, L, Ts, C), \\+ ( C >= A, C =< B ) ).', 'true.', ['clsorder2.cpp', 'clsorder4.cpp'], 'a word beside the class on its line'),
+ ('B268', 'library/ccl_cpp_expr.pl', 'catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !,', 'cpp_member_prvalue(X, T, Dtor), !,', ['dropq1.cpp'], 'a thrown-away value whose type is not told'),
 ]

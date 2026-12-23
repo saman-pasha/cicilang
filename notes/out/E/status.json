@@ -360,8 +360,8 @@
   "why": "the calls and invokes of nxoverload1.cpp are clang++'s in the IR (compared by hand; no LIST mode reads an IR)"
  },
  "E7b": {
-  "s": "left",
-  "why": "an instance's linkonce function made of two macro files of one type macro's name links with one body; plan: the symbol of a program's macro file's instance carries a fold of the file's text, ccllib's keep theirs"
+  "s": "done",
+  "why": "the symbol of a program's macro file's instance carries the file's text"
  },
  "E9": {
   "s": "done",
@@ -376,12 +376,12 @@
   "why": "unnplace5.cpp to unnplace9.c; a C++ block's unnamed record is the desugaring's name"
  },
  "E35": {
-  "s": "left",
-  "why": "not begun: internal linkage and _ZN12_GLOBAL__N_1... for an unnamed namespace's functions and objects"
+  "s": "done",
+  "why": "internal Itanium symbols of an unnamed namespace, and four faults beside"
  },
  "E36": {
-  "s": "left",
-  "why": "with E35"
+  "s": "done",
+  "why": "the inline namespace is in the symbols"
  },
  "E37": {
   "s": "done",
@@ -404,7 +404,7 @@
   "why": "noncompat1.cpp, unnbase1.cpp"
  },
  "E115": {
-  "s": "left",
-  "why": "not begun: a header's file-scope using-declaration has no entry that a program's function is held to"
+  "s": "done",
+  "why": "a file's function beside a header's file-scope using-declaration"
  }
 }

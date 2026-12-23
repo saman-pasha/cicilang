@@ -151,3 +151,21 @@ the program's own header was `(lambda at f.cpp:67108866:1)` and one that a macro
 information `_ZTI1K` and `_ZTS1K` of a class with a key function is the key unit's: 14 symbols of two units were
 compared with clang++'s, and the two compilers' units link and run each way.
 
+E35, E36. The unnamed namespace's symbols, 11 of one file read by aliases and by the assembler, are clang++'s, and two
+units of the same names, by one command, by two and the second by clang++, run alike at -O0 and -O2. The probe of a
+file with every form in an unnamed namespace found four faults beside, each so in the trunk: the file's unnamed
+namespace, or a using-directive, gave its names to a later namespace that declares them itself, `11 12 13 14 8 15 16`
+printed as `1 2 3 4 8 5 6` with no word; a call before a namespace's own function of the name called that one, `2 6 22
+3` printed as `6 6 66 7`; an unnamed namespace in an inline one gave its names to nobody; and a virtual base's
+initializer by its own name was refused in an unnamed namespace. 24 of the old run fixtures with a using or an unnamed
+namespace print what they printed; three with <chrono>'s formats passed the probe's 300 seconds on the loaded box and
+were run again apart.
+
+E7b. `cicilang a.c b.c` printed `2 2` and `cicilang b.c a.c` `101 101` for `2 101`; both print `2 101` now, the
+symbols `bx_int_get.m1988341538` and `bx_int_get.m2040938858`. The 26 C run fixtures over macro files print what they
+printed.
+
+E115. `float sin(float), cos(float);`, `static float floor(float x)`, `extern "C" float exp(float);` and `long double
+abs(long double)` after <cmath> built; clang++ refuses each, with two notes. The words of 9 such lines and of 6 that
+it takes are clang++'s.
+

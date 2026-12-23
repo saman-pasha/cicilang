@@ -163,3 +163,11 @@ reason is gone; the store serves such builds now, and a library header's key hol
 `-DBUFSIZ=4` was 4 after `<stdio.h>`, whose own `#define BUFSIZ 8192` has the last word (`pp_outer_macro/3`).
 THE LINE TABLES' SKIPPED GROUPS: the walk of the file's tokens looked for the skipped groups under the file's path as given, where it held the
 absolute one, so a `#define` in an `#if 0` was taken (`gcol1.c` lost five rows).
+
+**G2 and G12, the library's inline functions' symbols: the owner's to decide.** clang++'s tree of all of libc++ 23's 100 headers at C++26, 968,857 lines, was asked for
+static locals in inline functions: seven constants and one object, `static char __x` in `<algorithm>`'s seed, read for its address. So the symbols are
+seen by nothing but an address compared between two units; `std::any` and `std::function` made in one unit and used in the other run the same both
+ways. The price is each library function's ABI tag kept in the summaries and a symbol spelled for each function that is emitted.
+**G145 and G146, the time of a C++ build.** `<vector>` cold: the globals' writes were weighed by key with area P's timing copy; `'$pp_fsegs'`, 1.6.189's list of the stretches
+of a run's tokens, was copied whole at each of 3,858 and took 1.3 s: a log now. The rest is flat: 4.1 s the preprocessor, 3.9 s the parse, the bodies 0.9 s of it. The
+warm build has no key above 0.1 s.
