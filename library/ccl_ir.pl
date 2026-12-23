@@ -5475,12 +5475,11 @@ ir_fmt_rep_words(R, X) :- sub_atom(R, Bf, _, Af, '\' (aka \''), !, Bf1 is Bf - 1
 ir_fmt_rep_words(R, X) :- sub_atom(R, 1, _, 1, X).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
-    nb_setval('$ir_ovf_seen', no), ir_ginit_reach(R0), forall(( ir_ginit_sub(Init, R0, X, R), ir_ginit_term(X) ), ( R == dead -> ir_new_warns(ir_ginit_term_warn(X), ir_warn_no_cfg) ; ir_ginit_term_warn(X) )), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
+    nb_setval('$ir_ovf_seen', no), forall(( ir_ginit_sub(Init, live, X, R), ir_ginit_term(X) ), ( R == dead -> ir_new_warns(ir_ginit_term_warn(X), ir_warn_no_cfg) ; ir_ginit_term_warn(X) )), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
 ir_ginit_warns(_).
-%% ... none of the words that the CFG holds -- a shift's count, a division by zero -- in a part that a constant leaves unreached, nor in a
-%% file's constexpr object's (1.6.196, ccl_comma_reach/2): `int d = 1 ? 2 : 1 / 0;', `int e = 0 && (1 << 40);'. ir_ginit_sub(T, R0, X, R),
-%% each X of T with its reach, `live' or `dead', in ck_sub_term/2's order
-ir_ginit_reach(R) :- ( nb_current('$ir_fn', file), nb_current('$ir_gbase', GB), nonvar(GB), GB = base(Q, _), is_list(Q), memberchk(constexpr, Q) -> R = dead ; R = live ).
+%% ... none of the words that the CFG holds -- a shift's count, a division by zero -- in a part that a constant leaves unreached (1.6.196,
+%% ccl_comma_reach/2): `int d = 1 ? 2 : 1 / 0;', `int e = 0 && (1 << 40);'. ir_ginit_sub(T, R0, X, R), each X of T with its reach, `live' or
+%% `dead', in ck_sub_term/2's order
 ir_ginit_sub(T, R, T, R).
 ir_ginit_sub(T, R0, X, R) :- compound(T), T =.. [_|As], ir_ginit_arms(T, R0, Rs), ir_ginit_arm(As, Rs, A, RA), ir_ginit_sub(A, RA, X, R).
 ir_ginit_arm([A|As], [R0|Rs], A1, R) :- !, ( A1 = A, R = R0 ; ir_ginit_arm(As, Rs, A1, R) ).

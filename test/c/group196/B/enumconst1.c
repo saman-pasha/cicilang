@@ -14,4 +14,6 @@ void f(int p) { const int q = p; int r = 3; const int s; static int t = 3; const
   enum { J = undecl };
   int b = A + B;
 }
+enum { F4 = k + sizeof(int[(1, 2)]) };
+enum { F5 = 1, F6 = 2.5f };
 int main(void) { return 0; }

@@ -388,11 +388,12 @@ cpp_stmt_(_, S, S).
 %% order; `(C)c;' and `C{c};' of the class's own object and `C();' none
 cpp_thrown_away(call(scoped([std], N), _), _, E2, E1) :- ( N == move ; nonvar(N), N = tmpl(forward, _) ), !, cpp_thrown_nd(E2, E1).
 cpp_thrown_away(call(_, _), ccast(static, _, _), E2, E1) :- !, cpp_thrown_nd(E2, E1).
-cpp_thrown_away(ccast(static, T, _), _, E2, E1) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), \+ ( catch('$cpp_attr'(C, W, fattr(_)), _, fail), ( W == tag ; W = ctor(_) ) ), !, cpp_thrown_said(E2, E1).
-cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, D), _, fail), !, ( D == C -> ( cpp_arg_lvalue(X) -> E1 = cast(base([], [void]), E2) ; cpp_thrown_said(E2, E1) ) ; cpp_class_method(D, operator(conv(CT)), _, _, _, _), cpp_class_of_type(CT, C) -> cpp_thrown_said(E2, E1) ; E1 = E2 ).
+cpp_thrown_away(ccast(static, T, _), _, E2, E1) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), \+ ( catch('$cpp_attr'(C, W, _), _, fail), ( W == tag ; W = ctor(_) ), \+ cpp_has_dtor(C) ), !, cpp_thrown_said(E2, E1).   % one that a destructor ends is a value to clang, whatever its class asks
+cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, D), _, fail), !, ( D == C -> ( cpp_arg_lvalue(X) -> E1 = cast(base([], [void]), E2) ; catch('$cpp_attr'(C, tag, _), _, fail), \+ cpp_has_dtor(C) -> E1 = E2 ; cpp_thrown_said(E2, E1) ) ; cpp_class_method(D, operator(conv(CT)), _, _, _, _), cpp_class_of_type(CT, C) -> cpp_thrown_said(E2, E1) ; E1 = E2 ).
 cpp_thrown_away(braced_temp(call(id(_), [X])), id(_), E2, cast(base([], [void]), E2)) :- X = id(_), !.
 cpp_thrown_away(cast(T, X), _, E2, cast(base([], [void]), E2)) :- X = id(_), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, RX), ccl_resolve_type(T, RT), RX = base(_, [struct(Tg, _)]), RT = base(_, [struct(Tg, _)]) ), _, fail), !.   % a plain struct's too
-cpp_thrown_away(call(id(_), []), compound_lit(_, _), E2, cast(base([], [void]), E2)) :- !.   % `C();', where `C{};' is a value thrown away
+cpp_thrown_away(braced_temp(call(id(_), [])), compound_lit(T, _), E2, cast(base([], [void]), E2)) :- ir_type_nodiscard(T, ty(N, A)), !, cpp_warn(nd(none, fattr_unused(ty(N, A)))).   % a list's `return value', where `C()' is a temporary
+cpp_thrown_away(call(id(_), []), compound_lit(T, _), E2, E1) :- !, ( ir_type_nodiscard(T, _) -> E1 = E2 ; E1 = cast(base([], [void]), E2) ).   % `C();', where `C{};' is a value thrown away
 cpp_thrown_away(_, _, E, E).
 cpp_thrown_said(E, comma(cast(base([], [void]), E), ccast(static, base([], [int]), int(0)))).
 cpp_thrown_nd(E, cast(base([], [void]), E)) :- cpp_warn(nd(none, fattr_unused(nodiscard(none)))).
