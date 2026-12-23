@@ -335,7 +335,7 @@ ccl_cv_typed_op('<', yes). ccl_cv_typed_op('>', yes). ccl_cv_typed_op('<=', yes)
 %% meets, in no arm that it does not take: range(Value, Type), shift(Count, Type), shl_negative(Value) or shl_discards, a signed left
 %% shift whose bits its type does not hold as an unsigned one either
 ccl_const_ub(E, U) :- ( nb_current('$ccl_cv_ub', Old) -> true ; Old = off ), nb_setval('$ccl_cv_ub', none), ( catch(once(ccl_const_eval(E, _)), _, true) -> true ; true ), nb_getval('$ccl_cv_ub', U0), nb_setval('$ccl_cv_ub', Old), U0 \== none, U = U0.
-ccl_cv_ub(U) :- nb_setval('$ccl_cv_ub', U).
+ccl_cv_ub(U) :- nb_setval('$ccl_cv_ub', U), ( nb_current('$cpp_eval_line', L) -> nb_setval('$cpp_eval_ub_at', L) ; true ).   % ... with the statement of a C++ evaluation that met it (cpp_ub_watched/4)
 ccl_cv_unwatched(E, V) :- nb_setval('$ccl_cv_ub', off), ( catch(once(ccl_const_eval(E, V0)), _, fail) -> nb_setval('$ccl_cv_ub', none), V = V0 ; nb_setval('$ccl_cv_ub', none), fail ).
 ccl_const_op('+', X, Y, V) :- ccl_w_add(X, Y, V).
 ccl_const_op('-', X, Y, V) :- ccl_w_sub(X, Y, V).

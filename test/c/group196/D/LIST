@@ -393,3 +393,12 @@ cppconst|w|cppconst1.cpp|
 cppconst|r|cppconst2.cpp|
 cppconst|w|cppconst2.cpp|-DBAD
 cppbase|r|cppbase1.cpp|
+ooltypes|w|ooltypes1.cpp|
+ooltypes|r|ooltypes2.cpp|
+ooltypedef|r|ooltypedef1.cpp|
+targconst|w|targconst1.cpp|-DBAD
+targconst|r|targconst1.cpp|
+constevalub|w|constevalub1.cpp|-DBAD
+constevalub|r|constevalub1.cpp|
+constevalub|w|constevalub2.cpp|
+constevalstep|r|constevalstep1.cpp|
