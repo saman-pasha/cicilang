@@ -127,7 +127,7 @@ cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the cl
 %% A CALL'S VALUE OF THE GLOBAL'S OWN CLASS IS THE GLOBAL (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]/1): `S g = mk(5);' over
 %% `S mk(int)' and a class with a destructor made a temporary, copied it into g and destroyed both, `c5 d5 d5' for clang++'s `c5 d5',
 %% with no word; the call builds its value in the global (cpp_new_at/5's clause of a prvalue, `born/2'), and in a member or an element
-cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_lowered(_), _), fail), cpp_born_value(E, C), !.
+cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_lowered(_), _), fail), ( cpp_born_value(E, C) -> true ; E = compound_lit(T, _), \+ cpp_has_ctors(C), cpp_class_of_type(T, C1), C1 == C ), !.   % ... an aggregate's own temporary too, `Q q = Q{9};' (cpp_temp_ends/1)
 %% ... a walked expression that is a prvalue of the class C which a call makes, or a conditional whose arms are prvalues of it, a call's
 %% among them ([class.copy.elision], [dcl.init.general]/16.6.1): the member, the element or the new object that it initializes is it, and no
 %% copy or move constructor runs. `W w = {mk(1), 5};', `: s(mk(x))', `S s = mk(30);' of a member and `new S(mk(6))' over a class with a
@@ -1194,6 +1194,7 @@ cpp_norm_inits([I|Is], [I|Js]) :- cpp_norm_inits(Is, Js).
 %% over `int m' built, the reader keeping it as `m(2.5)'; the reader marks `m{x}' (`'$braced'(X)') and its item is asked as a
 %% braced scalar's is, clang++'s `type 'double' cannot be narrowed to 'int' in initializer list'. A base's or a class
 %% member's braces keep their road, the mark taken off
+cpp_braced_args(N, ['$braced'(X)], [init([item([], X)])]) :- nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), cpp_dtor(MC, _), cpp_paren_aggregate(MT, [X]), !.   % an aggregate's member of a destructor, its list kept (1.6.196)
 cpp_braced_args(N, ['$braced'(X)], [A]) :- !, ( nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT) -> A = '$narrow_checked'(MT, X) ; A = X ).
 %% ... A SCALAR'S BRACED LIST IN PARENTHESES (1.6.196; [dcl.init.general]/16, [class.base.init]/7): `B() : u({7}) {}' over a member
 %% `unsigned char u' is clang++'s `cannot initialize non-class type 'unsigned char' with a parenthesized initializer list', at the
@@ -1370,7 +1371,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- member
 %% `O() : p(Conv{8})' and the default member initializer `Plain p = Conv{};' over `Plain(int)' and `Conv::operator Plain()' are the
 %% conversion's result, elided into the member (`'$cpp_conv_init'/2'); no constructor of the class takes the value, and the int's was
 %% chosen, `no conversion from 'Conv' to 'int''. A class with a destructor, a copy constructor or an assignment of its own keeps the road
-cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),   % a member that a call's prvalue of its class is (1.6.196, cpp_born_value/2)
+cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), cpp_class_of_type(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_dtor(MC, _) ),   % a member that a call's prvalue of its class is (1.6.196, cpp_born_value/2)
     ( memberchk(init(N, Args0), Inits) -> Args0 = [A] ; memberchk(N-A, Defaults) ), nonvar(A), A \= init(_), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_made_by(Cx, A, MC), !,
     Pre = [expr(L, '$cpp_make'(arrow(this, N), MT, A))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),
@@ -1395,6 +1396,9 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_cl
 %% array), a memberwise copy or move takes the source's element by element where the element constructs (a
 %% `std::string names[2]') and as its bytes otherwise, a nested braced list fills it, a default initializer likewise,
 %% and with nothing said an array of objects default-constructs each element
+cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_resolve_type(MT, arr(_, ET)), cpp_elem_class(ET, EC), \+ cpp_has_ctors(EC), cpp_dtor(EC, _),   % an array of such objects from its list, each item walked and made in its element (1.6.196)
+    ( memberchk(init(N, Es), Inits) -> ( Es = [E] -> cpp_array_item(E, E1) ; Es = [_, _|_], cpp_array_items(Es, Is), E1 = init(Is) ) ; memberchk(N-E1, Defaults) ), nonvar(E1), E1 = init([_|_]), !,
+    Pre = [expr(L, '$cpp_fill'(arrow(this, N), MT, E1))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_resolve_type(MT, arr(_, ET)), !,
     (   memberchk(init(N, [E]), Inits) -> cpp_array_item(E, E1), cpp_member_from(MT, arrow(this, N), E1, L, Pre, Pre1)
     ;   memberchk(init(N, Es), Inits), Es = [_, _|_] -> cpp_array_items(Es, Is), cpp_member_from(MT, arrow(this, N), init(Is), L, Pre, Pre1)   % `n_{5, 6}': several items, the elements in order (0.117)
@@ -1407,6 +1411,9 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_re
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, Args), Inits), Args = [_|_], cpp_plain_aggregate(MT), cpp_aggregate_args(Args, MT), !,   % A PLAIN STRUCT OR UNION MEMBER INITIALIZED BY PARENTHESES from values that are not its own type is aggregate initialization ([dcl.init.general]/16.6.2.2, C++20): the first member from the first value, a union's the first member alone. libc++ 21's `basic_string() : __rep_(__short())' sets the union `__rep' to a short string; assigned, the value reached the lowering as `sext %struct.__short to %struct.__rep'. `unionparen.cpp'
     findall(item([], A), member(A, Args), Items), cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
+cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), memberchk(init(N, Args), Inits), Args = [_|_], cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), cpp_dtor(MC, _),   % AN AGGREGATE OF A DESTRUCTOR FROM ITS ITEMS (1.6.196; [class.base.init]/7): `H(int k) : a{k}, s{{k}, 2} {}' was refused, and of two items the member was left with no word
+    ( Args = [init(Is0)] -> Is = Is0 ; ( Args = [_, _|_] -> true ; ccl_std_at_least(20) ), cpp_paren_aggregate(MT, Args), findall(item([], A), member(A, Args), Is) ), !,
+    Pre = [expr(L, '$cpp_fill'(arrow(this, N), MT, init(Is)))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     (   memberchk(init(N, [E]), Inits) -> cpp_void_init_check(member, MT, E, L), ( cpp_scalar_member_type(MT) -> E1 = '$member_init'(E) ; E1 = E ), cpp_init_place(MT, arrow(this, N), P1), Pre = [expr(L, assign('=', P1, E1))|Pre1]   % a void value refused in clang++'s words (1.6.14); a scalar's value marked an initializer's (1.6.29, cpp_assign_int_ptr/3)
     ;   memberchk(init(N, []), Inits)                                                        % `second()' -- an EMPTY initializer VALUE-INITIALIZES ([dcl.init]/8): a scalar's zero, a class without constructors zero-filled (libc++'s __map_value_compare writes `: __comp_()' over an empty less<int>); left alone it was the member's garbage (7 32759 for pair<int, int>(piecewise_construct, forward_as_tuple(7), forward_as_tuple()))

@@ -59,6 +59,14 @@ cpp_temp_elide(E0, E) :- E0 = stmt_expr(block(Is0)), append(_, [expr(_, id(N))],
     nb_setval('$cpp_temps', Ts1), cpp_unflag(Fl, Is0, Is), E = stmt_expr(block([declaration(0, none, T, [var(N, T, none)])|Is])).
 cpp_temp_elide(cond(C, A0, B0), cond(C, A, B)) :- cpp_elidable_arm(A0), cpp_elidable_arm(B0), !, cpp_temp_elide(A0, A), cpp_temp_elide(B0, B).   % A CONDITIONAL OF TWO PRVALUES IS ELIDED ARM BY ARM ([class.copy.elision]/1, [expr.cond]/7; 0.201): `T x = c ? T(1) : T(2);' -- the object built in place by the arm taken (the lowering's ir_init/3 of a conditional), where it was copied bitwise and both arms' temporaries destroyed, one never built
 cpp_temp_elide(E, E).
+%% ... AN AGGREGATE'S ITEM THAT IS A TEMPORARY OF ITS MEMBER'S CLASS IS THE MEMBER (1.6.196; [dcl.init.aggr]/4.2): `S s{Q{7}, 8};'
+cpp_items_elide(T, init(Is0), init(Is)) :- !, catch(ccl_resolve_type(T, RT), _, fail), ( RT = arr(_, ET) -> Ms = every(ET) ; ccl_members_of(RT, Ms0) -> ccl_initialized_members(Ms0, Ms) ; Ms = [] ),
+    ( is_list(Ms), \+ ( member(item(D, _), Is0), D \== [] ), catch(ccl_elide_members(Ms, Is0, Sub, Rest), _, fail) -> append(Sub, Rest, Is1) ; Is1 = Is0 ), cpp_items_elide_(Is1, Ms, Is).
+cpp_items_elide(T, V, V1) :- ( cpp_class_of_type(T, C), cpp_own_prvalue(V, C) -> cpp_temp_elide(V, V1) ; V1 = V ).
+cpp_items_elide_([], _, []).
+cpp_items_elide_([item(D, V)|Is], Ms, [item(D, V1)|Js]) :-
+    (   Ms = every(MT) -> Ms1 = Ms ; D = [field(F)|_], Ms = [_|_], append(_, [member(MT, F, _)|Ms1], Ms) -> true ; Ms = [member(MT, _, _)|Ms1] -> true ; MT = none, Ms1 = Ms ),
+    ( MT == none -> V1 = V ; cpp_items_elide(MT, V, V1) ), cpp_items_elide_(Is, Ms1, Js).
 cpp_elidable_arm(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), nb_current('$cpp_temps', Ts), is_list(Ts), memberchk(tmp(N, _, _), Ts), !.
 cpp_elidable_arm(call(_, _)) :- !.
 cpp_elidable_arm(cond(_, A, B)) :- cpp_elidable_arm(A), cpp_elidable_arm(B).
@@ -147,6 +155,7 @@ cpp_cond_flags([tmp(N, T, D)|Ts], X0, X, [tmp(N, T, D1)|Fs]) :-
         ;   cpp_trace(cleanup_flag_unplaced(N)), D1 = D, X1 = X0 ) ),
     cpp_cond_flags(Ts, X1, X, Fs).
 cpp_flag_set(N, F, T0, T) :- compound(T0), T0 = stmt_expr(block(Is)), is_list(Is), cpp_flag_in(Is, N, F, Is1), !, T = stmt_expr(block(Is1)).
+cpp_flag_set(N, F, comma(A, B), comma(comma(A, assign('=', id(F), int(1))), B)) :- nonvar(A), A = assign('=', Id, _), Id == id(N), !.   % a call's class value under a member, `c ? mk(1).id : mk(2).id' (1.6.196, cpp_prvalue_temp/5)
 cpp_flag_set(N, F, T0, T) :- compound(T0), T0 =.. [Fn|As], cpp_flag_set_args(As, N, F, Bs), T =.. [Fn|Bs].
 cpp_flag_set_args([A|As], N, F, [B|As]) :- cpp_flag_set(N, F, A, B), !.
 cpp_flag_set_args([A|As], N, F, [A|Bs]) :- cpp_flag_set_args(As, N, F, Bs).
@@ -1510,7 +1519,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ->  cpp_temp_elide(I1c, I2), ccl_declare(X, XT),
             Pieces = [declaration(L, none, XT, [var(X, XT, I2)])|P0],
             ( XD \== none -> cpp_scope_end(L, N, LX), P0 = [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, id(X))])|P1] ; P0 = [declaration(L, Sto, B, [var(N, T, id(X))])|P1] )
-        ;   ( cpp_class_of_type(T, C1), cpp_dtor(C1, _) -> cpp_temp_elide(I1c, I2) ; I2 = I1c ),   % a temporary of a class without constructors -- a closure built member by member -- IS the local ([class.copy.elision]), destroyed once, by the local's defer
+        ;   ( cpp_class_of_type(T, C1), cpp_dtor(C1, _) -> ( I1c = init(_) -> cpp_items_elide(T, I1c, I2) ; cpp_temp_elide(I1c, I2) ) ; I2 = I1c ),   % a temporary of a class without constructors -- a closure built member by member -- IS the local ([class.copy.elision]), destroyed once, by the local's defer
             (   Sto == static, I2 = init(_), ccl_resolve_type(T, base(_, [R3])), compound(R3), functor(R3, K3, 2), memberchk(K3, [struct, union]),
                 \+ ( cpp_class_of_type(T, C3), cpp_elem_built(C3) ), cpp_runtime_init(I2)   % A PLAIN RECORD'S BRACED LIST OF RUN-TIME ITEMS (1.6.157), the record a compound literal: `static O s = { f(), 5, 2 };' was `not lowered yet: expr(init(...))'
             ->  cpp_once_guard(B, T, L, N, G, GT, Acq, Rel, Abort),   % a thread's too, under its own guard (1.6.193)
@@ -2011,9 +2020,11 @@ cpp_zero_of(T, Z) :- ( ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullp
 %% (cpp_member_from), else from the object's type; a member with no item takes its own ([dcl.init.aggr]/5.1)
 cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_paren_values(Es00, Es0), ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),
     ( catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail) -> cpp_agg_skip_bases(OC, Es0, Es1), cpp_agg_with_bases(OC, Data0, Data1) ; Es1 = Es0, Data1 = Data0 ),
-    ( atom(OC), Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ),
+    ccl_global('$cpp_temps', Tb, none), ( atom(OC), Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ), ccl_global('$cpp_temps', Ta, none),
     ( atom(OC), '$cpp_union'(OC) -> cpp_union_agg(Data1, Es1, Defs, Data, Es) ; Data = Data1, Es = Es1 ),
-    cpp_agg_inits(Data, Es, Defs, Obj, L, Inits).
+    cpp_agg_inits(Data, Es, Defs, Obj, L, Inits), ( is_list(Tb), Ta \== Tb -> cpp_dmi_unused(Tb, Ta, Inits) ; true ).
+%% ... the temporaries of a default member initializer that no member takes are none of the statement's: `M m{Q{3}, 4};' over `Q q = Q{9};' (1.6.196)
+cpp_dmi_unused(Tb, Ta, Inits) :- nb_getval('$cpp_temps', Ts0), findall(X, ( member(X, Ts0), \+ ( X = tmp(N, _, _), memberchk(tmp(N, _, _), Ta), \+ memberchk(tmp(N, _, _), Tb), \+ cpp_mentions(id(N), Inits) ) ), Ts), nb_setval('$cpp_temps', Ts).
 %% parenthesized values, each item its value (1.6.196, cpp_init_conv/3)
 cpp_paren_values(Es0, Es) :- ( is_list(Es0), member(E0, Es0), nonvar(E0), E0 = cast(base(Q0, _), _), is_list(Q0), memberchk(paren_item, Q0) -> findall(E, ( member(X, Es0), ( nonvar(X), X = cast(base(Q, _), A), is_list(Q), memberchk(paren_item, Q) -> E = A ; E = X ) ), Es) ; Es = Es0 ).
 %% A UNION'S BRACED LIST INITIALIZES ONE MEMBER ([dcl.init.aggr]/5, /18; 1.6.55): the first, or the one a designator names, from its
