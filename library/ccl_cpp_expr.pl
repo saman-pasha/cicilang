@@ -258,8 +258,8 @@ cpp_expr(Ctx, comma(A, B), E) :- nb_getval('$cpp_in_lib', no), cpp_quiet_type(Ct
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1),
     (   cpp_class_of_type_of(A1, C), cpp_method_on(A1, C, operator(','), [B1], _, _) -> cpp_operator(',', A1, [B1], none, E)
     ;   \+ ccl_void_typed(TA), ( cpp_free_operator_call(',', A1, [B1], E0) ; cpp_enum_operator_call(',', A1, [B1], E0) ) -> cpp_copies(E0, E)
-    ;   B1 = stmt_expr(block(Is)), append(_, [expr(_, id(N))], Is), atom(N), cpp_term_calls(A1) -> E = stmt_expr(block([expr(0, A1)|Is]))
-    ;   E = comma(A1, B1) ).
+    ;   cpp_discard(A1, A2), ( B1 = stmt_expr(block(Is)), append(_, [expr(_, id(N))], Is), atom(N), cpp_term_calls(A2) -> E = stmt_expr(block([expr(0, A2)|Is])) ; E = comma(A2, B1) ) ).
+cpp_expr(Ctx, comma(A, B), comma(A2, B1)) :- nb_getval('$cpp_in_lib', no), !, cpp_expr(Ctx, A, A1), cpp_discard(A1, A2), cpp_expr(Ctx, B, B1).   % `(void)h(9), f()' and `h(1), throw 2': the left operand's temporary (cpp_discard/2)
 cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).   % a reference member BOUND in a constructor: the slot takes the address
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items), D \== [] ), cpp_expr(Ctx, A, A1), cpp_class_of_type_of(A1, C),   % A BRACED LIST ASSIGNED TO A CLASS ([expr.ass]/9; 0.132): where the class's own operator= takes no list, `x = {a, b}' is `x = C{a, b}', the temporary through the constructors, then the assignment -- libc++'s split_view writes `__next_ = {__cur_, __cur_};' over a subrange, and the list reached the lowering

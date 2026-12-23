@@ -533,7 +533,7 @@ cpp_own_value(E, C, Cat) :- cpp_init_arg_class(E, C), ( cpp_arg_lvalue(E) -> Cat
 cpp_pick_q([Q-Ps], _, Q-Ps) :- !.
 cpp_pick_q(Cands, Args, Best) :- cpp_best_q(Cands, Args, none, -1, Best).
 cpp_best_q([], _, Best, _, Best).
-cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_bonus(Q, Bonus), cpp_ref_bonus(Q, RB), cpp_vol_bonus(Q, VB), cpp_constraint_count(Q, CB), S is ((S1 * 2 + Bonus + RB) * 2 + VB) * 64 + CB, ( S > S0 -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; S =:= S0, B0 = _-Ps0, cpp_nearer_bases(Ps, Ps0, Args) -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; cpp_best_q(Cs, Args, B0, S0, Best) ).
+cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_bonus(Q, Bonus), cpp_ref_bonus(Q, RB), cpp_vol_bonus(Q, VB), cpp_constraint_count(Q, CB), S is ((S1 * 2 + Bonus + RB) * 2 + VB) * 64 + CB, ( S > S0 -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; S =:= S0, B0 = _-Ps0, cpp_tie_better(Ps, Ps0, Args) -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; cpp_best_q(Cs, Args, B0, S0, Best) ).
 %% ... AND, LAST, BY ITS CONSTRAINTS ([over.match.best]/2.6; 0.112): of two members that tie, the one whose trailing
 %% requires-clause holds -- the only kind still a candidate -- is the more constrained, counted by conjuncts as a partial
 %% specialization's are (cpp_constraint_count). libc++'s iota_view writes `constexpr auto end() const' beside
@@ -610,7 +610,17 @@ cpp_type_const(rref(_, T)) :- !, cpp_type_const(T).
 cpp_pick([Ps], _, Ps) :- !.
 cpp_pick(Cands, Args, Ps) :- cpp_best(Cands, Args, none, -1, Ps).
 cpp_best([], _, Best, _, Best).
-cpp_best([Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S), ( S > S0 -> cpp_best(Cs, Args, Ps, S, Best) ; S =:= S0, B0 \== none, cpp_nearer_bases(Ps, B0, Args) -> cpp_best(Cs, Args, Ps, S, Best) ; cpp_best(Cs, Args, B0, S0, Best) ).
+cpp_best([Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S), ( S > S0 -> cpp_best(Cs, Args, Ps, S, Best) ; S =:= S0, B0 \== none, cpp_tie_better(Ps, B0, Args) -> cpp_best(Cs, Args, Ps, S, Best) ; cpp_best(Cs, Args, B0, S0, Best) ).
+%% ... AND OF TWO THAT TIE, THE ONE WHOSE `T &&' TAKES THE TEMPORARY THAT THE OTHER'S `const T &' TAKES ([over.ics.rank]/3.2.3, /3.3: one
+%% constructor or conversion function makes both; 1.6.196): `f(11)' beside `int f(const T &)' and `int f(T &&)' over `T(int)', a member's, an
+%% operator's and a constructor's took the first declared, so `v.push_back("abc")' copied the string that it had made
+cpp_tie_better(Ps, Ps0, Args) :- ( cpp_nearer_bases(Ps, Ps0, Args) -> true ; cpp_rref_better(Ps, Ps0, Args, no) ).
+cpp_rref_better([P|Ps], [P0|Ps0], [A|As], K) :- !, arg(1, P, T0), arg(1, P0, U0),
+    (   catch(( cpp_param_ref(T0, T), cpp_param_ref(U0, U) ), _, fail), T = rref(_, T1), U = ref(_, U1), cpp_type_const(U1), cpp_class_of_type(T1, C), cpp_class_of_type(U1, C), \+ cpp_arg_of_class(A, C) -> K1 = yes
+    ;   cpp_param_core(T0, X), cpp_param_core(U0, Y), X == Y, K1 = K ),
+    cpp_rref_better(Ps, Ps0, As, K1).
+cpp_rref_better(_, _, [], yes).
+cpp_arg_of_class(A, C) :- catch(cpp_arg_type(A, AT), _, fail), ccl_unref(AT, AT1), cpp_class_of_type(AT1, D), ( D == C -> true ; cpp_derives(D, C) ), !.
 %% OF TWO THAT TIE, THE ONE TAKING A DERIVED CLASS AS A NEARER BASE ([over.ics.rank]/4.4.4; 0.206), the template road's demerit per step
 %% (cpp_base_steps_demerit/2): the steps summed over the arguments, fewer wins -- `f(input_iterator_tag)' beside
 %% `f(forward_iterator_tag)' took a `random_access_iterator_tag' through the first declared
@@ -730,7 +740,7 @@ cpp_pointee_kind(T, class(N)) :- ccl_resolve_type(T, base(_, [struct(N, _)])), a
 cpp_pointee_kind(T, class(N)) :- ccl_resolve_type(T, base(_, [union(N, _)])), atom(N), !.
 cpp_pointee_kind(T, arith) :- ccl_resolve_type(T, R), ccl_is_arith(R), !.
 cpp_pointee_kind(_, other).   % A POINTER TO A CLASS TAKES A POINTER TO THAT CLASS OR A CLASS DERIVED FROM IT ([conv.ptr]; 0.94): any class pointer took any, so libc++ 18's `__has_destroy<allocator<__tree_node>, string *>' held, `allocator<__tree_node>::destroy(__tree_node *)' ran the NODE's destructor on the string's address, and the string it destroyed lay eight bytes past the block (stdset3, a set of strings, nondeterministic)
-cpp_category_mismatch(rref(_, _), A) :- cpp_arg_lvalue(A), !.   % an lvalue by its desugared form too, a member of an xvalue none (0.121)
+cpp_category_mismatch(rref(_, T), A) :- cpp_arg_lvalue(A), \+ ( nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type(T, C), _, fail), \+ cpp_arg_of_class(A, C) ), !.   % an lvalue by its desugared form too, a member of an xvalue none (0.121)
 cpp_category_mismatch(ref(Q, base(Q2, _)), A) :- \+ memberchk(const, Q), ( \+ memberchk(const, Q2) ; memberchk(volatile, Q2), nb_getval('$cpp_in_lib', no) ), \+ cpp_lvalue(A), \+ A = move(_), !.   % a `const volatile' one binds no rvalue either ([dcl.init.ref]/5; 1.6.51): `r(0)' of `void r(const volatile int &)' took the exact road
 %% a reference parameter takes the object: `move(x)' handed to `C &&' is x itself (its address), the move being the callee's
 cpp_ref_args(Name, As, As1) :- ccl_declared(Name, fn(_, Ps, _)), !, ( cpp_raw_params(Ps) -> As1 = As ; cpp_ref_args_(Ps, As, As1) ).   % the table's ONE type of a name may be a template's raw signature (`abs' after <chrono>): no pass is read off it (0.136)

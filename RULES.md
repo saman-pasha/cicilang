@@ -7104,6 +7104,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no scoped enumeration's enumerator there that another enumeration has too, every program over `<format>` of libc++
   23 was refused `undeclared('__Regional_Indicator')`, a name that the grapheme rules say through a class's alias.
   Fixtures `enumalias1.cpp` to `enumalias6.cpp` of `test/c/group196/F`, and `test/cpp/run/stdformat.cpp`.
+- C++'S `for (static int q = 0; ...)` AND `if (static int k = f(); k)` KEEP THE STORAGE CLASS (1.6.196; [stmt.for]/1,
+  [stmt.pre]/4; `ccl_for_init//2`'s `sdecl(static, Base, Vars)`): the word was read and dropped, so the object was
+  made anew at each entry, with no word. Fixtures `forstatic1.cpp`, `forstatic2.cpp`. (1.6.196)
+- A RANGE-BASED `for` MAKES ITS NAME'S OBJECT IN EACH PASS (1.6.196; [stmt.ranged]/1; `cpp_range_makes/6`): over an
+  array whose element the name's type converts, `for (const A &e : ints)`, `for (const std::string &s : names)`, and
+  over a class's objects by value, the loop bound the name to the element's bytes -- an int read as an A, a string
+  never copied --, with no word; a braced list of a class's temporaries was `not_checked 'range_for'`. Fixtures
+  `rangemake1.cpp` to `rangemake3.cpp`. (1.6.196)
 
 ## Includes, summaries and the store
 
@@ -9994,6 +10002,53 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_once_guard/9`, `cpp_once_atexit/6`): made the first time its thread passes the declaration, under the thread's own byte, and
   destroyed at the thread's end by `__cxa_thread_atexit`. It had the static local's guard, one for all threads, so a second
   thread read an object never made. `test/c/group193/tl1.cpp` to `tl3.cpp`. (1.6.193)
+- A CALL'S CLASS VALUE THAT IS THROWN AWAY IS DESTROYED AT THE END OF ITS STATEMENT (1.6.196; [class.temporary]/4,
+  [expr.context]/2; `cpp_discard/2`, `cpp_dtor_prvalue/3`): `g(4);` of `T g(int);` over a class with a destructor,
+  `(void)g(4);`, `g(4), f();`, `c ? g(1) : g(2);`, a member function's, a virtual one's, a pointer's, and a `for`'s
+  first and last part never ran the destructor, with no word, so whatever the object held leaked and a lock's guard
+  never unlocked. The value is given a temporary of the statement, `$tmpd_K`, as a member's object has been since
+  1.6.149, its flag set where it is built (`cpp_flag_set/4`), so an exception thrown after it destroys it too. A
+  comma's left operand is thrown away wherever the comma stands. A `for`'s first part and a `switch`'s condition are
+  full expressions of their own, their temporaries ended before the loop and before the body. Fixtures
+  `group196/F/discard1.cpp` to `discard3.cpp`. (1.6.196)
+- A CLASS THAT HOLDS AN OBJECT WHOSE COPY IS A FUNCTION'S IS COPIED MEMBER BY MEMBER (1.6.196; [class.copy.ctor]/14,
+  [expr.prim.lambda.closure]/15; `cpp_deep_copied/1`): `struct K { C c; int z; };` over a class with a copy
+  constructor and no destructor was copied as its bytes -- an initialization, an argument, a return, a member, an
+  element, a capture --, the copy constructor never run, with no word, and one over a `std::string` was refused,
+  `return_of_a_class_with_destructor`. A closure is such a class: a copy of a lambda that captured a class's object
+  runs the capture's copy, and one that captured a string builds. Fixtures `deepcopy1.cpp`, `deepcopy2.cpp`,
+  `lamcopy1.cpp` to `lamcopy4.cpp`. (1.6.196)
+- AN XVALUE IS MOVED FROM, AND A PRVALUE IS THE OBJECT, WHEREVER THEY STAND (1.6.196; [dcl.init.general]/16.6,
+  [class.copy.elision]/1): `return static_cast<T &&>(t);`, `return std::forward<T>(t);` and a member of an xvalue
+  copied the bytes, so one object was destroyed twice; `a = 9;` and `a = u;` through a converting constructor or a
+  conversion function took the copy assignment, not the move (`cpp_assign_converts/5`); `new T(f(5))`, an aggregate's
+  item `f(2)` and an array's moved once more than C++17 allows (`cpp_new_ctor/6`, `cpp_agg_inits/6`); and `T b =
+  (T(2), T(3));` destroyed the second temporary twice. Fixtures `xvalmove1.cpp` to `xvalmove3.cpp`, `commaop3.cpp`.
+  (1.6.196)
+- A REFERENCE TO A CLASS BOUND TO A VALUE OF NO CLASS BINDS A TEMPORARY OF THE CLASS (1.6.196; [dcl.init.ref]/5.4.1,
+  [class.temporary]/6; `cpp_class_ref_temp/5`, `cpp_class_ref_misfit/4`): `const std::string &s = "hello";`, `const G
+  &a = d;` of a double, `G &&r = 5;` and `const W &q = {1, 2};` bound the reference to the characters or to the scalar
+  and read its bytes as the object's, no constructor and no destructor run, with no word. The temporary is a local of
+  its own ahead of the reference and lives as long; a value that no converting constructor takes is clang++'s
+  `reference to type 'const A' could not bind to an lvalue of type 'const char[2]'`. A temporary that a local
+  aggregate's reference member binds lives as long as the aggregate (`cpp_agg_ref_items/5`). Fixtures `classref1.cpp`
+  to `classref5.cpp`, `aggref1.cpp`. (1.6.196)
+- AN OBJECT DIRECT-INITIALIZED FROM A CLASS VALUE THAT ONLY A CONVERSION FUNCTION MAKES ITS CLASS (1.6.196;
+  [over.match.copy], [dcl.init.general]/16.6.2; `cpp_no_ctor_converts/3`): `A a(c);`, `A a{c};`, `new A(c)`, `A(c)`
+  and `static_cast<A>(c)` over `Cv::operator A()` were `no viable conversion from 'Cv' to 'int'`, a constructor of the
+  count taken. The built-in operators take a class's conversion too ([over.built]; `cpp_builtin_via_conv/4`):
+  `arr[x]`, `q[1]`, `*q`, `q + 2`, `if (x)`, `while (x)` and `switch (x)`. An explicit conversion function serves a
+  direct-initialization alone. Fixtures `convinit1.cpp` to `convinit3.cpp`, `convop1.cpp`, `convop2.cpp`. (1.6.196)
+- A CLASS'S OWN `operator,` AND `operator->*` ARE CALLED, AND A POINTER TO MEMBER MOVES THE OBJECT TO ITS CLASS
+  (1.6.196; [over.match.oper]/2 and /9, [expr.mptr.oper]/2): `m, 42;` over a member or a free `operator,` was the
+  built-in comma, with no word -- `a, b, c` is `(a, b), c` where an operand is a class's (`'$ccl_pcomma'` holds the
+  commas that parentheses hold) --; `operator->*` was a syntax error; and `(d.*pg)()` and `d.*pb` over a pointer to a
+  member of a later base read the first base's bytes, with no word (`cpp_memptr_as/3`). Fixtures `commaop1.cpp`,
+  `commaop2.cpp`, `memptrbase1.cpp`, `convop1.cpp`. (1.6.196)
+- A CONSTRUCTOR'S AND A DESTRUCTOR'S RETURN IS ONE OF ITS OWN BODY (1.6.196; [class.ctor.general]/12;
+  `cpp_own_return/2`): `S() { auto g = [] { return 1; }; }` and a local class's member function in one were refused,
+  `constructor 'S' should not return a value`. `return 3;` of the body's own is refused as before. Fixtures
+  `lamxtor1.cpp`, `lamxtor2.cpp`. (1.6.196)
 
 ## Templates
 
@@ -12527,6 +12582,29 @@ is in `test/cpp/run/`.
   &&>(__args)...)` calls the parameter `__f` by the local object's road, cast a std::string to the std::string_view of a
   transparent hash: the unordered containers' static assertion `__check_hash_requirements` (asked since 0.221) makes
   that instance in every program over such a hash (`ftm20.cpp`). `memconvarg.cpp`, `invokeconv.cpp`. (0.221)
+- A `T &&` TAKES THE TEMPORARY THAT A `const T &` TAKES AS WELL (1.6.196; [over.ics.rank]/3.2.3 and /3.3;
+  `cpp_tie_better/3`, `cpp_ref_rank/2`): `f(11)` beside `int f(const T &)` and `int f(T &&)` over `T(int)` took the
+  first declared -- a free function's, a member's, an operator's, a constructor's and a template's --, so
+  `v.push_back("abc")` copied the object that it had made. An lvalue of an unrelated class that a conversion function
+  makes a T is no lvalue for a `T &&` (`cpp_category_mismatch/2`). Fixtures `rrefconv1.cpp`, `rrefconv2.cpp`.
+  (1.6.196)
+- A COPY-INITIALIZATION ASKS NO EXPLICIT CONSTRUCTOR, AND A CONSTRUCTOR'S ARGUMENT TAKES NO SECOND USER CONVERSION
+  (1.6.196; [over.match.copy]/1.1, [class.conv.ctor]/2, [over.best.ics]/4; `cpp_implicit_ctor/3`, `cpp_init_ctor/4`,
+  `cpp_ctor_none/3`): `A a = 1;`, an argument, a return, a member's `= 7` and an item over `explicit A(int)` beside
+  `A(long)` took the explicit one, and over the explicit one alone each built; `Plain p = t;` over `Plain(Mid)` and
+  `Mid(Tag)` built through two conversions, and `Plain p(e);` of a scoped enumeration, `DB y(&b);` of a base's pointer
+  and `Cp c(5);` of an rvalue for an `int &` took the constructor of the count, their values wrong, with no word. Each
+  is refused in clang++'s words. Fixtures `explicitinit1.cpp`, `candnote6.cpp` to `candnote12.cpp`. (1.6.196)
+- THE CANDIDATES THAT A CALL OR AN INITIALIZATION DOES NOT TAKE ARE NOTES (1.6.196; [over.match]; `cpp_cand_notes/5`,
+  `cpp_ctor_notes/4`, `cpp_fn_notes/3`, `cpp_member_notes/4`; the places by `dr_note_place/3`): under `no viable
+  conversion`, `no matching constructor`, `no matching function` and `no matching member function` each candidate has
+  clang++'s note at its line, `candidate constructor (the implicit copy constructor) not viable: no known conversion
+  from 'Tag' to 'const Plain &' for 1st argument`, `candidate function not viable: requires 2 arguments, but 1 was
+  provided`, `... would lose const qualifier`, `...; take the address of the argument with &`, and a member call's one
+  misfit argument `passing argument to parameter 'p' here`. The order is clang++'s: an argument's misfit that a `&` or
+  a `*` mends, another misfit, an explicit constructor of a copy, another count, the nearest first. A template has no
+  note, and a class whose constructor is defaulted or deleted none. Fixtures `candnote1.cpp` to `candnote15.cpp`.
+  (1.6.196)
 
 ## Lambdas
 
@@ -12635,20 +12713,25 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A STATIC LOCAL THAT A LAMBDA'S BODY NAMES IS REACHED WITH NO CAPTURE (1.6.132; [expr.prim.lambda.capture]/7,
   [basic.def.odr]/10: only a variable of automatic storage is captured; `cpp_static_shared/2` in `cpp_captures/5`,
   `ccl_static_local/2`): `static int n; auto g = [] { return ++n; };` was `use of undeclared identifier 'n'` -- the
-  closure's call operator is a function of its own, and the static is its function's private global --, and under `[=]`
-  the static was COPIED into the closure, so a later read met the value that it had where the lambda was made, and a
-  class's copy constructor ran. The closure holds a reference to the static, whatever its captures say, and its body
-  reads through it: under `[]`, `[=]` and `[&]`, two statics in one lambda, a closure returned out of its function, a
-  member function's, a function template's static, one an instance, a static local reference and a block's static
-  anonymous union's member. A CONSTANT IS READ BY ITS VALUE, as before (0.258: a const integer, a constexpr floating
-  one, a constant aggregate whose members alone the body reads), and holds nothing, so its closure converts to a pointer
-  to a function. A static that a block's automatic object of its name hides is no static there: the innermost frame that
-  declares the name says. IN A CAPTURE LIST A STATIC LOCAL IS REFUSED IN CLANG++'S WORDS (the reader's
-  `ccl_lambda_capture_fault/3` over `ccl_note_static_locals/2`, which marks a C++ block's static object in its frame):
-  `[s]` and `[&s]` are `'s' cannot be captured because it does not have automatic storage duration`; the capture was
-  dropped, and the program built. `test/cpp/run/lambdastaticlocals.cpp`, clang++'s lines; refused,
-  `test/cpp/staticcap_val.cpp` and `staticcap_ref.cpp`. Eight copies of the rule broken on purpose are each caught.
-  (1.6.132)
+  closure's call operator is a function of its own, and the static is its function's private global --, and under
+  `[=]` the static was COPIED into the closure, so a later read met the value that it had where the lambda was made,
+  and a class's copy constructor ran. The closure held a reference to the static until 1.6.195; since 1.6.196 it holds
+  nothing, so it converts to a pointer to a function and its size is clang++'s: its body begins with an `extern`
+  declaration of the static, whose base holds the static's key, `'$slk'(N, G)`, as the static's own declaration does
+  (`cpp_lambda_statics/5`, `cpp_static_keyed/4`; the key one for the declaration in each walk of its function,
+  `cpp_static_id/4`), the lowering gives the name the static's symbol (`ir_slk_note/1`, `ir_slk_bind/2`), and the
+  function that holds the static is lowered first (`cpp_slk_units/2`). A LOCAL CLASS'S MEMBER FUNCTIONS NAME THE
+  STATICS OF THEIR FUNCTION SO TOO ([class.local]/1; `cpp_local_statics/3`), which was `use of undeclared identifier`.
+  Under `[]`, `[=]` and `[&]`, two statics in one lambda, a closure returned out of its function, a member function's,
+  a function template's static, one an instance, a static local reference and a block's static anonymous union's
+  member. A CONSTANT IS READ BY ITS VALUE, as before (0.258: a const integer, a constexpr floating one, a constant
+  aggregate whose members alone the body reads). `lamstatic1.cpp` to `lamstatic5.cpp`. A static that a block's
+  automatic object of its name hides is no static there: the innermost frame that declares the name says. IN A CAPTURE
+  LIST A STATIC LOCAL IS REFUSED IN CLANG++'S WORDS (the reader's `ccl_lambda_capture_fault/3` over
+  `ccl_note_static_locals/2`, which marks a C++ block's static object in its frame): `[s]` and `[&s]` are `'s' cannot
+  be captured because it does not have automatic storage duration`; the capture was dropped, and the program built.
+  `test/cpp/run/lambdastaticlocals.cpp`, clang++'s lines; refused, `test/cpp/staticcap_val.cpp` and
+  `staticcap_ref.cpp`. Eight copies of the rule broken on purpose are each caught. (1.6.132)
 - AN ENCLOSING LOCAL THAT A LAMBDA NAMES IN UNEVALUATED OPERANDS ALONE IS NOT CAPTURED, AND HAS ITS TYPE THERE (1.6.132;
   [basic.def.odr]/2, [expr.prim.lambda.capture]/7; `cpp_lambda_uneval_names/4`, `cpp_uneval_subst/4`, the reader's
   `ccl_used_names/3`): `int x; auto f = [] { return sizeof(x); };` was `use of undeclared identifier 'x'`, and
@@ -12839,6 +12922,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `test/cpp/libfn.cpp`, refused. `closurescope.cpp`. (0.100, 0.216)
 - A `'$this'` slot's item is walked, never refused as an unfollowable borrow (`ck_init_slots_/6`): a closure is
   scope-bound here. (0.59)
+- AN ARRAY CAPTURED BY COPY IS COPIED (1.6.196; [expr.prim.lambda.capture]/10 and /15; `cpp_capture_how/3`): the
+  closure held a pointer to the array, which its body then read as the array stood at the call, or in a dead frame,
+  with no word. A lambda's parameters keep their default arguments (`cpp_lambda_defaults/3`; [dcl.fct.default]/1):
+  `d(1)` of `[](int a, int b = 7) {...}` was refused. Fixtures `arrcap1.cpp`, `arrcap2.cpp`, `lamdefault1.cpp`,
+  `lamdefault2.cpp`. (1.6.196)
+- A CONSTANT OF THE FUNCTION WHOSE EVERY USE READS ITS VALUE IS NOT CAPTURED (1.6.196; [basic.def.odr]/5,
+  [expr.prim.lambda.capture]/7; `cpp_constant_reads/2`, `cpp_reads_value/3`): `[=] { return c + x; }` over `const int
+  c = 5;` captures x alone, so the closure's size is clang++'s; an address, a reference's binding, an argument by
+  reference and a returned reference name the object, and capture it. A captured constant where a constant expression
+  stands -- `int a[c];`, `case c:`, `static_assert(c == 5)`, `A<c>` -- is the function's constant
+  (`cpp_lambda_const_places/5`); each was refused. Fixtures `lamconst1.cpp` to `lamconst6.cpp`. (1.6.196)
 
 ## Constant evaluation
 
@@ -26239,14 +26333,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `-Wstrlcpy-strlcat-size`; strncat's is C's alone. Clang's default warnings that have no rule here: `-Wvisibility` (the
   reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a
   `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
-- C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
-  candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from
-  'Tag' to 'const Plain &' for 1st argument` and its kin, nor an argument's `passing argument to parameter 'p' here`.
-  (1.6.112, 1.6.113, 1.6.114, 1.6.115)
-- C++: A LAMBDA AND A STATIC LOCAL, WHAT 1.6.132 LEAVES (the Lambdas topic): the closure holds a reference to each
-  static local that its body names and that is no constant, so a lambda with no capture that names one converts to no
-  pointer to a function (`no viable conversion from '(lambda at ...)' to 'int (*)()'`), where clang++ converts it -- its
-  body names the static's global --, and the closure's size is a pointer's a static, where clang++'s is empty.
+- C++: THE CANDIDATES' NOTES, WHAT 1.6.196 LEAVES (the overloads' topic; found at 1.6.112): a template among the
+  candidates, a library class's members and constructors (`v.push_back(5)` over a vector of strings is `no member
+  named 'push_back'`), a class with a defaulted or a deleted constructor and a braced list have no note.
 - C++: A REFERENCE'S BINDING, WHAT 1.6.134 LEAVES (the overloads' topic; [dcl.init.ref]/5): a call's class value is
   judged by its chosen function at a declaration and at a return alone -- a member's initializer, a default argument and
   an aggregate's item ask the form's rule, a name of one function. A structured binding over the tuple protocol names
