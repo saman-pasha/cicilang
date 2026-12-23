@@ -700,7 +700,7 @@ dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', 
 dr_cut_err(E) :- nb_current('$pp_cut_err', E), E \== none.
 dr_words_before(F, AST, ML) :- ( dr_words_upto(AST, ML, A1), dr_last_fn(A1, N) -> nb_setval('$ir_cut_fn', N) ; nb_setval('$ir_cut_fn', none) ), dr_words_before_(F, AST, ML), nb_setval('$ir_cut_fn', none).
 dr_words_upto(unit(Is), ML, unit(Js)) :- findall(I, ( member(I, Is), dr_item_before(I, ML) ), Js).
-dr_last_fn(unit(Is), N) :- reverse(Is, Rs), member(I, Rs), I \= directive(_, _), I \= '$spliced_files'(_), !, ( I = function(_, _, _, N, _, _, B) -> atom(N), B \== none ; I = include(_, _, file(P, _, U)), catch(ccl_own_header(P), _, fail), dr_last_fn(U, N) ).
+dr_last_fn(unit(Is), N) :- reverse(Is, Rs), member(I, Rs), I \= directive(_, _), I \= '$spliced_files'(_), \+ ( I = include(_, _, X), X \= file(_, _, _) ), !, ( I = function(_, _, _, N, _, _, B) -> atom(N), B \== none ; I = include(_, _, file(P, _, U)), catch(ccl_own_header(P), _, fail), dr_last_fn(U, N) ).
 dr_words_before_(F, unit(Is), ML) :- ( ML == all -> true ; integer(ML), ML > 0 ), nb_current('$ccl_goon', no), \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), ( ML == all -> true ; member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_) ), !,
     ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ( ML == all -> true ; ir_rc_place(E, P, L), ( P \== none ; L < ML ) ) ), Es), nb_setval('$ccl_soft', Es),
     nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F).

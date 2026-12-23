@@ -8754,9 +8754,8 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
     reverse(New, Fwd), ir_warn_split(Fwd, Now0, Late0), ( ccl_lang(cpp) -> ir_tdef_cpp(Name, Now0, Now1), ir_dmi_twice(Name, Late0, Late1), ir_ce_fn(Name, Now1, Late1, Now, Late) ; Now = Now0, Late = Late0 ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
     ( nb_current('$ccl_vecs', yes), member(w(psabi(_, _, _), _, _), Late) -> findall(W, ( member(W, Late), W = w(psabi(_, _, _), _, _) ), CGs), findall(W, ( member(W, Late), \+ W = w(psabi(_, _, _), _, _) ), Late1) ; CGs = [], Late1 = Late ),   % the code generation's own, after the rest (1.6.196, ir_psabi_on/0)
-    ( nb_current('$ir_cut_fn', Name) -> Fwd1 = Now ; append([Now, Late1, Rs, CGs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1) ),   % ... and none of those held where the unit ends at its closing brace by a fatal error (1.6.196,
-    (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; dr_words_before/2)
-    reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
+    ( nb_current('$ir_cut_fn', Name) -> Fwd1 = Now ; append([Now, Late1, Rs, CGs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1) ),   % ... and none of those held where the unit ends at its closing brace by a fatal error (1.6.196, dr_words_before/2)
+    (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
 %% AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED IT (1.6.196; Sema::PrintInstantiationStack, where the stack is not the last
 %% word's): `in instantiation of function template specialization 'f<int>' requested here' at the call's line, a member template's
