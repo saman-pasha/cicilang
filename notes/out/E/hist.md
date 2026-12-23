@@ -130,3 +130,24 @@ E107: `new T{x...}` in a template's instance narrowed with no word, and so did `
 2}` and `new A[2]{{n}, {1}}`: no braced new of an aggregate asked its items. E34: `sizeof(*p)` over an instance that
 only a pointer names, and, in the merged tree, `sizeof(D<P>)`, say the instance's own fault.
 
+E125, E124, E111, E55. `char c = n ? 300 : 1;` and `(n, 400)` had no word of the constant that changes; `S() : b(1),
+a(b)` none of the field that is read before its initializer; `using enum E;` at C++17 none of the extension. Clang
+asks no conditional under a comma, and says nothing of an arm that a constant condition leaves out. `array designators
+are a C99 extension` and its kin of C++'s lists are not said yet. E55's files, the words of one line in another order,
+are clang++'s word for word now, but for the words of E54 and one of a division after an error.
+
+E7: two of a program's macro files whose C headers each define `static int helper(int)`, one x + 1 and one x + 100:
+`aone(1)` and `atwo(1)` printed `2 2` with no word. The words are clang's over the two headers. A guard that both
+share keeps the forms that built.
+
+E8: `int f(int) noexcept; int f(double);`: the call of f(int) was an invoke. The eight calls of nxoverload1.cpp, in a
+namespace, over a class and of a lone name among them, are clang++'s calls and invokes one for one. No mode of the
+LIST compares an IR's text, so no broken copy of it is listed.
+
+E54, E9, E10, E11, E37. The word of an unnamed class that a typedef names and that C has not, with its two notes;
+beside it, `struct : B { int a; } x;` was a syntax error in every version. `'CT' (aka 'const struct (unnamed at
+./unn.h:1:15)')` over a header's typedef, `'const struct (unnamed at f.cpp:1:7)'` for `struct <unnamed>`; a lambda in
+the program's own header was `(lambda at f.cpp:67108866:1)` and one that a macro writes was at column 1. The type
+information `_ZTI1K` and `_ZTS1K` of a class with a key function is the key unit's: 14 symbols of two units were
+compared with clang++'s, and the two compilers' units link and run each way.
+

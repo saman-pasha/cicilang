@@ -151,3 +151,15 @@ had to wait marks the store busy now, and for two minutes builds take the lock f
 their copies, and put a copy that changed in the store's place where nobody has written since. The same files: 29.5 s and 26.3 s beside `make`'s
 37.1 s, on four cores that eight other builds shared; a cold store and six builds killed in the middle left a sound store. The driver gate's check
 is in `out/G/driver.txt`.
+
+**G148, the cold read of a tree of headers, and builds with a `-D`.** `<openssl/ssl.h>` cold: 294 million steps, 57 s of processor time. Its raw read
+read each of its forty headers, and each of them theirs, every one preprocessed with its whole tree, and was then thrown away for the header's own
+preprocessed read, which holds them all. A header whose lines have an item in a conditional's arm or a line of one word is read so first
+(`ccl_lib_not_raw/1`): 57 million steps, 12 s. FOUND WHILE MEASURING: **a build with any `-D` had no store**, since 0.112, so each build of a project
+that passes one -- nearly every project -- read every header cold, at every build. The keys hold the command line's names since 1.6.161, so the
+reason is gone; the store serves such builds now, and a library header's key holds the names that its text asks alone, so that
+`-DHAVE_CONFIG_H` reads nothing again; a C++ summary is shared alike (`-DZED=4` over `<vector>` wrote four summaries more, at 28 s, and writes none).
+48 runs of two programs under 24 sets of flags over one store, in two orders, gave what builds with no store give, and 12 in C++. Beside it a fault:
+`-DBUFSIZ=4` was 4 after `<stdio.h>`, whose own `#define BUFSIZ 8192` has the last word (`pp_outer_macro/3`).
+THE LINE TABLES' SKIPPED GROUPS: the walk of the file's tokens looked for the skipped groups under the file's path as given, where it held the
+absolute one, so a `#define` in an `#if 0` was taken (`gcol1.c` lost five rows).

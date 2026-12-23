@@ -242,5 +242,17 @@
  "F31": {
   "s": "stays",
   "why": "by design: the list is made afresh at each file's read, and the command of two inputs holds it"
+ },
+ "F78": {
+  "s": "done",
+  "why": "ambigconv1.cpp to ambigconv6.cpp"
+ },
+ "F32": {
+  "s": "done",
+  "why": "null0l1.cpp, null0l2.cpp"
+ },
+ "F44": {
+  "s": "done",
+  "why": "elide1.cpp to elide3.cpp"
  }
 }

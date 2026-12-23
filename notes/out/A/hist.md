@@ -64,12 +64,27 @@ included twice was `redefinition of 'lg'`, and an own header's section that Mach
 **clang's correction of a global macro's name (A5).** `println("x")` before the program's own println says `; did you mean 'printf'?` with the
 note of printf's line; clang's edit distance finds rint as near to print, so with <math.h> it names neither.
 
-FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED (C++ names, no item of this area's list): `$M/out/A/found/ns_anon_transitive.cpp`, a name of an
-unnamed namespace that stands in a namespace found through a second using-directive, and a directive in an unnamed namespace, valid
-programs refused `use of undeclared identifier`; `$M/out/A/found/block_using_beside_member.cpp`, `using std::swap; swap(b, o.b);` in a member
-function named swap, refused `too many arguments to function call`.
+**A second round, after stage 1.6.200.** The list's reductions were asked again over the merged tree, and 41 programs of two to five own
+headers made by chance (`$M/scratch/A/r5/gen.py`: guards of three kinds and none, `#undef` and `#define` between the headers' lines,
+`__COUNTER__`, `#pragma pack`, headers that include each other): each builds and prints clang 23's lines. What the asking showed:
 
-And two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
+- `#pragma pack` left changed by a header of a header was said for the file's `#include` alone; it is said in each header (`pp_pack_left/2`).
+- A statement's stop in an item that names a typedef of another file, `static size_t f(void) { return 0 }`, was `expected ';' after top level
+  declarator`: the read's table answers for the names of the stopped item (`dr_syn_item_types/1`).
+- `print("a", t)` in a template over a namespace's own `print(F, s)` printed the macro's `a`: a silent wrong answer. An argument of a dependent
+  type makes the call the instance's.
+- A header with no guard, included twice, has clang's two notes of the `#include` lines and `unguarded header` (`dr_en_twice/4`).
+- A NAME DECLARED TWICE IN A BLOCK. Asked for the notes above, `struct s { int a; }; struct s { int b; };` in a function's body built with no
+  word, and so did 60 of 170 forms: enumerators, typedefs, tags and another kind of symbol in a block, a class and C++'s file scope
+  (`ccl_scope_dups/3`, `ccl_scd_items/4`). The walk takes the place of the search for a block's `extern` declarations, which went through every
+  term of each body with choice points, and of the desugaring's `cpp_kind_walk/3`. Beside it a valid C program was refused, since 1.6.7:
+  `struct s { enum { A } m, n; };`, whose members hold the type each.
+- A call of a function that a later line declares was held to the later type, and that declaration said nothing: `int g()` is what C90 declares
+  there, and clang goes on so (`ccl_redef_implicit/0`, `ccl_implicit_calls/2`).
+- `using std::swap; swap(b, o.b);` in a class's member `swap` called the member, a valid program refused (`cpp_block_used/2`); and a
+  using-directive is transitive, through an unnamed namespace too (`cpp_dir_closure/3`).
+
+FOUND BESIDE, IN 1.6.195 TOO, NOT MENDED: two of C's vectors, text that LLVM refuses: `$M/out/A/found/extvec_condition.c`, `c ? a : b` over ext vectors, and `boolvec_compare.c`,
 `a > 2` as a vector of _Bool.
 
 **After the merge of area P.** Its named tables keep an entry a name, and the state that an unused function's walk puts back was each key's

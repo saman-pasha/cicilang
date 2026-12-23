@@ -20,7 +20,7 @@ last = sh("git log -1 --format=%H --grep='^stage 1\\.6\\.'", ok=True) or 'badc78
 P = '.'.join(V.split('.')[:2] + [str(int(V.split('.')[2]) - 1)])
 subs = [l for l in sh('git log --reverse --no-merges --format=%%s%%x01%%b%%x02 %s..HEAD' % last).split('\x02') if l.strip()]
 subs = [x.replace('\x01', '\n').strip() for x in subs]; subs = [x for x in subs if not re.match(r'\d+\.\d+\.\d+: |stage \d', x)]; assert subs, 'nothing new in the trunk'
-areas = sorted(set(re.findall(r'group196/([A-K])/', sh('git diff --name-only %s..HEAD' % last))))
+areas = sorted(set(re.findall(r'group196/([A-P])/', sh('git diff --name-only %s..HEAD' % last))))
 # the versions
 s = rd('module/cicilang.cicili'); wr('module/cicilang.cicili', sub1(s, '"%s"' % P, '"%s"' % V))
 def bump(p, pred, why):

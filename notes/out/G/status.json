@@ -378,5 +378,9 @@
  "G144": {
   "s": "done",
   "why": "builds that meet at the store run over copies of it; make -j4 is faster than make; out/G/driver.txt has its check"
+ },
+ "G148": {
+  "s": "done",
+  "why": "a header that would not be kept raw is read preprocessed first: <openssl/ssl.h> 294 to 57 million steps; a -D build runs over the store, a library header keyed by the names it asks; dstore1, dstore2, cmdmac1"
  }
 }

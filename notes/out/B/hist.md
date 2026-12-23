@@ -94,3 +94,11 @@
   with no word, in every version --; `static inline int in = 5;` was zero bytes until the unit's initializer ran; an operator template's instance had no
   Itanium name (`_Z9op.plus.2IiE...`, and `_ZN2n12n212IiEE...` in a namespace), so no unit of clang++'s found it; and `struct Y { int bf : f8(3); int dm; };` over a constexpr
   f8 was refused. A static data member's word of a class template was said at the use's line and again at the unit's last line, for each instance.
+- A CONSTANT CALL'S ARGUMENTS (B16, B17): a call that the desugaring folds said none of its arguments' conversions; one walk of the tree says them, each in an
+  ordinary constant, a value as wide as its signed target and a floating literal alone in a constant expression. A default argument's conversion is said at its
+  parameter, where each call that took it said it. FOUND BESIDE THEM: a member's default argument was read with the type of the parameter before it.
+- AN ENUMERATION OF NO NAME IN C++ (B39): `'N::(unnamed enum at f.cpp:1:15)'` by its place and its scopes, where the word said `'int'` or this compiler's own `'Q::anon'`.
+- `abs(u)` OF AN UNSIGNED (B115): refused as clang++ refuses it, with the five declarations' notes; it called `int abs(int)`.
+- TWO MISCOMPILES OF A PRVALUE'S CAST, WITH NO WORD, found by the fixture castclass.cpp: `f(static_cast<R>(get(3)))` never destroyed the call's object and `f(R(get(6)))` moved it,
+  in every version; and area E's 8652329 (`an object born where it stands') took any class's prvalue in `new G(static_cast<R>(x))` for the new object, so G's
+  constructor did not run -- mended here, the prvalue's class asked.

@@ -271,5 +271,11 @@ _N = [
  (S, "ccl_c_constexpr(N) :- ccl_lang(c),", "ccl_c_constexpr(N) :- fail, ccl_lang(c),", ['constobj2.c', 'constobj3.c'], "C23's constexpr object is a constant"),
  (R, "ir_eq_sign(Op, N) :- ", None, ['eqsign1.c'], "a sign beside an assignment"),
  (R, "nb_setval('$ir_fn', Name), nb_setval('$ir_eq_used', []),", "nb_setval('$ir_fn', Name),", ['eqsign2.c'], "a function lowered again says its signs again"),
+
+ (R, "ir_fail_on(What, E) :-\n    (   ccl_lang(c), nb_current('$ir_rec', yes) ->", "ir_fail_on(What, E) :-\n    (   fail ->", ['wholeerr1.c', 'wholeerr2.c'], "an error of a warning's group leaves the expression whole"),
+ (V, "ir_rc_restore(Sn), ir_rc_undone(Sn), ir_rc_redo(S, E, Sn)", "ir_rc_restore(Sn), ir_rc_redo(S, E, Sn)", ['wholeerr1.c'], "a whole expression's error is said once where its statement is walked"),
+ (R, "A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval", "fail, ir_rc_abs_word(F, E, What, M) -> nb_setval", ['wholeerr2.c'], "the absolute value's word beside its argument's error"),
+
+ (R, "-> nb_setval('$ir_abs_of', As1), ir_warn(", "-> ir_warn(", ['wholeerr2.c'], "the absolute value's word is its call's alone"),
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]

@@ -326,5 +326,85 @@
  "E66": {
   "s": "stale",
   "why": "HISTORY 1.6.174: the mac job's findings of it were mended; the object asks __ZNSt3__112__next_primeEm"
+ },
+ "E125": {
+  "s": "done",
+  "why": "condconv1.c, condconv1.cpp; a float target's word through an arm is not said"
+ },
+ "E124": {
+  "s": "done",
+  "why": "fielduninit1.cpp"
+ },
+ "E111": {
+  "s": "done",
+  "why": "usingext1.cpp; the C99 designators' words of C++ are not said"
+ },
+ "E55": {
+  "s": "stale",
+  "why": "E55, E55c, E55d and E55e are clang's words in clang's order; what E55b, f and g lack are other items' words"
+ },
+ "E7": {
+  "s": "done",
+  "why": "macredef1.c, macredef1.cpp, macredef2.c, macredef2.cpp"
+ },
+ "E53": {
+  "s": "done",
+  "why": "area J's words of a requirement; of a class template's instance the note of the instantiation is not said"
+ },
+ "E14": {
+  "s": "stale",
+  "why": "no library form that clang++ refuses was found: the words of a system header are not said; the program's forms are E107's"
+ },
+ "E8": {
+  "s": "done",
+  "why": "the calls and invokes of nxoverload1.cpp are clang++'s in the IR (compared by hand; no LIST mode reads an IR)"
+ },
+ "E7b": {
+  "s": "left",
+  "why": "an instance's linkonce function made of two macro files of one type macro's name links with one body; plan: the symbol of a program's macro file's instance carries a fold of the file's text, ccllib's keep theirs"
+ },
+ "E9": {
+  "s": "done",
+  "why": "closplace1.cpp; the notes of a closure's conversion function as a candidate are not said"
+ },
+ "E10": {
+  "s": "done",
+  "why": "unnplace1.c to unnplace4.cpp"
+ },
+ "E11": {
+  "s": "done",
+  "why": "unnplace5.cpp to unnplace9.c; a C++ block's unnamed record is the desugaring's name"
+ },
+ "E35": {
+  "s": "left",
+  "why": "not begun: internal linkage and _ZN12_GLOBAL__N_1... for an unnamed namespace's functions and objects"
+ },
+ "E36": {
+  "s": "left",
+  "why": "with E35"
+ },
+ "E37": {
+  "s": "done",
+  "why": "tikey1.cpp, tikey1b.cpp; the symbols were compared by hand, no LIST mode reads them"
+ },
+ "E38": {
+  "s": "left",
+  "why": "not begun (cost)"
+ },
+ "E39": {
+  "s": "left",
+  "why": "not begun (cost)"
+ },
+ "E43": {
+  "s": "left",
+  "why": "not begun: a constexpr array of class objects as a constant"
+ },
+ "E54": {
+  "s": "done",
+  "why": "noncompat1.cpp, unnbase1.cpp"
+ },
+ "E115": {
+  "s": "left",
+  "why": "not begun: a header's file-scope using-declaration has no entry that a program's function is held to"
  }
 }

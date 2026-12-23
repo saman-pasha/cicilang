@@ -11,3 +11,12 @@ CHECKS FOR THE GATES THAT THIS AREA'S LIST CANNOT HOLD (the main session adds th
 4. test/driver.sh, `-g': `test/dies.awk' over llvm-dwarfdump's text of dies1.c, dies2.c, dies1.cpp, dies2.cpp, `sort | diff' against clang's; and
    the sets of the line tables' rows (llvm-dwarfdump --debug-line, line and column) of gcol1.c, gcol2.c and gcol1.cpp (one row aside).
 5. The store's sweep of the rows of files that are gone (G103): scratch/G/bin/sweep2.sh.
+6. test/driver.sh, a build with a -D over the store reads no library header again that does not ask the name (1.6.196, G148; ccl_cmdline_key/2), and a C++ one
+   writes no summary again (ccl_sum_plain/3) --
+   dk="$D/kbdef"; printf '#include <stdio.h>\n#include <stdlib.h>\nint main(void) { puts(VER); return 0; }\n' > dkv.c; printf '#include <cstdio>\n#include <cassert>\nint main() { assert(VER > 0); std::printf("%%d\\n", VER); }\n' > dkv.cpp
+   CICILANG_KB="$dk" "$CICILI" -DVER='"1"' dkv.c -o dkv1 && CICILANG_KB="$dk" "$CICILI" -DVER='"2"' dkv.c -o dkv2; the rows of stdio.h: `"$C" --embed "$dk" query "findall(K, '\$ccl_ast'('/usr/include/stdio.h', K, _), Ks), length(Ks, N), write(N)"` is 1.
+   HOME=$D/dkh "$CICILI++" -DVER=1 dkv.cpp -o dkv3; HOME=$D/dkh "$CICILI++" -DVER=2 dkv.cpp -o dkv4; `ls $D/dkh/.cicilang/cpp/*.sum | wc -l` is 2; -DNDEBUG makes it 3.
+   broken copies: ccl_cmdline_asked/3 failing; ccl_sum_plain/3 failing.
+7. test/driver.sh, a library header whose raw read would not be kept is read preprocessed first (1.6.196, G148; ccl_lib_not_raw/1): forty headers in a directory of
+   COCOLOG_LIBRARY, each `#ifndef Hn', `#define Hn', `#include "h(n-1).h"', `#ifdef X int gn(void); #endif', `#endif'; one read alone of them is made --
+   `$ccl_ast' has one row under that directory (each of the forty had one).
