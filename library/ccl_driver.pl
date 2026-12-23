@@ -3163,8 +3163,7 @@ dr_dt_stmts_(Ts, Sc, H, D0, Us0, Us) :- dr_dt_head(Ts, Hd, St), ( dr_dt_again(Hd
 %% the uses among tokens
 dr_dt_uses(_, _, yes, _, Us, Us) :- !.
 dr_dt_uses(_, _, _, [], Us, Us) :- !.
-dr_dt_uses(Ts, Sc, _, D, Us0, Us) :- ( nb_current('$dr_dt_blk', no), dr_dt_eq(Ts, 0, A, B) -> dr_dt_uses_(B, '=', no, Sc, D, Us0, Us1), dr_dt_uses_(A, no, no, Sc, D, Us1, Us) ; dr_dt_uses_(Ts, no, no, Sc, D, Us0, Us) ).
-dr_dt_eq([T|Ts], N, A, B) :- T = tok(K, P, _), ( K == p, N =:= 0, P == '=' -> A = [], B = Ts ; ( K == p -> dr_dt_deep(P, N, N1) ; N1 = N ), A = [T|A1], dr_dt_eq(Ts, N1, A1, B) ).
+dr_dt_uses(Ts, Sc, _, D, Us0, Us) :- dr_dt_uses_(Ts, no, no, Sc, D, Us0, Us).
 dr_dt_uses_([], _, _, _, _, Us, Us).
 dr_dt_uses_(Ts, _, _, Sc, D, Us0, Us) :- dr_dt_attrs(Ts, As, R), As \== [], !, dr_dt_uses_(R, no, no, Sc, D, Us0, Us).
 dr_dt_uses_([tok(id, N, L)|Ts], P1, P2, Sc, D, Us0, Us) :- ( ( Ts = [tok(_, Nx, _)|_] -> true ; Nx = none ), \+ memberchk(P1, ['.', '~']), \+ ( P1 == '->', \+ memberchk(P2, [')', mutable, noexcept, const]) ), member(t(N, K, Sc0, LA, M, NN), D), dr_dt_named(K, P1, P2, Nx, Sc0, Sc), \+ dr_dt_injected(N, Sc), \+ dr_dt_other(N, D), ( K == tm -> dr_dt_targs(Ts, N, NT), NT1 = NT ; NT = N, NT1 = NN ) -> ( nb_current('$dr_dt_blk', yes) -> LU = bl(L) ; LU = L ), Us0 = [u(NT, M, LA, NT1, LU)|Us1] ; Us1 = Us0 ), !, dr_dt_uses_(Ts, N, P1, Sc, D, Us1, Us).
@@ -3214,10 +3213,7 @@ dr_dt_decl_end([tok(K, P, _)|Ts], I, D, Eq, E) :- I1 is I + 1, ( K == p, P == ';
 dr_dt_refill([], _, _, []).
 dr_dt_refill([W|Ws], L, Ds, Out) :- ( dr_dt_dep_at(L, W) -> Ds = [D|Ds1], Out = [D|Out1] ; Ds1 = Ds, Out = [W|Out1] ), dr_dt_refill(Ws, L, Ds1, Out1).
 dr_dt_put([], Ws, Ws).
-dr_dt_put([W|DWs], Ws0, Ws) :- W = w(X, _, L), ( \+ integer(L) -> Ws1 = Ws0 ; X = deprecated(_, _, at(_, _, ty(block, _)), _) -> dr_dt_put_before(Ws0, L, W, Ws1) ; ir_warn_in(Ws0, L, W, Ws1) ), dr_dt_put(DWs, Ws1, Ws).
-dr_dt_put_before([W|Ws], L, X, [W|Rs]) :- W = w(D, _, L), D = deprecated(_, _, Q, _), \+ Q = at(_, _, ty(_, _)), !, dr_dt_put_before(Ws, L, X, Rs).
-dr_dt_put_before([W|Ws], L, X, [W|Rs]) :- W = w(_, _, LW), integer(LW), LW > L, !, dr_dt_put_before(Ws, L, X, Rs).
-dr_dt_put_before(Ws, L, X, Rs) :- ir_warn_in(Ws, L, X, Rs).
+dr_dt_put([W|DWs], Ws0, Ws) :- W = w(_, _, L), ( \+ integer(L) -> Ws1 = Ws0 ; ir_warn_in(Ws0, L, W, Ws1) ), dr_dt_put(DWs, Ws1, Ws).
 dr_dep_pre_([], Ws, Ws).
 dr_dep_pre_([d(N, M, L, LN)|Us], Ws0, Ws) :- ( catch(ir_dep_shown(N, S, Tk), _, fail) -> ir_warn_in(Ws0, LN, w(deprecated(S, M, at(L, S, cf(Tk))), none, LN), Ws1) ; Ws1 = Ws0 ), dr_dep_pre_(Us, Ws1, Ws).
 dr_deprecated_place(F, Ws0, Ws) :- memberchk(w(deprecated(_, _, _), _, _), Ws0), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs), reverse(Rs, Ws).

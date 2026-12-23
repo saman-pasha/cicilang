@@ -23546,14 +23546,17 @@ in the first topic (The ccllib gate).
   `dr_dt_named/6`): no pass keeps the line of a type's name, so the driver walks the file's own tokens item by item,
   once a unit: a class, an enumeration, a typedef, an alias, a namespace or an enumerator with the attribute is an entry
   with its scope, and each later token that names it, bare in its scope or qualified by its scope's last name, is a use
-  at its line, the declaration's type after its initializer's words. NOT A USE: a name after `.` or `->`, in a
-  deprecated declaration's own item, in the class's body, in a member's definition out of a deprecated class, `struct
-  S;` again, a base's name in a class derived of it, which is the injected one, and a name that the file declares as
-  something else too (`dr_dt_other/2`). An enumerator of a deprecated enumeration has the enumeration's words and note;
-  another name of a deprecated class the class's; a template's instance is written with its arguments, `TT<int>`. A
-  deprecated function's name in a default argument and as a global's address is said by the same walk (`dr_dt_fns/5`).
-  The program's own headers give their entries first, each note in its header (`dr_dt_hdrs/1`); a use in a header says
-  none. `cppdep9.cpp` to `cppdep13.cpp`, `hdrattr/hdrdep.cpp`.
+  at its line. THE USES OF ONE LINE, the lowering's and the desugaring's among them, are said in their tokens' order
+  (`dr_dt_line_order/3`, the tokens numbered by `dr_dt_numbered/4`), but a declaration's type at file scope and in a
+  `for`'s head at the declaration's end, as clang holds it. NOT A USE: a name after `.` or `->`, in a deprecated
+  declaration's own item, in the class's body, in a member's definition out of a deprecated class, `struct S;` again, a
+  base's name in a class derived of it, which is the injected one, an explicit specialization's own declaration, and a
+  name that the file declares as something else too (`dr_dt_other/2`). A block's own typedef and class are entries to
+  its body's end. An enumerator of a deprecated enumeration has the enumeration's words and note; another name of a
+  deprecated class the class's; a template's instance is written with its arguments, `TT<int>`. A deprecated function's
+  name in a default argument and as a global's address is said by the same walk (`dr_dt_fns/5`). The program's own
+  headers give their entries first, each note in its header (`dr_dt_hdrs/1`); a use in a header says none. `cppdep9.cpp`
+  to `cppdep13.cpp`, `cppdep15.cpp`, `hdrattr/hdrdep.cpp`.
 - `nodiscard` OF A CLASS, AN ENUMERATION AND A CONSTRUCTOR (1.6.196; C23 6.7.12.2, [dcl.attr.nodiscard]/2; clang's
   isUnusedResultAWarning): the attribute at a class's or an enumeration's head is the type's (`ccl_nd_split/2`: C's
   among the tag's marks, C++'s in a table of the read), and a call's value of the type thrown away, under a comma and in
@@ -26349,8 +26352,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   said after the literal's word, where clang's lexer reads it first; a block comment's end that a backslash and a
   newline split, and a raw string over several lines, are not followed; C++'s ISO levels before C++17, which read
   trigraphs, were not asked. A function of libc++ marked `[[nodiscard]]` says nothing where its value is thrown away; a
-  use in a template's body that depends on its parameters has no note of the instance; of two words on one line a
-  virtual function's is last; a library header's deprecated function says clang's first note and not `expanded from
+  use in a template's body that depends on its parameters has no note of the instance; a library header's deprecated function says clang's first note and not `expanded from
   macro '__attribute_deprecated__'`; the attribute on a function of no value says none at a header's prototype. OF
   1.6.125'S WARNINGS: a deprecated record or enumeration of no name keeps the attribute on its declarator, where clang
   names the type `struct (unnamed at F:L:C)`, its typedef by the typedef's name, and marks an unnamed enumeration's
