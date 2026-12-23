@@ -69,8 +69,48 @@ cpp_fold_quietly(T, C, I, IV) :- ccl_global('$cpp_temps', B, none),
     ( catch(cpp_fold_ctor_value(T, C, I, IV0), _, fail) -> nb_setval('$cpp_temps', B), IV = IV0 ; nb_setval('$cpp_temps', B), fail ).
 cpp_fold_ctor_value(T, C, I, I1) :-
     (   I = init(_), cpp_agg_constant(C, I, I0) -> I1 = I0   % an aggregate: its braced list completed by the class's defaults (below)
+    ;   I = init(_), cpp_class_with_members(C) -> catch(cpp_const_obj(T, I, AV), _, fail), cpp_eval_init_term(AV, I1)   % ... whose members construct (1.6.196, below)
     ;   cpp_ctor_args(none, I, C, Args), cpp_ctor(C, Args, CName), cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1),
         catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), cpp_eval_init_term(AV, I1) ).
+%% A CONSTANT ARRAY OF CLASS OBJECTS AND A CONSTANT AGGREGATE WHOSE MEMBERS CONSTRUCT ([dcl.init.aggr]/3 and /5, [expr.const]/5; 1.6.196):
+%% `constexpr S ks[2] = {1, S(2)};' and `constexpr T t = {{S(5), 6}, 7};' over a constexpr `S(int)' were made by the run time, or refused,
+%% so `ks[1].a' was no constant of a static assertion, a bound or a case. Each element's and each member's value is the evaluator's, by
+%% position: a class with constructors constructed of its item, C's data and an array by their own lists, an item left out by the member's
+%% default or its default construction. A list of any other shape -- braces elided, a designator -- and a class that a destructor ends keep
+%% the run time's road
+cpp_const_obj(T, I, V) :- ccl_resolve_type(T, arr(B, ET)), !, I = init(Is), cpp_const_items(Is, ET, Vs0), length(Vs0, N0), ( B == none -> K = N0 ; ccl_const_eval(B, K) ), K >= N0,
+    M is K - N0, length(Rs, M), ( M =:= 0 -> true ; cpp_const_none(ET, D), cpp_eval_all(Rs, D) ), append(Vs0, Rs, Vs), V = arr(Vs).
+cpp_const_obj(T, I, V) :- cpp_class_of_type(T, C), \+ cpp_dtor(C, _), !,
+    (   I \= init(_), I \= ctor(_), catch(cpp_class_of_type_of(I, C1), _, fail), C1 == C -> cpp_eval_effect(I, [], _, V), V = obj(_)   % a value of the class itself, `S(5)'
+    ;   I = init(Is), cpp_class_with_members(C) -> cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data), cpp_const_members(Data, Is, C, Defs, Ps), V = obj(Ps)
+    ;   cpp_has_ctors(C) -> cpp_ctor_args(none, I, C, As0), cpp_ctor(C, As0, CName), cpp_fill_defaults(CName, As0, As1), cpp_ref_args_of(CName, As1, As), cpp_eval_construct(T, CName, As, V)
+    ;   cpp_eval_init(T, I, [], _, V) ).
+cpp_const_obj(T, I, V) :- cpp_eval_init(T, I, [], _, V).
+cpp_const_items([], _, []).
+cpp_const_items([item([], X)|Is], ET, [V|Vs]) :- cpp_const_part(ET, X), cpp_const_obj(ET, X, V), cpp_const_items(Is, ET, Vs).
+%% ... an item that is the element's whole initializer: an array's a list
+cpp_const_part(T, X) :- ( ccl_resolve_type(T, arr(_, _)) -> X = init(_) ; cpp_class_of_type(T, C), cpp_aggregate_class(C) -> ( X = init(_) -> true ; catch(cpp_class_of_type_of(X, C1), _, fail), C1 == C ) ; true ).
+cpp_const_none(T, V) :- ( cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C) -> I = ctor([]) ; I = init([]) ), cpp_const_obj(T, I, V).
+cpp_const_members([], [], _, _, []).
+cpp_const_members([member(MT, N, _)|Ds], Is0, C, Defs, [N-V|Ps]) :- \+ sub_atom(N, 0, 1, _, '$'), \+ cpp_eval_ref_type(MT),
+    (   Is0 = [item([], X)|Is] -> cpp_const_part(MT, X), cpp_const_obj(MT, X, V)
+    ;   Is = [], ( memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D1))), cpp_const_obj(MT, D1, V) ; cpp_const_none(MT, V) ) ),
+    cpp_const_members(Ds, Is, C, Defs, Ps).
+%% ... an array's value of its raw list, the braces elided, each element walked and made where its place is (cpp_global_elems/5)
+cpp_const_array(T, init(Items0), V) :- ccl_global('$cpp_temps', Ts, none),
+    (   catch(( cpp_items_placed(Items0, Items), cpp_global_elems(T, id('$const'), Items, [], Es), cpp_inner_elem(T, ET), cpp_const_elems(Es, ET, Vs), cpp_const_nest(T, Vs, [], V0) ), _, fail) -> nb_setval('$cpp_temps', Ts), V = V0
+    ;   nb_setval('$cpp_temps', Ts), fail ).
+cpp_inner_elem(T, ET) :- ( ccl_resolve_type(T, arr(_, T1)) -> cpp_inner_elem(T1, ET) ; ET = T ).
+cpp_const_elems([], _, []).
+cpp_const_elems([_-X|Es], ET, [V|Vs]) :- ( X = some(X0) -> cpp_const_walk(X0, X1), cpp_const_obj(ET, X1, V) ; cpp_const_none(ET, V) ), cpp_const_elems(Es, ET, Vs).
+cpp_const_walk(init(Is0), init(Is)) :- !, findall(item(D, X), ( member(item(D, X0), Is0), cpp_const_walk(X0, X) ), Is).
+cpp_const_walk(X0, X) :- cpp_expr(none, X0, X).
+cpp_const_nest(T, Vs0, Vs, V) :- ( ccl_resolve_type(T, arr(B, ET)) -> ccl_const_eval(B, K), cpp_const_nests(K, ET, Vs0, Vs, L), V = arr(L) ; Vs0 = [V|Vs] ).
+cpp_const_nests(0, _, Vs, Vs, []) :- !.
+cpp_const_nests(K, ET, Vs0, Vs, [V|L]) :- cpp_const_nest(ET, Vs0, Vs1, V), K1 is K - 1, cpp_const_nests(K1, ET, Vs1, Vs, L).
+%% an aggregate class of C's data and of members that construct, at any depth: C's own aggregates keep their lists' road
+cpp_class_with_members(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data, _, Defs, _)), ( Defs = [_|_] -> true ; member(member(MT, _, _), Data), cpp_const_made(MT) ), !.
+cpp_const_made(T) :- ccl_resolve_type(T, R), ( R = arr(_, ET) -> cpp_const_made(ET) ; cpp_class_of_type(T, C), ( cpp_has_ctors(C) -> true ; cpp_class_with_members(C) ) ).
 %% A GLOBAL WHOSE CONSTRUCTOR THE EVALUATOR CANNOT RUN IS INITIALIZED DYNAMICALLY ([basic.start.dynamic]; 0.112; refused
 %% as `dynamic_initialization_of_global' since 0.99): constant initialization where the evaluator constructs it, else
 %% the global is zero bytes and the unit's one initialization function, `$cpp_ginit' -- run before main through
@@ -457,10 +497,10 @@ cpp_tls_accessor(N-T0-extern, [declaration(0, extern, base([], [void]), [var(H, 
     cpp_tls_name(N, A), cpp_tls_plain(T0, T), RT = ref([], T), cpp_tls_suffix(N, S), atom_concat('_ZTH', S, H), ccl_gdeclare([A-fn(RT, [], false), H-fn(base([], [void]), [], false)]), ccl_tables_changed.
 cpp_tls_plain(base(Q0, S), base(Q, S)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q).
 cpp_tls_plain(ptr(Q0, E0), ptr(Q, E)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q), cpp_tls_plain(E0, E).
-%% ... at the declaration's line (1.6.196): `P p = {1, 2};' of a file whose constructors take no two was refused at the file's last line, and at each before
-cpp_ginit_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_item_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 cpp_tls_plain(arr(B, E0), arr(B, E)) :- !, cpp_tls_plain(E0, E).
 cpp_tls_plain(T, T).
+%% ... at the declaration's line (1.6.196): `P p = {1, 2};' of a file whose constructors take no two was refused at the file's last line, and at each before
+cpp_ginit_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_item_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 %% the walk of its statements marked (1.6.22): a const global's dynamic initialization is an assignment of the
 %% desugaring's own, `ch = h()' for `const int ch = h();', which the rule of a const place (cpp_const_assign/2) passes over
 cpp_ginit_walk(Ss, Void, Body) :- nb_setval('$cpp_in_ginit', yes),
@@ -512,6 +552,7 @@ cpp_fold_const_inits_(U, Sto, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
     ;   cpp_init_call(I), \+ ccl_resolve_type(T, arr(_, _)), once(( between(1, 2, _), catch(cpp_with_ce(cpp_const_value(I, K)), _, fail) )) -> ( K = bool(_) -> I1 = K ; integer(K) -> I1 = int(K) ; K = big(_) -> I1 = int(K) ; I1 = I ) ; I1 = I ),   % TWICE: the first attempt EMITS the library instances the call runs through (`numeric_limits<size_t>::max()'), and only the second sees them -- `inline constexpr size_t dynamic_extent' was a run-time initialization, no constant for a pattern (0.117)
     ( U == yes, atom(N), I1 \== none, catch(cpp_eval_agg_kind(T, _), _, fail) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, I1, global)) ; true ),
     ( U == yes, atom(N), I1 \== none, cpp_eval_note_flt(T, I1, FV) -> atom_concat('$cpp_gflt:', N, FK), nb_setval(FK, FV) ; true ),   % a constexpr floating one's value (0.258, cpp_eval_flt_const/2)   % a constant aggregate: a value for the constexpr evaluator (0.97)
+    ( U == yes, atom(N), I1 \== none, cpp_eval_ptr_typed(T, K) -> atom_concat('$cpp_gptr:', N, PK), nb_setval(PK, p(K, I1)), nb_setval('$cpp_ptr_seen', yes) ; true ),   % a constexpr pointer's or reference's (1.6.196, cpp_eval_ptr_const/3)
     cpp_fold_const_inits_(U, Sto, Rs, Vs, Ws).
 %% AN INITIALIZER THE EVALUATOR RUNS: a call, or an IMMEDIATELY INVOKED LAMBDA (0.257), `constexpr auto c = [] { return 3 + 4; }();',
 %% which the desugaring makes a statement expression -- the closure a temporary, then its operator()'s call -- and which was no

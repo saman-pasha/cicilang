@@ -5093,7 +5093,7 @@ ccl_fn_body(Env, Ps, Body) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_p
 %% C++26'S `= delete("why")' (P2573; 0.257): the body `deleted(Why)', Why the text, which the refusal of a call names
 %% (cpp_deleted_call/3) -- it was read and dropped -- and a bare `= delete' the body `delete' as ever. libc++ writes no reason, so a
 %% summary holds the bare one alone
-ccl_delete_reason(deleted(T)) --> ccl_p('('), [tok(str, Cs, _)], ccl_p(')'), !, { ccl_assert_text(str(Cs), T) }.
+ccl_delete_reason(deleted(T)) --> ccl_p('('), [tok(str, Cs, _)], ccl_p(')'), !, { atom_codes(T, Cs) }.
 ccl_delete_reason(delete) --> [].
 %% a deleted body, and its reason or none
 ccl_deleted_body(B, none) :- B == delete, !.
@@ -5432,6 +5432,7 @@ ccl_assert_holds(_, E, _) :- ccl_undecl_operand(E), fail.   % an undeclared name
 ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_eval(E, _)), !, ccl_here(F, _), ( ccl_rc_on, nb_getval('$ccl_soft', [error(refusal(_, here(F0, L0)), _)|_]), F0 == F, L0 == L -> true ; ccl_rc_throw(error(static_assert_unfolded, here(F, L))) ).   % ... an undeclared name's error of its line said already (1.6.196)
 ccl_assert_holds(_, _, _).
 ccl_assert_text(none, '') :- !.
+ccl_assert_text(str([]), '$empty') :- !.   % a message of no character, clang's `: ' and nothing (1.6.196)
 ccl_assert_text(str(Cs), T) :- !, atom_codes(T, Cs).
 ccl_assert_text(M, M).
 ccl_word(W) --> [tok(K, W, _)], { K == kw ; K == id }, !.

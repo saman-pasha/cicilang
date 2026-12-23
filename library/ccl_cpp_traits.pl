@@ -441,7 +441,6 @@ cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_copyable', '__is_trivial'
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, T, false) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']), ( T = base(_, S), memberchk(void, S) -> true ; T = fn(_, _, _) -> true ; T = arr(none, _) -> true ; cpp_trait_no_dtor(T) ), !.   % (1.6.196)
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
-cpp_trait_no_dtor(T) :- T \= ref(_, _), T \= rref(_, _), catch(cpp_object_class(T, _, _, Cls), error(not_lowered(_), _), fail), ( Cls = class(C) -> cpp_part_dtor_gone(C) ; catch(cpp_object_dtor_gone(Cls), error(not_lowered(_), _), fail) ), !.   % a private or protected one is no more there for the trait
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
 cpp_trait_of('__is_polymorphic', R, V) :- ( cpp_class_of_type(R, C), cpp_polymorphic(C) -> V = true ; V = false ).
 cpp_trait_of('__is_empty', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(B, Data, _, _, _)) -> ( cpp_empty_data(Data), ( B == none ; cpp_trait_of('__is_empty', base([], [typedef(B)]), true) ) -> V = true ; V = false )   % its data members, if any, empty data members (0.198, cpp_empty_data/1)
@@ -452,6 +451,7 @@ cpp_trait_of('__is_aggregate', R, V) :- ( ( R = arr(_, _) ; cpp_class_of_type(R,
 cpp_trait_of('__has_unique_object_representations', R, V) :- ( cpp_unique_repr(R) -> V = true ; V = false ).   % (0.206, cpp_unique_repr/1)
 cpp_trait_of('__is_scoped_enum', R, V) :- ( cpp_scoped_enum_value(R) -> V = true ; V = false ).   % C++23's `is_scoped_enum', which libc++ 21 asks the compiler (0.206): it was trait_unknown
 cpp_trait_of(N, R, V) :- memberchk(N, ['__builtin_is_implicit_lifetime', '__is_implicit_lifetime']), ( cpp_implicit_lifetime(R) -> V = true ; V = false ).   % (0.206, cpp_implicit_lifetime/1)
+cpp_trait_no_dtor(T) :- T \= ref(_, _), T \= rref(_, _), catch(cpp_object_class(T, _, _, Cls), error(not_lowered(_), _), fail), ( Cls = class(C) -> cpp_part_dtor_gone(C) ; catch(cpp_object_dtor_gone(Cls), error(not_lowered(_), _), fail) ), !.   % a private or protected one is no more there for the trait
 %% A TYPE WHOSE VALUE IS ITS BYTES ([meta.unary.prop]: `has_unique_object_representations', C++17; 0.206), as clang 21 answers it:
 %% an integral or enumeration type whose bits fill its bytes (a `_BitInt' with padding bits is none), a pointer and a pointer to
 %% member; an array of one; a trivially copyable class with no table whose data members and bases each are one and whose bits,

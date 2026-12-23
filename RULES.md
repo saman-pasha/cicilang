@@ -13047,6 +13047,27 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A REFERENCE TO CONST THAT A CONSTANT INITIALIZES IS A CONSTANT (1.6.196; [expr.const]/4.8;
   `ccl_note_own_constant/1`): `const int &t = 11; int a[t]; static_assert(t == 11);` and `const auto &u = 12;` were no
   constant expression. `test/c/group196/E/crefconst1.cpp`. (1.6.196)
+- A CONSTANT ARRAY OF CLASS OBJECTS AND A CONSTANT AGGREGATE WHOSE MEMBERS CONSTRUCT ARE DATA AND VALUES (1.6.196;
+  [dcl.init.aggr]/3 and /5, [expr.const]/5; `cpp_const_obj/3` and `cpp_const_array/3`): `constexpr S ks[2] = {1,
+  S(2)};` over a constexpr `S(int)` was made element by element before main, so `static_assert(ks[1].a == 2)`, `int
+  arr[ks[0].a + 1]` and `case ks[1].a:` were refused, and `T t = {{S(5), 6}, 7};` at file scope, an item that is an
+  object written by its class's name, was `no matching constructor for initialization of 'S'`. Each element's and each
+  member's value is the evaluator's, by its place: a class with constructors constructed of its item, C's data and an
+  array by their own lists, elided braces filled (`cpp_global_elems/5`), an item left out by the member's default or
+  its default construction; the object's initializer is that value's spelling, and a constexpr one is a value of the
+  program (`'$cpp_gagg:N'`), a local array and a static local too (`cpp_note_const_array/4`). A class that a
+  destructor ends, a constructor that the evaluator cannot run and a designator keep the run time's road.
+  `test/c/group196/E/constobj1.cpp` to `constobj3.cpp`. (1.6.196)
+- A CONSTEXPR POINTER AND A CONSTEXPR REFERENCE ARE VALUES (1.6.196; [expr.const]/5.9 and /11;
+  `cpp_eval_ptr_const/3`): `constexpr const int *p = &z[1][1]; static_assert(*p == 4);`, `constexpr const S &r = t;
+  static_assert(r.a == 3);`, `p[1]`, `p->v`, `pe - po == 1` and `n2.next == &n1` were `not an integral constant
+  expression`. The name stands for its initializer, evaluated at each use -- a cell of the evaluator is one fold's --,
+  in the frame that declares it for a local one; a constexpr scalar's address has a cell of its value
+  (`cpp_eval_scalar_cell/3`); two pointers and a pointer and nullptr compare (`cpp_ptr_read/1`), and a pointer is a
+  truth value (`cpp_const_bool/2`). Beside them: an element of an array of arrays, `z[1][0]`, one with its braces
+  elided (`cpp_eval_elided/3`) and one of an array of characters that a string literal gives, `c1[1] == 'b'`, were no
+  constant of a static assertion. A `const` object that is not constexpr is none still, and so is a read past an
+  array's end or through a null pointer. `test/c/group196/E/constobj1.cpp`, `constobj4.cpp`. (1.6.196)
 
 ### The doors
 
@@ -26913,12 +26934,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   no constructor makes say the first's words alone. SYMBOLS: the type information of a class of secondary tables whose
   key function another unit defines is weak in every unit; the tables of classes that the unit does not use are in the
   IR's text; an internal constant or object that nothing names is emitted, C's and C++'s, where clang emits none;
-  STATIC STORAGE: a constexpr global array of objects is made at run time, so its elements are no constants of the
-  program.
-- WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
-  is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to
-  requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked for
-  it. (1.6.193)
+- WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. WORDS: clang++'s `static assertion failed
+  due to requirement 'k == 4'` in a class template's instance is said without the note of the instantiation that asked
+  for it; and a variable template's array of class objects is no constant, `tv<3>[1].a`. (1.6.193, 1.6.196)
 - WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES

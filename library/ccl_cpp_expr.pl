@@ -3475,13 +3475,13 @@ cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), mem
 %% array's `new A[2]{{n}, {1}}' and a template's instance's `new T{x...}' built, where a declaration's list is asked each item (cpp_narrow_item/2)
 cpp_new_fault(new_brace(T0, As), W) :- cpp_cxx_strict, cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_narrow_list(T, Items, W).
 cpp_new_fault(new_array_init(T0, _, Is), W) :- cpp_cxx_strict, is_list(Is), cpp_type(T0, T), member(I0, Is), ( I0 = item(_, V) -> true ; V = I0 ), nonvar(V), ( V = init(Sub) -> cpp_narrow_list(T, Sub, W) ; cpp_braced_scalar_type(T), catch(cpp_narrow_words(T, V, W), _, fail) ), !.
+cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
+    ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
+cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).
 cpp_narrow_list(T, Items, W) :- cpp_object_class(T, _, object, Cls), ( Cls = class(C) -> cpp_aggregate_class(C) ; true ), cpp_agg_parts(Cls, Data, _), \+ ( member(item(D, _), Items), D \== [], D \== none ),
     findall(V, member(item(_, V), Items), Vs), cpp_narrow_walk(Data, Vs, W), !.
 cpp_narrow_walk([member(MT, _, _)|Ds], [V|Vs], W) :- nonvar(V),
     (   ( V = init(Sub) -> cpp_narrow_list(MT, Sub, W) ; cpp_braced_scalar_type(MT), catch(cpp_narrow_words(MT, V, W), _, fail) ) -> true ; cpp_narrow_walk(Ds, Vs, W) ).
-cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
-    ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
-cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).
 %% ... AND A DELETE OF AN OBJECT WHOSE DESTRUCTOR IS NOT THERE (1.6.55): `attempt to use a deleted function', where it freed the block
 cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), cpp_dtor_fault(C, _) -> cpp_refuse_stmt(deleted_use) ; cpp_delete_nonptr(X1, A) -> cpp_refuse_stmt(delete_nonptr(A)) ; true ).
 %% ... AND A DELETE OF WHAT IS NO POINTER (1.6.76; [expr.delete]/1): clang++'s `cannot delete expression of type 'int'' -- a

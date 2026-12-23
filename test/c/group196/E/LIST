@@ -191,3 +191,7 @@ anon-sym|r|anonop1.cpp|
 using-fn|w|usingfn1.cpp|
 using-fn|w|usingfn2.cpp|
 using-fn|w|usingfn3.cpp|
+const-obj|r|constobj1.cpp|
+const-obj|r|constobj2.cpp|
+const-obj|r|constobj3.cpp|
+const-obj|w|constobj4.cpp|
