@@ -410,7 +410,7 @@ cpp_implicit_assign_(C, Kind, Name) :- '$cpp_implicit_assign'(C, Kind, Name), !.
 cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), \+ cpp_written_copy_assign(C),
     \+ cpp_holds_owners(base([], [typedef(C)])),
     ( Kind == copy -> PT = ref([const], base([], [typedef(C)])) ; PT = rref([], base([], [typedef(C)])) ),
-    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ), BStmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
+    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, '$src', Src) ; cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ) ), BStmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
     findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id('$src'), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts),
     Ps = [param(PT, '$src')], M = method(0, [], ref([], base([], [typedef(C)])), operator('='), Ps, false, block(Stmts0)), append(Stmts, [return(0, deref(id(this)))], Stmts0),
     cpp_mangle(C, operator('='), Ps, Name),
@@ -436,8 +436,10 @@ cpp_assigns_parts(C) :- atom(C), \+ cpp_lib_class(C), cpp_class_l(C, cls(B, Data
 %% the base sub-objects a memberwise assignment assigns: the first base's where it has one (a virtual one where the table puts
 %% it), each later base's with storage
 cpp_assign_base_slot(_, Base, '$base', Base) :- Base \== none, \+ cpp_empty_class(Base).
-cpp_assign_base_slot(C, _, Slot, B) :- '$cpp_base_slot'(C, B, Slot).
-cpp_assign_base_dst(C, B, _, ccast(static, ref([], base([], [typedef(B)])), deref(id(this)))) :- '$cpp_nv_base'(C, B), !.   % a diamond's path: the object as the base (its slot is the `.nv' struct)
+cpp_assign_base_slot(_, Base, '$none', Base) :- Base \== none, cpp_empty_assigns(Base).   % an EMPTY one that writes its assignment (1.6.196)
+cpp_assign_base_slot(C, _, Slot, B) :- cpp_extra_slots(C, ESs), member(B-Slot, ESs), ( Slot == '$none' -> cpp_empty_assigns(B) ; true ).
+cpp_empty_assigns(B) :- cpp_empty_class(B), \+ cpp_lib_class(B), cpp_written_copy_assign(B).
+cpp_assign_base_dst(C, B, Slot, ccast(static, ref([], base([], [typedef(B)])), deref(id(this)))) :- ( Slot == '$none' -> true ; '$cpp_nv_base'(C, B) ), !.   % a diamond's path: the object as the base (its slot is the `.nv' struct)
 cpp_assign_base_dst(_, _, Slot, arrow(this, Slot)).
 %% A CLASS WITH A TABLE POINTER, its own or a base's, or a virtual base, has no trivial copy assignment ([class.copy.assign]/9):
 %% its implicit one copies the members and leaves the table pointer alone (0.135). Assigned as its bytes, `B &r = d; r = b;'
@@ -779,9 +781,9 @@ cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, f
 %% `struct K { C c; int z; };' over a class with a copy constructor and no destructor was copied as its bytes, `K k2 = k;', `f(k)', `return
 %% k;', a member, an element and a capture, the copy constructor never run, with no word; and `K g(const K &k) { return k; }' over a
 %% std::string was refused, `return_of_a_class_with_destructor'. A closure is one ([expr.prim.lambda.closure]/15): `auto m = l;' and
-%% `f(l)' over `[c] {...}' copied the bytes, and over a std::string were refused, `copy_of_a_class_with_destructor'. A class that writes its copy or its move constructor has its own
+%% `f(l)' over `[c] {...}' copied the bytes, and over a std::string were refused, `copy_of_a_class_with_destructor'. One that holds an owner is moved whole, never copied, as the safe part has it. A class that writes its copy or its move constructor has its own
 cpp_deep_copied(C) :- atom(C), '$cpp_deepc'(C, V), !, V == yes.
-cpp_deep_copied(C) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
+cpp_deep_copied(C) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
 cpp_deep_copied_(C, Data) :- \+ catch(cpp_sdecl(C, copy_ctor, _), _, fail), \+ catch(cpp_sdecl(C, move_ctor, _), _, fail),
     ( cpp_direct_bases(C, Bs), member(MC, Bs), atom(MC) ; member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 2, _, '$v'), MT \= ref(_, _), MT \= rref(_, _), catch(cpp_elem_or_self_class(MT, MC), _, fail) ), MC \== C, cpp_ret_constructs(MC), !.
 %% AN AGGREGATE ([dcl.init.aggr]): no constructor WRITTEN OUT -- the defaulted copy and move (memberwise markers)
@@ -800,10 +802,12 @@ cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(_, Da
 %% W's constructor never run, the literal's address in the long, k zero -- with no word
 cpp_elem_made(C) :- ( cpp_has_ctors(C) -> true ; cpp_dtor(C, _) -> true ; cpp_agg_member_constructs(C) ).
 cpp_implicit_ctor_needed(C) :- cpp_class(C, cls(B, Data, Ms, _, Defaults, _)), ( memberchk(ctor(_, _, _, _, _), Ms) -> '$cpp_default_ctor'(C) ; '$cpp_mt'(C, ctor, _, _) -> '$cpp_default_ctor'(C) ; true ), \+ cpp_closure_class(C),   % ... AND A CONSTRUCTOR TEMPLATE IS A USER-DECLARED CONSTRUCTOR ([class.default.ctor]/1): it suppresses the implicit default constructor as a written one does. libc++ 18's `__compressed_pair' has ONLY templates -- `template <bool _Dummy = true, class = __enable_if_t<...>> explicit __compressed_pair() : _Base1(__value_init_tag()), _Base2(__value_init_tag()) {}' -- and the implicit one made beside it took the SAME NAME (`C.C.0'), was emitted first, and constructed neither base: the tree's end node was garbage and `std::map' walked it   % `C() = default' BESIDE OTHER CONSTRUCTORS is the implicit default constructor too ([class.default.ctor]): it constructs the base and the members -- optional's chain ends in a storage whose default constructor nulls the pointer, and `std::optional<int &> none;' was left as garbage, `has_value()' true   % a CLOSURE has no default constructor: it is built from its captures (the compound literal), and libc++'s `[this, __p]' captures an iterator BY VALUE, a class with constructors
-    ( Defaults \== [] ; B \== none, cpp_has_ctors(B) ; cpp_has_table(C) ; '$cpp_vb_holder'(C, _) ; member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_has_ctors(MC) ; member(member(base(_, [union(anon, Ns)]), _, _), Data), memberchk(default_init(_, _), Ns) ), !,   % ... an anonymous union's default member initializer among them (1.6.55)
+    ( Defaults \== [] ; B \== none, cpp_has_ctors(B) ; cpp_extra_made(C) ; cpp_has_table(C) ; '$cpp_vb_holder'(C, _) ; member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_has_ctors(MC) ; member(member(base(_, [union(anon, Ns)]), _, _), Data), memberchk(default_init(_, _), Ns) ), !,   % ... an anonymous union's default member initializer among them (1.6.55)
     cpp_members_default(Data, Defaults),
     \+ ( B \== none, \+ cpp_abstract_vbase(C, B), cpp_no_default_ctor(B) ),                     % ... and a BASE with no default constructor deletes it too ([class.default.ctor]/2): made, its body would refuse the base (0.112)
     \+ ( \+ cpp_abstract_class(C), cpp_vbases_of(C, Vs), member(V, Vs), atom(V), V \== B, cpp_no_default_ctor(V) ).   % ... and so does a VIRTUAL BASE, an indirect one too, which the complete object constructs (1.6.62): made, its body refused it, `base_constructor('A')' at the class's line
+%% ... over a later base of the program that constructs (1.6.196; [class.default.ctor]/3): `struct A : P, Z { int a; };' over `Z() : z(3)' made none, and z was the stack's
+cpp_extra_made(C) :- cpp_extra_slots(C, ESs), member(E-_, ESs), \+ cpp_lib_class(E), \+ '$cpp_lvb'(C, E, _), cpp_has_ctors(E), !, \+ ( member(E1-_, ESs), \+ '$cpp_lvb'(C, E1, _), cpp_no_default_ctor(E1) ).
 %% ... unless C++ DELETES it: a member whose class has no default constructor leaves its holder without one too, and
 %% the class stays the AGGREGATE it was written as -- libc++'s `__in_out_result' holds an `ostreambuf_iterator',
 %% which takes a stream, and is built `return { a, b }'; making the implicit constructor refused the whole class
@@ -837,7 +841,7 @@ cpp_implicit_dtor_needed(C) :- cpp_class(C, cls(_, Data, Ms, _, _, _)), \+ membe
     member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_dtor(MC, _), !.
 cpp_implicit_dtor_needed(C) :- \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ),
     member(member(MT, _, _), Data), cpp_elem_drop(MT), !.   % ... and over a member that holds an instance's object, dropped (1.6.137, cpp_member_dtor/4)
-cpp_implicit_dtor_needed(C) :- '$cpp_base_slot'(C, E, _), \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, _), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ cpp_dtor_def(C), !.   % ... and over a LATER base with a destructor (0.177; [class.dtor]/8): the implicit destructor destroys it where it lies -- `struct T : P, Q {}' over `~Q()' had none, a local T never ran ~Q, a delete through a T * freed the bytes alone, and std::tuple<int, std::string> never destroyed its string (a leaf per element)
+cpp_implicit_dtor_needed(C) :- cpp_extra_slots(C, ESs), member(E-_, ESs), \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, _), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ cpp_dtor_def(C), !.   % ... and over a LATER base with a destructor (0.177; [class.dtor]/8): the implicit destructor destroys it where it lies -- `struct T : P, Q {}' over `~Q()' had none, a local T never ran ~Q, a delete through a T * freed the bytes alone, and std::tuple<int, std::string> never destroyed its string (a leaf per element)
 cpp_implicit_dtor(L, C, Fs) :- cpp_implicit_dtor_(L, C, F), cpp_nv_twin(C, F, cpp_implicit_dtor_(L, C, F2), F2, Fs, []).
 cpp_implicit_dtor_(L, C, function(L, none, base([], [void]), Name, Params, false, Body1)) :-
     atomic_list_concat([C, '.dtor.0'], Name), cpp_this_type(C, [], [dying], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),

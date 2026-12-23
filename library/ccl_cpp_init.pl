@@ -894,7 +894,7 @@ cpp_unset_fields(L, C, Inits, block([S0|_])) :- is_list(Inits), nb_getval('$cpp_
     (   S0 = expr(_, call(id(_), [id(this)|As])) -> member(init(B, _), Inits), atom(B), cpp_own_name(C, B), cpp_unset_vs(As, Fs, Hs, []), cpp_unset_say(Hs, L, C, Inits, B, [])
     ;   S0 = '$splice'(Pre), cpp_unset_stmts(Pre, Fs, Fs, L, C, Inits) ).
 cpp_of_instance(C) :- ( catch('$cpp_inst'(C, _), _, fail) -> true ; catch(cpp_dbg_holder(C, E, _), _, fail), E \== C, cpp_of_instance(E) ), !.
-cpp_unset_kind(T0, K) :- catch(cpp_type(T0, T1), _, fail), !, ccl_resolve_type(T1, T), ( ( T = ref(_, _) ; T = rref(_, _) ) -> K = ref ; T = arr(_, E) -> cpp_unset_kind(E, K0), K = arr(K0) ; cpp_class_of_type(T, X) -> K = class(X) ; ccl_record_type(T) -> K = class(none) ; K = val ).
+cpp_unset_kind(T0, K) :- catch(cpp_type(T0, T1), _, fail), !, ccl_resolve_type(T1, T), ( ( T = ref(_, _) ; T = rref(_, _) ) -> K = ref ; T = arr(_, E) -> cpp_unset_kind(E, K0), K = arr(K0) ; cpp_class_of_type(T, X) -> K = class(X) ; ccl_record_type(T) -> K = class(plain(T)) ; K = val ).
 cpp_unset_kind(_, val).
 %% ... over the members in their order (Ds, those that no statement has reached), Us those that nothing has set
 cpp_unset_stmts([], _, _, _, _, _).
@@ -941,7 +941,7 @@ cpp_unset_p(cond(C, A, B), U) --> !, cpp_unset_v(C, U), cpp_unset_p(A, U), cpp_u
 cpp_unset_p(comma(A, B), U) --> !, cpp_unset_p(A, U), cpp_unset_p(B, U).
 cpp_unset_p(X, U) --> cpp_unset_v(X, U).
 %% a member of a field's record that is no array, whose value is read
-cpp_unset_scalar(P, M, F, U) :- memberchk(F-K, U), P == arrow(id(this), F), K = class(C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data), cpp_unset_kind(T, K1), K1 \= arr(_).
+cpp_unset_scalar(P, M, F, U) :- memberchk(F-K, U), P == arrow(id(this), F), K = class(C), ( C = plain(R) -> ccl_member_type(R, M, T) ; cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data) ), cpp_unset_kind(T, K1), K1 \= arr(_).
 %% ... each at its line, the I-th read of the name in the initializer of M: a constructor's own, or a default member initializer's
 cpp_unset_say([], _, _, _, _, _).
 cpp_unset_say([set(_)|Hs], L, C, Is, M, Ds) :- !, cpp_unset_say(Hs, L, C, Is, M, Ds).
@@ -976,7 +976,7 @@ cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,     
     (   '$cpp_union'(C) -> Out = block([expr(L, call(id(memcpy), [id(this), addr(id(S)), sizeof_type(base([], [typedef(C)]))]))])   % A UNION'S IS ITS BYTES, copied as bytes (0.83's rule for an anonymous union member): as an assignment the two sides were typed by two roads -- basic_string's `__rep' loaded its source as `[0 x i8]' where the slot was `{ i64, [16 x i8] }', which LLVM refused
     ;   cpp_class_l(C, cls(_, Data, _, _, _)),
         findall(init(N, [Src]), ( member(member(MT0, N, _), Data), N \== '$base', N \== '$vptr', N \== anon, ( MT0 = ref(_, _) -> Src = member(id(S), N) ; cpp_memberwise_src(Kind, member(id(S), N), Src) ) ), MInits),
-        findall(init(Slot, [ESrc]), ( '$cpp_base_slot'(C, E, Slot), \+ '$cpp_lvb'(C, E, _), cpp_memberwise_base_src(C, E, Kind, S, member(id(S), Slot), ESrc) ), EInits),   % a later VIRTUAL base with the held ones, below (0.172)
+        findall(init(Slot, [ESrc]), ( cpp_extra_slots(C, ESs), member(E-Slot0, ESs), \+ '$cpp_lvb'(C, E, _), ( Slot0 == '$none' -> cpp_written_copy_ctor(E), Slot = E, cpp_empty_base_src(E, Kind, S, ESrc) ; Slot = Slot0, cpp_memberwise_base_src(C, E, Kind, S, member(id(S), Slot), ESrc) ) ), EInits),   % an empty one by its own copy constructor (1.6.196)   % a later VIRTUAL base with the held ones, below (0.172)
         ( B \== none -> cpp_base_src(B, S, BPl), cpp_memberwise_base_src(C, B, Kind, S, BPl, BSrc), Inits0 = [init(B, [BSrc])|MInits] ; Inits0 = MInits ),
         findall(init(V, [VSrc]), ( '$cpp_vb_holder'(C, V), cpp_memberwise_base_src(C, V, Kind, S, _, VSrc0), cpp_vbase_src(V, Kind, S, VSrc0, VSrc) ), VInits),   % each of several (0.171) -- A DIAMOND'S SHARED BASE is copied from the source's (0.135), never default-built -- reached through the source's table (0.163): the source may be a sub-object of a larger class, whose virtual base lies where that class put it (`D d2 = e;')
         append(Inits0, EInits, Inits1), append(VInits, Inits1, Inits),
@@ -1038,9 +1038,9 @@ cpp_member_cleanup(_, _, Rest, Rest).
 cpp_first_base_cleanup(L, C, B, [eh_cleanup(L, block([expr(L, call(id(BName), BArgs))]))]) :- \+ ( cpp_nv_body(C), '$cpp_vbase'(C) ), cpp_dtor(B, BName0), cpp_nv_dtor(C, B, BName0, BName), BName \== '$no_dtor', !,   % a virtual first base too where this constructor built it, a complete object's (0.201)
     cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace], BArgs).
 cpp_first_base_cleanup(_, _, _, []).
-cpp_extra_group_cleanups(L, C, Gs0, Gs) :- findall(E-Slot, '$cpp_base_slot'(C, E, Slot), ESs), cpp_extra_group_cleanups_(ESs, Gs0, L, C, Gs).
+cpp_extra_group_cleanups(L, C, Gs0, Gs) :- cpp_extra_slots(C, ESs), cpp_extra_group_cleanups_(ESs, Gs0, L, C, Gs).
 cpp_extra_group_cleanups_([E-Slot|ESs], [G0|Gs0], L, C, [G|Gs]) :- !,
-    findall(expr(L, call(id(EName), EArgs)), ( \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, EName0), cpp_nv_dtor(C, E, EName0, EName), EName \== '$no_dtor', cpp_vtt_pass(C, E, EName, [addr(arrow(this, Slot))], EArgs) ), Ds),
+    findall(expr(L, call(id(EName), EArgs)), ( \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, EName0), cpp_nv_dtor(C, E, EName0, EName), EName \== '$no_dtor', cpp_extra_place(C, E, Slot, EPl), cpp_vtt_pass(C, E, EName, [EPl], EArgs) ), Ds),
     ( Ds == [] -> G = G0 ; append(G0, [eh_cleanup(L, block(Ds))], G) ), cpp_extra_group_cleanups_(ESs, Gs0, L, C, Gs).
 cpp_extra_group_cleanups_(_, Gs, _, _, Gs).
 %% the handlers of a constructor's or a destructor's function-try-block: the exception rethrown at each one's end ([except.handle]/15)
@@ -1087,18 +1087,28 @@ cpp_vb_calls([V|Vs], L, C, Inits, Calls) :- cpp_vb_place(C, V, VPl),
 %% where a held virtual base lies in the complete object: its member, an empty one the object's own address (0.172) -- by a cast
 %% through `void *', which takes no base route: the base is built before any table is stored (0.173)
 cpp_vb_place(C, V, addr(arrow(this, VN))) :- cpp_empty_held(C, V), !, cpp_vb_name(C, V, VN).   % an empty one the class holds at its member (0.235)
-cpp_vb_place(C, V, P) :- ( ( cpp_empty_class(V) ; cpp_vb_at_self(C, V) ) -> P = cast(ptr([], base([], [typedef(V)])), cast(ptr([], base([], [void])), id(this))) ; '$cpp_vb_claim'(C, V, H) -> cpp_poly_access(H, Acc), P = cast(ptr([], base([], [typedef(V)])), cast(ptr([], base([], [void])), addr(Acc))) ; cpp_vb_name(C, V, VN), P = addr(arrow(this, VN)) ).   % ... a claimed one at its claimant's address (0.174), one at the class's own address there (0.178)
+cpp_vb_place(C, V, P) :- cpp_empty_class(V), !, cpp_empty_vb_place(C, V, P).
+cpp_vb_place(C, V, P) :- ( cpp_vb_at_self(C, V) -> P = cast(ptr([], base([], [typedef(V)])), cast(ptr([], base([], [void])), id(this))) ; '$cpp_vb_claim'(C, V, H) -> cpp_poly_access(H, Acc), P = cast(ptr([], base([], [typedef(V)])), cast(ptr([], base([], [void])), addr(Acc))) ; cpp_vb_name(C, V, VN), P = addr(arrow(this, VN)) ).   % ... a claimed one at its claimant's address (0.174), one at the class's own address there (0.178)
 cpp_memberwise_src(copy, E, E).
 cpp_memberwise_src(move, E, move(E)).
 %% THE SOURCE OF A BASE in a memberwise copy or move: its slot, or -- for a diamond's path, whose slot is the base-variant struct
 %% `B.nv' -- the source itself cast to the base (0.135; the base's copy constructor takes a B, which `B.nv' is not:
 %% `base_constructor(B)' refused the implicit copy of every diamond)
+cpp_empty_base_src(B, Kind, S, Src) :- ( Kind == copy -> Src = ccast(static, ref([const], base([], [typedef(B)])), id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(B)])), id(S))) ).
 cpp_memberwise_base_src(C, B, Kind, S, _, Src) :- '$cpp_nv_base'(C, B), !,
     ( Kind == copy -> Src = ccast(static, ref([const], base([], [typedef(B)])), id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(B)])), id(S))) ).
 cpp_memberwise_base_src(_, _, Kind, _, Pl, Src) :- cpp_memberwise_src(Kind, Pl, Src).
 cpp_vbase_src(V, Kind, S, _, Src) :- ( Kind == copy -> Src = ccast(static, ref([const], base([], [typedef(V)])), id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(V)])), id(S))) ).   % the source as its virtual base, a conversion the lowering takes through its table
-cpp_extra_inits(L, C, Inits, Ss) :- findall(B-Slot, '$cpp_base_slot'(C, B, Slot), BSs), cpp_extra_inits_(BSs, L, C, Inits, Ss).
-cpp_extra_init_groups(L, C, Inits, Gs) :- findall(B-Slot, '$cpp_base_slot'(C, B, Slot), BSs), cpp_extra_groups_(BSs, L, C, Inits, Gs).
+cpp_extra_inits(L, C, Inits, Ss) :- cpp_extra_slots(C, BSs), cpp_extra_inits_(BSs, L, C, Inits, Ss).
+%% the bases after the first, in their order, each with its slot, or `$none' for an EMPTY one (1.6.196; [class.base.init]/13.2, [class.dtor]/8): it takes no bytes,
+%% and its constructor and its destructor run all the same -- `struct A : M, Z {}' over an empty Z with both ran neither, with no word
+cpp_extra_slots(C, BSs) :- ( '$cpp_extra'(C, Es) -> findall(E-Slot, ( member(E, Es), ( '$cpp_base_slot'(C, E, S) -> Slot = S ; cpp_empty_class(E), \+ cpp_lib_class(E), Slot = '$none' ) ), BSs) ; findall(B-Slot, '$cpp_base_slot'(C, B, Slot), BSs) ).
+cpp_extra_place(C, E, '$none', P) :- !, cpp_empty_base_place(C, E, P).
+cpp_extra_place(_, _, Slot, addr(arrow(this, Slot))).
+cpp_empty_base_place(C, E, P) :- cpp_empty_base_place(C, E, id(this), P).
+cpp_empty_base_place(C, E, Obj, cast(ptr([], base([], [typedef(E)])), P)) :-
+    ( catch(( ccl_tag(C, Ms), ccl_members_layout(Ms, Lays, _, _), memberchk(lay('$empty'(E), _, O, empty), Lays) ), _, fail), O > 0 -> P = bin('+', cast(ptr([], base([], [char])), Obj), int(O)) ; P = cast(ptr([], base([], [void])), Obj) ).
+cpp_extra_init_groups(L, C, Inits, Gs) :- cpp_extra_slots(C, BSs), cpp_extra_groups_(BSs, L, C, Inits, Gs).
 cpp_extra_groups_([], _, _, _, []).
 cpp_extra_groups_([BS|BSs], L, C, Inits, [G|Gs]) :- cpp_extra_inits_([BS], L, C, Inits, G), cpp_extra_groups_(BSs, L, C, Inits, Gs).
 %% ... each named directly, by its slot, or THROUGH AN ALIAS as the first base may be (cpp_alias_base_init), and
@@ -1108,6 +1118,12 @@ cpp_extra_groups_([BS|BSs], L, C, Inits, [G|Gs]) :- cpp_extra_inits_([BS], L, C,
 %% (base_constructor), as the first base has been
 cpp_extra_inits_([], _, _, _, []).
 cpp_extra_inits_([B-_|BSs], L, C, Inits, Ss) :- '$cpp_lvb'(C, B, _), !, cpp_extra_inits_(BSs, L, C, Inits, Ss).   % a later VIRTUAL base: built by the complete object, first (cpp_vb_calls; 0.172)
+cpp_extra_inits_([B-'$none'|BSs], L, C, Inits, Ss) :- !, ( memberchk(init(B, BArgs), Inits) -> true ; cpp_alias_base_init(C, B, Inits, BArgs) -> true ; BArgs = [] ),
+    (   BArgs == [], nb_current('$cpp_memberwise', yes) -> Ss = Ss1   % a copy of one whose copy is its bytes, none
+    ;   ( BArgs \== [] ; cpp_has_ctors(B) ), BArgs \= ['$braced'(_)], cpp_at_line(L, cpp_base_ctor(B, BArgs, BName)) -> cpp_fill_defaults(BName, BArgs, BArgs1), cpp_empty_base_place(C, B, P), Ss = [expr(L, call(id(BName), [P|BArgs1]))|Ss1]
+    ;   BArgs == [], cpp_no_default_ctor(B) -> cpp_refuse(L, base_constructor(B))
+    ;   Ss = Ss1 ),
+    cpp_extra_inits_(BSs, L, C, Inits, Ss1).
 cpp_extra_inits_([B-Slot|BSs], L, C, Inits, Ss) :-
     ( memberchk(init(B, BArgs), Inits) -> true ; memberchk(init(Slot, BArgs), Inits) -> true ; cpp_alias_base_init(C, B, Inits, BArgs) -> true ; BArgs = [] ),
     ( '$cpp_nv_base'(C, B), \+ cpp_nv_body(C) -> cpp_sec_store(L, C, Slot, St) ; St = [] ),   % a diamond's later path: this class's table for it first, so its base-variant constructor reaches the shared base -- in the base variant the complete object's, stored already (0.163)

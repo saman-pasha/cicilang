@@ -826,7 +826,7 @@ cpp_member_def(N, Name, Args, M0, M) :- cpp_member_def_key(N, Name, Args, plain,
 cpp_member_def_key(N, Name, Args, Where, M0, M) :-
     (   cpp_mdef_match(agree, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
     ;   cpp_mdef_match(any, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
-    ;   nb_getval('$cpp_in_lib', no), cpp_mdef_match(types, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)   % ... one whose parameters are the same types by other words (cpp_same_ptypes/3)
+    ;   nb_getval('$cpp_in_lib', no), \+ '$cpp_lib'(N), cpp_mdef_match(types, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)   % ... one whose parameters are the same types by other words (cpp_same_ptypes/3), of the program's templates: asked of basic_istream's, `basic_streambuf<char_type, traits_type>' was an instance over its two names, and no class of the program's over std::istream was built
     ;   M = M0 ).
 %% THE DEFINITION WHOSE TEMPLATE PARAMETERS AGREE WITH THE DECLARATION'S IS PREFERRED (0.100): two member templates of one
 %% name and one parameter list, told apart by a SFINAE default alone -- libc++ 18's `__split_buffer::__construct_at_end'
