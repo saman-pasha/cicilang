@@ -93,8 +93,21 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_qual_defs(Units0, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), cpp_text_units(Units0, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_redef_lib_units(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas.
+%% THE PROGRAM'S OWN HEADERS ARE THE UNIT'S TEXT (1.6.196; [cpp.include]/2, the directive's replacement by the header's contents): each
+%% include item of a header whose tokens the file's run gave (ccl_stream_item/5, `'$ccl_text_paths'') is its items where it stands, at any
+%% depth, so every pass has one list of the program's items, in their order, each line with its file (ccl_line_code/3). A header's items
+%% were walked before the file's by a road of their own (cpp_register_header/1, cpp_include_fns/1): of `int over(int)' and `int
+%% over(double)' in a header the first alone had a body, an undefined symbol at the link; a function with no `inline' was `linkonce_odr',
+%% and gone where the unit does not call it; `main' in a file that another includes was no `main' of the link; a header's use of a name
+%% before its declaration built; and its walks of a second definition were its own. The road stays for a header that the reader reads
+%% alone: a macro file's C header, a header unit that `import' names
+cpp_text_units(Us0, Us) :- ( nb_current('$ccl_text_paths', Ps), Ps \== [] -> maplist(cpp_text_unit(Ps), Us0, Us) ; Us = Us0 ).
+cpp_text_unit(Ps, unit(Is0), unit(Is)) :- !, cpp_text_items(Is0, Ps, Is, []).
+cpp_text_unit(_, U, U).
+cpp_text_items([], _, Is, Is).
+cpp_text_items([I|Is0], Ps, Is, T) :- ( I = include(_, _, file(P, raw, unit(Js))), memberchk(P, Ps) -> cpp_text_items(Js, Ps, Is, T1) ; Is = [I|T1] ), cpp_text_items(Is0, Ps, T1, T).
 %% THE PROGRAM'S OWN FAILED STATIC ASSERTION IS ITS ERROR WHEREVER IT WAS ASKED (0.221; [dcl.pre]/10, [temp.inst]/3: a class template's
 %% instance asserts as it is made, in no immediate context of a deduction): the failure is kept ('$cpp_assert_failed', the first one)
 %% and reported once the units are desugared, or before a later error -- a probe that made the instance caught the throw, and the
@@ -321,11 +334,10 @@ cpp_ea_base_text(Sp, S) :- ir_type_text(base([], Sp), S0), atom(S0), S = S0.
 %% function's overloads are one kind, a class's or an enumeration's tag no name of these, and a namespace's names are
 %% its own scope's; C's file scope is the reader's (ccl_kind_clash/2)
 cpp_kind_clashes([]).
-cpp_kind_clashes([unit(Is0)|Us]) :- !, nb_setval('$cpp_kind_file', none), cpp_live_units(Is0, Is), cpp_kind_walk(Is, [], _), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
+cpp_kind_clashes([unit(Is)|Us]) :- !, cpp_kind_walk(Is, [], _), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
 cpp_kind_clashes([_|Us]) :- cpp_kind_clashes(Us).
 cpp_kind_walk([], K, K).
 cpp_kind_walk([extern_c(_, Js)|Is], K0, K) :- !, cpp_kind_walk(Js, K0, K1), cpp_kind_walk(Is, K1, K).
-cpp_kind_walk(['$live_header'(P, Js)|Is], K0, K) :- !, cpp_kind_in(P, cpp_kind_walk(Js, K0, K1)), cpp_kind_walk(Is, K1, K).   % THE PROGRAM'S OWN HEADER AS THE RUN KEPT IT (1.6.42), below
 
 cpp_kind_walk([namespace(_, Nm, Js)|Is], K0, K) :- atom(Nm), is_list(Js), !, cpp_kind_walk_ns([Nm], Js, K0, K1), cpp_kind_walk(Is, K1, K).   % A NAMESPACE'S ITEMS (1.6.28), its blocks one scope
 cpp_kind_walk([I|Is], K0, K) :- findall(N-Kd-L, cpp_item_kind(I, N, Kd, L), NKs), cpp_kind_note(NKs, K0, K1), cpp_kind_walk(Is, K1, K).
@@ -335,20 +347,11 @@ cpp_item_kind(declaration(L, _, B, Vs), N, Kd, L) :- ( member(var(N, T, _), Vs),
 cpp_item_kind(declare(L, B), N, enumerator, L) :- cpp_base_enumerator(B, N).
 cpp_item_kind(typedef(L, Vs), N, type, L) :- member(var(N, _, _), Vs), atom(N).
 cpp_base_enumerator(base(_, [enum(_, Es)]), N) :- is_list(Es), member(enumerator(N, _), Es), atom(N).
-%% ... A HEADER AS THE FILE'S RUN KEPT IT IS WALKED WHERE IT STANDS (1.6.42), and a clash in it is refused at the header's
-%% line, the header named as the `#include' found it (`'$cpp_kind_file'', which the driver reads through `'$ir_fail_file'',
-%% dr_where_file/3), as clang++ names it: `int f(int); int f;' in the header, and `int t;' in the file before an `#include'
-%% whose `int t(void);' clashes, are `./h.h:2:5: error: redefinition of 'f' as different kind of symbol', and a header's
-%% second definition of a function, or one beside the file's, `redefinition of 'f''. They built, the header's first
-%% function called, or met LLVM's `invalid redefinition of function'. The unit of an inclusion
-%% holds what the file's run took of the header there (1.6.196, ccl_stream_item/5). A header that the reader read alone -- a macro
-%% file's C header, a header unit that `import' names -- is no text of the program's, as in C ('$ccl_sorder', the headers that
-%% the parse took from the run). Through 1.6.41 a header was noted before the items after it with no refusal of its own (1.6.28,
-%% cpp_kind_seed/3), each name keeping its first kind (1.6.32), which cpp_kind_note/3 keeps now
-cpp_kind_in(P, G) :- nb_getval('$cpp_kind_file', P0), nb_setval('$cpp_kind_file', P), call(G), nb_setval('$cpp_kind_file', P0).
-cpp_live_units([], []).
-cpp_live_units([I|Is], [J|Out]) :-
-    ( I = include(_, _, file(P, raw, unit(Js))), nb_current('$ccl_sorder', So), memberchk(_-P, So) -> cpp_live_units(Js, Js1), J = '$live_header'(P, Js1) ; I = extern_c(X, Js), is_list(Js) -> cpp_live_units(Js, Js1), J = extern_c(X, Js1) ; J = I ), cpp_live_units(Is, Out).
+%% ... A HEADER OF THE PROGRAM'S OWN IS WALKED WHERE IT STANDS (1.6.42; its items the unit's since 1.6.196, cpp_text_units/2), and a
+%% clash in it is refused at the header's line under its name, as clang++ names it: `int f(int); int f;' in the header, and `int t;' in
+%% the file before an `#include' whose `int t(void);' clashes, are `./h.h:2:5: error: redefinition of 'f' as different kind of
+%% symbol', and a header's second definition of a function, or one beside the file's, `redefinition of 'f''. A header that the reader
+%% read alone -- a macro file's C header, a header unit that `import' names -- is no text of the program's, as in C
 %% ... AND A NAMESPACE'S, ITS BLOCKS ONE SCOPE (1.6.28; [namespace.def]/2: a namespace's later blocks extend it): each name
 %% keyed by its namespace, `ns([n], t)', and refused by its own name, `int t();' in one block of n and `int t;' in another
 %% as in one, which built; a nested namespace is its own scope
@@ -369,7 +372,6 @@ cpp_kind_note([N-Kd-L|T], K0, K) :- ( memberchk(N-Kd0, K0), Kd0 \== Kd -> ( N = 
 cpp_redef_walk([], S, S).
 cpp_redef_walk([extern_c(_, Js)|Is], S0, S) :- !, cpp_redef_walk(Js, S0, S1), cpp_redef_walk(Is, S1, S).
 cpp_redef_walk([namespace(_, Nm, Js)|Is], S0, S) :- is_list(Js), !, cpp_const_walk(Js), cpp_redef_ns(Nm, Js, S0, S1), cpp_redef_walk(Is, S1, S).   % a namespace's const objects (1.6.43), below; its second definitions (1.6.74, cpp_redef_ns/4)
-cpp_redef_walk(['$live_header'(P, Js)|Is], S0, S) :- !, cpp_kind_in(P, cpp_redef_walk(Js, S0, S1)), cpp_redef_walk(Is, S1, S).   % the program's own header as the run kept it (1.6.42)
 cpp_redef_walk([I|Is], S0, S) :- ( cpp_redef_item(I, S0, S1) -> true ; S1 = S0 ), cpp_redef_walk(Is, S1, S).
 cpp_redef_item(function(L, Sto, R, N, Ps, V, block(_)), S0, [fn(N, Sig)|S1]) :- atom(N), Sto \== linkonce, catch(cpp_redef_sig(Ps, V, Sig), _, fail),
     ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ), cpp_redef_ret(N, Sig, R, L, S0, S1).
@@ -811,7 +813,7 @@ cpp_const_member_ok(T) :- catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ar
 cpp_const_walk([]).
 cpp_const_walk([I|Is]) :- ( I = namespace(_, _, Js), is_list(Js) -> cpp_const_walk(Js) ; I = extern_c(_, Js), is_list(Js) -> cpp_const_walk(Js)
     ; I = declaration(L, Sto, B, Vs), Sto \== typedef, Sto \== linkonce -> cpp_const_defaults(B, Sto, L, Vs) ; true ), cpp_const_walk(Is).
-cpp_redef_throw(W, L) :- ( nb_current('$cpp_kind_file', P), atom(P), P \== none -> nb_setval('$ir_fail_file', P) ; true ), throw(error(not_lowered(W), where(file, line(L)))).   % a line of the program's own header is named by its file (1.6.42)
+cpp_redef_throw(W, L) :- throw(error(not_lowered(W), where(file, line(L)))).   % a line of the program's own header is named by its file (1.6.42)
 %% a function's parameter types as they make its type: adjusted, then each level's typedefs resolved and its qualifiers
 %% sorted; a variadic one apart
 cpp_redef_sig(Ps, V, sig(Ks, Va)) :- findall(K, ( member(P, Ps), arg(1, P, T), cpp_redef_ptype(T, K) ), Ks), length(Ps, N), length(Ks, N), ( ck_c_variadic(V) -> Va = yes ; Va = no ).

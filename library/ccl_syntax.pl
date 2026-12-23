@@ -2201,12 +2201,12 @@ ccl_note_top_missing(L, Spec) :- ( nb_current('$ccl_top_missing', m(L0, _)), L0 
 %% THE PROGRAM'S OWN HEADER AS THE FILE'S TEXT (1.6.196; the preprocessor's pp_stream_include/5): the entry's tokens are read where
 %% the #include stands, in the file's scope, with the header's name the file's for the words and the places, into a unit of the
 %% header's own items, as a header's read gives them -- its folds and its expansions its own. An inclusion that the run took nothing
-%% of, its guard or `#pragma once' in force, is a unit of nothing, and one inside the header's own text cyclic(Path)
+%% of, its guard or `#pragma once' in force, is a unit of nothing
 ccl_stream_item(L, Spec, E, P, include(L, Spec, R)) :- nb_setval('$ccl_inc_line', L), ccl_stream_toks(E, _, Ts),
-    (   Ts == [], ccl_reading(P) -> R = cyclic(P)
-    ;   ( nb_current('$ccl_sorder', So) -> true ; So = [] ), nb_setval('$ccl_sorder', [E-P|So]),   % for the store's rows (ccl_kb_store_items/7)
-        ccl_stream_unit(E, P, Ts, U, Info), ccl_partial(U, Info, Unit), ( ccl_lang(cpp) -> How = raw ; How = preprocessed ), R = file(P, How, Unit),   % `raw' the program's own to C++'s desugaring, which takes a `preprocessed' unit for a library's (0.268)
-        ( Info == whole -> true ; ccl_global('$ccl_placed', C0, 0), C is C0 + 1, nb_setval('$ccl_placed', C) ) ).
+    ( nb_current('$ccl_sorder', So) -> true ; So = [] ), nb_setval('$ccl_sorder', [E|So]),   % for the store's rows (ccl_kb_store_items/7)
+    ( nb_current('$ccl_text_paths', TPs) -> true ; TPs = [] ), ( memberchk(P, TPs) -> true ; nb_setval('$ccl_text_paths', [P|TPs]) ),   % for C++'s one list of items (cpp_text_units/2)
+    ccl_stream_unit(E, P, Ts, U, Info), ccl_partial(U, Info, Unit), ( ccl_lang(cpp) -> How = raw ; How = preprocessed ), R = file(P, How, Unit),   % `raw' the program's own to C++'s desugaring, which takes a `preprocessed' unit for a library's (0.268)
+    ( Info == whole -> true ; ccl_global('$ccl_placed', C0, 0), C is C0 + 1, nb_setval('$ccl_placed', C) ).
 ccl_stream_toks(E, K, Ts) :- atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts).
 ccl_stream_unit(E, P, Ts, unit(Items), Info) :-
     nb_getval('$ccl_file', F0), nb_getval('$ccl_far', Far0), nb_getval('$ccl_expansions', Ex0), ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ),

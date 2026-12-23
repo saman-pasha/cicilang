@@ -392,7 +392,7 @@ ccl_kb_store_items([], _, _, N, N, Deps, Deps).
 %% entries of the read in the order of their items)
 ccl_kb_store_items([include(L, S, file(P, How, unit(Js)))|Is], F, K, N0, N, D0, Deps) :- nb_current('$ccl_kb_top', yes), ccl_text_header(P), !,
     ccl_kb_flatten(include(L, S, file(P, How, none)), _, D0, D1), T0 =.. [F, K, N0, own(L, S, P, How)], assertz(T0), N1 is N0 + 1,
-    nb_getval('$ccl_kb_sents', [E-_|Es]), nb_setval('$ccl_kb_sents', Es), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ), nb_getval('$ccl_kb_from', From), nb_setval('$ccl_sent', E), nb_setval('$ccl_kb_from', P),
+    nb_getval('$ccl_kb_sents', [E|Es]), nb_setval('$ccl_kb_sents', Es), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ), nb_getval('$ccl_kb_from', From), nb_setval('$ccl_sent', E), nb_setval('$ccl_kb_from', P),
     ccl_kb_store_items(Js, F, K, N1, N2, D1, D2), nb_setval('$ccl_sent', E0), nb_setval('$ccl_kb_from', From),
     T2 =.. [F, K, N2, own_end], assertz(T2), N3 is N2 + 1, ccl_kb_store_items(Is, F, K, N3, N, D2, Deps).
 ccl_kb_store_items([I|Is], F, K, N0, N, D0, Deps) :-

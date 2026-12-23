@@ -2144,8 +2144,8 @@ pp_stream_include(Path, L, Text, Out0, Out) :-
     ->  nb_setval('$pp_depth', D0), Out0 = [tok(pp, Text, L), tok(pragma, own(E, Path), L)|Out]
     ;   nb_getval(K, Ts), pp_depth_walk(Ts, [], D0, D), nb_setval('$pp_depth', D), pp_code_key(K, Path), pp_spliced_note(Path), Out0 = [pp_out(K)|Out] ).
 %% the tokens of the run's entries, each made the reader's as the file's own are (pp_finish/2)
-pp_streams_finish :- nb_getval('$pp_sents', Es), forall(member(E, Es), ( atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts), pp_finish(Ts, Ts1), nb_setval(K, Ts1),
-    ( ccl_lang(cpp) -> atom_concat('$pp_spath:', E, KP), nb_getval(KP, P), pp_code_key(K, P) ; true ) )).
+pp_streams_finish :- nb_getval('$pp_sents', Es), forall(member(E, Es), ( atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts),
+    ( Ts == none -> true ; pp_finish(Ts, Ts1), nb_setval(K, Ts1), ( ccl_lang(cpp) -> atom_concat('$pp_spath:', E, KP), nb_getval(KP, P), pp_code_key(K, P) ; true ) ) )).   % `none', one whose tokens stand in place
 %% ... and in C++ each line of them carries the header (1.6.196, ccl_line_code/3)
 pp_line_file(P) :- ( nb_current('$pp_own_chain', Ch), last(Ch, _-Top) -> true ; Top = 0 ), ccl_line_file(P, Top).
 pp_code_key(K, P) :- nb_getval(K, Ts0), pp_code_list(Ts0, P, Ts), nb_setval(K, Ts).
