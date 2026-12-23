@@ -335,13 +335,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   reference build too, with its exit status and its words, lists both objects' undefined and weak symbols (`nm -m`), and
   writes the reads of the fixture's headers (`NAME.reads`). (1.6.166)
 - `sh test/gates.sh` runs the toolchain check first (0.223), then the flow gate (`test/flow.sh`), then the reader,
-  compile, driver and objects gates, the proof and the cross gate one after another, then the library read
-  (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): ten gates
+  compile, driver, lists (1.6.196) and objects gates, the proof and the cross gate one after another, then the library read
+  (`test/libcxx.sh`), then the C++ gate (`test/cpp.sh`), then the ccllib gate (`test/ccllib.sh`, 0.273): eleven gates
   after the check. Each prints `== NAME: GREEN in N s` or `== NAME: RED (exit N) in N s`. The first RED stops the
   chain, by its exit status, never by a log read. A full pass prints `ALL GREEN`. The flow gate is first because it
   runs nothing and takes a minute: a mis-edit that it can see (a call that nothing answers, a name given twice) stops
   the chain there, where the C++ gate met it after an hour. The ccllib gate is last: its C++ builds read the summaries
   that the library read left warm. (0.105, 0.144, 0.273)
+- THE LISTS' GATE, `test/lists.sh`, HOLDS A PROGRAM A LINE TO CLANG'S OWN RUN: `test/c/GROUP/AREA/LIST` has the lines
+  `TOPIC|MODE|FILE|FLAGS`, a `.c` for cicilang and clang, a `.cpp` for cicilang++ and clang++ over libc++, and the lines of
+  one topic are one line of the gate. The modes: `w`, the words and the exit status of `-fsyntax-only`; `l`, those of `-c`;
+  `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
+  run; `e` and `f`, where clang cannot judge -- ccllib, the language's own forms, the safe part --, the program's output
+  and a refusal's words held to `NAME.expect`. A probe that was written for a rule is a line here and needs no check of
+  the driver gate and no kept output, so nothing that clang says can be copied wrong. `LISTS_ONLY='ERE'` runs the lines
+  whose `AREA|TOPIC|MODE|FILE|FLAGS` matches. It runs after the driver gate, four lines at a time, each cicilang run under
+  2800 MB of address space and a time cap. (1.6.196)
 - THE CHAIN RUNS OVER A LIBC++: `LLVM=/usr/lib/llvm-23 sh test/gates.sh`, then the library read, the C++ gate and the
   ccllib gate over each other tree, `LLVM=/usr/lib/llvm-18`, `-21` and `-22` (the C gates do not read libc++). The tree
   is read and linked (`ccl_cxx_dirs`); without `$LLVM` the newest installed one is, libc++ 23 on the Ubuntu box. The
@@ -4407,6 +4416,53 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   inline` definition is the first, `redefinition of a 'extern inline' function 'k' is not supported in C99 mode`, as
   clang's default gnu17 says; under `-std=c99`, `c11`, `c17` and `c23`, and where it is the second, `redefinition of
   'k'`. The driver gate's two checks, the second over two files in one build.
+- GCC'S `ifunc`, `weakref`, `naked`, `visibility` AND `tls_model` AND CLANG'S `internal_linkage` (1.6.196; GCC's manual, the common
+  function and variable attributes; `ccl_gattr_word/2`, `ccl_sym_word/2`, `ccl_weakref_note/0`, `ir_gattr_any/3`,
+  `ir_vis_word/5`, `ir_tls_word/3`, `ir_ifunc_def/4`, `ir_naked_body/3`): each is the declarator's `gattr(K)`, taken in GNU's
+  syntax and in the brackets' (`ccl_sym_scoped/2`, where `[[gnu::weak]]`, `[[gnu::alias("f")]]` and `[[gnu::section("s")]]`
+  were dropped too), and the lowering writes LLVM's own word: `@f = ifunc i32 (i32), ptr @resolve`, the resolver's symbol
+  asked of the unit as an alias's target is; a weakref's name is its target's symbol, `extern_weak` while no other name of the
+  unit asks it (`ir_note_extern/2`); `define hidden`, `external hidden global`, `protected` where the format has it;
+  `thread_local(initialexec)`; `internal`, which C++ makes `static` at a namespace's scope (`ccl_intlink_sto/2`); and a naked
+  function has LLVM's `naked`, no slot of a parameter and no code beside its asm. They were read and dropped: an ifunc and a
+  weakref met the link, every hidden name was exported, a naked function had a prologue -- on arm64 each call lost sixteen
+  bytes of the stack -- and a false `-Wreturn-type`. A name's attribute is any declaration's of it (`ir_gattr_any/3`), so an
+  earlier prototype's `weak` holds for the definition. In a C++ library header's read all but alias and section are dropped as
+  before (`ccl_sym_here/1`): libc++ writes `hidden` on each of its functions. A static local takes its `section` and its
+  `tls_model` as a global does. `sym1.c`, `sym4.c`.
+- ... THE VISIBILITY OF A REGION, OF A CLASS AND OF A BUILD (1.6.196; GCC's manual, Visibility Pragmas; `pp_decl_pragma/2`,
+  `ccl_dst_pass/3`, `ccl_dst_gattrs/3`, `ccl_vis_split/3`, `ir_cls_vis/2`, `ir_rtti_vis/2`): `#pragma GCC visibility push(hidden)`
+  and `pop`, `_Pragma`'s form too, are tokens that the reader's pass turns into the state of the items after them,
+  `tok(pragma, dst(Vs), L)`, where an item of the file, of a namespace or of a linkage specification begins; a declarator that
+  says no visibility of its own takes the state's. The state crosses the program's own header both ways, as `#pragma pack`'s
+  cap does (`'$pp_dst_incs'`), and such a header's read is kept in no store. A class's attribute, a namespace's
+  `[[gnu::visibility("hidden")]]` and the state are the marker `vis(K)` of the class: its members, its tables, its typeinfo and a
+  template's instance over it are hidden. `-fvisibility=K` is the word of a definition that says none, never a declaration's nor
+  the C++ library's. All were dropped, and a shared library exported each inner name. `sym2.c`, `sym3.cpp`, each under the flag
+  and with none, asked by `dlsym`.
+- ... AND THEIR FAULTS, in clang's words (1.6.196; `ir_naked_body/3`, `ir_section_note/3`, `ir_sym_faults/3`, `pp_vis_fault/2`,
+  `pp_vis_more/3`): `non-ASM statement in naked function is not supported`, the first alone, and `parameter references not allowed
+  in naked functions`, each with `attribute is here`; `'s2' causes a section type conflict with 's1'` with `declared here`, where
+  a constant, a written object and a function are of three kinds and the first definition in a section gives it its own (a
+  tentative one in C is none); `weakref declaration must have internal linkage`, `weakref declaration of 'f' must also have an
+  alias attribute`, `weak declaration cannot have internal linkage`; the pragma's `no matching #pragma visibility push`, an
+  error, and its warnings of a missing parenthesis, a missing name, an unknown kind and extra tokens; and C's `this pragma cannot
+  appear in struct declaration`. `symw1.c` to `symw5.cpp`. The lowering says a word of its own at a line that it names by
+  `ir_say/2`, `say(Words, Flag, Notes)`, `error` the flag of one that the build goes on from.
+- AN ASM LABEL OF ANY CHARACTERS (1.6.196; `ir_asm_sym/2`, `ir_sym_plain/1`): `int v __asm__("a b")` and `__asm__("vc@@8")` are LLVM's
+  quoted names; the text wrote `@a b`, `LLVM: ir_parse_failed`. `sym1.c`.
+- A FUNCTION'S CALLING CONVENTION (1.6.196; GCC's manual, x86 Function Attributes; clang's AttributeReference; `ccl_cc_word/2`,
+  `ccl_add_cc/3`, `ccl_cc_take/3`, `ccl_cc_inherit/3`, `ir_cc_ll/2`, `ir_win64_abi/3`): `ms_abi`, `sysv_abi`, `regcall`,
+  `vectorcall`, `preserve_most`, `preserve_all`, `preserve_none`, `swiftcall`, `swiftasynccall` and `aarch64_vector_pcs` are the
+  function type's `gattr(cc(K))`, on the declarator's function or on the one that its pointer names -- a member's, a parameter's
+  and a cast's among them, and `(__attribute__((ms_abi)) *p)`, which was a syntax error --, and a function declared again with none
+  takes its earlier declaration's. The lowering writes LLVM's convention before the result at the definition, the declaration and
+  each call. `ms_abi` on x86-64 has the Windows ABI's classes: an aggregate of 1, 2, 4 or 8 bytes an integer, any other and an
+  __int128 a pointer to a copy, `<2 x i64>` an __int128's result, no extension but a bool's, and `__builtin_ms_va_list` a pointer into
+  eight-byte slots; `$ir_cc` is the convention of the signature or the call that is written. A regcall function's symbol in C is
+  `__regcall3__f`; in C++ the function types of `ms_abi`, `swiftcall` and `swiftasynccall` have the vendor's qualifier,
+  `PU6ms_abiFiiE`. Each was dropped with no word: a call of an ms_abi function handed its arguments in the wrong registers.
+  `cconv1.c` (at -O0 and -O2, where LLVM makes a call of another convention unreachable), `cconv2.cpp`, `cconv3.c`, `cconv4.c`.
 - GCC'S `weak`, `alias("target")` AND `section("name")` (1.6.40, reader 220, lowering 209; GCC's manual, the common
   function and variable attributes): each, `__weak__`, `__alias__` and `__section__` too, a note of the item's scan
   (`ccl_gattr_note/1` in `ccl_layout_scan/1`), reset with the other notes of an item (`ccl_run_notes_reset/0`, which
