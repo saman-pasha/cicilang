@@ -15,3 +15,7 @@ int a6(int a) { return a; }
 int a6(int) __attribute__((cold, unused));
 extern int o1 __attribute__((availability(macos, introduced=10.4)));
 extern int o1 __attribute__((unused));
+int a7(int);
+int a7(int) __attribute__((regparm(2)));
+int a7(int) __attribute__((regparm(2)));
+int a7(int) __attribute__((unused, no_caller_saved_registers));
