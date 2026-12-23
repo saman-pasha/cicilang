@@ -3930,14 +3930,14 @@ ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_init_word(W, K) }, ( ccl
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_mode_word(W) }, ccl_p('('), [tok(id, M0, _)], ccl_p(')'), !, { ccl_mode_note(M0, L) }, ccl_skip_attr.   % GCC's mode, noted (1.6.103, ccl_mode_note/2)
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_mode_word(W), ccl_mode_here }, !, { ccl_mode_refuse(W, L) }.
 ccl_skip_attr --> [tok(K, W, L)], { ccl_noreturn_word(K, W) }, ccl_no_paren, !, { ccl_noreturn_note(L) }, ccl_skip_attr.
-ccl_skip_attr --> { ccl_lang(c) }, [tok(id, G, _)], { memberchk(G, [gnu, '__gnu__']) }, ( ccl_p('::') ; ccl_p(':'), ccl_p(':') ), [tok(id, W, _)], { memberchk(W, [warn_unused_result, '__warn_unused_result__']) }, !,   % `[[gnu::warn_unused_result]]', its scope as written for clang's words (1.6.125)
+ccl_skip_attr --> { ccl_use_marks }, [tok(id, G, _)], { memberchk(G, [gnu, '__gnu__']) }, ( ccl_p('::') ; ccl_p(':'), ccl_p(':') ), [tok(id, W, _)], { memberchk(W, [warn_unused_result, '__warn_unused_result__']) }, !,   % `[[gnu::warn_unused_result]]', its scope as written for clang's words (1.6.125)
     { ccl_gattr_note(fattr(wur(G))) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, L)], { ccl_nn_word(W, K), ( K == nonnull -> true ; ccl_prog_text ) }, ( ccl_p('('), !, ccl_attr_inner(Ts), ccl_p(')'), { findall(I, member(tok(int, I, _), Ts), Is) } ; { Is = [] } ), !, { ccl_nn_note(K, L, Is) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(K, W, _)], { memberchk(K, [id, kw]), ccl_fattr_word(W, A) }, ccl_no_paren, !, { ccl_gattr_note(fattr(A)) }, ccl_skip_attr.   % `[[gnu::pure]]' and `[[gnu::const]]', C++'s too (1.6.179)
 ccl_skip_attr --> { ccl_lang(c) }, ccl_gnu_scope, [tok(id, W, L)], { memberchk(W, [gnu_inline, '__gnu_inline__']) }, ccl_no_paren, !, { b_setval('$ccl_gnu_inline', yes), b_setval('$ccl_gnu_inline_at', at(L)) }, ccl_skip_attr.   % `[[gnu::gnu_inline]]'
-ccl_skip_attr --> { ccl_lang(c) }, [tok(id, W, _)], { memberchk(W, [nodiscard, '__nodiscard__']) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,   % C23's [[nodiscard]] and [[deprecated]] (1.6.124, ccl_deprecated_word/1)
+ccl_skip_attr --> { ccl_use_marks }, [tok(id, W, _)], { memberchk(W, [nodiscard, '__nodiscard__']) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,   % C23's [[nodiscard]] and [[deprecated]] (1.6.124, ccl_deprecated_word/1)
     { ccl_gattr_note(fattr(nodiscard(M))) }, ccl_skip_attr.
-ccl_skip_attr --> { ccl_lang(c) }, [tok(id, W, L)], { ccl_deprecated_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,
+ccl_skip_attr --> { ccl_use_marks }, [tok(id, W, L)], { ccl_deprecated_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,
     { ccl_gattr_note(deprecated(L, M)) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_clang_scope, [tok(id, W, L)], { ccl_unavailable_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !, { ccl_unavailable_note(L, M) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_gnu_scope, [tok(id, W, _)], { ccl_error_attr_word(W) }, ccl_p('('), [tok(str, Cs, _)], ccl_p(')'), !, { atom_codes(M, Cs), ccl_error_attr_note(M) }, ccl_skip_attr.   % GCC's error (1.6.29), ccl_error_attr_note/1   % GCC's and clang's unavailable (1.6.25)   % ... and `[[noreturn]]' (1.6.15, ccl_noreturn_note/1), `[[gnu::noreturn]]' after the clause below passed `gnu' and `::'
@@ -4024,7 +4024,7 @@ ccl_layout_scan([tok(id, W, L)|R]) :- memberchk(W, [gnu_inline, '__gnu_inline__'
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(id, K0, _), tok(p, ',', _), tok(int, F, _), tok(p, ',', _), tok(int, A, _), tok(p, ')', _)|R]) :- memberchk(W, [format, '__format__']), ccl_format_kind(K0, K), integer(F), integer(A), !, ccl_gattr_note(format(K, F, A)), ccl_layout_scan(R).   % GCC's format (1.6.109, ir_fmt_fn/4)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(int, P, _), tok(p, ')', _)|R]) :- memberchk(W, [format_arg, '__format_arg__']), integer(P), !, ccl_gattr_note(format_arg(P)), ccl_layout_scan(R).   % GCC's format_arg (1.6.170, ir_fmt_argfn/2)
 ccl_layout_scan([tok(id, W, IL), tok(p, '(', _), tok(int, P, _), tok(p, ')', _)|R]) :- memberchk(W, [init_priority, '__init_priority__']), integer(P), !, ( ccl_lang(cpp), ccl_prog_text -> b_setval('$ccl_initprio', ip(IL)) ; true ), ccl_gattr_note(init_priority(P)), ccl_layout_scan(R).   % C++'s init_priority (1.6.103, cpp_ginit_put/4)
-ccl_layout_scan([tok(id, W, _)|R]) :- ccl_lang(c), memberchk(W, [warn_unused_result, '__warn_unused_result__']), !, ccl_gattr_note(fattr(wur)), ccl_layout_scan(R).   % C's warn_unused_result and deprecated (1.6.124, ccl_deprecated_word/1)
+ccl_layout_scan([tok(id, W, _)|R]) :- ccl_use_marks, memberchk(W, [warn_unused_result, '__warn_unused_result__']), !, ccl_gattr_note(fattr(wur)), ccl_layout_scan(R).   % C's warn_unused_result and deprecated (1.6.124, ccl_deprecated_word/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(str, Cs0, _)|R0]) :- ccl_deprecated_word(W), ccl_deprecated_taken([tok(p, '(', 0), tok(str, Cs0, 0)|R0]), ccl_dep_msg(R0, Cs0, Cs, [tok(p, E, _)|R]), memberchk(E, [')', ',']), !, atom_codes(M, Cs), ccl_gattr_note(deprecated(L, M)), ccl_layout_scan(R).   % its second argument, the replacement, is no part of the words (1.6.125); the message in pieces, `deprecated("a" "b")', whole (1.6.169, ccl_dep_msg/4)
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_deprecated_word(W), !, ( ccl_deprecated_taken(R) -> ccl_gattr_note(deprecated(L, none)) ; true ), ccl_layout_scan(R).   % arguments that are no strings: clang's parse refuses the attribute, and the name is not deprecated (1.6.169, ccl_deprecated_taken/1)
 ccl_layout_scan([tok(K, W, _)|R]) :- memberchk(K, [id, kw]), ccl_fattr_word(W, A), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(fattr(A)), ccl_layout_scan(R).   % GCC's const and pure (1.6.113, ccl_fattr_word/2)
@@ -4057,6 +4057,14 @@ ccl_dep_msg(R, Cs, Cs, R).
 %% the C library's, glibc's `__attribute_pure__' strlen and `__attribute__ ((__const__))' abs among them. They were read and dropped
 ccl_fattr_word(const, const).  ccl_fattr_word('__const__', const).  ccl_fattr_word('__const', const).
 ccl_fattr_word(pure, pure).  ccl_fattr_word('__pure__', pure).
+%% ... a constructor's and a conversion function's, the uses' marks among the member's notes, taken out of them (1.6.196)
+ccl_new_marks(Ms) :- ( nb_current('$ccl_gattrs', G1), is_list(G1) -> findall(G, ( member(G, G1), ccl_use_mark(G) ), Ms) ; Ms = [] ), ( Ms == [] -> true ; findall(G, ( member(G, G1), \+ memberchk(G, Ms) ), G2), b_setval('$ccl_gattrs', G2) ).
+ccl_marks_on([], T, T).
+ccl_marks_on([M|Ms], T0, T) :- ccl_add_gattr(M, fn(T0, [], false), fn(T1, _, _)), ccl_marks_on(Ms, T1, T).
+%% ... and a mark of the function or the object, never of a type made of it (1.6.196): `decltype(f(1)) y' said a use of y
+ccl_use_mark(G) :- nonvar(G), memberchk(G, [deprecated(_, _), fattr(_), nnull(_, _), rnnull(_), nnq(_), sentinel(_, _)]).
+%% ... noted in C and in the program's text in C++ (1.6.196)
+ccl_use_marks :- ( ccl_lang(c) -> true ; ccl_prog_text ).
 %% C'S `warn_unused_result', `[[nodiscard]]' AND `deprecated' (1.6.124; GCC's manual, the common function and variable attributes;
 %% C23 6.7.12.2 and 6.7.12.3): each a note of the item's scan as `const' is -- gattr(fattr(wur)), gattr(fattr(nodiscard(Words)))
 %% and gattr(deprecated(Line, Words)) on the declarator's type, Words `none' where the attribute has none --, which the lowering
@@ -4794,10 +4802,10 @@ ccl_member_decl(Env, [template(L, Ps, M)]) --> ccl_cpp, ccl_line(L), ccl_kw(temp
     { ccl_tparams_enter(G0, Ps0, New), ccl_use_tmpl(UQ) }, ( ccl_member_decl(Env1, [M|_]), !, { ccl_tparams_leave(New), b_setval('$ccl_use_tmplf', t(UQ)) } ; { ccl_tparams_leave(New), fail } ),   % a member VARIABLE template, `template <class _Up> static constexpr bool __check = ...;', is the member alone: its initializer (a default_init entry beside it) is dropped, as C++26's optional<T &> writes one
     { ccl_template_name(M, N), ccl_note_template(N) }.                                            % a member template's name: `f<T>()' is a template-id from here on
 %% a conversion operator, `operator T() const', `explicit operator bool()': a method named operator(conv(T)), no parameters
-ccl_member_decl(Env, [method(L, Qs, T, operator(conv(T)), [], false, Body)]) --> ccl_cpp, ccl_line(L), ccl_attrs, ccl_member_prefix(Qs0), ccl_attrs, ccl_kw(operator), ccl_conv_type(Env, T), ccl_p('('), ccl_p(')'), !,
-    ccl_method_quals(Qs1), ccl_fn_body(Env, [], Body), { append(Qs0, Qs1, Qs) }.
-ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_id(N), { ccl_current_class(N) }, ccl_p('('), !,
-    ccl_params(Env, Ps, V), ccl_p(')'), ccl_method_quals(Qs1a), { ccl_nothrow_prefix(Qs1a, Qs1) }, ccl_ctor_rest(Env, Ps, Inits, Body), { append(Qs0, Qs1, Qs2), ( V == true -> Qs = [ctor_va|Qs2] ; Qs = Qs2 ) }.   % a constructor's ellipsis, `ctor_va' (1.6.152)
+ccl_member_decl(Env, [method(L, Qs, TR, operator(conv(T)), [], false, Body)]) --> ccl_cpp, ccl_line(L), ccl_attrs, ccl_member_prefix(Qs0), ccl_attrs, ccl_kw(operator), ccl_conv_type(Env, T), ccl_p('('), ccl_p(')'), !,
+    ccl_method_quals(Qs1), { ccl_new_marks(Ms), ccl_marks_on(Ms, T, TR) }, ccl_fn_body(Env, [], Body), { append(Qs0, Qs1, Qs) }.
+ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_id(N), { ccl_current_class(N) }, ccl_p('('), !, { ccl_new_marks(CMs) },
+    ccl_params(Env, Ps, V), ccl_p(')'), ccl_method_quals(Qs1a), { ccl_nothrow_prefix(Qs1a, Qs1) }, ccl_ctor_rest(Env, Ps, Inits, Body), { findall(gattr(G), member(G, CMs), MQs), append(MQs, Qs0, Qs0a), append(Qs0a, Qs1, Qs2), ( V == true -> Qs = [ctor_va|Qs2] ; Qs = Qs2 ) }.   % a constructor's ellipsis, `ctor_va' (1.6.152)
 ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
 ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), { ccl_dep_mark(PG0) }, ccl_member_prefix(Qs0), { ccl_dep_mark(PG1) }, ccl_decl_specs(Env, member, Sto, Base), { ccl_prefix_gattrs(PG0, PG1) }, ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
     ccl_method_quals(Qs11), ccl_tie(TypeA, TypeA1), { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)

@@ -415,7 +415,7 @@ cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret) :- ccl_declare_params(Ps), cpp_body_
         ( catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), fail )) -> true ; E1 = E ),   % unevaluated, as the `auto' road's (0.206)
         ( Paren == yes, cpp_decltype_paren_src(E, E1, T) -> Ret = T ; cpp_decltype_auto_of(E1, T) -> Ret = T ; Ret = none )   % `return (x);' is decltype((x)), a reference to x (0.197)
     ;   Ret = base([], [void]) ).
-cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T0), T0 \== unknown, !,
+cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_storage_off(T00, T0),
     (   ( T0 = ref(_, _) ; T0 = rref(_, _) ) -> T = T0
     ;   ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ) -> T = T0                                   % an unparenthesized name or member access: its declared type
     ;   cpp_xvalue_object(E) -> ccl_unref(T0, T1), T = rref([], T1)
