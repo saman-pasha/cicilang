@@ -396,8 +396,8 @@
   "why": "not begun (cost)"
  },
  "E43": {
-  "s": "left",
-  "why": "not begun: a constexpr array of class objects as a constant"
+  "s": "done",
+  "why": "constant arrays of class objects, aggregates of objects, constexpr pointers and references"
  },
  "E54": {
   "s": "done",

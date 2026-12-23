@@ -100,3 +100,9 @@
   area J's word of an absolute value over a pointer vanish, which its two fixtures showed; the word is said at the call's own error since.
 - THE TRUNK'S FAULT MENDED HERE: `test/cpp/run/lambdastaticlocals.cpp` was a type_error in library(ccl_cpp_lambda), a frame read as a list where it is a structure (`memberchk('$lagg'(N)-_, F)`; `ccl_fr_in/3` reads it). And area F's typed evaluator and this area's steps met in library(ccl_cpp_eval): theirs stands, with
   `cpp_eval_ub_step/3` over `cpp_eval_stepped/4`.
+- THE STORAGE WORDS, found by the probe of a parameter with no type: `int f(int a, static int b)`, `static extern int x;`, `register int r;` and `auto int f(void);` at file scope, `static int g(void);` in a block, `inline int x;`, a C member's `static` and a C `for (static int i ...`
+  were each taken with no word, in C and in C++, as 1.6.195 took them: the net of the type specifiers had left the storage words out. One rule over the specifiers' own tokens says clang's words of all of them (`ccl_sto_check/3`); two files of 15 and 18 lines, one form or more a line, agree with clang's whole output. Then the implicit int of
+  a parameter, C23's unknown name, and the qualifiers alone.
+- A GLOBAL REGISTER VARIABLE READ 0, SILENTLY, IN 1.6.195 TOO, found by the fixture that holds what the storage rule must leave: `register unsigned long sp __asm__("rsp");` made a global object of the name `rsp`, and `sp` was 0. It is LLVM's named register now; a function that writes the stack pointer through it keeps the frame
+  pointer, which a fixture showed (its locals moved with the register). Beside it an asm's clobber of no register, `"bogus"`, was taken and clobbered nothing; the names were asked of clang 23 one by one on two machines.
+- A FINDING ABOUT COCOLOG: `thread_local` is an operator there, so `W = thread_local` in a clause is a syntax error, which the library's loading passed over, the clause gone; it is quoted, `'thread_local'`.

@@ -44,8 +44,8 @@
   "why": "1.6.196, area B"
  },
  "B118": {
-  "s": "left",
-  "why": "the reduction's three words stand on one line, where the desugaring's word comes before the error's; on lines of their own as clang++'s"
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B12": {
   "s": "done",

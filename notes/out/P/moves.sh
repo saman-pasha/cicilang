@@ -22,11 +22,13 @@ moves_said() { : "${MOVES_ROOT:?}" "${MOVES_DIR:?}"; [ $# -gt 0 ] || set -- x86_
   for _mv_t; do
     ( cd "$MOVES_DIR" && ulimit -v 2867200 2>/dev/null; "$MOVES_ROOT/bin/cicilang" --no-kb "--target=$_mv_t" -w -S -emit-llvm "$_mv_f" -o mine.ll < /dev/null > mine.said 2>&1 || echo "exit $?" >> mine.said )
     ( cd "$MOVES_DIR" && ${CLANG:-clang} "--target=$_mv_t" -w -S -emit-llvm "$_mv_f" -o clang.ll < /dev/null > clang.said 2>&1 )
-    moves_form "$MOVES_DIR/mine.ll" 1 1 > "$MOVES_DIR/mine.form" 2>/dev/null; moves_form "$MOVES_DIR/clang.ll" "" 1 | grep -v '^small ' > "$MOVES_DIR/clang.form"
-    moves_form "$MOVES_DIR/mine.ll" 1 "" > "$MOVES_DIR/mine.al" 2>/dev/null; moves_form "$MOVES_DIR/clang.ll" "" "" | grep -v '^small ' > "$MOVES_DIR/clang.al"
+    moves_form "$MOVES_DIR/mine.ll" 1 1 2>/dev/null | grep -v '^cond_' > "$MOVES_DIR/mine.form"; moves_form "$MOVES_DIR/clang.ll" "" 1 | grep -v '^small \|^cond_' > "$MOVES_DIR/clang.form"
+    moves_form "$MOVES_DIR/mine.ll" 1 "" > "$MOVES_DIR/mine.al.all" 2>/dev/null; grep -v '^cond_' "$MOVES_DIR/mine.al.all" > "$MOVES_DIR/mine.al"; moves_form "$MOVES_DIR/clang.ll" "" "" | grep -v '^small \|^cond_' > "$MOVES_DIR/clang.al"
+    grep '^cond_' "$MOVES_DIR/mine.al.all" > "$MOVES_DIR/mine.own"; sed -n '/^.. two arms, one copy: /p' "$_mv_f" | sed 's/^.*where one is\. //; s/ \*\/$//' | tr ';' '\n' | sed 's/^ *own: //' > "$MOVES_DIR/own"   # a conditional's one copy, the file's own words
     if [ -s "$MOVES_DIR/mine.said" ]; then echo "$_mv_t BAD: $(head -1 "$MOVES_DIR/mine.said")"
     elif [ -n "$(moves_past "$MOVES_DIR/mine.al" "$MOVES_DIR/clang.al")" ]; then echo "$_mv_t BAD: $(moves_past "$MOVES_DIR/mine.al" "$MOVES_DIR/clang.al" | head -4 | tr '\n' ';')"
-    elif [ -s "$MOVES_DIR/clang.form" ] && cmp -s "$MOVES_DIR/mine.form" "$MOVES_DIR/clang.form"; then echo "$_mv_t ok"
+    elif [ -s "$MOVES_DIR/clang.form" ] && cmp -s "$MOVES_DIR/mine.form" "$MOVES_DIR/clang.form" && cmp -s "$MOVES_DIR/mine.own" "$MOVES_DIR/own"; then echo "$_mv_t ok"
+    elif ! cmp -s "$MOVES_DIR/mine.own" "$MOVES_DIR/own"; then echo "$_mv_t BAD: $(diff "$MOVES_DIR/mine.own" "$MOVES_DIR/own" | grep '^[<>]' | tr '\n' ';')"
     else echo "$_mv_t BAD: $(diff "$MOVES_DIR/mine.form" "$MOVES_DIR/clang.form" | grep '^[<>]' | head -4 | tr '\n' ';')"; fi
   done; }
 case ${0##*/} in moves.sh)

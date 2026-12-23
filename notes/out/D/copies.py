@@ -288,10 +288,13 @@ _N = [
 
  (R, "ir_lookup(N, loc(greg(S), T)) :- nb_current(", "ir_lookup(N, loc(greg(S), T)) :- fail, nb_current(", ['storage8.c', 'storage9.c'], "a global register variable is the register"),
  (R, "ir_store_slot(greg(S), T, LL, V) :- !, ", "ir_store_slot(greg(S), T, LL, V) :- !, true ; fail, ", ['storage11.c'], "a store into a global register variable"),
- (R, "\\+ ir_reg_name(S) -> ir_greg_say(", "fail -> ir_greg_say(", ['storage9.c'], "an asm's unknown register"),
+ (R, "\\+ ir_reg_name(S) -> ir_reg_unknown(", "fail -> ir_reg_unknown(", ['storage9.c'], "an asm's unknown register"),
  (R, "B =:= Sz * 8 -> true ; ir_greg_say(L, ['size of", "true -> true ; ir_greg_say(L, ['size of", ['storage9.c'], "a register of another size"),
  ('library/ccl_cpp.pl', "( ccl_asm_of(T, N, _) ; T = fn(_, _, _) )", "T = fn(_, _, _)", ['storage10.cpp'], "C++'s register beside an asm label"),
 
  (R, "ir_greg_frame(Body) -> NkA =", "fail -> NkA =", ['storage11.c'], "a frame pointer where the stack pointer is written"),
+
+ (R, "\\+ ir_reg_name(N0) -> ir_reg_known(N0) ; true )", "fail -> ir_reg_known(N0) ; true )", ['asmregs1.c', 'asmregs2.c'], "a clobber that is no register"),
+ (R, "( Sto == register -> forall((", "( fail -> forall((", ['asmregs1.c', 'asmregs2.c'], "a block's register variable of no register"),
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]

@@ -149,7 +149,7 @@
  },
  "C126": {
   "s": "done",
-  "why": "C whole; C++ functions, objects and parameters; C++ members, enumerators, typedefs, tags go with C2-C4"
+  "why": "C and C++: functions, objects, parameters, members, enumerators, typedefs, tags, namespaces"
  },
  "C122": {
   "s": "done",
@@ -233,7 +233,7 @@
  },
  "C18": {
   "s": "done",
-  "why": "clang's answers in the program's text; 39 names not honoured stay 0"
+  "why": "clang's answers in the program's text; 22 names not honoured stay 0 (target and kin are area K's)"
  },
  "C18i": {
   "s": "done",
@@ -342,5 +342,13 @@
  "C13": {
   "s": "done",
   "why": "a system header's functions and classes at the global namespace"
+ },
+ "C110": {
+  "s": "done",
+  "why": "enable_if and pass_object_size: candidates, words, symbols, addresses, C and C++, templates; C linkage by the function, an array for a pointer exact, both found beside it and wrong with no word before"
+ },
+ "C14": {
+  "s": "done",
+  "why": "libc++'s const overloads chosen, probed here over a C library without them; the Mac's own run waits for the mac job"
  }
 }

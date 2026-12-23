@@ -64,6 +64,10 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 
 **The size of a named object at -O0.** `__builtin_object_size(b + 2, 0)` over a `char b[7]` was -1 at -O0 where clang folds 5: LLVM's own folding of the intrinsic sees no offset there.
 
+**The attributes that LLVM does (C18's record).** `noinline`, `always_inline`, `cold`, `hot`, `optnone`, `minsize`, `leaf`, `returns_twice`, `no_builtin`, `patchable_function_entry`, `zero_call_used_regs`, `function_return`, `force_align_arg_pointer` and their kin were read and dropped: a program whose `memset` calls a `no_builtin` loop ran for ever at -O2 (LLVM made the loop a call of `memset`), 300 as clang's now. An object's `common`, `model` and `loader_uninitialized` too. `__has_attribute` answers 1 for them; 22 names answer 0 still. A constructor's, a destructor's and a lambda's are dropped still.
+
+**C++'s unavailable types, namespaces and enumerators (C126).** They built with no word; each use is clang's error now, by the walk of the deprecated ones. Beside it: a function's address in a file-scope initializer, `int (*fp)() = &old;`, hid every word of `old`; `int (C::*pm)() = &C::m;` over a member that another unit defines was LLVM's `use of undefined value`.
+
 **Found and left, of the base too.** `struct C { C(int); }; template <class T> struct H { T h; }; H<C> h{C(1)};` at file scope is refused, `no matching constructor`; `Q<decltype(f)>::v` of a function's type in a body is `use of undeclared identifier 'v'`.
 
 **What changes.** The reader's reads change (attributes' notes and qualifiers, `ccl_reader_version/1` to be raised) and so does what the lowering emits (`ccl_lowering_version/1`). No module changed.

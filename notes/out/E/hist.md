@@ -169,3 +169,12 @@ E115. `float sin(float), cos(float);`, `static float floor(float x)`, `extern "C
 abs(long double)` after <cmath> built; clang++ refuses each, with two notes. The words of 9 such lines and of 6 that
 it takes are clang++'s.
 
+E43. The five files of the item are clang++'s, and 60 assertions beside them, of which the trunk refused 34: a
+constexpr array of class objects, an aggregate of objects, a constexpr pointer and reference at file scope and in a
+block, an array of arrays, a string literal's array. `U u{S(5), 7, S(3)};` at file scope was refused by a build, a
+constant or not: the item's object was asked for a constructor of the aggregate. An array of a mutable member, of a
+class with a destructor and of one whose constructor prints is the run time's still, with clang++'s output. The first
+text of the elided braces took a string literal for a character, `cs[1][0] == 'c'` false for `char cs[2][3] = {"ab",
+"cd"}`; the probe beside it found it. A false assertion's requirement over `kc[1].a`, `*p` and `ps->a` is written,
+with its note, and an empty message as clang's `: `.
+

@@ -105,3 +105,9 @@
 - A CLASS'S WORDS IN CLANG'S ORDER (B147, and what the record said beside B43): the declarations, then at the class's end the default arguments, the default member
   initializers and the bodies; they were said by their lines. A REGRESSION OF THIS AREA'S OWN, found by the fixture exceptionptr.cpp: a value thrown away whose type the
   tables do not tell (`std::swap(a, b)` of two exception_ptr) stopped the build with `template_argument_free('_Tp')` since bb75fd3; its type is asked quietly now.
+- FOUND BESIDE THE LIST, AND DONE: `'?:' has lower precedence than '+'`, which clang says by default in C and in C++ and this compiler never did -- `cout << b ? "y" : "n"` is its
+  commonest form --; the precedence words in the constants that the read folds, `enum { F = 1 << 2 + 1 };`; the words of a file's and a static object's initializer list, which said no
+  comma, no logical operator's constant and no precedence; the conversion of a comma's value; and `double d[] = { (1.5, 2.5) };`, which was `not lowered yet`.
+- B118, WHAT WAS LEFT OF IT: an error of the desugaring's stands among its line's words where clang++ says it, and the desugaring's at-once words before a body's late ones.
+- TWO MORE FOUND BESIDE THE LIST, AND DONE: a static data member's braced initializer that narrows was taken with no word, `static inline signed char a[2] = {300, 1};` and `float S::k[2] = {1, 16777217};`,
+  where a global's list was refused; and `m = m;` in a member function, `assigning field to itself [-Wself-assign-field]`, a default word of clang++'s.
