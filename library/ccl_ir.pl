@@ -8402,7 +8402,7 @@ ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   
 %% note at the attribute's line, `'old1' has been explicitly marked deprecated here'; a use in a function that is deprecated
 %% itself says none, as clang has it. The driver finds the file of the note among the file and its headers
 %% (dr_deprecated_place/3)
-ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_in_deprecated_fn, !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
+ir_deprecated_use(N, A, T) :- atom(N), ir_dep_named(N), ( nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; atom(A), atom_concat('@', N, A), ir_name_index(N, deprecated(L, M)) ), \+ ir_dep_hushed(M), !, ir_warn(deprecated(N, M, L)).   % ... the object's own declaration, or another of the file's (1.6.125, ir_name_index/2)
 ir_deprecated_use(_, _, _).
 ir_deprecated_call(id(N)) :- atom(N), catch(ccl_declared(N, T), _, fail), \+ ( catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _) ), !, ( ir_lookup(N, loc(A0, _)) -> A = A0 ; atom_concat('@', N, A) ), ir_deprecated_use(N, A, T).   % a call by the name of a function: a pointer's name is a value, whose use says its word once (1.6.181)
 ir_deprecated_call(_).
@@ -8427,6 +8427,8 @@ ir_attr_const_pure_warn(_, _, _).
 %% the word of the two together, which leaves `const' -- a typedef of void is `'void'' too. It said nothing
 ir_attr_cp_void_warn(N, L, T) :- T = fn(R, _, _), ( ccl_gattr_of(R, fattr(const)) -> A = const ; ccl_gattr_of(R, fattr(pure)) -> A = pure ), ir_fn_void(T), atom(N), integer(L), !, ir_warn_file(attr_cp_void(A), N, L).
 ir_attr_cp_void_warn(_, _, _).
+%% ... a function that is unavailable itself may use what is, and one that is deprecated may not (1.6.196)
+ir_dep_hushed(M) :- ( nonvar(M), M = una(_) -> nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(ccl_gdeclared(Fn, FT), _, fail), ( ccl_gattr_of(FT, deprecated(_, una(_))) -> true ; ir_name_index(Fn, deprecated(_, una(_))) ) ; ir_in_deprecated_fn ).
 ir_in_deprecated_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(ccl_gdeclared(Fn, FT), _, fail), ( ccl_gattr_of(FT, deprecated(_, _)) -> true ; ir_name_index(Fn, deprecated(_, _)) ), !.   % ... by any declaration of it (1.6.125)
 %% A NAME'S ATTRIBUTES ARE THOSE OF EVERY DECLARATION OF IT (1.6.125; C17 6.7/4 and clang's mergeDeclAttributes: a later
 %% declaration inherits an earlier one's): `int hres(int) __attribute__((warn_unused_result));' in a header and `int hres(int x)

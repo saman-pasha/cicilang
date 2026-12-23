@@ -42,3 +42,10 @@ want|k|want2.c|-isystem want
 overload|r|overl1.c
 overload|k|overl2.c
 overload|w|overl3.c
+unavail|w|unavail1.c
+unavail|w|unavail2.cpp
+fnspec|w|fnspec1.c
+fnspec|w|fnspec2.cpp
+vecsize|r|vec1.c
+vecsize|w|vec2.c
+vecsize|w|vec3.c

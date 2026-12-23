@@ -2824,7 +2824,7 @@ ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     ccl_attrs, ccl_p(';'), !, { ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ccl_comma_notes(L, I0)), ccl_fix_bounds(Ds0, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
     { Sto == typedef -> ccl_declared_names(Ds, Names), append(Names, Env0, Env), ccl_typedef_aligns(Ds, Ds1), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
-ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
+ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_fnspecs_now(FS), ccl_fnspecs_put(FS, none, none), ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
 %% float f; };' declares an unnamed object of the union's type, and its members' names are names of the scope, each the member
 %% of that object. The reader declared the type and no name -- `use of undeclared identifier 'i'' --; it makes the object under
@@ -2947,9 +2947,33 @@ ccl_declared_names([var(N, _, _)|Ds], [N|Ns]) :- ccl_declared_names(Ds, Ns).
 %% ---- declaration specifiers -------------------------------------------------
 %% Scope is file or block: at file scope `name * x;' is a declaration, so an
 %% unknown name before `*' is taken as a type there; `name x;' is one anywhere.
-ccl_decl_specs(Env, Scope, Sto, base(Quals, Specs)) -->
-    { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs),   % a cleanup's and a constructor's notes start empty (1.6.8)
-    { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ) }.
+ccl_decl_specs(Env, Scope, Sto, base(Quals, SpecsV)) -->
+    { ccl_run_notes_start(Scope), ccl_tagdeps_open(TD0) }, ccl_line(FSL), ccl_specs(Env, Scope, [], [], [], Sto0, Quals0, Specs), ccl_fnspecs(Sto0, Scope, FSL),   % a cleanup's and a constructor's notes start empty (1.6.8)
+    { Specs \== [], ccl_bitint_spec_check(Specs), ccl_float128_spec_check(Specs), ccl_decimal_spec_check(Scope, Specs), ( Sto0 == [] -> Sto = none ; ccl_sto_pick(Sto0, Sto) ), ccl_as_take(base(Quals0, Specs), base(Quals0a, _)), ccl_lead_layout(Scope, Quals0a, QualsL), ccl_tagdeps_close(TD0, QualsL, Quals), ccl_noreturn_spec(Sto0), ccl_run_notes_aside(Scope), ( Scope == member -> nb_setval('$ccl_sto_words', Sto0) ; Scope == file -> b_setval('$ccl_file_sto_words', Sto0) ; true ), ccl_vec_specs(Specs, SpecsV) }.
+%% `_Noreturn' AND `inline' ON WHAT IS NO FUNCTION (1.6.196; C17 6.7.4/1 and 6.7.2.1/1, [dcl.inline]; clang's Sema::DiagnoseFunctionSpecifiers):
+%% C's `'inline' can only appear on functions', C++'s `... on functions and non-local variables' -- C++17's inline variables -- and
+%% `inline declaration of 'l' not allowed in block scope', at each declarator that is no function, a parameter's and a typedef's
+%% among them, and `type name does not allow function specifier to be specified' in a type's name and at a member of C; each was
+%% dropped with no word. The words of the specifiers stand for the declarators ('$ccl_fnspecs'), each putting them back
+ccl_fnspecs(Sto, Sc, L, S, S) :- ( Sto \== [], ( memberchk('_Noreturn', Sto) ; memberchk(inline, Sto) ), ccl_prog_text -> length(S, Key), findall(W, ( member(W, ['_Noreturn', inline]), memberchk(W, Sto) ), Ws), ccl_fnspecs_at(Sc, Ws, at(L, Key), Sto) ; b_setval('$ccl_fnspecs', none) ).
+ccl_fnspecs_at(typename, _, at(L, _), _) :- ccl_lang(c), !, ccl_refuse_line(L, ['expected expression']).
+ccl_fnspecs_at(Sc, Ws, L, _) :- ( Sc == typename ; Sc == member, ccl_lang(c) ), !, b_setval('$ccl_fnspecs', none), ccl_fnspec_say(Ws, L, typename, Sc).
+ccl_fnspecs_at(param, Ws, L, _) :- !, b_setval('$ccl_fnspecs', none), ccl_fnspec_say(Ws, L, plain, param).
+ccl_fnspecs_at(Sc, Ws, L, Sto) :- ( memberchk(Sc, [file, block]) -> ( memberchk(typedef, Sto) -> K = typedef ; K = Sc ), b_setval('$ccl_fnspecs', fs(K, Ws, L)) ; Sc == member, \+ memberchk(static, Sto) -> b_setval('$ccl_fnspecs', fs(member, Ws, L)) ; b_setval('$ccl_fnspecs', none) ).
+ccl_fnspecs_now(FS) :- ( nb_current('$ccl_fnspecs', FS) -> true ; FS = none ).
+ccl_fnspecs_put(fs(K, Ws, L), N, T) :- !, b_setval('$ccl_fnspecs', fs(K, Ws, L)),
+    (   ccl_lang(cpp), K == block -> ( memberchk(inline, Ws) -> ccl_fnspec_say([inline], L, block(N), N) ; true )
+    ;   nonvar(T), T = fn(_, _, _), K \== typedef -> true
+    ;   ccl_lang(cpp), K == file, N \== none -> true
+    ;   ccl_fnspec_say(Ws, L, plain, N) ).
+ccl_fnspecs_put(_, _, _).
+ccl_fnspecs_members([], _).
+ccl_fnspecs_members([M|Ms], FS) :- ( M = member(T, N, _) -> ccl_fnspecs_put(FS, N, T) ; true ), ccl_fnspecs_members(Ms, FS).
+ccl_fnspec_say([], _, _, _).
+ccl_fnspec_say([W|Ws], At, K, N) :- At = at(L, Key),
+    (   K == typename -> M = 'type name does not allow function specifier to be specified' ; K = block(X) -> atomic_list_concat(['inline declaration of \'', X, '\' not allowed in block scope'], M)
+    ;   ccl_lang(cpp) -> atomic_list_concat(['\'', W, '\' can only appear on functions and non-local variables'], M) ; atomic_list_concat(['\'', W, '\' can only appear on functions'], M) ),
+    ccl_here(F, _), ccl_gnu_note(w(F, L, M, error, f(Key, N, W)-fnspec)), ccl_fnspec_say(Ws, At, K, N).
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in
 %% clang's words. `unsigned _BitInt(0)' reached LLVM as `i0', which it refused, and one past 128 bits on arm64 was lowered
@@ -3852,7 +3876,7 @@ ccl_gnu_attr_ --> ccl_p('['), ccl_p('['), !, ccl_skip_attr.                     
 ccl_gnu_attr_ --> ccl_c23, ccl_id(alignas), !, ccl_p('('), ccl_balanced, ccl_p(')').
 ccl_gnu_attr_ --> ccl_id('_Alignas'), !, ccl_p('('), ccl_balanced, ccl_p(')').                        % C11's _Alignas on a declaration: read and dropped, as C23's alignas is
 ccl_gnu_attr_ --> ccl_cpp, ccl_kw(alignas), !, ccl_p('('), ccl_balanced, ccl_p(')').           % alignas(T), alignas(16): dropped, as the attributes are                         % C++'s [[nodiscard]] and kin, dropped
-ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['__attribute__', '__attribute']) }, !, ccl_p('('), ccl_p('('), ccl_hidden_note, ccl_vec_note, ccl_layout_note, ccl_balanced, ccl_p(')'), ccl_p(')').
+ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['__attribute__', '__attribute']) }, !, ccl_p('('), ccl_p('('), ccl_hidden_note, ccl_layout_note, ccl_balanced, ccl_p(')'), ccl_p(')').
 ccl_gnu_attr_ --> ccl_asm_word, !, ccl_p('('), ( ccl_asm_string(S) -> { nb_setval('$ccl_asm', S) } ; ccl_balanced ), ccl_p(')').   % int f(void) __asm("_f"): the LABEL noted (0.194), which the declarator takes (ccl_asm_take/2)
 %% ... AND A NULLABILITY WORD MAY CARRY AN ARGUMENT LIST: glibc's `__nonnull(params)' reaches this
 %% reader as `_Nonnull ( ( 1 ) )' -- a spelling no compiler emits on purpose. It is ours: the
@@ -3927,14 +3951,30 @@ ccl_hidden_note(S, S) :- ( S = [tok(id, V, _), tok(p, '(', _), tok(str, [104, 10
 %% A VECTOR TYPE'S ATTRIBUTE (0.162): GCC's `vector_size(Bytes)' and clang's `ext_vector_type(N)', in either spelling, are read and
 %% KEPT for the declarator or the alias they stand on (ccl_vec_take/2), where every other attribute is dropped: the declared type
 %% becomes `base(Q, [vector(size | ext, E, Element)])' (the Vector types topic). The note is the item's (reset per item, ccl_externals/4).
-ccl_vec_note(S, S) :- ( S = [tok(id, W, _), tok(p, '(', _)|R], ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|_]), E \= str(_), E \= float(_) -> nb_setval('$ccl_vec', vec(K, E)) ; true ).   % a string or a floating number is no count: clang's `vector_size attribute requires an integer constant', said of the tokens (1.6.169; the lowering refused the type, `not lowered yet')
 ccl_vec_word(vector_size, size).
 ccl_vec_word('__vector_size__', size).
 ccl_vec_word(ext_vector_type, ext).
 ccl_vec_word('__ext_vector_type__', ext).
-ccl_vec_take(T000, T) :- ccl_as_take(T000, T00), ccl_mode_take(T00, T0), ( nb_current('$ccl_vec', vec(K, E)) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, T0, T) ; T = T0 ).   % GCC's mode first, as GCC takes `mode(SI), vector_size(16)' (1.6.103)
-ccl_vec_type(K, E, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !.
-ccl_vec_type(_, _, T, T).
+ccl_vec_take(T000, T) :- ccl_as_take(T000, T00), ccl_mode_take(T00, T0), ( nb_current('$ccl_vec', vec(K, E, L)) -> b_setval('$ccl_vec', none), ccl_vec_type(K, E, L, T0, T) ; T = T0 ).   % GCC's mode first, as GCC takes `mode(SI), vector_size(16)' (1.6.103)
+%% ... AND AMONG THE SPECIFIERS IT IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's distributeTypeAttrs): `int
+%% __attribute__((vector_size(16))) *p' is a pointer to a vector and `int __attribute__((vector_size(8))) f(void)' returns one;
+%% the attribute waited for the declarator's type, which was no plain one, and was dropped with no word
+ccl_vec_specs(S0, S) :- ( nb_current('$ccl_vec', vec(K, E, L)), \+ ( nb_current('$ccl_mode', M), M \== none ) -> b_setval('$ccl_vec', none), ccl_vec_type(K, E, L, base([], S0), base(_, S)) ; S = S0 ).
+ccl_vec_type(K, E, L, T0, T) :- ccl_vec_bad(K, E, T0, W), !, T = T0, ( ccl_prog_text -> ccl_here(F, _), ccl_gnu_note(w(F, L, W, error, f(T0, E)-vec)) ; true ).
+ccl_vec_type(K, E, _, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !.
+ccl_vec_type(_, _, _, T, T).
+%% ... clang's errors of an element that no vector has and of a count (Sema::BuildVectorType and BuildExtVectorType), the attribute
+%% dropped: each left the type as it was, or was refused by the lowering's own word
+ccl_vec_bad(K, _, T0, W) :- ( catch(ccl_resolve_type(T0, T), _, fail) -> true ; T = T0 ), ccl_vec_bad_elem(T, K), !, ( catch(ir_type_aka(T0, A), _, fail) -> true ; ck_c_type_text(T0, A) ), ( sub_atom(A, _, 1, 0, ')'), sub_atom(A, _, _, _, ' (aka ') -> Q = '' ; Q = '\'' ), atomic_list_concat(['invalid vector element type \'', A, Q], W).
+ccl_vec_bad(K, E, T0, W) :- ( catch(ccl_const_eval(E, V), _, fail), ( integer(V) ; V = big(_) ) -> ccl_vec_bad_count(K, V, T0, W) ; ccl_lang(c), K == size -> W = 'vector_size attribute requires an integer constant' ; ccl_lang(c) -> W = 'ext_vector_type attribute requires an integer constant' ).
+ccl_vec_bad_elem(ptr(_, _), _).
+ccl_vec_bad_elem(fn(_, _, _), _).
+ccl_vec_bad_elem(arr(_, _), _).
+ccl_vec_bad_elem(base(_, S), K) :- member(X, S), ( compound(X), functor(X, F, _), memberchk(F, [struct, union, enum, enum_class, class, vec, vector]) ; memberchk(X, [void, '_Complex']) ; K == size, memberchk(X, ['_Bool', bool]) ), !.
+ccl_vec_bad_count(_, V, _, 'vector must have non-negative size') :- integer(V), V < 0, !.
+ccl_vec_bad_count(_, V, _, 'zero vector size') :- V == 0, !.
+ccl_vec_bad_count(_, V, _, 'vector size too large') :- ( V = big(_) ; V >= 2305843009213693952 ), !.
+ccl_vec_bad_count(size, V, T, 'vector size not an integral multiple of component size') :- catch(ccl_size_align(T, S, _), _, fail), integer(S), S > 0, V mod S =\= 0.
 %% GCC'S `packed' AND `aligned' ATTRIBUTES (0.203; GCC's manual, Common Type and Variable Attributes, which clang reads) are
 %% NOTED as the attribute goes past, as `vector_size' is, and taken where they stand: on a struct or a union, before its name or
 %% after its closing brace, the layout markers `packed(1)' -- its members aligned at one, a bitfield at the next bit -- and
@@ -3951,6 +3991,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- ccl_packed_word(W), \+ R = [tok(p, '(', _)
 ccl_layout_scan([tok(id, '__ccl_pack__', _), tok(p, '(', _), tok(int, N, _), tok(p, ')', _)|R]) :- !, nb_setval('$ccl_packn', N), ccl_layout_scan(R).   % #pragma pack's mark (1.6.82, ccl_pack_pass/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [ms_struct-attr, '__ms_struct__'-attr, gcc_struct-gcc, '__gcc_struct__'-gcc]), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_ms', K), ccl_layout_scan(R).   % (1.6.196, ccl_ms_record/1)
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- memberchk(W, [address_space, '__address_space__']), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), catch(ccl_const_eval(E, N), _, fail), integer(N), !, ccl_as_note(N, L), ccl_layout_scan(R1).   % clang's address_space (1.6.196, ccl_as_take/2)
+ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R]) :- ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), E \= str(_), E \= float(_), !, b_setval('$ccl_vec', vec(K, E, L)), ccl_layout_scan(R1).   % a string or a floating number is no count: clang's word, said of the tokens (1.6.169)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [transparent_union, '__transparent_union__']), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_transparent', yes), ccl_layout_scan(R).   % GCC's transparent_union (1.6.83, ccl_layout_grab/2, ccl_galign_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|R1]), !, ccl_undecl_attr(E), nb_setval('$ccl_galign', E), ( R = [tok(_, _, GL)|_] -> ccl_comma_at(GL, E, R) ; true ), ccl_layout_scan(R1).   % its commas (1.6.184)
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_aligned_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_galign', int(16)), ccl_layout_scan(R).
@@ -4112,7 +4153,12 @@ ccl_noreturn_spec(Sto0) :- ( memberchk('_Noreturn', Sto0) -> ccl_noreturn_note(0
 %% was dropped and the call built
 ccl_unavailable_word(unavailable).
 ccl_unavailable_word('__unavailable__').
-ccl_unavailable_note(L, M) :- ( nb_current('$ccl_inits', i(Is)) -> true ; Is = [] ), append(Is, [unavailable(L, M)], Is1), b_setval('$ccl_inits', i(Is1)).
+%% ... IN C, AND ON A C++ OBJECT, IT IS deprecated's NOTE WITH ANOTHER WORD (1.6.196; clang's DiagnoseUseOfDecl): deprecated(L, una(M)),
+%% whose uses are told where a deprecated one's are -- an object's, a typedef's, a member's, an enumerator's, a tag's, a parameter's
+%% --, clang's error `'v' is unavailable: M' and its note, and the build goes on; each but a function's call built with no word, and
+%% that call ended the build
+ccl_unavailable_note(L, M) :- ccl_gattr_note(deprecated(L, una(M))), ( ccl_lang(c) -> true ; ccl_unavailable_mark(L, M) ).
+ccl_unavailable_mark(L, M) :- ( nb_current('$ccl_inits', i(Is)) -> true ; Is = [] ), append(Is, [unavailable(L, M)], Is1), b_setval('$ccl_inits', i(Is1)).
 %% A FUNCTION MARKED WITH GCC'S `error("msg")' (1.6.29): a note error_attr(M) beside unavailable's, the result's qualifier
 %% `error_attr(M)' (ccl_add_inits/3); a call of it is clang's `call to 'f' declared with 'error' attribute: msg'
 %% (ir_error_attr_call/1), where the attribute was dropped and the call built. Its name as a value is no call
@@ -4728,7 +4774,7 @@ ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_p
 ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), { ccl_dep_mark(PG0) }, ccl_member_prefix(Qs0), { ccl_dep_mark(PG1) }, ccl_decl_specs(Env, member, Sto, Base), { ccl_prefix_gattrs(PG0, PG1) }, ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !,   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
     ccl_method_quals(Qs11), ccl_tie(TypeA, TypeA1), { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
       ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10n), ccl_nothrow_qual(L, Name, Ps, Ret, Qs10n, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs3), append(Qs3, AQs, Qs) }.   % a typedef's abominable qualifiers its own (1.6.152)
-ccl_member_decl(Env, Ms) --> ccl_line(L), ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0) }, ccl_member_end,
+ccl_member_decl(Env, Ms) --> ccl_line(L), ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws), ccl_fnspecs_now(FS) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ( FS == none -> true ; ccl_fnspecs_members(Ms00, FS) ), ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0) }, ccl_member_end,
     { Ms0 == [] -> ( \+ ccl_lang(cpp), ccl_anon_aggregate(Base) -> ccl_anon_name(A), Ms = [member(Base, A, none)] ; \+ ccl_lang(cpp) -> Ms = [tagdef(L, Base)] ; Ms = [nested(Base)] ) ; Ms = Ms0 }.   % C's `int;' and `struct V { ... };' among the members declare no member (1.6.123; clang takes them with a warning): a mark, tagdef(Line, Base), that no layout reads (ccl_layout_marker/1), the tags of its base the enclosing scope's (ccl_note_members/1). It was C++'s nested(Base), which no walk of C's members knew: `not lowered yet: phase(check)'   % `struct I { ... };' inside a class: a nested type, kept
 %% C's LAST MEMBER WITH NO `;' BEFORE ITS `}' (1.6.87; clang takes it in C, an extension, with its warning `expected ';' at end
 %% of declaration list', and C++ refuses it in those words, the driver's stop): `struct S { int a } s;' was a syntax error in C
@@ -4927,7 +4973,7 @@ ccl_fix_enumerators_(Es, _, _, Es).
 %% `__copy_loop<_AlgPolicy>()(first, last, result)' so, and nothing was copied. `tempcallstmt.cpp'.
 ccl_init_declarators(Env, Base, Ds) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_declarators(Env, Base, Ds).   % (an #include stops a raw read, 0.310)
 ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, ccl_attrs, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).   % GCC's attributes before a declarator past the first, `int a, __attribute__((unused)) b;' (1.6.181)
-ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_in(N0, T0, Init00), { ccl_paren_auto(Init00, Init0, T1, T1n), ccl_braced_string(T1n, Init0, Init1), ccl_prior_bound(N0, T1n, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
+ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none), ccl_fnspecs_now(FS) }, ccl_declarator(Env, Base, N0, T000), { ccl_fnspecs_put(FS, N0, T000) }, { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_var_init_in(N0, T0, Init00), { ccl_paren_auto(Init00, Init0, T1, T1n), ccl_braced_string(T1n, Init0, Init1), ccl_prior_bound(N0, T1n, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
 %% A STRING LITERAL IN BRACES FOR AN ARRAY OF A CHARACTER TYPE IS THE LITERAL (1.6.39, reader 219; C17 6.7.9/14, [dcl.init.string]/1:
 %% "optionally enclosed in braces"): `static const char b[] = { "braced" };' was one item, a bound of 1, and `initializer-string
 %% for char array is too long', where clang reads the string; an array of pointers, `const char *a[] = { "x" }', keeps its items
@@ -4953,6 +4999,7 @@ ccl_gattr_take_own(T0, T) :- ( nb_current('$ccl_gattrs', Own0) -> true ; Own0 = 
 %% IN C++ GNU'S deprecated IS A FUNCTION'S ALONE (1.6.170): the note is kept on a function's declarator, for the lowering's
 %% word of a call (ir_deprecated_use/3), and dropped from every other declarator -- an object's, a typedef's, a member's --
 %% and at a tag, whose words C++ does not say yet; C keeps each (1.6.124, 1.6.125)
+ccl_gattrs_kept(T0, Gs0, Gs) :- ccl_lang(cpp), T0 = fn(_, _, _), memberchk(deprecated(_, una(_)), Gs0), !, findall(G, ( member(G, Gs0), G \= deprecated(_, una(_)) ), Gs).   % a function's unavailable is its result's mark in C++ (1.6.25)
 ccl_gattrs_kept(T0, Gs0, Gs) :- ccl_lang(cpp), \+ T0 = fn(_, _, _), memberchk(deprecated(_, _), Gs0), \+ ccl_dep_object, !, ccl_dep_notes_less(Gs0, Gs).
 ccl_gattrs_kept(_, Gs, Gs).
 %% ... AND AN OBJECT'S (1.6.181; clang's DiagnoseUseOfDecl): the note is kept on the declarator of a namespace's declaration and
@@ -5059,6 +5106,10 @@ ccl_sym_label(S0) :- ( catch(pp_os(darwin), _, fail) -> atom_concat('_', S0, S) 
 %% ... a member's, a parameter's and a type name's, whose declarators take no other note: the one noted since G0
 ccl_cc_take(G0, T0, T) :- ( nb_current('$ccl_gattrs', G) -> true ; G = [] ), ( nb_current('$ccl_gattrs_spec', Sp), G0 == [] -> true ; Sp = [] ),
     ( ( member(cc(K), G), \+ memberchk(cc(K), G0) ; member(cc(K), Sp) ) -> ccl_add_gattr(cc(K), T0, T) ; T = T0 ).
+%% ... and a parameter its deprecated or unavailable (1.6.196): each use of it in the body said none
+ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G), member(deprecated(L, M), G), \+ ccl_dep_spec(L, M), !, ccl_add_gattr(deprecated(L, M), T0, T).
+ccl_param_dep(T, T).
+ccl_dep_spec(L, M) :- nb_current('$ccl_gattrs_spec', Sp), memberchk(deprecated(L, M), Sp).
 %% ... a function declared again with none takes the convention of its earlier declaration, as clang gives it (Sema's
 %% MergeFunctionDecl): `int pm(int) __attribute__((preserve_most)); int pm(int a) { return a; }'
 ccl_cc_inherit(N, T0, T) :- T0 = fn(R, _, _), atom(N), ccl_prog_text, \+ ccl_gattr_of(R, cc(_)), catch(ccl_gdeclared(N, P), _, fail), nonvar(P), P = fn(PR, _, _), ccl_gattr_of(PR, cc(K)), !, ccl_add_gattr(cc(K), T0, T).
@@ -5243,7 +5294,8 @@ ccl_type_attr_say(Where, S, S) :- Where \== none, ccl_prog_text, S = [_, _|Ts], 
 ccl_type_attr_say(_, S, S).
 ccl_type_attr_words([], _, _).
 ccl_type_attr_words([b(S0, N0, LT)|Bs], Where, Key) :- ( LT = m(_, _) -> L = none ; L = LT ), ccl_attr_bare(N0, N), ccl_attr_bare(S0, S1), ( S1 == '_Clang' -> S = clang ; S = S1 ),
-    (   integer(L), \+ ccl_type_attr(S, N), ccl_attr_known_here(S, N) -> ( S == '' -> A = N ; atomic_list_concat([S, '::', N], A) ),
+    (   integer(L), S == gnu, N == vector_size, Where == spec -> ccl_here(F, _), ccl_gnu_note(w(F, L, '\'gnu::vector_size\' attribute ignored', ' [-Wignored-attributes]', Key-N))
+    ;   integer(L), \+ ccl_type_attr(S, N), ccl_attr_known_here(S, N) -> ( S == '' -> A = N ; atomic_list_concat([S, '::', N], A) ),
         ( S == gnu, Where \== spec -> atomic_list_concat(['attribute \'', A, '\' ignored, because it cannot be applied to a type'], W), K = ' [-Wignored-attributes]' ; atomic_list_concat(['\'', A, '\' attribute cannot be applied to types'], W), K = error ),
         ccl_here(F, _), ccl_gnu_note(w(F, L, W, K, Key-N))
     ;   true ), ccl_type_attr_words(Bs, Where, Key).
@@ -5416,7 +5468,7 @@ ccl_param_list(Env, [P|Ps], Var) --> ccl_param(Env, P), ( ccl_p(','), !, ccl_par
 ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
 ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
 ccl_param_rest(Env, Base, param(pack(T), N)) --> ccl_cpp, ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `Ts &&... args': a pack
-ccl_param_rest(Env, Base, P) --> { b_setval('$ccl_in_param', yes) }, ccl_line(PL), ccl_abstract_or_declarator(Env, Base, N, T00), { b_setval('$ccl_in_param', no) }, ccl_attrs, { ccl_cc_take([], T00, T0c), ccl_vec_take(T0c, T0), ccl_as_object(T0, PL, param, N), ccl_layout_clear }, ccl_tie(T0, T1), { ccl_param_adjust(T1, T) }, ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
+ccl_param_rest(Env, Base, P) --> { b_setval('$ccl_in_param', yes) }, ccl_line(PL), ccl_abstract_or_declarator(Env, Base, N, T00), { b_setval('$ccl_in_param', no) }, ccl_attrs, { ccl_cc_take([], T00, T0c), ccl_param_dep(T0c, T0d), ccl_vec_take(T0d, T0), ccl_as_object(T0, PL, param, N), ccl_layout_clear }, ccl_tie(T0, T1), { ccl_param_adjust(T1, T) }, ccl_param_default(T, N, P).   % a parameter's `aligned' is dropped (0.203), never left to the body's first declaration
 %% A PARAMETER'S ATTRIBUTES LEAVE NO NOTE FOR ITS FUNCTION (1.6.169): the notes of GCC's weak, alias, section, warn_unused_result,
 %% pure, const, deprecated and format ('$ccl_gattrs') and of gnu_inline stood after the parameter's read and the function's
 %% declarator took them -- `int k(float a, double *p __attribute__((warn_unused_result)))' was a function whose result a call
