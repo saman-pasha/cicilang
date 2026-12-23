@@ -355,7 +355,7 @@ ir_trial_keys(['$ir_abicache', '$ir_addr_labels', '$ir_alabel_sigs', '$ir_aliase
                '$ir_dbg_retained', '$ir_dbg_traps', '$ir_dbg_types', '$ir_defined', '$ir_externs', '$ir_fdefs', '$ir_gdefs', '$ir_gdrops', '$ir_gmap', '$ir_igoto_sigs', '$ir_inits', '$ir_maps', '$ir_masm', '$ir_packed',
                '$ir_statics', '$ir_strings', '$ir_structs', '$ir_tcache', '$ir_tent', '$ir_trap_inits']).
 %% ... and its error, where it has words of clang's (dr_error_worded/1, the driver's); the doors alone have no driver, and say none
-ir_trial_says(E) :- \+ E = error(not_lowered(unknown_builtin(_)), _), catch(dr_error_worded(E), _, fail).   % ... a builtin that clang may know and this compiler not is no fault of the program's
+ir_trial_says(E) :- \+ ( E = error(not_lowered(W), _), compound(W), arg(1, W, N), atom(N), sub_atom(N, 0, _, _, '__builtin_') ), catch(dr_error_worded(E), _, fail).   % ... a builtin that clang may know and this compiler not is no fault of the program's
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
     ( ir_rc_on -> ir_rc_item(I, Is) ; catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
@@ -6057,6 +6057,7 @@ ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_
     (   catch(dr_lib_fn(N, _, _), _, fail) -> atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), K = lib(B)   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
     ;   \+ ccl_c_at_least(23), K = fn ).
 ir_implicit_note(N) :- ir_rc_on, catch(ir_rc_poisoned(N), _, fail), !.   % a name that the read left out (1.6.196)
+ir_implicit_note(N) :- nb_current('$ir_trial', yes), sub_atom(N, 0, _, _, '__'), !.   % ... in an unused function of an own header, a compiler's builtin that this one has not (1.6.198, ir_trial_says/1)
 ir_implicit_note(N) :- ( ir_implicit_kind(N, lib(_)) -> K = '$ir_implicit_lib', W = undeclared_lib(N) ; K = '$ir_implicit_fns', W = undeclared_fn(N) ),
     ( nb_current(K, Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval(K, [N|Ns0]), ir_warn(W) ).
 %% a _chk builtin's name, C++'s one library builtin by its name (1.6.167, ir_call/4's clause of the library builtins)
@@ -9005,7 +9006,7 @@ ir_switch_body([S|Is], Cases, D) :- ir_stmt(S), ir_switch_body(Is, Cases, D).
 
 %% ---- functions and globals -------------------------------------------------------------------
 ir_item(function(FL, _, Ret, Name, Ps, _, _)) :- ccl_lang(cpp), ccl_std_at_least(20), atom(Name), \+ ck_library_fn(Name), is_list(Ps), ir_dep_file(FL, ir_vol_sig_warn(Ret, Ps)), fail.   % a volatile parameter and result (1.6.183, ir_vol_sig_warn/2)
-ir_item('$hdr_trial'(I)) :- !, ir_trial_keep(St), ( catch(\+ \+ ir_item(I), E, true) -> true ; true ), ir_trial_back(St), ( var(E) -> true ; ir_trial_says(E) -> ir_item_error(I, E) ; ir_rc_on -> nb_setval('$ir_trial', yes), throw(E) ; true ).   % an unused definition of the program's own header, lowered into nothing (1.6.196, ir_hdr_trials/4)
+ir_item('$hdr_trial'(I)) :- !, ir_trial_keep(St), nb_setval('$ir_trial', yes), ( catch(\+ \+ ir_item(I), E, true) -> true ; true ), nb_setval('$ir_trial', no), ir_trial_back(St), ( nonvar(E), catch(dr_error_worded(E), _, fail), ( ir_rc_on ; ir_trial_says(E) ) -> ir_item_error(I, E) ; true ).   % an unused definition of the program's own header, lowered into nothing (1.6.196, ir_hdr_trials/4)
 ir_item('$gnu_folds'(Fs)) :- !, forall(member(X, Fs), ( X = f(F, L, N) -> ir_fold_warn(F, L, N) ; X = c(F, L, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_comma), F, L) ; X = k(F, L, K, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_cmp(K)), F, L) ; X = l(F, L, W, _, At) -> ( At == file -> ir_fold_note(fold_lead(file, W), F, L) ; ir_fold_note(fold_now(W, At), F, L) ) ; X = g(F, L, N, TL) -> ir_fold_note(fold_vla_fn(N, TL), F, L) ; X = w(F, L, W, K, Ns0) -> ( Ns0 = _-_ -> Ns = [] ; Ns = Ns0 ), ir_fold_note(fold_lead(file, say(W, K, Ns)), F, L) ; true )).   % C's bounds that fold and are no constant expression (1.6.183, below)
 ir_item(function(_, _, _, operator(Op), _, _, _)) :- !, ir_fail(operator(Op)).                     % C++: the class step's
 ir_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !, ir_fail(member_of_class(Name)).

@@ -31,7 +31,7 @@ ir_rc_class(_, own, '').
 ir_rc_words(ws(Ws, Ds, Fs, Rs-Ls, P)) :- ir_rc_get('$ir_warnings', Ws), ir_rc_get('$ir_dead_warns', Ds), ir_rc_get('$ir_file_words', Fs), ir_rc_get('$ck_return_warns', Rs), ir_rc_get('$ir_late_warns', Ls), ( nb_current('$ir_fail_file', P) -> true ; P = none ).
 ir_rc_words_back(ws(Ws, Ds, Fs, Rs-Ls, P)) :- nb_setval('$ir_warnings', Ws), nb_setval('$ir_late_warns', Ls), nb_setval('$ir_dead_warns', Ds), nb_setval('$ir_file_words', Fs), nb_setval('$ck_return_warns', Rs), nb_setval('$ir_fail_file', P).
 ir_rc_get(K, V) :- ( nb_current(K, V0), V0 \== none -> V = V0 ; V = [] ).
-ir_rc_keep_first(E) :- ( nb_current('$ir_trial', yes) -> true ; nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_setval('$ir_rc_first', f(E, W)) ; true ).
+ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_setval('$ir_rc_first', f(E, W)) ; true ).
 %% AN ERROR NOTED among the words, at its line in its file; one that the pass over the unit's names or the check gave already
 %% and that waits ('$ir_pend') is that one, met at its place
 ir_rc_note(E) :- nb_current('$ir_trial', yes), \+ ir_trial_says(E), !.   % ... in an unused function of an own header (ir_rc_again/3)
