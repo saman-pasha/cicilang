@@ -4463,6 +4463,97 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `__regcall3__f`; in C++ the function types of `ms_abi`, `swiftcall` and `swiftasynccall` have the vendor's qualifier,
   `PU6ms_abiFiiE`. Each was dropped with no word: a call of an ms_abi function handed its arguments in the wrong registers.
   `cconv1.c` (at -O0 and -O2, where LLVM makes a call of another convention unreachable), `cconv2.cpp`, `cconv3.c`, `cconv4.c`.
+- GCC'S `nothrow` ON A FUNCTION IN C++ (1.6.196; GCC's manual, the common function attributes; clang's canThrow;
+  `ccl_nothrow_mark/3`, `ccl_nothrow_member/3`): the function's name is noted as a `noexcept` one's is, so
+  `noexcept(f())` is true and its call is no invoke; a member's is among its qualifiers, a constructor's stands before
+  its name or after its parameters. A later declaration with neither the attribute nor a noexcept-specifier is clang's
+  warning `'f' is missing exception specification '__attribute__((nothrow))'` with its note, an overload by its
+  parameters' types none. It was dropped, `noexcept(f())` false. `nothrow1.cpp`.
+- CLANG'S `no_destroy` AND `always_destroy` AND `-fno-c++-static-destructors` (1.6.196; `cpp_no_destroy/2`,
+  `cpp_gdtor_reg_stmts/3`): an object of static or thread storage with `[[clang::no_destroy]]`, and under the flag each
+  one without `always_destroy`, registers no destructor; a class's static member's among them. The attribute was
+  dropped, and the destructor ran after `main`. `destroy1.cpp`, with the flag and with none.
+- CLANG'S `musttail` (1.6.196; clang's AttributeReference, Sema::checkMustTailAttr; `ccl_musttail_stmt/3`,
+  `ir_musttail_at/4`, `ir_musttail/4`): `[[clang::musttail]] return f(x);` and GNU's form are LLVM's `musttail call`
+  with its `ret` right after it, the `defer`s of the function run before; the read notes the return's place in the
+  unit's folds, `mt(File, Line, AttrLine, Spelling)`, so that a kept read holds it. A value that is no call and a callee
+  of another type are clang's errors with their notes; a builtin's call is any other value. It was dropped, and fifty
+  million mutual calls at `-O0` took the stack's end. `tail1.c` to `tail3.c`.
+- GNU'S ATTRIBUTES ON A STATEMENT (1.6.196; clang's Parser::ParseStatementOrDeclaration; the statement's rule of
+  `ccl_statement_//2`): a list before a block, a `;` or a statement's keyword, or before anything where each of its
+  names is a statement's attribute, `__attribute__((nomerge)) f(x);`, `__attribute__((assume(x > 0)));`, is the
+  statement's; before any other token it begins a declaration. They were a syntax error or a call of `__attribute__`.
+  `stmtattr1.c`, `stmtattr2.c`.
+- THE ATTRIBUTES OF A DECLARED NAME, AND THOSE AT A TYPE'S PLACE (1.6.196; C23 6.7.7.1 and 6.7.12.1/7,
+  [dcl.decl.general]/4; clang's Sema::ProcessTypeAttributes; `ccl_type_attrs//1`): `int a [[maybe_unused]] [3];`, `int g
+  [[gnu::noinline]] (int x)` and `int m [[maybe_unused]] : 3;` were syntax errors; and a list of the brackets after a
+  type specifier, a `*`, a parameter list or a bound, `int * [[gnu::unused]] p;`, `int f(int) [[gnu::cold]];`, is the
+  type's, not the declaration's: an attribute that is no type's is clang's `attribute 'gnu::unused' ignored, because it
+  cannot be applied to a type`, a warning, or `'maybe_unused' attribute cannot be applied to types`, an error, for one
+  of no scope or of clang's and for any after a specifier. Its meaning was taken for the declaration, `int f(int)
+  [[gnu::weak]];` a weak function. `declid1.c`, `declid2.cpp`, `tyattr1.c`, `tyattr2.cpp`.
+- NO ATTRIBUTE STANDS AFTER A VALUE (1.6.196; GCC's manual, Attribute Syntax: before the `=`; `ccl_init_no_attr//1`):
+  `int a = 3 __attribute__((cold));` and C++'s `int x(3) __attribute__((cold));` are clang's `expected ';' after top
+  level declarator`, in a block `... at end of declaration`; each built. AND A QUALIFIED NAME MAY HAVE ONE
+  (`ccl_declarator_id_end//0`): `int S::a __attribute__((used)) = 1;` and its asm label were a syntax error.
+  `subj11.cpp`.
+- GCC'S `ms_struct` AND `gcc_struct` AND `#pragma ms_struct` (1.6.196; GCC's manual, x86 Variable Attributes; clang's
+  ItaniumRecordLayoutBuilder::LayoutBitField; `ccl_ms_record/1`, `ccl_layout_marker/1`): under it a bit-field takes a
+  whole unit of its declared type, aligned as the type, and the next shares it where its type is of the same size and it
+  fits; one of another size, one that fits not and a plain member begin anew; a width of zero closes the unit after a
+  bit-field and is nothing elsewhere; `#pragma pack`'s cap is the unit's alignment, `packed` aligns it at one, and in a
+  union each takes its type's size and no alignment. It was dropped with no word: `struct { char a : 3; int b : 5; }`
+  was four bytes where clang's is eight. A bit-field past a gap of its unit and a `#pragma pack` over an attribute after
+  the key were laid wrong beside it. `msstruct1.c`, `bitgap1.c`.
+- CLANG'S ATTRIBUTE PRAGMA (1.6.196; clang's Language Extensions, Specifying an attribute for multiple declarations;
+  `pp_ap_kinds/2`, `ccl_pa_kind/2`, `ccl_pa_apply/1`): `#pragma clang attribute push(ATTRIBUTE, apply_to = RULES)`,
+  `(ATTRIBUTE, apply_to = RULES)`, `push`, `pop` and a namespace's `NS.push(...)` are the token `ca(L, Op)`, whose
+  attributes each declaration after it takes, read as its own list, where a rule names its kind -- a function, a class's
+  member function, a file's or a block's object, a record. The names and the rules that each may have are clang 23's
+  answers; a fault is clang's error and the pragma is dropped, one that a region ends with no use of is `unused
+  attribute 'x' in '#pragma clang attribute push' region`, and a push that the file ends in an error, the innermost
+  alone. It was passed over: a section of a region's objects was lost with no word. `pragattr1.c`, `pragattr2.c`.
+- CLANG'S `address_space` (1.6.196; clang's Language Extensions, Memory references to specified segments; TR 18037 5.1;
+  `ccl_as_note/2`, `ccl_as_take/2`, `ccl_as_put/4`, `ccl_as_object/4`, `ir_seg_ptr/3`, `ir_as_apart/4`): the attribute
+  is a qualifier of the type that it stands on, `gattr(as(N))` -- among the specifiers their type's, after a `*` the
+  pointer's, after a declarator the declared type's, an array's its elements'. A pointer keeps its number in an ordinary
+  one, and an access through it at x86-64's segments, 256 for `%gs`, 257 for `%fs`, 258 for `%ss`, is by LLVM's `ptr
+  addrspace(257)`. It was dropped: `*(long __seg_fs *) 0`, the thread's own address, read the flat address 0 and the
+  program died. Clang's errors of a function's type, of two spaces, of one that no target has, of a block's object of
+  automatic storage, of a parameter and of a member, and of an initializer, an assignment, an argument, a return, a
+  conditional's arms and a difference between two spaces are said. An atomic access of a segment and the 32-bit spaces
+  270 and 271 are refused by name; C++'s conversions between two spaces have no words. `__builtin_thread_pointer()` is
+  LLVM's `llvm.thread.pointer`, static storage to the safe part. `space1.c` to `space4.c`.
+- CLANG'S `overloadable` IN C (1.6.196; clang's Attributes in Clang; `ccl_ovl_item/2`, `ccl_ovl_name/5`,
+  `ccl_ovl_pick/3`, `ccl_ovl_rank/4`, `ccl_ovl_target/3`, `ir_ovl_notes/2`): a declaration that has it is a function of
+  its own whose name in the unit is its symbol, the Itanium name by its parameters, `_Z1fi`, with `gattr(ovl(Name,
+  Line))` on its result; a call by the written name chooses one by C++'s ranking with C's two ranks more -- `void *` to
+  an object's pointer, and a pointer to an incompatible type --, and the name with no call is chosen by the type that
+  takes it, `int (*p)(int) = f;`. A function of the name with no attribute is a candidate by its plain name, and a
+  block's object hides them all. None and several are clang's errors with each candidate's note, `candidate function`
+  and its reason. Two such functions were `conflicting types for 'f'`. `overl1.c` to `overl3.c`.
+- `unavailable` IS `deprecated`'S NOTE WITH ANOTHER WORD (1.6.196; clang's DiagnoseUseOfDecl; `ccl_unavailable_note/2`,
+  `ccl_unavailable_mark/2`, `ir_dep_hushed/1`): `deprecated(L, una(M))`, whose uses are told where a deprecated one's
+  are -- an object's, a typedef's, a member's, an enumerator's, a tag's --, clang's error `'v' is unavailable: M` with
+  its note, the build going on; a function that is unavailable itself may use what is, and a deprecated one may not.
+  Each but a function's call built with no word, and that call ended the build. A PARAMETER'S `deprecated` AND
+  `unavailable` (`ccl_param_dep/2`) are its uses' in the body. In C++ a member's, an enumerator's, a typedef's and a
+  class's are not said yet (Not done). `unavail1.c`, `unavail2.cpp`.
+- `_Noreturn` AND `inline` ON WHAT IS NO FUNCTION (1.6.196; C17 6.7.4/1 and 6.7.2.1/1, [dcl.inline]; clang's
+  Sema::DiagnoseFunctionSpecifiers; `ccl_fnspecs//3`, `ccl_fnspecs_put/3`, `ccl_fnspec_say/4`): C's `'inline' can only
+  appear on functions`, C++'s `... on functions and non-local variables` and `inline declaration of 'l' not allowed in
+  block scope`, at each declarator that is no function, a parameter's and a typedef's among them, and `type name does
+  not allow function specifier to be specified` in a type's name and at a member of C. Each was dropped with no word.
+  `fnspec1.c`, `fnspec2.cpp`.
+- A VECTOR'S ATTRIBUTE AMONG THE SPECIFIERS IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's
+  distributeTypeAttrs; `ccl_vec_specs/2`): `int __attribute__((vector_size(16))) *p` is a pointer to a vector and `int
+  __attribute__((vector_size(8))) f(void)` returns one; the attribute waited for the declarator's type, which was no
+  plain one, and was dropped with no word. Clang's errors of an element that no vector has, of a count that is zero, no
+  multiple of the element or no constant, and of `ext_vector_type`'s are said (`ccl_vec_bad/4`), the attribute dropped.
+  `vec1.c` to `vec3.c`.
+- C++'S `init_priority` ON WHAT IT IS NOT FOR (1.6.196; clang's handleInitPriorityAttr; `ccl_initprio_check/2`): an
+  object that is no class's or stands in a function, a priority that the implementation keeps, 100 and below, and one
+  past 65535 are clang's errors, the attribute dropped. `initprio1.cpp`.
 - GCC'S `weak`, `alias("target")` AND `section("name")` (1.6.40, reader 220, lowering 209; GCC's manual, the common
   function and variable attributes): each, `__weak__`, `__alias__` and `__section__` too, a note of the item's scan
   (`ccl_gattr_note/1` in `ccl_layout_scan/1`), reset with the other notes of an item (`ccl_run_notes_reset/0`, which
@@ -21628,8 +21719,52 @@ in the first topic (The ccllib gate).
   the argument's line; `vector_size` of a string or a floating number, `vector_size attribute requires an integer constant`. Each
   was taken with no word. A hand form of a subject that its rule is not of is the form `x`, as before: `format(printf, 1)` on an
   object keeps its `only applies to` word (`test/c/group191/at1.c` to `at17.c`).
+- ... THE WORDS OF AN ARGUMENT'S VALUE, OF A STRING'S AND OF THE FUNCTION'S TYPE (1.6.196; clang's handleRestrictAttr,
+  handleReturnsNonNullAttr, AddAssumeAlignedAttr, AddAllocAlignAttr, handleFormatArgAttr, checkRegparmAttr,
+  handleNoSanitizeAttr, handleTLSModelAttr, handleVisibilityAttr, checkTargetAttr; `dr_uattr_val_words/7`,
+  `dr_uattr_val/10`, `dr_uattr_result/3`, `dr_target_fault/2`, `dr_sanitizer/1`): `malloc` and `returns_nonnull` of a
+  function that returns no pointer, an alignment that is no power of two, a parameter out of bounds or of another type,
+  `format_arg`'s string, `regparm` past 6 on x86-64, an unknown sanitizer, `tls_model` of an object that is no thread's
+  or of an unknown model, `visibility` of no known kind and `target`'s string that clang does not know. AN ARGUMENT THAT
+  IS NO LITERAL BUT A CONSTANT, an enumerator, `ONE + 8`, `sizeof(int)`, is a whole number's form by its value
+  (`dr_uattr_const/2`). Each was taken with no word, the errors too: `regparm(E9)` built. `attrval1.c` to `attrval7.c`.
+- ... AND ODD ONES (1.6.196): clang's `'nomerge' attribute is ignored because 'a' is not a function pointer` of each
+  declarator by its name (`dr_uattr_nomerge/5`), the kernels' attributes before two declarators, `argument required
+  after attribute` of `counted_by()` and its kin in both languages, and A MACRO OF A NUMBER AS A SCOPE in a block,
+  `expected ']'` and `expected expression`, and in a record's body, C++'s `expected member name or ';' after declaration
+  specifiers` and C's two words more (`dr_uattr_scope_stop/3`, by the open braces' kinds, `'$dr_uattr_depth'`; at file
+  scope since 1.6.191). `attrodd1.c` to `attrodd5.cpp`.
+- ... THE BRACKETS' LIST OF A DECLARATION (1.6.196; C23 6.7.12.1, [dcl.attr.grammar]; `dr_uattr_blist/2`,
+  `dr_uattr_bwords/5`, `dr_uattr_std/5`, `dr_uattr_lead/3`, `dr_uattr_glists/3`): `[[gnu::cold]] int a;`, `int b
+  [[gnu::noinline]];`, `struct [[gnu::cold]] S` and `[[using gnu: cold]] int c;` have the words that GNU's own syntax
+  has, the name with its scope, `'gnu::cold' attribute only applies to functions`, and a function type's attribute bare;
+  the standard's have their own: `noreturn` on what is no function and `fallthrough`, `likely` and `unlikely` on a
+  declaration are errors, `nodiscard` on an object and a typedef a warning, an argument where none may stand an error. A
+  list of the brackets after a parameter list, a bound or a body is a type's, the read's to say. `[[gnu::cold]] struct S
+  { ... };` is `misplaced attributes; expected attributes here`, and one before `extern "C"` `an attribute list cannot
+  appear here`. Each was dropped with no word. `bracket1.c` to `bracket6.cpp`.
+- ... THE SUBJECTS THAT THE WALK DID NOT TELL (1.6.196; `dr_uattr_walk/7`, `dr_uattr_method/5`, `dr_uattr_tag_lead/3`,
+  `dr_uattr_key_sub/3`, `dr_uattr_mdecls/6`, `dr_uattr_quals/2`, `dr_uattr_direct/2`, `dr_uattr_spec_word/1`): a class
+  that is `final`; a list after a record's or an enumeration's body, before its objects the type's and after each its
+  own, by the storage word before its key, `typedef struct { ... } T __attribute__((cold));` a typedef's; the lists
+  before such a declaration, the objects'; a bit-field's width of any constant expression; a member function, a
+  constructor, a destructor, an operator, a conversion function and a friend, whose words are a function's (`method`,
+  which `dr_attr_xobject/2` reads as one) with no word of GCC's position, and their parameters; a class template's
+  members; C++'s qualified type, `std::size_t f()`, `n::I o`, one token to the walk, whose text is as it is written,
+  `'n::I' (aka 'int')`; an object of direct initialization, `int w(int(3))`, `int y{3}`, where `int w(int(a))` is a
+  function; `int (w)`; `inline`, `constexpr` and their kin among the specifiers; and a declaration of functions and
+  objects, `int f(int), v;`, whose specifiers' list has each one's words (`mix(Subjects)`, `dr_uattr_subj_words/5`).
+  Each said nothing. `subj1.cpp` to `subj12.cpp`.
+- ... `packed` BY THE SAME WALK (1.6.196; `dr_uattr_packed/5`): `'packed' attribute ignored` of each declarator of
+  objects, functions, typedefs and parameters; a walk of its own (1.6.124) knew no declarators and said it once. `used`
+  AND `retain` OF AN OBJECT THAT THE DECLARATION DOES NOT DEFINE (`dr_uattr_undef/5`; clang's
+  checkAttributesAfterMerging, after the declaration's other words, the time `z`): `'used' attribute ignored on a
+  non-definition declaration`, of `extern int x;` and of a class's static member that is not inline. `NSObject`
+  (`dr_uattr_nsobject/5`; clang's handleObjCNSObject): `'NSObject' attribute is for pointer types only`, an error of a
+  typedef of another type than a pointer to a record or to void, and `... may be put on a typedef only; attribute is
+  ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`.
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
-  argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_item_words/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
+  argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_iwords/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
   `ccl_attr_msg/5`): `__attribute__((noreturn(1)))` is `'noreturn' attribute takes no arguments`,
   `__attribute__((alias))` is `'alias' attribute takes one argument`, and so `takes at least 1 argument`, `takes no more
   than 2 arguments`, `requires exactly 3 arguments`, `'address_space' attribute requires an integer constant`, and
@@ -21939,9 +22074,8 @@ in the first topic (The ccllib gate).
   body, and then of each attribute before the key or after those words `attribute 'packed' is ignored, place it after
   "struct" to apply attribute to type declaration`, the name as written; a typedef of type words alone says its
   qualifiers' words after `typedef requires a name`; a record of no name says none of them, the lowering's `declaration
-  does not declare anything` alone. And `packed` where it packs nothing is `'packed' attribute ignored` -- on an object,
-  a function, a typedef and a parameter, and before a declaration's specifiers; after a record's body or its key it is
-  the record's, and a record's body is not read, so a member's is none and a member's declaration of a tag alone is the
+  does not declare anything` alone. (`packed` where it packs nothing is the attribute walk's
+  since 1.6.196, `dr_uattr_packed/5`.) A record's body is not read: a member's declaration of a tag alone is the
   lowering's. A group that `#if 0` opens is none. They said nothing. The driver gate's check of 1.6.125. In C++ the class key
   is a struct's, its bases passed over before its body; C++ said none of them before 1.6.180. (1.6.125, 1.6.180)
 - ... strncat'S SIZE (1.6.125; clang's `CheckStrncatArguments`, -Wstrncat-size; `ir_strncat_call/2`,
@@ -25728,8 +25862,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   written in its statement has no note `expanded from macro`; the attribute of a declaration after the use counts,
   where clang takes those before it. `volatile` alone on a declaration of a tag alone says none, where
   clang 23 says it with no place; `restrict`, `inline` and a storage word beside `typedef` there are clang's errors, not
-  said; `attribute declaration must precede definition` is not said of a name that a macro writes; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --,
-  nor has `'hot' and 'cold' attributes are not compatible`. A memory function's size says no
+  said; `attribute declaration must precede definition` is not said of a name that a macro writes;  A memory function's size says no
   `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone.
   Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
@@ -25794,7 +25927,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   file; the tables pair's run on Apple silicon is the mac job's to prove; and a thunk returns the `this` that it was given where
   clang's returns `undef`, which no caller reads.
 - WHAT 1.6.179 TO 1.6.181 LEAVE (the rules of const and pure, of a predefined macro's line and of a pointer's and a function's
-  attributes): a qualified name among C++'s specifiers, `std::size_t`, is read by no rule of its attributes; C++'s use of a
+  attributes): C++'s use of a
   deprecated typedef, member or tag says no word; and the order table holds the sets that the generator asked, so a target or a
   flag of another set may name a line that clang's buffer has not.
 - WHAT 1.6.182 LEAVES (the rules of the wide literals, the escapes' range, the angle include of an own header and C++'s character
@@ -26163,16 +26296,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   overloads, `_Z6wcschrB9...Ua9enable_ifILb1EEPKww`, are not called: the C library's are. The C++ math calls' check, whose output is empty on a Mac;
   `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an alias, mended in 1.6.171, the mac job to say);
   and `__has_constexpr_builtin`, a test of clang's that the compiler has not.
-  AN ATTRIBUTE THAT THE COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `fastcall`, `ifunc`, `ms_abi`, `naked`,
-  `no_split_stack`, `regparm`, `stdcall`, `sysv_abi`, `target`, `tls_model`, `visibility` and C's `overloadable`, by
-  which Apple's headers define `OS_OVERLOADABLE`. A `__STDC_WANT_*` NAME THAT ONE LIBRARY HEADER DEFINES AND ANOTHER
-  READS without including it (the Preprocessor topic). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
+  @C18@ A `__STDC_WANT_*` name that one library header defines and that only a header included by another asks is read as undefined there (the header that asks it in its own text is right since 1.6.196). WHAT THE LIBRARY BUILTINS' ATTRIBUTES LEAVE (the lowering's topic
   of a const call thrown away): `-fno-math-errno` and the other targets whose math functions set no errno (musl,
   Android, FreeBSD) are not read, so their math calls say nothing; a library builtin outside the table of prototypes
   that the program declares with another type, clang's `incompatible redeclaration of library function 'wcschr'` with
-  its note, says nothing (`abs`, `toupper`, the wide functions); `const` on a function of no value, clang's `'const'
-  attribute on function returning 'void'; attribute ignored`, and `const` or `pure` on a member that is a pointer to a
-  function, `... only applies to functions`, say nothing; and C++ has not the warning of const and pure on one
+  its note, says nothing (`abs`, `toupper`, the wide functions); C++ has not the warning of const and pure on one
   declaration.
 - WHAT A MACRO'S WORDS LEAVE (1.6.167; the driver's topic of what a macro writes): the tokens with the bodies in place
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
@@ -26262,26 +26390,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   GCC's position; a name that clang takes before one subject and not before another (`cmse_nonsecure_call`,
   `riscv_vls_cc`) says none; Apple's `__unsafe_unretained`, a macro of nothing on a Mac, is read as a name; the table is
   x86-64's and aarch64's, another machine's is x86-64's. THE ARGUMENTS: an argument that is a name or an expression has
-  no row (since 1.6.191 `format` with a name among other than three arguments of a function, `alias` and `section` of no string and
-  `vector_size` of a string or a floating number say clang's errors) -- `format(printf, 1)` on a pointer to a function says no
-  count's error --; a vector's count that is a name or an expression, `vector_size(x)`, says no word (by the declarator: `invalid
-  vector element type` of a pointer's and a function's); `constructor`,
+  no row but a constant's (1.6.196) -- `format(printf, 1)` on a pointer to a function says no count's error --; `constructor`,
   `destructor`, `mode` and `cleanup` with arguments are the reader's own errors, which stop the read, and the tokens'
-  words are not said around a reader's error; a macro of a number as a scope, `[[__GNUC__::cold]]`, in a block or a record's
-  body is taken with no word, where clang says `expected ']'` and the place's words (at file scope since 1.6.191); another language's name with arguments of which clang says another word says none
-  (C++'s `counted_by()`, clang's `argument required after attribute`); swift's names, on which clang 23 dies, have no
+  words are not said around a reader's error;  swift's names, on which clang 23 dies, have no
   row. THE WORDS ACROSS TWO DECLARATIONS OF ONE NAME are not said: `function declared 'stdcall' here was previously
   declared without calling convention`, `'cold' attribute does not appear on the first declaration`, a pair whose two
-  names stand on two declarations. THE SUBJECTS that the walk does not tell (the driver's topic): two function
-  declarators (clang's word of each), a bit-field whose width is no literal, a list after a body that declares an
-  object, a block's `extern` function, C++'s `int w(int(3));`, a class that is `final`, a member function
-  and a class template's members, and every declaration in the brackets' syntax; and the words of another text --
-  `'noreturn' only applies to function types; type here is 'int'`, `'NSObject' attribute may be put on a typedef only`,
-  `automatic variable qualified with an address space`, an extern object's `'used' attribute ignored on a non-definition
-  declaration`, C++'s `can only use 'init_priority' attribute on file-scope definitions of objects of class type` --
-  stay the record above's. A WORD WHOSE TIME THE PROBES DID NOT
-  SETTLE (`odd`) is not said before two declarators. A PARAMETER'S `deprecated` is dropped: a use of the parameter in
-  its function says no `'p' is deprecated`. OF THE NOTES: a macro that is called in another macro's argument
+  names stand on two declarations. THE SUBJECTS that the walk does not tell: a block's `extern` function, an unnamed enumeration's typedef under `NSObject`, and an object of an `extern struct S { ... } s;` in C++ whose name another declaration takes. OF THE NOTES: a macro that is called in another macro's argument
   (`W(CC(noretrun) void f(void);)`) says its levels in the other order where the word has a fix, and the rule of an
   argument's notes is the attribute words' alone. The stop at the twentieth error counts a file's errors; a note's and a
   remark's lines after the stop are not asked, the build having ended.
