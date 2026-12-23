@@ -109,4 +109,8 @@ COPIES = [
  ('A112', 'library/ccl_ir.pl', 'memberchk(After-CC, [max-sgt, min-slt, umax-ugt, umin-ult])', 'memberchk(After-CC, [max-slt, min-sgt, umax-ult, umin-ugt])', ['at1.c'], 'the greater one after'),
  ('A113', 'library/ccl_infer.pl', 'ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_result(B),', 'ccl_type_of(call(id(B), [P|_]), T) :- fail, ccl_atomic_result(B),', ['at2.cpp'], "the type of an atomic built-in's value"),
  ('A114', 'library/ccl_syntax.pl', "ccl_log_add('$ccl_undos', K-V) ; true ).", 'true ; true ).', ['hu6.c'], "a name's entry that an unused function made goes after it"),
+ ('A115', 'library/ccl_pp.pl', '( P1 == P0 -> true ; P0 = pk(C0, _), P1 = pk(C1, _)', "( P1 == P0 -> true ; nb_getval('$pp_stack', [_, _|_]) -> true ; P0 = pk(C0, _), P1 = pk(C1, _)", ['pn1.c'], 'a cap that a header of a header leaves is said in that header'),
+ ('A116', 'library/ccl_driver.pl', "dr_syn_item_types(Tys) :- ( nb_current('$ccl_stuck', Ts), is_list(Ts) ->", "dr_syn_item_types(Tys) :- ( fail, nb_current('$ccl_stuck', Ts), is_list(Ts) ->", ['sy1.c', 'sy2.c', 'sy3.c', 'sy4.cpp'], "the stopped item's typedefs that its own file does not write"),
+ ('A117', 'library/ccl_syntax.pl', '    ->  (   member(A, As), catch(ccl_type_of(A, T), _, fail), nonvar(T), ccl_dependent_type(T) -> R = call(id(N), As)', '    ->  (   fail -> R = call(id(N), As)', ['ft5.cpp'], 'a dependent argument that the format does not name'),
+ ('A118', 'library/ccl_syntax.pl', ' ; E = error(macro_failed(_, _), _) ) -> R = call(id(N), As) ; throw(E) )) )', ' ) -> R = call(id(N), As) ; throw(E) )) )', ['ft5.cpp'], "a template's call that the macro takes not at all"),
 ]

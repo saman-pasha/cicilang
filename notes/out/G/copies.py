@@ -167,7 +167,7 @@ COPIES = [
     ('G166', 'library/ccl_ir.pl', '\\+ memberchk(volatile, Q),\n    ( T0 == own ->', '    ( T0 == own ->', ['conds1.c'], 'a const volatile object is loaded'),
     ('G167', 'library/ccl_cpp_mangle.pl', "cpp_lorder(Sig, Body) :- nb_getval('$cpp_in_lib', no),", "cpp_lorder(Sig, Body) :- fail, nb_getval('$cpp_in_lib', no),", ['closnum1.cpp'], "a closure's number by its first name in the code"),
     ('G168', 'library/ccl_cpp_mangle.pl', 'cpp_lo(I), cpp_lo(C), cpp_lo(B), cpp_lo(S), nb_setval', 'cpp_lo(I), cpp_lo(C), cpp_lo(S), cpp_lo(B), nb_setval', ['closnum1.cpp'], "a for's step is generated after its body"),
-    ('G169', 'library/ccl_cpp_mangle.pl', '    cpp_lo(Body), cpp_lo_bodies(Body, []), nb_getval', '    cpp_lo(Body), nb_getval', ['closnum1.cpp'], 'the bodies of the named closures name the rest'),
+    ('G169', 'library/ccl_cpp_mangle.pl', '    cpp_lo(Body), cpp_lo_bodies(Body, []), nb_getval', '    cpp_lo(Body), nb_getval', ['closnum2.cpp'], 'the bodies of the named closures name the rest'),
     ('G170', 'library/ccl_syntax.pl', "ccl_peek(p, '('), ccl_var_init(ctor([E])), { E \\= init(_) }, !.", "ccl_peek(p, '('), ccl_var_init(ctor([E])), { E == init(_) }, !.", ['autoparen1.cpp'], 'auto x(e) is auto x = e'),
     ('G171', 'library/ccl_cpp.pl', '    ;   I = ctor([_, _|_]) -> W = auto_many_init(N, S)', '    ;   I = ctor([_, _, _|_]) -> W = auto_many_init(N, S)', ['autoparen2.cpp'], "auto x(1, 2) in clang's words"),
     ('G172', 'library/ccl_cpp.pl', '    ;   I = ctor([init(_)]) -> W = auto_paren_list(N, S)', '    ;   I = ctor([ini(_)]) -> W = auto_paren_list(N, S)', ['autoparen3.cpp'], "auto x({1, 2}) in clang's words"),

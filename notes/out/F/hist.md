@@ -24,3 +24,20 @@ FOUND BESIDE, AND MENDED: `union U { int i; float f; }; U u{.f = 2.5f};` at file
 list begins with a marker); C's `const char *p = &"abc"[1];` at file scope was refused.
 SEEN ONCE AND NOT EXPLAINED: in a run of 356 fixtures over a cold home, four builds at a time, `stdcomplex.cpp` printed 0 for `std::abs` of a complex number, and right in every run after it, cold or warm, alone: two builds that write
 one header's summary at the same time are the suspicion, not proved.
+
+ROUND 1, SECOND PART (after a restart that left it uncommitted; its probes were made again).
+A CALL'S CLASS VALUE THROWN AWAY WAS NEVER DESTROYED, found beside F75: `g(4);` over `T g(int)` and a class with a destructor printed `+4` for clang++'s `+4 -4`, in 1.6.195 too, so did `(void)g(4);`, `g(4), f();`, a
+member function's, a virtual one's, a pointer's and a for's first and last part. It is a temporary of the statement now (`cpp_discard/2`), destroyed on unwinding too.
+`f(const T &)` BESIDE `f(T &&)` FOR A CONVERTED ARGUMENT, found beside F89: `f(11)`, `v.push_back("abc")` took the copy's overload; the `T &&` one now (`cpp_tie_better/3`).
+WRONG WITH NO WORD, MENDED: F75 (a class's `operator,` never called), F77 (a closure's copy, and any class's that holds an object whose copy is a function's, made of its bytes), F80 (an array captured by copy held by a pointer), F86 (a const
+class reference bound to a string or a scalar read its bytes as the object), F88 (`return static_cast<T &&>(t);` copied the bytes, so one object died twice), F89 (`a = 9;` took the copy assignment), F90 and F91 (moves and a destructor too many),
+F93 (a pointer to a member of a later base).
+REFUSED AND VALID, MENDED: F52, F77b, F82, F83 (by area E), F84, F84k, F85, F94; a lambda's or a local class's return in a constructor or a destructor (`constructor 'S' should not return a value`, found beside F35); F35 and F36: a lambda that names a static local holds
+nothing, converts to a pointer to a function and has clang++'s size, and a local class's member functions name their function's statics too; F36b: a constant whose value alone is read is not captured; a captured constant where a constant expression stands.
+`for (static int q = 0; ...)` lost the word `static`, with no word, in 1.6.195 too.
+WORDS: F33, F33b, F33c, F33d, F34, F54: the candidates' notes, two user conversions refused, an argument's `passing argument to parameter`.
+A REGRESSION OF THE TRUNK, MENDED: area P's frames are records, and `cpp_static_shared/2` still read one as a list: every C++ lambda that named a static local was a type error; so did `ccl_locals_hold/1` and `cpp_global_ref/2` of this area.
+F37, F38, F39, F39b: a reference's initializer over an overloaded call was asked at a declaration and a return alone; `r(mk(1))`, `A &r = mk(1)` as a default argument, `G bad{mk(1)}`, `new G{mk(1)}`, `[&r = mk(1)]` and `A &&x = mk(1L);` built.
+F41, F41b: `H() : z(1) {}` over a member whose class's default binds a reference to a temporary built; the notes of the constructors on the way. F42, F42b, F42c: `E e = {5};` built, `c = {5};` was refused, `E e{300}` built.
+FOUND BESIDE: a switch with a case for each enumerator at a function's end was warned of in C and in C++ (`non-void function does not return a value in all control paths`), in 1.6.195 too; a note at the line of the program's own header was given the file's name (the merge with area A).
+F65: `struct B : A, A {}` and `struct C : A, virtual A {}` built. F48: a direct base that is an indirect one too was laid with no word; clang++'s warning with its paths now, whose lines `bin/cicilang`'s filter drops no longer. The tie rule of the overloads made a clause of `a = 9;` (F89) redundant: its broken copy was not caught, so it is gone.

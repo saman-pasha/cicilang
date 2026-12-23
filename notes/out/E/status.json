@@ -290,5 +290,41 @@
  "E114": {
   "s": "done",
   "why": "adlenum1.cpp to 4"
+ },
+ "E46": {
+  "s": "done",
+  "why": "tlstarget1.c, tlstarget1.cpp"
+ },
+ "E6": {
+  "s": "done",
+  "why": "sysredef2.c, sysredef2.cpp (area A's read of -isystem headers)"
+ },
+ "E106": {
+  "s": "done",
+  "why": "sysredef1.c, sysredef1.cpp; <byteswap.h>'s note of the previous definition is not said"
+ },
+ "E12": {
+  "s": "done",
+  "why": "libpart1.cpp, libpart2.cpp, gonenotes2.cpp"
+ },
+ "E13": {
+  "s": "done",
+  "why": "gonenotes2.cpp"
+ },
+ "E107": {
+  "s": "done",
+  "why": "narrownew1.cpp, narrownew2.cpp"
+ },
+ "E34": {
+  "s": "done",
+  "why": "instsize1.cpp to 3"
+ },
+ "E262": {
+  "s": "stale",
+  "why": "the reductions build as clang++ does since 1.6.172; test/cpp/run/lazyinst.cpp"
+ },
+ "E66": {
+  "s": "stale",
+  "why": "HISTORY 1.6.174: the mac job's findings of it were mended; the object asks __ZNSt3__112__next_primeEm"
  }
 }

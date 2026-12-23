@@ -111,3 +111,22 @@ list in two namespaces is ambiguous. Beside them: `operator+(s, t)` and `n::oper
 `undeclared(operator(+))`; a template of the argument's namespace lost to a plain function that converts, 90 for 9,
 with no word. The notes `candidate function` of an ambiguous call are said now, for ten old fixtures too.
 
+E46: `_Thread_local int t;` under `--target=arm64-apple-macos` built; 33 triples were asked of clang 23 and the
+versions are its own. E6, E106: a program's definition of an -isystem header's inline or static inline function is
+refused with clang's words and its note since the trunk took area A's read of such headers; the four files are
+fixtures now. The same read had broken `libmacro1.cpp`: a base named by a typedef of a template's instance gave no
+member before the global `format`, in a header of the program's own in every version.
+
+E12, E13: `struct A { std::pair<int, NoD> p; }; A a;` built, and a class with a virtual function over a
+`std::reference_wrapper` was `member_not_constructed(r,'reference_wrapper.int',0)` at the class's line. A constructor
+template suppresses the implicit default constructor of a library class too (`cpp_default_ctor_exists/1`). Found
+beside them, each with no word: `std::is_default_constructible` was true of a class over a member with no default
+constructor, of a reference and of a class with a deleted destructor, and `std::is_destructible` true of every type,
+`void` among them; `struct A { NoD p; ~A() {} };` built; `r + 3` of a std::reference_wrapper was `no_operator(+)`. The
+notes of a deleted default constructor are said, which eleven of the old `defctor_*` and `dtor_*` files have now
+whole.
+
+E107: `new T{x...}` in a template's instance narrowed with no word, and so did `new A{n}` outside of one, `new C{{n},
+2}` and `new A[2]{{n}, {1}}`: no braced new of an aggregate asked its items. E34: `sizeof(*p)` over an instance that
+only a pointer names, and, in the merged tree, `sizeof(D<P>)`, say the instance's own fault.
+

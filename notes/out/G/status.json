@@ -374,5 +374,9 @@
  "G13": {
   "s": "done",
   "why": "closnum1, closnum2; autoparen1 to 3 and movclos1 beside it"
+ },
+ "G144": {
+  "s": "done",
+  "why": "builds that meet at the store run over copies of it; make -j4 is faster than make; out/G/driver.txt has its check"
  }
 }

@@ -90,5 +90,157 @@
  "F21b": {
   "s": "left",
   "why": "the notes of a constexpr variable, a static assertion, a template argument, a case and an enumerator are done; the instantiation notes are not"
+ },
+ "F33": {
+  "s": "done",
+  "why": "done; the fixtures candnote1-15, same as clang 23"
+ },
+ "F33b": {
+  "s": "done",
+  "why": "done; the fixtures candnote1-15, same as clang 23"
+ },
+ "F33c": {
+  "s": "done",
+  "why": "done; the fixtures candnote1-15, same as clang 23"
+ },
+ "F33d": {
+  "s": "done",
+  "why": "done; the fixtures candnote1-15, same as clang 23"
+ },
+ "F54": {
+  "s": "done",
+  "why": "done; the fixtures candnote1-15, same as clang 23"
+ },
+ "F75": {
+  "s": "done",
+  "why": "done; the fixtures commaop, convop, same as clang 23"
+ },
+ "F84": {
+  "s": "done",
+  "why": "done; the fixtures commaop, convop, same as clang 23"
+ },
+ "F84k": {
+  "s": "done",
+  "why": "done; the fixtures commaop, convop, same as clang 23"
+ },
+ "F77": {
+  "s": "done",
+  "why": "done; the fixtures lamcopy, deepcopy, same as clang 23"
+ },
+ "F77b": {
+  "s": "done",
+  "why": "done; the fixtures lamcopy, deepcopy, same as clang 23"
+ },
+ "F80": {
+  "s": "done",
+  "why": "done; the fixtures arrcap, lamdefault, same as clang 23"
+ },
+ "F85": {
+  "s": "done",
+  "why": "done; the fixtures arrcap, lamdefault, same as clang 23"
+ },
+ "F82": {
+  "s": "done",
+  "why": "done; the fixtures rangemake, same as clang 23"
+ },
+ "F52": {
+  "s": "done",
+  "why": "done; the fixtures classref, convinit, same as clang 23"
+ },
+ "F86": {
+  "s": "done",
+  "why": "done; the fixtures classref, convinit, same as clang 23"
+ },
+ "F94": {
+  "s": "done",
+  "why": "done; the fixtures classref, convinit, same as clang 23"
+ },
+ "F88": {
+  "s": "done",
+  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+ },
+ "F89": {
+  "s": "done",
+  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+ },
+ "F90": {
+  "s": "done",
+  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+ },
+ "F91": {
+  "s": "done",
+  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+ },
+ "F93": {
+  "s": "done",
+  "why": "done; the fixtures memptrbase1, same as clang 23"
+ },
+ "F35": {
+  "s": "done",
+  "why": "done; the fixtures lamstatic, lamconst, same as clang 23"
+ },
+ "F36": {
+  "s": "done",
+  "why": "done; the fixtures lamstatic, lamconst, same as clang 23"
+ },
+ "F36b": {
+  "s": "done",
+  "why": "done; the fixtures lamstatic, lamconst, same as clang 23"
+ },
+ "F83": {
+  "s": "done",
+  "why": "done by area E (cpp_member_from/6); its reductions are the same as clang 23"
+ },
+ "F34": {
+  "s": "done",
+  "why": "done; the fixtures candnote4,5, refsite3, same as clang 23"
+ },
+ "F37": {
+  "s": "done",
+  "why": "done; the fixtures refsite, same as clang 23"
+ },
+ "F38": {
+  "s": "done",
+  "why": "done; the fixtures refsite, same as clang 23"
+ },
+ "F39": {
+  "s": "done",
+  "why": "done; the fixtures refsite, same as clang 23"
+ },
+ "F39b": {
+  "s": "done",
+  "why": "done; the fixtures refsite, same as clang 23"
+ },
+ "F41": {
+  "s": "done",
+  "why": "done; the fixtures reftemp, same as clang 23"
+ },
+ "F41b": {
+  "s": "done",
+  "why": "done; the fixtures reftemp, same as clang 23"
+ },
+ "F42": {
+  "s": "done",
+  "why": "done; the fixtures enumlist, same as clang 23"
+ },
+ "F42b": {
+  "s": "done",
+  "why": "done; the fixtures enumlist, same as clang 23"
+ },
+ "F42c": {
+  "s": "done",
+  "why": "the errors are clang 23's (enumlist1); clang's warning of the constant beside a narrowing error is said of no narrowing (area J's order of words)"
+ },
+ "F65": {
+  "s": "done",
+  "why": "basetwice1.cpp"
+ },
+ "F48": {
+  "s": "done",
+  "why": "basetwice2.cpp, basetwice3.cpp"
+ },
+ "F31": {
+  "s": "stays",
+  "why": "by design: the list is made afresh at each file's read, and the command of two inputs holds it"
  }
 }

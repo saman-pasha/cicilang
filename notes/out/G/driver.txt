@@ -1,0 +1,13 @@
+CHECKS FOR THE GATES THAT THIS AREA'S LIST CANNOT HOLD (the main session adds them):
+
+1. test/driver.sh, beside "builds at once over one store take its lock in turn" (1.6.196, G144): builds that meet run over copies of the
+   store, each program right, no lock and no copy left, KB.busy there --
+   pk="$D/kbpar2"; mkdir -p mjs; for i in 1 2 3 4 5 6; do printf '#include <stdio.h>\n#include <stdlib.h>\nint main(void) { printf("%%d\\n", abs(-%s)); return 0; }\n' $i > mjs/m$i.c; done
+   for r in 1 2; do for i in 1 2 3 4 5 6; do ( CICILANG_KB="$pk" "$CICILI" mjs/m$i.c -o mjs/m$i > /dev/null 2>&1 < /dev/null ) & done; wait; done
+   check "C builds that meet at the store run side by side over copies of it (1.6.196)" "$(for i in 1 2 3 4 5 6; do ./mjs/m$i; done | tr '\n' ' '; ls -d "$pk.lock" "$pk".c* 2>/dev/null; [ -f "$pk.busy" ] && echo busy)" "1 2 3 4 5 6 busy"
+   its broken copy: bin/cicilang's `elif [ -f "$KB.busy" ]' ... the mark never made (`: > "$KB.busy"' out): no `busy'.
+2. test/driver.sh, beside the abi_targets check: va_arg of 41 types on Apple's arm64 against clang's IR walk: scratch/G/bin/darva.sh.
+3. test/cpp.sh and test/cross.sh: the ABI pair test/cpp/link/closures_* (G41).
+4. test/driver.sh, `-g': `test/dies.awk' over llvm-dwarfdump's text of dies1.c, dies2.c, dies1.cpp, dies2.cpp, `sort | diff' against clang's; and
+   the sets of the line tables' rows (llvm-dwarfdump --debug-line, line and column) of gcol1.c, gcol2.c and gcol1.cpp (one row aside).
+5. The store's sweep of the rows of files that are gone (G103): scratch/G/bin/sweep2.sh.

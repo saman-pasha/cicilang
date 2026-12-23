@@ -88,3 +88,9 @@
   clang++'s notes of each; `s.k("a")` said `no member named 'k'`, and `t(3)` over `void t(T *)` was not lowered yet at no line. FOUND BESIDE THEM: `t2(1, 2.5)` over
   `template <class T> void t2(T, T)` was taken. A LIST IN A SCALAR'S LIST (B118): one word a brace too many, and `h({{2}})` refused in clang++'s words.
 - C++'S DEPRECATED TYPES (B71): classes, enumerations, enumerators, typedefs, aliases, namespaces and class templates, by one walk of the file's tokens.
+- A TEMPLATE'S OWN TEXT (B24, B25, B37, B38, B145): its words at the definition, by a function of each template's text without what depends, lowered for its
+  words alone; and in each instance those that clang says again, with its notes. An instance's constructors' and static data members' too. The records' words were
+  the instances' alone. FOUND BESIDE THEM, FOUR FAULTS OF THE CODE: the program's `operator,` was never called -- `(a, b).v` over `A operator,(A, B)` was b's v, built
+  with no word, in every version --; `static inline int in = 5;` was zero bytes until the unit's initializer ran; an operator template's instance had no
+  Itanium name (`_Z9op.plus.2IiE...`, and `_ZN2n12n212IiEE...` in a namespace), so no unit of clang++'s found it; and `struct Y { int bf : f8(3); int dm; };` over a constexpr
+  f8 was refused. A static data member's word of a class template was said at the use's line and again at the unit's last line, for each instance.

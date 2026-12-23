@@ -144,3 +144,10 @@ its rules to clang, a broken copy a rule. Two faults of the base were met on the
 form -- `auto e(5);`, `auto *p(&g);`, `static auto s(6);` --, was `not lowered yet: auto(x)`**, since the reader had the rule for the
 braced form alone (`ccl_var_init_fn//2`); and `auto g = std::move(f);` over a lambda was `move of a non-owner`
 (`ck_moves_library/1`). A closure that captured an object with a destructor stays refused there: its copy is one of bytes (area F's F77).
+
+**G144, `make -j` over the C store.** Measured over cocolog 4.0.3, whose store is one process's at a time by its own lock: twelve files with four headers
+each, a warm store, `make` 24.9 s and `make -j4` 47.7 s, since each build held `KB.lock` to its end and the others slept in turns of 0.2 s. A build that
+had to wait marks the store busy now, and for two minutes builds take the lock for the time of a copy of the store alone, run side by side over
+their copies, and put a copy that changed in the store's place where nobody has written since. The same files: 29.5 s and 26.3 s beside `make`'s
+37.1 s, on four cores that eight other builds shared; a cold store and six builds killed in the middle left a sound store. The driver gate's check
+is in `out/G/driver.txt`.

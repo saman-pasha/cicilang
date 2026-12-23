@@ -32,7 +32,9 @@ header   s 1500  c
 xclass   s  100  cpp
 xunits   s  500  cpp
 xover    s   16  cpp
-xconst   s  200  cpp
+xconst   s  600  cpp
+switch   s 1200  c
+xenum    s 1000  cpp
 EOT
 }
 # the text of a form at N
@@ -59,6 +61,9 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "xclass") { print "class C { int a = 0; public:"; for (i = 0; i < n; i++) print "  int m" i "(int x) { a += x; return a; }"; print "};\nint main() { C c; int s = 0;"; for (i = 0; i < n; i++) print "  s += c.m" i "(1);"; print "  return s & 1; }" }
   if (f == "xunits") { print "struct S { int a; };"; for (i = 0; i < n; i++) print "int v" i ";"; print m }
   if (f == "xover") { for (i = 0; i < n; i++) print "struct T" i " { int v; };\nint f(T" i " t) { return t.v + " i "; }"; print "int main() { int s = 0;"; for (i = 0; i < n; i++) print "  { T" i " t{1}; s += f(t); }"; print "  return s & 1; }" }
+  if (f == "switch" || f == "xenum") { print "enum big {"; for (i = 0; i < n; i++) print "  name_" i ","; print "};\nenum big obj = name_1;" }
+  if (f == "switch") { print "int f(enum big e) {\n  switch (e) {"; for (i = 0; i < n; i++) print "  case name_" i ":"; print "    return 1;\n  }\n  return 0;\n}\n" m }
+  if (f == "xenum") { print "int f(enum big e) { return e == name_2 || e == obj; }\n" m }
   if (f == "xconst") { for (i = 0; i < n; i++) print "constexpr int k" i " = " i ";"; print "int main() { int s = 0;"; for (i = 0; i < n; i++) print "  s += k" i ";"; print "  return s & 1; }" }
 }'; }
 # the processor time of a command's processes in thousandths of a second: the children's line of `times', `0m1.23s 0m0.04s'
