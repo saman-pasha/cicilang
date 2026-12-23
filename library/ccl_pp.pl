@@ -1407,7 +1407,7 @@ pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Res
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
-pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
+pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( Ts == [] -> pp_dir_refuse(L, ['expected value in expression']) ; true ), pp_cond_nums(Ts, L), ( pp_eval(Ts, L) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L, N), Ls1 = Ls ).
 pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
@@ -1449,7 +1449,7 @@ pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- !, pp_ws(Rest, R1), pp_w
 %% by the driver (dr_pp_warnings); in a header both stay what they were, the file stopping at an #error (libc++'s
 %% other branch), a warning nothing.
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)).   % THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built
-pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), pp_error_on(L, M).
+pp_directive_(error, Rest, _, L, Ls, Ls1, Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), pp_error_on(L, M), ( ccl_rc_on -> Ls1 = Ls ; Ls1 = [] ).   % the lines after a kept error are read, as clang reads them (1.6.196)
 
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]), pp_e_chain_note(F).   % ... and -E's run's (1.6.184)
 pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), !.          % an own header's directives in the file's run make no text: its own read embeds
@@ -2270,7 +2270,7 @@ pp_upto([C|Cs], End, [C|Rs]) :- pp_upto(Cs, End, Rs).
 %% a false group: past its lines to the branch that follows, and that branch's fate
 pp_skip_false(Ls, Ls1, K) :-
     pp_skip_group(Ls, [], Found, Rest), pp_skip_note(Ls, Rest),
-    (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
+    (   Found = elif(Ts, N) -> pp_elif_asked(Ts, N), ( pp_eval(Ts, N) -> Ls1 = Rest, K = open ; pp_skip_false(Rest, Ls1, K) )
     ;   Found == else -> ( nb_current('$pp_else_at', ER-EN) -> pp_dir_extra(else, ER, EN) ; true ), Ls1 = Rest, K = open_else   % a group that its #else opens: a later #else or #elif of it is clang's error (1.6.189)
     ;   Ls1 = Rest, K = Found ).                                                  % endif, or eof: the end of the file (1.6.85)
 %% the lines of a skipped group, to the #elif, #else or #endif of its own level: D holds the nested conditionals that the
@@ -2391,15 +2391,73 @@ pp_body_walk([_|Ts], Ps, D, W) :- pp_body_walk(Ts, Ps, D, W).
 pp_va_opt_close([tok(p, ')', _)|Ts], 1, [], Ts) :- !.
 pp_va_opt_close([T|Ts], D, [T|In], After) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), pp_va_opt_close(Ts, D1, In, After).
 pp_macro_name_check(Rest, L) :- pp_ws(Rest, R1), ( R1 == [] -> pp_dir_refuse(L, ['macro name missing']) ; R1 = [C|_], \+ pp_ident_start(C), C \== 0'$ -> pp_dir_refuse(L, ['macro name must be an identifier']) ; true ).
-pp_dir_refuse(L, noted(M, N)) :- ccl_rc_on, !, pp_current_file(F), ccl_soft(error(said([err(F, L, error, [M]), note(F, L, [N])]), where(file, line(L)))).
+pp_dir_refuse(L, noted(M, N)) :- nb_current('$pp_top', yes), ccl_rc_on, !, pp_current_file(F), ccl_soft(error(said([err(F, L, error, [M]), note(F, L, [N])]), where(file, line(L)))).
 pp_dir_refuse(L, noted(M, _)) :- !, pp_dir_refuse(L, [M]).
 pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb_current('$pp_own_text', yes) -> pp_own_stop(F) ; true ), atomic_list_concat(Ws, A), ccl_rc_throw(error(refusal(A, here(F, L)), _)) ; true ).   % in the program's own header, after the #include lines down to it (1.6.189)
 
 %% ---- #if: defined, the built-ins, expansion, then the reader's constant expression ----
-pp_eval(Ts) :- once(catch(pp_eval_(Ts), _, fail)).
+pp_eval(Ts, L) :- nb_setval('$pp_cond_fault', none), ( catch(pp_eval_(Ts), _, fail) -> true ; nb_getval('$pp_cond_fault', W), W \== none, nb_setval('$pp_cond_fault', none), pp_dir_refuse(L, W), fail ).
 pp_eval_(Ts) :-
     pp_defined_pass(Ts, T1), pp_expand_all(T1, T2), pp_defined_pass(T2, T3), pp_normalize(T3, T4),   % a built-in a macro expanded to is answered too
-    phrase(ccl_cond_expr(E), T4, _), nb_setval('$ccl_cv_pp', yes), ( catch(ccl_const_eval(E, V), Err, ( nb_setval('$ccl_cv_pp', no), throw(Err) )) -> nb_setval('$ccl_cv_pp', no) ; nb_setval('$ccl_cv_pp', no), fail ), V =\= 0.   % C's intmax arithmetic, untyped (0.128: the evaluator types the program's constants)
+    ( \+ pp_cond_odd(T3, T4), phrase(ccl_cond_expr(E0), T4, []) -> true ; pp_cond_fault(T3) -> fail ; phrase(ccl_cond_expr(E0), T4, _) ), pp_cond_live(E0, E), nb_setval('$ccl_cv_pp', yes), ( catch(ccl_const_eval(E, V), Err, ( nb_setval('$ccl_cv_pp', no), throw(Err) )) -> nb_setval('$ccl_cv_pp', no) ; nb_setval('$ccl_cv_pp', no), fail ), V =\= 0.   % C's intmax arithmetic, untyped (0.128: the evaluator types the program's constants)
+%% THE CONDITION'S OWN FORM IS CHECKED WHERE NO WHOLE EXPRESSION IS READ OF IT (1.6.196; C17 6.10.1/1; clang's EvaluateValue
+%% and EvaluateDirectiveSubExpr, by its own order of precedences): `#if (' and `#if 1 +' are `expected value in
+%% expression', `#if 1 2' `token is not a valid binary operator in a preprocessor subexpression', `#if 1)' `expected end of
+%% line in preprocessor expression', `#if (1' and `#if 1 ? 2' their missing token with clang's note, `#if "a"' `invalid
+%% token at start of a preprocessor expression', `#if defined' `macro name missing': each was taken as a false condition, or
+%% as the value of what was read before the fault, with no word. A condition that is read whole is never walked
+pp_cond_odd(Ts0, Ts) :- nb_current('$pp_top', yes), ( memberchk(tok(id, defined, _), Ts0) -> true ; member(tok(K, _, _), Ts), memberchk(K, [float, str, wstr, u8str, u16str, u32str]) ), !.
+pp_cond_fault(Ts0) :- pp_cond_toks(Ts0, Ts), catch(( pp_cond_value(Ts, T1), pp_cond_sub(4, T1, T2), ( T2 == [] -> fail ; throw(pp_cond(['expected end of line in preprocessor expression'])) ) ), pp_cond(W), nb_setval('$pp_cond_fault', W)).
+pp_cond_toks([], []).
+pp_cond_toks([T|Ts], [T1|Os]) :- ( T = tok(K, _, _), ( K == id ; K == kw ) -> T1 = T ; pp_norm(T, T1) ), pp_cond_toks(Ts, Os).
+pp_cond_value(Ts, _) :- ( Ts == [] ; Ts = [tok(p, ')', _)|_] ), !, throw(pp_cond(['expected value in expression'])).
+pp_cond_value([tok(id, defined, _)|Ts], _) :- !, ( Ts = [tok(p, '(', _)|T1] -> true ; T1 = Ts ),
+    (   T1 == [] -> throw(pp_cond(['macro name missing']))
+    ;   T1 = [tok(K, _, _)|_], ( K == id ; K == kw ) -> throw(pp_cond(noted('missing \')\' after \'defined\'', 'to match this \'(\'')))
+    ;   throw(pp_cond(['macro name must be an identifier'])) ).
+pp_cond_value([tok(p, '(', _)|Ts], T3) :- !, pp_cond_value(Ts, T1), ( T1 = [tok(p, ')', _)|_] -> T2 = T1 ; pp_cond_sub(1, T1, T2) ),
+    ( T2 = [tok(p, ')', _)|T3] -> true ; throw(pp_cond(noted('expected \')\' in preprocessor expression', 'to match this \'(\''))) ).
+pp_cond_value([tok(p, Op, _)|Ts], T1) :- memberchk(Op, [+, -, '~', '!']), !, pp_cond_value(Ts, T1).
+pp_cond_value([tok(K, _, _)|Ts], Ts) :- memberchk(K, [int, uint, long, ulong, llong, ullong, wb, uwb, chr, wchr, u8chr, u16chr, u32chr, char, id, kw]), !.
+pp_cond_value([tok(float, _, _)|_], _) :- !, throw(pp_cond(['floating point literal in preprocessor expression'])).
+pp_cond_value(_, _) :- throw(pp_cond(['invalid token at start of a preprocessor expression'])).
+pp_cond_sub(Min, Ts, T2) :- pp_cond_prec(Ts, P), pp_cond_sub(P, Min, Ts, T2).
+pp_cond_sub(P, Min, Ts, Ts) :- P < Min, !.
+pp_cond_sub(P, Min, [tok(p, Op, _)|Ts], T2) :- pp_cond_value(Ts, T1), pp_cond_prec(T1, P1), ( Op == '?' -> R = 3 ; R is P + 1 ),
+    ( P1 >= R -> pp_cond_sub(P1, R, T1, T3) ; T3 = T1 ),
+    (   Op == '?' -> ( T3 = [tok(p, ':', _)|T4] -> true ; throw(pp_cond(noted('expected \':\'', 'to match this \'?\''))) ), pp_cond_value(T4, T5), pp_cond_prec(T5, P5), ( P5 >= P -> pp_cond_sub(P5, P, T5, T6) ; T6 = T5 )
+    ;   Op == ':' -> throw(pp_cond(['\':\' without preceding \'?\'']))
+    ;   T6 = T3 ),
+    pp_cond_prec(T6, P6), pp_cond_sub(P6, Min, T6, T2).
+pp_cond_prec([], 0) :- !.
+pp_cond_prec([tok(p, Op, _)|_], P) :- pp_cond_prec_(Op, P), !.
+pp_cond_prec(_, _) :- throw(pp_cond(['token is not a valid binary operator in a preprocessor subexpression'])).
+pp_cond_prec_(')', 0).
+pp_cond_prec_(':', 2).
+pp_cond_prec_(',', 3).
+pp_cond_prec_('?', 4).
+pp_cond_prec_('||', 5).
+pp_cond_prec_('&&', 6).
+pp_cond_prec_('|', 7).
+pp_cond_prec_('^', 8).
+pp_cond_prec_('&', 9).
+pp_cond_prec_(Op, 10) :- ( Op == '==' ; Op == '!=' ), !.
+pp_cond_prec_(Op, 11) :- memberchk(Op, [<, >, '<=', '>=']), !.
+pp_cond_prec_(Op, 12) :- ( Op == '<<' ; Op == '>>' ), !.
+pp_cond_prec_(Op, 13) :- ( Op == + ; Op == - ), !.
+pp_cond_prec_(Op, 14) :- memberchk(Op, [*, /, '%']), !.
+%% AN OPERAND THAT IS NOT EVALUATED DIVIDES BY ZERO WITH NO WORD, ONE THAT IS IS CLANG'S ERROR (1.6.196; C17 6.10.1/4, 6.5.13/4,
+%% 6.5.14/4, 6.5.15/4): `#if 1 || 1 / 0' is true, where its evaluation failed and the group was skipped with no word, and
+%% `#if 1 / 0' is `division by zero in preprocessor expression'. Asked only of a condition that divides
+pp_cond_live(E, E1) :- ( pp_cond_divides(E) -> pp_cond_live_(E, E1) ; E1 = E ).
+pp_cond_divides(E) :- compound(E), ( E = bin(Op, _, _), ( Op == / ; Op == '%' ) -> true ; arg(_, E, A), pp_cond_divides(A), ! ).
+pp_cond_live_(bin(Op, A, B), E) :- ( Op == '&&' ; Op == '||' ), !, pp_cond_live_(A, A1), pp_cond_int(A1, V), ( ( V == 0 -> Op == '&&' ; Op == '||' ) -> E = bin(Op, A1, int(0)) ; pp_cond_live_(B, B1), E = bin(Op, A1, B1) ).
+pp_cond_live_(cond(C, A, B), E) :- !, pp_cond_live_(C, C1), pp_cond_int(C1, V), ( V == 0 -> pp_cond_live_(B, B1), E = cond(C1, int(0), B1) ; pp_cond_live_(A, A1), E = cond(C1, A1, int(0)) ).
+pp_cond_live_(bin(Op, A, B), bin(Op, A1, B1)) :- !, pp_cond_live_(A, A1), pp_cond_live_(B, B1),
+    (   ( Op == / -> W = division ; Op == '%', W = remainder ), pp_cond_int(B1, 0) -> atomic_list_concat([W, ' by zero in preprocessor expression'], M), nb_setval('$pp_cond_fault', [M]), fail ; true ).
+pp_cond_live_(E, E1) :- E =.. [F, A], memberchk(F, [neg, pos, bitnot, not]), !, pp_cond_live_(A, A1), E1 =.. [F, A1].
+pp_cond_live_(E, E).
+pp_cond_int(E, V) :- nb_setval('$ccl_cv_pp', yes), ( catch(ccl_const_eval(E, V0), _, fail) -> nb_setval('$ccl_cv_pp', no), V = V0 ; nb_setval('$ccl_cv_pp', no), fail ).
 pp_defined_pass([], []).
 pp_defined_pass([tok(id, defined, L), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
 pp_defined_pass([tok(id, defined, L), tok(K, N, _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
