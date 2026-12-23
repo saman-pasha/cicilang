@@ -277,6 +277,9 @@ cpp_copy_not_deleted(C) :-
         ->  ( '$cpp_mem_del'(C, '$ctor', _, [P], Why0), cpp_sdecl_param(ctor, P, C, ref) -> Why = Why0 ; Why = none ), cpp_refuse_prog(deleted_call(ctor, C, Why))
         ;   cpp_refuse_prog(deleted_call(implicit_copy, C, none)) )
     ;   true ).
+%% ... AND IN A BODY OF THE LIBRARY'S, WHERE THE CLASS DECLARES A MOVE AND NO COPY, OR A COPY AS DELETED (1.6.196; [class.copy.ctor]/6): `std::vector<
+%% std::unique_ptr<D>> w = v;' and `v.push_back(p);' of an lvalue built, the elements' bytes copied, two owners of one block
+cpp_lib_copy_gone(C) :- nb_getval('$cpp_in_lib', yes), atom(C), \+ nb_current('$cpp_memberwise', yes), ( cpp_sdecl(C, copy_ctor, B) -> B == delete ; cpp_sdecl(C, move_ctor, _) -> true ; cpp_sdecl(C, move_assign, _) ), !.
 %% ... AND FROM AN XVALUE (0.258): the move where it is a candidate, else the copy it falls to ([over.match.funcs]/8: a defaulted move
 %% defined as deleted is none) -- refused where the move is declared deleted, or the copy is deleted as declared or implicitly: `S b =
 %% std::move(a)' over `struct S { M m; }' with M's move deleted lowered a's bytes, and the safe part refused a move of a non-owner
@@ -456,7 +459,7 @@ cpp_slot_pure(C, M, K) :- cpp_class(C, cls(B, _, Ms, _, _, _)),   % the slot's i
 cpp_ctor(C, Args, _) :- cpp_deleted_ctor_check(C, Args), cpp_void_ctor_check(C, Args), cpp_plain_ctor_check(C, Args), fail.   % a deleted constructor the arguments choose, or a deleted copy, is refused first (0.257); a void argument fits none (1.6.14)
 cpp_ctor(C, _, _) :- \+ nb_current('$cpp_base_ctor', yes), '$cpp_bad_layout'(C, V), !, cpp_refuse(0, empty_virtual_base_moved(C, V)).   % A COMPLETE OBJECT OF A CLASS THIS MODEL LAYS OTHERWISE than the ABI (0.235; cpp_empty_vbases_laid/3): refused by name where it is built
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C, Cat), !,   % THE CLASS'S OWN VALUE takes its COPY or MOVE constructor, written or implicit, and never another constructor taking a class ([over.best.ics]): `ostreambuf_iterator(ostream_type &)' had taken an ostreambuf_iterator in the copy road's aggregate, and the stream buffer's pointer was the iterator's bytes
-    cpp_not_abstract(C),
+    cpp_not_abstract(C), ( Cat == lvalue, E0 \= move(_), cpp_lib_copy_gone(C) -> cpp_refuse_prog(deleted_call(implicit_copy, C, none)) ; true ),
     (   cpp_class(C, cls(_, _, Ms, _, _, _)), findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_copy_or_move(C, Ps), cpp_method_viable(C, Qs, Ps) ), Cands), Cands \== []
     ->  cpp_as_callee(C, cpp_pick(Cands, [E0], Ps)), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name)
     ;   ( ( E0 = move(_) ; Cat == rvalue ) -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, Name) ).
@@ -791,7 +794,7 @@ cpp_aggregate_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor
 %% cpp_implicit_ctor_needed/1's, and a local's and a global's braces went on as C's: `Z z = {1, 2}' over `struct Z { int a; Y
 %% y; }' with `Y(int j) : v(j * 10)' stored the 2 into y's bytes, a SILENT WRONG ANSWER, and an empty Y was `excess elements
 %% in struct initializer'. A temporary's road asked this already (cpp_temporary/4)
-cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_elem_class(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_agg_member_constructs(MC) ), !.   % at any depth (1.6.196)
+cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_elem_class(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_dtor(MC, _) -> true ; cpp_agg_member_constructs(MC) ), !.   % at any depth, and one that is destroyed (1.6.196)
 %% an array's element that its initializer makes: a class with constructors, one with a destructor, and an aggregate that holds a member which
 %% constructs (1.6.196): `A a[2] = {{5}, {"z"}};' over `struct A { W w; int k = 4; };' and a W of `W(long)' and `W(const char *)' took the items' bytes --
 %% W's constructor never run, the literal's address in the long, k zero -- with no word

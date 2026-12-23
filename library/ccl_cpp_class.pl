@@ -361,14 +361,26 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
             ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0),
-              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Args)), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
+              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs) ),
             Ctors),
     findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
             ( member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
-              cpp_named_params_t(Ps0, 1, Ps1, Args), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
+              cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs) ),
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% EACH ARGUMENT IS HANDED ON AS IT CAME ([class.inhctor.init]/1: the base's constructor is called with the arguments themselves; group F): a
+%% parameter that is an rvalue reference, a pack of forwarding references among them, was handed as the lvalue that its name is, so libc++'s
+%% optional, whose storage inherits its constructors three levels deep, copied where clang++ moves, and a type of no copy was refused. A name of a
+%% type that an instance settles is cast to `T &&', which collapses over an lvalue reference; a scalar's value stays as it is.
+cpp_inh_quals(Qs0, Qs) :- findall(Q, ( member(Q, Qs0), ( Q == explicit ; nonvar(Q), Q = explicit(_) ; Q == constexpr ; Q == consteval ) ), Qs).   % ... constexpr where the base's is ([dcl.constexpr]/1)
+cpp_inh_args([], [], _, []).
+cpp_inh_args([P|Ps], [A0|As0], TNs, [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_inh_arg(T, A0, TNs, A), cpp_inh_args(Ps, As0, TNs, As).
+cpp_inh_arg(pack(T), pack(I), TNs, pack(A)) :- !, cpp_inh_arg(T, I, TNs, A).
+cpp_inh_arg(rref(Qs, T), I, TNs, A) :- !, ( T = base(_, [typedef(P)]), atom(P), memberchk(P, TNs) -> A = ccast(static, rref(Qs, T), I) ; A = move(I) ).
+cpp_inh_arg(base(Q, [typedef(P)]), I, TNs, ccast(static, rref([], base(Q, [typedef(P)])), I)) :- TNs \== [], !.
+cpp_inh_arg(base(_, [typedef(P)]), I, _, move(I)) :- atom(P), cpp_class(P, _), !.
+cpp_inh_arg(_, I, _, I).
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
 %% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4

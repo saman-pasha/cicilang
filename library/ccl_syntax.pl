@@ -5001,7 +5001,7 @@ ccl_dtor_body(Env, Body) --> ccl_fn_body(Env, [], Body).
 ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_catches(Env, Cs), ccl_pop_scope.
 ccl_ctor_inits(Env, Inits) --> ccl_p(':'), !, ccl_init_list(Env, Inits).
 ccl_ctor_inits(_, []) --> [].
-ccl_init_list(Env, [I|Is]) --> ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X], X \= pack(_) -> As = ['$braced'(X)] ; As0 = [pack(X)] -> As = ['$braced'(pack(X))] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
+ccl_init_list(Env, [I|Is]) --> ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X|Xs] -> As = ['$braced'(X)|Xs] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
     ( ccl_p(','), !, ccl_init_list(Env, Is) ; { Is = [] } ).
 %% A MEMBER INITIALIZER'S DESIGNATED BRACED LIST (C++20, [class.base.init]/7, [dcl.init.aggr]/3.1; 0.201): `__containers_{.keys =
 %% std::move(__key_cont), .values = std::move(__mapped_cont)}' of libc++ 21's flat_map is ONE argument, the list itself with its

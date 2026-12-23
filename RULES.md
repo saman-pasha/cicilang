@@ -10104,6 +10104,45 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   qualifiers, so a specialization for T alone, with no `<utility>`, is none for `const auto [x, y] = t;`, which binds
   the members. decltype of a name of `const auto [a, b] = pair;` was `int` for `const int`
   (`cpp_binding_elem_type/4`). Fixtures `ownbind1.cpp` to `ownbind3.cpp`. (1.6.196)
+- A LIBRARY CLASS'S DELETED COPY IS REFUSED IN THE LIBRARY'S BODIES TOO (1.6.196; [class.copy.ctor]/6;
+  `cpp_lib_copy_gone/1`): a class of the library that declares a move and no copy, or a copy as deleted, was asked in
+  the program's code alone, so `std::vector<std::unique_ptr<D>> w = v;` and `v.push_back(p);` of an lvalue built, the
+  elements' bytes copied and each block freed twice, with no word. It is clang++'s `call to implicitly-deleted copy
+  constructor of 'std::unique_ptr<D>'` at the program's line, where clang++ names libc++'s line and the
+  instantiations. Fixtures `libcopy1.cpp`, `libcopy2.cpp`. (1.6.196)
+- THE BRACES OF A MEMBER INITIALIZER OVER AN AGGREGATE ARE ITS LIST AT EVERY LEVEL (1.6.196; [class.base.init]/7,
+  [dcl.init.list]/3.4; `cpp_braced_agg/2`, `cpp_base_agg/6`, `cpp_agg_in_place/6`): `: n{3, 5}` over `struct B { int
+  x; int y = 4; };` was `no matching constructor` below C++20, and a base's, `: B{3}` and `: S{1, 2}` of a plain
+  struct, `not lowered yet: base_constructor(B)` at every level. The reader marks the list's first item
+  (`'$braced'(X)`, a pack's too), and the aggregate's list goes on as `'$agg_list'(Items)`. A member or a base that
+  holds an object with a constructor or a destructor is the prvalue `P{...}` itself, made where it lies
+  (`'$cpp_make'(Place, T, E)`), so an item `D{63}` is the member, where it was a temporary that died at once; a member
+  of any class given a prvalue of the class is that prvalue (`cpp_own_item/2`). `S{}` and `S()` over a base with no
+  constructor are zero, which left garbage with no word. Parentheses over an aggregate are C++20's: below it `: p(1,
+  2)` and `: B(3)` are clang++'s `no matching constructor for initialization of 'P'`, which built. Fixtures
+  `agginit1.cpp` to `agginit5.cpp`. (1.6.196)
+- BRACES AROUND ONE VALUE OF THE AGGREGATE ITSELF ARE THE VALUE (1.6.196; [dcl.init.list]/3.2, CWG 1467;
+  `cpp_own_brace_vars/3`, `cpp_temp_copy/2`, `ir_own_brace/2`): `P q{p};`, `P q = {mk()};`, `P{p}`, `new P{p}`, `{{p},
+  q}` in an array and `: b{x}` over an aggregate class and a plain struct were the first member's item, `assigning to
+  'int' from incompatible type 'P'`, for a local, a global, a static, a constexpr object and a member. A declaration
+  goes on as `P q = p;`; the lowering reads a nested list of one record's value so in C++ alone. `N q({S{9}, 1});` is
+  the object of the list (`cpp_paren_list_agg/1`). Fixtures `ownbrace1.cpp`, `ownbrace2.cpp`, `ownbrace3.cpp`,
+  `parenlist1.cpp`. (1.6.196)
+- A TEMPORARY OF AN AGGREGATE WITH A DESTRUCTOR IS DESTROYED, AND NONE THAT NOTHING MADE IS (1.6.196;
+  [class.temporary]/4; `cpp_temporary/4`, `cpp_temps_were/1`, `cpp_agg_dmis/4`): `f(D{1})`, `D{8};`, `D{}` and
+  `mk(5).v + D{6}.v` over `struct D { int v; ~D(); };` were literals whose destructor never ran. A walk that asks an
+  expression's type alone leaves the statement's temporaries as they were, and a default member initializer is walked
+  where its member takes no item: `N q{S(1), S(2)};` over `struct N { S a; S b = S(7); };` destroyed at the
+  statement's end a temporary for the 7 that nothing had made, with no word. Fixtures `aggtemp1.cpp`, `aggtemp2.cpp`,
+  `aggtemp3.cpp`. (1.6.196)
+- AN INHERITED CONSTRUCTOR HANDS ITS ARGUMENTS ON AS THEY CAME (1.6.196; [class.inhctor.init]/1; `cpp_inh_args/4`,
+  `cpp_inh_quals/2`): an rvalue reference by a move, a forwarding reference and a pack of them by `static_cast<T &&>`,
+  a value of a class moved. Each was the lvalue that a parameter's name is, so `std::optional<T> o = T(5);`, whose
+  storage inherits its constructors three levels deep, copied the T where clang++ moves it, with no word. The
+  inherited constructor is constexpr or consteval where the base's is, and a memberwise copy constructor is no
+  function that a constant evaluation refuses: `constexpr B b(3);` over `using A::A;` and `constexpr H h(b1);` over `:
+  b(x)` were `must be initialized by a constant expression`. Fixtures `inhctor1.cpp`, `inhctor2.cpp`, `copycx1.cpp`.
+  (1.6.196)
 
 ## Templates
 
@@ -23798,6 +23837,13 @@ in the first topic (The ccllib gate).
   array of characters alone, so of an array of arrays it is the first element's: C's `char m[2][2][3] = {"ab", "cd",
   "ef"};` gave m[1][0] the wrong literal, with clang's warning of excess elements that clang does not say. Fixtures
   `elide4.c`, `elide5.c`, `elide6.cpp`. (1.6.196)
+- A UNION'S VALUE WHERE ANOTHER TYPE IS NEEDED IS REFUSED AS A STRUCT'S IS (1.6.196; C17 6.5.16.1/1, [conv];
+  `ir_union_misfit/2`, `ir_union_tag/2`): a union's LLVM type is a literal one, `{ i64 }`, which the rule of a
+  record's named type passed over, so `p = un;` and `int x = un;` were LLVM's parser's `invalid cast opcode`, `un + 1`
+  `type(unknown)`, and in C++ `f(un)` and `un = 3` built, the bits taken. The words are clang's of each site, and
+  C++'s assignment to a plain struct or union has the notes of its implicit operators (`ir_assign_notes/3`). C++'s
+  words name a union `'Un'` and a pointer to a struct `'St *'` (`ir_records_bare/2`). Fixtures `unionval1.c`,
+  `unionval2.cpp`. (1.6.196)
 
 ## Time and memory
 
@@ -26243,11 +26289,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - THE LIMITS OF 0.258'S RULES. A deleted constructor that the program's class meets in the library's body is refused
   in other words than clang++'s: cicilang names the deleted constructor at the program's line, clang++ the failed
-  `std::__construct_at` at libc++'s; and a library class's own deleted members are asked in the program's code alone.
-  What 1.6.196 leaves of the constant expressions: a static data member's initializer in its class and a bit-field's
-  width that are no constant expressions are taken; a call of a C library function in one has no note of its
-  declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the program is
-  refused, as clang++ refuses it, in a constexpr variable alone.
+  `std::__construct_at` at libc++'s; and a library class's own deleted members but a copy constructor are asked in the
+  program's code alone. What 1.6.196 leaves of the constant expressions: a static data member's initializer in its
+  class and a bit-field's width that are no constant expressions are taken; a call of a C library function in one has
+  no note of its declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the
+  program is refused, as clang++ refuses it, in a constexpr variable alone.
 - THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.69 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
   guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls,
   conditionals, operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and
