@@ -516,6 +516,8 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.197 | a stage of the whole Not done list (area C), saved while the work goes on, each change named in its entry | each line of the areas' lists (158) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.198 | a stage of the whole Not done list (area G), saved while the work goes on, each change named in its entry | each line of the areas' lists (224) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.199 | a stage of the whole Not done list (area J), saved while the work goes on, each change named in its entry | each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.200 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | each line of area A's list (168) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.201 | a stage of the whole Not done list (areas A, F), saved while the work goes on, each change named in its entry | each line of the lists of areas A, F and P (201) and 60 of the other areas' by chance, all against clang 23, a sample of the run fixtures, 44 C and 17 C++ programs, and five programs of std::format and enumerations, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -39966,3 +39968,87 @@ first, whichever stage brought it to main. This stage holds what area J gave:
 What was seen of it: each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a
 sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over
 it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.200 — the Not done list, a stage
+
+**1.6.200: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area A gave:
+
+1. wip: unused definitions of own headers lowered into nothing, pointer conversions of static initializers, conditionals
+   and floating comparisons in them
+2. wip: library headers under a pack cap, the tables' time (EOF, NULL, a guarded header again), a typedef declared again
+   with another alignment
+3. wip: format macros in templates, two-phase calls, void at file scope, duplicate parameters of a declaration, faults
+   in own headers at their file
+4. wip: folds of own headers
+5. wip: own headers' tokens and literals asked as the file's, macro notes of undeclared names, 21 library functions, the
+   walks of nested macros once each
+6. #pragma clang and GCC diagnostic by the text's order; fixtures of the headers' text, the folds, the macro notes, the
+   library's functions
+7. RULES.md: the stream, the lines that carry their file, the tables' time, the pack caps of library headers, the
+   diagnostics' pragmas, the static initializers, the typedefs' alignments; what is done leaves Not done
+8. A name that nothing declares in a template is the definition's error (A54); an unused definition of an own header
+   leaves nothing in the module, proved by k184b
+9. area A: a stop in an item that two files write, an enumerator's value before a stray token (A21, A27)
+10. area A: a guarded -isystem header included twice, the place of the table that gives a macro's value
+11. wip: -isystem's headers in the stream
+12. area A: -isystem's headers are the file's text (A39); a library path's tables by the reader gate's k184c; a header's
+    Mach-O section said once
+13. area A: each undeclared name of a template's definition, once
+14. area A: the depth of #includes once, area J's clause that the merge lost
+15. area A: clang's correction of println to printf (A5)
+16. area A: a template's names by the program's own using-directives, builtins that this compiler has not in an unused
+    function of a header
+17. area A: a using-directive alone lets a template's name pass
+18. area A: each call's own correction to printf
+19. area A: the rules' version
+20. library/ccl_recover.pl among the files that the flow gate charts and in CLAUDE.md's list
+
+What was seen of it: each line of area A's list (168) and 60 of the other areas' by chance, all against clang 23, and a
+sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over
+it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.201 — the Not done list, a stage
+
+**1.6.201: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas A, F gave:
+
+1. P: what a run only adds to is a key an entry -- the lowering's body, strings, globals, functions and structs, the
+   enumerators, the named caches, the program's names, the check's labels; an enumerator declared by its enum's tag; a
+   long scope's older names apart
+2. P: the labels of a body in one walk, a set's question makes no bucket, the macros that a file's macros reach asked
+   once a kind
+3. P: the redefinition walk's names in named tables, C23's constexpr objects in one walk of the tokens, a name's
+   functions asked once by the rule of a call that none fits
+4. P: a designated list's slots in one pass, the enumerators of a C++ file's units in one walk
+5. P: a union's member given last is a global's, a list's designators asked once by its cut, the #define lines walked
+   beside the skipped groups
+6. P: the rules of the logs, the named tables, the scopes' chunks and the enumerators; the fixtures
+7. P: a chain of logical operators walked once by the unsequenced walk and the CFG's, and the type of two operands of
+   one plain type
+8. P: a logical operator's two sides from its operands' alone; fixtures of the chains, the designated places and the
+   skipped groups
+9. P: the steps that the comments name are the engine's own; the rules of the chains, the designated places and the
+   growth check
+10. P: what stays the square of a form's length, in Not done
+11. area A: atomic max and min, test_and_set and clear, the type of an atomic built-in's value
+12. area A: merge of the trunk (1.6.199); the atomics' version
+13. area A: an unused function's entries in the named tables go after it (the merge with area P refused valid programs)
+14. P: the names that a header's table may take and the skipped groups are logs, the overrides' walk tells a new place
+    by one native walk
+15. An alias of an enumeration names its enumerators (std::format over libc++ 23 builds again), and the constant
+    evaluator's operations and stores are of their types
+16. area A: a line of the list that calls sin links -lm, as clang asks
+
+What was seen of it: each line of the lists of areas A, F and P (201) and 60 of the other areas' by chance, all against
+clang 23, a sample of the run fixtures, 44 C and 17 C++ programs, and five programs of std::format and enumerations,
+each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once,
+over the finished list.

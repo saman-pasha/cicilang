@@ -197,6 +197,7 @@ cpp_static_fp_shape(C, N, E, T) :- catch(( ccl_type_of(E, ET), ir_fp_global(ET, 
 %% means 256 | 4 = 260, `setf(fixed, floatfield)' masked the flag away, and `std::fixed' did nothing. Such an
 %% initializer is folded in the class's words (the clause below), never raw.
 cpp_shadowing_static(C, E) :- cpp_id_in(E, N), ccl_enum_value(N, _), cpp_own_static(C, N), !.
+cpp_shadowing_static(C, E) :- ck_sub_term(scoped(P, N), E), atom(N), is_list(P), cpp_enum_class_alias(C, P, _), !.   % ... AND THE CLASS'S ALIAS OF AN ENUMERATION is read in the class's words too (1.6.196): `static constexpr int v = (int)E::none;' over `using E = typename T::Q;'
 cpp_id_in(id(N), N) :- !.
 cpp_id_in(E, N) :- compound(E), E =.. [_|As], member(A, As), cpp_id_in(A, N).
 cpp_own_static(C, N) :- cpp_sinit(C, N, _), !.

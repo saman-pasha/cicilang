@@ -60,7 +60,7 @@ cpp_expr(Ctx, id(N), E) :- nb_current('$cpp_anon_bits', yes), atom(N), cpp_anon_
 %% integer constant is its value
 cpp_expr(_, addr(scoped(P, N)), addr(id(G))) :- atom(N), cpp_hidden_global(P, N, T), !, cpp_glob_alias(N, T, G).
 cpp_expr(Ctx, call(scoped(P, N), As), E) :- atom(N), cpp_hidden_global(P, N, T), !, cpp_glob_alias(N, T, G), ( catch(cpp_class_of_type(T, _), _, fail) -> cpp_expr(Ctx, call(member(id(G), operator('()')), As), E) ; cpp_expr(Ctx, call(id(G), As), E) ).   % `n::fp(3)' of a pointer to a function or an object with an operator()
-cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_enumerator(P, N, V), !, ( cpp_ns_enum_tag(P, N, _, Tag) -> E = cast(base([], [typedef(Tag)]), int(V)) ; nb_getval('$ccl_enums', L), ccl_enumerator_tag(N, L, Tag) -> E = cast(base([], [typedef(Tag)]), int(V)) ; E = int(V) ).   % an enumerator hidden so, its value
+cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_enumerator(P, N, V), !, ( cpp_ns_enum_tag(P, N, _, Tag) -> E = cast(base([], [typedef(Tag)]), int(V)) ; ccl_enumerator_tag(N, Tag) -> E = cast(base([], [typedef(Tag)]), int(V)) ; E = int(V) ).   % an enumerator hidden so, its value
 cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_through(P, N, T), !, cpp_glob_accessor(N, T, G), E = call(id(G), []).   % a reference and a thread's object, by a function that gives it
 cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_global(P, N, T), !, ( catch(ccl_named_constant(N, V), _, fail), integer(V) -> E = cast(T, int(V)) ; cpp_glob_alias(N, T, G), E = id(G) ).
 cpp_expr(Ctx, X, E) :- nb_current('$cpp_anon_bits', yes), ( X = id(N), atom(N), \+ cpp_local(N) -> true ; X = scoped(_, N), atom(N) ), !,   % ... a namespace's, after the lookup of the name (1.6.193)
@@ -568,13 +568,13 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
 %% and a conditional or a comma whose operands are, a cast and a value of the type are its own
 cpp_enum_place(base(_, [X]), Tag) :- compound(X), ( X = enum(Tag, _) ; X = enum_class(Tag, _) ), atom(Tag), Tag \== anon, !.
 cpp_enum_misfit(B, RB, EA, TB, TB1) :- \+ cpp_enum_source(B, RB, EA), RB = base(_, S), is_list(S), ( ccl_is_integer(RB) ; ccl_is_float(RB) ; memberchk(bool, S) ; cpp_enum_place(RB, _) ),
-    \+ memberchk(nullptr_t, S), ( B = id(N), atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, T2), atom(T2) -> TB1 = base([], [typedef(T2)]) ; TB1 = TB ).
+    \+ memberchk(nullptr_t, S), ( B = id(N), atom(N), ccl_enumerator_tag(N, T2), atom(T2) -> TB1 = base([], [typedef(T2)]) ; TB1 = TB ).
 cpp_enum_source(_, RB, EA) :- cpp_enum_place(RB, E), E == EA, !.
-cpp_enum_source(id(N), _, EA) :- atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, T), T == EA, !.
+cpp_enum_source(id(N), _, EA) :- atom(N), ccl_enumerator_tag(N, T), T == EA, !.
 cpp_enum_source(cast(T, _), _, EA) :- catch(ccl_resolve_type(T, R), _, fail), cpp_enum_place(R, E), E == EA, !.
 cpp_enum_source(cond(_, X, Y), _, EA) :- cpp_enum_arm(X, EA), cpp_enum_arm(Y, EA), !.
 cpp_enum_source(comma(_, Y), _, EA) :- cpp_enum_arm(Y, EA), !.
-cpp_enum_words_value(id(N), int(0)) :- atom(N), nb_current('$ccl_enums', L), ccl_enumerator_tag(N, L, _), !.   % an enumerator is a prvalue ([expr.prim.id.unqual]/3), `an rvalue of type 'N''
+cpp_enum_words_value(id(N), int(0)) :- atom(N), ccl_enumerator_tag(N, _), !.   % an enumerator is a prvalue ([expr.prim.id.unqual]/3), `an rvalue of type 'N''
 cpp_enum_words_value(B, B).
 cpp_enum_arm(X, EA) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), cpp_enum_source(X, R, EA), !.
 %% ... WHAT THE RULE KEEPS BESIDE (mended before the chain, over the net's fixtures): an anonymous enumeration's place, which no
@@ -763,7 +763,7 @@ cpp_enum_operand(X) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_u
 %% an operand whose type is the program's own words
 cpp_sure_operand(X) :- X =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, float, bool, str]), !.
 cpp_sure_operand(nullptr) :- !.
-cpp_sure_operand(id(N)) :- !, atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ), ( N == this -> true ; catch(ccl_declared(N, _), _, fail) -> true ; nb_current('$ccl_enums', L), memberchk(N-_, L) ).   % an enumerator's type is its enumeration's
+cpp_sure_operand(id(N)) :- !, atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ), ( N == this -> true ; catch(ccl_declared(N, _), _, fail) -> true ; ccl_en_find(N, _) ).   % an enumerator's type is its enumeration's
 cpp_sure_operand(cast(_, _)) :- !.
 cpp_sure_operand(scoped(Path, N)) :- !, atom(N), is_list(Path), \+ memberchk(nonclass(_), Path), \+ catch(cpp_scope_class(Path, _), _, fail),   % a namespace's object by its qualified name, which the desugaring keeps (1.6.69)
     \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ), catch(ccl_type_of(scoped(Path, N), T), _, fail), T \== unknown.
@@ -1404,7 +1404,7 @@ cpp_delete_array(G, X, E) :- cpp_delete_pointee(X, T), cpp_delete_operand(X, Pre
 cpp_array_cookie(T, Ck) :- cpp_class_of_type(T, C), ( cpp_dtor(C, _) -> true ; cpp_usual_delete(no, 'delete[]', T, nullptr, int(0), _, cls(Sh)), memberchk(size, Sh) ), !,
     ( ccl_resolve_type(T, RT), ccl_size_align(RT, _, Al) -> true ; Al = 8 ), Ck is max(8, Al).
 cpp_array_cookie(_, 0).
-cpp_local(N) :- ccl_locals(Fs), member(F, Fs), memberchk(N-_, F), \+ cpp_qualified_hides(N), !.
+cpp_local(N) :- ccl_fr_find('$ccl_scope', N, _), \+ cpp_qualified_hides(N), !.
 %% A QUALIFIED NAME FINDS NO LOCAL ([basic.lookup.qual]; 1.6.27): `n::g(2)' beside `double g' is flattened to a call of the
 %% bare name, whose roads asked the local -- a template's took none of them, and the call was `call(id(g))'. The name is
 %% hidden from cpp_local/1 while its call resolves, in the scope that it was called in: an instance's body is walked in
@@ -1424,8 +1424,8 @@ cpp_global_callee(E, E).
 %% stood beside <chrono>: the call went to the file's `floor', chrono's template, and `stdabs.cpp', `fmtchrono.cpp' and
 %% `fmtchrono2.cpp' were `template_argument_free('_Rep')' and a failed static assertion from 1.6.34 on. A block's declaration
 %% of a function names the file's function itself
-cpp_local_object(N) :- ccl_locals(Fs), member(F, Fs), memberchk(N-LT, F), !, \+ catch(ccl_resolve_type(LT, fn(_, _, _)), _, fail).
-cpp_local_fn_pointer(F) :- cpp_local(F), ccl_locals(Fs), member(Fr, Fs), memberchk(F-T, Fr), !, catch(ccl_resolve_type(T, R), _, fail),
+cpp_local_object(N) :- ccl_fr_find('$ccl_scope', N, LT), !, \+ catch(ccl_resolve_type(LT, fn(_, _, _)), _, fail).
+cpp_local_fn_pointer(F) :- cpp_local(F), ccl_fr_find('$ccl_scope', F, T), !, catch(ccl_resolve_type(T, R), _, fail),
     ( R = ptr(_, X) ; R = ref(_, X) ; R = rref(_, X) ), catch(ccl_resolve_type(X, fn(_, _, _)), _, fail), !.
 %% the way to a member: o.$base...n by value, p->n or p->$base...n through a pointer
 cpp_hops(X, [], X) :- !.
@@ -1810,8 +1810,10 @@ cpp_call_value(Ctx, F, As, E) :- cpp_expr(Ctx, F, F1), ( cpp_temp_call(F1, As, E
 %% FUNCTION BY ITS SYMBOL is no program's call (1.6.31; cpp_alloc_sym/3): a delete-expression of a type of new-extended
 %% alignment hands its alignment as the integer that it is, and since 1.6.28 asked its test after the best overload's
 %% choice, `delete[] w' over the program's `operator delete[](void *, std::size_t, std::align_val_t)' was `no matching
-%% function for call to '_ZdaPvmSt11align_val_t'' (`alignnew.cpp', found by 1.6.28's nets)
-cpp_no_overload_fits(F, As) :- nb_getval('$cpp_in_lib', no), atom(F), \+ cpp_local(F), \+ cpp_alloc_sym(_, _, F), catch('$cpp_fn'(F, _, _, _, _), _, fail), length(As, N),
+%% function for call to '_ZdaPvmSt11align_val_t'' (`alignnew.cpp', found by 1.6.28's nets). That the name has a function is asked
+%% once (1.6.196): the rule was asked again for each overload of the name where one of them fits, 20 overloads each called
+%% once 4,200 pairs of a parameter and an argument, the cube of their number
+cpp_no_overload_fits(F, As) :- nb_getval('$cpp_in_lib', no), atom(F), \+ cpp_local(F), \+ cpp_alloc_sym(_, _, F), once(catch('$cpp_fn'(F, _, _, _, _), _, fail)), length(As, N),
     cpp_callee_rule(F, \+ ( catch('$cpp_fn'(F, _, Ps, _, O), _, fail), \+ cpp_fn_hidden(F, O, As), cpp_fn_arity_fits(Ps, O, N), \+ cpp_int_ptr_misfit(Ps, As), \+ cpp_two_conv_misfit(Ps, As) )), !.
 %% ... OR A CLASS PARAMETER THAT ITS ARGUMENT FITS ONLY THROUGH TWO USER CONVERSIONS ([over.best.ics]/4; 1.6.114): `h(Tag{6})' over
 %% `void h(Plain)' or `void h(const Plain &)', `Plain(int)' and `Tag::operator int()', is `no matching function for call to 'h'',

@@ -1,0 +1,11 @@
+enumalias|r|enumalias1.cpp|
+enumalias|r|enumalias2.cpp|
+enumalias|r|enumalias3.cpp|
+enumalias|r|enumalias4.cpp|
+enumalias|r|enumalias5.cpp|
+enumalias|r|enumalias6.cpp|
+cxarith|r|cxarith1.cpp|-std=c++20
+cxarith|r|cxarith2.cpp|-std=c++20
+cxarith|r|cxarith3.cpp|-std=c++20
+cxarith|r|cxarith4.cpp|-std=c++20
+cxarith|r|cxarith5.cpp|-std=c++20
