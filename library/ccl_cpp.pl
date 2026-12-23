@@ -960,7 +960,7 @@ cpp_d0_strong([function(L, linkonce, R, D0, Ps, V, B)|Is0], [function(L, none, R
 cpp_d0_strong([I|Is0], [I|Is]) :- cpp_d0_strong(Is0, Is).
 cpp_item_defines(Is, K) :- member(I, Is), ( I = function(_, _, _, K, _, _, B), atom(K), B \== none ; I = namespace(_, _, Js), is_list(Js), cpp_item_defines(Js, K) ; I = extern_c(_, Js), is_list(Js), cpp_item_defines(Js, K) ).
 cpp_table_link(C, Name, Ds, Sto) :- \+ cpp_lib_class(C),
-    \+ catch('$cpp_lname'(C, _, _), _, fail), catch(cpp_class_scope(C, Path, _), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ),
+    \+ catch('$cpp_lname'(C, _, _), _, fail), catch(cpp_class_scope(C, Path, _), _, fail), \+ memberchk('$anon', Path),
     catch(cpp_rtti_name(C, RN), _, fail), atom(RN), atom_concat('_ZTV', RN, Sym), \+ '$cpp_ita_sym'(_, Sym),
     ( catch('$cpp_poly_extra'(C, _, _), _, fail) -> cpp_vt_group_secs(C, Secs) ; Secs = [] ),
     (   ( catch('$cpp_inst'(C, _), _, fail) ; catch('$cpp_iname'(_, _, C), _, fail) ) -> Sto = linkonce
@@ -1251,7 +1251,7 @@ cpp_note_fns([_|Is]) :- cpp_note_fns(Is).
 %% they had. The desugaring keeps its own names; the lowering asks the table at a symbol (ir_gname/3): the name of the
 %% function where it has one definition of its name, `F.Key' where the name is overloaded (cpp_fn_name/4)
 cpp_note_itas([], _).
-cpp_note_itas([namespace(_, N0, Js)|Is], P) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon, \+ cpp_anon_seg(N) -> append(P, [N], P1), cpp_note_itas(Js, P1) ; true ), cpp_note_itas(Is, P).   % AN UNNAMED NAMESPACE, `_GLOBAL__N_1' since 0.192, keeps its names (1.6.146): its functions are each unit's own, and two units defined them twice at the link
+cpp_note_itas([namespace(_, N0, Js)|Is], P) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon -> append(P, [N], P1), cpp_note_itas(Js, P1) ; true ), cpp_note_itas(Is, P).   % AN UNNAMED NAMESPACE'S TOO (1.6.196), `_ZN12_GLOBAL__N_11fEi', each `internal' (ir_sym_unit_own/1): they kept their names from 1.6.146 on
 cpp_note_itas([include(_, _, file(_, raw, unit(Js)))|Is], P) :- !, cpp_note_itas(Js, P), cpp_note_itas(Is, P).   % the program's own header, read whole
 cpp_note_itas([function(_, Sto, R, N, Ps, V, _)|Is], P) :- atom(N), !, ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(Sto, R, N, Ps, V, P) ), cpp_note_itas(Is, P).   % AN ASM LABEL NAMES THE SYMBOL (1.6.146): `int gm_seven() asm("gm_impl");' was called as `_Z8gm_sevenv'
 cpp_note_itas([function(_, Sto, _, operator(Op), Ps, V, _)|Is], P) :- !, cpp_note_op_ita(Sto, Op, Ps, V, P), cpp_note_itas(Is, P).
@@ -1280,7 +1280,7 @@ cpp_ita_short(N, _, N).
 cpp_note_op_ita(Sto, Op, Ps, V, P) :- is_list(Ps), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), !, catch(cpp_note_op_ns(N, Ps, P), _, true), cpp_note_ita_(Sto, N, free_op(Op), Ps, V, P).
 cpp_note_op_ita(_, _, _, _, _).
 %% ... and its namespace's path, a function that ordinary lookup finds there (cpp_op_hidden/4, 1.6.196)
-cpp_note_op_ns(N, Ps, P) :- cpp_params_key(Ps, K), cpp_ns_named_path(P, NP), ( catch('$cpp_op_ns'(N, K, NP), _, fail) -> true ; assertz('$cpp_op_ns'(N, K, NP)) ).
+cpp_note_op_ns(N, Ps, P) :- cpp_params_key(Ps, K), cpp_ns_named_path(P, NP0), cpp_named_segs(NP0, NP), ( catch('$cpp_op_ns'(N, K, NP), _, fail) -> true ; assertz('$cpp_op_ns'(N, K, NP)) ).
 %% ... the names: `F.Key' always, and F alone where one key of it is noted
 %% ... AND A METHOD OF A CLASS OF THE PROGRAM, static or not, by its class's chain and its const (1.6.140; the road of an
 %% alias's target, cpp_own_itanium_fn/2): its internal name takes the symbol. A template's member and a local class's
@@ -1343,7 +1343,7 @@ cpp_ita_guard_of(N, Tg) :- \+ '$cpp_ita_sym'(N, _), \+ sub_atom(N, _, _, _, '.')
 %% (cpp_own_itanium_var/2); they were `v' and `S.k', and a unit that clang++ built defined neither. An object of an anonymous
 %% namespace and one of C linkage keep their names
 cpp_ita_ns_object(K, Tg) :- catch(ccl_gdeclared(K, T), _, fail), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ cpp_c_name(K),
-    cpp_plain_ns_name(K, N, NP), NP \== [], \+ ( member(Seg, NP), ( Seg == '$anon' ; cpp_anon_seg(Seg) ) ), cpp_ita_prefix(NP, [], [], PT, _), cpp_ita_member_name(N, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Tg).
+    cpp_plain_ns_name(K, N, NP), NP \== [], \+ memberchk('$anon', NP), cpp_ita_prefix(NP, [], [], PT, _), cpp_ita_member_name(N, MT), atomic_list_concat(['_ZN', PT, MT, 'E'], Tg).
 %% ONE SYMBOL, ONE NAME (1.6.148): two instances of one C++ type that the desugaring holds apart, `green<Color>' and
 %% `green<ColorT>' over `typedef Color ColorT', or `B<Color>' and `B<ColorT>', took one symbol, `_Z5greenI5ColorEiv', and
 %% LLVM said `invalid redefinition'; the second keeps the desugaring's name, as both did before
@@ -1361,7 +1361,7 @@ cpp_note_inline_defs(Items) :- forall(( member(I, Items), nonvar(I), I = functio
     assertz('$cpp_inline_def'(N))).
 cpp_ita_local_odr(C, Ns) :- ( cpp_lodr(C) -> forall(( member(N, Ns), \+ '$cpp_ita_odr'(N) ), assertz('$cpp_ita_odr'(N))) ; true ).
 cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_lname'(C, _, _), _, fail),   % a local class's and a closure's are cpp_ita_local_class/2's (1.6.196): a closure in a member of S is enclosed by S, and its call operator was `_ZNK1S910_fvfsaqclEv'
-    catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ).
+    catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path).
 cpp_ita_method_name(C, M, M) :- atom(M), !, M \== C.
 cpp_ita_method_name(C, operator(conv(T0)), operator(conv(T))) :- !, catch(cpp_in_class(C, cpp_resolved_params([param(T0, x)], [param(T, _)])), _, fail).
 cpp_ita_method_name(_, operator(Op), operator(Op)) :- \+ Op = literal(_).

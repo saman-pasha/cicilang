@@ -9240,7 +9240,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ; Name == main -> ir_end(['ret i32 0'])
     ; ir_zero(RL, Z), ir_end(['ret ', RL, ' ', Z]) ),
     ccl_scope_pop,
-    ( ( Sto == static ; ir_gattr_any(Name, Ret, internal_linkage) ) -> Link = 'define internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atomic_list_concat(['define ', Odr, ' '], Link) ; Sto == available_externally -> Link = 'define available_externally ' ; ir_gattr_any(Name, Ret, weak) -> Link = 'define weak ' ; Link = 'define ' ),   % linkonce: a header's class or a template's instance, the same in every unit; GCC's weak (1.6.40)
+    ( ( Sto == static ; ir_gattr_any(Name, Ret, internal_linkage) ; ir_name_unit_own(Name) ) -> Link = 'define internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atomic_list_concat(['define ', Odr, ' '], Link) ; Sto == available_externally -> Link = 'define available_externally ' ; ir_gattr_any(Name, Ret, weak) -> Link = 'define weak ' ; Link = 'define ' ),   % linkonce: a header's class or a template's instance, the same in every unit; GCC's weak (1.6.40)
     ir_vis_word(def, Name, Ret, Link, Vis), ( Naked == yes -> NkA = ' naked noinline' ; NkA = '' ), ir_gattr_section(Ret, ' ', Sec),
     ccl_log_list('$ir_allocas', As), ccl_log_list('$ir_body', B),
     ( nb_getval('$ir_personality', yes) -> Pers = ' personality ptr @__gxx_personality_v0', ir_note_extern('__gxx_personality_v0', raw('declare i32 @__gxx_personality_v0(...)')) ; Pers = '' ),
@@ -9255,7 +9255,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
 %% complete object's, `@_ZN1PC2Ei = alias void (ptr, i32), ptr @_ZN1PC1Ei', of its linkage, so that a clang++ unit that
 %% constructs a base or a member of the class finds them ('$cpp_ita_alias', cpp_member_itas/0)
 ir_ita_alias(Name, Sto, Ret, Params, Var, Sym) :- ccl_lang(cpp), atom(Name), catch('$cpp_ita_alias'(Name, A0), _, fail), !, ir_sym_text(A0, A),
-    ( Sto == static -> Link = 'internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atom_concat(Odr, ' ', Link) ; Link = '' ),
+    ( ( Sto == static ; ir_name_unit_own(Name) ) -> Link = 'internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atom_concat(Odr, ' ', Link) ; Link = '' ),
     ir_fn_sig(Ret, Params, Var, RL, _, PLs0), ir_lls_bare(PLs0, PLs), ir_join(PLs, ', ', PL), ir_vis_word(def, Name, Ret, Link, Vis),
     atomic_list_concat(['@', A, ' = ', Link, Vis, 'alias ', RL, ' (', PL, '), ptr @', Sym], Def),
     ccl_log_add('$ir_gdefs', Def), ir_note_defined(A).
@@ -9367,6 +9367,10 @@ ir_unit_named(N) :- cpp_unit_tag(U), atom_concat('_', U, U1), sub_atom(N, _, _, 
 %% `namespace { template<class T> int at(T) ... }' in two units was one weak instance, and the second unit ran the first's body
 %% ... and a closure's `$_N' and a local class's local name in a function that no other unit holds (1.6.196, cpp_lown_note/2): `call([] {
 %% return 3; })' in two units, at file scope or in two `static int late()', was one `_Z4callI3$_0EiT_', and each unit ran the first's
+%% ... A FUNCTION, AN OBJECT AND A TABLE OF AN UNNAMED NAMESPACE TOO (1.6.196; [basic.link]/4): `_ZN12_GLOBAL__N_11fEi' and `_ZTVN12_GLOBAL__N_11SE'
+%% are `internal', as clang++'s, and so is a function of the file over a class of one, `int g(S &)'. Until then each had external linkage under
+%% a name of the unit's own, which an object's symbols and an optimizer's report showed
+ir_name_unit_own(N) :- ccl_lang(cpp), atom(N), catch('$cpp_ita_sym'(N, S), _, fail), atom(S), ir_sym_unit_own(S), !.
 ir_sym_unit_own(S) :- sub_atom(S, _, _, _, '12_GLOBAL__N_1'), !.
 ir_sym_unit_own(S) :- sub_atom(S, _, _, _, '__anon_'), !.   % an unnamed class's member functions (1.6.196): two units' `struct { int v; int g(); } cfg;' were one weak function
 ir_sym_unit_own(S) :- catch('$cpp_ita_lref'(F), _, fail), sub_atom(S, _, _, _, F), !.
@@ -9427,7 +9431,7 @@ ir_globals([var(N, T, Init)|Vs], Sto) :-
     ;   ( T1 = fn(_, _, _) ; Sto == extern, Init == none ; Sto == typedef ; ccl_gattr_of(T1, weakref(_)) ) -> true   % AN `extern' OBJECT WITH AN INITIALIZER IS ITS DEFINITION (1.6.7; C17 6.9.2/1, [basic.def]/2): `extern int w = 4;' was an undefined symbol at the link
     ;   ( Sto == extern, Init \== none, ( ccl_lang(c) -> true ; \+ ir_const_object_type(T1) ) -> ir_warn(extern_init) ; true ),   % clang's `'extern' variable has an initializer' (1.6.123, -Wextern-initializer): C's each, C++'s that is not const
         ir_sized_type(T, T1, Init, GT0), ir_tent_one(Sto, T1, Init, GT0, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_ptrs(T, Init), ir_ginit_conv_cx(T, Init), ( ir_gconst_typed(Init, GT, LL, C) -> true ; ir_cpp_trace(global_failed(N, GT, Init)), fail ), ir_galign(GT, Al),
-        ( ( Sto == static ; ir_gattr_any(N, T, internal_linkage) ; ir_unit_global(N, T) ) -> Link0 = 'internal global' ; Sto == linkonce -> ir_odr_link(N, Odr), atom_concat(Odr, ' global', Link0) ; ir_gattr_any(N, T, weak) -> Link0 = 'weak global' ; Link0 = 'global' ),   % linkonce: a class's static with its initializer, the same in every unit; GCC's weak (1.6.40)
+        ( ( Sto == static ; ir_gattr_any(N, T, internal_linkage) ; ir_name_unit_own(N) ; ir_unit_global(N, T) ) -> Link0 = 'internal global' ; Sto == linkonce -> ir_odr_link(N, Odr), atom_concat(Odr, ' global', Link0) ; ir_gattr_any(N, T, weak) -> Link0 = 'weak global' ; Link0 = 'global' ),   % linkonce: a class's static with its initializer, the same in every unit; GCC's weak (1.6.40)
         ir_vis_word(def, N, T, Link0, Vis), ( ir_tls(T) -> ir_tls_word(N, T, Tls) ; Tls = '' ),   % _Thread_local, thread_local: one per thread
         ( Vis == '', Tls == '' -> Link1 = Link0 ; sub_atom(Link0, B, _, 0, global), sub_atom(Link0, 0, B, _, Pre), atomic_list_concat([Pre, Vis, Tls, global], Link1) ),
         ( ir_constant_object(N, GT, Init) -> ir_constant_word(Link1, Link) ; Link = Link1 ),   % a const object is a constant (1.6.172)
