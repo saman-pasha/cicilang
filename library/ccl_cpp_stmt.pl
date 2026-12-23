@@ -2054,7 +2054,7 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
-cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !,
+cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !, cpp_own_zero(Place),
     findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
@@ -2140,7 +2140,7 @@ cpp_value_inits([I|Is], ET, Place, L, Inits, Rest) :- cpp_value_init(ET, index(P
 cpp_zero_fill(MT, _, _, Ss, Ss) :- cpp_class_of_type(MT, MC), cpp_empty_class(MC), !.
 cpp_zero_fill(MT, Place, L, Ss, Rest) :- cpp_zero_stmts(L, MT, Place, Ss, Rest).
 %% the bytes of Place zeroed, then, for a type that holds a pointer to a data member, its zero stored over them (0.161; cpp_zero_not_null/3)
-cpp_zero_stmts(L, MT, Place, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Ss0], Ss) :-
+cpp_zero_stmts(L, MT, Place, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Ss0], Ss) :- cpp_own_zero(Place),
     ( cpp_zero_not_null(MT, Place, expr(_, Null)) -> Ss0 = [expr(L, Null)|Ss] ; Ss0 = Ss ).
 %% AN INITIALIZER ALREADY WALKED, marked by the `auto' clause above: the pieces must not walk it a second time --
 %% a statement expression that builds a temporary would have its declaration desugared again and the temporary

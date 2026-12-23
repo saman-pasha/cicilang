@@ -1233,7 +1233,7 @@ cpp_union_member_init(L, Place, MT, Args, [S|Pre], Pre) :-
     (   cpp_class_of_type(MT, MC), cpp_has_ctors(MC)
     ->  length(Args, NA), ( cpp_ctor(MC, Args, CName) -> cpp_fill_defaults(CName, Args, Args1), S = expr(L, call(id(CName), [addr(Place)|Args1])) ; cpp_refuse(L, member_not_constructed(MC, NA)) )
     ;   Args = [E] -> S = expr(L, assign('=', Place, E))
-    ;   Args == [] -> S = expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))
+    ;   Args == [] -> cpp_own_zero(Place), S = expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))
     ;   cpp_refuse(L, member_init_arity(Args)) ).
 %% `: __first_{0}' IS AN ARRAY MEMBER'S BRACED LIST (0.117), read as the one-item `init(__first_, [0])' that `__first_(0)' reads as: a SCALAR
 %% item for an array member is the first element of a braced list (an array has no other initializer here), the rest zero --

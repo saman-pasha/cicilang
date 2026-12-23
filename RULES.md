@@ -15872,6 +15872,18 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   0.121, 0.138)
 - A conversion to a class asks the source's type (`cpp_converting/2`): a constructor whose parameter takes its kind.
   Why: any one-argument constructor counted, and `is_convertible<const wchar_t *, string_view>` was true. (0.115)
+- WHAT A CLASS'S SPECIAL MEMBERS ARE IS ITS BASES' AND ITS MEMBERS' TOO ([class.prop]/1, [class.copy.ctor]/11, [class.copy.assign]/9,
+  [class.dtor]/8, [class.default.ctor]/3; `cpp_special/3`, `cpp_trivially_copyable/1`, `cpp_trivially_made/2`, `cpp_trivially_put/2`): each
+  operation of a type -- its copy, its move, the two assignments, its destructor, its default constructor -- is trivial, the
+  program's or not there: a written one that is no default is the program's, a deleted one is not there, a defaulted and an implicit one
+  is its parts' together, and none but the destructor is trivial in a class with a virtual function or a virtual base; a move that the
+  class does not declare is its copy. The traits `__is_trivially_copyable`, `__is_trivial`, `__is_trivially_constructible` and
+  `__is_trivially_assignable` ask it, and a union's copies. A class whose base or whose member had a copy constructor of the program's was
+  trivially copyable, so that libc++ moved the elements of a `std::vector` and of a `std::copy` by their bytes and called no constructor; a
+  class with a constructor of the program's own was not, which the default constructor has no part in. BESIDE THEM: `new B[n]` of a
+  class whose base or member constructs ran no constructor (`cpp_trivial_class/1` asks `cpp_implicit_ctor_needed/1`); what may throw is asked of
+  the bases too (`cpp_part_types/2`), where a vector's growth moved what it copies; and no array is assigned or made of another, no
+  reference made of nothing, and no const object assigned but by an `operator=` of a const object. `test/c/group196/B/trivcopy1.cpp`. (1.6.196)
 - `__is_trivially_equality_comparable` (`cpp_trait_of`) is true for the integral types and pointers. It is false for a
   floating type (0.0 == -0.0 with other bits), a class, and an enum (`cpp_enum_type/1`), since a program may write its
   own `==` for an enum (`enumeq.cpp`). False for an int, `std::find` recursed; true for an enum, `std::find` used
@@ -21971,6 +21983,14 @@ in the first topic (The ccllib gate).
   builtin's of one function on one line has its own name since 1.6.196 (`cpp_builtin_plain/2`, `ir_cpp_written_k/4`), and each word finds
   its own call of the line, the macro that wrote it with it (`mem_at/2`, `dr_memaccess_nth/4`; `test/c/group196/B/memcall1.cpp` and `memcall2.c`). `test/c/memsizes.c` and `test/cpp/memwritten.cpp`, as clang's and clang++'s (a driver check). Each
   built with no word. The driver gate's check of 1.6.124. (1.6.124)
+- ... AND A CLASS THAT ITS BYTES DO NOT HOLD WHOLE, IN C++ (1.6.196; the same function of clang's, -Wdynamic-class-memaccess and
+  -Wnontrivial-memcall; `ir_memaccess_class/4`, `ir_memaccess_dynamic/4`): an argument that the size's words left and that points to a
+  class with a table, to an array of one or to a class that holds one is `destination for this 'memset' call is a pointer to
+  dynamic class 'V'; vtable pointer will be overwritten`, `source of ... copied` or `moved`, a comparison's `first operand of ...
+  compared`, `class containing a dynamic class`; else the first argument of memset, bzero, memcpy and memmove to a class that is not
+  trivially copyable is `first argument in call to 'memset' is a pointer to non-trivially copyable type 'N'`; each at the argument's line
+  with the note `explicitly cast the pointer to silence this warning`. The program's own call alone: the zero that the desugaring
+  gives a member in a constructor says none (`cpp_own_zero/1`, `cpp_builtin_plain/2`). `test/c/group196/B/dynmem1.cpp`. (1.6.196)
 - ... THROUGH A MACRO, AS APPLE'S HEADERS WRITE THE CALLS (1.6.170; clang's `CheckMemaccessArguments`;
   `dr_memaccess_xplace/4`, `dr_memaccess_macro/5`, `dr_memaccess_arg/3`; fixture `test/c/macmemsize.c` over
   `lk_macstring.h`): THE WORD OF THE sizeof'S OWN POINTER TYPE names the function that is called, `argument to 'sizeof'
@@ -26247,7 +26267,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; C's
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
   assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
-  `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
+  `-Wstrlcpy-strlcat-size`; a word that names `std::string` says `'std::basic_string<char>'` where clang++ says `'std::string' (aka 'basic_string<char>')`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
   Clang's default warnings that have no rule here: `-Wvisibility` of a block's own prototype, of one in an expression's type, `(int (*)(struct S *))p`, and of an enumeration of no name in a parameter list, and `-Wknr-promoted-parameter` of a definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from

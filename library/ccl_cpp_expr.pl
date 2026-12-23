@@ -2626,7 +2626,13 @@ cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), catch(ir_memacce
     ( nb_current('$cpp_bwritten', Ws) -> true ; Ws = [] ), ( member(w(L, F, B, As0), Ws), As0 == As -> true ; nb_setval('$cpp_bwritten', [w(L, F, B, As)|Ws]) ).
 cpp_builtin_written(_, _, _).
 %% a memory function that the program calls by its own name, noted beside the builtins of its line (1.6.196, ir_cpp_written/3)
-cpp_builtin_plain(N, As) :- atom(N), \+ sub_atom(N, 0, 2, _, '__'), catch(ir_memaccess_fn(N, _), _, fail), cpp_builtin_written(N, N, As).
+cpp_builtin_plain(N, As) :- atom(N), \+ sub_atom(N, 0, 2, _, '__'), catch(ir_memaccess_fn(N, _), _, fail), \+ ( N == memset, As = [addr(P), int(0), sizeof_type(_)], cpp_own_place(P, P1), nb_current('$cpp_own_zeros', Ps), member(P0, Ps), P0 == P1 ), cpp_builtin_written(N, N, As).
+%% ... but the desugaring's own zero of a member (cpp_own_zero/1), the memset that a constructor's body is given
+cpp_own_zero(P) :- cpp_own_place(P, P1), ( nb_current('$cpp_own_zeros', Ps) -> true ; Ps = [] ), nb_setval('$cpp_own_zeros', [P1|Ps]).
+cpp_own_place(arrow(T, N), id(N)) :- ( T == this ; T == id(this) ), !.   % a member before its walk and after it
+cpp_own_place(index(A, I), index(B, I)) :- !, cpp_own_place(A, B).
+cpp_own_place(member(A, N), member(B, N)) :- !, cpp_own_place(A, B).
+cpp_own_place(P, P).
 %% A LIBRARY BUILTIN'S CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS (1.6.47), in clang++'s words, as C's call does (ir_arg_count/4):
 %% `__builtin_floor()' and `__builtin_memcpy(a, b, 2, 3)' were built from 0.117 on, and ran over what the registers held
 cpp_lib_arg_count(B, As) :- ccl_lib_builtin(B, _, fn(_, Ps, Var)), !, length(Ps, N), length(As, M),

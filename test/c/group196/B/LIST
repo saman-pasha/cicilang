@@ -145,3 +145,5 @@ globorder|w|globorder1.cpp|
 dmi|w|dmi1.cpp|
 dmi|w|dmi2.cpp|
 instnote|w|instnote3.cpp|
+memaccess|w|dynmem1.cpp|
+traits|r|trivcopy1.cpp|

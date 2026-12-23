@@ -3305,6 +3305,8 @@ dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = sizeof_ptr_div(_, _, _) ; W 
     ( catch(dr_sizeof_div(F, L, W, W1, L1), _, fail) -> dr_ir_warning(F, Last, W1, L1), dr_fmt_macro_done, Last1 = F ; Last1 = Last ), dr_ir_warnings_(Ws, F0, Last1).
 dr_ir_warnings_([w(no_declaration, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(( dr_tok_file(F, Ts), memberchk(tok(kw, typedef, L), Ts) ), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % a typedef of no name: the tokens' own words (1.6.123, dr_spec_warns/2)
 dr_ir_warnings_([w(mem_at(J, W), P, L)|Ws], F0, Last) :- !, nb_setval('$dr_memk', J), dr_ir_warnings_([w(W, P, L)|Ws], F0, Last).   % the J-th call of its name on the line (1.6.196, ir_memaccess_next/1)
+dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_dyn(N, I, _, _, _, _) ; W0 = memaccess_nontriv(N, _), I = 1 ), !, ( P == none -> F = F0 ; F = P ),   % at the argument (1.6.196)
+    ( catch(( dr_vp_tokens(F, L, Xs), dr_memaccess_rest(N, Xs, Rest), dr_io_close(Rest, 0, ')', Rs), append(In, Rs, Rest), dr_ar_parts(In, 0, [], As), nth1(I, As, [tok(_, _, LT)|_]), dr_line_file(LT, L1) ), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, W0, L1), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(W0, P, L)|Ws], F0, Last) :- ( W0 = memaccess_expr(N, _, _, _) ; W0 = memaccess_type(N, _, _, _) ), atom(N), ( P == none -> F = F0 ; F = P ),   % a memory function's size that a macro writes or is given (1.6.170, dr_memaccess_macro/5)
     ( W0 = memaccess_type(_, _, _, _) -> MK = type ; MK = expr ), catch(dr_memaccess_xplace(F, L, N, MK, LT), _, fail), \+ integer(LT), dr_memaccess_macro(W0, LT, W1, L1, Ns), !,
     ( Ns == [] -> dr_ir_warning(F, Last, W1, L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W1, L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
@@ -4047,6 +4049,8 @@ dr_warn_note(deprecated(N, M, X, mac(NF, Note)), F, L) :- !, ( is_list(Note) -> 
 dr_warn_note(deprecated(N, _, X, NF), F, _) :- !, ( X = at(DL, NN, _) -> true ; DL = X, NN = N ),   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3); 1.6.125: a deprecated enumeration's name under its enumerator's word
     dr_note_line(NF, DL, ['\'', NN, '\' has been explicitly marked deprecated here']), ( catch(dr_dep_attr_note(F, NF, DL, MNs), _, fail) -> forall(member(MN, MNs), dr_mnote_one(MN)) ; true ), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
 dr_warn_note(strncat_size(_, yes), F, L) :- !, dr_note_line(F, L, ['change the argument to be the free space in the destination buffer minus the terminating null byte']).   % 1.6.125
+dr_warn_note(memaccess_dyn(_, _, _, _, _, _), F, L) :- !, dr_note_line(F, L, ['explicitly cast the pointer to silence this warning']).
+dr_warn_note(memaccess_nontriv(_, _), F, L) :- !, dr_note_line(F, L, ['explicitly cast the pointer to silence this warning']).
 dr_warn_note(memaccess_expr(_, _, _, Act), F, L) :- !,   % 1.6.124
     ( Act == length -> T = 'did you mean to provide an explicit length?' ; Act == addressof -> T = 'did you mean to remove the addressof in the argument to \'sizeof\' (and multiply it by the number of elements)?' ; T = 'did you mean to dereference the argument to \'sizeof\' (and multiply it by the number of elements)?' ),
     dr_note_line(F, L, [T]).
@@ -5736,6 +5740,8 @@ dr_warn_words(strncat_size(K, _), W, ' [-Wstrncat-size]') :- !,   % 1.6.125
 dr_warn_words(fattr_unused(nodiscard(M)), W, ' [-Wunused-result]') :- !, ( M == none -> W = 'ignoring return value of function declared with \'nodiscard\' attribute' ; atomic_list_concat(['ignoring return value of function declared with \'nodiscard\' attribute: ', M], W) ).
 dr_warn_words(deprecated(N, none, at(_, _, case), _), W, ' [-Wdeprecated-declarations-switch-case]') :- !, atomic_list_concat(['\'', N, '\' is deprecated'], W).   % 1.6.125: an enumerator in a case label
 dr_warn_words(deprecated(N, M, _, _), W, ' [-Wdeprecated-declarations]') :- !, ( M == none -> atomic_list_concat(['\'', N, '\' is deprecated'], W) ; atomic_list_concat(['\'', N, '\' is deprecated: ', M], W) ).
+dr_warn_words(memaccess_dyn(N, _, W0, Ct, C, Op), W, ' [-Wdynamic-class-memaccess]') :- !, ( Ct == yes -> K = 'class containing a ' ; K = '' ), atomic_list_concat([W0, ' this \'', N, '\' call is a pointer to ', K, 'dynamic class \'', C, '\'; vtable pointer will be ', Op], W).   % 1.6.196 (ir_memaccess_class/4)
+dr_warn_words(memaccess_nontriv(N, T), W, ' [-Wnontrivial-memcall]') :- !, atomic_list_concat(['first argument in call to \'', N, '\' is a pointer to non-trivially copyable type \'', T, '\''], W).
 dr_warn_words(memaccess_expr(N, Pe, DT, _), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['\'', N, '\' call operates on objects of type \'', Pe, '\' while the size is based on a different type \'', DT, '\''], W).   % 1.6.124
 dr_warn_words(memaccess_type(N, ST, Side, Pe), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['argument to \'sizeof\' in \'', N, '\' call is the same pointer type \'', ST, '\' as the ', Side, '; expected \'', Pe, '\' or an explicit length'], W).
 dr_warn_words(fattr_unused(ty(N, A)), W, ' [-Wunused-value]') :- !, ( A = nodiscard(M) -> K = nodiscard ; M = none, ( A = wur(S) -> atom_concat(S, '::warn_unused_result', K) ; K = warn_unused_result ) ),   % a type's attribute (1.6.196, ir_type_nodiscard/2)
