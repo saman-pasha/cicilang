@@ -1,0 +1,1 @@
+[[using gnu: cold]] int b; [[__gnu__::__cold__]] int a; [[_Clang::__noinline__]] int c; [[clang::noinline, gnu::cold]] int d, e; extern "C" { [[nodiscard]] int q; } [[nodiscard]] extern "C" int qq(); 

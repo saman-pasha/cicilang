@@ -3973,11 +3973,6 @@ dr_ign_scan([], _, []) :- !.
 dr_ign_scan([T|Ts], Prev, Ws) :- dr_stmt_first(Prev), dr_ign_start(T), dr_ign_match([T|Ts], Ws0, After), !, append(Ws0, Ws1, Ws), dr_ign_scan(After, tok(p, ';', 0), Ws1).
 dr_ign_scan([tok(kw, K, _)|Ts], _, Ws) :- memberchk(K, [struct, union, enum, class]), dr_ign_attrs(Ts, [], _, Ts1), ( Ts1 = [tok(id, _, _), tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(id, _, _), tok(p, ':', _)|B], dr_uattr_bases(B, Ts2) ), !,   % C++'s class and its bases too (1.6.180)
     dr_skip_braces(Ts2, 1, After), dr_ign_scan(After, tok(p, '}', 0), Ws).
-dr_ign_scan([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Prev, Ws) :- memberchk(A, ['__attribute__', '__attribute']), dr_ign_attr_names(Ts, 0, Ns, Rest), !,   % ... AND `packed' WHERE IT PACKS NOTHING (clang's `'packed' attribute ignored'): on an object, a function, a typedef and a parameter, and before a declaration's specifiers -- after a record's body or its key it is the record's, and a member's is in the body
-    (   ( Prev = tok(p, '}', 0) ; Prev = tok(kw, K0, _), memberchk(K0, [struct, union, enum, class]) ) -> Ws = Ws1
-    ;   ( dr_uattr_take(Ts, 0, In, _) -> dr_uattr_gitems(In, Items) ; Items = [] ),   % the name alone: with arguments clang says their error and no more (1.6.169: it said both)
-        findall(w(tokw(M, ' [-Wignored-attributes]'), none, L), ( member(l(a, N, L), Ns), memberchk(N, [packed, '__packed__']), memberchk(it(N, L, b, _, _), Items), atomic_list_concat(['\'', N, '\' attribute ignored'], M) ), Ws0), append(Ws0, Ws1, Ws) ),
-    dr_ign_scan(Rest, tok(p, ')', 0), Ws1).
 dr_ign_scan([T|Ts], _, Ws) :- dr_ign_scan(Ts, T, Ws).
 dr_stmt_first(none).
 dr_stmt_first(tok(p, P, _)) :- memberchk(P, [';', '{', '}']).
@@ -4087,20 +4082,67 @@ dr_uattr_whole(_, Ts) :- append(_, [tok(id, M, _), tok(p, '(', _)|R], Ts), dr_ma
 %% declaration that the walk told with its mark's numbers (dr_uattr_decls/3), each word under its time: p, the parse's; g, GCC's
 %% position; t and u, the type's, once and of each declarator; s, the declaration's; o, one whose time no probe settled -- then
 %% in clang's order (dr_uattr_assemble/2)
-dr_uattr_scan(Ts, Local, Marks, Ws) :- nb_setval('$dr_uattr_depth', []), nb_setval('$dr_uattr_key', no), dr_uattr_scan(Ts, Local, Marks, [], Es), dr_uattr_assemble(Es, Ws).
+dr_uattr_scan(Ts, Local, Marks, Ws) :- nb_setval('$dr_uattr_depth', []), nb_setval('$dr_uattr_key', no), nb_setval('$dr_uattr_after', no), dr_uattr_scan(Ts, Local, Marks, [], Es), dr_uattr_assemble(Es, Ws).
 dr_uattr_scan([], _, _, _, []) :- !.
 dr_uattr_scan([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Tagged)|Es]) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, In, Rest), !,
     ( Marks = [In0-m(Sub0, Id0, K0, I0, G0)|Marks1], In0 == In -> Sub = Sub0, Id = Id0, K = K0, I = I0, G = G0 ; Sub = none, Id = none, K = 1, I = 0, G = no, Marks1 = Marks ),   % the list of a declaration whose subject the walk told
     dr_uattr_kept_in(Kept0, Id, I, Ks0),                                                                                                                                   % ... and the attributes that its earlier lists gave it
-    ( Sub == function, nb_current('$dr_uattr_fis', Fis), memberchk(Id-Fi0, Fis) -> ( Fi0 = fis(Fs), I >= 1 -> nth1(I, Fs, Fi) ; Fi = Fi0 ), nb_setval('$dr_uattr_fnfi', Fi) ; nb_setval('$dr_uattr_fnfi', none) ),
-    ( nb_current('$dr_uattr_tys', Tys0), memberchk(Id-DTs, Tys0) -> nb_setval('$dr_uattr_cur_ty', ty(I, DTs)) ; nb_setval('$dr_uattr_cur_ty', none) ), ( nb_current('$dr_uattr_names', Nms0), memberchk(Id-DNs, Nms0) -> nb_setval('$dr_uattr_cur_nm', nm(I, DNs)) ; nb_setval('$dr_uattr_cur_nm', none) ), ( nb_current('$dr_uattr_thrs', Thrs), memberchk(Id, Thrs) -> nb_setval('$dr_uattr_thr', yes) ; nb_setval('$dr_uattr_thr', no) ),   % ... and its declarators' types (1.6.181)                % ... and a function's type (1.6.181)
-    dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Items), dr_uattr_item_words(Items, Sub, G, Ks0, Ks, Tagged),
+    dr_uattr_cur(Sub, Id, I),
+    dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Items), dr_uattr_subj_words(Sub, dr_uattr_item_words(Items, G), Ks0, Ks, Tagged),
     dr_uattr_kept_out(Kept0, Id, I, Ks, Kept), dr_uattr_scan(Rest, Local, Marks1, Kept, Es).
-dr_uattr_scan([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept, [ws(none, 1, 0, Ws0)|Es]) :- dr_uattr_close(Ts, 0, In, Rest), !,
-    dr_uattr_inner(Local, In, XIn), ( dr_uattr_list(XIn, Ns) -> true ; Ns = [] ),
-    ( nb_getval('$dr_uattr_depth', Ds), dr_uattr_list(In, RNs), member(b(S, _, LT), RNs), dr_uattr_num_scope(S) -> dr_uattr_scope_stop(Ds, LT, Ws0) ; findall(s(W), ( member(B, Ns), dr_uattr_bitem(B, W) ), Ws0) ),
-    dr_uattr_scan(Rest, Local, Marks, Kept, Es).
-dr_uattr_scan([T|Ts], Local, Marks, Kept, Es) :- dr_uattr_brace_note(T), dr_uattr_scan(Ts, Local, Marks, Kept, Es).
+dr_uattr_scan([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Ws0)|Es]) :- dr_uattr_close(Ts, 0, In, Rest), !,
+    ( Marks = [In0-m(Sub0, Id0, K0, I0, _)|Marks1], In0 == brk(In) -> Sub = Sub0, Id = Id0, K = K0, I = I0 ; Sub = none, Id = none, K = 1, I = 0, Marks1 = Marks ),   % ... the brackets' list of a declaration (1.6.196)
+    dr_uattr_kept_in(Kept0, Id, I, Ks0), dr_uattr_cur(Sub, Id, I),
+    dr_uattr_inner(Local, In, XIn),
+    (   nb_getval('$dr_uattr_depth', Ds), dr_uattr_list(In, RNs), member(b(S, _, LT), RNs), dr_uattr_num_scope(S) -> dr_uattr_scope_stop(Ds, LT, Ws0), Ks = Ks0
+    ;   memberchk(Sub-Mw, [misplaced-'misplaced attributes; expected attributes here', noplace-'an attribute list cannot appear here']), In = [tok(_, _, LT)|_] -> dr_uattr_emit(Mw, error, LT, X0), Ws0 = [s(X0)], Ks = Ks0
+    ;   ( dr_uattr_blist(XIn, Is) -> true ; Is = [] ), dr_uattr_subj_words(Sub, dr_uattr_bwords(Is), Ks0, Ks, Ws0) ),
+    ( Id == none -> Kept = Kept0 ; dr_uattr_kept_out(Kept0, Id, I, Ks, Kept) ), dr_uattr_scan(Rest, Local, Marks1, Kept, Es).
+dr_uattr_scan([T|Ts], Local, Marks, Kept, Es) :- ( ( T = tok(p, '}', _) ; T = tok(kw, KW, _), memberchk(KW, [struct, union, enum, class]) ) -> nb_setval('$dr_uattr_after', yes) ; nb_current('$dr_uattr_after', yes) -> nb_setval('$dr_uattr_after', no) ; true ), dr_uattr_brace_note(T), dr_uattr_scan(Ts, Local, Marks, Kept, Es).
+%% ... by the subject; a list before declarators of two subjects, `__attribute__((packed)) int f(int), v;', has each one's words
+%% (1.6.196, mix(Subjects))
+dr_uattr_subj_words(mix(Subs), G, Ks0, Ks, Ts) :- !, findall(Ks1-Ts1, ( nth1(J, Subs, Sub), dr_uattr_mix_fi(J), dr_uattr_subj_words(Sub, G, Ks0, Ks1, Ts0), findall(T, ( member(T0, Ts0), ( T0 = p(_) -> J =:= 1, T = T0 ; T0 = d(_, _) -> T = T0 ; T0 =.. [_, X], T = d(J, X) ) ), Ts1) ), KTs),
+    KTs = [Ks-_|_], findall(T, ( member(_-Ts1, KTs), member(T, Ts1) ), Ts).
+dr_uattr_subj_words(Sub, dr_uattr_item_words(Items, G), Ks0, Ks, Ts) :- !, dr_uattr_iwords(Items, Sub, G, Ks0, Ks, Ts).
+dr_uattr_subj_words(Sub, dr_uattr_bwords(Is), Ks0, Ks, Ts) :- dr_uattr_bwords(Is, Sub, Ks0, Ks, Ts).
+dr_uattr_mix_fi(J) :- ( nb_current('$dr_uattr_fnfi', fis(Fs)), nth1(J, Fs, Fi) -> true ; Fi = none ), b_setval('$dr_uattr_fnfi', Fi).
+%% ... what the walk told of the list's declaration: a function's type (1.6.181), the declarators' types and names, a thread's object
+dr_uattr_cur(Sub, Id, I) :-
+    ( ( Sub == function ; Sub = mix(_) ), nb_current('$dr_uattr_fis', Fis), memberchk(Id-Fi0, Fis) -> ( Fi0 = fis(Fs), I >= 1 -> nth1(I, Fs, Fi) ; Fi = Fi0 ), nb_setval('$dr_uattr_fnfi', Fi) ; nb_setval('$dr_uattr_fnfi', none) ),
+    ( nb_current('$dr_uattr_tys', Tys0), memberchk(Id-DTs, Tys0) -> nb_setval('$dr_uattr_cur_ty', ty(I, DTs)) ; nb_setval('$dr_uattr_cur_ty', none) ), ( nb_current('$dr_uattr_names', Nms0), memberchk(Id-DNs, Nms0) -> nb_setval('$dr_uattr_cur_nm', nm(I, DNs)) ; nb_setval('$dr_uattr_cur_nm', none) ), ( nb_current('$dr_uattr_thrs', Thrs), memberchk(Id, Thrs) -> nb_setval('$dr_uattr_thr', yes) ; nb_setval('$dr_uattr_thr', no) ).
+%% THE BRACKETS' LIST OF A DECLARATION (1.6.196; C23 6.7.12.1, [dcl.attr.grammar]): `[[gnu::cold]] int a;', `int b [[gnu::noinline]];',
+%% `struct [[gnu::cold]] S', `[[noreturn]] int d;' -- each attribute with its scope and its arguments, bi(Scope, Name, Line, Form,
+%% ArgLine, Vals). GNU's and clang's have the words that GNU's own syntax has, the name with its scope, `'gnu::cold' attribute only
+%% applies to functions', a function type's bare; and the standard's have their own: `noreturn' on what is no function and
+%% `fallthrough' on a declaration are errors, `nodiscard' on an object a warning. Each was dropped with no word
+dr_uattr_blist([tok(_, using, _), tok(K, S, _), tok(p, ':', _)|Ts], Is) :- memberchk(K, [id, kw]), !, dr_uattr_blist_(Ts, u(S), Is).
+dr_uattr_blist(Ts, Is) :- dr_uattr_blist_(Ts, none, Is).
+dr_uattr_blist_([], _, []) :- !.
+dr_uattr_blist_([tok(p, ',', _)|Ts], U, Is) :- !, dr_uattr_blist_(Ts, U, Is).
+dr_uattr_blist_([tok(p, '...', _)|Ts], U, Is) :- !, dr_uattr_blist_(Ts, U, Is).
+dr_uattr_blist_([tok(K1, S, LT), tok(p, '::', _), tok(K2, N, _)|Ts], none, [I|Is]) :- memberchk(K1, [id, kw]), memberchk(K2, [id, kw]), !, dr_uattr_bitem_(Ts, S, N, LT, I, Ts1), dr_uattr_blist_(Ts1, none, Is).
+dr_uattr_blist_([tok(K1, S, LT), tok(p, ':', _), tok(p, ':', _), tok(K2, N, _)|Ts], none, [I|Is]) :- memberchk(K1, [id, kw]), memberchk(K2, [id, kw]), !, dr_uattr_bitem_(Ts, S, N, LT, I, Ts1), dr_uattr_blist_(Ts1, none, Is).
+dr_uattr_blist_([tok(K, N, LT)|Ts], U, [I|Is]) :- memberchk(K, [id, kw]), ( U = u(S) -> true ; S = '' ), dr_uattr_bitem_(Ts, S, N, LT, I, Ts1), dr_uattr_blist_(Ts1, U, Is).
+dr_uattr_bitem_([tok(p, '(', _)|Ts], S, N, LT, bi(S, N, LT, Form, ALT, Vs), Rest) :- !, dr_unseq_paren(Ts, 1, Args, Rest), dr_uattr_form(Args, LT, Form0, ALT), dr_uattr_hand_form(N, Args, Form0, Form), dr_uattr_arg_vals(Args, Vs).
+dr_uattr_bitem_(Ts, S, N, LT, bi(S, N, LT, b, LT, []), Ts).
+dr_uattr_bwords([], _, Ks, Ks, []) :- !.
+dr_uattr_bwords([bi(S0, N0, LT, Form, ALT, Vs)|Is], Sub, Ks0, Ks, Ws) :-
+    (   findall(s(W), dr_uattr_bitem(b(S0, N0, LT), W), Ws1), Ws1 \== [] -> Ks1 = Ks0
+    ;   Sub == none -> Ws1 = [], Ks1 = Ks0
+    ;   dr_attr_scope_norm(S0, gnu), dr_attr_name_norm(b(gnu), N0, packed), Form == b -> Ks1 = Ks0, ( memberchk(Sub, [member, bitfield, record, enum]) -> Ws1 = [] ; dr_uattr_emit('\'gnu::packed\' attribute ignored', ' [-Wignored-attributes]', LT, X), Ws1 = [s(X)] )   % ... which another walk says of GNU's syntax (dr_ign_scan/3)
+    ;   dr_attr_scope_norm(S0, S), dr_attr_name_norm(b(S), N0, N), memberchk(S, [gnu, clang]) -> ( dr_uattr_bare(N, Sub) -> W0 = N ; dr_attr_full(S, N, W0) ), dr_uattr_iwords([it(W0, LT, Form, ALT, Vs)], Sub, no, Ks0, Ks1, Ws1)
+    ;   S0 == '', dr_attr_name_norm(b(''), N0, N), findall(s(X), ( dr_uattr_std(N, Sub, Form, M, Fl), dr_uattr_emit(M, Fl, LT, X) ), Ws1), Ks1 = Ks0 ),
+    append(Ws1, Ws2, Ws), dr_uattr_bwords(Is, Sub, Ks1, Ks, Ws2).
+dr_uattr_bare(N, Sub) :- \+ memberchk(Sub, [function, method, fptr(_, _)]), dr_uattr_fntype_attr(N), !.
+dr_uattr_bare(N, _) :- memberchk(N, [nocf_check, sentinel, no_caller_saved_registers, nonblocking, nonallocating, blocking, allocating, cfi_unchecked_callee, ns_returns_retained, 'NSObject', objc_independent_class, weak_import, objc_gc]).
+%% ... the standard's, by the subject
+dr_uattr_std(N, _, Form, M, error) :- Form \== b, memberchk(N, [noreturn, '_Noreturn', maybe_unused, fallthrough, likely, unlikely, no_unique_address]), !, atomic_list_concat(['attribute \'', N, '\' cannot have an argument list'], M).
+dr_uattr_std(N, Sub, _, M, error) :- memberchk(N, [noreturn, '_Noreturn']), \+ memberchk(Sub, [function, method]), !, atomic_list_concat(['\'', N, '\' attribute only applies to functions'], M).
+dr_uattr_std(N, Sub, _, M, error) :- memberchk(N, [fallthrough, likely, unlikely]), Sub \== label, !, atomic_list_concat(['\'', N, '\' attribute cannot be applied to a declaration'], M).
+dr_uattr_std(N, _, Form, M, error) :- memberchk(N, [nodiscard, deprecated]), memberchk(Form, [n(_), x, ss, sss, sn, ns]), !,
+    ( memberchk(Form, [ss, sss]) -> atomic_list_concat(['\'', N, '\' attribute takes no more than 1 argument'], M) ; atomic_list_concat(['expected string literal as argument of \'', N, '\' attribute'], M) ).
+dr_uattr_std(nodiscard, typedef, _, '\'[[nodiscard]]\' attribute ignored when applied to a typedef; consider using \'__attribute__((warn_unused_result))\' or \'[[clang::warn_unused_result]]\' instead', ' [-Wignored-attributes]') :- !.
+dr_uattr_std(nodiscard, Sub, _, '\'nodiscard\' attribute only applies to Objective-C methods, enums, structs, unions, classes, functions, function pointers, and typedefs', ' [-Wignored-attributes]') :- memberchk(Sub, [object, xobject, local, slocal, param, member, bitfield, enumerator, label]), !.
 %% ... the braces open around a list, '$dr_uattr_depth', the innermost first: rec of a record's body, whose key stands before it, br of
 %% any other
 dr_uattr_brace_note(tok(p, '{', _)) :- !, nb_getval('$dr_uattr_depth', D), nb_getval('$dr_uattr_key', K), ( K == yes -> B = rec ; B = br ), nb_setval('$dr_uattr_depth', [B|D]), nb_setval('$dr_uattr_key', no).
@@ -4148,7 +4190,8 @@ dr_uattr_decl_word(J, K, All, IW, X) :-
     ;   member(ws(_, _, 0, Tg), All), member(d(J0, X), Tg), J0 =:= J   % a word of the J-th declarator's own type (1.6.181)
     ;   dr_uattr_of(All, J, [t, u], X)
     ;   ( K =:= 1 -> dr_uattr_of(All, 0, [o, s], X) ; dr_uattr_of(All, 0, [s], X) )
-    ;   dr_uattr_of(All, J, [o, s], X) ).
+    ;   dr_uattr_of(All, J, [o, s], X)
+    ;   member(ws(_, _, _, Tg), All), member(z(J0, X), Tg), J0 =:= J ).   % ... and what clang says when the declaration's attributes are merged (1.6.196)
 dr_uattr_of(All, I, Tags, X) :- member(ws(_, _, I, Tg), All), member(T, Tg), T =.. [Tag, X], memberchk(Tag, Tags).
 %% THE BRACKETS' ITEM: an attribute that clang does not know under its scope. A SCOPE THAT IS `__clang__' (1.6.169) is a
 %% predefined macro's name, and clang says so before it reads the scope as `_Clang' -- `'__clang__' is a predefined macro name,
@@ -4214,13 +4257,16 @@ dr_uattr_arg_val([], v(x, 0)).
 %% and 'hot' attributes are not compatible' with the note `conflicting attribute is here', the second as it is written and
 %% the first by its name, a calling convention's `stdcall and cdecl attributes are not compatible', and `'always_inline'
 %% attribute ignored' beside `optnone'; an attribute that a word dropped conflicts with none. Each was taken with no word
-dr_uattr_item_words([], _, _, Ks, Ks, []).
-dr_uattr_item_words([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
+dr_uattr_iwords([], _, _, Ks, Ks, []).
+dr_uattr_iwords([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
     ( Form00 = h(H), \+ dr_uattr_hand_words(Sub, H, N, _, _) -> Form = x ; Form = Form00 ),   % a hand form of another subject is the form x (1.6.191)
     (   dr_uattr_cf_word(Sub, N, Form, Vs, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % an attribute of a function's type that the table has not (1.6.181)
+    ;   dr_uattr_packed(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = G
     ;   dr_uattr_val_words(Sub, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... by its value or the function's type (1.6.196)
     ;   dr_uattr_tyhere(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... and of an object (1.6.181)
     ;   dr_uattr_nomerge(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
+    ;   dr_uattr_undef(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = [N-LT|Ks0], Gc = no
+    ;   dr_uattr_nsobject(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   Sub = fptr(S0, Fi), dr_uattr_fptr_words(S0, Fi, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % a pointer to a function's words by its type (1.6.180)
     ;   Sub == function, nb_current('$dr_uattr_fnfi', Fi), Fi \== none, dr_uattr_fn_words(Fi, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... and a function's (1.6.181)
     ;   dr_uattr_arg_words(Sub, N, Form, LT, ALT, Ts00), Ts00 \== [] -> Ks1 = Ks0, ( memberchk(p(_), Ts00) -> Gc = no ; Gc = G ), dr_uattr_timed(Sub, N, Form, Ts00, Ts0)   % the arguments' words first: clang's parse says a string's of a name that it does not know on this machine, `target_version(1)'
@@ -4232,7 +4278,7 @@ dr_uattr_item_words([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
     ;   Form == b -> Ts0 = [], Ks1 = [N-LT|Ks0], Gc = G
     ;   Ts0 = [], Ks1 = Ks0, Gc = no ),
     ( Gc == gcc, atom(N), dr_attr_name_norm(g, N, GN), dr_attr_in(gcc, GN, g) -> atomic_list_concat(['GCC does not allow \'', N, '\' attribute in this position on a function definition'], GM), dr_uattr_emit(GM, ' [-Wgcc-compat]', LT, GW), Ts1 = [g(GW)|Ts0] ; Ts1 = Ts0 ),
-    append(Ts1, Ts2, Ts), dr_uattr_item_words(Is, Sub, G, Ks1, Ks, Ts2).
+    append(Ts1, Ts2, Ts), dr_uattr_iwords(Is, Sub, G, Ks1, Ks, Ts2).
 %% ... A POINTER TO A FUNCTION'S WORDS BY ITS TYPE (1.6.180; clang's handleNonNullAttr, handleSentinelAttr, handleAllocSizeAttr and
 %% handleFormatAttr, and a calling convention's): a calling convention and the other attributes of a function's type say the words
 %% of a function, `'stdcall' calling convention is not supported for this target', of each shape, an array of the pointers too;
@@ -4247,7 +4293,7 @@ dr_uattr_item_words([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
 %% else `GCC requires a function with the 'format' attribute to be variadic' at the declarator's name and the error where A is
 %% not after F. A parameter's type that the tokens do not tell says nothing. They said nothing, or the subject's word
 dr_uattr_fptr_words(S0, fis(Fs), W, Form, Vs, LT, ALT, Ts) :- atom(W), dr_attr_name_norm(g, W, N), memberchk(N, [nonnull, sentinel, alloc_size, format]), !,   % a list before declarators of other types: each one's words in their order, once
-    findall(T, ( member(Fi, Fs), ( Fi == none -> dr_uattr_item_words([it(W, LT, Form, ALT, Vs)], S0, no, [], _, Ts1) ; dr_uattr_fptr_rule(N, S0, Fi, W, Form, Vs, LT, ALT, Ts1) -> true ; Ts1 = [] ),
+    findall(T, ( member(Fi, Fs), ( Fi == none -> dr_uattr_iwords([it(W, LT, Form, ALT, Vs)], S0, no, [], _, Ts1) ; dr_uattr_fptr_rule(N, S0, Fi, W, Form, Vs, LT, ALT, Ts1) -> true ; Ts1 = [] ),
         member(T0, Ts1), ( T0 = s(X) -> T = t(X) ; T = T0 ) ), Ts).
 dr_uattr_fptr_words(S0, Fi, W, Form, Vs, LT, ALT, Ts) :- atom(W), dr_attr_name_norm(g, W, N), dr_uattr_fptr_rule(N, S0, Fi, W, Form, Vs, LT, ALT, Ts), !.
 %% ... THE WORDS OF THE ATTRIBUTES OF A FUNCTION'S TYPE THAT THE TABLE HAS NOT (1.6.181; clang's handleNoCfCheckAttr and its checks of
@@ -4328,21 +4374,48 @@ dr_target_parts([P|Ps], Seen, T) :-
 dr_target_cpus :- ensure_loaded(library(ccl_cpus)).
 dr_target_feature(F) :- memberchk(F, [sse4, egpr, ndd, zu, nf, ppx, push2pop2, ccmp, 'prefer-256-bit']), !.
 dr_target_feature(F) :- F \== '', \+ memberchk(F, ['apx-inline-asm-use-gpr32', 'lvi-cfi', 'lvi-hardening', retpoline, 'retpoline-external-thunk', seses, 'speculative-load-hardening', vzeroupper]), ensure_loaded(library(ccl_cpuflags)), atom_concat('-m', F, Fl), catch(ccl_cpu_flag(x86_64, Fl, _), _, fail), !.
+%% ... GNU'S `packed' WHERE IT PACKS NOTHING (1.6.124; clang's handlePackedAttr): `'packed' attribute ignored' of each declarator of
+%% objects, functions, typedefs and parameters, and of a member of a character's type `... ignored for field of type 'char''; a
+%% list whose subject is not told says it once, but after a body or a key and in a record, whose it is or whose member's
+%% ('$dr_uattr_after', '$dr_uattr_depth'). It was one walk's of its own that knew no declarators (dr_ign_scan/3)
+dr_uattr_packed(Sub, W, b, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, packed), \+ sub_atom(W, 0, _, _, 'gnu::'),
+    (   Sub = fptr(member, _) -> Ts = []
+    ;   Sub == none -> ( nb_current('$dr_uattr_after', yes) -> Ts = [] ; nb_current('$dr_uattr_depth', [rec|_]) -> Ts = [] ; dr_uattr_packed_w(W, LT, X), Ts = [s(X)] )
+    ;   memberchk(Sub, [record, enum]) -> Ts = []
+    ;   memberchk(Sub, [member, bitfield]) -> Ts = []
+    ;   dr_uattr_packed_w(W, LT, X), Ts = [s(X)] ).
+dr_uattr_packed_w(W, LT, X) :- atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X).
 %% ... clang's nomerge OF AN OBJECT THAT IS NO POINTER TO A FUNCTION (1.6.196; its handleNoMergeAttr): `'nomerge' attribute is ignored
 %% because 'a' is not a function pointer', of each declarator by its name ('$dr_uattr_names', a parameter's too, '' of one with none)
 dr_uattr_nomerge(Sub, W, b, LT, Ts) :- memberchk(Sub, [object, xobject, local, slocal, param]), atom(W), dr_attr_name_norm(g, W, nomerge), nb_current('$dr_uattr_cur_nm', nm(I, DNs)), ( I =:= 0 -> Ns = DNs ; memberchk(I-Nm, DNs), Ns = [I-Nm] ),
-    findall(Tg, ( member(J-N, Ns), atomic_list_concat(['\'', W, '\' attribute is ignored because \'', N, '\' is not a function pointer'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), ( I =:= 0 -> Tg = d(J, X) ; Tg = u(X) ) ), Ts).
-dr_uattr_names_note(N1, Ts1, Rest) :- append(DTs0, Rest, Ts1), dr_split_top(DTs0, ',', Parts), findall(J-N, ( nth1(J, Parts, P), dr_uattr_lists(P, _, P1), dr_uattr_dstars(P1, _, P2), ( P2 = [tok(id, N, _)|_] -> true ; N = '' ) ), JNs), nb_getval('$dr_uattr_names', L0), nb_setval('$dr_uattr_names', [N1-JNs|L0]).
+    findall(Tg, ( member(J-nl(N, _, _), Ns), atomic_list_concat(['\'', W, '\' attribute is ignored because \'', N, '\' is not a function pointer'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), ( I =:= 0 -> Tg = d(J, X) ; Tg = u(X) ) ), Ts).
+%% ... `used' AND `retain' OF AN OBJECT THAT THE DECLARATION DOES NOT DEFINE (1.6.196; clang's checkAttributesAfterMerging, after
+%% the declaration's other words, z): `'used' attribute ignored on a non-definition declaration', of each such declarator
+dr_uattr_undef(Sub, W, b, LT, Ts) :- atom(W), ( Sub = fptr(S, _) -> true ; S = Sub ), memberchk(S, [object, xobject]), dr_attr_name_norm(g, W, N), memberchk(N, [used, retain]), ( sub_atom(W, 0, _, _, 'gnu::') -> N0 = W ; N0 = N ), nb_current('$dr_uattr_cur_nm', nm(I, DNs)),
+    findall(J, ( member(J-nl(_, _, D), DNs), D == decl, ( I =:= 0 -> true ; J =:= I ) ), Js), Js \== [], atomic_list_concat(['\'', N0, '\' attribute ignored on a non-definition declaration'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), findall(z(J, X), member(J, Js), Ts).
+%% ... `NSObject' (1.6.196; clang's handleObjCNSObject), a pointer's to a record or to void where a typedef names it: an error of a
+%% typedef of another type, and a warning of any other declaration, both at the declarator's name
+dr_uattr_nsobject(Sub, W, b, _, Ts) :- atom(W), dr_attr_name_norm(g, W, 'NSObject'), ( Sub = fptr(S, _) -> true ; S = Sub ), memberchk(S, [object, xobject, local, slocal, param, member, typedef]), nb_current('$dr_uattr_cur_nm', nm(I, DNs)), !,
+    findall(Tg, ( member(J-nl(_, NL, _), DNs), ( I =:= 0 -> true ; J =:= I ),
+        (   S == typedef -> ( Sub = fptr(_, _) -> true ; nb_current('$dr_uattr_cur_ty', ty(_, DTs)) -> memberchk(J-Q, DTs), Q \== none, \+ dr_uattr_ns_ptr(Q) ; fail ), M = '\'NSObject\' attribute is for pointer types only', Fl = error
+        ;   M = '\'NSObject\' attribute may be put on a typedef only; attribute is ignored', Fl = ' [-WNSObject-attribute]' ),
+        dr_uattr_emit(M, Fl, NL, X), ( I =:= 0 -> Tg = d(J, X) ; Tg = u(X) ) ), Ts).
+dr_uattr_nsobject(Sub, W, b, LT, [s(X)]) :- memberchk(Sub, [function, method, record, enum, bitfield]), atom(W), dr_attr_name_norm(g, W, 'NSObject'),
+    M = '\'NSObject\' attribute may be put on a typedef only; attribute is ignored', dr_uattr_emit(M, ' [-WNSObject-attribute]', LT, X).
+dr_uattr_ns_ptr(Q) :- ( sub_atom(Q, B, _, _, '(aka \'') -> B1 is B + 6, sub_atom(Q, B1, _, 0, T0) ; sub_atom(Q, 1, _, 0, T0) ), sub_atom(T0, K, 1, _, '\''), !, sub_atom(T0, 0, K, _, T), atomic_list_concat(Ws0, ' ', T), exclude(dr_uattr_ns_qual, Ws0, Ws), append(Ws1, ['*'|_], Ws), ( Ws1 = [void] ; Ws1 = [struct, _] ; Ws1 = [union, _] ; Ws1 = [C], nb_current('$dr_uattr_classes', Cs), memberchk(C, Cs) ), !.
+dr_uattr_ns_qual(W) :- memberchk(W, [const, volatile]).
+dr_uattr_names_note(N1, Dc, Ts1, Rest) :- append(DTs0, Rest, Ts1), dr_split_top(DTs0, ',', Parts), findall(J-nl(N, NL, D), ( nth1(J, Parts, P), dr_uattr_lists(P, _, P1), dr_uattr_dstars(P1, _, P2), ( P2 = [tok(id, N, NL)|_] -> true ; N = '', ( append(_, [tok(id, _, NL)|_], P2) -> true ; NL = 0 ) ), ( Dc \== no, \+ ( Dc == yes, member(tok(p, E, _), P), memberchk(E, ['=', '{']) ) -> D = decl ; D = def ) ), JNs), nb_getval('$dr_uattr_names', L0), nb_setval('$dr_uattr_names', [N1-JNs|L0]).
 %% ... each declarator's type in clang's words, J-Quoted, `'int *'', `'t4' (aka 'int')', or none, by the declaration's number
 dr_uattr_ty_note(N1, HTs, Ts1, Rest, Tys) :- append(DTs0, Rest, Ts1), dr_split_top(DTs0, ',', Parts), dr_uattr_ty_head(HTs, Tys, B), !,
     findall(J-Q, ( nth1(J, Parts, P), ( dr_uattr_ty_decl(P, B, Q0) -> Q = Q0 ; Q = none ) ), DQs), nb_getval('$dr_uattr_tys', L0), nb_setval('$dr_uattr_tys', [N1-DQs|L0]).
 %% ... the specifiers' base: b(Text, Aka) -- Aka the typedef's type's text, or none
 dr_uattr_ty_head(HTs0, Tys, b(Text, Aka)) :- dr_uattr_ty_plain(HTs0, HTs), findall(Qw, ( member(tok(_, Qw, _), HTs), memberchk(Qw, [const, volatile]) ), Qs0),
-    findall(X, ( member(tok(_, X, _), HTs), \+ memberchk(X, [const, volatile, static, extern, typedef, register, inline, '_Thread_local', '__thread']) ), Ws),
+    findall(X, ( member(tok(_, X, _), HTs), \+ memberchk(X, [const, volatile, static, extern, typedef, '_Thread_local', '__thread', thread_local]), \+ dr_uattr_spec_word(X) ), Ws),
     ( memberchk(const, Qs0) -> Q1 = ['const '] ; Q1 = [] ), ( memberchk(volatile, Qs0) -> Q2 = ['volatile '] ; Q2 = [] ), append(Q1, Q2, Qs), atomic_list_concat(Qs, QT),
     (   Ws = [X], nb_current('$dr_uattr_classes', Cs), memberchk(X, Cs) -> atom_concat(QT, X, Text), Aka = none   % a C++ class's name (1.6.181)
-    ;   Ws = [X], memberchk(X, Tys) -> nb_getval('$dr_uattr_tdtexts', TT), memberchk(X-D, TT), atom(D), atom_concat(QT, X, Text), dr_uattr_qual_text(QT, D, Aka)
-    ;   Ws = [X], dr_uattr_libtd(X, _) -> dr_uattr_lib_text(X, D), atom_concat(QT, X, Text), ( D == X -> Aka = none ; dr_uattr_qual_text(QT, D, Aka) )   % a library header's typedef, its canonical type (1.6.181)
+    ;   Ws = [X], ( memberchk(X, Tys) -> X1 = X ; ccl_lang(cpp), dr_uattr_last(X, X1), memberchk(X1, Tys), \+ ( nb_current('$dr_uattr_classes', Cs1), memberchk(X1, Cs1) ) ) -> nb_getval('$dr_uattr_tdtexts', TT), memberchk(X1-D, TT), atom(D), atom_concat(QT, X, Text), dr_uattr_qual_text(QT, D, Aka)
+    ;   Ws = [X], ccl_lang(cpp), dr_uattr_last(X, X1), nb_current('$dr_uattr_classes', Cs1), memberchk(X1, Cs1) -> atom_concat(QT, X, Text), Aka = none
+    ;   Ws = [X], ( dr_uattr_libtd(X, _) -> X1 = X ; ccl_lang(cpp), dr_uattr_last(X, X1), dr_uattr_libtd(X1, _) ) -> dr_uattr_lib_text(X1, D), atom_concat(QT, X, Text), ( D == X -> Aka = none ; dr_uattr_qual_text(QT, D, Aka) )   % a library header's typedef, its canonical type (1.6.181)
     ;   Ws = [K, Tag], memberchk(K, [struct, union, enum]), atom(Tag) -> atomic_list_concat([QT, K, ' ', Tag], Text), Aka = none
     ;   dr_uattr_ty_words(Ws, B0) -> atom_concat(QT, B0, Text), Aka = none ).
 %% ... the qualifiers of a typedef's name over its type: a pointer's after its `*', `'const caddr_t *' (aka 'char *const *')'
@@ -4351,6 +4424,7 @@ dr_uattr_qual_text(QT, D, A) :- sub_atom(D, _, 1, 0, '*'), !, sub_atom(QT, 0, _,
 dr_uattr_qual_text(QT, D, A) :- atom_concat(QT, D, A).
 dr_uattr_ty_plain([], []).
 dr_uattr_ty_plain([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Out) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_uattr_take(Ts, 0, _, [tok(p, ')', _)|Ts1]), dr_uattr_ty_plain(Ts1, Out).
+dr_uattr_ty_plain([tok(p, '[', _), tok(p, '[', _)|Ts], Out) :- dr_uattr_close(Ts, 0, _, [tok(p, ']', _)|Ts1]), !, dr_uattr_ty_plain(Ts1, Out).
 dr_uattr_ty_plain([T|Ts], [T|Out]) :- dr_uattr_ty_plain(Ts, Out).
 %% ... a base's type words in clang's spelling
 dr_uattr_ty_words(Ws, B) :- Ws \== [], forall(member(W, Ws), ( memberchk(W, [void, char, short, int, long, signed, unsigned, float, double, '_Bool']) ; memberchk(W, [bool, wchar_t, char8_t, char16_t, char32_t]), ccl_lang(cpp) )),
@@ -4402,7 +4476,7 @@ dr_uattr_fn_words(fis(Fs), W, Form, Vs, LT, ALT, Ts) :- !, findall(J-Ts1, ( nth1
 dr_uattr_fn_words(Fi, W, Form, Vs, LT, ALT, Ts) :- atom(W), Fi = fi(Ps, _, _, _, _), dr_attr_name_norm(g, W, N),
     (   dr_uattr_fntype_attr(N) -> dr_uattr_cc_variadic(N, Fi, W, LT, Ts)
     ;   Ps == noproto -> memberchk(N, [nonnull, sentinel, alloc_size, format]),   % C's `()': sentinel's own words, the others' an object's
-        ( N == sentinel -> dr_uattr_fptr_rule(sentinel, function, Fi, W, Form, Vs, LT, ALT, Ts) ; dr_uattr_item_words([it(W, LT, b, LT, [])], object, no, [], _, Ts) )
+        ( N == sentinel -> dr_uattr_fptr_rule(sentinel, function, Fi, W, Form, Vs, LT, ALT, Ts) ; dr_uattr_iwords([it(W, LT, b, LT, [])], object, no, [], _, Ts) )
     ;   memberchk(N, [nonnull, sentinel, alloc_size, format]), \+ ( dr_uattr_arg_words(function, W, Form, LT, ALT, Ws0), Ws0 \== [] ), dr_uattr_fptr_rule(N, function, Fi, W, Form, Vs, LT, ALT, Ts) ), !.
 %% a calling convention that refuses `...' where the target takes it (clang's err_cconv_varargs): `variadic function cannot use
 %% vectorcall calling convention', an error at the attribute's name
@@ -4412,7 +4486,7 @@ dr_uattr_fptr_rule(N, _, Fi, W, b, _, LT, _, Ts) :- dr_uattr_fntype_attr(N), dr_
 dr_uattr_fptr_rule(N, _, _, W, b, _, LT, _, Ts) :- dr_uattr_fntype_attr(N), !,   % the type's word, once for every declarator (t)
     ( dr_attr_in(on(function, Words), N, g) -> atomic_list_concat(['\'', W, '\' ', Words], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [t(X)] ; Ts = [] ).
 dr_uattr_fptr_rule(N, S0, fi(Ps, _, _, Ar, _), W, Form, Vs, LT, ALT, Ts) :- memberchk(N, [nonnull, alloc_size, format, sentinel]), ( Ar == yes ; Ps == noproto, N \== sentinel ), !,
-    dr_uattr_item_words([it(W, LT, Form, ALT, Vs)], S0, no, [], _, Ts).   % an array's and `()''s: the subject's words
+    dr_uattr_iwords([it(W, LT, Form, ALT, Vs)], S0, no, [], _, Ts).   % an array's and `()''s: the subject's words
 dr_uattr_fptr_rule(nonnull, _, fi(Ps, Va, _, _, _), W, n(_), Vs, LT, _, Ts) :- !,   % nonnull(I, ...), clang's handleNonNullAttr (1.6.181): each index in its order
     length(Ps, NP), dr_uattr_nonnull_idx(Vs, 1, Ps, NP, Va, W, LT, Ws, no, Any),
     (   Any == no, Va == no, \+ ( member(K, Ps), memberchk(K, [ptr, str, unknown]) ) -> atomic_list_concat(['\'', W, '\' attribute applied to function with no pointer arguments'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), append(Ws, [s(X)], Ts)
@@ -4425,7 +4499,7 @@ dr_uattr_fptr_rule(nonnull, _, fi(Ps, Va, _, _, _), W, b, _, LT, _, Ts) :- !,
     (   ( Va == yes ; member(K, Ps), memberchk(K, [ptr, str, unknown]) ) -> Ts = []
     ;   atomic_list_concat(['\'', W, '\' attribute applied to function with no pointer arguments'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [s(X)] ).
 dr_uattr_fptr_rule(sentinel, S0, fi(Ps, Va, _, _, _), W, b, _, LT, _, Ts) :- !,
-    (   memberchk(S0, [typedef, member]) -> dr_uattr_item_words([it(W, LT, b, LT, [])], S0, no, [], _, Ts)
+    (   memberchk(S0, [typedef, member]) -> dr_uattr_iwords([it(W, LT, b, LT, [])], S0, no, [], _, Ts)
     ;   Ps == noproto -> atomic_list_concat(['\'', W, '\' attribute requires named arguments'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [s(X)]
     ;   Va == yes -> Ts = []
     ;   atomic_list_concat(['\'', W, '\' attribute only supported for variadic functions'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [s(X)] ).
@@ -4474,6 +4548,7 @@ dr_uattr_timed(_, _, _, Ts, Ts).
 %% the subject, where the table has it for an object and for a function
 dr_uattr_arg_words(Sub, W, h(H), LT, ALT, Ws) :- !, ( dr_uattr_hand_words(Sub, H, W, M, At0) -> ( At0 == arg -> At = ALT ; At = LT ), dr_uattr_emit(M, error, At, X), Ws = [p(X)] ; dr_uattr_arg_words(Sub, W, x, LT, ALT, Ws) ).   % the hand forms (1.6.191, dr_uattr_hand_form/4)
 dr_uattr_arg_words(_, W, e, LT, _, [p(X)]) :- atom(W), dr_attr_name_norm(g, W, N), memberchk(N, [counted_by, counted_by_or_null, sized_by, sized_by_or_null]), !, dr_uattr_emit('argument required after attribute', error, LT, X).   % clang's parse of a bound's attribute (1.6.196)
+dr_uattr_arg_words(_, W, s, _, _, []) :- nb_current('$dr_uattr_thr', yes), atom(W), dr_attr_name_norm(g, W, tls_model), !.   % a thread's object, `static __thread int t' of a block too: the table was asked over a plain one (1.6.196)
 dr_uattr_arg_words(fptr(_, _), W, Form, LT, ALT, Ws) :- !, dr_uattr_arg_words(none, W, Form, LT, ALT, Ws).   % a pointer to a function's: the parse's alone, as before its subject was told (1.6.179)
 dr_uattr_arg_words(none, W, Form, _, ALT, Ws) :- !,
     (   Form \== b, Form \== x, atom(W), dr_attr_name_norm(g, W, N), dr_attr_in(args(object, Form, Ids), N, g), dr_attr_in(args(function, Form, Ids2), N, g), Ids == Ids2,
@@ -4562,6 +4637,7 @@ dr_attr_full(S, N, Full) :- ( S == '' -> Full = N ; atomic_list_concat([S, '::',
 %% the candidates of clang's nearest name, the table's rows in their order (ccl_attr_name_row/2)
 dr_attr_names(Ns) :- findall(N, ( ccl_attr_name_row(_, R), member(N, R) ), Ns).
 dr_attr_scope_norm(S0, S) :- ( memberchk(S0, ['_Clang', '__clang__']) -> S = clang ; S0 == '__gnu__' -> S = gnu ; S = S0 ).
+dr_attr_name_norm(g, W, N) :- ( sub_atom(W, 0, 5, _, 'gnu::') -> sub_atom(W, 5, _, 0, N) ; sub_atom(W, 0, 7, _, 'clang::') -> sub_atom(W, 7, _, 0, N) ), !.   % the brackets' name as it is shown (1.6.196)
 dr_attr_name_norm(Key, N0, N) :- ( ( Key == g ; Key = b(S), memberchk(S, ['', gnu, clang]) ), atom_length(N0, L), L >= 4, sub_atom(N0, 0, 2, _, '__'), sub_atom(N0, _, 2, 0, '__') -> L2 is L - 4, sub_atom(N0, 2, L2, _, N) ; N = N0 ).
 %% clang's answer for this build's language and machine
 dr_attr_in(on(fptr(Sub, _), W), N, Key) :- !, dr_attr_in(on(Sub, W), N, Key), dr_attr_fptr_word(W).   % a pointer to a function (1.6.179, dr_uattr_odecl/5)
@@ -4578,6 +4654,10 @@ dr_attr_in(Table, N, Key) :- ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch
 %% fptr(S). Clang says other words of the attributes that a function's type or pointer takes -- `nonnull', `format', `sentinel',
 %% `alloc_size', a calling convention -- and none of `noreturn', `nothrow' and `warn_unused_result'
 dr_attr_fptr_word(W) :- atom(W), memberchk(W, ['attribute only applies to functions', 'attribute only applies to functions and statements', 'attribute only applies to functions and Objective-C methods', 'attribute only applies to variables with non-local storage, functions, and Objective-C methods']).
+dr_attr_xobject(on(method, W), on(function, W)).   % a member function's, a function's (1.6.196)
+dr_attr_xobject(args(method, F, I), args(function, F, I)).
+dr_attr_xobject(pair(NA, method, Ps), pair(NA, function, Ps)).
+dr_attr_xobject(mode(method, F, M), mode(function, F, M)).
 dr_attr_xobject(on(xobject, W), on(object, W)).
 dr_attr_xobject(args(xobject, F, I), args(object, F, I)).
 dr_attr_xobject(pair(NA, xobject, Ps), pair(NA, object, Ps)).
@@ -4604,7 +4684,14 @@ dr_uattr_on_word(Sub, Bare, W, M, ' [-Wignored-attributes]') :- atom(W), dr_attr
 %% own that names an object type. Id is the declaration's number, p(Id, J) its J-th parameter's; Index 0 a list before the
 %% first declarator's `*' or name, else the declarator's number; Gcc `gcc' a list after a definition's parameters on the
 %% declaration's first line
-dr_uattr_decls(Ts, Sk, Marks) :- nb_setval('$dr_uattr_tdkinds', []), nb_setval('$dr_uattr_fis', []), nb_setval('$dr_uattr_tys', []), nb_setval('$dr_uattr_names', []), nb_setval('$dr_uattr_thrs', []), nb_setval('$dr_uattr_tdtexts', []), dr_uattr_tynames(Ts, [], Tys0), dr_uattr_classes(Ts, Cs), nb_setval('$dr_uattr_classes', Cs), append(Tys0, Cs, Tys), dr_uattr_walk(Ts, [file], start, [], e(Sk, Tys), 0, Marks).
+dr_uattr_decls(Ts0, Sk, Marks) :- ( ccl_lang(cpp), memberchk(tok(p, '::', _), Ts0) -> dr_uattr_quals(Ts0, Ts) ; Ts = Ts0 ), nb_setval('$dr_uattr_tdkinds', []), nb_setval('$dr_uattr_fis', []), nb_setval('$dr_uattr_tys', []), nb_setval('$dr_uattr_names', []), nb_setval('$dr_uattr_thrs', []), nb_setval('$dr_uattr_tdtexts', []), nb_setval('$dr_uattr_keys', []), dr_uattr_tynames(Ts, [], Tys0), dr_uattr_classes(Ts, Cs), nb_setval('$dr_uattr_classes', Cs), append(Tys0, Cs, Tys), dr_uattr_walk(Ts, [file], start, [], e(Sk, Tys), 0, Marks).
+%% ... C++'S QUALIFIED NAMES (1.6.196), `std::size_t', `n::I', `S::f', one token to the walk, a type's where its last name is; the
+%% lists' own tokens stay, the scan's
+dr_uattr_quals([], []) :- !.
+dr_uattr_quals(Ts, Out) :- ( Ts = [tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|T1], memberchk(A, ['__attribute__', '__attribute']), dr_unseq_paren(T1, 2, _, T2) ; Ts = [tok(p, '[', _), tok(p, '[', _)|T1], dr_uattr_close(T1, 0, _, T2) ), !, append(Pre, T2, Ts), append(Pre, Out1, Out), dr_uattr_quals(T2, Out1).
+dr_uattr_quals([tok(id, A, L), tok(p, '::', _), tok(id, B, _)|Ts], Out) :- !, atomic_list_concat([A, '::', B], N), dr_uattr_quals([tok(id, N, L)|Ts], Out).
+dr_uattr_quals([T|Ts], [T|Out]) :- dr_uattr_quals(Ts, Out).
+dr_uattr_last(W, B) :- atomic_list_concat(Ps, '::', W), Ps = [_, _|_], last(Ps, B).
 %% dr_uattr_walk(+Tokens, +Scopes, +Before, +Last, +Env, +N0, -Marks): Scopes the open braces' and parentheses' kinds -- file,
 %% rec, fn, enumb, other, par --, Before what the last token left -- start, open, `;', `}', `,' or other --, Last the two
 %% tokens before a `{'
@@ -4612,26 +4699,75 @@ dr_uattr_walk([], _, _, _, _, _, []) :- !.
 dr_uattr_walk(Ts, [C|St], Prev, _, E, N0, Marks) :- memberchk(C, [file, fn, rec]), memberchk(Prev, [start, open, ';', '}']),
     dr_uattr_decl(C, Ts, E, N0, N1, Ms, Rest, Hist), Ms \== [], E = e(Sk, _), dr_uattr_decl_lines(Ts, Rest, Sk), !,
     append(Ms, Marks1, Marks), dr_uattr_walk(Rest, [C|St], other, Hist, E, N1, Marks1).
+dr_uattr_walk(Ts, [fn|St], Prev, _, E, N0, Marks) :- memberchk(Prev, [open, ';', '}']), Ts = [tok(p, '[', _), tok(p, '[', _)|_], dr_uattr_lead(Ts, Ls, Ts1), Ts1 = [tok(id, _, _), tok(p, ':', _)|_], !,   % the brackets' lists before a label's name (1.6.196)
+    N1 is N0 + 1, dr_uattr_marks(Ls, m(label, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [fn|St], ';', [], E, N1, Marks1).
+dr_uattr_walk(Ts, [C|St], Prev, _, E, N0, Marks) :- memberchk(C, [file, fn, rec]), memberchk(Prev, [start, open, ';', '}']), dr_uattr_tag_lead(Ts, Ls, Ts1), Ls \== [], dr_uattr_tag_body(Ts1, Ts2), Ts2 \= [tok(p, ';', _)|_], dr_uattr_odecls(Ts2, no, _, 1, DLs, _), length(DLs, K), !,   % lists before a record that is defined with its objects: the objects' (1.6.196)
+    append(KTs, Ts1, Ts), findall(tok(kw, KW, 0), ( member(tok(_, KW, _), KTs), memberchk(KW, [typedef, extern, static]) ), KHist), dr_uattr_key_sub(KHist, C, Sub), N1 is N0 + 1, dr_uattr_marks(Ls, m(Sub, N1, K, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [C|St], other, KHist, E, N1, Marks1).
+dr_uattr_walk([tok(K, extern, L), tok(str, _, _)|Ts0], [file|St], Prev, _, E, N0, Marks) :- memberchk(Prev, [start, open, ';', '}']), Ts0 \= [tok(p, '{', _)|_], ccl_lang(cpp), !, dr_uattr_lead(Ts0, _, Ts1), append(BTs, Ts1, Ts0), append(BTs, [tok(K, extern, L)|Ts1], Ts), dr_uattr_walk(Ts, [file|St], start, [], E, N0, Marks).   % `extern "C" [[gnu::cold]] int ec;', an `extern' declaration ([dcl.link]/8)
+dr_uattr_walk(Ts, [C|St], Prev, _, E, N0, Marks) :- memberchk(C, [file, fn, rec]), memberchk(Prev, [start, open, ';', '}']), Ts = [tok(p, '[', _), tok(p, '[', _)|_], dr_uattr_lead(Ts, Ls, Ts1), ( dr_uattr_tag_alone(Ts1) -> Mis = misplaced ; Ts1 = [tok(_, extern, _), tok(str, _, _)|_], ccl_lang(cpp), Mis = noplace ), !,   % ... and before a tag's declaration of no object, `misplaced attributes'
+    N1 is N0 + 1, dr_uattr_marks(Ls, m(Mis, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [C|St], other, [], E, N1, Marks1).
+dr_uattr_walk(Ts, [rec|St], Prev, _, E, N0, Marks) :- memberchk(Prev, [start, open, ';', '}']), ccl_lang(cpp), dr_uattr_method(Ts, HLs, PLs, Pms, Rest), E = e(Sk, Tys), N1 is N0 + 1, ( Pms == [] -> PMs = [] ; dr_split_top(Pms, ',', Parts), dr_uattr_params(Parts, Tys, N1, 1, PMs) ), ( HLs \== [] -> true ; PLs \== [] -> true ; PMs \== [] ), dr_uattr_decl_lines(Ts, Rest, Sk), !,   % a member function (1.6.196)
+    dr_uattr_marks(HLs, m(method, N1, 1, 0, no), M1), dr_uattr_marks(PLs, m(method, N1, 1, 1, no), M2), append([M1, PMs, M2], Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Rest, [rec|St], other, [tok(p, ')', 0)], E, N1, Marks1).
 dr_uattr_walk([tok(id, _, _), tok(p, ':', _)|Ts], [fn|St], Prev, _, E, N0, Marks) :- memberchk(Prev, [open, ';', '}']), dr_uattr_lists(Ts, Ls, Ts1), Ls \== [], Ts1 = [tok(p, ';', _)|_], !,   % a label's lists before `;'
     N1 is N0 + 1, dr_uattr_marks(Ls, m(label, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [fn|St], other, [], E, N1, Marks1).
 dr_uattr_walk(Ts, [fn|St], Prev, _, E, N0, Marks) :- memberchk(Prev, [open, ';', '}']), Ts = [tok(id, A, _)|_], memberchk(A, ['__attribute__', '__attribute']), dr_uattr_lists(Ts, Ls, Ts1), Ts1 = [tok(id, _, _), tok(p, ':', _)|_], !,   % ... and before its name
     N1 is N0 + 1, dr_uattr_marks(Ls, m(label, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [fn|St], ';', [], E, N1, Marks1).
 dr_uattr_walk([tok(kw, W, _), tok(p, ':', _)|Ts], [rec|St], _, _, E, N, Marks) :- memberchk(W, [public, private, protected]), !, dr_uattr_walk(Ts, [rec|St], ';', [], E, N, Marks).   % C++'s access label: a member may begin after it
-dr_uattr_walk([tok(kw, W, L)|Ts], [C|St], _, _, E, N0, Marks) :- memberchk(C, [file, fn, rec]), memberchk(W, [struct, union, class, enum]),   % a record's or an enumeration's key, its lists, its tag and its body
-    dr_uattr_lists(Ts, Ls, Ts1), ( Ts1 = [tok(id, _, _), tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(p, '{', _)|Ts2] -> true ; W \== enum, Ts1 = [tok(id, _, _), tok(p, ':', _)|Ts1b], dr_uattr_bases(Ts1b, Ts2) ), E = e(Sk, _), dr_uattr_decl_lines([tok(kw, W, L)], Ts2, Sk), !,
-    ( W == enum -> Sub = enum, B = enumb ; Sub = record, B = rec ), N1 is N0 + 1,
+dr_uattr_walk([tok(kw, W, L)|Ts], [C|St], _, Hist, E, N0, Marks) :- memberchk(C, [file, fn, rec]), memberchk(W, [struct, union, class, enum]),   % a record's or an enumeration's key, its lists, its tag and its body
+    dr_uattr_lists(Ts, Ls, Ts10), dr_uattr_no_final(Ts10, Ts1), ( Ts1 = [tok(id, _, _), tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(p, '{', _)|Ts2] -> true ; W \== enum, Ts1 = [tok(id, _, _), tok(p, ':', _)|Ts1b], dr_uattr_bases(Ts1b, Ts2) ), E = e(Sk, _), dr_uattr_decl_lines([tok(kw, W, L)], Ts2, Sk), !,
+    nb_getval('$dr_uattr_keys', KSt), ( Ts1 = [tok(id, Tg0, _)|_] -> true ; Tg0 = '' ), nb_setval('$dr_uattr_keys', [key(Hist, W, Tg0)|KSt]), ( W == enum -> Sub = enum, B = enumb ; Sub = record, B = rec ), N1 is N0 + 1,
     dr_uattr_marks(Ls, m(Sub, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts2, [B, C|St], open, [], E, N1, Marks1).
 dr_uattr_walk([tok(id, _, _)|Ts], [enumb|St], Prev, _, E, N0, Marks) :- memberchk(Prev, [open, ',']), dr_uattr_lists(Ts, Ls, Ts1), Ls \== [], Ts1 = [tok(p, P, _)|_], memberchk(P, ['=', ',', '}']), !,   % an enumerator's lists
     N1 is N0 + 1, dr_uattr_marks(Ls, m(enumerator, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [enumb|St], other, [], E, N1, Marks1).
-dr_uattr_walk([tok(p, '}', _)|Ts], [B, C|St], _, _, E, N0, Marks) :- memberchk(B, [rec, enumb]), dr_uattr_lists(Ts, Ls, Ts1), Ls \== [], Ts1 = [tok(p, ';', _)|_], !,   % the lists after a body that declares no object
+dr_uattr_walk([tok(p, '}', _)|Ts], [B, C|St], _, _, E, N0, Marks) :- memberchk(B, [rec, enumb]), dr_uattr_glists(Ts, Ls, Ts1), Ls \== [], Ts1 = [tok(p, ';', _)|_], !, dr_uattr_key_pop,   % the lists after a body that declares no object
     ( B == enumb -> Sub = enum ; Sub = record ), N1 is N0 + 1, dr_uattr_marks(Ls, m(Sub, N1, 1, 0, no), Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Ts1, [C|St], other, [], E, N1, Marks1).
-dr_uattr_walk([tok(p, '}', _)|Ts], [_, C|St], _, _, E, N, Marks) :- !, dr_uattr_walk(Ts, [C|St], '}', [], E, N, Marks).
+dr_uattr_walk([tok(p, '}', _)|Ts], [B, C|St], _, _, E, N0, Marks) :- memberchk(B, [rec, enumb]), dr_uattr_glists(Ts, Ls, Ts1), nb_getval('$dr_uattr_keys', [key(KH, KW, KTag)|_]), ( memberchk(tok(_, typedef, _), KH) -> Td = yes ; Td = no ), dr_uattr_odecls(Ts1, Td, _, 1, DLs, Rest), length(DLs, K), ( Ls \== [] -> true ; member(_-[_|_]-_, DLs) ), !,   % ... and one that declares some: the lists before them are the type's, each declarator's own its object's (1.6.196)
+    ( B == enumb -> Sub = enum ; Sub = record ), N1 is N0 + 1, dr_uattr_marks(Ls, m(Sub, N1, 1, 0, no), Ms0), N2 is N1 + 1, dr_uattr_key_pop, dr_uattr_key_sub(KH, C, Sub1), ( member(_-[_|_]-_, DLs) -> ( memberchk(tok(_, extern, _), KH) -> Dc = yes ; Dc = no ), dr_uattr_names_note(N2, Dc, Ts1, Rest), ( dr_uattr_key_ty(KW, KTag, KT), append(DTs0, Rest, Ts1), dr_split_top(DTs0, ',', DPs), findall(J-Q, ( nth1(J, DPs, DP), ( dr_uattr_ty_decl(DP, b(KT, none), Q0) -> Q = Q0 ; Q = none ) ), DQs) -> nb_getval('$dr_uattr_tys', TL0), nb_setval('$dr_uattr_tys', [N2-DQs|TL0]) ; true ) ; true ),
+    findall(In-m(Sub1, N2, K, I, no), ( member(I-DL-_, DLs), member(In, DL) ), Ms1), append(Ms0, Ms1, Ms), append(Ms, Marks1, Marks), dr_uattr_walk(Rest, [C|St], other, [], E, N2, Marks1).
+dr_uattr_walk([tok(p, '}', _)|Ts], [B, C|St], _, _, E, N, Marks) :- !, ( memberchk(B, [rec, enumb]) -> dr_uattr_key_pop ; true ), dr_uattr_walk(Ts, [C|St], '}', [], E, N, Marks).
 dr_uattr_walk([tok(p, '{', _)|Ts], [C|St], _, Hist, E, N, Marks) :- !, dr_uattr_brace(C, Hist, B), dr_uattr_walk(Ts, [B, C|St], open, [], E, N, Marks).
 dr_uattr_walk([tok(p, P, _)|Ts], St, _, _, E, N, Marks) :- memberchk(P, ['(', '[']), !, dr_uattr_walk(Ts, [par|St], other, [tok(p, P, 0)], E, N, Marks).
 dr_uattr_walk([tok(p, P, _)|Ts], [par|St], _, _, E, N, Marks) :- memberchk(P, [')', ']']), !, dr_uattr_walk(Ts, St, other, [tok(p, P, 0)], E, N, Marks).
 dr_uattr_walk([tok(p, ';', _)|Ts], [C|St], _, _, E, N, Marks) :- memberchk(C, [file, fn, rec]), !, dr_uattr_walk(Ts, [C|St], ';', [], E, N, Marks).
 dr_uattr_walk([tok(p, ',', L)|Ts], St, _, _, E, N, Marks) :- !, dr_uattr_walk(Ts, St, ',', [tok(p, ',', L)], E, N, Marks).
 dr_uattr_walk([T|Ts], St, _, Hist, E, N, Marks) :- ( Hist = [H1|_] -> H = [T, H1] ; H = [T] ), dr_uattr_walk(Ts, St, other, H, E, N, Marks).
+%% ... the storage words before each open record's or enumeration's key, `typedef struct { ... } T', the innermost first (1.6.196)
+dr_uattr_key_pop :- nb_getval('$dr_uattr_keys', KSt), ( KSt = [_|KSt1] -> nb_setval('$dr_uattr_keys', KSt1) ; true ).
+dr_uattr_key_ty(W, Tag, T) :- Tag \== '', ( ccl_lang(cpp) -> T = Tag ; atomic_list_concat([W, ' ', Tag], T) ).
+dr_uattr_key_sub(H, C, Sub) :- ( memberchk(tok(_, typedef, _), H) -> Sub = typedef ; C == file -> Sub = object ; C == fn -> ( memberchk(tok(_, extern, _), H) -> Sub = xobject ; memberchk(tok(_, static, _), H) -> Sub = slocal ; Sub = local ) ; memberchk(tok(_, static, _), H) -> Sub = object ; Sub = member ).
+%% ... A MEMBER FUNCTION, A CONSTRUCTOR, A DESTRUCTOR, AN OPERATOR AND A FRIEND (1.6.196): the lists before its name, its parameters,
+%% the qualifiers after them and the lists among those, to the `;', the `= 0', a constructor's `:' or the body; words of a function's.
+%% A declarator of a pointer to a function is no such shape
+dr_uattr_method(Ts, HLs, PLs, Pms, Rest) :- dr_uattr_method_head(Ts, start, HLs, Ts1), dr_unseq_paren(Ts1, 1, Pms, Ts2), dr_uattr_method_tail(Ts2, PLs0, Rest), exclude(dr_uattr_is_brk, PLs0, PLs).
+dr_uattr_method_head(Ts, start, Ls, Rest) :- Ts = [tok(p, '[', _), tok(p, '[', _)|_], !, dr_uattr_lead(Ts, L1, Ts1), Ts1 \== Ts, dr_uattr_method_head(Ts1, start, L2, Rest), append(L1, L2, Ls).
+dr_uattr_method_head([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], _, [In|Ls], Rest) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_uattr_take(Ts, 0, In, [tok(p, ')', _)|Ts1]), dr_uattr_method_head(Ts1, mid, Ls, Rest).
+dr_uattr_method_head([tok(_, operator, _), tok(p, '(', _), tok(p, ')', _), tok(p, '(', _)|Ts], _, [], Ts) :- !.
+dr_uattr_method_head([tok(_, operator, _)|Ts], _, [], Rest) :- !, append(Op, [tok(p, '(', _)|Rest], Ts), Op \== [], \+ ( member(tok(p, P, _), Op), memberchk(P, [';', '{', '}']) ), !.
+dr_uattr_method_head([T, tok(p, '(', _)|Ts], _, [], Ts) :- T = tok(id, N, _), \+ memberchk(N, [explicit, decltype, alignas, noexcept]), !, \+ ( Ts = [tok(p, S, _)|_], memberchk(S, ['*', '&', '^']) ).
+dr_uattr_method_head([tok(kw, explicit, _), tok(p, '(', _)|Ts], _, Ls, Rest) :- !, dr_unseq_paren(Ts, 1, _, Ts1), dr_uattr_method_head(Ts1, mid, Ls, Rest).
+dr_uattr_method_head([tok(p, '<', _)|Ts], _, Ls, Rest) :- !, dr_uattr_angle(Ts, 1, Ts1), dr_uattr_method_head(Ts1, mid, Ls, Rest).
+dr_uattr_method_head([tok(K, V, _)|Ts], _, Ls, Rest) :- ( memberchk(K, [id, kw]) -> \+ memberchk(V, [using, typedef, struct, class, union, enum, public, private, protected, static_assert, template]) ; K == p, memberchk(V, ['*', '&', '&&', '::', '~']) ), dr_uattr_method_head(Ts, mid, Ls, Rest).
+dr_uattr_angle([tok(p, '<', _)|Ts], D, R) :- !, D1 is D + 1, dr_uattr_angle(Ts, D1, R).
+dr_uattr_angle([tok(p, '>', _)|Ts], D, R) :- !, ( D =:= 1 -> R = Ts ; D1 is D - 1, dr_uattr_angle(Ts, D1, R) ).
+dr_uattr_angle([tok(p, '>>', _)|Ts], D, R) :- D >= 2, !, ( D =:= 2 -> R = Ts ; D1 is D - 2, dr_uattr_angle(Ts, D1, R) ).
+dr_uattr_angle([tok(K, V, _)|Ts], D, R) :- \+ ( K == p, memberchk(V, [';', '{', '}']) ), dr_uattr_angle(Ts, D, R).
+dr_uattr_method_tail(Ts, Ls, Rest) :- dr_uattr_lists(Ts, L1, Ts1), Ts1 \== Ts, !, dr_uattr_method_tail(Ts1, L2, Rest), append(L1, L2, Ls).
+dr_uattr_method_tail([tok(_, noexcept, _), tok(p, '(', _)|Ts], Ls, Rest) :- !, dr_unseq_paren(Ts, 1, _, Ts1), dr_uattr_method_tail(Ts1, Ls, Rest).
+dr_uattr_method_tail([tok(_, W, _)|Ts], Ls, Rest) :- memberchk(W, [const, volatile, noexcept, override, final, '&', '&&']), !, dr_uattr_method_tail(Ts, Ls, Rest).
+dr_uattr_method_tail(Ts, [], Ts) :- Ts = [tok(p, P, _)|_], memberchk(P, [';', '{', '=', ':', '->']).
+%% ... the lists, storage words and qualifiers before a tag's key; and the tokens after its body
+dr_uattr_tag_lead(Ts, Ls, Rest) :- ( Ts = [tok(id, A, _), tok(p, '(', _)|_], memberchk(A, ['__attribute__', '__attribute']) ; Ts = [tok(p, '[', _), tok(p, '[', _)|_] ), !, dr_uattr_lists(Ts, L1, Ts1), Ts1 \== Ts, dr_uattr_tag_lead(Ts1, L2, Rest), append(L1, L2, Ls).
+dr_uattr_tag_lead([tok(_, W, _)|Ts], Ls, Rest) :- memberchk(W, [typedef, static, extern, const, volatile, '__thread', '_Thread_local', thread_local]), !, dr_uattr_tag_lead(Ts, Ls, Rest).
+dr_uattr_tag_lead(Ts, [], Ts) :- Ts = [tok(kw, W, _)|_], memberchk(W, [struct, union, class, enum]).
+dr_uattr_tag_body([tok(kw, _, _)|Ts], Rest) :- dr_uattr_lists(Ts, _, Ts10), dr_uattr_no_final(Ts10, Ts1), ( Ts1 = [tok(id, _, _)|Ts2] -> true ; Ts2 = Ts1 ),
+    ( Ts2 = [tok(p, '{', _)|Ts3] -> true ; Ts2 = [tok(p, ':', _)|Ts2b], dr_uattr_bases(Ts2b, Ts3) ), dr_skip_braces(Ts3, 1, Ts4), dr_uattr_glists(Ts4, _, Rest).
+%% ... C++'s `final' after a class's name (1.6.196)
+dr_uattr_no_final([T, tok(_, final, _)|Ts], [T|Ts]) :- T = tok(id, _, _), ccl_lang(cpp), !.
+dr_uattr_no_final(Ts, Ts).
+%% ... a record's or an enumeration's key, its lists, its tag and its body, and `;'
+dr_uattr_tag_alone([tok(kw, W, _)|Ts]) :- memberchk(W, [struct, union, class, enum]), dr_uattr_lists(Ts, _, Ts10), dr_uattr_no_final(Ts10, Ts1), ( Ts1 = [tok(id, _, _)|Ts2] -> true ; Ts2 = Ts1 ),
+    (   Ts2 = [tok(p, ';', _)|_] -> true
+    ;   ( Ts2 = [tok(p, '{', _)|Ts3] -> true ; Ts2 = [tok(p, ':', _)|Ts2b], dr_uattr_bases(Ts2b, Ts3) ), dr_skip_braces(Ts3, 1, Ts4), dr_uattr_lists(Ts4, _, [tok(p, ';', _)|_]) ).
 %% what a `{' opens, by the scope that it stands in and the tokens before it: a function's body after its `)', a block in a
 %% body, a statement expression; in C++ a namespace's and a linkage specification's declarations, the file's; a braced list
 %% and every other brace, nothing that the walk reads (a record's and an enumeration's body are their key's)
@@ -4654,10 +4790,10 @@ dr_uattr_bases([tok(p, P, _)|Ts], Rest) :- memberchk(P, [',', '::']), dr_uattr_b
 %% specifiers; then, at the file's scope, a function's declarator, its parameters of type words, `*' and a name, a definition
 %% too; or declarators of an object's shape, `*', the name, an array's bounds and a value, to the `;'. A list after a
 %% definition's parameters has its words only on the declaration's first line, where the words' order is clang's
-dr_uattr_decl(C, Ts, e(_, Tys), N0, N1, Marks, Rest, Hist) :- dr_uattr_head(Ts, Tys, f(no, none, no), f(yes, Sto, Td), HLs, Ts1), N1 is N0 + 1,
-    (   Td == no, C == file, dr_uattr_dstars(Ts1, SLs, [tok(id, Name, _), tok(p, '(', _)|Ts2]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _),
+dr_uattr_decl(C, Ts, e(_, Tys), N0, N1, Marks, Rest, Hist) :- dr_uattr_lead(Ts, BLs0, TsB), dr_uattr_head(TsB, Tys, f(no, none, no), f(yes, Sto, Td), HLs0, Ts1), append(BLs0, HLs0, HLs), N1 is N0 + 1,
+    (   Td == no, C == file, dr_uattr_dstars(Ts1, SLs0, [tok(id, Name, _)|TsN]), dr_uattr_lists(TsN, NLs, [tok(p, '(', _)|Ts2]), append(SLs0, NLs, SLs), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _),
         dr_unseq_paren(Ts2, 1, Params, Ts3), dr_split_top(Params, ',', Parts), Parts = [P1|_], ( P1 == [] -> true ; dr_uattr_param(P1, Tys, _, _) )
-    ->  dr_uattr_lists(Ts3, PLs, Rest0),
+    ->  dr_uattr_glists(Ts3, PLs, Rest0),
         (   Rest0 = [tok(p, ',', _)|_] -> dr_uattr_more_fns(Rest0, Tys, 2, More, Rest), Rest = [tok(p, ';', _)|_], Hist = [],   % a declaration of several functions (1.6.181)
             dr_uattr_fns_marks(N1, Ts, Ts1, Tys, HLs, SLs, Parts, Params, PLs, More, Marks)
         ;   Rest = Rest0, Rest = [tok(p, P, _)|_], memberchk(P, [';', '{']), ( P == '{' -> Hist = [tok(p, ')', 0)] ; Hist = [] ),
@@ -4667,25 +4803,48 @@ dr_uattr_decl(C, Ts, e(_, Tys), N0, N1, Marks, Rest, Hist) :- dr_uattr_head(Ts, 
         ( Marks \== [] -> dr_uattr_fn_note(N1, Ts, Ts1, Params, Tys) ; true ) )   % its type, for its attributes' words (1.6.181)
     ;   C == rec, Td == no, Sto == none, dr_uattr_bdecl(Ts1, BLs, Rest) -> Hist = [], dr_uattr_marks(HLs, m(bitfield, N1, 1, 0, no), HMs), dr_uattr_marks(BLs, m(bitfield, N1, 1, 1, no), DMs), append(HMs, DMs, Marks)
     ;   dr_uattr_odecls(Ts1, Td, Fp, 1, DLs, Rest), length(DLs, K), Hist = [],
-        ( Td == yes -> Sub0 = typedef ; C == file -> Sub0 = object ; C == fn, Sto == static -> Sub0 = slocal ; C == fn, Sto == extern -> Sub0 = xobject ; Sto == none, ( C == fn -> Sub0 = local ; Sub0 = member ) ),
+        ( Td == yes -> Sub0 = typedef ; C == file -> Sub0 = object ; C == fn, Sto == static -> Sub0 = slocal ; C == fn, Sto == extern -> Sub0 = xobject ; C == rec, Sto == static -> Sub0 = object ; Sto == none, ( C == fn -> Sub0 = local ; Sub0 = member ) ),
         ( append(HTs, Ts1, Ts), member(tok(id, X, _), HTs), memberchk(X, Tys) -> HT = td(X) ; HT = plain ),   % a typedef's name among the specifiers, a pointer where the file's typedef is one (1.6.180)
         findall(Fi, ( member(_-_-Fr, DLs), dr_uattr_fi(Fr, HT, Tys, Fi) ), Fis), ( Fis = [FiH|FiT], forall(member(F2, FiT), F2 == FiH) -> true ; FiH = fis(Fis) ),   % declarators of other types: each one's
         ( Fp \== yes, DLs \== [], append(HTs0, Ts1, Ts), dr_uattr_ty_note(N1, HTs0, Ts1, Rest, Tys) -> true ; true ), ( append(HTsT, Ts1, Ts), member(tok(_, Thr, _), HTsT), memberchk(Thr, ['__thread', '_Thread_local', thread_local]) -> nb_getval('$dr_uattr_thrs', Thr0), nb_setval('$dr_uattr_thrs', [N1|Thr0]) ; true ),
-        ( Fp \== yes, append(HMk, DMk, [HLs|DLs]), HMk = [_|_], ( HLs \== [] ; member(_-[_|_]-_, DMk) ) -> dr_uattr_names_note(N1, Ts1, Rest) ; true ),   % each declarator's type, for its words (1.6.181)
+        ( ( HLs \== [] ; member(_-[_|_]-_, DLs) ) -> ( dr_uattr_only_decl(C, Sto, Ts, Ts1, Dc) -> true ; Dc = no ), dr_uattr_names_note(N1, Dc, Ts1, Rest) ; true ),   % each declarator's type, for its words (1.6.181)
         ( Fp == yes -> Sub = fptr(Sub0, FiH) ; Sub = Sub0 ),   % a pointer to a function or a typedef's function type (1.6.179, dr_uattr_odecl/6), and its type (1.6.180)
         dr_uattr_marks(HLs, m(Sub, N1, K, 0, no), HMs),
         findall(In-m(SubI, N1, K, I, no), ( member(I-Ls-Fr, DLs), ( Fp == yes, dr_uattr_fi(Fr, HT, Tys, FiI), FiI \== none -> SubI = fptr(Sub0, FiI) ; SubI = Sub0 ), member(In, Ls) ), DMs), append(HMs, DMs, Marks) ).
+%% ... one that defines no object without a value, `extern int x;' and a class's static data member that is not inline
+%% (its initializer defines it not, `static const int c = 2;')
+dr_uattr_only_decl(rec, static, Ts, Ts1, all) :- !, append(HTs, Ts1, Ts), \+ ( member(tok(_, W, _), HTs), memberchk(W, [inline, constexpr]) ).
+dr_uattr_only_decl(_, extern, _, _, yes).
+%% ... A DECLARATION WHOSE DECLARATORS ARE FUNCTIONS AND OBJECTS, `int f(int), v;' (1.6.196)
+dr_uattr_decl(file, Ts, e(_, Tys), N0, N1, Marks, Rest, []) :- dr_uattr_lead(Ts, BLs0, TsB), dr_uattr_head(TsB, Tys, f(no, none, no), f(yes, _, no), HLs0, Ts1), append(BLs0, HLs0, HLs), N1 is N0 + 1, append(HTs, Ts1, Ts),
+    dr_uattr_mdecls(Ts1, Tys, HTs, 1, Ds, Rest), length(Ds, K), K >= 2, findall(S, member(md(_, S, _, _), Ds), Subs), findall(Fi, member(md(_, _, _, Fi), Ds), Fis),
+    dr_uattr_marks(HLs, m(mix(Subs), N1, K, 0, no), M1), findall(In-m(S, N1, K, J, no), ( member(md(J, S, Ls, _), Ds), member(In, Ls) ), M2), append(M1, M2, Marks),
+    ( Marks \== [] -> nb_getval('$dr_uattr_fis', L0), nb_setval('$dr_uattr_fis', [N1-fis(Fis)|L0]), dr_uattr_names_note(N1, no, Ts1, Rest), ( dr_uattr_ty_note(N1, HTs, Ts1, Rest, Tys) -> true ; true ) ; true ).
+dr_uattr_mdecls(Ts, Tys, HTs, J, [md(J, Sub, Ls, Fi)|Ds], Rest) :- dr_uattr_lists(Ts, L0, DTs),
+    (   dr_uattr_dstars(DTs, L1, [tok(id, Name, _)|T1]), dr_uattr_lists(T1, L2, [tok(p, '(', _)|T2]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _), dr_unseq_paren(T2, 1, Params, T3), dr_split_top(Params, ',', [P1|_]), ( P1 == [] -> true ; dr_uattr_param(P1, Tys, _, _) )
+    ->  dr_uattr_glists(T3, L3, T4), Sub = function, append([L0, L1, L2, L3], Ls), ( dr_uattr_fn_fi(HTs, DTs, Params, Tys, Fi) -> true ; Fi = none )
+    ;   dr_uattr_odecl(DTs, no, _, none, L1, T1), dr_uattr_lists(T1, L2, T2), dr_uattr_arrays(T2, L3, T3), ( T3 = [tok(p, '=', _)|T3b] -> dr_uattr_value(T3b, 0, T4) ; T4 = T3 ), Sub = object, append([L0, L1, L2, L3], Ls), Fi = none ),
+    ( T4 = [tok(p, ',', _)|T5] -> J1 is J + 1, dr_uattr_mdecls(T5, Tys, HTs, J1, Ds, Rest) ; T4 = [tok(p, ';', _)|_], Ds = [], Rest = T4 ).
+%% the brackets' lists before a declaration (1.6.196)
+dr_uattr_lead([tok(p, '[', _), tok(p, '[', _)|Ts], [brk(In)|Ls], Rest) :- !, dr_uattr_close(Ts, 0, In, [tok(p, ']', _)|Rest0]), dr_uattr_lead(Rest0, Ls, Rest).
+dr_uattr_lead([tok(_, A, _), tok(p, '(', _)|Ts], Ls, Rest) :- memberchk(A, [alignas, '_Alignas']), !, dr_unseq_paren(Ts, 1, _, Rest0), dr_uattr_lead(Rest0, Ls, Rest).
+dr_uattr_lead(Ts, [], Ts).
 %% a declaration's specifiers: the lists among them, type words, a record's key and tag, a typedef's name where no type stood
 %% yet, the storage's words and `typedef' -- f(Type, Storage, Typedef)
 dr_uattr_head([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Tys, F0, F, [In|Ls], Rest) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_uattr_take(Ts, 0, In, [tok(p, ')', _)|Ts1]), dr_uattr_head(Ts1, Tys, F0, F, Ls, Rest).
+dr_uattr_head([tok(p, '[', _), tok(p, '[', _)|Ts], Tys, F0, F, Ls, Rest) :- F0 = f(yes, _, _), dr_uattr_close(Ts, 0, _, [tok(p, ']', _)|Ts1]), !, dr_uattr_head(Ts1, Tys, F0, F, Ls, Rest).   % a type's list, the read's to say (ccl_type_attrs/1)
 dr_uattr_head([tok(kw, typedef, _)|Ts], Tys, f(T, S, _), F, Ls, Rest) :- !, dr_uattr_head(Ts, Tys, f(T, S, yes), F, Ls, Rest).
 dr_uattr_head([tok(K, W, _)|Ts], Tys, f(T, _, D), F, Ls, Rest) :- memberchk(K, [kw, id]), memberchk(W, [static, extern]), !, dr_uattr_head(Ts, Tys, f(T, W, D), F, Ls, Rest).
-dr_uattr_head([tok(K, W, _)|Ts], Tys, F0, F, Ls, Rest) :- memberchk(K, [kw, id]), memberchk(W, [const, volatile, '__thread', '_Thread_local', thread_local]), !, dr_uattr_head(Ts, Tys, F0, F, Ls, Rest).
+dr_uattr_head([tok(K, W, _)|Ts], Tys, F0, F, Ls, Rest) :- memberchk(K, [kw, id]), ( memberchk(W, [const, volatile, '__thread', '_Thread_local', thread_local]) -> true ; dr_uattr_spec_word(W) ), !, dr_uattr_head(Ts, Tys, F0, F, Ls, Rest).
 dr_uattr_head([tok(K, W, _)|Ts], Tys, f(_, S, D), F, Ls, Rest) :- memberchk(K, [kw, id]), dr_uattr_type_word(W), !, dr_uattr_head(Ts, Tys, f(yes, S, D), F, Ls, Rest).
 dr_uattr_head([tok(kw, W, _), tok(id, _, _)|Ts], Tys, f(no, S, D), F, Ls, Rest) :- memberchk(W, [struct, union, enum]), Ts \= [tok(p, '{', _)|_], !, dr_uattr_head(Ts, Tys, f(yes, S, D), F, Ls, Rest).
 dr_uattr_head([tok(id, W, _)|Ts], Tys, f(no, S, D), F, Ls, Rest) :- memberchk(W, Tys), !, dr_uattr_head(Ts, Tys, f(yes, S, D), F, Ls, Rest).
 dr_uattr_head([tok(id, W, _)|Ts], Tys, f(no, S, D), F, Ls, Rest) :- dr_uattr_libtd(W, _), !, dr_uattr_head(Ts, Tys, f(yes, S, D), F, Ls, Rest).   % a library header's typedef (1.6.181)
+dr_uattr_head([tok(id, W, _)|Ts], Tys, f(no, S, D), F, Ls, Rest) :- ccl_lang(cpp), dr_uattr_last(W, B), ( memberchk(B, Tys) -> true ; dr_uattr_libtd(B, _) ), !, dr_uattr_head(Ts, Tys, f(yes, S, D), F, Ls, Rest).   % C++'s qualified type (1.6.196)
 dr_uattr_head(Rest, _, F, F, [], Rest).
+%% ... the other words of the specifiers that name no type (1.6.196): `static inline int f(int)', `mutable int m', `constexpr'
+dr_uattr_spec_word(W) :- memberchk(W, [inline, '__inline', '__inline__', '_Noreturn', '__extension__', register, constexpr]), !.
+dr_uattr_spec_word(W) :- memberchk(W, [constinit, consteval, mutable, virtual, friend]), ccl_lang(cpp).
 dr_uattr_type_word(W) :- memberchk(W, [void, char, short, int, long, signed, unsigned, float, double, '_Bool', bool]), !.
 dr_uattr_type_word(W) :- memberchk(W, [wchar_t, char8_t, char16_t, char32_t]), ccl_lang(cpp).   % C++'s character types (1.6.181)
 %% a declarator's `*', their qualifiers and the lists after one, before the name
@@ -4694,14 +4853,24 @@ dr_uattr_dstars([tok(p, R, _)|Ts], Ls, Rest) :- memberchk(R, ['&', '&&']), ccl_l
 dr_uattr_dstars(Ts, [], Ts).
 dr_uattr_dstars_([tok(p, '*', _)|Ts], Ls, Rest) :- !, dr_uattr_dstars_(Ts, Ls, Rest).
 dr_uattr_dstars_([tok(K, W, _)|Ts], Ls, Rest) :- memberchk(K, [kw, id]), memberchk(W, [const, volatile, restrict, '__restrict']), !, dr_uattr_dstars_(Ts, Ls, Rest).
+dr_uattr_dstars_([tok(p, '[', _), tok(p, '[', _)|Ts], Ls, Rest) :- dr_uattr_close(Ts, 0, _, [tok(p, ']', _)|Ts1]), !, dr_uattr_dstars_(Ts1, Ls, Rest).
 dr_uattr_dstars_([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], [In|Ls], Rest) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_uattr_take(Ts, 0, In, [tok(p, ')', _)|Ts1]), dr_uattr_dstars_(Ts1, Ls, Rest).
 dr_uattr_dstars_(Ts, [], Ts).
 %% the declarators of an object's shape to the `;', I-Lists each: a second one and more, where clang says a word of the
 %% specifiers' lists of each
-dr_uattr_odecls(Ts, Td, Fp, I, [I-Ls-Fr|More], Rest) :- dr_uattr_odecl(Ts, Td, Fp, Fr, Ls1, Ts1), dr_uattr_lists(Ts1, Ls2, Ts2), dr_uattr_arrays(Ts2, Ls3, Ts3), ( Ts3 = [tok(p, '=', _)|Ts4], Td == no -> dr_uattr_value(Ts4, 0, Ts5) ; Ts5 = Ts3 ),
+dr_uattr_odecls(Ts, Td, Fp, I, [I-Ls-Fr|More], Rest) :- dr_uattr_odecl(Ts, Td, Fp, Fr, Ls1, Ts1), dr_uattr_lists(Ts1, Ls2, Ts2), dr_uattr_arrays(Ts2, Ls3, Ts3), ( Ts3 = [tok(p, '=', _)|Ts4], Td == no -> dr_uattr_value(Ts4, 0, Ts5) ; Td == no, ccl_lang(cpp), dr_uattr_direct(Ts3, Ts5) -> true ; Ts5 = Ts3 ),
     append(Ls1, Ls2, Ls12), append(Ls12, Ls3, Ls),
     (   Ts5 = [tok(p, ',', _)|Ts6] -> I1 is I + 1, dr_uattr_odecls(Ts6, Td, Fp, I1, More, Rest)
     ;   Ts5 = [tok(p, ';', _)|_], More = [], Rest = Ts5 ).
+%% ... C++'s direct initialization, `int x(3)', `int w(int(3))', `int y{3}' (1.6.196, [dcl.init]): in parentheses what no parameter's
+%% declaration begins, `int w(int(a))' being a function's
+dr_uattr_direct([tok(p, '{', _)|Ts], Rest) :- dr_skip_braces(Ts, 1, Rest).
+dr_uattr_direct([tok(p, '(', _), T|Ts], Rest) :- T = tok(K, V, _),
+    (   memberchk(K, [int, uint, long, ulong, llong, ullong, float, double, char, str]) -> true
+    ;   K == p -> memberchk(V, ['-', '+', '!', '~', '&', '*', '('])
+    ;   memberchk(V, [true, false, nullptr, sizeof, new, this, alignof, static_cast, reinterpret_cast, const_cast]) -> true
+    ;   dr_uattr_type_word(V), Ts = [tok(p, '(', _), tok(K2, _, _)|_], memberchk(K2, [int, uint, long, ulong, llong, ullong, float, double, char, str]) ),
+    dr_unseq_paren([T|Ts], 1, _, Rest).
 %% ... ONE DECLARATOR'S `*', NAME AND WHAT CLOSES IT (1.6.179): a pointer to a function, `(*fp)(void)', its array `(*fa[2])(int)', and a
 %% typedef's function type, `F(void)', are an object's and a typedef's shapes too, Fp `yes' -- clang's `'const' attribute only applies
 %% to functions' of `__attribute__((const)) void (*fp)(void);' was said of no such declarator. Their subject is fptr(Subject), whose
@@ -4710,6 +4879,7 @@ dr_uattr_odecl(Ts0, _, yes, fr(Ps, Rp, Ar, NL), Ls, Rest) :- dr_uattr_dstars(Ts0
     ( Ts0 = [tok(p, '*', _)|_] -> Rp = yes ; Rp = Rp0 ), append(Ls0, Ls1, Ls).
 dr_uattr_odecl(Ts0, _, _, none, Ls, Rest) :- dr_uattr_dstars(Ts0, Ls0, [tok(p, '(', _), tok(p, '*', L)|Ts]), dr_uattr_dstars([tok(p, '*', L)|Ts], Ls1, [tok(id, Name, _), tok(p, ')', _)|Rest]),
     \+ dr_uattr_type_word(Name), !, append(Ls0, Ls1, Ls).   % a pointer to an array, `int (*k)[3]', and `(*k)', an object (1.6.181)
+dr_uattr_odecl([tok(p, '(', _), tok(id, Name, _), tok(p, ')', _)|Rest], _, _, none, [], Rest) :- Rest \= [tok(p, '(', _)|_], \+ dr_uattr_type_word(Name), !.   % `int (w)' (1.6.196)
 dr_uattr_odecl(Ts, Td, Fp, Fr, Ls, Rest) :- dr_uattr_dstars(Ts, Ls, [tok(id, Name, NL)|Ts1]), \+ dr_uattr_type_word(Name), \+ ( dr_macro_body(Name, Ps0, _), \+ ( is_list(Ps0), Ts1 \= [tok(p, '(', _)|_] ) ),   % a function-like macro's name that no `(' calls is a name (1.6.180)
     ( Td == yes, Ts1 = [tok(p, '(', _)|Ts2] -> Fp = yes, dr_unseq_paren(Ts2, 1, Ps, Rest), ( Ts = [tok(p, '*', _)|_] -> Rp = yes ; Rp = no ), Fr = fr(Ps, Rp, no, NL) ; Rest = Ts1, Fr = none ).
 %% ... the inside of `( ... )(...)': its `*', their lists, and the name and its arrays or another such declarator inside,
@@ -4744,19 +4914,21 @@ dr_uattr_pkind(Tys, P, K) :- findall(x, ( member(tok(p, S, _), P), memberchk(S, 
 %% a bit-field's declarator: the name, its lists, the `:', the width and the lists after it, to the `;'
 dr_uattr_bdecl(Ts, Ls, Rest) :- dr_uattr_dstars(Ts, Ls1, [tok(id, Name, _)|Ts1]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _), dr_uattr_lists(Ts1, Ls2, [tok(p, ':', _)|Ts2]),
     dr_uattr_width(Ts2, Ts3), dr_uattr_lists(Ts3, Ls3, Rest), Rest = [tok(p, ';', _)|_], append(Ls1, Ls2, Ls12), append(Ls12, Ls3, Ls).
-dr_uattr_width([T|Ts], Ts1) :- T = tok(K, _, _), K \== p, K \== id, K \== kw, ( Ts = [tok(K2, _, _)|_], K2 \== p, K2 \== id, K2 \== kw -> dr_uattr_width(Ts, Ts1) ; Ts1 = Ts ).
-dr_uattr_arrays([tok(p, '[', _)|Ts], Ls, Rest) :- !, dr_skip_braces(Ts, 1, Ts1), dr_uattr_lists(Ts1, Ls1, Ts2), dr_uattr_arrays(Ts2, Ls2, Rest), append(Ls1, Ls2, Ls).
+dr_uattr_width(Ts, Ts1) :- dr_uattr_width_(Ts, 0, Ts1), Ts1 \== Ts.   % any constant expression (1.6.196)
+dr_uattr_width_([T|Ts], 0, [T|Ts]) :- ( T = tok(p, P, _), memberchk(P, [';', ',', '=', '{', '}']) ; T = tok(id, A, _), memberchk(A, ['__attribute__', '__attribute']) ), !.
+dr_uattr_width_([T|Ts], D, Rest) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_uattr_width_(Ts, D1, Rest).
+dr_uattr_arrays([tok(p, '[', _)|Ts], Ls, Rest) :- !, dr_skip_braces(Ts, 1, Ts1), dr_uattr_glists(Ts1, Ls1, Ts2), dr_uattr_arrays(Ts2, Ls2, Rest), append(Ls1, Ls2, Ls).
 dr_uattr_arrays(Ts, [], Ts).
 dr_uattr_value([tok(p, P, L)|Ts], 0, [tok(p, P, L)|Ts]) :- memberchk(P, [',', ';']), !.
 dr_uattr_value([T|Ts], D, Rest) :- dr_tok_depth(T, D, D1), D1 >= 0, dr_uattr_value(Ts, D1, Rest).
 %% a function's parameters: each of type words, `*', a name and an array's bounds has its lists told, p(F, J); the first tells
 %% a function's declarator from C++'s `int w(int(3))', an object
 dr_uattr_params([], _, _, _, []).
-dr_uattr_params([P|Ps], Tys, F, J, Ms) :- ( P \== [], dr_uattr_param(P, Tys, Ls, _), Ls \== [] -> dr_uattr_marks(Ls, m(param, p(F, J), 1, 0, no), Ms0), ( dr_uattr_param_ty(P, Tys, p(F, J)) -> true ; true ), ( dr_uattr_head(P, Tys, f(no, none, no), _, _, PTs) -> dr_uattr_names_note(p(F, J), PTs, []) ; true ) ; Ms0 = [] ), J1 is J + 1, dr_uattr_params(Ps, Tys, F, J1, Ms1), append(Ms0, Ms1, Ms).
+dr_uattr_params([P|Ps], Tys, F, J, Ms) :- ( P \== [], dr_uattr_param(P, Tys, Ls, _), Ls \== [] -> dr_uattr_marks(Ls, m(param, p(F, J), 1, 0, no), Ms0), ( dr_uattr_param_ty(P, Tys, p(F, J)) -> true ; true ), ( dr_uattr_lead(P, _, P1), dr_uattr_head(P1, Tys, f(no, none, no), _, _, PTs) -> dr_uattr_names_note(p(F, J), no, PTs, []) ; true ) ; Ms0 = [] ), J1 is J + 1, dr_uattr_params(Ps, Tys, F, J1, Ms1), append(Ms0, Ms1, Ms).
 %% ... a parameter's type as clang spells it, its own, `int[3]' (1.6.181)
-dr_uattr_param_ty(P, Tys, Id) :- dr_uattr_head(P, Tys, f(no, none, no), f(yes, _, _), _, Ts1), append(HTs, Ts1, P), dr_uattr_ty_head(HTs, Tys, B), dr_uattr_ty_decl(Ts1, B, Q), !,
+dr_uattr_param_ty(P0, Tys, Id) :- dr_uattr_lead(P0, _, P), dr_uattr_head(P, Tys, f(no, none, no), f(yes, _, _), _, Ts1), append(HTs, Ts1, P), dr_uattr_ty_head(HTs, Tys, B), dr_uattr_ty_decl(Ts1, B, Q), !,
     nb_getval('$dr_uattr_tys', L0), nb_setval('$dr_uattr_tys', [Id-[1-Q]|L0]).
-dr_uattr_param(P, Tys, Ls, Named) :- dr_uattr_head(P, Tys, f(no, none, no), f(yes, none, no), HLs, Ts1), dr_uattr_dstars(Ts1, SLs, Ts2),
+dr_uattr_param(P0, Tys, Ls, Named) :- dr_uattr_lead(P0, BLs0, P), dr_uattr_head(P, Tys, f(no, none, no), f(yes, none, no), HLs0, Ts1), append(BLs0, HLs0, HLs), dr_uattr_dstars(Ts1, SLs, Ts2),
     ( Ts2 = [tok(id, Name, _)|Ts3] -> \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _), Named = named ; Ts3 = Ts2, Named = unnamed ),
     dr_uattr_lists(Ts3, Ls2, Ts4), dr_uattr_arrays(Ts4, Ls3, []), append(HLs, SLs, L1), append(L1, Ls2, L2), append(L2, Ls3, Ls).
 %% the lists after a definition's parameters stand on the declaration's first line
@@ -4817,7 +4989,7 @@ dr_uattr_canon_text(ptr(Q, T), Text) :- dr_uattr_canon_text(T, In), !, dr_uattr_
 dr_uattr_canon_quals(Q, QT) :- ( is_list(Q) -> true ; Q = [] ), ( memberchk(const, Q) -> Q1 = ['const '] ; Q1 = [] ), ( memberchk(volatile, Q) -> Q2 = ['volatile '] ; Q2 = [] ), append(Q1, Q2, Qs), atomic_list_concat(Qs, QT).
 %% ... C++'S CLASSES (1.6.181): a class's, a union's and an enumeration's name that the file defines, `struct S5 { ... };', a type's
 %% name as a typedef's is, `S5 k5;'
-dr_uattr_classes(Ts, Cs) :- ( ccl_lang(cpp) -> findall(N, ( append(_, [tok(kw, K, _), tok(id, N, _), tok(p, P, _)|_], Ts), memberchk(K, [struct, class, union, enum]), memberchk(P, ['{', ':']) ), Cs0), sort(Cs0, Cs) ; Cs = [] ).
+dr_uattr_classes(Ts, Cs) :- ( ccl_lang(cpp) -> findall(N, ( append(_, [tok(kw, K, _), tok(id, N, _), tok(_, P, _)|_], Ts), ( memberchk(K, [struct, class, union, enum]), memberchk(P, ['{', ':', final]) ; memberchk(K, [class, typename]), memberchk(P, [',', '>', '=']) ) ), Cs0), sort(Cs0, Cs) ; Cs = [] ).
 %% the file's typedef names of an object type, of the shape that the walk reads, and each one's kind as a parameter's
 %% (dr_uattr_pkind/3), '$dr_uattr_tdkinds': str, ptr -- an array's too, which a parameter's type adjusts --, int, other or unknown
 %% (1.6.180, 1.6.181)
@@ -4829,10 +5001,15 @@ dr_uattr_tynames([tok(kw, typedef, _)|Ts], Tys0, Tys) :- dr_uattr_head(Ts, Tys0,
       dr_uattr_ty_decl(DTs, b(Base, none), Q), atom_concat('\'', Q1, Q), atom_concat(TT, '\'', Q1) -> nb_getval('$dr_uattr_tdtexts', TT0), nb_setval('$dr_uattr_tdtexts', [N-TT|TT0]) ; true ),   % ... and its type's text with no typedef, for an aka (1.6.181)
     dr_uattr_tynames(Ts2, [N|Tys0], Tys).
 dr_uattr_tynames([_|Ts], Tys0, Tys) :- dr_uattr_tynames(Ts, Tys0, Tys).
-dr_uattr_tdkind(N, K) :- nb_current('$dr_uattr_tdkinds', Tks), memberchk(N-K, Tks), !.
+dr_uattr_tdkind(N, K) :- nb_current('$dr_uattr_tdkinds', Tks), ( memberchk(N-K, Tks) -> true ; ccl_lang(cpp), dr_uattr_last(N, B), memberchk(B-K, Tks) ), !.
 %% the lists after the name or after the parameters
 dr_uattr_lists([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], [In|Ls], Rest) :- memberchk(A, ['__attribute__', '__attribute']), !, dr_uattr_take(Ts, 0, In, [tok(p, ')', _)|Ts1]), dr_uattr_lists(Ts1, Ls, Rest).
+dr_uattr_lists([tok(p, '[', _), tok(p, '[', _)|Ts], [brk(In)|Ls], Rest) :- dr_uattr_close(Ts, 0, In, [tok(p, ']', _)|Rest0]), !, dr_uattr_lists(Rest0, Ls, Rest).   % ... the brackets' (1.6.196)
+dr_uattr_lists([tok(_, A, _), tok(p, '(', _)|Ts], Ls, Rest) :- memberchk(A, [alignas, '_Alignas']), !, dr_unseq_paren(Ts, 1, _, Rest0), dr_uattr_lists(Rest0, Ls, Rest).
 dr_uattr_lists(Rest, [], Rest).
+%% ... where a list of the brackets is a type's, not the declaration's: after a parameter list, a bound or a body
+dr_uattr_glists(Ts, Ls, Rest) :- dr_uattr_lists(Ts, Ls0, Rest), exclude(dr_uattr_is_brk, Ls0, Ls).
+dr_uattr_is_brk(brk(_)).
 %% no group that the preprocessor skipped lies among the declaration's lines: the tokens of both branches of a condition are here
 dr_uattr_decl_lines([tok(_, _, LT0)|_], Rest, Sk) :- dr_line_file(LT0, L0), ( Rest = [tok(_, _, LT1)|_] -> dr_line_file(LT1, L1) ; L1 = L0 ), \+ ( member(s(A, B), Sk), A =< L1, B > L0 ).
 %% CLANG'S NEAREST NAME (clang's SimpleTypoCorrection, llvm's StringRef::edit_distance, dr_edit_distance/3): of the candidates in their order, the
