@@ -395,14 +395,29 @@ ccl_rc_fix(M, _, [tok(p, '}', _)|Ts], Ts) :- atom(M), sub_atom(M, 0, _, _, 'extr
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
 ccl_rc_fix(_, _, Ts0, Ts) :- ccl_rc_leave(Ts0, Ts).
 %% a `;' that is missing: put in before the next statement; what follows a declarator that begins no declaration is left out
-ccl_rc_at(M, [tok(kw, return, L1), V, T|R], Pre, Ts) :- M == 'expected \';\' after return statement', !, T = tok(_, _, L), append(Pre, [tok(kw, return, L1), V, tok(p, ';', L), T|R], Ts).
+%% ... A JUMP'S: clang skips to the next `;' or `}' (ParseStatementOrDeclaration's SkipUntil), so that the next statement is no statement (1.6.196)
+ccl_rc_at(M, [tok(kw, return, L1), V|R], Pre, Ts) :- M == 'expected \';\' after return statement', V \= tok(p, _, _), !, ccl_rc_jump_end(R, L1, R1), append(Pre, [tok(kw, return, L1), V|R1], Ts).
+ccl_rc_at(M, [V|R], Pre, Ts) :- memberchk(M, ['expected \';\' after return statement', 'expected \';\' after break statement', 'expected \';\' after continue statement', 'expected \';\' after goto statement']), \+ ( V = tok(p, ')', _), R = [tok(p, ';', _)|_] ), !, V = tok(_, _, L), ccl_rc_jump_end(R, L, R1), append(Pre, [V|R1], Ts).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), \+ ( V = tok(p, ')', _), T = tok(p, ';', _) ), !, V = tok(_, _, L),
     (   memberchk(M, ['expected \';\' at end of declaration', 'expected \';\' after top level declarator']), \+ ccl_rc_decl_word(T) -> ccl_rc_to_semi([T|R], R1), append(Pre, [V|R1], Ts)
     ;   append(Pre, [V, tok(p, ';', L), T|R], Ts) ).
 ccl_rc_at(M, [tok(p, ')', L)|R], Pre, Ts) :- M == 'expected \';\' in \'for\' statement specifier', !, append(Pre, [tok(p, ';', L), tok(p, ')', L)|R], Ts).
-ccl_rc_at(M, [_|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected identifier']), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).
+%% ... the forms of 1.6.196's walk: a comma of nothing left out, a bracket, a choice's `:' and a do's while put in, a type's words after sizeof in parentheses
+ccl_rc_at(M, [tok(p, ',', _), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected parameter declarator']), T = tok(p, X, _), memberchk(X, [';', ')']), !, append(Pre, [T|R], Ts).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- ( M == 'expected statement' ; M == 'expected expression', V = tok(p, ')', _), T = tok(kw, else, _) ), !, T = tok(_, _, L), append(Pre, [V, tok(p, ';', L), T|R], Ts).
+ccl_rc_at(M, [V, tok(p, '==', L)|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'invalid \'==\''), !, append(Pre, [V, tok(p, '=', L)|R], Ts).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected function body after function declarator', !, T = tok(_, _, L), ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), append(Pre, [V, tok(p, ';', L)|R2], Ts).
+ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \']\'', !, append(Pre, [tok(p, ']', L), tok(p, ';', L)|R], Ts).
+ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \':\'', !, append(Pre, [V, tok(p, ':', L), tok(p, ';', L)|R], Ts).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'while\' in do/while loop', !, V = tok(_, _, L), append(Pre, [V, tok(kw, while, L), tok(p, '(', L), tok(int, 0, L), tok(p, ')', L), tok(p, ';', L), T|R], Ts).
+ccl_rc_at(M, [V, tok(kw, W, L)|R], Pre, Ts) :- M == 'expected parentheses around type name in sizeof expression', ccl_rc_stmt_start(Pre, _, [_|_]), !, ccl_rc_type_words([tok(kw, W, L)|R], Tw, R1), append(Tw, [tok(p, ')', L)|R1], R2), append(Pre, [V, tok(p, '(', L)|R2], Ts).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', T = tok(kw, _, L), ccl_rc_stmt_start(Pre, _, St), ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St), !, ccl_rc_to_paren([T|R], 0, R1), append(Pre, [V|R1], Ts), integer(L).
+ccl_rc_at(M, [_|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected identifier', 'expected parentheses around type name in sizeof expression']), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).
 ccl_rc_at(M, [tok(p, '(', L), tok(p, ')', L1)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(kw, W, _)), memberchk(W, [if, while, switch]), !, append(Pre, [tok(p, '(', L), tok(int, 1, L), tok(p, ')', L1)|R], Ts).
 ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, _, St), \+ ( ccl_rc_declares(St), \+ memberchk(tok(p, '=', _), St) ), !, append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts).
+ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \'}\'', !, append(Pre, [V, tok(p, '}', L), tok(p, ';', L)|R], Ts).   % a list's that a `;' ends (1.6.196)
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'}\'', ccl_rc_to_brace([T|R], R1), !, append(Pre, [V|R1], Ts).   % ... and one of two values, which goes on at its `}'
+ccl_rc_at(M, [_|R], Pre, Ts) :- atom(M), sub_atom(M, 0, _, _, 'expected \'(\' after \''), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).   % `if n > 2 ...;', a statement that is none
 ccl_rc_at(M, [_|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, St), St = [tok(kw, W, L)|_], memberchk(W, [if, while, switch]), !, ccl_rc_to_semi(R, R1), append(Pre1, [tok(p, ';', L)|R2], Ts), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ).
 %% an expression that is missing: an enumerator's, whose name stands with the value after the last; an initializer's is left out with
 %% its `=', a statement's with the statement up to its `;'
@@ -434,6 +449,11 @@ ccl_rc_block([_|Ts], D, R) :- ccl_rc_block(Ts, D, R).
 ccl_rc_item_end([], _, [], []).
 ccl_rc_item_end([T|Ts], D, [T|Ls], R) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), ( D1 =:= 0, T = tok(p, ';', _) -> Ls = [], R = Ts ; ccl_rc_item_end(Ts, D1, Ls, R) ).
 ccl_rc_names(Ts) :- findall(N, member(tok(id, N, _), Ts), Ns0), nb_getval('$ccl_rc_names', Ns1), append(Ns0, Ns1, Ns2), sort(Ns2, Ns), nb_setval('$ccl_rc_names', Ns).
+ccl_rc_type_words([T|Ts], [T|Ws], R) :- ( ccl_rc_decl_word(T) ; T = tok(p, '*', _) ), !, ccl_rc_type_words(Ts, Ws, R).
+ccl_rc_type_words(Ts, [], Ts).
+ccl_rc_to_paren([T|Ts], D, R) :- ( T = tok(p, ')', _), D =:= 0 -> R = [T|Ts] ; T = tok(p, '(', _) -> D1 is D + 1, ccl_rc_to_paren(Ts, D1, R) ; T = tok(p, ')', _) -> D1 is D - 1, ccl_rc_to_paren(Ts, D1, R) ; \+ T = tok(p, ';', _), ccl_rc_to_paren(Ts, D, R) ).
+ccl_rc_jump_end(R, L, R2) :- ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|_] -> R2 = R1 ; R2 = [tok(p, ';', L)|R1] ).
+ccl_rc_to_brace([T|Ts], R) :- ( T = tok(p, '}', _) -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{']) -> fail ; ccl_rc_to_brace(Ts, R) ).
 ccl_rc_to_semi([], []).
 ccl_rc_to_semi([T|Ts], R) :- ( T = tok(p, X, _), memberchk(X, [';', '}']) -> R = [T|Ts] ; T = tok(p, '{', _) -> ( ccl_rc_block(Ts, 1, R1) -> true ; R1 = [] ), ccl_rc_to_semi(R1, R) ; ccl_rc_to_semi(Ts, R) ).
 %% the tokens before the fault, cut where its statement or its declaration begins

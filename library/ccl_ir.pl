@@ -2367,8 +2367,11 @@ ir_named_ll(LL) :- atom(LL), sub_atom(LL, 0, 1, _, '%').
 %% and `f(&t)' over a struct parameter, and `return p;' from a function whose result is a struct, went to LLVM's parser)
 ir_record_mismatch(L0, LL) :- L0 \== LL, ir_named_ll(LL), ( ir_named_ll(L0) ; ir_bits(L0, _) ; ir_fp_ll(L0) ; L0 == ptr ).
 ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(Lv) -> S = assigning ; S = S0 ), ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % the place by its own typedef (1.6.196)
-    ( E = addr(X), catch(ccl_type_of(X, XT), _, fail), catch(ccl_type_canon(XT, K1), _, fail), catch(ccl_type_canon(To, K2), _, fail), K1 == K2 -> H = remove_amp ; H = none ),
+    ( ir_site_hint(E, F1, To, H) -> true ; H = none ),
     ir_fail(site_conversion(S, A, B, H)).
+%% ... the hint of a value that is the place's type but for a `*' or a `&' (1.6.196; clang's ConversionFixItGenerator)
+ir_site_hint(E, From, To, H) :- catch(( ccl_type_canon(To, KT), ( E = addr(X) -> ccl_type_of(X, XT), ccl_type_canon(XT, KT), H = remove_amp
+    ;   ccl_type_canon(ptr([], From), KT) -> ( E = deref(_) -> H = remove_star ; ir_c_lvalue(E), H = addr ) ; ccl_resolve_type(From, ptr(_, P)), ccl_type_canon(P, KT), H = deref ) ), _, fail), !.
 %% ... AND IN C++, clang++'s words of the site (1.6.59): an initialization's `no viable conversion from 'S' to 'int *'', an
 %% assignment's to a scalar `assigning to 'int *' from incompatible type 'S'' and to a class `no viable overloaded '=''', a
 %% return's `no viable conversion from returned value of type 'S' to function return type 'int *''; a closure is spelled
@@ -2835,6 +2838,7 @@ ir_null_ptr_const(E) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_ty
 %% where the source is an lvalue whose address the target's type takes, an array by its own type, and C's flag after them
 ir_int_conv_hint(ptr_int, addr(_), ET, T, remove_amp) :- catch(ccl_resolve_type(ET, ptr(_, P)), _, fail), catch(ccl_type_canon(P, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.   % `return &n;' of an int (1.6.196)
 ir_int_conv_hint(ptr_int, _, ET, T, deref) :- catch(ccl_resolve_type(ET, ptr(_, P)), _, fail), catch(ccl_type_canon(P, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
+ir_int_conv_hint(int_ptr, deref(_), ET, T, remove_star) :- catch(ccl_type_canon(ptr([], ET), K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
 ir_int_conv_hint(int_ptr, E, ET, T, addr) :- ir_c_lvalue(E), catch(ccl_type_canon(ptr([], ET), K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
 ir_int_conv_hint(_, _, _, _, none).
 %% ... a string literal by its array's type, `'char[4]'' for "str", as clang names it (1.6.86): it was `'char *''
@@ -3950,7 +3954,7 @@ ir_expr_(cond(C, A, B), none, base([], [void]), void) :- ccl_type_of(A, TA), ccl
 %% from 'ptr' to '[8 x i8]'' (`f14.c' of the Ambitious session's twelfth phase)
 ir_expr_(cond(_, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB), ir_cond_records_misfit(TA, TB), !,
     ir_type_aka(TA, SA), ir_type_aka(TB, SB), ir_fail(cond_incompatible(SA, SB)).   % C: A RECORD BESIDE ANOTHER TYPE (1.6.114; C17 6.5.15/3), clang's words; it was `no conversion from'
-ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), \+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
+ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ( ck_sub_term(Z, X), compound(Z), Z = call(id(N), _) ), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), \+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
 ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C),
     ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
     ( ccl_is_arith(TA), ccl_is_arith(TB) -> ccl_cond_arith(TA, TB, T)   % one arithmetic type in C++ is the conditional's (0.127)
@@ -4055,15 +4059,24 @@ ir_assign('=', L, R, Slot, V, LT, LL) :- !, ir_c_assignable(L), ir_warn_mark(M0)
 %% RIGHT operand comes first, then the place and the load of the left (0.197, as `='): `n += next()' over a next() that
 %% increments n read the n it left, where the load came before the call.
 ir_assign(Op, L, R, Slot, V, LT, LL) :-
-    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_arith_warn(BinOp, L, LT, R, RT), ( ccl_is_float(LT) -> ir_int_fp_operands(BinOp, L, LT, R, RT) ; true ), ir_uchar_mix_warn(compound(BinOp), LT, RT),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
+    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_compound_back(BinOp, L, LT, LL, R, RT, RL), ir_arith_warn(BinOp, L, LT, R, RT), ( ccl_is_float(LT) -> ir_int_fp_operands(BinOp, L, LT, R, RT) ; true ), ir_uchar_mix_warn(compound(BinOp), LT, RT),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
     (   ir_atomic_binop(BinOp, RmwOp0), atom(Slot), ir_atomic_q(LT), ( ir_int_ll(LL) ; memberchk(LL, [float, double, half, fp128]), memberchk(RmwOp0, [add, sub]) )   % `x += n' on an `_Atomic' object: one atomicrmw (0.99), a float's `fadd' or `fsub' (0.206; C17 6.5.16.2/3)
     ->  ir_rmw_fp(LL, RmwOp0, RmwOp), ir_convert(RV0, RT, RL, LT, LL, RV), ir_fresh(Old), ir_ins([Old, ' = atomicrmw ', RmwOp, ' ptr ', Slot, ', ', LL, ' ', RV, ' seq_cst']),
         ir_fresh(V), ir_ins([V, ' = ', RmwOp, ' ', LL, ' ', Old, ', ', RV])
     ;   atom(Slot), ir_atomic_q(LT), ir_cas_ll(LL, _) -> ir_atomic_loop(Slot, LT, LL, ir_assign_new(BinOp, LT, LL, RV0, RT, RL), _, V)   % ... any other, one compare-exchange loop (0.208)
     ;   ir_load_slot(Slot, LT, LL, Cur), ir_assign_new(BinOp, LT, LL, RV0, RT, RL, Cur, V), ir_store_slot(Slot, LT, LL, V) ).
+%% ... AND ITS RESULT GOES BACK TO ITS PLACE AS BY ASSIGNMENT (1.6.196; C17 6.5.16.2/1, a constraint): `s += p' of an integer and a pointer, whose sum is a
+%% pointer, and `p -= q' of two pointers, whose difference is an integer, are clang's conversions; each was stored with no word
+ir_compound_back(Op, L, LT, LL, R, RT, RL) :- ccl_lang(c), memberchk(Op, ['+', '-']), RL == ptr, !,
+    ( LL \== ptr, Op == '+', ir_int_ll(LL) -> ir_src_aka(R, RT, A), ir_src_aka(L, LT, B), ir_int_conv_hint(ptr_int, R, RT, LT, H), ir_fail(c_int_conversion(ptr_int, assigning, A, B, H))
+    ;   LL == ptr, Op == '-' -> ir_src_aka(L, LT, B), char_code(K, 1), atomic_list_concat(['__ptrdiff_t\'', ' (aka \'long', K], A), ir_fail(c_int_conversion(int_ptr, assigning, A, B, none))
+    ;   true ).
+ir_compound_back(_, _, _, _, _, _, _).
+ir_enum_name(N) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), catch(ccl_enum_value(N, _), _, fail), !.
 %% C: AN ASSIGNMENT TO A FORM THAT IS NO LVALUE AND A STEP OF ONE ARE REFUSED IN CLANG'S WORDS (1.6.13,
 %% ccl_c_no_lvalue/1), `expression is not assignable'; its address the check refuses first (ck_expr/3). Until 1.6.13 the
 %% lowering took `(c ? a : b) = 5' -- the conditional's place, C++'s -- and refused the others by name
+ir_c_assignable(id(N)) :- ir_enum_name(N), !, ir_fail(not_assignable).   % an enumerator, `N = 3', which was `use of undeclared identifier' (1.6.196)
 ir_c_assignable(L) :- ( ccl_c_no_lvalue(L) -> ( L = cast(_, _) -> ir_fail(lvalue_cast) ; ir_fail(not_assignable) ) ; ccl_lang(c), ir_c_const_place(L, W) -> ir_fail(W) ; true ).
 %% AN ARRAY IS NO MODIFIABLE LVALUE (1.6.76; C17 6.3.2.1/1, 6.5.16/2, [expr.ass]/1, [basic.lval]/1): an assignment to one is
 %% clang's `array type 'int[2]' is not assignable', a compound assignment its `invalid operands to binary expression
@@ -6854,7 +6867,7 @@ ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
     (   ( Abi == scalar ; ir_abi_converts(PT) ) -> ir_type(PT, PL), ir_arg_note(Ps, PN0), ir_int_ptr_check(passing, A, T0, PT), ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
     ;   ir_transparent_union(PT), ir_type(PT, PL), L0 \== PL -> ir_tmp(PL, Tmp), ir_ins(['store ', L0, ' ', V0, ', ptr ', Tmp]), ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr ', Tmp])   % GCC'S TRANSPARENT UNION (1.6.83): an argument of a member's type is the union of it, passed as the first member, as its bytes lie
     ;   ir_ref_value_type(T0, RV) -> ir_type(PT, PL), ir_convert(V0, RV, L0, PT, PL, V)   % A REFERENCE HANDED TO A BY-VALUE AGGREGATE PARAMETER IS READ THROUGH (0.112): its value is the address, and `std::invoke' of a generic lambda forwards `_Args &&' to an `auto' parameter -- stored as the struct, LLVM refused `store %struct.monostate ptr'
-    ;   ir_type(PT, PL), ir_record_mismatch(L0, PL) -> ir_site(passing, A, ir_no_conversion(T0, PT))   % a value of another type handed to a record parameter (0.286): it was stored as the parameter's type, and LLVM refused the text
+    ;   ir_type(PT, PL), ir_record_mismatch(L0, PL) -> ir_arg_note(Ps, PN0), ir_site(passing, A, ir_no_conversion(T0, PT))   % a value of another type handed to a record parameter (0.286): it was stored as the parameter's type, and LLVM refused the text
     ;   ccl_is_complex(PT) -> ir_type(PT, PL), ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V))   % a complex parameter takes its argument converted (1.6.196; C17 6.5.2.2/7): an int was stored as the pair
     ;   V = V0 ),
     ir_arg_parts(Abi, PT, V, P1, L1), ir_args_(As, Ps, R1, P2, L2), append(P1, P2, Parts), append(L1, L2, PLLs).
@@ -6912,7 +6925,7 @@ ir_ext_swizzle(E, N, T, Is) :- atom(N), catch(ccl_type_of(E, T0), _, fail), nonv
 ir_lval(E, Slot, T) :- ir_lval(E, Slot, T, _).
 ir_lval(E, Slot, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_lval_(E, Slot, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
 ir_lval(E, Slot, T, LL) :- ir_lval_(E, Slot, T, LL).
-ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_ref_slot(Addr0, T00, Addr, T0), ccl_resolve_type(T0, T), ir_type(T, LL).
+ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_enum_name(N) -> ir_fail(address_of_rvalue(int)) ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_ref_slot(Addr0, T00, Addr, T0), ccl_resolve_type(T0, T), ir_type(T, LL).
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
 ir_lval_(call(F, Args), Addr, T, LL) :- !,                                 % C++: a call's reference result is a place

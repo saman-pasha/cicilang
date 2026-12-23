@@ -2520,6 +2520,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   assignable` after the member's error, where nothing else of it is refused (`ir_rc_arrow_store/3`), and `if (zz) ;` its
   empty body's word. A warning of an argument to a library function has the note of the parameter in the library's
   header, as an error's has (`noted(W, lib(C, I))`). (`group196/D` arrowstore, emptybody, libargnote.)
+- THE STOPS OF ORDINARY SLIPS IN C HAVE CLANG'S WORDS, AND THE READ GOES ON AFTER EACH (1.6.196, over the walk of 1.6.86
+  and `library(ccl_recover)`'s fixes; `dr_syn_walk/7`, `ccl_rc_at/4`): `break`, `continue` and `goto x` with no `;`
+  (`expected ';' after break statement`; clang skips to the next `;` or `}` after a jump, `ccl_rc_jump_end/3`), a
+  statement after a `case 1:` whose head is its own, `else return 2 }`, `int a[3;` and `return a[0;` (`expected ']'`),
+  `{ 1, 2, 3 ;`, `n->;` (`expected identifier`), `int f(int n, )` (`expected parameter declarator`), `int f(int n int
+  m)` (`expected ')'`), `int x = 1, ;`, `c ? 2;` (`expected ':'` at the `?`'s note), `? 1 : ;`, `sizeof int`, `sizeof;`,
+  `case;`, `default;`, `do { }` with no while, `if (n) }` (`expected statement`), `if (n) else`, `n =< 1`, `n + = 1`,
+  `return (int) ;`, `int x == 1;`, a statement at file scope, `int f(int n)` before a statement (`expected function body
+  after function declarator`) and before the next declaration, and a struct's or an enumeration's definition with no `;`
+  (`ccl_after_def/4`, which reads on as if it stood there). Each was `syntax error: could not read this item`, which
+  ended the read, or another word. C alone but the jumps'. (`group196/D` cstop.)
+- A RECORD AND A POINTER TO IT AT A SITE HAVE CLANG'S HINT (1.6.196; ConversionFixItGenerator; `ir_site_hint/4`): `;
+  take the address with &`, `; dereference with *`, `; remove *` and `; remove &`, and a record parameter its note in a
+  passed argument's error. An enumerator is no place, `N = 3` `expression is not assignable` and `&N` `cannot take the
+  address of an rvalue of type 'int'`, where both were `use of undeclared identifier` (`ir_enum_name/1`). A compound
+  assignment's result goes back to its place as by assignment (C17 6.5.16.2/1; `ir_compound_back/7`): `s += p` of an
+  integer and a pointer and `p -= q` of two pointers are clang's conversions, where each was stored with no word.
+  (`group196/D` typename.)
 
 ### Compile and link
 
@@ -26941,15 +26959,18 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first `expanded from macro`. AFTER AN
   ERROR OF A WARNING'S GROUP (`-Wint-conversion`, `-Wincompatible-pointer-types`) clang's expression stays whole and
   what stands around it has its words, the unused result of `strlen(5);`, the excess items after a bad one of a braced
-  list; those are not said, and two errors of one line with the same words are said once. THE LINES: the words of a
-  for's parts on several lines stand at the statement's line; two C++ objects on one line, one a constant and one that
-  the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): in C++ a bit-field's
-  width over a variable, `int b : n;`, and an enumerator's `k % z` over a constexpr zero are taken, an undeclared name
-  in an enumerator or a static assertion has a constant's words, and after a static assertion that fails in a function
-  its later ones are not said; a `_BitInt`'s constant overflow and its conversion's change of value are folded and say
-  no word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and C++
-  says no `array is too large`; in C++ a template's argument over an undefined step and a constexpr function's overflow
-  are taken; a statement expression's last value says no overflow.
+  list; those are not said, and two errors of one line with the same words are said once. A STOP'S SECOND WORDS
+  (1.6.196's stops): a literal that nothing closes goes on with no words of its statement's end, a function whose `}` is
+  missing at the file's end says no `expected '}'` there, the second of two stops of one line is not said, and `for
+  (;;;)`, `define N 5`, `n =+ 1` and a K&R parameter's flag have not clang's words. THE LINES: the words of a for's
+  parts on several lines stand at the statement's line; two C++ objects on one line, one a constant and one that the run
+  time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules): in C++ a bit-field's width over a
+  variable, `int b : n;`, and an enumerator's `k % z` over a constexpr zero are taken, an undeclared name in an
+  enumerator or a static assertion has a constant's words, and after a static assertion that fails in a function its
+  later ones are not said; a `_BitInt`'s constant overflow and its conversion's change of value are folded and say no
+  word; an array of 2^60 bytes or more that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and C++ says
+  no `array is too large`; in C++ a template's argument over an undefined step and a constexpr function's overflow are
+  taken; a statement expression's last value says no overflow.
 - AN UNUSED `static` FUNCTION OF THE PROGRAM'S OWN HEADER IS NEITHER CHECKED NOR LOWERED (found by 1.6.161's probes;
   `ir_hdr_mode/2`'s `used`): `static int g(void) { return q; }` in a header that the file includes and no code calls
   says nothing, where clang says `use of undeclared identifier 'q'` and a warning of its body; the file's own one is

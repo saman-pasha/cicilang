@@ -362,3 +362,10 @@ arrinit|w|arrinit3.cpp|
 arrinit|r|arrinit4.cpp|
 arrinit|w|arrinit5.c|
 libargnote|w|libargnote1.c|
+cstop|w|cstop1.c|
+cstop|w|cstop2.c|
+cstop|w|cstop3.c|
+typename|w|typename6.c|
+typename|w|typename7.c|
+typename|w|typename8.c|
+enumhdr|w|enumhdr1.c|-isystem enumh
