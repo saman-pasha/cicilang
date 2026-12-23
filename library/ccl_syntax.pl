@@ -649,7 +649,7 @@ ccl_unit(TokensR, unit(Items), Rest) :-
     ccl_ensure_globals, ccl_unit_start(Env), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []),
     ( nb_current('$ccl_gnu_folds', GOuter) -> true ; GOuter = [] ), nb_setval('$ccl_gnu_folds', []),   % a read inside another's keeps the outer's notes (1.6.183)
     ( ccl_global('$ccl_lib_unit', yes, no) -> true ; ccl_standard_macros ), ccl_unit_scope,   % a library header's read has no global macros (ccl_lib_unit, 0.99)
-    ( ccl_weak_pass(Tokens, Tokens0, Ws) -> true ), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1p), ccl_dst_pass(Tokens1p, DOuter, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), nb_setval('$ccl_dst', DOuter), ccl_unhole_items(Q0, Items0, Items1a), ccl_weak_orphans(Items1a, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
+    ( ccl_weak_pass(Tokens, Tokens0, Ws) -> true ), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1p), ccl_dst_pass(Tokens1p, DOuter, Tokens1), ccl_ctext_now(Q0), phrase(ccl_externals(Env, Items0), Tokens1, Rest), nb_setval('$ccl_dst', DOuter), ccl_unhole_items(Q0, Items0, Items1a), ccl_weak_orphans(Items1a, Items1), ccl_weak_never(Items1a),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
     ccl_unit_tail(Items1, Items), nb_setval('$ccl_gnu_folds', GOuter).
 %% a unit's notes after its items: the bounds that fold and are no constant expression (1.6.183, ccl_fold_notes/2), and the macros' expansions
 ccl_unit_tail(Items1, Items) :-
@@ -747,7 +747,19 @@ ccl_dst_gattrs(_, Gs, Gs).
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
 %% call of a weak declaration that nothing defines met the link
 ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws),
-    findall(N-Lp, ( member(w(N, _, Lp), Ws), ccl_weak_top(Ts0, N, Lp, 0) ), As), nb_setval('$ccl_weak_amb', As).
+    findall(N-Lp, ( member(w(N, _, Lp), Ws), ccl_weak_top(Ts0, N, Lp, 0) ), As), nb_setval('$ccl_weak_amb', As),
+    findall(Tg, ( member(w(_, Tg, _), Ws), \+ ccl_weak_top(Ts0, Tg, 1000000000, 0) ), Dd), nb_setval('$ccl_weak_dead', Dd), ( Ns == [] -> Ids = [] ; ccl_weak_ids(Ts0, Ids) ), nb_setval('$ccl_weak_ids', Ids).
+%% ... AN ALIAS OF A TARGET THAT NOTHING DECLARES IS NONE (1.6.196; clang's ActOnPragmaWeakAlias, which looks the target up and
+%% waits for its declaration): `int h2(void) { ... } #pragma weak h2 = g2' left h2 as it was, where its call was `ambiguous'.
+%% The identifier that waits, a plain pragma's name or an alias's target, is `weak identifier 'g2' never declared' at the pragma's
+%% line where the unit's end has no declaration of it, or a static one after the pragma alone (ccl_weak_never/1)
+ccl_weak_dead(Tg) :- nb_current('$ccl_weak_dead', Ds), memberchk(Tg, Ds), \+ catch(ccl_gdeclared(Tg, _), _, fail).
+ccl_weak_ids([], []).
+ccl_weak_ids([tok(pragma, W, L)|Ts], [i(X, L)|Is]) :- ( W = weak(X) ; W = weak(_, X) ), !, ccl_weak_ids(Ts, Is).
+ccl_weak_ids([_|Ts], Is) :- ccl_weak_ids(Ts, Is).
+ccl_weak_never(Is) :- ( nb_current('$ccl_weak_ids', Ids), Ids \== [], ccl_prog_text -> ccl_here(F, _), forall(( member(i(X, L), Ids), ccl_weak_undeclared(Is, X, L) ), ( atomic_list_concat(['weak identifier \'', X, '\' never declared'], W), ccl_gnu_note(w(F, L, W, '', L-X)) )) ; true ).
+ccl_weak_undeclared(Is, X, L) :- member(I, Is), ( I = function(L2, static, _, X, _, _, _) ; I = declaration(L2, static, _, Vs), memberchk(var(X, _, _), Vs) ), !, integer(L2), L2 > L.
+ccl_weak_undeclared(_, X, _) :- ( \+ catch(ccl_gdeclared(X, _), _, fail) -> true ; ccl_lang(cpp), ccl_use_ns_only(X) ).
 ccl_weak_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma, compound(V), ( functor(V, weak, _) ; V = own(E, _), nb_current('$pp_weaks', yes), ccl_stream_toks(E, _, Es), ccl_weak_any(Es) ) ; K == pp, ccl_weak_pp(V, _) ), !.   % ... or one of the program's own header (1.6.196)
 ccl_weak_walk([], [], []).
 ccl_weak_walk([tok(pp, Text, L)|Ts0], [tok(pp, Text, L)|Ts], Ns) :- ccl_weak_pp(Text, Wk), !, ( Wk = weak(N, Tg) -> Ns = [N=Tg|Ns1] ; Wk = weak(N), Ns = [N|Ns1] ), ccl_weak_walk(Ts0, Ts, Ns1).   % the program's own header, read raw (1.6.96)
@@ -755,7 +767,7 @@ ccl_weak_walk([tok(pragma, weak(N), _)|Ts0], Ts, [N|Ns]) :- !, ccl_weak_walk(Ts0
 ccl_weak_walk([tok(pragma, weak(N, Tg), _)|Ts0], Ts, [N=Tg|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).   % a weak alias of the target (1.6.88)
 ccl_weak_walk([tok(pragma, own(E, P), L)|Ts0], [tok(pragma, own(E, P), L)|Ts], Ns) :- !, ccl_stream_toks(E, K, Es0), ccl_weak_walk(Es0, Es, N1), ( N1 == [] -> true ; nb_setval(K, Es) ), append(N1, Ns1, Ns), ccl_weak_walk(Ts0, Ts, Ns1).   % the own header's names are the unit's (1.6.196)
 ccl_weak_walk([T|Ts0], [T|Ts], Ns) :- ccl_weak_walk(Ts0, Ts, Ns).
-ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], ( memberchk(N=Tg, Ns) -> Gs = [weak, alias(Tg), pweak] ; memberchk(N, Ns) -> Gs = [weak] ), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattrs(Gs, T0, T).
+ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], ( memberchk(N=Tg, Ns), \+ ccl_weak_dead(Tg) -> Gs = [weak, alias(Tg), pweak] ; memberchk(N, Ns) -> Gs = [weak] ), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattrs(Gs, T0, T).
 ccl_weak_take(_, T, T).
 %% the pragma's text in a raw read, `#pragma weak N' or `#pragma weak N = T' (1.6.96), read by the preprocessor's words (pp_weak_words/2)
 ccl_weak_pp(Text, Wk) :- atom(Text), sub_atom(Text, _, _, _, weak), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_weak_words(R, Wk).
@@ -1645,7 +1657,7 @@ ccl_use_qual(scoped(Path, N), L) :- atom(N), is_list(Path), findall(Sg, ( member
 ccl_use_qual(_, _).
 %% ... a function's name taken as a value has the words of its site, `initializing 'int (*)(void)' with an expression of incompatible
 %% type '<overloaded function type>'', and it is not refused (1.6.98)
-ccl_weak_amb(N, L, T) :- ccl_lang(c), nb_current('$ccl_weak_amb', As), As \== [], atom(N), memberchk(N-Lp, As), integer(L), L > Lp,
+ccl_weak_amb(N, L, T) :- ccl_lang(c), nb_current('$ccl_weak_amb', As), As \== [], atom(N), memberchk(N-Lp, As), integer(L), L > Lp, \+ ( nb_current('$ccl_weak_at', Wt), member(w(N, Tg, _), Wt), ccl_weak_dead(Tg) ),
     ccl_use_here(_), nb_getval('$ccl_scope', Ls), \+ ccl_in_frames(Ls, N, _), catch(ccl_gdeclared(N, T), _, fail), !.
 %% a weak alias's name (1.6.96, ccl_weak_orphans/2), after its pragma, once its target is declared
 ccl_weak_known(N, L) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], member(w(N, Tg, Lp), Ws), integer(L), Lp =< L, catch(ccl_declared(Tg, _), _, fail), !.
@@ -2732,7 +2744,7 @@ ccl_template_name(_, none).
 %% instantiation knows it, so `auto' stays and cpp_decl_pieces deduces it there.
 ccl_auto_decl(L, N, E, R, D) :-
     (   \+ ( R == ref, ccl_lang(cpp), ccl_auto_ref_deferred(E) ),   % `auto &o = arr;' is the desugaring's to deduce, a reference to the array (1.6.133, ccl_auto_ref_deferred/1)
-        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
+        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D00), ccl_auto_undefine(D00, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D).
 %% ... AND A NAME WHOSE TYPE THE READER TOOK SO IS NOTED (1.6.68): the type is the reader's guess where a part of the initializer
@@ -2742,6 +2754,15 @@ ccl_note_auto_name(N) :- ( ccl_lang(cpp), atom(N) -> ( nb_current('$ccl_auto_nam
 %% ... BUT NOT ONE WHOSE INITIALIZER'S TYPE THE PROGRAM WROTE (1.6.69): a literal, a cast, a name that the program declares and
 %% that no `auto' declares, its address -- `auto r = q;' at file scope or in a namespace has q's type, so `p - r' over an
 %% `int *' and a `long *' is clang++'s words, where the rule asked no such name
+%% ... AN ENUMERATION OR A CLASS THAT THE DEDUCED TYPE NAMES IS NOT DEFINED AGAIN THERE (1.6.196; [dcl.spec.auto]): `enum e { e1 = 6 } o = e1;' has its
+%% definition in o's type, so `auto g = o;' in a block was a block's enumeration of its own, refused
+ccl_auto_undefine(declaration(L, S, B0, [var(N, T0, E)]), declaration(L, S, B, [var(N, T, E)])) :- ccl_lang(cpp), !, ccl_type_undefine(B0, B), ccl_type_undefine(T0, T).
+ccl_auto_undefine(D, D).
+ccl_type_undefine(base(Q, [enum(N, Es)]), base(Q, [enum(N, none)])) :- atom(N), N \== anon, is_list(Es), !.
+ccl_type_undefine(base(Q, [enum_class(N, Es)]), base(Q, [enum(N, none)])) :- atom(N), N \== anon, is_list(Es), !.
+ccl_type_undefine(base(Q, [typedef(N)]), base(Q, [enum(N, none)])) :- atom(N), ccl_in_block, catch(ccl_tag(N, Es), _, fail), is_list(Es), Es = [E|_], ( E = enumerator(_, _) ; E = enum_base(_) ), \+ catch(ccl_typedef_of(N, _), _, fail), !.   % a block's `enum class Z' as a declaration written `Z z' names it
+ccl_type_undefine(ptr(Q, T0), ptr(Q, T)) :- !, ccl_type_undefine(T0, T).
+ccl_type_undefine(T, T).
 ccl_auto_sure(E) :- E =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, float, bool, str]), !.
 ccl_auto_sure(nullptr) :- !.
 ccl_auto_sure(cast(_, _)) :- !.

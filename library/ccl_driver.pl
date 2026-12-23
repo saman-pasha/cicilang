@@ -3539,7 +3539,7 @@ dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, PN1), _, fail) -> write(PF), write(':'), write(PL), write(': note: passing argument to parameter '),
       ( PN1 \== none -> write('\''), write(PN1), write('\' ') ; true ), write(here), nl ; true ).
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
-dr_warn_note(null_cmp(function, _, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']).
+dr_warn_note(null_cmp(function, N, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), ( dr_callable_for(N) -> dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']) ; true ).
 dr_warn_note(ptr_bool(function, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']).
 dr_warn_note(ppw(_, _, note(NF, NL, NT)), F, _) :- !, dr_note_line(NF, NL, [NT]), ( NF == F -> true ; nb_setval('$dr_chain_owed', F), nb_setval('$dr_note_file', NF) ).   % a macro's earlier definition (1.6.123); a note in another file, and the warning's file owes its chain again, as clang's does
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
@@ -3572,6 +3572,9 @@ dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL)
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
 dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109; an integer conversion's on a Darwin target (1.6.166)
 dr_warn_note(_, _, _).
+%% clang's tryExprAsCall (1.6.196): the call is told of a function that takes no argument and gives what the comparison could take, a
+%% pointer, or in C an integer: `f != nullptr' over `void f();' said it of a call that has no value
+dr_callable_for(N) :- atom(N), catch(( ccl_gdeclared(N, T), ccl_resolve_type(T, fn(R, [], _)), ccl_resolve_type(R, R1) ), _, fail), ( R1 = ptr(_, _) -> true ; ccl_lang(c), ccl_is_integer(R1) ).
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
 dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)

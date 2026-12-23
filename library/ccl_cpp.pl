@@ -214,7 +214,9 @@ cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), decla
     is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1),
     ( sub_atom(N, 0, _, _, '__anon_') -> cpp_sco_types(Vs1) ; true ),
     cpp_sco_items(Is, Js).
-cpp_sco_items([typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Is], [declare(L, base([], [C]))|Js]) :- compound(C0), ( C0 = class(K, N0, Bs, Ms) -> true ; C0 = union(N0, Ms), cpp_union_class_decl(Ms) ), Q == [], atom(N0), atom(N), is_list(Ms), !, ( N0 == anon -> N1 = N ; N1 = N0 ), ( C0 = union(_, _) -> C = union(N1, Ms) ; C = class(K, N1, Bs, Ms) ),   % `typedef struct { int k; int dbl(); } Td;' is the class Td ([dcl.typedef]/4: its name for linkage; 1.6.193)
+cpp_sco_items([typedef(L, [var(N, base([], [C0]), I)|Vs])|Is], Js) :- compound(C0), C0 = struct(anon, _), atom(N), cpp_sco_body(C0, C1), C1 = class(_, _, _, _), !,   % ... AND A TYPEDEF'S UNNAMED STRUCT THAT HOLDS A CLASS WITH A MEMBER FUNCTION (1.6.196): `typedef struct { struct { int a; int f(); } in; } T;' was `no_member(f, ...)'
+    cpp_subst_term(C0, C1, Vs, Vs1), cpp_sco_items([typedef(L, [var(N, base([], [C1]), I)|Vs1])|Is], Js).
+cpp_sco_items([typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Is], [declare(L, base([], [C]))|Js]) :- compound(C0), ( C0 = class(K, N0, Bs, Ms) -> true ; C0 = union(N0, Ms8), is_list(Ms8), ( cpp_sco_members(Ms8, Ms9), Ms9 \== Ms8 -> Ms = [method(L, [], base([], [void]), '__ccl_holds', [], false, none)|Ms9] ; Ms = Ms8, cpp_union_class_decl(Ms) ) ), Q == [], atom(N0), atom(N), is_list(Ms), !, ( N0 == anon -> N1 = N ; N1 = N0 ), ( C0 = union(_, _) -> C9 = union(N1, Ms) ; C9 = class(K, N1, Bs, Ms) ), ( cpp_sco_body(C9, C) -> true ; C = C9 ),   % `typedef struct { int k; int dbl(); } Td;' is the class Td ([dcl.typedef]/4: its name for linkage; 1.6.193)
     cpp_subst_term(C0, typedef(N1), Vs, Vs1), ( N1 == N -> Vs2 = Vs1 ; Vs2 = [var(N, base([], [typedef(N1)]), I)|Vs1] ), ( Vs2 == [] -> Js = Js1 ; Js = [typedef(L, Vs2)|Js1] ),   % ... and `typedef struct Nm { ... int g(); } Nm2, *P;' the class Nm and its names
     ( N1 == N -> ccl_tab_del('$ccl_typedefs', N) ; true ), forall(member(var(TN, TT, _), Vs2), ( atom(TN) -> ccl_tab_del('$ccl_typedefs', TN), ccl_tab_add1('$ccl_typedefs', TN-TT) ; true )), ccl_tables_changed, cpp_sco_items(Is, Js1).
 cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs)|Is], Js) :- compound(C0), C0 = union(N0, Ms), atom(N0), is_list(Ms), cpp_union_class_decl(Ms), is_list(Vs), Vs = [var(V, _, _)|_], !,   % ... AND A UNION WITH A MEMBER FUNCTION, named or not (1.6.193): `union U { int i; int g(); } un;' was `no member named 'g' in 'union U''
@@ -243,6 +245,7 @@ cpp_sco_anon(L, Sto, Q, C0, C, Vs, Is, Js) :-
 cpp_sco_local(X, X) :- \+ compound(X), !.
 cpp_sco_local(declare(L, base(Q, [C0])), declare(L, base(Q, [C]))) :- cpp_sco_body(C0, C), !.
 cpp_sco_local(declaration(L, Sto, base(Q, [C0]), Vs0), declaration(L, Sto, base(Q, [C]), Vs)) :- cpp_sco_body(C0, C), C \== C0, !, cpp_subst_term(C0, C, Vs0, Vs).   % ... and one defined in its objects' declaration (1.6.131): `struct In { struct Deep { int d; } deep; } in;' in a body -- `in.deep' was `no member named 'deep' in 'In''
+cpp_sco_local(typedef(L, [var(N, base([], [C0]), I)|Vs]), typedef(L, [var(N, base([], [C1]), I)|Vs1])) :- compound(C0), C0 = struct(anon, _), cpp_sco_body(C0, C1), C1 = class(_, _, _, _), !, cpp_subst_term(C0, C1, Vs, Vs1).   % a block's typedef of one (1.6.196)
 cpp_sco_local(X, Y) :- X =.. [F|As], cpp_sco_local_l(As, Bs), Y =.. [F|Bs].
 cpp_sco_local_l([], []).
 cpp_sco_local_l([A|As], [B|Bs]) :- cpp_sco_local(A, B), cpp_sco_local_l(As, Bs).
@@ -254,6 +257,8 @@ cpp_sco_members([], []).
 cpp_sco_members([member(T, V, I)|Ms], [nested(base(Q, [C])), M1|Ns]) :- cpp_sco_decl_class(T, Q, C0), compound(C0), cpp_sco_named(C0, V, K, N, C00),
     cpp_sco_body(C00, C), !, cpp_sco_tag(K, N, E), cpp_subst_term(C0, E, [member(T, V, I)|Ms], [M1|Ms1]), cpp_sco_members(Ms1, Ns).
 cpp_sco_members([M0|Ms], Ns) :- M0 = member(T, _, _), cpp_sco_decl_class(T, _, C0), compound(C0), C0 = struct(anon, _), cpp_sco_body(C0, C1), C1 \== C0, !, cpp_subst_term(C0, C1, M0, M1), cpp_sco_members([M1|Ms], Ns).   % ... an unnamed struct that holds such a class is one too (1.6.194)
+cpp_sco_members([nested(base(Q, [C0]))|Ms], Ns) :- compound(C0), C0 = union(anon, Ms0), is_list(Ms0), cpp_sco_members(Ms0, Ms1), Ms1 \== Ms0, !,   % ... and an unnamed union's own such class is the enclosing class's (1.6.196)
+    findall(X, ( member(X, Ms1), X = nested(_) ), Xs), findall(X, ( member(X, Ms1), X \= nested(_) ), Ms2), cpp_sco_members(Ms, Ns1), append(Xs, [nested(base(Q, [union(anon, Ms2)]))|Ns1], Ns).
 cpp_sco_members([nested(base(Q, [C0]))|Ms], [nested(base(Q, [C]))|Ns]) :- cpp_sco_body(C0, C), !, cpp_sco_members(Ms, Ns).
 cpp_sco_members([M|Ms], [M1|Ns]) :- compound(M), M \= member(_, _, _), M \= nested(_), !, cpp_sco_local(M, M1), cpp_sco_members(Ms, Ns).   % a member function's body, a constructor's, a destructor's and a member template's (1.6.131): a local class of it, `cpp_sco_local/2'
 cpp_sco_members([M|Ms], [M|Ns]) :- cpp_sco_members(Ms, Ns).
@@ -1040,7 +1045,7 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     forall(member(unit(Is), Units), cpp_note_fns(Is)), forall(member(unit(Is), Units), cpp_note_c_linkage(Is)), forall(member(unit(Is), Units), cpp_note_itas(Is, [])), cpp_ita_syms, forall(member(unit(Is), Units), cpp_note_bases(Is)),                                 % the free functions FIRST: a name is overloaded or not before any call to it is read
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
-    cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), cpp_reset('$cpp_tls_dyn'/1), nb_setval('$cpp_tinit', []), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
+    cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), cpp_reset('$cpp_enum_own'/2), cpp_reset('$cpp_tls_dyn'/1), nb_setval('$cpp_tinit', []), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)

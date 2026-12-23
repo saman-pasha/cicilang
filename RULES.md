@@ -2979,6 +2979,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   incompatible result type ...` --, where it built; a local of the name and a use before the pragma build as before. A
   read that holds such a name is not kept in the store (`ccl_read_file_/3`), which would serve it with no list of the
   names. The driver gate's checks of 1.6.103. (1.6.103)
+- ... AN ALIAS OF A TARGET THAT NOTHING DECLARES IS NONE (1.6.196; clang's ActOnPragmaWeakAlias): `int h2(void) { ...
+  }` then `#pragma weak h2 = g2` leaves h2 as it is, where its call was `ambiguous` (`ccl_weak_dead/1`: no token of
+  the file names the target at file scope and no header declares it). THE IDENTIFIER THAT WAITS, a plain pragma's name
+  or an alias's target, is `weak identifier 'g2' never declared` at the pragma's line where the unit's end has no
+  declaration of it, or a static one after the pragma alone (`ccl_weak_never/1`), in C and in C++. Fixtures:
+  `test/c/group196/E/weakdead1.c`, `weakdead2.cpp`.
 - THE UNIT'S `#pragma weak` NAMES ARE ITS OWN ACROSS A HEADER'S READ (1.6.166; lowering 324; `ccl_weak_saved/1`,
   `ccl_weak_put/1` in `ccl_include_read/2`): each read of a unit sets the three globals of its weak pragmas
   (`ccl_unit/3`, `ccl_weak_pass/3`), and a header that is read while its includer's parse runs -- one that no cache
@@ -9590,6 +9596,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A nested enum is a type of its holder (`cpp_nested_enum`): one tag `Enclosing.Name`, emitted once at file scope, its
   enumerators global names. A scope path ends at a type of the class that is no class (`cpp_scope_walk`), so
   `B::strong::two` is the enumerator, never a static `B.two`. `nestedenum.cpp`. (0.71)
+- A CLASS WITH A MEMBER FUNCTION INSIDE AN UNNAMED UNION OR A TYPEDEF'S UNNAMED RECORD (1.6.196): `typedef struct {
+  struct { int a; int f(); } in; } T;`, the same of a union, in a block too, and an anonymous union's member of such a
+  class were `no_member(f, ...)`; the typedef's record is a class of the typedef's name (`cpp_sco_items/2`,
+  `cpp_sco_local/2`), and an anonymous union's such class is the enclosing class's (`cpp_sco_members/2`). clang++'s
+  `-Wnon-c-typedef-for-linkage` is not said. Fixture: `test/c/group196/E/tdunnamed1.cpp`.
 
 ### Friends
 
@@ -12711,6 +12722,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 - A WRITTEN `-> auto &&` (`-> auto &`, `-> auto`, `-> decltype(auto)`) is deduced as a function's is (0.132;
   `cpp_lambda_auto_ret/5`): kept as written, a caller typed the call by its decayed first return.
+- THE TYPES THAT A LAMBDA'S BODY DEFINES ARE IN ITS DEDUCED RESULT'S WALK (1.6.196; [dcl.spec.auto],
+  [basic.scope.block]): `cpp_tag_step/4` is the one step that names a block's plain class, union or enumeration, with
+  or without its objects, for the body's walk (`cpp_stmts/3`) and for the walk to the first return
+  (`cpp_first_return_in_/3`), whose enumerators are objects of their enumeration's type (`cpp_enum_in_frame/1`): `[] {
+  struct Q { int a; } q = {6}; return q; }` was `lambda_result_type`, and so was a body with an `enum class` beside an
+  unnamed enumeration. A BLOCK'S ENUMERATION THAT HIDES NOTHING IS NOTED IN THE TABLES, once a place and function
+  (`cpp_enum_note_own/1`): `struct { } M = { }; auto l = [] { enum M : short { R = 3 }; M r = R; ... };` was `unknown
+  type name 'M'`, the reader's tables having left the lambda's frame. Fixture: `test/c/group196/E/lamtype1.cpp`.
 
 ### The conversion to a pointer to function
 
@@ -12921,6 +12940,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   gate that a valid program writes folds now: C++20's constant evaluation (the evaluator's topic), `constexpr20.cpp`'s
   and `constexprstore.cpp`'s assertions among it -- on the owner's choice, against refusing them.
   `test/cpp/sassertunfold.cpp` (refused), `test/cpp/run/sassertmember.cpp`. (0.257, 0.258)
+- A STATIC ASSERTION'S CONDITION IS CONTEXTUALLY CONVERTED TO bool (1.6.196; [dcl.pre]/10, [conv.bool]/1;
+  `cpp_assert_truth/4`, asked where the fold gives no value): an object's or a function's address, a string, a
+  captureless closure's pointer, a class's value by its conversion, a floating constant, a null pointer and a
+  comparison with one were `static assertion expression is not an integral constant expression`; clang++'s word of an
+  address as a truth value, of its comparison and of a floating constant goes with each. The call's note of a function
+  compared with null is said where a call of no argument gives a pointer, or in C an integer (`dr_callable_for/1`,
+  clang's tryExprAsCall). Fixture: `test/c/group196/E/assertbool1.cpp`.
 - A LIBRARY HEADER'S STATIC ASSERTION IS ASKED (0.221; [temp.inst]/3, /11: an instance's static assertions are asked
   where it is made; `cpp_static_assert/4`), where its condition folds to false, as the program's are, with the header's
   line no line of the program's file: `std::get<5>` of a `std::array<int, 3>` read past the array's end (exit 32 over
@@ -22227,6 +22253,12 @@ in the first topic (The ccllib gate).
   destructor is defined in every unit, so three units over a class with a key function were `multiple definition of
   `K::~K()'`. `cpp_d0_strong_note/2` asks `'$cpp_inline_def'/1`. Fixture: `test/c/group196/E/keyd0a.cpp` with
   `keyd0b.cpp` and `keyd0c.cpp`.
+- AN `auto` NAMES THE ENUMERATION OR THE CLASS OF ITS TYPE, IT DOES NOT DEFINE IT (1.6.196; [dcl.spec.auto]): `enum e
+  { e1 = 6 } o = e1;` has its definition in o's type, so `auto g = o;` in a block was a block's enumeration of its
+  own, `cannot initialize a variable of type 'enum e.local_1_...'` (`ccl_auto_undefine/2`, `ccl_type_undefine/2`). A
+  CASE LABEL WHOSE VALUE IS PAST 60 BITS, an enumerator's or a folded one's, is a constant (`ir_case_wide/1`): `case
+  E::a:` over `a = 1ULL << 63` was `case value is not a constant expression`. Fixtures:
+  `test/c/group196/E/autoenum1.cpp`, `widecase1.cpp`.
 
 ### Decimal floating types
 
@@ -26280,17 +26312,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   with no version builds a thread's object, where clang says `thread-local storage is not supported for the current
   target`; one `auto` whose declarators are a plain one and a pointer is not compared. ON THE MAC, `stdunorderedmap`'s
   link by `__next_prime`'s symbol waits for the mac job over 1.6.171's commit.
-- WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: `typedef struct { struct { int a;
-  int f() { return a; } } in; } T;`, a class with a member function inside a typedef's unnamed struct, is `not lowered
-  yet: no_member(f, ...)`; a constexpr array of class objects is no constant of a static assertion, `ks[1].a == 2`.
-  WORDS: clang++'s `static assertion failed due to requirement 'k == 4'` with its note is `static assertion failed`,
-  and its `anonymous non-C-compatible type given name for linkage purposes by typedef declaration` is not said; two of
-  a line's words may come in the other order. (1.6.193)
-- WHAT 1.6.194 LEAVES, each against clang++ 23 and each so in 1.6.192 too. SCOPED ENUMERATIONS: a switch over `enum
-  class E : unsigned long long { a = 1ULL << 63 }` says `no case matching constant switch condition` with the case
-  there. CLASSES: `union { struct { int a; int f() { return a; } } in; long l; } u;`, a class with a member function
-  in an unnamed union that has none, is `not lowered yet: no_member(f, ...)`. REFERENCES, by a bare name as by a path:
-  `S &r() { return n::s; }` of a `const S` builds, where clang++ says that it drops the qualifier. (1.6.194)
+- WHAT 1.6.193 LEAVES, each against clang++ 23 and each so in 1.6.192 too. CLASSES: a constexpr array of class objects
+  is no constant of a static assertion, `ks[1].a == 2`. WORDS: clang++'s `static assertion failed due to requirement
+  'k == 4'` with its note is `static assertion failed`, and its `anonymous non-C-compatible type given name for
+  linkage purposes by typedef declaration` is not said; two of a line's words may come in the other order. (1.6.193)
+- WHAT 1.6.194 LEAVES, each against clang++ 23 and each so in 1.6.192 too. REFERENCES, by a bare name as by a path: `S
+  &r() { return n::s; }` of a `const S` builds, where clang++ says that it drops the qualifier. (1.6.194)
 - WHAT 1.6.195 LEAVES, each against clang 23 and each so in 1.6.194 too where nothing else is said: `union C { static
   int sv; static int arr[2]; enum { E = 3 }; }; int C::sv = 1; int C::arr[2] = { 1, 2 }; int main() { int & w = C::sv;
   auto & q = C::arr; w = 8; q[1] ++; }` is refused, `not lowered yet: auto(q) (function file)`; `enum class E { t = 5

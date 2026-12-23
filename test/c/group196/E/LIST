@@ -93,3 +93,10 @@ member-arg|r|memarg3.cpp|
 member-arg|r|memarg4.cpp|
 unit-types|r|unnamed2.cpp|
 member-arg|r|memarg5.cpp|
+assert-bool|w|assertbool1.cpp|
+lambda-types|r|lamtype1.cpp|
+unnamed-holder|r|tdunnamed1.cpp|-Wno-non-c-typedef-for-linkage
+auto-enum|r|autoenum1.cpp|
+wide-case|r|widecase1.cpp|
+weak-dead|r|weakdead1.c|
+weak-dead|r|weakdead2.cpp|
