@@ -20,7 +20,7 @@
 
 %% ---- the state -----------------------------------------------------------------------------------------------------------
 ir_rc_on :- nb_current('$ir_goon', yes).
-ir_rc_begin :- nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
+ir_rc_begin :- nb_setval('$ir_rc_tmpl', []), nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
 %% an error that the recovery hands on: a run's end, a resource's, the driver's own stops
 ir_rc_through(E) :- \+ E = error(_, _), !.
 ir_rc_through(error(resource_error(_), _)).
@@ -34,7 +34,14 @@ ir_rc_get(K, V) :- ( nb_current(K, V0), V0 \== none -> V = V0 ; V = [] ).
 ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_setval('$ir_rc_first', f(E, W)) ; true ).
 %% AN ERROR NOTED among the words, at its line in its file; one that the pass over the unit's names or the check gave already
 %% and that waits ('$ir_pend') is that one, met at its place
+ir_rc_note(E) :- nb_current('$ir_trial', yes), \+ ir_trial_says(E), !.   % ... in an unused function of an own header (ir_rc_again/3)
+ir_rc_note(E) :- ir_rc_macro_dead(E), !.
+ir_rc_note(error(not_lowered(undeclared_use(Q)), P)) :- nb_getval('$ir_rc_tmpl', Ss), Ss \== [], ir_rc_place(error(not_lowered(undeclared_use(Q)), P), F, L), member(L0-Q, Ss), ( ccl_line_plain(L0, F, L) -> true ; L0 == L ), !.   % a template's definition said it (1.6.199, cpp_tmpl_names/1): its instances ask it not again
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
+%% ... but what a global macro's text names, `printf' of println's, where the read said that nothing declares the macro's name yet
+%% (1.6.199): the call is the program's own function's, and the text no part of the program
+ir_rc_macro_dead(error(not_lowered(W), P)) :- ( W = undeclared_use(_) ; W = undeclared_call(_) ), nb_current('$ccl_soft', Ss), Ss = [_|_], nb_current('$dr_expansions', Es), Es = [_|_], ir_rc_place(error(not_lowered(W), P), _, L),
+    member(expansion(L, N, _), Es), member(S, Ss), ir_rc_place(S, _, L), ir_rc_class(S, clang, T), member(X, ['use of undeclared identifier ''', 'call to undeclared function ''']), atomic_list_concat([X, N, ''''], X1), sub_atom(T, 0, _, _, X1), !.
 ir_rc_note(E0, T) :- ir_rc_the_note(E0, Nt), nb_setval('$ir_fail_note', none), ir_rc_place(E0, P, L9), ir_rc_name_line(E0, P, L9, L), ( L == L9 -> E = E0 ; E0 = error(X0, where(Fn, _)), E = error(X0, where(Fn, line(L))) ), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_put(w(err(E, Nt), P, L)).
 %% an undeclared name of a statement of several lines is said at its own: its first token from the statement's line on, before the
 %% statement's `;' or a brace, no member's
@@ -109,6 +116,9 @@ ir_rc_item(I, Is) :- nb_getval('$ir_rc_nl', O0), ( ir_rc_next_line(Is, O1) -> nb
 ir_rc_waits(function(_, _, _, N, _, _, B)) :- B \== none, nb_getval('$ir_pend', Es), member(pe(_, N0, _, _, E, clang), Es), N0 == N, E = error(not_lowered(W), _), memberchk(W, [undeclared_use(_), unknown_type(_)]), !.
 ir_rc_failed(I, E, W0) :- ( E \= error(not_lowered(waits), _), ir_rc_class(E, K, _), K \== clang, nb_current('$ir_errs', no) -> ir_rc_keep_first(E) ; true ), nb_setval('$ir_fail_file', none), ir_rc_again(I, E, W0), !.
 ir_rc_failed(_, _, _).
+%% ... an unused definition of the program's own header (1.6.199, ir_item/1's `$hdr_trial'(I)): walked as any other for its errors, the
+%% module's state put back after it, and a form that the compiler lowers not yet no error of the program's
+ir_rc_again('$hdr_trial'(I), E, W0) :- !, ir_trial_keep(St), nb_setval('$ir_trial', yes), ir_rc_again(I, E, W0), nb_setval('$ir_trial', no), ir_trial_back(St).
 ir_rc_again(I, _, W0) :- I = function(FL, _, _, Name, _, _, Body), Body \== none, !, ir_rc_words_back(W0), ir_rc_forget(Name, FL),
     nb_setval('$ir_rec', yes), ( catch(\+ \+ ir_item(I), E1, true) -> true ; E1 = none ), nb_setval('$ir_rec', no),
     ( var(E1) -> true ; E1 == none -> true ; ir_rc_through(E1) -> throw(E1) ; ir_rc_note(E1) ).
@@ -363,8 +373,15 @@ ccl_rc_unworded(Ts0) :- nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_
 %% THE TOKENS THAT THE PARSE GOES ON WITH after the words M, whose place is K tokens before the end: clang's parser, a form each
 ccl_rc_fix(M, _, Ts0, Ts) :- M == 'expression is not an integer constant expression', append(Pre, [tok(kw, enum, L)|R0], Ts0), !, ccl_rc_enum(R0, R), append(Pre, [tok(kw, enum, L)|R], Ts).   % an enumerator's value left out
 ccl_rc_fix(M, _, [tok(p, '}', _)|Ts], Ts) :- atom(M), sub_atom(M, 0, _, _, 'extraneous closing brace'), !.
+%% ... a function defined in a block is its declaration and the block goes on (1.6.199; clang's SkipMalformedDecl after it): each such
+%% definition has its error, and the end of the file with the block open its own
+ccl_rc_fix(M, _, Ts0, Ts) :- M == 'function definition is not allowed here', ccl_rc_fndef(Ts0, [], [], Ts), !, nb_setval('$ccl_rc_last', none).
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
 ccl_rc_fix(_, _, Ts0, Ts) :- ccl_rc_leave(Ts0, Ts).
+ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- T = tok(p, P, _), memberchk(P, [';', '{', '}']), !,
+    ( P == '{' -> ( dr_fd_nonblock(Hd) -> St1 = [o|St] ; St1 = [b|St] ) ; P == '}' -> ( St = [_|St1] -> true ; St1 = [] ) ; St1 = St ),
+    ( St1 = [b|_], dr_fd_head(Ts, _) -> append(H, [tok(p, '{', L)|R], Ts), !, ( ccl_rc_block(R, 1, R1) -> true ; R1 = [] ), append(H, [tok(p, ';', L)|R1], Out) ; ccl_rc_fndef(Ts, St1, [], Out) ).
+ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- ccl_rc_fndef(Ts, St, [T|Hd], Out).
 %% a `;' that is missing: put in before the next statement; what follows a declarator that begins no declaration is left out
 ccl_rc_at(M, [tok(kw, return, L1), V, T|R], Pre, Ts) :- M == 'expected \';\' after return statement', !, T = tok(_, _, L), append(Pre, [tok(kw, return, L1), V, tok(p, ';', L), T|R], Ts).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), \+ ( V = tok(p, ')', _), T = tok(p, ';', _) ), !, V = tok(_, _, L),
@@ -464,6 +481,8 @@ dr_en(_, member_at(M, L), F) :- !, dr_note_line(F, L, ['''', M, ''' declared her
 dr_en(_, prev_at(K, here(F0, L)), F) :- !, ( F0 == none -> F1 = F ; F1 = F0 ), dr_note_line(F1, L, ['previous ', K, ' is here']).
 dr_en(_, case(L), F) :- !, dr_note_line(F, L, ['previous case defined here']).
 dr_en(error(refusal(_, here(_, _)), Pv), _, F) :- nonvar(Pv), Pv = prev(K, N, L), !, dr_en_prev(K, N, L, F).
+dr_en(error(refusal(_, here(F0, L)), Pv), _, F) :- nonvar(Pv), Pv = nearest(C), !, ( ccl_lang(cpp) -> true ; dr_note_line(F0, L, ['did you mean ''', C, '''?']) ),   % clang's correction (1.6.199, ccl_use_nearest/6)
+    ( ccl_lang(cpp) -> ccl_include_path(Ds), member(D, Ds), atom(D), \+ sub_atom(D, _, _, _, 'c++'), ccl_dir_file(D, 'stdio.h', P) ; nb_current('$dr_inc_chains', Cs), member(P-_, Cs), P \== F ), catch(dr_en_lib(P, C, DL), _, fail), !, dr_note_line(P, DL, ['''', C, ''' declared here']).   % in C++ the C library's own header, which libc++'s wrapper includes
 dr_en(error(ownership(redefinition, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
 dr_en(error(not_lowered(redef_type(redefinition, N, _, _)), where(Fn, line(L))), _, F) :- Fn \== file, !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
 dr_en(error(ownership(redefinition_param, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']),
