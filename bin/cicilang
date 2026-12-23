@@ -66,7 +66,8 @@ kb_prepare() {                        # one awk for both versions, read for the 
   runs=0; [ -f "$1.runs" ] && read -r runs < "$1.runs"
   case "$runs" in ''|*[!0-9]*) runs=0 ;; esac
   runs=$((runs + 1))
-  if [ "$runs" -ge 64 ]; then [ -f "$1/data.bin" ] && "$C" --embed "$1" vacuum > /dev/null 2>&1 < /dev/null; runs=0; fi
+  # ... and swept first of the rows of each file that is gone (1.6.196, dr_kb_sweep/0)
+  if [ "$runs" -ge 64 ]; then [ -f "$1/data.bin" ] && { "$C" --embed "$1" query "use_module(library(cicilang)), dr_kb_sweep"; "$C" --embed "$1" vacuum; } > /dev/null 2>&1 < /dev/null; runs=0; fi
   echo "$runs" > "$1.runs"
 }
 # ONE BUILD AT A TIME OVER THE STORE (0.240): cocolog's store takes no two writers at once -- three processes asserting

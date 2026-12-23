@@ -1314,6 +1314,12 @@ dr_ir_remember(F, Sig, IR) :-
     ->  assertz('$ccl_irmeta'(F, Sig, N))
     ;   dr_ir_forget(F) ).
 dr_ir_forget(F) :- retractall('$ccl_irmeta'(F, _, _)), dr_ir_pred(F, P), T =.. [P, _, _], retractall(T).
+%% THE STORE'S ROWS OF A FILE THAT IS GONE ARE TAKEN OUT (1.6.196): a row names its file by its absolute path (ccl_kb_name/2, 1.6.192), so one
+%% relative name built in many directories, a build system's in a temporary directory each, left 0.11 MB a directory until a version
+%% moved. The command asks this at each 64th run, before its vacuum (`kb_prepare' of bin/cicilang)
+dr_kb_sweep :- dr_ir_ready, findall(N, ( '$ccl_ast'(N, _, _) ; '$ccl_irmeta'(N, _, _) ; '$ccl_hmeta'(N, _, _) ), Ns0), sort(Ns0, Ns),
+    forall(( member(N, Ns), atom(N), dr_kb_gone(N) ), ( ccl_kb_forget_file(N), dr_ir_forget(N) )).
+dr_kb_gone(N) :- ( once(sub_atom(N, B, _, _, '@@')) -> sub_atom(N, 0, B, _, A) ; A = N ), \+ exists_file(A).
 dr_ir_store([], _, N, N).
 dr_ir_store([C|Cs], P, I, N) :- T =.. [P, I, C], assertz(T), I1 is I + 1, dr_ir_store(Cs, P, I1, N).
 dr_chunks([], []) :- !.

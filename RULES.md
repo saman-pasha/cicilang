@@ -3447,9 +3447,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   on macOS 10.13 or newer` at its line, a deallocation function's `void (void *, __size_t, enum std::align_val_t) noexcept`
   likewise, `std::size_t` and `std::align_val_t` where <new> was read, unless `-faligned-allocation` (`aligned_alloc`) says
   that the program supplies them; the functions were called, and the link missed them. The fault has clang++'s note after it,
-  `if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic` (1.6.165,
-  `dr_diag/3`). The driver gate holds six cases to clang++'s first words and three to the fault and its note. (1.6.126, 1.6.160,
-  1.6.161, 1.6.164, 1.6.165)
+  `if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic` (1.6.165).
+  The driver gate holds six cases to clang++'s first words and three to the fault and its note. EACH new AND delete OF
+  THE UNIT IS SAID (1.6.196; `cpp_warn/1`; `alignnew1.cpp`, `alignnew2.cpp` in `test/c/group196/G`), a new-expression's
+  deallocation function after its allocation function, the run stopping at the first until then; and that function is
+  the one that clang++ picks where the constructor throws (`cpp_new_undo/6`): of the alignment alone for an over-aligned
+  type, else the sized one, an array's too. (1.6.126, 1.6.160, 1.6.161, 1.6.164, 1.6.165, 1.6.196)
 - APPLE'S OTHER SYSTEMS AND x86_64h ARE CLANG'S (1.6.164; clang's DarwinTargetInfo and its Darwin driver's defaults;
   `pp_apple_kind/2`, `pp_apple_os_macro/4`, `pp_apple_os_version/3`, `pp_x86_64h_macro/2`): a triple of iOS, tvOS, watchOS,
   visionOS (`xros`), DriverKit, a simulator (`-simulator`) or Mac Catalyst (`-macabi`) predefines its own TARGET_OS_* --
@@ -7650,7 +7653,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   runs `cocolog --embed KB vacuum` every 64th run; `ccl_kb_prepare` vacuums before each gate, so a gate's numbers
   measure the change and not the store's history. Why: a process that writes a predicate rewrites all of it, and the
   dead rows of every edited file's read and IR stayed on disk until a version moved. A vacuum of a 25 MB store takes
-  0.4 s. A missing or damaged store is not vacuumed (`data.bin` is asked first). (0.128)
+  0.4 s. A missing or damaged store is not vacuumed (`data.bin` is asked first). AND SWEPT FIRST OF THE ROWS OF EACH
+  FILE THAT IS GONE (1.6.196; `dr_kb_sweep/0`): a row names its file by its absolute path (1.6.192), so one relative
+  name built in many directories, a build system's in a temporary directory each, left its rows, its IR's among them,
+  until a version moved, 0.11 MB each for a file of `<stdio.h>`; over three rounds of 25 directories made and removed
+  the store is 2.8 MB after the second and after the third. A directory that stays keeps its rows. (0.128, 1.6.196)
 - ONE BUILD AT A TIME OVER THE STORE (0.240; `kb_lock` in `bin/cicilang`): a build over the store holds `KB.lock` from
   before `kb_prepare` to its end -- a directory made in one step (`mkdir`), the build's process id in `KB.lock/pid`,
   removed when the build ends or is stopped by a signal it can catch. A build that finds the lock waits, 0.2 s a turn,
@@ -26053,11 +26060,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   aarch64 Linux host `-mcpu=native`'s macros are the host CPU's name's, not the features that clang reads from the host; and
   `-mcpu=CPU+EXT+EXT`'s macros apply each extension's change over the CPU in turn, each computed over the CPU alone (over the
   CPU with EXT for a `noEXT`), where clang computes the whole set once.
-- AN OVER-ALIGNED new BELOW macOS 10.13, WHAT 1.6.165 LEAVES (the C++ desugaring's topic): the first fault is clang++'s words
-  and its note since 1.6.165, and its later faults -- a new-expression's deallocation function after its allocation function,
-  each later new and delete of the unit -- are not said, the run stopping at the first;
-  the words where `<new>` is read, `std::size_t` and `std::align_val_t`, are taken from libc++'s guard and held by no check, as
-  no Darwin SDK is on the gates' box.
 - THE INTRINSICS HEADERS (found by 1.6.165's probes): `<immintrin.h>`, `<arm_neon.h>` and their kin are clang's own, in its
   resource directory, which is on no include path of this compiler: `fatal error: 'immintrin.h' file not found`. With the
   directory named last, `-idirafter $LLVM/lib/clang/23/include`, the header's 100,000 lines are read in 11 s, and the intrinsics
@@ -26373,9 +26375,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   file's undefined name took INT8_MAX back after `<inttypes.h>` had included `<stdint.h>` and the file had undefined it,
   where clang has it undefined. Each stood so on 0.297. A library header included again, guarded, is pushed again as the
   newest table, so a name that a header between the two defined again takes the first one's value back.
-- WHAT 1.6.192 LEAVES OF THE STORE'S NAMES (the C store's topic; the rest is done, 1.6.193): THE STORE GROWS BY THE DIRECTORY: the units of one relative
-  name take a row set each, 0.11 MB for a file of `<stdio.h>` and a header, and a directory that is gone keeps its rows until a
-  version moves (200 directories: 24.6 MB and 0.39 s a build, 2.3 MB and 0.36 s under one name). (1.6.192)
 - A BUILD OVER THE STORE THAT DID NOT END (the Ambitious session's finding 11, on 0.284 over cocolog 3.62.0; NOT SEEN
   HERE): a build ran at 100% of a CPU for ten minutes with the store's lock held, after builds between which a macro
   file was changed, and each later build over that store did the same until the store was removed (`rm -rf

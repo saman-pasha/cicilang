@@ -176,3 +176,5 @@ dies|l|dies2.cpp|-g
 noexc|r|noexc1.cpp|
 noexc|l|noexc2.cpp|
 noexc|r|nxswap1.cpp|
+alignnew|l|alignnew1.cpp|--target=x86_64-apple-macos10.12 -std=c++17
+alignnew|l|alignnew2.cpp|--target=x86_64-apple-macos10.12 -std=c++17

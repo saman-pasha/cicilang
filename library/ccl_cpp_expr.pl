@@ -3529,15 +3529,20 @@ cpp_class_undo(C, DK, _, _, AAs, Ps, call(id(AName), _), P, call(id(DName), [nul
 %% other placement the program's own overload set ([expr.new]/19: with the alignment, then without). A non-placement allocation's matching
 %% deallocation is the one a delete-expression would call ([expr.new]/27): the class's own unless `::new', else the global one
 cpp_global_alloc(G, K, T, S, [], P, call(id(F), [S|AA]), Undo, no) :- !,
-    cpp_alloc_align_parts(T, AK, AA), cpp_alloc_sym(K, [size|AK], F), cpp_aligned_check(F), cpp_dealloc_kind(K, DK), cpp_usual_delete(G, DK, T, id(P), S, Undo, _).
+    cpp_alloc_align_parts(T, AK, AA), cpp_alloc_sym(K, [size|AK], F), cpp_aligned_check(F), cpp_dealloc_kind(K, DK), cpp_new_undo(G, DK, T, P, S, Undo).
 cpp_global_alloc(_, K, T, S, [N], P, call(id(F), As), call(id(DF), DAs), yes) :- cpp_arg_kind(N, nothrow), !,
     cpp_alloc_align_parts(T, AK, AA), append([[size], AK, [nothrow]], Sh), cpp_alloc_sym(K, Sh, F), cpp_aligned_check(F), append([[S], AA, [N]], As),
-    cpp_dealloc_kind(K, DK), append([[ptr], AK, [nothrow]], DSh), cpp_alloc_sym(DK, DSh, DF), append([[id(P)], AA, [N]], DAs).
+    cpp_dealloc_kind(K, DK), append([[ptr], AK, [nothrow]], DSh), cpp_alloc_sym(DK, DSh, DF), cpp_aligned_check(DF), append([[id(P)], AA, [N]], DAs).
 cpp_global_alloc(_, K, T, S, Ps, P, Call, Undo, no) :-
     cpp_alloc_align_parts(T, _, AA0), ( AA0 == [] -> Tries = [[]] ; Tries = [AA0, []] ),
     member(AA, Tries), append([S|AA], Ps, As), length(As, KN), length(Qs, KN), cpp_free_operator(K, Qs, Set),
     catch(cpp_call(none, id(Set), As, Call0), _, fail), Call0 = call(id(F), _), atom(F), ccl_declared(F, fn(_, _, _)), !,
     cpp_copies(Call0, Call), cpp_dealloc_kind(K, DK), ( cpp_global_undo(Set, F, DK, P, AA, Ps, Undo0) -> Undo = Undo0 ; Undo = none ).
+%% ... the global function that a new-expression's object goes back by where its constructor throws, as clang++ picks it (1.6.196): the
+%% one of the alignment alone for an over-aligned type, else the sized one, an array's too
+cpp_new_undo(G, DK, T, P, S, Undo) :- G == no, cpp_alloc_class_of(T, C), cpp_alloc_owner(C, DK, _), !, cpp_usual_delete(G, DK, T, id(P), S, Undo, _).
+cpp_new_undo(_, DK, T, P, S, call(id(F), [id(P)|Rest])) :- cpp_alloc_align_parts(T, AK, AA),
+    ( AK \== [] -> Ks = AK, Rest = AA ; cpp_global_sized(delete, T) -> Ks = [size], Rest = [S] ; Ks = [], Rest = [] ), cpp_alloc_sym(DK, [ptr|Ks], F), cpp_aligned_check(F).
 cpp_alloc_align_parts(T, [align], [ulong(A)]) :- cpp_alloc_align(T, A), !.
 cpp_alloc_align_parts(_, [], []).
 cpp_global_undo(Set, F, DK, P, AA, Ps, call(id(DName), [id(P)|Rest])) :-
@@ -3562,11 +3567,13 @@ cpp_usual_delete(_, DK, T, X, S, call(id(F), [X|Rest]), glob([ptr|Ks])) :- cpp_a
 %% available on macOS 10.13 or newer' at its line, and a deallocation function's `void (void *, __size_t, enum std::align_val_t)
 %% noexcept' likewise -- `std::size_t' and `std::align_val_t' where <new> was read --, unless -faligned-allocation says that the
 %% program supplies them. The functions were called, and the link missed them. The new-expression's matching deallocation function is
-%% asked after its allocation function, so the first word is clang's first; the note after each is not said
+%% asked after its allocation function, so the first word is clang's first; and each is a word of the unit's with its note (1.6.196), so a
+%% later new-expression's and a delete-expression's are said too, where the first was the only one
 cpp_aligned_check(F) :-
     (   sub_atom(F, _, _, _, align_val_t), nb_getval('$cpp_in_lib', no), \+ nb_current('$ccl_aligned_alloc', yes), catch(pp_macos_below(101300), _, fail),
         cpp_aligned_words(F, K, Ty)
-    ->  cpp_refuse_stmt(aligned_unavailable(K, Ty))
+    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), atomic_list_concat(['aligned ', K, ' function of type \'', Ty, '\' is only available on macOS 10.13 or newer'], Tx),
+        cpp_warn(say(Tx, error, [n(L, 'if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic')]))
     ;   true ).
 cpp_aligned_words(F, K, Ty) :- cpp_alloc_sym(Op, Sh, F), !, ( memberchk(Op, [new, 'new[]']) -> K = allocation ; K = deallocation ),
     ( catch(pp_defined('_LIBCPP_NEW'), _, fail) -> SZ = 'std::size_t', AL = 'std::align_val_t' ; SZ = '__size_t', AL = 'enum std::align_val_t' ),
