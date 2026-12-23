@@ -5072,6 +5072,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   m, n; };` and `struct t { int a; } p, *q;` among a struct's members were `redefinition of enumerator 'A'` and
   `redefinition of 't'` in C since 1.6.7, valid programs refused (`ccl_scd_joint_note/1`). `test/c/group196/A/dn1.c` to
   `dn9.c`. (1.6.202)
+- AN ENUMERATION THAT A for DECLARES IS IN SCOPE IN ITS OWN DECLARATORS IN C (1.6.202; C17 6.2.1/7, 6.8.5/5; a clause of
+  `ccl_cleanup_for/6`): `for (enum { i, j = 3 } k = i; k < j; k++)` was `use of undeclared identifier 'i'`, since a block's
+  enumerators are noted where its declaration is an item; the declaration stands before the loop, in a block of the two.
+  `test/c/group196/A/fe1.c`. (1.6.202)
 - A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE, HAS CLANG'S NOTES (1.6.202; its
   `Sema::notePreviousDefinition`; `dr_en_twice/4`): the second definition is the first one's own text, so the notes name
   the two `#include` lines, `'./h.h' included multiple times, additional include site here`, and `unguarded header;
@@ -5415,7 +5419,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `variable has incomplete type 'void'`, `int f(int a, int a);`, a typedef's, a member pointer's and a parameter's own list
   `redefinition of parameter 'a'` with clang's note, each at its line, in the file and in the program's own headers, in C and in
   C++; they were taken. A negative size in a header's typedef or prototype too, and a definition's at the header's file
-  (`ck_neg_arrays/1`). `test/c/group196/A/df1.c` to `df8.c`. (1.6.196)
+  (`ck_neg_arrays/1`). Each such declaration has its error since 1.6.202, the first alone before. `test/c/group196/A/df1.c`
+  to `df9.c`. (1.6.196, 1.6.202)
 
 ### C's language levels
 
@@ -26338,6 +26343,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
   of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
   itself, with the first value.
+- A NAME DECLARED TWICE, WHAT 1.6.202 LEAVES (the C reader's topic): a tag or an enumerator that a type's name in an
+  expression defines, `int v = sizeof(struct s { int a; }); struct s { int b; };`, joins no scope, and C++'s words of one,
+  `'s' cannot be defined in a type specifier`, are not said; a header with no guard included three times has its errors once,
+  where clang says them at each later `#include`; a preprocessor's warning of such a header stands by its first inclusion's
+  place; C++'s tag defined again under another key at file scope has its two errors in the other order; and a member
+  declared again in a class has no `-Wredeclared-class-member`.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an

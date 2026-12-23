@@ -1092,8 +1092,8 @@ ir_unknown_types(_).
 %% a member pointer's, a parameter's own list, `int f(int a, int a);' and `struct s { int (*p)(int b, int b); };', in the file and in
 %% the program's own headers, are `redefinition of parameter 'a'' as a definition's are (ck_form_errors/4), and were taken with no word.
 %% A body's are not walked
-ir_dup_params(Units) :- ir_ut_own_item(Units, none, P, I), compound(I), ( arg(1, I, L), integer(L) -> true ; L = 0 ), \+ I = function(_, _, _, _, _, _, block(_)), ir_dup_param(I, N), !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(dup_param(N)), where(file, line(L)))).
-ir_dup_params(_).
+ir_dup_params(Units) :- ir_ut_own_item(Units, none, P, I), compound(I), ( arg(1, I, L), integer(L) -> true ; L = 0 ), \+ I = function(_, _, _, _, _, _, block(_)), ir_dup_param(I, N), nb_setval('$ir_fail_file', P), E = error(not_lowered(dup_param(N)), where(file, line(L))), ( ir_rc_on -> ir_rc_pend(E, file), fail ; throw(E) ).   % each declaration's (1.6.202)
+ir_dup_params(_) :- nb_setval('$ir_fail_file', none).
 ir_dup_param(T, N) :- compound(T), T \= block(_), ( T = [X|R], ir_dup_named(X, N), member(Y, R), ir_dup_named(Y, N) -> true ; arg(_, T, A), ir_dup_param(A, N) ).
 ir_dup_named(X, N) :- nonvar(X), ( X = param(_, N0) ; X = param(_, N0, _) ), atom(N0), N0 \== anon, N0 \== none, N = N0.
 %% EACH NAME THAT NAMES NO TYPE IS SAID (1.6.188; clang's Sema goes on after `unknown type name'): the walk notes each

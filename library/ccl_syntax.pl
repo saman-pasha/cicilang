@@ -6173,6 +6173,10 @@ ccl_cont_goto_args([], _, []).
 ccl_cont_goto_args([A|As], Lab, [B|Bs]) :- ccl_cont_goto(A, Lab, B), ccl_cont_goto_args(As, Lab, Bs).
 %% a for's declaration with a cleanup (1.6.8): its pieces a block's, ahead of the loop, as the autodrop makes them (ccl_amv_stmt/3)
 ccl_cleanup_for(L, cdecl(Base, Ds, Cs), C, Step, S, block(Is)) :- !, ccl_cleanup_pieces(Ds, Cs, L, none, Base, Ps), append(Ps, [for(L, none, C, Step, S)], Is).
+%% ... AND ONE WHOSE ENUMERATION ITS OWN INITIALIZER NAMES, `for (enum { i, j = 3 } k = i; k < j; k++)' in C (1.6.202; C17 6.2.1/7: an
+%% enumerator's scope begins just after it): the initializer's i was `use of undeclared identifier 'i'', a valid program refused, since a
+%% block's enumerators are noted where its declaration is an item. The declaration stands before the loop in a block of the two (6.8.5/5)
+ccl_cleanup_for(L, decl(Base, Ds), C, Step, S, block([declaration(L, none, Base, Ds), for(L, none, C, Step, S)])) :- ccl_lang(c), Base = base(_, Sps), member(Sp, Sps), compound(Sp), Sp = enum(_, Es), is_list(Es), !.
 ccl_cleanup_for(L, Init, C, Step, S, for(L, Init, C, Step, S)).
 %% THE RANGE OF A RANGE-FOR MAY BE A BRACED LIST ([stmt.ranged], for-range-initializer: expr-or-braced-init-list; reader version 112, 0.117):
 %% `for (int v : {4, 9, 1, 7})' and `for (auto s : {"a", "b"})' were a syntax error. The list is the backing array of the

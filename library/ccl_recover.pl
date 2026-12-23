@@ -174,7 +174,7 @@ ir_rc_of_header(I) :- ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _
 %% those of the program's file whose lines come before the line NL, in their order
 ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ( ir_rc_pnote(E, Nt), ir_rc_put(w(err(E, Nt), P, L)) )) ).
 ir_rc_pnote(E, N) :- ( nb_getval('$ir_pnotes', Ps), member(n(E0, N0), Ps), E0 == E -> N = N0 ; N = none ).
-ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL), ( P == none -> L = L0 ; catch(ir_rc_top_line(E, P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
+ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
          L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
@@ -489,7 +489,7 @@ dr_en(error(refusal(_, here(F0, L)), Pv), _, F) :- nonvar(Pv), Pv = nearest(C), 
     ( ccl_lang(cpp) -> ccl_include_path(Ds), member(D, Ds), atom(D), \+ sub_atom(D, _, _, _, 'c++'), ccl_dir_file(D, 'stdio.h', P) ; nb_current('$dr_inc_chains', Cs), member(P-_, Cs), P \== F ), catch(dr_en_lib(P, C, DL), _, fail), !, dr_note_line(P, DL, ['''', C, ''' declared here']).   % in C++ the C library's own header, which libc++'s wrapper includes
 dr_en(error(ownership(redefinition, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
 dr_en(error(not_lowered(redef_type(redefinition, N, _, _)), where(Fn, line(L))), _, F) :- Fn \== file, !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
-dr_en(error(ownership(redefinition_param, N, _), where(_, line(L))), _, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']),
+dr_en(error(ownership(redefinition_param, _, _), where(_, line(L))), _, F) :- !,   % the note is the error's own words' (dr_dup_param/3)
     ( ccl_lang(c), \+ ccl_c_at_least(23) -> dr_ir_warnings_([w(tokw('omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]'), none, L)], F, F) ; true ).   % ... whose second name clang drops
 dr_en(error(not_lowered(goto_into_vla(N)), where(_, line(L))), _, F) :- !, dr_en_vla(F, N, L, L0), dr_note_line(F, L0, ['jump bypasses initialization of variable length array']).
 dr_en(error(not_lowered(jump_bypass(goto)), where(_, line(L))), _, F) :- !, dr_en_vla(F, _, L, L0), dr_note_line(F, L0, ['jump bypasses initialization of variable length array']).
