@@ -515,6 +515,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.196 | a stage of the whole Not done list (areas A, E), saved while the work goes on, each change named in its entry | each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.197 | a stage of the whole Not done list (area C), saved while the work goes on, each change named in its entry | each line of the areas' lists (158) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.198 | a stage of the whole Not done list (area G), saved while the work goes on, each change named in its entry | each line of the areas' lists (224) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.199 | a stage of the whole Not done list (area J), saved while the work goes on, each change named in its entry | each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -39919,3 +39920,49 @@ first, whichever stage brought it to main. This stage holds what area G gave:
 What was seen of it: each line of the areas' lists (224) against clang 23 and a sample of the run fixtures, 44 C and 17
 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
 they run once, over the finished list.
+
+## 1.6.199 — the Not done list, a stage
+
+**1.6.199: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area J gave:
+
+1. 1.6.196 (J, in work): the build goes on after an error: the lowering's and the check's errors of a C unit, each said
+   in its place
+2. 1.6.196 (J, in work): the recovery's ends
+3. 1.6.196 (J, in work): the read goes on after an error of the program's C file
+4. 1.6.196 (J, in work): clang's notes of an error
+5. 1.6.196 (J, in work): notes
+6. 1.6.196 (J, in work): notes of a library's parameter, words of an absolute value
+7. 1.6.196 (J, in work): the notes' places
+8. 1.6.196 (J, in work): the preprocessor's faults go on
+9. 1.6.196 (J, in work): an #if's condition checked by clang's own order
+10. 1.6.196 (J, in work): the C++ desugaring goes on after an error
+11. 1.6.196 (J, in work): a C++ unit without the item that its own passes refuse; a C++ header's errors in its file
+12. 1.6.196 (J, in work): the read of a C++ file goes on after a refusal
+13. 1.6.196 (J, in work): clang++'s notes of a call's candidates; fixtures
+14. 1.6.196 (J, in work): a C++ redefinition's note
+15. 1.6.196 (J, in work): the errors of the program's own headers, in the file's text
+16. 1.6.196 (J): RULES.md of the errors that go on; fixtures
+17. 1.6.196 (J): a static assertion's requirement and its value, as clang writes them
+18. 1.6.196 (J): each cleanup attribute that is refused, a word
+19. 1.6.196 (J): each number that is no constant is an error
+20. 1.6.196 (J): a block's extern object beside another of its name; an undeclared name at its own line
+21. 1.6.196 (J): the read goes on inside C++'s classes, templates and namespaces; pastes, numbers and a library header's
+    missing header are errors
+22. 1.6.196 (J): the errors of a namespace's items in their places
+23. 1.6.196 (J): the words of the lines before a missing header
+24. 1.6.196 (J): RULES.md of a missing header's lines before
+25. 1.6.196 (J): each enumeration's faults once, at their lines
+26. 1.6.196 (J): a macro whose body is an attribute's name and its argument alone
+27. 1.6.196 (J): two words of one line in its order, and two objects of one line with one error's words
+28. 1.6.196 (J): a statement that an undeclared name begins, and every stop of a line
+29. 1.6.196 (J): the words of the tokens on lines of their own, each said
+30. 1.6.196 (J): a do's statement that an undeclared name begins
+
+What was seen of it: each line of area J's list (99) and 60 of the other areas' by chance, all against clang 23, and a
+sample of the run fixtures, 43 C and 17 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over
+it, so nothing here is claimed GREEN; they run once, over the finished list.
