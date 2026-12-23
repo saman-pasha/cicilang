@@ -105,3 +105,9 @@ excspec|w|excspec3.cpp
 twodecl|w|twodecl10.c
 twodecl|r|twodecl11.c|-rdynamic
 twodecl|w|twodecl12.cpp
+hdrattr|w|hdrattr/hdrattr1.c
+hdrattr|k|hdrattr/hdrattr1.c
+hdrattr|w|hdrattr/hdrattr2.cpp
+hdrattr|w|hdrattr/hdrattr3.c
+hdrattr|l|hdrattr/hdrattr3.c|-w
+hdrattr|w|hdrattr/hdrattr4.cpp
