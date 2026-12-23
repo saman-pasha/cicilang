@@ -87,3 +87,25 @@ packedaddr|w|packedaddr1.c|
 labelattr|w|labelattr1.c|
 foldstatic|w|foldstatic1.c|
 nonnull|w|nonnull1.c|
+nodiscard|w|nodis1.c|
+nodiscard|w|nodis2.c|
+nodiscard|w|nodis3.c|
+nodiscard|w|nodis4.c|
+nodiscard|w|nodis5.c|
+loopempty|w|loopempty1.c|
+depmac|w|depmac1.c|
+depafter|w|depafter1.c|
+depfold|w|depfold1.c|
+depfold|w|depfold2.c|
+depelide|w|depelide1.c|
+deplit|w|deplit1.c|
+depanon|w|depanon1.c|
+depanon|w|deptd1.c|
+hdrdecl|w|hdrdecl1.c|
+libdep|w|libdep1.c|
+lamarray|r|lamarray1.cpp|
+lamarray|r|lamarray2.cpp|-std=c++20 -lc++abi
+lamsize|w|lamsize1.cpp|
+lamsize|w|refsize1.cpp|
+cpporder|w|cpporder1.cpp|
+lamarray|r|lamarray3.cpp|

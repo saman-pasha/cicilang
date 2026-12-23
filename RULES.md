@@ -12428,6 +12428,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### The closure class
 
+- AN ARRAY CAPTURED BY COPY IS COPIED WHOLE (1.6.196; [expr.prim.lambda.capture]/10, /15; `cpp_capture_how/3`, `cpp_closure_value/5`,
+  `cpp_closure_spread/3`, `cpp_closure_arrays/5`): the closure's member has the array's type and takes its elements in their order, a
+  list of them where they are 64 or fewer or where their class constructs or destroys, else a copy of the array. `char b[4] = "abc"; auto f =
+  [b]() mutable { b[0] = 'X'; ... };` wrote the outer b, a later write of b was read through the closure, and `sizeof(b)` in the
+  body was 8, with no word: the member was a pointer to b. Found by a probe of a captured array's size word.
+  `test/c/group196/B/lamarray1.cpp` to `lamarray3.cpp`. (1.6.196)
 - A lambda becomes the class `lambda.K` (`cpp_lambda/6` -> `cpp_lambda_/6`; `'$cpp_lambdas'` counts K): a data member
   per capture, and `operator()` over the parameters and body, marked `closure`. It is registered and emitted under
   `cpp_isolated/1`, so a local that is not captured is undeclared in the body -- a constant of the function excepted,
@@ -12519,10 +12525,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### Captures
 
-- `cpp_captures/5` gives each capture `Name-val(T)` (the local's type decayed) or `Name-ref(T)` (a `ref([], T)` member;
+- `cpp_captures/5` gives each capture `Name-val(T)` (the local's type, an array's kept since 1.6.196) or `Name-ref(T)` (a `ref([], T)` member;
   `cpp_cap_member_type/2`). A CAPTURE BY REFERENCE REFERS TO THE ENTITY'S OWN TYPE ([expr.prim.lambda.capture]/12;
-  0.227, `cpp_capture_how/3`): the entity's type unreferenced, an array an array and a `const` kept, where a capture by
-  copy decays. Decayed, libc++ 22's `emplace_back` lambda, `[&] {
+  0.227, `cpp_capture_how/3`): the entity's type unreferenced, an array an array and a `const` kept. Decayed, libc++ 22's `emplace_back` lambda, `[&] {
   __emplace_back_assume_capacity(std::forward<_Args>(__args)...); }`, captured its `const char (&)[6]` argument as a
   reference to a `const char *`, which the address of an array does not bind (the lowering's reference member rules),
   and `sizeof` of a captured array was a pointer's. `lambdaarrref.cpp`. (0.36, 0.227)
@@ -21360,6 +21365,23 @@ in the first topic (The ccllib gate).
   applied to functions without return value [-Wignored-attributes]`, `'nodiscard'` alike, a header's definition in the
   header's name after the include's chain. They are said at once, in the function's order of its words
   (`ir_warn_at_once/1`). Each built with no word. The driver gate's checks of 1.6.124 and of 1.6.125. (1.6.124, 1.6.125)
+- ... WHEREVER CLANG'S isUnusedResultAWarning REACHES THE CALL, AND BY THE POINTER, THE MEMBER AND THE RESULT'S TYPE (1.6.196;
+  Expr::isUnusedResultAWarning, DiagnoseUnusedExprResult, CallExpr::getUnusedResultAttr, C23 6.7.12.2; `ir_unused_res/2`,
+  `ir_unused_word/3`, `ir_unused_say/3`, `ir_call_fattr/2`, `ir_callee_fn/3`, `ir_type_nodiscard/2`, the reader's `ccl_nd_split/2`,
+  `ccl_tagnd_note/3`, `ccl_member_dep/2`, the driver's `dr_nd_place/4`): a call is one of the rule's own values -- a comma's right
+  operand, a statement expression's last, `({ f(); });`, under a cast to an integer that is no `_Bool`, `(char)f();`, GNU's
+  `c ?: f();` --, a conditional has its LAST arm's words, `c ? 2 : f();` f's and `c ? f() : 2;` `expression result unused`, and `c &&
+  f();` is the value's. A callee is a function, `*` and `&` of one, a pointer to one, `(*p)();`, or a member, `h->q();`, whose
+  declaration has the attribute; a pointer's `const` and `pure`, which clang ignores, say none -- they did. Then the RESULT'S TYPE:
+  `struct [[nodiscard]] S`, a union's, an enumeration's, the attribute before the tag or after the brace, and a typedef's
+  `warn_unused_result`, an unnamed record's by its typedef: `ignoring return value of type 'S' declared with 'nodiscard' attribute:
+  words [-Wunused-value]`. A tag's is `gattr(tagnd(Tag, A))` in the reader and `'$dn'(Tag)-A` in the enumerators' table, as
+  `deprecated`'s is; it was left to the declarator, `struct [[nodiscard]] S { ... } f(void);` the function's. THE WORDS ARE SAID WHERE NO
+  PATH REACHES THE CALL and in a macro's body, `return 0; f();`, `#define DO f()`, at the callee's own line with every macro's
+  note, `const` and `pure` in dead code too but in no macro's body. `test/c/group196/B/nodis1.c` to `nodis5.c`. (1.6.196)
+- ... A LOOP'S EMPTY BODY AT THE END OF THE BLOCK THAT HOLDS THE LOOP (1.6.196; clang's ActOnCompoundStmt asks DiagnoseEmptyLoopBody of
+  each statement beside the next; `ir_loop_empty/2`, `ir_eb_open/1`, `ir_eb_close/1`): `while (c); { f(); }` says f's word, then `while loop
+  has empty body`; an if's and a switch's are said at the statement. The loop's came first. `loopempty1.c`. (1.6.196)
 - ... C'S USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3; `ir_deprecated_use/3`,
   `ir_deprecated_call/1`, `ir_in_deprecated_fn/0`, the driver's `dr_deprecated_place/3`, `dr_deprecated_file/5`, `dr_top_id/4`): a
   name whose declaration has `deprecated` -- GCC's `__attribute__((deprecated))` and `((deprecated("words")))`, C23's
@@ -21970,6 +21992,27 @@ in the first topic (The ccllib gate).
   apart both named the name, and the file was taken; a member's and an enumerator's name stand in braces, a tag's far
   above an attribute after its body. They were said at the statement's first line. The driver gate's checks of 1.6.125.
   (1.6.125)
+- ... WHAT 1.6.125 LEFT OF A DEPRECATED NAME IN C (1.6.196; clang's DiagnoseUseOfDecl, getAvailabilityFromDecl). IN AN OPERAND THAT THE
+  READ FOLDS OR DROPS (the reader's `ccl_dep_at/3`, `ccl_dep_bound/3`, `ccl_dep_generic/5`, `ccl_dep_in/2`): an array's bound, a bit-field's
+  width, an enumerator's value, an alignment's argument, a static assertion among members, `typeof`'s operand, `_Generic`'s controlling
+  expression and the associations that it does not choose -- a note `l(File, Line, deprecated(...), Key, At)` of the unit's
+  `'$gnu_folds'`, said before its line's words, by the names' places among the statement's tokens (`dr_fold_after/2`,
+  `'$dr_dep_pos'`), and none in a deprecated function (`ir_dep_fn_line/1`). A TYPE OF NO NAME (`ccl_dep_split_c/2`,
+  `ccl_anon_enum_deps/4`, `ir_dep_shown/2`): the attribute is the type's, `'struct (unnamed at F:L:C)' is deprecated` at the
+  declaration, by its typedef's name where one names it, and an unnamed enumeration's enumerators are deprecated; it was the
+  declarator's, whose every use said its word. A TYPEDEF OF A DEPRECATED TAG, through any typedef of it, is deprecated
+  (`ir_dep_td_tag/5`). AN ITEM THAT ELIDES A BRACE (`ir_dep_take/6`, `ir_dep_after/7`; C17 6.7.9/20): the places after it are followed, an
+  array's elements and a designator of several steps too, and a compound literal's item and a later declarator's stand at their own
+  line (`dr_dep_list/3`, `ir_dep_lit/2`). A NAME THAT A MACRO WRITES beside the same name in its statement has the macro's note
+  (`dr_dep_occs/4`, `dr_dep_said/7`), and a library attribute's macro its own macro's, `__MALLOC_DEPRECATED`, then
+  `__attribute_deprecated__`, at the line of the #define that holds the word (`dr_dep_attr_chain/3`). AN ATTRIBUTE OF A DECLARATION AFTER
+  THE USE counts not (`ir_attr_late/2`), `warn_unused_result`'s and `const`'s too. `test/c/group196/B/depfold1.c`, `depfold2.c`, `depanon1.c`,
+  `deptd1.c`, `depelide1.c`, `deplit1.c`, `depmac1.c`, `libdep1.c`, `depafter1.c`. (1.6.196)
+- ... THE DECLARATIONS OF THE PROGRAM'S OWN HEADERS THAT DEFINE NOTHING HAVE THEIR WORDS (1.6.196; clang reads a header as it reads
+  the file; `ir_header_decls/2`, `ir_header_decl/3`, `ir_word_file/2`): a prototype's, an extern object's, a typedef's, a record's and an
+  unused static function's deprecated names, the words of `warn_unused_result`, `[[nodiscard]]`, `const` and `pure` on a function of no
+  value, of an attribute that a declaration may not have, and of the constants that the header's read folds, each in the header's
+  name at its line. The lowering takes a header's definitions alone, and these said nothing. `hdrdecl1.c`. (1.6.196)
 - ... THE ATTRIBUTES AND SPECIFIERS THAT CLANG IGNORES (1.6.125; clang's -Wignored-attributes and
   `ParsedFreeStandingDeclSpec`'s -Wmissing-declarations; `ir_attr_ignored/2`, the reader's `ccl_ginl_mark/3`, the
   driver's `dr_ign_scan/3`, `dr_ign_match/3`, `dr_ign_leads/3`, `dr_ign_words/3`): GNU's `gnu_inline` on a function that
@@ -22181,6 +22224,16 @@ in the first topic (The ccllib gate).
   `this`. Each is held to its body's end as clang's `DiagRuntimeBehavior` holds it, after the words said at once, none
   where no path reaches the call, and stands at the call's line, the callee's token. `test/c/run/fortkept.c`,
   `test/cpp/run/fortkeptcpp.cpp`; the driver gate's checks of 1.6.110. (1.6.110)
+- ... THROUGH A LAMBDA'S CAPTURE AND THROUGH A REFERENCE (1.6.196; clang's LValue evaluation; `ir_fort_place/3`, `ir_fort_object/1`,
+  `cpp_note_cap_refs/3`): a capture is the object that it names, `[b]` and `[&b]` of `char b[4]` before `memset(b, 0, 10)`, an
+  init-capture its own; a C++ reference's object is unknown, `memset(o.b, 0, 12)` of an `S &o`, a capture of a reference too, which said
+  S's overflow, a word that clang++ does not. `lamsize1.cpp`, `refsize1.cpp`. (1.6.196)
+- ... C++'S LAMBDA AND A GLOBAL'S INITIALIZER SAY THEIR WORDS WHERE THEY STAND (1.6.196; clang's parse says a word where it reads the
+  expression; `ir_warn_place/4`, `ir_warn_inner/7`, `ir_warn_globals/4`, `'$ir_wblocks'`, `'$ir_wowners'`): a lambda's body is a function
+  lowered after its holder's, and what the run time initializes one function at the unit's end, so their words came after every
+  function's. A lambda's word goes among its holder's by its line, one that is held to the lambda's end past the lambda's lines, each
+  before those held to the holder's end; `$cpp_ginit`'s before the first function after its line; a template instance's stay at the
+  unit's end, where clang instantiates it. `cpporder1.cpp`. (1.6.196)
 - ... A CONST OBJECT'S VALUE AND CHARACTERS (1.6.112; clang's EvaluateAsInt and tryEvaluateStrLen, which read an object
   that is const and not volatile, its initializer a constant; `ir_cobj_local/2`, `ir_cobj_global/2`, `ir_cobj/4`,
   `ir_cobj_fold/3`, `ir_fort_expr_cs/4`): a size named by a const integer -- `const int n = 8; memcpy(b, src, n);`, a
@@ -25790,7 +25843,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   broken copy AV19, which takes a line's first spelling, is told apart by no form whose output is clang++'s). (Probed
   again at 1.6.102: the separator wants the native lexer to tell C17 from C23.)
 - CLANG'S WARNINGS THAT THIS COMPILER DOES NOT SAY, WHAT 1.6.125 LEAVES (found at 1.6.104; the driver's topic, the
-  lowering's): a lambda's captured array as a fortify destination, reached through its closure here; a format in the operand of `typeof`, which the read folds; a
+  lowering's): a reference bound to an object of static storage as a fortify destination, `S &u = t;` of a static t; a format in the operand of `typeof`, which the read folds; a
   macro of the compiler's own header, `char c = INT_MAX;`, noted at this compiler's `library/include/limits.h`, where
   clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); an array parameter's
   `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; and in C++ `passing argument to parameter 'u' here` and `candidate function not viable: no known
@@ -25833,18 +25886,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   typedef of no name directly before directives that warn says its word before theirs, where clang's parser reads past
   them first; an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C's `warn_unused_result`, `[[nodiscard]]` and `deprecated`
-  are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; a library
-  header's deprecated function says clang's first note and not `expanded from macro '__attribute_deprecated__'`; the
-  attribute on a function of no value says none at a header's prototype. OF 1.6.125'S WARNINGS: a deprecated record or
-  enumeration of no name keeps the attribute on its declarator, where clang names the type `struct (unnamed at F:L:C)`,
-  its typedef by the typedef's name, and marks an unnamed enumeration's enumerators; a deprecated typedef's, tag's and
-  member's use in a header's declarations that define nothing -- a prototype, a typedef, a record -- says none, where
-  clang says it in the header; a use in the operand of `typeof`, in an array's bound, in an enumerator's value and in a
-  `_Generic`'s controlling expression says none (a deprecated name's word), each folded or dropped by the read; a member given a value by its place
-  after an item that elides a brace says none, and one in a compound literal or in a later declarator's list stands at
-  the statement's line; a name that a macro writes beside the same name
-  written in its statement has no note `expanded from macro`; the attribute of a declaration after the use counts,
-  where clang takes those before it. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
+  are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; C's
+  `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
+  assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
   `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone.
   Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
@@ -26293,8 +26337,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   are the driver's reading of the file after the build, not the preprocessor's run -- a macro that the file defines
   twice or undefines is read as the run's end left it by the note of a conversion's value, and a token that `#` or `##` made has
   not clang's note `<scratch space>:44: note: expanded from here`; IN C++ a plain
-  call and a builtin's of one memory function on one line are both named by the builtin, and a size's word in a global's
-  initializer and in a lambda's body is said after the functions', where clang++ says each at its place. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
+  call and a builtin's of one memory function on one line are both named by the builtin. THE WORDS OF DESIGNATED BIT-FIELD ITEMS come in the members' order, where clang
   says them in the order that they are written -- `{ .one2 = 1, .two = 300 }` says the 300's word first here --, so that
   a macro's note among them follows the other word (found by this step's probe of a value's note).
 - FOUND BESIDE 1.6.170'S PROBES: AFTER AN ANGLE INCLUDE THAT ONLY THE INCLUDING FILE'S DIRECTORY HOLDS clang++ reads the
