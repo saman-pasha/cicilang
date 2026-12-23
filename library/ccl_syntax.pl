@@ -3708,12 +3708,12 @@ ccl_sto_next([tok(_, W, _)|T], As, R) :- memberchk(W, [asm, '__asm__', '__asm'])
 ccl_sto_next([_|T], As, R) :- ccl_sto_next(T, As, R).
 %% one word's fault by its scope and its declarators
 ccl_sto_fault(param, w(W, L, N), _, _, M, L, N) :- !, ccl_param_sto_word(W, M).
-ccl_sto_fault(member, w(W, L, N), _, _, M, L, N) :- ccl_lang(c), !, ( memberchk(W, [inline, '_Noreturn']) -> M = 'type name does not allow function specifier to be specified' ; ccl_sto_class(W) -> M = 'type name does not allow storage class to be specified' ).
+ccl_sto_fault(member, w(W, L, N), _, _, M, L, N) :- ccl_lang(c), !, ( memberchk(W, [inline, '_Noreturn']) -> M = 'type name does not allow function specifier to be specified' ; M = 'type name does not allow storage class to be specified' ).
 ccl_sto_fault(member, w(W, L, N), Cs, Ds, M, L, N) :- !, ( memberchk(W, [extern, register]) -> M = 'storage class specified for a member declaration' ; W == inline, Cs == [], Ds = [d(var, _, _)|_] -> M = '\'inline\' can only appear on functions and non-local variables' ).
 ccl_sto_fault(file, w(W, L, N), _, Ds, M, L1, N1) :- memberchk(W, [auto, register]), !, nth0(I, Ds, d(K, _, LD)), memberchk(K, [fn, var]), !, ( K == fn -> M = 'illegal storage class on function', L1 = L, N1 = N ; M = 'illegal storage class on file-scoped variable', L1 = LD, N1 = d(N, I) ).   % the first alone: clang takes the word away after it
 ccl_sto_fault(block, w(W, L, N), _, Ds, M, L, N) :- memberchk(W, [static, auto, register]), !, ( W == static -> member(d(fn, _, _), Ds), M = 'function declared in block scope cannot have \'static\' storage class' ; memberchk(d(fn, _, _), Ds), M = 'illegal storage class on function' ).
 ccl_sto_fault(block, w(inline, L, N), Cs, [d(K, X, _)|_], M, L, N) :- ccl_lang(cpp), Cs \= [w(typedef, _, _)|_], K \== none, !, atomic_list_concat(['inline declaration of \'', X, '\' not allowed in block scope'], M).
-ccl_sto_fault(S, w(W, L, N), Cs, Ds, M, L, N) :- memberchk(S, [file, block]), memberchk(W, [inline, '_Noreturn']), !, ( Cs = [w(typedef, _, _)|_] ; member(d(K, _, _), Ds), ( K == none ; K == var, ( W == '_Noreturn' ; ccl_lang(c) ) ) ), !, ccl_param_sto_word(W, M).
+ccl_sto_fault(S, w(W, L, N), Cs, Ds, M, L, d(N, I)) :- memberchk(S, [file, block]), memberchk(W, [inline, '_Noreturn']), !, nth0(I, Ds, d(K, _, _)), ( Cs = [w(typedef, _, _)|_] -> true ; K == none -> true ; K == var, ( W == '_Noreturn' ; ccl_lang(c) ) ), ccl_param_sto_word(W, M).   % once a declarator
 ccl_sto_fault(S, w(W, L, N), _, [d(fn, _, _)|_], M, L, N) :- memberchk(S, [file, block]), memberchk(W, ['_Thread_local', '__thread', thread_local]), ccl_param_sto_word(W, M).
 %% A _BitInt'S WIDTH (1.6.57; C23 6.7.2.1/3, a constraint): at least 1 for an unsigned one and 2 for a signed one, at most
 %% BITINT_MAXWIDTH -- 128 on both arm64 machines and 8388608 on x86-64, the predefined macro's value (pp_predef/3) -- in

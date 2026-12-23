@@ -3703,10 +3703,10 @@ dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), 
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
+dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(_, _, LG), W = w(_, P, LW), P == none, integer(LW), catch(ir_warn_at_once(G), _, fail), dr_late_in_body(W, LG), \+ dr_class_at(LG), !, dr_merge_by_line(Gs, [W|Ws], Out).   % the desugaring's word that clang says at once, before those of its body's end (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(error(X, _), _), P, L), P == none, G = w(GX, _, LG), LG == L, dr_err_first(X, L, GX), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error of the desugaring's before a word that it says later of its line (1.6.196)
-dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_fp_conv(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
@@ -5300,16 +5300,10 @@ dr_ign_words(Ls, Form, Ws) :- ( memberchk(l(s, typedef, _), Ls) -> W1 = [] ; mem
     ( Form = tag(K) -> findall(w(tokw(M, ' [-Wignored-attributes]'), none, L), ( member(l(a, A, L), Ls), atomic_list_concat(['attribute \'', A, '\' is ignored, place it after "', K, '" to apply attribute to type declaration'], M) ), W6) ; W6 = [] ),
     append([W1, W2, W3, W4, W5, W6], Ws).
 dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- ( ccl_lang(cpp) -> atomic_list_concat(['\'', W, '\' is not permitted on a declaration of a type'], M) ; atomic_list_concat(['\'', W, '\' ignored on this declaration'], M) ).   % clang++'s words (1.6.180)
-%% A SPECIFIER WHERE NONE OF ITS KIND MAY STAND IS CLANG'S ERROR (1.6.196; C17 6.7.1/2 and /7, 6.7.4/2, 6.7.3/2, 6.7.2.1, 6.7.6.3/2, clang's
-%% DeclSpec and Sema's DiagnoseFunctionSpecifiers), from the file's tokens, C's: a second storage word is `cannot combine with
-%% previous 'typedef' declaration specifier'; `inline' and `_Noreturn' on what is no function, a declaration of a tag alone among
-%% them, `'inline' can only appear on functions', once a declarator; `restrict' over what is no pointer `restrict requires a
-%% pointer or reference ('int' is invalid)', by the typedef's name with its aka; a storage word or a function's on a
-%% record's member, `type name does not allow storage class to be specified'; any but `register' on a parameter, `invalid storage
-%% class specifier in function declarator'; `register' and `auto' at file scope and `static' on a function that a block
-%% declares, each in its words. A declaration's specifiers are read ahead from each place where one may begin (dr_sf_run/4),
-%% its declarators after them (dr_sf_declrs/2); a function-like macro's arguments are read in the expansion alone. Each was taken
-%% with no word
+%% `restrict' OVER WHAT IS NO POINTER IS CLANG'S ERROR (1.6.196; C17 6.7.3/2), from the file's tokens, C's: `restrict requires a pointer
+%% or reference ('int' is invalid)', by the typedef's name with its aka, a parameter's too. A declaration's specifiers are read ahead
+%% from each place where one may begin (dr_sf_run/4), its declarators after them (dr_sf_declrs/2); a function-like macro's arguments
+%% are read in the expansion alone. The storage words' and the function specifiers' errors are the reader's (ccl_sto_check/4)
 dr_spec_faults(F, Ws) :- \+ ccl_lang(cpp), dr_tok_file(F, Ts), dr_sf_scan(Ts, none, [file], Fs0), Fs0 \== [], dr_used_macros(F, Us), ( Us == [] -> Fs = Fs0 ; dr_xtok_file(F, Xs, _) -> dr_sf_scan(Xs, none, [file], Fs) ; Fs = Fs0 ),
     findall(W, ( member(f(M, LT), Fs), dr_uattr_emit(M, error, LT, W) ), Ws), Ws \== [].
 dr_sf_scan([], _, _, []).
@@ -5334,30 +5328,10 @@ dr_sf_run([tok(kw, W, L)|Ts], R0, R, Rest) :- memberchk(W, [void, char, short, i
     ( select(y(Ty), R0, R00) -> append(Ty, [tok(kw, W, L)], Ty1) ; R00 = R0, Ty1 = [tok(kw, W, L)] ), append(R00, [y(Ty1)], R1), dr_sf_run(Ts, R1, R, Rest).
 dr_sf_run([tok(id, N, L), T2|Ts], R0, R, Rest) :- \+ memberchk(y(_), R0), ( T2 = tok(id, _, _) ; T2 = tok(kw, W2, _), dr_spec_word(W2) ; R0 \== [], T2 = tok(p, P2, _), memberchk(P2, ['*', '(']) ), !, append(R0, [y([tok(id, N, L)])], R1), dr_sf_run([T2|Ts], R1, R, Rest).
 dr_sf_run(Rest, R, R, Rest).
-dr_sf_word(W, L, s(W, L)) :- ( memberchk(W, [static, extern, typedef, register]) ; W == auto, \+ ccl_c_at_least(23) ), !.
-dr_sf_word(W, L, th(W, L)) :- ( W == '_Thread_local' ; memberchk(W, [thread_local]), ccl_c_at_least(23) ), !.
-dr_sf_word(W, L, f(W, L)) :- memberchk(W, [inline, '_Noreturn']), !.
 dr_sf_word(restrict, L, r(L)) :- !.
-dr_sf_word(W, _, q) :- memberchk(W, [const, volatile, '_Atomic', '__const', '__volatile__', '__volatile', '__thread', '__restrict', '__restrict__', '__inline', '__inline__', constexpr]).
-dr_sf_decl(R, Rest, C, Fs) :- \+ ( member(X, R), X \== q, X \= y(_) ), !, ( memberchk(y(_), R), C \== record -> dr_sf_declrs(Rest, Ds), dr_sf_params(Ds, Fs) ; Fs = [] ).
-dr_sf_decl(R, Rest, C, Fs) :- findall(S, ( member(S0, R), ( S0 = s(_, _) ; S0 = th(_, _) ), S = S0 ), Ss), dr_sf_storage(Ss, F1), dr_sf_declrs(Rest, Ds),
-    (   C == record -> findall(f(M, L), ( ( Ss = [S1|_], arg(2, S1, L), M = 'type name does not allow storage class to be specified' ) ; member(f(_, L), R), M = 'type name does not allow function specifier to be specified' ), F2)
-    ;   Ds == [] -> findall(f(M, L), dr_sf_fnspec(R, M, L), F2)
-    ;   findall(X, ( member(D, Ds), dr_sf_declr_fault(D, R, Ss, C, X) ), F20), dr_sf_once(F20, no, F2) ),
-    dr_sf_restrict(R, Ds, F3), dr_sf_params(Ds, F4), append([F1, F2, F3, F4], Fs).
-dr_sf_storage([], []) :- !.
-dr_sf_storage([S0|Ss], Fs) :- arg(1, S0, W0), findall(f(M, L), ( member(S, Ss), arg(1, S, W), arg(2, S, L), W \== W0, \+ dr_sf_with_thread(S0, S), atomic_list_concat(['cannot combine with previous \'', W0, '\' declaration specifier'], M) ), Fs).
-dr_sf_with_thread(A, B) :- ( A = th(_, _), B = s(W, _) ; A = s(W, _), B = th(_, _) ), memberchk(W, [static, extern]), !.
-dr_sf_fnspec(R, M, L) :- member(W, ['_Noreturn', inline]), memberchk(f(W, L), R), atomic_list_concat(['\'', W, '\' can only appear on functions'], M).
-%% a declarator's faults by its kind: fn(Params, Line) a function's, obj(How, Line) another's, How `plain' a bare name's, `asm' one with a label
-dr_sf_declr_fault(D, R, Ss, _, f(M, L)) :- ( memberchk(s(typedef, _), Ss) -> true ; D = obj(How, _), \+ ( How == plain, memberchk(y([tok(id, _, _)]), R) ) ), dr_sf_fnspec(R, M, L).
-dr_sf_declr_fault(obj(How, L), _, Ss, file, f('illegal storage class on file-scoped variable', L)) :- How \== asm, dr_sf_first(Ss, W), memberchk(W, [register, auto]).
-dr_sf_declr_fault(fn(_, _), _, [s(W, L)|_], C, f('illegal storage class on function', L)) :- memberchk(C, [file, block]), memberchk(W, [register, auto]).
-dr_sf_declr_fault(fn(_, _), _, [s(static, L)|_], block, f('function declared in block scope cannot have \'static\' storage class', L)).
-dr_sf_first([S|_], W) :- arg(1, S, W).
-%% ... an `auto' or a `register' that is refused is taken away, and the later declarators say none, `register int a, f(void);'
-dr_sf_once([], _, []).
-dr_sf_once([X|Xs], S, Ys) :- ( X = f(M, _), memberchk(M, ['illegal storage class on file-scoped variable', 'illegal storage class on function']) -> S1 = yes, ( S == yes -> Ys = Ys1 ; Ys = [X|Ys1] ) ; S1 = S, Ys = [X|Ys1] ), dr_sf_once(Xs, S1, Ys1).
+dr_sf_word(auto, _, q) :- !, \+ ccl_c_at_least(23).
+dr_sf_word(W, _, q) :- memberchk(W, [static, extern, typedef, register, inline, '_Noreturn', '_Thread_local', const, volatile, '_Atomic', '__const', '__volatile__', '__volatile', '__thread', '__restrict', '__restrict__', '__inline', '__inline__', constexpr]).
+dr_sf_decl(R, Rest, C, Fs) :- ( C == record, \+ memberchk(r(_), R) -> Fs = [] ; dr_sf_declrs(Rest, Ds), dr_sf_restrict(R, Ds, F1), dr_sf_params(Ds, F2), append(F1, F2, Fs) ).
 dr_sf_restrict(R, Ds, Fs) :- member(r(L), R), !, ( Ds == [] -> Fs = [f('restrict requires a pointer or reference', L)] ; dr_sf_type_text(R, S) -> atomic_list_concat(['restrict requires a pointer or reference (\'', S, '\' is invalid)'], M0), dr_aka_close(M0, M), findall(f(M, L), member(_, Ds), Fs) ; Fs = [] ).
 dr_sf_restrict(_, _, []).
 dr_sf_type_text(R, S) :- memberchk(y(TT), R), TT \== [], catch(( ( TT = [tok(id, N, _)] -> ccl_typedef_of(N, _), T = base([], [typedef(N)]) ; phrase(ccl_type_name([], T), TT) ), ccl_resolve_type(T, T1), T1 = base(_, _), ir_type_aka(T, S) ), _, fail).
@@ -5471,11 +5445,8 @@ dr_ar_note(F, DL, w(TW, P, L), w(mnoted(TW, [t(F, DL, 'previous definition is he
 dr_ar_late(K-_, A, Old) :- atom(A), dr_attr_name_norm(g, A, N), \+ memberchk(N, [noreturn, cdecl, stdcall, fastcall, thiscall, vectorcall, regcall, pascal, ms_abi, sysv_abi, pcs, regparm, vector_size, ext_vector_type, mode, address_space, no_caller_saved_registers, nocf_check, alias, ifunc, retain, format, nonnull, sentinel, alloc_size]),
     \+ ( member(B-_, Old), dr_attr_name_norm(g, B, N) ), \+ dr_uattr_word(g, A, _, _), ( K == fn -> \+ dr_uattr_on_word(function, yes, A, _, _) ; K == obj -> \+ dr_uattr_on_word(object, yes, A, _, _) ; true ).
 %% ... the parameters of each function's declarator
-dr_sf_params(Ds, Fs) :- findall(X, ( ( member(fn(Ps, _), Ds) ; member(obj(ptr(Ps), _), Ds) ), dr_split_top(Ps, ',', Parts), member(P, Parts), dr_sf_run(P, [], R, Rest), dr_sf_param_fault(R, Rest, X) ), Fs).
-dr_sf_param_fault(R, _, f('invalid storage class specifier in function declarator', L)) :- member(s(W, L), R), W \== register, !.
-dr_sf_param_fault(R, _, f(M, L)) :- member(th(W, L), R), atomic_list_concat(['\'', W, '\' is only allowed on variable declarations'], M).
-dr_sf_param_fault(R, _, f(M, L)) :- dr_sf_fnspec(R, M, L).
-dr_sf_param_fault(R, _, X) :- dr_sf_restrict(R, [x], [X]).
+dr_sf_params(Ds, Fs) :- findall(X, ( ( member(fn(Ps, _), Ds) ; member(obj(ptr(Ps), _), Ds) ), dr_split_top(Ps, ',', Parts), member(P, Parts), dr_sf_run(P, [], R, _), dr_sf_restrict(R, [x], [X]) ), Fs).
+
 %% the declarators after the specifiers, to the `;' or the function's body
 dr_sf_declrs([tok(p, ';', _)|_], []) :- !.
 dr_sf_declrs(Ts0, Ds) :- dr_sf_stars(Ts0, S, Ts), ( dr_sf_declr(Ts, S, D, Rest) -> dr_sf_next(Rest, 0, Rest1), ( Rest1 = [tok(p, ',', _)|Ts1] -> dr_sf_declrs(Ts1, Ds1), Ds = [D|Ds1] ; Ds = [D] ) ; Ds = [] ).

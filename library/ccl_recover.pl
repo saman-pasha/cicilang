@@ -985,6 +985,7 @@ dr_nc_lit([], _, []).
 %% tokens give a specifier written twice and an attribute that clang does not know, and stood before every error of their line:
 %% `int k = nope; const const int a = 1;' said the `const' first. Each names a token: the error's, where the line holds it once,
 %% stands before the word's, a `;' or a `}' between the two -- a declaration's attributes are asked at its end
+ir_rc_before_tok(error(refusal(E, _), _), M, _) :- ( sub_atom(M, _, _, 0, 'ignored on this declaration') -> true ; M == 'typedef requires a name' ), ( sub_atom(E, 0, _, _, 'cannot combine with previous ') -> true ; sub_atom(E, _, _, 0, 'can only appear on functions') ), !.   % a specifier's error before the words of a declaration that declares nothing (1.6.196)
 ir_rc_before_tok(E, M, L) :- dr_dry(E, Ps), dr_parts_text(Ps, M1), nb_current('$ir_rc_file', F), ir_rc_line_toks(F, L, Xs), once(ir_rc_tok_at(M1, Xs, I)), once(ir_rc_tok_at(M, Xs, J)), ir_rc_tok_before(I, J, Xs).
 ir_rc_line_toks(F, L, Xs) :- dr_tok_file(F, Ts), findall(X, ( member(tok(_, X, L0), Ts), L0 == L ), Xs).
 ir_rc_tok_before(I, J, Xs) :- I < J, once(( nth0(K, Xs, X), K > I, K < J, memberchk(X, [';', '}']) )).

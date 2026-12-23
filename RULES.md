@@ -22838,14 +22838,14 @@ in the first topic (The ccllib gate).
   a label's attributes before a statement. Two comparisons whose constants differ in width are no pair to the CFG
   (`ir_cfg_width/4`). `test/c/group196/B/constinit1.c`, `packedaddr1.c`, `varargs1.c`, `memsize1.c`, `memset1.c`, `nonnull1.c`, `fmtempty1.c`,
   `litindex1.c`, `shlassign1.c`, `rangecmp1.c`, `emptyrange1.c`, `foldstatic1.c`, `labelattr1.c`. (1.6.196)
-- A SPECIFIER WHERE NONE OF ITS KIND MAY STAND IS CLANG'S ERROR IN C (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1, 6.7.3/2, 6.7.4/2, 6.7.6.3/2;
-  `dr_spec_faults/2`, `dr_sf_scan/4`, `dr_sf_run/4`, `dr_sf_decl/4`), read from the file's tokens with the macros' bodies in place:
-  a second storage word is `cannot combine with previous 'typedef' declaration specifier`; `inline` and `_Noreturn` on what is no
-  function, a tag's declaration alone among them, `'inline' can only appear on functions`, once a declarator; `restrict` over what
-  is no pointer `restrict requires a pointer or reference ('int' is invalid)`, by the typedef's name with its aka; a storage word
-  or `inline` on a member `type name does not allow storage class to be specified`, any but `register` on a parameter `invalid
-  storage class specifier in function declarator`; `register` and `auto` at file scope and a block's `static` function in their
-  words, the first two once a declaration, at the first declarator that they do not fit (`dr_sf_once/3`; the reader's own words by `ccl_sto_check/4`). Each was built with no word. `volatile` alone on a declaration of a tag alone is said WITH NO PLACE, as clang 23 says it
+- A SPECIFIER WHERE NONE OF ITS KIND MAY STAND IS CLANG'S ERROR IN C (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1, 6.7.3/2, 6.7.4/2, 6.7.6.3/2): the
+  storage words and `inline` and `_Noreturn` by the reader (`ccl_sto_check/4`, `ccl_sto_fault/7`) -- a second storage word is `cannot combine
+  with previous 'typedef' declaration specifier`, at the later of the two; `inline` on what is no function, a tag's declaration alone among
+  them, `'inline' can only appear on functions`, once a declarator; `register` and `auto` at file scope once a declaration, at the first
+  declarator that they do not fit --, and `restrict` over what is no pointer from the file's tokens with the macros' bodies in place
+  (`dr_spec_faults/2`, `dr_sf_run/4`): `restrict requires a pointer or reference ('int' is invalid)`, by the typedef's name with its aka. Each
+  was built with no word. Such an error stands before the words of a declaration that declares nothing (`ir_rc_before_tok/3`). `volatile` alone
+  on a declaration of a tag alone is said WITH NO PLACE, as clang 23 says it
   (`noplace(Words, Flag)`; the command takes a line that begins `warning: ` for a diagnostic). An own header's warnings of its
   specifiers are said at the header (`dr_own_specs/3`). `test/c/group196/B/specs1.c` to `specs4.c`, `tagspec1.c`,
   `tagspec2.cpp`. (1.6.196)
