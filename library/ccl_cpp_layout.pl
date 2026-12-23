@@ -941,7 +941,7 @@ cpp_slot_none(C, M, K, E) :- ( cpp_slot_pure(C, M, K) -> E = id('__cxa_pure_virt
 cpp_split_members([], [], [], []).
 cpp_split_members([member(T0, N, _)|Ms], Data, [N-T|Ss], Ds) :- cpp_static_type(T0, T1), !, cpp_static_inline_take(N, T1, T), cpp_split_members(Ms, Data, Ss, Ds).
 cpp_split_members([member(T0, N, W0)|Ms], [member(T, N, W)|Data], Ss, Ds) :- !, ( cpp_class_ctx(C), cpp_type_names_call(C, T0) -> T = T0 ; cpp_type(T0, T1), cpp_fold_aligned(T1, T) ), cpp_bit_width(W0, W), cpp_split_members(Ms, Data, Ss, Ds).   % a type that names a call waits for the class's record (cpp_member_types_now, 0.136)
-cpp_split_members([default_init(N, E)|Ms], Data, Ss, [N-E|Ds]) :- !, cpp_split_members(Ms, Data, Ss, Ds).
+cpp_split_members([default_init(N, E0)|Ms], Data, Ss, [N-E|Ds]) :- !, ( cpp_class_ctx(C), atom(N) -> cpp_dctx_mark(dmi(C, N), E0, E) ; E = E0 ), cpp_split_members(Ms, Data, Ss, Ds).   % a lambda in it named by the member (1.6.196)
 cpp_split_members([_|Ms], Data, Ss, Ds) :- cpp_split_members(Ms, Data, Ss, Ds).
 %% `static' sits in the INNERMOST base's qualifiers, so a static POINTER or ARRAY member -- `static const char
 %% __src[33]', libc++'s __num_get_base -- was split as DATA: a class of statics alone was no empty base, and

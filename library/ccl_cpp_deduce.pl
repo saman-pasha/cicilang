@@ -1155,7 +1155,7 @@ cpp_try_member(Cands, C, Explicit, As, Name) :-
 %% cpp_ita_member_instance/10 in cpp_member_itas/0): its class, the template's name, the parameters' bindings, its result and
 %% its parameters as the template writes them, its qualifiers
 cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs) :-
-    (   atom(C), atom(M), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ catch('$cpp_minst'(Name, _, _, _, _, _, _, _, _), _, fail)
+    (   atom(C), nonvar(M), ( atom(M) ; M = operator(_) ), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ catch('$cpp_minst'(Name, _, _, _, _, _, _, _, _), _, fail)
     ->  assertz('$cpp_minst'(Name, C, M, TPs, B, Ret, Ps, V, Qs))
     ;   true ).
 cpp_member_holding([], _, _, _, []).

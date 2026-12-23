@@ -43,3 +43,8 @@ anbits|r|anbits7.cpp|-std=c++20
 strmem|r|strmem1.cpp|
 strmem|r|strmem2.cpp|
 asmref|r|asmref1.cpp|
+closure|r|closure1.cpp|closure1b.cpp -lc++abi
+closure|r|closure2.cpp
+closure|r|closure3.cpp|-lc++abi
+closure|r|closure4.cpp
+closure|r|closure5.cpp

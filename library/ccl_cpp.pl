@@ -1199,6 +1199,9 @@ cpp_member_itas :- forall(( catch('$cpp_ita_late'(N, K, F, Ps0, V, P), _, fail),
            ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, MN, T1, T2), atomic_list_concat([C, '.dtor_del.0'], DN), cpp_ita_sym_put(DN, T0) )),
     forall(( catch('$cpp_fninst'(Name, F, TPs, B, Ret, Ps, V), _, fail), \+ '$cpp_ita_sym'(Name, _), catch(cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Tg), _, fail) ),
            cpp_ita_sym_put(Name, Tg)),
+    forall(( catch('$cpp_minst'(Name, C, M, TPs, B, Ret, Ps, V, Qs), _, fail), \+ '$cpp_ita_sym'(Name, _), cpp_ita_local_class(C, _),
+             catch(cpp_ita_local_instance(C, M, Qs, TPs, B, Ret, Ps, V, Tg), _, fail) ),
+           ( cpp_ita_sym_put(Name, Tg), cpp_ita_local_odr(C, [Name]) )),   % ... a generic lambda's call operator's (1.6.196)
     forall(( catch('$cpp_minst'(Name, C, M, TPs, B, Ret, Ps, V, Qs), _, fail), \+ '$cpp_ita_sym'(Name, _), cpp_ita_prog_class(C, _, Path, Chain),
              catch(cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Tg), _, fail) ),
            cpp_ita_sym_put(Name, Tg)),   % a member template's instance (1.6.171): `K::a1<int>(int)' is `_ZN1K2a1IiEEiT_'
@@ -1235,7 +1238,7 @@ cpp_ita_ns_object(K, Tg) :- catch(ccl_gdeclared(K, T), _, fail), \+ catch(ccl_re
 %% LLVM said `invalid redefinition'; the second keeps the desugaring's name, as both did before
 cpp_ita_sym_put(N, S) :- ( '$cpp_ita_sym'(_, S) -> true ; assertz('$cpp_ita_sym'(N, S)) ).
 %% ... AND A LOCAL CLASS'S AND A CLOSURE'S MEMBERS (1.6.148): by the class's local name (cpp_ita_local_member/6)
-cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), catch('$cpp_lname'(C, Encl, _), _, fail), Encl \== none, Encl \= var(_).
+cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), catch('$cpp_lname'(C, Encl, _), _, fail), Encl \== none.
 %% A LOCAL CLASS'S AND A CLOSURE'S MEMBERS IN A FUNCTION THAT OTHER UNITS MAY HOLD ARE ONE DEFINITION IN EVERY UNIT (1.6.155;
 %% Itanium 5.1.8, cpp_lstable/1): the closures of an inline function, of a member defined in its class and of a template's
 %% instance, `_ZZ1fvENKUlvE_clEv', are `linkonce_odr', clang++'s; they were `internal', each unit's own ('$cpp_ita_odr'/1, ir_odr_link/2)
@@ -1245,8 +1248,8 @@ cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+
 %% definitions, `multiple definition of 'gg()'', and a clang++ unit's copy kept a static local apart
 cpp_note_inline_defs(Items) :- forall(( member(I, Items), nonvar(I), I = function(_, S, _, N, _, _, _), atom(N), N \== main, ( S == none ; S == inline ), \+ '$cpp_inline_def'(N) ),
     assertz('$cpp_inline_def'(N))).
-cpp_ita_local_odr(C, Ns) :- ( catch('$cpp_lname'(C, Encl, _), _, fail), Encl \== none, Encl \= var(_), cpp_lstable(Encl) -> forall(( member(N, Ns), \+ '$cpp_ita_odr'(N) ), assertz('$cpp_ita_odr'(N))) ; true ).
-cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C),
+cpp_ita_local_odr(C, Ns) :- ( cpp_lodr(C) -> forall(( member(N, Ns), \+ '$cpp_ita_odr'(N) ), assertz('$cpp_ita_odr'(N))) ; true ).
+cpp_ita_prog_class(C, Ms, Path, Chain) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_lname'(C, _, _), _, fail),   % a local class's and a closure's are cpp_ita_local_class/2's (1.6.196): a closure in a member of S is enclosed by S, and its call operator was `_ZNK1S910_fvfsaqclEv'
     catch(cpp_class_scope(C, Path, Chain), _, fail), \+ memberchk('$anon', Path), \+ ( member(Seg, Path), cpp_anon_seg(Seg) ).
 cpp_ita_method_name(C, M, M) :- atom(M), !, M \== C.
 cpp_ita_method_name(C, operator(conv(T0)), operator(conv(T))) :- !, catch(cpp_in_class(C, cpp_resolved_params([param(T0, x)], [param(T, _)])), _, fail).
@@ -1571,7 +1574,7 @@ cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps
     cpp_plain_params(Ps, Ps1), ( cpp_auto_result(Ret0) -> cpp_with_fsig(Sig, cpp_fn_auto_ret(Ret0, Ps1, Body, Ret)), ccl_declare(Name, fn(Ret, Ps1, V)) ; cpp_decltype_ret(Ret0, Ps, Ret) -> ccl_declare(Name, fn(Ret, Ps1, V)) ; cpp_type(Ret0, Ret), cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) ),   % C++14: auto f(...): the first return's type -- DECLARED under the deduced type (0.100): the table held the raw `auto', so `auto f = make(3)' in a later function typed the call as `auto' and asked again without end; [dcl.spec.auto]: such a function is defined before its type is used, so the item order serves
     ( cpp_fn_nx_guarded(NxD, N, Ps1, Body) -> cpp_nx_wrap(L, Body, BodyG) ; BodyG = Body ), cpp_with_fsig(Sig, cpp_with_fn(N, cpp_method_body(none, Ret, Ps1, BodyG, Body1))),   % the function's own name is what a friend declaration names (0.117)
     cpp_nx_note_fn(NxD, N, Name, Ps1),   % noexcept: its calls are plain (0.232)
-    ( atom(N), catch(ccl_set_has('$ccl_cxfns', N), _, fail), \+ cpp_fn_overloaded(N) -> cpp_note_inline_defs([function(L, Sto, Ret, Name, Ps1, V, Body1)]) ; true ),   % a constexpr function is inline ([dcl.constexpr]/1; 1.6.156), the reader's set of the names declared so (ccl_note_cxfn/2), of one definition
+    ( cpp_cx_fn(N) -> cpp_note_inline_defs([function(L, Sto, Ret, Name, Ps1, V, Body1)]) ; true ),   % a constexpr function is inline ([dcl.constexpr]/1; 1.6.156), the reader's set of the names declared so (ccl_note_cxfn/2), of one definition
     assertz('$cpp_ownfn'(Name, function(L, Sto, Ret, Name, Ps1, V, Body1))),   % THE PROGRAM'S OWN FUNCTION, DESUGARED, where a constant fold can find it (0.95): `constexpr int N = twice(21);' at file scope
     ( Ret0 = base(Q0, _), memberchk(consteval, Q0) -> assertz('$cpp_consteval'(Name)) ; true ), cpp_note_nce_free(L, N, Name).   % C++20's IMMEDIATE FUNCTION: every call of it is folded (cpp_free_call), or refused (0.99)
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), Items) :- atom(N), '$cpp_promoted'(N), !, cpp_item(declare(L, base(Q, [class(struct, N, [], Ms)])), Items), cpp_trace(promoted_items(N, Items)).   % promoted at registration (cpp_struct_promotes)
