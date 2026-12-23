@@ -4,6 +4,7 @@
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
+cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
 cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),
     (   cpp_class_of_type_of(X1, C), cpp_polymorphic(C) -> E = rtti_dyn(X1)            % a polymorphic object: its DYNAMIC type, through its table's prefix
     ;   X1 == nullptr -> E = rtti(ext('_ZTIDn'))   % `nullptr' is a std::nullptr_t (0.180)
@@ -240,11 +241,11 @@ cpp_expr(Ctx, preinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_
 cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), cpp_operator('--', A1, [], predec(A1), E).
 cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( cpp_class_of_type_of(A1, _) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
 cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( cpp_class_of_type_of(A1, _) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
-cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E).
+cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E) ).
 cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('-', A1, [], neg(A1), E).
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
-cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_cond_branch(Ctx, B, B0, Tb), cpp_cond_flag(Tb, B0, B1), cpp_logic_bool(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).   % the right operand's temporaries flagged (cpp_cond_branch, 0.201)
+cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_expr_logic(Ctx, Op, A1, B, E).
 cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_null_operands(Op, A1, B1), cpp_ptr_operands(Op, A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
 cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).   % a reference member BOUND in a constructor: the slot takes the address
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
@@ -256,7 +257,7 @@ cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items
     cpp_braced_scalar_type(TA), \+ cpp_class_of_type(TA, _), !, ( Items = [item(_, X)] -> X2 = '$narrow_checked'(TA, X) ; cpp_zero_of(TA, X2) ), cpp_expr(Ctx, assign('=', A, X2), E).   % A BRACED LIST ASSIGNED TO A SCALAR is its one item, or its zero ([expr.assign]/8; 1.6.75): `x = {4}' was `not lowered yet: expr(init(...))'
 cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B10), cpp_assign_int_ptr(B, A1, B10), cpp_assign_sliced(A1, B10, B1), cpp_deleted_assign_check(A1, B1),
     (   cpp_class_of_type_of(A1, C), cpp_assign_from_own(B1, C, B0), \+ cpp_written_copy_assign(C),   % THE IMPLICIT COPY OR MOVE ASSIGNMENT where the class writes operator= for other types only (0.112)
-        ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)
+        ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)
     ->  ( Name \== none -> cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E) ; E = assign('=', A1, B0) )
     ;   cpp_class_of_type_of(A1, C), cpp_method(C, operator('='), [B1], Name, Hops)              % the class's operator=, copy or move by the value category
     ->  cpp_hops(A1, Hops, Base), cpp_object_arg(Name, addr(Base), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E0), cpp_rhs_first(E0, E)   % THROUGH THE CALL'S ARGUMENT PASS (0.132), as any call: `l = {4, 5, 6};' over `operator=(std::initializer_list<int>)' left the braced list raw for the lowering
@@ -329,8 +330,11 @@ cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- nb_current('$cpp_anon_bits', y
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E) :- !, cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
 cpp_expr(_, str(S), str(S)) :- !.
 cpp_expr(_, u8str(S), u8str(S)) :- !.   % C++20's u8 literal (0.196)
-cpp_expr(Ctx, cond(C, A, B), cond(C2, A1, B1)) :- !, cpp_expr(Ctx, C, C1), cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A0, Ta0), cpp_cond_branch(Ctx, B, B0, Tb0), cpp_cond_classes_check(A0, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0c, Ta0c, B0c, Tb0c),
-    cpp_cond_copy_arm(A0c, B0c, Ta0c, A00, Ta), cpp_cond_copy_arm(B0c, A0c, Tb0c, B00, Tb), cpp_cond_flag(Ta, A00, A1), cpp_cond_flag(Tb, B00, B1).   % each arm's temporaries flagged (cpp_cond_branch, 0.201), an lvalue arm beside a prvalue arm copied (cpp_cond_copy_arm); THE CONDITION CONTEXTUALLY CONVERTED TO BOOL ([expr.cond]/1; 0.137), through a class's `operator bool' as `if' and `!' have it: `l ? 1 : 0' over an `optional' compared the struct with zero
+%% C++: A VECTOR AS A CONDITION, UNDER ! AND BETWEEN && AND || IS TAKEN LANE BY LANE (1.6.196; clang's vector extensions, GCC's in
+%% C++): `m ? a : b' is LLVM's select over the lanes of m that are not zero, an ext vector's whose top bit is set; `!v' is `v == 0', `a
+%% && b' `(a != 0) & (b != 0)', each lane all ones or none, both operands made. `a < b ? a : b' was `not lowered yet:
+%% vector_condition(<)' and `!k' LLVM's `integer/byte constant must have integer/byte type'
+cpp_expr(Ctx, cond(C, A, B), E) :- cpp_expr(Ctx, C, C1), !, cpp_expr_cond(Ctx, C1, A, B, E).
 %% C++: A SCALAR PRVALUE HAS NO ADDRESS AND IS NO PLACE (1.6.22; [expr.unary.op]/3, [expr.ass]/1, [expr.pre.incr]/1): `&h()',
 %% `h() = 4', `h() += 1' and `h()++' over `int h()' are refused in clang++'s words, `cannot take the address of an rvalue of
 %% type 'int'' and `expression is not assignable'; the assignment and the step ran on a temporary, and the address was the
@@ -347,6 +351,13 @@ cpp_expr(Ctx, addr(X), E) :- X = call(_, _), !, cpp_expr(Ctx, X, X1),
 %% literal is an lvalue of its block, and its address C's (ck_va_value/1); an array's that decays and a member's value stay
 cpp_expr(Ctx, addr(X), E) :- X = compound_lit(T, _), \+ nb_current('$cpp_in_lib', yes), catch(cpp_complit_addr_words(T, W), _, fail), !, cpp_expr(Ctx, X, X1), cpp_refuse_stmt(W), E = addr(X1).
 cpp_expr(Ctx, E, E1) :- E =.. [F|As], cpp_exprs(Ctx, As, Bs), E1 =.. [F|Bs].
+%% the helpers of the conditional and of && and || (1.6.196, above): a vector operand lane by lane, else as before
+cpp_expr_logic(Ctx, Op, A1, B, bin(BOp, bin('!=', A1, int(0)), bin('!=', B1, int(0)))) :- cpp_vector_operand(A1), !, cpp_expr(Ctx, B, B1), ( Op == '&&' -> BOp = '&' ; BOp = '|' ).
+cpp_expr_logic(Ctx, Op, A1, B, E) :- cpp_cond_branch(Ctx, B, B0, Tb), cpp_cond_flag(Tb, B0, B1), cpp_logic_bool(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).   % the right operand's temporaries flagged (cpp_cond_branch, 0.201)
+cpp_expr_cond(Ctx, C1, A, B, call(id('__builtin_ccl_select'), [C1, A1, B1])) :- cpp_vector_operand(C1), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).
+cpp_expr_cond(Ctx, C1, A, B, cond(C2, A1, B1)) :- cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A0, Ta0), cpp_cond_branch(Ctx, B, B0, Tb0), cpp_cond_classes_check(A0, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0c, Ta0c, B0c, Tb0c),
+    cpp_cond_copy_arm(A0c, B0c, Ta0c, A00, Ta), cpp_cond_copy_arm(B0c, A0c, Tb0c, B00, Tb), cpp_cond_flag(Ta, A00, A1), cpp_cond_flag(Tb, B00, B1).   % each arm's temporaries flagged (cpp_cond_branch, 0.201), an lvalue arm beside a prvalue arm copied (cpp_cond_copy_arm); THE CONDITION CONTEXTUALLY CONVERTED TO BOOL ([expr.cond]/1; 0.137), through a class's `operator bool' as `if' and `!' have it: `l ? 1 : 0' over an `optional' compared the struct with zero
+cpp_vector_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, nonvar(T), catch(ccl_unref(T, T1), _, fail), T1 = base(_, S), S = [S1|_], ( S1 = vec(_, _, _) ; S1 = typedef(_) ), catch(ccl_vector_type(T1), _, fail), !.
 %% a scalar's prvalue as the program wrote it, its address no place: a number's or a character's literal, an arithmetic, a
 %% comparison's or a logical operator's result over scalars, a unary minus, plus, not or complement (1.6.76); `&5' and `&(x + 1)'
 %% were the safe part's `plain pointer not consumed'
@@ -2853,8 +2864,10 @@ cpp_targs_settled([A|As]) :- ( cpp_is_type(A) -> true ; cpp_settled_value(A) -> 
 %% was `uint(5)' no longer turned into an int, and `S<5u>{}' over `template <auto N>' reached the lowering as the template-id)
 cpp_settled_value(A) :- compound(A), functor(A, F, 1), memberchk(F, [int, uint, long, ulong, chr, wchr, u16chr, u32chr, bool]), !.
 cpp_settled_value(cast(base(_, _), X)) :- cpp_settled_value(X).
+cpp_settled_value(cast(memptr(_, Q, _), _)) :- is_list(Q), memberchk(mname(_), Q), !.   % a pointer to member (1.6.196, cpp_member_targ/2)
 cpp_settled_value(id(F)) :- atom(F), cpp_nttp_fn_name(F), !.   % A FUNCTION'S NAME OR ADDRESS names its instance too (0.206): `NF<is_odd>()', libc++ 21's
 cpp_settled_value(addr(id(F))) :- atom(F), cpp_nttp_fn_name(F), !.   % `__nttp_not_fn_t<_Fn>()', is a temporary of the instance, where it was refused `expr(tmpl(...))'
+cpp_settled_value(id(N)) :- atom(N), nb_getval('$cpp_in_lib', no), \+ cpp_local(N), cpp_ref_targ(id(N), _), !.   % the object of a reference parameter (1.6.196): `W<k>()' over `template <const int &R>'
 %% a name the program declares as a function (0.206)
 cpp_nttp_fn_name(F) :- catch(ccl_type_of(id(F), T), _, fail), nonvar(T), T = fn(_, _, _).
 %% A TYPE'S NAME CALLED: a temporary of the class it names, an aggregate of the items, the cast it looks like, or
