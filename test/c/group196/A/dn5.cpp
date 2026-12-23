@@ -11,3 +11,5 @@ void g(int P) { for (int i = 0; i < 2; i++) { enum { i }; } }
 void h(int P) { int a, a; }
 void i(int P) { auto l = [](int q) { typedef int q; return 1; }; }
 template <class T> T j(T P) { enum { P }; return T(); }
+void k(int P) { switch (P) { case 1: enum { A }; enum { A }; default:
+  enum { A }; } lb: enum { B }; enum { B }; goto lb; }

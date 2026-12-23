@@ -448,7 +448,7 @@ ccl_rc_enum_([T|Ts0], [T|Ts]) :- ccl_rc_enum_(Ts0, Ts).
 ccl_rc_enum_value([T|Ts], D, R) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', '}']) -> R = [T|Ts] ; ccl_rc_step(T, D, D1), ccl_rc_enum_value(Ts, D1, R) ).
 ccl_rc_enum_value([], _, []).
 %% the read's errors wait for their places in the lowering's words, and its names left out say nothing
-ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es00), maplist(dr_en_own_line, Es00, Es1), findall(L-E, ( member(E, Es1), ir_rc_place(E, P, L0), ( P == none -> L = L0 ; catch(ir_rc_top_line(E, P, L), _, fail) -> true ; L = 0 ) ), LEs), keysort(LEs, Ss), forall(member(_-E, Ss), ir_rc_pend(E, file)),   % in the order of the text: the walk of the definitions comes at the read's end
+ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), reverse(Es0, Es00), maplist(dr_en_own_line, Es00, Es1), findall(L-E, ( member(E, Es1), ir_rc_place(E, P, L0), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail) -> true ; L = 0 ) ), LEs), keysort(LEs, Ss), forall(member(_-E, Ss), ir_rc_pend(E, file)),   % in the order of the text: the walk of the definitions comes at the read's end
     ( nb_current('$ccl_rc_own', Eo), Eo \== none -> ir_rc_words(W), nb_setval('$ir_rc_first', f(Eo, W)) ; true ),   % a stop with no words of clang's, said where no error of clang's is
     ( nb_current('$ccl_rc_names', Ns), is_list(Ns) -> true ; Ns = [] ), nb_setval('$ir_apoison', Ns), ( nb_current('$ccl_rc_members', Ms), is_list(Ms) -> true ; Ms = [] ), nb_setval('$ir_mpoison', Ms).
 

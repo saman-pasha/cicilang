@@ -15616,6 +15616,12 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   name's, the set C++ joins (`cpp_conv_to/4`); and a using-DECLARATION of a keyed type at namespace scope (`using
   std::ranges::greater;`, `cpp_hdr_type_using/2`), which a block takes by 0.121's substitution. Each was the bare
   name's: `less l;` a std::less that deduced nothing. `usingnamed.cpp` (C++20). (0.139, 0.160, 0.161)
+- A USING-DIRECTIVE IS TRANSITIVE (1.6.201; [namespace.udir]/4, [namespace.qual]/2; `'$cpp_ns_dir'/2`, `cpp_ns_dirs/2`,
+  `cpp_dir_closure/3` in `cpp_using_map/4` and `cpp_abs_ns_path/5`): the directives that the nominated namespace holds are in
+  force too, an unnamed namespace's own among them, and a qualified name is looked up in the namespaces that its path's
+  directives nominate where the path declares no such name. `namespace q { namespace { int qh; } } namespace o { using
+  namespace q; } using namespace o;` and `namespace { namespace deep { int dd; } using namespace deep; }` were `use of
+  undeclared identifier 'qh'` and `'dd'`, valid programs refused. `test/c/group196/A/na1.cpp`. (1.6.201)
 - AN UNNAMED NAMESPACE IS ITS UNIT'S OWN ([namespace.unnamed]/1: `inline namespace unique {} using namespace unique;
   namespace unique { body }`; 0.192; `cpp_anon_ns_units/2` at the head of `cpp_ns_resolve/2`): it is named
   `_GLOBAL__N_<tag>` (the unit's tag, the Lambdas topic), a using-directive of it stands after its block -- and, for one
@@ -25907,8 +25913,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 9. THE ISO MODES AND THE PROGRAM'S CONFIGURATION, WHAT 0.215 LEFT: macOS is not
    measured: Apple's libc chooses its names by `_ANSI_SOURCE`, `_POSIX_C_SOURCE` and `_DARWIN_C_SOURCE`, its headers'
-   reads under the ISO modes are no gate's, and `gnuasm.c` and `gnuasm.cpp` name its sections and its symbols'
-   underscore without a run there.
+   reads under the ISO modes are no gate's.
 
 - A TABLE'S BOUND AND A FILE PUT IN PLACE (0.310; the Preprocessor's topic of the user's file, the C reader's of
   initializers; narrowed at 1.6.157, whose words stand at the first excess item's line): AN EXCESS ITEM OF NO LITERAL WHOSE LIST
@@ -26184,9 +26189,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   theirs, where clang's parser reads past them first; a preprocessor's word after a `#line` stands at the file's own
   line, where clang counts from the directive; a C++ class's member declaration that declares nothing says none, and
   C++'s `class { int a; };` at file scope is taken where clang++ refuses it twice, and `struct {};` says no `declaration
-  does not declare anything` after its error (a struct of no name is refused since 1.6.191). OF 1.6.124'S WARNINGS: the
-  words of the file's text are the file's own -- a literal, a comment and a trigraph in the program's own header say
-  none, where clang says them in the header after the include's chain --; a literal in a macro's argument that the macro
+  does not declare anything` after its error (a struct of no name is refused since 1.6.191). OF 1.6.124'S WARNINGS: a literal in a macro's argument that the macro
   drops or makes a string says its word, where clang says none, and one in an #if's condition none; a literal on a line
   that a backslash continues is said at the first of the joined lines; a comment between a literal and the next token is
   said after the literal's word, where clang's lexer reads it first; a block comment's end that a backslash and a
@@ -26277,10 +26280,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   attributes): a qualified name among C++'s specifiers, `std::size_t`, is read by no rule of its attributes; C++'s use of a
   deprecated typedef, member or tag says no word; and the order table holds the sets that the generator asked, so a target or a
   flag of another set may name a line that clang's buffer has not.
-- WHAT 1.6.182 LEAVES (the rules of the wide literals, the escapes' range, the angle include of an own header and C++'s
-  character types): an escape past its range in a macro's body that a later `#define` of the name
-  replaces says no error, since the walk reads the body at the last definition's place (the rest of the escapes of a
-  macro are done in 1.6.187). (The rest of 1.6.182's record is done in 1.6.183.)
 - WHAT 1.6.183 LEAVES (the rules of make's rule, of a bound that folds, of an undeclared name in an operand's type and
   of C++20's volatile uses): `-M`'s and `-MD`'s library headers are the ones that this compiler reads, its own
   `<stddef.h>` and `<stdarg.h>` where clang's are its resource directory's, and in C++ libc++'s by the include path's
@@ -26299,9 +26298,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   system is older than the SDK a `darwin` triple's entry writes the SDK's version, where clang's driver writes the
   system's, as the build's triple has it; clang's `-mlinker-version=` is no word of it (the entry under an SDK is done
   in 1.6.187). Two `-arch` flags and a 32-bit architecture are refused by name, and clang's `cl`, `flang` and `dxc`
-  driver modes. (A read that stops before the missing `#include` is done in 1.6.188.) (1.6.182's record of an escape
-  that a macro writes and of an own header's attribute word holds: an object-like macro's body is checked at no use of
-  it.) decltype of a tuple protocol's name whose `tuple_element` the desugaring does not make is the name's reference,
+  driver modes. (A read that stops before the missing `#include` is done in 1.6.188.) decltype of a tuple protocol's name whose `tuple_element` the desugaring does not make is the name's reference,
   as before.
 - WHAT 1.6.187 LEAVES (the rules of `-MJ` under an SDK, an Apple triple of no version, each enumerator that is no
   constant, a macro's escapes, `_Alignof(N *)` and an angle #include beside the file): `_Pragma("message")` (1.6.184's
@@ -26532,9 +26529,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   instance's use; `first.pl` writes `0`. ccllib's iostreams over C's stdio (phase 1d) need such names: a road for them
   (the text's identifiers looked up in the unit's macro table, or a hole that the macro fills from it) comes with the
   first module that needs one.
-- THE PROGRAM'S OWN HEADERS, WHAT 1.6.36 LEAVES (0.298's probes, the Ambitious session's finding 26; narrowed at 1.6.36,
-  whose errors in a header's function name the header and whose unknown type names are refused): an unknown type name of
-  a struct's member is refused at the struct's line, where clang names the member's, which the reader does not keep.
 - WHAT 1.6.192 LEAVES OF THE STORE'S NAMES (the C store's topic; the rest is done, 1.6.193): THE STORE GROWS BY THE DIRECTORY: the units of one relative
   name take a row set each, 0.11 MB for a file of `<stdio.h>` and a header, and a directory that is gone keeps its rows until a
   version moves (200 directories: 24.6 MB and 0.39 s a build, 2.3 MB and 0.36 s under one name). (1.6.192)
