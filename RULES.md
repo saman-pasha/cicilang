@@ -26923,13 +26923,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
   of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
   itself, with the first value.
-- THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.202 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there or
-  newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of the
-  macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray character in a
-  `for`'s header leaves the whole loop out, where clang goes on inside it; an apostrophe's name in a record, `struct s { it's; };`, has the word of a statement's; an apostrophe that swallows
-  a function's `}`, `{ it's; return 1; }`, has `expected '}'` at the line of the last token kept; a call that the file's end cuts has
-  its own error alone, not the parser's after it; and an address for a narrower integer in a list's item or a static local, `int a[1] = {
-  "x" };`, has its first word alone.
+- THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.202 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there
+  or newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of
+  the macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray
+  character in a `for`'s header leaves the whole loop out, where clang goes on inside it; an apostrophe's name in a record,
+  `struct s { it's; };`, has the word of a statement's; an apostrophe that swallows a function's `}`, `{ it's; return 1; }`, has
+  `expected '}'` at the line of the last token kept; a call that the file's end cuts has its own error alone, not the parser's
+  after it; and an address for a narrower integer in a list's item or a static local, `int a[1] = { "x" };`, has its first word
+  alone.
 - A NAME DECLARED TWICE, WHAT 1.6.202 LEAVES (the C reader's topic): a tag or an enumerator that a type's name in an
   expression defines, `int v = sizeof(struct s { int a; }); struct s { int b; };`, joins no scope, and C++'s words of one,
   `'s' cannot be defined in a type specifier`, are not said; a header with no guard included three times has its errors once,
