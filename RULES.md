@@ -5043,25 +5043,43 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name were built. In C++ the reader's file scope holds the overloads and the namespaces' names flattened, so the test
   is C's, and C++'s is the desugaring's (below). `test/c/kind_*.c` (the reader gate's `k164`), `test/c/run/samenames.c`.
   Reader 193. (0.298)
-- IN C++ A NAME OF THE FILE SCOPE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL IS REFUSED TOO (1.6.24;
-  [basic.scope.declarative]/4, [dcl.typedef]; `cpp_kind_clashes/1`, before the desugaring registers the units): an
-  object and a function of one name, a typedef's name and either, an enumerator and either, among the program's own
-  items of the global scope and of its `extern "C"` blocks, are clang++'s `redefinition of 't' as different kind of
-  symbol` at the later one's line; `int t(void); int t;` was built, and other pairs were refused in LLVM's words or `not
-  lowered yet: call(id(t))`. A function's overloads and its templates are one kind, a class's and an enumeration's tag
-  no name of these. A HEADER OF THE PROGRAM'S OWN IS WALKED WHERE IT STANDS: its items are the unit's since 1.6.196
-  (`cpp_text_units/2`, the Includes topic; `hdrguarded.cpp`, a header whose guard the file defined first)
-  (1.6.28, 1.6.42, 1.6.72; `cpp_redef_throw/2`), and a clash in it is refused at the header's line, the header named as the `#include` found it, `./h.h:4: error: redefinition of 'f'
-  as different kind of symbol` after clang++'s `In file included from` lines: `int f(int x); int f;` in the header, and
-  `int t;` in the file before an `#include` whose `int t(void);` clashes, built through 1.6.41. A header that the run did not run -- a macro file's C header, which
-  the reader includes -- is no text of the program's, as in C, and is not walked. Through 1.6.41 a header was noted
-  before the items after it with no refusal of its own (1.6.28), each name keeping its first kind (1.6.32), as the
-  walk's note keeps it now (`cpp_kind_note/3`). A namespace's `extern "C"` block is the namespace's scope
-  (`cpp_kind_walk_ns/4`; 1.6.32's body). A NAMESPACE'S NAMES ARE ITS OWN SCOPE'S, ITS BLOCKS ONE (1.6.28;
-  [namespace.def]/2; `cpp_kind_walk_ns/4`): `int t();` and `int t;` in two blocks of one namespace, or in one, built,
-  and are refused so now; a nested namespace is its own scope. The driver gate's ten bodies and ten. (1.6.24, 1.6.28)
-- IN C++ A SECOND DEFINITION AT FILE SCOPE IS REFUSED (1.6.24; [basic.def.odr]/1; `cpp_redef_walk/3`, beside the walk
-  above), in clang++'s words at the second one's line, among the program's own items of the global scope and of its
+- IN C++ A NAME OF THE FILE SCOPE OR OF A NAMESPACE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL IS REFUSED TOO (1.6.24,
+  1.6.28, 1.6.201; [basic.scope.scope]/4, [dcl.typedef]; `ccl_scope_dups/3`, the next rule's walk, before the
+  desugaring): an object and a function of one name, a typedef's name and either, an enumerator and either are clang++'s
+  `redefinition of 't' as different kind of symbol` at the later one's line, with its note -- `int t(void); int t;` was
+  built --, and an enumerator that comes second `redefinition of 'g'`. A function's overloads and its templates are one
+  kind, a class's and an enumeration's tag no name of these. A namespace's blocks are one scope and its `extern "C"`
+  block is the namespace's ([namespace.def]/2). A header of the program's own is walked where its `#include` stands, a
+  clash in it refused at the header's line; one that the run did not run -- a macro file's C header -- is no text of the
+  program's, as in C. The driver gate's ten bodies and ten. Through 1.6.200 it was a walk of the desugaring's
+  (`cpp_kind_walk/3`), with no note. (1.6.24, 1.6.28, 1.6.42, 1.6.201)
+- A NAME DECLARED TWICE IN A BLOCK, A CLASS OR A NAMESPACE IS REFUSED (1.6.201; C17 6.7/3 and 6.7.2.3/1,
+  [basic.scope.scope]/4, [class.mem.general]/5; `ccl_scd_items/4` and the clauses after it, in C from each function
+  that `ccl_redefinitions/3` walks, in C++ from `ccl_scope_dups/3` at the end of the file's read). In a function's body
+  `struct s { int a; }; struct s { int b; };`, `enum { d = 1 }; enum { d = 2 };`, `int g; enum { g };`, `typedef int t;
+  int t;` and `typedef int t; typedef long t;` were built in C and in C++, the later one taken with no word, and so was
+  an enumerator declared again in a class and at C++'s file scope: 60 of 170 forms that clang refuses, asked in a block,
+  at file scope and in a class. The tree's scopes are walked, each with its names -- an object, a function, a typedef,
+  an enumerator -- and its tags: a function's parameters and its body's block are one scope, a `for`'s declaration a
+  scope of its own that C++'s body block shares ([stmt.stmt]/2), C's members' tags and enumerators the enclosing scope's
+  (6.2.1/4), a C++ class's its own, a `case`'s and a label's statement the block's. The words are clang's for the pair
+  of kinds (`ccl_scd_clash/10`): a class's data member after another kind is `duplicate member 'g'`, C23's struct again
+  with the same content is taken, C++'s tag of another key `use of 's' with tag type that does not match previous
+  declaration`, and C++'s `enum { d };` whose every name is refused declares nothing, clang++'s warning after the error.
+  Two objects of one name in two declarations are the check's, C's block `extern` is held to the file's object as before
+  (`ccl_redef_obj_type/6`). Each name's own line and the earlier one's are found among the file's tokens
+  (`dr_en_own_line/2`, `sd(Name, Place, ...)`). THE MEMBERS OF ONE DECLARATION HOLD ITS TYPE EACH: `struct s { enum { A }
+  m, n; };` and `struct t { int a; } p, *q;` among a struct's members were `redefinition of enumerator 'A'` and
+  `redefinition of 't'` in C since 1.6.7, valid programs refused (`ccl_scd_joint_note/1`). `test/c/group196/A/dn1.c` to
+  `dn8.cpp`. (1.6.201)
+- A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE, HAS CLANG'S NOTES (1.6.201; its
+  `Sema::notePreviousDefinition`; `dr_en_twice/4`): the second definition is the first one's own text, so the notes name
+  the two `#include` lines, `'./h.h' included multiple times, additional include site here`, and `unguarded header;
+  consider using #ifdef guards or #pragma once` at the definition where the header has neither; a function's and a
+  template's note is the plain one. No note was said in C, and in C++ the line itself was its own previous definition.
+  Its errors stand where the second `#include` does (`ir_rc_top_line/3`). `iw1.c` to `iw4.cpp` of
+  `test/c/group196/A`. (1.6.201)
+- IN C++ A SECOND DEFINITION AT FILE SCOPE IS REFUSED (1.6.24; [basic.def.odr]/1; `cpp_redef_walk/3`), in clang++'s words at the second one's line, among the program's own items of the global scope and of its
   `extern "C"` blocks: a function of one name and one list of parameter types (`cpp_redef_sig/3`: each type adjusted as
   [dcl.fct]/5 adjusts it -- an array or a function a pointer, a top-level qualifier off --, then each level's typedefs
   resolved and its qualifiers kept), `redefinition of 'f'`; an object defined twice -- in C++ an object with no `extern`
