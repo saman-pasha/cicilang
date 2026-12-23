@@ -220,7 +220,10 @@ cpp_friend_item(method(L, _, _, operator('=='), [P1, P2], V, default), All, func
     cpp_eq_conj(Pieces, Cond).
 cpp_friend_item(method(L, Qs, Ret, M, Ps, V, Body), _, function(L, Sto, Ret, M, Ps, V, Body)) :- Body \== none, Body \== default,   % a friend DECLARED only names a function defined elsewhere: nothing here
     ( memberchk(noexcept, Qs) -> Sto = nxif(bool(true), none) ; memberchk(noexcept(E), Qs) -> Sto = nxif(E, none) ; Sto = none ),   % ITS NOEXCEPT KEPT (0.199): `friend void swap(A &, A &) noexcept' was dropped, and `noexcept(swap(a, b))' answered false
-    ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ).
+    ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ), cpp_friend_word(L, Qs, M, Ps).
+%% a hidden friend's word, constexpr or plain, as the reader notes a free function's (1.6.196, ccl_note_plain_fn/4): `constexpr int k = get(S(3));'
+%% over a friend that is not constexpr folded
+cpp_friend_word(L, Qs, M, Ps) :- ( nb_current('$cpp_in_lib', no) -> ( ( memberchk(constexpr, Qs) ; memberchk(consteval, Qs) ) -> W = cx ; W = plain ), ccl_fn_key(M, K), assertz('$ccl_fnword'(L, K, Ps, W)) ; true ).
 %% A HIDDEN FRIEND WHOSE REQUIRES-CLAUSE IS UNMET is no candidate and is not instantiated ([temp.inst]/11,
 %% [over.match.viable]/3), as a member is not (0.110): the split keeps the clause, `req(R, F)', and the friend is
 %% registered only where R holds in its class, decided once the class is registered (`cpp_friends_viable/3'). Why:

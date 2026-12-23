@@ -178,8 +178,8 @@ cpp_dynamic_scalars(_, _, _, _, [], [], []).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, none)|Ws]) :- cpp_dyn_array(L, Ctx, Sto, B, R, N, T, I, Ss), !,   % an array's items (1.6.74, cpp_dyn_array/9)
     cpp_ginit_add(Sto, N, Ss), cpp_trace(dynamic_array_init(N)), cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
-    (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I), cpp_at_line(L, cpp_in_class_if(Ctx, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none   % a class's value for a scalar (1.6.98)
-    ;   I1 = I ),
+    (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I, T), cpp_at_line(L, cpp_in_class_if(Ctx, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none   % a class's value for a scalar (1.6.98)
+    ;   I1 = I, cpp_constexpr_scalar(L, B, N, I, T) ),
     cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 %% A CONSTEXPR VARIABLE WHOSE INITIALIZER CALLS A FUNCTION THAT IS NOT CONSTEXPR IS REFUSED ([dcl.constexpr]/10: its
 %% initialization's full-expression is a constant expression; 1.6.22), in clang++'s words, `constexpr variable 'g' must be
@@ -187,9 +187,57 @@ cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws
 %% EVALUATION REACHES A TRAP. The fold is asked again and refused only where the evaluator met such a call or a trap
 %% ('$cpp_eval_why', cpp_eval_call/5, cpp_eval_reduce/3); any other fold
 %% that fails keeps the run-time road, since the evaluator does not take every constant expression (a long double's)
-cpp_constexpr_folds(L, base(Q, _), N, I) :- memberchk(constexpr, Q), !, nb_setval('$cpp_eval_why', none),
-    ( catch(cpp_with_ce(cpp_const_value(I, _)), _, fail) -> true ; nb_getval('$cpp_eval_why', Why), ( Why = nce(_) ; Why = trap(_) ) -> ( L == 0 -> cpp_refuse_stmt(constexpr_not_constant(N)) ; cpp_refuse(L, constexpr_not_constant(N)) ) ; true ).
-cpp_constexpr_folds(_, _, _, _).
+cpp_constexpr_folds(L, base(Q, _), N, I, T) :- memberchk(constexpr, Q), !, cpp_eval_watch, cpp_cx_value(T, I, I1),
+    ( catch(cpp_with_ce(cpp_const_value(I1, _)), _, fail) -> true ; cpp_eval_asked(I1) -> true
+    ; cpp_eval_said(L, Ns) -> ( L == 0 -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; cpp_refuse(L, with_notes(constexpr_not_constant(N), Ns)) ) ; true ).
+cpp_constexpr_folds(_, _, _, _, _).
+%% a class's value for a scalar is its conversion function's (1.6.196): `constexpr int a = s;' over an `operator int()' that is not constexpr
+cpp_cx_value(T, I, I1) :- catch(cpp_class_of_type_of(I, _), _, fail), \+ catch(cpp_class_of_type(T, _), _, fail), catch(cpp_conv_to(I, T, I0), error(not_lowered(_), _), fail), !, I1 = I0.
+cpp_cx_value(_, I, I).
+%% AN EVALUATION THAT IS WATCHED, AND WHAT IT SAYS WHERE IT STOPS (1.6.196): the notes that clang++ writes under the error -- the cause at its
+%% line, each call that it stands in, the innermost first, and the declaration that a note names (dr_eval_note/3)
+cpp_eval_watch :- nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted', no), nb_setval('$cpp_eval_line', 0), nb_setval('$cpp_eval_frames', []).
+%% ... the whole expression by the evaluator, whose operations note what stops them where the fold of its parts said nothing
+cpp_eval_asked(E) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], _)), _, fail).
+%% A CONSTEXPR SCALAR WHOSE INITIALIZER THE FOLD TOOK, ASKED STILL ([expr.const]/5; 1.6.196): `constexpr int x = 1 << 33;' and `= arr[3]' past
+%% the array's end built with a warning alone, and `= 1 / 0' was `not lowered yet: global_init(...)'
+cpp_constexpr_scalar(L, base(Q, _), N, I, T) :- is_list(Q), memberchk(constexpr, Q), atom(N), nb_current('$cpp_in_lib', no), compound(I), I \= init(_), \+ cpp_eval_lit_term(I), catch(cpp_dyn_scalar_type(T), _, fail), !,
+    cpp_eval_watch, ( cpp_eval_asked(I) -> true ; cpp_eval_said(L, Ns) -> ( L == 0 -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; cpp_refuse(L, with_notes(constexpr_not_constant(N), Ns)) ) ; true ).
+cpp_constexpr_scalar(_, _, _, _, _).
+cpp_eval_lit_term(I) :- functor(I, F, 1), memberchk(F, [int, uint, long, ulong, chr, bool, float, str, wstr, u8str, u16str, u32str]).
+%% ... and a constexpr object's constructor that stopped at a fault
+cpp_object_faulted(N) :- ( cpp_eval_said(0, Ns) -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; true ).
+cpp_eval_said(L0, Ns) :- nb_getval('$cpp_eval_why', why(K, L1, Fs)), nb_setval('$cpp_eval_why', none), ( L0 == 0, nb_current('$cpp_line', L), integer(L) -> true ; L = L0 ), ( L1 == 0 -> L2 = L ; L2 = L1 ),
+    ( K = no_return(RF), cpp_eval_fn_line(RF, RL) -> L3 = close(RL), Ws = ['control reached end of constexpr function'], Tail = [] ; cpp_eval_said_word(K, L2, Ws, Tail), L3 = L2 ), findall(n(FL, FWs), ( member(fr(F, Ps, As, Vs, FL0), Fs), ( FL0 == 0 -> FL = L ; FL = FL0 ), catch(cpp_eval_frame_word(F, Ps, As, Vs, FWs), _, fail) ), FNs), append([n(L3, Ws)|FNs], Tail, Ns).
+cpp_eval_said_word(div, _, ['division by zero'], []).
+cpp_eval_said_word(overflow(V0, T), _, ['value ', V, ' is outside the range of representable values of type ''', S, ''''], []) :- ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(T, S).
+cpp_eval_said_word(shift(V0, T, W), _, ['shift count ', V, ' >= width of type ''', S, ''' (', W, ' bits)'], []) :- ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(T, S).
+cpp_eval_said_word(shift_neg(V0), _, ['negative shift count ', V], []) :- ( V0 = big(V) -> true ; V = V0 ).
+cpp_eval_said_word(index(K, K), _, ['read of dereferenced one-past-the-end pointer is not allowed in a constant expression'], []) :- !.
+cpp_eval_said_word(index(K, N), _, ['cannot refer to element ', K, ' of array of ', N, W], []) :- ( N =:= 1 -> W = ' element in a constant expression' ; W = ' elements in a constant expression' ).
+cpp_eval_said_word(uninit(_, DL), _, ['read of uninitialized object is not allowed in a constant expression'], [n(DL, ['declared here'])]).
+cpp_eval_said_word(null, _, ['dereferencing a null pointer is not allowed in a constant expression'], []).
+cpp_eval_said_word(null_field, _, ['cannot access field of null pointer'], []).
+cpp_eval_said_word(throw, _, ['subexpression not valid in a constant expression'], []).
+cpp_eval_said_word(trap(_), _, ['subexpression not valid in a constant expression'], []).
+cpp_eval_said_word(leak, _, ['allocation performed here was not deallocated'], []).
+
+cpp_eval_said_word(nonconst(N), L, ['read of non-const variable ''', N, ''' is not allowed in a constant expression'], [n(decl(N, L), ['declared here'])]).
+cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
+    ( \+ catch('$cpp_ncl'(F), _, fail), cpp_eval_fn_line(F, DL) -> Tail = [n(DL, ['declared here'])] ; Tail = [] ).   % a header's line is no line of the file
+cpp_eval_fn_line(F, L) :- ( '$cpp_ownfn'(F, function(L, _, _, _, _, _, _)) ; '$cpp_out'(F, function(L, _, _, _, _, _, _)) ), integer(L), L > 0, !.
+%% `in call to 'f(1, true)'': a free function of the program's, an instance with its arguments, and a member through a named object
+cpp_eval_frame_word(F, Ps0, As0, Vs0, ['in call to ''', S, '(', Args, ')''']) :- cpp_eval_frame_name(F, Ps0, As0, Vs0, S, Ps, As, Vs), cpp_eval_frame_args(Ps, As, Vs, Ts), atomic_list_concat(Ts, ', ', Args).
+cpp_eval_frame_name(F, [P|Ps], [A|As], [_|Vs], S, Ps, As, Vs) :- ( P = param(_, this) ; P = param(_, this, _) ), catch('$cpp_ncew'(F, K, S0), _, fail), ( K == constructor -> true ; cpp_eval_null_this(A) ), !, S = S0.   % a constructor, and a static member function, whose `this' is null
+cpp_eval_frame_name(F, [P|Ps], [A|As], [_|Vs], S, Ps, As, Vs) :- ( P = param(_, this) ; P = param(_, this, _) ), !, catch('$cpp_ncew'(F, function, M), _, fail), ( A = addr(id(O)) -> atomic_list_concat([O, '.', M], S) ; A = id(O), O \== this, atomic_list_concat([O, '->', M], S) ).
+cpp_eval_frame_name(F, Ps, As, Vs, S, Ps, As, Vs) :- ( cpp_eval_inst_text(F, S) -> true ; catch('$cpp_ncew'(F, function, S), _, fail) ).
+cpp_eval_null_this(A) :- ( A == nullptr ; A == int(0) ; A = cast(_, int(0)) ; A = cast(_, nullptr) ), !.
+%% a function template's instance with its arguments, `h<int>'
+cpp_eval_inst_text(F, S) :- catch('$cpp_fninst'(F, F0, TPs, B, _, _, _), _, fail), !, findall(AS, ( member(tparam(K, X, _), TPs), memberchk(X-A, B), cpp_pf_arg(K, A, yes, AS) ), ASs), atomic_list_concat(ASs, ', ', In), ir_src_name(F0, F1), atomic_list_concat([F1, '<', In, '>'], S).
+cpp_eval_frame_args([], _, _, []) :- !.
+cpp_eval_frame_args([P|Ps], [A|As], [V|Vs], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_eval_frame_arg(PT, A, V, T), cpp_eval_frame_args(Ps, As, Vs, Ts).
+cpp_eval_frame_arg(PT, _, int(V), T) :- catch(ccl_resolve_type(PT, R), _, fail), ccl_is_integer(R), !, ( ccl_is_bool_type(R) -> ( V == 0 -> T = false ; T = true ) ; V = big(T0) -> T = T0 ; T = V ).
+cpp_eval_frame_arg(PT, A, _, T) :- catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), !, ( ( A == nullptr ; A == int(0) ) -> T = nullptr ; A = id(N), catch(ccl_type_of(A, AT), _, fail), catch(ccl_resolve_type(AT, arr(_, _)), _, fail) -> atomic_list_concat(['&', N, '[0]'], T) ; A = addr(id(N)) -> atom_concat('&', N, T) ; A = addr(index(id(N), int(K))), atomic_list_concat(['&', N, '[', K, ']'], T) ).
 cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
     atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
     cpp_in_class_if(Ctx, cpp_dyn_scalar_type(T)),
@@ -362,17 +410,22 @@ cpp_eval_construct(T, CName, Args, V) :- cpp_eval_agg_kind(T, K), cpp_eval_agg_i
     cpp_eval_reduce(call(id(CName), [addr(id('$obj'))|Args]), Env, R), R \= call(_, _), cpp_ec_get(Id, V).
 cpp_fold_const_inits_(_, _, _, [], []).
 cpp_fold_const_inits_(U, Sto, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
-    (   cpp_global_object(Sto, N, T, I, C) -> cpp_global_ctor_init(Sto, R, N, T, C, I, I1)   % `constexpr V g(3, 4);' (0.99); else at run time, before main (0.112)
+    (   cpp_global_object(Sto, N, T, I, C) -> cpp_eval_watch, cpp_global_ctor_init(Sto, R, N, T, C, I, I1), ( I1 == none, U == yes -> cpp_object_faulted(N) ; true )   % `constexpr V g(3, 4);' (0.99); else at run time, before main (0.112)
     ;   cpp_init_call(I), catch(cpp_eval_agg_kind(T, _), _, fail), catch(cpp_eval_init(T, I, [], _, AV), _, fail), cpp_eval_init_term(AV, I2) -> I1 = I2   % `constexpr P origin = make(7);': the aggregate the call answers, as its initializer (0.98)
-    ;   cpp_init_call(I), \+ ccl_resolve_type(T, arr(_, _)), once(( between(1, 2, _), catch(cpp_with_ce(cpp_const_value(I, K)), _, fail) )) -> ( K = bool(_) -> I1 = K ; integer(K) -> I1 = int(K) ; K = big(_) -> I1 = int(K) ; I1 = I ) ; I1 = I ),   % TWICE: the first attempt EMITS the library instances the call runs through (`numeric_limits<size_t>::max()'), and only the second sees them -- `inline constexpr size_t dynamic_extent' was a run-time initialization, no constant for a pattern (0.117)
+    ;   cpp_init_folds(U, T, I, Ic), \+ ccl_resolve_type(T, arr(_, _)), once(( between(1, 2, _), catch(cpp_with_ce(cpp_const_value(Ic, K)), _, fail) )) -> ( K = bool(_) -> I1 = K ; integer(K) -> I1 = int(K) ; K = big(_) -> I1 = int(K) ; I1 = I ) ; I1 = I ),   % TWICE: the first attempt EMITS the library instances the call runs through (`numeric_limits<size_t>::max()'), and only the second sees them -- `inline constexpr size_t dynamic_extent' was a run-time initialization, no constant for a pattern (0.117)
     ( U == yes, atom(N), I1 \== none, catch(cpp_eval_agg_kind(T, _), _, fail) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, I1, global)) ; true ),
-    ( U == yes, atom(N), I1 \== none, cpp_eval_note_flt(T, I1, FV) -> atom_concat('$cpp_gflt:', N, FK), nb_setval(FK, FV) ; true ),   % a constexpr floating one's value (0.258, cpp_eval_flt_const/2)   % a constant aggregate: a value for the constexpr evaluator (0.97)
+    ( U == yes, atom(N), I1 \== none, cpp_cx_value(T, I1, I1c), cpp_eval_note_flt(T, I1c, FV) -> atom_concat('$cpp_gflt:', N, FK), nb_setval(FK, FV) ; true ),   % a constexpr floating one's value (0.258, cpp_eval_flt_const/2)   % a constant aggregate: a value for the constexpr evaluator (0.97)
     cpp_fold_const_inits_(U, Sto, Rs, Vs, Ws).
 %% AN INITIALIZER THE EVALUATOR RUNS: a call, or an IMMEDIATELY INVOKED LAMBDA (0.257), `constexpr auto c = [] { return 3 + 4; }();',
 %% which the desugaring makes a statement expression -- the closure a temporary, then its operator()'s call -- and which was no
 %% constant, so a static assertion over c was refused once a condition that does not fold was (cpp_note_const/4 too)
 cpp_init_call(call(_, _)).
 cpp_init_call(stmt_expr(_)).
+%% ... AND A CONSTEXPR SCALAR'S OF ANY FORM (1.6.196; [dcl.constexpr]/10): `constexpr int a = s;' over a constexpr `operator int()' is the conversion's
+%% call, and `constexpr int c = (s + s).v;' a member of one's value; each was made at run time, and a static assertion or an array's bound over it was
+%% refused, `static assertion expression is not an integral constant expression'
+cpp_init_folds(_, _, I, I) :- cpp_init_call(I), !.
+cpp_init_folds(yes, T, I, I1) :- compound(I), nb_current('$cpp_in_lib', no), I \= init(_), \+ cpp_eval_lit_term(I), catch(cpp_dyn_scalar_type(T), _, fail), cpp_cx_value(T, I, I1).
 %% auto parameters become invented type parameters, in order: `$A1', `$A2' ...
 cpp_auto_params(Ps, K, Ps1, TPs) :-
     cpp_auto_params_(Ps, K, Ps1, TPs0, Rs),
@@ -574,7 +627,7 @@ cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- me
     ( memberchk(closure, Qs) -> Ctx = self(C, N) ; Ctx = none ),                                                           % a lambda's captures are reached through it
     (   Body == none -> F = declaration(L, none, Ret, [var(Name, fn(Ret, Params, V), none)])
     ;   cpp_with_fsig(Sig, cpp_method_body(Ctx, Ret, Params, Body, Body1)), F = function(L, none, Ret, Name, Params, V, Body1) ),
-    cpp_note_nce(C, Qs, Body, Name),
+    cpp_note_nce(C, Qs, Body, Name), cpp_note_fnword(C, M, Qs, Body, Name),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- !,
     cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, Qs, ThisT), Params = [param(ThisT, this)|Ps1],
@@ -583,7 +636,7 @@ cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- !,
     (   Body == none -> F = declaration(L, none, Ret, [var(Name, fn(Ret, Params, V), none)])
     ;   ( cpp_qs_guarded(C, Qs, Params, Body) -> cpp_nx_wrap(L, Body, BodyG) ; BodyG = Body ), cpp_with_fsig(Sig, cpp_method_body(C, Ret, Params, BodyG, Body1)) -> F = function(L, none, Ret, Name, Params, V, Body1)
     ;   cpp_trace(method_body_failed(C, M)), fail ),
-    cpp_note_consteval(C, Qs, Name), cpp_note_nce(C, Qs, Body, Name), cpp_nx_note_member(C, Qs, Ps, [F]),
+    cpp_note_consteval(C, Qs, Name), cpp_note_nce(C, Qs, Body, Name), cpp_note_fnword(C, M, Qs, Body, Name), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_static_va_clone(C, M, Qs, F, Extra), cpp_member_fns(Ms, C, B, Ds, Fs0), append(Extra, Fs0, Fs).
 cpp_member_fns([ctor(_, Qs, Ps, _, _)|Ms], C, B, Ds, Fs) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, Ps), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % a constructor whose constraints are unmet is not instantiated ([temp.inst]/11; 0.112)
 cpp_member_fns([ctor(L, Qs, Ps, _, none)|Ms], C, B, Ds, [F|Fs0]) :- !,                    % DECLARED, not defined: libc++'s bad_alloc() lives in the shipped binary -- a declaration, as a method and a destructor already were
@@ -596,7 +649,7 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body0)|Ms], C, B, Ds, Fs) :- memberchk(co
 cpp_member_fns([ctor(_, Qs, _, Inits, _)|Ms], C, B, Ds, Fs) :- memberchk(inherited, Qs), cpp_inherited_gone(C, Inits, _, _), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % an inherited constructor that a part deletes is made nowhere (1.6.65, cpp_inherited_pick_check/3)
 cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
     cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, Fs),
-    ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
+    ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName), cpp_note_fnword(C, ctor, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([dtor(L, DQs, Body)|Ms], C, B, Ds, Fs) :- !,
     cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Fs, Fs0), cpp_base_dtor_decl(C, F, BFs), cpp_nv_decl(C, F, NFs), append(BFs, NFs, BNFs), append(BNFs, Fs1, Fs0), cpp_nx_note_dtor(C, [F|BFs]),
@@ -622,10 +675,30 @@ cpp_note_consteval(C, Qs, Name) :- ( memberchk(consteval, Qs), \+ cpp_lib_class(
 %% A lambda's call operator is constexpr ([expr.prim.lambda.closure]/5), and what the desugaring makes itself -- the implicit
 %% members, the thunks, the tables' functions, the evaluator's bodies -- is noted nothing. A library's function is never noted:
 %% the evaluator takes libc++'s run-time branches where its `__libcpp_is_constant_evaluated()' is false
-cpp_note_nce(C, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ memberchk(closure, Qs), \+ memberchk(defaulted, Qs), \+ cpp_lib_class(C) -> cpp_nce_name(Name) ; true ).
-cpp_note_nce_free(L, N, Name) :- ( nb_current('$cpp_in_lib', no), cpp_plain_fn(L, N) -> cpp_nce_name(Name) ; true ).
+cpp_note_nce(C, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ ( memberchk(closure, Qs), \+ cpp_static_in(Body) ), \+ memberchk(defaulted, Qs), \+ cpp_lib_class(C) -> cpp_nce_name(Name) ; true ).
+%% a closure's call operator is no constexpr function where its body defines a static object, before C++23 ([dcl.constexpr]/3; 1.6.196)
+cpp_static_in(Body) :- \+ ccl_std_at_least(23), ck_sub_term(D, Body), nonvar(D), D = declaration(_, static, _, _), !.
+cpp_note_nce_free(L, N, Ps, Name) :- ( nb_current('$cpp_in_lib', no) -> ( cpp_plain_fn(L, N, Ps) -> cpp_nce_name(Name) ; true ) ; cpp_note_ncl_free(L, N, Name) ).
 cpp_nce_name(Name) :- ( atom(Name), \+ '$cpp_nce'(Name) -> assertz('$cpp_nce'(Name)) ; true ).
-cpp_plain_fn(L, N) :- ccl_fn_key(N, K), catch('$ccl_plainfn'(L, K), _, fail), !.
+%% A LIBRARY'S FUNCTION THAT IS NOT CONSTEXPR (1.6.196) is noted apart, '$cpp_ncl'(CName, Text): the library's own bodies call it as before -- the
+%% evaluator takes libc++'s run-time branches --, and a call of it that the PROGRAM's expression or constexpr function makes is no constant expression
+%% (cpp_eval_ncl/1): `constexpr int a = plain3(4);' over an -isystem header's inline function folded, and `std::to_string(3).size()' was made at run
+%% time with no word. A free one by the note of its header's read ('$cpp_hdr_plain', ccl_ast_lines/3), a member by its declaration in the class
+cpp_note_ncl_free(L, N, Name) :- ( atom(N), atom(Name), ( catch('$ccl_fnword'(L, N, lib, plain), _, fail) -> true ; catch('$cpp_hdr_plain'(N, L), _, fail) ), \+ '$cpp_ncl'(Name) -> assertz('$cpp_ncl'(Name)) ; true ).
+cpp_note_ncl(C, M, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), atom(Name), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ memberchk(closure, Qs), \+ memberchk(defaulted, Qs), cpp_lib_class(C), \+ '$cpp_ncl'(Name),
+        catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), \+ ( member(Mb, Ms), cpp_ncl_named(Mb, M, MQs), ( memberchk(constexpr, MQs) ; memberchk(consteval, MQs) ) ) -> assertz('$cpp_ncl'(Name)) ; true ).
+cpp_ncl_named(method(_, Qs, _, M, _, _, _), M, Qs).
+cpp_ncl_named(ctor(_, Qs, _, _, _), ctor, Qs).
+%% the name that the words give a function of the program's, '$cpp_ncew'(CName, function | constructor, Text) (1.6.196)
+cpp_note_fnword(C, M, Qs, Body, Name) :- cpp_note_ncl(C, M, Qs, Body, Name), cpp_note_fnword(C, M, Name).
+cpp_note_fnword(C, M, Name) :- ( nb_current('$cpp_in_lib', no), atom(Name), \+ '$cpp_ncew'(Name, _, _), catch(cpp_fnword(C, M, K, S), _, fail) -> assertz('$cpp_ncew'(Name, K, S)) ; true ).
+cpp_fnword(C, ctor, constructor, S) :- !, cpp_dbg_class_path(C, _, Chain), last(Chain, S).
+cpp_fnword(_, scoped(_, M), K, S) :- !, cpp_fnword(none, M, K, S).
+cpp_fnword(_, operator(Op), function, S) :- !, cpp_pf_op(Op, S).
+cpp_fnword(_, M, function, S) :- atom(M), ir_src_name(M, S).
+cpp_plain_fn(L, N, Ps) :- ccl_fn_key(N, K), catch(findall(W-P, '$ccl_fnword'(L, K, P, W), Ws), _, fail), memberchk(plain-_, Ws), \+ ( memberchk(cx-_, Ws), \+ cpp_plain_one(Ws, Ps) ), !.
+%% of a constexpr and a plain definition of one name on one line the parameters tell (1.6.196)
+cpp_plain_one(Ws, Ps) :- member(plain-P, Ws), P == Ps, !.
 %% THE CHECK TWIN (0.164): the library's consteval constructor desugared WHOLE -- its member initializers and its body --
 %% under the name `<CName>.ce', a function the evaluator finds ('$cpp_ownfn') and the lowering never sees, recorded as
 %% `'$cpp_cecheck'(CName, Twin, C)'. A twin the desugaring refuses leaves the constructor unchecked, as it was until 0.163.

@@ -2353,7 +2353,8 @@ ccl_qdef(dtor(C), Env, L, _, Qs2, Q, dtor_def(L, CName, Qs, Body)) -->
 %% for one (a function returning `S' named `::operator int') and the template form was a syntax error -- libc++'s <valarray>
 %% stopped there (template_without_body(valarray)). The conversion type is the result, as the member form has it
 %% (ccl_member_decl), and the item is the function the generic rule would make of `T X<E>::operator T() const { ... }'.
-ccl_qdef(conv(T), Env, L, Qs0, _, Name, function(L, Sto1, T, Name, [], false, Body)) -->
+ccl_qdef(conv(T), Env, L, Qs0, _, Name, function(L, Sto1, T, Name, [], false, Body)) --> { ccl_note_plain_fn(base(Qs0, []), Name, L, []) },   % a conversion function defined out of its class, constexpr or not (1.6.196)
+   
     ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ( memberchk(inline, Qs0) -> Sto = inline ; Sto = none ), ccl_sto_quals(Sto, MQs, Sto0), ( ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ccl_req_sto(Name, MQs, Sto10, Sto1), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name) },
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name), ccl_note_tags(T), ccl_declare(Name, fn(T, [], false)) },
     ccl_push_scope, ccl_compound(Env, Body0), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body) }.
@@ -2672,7 +2673,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
     ccl_push_scope, { ccl_declare_params(Params), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC), ccl_gnu_inline_saved(GI0) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), ccl_gnu_inline_put(GI0) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
-    { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L), ccl_fn_line_note(L, NL) }.
+    { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L, Params), ccl_fn_line_note(L, NL) }.
 %% AN OLD-STYLE (K&R) DEFINITION, C before C23 (6.9.1/13): `int add(a, b) int a; int b; { ... }' -- an identifier
 %% list, then a declaration per parameter, a name left undeclared an int; read as the prototype it amounts to (0.108),
 %% and marked as no prototype (0.302, ccl_empty_params/1): a call of another count is undefined (C17 6.5.2.2/6), not
@@ -2768,9 +2769,11 @@ ccl_name_line(T, N, L) :- compound(T), T =.. [_|As],
 %% name's last segment, '$ccl_plainfn'(L, K): the declarator's fold drops the word from the result's type (ccl_constexpr_fold/2),
 %% and the desugaring asks the note where it makes the function (cpp_plain_fn/2), since a call of it is no constant expression
 %% ([expr.const]/5.2). A library header's read notes nothing, and the top file's read starts the notes afresh (ccl_read_file/3)
-ccl_note_plain_fn(base(Q, _), Name, L) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), !,
-    ccl_fn_key(Name, K), assertz('$ccl_plainfn'(L, K)).
-ccl_note_plain_fn(_, _, _).
+ccl_note_plain_fn(base(Q, _), Name, L, Ps) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ccl_fn_key(Name, K),
+    (   \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q) -> assertz('$ccl_plainfn'(L, K)), assertz('$ccl_fnword'(L, K, Ps, plain))
+    ;   assertz('$ccl_fnword'(L, K, Ps, cx)) ).   % ... and the constexpr one's word too (1.6.196): of two definitions of one name on a line the parameters tell (cpp_plain_fn/3)
+ccl_note_plain_fn(base(Q, _), Name, L, _) :- ccl_lang(cpp), \+ memberchk(constexpr, Q), \+ memberchk(consteval, Q), !, ccl_fn_key(Name, K), assertz('$ccl_fnword'(L, K, lib, plain)).   % ... and a library header's plain one (1.6.196, ccl_ast_lines/3)
+ccl_note_plain_fn(_, _, _, _).
 %% ... AND ONE DECLARED WITH NO `constexpr' (1.6.100), '$ccl_plainfn'(decl, K): a later definition of it is no constexpr one
 %% ([dcl.constexpr]/1, the declarations agree), so a call of it in a member's bound is of no constant (ccl_mf_constexpr_callee/1),
 %% `int f(); struct S { int a[f()]; };', clang++'s `fields must have a constant size', where it was taken
