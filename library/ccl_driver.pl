@@ -962,11 +962,11 @@ dr_typo_split([T|Ts], D, It, Bf, Item, Before) :- ( T = tok(p, V, _), memberchk(
 %% ... the locals: those of the name's place, where the build went on after the error (ir_rc_typo_scope/2), or the walk's own
 dr_typo_locals(N, L, Ls) :- nb_current('$dr_typo_scopes', Ss), member(s(N, L, Ls), Ss), !.
 dr_typo_locals(_, _, Ls) :- dr_typo_locals(Ls).
-dr_typo_locals(Ls) :- ( nb_current('$ir_env', E), is_list(E), nb_current('$ir_fn', Fn), Fn \== file -> findall(X, ( member(Fr, E), member(X0-_, Fr), atom(X0), ( ir_src_name(X0, X) -> true ; X = X0 ) ), Ls0) ; Ls0 = [] ),
-    ( nb_current('$ccl_scope', Ss), is_list(Ss) -> findall(X, ( member(Fr, Ss), is_list(Fr), member(X-_, Fr), atom(X) ), Ls1) ; Ls1 = [] ), append(Ls0, Ls1, Ls2), sort(Ls2, Ls).
+dr_typo_locals(Ls) :- ( nb_current('$ir_env', E0), is_list(E0), nb_current('$ir_fn', Fn), Fn \== file -> ccl_fr_lists(E0, E), findall(X, ( member(Fr, E), member(X0-_, Fr), atom(X0), ( ir_src_name(X0, X) -> true ; X = X0 ) ), Ls0) ; Ls0 = [] ),
+    ( nb_current('$ccl_scope', Ss0), is_list(Ss0) -> ccl_fr_lists(Ss0, Ss), findall(X, ( member(Fr, Ss), member(X-_, Fr), atom(X) ), Ls1) ; Ls1 = [] ), append(Ls0, Ls1, Ls2), sort(Ls2, Ls).
 %% ... a name of the unit's tables, visible where the file wrote it before or where a header has it
 dr_typo_global(X, K, Before, Tys, Objs) :- ccl_tab_list('$ccl_gscope', L), member(X-T, L), atom(X), \+ ( Objs == yes, catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ), dr_typo_seen(X, Before, K).
-dr_typo_global(X, K, Before, _, no) :- nb_current('$ccl_enums', L), member(X-V, L), atom(X), integer(V), dr_typo_seen(X, Before, K).
+dr_typo_global(X, K, Before, _, no) :- ccl_tab_list('$ccl_enums', L), member(X-V, L), atom(X), integer(V), dr_typo_seen(X, Before, K).
 dr_typo_global(X, K, Before, yes, _) :- ccl_tab_list('$ccl_typedefs', L), member(X-_, L), atom(X), dr_typo_seen(X, Before, K).
 dr_typo_seen(X, Item-Before, K) :- ( ( memberchk(tok(id, X, _), Before) ; memberchk(tok(id, X, _), Item) ) -> K = file ; nb_current('$dr_tok_file', _-Ts), memberchk(tok(id, X, _), Ts) -> fail ; K = header ).
 %% ... where the name is declared: a local's own place in the item, the file's last declaration before it, a header's
@@ -3136,8 +3136,13 @@ dr_constexpr_back([_|Rs]) :- dr_constexpr_back(Rs).
 %% values, `constexpr int k3 = 3;' (1.6.174: a build that the store served said nothing of `alignas(k3)')
 dr_file_enums(Ts, Es) :- findall(Body, ( append(_, [tok(kw, enum, _)|R0], Ts), ( R0 = [tok(id, _, _), tok(p, '{', _)|R1] -> true ; R0 = [tok(p, '{', _)|R1] ), dr_brace_body(R1, 0, [], Body) ), Bodies),
     foldl(dr_enum_body, Bodies, [], Es1),
-    findall(N-Init, ( append(Pre, [tok(kw, K, _), tok(id, N, _), tok(p, '=', _)|R], Ts), dr_scalar_kw(K), dr_constexpr_decl(Pre), dr_init_toks(R, 0, Init) ), Ps),
+    findall(N-Init, ( dr_constexpr_object(Ts, no, N, R), dr_init_toks(R, 0, Init) ), Ps),
     foldl(dr_constexpr_val, Ps, Es1, Es).
+%% each of them, one walk of the tokens with the word met or not since the last `;', `{' or `}' (1.6.196): the tokens before each
+%% object of the file were turned about to look for it, 500 functions 495 times the whole file
+dr_constexpr_object([tok(kw, K, _), tok(id, N, _), tok(p, '=', _)|R], yes, N, R) :- dr_scalar_kw(K).
+dr_constexpr_object([T|Ts], S0, N, R) :-
+    ( T = tok(p, P, _), memberchk(P, [';', '{', '}']) -> S = no ; T = tok(_, constexpr, _) -> S = yes ; S = S0 ), dr_constexpr_object(Ts, S, N, R).
 dr_init_toks([T|_], 0, []) :- T = tok(p, P, _), memberchk(P, [',', ';']), !.
 dr_init_toks([T|Ts], D, [T|Is]) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_init_toks(Ts, D1, Is).
 dr_constexpr_val(N-Init, Es0, Es) :- ( catch(phrase(ccl_cond_expr(E0), Init), _, fail), dr_align_enums_in(Es0, E0, E1), catch(ccl_const_eval(E1, V), _, fail), integer(V) -> Es = [N-V|Es0] ; Es = Es0 ).
@@ -4212,12 +4217,18 @@ dr_macro_at(M, LM, R) :- atom(M), nb_current('$dr_xfile', F), atom(F), dr_line_f
     findall(D, ( member(D, Ds), arg(1, D, DLn), DLn < L ), Bs), last(Bs, D1), ( D1 = u(_) -> R = none ; D1 = d(DL1), DL1 == DL0, dr_macro_body(M, _, _) -> R = last ; D1 = d(DL1), R = at(DL1) ).
 dr_file_defs(F, M, Ds) :- dr_defs_table(F, G), atomic_list_concat(['$dr_defs:', G, ':', F, ':', M], K), nb_current(K, Ds).
 %% EACH FILE'S LINES ARE READ ONCE FOR THE NAMES THAT THEY DEFINE (1.6.196): the list of one name's lines read the whole file, and
-%% each use of a macro asked it -- SWI-Prolog's pl-thread.c, 9,550 lines, did not end in 900 s
+%% each use of a macro asked it -- SWI-Prolog's pl-thread.c, 9,550 lines, did not end in 900 s. The skipped groups are walked beside
+%% the lines (dr_live_line/5), where each line was held to every group
 dr_defs_table(F, G) :- nb_getval('$pp_gen', G), atom_concat('$dr_defs_of:', F, FK), ( nb_current(FK, G) -> true
-    ;   dr_file_lines(F, Ss), dr_file_skips(F, Sk), findall(N-D, ( nth1(I, Ss, S0), dr_def_line(S0, W, N), \+ ( member(s(A, B), Sk), I >= A, I < B ), D =.. [W, I] ), Ps0),
+    ;   dr_file_lines(F, Ss), dr_file_skips(F, Sk), sort(Sk, Sk1), findall(N-D, ( dr_live_line(Ss, 1, Sk1, I, S0), dr_def_line(S0, W, N), D =.. [W, I] ), Ps0),
         findall(N, member(N-_, Ps0), Ns0), sort(Ns0, Ns), keysort(Ps0, Ps), dr_defs_put(Ps, G, F), nb_setval(FK, G), atom_concat('$dr_defs_names:', F, NK), nb_setval(NK, Ns) ).
 dr_defs_put([], _, _).
 dr_defs_put([N-D|Ps], G, F) :- dr_defs_same(Ps, N, Ds, Rest), atomic_list_concat(['$dr_defs:', G, ':', F, ':', N], K), nb_setval(K, [D|Ds]), dr_defs_put(Rest, G, F).
+%% ... each line out of the groups s(First, After), the groups by their first lines
+dr_live_line([S0|Ss], I, Sk, L, S) :-
+    (   Sk = [s(_, B)|Sk1], I >= B -> dr_live_line([S0|Ss], I, Sk1, L, S)
+    ;   \+ ( Sk = [s(A, _)|_], I >= A ), L = I, S = S0
+    ;   I1 is I + 1, dr_live_line(Ss, I1, Sk, L, S) ).
 dr_defs_same([N0-D|Ps], N, [D|Ds], Rest) :- N0 == N, !, dr_defs_same(Ps, N, Ds, Rest).
 dr_defs_same(Ps, _, [], Ps).
 dr_def_line(S0, W, N) :- string_codes(S0, C0), dr_skip_blank(C0, [0'#|C1]), dr_skip_blank(C1, C2), ( append(`define`, C3, C2) -> W = d ; append(`undef`, C3, C2), W = u ), C3 = [X|_], ( X =:= 0'  ; X =:= 9 ), !, dr_skip_blank(C3, C4), dr_ident_run(C4, NC), NC \== [], atom_codes(N, NC).
@@ -4229,12 +4240,12 @@ dr_ident_code(X) :- ( code_type(X, alnum) ; X =:= 0'_ ; X =:= 0'$ ), !.
 dr_file_def_names(F, Ns) :- dr_defs_table(F, _), atom_concat('$dr_defs_names:', F, NK), nb_getval(NK, Ns0), findall(N, ( member(N, Ns0), dr_file_defs(F, N, Ds), memberchk(d(_), Ds) ), Ns).
 dr_ident_run([X|Xs], [X|Ys]) :- dr_ident_code(X), !, dr_ident_run(Xs, Ys).
 dr_ident_run(_, []).
-%% ... a body of the file's own that is not the run's last, for the scans' gate (dr_macro_has/4)
+%% ... a body of the file's own that is not the run's last, for the scans' gate (dr_macro_any_body/2)
 dr_macro_old_body(M, Body) :- nb_current('$dr_xfile', F), atom(F), ( catch(pp_macro_place(M, DF, DL0), _, fail) -> DF == F ; DL0 = none ), dr_file_defs(F, M, Ds), member(d(DL), Ds), ( DL \== DL0 ; \+ dr_macro_body(M, _, _) ), dr_macro_body_line(M, DL, _, Body).
 %% ... the body of the #define at line DL: an object-like one's tokens, or a function-like one's parameters and tokens
-dr_macro_body_line(M, DL, Ps, Body) :- nb_current('$dr_xfile', F), ( nb_current('$dr_bodyl_memo', Mm) -> true ; Mm = [] ),
-    (   memberchk(k(F, M, DL)-E, Mm) -> true
-    ;   ( catch(dr_macro_line_(F, M, DL, E0), _, fail) -> E = E0 ; E = none ), nb_setval('$dr_bodyl_memo', [k(F, M, DL)-E|Mm]) ),
+dr_macro_body_line(M, DL, Ps, Body) :- nb_current('$dr_xfile', F),
+    (   ccl_nm_get('$dr_bodyl_memo', k(F, M, DL), E) -> true
+    ;   ( catch(dr_macro_line_(F, M, DL, E0), _, fail) -> E = E0 ; E = none ), ccl_nm_put('$dr_bodyl_memo', k(F, M, DL), E) ),
     E = m(Ps, Body).
 dr_macro_line_(F, M, DL, m(Ps, Body)) :- dr_file_lines(F, Ss), nth1(DL, Ss, S0), string_codes(S0, C0), atom_codes(M, MC),
     dr_skip_blank(C0, [0'#|C1]), dr_skip_blank(C1, C2), append(`define`, C3, C2), dr_skip_blank(C3, C4), append(MC, B1, C4),
@@ -4308,8 +4319,8 @@ dr_xword_note(_, _, _, []).
 %% - an argument's literal on a line where the preprocessor said a word: the word whose column ends the same literal
 %%   (dr_lit_key/5) is said there in the walk's order with the macro's note, and no more as the file's own.
 %% A line whose literals the scan does not count as the lexer does -- a raw string -- says none of its body
-dr_lit_macro_warns(F, RWs, LWs0, LWs, MWs) :- nb_setval('$dr_lit_memo', []), ( RWs \== [] -> true ; dr_macro_holds(F, lit) ), dr_xtok_file(F, Xs, _), findall(L, member(rw(L, _, _), RWs), RLs),
-    dr_lit_walk(Xs, RLs, [], Items), nb_setval('$dr_lit_memo', []), dr_lit_raw(RWs, LWs0, F, Items, LWs), dr_lit_flat(Items, MWs).
+dr_lit_macro_warns(F, RWs, LWs0, LWs, MWs) :- ccl_nm_open('$dr_lit_memo'), ( RWs \== [] -> true ; dr_macro_holds(F, lit) ), dr_xtok_file(F, Xs, _), findall(L, member(rw(L, _, _), RWs), RLs),
+    dr_lit_walk(Xs, RLs, [], Items), ccl_nm_open('$dr_lit_memo'), dr_lit_raw(RWs, LWs0, F, Items, LWs), dr_lit_flat(Items, MWs).
 dr_lit_walk([], _, _, []).
 dr_lit_walk([tok(K, big(A), LT)|Ts], RLs, Seen, Ws) :- LT = b(_, _, _), memberchk(K, [int, long, llong]), catch(pp_big_unsigned(A), _, fail), !, dr_line_file(LT, L), dr_line_notes(LT, Ns),
     Ws = [w(mnoted(lexw('integer literal is too large to be represented in a signed integer type, interpreting as unsigned', ' [-Wimplicitly-unsigned-literal]'), Ns), none, L)|Ws1], dr_lit_walk(Ts, RLs, Seen, Ws1).
@@ -4328,7 +4339,7 @@ dr_line_written(a(O, _, _)) :- dr_line_written(O).
 dr_lit_one_words(A, Ms) :- nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, 0, 0), _, fail) -> true ; true ),   % ... its escapes' range too (1.6.187): a body's literal is lexed where the macro is used, `hex escape sequence out of range' under the macro's note
     nb_getval('$pp_lits', Ls0), nb_setval('$pp_lits', []), reverse(Ls0, Ls), findall(Msg-Fl, member(lit(_, _, Msg, Fl), Ls), Ms).
 %% the string and character literals of a macro's body line, in their order: each one's token, lexed alone, and its spelling
-dr_lit_line(M, BL, Lits) :- nb_getval('$dr_lit_memo', Mm), ( memberchk(k(M, BL)-Lits0, Mm) -> Lits = Lits0 ; ( catch(dr_lit_line_(M, BL, Lits1), _, fail) -> true ; Lits1 = [] ), nb_setval('$dr_lit_memo', [k(M, BL)-Lits1|Mm]), Lits = Lits1 ).
+dr_lit_line(M, BL, Lits) :- ( ccl_nm_get('$dr_lit_memo', k(M, BL), Lits0) -> Lits = Lits0 ; ( catch(dr_lit_line_(M, BL, Lits1), _, fail) -> true ; Lits1 = [] ), ccl_nm_put('$dr_lit_memo', k(M, BL), Lits1), Lits = Lits1 ).
 dr_lit_line_(M, BL, Lits) :- integer(BL), BL > 0, pp_macro_place(M, DF, _), dr_file_lines(DF, Ss), nth1(BL, Ss, S0), string_codes(S0, Cs0), dr_strip_cont(Cs0, Cs, _), dr_lit_spells(Cs, 0' , Sps),
     findall(l(K, V, A), ( member(Sp, Sps), ccl_tokens(Sp, [tok(K, V, _)], _), atom_codes(A, Sp) ), Lits), length(Sps, N), length(Lits, N).
 %% ... each of the preprocessor's words at a line and a column whose literal an argument's token is: said by the walk, in its

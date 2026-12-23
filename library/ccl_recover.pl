@@ -132,10 +132,9 @@ ir_rc_gvars([], _, _, _).
 ir_rc_gvars([V|Vs], L, Sto, B) :- ir_rc_words(W), ( catch(\+ \+ ir_item(declaration(L, Sto, B, [V])), E, true) -> true ; E = none ),
     ( var(E) -> true ; E == none -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_again(declaration(L, Sto, B, [V]), E, W) ), ir_rc_gvars(Vs, L, Sto, base([], [int])).
 %% the words of a function's first walk that its second says again: what it noted as said once
-ir_rc_forget(Name, FL) :- ir_rc_get('$ir_seen_fns', Ss), ( select(s(Name, _, FL, definition), Ss, Ss1) -> nb_setval('$ir_seen_fns', Ss1) ; true ),
-    ir_rc_get('$ir_kw_seen', Ks), exclude(ir_rc_key_of(Name), Ks, Ks1), nb_setval('$ir_kw_seen', Ks1), ir_rc_get('$ir_fmt_seen', Fs), exclude(ir_rc_key_of(Name), Fs, Fs1), nb_setval('$ir_fmt_seen', Fs1),
+ir_rc_forget(Name, FL) :- ( ccl_nm_get('$ir_seen_fns', Name, Ss), select(s(Name, _, FL, definition), Ss, Ss1) -> ccl_nm_put('$ir_seen_fns', Name, Ss1) ; true ),
+    ccl_nm_open('$ir_kw_seen'), ccl_nm_open('$ir_fmt_seen'),   % the counts are of a function's own words, and those before it are at their ends
     ( nb_current('$ir_rc_lib', Ls) -> nb_setval('$ir_implicit_lib', Ls) ; true ), nb_getval('$ccl_scope', S0), ( S0 == [] -> true ; ir_rc_scope_to(0) ).
-ir_rc_key_of(Name, K-_) :- arg(1, K, N), N == Name.
 %% the undeclared names of a file's initializer, each an error, in the order of its text
 ir_rc_ginit(E, Init) :- ir_rc_undeclared(Init, Ns), ( E = error(not_lowered(undeclared_use(N0)), W), Ns = [N0|_] -> forall(( member(N, Ns), \+ ir_rc_poisoned(N) ), ir_rc_note(error(not_lowered(undeclared_use(N)), W))) ; ir_rc_note(E) ).
 ir_rc_undeclared(X, Ns) :- findall(N, ( ck_sub_term(Y, X), nonvar(Y), Y = id(N), atom(N), catch(ir_ginit_undeclared(Y, _), _, fail) ), Ns).
@@ -259,7 +258,7 @@ ir_rc_declare(N, T, Sto) :- atom(N), !, ir_rc_snap(Sn), nb_setval('$ir_quiet', y
 ir_rc_declare(_, _, _).
 ir_rc_restore_but(Bs, sn(KVs, _)) :- forall(( member(K-V, KVs), \+ memberchk(K, Bs) ), nb_setval(K, V)).
 ir_rc_poison(N, T) :- ( catch(ccl_resolve_type(T, R), _, fail), \+ ( R = base(_, [X]), compound(X) ), \+ R = arr(_, _) -> T1 = T ; T1 = base([], [int]) ),
-    nb_getval('$ir_env', [F|Fs]), nb_setval('$ir_env', [[N-loc(poison, T1)|F]|Fs]), ccl_declare(N, T1).
+    ccl_fr_add('$ir_env', N-loc(poison, T1)), ccl_declare(N, T1).
 ir_rc_poisoned(N) :- nb_getval('$ir_apoison', Ps), Ps \== [], memberchk(N, Ps), !.   % a name that the read left out with its declaration (ccl_rc_names/1)
 ir_rc_poisoned(N) :- catch(ir_lookup(N, loc(A, _)), _, fail), !, ( A == poison -> true ; atom(A), sub_atom(A, 0, 1, _, '@'), nb_getval('$ir_gpoison', Ps), memberchk(N, Ps) ).
 ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
@@ -536,7 +535,7 @@ ir_rc_soft :- ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ),
 ir_fail_noted(What, Note) :- ir_where(W), nb_setval('$ir_fail_note', Note), throw(error(not_lowered(What), W)).
 ir_rc_the_note(error(not_lowered(W), _), N) :- compound(W), ir_rc_passing(W), nb_current('$ir_arg_note', a(C, DL, I, PN)), !, N = param(C, DL, I, PN).
 ir_rc_the_note(error(not_lowered(W), _), N) :- compound(W), ir_rc_the_lib(W, N0), !, N = N0.
-ir_rc_the_note(_, N) :- nb_current('$ir_fail_note', N0), N0 \== none, !, ( N0 = callee(F) -> ( atom(F), \+ ir_block_declared(F), nb_current('$ir_fdecls', Ds), memberchk(F-DL, Ds) -> N = callee(F, DL) ; atom(F), ir_block_declared(F) -> N = callee(F, block) ; N = none ) ; N = N0 ).
+ir_rc_the_note(_, N) :- nb_current('$ir_fail_note', N0), N0 \== none, !, ( N0 = callee(F) -> ( atom(F), \+ ir_block_declared(F), ccl_nm_get('$ir_fdecls', F, DL) -> N = callee(F, DL) ; atom(F), ir_block_declared(F) -> N = callee(F, block) ; N = none ) ; N = N0 ).
 ir_rc_the_note(_, none).
 ir_rc_the_lib(W, lib(C, I)) :- ir_rc_passing(W), nb_current('$ir_arg_note', lib(C, I)).
 ir_rc_passing(W) :- W =.. [F|As], memberchk(F, [c_int_conversion, ptr_conversion, site_conversion]), memberchk(passing, As), !.
