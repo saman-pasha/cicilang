@@ -513,6 +513,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.194 | over 1.6.193, four things that its owner's probes named and a fault of 1.6.193's own: the reader gate's stamp; a scoped enumeration's enumerators, no names of the scope around it; a class with a member function in an unnamed struct that has none; a reference bound to an object that a path names | three driver checks against clang 23, GREEN; 22 of 22 broken copies caught; 361 driver checks beside the change; the reader, compile and objects gates GREEN; the flow gate 0 findings; THE CHAIN DID NOT RUN YET |
 | 1.6.195 | forms that the language says by others, written as those before the words are parsed (`library/ccl_alike.pl`): twelve rules of C++, each a sentence of the standard; 51 programs that 1.6.194 refuses (33) or builds wrong with no word (18) are clang 23's now; found, written and tested by the reasoning loop, no model asked | a check for each rule against clang 23, GREEN, each of their 51 files RED over 1.6.194's library; 12 of 12 broken copies caught; the compile gate (113 s), the objects gate (10 s), the reader gate (19 s), the flow gate (743 s), the driver gate whole (816 checks, 1028 s in parts) GREEN; THE CHAIN DID NOT RUN YET |
 | 1.6.196 | a stage of the whole Not done list (areas A, E), saved while the work goes on, each change named in its entry | each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.197 | a stage of the whole Not done list (area C), saved while the work goes on, each change named in its entry | each line of the areas' lists (158) against clang 23 and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -39861,5 +39862,29 @@ first, whichever stage brought it to main. This stage holds what areas A, E gave
     probes); a cache that a fixture's run left in the tree goes
 
 What was seen of it: each line of the areas' lists (114) against clang 23 and a sample of the run fixtures, 183 C and 37
+C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
+they run once, over the finished list.
+
+## 1.6.197 — the Not done list, a stage
+
+**1.6.197: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area C gave:
+
+1. area C: ifunc, weakref, naked, visibility (attribute, pragma, flag, class), internal_linkage, tls_model, section
+   conflicts, quoted asm labels
+2. area C: calling conventions (ms_abi with the Windows classes, sysv_abi, regcall, vectorcall, preserve_*, swiftcall)
+3. area C: GCC's nothrow in C++, clang's no_destroy, always_destroy and -fno-c++-static-destructors
+4. area C: musttail, GNU's attributes on a statement, the brackets after a declared name and at a type's place
+5. area C: ms_struct and its pragma, a bit-field past a gap, #pragma pack over an attribute after the key, clang's
+   attribute pragma
+6. area C: clang's address_space with x86-64's segments, __builtin_thread_pointer, a __STDC_WANT_* name that a library
+   header asks
+7. area C: clang's overloadable in C, address spaces' conversions, the attribute pragma's error states
+
+What was seen of it: each line of the areas' lists (158) against clang 23 and a sample of the run fixtures, 44 C and 17
 C++ programs, each to its .expect. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN;
 they run once, over the finished list.
