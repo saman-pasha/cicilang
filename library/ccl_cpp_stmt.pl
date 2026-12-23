@@ -211,21 +211,6 @@ cpp_stmt_(Ctx, expr(L, call(id(B), [A, C])), expr(L, call(id(B), [A1, C1]))) :- 
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, C, C1).   % the call kept, whose value the lowering says thrown away in clang++'s const words; the call folded to its first argument (cpp_builtin_call/3)
 cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % the value of a statement expression
 cpp_stmt_(Ctx, expr(L, E), expr(L, E1)) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1).
-%% THE WORD OF A CAST THAT IS THROWN AWAY WHERE THE DESUGARING LEAVES NONE (1.6.196; clang's Expr::isUnusedResultAWarning, which asks a cast that
-%% calls a constructor for the constructor's attribute alone): `std::move(x);' and `std::forward<T>(x);', which are written as a cast, have their function's
-%% word, `ignoring return value of function declared with 'nodiscard' attribute'; `static_cast<C>(v);' of a class, a C-style cast of a class's prvalue
-%% to the class and one through a conversion function `expression result unused', a value thrown away beside it, which the lowering says in the body's
-%% order; `(C)c;' and `C{c};' of the class's own object and `C();' none
-cpp_thrown_away(call(scoped([std], N), _), _, E2, E1) :- ( N == move ; nonvar(N), N = tmpl(forward, _) ), !, cpp_thrown_nd(E2, E1).
-cpp_thrown_away(call(_, _), ccast(static, _, _), E2, E1) :- !, cpp_thrown_nd(E2, E1).
-cpp_thrown_away(ccast(static, T, _), _, E2, E1) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), \+ ( catch('$cpp_attr'(C, W, fattr(_)), _, fail), ( W == tag ; W = ctor(_) ) ), !, cpp_thrown_said(E2, E1).
-cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, D), _, fail), !, ( D == C -> ( cpp_arg_lvalue(X) -> E1 = cast(base([], [void]), E2) ; cpp_thrown_said(E2, E1) ) ; cpp_class_method(D, operator(conv(CT)), _, _, _, _), cpp_class_of_type(CT, C) -> cpp_thrown_said(E2, E1) ; E1 = E2 ).
-cpp_thrown_away(braced_temp(call(id(_), [X])), id(_), E2, cast(base([], [void]), E2)) :- X = id(_), !.
-cpp_thrown_away(cast(T, X), _, E2, cast(base([], [void]), E2)) :- X = id(_), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, RX), ccl_resolve_type(T, RT), RX = base(_, [struct(Tg, _)]), RT = base(_, [struct(Tg, _)]) ), _, fail), !.   % a plain struct's too
-cpp_thrown_away(call(id(_), []), compound_lit(_, _), E2, cast(base([], [void]), E2)) :- !.   % `C();', where `C{};' is a value thrown away
-cpp_thrown_away(_, _, E, E).
-cpp_thrown_said(E, comma(cast(base([], [void]), E), ccast(static, base([], [int]), int(0)))).
-cpp_thrown_nd(E, cast(base([], [void]), E)) :- cpp_warn(nd(none, fattr_unused(nodiscard(none)))).
 %% (cpp_dropped/2: A CLASS'S VALUE THAT IS THROWN AWAY IS DESTROYED, 1.6.196; [class.temporary]/2, /4, [expr.context]/2)
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
 cpp_stmt_(Ctx, assume(L, E), assume(L, E1)) :- !, cpp_expr(Ctx, E, E1).                       % C++23's [[assume(e)]]
@@ -396,6 +381,21 @@ cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
 cpp_stmt_(_, S, S).
+%% THE WORD OF A CAST THAT IS THROWN AWAY WHERE THE DESUGARING LEAVES NONE (1.6.196; clang's Expr::isUnusedResultAWarning, which asks a cast that
+%% calls a constructor for the constructor's attribute alone): `std::move(x);' and `std::forward<T>(x);', which are written as a cast, have their function's
+%% word, `ignoring return value of function declared with 'nodiscard' attribute'; `static_cast<C>(v);' of a class, a C-style cast of a class's prvalue
+%% to the class and one through a conversion function `expression result unused', a value thrown away beside it, which the lowering says in the body's
+%% order; `(C)c;' and `C{c};' of the class's own object and `C();' none
+cpp_thrown_away(call(scoped([std], N), _), _, E2, E1) :- ( N == move ; nonvar(N), N = tmpl(forward, _) ), !, cpp_thrown_nd(E2, E1).
+cpp_thrown_away(call(_, _), ccast(static, _, _), E2, E1) :- !, cpp_thrown_nd(E2, E1).
+cpp_thrown_away(ccast(static, T, _), _, E2, E1) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), \+ ( catch('$cpp_attr'(C, W, fattr(_)), _, fail), ( W == tag ; W = ctor(_) ) ), !, cpp_thrown_said(E2, E1).
+cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, D), _, fail), !, ( D == C -> ( cpp_arg_lvalue(X) -> E1 = cast(base([], [void]), E2) ; cpp_thrown_said(E2, E1) ) ; cpp_class_method(D, operator(conv(CT)), _, _, _, _), cpp_class_of_type(CT, C) -> cpp_thrown_said(E2, E1) ; E1 = E2 ).
+cpp_thrown_away(braced_temp(call(id(_), [X])), id(_), E2, cast(base([], [void]), E2)) :- X = id(_), !.
+cpp_thrown_away(cast(T, X), _, E2, cast(base([], [void]), E2)) :- X = id(_), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, RX), ccl_resolve_type(T, RT), RX = base(_, [struct(Tg, _)]), RT = base(_, [struct(Tg, _)]) ), _, fail), !.   % a plain struct's too
+cpp_thrown_away(call(id(_), []), compound_lit(_, _), E2, cast(base([], [void]), E2)) :- !.   % `C();', where `C{};' is a value thrown away
+cpp_thrown_away(_, _, E, E).
+cpp_thrown_said(E, comma(cast(base([], [void]), E), ccast(static, base([], [int]), int(0)))).
+cpp_thrown_nd(E, cast(base([], [void]), E)) :- cpp_warn(nd(none, fattr_unused(nodiscard(none)))).
 %% ... BY THE FUNCTION THAT THE CALL CHOSE (1.6.193): cpp_call_ret_type/2 knows a name of one function, and `for (int x : g(1))' over `int
 %% (&g(int))[3]' beside `double (&g(char))[2]' walked the plain iterator over the reference's own bytes, a sum of garbage with no word. The
 %% range is walked unevaluated for its type; an operator's call, `o[3]' and `o()' over a class, is a call too

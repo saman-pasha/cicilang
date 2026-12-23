@@ -39,6 +39,9 @@ cpp_defined_first(Hs, Best) :- findall(H, ( member(H, Hs), H = h(_, _, function(
 %% choice per parameter: 4^k + 1 comparisons for k parameters, MEASURED at 1025 for a two-candidate `search' and 1029
 %% for a four-candidate `__uninitialized_allocator_copy_impl' -- 125 of stdalgorithm2's first 135 s, and the whole of
 %% the two-range family's cost (0.92's finding, read there as breadth: it was this)
+%% ... a member template's too, the program's own class's (1.6.196; [temp.func.order]): `s.k(&s)' of `template <class T> int k(T)' beside `k(T *)' took the first declared
+cpp_most_special_member(C, [H|Hs], B) :- ( Hs \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> findall(K-F, ( nth0(K, [H|Hs], h(Z, TPs, method(L, Qs, R, M, Ps, V, Bd), Bn, Cv)), F = h(Z, TPs, function(L, Qs, R, M, Ps, V, Bd), Bn, Cv) ), KFs), findall(F, member(_-F, KFs), Fs),
+        ( cpp_most_special_fn(Fs, Fs, F1) -> once(( member(K1-F2, KFs), F2 == F1 )), nth0(K1, [H|Hs], B) ; B = H ) ; B = H ).
 cpp_most_special_fn([H|_], All, H) :- \+ ( member(Y, All), Y \== H, once(cpp_fn_more_special(Y, H)), \+ cpp_fn_more_special(H, Y) ), !.
 cpp_most_special_fn([_|Hs], All, H) :- cpp_most_special_fn(Hs, All, H).
 cpp_fn_more_special(h(_, TPsX, function(_, _, _, _, PsX, _, _), _, _), h(_, TPsY, function(_, _, _, _, PsY, _, _), _, _)) :-
@@ -223,7 +226,8 @@ cpp_scalar_rank(PT, AT) :-
 %% 0.191), one demerit for each qualifier it adds, so the less qualified target is the better one (`f(const T *)' over `f(const volatile T *)'
 %% for an `int *'): libc++'s `any_cast<T>(const any *)' calls `std::any_cast<T>(const_cast<any *>(__any))', which is `any_cast(any *)'; the
 %% two tied, the first declared stood, and the call was itself -- every `std::any_cast' of a value ran until the stack overflowed
-cpp_qualification_conv(PT, AT, K) :- ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(AT, ptr(_, A)), cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
+cpp_qualification_conv(PT, AT, K) :- ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(AT, RA), ( RA = ptr(_, A) -> true ; RA = arr(_, A) ),   % an array by its first element's pointer (1.6.196): `f(const char *)' was as good as `f(char *)' for a char array
+    cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
     findall(X, ( member(X, [const, volatile]), memberchk(X, QP), \+ memberchk(X, QA) ), Xs), length(Xs, K), K > 0, !.
 cpp_pointee_quals(base(Q, _), Q) :- !.
 cpp_pointee_quals(ptr(Q, _), Q) :- !.
@@ -1159,7 +1163,7 @@ cpp_make_member(Name, C, L, Qs, Ret1, MName, Ps1, V, Body1) :-
 cpp_variadic_member(_-method(_, _, _, _, _, true, _)).
 cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_member_holding(Cands, C, Explicit, As, Hs), Hs \== [],
-    cpp_fewest_conversions(Hs, [h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _)|_]), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
+    cpp_fewest_conversions(Hs, Bs), cpp_most_special_member(C, Bs, h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _)), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_trace(member_holds(C, Name)),   % the member template's instance chosen, with its deduced keys, NAMED BY ITS SUBSTITUTED QUALIFIERS (0.114): the `.rq<fold>' of a constrained member (0.112) folded the raw clause here and the substituted one where the instance is declared, so the call named nothing (ranges::begin over an array, `rangesarray.cpp')
     cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),

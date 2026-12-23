@@ -1359,7 +1359,11 @@ ir_cpu_is('meteorlake', 2, 25). ir_cpu_is('gracemont', 2, 25). ir_cpu_is('lunarl
 %% a name that a later declaration names (ccl_uses_check/1), and a builtin is lowered before it is looked up; in C++ a
 %% name of the desugaring's that it did not settle, refused by name -- but a plain name of the program's, no implementation's
 %% `_', which is clang++'s words too (1.6.27): `return nowhere(1);' was `not lowered yet: undeclared(nowhere)'
+%% a statement's expression that begins with a type's name, where no object hides it (1.6.196)
+ir_type_lead(E) :- ir_lead_name(E, N), \+ ir_lookup(N, _), catch(ccl_typedef_of(N, _), _, fail).
+ir_lead_name(E, N) :- compound(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [assign, bin, member, arrow, index, postinc, postdec, cond, comma]), ( F == assign -> arg(2, E, X) ; F == bin -> arg(2, E, X) ; arg(1, E, X) ), ir_lead_name(X, N) ).
 ir_undeclared(N) :- atom(N), ( ccl_trap_builtin(N, _, _, _) ; N == '__builtin_unreachable' ; ccl_lib_builtin(N, _, _) ), !, ir_fail(builtin_value(N)).   % a builtin that is only called, taken as a value: clang's words (1.6.10; a library builtin, 1.6.47)
+ir_undeclared(N) :- ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !, ir_fail(type_name_value(N)).   % a type's name where a value stands (1.6.196)
 ir_undeclared(N) :- ccl_lang(c), atom(N), !, ir_fail(undeclared_use(N)).
 ir_undeclared(N) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), !, ir_fail(undeclared_use(N)).   % C++: a builtin's name that clang++ does not know (1.6.96)
 ir_undeclared(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), !, ir_fail(undeclared_use(N)).
@@ -4158,7 +4162,7 @@ ir_expr_(cond(C, A, B), none, base([], [void]), void) :- ccl_type_of(A, TA), ccl
 %% from 'ptr' to '[8 x i8]'' (`f14.c' of the Ambitious session's twelfth phase)
 ir_expr_(cond(_, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB), ir_cond_records_misfit(TA, TB), !,
     ir_type_aka(TA, SA), ir_type_aka(TB, SB), ir_fail(cond_incompatible(SA, SB)).   % C: A RECORD BESIDE ANOTHER TYPE (1.6.114; C17 6.5.15/3), clang's words; it was `no conversion from'
-ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ( ck_sub_term(Z, X), compound(Z), Z = call(id(N), _) ), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), \+ ( nb_current('$ccl_ovl', Os), memberchk(o(N, _, _), Os) ), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
+ir_expr_(cond(C, A, B), V, T, LL) :- ccl_lang(c), ir_arm_implicit(A, A1, IA), ir_arm_implicit(B, B1, IB), ( IA == yes -> true ; IB == yes ), !, ir_expr_(cond(C, A1, B1), V, T, LL).   % an arm that calls what nothing declares is an int's (1.6.196): `not lowered yet: type(unknown)'
 ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C),
     ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
     ( ccl_is_arith(TA), ccl_is_arith(TB) -> ccl_cond_arith(TA, TB, T)   % one arithmetic type in C++ is the conditional's (0.127)
@@ -6498,6 +6502,8 @@ ir_call(F, _, _, _) :- ir_fail(call(F)).
 ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
     (   catch(dr_lib_fn(N, _, _), _, fail) -> atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), K = lib(B)   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
     ;   \+ ccl_c_at_least(23), K = fn ).
+%% ... an arm of a conditional that calls one, cast to its int (1.6.196)
+ir_arm_implicit(X, X1, I) :- ( compound(X), X \= cast(_, _), catch(ccl_type_of(X, unknown), _, fail), ck_sub_term(Y, X), compound(Y), Y = call(id(N), _), ir_implicit_kind(N, fn) -> X1 = cast(base([], [int]), X), I = yes ; X1 = X, I = no ).
 ir_implicit_note(N) :- ir_rc_on, catch(ir_rc_poisoned(N), _, fail), !.   % a name that the read left out (1.6.196)
 ir_implicit_note(N) :- nb_current('$ir_trial', yes), sub_atom(N, 0, _, _, '__'), !.   % ... in an unused function of an own header, a compiler's builtin that this one has not (1.6.199, ir_trial_says/1)
 ir_implicit_note(N) :- ( ir_implicit_kind(N, lib(_)) -> K = '$ir_implicit_lib', W = undeclared_lib(N) ; K = '$ir_implicit_fns', W = undeclared_fn(N) ),
@@ -6508,6 +6514,7 @@ ir_chk_builtin(B) :- atom_concat('__builtin___', R, B), atom_concat(_, '_chk', R
 %% object type 'int' is not a function or function pointer': `x(2)' of a local, a global, a parameter, a pointer to an object, an
 %% enumerator and a member were `not lowered yet: call(id(x))'. A record's call is C++'s operator's, and keeps its words
 ir_uncallable(str(Cs), B) :- ir_str_arr_text(str(Cs), B), !.
+ir_uncallable(F, B) :- ccl_lang(c), catch(ccl_type_of(F, T), _, fail), nonvar(T), T \== unknown, catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), functor(S, K, 2), memberchk(K, [struct, union]), ir_unqual(T, UT), catch(ir_type_aka(UT, B), _, fail), !.   % C's record (1.6.196)
 ir_uncallable(F, B) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
     \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ R = base(_, [void]), ir_unqual(T, UT), catch(ir_type_aka(UT, B), _, fail), !.   % its value's type, no `const' (1.6.196)
 %% THE TARGET'S SUITABLE ALIGNMENT (1.6.161; clang's TargetInfo::getSuitableAlign, `__BIGGEST_ALIGNMENT__'): an alloca's with no
@@ -10242,7 +10249,7 @@ ir_cpp_class_spelled(N) :- ccl_lang(cpp), nb_current('$ir_cpp_tags', Ts), member
 %% and a result's at no line. The outermost type alone, which no alias can be; an `extern' object is none
 ir_incomplete_type(base(_, [typedef(N)]), N) :- ir_cpp_incomplete_name(N), !.
 ir_incomplete_type(base(Q, [typedef(N)]), W) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), ir_incomplete_type(T0, _), !, ir_type_aka(base(Q, [typedef(N)]), W).   % A TYPEDEF OF ONE (1.6.67): `'IC' (aka 'C')', a C++ block's among them (cpp_blktd_named/3), where its words named the type it names
-ir_incomplete_type(base(_, [S]), W) :- compound(S), ( S = struct(Tag, none), K = struct ; S = union(Tag, none), K = union ), atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail), !,
+ir_incomplete_type(base(_, [S]), W) :- compound(S), ( S = struct(Tag, none), K = struct ; S = union(Tag, none), K = union ; S = enum(Tag, none), K = enum, ccl_lang(c) ), atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail), !,
     atomic_list_concat([K, ' ', Tag], W).
 %% a name that the program spells as a class's and that resolves to no class: one of its own items' that the desugaring did not register
 ir_cpp_incomplete_name(N) :- atom(N), ir_cpp_class_spelled(N), \+ catch(cpp_class_l(N, _), _, fail), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]) ).

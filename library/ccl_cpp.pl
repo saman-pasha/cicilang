@@ -384,7 +384,7 @@ cpp_base_enumerator(base(_, [enum(_, Es)]), N) :- is_list(Es), member(enumerator
 %% keyed by its namespaces' names, P, `n::t' (a named table's entry, 1.6.196), and refused by its own name, `int t();' in one block of n and `int t;' in another
 %% as in one, which built; a nested namespace is its own scope
 cpp_kind_note([], _).
-cpp_kind_note([k(N, Kd, L)|Ks], P) :- atom_concat(P, N, K), ( ccl_nm_get('$cpp_kinds', K, Kd0) -> ( Kd0 == Kd -> true ; cpp_redef_throw(kind_redefinition(N), L) ) ; ccl_nm_put('$cpp_kinds', K, Kd) ), cpp_kind_note(Ks, P).   % before the desugaring's state: no trace to note it in
+cpp_kind_note([k(N, Kd, L)|Ks], P) :- atom_concat(P, N, K), ( ccl_nm_get('$cpp_kinds', K, Kd0) -> ( Kd0 == Kd -> true ; ( Kd == enumerator -> W = redefinition(N) ; W = kind_redefinition(N) ), cpp_redef_throw(W, L) ) ; ccl_nm_put('$cpp_kinds', K, Kd) ), cpp_kind_note(Ks, P).   % before the desugaring's state: no trace to note it in
 %% ... AND A SECOND DEFINITION (1.6.24; [basic.def.odr]/1: no translation unit holds two definitions of a variable, a
 %% function, a class or an enumeration), in clang++'s words, `redefinition of 'f'': a function of one name and one list of
 %% parameter types, each its adjusted type ([dcl.fct]/5: an array a pointer, a function a pointer, a top-level qualifier
