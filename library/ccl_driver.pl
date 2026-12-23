@@ -2753,13 +2753,13 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     ;   true ),
     ( \+ dr_scans_said(F), catch(dr_generic_warns(F, GWs0), _, fail) -> true ; GWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_tiny_warns(F, TWs0), _, fail) -> true ; TWs0 = [] ),   % the words of the file's tokens once a build (1.6.167, dr_scans_said/1)
     ( nb_current('$cpp_warns', CW00), CW00 = [_|_] -> dr_plain_warns(CW00, F, CW0), reverse(CW0, CWs), nb_setval('$cpp_warns', []), append(TWs0, CWs, TWs) ; TWs = TWs0 ),   % the desugaring's own, each once (1.6.122, cpp_warn/1)
-    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs2) ; UWs2 = UWs1 ), ( \+ dr_scans_said(F), catch(dr_chain_words(F, CHs), _, fail) -> dr_by_line(UWs2, CHs, UWs3) ; UWs3 = UWs2 ), ( \+ dr_scans_said(F), catch(dr_spec_faults(F, SFs0), _, fail) -> SFs = SFs0 ; SFs = [] ), ( \+ dr_scans_said(F), ( catch(dr_attr_redecl(F, ARs), _, fail) -> true ; catch(dr_anon_records(F, ARs), _, fail) ) -> dr_by_line(UWs3, ARs, UWs4) ; UWs4 = UWs3 ), ( \+ dr_scans_said(F), dr_generic_words(GCs) -> dr_by_line(UWs4, GCs, UWs) ; UWs = UWs4 ), nb_setval('$dr_scans_said', F), dr_token_warns(SFs, SWs0, SWs9), dr_token_warns(SWs9, UWs, SWs1), ir_rc_places(F, SWs1, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
+    ( \+ dr_scans_said(F), catch(dr_spec_warns(F, SWs0), _, fail) -> true ; SWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_uattr_warns(F, UWs0), _, fail) -> true ; UWs0 = [] ), ( \+ dr_scans_said(F), catch(dr_macho_section_words(F, MSs), _, fail) -> dr_by_line(UWs0, MSs, UWs1) ; UWs1 = UWs0 ), ( \+ dr_scans_said(F), catch(dr_align_words(F, AWs), _, fail) -> dr_by_line(UWs1, AWs, UWs2) ; UWs2 = UWs1 ), ( \+ dr_scans_said(F), catch(dr_chain_words(F, CHs), _, fail) -> dr_by_line(UWs2, CHs, UWs3) ; UWs3 = UWs2 ), ( \+ dr_scans_said(F), catch(dr_spec_faults(F, SFs0), _, fail) -> SFs = SFs0 ; SFs = [] ), ( \+ dr_scans_said(F), ( catch(dr_attr_redecl(F, ARs), _, fail) -> true ; catch(dr_anon_records(F, ARs), _, fail) ) -> dr_by_line(UWs3, ARs, UWs4) ; UWs4 = UWs3 ), ( \+ dr_scans_said(F), dr_generic_words(GCs) -> dr_by_line(UWs4, GCs, UWs5) ; UWs5 = UWs4 ), ( \+ dr_scans_said(F), catch(dr_dt_words(F, DTs), _, fail) -> dr_by_line(UWs5, DTs, UWs) ; UWs = UWs5 ), nb_setval('$dr_scans_said', F), dr_token_warns(SFs, SWs0, SWs9), dr_token_warns(SWs9, UWs, SWs1), ir_rc_places(F, SWs1, SWs),   % ... and the attributes that clang does not know (1.6.167), after a specifier's word of their line
     dr_token_warns(GWs0, TWs, GWs1), dr_token_warns(SWs, GWs1, GWs2),   % ... and the specifiers' own words (1.6.123), first on their line
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word(F), GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
     dr_pp_pending(F, PWs0), exclude(dr_sys_word(F), PWs0, PWs), findall(k(M, L), ( member(w(tokw(M, error), _, L), GWs) ; member(w(mnoted(tokw(M, error), _), _, L), GWs) ), EKs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
-    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), include(dr_hard_word, PWs, EWs2), dr_merge_by_line(EWs0, EWs1, EWs3), append(EWs2, EWs3, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws000), exclude(dr_err_tokens(EKs), Ws000, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1b), dr_brace_place(Ws1b, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
+    (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), include(dr_hard_word, PWs, EWs2), dr_merge_by_line(EWs0, EWs1, EWs3), append(EWs2, EWs3, EWs), dr_ir_warnings_(EWs, F, none) ; reverse(Ws, Ws000), exclude(dr_err_tokens(EKs), Ws000, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1b), dr_brace_place(Ws1b, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2a), ( ccl_lang(cpp), catch(dr_dt_sort(Ws2a, F, Ws2), _, fail) -> true ; Ws2 = Ws2a ), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% ... and those of a _Generic's controlling expression, which the read asked (1.6.196, ir_generic_words/2)
 dr_generic_words(Ws) :- nb_current('$ccl_gen_words', G0), G0 \== [], reverse(G0, G1), findall(W, ( member(g(_, _, Ws0), G1), reverse(Ws0, Ws1), member(W, Ws1) ), Ws), Ws \== [].
@@ -3062,6 +3062,129 @@ dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail)
 %% parameters. A typedef's name is said once for each time it is written: `oldint a, b;' among a record's members is one
 %% word, where the lowering asks each member. A name that no token of the statement writes -- a macro's, a member given a
 %% value by its place -- is said at the statement's line
+%% C++'S DEPRECATED TYPES, ENUMERATORS AND NAMESPACES (1.6.196; [dcl.attr.deprecated], clang's DiagnoseUseOfDecl): a use of a class, an
+%% enumeration, an enumerator, a typedef, an alias, a namespace or a class template's instance that the file marked deprecated
+%% before it is `'A' is deprecated: words' at the name, by one walk of the file's tokens, which keeps the frames of the braces and the
+%% head of the item that stands before each: the entity is found by its scope, a use's by its own scope, its qualifier or a using
+%% before it. None in a deprecated class, function or enumeration, in a member of the class defined out of it, in a class that
+%% derives from it, whose scope holds the injected name, after `.' and `->', at `struct A;' and at the name of `using n::A;'. An
+%% enumerator's of a deprecated enumeration has its note at the enumeration's name. A name that the file declares as something else too
+%% is asked nowhere, and a template's argument that names a template's parameter says none: clang says it at each instance
+dr_dt_words(F, Ws) :- ccl_lang(cpp), dr_tok_file(F, Ts9), ( nb_current('$dr_inc_chains', Cs) -> true ; Cs = [] ), findall(H, ( member(H-_, Cs), H \== F, catch(ccl_own_header(H), _, fail) ), Hs0), dr_dt_once(Hs0, [], Hs), dr_dt_tokens(Hs, 1, Ts9, Ts), once(( member(tok(id, D, _), Ts), memberchk(D, [deprecated, '__deprecated__']) )),
+    dr_dt_walk(Ts, [], none, [], e([], [], [], []), Us00), dr_dt_order(Us00, [], [], Us0), Us0 \== [], findall(w(deprecated(Sh, M, at(L, Nt, K), NF), P, LU), ( member(u(N, Sh, M, L9, Nt, K, LU9), Us0), \+ dr_dt_other(N, Ts), dr_dt_file(L9, Hs, F, NF, L), dr_dt_file(LU9, Hs, F, PF, LU), ( PF == F -> P = none ; P = PF ) ), Ws), Ws \== [].
+%% the program's own headers' tokens before the file's, each header's lines past 10000000 times its rank
+dr_dt_once([], _, []).
+dr_dt_once([H|Hs], S, Os) :- ( memberchk(H, S) -> Os = Os1 ; Os = [H|Os1] ), dr_dt_once(Hs, [H|S], Os1).
+dr_dt_tokens([], _, Ts, Ts).
+dr_dt_tokens([H|Hs], K, Ts0, Ts) :- ( catch(dr_file_tokens(H, Hs1), _, fail) -> true ; Hs1 = [] ), Off is K * 10000000, findall(tok(A, B, L), ( member(tok(A, B, L0), Hs1), integer(L0), L is L0 + Off ), Hs2), K1 is K + 1, dr_dt_tokens(Hs, K1, Ts0, Ts1), append(Hs2, Ts1, Ts).
+dr_dt_file(L0, Hs, F, P, L) :- K is L0 // 10000000, ( K =:= 0 -> P = F, L = L0 ; nth1(K, Hs, P), L is L0 mod 10000000 ).
+%% a declaration of a namespace's or a class's says its specifiers' names after its declarator's, as clang does
+dr_dt_order([], Ds, Ss, Us) :- reverse(Ds, D1), reverse(Ss, S1), append(D1, S1, Us).
+dr_dt_order([end|Xs], Ds, Ss, Us) :- !, reverse(Ds, D1), reverse(Ss, S1), append(D1, S1, U1), append(U1, U2, Us), dr_dt_order(Xs, [], [], U2).
+dr_dt_order([sp(U)|Xs], Ds, Ss, Us) :- !, dr_dt_order(Xs, Ds, [U|Ss], Us).
+dr_dt_order([U|Xs], Ds, Ss, Us) :- dr_dt_order(Xs, [U|Ds], Ss, Us).
+dr_dt_spec(Fs, H, U, U1) :- ( ( Fs == [] ; Fs = [fr(Kd, _, _, _, _)|_], memberchk(Kd, [ns, cls]) ), \+ ( member(T, H), ( T = tok(p, X, _), memberchk(X, ['(', '=', ',', ':']) ; T = tok(_, W, _), memberchk(W, [typedef, using, struct, class, union, enum]) ) ) -> U1 = sp(U) ; U1 = U ).
+%% THE DEPRECATED NAMES OF ONE LINE IN THE LINE'S ORDER: a type's, by the tokens, and a function's and an object's, by the lowering, each
+%% at the place of the K-th token of its name on the line, where the line has them all
+dr_dt_sort([], _, []).
+dr_dt_sort([W|Ws0], F, Out) :- dr_dt_line(W, P, L), !, dr_dt_run(Ws0, P, L, Rs, Rest), Rs0 = [W|Rs],
+    ( Rs \== [], member(w(deprecated(_, _, AT, _), _, _), Rs0), \+ ( AT = at(_, _, KD), memberchk(KD, [dt, case]) ), ( P == none -> FW = F ; FW = P ), dr_tok_file(FW, Ts), findall(I-T, ( nth1(I, Ts, T0), T0 = tok(id, T, L1), L1 == L ), Ids), dr_dt_keyed(Rs0, Ids, [], Ks) -> keysort(Ks, Ks1), findall(X, member(_-X, Ks1), Run) ; Run = Rs0 ), append(Run, Out1, Out), dr_dt_sort(Rest, F, Out1).
+dr_dt_sort([W|Ws0], F, [W|Ws]) :- dr_dt_sort(Ws0, F, Ws).
+dr_dt_line(w(deprecated(_, _, _, _), P, L), P, L) :- integer(L).
+dr_dt_run([W|Ws], P, L, [W|Rs], Rest) :- dr_dt_line(W, P1, L1), P1 == P, L1 == L, !, dr_dt_run(Ws, P, L, Rs, Rest).
+dr_dt_run(Ws, _, _, [], Ws).
+dr_dt_keyed([], _, _, []).
+dr_dt_keyed([W|Ws], Ids, Seen, [I-W|Ks]) :- W = w(deprecated(Sh, _, _, _), _, _), ( sub_atom(Sh, B, 1, _, '<') -> sub_atom(Sh, 0, B, _, N) ; N = Sh ), findall(x, member(N, Seen), Xs), length(Xs, K0), findall(J, member(J-N, Ids), Js), nth0(K0, Js, I0), !, ( N \== Sh -> I is I0 * 10 + 5 ; I is I0 * 10 ), dr_dt_keyed(Ws, Ids, [N|Seen], Ks).
+%% the names declared a second time, as an object, a function, a member or a parameter: the token before is a type's last and the one after
+%% ends or opens a declarator
+dr_dt_other(N, Ts) :- dr_dt_oth(Ts, none, no, N).
+dr_dt_oth([T|Ts], P, Td, N) :-
+    (   T = tok(id, N1, _), N1 == N, Td == no, Ts = [tok(p, X, _)|R], memberchk(X, [';', ',', '=', '(', ')', '[', '{']), \+ ( X == '[', R = [tok(p, '[', _)|_] ), dr_dt_typeish(P) -> true
+    ;   ( T = tok(_, typedef, _) -> Td1 = yes ; T = tok(p, Y, _), memberchk(Y, [';', '{', '}']) -> Td1 = no ; Td1 = Td ), dr_dt_oth(Ts, T, Td1, N) ).
+dr_dt_typeish(tok(id, W, _)) :- \+ memberchk(W, [final, override]).
+dr_dt_typeish(tok(kw, W, _)) :- memberchk(W, [int, char, long, short, unsigned, signed, float, double, bool, void, auto, wchar_t, char8_t, char16_t, char32_t]).
+%% dr_dt_walk(Tokens, Frames, Qualifier, Head, Env, Uses): Frames innermost first, fr(Kind, Name, Deprecated, Head, Qualifier) with the item's
+%% head and qualifier that the brace interrupted; Head the item's tokens so far, reversed, an attribute as at(Mark); Env e(Entities, Bases,
+%% Usings, Template parameters)
+dr_dt_walk([], _, _, _, _, []) :- !.
+dr_dt_walk([tok(p, '[', L), tok(p, '[', _)|Ts], Fs, Q, H, E, Us) :- !, dr_dt_attr(Ts, 0, In, R), dr_dt_mark(In, L, M), dr_dt_entry(M, R, Fs, H, E, E1), dr_dt_walk(R, Fs, Q, [at(M)|H], E1, Us).
+dr_dt_walk([tok(K, A, L), tok(p, '(', _)|Ts], Fs, Q, H, E, Us) :- memberchk(K, [id, kw]), memberchk(A, ['__attribute__', '__attribute']), !, dr_io_close(Ts, 0, ')', R), append(In, R, Ts), dr_dt_mark(In, L, M), dr_dt_entry(M, R, Fs, H, E, E1), dr_dt_walk(R, Fs, Q, [at(M)|H], E1, Us).
+dr_dt_walk([tok(p, '{', _)|Ts], Fs, Q, H, E, Us) :- !, dr_dt_frame(H, Fs, Q, Kd, Nm, Dp, E, E1), ( memberchk(Kd, [ns, cls]) -> dr_dt_qual(Ts, Q1) ; Q1 = none ), ( Kd == block -> Q2 = Q ; Q2 = Q1 ), Us = [end|Us1], dr_dt_walk(Ts, [fr(Kd, Nm, Dp, H, Q)|Fs], Q2, [], E1, Us1).
+dr_dt_walk([tok(p, '}', L)|Ts], [fr(Kd, _, _, H0, Q0)|Fs], _, _, E, Us) :- !, ( ( memberchk(Kd, [cls, enum]) ; Kd == init ) -> dr_dt_walk(Ts, Fs, Q0, [tok(p, '}', L)|H0], E, Us) ; dr_dt_fresh(Ts, Fs, Q0, Q), dr_dt_walk(Ts, Fs, Q, [], E, Us) ).
+dr_dt_walk([tok(p, ';', _)|Ts], Fs, Q0, H, E, Us) :- !, dr_dt_ended(H, Fs, E, E1), dr_dt_fresh(Ts, Fs, Q0, Q), Us = [end|Us1], dr_dt_walk(Ts, Fs, Q, [], E1, Us1).
+dr_dt_walk([tok(p, ',', L)|Ts], Fs, Q, H, E, Us) :- Fs = [fr(enum, _, _, _, _)|_], \+ dr_dt_open(H), !, H = H, L = L, dr_dt_walk(Ts, Fs, Q, [], E, Us).
+dr_dt_walk([T, N|Ts], Fs, Q, H, e(Es, Bs, Us0, Ps), Us) :- T = tok(kw, W, _), memberchk(W, [class, typename]), N = tok(id, P, _), memberchk(tok(kw, template, _), H), dr_dt_angle(H), !, dr_dt_walk(Ts, Fs, Q, [N, T|H], e(Es, Bs, Us0, [P|Ps]), Us).
+dr_dt_walk([T|Ts], Fs, Q, H, E, Us) :- T = tok(id, N, L), !, dr_dt_enumerator(T, Ts, Fs, H, E, E1),
+    (   E1 = e(Es, _, _, Ps), member(en(N, Pa, K, Nt, L0, M), Es), dr_dt_allowed(N, Pa, K, Ts, Fs, Q, H, E1)
+    ->  (   K == tmpl -> ( Ts = [tok(p, '<', _)|A0], dr_dt_args(A0, 1, As, AR), \+ ( member(tok(id, P1, _), As), memberchk(P1, Ps) ) -> dr_dt_shown(N, As, Sh), dr_dt_walk(As, Fs, none, [tok(p, '<', L)], E1, Is), dr_dt_spec(Fs, H, u(N, Sh, M, L0, Sh, dt, L), U1), append(Is, [U1|Us1], Us), dr_dt_walk(AR, Fs, Q, [tok(id, '>', 0), T|H], E1, Us1) ; dr_dt_walk(Ts, Fs, Q, [T|H], E1, Us) )
+        ;   ( K == enumerator, M == none, H = [tok(kw, case, _)|_] -> Kd = case ; Kd = dt ), dr_dt_spec(Fs, H, u(N, N, M, L0, Nt, Kd, L), U1), Us = [U1|Us1], dr_dt_walk(Ts, Fs, Q, [T|H], E1, Us1) )
+    ;   dr_dt_walk(Ts, Fs, Q, [T|H], E1, Us) ).
+dr_dt_walk([T|Ts], Fs, Q, H, E, Us) :- dr_dt_walk(Ts, Fs, Q, [T|H], E, Us).
+%% a template's arguments, `>>' the end of two lists
+dr_dt_args([tok(p, '>>', L)|Ts], D, As, R) :- D =< 2, !, ( D =:= 2 -> As = [tok(p, '>', L)], R = Ts ; As = [], R = [tok(p, '>', L)|Ts] ).
+dr_dt_args([T|Ts], D, As, R) :- ( T = tok(p, '<', _) -> D1 is D + 1 ; T = tok(p, '>', _) -> D1 is D - 1 ; T = tok(p, '>>', _) -> D1 is D - 2 ; T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> !, fail ; D1 = D ), ( D1 =< 0 -> As = [], R = Ts ; As = [T|As1], dr_dt_args(Ts, D1, As1, R) ).
+dr_dt_shown(N, As, Sh) :- dr_dt_text(As, none, Ps), atomic_list_concat([N, '<'|Ps], S0), atom_concat(S0, '>', Sh).
+dr_dt_text([], _, []).
+dr_dt_text([tok(K, W, _)|Ts], P, Out) :- ( W == ',' -> Out = [', '|O1] ; memberchk(K, [id, kw]), memberchk(P, [id, kw]) -> Out = [' ', W|O1] ; memberchk(W, ['*', '&']), memberchk(P, [id, kw]) -> Out = [' ', W|O1] ; Out = [W|O1] ), dr_dt_text(Ts, K, O1).
+%% an attribute's tokens up to `]]', and what it marks: d(Line, Words) or none
+dr_dt_attr([tok(p, ']', _), tok(p, ']', _)|R], 0, [], R) :- !.
+dr_dt_attr([T|Ts], D, [T|In], R) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), dr_dt_attr(Ts, D1, In, R).
+dr_dt_mark(In, _, d(L, M)) :- append(_, [tok(id, W, L)|R], In), memberchk(W, [deprecated, '__deprecated__']), !, ( R = [tok(p, '(', _), tok(str, Cs, _)|_], is_list(Cs) -> atom_codes(M, Cs) ; M = none ).
+dr_dt_mark(_, _, none).
+%% an entity named before its attribute: `enum E { e1 [[deprecated]] };' and `using T [[deprecated]] = int;'
+dr_dt_entry(d(L, M), _, Fs, [tok(id, N, _)|H], e(Es, Bs, Us, Ps), e([en(N, Pa, K, N, L, M)|Es], Bs, Us, Ps)) :- ( Fs = [fr(enum, _, _, _, _)|_], H == [] -> K = enumerator ; H = [tok(_, using, _)|_] -> K = alias ), !, dr_dt_path(Fs, Pa).
+dr_dt_entry(_, _, _, _, E, E).
+%% an enumerator of a deprecated enumeration
+dr_dt_enumerator(tok(id, N, _), _, [fr(enum, En, d(L, M), _, _)|Fs], H, e(Es, Bs, Us, Ps), e([en(N, Pa, enumerator, Nt, L, M)|Es], Bs, Us, Ps)) :- H == [], !, ( En = scoped(Nt) -> true ; Nt = En ), dr_dt_path([fr(enum, En, none, _, _)|Fs], Pa).
+dr_dt_enumerator(_, _, _, _, E, E).
+%% the brace's frame, by the item's head, and the entity that the head declares
+dr_dt_frame(H, Fs, Q, Kd, Nm, Dp, E0, E) :- E0 = e(Es, Bs, Us, Ps), dr_dt_depctx(Fs, Up),
+    (   ( append(_, [tok(kw, namespace, _)], H) ; append(_, [tok(kw, namespace, _), tok(kw, inline, _)], H) ) -> Kd = ns, ( H = [tok(id, Nm, _)|_] -> true ; Nm = '' ), Dp = Up, dr_dt_add(H, Nm, type, Fs, E0, E)
+    ;   H = [tok(str, _, _), tok(kw, extern, _)] -> Kd = ns, Nm = '', Dp = Up, E = E0
+    ;   dr_dt_class(H, Fs, K, Nm0, Bn, HM) -> ( K == enum_class -> Kd = enum, Nm = scoped(Nm0) ; K == enum -> Kd = enum, Nm = Nm0 ; Kd = cls, Nm = Nm0 ), Dp = HM, Up = Up, ( memberchk(tok(kw, template, _), H) -> EK = tmpl ; EK = type ),
+        ( HM = d(L, M) -> dr_dt_path(Fs, Pa), Es1 = [en(Nm0, Pa, EK, Nm0, L, M)|Es] ; Es1 = Es ), E = e(Es1, [b(Nm0, Bn)|Bs], Us, Ps)
+    ;   Fs = [fr(F1, _, _, _, _)|_], memberchk(F1, [block, init]), H \== [], \+ H = [tok(p, ')', _)|_], \+ H = [tok(kw, _, _)|_] -> Kd = init, Nm = none, Dp = Up, E = E0
+    ;   ( H = [tok(p, '=', _)|_] ; H = [tok(p, X, _)|_], memberchk(X, ['(', ',']) ; H = [tok(id, _, _)|_], \+ memberchk(tok(p, ')', _), H) ) -> Kd = init, Nm = none, Dp = Up, E = E0
+    ;   Kd = block, Nm = none, Q = Q, ( member(at(d(L1, M1)), H) -> Dp = d(L1, M1) ; Dp = Up ), E = E0 ), !.
+dr_dt_depctx(Fs, D) :- ( member(fr(_, _, D0, _, _), Fs), D0 = d(_, _) -> D = D0 ; D = none ).
+%% a class's or an enumeration's head: its key, its name, its bases' names and its mark
+dr_dt_class(H, _, K, N, Bn, HM) :- reverse(H, R0), append(Pre, [tok(kw, K0, _)|R1], R0), memberchk(K0, [struct, class, union, enum]), \+ member(tok(p, '(', _), Pre), \+ ( member(tok(p, '<', _), Pre), \+ member(tok(p, '>', _), Pre) ), \+ member(tok(p, '=', _), Pre),
+    ( K0 == enum, R1 = [tok(kw, K1, _)|R2], memberchk(K1, [class, struct]) -> K = enum_class ; K = K0, R2 = R1 ), dr_dt_marks(R2, none, HM, R3), R3 = [tok(id, N, _)|R4], ( R4 == [] ; R4 = [tok(p, ':', _)|_] ; R4 = [tok(id, final, _)|_] ), !, findall(B, member(tok(id, B, _), R4), Bn).
+dr_dt_marks([at(M)|R], M0, HM, R1) :- !, ( M = d(_, _) -> M2 = M ; M2 = M0 ), dr_dt_marks(R, M2, HM, R1).
+dr_dt_marks(R, M, M, R).
+dr_dt_add(H, N, K, Fs, e(Es, Bs, Us, Ps), E) :- ( N \== '', member(at(d(L, M)), H) -> dr_dt_path(Fs, Pa), E = e([en(N, Pa, K, N, L, M)|Es], Bs, Us, Ps) ; E = e(Es, Bs, Us, Ps) ).
+%% an item ended by `;': a typedef that an attribute marks, a using
+dr_dt_plain(H) :- \+ ( member(T, H), \+ T = tok(id, _, _), \+ T = tok(p, '::', _), \+ ( T = tok(kw, W, _), memberchk(W, [const, volatile, struct, class, enum, union]) ) ).
+dr_dt_ended(H, Fs, E0, E) :- ( append(H1, [tok(_, typedef, _)], H) -> true ; append(_, [tok(_, typedef, _)|As], H), \+ ( member(A, As), A \= at(_) ) -> H1 = H ), member(at(d(_, _)), H), member(tok(id, N, _), H1), !, dr_dt_add(H, N, alias, Fs, E0, E).
+%% ... a typedef's and an alias's of a deprecated class or enumeration, whose uses have its note
+dr_dt_ended([tok(id, N, _), tok(id, B, _)|H], Fs, e(Es, Bs, Us, Ps), e([en(N, Pa, tagalias, Nt, L, M)|Es], Bs, Us, Ps)) :- append(H1, [tok(_, typedef, _)], H), dr_dt_plain(H1), member(en(B, _, K, Nt, L, M), Es), memberchk(K, [type, tagalias]), !, dr_dt_path(Fs, Pa).
+dr_dt_ended([tok(id, B, _)|H], Fs, e(Es, Bs, Us, Ps), e([en(N, Pa, tagalias, Nt, L, M)|Es], Bs, Us, Ps)) :- append(H1, [tok(p, '=', _), tok(id, N, _), tok(_, using, _)], H), dr_dt_plain(H1), member(en(B, _, K, Nt, L, M), Es), memberchk(K, [type, tagalias]), !, dr_dt_path(Fs, Pa).
+dr_dt_ended(H, _, e(Es, Bs, Us, Ps), e(Es, Bs, [Un|Us], Ps)) :- append(_, [tok(_, using, _)], H), H = [tok(id, N, _)|H1], ( member(tok(kw, namespace, _), H1) -> Un = ns(N) ; H1 = [tok(p, '::', _), tok(id, Q, _)|_] -> Un = n(N, Q) ), !.
+dr_dt_ended(_, _, E, E).
+dr_dt_fresh(Ts, Fs, Q0, Q) :- ( Fs = [fr(Kd, _, _, _, _)|_], \+ memberchk(Kd, [ns, cls]) -> Q = Q0 ; dr_dt_qual(Ts, Q) ).
+%% the class whose member an item declares out of it, `A *A::self()'
+dr_dt_qual(Ts, Q) :- dr_dt_upto(Ts, 0, 400, Hd), ( append(_, [tok(id, C, _), tok(p, '::', _)|R], Hd), ( R = [tok(id, _, _)] ; R = [tok(p, '~', _), tok(id, _, _)] ; R = [tok(kw, operator, _)|_] ) -> Q = C ; Q = none ).
+dr_dt_upto([], _, _, []).
+dr_dt_upto([T|Ts], D, N, Hd) :- ( ( N =< 0 ; T = tok(p, X, _), memberchk(X, ['(', ';', '{', '}', '=']) ) -> Hd = [] ; N1 is N - 1, Hd = [T|H1], dr_dt_upto(Ts, D, N1, H1) ).
+dr_dt_path(Fs, Pa) :- findall(N, ( member(fr(K, N0, _, _, _), Fs), ( K == ns, N0 \== '', N = N0 ; K == cls, N = N0 ; K == enum, N0 = scoped(N) ) ), Pa).
+dr_dt_open(H) :- findall(x, member(tok(p, '(', _), H), Os), findall(x, member(tok(p, ')', _), H), Cs), length(Os, A), length(Cs, B), A > B.
+dr_dt_angle(H) :- findall(x, member(tok(p, '<', _), H), Os), findall(x, member(tok(p, '>', _), H), Cs), length(Os, A), length(Cs, B), A > B.
+%% whether the token names the entity of scope Pa, and is a use of it that clang words
+dr_dt_allowed(N, Pa, K, Ts, Fs, Q, H, e(_, Bs, Us, Ps)) :- dr_dt_depctx(Fs, none), \+ ( memberchk(N, Ps), dr_dt_tparam(N, H, Fs) ), \+ member(at(d(_, _)), H),
+    \+ ( H = [tok(p, X, _)|HP], memberchk(X, ['.', '->']), \+ ( X == '->', HP = [tok(p, ')', _)|_], Ts = [tok(p, XN, _)|_], memberchk(XN, ['{', ';', '=', '*', '&']) ) ), \+ ( H = [tok(p, '::', _), tok(id, _, _), tok(p, X2, _)|_], memberchk(X2, ['.', '->']) ),
+    dr_dt_marks(H, none, _, H1), ( H1 = [tok(kw, KK, _)|HR], memberchk(KK, [struct, class, union, enum]) -> \+ ( Ts = [tok(p, ';', _)|_], ( HR == [] ; HR = [tok(kw, enum, _)] ) ), \+ Ts = [tok(p, '{', _)|_], \+ Ts = [tok(p, ':', _)|_] ; true ),
+    \+ ( append(_, [tok(_, using, _)], H), \+ member(tok(kw, namespace, _), H), \+ member(tok(p, '=', _), H), Ts = [T1|_], ( T1 = tok(p, ';', _) ; T1 = tok(p, '=', _) ) ),
+    \+ ( H1 = [tok(kw, namespace, _)|_], Ts = [T2|_], ( T2 = tok(p, '=', _) ; T2 = tok(p, '{', _) ) ),
+    ( K == enumerator, Fs = [fr(enum, _, _, _, _)|_], H == [] -> fail ; true ),
+    ( memberchk(K, [type, tmpl]) -> \+ dr_dt_in(N, Q, Bs, 20), \+ ( member(fr(cls, C, _, _, _), Fs), dr_dt_in(N, C, Bs, 20) ), \+ ( member(fr(_, _, _, _, Q3), Fs), dr_dt_in(N, Q3, Bs, 20) ) ; true ),
+    (   H = [tok(p, '::', _)|H2] -> ( H2 = [tok(id, Q1, _)|_], Q1 \== '>' -> Pa = [Q1|_] ; H2 = [tok(id, '>', _)|_] -> fail ; Pa == [] )
+    ;   dr_dt_path(Fs, Here), ( append(_, Pa, Here) -> true ; Pa = [P0|_], ( memberchk(ns(P0), Us) ; memberchk(n(N, P0), Us) ) ; dr_dt_ns_items(Pa, Q, Here) ) ), !.
+%% the name of a template's parameter in its item
+dr_dt_tparam(N, H, Fs) :- ( H1 = H ; member(fr(_, _, _, H1, _), Fs) ), append(_, [tok(id, N1, _), tok(kw, W, _)|_], H1), N1 == N, memberchk(W, [class, typename]), !.
+dr_dt_ns_items(Pa, Q, Here) :- atom(Q), Q \== none, Pa = [Q|R], append(_, R, Here).
+%% the class C is N or derives from it
+dr_dt_in(N, C, _, _) :- N == C, !.
+dr_dt_in(N, C, Bs, D) :- D > 0, atom(C), C \== none, member(b(C1, Ns), Bs), C1 == C, member(B, Ns), D1 is D - 1, dr_dt_in(N, B, Bs, D1), !.
 dr_deprecated_place(F, Ws0, Ws) :- member(w(W0, _, _), Ws0), ( W0 = deprecated(_, _, _) ; W0 = fold_lead(_, W1), nonvar(W1), W1 = deprecated(_, _, _) ; W0 = fold_now(W1, _), nonvar(W1), W1 = deprecated(_, _, _) ), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs), reverse(Rs, Ws).
 dr_deprecated_place(_, Ws0, Ws) :- ( memberchk(w(dep_other(_), _, _), Ws0) -> findall(W, ( member(W, Ws0), W \= w(dep_other(_), _, _) ), Ws) ; Ws = Ws0 ).
 dr_deprecated_place_([], _, _, []).

@@ -4748,6 +4748,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ir_cpp_shown/2`), found by the driver among the tokens past the other functions of the name (`dep_other/1`). No word in a deprecated
   function, nor in a member function of a deprecated class, nor at a constructor's initializer of the member (`cpp_init_uses/1`). C++'s were
   read and dropped. `test/c/group196/B/nodiscard1.cpp`, `nodiscard2.cpp`, `deprecated1.cpp` to `deprecated4.cpp`, `attrtypes1.cpp`. (1.6.196)
+- C++'S DEPRECATED TYPES, ENUMERATORS AND NAMESPACES ARE SAID BY THE FILE'S TOKENS (1.6.196; [dcl.attr.deprecated], clang's
+  `DiagnoseUseOfDecl`; the driver's `dr_dt_words/2`, `dr_dt_walk/6`, `dr_dt_allowed/8`): one walk of the tokens of the program's own headers and of the
+  file, with the frames of the braces and the head of each item, keeps each class, enumeration, enumerator, typedef, alias, namespace and class
+  template that an attribute marked, by its scope, and each later name that means it is `'A' is deprecated: words` at its line, an instance by its
+  arguments, `'W2<int, char *>'`, an enumerator of a deprecated enumeration with the note of the enumeration, an alias of a deprecated class with the
+  class's. None in a deprecated class or function, in a member that the class declares outside it, in a class that derives from it -- the name is the
+  injected one --, after `.` and `->`, at `struct A;` and at the name of `using n::A;`. A declaration's specifiers are said after its declarator's
+  names, and the deprecated names of one line in the line's order beside the lowering's (`dr_dt_sort/3`). A name that the file declares as an object, a
+  function or a parameter too is asked nowhere (`dr_dt_other/2`). They were read and dropped. `test/c/group196/B/deptype1.cpp` to `deptype6.cpp`, and
+  `test/cpp/deptypedefs.cpp`, whose typedefs' uses said none. (1.6.196)
 - EVERY ROAD OF A CALL ASKS THE FUNCTION'S ATTRIBUTES (1.6.196; `ir_call_asked/1`): a call that is a place, `mk().a`, `*pi() = 3` and `r()++`, and one that a
   reference binds said no deprecated word, nor GCC's `error`. `test/c/group196/B/deprecated5.c`. (1.6.196)
 - C'S `deprecated` ON A TAG, AN ENUMERATOR AND A MEMBER IS KEPT (1.6.125, reader 266; GCC's manual, the common type
@@ -22071,8 +22081,8 @@ in the first topic (The ccllib gate).
   block's that is no typedef (`ccl_dep_object/0`; fixtures `test/cpp/depobjs.cpp` and `test/cpp/deptypedefs.cpp`, the driver
   gate's checks), and drops it from every other declarator -- a typedef's, whose note at a block made each object of the type `'y'
   is deprecated`, and a member's -- and at a tag; the lowering says the word of a name that is the function's own, one that the
-  desugaring gave no other symbol. In C++ no deprecated name was said, and no object's until 1.6.181 (Not done: a typedef's, a
-  member's and a tag's).
+  desugaring gave no other symbol. In C++ no deprecated name was said, and no object's until 1.6.181, nor a typedef's, a
+  member's and a tag's until 1.6.196.
 - THE NOTE OF A DEPRECATED NAME WHOSE ATTRIBUTE A MACRO WRITES (1.6.170; `dr_deprecated_file/5`, `dr_dep_attr_macro/2`,
   `dr_dep_attr_note/4`, `dr_top_id/4`; fixtures `test/c/macdeprecated.c`, `test/cpp/macdeprecated.cpp`): the header's
   line has the macro's name and no `deprecated`, and the note was said in the file that used the name where a name of
@@ -26306,7 +26316,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   The safe part refuses `return &x;` of a local
   before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S WARNINGS: `abs(u)` of an unsigned over libc++'s <stdlib.h> is taken, where clang++ says `call to 'abs' is ambiguous`; an anonymous struct's member that a class has already (`member of anonymous struct
   redeclares 'a'`) is not said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a
-  deprecated class, enumeration, enumerator, typedef or namespace, nor of a member that a braced list initializes, of a pointer to a member, of a
+  deprecated class template's instance that a template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a
   static data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`); a deprecated
   function's use in a template says it at each instance, clang++ at the definition; `static_cast<E>(3);` of a nodiscard class with a destructor is
   clang++'s `expression result unused`; C's
