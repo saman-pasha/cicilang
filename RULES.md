@@ -22241,8 +22241,8 @@ in the first topic (The ccllib gate).
   the terminating null byte`, and `the value of the size argument to 'strncat' is wrong` where it is not; the sizeof of
   the source, alone or less anything, is `size argument in 'strncat' call appears to be size of the source`, with the
   note over such an array. The operands are names, through casts, as clang's `referToTheSameDecl` has them; the
-  builtin's name too. Said at once, before a word that the body keeps to its end. In C alone. It said nothing. The
-  driver gate's check of 1.6.125. (1.6.125)
+  builtin's name too. Said at once, before a word that the body keeps to its end. It said nothing. In C++ too since
+  1.6.196 (`test/c/group196/B/strncat1.cpp`), where it was C's alone. The driver gate's check of 1.6.125. (1.6.196)
 - CLANG'S FORMAT WARNINGS (1.6.109; C17 7.21.6.1 and 7.21.6.2, clang's `checkFormatString` and `ArgType::matchesType`;
   `ir_fmt_count/2`, `ir_fmt_call/2`, `ir_fmt_check/5`, `ir_fmt_literals/2`, `ir_fmt_scan/4`, `ir_fmt_walk/8`,
   `ir_fmt_arg/7`, `ir_fmt_ok/2`, `ir_fmt_want/4`, the driver's `dr_fmt_where/3`, `dr_call_args/5`, `dr_fmt_words/3`): a
@@ -26037,7 +26037,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   are C's alone: C++'s, a class's, a constructor's and an enumerator's among them, are read and dropped; C's
   `warn_unused_result` on a parameter that is a pointer to a function says none at its call, and a deprecated name on the left of an
   assignment is said after the names on its right. `volatile` alone on a tag's declaration in an own header is not said there; the other words of `-Wignored-attributes` have no rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --. A memory function's size says no
-  `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone.
+  `-Wdynamic-class-memaccess`, no `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture.
   Clang's default warnings that have no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's (`vprintf`), the rest said since 1.6.159.
 - C++: TWO USER CONVERSIONS, WHAT 1.6.115 LEAVES (found at 1.6.112; [over.best.ics]/4): the refusals say no note of the
   candidates, clang++'s `candidate constructor (the implicit copy constructor) not viable: no known conversion from

@@ -9130,7 +9130,7 @@ ir_attr_ignored(_, _).
 %% such an array. The operands are names, through casts, as clang's referToTheSameDecl has them. In C alone. It said nothing
 %% ... AND OVER THE _chk BUILTIN (1.6.170; clang's getMemoryFunctionKind): `__builtin___strncat_chk(d, s, n, size)', which Apple's
 %% <secure/_string.h> writes for strncat, has the same words -- on a Mac fourteen words of eighteen were not said
-ir_strncat_call(id(N), Args) :- \+ ccl_lang(cpp), atom(N), memberchk(N, [strncat, '__builtin_strncat', '__builtin___strncat_chk']), Args = [D0, S0, L0|_], !, ( catch(ir_strncat_warn(D0, S0, L0), _, fail) -> true ; true ).
+ir_strncat_call(id(N), Args) :- atom(N), memberchk(N, [strncat, '__builtin_strncat', '__builtin___strncat_chk']), Args = [D0, S0, L0|_], !, ( catch(ir_strncat_warn(D0, S0, L0), _, fail) -> true ; true ).
 ir_strncat_call(_, _).
 ir_strncat_warn(D0, S0, L0) :- ir_strip_casts(D0, D), ir_strip_casts(S0, S), ir_strip_casts(L0, Len),
     (   Len = sizeof(X0) -> ir_strip_casts(X0, X), ( ir_same_name(X, D) -> P = 1 ; ir_same_name(X, S), P = 2 )
