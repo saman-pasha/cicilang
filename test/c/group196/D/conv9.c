@@ -1,0 +1,22 @@
+typedef long L; typedef __int128 i128; typedef unsigned __int128 u128; typedef float F; typedef short H;
+float a1 = (L)16777217;
+float a2 = 10000000001;
+float a3 = 16777217000000001;
+double a4 = 10000000000000000001ul;
+F a5 = (H)1 + 16777216;
+float a6 = ((i128)1 << 100) + 1;
+double a7 = ((u128)1 << 100) + 1;
+long double a8 = ((i128)1 << 100) + 1;
+_Float16 a9 = 2049;
+_Float16 b1 = 40001;
+float b2 = 123456789012345;
+double b3 = 1234567890123456789;
+double b4 = -9007199254740993;
+float b5 = 100000001;
+float b6 = 1000000001;
+float b7 = 2000000001;
+enum E { X = 16777217 };
+float b8 = X;
+float c1 = (enum E)X;
+void f(void) { const L k = 16777217; float x = k; x = k; x = (L)16777217; double d = ((i128)3 << 90) + 1; }
+_Float16 e1 = 9999; float e2 = 9999999999; double e3 = 99999999999999999; float e4 = 99999999999999999; _Float16 e5 = 5001; float e6 = -99999999999;

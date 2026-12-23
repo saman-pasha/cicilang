@@ -863,8 +863,8 @@ cpp_virtual_slot(B, M, SPs, Seen) :- \+ memberchk(B, Seen), catch(cpp_class_l(B,
     ( is_list(Slots), member(slot(M, _, _, SPs, _), Slots) ; catch(cpp_direct_bases(B, As), _, fail), member(A, As), atom(A), cpp_virtual_slot(A, M, SPs, [B|Seen]) ).
 %% `register' (1.6.77; [diff.cpp14.dcl.dcl]/1, C++17 removed it): clang++'s `ISO C++17 does not allow 'register' storage class
 %% specifier [-Wregister]' at the declaration's line in the program's code; C++17 is the lowest level cicilang++ takes
-cpp_register_check(L, register) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse(L, register_cpp17).
-cpp_register_check(_, _).
+cpp_register_check(L, register, Vs) :- nb_getval('$cpp_in_lib', no), member(V, Vs), \+ ( V = var(N, T, _), ( ccl_asm_of(T, N, _) ; T = fn(_, _, _) ) ), !, cpp_refuse(L, register_cpp17).   % one that GNU's asm binds to a register is an object still, and a function's `register' has the words of its storage (1.6.196)
+cpp_register_check(_, _, _).
 %% A FREE FUNCTION'S MEMBER SPECIFIERS (1.6.77; [dcl.fct]/6, [dcl.fct.spec]/2): `int f() const' is `non-member function
 %% cannot have 'const' qualifier', `virtual void f()' `'virtual' can only appear on non-static member functions'
 cpp_free_specs_check(L, Sto) :- nb_getval('$cpp_in_lib', no), ( cpp_free_quals(Sto, Ws), Ws \== [] -> atomic_list_concat(Ws, ' ', Q), W = nonmember_quals(Q) ; Sto == virtual -> W = virtual_place ), !, cpp_refuse(L, W).
@@ -1417,7 +1417,7 @@ cpp_ita_ctor_ps(C, _, [param(rref([], base([], [typedef(C)])), '$src')], [param(
 cpp_ita_assign_ps(copy, C, [param(ref([], base([const], [typedef(C)])), '$src')]).
 cpp_ita_assign_ps(move, C, [param(rref([], base([], [typedef(C)])), '$src')]).
 cpp_ita_twins(C, MN, T1, T2) :- assertz('$cpp_ita_sym'(MN, T1)), atom_concat(MN, '.nv', NV), ( cpp_has_nv_form(C) -> assertz('$cpp_ita_sym'(NV, T2)) ; assertz('$cpp_ita_alias'(MN, T2)) ).
-cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, _), K2 \== K ) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).
+cpp_ita_syms :- forall('$cpp_ita'(N, K, S), ( atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)), ( \+ ( '$cpp_ita'(N, K2, S2), K2 \== K, S2 \== S ), \+ '$cpp_ita_sym'(N, S) -> assertz('$cpp_ita_sym'(N, S)) ; true ) )).   % ... two keys of one symbol are one function, `int n::g(int a)' over `int g(my_int);' (1.6.196)
 cpp_fn_origin(Ret, V, none, decl(Ret, V)) :- !.                                          % what a DECLARATION alone can say: the result and the ellipsis a mangled name needs
 cpp_fn_origin(_, V, _, own(V)).                                                          % the program's own definition keeps its ELLIPSIS (0.100): `int f(...)' beside a template had the origin `own' alone, so the arity test never fitted it and a call the template rightly refused had no plain overload to fall to
 %% a LIBRARY header's items of one name, before any of them is registered: its definitions kept whole, to emit on use
@@ -1696,6 +1696,8 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L
 %% 1.6.63): its result, its parameters and its body run in the class's context (cpp_in_class/2), as an in-class one does --
 %% `int O::h() { N n{1}; }' over O's nested `struct N' was 1.6.60's `variable has incomplete type 'N'', `I i = 3;' over its
 %% alias `unknown type name 'I'', and `O::N O::make()' `not lowered yet: typedef(scoped(['O'],'N'))'
+cpp_item(function(L, Sto, R, scoped([C], M), Ps, V, B), Out) :- B \== none, atom(C), cpp_class_l(C, _), cpp_ool_written(C, method(M), Ps, Ps1), !, cpp_item(function(L, Sto, R, scoped([C], M), Ps1, V, B), Out).
+cpp_item(ctor_def(L, C0, Qs, Ps, Is, B), Out) :- B \== none, catch(cpp_class_item_name(C0, C), _, fail), cpp_class_l(C, _), cpp_ool_written(C, ctor, Ps, Ps1), !, cpp_item(ctor_def(L, C0, Qs, Ps1, Is, B), Out).
 cpp_item(function(L, Sto, Ret0, scoped([C], M), Ps, V, Body), [function(L, Sto0, Ret, Name, [param(ThisT, this)|Ps1], V, Body1)|Extra]) :- cpp_class_l(C, _), !,
     cpp_sto_quals(Sto, Qs1, Sto0), cpp_member_va_quals(C, M, Ps, V, Qs1, Qs),
     cpp_pf_decl_quals(C, M, Ps, Qs, FQs0), ( cpp_sto_word(Sto, inline) -> FQs = FQs0 ; FQs = [out_of_line|FQs0] ),   % defined out of its class and not inline: its closures are clang's `$_N' (0.236)
@@ -1793,7 +1795,7 @@ cpp_global_decl(L, Sto, B, [var(N, T0, I0)], [declaration(L, Sto1, B, [var(N, T,
     ccl_gdeclare([N-T]), ccl_tables_changed,
     ( cpp_dtor(EC, _) -> cpp_member_dtor(T, id(N), 0, Ds), cpp_gdtor_reg_stmts(N, Ds, Reg), append(Ss, [Reg], Ss1) ; Ss1 = Ss ),
     cpp_ginit_put(Sto, N, T0, Ss1), cpp_inline_storage(Sto, [var(N, T, none)], Sto1).
-cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_global_ref_check(Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_auto_ptrs_same(L, Vs, Vs1), cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2), cpp_redeclare_globals(Vs, Vs1),
+cpp_global_decl(L, Sto, B, Vs, [declaration(L, Sto1, B, Vs3)]) :- cpp_unknown_decl_check(L, Vs), cpp_global_ref_check(Vs), cpp_auto_decl_check(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs), forall(member(var(_, fn(_, FPs, _), _), Vs), cpp_default_arg_check(L, FPs)), cpp_default_objects(ctor, L, Sto, Vs), cpp_const_class_defaults(L, Sto, Vs), cpp_default_objects(dtor, L, Sto, Vs), cpp_gvar_walk(Sto, Vs, cpp_vars(none, Vs, Vs1)), cpp_auto_ptrs_same(L, Vs, Vs1), cpp_ub_watched(B, L, Vs, cpp_fold_const_inits(B, Sto, Vs, Vs1, Vs2)), cpp_redeclare_globals(Vs, Vs1),
     ( nb_current('$cpp_in_lib', yes) -> true ; ccl_note_own_constant(declaration(L, Sto, B, Vs2)) ),   % the program's named constant, its constexpr call folded (0.195)
     cpp_dynamic_scalars(L, none, Sto, B, Vs, Vs2, Vs3), cpp_global_plain_dtors(Sto, Vs, Vs1), cpp_inline_storage(Sto, Vs3, Sto1).
 %% ... AN ARRAY OF ARRAYS TOO (1.6.193; [dcl.init.aggr]/4, /13 to /16): `P g[2][2] = {{P(1, 2), P(3, 4)}, {P(5, 6)}};' was `undeclared('$tmp_1')'. Each

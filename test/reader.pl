@@ -305,7 +305,7 @@ k66 :- check('member, address-of, arrow',
     ( fn_body('rich.c', main, B), member(expr(_, assign('=', arrow(member(id(n), next), flags), int(5))), B), member(expr(_, assign('=', member(id(n), next), addr(id(n)))), B) )).
 
 k67 :- check('the comma operator, logical operators, goto and a label',
-    ( fn_body('rich.c', main, B), member(expr(_, assign('=', id(i), comma(id(total), comma(id(mask), int(3))))), B), member(if(_, not(bin('||', bin('&&', id(i), id(total)), not(id(mask)))), goto(_, done), none), B), member(label(_, done, return(_, _)), B) )).
+    ( fn_body('rich.c', main, B), member(expr(_, assign('=', id(i), comma(comma(id(total), id(mask)), int(3)))), B), member(if(_, not(bin('||', bin('&&', id(i), id(total)), not(id(mask)))), goto(_, done), none), B), member(label(_, done, return(_, _)), B) )).
 
 k68 :- check('adjacent string literals are one string',
     ( fn_body('rich.c', main, B), member(expr(_, call(id(printf), [_, _, str(S)])), B), codes_atom(S, ab) )).
