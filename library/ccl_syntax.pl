@@ -1675,7 +1675,7 @@ ccl_redef_items([], _, _, Es, Es, S, S).
 ccl_redef_items([I|Is], F, Live, Es0, Es, S0, S) :- ccl_redef_item(I, F, Live, Es0, Es1, S0, S1), ccl_redef_items(Is, F, Live, Es1, Es, S1, S).
 %% a header of the program's own: its items at the lines that the run kept at this #include (ccl_redef_entry/5); one that
 %% the run did not run -- a macro file's C header, which the reader includes -- is not walked
-ccl_redef_item(include(_, _, file(P, _, U)), _, _, stream, stream, S0, S) :- !, ( ccl_prog_file(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P, all, stream, _, S0, S) ; S = S0 ).   % one stream (1.6.196): a header's items are those that the run kept
+ccl_redef_item(include(_, _, file(P, _, U)), _, _, stream, stream, S0, S) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P, all, stream, _, S0, S) ; S = S0 ).   % one stream (1.6.196): a header's items are those that the run kept
 ccl_redef_item(include(L, local(_), file(P, _, U)), _, Live, Es0, Es, S0, S) :- ccl_redef_live(Live, L), ccl_prog_file(P), ccl_redef_entry(Es0, P, L, Rs, Es1), !,
     ( U = unit(Js) -> true ; U = partial(unit(Js), _, _) -> true ; Js = [] ),
     ccl_redef_items(Js, P, Rs, Es1, Es, S0, S).
@@ -2220,7 +2220,7 @@ ccl_note_top_missing(L, Spec) :- ( nb_current('$ccl_top_missing', m(L0, _)), L0 
 %% of, its guard or `#pragma once' in force, is a unit of nothing, and one inside the header's own text cyclic(Path)
 ccl_stream_item(L, Spec, E, P, include(L, Spec, R)) :- nb_setval('$ccl_inc_line', L), ccl_stream_toks(E, _, Ts),
     (   Ts == [], ccl_reading(P) -> R = cyclic(P)
-    ;   ccl_stream_unit(E, P, Ts, U, Info), ccl_partial(U, Info, Unit), R = file(P, preprocessed, Unit),
+    ;   ccl_stream_unit(E, P, Ts, U, Info), ccl_partial(U, Info, Unit), ( ccl_lang(cpp) -> How = raw ; How = preprocessed ), R = file(P, How, Unit),   % `raw' the program's own to C++'s desugaring, which takes a `preprocessed' unit for a library's (0.268)
         ccl_global('$ccl_placed', C0, 0), C is C0 + 1, nb_setval('$ccl_placed', C) ).
 ccl_stream_toks(E, K, Ts) :- atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts).
 ccl_stream_unit(E, P, Ts, unit(Items), Info) :-

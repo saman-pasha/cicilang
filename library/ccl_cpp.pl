@@ -350,8 +350,12 @@ cpp_base_enumerator(base(_, [enum(_, Es)]), N) :- is_list(Es), member(enumerator
 %% cpp_kind_seed/3), each name keeping its first kind (1.6.32), which cpp_kind_note/3 keeps now
 cpp_kind_in(P, G) :- nb_getval('$cpp_kind_file', P0), nb_setval('$cpp_kind_file', P), call(G), nb_setval('$cpp_kind_file', P0).
 cpp_live_units(Is0, Is) :- ( nb_current('$cpp_live', Es), Es \== none -> cpp_live_items(Is0, all, Es, _, Is) ; Is = Is0 ).
+cpp_live_items(Is, _, stream, stream, Out) :- !, cpp_stream_items(Is, Out).
 cpp_live_items([], _, Es, Es, []).
 cpp_live_items([I|Is], Live, Es0, Es, Out) :- cpp_live_item(I, Live, Es0, Es1, Out, Out1), cpp_live_items(Is, Live, Es1, Es, Out1).
+%% ... one stream of the file and its headers (1.6.196): each header's items are those that the run kept
+cpp_stream_items([], []).
+cpp_stream_items([I|Is], [J|Out]) :- ( I = include(_, _, file(P, raw, unit(Js))), ccl_text_header(P) -> cpp_stream_items(Js, Js1), J = '$live_header'(P, Js1) ; I = extern_c(X, Js), is_list(Js) -> cpp_stream_items(Js, Js1), J = extern_c(X, Js1) ; J = I ), cpp_stream_items(Is, Out).
 cpp_live_item(I, Live, Es0, Es, Out, Out1) :- I = include(L, local(_), file(P, _, unit(Js))), atom(P), \+ cpp_system_path(P), !,
     (   ccl_redef_live(Live, L), ccl_redef_entry(Es0, P, L, Rs, Es1) -> cpp_live_items(Js, Rs, Es1, Es, Js1), Out = ['$live_header'(P, Js1)|Out1]
     ;   Es = Es0, Out = Out1 ).   % one that the run did not run, a macro file's C header, is no text of the program's
@@ -364,7 +368,7 @@ cpp_live_at(Live, L) :- ( integer(L) -> ccl_redef_live(Live, L) ; true ).
 %% redefinition of function 'gf'', where clang++ builds it. A header that the run left no record of, a macro file's C header, is
 %% taken whole, as before
 cpp_run_units([], []).
-cpp_run_units([unit(Is0)|Us], [unit(Is)|Vs]) :- !, ( nb_current('$cpp_live', Es), Es \== none -> cpp_run_items(Is0, all, Es, _, Is) ; Is = Is0 ), cpp_run_units(Us, Vs).
+cpp_run_units([unit(Is0)|Us], [unit(Is)|Vs]) :- !, ( nb_current('$cpp_live', Es), Es \== none, Es \== stream -> cpp_run_items(Is0, all, Es, _, Is) ; Is = Is0 ), cpp_run_units(Us, Vs).
 cpp_run_units([U|Us], [U|Vs]) :- cpp_run_units(Us, Vs).
 cpp_run_items([], _, Es, Es, []).
 cpp_run_items([I|Is], Live, Es0, Es, Out) :-

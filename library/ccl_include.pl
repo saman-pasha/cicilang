@@ -233,7 +233,7 @@ ccl_live_top(File, Tokens) :-
     (   nb_current('$ccl_reading', [])
     ->  pp_live_begin,
         (   catch(ccl_pp_top(File, Tokens, _), E, ( pp_live_end(_), throw(E) ))
-        ->  pp_live_end(Es), ( pp_stream_lang -> nb_setval('$ccl_live', stream) ; nb_setval('$cpp_live', Es) )
+        ->  pp_live_end(_), ( ccl_lang(c) -> nb_setval('$ccl_live', stream) ; nb_setval('$cpp_live', stream) )
         ;   pp_live_end(_), fail )
     ;   ccl_pp_top(File, Tokens, _) ).
 
@@ -1010,6 +1010,9 @@ ccl_raw_defines([include(_, _, file(P, How, U))|Is], Ds, Ts) :- \+ ccl_own_heade
 ccl_raw_defines([_|Is], Ds, Ts) :- ccl_raw_defines(Is, Ds, Ts).
 %% the program's own header: one under no system path and not among the compiler's own (ir_hdr_lib_path/1)
 ccl_own_header(P) :- atom(P), \+ ir_hdr_lib_path(P).
+%% ... whose text the file's run takes at its #include (1.6.196, the preprocessor's pp_stream_include/5): each but a macro file's C
+%% header, `NAME.pl.h', which the reader includes with its macro file and reads alone
+ccl_text_header(P) :- ccl_own_header(P), \+ sub_atom(P, _, _, 0, '.pl.h').
 %% A HEADER OF A SYSTEM DIRECTORY (1.6.176; clang's SrcMgr::C_System, InitHeaderSearch's groups): one under a directory that
 %% the command names -isystem, -iwithsysroot, -idirafter, -iwithprefix, -iframework or -iframeworkwithsysroot ('$ccl_sys_dirs',
 %% dr_setup/2), or that the root holds (ccl_root/1: its usr/local/include, its headers' directories and a Darwin root's
