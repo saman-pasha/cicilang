@@ -3443,7 +3443,7 @@ ck_switch_default(T, _) :- \+ compound(T), !, fail.
 ck_switch_default(default(L, S), D) :- !, ( integer(L), D = L ; ck_switch_default(S, D) ).
 ck_switch_default(switch(_, _, _), _) :- !, fail.
 ck_switch_default(T, D) :- arg(_, T, X), ck_switch_default(X, D).
-ck_label_twice(Body, Ln, N) :- findall(L-N0, ( ck_sub_term(X, Body), nonvar(X), X = label(L, N0, _), atom(N0) ), Ls), append(_, [_-N|R], Ls), member(Ln-N1, R), N1 == N, !.
+ck_label_twice(Body, Ln, N) :- findall(L-N0, ( ck_sub_term(X, Body), nonvar(X), X = label(L, N0, _), atom(N0) ), Ls), findall(N0, member(_-N0, Ls), Ns), length(Ns, K), sort(Ns, Ns1), length(Ns1, K1), K1 < K, append(_, [_-N|R], Ls), member(Ln-N1, R), N1 == N, !.
 %% THE ADDRESS OF A REGISTER VARIABLE (1.6.77; C17 6.5.3.2/1, 6.7.1/6), C's: clang's `address of register variable
 %% requested' at the statement that takes it, in the block of its declaration and below, but where a block declares
 %% the name again
@@ -3460,8 +3460,9 @@ ck_register_items([I|Is], R0, Ln) :-
 %% A GOTO OF A LABEL THAT THE FUNCTION DOES NOT HAVE (1.6.76; C17 6.8.6.1/1, [stmt.goto]/1) is clang's `use of undeclared
 %% label', at the function's end as Sema's scope meets it, at the first such goto's line, dead code's too; a label that the
 %% walk did not reach, in dead code, stays the check's own `not_checked'
-ck_undeclared_label(Body) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL),   % a label's address too (1.6.79)
-    \+ ( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), PL0 == PL ) ), Us), msort(Us, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
+ck_undeclared_label(Body) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL) ), Gs), Gs \== [],   % a label's address too (1.6.79)
+    ccl_nm_open('$ck_lnames'), forall(( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), atom(PL0) ), ccl_nm_put('$ck_lnames', PL0, yes)),   % the body's labels in one walk (1.6.196): it was walked whole at every goto
+    findall(Ln-PL, ( member(Ln-PL, Gs), \+ ccl_nm_get('$ck_lnames', PL, _) ), Us), msort(Us, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
 ck_undeclared_label(_).
 ck_seed_merge([], S, S).
 ck_seed_merge([L-St|Bs], S0, S) :- ( select(L-Old, S0, S1) -> ck_merge(Old, St, New), ck_seed_put(S1, L, New, Old, S0, S2) ; S2 = [L-St|S0] ), ck_seed_merge(Bs, S2, S).

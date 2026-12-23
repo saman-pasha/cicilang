@@ -3736,12 +3736,12 @@ dr_file_def_names(F, Ns) :- ( nb_current('$dr_defnames_memo', k(F0, N0)), F0 == 
         nb_setval('$dr_defnames_memo', k(F, Ns)) ).
 dr_ident_run([X|Xs], [X|Ys]) :- dr_ident_code(X), !, dr_ident_run(Xs, Ys).
 dr_ident_run(_, []).
-%% ... a body of the file's own that is not the run's last, for the scans' gate (dr_macro_has/4)
+%% ... a body of the file's own that is not the run's last, for the scans' gate (dr_macro_any_body/2)
 dr_macro_old_body(M, Body) :- nb_current('$dr_xfile', F), atom(F), ( catch(pp_macro_place(M, DF, DL0), _, fail) -> DF == F ; DL0 = none ), dr_file_defs(F, M, Ds), member(d(DL), Ds), ( DL \== DL0 ; \+ dr_macro_body(M, _, _) ), dr_macro_body_line(M, DL, _, Body).
 %% ... the body of the #define at line DL: an object-like one's tokens, or a function-like one's parameters and tokens
-dr_macro_body_line(M, DL, Ps, Body) :- nb_current('$dr_xfile', F), ( nb_current('$dr_bodyl_memo', Mm) -> true ; Mm = [] ),
-    (   memberchk(k(F, M, DL)-E, Mm) -> true
-    ;   ( catch(dr_macro_line_(F, M, DL, E0), _, fail) -> E = E0 ; E = none ), nb_setval('$dr_bodyl_memo', [k(F, M, DL)-E|Mm]) ),
+dr_macro_body_line(M, DL, Ps, Body) :- nb_current('$dr_xfile', F),
+    (   ccl_nm_get('$dr_bodyl_memo', k(F, M, DL), E) -> true
+    ;   ( catch(dr_macro_line_(F, M, DL, E0), _, fail) -> E = E0 ; E = none ), ccl_nm_put('$dr_bodyl_memo', k(F, M, DL), E) ),
     E = m(Ps, Body).
 dr_macro_line_(F, M, DL, m(Ps, Body)) :- dr_file_lines(F, Ss), nth1(DL, Ss, S0), string_codes(S0, C0), atom_codes(M, MC),
     dr_skip_blank(C0, [0'#|C1]), dr_skip_blank(C1, C2), append(`define`, C3, C2), dr_skip_blank(C3, C4), append(MC, B1, C4),
@@ -3755,9 +3755,8 @@ dr_xflat([tok(K, V, LT)|Xs], [tok(K, V, L)|Fs]) :- dr_line_file(LT, L), dr_xflat
 %% a macro of the run with its body's tokens, read once a run: its kind, obj or its parameters; a name that is no macro of
 %% the run asks no table
 dr_macro_body(M, Ps, Body) :- atom(M), pp_key(M, K), nb_getval('$pp_gen', G), nb_current(K, mac(G0, _, _, _)), G0 == G,
-    ( nb_current('$dr_macro_memo', g(G1, Mm)), G1 == G -> true ; Mm = [] ),
-    (   memberchk(M-E, Mm) -> true
-    ;   ( catch(dr_obj_macro(M, B0), _, fail) -> E = m(obj, B0) ; catch(dr_fn_macro(M, Ps0, B0), _, fail) -> E = m(Ps0, B0) ; E = none ), nb_setval('$dr_macro_memo', g(G, [M-E|Mm])) ),
+    (   ccl_nm_get('$dr_macro_memo', M, e(G, E)) -> true
+    ;   ( catch(dr_obj_macro(M, B0), _, fail) -> E = m(obj, B0) ; catch(dr_fn_macro(M, Ps0, B0), _, fail) -> E = m(Ps0, B0) ; E = none ), ccl_nm_put('$dr_macro_memo', M, e(G, E)) ),
     E = m(Ps, Body).
 %% an object-like macro of the run: its body's tokens at their lines of the #define, as a function-like one's (dr_fn_macro/3)
 dr_obj_macro(M, Body) :- atom(M), pp_key(M, K), nb_current(K, mac(G, obj, codes(Cs), _)), nb_getval('$pp_gen', G), catch(pp_macro_place(M, DF, DL), _, fail),
@@ -3781,9 +3780,21 @@ dr_xtok_file(F, Xs, Fs) :- ( nb_current('$dr_xtok_file', k(F0, X0, Fl0)), F0 == 
 dr_used_macros(F, Ms) :- ( nb_current('$dr_used_macros', k(F0, Ms0)), F0 == F -> Ms = Ms0
     ;   dr_tok_file(F, Ts), nb_getval('$pp_gen', G), ( catch(dr_file_def_names(F, DNs), _, fail) -> true ; DNs = [] ),
         findall(M, ( member(tok(id, M, _), Ts), ( pp_key(M, K), nb_current(K, mac(G0, _, _, _)), G0 == G -> true ; memberchk(M, DNs) ) ), Ms1), sort(Ms1, Ms), nb_setval('$dr_used_macros', k(F, Ms)) ).   % ... and the file's own that an #undef took (1.6.188, dr_macro_body_l/4)
-dr_macro_holds(F, Kind) :- nb_setval('$dr_xfile', F), dr_used_macros(F, Ms), member(M, Ms), dr_macro_has(Kind, M, [], 0), !.
-dr_macro_has(Kind, M, Seen, D) :- D < 6, \+ memberchk(M, Seen), ( dr_macro_body(M, _, Body) ; catch(dr_macro_old_body(M, Body), _, fail) ),   % ... a body that a later #define replaced too (1.6.188)
-    ( dr_body_has(Kind, M, Body) -> true ; member(tok(id, M2, _), Body), M2 \== M, D1 is D + 1, dr_macro_has(Kind, M2, [M|Seen], D1) ), !.
+%% EACH MACRO IS ASKED ONCE A KIND (1.6.196; reported by another program's author): the walk asked again at every road to a macro -- six
+%% deep, every identifier of every body -- and four times a file, a kind each, so a file whose macros name one another and hold no
+%% specifier took as long as its macros' uses times the roads below them. The macros that the used ones reach in six steps are found
+%% once a run, a level at a time and each macro at its first level (dr_reached_macros/2), and each kind's answer is kept
+dr_macro_holds(F, Kind) :- nb_setval('$dr_xfile', F), nb_getval('$pp_gen', G),
+    (   ccl_nm_get('$dr_holds', Kind, h(F, G, A0)) -> A = A0
+    ;   dr_reached_macros(F, Ms), ( member(M, Ms), dr_macro_any_body(M, Body), dr_body_has(Kind, M, Body) -> A = yes ; A = no ), ccl_nm_put('$dr_holds', Kind, h(F, G, A)) ), A == yes.
+dr_macro_any_body(M, Body) :- ( dr_macro_body(M, _, Body) ; catch(dr_macro_old_body(M, Body), _, fail) ).   % ... a body that a later #define replaced too (1.6.188)
+dr_reached_macros(F, Ms) :- nb_getval('$pp_gen', G), ( nb_current('$dr_reached', k(F, G, Ms0)) -> Ms = Ms0
+    ;   dr_used_macros(F, Us), ccl_nm_open('$dr_reach_seen'), dr_reach_new(Us, New), dr_reach(New, 1, Ms), nb_setval('$dr_reached', k(F, G, Ms)) ).
+dr_reach([], _, []) :- !.
+dr_reach(Ms, 6, Ms) :- !.
+dr_reach(Ms, D, All) :- findall(M2, ( member(M, Ms), dr_macro_any_body(M, Body), member(tok(id, M2, _), Body) ), Ns), dr_reach_new(Ns, New), D1 is D + 1, dr_reach(New, D1, Rest), append(Ms, Rest, All).
+dr_reach_new([], []).
+dr_reach_new([M|Ms], New) :- ( atom(M), \+ ccl_nm_get('$dr_reach_seen', M, _) -> ccl_nm_put('$dr_reach_seen', M, yes), New = [M|New1] ; New = New1 ), dr_reach_new(Ms, New1).
 dr_body_has(spec, _, Body) :- member(tok(K, W, _), Body), ( K == kw, memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef, struct, union, enum, '_Atomic', '_Thread_local', '__thread', thread_local]) ; K == id, memberchk(W, ['__attribute__', '__attribute']) ), !.
 dr_body_has(tiny, _, Body) :- member(tok(float, X, _), Body), number(X), X =:= 0.0, !.
 dr_body_has(attr, _, Body) :- ( member(tok(id, W, _), Body), memberchk(W, ['__attribute__', '__attribute']) ; append(_, [tok(p, '[', _), tok(p, '[', _)|_], Body) ), !.   % an attribute's opening (1.6.167, dr_uattr_warns/2)
@@ -3806,8 +3817,8 @@ dr_xword_note(_, _, _, []).
 %% - an argument's literal on a line where the preprocessor said a word: the word whose column ends the same literal
 %%   (dr_lit_key/5) is said there in the walk's order with the macro's note, and no more as the file's own.
 %% A line whose literals the scan does not count as the lexer does -- a raw string -- says none of its body
-dr_lit_macro_warns(F, RWs, LWs0, LWs, MWs) :- nb_setval('$dr_lit_memo', []), ( RWs \== [] -> true ; dr_macro_holds(F, lit) ), dr_xtok_file(F, Xs, _), findall(L, member(rw(L, _, _), RWs), RLs),
-    dr_lit_walk(Xs, RLs, [], Items), nb_setval('$dr_lit_memo', []), dr_lit_raw(RWs, LWs0, F, Items, LWs), dr_lit_flat(Items, MWs).
+dr_lit_macro_warns(F, RWs, LWs0, LWs, MWs) :- ccl_nm_open('$dr_lit_memo'), ( RWs \== [] -> true ; dr_macro_holds(F, lit) ), dr_xtok_file(F, Xs, _), findall(L, member(rw(L, _, _), RWs), RLs),
+    dr_lit_walk(Xs, RLs, [], Items), ccl_nm_open('$dr_lit_memo'), dr_lit_raw(RWs, LWs0, F, Items, LWs), dr_lit_flat(Items, MWs).
 dr_lit_walk([], _, _, []).
 dr_lit_walk([tok(K, big(A), LT)|Ts], RLs, Seen, Ws) :- LT = b(_, _, _), memberchk(K, [int, long, llong]), catch(pp_big_unsigned(A), _, fail), !, dr_line_file(LT, L), dr_line_notes(LT, Ns),
     Ws = [w(mnoted(lexw('integer literal is too large to be represented in a signed integer type, interpreting as unsigned', ' [-Wimplicitly-unsigned-literal]'), Ns), none, L)|Ws1], dr_lit_walk(Ts, RLs, Seen, Ws1).
@@ -3826,7 +3837,7 @@ dr_line_written(a(O, _, _)) :- dr_line_written(O).
 dr_lit_one_words(A, Ms) :- nb_setval('$pp_lits', []), ( catch(pp_lit_one(A, A, 0, 0), _, fail) -> true ; true ),   % ... its escapes' range too (1.6.187): a body's literal is lexed where the macro is used, `hex escape sequence out of range' under the macro's note
     nb_getval('$pp_lits', Ls0), nb_setval('$pp_lits', []), reverse(Ls0, Ls), findall(Msg-Fl, member(lit(_, _, Msg, Fl), Ls), Ms).
 %% the string and character literals of a macro's body line, in their order: each one's token, lexed alone, and its spelling
-dr_lit_line(M, BL, Lits) :- nb_getval('$dr_lit_memo', Mm), ( memberchk(k(M, BL)-Lits0, Mm) -> Lits = Lits0 ; ( catch(dr_lit_line_(M, BL, Lits1), _, fail) -> true ; Lits1 = [] ), nb_setval('$dr_lit_memo', [k(M, BL)-Lits1|Mm]), Lits = Lits1 ).
+dr_lit_line(M, BL, Lits) :- ( ccl_nm_get('$dr_lit_memo', k(M, BL), Lits0) -> Lits = Lits0 ; ( catch(dr_lit_line_(M, BL, Lits1), _, fail) -> true ; Lits1 = [] ), ccl_nm_put('$dr_lit_memo', k(M, BL), Lits1), Lits = Lits1 ).
 dr_lit_line_(M, BL, Lits) :- integer(BL), BL > 0, pp_macro_place(M, DF, _), dr_file_lines(DF, Ss), nth1(BL, Ss, S0), string_codes(S0, Cs0), dr_strip_cont(Cs0, Cs, _), dr_lit_spells(Cs, 0' , Sps),
     findall(l(K, V, A), ( member(Sp, Sps), ccl_tokens(Sp, [tok(K, V, _)], _), atom_codes(A, Sp) ), Lits), length(Sps, N), length(Lits, N).
 %% ... each of the preprocessor's words at a line and a column whose literal an argument's token is: said by the walk, in its

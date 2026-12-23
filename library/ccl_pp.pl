@@ -309,9 +309,9 @@ pp_sguard_note(Rest) :-
     (   pp_ws(Rest, R1), pp_word(R1, W, _), W \== [], atom_codes(N, W)
     ->  ( nb_current('$pp_cguards', Gs) -> true ; Gs = [] ),
         (   memberchk(N, Gs) -> nb_getval('$pp_sguard', Ys), ( memberchk(N, Ys) -> true ; nb_setval('$pp_sguard', [N|Ys]) )
-        ;   nb_getval('$pp_sguard_no', Ns), nb_setval('$pp_sguard_no', [N|Ns]) )
+        ;   ccl_log_add('$pp_sguard_no', N) )
     ;   true ).
-pp_sguard_names(Gs) :- nb_current('$pp_sguard', Ys), Ys \== [], !, nb_getval('$pp_sguard_no', Ns0), sort(Ns0, Ns), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Gs0), sort(Gs0, Gs).
+pp_sguard_names(Gs) :- nb_current('$pp_sguard', Ys), Ys \== [], !, ccl_log_list('$pp_sguard_no', Ns0), sort(Ns0, Ns), findall(N, ( member(N, Ys), \+ memberchk(N, Ns) ), Gs0), sort(Gs0, Gs).
 pp_sguard_names([]).
 pp_ndef_cond([tok(p, '!', _), tok(id, defined, _), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)], N) :- ( K == id ; K == kw ), !.
 pp_ndef_cond([tok(p, '!', _), tok(id, defined, _), tok(K, N, _)], N) :- ( K == id ; K == kw ).
@@ -364,22 +364,21 @@ pp_macro_terms([N|Ns], G, Ms) :-
 %% one from an earlier run is simply not this run's -- no walk undefines them
 pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
-    nb_setval('$pp_nnames', 0), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
+    ccl_log_open('$pp_names'), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
-    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), nb_setval('$pp_sguard_no', []),
+    nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), nb_setval('$pp_yield', []), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), ccl_log_open('$pp_sguard_no'),
     nb_setval('$pp_else_taken', []).   % the open conditionals whose #else a false group took, File-Line (1.6.189, pp_else_taken/1)   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
 %% a macro: its parameters (obj for an object-like one; va(N) the variadic
 %% one) and its body -- the codes as defined, the tokens once used
 pp_define(N, Ps, Cs) :- pp_set_macro(N, Ps, Cs), pp_note_run_name(N).   % a name twice is harmless: sorted where read
-%% THE RUN'S MACRO NAMES, A KEY EACH (0.294): the K-th name that the run defines is the value of `$pp_n:K', and
-%% `$pp_nnames' their count, so a #define costs the same whatever the run defined before it. They were one list, the
+%% THE RUN'S MACRO NAMES, A KEY EACH (0.294; ccl_log_add/2 since 1.6.196): a #define costs the same whatever the run defined before it. They were one list, the
 %% value of one global, and `nb_setval/2' copies its whole value: each #define copied every name before it, and a run's
 %% cost grew as the square of its macros -- 2.2 s for 12,684 names, 0.17 s for 3,338. A unit that includes
 %% <openssl/ssl.h>, whose headers define 12,684, took 59 s on a cold store, 56 % of it in `nb_setval/2', and takes 26 s
 %% (the Ambitious session's finding 18); one of 27 glibc headers, 3,338 macros, takes 4 s
-pp_note_run_name(N) :- nb_getval('$pp_nnames', I0), I is I0 + 1, nb_setval('$pp_nnames', I), atom_concat('$pp_n:', I, K), nb_setval(K, N).
-pp_run_names(Ns) :- nb_getval('$pp_nnames', I), findall(N, ( between(1, I, J), atom_concat('$pp_n:', J, K), nb_getval(K, N) ), Ns).
+pp_note_run_name(N) :- ccl_log_add('$pp_names', N).
+pp_run_names(Ns) :- ccl_log_list('$pp_names', Ns).
 %% THE MACROS DEFINED AT THE RUN'S END, AS `-dM' SAYS THEM (1.6.126; clang's -dM with -E): a `#define' a line, sorted by the
 %% name, the body as its line wrote it with one space where it had white space -- the names that the run defined, the
 %% predefined ones, and those of the tables of the headers that it passed, each asked of the table as a use is

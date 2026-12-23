@@ -2209,22 +2209,23 @@ ccl_env_member(_, N) :- ccl_set_has('$ccl_envs', N).
 %% 240,000 keys, the count a read of <thread>'s flattened text asks; the keys are the same. Until 0.184 the last
 %% character was asked with its start free, and sub_atom/5 tried every start, 8 us for a name of 17 characters.
 ccl_set_bucket(Set, N, K) :- atom_chars(N, Cs), Cs = [F|_], last(Cs, L), length(Cs, Len), M is Len mod 7, atomic_list_concat([Set, F, L, M], K).
-ccl_set_has(Set, N) :- atom(N), ccl_set_bucket(Set, N, K), ( nb_current(K, B) -> true ; ccl_set_new_bucket(Set, K), fail ), memberchk(N, B).
+ccl_set_has(Set, N) :- atom(N), ccl_set_bucket(Set, N, K), nb_current(K, B), memberchk(N, B).   % a question makes no bucket (1.6.196)
 ccl_set_add(Set, N) :- atom(N), ccl_set_bucket(Set, N, K), ( nb_current(K, B) -> true ; ccl_set_new_bucket(Set, K), B = [] ), ( memberchk(N, B) -> true ; nb_setval(K, [N|B]) ).
 ccl_set_del(Set, N) :- atom(N), ccl_set_bucket(Set, N, K), ( nb_current(K, B) -> ccl_delete_one(B, N, B1), nb_setval(K, B1) ; true ).
-ccl_set_new_bucket(Set, K) :- nb_setval(K, []), atom_concat(Set, ':keys', KK), ( nb_current(KK, Ks) -> true ; Ks = [] ), nb_setval(KK, [K|Ks]).   % a bucket once made stays (a bare nb_current/2, NOT ccl_global/3: that one runs ccl_ensure_globals first, which is where these sets are first filled -- an endless re-entry that took the machine down)
+ccl_set_new_bucket(Set, K) :- nb_setval(K, []), atom_concat(Set, ':keys', KK), ( nb_current(KK, _) -> true ; ccl_log_open(KK) ), ccl_log_add(KK, K).   % a bucket once made stays (a bare nb_current/2, NOT ccl_global/3: that one runs ccl_ensure_globals first, which is where these sets are first filled -- an endless re-entry that took the machine down)
 ccl_set_adds(_, []).
 ccl_set_adds(Set, [N|Ns]) :- ( atom(N) -> ccl_set_add(Set, N) ; true ), ccl_set_adds(Set, Ns).
 ccl_set_dels(_, []).
 ccl_set_dels(Set, [N|Ns]) :- ( atom(N) -> ccl_set_del(Set, N) ; true ), ccl_set_dels(Set, Ns).
-ccl_set_clear(Set) :- atom_concat(Set, ':keys', KK), ( nb_current(KK, Ks) -> true ; Ks = [] ), ccl_set_clear_(Ks).
+ccl_set_clear(Set) :- ccl_set_keys(Set, Ks), ccl_set_clear_(Ks).
+ccl_set_keys(Set, Ks) :- atom_concat(Set, ':keys', KK), ( nb_current(KK, _) -> ccl_log_back(KK, Ks) ; Ks = [] ).   % the buckets, the newest first, a key an entry (1.6.196): the list of them was copied at each new one
 ccl_set_clear_([]).
 ccl_set_clear_([K|Ks]) :- nb_setval(K, []), ccl_set_clear_(Ks).
 ccl_set_rebuild(Set, Ns) :- ccl_set_clear(Set), ccl_set_adds(Set, Ns).
 %% a name added where it was not there: the add that succeeds only for a new name
 ccl_set_add_new(Set, N) :- atom(N), ccl_set_bucket(Set, N, K), ( nb_current(K, B) -> \+ memberchk(N, B) ; ccl_set_new_bucket(Set, K), B = [] ), nb_setval(K, [N|B]).
 %% every name of the set, bucket after bucket (a snapshot: ccl_save_globals, ccl_seed_read/2)
-ccl_set_list(Set, Ns) :- atom_concat(Set, ':keys', KK), ( nb_current(KK, Ks) -> true ; Ks = [] ), ccl_set_list_(Ks, Ns).
+ccl_set_list(Set, Ns) :- ccl_set_keys(Set, Ks), ccl_set_list_(Ks, Ns).
 ccl_set_list_([], []).
 ccl_set_list_([K|Ks], Ns) :- nb_getval(K, B), append(B, Ns1, Ns), ccl_set_list_(Ks, Ns1).
 %% the global env replaced whole (a file's start, a restore): the set rebuilt from it
