@@ -21596,6 +21596,9 @@ in the first topic (The ccllib gate).
   logical operator, a `!`, or a pointer that no operator makes. It is said after the arms' own words, the conditionals of a statement in the order in which they end; not where
   the operator stands in parentheses. An overloaded operator is one, `cout << b ? "y" : "n"` (the desugaring's word, `cpp_warn_nth/1`); a template says it at its definition
   where the operand's type is known there, and each instance again. It said nothing. `test/c/group196/B/condprec1.c` to `condprec4.cpp`. (1.6.196)
+- THE DESUGARING'S WORDS AMONG THE LOWERING'S (1.6.196; the driver's `dr_merge_by_line/3`): one that clang says at once stands before what a body says at its end, a line further on too, and an
+  error that the desugaring gave before the words that its line says after it, which each error notes (`cpp_rc_err/3`, `'$cpp_rc_said'`, `dr_err_first/3`): `h({{2}}); int x{{4}};` said the
+  second statement's word before the first's error. `test/c/group196/B/errfirst1.cpp`. (1.6.196)
 - THE PRECEDENCE WORDS IN A CONSTANT THAT THE READ FOLDS, AND THE WORDS OF A CONSTANT INITIALIZER'S LIST (1.6.196): an enumerator, an array's bound, a bit-field's width, a
   case's value, a static assertion, and a file's and a static object's initializer say the words of an operator's and a conditional's precedence as a statement does
   (`ccl_comma_walk/2`, `ccl_prec_nth/5`). The items of a file's and a static object's list say them too, with the constants of logical operators and the commas of no effect, each at
@@ -26577,7 +26580,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   macro of the compiler's own header, `char c = INT_MAX;`, noted at this compiler's `library/include/limits.h`, where
   clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); an array parameter's
   `static` bound, which the read drops, so that a null pointer or a smaller array for it says none; in C++, a library's function's candidates and those of an ambiguous call have no notes, a member function's rvalue reference parameter takes
-  an lvalue, `s.rr(i)`, which clang++ refuses, and a word of the desugaring stands before an error on its line, and before another word on it; in C++, a constant
+  an lvalue, `s.rr(i)`, which clang++ refuses, and a word of the desugaring stands before another that clang says at once on its line; in C++, a constant
   call's argument's conversion in a `noexcept`'s operand and of a lambda's call, and an overloaded name's, says none (1.6.196's walk), nor
   a template's default argument in its instance; of a template's own text (1.6.196), a constructor's, a
   lambda's, a local class's and a variable template's words at the definition, and every word of a text that holds an error, which is

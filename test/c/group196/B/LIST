@@ -216,3 +216,4 @@ initcomma|r|initcomma1.c|
 commaconv|w|commaconv1.c|
 commaconv|w|commaconv2.cpp|
 cearg|w|cearg3.cpp|
+errfirst|w|errfirst1.cpp|
