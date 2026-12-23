@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.195 the versions are: the module 1.6.195 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 322 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 349 (`ccl_lowering_version/1`,
+At 1.6.196 the versions are: the module 1.6.196 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 323 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 350 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -25,6 +25,7 @@ sh test/flow.sh
 sh test/reader.sh
 sh test/compile.sh
 sh test/driver.sh
+sh test/lists.sh
 sh test/objects.sh
 sh proof/run.sh
 sh test/cross.sh
@@ -651,6 +652,8 @@ test/reads.pl, reads.sh     how each header of a file was read (1.6.166): raw or
 test/reader.pl, reader.sh   the reader's gate
 test/compile.pl, compile.sh the compiler's gate
 test/driver.sh              the command's gate
+test/lists.sh               the lists' gate (1.6.196): each line of test/c/GROUP/AREA/LIST, a program held to clang's own
+                            words, exit status and output, or to its .expect where clang cannot judge
 test/abisig.awk             an IR text's calling conventions, a line a function, for the driver gate (0.244)
 test/symnet.sh              the Itanium symbols that a compiler's IR of each file defines or declares, a line a file
                             (1.6.171): the driver gate runs it with cicilang++ over test/cpp/symnet_*.cpp and holds the
@@ -898,6 +901,8 @@ test/c/ownread/             the program's own headers read as clang reads them i
                             such headers over <sys/types.h>; nt1.c and nt2.c, a header two deep that names the includer's typedef,
                             the second with the GNU word of its read alone; hk1.c, a header whose own read takes its header in
                             place, over the store; for the driver gate
+test/c/group196/            the whole Not done list (1.6.196): a directory an area, A to K, each with its LIST, the lines of
+                            test/lists.sh, and the programs and headers that the lines name
 test/c/group191/            a group of Not done (1.6.191), each file against clang 23: en, an enumerator before a literal; at,
                             attributes' arguments that the table has no form for; sz, a sizeof's operand's words; an, C++'s
                             anonymous struct; fp, a floating value for a pointer; nt, a bracket's note; us, a logical operator's
