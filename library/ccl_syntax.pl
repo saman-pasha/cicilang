@@ -944,9 +944,9 @@ ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_sco
 ccl_tag_kind(_, N, S, S) :- ccl_lang(cpp), ( N == tuple_size ; S = [tok(p, '::', _), tok(id, tuple_size, _)|_] ), \+ nb_current('$ccl_lib_unit', yes), !, nb_setval('$ccl_own_tuple_size', yes).   % the program's own tuple protocol, asked of a binding over a plain struct (1.6.196, ccl_bindings_decl/5)
 ccl_tag_kind(K, N, S, S) :- nb_setval('$ccl_tag_was', none), ( ccl_lang(c), atom(N), \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, P, L)|_] -> ccl_tag_kind_(K, N, P, L) ; true ).
 ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( nb_current('$ccl_tag_kinds', Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
-    (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \== K -> ccl_here(F, _), ( ccl_rc_on, P == '{', D =:= 0, nb_current('$ccl_tag_defs', Df), memberchk(N, Df) -> true ; ccl_refuse_noted_on(F, L, ['use of \'', N, '\' with tag type that does not match previous declaration'], [n(F0, L0, ['previous use is here'])]) ), nb_setval('$ccl_tag_was', K0)   % ... a file's second definition is the walk's (ccl_redef_tag/8), which says its redefinition too
-    ;   Own == yes -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; nb_setval('$ccl_tag_kinds', [t(D, N, K, F, L)|Es1]) )   % its last declaration's place, clang's `previous use'
-    ;   true ), ( P == '{', D =:= 0 -> ( nb_current('$ccl_tag_defs', Df0) -> true ; Df0 = [] ), nb_setval('$ccl_tag_defs', [N|Df0]) ; true ).
+    (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \== K -> ccl_here(F, _), ccl_refuse_noted_on(F, L, ['use of \'', N, '\' with tag type that does not match previous declaration'], [n(F0, L0, ['previous use is here'])]), nb_setval('$ccl_tag_was', K0)   % ... the redefinition of a file's second definition is the walk's (ccl_redef_tag/6)
+    ;   Own == yes, \+ ( P == '{', nb_current('$ccl_tag_defs', Df), memberchk(D-N, Df) ) -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; nb_setval('$ccl_tag_kinds', [t(D, N, K, F, L)|Es1]) )   % its last declaration's place, clang's `previous use'
+    ;   true ), ( P == '{' -> ( nb_current('$ccl_tag_defs', Df0) -> true ; Df0 = [] ), nb_setval('$ccl_tag_defs', [D-N|Df0]) ; true ).
 ccl_tag_innermost([], _, _, _, B, B) :- B \== none.
 ccl_tag_innermost([E|Es], N, D, Own, B0, B) :- ( E = t(D1, N, _, _, L1), ( D1 =:= 0 -> true ; D1 =< D, nb_getval('$ccl_tag_line', L), L1 < L ), ( Own == yes -> D1 =:= D ; true ), ( B0 == none -> true ; B0 = t(D2, _, _, _, _), D1 > D2 ) -> B1 = E ; B1 = B0 ), ccl_tag_innermost(Es, N, D, Own, B1, B).
 %% ... and a use that is refused is one of the earlier kind, as clang goes on
@@ -2384,7 +2384,7 @@ ccl_redef_members([M|Ms], F, L) :- ( M = member(T, _, _) -> ccl_redef_tags(T, F,
 ccl_redef_tag(_, Tag, _, _, _, yes) :- \+ ( atom(Tag), Tag \== anon ), !.
 ccl_redef_tag(K, Tag, Body, F, L, New) :-
     (   ccl_redef_seen(tag, Tag, d(K0, B0))
-    ->  (   K0 \== K -> ccl_refuse_on(F, L, ['use of \'', Tag, '\' with tag type that does not match previous declaration'], prev(use, Tag, L)), ( memberchk(enum, [K0, K]) -> true ; ccl_refuse_on(F, L, ['redefinition of \'', Tag, '\''], prev(tag, Tag, L)) ), New = no   % (an enum's and another's are two tags after it, 1.6.196)
+    ->  (   K0 \== K -> ( memberchk(enum, [K0, K]) -> true ; ccl_refuse_on(F, L, ['redefinition of \'', Tag, '\''], prev(tag, Tag, L)) ), New = no   % (an enum's and another's are two tags after it, 1.6.196)
         ;   \+ ccl_c_at_least(23) -> ccl_refuse_on(F, L, ['redefinition of \'', Tag, '\''], prev(tag, Tag, L)), New = no
         ;   ccl_redef_same_body(K, B0, Body) -> New = no
         ;   ccl_refuse_on(F, L, ['type \'', K, ' ', Tag, '\' has incompatible definitions'], prev(incompatible, Tag, L)), ( K == enum -> New = yes ; New = no ) )

@@ -5548,9 +5548,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   compared, and each other form was built. The parser notes each definition and lone declaration by its scope's depth
   (`ccl_tag_kind//2`, `'$ccl_tag_kinds'`), a block's go with its scope (`ccl_tag_kinds_leave/1`), a definition is held
   to its own scope's and a use to the innermost's, and goes on as one of the first's kind (`ccl_tag_kind_was//2`); a
-  library header's tags are not noted, the note stands at the tag's last declaration, and a file's second definition
-  is the walk's word with its redefinition's (`ccl_redef_tag/8`), but an enumeration's and another's, two tags after
-  the error. (`group196/D` tagkind.)
+  library header's tags are not noted, the note stands at the tag's last declaration, a second definition none, and a
+  second definition has the walk's `redefinition of 'S'` after it (`ccl_redef_tag/6`), but an enumeration's and
+  another's, two tags after the error. (`group196/D` tagkind.)
 
 - A TYPEDEF DECLARED AGAIN WITH AN ALIGNMENT OF ITS OWN IS ANOTHER TYPE FROM THERE ON (1.6.196; GCC's `aligned` on a typedef,
   which clang's Sema puts on the later declaration, a use meaning the last one before it; `ccl_typedef_vers/2`,
