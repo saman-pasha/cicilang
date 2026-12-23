@@ -136,3 +136,14 @@ tmplnames|w|tn3.cpp|
 tmplnames|w|tn4.cpp|
 tmplnames|w|tn5.cpp|
 tmplnames|r|tn6.cpp|-std=c++20
+enumstop|w|es1.c|
+enumstop|w|es2.c|
+enumstop|w|es3.c|
+enumstop|w|es4.c|
+enumstop|w|es5.c|
+enumstop|w|es6.cpp|
+enumstop|f|es7.c|
+mixedstop|w|sm1.c|
+mixedstop|w|sm2.c|
+mixedstop|w|sm3.c|
+mixedstop|w|sm4.cpp|

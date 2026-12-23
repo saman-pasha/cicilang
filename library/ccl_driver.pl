@@ -717,15 +717,23 @@ dr_fw_missing_note_m(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat
 %% at the user's line, with a note of the stopped read, where clang says `./syn.h:1:35: error: expected expression'. A
 %% library header's stop is the note's as before (dr_unread_notes/2); in C++ the same since 1.6.196, its own headers the file's text too
 dr_own_header_stop(unit(Is)) :- member(I, Is), dr_own_stop_in(I, P, Ln, N), !,
-    ( catch(( dr_file_tokens(P, Ts0), dr_own_stop_tokens(Ts0, Ln, Ts), dr_syn_stop(Ts, N, L, Ps) ), _, fail) -> dr_error(P, L, Ps), ignore(dr_match_note(P, Ts, L, Ps)) ; dr_error(P, Ln, ['syntax error: could not read this item (gave up near line ', N, ')']) ).   % ... IN CLANG'S WORDS WHERE THE FILE'S WOULD BE (1.6.188, dr_syn_stop/4 over the header's tokens): `int y = ;' is `expected expression'
+    ( nb_current('$ccl_own_stuck', Ts2), Ts2 = [_|_], catch(dr_mixed_stop(Ts2, F2, L2, Ps2), _, fail) -> dr_error(F2, L2, Ps2) ; catch(( dr_file_tokens(P, Ts0), dr_own_stop_tokens(Ts0, Ln, Ts), dr_syn_stop(Ts, N, L, Ps) ), _, fail) -> dr_error(P, L, Ps), ignore(dr_match_note(P, Ts, L, Ps)) ; dr_error(P, Ln, ['syntax error: could not read this item (gave up near line ', N, ')']) ).   % ... IN CLANG'S WORDS WHERE THE FILE'S WOULD BE (1.6.188, dr_syn_stop/4 over the header's tokens): `int y = ;' is `expected expression'
 %% ... ITS WALK FROM THE ITEM THAT THE READ STOPPED IN (1.6.189; the file's own stop walks the stuck item's tokens, '$ccl_stuck'):
 %% the header's tokens from the item's line on, then the whole header where that walk finds no fault. The walk over the whole
 %% header met its items that the read had taken, and read `for (size_t i = 0; ...)' of a function before the stop as two values
 %% side by side, `expected ';' in 'for' statement specifier' at the for's line, where the stop was a struct's at the header's end
 dr_own_stop_tokens(Ts0, Ln, Ts) :- integer(Ln), dr_toks_from(Ts0, Ln, Ts1), Ts1 \== [], Ts = Ts1.
 dr_own_stop_tokens(Ts, _, Ts).
+%% ... AND A STOP IN AN ITEM THAT TWO FILES WRITE (1.6.198): `typedef struct in { int w; } in_t' as a header's last line, the includer's
+%% next item after it, is `expected ';' after top level declarator' at the header's line. The stopped item's tokens carry their files
+%% (ccl_line_plain/3): the first file's, on their lines, and the next file's first one on a line of its own after them; a fault at that
+%% line is the next file's. The words were the syntax error's, a line's number of one file asked of another's tokens
+dr_mixed_stop([tok(K, V, C)|Ts0], F, L, Ps) :- ccl_line_plain(C, H, _), dr_mixed_part([tok(K, V, C)|Ts0], H, 0, Ts, N, T), dr_syn_types_note(H), dr_syn_stop(Ts, N, L0, Ps), Ps \== ['expected ''}'''],
+    ( L0 == N -> T = tok(_, _, C1), ( ccl_line_plain(C1, F, L) -> true ; nb_getval('$ccl_src_file', F), L = C1 ) ; F = H, L = L0 ).
+dr_mixed_part([tok(K, V, C)|R], H, M0, [tok(K, V, L)|Ts], N, T) :- ccl_line_plain(C, H1, L), H1 == H, !, M1 is max(M0, L), dr_mixed_part(R, H, M1, Ts, N, T).
+dr_mixed_part([T|_], _, M, [tok(K, V, N)], N, T) :- T = tok(K, V, _), N is M + 1.
 dr_toks_from([], _, []).
-dr_toks_from([T|Ts], Ln, R) :- ( T = tok(_, _, L), integer(L), L < Ln -> dr_toks_from(Ts, Ln, R) ; R = [T|Ts] ).
+dr_toks_from([T|Ts], Ln, R) :- ( T = tok(_, _, L), integer(L), ( L < Ln ; L >= 67108864, Ln < 67108864 ) -> dr_toks_from(Ts, Ln, R) ; R = [T|Ts] ).   % ... past the tokens of a piece put in place, whose lines carry their file (1.6.198)
 dr_own_stop_in(include(_, _, file(P0, _, partial(U, line(Ln), near(N)))), P, Ln, N) :- catch(ccl_own_header(P0), _, fail), !, dr_flat_stop_file(U, P0, Ln, N, P).
 dr_own_stop_in(include(_, _, file(P, _, U)), Q, Ln, N) :- catch(ccl_own_header(P), _, fail), ( U = unit(Js) ; U = partial(unit(Js), _, _) ), member(J, Js), dr_own_stop_in(J, Q, Ln, N).
 %% ... AT THE FILE OF THE STOP IN A READ THAT HELD THE TEXT OF OTHER HEADERS (1.6.189; ccl_flat_stop_note/6, '$flat_stop'/1): the read of a header
@@ -1509,6 +1517,7 @@ dr_syn_walk([tok(p, '}', L), T|_], _, [i(Hi)|St1], _, _, L, Ps) :- dr_syn_begin(
 dr_syn_walk([tok(p, ')', _), tok(kw, Q, L), T|_], _, [p(_), r(_)|_], H, _, L, ['expected '';'' at end of declaration list']) :- ccl_lang(cpp), H \== [], memberchk(Q, [const, volatile]), dr_syn_fn_value(T), \+ dr_syn_decl_word(T), !.   % a member function's qualifier before a value, `int f() const 1;' (1.6.93)
 dr_syn_walk([tok(id, _, _), T|R], s(tok(p, B, _), _, _), [e(_)|_], _, _, L, ['expected ''= constant-expression'' or end of enumerator definition']) :- memberchk(B, ['{', ',']),
     T = tok(K, X, L), K \== id, \+ ( K == p, memberchk(X, ['=', ',', '}']) ), \+ ( X == '[', R = [tok(p, '[', _)|_] ), !.   % an enumerator's name before what is no `=', `,' or `}' (1.6.189; clang's ParseEnumBody): `FOO(1)', `A 3', `A;'
+dr_syn_walk([V, tok(p, '(', _), tok(p, C, L)|_], _, [e(_)|_], _, _, L, ['expected expression']) :- memberchk(C, ['}', ']', ';']), V = tok(K, _, _), dr_syn_lit(K), !.   % a call of a literal in an enumerator, `A = 1 ( }' (1.6.198)
 dr_syn_walk([V, T|R0], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !, nb_setval('$dr_syn_rest', [T|R0]).   % the tokens from the stop on, for its bracket's note (1.6.191, dr_match_note/4)
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec_in(T, P, St, H, R1), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)
@@ -1528,7 +1537,7 @@ dr_syn_side([p(F)|_], V, T, _, _, L, ['expected '';'' in ''for'' statement speci
 dr_syn_side([i(_)|_], V, T, _, _, L, ['expected ''}''']) :- dr_syn_begin(T), \+ dr_syn_joined(V, T), T = tok(_, _, L), !.   % a C++ list's braces where they are surely a list's (1.6.93); the others are u(H), with no stop in them
 dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile, other, grp, for3]), dr_syn_pair(K, V, T), T = tok(_, _, L), !.   % two values side by side in a parenthesis (1.6.93)
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
-dr_syn_side([e(_)|_], V, T, _, _, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), dr_syn_value(T), T = tok(K, _, L), K \== id, !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191): at the literal's line, as clang
+dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.198): at that token's line, as clang
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
 dr_syn_side([b|_], V, T, [], _, L, Ps) :- dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !, dr_syn_end_words(H, Ps).
@@ -2112,6 +2121,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current(
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_enum_more', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
     ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_value_comma(File, V0) ; true ), dr_error(File, L, ['expression is not an integer constant expression']), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
     ( nb_current('$dr_enum_more', more(R1, So1)) -> nb_setval('$dr_enum_more', none), catch(dr_syn_enum_more(R1, 1, So1, File), _, true) ; true ).
+dr_diag(_, syntax_error(cicilang_ast(_, line(_), _)), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_mixed_stop(Ts, F, L, Ps), _, fail), !, dr_error(F, L, Ps).   % an item that two files write (1.6.198)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps), ignore(dr_match_note(File, Ts, L, Ps)).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, _, near(N))), _) :- dr_later_missing(File, N, LI, Spec), dr_no_tokens_between(File, N, LI), !, nb_setval('$dr_later_said', yes), dr_missing_include(File, unit([include(LI, Spec, missing)])).   % the stop that asks for the token after a missing #include: clang's fatal error alone (1.6.188, dr_stop_then_missing/1)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N))), _) :- !, dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).

@@ -2269,6 +2269,10 @@ ccl_line(L, S, S) :- S = [tok(_, _, L)|_].
 ccl_peek(K, V, S, S) :- S = [tok(K, V, _)|_].
 ccl_far(L) :- nb_getval('$ccl_far', F), ( L > F -> nb_setval('$ccl_far', L) ; F >= 67108864, L < 67108864 -> nb_setval('$ccl_far', L) ; true ).   % a file put in place left, its lines' numbers past every other's (1.6.196)
 ccl_farthest(L) :- nb_getval('$ccl_far', L).
+%% ... AT AN ITEM'S FIRST TOKEN OF ANOTHER FILE THAN THE FARTHEST'S (1.6.198): a header's numbers after those of a piece put in place in it
+%% are smaller, and `gave up near line 1' stood for a later line, so that no walk of the stop's words reached the fault
+ccl_far_item([tok(_, _, L)|_]) :- integer(L), nb_getval('$ccl_far', F), L < F, F >> 26 =\= L >> 26, !, nb_setval('$ccl_far', L).
+ccl_far_item(_).
 
 %% THE ITEM LOOP, EACH ITEM IN A SCOPE THAT BACKTRACKS: cocolog reclaims the heap on backtracking only (no
 %% collector), so a header's parse kept every item's intermediates until the run ended -- 700 MB for <vector>'s 442
@@ -2287,7 +2291,7 @@ ccl_farthest(L) :- nb_getval('$ccl_far', L).
 ccl_externals(Env, Items, S0, S) :-
     (   S0 = [tok(pp, T, _)|S1], ccl_line_marker(T) -> ccl_externals(Env, Items, S1, S)   % clang -E's `# 93 "file"', dropped
     ;   S0 = [tok(pragma, D, PgL)|S1], D = dst(_) -> ccl_pa_ended(D, PgL), nb_setval('$ccl_dst', D), ccl_externals(Env, Items, S1, S)   % the pragmas that the items after it take (1.6.196, ccl_dst_pass/3)
-    ;   ccl_hoist_open(H0),
+    ;   ccl_far_item(S0), ccl_hoist_open(H0),
         (   nb_setval('$ccl_vec', none), nb_setval('$ccl_as', []), nb_setval('$ccl_mode', none), ccl_layout_clear, nb_setval('$ccl_envlog', []), \+ \+ ( ccl_item_line_at(S0), phrase(ccl_external(Env, Env1, I), S0, S2), ccl_env_sync(Env, Env1), ccl_item_length(S0, S2, N), nb_setval('$ccl_item', item(I, N)), ccl_uses_keep )
         ->  nb_getval('$ccl_item', item(I0, N)), nb_setval('$ccl_item', none), ccl_hoist_close(H0, I0, I), ccl_skip(N, S0, S1),
             ccl_externals(genv, More, S1, S), ccl_splice(I, More, Items)
@@ -2321,7 +2325,7 @@ ccl_stream_toks(E, K, Ts) :- atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts).
 ccl_stream_unit(E, P, Ts, unit(Items), Info) :-
     nb_getval('$ccl_file', F0), nb_getval('$ccl_far', Far0), nb_getval('$ccl_expansions', Ex0), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ),
     nb_setval('$ccl_file', P), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []), nb_setval('$ccl_sent', E), ccl_reading_push(P),
-    ccl_ctext_now(Q0), phrase(ccl_externals(genv, Is0), Ts, Rest), ccl_unhole_items(Q0, Is0, Is1), ccl_rest_info(Rest, Info0), ccl_plain_lines(Info0, Info), ccl_expansions_tail(Is1, Items),   % its notes of a constant that the read folds are the text's, each with its file (1.6.196): a header's stood at its own unit's end, which no road says
+    ccl_ctext_now(Q0), phrase(ccl_externals(genv, Is0), Ts, Rest), ( Rest = [_|_], nb_current('$ccl_own_stuck', []) -> nb_setval('$ccl_own_stuck', Rest) ; true ), ccl_unhole_items(Q0, Is0, Is1), ccl_rest_info(Rest, Info0), ccl_plain_lines(Info0, Info), ccl_expansions_tail(Is1, Items),   % its notes of a constant that the read folds are the text's, each with its file (1.6.196): a header's stood at its own unit's end, which no road says
     nb_setval('$ccl_file', F0), nb_setval('$ccl_far', Far0), nb_setval('$ccl_expansions', Ex0), nb_setval('$ccl_sent', E0), ccl_reading_pop(P).
 %% the read of a header of the program's own took its run's configuration at an #include of it (0.298, ccl_inc_cfg_at/2),
 %% one other than the header's own: the store, which reads such an #include under the header's, keeps no such read

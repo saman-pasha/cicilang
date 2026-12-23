@@ -1774,6 +1774,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   type int, a member that is not there and `static int *ip = "x";` in a header that no code uses built with no word. In C;
   C++'s own headers are the unit's items. The driver gate's check of `test/c/laterwords`; `test/c/group196/A/hu1.c` to
   `hu4.c`. (1.6.36, 1.6.188, 1.6.196)
+- A STOP IN AN ITEM THAT TWO FILES WRITE, AND A STOP IN A HEADER THAT A HEADER INCLUDES (1.6.198): `typedef struct in { int w; }
+  in_t` with no `;` as a header's last line, the includer's next item after it, is `expected ';' after top level declarator`
+  at the header's line, as `int x` is, and `int x =` before the includer's `;` `expected expression` at the includer's.
+  `dr_mixed_stop/4` walks the stopped item's tokens, whose lines carry their files: the first file's on their lines, and the
+  next file's first one on a line of its own after them, at which a fault is the next file's. The tokens are the stopped
+  read's (`'$ccl_stuck'`) or, in an own header, the first stop's (`'$ccl_own_stuck'`, `ccl_stream_unit/5`). A piece
+  that a header puts in place is named itself, where the header's `#include` line was. THE FARTHEST
+  LINE (`ccl_far/1`) starts anew at an item whose file is another than its own (`ccl_far_item/1`): after a piece put in
+  place in a header, whose lines' numbers are greater, every later stop of the header said `gave up near line 1` and no
+  words of clang's. All were `syntax error: could not read this item`. `test/c/group196/A/sm1.c` to `sm4.cpp`. (1.6.198)
 - A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2; `dr_fndef_stop/3`,
   `dr_fd_walk/5`): GNU C's nested function, which clang refuses, was `syntax error: could not read this item`; it is
   clang's `function definition is not allowed here` at its `{`, in C and C++. The stopped read's tokens are walked with
@@ -1812,7 +1822,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   between an enumeration's two names `missing ',' between enumerators`, and between an enumerator's value and a literal after
   it, `A = 1 2`, `expected '}' or ','` at the literal's line, in C and in C++ (1.6.191, `dr_syn_side/7`; it was `syntax
   error: could not read this item`; `test/c/group191/en1.c` to `en5.c`, `en1.cpp`, `en2.cpp`, the driver gate's check of
-  1.6.191). A statement's first token is a statement's or a
+  1.6.191); a `;`, a `)`, a `]`, a `{` or a keyword after such a value, `A = 1 ;`, `A = 1 int`, says the same at that token's
+  line -- a cast's `)` before `sizeof` or `true` is none --, and a call of a literal that a bracket cuts, `A = 1 ( }`, `expected
+  expression` (1.6.198; `test/c/group196/A/es1.c` to `es7.c`). A statement's first token is a statement's or a
   declaration's keyword, a `}`, or a name on a later line; after a call's `)` it is on a later line and no word that a
   function's head takes after its parameters (`const`, `override`, `final`, `noexcept`, `try`, `requires`, an
   attribute). The tokens' end after a statement's value in a block is its `;` first; with a block or a record open,
@@ -25893,9 +25905,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `ccl_undecl_operand/1`); a global's initializer that is no constant and one after it say the first alone, as the lowering
   stops at its first error (1.6.183's record).
 - WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): the run stops at its first directive's error, where clang says each
-  (`#else after #else` twice, an own header's open `#if` and the includer's stray `#endif`); and an enumerator's value before a
-  stray token that is no literal, `A = 1 (`, keeps the walk's other words (`A = 1 2` says clang's `expected '}' or ','` since
-  1.6.191).
+  (`#else after #else` twice, an own header's open `#if` and the includer's stray `#endif`); and an enumerator's stop says its
+  first error alone, `enum { A = 1 ( };` and `enum { A = 1 {, B };`, where clang's skip to the next `,` or `}` runs into the
+  file's end and says three more (1.6.198).
 - WHAT THE STREAM OF 1.6.196 LEAVES (the Preprocessor's topic of the user's file, the Includes topic): SWI-Prolog's `pl-thread.c` under
   the probe's stubs is answered in 62 s on a loaded box where clang takes 0.2 s, 24 s of it the read and 15 s the scans of the
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A
