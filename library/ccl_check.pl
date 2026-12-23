@@ -273,8 +273,10 @@ ck_sys_fns(_) :- nb_setval('$ck_sys_fns', []).
 %% buffer is a move, its read of one by value a move out, its drop drops each element (ccllib_element/3 marks the
 %% instance trusted(N)). The program's calls of it are checked by its signature, as every call is
 ck_trusted_fn(Name) :- ccl_lang(cpp), ck_implicit_assign_fn(Name), !.   % ... and a class's implicit assignment (1.6.196), whose body the program did not write: it copies what a struct's assignment copies, `a borrow stored where it cannot be followed: '$src'' over a class with a plain pointer
+ck_trusted_fn(Name) :- ccl_lang(cpp), ck_implicit_copy_fn(Name), !.   % ... its implicit copy and move constructors too: `struct P { const char *n; std::string s; }; P b = a;' (1.6.196); the new object holds what its source holds (ck_flow_store/4)
 ck_trusted_fn(Name) :- atom(Name), nb_current('$ccl_instances', Is), member(trusted(N), Is), atom_concat(N, '_', P), sub_atom(Name, 0, _, _, P), !.
 ck_implicit_assign_fn(N) :- atom(N), catch('$cpp_implicit_assign'(_, _, N), _, fail), !.
+ck_implicit_copy_fn(N) :- atom(N), catch('$cpp_implicit_copy'(_, _, N), _, fail), !.
 
 %% ---- state: frames of Key-State, innermost first; with each frame its defers ----------
 ck_function(L, Ret, Name, Params0, Body0) :-
@@ -984,6 +986,9 @@ ck_null(long(0)).
 ck_null(uint(0)).
 ck_null(ulong(0)).
 ck_null(ccast(_, _, E)) :- ck_null(E).
+ck_null(E) :- ccl_lang(c), ck_null_ice(E), catch(( ccl_const_eval(E, V), \+ ccl_nonice(E) ), _, fail), V == 0, !.   % C's integer constant expression of value 0 (1.6.196, 6.3.2.3/3): `int *p = 1 - 1;' in a function was `plain pointer not consumed', new memory
+%% ... the forms that a constant expression takes, an enumerator's name among them (ccl_const_eval/2 asks the locals first)
+ck_null_ice(E) :- nonvar(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [chr, bin, neg, pos, not, bitnot, cond]) ).
 ck_minus_one(cast(T, X)) :- ( X == neg(int(1)) ; X == int(-1) ; X == neg(long(1)) ), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer type's `(T)-1' (1.6.97, ck_null_test/3)
 %% C++ (M6): the check sees a reference as the pointer it is -- a parameter a
 %% borrow, a local bound to an lvalue a borrow of its address (an anchor, an
@@ -3719,6 +3724,9 @@ ck_expr(call(id(F), Args), St0, St) :- nb_current('$ccl_ovl', Os), Os \== [], cc
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
 ck_expr(call(id(F), [A0, B]), St0, St) :- ccl_lang(cpp), ck_implicit_assign_fn(F), !, ( A0 = addr(A) -> true ; A = deref(A0) ), ck_expr(assign('=', A, B), St0, St).   % A CLASS'S IMPLICIT ASSIGNMENT IS THE ASSIGNMENT OF THE WHOLE OBJECT (1.6.196): what it holds follows it as a struct's does
+ck_expr(call(id(F), [addr(id(N)), B]), St0, St) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_is_local(N), !, ck_expr(assign('=', id(N), B), St0, St).   % ... and its implicit copy constructor a declaration's initialization of a local by the whole object (1.6.196)
+ck_expr(call(id(F), [D, B]), St0, _) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_strip_move(B, E), ck_path(E, P), ck_under_states(St0, P, Ps), member(_-borrow(X), Ps), ck_short_lived(X), !,   % ... elsewhere, in new memory, a member's or an element's place, what a local's end would leave dangling is not stored
+    ck_fail(borrow_stored, X, call(id(F), [D, B])).
 ck_expr(call(id(F), [addr(_)]), St, St) :- ck_lib_dtor(F), !.   % a library object's destructor reads nothing it holds (0.216)
 ck_expr(call(id(F), [A0|As]), St0, St) :- ck_lib_replacing(F, A0, St0, Obj), !,   % what it held replaced: not read (0.216)
     ( A0 = addr(P0), ck_path(P0, _) -> St0a = St0 ; ck_expr(A0, St0, St0a) ), ck_args_(As, id(F), 2, St0a, St1), ck_throw_point(id(F), St1), ck_lib_replace(Obj, F, [A0|As], St0, St1, St).
