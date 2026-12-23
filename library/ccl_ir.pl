@@ -97,7 +97,7 @@ ccl_lowering_version(351).   % 351 (1.6.197): a stage of the Not done work (HIST
 
 ccl_ir_units(Units00, IR) :-
     ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
-    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_wowners', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
@@ -4555,10 +4555,24 @@ ir_prec_cmp(bin(C, _, _), C) :- memberchk(C, ['==', '!=', '<', '>', '<=', '>='])
 %% a comparison [-Wmemsize-comparison]' with two notes; and a null pointer for a parameter that GCC's nonnull names -- the C library's
 %% header's too -- `null passed to a callee that requires a non-null argument [-Wnonnull]', held to the body's end. None said a word
 ir_worded_call(N, size) :- memberchk(N, [memcmp, bcmp, strncmp, strncasecmp, memset, '__builtin_memset', memcpy, memmove, strncpy, strncat, strndup, strlcpy, strlcat]), !.
+ir_worded_call(N, static) :- \+ ccl_lang(cpp), atom(N), catch(( ccl_declared(N, T), ccl_resolve_type(T, fn(_, Ps, _)) ), _, fail), member(P, Ps), arg(1, P, PT), ir_bounded_param(PT, _, _), !.
 ir_worded_call(N, nonnull(Is)) :- atom(N), catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, nonnull(Is)), !.
-ir_call_words(N, C, Args) :- \+ ccl_lang(cpp), ( memberchk(N, [memset, '__builtin_memset']), Args = [_, X, Z], Z == int(0), \+ X = int(0), \+ X = chr(0) -> ir_warn(fmt(C, arg(3), memset0)) ; true ),
+ir_call_words(N, C, Args) :- \+ ccl_lang(cpp), ( ir_worded_call(N, static) -> ir_static_args(N, C, Args) ; true ), ( memberchk(N, [memset, '__builtin_memset']), Args = [_, X, Z], Z == int(0), \+ X = int(0), \+ X = chr(0) -> ir_warn(fmt(C, arg(3), memset0)) ; true ),
     ( ir_worded_call(N, size), ( N == strndup -> I = 2 ; N == memset -> fail ; I = 3 ), nth1(I, Args, bin(Op, _, _)), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '&&', '||']) -> ir_warn(fmt(C, arg(I), memcmp_size(N))) ; true ),
     ( ir_nonnull_places(N, Args, Is) -> forall(( member(I1, Is), nth1(I1, Args, A), catch(ir_null_operand(A), _, fail) ), ir_warn(fmt(C, arg(I1), fort_nonnull))) ; true ).
+%% AN ARGUMENT FOR `int x[static 3]' (1.6.196; C17 6.7.6.3/7, clang's CheckStaticArrayArgument): a null pointer constant is `null passed to a
+%% callee that requires a non-null argument', an array of fewer elements `array argument is too small; contains 2 elements, callee
+%% requires at least 3 [-Warray-bounds]', one of another element's type by its bytes, with clang's note at the parameter. The read
+%% keeps no `static' of a bound, so each is a candidate for a parameter of any bound, and the driver finds the word among the
+%% declaration's tokens (dr_static_param/5). Each built with no word
+ir_bounded_param(T, B, E) :- ( T = arr(B, E) -> B \== none ; T = base(_, [typedef(_)]), ccl_resolve_type(T, arr(B, E)), B \== none ).
+ir_static_args(N, C, Args) :- ccl_declared(N, T), ccl_resolve_type(T, fn(_, Ps, _)), forall(( nth1(I, Ps, P), arg(1, P, PT), ir_bounded_param(PT, B, E), nth1(I, Args, A), catch(ir_static_arg(A, B, E, K, H, Nd), _, fail) ), ir_warn(fmt(C, call, sarr(K, H, Nd, I)))).
+ir_static_arg(A, _, _, null, 0, 0) :- ir_null_operand(A), \+ ( A = cast(CT, _), \+ ccl_resolve_type(CT, ptr(_, base(_, [void]))) ), !.
+ir_static_arg(A, B, E, K, H, Nd) :- ccl_const_eval(B, N), ir_uncast(A, A1), ( A1 = str(Cs) -> length(Cs, HN0), HN is HN0 + 1, HE = base([], [char]) ; ccl_type_of(A1, AT), ccl_resolve_type(AT, arr(HB, HE)), ccl_const_eval(HB, HN) ), ccl_resolve_type(E, E1), ccl_resolve_type(HE, HE1),
+    (   ccl_strip_quals(E1, EQ), ccl_strip_quals(HE1, HQ), ccl_type_canon(EQ, CK), ccl_type_canon(HQ, CK2), CK == CK2 -> HN < N, K = count, H = HN, Nd = N
+    ;   ccl_sizeof_value(HE1, HS), ccl_sizeof_value(E1, ES), H is HN * HS, Nd is N * ES, H < Nd, K = size ).
+ir_uncast(cast(_, X), Y) :- !, ir_uncast(X, Y).
+ir_uncast(X, X).
 ir_nonnull_places(N, Args, Is) :- catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, Ps, _)) ), _, fail), ccl_gattr_of(R, nonnull(Is0)),
     ( Is0 == [] -> length(Args, NA), findall(I, ( nth1(I, Ps, P), I =< NA, arg(1, P, PT), catch(ccl_is_pointer(PT), _, fail) ), Is) ; Is = Is0 ), !.
 ir_fmt_count(id(N), f(N, c(TN, C1), K, FI, AI)) :- atom(N), \+ ir_fmt_lib_body, ( ir_fmt_fn(N, K, FI0, AI0) -> true ; ( ir_fort_kind(N, _, _) ; ir_worded_call(N, _) ) -> K = none, FI0 = 0, AI0 = 0 ), \+ nb_current('$ir_quiet', yes), nb_current('$ir_line', L), integer(L), L > 0, !,
@@ -7622,9 +7636,46 @@ ir_warn_mark(N) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, N) ; N = 0 ).
 ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old, Ws), !,
     reverse(New, Fwd), ir_warn_split(Fwd, Now, Late),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
-    append([Now, Late, Rs], Fwd1),
+    append([Now, Late, Rs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
+%% AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED IT (1.6.196; Sema::PrintInstantiationStack, where the stack is not the last
+%% word's): `in instantiation of function template specialization 'f<int>' requested here' at the call's line, a member template's
+%% `'S::m<int>'', a generic lambda's `'main()::(lambda)::operator()<int>'', and each instance whose body asked it after. The words stand
+%% between two marks, '$inst'(on(Notes)) and '$inst'(off), which the driver reads (dr_inst_say/1). None had a note
+%% ... a lambda in an instance is lowered before the instance: its words wait, w(Word) with its lines, for those of the instance that holds it
+ir_inst_lambdas(Name, Ws, Ws) :- ( \+ ccl_lang(cpp) ; \+ nb_current('$ir_wheld', [_|_]) ; \+ catch('$cpp_inst_at'(Name, _, _), _, fail) ; ir_lambda_name(Name) ), !.
+ir_inst_lambdas(_, Ws0, Ws) :- nb_getval('$ir_wheld', Hs0), nb_setval('$ir_wheld', []), reverse(Hs0, Hs), ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), ir_inst_held(Hs, [], Ws0, Ws), nb_setval('$ir_wblocks', Bs).
+ir_inst_held([], _, Ws, Ws).
+ir_inst_held([h(New, Lo, Hi)|Hs], Ow, Ws0, Ws) :- length(Ws0, K), Me = m(none, Lo, Hi), ir_warn_inner(New, b(0, 0, 0, K), Me, Ow, [], Ws0, Ws1), findall(o(W, Me), member(W, New), Ow1), append(Ow1, Ow, Ow2), ir_inst_held(Hs, Ow2, Ws1, Ws).
+ir_lambda_name(N) :- atom(N), sub_atom(N, 0, _, _, 'lambda.').
+ir_inst_marked(Ws, Name, Us) :- Ws = [w(_, P, L)|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, last(Ws, w(_, P1, L1)), append([w('$inst'(on(Ns)), P, L)|Ws], [w('$inst'(off), P1, L1)], Us).
+ir_inst_marked(Ws, _, Ws).
+ir_inst_chain(Name, D, [n(L, T, F, K)|Ns]) :- D > 0, atom(Name), catch('$cpp_inst_at'(Name, L, P), _, fail), catch(ir_inst_text(Name, T), _, fail), !, ( ir_inst_base(Name, F) -> true ; F = none ),
+    ( F \== none, findall(M, ( '$cpp_inst_at'(M, L, _), ir_inst_base(M, F1), F1 == F ), Ms), nth1(K, Ms, Name) -> true ; K = 1 ), D1 is D - 1, ir_inst_chain(P, D1, Ns).
+ir_inst_chain(_, _, []).
+%% ... the name that the call writes, by which the driver finds its line in a statement of several
+ir_inst_base(Name, F) :- '$cpp_fninst'(Name, F0, _, _, _, _, _), !, F = F0.
+ir_inst_base(Name, M) :- '$cpp_minst'(Name, _, M0, _, _, _, _, _, _), !, atom(M0), M = M0.
+ir_inst_base(Name, M) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZN', _, S), cpp_demangle(S, D), sub_atom(D, B, 1, _, '('), !, sub_atom(D, 0, B, _, N), atomic_list_concat(Ps, '::', N), last(Ps, M).
+ir_inst_text(Name, T) :- '$cpp_fninst'(Name, F, TPs, B, _, _, _), !, ir_inst_args(TPs, B, As), atomic_list_concat(['function template specialization ''', F, '<', As, '>'''], T).
+ir_inst_text(Name, T) :- '$cpp_minst'(Name, C, M, TPs, B, _, _, _, _), ir_inst_args(TPs, B, As), ( M = operator(O) -> atom_concat(operator, O, Mt) ; Mt = M ),
+    ( sub_atom(C, 0, _, _, 'lambda.') -> ir_inst_closure(Name, Ct) ; ir_type_text(base([], [typedef(C)]), Ct) ), atomic_list_concat(['function template specialization ''', Ct, '::', Mt, '<', As, '>'''], T).
+ir_inst_text(Name, T) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZN', _, S), cpp_demangle(S, D), sub_atom(D, B, 1, _, '('), sub_atom(D, 0, B, _, N), sub_atom(N, _, 1, _, '<'), !, atomic_list_concat(['member function ''', N, ''''], T).   % a class template's member
+ir_inst_args(TPs, B, A) :- findall(T, ( member(tparam(_, P, _), TPs), memberchk(P-X, B), ( X = pack(Xs) -> member(Y, Xs) ; Y = X ), ir_inst_arg(Y, T) ), Ts), atomic_list_concat(Ts, ', ', A).
+ir_inst_arg(X, T) :- ( compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, llong, ullong]) -> arg(1, X, T) ; X = bool(V) -> ( V == 0 -> T = false ; T = true ) ; atomic(X) -> T = X ; ir_type_text(X, T), atom(T) ).
+%% ... the function that a closure is made in, by the closure's symbol, `_ZZ' and that function's before an `E', demangled: `gt(S &)', no
+%% result and no template's arguments
+ir_inst_closure(Name, T) :- '$cpp_inst_at'(Name, _, Q), Q \== none, '$cpp_fninst'(Q, F, _, B, _, Ps, _), !, cpp_subst(Ps, B, Ps1), findall(X, ( member(P, Ps1), arg(1, P, PT), ir_inst_ptext(PT, X) ), Xs), atomic_list_concat(Xs, ', ', A), atomic_list_concat([F, '(', A, ')::(lambda)'], T).   % made in a template's instance
+ir_inst_closure(Name, T) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZZ', R, S), sub_atom(R, B, 1, _, 'E'), sub_atom(R, 0, B, _, Fn), atom_concat('_Z', Fn, S1), cpp_demangle(S1, D), !,
+    ( sub_atom(D, PB, 1, _, '(') -> sub_atom(D, 0, PB, _, H), sub_atom(D, PB, _, 0, Ps) ; H = D, Ps = '()' ), atom_codes(H, Hs0), ir_inst_plain(Hs0, 0, [], Hs), atom_codes(Ps, Cs0), ir_inst_spaced(Cs0, Cs), append(Hs, Cs, Fs), atom_codes(F, Fs), atom_concat(F, '::(lambda)', T).
+ir_inst_ptext(ref(Q, arr(N, E)), X) :- !, ir_type_text(arr(N, E), A), sub_atom(A, B, _, _, '['), !, sub_atom(A, 0, B, _, H0), sub_atom(A, B, _, 0, D), ( atom_concat(H, ' ', H0) -> true ; H = H0 ), Q = Q, atomic_list_concat([H, ' (&)', D], X).
+ir_inst_ptext(T, X) :- ir_type_text(T, X).
+ir_inst_plain([], _, A, Hs) :- reverse(A, Hs).
+ir_inst_plain([C|Cs], D, A, Hs) :- ( C =:= 0'< -> D1 is D + 1, ir_inst_plain(Cs, D1, A, Hs) ; C =:= 0'> -> D1 is D - 1, ir_inst_plain(Cs, D1, A, Hs) ; D > 0 -> ir_inst_plain(Cs, D, A, Hs) ; C =:= 0'  -> ir_inst_plain(Cs, D, [], Hs) ; ir_inst_plain(Cs, D, [C|A], Hs) ).
+ir_inst_spaced([C, X|Cs], [C, 0' |Ds]) :- memberchk(X, [0'&, 0'*]), \+ memberchk(C, [0'&, 0'*, 0' , 0'(]), !, ir_inst_spaced([X|Cs], Ds).
+ir_inst_spaced([C|Cs], [C|Ds]) :- !, ir_inst_spaced(Cs, Ds).
+ir_inst_spaced([], []).
 %% C++'S LAMBDA AND A GLOBAL'S INITIALIZER HAVE THEIR WORDS WHERE THEY STAND (1.6.196; clang's parse says a word where it reads the
 %% expression): a lambda's body is a function that is lowered after the one that holds it, and its words came after that function's; and
 %% what the run time initializes at namespace scope is one function at the unit's end, `$cpp_ginit', whose words came last. The words of
@@ -7633,6 +7684,8 @@ ir_warn_order(_, _).
 %% lambda's end before the first past the lambda's lines, each before those that the holder, or a lambda around it, holds to its own
 %% end ('$ir_wowners' has each placed lambda's word with its lines). A word that no function's lines hold, `$cpp_ginit''s or a lambda's
 %% of a global, goes before the block of the first function after its line
+ir_warn_place(Name, _, New, Old) :- ir_lambda_name(Name), New = [W1|_], W1 \= w('$inst'(_), _, _), sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail), !,
+    findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi), ( nb_current('$ir_wheld', Hs) -> true ; Hs = [] ), nb_setval('$ir_wheld', [h(New, Lo, Hi)|Hs]), nb_setval('$ir_warnings', Old).
 ir_warn_place(Name, N0, New, Old) :- atom(Name), ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ),
     (   sub_atom(Name, 0, _, _, 'lambda.') -> New = [_|_], \+ ( sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail) ), \+ ( member(w(_, P, _), New), P \== none ), findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi),
         findall(FL-b(FL, La, S, E), ( member(b(FL, La, S, E), Bs), FL =< Lo ), Cs0), msort(Cs0, Cs), reverse(Old, F0), ( nb_current('$ir_wowners', Ow0) -> true ; Ow0 = [] ),
@@ -7974,6 +8027,7 @@ ir_side_effect_node(assign(_, _, _)).
 ir_side_effect_node(call(id(B), _)) :- ccl_atomic_expr(B, _).   % clang's AtomicExpr (1.6.196)
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
+ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), catch('$cpp_inst_at'(N, _, _), _, fail), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
 ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, empty_range, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).

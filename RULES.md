@@ -3963,7 +3963,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `limits.h` defines `_GCC_LIMITS_H_` and the limits from the predefined macros (`__INT_MAX__` and kin, the widths at
   C23, `__INT_WIDTH__` and kin since 0.194, and C23's `__STDC_VERSION_LIMITS_H__`), then takes the C library's own
   `limits.h` by `#include_next` where there is one. Why: glibc asks the compiler's header for them, so `INT_MAX` was
-  undefined on Linux. (0.93, 0.194)
+  undefined on Linux. EACH `#define` OF IT AND OF `stdbool.h` STANDS ON THE LINE THAT CLANG 23'S HEADER HAS IT ON (1.6.196), so that a note of
+  `char c = INT_MAX;` names clang's line, `limits.h:50: note: expanded from macro 'INT_MAX'`, where it was 26: a line that a change adds
+  is made up for before the next `#define`. `test/c/group196/B/limline1.c`. (0.93, 0.194, 1.6.196)
 - `float.h` (from the predefined macros), `stdbool.h` and `iso646.h` (C only), `stdalign.h`, `stdnoreturn.h`. (M2)
   `stdbool.h` defines `bool`, `true` and `false` before C23 alone (0.214; C23 7.18: they are keywords there, as in
   clang's and gcc's headers; `true` was the int 1, `c23bool.c`). `float.h` holds C11's limits too, under clang's guard
@@ -22311,6 +22313,12 @@ in the first topic (The ccllib gate).
   first typedef's; it was an int, so that `f(A0)` over `int f(AT)` was `no matching function for call to 'f'` and `a ==
   A1` of `AT a` compared two enumerations. An enum with no typedef keeps its enumerators ints. Fixture `enumdeduce.cpp`.
   (1.6.111)
+- AN ARGUMENT FOR C'S `int x[static 3]` (1.6.196; C17 6.7.6.3/7, clang's CheckStaticArrayArgument; `ir_static_args/3`, `ir_static_arg/6`, the
+  driver's `dr_static_param/5`): a null pointer constant is `null passed to a callee that requires a non-null argument [-Wnonnull]`, an
+  array of fewer elements, a string literal and a cast's operand too, `array argument is too small; contains 2 elements, callee requires at
+  least 3 [-Warray-bounds]`, one of another element's type by its bytes, each with `callee declares array parameter as static here` at the
+  parameter's line. The read keeps no `static` of a bound, so a call of a function whose parameter has any bound is a candidate that the
+  driver confirms by the declaration's tokens. Each built with no word. `test/c/group196/B/staticarg1.c`. (1.6.196)
 - CLANG'S FORTIFY WARNINGS (1.6.110; clang's `checkFortifiedBuiltinMemoryFunction`; `ir_fort_kind/3`, `ir_fort_check/4`,
   `ir_fort_dest/2`, `ir_fort_size/3`, `ir_fort_strlen/2`, the driver's `dr_fmt_where/4`, `dr_fmt_words/3`): a call of
   memcpy, memmove, mempcpy, memset or bzero whose constant size passes its destination's size is `'memcpy' will always
@@ -22340,6 +22348,14 @@ in the first topic (The ccllib gate).
   function's. A lambda's word goes among its holder's by its line, one that is held to the lambda's end past the lambda's lines, each
   before those held to the holder's end; `$cpp_ginit`'s before the first function after its line; a template instance's stay at the
   unit's end, where clang instantiates it. `cpporder1.cpp`. (1.6.196)
+- ... AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED THE INSTANCE (1.6.196; Sema::PrintInstantiationStack; the desugaring's
+  `cpp_inst_asked/2`, `'$cpp_inst_at'(Name, Line, Asker)`, the lowering's `ir_inst_marked/3`, `ir_inst_chain/3`, `ir_inst_text/2`,
+  `ir_inst_lambdas/3`, the driver's `dr_inst_say/1`, `dr_inst_line/5`): `in instantiation of function template specialization 'f<int>'
+  requested here` at the call's own line, a member template's `'S::m<int>'`, a class template's member's `in instantiation of member
+  function 'Box<int>::g'`, a generic lambda's `'main()::(lambda)::operator()<int>'`, then each instance whose body asked it, once an
+  instance. The words of an instance stand between two marks, `'$inst'(on(Notes))` and `'$inst'(off)`; a lambda's in an instance, which
+  is lowered before the instance, wait for it (`'$ir_wheld'`); a floating literal's conversion in an instance is held to its body's end
+  (clang's PruneWarnings). The words had no note. `instnote1.cpp`, `instnote2.cpp`. (1.6.196)
 - ... A CONST OBJECT'S VALUE AND CHARACTERS (1.6.112; clang's EvaluateAsInt and tryEvaluateStrLen, which read an object
   that is const and not volatile, its initializer a constant; `ir_cobj_local/2`, `ir_cobj_global/2`, `ir_cobj/4`,
   `ir_cobj_fold/3`, `ir_fort_expr_cs/4`): a size named by a const integer -- `const int n = 8; memcpy(b, src, n);`, a
@@ -25987,8 +26003,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   warning once where clang says it again at the first use of an implicit or a defaulted default constructor, twice at a
   class with a constructor of the program's, and at the member's line for an aggregate's list that leaves the member
   out, where it is the statement's line here, and twice more in each instance of a template, with its notes, and a
-  format's or a size's warning in a template's instance, said with the function's own and without the note `in
-  instantiation of function template specialization ... requested here`, where clang says it after the unit's; clang's
+  word that no template's parameter decides, `int d = 1.5;` in a function template's body, is said at each instance alone, where clang
+  says it at the template's definition too, and of a template that nothing instantiates; a note of what asked a generic lambda's
+  instance stands at its statement's first line; clang's
   column, its count line `N warnings generated.`, and the lowering's warnings that clang says after an error, the build ending at
   its first (the words of the file's tokens and text after the error's line are said since 1.6.167, a call of a function that
   nothing declares and of a library builtin go on since 1.6.170 and 1.6.173, and the words that clang holds to a body's end

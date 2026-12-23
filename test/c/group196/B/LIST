@@ -109,3 +109,7 @@ lamsize|w|lamsize1.cpp|
 lamsize|w|refsize1.cpp|
 cpporder|w|cpporder1.cpp|
 lamarray|r|lamarray3.cpp|
+instnote|w|instnote1.cpp|
+instnote|w|instnote2.cpp|
+staticarg|w|staticarg1.c|
+limline|w|limline1.c|
