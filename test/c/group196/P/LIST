@@ -24,3 +24,11 @@ switch|l|switch2.c|-DK=2
 enumname|r|enumname1.cpp|
 twofiles|r|two_c.c|two_d.c
 packlow|r|packlow1.c|
+moves|r|moves1.c|
+moves|r|moves1.c|-O2
+moves|r|moves2.cpp|-lc++abi
+moves|r|moves2.cpp|-O2 -lc++abi
+moves|r|moves3.c|
+moves|r|moves3.c|-O2
+moves|e|moves5.c|
+moves|e|moves6.c|-O1
