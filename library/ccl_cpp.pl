@@ -389,7 +389,7 @@ cpp_kind_walk_ns(P, [namespace(_, Nm, Js)|Is], K0, K) :- atom(Nm), is_list(Js), 
 cpp_kind_walk_ns(P, [extern_c(_, Js)|Is], K0, K) :- !, cpp_kind_walk_ns(P, Js, K0, K1), cpp_kind_walk_ns(P, Is, K1, K).
 cpp_kind_walk_ns(P, [I|Is], K0, K) :- findall(ns(P, N)-Kd-L, cpp_item_kind(I, N, Kd, L), NKs), cpp_kind_note(NKs, K0, K1), cpp_kind_walk_ns(P, Is, K1, K).
 cpp_kind_note([], K, K).
-cpp_kind_note([N-Kd-L|T], K0, K) :- ( memberchk(N-Kd0, K0), Kd0 \== Kd -> ( N = ns(_, N1) -> true ; N1 = N ), cpp_redef_throw(kind_redefinition(N1), L) ; true ),   % before the desugaring's state: no trace to note it in
+cpp_kind_note([N-Kd-L|T], K0, K) :- ( memberchk(N-Kd0, K0), Kd0 \== Kd -> ( N = ns(_, N1) -> true ; N1 = N ), ( Kd == enumerator -> W = redefinition(N1) ; W = kind_redefinition(N1) ), cpp_redef_throw(W, L) ; true ),   % before the desugaring's state: no trace to note it in
     ( memberchk(N-_, K0) -> K1 = K0 ; K1 = [N-Kd|K0] ), cpp_kind_note(T, K1, K).
 %% ... AND A SECOND DEFINITION (1.6.24; [basic.def.odr]/1: no translation unit holds two definitions of a variable, a
 %% function, a class or an enumeration), in clang++'s words, `redefinition of 'f'': a function of one name and one list of
