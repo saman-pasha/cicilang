@@ -1821,30 +1821,36 @@ ccl_uses_words(_, N, M) :- atomic_list_concat(['use of undeclared identifier \''
 %% walk runs at the end of a read whole, inside it, where the read's tables are, and before the store keeps it
 %% (ccl_read_file_/3), so a file that the store serves was walked; in C, where a file scope is one namespace of the reader's
 ccl_redefinitions(File, Rest, unit(Is)) :- Rest == [], ccl_lang(c), nb_current('$ccl_reading', []), !,
-    catch(ccl_redef_items(Is, File, r([], [], [], []), _), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
+    forall(member(T, [fn, obj, ot, ft, tag, td, en]), ( ccl_redef_table(T, P), ccl_nm_open(P) )),
+    catch(ccl_redef_items(Is, File), E, ( nb_setval('$ccl_ext_inlines', []), throw(E) )), nb_setval('$ccl_ext_inlines', []).   % the read's notes of extern inline definitions end with its walk (1.6.41)
 ccl_redefinitions(_, _, _).
-ccl_redef_items([], _, S, S).
-ccl_redef_items([I|Is], F, S0, S) :- ccl_redef_item(I, F, S0, S1), ccl_redef_items(Is, F, S1, S).
+%% the names seen, a named table a kind (1.6.196; ccl_nm_open/1): fn and obj the names defined, ot an object's latest type, ft a
+%% function's first, tag `d(Kind, Body)', td a typedef's first type, en the enumerators. They were four lists in the walk's state,
+%% asked by memberchk/2 for each name of the file: 2,000 enums of three names each took 2 s of a read of 4
+ccl_redef_table(T, P) :- atom_concat('$ccl_rd_', T, P).
+ccl_redef_seen(T, N, V) :- ccl_redef_table(T, P), ccl_nm_get(P, N, V).
+ccl_redef_see(T, N, V) :- ccl_redef_table(T, P), ccl_nm_put(P, N, V).
+ccl_redef_items([], _).
+ccl_redef_items([I|Is], F) :- ccl_redef_item(I, F), ccl_redef_items(Is, F).
 %% a header of the program's own: its items, which are those that the file's run took at this #include (1.6.196); a macro file's C
 %% header, which the reader includes, is not walked
-ccl_redef_item(include(_, _, file(P, _, U)), _, S0, S) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P, S0, S) ; S = S0 ).
-ccl_redef_item('$splice'(Js), F, S0, S) :- !, ccl_redef_items(Js, F, S0, S).
-ccl_redef_item(I, F, S0, S) :- ccl_redef_line(I, L), !, ccl_redef_check(I, F, L, S0, S).
-ccl_redef_item(_, _, S, S).
+ccl_redef_item(include(_, _, file(P, _, U)), _) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_redef_items(Js, P) ; true ).
+ccl_redef_item('$splice'(Js), F) :- !, ccl_redef_items(Js, F).
+ccl_redef_item(I, F) :- ccl_redef_line(I, L), !, ccl_redef_check(I, F, L).
+ccl_redef_item(_, _).
 ccl_redef_line(function(L, _, _, _, _, _, _), L).
 ccl_redef_line(declaration(L, _, _, _), L).
 ccl_redef_line(typedef(L, _), L).
 ccl_redef_line(declare(L, _), L).
-%% the state r(Names, Tags, Typedefs, Enumerators): fn-N and obj-N defined, t(Tag, Kind, Body), N-Type, N. AN INSTANCE'S
-%% FUNCTION OR OBJECT, `linkonce' (ccl_inst_linkonce/2), is not walked: the type macro makes it, no program writes the
+%% AN INSTANCE'S FUNCTION OR OBJECT, `linkonce' (ccl_inst_linkonce/2), is not walked: the type macro makes it, no program writes the
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L, S0, S) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L, S0, S0b), ccl_redef_name(fn, N, F, L, S0b, S1), ccl_redef_block_externs(Body, F, S1, S) ; S = S0 ).
-ccl_redef_check(declaration(_, Sto, Base, Ds), F, L, S0, S) :- !, ccl_redef_tags(Base, F, L, S0, S1), ( Sto == linkonce -> S = S1 ; ccl_redef_objects(Ds, Sto, F, L, S1, S) ).
-ccl_redef_check(typedef(_, Ds), F, L, S0, S) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L, S0, S1) ; S1 = S0 ), ccl_redef_typedefs(Ds, F, L, S1, S).
-ccl_redef_check(declare(_, Base), F, L, S0, S) :- ccl_redef_tags(Base, F, L, S0, S).
-ccl_redef_name(K, N, F, L, r(Ns, Ts, Ds, Es), S) :- ( memberchk(K-N, Ns) -> ccl_redef_words(K, N, F, L, W), ccl_refuse_at(F, L, W) ; S = r([K-N|Ns], Ts, Ds, Es) ).
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_name(fn, N, F, L), ccl_redef_block_externs(Body, F) ; true ).
+ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
+ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
+ccl_redef_check(declare(_, Base), F, L) :- ccl_redef_tags(Base, F, L).
+ccl_redef_name(K, N, F, L) :- ( ccl_redef_seen(K, N, _) -> ccl_redef_words(K, N, F, L, W), ccl_refuse_at(F, L, W) ; ccl_redef_see(K, N, y) ).
 %% AN `extern inline' DEFINITION DEFINED AGAIN AFTER IT, IN A GNU MODE, IS CLANG'S `redefinition of a 'extern inline' function
 %% 'k' is not supported in C99 mode' (1.6.41; ccl_gnu_inline_item/3's note '$ccl_ext_inlines'): clang says so under its
 %% default gnu17 and plain `redefinition of 'k'' under -std=c99, c11, c17 and c23, and so where the second definition is the
@@ -1853,39 +1859,38 @@ ccl_redef_words(fn, N, F, L, ['redefinition of a \'extern inline\' function \'',
     nb_current('$ccl_ext_inlines', Es), member(N-F0-L0, Es), \+ ( F0 == F, L0 == L ), !.
 ccl_redef_words(_, N0, _, _, ['redefinition of \'', N, '\'']) :- ccl_ovl_written(N0, N).
 %% an object with an initializer is its definition (C17 6.9.2/1), `extern' or not; a tentative one is none
-ccl_redef_objects([], _, _, _, S, S).
-ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L, S0, S) :-
-    ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L, S0, S1) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L, S0, S1) ; S1 = S0 ),
-    ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L, S1, S2) ; S2 = S1 ),
-    ccl_redef_objects(Ds, Sto, F, L, S2, S).
+ccl_redef_objects([], _, _, _).
+ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
+    ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L) ; true ),
+    ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L) ; true ),
+    ccl_redef_objects(Ds, Sto, F, L).
 ccl_redef_fn_type(T) :- ( T = fn(_, _, _) -> true ; catch(ccl_resolve_type(T, R), _, fail), R = fn(_, _, _) ).
 %% ... AND A BLOCK'S `extern' DECLARATION OF AN OBJECT (1.6.25; C17 6.2.2/4, 6.7/4): it names the file scope's object, so
 %% another type is clang's `redeclaration of 'x' with a different type: 'int' vs 'long'' at the block's line, a hidden
 %% outer name or not, and a later declaration at file scope is held to its type -- `void f(void) { extern long x; } int
 %% x;' is `redefinition of 'x' with a different type: 'int' vs 'long''. Each function's body is searched for them
-ccl_redef_block_externs(Body, F, S0, S) :- findall(d(L, N, T), ccl_block_extern(Body, L, N, T), Ds), ccl_redef_block_decls(Ds, F, S0, S).
+ccl_redef_block_externs(Body, F) :- findall(d(L, N, T), ccl_block_extern(Body, L, N, T), Ds), ccl_redef_block_decls(Ds, F).
 ccl_block_extern(declaration(L, extern, _, Vs), L, N, T) :- !, member(var(N, T, _), Vs), atom(N), \+ ccl_redef_fn_type(T).
 ccl_block_extern(X, L, N, T) :- compound(X), X =.. [_|As], member(A, As), compound(A), ccl_block_extern(A, L, N, T).
-ccl_redef_block_decls([], _, S, S).
-ccl_redef_block_decls([d(L, N, T)|Ds], F, S0, S) :- ccl_redef_obj_type(N, T, extern, none, F, L, S0, S1), ccl_redef_block_decls(Ds, F, S1, S).
+ccl_redef_block_decls([], _).
+ccl_redef_block_decls([d(L, N, T)|Ds], F) :- ccl_redef_obj_type(N, T, extern, none, F, L), ccl_redef_block_decls(Ds, F).
 %% AN OBJECT OF THE FILE SCOPE DECLARED AGAIN WITH ANOTHER TYPE (1.6.24; C17 6.7/4, a constraint: the declarations of one
 %% object in one scope have compatible types, 6.2.7), in clang's words: `redefinition of 'x' with a different type: 'long'
 %% vs 'int'', `redeclaration of' where the later one is `extern' with no initializer; `int x; long x;' was built, the
 %% second type the object's. Compatible is `_Generic''s canonical type (ccl_type_canon/2) and an array's bound or a
 %% function's prototype that one side leaves out (ccl_canon_compat/2); an enumeration for an integer type is taken, since
-%% its type is clang's choice, and a type that does not resolve is not compared. The state's names hold ot(N, Type), the
-%% latest declaration's
-ccl_redef_obj_type(N, T, Sto, Init, F, L, r(Ns, Ts, Ds, Es), S) :-
-    (   memberchk(ot(N, T0), Ns), \+ ccl_redef_obj_compat(T0, T)
+%% its type is clang's choice, and a type that does not resolve is not compared. The table ot holds the latest declaration's
+ccl_redef_obj_type(N, T, Sto, Init, F, L) :-
+    (   ccl_redef_seen(ot, N, T0), \+ ccl_redef_obj_compat(T0, T)
     ->  ( Init == none, Sto == extern -> K = redeclaration ; K = redefinition ), ccl_redef_words(T, A), ccl_redef_words(T0, B),
         ccl_refuse_at(F, L, [K, ' of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''])
-    ;   S = r([ot(N, T)|Ns], Ts, Ds, Es) ).
+    ;   ccl_redef_see(ot, N, T) ).
 %% A FUNCTION DECLARED AGAIN WITH ANOTHER TYPE (1.6.77; C17 6.7/4, 6.7.6.3/15), clang's `conflicting types for 'f'' at the
 %% later declaration or definition's line: another result, another count of parameters, an ellipsis on one side; a
-%% prototype that one side leaves out is compatible (ccl_canon_compat/2). The state's names hold ft(N, Type), the first
-ccl_redef_fn_check(N, T, F, L, r(Ns, Ts, Ds, Es), S) :-
-    (   memberchk(ft(N, T0), Ns) -> ( ccl_redef_obj_compat(T0, T) -> S = r(Ns, Ts, Ds, Es) ; ccl_ovl_written(N, WN), ccl_refuse_at(F, L, ['conflicting types for \'', WN, '\'']) )
-    ;   S = r([ft(N, T)|Ns], Ts, Ds, Es) ).
+%% prototype that one side leaves out is compatible (ccl_canon_compat/2). The table ft holds the first
+ccl_redef_fn_check(N, T, F, L) :-
+    (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> true ; ccl_ovl_written(N, WN), ccl_refuse_at(F, L, ['conflicting types for \'', WN, '\'']) )
+    ;   ccl_redef_see(ft, N, T) ).
 ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K0), ccl_canon_unown(K10, K),
     ( ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
     ccl_redef_ptr_quals(T0, P0), ccl_redef_ptr_quals(T, P), P0 == P.
@@ -1929,28 +1934,28 @@ ccl_redef_ptr_quals(T, Ps) :- catch(ccl_resolve_type(T, R), _, fail), !,
     ( R = ptr(Q, X) -> findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws), Ps = [Ws|Ps1], ccl_redef_ptr_quals(X, Ps1) ; R = arr(_, E) -> ccl_redef_ptr_quals(E, Ps) ; Ps = [] ).
 ccl_redef_ptr_quals(_, []).
 %% the tags that a type defines: its base's, through pointers, arrays and a function's result, and each member's
-ccl_redef_tags(base(_, Specs), F, L, S0, S) :- !, ccl_redef_specs(Specs, F, L, S0, S).
-ccl_redef_tags(ptr(_, T), F, L, S0, S) :- !, ccl_redef_tags(T, F, L, S0, S).
-ccl_redef_tags(arr(_, T), F, L, S0, S) :- !, ccl_redef_tags(T, F, L, S0, S).
-ccl_redef_tags(fn(R, _, _), F, L, S0, S) :- !, ccl_redef_tags(R, F, L, S0, S).
-ccl_redef_tags(_, _, _, S, S).
-ccl_redef_specs([], _, _, S, S).
-ccl_redef_specs([Sp|Sps], F, L, S0, S) :- ccl_redef_spec(Sp, F, L, S0, S1), ccl_redef_specs(Sps, F, L, S1, S).
-ccl_redef_spec(struct(Tag, Ms), F, L, S0, S) :- Ms \== none, !, ccl_redef_tag(struct, Tag, Ms, F, L, S0, S1, New), ( New == yes -> ccl_redef_members(Ms, F, L, S1, S) ; S = S1 ).
-ccl_redef_spec(union(Tag, Ms), F, L, S0, S) :- Ms \== none, !, ccl_redef_tag(union, Tag, Ms, F, L, S0, S1, New), ( New == yes -> ccl_redef_members(Ms, F, L, S1, S) ; S = S1 ).
-ccl_redef_spec(enum(Tag, Es), F, L, S0, S) :- Es \== none, !, ccl_redef_tag(enum, Tag, Es, F, L, S0, S1, New), ( New == yes -> ccl_redef_enumerators(Es, F, L, S1, S) ; S = S1 ).
-ccl_redef_spec(_, _, _, S, S).
-ccl_redef_members([], _, _, S, S).
-ccl_redef_members([M|Ms], F, L, S0, S) :- ( M = member(T, _, _) -> ccl_redef_tags(T, F, L, S0, S1) ; S1 = S0 ), ccl_redef_members(Ms, F, L, S1, S).
+ccl_redef_tags(base(_, Specs), F, L) :- !, ccl_redef_specs(Specs, F, L).
+ccl_redef_tags(ptr(_, T), F, L) :- !, ccl_redef_tags(T, F, L).
+ccl_redef_tags(arr(_, T), F, L) :- !, ccl_redef_tags(T, F, L).
+ccl_redef_tags(fn(R, _, _), F, L) :- !, ccl_redef_tags(R, F, L).
+ccl_redef_tags(_, _, _).
+ccl_redef_specs([], _, _).
+ccl_redef_specs([Sp|Sps], F, L) :- ccl_redef_spec(Sp, F, L), ccl_redef_specs(Sps, F, L).
+ccl_redef_spec(struct(Tag, Ms), F, L) :- Ms \== none, !, ccl_redef_tag(struct, Tag, Ms, F, L, New), ( New == yes -> ccl_redef_members(Ms, F, L) ; true ).
+ccl_redef_spec(union(Tag, Ms), F, L) :- Ms \== none, !, ccl_redef_tag(union, Tag, Ms, F, L, New), ( New == yes -> ccl_redef_members(Ms, F, L) ; true ).
+ccl_redef_spec(enum(Tag, Es), F, L) :- Es \== none, !, ccl_redef_tag(enum, Tag, Es, F, L, New), ( New == yes -> ccl_redef_enumerators(Es, F, L) ; true ).
+ccl_redef_spec(_, _, _).
+ccl_redef_members([], _, _).
+ccl_redef_members([M|Ms], F, L) :- ( M = member(T, _, _) -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_members(Ms, F, L).
 %% a tag's definition: New yes where it is the tag's first, no where C23 takes it again with the same content
-ccl_redef_tag(_, Tag, _, _, _, S, S, yes) :- \+ ( atom(Tag), Tag \== anon ), !.
-ccl_redef_tag(K, Tag, Body, F, L, r(Ns, Ts, Ds, Es), S, New) :-
-    (   memberchk(t(Tag, K0, B0), Ts)
+ccl_redef_tag(_, Tag, _, _, _, yes) :- \+ ( atom(Tag), Tag \== anon ), !.
+ccl_redef_tag(K, Tag, Body, F, L, New) :-
+    (   ccl_redef_seen(tag, Tag, d(K0, B0))
     ->  (   K0 \== K -> ccl_refuse_at(F, L, ['use of \'', Tag, '\' with tag type that does not match previous declaration'])
         ;   \+ ccl_c_at_least(23) -> ccl_refuse_at(F, L, ['redefinition of \'', Tag, '\''])
-        ;   ccl_redef_same_body(K, B0, Body) -> S = r(Ns, Ts, Ds, Es), New = no
+        ;   ccl_redef_same_body(K, B0, Body) -> New = no
         ;   ccl_refuse_at(F, L, ['type \'', K, ' ', Tag, '\' has incompatible definitions']) )
-    ;   S = r(Ns, [t(Tag, K, Body)|Ts], Ds, Es), New = yes ).
+    ;   ccl_redef_see(tag, Tag, d(K, Body)), New = yes ).
 %% the same content (C23 6.2.7/1): the members in their order, each of the same name, a compatible type and the same
 %% width; the enumerators in their order, each of the same name and value
 ccl_redef_same_body(enum, B0, B) :- !, ccl_redef_enum_values(B0, 0, [], V0), ccl_redef_enum_values(B, 0, [], V), V0 == V.
@@ -1964,21 +1969,21 @@ ccl_redef_enum_values([enumerator(N, E)|Es], Next, Sofar, [N-V|Vs]) :- !,
     ( E == none -> V = Next ; catch(ccl_const_eval_in(E, Sofar, V0), _, fail) -> V = V0 ; V = E ),
     ( catch(ccl_w_add(V, 1, Next1), _, fail) -> true ; Next1 = after(V) ), ccl_redef_enum_values(Es, Next1, [N-V|Sofar], Vs).
 ccl_redef_enum_values([E|Es], Next, Sofar, [E|Vs]) :- ccl_redef_enum_values(Es, Next, Sofar, Vs).
-ccl_redef_enumerators([], _, _, S, S).
-ccl_redef_enumerators([enumerator(N, _)|Es], F, L, r(Ns, Ts, Ds, En), S) :- !,
-    ( memberchk(N, En) -> ccl_refuse_at(F, L, ['redefinition of enumerator \'', N, '\'']) ; ccl_redef_enumerators(Es, F, L, r(Ns, Ts, Ds, [N|En]), S) ).
-ccl_redef_enumerators([_|Es], F, L, S0, S) :- ccl_redef_enumerators(Es, F, L, S0, S).
+ccl_redef_enumerators([], _, _).
+ccl_redef_enumerators([enumerator(N, _)|Es], F, L) :- !,
+    ( ccl_redef_seen(en, N, _) -> ccl_refuse_at(F, L, ['redefinition of enumerator \'', N, '\'']) ; ccl_redef_see(en, N, y), ccl_redef_enumerators(Es, F, L) ).
+ccl_redef_enumerators([_|Es], F, L) :- ccl_redef_enumerators(Es, F, L).
 %% a typedef again names the same type (C17 6.7/3) -- the types compared resolved; a struct, a union or an enum of no tag
 %% defined in it is a type of its own, spelled by the typedef's name, `'struct S' vs 'struct S''
-ccl_redef_typedefs([], _, _, S, S).
-ccl_redef_typedefs([var(N, T, _)|Ds], F, L, r(Ns, Ts, Td, Es), S) :- atom(N), !,
-    (   memberchk(N-T0, Td)
-    ->  (   \+ ccl_redef_anon_def(T0), \+ ccl_redef_anon_def(T), ccl_redef_same_type(T0, T) -> S1 = r(Ns, Ts, Td, Es)
+ccl_redef_typedefs([], _, _).
+ccl_redef_typedefs([var(N, T, _)|Ds], F, L) :- atom(N), !,
+    (   ccl_redef_seen(td, N, T0)
+    ->  (   \+ ccl_redef_anon_def(T0), \+ ccl_redef_anon_def(T), ccl_redef_same_type(T0, T) -> true
         ;   ccl_redef_type_words(T, N, A), ccl_redef_type_words(T0, N, B),
             ccl_refuse_at(F, L, ['typedef redefinition with different types (\'', A, '\' vs \'', B, '\')']) )
-    ;   S1 = r(Ns, Ts, [N-T|Td], Es) ),
-    ccl_redef_typedefs(Ds, F, L, S1, S).
-ccl_redef_typedefs([_|Ds], F, L, S0, S) :- ccl_redef_typedefs(Ds, F, L, S0, S).
+    ;   ccl_redef_see(td, N, T) ),
+    ccl_redef_typedefs(Ds, F, L).
+ccl_redef_typedefs([_|Ds], F, L) :- ccl_redef_typedefs(Ds, F, L).
 ccl_redef_anon_def(base(_, Specs)) :- member(Sp, Specs), ( Sp = struct(anon, B) ; Sp = union(anon, B) ; Sp = enum(anon, B) ), B \== none, !.
 %% two types compared in their canonical forms, `_Generic''s (ccl_type_canon/2: typedefs resolved, `signed int' an int, an
 %% array's bound folded), a type that does not resolve as it is written
