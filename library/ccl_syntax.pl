@@ -1497,6 +1497,10 @@ ccl_ool_fn(_, _, _, _, _, _, _, _, _, _, _).
 %% parameter or any other name is asked nothing. A CLASS TEMPLATE'S MEMBER is asked as a class's, where the path's arguments are the head's own parameters
 ccl_ool_diff(T0, T1) :- ccl_ool_bare(T0, A), ccl_ool_bare(T1, B), A \== B, ccl_ool_plain(A), ccl_ool_plain(B), ccl_type_canon(A, KA), ccl_type_canon(B, KB), ( KA \== KB -> true ; ccl_redef_ptr_quals(A, QA), ccl_redef_ptr_quals(B, QB), QA \== QB ).
 ccl_ool_bare(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Q1).
+ccl_ool_bare(ref(Q, T0), ref(Q, T)) :- !, ccl_ool_bare(T0, T).   % `static int &r;' keeps its storage in the referent's qualifiers
+ccl_ool_bare(rref(Q, T0), rref(Q, T)) :- !, ccl_ool_bare(T0, T).
+ccl_ool_bare(ptr(Q, T0), ptr(Q, T)) :- !, ccl_ool_bare(T0, T).
+ccl_ool_bare(arr(N, T0), arr(N, T)) :- !, ccl_ool_bare(T0, T).
 ccl_ool_bare(T, T).
 ccl_ool_plain(base(_, Ss)) :- !, \+ ( member(S, Ss), \+ ( atom(S), memberchk(S, [int, char, short, long, unsigned, signed, float, double, bool, '_Bool', void, wchar_t, char16_t, char32_t, char8_t]) ) ).
 ccl_ool_plain(ptr(_, T)) :- !, ccl_ool_plain(T).
@@ -1668,6 +1672,11 @@ ccl_nc_back([], D, D, []).
 ccl_cpp_ub(E, U) :- ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_const_ub(E, U).
 ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), !, forall(( member(var(N, _, E), Ds), atom(N), compound(E) ), ccl_cpp_ub_check(L, E, ['constexpr variable \'', N, '\' must be initialized by a constant expression'])).
 ccl_cpp_ub_vars(_, _, _).
+%% A constexpr OBJECT OVER WHAT IS NO CONSTANT (1.6.196; [dcl.constexpr]/6): `int x = 1; constexpr int y = x;' was taken, an object of the run time's value; clang++'s error with the note of why, as an enumerator's
+%% (ccl_nc_why/4), of an arithmetic type and where the read is sure (ccl_nc_sure/5)
+ccl_cx_vars(L, base(Q, Ss), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), ccl_ool_plain(base([], Ss)), !,
+    forall(( member(var(N, T, E), Ds), atom(N), T = base(_, _), compound(E), \+ ( E = init(_) ), ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns) ), ccl_refuse_noted_on(F, L, ['constexpr variable \'', N, '\' must be initialized by a constant expression'], Ns)).
+ccl_cx_vars(_, _, _).
 ccl_comma_at(L, E, S, Mode) :- \+ nb_current('$ccl_lib_unit', yes), integer(L), compound(E), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !,
     findall(N, ( ccl_comma_walk(E, N), \+ ( Mode == lowered, N = alignof(_) ) ), Ns), ( S == none -> P = none ; length(S, P) ), ccl_comma_put(Ns, F, L, P, 0).
 ccl_comma_at(_, _, _, _).
@@ -3420,7 +3429,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
     ccl_push_scope, { ccl_declare_params(Params) }, ccl_compound(Env, Body), ccl_pop_scope, !.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
-    ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
+    ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_cx_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
     { ( ccl_lang(cpp) -> ccl_unsized_vars(Ds, Sto, L) ; true ) }, { Sto == typedef -> ccl_typedef_inits(Ds, L), ccl_typedef_aligns(Ds, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
@@ -6560,7 +6569,7 @@ ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(
 ccl_block_item(Env, Env, S) --> ccl_cpp, ccl_typed_name_stmt_ahead, ccl_statement(Env, S), !.   % a typed call by name over an instance begins a statement, no declaration (0.305, ccl_typed_name_stmt_ahead/2)
 ccl_block_item(Env0, Env, I) --> ccl_line(L), ccl_decl_specs(Env0, block, Sto, Base), { ( nb_current('$ccl_blocksto', OS) -> true ; OS = none ), nb_setval('$ccl_blocksto', Sto) },
     ( ccl_block_declarators(Env0, Base, Ds0), { nb_setval('$ccl_blocksto', OS) } ; { nb_setval('$ccl_blocksto', OS), fail } ), ccl_p(';'), !,   % the storage, for an object's deprecated note in C++ (1.6.181)
-    { ccl_cpp_ub_vars(L, Base, Ds0), ( memberchk(Sto, [static, extern]) -> ccl_block_folds(L, Ds0) ; true ), ccl_static_notes(Sto, L, Ds0), ccl_fix_bounds(Ds0, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },   % ... a block's static and extern one (1.6.183), a static's initializer (1.6.185)
+    { ccl_cpp_ub_vars(L, Base, Ds0), ccl_cx_vars(L, Base, Ds0), ( memberchk(Sto, [static, extern]) -> ccl_block_folds(L, Ds0) ; true ), ccl_static_notes(Sto, L, Ds0), ccl_fix_bounds(Ds0, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },   % ... a block's static and extern one (1.6.183), a static's initializer (1.6.185)
     { Sto == typedef -> ccl_typedef_inits(Ds, L), ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT), I = typedef(L, DsT), ccl_note_item(I)   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
     ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_note_item(I0), ccl_block_tag_split(I0, I1), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
 ccl_block_item(Env, Env, Item) --> ccl_line(L), ccl_decl_specs(Env, block, Sto, Base), ccl_p(';'), !, { ccl_note_item(declare(L, Base)), ccl_anon_union(block, L, Sto, Base, Item) }.
