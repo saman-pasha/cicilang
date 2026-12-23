@@ -81,12 +81,15 @@ cpp_eval_only(G) :- ( nb_current('$cpp_evonly_mode', W) -> true ; W = no ), nb_s
 cpp_eval_ref_fn(F) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ), !, cpp_eval_ref_type(Ret).
 cpp_eval_call(F, Params, Ss, Args, V) :-
     ( cpp_eval_nce(F) -> nb_setval('$cpp_eval_why', nce(F)), fail ; true ),   % a function of the program's that is not constexpr is no call a constant evaluation makes (0.258, cpp_note_nce/4), noted (1.6.22)
-    cpp_fold_depth(D), D < 32, D1 is D + 1, nb_setval('$cpp_fold_depth', D1),
+    cpp_fold_depth(D), D < 32, D1 is D + 1, nb_setval('$cpp_fold_depth', D1), ( nb_current('$cpp_eval_line', CL) -> true ; CL = 0 ), ( nb_current('$ccl_cv_ub', none) -> Wt = yes ; Wt = no ),
     (   cpp_eval_bind_params(Params, Args, Env01), ( cpp_eval_ret_type(F, RT) -> ( cpp_eval_ref_type(RT) -> Env0 = ['$retref'-yes, '$ret'-RT|Env01] ; Env0 = ['$ret'-RT|Env01] ) ; Env0 = Env01 ), ( D == 0 -> nb_setval('$cpp_eval_steps', 0), nb_setval('$cpp_eval_heap', []) ; true ),   % the result type, for a return's conversion (0.258), and a reference's return (0.168), from one look at the item; one budget for the whole fold, a nested constexpr call included; and one heap
         cpp_eval_in_fn(F, cpp_eval_body_scope(cpp_eval_stmts(Ss, Env0, _, R))), ( R = ret(V0) -> true ; R == next, V0 = 0 ),   % a void function falls off its end: a constructor, `fill(a, 4, 5)'
         ( D == 0 -> nb_getval('$cpp_eval_heap', []) ; true )   % every block the evaluation allocated is freed where it ends ([expr.const]/5.19; 0.257)
-    ->  nb_setval('$cpp_fold_depth', D), V = V0
+    ->  nb_setval('$cpp_fold_depth', D), ( Wt == yes -> ( cpp_eval_params_kept(Params, Args, Env01) -> cpp_eval_ub_frame(F, Params, Args, CL) ; cpp_eval_ub_frame(F, Params, changed, CL) ) ; true ), V = V0
     ;   nb_setval('$cpp_fold_depth', D), fail ).
+%% ... a call's arguments as its note writes them, the parameters' values where the step is met: none where the body changed one
+cpp_eval_params_kept([], _, _).
+cpp_eval_params_kept([P|Ps], [A|As], Env) :- ( ( P = param(_, N) ; P = param(_, N, _) ), memberchk(N-'$cell'(Id), Env) -> cpp_ec_get(Id, V), cpp_eval_value(A, V0), V == V0 ; true ), cpp_eval_params_kept(Ps, As, Env).
 cpp_eval_nce(F) :- atom(F), catch('$cpp_nce'(F), _, fail), !.
 %% A BODY'S FREE NAMES ARE THE FILE'S (0.257; [basic.scope.block], [basic.lookup.unqual]: a function's body sees its own scopes,
 %% its class's and its namespaces', never its caller's): the walk's open frames and its own constants ('$ccl_scope',
@@ -147,7 +150,7 @@ cpp_eval_step :- ( nb_current('$cpp_eval_steps', K) -> true ; K = 0 ), K < 20000
 cpp_eval_stmts([], Env, Env, next).
 cpp_eval_stmts(['$splice'(Ss1)|Ss], Env0, Env, R) :- !, append(Ss1, Ss, Ss2), cpp_eval_stmts(Ss2, Env0, Env, R).   % A SPLICE'S STATEMENTS ARE ITS BLOCK'S (0.257), as the lowering runs them (ir_stmt_/1): a `defer' among them is the block's
 cpp_eval_stmts([defer(_, _, D)|Ss], Env0, Env, R) :- !, cpp_eval_stmts(Ss, Env0, Env, R), cpp_eval_block(D, Env, _, next).   % A DEFER RUNS WHERE ITS BLOCK ENDS (0.257), after what follows it however that ends -- a return's value taken first: a local's destructor, `Der d;''s
-cpp_eval_stmts([S|Ss], Env0, Env, R) :- cpp_eval_step, cpp_eval_stmt(S, Env0, Env1, R1), ( R1 == next -> cpp_eval_stmts(Ss, Env1, Env, R) ; Env = Env1, R = R1 ).
+cpp_eval_stmts([S|Ss], Env0, Env, R) :- cpp_eval_step, cpp_eval_at(S), cpp_eval_stmt(S, Env0, Env1, R1), ( R1 == next -> cpp_eval_stmts(Ss, Env1, Env, R) ; Env = Env1, R = R1 ).
 cpp_eval_block(block(Ss), Env0, Env, R) :- length(Env0, N0), cpp_eval_stmts(Ss, Env0, Env1, R), length(Env1, N1), K is N1 - N0, cpp_eval_drop(K, Env1, Env).   % the block's own locals are at the front: dropped, the outer ones keep their values
 cpp_eval_block(S, Env0, Env, R) :- S \= block(_), cpp_eval_stmts([S], Env0, Env, R).
 cpp_eval_drop(0, E, E) :- !.
@@ -230,7 +233,9 @@ cpp_eval_effect(E, Env, Env, V) :- cpp_eval_expr(E, Env, V).
 %% A STORED VALUE IS OF ITS PLACE'S TYPE, A STEP'S AND A BIT-FIELD'S TOO (1.6.196; [expr.pre.incr]/1, [class.bit]/1): `v--' over an unsigned 0 kept -1,
 %% `s++' over a signed char 127 kept 128, and `v.a = 9' over `unsigned a : 3' was 9 in a constant and 1 at run time
 cpp_eval_stepped(_, _, V, V) :- integer(V), V >= 0, V < 2, !.
-cpp_eval_stepped(P, Env, V0, V) :- ( cpp_eval_scalar(V0) -> cpp_eval_place_conv(P, P, Env, Env, V0, V) ; V = V0 ).
+cpp_eval_stepped(P, Env, V0, V) :- ( cpp_eval_scalar(V0) -> cpp_eval_ub_step(P, Env, V0), cpp_eval_place_conv(P, P, Env, Env, V0, V) ; V = V0 ).
+%% ... and one past a signed type's end is an undefined step ([expr.pre.incr]/1, [expr.pre]/4; cpp_ub_watched/4)
+cpp_eval_ub_step(P, Env, V) :- ( nb_current('$ccl_cv_ub', none), integer(V), cpp_eval_type_of(P, Env, T0), cpp_eval_unref(T0, T1), catch(ccl_resolve_type(T1, base(_, S)), _, fail), T = base([], S), catch(ccl_is_integer(T), _, fail), \+ ccl_cv_unsigned(T), catch(ccl_size_of(T, Sz), _, fail), Sz >= 4, ccl_w_cast(T, V, V1), V1 \== V -> ccl_cv_ub(range(V, T)) ; true ).
 cpp_eval_place_conv(P, E, Env, Env0, V0, V) :- ( cpp_eval_type_of(P, Env, PT) -> cpp_eval_conv_ptr(PT, E, Env0, V0, V1) ; V1 = V0 ), ( cpp_eval_scalar(V1), cpp_eval_bit_place(P, Env, MT, W) -> cpp_eval_bits(MT, W, V1, V) ; V = V1 ).
 cpp_eval_bit_place(P, Env, MT, W) :- ( P = member(E, F) -> cpp_eval_type_of(E, Env, T0), cpp_eval_unref(T0, T) ; P = arrow(E, F), cpp_eval_type_of(E, Env, T0), ccl_resolve_type(T0, ptr(_, T)) ), cpp_eval_agg_kind(T, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, W), Ms), W \== none, !.
 cpp_eval_bits(MT, W, V0, V) :- cpp_eval_scalar(V0), catch(ccl_const_eval(W, N), _, fail), integer(N), catch(ccl_resolve_type(MT, RT), _, fail), ccl_cast_shape(RT, Bs, Sg), !, ( Sg == bool -> ccl_w_wrap(V0, 1, bool, V) ; N >= Bs -> V = V0 ; ccl_w_wrap(V0, N, Sg, V) ).

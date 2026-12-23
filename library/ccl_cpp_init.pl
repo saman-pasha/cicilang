@@ -141,8 +141,8 @@ cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
     ( T0 = base(_, TS0), memberchk(auto, TS0) -> TN = base([], [typedef(C)]) ; TN = T0 ),   % `auto w = B(7);' constructs its class (1.6.113): it was `not lowered yet: auto'
     (   I0 \= ctor(_), I0 \= init(_), I0 \== none, nb_getval('$cpp_in_lib', no), catch(cpp_member_conv_fits(copy, TN, C, I0), _, fail)   % a COPY-initialization by the
-    ->  cpp_ginit_line(GL), S0 = expr(GL, assign('=', id(N), '$cpp_conv_init'(TN, I0)))                                                                         % value's own conversion function (1.6.115)
-    ;   cpp_ginit_line(GL), S0 = expr(GL, new_at([addr(id(N))], new(TN, As))) ), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
+    ->  cpp_decl_line(GL), S0 = expr(GL, assign('=', id(N), '$cpp_conv_init'(TN, I0)))                                                                         % value's own conversion function (1.6.115)
+    ;   cpp_decl_line(GL), S0 = expr(GL, new_at([addr(id(N))], new(TN, As))) ), ( Cx == none -> S1 = S0 ; S1 = '$in_class'(Cx, S0) ),   % a static member's in its class's words and access (0.186)
     ( cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), Ss = [S1, Reg] ; Ss = [S1] ),
     cpp_ginit_put(Sto, N, T0, Ss), cpp_trace(dynamic_init(N, C)).
 %% A GLOBAL OF GCC'S `init_priority(P)' (1.6.103; GCC's manual, C++ attributes; clang's CodeGenModule): its statements stand in an
@@ -163,6 +163,8 @@ cpp_gdtor_reg_stmts(N, Ss, expr(0, call(id(atexit), [id(W)]))) :-   % the wrappe
     atom_concat('$cpp_gdtor.', N, W), Void = base([], [void]), ccl_declare(W, fn(Void, [], false)),
     cpp_math_declared(atexit, base([], [int]), [param(ptr([], fn(Void, [], false)), f)]),
     nb_getval('$cpp_ginit_fns', Fs0), append(Fs0, [function(0, static, Void, W, [], false, block(Ss))], Fs1), nb_setval('$cpp_ginit_fns', Fs1).
+%% ... the line of the program's declaration that is walked, for the words of its initializer (1.6.196); 0 in a library's
+cpp_decl_line(L) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 %% AN OBJECT OF STATIC OR THREAD STORAGE THAT IS NOT DESTROYED (1.6.196; clang's no_destroy and always_destroy, and
 %% -fno-c++-static-destructors, under which each object that has not always_destroy is one): `[[clang::no_destroy]] S a;' registers
 %% no destructor. The attribute was dropped, and ~S ran after main
@@ -314,6 +316,20 @@ cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws
 cpp_constexpr_folds(L, base(Q, _), N, I) :- memberchk(constexpr, Q), !, nb_setval('$cpp_eval_why', none),
     ( catch(cpp_with_ce(cpp_const_value(I, _)), _, fail) -> true ; nb_getval('$cpp_eval_why', Why), ( Why = nce(_) ; Why = trap(_) ) -> ( L == 0 -> cpp_refuse_stmt(constexpr_not_constant(N)) ; cpp_refuse(L, constexpr_not_constant(N)) ) ; true ).
 cpp_constexpr_folds(_, _, _, _).
+%% ... AND ONE WHOSE EVALUATION MEETS AN UNDEFINED STEP IN A FUNCTION THAT IT CALLS (1.6.196; [expr.const]/5.8): `constexpr int a = f(2147483647);' over
+%% `return x + 1;' was built with -2147483648 for it. The fold is watched as a constant's is (ccl_const_ub/2), and the step's note stands at
+%% the line of the function's statement, then the calls that it was evaluated in, clang++'s `in call to 'f(2147483647)''
+cpp_ub_watched(base(Q, _), L, Vs, G) :- memberchk(constexpr, Q), nb_getval('$cpp_in_lib', no), !, cpp_ub_during(L, G, R, U),
+    ( U = ub(K, Fs), member(var(N, _, I), Vs), I \== none, atom(N) -> W = constexpr_ub(N, K, Fs), ( L == 0 -> cpp_refuse_stmt(W) ; cpp_refuse(L, W) ) ; true ), R == yes.
+cpp_ub_watched(_, _, _, G) :- call(G).
+cpp_ub_during(L, G, R, U) :- ( nb_current('$ccl_cv_ub', Old) -> true ; Old = off ), nb_setval('$ccl_cv_ub', none), nb_setval('$cpp_eval_line', L), nb_setval('$cpp_eval_frames', none),
+    ( catch(G, E, ( nb_setval('$ccl_cv_ub', Old), throw(E) )) -> R = yes ; R = no ), nb_getval('$ccl_cv_ub', K), nb_setval('$ccl_cv_ub', Old),
+    ( K \== none, K \== off, nb_getval('$cpp_eval_frames', Fs), Fs \== none -> U = ub(K, Fs) ; U = none ).
+%% ... an assertion's and an enumerator's, whose words the driver has with the notes that the read kept for its own (dr_refusal_notes/3)
+cpp_ub_refused(ub(K, Fs), L, Ws) :- integer(L), nb_getval('$cpp_in_lib', no), nb_current('$ccl_src_file', F), catch(dr_eval_notes(K, Fs, F, L, Ns), _, fail), ccl_ref_note(F, L, Ws, Ns).
+%% ... the step's line and each call around it, the innermost first
+cpp_eval_ub_frame(F, Params, Args, CL) :- ( nb_current('$ccl_cv_ub', U), U \== none, U \== off, nb_current('$cpp_eval_frames', Fs0) -> ( Fs0 == none -> nb_getval('$cpp_eval_ub_at', SL), Fs = [at(SL)] ; Fs = Fs0 ), append(Fs, [fr(CL, F, Params, Args)], Fs1), nb_setval('$cpp_eval_frames', Fs1) ; true ), nb_setval('$cpp_eval_line', CL).
+cpp_eval_at(S) :- ( compound(S), arg(1, S, L), integer(L), L > 0 -> nb_setval('$cpp_eval_line', L) ; true ).
 cpp_dyn_scalar(Ctx, Sto, B, var(_, _, I0), N, T, I, E) :-
     atom(N), Sto \== extern, I \== none, \+ ( B = base(Q, _), memberchk(thread_local, Q), ( T = ref(_, _) ; T = rref(_, _) ) ),
     cpp_in_class_if(Ctx, cpp_dyn_scalar_type(T)),
@@ -499,8 +515,6 @@ cpp_tls_plain(base(Q0, S), base(Q, S)) :- !, findall(X, ( member(X, Q0), X \== t
 cpp_tls_plain(ptr(Q0, E0), ptr(Q, E)) :- !, findall(X, ( member(X, Q0), X \== thread_local ), Q), cpp_tls_plain(E0, E).
 cpp_tls_plain(arr(B, E0), arr(B, E)) :- !, cpp_tls_plain(E0, E).
 cpp_tls_plain(T, T).
-%% ... at the declaration's line (1.6.196): `P p = {1, 2};' of a file whose constructors take no two was refused at the file's last line, and at each before
-cpp_ginit_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_item_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 %% the walk of its statements marked (1.6.22): a const global's dynamic initialization is an assignment of the
 %% desugaring's own, `ch = h()' for `const int ch = h();', which the rule of a const place (cpp_const_assign/2) passes over
 cpp_ginit_walk(Ss, Void, Body) :- nb_setval('$cpp_in_ginit', yes),
@@ -602,7 +616,7 @@ cpp_fold_enumerators(_, [], _, _, []).
 cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es]) :- !,
     (   X0 == none -> V = K, X = none
     ;   cpp_replace_ids(X0, Seen, X1), catch(ccl_const_eval(X1, V0), _, fail) -> V = V0, X = X0
-    ;   cpp_replace_ids(X0, Seen, X1), catch(( cpp_expr(none, X1, X2), cpp_const_value(X2, V0) ), _, fail), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
+    ;   cpp_replace_ids(X0, Seen, X1), cpp_ub_during(L, catch(( cpp_expr(none, X1, X2), cpp_const_value(X2, V0) ), _, fail), Rd, U), ( cpp_ub_refused(U, L, ['expression is not an integral constant expression']) -> fail ; Rd == yes ), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),
     ccl_en_add([M-V]),

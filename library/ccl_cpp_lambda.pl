@@ -298,7 +298,7 @@ cpp_captures(Ctx, Caps, Ps, Body, Captures) :-
 %% VALUE, as before (0.258: a const integer's `'$cv'(N)', a constexpr floating one's `'$cvf'(N)', an aggregate's members
 %% `'$lagg'(N)' where the body reads its members alone), and holds nothing: its closure converts to a pointer to a function
 cpp_static_shared(N, Body) :- ccl_static_local(N, F), \+ ccl_fr_in(F, '$cv'(N), _), \+ ccl_fr_in(F, '$cvf'(N), _),
-    \+ ( memberchk('$lagg'(N)-_, F), cpp_member_reads_only(Body, N) ).
+    \+ ( ccl_fr_in(F, '$lagg'(N), _), cpp_member_reads_only(Body, N) ).
 cpp_member_reads_only(T, _) :- \+ compound(T), !.
 cpp_member_reads_only(member(id(N0), _), N) :- N0 == N, !.
 cpp_member_reads_only(id(N0), N) :- !, N0 \== N.
