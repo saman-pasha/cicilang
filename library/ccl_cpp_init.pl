@@ -587,7 +587,7 @@ cpp_declare_resolved(Name, Ret0, Ret, Ps1, V) :- ( Ret \== Ret0, atom(Name) -> c
 cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N0, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1),   % a reason the C passes never see (0.257)
     ( N0 = operator(Op), Ctx == none, \+ cpp_alloc_op(Op), Op \= conv(_), catch(cpp_free_operator(Op, Ps, F), _, fail), atom(F) -> cpp_fn_name(F, Ps, no, N) ; N = N0 ), cpp_vars(Ctx, Vs, Ws).   % A FREE OPERATOR'S DECLARATION BY ITS OPERATOR'S NAME (1.6.148): `bool operator==(const H &, const H &);' before its definition reached the lowering as `operator(==)' -- `not lowered yet: member_of_class(operator(==))'
-cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
+cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]), \+ cpp_copy_listed(N, item) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
     ( cpp_has_auto(T1), I1 \== none -> ( T1 = base(DQ, [auto]), memberchk(decltype_auto, DQ), cpp_decltype_auto_of(I1, T) -> true ; ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
 %% ... AND AN `auto' UNDER A POINTER IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172; [dcl.type.auto.deduct]/4): `auto *p =
@@ -610,6 +610,7 @@ cpp_scalar_item(I, T, X) :- ( I = ctor([X0]) ; I = init([item([], X0)]) ), catch
 cpp_scalar_item(I, _, I).
 %% ... and a global of a scalar type given its item in parentheses holds the item (1.6.106): `U g(two);' of an enumeration, which
 %% the reader cannot tell from a function's declaration by its type's name, was `not lowered yet: global_init(ctor([id(two)]))'
+cpp_scalar_ctor(ctor([init([_|_])]), T, _) :- cpp_paren_list_scalar(T).
 cpp_scalar_ctor(ctor([X]), T, X) :- catch(cpp_braced_scalar_type(T), _, fail), !.
 cpp_scalar_ctor(I, _, I).
 %% AN OVERLOAD SET NAMED BY A NAMESPACE-SCOPE OBJECT'S INITIALIZER IS CHOSEN BY THE OBJECT'S TYPE ([over.over]; 0.181), as
@@ -872,7 +873,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
-    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults),
+    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_scalar_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults), cpp_part_default_temps(L, C, Data0, Inits, Defaults),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% A CONSTRUCTOR THAT THROWS DESTROYS WHAT IT HAS BUILT ([except.ctor]/3; 0.201): each base and each member with a destructor, once
@@ -1173,8 +1174,15 @@ cpp_ref_member_temps(_, _, _).
 cpp_ref_default_temps(L, C, Data, Inits, Defaults) :- nb_getval('$cpp_in_lib', no), is_list(Defaults), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
     \+ memberchk(init(N, _), Inits), memberchk(N-E, Defaults), cpp_ref_temp_arg(E), !,
     (   nb_current('$cpp_implicit_ctor', yes) -> ( atom(C), \+ catch('$cpp_default_temp'(C, _, _), _, fail) -> assertz('$cpp_default_temp'(C, N, L)) ; true )   % AN IMPLICIT ONE IS NOTED, and refused where an object takes it (1.6.134, cpp_implicit_default_temp/3)
-    ;   cpp_refuse(L, ref_member_temp(N)) ).
+    ;   cpp_refuse(L, with_notes(ref_member_temp(N), [n(member(C, N), ['initializing field ''', N, ''' with default member initializer'])])) ).
 cpp_ref_default_temps(_, _, _, _, _).
+%% ... AND A MEMBER OR A BASE THAT A WRITTEN CONSTRUCTOR LEAVES TO ITS CLASS'S IMPLICIT CONSTRUCTOR (1.6.196; cpp_implicit_default_temp/4): `H() :
+%% z(1) {}' over a member `M m;' whose `const int &r = 1;' the implicit constructor of M binds to a temporary is the same error, at M's line; it built
+cpp_part_default_temps(L, C, Data, Inits, Defaults) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_implicit_ctor', yes), is_list(Defaults),
+    (   catch(cpp_direct_bases(C, Bs), _, fail), member(MC, Bs), atom(MC), ( memberchk(init(MC, As), Inits) -> As == [] ; true )
+    ;   member(member(MT, M, _), Data), cpp_part_class(MT, MC), ( memberchk(init(M, As), Inits) -> As == [] ; \+ memberchk(M-_, Defaults) ) ), MC \== C, cpp_implicit_default_temp(MC, N, CL, Ch), !,
+    cpp_default_temp_word(N, CL, Ch, L, W), cpp_refuse(L, W).
+cpp_part_default_temps(_, _, _, _, _).
 cpp_ref_temp_arg('$braced'(X)) :- !, cpp_ref_temp_arg(X).
 cpp_ref_temp_arg(X) :- compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, ldbl, chr]), !.
 cpp_ref_temp_arg(X) :- atom(X), memberchk(X, [true, false, nullptr]), !.
@@ -1189,6 +1197,10 @@ cpp_ref_temp_arg(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/', '%']), cpp
 cpp_ref_member_lists(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
     ( memberchk(init(N, [A]), Inits) -> true ; memberchk(init(N, []), Inits), cpp_ref_empty_kind(L, N, K), A = '$empty'(K) ), cpp_ref_init_fault(RT, N, A, F), !, cpp_refuse(L, F).
 cpp_ref_member_lists(_, _, _).
+%% `: c({5})' over a scalar member: clang++'s `cannot initialize non-class type 'C' with a parenthesized initializer list' ([dcl.init.general]/16;
+%% 1.6.196); it was `not lowered yet: expr(init(...))'
+cpp_scalar_member_lists(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(init(N, [init(_)]), Inits), atom(N), memberchk(member(MT, N, _), Data), cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT), !, ir_type_aka(MT, TS), cpp_refuse(L, scalar_paren_list(TS)).
+cpp_scalar_member_lists(_, _, _).
 cpp_ref_init_fault(RT, _, init(_), ref_paren_list(A)) :- !, ir_type_aka(RT, A).
 cpp_ref_init_fault(RT, N, '$empty'(K), F) :- !, ( RT = ref(_, T) ; RT = rref(_, T) ), !, cpp_ref_empty_words(K, RT, T, N, F).
 cpp_ref_init_fault(ref(_, T), _, '$braced'(init(_)), ref_list_temp(A)) :- \+ cpp_ref_const_target(T), !, ir_type_aka(T, A).
@@ -1290,7 +1302,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     ;   memberchk(N-init([]), Defaults)                                                     % `T cur{};' -- a braced EMPTY default member initializer value-initializes as `m()' does (0.108)
     ->  ( cpp_scalar_member_type(MT) -> cpp_zero_of(MT, Z), Pre = [expr(L, assign('=', arrow(this, N), Z))|Pre1]
         ; cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1) )
-    ;   memberchk(N-init([item([], E)]), Defaults), cpp_scalar_member_type(MT) -> Pre = [expr(L, assign('=', arrow(this, N), '$member_init'('$narrow_checked'(MT, E))))|Pre1]   % ... narrowing refused (1.6.75)   % `int n{3};' on a scalar: its one item
+    ;   memberchk(N-init([item([], E)]), Defaults), cpp_scalar_member_type(MT) -> ( cpp_copy_listed(N, L) -> E9 = E ; E9 = '$narrow_checked'(MT, E) ), Pre = [expr(L, assign('=', arrow(this, N), '$member_init'(E9)))|Pre1]   % ... narrowing refused (1.6.75)   % `int n{3};' on a scalar: its one item
     ;   memberchk(N-init(Items), Defaults), ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ) -> cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1)   % a plain struct or union from its braced list (0.117), a vector from its lanes (0.162): a compound literal of its type
     ;   memberchk(N-E, Defaults) -> cpp_void_init_check(member, MT, E, L), ( cpp_scalar_member_type(MT) -> E1 = '$member_init'(E) ; E1 = E ), cpp_init_place(MT, arrow(this, N), P1), Pre = [expr(L, assign('=', P1, E1))|Pre1]   % a default member initializer marked a member's initializer too (1.6.74)
     ;   ccl_holds_instance(MT) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)   % A MEMBER THAT HOLDS AN INSTANCE'S OBJECT, named by no initializer, is born zero (0.297, ccl_holds_instance/1), as a block's object is: `H() : n(7) {}' over `vector<int> items;' left its garbage
@@ -1401,7 +1413,10 @@ cpp_param_classes(Ps) :- forall(( member(P, Ps), ( P = param(T, N) ; P = param(T
 %% [dcl.init.ref]/5; cpp_ref_init_check/2): `int f(int &x = 5)' built, the reference bound to a temporary at each call that
 %% gave no argument; clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int''. A function
 %% of the program's at file or namespace scope is asked, a definition and a declaration, at its line (cpp_item/2)
-cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), cpp_ref_init_check(T, D)) ; true ).
+cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), catch(cpp_ref_init_check(T, D), error(not_lowered(W), Wh), ( cpp_param_noted(N, W, W1), throw(error(not_lowered(W1), Wh)) ))) ; true ).
+%% ... with clang++'s note at the parameter (1.6.196)
+cpp_param_noted(N, W, W1) :- ( W = with_notes(W0, Ns) -> true ; W0 = W, Ns = [] ), ( cpp_closure_line(L) -> true ; L = 0 ), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> S = ['passing argument to parameter ''', N, ''' here'] ; S = ['passing argument to parameter here'] ),
+    append(Ns, [n(L, S)], Ns1), W1 = with_notes(W0, Ns1).
 %% UNDER -g A DESTRUCTOR RUN AT A SCOPE'S END HAS THE LINE OF THE SCOPE'S CLOSING BRACE, on every exit (0.139), as clang's
 %% has: the reader recorded it against the declaration's line and name (ccl_note_scope_end/2); without the record (no -g,
 %% or a library's code) the declaration's own line, as before

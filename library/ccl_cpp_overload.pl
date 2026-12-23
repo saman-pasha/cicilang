@@ -664,6 +664,8 @@ cpp_param_ref_(T, T).
 cpp_arg_fit_(PT, A, 0) :- cpp_category_mismatch(PT, A), !.                                    % an rvalue reference binds no lvalue, a plain one no rvalue
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), ( catch(cpp_rvalue_lref_pair(PT, A), _, fail) ; catch(cpp_lvalue_lref_pair(PT, A), _, fail) ), !.   % ... a non-const lvalue reference no rvalue, and an lvalue reference no lvalue of another type or of more qualifiers (1.6.51): `f(a)' over a `const int a' took `f(int &)' before `f(long)', and `f(0)' `f(int *&)'
 cpp_arg_fit_(PT, A, S) :- cpp_fn_template_ref(A, F), !, ( cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT) -> S = 3 ; S = 0 ).   % a template's name: exact where the parameter's target type deduces it, no fit otherwise
+cpp_arg_fit_(PT, init([item([], X)]), 0) :- nb_getval('$cpp_in_lib', no), catch(cpp_cand_arg(call, fn, PT, init([item([], X)]), _, _), _, fail), !.   % an integer in braces for an enumeration (1.6.196)
+cpp_arg_fit_(PT, init([item([], X)]), S) :- nb_getval('$cpp_in_lib', no), X \= init(_), ccl_unref(PT, PT1), catch(( cpp_braced_scalar_type(PT1), ccl_resolve_type(PT1, RT), ( ccl_is_arith(RT) ; RT = ptr(_, _) ; cpp_enum_place(RT, _) ) ), _, fail), !, cpp_arg_fit_(PT1, X, S).   % a scalar from one item in braces is that item's conversion ([over.ics.list]/10; 1.6.196): `o({5})' beside `o(E)' and `o(int)' took the first declared
 cpp_arg_fit_(PT, init(Items), S) :- !, ccl_unref(PT, PT1),                                   % A BRACED LIST fits a class it constructs (an aggregate, or a constructor over its items) and an initializer_list<T> whose every item fits T; nothing else ([over.ics.list])
     (   cpp_class_of_type(PT1, C)
     ->  findall(E, member(item(_, E), Items), Es),
@@ -1022,10 +1024,14 @@ cpp_cand_bad([P|Ps], [A|As], I, Mode, C, K, T, F) :- cpp_param_type_of(P, PT0), 
 cpp_cand_words(known(A, B, Fix), O, T) :- !, atomic_list_concat(['no known conversion from ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
 cpp_cand_words(incomplete(A, B, Fix), O, T) :- !, atomic_list_concat(['cannot convert argument of incomplete type ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
 cpp_cand_words(lvalue, O, T) :- atomic_list_concat(['expects an lvalue for ', O, ' argument'], T).
+cpp_cand_words(list(B), _, T) :- atomic_list_concat(['cannot convert initializer list argument to ''', B, ''''], T).
 cpp_cand_words(rvalue, O, T) :- atomic_list_concat(['expects an rvalue for ', O, ' argument'], T).
 cpp_cand_words(lose(A, Q, N), O, T) :- atomic_list_concat([O, ' argument (''', A, ''') would lose ', Q, ' ', N], T).
 cpp_cand_words(basep(A, B), O, T) :- atomic_list_concat(['cannot convert from base class pointer ''', A, ''' to derived class pointer ''', B, ''' for ', O, ' argument'], T).
 cpp_cand_words(baseo(A, B), O, T) :- atomic_list_concat(['cannot bind base class object of type ''', A, ''' to derived class reference ''', B, ''' for ', O, ' argument'], T).
+cpp_cand_arg(_, _, PT, init([item([], X)]), known(AS, BS, ''), 9) :- X \= init(_), ccl_unref(PT, B), catch(ccl_resolve_type(B, RB), _, fail), cpp_enum_place(RB, EA), cpp_arg_type(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT), ccl_resolve_type(XT, RX), cpp_enum_misfit(X, RX, EA, XT, XT1), !, ir_type_aka(XT1, AS), ir_type_aka(B, BS).   % `f({5})' of an enumeration's parameter, a copy (1.6.196)
+cpp_cand_arg(_, _, PT, init(Items), list(BS), 9) :- catch(cpp_param_ref(PT, RT), _, fail), ccl_unref(RT, B), cpp_class_of_type(B, C), atom(C), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ ( member(item(D, V), Items), ( D \== [] ; V = init(_) ) ), findall(V, member(item(_, V), Items), Vs), Vs \== [],
+    cpp_ctor_none(call, C, Vs), !, ir_type_aka(B, BS).   % ... for a class that no constructor of makes of the items
 cpp_cand_arg(_, _, _, A, _, _) :- A = init(_), !, fail.   % a braced list is not judged here
 cpp_cand_arg(Mode, _, PT, A, W, F) :- cpp_arg_words(A, AS), ( cpp_string_literal(A, AT) -> true ; cpp_arg_type(A, AT0), ccl_unref(AT0, AT) ), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> Cat = lvalue ; Cat = rvalue ),
     ccl_unref(PT, B), catch(once(ccl_resolve_type(PT, RP)), _, fail), catch(once(ccl_resolve_type(B, RB)), _, fail), ( cpp_rec_tag(B, PC) -> true ; PC = none ), ( cpp_rec_tag(AT, AC) -> true ; AC = none ),

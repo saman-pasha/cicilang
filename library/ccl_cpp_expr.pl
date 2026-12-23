@@ -182,6 +182,7 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_array_named(F, T0), !, findall
 %% cast's (cpp_call/4). The reader refused it, `syntax error: could not read this item'
 cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([], [decltype(D)]), T),
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
+cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
 cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
@@ -550,7 +551,7 @@ cpp_member_kept(C, [F|Rest], K) :- catch(cpp_class(C, cls(B, _, Ms, _, _, _)), _
 %% otherwise
 %% ... A MEMBER'S INITIALIZER is an initialization (1.6.29; [class.base.init]/7): `S(int a) : p(a)' is clang++'s `cannot
 %% initialize a member subobject of type 'int *' with an lvalue of type 'int'', where it had an assignment's words
-cpp_assign_int_ptr(B0, A, B) :- ( B0 = '$member_init'(_) -> Site = member_init ; Site = assigning ), ( catch(ccl_type_of(A, TA0), _, fail), TA0 \== unknown -> ( B0 = '$member_init'('$narrow_checked'(_, _)) -> cpp_enum_member_call(A, cpp_enum_raw_call(B0, cpp_enum_list_call(cpp_int_ptr_check(Site, TA0, B)))) ; cpp_enum_member_call(A, cpp_enum_raw_call(B0, cpp_int_ptr_check(Site, TA0, B))) ) ; true ).
+cpp_assign_int_ptr(B0, A, B) :- ( B0 = '$member_init'(_) -> Site = member_init ; B0 = '$narrow_checked'(_, _) -> Site = value ; Site = assigning ), ( catch(ccl_type_of(A, TA0), _, fail), TA0 \== unknown -> ( ( B0 = '$member_init'('$narrow_checked'(_, _)) ; B0 = '$narrow_checked'(_, _) ) -> cpp_enum_member_call(A, cpp_enum_raw_call(B0, cpp_enum_list_call(cpp_int_ptr_check(Site, TA0, B)))) ; cpp_enum_member_call(A, cpp_enum_raw_call(B0, cpp_int_ptr_check(Site, TA0, B))) ) ; true ).
 cpp_int_ptr_check(Site, TA0, B) :- ( \+ nb_current('$cpp_in_lib', yes), catch(cpp_int_ptr_words(Site, TA0, B, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
 cpp_int_ptr_words(Site, TA0, nullptr, W) :- !, ccl_unref(TA0, TA), ccl_resolve_type(TA, RA), cpp_nullptr_misfit(RA), cpp_nullptr_words(Site, TA, W).   % ... AND A NULL POINTER FOR NO POINTER (1.6.74)
 cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
@@ -599,7 +600,7 @@ cpp_enum_arm(X, EA) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(c
 %% braced item of an enumeration with a fixed type, an integer that converts to the type ([dcl.init.list]/3.8: `std::byte b{0x0F};',
 %% a member's `E e{9};' and `: e{3}'), the braces marked by cpp_enum_list_call/1 where the desugaring knows them
 cpp_enum_kept(B, RA, _) :- \+ cpp_enum_raw_literal, cpp_enum_folded(B, RA), !.
-cpp_enum_kept(_, RA, RB) :- nb_current('$cpp_enum_list', yes), ccl_std_at_least(17), cpp_enum_fixed(RA), ( ccl_is_integer(RB) ; RB = base(_, [X]), compound(X), X = enum(_, _) ), !.
+cpp_enum_kept(_, RA, RB) :- nb_current('$cpp_enum_list', yes), ccl_std_at_least(17), cpp_enum_fixed(RA), \+ ( RB = base(_, [X]), compound(X), arg(1, X, XT), ccl_scoped_enum(XT) ), ( ccl_is_integer(RB) ; ccl_is_float(RB) ), !.   % a floating value's word is the narrowing's, and a scoped enumeration's value converts to no other (1.6.196)
 cpp_enum_folded(int(V), RA) :- !, integer(V), RA = base(_, [X]), compound(X), ( X = enum(Tag, Ms0) ; X = enum_class(Tag, Ms0) ), atom(Tag), ( once(sub_atom(Tag, _, 1, _, '.')), \+ '$cpp_localst'(_, Tag) -> true ; nb_current('$cpp_class_ctx', C), atom(C), C \== none ),
     catch(( ccl_enum_tag_members(Tag, Ms0, Ms), is_list(Ms), cpp_enum_walk(Ms, 0, [], Pairs) ), _, fail), memberchk(_-int(V), Pairs), !.
 cpp_enum_folded(cond(_, X, Y), RA) :- !, cpp_enum_folded(X, RA), cpp_enum_folded(Y, RA).
@@ -657,7 +658,7 @@ cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :-
 cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
-cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB), value-value_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
 %% ... AN ENUMERATOR OF AN ENUMERATION OF NO NAME BY ITS KEY'S PLACE (1.6.159; clang++'s `(unnamed enum at F:L:C)'): `E e = N::A;' of
 %% `namespace N { enum { A, B }; }' is `... with an rvalue of type 'N::(unnamed enum at c23a.cpp:2:3)'', where the words said
 %% `'int'' -- the desugaring folds the enumerator to its value, and the value's form as written ('$cpp_enum_raw') names it. The
@@ -2300,7 +2301,7 @@ cpp_member_type_misfit(C, M, As, Obj, W) :- nb_getval('$cpp_in_lib', no), atom(M
     ;   \+ ( member(Ps2-V2, L), cpp_count_takes(Ps2, V2, K), \+ cpp_arg_misfit_words(Ps2, As, _) ), cpp_member_none_word(C, M, As, Obj, W) ).
 cpp_arg_misfit_words([P|Ps], [A|As], W) :- ( cpp_arg_misfit_word(P, A, W0) -> W = W0 ; cpp_arg_misfit_words(Ps, As, W) ).
 cpp_arg_misfit_word(P, A, W) :- A == nullptr, !, cpp_param_type_of(P, PT0), catch(ccl_resolve_type(PT0, RT0), _, fail), cpp_null_param_word(PT0, RT0, W).   % `nullptr' for a scalar (1.6.74), below
-cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), W).   % ... a braced list, the list's own words (1.6.65)
+cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), ( catch(cpp_default_ctor_fault(PT, init(Items), W0), error(not_lowered(_), _), fail) -> W = W0 ; cpp_cand_arg(call, fn, PT1, A, V, _), cpp_cand_arg_word(V, PT1, A, W) ).   % ... a braced list, the list's own words (1.6.65)
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), \+ RT = ref(_, _), \+ RT = rref(_, _),
     cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, RA), _, fail),
     (   cpp_scalar_kind(RT), cpp_record_type(AT), \+ ( cpp_class_of_type(AT, CA), cpp_converts_out(CA) )
@@ -2316,6 +2317,7 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
 %% a const reference, an rvalue reference for an lvalue and a class reference that drops a const -- `s.m(t)' over `m(Plain)' was `no
 %% member named 'm' in 'S'', and `s.r(i)' over `r(int &&)' built
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(cpp_cand_arg(call, fn, PT, A, V, _), _, fail), cpp_cand_arg_word(V, PT, A, W).
+cpp_cand_arg_word(known(AS, XS, _), _, init([item([], X)]), param_mismatch(XS, Cat, AS)) :- !, ( cpp_arg_lvalue(X) -> Cat = lvalue ; Cat = rvalue ).
 cpp_cand_arg_word(known(AS, _, _), PT, A, W) :- !, ccl_unref(PT, X), ir_type_aka(X, XS), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> Cat = lvalue ; Cat = rvalue ), cpp_arg_type(A, AT0), ccl_unref(AT0, AT),
     (   cpp_rec_tag(X, C), ( PT = ref(_, _) ; PT = rref(_, _) ), \+ cpp_rec_tag(AT, _) -> ( Cat == lvalue -> W = ref_lvalue_bind(XS, AS) ; W = ref_rvalue_bind(XS, AS) )
     ;   cpp_rec_tag(X, C) -> cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, XS), Ns, W)
@@ -2325,10 +2327,11 @@ cpp_cand_arg_word(lvalue, PT, A, ref_temp_bind('non-const', XS, AS)) :- ccl_unre
 cpp_cand_arg_word(lose(_, Q, N), PT, A, ref_drops_bind(XS, AS, Q, N)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
 %% the note of a one member's argument, `passing argument to parameter 'k' here' (1.6.196; F34 of the list), at the member's line, and the
 %% words of several, each a note
-cpp_passing(C, M, Ps, As, W0, W) :- (   cpp_misfit_param(Ps, As, P), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
-        ( W0 = with_notes(W1, Ns) -> append(Ns, [n(in(C, L), Ws)], Ns1), W = with_notes(W1, Ns1) ; W = with_notes(W0, [n(in(C, L), Ws)]) )
+cpp_passing(C, M, Ps, As, W0, W) :- (   cpp_misfit_param(Ps, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
+        ( A = init(_) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
+        ( W0 = with_notes(W1, Ns) -> append(Ns, Ns2, Ns1), W = with_notes(W1, Ns1) ; W = with_notes(W0, Ns2) )
     ;   W = W0 ).
-cpp_misfit_param([P|Ps], [A|As], Q) :- ( ( catch(cpp_arg_misfit_word(P, A, _), _, fail) ; cpp_param_type_of(P, PT), ( catch(cpp_rvalue_lref_pair(PT, A), _, fail) ; catch(cpp_lvalue_lref_kind(PT, A, _), _, fail) ) ) -> Q = P ; cpp_misfit_param(Ps, As, Q) ).
+cpp_misfit_param([P|Ps], [A|As], Q, B) :- ( ( catch(cpp_arg_misfit_word(P, A, _), _, fail) ; cpp_param_type_of(P, PT), ( catch(cpp_rvalue_lref_pair(PT, A), _, fail) ; catch(cpp_lvalue_lref_kind(PT, A, _), _, fail) ) ) -> Q = P, B = A ; cpp_misfit_param(Ps, As, Q, B) ).
 cpp_member_line(C, M, L) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(L0, ( member(method(L0, _, _, M, _, _, _), Ms), integer(L0), L0 > 0 ), [L]).
 cpp_member_none_word(C, M, As, Obj, W) :- ( Obj == yes -> W0 = no_matching_member(M) ; W0 = no_matching_call(M) ), cpp_member_notes(C, M, As, Ns), cpp_noted(W0, Ns, W).
 %% ... a nested class of the class whose member the call stands in by its own name, as the program names it there: clang++'s
@@ -3509,9 +3512,11 @@ cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_del
 cpp_new_fault(new_default(T0), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, none, W).
 cpp_new_fault(new(T0, []), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, paren, W).   % `new T()' value-initializes, `new T{}' list-initializes (1.6.62)
 cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_default_ctor_fault(T, init(Items), W).
+cpp_new_fault(new_brace(T0, As), W) :- As = [_|_], cpp_type(T0, T), catch(cpp_agg_ref_members(T, Ms), _, fail), cpp_new_ref_item(Ms, As, MT, V), cpp_ref_init_asked(MT), ( catch(cpp_ref_init_words(MT, V, W), _, fail) -> true ; catch(cpp_ref_init_called(MT, V, W), _, fail) ), !.   % `new G{mk(1)}' over `struct G { A &r; }' (1.6.196)
 cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
     ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
 cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).
+cpp_new_ref_item([member(MT0, _, _)|Ms], [V0|Vs], MT, V) :- ( ( MT0 = ref(_, _) ; MT0 = rref(_, _) ), V0 \= init(_), MT = MT0, V = V0 ; cpp_new_ref_item(Ms, Vs, MT, V) ).
 %% ... AND A DELETE OF AN OBJECT WHOSE DESTRUCTOR IS NOT THERE (1.6.55): `attempt to use a deleted function', where it freed the block
 cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), cpp_dtor_fault(C, _) -> cpp_refuse_stmt(deleted_use) ; cpp_delete_nonptr(X1, A) -> cpp_refuse_stmt(delete_nonptr(A)) ; true ).
 %% ... AND A DELETE OF WHAT IS NO POINTER (1.6.76; [expr.delete]/1): clang++'s `cannot delete expression of type 'int'' -- a

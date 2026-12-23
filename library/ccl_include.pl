@@ -85,6 +85,8 @@ ccl_plain_lines(T0, T) :- ccl_plain_term(T0, T).
 ccl_plain_term(C, L) :- integer(C), !, ( C >= 67108864, ccl_line_plain(C, _, L0) -> L = L0 ; L = C ).
 ccl_plain_term(T, T) :- \+ compound(T), !.
 ccl_plain_term([X0|Xs0], [X|Xs]) :- !, ccl_plain_term(X0, X), ccl_plain_term(Xs0, Xs).
+ccl_plain_term(n(C, Ws), n(at(P, L), Ws)) :- ccl_line_plain(C, P, L), !.   % an error's note at a header's line (dr_eval_notes/2)
+ccl_plain_term(n(K, Ws), n(at(P, L), Ws)) :- compound(K), ( K = in(_, C) ; K = fn(_, C) ), ccl_line_plain(C, P, L), !.
 ccl_plain_term(here(_, C), here(P, L)) :- ccl_line_plain(C, P, L), !.
 ccl_plain_term(cicilang_ast(_, line(C), near(N0)), cicilang_ast(P, line(L), near(N))) :- ccl_line_plain(C, P, L), !, ccl_plain_term(N0, N).
 ccl_plain_term(T0, T) :- T0 =.. [F|As0], ccl_plain_term(As0, As), T =.. [F|As].

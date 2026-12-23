@@ -50,7 +50,10 @@ ir_rc_name_line(_, _, L, L).
 ir_rc_name_at([tok(_, _, L)|Ts], L0, N, Pv, L1) :- integer(L), L < L0, !, ir_rc_name_at(Ts, L0, N, Pv, L1).
 ir_rc_name_at([tok(K, V, L)|Ts], L0, N, Pv, L1) :- ( K == id, V == N, \+ memberchk(Pv, ['.', '->']) -> L1 = L ; K == p, memberchk(V, [';', '{', '}']), L > L0 -> fail ; ir_rc_name_at(Ts, L0, N, V, L1) ).
 ir_rc_put(w(err(E, N), P, L)) :- E = error(not_lowered(incomplete_tentative(_)), _), \+ nb_current('$ir_rc_end', yes), !, nb_getval('$ir_rc_tents', Ts), nb_setval('$ir_rc_tents', [w(err(E, N), P, L)|Ts]).   % a tentative definition's at the unit's end, as clang says it
+ir_rc_put(w(err(E, _), _, _)) :- ir_rc_once(E, K), ir_rc_get('$ir_warnings', Ws), member(w(err(E1, _), _, _), Ws), ir_rc_once(E1, K1), K1 == K, !.
 ir_rc_put(W) :- ir_rc_get('$ir_warnings', Ws), nb_setval('$ir_warnings', [W|Ws]).
+%% an implicit default constructor's fault, which clang says once, where its class first makes one (1.6.196, cpp_default_temp_word/5)
+ir_rc_once(error(not_lowered(with_notes(ref_member_temp_at(N, L), _)), _), N-L).
 ir_rc_place(error(_, where(_, line(C))), P, L) :- ccl_line_plain(C, P0, L), !, nb_setval('$ir_fail_file', none), ( nb_current('$ccl_src_file', F), F == P0 -> P = none ; P = P0 ).   % a line that carries its file (ccl_line_code/3)
 ir_rc_place(error(R, W), P, L) :- ( R = refusal(_, here(P0, L0)) ; R = refusal2(_, _, here(P0, L0)) ; R = said(Ws), memberchk(err(P0, L0, _, _), Ws) ; W = here(P0, L0) ), !, nb_setval('$ir_fail_file', none),
     ( ( \+ atom(P0) ; nb_current('$ccl_src_file', F), F == P0 ) -> P = none ; P = P0 ), ( integer(L0) -> L = L0 ; L = 0 ).   % the program's file is `none' among the words
@@ -59,6 +62,7 @@ ir_rc_place(error(_, W), P, L) :- ( nb_current('$ir_fail_file', P0), atom(P0), P
 ir_rc_met(P, L, T) :- nb_current('$ir_pend', Es), select(pe(P, _, L, T, _, _), Es, Es1), !, nb_setval('$ir_pend', Es1).
 ir_rc_met(_, _, _).
 %% an error that waits for its place: the pass over the unit's names' (ir_unknown_types/1) and the check's
+ir_rc_pend(E, _) :- ir_rc_once(E, K), ( nb_getval('$ir_pend', Es), member(pe(_, _, _, _, E1, _), Es) ; ir_rc_get('$ir_warnings', Ws), member(w(err(E1, _), _, _), Ws) ), ir_rc_once(E1, K1), K1 == K, !.
 ir_rc_pend(E, Fn) :- ( nb_current('$ir_fail_note', Nt), Nt \== none -> nb_getval('$ir_pnotes', Ps), nb_setval('$ir_pnotes', [n(E, Nt)|Ps]), nb_setval('$ir_fail_note', none) ; true ), ir_rc_class(E, K, T), ( K == own -> ir_rc_keep_first(E) ; ( K == safe -> ir_rc_keep_first(E) ; nb_setval('$ir_errs', yes) ), ir_rc_place(E, P, L), nb_getval('$ir_pend', Es), append(Es, [pe(P, Fn, L, T, E, K)], Es1), nb_setval('$ir_pend', Es1) ).
 
 %% THE UNIT'S NAMES THAT NAME NO TYPE (ir_unknown_types/1), each an error that waits, and what clang makes of each declaration

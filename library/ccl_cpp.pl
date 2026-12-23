@@ -504,7 +504,7 @@ cpp_default_ctor_fault(T0, I, W) :- cpp_object_class(T0, R, K, Cls),
 %% 5; }', are clang++'s `reference member 'c' binds to a temporary object ...' at the CLASS's line -- its implicit
 %% constructor's --; each built, the member dangling. `Ag h{};' and `Ag h{3};' initialize the aggregate member by member, and
 %% the temporary lives as long as the object. The word carries the class's line (the driver's clause of it)
-cpp_default_ctor_fault(T0, I, ref_member_temp_at(N, CL)) :- cpp_object_class(T0, _, K, class(C)), cpp_default_init_form(K, I, C), cpp_implicit_default_temp(C, N, CL), !.
+cpp_default_ctor_fault(T0, I, W) :- cpp_object_class(T0, _, K, class(C)), cpp_default_init_form(K, I, C), cpp_implicit_default_temp(C, N, CL, Ch), !, ( cpp_closure_line(L) -> true ; L = 0 ), cpp_default_temp_word(N, CL, Ch, L, W).
 %% ... AND A BRACED LIST OF AN AGGREGATE WHOSE REFERENCE MEMBER IT GIVES NO ITEM ([dcl.init.aggr]/5, /11; 1.6.62): such a
 %% member has no default member initializer, and no list initializes a reference of nothing -- `Y y{};', `Y{}', `new Y{}' and
 %% `Z z{1}' over `struct Z { int a; Y y; }', a nested aggregate's member from its empty list, are clang++'s `reference member
@@ -512,9 +512,15 @@ cpp_default_ctor_fault(T0, I, ref_member_temp_at(N, CL)) :- cpp_object_class(T0,
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ref_fault(T0, Items, W).
 cpp_default_ctor_fault(T0, init(Items), W) :- cpp_agg_ptr_fault(T0, Items, W).   % ... and its pointer member's item of another pointer (1.6.64), below
 %% the class's own noted fault, or a data member's class's where the class declares no constructor and gives the member no default
-cpp_implicit_default_temp(C, N, CL) :- catch('$cpp_default_temp'(C, N, CL), _, fail), !.
-cpp_implicit_default_temp(C, N, CL) :- atom(C), \+ '$cpp_udecl_ctor'(C), catch(cpp_class_l(C, cls(_, Data, _, Defaults, _)), _, fail), member(member(MT, M, _), Data), \+ memberchk(M-_, Defaults),
-    cpp_part_class(MT, MC), MC \== C, cpp_implicit_default_temp(MC, N, CL), !.
+%% (and the classes whose implicit constructors ask one another, from C's to the member's own)
+cpp_implicit_default_temp(C, N, CL, [C]) :- catch('$cpp_default_temp'(C, N, CL), _, fail), !.
+cpp_implicit_default_temp(C, N, CL, [C|Ch]) :- atom(C), \+ '$cpp_udecl_ctor'(C), catch(cpp_class_l(C, cls(_, Data, _, Defaults, _)), _, fail),
+    ( catch(cpp_direct_bases(C, Bs), _, fail), member(MC, Bs), atom(MC) ; member(member(MT, M, _), Data), \+ memberchk(M-_, Defaults), cpp_part_class(MT, MC) ), MC \== C, cpp_implicit_default_temp(MC, N, CL, Ch), !.
+%% ... its word with clang++'s notes (1.6.196): `in implicit default constructor for 'M' first required here', the innermost first, each at the
+%% class whose constructor asks it, the last at the object's line or the constructor's, and `initializing field 'r' with default member initializer'
+cpp_default_temp_word(N, CL, Ch, L, with_notes(ref_member_temp_at(N, CL), Ns)) :- cpp_default_temp_notes(Ch, L, [], Ns0), last(Ch, C), append(Ns0, [n(member(C, N), ['initializing field ''', N, ''' with default member initializer'])], Ns).
+cpp_default_temp_notes([], _, Ns, Ns).
+cpp_default_temp_notes([C|Cs], P, Ns0, Ns) :- cpp_default_temp_notes(Cs, class(C), [n(P, ['in implicit default constructor for ''', C, ''' first required here'])|Ns0], Ns).
 %% the class of an object of type T0, or of its array's element: a registered class, or a plain struct by its members
 cpp_object_class(T0, R, K, Cls) :- nonvar(T0), cpp_object_resolved(T0, R), R \= ref(_, _), R \= rref(_, _), R \= ptr(_, _), R \= fn(_, _, _),
     ( R = arr(_, E0) -> catch(once(ccl_resolve_type(E0, E)), _, fail), K = array ; E = R, K = object ),

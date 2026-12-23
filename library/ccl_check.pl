@@ -308,7 +308,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_walk_body(Body1, St0, St1),
     (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end(L))
-    ;   ck_return_type_warn(Name, Ret, L), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
+    ;   ( ck_cl_covers(Body1, Params) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
     ck_released_done(Name),
     ccl_scope_pop.
 %% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
@@ -337,7 +337,7 @@ ck_cl_ends(block(Is)) :- !, ck_cl_ends_list(Is).
 ck_cl_ends(if(_, _, T, E)) :- !, ck_cl_ends(T), ck_cl_ends(E).
 ck_cl_ends(case(_, _, S)) :- !, ck_cl_ends(S).
 ck_cl_ends(default(_, S)) :- !, ck_cl_ends(S).
-ck_cl_ends(switch(_, _, block(Is))) :- !, ck_cl_default(Is), ck_cl_scan(Is, no, no).   % no path past the last statement, nor to a break
+ck_cl_ends(switch(_, E, block(Is))) :- !, ( ck_cl_default(Is) -> true ; ck_cl_covered(E, Is) ), ck_cl_scan(Is, no, no).   % no path past the last statement, nor to a break
 ck_cl_ends(S) :- ( S = while(_, _, _) ; S = do(_, _, _) ; S = for(_, _, _, _, _) ), ck_never(S).
 ck_cl_ends_list([S|Ss]) :- ( ck_cl_ends(S) -> true ; \+ ck_free_jump(S, break), \+ ck_free_jump(S, continue), ck_cl_ends_list(Ss) ).
 %% a switch's statements in their order, whether a path reaches each: a label starts one, a statement that ends stops it, and a
@@ -354,6 +354,14 @@ ck_cl_brk(S) :- ck_free_jump(S, break).
 ck_cl_brk_list([S|Ss]) :- ( ck_cl_brk(S) -> true ; \+ ck_cl_ends(S), ck_cl_brk_list(Ss) ).
 ck_cl_default(default(_, _)) :- !.
 ck_cl_default(T) :- compound(T), \+ T = switch(_, _, _), T =.. [_|As], member(A, As), ck_cl_default(A), !.
+%% ... or a case for each enumerator of its condition's enumeration, whose default edge clang's CFG leaves out (isAllEnumCasesCovered; 1.6.196):
+%% `switch (e) { case A: return 1; case B: return 2; }' over `enum E { A, B }' at a function's end was warned of, `non-void function does not
+%% return a value in all control paths'. The words alone ask it: the safe part follows the path, which a value of no enumerator takes
+ck_cl_covered(E, Is) :- nb_current('$ck_cl_words', yes), ( nb_current('$ck_cl_types', Ts) -> true ; Ts = [] ), ( E = id(N), atom(N), memberchk(N-T, Ts) -> true ; catch(ccl_type_of(E, T), _, fail) ), T \== unknown, ccl_unref(T, T1), ir_switch_enum(T1, _, Pairs), ck_case_flat(Is, Fl),
+    ir_case_all(Fl, Cs, _), Cs \== [], \+ ( member(_-V, Pairs), \+ ( member(c(_, Lo, Hi), Cs), V >= Lo, V =< Hi ) ).
+%% the locals' types of a function, by their names, each declared once
+ck_cl_covers(B, Ps) :- ck_sub_term(X, B), nonvar(X), X = switch(_, _, _), !, findall(N-T, ( ( member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ) ; ck_sub_term(V, B), nonvar(V), V = var(N, T, _) ), atom(N) ), NTs0),
+    findall(N-T, ( member(N-T, NTs0), \+ ( member(N-T1, NTs0), T1 \== T ) ), NTs), nb_setval('$ck_cl_types', NTs), nb_setval('$ck_cl_words', yes), ( catch(ck_cl_ends(B), _, fail) -> R = yes ; R = no ), nb_setval('$ck_cl_words', no), nb_setval('$ck_cl_types', []), R == yes.
 %% THE FUNCTION'S FORM, BEFORE THE WALK (1.6.76), in clang's words at the first by its line (a stable sort keeps a line's
 %% order): a name that one block declares twice, or that the body's own block declares again beside a parameter of the
 %% name -- `redefinition of 'a'' (C17 6.7/3, [basic.scope.block]/2; C++'s for-statement's declaration beside its body's

@@ -456,7 +456,7 @@ cpp_capturable(Ctx, N, CT) :- atom(Ctx), Ctx \== none, atom(N), \+ sub_atom(N, 0
 cpp_init_capture(_, K, E, _) :- K \== init, nb_getval('$cpp_in_lib', no), ccl_global('$cpp_temps', Ts, none),
     catch(( cpp_arg_type(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), \+ cpp_record_type(T), \+ cpp_arg_lvalue(E), ir_type_aka(T, TS) ), _, fail),
     ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_prog(ref_temp_bind('non-const', TS, TS)).
-cpp_init_capture(Ctx, K, E, How) :- cpp_expr(Ctx, E, E1), cpp_arg_type(E1, T0), T0 \== unknown, ccl_unref(T0, T1),
+cpp_init_capture(Ctx, K, E, How) :- cpp_expr(Ctx, E, E1), cpp_arg_type(E1, T0), T0 \== unknown, ccl_unref(T0, T1), ( K == init -> true ; cpp_ref_call_value_check(ref([], T1), E1) ),   % `[&r = mk(1)]' by the function that the call chose (1.6.196)
     ( K == init -> cpp_decayed(T1, CT), How = val(CT, '$cpp_walked'(E1)) ; How = ref(T1, '$cpp_walked'(E1)) ).
 %% A NON-MUTABLE LAMBDA'S BY-VALUE CAPTURES ARE CONST ([expr.prim.lambda.capture]/11, [expr.prim.lambda.closure]/5, 0.117): its
 %% operator() is a const member, so a write to a member copied into the closure is ill-formed. The closure's operator() here

@@ -5020,8 +5020,8 @@ ccl_member_declarators(Env, Base, Nua, Ms) --> ccl_member_declarator(Env, Base, 
 ccl_member_declarators(_, _, _, []) --> [].
 %% C++: a default member initializer, `int limit = 100;', kept beside the member, and in the program's code its line beside it,
 %% `dmi_line(N, L)' (1.6.65, reader 227): a refusal of the initializer names the member's line, as clang++ does (cpp_dmi_at/4)
-ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !, ccl_initializer(E), { ccl_dmi_items(N, E, L, Ds) }.      % = e, = { ... }
-ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
+ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !, ( ccl_peek(p, '{') -> ccl_line(LB), { ccl_brinit_put(N, LB, eq) } ; [] ), ccl_initializer(E), { ccl_dmi_items(N, E, L, Ds) }.      % = e, = { ... }
+ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, { ccl_brinit_put(N, L, dir) }, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, []) --> [].
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
 ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_cond_expr(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_undecl_operand(Bits0) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
@@ -5356,7 +5356,8 @@ ccl_var_init(none) --> [].
 %% `T x = {e};' AND `T x{e};' ARE ONE TREE, AND THE READER NOTES WHICH A NAME'S IS (1.6.196; [dcl.init.list]/1, /3: a copy-list-initialization
 %% that chooses an explicit constructor is ill-formed, and an enumeration takes `{5}' by the second alone): '$ccl_brinit'(Name, Line, eq
 %% or dir), the brace's line, in C++. The desugaring asks the first at or after the declaration's line (ccl_brinit/3)
-ccl_brinit_note(K) --> ( ccl_cpp, ccl_peek(p, '{'), ccl_line(L) -> { nb_current('$ccl_ptname', N), atom(N), integer(L) -> assertz('$ccl_brinit'(N, L, K)) ; true } ; [] ).
+ccl_brinit_note(K) --> ( ccl_cpp, ccl_peek(p, '{'), ccl_line(L) -> { nb_current('$ccl_ptname', N) -> ccl_brinit_put(N, L, K) ; true } ; [] ).
+ccl_brinit_put(N, L, K) :- ( atom(N), integer(L), \+ nb_current('$ccl_lib_unit', yes) -> assertz('$ccl_brinit'(N, L, K)) ; true ).
 ccl_brinit(N, L, K) :- atom(N), integer(L), findall(L1-K1, ( catch('$ccl_brinit'(N, L1, K1), _, fail), L1 >= L ), Ks), Ks \== [], msort(Ks, [L2-K|Rest]), \+ ( member(L2-K2, Rest), K2 \== K ).
 
 ccl_declarator(Env, Base, Name, Type) --> ccl_decl_syntax(Env, D), { ccl_mk_type(D, Base, Name, Type), ccl_use_pend(Name) }.   % in scope after its declarator (C17 6.2.1/7; 1.1.2, ccl_use_pend/1)

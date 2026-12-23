@@ -7112,6 +7112,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   over a class's objects by value, the loop bound the name to the element's bytes -- an int read as an A, a string
   never copied --, with no word; a braced list of a class's temporaries was `not_checked 'range_for'`. Fixtures
   `rangemake1.cpp` to `rangemake3.cpp`. (1.6.196)
+- `E e = {5};` IS NO `E e{5};` (1.6.196; [dcl.init.list]/3.8, [over.ics.list]/10; `'$ccl_brinit'(Name, Line, eq or
+  dir)` by `ccl_brinit_put/3`, `cpp_copy_listed/2`): the read gives both one tree and notes which each name's is. A
+  copy-list-initialization of an enumeration from an integer -- a variable's, a member's default, a return's, an
+  item's in braces of its own, an argument's -- is clang++'s `cannot initialize a variable of type 'C' with an rvalue
+  of type 'int'` and its kin, the direct form is taken, and `c = {5};` is `c = C{5}` ([expr.assign]/8), which was
+  refused. An enumeration of a fixed type narrows as its type does (`cpp_enum_underlying/3`), and a scoped
+  enumeration's value makes no other's. `: c({5})`, `C({5})` and `C c({5});` over a scalar are `cannot initialize
+  non-class type 'C' with a parenthesized initializer list`. A scalar's braced argument ranks as its item does.
+  Fixtures `enumlist1.cpp` to `enumlist5.cpp`. (1.6.196)
 
 ## Includes, summaries and the store
 
@@ -12605,6 +12614,20 @@ is in `test/cpp/run/`.
   a `*` mends, another misfit, an explicit constructor of a copy, another count, the nearest first. A template has no
   note, and a class whose constructor is defaulted or deleted none. Fixtures `candnote1.cpp` to `candnote15.cpp`.
   (1.6.196)
+- A REFERENCE'S INITIALIZER THAT CALLS AN OVERLOADED NAME, A MEMBER FUNCTION OR AN OPERATOR IS JUDGED BY THE FUNCTION
+  THAT THE CALL CHOSE AT EVERY SITE (1.6.196; [dcl.init.ref]/5; `cpp_ref_init_called/3`, `cpp_ref_call_value/3`): a
+  constructor's `r(mk(1))` over `A mk(int)` and `A &mk(long)`, a default member initializer's, a default argument's,
+  an aggregate's item, a new-expression's, an array's and an init-capture's built, the reference bound to the
+  temporary; 1.6.134 asked a declaration and a return. An rvalue reference takes no lvalue that a call gives, `A &&x =
+  mk(1L);`, at a declaration too. A default argument's error has clang++'s note `passing argument to parameter 'r'
+  here`. Fixtures `refsite1.cpp` to `refsite7.cpp`. (1.6.196)
+- A DEFAULT THAT BINDS A REFERENCE MEMBER TO A TEMPORARY IS THE ERROR OF THE IMPLICIT CONSTRUCTOR WHEREVER ONE IS
+  ASKED (1.6.196; [class.base.init]/11; `cpp_part_default_temps/5`, `cpp_implicit_default_temp/4`,
+  `cpp_default_temp_word/5`): a written constructor that leaves a member or a base to its class's implicit constructor
+  built, `H() : z(1) {}` over `M m;` with `const int &r = 1;`. The notes are clang++'s, `in implicit default
+  constructor for 'M' first required here` for each class on the way and `initializing field 'r' with default member
+  initializer`, and the error is said once, where the class's constructor is first asked (`ir_rc_once/2`). Fixtures
+  `reftemp1.cpp` to `reftemp3.cpp`. (1.6.196)
 
 ## Lambdas
 
@@ -19409,6 +19432,11 @@ in the first topic (The ccllib gate).
   `param_addr_escapes.c`, `array_dangles.c`, `addr_escapes.c`.
 - A statement form the check does not know throws `not_lowered(F)` from the last `ck_stmt` clause. Every
   `test/c/safe/NAME.c` is refused with the error its `.expect` names (`test/compile.pl`). (M3, 0.32)
+- A SWITCH THAT HAS A CASE FOR EACH ENUMERATOR ENDS FOR THE WORDS OF A FUNCTION'S END (1.6.196; clang's
+  `isAllEnumCasesCovered`; `ck_cl_covered/2`, `ck_cl_covers/2`): `switch (e) { case A: return 1; case B: return 2; }`
+  over `enum E { A, B }` at the end of a function was warned of, `non-void function does not return a value in all
+  control paths`, in C and in C++. The words alone ask it: the safe part follows the path that a value of no
+  enumerator takes, as before. Fixtures `enumcover1.c`, `enumcover2.cpp`. (1.6.196)
 
 ## The lowering
 
@@ -26336,21 +26364,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - C++: THE CANDIDATES' NOTES, WHAT 1.6.196 LEAVES (the overloads' topic; found at 1.6.112): a template among the
   candidates, a library class's members and constructors (`v.push_back(5)` over a vector of strings is `no member
   named 'push_back'`), a class with a defaulted or a deleted constructor and a braced list have no note.
-- C++: A REFERENCE'S BINDING, WHAT 1.6.134 LEAVES (the overloads' topic; [dcl.init.ref]/5): a call's class value is
-  judged by its chosen function at a declaration and at a return alone -- a member's initializer, a default argument and
-  an aggregate's item ask the form's rule, a name of one function. A structured binding over the tuple protocol names
-  its type `'const int'`, where clang++ writes `'std::tuple_element<0UL, const std::pair<int, int>>::type' (aka 'const
-  int')`. A class that declares a constructor and gives a member of class type no initializer is not asked that member's
-  implicit default constructor's fault of a default's temporary.
+- C++: A REFERENCE'S BINDING, WHAT 1.6.134 LEAVES (the overloads' topic; [dcl.init.ref]/5): A structured binding over
+  the tuple protocol names its type `'const int'`, where clang++ writes `'std::tuple_element<0UL, const std::pair<int,
+  int>>::type' (aka 'const int')`.
 - C++'S INTEGER FOR AN ENUMERATION, WHAT 1.6.106, 1.6.121 AND 1.6.122 LEAVE (the C++ reader's topic, the lowering's):
-  copy-list-initialization of an enumeration with a fixed type, `E e = {5};`, is kept as the direct form is, the read
-  giving both one form; an anonymous enumeration's enumerator written bare inside its namespace is named `'int'`, where
-  clang++ names `'N::(unnamed enum at F:L:C)'` (a qualified one and one of the file scope are clang++'s words since
-  1.6.159); a list that elides a brace over a struct with an array member is left as it is, its items asked not; an
-  assignment to a local of a class's enumeration in the class's body names it bare whatever the local's declaration
-  wrote, `S::Dir x = Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A one-bit field's `true`
-  whose first token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is found at
-  the item's member's place among the braces, not at the item's own.
+  an anonymous enumeration's enumerator written bare inside its namespace is named `'int'`, where clang++ names
+  `'N::(unnamed enum at F:L:C)'` (a qualified one and one of the file scope are clang++'s words since 1.6.159); a list
+  that elides a brace over a struct with an array member is left as it is, its items asked not; an assignment to a
+  local of a class's enumeration in the class's body names it bare whatever the local's declaration wrote, `S::Dir x =
+  Up; x = 1;` `'Dir'` for clang++'s `'S::Dir'`, the declaration not at hand. A one-bit field's `true` whose first
+  token is stdbool's in C, at an item that a designator before it moves, `{ .two = 1, true }`, is found at the item's
+  member's place among the braces, not at the item's own.
 - CLANG'S WORDS OF A STOP, WHAT 1.6.86 TO 1.6.93 LEAVE (the driver's topic): C++'s braces after `{` in an unsure list
   are an unsure list's, with no stop in them (the record of the stopped read).
 - `-g` on a Mac (0.245) keeps the objects the debug map names in `~/.cicilang/objects` and makes no `.dSYM` (`dsymutil`

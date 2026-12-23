@@ -342,7 +342,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C0), cpp_has_ctors(C0), cpp_il_braced(C0, Items, ET0), !,   % `return {"a", "b"}' of a vector<string>: the initializer_list constructor FIRST ([over.match.list]; 0.117), the list one argument
     cpp_init_list(Ctx, ET0, Items, IL0), cpp_temporary(Ret, C0, [IL0], E0), cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
-    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
+    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_temporary(Ret, C, Vs, E0)
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), L, Inits),
@@ -1464,7 +1464,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   Args == [], cpp_trivial_default(C) -> Pieces = [declaration(L, Sto, B, [var(N, T, none)])|P1]        % nothing to construct
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_no_init_ctor(L, I, T, C, Args, NA) )
-    ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0w), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_init_conv_to(I, N, L, I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
+    ;   cpp_trace(plain_init(N, T, I)), cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0w), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]), \+ cpp_copy_listed(N, L) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_init_conv_to(I, N, L, I00, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
         cpp_ref_init_check(T, I0), cpp_ref_call_value_check(T, I0w),
         ( cpp_binds_const_lvalue(T, I1) -> cpp_refuse(L, binds_const(N)) ; true ),
         ( cpp_class_of_type(T, C0), cpp_dtor(C0, _), cpp_lvalue(I1) -> cpp_refuse(L, copy_of_a_class_with_destructor(C0)) ; true ),   % two owners of one buffer
@@ -1525,7 +1525,7 @@ cpp_agg_ref_items(Ctx, T0, Items, Items1, Ts) :- \+ ( member(item(Ds, _), Items)
 cpp_agg_ref_members(T, Ms) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_class_l(C, cls(none, Ms, _, _, _)).
 cpp_agg_ref_members(T, Ms) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms).
 cpp_agg_ref_items_([member(MT, _, _)|Ms], [item([], E)|Is], Ctx, [item([], id(R))|Js], [R-(X-E)|Ts]) :- ( MT = ref(_, X) ; MT = rref(_, X) ), E \= init(_), E \= id(_),
-    cpp_quiet_type(Ctx, E, A, AT), AT \= ref(_, _), AT \= rref(_, _), cpp_rec_tag(X, C), cpp_rec_tag(AT, C), \+ cpp_arg_lvalue(A), \+ cpp_xvalue_object(A), !,
+    cpp_ref_init_check(MT, E), cpp_quiet_type(Ctx, E, A, AT), AT \= ref(_, _), AT \= rref(_, _), cpp_rec_tag(X, C), cpp_rec_tag(AT, C), \+ cpp_arg_lvalue(A), \+ cpp_xvalue_object(A), !,
     ccl_gensym('$rt', R), cpp_agg_ref_items_(Ms, Is, Ctx, Js, Ts).
 cpp_agg_ref_items_([_|Ms], [I|Is], Ctx, [I|Js], Ts) :- \+ cpp_term_calls(I), !, cpp_agg_ref_items_(Ms, Is, Ctx, Js, Ts).
 cpp_agg_ref_items_(_, Is, _, Is, []).
@@ -1556,6 +1556,12 @@ cpp_return_int_ptr(E) :- ( nb_current('$cpp_ret', Ret), Ret \== none, \+ Ret = r
 %% ... a scalar's initializer of a pointer for an integer, or of an integer for a pointer (1.6.24, cpp_int_ptr_check/3)
 cpp_value_init_braces(I) :- ( I == ctor([]) ; I == init([]) ), !.   % `U u{};' and `U u = {};' are a value-initialization, its zero no integer's (1.6.106)
 cpp_init_int_ptr(N, T, E) :- ( atom(N), \+ T = ref(_, _), \+ T = rref(_, _), \+ cpp_class_of_type(T, _) -> cpp_int_ptr_check(initializing, T, E) ; true ).
+%% a scalar's initializer in parentheses that is a braced list ([dcl.init.general]/16.1; 1.6.196): `C c({5});', `C({5})', `int n({1});'
+cpp_paren_list_scalar(T) :- nb_getval('$cpp_in_lib', no), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), catch(ccl_resolve_type(T, RT), _, fail), ( ccl_is_arith(RT) ; RT = ptr(_, _) ; cpp_enum_place(RT, _) ), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).
+%% `E e = {5};' IS A COPY-LIST-INITIALIZATION, WHICH NO INTEGER GIVES AN ENUMERATION ([dcl.init.list]/3.8 takes the direct form alone, `E e{5};';
+%% 1.6.196): the read gives both one tree and notes which each name's is (ccl_brinit/3); a return's, an argument's and an item's braces are
+%% copies too. Each was taken as the direct form is
+cpp_copy_listed(N, L0) :- nb_getval('$cpp_in_lib', no), ( integer(L0) -> L = L0 ; nb_current('$cpp_item_line', L) ), catch(ccl_brinit(N, L, K), _, fail), K == eq.
 %% a bool directly initialized from `nullptr', `bool b(nullptr);' or `bool b{nullptr};', is false ([conv.bool]/1: direct-initialization
 %% alone takes it; 1.6.74)
 cpp_direct_null_bool(I, T) :- compound(I), ( I = ctor([X]) ; I = init([item([], X)]) ), X == nullptr, catch(ccl_resolve_type(T, base(_, S)), _, fail), is_list(S), memberchk(bool, S), !.
@@ -1689,7 +1695,7 @@ cpp_ref_init_check(T, I) :-
     (   nb_getval('$cpp_in_lib', no), I \== none, cpp_ref_init_asked(T), \+ cpp_generated_init(I)
     ->  ccl_global('$cpp_temps', Ts, none),   % the typing of the initializer makes no temporary of the declaration's (cpp_deduce_type/2 has the same care)
         cpp_ref_init_form(I, I1),
-        (   catch(cpp_ref_init_words(T, I1, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), cpp_refuse_prog(W)
+        (   ( catch(cpp_ref_init_words(T, I1, W), _, fail) -> true ; catch(cpp_ref_init_called(T, I1, W), _, fail) ) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), cpp_refuse_prog(W)
         ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ) )
     ;   true ).
 %% AN LVALUE REFERENCE THAT IS NOT CONST IS ASKED, AND AN RVALUE ONE: a const lvalue reference binds a temporary, a const one
@@ -1709,6 +1715,12 @@ cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, 
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_lvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_unrelated(T, I, W).
+%% ... AND A CALL OF AN OVERLOADED NAME, A MEMBER FUNCTION'S OR AN OPERATOR'S BY THE FUNCTION THAT IT CHOOSES (1.6.196; cpp_ref_call_value/3), the
+%% initializer walked for that alone: a constructor's `r(mk(1))' over `A mk(int)' and `A &mk(long)', a default member initializer's, a default
+%% argument's, an aggregate's item, a new-expression's and an array's; each built, the reference bound to the temporary. 1.6.134 asked a
+%% declaration and a return. AN RVALUE REFERENCE TAKES NO LVALUE THAT A CALL GIVES: `A &&x = mk(1L);' built at each site, a declaration too
+cpp_ref_init_called(T, I, W) :- cpp_term_calls_fn(I), ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_quiet_type(Cx, I, E, _), cpp_ref_call_value(T, E, W), !.
+cpp_term_calls_fn(I) :- compound(I), functor(I, F, N), memberchk(F/N, [call/2, bin/3, index/2, cond/3, neg/1, pos/1, not/1, bitnot/1, deref/1, comma/2, paren/1]), !.
 %% A CLASS'S PRVALUE BY ITS FORM FOR A NON-CONST LVALUE REFERENCE TO ITS CLASS (1.6.133; [dcl.init.ref]/5.1: a prvalue of a
 %% class that is the reference's or derives from it binds no lvalue reference that is not const, and no conversion function
 %% is asked for a reference-related type): `S &a = S();', `S &b = S{1};' and `S &c = make();' over `S make()' built, the
@@ -1743,6 +1755,10 @@ cpp_ref_call_value(T, call(id(F), _), ref_temp_bind('non-const', RS, AS)) :- ato
     ccl_declared(F, fn(R0, _, _)), ccl_resolve_type(R0, R), cpp_record_type(R),   % a record's value: a result that is a reference is none
     cpp_ref_class_name(R0, C1), ( cpp_derives(C1, C) -> true ; \+ cpp_conv_to_lref(C1) ), !,   % of the class, of one derived from it, or of another class that gives no lvalue by a conversion function
     ir_type_aka(X, RS), ir_type_aka(R, AS).
+cpp_ref_call_value(T, cond(_, A, B), W) :- cpp_ref_call_value(T, A, W), cpp_ref_call_value(T, B, _), !.   % a conditional of two such values (1.6.196)
+cpp_ref_call_value(T, comma(_, B), W) :- cpp_ref_call_value(T, B, W), !.
+cpp_ref_call_value(T, call(id(F), _), rref_lvalue_bind(RS, AS)) :- atom(F), ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), X \= fn(_, _, _), ccl_declared(F, fn(R0, _, _)), ccl_resolve_type(R0, ref(_, Y0)), ccl_resolve_type(Y0, Y),   % an lvalue for an rvalue reference (1.6.196)
+    ( cpp_record_type(X) -> cpp_record_type(Y), cpp_ref_class_name(X0, C), cpp_ref_class_name(Y0, C1), ( C1 == C -> true ; cpp_derives(C1, C) ) ; \+ cpp_record_type(Y), cpp_lref_related(X, Y) ), !, ir_type_aka(X0, RS), ir_type_aka(Y0, AS).
 cpp_ref_class_name(T, C) :- ( cpp_class_of_type(T, C0) -> C = C0 ; ccl_resolve_type(T, base(_, [S])), ( S = struct(C, _) ; S = union(C, _) ), atom(C) ), !.
 %% ... AND A CLASS'S LVALUE BY ITS FORM FOR AN RVALUE REFERENCE TO ITS CLASS (1.6.133; [dcl.init.ref]/5.4.4): `S &&r = s;' over
 %% an object, a dereference, an element and a member through a pointer, of the class or of one that derives from it, is
@@ -1864,6 +1880,7 @@ cpp_agg_items_trace(init(Items)) :- !, forall(member(item(_, E), Items), ( catch
 cpp_agg_items_trace(_).
 cpp_const_agg_type(T) :- catch(cpp_eval_agg_kind(T, _), _, fail), ccl_resolve_type(T, R), ( R = arr(_, ET) -> ccl_resolve_type(ET, base(Q, _)) ; R = base(Q, _) ), memberchk(const, Q).
 cpp_plain_init('$cpp_walked'(X), _, '$cpp_walked'(X)) :- !.
+cpp_plain_init(ctor([init([_|_])]), T, _) :- cpp_paren_list_scalar(T).   % `C c({5});' (1.6.196)
 cpp_plain_init(ctor([X]), _, X) :- !.
 cpp_plain_init(ctor([]), T, Z) :- !, ( cpp_braced_scalar_type(T) -> cpp_zero_of(T, Z) ; Z = init([]) ).   % `int arr[9] = {}', `S s{}': an aggregate's empty list is value-initialization of every element (0.99: it had been the scalar zero, `sext i32 0 to [9 x i32]')
 cpp_plain_init(init([item(_, X)]), T, X) :- cpp_braced_scalar_type(T), !.   % a braced SCALAR; a plain one-member struct, `S s = {7}', is the aggregate it looks like (0.99: it had been taken as its one item, `sext i32 7 to %struct.S')
@@ -1921,9 +1938,11 @@ cpp_init_conv(_, V, V).
 %% ... AND AN ITEM OF A POINTER FOR A SCALAR MEMBER, OR OF A SCALAR FOR A POINTER MEMBER, IS clang++'S WORDS OF A MEMBER
 %% SUBOBJECT (1.6.67; [dcl.init.aggr]/4.2, [conv.ptr]; cpp_int_ptr_check/3's site of a member's initializer): `S s{d};'
 %% over `struct S { int *m; }' and a double d was the lowering's `no viable conversion from 'double' to 'int *''
+cpp_item_int_ptr(MT, init([item([], V)])) :- V \= init(_), MT \= ref(_, _), MT \= rref(_, _), catch(cpp_braced_scalar_type(MT), _, fail), !, cpp_item_int_ptr(MT, V).
 cpp_item_int_ptr(MT, V) :- ( V \= init(_), \+ MT = ref(_, _), \+ MT = rref(_, _), \+ cpp_class_of_type(MT, _) -> cpp_int_ptr_check(member_init, MT, V) ; true ).
 %% ... AND AN ARRAY'S ITEM IS AN ARRAY ELEMENT'S (1.6.74; [dcl.init.aggr]/4.2): `long a[2] = {1, &v};' built, the address's bits the
 %% element; clang++'s `cannot initialize an array element of type 'long' with an rvalue of type 'int *''
+cpp_elem_int_ptr(ET, init([item([], V)])) :- V \= init(_), catch(cpp_braced_scalar_type(ET), _, fail), !, cpp_elem_int_ptr(ET, V).   % a scalar's item in braces of its own (1.6.196)
 cpp_elem_int_ptr(ET, V) :- ( V \= init(_), \+ ET = ref(_, _), \+ cpp_class_of_type(ET, _), \+ catch(ccl_resolve_type(ET, arr(_, _)), _, fail) -> cpp_int_ptr_check(element, ET, V) ; true ).
 %% A NARROWING CONVERSION IN A BRACED LIST IS REFUSED IN CLANG++'S WORDS ([dcl.init.list]/7; 1.6.75): `int x{2.5};', `char c{300};',
 %% `unsigned u{-1};', `S s{2.5};', `int a[2] = {1, 2.5};', `f({2.5})', `return {2.5};', `x = {2.5};', `new int{2.5}', a default
@@ -1936,8 +1955,10 @@ cpp_elem_int_ptr(ET, V) :- ( V \= init(_), \+ ET = ref(_, _), \+ cpp_class_of_ty
 cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, V)]), cpp_braced_scalar_type(T) -> cpp_item_at(V, cpp_narrow_check(T, X)) ; true ).   % at the value's own line (1.6.122): `int x{' over `2.5};' on the next line said the statement's
 cpp_narrow_item(T, init([item([], X)])) :- X \= init(_), cpp_braced_scalar_type(T), !, cpp_narrow_check(T, X).   % a scalar's braced item, `{ 1, {d} }' (1.6.100; [dcl.init.aggr]/4.2, it was taken)
 cpp_narrow_item(T, V) :- ( V \= init(_), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, V) ; true ).
-cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, catch(cpp_narrow_words(T, X, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
-cpp_narrow_words(T0, X, W) :- ccl_unref(T0, T), catch(ccl_resolve_type(T, RT), _, fail), \+ cpp_class_of_type(T, _), \+ cpp_enum_type(RT, _), ( ccl_is_arith(RT) ; cpp_bool_res(RT) ),
+cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, catch(cpp_narrow_words(T, X, W0), _, fail) -> ( catch(( ccl_unref(T, T1), ccl_resolve_type(T1, RT), cpp_enum_place(RT, _) ), _, fail) -> W = narrow_enum(W0) ; W = W0 ), cpp_refuse_stmt(W) ; true ).
+cpp_enum_underlying(RT, X, U) :- cpp_enum_place(RT, EA), cpp_enum_fixed(RT), \+ ( catch(ccl_type_of(X, XT), _, fail), XT \== unknown, catch(ccl_resolve_type(XT, RX), _, fail), cpp_enum_source(X, RX, EA) ),
+    RT = base(_, [E]), arg(1, E, Tag), arg(2, E, Ms0), ( catch(ccl_enum_tag_members(Tag, Ms0, Ms), _, fail), is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_resolve_type(B, U) ; U = base([], [int]) ), !.
+cpp_narrow_words(T0, X, W) :- ccl_unref(T0, T), catch(ccl_resolve_type(T, RT0), _, fail), \+ cpp_class_of_type(T, _), ( cpp_enum_type(RT0, _) -> cpp_enum_underlying(RT0, X, RT) ; RT = RT0 ), ( ccl_is_arith(RT) ; cpp_bool_res(RT) ),   % an enumeration of a fixed type narrows as its type does (1.6.196)
     catch(ccl_type_of(X, XT0), _, fail), nonvar(XT0), XT0 \== unknown, ccl_unref(XT0, XT), catch(ccl_resolve_type(XT, RX), _, fail), \+ cpp_class_of_type(XT, _),
     cpp_narrow_kind(RX, RT, X, K), cpp_narrow_term(K, XT, T, W), !.
 cpp_narrow_kind(RX, RT, _, type) :- ccl_is_float(RX), \+ ccl_is_float(RT), !.
@@ -1983,7 +2004,7 @@ cpp_closure_constant(compound_lit(_, init([])), C, MT, Inv) :- atom(C), atom_con
     once(ccl_resolve_type(MT, ptr(_, F))), once(ccl_resolve_type(F, fn(_, _, _))).
 cpp_braced_scalar_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ),   % the resolver's FIRST answer (it has more on backtracking, and `R \= arr(_, _)' had backtracked into one that was not the array)
     R \= arr(_, _), R \= base(_, [struct(_, _)]), R \= base(_, [union(_, _)]), R \= base(_, [class(_, _, _, _)]), R \= base(_, [vec(_, _, _)]).   % a VECTOR's braced list is its lanes, the rest zero, as clang has it (0.162): `v4 a{5}' is {5, 0, 0, 0}, never the splat
-cpp_zero_of(T, Z) :- ( ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullptr_type(T) -> Z = nullptr ; ccl_is_float(T) -> Z = float(0.0) ; Z = int(0) ).
+cpp_zero_of(T, Z) :- ( nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, RT), _, fail), cpp_enum_place(RT, _) -> Z = cast(T, int(0)) ; ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullptr_type(T) -> Z = nullptr ; ccl_is_float(T) -> Z = float(0.0) ; Z = int(0) ).
 %% THE DEFAULT MEMBER INITIALIZERS of the aggregate's class come along (0.112): from the caller that knows the class
 %% (cpp_member_from), else from the object's type; a member with no item takes its own ([dcl.init.aggr]/5.1)
 cpp_aggregate_inits(Data0, Es0, Obj, L, Inits) :- ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),
@@ -2274,7 +2295,8 @@ cpp_copies_(_, [], []).
 %% A BRACED ARGUMENT TO A SCALAR PARAMETER is its one item, or the type's zero when empty ([dcl.init.list]/3; 0.93):
 %% `int p = {}' is how libc++'s ranges write a defaulted count or predicate at C++20, and as an argument `init([])'
 %% reached the lowering as an aggregate of nothing -- garbage where C++ has 0
-cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), cpp_braced_warn(arg(NPs), X), cpp_item_at(X, cpp_narrow_check(PT, X)) ; true ), cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75), at its value's line (1.6.122)
+cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), ( ( PT = ref(_, _) ; PT = rref(_, _) ) -> true ; cpp_braced_warn(arg(NPs), X) ),   % a reference's temporary says none (1.6.196)
+        cpp_item_at(X, cpp_narrow_check(PT, X)) ; true ), cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75), at its value's line (1.6.122)
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_param_takes_class(PT, C), !,   % A BRACED ARGUMENT to a class-typed parameter list-initializes a temporary of the class ([over.ics.list]): `m.insert({4, 40})' builds the pair; an initializer_list<T> the compiler alone can build (not done)
     findall(E, member(item(_, E), Items), Es),
     (   '$cpp_inst'(C, inst(initializer_list, [ET])) -> cpp_init_list(ET, Items, A10)
