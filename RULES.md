@@ -26944,6 +26944,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 ### Tools and performance
 
+- WHAT THE COPIES OF A RECORD LEAVE (1.6.196, the lowering's topic): an object in an x86-64 segment and an `_Atomic` record past the
+  lock-free widths are one load and one store of the whole value still, which LLVM takes apart; an argument that is an object is
+  copied to a temporary first, where clang hands the object itself to a `byval` parameter (LLVM drops the copy from -O1 on); a list
+  within a list zeroes its own place again after the whole object's zeros; and a long list of constants is a store an item, where clang
+  copies a private constant. (1.6.196)
 - WHAT STAYS THE SQUARE OF A FORM'S LENGTH (1.6.196, the growth check's rule in Time and memory; each with a small
   constant, under the linear part at the sizes named): the type of a chain of operators or of conditionals, asked at each
   of its levels by the check and the lowering (`ccl_type_of/2`; 150 levels 1.8 million steps); blocks nested in blocks,
