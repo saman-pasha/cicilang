@@ -778,10 +778,10 @@ cpp_enum_operand(X) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_u
 %% an operand whose type is the program's own words
 cpp_sure_operand(X) :- X =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, float, bool, str]), !.
 cpp_sure_operand(nullptr) :- !.
-cpp_sure_operand(id(N)) :- !, atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ), ( N == this -> true ; catch(ccl_declared(N, _), _, fail) -> true ; ccl_en_find(N, _) ).   % an enumerator's type is its enumeration's
+cpp_sure_operand(id(N)) :- !, atom(N), \+ cpp_auto_unsure(N), ( N == this -> true ; catch(ccl_declared(N, _), _, fail) -> true ; ccl_en_find(N, _) ).   % an enumerator's type is its enumeration's
 cpp_sure_operand(cast(_, _)) :- !.
 cpp_sure_operand(scoped(Path, N)) :- !, atom(N), is_list(Path), \+ memberchk(nonclass(_), Path), \+ catch(cpp_scope_class(Path, _), _, fail),   % a namespace's object by its qualified name, which the desugaring keeps (1.6.69)
-    \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ), catch(ccl_type_of(scoped(Path, N), T), _, fail), T \== unknown.
+    \+ cpp_auto_unsure(N), catch(ccl_type_of(scoped(Path, N), T), _, fail), T \== unknown.
 cpp_sure_operand(call(id(N), _)) :- !, cpp_sure_callee(N).   % ... A CALL'S, A CONDITIONAL'S AND AN OPERATOR'S OF SURE OPERANDS (1.6.69)
 cpp_sure_operand(cond(_, A, B)) :- !, cpp_sure_operand(A), cpp_sure_operand(B).
 cpp_sure_operand(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^']), !, cpp_sure_operand(A), cpp_sure_operand(B).
@@ -790,7 +790,10 @@ cpp_sure_operand(comma(_, B)) :- !, cpp_sure_operand(B).
 cpp_sure_operand(X) :- X =.. [F, Y], memberchk(F, [neg, pos, bitnot]), !, cpp_sure_operand(Y).
 cpp_sure_operand(ccast(_, _, _)) :- !.
 cpp_sure_operand(X) :- X =.. [F, Y|_], memberchk(F, [addr, deref, index, member, arrow]), !, cpp_sure_operand(Y).
-cpp_note_auto_local(N) :- ( atom(N), \+ catch('$cpp_autov'(N), _, fail) -> assertz('$cpp_autov'(N)) ; true ).
+cpp_note_auto_local(N, K) :- ( atom(N), nb_getval('$cpp_in_lib', no) -> ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), asserta('$cpp_autov'(N, L, K)) ; true ).
+%% ... the last `auto' declaration of the name at or before the statement's line, the reader's and the desugaring's, is no sure one (1.6.196)
+cpp_auto_unsure(N) :- findall(L-K, ( nb_current('$ccl_auto_names', AL), member(N-L-K, AL) ; catch('$cpp_autov'(N, L, K), _, fail) ), LKs), LKs \== [], ( nb_current('$cpp_line', L0), integer(L0) -> true ; L0 = 0 ),
+    findall(L-K, ( member(L-K, LKs), L =< L0 ), Es), ( Es == [] -> memberchk(_-unsure, LKs) ; findall(L, member(L-_, Es), Ls), max_list(Ls, Lm), memberchk(Lm-unsure, Es) ), !.
 %% ... AND A LIBRARY FUNCTION TEMPLATE'S INSTANCE THAT THE PROGRAM'S CODE CALLS (1.6.157; [expr.add]/2): its result is the substitution's,
 %% a pointer to the instance's argument, so `p - std::to_address(q)' over an `int *p' and a `long *q' is clang++'s `'int *' and 'long *'
 %% are not pointers to compatible types', where it built over the operands' bits. An instance whose result is a pointer, made in the
@@ -799,7 +802,7 @@ cpp_lib_sure_instance(N) :- nb_getval('$cpp_in_lib', no), sub_atom(N, _, _, _, '
     catch(ccl_resolve_type(Ret, ptr(_, _)), _, fail), !.   % an instance's name, `to_address.c1.long'
 %% a callee whose result the program wrote: a function or a pointer to one that the program declares, a C header's function,
 %% no name that `auto' declares and no library's template or member, whose result a substitution gives (1.6.69)
-cpp_sure_callee(N) :- atom(N), \+ catch('$cpp_autov'(N), _, fail), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N, AL) ),
+cpp_sure_callee(N) :- atom(N), \+ cpp_auto_unsure(N),
     ( cpp_header_c_name(N) -> true ; catch('$cpp_ita'(_, _, N), _, fail) -> true ; \+ cpp_library_function(N) -> true ; cpp_lib_sure_instance(N) ), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, R), _, fail),   % ... THE PROGRAM'S OWN FUNCTION BY ITS ITANIUM SYMBOL (1.6.146): declared as the library's (cpp_use_mangled/3), its calls' operands were asked nothing
     ( R = fn(Ret, _, _) -> true ; R = ptr(_, P), catch(ccl_resolve_type(P, fn(Ret, _, _)), _, fail) ), Ret \== unknown, \+ ccl_dependent_type(Ret), !.
 %% ... A STEP OF A POINTER TO VOID OR TO A FUNCTION (1.6.69; [expr.pre.incr]/1, [expr.post.incr]/1): `vp++' and `++fp' are

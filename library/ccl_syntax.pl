@@ -2842,13 +2842,15 @@ ccl_template_name(_, none).
 %% instantiation knows it, so `auto' stays and cpp_decl_pieces deduces it there.
 ccl_auto_decl(L, N, E, R, D) :-
     (   \+ ( R == ref, ccl_lang(cpp), ccl_auto_ref_deferred(E) ),   % `auto &o = arr;' is the desugaring's to deduce, a reference to the array (1.6.133, ccl_auto_ref_deferred/1)
-        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
+        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> K = sure ; K = unsure ), ccl_note_auto_name(N, L, K)   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D).
 %% ... AND A NAME WHOSE TYPE THE READER TOOK SO IS NOTED (1.6.68): the type is the reader's guess where a part of the initializer
 %% has none yet -- `auto d = l - f()' over a function whose result is `auto' is a pointer --, so C++'s rule of the operands over
 %% a pointer asks no such name (cpp_sure_operand/1). The AST is the same, and so is what a read keeps
-ccl_note_auto_name(N) :- ( ccl_lang(cpp), atom(N) -> ( nb_current('$ccl_auto_names', L0) -> true ; L0 = [] ), ( memberchk(N, L0) -> true ; nb_setval('$ccl_auto_names', [N|L0]) ) ; true ).
+%% Each such name is noted with its line, sure or not, the last first: a name of one function says nothing of another function's (1.6.196)
+ccl_note_auto_name(N, L, K) :- ( ccl_lang(cpp), atom(N) -> ( nb_current('$ccl_auto_names', L0) -> true ; L0 = [] ), nb_setval('$ccl_auto_names', [N-L-K|L0]) ; true ).
+ccl_auto_unsure(N) :- nb_current('$ccl_auto_names', L), memberchk(N-_-K, L), !, K == unsure.
 %% ... BUT NOT ONE WHOSE INITIALIZER'S TYPE THE PROGRAM WROTE (1.6.69): a literal, a cast, a name that the program declares and
 %% that no `auto' declares, its address -- `auto r = q;' at file scope or in a namespace has q's type, so `p - r' over an
 %% `int *' and a `long *' is clang++'s words, where the rule asked no such name
@@ -2856,9 +2858,17 @@ ccl_auto_sure(E) :- E =.. [F, _], memberchk(F, [int, uint, long, ulong, chr, flo
 ccl_auto_sure(nullptr) :- !.
 ccl_auto_sure(cast(_, _)) :- !.
 ccl_auto_sure(addr(X)) :- !, ccl_auto_sure(X).
-ccl_auto_sure(id(X)) :- atom(X), \+ ( nb_current('$ccl_auto_names', L), memberchk(X, L) ), catch(ccl_declared(X, T), _, fail), T \== unknown, \+ T = base(_, [auto]), \+ ccl_dependent_type(T).
-ccl_auto_sure(call(id(F), As)) :- atom(F), \+ ccl_auto_by_overload(call(id(F), As)), \+ ( nb_current('$ccl_auto_names', L), memberchk(F, L) ),   % ... and a call of a function whose result the program wrote, one declaration's (1.6.71)
+ccl_auto_sure(id(X)) :- atom(X), \+ ccl_auto_unsure(X), catch(ccl_declared(X, T), _, fail), T \== unknown, \+ T = base(_, [auto]), \+ ccl_dependent_type(T).
+ccl_auto_sure(scoped(P, X)) :- is_list(P), atom(X), \+ ccl_auto_unsure(X).   % a namespace's object, whose type is known here
+ccl_auto_sure(E) :- ccl_auto_sure_parts(E, Xs), !, \+ ( member(X, Xs), \+ ccl_auto_sure(X) ).   % ... AND AN OPERATOR OVER SURE OPERANDS (1.6.196): `auto r = q + 1;', `&l[1]', `*&l', a conditional and a comma
+ccl_auto_sure(call(id(F), As)) :- atom(F), \+ ccl_auto_by_overload(call(id(F), As)), \+ ccl_auto_unsure(F),   % ... and a call of a function whose result the program wrote, one declaration's (1.6.71)
     catch(ccl_declared(F, T), _, fail), catch(ccl_resolve_type(T, fn(Ret, _, _)), _, fail), Ret \== unknown, \+ Ret = base(_, [auto]), \+ ccl_dependent_type(Ret).
+ccl_auto_sure_parts(bin(Op, A, B), [A, B]) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^']).
+ccl_auto_sure_parts(index(A, B), [A, B]).
+ccl_auto_sure_parts(cond(_, A, B), [A, B]).
+ccl_auto_sure_parts(comma(_, B), [B]).
+ccl_auto_sure_parts(assign(_, A, _), [A]).
+ccl_auto_sure_parts(E, [X]) :- E =.. [F, X], memberchk(F, [deref, neg, pos, bitnot, preinc, predec, postinc, postdec]).
 %% MORE DECLARATORS AFTER THE FIRST (reader version 113): `auto it = v.begin(), end = v.end();' is two declarations, each initialized by an
 %% ASSIGNMENT-expression and each deduced alone -- the initializer was read as an expression, so the comma took the second declarator for a part
 %% of the first's initializer and the declaration named `it' alone, with a comma expression for its value (`auto(q)' not lowered)

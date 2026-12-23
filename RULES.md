@@ -12691,6 +12691,13 @@ is in `test/cpp/run/`.
   'W' is ambiguous` with an argument's note of its parameter, and a cast's `ambiguous conversion for C-style cast from
   'int' to 'W'`. A free operator's ambiguity is not asked. Fixtures `ambigconv1.cpp` to `ambigconv6.cpp`,
   `ambigctor1.cpp` to `ambigctor3.cpp`. (1.6.196)
+- ... AND AN `auto` NAME WHOSE INITIALIZER IS AN OPERATOR OR AN OVERLOADED NAME'S CALL (1.6.196; `ccl_auto_sure/1`,
+  `ccl_auto_sure_parts/2`, `cpp_auto_unsure/1`): `auto r = q + 1;`, `&l[1]`, `*&l`, a conditional, a comma and a step
+  over operands whose types the program wrote, and `auto r = g(1);` of an overloaded g, a member, a member template
+  and a static member, whose chosen function's result is the type, are asked: `p - r` and `p == r` over an `int *p`
+  and a `long *` built over the operands' bits. Each `auto` name is noted with its line, sure or not (`N-Line-Kind` in
+  `'$ccl_auto_names'`, `'$cpp_autov'/3`), and the last one at or before the statement's line speaks, so that one
+  function's unsure `r` silences no other function's. Fixtures `autosure1.cpp`, `autosure2.cpp`. (1.6.196)
 
 ## Lambdas
 
@@ -19991,11 +19998,12 @@ in the first topic (The ccllib gate).
   2)`, `p - (q + 1)` over a `long *q` and `p - n::q` built over the operands' bits. A library's template or member is
   not asked, its result a substitution's. The reader notes no `auto` name whose initializer is a literal, a cast, a
   declared name or its address (`ccl_auto_sure/1`), so `auto r = q;` at file scope or in a namespace has q's type and `p
-- ... AND A LIBRARY FUNCTION TEMPLATE'S INSTANCE WITH A POINTER RESULT (1.6.157; [expr.add]/2; `cpp_lib_sure_instance/1` in
-  `cpp_sure_callee/1`): an instance that the program's code calls, `to_address.c1.long`, its result a pointer by its substitution,
-  so `p - std::to_address(q)` and `p - std::addressof(l)` over an `int *p` and a `long` are clang++'s `'int *' and 'long *' are not
-  pointers to compatible types`, where they built over the operands' bits. A library member's call and a library function's other
-  results are not asked. `test/cpp/ptrop_libinst.cpp`; `libkept2.cpp`'s pointers of one type. (1.6.157)
+- ... AND A LIBRARY FUNCTION TEMPLATE'S INSTANCE WITH A POINTER RESULT (1.6.157; [expr.add]/2;
+  `cpp_lib_sure_instance/1` in `cpp_sure_callee/1`): an instance that the program's code calls, `to_address.c1.long`,
+  its result a pointer by its substitution, so `p - std::to_address(q)` and `p - std::addressof(l)` over an `int *p`
+  and a `long` are clang++'s `'int *' and 'long *' are not pointers to compatible types`, where they built over the
+  operands' bits. A library function's other results are not asked. `test/cpp/ptrop_libinst.cpp`; `libkept2.cpp`'s
+  pointers of one type. (1.6.157)
 - ... AND AN ASSIGNMENT'S, A COMMA'S AND AN `auto` OF A CALL (1.6.71; [expr.ass]/1, [expr.comma]/1;
   `cpp_sure_operand/1`, `ccl_auto_sure/1`): an assignment's value is its left operand's and a comma's its right
   operand's, so `p - (r = q)` and `p - (a, q)` over an `int *` and a `long *` are clang++'s words, where they built; and
@@ -26230,18 +26238,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the program is
   refused, as clang++ refuses it, in a constexpr variable alone.
 - THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.69 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
-  guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls, conditionals,
-  operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and an `auto` of a
-  call of the program's, and at 1.6.157, which asks a library function template's instance with a pointer result): an operand
-  that is a library member's call, and an `auto` name whose initializer is an operator or an overloaded name's call, is not
-  asked, so `p - std::to_address(q)` over a `long *q` builds over
-  the operands' bits. The reader types `auto d = p - f()`, whose f's result is `auto`, as p's pointer -- `ccl_type_of/2`
-  takes `p - x` for a pointer where x's type is not known -- and libc++ 22's `__to_buffer` writes `auto __diff = __r.ptr
-  - std::to_address(__first); return __first + __diff;`: asked, the rule refused programs over `<format>` that 1.6.0
-  built, and that print clang++'s lines because the lowering adds the second pointer's bits, the difference that they
-  hold. A rule over the inference's type, `p - x` of no known type where x's is not known, did not cure the reduction
-  and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp` holds the form; 1.6.68 asks no name whose type the
-  reader took from `auto`.
+  guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls,
+  conditionals, operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and
+  an `auto` of a call of the program's, and at 1.6.157, which asks a library function template's instance with a
+  pointer result): a library member's call is asked, but its type is named with no typedef of the library, `'long *'`
+  for clang++'s `'value_type *' (aka 'long *')`. The reader types `auto d = p - f()`, whose f's result is `auto`, as
+  p's pointer -- `ccl_type_of/2` takes `p - x` for a pointer where x's type is not known -- and libc++ 22's
+  `__to_buffer` writes `auto __diff = __r.ptr - std::to_address(__first); return __first + __diff;`: asked, the rule
+  refused programs over `<format>` that 1.6.0 built, and that print clang++'s lines because the lowering adds the
+  second pointer's bits, the difference that they hold. A rule over the inference's type, `p - x` of no known type
+  where x's is not known, did not cure the reduction and broke another program (HISTORY.md's 1.6.1). `autoptrdiff.cpp`
+  holds the form; 1.6.68 asks no name whose type the reader took from `auto`.
 - `std::format` runs (`stdformat.cpp`, 0.112), its format string checked at compile time since 0.164 (`fmtcheck.cpp`;
   `fmtindex.cpp` and `fmttype.cpp` refused with the library's message), where the evaluator takes the check (the
   Constant evaluation topic); a check it cannot take is the library's own parser's at run time.
