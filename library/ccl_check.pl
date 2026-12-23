@@ -275,6 +275,7 @@ ck_sys_fns(_) :- nb_setval('$ck_sys_fns', []).
 ck_trusted_fn(Name) :- ccl_lang(cpp), ck_implicit_assign_fn(Name), !.   % ... and a class's implicit assignment (1.6.196), whose body the program did not write: it copies what a struct's assignment copies, `a borrow stored where it cannot be followed: '$src'' over a class with a plain pointer
 ck_trusted_fn(Name) :- atom(Name), nb_current('$ccl_instances', Is), member(trusted(N), Is), atom_concat(N, '_', P), sub_atom(Name, 0, _, _, P), !.
 ck_implicit_assign_fn(N) :- atom(N), catch('$cpp_implicit_assign'(_, _, N), _, fail), !.
+ck_implicit_assign_fn(N) :- atom(N), catch('$cpp_implicit_copy'(_, _, N), _, fail), !.   % ... and its implicit copy and move: `struct P { const char *n; std::string s; }; P b = a;' (1.6.196)
 
 %% ---- state: frames of Key-State, innermost first; with each frame its defers ----------
 ck_function(L, Ret, Name, Params0, Body0) :-
@@ -984,6 +985,9 @@ ck_null(long(0)).
 ck_null(uint(0)).
 ck_null(ulong(0)).
 ck_null(ccast(_, _, E)) :- ck_null(E).
+ck_null(E) :- ccl_lang(c), ck_null_ice(E), catch(( ccl_const_eval(E, V), \+ ccl_nonice(E) ), _, fail), V == 0, !.   % C's integer constant expression of value 0 (1.6.196, 6.3.2.3/3): `int *p = 1 - 1;' in a function was `plain pointer not consumed', new memory
+%% ... the forms that a constant expression takes, an enumerator's name among them (ccl_const_eval/2 asks the locals first)
+ck_null_ice(E) :- nonvar(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [chr, bin, neg, pos, not, bitnot, cond]) ).
 ck_minus_one(cast(T, X)) :- ( X == neg(int(1)) ; X == int(-1) ; X == neg(long(1)) ), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer type's `(T)-1' (1.6.97, ck_null_test/3)
 %% C++ (M6): the check sees a reference as the pointer it is -- a parameter a
 %% borrow, a local bound to an lvalue a borrow of its address (an anchor, an
