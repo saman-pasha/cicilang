@@ -49,3 +49,16 @@ fnspec|w|fnspec2.cpp
 vecsize|r|vec1.c
 vecsize|w|vec2.c
 vecsize|w|vec3.c
+initprio|w|initprio1.cpp
+attrodd|w|attrodd1.c
+attrodd|w|attrodd2.cpp
+attrodd|w|attrodd3.c
+attrodd|w|attrodd4.cpp
+attrodd|w|attrodd5.cpp
+attrval|w|attrval1.c
+attrval|w|attrval2.c
+attrval|w|attrval3.c
+attrval|w|attrval4.cpp
+attrval|w|attrval5.c
+attrval|w|attrval6.c
+attrval|w|attrval7.c
