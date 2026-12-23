@@ -3646,6 +3646,7 @@ ir_expr_(bin('/', sizeof(E), R), V, T, LL) :- ( R = sizeof(_) ; R = sizeof_type(
     nb_setval('$ir_szdiv', X), ( catch(ir_expr_(X, V, T, LL), Ball, ( nb_setval('$ir_szdiv', none), throw(Ball) )) -> nb_setval('$ir_szdiv', none) ; nb_setval('$ir_szdiv', none), fail ),
     ( catch(ir_sizeof_div_warn(E, R), _, fail) -> true ; true ).
 ir_expr_(call(id(N), _), _, _, _) :- ccl_lang(cpp), atom(N), catch('$cpp_dmi_ctor'(N, _, _), _, fail), ir_warn(ctor_use(N)), fail.   % an implicit default constructor asked (1.6.196, dr_ctor_words/8)
+ir_expr_(call(id(F), [addr(X), Y]), _, _, _) :- atom(F), sub_atom(F, _, _, _, '.op.assign.'), ir_self_field(X, Y), fail.   % ... by a class's own operator
 ir_expr_(call(id(F0), [A]), _, _, _) :- ir_abs_named(F0, A, F), ir_abs_fn(F, Pre, K, I), ( catch(ir_abs_warn(F, Pre, K, I, A), _, fail) -> true ; true ), fail.   % C's absolute value functions over an argument of another kind (1.6.123, ir_abs_warn/5)
 ir_expr_(int(big(A)), V, T, LL) :- !, ccl_big_type(A, T), ir_type(T, LL), ir_big_text(A, V).   % past 64 bits an i128 (0.129)             % a literal past 2^60 (0.94): spelled into the IR as it is, `u0x...' for the hex form
 ir_expr_(uint(big(A)), V, base([], [unsigned, long]), i64) :- !, ir_big_text(A, V).
@@ -3806,6 +3807,7 @@ ir_expr_(drain_free(E), V, RT, LL) :- !, ir_free_known, ir_call(id(free), [E], V
 %% `v.xx = w', is clang's `vector is not assignable (contains duplicate components)', and a compound assignment is refused by name
 %% ... AND A COMPOUND ASSIGNMENT TO ONE, `v.xy += w', is the assignment of the operator's value over the swizzle (1.6.165), where
 %% the vector's place has no side effect to run twice (ccl_range_effects/1); one that has is refused by name
+ir_expr_(assign('=', X, Y), _, _, _) :- ir_self_field(X, Y), fail.
 ir_expr_(assign('=', A, B), _, _, _) :- ir_vol_assign_warn(assign('=', A, B)), fail.   % the result of an assignment to a volatile object (1.6.183)
 ir_expr_(assign(Op, arrow(E, N), R), V, T, LL) :- ir_ext_arrow(E, N), !, ir_expr_(assign(Op, member(deref(E), N), R), V, T, LL).   % `p->xy += w' over a pointer to an ext vector (1.6.193)
 ir_expr_(assign(Op, member(E, N), R), V, T, LL) :- Op \== '=', atom_concat(B, '=', Op), ir_ext_swizzle(E, N, _, Is), Is = [_, _|_], !,
@@ -4618,6 +4620,13 @@ ir_prec_warn(Op, A, B) :- ir_word_line(L), forall(ir_prec_form(Op, A, B, W), ir_
 ir_prec_form(Op, A, B, prec_bit(Op, C, S)) :- memberchk(Op, ['&', '|', '^']), !, ( ir_prec_cmp(A, C), \+ ir_prec_cmp(B, _) -> S = left ; ir_prec_cmp(B, C), \+ ir_prec_cmp(A, _) -> S = right ).
 ir_prec_form(Op, A, B, prec_shift(Op, C, S)) :- memberchk(Op, ['<<', '>>']), ( X = A, S = left ; X = B, S = right ), X = bin(C, _, _), memberchk(C, ['+', '-']).
 ir_prec_cmp(bin(C, _, _), C) :- memberchk(C, ['==', '!=', '<', '>', '<=', '>=']).
+%% ... A FIELD ASSIGNED TO ITSELF (1.6.196; clang's CheckIdentityFieldAssignment): `m = m;' and `this->m = m;' in a member function are `assigning
+%% field to itself [-Wself-assign-field]' at the `=', which the file's tokens confirm (dr_self_match/4): a volatile field, one in parentheses, a base's
+%% member and another object's say none, and a template says it at its definition alone. It said nothing
+ir_self_field(X, Y) :- ir_this_field(X, N), ir_this_field(Y, N), ccl_lang(cpp), nb_getval('$ir_fn', Fn), \+ catch('$cpp_inst_at'(Fn, _, _), _, fail), ccl_type_of(X, T), \+ ir_volatile_type(T), ir_word_line(L), ir_kw_warn(self_field(N), L).
+ir_this_field(arrow(id(this), N), N) :- atom(N).
+ir_this_field(member(arrow(id(this), '$this'), N), N) :- atom(N).   % in a lambda that captured `this'
+ir_this_field(arrow(addr(arrow(id(this), '$this')), N), N) :- atom(N).
 %% ... AND A CONDITIONAL WHOSE CONDITION IS AN ARITHMETIC OPERATOR OVER A TRUTH VALUE (1.6.196; clang's DiagnoseConditionalPrecedence): `k + b ?
 %% 2 : 3' with a bool b is `operator '?:' has lower precedence than '+'; '+' will be evaluated first [-Wparentheses]' at the `?', and
 %% an `&' or an `|' has the group -Wbitwise-conditional-parentheses; a `^' has none, and none where the operator stands in parentheses
@@ -4625,7 +4634,7 @@ ir_prec_cmp(bin(C, _, _), C) :- memberchk(C, ['==', '!=', '<', '>', '<=', '>='])
 %% GNU's `k + b ?: 3' says none. It said nothing
 ir_cond_prec(bin(Op, _, B), Op) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|']), ir_looks_bool(B).
 %% ... the line of the statement in hand, or, in one that the desugaring made, of the program's statement that holds it
-ir_word_line(L) :- nb_getval('$ir_line', L0), ( L0 == 0, nb_current('$ir_line_seen', L1) -> L = L1 ; L = L0 ).
+ir_word_line(L) :- ( nb_current('$ir_line', L0) -> true ; L0 = 0 ), ( L0 == 0, nb_current('$ir_line_seen', L1) -> L = L1 ; L = L0 ).   % none is set where the read asks
 ir_cond_prec_warn(C, L) :- ( ir_cond_prec(C, Op) -> ir_kw_warn(prec_cond(Op), L) ; true ).   % at its statement's line L, which a temporary's own statement among the arms moves
 ir_looks_bool(bin(Op, _, _)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '&&', '||']), !.
 ir_looks_bool(not(_)) :- !.
@@ -7970,6 +7979,7 @@ ir_tdef_one(t(Kd, F, Xs)) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] 
     nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), findall(DN-DT, ( ck_sub_term(D, F), ( D = param(DT, DN) ; D = param(DT, DN, _) ; D = var(DN, DT, _) ), atom(DN) ), DTs), nb_setval('$ir_tdef_tys', DTs), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_setval('$ir_tdef_tys', none), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), append(Now1, Late, All), append(Now1, Late0, All0),
     findall(D, ( member(D, All0), D = w(W, _, WL), ( ir_tdef_only(W) -> true ; ir_tdef_const(W, WL, F) ) ), Ds), nb_getval('$ir_tdef_said', Ds0), append(Ds, Ds0, Ds1), nb_setval('$ir_tdef_said', Ds1),
     ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), reverse(Ws, F0), ir_warn_globals(All, Bs, F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
+ir_tdef_form(x(L, self, N)) :- !, ir_kw_warn(self_field(N), L).   % ... and a member assigned to itself
 ir_tdef_form(x(L, How, E)) :- nb_setval('$ir_line', L), ( How == value -> true ; ir_cond_word(How, L, E) ), forall(ck_sub_term(bin(Op, A, B), E), ir_prec_warn(Op, A, B)), forall(ck_sub_term(cond(C, _, _), E), ir_cond_prec_warn(C, L)).
 ir_tdef_among([], Ws, Ws).
 ir_tdef_among([S|Ss], Ws0, Ws) :- S = w(_, _, L), ( append(Pre, [W|Post], Ws0), W = w(_, _, L1), integer(L1), L1 > L -> append(Pre, [S, W|Post], Ws1) ; append(Ws0, [S], Ws1) ), ir_tdef_among(Ss, Ws1, Ws).
@@ -8350,7 +8360,7 @@ ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(
 ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), ( catch('$cpp_inst_at'(N, _, _), _, fail) -> true ; ir_inst_lambda(N, _, _) ), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, dep_other, undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, empty_range, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, dep_other, undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, empty_range, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)

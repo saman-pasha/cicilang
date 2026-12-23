@@ -217,3 +217,5 @@ commaconv|w|commaconv1.c|
 commaconv|w|commaconv2.cpp|
 cearg|w|cearg3.cpp|
 errfirst|w|errfirst1.cpp|
+statnarrow|w|statnarrow1.cpp|
+selffield|w|selffield1.cpp|

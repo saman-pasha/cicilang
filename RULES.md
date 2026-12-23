@@ -21596,6 +21596,12 @@ in the first topic (The ccllib gate).
   logical operator, a `!`, or a pointer that no operator makes. It is said after the arms' own words, the conditionals of a statement in the order in which they end; not where
   the operator stands in parentheses. An overloaded operator is one, `cout << b ? "y" : "n"` (the desugaring's word, `cpp_warn_nth/1`); a template says it at its definition
   where the operand's type is known there, and each instance again. It said nothing. `test/c/group196/B/condprec1.c` to `condprec4.cpp`. (1.6.196)
+- A FIELD ASSIGNED TO ITSELF (1.6.196; clang's CheckIdentityFieldAssignment; `ir_self_field/2`, the driver's `dr_self_match/4`): `m = m;` and `this->m = m;` in a member function are
+  `assigning field to itself [-Wself-assign-field]` at the `=`, a class's own `operator=` and a lambda that captured `this` too; a volatile field, one in parentheses, a base's member and another
+  object's say none, and a template says it at its definition, no instance again. It said nothing. `test/c/group196/B/selffield1.cpp`. (1.6.196)
+- A STATIC DATA MEMBER'S BRACED INITIALIZER NARROWS NOTHING (1.6.196; [dcl.init.list]/7; `cpp_static_narrow/4`, `cpp_narrow_list/2`): `static inline signed char a[2] = {300, 1};`, `static inline int
+  i{2.5};` and `float S::k[2] = {1, 16777217};` are refused in clang++'s words, an aggregate's items by its members, a constexpr call by its value; the class and its other members stand. They were
+  taken. `test/c/group196/B/statnarrow1.cpp`. (1.6.196)
 - THE DESUGARING'S WORDS AMONG THE LOWERING'S (1.6.196; the driver's `dr_merge_by_line/3`): one that clang says at once stands before what a body says at its end, a line further on too, and an
   error that the desugaring gave before the words that its line says after it, which each error notes (`cpp_rc_err/3`, `'$cpp_rc_said'`, `dr_err_first/3`): `h({{2}}); int x{{4}};` said the
   second statement's word before the first's error. `test/c/group196/B/errfirst1.cpp`. (1.6.196)
@@ -26590,8 +26596,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line; clang's
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
-  statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wself-assign-field`
-  of `m = m;` in a member function, and `-Wunsequenced`. The words of a constant that the read folds in a compound literal at file scope and in a class's `static constexpr`
+  statement on its line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wunsequenced`. After a narrowing that a braced list refuses, the conversion's own word is said of a class's static data member
+  alone, and the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at file scope and in a class's `static constexpr`
   list are not said; a file's comma is said before its declaration's integer conversion. An unnamed enumeration of a
   function's class is named with no function, `'f()::L::(unnamed enum at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit
   stand by their lines.
