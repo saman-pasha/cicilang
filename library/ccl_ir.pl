@@ -2310,6 +2310,7 @@ ir_site_from_type(_, T, T).
 ir_unary_operand(Op, T0, L0) :- ( ir_unary_bad(Op, T0, L0) -> ir_rvalue_text(T0, A), ir_fail(unary_operand(A)) ; true ).
 ir_unary_bad(_, T0, L0) :- ir_void_operand(T0, L0), !.   % a void operand (1.6.14)
 ir_unary_bad(_, _, L0) :- ir_named_ll(L0), !.
+ir_unary_bad(_, T0, _) :- catch(ccl_resolve_type(T0, base(_, [union(_, _)])), _, fail), !.   % 1.6.196
 ir_unary_bad(_, _, ptr) :- !.
 ir_unary_bad(bitnot, T0, L0) :- ( ir_fp_ll(L0) -> true ; catch(ccl_decimal_kind(T0, _), _, fail) ), !.
 %% a type in the message: C's spelling (ck_c_type_text/2), a struct that a typedef of its own tag names by that name --
@@ -3842,6 +3843,7 @@ ir_expr_(cond(C, A, B), none, base([], [void]), void) :- ccl_type_of(A, TA), ccl
 %% from 'ptr' to '[8 x i8]'' (`f14.c' of the Ambitious session's twelfth phase)
 ir_expr_(cond(_, A, B), _, _, _) :- \+ ccl_lang(cpp), ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB), ir_cond_records_misfit(TA, TB), !,
     ir_type_aka(TA, SA), ir_type_aka(TB, SB), ir_fail(cond_incompatible(SA, SB)).   % C: A RECORD BESIDE ANOTHER TYPE (1.6.114; C17 6.5.15/3), clang's words; it was `no conversion from'
+ir_expr_(cond(C, A, B), _, _, _) :- \+ ccl_lang(cpp), ( ccl_type_of(A, unknown) ; ccl_type_of(B, unknown) ), member(X, [C, A, B]), ck_sub_term(Y, X), compound(Y), Y = id(N), atom(N), \+ ir_lookup(N, _), \+ ir_enumerator(N), ir_ginit_undeclared(id(N), N), !, ir_undeclared(N).   % an arm that nothing declares (1.6.196): `not lowered yet: type(unknown)'
 ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C),
     ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_arm_decay(TA0, TA), ccl_arm_decay(TB0, TB),
     ( ccl_is_arith(TA), ccl_is_arith(TB) -> ccl_cond_arith(TA, TB, T)   % one arithmetic type in C++ is the conditional's (0.127)
@@ -5295,6 +5297,7 @@ ir_operand_kind(_, ptr, ptr) :- !.
 ir_operand_kind(T, _, fp) :- catch(ccl_decimal_kind(T, _), _, fail), !.
 ir_operand_kind(_, LL, fp) :- ir_fp_ll(LL), !.
 ir_operand_kind(_, LL, rec) :- ir_named_ll(LL), !.
+ir_operand_kind(T, _, rec) :- catch(ccl_resolve_type(T, base(_, [union(_, _)])), _, fail), !.   % a union, whose LLVM type is its widest member's (1.6.196): `u + 1.5' was taken
 ir_operand_kind(_, LL, int) :- ir_bits(LL, _), !.
 ir_operand_kind(_, _, other).
 %% the pairs that an operator refuses; a vector or an operand of another kind asks nothing here
@@ -6009,7 +6012,7 @@ ir_chk_builtin(B) :- atom_concat('__builtin___', R, B), atom_concat(_, '_chk', R
 %% object type 'int' is not a function or function pointer': `x(2)' of a local, a global, a parameter, a pointer to an object, an
 %% enumerator and a member were `not lowered yet: call(id(x))'. A record's call is C++'s operator's, and keeps its words
 ir_uncallable(F, B) :- catch(ccl_type_of(F, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
-    \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ R = base(_, [void]), catch(ir_type_aka(T, B), _, fail), !.
+    \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ R = base(_, [void]), ir_unqual(T, UT), catch(ir_type_aka(UT, B), _, fail), !.   % its value's type, no `const' (1.6.196)
 %% THE TARGET'S SUITABLE ALIGNMENT (1.6.161; clang's TargetInfo::getSuitableAlign, `__BIGGEST_ALIGNMENT__'): an alloca's with no
 %% alignment of its own -- 16 on x86-64 and on aarch64 Linux, 8 on arm64 Darwin, whose clang aligns `alloca(3)' to 8; it was 16
 %% on each, and a fixture that printed an address modulo 16 differed from clang's on the Mac job
@@ -7813,7 +7816,7 @@ ir_uneval_decays(E, X, SP, SA) :- ( X = str(Cs), is_list(Cs) -> length(Cs, N0), 
 %% ... an error whose words are clang's of a constraint, no form that the lowering lacks and no name that the walk meets before its declaration
 ir_constraint(W) :- compound(W) -> functor(W, F, _), \+ memberchk(F, [undeclared_use, undeclared_call, undeclared_star, vector_swizzle_place]),
         ( memberchk(F, [no_conversion, unary_operand, binary_operands, scalar_required, const_var, const_member, const_data_member, address_of_rvalue, step_record, incompatible_pointers, ptr_conversion, site_conversion, incompatible_assign, c_int_conversion, int_conversion, unavailable]) -> true ; catch(dr_call_text(W, _), _, fail) -> true ; catch(dr_value_text(W, _), _, fail) ), !
-    ;   memberchk(W, [read_only, lvalue_cast, not_assignable]), !.
+    ;   memberchk(W, [read_only, lvalue_cast, not_assignable, index_operand]), !.
 ir_uneval_word(E, W) :- ir_dry_words(E, Ws), member(W, Ws), ir_parse_word(W).
 ir_parse_word(W0) :- ir_word_core(W0, W), ir_parse_core(W).
 ir_parse_core(W) :- ir_warn_at_once(w(W, none, 0)), functor(W, F, _), \+ memberchk(F, [uneval_side, alignof_gnu, int_bool, str_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, self_cmp, const_conv, unused_cmp, unused_voidptr, deprecated, assign_cond, empty_body]).

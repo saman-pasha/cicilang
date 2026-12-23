@@ -5708,8 +5708,14 @@ ccl_nothrow(N) :- ccl_set_has('$ccl_nxs', N).
 ccl_lib_nothrow(N) :- ccl_set_has('$ccl_lnxs', N).
 
 ccl_params(_, [], false) --> ccl_kw(void), ccl_peek(p, ')'), !.
-ccl_params(Env, Ps, Var) --> ccl_param_list(Env, Ps, Var), !.
+ccl_params(Env, Ps, Var) --> ccl_comma_here(S0), ccl_param_list(Env, Ps, Var), !, { ccl_param_dups(Ps, S0) }.
 ccl_params(_, [], Var) --> [], { ccl_empty_params(Var) }.
+%% TWO PARAMETERS OF ONE NAME (1.6.196; C17 6.2.1/4, 6.7/3, [dcl.fct]/13): `int g(int a, int a);' is clang's `redefinition of parameter 'a'' at the second's line with `previous declaration is here' at
+%% the first's, in a prototype and a pointer to a function too, which were taken, a definition's alone refused, with no note
+ccl_param_dups(Ps, S0) :- \+ nb_current('$ccl_lib_unit', yes), findall(N, ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N), N \== anon ), Ns), append(_, [N1|R], Ns), memberchk(N1, R), !,
+    findall(L, ( append(_, [tok(id, N1, L), tok(p, X, _)|_], S0), memberchk(X, [',', ')', '[', '=']) ), Ls), ccl_here(F, H), ( Ls = [L1, L2|_], integer(L1), integer(L2) -> true ; L1 = H, L2 = H ),
+    ccl_refuse_noted(F, L2, ['redefinition of parameter \'', N1, '\''], [n(F, L1, ['previous declaration is here'])]).
+ccl_param_dups(_, _).
 %% AN EMPTY LIST IS NO PROTOTYPE IN C BEFORE C23 (C17 6.7.6.3/14, 6.9.1/7; 0.302): `int f();' says nothing of f's parameters,
 %% and a call of it may take any arguments, where `int f(void);' declares none and a call of one argument is refused
 %% (ir_arg_count/4). The function type's variadic slot holds the mark, `q(false, [noproto])', where C++'s noexcept rides

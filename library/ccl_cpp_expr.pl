@@ -1582,7 +1582,7 @@ cpp_call(Ctx, id(F), As, call(X, As)) :- Ctx \== none, atom(Ctx), \+ cpp_local(F
 %% `m(1)' of `int m' in a member, its own or a base's, was `use of undeclared identifier 'm'', read as a free function
 cpp_call(Ctx, id(F), _, _) :- Ctx \== none, atom(Ctx), atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ cpp_static_body_now(Ctx), cpp_data_member(Ctx, F, Hops),
     cpp_access(id(this), F, Hops, X), catch(ccl_type_of(X, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
-    \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ cpp_class_of_type(T, _), catch(ir_type_aka(T, B), _, fail), !, cpp_refuse_prog(not_callable(B)).
+    \+ ir_callable_type(R), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]), \+ cpp_class_of_type(T, _), ir_unqual(T, UT), catch(ir_type_aka(UT, B), _, fail), !, cpp_refuse_prog(not_callable(B)).
 %% A NAME A USING OF A HEADER NAMESPACE BROUGHT (0.160; cpp_hdr_using): the key first, then the bare name's own road where the key's
 %% candidates refuse -- a refusal of a body that held is the call's (`instance_refused'), as a keyed qualified call has it
 cpp_call(Ctx, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_using_key(F, K), !,

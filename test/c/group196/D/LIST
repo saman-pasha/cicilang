@@ -280,3 +280,14 @@ fnassign|w|fnassign6.c|
 fnassign|w|fnassign7.c|
 fnassign|w|fnassign8.cpp|
 fnassign|w|fnassign9.cpp|
+unionop|w|unionop1.c|
+unionop|w|unionop2.c|
+unionop|w|unionop3.c|
+redefparam|w|redefparam1.c|
+redefparam|w|redefparam1.cpp|
+redefparam|w|redefparam2.cpp|
+redefparam|w|redefparam3.c|
+calledconst|w|calledconst1.c|
+calledconst|w|calledconst1.cpp|
+condundecl|w|condundecl1.c|
+unevalerr|w|unevalerr7.c|
