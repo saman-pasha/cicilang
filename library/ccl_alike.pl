@@ -430,8 +430,12 @@ ccl_alike_only_const(A) :-
 %% a number, or an enumerator that nothing else in the program is
 ccl_alike_find_enumerators(Ns) :-
     ccl_alike_all_declared(Ns, Ds0, []), msort(Ds0, Ds),
-    findall(N, ( ccl_alike_enumerator_in(Ns, N), \+ append(_, [N, N|_], Ds) ), Es0), sort(Es0, Es),
+    ccl_alike_doubled(Ds, Ts), findall(N, ccl_alike_enumerator_in(Ns, N), Es0), sort(Es0, Es1), ccl_ord_minus(Es1, Ts, Es),
     nb_setval('$ccl_alike_enumerators', Es).
+%% ... the names that are declared twice, of the sorted ones (1.6.196): the declared names were searched for a pair of each enumerator,
+%% 16 million steps for 4,000 of them
+ccl_alike_doubled([N, N1|Ns], Ts) :- !, ( N == N1 -> Ts = [N|Ts1] ; Ts = Ts1 ), ccl_alike_doubled([N1|Ns], Ts1).
+ccl_alike_doubled(_, []).
 ccl_alike_enumerator_in(Ns, N) :-
     append(_, [tok(_, enum, _)|R], Ns), \+ ( R = [tok(_, C, _)|_], memberchk(C, [class, struct]) ),
     append(H, [G|_], R), G = g(tok(_, '{', _), Is, _), !, \+ member(tok(_, ';', _), H), ccl_alike_enumerator(Is, N).

@@ -477,7 +477,7 @@ ccl_with_file(File, Goal) :-
 ccl_save_globals(g(F, E, Far, M, Sc, Gs, Td, Tg, En, Ex, Cn, LS)) :-
     ccl_global('$ccl_file', F, none), ccl_env_names(E), ccl_global('$ccl_far', Far, 0), ccl_global('$ccl_macros', M, []),
     ccl_global('$ccl_scope', Sc, []), ccl_tab_save('$ccl_gscope', Gs), ccl_tab_save('$ccl_typedefs', Td), ccl_tab_save('$ccl_tags', Tg),
-    ccl_tab_save('$ccl_enums', En), ccl_global('$ccl_expansions', Ex, []), ccl_global('$ccl_consts', Cn, []),   % the program's named constants too (0.195)
+    ccl_tab_save('$ccl_enums', En), ccl_global('$ccl_expansions', Ex, []), nb_getval('$ccl_consts', Cn),   % the program's named constants too (0.195)
     ccl_global('$ccl_lambda_seq', LS, 0).   % and the count of the lambdas read (0.236)
 ccl_restore_globals(g(F, E, Far, M, Sc, Gs, Td, Tg, En, Ex, Cn, LS)) :-
     nb_setval('$ccl_file', F), ccl_env_put(E), nb_setval('$ccl_far', Far), nb_setval('$ccl_macros', M),
@@ -490,7 +490,7 @@ ccl_global(K, V, _) :- ccl_ensure_globals, nb_getval(K, V).
 ccl_ensure_globals :-
     ( nb_current('$ccl_inited', yes) -> true
     ; nb_setval('$ccl_file', none), ccl_env_put([]), nb_setval('$ccl_far', 0), nb_setval('$ccl_macros', []),
-      nb_setval('$ccl_scope', []), ccl_tabs_reset, nb_setval('$ccl_consts', []), ccl_tables_changed,
+      nb_setval('$ccl_scope', []), ccl_tabs_reset, ccl_tables_changed,
       nb_setval('$ccl_expansions', []), nb_setval('$ccl_incpath', none), nb_setval('$ccl_kb_ready', no), nb_setval('$ccl_reading', []),
       nb_setval('$ccl_macro_files', []), nb_setval('$ccl_macro_loads', []), nb_setval('$ccl_std_macros', none), nb_setval('$ccl_gensym', 0), nb_setval('$ccl_unit_paths', []), nb_setval('$ccl_read_wrote', []), nb_setval('$ccl_lambda_seq', 0),
       nb_setval('$ccl_lm_units', []), nb_setval('$ccl_lm_raws', []),   % the prints and the kept trees of the files that #line maps (ccl_lm_note/2, ccl_door_tree/3, 1.6.166)
