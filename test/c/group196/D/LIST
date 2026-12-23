@@ -416,3 +416,5 @@ eqsign|w|eqsign1.c|
 eqsign|w|eqsign2.c|
 eqsign|w|eqsign3.cpp|
 constobj|w|constobj3.c|-std=c23
+wholeerr|w|wholeerr1.c|
+wholeerr|w|wholeerr2.c|
