@@ -10104,6 +10104,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   qualifiers, so a specialization for T alone, with no `<utility>`, is none for `const auto [x, y] = t;`, which binds
   the members. decltype of a name of `const auto [a, b] = pair;` was `int` for `const int`
   (`cpp_binding_elem_type/4`). Fixtures `ownbind1.cpp` to `ownbind3.cpp`. (1.6.196)
+- A LIBRARY CLASS'S DELETED COPY IS REFUSED IN THE LIBRARY'S BODIES TOO (1.6.196; [class.copy.ctor]/6;
+  `cpp_lib_copy_gone/1`): a class of the library that declares a move and no copy, or a copy as deleted, was asked in
+  the program's code alone, so `std::vector<std::unique_ptr<D>> w = v;` and `v.push_back(p);` of an lvalue built, the
+  elements' bytes copied and each block freed twice, with no word. It is clang++'s `call to implicitly-deleted copy
+  constructor of 'std::unique_ptr<D>'` at the program's line, where clang++ names libc++'s line and the
+  instantiations. Fixtures `libcopy1.cpp`, `libcopy2.cpp`. (1.6.196)
 
 ## Templates
 
@@ -23798,6 +23804,13 @@ in the first topic (The ccllib gate).
   array of characters alone, so of an array of arrays it is the first element's: C's `char m[2][2][3] = {"ab", "cd",
   "ef"};` gave m[1][0] the wrong literal, with clang's warning of excess elements that clang does not say. Fixtures
   `elide4.c`, `elide5.c`, `elide6.cpp`. (1.6.196)
+- A UNION'S VALUE WHERE ANOTHER TYPE IS NEEDED IS REFUSED AS A STRUCT'S IS (1.6.196; C17 6.5.16.1/1, [conv];
+  `ir_union_misfit/2`, `ir_union_tag/2`): a union's LLVM type is a literal one, `{ i64 }`, which the rule of a
+  record's named type passed over, so `p = un;` and `int x = un;` were LLVM's parser's `invalid cast opcode`, `un + 1`
+  `type(unknown)`, and in C++ `f(un)` and `un = 3` built, the bits taken. The words are clang's of each site, and
+  C++'s assignment to a plain struct or union has the notes of its implicit operators (`ir_assign_notes/3`). C++'s
+  words name a union `'Un'` and a pointer to a struct `'St *'` (`ir_records_bare/2`). Fixtures `unionval1.c`,
+  `unionval2.cpp`. (1.6.196)
 
 ## Time and memory
 
@@ -26243,11 +26256,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - THE LIMITS OF 0.258'S RULES. A deleted constructor that the program's class meets in the library's body is refused
   in other words than clang++'s: cicilang names the deleted constructor at the program's line, clang++ the failed
-  `std::__construct_at` at libc++'s; and a library class's own deleted members are asked in the program's code alone.
-  What 1.6.196 leaves of the constant expressions: a static data member's initializer in its class and a bit-field's
-  width that are no constant expressions are taken; a call of a C library function in one has no note of its
-  declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the program is
-  refused, as clang++ refuses it, in a constexpr variable alone.
+  `std::__construct_at` at libc++'s; and a library class's own deleted members but a copy constructor are asked in the
+  program's code alone. What 1.6.196 leaves of the constant expressions: a static data member's initializer in its
+  class and a bit-field's width that are no constant expressions are taken; a call of a C library function in one has
+  no note of its declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the
+  program is refused, as clang++ refuses it, in a constexpr variable alone.
 - THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.69 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
   guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls,
   conditionals, operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and

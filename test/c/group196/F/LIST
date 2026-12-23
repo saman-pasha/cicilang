@@ -228,3 +228,7 @@ autosure|l|autosure1.cpp|
 autosure|r|autosure2.cpp|
 anonenum|l|anonenum1.cpp|
 anonenum|l|anonenum2.cpp|
+unionval|l|unionval1.c|
+unionval|l|unionval2.cpp|
+libcopy|r|libcopy1.cpp|
+libcopy|f|libcopy2.cpp|

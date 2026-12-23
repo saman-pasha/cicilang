@@ -613,7 +613,9 @@ cpp_agg_elide_take([member(MT, N, _)|Ds], Defs, Vs0, Rest, W) :- atom(N), \+ sub
     ;   catch(once(ccl_resolve_type(MT, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ) -> ir_type_aka(MT, A), W = ref_member_uninit(A), Rest = []
     ;   cpp_default_ctor_fault(MT, init([]), W0) -> W = W0, Rest = []   % a member of no item, its empty list's (1.6.65: `h({})' over `struct R { X x; }' and `X() = delete')
     ;   cpp_agg_elide_take(Ds, Defs, [], Rest, W) ).
-cpp_elides_into(MT, V, D2, Df2) :- cpp_object_class(MT, _, object, Cls), cpp_agg_parts(Cls, D2, Df2), \+ ( catch(cpp_arg_type(V, VT), _, fail), VT \== unknown, ccl_unref(VT, VT1), cpp_class_of_type(VT1, _) ), !.
+%% a value's type with the statement's temporaries as they were (1.6.196): the ask registered a `D{40}' that nothing made
+cpp_arg_type_kept(V, T) :- ccl_global('$cpp_temps', Ts, none), ( catch(cpp_arg_type(V, T0), _, fail) -> T = T0 ; T = unknown ), nb_setval('$cpp_temps', Ts).
+cpp_elides_into(MT, V, D2, Df2) :- cpp_object_class(MT, _, object, Cls), cpp_agg_parts(Cls, D2, Df2), \+ ( cpp_arg_type_kept(V, VT), VT \== unknown, ccl_unref(VT, VT1), cpp_class_of_type(VT1, _) ), !.
 %% A BRACED LIST'S ITEM FOR A POINTER MEMBER, OF ANOTHER POINTER (1.6.64; [dcl.init.aggr]/4.2, [conv.ptr], [conv.qual]): an
 %% aggregate's member is copy-initialized from its item, so `S s = { &l };' of `struct S { int *m; }' over a long, and `S s =
 %% { v };' over a void pointer in the program's C++, are clang++'s `cannot initialize a member subobject of type 'int *' with an
