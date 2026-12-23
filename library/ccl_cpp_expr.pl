@@ -2609,7 +2609,8 @@ cpp_builtin_call(B, As, call(id(F), As)) :- ccl_lib_builtin(B, F, T), !, cpp_lib
 %% is based on a different type 'const char *'', where the function's own name stood from 1.6.124 on. The call's statement's
 %% line names the call, and its desugared arguments where the desugaring has no line; the program's code alone, and the
 %% functions that the rule asks; the table starts with the desugaring's run (ccl_cpp_units/2)
-cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), catch(ir_memaccess_fn(F, _), _, fail), !, ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ),
+cpp_builtin_written(B, F, As) :- nb_current('$cpp_in_lib', no), ( catch(ir_memaccess_fn(F, _), _, fail) ; ir_fmt_lib(F) ), !,   % ... and the formats' functions, whose words the driver finds by the name among the tokens (1.6.196)
+    ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ),
     ( nb_current('$cpp_bwritten', Ws) -> true ; Ws = [] ), ( member(w(L, F, B, As0), Ws), As0 == As -> true ; nb_setval('$cpp_bwritten', [w(L, F, B, As)|Ws]) ).
 cpp_builtin_written(_, _, _).
 %% A LIBRARY BUILTIN'S CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS (1.6.47), in clang++'s words, as C's call does (ir_arg_count/4):

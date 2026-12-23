@@ -100,7 +100,7 @@ twodecl|w|twodecl7.c
 twodecl|w|twodecl8.c
 twodecl|w|twodecl9.c
 excspec|w|excspec1.cpp
-excspec|r|excspec2.cpp
+excspec|r|excspec2.cpp|-Wl,--no-as-needed -lc++abi
 excspec|w|excspec3.cpp
 twodecl|w|twodecl10.c
 twodecl|r|twodecl11.c|-rdynamic
@@ -153,3 +153,18 @@ nonnull|w|nonnull3.c|-std=c23
 nonnull|w|nonnull4.cpp
 nonnull|w|nonnull5.cpp
 nonnull|k|nonnull1.c
+nonnull|w|nonnull6.c
+nonnull|w|nonnull6.cpp
+nonnull|w|nonnull7.c
+nonnull|w|nonnull7.cpp
+nonnull|w|nonnull8.c
+nonnull|w|nonnull8.cpp
+nonnull|w|nonnull9.c
+nonnull|w|nonnull9.cpp
+libdecl|w|libdecl6.c
+libdecl|w|libdecl6.c|--target=arm64-apple-macos13
+libdecl|w|libdecl7.c
+streams|r|streams.c
+streams|r|streams.cpp
+streams|w|fmtbuiltin.c
+streams|w|fmtbuiltin.cpp

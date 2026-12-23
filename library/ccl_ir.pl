@@ -4492,6 +4492,7 @@ ir_fmt_count(_, none).
 ir_fmt_member(N, FI0, AI0, shift(TN, 1), FI, AI) :- catch(( ccl_type_of(id(N), T), ccl_gattr_of(T, src(TN, Kd)), ccl_resolve_type(T, fn(_, [param(_, this)|_], _)) ), _, fail), !,
     ( Kd == static -> FI is FI0 + 1, ( AI0 > 0 -> AI is AI0 + 1 ; AI = 0 ) ; FI = FI0, AI = AI0 ).
 ir_fmt_member(N, FI, AI, TN, FI, AI) :- ccl_lang(cpp), atom(N), sub_atom(N, 0, 2, _, '_Z'), catch('$cpp_ita'(TN, _, N), _, fail), !.   % a program's own function by its Itanium symbol (1.6.140), by its name as written (1.6.146): its calls' format warnings were lost
+ir_fmt_member(N, FI, AI, B, FI, AI) :- ir_fmt_lib(N), ir_cpp_written(N, none, B), !.   % C++'s `__builtin_printf', which the desugaring calls printf (1.6.196)
 ir_fmt_member(N, FI, AI, N, FI, AI).
 ir_fmt_lib_body :- nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F), !.   % a library's function, which says no warning (ir_warn/1): its calls are counted not
 %% ... the call counted before its arguments are lowered, as the file's tokens name it, and its format checked after them, as
@@ -4507,6 +4508,7 @@ ir_fmt_fn(vsprintf, printf, 2, 0).  ir_fmt_fn(vsnprintf, printf, 3, 0). ir_fmt_f
 ir_fmt_fn(scanf, scanf, 1, 2).      ir_fmt_fn(fscanf, scanf, 2, 3).     ir_fmt_fn(sscanf, scanf, 2, 3).     ir_fmt_fn(vscanf, scanf, 1, 0).
 ir_fmt_fn(vfscanf, scanf, 2, 0).    ir_fmt_fn(vsscanf, scanf, 2, 0).
 ir_fmt_fn(N, printf, FI, AI) :- atom(N), atom_concat('__builtin___', R, N), ir_fmt_chk(R, FI, AI), !.   % the _chk forms' formats (1.6.112)
+ir_fmt_fn(N, K, FI, AI) :- atom(N), atom_concat('__builtin_', F, N), \+ memberchk(F, [dprintf, asprintf, vdprintf, vasprintf]), ir_fmt_lib(F), !, ir_fmt_fn(F, K, FI, AI).   % ... and `__builtin_printf' by its own name (1.6.196)
 ir_fmt_fn(N, K, FI, AI) :- \+ ir_fmt_lib(N), catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, format(K, FI, AI)), !.   % GCC's format attribute (ccl_format_kind/2)
 ir_fmt_chk(printf_chk, 2, 3).   ir_fmt_chk(fprintf_chk, 3, 4).   ir_fmt_chk(sprintf_chk, 4, 5).   ir_fmt_chk(snprintf_chk, 5, 6).
 ir_fmt_chk(vprintf_chk, 2, 0).  ir_fmt_chk(vfprintf_chk, 3, 0).  ir_fmt_chk(vsprintf_chk, 4, 0).  ir_fmt_chk(vsnprintf_chk, 5, 0).
@@ -6141,14 +6143,17 @@ ir_seen_fn_note(_, _, _, _).
 %% default promotions change. It built with no word. A builtin over a va_list, whose type is the target's, and the _chk forms,
 %% which are no library function's name, say none
 ir_lib_redecl(Name, T, FL, Ss) :- \+ memberchk(s(Name, _, _, _), Ss), \+ sub_atom(Name, 0, 2, _, '__'), \+ memberchk(Name, [alloca_uninitialized, alloca_with_align]), \+ ( ir_lib_gnu_name(Name), ir_iso_mode ),
-    \+ ( ccl_lib_proto(Name, _, Cs, _), memberchk(l, Cs) ), catch(ccl_lib_builtin_fn(Name, BT), _, fail), \+ ir_lib_fits(T, BT), catch(ir_lib_type_words(Name, BT, W), _, fail), !,
+    \+ ir_lib_stream(Name, _, _, _), \+ ( ccl_lib_proto(Name, _, Cs, _), memberchk(l, Cs) ), catch(ccl_lib_builtin_fn(Name, BT), _, fail), \+ ir_lib_fits(T, BT), catch(ir_lib_type_words(Name, BT, W), _, fail), !,
     ir_warn_file(lib_redecl(Name, W), Name, FL).
 %% ... AND THE LIBRARY BUILTINS THAT THE TABLE OF PROTOTYPES HAS NOT (1.6.196; clang 23's 342 names, each asked): abs and its kin, the classes and
 %% the cases of <ctype.h>, exit's, the numbers of a text, the errors' words, the va_list family and, at C23, <stdbit.h>'s; the names
 %% of the GNU mode alone are none in an ISO mode, there and in the table of prototypes (ir_lib_gnu_name/1)
-ir_lib_redecl(Name, T, FL, Ss) :- atom(Name), \+ memberchk(s(Name, _, _, _), Ss), ir_lib_more(Name, R, Cs), ( ir_lib_gnu_name(Name) -> \+ ir_iso_mode ; true ), ir_lib_more_type(R, RT), findall(param(PT, anon), ( member(C, Cs), ir_lib_more_type(C, PT) ), BPs), BT = fn(RT, BPs, false),
-    \+ ir_lib_fits(T, BT), !, ( memberchk(Name, [vprintf, vscanf, vsprintf, vsscanf, vsnprintf]) -> Rs = yes ; Rs = no ), ir_lib_more_text(R, no, T1, A1), findall(X-Y, ( member(C, Cs), ir_lib_more_text(C, Rs, X, Y) ), XYs), findall(X, member(X-_, XYs), Xs), findall(Y, member(_-Y, XYs), Ys),
-    ( R == n -> Sfx = ' __attribute__((noreturn))' ; Sfx = '' ), ir_lib_fn_text(T1, Xs, false, Sfx, Sp), ir_lib_fn_text(A1, Ys, false, Sfx, Ak), ( ( Sp == Ak ; \+ memberchk(z, [R|Cs]) ) -> atomic_list_concat(['\'', Sp, '\''], W) ; atomic_list_concat(['\'', Sp, '\' (aka \'', Ak, '\')'], W) ),
+%% ... and the seven over a FILE, whose type is a builtin's where the unit declares FILE, and else clang's word of the header
+ir_lib_redecl(Name, _, FL, Ss) :- atom(Name), ir_lib_stream(Name, _, _, _), \+ catch(ccl_typedef_of('FILE', _), _, fail), !,
+    ( memberchk(s(Name, _, _, _), Ss) -> true ; atomic_list_concat(['declaration of built-in function \'', Name, '\' requires inclusion of the header <stdio.h>'], W), ir_warn_file(say(W, ' [-Wbuiltin-requires-header]', []), Name, FL) ).
+ir_lib_redecl(Name, T, FL, Ss) :- atom(Name), \+ memberchk(s(Name, _, _, _), Ss), ( ir_lib_more(Name, R, Cs), Var = false ; ir_lib_stream(Name, R, Cs, Var) ), ( ir_lib_gnu_name(Name) -> \+ ir_iso_mode ; true ), ir_lib_more_type(R, RT), findall(param(PT, anon), ( member(C, Cs), ir_lib_more_type(C, PT) ), BPs), BT = fn(RT, BPs, Var),
+    \+ ir_lib_fits(T, BT), !, ( memberchk(Name, [vprintf, vscanf, vsprintf, vsscanf, vsnprintf, fprintf, fscanf, vfprintf, vfscanf]) -> Rs = yes ; Rs = no ), ir_lib_more_text(R, no, T1, A1), findall(X-Y, ( member(C, Cs), ir_lib_more_text(C, Rs, X, Y) ), XYs), findall(X, member(X-_, XYs), Xs), findall(Y, member(_-Y, XYs), Ys),
+    ( R == n -> Sfx = ' __attribute__((noreturn))' ; Sfx = '' ), ir_lib_fn_text(T1, Xs, Var, Sfx, Sp), ir_lib_fn_text(A1, Ys, Var, Sfx, Ak), ( ( Sp == Ak ; \+ memberchk(z, [R|Cs]), \+ memberchk(fp, [R|Cs]) ) -> atomic_list_concat(['\'', Sp, '\''], W) ; atomic_list_concat(['\'', Sp, '\' (aka \'', Ak, '\')'], W) ),
     ir_warn_file(lib_redecl(Name, W), Name, FL).
 ir_lib_redecl(_, _, _, _).
 ir_lib_gnu_name(N) :- memberchk(N, ['_exit', alloca, bcmp, bcopy, bzero, finite, finitef, finitel, index, memalign, memccpy, mempcpy, rindex, sincos, sincosf, sincosl, stpcpy, stpncpy, strcasecmp, strdup, strncasecmp, strndup]).
@@ -6164,11 +6169,14 @@ ir_lib_more(strtol, l1, [c, ss, i]).   ir_lib_more(strtoll, l2, [c, ss, i]).   i
 ir_lib_more(vprintf, i, [c, l]).   ir_lib_more(vscanf, i, [c, l]).   ir_lib_more(vsprintf, i, [s, c, l]).   ir_lib_more(vsscanf, i, [c, c, l]).   ir_lib_more(vsnprintf, i, [s, z, c, l]).
 ir_lib_more(N, R, [P]) :- ccl_lang(c), ccl_c_at_least(23), sub_atom(N, 0, _, _, stdc_), member(S-P, ['_uc'-uc, '_us'-us, '_ui'-u0, '_ul'-u1, '_ull'-u2]), atom_concat(B, S, N), !, ( memberchk(B, [stdc_bit_ceil, stdc_bit_floor]) -> R = P ; B == stdc_has_single_bit -> R = b
     ;   memberchk(B, [stdc_bit_width, stdc_count_ones, stdc_count_zeros, stdc_first_leading_one, stdc_first_leading_zero, stdc_first_trailing_one, stdc_first_trailing_zero, stdc_leading_ones, stdc_leading_zeros, stdc_trailing_ones, stdc_trailing_zeros]), R = u0 ).
+ir_lib_stream(fopen, fp, [c, c], false).   ir_lib_stream(fread, z, [p, z, z, fp], false).   ir_lib_stream(fwrite, z, [q, z, z, fp], false).
+ir_lib_stream(fprintf, i, [fp, c], true).   ir_lib_stream(fscanf, i, [fp, c], true).   ir_lib_stream(vfprintf, i, [fp, c, l], false).   ir_lib_stream(vfscanf, i, [fp, c, l], false).
 ir_lib_more_type(C, T) :- ir_lib_more_code(C, _, T0), !, T = T0.
 ir_lib_more_type(C, T) :- ccl_lib_code(C, T0), !, ( T0 = base([noreturn], B) -> T = base([], B) ; T = T0 ).
 ir_lib_more_code(l1, long, base([], [long])).   ir_lib_more_code(l2, 'long long', base([], [long, long])).   ir_lib_more_code(u0, 'unsigned int', base([], [unsigned, int])).
 ir_lib_more_code(u1, 'unsigned long', base([], [unsigned, long])).   ir_lib_more_code(u2, 'unsigned long long', base([], [unsigned, long, long])).   ir_lib_more_code(uc, 'unsigned char', base([], [unsigned, char])).
 ir_lib_more_code(us, 'unsigned short', base([], [unsigned, short])).   ir_lib_more_code(b, bool, base([], ['_Bool'])).   ir_lib_more_code(ss, 'char **', ptr([], ptr([], base([], [char])))).
+ir_lib_more_text(fp, Rs, T, A) :- !, ( catch(ccl_resolve_type(base([], [typedef('FILE')]), F), _, fail), ir_type_text(F, A0) -> true ; A0 = 'FILE' ), ( Rs == yes -> S = ' *restrict' ; S = ' *' ), atom_concat('FILE', S, T), atom_concat(A0, S, A).
 ir_lib_more_text(l, _, T, A) :- !, ( ir_arch(aapcs) -> T = '__builtin_va_list', ( catch(pp_os(darwin), _, fail) -> A = 'char *' ; A = T ) ; T = 'struct __va_list_tag *', A = T ).
 ir_lib_more_text(C, _, T, T) :- ir_lib_more_code(C, T0, _), !, T = T0.
 ir_lib_more_text(C, Rs, T, A) :- ir_lib_code_text(C, Rs, T, A).
@@ -8609,10 +8617,17 @@ ir_deprecated_call(_).
 %% that nothing gave a value yet, `nonnull parameter 'p' will evaluate to 'true' on first encounter'. Each said nothing
 ir_nonnull_call(id(N), As) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), T = fn(R, Ps, Va), \+ R == unknown, !, ( ir_type_quals(R, Q0), is_list(Q0) -> Q = Q0 ; Q = [] ), length(As, NA), length(Ps, NP),
     ( ccl_lang(cpp), Ps = [P0|_], arg(2, P0, this) -> D = 1, ( ir_nn_name(Ps, N, M), arg(1, P0, ptr(_, base(_, [typedef(C)]))), '$cpp_sfn'(C, M) -> D1 = 1 ; D1 = 0 ) ; D = 0, D1 = 0 ),   % (a member's object is no argument of the program's, and a static member's positions begin after it)
-    findall(I, ( nth1(I, As, A), I > D, ( member(gattr(nnull(_, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Ps, I) ; J is I - D1, memberchk(J, Is) ) ; nth1(I, Ps, P), arg(1, P, PT), nonvar(PT), ccl_gattr_of(PT, nnull(_, _)) ), ir_nn_null(A) ), Is0),
-    sort(Is0, Is1), forall(member(_, Is1), ir_warn(held(say('null passed to a callee that requires a non-null argument', ' [-Wnonnull]', [])))),
+    findall(I, ( nth1(I, As, A), I > D, ( member(gattr(nnull(_, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Ps, I) ; J is I - D1, memberchk(J, Is) ) ; ir_nn_lib(N, I) ; nth1(I, Ps, P), arg(1, P, PT), nonvar(PT), ( ccl_gattr_of(PT, nnull(_, _)) ; ir_nn_qual(PT) ) ), ir_nn_null(A) ), Is0),
+    sort(Is0, Is1), forall(member(_, Is1), ir_nn_say),
     ( memberchk(gattr(sentinel(DL, K)), Q), ir_variadic(Va) -> ir_sentinel_call(N, As, NA, NP, K, DL, Ps) ; true ).
+ir_nonnull_call(id(N), As) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), !, forall(( nth1(I, As, A), ir_nn_lib(N, I), ir_nn_null(A) ), ir_nn_say).
 ir_nonnull_call(_, _).
+ir_nn_say :- ir_warn(held(say('null passed to a callee that requires a non-null argument', ' [-Wnonnull]', []))).
+%% ... the format functions' formats and buffers, by clang's own library builtins, whatever the headers mark: printf(0)
+ir_nn_lib(N, I) :- ( atom_concat('__builtin_', N1, N) -> true ; N1 = N ), ir_nn_lib_is(N1, Is), memberchk(I, Is), \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, Ds) ), !.   % (C++'s own functions have their Itanium names)
+ir_nn_lib_is(N, [1]) :- memberchk(N, [printf, vprintf, scanf, vscanf]), !.
+ir_nn_lib_is(N, [1, 2]) :- memberchk(N, [fprintf, sprintf, vfprintf, vsprintf, fscanf, sscanf, vfscanf, vsscanf]), !.
+ir_nn_lib_is(N, [3]) :- memberchk(N, [snprintf, vsnprintf]).
 ir_nn_ptr_param(Ps, I) :- nth1(I, Ps, P), arg(1, P, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.
 ir_sentinel_call(N, As, NA, NP, K, DL, Ps) :- ( NA - NP =< K -> ir_nn_name(Ps, N, N1), atomic_list_concat(['not enough variable arguments in \'', N1, '\' declaration to fit a sentinel'], M) ; J is NA - K, nth1(J, As, A), \+ ir_sentinel(A), M = 'missing sentinel in function call' ), !,
     nb_getval('$ir_line', L), ir_say(L, say(M, ' [-Wsentinel]', [n(DL, 'function has been explicitly marked sentinel here')])).
@@ -8624,10 +8639,13 @@ ir_nn_null(E) :- ir_null_const_in(E).
 ir_nn_name([P0|_], N, N1) :- P0 = param(ptr(_, base(_, [typedef(C)])), this), atom_concat(C, '.', C1), atom_concat(C1, R, N), !, ( sub_atom(R, B, _, _, '.') -> sub_atom(R, 0, B, _, N1) ; N1 = R ).
 ir_nn_name(_, N, N1) :- ccl_lang(cpp), catch(cpp_demangle(N, D), _, fail), atom(D), sub_atom(D, B, _, _, '('), !, sub_atom(D, 0, B, _, D0), atomic_list_concat(Ps, '::', D0), last(Ps, N1).
 ir_nn_name(_, N, N1) :- ir_src_name(N, N1).
+%% ... clang's _Nonnull on a pointer, its own or by a typedef's name
+ir_nn_qual(T) :- ccl_gattr_of(T, nnq(_)), !.
+ir_nn_qual(base(_, [typedef(N)])) :- catch(ccl_typedef_of(N, T), _, fail), nonvar(T), ir_nn_qual(T).
 %% ... the parameters of the function that is walked, Name-Line, less those that the body gave a value already ('$ir_nn_params')
 ir_nn_enter(Name, Ret, Params) :- ( catch(ccl_tab_all('$ccl_gscope', Name, Ts0), _, fail) -> true ; Ts0 = [] ), Fs = [fn(Ret, Params, false)|Ts0],
     findall(PN-L, ( nth1(I, Params, P), arg(2, P, PN), atom(PN), once(( member(fn(R, Ps, _), Fs), ( ir_type_quals(R, Q), is_list(Q), member(gattr(nnull(L, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Params, I) ; memberchk(I, Is) ) ; is_list(Ps), nth1(I, Ps, P1), arg(1, P1, PT), nonvar(PT), ccl_gattr_of(PT, nnull(L, _)) ) )) ), NLs),
-    nb_setval('$ir_nn_params', NLs), ( member(fn(R1, _, _), Fs), ir_type_quals(R1, Q1), is_list(Q1), memberchk(gattr(rnnull(_)), Q1) -> nb_setval('$ir_nn_ret', yes) ; nb_setval('$ir_nn_ret', no) ).
+    nb_setval('$ir_nn_params', NLs), ( member(fn(R1, _, _), Fs), ( ir_type_quals(R1, Q1), is_list(Q1), memberchk(gattr(rnnull(_)), Q1) ; ir_nn_qual(R1) ) -> nb_setval('$ir_nn_ret', yes) ; nb_setval('$ir_nn_ret', no) ).
 ir_nn_param(id(N), N, L) :- atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], memberchk(N-L, NLs), nb_getval('$ir_env', Env), findall(x, ( member(Fr, Env), is_list(Fr), memberchk(N-_, Fr) ), [x]), !.   % (a block's own object of the name is none)
 ir_nn_given(E) :- E = id(N), atom(N), nb_current('$ir_nn_params', NLs), NLs \== [], select(N-_, NLs, NLs1), !, nb_setval('$ir_nn_params', NLs1).
 ir_nn_given(_).
