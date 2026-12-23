@@ -40,6 +40,8 @@ attrs|w|attrs2.c|
 attrs|w|attrs3.c|
 attrs|w|attrs4.c|
 attrs|w|attrs5.c|--target=arm64-apple-macosx14
+order|w|order1.c|-ferror-limit=0
+cppitem|w|cppitem3.cpp|
 enumtd|w|enumtd1.c|
 enumtd|w|enumtd2.c|
 enumtd|w|enumtd3.c|

@@ -23290,7 +23290,10 @@ in the first topic (The ccllib gate).
   #include (`ir_rc_order/2`). C++'s classes, templates and enumerations are items as C's are, and a namespace's and a
   linkage specification's items are read each as the file's are (`ccl_rc_holds_items/1`). A `;` that is missing after an
   expression that has an error of its own says nothing, as clang's parser asks none (`ir_rc_semi/1`). A read that met an
-  error is not kept in the store. `stop1.c` to `stop3.c`, `foldstop1.c`, `foldstop2.c`, `foldnote1.c`, `ctors1.c`,
+  error is not kept in the store. TWO WORDS OF ONE LINE STAND IN THE LINE'S ORDER where each names a token of it and a
+  `;` or a `}` stands between the two (`ir_rc_before_tok/3`, `ir_rc_places/3`): an error's name, a specifier written
+  twice, an attribute that clang does not know; the walks of the tokens stood before every error, a specifier's before
+  an attribute's (`order1.c`). `stop1.c` to `stop3.c`, `foldstop1.c`, `foldstop2.c`, `foldnote1.c`, `ctors1.c`,
   `ctors2.c`, `attrs1.c` to `attrs3.c`, `enumtd1.c` to `enumtd3.c`, `hdrerr1.c`, `cppitem1.cpp`, `cppitem2.cpp`,
   `cppstop1.cpp` to `cppstop7.cpp`, `cppns1.cpp` to `cppns3.cpp`. (1.6.196)
 - THE PREPROCESSOR'S ERRORS GO ON (1.6.196; `pp_dir_refuse/2`, `pp_error_on/2`): an #error, a stray #else, a condition
