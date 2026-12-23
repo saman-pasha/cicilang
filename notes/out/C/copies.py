@@ -77,4 +77,13 @@ COPIES = [
  ('C79', 'library/ccl_infer.pl', '( ccl_ovl_some_better(Rs1, Rs2) -> true ; Va1 < Va2 ).', 'ccl_ovl_some_better(Rs1, Rs2).', ['overl1.c'], 'a function with an ellipsis'),
  ('C80', 'library/ccl_ir.pl', "ir_expr_(cast(CT, E0), V, T, LL) :- nb_current('$ccl_ovl', [_|_]),", "ir_expr_(cast(CT, E0), V, T, LL) :- fail, nb_current('$ccl_ovl', [_|_]),", ['overl2.c'], 'an overloaded name cast (no fixture)'),
  ('C81', 'library/ccl_ir.pl', "nb_getval('$ir_fn', F1), ccl_ovl_written(F1, F) ).", "nb_getval('$ir_fn', F) ).", ['overl2.c'], "an overload's __func__"),
+ ('C82', 'library/ccl_syntax.pl', 'ccl_param_dep(T0, T) :- ccl_prog_text,', 'ccl_param_dep(T0, T) :- fail, ccl_prog_text,', ['unavail1.c', 'unavail2.cpp'], "a parameter's deprecated is dropped"),
+ ('C83', 'library/ccl_syntax.pl', '( ccl_lang(c) -> true ; ccl_unavailable_mark(L, M) ).', '( true -> true ; ccl_unavailable_mark(L, M) ).', ['unavail2.cpp'], "a C++ function's unavailable (castcalls.cpp's too; no fixture here)"),
+ ('C84', 'library/ccl_ir.pl', 'ir_dep_hushed(M) :- ( nonvar(M), M = una(_) ->', 'ir_dep_hushed(M) :- ( fail, nonvar(M), M = una(_) ->', ['unavail1.c'], 'an unavailable name used in a deprecated function'),
+ ('C85', 'library/ccl_syntax.pl', "b_setval('$ccl_fnspecs', none), ccl_fnspec_say(Ws, L, plain, param).", "b_setval('$ccl_fnspecs', none).", ['fnspec1.c', 'fnspec2.cpp'], "a parameter's function specifier"),
+ ('C86', 'library/ccl_syntax.pl', 'nonvar(T), T = fn(_, _, _), K \\== typedef -> true', 'nonvar(T), T = fn(_, _, _) -> true', ['fnspec1.c'], 'a typedef of a function type (not caught alone)'),
+ ('C87', 'library/ccl_syntax.pl', '( FS == none -> true ; ccl_fnspecs_members(Ms00, FS) ),', '', ['fnspec2.cpp'], "a C++ member's function specifier"),
+ ('C88', 'library/ccl_syntax.pl', "ccl_vec_specs(S0, S) :- ( nb_current('$ccl_vec', vec(K, E, L)),", "ccl_vec_specs(S0, S) :- ( fail, nb_current('$ccl_vec', vec(K, E, L)),", ['vec1.c'], "a vector's attribute among the specifiers"),
+ ('C89', 'library/ccl_syntax.pl', 'ccl_vec_bad_elem(T, K), !, (', 'fail, ccl_vec_bad_elem(T, K), !, (', ['vec2.c', 'vec3.c'], 'an element that no vector has'),
+ ('C90', 'library/ccl_syntax.pl', 'V mod S =\\= 0.\n', 'V mod S =\\= 0, fail.\n', ['vec2.c', 'vec3.c'], "a vector's size and its element's"),
 ]

@@ -42,3 +42,25 @@ aggregate's items of a C++ class, which were `no member named 'anon'`. Beside it
 and a class with a destructor was `array type 'M[2]' is not assignable`. It goes element by element, in clang++'s symbols. Found beside:
 `char s[6]` of a class from a string literal was `not lowered yet`, an asm label of a function that returns a reference was lost, and
 `_Alignas` in C++ was dropped.
+
+**The closures and the instances over them: G41, G42, G9, G10, G11, G15.** A `static int g1 = call([] { return 3; });` in one unit and
+`{ return 4; }` in the other were one `_Z4callI3$_0EiT_`, `linkonce_odr`: clang++'s program prints 3 4, ours 3 3, and the same through two
+units' `static int late()`. An instance over a closure or a local class that no other unit holds is internal now (`cpp_lodr/1`,
+`cpp_lown_note/2`, `ir_sym_unit_own/1`), asked up to the outermost function: a closure in a closure of a static function was
+shared too. The closures that a header gives to several units take clang++'s names wherever they stand -- an inline variable's
+initializer, a default member initializer, a default argument, a `constexpr` function, a generic lambda's instance --, where they were
+named in the caller, whose own closures then took other numbers than clang++'s. Found beside them: **an inline variable was made twice in a
+program of a clang++ unit and one of ours**, its guard being `$gv.N`, not `_ZGV...` (`cpp_ita_guard_of/2`); a generic lambda's instances
+shared one local class and one closure; `[](int t) { struct Q { int t; }; Q q{t}; return q.t; }(1)` was `lambda_result_type`; and, since
+the program's headers are the unit's items (area A's stream), an in-class override's thunk was strong in every unit, `multiple
+definition of 'non-virtual thunk to Both::~Both()'` (`cpp_ita_thunk/5`).
+
+**G14, two local classes of one text on one line**, a macro's two uses, were one class with one static local: clang++ prints 11, ours
+21. The reader gives the second an empty typedef of its rank (`ccl_class_twin/6`). **G88**: `&typeid(S)` in a pointer was `plain pointer not
+consumed`, and a reference bound to `typeid(x)` `not lowered yet`: a std::type_info is static storage and `typeid` an lvalue.
+
+**G8, a const object for a reference parameter**, was its value: `cnt<k>` and `cnt<s>` over two objects of value 3 shared their static
+local, and `&R` was refused. The argument is marked before anything folds it (`cpp_ref_targs/2`). **G120, G131 to G135, the mangler**: a pointer to
+member by its member, a function's encoding once, a value of class type, a template as an argument with its parameter's list,
+`typename T::type`, `V<V<T>>`, a conversion function template, an ABI tag, the two vector types -- each kept this compiler's name or
+another's. Three fixtures link with a unit that names clang++'s 116 symbols.

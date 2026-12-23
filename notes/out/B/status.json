@@ -43,6 +43,10 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B133": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B141": {
   "s": "done",
   "why": "1.6.196, area B"
@@ -63,11 +67,71 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B151": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B152": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B154": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B155": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B156": {
   "s": "stays",
   "why": "by design: the safe part's error (owner's rule) stands where clang only warns"
  },
+ "B157": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B158": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B159": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B160": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B161": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B162": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B164": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B166": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B167": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B168": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B169": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B170": {
   "s": "done",
   "why": "1.6.196, area B"
  },
@@ -83,9 +147,17 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B2": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B28": {
   "s": "stays",
   "why": "the count line would stand beside or in place of the owner's answer line 'cicilang: N error(s)': the owner decides"
+ },
+ "B3": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B32": {
   "s": "stale",
@@ -103,6 +175,10 @@
   "s": "done",
   "why": "1.6.196, area B"
  },
+ "B4": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B43": {
   "s": "stale",
   "why": "works as clang in 1.6.195"
@@ -111,6 +187,14 @@
   "s": "stays",
   "why": "by design: the safe part's error (owner's rule) stands where clang only warns"
  },
+ "B48": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B49": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B5": {
   "s": "done",
   "why": "literals, commit 1"
@@ -118,6 +202,10 @@
  "B50": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B51": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B53": {
   "s": "stale",

@@ -162,5 +162,65 @@
  "G142": {
   "s": "stays",
   "why": "a Mac alone proves it"
+ },
+ "G41": {
+  "s": "done",
+  "why": "closure1 to closure7, the pair test/cpp/link/closures (needs its lines in test/cpp.sh)"
+ },
+ "G42": {
+  "s": "done",
+  "why": "closure1 to closure7, the pair test/cpp/link/closures (needs its lines in test/cpp.sh)"
+ },
+ "G9": {
+  "s": "done",
+  "why": "closure1 to closure7, the pair test/cpp/link/closures (needs its lines in test/cpp.sh)"
+ },
+ "G10": {
+  "s": "done",
+  "why": "closure1 to closure7, the pair test/cpp/link/closures (needs its lines in test/cpp.sh)"
+ },
+ "G11": {
+  "s": "done",
+  "why": "closure1 to closure7, the pair test/cpp/link/closures (needs its lines in test/cpp.sh)"
+ },
+ "G15": {
+  "s": "done",
+  "why": "closure1 to closure7, the pair test/cpp/link/closures (needs its lines in test/cpp.sh)"
+ },
+ "G14": {
+  "s": "done",
+  "why": "twolocal1.cpp"
+ },
+ "G88": {
+  "s": "done",
+  "why": "typeid1, typeid2"
+ },
+ "G8": {
+  "s": "done",
+  "why": "reftarg1, reftarg2"
+ },
+ "G120": {
+  "s": "done",
+  "why": "mangle1 to mangle3"
+ },
+ "G131": {
+  "s": "done",
+  "why": "mangle1 to mangle3"
+ },
+ "G132": {
+  "s": "done",
+  "why": "mangle1 to mangle3"
+ },
+ "G133": {
+  "s": "done",
+  "why": "mangle1 to mangle3"
+ },
+ "G134": {
+  "s": "done",
+  "why": "mangle1 to mangle3"
+ },
+ "G135": {
+  "s": "done",
+  "why": "mangle1 to mangle3"
  }
 }

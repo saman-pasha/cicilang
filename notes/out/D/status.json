@@ -1,11 +1,11 @@
 {
  "D1": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "excessline (C++: the first error's line; its second error is the recovery's)"
  },
  "D2": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "excessline (C++: the first error's line; its second error is the recovery's)"
  },
  "D3": {
   "s": "left",
@@ -80,12 +80,12 @@
   "why": "clang's words in 1.6.195 already; out of the Not done list"
  },
  "D22": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "pragmaop (after a library header the warning alone, its note's line not known)"
  },
  "D24": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "ginitorder"
  },
  "D25": {
   "s": "stays",
@@ -100,8 +100,8 @@
   "why": "clang's words in 1.6.195 already; out of the Not done list"
  },
  "D31": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "hdrattr"
  },
  "D32": {
   "s": "stale",
@@ -136,56 +136,56 @@
   "why": "not begun"
  },
  "D44": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "uneval, unevalerr"
  },
  "D45": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "cfgfold"
  },
  "D46": {
   "s": "done",
   "why": "convwords"
  },
  "D47": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "cfgfold"
  },
  "D48": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "cfgfold"
  },
  "D49": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "cfgfold"
  },
  "D50": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "uneval, unevalerr"
  },
  "D51": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "uneval, unevalerr"
  },
  "D52": {
   "s": "stale",
   "why": "clang's words in 1.6.195 already; out of the Not done list"
  },
  "D53": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "unevalmac"
  },
  "D54": {
   "s": "left",
   "why": "not begun"
  },
  "D55": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "cmpmacro"
  },
  "D56": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "seqmac"
  },
  "D57": {
   "s": "done",
@@ -196,20 +196,20 @@
   "why": "convwords"
  },
  "D59": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "alignofgnu"
  },
  "D60": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "xorpow"
  },
  "D61": {
   "s": "done",
   "why": "constshift, constoverflow, constub"
  },
  "D62": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "commaleft; the reader groups a comma to the left"
  },
  "D65": {
   "s": "done",
@@ -248,20 +248,20 @@
   "why": "tagkind"
  },
  "D74": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "incuse"
  },
  "D75": {
   "s": "left",
   "why": "not begun"
  },
  "D77": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "uneval, unevalerr"
  },
  "D78": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "uneval, unevalerr"
  },
  "D79": {
   "s": "done",
@@ -272,8 +272,8 @@
   "why": "lexstop; int f(int a, b) and for (int i = 0, i < 3; are left in the Not done list"
  },
  "D81": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "extword"
  },
  "D82": {
   "s": "done",

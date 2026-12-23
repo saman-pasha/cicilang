@@ -142,5 +142,21 @@
 "C18g": {
 "s": "done",
 "why": "C's overloadable: Itanium symbols, C++'s ranking with C's conversions, addresses, clang's words"
+},
+"C57": {
+"s": "done",
+"why": "a parameter's deprecated and unavailable; in C++ [[deprecated]] and sizeof of one go with C2-C4"
+},
+"C126": {
+"s": "done",
+"why": "C whole; C++ functions, objects and parameters; C++ members, enumerators, typedefs, tags go with C2-C4"
+},
+"C122": {
+"s": "done",
+"why": "function specifiers on no function, C and C++"
+},
+"C35": {
+"s": "done",
+"why": "vector_size and ext_vector_type errors; among the specifiers it is their type's"
 }
 }

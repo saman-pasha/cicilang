@@ -30,5 +30,149 @@
  "A3": {
   "s": "stale",
   "why": "the mac job runs gnuasm.c and gnuasm.cpp GREEN"
+ },
+ "A1": {
+  "s": "done",
+  "why": "the stream (st*.c)"
+ },
+ "A10": {
+  "s": "done",
+  "why": "words of a file put in place at its own lines"
+ },
+ "A13": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A20": {
+  "s": "done",
+  "why": "the stream: a chain of headers is read once"
+ },
+ "A22": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A23": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A29": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A43": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A44": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A48": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A49": {
+  "s": "done",
+  "why": "the stream"
+ },
+ "A4": {
+  "s": "done",
+  "why": "ccl_use_here in own headers"
+ },
+ "A34": {
+  "s": "done",
+  "why": "own headers are read raw no more"
+ },
+ "A41": {
+  "s": "done",
+  "why": "a C++ header stop and its words at the header; the rest are gaps of the file itself (J)"
+ },
+ "A45": {
+  "s": "done",
+  "why": "header refusals at their file; \"due to requirement\" words are E and J"
+ },
+ "A35": {
+  "s": "stale",
+  "why": "by design"
+ },
+ "A38": {
+  "s": "stale",
+  "why": "by design"
+ },
+ "A2": {
+  "s": "stays",
+  "why": "needs a Mac SDK: a part of test/mac.sh"
+ },
+ "A40": {
+  "s": "done",
+  "why": "ir_hdr_trials/4 (hu*.c)"
+ },
+ "A42": {
+  "s": "done",
+  "why": "ir_ginit_ptrs/2 and the trials (gp*.c, hu4.c)"
+ },
+ "A56": {
+  "s": "done",
+  "why": "ir_gfold/2 (gf*.c)"
+ },
+ "A11": {
+  "s": "done",
+  "why": "#pack in the configuration (pl*.c)"
+ },
+ "A12": {
+  "s": "done",
+  "why": "pp_lib_pack/6 (lc*.c)"
+ },
+ "A24": {
+  "s": "done",
+  "why": "ccl_typedef_vers/2 (ta*.c)"
+ },
+ "A36": {
+  "s": "done",
+  "why": "the tables' time (lm*.c)"
+ },
+ "A37": {
+  "s": "done",
+  "why": "lm3.c"
+ },
+ "A39": {
+  "s": "left",
+  "why": "a guarded header again is right (lm6.c); a library header whose own text uses a name that another header changed (l3.h) is not"
+ },
+ "A6": {
+  "s": "done",
+  "why": "ft*.cpp; an instance's note of a refused println is said for one file of two"
+ },
+ "A52": {
+  "s": "done",
+  "why": "df*.c"
+ },
+ "A50": {
+  "s": "done",
+  "why": "df7.c"
+ },
+ "A31": {
+  "s": "done",
+  "why": "folds"
+ },
+ "A32": {
+  "s": "done",
+  "why": "folds"
+ },
+ "A33": {
+  "s": "done",
+  "why": "folds"
+ },
+ "A14": {
+  "s": "done",
+  "why": "own headers' scans"
+ },
+ "A51": {
+  "s": "done",
+  "why": "own headers' literals"
+ },
+ "A46": {
+  "s": "done",
+  "why": "the rest are gaps of the file itself"
  }
 }

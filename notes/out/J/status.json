@@ -1,0 +1,106 @@
+{
+ "A9": {
+  "s": "done",
+  "why": ""
+ },
+ "A16": {
+  "s": "done",
+  "why": ""
+ },
+ "A17": {
+  "s": "done",
+  "why": ""
+ },
+ "A25": {
+  "s": "done",
+  "why": ""
+ },
+ "A26": {
+  "s": "done",
+  "why": ""
+ },
+ "A53": {
+  "s": "left",
+  "why": "the case, the conflict, the const, the redefinition and the wrong argument have clang's notes, in C++ too; a static assertion's `due to requirement '...'' and `expression evaluates to' are not said"
+ },
+ "A61": {
+  "s": "left",
+  "why": "the #define's own faults are said; a paste that makes no token (`pasting formed '+-'') and a stringized `\\x' are not"
+ },
+ "B27": {
+  "s": "left",
+  "why": "clang's column: not judged yet"
+ },
+ "B29": {
+  "s": "done",
+  "why": ""
+ },
+ "B30": {
+  "s": "done",
+  "why": ""
+ },
+ "B31": {
+  "s": "done",
+  "why": ""
+ },
+ "B44": {
+  "s": "done",
+  "why": ""
+ },
+ "B47": {
+  "s": "done",
+  "why": ""
+ },
+ "C36": {
+  "s": "left",
+  "why": "C36b and C36c are clang's; C36_ctorargs (order of one line's words, the 'mode' of a name), C36d (several cleanup faults in one function: the reader's cleanup refusals throw)"
+ },
+ "C60": {
+  "s": "left",
+  "why": "C60_stop.c and C60d are clang's; an attribute that a macro's argument writes (C60b, C60c) is not found by the words' walk"
+ },
+ "C116": {
+  "s": "done",
+  "why": ""
+ },
+ "D21": {
+  "s": "left",
+  "why": "D28 (all), st10 are clang's; D30_declerr4 (`non-extern declaration of 'q' follows extern declaration'), D74_bounds and D5_bound (undeclared names in bounds, area D's), D76_num and lx6 (several faults of numbers), D105_decl (a name's own line in a statement of several)"
+ },
+ "D23": {
+  "s": "done",
+  "why": ""
+ },
+ "D34": {
+  "s": "left",
+  "why": "to be probed with -nobuiltininc"
+ },
+ "D36": {
+  "s": "done",
+  "why": ""
+ },
+ "D41": {
+  "s": "done",
+  "why": ""
+ },
+ "D42": {
+  "s": "done",
+  "why": ""
+ },
+ "D63": {
+  "s": "done",
+  "why": ""
+ },
+ "D64": {
+  "s": "done",
+  "why": ""
+ },
+ "F21": {
+  "s": "left",
+  "why": "an argument's column: with B27"
+ },
+ "F46": {
+  "s": "left",
+  "why": "F46_first.cpp is clang's; F23_elab3 (`struct Fo' in the words), F53_unasg4 (a union for an int * built), F16_nceforms (the notes of a constant evaluation) are area F's words now; their recovery is done"
+ }
+}
