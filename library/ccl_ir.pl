@@ -9451,6 +9451,7 @@ ir_dep_member_use(ST, N) :- atom(N), ir_dep_members_any, \+ ir_in_deprecated_fn,
 ir_dep_member_use(_, _).
 %% ... C++'s member that a constructor or a default member initializer makes, where no token of the statement names it (1.6.196)
 ir_dep_made(_, _) :- nb_current('$ir_fn', F), atom(F), atomic_list_concat([C, C|_], '.', F), !.
+ir_dep_made(_, _) :- nb_current('$ir_fn', F), atom(F), sub_atom(F, B, _, _, '.dtor.'), !, sub_atom(F, 0, B, _, C), \+ ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), memberchk(dtor(_, _, _), Ms) ).   % an implicit destructor's
 ir_dep_made(ST, N) :- ( ST = base(_, [typedef(C)]) ; ST = base(_, [struct(C, _)]) ), atom(C), catch(cpp_class(C, cls(_, _, _, _, Ds, _)), _, fail), is_list(Ds), memberchk(N-_, Ds), !.
 ir_dep_init(T, Init, P) :- nonvar(Init), Init = init(Items), ir_dep_members_any, \+ ir_in_deprecated_fn, !, ir_dep_init_(T, Items, P).   % P the item's path so far, innermost first, [] at a declaration's list -- the driver finds a place's own line by it (dr_dep_item_line/4) --, none where none is kept
 ir_dep_init(_, _, _).

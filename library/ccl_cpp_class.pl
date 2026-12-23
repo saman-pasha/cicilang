@@ -364,7 +364,7 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
     member(using(_, name(U)), Ms0), cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
-            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0),
+            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
               cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Args)), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
             Ctors),
     findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
@@ -373,6 +373,8 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% ... NOT ONE OF THE PARAMETERS OF A CONSTRUCTOR THAT THE CLASS DECLARES (1.6.196; [namespace.udecl]/14): `struct R : S { R() : S(1) {} using S::S; };' over `S() {}' made two `R()', an `invalid redefinition'
+cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), catch(( cpp_in_class(Base, cpp_redef_sig(Ps, false, S)), cpp_redef_sig(Ps1, false, S) ), _, fail), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
 %% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4

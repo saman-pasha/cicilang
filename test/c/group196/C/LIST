@@ -252,3 +252,7 @@ friends|r|friends6.cpp
 friends|r|friends7.cpp
 typename|w|typename1.c
 typename|w|typename2.cpp
+cppdep|w|cppdep16.cpp
+inhctor|r|inhctor1.cpp
+cppdep|w|cppdep17.cpp
+cppdep|w|cppdep18.cpp

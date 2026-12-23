@@ -8903,7 +8903,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   base but the copy, the move and a deleted one: parameters named, defaults and `explicit` kept, initializer `init(Base,
   Args)`. The base's constructor templates come too (`cpp_named_params_t`, a pack forwarded). The base may be named
   through the class's alias (`cpp_alias_names_base`) or an alias template's head (`cpp_tmpl_head`): optional's storage
-  chain, bind_front's `__perfect_forward`. EACH IS MARKED `inherited` AMONG ITS QUALIFIERS (1.6.65;
+  chain, bind_front's `__perfect_forward`. One of the parameters of a constructor that the class declares is hidden by it
+  (1.6.196; [namespace.udecl]/14; `cpp_own_hides_ctor/3`): `struct R : S { R() : S(1) {} using S::S; };` over `S() {}`
+  made two `R()`, LLVM's `invalid redefinition` (`inhctor1.cpp`). EACH IS MARKED `inherited` AMONG ITS QUALIFIERS (1.6.65;
   [namespace.udecl]/16, [class.default.ctor]/1, [class.inhctor.init]/1; `cpp_mark_inherited/3`): it is no constructor
   that the class declares, so the class keeps its implicit default constructor (`cpp_own_ctor_declared/1` over the
   class's record and what it declared, since the record drops a deleted constructor and keeps a defaulted copy as the
@@ -24223,6 +24225,15 @@ in the first topic (The ccllib gate).
   name in a default argument and as a global's address is said by the same walk (`dr_dt_fns/5`). The program's own
   headers give their entries first, each note in its header (`dr_dt_hdrs/1`); a use in a header says none. `cppdep9.cpp`
   to `cppdep13.cpp`, `cppdep15.cpp`, `hdrattr/hdrdep.cpp`.
+- ... AND THE READ'S WORDS (1.6.196; `dr_dep_split/3`, `dr_dep_union/3`): the parse says a type's, an enumerator's, a
+  namespace's and a member's use by the scopes that it knows (`ccl_cdep_scan/1`, the reader's rule of C++'s deprecated
+  names), the lowering and the token walk those of a function, a constructor, an operator and an instance, which the
+  parse chooses not, and of the names that it leaves: each use is said once. A line whose words the read has all is the
+  read's; of another the read's words that the others have not join them, the line in its tokens' order. A for's head is
+  the walk's, `for (S t = mk(); ...)` saying S after mk. The walk leaves out a definition's own scopes, `int on::fn() {
+  ... }`, and a name that a block's object hides (`dr_dt_hides/3`), the read a base's injected name in a class derived
+  of it, and an attribute after the function's definition, which marks nothing (`ccl_cdep_late/4`); a member that a
+  macro's body names has the note `expanded from macro`. `cppdep16.cpp` to `cppdep18.cpp`.
 - `nodiscard` OF A CLASS, AN ENUMERATION AND A CONSTRUCTOR (1.6.196; C23 6.7.12.2, [dcl.attr.nodiscard]/2; clang's
   isUnusedResultAWarning): the attribute at a class's or an enumeration's head is the type's (`ccl_nd_split/2`: C's
   among the tag's marks, C++'s in a table of the read), and a call's value of the type thrown away, under a comma and in
@@ -27641,10 +27652,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   "abc"; static_assert(arr[1] == 'b');` and `constexpr const char *q = "abc"; static_assert( __builtin_strlen(q) == 3);`
   say `static assertion expression is not an integral constant expression`, and `__builtin_strchr` and
   `__builtin_char_memchr` fold nowhere.
-- WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): a
-  function template's instance, `'tf<int>' is deprecated`, a deprecated constructor, a member of an object whose type
-  the read does not know -- a library container's element, a range-based for's `auto &`, a template's instance -- and
-  a `[[deprecated]]` local say no word, and a use that a function-like macro writes has no note `expanded from macro`.
+- WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): on
+  one line an operator's word stands before its right operand's and a call's before its argument's, where clang says the
+  operands' first, and a closure's words may stand after a later line's.
   THE SPELLING CORRECTION (1.6.196) is C's alone: C++, which searches its namespaces and classes too, says none, and a
   name after which the read stops, `whle (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the
   word of a template's instance, with its note `in instantiation of`, is not said, nor one of a data member that its
