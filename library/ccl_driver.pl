@@ -4103,7 +4103,7 @@ dr_in_if0(Rs, w(_, _, L)) :- member(A-B, Rs), L > A, L < B, !.
 %% GCC-only attribute. A file that the store served had no run, and no word at the build that kept it: its tokens are not
 %% read. Every such attribute was dropped with no word
 dr_uattr_warns(F, Ws) :- nb_current('$pp_skipped_of', F0), F0 == F, dr_tok_file(F, Ts), dr_uattr_any(Ts, F),
-    ( dr_uattr_whole(F, Ts), catch(dr_xtok_file(F, Xs, _), _, fail) -> Local = no ; Xs = Ts, Local = yes ),
+    ( dr_uattr_whole(F, Ts), catch(dr_xtok_file(F, Xs0, _), _, fail) -> Local = no ; Xs0 = Ts, Local = yes ), ( dr_uattr_apple(Xs0) -> dr_uattr_apple(Xs0, Xs) ; Xs = Xs0 ),
     ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
     ( nb_current('$pp_skipped', Sk) -> true ; Sk = [] ), ( catch(dr_uattr_decls(Xs, Sk, Marks), _, fail) -> true ; Marks = [] ),
     dr_uattr_twice(Marks, Local, Tw), dr_uattr_scan(Xs, Local, Marks, Tw, Ws0), Ws0 \== [], exclude(dr_in_skipped(Sk), Ws0, Ws1), dr_said_order(Ws1, 0, Ws).
@@ -4116,7 +4116,14 @@ dr_said_lines(Ws0, Ws) :- findall(W, ( member(W0, Ws0), ( W0 = w(ord(L, X), P, _
 dr_in_skipped(Sk, w(_, _, L)) :- integer(L), member(s(A, B), Sk), L >= A, L < B, !.
 %% an attribute's opening among the file's own tokens, or in the body of a macro that the file names
 dr_uattr_any(Ts, _) :- dr_uattr_open(Ts), !.
-dr_uattr_any(_, F) :- dr_macro_holds(F, attr).
+dr_uattr_any(_, F) :- dr_macro_holds(F, attr), !.
+dr_uattr_any(Ts, _) :- dr_uattr_apple(Ts).
+%% ... AND A DARWIN TARGET'S `__weak' (1.6.196), a macro of `__attribute__((objc_gc(weak)))' that clang defines, in the attribute's
+%% place under its own name, which clang's words say
+dr_uattr_apple(Ts) :- memberchk(tok(id, '__weak', _), Ts), catch(pp_os(darwin), _, fail), \+ catch(dr_macro_body('__weak', _, _), _, fail), !.
+dr_uattr_apple([], []).
+dr_uattr_apple([tok(id, '__weak', L)|Ts], [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L), tok(id, '__weak', L), tok(p, '(', L), tok(id, weak, L), tok(p, ')', L), tok(p, ')', L), tok(p, ')', L)|Rs]) :- !, dr_uattr_apple(Ts, Rs).
+dr_uattr_apple([T|Ts], [T|Rs]) :- dr_uattr_apple(Ts, Rs).
 dr_uattr_open(Ts) :- member(tok(id, A, _), Ts), memberchk(A, ['__attribute__', '__attribute']), !.
 dr_uattr_open(Ts) :- append(_, [tok(p, '[', _), tok(p, '[', _)|_], Ts), !.
 %% the whole file is put in place where a macro of the file writes an attribute, or a call of one holds an attribute's opening
@@ -4385,6 +4392,7 @@ dr_uattr_iwords([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
     (   dr_uattr_cf_word(Sub, N, Form, Vs, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % an attribute of a function's type that the table has not (1.6.181)
     ;   dr_uattr_swift(Sub, N, Vs, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   dr_uattr_other_cc(Sub, N, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
+    ;   dr_uattr_gc(Sub, N, Form, Vs, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   dr_uattr_packed(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = G
     ;   dr_uattr_val_words(Sub, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... by its value or the function's type (1.6.196)
     ;   dr_uattr_tyhere(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... and of an object (1.6.181)
@@ -4463,6 +4471,18 @@ dr_uattr_other_cc(Sub, W, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, N), member
     (   memberchk(Sub, [function, method, fptr(_, _)]) -> ( N == cmse_nonsecure_call -> atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [t(X)] ; atomic_list_concat(['\'', W, '\' calling convention is not supported for this target'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [t(X), s(XU)] )
     ;   memberchk(Sub, [object, xobject, local, slocal, member, param, typedef]) -> dr_uattr_tywords(W, N, LT, Ts)
     ;   Ts = [s(XU)] ), !.
+%% ... OBJECTIVE-C'S objc_gc, WHICH APPLE'S `__weak' IS A MACRO OF (1.6.196; clang's handleObjCGCTypeAttr, handleObjCOwnershipAttr): a type's
+%% word of what is no pointer, by the declarator's type and a function's result, and `weak' of a field and of an automatic variable
+dr_uattr_gc(Sub, W, Form, Vs, LT, Ts) :- atom(W), ( W == '__weak' ; dr_attr_name_norm(g, W, objc_gc) ), !, Sub \== none, Sub \= mix(_),
+    (   ( Form == b ; Form == n(1) ) -> atomic_list_concat(['\'', W, '\' attribute requires a string'], M), dr_uattr_emit(M, error, LT, X), Ts = [s(X)]
+    ;   Vs = [v(V, _), _|_] -> atomic_list_concat(['\'', W, '\' attribute takes one argument'], M), dr_uattr_emit(M, error, LT, X), Ts = [s(X)]
+    ;   Vs = [v(V, _)], atom(V), V \== x, \+ memberchk(V, [weak, strong]) -> atomic_list_concat(['\'', W, '\' attribute argument not supported: \'', V, '\''], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), Ts = [t(X)]
+    ;   nb_current('$dr_uattr_cur_ty', ty(I, DTs)), ( I =:= 0 -> Ds = DTs ; memberchk(I-D, DTs) -> Ds = [I-D] ; fail ), \+ memberchk(_-none, Ds),
+        dr_uattr_gc_taken(Ds, Ds1), findall(Tg, ( member(J-Q, Ds1), dr_uattr_gc_word(Sub, W, Vs, Q, M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X), ( I =:= 0 -> Tg = d(J, X) ; Tg = u(X) ) ), Ts) ), !.
+dr_uattr_gc_taken([], []).   % (a list before the declarators goes to the first of a pointer, and no later one has it)
+dr_uattr_gc_taken([J-Q|Ds], [J-Q|Ds1]) :- ( sub_atom(Q, _, 2, 0, '*\'') -> Ds1 = [] ; dr_uattr_gc_taken(Ds, Ds1) ).
+dr_uattr_gc_word(Sub, W, Vs, Q, M) :- ( sub_atom(Q, _, 2, 0, '*\'') -> Vs = [v(weak, _)|_], ( Sub == member -> M = '__weak attribute cannot be specified on a field declaration' ; Sub == local, M = '__weak attribute cannot be specified on an automatic variable when ARC is not enabled' )
+    ; atomic_list_concat(['\'', W, '\' only applies to pointer types; type here is ', Q], M) ).
 dr_uattr_tyhere(Sub, W, Form, LT, Ts) :- memberchk(Sub, [object, xobject, local, slocal, member, typedef, param]), atom(W), dr_attr_name_norm(g, W, N), dr_uattr_fntype_attr(N),
     N \== nocf_check, ( N == pcs -> Form == s ; N == regparm -> Form = n(1) ; Form == b ), dr_uattr_tywords(W, N, LT, Ts).
 dr_uattr_tywords(W, N, LT, Ts) :-

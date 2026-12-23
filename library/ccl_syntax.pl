@@ -4950,7 +4950,7 @@ ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !,
 ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, []) --> [].
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
-ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_vec_take(T00, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_cond_expr(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_undecl_operand(Bits0) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
+ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00) }, ccl_attrs, { ccl_member_nn(T00, T0n), ccl_vec_take(T0n, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_cond_expr(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_undecl_operand(Bits0) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_cond_expr(Bits).
 
 %% AN ATTRIBUTE AFTER `enum' AND ITS KEY IS THE ENUM'S (0.201; [dcl.enum]/1: enum-key attribute-specifier-seq(opt)
@@ -5161,6 +5161,9 @@ ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G0), member(nnq
 ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G0), member(nnull(L0, []), G0), \+ ccl_gattr_of(T0, nnull(_, _)), !, ccl_add_gattr(nnull(L0, []), T0, T1), ccl_param_dep(T1, T).   % a parameter's nonnull (1.6.196)
 ccl_param_dep(T0, T) :- ccl_prog_text, nb_current('$ccl_gattrs', G), member(deprecated(L, M), G), \+ ccl_dep_spec(L, M), !, ccl_add_gattr(deprecated(L, M), T0, T).
 ccl_param_dep(T, T).
+%% ... a member's, a pointer to a function's (1.6.196): `struct S { void (*m)(int *) __attribute__((nonnull)); }' and `s->m(0)'
+ccl_member_nn(ptr(Q, fn(R, Ps, V)), ptr(Q1, fn(R, Ps, V))) :- ccl_prog_text, is_list(Q), nb_current('$ccl_gattrs', G), findall(gattr(X), ( member(X, G), ( X = nnull(_, _) ; X = sentinel(_, _) ) ), Xs), Xs \== [], !, append(Xs, Q, Q1).
+ccl_member_nn(T, T).
 ccl_nn_word(W, K) :- ( atom_concat('__', W1, W), atom_concat(K0, '__', W1) -> true ; K0 = W ), memberchk(K0, [nonnull, returns_nonnull, sentinel]), K = K0.
 ccl_nn_note(nonnull, L, Is) :- ccl_gattr_note(nnull(L, Is)).
 ccl_nn_note(returns_nonnull, L, _) :- ccl_gattr_note(rnnull(L)).

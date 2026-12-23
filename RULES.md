@@ -4673,9 +4673,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_unary_`), and before a block's alias declaration it is dropped (C++ only; reader 127, 0.136): libc++ 21's
   linear_congruential_engine writes `__extension__ using __calc_type = unsigned __int128;` in a function body, the read
   of `<random>` stopped there -- silently, a partial read -- and `mt19937` was no type (`stdrandom.cpp` over libc++ 21).
-- A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read and dropped, bare or with
-  an argument list (`ccl_gnu_attr`). Why: glibc's `__nonnull(params)` arrives as `_Nonnull ( ( 1 ) )`; read bare, it
-  stopped `<stdio.h>` at `fclose`, and `printf` was undeclared. (0.87)
+- A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read bare or with an argument
+  list (`ccl_gnu_attr_//0`). `_Nullable` and its kin are dropped; `_Nonnull` on a parameter's or a result's pointer is
+  noted in the program's text, and the positions of glibc's `__nonnull ((1))` in the library's too (1.6.196, the rule of
+  a nonnull parameter). Why the list: `__nonnull(params)` arrives as `_Nonnull ( ( 1 ) )`; read bare, it stopped
+  `<stdio.h>` at `fclose`, and `printf` was undeclared. (0.87, 1.6.196)
 - `__signed`, `__const`, `__volatile`, `__restrict`, `__inline` and their `__x__` forms ARE the words, and GCC's
   `__thread` is C11's `_Thread_local` (1.6.83; `ccl_specs//8`: `__thread int tv = 5;`, `static __thread int n;` and a
   block's `static __thread int local` were a syntax error, where clang builds each as thread-local storage). A fact per
@@ -21964,6 +21966,29 @@ in the first topic (The ccllib gate).
   attribute is walked as the file is, by the groups that its first entry skipped, its words at their lines in it after
   the include's chain, among the lowering's of the header by their lines, and its errors stop the build. They said
   nothing, `__attribute__((regparm(9))) int f(int);` in a header too. `hdrattr/hdrattr1.c` to `hdrattr4.cpp`.
+- ... THE DECLARATION'S WORDS OVER SEVERAL LINES (1.6.196; `dr_said_order/3`, `dr_said_lines/2`, `dr_uattr_other_cc/4`,
+  `dr_uattr_tywords/4`, `dr_uattr_swift/5`): the words of the file are merged by their lines, and a declaration's own
+  are said in clang's order whatever its lines, the parse's of a later line before the declaration's of an earlier one:
+  such a word is `ord(Line, Word)` at the line of the word before it, and takes its own line back when it is said. A
+  list after a definition's parameters has `GCC does not allow` on any of its lines, not on the first alone.
+  `cmse_nonsecure_call` and `riscv_vls_cc(N)` are type attributes: `attribute ignored` and `calling convention is not
+  supported for this target` of a function and of a pointer to one, a type's word of an object, unknown elsewhere, and
+  under RISC-V. Swift's names, on which the generator's clang died, have their words written by the rule. `attrorder1.c`
+  to `attrorder3.c`, `attrother1.c`, `attrother2.c`.
+- ... OBJECTIVE-C'S `objc_gc`, WHICH APPLE'S `__weak` IS A MACRO OF (1.6.196; clang's handleObjCGCTypeAttr;
+  `dr_uattr_gc/6`, `dr_uattr_gc_word/5`, `dr_uattr_gc_taken/2`, `dr_uattr_apple/2`): of a declarator of no pointer
+  `'objc_gc' only applies to pointer types; type here is 'int'`, on a Darwin target `'__weak' only applies ...` by the
+  macro's name where the program has none of its own; `weak` of a pointer that is a field or an automatic variable is
+  `__weak attribute cannot be specified on a field declaration` and `... on an automatic variable when ARC is not
+  enabled`; a list before the declarators goes to the first of a pointer and no later one has it; an argument that is
+  neither `weak` nor `strong`, a string or another count have clang's words. `objcgc1.c` to `objcgc4.c`.
+- ... A WORD THAT A MACRO'S ARGUMENT HOLDS (1.6.196; clang's emitMacroExpansions; `dr_value_mnote/4`,
+  `dr_value_fn_macro/2`, `dr_value_at/5`, `dr_xtoks_args/3`, `dr_line_stmts/3`): `W(char d = BAD;)` has the note of BAD,
+  then of W, `MK(g, 300)` of MK, `W(char h = ID(300);)` of ID, then of W -- the bodies', the outer first, then the
+  arguments', the inner first --, and `W(char c = 300;)` none, the token before the value standing in the same argument.
+  An argument is expanded before its call (C17 6.10.3.1), so `W(W(x))` has both levels, and a macro's call that is a
+  whole declaration ends at its `)`, where the next line's word was said as the same statement's. `macnote1.c` to
+  `macnote4.c`.
 - ... A DECLARATION'S WORDS IN CLANG'S ORDER (1.6.169; `dr_uattr_scan/5`, `dr_uattr_assemble/2`, `dr_uattr_decl_word/5`,
   `dr_uattr_timed/5`, `ccl_attr_mode/6`, `ccl_attr_gcc/3`): the words of a declaration's lists are not said in the
   tokens' order. FIRST WHAT THE PARSE SAYS, a string that is none: `__attribute__((cold, section(1), noinline)) int v;`
@@ -23392,6 +23417,28 @@ in the first topic (The ccllib gate).
   GNU mode alone, `index`, `bzero`, `strdup`, are no builtins under an ISO level, where the warning was said. The words
   of all the names are clang's on x86-64 and aarch64 Linux and arm64 Darwin, at C99, C11, gnu17 and C23. `libdecl1.c` to
   `libdecl5.c`.
+- ... AND THE SEVEN OVER A FILE (1.6.196; `ir_lib_stream/4`, `ccl_lib_stream/3`): fopen, fread, fwrite, fprintf, fscanf,
+  vfprintf and vfscanf have the warning, the note spelling `FILE *` and its `aka`, where the unit declares FILE, and
+  else `declaration of built-in function 'fprintf' requires inclusion of the header <stdio.h>
+  [-Wbuiltin-requires-header]`. `__builtin_fprintf` and its three kin are builtins where FILE is declared, where they
+  were unknown. A call of a format's builtin form, `__builtin_printf("%d", "x")`, has its format's words in C and in C++
+  (`ir_fmt_fn/4`, `ir_fmt_member/7`, `cpp_builtin_written/3`), where it said none. `libdecl6.c`, `libdecl7.c`,
+  `streams.c`, `streams.cpp`, `fmtbuiltin.c`, `fmtbuiltin.cpp`.
+- A NULL FOR A PARAMETER THAT IS NONNULL, AND A MISSING SENTINEL (1.6.196; clang's CheckNonNullArguments,
+  DiagnoseSentinelCalls, DiagnoseAlwaysNonNullPointer; `ir_nonnull_call/2`, `ir_nn_callee/4`, `ir_sentinel_call/7`,
+  `ir_nn_enter/3`, `ir_nn_param/3`, `ir_nn_return/1`, `ir_nn_lib/2`, the reader's `ccl_nn_note/3`): a null pointer
+  constant for such a parameter -- by the function's `nonnull`, with its positions or none, by the parameter's own, by
+  clang's `_Nonnull`, a typedef's too, by the C library's header, glibc's `__nonnull ((1))`, or by clang's own builtins,
+  the formats and the buffers of the printf and the scanf families -- is `null passed to a callee that requires a
+  non-null argument [-Wnonnull]`, once for each, at the body's end. A null that a function of `returns_nonnull` or of a
+  `_Nonnull` result returns is `null returned from function that requires a non-null return value`; the last variable
+  argument that is no null pointer is `missing sentinel in function call [-Wsentinel]`, too few of them `not enough
+  variable arguments in 'f' declaration to fit a sentinel`, each with the note at the function's attribute; and in the
+  body the first test of a parameter of `nonnull` that nothing has assigned is `nonnull parameter 'p' will evaluate to
+  'true' on first encounter`, a comparison with null its own word. A C++ member's object is no argument, and a static
+  member's positions begin at its first. A pointer to a function has its own declarator's attributes where its name or a
+  member's calls it, as clang asks the declaration, and not through `*` or a typedef. The attribute was read and
+  dropped. `nonnull1.c` to `nonnull10.cpp`.
 - A FUNCTION'S ATTRIBUTE ON AN OBJECT (1.6.159; clang's -Wignored-attributes): GNU's `pure' and `const' on a file's object,
   `__attribute__((pure)) int y;', are `'pure' attribute only applies to functions', at the declaration's line; the reader
   keeps each on the object's type. The driver's walk of the subjects says them in C and in C++ since 1.6.179
@@ -26586,20 +26633,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE ATTRIBUTE WORDS LEAVE (1.6.167, 1.6.169; the driver's topic of an attribute that clang does not know): a
   declaration of a name in a header and one in the file are not held to each other; on one line a specifier's word comes
   before an attribute's, where clang orders them by their columns, so `__attribute__((unsed)) const const int x;` has
-  its two words in the other order; a declaration of several lines has its words by their lines, where clang says the
-  parse's of a later line before the declaration's of an earlier one -- and a list after a definition's parameters that
-  follows a list on an earlier line says no word of GCC's position; a name that clang takes before one subject and not
-  before another (`cmse_nonsecure_call`, `riscv_vls_cc`) says none; Apple's `__unsafe_unretained`, a macro of nothing on
-  a Mac, is read as a name; the table is x86-64's and aarch64's, another machine's is x86-64's. THE ARGUMENTS: an
-  argument that is a name or an expression has no row but a constant's (1.6.196) -- `format(printf, 1)` on a pointer to
-  a function says no count's error --; `constructor`, `destructor`, `mode` and `cleanup` with arguments are the reader's
-  own errors, which stop the read, and the tokens' words are not said around a reader's error; swift's names, on which
-  clang 23 dies, have no row. THE SUBJECTS that the walk does not tell: a block's `extern` function, an unnamed
-  enumeration's typedef under `NSObject`, and an object of an `extern struct S { ... } s;` in C++ whose name another
-  declaration takes. OF THE NOTES: a macro that is called in another macro's argument (`W(CC(noretrun) void f(void);)`)
-  says its levels in the other order where the word has a fix, and the rule of an argument's notes is the attribute
-  words' alone. The stop at the twentieth error counts a file's errors; a note's and a remark's lines after the stop are
-  not asked, the build having ended.
+  its two words in the other order; `objc_gc` on a function says no word of its result's type; the table is x86-64's and
+  aarch64's, another machine's is x86-64's. THE ARGUMENTS: an argument that is a name or an expression has no row but a
+  constant's (1.6.196) -- `format(printf, 1)` on a pointer to a function says no count's error --; `constructor`,
+  `destructor`, `mode` and `cleanup` with arguments are the reader's own errors, which stop the read, and the tokens'
+  words are not said around a reader's error. THE SUBJECTS that the walk does not tell: a block's `extern` function, an
+  unnamed enumeration's typedef under `NSObject`, and an object of an `extern struct S { ... } s;` in C++ whose name
+  another declaration takes. The stop at the twentieth error counts a file's errors; a note's and a remark's lines after
+  the stop are not asked, the build having ended. OF THE NULL'S RULE (1.6.196): the note of a word at `NULL` is not
+  said, clang's naming a line of its own <stddef.h>, and `_Nonnull` on what is no pointer is not refused.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): THE SEQUENCE CHECK IS C'S: C++ says none,
   where clang++ says its words by C++17's rules; a `_Generic`'s chosen expression is walked and its controlling
   expression's side effects (`-Wunevaluated-expression`) are not said, the reader having chosen; a comparison of floating

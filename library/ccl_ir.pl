@@ -8615,13 +8615,15 @@ ir_deprecated_call(_).
 %% requires a non-null argument', held to the body's end; the last variable argument that is no null pointer `missing sentinel in
 %% function call' at once, with the note at the attribute's function; a null returned; and in the body the first test of a parameter
 %% that nothing gave a value yet, `nonnull parameter 'p' will evaluate to 'true' on first encounter'. Each said nothing
-ir_nonnull_call(id(N), As) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), T = fn(R, Ps, Va), \+ R == unknown, !, ( ir_type_quals(R, Q0), is_list(Q0) -> Q = Q0 ; Q = [] ), length(As, NA), length(Ps, NP),
+ir_nonnull_call(F, As) :- ( F = id(N) ; F = arrow(_, N) ; F = dot(_, N) ), atom(N), !, ( ir_nn_callee(F, Q, Ps, Va) -> ir_nn_call(N, Q, Ps, Va, As) ; forall(( nth1(I, As, A), ir_nn_lib(N, I), ir_nn_null(A) ), ir_nn_say) ).
+ir_nonnull_call(_, _).
+%% ... the attributes of the function, or of the pointer to one that is called by its name or as a member
+ir_nn_callee(F, Q, Ps, Va) :- catch(ccl_type_of(F, T), _, fail), nonvar(T), ( T = fn(R, Ps, Va) -> \+ R == unknown, ( ir_type_quals(R, Q0), is_list(Q0) -> Q = Q0 ; Q = [] ) ; T = ptr(Q, FT), is_list(Q), Q \== [], catch(ccl_resolve_type(FT, fn(_, Ps, Va)), _, fail) ).
+ir_nn_call(N, Q, Ps, Va, As) :- length(As, NA), length(Ps, NP),
     ( ccl_lang(cpp), Ps = [P0|_], arg(2, P0, this) -> D = 1, ( ir_nn_name(Ps, N, M), arg(1, P0, ptr(_, base(_, [typedef(C)]))), '$cpp_sfn'(C, M) -> D1 = 1 ; D1 = 0 ) ; D = 0, D1 = 0 ),   % (a member's object is no argument of the program's, and a static member's positions begin after it)
     findall(I, ( nth1(I, As, A), I > D, ( member(gattr(nnull(_, Is)), Q), ( Is == [] -> ir_nn_ptr_param(Ps, I) ; J is I - D1, memberchk(J, Is) ) ; ir_nn_lib(N, I) ; nth1(I, Ps, P), arg(1, P, PT), nonvar(PT), ( ccl_gattr_of(PT, nnull(_, _)) ; ir_nn_qual(PT) ) ), ir_nn_null(A) ), Is0),
     sort(Is0, Is1), forall(member(_, Is1), ir_nn_say),
     ( memberchk(gattr(sentinel(DL, K)), Q), ir_variadic(Va) -> ir_sentinel_call(N, As, NA, NP, K, DL, Ps) ; true ).
-ir_nonnull_call(id(N), As) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), !, forall(( nth1(I, As, A), ir_nn_lib(N, I), ir_nn_null(A) ), ir_nn_say).
-ir_nonnull_call(_, _).
 ir_nn_say :- ir_warn(held(say('null passed to a callee that requires a non-null argument', ' [-Wnonnull]', []))).
 %% ... the format functions' formats and buffers, by clang's own library builtins, whatever the headers mark: printf(0)
 ir_nn_lib(N, I) :- ( atom_concat('__builtin_', N1, N) -> true ; N1 = N ), ir_nn_lib_is(N1, Is), memberchk(I, Is), \+ ( nb_current('$ir_unit_defs', Ds), memberchk(N, Ds) ), !.   % (C++'s own functions have their Itanium names)

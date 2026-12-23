@@ -168,3 +168,10 @@ streams|r|streams.c
 streams|r|streams.cpp
 streams|w|fmtbuiltin.c
 streams|w|fmtbuiltin.cpp
+nonnull|w|nonnull10.c
+nonnull|w|nonnull10.cpp
+objcgc|w|objcgc1.c
+objcgc|w|objcgc2.c
+objcgc|w|objcgc3.c|--target=arm64-apple-macos15
+objcgc|w|objcgc4.c|--target=arm64-apple-macos15
+objcgc|w|objcgc4.c
