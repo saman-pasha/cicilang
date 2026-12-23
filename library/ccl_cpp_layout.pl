@@ -265,6 +265,7 @@ cpp_indirect_primaries([B-_|Bs], S0, S) :-
     cpp_indirect_primaries(Bs, S2, S).
 %% clang's isNearlyEmpty: dynamic, and its non-virtual part its table pointer alone -- a non-virtual first base that is nearly
 %% empty, the later ones empty, its virtual bases outside that part (or the nearly empty one it shares the pointer with: 0.175)
+cpp_nearly_empty(I) :- \+ cpp_lib_class(I), cpp_vbases_of(I, [_|_]), catch(cpp_abi_rec(I, abi(_, _, NV, _, _, _, _, _)), _, fail), !, cpp_has_table(I), NV =:= 8.   % by the ABI's own size of its non-virtual part (1.6.196): an empty base that meets another of its type at 0 lies past the pointer
 cpp_nearly_empty(I) :- cpp_has_table(I), cpp_class_l(I, cls(B, Data, _, _, _)), \+ ( member(member(_, N, _), Data), N \== '$vptr' ),
     ( B == none -> true ; cpp_empty_class(B) -> true ; '$cpp_vbase'(I) -> true ; cpp_nearly_empty(B) ),
     \+ ( '$cpp_extra'(I, Es), member(E, Es), \+ cpp_empty_class(E), \+ '$cpp_lvb'(I, E, _) ).
@@ -376,8 +377,9 @@ cpp_vb_member(N) :- atom(N), ( N == '$vb' -> true ; sub_atom(N, 0, 4, _, '$vb$')
 %% the base-subobject form, `C.nv', of a class over a virtual base (its `$base' the table-reached base) or of a holder (without its
 %% `$vb', the shared base not laid out)
 cpp_has_nv_form(C) :- ( cpp_vbase_dynamic(C) -> true ; '$cpp_vb_holder'(C, _) -> true ).   % one answer: a holder of two virtual bases was two (0.178)
-cpp_nv_form(C, Data2, NVData) :- cpp_vbase_dynamic(C), !, cpp_nv_data(C, Data2, NVData).
-cpp_nv_form(C, Data2, NVData) :- '$cpp_vb_holder'(C, _), !, findall(M, ( member(M, Data2), \+ ( M = member(_, N, _), cpp_vb_member(N) ), M \= empty_vsub(_, _) ), NVData).   % no empty virtual base either (0.235): a base-variant form holds no virtual base
+cpp_nv_form(C, Data2, NVData) :- cpp_nv_form_(C, Data2, NVData0), ( append(X, [abi_at(Ps)|Y], NVData0), '$cpp_abi_rec'(C, abi(_, A, NV, _, _, _, _, _)) -> findall(P, ( member(P, Ps), P \= '$size'-_ ), Ps1), ccl_round_up(NV, A, S), append(X, [abi_at(['$size'-S, '$nv'-NV|Ps1])|Y], NVData) ; NVData = NVData0 ).   % ... the ABI's size of the non-virtual part (1.6.196)
+cpp_nv_form_(C, Data2, NVData) :- cpp_vbase_dynamic(C), !, cpp_nv_data(C, Data2, NVData).
+cpp_nv_form_(C, Data2, NVData) :- '$cpp_vb_holder'(C, _), !, findall(M, ( member(M, Data2), \+ ( M = member(_, N, _), cpp_vb_member(N) ), M \= empty_vsub(_, _) ), NVData).   % no empty virtual base either (0.235): a base-variant form holds no virtual base
 cpp_shared_vbase(Bs, V) :- append(_, [X|Ys], Bs), member(Y, Ys), cpp_vbases_of(X, VX), cpp_vbases_of(Y, VY), member(V, VX), memberchk(V, VY), !.
 cpp_diamond_shaped(C) :- cpp_vbases_of(C, Vs), msort(Vs, S), append(_, [X, Y|_], S), X == Y, !.   % the type information's __diamond_shaped_mask: a virtual base reached twice below the class, as clang sets it (0.163)
 cpp_vbases_of(C, Vs) :- cpp_class_l(C, _), !, cpp_bases_written(C, Bs), cpp_vbases_walk(Bs, Vs).   % in the order the bases were WRITTEN, a later virtual one among them (0.172)
@@ -408,9 +410,9 @@ cpp_claims_follow(_).
 cpp_claim_walk([], _, _, _, Seen, Seen).
 cpp_claim_walk([B-virtual|Bs], Top, N, H, Seen0, Seen) :- memberchk(B, Seen0), !, cpp_claim_walk(Bs, Top, N, H, Seen0, Seen).
 cpp_claim_walk([B-K|Bs], Top, N, H, Seen0, Seen) :-
-    (   K == virtual -> Seen1 = [B|Seen0], ( cpp_claim_vloc(Top, B, BH) -> true ; BH = none )
+    (   K == virtual -> Seen1 = [B|Seen0], ( cpp_vbase_loc(Top, B, BH0), BH0 == [] -> BH = [] ; cpp_claim_vloc(Top, B, BH) -> true ; BH = none )   % ... at the class's own address too, whose bases claim in their turn (1.6.196): `I : virtual H' over `H : virtual D, virtual C' laid C apart from D, which has it as its primary
     ;   Seen1 = Seen0, ( cpp_claim_hop(N, B, Hop) -> append(H, Hop, BH) ; BH = none ) ),
-    (   BH \== none, '$cpp_vprim'(B, I), '$cpp_vb_holder'(Top, I), \+ '$cpp_vb_claim'(Top, I, _) -> assertz('$cpp_vb_claim'(Top, I, BH)), cpp_trace(vb_claim(Top, I, BH)) ; true ),
+    (   BH \== none, '$cpp_vprim'(B, I), '$cpp_vb_holder'(Top, I), \+ '$cpp_vb_claim'(Top, I, _), \+ ( BH == [], cpp_vb_at_self(Top, I) ) -> assertz('$cpp_vb_claim'(Top, I, BH)), cpp_trace(vb_claim(Top, I, BH)) ; true ),
     (   BH \== none -> cpp_bases_written(B, BBs), cpp_claim_walk(BBs, Top, B, BH, Seen1, Seen2) ; Seen2 = Seen1 ),
     cpp_claim_walk(Bs, Top, N, H, Seen2, Seen).
 %% where a plain base lies in its class, and where the class being laid lays a virtual base
@@ -811,7 +813,7 @@ cpp_user_copy_ctor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), M 
 cpp_base_layout(C, Base, Data, Data2) :- cpp_base_layout_(C, Base, Data, Data00), cpp_vptr_first(C, Data00, Data0),
     findall(member(VT, VN, W), ( '$cpp_vb_holder'(C, V), \+ '$cpp_vb_claim'(C, V, _), \+ cpp_vb_at_self(C, V), cpp_vb_name(C, V, VN), ( cpp_empty_class(V) -> VT = base([], [typedef(V)]), W = no_unique_address ; W = none, ( cpp_vb_nv(V) -> cpp_nv_tag(V, VNV), VT = base([], [struct(VNV, none)]) ; VT = base([], [typedef(V)]) ) ) ), VMs), append(Data0, VMs, Data10),   % the virtual bases it holds, each once, last, in their order (0.171) -- one with virtual bases of its own its `.nv' form (0.173), an EMPTY one a member of no storage (0.235; it had none, at the object's own address, 0.172): offset 0, or past the data where an empty subobject of its type lies at 0 already, as the ABI places it (2.4 III over II.3; ccl_members_layout/5) -- `C2 : C0, C1' over `C1 : virtual C0' lays the virtual C0 at 8, sixteen bytes, as clang does, where it shared offset 0 with the plain C0 in eight
     cpp_vbase_refs(C, Refs0), cpp_every_vbase_refs(C, ERefs), append(Refs0, ERefs, Refs), append(Data10, Refs, Data1),   % each later virtual base's slot, a pseudo-member of no storage reached through the table (0.172), and every virtual base's (0.235)
-    cpp_empty_base_align(C, Base, Data1, Al), append(Data1, Al, Data2).
+    cpp_empty_base_align(C, Base, Data1, Al), append(Data1, Al, Data2a), ( catch(cpp_abi_mark(C, Base, Data, Data2a, Data2), _, fail) -> true ; Data2 = Data2a ).
 cpp_vbase_refs(C, Refs) :- ( '$cpp_lvb'(C, _, _) -> findall(vbase_ref(S, base([], [typedef(V)]), Off), ( '$cpp_lvb'(C, V, S), S \== none, cpp_lvb_off(C, V, Off) ), Refs) ; Refs = [] ).
 %% ... EVERY VIRTUAL BASE IS REACHED THROUGH THE TABLE (0.235): a slot `$base$v<I>' for each, its vbase offset at its place
 %% (cpp_vbase_ref_name/3), so a pointer converts to an empty one where the sub-object lies in any object -- the pointer was kept,
@@ -842,6 +844,7 @@ cpp_empty_base(C, _, B) :- '$cpp_extra'(C, Es), member(B, Es), cpp_empty_class(B
 %% `C2 : virtual C0, C1' over `C1 : C0' is sixteen bytes to clang, the virtual C0 at 8, and was eight here. REFUSED by name (0.235),
 %% `empty_virtual_base_moved(C, V)', where a COMPLETE object of the class is constructed (cpp_ctor/3; '$cpp_bad_layout'(C, V)): as
 %% a base the class lays only its base-variant form, which holds no virtual base. One the class holds is placed so (cpp_base_layout/4)
+cpp_empty_vbases_laid(_, C, _) :- \+ cpp_lib_class(C), catch('$cpp_abi_rec'(C, _), _, fail), !.   % the ABI's places are the class's own (1.6.196, cpp_abi_mark/5)
 cpp_empty_vbases_laid(_, C, Data) :-
     (   cpp_vbases_of(C, Vs0), cpp_first_each(Vs0, Vs), member(V, Vs), cpp_empty_class(V)
     ->  findall(M, ( member(M, Data), M \= empty_vsub(_, _), \+ ( M = member(_, N, _), ( cpp_vb_member(N) ; N == '$base', '$cpp_vbase'(C) ) ) ), NV),
@@ -851,6 +854,91 @@ cpp_empty_vbases_laid(_, C, Data) :-
         forall(( member(V1, Vs), cpp_empty_class(V1), memberchk(V1-0, Subs), \+ cpp_empty_held_past(C, V1, Data) ), cpp_bad_layout(C, V1, Data)),
         forall(( catch(ccl_members_layout(Data, Lays, _, _), _, fail), member(lay('$vempty'(V2), _, Off2, empty), Lays), Off2 > 0 ), cpp_bad_layout(C, V2, Data))   % one it does not hold, which the walk moved: no member gives the place
     ;   true ).
+%% THE ITANIUM ABI'S OWN PLACES OF A CLASS'S BASES (1.6.196; the ABI 2.4, clang's ItaniumRecordLayoutBuilder and EmptySubobjectMap): a class
+%% with virtual bases is laid here as clang lays it -- its primary base, the base subobjects and which of them takes which nearly empty virtual
+%% base as its primary, each base at the first offset where none of its empty subobjects meets one of its type --, and where the places are not
+%% those that the class's members would take, its member list carries them, `abi_at(Places)' (cpp_abi_mark/4, ccl_abi_forced/3).
+%% cpp_abi_rec(+C, -abi(Size, Align, NVSize, NVAlign, Primary, Plain bases' places, Virtual bases' places, The fields' empty subobjects))
+cpp_abi_rec(C, R) :- '$cpp_abi_rec'(C, R0), !, R = R0.
+cpp_abi_rec(C, R) :- cpp_class_l(C, cls(_, Data0, _, _, _)), \+ '$cpp_union'(C), cpp_abi_make(C, Data0, R, _), assertz('$cpp_abi_rec'(C, R)).
+%% ... a class's members with the ABI's places beside them, where theirs are others
+cpp_abi_mark(C, Base, Data, D0, D) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_abi_vbs(C), cpp_abi_make(C, Data, R, Lays), R = abi(Size, _, _, _, _, NBs, VBs, _), ( '$cpp_abi_rec'(C, _) -> true ; assertz('$cpp_abi_rec'(C, R)) ),
+    findall(N-O, ( member(lay(N, _, O, K), Lays), ( K == none ; K == empty ) ; member(B-O, NBs), cpp_abi_plain_name(C, Base, B, N) ; member(V-O, VBs), cpp_abi_virtual_name(C, Base, V, D0, N) ), Ps),
+    findall(empty_vsub(base([], [typedef(V)]), At), ( member(V-O, VBs), O > 0, cpp_abi_virtual_name(C, Base, V, D0, '$vempty'(V)), \+ ( member(empty_vsub(base(_, [typedef(V1)]), _), D0), V1 == V ), cpp_nv_last(D0, At) ), Vs), append(D0, Vs, D1),   % an empty one further in than the class's own bases, past the pointer
+    ccl_members_layout(D1, Lays0, Size0, _), ( Size0 =:= Size, \+ member(empty_sub(_, _), D1), \+ ( member(N-O, Ps), memberchk(lay(N, _, O0, _), Lays0), O0 =\= O ) -> D = D1 ; append(D1, [abi_at(['$size'-Size|Ps])], D) ).   % ... and where a plain empty base meets one that the base-variant form does not name
+cpp_abi_plain_name(_, _, B, '$empty'(B)) :- cpp_empty_class(B), !.
+cpp_abi_plain_name(C, Base, B, '$base') :- B == Base, \+ '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _), !.
+cpp_abi_plain_name(C, _, B, S) :- '$cpp_base_slot'(C, B, S), \+ '$cpp_lvb'(C, B, _), !.
+cpp_abi_virtual_name(C, _, V, D0, N) :- cpp_vb_name(C, V, N), memberchk(member(_, N, _), D0), !.
+cpp_abi_virtual_name(C, Base, V, D0, '$base') :- V == Base, '$cpp_vbase'(C), memberchk(member(_, '$base', _), D0), !.
+cpp_abi_virtual_name(_, _, V, _, '$vempty'(V)) :- cpp_empty_class(V).
+cpp_abi_dyn(C) :- ( cpp_vbases_of(C, [_|_]) -> true ; cpp_class_l(C, cls(_, _, _, _, Sl)), Sl \== [] ).
+cpp_abi_vbs(C) :- cpp_vbases_of(C, [_|_]), !.
+cpp_abi_make(C, Data0, abi(Size, Al, NV, NVA, Prim, NBs, VBs, FSubs), Lays) :- cpp_bases_written(C, Bs),
+    ( cpp_abi_dyn(C) -> once(cpp_abi_primary(Bs, Ind, Prim)), Dyn = yes ; Prim = none, Ind = [], Dyn = no ),
+    cpp_abi_infos(Bs, none, s(1, [], [], [], []), S1, Ids),
+    ( Prim = P-virtual -> cpp_abi_steal(P, S1, S) ; S = S1 ),
+    (   Prim = P1-virtual -> cpp_abi_vinfo(S, P1, PI), cpp_abi_lay_v(PI, S, l(0, 0, 1, [], [], []), L1), Vis = [P1], Ind1 = [P1|Ind], Skip = none
+    ;   Prim = P2-plain -> once(( member(P2-plain-I2, Ids) )), cpp_abi_lay_nv(I2, S, l(0, 0, 1, [], [], []), L1), Vis = [], Ind1 = Ind, Skip = I2
+    ;   Vis = [], Ind1 = Ind, Skip = none, ( Dyn == yes -> L1 = l(8, 8, 8, [], [], []) ; L1 = l(0, 0, 1, [], [], []) ) ),
+    findall(I, ( member(_-plain-I, Ids), I \== Skip ), Ns), cpp_abi_lay_nvs(Ns, S, L1, l(D2, S2, A2, Seen2, NB2, VB2)),
+    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, S3 is max(D3, EE),
+    findall(Tg-R1, ( member(lay(_, MT, O, K), Lays), K \= bits(_, _, _), catch(ccl_resolve_type(MT, MT1), _, fail), ( ccl_empty_layout(MT1) -> ccl_empty_subs(MT1, Ss) ; ccl_class_empty_subs(MT1, Ss) ), member(Tg-R, Ss), R1 is O + R ), FSubs),
+    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(S4, 1), ccl_round_up(S5, Al, Size),
+    ( cpp_abi_pod(C) -> NV = Size ; NV = S3 ).
+cpp_abi_pod(C) :- \+ '$cpp_nonpod'(C), \+ cpp_abi_dyn(C).
+cpp_abi_fields(Data, Fs) :- findall(member(T, N, W), ( member(member(T, N, W), Data), \+ cpp_abi_base_name(N) ), Fs), \+ ( member(M, Data), ( M = align_as(_) ; M = packed(_) ; M = pack(_) ; M = ms_struct(_) ) ).
+cpp_abi_base_name(N) :- atom(N), ( N == '$vptr' ; N == '$base' ; sub_atom(N, 0, _, _, '$base$') ; cpp_vb_member(N) ), !.
+%% the primary base: the first plain dynamic one, else the first nearly empty virtual one that is no base's own primary, else the first
+cpp_abi_primary(Bs, Ind, B-plain) :- member(B-plain, Bs), cpp_abi_dyn(B), !, cpp_abi_indirect(Bs, Ind).
+cpp_abi_primary(Bs, Ind, P) :- cpp_abi_indirect(Bs, Ind), cpp_abi_select(Bs, Ind, Fs, R), ( R \== none -> P = R-virtual ; Fs = [F|_] -> P = F-virtual ; P = none ).
+cpp_abi_indirect(Bs, Ind) :- findall(P, ( member(B-_, Bs), cpp_abi_ind(B, P) ), Ind).
+cpp_abi_ind(B, P) :- cpp_abi_vbs(B), ( cpp_abi_rec(B, abi(_, _, _, _, P0-virtual, _, _, _)), P = P0 ; cpp_bases_written(B, Bs), member(X-_, Bs), cpp_abi_ind(X, P) ).
+cpp_abi_select([], _, [], none).
+cpp_abi_select([B-K|Bs], Ind, Fs, R) :- ( K == virtual, cpp_abi_nearly(B) -> ( memberchk(B, Ind) -> F0 = [B], R0 = none ; F0 = [], R0 = B ) ; F0 = [], R0 = none ),
+    (   R0 \== none -> R = R0, Fs = F0
+    ;   cpp_bases_written(B, BBs), cpp_abi_select(BBs, Ind, F1, R1), append(F0, F1, F01), ( R1 \== none -> R = R1, Fs = F01 ; cpp_abi_select(Bs, Ind, F2, R), append(F01, F2, Fs) ) ).
+cpp_abi_nearly(B) :- cpp_abi_dyn(B), cpp_abi_rec(B, abi(_, _, NV, _, _, _, _, _)), NV =:= 8.
+%% the base subobjects, a number each: s(Next, [i(Id, Class, Kind, Its bases' ids)], [Virtual base - Id], [Id - its primary's id], [Primary's id - who took it])
+cpp_abi_infos([], _, S, S, []).
+cpp_abi_infos([B-K|Bs], D, S0, S, [B-K-I|Is]) :- cpp_abi_info(B, K, I, S0, S1), cpp_abi_infos(Bs, D, S1, S, Is).
+cpp_abi_info(B, virtual, I, S, S) :- S = s(_, _, VI, _, _), memberchk(B-I0, VI), !, I = I0.
+cpp_abi_info(B, K, I, s(I, Is0, VI0, PV0, De0), S) :- I1 is I + 1, ( K == virtual -> VI1 = [B-I|VI0] ; VI1 = VI0 ),
+    ( cpp_abi_vbs(B), cpp_abi_rec(B, abi(_, _, _, _, P-virtual, _, _, _)) -> true ; P = none ),
+    (   P \== none, memberchk(P-PI, VI1) -> ( memberchk(PI-_, De0) -> P1 = none, PV1 = PV0, De1 = De0 ; P1 = done, PV1 = [I-PI|PV0], De1 = [PI-I|De0] ) ; P1 = P, PV1 = PV0, De1 = De0 ),
+    cpp_bases_written(B, Bs), cpp_abi_infos(Bs, I, s(I1, Is0, VI1, PV1, De1), s(N2, Is2, VI2, PV2, De2), Ks), findall(X, member(X, Ks), Kids),
+    ( P1 \== none, P1 \== done -> memberchk(P1-PJ, VI2), findall(Z, ( member(Z, De2), Z \= PJ-_ ), De3), S = s(N2, [i(I, B, K, Kids)|Is2], VI2, [I-PJ|PV2], [PJ-I|De3]) ; S = s(N2, [i(I, B, K, Kids)|Is2], VI2, PV2, De2) ).
+cpp_abi_steal(P, s(N, Is, VI, PV, De0), s(N, Is, VI, PV, De)) :- memberchk(P-I, VI), findall(Z, ( member(Z, De0), Z \= I-_ ), De).
+cpp_abi_vinfo(s(_, _, VI, _, _), V, I) :- memberchk(V-I, VI).
+%% the subobjects that lie with the base I at the offset O: itself, its plain bases, the primary it took, its fields' empty ones
+cpp_abi_subs(I, O, S, Subs) :- S = s(_, Is, _, PV, De), memberchk(i(I, B, _, Kids), Is), cpp_abi_rec(B, abi(_, _, _, _, _, NBs, _, FS)),
+    ( cpp_empty_class(B) -> S1 = [B-O] ; S1 = [] ), findall(T-O1, ( member(T-O0, FS), O1 is O + O0 ), S2),
+    findall(X, ( member(KB-plain-KI, Kids), once(member(KB-KO, NBs)), O2 is O + KO, cpp_abi_subs(KI, O2, S, Xs), member(X, Xs) ), S3),
+    ( memberchk(I-PI, PV), memberchk(PI-I0, De), I0 == I -> cpp_abi_subs(PI, O, S, S4) ; S4 = [] ), append([S1, S3, S4, S2], Subs).
+cpp_abi_clear(I, O, S, Seen, Subs) :- cpp_abi_subs(I, O, S, Subs), \+ ( member(X, Subs), memberchk(X, Seen) ).
+%% a base laid: an empty one at 0 where it meets none of its type, else past the data at its alignment
+cpp_abi_lay(I, S, l(D0, S0, A0, Seen0, NB, VB), l(D, Sz, A, Seen, NB, VB), O) :- S = s(_, Is, _, _, _), memberchk(i(I, B, _, _), Is), cpp_abi_rec(B, abi(BS, _, BNV, BA, _, _, _, _)), A is max(A0, BA),
+    (   cpp_empty_class(B), cpp_abi_clear(I, 0, S, Seen0, Subs) -> O = 0, D = D0, Sz is max(S0, BS)
+    ;   ccl_round_up(D0, BA, O0), cpp_abi_step(I, O0, BA, S, Seen0, O, Subs), ( cpp_empty_class(B) -> D = D0, Sz is max(S0, O + BS) ; D is O + BNV, Sz is max(S0, D) ) ), append(Subs, Seen0, Seen).
+cpp_abi_step(I, O0, A, S, Seen, O, Subs) :- ( cpp_abi_clear(I, O0, S, Seen, Subs0) -> O = O0, Subs = Subs0 ; O1 is O0 + A, cpp_abi_step(I, O1, A, S, Seen, O, Subs) ).
+cpp_abi_lay_nvs([], _, L, L).
+cpp_abi_lay_nvs([I|Is], S, L0, L) :- cpp_abi_lay_nv(I, S, L0, L1), cpp_abi_lay_nvs(Is, S, L1, L).
+cpp_abi_lay_nv(I, S, L0, l(D, Sz, A, Seen, [B-O|NB], VB)) :- cpp_abi_lay(I, S, L0, l(D, Sz, A, Seen, NB, VB0), O), S = s(_, Is, _, _, _), memberchk(i(I, B, _, _), Is), cpp_abi_prims(I, O, S, VB0, VB).
+cpp_abi_lay_v(I, S, L0, l(D, Sz, A, Seen, NB, VB)) :- cpp_abi_lay(I, S, L0, l(D, Sz, A, Seen, NB, VB0), O), S = s(_, Is, _, _, _), memberchk(i(I, B, _, _), Is), cpp_abi_prims(I, O, S, [B-O|VB0], VB).
+%% ... with the places of the virtual bases that it and its plain bases took as their primaries
+cpp_abi_prims(I, O, S, VB0, VB) :- S = s(_, Is, _, PV, De), memberchk(i(I, B, _, Kids), Is),
+    (   \+ cpp_abi_vbs(B) -> VB = VB0
+    ;   ( memberchk(I-PI, PV), memberchk(PI-I0, De), I0 == I -> memberchk(i(PI, P, _, _), Is), cpp_abi_prims(PI, O, S, [P-O|VB0], VB1) ; VB1 = VB0 ), cpp_abi_rec(B, abi(_, _, _, _, _, NBs, _, _)), cpp_abi_prims_l(Kids, NBs, O, S, VB1, VB) ).
+cpp_abi_prims_l([], _, _, _, VB, VB).
+cpp_abi_prims_l([B-K-I|Ks], NBs, O, S, VB0, VB) :- ( K == virtual -> VB1 = VB0 ; once(member(B-BO, NBs)), O1 is O + BO, cpp_abi_prims(I, O1, S, VB0, VB1) ), cpp_abi_prims_l(Ks, NBs, O, S, VB1, VB).
+%% the virtual bases, each once, a primary of another base's not
+cpp_abi_lay_vbs([], _, _, _, Vis, Vis, L, L).
+cpp_abi_lay_vbs([B-K|Bs], Prim, S, Ind, Vis0, Vis, L0, L) :-
+    (   K == virtual, Prim \== B-virtual, \+ memberchk(B, Ind)
+    ->  ( memberchk(B, Vis0) -> Go = no, Vis1 = Vis0, L1 = L0 ; Go = yes, Vis1 = [B|Vis0], cpp_abi_vinfo(S, B, I), cpp_abi_lay_v(I, S, L0, L1) )
+    ;   Go = yes, Vis1 = Vis0, L1 = L0 ),
+    (   Go == yes, cpp_abi_vbs(B) -> cpp_bases_written(B, BBs), cpp_abi_rec(B, abi(_, _, _, _, BP, _, _, _)), cpp_abi_lay_vbs(BBs, BP, S, Ind, Vis1, Vis2, L1, L2) ; Vis2 = Vis1, L2 = L1 ),
+    cpp_abi_lay_vbs(Bs, Prim, S, Ind, Vis2, Vis, L2, L).
 %% ... WHERE A PROGRAM CAN SEE IT: such a base meets one of its own type, so it is ambiguous, and no conversion names its address;
 %% the complete object's SIZE differs where the ABI's place past the data passes the model's size, and its functions see `this'
 %% where it or a base of it declares any (0.235): `C2 : virtual C1, C0' over `C1 : virtual C0 { int m; virtual int f(); }' is
@@ -913,8 +1001,12 @@ cpp_align_tag(C, Ms, Data, Data1) :-
 %% where a class's base sub-object lies, and where the source's lies in a memberwise copy: its own
 %% `$base' member, or the object itself when the base is empty and has none
 cpp_class_base_place(C, B, cast(ptr([], base([], [typedef(B)])), cast(ptr([], base([], [void])), id(this)))) :- '$cpp_vprim'(C, _), !.   % a nearly empty primary virtual base at the object's own address (0.174), by a cast through `void *', which takes no route through a table not yet stored
+cpp_class_base_place(C, B, P) :- '$cpp_vbase'(C), cpp_empty_class(B), !, cpp_empty_vb_place(C, B, P).   % an empty virtual one, in the complete object's constructor, whose table is not there yet (1.6.196)
 cpp_class_base_place(C, B, addr(arrow(this, '$base!'))) :- cpp_vbase_dynamic(C), \+ cpp_empty_class(B), !.   % the virtual base AT ITS PLACE: the complete object's constructor and destructor, before and after its table is set
 cpp_class_base_place(_, B, P) :- cpp_base_place(B, P).
+%% an empty virtual base's place in the complete object, by the ABI's offset (cpp_abi_rec/2) and no table: `struct X : virtual Z { int x; }' over an empty Z with
+%% a constructor read X's table pointer before the constructor stored it, and stopped
+cpp_empty_vb_place(C, V, cast(ptr([], base([], [typedef(V)])), P)) :- ( catch('$cpp_abi_rec'(C, abi(_, _, _, _, _, _, VBs, _)), _, fail), memberchk(V-O, VBs), O > 0 -> P = bin('+', cast(ptr([], base([], [char])), id(this)), int(O)) ; P = cast(ptr([], base([], [void])), id(this)) ).
 cpp_base_place(B, addr(arrow(this, '$base'))) :- \+ cpp_empty_class(B), !.
 cpp_base_place(_, id(this)).
 cpp_base_src(B, S, member(id(S), '$base')) :- \+ cpp_empty_class(B), !.
