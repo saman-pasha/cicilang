@@ -95,3 +95,11 @@ farstore|f|farstore_bad8.c|
 farstore|f|farstore_bad9.c|
 farstore|f|farstore_bad10.c|
 flows|r|flows5.c|
+alloc|r|alloc1.c|
+alloc|r|alloc2.c|
+cond|r|cond1.c|
+alloc|f|alloc_bad1.c|
+alloc|f|alloc_bad2.c|
+alloc|f|alloc_bad3.c|
+alloc|f|alloc_bad4.c|
+alloc|f|alloc_bad5.c|
