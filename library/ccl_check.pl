@@ -153,7 +153,7 @@ ck_trace(T) :- ( nb_current('$cpp_trace', yes) -> print(T), nl ; true ).
 ck_items([]).
 ck_items([function(L, Sto, Ret, Name, Params, _, Body)|Is]) :- !,
     ( ccl_ctext_fn(Name, Sto) -> nb_setval('$ck_ctext', yes) ; nb_setval('$ck_ctext', no) ),   % a function of a type macro's C text (1.6.137, ck_place_over/2)
-    ( ck_library_fn(Name) -> true ; ck_trusted_fn(Name) -> true ; \+ \+ ck_function(L, Ret, Name, Params, Body) -> true ; ck_trace(check_failed(Name)), fail ),   % a library header's function: C++'s rules, not these (ccl_cpp); inside `\+ \+', so a function's walk is reclaimed; one that merely FAILS says its name under the trace (0.108)
+    ( ck_library_fn(Name) -> true ; ck_trusted_fn(Name) -> true ; ck_fn_checked(L, Ret, Name, Params, Body) -> true ; ck_trace(check_failed(Name)), fail ),   % a library header's function: C++'s rules, not these (ccl_cpp); inside `\+ \+', so a function's walk is reclaimed; one that merely FAILS says its name under the trace (0.108)
     ck_items(Is).
 ck_items([declaration(L, _, _, Vs)|Is]) :- is_list(Vs), member(var(_, T, _), Vs), ck_release_type0(T, _), !,   % a global owner's release names a function of the unit (1.6.138, ck_release_known/3)
     nb_setval('$ck_fn', file), nb_setval('$ck_line', L), forall(member(var(N, T1, _), Vs), ck_release_known(T1, N, var(N, none))), ck_items(Is).
@@ -172,7 +172,7 @@ ck_item_in(Is, I) :- member(I0, Is), ( ck_item_container(I0, Js) -> ck_item_in(J
 %% AN ARRAY OF A NEGATIVE SIZE (1.6.76; C17 6.7.6.2/1, [dcl.array]/1) at any depth of a declarator -- `int (*p)[-4]'
 %% too -- is clang's `'a' declared as an array with a negative size', the first by its line: a file's and a block's
 %% object, a typedef, a parameter, a record's member at its record's line; a library's function's body is not walked
-ck_neg_arrays(Units) :- findall(Ln-W, ( ck_unit_item(Units, I), ck_decl_fault(I, Ln, W) ), Ps), keysort(Ps, [Ln-W|_]), !, nb_setval('$ck_fn', file), nb_setval('$ck_line', Ln), ck_decl_fail(W).
+ck_neg_arrays(Units) :- findall(Ln-W, ( ck_unit_item(Units, I), ck_decl_fault(I, Ln, W) ), Ps), Ps \== [], !, keysort(Ps, Ss), nb_setval('$ck_fn', file), ck_faults(ck_decl_fail, Ss, file).
 ck_neg_arrays(_).
 ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
 ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
@@ -354,7 +354,7 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(Ln-extern_init, ( ck_sub_term(D, Body), nonvar(D), D = declaration(Ln, extern, _, Vs), integer(Ln), member(var(_, T, I), Vs), I \== none, \+ ( compound(T), T = fn(_, _, _) ) ), E5),
     findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
     findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
-    append([E0, E1, E2, E3, E4, E5, E6, E7], Es), keysort(Es, [Ln-W|_]), !, nb_setval('$ck_line', Ln), ck_form_fail(W).
+    append([E0, E1, E2, E3, E4, E5, E6, E7], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
 ck_form_fail(redef_param(N)) :- ck_fail(redefinition_param, N, N).

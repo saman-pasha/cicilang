@@ -680,7 +680,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
-            (   nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none), dr_folds_after(F), dr_ir_warnings(F), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
+            (   ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', no) ; nb_setval('$ir_goon', yes) ), nb_setval('$ir_warnings', []), nb_setval('$ir_file_words', []), nb_setval('$ir_late_warns', []), nb_setval('$cpp_warns', []), nb_setval('$dr_scans_said', none), nb_setval('$dr_scan_rest', none), nb_setval('$dr_err_pending', none), nb_setval('$dr_warn_upto', none), nb_setval('$dr_unit_err', none), dr_catch(dr_ir(F, AST, IR), E2, (nb_setval('$ir_goon', no), ( E2 = error(ir_errors, _) -> nb_setval('$dr_ut_said', []) ; nb_setval('$dr_err_pending', F), dr_fold_early(E2), dr_unit_err_note(F, E2), dr_report(F, E2), nb_setval('$dr_err_pending', none) ), dr_folds_after(F), dr_ir_warnings(F), nb_setval('$dr_ut_said', none), dr_late_warnings(F), fail))   % the warnings up to the error's line before it, the rest after (1.6.167, dr_scans_before/2)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
@@ -2612,6 +2612,9 @@ dr_pp_warnings :-
 %% lowering's (dr_sys_word/2). Each was said, as a header of the program's own
 dr_sys_ppw(W) :- \+ nb_current('$dr_sys_warn', yes), W =.. [warning, F, L, _|R], atom(F), ( catch(ccl_sys_place(F, L), _, fail) -> true ; catch(ir_hdr_lib_path(F), _, fail) ), \+ ( R == [] ; R = [' [-W#warnings]'|_] ).   % ... and a library's place's header, which -E's run reads in the program's (1.6.184: glibc's <stdint.h> said its __INT64_C defined again)
 dr_sys_word(F, W) :- \+ nb_current('$dr_sys_warn', yes), W = w(X, P0, L), atom(P0), integer(L), ( P0 == none -> catch(ccl_sys_seg(F, L), _, fail) ; catch(ccl_sys_place(P0, L), _, fail) ), \+ dr_hard_word(W), X \= ppw(_, ' [-W#warnings]').   % a word of the unit's own file, `none', by a linemarker's flag 3 alone: the main file is no system header by its directory (1.6.177)
+%% THE WORDS OF AN ERROR, NOT SAID (1.6.196, ir_rc_class/3): what its report would write first, by which the recovery tells
+%% clang's words from the compiler's own; a report may ask the file's tokens, and none of what it notes is kept
+dr_dry(error(E, W), Ps) :- ( nb_current('$dr_ut_said', U0) -> true ; U0 = none ), nb_setval('$dr_dry', yes), ( catch(once(dr_diag(none, E, W)), dr_dry(Ps0), true) -> true ; true ), nb_setval('$dr_dry', no), nb_setval('$dr_ut_said', U0), nonvar(Ps0), Ps = Ps0.
 %% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none
@@ -2661,6 +2664,7 @@ dr_dead_ends_by(F, Up, d(w(_, P, _), _, FL)) :- P == none, dr_fn_close(F, FL, C)
 dr_dead_insert([], Fwd, Fwd).
 dr_dead_insert([C-K|Ks], Fwd0, Fwd) :- K = w(_, P, _), ( append(Pre, [W|Post], Fwd0), W = w(_, P1, L1), P1 == P, integer(L1), L1 > C, \+ ( member(w(_, P2, L2), Pre), P2 == P, integer(L2), L2 > C ) -> append(Pre, [K, W|Post], Fwd1) ; append(Fwd0, [K], Fwd1) ), dr_dead_insert(Ks, Fwd1, Fwd).
 dr_hard_word(w(tokw(_, error), _, _)).
+dr_hard_word(w(err(_), _, _)).   % ... and an error that the build goes on from (1.6.196, ir_rc_note/1)
 dr_hard_word(w(mnoted(tokw(_, error), _), _, _)).
 dr_hard_word(w(undeclared_lib(_), _, _)).   % ... and the lowering's error that it goes on from (1.6.170)
 dr_hard_word(w(undeclared_fn(_), _, _)).   % ... and a name that nothing declares (1.6.173)
@@ -3040,6 +3044,7 @@ dr_ptr_warn_tail(plain_char, ' converts between pointers to integer types where 
 dr_ptr_warn_tail(discards, ' discards qualifiers', ' [-Wincompatible-pointer-types-discards-qualifiers]').
 dr_ptr_warn_tail(nested, ' discards qualifiers in nested pointer types', ' [-Wincompatible-pointer-types-discards-qualifiers]').
 dr_ir_warnings_([], _, _).
+dr_ir_warnings_([w(err(E), P, _)|Ws], F0, _) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$ir_fail_file', P), dr_report(F0, E), nb_setval('$ir_fail_file', none), dr_ir_warnings_(Ws, F0, F).   % an error that the build went on from (1.6.196, library(ccl_recover))
 dr_ir_warnings_([w(mnoted(X, Ns), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).   % a word of the tokens with the bodies in place, its macro's note with it (1.6.167, dr_xscan_new/4)
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_bf_true(X, Nm), ( P == none -> F = F0 ; F = P ), catch(dr_true_start(F, L, Nm), _, fail), !, dr_ir_warnings_(Ws, F0, Last).   % stdbool's `true' for a one-bit field (1.6.121)
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_valued(X, V), ( P == none -> F = F0 ; F = P ), catch(dr_value_line(F, L, V, L1), _, fail), !,   % a value on a later line of its statement (1.6.122)
@@ -5153,6 +5158,7 @@ dr_wunknown_line(unknown(Pre, G, B)) :- dr_warn_level(' [-Wunknown-warning-optio
 dr_wunknown_line(spec(Opt, Fl)) :- dr_warn_level(' [-Wunknown-warning-option]', K, Fl1), write(K), write(': unknown '), write(Opt), write(' warning specifier: '''), write(Fl), write(''''), write(Fl1), nl.
 %% ... and a fatal one, after which the build goes no further, in clang's words (1.6.22): `fatal error: 'nope.h' file not found'
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
+dr_error_as(_, _, _, Parts) :- nb_current('$dr_dry', yes), !, throw(dr_dry(Parts)).   % the words of an error asked, not said (1.6.196, dr_dry/2)
 dr_error_as(F, L, K0, Parts) :- dr_scans_before(F, L), dr_stop_check, dr_error_count, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = K0 ),
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
     dr_included_from(F), ( integer(L), L > 0, catch(dr_spliced_place(F, L, Parts, P, LH), _, fail) -> write('In file included from '), dr_place(F, L), write(':'), nl, F1 = P, L1 = LH ; F1 = F, L1 = L ),

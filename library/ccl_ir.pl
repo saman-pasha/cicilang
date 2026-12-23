@@ -40,6 +40,7 @@
 
 :- use_module(library(ccl_infer)).
 :- use_module(library(ccl_check)).
+:- use_module(library(ccl_recover)).                                      % the build goes on after an error (1.6.196)
 :- use_module(library(ccl_cpp)).                                          % M6: the C++ forms desugared to the C below
 
 %% the lowering's version: part of the key of every IR the driver keeps in the
@@ -96,7 +97,7 @@ ccl_lowering_version(349).   % 349 (1.6.195): the words of a C++ program's own f
 %% ccl_lowering_version(41).   % 41: a literal past 2^60 spelled whole; 40.   % 40: a base clause naming a bound type parameter takes its class, a scope name is the class's own typedef first (libc++ 18), -lc++ on Linux; 39: C23 (_BitInt as iN, the overflow builtins, unreachable), a VLA at run time, thread_local, the wide literals, [[assume]]; 38: a conditional over two lvalues is an lvalue, and its address the phi of theirs;  % 37: wchar_t, char16_t and char32_t have LLVM types, and a function template's shipped instance its Itanium symbol;  % 36: an rvalue prefers `T &&' where a TEMPLATE's candidate is judged (cpp_ref_rank), so std::get answers `int &&' and not `int &';  % 35: a CAST TO A REFERENCE converts from the operand's class to the cast's own target, so a reference or a pointer to a SECOND base is offset (ir_ref_to);  % 34: an empty class is one byte, an `alignas' one padded to its alignment, and a `[[no_unique_address]]' empty member a zero-sized element -- every struct's shape may move
 
 ccl_ir_units(Units00, IR) :-
-    ir_reset, findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
+    ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), nb_setval('$ir_unit_folds', AllF),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
     nb_setval('$ir_darwin_pre', no), ccl_scope_init, ir_composite_arrays(Units00, Units0), ir_note_units(Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ir_cpp_note_tags(Units0), ( ccl_cpp_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -109,6 +110,7 @@ ccl_ir_units(Units00, IR) :-
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
     ( ( ir_units(Units), ir_items(Drains) ) -> true ; ir_fail(phase(lowering)) ),
+    ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
     ir_cpp_trace(phase(assemble)),
     ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR).
 
@@ -221,9 +223,12 @@ ir_header_defs(Units0, Units) :-
 %% the program built. Such a definition is not taken -- a body that the compiler lowers not yet stays no refusal of a program
 %% that never calls it --, its names are asked: a value's name that no parameter, no local, no enumerator of the body, no
 %% declaration of the file and no constant names, a callee's aside; in C, and of a body that the preprocessed read gave
-ir_hdr_unused(Cands, Own, T) :- \+ ccl_lang(cpp), member(C, Cands), C = c(X, N, K, _, no, s(_, _, P)), \+ memberchk(X-_, T), \+ memberchk(N, Own), ir_hdr_mode(C, used),
-    ir_hdr_unused_item(C, I), ir_hdr_unknown_name(K, I, Q, L), !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(undeclared_use(Q)), where(file, line(L)))).
+ir_hdr_unused(Cands, Own, T) :- ir_rc_on, !, findall(p(P, Q, L), ir_hdr_unused_one(Cands, Own, T, P, Q, L), Us),   % ... each such definition's (1.6.196)
+    forall(member(p(P, Q, L), Us), ( nb_setval('$ir_fail_file', P), ir_rc_pend(error(not_lowered(undeclared_use(Q)), where(file, line(L))), file) )).
+ir_hdr_unused(Cands, Own, T) :- ir_hdr_unused_one(Cands, Own, T, P, Q, L), !, nb_setval('$ir_fail_file', P), throw(error(not_lowered(undeclared_use(Q)), where(file, line(L)))).
 ir_hdr_unused(_, _, _).
+ir_hdr_unused_one(Cands, Own, T, P, Q, L) :- \+ ccl_lang(cpp), member(C, Cands), C = c(X, N, K, _, no, s(_, _, P)), \+ memberchk(X-_, T), \+ memberchk(N, Own), ir_hdr_mode(C, used),
+    ir_hdr_unused_item(C, I), ir_hdr_unknown_name(K, I, Q, L).
 ir_hdr_unused_item(c(_, N, K, I0, _, s(Top, How, P)), I) :- ( How == raw -> catch(ir_hdr_resolve_pp(N, K, I0, Top, P, I), _, fail) ; I = I0 ).
 ir_hdr_unknown_name(fn, function(_, static, _, _, Ps, _, B), Q, L) :- compound(B),
     findall(V, ( member(param(_, V), Ps) ; ck_sub_term(var(V, _, _), B) ; ck_sub_term(enumerator(V, _), B) ), Ks),
@@ -341,7 +346,7 @@ ir_unit_static_def(Is, N) :- member(I, Is),
     ( I = function(_, static, _, N, _, _, B), B \== none ; I = extern_c(_, Js), ir_unit_static_def(Js, N) ; I = namespace(_, _, Js), ir_unit_static_def(Js, N) ).
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
-    ( catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
+    ( ir_rc_on -> ir_rc_item(I, Is) ; catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
 %% the phases named under the C++ trace, so a run killed for its memory says which pass it was in
 ir_cpp_trace(T) :- ( nb_current('$cpp_trace', yes) -> ir_mem(M), write(T-M), nl, flush_output ; true ).
 ir_mem(kb(G, S)) :- ( catch(( statistics(globalused, G0), statistics(store_used, S0) ), _, fail) -> G is G0 // 1024, S is S0 // 1024 ; G = 0, S = 0 ).   % cocolog 1.2.13's honest instrument (the process's RSS reads low on Darwin after a remap)
@@ -1061,7 +1066,7 @@ ir_fail(What) :- ir_where(W), throw(error(not_lowered(What), W)).
 %% function's here, and a typedef of the program's anywhere in the file is known
 ir_unknown_types(Units) :- \+ ir_ut_stopped(Units), nb_setval('$ir_ut_found', []), catch(forall(ir_ut_own_item(Units, none, P, I), ir_ut_item(P, I)), E, true),
     nb_getval('$ir_ut_found', Us0), nb_setval('$ir_ut_found', []), reverse(Us0, Us1), ( memberchk(u(_, _, _, _), Us1) -> findall(u(P, F, L, W), ( member(U, Us1), U =.. [_, P, F, L, W] ), Us) ; Us = [] ),
-    ( Us \== [] -> ir_ut_raise(Us) ; nonvar(E) -> throw(E) ; true ), !.   % ... a global's undeclared name among them, v/4, where another is said (1.6.188, ir_ut_note/1)
+    ( Us \== [] -> ( ir_rc_on -> ir_rc_ut(Us, Units) ; ir_ut_raise(Us) ) ; nonvar(E) -> throw(E) ; true ), !.   % ... a global's undeclared name among them, v/4, where another is said (1.6.188, ir_ut_note/1)
 ir_unknown_types(_).
 %% EACH NAME THAT NAMES NO TYPE IS SAID (1.6.188; clang's Sema goes on after `unknown type name'): the walk notes each
 %% (`'$ir_ut_found'', ir_ut_known/5) and raises them together once it is done, in the file's order -- `struct s { foo_t *p;
@@ -1082,7 +1087,7 @@ ir_ut_item(P, I) :- \+ ccl_lang(cpp), compound(I), I \= function(_, _, _, _, _, 
 ir_ut_item(P, function(L, _, Ret, N, Ps, _, B)) :- !,
     findall(T, ( ck_sub_term(typedef(_, Vs), B), is_list(Vs), member(var(T, _, _), Vs) ), Local),
     ir_ut_types(P, N, L, Local, Ret), forall(member(Pm, Ps), ir_ut_types(P, N, L, Local, Pm)),
-    forall(ck_sub_term(declaration(L2, _, Base, Vs), B), ( ir_ut_types(P, N, L2, Local, Base, use), forall(member(var(_, T, _), Vs), ir_ut_types(P, N, L2, Local, T, use)) )),
+    forall(ck_sub_term(declaration(L2, Sto2, Base, Vs), B), ( ( Sto2 == none, Base = base([], _) -> K2 = use ; K2 = type ), ir_ut_types(P, N, L2, Local, Base, K2), forall(member(var(_, T, _), Vs), ir_ut_types(P, N, L2, Local, T, K2)) )),   % ... one that a storage class or a qualifier leads is a declaration to clang (1.6.196): `unknown type name'
     forall(( ck_sub_term(for(L5, decl(_, Vs5), _, _, _), B), is_list(Vs5), member(var(_, T5, _), Vs5) ), ir_ut_types(P, N, L5, Local, T5, use)),
     forall(ck_sub_term(declare(L3, Base3), B), ir_ut_types(P, N, L3, Local, Base3)),
     forall(( ck_sub_term(typedef(L4, Vs4), B), is_list(Vs4), member(var(_, T4, _), Vs4) ), ir_ut_types(P, N, L4, Local, T4)).
@@ -5754,18 +5759,12 @@ ir_call(global_fn(N), Args, V, RT) :- atom(N), ccl_gdeclared(N, T0), ccl_resolve
 %% library function 'mempcpy' with type ...' and its note, said at once and once a unit, and the function's other words are
 %% said after it, the call lowered as the builtin's: the error ended the function's walk, and on a Mac every later word of
 %% the function was lost. The build fails at its end, as a build with an error of the file's tokens does (dr_hard_word/1)
-ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
-    catch(dr_lib_fn(N, _, _), _, fail), atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), !,   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
-    ( nb_current('$ir_implicit_lib', Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval('$ir_implicit_lib', [N|Ns0]), ir_warn(undeclared_lib(N)) ),
-    ir_call(id(B), Args, V, RT).
+ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, lib(B)), !, ir_implicit_note(N), ir_call(id(B), Args, V, RT).
 %% ... AND A NAME THAT NOTHING DECLARES, below C23 (1.6.173; clang's ImplicitlyDefineFunction): `undeclared_fn(argc)' is `call to
 %% undeclared function' once in each function that calls it, said at once, and the call is lowered as one of `int N(...)', its
 %% arguments promoted, so that the function's later words and the later functions' are said; the build fails at its end. The
 %% error had ended the unit's walk, and every word after it was lost
-ir_call(id(N), Args, V, RT) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'), \+ ccl_c_at_least(23),
-    \+ catch(dr_lib_fn(N, _, _), _, fail), !,
-    ( nb_current('$ir_implicit_fns', Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval('$ir_implicit_fns', [N|Ns0]), ir_warn(undeclared_fn(N)) ),
-    ir_global_call(N, fn(base([], [int]), [], true), Args, V, RT).
+ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, fn), !, ir_implicit_note(N), ir_global_call(N, fn(base([], [int]), [], true), Args, V, RT).
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
     ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
 ir_call(F, Args, V, RT) :-
@@ -5774,6 +5773,13 @@ ir_call(F, Args, V, RT) :-
     ir_call_(FV, RT, Ps, Var, Args, V).
 ir_call(F, _, _, _) :- ir_uncallable(F, B), !, ir_fail(not_callable(B)).   % ... AN OBJECT THAT IS NO FUNCTION (1.6.74)
 ir_call(F, _, _, _) :- ir_fail(call(F)).
+%% ... a called name's kind, a library function's by its builtin or a name of C17's implicit `int N()', and its word, once (written
+%% once for the call and for a call whose arguments are refused, 1.6.196, ir_rc_rx/2)
+ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
+    (   catch(dr_lib_fn(N, _, _), _, fail) -> atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), K = lib(B)   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
+    ;   \+ ccl_c_at_least(23), K = fn ).
+ir_implicit_note(N) :- ( ir_implicit_kind(N, lib(_)) -> K = '$ir_implicit_lib', W = undeclared_lib(N) ; K = '$ir_implicit_fns', W = undeclared_fn(N) ),
+    ( nb_current(K, Ns0) -> true ; Ns0 = [] ), ( memberchk(N, Ns0) -> true ; nb_setval(K, [N|Ns0]), ir_warn(W) ).
 %% a _chk builtin's name, C++'s one library builtin by its name (1.6.167, ir_call/4's clause of the library builtins)
 ir_chk_builtin(B) :- atom_concat('__builtin___', R, B), atom_concat(_, '_chk', R).
 %% A CALL OF AN OBJECT THAT IS NO FUNCTION AND NO POINTER TO ONE is clang's words (1.6.74; C17 6.5.2.2/1, [expr.call]/1), `called
@@ -7507,6 +7513,7 @@ ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postin
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- compound(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
 ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [undeclared_lib, undeclared_fn, uneval_side, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, excess_elements, excess_at, string_too_long, ptr_warn, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
+ir_warn_at_once(w(err(_), _, _)).   % an error that the build goes on from (1.6.196)
 ir_warn_at_once(w(noted(W, _), P, L)) :- ir_warn_at_once(w(W, P, L)).
 ir_warn_at_once(w(bfi(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % an initializer's bit-field truncation (1.6.119, ir_bitfield_warn/4)
 ir_warn_at_once(w(ca_done(W), P, L)) :- ir_warn_at_once(w(W, P, L)).   % a sealed conversion warning (1.6.113, ir_ca_seal/2)
@@ -7714,7 +7721,8 @@ ir_clang_rules(G) :- ( nb_current('$ck_noreturn_fns', Fs) -> true ; Fs = [] ), n
 %% THE STATEMENT'S ANCHOR (-g, 0.161): what its column is found by (ir_stmt_anchor/2, ir_line/1), set before it is lowered
 ir_stmt(S) :- nb_current('$ir_xroot', in), !, nb_setval('$ir_xroot', out), ( nb_current('$ir_ca_nest', K0), integer(K0) -> true ; K0 = 0 ), K1 is K0 + 1, nb_setval('$ir_ca_nest', K1),
     ( catch(ir_stmt(S), X, ( nb_setval('$ir_xroot', in), nb_setval('$ir_ca_nest', K0), throw(X) )) -> nb_setval('$ir_xroot', in), nb_setval('$ir_ca_nest', K0) ; nb_setval('$ir_xroot', in), nb_setval('$ir_ca_nest', K0), fail ).   % a statement in an expression: its own full expressions (1.6.112)
-ir_stmt(S) :- ( nb_current('$ir_dbg_sp', sp(_, _)) -> ( ir_stmt_anchor(S, A) -> nb_setval('$ir_anchor', A) ; nb_setval('$ir_anchor', none) ) ; true ),
+ir_stmt(S) :- ( nb_current('$ir_rec', yes) -> ir_rc_stmt(S) ; ir_stmt_x(S) ).   % a function whose first walk threw: a statement is a unit of recovery (1.6.196, ir_rc_stmt/1)
+ir_stmt_x(S) :- ( nb_current('$ir_dbg_sp', sp(_, _)) -> ( ir_stmt_anchor(S, A) -> nb_setval('$ir_anchor', A) ; nb_setval('$ir_anchor', none) ) ; true ),
     (   nb_current('$ir_xcols', on)                                      % -g: the statement's expressions aligned with its text (0.242)
     ->  ir_xstmt_frame(S, F), nb_getval('$ir_xstack', St0), nb_setval('$ir_xstack', [F|St0]),
         ( ir_stmt_(S) -> nb_setval('$ir_xstack', St0) ; nb_setval('$ir_xstack', St0), fail )
