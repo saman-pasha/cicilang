@@ -15,6 +15,7 @@ pull) git fetch -q trunk main || exit 2
       $G merge --no-edit -q trunk/main && echo "sync: merged" || { echo "sync: CONFLICT in:"; git diff --name-only --diff-filter=U; exit 1; } ;;
 push) git fetch -q trunk main; [ "$(git merge-base HEAD trunk/main)" = "$(git rev-parse trunk/main)" ] || { echo "sync: the trunk moved: pull first"; exit 1; }
       git grep -n -e '^<<<<<<< ' -e '^>>>>>>> ' -- library RULES.md test | head -5 | grep . && { echo "sync: a conflict's marks stand in the tree"; exit 1; }
+      git ls-files | grep -e '/\.cicilang/' -e '\.sum$' -e '\.mac$' -e '\.so$' -e '\.o$' | head -5 | grep . && { echo "sync: scratch in the tree's commits (a cache, an object): git rm --cached them, commit, push again"; exit 1; }
       git push -q trunk HEAD:main && echo "sync: pushed $(git rev-parse --short HEAD)" ;;
 *) echo "sync.sh TREE pull|push"; exit 2 ;;
 esac

@@ -39,5 +39,7 @@ COPIES = [
 
  ('B37', 'library/ccl_check.pl', "ck_null(E) :- ccl_lang(c), ck_null_ice(E),", "ck_null(E) :- fail, ccl_lang(c), ck_null_ice(E),", ['nullexpr2.c'], "a null pointer constant that is no literal zero, new memory to the check"),
  ('B38', 'library/ccl_ir.pl', "null_expr(B)) :- ccl_lang(c), ir_null_expr(", "null_expr(B)) :- fail, ccl_lang(c), ir_null_expr(", ['nullexpr1.c'], "an expression that evaluates to zero for a pointer"),
- ('B39', 'library/ccl_driver.pl', "dr_an_prev(tok(kw, A, _), tok(p, ':', L), tok(p, ';', L)) :- memberchk(", "dr_an_prev(tok(_, A, _), tok(p, ':', L), tok(p, ';', L)) :- A \\== public ; memberchk(", ['opaquenum1.cpp'], "an opaque enumeration's type taken for a member that declares nothing"),
+ ('B39', 'library/ccl_driver.pl', "dr_an_prev(tok(kw, A, _), tok(p, ':', L), tok(p, ';', L)) :- memberchk(", "dr_an_prev(tok(_, A, _), tok(p, ':', L), tok(p, ';', L)) :- atom(A) -> true ; memberchk(", ['opaquenum1.cpp'], "an opaque enumeration's type taken for a member that declares nothing"),
+
+ ('B40', 'library/ccl_driver.pl', "( nb_current('$dr_sp', yes) -> nb_setval('$dr_sp', no), dr_file_tokens(F, Ts1), nb_setval('$dr_sp', yes) ; dr_file_tokens(F, Ts1) )", "dr_file_tokens(F, Ts1)", ['attrns1.cpp'], "the file's tokens kept in the preprocessor's mode for the words that read the reader's"),
 ]

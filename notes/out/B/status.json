@@ -7,9 +7,21 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B103": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B112": {
   "s": "done",
   "why": "literals, commit 1"
+ },
+ "B114": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B117": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B127": {
   "s": "done",
@@ -30,6 +42,14 @@
  "B156": {
   "s": "stays",
   "why": "by design: the safe part's error (owner's rule) stands where clang only warns"
+ },
+ "B167": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B173": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B174": {
   "s": "done",
@@ -70,6 +90,18 @@
  "B53": {
   "s": "stale",
   "why": "works as clang in 1.6.195"
+ },
+ "B54": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B55": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B56": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B57": {
   "s": "done",
@@ -123,9 +155,25 @@
   "s": "done",
   "why": "literals, commit 1"
  },
+ "B85": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B86": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
+ "B87": {
+  "s": "done",
+  "why": "1.6.196, area B"
+ },
  "B88": {
   "s": "stale",
   "why": "works as clang in 1.6.195"
+ },
+ "B89": {
+  "s": "done",
+  "why": "1.6.196, area B"
  },
  "B9": {
   "s": "stale",

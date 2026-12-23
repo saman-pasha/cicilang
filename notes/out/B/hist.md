@@ -19,3 +19,12 @@
   not after `return` (B150). Found beside them: `-w` lost the error of a literal, `"\xfff"`, and the program was built; the
   words of the literals after an `#include` that finds no file were said before the fatal error.
 - STALE in the record: B13, B53, B63, B88, B92, B9, B10, B32, B33, B43 (the probes are clang's as they stand).
+- A SPECIFIER WHERE NONE OF ITS KIND MAY STAND (B86, and the class: 40 forms asked of clang), `volatile` alone on a tag's declaration, said
+  with no place (B85), AN ATTRIBUTE AFTER THE DEFINITION and `hot` beside `cold` over two declarations (B87, B89): the file's tokens, C's
+  (`dr_spec_faults/2`, `dr_attr_redecl/2`). Each was built with no word.
+- C++'S RECORDS OF NO NAME AND A MEMBER THAT DECLARES NOTHING (B54, B55, B56, B114, B117): `dr_anon_records/2`; the reader stopped at the
+  first such record and at `typedef int;` in a class. Found beside them: a class's `enum K : int;` said `declaration does not declare
+  anything`, a false warning.
+- A CHAINED COMPARISON (B103), an error by default that a flag makes a warning. AN ATOMIC BUILTIN'S TYPE with no lowering (B173). A NULL
+  POINTER CONSTANT THAT IS NO LITERAL ZERO (B167): `int *p = 1 - 1;` in a function was refused, `plain pointer not consumed`, and clang's
+  -Wnon-literal-null-conversion had no rule.

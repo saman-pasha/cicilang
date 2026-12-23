@@ -21,8 +21,8 @@ COPIES += [
 ("F18", "library/ccl_cpp_eval.pl", "( A == 0 -> cpp_eval_fault(null) ; A = ptr(_, _) ).", "A = ptr(_, _).", ["cxuninit2.cpp"], "a store through a null pointer"),
 ("F19", "library/ccl_cpp_eval.pl", "    ;   P1 == int(0) -> cpp_eval_fault(null)", "    ;   P1 == int(0), fail -> cpp_eval_fault(null)", ["cxuninit3.cpp"], "a read through a null pointer"),
 ("F20", "library/ccl_cpp_eval.pl", "( A0 == 0 -> cpp_eval_fault(null_field) ; A0 = ptr(C, Path) )", "A0 = ptr(C, Path)", ["cxfault18.cpp"], "a null pointer's member"),
-("F21", "library/ccl_cpp_eval.pl", "cpp_eval_reduce(eh_alloc(_), _, _) :- !, cpp_eval_fault(throw).", "", ["cxfault10.cpp"], "a throw"),
-("F22", "library/ccl_cpp_eval.pl", "( D == 0, nb_getval('$cpp_eval_heap', [HId-_|_]) -> cpp_eval_leaked(HId) ; true )", "( D == 0 -> nb_getval('$cpp_eval_heap', []) ; true )", ["cxfault14.cpp"], "a block that nothing freed"),
+("F21", "library/ccl_cpp_eval.pl", "cpp_eval_reduce(eh_alloc(_), _, _) :- !, cpp_eval_fault(throw).", "", ["cxfault9.cpp"], "a throw"),
+("F22", "library/ccl_cpp_eval.pl", "( D == 0, nb_getval('$cpp_eval_heap', [HId-_|_]) -> cpp_eval_leaked(HId) ; true )", "( D == 0 -> nb_getval('$cpp_eval_heap', []) ; true )", ["cxfault13.cpp"], "a block that nothing freed"),
 ("F23", "library/ccl_cpp_eval.pl", "\\+ RT = base(_, [void]), !, cpp_eval_fault(no_return(F)).", "\\+ RT = base(_, [void]), fail, !, cpp_eval_fault(no_return(F)).", ["cxuninit4.cpp"], "a body that ends with no value"),
 ("F24", "library/ccl_cpp_eval.pl", "cpp_eval_value(R, _) :- cpp_eval_open_read(R, N), (", "cpp_eval_value(R, _) :- fail, cpp_eval_open_read(R, N), (", ["cxfault11.cpp", "cxfault12.cpp"], "a read of an object that is not const"),
 ("F25", "library/ccl_cpp_eval.pl", "cpp_const_fold(call(id(F), Args), V) :- atom(F), \\+ nb_current('$cpp_eval_faulted', yes),", "cpp_const_fold(call(id(F), Args), V) :- atom(F),", ["cxfault1.cpp"], "0.72's road closed after a fault"),
@@ -35,7 +35,7 @@ COPIES += [
 ("F32", "library/ccl_cpp_init.pl", "\\+ ( memberchk(cx-_, Ws), \\+ cpp_plain_one(Ws, Ps) ), !.", "!.", ["cxplain8.cpp"], "two definitions of one name on a line"),
 ("F33", "library/ccl_cpp_init.pl", "\\+ cpp_static_in(Body) ), \\+ memberchk(defaulted, Qs), \\+ cpp_lib_class(C) -> cpp_nce_name(Name)", "true ), \\+ memberchk(defaulted, Qs), \\+ cpp_lib_class(C) -> cpp_nce_name(Name)", ["cxstatic1.cpp"], "a closure whose body defines a static object"),
 ("F34", "library/ccl_cpp.pl", "cpp_literal_fault(base(Q, _), T, with_notes(nonliteral_type(A), [N])) :- is_list(Q),", "cpp_literal_fault(base(Q, _), T, with_notes(nonliteral_type(A), [N])) :- fail, is_list(Q),", ["cxliteral1.cpp"], "a constexpr variable's literal type"),
-("F35", "library/ccl_cpp_init.pl", "cpp_note_ncl_free(L, N, Name) :- (", "cpp_note_ncl_free(L, N, Name) :- fail ; (", ["cxlib1.cpp"], "a library header's free function that is not constexpr"),
+("F35", "library/ccl_cpp_init.pl", "cpp_note_ncl_free(L, N, Name) :- (", "cpp_note_ncl_free(L, N, Name) :- true ; (", ["cxlib1.cpp"], "a library header's free function that is not constexpr"),
 ("F36", "library/ccl_cpp_init.pl", "cpp_note_ncl(C, M, Qs, Body, Name) :- (", "cpp_note_ncl(C, M, Qs, Body, Name) :- true ; (", ["cxlib2.cpp"], "a library class's member that is not constexpr"),
 ("F37", "library/ccl_cpp_init.pl", "cpp_eval_folded_fn", "", [], ""),
 ("F38", "library/ccl_cpp_init.pl", "cpp_fold_const_inits_(yes, Sto, [_|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :- atom(N), I \\== none,", "cpp_fold_const_inits_(yes, Sto, [_|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :- fail, atom(N), I \\== none,", ["cxvalue1.cpp"], "a constexpr pointer's or reference's value at file scope"),
@@ -53,3 +53,8 @@ COPIES += [
 ("F50", "library/ccl_cpp_init.pl", "( cpp_ncl_named(Mb, M, Q) ; Mb = template(_, _, T), cpp_ncl_named(T, M, _), Q = template ).", "( cpp_ncl_named(Mb, M, Q0), Q = [] ).", ["cxlib3.cpp"], "a library's constexpr member defined out of its class"),
 ]
 COPIES = [c for c in COPIES if c[0] != "F37"]
+COPIES += [
+("F51", "library/ccl_cpp_expr.pl", "( cpp_trap_text(A0, Cs) -> A = str(Cs) ; A = A0 )", "A = A0", ["trapstr1.cpp", "trapstr2.cpp"], "a verbose trap's string evaluated"),
+("F52", "library/ccl_cpp_eval.pl", "cpp_eval_agg_init(arr(B, _), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us0), !,", "cpp_eval_agg_init(arr(B, _), S, Env, Env, arr(L)) :- fail, cpp_eval_text_lit(S, Us0), !,", ["cxvalue7.cpp"], "a character array made of a literal"),
+("F53", "library/ccl_cpp_eval.pl", "cpp_eval_reduce(sizeof(E), Env, int(S)) :- cpp_eval_stype(E, Env, T),", "cpp_eval_reduce(sizeof(E), Env, int(S)) :- fail, cpp_eval_stype(E, Env, T),", ["cxvalue7.cpp"], "a size of what no local holds"),
+]

@@ -18,5 +18,77 @@
  "F70c": {
   "s": "done",
   "why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
+ },
+ "F12": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F12b": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F12c": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F12d": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F13": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F14": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F16": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F20": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F20b": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F57": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F57e": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F60": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F63": {
+  "s": "done",
+  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+ },
+ "F15": {
+  "s": "stale",
+  "why": "right in 1.6.195 already, by the triage's probe and this round's"
+ },
+ "F22": {
+  "s": "stale",
+  "why": "right in 1.6.195 already, by the triage's probe and this round's"
+ },
+ "F5": {
+  "s": "stale",
+  "why": "right in 1.6.195 already, by the triage's probe and this round's"
+ },
+ "F6": {
+  "s": "stale",
+  "why": "right in 1.6.195 already, by the triage's probe and this round's"
+ },
+ "F21b": {
+  "s": "left",
+  "why": "the notes of a constexpr variable, a static assertion, a template argument, a case and an enumerator are done; the instantiation notes are not"
  }
 }

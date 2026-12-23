@@ -138,5 +138,9 @@
 "C19": {
 "s": "done",
 "why": "a header whose own text asks the name; one that only a header included by it asks reads it undefined still"
+},
+"C18g": {
+"s": "done",
+"why": "C's overloadable: Itanium symbols, C++'s ranking with C's conversions, addresses, clang's words"
 }
 }
