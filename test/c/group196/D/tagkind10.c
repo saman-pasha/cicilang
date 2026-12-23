@@ -1,0 +1,12 @@
+struct S;
+struct S;
+struct S { int a; };
+struct S;
+union S { int b; };
+struct S;
+union S *p;
+struct T;
+struct T;
+union T *q;
+union T;
+enum E;

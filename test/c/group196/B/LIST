@@ -31,6 +31,7 @@ window|w|window1.c|
 spec|w|specs1.c|
 spec|w|specs2.c|
 spec|w|specs3.c|
+spec|w|specs4.c|
 tagspec|w|tagspec1.c|
 tagspec|w|tagspec2.cpp|
 precede|w|precede1.c|-std=c23
@@ -58,6 +59,7 @@ argself|w|argself1.c|
 nullexpr|w|nullexpr3.c|
 opplace|w|opplace1.c|
 opplace|w|opplace2.c|
+opplace|w|cmpdeep1.c|
 opplace|w|opplace3.c|
 opplace|w|opplace4.c|
 opplace|w|opplace5.c|
