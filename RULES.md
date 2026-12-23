@@ -8377,17 +8377,6 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `d.Base::b` over `struct D : Base` of a namespace beside a `struct Base` of the file was
   `qualified_member_not_a_base` -- the name is looked up in the object's class first (`cpp_object_base_class/3`).
   `test/c/group196/E/vbinit1.cpp`, `vbinit2.cpp`. (1.6.196)
-- A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF ITS FULL EXPRESSION AND IS DESTROYED AT ITS END (1.6.196;
-  [class.temporary]/4, [stmt.expr]/1, [conv.rval]; `cpp_dropped/2` at an expression statement, a comma's left operand,
-  a for's init and step; `cpp_dropped_/2` through a cast to void, a comma's right operand and a conditional's arms,
-  each arm's under its flag, `cpp_dropped_arm/2`): `get(7);`, `(void)get(8);`, `(get(1), f());`, `c ? f() : g();` and
-  `for (...; get(i))` over a class with a destructor never ran it, in every version up to 1.6.195, with no word -- a
-  string or a vector that a function gave back leaked, a guard's release never came. The value initializes a hidden
-  `$tmp`, flagged and destroyed on unwinding as any temporary is. The words of the call itself, `ignoring return value
-  of function declared with pure attribute`, are asked of the call in its temporary (`ir_dropped_seen/2`), and the
-  safe part takes the assignment for the call that it is, by the temporary's name, `$tmpd_K` (`ck_stmt/3`,
-  `ck_expr/3`): `get(&x);` over a class that holds the pointer has no owner to name. `test/c/group196/E/dropval1.cpp`
-  to `dropval5.cpp`. (1.6.196)
 - A CLASS'S VALUE CAST TO ITS OWN CLASS IS THAT VALUE (1.6.196; [expr.static.cast]/4, [dcl.init.general]/16.6.1; the
   second clause of `cpp_cast_made/3`, the first of `cpp_temporary/4`): `f(static_cast<R>(get(1)))`, `(R)get(2)` and
   `R(get(3))` made a second object, by a move, one of the two destroyed by nothing, and `static_cast<R>(get(6)).id`
@@ -9285,13 +9274,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Temporaries and type names called
 
-- A CLASS'S VALUE THROWN AWAY IS DESTROYED (1.6.196; [class.temporary]/2, /4, [expr.context]/2; `cpp_dropped/2`): the value of a call that no
-  object takes -- at a statement, cast to void, left of a comma, in a for's first and last expression, a conditional's of two calls, through a
-  pointer, a class's table and a conversion function (`cpp_dtor_prvalue/3`) -- initializes a temporary `$tmpv_K` of its full expression where the
-  class has a destructor, destroyed at its end after the call's own temporaries were built and before they are destroyed. `lock(m);` over a function
-  that returns a guard ran no destructor, in every version up to 1.6.198, and each such call left its object's memory. The last statement of
-  GNU's statement expression is its value and no value thrown away (`'$value'(E)`). A for's first expression destroys its temporaries at its end,
-  not at the loop's. `test/c/group196/B/discarded1.cpp`. (1.6.196)
+- A CLASS'S VALUE THROWN AWAY IS DESTROYED (1.6.196; [class.temporary]/2, /4, [expr.context]/2; `cpp_dropped/2`): the
+  value of a call that no object takes -- at a statement, cast to void, left of a comma, in a for's first and last
+  expression, a conditional's of two calls, through a pointer, a class's table and a conversion function
+  (`cpp_dtor_prvalue/3`) -- initializes a temporary `$tmpv_K` of its full expression where the class has a destructor,
+  destroyed at its end after the call's own temporaries were built and before they are destroyed. `lock(m);` over a
+  function that returns a guard ran no destructor, in every version up to 1.6.198, and each such call left its object's
+  memory. The last statement of GNU's statement expression is its value and no value thrown away (`'$value'(E)`). A
+  for's first expression destroys its temporaries at its end, not at the loop's. A call through a file's pointer to a
+  function is one, `static_cast<void>(f())` is as `(void)f()`, and a conditional of one such call beside an object made
+  there or a throw, `c ? get(1) : R(2);`, has the call's value in a temporary under a flag, set where the arm is taken
+  (`cpp_dropped_arm/2`). The words of the call itself, `ignoring return value of function declared with pure attribute`,
+  are asked of the call in its temporary, at a statement, a comma's operand and an arm (`ir_unused_res/2`); the safe
+  part takes the assignment for the call that it is, by the temporary's name (`ck_stmt/3`): `get(&x);` over a class that
+  holds the pointer has no owner to name, and a call of a function that does not return ends its path.
+  `test/c/group196/B/discarded1.cpp`, `test/c/group196/E/dropval1.cpp` to `dropval5.cpp`, `unusedcall2.cpp`. (1.6.196)
 
 - `std::abs(double)` OVER <cstdlib> ALONE (1.6.196): libc++'s header declares `float fabs(float)` and no C `fabs`, and `__builtin_fabs(x)` of its
   `abs(double)` was desugared to a call of the name `fabs`, by the overload's type: `std::abs(-3.5)` was -3.5, with no word, in every version. A
@@ -12026,11 +12023,6 @@ is in `test/cpp/run/`.
   of a call's candidates too (`cpp_rc_records_apart/3`). An operator over a class of the program's that its member
   takes not has the words, where it was `not lowered yet: no_operator(+)` (`cpp_class_op_words/4`).
   `test/c/group196/E/opcand1.cpp` to `opcand3.cpp`. (1.6.196)
-- THE PROGRAM'S COMMA OPERATOR IS CALLED (1.6.196; [over.match.oper]/2, /3; `cpp_comma_call/3` at the comma's
-  expression): `(o, 1)` over a class with an `operator,(int)`, `(a, b)` beside a free one or a template of one, and
-  `(e1, e2)` over an enumeration were the built-in comma, in every version, with no word: a wrong value. It is asked
-  where an operand is of a class, a plain struct or an enumeration and none is void, a fold's comma too; where no
-  operator takes the operands the comma is C's. `test/c/group196/E/commaop1.cpp` to `commaop3.cpp`. (1.6.196)
 - AN ARGUMENT'S NAMESPACE IS ASKED BY A CALL IN A NAMESPACE THAT DECLARES THE NAME ITSELF (1.6.196;
   [basic.lookup.argdep]; `cpp_adl_key/3` in `cpp_adl_joined/4`): in `namespace b { int f(int); int g(Y y) { return
   f(y); } }`, Y of namespace `a` or derived from a class of it, `f` is keyed `b.f`, and the lookup asked a's key of
@@ -13140,10 +13132,13 @@ is in `test/cpp/run/`.
   operator over an enumeration operand (`cpp_enum_operator_call/4`); a rewritten candidate (`cpp_rewritten_cmp/4`);
   the refusal `no_operator(Op)`; else the plain form. (0.67, 0.94, 0.112)
 - THE PROGRAM'S `operator,` IS A COMMA'S WHERE IT TAKES THE OPERANDS ([over.match.oper]/2 and /9; `cpp_comma_two/5`):
-  `(a, b)` over `A operator,(A, B)` was the built-in comma, b's own value, with no word -- a wrong value built, in every version. The
-  tree nests a list to the left as the operator groups, `l = 1, 2, 3` as `((l = 1), 2), 3`: the left operand is desugared first, and the two are
-  the operator's where one of them is of a class or an enumeration that it takes; a left operand that stays the built-in comma gives its
-  last value to it (`cpp_comma_last/2`, `cpp_comma_put/3`). `commaop1.cpp`. (1.6.196)
+  `(a, b)` over `A operator,(A, B)` was the built-in comma, b's own value, with no word -- a wrong value built, in every
+  version. The tree nests a list to the left as the operator groups, `l = 1, 2, 3` as `((l = 1), 2), 3`: the left
+  operand is desugared first, and the two are the operator's where one of them is of a class or an enumeration that it
+  takes; a left operand that stays the built-in comma gives its last value to it (`cpp_comma_last/2`,
+  `cpp_comma_put/3`). `commaop1.cpp`. An operand of no value is none of an operator's, `(f(), w)` over a `void f()` and
+  a template of the operator (`cpp_void_value/1`), and an enumeration's operator is asked as a class's is.
+  `test/c/group196/E/commaop1.cpp` to `commaop4.cpp`. (1.6.196)
 - A member operator that is not exact for the arguments (`cpp_member_exact/2`) yields to a free operator that answers
   where the free one's parameters score at least the member's (`cpp_prefer_free/3`, 0.127; [over.match.best]: the members
   and the free functions are one set). Why: `cout << "hello"` is the free `const _CharT *` template, not the member over
@@ -22603,7 +22598,7 @@ in the first topic (The ccllib gate).
   `'__gnu__::warn_unused_result'` (1.6.125), and on a function of no value `attribute 'gnu::warn_unused_result' cannot
   be applied ...`, the scope `gnu` however written; these stand before GCC's `const` and `pure` words (1.6.113) where a
   function has both, and a conditional whose two arms are thrown away with no use says its last arm's words, a comma its
-  right operand's (`ir_unused_call/2`, 1.6.196: `f(1), pi(2);`, `f(1), (k ? pi(3) : ci(4));` and `pi(2) && ci(3);` said
+  right operand's (`ir_unused_res/2`, 1.6.196: `f(1), pi(2);`, `f(1), (k ? pi(3) : ci(4));` and `pi(2) && ci(3);` said
   nothing, C and C++; `test/c/group196/E/unusedcall1.c`), one whose first arm is a plain call none, as clang's
   `isUnusedResultAWarning` has it. A cast to void and a used value say none. A function of no value says none at its
   call, and at each of its declarations in the file `attribute 'warn_unused_result' cannot be applied to functions
