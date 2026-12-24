@@ -24,6 +24,7 @@ ccl_fflags_put([K-V|As], Bs, Ss0, Ss) :- ( select(K-_, Ss0, Ss1) -> true ; Ss1 =
 %% functions set no errno, and Android's x86-64 long double is the IEEE quad; the triple was taken as glibc's
 ccl_target_settings(A, T, Ss) :- atom(T), ( sub_atom(T, _, _, _, '-android') -> Ss0 = [android-L, errno-no], atomic_list_concat(Ps, '-', T), last(Ps, P), ( atom_concat(android, L0, P), atom_number(L0, L1), integer(L1) -> L = L1 ; L = 0 ), ( A == x86_64 -> Ss = [ldbl-128|Ss0] ; Ss = Ss0 )
     ; sub_atom(T, _, _, _, '-musl') -> Ss = [errno-no] ), !.
+ccl_target_settings(A, T, [bsd-[S, V], errno-no, pie-0, pic-0]) :- dr_bsd(T, A, S, V), !.   % FreeBSD's and NetBSD's (1.6.214)
 ccl_target_settings(_, _, []).
 %% a flag's settings, by its name whole, or by the text after its `='; fails for a flag that is no row
 ccl_fflag_settings(F, As) :- ccl_fflag(F, As), !.
@@ -219,6 +220,8 @@ ccl_fflag_macro(cmodel, M, _, [N-'1', '__code_model_small__'-'$undef']) :- membe
 ccl_fflag_macro(bti, yes, _, ['__ARM_FEATURE_BTI_DEFAULT'-'1']).
 ccl_fflag_macro(pac, yes, _, ['__ARM_FEATURE_PAC_DEFAULT'-'1']).
 ccl_fflag_macro(gcs, yes, _, ['__ARM_FEATURE_GCS_DEFAULT'-'1']).
+ccl_fflag_macro(bsd, [S, V], _, Ms) :- M0 = ['__linux__'-'$undef', '__linux'-'$undef', '__gnu_linux__'-'$undef', linux-'$undef', '_GNU_SOURCE'-'$undef', '__WINT_MAX__'-'2147483647', '__WINT_MIN__'-'(-__WINT_MAX__ - 1)', '__WINT_TYPE__'-int, '__WINT_UNSIGNED__'-'$undef'],
+    ( S == freebsd -> ( V =:= 0 -> R = 8 ; R = V ), C is R * 100000 + 1, atom_number(RA, R), atom_number(CA, C), Ms = ['__FreeBSD__'-RA, '__FreeBSD_cc_version'-CA, '__KPRINTF_ATTRIBUTE__'-'1', '__STDC_MB_MIGHT_NEQ_WC__'-'1'|M0] ; Ms = ['__NetBSD__'-'1', '__unix'-'$undef', unix-'$undef'|M0] ).
 ccl_fflag_level(L, T) :- ( L =:= 0 -> T = '$undef' ; atom_number(T, L) ).
 %% every setting of -ffast-math stands (clang's __FAST_MATH__), and those of -funsafe-math-optimizations
 ccl_fflags_fast(Ss) :- ccl_fflags_unsafe(Ss), forall(member(K, [nans, infs, errno]), memberchk(K-no, Ss)), \+ memberchk(rounding-yes, Ss).

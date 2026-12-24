@@ -2924,6 +2924,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A HEADER GIVEN AS THE INPUT IS CHECKED AND PREPROCESSED (1.6.214; `dr_header_ext/1`): `-fsyntax-only x.h`, `-E`, `-MM` and
   `-ast-dump` read it as a file of the command's language, clang's c-header, with no `#pragma once in main file`; it was
   `unknown kind of file`. A build of one is a precompiled header, refused by name. Fixture topic `hdrin`. (1.6.214)
+- FREEBSD, AND NetBSD ON x86-64, ARE TARGETS (1.6.214; `dr_bsd/4`, `ccl_target_settings/3`): `--target=x86_64-unknown-freebsd14` and `aarch64-unknown-freebsd14.1` build
+  the code of a Linux target with no PIE by default, under their own triple, and predefine clang's macros of the system -- `__FreeBSD__` with the triple's
+  version, 8 with none, `__FreeBSD_cc_version`, a signed wint_t, no `__linux__` and no C++ `_GNU_SOURCE` --; their headers are the sysroot's `/usr/include` and no
+  multiarch directory. They were refused by name. NetBSD on aarch64, OpenBSD, whose int64_t is a long long, mingw and riscv64 are still. Fixture topic `bsd`.
+  (1.6.214)
 - A TRIPLE THAT CLANG KNOWS AND THIS COMPILER DOES NOT BUILD FOR IS REFUSED BY NAME (1.6.214; `dr_arch_not_done/1`): `not
   lowered yet: the target 'riscv64-linux-gnu''`. `aarch64_be-linux-gnu` and `arm64_32-apple-watchos` passed by their first
   letters and built a little-endian program of 64-bit pointers with no word. Fixture topic `fwords`. (1.6.214)
@@ -29752,7 +29757,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   and the names of the helper functions are not clang's, which no other unit asks.
 - WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): -Wunused-macros; in C++
   -Wdeprecated-copy, -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
-  program's own headers and in an explicit specialization, and -Wshadow-field; a captured name that `is not required to be captured for this use`; and the order
+  program's own headers and in an explicit specialization, and -Wshadow-field; a type that the program writes with its
+  scope, `'std::size_t'`, and a library member's parameter by its class's typedef in -Wconversion's words, `'size_t'` here; a value converted for a reference; a captured name that `is not required to be captured for this use`; and the order
   of words of several kinds on one line.
 - WHAT THE MAC JOBS SHOWED AND 1.6.168 LEAVES (the run over 1.6.167, 50195993767; its log is the step's record. Of its
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's

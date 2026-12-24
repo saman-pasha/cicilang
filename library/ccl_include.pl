@@ -1802,9 +1802,10 @@ ccl_debian_llvm_roots(Ds) :-
     ;   Ds = [] ).
 ccl_own_include_dirs(Ds) :- ccl_library_dirs(Ls), findall(D, ( member(L, Ls), atom_concat(L, '/include', D) ), Ds).
 ccl_sdk_dirs(Ds) :- ccl_root(R), !,   % THE ROOT THAT THE COMMAND NAMES (1.6.174): a Darwin target's R/usr/include, a Linux target's multiarch directory, R/include and R/usr/include, as clang -E -v lists them
-    (   ccl_root_os(darwin) -> atom_concat(R, '/usr/include', D), Ds = [D]
+    (   ( ccl_root_os(darwin) ; ccl_bsd_target ) -> atom_concat(R, '/usr/include', D), Ds = [D]
     ;   ( nb_current('$ccl_target', target(A, linux, _)) -> true ; catch(ccl_host_arch(A), _, fail) ), ( A == arm64 -> Tr = 'aarch64-linux-gnu' ; Tr = 'x86_64-linux-gnu' ),
         atomic_list_concat([R, '/usr/include/', Tr], M), atom_concat(R, '/include', I), atom_concat(R, '/usr/include', U), Ds = [M, I, U] ).
+ccl_sdk_dirs(['/usr/include']) :- ccl_bsd_target, !.   % FreeBSD's and NetBSD's (1.6.214)
 ccl_sdk_dirs(Ds) :- ccl_cross_sysroot(R), !, atom_concat(R, '/include', D), Ds = [D, '/usr/include'].   % ANOTHER MACHINE'S C LIBRARY (0.131): the cross sysroot's headers, as clang --target searches them, and never this host's multiarch directory
 ccl_sdk_dirs(Ds) :-
     Ds = Ds1,   % $SDKROOT is a Darwin target's root (ccl_root/1, 1.6.174), and no directory of a Linux target's
@@ -1829,6 +1830,7 @@ ccl_root_os(O) :- ( nb_current('$ccl_target', target(_, O0, _)) -> O = O0 ; catc
 %% them sys/cdefs.h's -- reach the reader unexpanded, and every declaration wearing one is lost:
 %% `undeclared(printf)' for a two-line program. Both triplets are offered and ccl_existing_dirs
 %% keeps whichever is there, so macOS, where neither exists, is untouched.
+ccl_bsd_target :- nb_current('$ccl_target', target(A, _, T)), dr_bsd(T, A, _, _), !.
 ccl_multiarch_dirs(['/usr/include/x86_64-linux-gnu', '/usr/include/aarch64-linux-gnu']).
 ccl_existing_dirs([], []).
 ccl_existing_dirs([D|Ds], Es) :- ccl_existing_dirs(Ds, Es1), ( D = fw(D0) -> true ; D0 = D ), ( exists_directory(D0), \+ memberchk(D, Es1) -> Es = [D|Es1] ; Es = Es1 ).   % a framework directory too, fw(DIR) (1.6.175)
