@@ -271,3 +271,9 @@ enumconst|r|enumconst3.c|
 va-opt-hash|r|vaopthash1.c|
 va-opt-hash|w|vaopthash2.c|
 va-opt-hash|r|vaopthash3.cpp|-std=c++20
+libdecl|w|libdecl5.c|
+libdecl|w|libdecl6.c|
+libdecl|w|libdecl7.c|
+deptd|w|deptd2.c|
+deptd|w|deptd3.c|
+bforder|w|bforder2.c|
