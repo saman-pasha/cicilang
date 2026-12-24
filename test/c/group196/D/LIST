@@ -609,3 +609,9 @@ unusedwide|w|unusedwide2.cpp|
 semiclose|w|semiclose3.c|
 semiclose|w|semiclose4.cpp|
 stopmore|w|stopmore4.cpp|-ferror-limit=0
+slip|w|slip1.c|-ferror-limit=0
+slip|w|slip2.cpp|-ferror-limit=0
+slip|w|slip3.c|
+slip|w|slip4.cpp|
+slip|w|slip5.c|
+typokw|w|typokw2.cpp|
