@@ -21630,6 +21630,14 @@ in the first topic (The ccllib gate).
   memory, freed, then given a global array and freed again were each built, and each run aborted in `free`.
   `test/c/safe/free_lit.c`, `free_glob.c`, `free_direct.c`, `statret_free.c`, `own_static.c`, `own_lit.c`, `take_own.c`
   and `assign_static.c`, in C and as C++. (0.294)
+- AN ARRAY MEMBER OF WHAT A PARAMETER POINTS TO, GIVEN BACK, IS A PLACE IN THE CALLER'S OBJECT (1.6.214; C17
+  6.3.2.1/3; `ck_param_places/1`, `ck_array_part/2`, `ck_param_part/2`, `'$ck_param_places'`): `static char *at(struct
+  arena *a, int n) { return a->buf + n; }` was read as a plain slot's value, which nothing ends, so `char *q = at(a,
+  3); free(a); q[0]` and `return at(&local, 1);` were built. The call's value borrows what the argument does, through
+  a pointer's or a reference's member, a member of one, an element, a row, a dereference, a cast, a sum and a
+  conditional's arm; a pointer read out of a member, `return b->name;`, and an element of what a member points to stay
+  as they were. `placeres1.c`, `placeres2.c`, `placeresp1.cpp`; refused, `placeres_bad1.c` to `placeres_bad9.c`,
+  `placeresp_bad1.cpp`, `placeresp_bad2.cpp`. (1.6.214)
 - A COMPOUND LITERAL OF A BLOCK IS AN OBJECT OF THE BLOCK (1.6.31; C17 6.5.2.5/5; `ck_borrows_from/3`): its address, and
   an array's value, which decays to its first element's, are a borrow of `a compound literal`, which no owner takes, no
   free consumes and no return gives out, as a local's -- `free(&(int){ 7 })`, `own int *o = (int[]){ 1, 2 }; free(o);`
@@ -21780,6 +21788,14 @@ in the first topic (The ccllib gate).
   `test/ccllib/safe/borrow_into_call_vector.c`. THROUGH A POINTER TO THE OWNER, A PARAMETER, A COPY OF ONE AND A C++
   LOCAL REFERENCE TOO (0.303, the bullet below): `grow(pv, data(*pv))` over `pv = &v`, the finding's form through a
   pointer, built and read the freed buffer. (0.293, 0.303, 1.6.138)
+- **THE FIELDS OF AN OBJECT OF STATIC STORAGE THAT ITS ADDRESS HANDS** (1.6.214; `ck_handed_static/5`,
+  `ck_static_under/3`): a file's object that holds a vector, and a static local's, are slots of the program's, whose
+  borrows a call of a function that stores into them by name ended; one that is handed the object's address ended
+  none: `static struct bag g; int *p = &g.v[0]; add(&g, 2); *p` over `push(b->v, x)`, the member function's `g.add(2)`
+  in C++ and `twice(&g, &g.v[0])` read the block that the callee's push may have moved, each with no word. Such a call
+  ends the borrows of the fields that its parameter's body may replace, those that it leaves stay (`ck_lv_split/7`),
+  and a result tied to such an object borrows the field that it comes from. `statfield1.c`; refused,
+  `statfield_bad1.c`, `statfield_bad2.c`, `statfieldp_bad1.cpp`, `staticobj_bad1.cpp`. (1.6.214)
 - **A PLACE THROUGH A LOCAL POINTER OR A LOCAL REFERENCE IS THE PLACE IT NAMES** (0.303; the forms beside the Ambitious
   session's finding 36; `ck_resolved_key/3` over `ck_resolve/3`, 0.217's door): the check's state holds an object's own
   fields under the object's key, `v.data`, and a local pointer's own key holds none, so a place written through a local
@@ -23082,6 +23098,11 @@ in the first topic (The ccllib gate).
   global was built, a pointer into a dead array, and so was a read of `end` after the string's free.
   `test/c/run/outmemory.c`, as C++ too, and `test/c/run/outparam.c` keep what stays; refused,
   `test/c/safe/out_strtol_global.c`, `out_strtol_freed.c`, `out_save_global.c`, `out_save_null_keeps.c`. (1.6.128)
+- ... A RECORD THAT A REFERENCE NAMES IS COPIED, WHAT IT HOLDS AND NEVER ITS ADDRESS (1.6.214; [class.copy.assign]/12;
+  `ck_flow_record/1`, `ck_fl2_root/4`): `static void swap_(S &a, S &b) { S t = a; a = b; b = t; }` over a struct with
+  a `const char *` left each object holding the other's address, and `*h = s;` after it was `a borrow stored where it
+  cannot be followed: 't'`. What the objects hold is the rule above's, through a local that a reference binds and
+  whose address nothing took too. `refswap1.cpp`, `wholep1.cpp`; refused, `refswap_bad1.cpp`. (1.6.214)
 - AN OWN PARAMETER'S VALUE IS NO BORROW (1.6.5; `ck_flow_value/3`): the call moves the caller's owner into it, so its
   store is the owner's and no flow -- `put(b)` over `size_t put(own blk *b) { slot[0] = b; return 1; }` was
   `borrow_stored` in C++, and taken in C and as `put(move(b))`; so was a chain of two such calls, and ccllib's own text
@@ -23102,7 +23123,19 @@ in the first topic (The ccllib gate).
   the allocator was made of and by what a pointer to one was given: `new_delete_resource()`'s block is new memory, which
   deallocate frees and whose leak is refused; a parameter's is a borrow of the parameter, a local monotonic buffer's one
   of the buffer; any other's, `get_default_resource()`'s, nobody's. A block given back is freed, whoever's it was, so a
-  read after `r.deallocate(p, 16)` is `use after free`. `pmr1.cpp`; refused, `pmr_bad1.cpp` to `pmr_bad3.cpp`. (1.6.214)
+  read after `r.deallocate(p, 16)` is `use after free`. `pmr1.cpp`; refused, `pmr_bad1.cpp` to `pmr_bad3.cpp`.
+  WHAT IS GIVEN BACK IS A RESOURCE'S BLOCK (`ck_pool_block/2`, `ck_lib_derived/2`): a plain parameter, a plain slot and an
+  array are none, as `free` takes none -- `static void give(std::pmr::memory_resource *r, int *p) { r->deallocate(p, 16); }`
+  was built, and two calls of it freed one block twice; `own int *p` says that the call takes the block. `pmr_bad4.cpp`. (1.6.214)
+- THE PROGRAM'S OWN ALLOCATOR CLASS AND ITS OWN MEMORY RESOURCE (1.6.214; [allocator.requirements.general],
+  [mem.res.private]; `ck_own_deallocs/1`, `ck_own_dealloc/2`, `ck_asks_memory/1`): a class's `allocate` and
+  `deallocate`, and a `do_allocate` and `do_deallocate` over `std::pmr::memory_resource`, are a pair, and the block
+  that the second is given is the first's. `void deallocate(T *p, std::size_t) { ::operator delete(p); }` was `a
+  borrow consumed: 'p'`, so no class of the program's could be a `std::vector`'s allocator, and `a.deallocate(q, 3)`
+  left q `not consumed`. Where the first's body asks for new memory -- malloc's, operator new's, `std::allocator`'s, a
+  resource's --, the second's p is new memory at the entry, which every road gives back, and a call of it frees its
+  argument; where it does not, an arena's, a free of p is refused as before. `ownalloc1.cpp` to `ownalloc4.cpp`,
+  `pmr2.cpp`, `pmr3.cpp`; refused, `ownalloc_bad1.cpp` to `ownalloc_bad4.cpp`. (1.6.214)
 - A class's TABLE POINTER, `$vptr`, is static storage, never memory the check follows (`ck_carries_/1`; 0.127). Why: `V v
   = V();` of a polymorphic class was refused `untied`, a struct by value carrying a pointer given a fresh value. A store
   into it is no assignment the check follows either (0.172; `ck_vptr_slot/1`, the first `assign` clause of `ck_expr/3`,
@@ -23204,7 +23237,8 @@ in the first topic (The ccllib gate).
   `ck_place_returned/1`, `ck_held_place/1`): `Bag &get() { return in; }` was `a borrowed struct's own field not whole at
   the return`, and `Bag &ref() { return g0; }` over a global `a struct with an own array held by value`; a local's or a
   parameter's is refused, `a borrow leaves the function`. A place in the object itself is asked, or in what a pointer's
-  name points to; an element of an own array keeps its own rule. `test/c/group196/H/refret1.cpp` to `refret3.cpp`;
+  name points to; an element of an own array keeps its own rule, and `return *this;`, `return b[i];` and a
+  conditional of two copy nothing (`ck_ref_result/0`). `test/c/group196/H/refret1.cpp` to `refret4.cpp`;
   refused, `refret_bad1.cpp` to `refret_bad3.cpp`. (1.6.214)
 - `delete[] p` OVER A CLASS WITH A DESTRUCTOR DESTROYS EVERY ELEMENT BEFORE THE BLOCK IS GIVEN BACK (1.6.214;
   [expr.delete]/6; a clause of `ck_stmt` over `cpp_delete_array/3`'s loop): the elements' own fields are gone, as
