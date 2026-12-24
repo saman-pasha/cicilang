@@ -84,3 +84,4 @@ nstmpl|f|explno.cpp|
 nstmpl|e|twotmpl.cpp|
 nspace|e|nstypes.cpp|
 nspace|r|tdscoped.cpp|
+copythru|f|copythru.c|

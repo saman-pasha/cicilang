@@ -21299,8 +21299,11 @@ in the first topic (The ccllib gate).
   `member_by_hand.c`, `elem_by_hand.c`, `ptr_by_hand.c`, `global_by_hand.c`, `gmember_by_hand.c` over `autodrop.pl`, and
   in C++ `test/cpp/dropclass_local.cpp`), where the hand drop through a borrowing pointer was taken before and freed
   twice; a destructor's body that drops its own member is `use after move` at the destructor's own drop of it
-  (`test/cpp/dropclass_dtor.cpp`); `dropped_copied`, one copied whole where the reader did not move it, a statement
-  expression's value (`ck_dropped_copy/3`, in `ck_move_out/4` and `ck_fill/6`; `drop_copied.c`); `dropped_field`, an
+  (`test/cpp/dropclass_dtor.cpp`); `dropped_copied`, one copied whole where the reader did not move it
+  (`ck_dropped_copy/3`, in `ck_move_out/4` and `ck_fill/6`; a statement expression's value is moved since 1.6.214), and
+  `owner_copied`, one read through its own address, `*&a` and `(&a)[0]`, or through a pointer of a statement expression's
+  own block, which were built and freed twice with no word in every version (`ck_borrowed_ptr/2`, `ck_borrowed_owner/2`;
+  `drop_copied.c`, `copythru.c`; 1.6.214); `dropped_field`, an
   owner inside one taken out -- freed, moved, handed to an own parameter, returned (`ck_dropped_field/3`;
   `drop_field.c`); `dropped_temporary`, a call's value whose type has a drop thrown away by an expression statement or a
   cast to void, or a member read off it, in a type macro's own text, which is read before its instance is known
