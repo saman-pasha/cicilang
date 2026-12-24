@@ -4129,7 +4129,7 @@ dr_ir_warnings_([], _, _).
 dr_ir_warnings_(Ws, F0, _) :- nb_current('$dr_dry', D), D \== no, !, ( D == collect -> nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [warns(Ws, F0)|Cs]) ; true ).   % words about a stop, asked and not said (1.6.196, dr_collect/3)
 dr_ir_warnings_([w(err(E, Nt), P, _)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$ir_fail_file', P), nb_setval('$dr_err_last', Last), dr_report(F0, E), nb_setval('$dr_err_last', none), dr_error_note(F0, E, Nt), nb_setval('$ir_fail_file', none), dr_ir_warnings_(Ws, F0, F).   % an error that the build went on from (1.6.196, library(ccl_recover))
 dr_ir_warnings_([w(mnoted(X, Ns0), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), dr_inc_again(Ns0, Ns), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).   % a word of the tokens with the bodies in place, its macro's note with it (1.6.167, dr_xscan_new/4)
-dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ), catch(dr_bf_place(F, L, N, I, Ns, It), _, fail), !,   % a bit-field's word at its item (1.6.196)
+dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ), ( X = bfi(X0) -> true ; X0 = X ), arg(2, X0, V), catch(dr_bf_place(F, L, N, I, Ns, V, It), _, fail), !,   % a bit-field's word at its item (1.6.196)
     (   dr_bf_true(X, _), dr_true_first(It), catch(pp_macro(true, obj, _), _, fail), \+ catch(dr_obj_define_line(F, true, _), _, fail) -> true
     ;   dr_first_line(It, L1), ( It = [tok(id, M, _)|_], catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_chain(F, M, Mn), _, fail) -> true ; Mn = none ),
         nb_setval('$dr_mnote', Mn), dr_ir_warning(F, Last, X, L1), nb_setval('$dr_mnote', none) ),
@@ -4944,7 +4944,8 @@ dr_value_after([tok(p, ')', _)|R]) :- !, dr_value_after(R).
 dr_value_after([tok(p, P, _)|_]) :- memberchk(P, [';', ',', '}']).
 dr_macro_value(M, V) :- dr_macro_number(M, X), ( number(V) -> V0 = V ; atom(V), atom_number(V, V0) ), X =:= V0.
 dr_macro_number(M, X) :- dr_macro_eval(M, X), number(X).
-dr_macro_eval(M, X) :- pp_macro(M, obj, Body), pp_expand_all(Body, T2), pp_normalize(T2, T4), phrase(ccl_cond_expr(E), T4, []), ccl_const_eval(E, X).
+dr_macro_eval(M, X) :- pp_macro(M, obj, Body), dr_toks_eval(Body, X).
+dr_toks_eval(Ts, X) :- pp_expand_all(Ts, T2), pp_normalize(T2, T4), phrase(ccl_cond_expr(E), T4, []), ccl_const_eval(E, X).
 %% THE NOTE IS THE MACRO'S THAT WRITES THAT VALUE (1.6.167): since a header's macro has its place (dr_obj_define_at/4), the one
 %% macro at a value place of the line is no longer the file's own alone, and `struct B g = { true, 1, 1 };' said `expanded
 %% from macro 'true'' of the word of its third item, a plain 1. The line's one macro writes no note of a word whose value is
@@ -4986,14 +4987,20 @@ dr_true_at(Ts, L, item(_, I)) :- integer(I), append(_, [tok(p, '{', L0)|R], Ts),
 %% THE ITEM OF A BIT-FIELD IN ITS STATEMENT'S BRACES (1.6.196; C17 6.7.9/17): each brace of the statement gives its items their members, a designator
 %% `.two = 1' its own and the next item the member after it, and the item of the member N, its I-th, is the word's place and what `true' is asked of.
 %% The brace's I-th item was taken, so `{ .two = 1, true }' said two words for clang's one, and none stood at an item of a later line. Where the
-%% statement has several such items that are not alike, the older places stand
-dr_bf_place(F, L, N, I, Ns, It) :- integer(L), dr_tok_file(F, Ts), dr_bf_from(Ts, L, Ts1), dr_bf_statement(Ts1, L, Ss),
-    findall(X, ( append(_, [tok(p, '{', _)|R], Ss), dr_bf_closed(R, 0), dr_brace_items(R, 0, [], Is), \+ member([tok(p, '[', _)|_], Is), dr_bf_member(Is, 0, Ns, N, I, X), \+ X = [tok(p, '{', _)|_] ), [It|Its]), dr_first_line(It, L1), \+ ( member(X, Its), ( X == It -> fail ; \+ dr_alike(X, It, L1) ) ).
+%% statement has several such items that are not alike, the older places stand. The K-th word of the value V on a line of several such statements is the K-th
+%% one's (1.6.214): `struct T c = { .two = 300 }; struct T d = { .two = M };' said both at the first, with no note of M
+dr_bf_place(F, L, N, I, Ns, V, It) :- integer(L), dr_tok_file(F, Ts), dr_bf_from(Ts, L, Ts1), findall(X, ( dr_bf_statement(Ts1, L, Ss), dr_bf_stated(Ss, N, I, Ns, X), \+ dr_bf_other_value(X, V) ), Its),
+    (   Its = [_, _|_], \+ ( member(X, Its), \+ dr_bf_valued(X, _) ) -> dr_vl_next(F, L, bfp(N, V), K), ( nth1(K, Its, It) -> true ; last(Its, It) )
+    ;   Its = [It|_], dr_first_line(It, L1), \+ ( member(X, Its), ( X == It -> fail ; \+ dr_alike(X, It, L1) ) ) ).
+dr_bf_stated(Ss, N, I, Ns, X) :- append(_, [tok(p, '{', _)|R], Ss), dr_bf_closed(R, 0), dr_brace_items(R, 0, [], Is), \+ member([tok(p, '[', _)|_], Is), dr_bf_member(Is, 0, Ns, N, I, X), \+ X = [tok(p, '{', _)|_].
+dr_bf_other_value(X, V) :- number(V), dr_bf_valued(X, Y), Y =\= V.
+dr_bf_valued(X, V) :- catch(dr_toks_eval(X, V), _, fail), number(V).
 dr_alike([tok(K, V, L)|_], [tok(K, V, _)|_], L).
 dr_bf_from([tok(K, V, L0)|Ts], L, Ts1) :- ( integer(L0), L0 >= L -> Ts1 = [tok(K, V, L0)|Ts] ; dr_bf_from(Ts, L, Ts1) ).
 %% the statements of the line, each to its `;', and a brace that the statement closes
 dr_bf_closed([T|Ts], D) :- ( D == 0, T = tok(p, '}', _) -> true ; dr_tok_depth(T, D, D1), dr_bf_closed(Ts, D1) ).
-dr_bf_statement(Ts, L, Ss) :- append(Ss0, [tok(p, ';', _)|R], Ts), !, ( Ss = Ss0 ; R = [tok(_, _, L1)|_], L1 == L, dr_bf_statement(R, L, Ss) ).
+dr_bf_statement(Ts, L, Ss) :- append(Ss0, [tok(p, ';', _)|R0], Ts), !, ( Ss = Ss0 ; dr_bf_past(R0, R), R = [tok(_, _, L1)|_], L1 == L, dr_bf_statement(R, L, Ss) ).
+dr_bf_past(Ts, R) :- ( Ts = [tok(p, '}', _)|Ts1] -> dr_bf_past(Ts1, R) ; R = Ts ).
 dr_bf_member([It0|Is], K, Ns, N, I, X) :-
     ( It0 = [tok(p, '.', _), tok(id, M, _)|R0] -> nth0(K1, Ns, M), ( R0 = [tok(p, '=', _)|It] -> true ; It = [tok(p, '{', 0)] ) ; K1 = K, It = It0 ), !,
     ( K1 =:= I, It = [_|_], X = It ; K2 is K1 + 1, dr_bf_member(Is, K2, Ns, N, I, X) ).
