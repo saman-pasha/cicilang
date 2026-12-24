@@ -464,6 +464,10 @@ cpp_range_call_array(Ctx, R, AT) :- ( R = call(_, _) -> true ; R = index(O, _), 
 cpp_range_call_array(_, R, AT) :- R = call(_, _), catch(cpp_call_ret_type(R, RT0), _, fail), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none.
 cpp_range_call_type(call(id(F), _), RT) :- atom(F), ccl_declared(F, fn(RT, _, _)), !.
 cpp_range_call_type(R, RT) :- ccl_type_of(R, RT), RT \== unknown.
+%% ... AND AN AUTO REFERENCE OVER THE ARRAY MEMBER OF A CONST OBJECT IS A REFERENCE TO CONST (1.6.215; cpp_auto_ref_const/3): `for (auto &r : m)' in a
+%% const member function, whose element is const (cpp_obj_const/2), was `int (&)[3]' and refused, `binds_const(r)'
+cpp_range_const(T, R, T1, T2) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_auto_result(T), !, cpp_auto_ref_const(index(R, int(0)), T1, T2).
+cpp_range_const(_, _, T, T).
 %% A RANGE-FOR OVER AN ARRAY WHOSE VARIABLE IS DEDUCED HAS THE ELEMENT'S TYPE BEFORE ITS BODY IS WALKED (1.6.214; [stmt.ranged]/1,
 %% [dcl.type.auto.deduct]/4): `for (auto p : ps) s += p.sum();' over `P ps[2]', and `for (auto p : pp) p->sum();' over `P *pp[2]', were
 %% `no member named 'sum' in 'P'' in the program's words, since the walk of the body knew p by `auto' alone, and `f(x)' of an overloaded
@@ -915,7 +919,7 @@ cpp_range_type(rref(Q, base(_, [auto])), ET, ref(Q, ET)) :- !.
 cpp_range_type(T, _, T).
 %% the loop's name of a class, over an array's elements of another type, or by value (1.6.196)
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
-        cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_unref(T1, TU),
+        cpp_type(T0, T), cpp_range_type(T, ET, T1a), cpp_range_const(T, RX, T1a, T1), ccl_unref(T1, TU),
         ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C), TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ), _, fail), !.
 cpp_lvalue(id(_)).
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
@@ -2369,12 +2373,14 @@ cpp_zero_of(T, Z) :- ( nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, R
 %% (cpp_member_from), else from the object's type; a member with no item takes its own ([dcl.init.aggr]/5.1)
 %% BRACES AROUND A VALUE OF THE AGGREGATE'S OWN CLASS, or of one derived from it, COPY IT ([dcl.init.list]/3.2; 1.6.196): `P b{ a };' over `struct P { int n; std::string s; }' was `assigning to 'int' from incompatible type 'P'',
 %% `R g2{ g };' of a plain struct at file scope `no viable conversion from 'R' to 'int''. An object's, a member's and a temporary's
-cpp_own_braces(T, I, E) :- nonvar(I), I = init([item(Ds, E)]), ( Ds == [] ; Ds == none ), nonvar(E), E \= init(_), !, cpp_own_class_value(T, E).
+cpp_own_braces(T, I, E) :- nonvar(I), I = init([item(Ds, E)]), ( Ds == [] ; Ds == none ), nonvar(E), E \= init(_), !, cpp_own_t(T, T1), cpp_own_class_value(T1, E).
+%% ... the type as the scope has it: `dd::B<int> b = { 3 };' beside a class B of the file's own asked the instance by its bare name, `template_without_body('B')' (1.6.215)
+cpp_own_t(T, T1) :- nonvar(T), ( catch(cpp_type(T, T0), error(not_lowered(_), _), fail) -> T1 = T0 ; T1 = T ).
 cpp_own_class_value(T, E) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), ( cpp_own_named(E, T1) -> cpp_class_of_type(T1, D) ; cpp_class_of_type_of(E, D) ), ( D == C -> true ; cpp_derives(D, C) ), !.
-cpp_own_class_value(T, E) :- nonvar(T), catch(once(ccl_resolve_type(T, base(_, [struct(N, _)]))), _, fail), ( cpp_own_named(E, T1) -> true ; catch(ccl_type_of(E, T1), _, fail) ), T1 \== unknown, ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, base(_, [struct(N1, _)]))), _, fail), N1 == N.
+cpp_own_class_value(T, E) :- catch(once(ccl_resolve_type(T, T0)), _, fail), T0 = base(_, [struct(N, _)]), ( cpp_own_named(E, T1) -> true ; catch(ccl_type_of(E, T1), _, fail) ), T1 \== unknown, ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, T3)), _, fail), T3 = base(_, [struct(N1, _)]), N1 == N.   % the type first, the pattern after (1.6.215): asked by the pattern, an enumeration's name answered a struct, and `return {C::y};' lost its word of a scalar's braces
 cpp_own_named(braced_temp(call(id(N), _)), base([], [typedef(N)])) :- atom(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % `R{ 3, 4 }', a type's name and braces
 %% ... and those of a list's items, an array's elements' and a record's members', inside it: `R ar[2] = { { g }, g };', `Z z{ 1, { g } };'
-cpp_own_lists(T, I, I1) :- nonvar(I), I = init(Is), is_list(Is), member(item(_, V), Is), nonvar(V), V = init(_), !, cpp_own_list(T, I, I1), I1 \== I.
+cpp_own_lists(T, I, I1) :- nonvar(I), I = init(Is), is_list(Is), member(item(_, V), Is), nonvar(V), V = init(_), !, cpp_own_t(T, T1), cpp_own_list(T1, I, I1), I1 \== I.
 cpp_own_list(T, I, E) :- cpp_own_braces(T, I, E0), !, E = E0.
 cpp_own_list(T, init(Is), init(Js)) :- ( cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_class_l(C, cls(_, Ms, _, _, _)), K = ms(Ms) ; catch(once(ccl_resolve_type(T, R)), _, fail), ( R = arr(_, E) -> K = el(E) ; ccl_members_of(R, Ms), K = ms(Ms) ) ), !, cpp_own_items(Is, K, Js).
 cpp_own_list(_, I, I).
