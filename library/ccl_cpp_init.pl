@@ -664,6 +664,7 @@ cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es])
     ;   cpp_replace_ids(X0, Seen, X1), catch(ccl_const_eval(X1, V0), _, fail) -> V = V0, X = X0
     ;   cpp_replace_ids(X0, Seen, X1), cpp_ub_during(L, catch(( cpp_expr(none, X1, X2), ( cpp_watched_value(X2, V0) -> true ; cpp_const_int(X2, V0) -> true ; cpp_eval_asked(X2), fail ) ), _, fail), Rd, U), ( cpp_ub_refused(U, L, ['expression is not an integral constant expression']) -> fail ; Rd == yes ), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
+    ;   ck_sub_term(Y, X0), nonvar(Y), Y = call(id('__builtin_offsetof'), YAs), catch(cpp_trait('__builtin_offsetof', YAs, _), YE, true), nonvar(YE), YE = error(not_lowered(YW), _) -> cpp_refuse(L, YW)   % (1.6.214)
     ;   nb_current('$cpp_eval_why', why(_, _, _)), cpp_eval_said(L, ENs) -> cpp_refuse(L, with_notes(enumerator_not_constant(M), ENs))
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),
     ccl_en_add([M-V]),
@@ -1684,6 +1685,11 @@ cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = r
 %% line, in the program's code (1.6.89; it was `not lowered yet: expr(ctor(...))'); a copy from the class's own value is a
 %% constructor's, as cpp_paren_aggregate/2 has it
 cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ As = [init(_)], \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse(L, W).
+%% ... AND A BRACED LIST FOR A CLASS THAT IS NO AGGREGATE, one with a data member or a base that is not public, or from C++20 with a constructor that it declares
+%% ([dcl.init.aggr]/1, [dcl.init.list]/3; 1.6.214): `struct B { int a; private: int b; }; B b{1, 2};' was the list of an aggregate and wrote b, where clang++ says that no
+%% constructor takes it; `B b{}' and a list of one value of the class itself are constructors'
+cpp_braces_barred(L, T0, init(Is)) :- Is = [_|_], nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), cpp_sl_class(R, C), \+ cpp_lib_class(C), ( cpp_class_of_type(R, C) -> cpp_aggregate_class(C) ; true ), cpp_agg_barred(C, R),
+    findall(A, member(item([], A), Is), As), length(As, N), length(Is, N), \+ ( As = [A1], ( A1 = init(_) ; cpp_derived_value(As, C) ; \+ cpp_aggregate_args(As, T) ) ), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( L == prog -> cpp_refuse_prog(W) ; cpp_refuse(L, W) ).
 cpp_paren_list_vars([var(N, T0, ctor([init(Is)]))|Vs], [var(N, T0, init(Is))|Vs]) :- cpp_paren_list_agg(T0), !.
 cpp_paren_list_vars([V|Vs], [V|Ws]) :- cpp_paren_list_vars(Vs, Ws).
 cpp_paren_list_agg(T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), !.

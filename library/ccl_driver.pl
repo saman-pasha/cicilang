@@ -2793,9 +2793,9 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_inc_node/2)
-dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), atomic_list_concat([K, ' ', Tag], KT),
+dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag ; atomic_list_concat([K, ' ', Tag], KT) ),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
-    ( catch(dr_tag_line(F, K, Tag, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
+    ( member(K1, [K, struct, class, union]), catch(dr_tag_line(F, K1, Tag, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
     dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
@@ -2979,6 +2979,9 @@ dr_value_text(fn_assign(T), ['non-object type ''', T, ''' is not assignable']). 
 dr_value_text(arr_assign(T), ['array type ''', T, ''' is not assignable']).   % an array assigned (1.6.76)
 dr_value_text(member_ref_ptr(T), ['member reference type ''', T, ''' is a pointer; did you mean to use ''->''?']).   % a member that its object's type does not have (1.6.76)
 dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is not a structure or union']).
+dr_value_text(offsetof_kind(record, A), ['offsetof requires struct, union, or class type, ''', A, ''' invalid']).   % C++ (1.6.214, cpp_offset_ask/2); C's are the read's
+dr_value_text(offsetof_kind(array, A), ['offsetof requires array type, ''', A, ''' invalid']).
+dr_value_text(offsetof_bits(N), ['cannot compute offset of bit-field ''', N, '''']).
 dr_value_text(member_ref_none(N, T0), ['no member named ''', N, ''' in ''', T, '''']) :- ( catch(ir_std_sugar(T0, T, _), _, fail) -> true ; T = T0 ).
 dr_value_text(redef(N), ['redefinition of ''', N, '''']).   % a for's declaration declared again in its body's own block (1.6.76)
 dr_value_text(case_float(A), ['integer constant expression must have integer type, not ''', A, '''']).   % a case value of no constant (1.6.77)
@@ -5130,9 +5133,11 @@ dr_hint(_, []).
 %% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
 dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
+dr_refusal_notes(M, H, L) :- dr_offset_text(M), catch(dr_word_notes(H, L, '__builtin_offsetof', Ns), _, fail), forall(member(Nt, Ns), dr_mnote_one(Nt)), fail.   % the macro that writes the offsetof (1.6.214)
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(M, H, L) :- sub_atom(M, 0, _, _, 'restrict requires a pointer'), catch(dr_word_notes(H, L, restrict, Ns), _, fail), Ns \== [], !, forall(member(Nt, Ns), dr_mnote_one(Nt)).   % a qualifier that a macro writes (1.6.196)
 dr_refusal_notes(_, _, _).
+dr_offset_text(M) :- atom(M), member(X, ['no member named ', 'offsetof requires ', 'cannot compute offset of ']), sub_atom(M, 0, _, _, X), !.
 %% ... said by the read's notes already (1.6.196): an evaluation's own are the same
 dr_ref_noted(M, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, _), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !.
 dr_ref_text(case_nonconst_cpp, 'case value is not a constant expression').

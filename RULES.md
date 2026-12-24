@@ -14892,6 +14892,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### The constexpr function evaluator
 
+- THE ERRORS OF AN `offsetof` (1.6.214; C17 7.19/3, [support.types.layout]/1, clang's Sema::BuildBuiltinOffsetOf): a member that the record has not, `no member
+  named 'b' in 'S'`, a step into a type that is no record or no array, `offsetof requires struct, union, or class type, 'int' invalid` and `offsetof requires
+  array type, 'int' invalid`, and a bit-field, `cannot compute offset of bit-field 'f'` with `bit-field is declared here`, the first of the designator's, with the
+  note of a macro that writes it. C's are the read's (`ccl_offset_checked/4`), which goes on with a zero; C++'s the desugaring's (`cpp_offset_ask/2`), an instance's
+  and an enumerator's too, and an incomplete class's. They were `not lowered yet: offsetof(...)`, `use of undeclared identifier` at the member's name or, thrown
+  away, no word at all; and in C++ a member of a base and of an anonymous union were refused (`cpp_offset_in/4`). A CLASS OF NO STANDARD LAYOUT is clang++'s
+  -Winvalid-offsetof, `'offsetof' on non-standard-layout type 'D'` (`cpp_offset_words/1`). The lists' topic `offsetof`. (1.6.214)
 - A call folds through the evaluator first ([dcl.constexpr]; `cpp_eval_fn/3`, `cpp_eval_args/4`, `cpp_eval_call/5`),
   over an emitted instance (`'$cpp_out'(Name, Item)`) or the program's own desugared function or method
   (`'$cpp_ownfn'(Name, Function)`), each found by its NAME, the first argument (0.165: an emitted item that is no
@@ -17829,6 +17836,15 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   `cpp_implicit_lifetime/1`) hold for a scalar, an array, an aggregate class whose destructor is not user-provided, and a
   class trivial in its constructors and its destructor. `__is_aggregate` holds for a plain struct or union too, no
   registered class: `std::is_aggregate_v<P>` of `struct P { int x; double y; };` was 0. `ftm17b.cpp`, `ftm23.cpp`.
+- A TYPE'S LAYOUT AND AGGREGATE TRAITS ARE THE STANDARD'S (1.6.214; [class.prop]/3, [basic.types.general]/9, [dcl.init.aggr]/1; `cpp_standard_layout/1`,
+  `cpp_agg_barred/2`): `__is_standard_layout` answered for a trivial class, so that `struct A { A(); int x; }` was none and a class of two accesses, of a reference
+  member, of data members in two classes of its hierarchy or of a base that its first member's type repeats was one. It is a class of no virtual function and no
+  virtual base, whose data members have one access and standard-layout types, all of them in one class of the hierarchy, each base type once and none the type of the
+  first member (a union's each member), of that one's first and so on. `__is_pod` is `__is_trivial` and that, a trivial class may have a deleted default constructor,
+  a closure is trivial from C++20 and void is none of them. `__is_aggregate` is false of a class with a data member or a base that is not public, with a base's
+  constructors inherited, of a closure and, from C++20, of a class that declares a constructor. AND BRACES FOR SUCH A CLASS are a construction that no constructor
+  takes (`cpp_braces_barred/3`): `struct B { int a; private: int b; }; B b{1, 2};` wrote b, an object of a file, of a block and a temporary; a plain union's
+  accesses the registration notes not, and `new B{1, 2}` stays. The lists' topics `layout` and `aggbar`. (1.6.214)
 - `__is_class` of a NESTED class known by name, registered or not (no union), is true (0.132; `cpp_nested_class_named/1`):
   lazy_split_view's iterator holds `struct value_type : view_interface<value_type>`, whose base asks `is_class_v` of it
   while it registers -- refused, the iterator's registration stopped before its friends, and `it != end` had no operator.

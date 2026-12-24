@@ -390,3 +390,14 @@ ginitptr|w|ginitptr1.c|
 initlive|w|initlive1.c|
 charlist|r|charlist1.c|
 charlist|r|charlist2.c|
+offsetof|w|offsetof1.c|
+offsetof|w|offsetof2.cpp|
+offsetof|r|offsetof3.cpp|
+offsetof|w|offsetof4.cpp|
+layout|r|layout1.cpp|
+layout|r|layout1.cpp|-std=c++20
+layout|r|layout2.cpp|
+layout|r|layout2.cpp|-std=c++20
+aggbar|w|aggbar1.cpp|
+aggbar|w|aggbar2.cpp|
+aggbar|w|aggbar2.cpp|-std=c++20
