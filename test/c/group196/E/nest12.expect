@@ -1,0 +1,1 @@
+nest12.c:6: error: plain pointer not consumed: 'p' in return(id(x)) (function f)
