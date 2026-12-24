@@ -6210,6 +6210,7 @@ ir_traps(T, LL) :- ccl_fopt(trapv, yes), ir_signed(T), ir_bits(LL, _), !.
 ir_arith_ins(Op, T, LL, A, B, V) :- nb_current('$san', on), san_arith(Op, T, LL, A, B, V), !.   % -fsanitize=undefined (1.6.214, library/ccl_san.pl)
 ir_arith_ins(Op, T, LL, A, B, V) :- memberchk(Op-Nm-K, ['+'-sadd-0, '-'-ssub-21, '*'-smul-12]), ir_traps(T, LL), !, ir_overflow_ins(Nm, K, LL, A, B, V).
 ir_arith_ins(Op, _, LL, A, B, V) :- memberchk(Op, ['+', '-']), nb_current('$ir_fmuls', Ms), Ms = [_|_], ir_fmuladd_ll(LL, LS), ir_fmuladd(Op, LL, LS, A, B, Ms, V), !, nb_setval('$ir_fmuls', []).
+ir_arith_ins(Op, _, _, A, B, poison) :- B == 0, integer(A), memberchk(Op, [/, '%']), !.   % a constant's division by zero is no instruction (1.6.214): LLVM's builder folds it for clang, and `int d = 1 / 0;' trapped here before main
 ir_arith_ins(Op, T, LL, A, B, V) :- ir_arith_op(Op, T, LL, Ins), ir_fresh(V), ir_ins([V, ' = ', Ins, ' ', LL, ' ', A, ', ', B]), ( Ins == fmul -> ir_fmul_note(V, LL, A, B) ; true ).
 %% A PRODUCT ADDED IN ITS OWN EXPRESSION IS ONE OPERATION, `llvm.fmuladd' (1.6.214; C17 6.5/8 and 7.12.2, clang's -ffp-contract=on, its
 %% default, tryEmitFMulAdd): `a * b + c' rounds once where the machine has a fused operation -- aarch64, x86-64 under -mfma -- and

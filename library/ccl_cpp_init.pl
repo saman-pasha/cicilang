@@ -600,6 +600,10 @@ cpp_rt_node(new_brace(_, _)) :- !.
 cpp_rt_node(new_default(_)) :- !.
 cpp_rt_node(new_array(_, _)) :- !.
 cpp_rt_node(stmt_expr(_)) :- !.
+%% ... A DIVISION BY ZERO IS NO CONSTANT (1.6.214; [expr.mul]/4, [expr.const]/5): `int d = 1 / 0;' was `not lowered yet: global_init(bin(...))', where clang++
+%% makes the object before main with its word; and a conditional of a constant condition is its arm's alone, `int m = 1 ? 3 : 1 / 0;' ([basic.start.static]/2)
+cpp_rt_node(bin(Op, A, B)) :- memberchk(Op, [/, '%']), catch(ccl_const_eval(B, V), _, fail), integer(V), V =:= 0, catch(ccl_const_eval(A, W), _, fail), integer(W), !.
+cpp_rt_node(cond(C, A, B)) :- catch(ccl_const_eval(C, V), _, fail), number(V), !, ( V =:= 0 -> cpp_runtime_init(B) ; cpp_runtime_init(A) ).
 cpp_rt_node(T) :- T =.. [_|As], member(A, As), compound(A), ( A = [_|_] -> member(X, A), cpp_runtime_init(X) ; cpp_runtime_init(A) ), !.
 %% the unit's initialization function, at its end: its statements walked as a body's are (temporaries, copies)
 cpp_ginit_items(Is0, Is) :- ( nb_current('$cpp_ginit', Ss1) -> true ; Ss1 = [] ),
