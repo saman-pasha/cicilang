@@ -6411,6 +6411,7 @@ ir_call(id('__atomic_thread_fence'), [MO], none, base([], [void])) :- !, ir_atom
 %% GCC'S LEGACY `__sync_*' BUILTINS (1.6.84, ccl_sync_builtin/3): the `__atomic_*' builtin with the order as its last operand;
 %% the lock's release a store of zero, the barrier a fence, and the two compare-and-swaps one cmpxchg, which answers the old
 %% value or whether it held the expected one
+ir_call(id(B), As, V, T) :- ccl_tb_name(B), ccl_tb_row(B, Row), !, ir_tb_call(B, Row, As, V, T).   % clang's builtins of the machine (1.6.214)
 ir_call(id(B), As, V, ET) :- atom(B), ccl_sync_builtin(B, A, O), !, ( sub_atom(B, _, 4, _, nand) -> ir_warn(sync_nand) ; true ), append(As, [int(O)], As1), ir_call(id(A), As1, V, ET).
 ir_call(id('__builtin_assume'), [E], none, base([], [void])) :- !,   % CLANG'S `__builtin_assume(e)' (1.6.84), told to LLVM as C++23's [[assume(e)]] is; an operand with an effect -- a call, an assignment, a step -- is dropped, as clang drops it. It was `call to undeclared function'
     ( ir_assume_effects(E) -> ir_warn(assume_effects) ; ir_cond(E, C), ir_note_extern('llvm.assume', raw('declare void @llvm.assume(i1)')), ir_ins(['call void @llvm.assume(i1 ', C, ')']) ).

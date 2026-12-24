@@ -1275,6 +1275,7 @@ ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__bui
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect
 ccl_type_of(call(id(B), []), T) :- ccl_srcloc_builtin_type(B, T), !.   % clang's source-location builtins (0.201)
 ccl_type_of(call(id(B), _), base([], [int])) :- ( ccl_bit_builtin(B, _) ; ccl_bit_builtin2(B, _, _) ), !.   % the bit counts answer an int (0.129): `c ? 64 + __builtin_clzll(x) : __builtin_clzll(y)' had no type, in C as in C++ (libc++'s `__libcpp_clz(__uint128_t)')
+ccl_type_of(call(id(B), _), T) :- ccl_tb_name(B), ccl_tb_type(B, T), !.   % clang's builtins of the machine (1.6.214, library(ccl_tbuiltin))
 ccl_type_of(call(id(B), _), T) :- ccl_bswap_builtin(B, _, T), !.
 ccl_type_of(call(id(B), _), T) :- ccl_bits_builtin(B, _, _, T), !.   % a bit reversal or a rotation answers the unsigned integer of its width (1.6.81)   % a byte swap answers the unsigned integer of its width (0.206)
 ccl_type_of(call(id(B), _), T) :- ccl_abs_builtin(B, T), !.   % an integer absolute value answers its parameter's type (1.6.21)
@@ -1691,6 +1692,8 @@ ccl_char_unsigned :- ccl_fopt(char, V), !, V == unsigned.
 ccl_char_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
 ccl_wchar_unsigned :- ccl_fopt(wchar, short), !.
 ccl_wchar_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
+%% A BUILTIN OF THE MACHINE BY ITS NAME (1.6.214): library(ccl_tbuiltin) and its tables are loaded at a run's first one
+ccl_tb_name(B) :- atom(B), sub_atom(B, 0, 15, _, P), ( P == '__builtin_ia32_' ; P == '__builtin_neon_' ), !, ( nb_current('$ccl_tb_on', yes) -> true ; ensure_loaded(library(ccl_tbuiltin)), nb_setval('$ccl_tb_on', yes) ).
 %% A SETTING OF THE BUILD'S FLAGS (1.6.214; library/ccl_fflags.pl's table, dr_fflags/1): `Key-Value', where a flag of the command gave
 %% one; it fails where none did, which is the target's and the language's own default
 ccl_fopt(K, V) :- nb_current('$ccl_fopts', Ss), Ss = [_|_], memberchk(K-V, Ss).

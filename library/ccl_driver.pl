@@ -384,9 +384,9 @@ dr_cpu_table(Options) :- findall(X, member(cpu(X), Options), Xs),
     ;   dr_apple_cpu(A2, Fl2, C2), dr_cpu_known(A2, Fl2, C2) -> Tab = cpu(A2, Fl2, C2)
     ;   Tab = none ),
     ( Tab = cpu(_, _, _) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true) ; true ), nb_setval('$ccl_cpu_tab', Tab),
-    (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, native), dr_native_flags(Fl0) -> true ; Fl0 = [] ), findall(x86(X), ( member(X, Xs), dr_x86_flag(X, _) ), Fl1), append(Fl0, Fl1, Fl)   % ... and the feature flags' and the extensions' macros, in their order (1.6.164), after the host's (1.6.165)
-    ;   dr_cpu_last('-march=', Xs, A3), dr_arm_exts(A3, A30, Es3), dr_arm_march_ok(A3) -> findall(arm(A30, E3), member(E3, Es3), Fl)
-    ;   \+ dr_cpu_last('-march=', Xs, _), dr_cpu_last('-mcpu=', Xs, C3), dr_cpu_mcpu_exts(C3, C30, A30, Es3), dr_arm_mcpu_ok(C3) -> findall(armc(C30, A30, E3), member(E3, Es3), Fl)   % -mcpu=CPU+EXT's over the CPU's (1.6.165)
+    (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, native), dr_native_flags(Fl0) -> true ; Fl0 = [] ), findall(x86(X), ( member(X, Xs), dr_x86_flag(X, _) ), Fl1), append(Fl0, Fl1, Fl2), dr_x86_net(Fl2, Fl)   % ... and the feature flags' and the extensions' macros, in their order (1.6.164), after the host's (1.6.165)
+    ;   dr_cpu_last('-march=', Xs, A3), dr_arm_exts(A3, A30, Es3), dr_arm_march_ok(A3) -> dr_arm_exts_net(Es3, A30, none, Es3n), findall(arm(A30, E3), member(E3, Es3n), Fl)
+    ;   \+ dr_cpu_last('-march=', Xs, _), dr_cpu_last('-mcpu=', Xs, C3), dr_cpu_mcpu_exts(C3, C30, A30, Es3), dr_arm_mcpu_ok(C3) -> dr_arm_exts_net(Es3, A30, C30, Es3n), findall(armc(C30, A30, E3), member(E3, Es3n), Fl)   % -mcpu=CPU+EXT's over the CPU's (1.6.165)
     ;   Fl = [] ),
     nb_setval('$ccl_cpu_flags', Fl),
     ( memberchk(cpu('-mno-fmv'), Options) -> nb_setval('$ccl_no_fmv', yes) ; nb_setval('$ccl_no_fmv', no) ).   % clang's buffer with no function multiversioning's line (1.6.183, pp_fmv/0)
@@ -442,8 +442,26 @@ dr_native_flag(F, X) :- atom(F), sub_atom(F, 0, 1, _, S), sub_atom(F, 1, _, 0, N
 %% knows not is its `unsupported argument '+foo' to option '-march=''. -mcpu=CPU+EXT is refused still, as no table holds a CPU's
 dr_x86_flag(X, Ft) :- atom(X), sub_atom(X, 0, 2, _, '-m'), \+ ( sub_atom(X, 0, _, _, '-march=') ; sub_atom(X, 0, _, _, '-mtune=') ; sub_atom(X, 0, _, _, '-mcpu=') ),
     catch(ensure_loaded(library(ccl_cpuflags)), _, fail), catch(ccl_cpu_flag(x86_64, X, Ft), _, fail).
+%% ... EACH FEATURE'S LAST FLAG ALONE (1.6.214; clang's driver, unifyTargetFeatures): `-msse4.2 -mno-sse4.2' never turns SSE4.2 on, nor
+%% SSE4.1 and SSE3 with it, whose macros stayed
+dr_x86_net([], []).
+dr_x86_net([x86(F)|Fs], Ns) :- dr_x86_twin(F, G), ( ( memberchk(x86(G), Fs) ; memberchk(x86(F), Fs) ) -> Ns = Ns1 ; Ns = [x86(F)|Ns1] ), dr_x86_net(Fs, Ns1).
+dr_x86_twin(F, G) :- ( atom_concat('-mno-', N, F) -> atom_concat('-m', N, G) ; atom_concat('-m', N, F), atom_concat('-mno-', N, G) ).
 dr_arm_exts(A, A0, Es) :- atomic_list_concat([A0|Es], '+', A), Es \== [], dr_arm_arch(A0, _).
 dr_arm_ext_ok(A0, E) :- catch(ensure_loaded(library(ccl_cpuflags)), _, fail), catch(ccl_arm_ext(A0, E, _), _, fail).
+%% THE EXTENSIONS THAT A LIST LEAVES ON (1.6.214; LLVM's AArch64::ExtensionSet; library/ccl_armdeps.pl, clang's own answers): `+E'
+%% turns E on and what E needs, `+noX' turns X off and what needs X, and the macros are those of the set at the end over the
+%% architecture's or the CPU's: `cortex-a53+sve2+nosve' has no `__ARM_FEATURE_SVE2', `cortex-a710+nosve2+sve2' has it, `+sve+nofp+fp'
+%% `__ARM_FP' and no SVE. Each extension's change alone stood, the last one's of a name. Dr_arm_exts_net/4 gives the extensions in the
+%% order of their lines: the base's that are off, then those that are on, one that others need before them
+dr_arm_exts_net(Es, _, _, Es) :- Es = [_], !.
+dr_arm_exts_net(Es, A, C, Ns) :- catch(ensure_loaded(library(ccl_armdeps)), _, fail), !, findall(E, ( ccl_arm_deps(E, _), dr_arm_ext_base(A, C, E) ), B0),
+    dr_arm_exts_on(Es, B0, On), findall(K-No, ( member(X, B0), \+ memberchk(X, On), atom_concat(no, X, No), ccl_arm_ext(A, No, _), ccl_arm_deps(X, D), length(D, K) ), Offs0),
+    findall(K-E, ( member(E, On), \+ memberchk(E, B0), ccl_arm_ext(A, E, _), ccl_arm_deps(E, D), length(D, K0), K is -K0 ), Ons0), keysort(Offs0, Offs), keysort(Ons0, Ons), append(Offs, Ons, Ks), findall(E, member(_-E, Ks), Ns).
+dr_arm_exts_net(Es, _, _, Es).
+dr_arm_ext_base(A, C, E) :- ( ccl_arm_ext(A, E, '') -> true ; C \== none, catch(ccl_arm_cpu_ext(C, E), _, fail), \+ catch(ccl_arm_cpu_ext_macro(C, E, _, _), _, fail), once(ccl_arm_ext_macro(A, E, _, _)) ), !.
+dr_arm_exts_on([], On, On).
+dr_arm_exts_on([E|Es], On0, On) :- ( atom_concat(no, X, E), ccl_arm_deps(X, Ds) -> findall(O, ( member(O, On0), \+ memberchk(O, Ds) ), On1) ; findall(G, ( ccl_arm_deps(G, Ds), memberchk(E, Ds) ), Gs), append(On0, [E|Gs], On2), sort(On2, On1) ), dr_arm_exts_on(Es, On1, On).
 %% A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; library/ccl_cpus.pl, clang 23's own lists, loaded at a
 %% run's first CPU flag): `-march=nosuch' and `-mtune=nosuch' on x86-64 are `unknown target CPU 'nosuch'' with the note of
 %% the valid names in clang's order, and `-mcpu=nosuch' on aarch64 `unsupported argument 'nosuch' to option '-mcpu=''. The
@@ -469,7 +487,7 @@ dr_arm_mcpu_ok(C) :- dr_cpu_mcpu_exts(C, _, A0, Es), forall(member(E, Es), dr_ar
 dr_arm_mtune_ok(T) :- ( memberchk(T, [native, generic]) ; dr_cpu_known(aarch64, mcpu, T) ), !.
 dr_cpu_arm_name(native, Fs) :- !, ( dr_cpu_other_arch -> dr_cpu_host_refused('-mcpu='), Fs = [] ; Fs = ['--cpu=native'] ).
 dr_cpu_arm_name(C, Fs) :- dr_cpu_mcpu_exts(C, C0, A0, Es), !,
-    (   member(E, Es), \+ dr_arm_ext_ok(A0, E) -> atom_concat('+', E, PE), dr_report(cicilang, error(unsupported_argument(PE, '-mcpu='), cicilang)), Fs = []
+    (   member(E, Es), \+ dr_arm_ext_ok(A0, E) -> ( memberchk(E, [neon, noneon]) -> dr_arm_neon_word, dr_arm_neon_word ; atom_concat('+', E, PE), dr_report(cicilang, error(unsupported_argument(PE, '-mcpu='), cicilang)) ), Fs = []   % clang says neon's twice there (1.6.214)
     ;   findall(D, ( member(E, Es), ccl_arm_ext(A0, E, D), D \== '' ), Ds), atom_concat('--cpu=', C0, F0),
         ( Ds == [] -> Fs = [F0] ; atomic_list_concat(Ds, ',', Ft), atom_concat('--features=', Ft, F1), Fs = [F0, F1] ) ).
 dr_cpu_arm_name(C, []) :- sub_atom(C, _, _, _, '+'), !, sub_atom(C, B, _, _, '+'), !, sub_atom(C, 0, B, _, C0), dr_report(cicilang, error(unsupported_argument(C0, '-mcpu='), cicilang)).   % `nosuch+crc', clang's words of the CPU's name
@@ -477,10 +495,11 @@ dr_cpu_arm_name(C, []) :- C \== generic, \+ dr_cpu_known(aarch64, mcpu, C), !, d
 dr_cpu_arm_name(C, [F]) :- atom_concat('--cpu=', C, F).
 dr_cpu_arm_arch(native, Fs) :- !, ( dr_cpu_other_arch -> dr_cpu_host_refused('-march='), Fs = [] ; Fs = ['--cpu=native'] ).
 dr_cpu_arm_arch(A, Fs) :- dr_arm_exts(A, A0, Es), !,
-    (   member(E, Es), \+ dr_arm_ext_ok(A0, E) -> atom_concat('+', E, PE), dr_report(cicilang, error(unsupported_argument(PE, '-march='), cicilang)), Fs = []
+    (   member(E, Es), \+ dr_arm_ext_ok(A0, E) -> ( memberchk(E, [neon, noneon]) -> dr_arm_neon_word ; atom_concat('+', E, PE), dr_report(cicilang, error(unsupported_argument(PE, '-march='), cicilang)) ), Fs = []
     ;   dr_arm_arch(A0, Ft0), findall(D, ( member(E, Es), ccl_arm_ext(A0, E, D), D \== '' ), Ds), atomic_list_concat([Ft0|Ds], ',', Ft), atom_concat('--features=', Ft, F), Fs = [F] ).
 dr_cpu_arm_arch(A, [F]) :- dr_arm_arch(A, Ft), !, atom_concat('--features=', Ft, F).
 dr_cpu_arm_arch(A, []) :- dr_report(cicilang, error(unsupported_argument(A, '-march='), cicilang)).
+dr_arm_neon_word :- dr_report(cicilang, error(arm_neon_modifier, cicilang)).
 dr_cpu_last(O, Xs, N) :- reverse(Xs, Rs), member(X, Rs), atom_concat(O, N, X), N \== '', !.
 %% AN EXTENSION AFTER -mcpu=CPU+ IS CLANG'S (1.6.165; clang's getAArch64ArchFeaturesFromMcpu): `cortex-a72+crypto' is the CPU
 %% with the extension's features of the CPU's architecture (library/ccl_cpuflags.pl), and its macros the CPU's with the
@@ -721,7 +740,7 @@ dr_inputs([], _, _, []).
 dr_inputs([F|Fs], Options, Flags, Objects) :-
     dr_input(F, Options, Flags, Objects, Objects1),
     dr_inputs(Fs, Options, Flags, Objects1).
-dr_input(F, _, _, Objs, Objs) :- \+ exists_file(F), !, dr_error(F, 0, ['no such file or directory']).   % as clang says it; a missing input compiled to `cicilang: ok' once
+dr_input(F, _, _, Objs, Objs) :- \+ exists_file(F), F \== '/dev/null', !, dr_error(F, 0, ['no such file or directory']).   % as clang says it; a missing input compiled to `cicilang: ok' once
 dr_input(F, Options, Flags, Objs, Objs1) :-
     (   dr_header_ext(F), \+ ( member(O, [syntax_only, preprocess, ast, deps(_, print)]), memberchk(O, Options) ) -> dr_report(cicilang, error(flag_not_done(F, 'a precompiled header of it'), cicilang)), Objs = Objs1   % A HEADER GIVEN AS THE INPUT (1.6.214; clang's c-header) is checked, preprocessed and dumped as a source is, which editors and build tools ask; a build of one is a precompiled header, not done
     ;   ( dr_ext(F, c) ; dr_cpp_ext(F) ; dr_header_ext(F) ) -> nb_setval('$dr_file_errors', 0), nb_setval('$dr_fatal_said', no), catch(dr_c(F, Options, Flags, Objs, Objs1), E, dr_stop_caught(E, Objs, Objs1)), dr_deps_after(F, Options)   % -MD's and -MMD's file after the build (1.6.183)   % clang's stop at its twentieth error and after a fatal one (1.6.167, dr_error_count/0, dr_stop_check/0)
@@ -2723,6 +2742,7 @@ dr_diag(F, arch_universal, _) :- !, dr_error(F, 0, ['not lowered yet: two -arch 
 dr_diag(F, rtlib_invalid(Sp), _) :- !, dr_error(F, 0, ['invalid runtime library name in argument \'', Sp, '\'']).   % (1.6.185, dr_rtlib_flags/1)
 dr_diag(F, rtlib_platform(V, P), _) :- !, dr_error(F, 0, ['unsupported runtime library \'', V, '\' for platform \'', P, '\'']).   % a CPU flag, in clang's words (1.6.48)
 dr_diag(F, unknown_cpu(N, L), _) :- !, ( dr_error(F, 0, ['unknown target CPU \'', N, '\'']) -> true ; true ), write(F), write(': note: valid target CPU values are: '), write(L), nl.   % clang's two lines (1.6.126)
+dr_diag(F, arm_neon_modifier, _) :- !, dr_error(F, 0, ['[no]neon is not accepted as modifier, please use [no]simd instead']).   % (1.6.214)
 dr_diag(F, unsupported_argument(A, O, T), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\' for target \'', T, '\'']).
 dr_diag(F, unsupported_argument(A, O), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\'']).
 dr_diag(F, no_embedded_llvm, _) :- !, dr_error(F, 0, ['the embedded LLVM is not built: LLVM=... sh module/build-llvm.sh']).

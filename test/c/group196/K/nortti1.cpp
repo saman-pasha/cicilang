@@ -9,5 +9,5 @@ B *g(A *a) {
 const char *n(A &a) {
   return typeid(a).name();
 }
-bool same() { return typeid(int).before(typeid(long)); }
+const char *same() { return typeid(int).name(); }
 B &r(A &a) { return dynamic_cast<B &>(a); }

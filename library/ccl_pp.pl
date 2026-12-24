@@ -648,8 +648,13 @@ pp_cpu_flag_macro(N, T) :- nb_current('$ccl_cpu_flags', [_|_]), nb_getval('$ccl_
 %% the last flag that names N says it -- but a `noEXT''s line that gives N a value, `norcpc3''s `__ARM_FEATURE_RCPC 1', what stays of
 %% an rcpc3 that was on, stands only where N is defined before it, by an earlier flag or the CPU's table: `-march=armv8-a+norcpc3'
 %% has no such macro, as clang's, where the line gave it 1 (found by 1.6.165's probe of a CPU's extensions)
-pp_cpu_flag_last([F|Rs], N, T) :- pp_cpu_flag_line(F, N, T0), !, ( T0 \== '$undef', pp_cpu_flag_off(F), \+ pp_cpu_flag_before(Rs, N) -> T = '$undef' ; T = T0 ).
+pp_cpu_flag_last([F|Rs], N, T) :- pp_cpu_flag_line(F, N, T0), \+ pp_cpu_flag_derived(F, N, T0), !, ( T0 \== '$undef', pp_cpu_flag_off(F), \+ pp_cpu_flag_before(Rs, N) -> T = '$undef' ; T = T0 ).
 pp_cpu_flag_last([_|Rs], N, T) :- pp_cpu_flag_last(Rs, N, T).
+%% ... AND ON x86-64 `__POPCNT__', `__CRC32__' and `__XSAVE__' FOLLOW SSE4.2 AND AVX AT THE END (1.6.214; clang's X86TargetInfo::
+%% initFeatureMap: popcnt and crc32 with SSE4.2, xsave with AVX, each unless its own -mno- took it): `-mavx2 -mno-avx' has no
+%% `__XSAVE__' and `-mno-popcnt -msse4.2' no `__POPCNT__', where the line of the flag that had turned them on stood
+pp_cpu_flag_derived(x86(F), N, T) :- T \== '$undef', memberchk(d(N, Own, Not, C), [d('__POPCNT__', '-mpopcnt', '-mno-popcnt', '__SSE4_2__'), d('__CRC32__', '-mcrc32', '-mno-crc32', '__SSE4_2__'), d('__XSAVE__', '-mxsave', '-mno-xsave', '__AVX__')]), F \== Own,
+    nb_getval('$ccl_cpu_flags', Fs), ( memberchk(x86(Not), Fs) -> true ; \+ sub_atom(F, 0, _, _, '-mxsave'), pp_cpu_flag_macro(C, '$undef') ), !.
 pp_cpu_flag_off(arm(_, E)) :- sub_atom(E, 0, 2, _, no).
 pp_cpu_flag_off(armc(_, _, E)) :- sub_atom(E, 0, 2, _, no).
 pp_cpu_flag_before(Rs, N) :- pp_cpu_flag_last(Rs, N, T), !, T \== '$undef'.
