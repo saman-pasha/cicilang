@@ -22,7 +22,7 @@ my $ver = `$C --version`; $ver =~ s/\n.*//s; $ver =~ s/.*version\s+(\S+).*/$1/;
 my $ROOT = $0; $ROOT =~ s{/module/[^/]*$}{}; $ROOT = '.' if $ROOT eq $0;
 
 sub dd {   # the buffer's lines of one set: a name a line, an empty line `#'
-  my @a = @_;
+  my @a = @_; local $_;
   open(my $h, '-|', $C, @a, '-E', '-dD', '/dev/null') or die;
   my ($on, @s) = (0);
   while (<$h>) {
