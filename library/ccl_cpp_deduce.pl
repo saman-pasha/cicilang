@@ -795,7 +795,8 @@ cpp_type_key(memptr(C, _, T), K) :- !, cpp_type_key(T, TK), cpp_memptr_class_key
 cpp_type_key(tname(mt(C, N)), K) :- !, atomic_list_concat([C, '.', N], K).   % a member alias template (0.109)
 cpp_type_key(tname(X), X) :- !.
 cpp_type_key(fn(R, Ps, V0), K) :- !, cpp_fn_q(V0, V, Qs), cpp_type_key(R, RK), findall(PK, ( member(P, Ps), cpp_param_type_of(P, PT0), cpp_param_fn_type(PT0, PT), cpp_type_key(PT, PK) ), PKs),   % its parameters adjusted (1.6.171; [dcl.fct]/5): `void (&)(const S, S[1])' is the type of `void vg(S, S *)'   % a FUNCTION TYPE keys by its result and its parameters' types, never their names: `(*pf)(basic_ostream &)' declared and `(*__pf)(basic_ostream &__os)' defined are one
-    ( V == true -> Vs = [z] ; Vs = [] ), cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ), ( memberchk(noexcept, Qs) -> NX = nx ; NX = '' ), atomic_list_concat([CV, NX, fn, RQ], FW), append([FW, RK|PKs], Vs, Ks), atomic_list_concat(Ks, '_', K).   % ... and a member function type's qualifiers (0.181): `Kfn_int_int', `fnO_int_int'; a noexcept one's `nxfn' (0.198)
+    ( V == true -> Vs = [z] ; Vs = [] ), cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ), ( memberchk(noexcept, Qs) -> NX = nx ; NX = '' ), ( ccl_fn_convs(R, CKs) -> atomic_list_concat(CKs, CK) ; CK = '' ), atomic_list_concat([CV, NX, CK, fn, RQ], FW),   % ... and another calling convention (1.6.214)
+    append([FW, RK|PKs], Vs, Ks), atomic_list_concat(Ks, '_', K).   % ... and a member function type's qualifiers (0.181): `Kfn_int_int', `fnO_int_int'; a noexcept one's `nxfn' (0.198)
 cpp_type_key(int(big(A)), A) :- !.                                                       % a literal past 2^60 (0.94)
 cpp_type_key(uint(big(A)), K) :- !, atom_concat(A, u, K).
 cpp_type_key(long(big(A)), K) :- !, atom_concat(A, l, K).
@@ -1175,7 +1176,7 @@ cpp_make_member(Name, C, L, Qs, Ret1, MName, Ps1, V, Body1) :-
     ;   nb_setval('$cpp_making', M0), cpp_refuse(L, member_instance_not_emitted(Name)) ).
 cpp_variadic_member(_-method(_, _, _, _, _, true, _)).
 cpp_try_member(Cands, C, Explicit, As, Name) :-
-    cpp_member_holding(Cands, C, Explicit, As, Hs), Hs \== [],
+    cpp_member_holding(Cands, C, Explicit, As, Hs0), cpp_enif_holding(Hs0, As, Hs), Hs \== [],
     cpp_fewest_conversions(Hs, Bs), cpp_most_special_member(C, Bs, h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _)), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_trace(member_holds(C, Name)),   % the member template's instance chosen, with its deduced keys, NAMED BY ITS SUBSTITUTED QUALIFIERS (0.114): the `.rq<fold>' of a constrained member (0.112) folded the raw clause here and the substituted one where the instance is declared, so the call named nothing (ranges::begin over an array, `rangesarray.cpp')

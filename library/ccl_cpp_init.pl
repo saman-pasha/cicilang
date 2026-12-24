@@ -290,6 +290,7 @@ cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, none)|
     cpp_ginit_add(Sto, N, Ss), cpp_trace(dynamic_array_init(N)), cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 cpp_dynamic_scalars(L, Ctx, Sto, B, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
     (   cpp_dyn_scalar(Ctx, Sto, B, R, N, T, I, E) -> cpp_constexpr_folds(L, B, N, I, T), cpp_at_line(L, cpp_in_class_if(Ctx, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, Ctx, Sto, N, E), I1 = none   % a class's value for a scalar (1.6.98)
+    ;   cpp_term_mentions_functor(I, scoped) -> cpp_rt_names(I, I1)
     ;   I1 = I, cpp_constexpr_scalar(L, B, N, I, T) ),
     cpp_dynamic_scalars(L, Ctx, Sto, B, Rs, Vs, Ws).
 %% A CONSTEXPR VARIABLE WHOSE INITIALIZER CALLS A FUNCTION THAT IS NOT CONSTEXPR IS REFUSED ([dcl.constexpr]/10: its
@@ -480,11 +481,31 @@ cpp_item_at(_, G) :- call(G).
 %% the test: a node that reads or computes at run time. A name is a constant when it is a function, an enumerator or a
 %% constant that folds; an address is a constant when it is a name's (`&g', `&f'); a `sizeof' is never walked into.
 cpp_runtime_init(I) :- compound(I), cpp_rt_node(I), !.
+%% ... AN ARRAY'S NAME AND THE ADDRESS OF AN ELEMENT OR A MEMBER OF AN OBJECT OF STATIC STORAGE are constants (1.6.196; [expr.const]/12):
+%% `constexpr const char *t2 = tag;' and `&tab[1]' were made by the run time; a thread's object has no constant address
+cpp_rt_static_array(T) :- catch(ccl_resolve_type(T, arr(_, E)), _, fail), \+ cpp_rt_thread(E).
+cpp_rt_thread(T) :- ( T = base(Q, _) -> memberchk(thread_local, Q) ; T = arr(_, E) -> cpp_rt_thread(E) ; T = ptr(Q, _), memberchk(thread_local, Q) ).
+cpp_rt_place(id(X)) :- atom(X), '$cpp_rt_ref'(X, E), E \== none, !.   % a reference whose object is known (cpp_static_ref_note/3)
+cpp_rt_place(id(X)) :- ( atom(X), catch(ccl_declared(X, T), _, fail) -> \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail), \+ catch(ccl_resolve_type(T, rref(_, _)), _, fail), \+ cpp_rt_thread(T) ; true ).
+cpp_rt_place(scoped(P, N)) :- cpp_rt_key(P, N, K), cpp_rt_place(id(K)).
+cpp_rt_place(index(A, K)) :- cpp_rt_array_place(A), catch(ccl_const_eval(K, V), _, fail), integer(V).
+cpp_rt_place(member(A, F)) :- atom(F), cpp_rt_place(A), catch(ccl_type_of(A, T), _, fail), \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail).
+cpp_rt_key(P, N, K) :- atom(N), cpp_ns_only(P), ( catch(cpp_ns_key(P, N, K0), _, fail) -> K = K0 ; K = N ).
+cpp_rt_array_place(E) :- cpp_rt_place(E), cpp_rt_type(E, T), cpp_rt_static_array(T).
+%% ... a namespace's array and an object under `&' by the name that the lowering knows
+cpp_rt_names(addr(scoped(P, N)), addr(id(K))) :- cpp_rt_key(P, N, K), catch(ccl_declared(K, _), _, fail), !.
+cpp_rt_names(scoped(P, N), id(K)) :- cpp_rt_key(P, N, K), catch(ccl_declared(K, T), _, fail), cpp_rt_static_array(T), !.
+cpp_rt_names(E, E1) :- compound(E), \+ E = str(_), E =.. [F|As], !, cpp_rt_names_(As, Bs), E1 =.. [F|Bs].
+cpp_rt_names(E, E).
+cpp_rt_names_([], []).
+cpp_rt_names_([A|As], [B|Bs]) :- cpp_rt_names(A, B), cpp_rt_names_(As, Bs).
+cpp_rt_type(E, T) :- ( E = scoped(P, N), cpp_rt_key(P, N, K) -> E1 = id(K) ; E1 = E ), catch(ccl_type_of(E1, T), _, fail), T \== unknown.
 cpp_rt_node(call(_, _)) :- !.
-cpp_rt_node(id(X)) :- !, atom(X), ccl_declared(X, T), \+ ccl_resolve_type(T, fn(_, _, _)), \+ catch(ccl_const_eval(id(X), _), _, fail).
+cpp_rt_node(id(X)) :- !, atom(X), ccl_declared(X, T), \+ ccl_resolve_type(T, fn(_, _, _)), \+ catch(ccl_const_eval(id(X), _), _, fail), \+ cpp_rt_static_array(T).
+cpp_rt_node(index(A, K)) :- !, \+ cpp_rt_array_place(index(A, K)).
 cpp_rt_node(scoped(P, N)) :- atom(N), cpp_ns_only(P), !, ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), cpp_rt_node(id(K)).   % `int cy = n::x;' and `= ::x' of an object that is no constant, as the bare name's (1.6.193)
-cpp_rt_node(addr(id(X))) :- !, atom(X), \+ cpp_local(X), cpp_rt_open_ref(X).
-cpp_rt_node(addr(_)) :- !.
+cpp_rt_node(addr(id(X))) :- !, atom(X), \+ cpp_local(X), ( cpp_rt_open_ref(X) -> true ; catch(ccl_declared(X, T), _, fail), cpp_rt_thread(T) ).
+cpp_rt_node(addr(X)) :- !, \+ cpp_rt_place(X).
 cpp_rt_node(sizeof_type(_)) :- !, fail.
 cpp_rt_node(sizeof(_)) :- !, fail.
 cpp_rt_node(alignof_type(_)) :- !, fail.
@@ -494,8 +515,7 @@ cpp_rt_node(str(_)) :- !, fail.
 cpp_rt_node(u8str(_)) :- !, fail.
 cpp_rt_node(deref(_)) :- !.
 cpp_rt_node(arrow(_, _)) :- !.
-cpp_rt_node(member(_, _)) :- !.
-cpp_rt_node(index(_, _)) :- !.
+cpp_rt_node(member(A, F)) :- !, \+ cpp_rt_array_place(member(A, F)).
 cpp_rt_node(assign(_, _, _)) :- !.
 cpp_rt_node(preinc(_)) :- !.
 cpp_rt_node(predec(_)) :- !.
@@ -582,13 +602,15 @@ cpp_fold_const_inits_(U, Sto, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
     ;   cpp_init_call(I), catch(cpp_eval_agg_kind(T, _), _, fail), catch(cpp_eval_init(T, I, [], _, AV), _, fail), cpp_eval_init_term(AV, I2) -> I1 = I2   % `constexpr P origin = make(7);': the aggregate the call answers, as its initializer (0.98)
     ;   U == yes, nb_current('$cpp_in_lib', no), I = init(_), cpp_runtime_init(I), catch(cpp_eval_agg_kind(T, _), _, fail), catch(cpp_with_ce(cpp_eval_init(T, I, [], _, AV)), _, fail), cpp_eval_init_term(AV, I2) -> I1 = I2, ( atom(N), \+ '$cpp_cxaddr'(N) -> assertz('$cpp_cxaddr'(N)) ; true )   % ... and a braced list with items that the evaluator makes, `N nn{skip(" x"), 3}' (1.6.196)
     ;   cpp_init_folds(U, T, I, Ic), \+ ccl_resolve_type(T, arr(_, _)), once(( between(1, 2, _), catch(cpp_with_ce(cpp_const_value(Ic, K)), _, fail) )) -> ( K = bool(_) -> I1 = K ; integer(K) -> I1 = int(K) ; K = big(_) -> I1 = int(K) ; I1 = I ) ; I1 = I ),   % TWICE: the first attempt EMITS the library instances the call runs through (`numeric_limits<size_t>::max()'), and only the second sees them -- `inline constexpr size_t dynamic_extent' was a run-time initialization, no constant for a pattern (0.117)
-    ( U == yes, atom(N), I1 \== none, catch(cpp_eval_agg_kind(T, _), _, fail) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, I1, global)), ( nb_current('$cpp_in_lib', no) -> nb_setval('$cpp_cx_seen', yes) ; true ) ; true ),
+    ( U == yes, atom(N), I1 \== none, catch(cpp_eval_agg_kind(T, _), _, fail) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, I1, global)), ( nb_current('$cpp_in_lib', no) -> nb_setval('$cpp_cx_seen', yes) ; true ) ; U == yes, atom(N), cpp_const_pointer(T, I1, PV) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, '$value'(PV), global)) ; true ),
     ( U == yes, atom(N), I1 \== none, cpp_cx_value(T, I1, I1c), cpp_eval_note_flt(T, I1c, FV) -> atom_concat('$cpp_gflt:', N, FK), nb_setval(FK, FV) ; true ),   % a constexpr floating one's value (0.258, cpp_eval_flt_const/2)   % a constant aggregate: a value for the constexpr evaluator (0.97)
     cpp_fold_const_inits_(U, Sto, Rs, Vs, Ws).
 cpp_cx_pointer(T, I0, V) :- catch(ccl_resolve_type(T, R), _, fail), ( I0 = init([item([], I)]) -> true ; I0 \= init(_), I = I0 ),
     (   ( R = ref(_, _) ; R = rref(_, _) ) -> catch(cpp_with_ce(( cpp_eval_arg(T, I, [], '$val'(V0)), cpp_eval_conv_ptr(T, I, [], V0, V) )), _, fail), V = ptr(cell(Id), _), \+ cpp_ec_get(Id, '$unseen'(_))
     ;   R = ptr(_, _), catch(cpp_with_ce(( cpp_eval_expr(I, [], V0), cpp_eval_conv_ptr(T, I, [], V0, V) )), _, fail), ( V == 0 -> true ; V = ptr(_, _) -> true ; V = fn(_) )
     ;   R = memptr(_, _, _), catch(cpp_with_ce(cpp_eval_expr(I, [], V)), _, fail), ( integer(V) -> true ; V = obj([ptr-_, _]) ) ).
+%% A CONSTEXPR POINTER'S VALUE (1.6.196; [expr.const]/4): into a string literal, a constant array or object, or null
+cpp_const_pointer(T, I, V) :- I \== none, catch(ccl_resolve_type(T, ptr(_, _)), _, fail), catch(cpp_eval_init(T, I, [], _, V), _, fail), ( V = ptr(_, _) ; V == 0 ), !.
 %% AN INITIALIZER THE EVALUATOR RUNS: a call, or an IMMEDIATELY INVOKED LAMBDA (0.257), `constexpr auto c = [] { return 3 + 4; }();',
 %% which the desugaring makes a statement expression -- the closure a temporary, then its operator()'s call -- and which was no
 %% constant, so a static assertion over c was refused once a condition that does not fold was (cpp_note_const/4 too)
@@ -1687,7 +1709,7 @@ cpp_param_classes(Ps) :- forall(( member(P, Ps), ( P = param(T, N) ; P = param(T
 %% [dcl.init.ref]/5; cpp_ref_init_check/2): `int f(int &x = 5)' built, the reference bound to a temporary at each call that
 %% gave no argument; clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int''. A function
 %% of the program's at file or namespace scope is asked, a definition and a declaration, at its line (cpp_item/2)
-cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), catch(cpp_ref_init_check(T, D), error(not_lowered(W), Wh), ( cpp_param_noted(N, W, W1), throw(error(not_lowered(W1), Wh)) ))) ; true ).
+cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), ( catch(cpp_ref_init_check(T, D), error(not_lowered(W), Wh), ( cpp_param_noted(N, W, W1), throw(error(not_lowered(W1), Wh)) )), cpp_dep_default(D) )) ; true ).
 %% ... with clang++'s note at the parameter (1.6.196)
 cpp_param_noted(N, W, W1) :- ( W = with_notes(W0, Ns) -> true ; W0 = W, Ns = [] ), ( cpp_closure_line(L) -> true ; L = 0 ), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> S = ['passing argument to parameter ''', N, ''' here'] ; S = ['passing argument to parameter here'] ),
     append(Ns, [n(L, S)], Ns1), W1 = with_notes(W0, Ns1).
