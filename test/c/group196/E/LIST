@@ -446,3 +446,13 @@ ns-scope|r|nsscope4.cpp|-w
 ns-scope|r|nsscope5.cpp|-w
 ns-scope|r|nsscope6.cpp|-w
 ns-scope|r|tparamhide1.cpp|
+ns-scope|r|nsscope7.cpp|-w
+ns-scope|r|nsscope8.cpp|-w
+ns-scope|r|nsscope9.cpp|-w
+abbrev-tmpl|r|abbrell1.cpp|-w -std=c++20
+net-cxx20|r|cxx20net1.cpp|-w -std=c++20
+tmpl-order|w|tmpltie1.cpp|
+tmpl-order|r|partorder1.cpp|-w
+tmpl-order|w|tmpltie2.cpp|
+tmpl-order|w|optie1.cpp|
+tmpl-order|r|partorder2.cpp|-w

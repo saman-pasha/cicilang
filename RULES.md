@@ -12585,6 +12585,24 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   against `const X *` is C = X -- with the `const` kept, `pad(obi<C, T>, const C *, ..., C)` had C both `const X` and `X`,
   and libc++'s ostreambuf_iterator overload of `__pad_and_output` lost to the generic one again. `partialorder3.cpp`,
   `stdpadout.cpp`. (0.125, 0.134)
+- TWO TEMPLATES THAT NOTHING ORDERS ARE AN AMBIGUOUS CALL (1.6.214; [over.match.best]/2, [temp.func.order];
+  `cpp_tmpl_tied/4`): `q(a)` over `template <class T> int q(T);` and `q(const T &)`, `r(x)` over `r(T &)` and `r(T)`,
+  `u(1, 2)` over `u(T, int)` and `u(int, T)` called the first declared, with no word; so did a class's member templates
+  and its constructor templates. Each tied candidate has clang++'s note, `candidate function [with T = int]`. It is
+  asked of the program's templates of type parameters alone, with no default and no constraint, whose parameters for the
+  call's arguments are of one type each, one a reference and the other not, and whose lists of qualifiers are one; any
+  other pair keeps the first. Two free operators that tie are clang++'s `use of overloaded operator '%' is ambiguous
+  (with operand types 'Q' and 'Q')` with the candidates' notes (`cpp_free_operator_call/4`); it was `invalid operands`.
+  Fixtures `tmpltie1.cpp`, `tmpltie2.cpp`, `optie1.cpp`. (1.6.214)
+- A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
+  LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
+  `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
+  called the first declared, the pack's and the forwarding one, with no word. A scalar's prvalue binds `T &&` better
+  than `const T &`, as a class's does (`cpp_ref_rank/2`). Asked in the program's code. Fixtures `partorder1.cpp`,
+  `partorder2.cpp`. (1.6.214)
+- AN ABBREVIATED TEMPLATE IS NO FUNCTION OF ITS NAME'S SET (1.6.214; [dcl.fct]/22; `cpp_fn_put/4`): `int k(Num auto x);`
+  beside `int k(...);` was noted as a function of an `auto` parameter too, and `k("s")` was `undeclared('k.auto')`, or
+  an ambiguous call beside a second one. Fixture `abbrell1.cpp`, and the net `cxx20net1.cpp`. (1.6.214)
 - A function parameter pack is less specialized ([temp.deduct.partial]/8; `cpp_has_pack_param`). Fixtures:
   `packorder.cpp`, `stdinvoke.cpp` (libc++'s `__invoke` for a data-member pointer). (0.99)
 - A POINTEE'S QUALIFIERS ARE NOT DEDUCED AWAY in the comparison ([temp.deduct.partial] deduces as [temp.deduct.type]

@@ -3617,7 +3617,7 @@ cpp_op_operand(X) :- cpp_arg_type(X, T), T \== unknown, ccl_unref(T, T1), ccl_re
 cpp_free_operator_call(Op, A, Args, E) :-
     ( cpp_op_operand(A) -> true ; Args = [B], cpp_op_operand(B) ),   % a class on EITHER side: `"amy" < s' is libc++'s `operator<(const _CharT *, const basic_string &)', which the transparent comparator `less<>' writes as `std::forward<_T1>(__t) < std::forward<_T2>(__u)' -- with the class on the right only, the form stayed raw and the lowering compared a pointer with a struct
     length(Args, N2), N3 is N2 + 1, length(Qs, N3), cpp_free_operator(Op, Qs, Name),
-    (   catch(cpp_call(none, id(Name), [A|Args], E0), error(not_lowered(W), H), ( W = instance_refused(_, _) -> throw(error(not_lowered(W), H)) ; cpp_trace(free_op_refused(Name, W)), fail ))   % a held candidate's body refused: the refusal, never the plain form
+    (   catch(cpp_call(none, id(Name), [A|Args], E0), error(not_lowered(W), H), ( W = instance_refused(_, _) -> throw(error(not_lowered(W), H)) ; nb_getval('$cpp_in_lib', no), ( W = with_notes(ambiguous_call(N9), Ns9) -> true ; W = ambiguous_call(N9), Ns9 = [] ), N9 == Name, cpp_tied_texts([A|Args], Ss9) -> cpp_noted(ambiguous_operator(Op, Ss9), Ns9, W9), cpp_refuse_prog(W9) ; cpp_trace(free_op_refused(Name, W)), fail ))   % a held candidate's body refused: the refusal, never the plain form; and two that tie, the operator's words (1.6.214): `invalid operands' was said
     ->  true ; cpp_trace(free_op_none(Name)), fail ),
     ( E0 = call(id(F0), _), ccl_declared(F0, fn(_, Ps, _)) -> true ; cpp_trace(free_op_undeclared(Name, E0)), fail ),
     \+ cpp_op_hidden(Name, F0, [A|Args]),

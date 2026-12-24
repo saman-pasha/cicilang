@@ -1371,12 +1371,31 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
     cpp_enif_holding(Hs0, As, Hs),
     (   Hs == [], Hs0 \== [] -> cpp_enif_none(F, NC, Hs0, As)
     ;   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
-    ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _)), cpp_deleted_body_check(Body, function, F),
+    ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H0), cpp_tmpl_tied(F, H0, Hs), H0 = h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _), cpp_deleted_body_check(Body, function, F),
         cpp_instance_fn(NC, F, K, TPs, B, FN),
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
         catch(cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), error(not_lowered(W), H),
               ( ( W = instance_refused(_, _) ; W = deleted_call(_, _, _) ) -> throw(error(not_lowered(W), H)) ; throw(error(not_lowered(instance_refused(Name, W)), H)) )) ).   % A CANDIDATE HELD, and its body refused: the refusal is THAT, named -- a deleted specialization chosen is the call's own (0.258)
+%% ... TWO THAT NOTHING ORDERS ARE AN AMBIGUOUS CALL ([over.match.best]/2, [temp.func.order]; 1.6.214): `q(a)' over `template <class T> int q(T)' and
+%% `q(const T &)', `r(x)' over `r(T &)' and `r(T)' and `u(1, 2)' over `u(T, int)' and `u(int, T)' called the first declared, with no word. Asked of the program's
+%% templates of type parameters alone, with no default and no constraint, whose parameters for these arguments are of the same types, one a reference or not
+cpp_tmpl_tied(F, H, Hs) :- ( atom(F), \+ catch('$cpp_lib'(F), _, fail) -> cpp_tmpl_tied(fn([F]), [], H, Hs) ; true ).
+%% ... a class's member and its constructor by the same rule, of one list of qualifiers
+cpp_tmpl_tied(Who, As, H0, Hs0) :-
+    (   Hs0 = [_, _|_], nb_getval('$cpp_in_lib', no), cpp_tie_fn(H0, H), cpp_tie_plain(H, _), H = h(_, _, _, _, Cv-_), findall(X, ( member(X0, Hs0), cpp_tie_fn(X0, X), X = h(_, _, _, _, Cv-_) ), Hs1), cpp_defined_first(Hs1, Hs), member(Y, Hs), Y \== H, cpp_tie_plain(Y, _), cpp_tie_types(H, Y), \+ cpp_tie_orders(H, Y)
+    ->  ( Who = fn([F]) -> Pl = fn(F, L), Wd = function ; arg(1, Who, C), Pl = in(C, L), ( Who = ctor(_, _) -> Wd = constructor ; Wd = function ) ),
+        findall(n(Pl, Ws), ( member(X, Hs), ( X == H -> true ; cpp_tie_plain(X, _), cpp_tie_types(H, X), \+ cpp_tie_orders(H, X) ), X = h(_, TPs, function(L, _, _, _, _, _, _), B, _),
+            findall(W, ( member(tparam(_, P, _), TPs), memberchk(P-T, B), ir_type_text(T, S), atomic_list_concat([P, ' = ', S], W) ), Bs), atomic_list_concat(Bs, ', ', BS), Ws = ['candidate ', Wd, ' [with ', BS, ']'] ), Ns),
+        cpp_tied_word(Who, As, W1), cpp_noted(W1, Ns, W0), cpp_refuse_prog(W0)
+    ;   true ).
+cpp_tie_fn(h(Z, TPs, F, B, Cv), h(Z, TPs, G, B, Cv)) :- ( F = function(_, _, _, _, _, _, _) -> G = F ; F = method(L, Q, R, M, Ps, V, Bd) -> G = function(L, Q, R, M, Ps, V, Bd) ; F = ctor(L, Q, Ps, _, Bd), G = function(L, Q, none, ctor, Ps, false, Bd) ).
+cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, false, _), B, _), Ps) :- TPs = [_|_], \+ ( member(P, TPs), \+ ( P = tparam(type, N, none), memberchk(N-_, B) ) ), \+ ( member(P, Ps), \+ P = param(_, _) ), \+ ( ck_sub_term(X, Ps), compound(X), functor(X, G, _), memberchk(G, [scoped, tmpl, pack, decltype, gattr]) ).
+cpp_tie_types(h(_, _, function(_, SQ, _, _, Ps, _, _), B, _), h(_, _, function(_, SQ2, _, _, Qs, _, _), B2, _)) :- ( is_list(SQ) -> SQ == SQ2 ; true ), length(Ps, K), length(Qs, K), \+ ( nth1(I, Ps, P), nth1(I, Qs, Q), cpp_param_type_of(P, T0), cpp_param_type_of(Q, U0), cpp_subst(T0, B, T), cpp_subst(U0, B2, U), \+ ( ( T0 = rref(_, _) -> U0 = rref(_, _) ; U0 \= rref(_, _) ), cpp_tie_type(T, U) ) ).
+cpp_tie_type(T, U) :- cpp_same_type(T, U), !.   % (a reference and an rvalue reference to a parameter are ordered, cpp_tie_types/2)
+cpp_tie_type(ref(_, T), U) :- \+ U = ref(_, _), \+ U = rref(_, _), cpp_rc_unqual_top(T, T1), cpp_rc_unqual_top(U, U1), cpp_same_type(T1, U1), !.
+cpp_tie_type(T, ref(Q, U)) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_tie_type(ref(Q, U), T).
+cpp_tie_orders(X, Y) :- ( once(cpp_fn_more_special(X, Y)) -> \+ cpp_fn_more_special(Y, X) ; once(cpp_fn_more_special(Y, X)) ).
 %% ... and not a chance for the plain overloads of the name (cpp_call's template road, cpp_free_operator_call): the
 %% getline<char, ...> that held and whose body refused `auto &' fell through to C's getline(char **, size_t *, FILE *),
 %% three arguments alike, and the stream and the string went to it as pointers

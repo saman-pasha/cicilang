@@ -1312,6 +1312,7 @@ cpp_note_fns([extern_c(_, Js)|Is]) :- !, cpp_c_names(Js), cpp_note_fns(Js), cpp_
 cpp_note_fns([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), !, cpp_dep_base(N, Ret), cpp_fn_origin(Ret, V, Body, O), cpp_fn_put(N, Ps, Body, O), cpp_fn_at(N, Ps, V, L), cpp_nx_note_src(N, Ps, Sto), cpp_note_fns(Is).
 cpp_note_fns([declaration(L, StoD, _, Vs)|Is]) :- !, ( cpp_sto_word(StoD, inline) -> forall(( member(var(NI, fn(_, PsI, _), _), Vs), atom(NI), is_list(PsI), catch(cpp_params_key(PsI, KI), _, fail) ), assertz('$cpp_inline_decl'(NI, KI))) ; true ),   % declared inline, a definition after it is (1.6.196)
     forall(member(var(N, fn(Ret, Ps, V), I), Vs), ( atom(N) -> cpp_fn_put(N, Ps, none, decl(Ret, V)), cpp_fn_at(N, Ps, V, L), cpp_note_fn_del(N, Ps, I), cpp_note_fn_attrs(N, Ps, Ret) ; N = operator(Op) -> cpp_note_op_del(Op, Ps, I) ; true )), cpp_note_fns(Is).
+cpp_note_fns([function(L, _, _, operator(Op), Ps, V, _)|Is]) :- is_list(Ps), cpp_free_operator(Op, Ps, N), !, cpp_fn_at(N, Ps, V, L), cpp_note_fns(Is).   % an operator's line, for the notes of a call that two of them tie (1.6.214)
 cpp_note_fns([_|Is]) :- cpp_note_fns(Is).
 %% ... each declaration's line, for the notes of a call that no candidate takes (1.6.196, cpp_fn_notes/3)
 cpp_fn_at(N, Ps, V, L) :- ( integer(L), L > 0, catch(cpp_params_key(Ps, K), _, fail) -> assertz('$cpp_fn_at'(N, K, Ps, V, L)) ; true ).
@@ -1483,6 +1484,7 @@ cpp_note_hdr_fns([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), Body \=
 cpp_note_hdr_fns([function(L, Sto, Ret, operator(Op), Ps, V, Body)|Is]) :- Body \== none, Op \= conv(_), cpp_free_operator(Op, Ps, N0), !,
     cpp_note_hdr_fns([function(L, Sto, Ret, N0, Ps, V, Body)|Is]).
 cpp_note_hdr_fns([I|Is]) :- cpp_note_fns([I]), cpp_note_hdr_fns(Is).
+cpp_fn_put(_, Ps, _, _) :- nb_current('$cpp_in_lib', no), is_list(Ps), member(P, Ps), cpp_param_type_of(P, T), cpp_auto_in(T, 0, _, _), !.   % an abbreviated template is no function (1.6.214; [dcl.fct]/22): `int k(Num auto x); int k(...); k("s")' was refused
 cpp_fn_put(N, Ps, Body, Origin) :- ( Body == none -> D = no ; D = yes ), cpp_params_key(Ps, K),
     ( '$cpp_fn'(N, K, Ps0, D, O0), cpp_fn_same_ellipsis(O0, Origin) -> ( cpp_params_join(Ps, Ps0, Ps1), Ps1 \== Ps0 -> assertz('$cpp_fn'(N, K, Ps1, D, Origin)) ; true ) ; assertz('$cpp_fn'(N, K, Ps, D, Origin)) ).
 %% THE DEFAULT ARGUMENTS OF A FUNCTION'S DECLARATIONS ARE ONE SET ([dcl.fct.default]/4; 1.6.196): a parameter's default is the one that
