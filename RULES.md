@@ -2780,10 +2780,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   LANGUAGE: `-fgnu-keywords`, `-fasm` and their twins (`ccl_gnu_kw/0`), `-fchar8_t` (`ccl_char8/0`), `-fms-extensions`'
   anonymous member of a named record's type (`ccl_ms_anon/3`), `-fno-dollars-in-identifiers`. The settings are in the
   store's key and a C++ summary's (`ccl_config_key/1`). REFUSED BY NAME, `not lowered yet: -m32, a 32-bit target`
-  (`ccl_fflag_refused/2`): -m32, -mx32, -m16, -fno-elide-constructors, -fms-compatibility, and the sanitizers that the flags
-  leave on (`dr_fflag_sanitize/1`); -fopenmp and the profile's flags, without which the program is right, say clang's
+  (`ccl_fflag_refused/2`): -m32, -mx32, -m16, -fno-elide-constructors, -fms-compatibility, and the sanitizers that ask a
+  pass over the module (`dr_fflag_sanitize/1`); -fopenmp and the profile's flags, without which the program is right, say clang's
   `argument unused during compilation`. Fixtures `test/c/group196/K`, the topics `fsizes`, `foverflow`, `ffp`, `fround`,
   `fauto`, `fldbl`, `fdefs`, `fmsext`, `fkeyw`, `fchar8`, `fwords`. (1.6.214)
+- -fsanitize=undefined AND ITS KIN ARE CHECKS IN THE IR (1.6.214; clang's EmitCheck, SanitizerArgs; library/ccl_san.pl, loaded at such a flag;
+  '$san' is `on` where the lowering asks it). The parts of `undefined` -- signed overflow, a shift's count and lost bits, a division by
+  zero, an index past its array's bound, a computed address that wraps or leaves null, a null, misaligned or too small object at a load, a
+  store, a member's access, a reference's binding and a member function's call, a floating value past its integer type, a bool's and an
+  enumeration's value, a variable length array's bound, GCC's nonnull and returns_nonnull, `__builtin_ctz(0)`, a function called through a
+  pointer of another type (the XXH3 of the type's Itanium name, before the code as clang puts it: `san_fn_hash/2`, `xx_hash/3`), what is
+  not reached and C++'s function that returns nothing -- and float-divide-by-zero, unsigned-integer-overflow and
+  unsigned-shift-base each are a condition (`san_check/4`), a branch and a call of clang's own runtime, which the driver links
+  (`ccl_san_link/2`: the installed clang's archive, else the linker's own -fsanitize=). -fno-sanitize-recover, -fsanitize-trap,
+  -fsanitize-minimal-runtime and `no_sanitize("...")` are read as clang reads them, and `__has_feature` of each check is clang's answer.
+  A CHECK'S COLUMN is found by -g's alignment of a statement with its tokens (`ir_xbegin/1`, '$ccl_debug_kind' `columns`), with the
+  places that clang gives a cast, an operand in parentheses, an item of a braced list, a bound and what a macro writes; a statement that
+  does not align has the line alone. -fsanitize=leak links its runtime and -fsanitize=safe-stack marks each function. Refused by name:
+  address, thread, memory and the others that are passes of LLVM's, implicit-conversion, nullability and vptr. A C++ library function's
+  check has the file `<libc++>`. Fixture topics `ubsan`, `ubfn`, `safestk`. (1.6.214)
+- A FUNCTION TYPE'S PARAMETER OF ARRAY TYPE IS A POINTER IN A COMPARISON OF TYPES TOO (1.6.214; C17 6.7.6.3/7, /8 and /15, [dcl.fct]/5;
+  `ccl_canon_param/2`, `cpp_fn_param_same/2`, `ck_c_param_type/2`): `int (*p)(int *) = f;` over `int f(int x[3])` was `incompatible function
+  pointer types`, a valid program refused in both languages since C's function types were compared; and two function types that differ in a
+  qualifier under a parameter's pointer are clang's error (`ir_canon_fnq/2`), built with no word. Fixture topic `fnarr`. (1.6.214)
 - THE MACROS OF THOSE FLAGS ARE CLANG'S (1.6.214; `ccl_fflags_macros/2`, `pp_fflag_macro/2`, before every other table):
   `-ffast-math`'s `__FAST_MATH__`, `__FINITE_MATH_ONLY__` and `__NO_MATH_ERRNO__` where every setting of it stands, `-fPIC`'s
   `__PIC__` with no `__PIE__`, `-fexceptions`' `__EXCEPTIONS` in C, `-ffreestanding`'s `__STDC_HOSTED__` 0, `-pthread`'s
@@ -28796,7 +28815,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   for its place among the file's tokens; and the lists of one entry an included file or a namespace's name
   (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
 - A `-f` or `-m` flag that changes nothing here and `-pedantic` are accepted and ignored (owner's rule: clang's arguments, no
-  new flags); what is refused by name is -m32's kin, the sanitizers, -fno-elide-constructors, -fms-compatibility, a precompiled
+  new flags); what is refused by name is -m32's kin, the sanitizers that are passes over the module (address, thread, memory ...: the pipeline
+  is the module's, module/ccl_llvm.cicili), -fno-elide-constructors, -fms-compatibility, a precompiled
   header, --coverage, -### and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's

@@ -2320,9 +2320,11 @@ cpp_fn_nx(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
 cpp_fntype_detail(RP, PsP, VP, RS, PsS, VS, D) :- length(PsP, NP), length(PsS, NS),
     (   ( ccl_fn_convs(RP, CP) -> true ; CP = [] ), ( ccl_fn_convs(RS, CS) -> true ; CS = [] ), CP \== CS -> D = none   % another calling convention (1.6.214)
     ;   NP =\= NS -> D = count(NP, NS)
-    ;   nth1(I, PsP, P1), nth1(I, PsS, P2), cpp_param_type_of(P1, T1), cpp_param_type_of(P2, T2), \+ cpp_fn_type_same(T1, T2) -> D = param(I, T1, T2)
+    ;   nth1(I, PsP, P1), nth1(I, PsS, P2), cpp_param_type_of(P1, T1), cpp_param_type_of(P2, T2), \+ cpp_fn_param_same(T1, T2) -> D = param(I, T1, T2)
     ;   cpp_fn_var_of(VP, XP), cpp_fn_var_of(VS, XS), XP \== XS -> D = none
     ;   \+ cpp_fn_type_same(RP, RS) -> D = ret(RP, RS) ), !.
+cpp_fn_param_same(T1, T2) :- ( cpp_param_pointer(T1, U1) -> true ; U1 = T1 ), ( cpp_param_pointer(T2, U2) -> true ; U2 = T2 ), cpp_fn_type_same(U1, U2).   % a parameter of array type is a pointer (1.6.214, ccl_canon_param/2)
+cpp_param_pointer(T, ptr([], E)) :- catch(ccl_resolve_type(T, arr(_, E)), _, fail).
 cpp_fn_type_same(T1, T2) :- catch(ccl_type_canon(T1, K1), _, fail), catch(ccl_type_canon(T2, K2), _, fail), ( K1 == K2 -> true ; cpp_top_unqual(T1, U1), cpp_top_unqual(T2, U2), catch(ccl_type_canon(U1, L1), _, fail), catch(ccl_type_canon(U2, L2), _, fail), L1 == L2 ), !.
 cpp_fn_type_same(T1, T2) :- cpp_own_pointee_strip(T1, U1), cpp_own_pointee_strip(T2, U2), U1-U2 \== T1-T2, cpp_fn_type_same(U1, U2), !.   % A DEALLOCATION FUNCTION'S OWN BLOCK IS C++'S `void *' (1.6.148): `void (*dl)(void *) = &A::operator delete;' was `type mismatch at 1st parameter ('void *' vs 'void *')', its parameter the safe part's owner (cpp_alloc_own_params/4)
 cpp_own_pointee_strip(ptr(Q, base(Q2, S)), ptr(Q, base(Q3, S))) :- is_list(Q2), memberchk(own, Q2), !, subtract(Q2, [own], Q3).
@@ -2336,7 +2338,7 @@ cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1
     ( cpp_fn_overloaded(F) -> true ; cpp_using_key(F, KF), cpp_fn_overloaded(KF) ), !.
 cpp_fn_var_of(V, X) :- ( V == true -> X = true ; nonvar(V), V = q(W, _), W == true -> X = true ; X = false ).
 cpp_fntype_words(count(NP, NS), W) :- !, atomic_list_concat(['different number of parameters (', NP, ' vs ', NS, ')'], W).
-cpp_fntype_words(param(I, T1, T2), W) :- !, cpp_ordinal(I, O), ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['type mismatch at ', O, ' parameter (''', S1, ''' vs ''', S2, ''')'], W).
+cpp_fntype_words(param(I, T01, T02), W) :- !, cpp_ordinal(I, O), ck_c_param_type(T01, T1), ck_c_param_type(T02, T2), ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['type mismatch at ', O, ' parameter (''', S1, ''' vs ''', S2, ''')'], W).
 cpp_fntype_words(ret(T1, T2), W) :- !, ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['different return type (''', S1, ''' vs ''', S2, ''')'], W).
 cpp_fntype_words(_, '').
 cpp_ordinal(I, O) :- ( I mod 100 >= 11, I mod 100 =< 13 -> X = th ; I mod 10 =:= 1 -> X = st ; I mod 10 =:= 2 -> X = nd ; I mod 10 =:= 3 -> X = rd ; X = th ), atom_concat(I, X, O).
@@ -2350,6 +2352,7 @@ cpp_closure_special(S, C) :- S =.. [fsig, K, C|_], memberchk(K, [ctor, dtor]).
 cpp_op_type(T) :- cpp_rec_tag(T, _), !.
 cpp_op_type(T) :- catch(ccl_resolve_type(T, R), _, fail), cpp_enum_type(R, _).
 cpp_converts_out(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, operator(conv(_)), _, _, _) ; M = template(_, _, method(_, _, _, operator(conv(_)), _, _, _)) ), !.
+cpp_converts_out(C) :- catch('$cpp_mt'(C, operator(conv(_)), _, _), _, fail), !.   % ... one by the members' registry (1.6.214; the file's scope asks it too)
 cpp_converts_out(C) :- cpp_base_scope(C, B), cpp_converts_out(B), !.
 cpp_converts_out(C) :- cpp_generic_closure(C), !.   % A CAPTURELESS GENERIC LAMBDA'S CLOSURE converts to a pointer to function by its conversion template (1.6.31; [expr.prim.lambda.closure]/9, cpp_generic_closure/1): `apply([](auto v) { return v * 3; }, 5)' of `int apply(int (*)(int), int)' was 1.6.28's misfit, `no matching function for call to 'apply'' (`genericfp.cpp', found by 1.6.28's nets)
 %% ... A CONVERSION THAT IS NOT `explicit' AND TO NO CLASS (1.6.100; [dcl.init]/17.7, [class.conv.fct]/2, [over.match.conv]/1): a

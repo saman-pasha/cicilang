@@ -356,7 +356,7 @@ wu_uniq([X|Xs], Seen, Ys) :- ( memberchk(X, Seen) -> Ys = Ys1 ; Ys = [X|Ys1] ), 
 wu_var(K, Us) :- ( member(U, Us), U = use(N, K, H, always, _, L), H \== const -> true ; member(U, Us), U = use(N, K, H, always, _, L) -> true ; member(U, Us), U = use(N, K, H, _, _, L) ), U = use(_, _, _, R, _, _), K = _-DL, wx_line(DL, N, DL1),
     (   H == self -> wu_word(L, uninitialized, ['variable \'', N, '\' is uninitialized when used within its own initialization'], [])
     ;   R == always -> wu_note(N, DL1, Nt), wu_word(L, uninitialized, ['variable \'', N, '\' is uninitialized when used here'], Nt)
-    ;   msort(R, R0), reverse(R0, R2), findall(X, member(_-X, R2), R1), wu_branches(R1, N, L, DL1, yes) ).
+    ;   sort(R, R0), reverse(R0, R2), findall(X, member(_-X, R2), R1), wu_branches(R1, N, L, DL1, yes) ).
 wu_note(N, L, [n(L, W)]) :- atomic_list_concat(['initialize the variable \'', N, '\' to silence this warning'], W).
 wu_branches([], _, _, _, _).
 wu_branches([b(K, BL, T)|Bs], N, L, DL, _) :- ( T == true -> F = false ; F = true ), atomic_list_concat(['remove the \'', K, '\' if its condition is always ', F], W2), ( Bs == [] -> wu_note(N, DL, Nt) ; Nt = [] ),
@@ -501,7 +501,7 @@ wx_cmp('!=', A, B) :- A =\= B.
 wx_recursion(N, Body) :- ( wx_on('infinite-recursion'), atom(N), ck_sub_term(C, Body), nonvar(C), C = call(id(M), _), M == N, \+ ck_sub_term_of([label, goto, gnu_asm], Body)
     ->  nb_setval('$wx_uses', []), nb_setval('$wx_blk', 0), nb_setval('$wx_ln', 0), nb_setval('$wx_mute', 1), nb_setval('$wx_key', 0), nb_setval('$wx_sw', none), nb_setval('$wx_self', N), nb_setval('$wx_rets', []),
         ( wu_s(Body, l([v('$self', 0-0, u)]), S, k([], []), _) -> true ; S = l([v('$self', 0-0, u)]) ), nb_setval('$wx_self', none), nb_getval('$wx_rets', Rs0), findall(R, ( member(X, [S|Rs0]), X \== dead, wu_get(X, '$self', R) ), Rs),
-        ( Rs \== [], \+ ( member(R, Rs), R \== i ) -> wx_body_line(N, L), wx_say(L, 'infinite-recursion', ['all paths through this function will call itself']) ; true )
+        ( Rs \== [], \+ ( member(R, Rs), R \== i ) -> wx_body_line(N, L), wu_word(L, 'infinite-recursion', ['all paths through this function will call itself'], []) ; true )
     ;   true ).
 wx_body_line(_, L) :- nb_getval('$ir_fn_line', FL), wx_file_toks(Ts), wx_from(Ts, FL, Ts1), wx_open_brace(Ts1, 0, L), !.
 wx_body_line(_, L) :- nb_getval('$ir_fn_line', L).

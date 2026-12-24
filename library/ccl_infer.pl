@@ -1572,8 +1572,14 @@ ccl_type_canon_(base(Q, S), base(Q1, K)) :- !, ccl_layout_free(Q, Q0), msort(Q0,
     ( ( memberchk(short, S2) ; memberchk(long, S2) ) -> delete(S2, int, S3) ; S2 == [unsigned] -> S3 = [int, unsigned] ; S2 == [] -> S3 = [int] ; S3 = S2 ), ccl_canon_specs(S3, K).   % `signed' alone an int (1.6.24)
 ccl_type_canon_(ptr(_, T), ptr(K)) :- !, ccl_type_canon(T, K).
 ccl_type_canon_(arr(N, T), arr(V, K)) :- !, ( ccl_const_eval(N, V) -> true ; V = N ), ccl_type_canon(T, K).
-ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK) ), PKs).
+ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK0), ccl_canon_param(PK0, PK) ), PKs).
 ccl_type_canon_(T, T).
+%% A FUNCTION TYPE'S PARAMETER OF ARRAY TYPE IS A POINTER, ITS OWN QUALIFIERS NO PART OF THE TYPE (1.6.214; C17 6.7.6.3/7, /8 and /15,
+%% [dcl.fct]/5): `int (*p)(int *) = f;' over `int f(int x[3])', a member's, an argument's and an array of functions' item too, was
+%% `incompatible function pointer types', a valid program refused in C and in C++
+ccl_canon_param(arr(_, K), ptr(K)) :- !.
+ccl_canon_param(base(Q, S), base(Q1, S)) :- !, subtract(Q, [const, volatile, register], Q1).
+ccl_canon_param(K, K).
 %% the qualifiers that say where an object lies, not what it is -- GCC's `packed' and `aligned', a typedef's `aligned', a place's
 %% alignment (0.203) -- are no part of a type's identity: `_Generic(&p.i, int *: 1, default: 0)' over a packed member is 1, as clang has it
 ccl_layout_free([], []).

@@ -159,3 +159,25 @@ wvardecl|l|wvardecl1.c|-Wmissing-variable-declarations
 wptrarith|l|wptrarith1.c|-Wpointer-arith
 wproto|l|wproto1.c|-Wstrict-prototypes -Wmissing-prototypes -Wvla -Wdeclaration-after-statement
 wmore|l|wmore1.c|-Wshadow -Wimplicit-fallthrough -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations -Wdeclaration-after-statement -Wvla -Wswitch-enum -Wswitch-default -Wcast-qual -Wcast-align -Wfloat-equal -Wformat-nonliteral
+ubsan|r|ubsan1.c|-w -fsanitize=undefined
+ubsan|r|ubsan2.c|-w -fsanitize=undefined
+ubsan|r|ubsan3.c|-w -fsanitize=undefined
+ubsan|r|ubsan4.c|-fsanitize=undefined,float-divide-by-zero,unsigned-integer-overflow,unsigned-shift-base
+ubsan|r|ubsan4.c|-fsanitize=undefined -fno-sanitize-recover=all
+ubsan|r|ubsan4.c|-fsanitize=undefined -fsanitize-trap=undefined
+ubsan|r|ubsan4.c|-fsanitize=signed-integer-overflow,shift -fno-sanitize-recover=shift
+ubsan|r|ubsan4.c|-O2 -fsanitize=undefined -fwrapv
+ubsan|w|ubsan4.c|-fsanitize=undefined,foo -fsanitize-recover=bar -fsanitize=all
+ubsan|w|ubsan4.c|-fsanitize=object-size
+ubsan|r|ubsan5.cpp|-w -fsanitize=undefined
+ubsan|r|ubsan6.c|-w -fsanitize=undefined
+ubfn|r|ubfn1.c|-fsanitize=function -fsanitize-trap=function
+ubfn|r|ubfn1.c|-O2 -fsanitize=function -fsanitize-trap=function
+safestk|r|safestk1.c|-fsanitize=safe-stack
+fnarr|r|fnarr1.c|
+fnarr|r|fnarr1.cpp|
+fnarr|l|fnarr2.c|
+fnarr|l|fnarr2.cpp|
+fnarr|l|fnarr3.c|
+wtaut|l|wtaut2.c|-Wall -Wextra
+wtaut|l|wtaut3.c|-Wall -Wextra

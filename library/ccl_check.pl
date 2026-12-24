@@ -4167,8 +4167,12 @@ ck_c_ptr_decl(D) :- ( sub_atom(D, 0, 1, _, '*') -> true ; sub_atom(D, 0, 1, _, '
 %% a function type's parameters: `void' where it has none and a prototype, nothing where it has none and no prototype
 %% (`int (*)()'), `...' after the last where it is variadic
 ck_c_params_text([], V, T) :- !, ( ck_c_noproto(V) -> T = '' ; ck_c_variadic(V) -> T = '...' ; ccl_lang(cpp) -> T = '' ; T = void ).   % C++'s `int ()', as clang++ spells it (1.6.24)
-ck_c_params_text(Ps, V, T) :- findall(PT, ( member(P, Ps), ( P = param(X, _) -> true ; P = param(X, _, _) ), ck_c_type_text(X, PT) ), Ts),
+ck_c_params_text(Ps, V, T) :- findall(PT, ( member(P, Ps), ( P = param(X0, _) -> true ; P = param(X0, _, _) ), ck_c_param_type(X0, X), ck_c_type_text(X, PT) ), Ts),
     length(Ps, N), length(Ts, N), ( ck_c_variadic(V) -> append(Ts, ['...'], Ts1) ; Ts1 = Ts ), atomic_list_concat(Ts1, ', ', T).
+%% ... a parameter as the function's type has it: an array a pointer to its element (1.6.214; C17 6.7.6.3/7), a typedef's qualifiers its element's
+ck_c_param_type(arr(_, E), ptr([], E)) :- !.
+ck_c_param_type(base(Q, [typedef(N)]), ptr([], E)) :- atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), arr(_, E0)), _, fail), !, ( E0 = base(Q0, S), is_list(Q) -> union(Q, Q0, Q1), E = base(Q1, S) ; E = E0 ).
+ck_c_param_type(T, T).
 ck_c_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
 ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).

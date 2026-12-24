@@ -242,10 +242,22 @@ ccl_fflag_refused('-fshort-wchar', 'C++\'s wchar_t') :- ccl_lang(cpp).
 ccl_fflag_refused('-fno-elide-constructors', 'each temporary constructed').
 ccl_fflag_refused('-fms-compatibility', 'Microsoft\'s C++').
 ccl_fflag_refused('-fapple-kext', 'a kernel extension').
-%% ... the sanitizers, each a check of the program at run time: those that the flags leave on, a -fno-sanitize='s taken away
-ccl_sanitizers(Fs, Ss) :- ccl_sanitizers_(Fs, [], Ss).
-ccl_sanitizers_([], Ss, Ss).
-ccl_sanitizers_([F|Fs], Ss0, Ss) :- ( atom_concat('-fsanitize=', V, F) -> atomic_list_concat(Ns, ',', V), append(Ss0, Ns, Ss1) ; atom_concat('-fno-sanitize=', V, F) -> atomic_list_concat(Ns, ',', V), ( memberchk(all, Ns) -> Ss1 = [] ; subtract(Ss0, Ns, Ss1) ) ; Ss1 = Ss0 ), ccl_sanitizers_(Fs, Ss1, Ss).
+%% ... THE SANITIZERS (clang's SanitizerArgs): the checks that the flags leave on, in their order, each a group's members; those that end the
+%% program, those that trap and whether the runtime is the minimal one. The groups are library(ccl_san)'s
+ccl_san_flags(Fs, s(On, Fatal, Trap, Min)) :- ccl_san_flags_(Fs, [], [], [], no, On, Fatal, Trap, Min).
+ccl_san_flags_([], On, Fa, Tr, M, On, Fa, Tr, M).
+ccl_san_flags_([F|Fs], On0, Fa0, Tr0, M0, On, Fa, Tr, M) :-
+    (   ccl_san_list('-fsanitize=', F, Ks) -> union(On0, Ks, On1), Fa1 = Fa0, Tr1 = Tr0, M1 = M0
+    ;   ccl_san_list('-fno-sanitize=', F, Ks) -> ( memberchk(all, Ks) -> On1 = [] ; subtract(On0, Ks, On1) ), Fa1 = Fa0, Tr1 = Tr0, M1 = M0
+    ;   ( F == '-fno-sanitize-recover', Ks = [all] ; ccl_san_list('-fno-sanitize-recover=', F, Ks) ) -> union(Fa0, Ks, Fa1), On1 = On0, Tr1 = Tr0, M1 = M0
+    ;   ( F == '-fsanitize-recover', Ks = [all] ; ccl_san_list('-fsanitize-recover=', F, Ks) ) -> ( memberchk(all, Ks) -> Fa1 = [] ; subtract(Fa0, Ks, Fa1) ), On1 = On0, Tr1 = Tr0, M1 = M0
+    ;   ( memberchk(F, ['-fsanitize-trap', '-fsanitize-undefined-trap-on-error']), Ks = [all] ; ccl_san_list('-fsanitize-trap=', F, Ks) ) -> union(Tr0, Ks, Tr1), On1 = On0, Fa1 = Fa0, M1 = M0
+    ;   ( memberchk(F, ['-fno-sanitize-trap', '-fno-sanitize-undefined-trap-on-error']), Ks = [all] ; ccl_san_list('-fno-sanitize-trap=', F, Ks) ) -> ( memberchk(all, Ks) -> Tr1 = [] ; subtract(Tr0, Ks, Tr1) ), On1 = On0, Fa1 = Fa0, M1 = M0
+    ;   F == '-fsanitize-minimal-runtime' -> M1 = yes, On1 = On0, Fa1 = Fa0, Tr1 = Tr0
+    ;   F == '-fno-sanitize-minimal-runtime' -> M1 = no, On1 = On0, Fa1 = Fa0, Tr1 = Tr0
+    ;   On1 = On0, Fa1 = Fa0, Tr1 = Tr0, M1 = M0 ),
+    ccl_san_flags_(Fs, On1, Fa1, Tr1, M1, On, Fa, Tr, M).
+ccl_san_list(P, F, Ks) :- atom_concat(P, V, F), atomic_list_concat(Ns, ',', V), findall(K, ( member(N, Ns), san_kinds(N, Ks0), member(K, Ks0) ), Ks).
 ccl_sanitizer(S) :- memberchk(S, [address, 'pointer-compare', 'pointer-subtract', 'kernel-address', hwaddress, 'kernel-hwaddress', memtag, 'memtag-stack', 'memtag-heap', 'memtag-globals', type, memory, 'kernel-memory', fuzzer, 'fuzzer-no-link', leak, thread, realtime, 'alloc-token', numerical,
     alignment, 'array-bounds', bool, builtin, enum, 'float-cast-overflow', 'float-divide-by-zero', function, 'integer-divide-by-zero', 'nonnull-attribute', null, 'nullability-arg', 'nullability-assign', 'nullability-return', nullability, 'object-size', 'pointer-overflow', return, 'returns-nonnull-attribute',
     'shift-base', 'shift-exponent', shift, 'signed-integer-overflow', unreachable, 'vla-bound', vptr, 'unsigned-integer-overflow', 'unsigned-shift-base', dataflow, cfi, 'cfi-cast-strict', 'cfi-derived-cast', 'cfi-icall', 'cfi-mfcall', 'cfi-unrelated-cast', 'cfi-nvcall', 'cfi-vcall', kcfi, 'safe-stack', 'shadow-call-stack',
