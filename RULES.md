@@ -7452,7 +7452,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and C++'s [stmt.dcl]/3 this), and its object is the program's: it is dropped after `main` as a global is
   (`ir_drop_place/1`), an array of them from the last element, and the safe part holds its fields to the rules of a
   global's (`ck_slot_static/3`, `ck_global_name/1`). It was `owner leaked: v.data` at the function's return, and an array of static
-  storage `array_of_objects_with_a_drop`. `braces.c`. (1.6.214)
+  storage `array_of_objects_with_a_drop`. A CONST ONE is made so too, `const vector<int> gv = {1, 2, 3};` (`ir_assign/7`'s `'$init'`), which was `cannot assign to variable
+  'gv' with const-qualified type` in C. `braces.c`, `constglobal.c`. (1.6.214)
 - **IN C++ THE ITEMS OF A BRACED LIST THAT OWN ARE OBJECTS OF THEIR OWN UNTIL THE LAST ONE IS MADE** (1.6.214; [except.ctor]/3; `ccl_held_items/5`,
   `ccl_held_item/5`): `pair<string, vector<int>> p = {word("a"), row(1, 2)};` leaked the first item where `row` throws, with no word, since p's drop
   is registered after p is whole, and once the check saw the first item's fields as p's it was `owner live where a call may throw`. Where a block's
@@ -7473,7 +7474,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   2), "text"})` was `a borrow stored where it cannot be followed`, and so was `nest{mk(5), "text"}` (`ccl_braced_temp/4`). `reftemps.cpp`. (1.6.214)
 - **A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP LIVES AS LONG AS THE REFERENCE** (1.6.214; [class.temporary]/6; `ccl_autodrop_decl/2`,
   `ccl_drop_value/2`): `const two &r = mk(2);`, `vector<int> &&q = row(1, 5);` and `const two &e = two{5, row(6, 7)};` leaked the object with no word; it is an object of
-  its own now, dropped where the reference's scope ends. `const auto &r = v;`, `auto &&s = v;`, `const auto w = row(3, 4);` and `const auto *p = &v;`
+  its own now, dropped where the reference's scope ends. A value that is made an instance of the reference's type is one
+  too, `const string &s = "abc";` (`ccl_ref_made/4`, `pairfor.cpp`), which was `could not bind to an lvalue of type 'const char[4]'`. `const auto &r = v;`, `auto &&s = v;`, `const auto w = row(3, 4);` and `const auto *p = &v;`
   over an instance, or a struct that holds one, have the type in the read (`ccl_inst_auto/2`), where `r[1]` was `subscripted value is not an array, pointer,
   or vector` and w was never dropped; `auto w = o.make();` of a member function too. A CONST OBJECT of such a struct, `const two f = mk(6);`, was `not
   lowered yet: autodrop_of(f)` as C++, an array of them `no matching function for call to '__ccl_drop_struct_two'`, and in C a const vector's drop said
@@ -7555,8 +7557,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   of an instance make its object as a declaration's does (`ccl_inst_members/2`, `ccl_inst_mem_inits/4`); a lambda's call
   by name, its parameters by value and its result are the function's (`ccl_lam_enter/2`, `ccl_lam_result/1`). A
   RANGE-BASED `for` OVER AN INSTANCE walks the vector, the array, the span, the string and the view by their places, the
-  deque by its index, and the list, the set and the map by `next` (`ccl_range_inst/4`, `ccl_range_elems/4`,
-  `ccl_range_elem/5`), a map's element `[k, v]` its key and its value; it was `not_checked(range_for)`. `a <=> b` IS
+  deque by its index, and the list, the set and the map by `next` (`ccl_range_inst/4`, `ccl_range_elems/5`,
+  `ccl_range_elem/6`), a map's element `[k, v]` its key and its value, a multimap's too; it was `not_checked(range_for)`. The value
+  is read by its place (`ccl_range_value/4`, the text's `_vat`): by the map's own `[]`, which may insert, `for (auto &[k, v] : m)` over a map<string,
+  int> was `a borrow handed to a call that may replace its owner`. The name is const where its `auto` or its range is, a span's own const apart, and a
+  map's key always; without `&` it is a copy (`ccl_range_cv/4`; `for (const auto &x : v) x = 5;` was taken). A MAP'S ELEMENT BY ONE NAME, `for (const
+  auto &kv : m) kv.second`, is an object of two references, `first` and `second`, to the key and the value where they lie, since no entry of the map's nodes is a pair; by
+  value `second` is a copy, or const where the value has a drop, and the name is no pair for another function. `rangemap.cpp`, `rangeconst.cpp`, `pairfor.cpp`, `pairconst.cpp`. `a <=> b` IS
   C++20's (`ccl_iop_binary/4`'s clause, `ccl_iop_once/4`): `std::strong_ordering` by `_eq` and `_lt`, or
   `partial_ordering` over a floating element (`ccl_iop_partial/1`), where the program includes `<compare>`. `"abc"s` AND
   `"abc"sv` make a `string` and a `string_view` where <string.pl> or <string_view.pl> is included, in C and in C++
@@ -26661,7 +26668,8 @@ in the first topic (The ccllib gate).
   initializer at file scope and a static local's in the list's order, each item to its element, its member or its
   designator (`ir_gitems/3`), and asks `ir_int_ptr_check/4`, a local's test, of each: `int *p = 4;`, `int *p = &c;` of a
   char, `int n = "abc";`, `double e = &d;` and `struct V g = {1, 2, 3};` whose first member is a pointer built with no
-  word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted. An address in an
+  word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted (it is
+  made of its list now, 1.6.214, `constglobal.c`). An address in an
   integer of fewer bits is `initializer element is not a compile-time constant` too, as clang says both; an address in
   an integer that holds it, `long a = (long) &x;`, is a constant, `ptrtoint` (`ir_gconst/3`). Fixtures:
   `test/c/group196/E/ginit1.c` to `ginit11.c`, `vecglobal1.c`, `vecglobal2.c`.
