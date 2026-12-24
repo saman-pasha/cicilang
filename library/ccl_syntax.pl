@@ -753,21 +753,15 @@ ccl_expansions_tail(Items0, Items) :- nb_getval('$ccl_expansions', Es0), ( Es0 =
 ccl_pack_pass(Ts0, Ts) :- pp_cfg_cap(N), !, ccl_pack_walk(Ts0, N, [], Ts, _, _).   % a library header read under a cap (1.6.196)
 ccl_pack_pass(Ts0, Ts) :- ( member(tok(K, V, _), Ts0), ( K == pragma, ( V = own(_, _) -> nb_current('$pp_packs', yes) ; true ) ; K == pp, atom(V), sub_atom(V, _, _, _, pack) ), ! -> ccl_pack_walk(Ts0, none, [], Ts, _, _) ; Ts = Ts0 ).   % a raw read's own header keeps the directive, `tok(pp, Text, L)'
 ccl_pack_walk([], C, St, [], C, St).
-ccl_pack_walk([tok(pragma, pack(As), _)|Ts0], Cur, St, Ts, C, S) :- !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
+ccl_pack_walk([tok(pragma, pack(As), _)|Ts0], Cur, St, Ts, C, S) :- !, pp_pack_act(As, none, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
 %% ... through the program's own header at its #include (1.6.196): its structs take the cap that stands there, at each inclusion the one
 %% that stands at it, and the cap and the stack that it leaves are its includer's
 ccl_pack_walk([tok(pragma, own(E, P), L)|Ts0], Cur, St, [tok(pragma, own(E, P), L)|Ts], C, S) :- !, ccl_stream_toks(E, K, Es0), ccl_pack_walk(Es0, Cur, St, Es, Cur1, St1), nb_setval(K, Es), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
-ccl_pack_walk([tok(pp, Text, L)|Ts0], Cur, St, [tok(pp, Text, L)|Ts], C, S) :- ccl_pack_pp(Text, As), !, ccl_pack_set(As, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
+ccl_pack_walk([tok(pp, Text, L)|Ts0], Cur, St, [tok(pp, Text, L)|Ts], C, S) :- ccl_pack_pp(Text, As), !, pp_pack_act(As, none, Cur, St, Cur1, St1), ccl_pack_walk(Ts0, Cur1, St1, Ts, C, S).
 ccl_pack_walk([tok(kw, K, L)|Ts0], Cur, St, [tok(kw, K, L)|Ts], C, S) :- integer(Cur), memberchk(K, [struct, union, class]), ccl_pack_defines(Ts0), !,
     ccl_pack_attr(Cur, L, As), append(As, Ts1, Ts), ccl_pack_walk(Ts0, Cur, St, Ts1, C, S).
 ccl_pack_walk([T|Ts0], Cur, St, [T|Ts], C, S) :- ccl_pack_walk(Ts0, Cur, St, Ts, C, S).
 ccl_pack_pp(Text, As) :- atom(Text), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_ws(R, R1), pp_word(R1, W2, R2), atom_codes(pack, W2), pp_pack_args(R2, As).
-ccl_pack_set([], _, St, none, St) :- !.
-ccl_pack_set([N], _, St, N, St) :- integer(N), memberchk(N, [1, 2, 4, 8, 16]), !.
-ccl_pack_set([push|R], Cur, St, Cur1, [Cur|St]) :- !, ( last(R, N), integer(N), memberchk(N, [1, 2, 4, 8, 16]) -> Cur1 = N ; Cur1 = Cur ).
-ccl_pack_set([pop|_], _, [C|St], C, St) :- !.
-ccl_pack_set([pop|_], _, [], none, []) :- !.
-ccl_pack_set(_, Cur, St, Cur, St).
 ccl_pack_defines([tok(id, A, _), tok(p, '(', _)|Ts]) :- memberchk(A, ['__attribute__', '__attribute']), !, ccl_attr_group(Ts, 0, R), ccl_pack_defines(R).   % an attribute after the key (1.6.196): `struct __attribute__((unused)) S {' under #pragma pack(1) kept its natural layout
 ccl_pack_defines([tok(p, '{', _)|_]) :- !.
 ccl_pack_defines([tok(id, _, _), tok(p, P, _)|_]) :- memberchk(P, ['{', ':']), !.
@@ -7011,7 +7005,18 @@ ccl_member_faults(M, Sp) :- \+ nb_current('$ccl_lib_unit', yes), is_list(M), mem
     ( W = at_first(W1) -> Sp = s(L, _, _) ; ccl_member_line(Sp, N, L), W1 = W ), ccl_here(F, _), ( ccl_mf_inc_tag(T, K, Tg) -> ccl_refuse_on(F, L, W1, prev(incomplete(K), Tg, L)) ; ccl_refuse_on(F, L, W1) ), ccl_rc_member(N).
 ccl_member_faults(M, Sp) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(M), member(nested(base(_, [U])), M), ccl_anon_union_type(U, N), !,   % C++: A TYPE DECLARED IN AN ANONYMOUS UNION ([class.union.anon]/1; 1.6.129), clang++'s words at the type's name's line: `union { struct S { int a, b; } s; long l; };' built
     ccl_member_line(Sp, N, L), ccl_here(F, _), ccl_refuse_at(F, L, ['types cannot be declared in an anonymous union']).
-ccl_member_faults(M, Sp) :- ccl_mf_fam_note(M, Sp), ccl_mlines_note(M, Sp).
+ccl_member_faults(M, Sp) :- ccl_mf_varsized(M, Sp), ccl_mf_fam_note(M, Sp), ccl_mlines_note(M, Sp).
+%% A MEMBER WHOSE RECORD ENDS IN A FLEXIBLE ARRAY, NOT THE LAST OF ITS STRUCT (1.6.214; clang's ActOnFields), `field 'f' with variable
+%% sized type 'struct FA' not at the end of a struct or class is a GNU extension', a default word, said at the member that follows it: the
+%% record's own last member, or that of a record of its last member, or any member of a union; an array of such records is none
+ccl_mf_varsized(M, Sp) :- \+ nb_current('$ccl_lib_unit', yes), is_list(M), findall(f(T, N), ( member(member(T, N, _), M), T \= fn(_, _, _), \+ ccl_mf_static(T) ), [F|Fs]), !,
+    ( nb_current('$ccl_fam', vs(N0, A0, L0)) -> ccl_mf_vs_say(N0, A0, L0) ; true ), ccl_mf_vs_walk([F|Fs], Sp).
+ccl_mf_varsized(_, _).
+ccl_mf_vs_walk([f(T, N)|Fs], Sp) :- ( atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ memberchk(N, [anon, none, '']), ccl_mf_vs(T), ccl_mf_record_text(T, N, A) -> ccl_member_line(Sp, N, L), V = vs(N, A, L) ; V = none ),
+    (   Fs == [] -> ( V == none, \+ nb_current('$ccl_fam', vs(_, _, _)) -> true ; b_setval('$ccl_fam', V) )
+    ;   ( V = vs(N1, A1, L1) -> ccl_mf_vs_say(N1, A1, L1) ; true ), ccl_mf_vs_walk(Fs, Sp) ).
+ccl_mf_vs(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, [struct(_, Ms)]), is_list(Ms), last(Ms, member(E, _, _)) ; ( R = base(_, [union(_, Ms)]) ; R = base(_, [class(_, _, _, Ms)]) ), is_list(Ms), member(member(E, _, _), Ms) ), ( E = arr(none, _) ; ccl_mf_vs(E) ), !.
+ccl_mf_vs_say(N, A, L) :- atomic_list_concat(['field ''', N, ''' with variable sized type ''', A, ''' not at the end of a struct or class is a GNU extension'], W), ccl_say_note(L, W, ' [-Wgnu-variable-sized-type-not-at-end]', []).
 %% a named record that a member of an anonymous union defines: a member's type's, an array's element's and a pointer's pointee's
 %% among them, and a nested type's own definition
 ccl_anon_union_type(U, N) :- nonvar(U), ( U = union(A, Ms) ; U = class(union, A, _, Ms) ), A == anon, is_list(Ms), member(X, Ms), ( X = member(T, _, _) ; X = nested(T) ), ccl_defines_tag(T, N), !.
