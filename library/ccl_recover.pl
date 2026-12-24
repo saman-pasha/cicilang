@@ -238,12 +238,12 @@ ir_rc_redo(if(L, C, T, F), _, Sn) :- !, ir_rc_drop(Sn),
     ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(if, L, C), ir_unseq_stmt(if(L, C, T, F)) ), [C]), ( T == empty, F == none -> ir_line(L), ir_kw_warn(empty_body(if), L) ; true ),   % clang says it of a refused condition too (1.6.196)
     ir_stmt(T), ( F == none -> true ; ir_stmt(F) ).
 ir_rc_redo(while(L, C, S), _, Sn) :- !, ir_rc_drop(Sn),
-    ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(while, L, C), ir_unseq_stmt(while(L, C, S)), ( S == empty -> ir_kw_warn(empty_body(while), L) ; true ) ), [C]), ir_rc_body(S, le).
+    ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(while, L, C), ir_unseq_stmt(while(L, C, S)) ), [C]), ( S == empty -> ir_loop_empty(while, L) ; true ), ir_rc_body(S, le).
 ir_rc_redo(do(L, S, C), _, Sn) :- !, ir_rc_drop(Sn), ir_rc_body(S, le), ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(do, L, C), ir_unseq_stmt(do(L, S, C)) ), [C]).
 ir_rc_redo(for(L, Init, C, Step, S), _, Sn) :- !, ir_rc_drop(Sn), ir_env_push,
     ( Init == none -> true ; Init = decl(B, Vs) -> ir_rc_vars(Vs, L, none, B) ; ir_stmt(expr(L, Init)) ),
     ( C == none -> true ; ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(for, L, C) ), [C]) ),
-    ( Step == none -> true ; ir_stmt(expr(L, Step)) ), ir_rc_body(S, le), ir_env_pop.
+    ( Step == none -> true ; ir_stmt(expr(L, Step)) ), ( S == empty, \+ ( C \== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true ), ir_rc_body(S, le), ir_env_pop.   % (clang's for over a condition of no value is no statement)
 ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !, ir_line(L), ir_where(W), ir_rc_head(error(X, W), [R]), ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), ir_env_push, forall(( member(N1, Ns), atom(N1) ), ir_rc_poison(N1, base([], [int]))), ir_rc_body(S, le), ir_env_pop.   % C++'s, over a range that has no type
 ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true ; Is = [S] ),
     nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), ir_expr(X, _, T0, L0), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
@@ -252,7 +252,7 @@ ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true
 ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(return(_, X), E0, _) :- !, ( nb_current('$ir_ret', RT), compound(RT) -> ir_rc_inc_site(returning, X, RT, E0, E) ; RT = none, E = E0 ), ir_rc_head(E, [X]),
     ( E == E0, ccl_lang(c), RT \== none, ccl_void_typed(RT), ir_inc_value(X, _), nb_getval('$ir_fn', Fn) -> ir_where(Wh), ir_rc_note(error(not_lowered(ret_value(Fn)), Wh)) ; true ).
-ir_rc_redo(igoto(_, X), E, _) :- !, ir_rc_head(E, [X]).
+ir_rc_redo(igoto(_, X), E, _) :- !, ir_rc_head(E, [X]), ( E \= error(not_lowered(igoto_nolabels), _), nb_getval('$ir_addr_labels', []) -> ir_where(Wh), ir_rc_note(error(not_lowered(igoto_nolabels), Wh)) ; true ).
 ir_rc_redo(_, E, _) :- ir_rc_note(E).
 ir_rc_bounds(arr(B, T), init([item([], B)|Bs])) :- !, ir_rc_bounds(T, init(Bs)).
 ir_rc_bounds(_, init([])).
@@ -390,7 +390,7 @@ ir_rc_kids(init(Is), Es, list) :- is_list(Is), findall(E, ( member(item(Ds, V), 
 ir_rc_kids(X, [E], x) :- X =.. [F, E], memberchk(F, [neg, pos, bitnot, not, addr, deref, preinc, predec, postinc, postdec, real_part, imag_part, move]).
 %% the errors that an expression has wherever it stands
 ir_rc_own(W) :- functor(W, F, _), memberchk(F, [type_name_value, undeclared_use, undeclared_call, unknown_builtin, no_member_in, member_ref_base, member_ref_none, member_ref_ptr, binary_operands, unary_operand, pointer_operand, not_callable, too_many_args, too_many_args_one,
-    too_few_args, too_few_args_one, too_few_args_at_least, too_few_args_at_least_one, knr_arg_count, c_int_conversion, ptr_conversion, site_conversion, const_var, const_member, const_data_member, read_only, not_assignable, lvalue_cast,
+    designator_none, too_few_args, too_few_args_one, too_few_args_at_least, too_few_args_at_least_one, knr_arg_count, c_int_conversion, ptr_conversion, site_conversion, const_var, const_member, const_data_member, read_only, not_assignable, lvalue_cast,
     step_record, scalar_required, incompatible_pointers, arr_assign, no_subscript, cast_operand, index_operand, address_of_rvalue, distinct_ptr_compare, ptr_int_compare, incomplete_member, void_ptr_arith, fn_ptr_arith, incomplete_sizeof, incomplete_use, no_conversion, void_value]).
 
 %% ---- the read ------------------------------------------------------------------------------------------------------------
@@ -685,6 +685,7 @@ dr_en(error(ownership(multi_default, _, _), where(_, line(_))), default(L0), F) 
 dr_en(error(ownership(label_twice, N, _), where(_, line(L))), _, F) :- !, dr_en_label(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
 dr_en(error(not_lowered(const_var(N, _)), where(_, line(L))), _, F) :- !, dr_en_const(N, L, F).
 dr_en(error(ownership(assign_to_const, N, const_type(_)), where(_, line(L))), _, F) :- !, dr_en_const(N, L, F).
+dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- is_list(Fs), !, dr_en_toks(F, Ts), forall(( member(f(M, Nd), Fs), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]) ), ( ( Nd == nested -> NW = 'nested ' ; NW = '' ), dr_note_line(F, L1, [NW, 'data member ''', M, ''' declared const here']) )).   % each of them (1.6.214)
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
@@ -746,6 +747,7 @@ dr_en_own_line(E, E).
 dr_en_name_lines(F, N, L, Ls) :- dr_file_tokens(F, Ts), findall(L1, ( append(_, [tok(id, N, L1), tok(p, X, _)|_], Ts), integer(L1), L1 >= L, memberchk(X, [',', '=', '}', '{', ';', '(', '[', ')', ':']) ), Ls).
 %% ... a file scope's name defined or declared before, in the file or in a header of the program's own (ccl_redefinitions/3)
 dr_en_prev(member, N, L, F) :- !, dr_en_same(F, N, L, L0), dr_note_line(F, L0, ['previous declaration is here']).
+dr_en_prev(outer, N, L, F) :- !, dr_en_toks(F, Ts), findall(L0, ( append(_, [tok(id, N, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', ':', '[']), integer(L0), L0 =< L ), Ls), append(_, [L1, _], Ls), !, dr_note_line(F, L1, ['previous declaration is here']).   % ... an anonymous record's member's, the one before it (1.6.214)
 dr_en_prev(library, N, _, F) :- !, dr_typo_place(header, F, N, 0, [], [], at(P, DL)), dr_note_line(P, DL, ['previous declaration is here']).   % ... in the library header that has it
 dr_en_prev(incomplete(K), Tg, L, F) :- !, dr_en_toks(F, Ts), atomic_list_concat([K, ' ', Tg], Tx),
     ( dr_en_inside(Ts, K, Tg, L, L1) -> dr_note_line(F, L1, ['definition of ''', Tx, ''' is not complete until the closing ''}''']) ; dr_en_first_tag(Ts, K, Tg, L, L0), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']) ).   % (1.6.196)

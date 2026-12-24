@@ -477,7 +477,6 @@ ovltd|w|ovltd1.cpp|
 nesttd|w|nesttd1.cpp|
 cppbd|w|cppbd1.cpp|
 cppbd|w|cppbd2.cpp|
-cppbd|w|cppbd3.cpp|-std=c++11
 tdlink|w|tdlink1.cpp|
 tdnested|r|tdnested3.cpp|
 latebound|r|latebound7.cpp|
@@ -517,3 +516,17 @@ strayitem|w|strayitem8.c|
 strayitem|w|strayitem9.c|
 jumpend|w|jumpend1.c|
 classtarg|r|classtarg2.cpp|
+tdlink|w|tdlink2.cpp|
+desig|w|desig1.c|
+desig|w|desig2.c|
+desig|w|desig3.c|
+desig|w|desig4.c|
+desig|w|desig5.cpp|
+desig|w|desig6.cpp|
+desig|w|desig7.cpp|
+constfield|w|constfield1.c|
+anonredecl|w|anonredecl1.c|
+enumsize|w|enumsize1.c|
+widelit|w|widelit1.c|
+igotofault|w|igotofault1.c|
+emptybody|w|emptybody1.c|

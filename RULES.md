@@ -2590,6 +2590,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   named 'q' in 'struct pt'` through a typedef `pt_t`, a const one and an array of it, where the typedef stood; a record
   of no tag by the typedef that names it, where it was `struct <unnamed>`; a union's, which was `not lowered yet:
   no_member(...)`; and a pointer's `.` names its type with its `(aka 'struct pt *')`. (`group196/D` membername.)
+- FIVE FORMS OF THE NETS OF DECLARATIONS (1.6.214), each against clang's whole output: `sizeof(enum E)` of an
+  enumeration that nothing completes is `invalid application of 'sizeof' to an incomplete type 'enum E'` in C, where
+  it was an int's size; `n <=> m` in C is `expected expression`, its lexer having no such token
+  (`ccl_binary_rest//3`); a wide literal beside a narrow pointer is an array in the words, `'int[4]'`
+  (`ir_str_arr_text/2`); a member that an anonymous record's redeclares has its note; and `goto *n;` over an integer
+  in a function that takes no label's address has both of its errors. A LOOP WHOSE CONDITION IS REFUSED HAS ITS EMPTY
+  BODY'S WORD at the block's end, as clang asks it there, but a for's over a name that nothing declares
+  (`ir_rc_redo/3`). (`group196/D` enumsize, igotofault, widelit, anonredecl, emptybody.)
 - CLANG SAYS THE WORD OF A CALL WITHOUT A PROTOTYPE AT ONCE (1.6.196; Sema's ActOnCallExpr): `passing arguments to 'g'
   without a prototype` stands before the words that wait for the function's end (`ir_warn_at_once/1`), where it stood
   among them, and a call of an argument that names nothing says none (`ir_arg_count/4`). (`group196/D` noproto.)
@@ -5200,6 +5208,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name that nothing declares its own error, a range's bounds too, at the declaration's line (`ir_at_index/3`,
   `ir_io_ranges/3` over a case's `ir_case_nonconst/3`). It was `not lowered yet: designator(id(w))`, and a range took no
   word. (`group196/D` designconst.)
+- A DESIGNATOR THAT ITS OBJECT HAS NOT IS CLANG'S ERROR, AND ITS ITEM IS LEFT OUT (1.6.214; C17 6.7.9/6 and /7,
+  [dcl.init.aggr]/3; clang's CheckDesignatedInitializer; `ccl_dsg_vars/3`, `ccl_dsg_walk/7`): `struct P g = { .q = 1
+  };` is `field designator 'q' does not refer to any field in type 'struct P'` with the nearest member, `; did you
+  mean 'count'?`, and its note (`ccl_dsg_near/4`, over `dr_typo_nearest/4`); a field's of what is no record `field
+  designator cannot initialize a non-struct, non-union type 'int[2]'`, an index's of what is no array `array
+  designator cannot initialize non-array type 'struct P'`, a scalar's list with a designator `initialization of
+  non-aggregate type 'int' with a designated initializer list`. Each list of an object of the file, of a block, of a
+  static and of a compound literal is walked at the read, at each depth, the place of an item with no designator
+  followed until an item's braces are elided; an unnamed record is named by its key's place (`ccl_dsg_loc/3`), and a
+  list that names what nothing declares is no initializer to clang, its names' errors alone. In C++ a class with no
+  base too; one of a template's instance is the lowering's in a function (`designator_none/2`), and at file scope is
+  taken. A file's object lost the item with no word or was `not lowered yet: item(declaration(g1))`, and a block's had
+  a member access's words. C'S FORMS IN C++ are clang++'s default warnings, once each in a list, the inner lists first
+  (`ccl_dsg_c99/2`): `nested designators are a C99 extension`, `array designators ...` and `mixture of designated and
+  non-designated initializers in the same initializer list ...` with its note. (`group196/D` desig.)
 - AN ARRAY'S INITIALIZER IS A LIST OR A STRING LITERAL OF ITS ELEMENT'S KIND (1.6.196; C17 6.7.9/14 to /16,
   [dcl.init.string], [dcl.init.aggr]; `ccl_array_init/5` where a declarator is read): `int x[2] = 5;`, `= p` and `=
   other_array` are clang's `array initializer must be an initializer list or wide string literal`, a char array's `or
@@ -7217,14 +7240,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   non-C-compatible type given name for linkage purposes by typedef declaration; add a tag name here
   [-Wnon-c-typedef-for-linkage]`, with the notes of the first of what C has not -- a base class, a default member
   initializer, a friend, another member's declaration, an access word among them, at any depth of its records -- and
-  of the name's place; an alias's, a class's and a block's too, the first declarator alone, and none with a `const`, a
-  `*` or a `[]`. (`group196/D` tdlink1.)
+  of the name's place; an alias's, a class's and a block's too, by the first declarator that is the class itself,
+  `*TP, TV` by TV, and none with a `const`. (`group196/D` tdlink.)
 - A BOUND OF NO INTEGER IN C++ (1.6.214; [dcl.array]/1, [expr.const]/10; `ccl_bb_vars/2`, `ccl_bb/2`,
   `ccl_bb_words/2`): `int a[2.5];` was taken with two elements; it is `conversion from 'double' to '__size_t' (aka
   'unsigned long') is not allowed in a converted constant expression`, a scoped enumeration's, a pointer's, a string's
-  and `nullptr`'s `value of type 'E' is not implicitly convertible to '__size_t' (aka 'unsigned long')`, and before
-  C++14 `size of array has non-integer type 'double'`: an object's, a member's, a typedef's and a parameter's bound.
-  (`group196/D` cppbd1 to cppbd3.)
+  and `nullptr`'s `value of type 'E' is not implicitly convertible to '__size_t' (aka 'unsigned long')`: an object's,
+  a member's, a typedef's and a parameter's bound. (`group196/D` cppbd.)
 - THAT MATCH BY TYPES IS THE PROGRAM'S TEMPLATES' ALONE, AND A CLASS'S OWN TYPEDEFS ARE WRITTEN AS THEIR TYPES FIRST
   (1.6.208; `cpp_member_def_key/6`, `cpp_lib_origin/2`, `cpp_same_tptypes/5`, `cpp_ptypes_own/3`): asked of a library's
   template, it resolved `basic_streambuf<char_type, traits_type>` before the instance had its record, over the two names
@@ -20941,13 +20963,16 @@ in the first topic (The ccllib gate).
   was C's `'int (void)'` (`ck_c_params_text/3`). The driver gate's twelve C bodies and five C++ ones. (1.6.24)
 - IN C A CONST-QUALIFIED PLACE IS NO MODIFIABLE LVALUE (1.6.22; C17 6.3.2.1/1, 6.5.16/2, 6.5.2.4/1, 6.5.3.1/1;
   `ir_c_const_place/2` in `ir_c_assignable/1`): an assignment, a compound assignment and a step of one are refused in
-  clang's words (its Sema's DiagnoseConstAssignment) at the line -- the variable whose type makes the place const named,
-  through a member and an array's element and, through `->`, the pointer's own variable (`cannot assign to variable 'p'
-  with const-qualified type 'const struct S *'`); a const member by itself (`cannot assign to non-static data member
-  'x' ...`); a struct with one assigned whole by the member (`... with const-qualified data member 'x'`); any other
-  place `read-only variable is not assignable`. A store through an `int *const`, a member that is not const and a
-  pointer to const given a new target stay. `const int a = 1; a = 2;` and `*p = 3` over a `const int *p` built and ran.
-  In C++ since 1.6.23 (the rule below). The driver gate's thirteen bodies. (1.6.22, 1.6.23)
+  clang's words (its Sema's DiagnoseConstAssignment) at the line -- the variable whose type makes the place const
+  named, through a member and an array's element and, through `->`, the pointer's own variable (`cannot assign to
+  variable 'p' with const-qualified type 'const struct S *'`); a const member by itself (`cannot assign to non-static
+  data member 'x' ...`); a struct with one assigned whole by the member (`... with const-qualified data member 'x'`)
+  -- a variable, a member and any other place, `*p = *q` (`cannot assign to lvalue ...`), which was stored, with a
+  const member of a record in it, `nested`, and the note of each (1.6.214; clang's DiagnoseRecursiveRecordFieldsConst;
+  `ir_const_fields/4`; `group196/D` constfield); any other place `read-only variable is not assignable`. A store
+  through an `int *const`, a member that is not const and a pointer to const given a new target stay. `const int a =
+  1; a = 2;` and `*p = 3` over a `const int *p` built and ran. In C++ since 1.6.23 (the rule below). The driver gate's
+  thirteen bodies. (1.6.22, 1.6.23)
 - IN C++ A CONST-QUALIFIED PLACE IS NO MODIFIABLE LVALUE EITHER (1.6.23; [expr.ass]/1, [expr.pre.incr]/1;
   `cpp_const_assign/2` in `cpp_assignable/1`): an assignment, a compound assignment and a step of one in the program's
   own code are refused in the desugaring by C's rule over the desugared place (`ir_c_const_place/2`), whose words are
@@ -28160,14 +28185,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's
   operands, of the type specifiers and of a member's words): in C++ a definition out of its class whose type a
   template's parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's
-  error of that function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: `union { int a; };` that redeclares a member has no note; `sizeof(enum E)` of
-  an E that nothing completes and `-Wvisibility` of an enumeration that a parameter declares; C++'s bound of no integer in a type's name, `new int[2][2.5]` and `sizeof(int[2.5])`, and of a class with no conversion, and
-  `static data member 'k' not allowed in local struct 'L'`, which are taken; C++'s file object defined twice on one line; and a wide literal's own type beside a narrow
-  one's pointer, `'int[4]'`; in C `goto *n;` in a function that takes no label's address has one of its two errors, `n
-  <=> m` is `not lowered yet`, a designator of no member in a record of no name has not its place, `return &n + 1;` of
-  a parameter says no word of its stack address, a struct assignment over a const member no note, and `while (s) ;` of
-  a record no word of its empty body; C2y's `break x;` of a label, clang's `named 'break' is only supported in C2y`; a keyword's correction does not go on as that keyword, `retunr;` in a function that has a result;
-  two errors of one line with the same words are said once; and the notes of a macro in a bit-field's braced item that a function-like macro writes.
+  error of that function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: `-Wvisibility` of an
+  enumeration that a parameter declares stands before the errors of its line's other declarations; C++'s bound of no
+  integer in a type's name, `new int[2][2.5]` and `sizeof(int[2.5])`, and of a class with no conversion, and `static
+  data member 'k' not allowed in local struct 'L'`, which are taken; C++'s file object defined twice on one line; a
+  designator of no member of a template's instance at file scope, which is taken, and in C++ the order of a
+  designator's error beside another object's C99 word on its line; `return &n + 1;` of a parameter says no word of its
+  stack address; C2y's `break x;` of a label, clang's `named 'break' is only supported in C2y`; a keyword's correction
+  does not go on as that keyword, `retunr;` in a function that has a result; two errors of one line with the same
+  words are said once; and the notes of a macro in a bit-field's braced item that a function-like macro writes.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an
