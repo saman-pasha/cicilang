@@ -469,7 +469,7 @@ cpp_nested_names(L, C, Ms) :-
               ( '$cpp_nested'(Name, _, _, _, _) -> true ; assertz('$cpp_nested'(Name, L, C, N, M)) ) ) ),
     forall( ( member(M, Ms), cpp_nested_enum(C, M, N, Name, Spec) ),
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
-              cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
+              cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
 cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_class(L, C, N, NMs, M) ),
     forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), cpp_nested_enum_item(L, Name, Spec) ).
 %% A NESTED ENUM is a type of the class that holds it, as a nested class is: `ios_base::seekdir', which libc++'s
@@ -514,6 +514,7 @@ cpp_ns_before_enum(Path, N, V) :- is_list(Path), Path \== [], ccl_last(Path, E),
 cpp_ns_reach(Cur, Q, F, K) :- append(Pre, _, Cur), append(Pre, Q, F), length(Pre, K).
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
+cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), ccl_last(Prefix, Q), compound(Q), ( nb_getval('$cpp_in_lib', no) -> true ; '$cpp_nenum'(E) ), catch(cpp_scope_class(Prefix, C), _, fail), atom(C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), ccl_is_enum_tag(Ms), !.   % ... a template's instance (1.6.214): `T<3>::E::u' of a scoped enumeration of T was another u of the unit, or 0, with no word
 cpp_enum_path_tag(_, Path, K) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), cpp_ns_key(Prefix, E, K), K \== E, ccl_tag(K, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % `n2::Mode::Fast': a tag two namespaces declare, by its key (0.127)
 cpp_enum_path_tag(Ctx, Path, Tag) :- cpp_enum_class_alias(Ctx, Path, Tag), !.   % AN ALIAS OF AN ENUMERATION names its enumerators (1.6.196), below: a class's, and one that the path names through its class
 cpp_enum_path_tag(_, Path, E) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % a file-scope enum, its namespaces flattened away
@@ -533,8 +534,8 @@ cpp_enum_class_of(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
 cpp_enum_class_of(_, C) :- cpp_class_ctx(C).
 %% `Shape::Circle', an enumerator of an UNSCOPED enum nested in the class the path names: the enumerators are the class's
 %% members ([dcl.enum]/11), and the enum is the nested one whose list holds the name (0.127; the path names no enum)
-cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E),
-    catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.
+cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E), atom(E),
+    catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), \+ '$cpp_nenum'(scoped(Tag)), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.   % (no scoped enumeration's, 1.6.214: `S::u' beside `enum class E { u }' was E's)
 cpp_enum_key_name(Path, N, NK) :- append(Prefix, [_], Path), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N.   % ... its enumerator renamed with it (cpp_qualify_enum)
 %% `n::y', AN ENUMERATOR OF AN UNSCOPED ENUM OF THE PROGRAM'S NAMESPACE named through the namespace (0.198; [namespace.qual],
 %% [dcl.enum]/10: an unscoped enum's enumerators are names of the enum's scope): the enum is the one of that namespace -- its tag
@@ -557,16 +558,18 @@ cpp_enum_value(Tag, N, V) :- '$cpp_enumv'(Tag, N, V0), !, V = V0.
 cpp_enum_value(Tag, N, V) :- \+ '$cpp_enumv'(Tag, '$walked', _), ccl_tag(Tag, Es), is_list(Es), ccl_is_enum_tag(Es),   % the whole list once: every enumerator that folds is remembered, the rest are the table's
     ( nb_current('$cpp_enum_walking', W0) -> true ; W0 = [] ), \+ memberchk(Tag, W0),   % never an enum's walk inside its own (0.198: an initializer names another enum's enumerators, cpp_enum_quals/2)
     nb_setval('$cpp_enum_walking', [Tag|W0]), ( catch(cpp_enum_walk_in(Tag, Es, Pairs), _, fail) -> nb_setval('$cpp_enum_walking', W0) ; nb_setval('$cpp_enum_walking', W0), fail ),
-    cpp_enum_remember(Pairs, Tag), assertz('$cpp_enumv'(Tag, '$walked', 0)), '$cpp_enumv'(Tag, N, V0), !, V = V0.
+    cpp_enum_remember(Pairs, Tag), ( nb_getval('$cpp_in_lib', no), length(Pairs, PK), findall(x, member(enumerator(_, _), Es), Xs), length(Xs, XK), PK < XK -> true ; assertz('$cpp_enumv'(Tag, '$walked', 0)) ), '$cpp_enumv'(Tag, N, V0), !, V = V0.   % (a walk that ends short, a function not registered yet, is asked again)
 %% ... a class's enumeration's in the words of the class that holds it (1.6.196): `enum { r = (int)Q::none };' over the class's `using Q = q::K;'
 cpp_enum_walk_in(Tag, Es, Pairs) :- ( sub_atom(Tag, _, _, _, '.'), '$cpp_nested_out'(Tag), '$cpp_ctype'(C, E, base(_, [typedef(Tag)])), atomic_list_concat([C, '.', E], Tag) -> cpp_in_class(C, cpp_enum_walk(Es, 0, [], Pairs)) ; cpp_enum_walk(Es, 0, [], Pairs) ).
 cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-
     (   E == none -> V0 = K
-    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), catch(ccl_const_eval(E2, V1), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit
+    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), catch(ccl_const_eval(E2, V1), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1
+    ;   cpp_enum_calls(E), cpp_replace_ids(E, Seen, E1), catch(cpp_unevaluated(( cpp_expr(none, E1, E2), cpp_const_value(E2, V1) )), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit; and a constexpr call's (1.6.214): `struct S { enum class E { u = f() + 20 }; };' beside another u was that u's, with no word
     ccl_w_add(V0, 1, K1), cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
 cpp_enum_walk(_, _, Seen, Seen).   % an initializer that does not fold ends the walk: the enumerators before it stand
+cpp_enum_calls(E) :- nb_getval('$cpp_in_lib', no), compound(E), ( E = call(_, _) -> true ; E =.. [_|As], member(A, As), cpp_enum_calls(A) ), !.
 %% AN INITIALIZER THAT NAMES ANOTHER ENUM'S ENUMERATOR BY ITS QUALIFIED NAME folds it as its own enum gives it (0.198):
 %% libc++ 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' ended the walk, and the name was the
 %% table's, right only by the order of <compare>'s two enums
@@ -576,7 +579,7 @@ cpp_enum_quals(T, T).
 cpp_enum_quals_list([], []).
 cpp_enum_quals_list([X|Xs], [Y|Ys]) :- cpp_enum_quals(X, Y), cpp_enum_quals_list(Xs, Ys).
 cpp_enum_remember([], _).
-cpp_enum_remember([M-int(V)|Ps], Tag) :- assertz('$cpp_enumv'(Tag, M, V)), cpp_enum_remember(Ps, Tag).
+cpp_enum_remember([M-int(V)|Ps], Tag) :- ( '$cpp_enumv'(Tag, M, _) -> true ; assertz('$cpp_enumv'(Tag, M, V)) ), cpp_enum_remember(Ps, Tag).
 cpp_note_nested_enum(N) :- ( '$cpp_nenum'(N) -> true ; assertz('$cpp_nenum'(N)) ).
 %% THE ENCLOSING CLASS'S OWN REGISTRATION CAN ASK FOR A NESTED CLASS: declaring vector's members resolves types that
 %% instantiate templates, whose bodies call vector's members, whose bodies name `_ConstructTransaction' -- all before
