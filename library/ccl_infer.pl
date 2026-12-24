@@ -1362,6 +1362,7 @@ ccl_type_of(cast(T, _), T) :- !.
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
 ccl_type_of('$itmp'(T, _), T) :- !.   % a value of an instance in the temporary that the reader gives it (1.6.214, ccl_inst_address/3)
+ccl_type_of('$item_set'(_, V), T) :- !, ccl_type_of(V, T).
 ccl_type_of('$init'(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).
 ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T0), ( ccl_lang(c), catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> ccl_decay(T0, T) ; T = T0 ).   % C's comma is no lvalue, so an array decays there (1.6.196; C17 6.3.2.1/3): `sizeof(i, a)' over `int a[3]' is 8, a pointer's; C++'s is the array's 12
@@ -1917,6 +1918,16 @@ ccl_add_tie(Y, block(Q, T), block([tie(Y)|Q], T)) :- !.
 ccl_add_tie(Y, arr(N, T0), arr(N, T)) :- !, ccl_add_tie(Y, T0, T).
 ccl_add_tie(Y, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_tie(Y, R0, R).
 ccl_add_tie(_, T, T).
+%% the field that a tie names, `tie t->a' (1.6.214): the qualifier tie_field(Path) beside tie(t), the path as the check keys it
+ccl_add_tie_field(F, base(Q, S), base([tie_field(F)|Q], S)) :- !.
+ccl_add_tie_field(F, ptr(Q, T), ptr([tie_field(F)|Q], T)) :- !.
+ccl_add_tie_field(F, block(Q, T), block([tie_field(F)|Q], T)) :- !.
+ccl_add_tie_field(F, arr(N, T0), arr(N, T)) :- !, ccl_add_tie_field(F, T0, T).
+ccl_add_tie_field(F, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_tie_field(F, R0, R).
+ccl_add_tie_field(_, T, T).
+ccl_tie_field_of(fn(R, _, _), F) :- !, ccl_tie_field_of(R, F).
+ccl_tie_field_of(arr(_, T), F) :- !, ccl_tie_field_of(T, F).
+ccl_tie_field_of(T, F) :- ( T = base(Q, _) ; T = ptr(Q, _) ; T = block(Q, _) ), !, memberchk(tie_field(F), Q).
 ccl_tie_of(base(Q, _), Y) :- memberchk(tie(Y), Q), !.
 ccl_tie_of(ptr(Q, _), Y) :- memberchk(tie(Y), Q), !.
 ccl_tie_of(block(Q, _), Y) :- memberchk(tie(Y), Q), !.

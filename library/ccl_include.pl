@@ -751,7 +751,18 @@ ccl_pl_unread(Term, macro(C, _, A), Ps0, Ps) :-
     integer(A), ( Term = (H :- _) -> true ; H = Term ), compound(H), functor(H, _, A),
     findall(I, ( between(1, A, I), arg(I, H, X), nonvar(X), X = unread(_) ), Is), Is \== [], !,
     ( select(unread(C, A, Js), Ps0, Ps1) -> append(Js, Is, K0), sort(K0, Ks), Ps = [unread(C, A, Ks)|Ps1] ; Ps = [unread(C, A, Is)|Ps0] ).
+%% ... AND A DCG MACRO'S (1.6.214): `[unread(B)]' among the terminals that its body begins with marks the argument there, at any
+%% count of arguments, unread(CName, dcg, Places) -- a terminal after a nonterminal has no place that the text says
+ccl_pl_unread((_ --> B), macro(C, _, dcg), Ps0, Ps) :- ccl_pl_terminals(B, 1, _, Is), Is \== [], !,
+    ( select(unread(C, dcg, Js), Ps0, Ps1) -> append(Js, Is, K0), sort(K0, Ks), Ps = [unread(C, dcg, Ks)|Ps1] ; Ps = [unread(C, dcg, Is)|Ps0] ).
 ccl_pl_unread(_, _, Ps, Ps).
+ccl_pl_terminals(B, _, none, []) :- var(B), !.
+ccl_pl_terminals((A, B), I0, I, Is) :- !, ccl_pl_terminals(A, I0, I1, Is1), ( I1 == none -> I = none, Is = Is1 ; ccl_pl_terminals(B, I1, I, Is2), append(Is1, Is2, Is) ).
+ccl_pl_terminals({_}, I, I, []) :- !.
+ccl_pl_terminals(!, I, I, []) :- !.
+ccl_pl_terminals([], I, I, []) :- !.
+ccl_pl_terminals([X|Xs], I0, I, Is) :- !, I1 is I0 + 1, ( nonvar(X), X = unread(_) -> Is = [I0|Is1] ; Is = Is1 ), ccl_pl_terminals(Xs, I1, I, Is1).
+ccl_pl_terminals(_, _, none, []).
 
 ccl_register_macros(Preds) :- ccl_global('$ccl_macros', M0, []), append(Preds, M0, M), nb_setval('$ccl_macros', M),
     ( ccl_user_macro_files -> nb_setval('$ccl_macro_file', yes) ; true ).   % the unit has a macro file, whose types and calls by name write `<' for a bracket in C (1.6.196, dr_chain_words/2)

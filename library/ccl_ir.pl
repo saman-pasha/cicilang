@@ -3011,7 +3011,7 @@ ir_canon_c_quals(ptr(X), ptr(X1)) :- !, ir_canon_c_quals(X, X1).   % the canonic
 ir_canon_c_quals(arr(B, X), arr(B, X1)) :- !, ir_canon_c_quals(X, X1).
 ir_canon_c_quals(T, T).
 ir_c_quals(Q, Q1) :- ( is_list(Q) -> exclude(ir_own_qual, Q, Q1) ; Q1 = Q ).
-ir_own_qual(Q) :- ( Q == own ; nonvar(Q), ( Q = tie(_) ; Q = release(_) ) ).   % the safe part's words, no C qualifiers (own(fn)'s release, 1.6.138)
+ir_own_qual(Q) :- ( Q == own ; nonvar(Q), ( Q = tie(_) ; Q = tie_field(_) ; Q = release(_) ) ).   % the safe part's words, no C qualifiers (own(fn)'s release, 1.6.138)
 ir_top_quals(base(Q, _), Qs) :- !, ir_cv_quals(Q, Qs).
 ir_top_quals(ptr(Q, _), Qs) :- !, ir_cv_quals(Q, Qs).
 ir_top_quals(_, []).

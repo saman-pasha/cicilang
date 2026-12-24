@@ -1139,7 +1139,7 @@ ck_library_static(F) :- memberchk(F, [readdir, readdir64, getpwuid, getpwnam, ge
 %% plain is the call's own wherever another block declares it static. A function that returns a parameter's pointer or
 %% another local's, `malloc''s, or a static one on one road and new memory on another, stays fresh: its result is the
 %% caller's to give back, or the function's to tie
-ck_static_results(Units) :- nb_setval('$ck_static_fns', []),
+ck_static_results(Units) :- ck_tie_fields(Units), nb_setval('$ck_static_fns', []),
     findall(r(F, Ps, Es, Vs-B), ( ck_unit_item(Units, function(_, _, Ret, F, Ps, _, B)), atom(F), \+ ck_library_fn(F),
         \+ ccl_tie_of(Ret, _), ck_static_result_type(Ret),
         findall(E, ( ck_sub_term(return(L, E), B), integer(L) ), Es), Es \== [], ck_body_vars(B, Vs) ), Cs),
@@ -1355,6 +1355,8 @@ ck_tied_to(K, R) :- ck_base_path(K, B), ck_tied_to(B, R).
 %% P lies within Y: the same; P tied to something within Y; P a borrow of
 %% something within Y; P a field of something within Y
 ck_within(_, P, P) :- !.
+ck_within(St, P, '$any'(Q, _)) :- !, ck_within(St, P, Q).
+ck_within(St, '$any'(P, _), Y) :- !, ck_within(St, P, Y).
 ck_within(St, _, P) :- ck_state(St, P, loose), !.                      % nobody ends a loose pointer's memory
 ck_within(_, _, static(_)) :- !.                                        % nor static storage
 ck_within(St, P, Y) :- ck_declared_tie(P, T), !, ck_within(St, T, Y).
@@ -1809,9 +1811,35 @@ ck_subst_ids_l([A|As], Map, [A1|As1]) :- ck_subst_ids(A, Map, A1), ck_subst_ids_
 %% call that may replace x's own fields ends with the others (ck_replaced_args/5), as a move or a drop of x ends it. It
 %% was a borrow of x, which no such call ends: `int *p = &m[3]; m[9] = 1; *p' read the buffer that the insertion's
 %% realloc freed. In C++ too (0.272)
+%% ... OF THE FIELD THAT THE RESULT COMES FROM WHERE THE STRUCT OWNS SEVERAL (1.6.214): the one that the tie names, `tie t->a',
+%% `tie this->v' (ccl_tie_field_of/2), or the one that every return of the function's body reads (ck_tie_fields/1); of a
+%% function whose body says none -- another unit's --, any of them, `'$any'(P, Fs)', which the end of each ends
+%% (ck_dangle_owners/3). It was the first in each case: `int *p = getb(&t); free(t.b); *p' over `int *getb(two *t) tie t {
+%% return t->b; }' was built, and `free(t.a)' before the same read refused
 ck_tied_own(call(F, Args), St, _, P) :- ck_callee_sig(F, fn(R, Ps, _)), ccl_tie_of(R, Y), ck_param_index(Ps, Y, 1, I),
-    ccl_nth(I, Args, A0), ck_by_address(A0, params(Ps), I, A), ck_replaced_base(A, St, K), ck_own_under(St, K, [P|_]), !.
+    ccl_nth(I, Args, A0), ck_by_address(A0, params(Ps), I, A), ck_replaced_base(A, St, K), ck_own_under(St, K, Fs), Fs = [P0|Rest], !,
+    (   Rest == [] -> P = P0
+    ;   ( ccl_tie_field_of(R, TF) -> true ; F = id(FN), nb_current('$ck_tie_fields', TFs), memberchk(FN-TF, TFs) ), member(P1, Fs), atom_concat(K, S1, P1), member(Sep, ['.', '->']), atom_concat(Sep, S2, S1), ck_tie_field_fits(S2, TF) -> P = P1
+    ;   P = '$any'(P0, Fs) ).
 ck_tied_own(_, _, P, P).
+ck_tie_field_fits(F, F) :- !.
+ck_tie_field_fits(F, TF) :- member(Sep, ['.', '->']), ( atom_concat(TF, Sep, Pre), sub_atom(F, 0, _, _, Pre) ; atom_concat(F, Sep, Pre), sub_atom(TF, 0, _, _, Pre) ), !.
+%% the field of its tied parameter that every return of a function's body answers a place of, '$ck_tie_fields' (1.6.214)
+ck_tie_fields(Units) :- findall(F-TF, ( ck_unit_item(Units, function(_, _, Ret, F, Ps, _, B)), atom(F), B \== none, ccl_tie_of(Ret, Y), \+ ccl_tie_field_of(Ret, _), memberchk(param(PT, Y), Ps),
+        catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), findall(X, ( ck_sub_term(return(_, E), B), ( ck_ret_field(E, Y, B, 0, X0) -> X = X0 ; X = none ) ), Xs0), sort(Xs0, Xs), delete(Xs, null, [TF]), TF \== none ), TFs), nb_setval('$ck_tie_fields', TFs).
+ck_ret_field(E, _, _, _, null) :- ck_null(E), !.
+ck_ret_field(cast(_, E), Y, B, D, F) :- !, ck_ret_field(E, Y, B, D, F).
+ck_ret_field(cond(_, A, C), Y, B, D, F) :- !, ck_ret_field(A, Y, B, D, F1), ck_ret_field(C, Y, B, D, F2), ( F1 == null -> F = F2 ; F2 == null -> F = F1 ; F1 == F2, F = F1 ).
+ck_ret_field(bin(Op, A, _), Y, B, D, F) :- memberchk(Op, ['+', '-']), !, ck_ret_field(A, Y, B, D, F).
+ck_ret_field(addr(index(A, _)), Y, B, D, F) :- !, ck_ret_field(A, Y, B, D, F).
+ck_ret_field(addr(member(E, _)), Y, B, D, F) :- !, ck_ret_field(addr(E), Y, B, D, F).
+ck_ret_field(addr(arrow(E, _)), Y, B, D, F) :- E \= id(Y), !, ck_ret_field(E, Y, B, D, F).
+ck_ret_field(addr(deref(E)), Y, B, D, F) :- !, ck_ret_field(E, Y, B, D, F).
+ck_ret_field(arrow(id(Y), F), Y, _, _, F) :- atom(F), !.
+ck_ret_field(member(E, F0), Y, B, D, F) :- atom(F0), !, ck_ret_field(E, Y, B, D, F1), F1 \== null, atomic_list_concat([F1, '.', F0], F).
+ck_ret_field(id(N), Y, B, D, F) :- atom(N), N \== Y, D < 4, D1 is D + 1,   % a local whose every value is one's
+    findall(E, ( ck_sub_term(X, B), nonvar(X), ( X = var(N, _, E) ; X = assign('=', id(N), E) ), E \== none ), Es), Es \== [],
+    findall(F0, ( member(E, Es), ( ck_ret_field(E, Y, B, D1, F1) -> F0 = F1 ; F0 = none ) ), Fs0), sort(Fs0, Fs1), delete(Fs1, null, [F]), F \== none.
 %% a pointer's value, not an array's storage, for `&a[i]' (0.265): a pointer-typed place, or a parameter -- a member through a
 %% C++ local reference typed as through the pointer it is (ck_lib_obj_type/2; 0.303): `&r.data[0]' over `Buf &r = v' had no
 %% type, took the road of an array's element and borrowed v, where it borrows v.data
@@ -2403,9 +2431,16 @@ ck_ret_held(St, P, RT, N) :-
 ck_ret_borrow(St, P, RT, N, Form) :-
     (   ck_state(St, P, loose) -> true                                  % the caller takes the memory over
     ;   P = static(_) -> true
-    ;   RT \== none -> ( ck_within(St, RT, P) -> true ; ck_fail(tie_mismatch, N, Form) )
+    ;   RT \== none -> ( ck_within(St, RT, P), ck_ret_field_ok(St, RT, P) -> true ; ck_fail(tie_mismatch, N, Form) )
     ;   ( ck_is_param(P), \+ ck_param_storage(P) ; ck_is_global(P) ) -> true
     ;   ck_fail(borrow_escapes, N, Form) ).
+%% a result tied to one field of its parameter answers a place of that field alone (1.6.214): `int *f(two *t) tie t->a { return
+%% t->b; }' is `a borrow returned outside its tie'
+ck_ret_field_ok(St, RT, P) :- (   nb_current('$ck_ret', Ret), ccl_tie_field_of(Ret, TF), atom(P), atom(RT)
+    ->  (   ck_state(St, P, S), ( S = borrow(Q) ; S = dangling(Q) ), Q \== P -> ck_ret_field_ok(St, RT, Q)
+        ;   member(Sep, ['.', '->']), atom_concat(RT, Sep, Pre), atom_concat(Pre, F, P) -> ck_tie_field_fits(F, TF)
+        ;   P \== RT )
+    ;   true ).
 ck_ret_tied(St, R, RT, K, Form) :- ( RT \== none, ck_within(St, RT, R) -> true ; ck_fail(tie_escapes, K, Form) ).
 ck_pop(st([_|Frs]), st(Frs)).
 ck_defer(st([fr(Os, Ds)|Frs]), Body, st([fr(Os, [Body|Ds])|Frs])).
@@ -3668,6 +3703,7 @@ ck_dangle_frames([], _, []).
 ck_dangle_frames([fr(Os, D)|T], P, [fr(Os1, D)|T1]) :- ck_dangle_owners(Os, P, Os1), ck_dangle_frames(T, P, T1).
 ck_dangle_owners([], _, []).
 ck_dangle_owners([N-borrow(P)|T], P, [N-dangling(P)|T1]) :- !, ck_dangle_owners(T, P, T1).
+ck_dangle_owners([N-borrow('$any'(_, Fs))|T], P, [N-dangling(P)|T1]) :- memberchk(P, Fs), !, ck_dangle_owners(T, P, T1).   % a borrow of one of several (1.6.214, ck_tied_own/4)
 ck_dangle_owners([N-mixed(P)|_], P, _) :- !, ck_fail(mixed_end, N, id(N)).   % a mixed pointer whose borrow ends: its new memory is lost on the other road (1.6.139)
 ck_dangle_owners([X|T], P, [X|T1]) :- ck_dangle_owners(T, P, T1).
 %% a read of an owner, a field, a borrow, an anchor
