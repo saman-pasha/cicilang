@@ -1,0 +1,8 @@
+extern "C" int printf(const char *, ...);
+int id = 1; int next() { return ++id; } struct Reg { int id; Reg() : id(next()) {} }; void put(int x) { printf("g%d ", x); } void put(const char *s) { printf("gs%s ", s); }
+namespace x { int id = 100; int next() { return id += 10; } struct Reg { int id; static int all; Reg() : id(next()) { ++all; } Reg(const Reg &r) : id(r.id + 1) { all += 100; } static void put(int); friend void put(const Reg &r) { printf("r%d ", r.id); } }; int Reg::all; void put(int x) { printf("x%d ", x); } void put(double d) { printf("xd%g ", d); }
+ void Reg::put(int id) { printf("m%d,%d ", id, all); } class Priv { int id = 5; public: int get() const { return id; } int other(const Priv &p) { return p.id * id; } struct Sub { int id = 6; int up(Priv &p) { return p.id + id; } }; int next() { return id++; } int twice() { return next() + next(); } };
+ namespace y { int id = 1000; struct Reg : x::Reg { int id = 7; int both() { return id + x::Reg::id; } int out() { return y::id + x::id + ::id; } }; int next() { return x::next() + id; } void go() { put(1); put(2.5); ::put("z"); x::put(next()); } } 
+ template <class T> struct Lst { T id; Lst *next; Lst(T v, Lst *n) : id(v), next(n) {} int sum() const { return id + (next ? next->sum() : 0); } }; int ls() { Lst<int> a(id, nullptr); Lst<int> b(2, &a); return b.sum(); } }
+
+int main() { Reg g; x::Reg a, b = a; printf("%d %d %d %d\n", g.id, a.id, b.id, x::Reg::all); put(a); x::Reg::put(3); put(4); x::put(5); put("s"); x::y::go(); printf("\n"); x::Priv p, q; x::Priv::Sub s; printf("%d %d %d %d\n", p.get(), p.other(q), s.up(p), p.twice()); x::y::Reg r; printf("%d %d %d\n", r.both(), r.out(), x::ls()); using namespace x::y; printf("%d %d\n", x::y::next(), ::next()); }
