@@ -2969,6 +2969,12 @@ dr_value_text(static_const, ['static member function cannot have ''const'' quali
 dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
 dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructor or conversion function']).
 dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
+dr_value_text(override_result(N, result_differs(A, B)), ['virtual function \'', N, '\' has a different return type (\'', A, '\') than the function it overrides (which has return type \'', B, '\')']) :- !.   % (1.6.214, cpp_override_result/7)
+dr_value_text(override_result(_, covariant_access(B, A, D)), ['invalid covariant return for virtual function: \'', B, '\' is a ', A, ' base class of \'', D, '\'']) :- !.
+dr_value_text(override_result(N, K), Ps) :- ( K = covariant_apart(A, B), W = ['\'', A, '\' is not derived from \'', B, '\''] ; K = covariant_incomplete(A), W = ['\'', A, '\' is incomplete']
+    ; K = covariant_quals(A, B), W = ['class type \'', A, '\' does not have the same cv-qualification as or less cv-qualification than class type \'', B, '\'']
+    ; K = covariant_ambiguous(D, B, PTs), findall(T, ( member(P, PTs), atomic_list_concat(['\n    ', P], T) ), Ts), append(['ambiguous conversion from derived class \'', D, '\' to base class \'', B, '\':'], Ts, W) ), !,
+    append(['return type of virtual function \'', N, '\' is not covariant with the return type of the function it overrides ('|W], [')'], Ps).
 dr_value_text(override_hides, ['non-virtual member function marked ''override'' hides virtual member function']).
 dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
@@ -5178,6 +5184,8 @@ dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws
 dr_note_place(any_decl(N, L1), F, L) :- ( findall(L0, ( catch('$cpp_fn_at'(N, _, _, _, L0), _, fail), L0 =< L1 ), Ls), Ls \== [] -> last(Ls, L) ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).   % a function's last declaration, any other name's first (1.6.214)
 dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the declaration of a name before a line
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
+dr_note_place(tag(T), F, L) :- member(K, [struct, class, union]), catch(dr_tag_line(F, K, T, L), _, fail), !.   % a class's first declaration
+dr_note_place(base(X, Y), F, L) :- dr_base_spec(F, X, Y, L, _).   % a base's place in its class's head
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union, enum]), dr_class_body_next(Rest), !.   % (an enumeration's name too, `enum E {' and `enum class E {'; 1.6.214)
 dr_note_place(in(C, L), F, L) :- dr_note_place(class(C), F, _).   % a line of a class that the file itself defines
