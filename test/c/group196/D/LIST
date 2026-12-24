@@ -615,3 +615,6 @@ slip|w|slip3.c|
 slip|w|slip4.cpp|
 slip|w|slip5.c|
 typokw|w|typokw2.cpp|
+walkdefer|f|walkdefer1.c|
+typokw|w|typokw3.cpp|
+stopmore|w|stopmore5.cpp|

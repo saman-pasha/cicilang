@@ -15,4 +15,8 @@ int d3 = d2;
 namespace n8 { int a; }
 namespace n9 = n8 int d5;
 int d8 = d5;
+using n8::a int d6;
+using T10 = T9
+using T11 = T9;
+struct s11 { int f(int a) T9 b; };
 int last() { return u1; }
