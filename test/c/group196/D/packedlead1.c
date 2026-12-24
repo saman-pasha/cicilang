@@ -8,3 +8,4 @@ struct B2 { int a; } __attribute__((packed));
 struct __attribute__((packed)) B3 { char c; int i; };
 __attribute__((packed)) struct B1 v1;
 struct O { char x; __attribute__((packed)) struct I { char c; int i; } m; char y; __attribute__((packed)) struct I2 { char c; int i; }; };
+__attribute__((packed)) static struct B4 { int h; };

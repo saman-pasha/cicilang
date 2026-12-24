@@ -6240,6 +6240,7 @@ dr_uattr_packed(Sub, W, b, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, packed), 
     ;   dr_uattr_packed_w(W, LT, X), Ts = [s(X)] ).
 %% ... before a declaration of a tag alone or of a type and nothing it has the declaration's own word (dr_ign_scan/3) and none of an object's (1.6.214): `__attribute__((packed)) struct B { char c; };' had both
 dr_uattr_alone([tok(kw, K, _)|Ts]) :- memberchk(K, [struct, union, class, enum]), !, ( Ts = [tok(id, _, _)|Ts1] -> true ; Ts1 = Ts ), ( Ts1 = [tok(p, '{', _)|Ts2] -> dr_skip_braces(Ts2, 1, Ts3) ; Ts3 = Ts1 ), Ts3 = [tok(p, ';', _)|_].
+dr_uattr_alone([tok(kw, W, _)|Ts]) :- memberchk(W, [static, extern, const, volatile, register, thread_local]), !, dr_uattr_alone(Ts).
 dr_uattr_alone([tok(kw, W, _), tok(p, ';', _)|_]) :- dr_syn_type_word(W).
 dr_uattr_packed_w(W, LT, X) :- atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X).
 %% ... clang's nomerge OF AN OBJECT THAT IS NO POINTER TO A FUNCTION (1.6.196; its handleNoMergeAttr): `'nomerge' attribute is ignored
