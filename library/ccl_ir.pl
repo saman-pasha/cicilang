@@ -5662,9 +5662,11 @@ ir_gbraced(T1, Init, Lv) :- nonvar(Init), Init = init(Items), !,
     ;   catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S0]), ( S0 = struct(_, _) ; S0 = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail)
     ->  ( catch(ir_ginit_rec(Items, Ms, 0, Ps0), _, fail) -> msort(Ps0, Ps), forall(member(p(_, _, MT, X, _), Ps), ir_gbraced(MT, X, sub)) ; true )
     ;   Items = [item([], X)], ir_braced_scalar(T1)
-    ->  ( nonvar(X), X = init([item([], _)]) -> ir_warn(many_braces), ir_gbraced(T1, X, top) ; Lv == sub -> ir_warn(braced_scalar) ; true )
+    ->  ( nonvar(X), X = init([item([], _)]) -> ir_warn(many_braces), ir_gbraced(T1, X, top) ; Lv == sub -> ir_scalar_braced ; true )
     ;   true ).
 ir_gbraced(_, _, _).
+%% ... never in a template's instance (1.6.214; clang's InitListChecker, which does not say the one pair there): `T c[2] = {{1}, {2}};' of f<int>
+ir_scalar_braced :- ( ccl_lang(cpp), nb_current('$ir_fn', F), atom(F), catch('$cpp_inst_at'(F, _, _), _, fail) -> true ; ir_warn(braced_scalar) ).
 %% A STATIC OBJECT'S INITIALIZER CONVERTS TO ITS PLACE'S TYPE AS IF BY ASSIGNMENT (1.6.196; C17 6.7.9/11, 6.5.16.1/1), as a
 %% local's does since 0.302: `char *s = 5;', `int *ip = "x";', a table's item `{ "a", 7 }' over `char *a[2]' and a record's `&d'
 %% of a double for its `int *' at file scope and in a static local were taken with no word, where clang refuses each, and a pointer
@@ -8957,7 +8959,7 @@ ir_init_slot(Addr, ST, I, Ds, V) :-
 %% (`[&] { __emplace_back_assume_capacity(std::forward<_Args>(__args)...); }' over `const char (&)[6]') was bound to a temporary
 %% holding the address, and the string was made from the temporary's bytes
 ir_init_sub(P, T, [], V) :- ( T = ref(_, R) ; T = rref(_, R) ), V \= init(_), \+ ir_address_item(V, R), !, ir_bind_into(P, T, V).
-ir_init_sub(P, T, [], V) :- !, ( nonvar(V), V = init([item([], X)]), X \= init(_), ir_braced_scalar(T) -> ir_warn(braced_scalar) ; true ), ir_init(P, T, V).   % braces around a scalar sub-object's item (1.6.122, ir_gbraced/3)
+ir_init_sub(P, T, [], V) :- !, ( nonvar(V), V = init([item([], X)]), X \= init(_), ir_braced_scalar(T) -> ir_scalar_braced ; true ), ir_init(P, T, V).   % braces around a scalar sub-object's item (1.6.122, ir_gbraced/3)
 ir_init_sub(P, T, Ds, V) :- ir_init_items([item(Ds, V)], P, T, 0).
 ir_address_item(V, R) :- catch(ccl_type_of(V, VT), _, fail), ccl_resolve_type(VT, ptr(_, E0)), ccl_unref(E0, E), ccl_type_canon(E, K), ccl_type_canon(R, K1), ir_canon_core(K, U), ir_canon_core(K1, U1), U == U1.
 ir_canon_core(base(_, S), base([], S)) :- !.
@@ -10657,6 +10659,7 @@ ir_float_builtin('__builtin_nansl', '0x7FF4000000000000', base([], [long, double
 %% floating constants is its 0 or 1, in an arithmetic expression too, and the rest is the older folds' (ir_gfold/2)
 ir_gconst(E0, T, C) :- compound(E0), ir_gfold(E0, E), !, ir_gconst(E, T, C).
 ir_gconst(E, T, 1) :- nonvar(T), compound(E), ir_is_bool(T), ir_gaddr_true(E), !.
+ir_gconst(E, T, C) :- compound(E), nonvar(T), ccl_lang(cpp), ir_gup_offset(E, T, K), ir_gaddr(E, Ref, Off), !, Off1 is Off + K, ir_gaddr_text(Ref, Off1, C).   % A DERIVED CLASS'S ADDRESS FOR A POINTER TO A BASE is the base sub-object's (1.6.214; [conv.ptr]/3): `B2 *p = &d;' at file scope over `struct D : B1, B2' held d's own address, and `p->j' read B1's member, with no word
 ir_gconst(init([item([], E)]), T, Text) :- ccl_is_complex(T), !, ir_gconst(E, T, Text).   % `float _Complex g = {1}' (1.6.196)
 ir_gconst(E, T, Text) :- ccl_is_complex(T), !, ccl_complex_real(T, RT), ir_type(RT, EL),                          % a complex global's constant: `{ double R, double I }' (0.100)
     (   ( E == none ; E == init([]) ) -> R = 0, I = 0
@@ -10769,6 +10772,8 @@ ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_getval('$ir_fn', file),
 %% declaration's line, a global's or a static local's, the declaration's own warnings said after it, as clang says them
 %% ('$ir_late_warns'); it was `not lowered yet: global_init(...)' at no line
 ir_gconst(E, _, _) :- ir_gconst_refuse(E).
+%% ... the offset of the base that T points at in the class whose object's address E is
+ir_gup_offset(E, T, K) :- E \= init(_), ir_class_pointee(T, A), catch(ccl_type_of(E, ET0), _, fail), ccl_resolve_type(ET0, ET), ( ET = ptr(_, Q) ; ET = arr(_, Q) ), !, ccl_resolve_type(Q, base(_, [struct(D, _)])), atom(D), D \== A, ir_down_offset(D, A, K), K > 0.
 ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
     ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_getval('$ir_line', L), ir_late_warns(L), ir_fail(not_constant_init).
 ir_gconst_refuse(E) :- ir_fail(global_init(E)).

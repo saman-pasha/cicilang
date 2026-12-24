@@ -8779,6 +8779,32 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `undeclared('point.local_1_...')`, and `{ using T = B; T::f(); }` called the outer block's T, with no word. A class of
   a namespace that has the name itself goes the same way: the function's uses were the namespace's class. Fixtures
   `lclagain1.cpp` to `lclagain3.cpp`. (1.6.214)
+- A TYPE THAT AN INNER BLOCK DECLARES HIDES AN OUTER BLOCK'S OBJECT OF ITS NAME IN THE READ (1.6.214;
+  [basic.scope.hiding]/1, C 6.2.1/4; `ccl_type_shows/1`, `ccl_local_variable/1`): `int P = 3; { struct P { char c; }; P
+  q = {'x'}; ... sizeof(P), P().k(), (P *)z }` read `P` as the object still, `undeclared('P.local_...')` or a syntax
+  error; a typedef, an alias and an enumeration the same, a typedef in C too. The inner frame holds the name as
+  `'$type'`, only where a frame around has an object of it. Fixtures `innertype1.cpp`, `innertype1.c` of
+  `test/c/group196/E`. (1.6.214)
+- THE NAMES THAT A BLOCK'S USING BRINGS ARE THOSE THAT NOTHING NEARER DECLARES (1.6.214; [basic.lookup.unqual]/1,
+  [namespace.udir]/2; `cpp_using_blocks/5`, `cpp_using_stmts/5`, `cpp_using_scope/2`): the statements after a using of a
+  collided name are renamed scope by scope, by the walk that a block's enumerations take (`cpp_hid_list/3`, whose
+  `utag(N)` goes with any declaration of the name), and a using-directive's names leave out those of the function's
+  parameters, of a block's, a for's and a lambda's objects and types before it, of a class's members and of the
+  using-declarations around: `using namespace o; int z = 100; return z;` gave o's z where the file has a z too, and `int
+  z = 5; { using namespace o; a += z; }` the same, with no word. Two using-declarations of one function's name out of
+  two namespaces in one block are the first's still. Fixture `usingblk1.cpp`. (1.6.214)
+- AN ENUMERATION WITH A NAME THAT A MEMBER'S DECLARATION DEFINES IS THE NESTED ENUMERATION, THEN THE MEMBER (1.6.214;
+  [class.mem.general]/3; `cpp_sco_members/2`), as a class is since 1.6.108: over `struct Event { enum Kind { Start, Tick
+  } kind; };`, `Event::Tick` was `undeclared('Event.Tick')` and `Event e{Event::Tick};` `cannot initialize a member
+  subobject of type 'enum Kind' with an rvalue of type 'int'`. A union with an enumeration of its own, written apart or
+  in a member, is a union class (`cpp_union_decl_members/2`): `Un::U1` was `class('Un')`. Fixtures `memberenum1.cpp` to
+  `memberenum3.cpp`. (1.6.214)
+- A NESTED CLASS THAT A MEMBER OF ITS TYPE ASKS IS LAID OUT THEN, AND ITS BODIES ARE WALKED ONCE ITS HOLDER IS
+  REGISTERED (1.6.214; [class.mem.general]/6; `cpp_enclosers_ready/1`, `cpp_nested_walk_later/0`,
+  `'$cpp_nested_later'/6`): in `struct S { static int g; struct In { int a() { return g; } } in; };` beside the file's
+  `int g`, or beside a function `int g(int)`, the holder's static members, functions, enumerators and types were not
+  known yet, and the body read the file's, with no word, or was refused. Fixtures `nestedbody1.cpp`, `nestedbody2.cpp`.
+  (1.6.214)
 - ... AND ONE IN A CLASS'S MEMBERS (1.6.108; [class.mem], [class.nest]; `cpp_sco_members/2`, `cpp_sco_body/2`,
   `cpp_sco_named/5`, `cpp_sco_decl_class/3`): `struct A { struct In { int k = 4; } in, in2; };` is the nested class
   `In`, then the members `in` and `in2` of the type `struct In`, at every depth -- a class declared alone whose member
@@ -9914,6 +9940,35 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `initializer_list<std::initializer_list<T>>` is a list of its own, its backing array made in the item's place: `Mat
   a{{1, 2}, {3, 4}};` over `Mat(std::initializer_list<std::initializer_list<T>>)` was `no matching constructor for
   initialization of 'std::initializer_list<int>'`. Fixture `test/c/group196/E/listlist1.cpp`. (1.6.214)
+- AN ARRAY OF OBJECTS THAT IS A STATIC DATA MEMBER IS MADE ELEMENT BY ELEMENT, AS A NAMESPACE'S IS (1.6.214;
+  [dcl.init.aggr]/5, [class.static.data]/3; `cpp_static_elems/8`, `cpp_static_elem_items/4`, `cpp_static_late_items/6`):
+  `const S H::u[2] = {8, 9};` over a class with constructors was LLVM's error, and an instance's or an inline one,
+  `static inline D d[2] = {two(), D(5)};`, was defined nowhere; so was a plain one whose items the run time makes,
+  `static inline int w[2] = {two(), 5};`. Each element's statement is walked in the class's scope and with its access
+  (`'$cpp_ginit_class'`, `cpp_ginit_put/4`). One that is not const is no constant to the code that names it
+  (`cpp_static_mutable/2`), and a static's fold leaves none of its temporaries to the statement that asks it
+  (`cpp_temps_kept/1`): main destroyed a `D(5)` that nothing made. `static inline const D f = D(two());` was defined
+  nowhere too. Fixtures `staticarr1.cpp` to `staticarr4.cpp`, `staticdyn1.cpp` of `test/c/group196/E`. (1.6.214)
+- AN ARRAY OF ARRAYS, AND A BLOCK'S STATIC ARRAY, WHOSE ITEMS THE RUN TIME MAKES (1.6.214; [dcl.init.aggr]/13 to /16,
+  [stmt.dcl]/3; `cpp_dyn_rows/6`, `cpp_dyn_array/9`, `cpp_decl_pieces/6`): `int z[2][2] = {{1, two()}, {two()}};` at
+  file scope, `static int a[3] = {two(), i};` and `static const char *n[] = {"a", i ? "b" : "c"};` in a function were
+  `not lowered yet: global_init(...)`. The first is given its items before main, a row's braces written or elided, the
+  second under its guard the first time control passes it. ITEMS THAT ARE CONSTANTS BY THEIR PLACES stay data
+  (`cpp_runtime_items/3`, `cpp_const_items/2`; [basic.start.static]/2): an array's name, the address of an element or a
+  member of a static object, a pointer and an integer, a constexpr floating object -- `const char *n[2] = {a, b};` over
+  arrays and `int *lone = &p.y[1];` were made before main, in the unit's order, so that an initializer before them read
+  them null, with no word. A const floating object that is not constexpr keeps the run time's road. Fixtures
+  `runarr1.cpp`, `runarr2.cpp`, `constaddr1.cpp`. (1.6.214)
+- A GLOBAL POINTER TO A BASE HOLDS THE BASE SUB-OBJECT'S ADDRESS (1.6.214; [conv.ptr]/3; `ir_gup_offset/3` in
+  `ir_gconst/3`): `B2 *p = &d;` at file scope or static, in an array and in a record, over `struct D : B1, B2`, held d's
+  own address, and `p->j` read B1's member, with no word; a local's was right. A virtual base's is asked of the object's
+  table before main (`cpp_vbase_items/2`). Fixtures `ptrbase1.cpp`, `ptrbase2.cpp`. (1.6.214)
+- AN ARRAY'S BOUND BY ITS DEFINITION AND BY ITS ELEMENTS (1.6.214; [dcl.array]/8, [dcl.init.aggr]/13;
+  `ccl_sized_first/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): the table's first declaration of a name was the
+  lookup's, so that `extern int w[]; int w[] = {1, 2, 3};` and `int H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no
+  word; an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count from the instantiation:
+  `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two. Fixtures `arrbound1.cpp`, `arrbound2.cpp`,
+  `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
 - A LOCAL `std::initializer_list<E>` FROM A BRACED LIST ([dcl.init.list]/6: the backing array lives as long as the list;
   0.206; a `cpp_decl_pieces` clause): the array is a local of its own, `$ila`, built by the declaration's roads (an array
   of objects in place, destroyed at the scope's end), and the list is the class's two-argument constructor over it, as
@@ -11467,6 +11522,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   it, both with no word. TWO ARRAYS OF OTHER BOUNDS FOR ONE PARAMETER, or an array and what is none, are no call of the
   template, `deduced conflicting types for parameter 'T' ('char[3]' vs. 'char[4]')` (`cpp_rc_bounds/2`). Fixtures
   `arrdeduce1.cpp`, `arrdeduce2.cpp` of `test/c/group196/E`. (1.6.214)
+- `const T *` TAKES NO FUNCTION (1.6.214; [temp.deduct.type]/18; `cpp_match_pointee/5`): a function type has no const,
+  so `kc(add3)` over `kc(const T *)` beside `kc(T *)` is the second's; the first was called, with no word. Fixture
+  `fnconst1.cpp`. (1.6.214)
 - A FUNCTION OR AN ARRAY GIVEN TO A PARAMETER OF POINTER TYPE IS THE POINTER IT DECAYS TO ([temp.deduct.call]/2: P is
   no reference; 0.201; `cpp_ptr_decay/3` in `cpp_deduce_one/5`'s last clause): `template <class R, class... A> int
   arity(R (*)(A...))` called with a function's name, and libc++'s guide `function(_Rp (*)(_Ap...)) -> function<_Rp(_Ap...)>`
@@ -11894,9 +11952,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   unit's: the instance's member has no body and a call names its symbol (`'$cpp_mdecl'/5`, `cpp_bodiless/2`,
   `cpp_fspec_for/6`), where the generic one was made and run. A SPECIALIZATION'S DEFINITION IS EXTERNAL, whether its
   unit uses it or not (`cpp_spec_member_def/3`, `cpp_mfspec_def/9`, `cpp_fspec_def/6`, `'$cpp_strong_def'/1`,
-  `ir_odr_link/2`), `inline` alone `linkonce_odr`: a unit that declared it found nothing at the link. A variable
-  template's specialization that its unit uses not is no definition still. Fixtures `expspec1.cpp` to `expspec7.cpp` of
-  `test/c/group196/E`, two of them of two units. (1.6.214)
+  `ir_odr_link/2`), `inline` alone `linkonce_odr`: a unit that declared it found nothing at the link. A member that the specialization declares not is clang++'s `out-of-line definition of
+  'b' does not match any declaration in 'V<int>'` (`ccl_ool_item/5`). A variable template's specialization that its unit
+  uses not is no definition still. Fixtures `expspec1.cpp` to
+  `expspec8.cpp` of `test/c/group196/E`, two of them of two units. (1.6.214)
+- A SPECIALIZATION'S LIST IS FILLED BY THE PRIMARY'S DEFAULTS OVER ITS OWN ARGUMENTS (1.6.214; [temp.param]/14;
+  `cpp_spec_extra/6` in `cpp_spec_pattern/5`): `template <> struct A<char>` of `template <class T, class U = T, int N =
+  sizeof(T)> struct A` is A<char, char, 1>, and `template <class T> struct A<T *>` A<T *, T *, sizeof(T *)>, whose value
+  waits for its parameter; the defaults stood in the primary's words, and no such specialization was chosen, with no
+  word; one whose default is no parameter's, `class = void`, was right since 0.68. A function's explicit specialization
+  that gives fewer arguments is that of the defaults for the rest where no parameter deduces them (`cpp_fspec_rest/3`):
+  `template <> int f<int>()` was f<int, char>'s body too. Fixture `specdflt1.cpp` of `test/c/group196/E`. (1.6.214)
+- INHERITED CONSTRUCTORS THROUGH A PARAMETER AND OF SEVERAL BASES (1.6.214; [class.qual]/2.2, [namespace.udecl]/3;
+  `cpp_ctor_usings/3`, `cpp_inherit_ctors/4`): `using B::B;` of `template <class B> struct Der : B` names the
+  constructors of the instance's base whatever its name is, and `struct D : A, B { using A::A; using B::B; };` inherits
+  each base's; both had `no matching constructor`. A base's default constructor is not inherited beside the class's own.
+  Fixtures `inhctor1.cpp`, `inhctor2.cpp`. (1.6.214)
 - A MEMBER CLASS TEMPLATE'S MEMBERS DEFINED OUT OF IT (1.6.214; [temp.mem]/1; `cpp_mdef_class/3`,
   `cpp_mdef_nested_of/3`, `cpp_mdefn_item/7`, `cpp_nested_mdefs/3`): `template <class T> int Out::In<T>::g() {...}` of a
   plain class is kept by the member template's own name, `Out.In`, and `template <class A> template <class T> int
@@ -22202,8 +22273,10 @@ in the first topic (The ccllib gate).
   order before its constants (`ir_ginit_rec/4` places a record's items), the desugaring's through its own channel
   (`cpp_warn/1`, below), each said at once, as clang's parse says it, a braced argument's before a delayed word of its
   line (`dr_merge_by_line/3`). A template's instance says none of an argument or a result, as clang says none of a
-  dependent list (`'$cpp_making'`). Each said none. They stand at the statement's line, where clang says them at the
-  brace's (Not done). The driver gate's check. (1.6.122)
+  dependent list (`'$cpp_making'`), nor, since 1.6.214, of the one pair around an element's or a member's item
+  (`ir_scalar_braced/0`; `T c[2] = {{1}, {2}};`, fixture `test/c/group196/E/deparr3.cpp`), the pairs past the first said
+  there too. Each said none. They stand at the statement's line, where clang says them at the brace's (Not done). The
+  driver gate's check. (1.6.122, 1.6.214)
 - ... C++'S DESIGNATORS OUT OF THE DECLARATION'S ORDER (1.6.122; [dcl.init.aggr]/3.1, clang's
   `ext_designated_init_reordered`; `ir_reorder_warn/4`, `ir_reorder_list/2`, `ir_reorder_walk/3`, the desugaring's
   `cpp_reorder_check/2`, `cpp_reorder_walk/3` and `cpp_warn/1`, the driver's `dr_reorder_lines/6`, `dr_skip_value/3`): a
@@ -28563,6 +28636,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   candidates; two enumerators' errors of one line and one sentence are said once; a statement after a block whose switch
   returns on each road, a nested label's too, says its held words, and `for (;;) { switch (x) { default: return 1; {
   case 2: x++; } } break; }` has not clang's `non-void function does not return a value in all control paths`. (1.6.214)
+- WHAT 1.6.214'S NETS OF ORDINARY C++ LEAVE, each against clang 23: a variable template's explicit specialization that
+  its unit uses not is no definition for the other units (`_Z2vaIiE`); a friend template of a class template in a
+  namespace has no namespace in its symbol (`_Z2tfIcE...` for `_ZN1n2tfIcE...`); two using-declarations of one
+  function's name out of two namespaces in one block call the first's alone; `Box b(2), b2 = b + Box(1.5);` of two
+  deduced classes is taken, where clang++ says `template arguments deduced as 'Box<int>' in declaration of 'b' and
+  deduced as 'Box<double>' in declaration of 'b2'`;  a class's name used as a value where an inner
+  block's class hides an object is `undeclared('P.local_...')` for `'P' does not refer to a value`; `auto il =
+  {std::initializer_list<int>{1, 2}, {3}};` is refused. (1.6.214)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build

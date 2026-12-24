@@ -331,7 +331,9 @@ expspec|r|expspec2.cpp|
 expspec|r|expspec3.cpp|
 expspec|r|expspec4.cpp|
 expspec|r|expspec5.cpp|expspec5b.cpp
+expspec|r|expspec5.cpp|expspec5b.cpp -O2
 expspec|r|expspec6.cpp|expspec6b.cpp
+expspec|r|expspec6.cpp|expspec6b.cpp -O2
 expspec|r|expspec7.cpp|
 membertmpl|r|membertmpl1.cpp|
 membertmpl|r|membertmpl2.cpp|
@@ -363,3 +365,21 @@ inhctor|r|inhctor2.cpp|
 specdflt|r|specdflt1.cpp|
 fnconst|r|fnconst1.cpp|
 livesnet|r|livesnet2.cpp|
+namesnet|r|namesnet2.cpp|
+classnet|r|classnet2.cpp|
+expspec|w|expspec8.cpp|
+staticarr|r|staticarr1.cpp|
+staticarr|r|staticarr2.cpp|
+staticarr|r|staticarr3.cpp|
+staticarr|r|staticarr4.cpp|
+arrbound|r|arrbound1.cpp|
+arrbound|r|arrbound2.cpp|
+runarr|r|runarr1.cpp|
+runarr|r|runarr2.cpp|
+ptrbase|r|ptrbase1.cpp|
+ptrbase|r|ptrbase2.cpp|
+staticdyn|r|staticdyn1.cpp|
+constaddr|r|constaddr1.cpp|
+deparr|r|deparr1.cpp|
+deparr|r|deparr2.cpp|
+deparr|w|deparr3.cpp|
