@@ -269,4 +269,5 @@ COPIES = [
  ('H273', C, "ck_hs_once(V), ck_hs_same_type(V, P), ck_hs_steady(", "ck_hs_once(V), ck_hs_steady(", g('same1.c'), "a pointer cast to another struct's type reads its source's own field"),
  ('H274', C, "( RDs0 == [], member(E0, Es), memberchk('$rc'-other, E0),", "( fail, member(E0, Es), memberchk('$rc'-other, E0),", g('fillroad1.c'), "a result that a local keeps says nothing of the fields"),
  ('H275', C, "ck_split_dead(env(_, Cs, _)) :- memberchk(_-[], Cs).", "ck_split_dead(_) :- fail.", g('fillroad1.c'), "a road that the local's class rules out is one"),
+ ('H276', C, "ck_out_allocates(id(G), I, _) -> true ; ck_lv_road_arg(G, I, A, _) ) ->", "ck_out_allocates(id(G), I, _) -> true ; fail ) ->", g('fillroad1.c'), "a function that gives back another's result says nothing of the fields"),
 ]

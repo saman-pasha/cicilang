@@ -146,3 +146,19 @@
   `int a = 1 / 0;` stopped the program here.
 - C: a library builtin that two blocks declare, `{ int malloc(int); } { long malloc(int); }`, was `conflicting types` of the two blocks where clang holds each to the builtin; the K-th word of one
   value's bit-field in two objects on a line stands at the K-th; a declaration at file scope says its deprecated parameters' types before its result's.
+- A MISCOMPILE OF THIS AREA'S LIST'S RESIDUE, IN C++: `f(i)` of an int beside `int f(int &&)` and `int f(char &&)` called the first, which bound its rvalue reference to i itself; clang++ converts i for the
+  second. And `s(i)` over `operator()(int &&)`, a closure's too, moved out of i with no word. A valid program refused beside them: the program's `int apply(int (*)(int), int)` in a file of `<tuple>`, called with
+  a lambda, took `std::apply`, which nothing brings into sight.
+- THE WORDS OF THE RESIDUE: a default argument's shift, comma and overflow at its parameter, once, where they were said at every call; a noexcept's operand's conversions; a reference bound to a static object as
+  a fortify destination; a shift as a truth value in the constants that the read folds; EACH narrowing of a declaration's braced list, `char c[] = { k, 300 };` said the first alone, with the conversions
+  after them; two definitions that differ in their result; GCC's alias a definition in C++, taken before; a member of a library's class that no overload takes, which was `no member named 'find' in
+  'std::string'`.
+- FALSE WORDS AND A CRASH FOUND BESIDE THEM: -Wenum-compare of two enumerations that have no name, in C and C++, which clang ignores; two such of a function's body stopped the C++ driver with an engine error. C's
+  conversions between a typedef's unnamed enumeration and another said none, and C++'s case of another enumeration than its switch's none.
+- A FAULT OF THIS AREA'S SECOND MERGE, found by the lists: `(int[n]){ 1, 2 }` over a block's `const int n` was a syntax error, one name for two values in `ccl_cast_rest/3`.
+- THE COPIES MISSED AT 1.6.209: B34's and B69's fixtures catch them again (B69's guard had a dead twin); B201 is caught by `libcand1.cpp`; B216 is taken from the list, since no line of a list and no check compares an
+  include chain, which the guard is about. Two guards that no copy caught are gone (`dr_bf_past/2`, a clause of `cpp_thrown_away/4`).
+- WRONG PROGRAMS TAKEN: an error of a template's text that no template parameter touches was taken where nothing made the template, `template <class T> int f(T t) { int x = "a"; ... }` and every other but a
+  name that nothing declares -- [temp.res.general]/6.1 makes it the program's, and clang++ says it at the definition. The texts that the words of 1.6.196 lower say it now, the first of each, 30 forms held to
+  clang++; a file of valid texts of every form that this area thought of says none.
+- FOUND IN THE TRUNK, mended: a deleted constructor's note was said twice, by area C's rule and area E's.

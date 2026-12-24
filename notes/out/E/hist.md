@@ -371,3 +371,23 @@ The second and the third merge brought main's 1.6.215, the stage of B, C, D, F, 
 constructor's candidate, `struct ::T' at file scope, an inherited constructor's line, a class handed as its base, a friend that waits -- are one rule each; six fixtures of C were wrong under the
 first form of the merge and are clang's again. Over the merged tree the whole list of E and R, 488 lines, had three that differed: vbinit1.cpp and ctorrank2.cpp, broken by two rules of this area's own
 last batch and mended, and R's hdrbody.c under -Wall, which has two words more of its header's unused variables on the trunk alone too.
+
+A set's name as a value. `using a::f; using b::f; double (*p)(double) = f;' chose among a's functions alone; a member function template's name, `FP p = J::h;' and `int (J::*m)(int) = &J::n;', was `not
+lowered yet: undeclared('J.h')', and beside a plain function of its name the target took that one alone. Where nothing chooses, the name built as its first function's address: `auto q = g;', `auto *r = &g;',
+`g == g' and `c ? g : g' are refused in clang++'s words now, each function of the set in a note. A type's name where a value stands, `int x = P;', has clang++'s words by what the name is.
+
+What a class's body knows of itself. `struct S { int q[5]; enum { N = sizeof(q) }; char a[sizeof(q)]; };' made an array of ONE element, with no word, in every version, the enumerator `not lowered yet' and the
+static member's sizeof `use of undeclared identifier 'this''. `static_assert(p->k == 3)' of a static member through a pointer that is no constant was taken. `struct D { static constexpr char tag[] = "abc"; };'
+was defined nowhere, `undefined reference to 'D::tag'' at the link, in every version.
+
+Classes in functions and in classes. Eighteen nets of ordinary programs, each a file of eight to twenty functions held to clang++'s output, found: a local class over a plain struct, `struct B { int a; }; struct D : B
+{ int z; };' in main, refused in every version; a local class in a member function whose member's type, base or enumerator is its enclosing class's, `field has incomplete type 'In''; `struct G { struct In { ... };
+struct L : In { }; };' beside a file's In, whose base was the FILE's, with no word, and `::In' in such a class, which was the class's own, with no word; a block's `extern int id;' inside the scope of a local id, which
+named the local, with no word; and at file scope `Pt far = org + Pt(3, 4);' over a class with no default constructor, `no matching constructor for initialization of 'Pt''.
+
+A friend that nothing calls. `template <class T> struct Vec { ... friend bool operator==(const Vec &a, const Vec &b); }' over an element with no `==' was refused in each program that makes a Vec of it, by the error of
+a body that no use asks for ([temp.inst]/4). Its walk is given up quietly, with its scope put back, and the error is the program's where the unit names the function. `const Op p = Op::b; name(p)' of a scoped
+enumeration was `no matching function for call to 'name'' since 1.6.215, a valid program that 1.6.214 built: a rule of that stage compared a parameter's type with an argument's, their const among it.
+
+The fourth merge brought main's 1.6.217 and the areas C and I. Area C had written four rules that this area had too -- a member class template's member of the class around, places through any pointer in a constant
+evaluation, the constructors of several bases, a hidden default constructor --, and each is one rule now, by C's text; this area's fixtures of them stand beside C's.
