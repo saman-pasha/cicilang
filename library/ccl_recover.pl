@@ -783,7 +783,7 @@ dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- 
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
-    \+ integer(L0), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+    \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
 %% ... a member written in a const member function (1.6.196): the function's own place, by its class's scopes
 dr_en(error(ownership(assign_to_const, _, const_method(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
 dr_en(error(not_lowered(const_method_member(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
@@ -858,6 +858,13 @@ dr_en_ident(_, []).
 %% the line of a record's key whose braces hold the line L
 dr_en_inside(Ts, K, Tg, L, L1) :- append(_, [tok(kw, K, _), tok(id, Tg, L1), tok(p, '{', _)|R], Ts), L1 =< L, ccl_scan_group(R, 1, R1), ( R1 = [tok(_, _, L2)|_] -> L2 >= L ; true ), !.
 dr_en_first_tag(Ts, Key, Tag, L, L0) :- append(_, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), ( K == Key ; ccl_lang(cpp), memberchk(K, [struct, class, union]) ), integer(L0), ( L0 =< L -> true ; ! , fail ), !.
+%% ... in C++ the declaration alone that the name finds from the line L, the innermost of the scopes around it, by its whole name (1.6.214):
+%% `note: forward declaration of 'Out::In'' of a member `In v;' in a class that Out nests, and of `R::S s;'; it was `'In'', or none
+dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf, [Tag], Ps), dr_en_upto(Ts, L, [], Bs), dr_en_scopes(Bs, Here),
+    findall(N-c(L1, Sc), ( append(Pre, [tok(kw, K, _), tok(id, Tag, L1), tok(p, ';', _)|_], Ts), memberchk(K, [struct, class, union]), integer(L1), L1 =< L, reverse(Pre, Rs), dr_en_scopes(Rs, Sc),
+                           append(X, Pf, Sc), append(X, _, Here), length(X, N) ), Cs),
+    Cs \== [], keysort(Cs, Cs1), last(Cs1, M-_), member(M-c(L0, Sc0), Cs1), !, append(Sc0, [Tag], Ws), atomic_list_concat(Ws, '::', W).
+dr_en_scopes(Rs, Sc) :- dr_en_encl(Rs, 0, Es), \+ member(scope(none), Es), findall(N, member(scope(N), Es), Ns), reverse(Ns, Sc).
 %% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there
 dr_en_back(F, L, Rs) :- dr_en_toks(F, Ts), dr_en_upto(Ts, L, [], Rs).
 dr_en_upto([T|Ts], L, A, Rs) :- T = tok(_, _, L1), integer(L1), L1 =< L, !, dr_en_upto(Ts, L, [T|A], Rs).
