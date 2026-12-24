@@ -753,7 +753,8 @@ ccl_pl_unread(Term, macro(C, _, A), Ps0, Ps) :-
     ( select(unread(C, A, Js), Ps0, Ps1) -> append(Js, Is, K0), sort(K0, Ks), Ps = [unread(C, A, Ks)|Ps1] ; Ps = [unread(C, A, Is)|Ps0] ).
 ccl_pl_unread(_, _, Ps, Ps).
 
-ccl_register_macros(Preds) :- ccl_global('$ccl_macros', M0, []), append(Preds, M0, M), nb_setval('$ccl_macros', M).
+ccl_register_macros(Preds) :- ccl_global('$ccl_macros', M0, []), append(Preds, M0, M), nb_setval('$ccl_macros', M),
+    ( ccl_user_macro_files -> nb_setval('$ccl_macro_file', yes) ; true ).   % the unit has a macro file, whose types and calls by name write `<' for a bracket in C (1.6.196, dr_chain_words/2)
 
 %% the standard macros -- format, print, println (library/ccl_format.pl) --
 %% are global, there in every file without an include, like `:='; the parser
