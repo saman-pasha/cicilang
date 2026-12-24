@@ -455,7 +455,7 @@ cpp_eval_reduce(alloc(_, _, E), Env, R) :- !, cpp_eval_reduce(E, Env, R).   % a 
 cpp_eval_reduce(ccast(_, PT, call(id(F), [S])), Env, '$val'(P)) :- cpp_eval_new_fn(F, _), cpp_eval_typed_block(PT, T), !, cpp_eval_allocator_body, cpp_eval_expr(S, Env, Size), integer(Size), cpp_eval_new_block(array, T, Size, P, F).
 cpp_eval_reduce(cast(PT, call(id(F), [S])), Env, '$val'(P)) :- cpp_eval_new_fn(F, _), cpp_eval_typed_block(PT, T), !, cpp_eval_allocator_body, cpp_eval_expr(S, Env, Size), integer(Size), cpp_eval_new_block(array, T, Size, P, F).
 cpp_eval_reduce(dealloc(D, Free, X), Env, int(0)) :- !, cpp_eval_expr(X, Env, P),
-    ( P == 0 -> true ; P = ptr(cell(Id), _), ( ( D == none ; D == '$elems' ) -> true ; cpp_eval_expr(D, Env, _) ), cpp_eval_free_call(Free, Id, P) ).
+    ( P == 0 -> true ; P = ptr(cell(Id), _), ( D == none -> true ; cpp_eval_expr(D, Env, _) ), cpp_eval_free_call(Free, Id, P) ).
 cpp_eval_reduce(call(id(F), [X|_]), Env, int(0)) :- atom(F), cpp_eval_delete_fn(F), !, cpp_eval_allocator_body, cpp_eval_expr(X, Env, P), ( P == 0 -> true ; P = ptr(cell(Id), _), cpp_eval_free(Id, P, F) ).
 cpp_eval_reduce(call(id(F), _), _, _) :- memberchk(F, ['__builtin_trap', '__builtin_verbose_trap', '__builtin_unreachable']), !, cpp_eval_fault(trap(F)).   % A TRAP REACHED is no constant expression (1.6.22), noted for a constexpr variable's words (cpp_constexpr_folds/4)
 cpp_eval_reduce(call(id(F), Args), Env, _) :- atom(F), cpp_eval_abort_fn(F, How), !, cpp_eval_abort(How, Args, Env), fail.   % a library THROW HELPER, or its abort: no constant expression (0.164), its message kept for the refusal (cpp_ce_check)
@@ -763,8 +763,9 @@ cpp_eval_all([], _).
 cpp_eval_all([Z|L], Z) :- cpp_eval_all(L, Z).
 cpp_eval_placeish(id(_)).
 cpp_eval_placeish(index(P, _)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(index(P, _)) :- compound(P), functor(P, F, _), memberchk(F, [call, cast, ccast, bin]).   % ... of a pointer's value (1.6.214; [expr.sub]/2): `r[1][2] = 7;' through a class's `int *operator[](int)' made its function no constant
 cpp_eval_placeish(member(P, _)) :- cpp_eval_placeish(P).
-cpp_eval_placeish(arrow(P, _)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(arrow(_, _)).   % ... and a member of what a pointer's value points to, `self()->v = 3;' (1.6.214)
 cpp_eval_placeish(deref(_)).   % EVERY `*p' IS A PLACE (0.258; [expr.unary.op]/1), its address the pointer's value: `*(unsigned long *)(raw + 0) = n', an array new's cookie, and `*(p + 1) = v' were no assignment
 cpp_eval_placeish(call(id(F), _)) :- cpp_eval_ref_fn(F).   % A CALL OF A FUNCTION THAT RETURNS A REFERENCE IS A PLACE TO STORE THROUGH (0.201): `__partial_sums[__i] = __running_sum;' over a std::array in <mdspan>'s `__static_partial_sums', and `constexpr std::array<int, 3> r = f();' over such a store was a run-time initialization
 %% THE ADDRESS OF A PLACE (0.99): a name's cell (an alias: what it aliases; a const global: a cell holding its value, one

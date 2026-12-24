@@ -3540,7 +3540,8 @@ cpp_subscript_words(A, TA, W) :- ( catch(ccl_type_of(A, T), _, fail), ccl_is_poi
 %% ... an assignment's over a class is its operator='s, clang++'s `no viable overloaded '+='' (1.6.24: it was named as a
 %% binary operator's operands, `invalid operands to binary expression ('W' and 'int')')
 cpp_assign_op(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']).
-cpp_plain_operand_text(X, Text, K) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ catch(cpp_class_of_type(T, _), _, fail),
+cpp_plain_operand_text(X, Text, K) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), \+ catch(cpp_class_of_type(T1, _), _, fail),
+    ( compound(X), ( X = member(_, _) ; X = arrow(_, _) ), catch(cpp_const_place(X), _, fail) -> ccl_add_quals([const], T1, T) ; T = T1 ),   % a const object's member is const (1.6.214): `a.d == b.d' over two `const V &' is of a `const F'
     catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> K = record ; K = scalar ),
     ( K == record, catch(ir_type_aka(T, Text), _, fail), atom(Text) -> true ; catch(ir_type_text(T, Text), _, fail) ).   % ... a record's with its typedef's `(aka 'struct pt')' (1.6.196)
 %% a free operator declared deleted, for operands of this number, in the program's own code (0.257, cpp_note_op_del/3)
