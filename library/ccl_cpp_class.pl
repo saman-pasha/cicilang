@@ -313,7 +313,8 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     %% constructor only where its constraints hold ([temp.inst]/11, 0.110's rule for a member): for a ref_view they do
     %% not, and made the implicit way it default-constructed the ref_view member, which has no default constructor
     %% (member_not_constructed). Decided once the class is registered, in its own words.
-    ( memberchk(ctor(_, DQs, [], _, default), Ms0), \+ '$cpp_default_ctor'(C) -> ( memberchk(requires(_), DQs) -> DReq = DQs ; assertz('$cpp_default_ctor'(C)), DReq = none ) ; DReq = none ),
+    ( memberchk(ctor(_, DQs, [], _, default), Ms0), \+ '$cpp_default_ctor'(C) -> ( memberchk(requires(_), DQs) -> DReq = DQs ; assertz('$cpp_default_ctor'(C)), cpp_note_default_at(C, Ms0), DReq = none ) ; DReq = none ),
+    ( cpp_implicit_beside_inherited(C, Ms00, Ms0) -> assertz('$cpp_default_ctor'(C)) ; true ),   % ... and one that declares none beside those that it inherits (1.6.214)
     cpp_nested_names(L, C, Ms),                                                                  % the NAMES first: a member of a nested type resolves before the nested class exists
     ( cpp_register_class_extras(C, Ms) -> true ; cpp_refuse(L, class_extras(C)) ),
     cpp_selected_dtor(C, Ms0, Ms, MsD),                                                          % of its prospective destructors, the one whose constraints hold (0.201)
@@ -339,6 +340,13 @@ cpp_selected_dtor(_, _, Ms, Ms).
 cpp_drop_unmet_dtors(_, [], []).
 cpp_drop_unmet_dtors(C, [dtor(_, Qs, _)|Ms], Ms1) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, []), !, cpp_trace(dtor_unmet(C)), cpp_drop_unmet_dtors(C, Ms, Ms1).
 cpp_drop_unmet_dtors(C, [M|Ms], [M|Ms1]) :- cpp_drop_unmet_dtors(C, Ms, Ms1).
+%% A CLASS THAT ONLY INHERITS CONSTRUCTORS HAS ITS IMPLICIT DEFAULT ONE ([class.default.ctor]/1, [namespace.udecl]/16; 1.6.214): `D d;' of `struct D : B { using
+%% B::B; int k = 3; };' over `struct B { B() = default; B(int); };' was `no matching constructor for initialization of 'D''. A base's `B() {}' comes with its others
+%% and is it
+cpp_implicit_beside_inherited(C, Ms00, Ms0) :- \+ '$cpp_default_ctor'(C), \+ ( member(M, Ms00), ( M = ctor(_, _, _, _, _) ; M = template(_, _, ctor(_, _, _, _, _)) ) ), once(( member(M1, Ms0), M1 = ctor(_, Qs, _, _, _), memberchk(inherited, Qs) )),
+    \+ ( member(ctor(_, _, Ps, _, _), Ms0), cpp_arity_fits(Ps, 0) ), \+ cpp_lib_class(C).
+%% where a default constructor written `= default' stands: its line, and how many constructors of the record are before it (cpp_ctor_cands/2; 1.6.214)
+cpp_note_default_at(C, Ms) :- append(Ms1, [ctor(L, _, [], _, default)|_], Ms), !, findall(x, ( member(ctor(L1, Qs, _, _, B), Ms1), integer(L1), L1 > 0, \+ memberchk(inherited, Qs), B \== default, \+ ccl_deleted_body(B, _) ), Xs), length(Xs, K), assertz('$cpp_default_ctor_at'(C, L, K)).
 %% THE SPECIAL MEMBERS A CLASS DECLARES (0.200; [class.copy.ctor]/1, /6, /8, [class.copy.assign]/2, /4): `'$cpp_sdecl'(C, What, P,
 %% Body)' for each constructor of one parameter P (or of more, the others defaulted) and each assignment of one, What `ctor' or
 %% `assign', and for the destructor, What `dtor' and P `none'; Body `delete', `default' or `user'; and `'$cpp_dctor'(C, Ps)' for

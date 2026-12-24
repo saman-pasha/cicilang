@@ -356,7 +356,7 @@ cpp_expr(Ctx, ccast(functional, base(Q, [typedef(C)]), X), E) :- cpp_class_l(C, 
 %% clang++'s `non-const lvalue reference to type 'double' cannot bind to a value of unrelated type 'int'' and `... cannot bind to
 %% a temporary of type 'int'', and one that drops a qualifier `binding reference of type 'int' to value of type 'const int' drops
 %% 'const' qualifier'. The operand's typing leaves the statement's temporaries as they were
-cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, ref(_, X0)), _, fail), \+ cpp_type_const(X0), \+ cpp_generated_init(X),
+cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, X0), \+ cpp_type_const(X0) -> true ; ( RT = ref(_, _) ; RT = rref(_, _) ), cpp_down_ref(T, X, _, _, _, _, _) ), \+ cpp_generated_init(X),
     ccl_global('$cpp_temps', Ts, none),
     (   catch(cpp_cast_ref_words(T, X, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_stmt(W)
     ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), fail ).
@@ -2102,7 +2102,14 @@ cpp_static_pointees(P, A, no) :- ( P = arr(_, _) ; A = arr(_, _) ), !, \+ cpp_fn
 cpp_static_pointees(P, A, no) :- ir_unqual(P, UP), ir_unqual(A, UA), cpp_plain_pointee(UP), cpp_plain_pointee(UA), ( UP \=@= UA -> \+ cpp_qual_conv(P, A) ; cpp_static_cv(P, A) ).
 cpp_static_cv(P, A) :- cpp_level_cv(P, QP), cpp_level_cv(A, QA), member(X, QA), \+ memberchk(X, QP), !.
 cpp_static_class(T, C) :- ( cpp_class_of_type(T, C) -> true ; T = base(_, [S]), ( S = struct(C, _) ; S = union(C, _) ; S = typedef(C), atom(C), catch(ir_cpp_incomplete_name(C), _, fail) ), atom(C) ), !.
+%% ... A BASE'S LVALUE CAST TO A REFERENCE TO A CLASS DERIVED FROM IT IS A DOWNCAST ([expr.static.cast]/2, /3): `static_cast<D &>(b)' and a
+%% CRTP's `static_cast<X &>(*this)' bind the object that holds the base; 1.6.214's rule of an object of another class, a call's argument's,
+%% refused each. One that drops a qualifier and one through a virtual base have the pointer's words
+cpp_cast_ref_words(T, X, W) :- cpp_down_ref(T, X, P, A, XT, CP, CA), !,
+    ( cpp_static_cv(P, A) -> ir_type_aka(XT, SA), ir_type_aka(T, SB), W = static_ptr_cv(SA, SB) ; catch(cpp_vbases_of(CP, Vs), _, fail), memberchk(CA, Vs), ir_type_aka(XT, SA), ir_type_aka(T, SB), dr_class_spelled(CA, V), W = static_ptr_virtual(SA, SB, V) ).
 cpp_cast_ref_words(T, X, W) :- cpp_lref_misfit([param(T, '$r')], [X], K, RT, AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W).
+cpp_down_ref(T, X, P, A, XT, CP, CA) :- ccl_resolve_type(T, R0), ( R0 = ref(_, P0) ; R0 = rref(_, P0) ), !, once(ccl_resolve_type(P0, P)), cpp_static_class(P, CP), cpp_arg_type(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT),
+    once(ccl_resolve_type(XT, A)), cpp_static_class(A, CA), CA \== CP, catch(cpp_derives(CP, CA), _, fail), cpp_arg_lvalue(X), !.
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
     (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)
