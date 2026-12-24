@@ -228,7 +228,7 @@ cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_na
 cpp_expr(_, call(F, [A]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_cast_value_words(functional, F, T, A, W), _, fail), !, cpp_refuse_stmt(W).   % A CLASS'S VALUE CAST (1.6.66): `M(f())', `::M(f())', `I(s)'
 cpp_expr(_, call(scoped(Path, _), _), _) :- cpp_inc_scope(Path), fail.   % (1.6.214)
 cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
-cpp_expr(_, call(tmpl(N, As), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), '$cpp_tmplh'(N, _, other, _), \+ '$cpp_tmplh'(N, _, class, _), cpp_inc_type(invalid, base([], [typedef(tmpl(N, As))])), fail.   % ... and of a class template that nothing defines
+cpp_expr(_, call(tmpl(N, As), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), '$cpp_tmplh'(N, _, other, _), catch('$cpp_tmpl'(N, _, declare(_, _)), _, fail), \+ '$cpp_tmplh'(N, _, class, _), cpp_inc_type(invalid, base([], [typedef(tmpl(N, As))])), fail.   % ... and of a class template that nothing defines
 cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
 %% v of b's A sub-object -- a base's data member the derived class hides -- and `b.A::f()', `p->A::f()' call A's f

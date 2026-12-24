@@ -3888,8 +3888,7 @@ ccl_auto_more(_, D, D) --> [].
 %% one that the reader leaves to the desugaring is not asked
 ccl_auto_same(L, Ds) :- findall(N-K-S, ( member(declaration(_, _, _, [var(N, T0, E)]), Ds), atom(N), ccl_auto_key(Ds, T0, E, K, S) ), [N1-K1-S1|Rest]),
     member(N2-K2-S2, Rest), K2 \== K1, !,
-    ccl_here(F, _), atomic_list_concat(['\'auto\' deduced as \'', S1, '\' in declaration of \'', N1, '\' and deduced as \'', S2, '\' in declaration of \'', N2, '\''], M),
-    throw(error(refusal(M, here(F, L)), _)).
+    ccl_here(F, _), ccl_refuse_on(F, L, ['\'auto\' deduced as \'', S1, '\' in declaration of \'', N1, '\' and deduced as \'', S2, '\' in declaration of \'', N2, '\'']).   % each declarator stands with its own type (1.6.214)
 ccl_auto_same(_, _).
 ccl_auto_key(Ds, _, E, lam(LL, I), S) :- ccl_auto_lambda(E, LL, I), !, ccl_here(F, _),   % the closure's rank on its own line among the declaration's
     findall(x, ( member(declaration(_, _, _, [var(_, _, E2)]), Ds), ccl_auto_lambda(E2, LL, I2), I2 < I ), Xs), length(Xs, K0), K is K0 + 1,

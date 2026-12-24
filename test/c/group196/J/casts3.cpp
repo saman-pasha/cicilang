@@ -5,6 +5,7 @@ template<class T> T *g(int k) {
   return static_cast<T *>(k);
 }
 int *h() { return g<int>(3); }
-int f(int p) { auto l = [=]() mutable { int *q = static_cast<int *>(p); return 1; }; if (const_cast<int>(p)) return 1; return l(); }
+int f(int p) { auto l = [=]() mutable { int *q = static_cast<int *>(p); return 1; };
+  if (const_cast<int>(p)) return 1; return l(); }
 struct Q { int v; int *n() { return static_cast<int *>(v); } };
 int gi = reinterpret_cast<int>(2.5);
