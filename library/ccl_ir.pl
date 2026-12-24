@@ -4888,6 +4888,10 @@ ir_nonnull_places(N, Args, Is) :- catch(( ccl_type_of(id(N), T), T \== unknown, 
 ir_fmt_count(id(N), f(N, c(TN, C1), K, FI, AI)) :- atom(N), \+ ir_fmt_lib_body, ( ir_fmt_fn(N, K, FI0, AI0) -> true ; ( ir_fort_kind(N, _, _) ; ir_worded_call(N, _) ) -> K = none, FI0 = 0, AI0 = 0 ), \+ nb_current('$ir_quiet', yes), nb_current('$ir_line', L), integer(L), L > 0, !,
     ir_fmt_member(N, FI0, AI0, TN, FI, AI),   % a C++ member by its name as written, its object no argument of the tokens (1.6.111)
     ( nb_current('$ir_fn', Fn) -> true ; Fn = none ), ccl_nm_count('$ir_fmt_seen', k(Fn, TN, L), C1).
+%% ... AND ONE THROUGH A POINTER THAT HAS THE ATTRIBUTE (1.6.214; clang's CheckPointerCall): an object's, a member's or a parameter's own, `s->log(1, "%d",
+%% 1.5)'; a typedef's says none, nor does `(*p)(...)'
+ir_fmt_count(F, f(N, c(N, C1), K, FI, AI)) :- ( F = id(N) ; F = arrow(_, N) ; F = member(_, N) ), atom(N), \+ ir_fmt_lib_body, catch(ccl_type_of(F, ptr(Q, _)), _, fail), is_list(Q), memberchk(gattr(format(K, FI, AI)), Q),
+    \+ nb_current('$ir_quiet', yes), nb_current('$ir_line', L), integer(L), L > 0, !, ( nb_current('$ir_fn', Fn) -> true ; Fn = none ), ccl_nm_count('$ir_fmt_seen', k(Fn, N, L), C1).
 ir_fmt_count(_, none).
 %% A C++ MEMBER FUNCTION OF THE FORMAT ATTRIBUTE (1.6.111): the desugaring passes its object first, a static one's a null pointer,
 %% where its call's tokens show none -- the name as written and the shift of the arguments' places for the driver (dr_fmt_shift/3)
@@ -4912,7 +4916,7 @@ ir_fmt_fn(scanf, scanf, 1, 2).      ir_fmt_fn(fscanf, scanf, 2, 3).     ir_fmt_f
 ir_fmt_fn(vfscanf, scanf, 2, 0).    ir_fmt_fn(vsscanf, scanf, 2, 0).
 ir_fmt_fn(N, printf, FI, AI) :- atom(N), atom_concat('__builtin___', R, N), ir_fmt_chk(R, FI, AI), !.   % the _chk forms' formats (1.6.112)
 ir_fmt_fn(N, K, FI, AI) :- atom(N), atom_concat('__builtin_', F, N), \+ memberchk(F, [dprintf, asprintf, vdprintf, vasprintf]), ir_fmt_lib(F), !, ir_fmt_fn(F, K, FI, AI).   % ... and `__builtin_printf' by its own name (1.6.196)
-ir_fmt_fn(N, K, FI, AI) :- \+ ir_fmt_lib(N), catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ccl_gattr_of(R, format(K, FI, AI)), !.   % GCC's format attribute (ccl_format_kind/2)
+ir_fmt_fn(N, K, FI, AI) :- \+ ir_fmt_lib(N), catch(( ccl_type_of(id(N), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)) ), _, fail), ( T = base(Q, _), is_list(Q) -> memberchk(gattr(format(K, FI, AI)), Q) ; ccl_gattr_of(R, format(K, FI, AI)) ), !.   % GCC's format attribute (ccl_format_kind/2)
 ir_fmt_chk(printf_chk, 2, 3).   ir_fmt_chk(fprintf_chk, 3, 4).   ir_fmt_chk(sprintf_chk, 4, 5).   ir_fmt_chk(snprintf_chk, 5, 6).
 ir_fmt_chk(vprintf_chk, 2, 0).  ir_fmt_chk(vfprintf_chk, 3, 0).  ir_fmt_chk(vsprintf_chk, 4, 0).  ir_fmt_chk(vsnprintf_chk, 5, 0).
 ir_fmt_lib(N) :- memberchk(N, [printf, fprintf, sprintf, snprintf, dprintf, asprintf, vprintf, vfprintf, vsprintf, vsnprintf, vdprintf, vasprintf, scanf, fscanf, sscanf, vscanf, vfscanf, vsscanf]), !.

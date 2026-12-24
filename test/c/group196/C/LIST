@@ -288,3 +288,17 @@ incptr|r|incptr4.cpp
 newnest|r|newnest1.cpp
 cppdep|w|cppdep19.cpp
 unavtype|w|unavtype4.cpp
+fmtptr|w|fmtptr1.c
+fmtptr|r|fmtptr2.c
+fmtptr|r|fmtptr3.cpp
+passsize|w|passsize1.c
+passsize|r|passsize2.c
+autospec|r|autospec1.c
+autospec|r|autospec2.c|-std=c23
+autospec|r|autospec3.c
+autospec|r|autospec4.c|-std=c23
+enifbool|w|enifbool1.c
+enifbool|w|enifbool2.cpp
+nonptr|w|nonptr1.c|-ferror-limit=0
+nonptr|w|nonptr2.cpp
+nonptr|w|nonptr3.c
