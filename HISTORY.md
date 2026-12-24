@@ -533,6 +533,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.214 | cocolog 4.9.0, which a Mac compiles again, for the mac job; the flow gate over 1.6.213 is GREEN, and the areas' work goes on | GREEN over 1.6.213 on cocolog 4.8.0: the flow gate, 63 checks, 0 findings, in 1564 s; GREEN over this commit on 4.9.0: toolchain 17, reader 193, objects 29, proof |
 | 1.6.215 | a stage of the whole Not done list (areas B, C, D, F, H, K), saved while the work goes on, each change named in its entry | over the merged tree the 549 lines of area D's list held to clang 23's own words and runs, one of them not clang's yet (classconst3.cpp, a class template's array bound by its own constant object); area F's lines that differed asked again, none differs; the old fixtures' words, 2,755 files over the first merge and 450 more by chance after the mends, none that was clang's lost but one note too many (nullfor_tmplint.cpp); THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.216 | a stage of the whole Not done list (areas C, K), saved while the work goes on, each change named in its entry | the lists of areas C and K over the merged trunk (769 lines, eight of area K's not clang's yet) and a sample of 250 of the old fixtures, C and C++, none worse than before and fifteen clang's now; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.217 | a stage of the whole Not done list (area E), saved while the work goes on, each change named in its entry | area E's 476 lists' lines held to clang 23, all right but one line of two calls that nothing defines, now asked for its words alone, and 250 old fixtures of a sample, none worse; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -40903,3 +40904,92 @@ and no chain ran over it, so nothing here is claimed GREEN; they run once, over 
 What the stage leaves in area K's own list: eight lines that are not clang's -- five refusals of C++'s blocks whose
 .expect holds the count line that the lists' gate never keeps, two of -fsanitize='s words under the driver's own name,
 and -Wfloat-conversion of a do's floating condition --, mended in the next stage.
+
+## 1.6.217 — the Not done list, a stage
+
+**1.6.217: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area E gave:
+
+1. area E: the cluster leaves211 whole, nets of ordinary C++ (names, classes, templates, objects' lives), and the
+   merge's mends - E: a thread's namespace-scope objects made in each thread, global aggregates in place - E: C's static
+   objects held to their places' types; strings in a flat list of rows - E: the global macros beside library classes and
+   namespaces; a library's alias as a base - E: linkage of unnamed types, weak D0, pointers to member as template
+   arguments - E: lambda types, unnamed holders, assertions' bool, weak aliases of nothing, wide case labels - E: names
+   and types of one spelling, no aggregate over a private member, operators that a nearer namespace hides, ambiguous
+   calls, const references, static members of local classes - E: a part's missing special members and their notes, a
+   target with no thread's storage, narrowing in a braced new, an instance's size, conversions to a reference - E: the
+   words of a conditional's arm, of a field read before its initializer and of C++20's using enum - E: two macro files'
+   C headers that define one name are a redefinition - E: a noexcept overload that another unit defines is called by a
+   plain call - E: the place of unnamed records and closures, a typedef's class that C has not, unnamed classes with
+   bases, a key function's type information - RULES: the static assertion's instantiation note is done - E: an unnamed
+   namespace's internal symbols, a using-directive beside a namespace's own names, the macro file's text in its
+   instance's symbols - E: a function that a header's using-declaration names already - E: constant arrays of class
+   objects, aggregates of objects, constexpr pointers and references - E: a definition that nothing names is not
+   emitted; the merge's faults mended - E: the notes of an operator's candidates - E: a null pointer for a reference
+   among an operator's reasons - E: a class's value that is thrown away is destroyed, the program's comma operator is
+   called - E: constants over constexpr calls, arrays made by their type, range-fors over a string literal - E: variable
+   templates as objects and members, a specialization's qualifiers, a nested struct's new - E: a finding about cocolog's
+   prefix operators - E: a CRTP friend, an aggregate base, a base pack's initializers, a directive beside the file's
+   overloads, a namespace's own name and an argument's - E: an aggregate is copied by its members' own copies, and a net
+   of objects' lives - E: one rule for a class's value thrown away and one for the program's comma operator, after the
+   merge with area B - wip: elided braces of an array of objects - wip: an aggregate's temporary of a destructor, elided
+   braces of an array of objects (to be finished after the merge) - E: a class defined with its objects is the class and
+   then its objects by its name, at file scope and in a namespace; elaborated names of a collided class; a union that
+   holds a class with a member function (E201, E202, E203) - E: a local class whose name its scope gives again (E208,
+   E209) - E: a namespace's member of a namespace's name (E207), a plain union of two namespaces, elaborated types from
+   the global scope, a function that hides its class at :: - E: an enumerator whose value is a call's, in each
+   enumeration its own (E210), a class template's instance's scoped enumeration, a class's enumerator beside a scoped
+   one's - E: an overload beside an extern "C" function has C++ linkage (E211) - E: an enumerator's value that names an
+   outer object, a local's reference in clang++'s words (E212) - E: a global's aggregate temporary is the object; the
+   word of an aggregate's literal thrown away - E: fixtures of the cluster leaves211 and of the aggregates' temporaries;
+   a switch's unreached statements say no held word - E: guards that no fixture catches taken out; rules - E: the rules
+   of 1.6.214, and the Not done list - E: a hidden friend of a function template's name, the library's among them, is a
+   candidate - E: range-for over arrays, explicit specializations' members, friends' sets, constructors' access, packs
+   in symbols - E: a block's using by scopes, an inner type over an outer object, a member's enumeration, nested bodies
+   after their holder, lists of lists - E: a specialization's defaults over its own arguments, inherited constructors
+   through a parameter and of several bases, const T * takes no function - static data member arrays of objects,
+   run-time items in arrays of arrays and in blocks' statics, a global pointer to a base, bounds by the definition, by
+   the instantiation - truth values' constants, aggregates' defaults, templates of an argument's namespace, alias
+   templates in parameters, constructors' ranking and explicit ones - aggregate classes in mem-initializers' braces, a
+   global's arguments walked once, constexpr objects of calls' values, the unary & and ->*, conversions to pointers
+   under operators - the rules of the last batch - the merge's mends: friends of nested classes, a defaulted default
+   constructor beside others, a member's name before an overload set's, a set's function of C linkage, a scalar's one
+   cell, const floating items - the merge's rules and copies - names of rvalue references in parentheses, member class
+   templates' symbols - rules of the merge's mends - the merge's mends of area E: rules that two or three areas had each
+   written are one, and what the merged tree broke - the merge's mends: one comma operator's rule, elided conditionals,
+   an aggregate's base among its parts, the notes of a namespace's candidate, the static assertion's words - aggregates
+   that only a member's copy gives a constructor, a union's fixture that the safe part refuses - rules and fixtures of
+   the merge's mends - one rule of an unnamed class's typedef, a scoped enumerator's undeclared name said once, a
+   library class of constructor templates alone - a member class template's instance is looked up through its class: by
+   value, in braces, as a result - two fixtures that new ones overwrote, back; the new ones by names of their own - a
+   probe's caches out of the tree
+2. area E: using-declarations' sets and lists, a friend template's namespace, one deduced type a declaration
+3. area E: initializer lists of static storage and lists of lists; a static array's address in a constant expression
+4. area E: a namespace's keyed names are renamed scope by scope; a class's bases and own names hide them; a block's
+   using comes first
+5. area E: templates that nothing orders tie; a pack and an rvalue reference in the partial ordering; an abbreviated
+   template is no function
+6. area E: one rule of a file's initializers and of C++'s arrays of no bound with area C's
+7. area E: one rule of a defaulted constructor's candidate with area K's
+8. area E: a path through a namespace's class; a nested class's members defined out of their class template at any depth
+9. area E: a dependent base's members and a template's bare names, the injected class name of a base's instance, a
+   reference to an array
+10. area E: a conversion function template for a class with constructors; a constant over an object reads a data member
+    alone
+11. area E: a base's injected name in an initializer list
+12. area E: the merge's doubled rules one each; the references that an argument binds ranked before the partial ordering
+13. area E: three nets as fixtures
+14. the stages: three C++20 fixtures named with their level, since concept, requires and co_return are ordinary names
+    below it; a line of two calls that nothing defines asks the words alone
+
+What was seen of it: area E's 476 lists' lines held to clang 23, all right but one line of two calls that nothing
+defines, now asked for its words alone, and 250 old fixtures of a sample, none worse. No gate, no broken copy and no
+chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+Three C++ refusals name their level now, `-std=c++20` (test/cpp/concept_fail.flags, constrained_fail.flags and
+coro.flags): concept, requires and co_return are ordinary names below C++20, as clang++ has them, so the fixtures at the
+command's own level showed another fault than the one they were written for.
