@@ -882,7 +882,7 @@ ir_dbg_block_leave :- ( nb_getval('$ir_dbg_sp', sp(_, _)), nb_getval('$ir_dbg_sc
 ir_dbg_first_line([S|_], L) :- compound(S), arg(1, S, L), integer(L), L > 0, !.
 ir_dbg_first_line([_|Ss], L) :- ir_dbg_first_line(Ss, L).
 ir_dbg_escape(A, B) :- ccl_alike_shown(A, Name), !, ir_dbg_escape(Name, B).   % the program's name for one of library(ccl_alike)'s
-ir_dbg_escape(N, E) :- atom_codes(N, Cs), ir_dbg_esc(Cs, Es), atom_codes(E, Es).
+ir_dbg_escape(N0, E) :- ccl_name_shown(N0, N), atom_codes(N, Cs), ir_dbg_esc(Cs, Es), atom_codes(E, Es).
 ir_dbg_esc([], []).
 ir_dbg_esc([C|Cs], Es) :- ( ( C =:= 34 ; C =:= 92 ) -> Es = [92, C|Es1] ; Es = [C|Es1] ), ir_dbg_esc(Cs, Es1).
 %% THE VARIABLES (0.130): every named local and parameter of a function with a subprogram is a `DILocalVariable' of the scope it
@@ -7108,7 +7108,7 @@ ir_trap_chars(arr(_, E)) :- ccl_resolve_type(E, base(_, Ss)), memberchk(char, Ss
 ir_trap_const_obj(arr(_, E)) :- ccl_resolve_type(E, base(Q, _)), memberchk(const, Q).
 ir_trap_const_obj(ptr(Q, P)) :- ( memberchk(const, Q) -> true ; ccl_lang(cpp), ccl_resolve_type(P, base(QP, _)), memberchk(const, QP) ).
 %% the function's own name, `__func__' and `__FUNCTION__', and C's `__PRETTY_FUNCTION__' as clang spells it
-ir_own_name(N, F) :- ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(F0), _, fail) -> F = F0 ; nb_getval('$ir_fn', F1), ccl_ovl_written(F1, F) ).
+ir_own_name(N, F) :- ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(F0), _, fail) -> F = F0 ; nb_getval('$ir_fn', F1), ccl_ovl_written(F1, F2), ccl_name_shown(F2, F) ).
 %% the trap's call; under `-g' a verbose trap's place is in its artificial function (clang's CGDebugInfo, CreateTrapFailureMessageFor):
 %% a `DISubprogram' of that name, artificial, made once a name in the unit, and the call's location line 0 of it, inlined at the
 %% call's own place
@@ -10740,6 +10740,7 @@ ir_fn_sym(Name, Sym) :- ( ccl_asm_label(Name, S) -> ir_asm_sym(S, Sym) ; ccl_lan
 %% a name's largest code, a sort of its codes in one step (a walk of every name cost a microsecond a code)
 %% ... AND AN ITANIUM SYMBOL'S TOO (1.6.146): `_ZNK2Ω3werEv' is `@"_ZNK2\CE\A93werEv"', where 1.6.140 spelled it bare in a
 %% table's constant and LLVM did not read the unit
+ir_sym_text(N, S) :- atom(N), sub_atom(N, _, 5, _, 'anon-'), !, ( N == 'anon-' -> S = anon ; atomic_list_concat(Ps, '5anon-', N), atomic_list_concat(Ps, '4anon', S) ).   % the program's own `anon' (1.6.214)
 ir_sym_text(N, S) :- atom(N), atom_codes(N, Cs), msort(Cs, O), last(O, M), M < 128, !, S = N.
 ir_sym_text(N, S) :- atom(N), !, ccl_atom_bytes(N, Bs), ir_escape(Bs, Esc), atomic_list_concat(['"', Esc, '"'], S).
 ir_sym_text(S, S).
