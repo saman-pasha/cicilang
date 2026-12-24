@@ -2825,7 +2825,7 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_inc_node/2)
-dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), atomic_list_concat([K, ' ', Tag], KT),
+dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( K == class_key -> KT = Tag ; atomic_list_concat([K, ' ', Tag], KT) ),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
     ( catch(dr_tag_line(F, K, Tag, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
@@ -3109,6 +3109,7 @@ dr_value_text(cond_incompatible(A, B), ['incompatible operand types (''', A, '''
 dr_value_text(incomplete_var(N), ['variable has incomplete type ''', N, '''']).   % a variable of an incomplete type (1.6.60, ir_incomplete_vars/3)
 dr_value_text(vla_initialized(_), ['variable-sized object may not be initialized']).   % C17 6.7.9/3 (1.6.90): it was `not lowered yet'
 dr_value_text(coro_required_member(P, M), ['''', P, ''' is required to declare the member ''', M, '()''']).   % a promise's unhandled_exception (1.6.91)
+dr_value_text(incomplete_base(_), ['base class has incomplete type']).   % ... an instance's base (1.6.214)
 dr_value_text(incomplete_field(N), ['field has incomplete type ''', N, '''']).   % a C++ member of a class not complete there (1.6.90)
 dr_value_text(incomplete_result(N), ['incomplete result type ''', N, ''' in function definition']).   % ... a function's result (1.6.61)
 dr_value_text(designator_none(F, A), ['field designator ''', F, ''' does not refer to any field in type ''', A, '''']).   % one of a template's instance, whose members the read does not know (1.6.214, ccl_dsg_vars/3)
@@ -3118,6 +3119,7 @@ dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, '
 dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).   % ... C++'s new of it (1.6.61)
 dr_value_text(qual_def_undeclared(K, N, Ns), ['no ', K, ' named ''', N, ''' in namespace ''', Ns, '''']).
 dr_value_text(qual_def_undeclared_in(K, N, C), ['no ', K, ' named ''', N, ''' in ''', C, '''']).   % ... and `struct A::C { ... };' that A declared not   % C++'s `struct q::I { ... };' that q declared not (1.6.101)
+dr_value_text(no_type_in_class(N, C), ['no type named ''', N, ''' in ''', C, '''']).   % ... and a class's (1.6.214)
 dr_value_text(no_type_in_ns(N, Ns), ['no type named ''', N, ''' in namespace ''', Ns, '''']).   % C++'s `n::U' of a namespace that declares no U (1.6.63)
 dr_value_text(array_value_init, ['array types cannot be value-initialized']).
 dr_value_text(aligned_unavailable(K, Ty), ['aligned ', K, ' function of type ''', Ty, ''' is only available on macOS 10.13 or newer']).   % C++'s over-aligned new and delete below macOS 10.13 (1.6.164, cpp_aligned_check/1)   % C++'s `A3()' of an array type (1.6.62)
@@ -5019,7 +5021,7 @@ dr_warn_note(held(W, Fl, Ns), F, L) :- !, dr_warn_note(say(W, Fl, Ns), F, L).   
 dr_warn_note(held(W, Fl), F, L) :- !, dr_warn_note(say(W, Fl, []), F, L).
 dr_warn_note(uend(X), F, L) :- !, dr_warn_note(X, F, L).
 dr_warn_note(held(X), F, L) :- !, dr_warn_note(X, F, L).
-dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = of(_) -> true ; Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
+dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = of(_) -> true ; Nt = tag(Tg) -> ( catch(dr_tag_line(F, class_key, Tg, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', Tg, '\'']) ; true ) ; Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
 dr_warn_note(knr_promoted(_, _, _, _, _, at(L)), F, _) :- !, dr_note_line(F, L, ['previous declaration is here']).   % 1.6.196
 dr_warn_note(lib_redecl(N, W, L), F, _) :- !, dr_note_line(F, L, ['\'', N, '\' is a builtin with type ', W]).   % 1.6.159 (ir_lib_redecl/4)
@@ -5104,7 +5106,7 @@ dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [t
 dr_hint(H, HT) :- memberchk(H-W, [deref-'; dereference with *', addr-'; take the address with &', remove_amp-'; remove &', remove_star-'; remove *']), !, HT = [W].   % clang's words of a conversion's fix
 dr_hint(_, []).
 %% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
-dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
+dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K0, _), tok(id, Tag, L0)|_], Ts), ( K == class_key -> memberchk(K0, [struct, class, union]) ; K0 == K ), !, L = L0.   % any class's key in C++ (1.6.214)
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(M, H, L) :- sub_atom(M, 0, _, _, 'restrict requires a pointer'), catch(dr_word_notes(H, L, restrict, Ns), _, fail), Ns \== [], !, forall(member(Nt, Ns), dr_mnote_one(Nt)).   % a qualifier that a macro writes (1.6.196)
@@ -5122,6 +5124,11 @@ dr_eval_args([P|Ps], [A|As], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _)
 dr_tmpl_line(F, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(kw, template, _)|R], Ts), append(H, [tok(kw, K, _), tok(id, N, L)|_], R), memberchk(K, [class, struct, union]), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{']) ), !.
 dr_tparam_line(F, N, P, PL) :- dr_file_tokens(F, Ts), append(_, [tok(kw, template, _)|R], Ts), append(H, [tok(kw, K, _), tok(id, N, _)|_], R), memberchk(K, [class, struct, union]), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{']) ), memberchk(tok(id, P, PL), H), !.
 dr_same_text(A, B) :- ( A == B -> true ; atomic_list_concat([A], X), atomic_list_concat([B], Y), X == Y ).
+dr_inc_words(U-K, A, W) :- !, dr_inc_handler(U, K, A, W).
+dr_inc_words(invalid, A, ['invalid use of incomplete type \'', A, '\'']).
+dr_inc_words(complete, A, ['\'', A, '\' is an incomplete type']).
+dr_inc_words(scope, A, ['incomplete type \'', A, '\' named in nested name specifier']).
+dr_inc_words(access, A, ['member access into incomplete type \'', A, '\'']).
 dr_inc_words(definition, A, ['incomplete definition of type \'', A, '\'']).
 dr_inc_words(subscript, A, ['subscript of pointer to incomplete type \'', A, '\'']).
 dr_inc_words(arithmetic, A, ['arithmetic on a pointer to an incomplete type \'', A, '\'']).
@@ -5134,6 +5141,10 @@ dr_inc_words(assign, A, ['incomplete type \'', A, '\' is not assignable']).
 dr_inc_words(argument, A, ['argument type \'', A, '\' is incomplete']).
 dr_inc_words(result(Fn), A, ['calling \'', Fn, '\' with incomplete return type \'', A, '\'']).
 dr_inc_words(value, A, ['incomplete type \'', A, '\' where a complete type is required']).
+dr_inc_handler(catch, object, A, ['cannot catch incomplete type \'', A, '\'']).
+dr_inc_handler(catch, K, A, ['cannot catch ', K, ' to incomplete type \'', A, '\'']) :- K \== object.
+dr_inc_handler(throw, pointer, A, ['cannot throw pointer to object of incomplete type \'', A, '\'']).
+dr_inc_handler(throw, K, A, ['cannot throw object of incomplete type \'', A, '\'']) :- K \== pointer.
 %% the line of a name's first use before a `(' in a file's text
 dr_fn_decl_line(F, N, L) :- dr_tok_file(F, Ts), append(_, [tok(id, N, L0), tok(p, '(', _)|_], Ts), !, L = L0.
 %% clang's notes of an undefined step in a constant (1.6.196, ccl_const_ub/2)

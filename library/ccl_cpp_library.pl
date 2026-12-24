@@ -362,9 +362,9 @@ cpp_register_(I) :- \+ ( I == [] ; I = [_|_] ), !, cpp_register_([I]).
 cpp_register_([]).
 cpp_register_([extern_template(_, I)|Is]) :- !, cpp_note_extern(I), cpp_register_(Is).
 cpp_register_([declare(L, base(_, [class(K, C0, Bases, Ms)]))|Is]) :- !,
-    ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_register_class(K, L, C, Bases, Ms) ; true ), cpp_register_(Is).
-cpp_register_([function(_, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
-    cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_fn_name(N, Ps, yes, Name),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
+    ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_at_line(L, cpp_register_class(K, L, C, Bases, Ms)) ; true ), cpp_register_(Is).
+cpp_register_([function(L, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
+    cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_at_line(L, cpp_fn_name(N, Ps, yes, Name)),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
     cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret), ccl_declare(Name, fn(Ret, Ps1, V)), cpp_note_defaults(Name, Ps),
     cpp_register_(Is).
 %% ... AND ONE THAT THE UNIT DECLARES AND ANOTHER DEFINES (1.6.147; [over.match.oper]/3.2): `Q operator-(const Q &, const Q &);'
@@ -375,8 +375,8 @@ cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(operator
            ( cpp_fn_put(N, Ps, none, decl(Ret0, V)), cpp_fn_name(N, Ps, no, Name), cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret),
              ( catch(ccl_declared(Name, _), _, fail) -> true ; ccl_declare(Name, fn(Ret, Ps1, V)) ), cpp_note_defaults(Name, Ps) )),
     cpp_register_(Is).
-cpp_register_([function(_, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
-    cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_join_defaults(N, Ps, Name),
+cpp_register_([function(L, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
+    cpp_fn_body_mark(Body, D), cpp_at_line(L, cpp_fn_name_va(N, Ps, V, D, Name)), cpp_note_join_defaults(N, Ps, Name),
     ( Name == N -> true ; ccl_declare(Name, fn(Ret, Ps, V)) ),                                     % an overload's own name is not in the table the reader built
     cpp_register_(Is).
 cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(N0, fn(_, Ps0, _), _), Vs), atom(N0), member(param(_, _, _), Ps0), !,   % a function's declaration with default arguments (1.6.196, cpp_note_join_defaults/3)

@@ -1096,9 +1096,9 @@ cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [i
     cpp_norm_inits(Inits0, Inits), member(init(N, DRaw), Inits), atom(N), cpp_own_name(C, N), !, ( cpp_il_marked(DRaw, DVs) -> ( cpp_il_items(C, DVs, Its, _) -> DArgs = [init(Its)] ; DArgs = DVs ) ; DArgs = DRaw ),   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
     ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
-cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(Pre)|Body])) :- cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
+cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(PreX)|Body])) :- cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
       % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
-    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), cpp_il_inits(C, Inits2, Inits), cpp_inits_known(L, C, B, Inits), cpp_rc_parts(L, C, B, Inits, PEnd),
+    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), cpp_il_inits(C, Inits2, Inits3), cpp_inits_known(L, C, B, Inits3, Inits, PreX, Pre), cpp_rc_parts(L, C, B, Inits, PEnd),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
     ->  cpp_vb_build_all(C, B, Vs), cpp_vb_calls_all(Vs, L, C, B, Inits, VCall),   % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
         cpp_vptr_store(L, C, VStore), append(VCall, VStore, VPre), append(VPre, Pre00, Pre)
@@ -1311,9 +1311,17 @@ cpp_implicit_making(G) :- ( nb_current('$cpp_implicit_ctor', W) -> true ; W = no
 %% AN INITIALIZER THAT NAMES NOTHING THE CLASS HAS IS REFUSED, never dropped (0.100): the base (by its name, its alias
 %% or its slot), a data member (an anonymous union's through its hop), a class named as a base; anything else is
 %% `unknown_initializer', where a silent drop left the object unconstructed and the defect surfaced as garbage at run time
-cpp_inits_known(_, _, _, []).
-cpp_inits_known(L, C, B, [init(N, _)|Is]) :- atom(N), !, ( cpp_init_known(C, B, N) -> true ; cpp_refuse(L, unknown_initializer(C, N)) ), cpp_inits_known(L, C, B, Is).
-cpp_inits_known(L, C, B, [_|Is]) :- cpp_inits_known(L, C, B, Is).
+%% -- IN CLANG++'S WORDS IN THE PROGRAM'S CODE (1.6.214; [class.base.init]/2), each a statement of the constructor's where the build goes on, before the initializations (S0 to S): a
+%% name of no member and of no type, a class that is no base of its class, which was taken, and a type that is no class
+cpp_inits_known(_, _, _, [], [], S, S).
+cpp_inits_known(L, C, B, [init(N, _)|Is], Js, S0, S) :- atom(N), cpp_init_fault(C, B, N, W), !, E = error(not_lowered(W), where(file, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
+cpp_inits_known(L, C, B, [I|Is], [I|Js], S0, S) :- cpp_inits_known(L, C, B, Is, Js, S0, S).
+cpp_init_fault(C, B, N, W) :- nb_getval('$cpp_in_lib', no), N \== B, N \== C, \+ catch(cpp_data_member(C, N, _), _, fail), \+ '$cpp_base_slot'(C, N, _), \+ '$cpp_base_slot'(C, _, N), \+ '$cpp_vb_holder'(C, N), \+ cpp_lib_class(C),
+    (   catch(cpp_class_l(N, _), _, fail) -> \+ cpp_derives(C, N), \+ catch(cpp_class_typedef(C, N, _, _), _, fail), dr_class_spelled(N, NS), dr_class_spelled(C, CS), W = fault(['type \'', NS, '\' is not a direct or virtual base of \'', CS, '\''])
+    ;   \+ catch(cpp_class_typedef(C, N, _, _), _, fail), catch(ccl_typedef_of(N, T0), _, fail) -> catch(ccl_resolve_type(T0, T), _, fail), ( ccl_is_arith(T) ; T = ptr(_, _) ), !, ir_type_aka(base([], [typedef(N)]), A), atomic_list_concat([A0|As], ' (aka ', A), atomic_list_concat(As, ' (aka ', A1),
+        ( As = [] -> Ws = ['\'', A, '\''] ; atom_concat(A2, ')', A1) -> Ws = ['\'', A0, '\' (aka \'', A2, '\')'] ; Ws = ['\'', A, '\''] ), append(['constructor initializer '|Ws], [' does not name a class'], Wf), W = fault(Wf)
+    ;   \+ cpp_init_known(C, B, N), W = fault(['member initializer \'', N, '\' does not name a non-static data member or base class']) ), !.
+cpp_init_fault(C, B, N, unknown_initializer(C, N)) :- \+ cpp_init_known(C, B, N).
 cpp_init_known(_, B, N) :- N == B, !.
 cpp_init_known(C, _, N) :- catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_init_known(C, _, N) :- ( '$cpp_base_slot'(C, N, _) ; '$cpp_base_slot'(C, _, N) ), !.
