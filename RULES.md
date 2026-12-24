@@ -2069,6 +2069,31 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   under a name of the read's own; and `foo(g1);` declares a g1 of `unknown type name 'foo'`. Each ended the read, or
   said a redefinition that clang says not. A declaration's stop stands before the words that what is left of it gives
   (`ir_rc_decl_stop/4`). (filecall1 to 4, listproto1.)
+- THE ORDINARY SLIPS (1.6.214; a program of thirty lines with one slip in each of forty copies, each held to clang's
+  whole output: 15 in C and 16 in C++ differed, five of them with nothing of the file read after the slip). A CALL'S
+  COMMA THAT IS MISSING, `f(a b)`, is `expected ')'` with its note (`dr_syn_side/7`): two names side by side in a
+  parenthesis were asked in a condition and a group alone, since in a declaration's they are a type and a parameter; now
+  where the statement is none, or has its `=` before. A CONDITION WITH NO `)` BEFORE ITS BLOCK, `if (x > 3 {`: clang
+  looks for the `)` past the block, up to a `;` or to the `}` of the block round it, where it says `expected statement`;
+  the block was read and its words said. TWO LISTS SIDE BY SIDE, `{ { 1, 2 } { 3, 4 } }`, are `expected '}'`; C's `int
+  a[2] { 1, 2 };` the declaration's `;`; `int t, = 3;` a name and the `;`; `else (x > 2) {` the expression's `;`; `int
+  main(void {` the `)`, where the void was refused as no only parameter. A FUNCTION WHOSE `}` IS MISSING takes the
+  file's other functions for its own block's, and `expected '}'` stands at the file's end, where it stood at the last of
+  them. C++'S `using X = int` with no `;` is `expected ';' after alias declaration`, and was dropped with no word beside
+  another error. (slip1 to 5, stopmore1 to 5.)
+- C'S TAG WITH NO `struct` BEFORE IT, C++'s habit (1.6.214; C17 6.2.3/1; Sema::ClassifyName; `ccl_tagless/6`): `item v;`
+  over `struct item { ... };` is `must use 'struct' tag to refer to type 'item'` -- a union's and an enumeration's by
+  their words, at file scope, in a parameter, a member and a block --, and the declaration has that type from there on:
+  it was `use of undeclared identifier 'item'`, and so was each later use of v. A typedef of the name, a block's too, is
+  what it was. (tagless1, tagless2.)
+- C++'S MISSPELLED KEYWORDS AND TYPES (1.6.214; Sema::ClassifyName's StatementFilterCCC; `dr_typo_use/5`): `retrun i;`,
+  `sizof(i)`, `strcut s x;`, `unsinged z;` are `use of undeclared identifier 'retrun'; did you mean 'return'?`, as C's
+  are; a keyword's correction alone, since a name's asks the namespaces and the classes too, and none of a statement's
+  call, `retrun (i);`. What clang++ goes on with is the keyword, so that `retrun i;` declares no i (`ir_rc_keyword/1`);
+  the words after it were lost, the parameter i taken for an invalid object. A NAME THAT NOTHING DECLARES BEFORE A `*`,
+  a `&`, a name or a type's word where a statement begins is a declaration's ([stmt.ambig]/1), `unknown type name
+  'viod'`, and what it declares says nothing, here and later (`dr_star_head/4`): `viod *p;` said `use of undeclared
+  identifier` of both. (typokw2, typokw3.)
 - A NUMBER THAT IS NO CONSTANT WHERE A NAME IS WANTED (1.6.214; C17 6.4.8/4): `int 3x;` is `expected identifier or '('`,
   a member's `expected member name or ';' after declaration specifiers`, a parameter's `expected ')'`: clang asks a
   number's own words where it reads its value alone. `invalid suffix 'x' on integer constant` was said and the
@@ -30037,7 +30062,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   function that has a syntax error; and an undeclared name of a line's later statement before a stop of its line; `int
   y = }`, after which clang reads the rest of the file as the initializer; `x ? ;` in a group; `struct s { int a; , int
   b; };` and `* int b;`, `: int b;`, `{ int b; };` among the members; `? return x;`; an enumerator and a tag that a
-  literal stands for, `enum { 1, 2 };`, `struct 3 { };`; a for's declaration of a literal, `for (int 3 = 0; ...)`; the
+  literal stands for, `enum { 1, 2 };`, `struct 3 { };`; a for's declaration of a literal, `for (int 3 = 0; ...)`; a tag with no `struct` in a for's declaration, `for (item *q = p; ...)`; `v[i.id;`, whose member's word is not said; the
   `-Wreturn-type` of a one-line function before an error on its line, the `;`'s order beside a redefinition on its
   line, `expression result unused` after `f(zq) 4;`. IN C++ TOO: a `(`, a `[`, a `{` or a `~` that begins a member or a
   file's declaration, `class C { C( { } }`; `const;` and `static;` alone in a block, clang++'s `declaration does not

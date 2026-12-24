@@ -4341,7 +4341,7 @@ ccl_specs_fast(st, K, Env, Sc, St0, Q0, S0, St, Q, S, T0, T) :- ccl_specs(Env, S
 ccl_specs_fast(q, K, Env, Sc, St0, Q0, S0, St, Q, S, T0, T) :- ccl_specs(Env, Sc, St0, [K|Q0], S0, St, Q, S, T0, T).
 ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_tmacro_spec(Env, T), !, ccl_specs(Env, Sc, St0, Q0, [T], St, Q, S).
 ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_cpp, ccl_cpp_type(Env, Sc, T), !, ccl_specs(Env, Sc, St0, Q0, [T], St, Q, S).
-ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_typedef_name(Env, Sc, N), !, ccl_specs(Env, Sc, St0, Q0, [typedef(N)], St, Q, S).
+ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_typedef_name(Env, Sc, N), !, ccl_tagless(Sc, Env, N, T), ccl_specs(Env, Sc, St0, Q0, [T], St, Q, S).
 ccl_specs_type(_, _, St, Q0, St, Q, []) --> [], { reverse(Q0, Q) }.
 %% A TYPE MACRO (0.261; CCLLIB.md's phases 0.2 and 0.4): in C, `vector<int>' -- a name N that a macro file's type_N/3
 %% makes types of, then its arguments as C++ writes a template's: types and constant expressions, `>>' closing two lists
@@ -5045,6 +5045,10 @@ ccl_typedef_name(_, block, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_ptr_dec
 %% ... and in C++ `name & name =' and `name && name =' are a reference's declaration -- `a & b = c' assigns to no lvalue -- where
 %% the name is no object (1.6.63, reader 225): `U &r = a;' over a `U' that nothing declares was the expression `(U & r) = a'
 ccl_typedef_name(_, block, N) --> ccl_cpp, ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_local_variable(N), \+ ccl_declared(N, _) }, ccl_ref_decl_ahead, !.
+%% C'S TAG WITH NO `struct' BEFORE IT, `item v;' over `struct item { ... };', C++'s habit (1.6.214; C17 6.2.3/1; Sema::ClassifyName's isTagName): `must use 'struct' tag to refer to type 'item'', and the declaration goes on
+%% with that type; it was an undeclared name's, and so was each later use of what it declared
+ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, nb_current('$ccl_tag_kinds', Es), Es \== [], atom(N), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]
+    -> length(S, J), ccl_here(F, _), ccl_refuse_on(F, L, ['must use \'', K, '\' tag to refer to type \'', N, '\''], left(J)), T =.. [K, N, none] ; T = typedef(N) ).
 %% A NAME DECLARED AS A VARIABLE IN AN OPEN FRAME IS NO TYPE NAME THERE ([basic.scope.hiding], [basic.lookup.unqual]; reader version 112): a
 %% program's `const char *path' hides the filesystem's `path', and `std::ofstream out(path);' was a function declaration
 %% of a parameter of type `path' -- the vexing parse -- where the variable's initializer was meant (0.117).

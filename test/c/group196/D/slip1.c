@@ -25,6 +25,7 @@ int f3(int x) {
   struct item w[2] { { 1, "a" }, { 5, "b" } };
   int t, = total(v, 2);
   int r { 3 };
+  int r2 = strcmp(v[0].name v[1].name);
   return u1;
 }
 int f4(int x) {
@@ -34,6 +35,9 @@ int f4(int x) {
   x2 struct item v;
   x3 const int q = 1;
   while (x < 3 { x++; }
+  x = 4;
+  if (x) x = 1; else if (x < 3 { x++; }
+  x = u5;
   x = u2;
   return u3;
 }

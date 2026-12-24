@@ -2074,7 +2074,6 @@ dr_syn_proto_next([r(_)|_], L, T, L, 'expected \';\' at end of declaration list'
 dr_syn_body_wanted(tok(p, C, _)) :- !, memberchk(C, ['}', ')', '+', '-', '/', '%', '?', '.', '->', '<', '>', '==']), \+ ( C == '->', ccl_lang(cpp) ).
 dr_syn_body_wanted(tok(kw, W, _)) :- !, ( memberchk(W, [template, using, public, private, protected]) -> true ; dr_syn_stmt_word(W) ).
 dr_syn_decl_begins(tok(kw, W, _)) :- ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, class, union, enum, static, extern, typedef, namespace, inline, constexpr, virtual, friend, explicit, typename, '_Static_assert', static_assert, '_Noreturn', '_Thread_local', thread_local]) -> true ; memberchk(W, [const, volatile]), \+ ccl_lang(cpp) ), !.
-dr_syn_decl_begins(tok(id, W, _)) :- dr_syn_type_name(W).
 dr_syn_fn_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_over_paren(Rs, 0, [tok(id, N, _)|_]), \+ dr_syn_attr_name(N), !.
 %% the walk stands at the `)' of a call: a name or a closed bracket before its `('
 dr_syn_call_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_over_paren(Rs, 0, [T|_]), ( T = tok(id, _, _) ; T = tok(p, C, _), memberchk(C, [')', ']']) ), !.
@@ -2139,7 +2138,6 @@ dr_syn_part_first(V, T) :- b_getval('$dr_syn_at', [V, T|R]), dr_syn_before([V, T
 dr_syn_stmt_back([T|Rs], A, Hd) :- \+ ( T = tok(p, X, _), memberchk(X, [';', '{', '}']) ), !, dr_syn_stmt_back(Rs, [T|A], Hd).
 dr_syn_stmt_back(_, Hd, Hd).
 dr_syn_semi_word([tok(kw, using, _), tok(kw, namespace, _)|_], ['expected \';\' after namespace name']) :- !.
-dr_syn_semi_word([tok(kw, using, _), tok(id, _, _), tok(p, '=', _)|_], ['expected \';\' after alias declaration']) :- !.
 dr_syn_semi_word([tok(kw, using, _)|_], ['expected \';\' after using declaration']) :- !.
 dr_syn_semi_word([tok(kw, namespace, _), tok(id, _, _), tok(p, '=', _)|_], ['expected \';\' after namespace name']).
 %% the words of a value after a list's `}', by what holds the list (1.6.94)
