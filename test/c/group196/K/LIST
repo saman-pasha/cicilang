@@ -90,3 +90,10 @@ iafeat|l|iafeat2.c|
 iafeat|l|iafeat3.c|
 iaconst|w|iaconst1.c|
 ia|r|fp16lib.c|-mf16c
+wunused|l|wunused1.c|-Wall -Wextra
+wunused|l|wunused1.c|-Wall
+wunused|l|wunused1.c|
+wunused|l|wunused2.c|-Wall -Wextra -Wno-unused-parameter
+wunused|l|wunused2.c|-Weverything -Wno-everything -Wunused-variable
+wsign|l|wsign1.c|-Wall -Wextra
+wsign|l|wsign1.c|-Wsign-compare

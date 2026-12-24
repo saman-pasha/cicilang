@@ -1,16 +1,18 @@
-%% library(ccl_tbuiltin) -- clang's builtins of a machine by a table (1.6.214): x86-64's `__builtin_ia32_*'
+%% library(ccl_tbuiltin) -- clang's builtins of a machine by a table (1.6.214): x86-64's `__builtin_ia32_*', aarch64's NEON ones and its
+%% `__builtin_arm_*'
 %%
 %%   ccl_tb_row(+Name, -Row)        the builtin's row, tb(Result, Parameters, Features, Constants, Bodies), where the target has it
 %%   ccl_tb_type(+Name, -Type)      its result's type, ccl_type_of/2's
 %%   ir_tb_call(+Name, +Row, +Args, -V, -T)   the call lowered: clang's own IR for it, from the table
 %%
 %% clang's intrinsics headers are C over these builtins: `_mm_max_ps(a, b)' is `__builtin_ia32_maxps(a, b)', and each of the 2,000 was
-%% `use of unknown builtin'. The tables are clang's answers, written by module/gen-ia32.pl: library/ccl_ia32.pl for SSE to AVX2 and its
-%% kin and library/ccl_ia32x.pl for the 512 bit and the masked forms, each loaded at a run's first name that asks it. A body's line
+%% `use of unknown builtin'. The tables are clang's answers, written by module/gen-tbuiltins.pl: library/ccl_ia32.pl for SSE to AVX2 and its
+%% kin, library/ccl_ia32x.pl for the 512 bit and the masked forms, and library/ccl_neon.pl, each loaded at a run's first name that asks it. A body's line
 %% is LLVM IR with %aI for the operand I, %tJ for a value of its own and {C,B,W,...} for a number that the constant arguments
 %% give: C and the weight W of each bit B that is set of the constants' number, the first one's value and 256 times the second's.
 
-ccl_tb_row(B, tb(R, Ps, F, Cs, Bs)) :- atom(B), \+ sub_atom(B, 0, 15, _, '__builtin_neon_'), dr_cpu_x86,
+ccl_tb_row(B, tb(R, Ps, F, Cs, Bs)) :- atom(B), ( sub_atom(B, 0, _, _, '__builtin_neon_') ; sub_atom(B, 0, _, _, '__builtin_arm_') ), !, \+ dr_cpu_x86, ccl_tb_load(ccl_neon), ccl_neon(B, R, Ps, F, Cs, Bs), !.
+ccl_tb_row(B, tb(R, Ps, F, Cs, Bs)) :- atom(B), dr_cpu_x86,
     (   ccl_tb_load(ccl_ia32), ccl_ia32(B, R, Ps, F, Cs, Bs) -> true
     ;   ccl_tb_load(ccl_ia32x), ccl_ia32x(B, R, Ps, F, Cs, Bs) -> true ).
 ccl_tb_load(L) :- ( nb_current('$ccl_tb_loaded', Ls) -> true ; Ls = [] ), ( memberchk(L, Ls) -> true ; ensure_loaded(library(L)), nb_setval('$ccl_tb_loaded', [L|Ls]) ).
@@ -79,7 +81,7 @@ ir_tb_nums([A|As], [N|Ns]) :- catch(atom_number(A, N), _, fail), integer(N), ir_
 ir_tb_sum([], _, N, N).
 ir_tb_sum([B, W|Ws], K, N0, N) :- ( K >> B /\ 1 =:= 1 -> N1 is N0 + W ; N1 = N0 ), ir_tb_sum(Ws, K, N1, N).
 %% ... the declaration of the intrinsic that a line calls
-ir_tb_declare(X) :- ( sub_atom(X, B, 6, _, '@llvm.') -> S is B + 1, sub_atom(X, S, _, 0, Y), sub_atom(Y, E, 1, _, '('), !, sub_atom(Y, 0, E, _, N), ( ( ccl_tb_loaded(ccl_ia32), ccl_ia32_decl(N, D) ; ccl_tb_loaded(ccl_ia32x), ccl_ia32x_decl(N, D) ) -> ir_note_extern(N, raw(D)) ; true ) ; true ).
+ir_tb_declare(X) :- ( sub_atom(X, B, 6, _, '@llvm.') -> S is B + 1, sub_atom(X, S, _, 0, Y), sub_atom(Y, E, 1, _, '('), !, sub_atom(Y, 0, E, _, N), ( ( ccl_tb_loaded(ccl_ia32), ccl_ia32_decl(N, D) ; ccl_tb_loaded(ccl_neon), ccl_neon_decl(N, D) ; ccl_tb_loaded(ccl_ia32x), ccl_ia32x_decl(N, D) ) -> ir_note_extern(N, raw(D)) ; true ) ; true ).
 ccl_tb_loaded(L) :- nb_current('$ccl_tb_loaded', Ls), memberchk(L, Ls).
 %% THE FEATURES THAT A CALL NEEDS (1.6.214; clang's CodeGenFunction::checkTargetFeatures, C and C++ alike): a builtin whose features the
 %% function has not is `'__builtin_ia32_phaddd256' needs target feature avx2', and a call of an `always_inline' function with a
@@ -87,6 +89,7 @@ ccl_tb_loaded(L) :- nb_current('$ccl_tb_loaded', Ls), memberchk(L, Ls).
 %% but would be inlined into function 'f' that is compiled without support for 'avx2'', the first of the attribute that is missing.
 %% The function's features are the build's flags with its own attribute's. LLVM's words of it, `Cannot select', stopped the run
 ir_tb_needs(_, '') :- !.
+ir_tb_needs(_, _) :- \+ dr_cpu_x86, !.   % aarch64's features have no table of their macros here: LLVM's word of an instruction that is not there
 ir_tb_needs(B, F) :- ( ir_tb_has(F) -> true ; atomic_list_concat(['\'', B, '\' needs target feature ', F], W), ir_tb_say(W) ).
 %% ... the first function with such an error alone (clang's CodeGenerator::HandleTopLevelDecl, which makes no code after it); an ABI word stops nothing
 ir_tb_say(W) :- nb_getval('$ir_fn', F), ( nb_current('$ir_tb_stop', F0), F0 \== none, F0 \== F -> true ; nb_setval('$ir_tb_stop', F), ir_warn(say(W, error, [])) ).

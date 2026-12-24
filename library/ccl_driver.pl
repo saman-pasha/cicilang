@@ -179,7 +179,7 @@ dr_setup(Options0, Flags) :- ( memberchk(target(T0), Options0), sub_atom(T0, 0, 
     ( findall(EL, member(error_limit(EL), Options), ELs), last(ELs, EL1), integer(EL1) -> nb_setval('$dr_error_limit', EL1) ; nb_setval('$dr_error_limit', 19) ),   % -ferror-limit=N, the last; clang's driver gives 19 (1.6.169, dr_error_count/0)
     ( memberchk(no_warnings, Options) -> nb_setval('$dr_no_warnings', yes) ; nb_setval('$dr_no_warnings', no) ),   % -w: no warning said (1.6.102, dr_pp_warnings/0)
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
-    nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
+    nb_setval('$dr_wacts', WAs), dr_wextra, nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
     forall(member(c_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c\' input as \'c++\' when in C++ mode, this behavior is deprecated'])),   % A .c INPUT OF cicilang++ (1.6.186): clang++'s driver word, an input each; -x c++ before it says none
     forall(member(h_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c-header\' input as \'c++-header\' when in C++ mode, this behavior is deprecated'])),
     dr_opt_words(Options), dr_other_words(Options), dr_fflag_words(Options), dr_link_words(Options),   % the words of the flags (1.6.214), after the -W flags are read
@@ -6468,6 +6468,7 @@ dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_c
 dr_warn_words(attr_ignored(gnu_inline), '\'gnu_inline\' attribute requires function to be marked \'inline\', attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.125
 dr_warn_words(noplace(M, Fl), M, Fl) :- !.
 dr_warn_words(macho_section(M), W, error) :- !, atomic_list_concat(['argument to \'section\' attribute is not valid for this target: ', M], W).   % 1.6.173 (ir_darwin_word/2)
+dr_warn_words(held(W, Fl), W, Fl) :- !.   % ... one that clang holds to the function's end, DiagRuntimeBehavior's (1.6.214)
 dr_warn_words(say(W, Fl, _), W, Fl) :- !.   % the lowering's own words (1.6.196, ir_say/2)
 dr_warn_words(undeclared_fn(N), W, error) :- !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], W).   % 1.6.173 (ir_call/4)
 dr_warn_words(undeclared_lib(N), W, error) :- !, dr_lib_fn(N, Ty, _), ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared library function \'', N, '\' with type ', Ty, Tl], W).   % 1.6.170 (ir_call/4): an error that the lowering goes on from
@@ -6729,6 +6730,10 @@ dr_error_count :- ( nb_current('$dr_file_errors', N) -> true ; N = 0 ),
 dr_fatal_errors :- nb_current('$dr_wacts', As), findall(P, member(fatal(P), As), Ps), Ps \== [], last(Ps, on).
 dr_stop_check :- ( nb_current('$dr_fatal_said', yes) -> throw(dr_stop_quiet) ; true ).
 dr_stop_marker(E) :- ( E == dr_too_many_errors ; E == dr_stop_quiet ), !.
+%% ... AND THE GROUPS THAT CLANG KEEPS OFF UNTIL A FLAG TURNS THEM ON (1.6.214; library/ccl_wextra.pl, whose rules C has): loaded where one of
+%% them is on, by -Wall, -Wextra, -Weverything or its own name
+dr_wextra :- nb_setval('$wx_memo', []), nb_setval('$ccl_unused_at', []), nb_setval('$dr_wextra', no), nb_getval('$dr_wacts', As),
+    ( As \== [], ensure_loaded(library(ccl_wextra)), wx_groups(Gs), member(G, Gs), wx_on(G) -> nb_setval('$dr_wextra', yes) ; true ).
 %% THE -W FLAGS AS CLANG READS THEM (1.6.120, Warnings.cpp): `format=0' is `no-format'; `no-' turns off; `system-headers' and
 %% `everything' are no group's; `error' alone, `error=' and `error=NAME' (`-Werror-implicit-function-declaration' GCC's old
 %% spelling) set the errors, another `error...' is clang's unknown specifier, and `fatal-errors' likewise; any other name is a

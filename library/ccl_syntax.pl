@@ -700,6 +700,7 @@ ccl_one_char(0':, ':').  ccl_one_char(0';, ';').  ccl_one_char(0'=, '=').  ccl_o
 %% ---- the parser: a DCG over tokens -----------------------------------------
 
 ccl_unit(TokensF, unit(Items), Rest) :-
+    ( nb_current('$dr_wextra', yes), ccl_prog_text -> wx_note_attrs(TokensF) ; true ),   % the lines of `unused' and its kin (1.6.214, library(ccl_wextra))
     ccl_level_toks(TokensF, TokensR),   % the words that are no keywords at the level or by a flag (1.6.214)
     ( nb_current('$ccl_reading',[]),nb_current('$ccl_lang',cpp) -> ccl_alike_pass(TokensR, Tokens) ; Tokens = TokensR ),   % a form that the language says by another is that one (library(ccl_alike))
     ccl_ensure_globals, ccl_unit_start(Env), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []),
