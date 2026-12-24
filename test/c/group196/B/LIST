@@ -327,3 +327,11 @@ strchar|w|strchar1.c|
 enumbig|r|enumbig1.cpp|
 cforms|w|cforms2.c|
 cforms|w|cforms3.c|
+pragmapack|w|pragmapack2.c|
+pragmapack|w|pragmapack3.c|
+varsized|w|varsized1.c|
+varsized|w|varsized2.cpp|
+inline|w|inlinestatic1.c|
+inline|r|inlinedef1.c|inlinedef2.c
+inline|r|inlinedef1.c|-O2 inlinedef2.c
+bitneg|w|bitneg1.c|

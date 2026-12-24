@@ -106,7 +106,7 @@ ccl_ir_units(Units000, IR) :-
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ( cpp_rc_units(Units0, UnitsD) -> ir_composite_arrays(UnitsD, Units) ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
-    ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units), ir_vis_units(Units0), ir_attr_own_note(Units0), ir_header_decls(Units0, Units) ),
+    ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units), ir_inline_defs(Units0), ir_vis_units(Units0), ir_attr_own_note(Units0), ir_header_decls(Units0, Units) ),
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
     ir_cpp_trace(phase(check)),
     ( ccl_lang(cpp), nb_current('$dr_wextra', yes), catch(wx_cpp_read(Units0), _, fail) -> true ; true ),   % what the source alone says of -Wall (1.6.214)
@@ -223,6 +223,21 @@ ir_btag_stmts([S0|Ss0], Dups, Map0, [S|Ss], Map) :-
     ->  ir_btag_stmts(Is0, Dups, Map0, Is, Map1), S = '$splice'(Is)
     ;   Map1 = Map0, ir_btag_term(S0, Dups, Map0, S) ),
     ir_btag_stmts(Ss0, Dups, Map1, Ss, Map).
+%% C99'S INLINE DEFINITION IN THE FILE (1.6.214; C17 6.7.4/7): `inline int f(int x) { ... }' where each declaration of f in the unit, its headers' among them, is
+%% `inline' with no `extern' is no external definition -- another unit has it --, so it is `available_externally', as clang emits it: it was the unit's own strong symbol, and a
+%% program whose second unit defines f was `multiple definition of 'f'' at the link. '$ir_il_avail' holds those names, '$ir_il_at' each definition that was one where it
+%% stands, N-(File-Line), whatever a later line declares: the functions whose static locals clang has a word of (ir_il_static/2)
+ir_inline_defs(Us) :- nb_setval('$ir_il_avail', []), nb_setval('$ir_il_at', []), findall(D, ( ir_ut_own_item(Us, none, P, I), ir_il_decl(I, P, D) ), Ds), ( memberchk(d(_, _, def), Ds) -> ir_il_walk(Ds, [], [], At), nb_setval('$ir_il_at', At),
+    findall(N, ( member(d(N, _, def), Ds), \+ memberchk(d(N, _, ext), Ds), \+ ( ck_lib_item(Us, I), ck_proto_item(I, N) ) ), Ns), nb_setval('$ir_il_avail', Ns) ; true ).
+ir_il_decl(function(L, Sto, _, N, _, _, B), P, d(N, P-L, K)) :- atom(N), ( Sto \== inline -> K = ext ; B == none -> K = inline ; K = def ).
+ir_il_decl(declaration(L, Sto, _, Vs), P, d(N, P-L, K)) :- Sto \== typedef, member(var(N, T, _), Vs), atom(N), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), ( Sto == inline -> K = inline ; K = ext ).
+ir_il_walk([], _, At, At).
+ir_il_walk([d(N, L, K)|Ds], Es, At0, At) :- ( K == ext -> ir_il_walk(Ds, [N|Es], At0, At) ; K == def, \+ memberchk(N, Es) -> ir_il_walk(Ds, Es, [N-L|At0], At) ; ir_il_walk(Ds, Es, At0, At) ).
+%% ... its static local that is not const, `non-constant static local variable in inline function may be different in different files', once a declarator
+ir_il_static(F, T) :- ccl_lang(c), nb_current('$ir_il_at', At), memberchk(F-(P-L), At), \+ ir_il_const(T), !, atomic_list_concat(['use ''static'' to give inline function ''', F, ''' internal linkage'], W), ( P == none -> nb_getval('$ccl_src_file', PF) ; PF = P ),
+    ir_warn(say('non-constant static local variable in inline function may be different in different files', ' [-Wstatic-local-in-inline]', [n(PF, L, W)])).
+ir_il_static(_, _).
+ir_il_const(T0) :- ccl_resolve_type(T0, T), ( T = arr(_, E) -> ir_il_const(E) ; arg(1, T, Q), is_list(Q), memberchk(const, Q) ).
 %% THE DEFINITIONS A C HEADER MAKES ARE THE UNIT'S (C17 6.9/5 and 6.9.2/2: an included header's text is the translation
 %% unit's own; 0.212): its functions and its objects, lowered with the unit's own as clang emits them -- the program's own
 %% header's external definitions always, a `static' function or object where the unit names it, the C library's `static'
@@ -2817,12 +2832,12 @@ ir_anon_cols(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(K
 %% (ccl_mf_record_text/3)
 %% ... in the file that the read reads, the program's own header by clang's name of it, `./h.h:1:12' (1.6.196): its bit-field of an unnamed
 %% record took no word, the program's file having none of the name
-ir_anon_member_loc(N, K, Loc) :- nb_current('$ccl_src_file', F0), atom(F0), ( nb_current('$ccl_file', F), atom(F), F \== F0 -> ( sub_atom(F, _, 1, _, '/') -> FT = F ; atom_concat('./', F, FT) ) ; F = F0, FT = F0 ), catch(dr_tok_file(F, Ts), _, fail),
-    append(_, [tok(kw, K, L), tok(p, '{', _)|R], Ts), ir_anon_bits_after(R, 1, N), !, catch(ir_anon_brace_col(F, L, K, C), _, fail), atomic_list_concat([FT, L, C], ':', Loc).
+ir_anon_member_loc(N, K, NL, Loc) :- nb_current('$ccl_src_file', F0), atom(F0), ( nb_current('$ccl_file', F), atom(F), F \== F0 -> ( sub_atom(F, _, 1, _, '/') -> FT = F ; atom_concat('./', F, FT) ) ; F = F0, FT = F0 ), catch(dr_tok_file(F, Ts), _, fail),
+    append(_, [tok(kw, K, L), tok(p, '{', _)|R], Ts), ir_anon_bits_after(R, 1, N, NL), !, catch(ir_anon_brace_col(F, L, K, C), _, fail), atomic_list_concat([FT, L, C], ':', Loc).
 ir_anon_brace_col(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(Pre, Suf, Line), append(KC, R0, Suf), pp_ws(R0, [0'{|_]), !, length(Pre, C0), C is C0 + 1.   % the key that a `{' follows, `struct A { struct { int x; } b : 3; };' (1.6.196)
 ir_anon_brace_col(F, L, K, C) :- ir_anon_col(F, L, K, C).
-ir_anon_bits_after([tok(p, '}', _)|R], 1, N) :- !, R = [tok(id, N0, _), tok(p, ':', _)|_], N0 == N.
-ir_anon_bits_after([T|R], D, N) :- dr_tok_depth(T, D, D1), ir_anon_bits_after(R, D1, N).
+ir_anon_bits_after([tok(p, '}', _)|R], 1, N, NL) :- !, ( NL == bits -> R = [tok(id, N0, _), tok(p, ':', _)|_] ; R = [tok(id, N0, L0)|_], L0 == NL ), N0 == N.   % a bit-field's, or the member of that name on the line NL (1.6.214)
+ir_anon_bits_after([T|R], D, N, NL) :- dr_tok_depth(T, D, D1), ir_anon_bits_after(R, D1, N, NL).
 %% ... AND AN ENUMERATION OF NO NAME BY AN ENUMERATOR (1.6.159): the `enum' that a `{' follows, no typedef before it, whose braces hold
 %% the name at their top, and the brace depth of its place, the file scope's 0 (cpp_anon_enum_source/1)
 ir_anon_enum_loc(A, D0, Loc) :- nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail),
@@ -10156,7 +10171,7 @@ ir_static_locals([var(N, _, _)|Vs]) :- ir_mv_place(N, P), nb_getval('$ir_mv_stat
 %% `static struct node nd = { &nd };' are bound to the symbol before the initializer is lowered; each was `use of undeclared identifier'
 ir_static_locals([var(N, T, Init)|Vs]) :-
     ccl_resolve_type(T, T1), ir_sized_type(T, T1, Init, GT), ( ir_mv_place(N, MP) -> true ; MP = none ),
-    nb_getval('$ir_fn', F), nb_getval('$ir_statics', K), K1 is K + 1, nb_setval('$ir_statics', K1),
+    nb_getval('$ir_fn', F), ir_il_static(F, T1), nb_getval('$ir_statics', K), K1 is K + 1, nb_setval('$ir_statics', K1),
     ( ir_slocal_odr(F, N, Sym, Odr) -> atom_concat('@', Sym, Addr) ; Odr = none, atomic_list_concat([F, '.', N, '.', K1], A0), ir_sym_text(A0, A1), atom_concat('@', A1, Addr) ),   % quoted past ASCII (0.196)
     ( MP == none -> true ; nb_getval('$ir_mv_statics', MSs), nb_setval('$ir_mv_statics', [MP-s(Addr, GT)|MSs]) ),
     ir_local(N, GT, Addr),
@@ -11138,7 +11153,7 @@ ir_function(Sto0, Ret, Name, Params0, Var, Body, Text) :- ir_cpp_inline_sto(Name
     ; nb_current('$san', on), ccl_lang(cpp), san_on(return) -> san_fall_off(Name, FL)
     ; ir_zero(RL, Z), ir_end(['ret ', RL, ' ', Z]) ),
     ccl_scope_pop,
-    ( ( Sto == static ; ir_gattr_any(Name, Ret, internal_linkage) ; ir_name_unit_own(Name) ) -> Link = 'define internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atomic_list_concat(['define ', Odr, ' '], Link) ; Sto == available_externally -> Link = 'define available_externally ' ; ir_gattr_any(Name, Ret, weak) -> Link = 'define weak ' ; Link = 'define ' ),   % linkonce: a header's class or a template's instance, the same in every unit; GCC's weak (1.6.40)
+    ( ( Sto == static ; ir_gattr_any(Name, Ret, internal_linkage) ; ir_name_unit_own(Name) ) -> Link = 'define internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atomic_list_concat(['define ', Odr, ' '], Link) ; ( Sto == available_externally ; Sto == inline, ccl_lang(c), nb_current('$ir_il_avail', Av), memberchk(Name, Av) ) -> Link = 'define available_externally ' ; ir_gattr_any(Name, Ret, weak) -> Link = 'define weak ' ; Link = 'define ' ),   % linkonce: a header's class or a template's instance, the same in every unit; GCC's weak (1.6.40)
     ir_vis_word(def, Name, Ret, Link, Vis), ( Naked == yes -> NkA0 = ' naked noinline' ; ir_greg_frame(Body) -> NkA0 = ' "frame-pointer"="all"' ; NkA0 = '' ), ir_fn_flag_attrs(Name, Ret, NkA0, NkA1), ir_fn_target(Name, Ret, TgA), atom_concat(NkA1, TgA, NkA), ir_llfn_words(Name, Ret, Naked, LfA), ir_gattr_section(Ret, ' ', Sec),
     ccl_log_list('$ir_allocas', As), ccl_log_list('$ir_body', B00), ir_flag_lines(B00, B01), ir_instrumented(Name, Ret, Naked, B01, B),
     ( nb_getval('$ir_personality', yes) -> Pers = ' personality ptr @__gxx_personality_v0', ir_note_extern('__gxx_personality_v0', raw('declare i32 @__gxx_personality_v0(...)')) ; Pers = '' ),

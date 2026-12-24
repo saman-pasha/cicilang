@@ -3135,6 +3135,8 @@ dr_value_text(ret_only(_), ['functions that differ only in their return type can
 %% kind (cpp_udl_check/2)
 dr_value_text(udl_none(Sfx, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- dr_udl_tail(K, Tail).
 dr_value_text(base_twice(B), ['base class ''', S, ''' specified more than once as a direct base class']) :- dr_class_spelled(B, S).   % (1.6.196)
+dr_value_text(base_flexible(B), ['base class ''', S, ''' has a flexible array member']) :- dr_class_spelled(B, S).   % (1.6.214)
+dr_value_text(base_union, ['unions cannot be base classes']).
 dr_value_text(final_base(B), ['base ''', S, ''' is marked ''final''']) :- dr_class_spelled(B, S).   % a class's bases' and members' specifiers (1.6.77)
 dr_value_text(static_const, ['static member function cannot have ''const'' qualifier']).
 dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
