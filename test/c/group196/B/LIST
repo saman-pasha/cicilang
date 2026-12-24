@@ -277,3 +277,17 @@ libdecl|w|libdecl7.c|
 deptd|w|deptd2.c|
 deptd|w|deptd3.c|
 bforder|w|bforder2.c|
+nullconv|w|nullconv1.cpp|
+nullconv|r|nullconv2.cpp|
+nullconv|r|nullconv3.cpp|
+nullconv|w|nullconv4.cpp|
+nullconv|w|nullconv5.cpp|
+nullconv|w|nullconv6.cpp|
+nullfold|w|nullfold1.cpp|
+nullkeep|r|nullkeep1.cpp|
+nullover|w|nullover1.cpp|
+nullover|r|nullover2.cpp|
+logicmac|w|logicmac1.cpp|
+logicmac|w|logicmac1.c|
+declover|w|declover1.cpp|
+declover|w|declover2.cpp|

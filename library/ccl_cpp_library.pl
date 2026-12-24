@@ -105,10 +105,12 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% the converted value is the conversion's rank, [over.ics.ref]/2): `f(i)' of `f(long)' beside `f(const long &)' over an
 %% `int i' took the first declared, where clang++ says `call to 'f' is ambiguous'. Asked where the best one has such a twin
 %% of its score; each overload of the name the program's, the program's code alone
-cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_twin_cores(Ps, Ks),
+cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_twin_cores(Ps, Ks),
     cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
+%% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
+cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)) )).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
@@ -122,7 +124,7 @@ cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, 
 %% the best one and each other candidate whose arguments are each of one core type in both, by value or by a const lvalue
 %% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
 %% Each overload of the name the program's, the program's code alone
-cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_params_key(Ps, K0),
+cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_params_key(Ps, K0),
     member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     cpp_refuse_tied(fn([F]), Cands, As).
 cpp_rank_ambiguous(_, _, _, _).
@@ -132,9 +134,14 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_std_over_user(PT, QT, A) -> R = better
     ;   cpp_std_over_user(QT, PT, A) -> R = worse
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
+    ;   cpp_null_constant(A), cpp_null_rank(PT, A, SP), cpp_null_rank(QT, A, SQ), \+ ( ccl_is_arith(KP), ccl_is_arith(KQ) ) -> ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same )
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
+%% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
+%% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
+cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),
+    ( ( T = ptr(_, _) ; T = memptr(_, _, _) ) -> S = 2 ; ccl_is_arith(T), A \== nullptr, cpp_arg_fit(T, A, S), S > 0 ).
 %% ... AND TWO USER-DEFINED CONVERSIONS BY TWO FUNCTIONS, EACH TO A CLASS OF ITS OWN, ARE OF ONE RANK (1.6.196; [over.ics.rank]/3.3):
 %% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
 %% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes

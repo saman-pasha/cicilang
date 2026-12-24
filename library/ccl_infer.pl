@@ -819,6 +819,11 @@ ccl_anon_has(T, N) :- ccl_members_of(T, Ms), ( memberchk(member(_, N, _), Ms) ->
 %% the literal zero, a null pointer constant ([conv.ptr]/1)
 ccl_null_constant(int(0)). ccl_null_constant(uint(0)). ccl_null_constant(long(0)). ccl_null_constant(ulong(0)).
 ccl_null_constant(cast(base([], [long, long]), long(0))). ccl_null_constant(cast(base([], [unsigned, long, long]), ulong(0))).   % `0ll', `0ull' (0.179)
+ccl_null_constant(E) :- ccl_gnu_null(E).
+%% C++'S NULL IS AN INTEGER (1.6.214; clang's GNUNullExpr, `__null', which the compiler's <stddef.h> gives as clang's does): a null pointer constant of the
+%% type long, of a pointer's width, `f(NULL)' of `int f(int)', `double d = NULL;', `x + NULL', each with clang++'s word (ir_null_conv_warn/2, cpp_null_arith/4).
+%% The tree is a cast of a long zero to `long int', which no program's text gives, the specifiers in their order; it was a void pointer's (1.6.68)
+ccl_gnu_null(E) :- E == cast(base([], [long, int]), long(0)).
 ccl_is_pointer(T) :- ccl_resolve_type(T, T1), ( T1 = ptr(_, _) ; T1 = arr(_, _) ; T1 = block(_, _) ), !.
 ccl_is_float(T) :- ccl_resolve_type(T, base(_, S)), \+ memberchk('_Complex', S), ( memberchk(double, S) ; memberchk(float, S) ; memberchk('_Float16', S) ; memberchk('__float128', S) ), !.   % a complex type is no real floating type
 %% C's COMPLEX TYPES (C11 6.2.5, Annex G; 0.100): `_Complex double' and `_Complex float', two components of the real type;
@@ -1400,6 +1405,7 @@ ccl_type_of(va_arg(_, T0), T) :- !, T = T0.
 ccl_type_of(alignof_type(_), T) :- !, ccl_size_type(T).
 ccl_type_of(alignof_expr(_), T) :- !, ccl_size_type(T).
 ccl_type_of(cast(memptr(C, Q0, T), _), memptr(C, Q, T)) :- select(mname(_), Q0, Q), !.   % the member that a template's argument names is no part of the type (1.6.196, cpp_member_targ/2)
+ccl_type_of(cast(base([], [long, int]), E), T) :- E == long(0), !, T = base([], [long]).   % ccl_gnu_null/1's
 ccl_type_of(cast(T, _), T) :- !.
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
@@ -1445,8 +1451,6 @@ ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
     ;   ccl_null_constant(B), ccl_is_pointer(AT) -> T = AT
     ;   ccl_void_null(A), ccl_is_pointer(BT) -> T = BT          % C's `(void *) 0' is a null pointer constant too (6.3.2.3/3; 0.194)
     ;   ccl_void_null(B), ccl_is_pointer(AT) -> T = AT
-    ;   ccl_lang(cpp), A == cast(ptr([], base([], [void])), long(0)), ccl_is_pointer(BT) -> T = BT   % C++'s `__null' takes the other arm's pointer type, a null pointer constant (1.6.114):
-    ;   ccl_lang(cpp), B == cast(ptr([], base([], [void])), long(0)), ccl_is_pointer(AT) -> T = AT   % `int *q = b ? p : NULL;' was a `void *', refused
     ;   ccl_void_ptr_quals(AT, QA), ccl_is_pointer(BT) -> ccl_pointee_quals(BT, QB), ccl_cv_union(QA, QB, Q), T = ptr([], base(Q, [void]))   % a pointer to void and another: a pointer to void, qualified by both (6.5.15/6, [expr.cond]/7.3; 0.194)
     ;   ccl_void_ptr_quals(BT, QB), ccl_is_pointer(AT) -> ccl_pointee_quals(AT, QA), ccl_cv_union(QA, QB, Q), T = ptr([], base(Q, [void]))
     ;   \+ ccl_lang(cpp), ccl_is_integer(AT), ccl_is_pointer(BT) -> T = BT   % C: AN INTEGER BESIDE A POINTER IS THE POINTER (1.6.114; GNU's, as clang has it, -Wconditional-type-mismatch)
