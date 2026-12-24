@@ -732,6 +732,7 @@ ccl_layout_marker(virtual_base).                                   % a class who
 ccl_layout_marker(virtual_base_of(_)).                             % ... and its base-subobject form `C.nv', the shared base not laid out (a diamond's later path)
 ccl_layout_marker(vbase_ref(_, _, _)).                           % A LATER VIRTUAL BASE's slot `$base$K' (0.172): a pseudo-member of no storage, reached through the table's vbase offset at its place
 ccl_layout_marker(empty_sub(_, _)).                                % AN EMPTY BASE (0.199): no storage, an empty subobject in the way of a member of its type -- laid after the base member it names, or first (0.235; ccl_empty_bases_at/11)
+ccl_layout_marker(abi_at(_)).                                      % THE ABI'S PLACES of a class's bases and members (1.6.196; cpp_abi_mark/5, ccl_members_layout/5)
 ccl_layout_marker(empty_vsub(_, _)).                               % ... and an EMPTY VIRTUAL BASE the class does not hold (0.235): laid after the non-virtual part -- a plain base takes offset 0 before it -- and no route of the lowering stops at a class that names it
 ccl_layout_marker(transparent).                                    % GCC'S `transparent_union' (1.6.83): a call's argument of a member's type builds the union (ir_args_/5)
 ccl_layout_marker(pack(_)).                                        % GCC'S `#pragma pack(N)' (1.6.82): each member's alignment capped at N (ccl_member_align/4)
@@ -890,10 +891,17 @@ ccl_aligned_for(PT, K) :- ccl_resolve_type(PT, ptr(_, E)), once(( ccl_resolve_ty
 ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T), _, fail), T \== unknown, ccl_scalar_value_type(T) ), !.
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   % ... AND IN C++ A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD (1.6.156; [dcl.init.aggr]/16): `O o = { X(), 2 };' over
     catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), \+ cpp_class_of_type(MT, _), \+ cpp_conv_op(implicit, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
-ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ), !.
+ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \== B, \+ ( ccl_lang(cpp), cpp_class_of_type(T, XC), catch(cpp_conv_op(implicit, XC, MT, _, _), _, fail) ), !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
+ccl_record_tag(T, A) :- ccl_resolve_type(T, base(_, [S])), ( S = struct(A, _) ; S = union(A, _) ), atom(A), A \== anon.
+ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ; R = class(_, _, [], Ms), is_list(Ms), \+ ( member(M, Ms), ccl_ctor_item(M) ) ), !.   % ... and C++'s class of no base and no constructor (1.6.196): `S s[] = {1, 2, 3, 4};' over `struct S { int a, b; int sum() const; }' had 4 elements for 2, `sizeof s' wrong with no word
+ccl_ctor_item(ctor(_, _, _, _, _)) :- !.
+ccl_ctor_item(template(_, _, M)) :- ccl_ctor_item(M).
 %% ... and AN ARRAY'S ELEMENT that is a record or an array, given an item that is no braced list (a scalar; a string only for a
 %% record, since it is a char array's own value): `int a[2][2] = {1, 2, 3, 4};', `struct P ps[2] = {1, 2, 3, 4, 5, 6};'
-ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; \+ ccl_string_item(V), catch(ccl_resolve_type(El, arr(_, _)), _, fail) ), !.
+ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; catch(ccl_resolve_type(El, arr(_, E1)), _, fail), \+ ccl_literal_of(E1, V) ), !.
+%% a string literal is the value of an array of characters alone: of an array of records, of pointers or of arrays it is the first element's
+%% (1.6.196; C17 6.7.9/14, /20): `struct N n = {"ab", 1, "cd", 2, "xy", 9};' over `struct C c[2]' and `char m[2][2][3] = {"ab", "cd", "ef"};' were refused
+ccl_literal_of(E, V) :- ccl_string_item(V), catch(ccl_resolve_type(E, R), _, fail), ccl_is_integer(R).
 ccl_elide_record(MT, Is0, Sub, Rest) :- ccl_resolve_type(MT, MT1), ccl_members_of(MT1, Ms0), ccl_initialized_members(Ms0, Ms1),
     ( MT1 = base(_, [union(_, _)]), Ms1 = [M1|_] -> Ms = [M1] ; Ms = Ms1 ), ccl_elide_members(Ms, Is0, Sub, Rest).
 %% AN ITEM'S PLACE PASSES THE UNNAMED BIT-FIELDS (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8: the unnamed members take no part in an
@@ -912,7 +920,7 @@ ccl_elide_members([], Is, [], Is) :- !.
 ccl_elide_members(_, [item(Ds, V)|Is], [], [item(Ds, V)|Is]) :- Ds \== [], !.
 ccl_elide_members([member(T, _, _)|Ms], [item([], V)|Is], [item([], W)|Sub], Rest) :- ccl_elide_one(T, V, Is, W, Is1), ccl_elide_members(Ms, Is1, Sub, Rest).
 ccl_elide_one(T, V, Is, init(S), Is1) :- ccl_record_elided(T, V), !, ccl_elide_record(T, [item([], V)|Is], S, Is1).
-ccl_elide_one(T, V, Is, init(S), Is1) :- V \= init(_), \+ ccl_string_item(V), catch(ccl_resolve_type(T, arr(B, E)), _, fail), catch(ccl_const_eval(B, K), _, fail), K >= 1, !,
+ccl_elide_one(T, V, Is, init(S), Is1) :- V \= init(_), catch(ccl_resolve_type(T, arr(B, E)), _, fail), \+ ccl_literal_of(E, V), catch(ccl_const_eval(B, K), _, fail), K >= 1, !,
     ccl_elide_elems(K, E, [item([], V)|Is], S, Is1).   % an array member of the record: its elements, each in turn
 ccl_elide_one(_, V, Is, V, Is).
 ccl_elide_elems(0, _, Is, [], Is) :- !.
@@ -970,7 +978,7 @@ ccl_enum_under(E, U) :- ccl_enum_memo(under, E, U, ( ccl_enum_spec_members(E, Ms
 ccl_enum_long(E, S) :- ccl_enum_memo(long, E, S0, ( ccl_enum_spec_members(E, Ms), ccl_enum_best(Ms, base(_, S1)), memberchk(long, S1) -> S0 = S1 ; S0 = no )), S0 \== no, S = S0.
 ccl_enum_spec_members(enum(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
 ccl_enum_spec_members(enum_class(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
-ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U) ; \+ ccl_lang(cpp), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_wide(Ms), ccl_enum_best(Ms, U0) -> U = U0 ; U = base([], [int]) ).   % C++'s with a value that an int holds not too (1.6.109)
+ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U0), ( ccl_resolve_type(U0, base(_, [E0])), compound(E0), ccl_enum_spec(E0) -> U = base([], [int]) ; U = U0 ) ; \+ ccl_lang(cpp), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_wide(Ms), ccl_enum_best(Ms, U0) -> U = U0 ; U = base([], [int]) ).   % C++'s with a value that an int holds not too (1.6.109)
 %% AN ENUM'S MEMBERS BY ITS TAG (1.6.106): C's `enum U x' names the enum by its tag alone, `enum(U, none)', and the members
 %% that its type and its sign ask are the tag's
 ccl_enum_tag_members(Tag, Ms0, Ms) :- ( Ms0 == none, atom(Tag), catch(ccl_tag(Tag, Ms1), _, fail), is_list(Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
@@ -1296,6 +1304,7 @@ ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__bui
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect
 ccl_type_of(call(id(B), []), T) :- ccl_srcloc_builtin_type(B, T), !.   % clang's source-location builtins (0.201)
 ccl_type_of(call(id(B), _), base([], [int])) :- ( ccl_bit_builtin(B, _) ; ccl_bit_builtin2(B, _, _) ), !.   % the bit counts answer an int (0.129): `c ? 64 + __builtin_clzll(x) : __builtin_clzll(y)' had no type, in C as in C++ (libc++'s `__libcpp_clz(__uint128_t)')
+ccl_type_of(call(id(B), _), T) :- ccl_tb_name(B), ccl_tb_type(B, T), !.   % clang's builtins of the machine (1.6.214, library(ccl_tbuiltin))
 ccl_type_of(call(id(B), _), T) :- ccl_bswap_builtin(B, _, T), !.
 ccl_type_of(call(id(B), _), T) :- ccl_bits_builtin(B, _, _, T), !.   % a bit reversal or a rotation answers the unsigned integer of its width (1.6.81)   % a byte swap answers the unsigned integer of its width (0.206)
 ccl_type_of(call(id(B), _), T) :- ccl_abs_builtin(B, T), !.   % an integer absolute value answers its parameter's type (1.6.21)
@@ -1308,6 +1317,9 @@ ccl_type_of(call(id('__builtin_complex'), [A, _]), T) :- ccl_type_of(A, AT), AT 
 ccl_type_of(call(id(B), _), T) :- ccl_coro_builtin_type(B, T), !.   % C++20's coroutine builtins, libc++'s coroutine_handle (0.108)
 %% THE VECTOR BUILTINS (0.162): a conversion is its type, a shuffle a vector of its first operand's element counted by its indices, a
 %% reduction the element
+ccl_type_of(call(id('__builtin_nondeterministic_value'), [X]), T) :- !, ccl_type_of(X, T0), ccl_unref(T0, T1), ccl_strip_quals(T1, T).   % clang's value of any bits, and its stores and loads past the caches (1.6.214)
+ccl_type_of(call(id('__builtin_nontemporal_load'), [P]), T) :- !, ccl_type_of(P, PT0), ccl_unref(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), ccl_strip_quals(T0, T).
+ccl_type_of(call(id('__builtin_nontemporal_store'), [_, _]), base([], [void])) :- !.
 ccl_type_of(call(id('__builtin_convertvector'), [_, type(T0)]), T) :- !, ccl_unref(T0, T).
 ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT),   % C++'s conditional over a vector (1.6.196, cpp_expr/3): the arms' vector type, or a vector of the scalars' type in the condition's lanes
     (   ccl_vector_type(AT) -> ccl_strip_quals(AT, T) ; ccl_vector_type(BT) -> ccl_strip_quals(BT, T)
@@ -1694,12 +1706,17 @@ ccl_offset_steps(index(X, I), S) :- !, ccl_offset_steps(X, S0), append(S0, [i(I)
 ccl_offset_walk([], _, Off, Off).
 ccl_offset_walk([m(N)|Ss], T, Acc, Off) :- ccl_resolve_type(T, R), ccl_offset_member_of(R, N, MT, MO), !, Acc1 is Acc + MO, ccl_offset_walk(Ss, MT, Acc1, Off).
 ccl_offset_walk([i(I)|Ss], T, Acc, Off) :- ccl_resolve_type(T, arr(_, E)), ccl_const_eval(I, V), ccl_size_of(E, Sz), !, Acc1 is Acc + V * Sz, ccl_offset_walk(Ss, E, Acc1, Off).
+%% ... in a base-variant form whose primary base is a virtual one that it took (1.6.196): that base lies at its own address, `$base' names it, and what the form has not
+%% is looked up in it -- `C5 : C4' over `C4 : virtual C3' and `C3 : C2' names C2 in the tables of C5
+ccl_offset_walk([m(N)|Ss], T, Acc, Off) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms), memberchk(virtual_base_of(_), Ms), memberchk(vbase_ref('$base', VT, _), Ms), ccl_resolve_type(VT, VR), VR = base(_, [struct(V, _)]), atom(V), atom_concat(V, '.nv', VN),
+    ( catch(ccl_tag(VN, _), _, fail) -> P = base([], [struct(VN, none)]) ; P = VR ), ( N == '$base' -> Ss1 = Ss ; Ss1 = [m(N)|Ss] ), !, ccl_offset_walk(Ss1, P, Acc, Off).
 %% a member of an anonymous struct or union is the holder's own, at the anonymous member's offset plus its own
 ccl_offset_member_of(R, N, MT, MO) :- ccl_members_of(R, Ms), ( R = base(_, [union(_, _)]) -> findall(lay(M, T, 0, none), member(member(T, M, _), Ms), Lays) ; ( ccl_members_of_(R, Ms0) -> true ; Ms0 = Ms ), ccl_members_layout(Ms0, Lays, _, _) ),   % the layout over the members AS THE TAG HOLDS THEM, its markers in (0.199: an empty base's place moves a member)
     ( memberchk(lay(N, MT, MO, _), Lays) -> true
     ; member(lay(A, AT, AO, _), Lays), ccl_anon_member(A), ccl_resolve_type(AT, AR), ccl_offset_member_of(AR, N, MT, O2), MO is AO + O2 ), !.
 ccl_offset_member_of(R, '$base', MT, 0) :- ccl_members_of_(R, Ms), memberchk(vbase_ref('$base', MT, _), Ms), \+ memberchk(virtual_base_of(_), Ms), !.   % A NEARLY EMPTY PRIMARY VIRTUAL BASE, `$base' of no storage, lies at the COMPLETE object's own address (0.235; the Itanium ABI 2.4 II.1b) -- the tables that name its sub-objects are the complete object's: `C5 : virtual C4' over a nearly empty C4 refused `global_init(offsetof(C5, $base.$base))' for C4's construction table. Not in a base-variant form, where the complete object claims it (cpp_vbase_loc/3): such a table is refused by name still
 ccl_anon_member(A) :- atom(A), sub_atom(A, 0, _, _, '$anon'), !.
+ccl_long_double(K) :- ccl_fopt(ldbl, B), !, ( B =:= 64 -> K = double ; K = quad ).   % -mlong-double-64's and -mlong-double-128's, x86's (1.6.214)
 ccl_long_double(K) :- nb_current('$ccl_ldbl', K0), !, K = K0.
 ccl_long_double(K) :- ( once(catch(pp_arch(A), _, fail)) -> true ; A = x86_64 ),   % the target's (0.131): an IEEE quad on Linux aarch64, a double on Apple's arm64, x87's on x86-64
     ( A == arm64, once(catch(pp_os(linux), _, fail)) -> K0 = quad ; A == arm64 -> K0 = double ; K0 = x87 ), nb_setval('$ccl_ldbl', K0), K = K0.
@@ -1711,12 +1728,25 @@ ccl_long_double(K) :- ( once(catch(pp_arch(A), _, fail)) -> true ; A = x86_64 ),
 %% aligned 8
 ccl_bitint_quads :- once(catch(pp_arch(arm64), _, fail)).
 %% PLAIN CHAR AND wchar_t ARE UNSIGNED ON LINUX AARCH64 (AAPCS64; 0.131), as clang has them (`__CHAR_UNSIGNED__', `__WCHAR_UNSIGNED__')
+%% ... AND AS THE FLAGS SAY (1.6.214): -funsigned-char and -fsigned-char are plain char's on every target, -fshort-wchar's wchar_t an
+%% `unsigned short'. Both signs were the target's alone, so `char c = 200' under -funsigned-char printed -56
+ccl_char_unsigned :- ccl_fopt(char, V), !, V == unsigned.
 ccl_char_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
+ccl_wchar_unsigned :- ccl_fopt(wchar, short), !.
+ccl_wchar_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
+%% A BUILTIN OF THE MACHINE BY ITS NAME (1.6.214): library(ccl_tbuiltin) and its tables are loaded at a run's first one. `_mm_pause' and
+%% its kin are builtins that a header of clang's declares, and `__rdtsc' one that none does
+ccl_tb_name(B) :- atom(B), sub_atom(B, 0, 1, _, '_'), ( sub_atom(B, 0, 15, _, P), ( P == '__builtin_ia32_' ; P == '__builtin_neon_' ; sub_atom(P, 0, 14, _, '__builtin_arm_') ) -> true ; ccl_tb_header_name(B), ( B == '__rdtsc' -> true ; catch(ccl_declared(B, _), _, fail) ), \+ catch(ir_defined(B), _, fail) ), !, ccl_tb_on.
+ccl_tb_header_name(B) :- memberchk(B, ['_m_prefetch', '_m_prefetchw', '_mm_clflush', '_mm_getcsr', '_mm_lfence', '_mm_mfence', '_mm_pause', '_mm_prefetch', '_mm_setcsr', '_mm_sfence', '__rdtsc']).
+ccl_tb_on :- ( nb_current('$ccl_tb_on', yes) -> true ; ensure_loaded(library(ccl_tbuiltin)), nb_setval('$ccl_tb_on', yes) ).
+%% A SETTING OF THE BUILD'S FLAGS (1.6.214; library/ccl_fflags.pl's table, dr_fflags/1): `Key-Value', where a flag of the command gave
+%% one; it fails where none did, which is the target's and the language's own default
+ccl_fopt(K, V) :- nb_current('$ccl_fopts', Ss), Ss = [_|_], memberchk(K-V, Ss).
 %% A ZERO-WIDTH BIT-FIELD ALIGNS THE STRUCT ON LINUX AARCH64 (AAPCS64; 0.244), as clang lays it (`UseZeroLengthBitfieldAlignment'):
 %% `struct { char a; int : 0; char b; }' is eight bytes aligned four there, where x86-64 and Apple's arm64 have five aligned one --
 %% the next member at four on all three
 ccl_zero_width_aligns :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
-ccl_plain_char_unsigned(S) :- ( memberchk(char, S) ; memberchk(wchar_t, S) ), \+ memberchk(signed, S), ccl_char_unsigned.
+ccl_plain_char_unsigned(S) :- ( memberchk(char, S) -> \+ memberchk(signed, S), ccl_char_unsigned ; memberchk(wchar_t, S), \+ memberchk(signed, S), ccl_wchar_unsigned ).
 %% A POINTER TO MEMBER FUNCTION IS ARM'S ON arm64 (0.161), Linux's and Apple's (clang's ItaniumCXXABI with UseARMMethodPtrABI):
 %% `{ ptr, adj }' with the virtual mark in adj's low bit and adj twice the `this' adjustment, ptr the slot's byte offset for a
 %% virtual member -- where x86-64's marks ptr itself (1 + the offset), which an arm64 function's address may also be
@@ -1741,9 +1771,9 @@ ccl_struct_layout(Ms, _, _, N, Al) :- ccl_members_layout(Ms, _, N, Al).
 ccl_members_layout(Ms, Lays, Size, Align) :- ccl_members_layout(Ms, Lays, Size, Align, _).
 ccl_members_layout(Ms, Lays, Size, Align, DSize) :- ccl_cached('$ccl_laycache', Ms, lay(Lays, Size, Align, DSize), ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize)).   % ... and the DATA SIZE beside them (0.135): the bytes up to the end of the last data member, the tail padding left out
 ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_record(Ms), !, ccl_ms_pack(Ms, Pk, Cap), ccl_ms_layout(Ms, Pk, Cap, 0, 0, 0, 1, Lays, Bits, Align), DSize is (Bits + 7) // 8, ccl_round_up(DSize, Align, Size).   % 1.6.196
-ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ),   % a PACKED struct (GCC's, 0.203)
-    ccl_vprim_seed(Ms, SeenP), ccl_empty_bases_at(Ms, start, 0, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
-    ccl_members_layout_(Ms, 0, Al0, acc(Seen0, EE0, Pk, Ms), Lays1, Bits, Align, EE), Lays = Lays0, DSize is (Bits + 7) // 8, Bytes is max(DSize, EE), ccl_round_up(Bytes, Align, Size).
+ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_packing(Ms, Pk0), ( Pk0 == natural, memberchk(abi_at(Ps), Ms) -> Pk = abi(Ps) ; Pk = Pk0 ),   % a PACKED struct (GCC's, 0.203); a class whose bases lie where the ABI puts them (1.6.196, cpp_abi_mark/5)
+    ccl_vprim_seed(Ms, SeenP), ccl_start_bits(Ms, StB), ccl_empty_bases_at(Ms, start, StB, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
+    ccl_members_layout_(Ms, 0, Al0, acc(Seen0, EE0, Pk, Ms), Lays1, Bits, Align, EE), Lays = Lays0, ( Pk = abi(Ps), memberchk('$nv'-NV, Ps) -> DSize = NV ; DSize is (Bits + 7) // 8 ), ( Pk = abi(Ps), memberchk('$size'-Size0, Ps) -> Size = Size0 ; Bytes is max(DSize, EE), ccl_round_up(Bytes, Align, Size) ).
 %% A RECORD LAID AS MICROSOFT'S COMPILER LAYS ITS BIT-FIELDS (1.6.196; GCC's manual, x86 Variable Attributes: ms_struct; clang's
 %% ItaniumRecordLayoutBuilder::LayoutBitField under IsMsStruct): a bit-field takes a whole unit of its declared type, aligned as
 %% the type, and the next one shares it where its type is of the same size and it fits; one of another size, one that fits not and
@@ -1752,7 +1782,11 @@ ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_
 %% alignment. The attribute and `#pragma ms_struct on' were dropped with no word: `struct { char a : 3; int b : 5; }' was four
 %% bytes where clang's is eight. The walk's state: the bits laid, those left in the last unit, that unit's bits, the alignment
 ccl_ms_record(Ms) :- memberchk(ms_struct(_), Ms), ( memberchk(ms_struct(attr), Ms) -> true ; memberchk(ms_struct(pragma), Ms), \+ memberchk(ms_struct(gcc), Ms) ).
-ccl_ms_pack(Ms, Pk, Cap) :- ( memberchk(pack(K), Ms) -> Cap is K * 8 ; Cap = 0 ), ( memberchk(packed(_), Ms) -> Pk = packed ; Cap > 0 -> K1 is Cap // 8, Pk = pack(K1) ; Pk = natural ).
+%% a record's packing: `packed', #pragma pack's cap, else -fpack-struct's, which every record with no cap of its own takes (1.6.214;
+%% clang's RecordLayoutBuilder, LangOptions::PackStruct), a library header's among them; it was taken and ignored
+ccl_ms_packing(Ms, Pk) :- ( memberchk(packed(_), Ms) -> Pk = packed ; ccl_ms_cap(Ms, K) -> Pk = pack(K) ; Pk = natural ).
+ccl_ms_cap(Ms, K) :- ( memberchk(pack(K0), Ms) -> K = K0 ; ccl_fopt(pack, K), K > 0 ).
+ccl_ms_pack(Ms, Pk, Cap) :- ( ccl_ms_cap(Ms, K) -> Cap is K * 8 ; Cap = 0 ), ( memberchk(packed(_), Ms) -> Pk = packed ; Cap > 0 -> K1 is Cap // 8, Pk = pack(K1) ; Pk = natural ).
 ccl_ms_layout([], _, _, Bits, _, _, Al, [], Bits, Al).
 ccl_ms_layout([member(T, N, W0)|Ms], Pk, Cap, D0, U0, L0, Al0, Lays, Bits, Al) :- ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !,
     (   \+ ccl_plain_width(W0), ccl_bit_width(W0, W)
@@ -1774,14 +1808,19 @@ ccl_ms_field_align(T, B) :- ( ( T = base(Q, _) ; T = ptr(Q, _) ), member(aligned
 %% e at 1, `struct Z : E { E e; }' too, as clang++ lays them; e lay at 0. A base before it keeps offset 0 and the empty base moves: `C3
 %% : C1, C0' over `C1 : C0 { virtual int f1(); int m; }' lays C1 at 0 and the C0 at 12, 24 bytes, as clang does -- every empty base lay
 %% at 0 first, and the walk moved C1 to 8, 32 bytes (0.235's first form)
+%% ... the data that lies there already is the class's own table pointer, or its nearly empty primary virtual base (1.6.196; the Itanium ABI 2.4
+%% II.1): an empty base that another of its type moves goes past it, `struct C : A, B { virtual int f(); }' over an empty `B : A' with B at 8 and 16
+%% bytes, where B lay at 1 and C was 8, with no word
+ccl_start_bits(Ms, 64) :- ( memberchk(member(_, '$vptr', _), Ms) -> true ; memberchk(vbase_ref('$base', _, _), Ms), \+ memberchk(virtual_base_of(_), Ms) ), !.
+ccl_start_bits(_, 0).
 ccl_empty_bases_at(Ms, After, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays) :-
-    findall(K-T, ( member(M, Ms), ( M = empty_sub(T, A), K = '$empty' ; M = empty_vsub(T, A), K = '$vempty' ), A == After ), Ts), ccl_empty_bases_place(Ts, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays).
-ccl_empty_bases_place([], _, Al, Seen, EE, Seen, EE, Al, Lays, Lays).
-ccl_empty_bases_place([K-T|Ts], Bit0, Al0, Seen0, EE0, Seen, EE, Al, [lay(KT, T, Off, empty)|Lays0], Lays) :-
+    findall(K-T, ( member(M, Ms), ( M = empty_sub(T, A), K = '$empty' ; M = empty_vsub(T, A), K = '$vempty' ), A == After ), Ts), ( Ts \== [], memberchk(abi_at(Ps), Ms) -> true ; Ps = [] ), ccl_empty_bases_place(Ts, Ps, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays).
+ccl_empty_bases_place([], _, _, Al, Seen, EE, Seen, EE, Al, Lays, Lays).
+ccl_empty_bases_place([K-T|Ts], Ps, Bit0, Al0, Seen0, EE0, Seen, EE, Al, [lay(KT, T, Off, empty)|Lays0], Lays) :-
     ccl_resolve_type(T, T1), ccl_empty_layout(T1), ccl_size_align(T1, S, A), !, ccl_empty_tag(T1, Tag), KT =.. [K, Tag],   % a virtual one `$vempty'(Tag)', no route's
-    ccl_empty_subs(T1, Subs), ccl_empty_offset(Subs, A, Bit0, Seen0, Off), ccl_subs_at(Subs, Off, Seen0, Seen1), EE1 is max(EE0, Off + S), Al1 is max(Al0, A),
-    ccl_empty_bases_place(Ts, Bit0, Al1, Seen1, EE1, Seen, EE, Al, Lays0, Lays).
-ccl_empty_bases_place([_|Ts], Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays) :- ccl_empty_bases_place(Ts, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays).
+    ccl_empty_subs(T1, Subs), ( memberchk(KT-Off, Ps) -> true ; ccl_empty_offset(Subs, A, Bit0, Seen0, Off) ), ccl_subs_at(Subs, Off, Seen0, Seen1), EE1 is max(EE0, Off + S), Al1 is max(Al0, A),
+    ccl_empty_bases_place(Ts, Ps, Bit0, Al1, Seen1, EE1, Seen, EE, Al, Lays0, Lays).
+ccl_empty_bases_place([_|Ts], Ps, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays) :- ccl_empty_bases_place(Ts, Ps, Bit0, Al0, Seen0, EE0, Seen, EE, Al, Lays0, Lays).
 %% A NEARLY EMPTY PRIMARY VIRTUAL BASE lies at the class's own address, laid first (the Itanium ABI 2.4 II.1b; 0.235): it has no member
 %% -- its slot `vbase_ref('$base', ...)' -- and its empty subobjects start the walk: `C5 : virtual C4' over `C4 : virtual C0, C2' and
 %% `C2 : C1, C0' lays the virtual C0 that C5 holds at 12, past C2's own C0 at 0, as clang does, where it shared offset 0
@@ -1803,15 +1842,16 @@ ccl_members_layout_([], Bits, Al, acc(_, EE, _, _), [], Bits, Al, EE).
 ccl_members_layout_([member(T, N, W0)|Ms], Bit0, Al0, acc(Seen, EE0, Pk, All), Lays, Bits, Al, EE) :-
     ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !, ccl_member_align(Pk, T1, A0, A), ABits is A * 8,   % a member that has a size is laid, ONCE (0.201): the last clause skips only one that has none
     (   W0 == no_unique_address, ccl_empty_layout(T1)
-    ->  ccl_empty_subs(T1, Subs), ccl_empty_offset(Subs, A, Bit0, Seen, Off), Bit1 = Bit0, Al1 is max(Al0, A),   % no bytes, its ALIGNMENT kept -- libc++ marks every container's allocator and comparator with it
+    ->  ccl_empty_subs(T1, Subs), ( Pk = abi(Ps), memberchk(N-Off, Ps) -> true ; ccl_empty_offset(Subs, A, Bit0, Seen, Off) ), Bit1 = Bit0, Al1 is max(Al0, A),   % no bytes, its ALIGNMENT kept -- libc++ marks every container's allocator and comparator with it
         EE1 is max(EE0, Off + S), ccl_subs_at(Subs, Off, Seen, Seen1),
         Lays = [lay(N, T, Off, empty)|Lays1]
     ;   ccl_plain_width(W0)
     ->  ccl_round_up(Bit0, ABits, B10), Off0 is B10 // 8, Al1 is max(Al0, A),
-        (   ccl_lang(cpp), ccl_empty_layout(T1) -> ccl_empty_subs(T1, Subs0), ccl_empty_step(Subs0, A, Seen, Off0, Off), B1 is Off * 8   % a plain member of an empty class past an empty subobject of its type (0.199)
+        (   Pk = abi(Ps), memberchk(N-Off, Ps) -> B1 is Off * 8
+        ;   ccl_lang(cpp), ccl_empty_layout(T1) -> ccl_empty_subs(T1, Subs0), ccl_empty_step(Subs0, A, Seen, Off0, Off), B1 is Off * 8   % a plain member of an empty class past an empty subobject of its type (0.199)
         ;   ccl_lang(cpp), Seen \== [], ccl_class_empty_subs(T1, Subs0), Subs0 \== [] -> ccl_empty_step(Subs0, A, Seen, Off0, Off), B1 is Off * 8   % ... and a base or a member of a class that is not empty, past one of the empty subobjects IN it (0.235, ccl_class_empty_subs/2)
         ;   Off = Off0, B1 = B10 ),
-        ( ccl_overlapping(N, W0), ccl_overlap_size(T1, S, DS) -> Bit1 is B1 + DS * 8, ccl_base_extent(N, T1, S, SE), EE1 is max(EE0, Off + SE) ; Bit1 is B1 + S * 8, EE1 = EE0 ),   % a base or a `[[no_unique_address]]' member of a class that is no POD takes its DATA size (0.135, below)
+        ( ccl_overlapping(N, W0), ccl_overlap_size(T1, S, DS) -> Bit1a is B1 + DS * 8, ccl_base_extent(N, T1, S, SE), EE1 is max(EE0, Off + SE) ; Bit1a is B1 + S * 8, EE1 = EE0 ), ( Pk = abi(_) -> Bit1 is max(Bit0, Bit1a) ; Bit1 = Bit1a ),   % a base or a `[[no_unique_address]]' member of a class that is no POD takes its DATA size (0.135, below)
         (   ccl_empty_layout(T1) -> ccl_empty_subs(T1, Subs), ccl_subs_at(Subs, Off, Seen, Seen1)   % a plain member of an empty class is an empty subobject too, and its byte is in the way of a marked one of its type
         ;   ccl_lang(cpp), ccl_class_empty_subs(T1, Subs), Subs \== [] -> ccl_subs_at(Subs, Off, Seen, Seen1)   % ... and so are the empty subobjects in a base or a member that is not empty (0.235)
         ;   Seen1 = Seen ),
@@ -1919,7 +1959,7 @@ ccl_bit_width(E, W) :- ccl_const_eval(E, W), !.
 ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_int(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
-ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).
+ccl_union_layout(Ms, S0, Al0, N, Al) :- ccl_ms_packing(Ms, Pk), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).
 ccl_union_layout_([], _, S, Al, N, Al) :- ccl_round_up(S, Al, N).
 ccl_union_layout_([member(T, _, W)|Ms], ms(Pk), S0, Al0, N, Al) :- !, ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0),   % (1.6.196)
     ( \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> ( BW =:= 0 -> SM = 1 ; SM = S ), A = 1 ; SM = S, ccl_member_align(Pk, T1, A0, A) ), S1 is max(S0, SM), Al1 is max(Al0, A), ccl_union_layout_(Ms, ms(Pk), S1, Al1, N, Al).
@@ -1975,10 +2015,24 @@ ccl_add_cc(K, arr(N, T0), arr(N, T)) :- ccl_add_cc(K, T0, T).
 ccl_add_cc_q(base(Q, B), K, base([gattr(cc(K))|Q], B)).
 ccl_add_cc_q(ptr(Q, T), K, ptr([gattr(cc(K))|Q], T)).
 %% AN OPERAND SPELLED AS CLANG'S WORDS PRINT IT (1.6.41; a typeof's and a decltype's in a void variable's words): a name, an integer
-%% literal, a call of a name over such operands; no other form
-ccl_spell_operand(id(N), N) :- atom(N), !.
-ccl_spell_operand(int(K), K) :- integer(K), !.
-ccl_spell_operand(call(id(F), As), S) :- atom(F), ccl_spell_operands(As, Ss), atomic_list_concat(Ss, ', ', A), atomic_list_concat([F, '(', A, ')'], S).
+%% literal, a call of a name over such operands; since 1.6.196 each operator too (clang's StmtPrinter), the parentheses those that the precedences ask,
+%% since the tree has not the written ones, and a comma operator's its own, `(1 , 2)'
+ccl_spell_operand(E, S) :- ccl_spell_at(E, 0, S).
+ccl_spell_at(id(N), _, N) :- atom(N), !.
+ccl_spell_at(int(K), _, K) :- integer(K), !.
+ccl_spell_at(call(id(F), As), _, S) :- atom(F), !, ccl_spell_operands(As, Ss), atomic_list_concat(Ss, ', ', A), atomic_list_concat([F, '(', A, ')'], S).
+ccl_spell_at(member(E, M), _, S) :- atom(M), !, ccl_spell_at(E, 15, A), atomic_list_concat([A, '.', M], S).
+ccl_spell_at(arrow(E, M), _, S) :- atom(M), !, ccl_spell_at(E, 15, A), atomic_list_concat([A, '->', M], S).
+ccl_spell_at(index(E, I), _, S) :- !, ccl_spell_at(E, 15, A), ccl_spell_at(I, 0, B), atomic_list_concat([A, '[', B, ']'], S).
+ccl_spell_at(E, P, S) :- E =.. [K, A], memberchk(K-Op, [neg-'-', pos-'+', not-'!', bitnot-'~', addr-'&', deref-'*', preinc-'++', predec-'--']), !, ccl_spell_at(A, 14, X), atom_concat(Op, X, S0), ccl_spell_in(14, P, S0, S).
+ccl_spell_at(E, _, S) :- E =.. [K, A], memberchk(K-Op, [postinc-'++', postdec-'--']), !, ccl_spell_at(A, 15, X), atom_concat(X, Op, S).
+ccl_spell_at(cast(T, A), P, S) :- !, ck_c_type_text(T, X), ccl_spell_at(A, 14, Y), atomic_list_concat(['(', X, ')', Y], S0), ccl_spell_in(14, P, S0, S).
+ccl_spell_at(sizeof_type(T), _, S) :- !, ck_c_type_text(T, X), atomic_list_concat(['sizeof(', X, ')'], S).
+ccl_spell_at(bin(Op, A, B), P, S) :- ccl_binop_level(Op, Q), !, Q1 is Q + 1, ccl_spell_at(A, Q, X), ccl_spell_at(B, Q1, Y), atomic_list_concat([X, ' ', Op, ' ', Y], S0), ccl_spell_in(Q, P, S0, S).
+ccl_spell_at(cond(C, A, B), P, S) :- !, ccl_spell_at(C, 4, X), ccl_spell_at(A, 0, Y), ccl_spell_at(B, 3, Z), atomic_list_concat([X, ' ? ', Y, ' : ', Z], S0), ccl_spell_in(3, P, S0, S).
+ccl_spell_at(comma(A, B), _, S) :- !, ccl_spell_at(A, 1, X), ccl_spell_at(B, 1, Y), atomic_list_concat(['(', X, ' , ', Y, ')'], S).
+ccl_spell_in(Q, P, S0, S) :- ( Q >= P -> S = S0 ; atomic_list_concat(['(', S0, ')'], S) ).
+ccl_binop_level(Op, L) :- member(L-Ops, [13-['*', '/', '%'], 12-['+', '-'], 11-['<<', '>>'], 9-['<', '>', '<=', '>='], 8-['==', '!='], 7-['&'], 6-['^'], 5-['|'], 4-['&&'], 3-['||']]), memberchk(Op, Ops), !.
 ccl_spell_operands([], []).
 ccl_spell_operands([A|As], [S|Ss]) :- ccl_spell_operand(A, S), ccl_spell_operands(As, Ss).
 ccl_gattr_of(base(Q, _), G) :- memberchk(gattr(G), Q), !.

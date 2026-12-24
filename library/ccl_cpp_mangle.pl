@@ -609,7 +609,7 @@ cpp_mangle_basic(S, C) :- memberchk(char, S), !, ( memberchk(signed, S) -> C = a
 cpp_mangle_basic(S, C) :- memberchk(short, S), !, ( memberchk(unsigned, S) -> C = t ; C = s ).
 cpp_mangle_basic(S, C) :- ccl_count(long, S, 2), !, ( memberchk(unsigned, S) -> C = y ; C = x ).
 cpp_mangle_basic(S, C) :- memberchk(long, S), !,
-    ( memberchk(double, S) -> C = e ; memberchk(unsigned, S) -> C = m ; C = l ).
+    ( memberchk(double, S) -> ( ccl_fopt(ldbl, 128) -> C = g ; C = e ) ; memberchk(unsigned, S) -> C = m ; C = l ).   % `g' for x86's quad of -mlong-double-128 (1.6.214)
 cpp_mangle_basic(S, f) :- memberchk(float, S), !.
 cpp_mangle_basic(S, d) :- memberchk(double, S), !.
 cpp_mangle_basic(S, C) :- ( memberchk(int, S) ; memberchk(signed, S) ; memberchk(unsigned, S) ), !,
