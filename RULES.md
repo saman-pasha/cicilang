@@ -9162,7 +9162,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   const { return 3; } };` was `variable length array declaration not allowed at file scope`, `case cc:` `no conversion
   from 'const C' to 'long'`, and an enumerator's value, a bit-field's width, a static assertion's condition -- by its
   `operator bool` first -- and `V<cc>` over a parameter of an integer type were refused so. The places ask it, not the
-  evaluator: an argument of the class's own type stays the object. (`group196/D` classconst1 to classconst3.)
+  evaluator: an argument of the class's own type stays the object. AN INSTANCE THAT A FUNCTION'S BODY ASKS FOR FIRST,
+  `sizeof(Q<long>)` over `static constexpr C w{8}; char b[w];`, has its waiting bound asked as it is registered
+  (`cpp_registering/2`), where it was refused, `array_member_bound(id(w))`. (`group196/D` classconst1 to classconst3.)
 - An anonymous struct's members are the holder's own (`cpp_norm_members_`), written `struct(anon, Ns)` or, with default
   member initializers, `class(struct, anon, _, Ns)`: libc++'s compressed pair, `__vector_layout`. An anonymous union
   becomes one member `$anonK`, its names reached through a hop (`cpp_data_member/3`). AN ANONYMOUS STRUCT'S `packed` IS
@@ -30100,31 +30102,32 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   h[(1ul << 61) - 1];`, is an internal error, and C++ says no `array is too large`; a statement expression's last
   value says no overflow. A `static` DECLARATION AFTER A LIBRARY HEADER'S of a name that is the header's macro too,
   `stdin`, has no note `expanded from macro`.
-- WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's
-  operands, of the type specifiers and of a member's words): in C++ a definition out of its class whose type a
-  template's parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's
-  error of that function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: `-Wvisibility` of an
-  enumeration that a parameter declares stands before the errors of its line's other declarations; C++'s bound of no
-  integer in a type's name, `new int[2][2.5]` and `sizeof(int[2.5])`, and of a class with no conversion, and `static
-  data member 'k' not allowed in local struct 'L'`, which are taken; C++'s file object defined twice on one line; a
-  designator of no member of a template's instance at file scope, which is taken, and in C++ the order of a
-  designator's error beside another object's C99 word on its line; `return &n + 1;` of a parameter says no word of its
-  stack address; two errors of one line with the same words are said once; and the notes of a macro in a bit-field's
-  braced item that a function-like macro writes. WHAT 1.6.214'S NETS OF ONE TOKEN LEAVE, in C: `? return x;`, whose
-  `:` clang asks too; `( }` and `struct }` before a function's end, after which clang reads on past the brace; two
-  errors of the same words on one line of file scope in two items; `case }`; the words of `-Wc23-extensions` of a
-  parameter with no name before a one-line body's errors; the value unused of a statement that no path reaches in a
-  function that has a syntax error; and an undeclared name of a line's later statement before a stop of its line; `int
-  y = }`, after which clang reads the rest of the file as the initializer; `x ? ;` in a group; `struct s { int a; , int
-  b; };` and `* int b;`, `: int b;`, `{ int b; };` among the members; `? return x;`; an enumerator and a tag that a
-  literal stands for, `enum { 1, 2 };`, `struct 3 { };`; a for's declaration of a literal, `for (int 3 = 0; ...)`; a tag with no `struct` in a for's declaration, `for (item *q = p; ...)`; `v[i.id;`, whose member's word is not said; the
-  `-Wreturn-type` of a one-line function before an error on its line, the `;`'s order beside a redefinition on its
-  line, `expression result unused` after `f(zq) 4;`. IN C++ TOO: a `(`, a `[`, a `{` or a `~` that begins a member or a
-  file's declaration, `class C { C( { } }`; `const;` and `static;` alone in a block, clang++'s `declaration does not
-  declare anything`; `template <class T int f`; `namespace n int a; }`; a lambda with a part that is not closed; `extern
-  "C" { int f(void) }`; a base that no class is, in a block, in a class or qualified, `not lowered yet:
-  base_not_registered`; a reference that a call at file scope declares, `foo(&x);`, and the second value of its list;
-  the uses of an object that has no type; and `did you mean` of an object in its own initializer.
+- WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's operands,
+  of the type specifiers and of a member's words): in C++ a definition out of its class whose type a template's
+  parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's error of that
+  function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: `-Wvisibility` of an enumeration
+  that a parameter declares stands before the errors of its line's other declarations; C++'s bound of no integer in a
+  type's name, `new int[2][2.5]` and `sizeof(int[2.5])`, and of a class with no conversion, and `static data member 'k'
+  not allowed in local struct 'L'`, which are taken; C++'s file object defined twice on one line; a designator of no
+  member of a template's instance at file scope, which is taken, and in C++ the order of a designator's error beside
+  another object's C99 word on its line; `return &n + 1;` of a parameter says no word of its stack address; two errors
+  of one line with the same words are said once; and the notes of a macro in a bit-field's braced item that a
+  function-like macro writes. WHAT 1.6.214'S NETS OF ONE TOKEN LEAVE, in C: `? return x;`, whose `:` clang asks too; `(
+  }` and `struct }` before a function's end, after which clang reads on past the brace; two errors of the same words on
+  one line of file scope in two items; `case }`; the words of `-Wc23-extensions` of a parameter with no name before a
+  one-line body's errors; the value unused of a statement that no path reaches in a function that has a syntax error;
+  and an undeclared name of a line's later statement before a stop of its line; `int y = }`, after which clang reads the
+  rest of the file as the initializer; `x ? ;` in a group; `struct s { int a; , int b; };` and `* int b;`, `: int b;`,
+  `{ int b; };` among the members; `? return x;`; an enumerator and a tag that a literal stands for, `enum { 1, 2 };`,
+  `struct 3 { };`; a for's declaration of a literal, `for (int 3 = 0; ...)`; a tag with no `struct` in a for's
+  declaration, `for (item *q = p; ...)`; `v[i.id;`, whose member's word is not said; the `-Wreturn-type` of a one-line
+  function before an error on its line, the `;`'s order beside a redefinition on its line, `expression result unused`
+  after `f(zq) 4;`. IN C++ TOO: a `(`, a `[`, a `{` or a `~` that begins a member or a file's declaration, `class C { C(
+  { } }`; `const;` and `static;` alone in a block, clang++'s `declaration does not declare anything`; `template <class T
+  int f`; `namespace n int a; }`; a lambda with a part that is not closed; `extern "C" { int f(void) }`; a base that no
+  class is, in a block, in a class or qualified, `not lowered yet: base_not_registered`; a reference that a call at file
+  scope declares, `foo(&x);`, and the second value of its list; the uses of an object that has no type; and `did you
+  mean` of an object in its own initializer.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; an
