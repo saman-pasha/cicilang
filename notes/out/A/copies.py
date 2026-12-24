@@ -240,4 +240,13 @@ COPIES = [
   ('A247', 'library/ccl_driver.pl', 'dr_pow_order(F, PWs2, PWs1)', 'PWs1 = PWs2', ['ht8.c'], "the file's 2 ^ 8 among the run's other words"),
   ('A248', 'library/ccl_syntax.pl', "( I0 = '$splice'(Is) -> member(I, Is) ; I = I0 )", 'I = I0', ['td5.cpp'], 'a result type that defines a class, its objects split'),
   ('A249', 'library/ccl_syntax.pl', '( ccl_redef_seen(ft, N, _), \\+ ccl_redef_seen(bp, N, at(_, _)) -> B = none ; B = at(F, L) )', 'B = at(F, L)', ['dn9.c'], "a block's declaration after the file's own: the note"),
+  ('A250', 'library/ccl_pp.pl', "    ccl_angle_local(Spec0, From, Spec),   % ... one that `<...>' finds in a user's directory too (1.6.218)\n", '    Spec = Spec0,\n', ['st22.c'], 'the headers that a header of -I includes'),
+  ('A251', 'library/ccl_pp.pl', "    ( ccl_rc_on -> pp_warn(F, L, [M], error) ; nb_getval('$pp_late', Lt), nb_getval('$pp_tried', Tr)", "    ( nb_getval('$pp_late', Lt), nb_getval('$pp_tried', Tr)", ['pe3.c', 'pe4.c', 'st23.c'], "an own header's #error goes on"),
+  ('A252', 'library/ccl_driver.pl', '    ;   NS =:= 1, member(W, Ws), dr_uattr_tdptee(W, K1) -> K = K1\n', '', ['fmttd1.c', 'fmttd3.c'], "a pointer to a typedef's type as a format"),
+  ('A253', 'library/ccl_driver.pl', '( Ws == [char] ; Ws == [], member(tok(id, X, _), HTs), dr_uattr_tdptee(X, str) ) -> Rp = str', '( Ws == [char] ) -> Rp = str', ['fmttd1.c'], "format_arg's result a pointer to a typedef's char"),
+  ('A254', 'library/ccl_recover.pl', 'findall(k(T, K, P)-W, ( member(W, Ws), ir_rc_hdr_word(W, T, P, L), dr_pos_key(F, P, L, K) ), KVs0)', 'findall(k(T, P, L)-W, ( member(W, Ws), ir_rc_hdr_word(W, T, P, L), F = F ), KVs0)', ['sm5.c'], "a header's error by its place in the text"),
+  ('A255', 'library/ccl_pp.pl', "pp_mid_item(_) :- \\+ nb_current('$pp_spelled_out', yes), nb_current('$pp_depth', d(O, R, _)), (", "pp_mid_item(_) :- fail, nb_current('$pp_depth', d(O, R, _)), (", ['dirin1.c', 'dirin3.c'], 'a #define inside an item'),
+  ('A256', 'library/ccl_pp.pl', 'pp_next_word(Ls, W), memberchk(W, [else, while, catch]), !.', 'pp_next_word(Ls, W), memberchk(W, [none]), !.', ['dirin1.c', 'dirin3.c'], "a #define before an else and a do's while"),
+  ('A257', 'library/ccl_syntax.pl', 'ccl_external(Env0, Env, I) --> ccl_ext_sa, !, ccl_external(Env0, Env, I).\n', '', ['extsa1.c'], "__extension__ before a file's static assertion"),
+  ('A258', 'library/ccl_syntax.pl', 'ccl_block_item(Env0, Env, I) --> ccl_ext_sa, !, ccl_block_item(Env0, Env, I).\n', '', ['extsa1.c', 'extsa2.cpp'], "... a block's"),
 ]

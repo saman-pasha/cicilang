@@ -135,3 +135,18 @@ VALID PROGRAMS THAT WERE REFUSED (1.6.214), found by the whole net and by the 39
 version read it), `struct O { struct P { struct N { int a; }; P::N m; }; };' and `class K { K(); ~K(); }; struct D : K { };' (the trunk's), `elem<int>(vtag())' beside a constructor template (the trunk's 1.6.216).
 THE MERGES had left two rules for one fault, -Wvexing-parse's, each warning said twice, a second road for a plain struct made of a derived object that asked no access, and an elaborated enumeration's key lost in every word;
 one rule each now.
+
+C++'S PIECES AT A STOP (1.6.214). Of 55 one-line programs that break one of C++'s own forms -- an access specifier with no `:', `new ;', `namespace n int', a named cast with no `<' -- 43 have clang++'s words, 19 before; `static;' was
+`syntax error'. A FUNCTION WHOSE DEDUCED RESULT NAMES WHAT NOTHING DECLARES was `not lowered yet: lambda_result_type' at no line; it is walked, and its result is void where each return is lost by the name, as clang's is.
+
+A SPECIALIZATION'S ORDER (1.6.214). `int k = f(1); template <> int f<int>(int a) { return 2; }' built, and so did a second specialization, a second explicit instantiation, a specialization over `nosuch' and one of a class template
+after an object of it: of 58 programs over these forms 3 had clang++'s words, and all 58 have now. Found beside them: a member function of `template <> struct B<int> { ... };' that nothing calls was never walked, so that its
+errors were lost; `struct H { B<int> *p; }; template <> struct B<int> { int k; };' made `B<int>' of the template's own body, a valid program refused (the trunk's too); `template int v<int>;' of a variable template was refused by
+name; and of `template <class T> int two(T); template <> int two(int *) { return 2; } template <class T> int two(T *); template <> int two(int *) { return 4; }' a call `two(p)' ran the first's body, a wrong value with no word.
+
+A STATIC DATA MEMBER'S INITIALIZER AND A DEFAULT ARGUMENT (1.6.214). `struct B { static int *w; }; int *B::w = 3;' built: of 29 programs over a static data member's initializer 11 had clang++'s words, 27 now; of 25 over a default
+argument 5, 24 now, `void f(int k = nosuch);' among the 20 that were built with no word -- a default was asked where a call took it. `B<int>::w = &x;' over `template <class T> struct B { static T *w; };' was `expression is not assignable':
+the qualifiers of a pointer's base were read as the object's, and the member folded to its first value (a valid program refused, the trunk's too).
+
+THE MERGE OF AREA C AND AREA I left two notes for a deleted constructor and two rules that throw a deduced result's own error; one each now. A variable of an edit that took a name of its clause, `C', made a rule of the
+operators' count compare the class with a number; the old fixture decls3.cpp said so.
