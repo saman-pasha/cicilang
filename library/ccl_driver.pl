@@ -2975,6 +2975,7 @@ dr_kind(release_other(R, F), Text) :- !, atomic_list_concat(['owner released by 
 dr_kind(release_unknown(R), Text) :- !, atomic_list_concat(['owner whose release ', R, ' is no function of a pointer:'], Text).   % ... and one that names no function of the unit (ck_release_known/3)
 dr_kind(use_after_free, 'use after free of') :- !.   % a plain pointer's memory freed, then read, freed again or written through (1.6.32)
 dr_kind(owner_unset, 'owner used before it was given anything:') :- !.
+dr_kind(pointer_unset, 'plain pointer freed on a road that gave it no value:') :- !.   % (1.6.214)
 dr_kind(borrow_after_move, 'use of a borrow after its owner was consumed:') :- !.
 dr_kind(borrow_after_call, 'use of a borrow after a call that may replace its owner:') :- !.   % a struct's own field, handed by a plain pointer (0.265)
 dr_kind(borrow_into_call, 'a borrow handed to a call that may replace its owner:') :- !.   % beside the struct that the call may change (0.293)

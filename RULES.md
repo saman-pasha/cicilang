@@ -16995,24 +16995,24 @@ in the first topic (The ccllib gate).
   `try_emplace`, `insert_or_assign` and `put` take the key by value, a move, into the union that a new entry keeps, and
   drop it where the container holds the key already (`__kdrop`); `find`, `contains`, `count`, `erase`, `at`, `get`, the
   bounds, `equal_range`, `find3` and `m[k]` take its ADDRESS, `const K *`, which a call by name and the operator `[]`
-  give of an lvalue, as C++ takes a const reference -- a key that is no lvalue is `contains of set_string takes the
-  address of its argument, which is no lvalue: name it first` (`find_rvalue_key.c`) -- and `m[k]` of a new key copies it
-  (`__kclone`); `key(s, p)` gives a pointer to the key, tied to the container, which a call that may replace the entries
-  ends (`key_after_insert.c`); an insert's key read after the call is a use after its move (`key_used_after_insert.c`).
-  A KEY'S OWNER IS ITS ENTRY: `__del` gives the key of the entry that it takes away, and `erase` and `erase_at` drop it
-  after the last comparison with it -- `erase_at` after the walk to the next place, which compares by it; a table's
-  `erase` drops each entry's key before `__gone`, which compares nothing; `clear` and the drop drop each key and value
-  (`ccllib_tree_entry_drop/3`, `ccllib_table_entry_drop/3`); `merge` frees the other's old arena or buffer without a
-  drop, as each of its keys moved into this container or into the other's new one; `clone` copies each key by its clone;
-  a literal's `from` moves the keys in and drops a key given twice. THE ORDER AND THE HASH ARE THE TYPE'S: a tree orders
-  such keys by their `<`, and a comparison's name is refused, `a set of elements that own orders them by their `<': a
-  comparison's name takes them by value` (`set_cmp_owner.c`); a table hashes them by the type's `_hash` and compares
-  them by its `==` (`ccllib_table_number/2`'s `inst(EN)`), the names of two functions are refused, `an unordered_set of
-  elements that own hashes them by their type's hash and compares them by its `==': a function's name takes them by
-  value` (`uset_fn_owner.c`), and a type that has no hash, `a key of vector_int is hashed by its type's hash, and
-  vector_int has none: its type macro defines no vector_int_hash` (`uset_no_hash.c`). `test/ccllib/owners4.c` and its
-  twin over `std::`, the three runs the same and clean under valgrind as C and as C++; `set_of_strings.c`, now taken, is
-  gone. (1.6.144)
+  give of an lvalue, as C++ takes a const reference -- a key that is no lvalue is a temporary of the call's full
+  expression since 1.6.214 -- and `m[k]` of a new key copies it (`__kclone`); `key(s, p)` gives a pointer to the key,
+  tied to the container, which a call that may replace the entries ends (`key_after_insert.c`); an insert's key read
+  after the call is a use after its move (`key_used_after_insert.c`). A KEY'S OWNER IS ITS ENTRY: `__del` gives the key
+  of the entry that it takes away, and `erase` and `erase_at` drop it after the last comparison with it -- `erase_at`
+  after the walk to the next place, which compares by it; a table's `erase` drops each entry's key before `__gone`,
+  which compares nothing; `clear` and the drop drop each key and value (`ccllib_tree_entry_drop/3`,
+  `ccllib_table_entry_drop/3`); `merge` frees the other's old arena or buffer without a drop, as each of its keys moved
+  into this container or into the other's new one; `clone` copies each key by its clone; a literal's `from` moves the
+  keys in and drops a key given twice. THE ORDER AND THE HASH ARE THE TYPE'S: a tree orders such keys by their `<`, and
+  a comparison's name is refused, `a set of elements that own orders them by their `<': a comparison's name takes them
+  by value` (`set_cmp_owner.c`); a table hashes them by the type's `_hash` and compares them by its `==`
+  (`ccllib_table_number/2`'s `inst(EN)`), the names of two functions are refused, `an unordered_set of elements that own
+  hashes them by their type's hash and compares them by its `==': a function's name takes them by value`
+  (`uset_fn_owner.c`), and a type that has no hash, `a key of vector_int is hashed by its type's hash, and vector_int
+  has none: its type macro defines no vector_int_hash` (`uset_no_hash.c`). `test/ccllib/owners4.c` and its twin over
+  `std::`, the three runs the same and clean under valgrind as C and as C++; `set_of_strings.c`, now taken, is gone.
+  (1.6.144)
 - **A STRUCT THAT HOLDS INSTANCES IS AN ELEMENT** (1.6.145; the owner's decision of 2026-12-14, `CCLLIB.md`'s decision
   2, its last part): a struct of the program with a member that has a drop -- `typedef struct bag { vector<int> v;
   string name; int n; } bag;` -- is an element of every container, a map's value, an optional's, a pair's, a tuple's and
@@ -17027,10 +17027,10 @@ in the first topic (The ccllib gate).
   IS NO KEY, as it has no `<` and no hash: `a set's element that owns is an instance's object, and bag is a struct of
   the program that holds instances, which has no `<' and no hash` (`ccllib_key_element/3`, `set_of_holder.c`,
   `uset_of_holder.c`), and no any's value, which needs a clone (`any_of_holder.c`). A STRUCT OF NO TAG THAT A TYPEDEF
-  NAMES is one too, its drop `__ccl_drop_typedef_box`, and a call's value of one given no name is refused, `a value that
-  has a drop, given no name (nothing drops it)` (`holder_dropped_value.c`). `test/ccllib/holders.c` and its twin over
-  `std::`, a vector, a list, a deque, a map, an optional, a unique_ptr and a shared_ptr of such structs and a vector of
-  one of no tag, the three runs the same and clean under valgrind as C and as C++. (1.6.145)
+  NAMES is one too, its drop `__ccl_drop_typedef_box`, and a call's value of one given no name is dropped at the end of
+  its full expression (1.6.214). `test/ccllib/holders.c` and its twin over `std::`, a vector, a list, a deque, a map, an
+  optional, a unique_ptr and a shared_ptr of such structs and a vector of one of no tag, the three runs the same and
+  clean under valgrind as C and as C++. (1.6.145)
 - **THE ALGORITHMS OVER ELEMENTS THAT OWN** (1.6.145; `CCLLIB.md`'s decision 2): `<algorithm.pl>`'s and
   `<numeric.pl>`'s macros put their loop in the program's code, where a read of an element by value moves an element
   that owns out of its range, as the instance's `at` does (1.6.141). So over a vector, an array, a deque or a span of
@@ -17054,30 +17054,31 @@ in the first topic (The ccllib gate).
 - **A CONTAINER OF BORROWS IS A BORROW OF EACH SOURCE THAT IT IS GIVEN** (1.6.153; the owner's decision of 2026-12-15,
   `CCLLIB.md`'s decision 2, as a local record has been since 1.6.127; `ccllib_borrows/1` in `ccllib_element/3` and in
   `ccllib_table_opts/6`, the check's `ck_ccl_borrowing_fn/2`, `ck_ccl_borrowing_obj/1`, `ck_ccl_clear/4`,
-  `ck_held_borrows/3`, `ck_ret_held/4`, `ck_value_held/5`): an element, a key, a value, a member, an alternative or an object that holds a
-  pointer it does not own -- `vector<const char *>`, `map<int, const char *>`, `pair<const char *, int>`,
-  `unique_ptr<const char *>` -- is taken by every module that takes an element that owns, and the instance is marked
-  `trusted(N)` and `borrows(N)`. What a call of its functions hands it is held under the object's `$held` by the flows of
-  its C text (`ck_flow_store/4`, 1.6.127: `push` stores its parameter into the object), of several the one that dangles
-  first, and the object handed to any call reads what it holds, so a use of the container after a source's end, free or
-  move is `use of a borrow after its owner was consumed` -- a push, `len`, an index, a handing to a function, a loop's
-  next push over a local of the last pass (`borrows_freed.c`, `borrows_block.c`,
-  `borrows_owner_moved.c`, `borrows_len.c`, `borrows_handed.c`, `borrows_loop.c`); `clear` lets go of what it held, and
-  the drop reads nothing. An element read out of it borrows what it holds (`borrows_read_out.c`). What it holds goes with
-  its value: moved, assigned whole, cloned, filled by a function of the program through its address (`borrows_moved.c`,
+  `ck_held_borrows/3`, `ck_ret_held/4`, `ck_value_held/5`): an element, a key, a value, a member, an alternative or an
+  object that holds a pointer it does not own -- `vector<const char *>`, `map<int, const char *>`, `pair<const char *,
+  int>`, `unique_ptr<const char *>` -- is taken by every module that takes an element that owns, and the instance is
+  marked `trusted(N)` and `borrows(N)`. What a call of its functions hands it is held under the object's `$held` by the
+  flows of its C text (`ck_flow_store/4`, 1.6.127: `push` stores its parameter into the object), of several the one that
+  dangles first, and the object handed to any call reads what it holds, so a use of the container after a source's end,
+  free or move is `use of a borrow after its owner was consumed` -- a push, `len`, an index, a handing to a function, a
+  loop's next push over a local of the last pass (`borrows_freed.c`, `borrows_block.c`, `borrows_owner_moved.c`,
+  `borrows_len.c`, `borrows_handed.c`, `borrows_loop.c`); `clear` lets go of what it held, and the drop reads nothing.
+  An element read out of it borrows what it holds (`borrows_read_out.c`). What it holds goes with its value: moved,
+  assigned whole, cloned, filled by a function of the program through its address (`borrows_moved.c`,
   `borrows_assigned.c`, `borrows_cloned.c`, `borrows_filled.c`). It leaves its function with each borrow it holds, a
-  dead one a read after its end (`borrows_return_dead.c`), a
-  parameter's only within the result's tie -- `vector<const char *> one(const char *a) tie a` -- since the caller follows
-  what the result borrows by the tie alone (`borrows_return.c`, `borrows_untied.c`, `borrows_tie_other.c`); the caller's
-  object holds the argument (`borrows_tied_freed.c`); a global holds no local's (`borrows_global.c`); new memory has no
-  owner in it (`borrows_new_memory.c`). A string literal and a global always fit. An unordered set or map of pointers
-  names its hash and its equality, as a struct's key does: C has no hash of a pointer (`unordered_set_of_pointers.c`,
-  `borrows_uset.c`, `borrows_uset_untied.c`). Until 1.6.153 every such container was refused where its type was written, `a vector's element
-  holds no pointer or owns what it points to`; eighteen refusals of `test/ccllib/safe/` of that form build now and are
-  gone. `test/ccllib/borrows.c` (vector, deque, stack, queue, map, unordered_map, optional, pair), `borrows2.c` (list,
-  forward_list, array, set, tuple, variant, unique_ptr, shared_ptr, weak_ptr, span) and `borrows3.c` (what the rules
-  keep), each with its twin over `std::`, the three runs the same; refused, twenty programs of `test/ccllib/safe/`,
-  `borrows_*.c`, as C and as C++. (1.6.153)
+  dead one a read after its end (`borrows_return_dead.c`), a parameter's only within the result's tie -- `vector<const
+  char *> one(const char *a) tie a` -- since the caller follows what the result borrows by the tie alone
+  (`borrows_return.c`, `borrows_untied.c`, `borrows_tie_other.c`); the caller's object holds the argument
+  (`borrows_tied_freed.c`); a global holds no local's (`borrows_global.c`); new memory has no owner in it
+  (`borrows_new_memory.c`). A string literal and a global always fit. An unordered set or map of pointers hashes them by
+  their address and compares them by `==`, as `std::hash<T *>` does (1.6.214; `ccllib_table_address/1`; `addrkey1.c`),
+  but pointers to characters, which a C program takes for their text, name their two functions
+  (`unordered_set_of_pointers.c`, `borrows_uset.c`, `borrows_uset_untied.c`). Until 1.6.153 every such container was
+  refused where its type was written, `a vector's element holds no pointer or owns what it points to`; eighteen refusals
+  of `test/ccllib/safe/` of that form build now and are gone. `test/ccllib/borrows.c` (vector, deque, stack, queue, map,
+  unordered_map, optional, pair), `borrows2.c` (list, forward_list, array, set, tuple, variant, unique_ptr, shared_ptr,
+  weak_ptr, span) and `borrows3.c` (what the rules keep), each with its twin over `std::`, the three runs the same;
+  refused, twenty programs of `test/ccllib/safe/`, `borrows_*.c`, as C and as C++. (1.6.153)
 - - THE NAMES ARE C++'S (`empty`, `insert`, `erase`, `front`, `back`) BUT THREE, WHICH ARE THE SHORT ONES: `push`, `pop`
   and `len`, where C++ writes `push`, `pop` and `size` (the owner's decision of 2026-12-14, `CCLLIB.md`'s decision 5;
   1.6.138). A call finds its function by the type of its first argument, so no macro is named as a function is. Where
@@ -17443,9 +17444,9 @@ in the first topic (The ccllib gate).
   object of the hash or of the equality. `merge` takes the other's entries one by one, and an entry whose key this one
   holds stays in the other. Two tables are equal where each key of one has as many entries in the other, and in a map
   equal values, a multimap's values of one key in any order. A key that owns is taken since 1.6.144, hashed by its
-  type's hash and compared by its `==`; one that borrows since 1.6.153, with the names of its hash and its equality,
-  since C has no hash of a pointer (`unordered_set_of_pointers.c`, refused with no names); a map's value is a value, an
-  owner or a borrow, as a map's is (1.6.141, `ccllib_table_lines/3`; 1.6.153). (0.283, 1.6.141, 1.6.153)
+  type's hash and compared by its `==`; one that borrows since 1.6.153, a pointer by its address since 1.6.214 and a
+  text by the names of its hash and its equality (`unordered_set_of_pointers.c`, refused with no names); a map's value
+  is a value, an owner or a borrow, as a map's is (1.6.141, `ccllib_table_lines/3`; 1.6.153). (0.283, 1.6.141, 1.6.153)
 - `test/ccllib/unordered_set.c` and `unordered_map.c`, and their twins over `std::unordered_set`,
   `std::unordered_multiset`, `std::unordered_map` and `std::unordered_multimap` (two types where the program names two
   functions); no line depends on the order of a walk, and the count runs end in walks of chance over the four, in which
@@ -17565,11 +17566,11 @@ in the first topic (The ccllib gate).
   which is no lvalue: name it first`). A string is no text of C: `puts(s)` is `no conversion from 'basic_string_char' to
   'const char *'`, and `c_str(s)` gives the text; a text is no value of a string parameter, `no conversion from 'char *'
   to 'string'` (C has no conversion of a value to a record; a string moved into the parameter is one). A number makes no
-  string, `to_string(42)` does, and `to_string("abc")` is refused (`to_string takes a number`). A vector of strings
-  is taken since 1.6.141 (the containers of owners). Twelve programs of `test/ccllib/safe/`, as C and as C++:
+  string, `to_string(42)` does, and `to_string("abc")` is refused (`to_string takes a number`). A vector of strings is
+  taken since 1.6.141 (the containers of owners). Eleven programs of `test/ccllib/safe/`, as C and as C++:
   `string_c_str_after_append.c`, `string_index_after_push.c`, `string_use_after_move.c`, `string_of_number.c`,
   `string_of_wide.c`, `string_find_double.c`, `string_append_int.c`, `string_eq_char.c`, `string_to_string_text.c`,
-  `string_no_text.c`, `string_text_by_value.c` and `string_add_three.c`. (0.291)
+  `string_no_text.c` and `string_text_by_value.c`; `a + b + c` is taken since 1.6.214. (0.291)
 - **A STRING MEETS A VIEW** (0.295; C++17's forms over a string_view): `string s = v;` makes a string of a view's
   characters (`_of_basic_string_view_char`, where C++ writes `std::string s(v)`), and `s = v` assigns them; `append`,
   `assign`, `insert` and `replace` take a view whole, from a place, or a part of it (three rows of
@@ -18068,16 +18069,17 @@ in the first topic (The ccllib gate).
   `any_of_<word>` (`ccl_of_value`), the cast `any_any_cast_<word>` (the reader's typed call by name), and each
   `fn_any/3` makes ONE of them at its first use: the word is resolved to a type (`ccllib_any_word_type/2`, the C words
   and a program's typedefs) and the text is read with that type. `has_value`, `reset`, `swap`, `clone` and the drop are
-  the rest. `any_cast` of an empty any or of a type it does not hold stops the program (abort); an object with a pointer
-  is refused where the value is made (`a type 'ptr_int': an any holds a value with no pointer in it, and that type is a
-  pointer or an array`), and an instance's object that owns is held since 1.6.143, its drop and its copy through two
-  pointers of the any (the smart pointers of owners above). `make_any<T>`, `any_cast<T>(&a)` and `type(a)` wait; `any<>
-  a = x;` is the birth. The reader's block-declaration rule (0.114) already makes `any(b)` over a bitset the call by
-  name -- a lone name in parentheses in a block is the expression -- so a unit with both modules reads it as the call.
-  `test/ccllib/any.c` and its twin over `std::any` print the same 5 lines; `alone/any_rules.c` at 20,011 checks;
-  `safe/any_of_pointer.c` and `any_of_array.c`; `stops.c`'s two cases of `any_cast`. Three copies broken on purpose -- a
-  birth that does not copy, a cast that does not compare the type's number, a clone that shares the pointer -- are each
-  caught: the birth's and the clone's by the rules program, the cast's by `stops.c`. (1.1.5)
+  the rest. `any_cast` of an empty any or of a type it does not hold stops the program (abort); an array is refused
+  where the value is made (`a type 'arr_2_int': an any holds a value, and that type is an array`), a pointer and a
+  struct with one are held as borrows since 1.6.214 (`ck_ccl_made/4`: the any holds the source of the pointer that it
+  was made of; `anyptr1.c`, `anyptr_bad1.c` to `anyptr_bad3.c`), and an instance's object that owns is held since
+  1.6.143, its drop and its copy through two pointers of the any (the smart pointers of owners above). `make_any<T>`,
+  `any_cast<T>(&a)` and `type(a)` wait; `any<> a = x;` is the birth. The reader's block-declaration rule (0.114) already
+  makes `any(b)` over a bitset the call by name -- a lone name in parentheses in a block is the expression -- so a unit
+  with both modules reads it as the call. `test/ccllib/any.c` and its twin over `std::any` print the same 5 lines;
+  `alone/any_rules.c` at 20,011 checks; `safe/any_of_array.c`; `stops.c`'s two cases of `any_cast`. Three copies broken
+  on purpose -- a birth that does not copy, a cast that does not compare the type's number, a clone that shares the
+  pointer -- are each caught: the birth's and the clone's by the rules program, the cast's by `stops.c`. (1.1.5)
 - **`weak_ptr<T>` OBSERVES A SHARED_PTR'S BLOCK: THE SAME OWN SLOT NUMBER AND POOL, AND THE WEAK COUNT** (1.1.5;
   `CCLLIB.md`'s phase 1b): `type_weak_ptr/3` makes `weak_ptr<T>` and, with it, the `shared_ptr<T>` instance of the unit
   (`ccl_tmacro_instance/2`), so both name one block and pool; the weak handle is the shared handle's shape, and its drop
@@ -19186,14 +19188,32 @@ in the first topic (The ccllib gate).
   [sequence.reqmts], [map.access]; `ck_cont_op/4`, `ck_cont_after/5`, `ck_cont_states/4`): what a vector, a stack or
   ccllib's vector and stack were handed by the last push is under `v.$top.$held`, what the pushes before gave under
   `v.$held`, a map's under `m.[2].$held`. `v.push_back(&b); ... v.pop_back();` lets go of b, `m[2] = &b; ...
-  m.erase(2);` too, and a push, a size and a pop read no element, so that a loop's push over the last pass's dangling
-  element is taken, as C++ keeps a value that nothing reads. The two keys are one again (`ck_cont_fold/4`) where a
-  member that the table does not name, a store into an element or a function that takes the container not as const may
-  move the elements, and a container that a reference, a pointer or a closure names beside, or whose element's address
-  is taken, has the one key alone (`ck_cont_alone/1`). `contkey1.c`, `contkey2.cpp`; refused, `contkey_bad1.c`,
-  `contkey_bad2.c`, `contkey_bad3.cpp`: an element before the last, and the last one not popped; `contkey_bad4.c` to
-  `contkey_bad6.cpp`: a store through a pointer to the container, a function that takes it and `std::reverse` over it,
-  before the pop. (1.6.214)
+  m.erase(2);` too. In C++ a push, a size and a pop of a library container read no element, so a loop's push over the
+  last pass's dangling element is taken, as C++ keeps a value that nothing reads; each use of a ccllib container is a
+  use of what it holds, by the owner's decision of 1.6.153 (`ck_cont_use/2`). The two keys are one again
+  (`ck_cont_fold/4`) where a member that the table does not name, a store into an element or a function that takes the
+  container not as const may move the elements, and a container that a reference, a pointer or a closure names beside,
+  or whose element's address is taken, has the one key alone (`ck_cont_alone/1`). `contkey1.c`, `contkey2.cpp`; refused,
+  `contkey_bad1.c`, `contkey_bad2.c`, `contkey_bad3.cpp`: an element before the last, and the last one not popped;
+  `contkey_bad4.c` to `contkey_bad6.cpp`: a store through a pointer to the container, a function that takes it and
+  `std::reverse` over it, before the pop. (1.6.214)
+- THE ELEMENTS OF A LIBRARY OBJECT END WHERE A MEMBER ENDS THEM (1.6.214; [container.reqmts], [vector.capacity]/6,
+  [string.require]/4, [unique.ptr.single.modifiers], [list.modifiers]; `ck_el_note/5`, `ck_el_call/4`, `ck_el_does/3`):
+  `int *p = &v[0]; v.push_back(i); *p`, `r = u.get(); u.reset(); *r`, `it = l.begin(); l.erase(it); *it` and a
+  string_view over a string that was assigned read freed memory with no word, since a library class has no own field to
+  the check. A local pointer, reference, iterator or view that a chain of the library's members gave is told by its
+  texts, under `p.$el`: el(V) in the object V, last(V, M) its element that M names, at(I) where the iterator I stands.
+  Its borrow ends, `use of a borrow after a call that may replace its owner`, where a member ends every element --
+  clear, assign and an assignment, a unique_ptr's and an optional's reset, a string's every member that changes it --;
+  where pop_back, pop_front and pop end the last one; where erase of a list, a map or a set ends the one that its
+  iterator names; and where a vector may move its block. A VALID PROGRAM THAT KNOWS ITS ROOM IS NOT REFUSED: a push into
+  a vector ends its elements only where the vector is a local that the function gives no room and takes none from, no
+  reserve, clear, pop_back, resize or erase of it, no other function that takes it, made by no move and no call
+  (`ck_el_tight/1`). An object moved hands its elements to the one that takes it (`ck_el_moved/6`): `s = q.get();
+  vs.push_back(std::move(q));` borrows vs. The texts are dropped where the check does not see what happens to the object
+  -- a function that takes it, a swap, a splice, a release, a member that no table names --, and an object that a
+  pointer, a reference or a closure names beside has none (`ck_el_seen/1`). `libinval1.cpp` to `libinval5.cpp`; refused,
+  `libinval_bad1.cpp` to `libinval_bad9.cpp`. (1.6.214)
 - A POINTER THAT A LOCAL RECORD KEEPS POINTS TO THE LOCAL THAT ITS SLOT BORROWS (1.6.127; the record of 0.303;
   `ck_member_points_to/3` in `ck_resolve/3` and `ck_replaced_base/3`): `ctx c = { &v }; grow(c.b, c.b->data)` built, and
   the callee read the buffer that it freed. The slot's key holds the borrow of v, so `c.b->data` is `v.data` and `c.b`
@@ -19284,8 +19304,8 @@ in the first topic (The ccllib gate).
   borrowed pointer was a store of a borrow into a plain slot -- the module's own `return (@N){ s, strlen(s) };` was
   `borrow_stored` --, and a result tied to a view's address borrowed the local view, not what it sees.
   `test/ccllib/safe/view_after_end.c`, `view_after_push.c`, `view_of_local.c`, `view_param_untied.c`,
-  `view_through_tie.c`, `view_stored.c`, `span_after_push.c` and `span_of_local.c`, as C and as C++;
-  `view_into_append.c` beside them until 1.6.138. (0.295, 1.6.138)
+  `view_through_tie.c`, `span_after_push.c` and `span_of_local.c`, as C and as C++; `view_into_append.c` beside them
+  until 1.6.138, and `view_stored.c` until 1.6.214. (0.295, 1.6.138)
 - A VIEW THAT A FUNCTION PUTS IN ITS CALLER'S IS A FLOW (1.6.214; `ck_fl2/1`): `static void put(string_view *to, const
   char *text) { string_view w = text; *to = w; }` was `a borrow stored where it cannot be followed`; each call answers
   for what it hands. `viewflow1.c`; refused, `viewflow_bad1.c`, `viewflow_bad2.c`. (1.6.214)
@@ -19361,6 +19381,21 @@ in the first topic (The ccllib gate).
   made, was `use of a borrow after its owner was consumed`. A local whose every write is a pointer read out of p's
   block, or a copy of such a one, is nobody's after p's free. `freedout1.c`; refused, `freedout_bad1.c`,
   `freedout_bad2.c`. (1.6.214)
+- A PLAIN POINTER THAT NO ROAD GAVE A VALUE IS NOT FREED (1.6.214; C17 6.3.2.1/2, 7.22.3.3/2; `ck_junk_note/5`,
+  `ck_junk_tests/2`; in C): `char *p; if (c) p = malloc(4); free(p);` was built, and the run stopped in free. A local
+  declared with no initializer whose address nothing takes has a key, `p.$junk`, that tells whether no road gave it a
+  value, or one did and the one beside it did not; a free, a realloc and an own parameter of either are `plain pointer
+  freed on a road that gave it no value`. The program's own test may tell the roads apart, so the second is told no more
+  where a test, a loop or a function that may not return stands after the join, and the first where a loop or a backward
+  goto begins, whose later pass has the value of the one before. `unsetfree1.c`; refused, `unsetfree_bad1.c` to
+  `unsetfree_bad4.c`. (1.6.214)
+- WHAT NEW MEMORY THAT A FUNCTION RETURNS HOLDS IS A FLOW (1.6.214; C17 6.5.16.1; `ck_fx_fresh/2`, `ck_fl2_result/5`):
+  `struct N *n = malloc(sizeof *n); n->next = h; return n;` over a parameter h was `a borrow stored where it cannot be
+  followed`. The memory is the caller's through the result alone, no store hands it elsewhere, and the call's result
+  holds what each such argument borrows, under the member that it was stored in: `h = push(&x, 1);` ends with x. New
+  memory handed so is still the caller's to free, so `h = push(h, i);` over a plain h is `plain pointer not consumed`,
+  as h's block has no owner after it: the list is one of `own` pointers. `newheld1.c`; refused, `newheld_bad1.c` to
+  `newheld_bad5.c`. (1.6.214)
 - **A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN, `mixed(P)`** (1.6.139;
   the owner's decision of 2026-12-14; `ck_merge_state/3`, `ck_mixed_merge/3`, `ck_mixed_value/3`): a join of new memory
   and a borrow -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }`, `if (p == NULL) p = argv[0];` over new
@@ -20134,6 +20169,13 @@ in the first topic (The ccllib gate).
   `std::pmr::new_delete_resource()`, `get_default_resource()`, `null_memory_resource()` were new memory. `libptr2.cpp`.
   So is the text to const that a member of a library's temporary with no destructor answers, made of nothing that the
   program holds (`ck_ref_rooted/1`): `std::source_location::current().file_name()`. `libptr3.cpp`. (1.6.214)
+- A MEMORY RESOURCE'S BLOCK IS THE RESOURCE'S (1.6.214; [mem.res.public], [mem.poly.allocator.mem]; `ck_pool_member/2`,
+  `ck_pool_of/3`): `std::pmr::polymorphic_allocator<int> al(r); int *p = al.allocate(4); return p;` was `a borrow leaves
+  the function: 'p' in borrowed_from(al)`, where the block is r's, which the caller keeps. The resource is told by what
+  the allocator was made of and by what a pointer to one was given: `new_delete_resource()`'s block is new memory, which
+  deallocate frees and whose leak is refused; a parameter's is a borrow of the parameter, a local monotonic buffer's one
+  of the buffer; any other's, `get_default_resource()`'s, nobody's. A block given back is freed, whoever's it was, so a
+  read after `r.deallocate(p, 16)` is `use after free`. `pmr1.cpp`; refused, `pmr_bad1.cpp` to `pmr_bad3.cpp`. (1.6.214)
 - A class's TABLE POINTER, `$vptr`, is static storage, never memory the check follows (`ck_carries_/1`; 0.127). Why: `V v
   = V();` of a polymorphic class was refused `untied`, a struct by value carrying a pointer given a fresh value. A store
   into it is no assignment the check follows either (0.172; `ck_vptr_slot/1`, the first `assign` clause of `ck_expr/3`,
@@ -27969,9 +28011,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
   container of borrows): a result tie names one parameter, so a function that returns a container of two parameters'
   borrows, `vector<const char *> two(const char *a, const char *b)`, is refused, `a borrow leaves the function`, where
-  C++ builds it; an unordered set or map of pointers names its hash and its equality, where C++ hashes a pointer by its
-  address; `any` of a pointer is refused still (its own rule); a push in a loop's next pass over the last pass's block
-  local is refused at the push, where C++ keeps a dangling value that it does not read.
+  C++ builds it; an unordered set or map of `const char *` names its hash and its equality, where C++ hashes the
+  address; a push in a loop's next pass over the last pass's block local is refused at the push, where C++ keeps a
+  dangling value that it does not read: each use of the container is a use of what it holds, by the owner's decision.
 - AUTODROP'S LIMITS (0.262; `CCLLIB.md`'s phase 0.5): a call's value through a pointer to a function thrown away has no
   temporary, and is refused; a static local of such a type in an inline function of C++, and a thread's, are refused by
   name; the value of an assignment over an object whose type macro defines no `_clone` is refused; a union's member that
