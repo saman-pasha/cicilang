@@ -214,3 +214,13 @@ synwalk|w|synwalk3.cpp|-ferror-limit=0
 incuse|w|incuse3.cpp|
 membound|w|membound1.c|
 membound|w|membound1.cpp|
+stmterrs|w|stmterrs1.cpp|-ferror-limit=0
+stmterrs|w|stmterrs2.cpp|-ferror-limit=0
+stmterrs|w|stmterrs3.cpp|-ferror-limit=0
+stmterrs|w|formerr1.cpp|-ferror-limit=0
+jumpnote|w|jumpnote1.cpp|-ferror-limit=0
+binding|w|bindfault1.cpp|-ferror-limit=0
+binding|r|bindbase1.cpp|
+redeclare|w|redeclare1.cpp|-ferror-limit=0
+redeclare|w|captures1.cpp|-std=c++20 -ferror-limit=0
+redeclare|r|rangelit1.cpp|-w -std=c++20

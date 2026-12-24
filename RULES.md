@@ -8031,6 +8031,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   A CONST POINTER (`cpp_binds_const_lvalue/2`): `auto &q = cp.p;` over a const object's `int *` member is `int *const &`, and `*q
   = 5` builds as clang++'s -- it was `binds_const(q)`, the const of the pointer not seen. `test/cpp/run/bindmembers.cpp`,
   clang++'s lines. (1.6.186)
+- THE CLASS WHOSE MEMBERS A STRUCTURED BINDING NAMES, AND WHAT NONE TAKES (1.6.214; [dcl.struct.bind]/2, /5;
+  `cpp_bind_class/3`, `cpp_bind_check/5`, `ccl_bind_fits/2`): the members may be one base's, `struct D : B { }; auto
+  [a, b] = d;`, a valid program that was refused by value and by reference; and Sema's CheckBindings in its order and
+  its words, each `not lowered yet: bindings_count` or built before: `type 'P' binds to 1 element, but 2 names were
+  provided` of an array, of the tuple protocol and of a class, `cannot bind non-class, non-array type 'int'`, `cannot
+  bind union type 'U'`, `cannot bind class type 'D': both it and its base class 'B' have non-static data members`, two
+  bases', an inaccessible base's and `cannot bind private member 'b' of 'P'` with the member's note. Fixtures
+  `bindbase1.cpp` and `bindfault1.cpp` (group196/J).
 - C++26's `if (auto [a, b] = e)` (`ccl_bind_cond`): a temporary `bindif…` holds `e`, `bindings(L, yes, Ns, id(Tmp))`
   binds into it, and the test is the temporary's. In an init-statement, the bindings clause of `ccl_for_init` comes
   FIRST, else `auto [c2]` read as an array. (0.93)
@@ -11151,6 +11159,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   array's; `for (auto [s, t] : ps)` binds each element by an index, as a class's range binds its iterator's. The first
   was `not lowered yet: bindings_of(arr(...))` and the second `not_checked 'range_for'`. `test/cpp/run/arraybind.cpp`.
   (1.6.108)
+- A RANGE-BASED FOR OVER A STRING LITERAL, AND A DECLARATION AS THE CONDITION AFTER AN INIT-STATEMENT (1.6.214;
+  [stmt.ranged]/1, [lex.string]/5, [stmt.if]/1; `cpp_string_literal/2`, `ccl_init_cond//4`): `for (char c : "ab")`
+  walks the literal's array, its terminating zero among it, and `if (int a = 1; int b = f(a))` and `switch (int k = 2;
+  int m = k)` declare the condition after the init-statement in one block. Both were valid programs refused. Fixture
+  `rangelit1.cpp` (group196/J).
 - AN OBJECT OF STATIC STORAGE WHOSE CLASS HAS A DESTRUCTOR AND THAT NO CONSTRUCTOR MAKES IS DESTROYED AFTER MAIN
   (1.6.172; [basic.start.term]/1; `cpp_global_plain_dtors/3`, `cpp_static_array_dtor/4`, `cpp_gdtor_reg_stmts/3`, the
   static local's clause of `cpp_decl_pieces/6`): `struct Dt { int v; ~Dt(); }; Dt g = {3};`, `Dt gz;`, `Hd h = {{5},
@@ -26671,6 +26684,33 @@ in the first topic (The ccllib gate).
   RETURNS ([expr.prim.lambda.closure]/4; `cpp_lam_deduced_now/1`): `return type 'double' must match previous return type 'int' when lambda expression has
   unspecified explicit return type`; it built. The words of a block's class's member functions, which are lowered after the function that
   holds the class, stand where a closure's do (`ir_warn_place/4`). (`J` lambody, localwords; 1.6.214)
+- A REFUSED STATEMENT SAYS EACH OF ITS ERRORS (1.6.214; clang's RecoveryExpr; `cpp_rc_split/4`, `ir_rc_parts/1`): the
+  desugaring ends a statement at its first error, and `gf(s->zz, p.a)` said the second alone, which the desugaring
+  found, where the first was the lowering's. The statement's expression, an object's initializer and a `for`'s three
+  parts are asked again from their operands up: an operand that is refused is an error of its own and what stands over
+  it silent, one that is right goes to the lowering, `'$parts'`, which asks it for its errors, and the error over
+  operands that the desugaring took, `'$over'`, is said where the lowering takes them too. A template's instance's
+  statement ends at its first error, as clang++ rebuilds it. Fixtures `stmterrs1.cpp` to `stmterrs3.cpp` (group196/J).
+- A BODY THAT THE DESUGARING REFUSED HAS ITS FORM'S ERRORS (1.6.214; `ck_fn_checked/5`, `ck_form_errors/4`): a name
+  declared twice, a jump with no loop, a label that is not there or stands twice, a `case` outside a switch, two
+  defaults, an extern's initializer and a jump into a scope were lost wherever one statement of the function was
+  refused. A label's note is its function's own. Fixture `formerr1.cpp` (group196/J).
+- A JUMP INTO A SCOPE, ITS ORDER AND ITS NOTES (1.6.214; [stmt.dcl]/2; clang's JumpScopeChecker; `ck_goto_bypasses/2`,
+  `ck_gs_jump/8`): the errors come at the body's end, from the last jump to the first, a switch's labels each a jump,
+  and under each what it passes from the inmost scope outwards: `jump bypasses variable initialization`, `... variable
+  with a non-trivial destructor`, `... initialization of try block`, `... catch block`, `... of variable with
+  __attribute__((cleanup))` and `jump enters a statement expression`. An object that its constructor makes, `R c;`, is
+  initialized with no initializer written -- `goto x; R c; x:` built --, and a handler is a scope, which was
+  cicilang's own word. Fixture `jumpnote1.cpp` (group196/J).
+- A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
+  [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
+  [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of
+  symbol`; a handler's own name in its block; a class's object, `int b; K b(1);`; each built or was refused with other
+  words. A condition's, an init-statement's and a range-for's name has clang++'s note, and the statement stands. A
+  CAPTURE LIST THAT NAMES AN ENTITY TWICE OR AGAINST ITS DEFAULT, AND A PARAMETER OF A CAPTURE'S NAME
+  ([expr.prim.lambda.capture]/2, /5; `ccl_caps_check/2`, `ccl_caps_shadow/4`), are said where they are read: `[i, i]`,
+  `[&, &i]`, `[=, i]` and `[i](int i)` built. Fixtures `redeclare1.cpp` and `captures1.cpp`
+  (group196/J).
 - THE NOTES OF AN ERROR ARE NO CONDITION OF IT (1.6.207; `cpp_rc_refused/5`): where `cpp_rc_cands/3` found no candidates it failed, and
   the statement's error was `not lowered yet: statement`. A PLAIN STRUCT BELOW C++20 GIVEN PARENTHESIZED VALUES notes its implicit
   copy, move and default constructors, as clang++ does, and a class's CONSTRUCTOR TEMPLATES are among its candidates, `candidate
@@ -30001,8 +30041,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; an
   error of the compiler's own, `not lowered yet`, beside one of clang's is not said, so a form that is not done shows
-  itself once the others are mended; a statement that the desugaring refuses says its first error alone where the
-  lowering would find another beside it; the other words of a statement of several lines, a call of an undeclared
+  itself once the others are mended; the other words of a statement of several lines, a call of an undeclared
   function among them, are at its first line; the types of a misspelled name's correction, `did you mean 'x'?`; the
   escapes of a stringized text; two words of one line whose order clang takes from their columns, where one names no
   token of the line; `typeof(a)` of an object whose type nothing declares, which says the type's name again; the notes
