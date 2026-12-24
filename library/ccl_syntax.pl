@@ -7331,7 +7331,7 @@ ccl_bind_consts([D|Ds], [D|Es]) :- ccl_bind_consts(Ds, Es).
 ccl_const_top(base(Q, S), base([const|Q], S)) :- is_list(Q), \+ memberchk(const, Q), !.
 ccl_const_top(ptr(Q, T), ptr([const|Q], T)) :- is_list(Q), \+ memberchk(const, Q), !.
 %% AN `auto &' OVER AN ARRAY IS THE DESUGARING'S TO DEDUCE (1.6.133): the reader's inferred type is decayed: `auto &o = arr;' was `int *&o = arr', refused (ccl_auto_decl/5)
-ccl_auto_ref_deferred(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
+ccl_auto_ref_deferred(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(once(ccl_resolve_type(T, R)), _, fail), ( R = arr(_, _) ; R = fn(_, _, _) ), !.   % ... and a function (1.6.214): `auto &r = static_cast<int (&)(int)>(g);' and `auto &v = *&g;' were references to a pointer
 ccl_lvalue_form(E) :- compound(E), functor(E, F, _), memberchk(F, [id, member, arrow, index, deref]), !.
 %% ... AND A NAME THAT `auto &' DECLARES WITH THE READER'S TYPE IS NOTED, '$ccl_auto_ref'(Name, Line), in the program's code: a
 %% place may be const to the desugaring alone -- a value capture in a lambda that is not mutable --, and the desugaring then

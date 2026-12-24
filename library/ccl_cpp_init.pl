@@ -712,7 +712,7 @@ cpp_scalar_ctor(I, _, I).
 %% AN OVERLOAD SET NAMED BY A NAMESPACE-SCOPE OBJECT'S INITIALIZER IS CHOSEN BY THE OBJECT'S TYPE ([over.over]; 0.181), as
 %% a local's is (cpp_conv_to/3): `int (*pm)(int) = m;' beside a defined `int m(long)' was refused, `global_init(id(m))',
 %% and beside a DECLARED one (cpp_fn_overloaded/1's third clause) it named the declaration
-cpp_set_value(E0, T, E) :- ( E0 = id(F) ; E0 = addr(id(F)) ), atom(F), cpp_fn_overloaded(F), cpp_conv_to(E0, T, E), E \== E0, \+ cpp_set_ret_other(E, T), !.
+cpp_set_value(E0, T, E) :- ( E0 = id(F) ; E0 = addr(id(F)) ), atom(F), cpp_fn_valset(F), cpp_conv_to(E0, T, E), E \== E0, \+ cpp_set_ret_other(E, T), !.
 cpp_set_value(E0, T, E) :- ( E0 = id(F) ; E0 = addr(id(F)) ), atom(F), cpp_fn_template_ref(id(F), _), cpp_conv_to(E0, T, E), E \== E0, !.   % a function template's name (1.6.214)
 cpp_set_value(E0, T, E) :- ( E0 = scoped(_, F) ; E0 = addr(scoped(_, F)) ), atom(F), cpp_conv_to(E0, T, E), E \== E0, !.   % a namespace's set (1.6.39)
 cpp_set_value(E0, T, E) :- ( E0 = '$staticfn'(_, _) ; E0 = '$memaddr'(_, _) ), cpp_conv_to(E0, T, E), E \== E0, !.   % a class's static functions of one name, at file scope (1.6.214)
@@ -722,11 +722,21 @@ cpp_set_value(E, _, E).
 %% undeclared identifier 'g'', and `double (*p)(int) = h;' over `template <class T> T h(T)' `cannot initialize ...'
 cpp_set_ret_other(E, T) :- nb_getval('$cpp_in_lib', no), ( E = addr(id(N)) -> true ; E = id(N) ), cpp_fn_target(T, fn(R, _, _)), catch(ccl_declared(N, fn(R1, _, _)), _, fail), \+ cpp_has_auto(R1), \+ cpp_same_type(R, R1), !.   % the function that the parameters choose gives another type
 cpp_set_misfit(E, T, W) :- nonvar(T), \+ cpp_has_auto(T), catch(once(ccl_resolve_type(T, R)), _, fail), \+ cpp_class_of_type(T, _), \+ R = arr(_, _), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]),
-    ( R = ptr(_, X) -> true ; R = ref(_, X) -> true ; R = rref(_, X) -> true ; X = R ), ( E = addr(E1) -> true ; E1 = E ), ( E1 = id(F) ; E1 = scoped(P, F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ) ), !,
-    ir_type_aka(X, TS), ( catch(once(ccl_resolve_type(X, X1)), _, fail) -> true ; X1 = X ), cpp_set_notes(F, X1, Ns), cpp_noted(overload_address(F, TS), Ns, W).
-cpp_set_notes(F, X, Ns) :- findall(n(fn(F, L), [N]), ( cpp_fn_cand(F, L, Ps, V), cpp_set_note(F, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns1),
+    ( cpp_fn_target(T, X) -> true ; R = ptr(_, X) -> true ; R = ref(_, X) -> true ; R = rref(_, X) -> true ; X = R ), ( E = addr(E1) -> true ; E1 = E ), ( E1 = id(F) ; E1 = scoped(P, F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ) ), !,
+    ( catch(once(ccl_resolve_type(X, X2)), _, fail) -> true ; X2 = X ), \+ cpp_set_c_fits(F, X2), ( catch(ir_desugar(X2, X1), _, fail) -> true ; X1 = X2 ), ir_type_text(X1, TS), cpp_set_notes(F, X1, Ns), cpp_noted(overload_address(F, TS), Ns, W).   % the wanted type is clang's canonical one, with no typedef's name
+%% whether a set, named bare, by its address or by a path, has a function of a target's type, asked of an argument before one is chosen (1.6.214)
+cpp_set_takes(E, T) :- cpp_set_name(E, F), cpp_fn_target(T, FnT), ( cpp_fn_template(F), cpp_target_deduces(F, FnT) -> true ; FnT = fn(R, Ps, V), cpp_params_key(Ps, K), cpp_fn_of_target(F, K, V, Ps1, Vt, D), \+ ( cpp_fn_name_va(F, Ps1, Vt, D, N), ( '$cpp_fn'(F, _, Ps1, D, decl(R1, _)) -> true ; catch(ccl_declared(N, fn(R1, _, _)), _, fail) ), \+ cpp_has_auto(R1), \+ cpp_same_type(R, R1) ) -> true ; cpp_set_c_fits(F, FnT) ), !.
+cpp_set_arg_misfit(PT, A) :- compound(A), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A), ccl_unref(PT, PT1), \+ cpp_class_of_type(PT1, _), \+ cpp_set_takes(A, PT), !.
+cpp_set_name(addr(E), F) :- !, cpp_set_name(E, F).
+cpp_set_name(id(F0), F) :- atom(F0), ( cpp_using_key(F0, F) ; F = F0 ).
+cpp_set_name(scoped(P, F0), F) :- atom(F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ).
+%% ... but the function of C linkage beside the set, whose own name is its symbol: `size_t (*p)(const char *) = strlen;' beside the program's `strlen(const S &)'
+cpp_set_c_fits(F, fn(R, Ts, V)) :- catch(cpp_c_decl(F, Ps, V1), _, fail), is_list(Ts), is_list(Ps), length(Ts, K), length(Ps, K), ( ck_c_variadic(V) -> ck_c_variadic(V1) ; \+ ck_c_variadic(V1) ),
+    \+ ( nth1(I, Ts, A0), nth1(I, Ps, B0), cpp_param_type_of(A0, A), cpp_param_type_of(B0, B), \+ cpp_same_type(A, B) ), \+ ( catch(ccl_declared(F, fn(R1, _, _)), _, fail), \+ cpp_same_type(R, R1) ), !.
+cpp_set_notes(F, X, Ns) :- findall(n(fn(F, L), [N]), ( cpp_fn_cand(F, L, Ps, V), cpp_set_note(F, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns3), partition(cpp_set_clib_note, Ns3, NsC, NsP), append(NsP, NsC, Ns1),   % a library header's last, at its line there (dr_note_clib/4)
     findall(n(fn(F, L2), [N2]), ( X = fn(R, Ts, _), catch('$cpp_tmpl'(F, TPs, I2), _, fail), cpp_fn_item(I2, function(L2, _, base([], [typedef(P)]), _, Qs, _, _)), memberchk(tparam(type, P, _), TPs), length(Qs, K), length(Ts, K),   % a template whose result and parameters bind its one name to two types
         nth1(I, Qs, Q), cpp_param_type_of(Q, base([], [typedef(P)])), nth1(I, Ts, T), cpp_param_type_of(T, TT), \+ cpp_same_type(R, TT), ir_type_aka(R, RS), ir_type_aka(TT, TS), atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter ''', P, ''' (''', RS, ''' vs. ''', TS, ''')'], N2) ), Ns2), append(Ns1, Ns2, Ns).
+cpp_set_clib_note(n(fn(F, L), _)) :- catch(cpp_c_decl(F, Ps, _), _, fail), cpp_fn_cand(F, L, Ps, _), !.
 cpp_set_note(F, fn(R, Ts, V), Ps, V1, N) :- !, length(Ts, K), length(Ps, K1),
     (   K1 =\= K -> atomic_list_concat(['candidate function has different number of parameters (expected ', K, ' but has ', K1, ')'], N)
     ;   nth1(I, Ts, P1), nth1(I, Ps, P2), cpp_param_type_of(P1, A), cpp_param_type_of(P2, B), \+ cpp_same_type(A, B) -> cpp_ordinal(I, O), ir_type_aka(A, AS), ir_type_aka(B, BS), atomic_list_concat(['candidate function has type mismatch at ', O, ' parameter (expected ''', AS, ''' but has ''', BS, ''')'], N)
@@ -734,11 +744,14 @@ cpp_set_note(F, fn(R, Ts, V), Ps, V1, N) :- !, length(Ts, K), length(Ps, K1),
     ;   V1 \== V -> N = 'candidate function has different exception specification' ; N = 'candidate function' ).
 cpp_set_note(_, _, _, _, 'candidate function').
 %% an overload set's name where nothing chooses among its functions, `g;', `!g', `g + 1' and `auto x = 1 ? g : f;' ([over.over]/1; 1.6.214)
-cpp_set_unresolved(F, W) :- atom(F), \+ cpp_local(F), ( cpp_fn_overloaded(F) ; cpp_fn_template(F) ), !,
+cpp_set_unresolved(F, W) :- atom(F), \+ cpp_local(F), ( cpp_fn_valset(F) ; cpp_fn_template(F) ), !, ( nb_current('$ir_line', IL), integer(IL), IL > 0 -> nb_setval('$cpp_line', IL) ; true ),   % the lowering's line, for the declarations before it (cpp_fn_cand/4)
     findall(n(fn(F, L), ['possible target for call']), cpp_fn_cand(F, L, _, _), Ns0), Ns0 \== [], reverse(Ns0, Ns), cpp_noted(overload_unresolved, Ns, W).
+%% ... in the lowering, where the set's functions are declared alone and its name is the first one's: `p == g', `g + 1'. A chosen function has its own symbol
+cpp_set_bare(F, W) :- '$cpp_fn_at'(F, _, _, _, _), \+ cpp_c_any(F), cpp_fn_valset(F), \+ '$cpp_ita_sym'(F, _), cpp_set_unresolved(F, W).
 %% ... the items of a static data member's list, defined out of its class (1.6.214)
-cpp_set_items(init(Items), T, I) :- nb_getval('$cpp_in_lib', no), member(item(_, V), Items), cpp_overload_marker(V), !, nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), I).
+cpp_set_items(init(Items), T, I) :- nb_getval('$cpp_in_lib', no), cpp_set_in_items(Items), !, nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), I).
 cpp_set_items(I, _, I).
+cpp_set_in_items(Items) :- member(item(_, V), Items), ( V = init(Is) -> cpp_set_in_items(Is) ; cpp_overload_marker(V) ), !.
 %% ... AND THE ONE VALUE OF A DECLARATION, as it was read (1.6.214; [over.over]/1.1): `FP p{g};', `FP p(g);' and `int (&r)(int) = h;', where the checks of a
 %% pointer's and of a reference's initializer had asked the set's or the template's own type
 cpp_set_vars(Vs0, Vs) :- nb_getval('$cpp_in_lib', no), member(var(_, _, I0), Vs0), cpp_set_one(I0, _, _), !, cpp_set_vars_(Vs0, Vs), Vs \== Vs0.
@@ -1263,19 +1276,19 @@ cpp_no_default_ctor(B) :- cpp_class(B, cls(_, _, Ms, _, _, _)),
 %% where its class is default-initialized, and a defaulted copy's are its source's
 cpp_ctor_parts_check(L, C, B, Inits) :-
     (   nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_implicit_ctor', yes), \+ nb_current('$cpp_memberwise', yes), atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C),
-        cpp_ctor_part_fault(C, B, Inits, W)
+        ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L), ( cpp_ctor_part_fault(C, B, Inits, W) -> true ; nb_setval('$cpp_line', L0), fail )
     ->  cpp_refuse(L, W)
     ;   true ).
 cpp_ctor_part_fault(C, B, Inits, W) :- cpp_direct_bases(C, Bs), member(Base, Bs), atom(Base), cpp_base_named(C, Base, B, Inits, Named),
     (   Named \== args, cpp_default_fault(Base, F) -> cpp_part_fault_words(F, Named, base(C, Base), W)
-    ;   cpp_dtor_fault(Base, _) -> W = deleted_use ), !.
+    ;   cpp_dtor_fault(Base, _) -> cpp_del_dtor(Base), W = deleted_use ), !.
 cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults, _)), member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'),
     ( memberchk(init(N, As), Inits) -> ( As == [] -> Named = empty ; Named = args ) ; memberchk(N-_, Defaults) -> Named = args ; Named = no ),
-    (   Named == no, cpp_part_default_gone(MT, N, ref(_)) -> W = ctor_init_ref(C, N)
-    ;   Named == no, cpp_part_default_gone(MT, N, const(_)) -> W = ctor_init_const(C, N)
+    (   Named == no, cpp_part_default_gone(MT, N, ref(_)) -> cpp_noted(ctor_init_ref(C, N), [n(member(C, N), ['declared here'])], W)
+    ;   Named == no, cpp_part_default_gone(MT, N, const(_)) -> cpp_noted(ctor_init_const(C, N), [n(member(C, N), ['declared here'])], W)
     ;   Named \== args, cpp_part_class(MT, MC), cpp_default_fault(MC, F) -> cpp_part_fault_words(F, Named, member(C, N, MC), W)
-    ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> W = ctor_init_member(C, N)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
-    ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> W = deleted_use ), !.
+    ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> cpp_noted(ctor_init_member(C, N), [n(member(C, N), ['member is declared here'])], W)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
+    ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> cpp_del_dtor(MC), W = deleted_use ), !.
 %% A MEMBER OF A LIBRARY CLASS WITH NO DEFAULT CONSTRUCTOR ([class.base.init]/9, [class.default.ctor]; 1.6.157): a constructor of the
 %% program's class that names no initializer of it, `struct W { std::reference_wrapper<int> r; W() {} };', is clang++'s `constructor
 %% for 'W' must explicitly initialize the member 'r' which does not have a default constructor'. It was `not lowered yet:
@@ -1290,11 +1303,14 @@ cpp_base_named(C, Base, B, Inits, Named) :-
     ;   cpp_alias_base_init(C, Base, Inits, As) -> true
     ;   As = none ),
     ( As == none -> Named = no ; As == [] -> Named = empty ; Named = args ).
-cpp_part_fault_words(deleted(Why), _, Part, deleted_call(ctor, MC, Why)) :- cpp_part_of(Part, MC).
-cpp_part_fault_words(implicit(_), _, Part, deleted_call(implicit_default, MC, none)) :- cpp_part_of(Part, MC).
-cpp_part_fault_words(none, empty, Part, no_matching_ctor(MC)) :- cpp_part_of(Part, MC).
-cpp_part_fault_words(none, no, base(C, Base), ctor_init_base(C, Base)).
-cpp_part_fault_words(none, no, member(C, N, _), ctor_init_member(C, N)).
+cpp_part_fault_words(deleted(Why), _, Part, deleted_call(ctor, MC, Why)) :- cpp_part_of(Part, MC), cpp_del_default(MC), cpp_del_field(Part).
+cpp_part_fault_words(implicit(_), _, Part, deleted_call(implicit_default, MC, none)) :- cpp_part_of(Part, MC), cpp_gone_note(implicit_default, default, MC, MC), cpp_del_field(Part).
+cpp_part_fault_words(none, empty, Part, W) :- cpp_part_of(Part, MC), cpp_ctor_notes(call, MC, [], Ns), cpp_noted(no_matching_ctor(MC), Ns, W).
+cpp_part_fault_words(none, no, base(C, Base), W) :- dr_class_spelled(Base, S), cpp_noted(ctor_init_base(C, Base), [n(class(Base), ['''', S, ''' declared here'])], W).
+cpp_part_fault_words(none, no, member(C, N, MC), W) :- dr_class_spelled(MC, S), cpp_noted(ctor_init_member(C, N), [n(member(C, N), ['member is declared here']), n(class(MC), ['''', S, ''' declared here'])], W).
+%% ... a deleted constructor's notes begin with the member that it would make (1.6.214)
+cpp_del_field(member(C, N, _)) :- nb_current('$cpp_line', L), catch(( '$cpp_del_note'(K, S, L, Ns), \+ Ns = [n(member(_, _), _)|_] ), _, fail), !, retract('$cpp_del_note'(K, S, L, Ns)), assertz('$cpp_del_note'(K, S, L, [n(member(C, N), ['default constructed field ''', N, ''' declared here'])|Ns])).
+cpp_del_field(_).
 cpp_part_of(base(_, B), B).
 cpp_part_of(member(_, _, MC), MC).
 %% the implicit default constructor's body, made with its class (cpp_implicit_ctor_/5)
@@ -1526,8 +1542,7 @@ cpp_member_inits([member(base(_, [union(anon, Ns)]), A, _)|Ds], Inits, Defaults,
 %% uninitialized reference, which ran and crashed. With no initializer the member is left alone, as a closure's
 %% captures are (an aggregate fills them item by item).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !,
-    (   memberchk(init(N, [E]), Inits) -> Pre = [expr(L, bind_ref(arrow(this, N), E))|Pre1]
-    ;   memberchk(N-E, Defaults) -> Pre = [expr(L, bind_ref(arrow(this, N), E))|Pre1]
+    (   ( memberchk(init(N, [E0]), Inits) -> true ; memberchk(N-E0, Defaults) ) -> ( nb_getval('$cpp_in_lib', no), cpp_set_one(E0, X0, _) -> cpp_set_value(X0, MT, E) ; E = E0 ), Pre = [expr(L, bind_ref(arrow(this, N), E))|Pre1]   % an overload set's function (1.6.214)
     ;   cpp_trace(reference_member_unbound(N)), Pre = Pre1 ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_class_of_type(MT, MC), cpp_has_ctors(MC),   % ... a value whose conversion function to the member's class makes it: the member is the conversion's value, or its copy where the function gives a reference (1.6.196, cpp_new_at/5)
@@ -1651,7 +1666,7 @@ cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = r
 %% construction that no constructor takes, clang++'s `no matching constructor for initialization of 'B'' at the declaration's
 %% line, in the program's code (1.6.89; it was `not lowered yet: expr(ctor(...))'); a copy from the class's own value is a
 %% constructor's, as cpp_paren_aggregate/2 has it
-cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ As = [init(_)], \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse(L, W).
+cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ As = [init(_)], \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), !, ( atom(C) -> cpp_deleted_ctor_check(C, As) ; true ), cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse(L, W).
 cpp_paren_list_vars([var(N, T0, ctor([init(Is)]))|Vs], [var(N, T0, init(Is))|Vs]) :- cpp_paren_list_agg(T0), !.
 cpp_paren_list_vars([V|Vs], [V|Ws]) :- cpp_paren_list_vars(Vs, Ws).
 cpp_paren_list_agg(T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), !.

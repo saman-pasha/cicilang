@@ -41,6 +41,16 @@ cpp_ref_targs_at([A0|As0], I, N, L, [A|As]) :- cpp_ref_targs_(A0, L, A1), ( memb
 cpp_ref_targ_name(id(N)) :- atom(N).
 cpp_ref_targ_name(scoped(_, N)) :- atom(N).
 cpp_ref_targ_name(base([], [typedef(X)])) :- ( atom(X) -> true ; X = scoped(_, N), atom(N) ).
+%% AN OVERLOAD SET'S NAME AS A TEMPLATE'S ARGUMENT IS THE FUNCTION OF ITS PARAMETER'S TYPE ([temp.arg.nontype]/2, [over.over]/1.7; 1.6.214): `nt<g>()' over
+%% `template <int (*F)(long)> int nt()' was refused, `reference to overloaded function could not be resolved', and beside declarations alone its call named `g',
+%% which nothing defines. The parameter's type is of the arguments before it, `template <class T, int (*F)(T)>'
+cpp_targ_sets(TPs, As0, As) :- nb_getval('$cpp_in_lib', no), member(A, As0), compound(A), cpp_fn_set_src(A), !, cpp_targ_sets_(TPs, As0, [], As).
+cpp_targ_sets(_, As, As).
+cpp_targ_sets_([tparam(K, P, _)|TPs], [A0|As0], B, [A|As]) :- \+ cpp_pack_kind(K), !, cpp_targ_set(K, B, A0, A), cpp_targ_sets_(TPs, As0, [P-A|B], As).
+cpp_targ_sets_([T|TPs], As0, B, As) :- T \= tparam(_, _, _), !, cpp_targ_sets_(TPs, As0, B, As).
+cpp_targ_sets_(_, As, _, As).
+cpp_targ_set(K, B, A0, A) :- K \== type, K \== template, compound(A0), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A0), cpp_subst(K, B, K1), cpp_conv_to(A0, K1, A), A \== A0, !.
+cpp_targ_set(_, _, A, A).
 %% an argument for its parameter: a reference's keeps the object that it named already, any other is evaluated
 cpp_targ_bound(ref(_, _), id(N), A) :- atom(N), nb_getval('$cpp_in_lib', no), cpp_ref_targ(id(N), A), !.
 cpp_targ_bound(_, A0, A) :- cpp_targ_value(A0, A).
@@ -1277,7 +1287,7 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
     cpp_enif_holding(Hs0, As, Hs),
     (   Hs == [], Hs0 \== [] -> cpp_enif_none(F, NC, Hs0, As)
     ;   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
-    ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _)), cpp_deleted_body_check(Body, function, F),
+    ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _)), ( Body = '$deleted'(_) -> cpp_del_tmpl(F, L, TPs, B, As) ; true ), cpp_deleted_body_check(Body, function, F),
         ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
@@ -1351,7 +1361,8 @@ cpp_fn_item(declaration(L, Sto, _, [var(operator(Op), fn(Ret, Ps, V), none)]), f
 cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), !.
 cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_scope_class(Path, _), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(Path, F, K0) -> K = K0 ; K = F ), cpp_fn_template(K), !.
 cpp_fn_template(F) :- \+ \+ ( cpp_template(F, _, Item), cpp_fn_item(Item, _) ).
-cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; R = fn(_, _, _), T = R ), ccl_resolve_type(T, FnT), FnT = fn(_, _, _), !.
+cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; ( R = ref(_, X) ; R = rref(_, X) ), ccl_resolve_type(X, ptr(_, T)) ; R = fn(_, _, _), T = R ),   % ... a reference to a pointer to one too, `int (*const &f)(long)' (1.6.214)
+    ccl_resolve_type(T, FnT), FnT = fn(_, _, _), !.
 cpp_target_deduces(F, FnT) :- \+ \+ cpp_target_bindings(F, FnT, _, _, _, _).
 cpp_deduce_target(F, FnT, Name) :- cpp_where(fn(F), cpp_deduce_target_(F, FnT, Name)).
 cpp_deduce_target_(F, FnT, Name) :-
