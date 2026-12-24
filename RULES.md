@@ -21242,6 +21242,9 @@ in the first topic (The ccllib gate).
   `owner leaked`. The fields of the new block are those that the old one had, `w->a` live where `h->a` was: they held
   nothing, so `h`'s memory was lost with no word where `w` was freed. `ownrealloc1.c`; refused, `ownrealloc_bad1.c` to
   `ownrealloc_bad6.c`. (1.6.214)
+- A NULL GIVEN THROUGH A CHAIN IS A NULL (1.6.214; C17 6.5.16/3; `ck_chained_null/1` in `ck_kind/3`): `r->name = r->note = NULL;`
+  over two own fields was `a borrow stored where it cannot be followed: 'r->note'`, and `p = q = NULL;` left the own p live,
+  so its next value was `owner overwritten while live`. `nullchain1.c`. (1.6.214)
 - A FUNCTION THAT FILLS A STRUCT AND SAYS BY ITS RESULT WHETHER IT DID LEAVES NOTHING ON THE ROAD OF FAILURE (1.6.214;
   `ck_lv_roads/4`): `static int init(struct T *t) { t->v = calloc(...); if (!t->v) return -1; ... return 0; }` and `return
   t->v != NULL;` say that a class of the result -- zero, positive, negative (`ck_ret_class/2`) -- comes with a null field

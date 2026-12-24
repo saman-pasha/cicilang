@@ -4399,6 +4399,7 @@ ck_ref_value_init(_, _, _, _, St, St).
 
 %% what a right-hand side is to a slot: an owner (moved in), a null, a borrow, or a fresh value
 ck_kind(E, _, null) :- ck_null(E), !.
+ck_kind(assign('=', _, R), _, null) :- ck_chained_null(R), !.   % `r->name = r->note = NULL;' (1.6.214; C17 6.5.16/3): the value stored was `a borrow stored where it cannot be followed'
 ck_kind(ccast(_, rref(_, T), E), St, K) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !, ck_kind(E, St, K).   % an xvalue cast of a scalar is the object it names (0.201: `std::move(p)' of a plain pointer is `static_cast<T *&&>(p)', cpp_scalar_xvalue/2)
 ck_kind(id(N), St, borrow(P)) :- atom(N), ck_holder(N), \+ ck_arrlocal(N), ck_held_borrow(St, N, P), !.   % A HOLDER'S VALUE IS WHAT IT HOLDS, before the rule of a plain local with no state (1.6.127): `*out = t;' over a local record t that holds a local's address was built -- t's own key has no state, and the value was a null's
 ck_kind(E, St, null) :- ( E = index(_, _) ; E = member(_, _) ), ck_elem_key(E, K), ck_elem_holds(St, K, Ss, yes), \+ ( member(S, Ss), S \== none ), !.   % an element that was given a null (1.6.214)
@@ -4411,6 +4412,7 @@ ck_kind(E, St, owner(P)) :- ck_owner_path(St, E, P), !.
 ck_kind(E, St, borrow(P)) :- ck_borrows_from(E, St, P), !.
 ck_kind(E, _, borrow(static(N))) :- ck_static_value(E), !, ck_static_name(E, N).   % STATIC STORAGE, a borrow that nothing ends (0.294, ck_static_name/2)
 ck_kind(_, _, fresh).
+ck_chained_null(E) :- ( E = assign('=', _, R) -> ck_chained_null(R) ; ck_null(E) ).
 ck_plain_copy(St, P, How) :- atom(P), ( ck_state(St, P, S) -> ( memberchk(S, [null, none]) -> How = null ; S == anchor, ck_anchored_pointer(P), How = anchor ) ; ck_is_local(P), How = null ).   % A COPY OF A LOCAL THAT HOLDS NOTHING THE CHECK FOLLOWS (none) IS NULL TO THE CHECK, as a copy of a local with no state is (1.6.18): a pointer that its null test found null, copied in its branch, was new memory
 %% A POINTER VALUE THAT HOLDS NO MEMORY THE CHECK FOLLOWS IS NO NEW MEMORY (0.299; C17 6.5.6/8, the sum points into the
 %% object that its pointer operand points into): the value of a plain local that holds none -- null or no state, How =
