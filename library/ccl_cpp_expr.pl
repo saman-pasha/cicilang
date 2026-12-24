@@ -2425,6 +2425,7 @@ cpp_closure_special(S, C) :- S =.. [fsig, K, C|_], memberchk(K, [ctor, dtor]).
 cpp_op_type(T) :- cpp_rec_tag(T, _), !.
 cpp_op_type(T) :- catch(ccl_resolve_type(T, R), _, fail), cpp_enum_type(R, _).
 cpp_converts_out(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, operator(conv(_)), _, _, _) ; M = template(_, _, method(_, _, _, operator(conv(_)), _, _, _)) ), !.
+cpp_converts_out(C) :- catch('$cpp_mt'(C, operator(conv(_)), _, _), _, fail), !.
 cpp_converts_out(C) :- cpp_base_scope(C, B), cpp_converts_out(B), !.
 cpp_converts_out(C) :- cpp_generic_closure(C), !.   % A CAPTURELESS GENERIC LAMBDA'S CLOSURE converts to a pointer to function by its conversion template (1.6.31; [expr.prim.lambda.closure]/9, cpp_generic_closure/1): `apply([](auto v) { return v * 3; }, 5)' of `int apply(int (*)(int), int)' was 1.6.28's misfit, `no matching function for call to 'apply'' (`genericfp.cpp', found by 1.6.28's nets)
 %% ... A CONVERSION THAT IS NOT `explicit' AND TO NO CLASS (1.6.100; [dcl.init]/17.7, [class.conv.fct]/2, [over.match.conv]/1): a
@@ -3363,9 +3364,12 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
     nb_setval('$cpp_eval_abort', none), nb_setval('$cpp_eval_ce', on),
     (   catch(cpp_eval_construct(T, Twin, As, _), _, fail) -> nb_setval('$cpp_eval_ce', off), cpp_trace(consteval_ctor_checked(C))
     ;   nb_setval('$cpp_eval_ce', off), nb_current('$cpp_eval_abort', abort(Msg))
-    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, consteval_call_not_constant(C, Msg))   % at the statement's line, as clang++ names it
+    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( As = [A|_], catch(cpp_ce_arg_text(A, AT), _, fail) -> true ; AT = none ), nb_setval('$cpp_ce_arg', AT), cpp_refuse(L, consteval_call_not_constant(C, Msg))   % at the statement's line, as clang++ names it
     ;   cpp_trace(consteval_ctor_unevaluated(C)) ).
 cpp_ce_check(_, _, _).
+%% ... the constructor template's argument as clang++ deduces it from `const _Tp &', a literal's an array, for the driver's words of the call (1.6.214)
+cpp_ce_arg_text(A, T) :- ( cpp_string_literal(A, arr(N, E)) -> true ; cpp_arg_type(A, T0), ccl_unref(T0, T1), ( T1 = arr(N, E) -> true ; T1 = E ) ), ( cpp_strip_top(E, E1) -> true ; E1 = E ), ir_type_aka(E1, S),
+    ( nonvar(N) -> ( N = int(K) -> true ; K = N ), atomic_list_concat([S, '[', K, ']'], T) ; T = S ).
 %% ... two operands, A0 the value so far whose last operand is L (cpp_comma_last/2)
 cpp_comma_two(Ctx, A0, L, B, E) :- cpp_comma_operand(L), !, cpp_expr(Ctx, B, X), ( cpp_operator(',', L, [X], none, E0), E0 \== none -> cpp_comma_put(A0, E0, E) ; cpp_dropped(L, L1), cpp_comma_put(A0, L1, A1), E = comma(A1, X) ).
 cpp_comma_two(Ctx, A0, L, B, E) :- cpp_dropped(L, L1), cpp_expr(Ctx, B, X), ( cpp_comma_operand(X), cpp_operator(',', L, [X], none, E0), E0 \== none -> cpp_comma_put(A0, E0, E) ; cpp_comma_put(A0, L1, A1), E = comma(A1, X) ).

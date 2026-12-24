@@ -406,8 +406,6 @@ cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, 
 cpp_global_record_scalar(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), nonvar(I), compound(I), I \= init(_), I \= ctor(_), catch(cpp_dyn_scalar_type(T), _, fail),
         catch(( ccl_type_of(I, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ( cpp_class_of_type(IT, C0) -> ( cpp_closure_class(C0) -> true ; \+ cpp_converts_out(C0) ) ; ccl_record_type(IT) ) ), _, fail), \+ ( nonvar(C0), cpp_closure_class(C0), catch(ccl_resolve_type(T, TR), _, fail), ( TR = base(_, [bool]) ; TR = ptr(_, TF), catch(ccl_resolve_type(TF, fn(_, _, _)), _, fail) ) )
     ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_type_aka(IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
-%% ... a class with a conversion function, its own, a base's or a template, is asked where the value is made
-cpp_converts_out(C) :- ( catch('$cpp_mt'(C, operator(conv(_)), _, _), _, fail) -> true ; cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator(conv(_)), _, _, _), Ms) -> true ; cpp_direct_bases(C, Bs), member(B, Bs), cpp_converts_out(B) ), !.
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
 %% ... AND A CLASS OF PLAIN DATA THAT NO CONSTRUCTOR MAKES (1.6.172; [dcl.init.aggr]/1, [basic.start.dynamic]/1): a class with a member
 %% function, a base, or one that another class derives from is a class to the desugaring and no record of C's, and `Pt g = {f(), 3};'
