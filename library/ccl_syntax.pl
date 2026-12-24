@@ -1943,7 +1943,7 @@ ccl_collect_vars([], D, D, G, G, E, E).
 ccl_collect_vars([var(N, _, _)|Vs], D0, D, G0, G, E0, E) :- \+ atom(N), !, ccl_collect_vars(Vs, D0, D, G0, G, E0, E).   % C++: a member defined out of its class (Counter::made), the class step's
 ccl_collect_vars([var(_, fn(_, _, _), delete)|Vs], D0, D, G0, G, E0, E) :- !, ccl_collect_vars(Vs, D0, D, G0, G, E0, E).   % A DELETED FUNCTION TYPES NO CALL OF ITS NAME (0.201): the table keeps one type a name, and libc++'s poison pill `void make_error_code() = delete;' (std::__adl_only), noted first, answered `std::make_error_code(e)' with void
 ccl_collect_vars([var(_, fn(_, _, _), deleted(_))|Vs], D0, D, G0, G, E0, E) :- !, ccl_collect_vars(Vs, D0, D, G0, G, E0, E).   % ... and one deleted with its reason (0.257)
-ccl_collect_vars([var(N, Ty, _)|Vs], [N-Ty|D0], D, G0, G, E0, E) :- ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_vars(Vs, D0, D, G1, G, E1, E).
+ccl_collect_vars([var(N, Ty0, _)|Vs], [N-Ty|D0], D, G0, G, E0, E) :- ( ccl_lang(cpp), ccl_class_by_name(Ty0, Ty) -> true ; Ty = Ty0 ), ccl_collect_type(Ty0, G0, G1, E0, E1), ccl_collect_vars(Vs, D0, D, G1, G, E1, E).
 ccl_collect_typedefs([], T, T, G, G, E, E).
 ccl_collect_typedefs([var(N, Ty, _)|Vs], [N-Ty|T0], T, G0, G, E0, E) :- ccl_collect_type(Ty, G0, G1, E0, E1), ccl_collect_typedefs(Vs, T0, T, G1, G, E1, E).
 %% C++: AN UNNAMED ENUM THAT A TYPEDEF NAMES IS OF THAT NAME (1.6.111; [dcl.enum]/5, [dcl.typedef]/9): each enumerator of
@@ -2096,7 +2096,13 @@ ccl_declare_vars([]).
 ccl_declare_vars([var(N, _, _)|Ds]) :- \+ atom(N), !, ccl_declare_vars(Ds).
 ccl_declare_vars([var(_, fn(_, _, _), delete)|Ds]) :- !, ccl_declare_vars(Ds).   % a deleted function types no call of its name (0.201), as the bulk noter has it (ccl_collect_vars/7)
 ccl_declare_vars([var(_, fn(_, _, _), deleted(_))|Ds]) :- !, ccl_declare_vars(Ds).   % ... and one deleted with its reason (0.257)
-ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ccl_declare_vars(Ds).
+ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ( ccl_lang(cpp), ccl_class_by_name(T, T1) -> true ; T1 = T ), ccl_declare(N, T1), ccl_declare_vars(Ds).
+%% ... a class that its objects' declaration defines is named in their types (1.6.214): `struct T { int a = 4; } a; ... auto c = a;' took the
+%% definition itself for the type, `no viable conversion from 'base(...)' to 'T'', and decltype(a) was no class
+ccl_class_by_name(base(Q, [class(_, N, _, _)]), base(Q, [typedef(N)])) :- !, atom(N), N \== anon.
+ccl_class_by_name(base(Q, [E]), base(Q, [enum(N, none)])) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), !, atom(N), N \== anon, is_list(Es).   % `enum E { A } e = A; ... auto z = e;' made a second E in the block
+ccl_class_by_name(ptr(Q, T), ptr(Q, T1)) :- !, ccl_class_by_name(T, T1).
+ccl_class_by_name(arr(B, T), arr(B, T1)) :- ccl_class_by_name(T, T1).
 %% A C++ BLOCK'S STATIC OBJECT IS MARKED IN ITS FRAME (1.6.132), as the desugaring marks it in its own (0.197): `'$sl'(N)' beside
 %% the name, which a lambda's capture list asks (ccl_lambda_capture_fault/3). The innermost frame that declares the name says
 %% whether it is the static one (ccl_static_local/2)
