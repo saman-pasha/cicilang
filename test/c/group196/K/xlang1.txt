@@ -1,0 +1,1 @@
+int part(void) { return 7; }   /* a file whose name says no language: -x c */
