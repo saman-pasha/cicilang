@@ -359,9 +359,10 @@ ck_sys_fns(_) :- nb_setval('$ck_sys_fns', []).
 %% buffer is a move, its read of one by value a move out, its drop drops each element (ccllib_element/3 marks the
 %% instance trusted(N)). The program's calls of it are checked by its signature, as every call is
 ck_trusted_fn(Name) :- ccl_lang(cpp), ck_implicit_assign_fn(Name), !.   % ... and a class's implicit assignment (1.6.196), whose body the program did not write: it copies what a struct's assignment copies, `a borrow stored where it cannot be followed: '$src'' over a class with a plain pointer
+ck_trusted_fn(Name) :- ccl_lang(cpp), ck_implicit_copy_fn(Name), !.   % ... its implicit copy and move constructors too: `struct P { const char *n; std::string s; }; P b = a;' (1.6.196); the new object holds what its source holds (ck_flow_store/4)
 ck_trusted_fn(Name) :- atom(Name), nb_current('$ccl_instances', Is), member(trusted(N), Is), atom_concat(N, '_', P), sub_atom(Name, 0, _, _, P), !.
-ck_trusted_fn(Name) :- ccl_lang(cpp), atom(Name), catch('$cpp_implicit_copy'(C, move, Name), _, fail), cpp_cloned_class(C), !.   % ... and the implicit move of one that holds an instance's object, which empties the source (1.6.214)
 ck_implicit_assign_fn(N) :- atom(N), catch('$cpp_implicit_assign'(_, _, N), _, fail), !.
+ck_implicit_copy_fn(N) :- atom(N), catch('$cpp_implicit_copy'(_, _, N), _, fail), !.
 
 %% ---- state: frames of Key-State, innermost first; with each frame its defers ----------
 ck_function(L, Ret, Name, Params0, Body0) :-
@@ -1821,6 +1822,7 @@ ck_fresh_value(V) :- V \== none, V \= init(_), V \= assign(_, _, _), \+ ck_null(
 %% A LOCAL RECORD'S VALUE IS NO NEW MEMORY (1.6.127): `struct tok w = u;' was `no owner behind: 'w'' -- a copy holds what its
 %% source holds (ck_borrows_from/3 of a holder), or static storage and nulls. No rule of static storage asks this: a
 %% record that holds a parameter's borrow is no static result (ck_return_static/1)
+ck_local_record(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), findall(V, ( member(I, Is), ck_tmp_member(I, N, V) ), Vs), Vs \== [], \+ ( member(V1, Vs), ck_fresh_value(V1) ), !.   % ... an object that the desugaring makes in a block, no member of it given new memory (1.6.196)
 ck_local_record(id(N)) :- atom(N), ck_is_local(N), ck_local_type(N, T), \+ ck_is_pointer_type(T), \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_plain_read(id(N)).
 %% A VOID VALUE IS NO NEW MEMORY (1.6.14): `int *p = f();' and `char *p = (char *)f();' over `void f(void)' have no value,
 %% which the lowering refuses at the line in clang's words (ir_void_check/3, ir_void_cast/2); the local was loose, and the
@@ -2058,6 +2060,7 @@ ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is),
 %% arguments borrow, the closure's captures among them
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is), atom(N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, _), Vs),
     member(expr(_, call(id(F), [addr(id(N))|As])), Is), atom(F), cpp_library_function(F), ck_lib_handed(As, none, St, P), !.
+ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), member(I, Is), ck_tmp_member(I, N, V), ck_borrows_from(V, St, P), !.   % AN AGGREGATE OR A CLOSURE THAT THE DESUGARING MAKES MEMBER BY MEMBER (1.6.196): `[p, s]' of a pointer and a class's value held the borrow of p, as the compound literal of `[p]' does, and was `no owner behind: 'l''
 ck_borrows_from(stmt_expr(B), St, P) :- ck_block_value(B, E), !, ck_borrows_from(E, St, P).   % ... a block of declarations alone, then its value (1.6.22)
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, E)], Is), !, ck_borrows_from(E, St, P).
 ck_borrows_from(alloc(_, _, Call), St, P) :- !, ck_borrows_from(Call, St, P).   % A NEW-EXPRESSION'S BLOCK borrows what its allocation function's result borrows (0.202): an arena's `void *operator new(std::size_t, Arena &a) tie a' hands back memory of `a'
@@ -2108,6 +2111,8 @@ ck_borrows_from(call(id(F), Args), St, P) :- ccl_lang(cpp), atom(F), cpp_library
 ck_borrows_from(call(id(F), [A0|_]), St, P) :- ck_ccl_borrowing_fn(F, _), ck_ccl_holder(A0, Obj), ck_path_root(Obj, R), !, ( ck_held_borrow(St, R, P0) -> P = P0 ; ck_borrow_of(R, St, P) ).   % an element read out of a ccllib instance of borrows: what it holds (1.6.153, ck_ccl_borrowing_fn/2)
 ck_borrows_from(call(id(F), As), St, P) :- atom(F), ck_library_place(F, As, A), !, ck_borrows_from(A, St, P).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3)
 ck_borrows_from(call(F, Args), St, P) :- ck_callee_sig(F, fn(R, _, _)), \+ ck_own_type(R), ck_call_tie(call(F, Args), St, P0), !, ck_tied_own(call(F, Args), St, P0, P).
+ck_tmp_member(expr(_, assign('=', member(id(M), _), V)), N, V) :- M == N.
+ck_tmp_member(expr(_, bind_ref(member(id(M), _), V)), N, addr(V)) :- M == N.
 %% A STATEMENT EXPRESSION OF DECLARATIONS ALONE, THEN ITS VALUE, GIVES THAT VALUE WITH EACH LOCAL'S INITIALIZER IN ITS PLACE
 %% (1.6.22): nothing in the block changes a local after its declaration, so `({ const char *t = pick(1); t ? t : "none"; })'
 %% is `pick(1) ? pick(1) : "none"' to the check -- static storage where pick's every return is, a borrow where its value
@@ -4819,6 +4824,9 @@ ck_expr(call(id(F), Args), St0, St) :- nb_current('$ccl_ovl', Os), Os \== [], cc
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
 ck_expr(call(id(F), [A0, B]), St0, St) :- ccl_lang(cpp), ck_implicit_assign_fn(F), !, ( A0 = addr(A) -> true ; A = deref(A0) ), ( ck_cloned_members(F, Ns) -> ck_plain_call(F, [A0, B], St0, St1), ck_members_assigned(Ns, A, B, St1, St) ; ck_expr(assign('=', A, B), St0, St) ).   % A CLASS'S IMPLICIT ASSIGNMENT IS THE ASSIGNMENT OF THE WHOLE OBJECT (1.6.196): what it holds follows it as a struct's does
+ck_expr(call(id(F), [addr(id(N)), B]), St0, St) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_is_local(N), !, ( ck_cloned_members(F, Ns) -> ck_strip_move(B, E), ck_plain_call(F, [addr(id(N)), B], St0, St1), ck_members_assigned(Ns, id(N), E, St1, St) ; ck_expr(assign('=', id(N), B), St0, St) ).   % ... and its implicit copy constructor a declaration's initialization of a local by the whole object (1.6.196)
+ck_expr(call(id(F), [D, B]), St0, _) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_strip_move(B, E), ck_path(E, P), ck_under_states(St0, P, Ps), member(_-borrow(X), Ps), ck_short_lived(X), !,   % ... elsewhere, in new memory, a member's or an element's place, what a local's end would leave dangling is not stored
+    ck_fail(borrow_stored, X, call(id(F), [D, B])).
 ck_expr(call(id(F), [addr(E)]), St0, St) :- ck_lib_dtor(F), !, ck_temp_ended(F, [addr(E)], St0, St).   % a library object's destructor reads nothing it holds (0.216)
 ck_expr(call(id(F), [A0|As]), St0, St) :- ck_lib_replacing(F, A0, St0, Obj), !,   % what it held replaced: not read (0.216)
     ( A0 = addr(P0), ck_path(P0, _) -> St0a = St0 ; ck_expr(A0, St0, St0a) ), ck_args_(As, id(F), 2, St0a, St1), ck_throw_point(id(F), St1), ck_lib_replace(Obj, F, [A0|As], St0, St1, St).
@@ -4925,7 +4933,7 @@ ck_expr(_, St, St).
 ck_plain_call(F, Args, St0, St) :- ck_cb_args(F, Args, ArgsW), ck_args(ArgsW, id(F), St0, St1b), ck_ccl_clear(F, Args, St1b, St1a), ck_cb_points(F, Args, St1a), ck_throw_point(id(F), Args, St0, St1a), ck_jump_call(F, Args, St1a, St1j), ck_sj_after(F, St1j, St1k), ck_async_arm(F, Args, St1k, St1), ck_lib_store(F, Args, St1, St2), ck_flow_store(F, Args, St2, St3a), ck_fl2_store(F, Args, St3a, St3), ck_lib_free_store(F, Args, St3, St4), ck_el_call(id(F), Args, St4, St5), ck_temp_ended(F, Args, St5, St).   % what a library object is handed it holds (0.216), what a function of the program or a free library function stores (0.217)
 %% THE IMPLICIT ASSIGNMENT OF A CLASS THAT HOLDS AN INSTANCE'S OBJECT (1.6.214; cpp_clone_of/2) drops the object's old instances and
 %% stores clones: a call that may replace what the object owns, and each other member assigned as a struct's is
-ck_cloned_members(F, Ns) :- '$cpp_implicit_assign'(C, _, F), cpp_holds_owners(base([], [typedef(C)])), !, cpp_class(C, cls(_, Data, _, _, _, _)),
+ck_cloned_members(F, Ns) :- ( '$cpp_implicit_assign'(C, _, F) -> true ; '$cpp_implicit_copy'(C, _, F) ), cpp_holds_owners(base([], [typedef(C)])), !, cpp_class(C, cls(_, Data, _, _, _, _)),
     findall(N, ( member(member(T, N, _), Data), atom(N), N \== '$vptr', N \== anon, \+ cpp_holds_owners(T) ), Ns).
 ck_members_assigned([], _, _, St, St).
 ck_members_assigned([N|Ns], A, B, St0, St) :- ck_expr(assign('=', member(A, N), member(B, N)), St0, St1), ck_members_assigned(Ns, A, B, St1, St).
@@ -5557,7 +5565,22 @@ ck_c_conv_text(R, T) :- compound(R), arg(1, R, Q), is_list(Q), findall(X, ( memb
 ck_c_conv_text(_, '').
 ck_c_as_text(Q, T) :- is_list(Q), member(gattr(as(N)), Q), !, atomic_list_concat(['__attribute__((address_space(', N, ')))'], T).   % clang's address_space (1.6.196, ccl_as_take/2)
 ck_c_bound_text(int(K), K) :- !.
+ck_c_bound_text(vla(V), K) :- !, ( nb_current('$ir_vla_src', L), memberchk(V-B, L) -> ck_c_bound_text(B, K) ; K = '' ).
+ck_c_bound_text(E, K) :- ck_c_expr_text(E, 0, K), !.
 ck_c_bound_text(_, '').
+%% ... A VARIABLE LENGTH ARRAY'S BOUND AS IT IS WRITTEN (1.6.214; clang's type printer), `int[n]', `int (*)[n + 1]', from the expression that
+%% the lowering keeps beside the register that holds its value ('$ir_vla_src', ir_vla_values/2); a form that is not written here gives `[]',
+%% as every one did
+ck_c_expr_text(id(N), _, N) :- atom(N), \+ sub_atom(N, 0, 1, _, '$').
+ck_c_expr_text(int(K), _, K) :- integer(K).
+ck_c_expr_text(call(F, As), _, T) :- ck_c_expr_text(F, 20, FT), findall(AT, ( member(A, As), ck_c_expr_text(A, 0, AT) ), Ts), length(As, N), length(Ts, N), atomic_list_concat(Ts, ', ', AT1), atomic_list_concat([FT, '(', AT1, ')'], T).
+ck_c_expr_text(index(A, I), _, T) :- ck_c_expr_text(A, 20, AT), ck_c_expr_text(I, 0, IT), atomic_list_concat([AT, '[', IT, ']'], T).
+ck_c_expr_text(arrow(A, M), _, T) :- atom(M), ck_c_expr_text(A, 20, AT), atomic_list_concat([AT, '->', M], T).
+ck_c_expr_text(member(A, M), _, T) :- atom(M), ck_c_expr_text(A, 20, AT), atomic_list_concat([AT, '.', M], T).
+ck_c_expr_text(E, _, T) :- member(E-Op, [postinc(A)-'++', postdec(A)-'--']), !, ck_c_expr_text(A, 20, AT), atom_concat(AT, Op, T).
+ck_c_expr_text(E, P, T) :- member(E-Op, [preinc(A)-'++', predec(A)-'--', deref(A)-'*', neg(A)-'-']), !, ck_c_expr_text(A, 15, AT), ( P > 15 -> atomic_list_concat(['(', Op, AT, ')'], T) ; atom_concat(Op, AT, T) ).
+ck_c_expr_text(bin(Op, A, B), P, T) :- member(P1-Ops, [13-['*', '/', '%'], 12-['+', '-'], 11-['<<', '>>']]), memberchk(Op, Ops), !, P2 is P1 + 1, ck_c_expr_text(A, P1, AT), ck_c_expr_text(B, P2, BT),
+    ( P > P1 -> atomic_list_concat(['(', AT, ' ', Op, ' ', BT, ')'], T) ; atomic_list_concat([AT, ' ', Op, ' ', BT], T) ).
 %% ... a pointer's declarator and its glyph: `*', and `^' of Apple's block pointer, `void (^)(void)' as clang spells it (1.6.14),
 %% where its term was printed; an array or a function under one takes the parentheses, `int (*)[2]'
 ck_c_ptr_glyph(ptr(Q, T), Q, T, '*').

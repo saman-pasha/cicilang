@@ -30,6 +30,7 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
     VP = ptr([], base([], [void])), ccl_gensym('$exn', X), ccl_declare(X, VP),
     cpp_new_at([id(X)], T, Args, NewE), ( Args == [nullptr] -> R = rtti(ext('_ZTIDn')) ; cpp_rtti_of_type(T, R) ),   % `throw nullptr' throws a std::nullptr_t (0.180), which a pointer handler catches as null
     ( cpp_class_of_type(T, C), cpp_dtor(C, DName) -> D = id(DName) ; D = nullptr ).
+cpp_expr(Ctx, arrow(this, N), arrow(id(this), N)) :- atom(N), cpp_closure_this(Ctx, _), \+ ( cpp_fsig_now(fsig(member, C, operator('()'), _, _, _, _, _)), C == Ctx ), cpp_class_l(Ctx, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.   % every member of it in its own copy, assignment and destruction (1.6.196): `[this, q]' over a class's value
 cpp_expr(Ctx, arrow(this, '$this'), arrow(id(this), '$this')) :- cpp_closure_this(Ctx, _), !.   % the closure's OWN member holding the captured object, named by a generated body (its destructor's, its copy's): the closure's this, never the enclosing object's (0.101)
 cpp_expr(Ctx, arrow(this, N), arrow(id(this), N)) :- atom(N), cpp_closure_this(Ctx, _), nb_current('$cpp_fsig', F), cpp_closure_special(F, Ctx), cpp_class_l(Ctx, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.   % ... and a capture in the closure's own destructor and copy (1.6.196): `[name = name, this]' destroyed the enclosing object's `name', and its own never
 cpp_expr(Ctx, this, E) :- cpp_closure_this(Ctx, _), !, cpp_closure_object([], E).      % inside a lambda that captured it, `this' is the enclosing object's address
@@ -272,6 +273,7 @@ cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
 cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_expr_logic(Ctx, Op, A1, B, E).
+cpp_expr(Ctx, comma(A, B), E) :- cpp_comma_overloaded(A), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), ( ( cpp_comma_operand(A1) ; cpp_comma_operand(B1) ) -> catch(cpp_operator(',', A1, [B1], comma(A1, B1), E), error(not_lowered(no_operator(',')), _), E = comma(A1, B1)) ; E = comma(A1, B1) ).   % AN OVERLOADED COMMA ([over.match.oper]/9; 1.6.196): `(v, 5)' over `V operator,(int)' was the int
 cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_null_operands(Op, A1, B1), cpp_ptr_operands(Op, A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
 %% A COMMA WITH AN OPERAND OF A CLASS OR AN ENUMERATION IS ITS operator, WHERE ONE TAKES IT ([over.match.oper]/2, /9; 1.6.196): `m, 42;' over a
 %% member `operator,(int)' and `(a, b)' over a free one were the built-in comma, with no word. Else a prvalue of a class on the right is
@@ -594,6 +596,8 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ->  cpp_int_ptr_term(Site, K, ptr_int, TA, B, TB, W)
     ;   cpp_enum_place(RA, EA), \+ cpp_enum_kept(B, RA, RB), cpp_enum_misfit(B, RB, EA, TB, TB1)   % ... AN INTEGER, A FLOATING VALUE OR ANOTHER ENUMERATION FOR AN ENUMERATION'S PLACE (1.6.106)
     ->  cpp_enum_words_value(B, B1), cpp_int_ptr_term(Site, other, int_enum, TA, B1, TB1, W0), cpp_enum_bare_words(W0, W)
+    ;   cpp_scoped_misfit(RA, RB)   % ... A SCOPED ENUMERATION'S VALUE FOR AN ARITHMETIC PLACE (1.6.196; [conv.integral]/1, [dcl.enum]/10): `int x = E::X;' built
+    ->  cpp_scoped_words_value(B, B1), cpp_int_ptr_term(Site, other, int_enum, TA, B1, TB, W0), cpp_enum_bare_words(W0, W)
     ;   RA = ptr(_, _), RB = base(_, _), ccl_is_integer(RB), \+ cpp_null_literal(B), \+ cpp_ptr_sum_guess(B)
     ->  cpp_int_ptr_term(Site, ptr, int_ptr, TA, B, TB, W)
     ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB), cpp_pointees_misfit(PA, PB)   % ... A POINTER TO ANOTHER TYPE (1.6.28; [conv.ptr])
@@ -626,6 +630,9 @@ cpp_enum_source(cond(_, X, Y), _, EA) :- cpp_enum_arm(X, EA), cpp_enum_arm(Y, EA
 cpp_enum_source(comma(_, Y), _, EA) :- cpp_enum_arm(Y, EA), !.
 cpp_enum_words_value(id(N), int(0)) :- atom(N), ccl_enumerator_tag(N, _), !.   % an enumerator is a prvalue ([expr.prim.id.unqual]/3), `an rvalue of type 'N''
 cpp_enum_words_value(B, B).
+%% a scoped enumeration's type beside an arithmetic one; its enumerator is a prvalue
+cpp_scoped_misfit(RA, RB) :- RB = base(_, [X]), compound(X), ( X = enum_class(_, _) -> true ; X = enum(Tag, _), catch(ccl_scoped_enum(Tag), _, fail) ), \+ cpp_enum_place(RA, _), RA = base(_, S), is_list(S), ( ccl_is_integer(RA) -> true ; ccl_is_float(RA) -> true ; memberchk(bool, S) ).
+cpp_scoped_words_value(B, B1) :- ( B = scoped(_, _) -> B1 = int(0) ; cpp_enum_words_value(B, B1) ).
 cpp_enum_arm(X, EA) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), cpp_enum_source(X, R, EA), !.
 %% ... WHAT THE RULE KEEPS BESIDE (mended before the chain, over the net's fixtures): an anonymous enumeration's place, which no
 %% name of clang++'s words names (cpp_enum_place/2); a class's own enumerator, in the class or in its member's declaration, which
@@ -1416,6 +1423,8 @@ cpp_items_cover(N, K) :- K > 0, catch(ccl_const_eval(N, V), _, fail), integer(V)
 cpp_new_items(Items, T, P, Placed, K) :- cpp_new_items_(Items, T, P, none, 0, Placed, K).   % a placement array new's: no count of the elements built
 cpp_new_items(Items, T, P, Bt, Placed, K) :- cpp_new_items_(Items, T, P, Bt, 0, Placed, K).
 cpp_new_items_([], _, _, _, K, [], K).
+cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, '$cpp_make'(index(id(P), int(K0)), T, V))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), V \= init(_), cpp_class_of_type(T, C), cpp_has_ctors(C),   % an item that is a prvalue of the element's class is the element (1.6.196)
+    ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_raw_made(Cx, V, C), !, K1 is K0 + 1, ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
 cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, new_at([addr(index(id(P), int(K0)))], new(T, As)))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), ( V = init(Sub) -> findall(X, member(item(_, X), Sub), As) ; As = [V] ),
     ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), K1 is K0 + 1, cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
 %% `new T[n]' OF A SCALAR OR OF A CLASS WITH NOTHING TO RUN (0.202): the array allocation function's block over n elements; `new T[n]()'
@@ -1778,6 +1787,7 @@ cpp_call(_, scoped(Path, M), As, _) :- atom(M), cpp_scope_class(Path, C), \+ cpp
 %% and `ov(3)' beside `int (*ov)(int) = dbl;' called the file's `ov(int)', where a name of one function only went to the
 %% local by the lowering's choice alone (cpp_local_fn_pointer/1)
 cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_local_fn_pointer(F), !, cpp_call_value(Ctx, id(F), As, E).
+cpp_call(Ctx, id(F), As, E) :- atom(F), cpp_blk_defaults(F, As, As1), !, cpp_call(Ctx, id(F), As1, E).   % ... and a block's declaration of a function gives its own defaults (1.6.196, cpp_blk_defaults/3)
 %% THE DROP OF A STRUCT OF NO TAG AND NO TYPEDEF (1.6.147, library(ccl_syntax)'s ccl_sdrop_key/4) is the read's own call over the
 %% object's address: each `struct { ... }' is a type of its own in C++, the drop's parameter's another than the object's, and no
 %% overload fitted it
@@ -1990,7 +2000,7 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% whose result is a Box, are clang++'s `no viable conversion from 'Tag' to 'Box<int>'' and `no viable conversion from returned
 %% value of type 'Tag' to function return type 'Box''. Each built, the value converted twice. A class with a constructor
 %% template, whose deduction takes the value as it is, is never asked
-cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_misfit(C, A), !,
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) ), !,
     cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(K, AS, CS), Ns, W), cpp_refuse(L, W).
 cpp_copy_init_users(_, _, _, _).
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
@@ -2002,6 +2012,9 @@ cpp_copy_init_conv(I, T, C, [A], [A1]) :- I \= ctor(_), I \= init(_), I \== none
 cpp_copy_init_conv(I, T, C, [A], [A1]) :- ( I = ctor([_]) -> true ; I = init([item([], _)]) ), cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ cpp_ctor_takes_class(C, D),   % ... and a DIRECT-initialization where no
     cpp_no_ctor_converts(C, A, D), catch(cpp_conv_result(D, T, _), _, fail), catch(cpp_conv_to(A, T, A1), _, fail), A1 \== A, !.             % converting constructor takes the value at all, its copy constructor's argument ([dcl.init]/17.6.2): `Plain p(Conv{});', `new Plain(Conv{})'
 cpp_copy_init_conv(_, _, _, As, As).
+%% ... a scalar that only an explicit constructor of the program's class takes (1.6.196; [class.conv.ctor]/2): `A a = 5;' over `explicit A(int)' was made by it
+cpp_explicit_alone(C, A) :- \+ cpp_lib_class(C), A \== nullptr, A \= init(_), \+ '$cpp_mt'(C, ctor, _, _), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, R), _, fail), ( ccl_is_arith(R) -> true ; R = ptr(_, _) ),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1), Ps \== [], !, \+ catch(cpp_converting_ctor(C, A), _, fail).
 %% no constructor of the class takes the value: none by a converting constructor's test, or, in the program's classes, none whose
 %% parameter the value's class converts to (1.6.196): `A a(c);', `A a{c};', `new A(c)', `A(c)' and `static_cast<A>(c)' over `A(int)'
 %% and `Cv::operator A()' take the conversion's object, as `A a = c;' does -- the test by the arguments' fit took A(int), and the
@@ -2462,7 +2475,8 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
     ;   RT = ptr(_, P0), A \= str(_), \+ cpp_void_null(A), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) )
     ->  ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
     ;   cpp_enum_place(RT, EP), \+ cpp_enum_kept(A, RT, RA), cpp_enum_misfit(A, RA, EP, AT, AT1)   % ... AN INTEGER FOR AN ENUMERATION'S PARAMETER (1.6.106), cpp_enum_misfit/5's rule
-    ->  ir_type_aka(PT, RS0), ir_type_aka(AT1, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), cpp_enum_words_value(A, A1), ( cpp_lvalue(A1) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS) ).
+    ->  ir_type_aka(PT, RS0), ir_type_aka(AT1, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), cpp_enum_words_value(A, A1), ( cpp_lvalue(A1) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
+    ;   cpp_scoped_misfit(RT, RA) -> ir_type_aka(PT, RS0), ir_type_aka(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), cpp_scoped_words_value(A, A1), ( cpp_lvalue(A1) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS) ).
 %% ... AND ANY OTHER THAT THE CANDIDATES' TEST TELLS (1.6.196, cpp_cand_arg/6): a class that nothing converts the argument to, by value and by
 %% a const reference, an rvalue reference for an lvalue and a class reference that drops a const -- `s.m(t)' over `m(Plain)' was `no
 %% member named 'm' in 'S'', and `s.r(i)' over `r(int &&)' built
@@ -3252,6 +3266,7 @@ cpp_addressable(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), ( R = 
 cpp_temporary(_, C, [A], E) :- cpp_own_prvalue(A, C), !, E = A.
 cpp_temporary(T, C, As, _) :- nb_getval('$cpp_in_lib', no), cpp_temp_fault(T, C, As, W), !, cpp_refuse_stmt(W).
 %% a temporary of the class: constructed in a statement expression, its value the last expression
+cpp_temporary(_, C, [E], E) :- nb_getval('$cpp_in_lib', no), cpp_own_prvalue(E, C), !.   % `T(T(7))': a prvalue of the class is the temporary ([class.copy.elision]/1; 1.6.196), which was moved into another
 cpp_temporary(T, C, [A], E1) :- cpp_class_of_type_of(A, D), D \== C, cpp_no_ctor_converts(C, A, D), cpp_conv_to(A, T, E1), E1 \== A, !.   % `__self_view(__str)': the class has no constructor taking the argument, and the argument's class CONVERTS to it -- the operator's result is the temporary ([over.match.copy])
 cpp_temporary(_, C, [A], _) :- atom(C), cpp_dtor(C, _), cpp_lvalue(A), cpp_temp_copy([A], C), \+ cpp_written_copy_ctor(C), \+ cpp_cloned_class(C), cpp_holds_owners(base([], [typedef(C)])), !,
     cpp_refuse(0, copy_of_a_class_with_destructor(C)).   % ... whose copy nothing makes (1.6.214): two owners of one block, and `take(S(a))' ended in a double free
@@ -3311,7 +3326,11 @@ cpp_comma_put(comma(D, B), X, comma(D, Y)) :- !, cpp_comma_put(B, X, Y).
 cpp_comma_put(_, X, X).
 cpp_comma_operand(X) :- cpp_op_operand(X), !.
 cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
+cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(once(ccl_resolve_type(T1, base(_, [S]))), _, fail), compound(S).   % a class, a plain struct or an enumeration
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
+cpp_comma_overloaded(_) :- cpp_free_operator(',', [_, _], N), ( catch('$cpp_fn'(N, _, _, _, _), _, fail) -> true ; catch('$cpp_tmplh'(N, _, _, _), _, fail) ), !.
+cpp_comma_overloaded(A) :- catch(cpp_class_of_type_of(A, C), _, fail), cpp_has_member(C, operator(',')).
+cpp_own_prvalue(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), cpp_class_of_type_of(id(T), C) ), !.
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
     ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
@@ -3319,7 +3338,7 @@ cpp_operator(Op, A, Args, Plain, E) :-
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
     ;   cpp_free_operator_call(Op, A, Args, E0)
-    ->  cpp_copies(E0, E)
+    ->  ( cpp_builtin_beats(Op, A, Args, Plain, E0, E1) -> E = E1 ; cpp_copies(E0, E) )
     ;   cpp_enum_operator_call(Op, A, Args, E0)
     ->  cpp_copies(E0, E)
     ;   cpp_relops_call(Op, A, Args, E0)
@@ -3374,6 +3393,13 @@ cpp_builtin_via_conv(A, [B], bin(Op, _, _), bin(Op, A1, B1)) :- memberchk(Op, ['
     ( KA \== KB -> true ; Op \== '+' ), !.
 cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, pos, bitnot]), cpp_scalar_conv(A, A1), E =.. [F, A1].
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
+%% ... AND BEFORE A FREE OPERATOR THAT CONVERTS THE ARITHMETIC OPERAND TO A CLASS (1.6.196; [over.best.ics], [over.match.oper]/3.3): `2.0 * n' over `N', which converts to double, took `V operator*(const V &, int)' for its V(int), and
+%% printf read a V for a double. The built-in one is better in that operand; where the free one takes the class operand as it is, no candidate is the best, clang++'s `use of overloaded operator '+' is ambiguous'
+cpp_builtin_beats(Op, A, [B], Plain, call(id(F), _), E) :- nb_getval('$cpp_in_lib', no), atom(F), ccl_declared(F, fn(_, [P1, P2], _)), cpp_param_t(P1, T1), cpp_param_t(P2, T2),
+    ( cpp_arith_operand(A), \+ cpp_arith_operand(B) -> Tx = T1, Tc = T2, X = B ; cpp_arith_operand(B), \+ cpp_arith_operand(A), Tx = T2, Tc = T1, X = A ),
+    ccl_unref(Tx, Ty), cpp_class_of_type(Ty, _), cpp_builtin_via_conv(A, [B], Plain, E), cpp_class_of_type_of(X, C),
+    ( ccl_unref(Tc, Td), cpp_class_of_type(Td, D), ( D == C ; cpp_derives(C, D) ) -> ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)) ; true ), !.
+cpp_arith_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ cpp_class_of_type(T1, _), catch(once(ccl_resolve_type(T1, R)), _, fail), ccl_is_arith(R).
 cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_result(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A -> K = ptr ; cpp_scalar_conv(A, A1), K = int ).
 cpp_sub_operand(nullptr, nullptr, ptr) :- !.
 cpp_sub_operand(A, A, K) :- ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), ( ( T = ptr(_, _) ; T = arr(_, _) ) -> K = ptr ; ccl_is_integer(T) -> K = int ).

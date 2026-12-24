@@ -475,7 +475,7 @@ cpp_capture_how(ref, CT, ref(CT1)) :- ccl_unref(CT, CT1).
 %% `[=] { return [=] { return a * b; }(); }' named the outer closure's members, which are no locals, so the inner lambda captured
 %% nothing and its body met `undeclared(a)'. The member is read as the body reads it (`this->a'), its type unreferenced.
 %% `lambdanest.cpp'.
-cpp_capturable(_, N, CT) :- cpp_local(N), !, ccl_type_of(id(N), CT).
+cpp_capturable(_, N, CT) :- cpp_local(N), !, ccl_type_of(id(N), CT0), ( CT0 = arr(_, E), ccl_arr_param(N) -> CT = ptr([], E) ; CT = CT0 ).
 cpp_capturable(Ctx, N, CT) :- atom(Ctx), Ctx \== none, atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_closure_class(Ctx), cpp_data_member(Ctx, N, Hops),
     cpp_access(id(this), N, Hops, E), ccl_type_of(E, CT0), ccl_unref(CT0, CT).
 %% AN INIT-CAPTURE ([expr.prim.lambda.capture]/6), C++14's `[n = e]' and `[&r = e]': a member named by the capture,
