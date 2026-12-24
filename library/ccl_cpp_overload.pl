@@ -482,6 +482,25 @@ cpp_not_abstract(C) :- ( nb_current('$cpp_base_ctor', yes) -> true   % a BASE su
 %% asked only for a slot nothing implements, and the pure declaration counts as its implementation since 0.99, so
 %% `std::is_abstract_v' was false for every class -- test/cpp/run/abstracttrait.cpp)
 cpp_abstract_class(C) :- cpp_class_l(C, cls(_, _, _, _, Slots)), member(slot(M, K, _, _, _), Slots), ( \+ cpp_slot_impl(C, M, K, _) ; cpp_slot_pure(C, M, K) ), !.
+%% ... AND A PURE FUNCTION OF A LATER OR A VIRTUAL BASE, which no slot of the class's own table holds ([class.abstract]/4; 1.6.214): `struct Y { virtual void y() =
+%% 0; }; struct D : X, Y { }; D d;' and `struct W : virtual V' were made with no word, their table's place null; the program's classes
+cpp_abstract_class(C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), cpp_virtual_later(C, 12), cpp_virtuals(C, 12, Es), memberchk(e(_, _, _, pure), Es), !.
+cpp_virtual_later(C, D) :- D > 0, ( '$cpp_vbase'(C) -> true ; '$cpp_extra'(C, [_|_]) -> true ; cpp_class_l(C, cls(B, _, _, _, _)), atom(B), B \== none, D1 is D - 1, cpp_virtual_later(B, D1) ), !.
+%% the virtual functions of a class with their final overriders, e(Key, Name, Line, pure or impl): its bases' in their order, each replaced where
+%% the class declares it again ([class.virtual]/2), then its own; a function of one name and count of parameters is one whatever its types' words are, as a slot's is
+%% (cpp_slot_method/6)
+cpp_virtuals(C, D, Es) :- D > 0, D1 is D - 1, cpp_class(C, cls(_, _, Ms, _, _, _)), !, ( catch(cpp_direct_bases(C, Bs), _, fail) -> true ; Bs = [] ), cpp_virtuals_of(Bs, D1, [], Es0),
+    findall(m(k(N, A, K, Q), L, V, P), ( member(method(L, Qs, _, N, Ps, _, _), Ms), length(Ps, A), ( catch(cpp_in_class(C, cpp_params_key(Ps, K0)), _, fail) -> K = K0 ; K = Ps ), ( memberchk(const, Qs) -> Q = const ; Q = plain ),
+                                                  ( memberchk(virtual, Qs) -> V = yes ; V = no ), ( memberchk(pure, Qs) -> P = pure ; P = impl ) ), Os), cpp_virtuals_own(Os, Os, Es0, Es).
+cpp_virtuals(_, _, []).
+cpp_virtuals_of([], _, Es, Es).
+cpp_virtuals_of([B|Bs], D, Es0, Es) :- ( atom(B) -> cpp_virtuals(B, D, Es1) ; Es1 = [] ), findall(E, ( member(E, Es1), \+ memberchk(E, Es0) ), Es2), append(Es0, Es2, Es3), cpp_virtuals_of(Bs, D, Es3, Es).
+cpp_virtuals_own([], _, Es, Es).
+cpp_virtuals_own([m(K, L, V, P)|Os], All, Es0, Es) :- K = k(N, A, _, _),
+    (   memberchk(e(K, _, _, _), Es0) -> K1 = K ; findall(K2, ( member(e(K2, _, _, _), Es0), K2 = k(N, A, _, _) ), [K1|Ks]), \+ ( member(K3, Ks), K3 \== K1 ), findall(x, member(m(k(N, A, _, _), _, _, _), All), [_]) -> true ; K1 = none ),
+    (   K1 == none -> ( ( V == yes ; P == pure ) -> append(Es0, [e(K, N, L, P)], Es1) ; Es1 = Es0 )
+    ;   findall(E, ( member(E0, Es0), ( E0 = e(K4, _, _, _), K4 == K1 -> E = e(K, N, L, P) ; E = E0 ) ), Es1) ),
+    cpp_virtuals_own(Os, All, Es1, Es).
 cpp_base_ctor(B, BArgs, BName) :- nb_setval('$cpp_base_ctor', yes),
     ( catch(cpp_ctor(B, BArgs, BName), E, ( nb_setval('$cpp_base_ctor', no), throw(E) )) -> nb_setval('$cpp_base_ctor', no) ; nb_setval('$cpp_base_ctor', no), fail ).
 %% ... and a data member's, whose words name the field (1.6.214, cpp_ctor_open/2)
@@ -1111,7 +1130,11 @@ cpp_plain_params_seq([P|Ps], [P|Qs]) :- cpp_plain_params_seq(Ps, Qs).
 cpp_this_type(C, Quals, T) :- cpp_this_type(C, Quals, [], T).
 %% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2)
 cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(volatile, Quals), nb_getval('$cpp_in_lib', no) -> Q1 = [volatile|Marks] ; Q1 = Marks ), ( memberchk(const, Quals) -> Q = [const|Q1] ; Q = Q1 ).   % a volatile method's this points to a volatile object ([class.this]/1, 1.6.152): its calls of the class's members choose the volatile overloads
-cpp_refuse(L, What) :- ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
+cpp_refuse(L, What) :- ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), ( cpp_pure_word(What, C) -> cpp_pure_note(C) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
+%% ... an abstract class's with the pure functions that make it one, for clang's notes (1.6.214, dr_en/3): the class is gone where the error is said
+cpp_pure_word(W, C) :- compound(W), functor(W, F, _), memberchk(F, [abstract_var, abstract_array, abstract_field, abstract_param, abstract_new]), nb_getval('$cpp_in_lib', no), ( W = abstract_field(_, C) -> true ; arg(1, W, C) ), atom(C).
+cpp_pure_note(C) :- ( catch(( cpp_pure_class_name(C, N), cpp_virtuals(C, 12, Es), findall(p(Mt, L), ( member(e(_, M, L, pure), Es), dr_method_name(M, Mt) ), Ps) ), _, fail) -> nb_setval('$ir_fail_note', pure(C, N, Ps)) ; true ).
+cpp_pure_class_name(C, N) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, 1, _, '<') -> sub_atom(S0, 0, B, _, S1) ; S1 = S0 ), atomic_list_concat(Ps, '::', S1), last(Ps, N).
 %% a refusal at the line of the statement being walked ('$cpp_line', cpp_stmt/3), 0 outside one (0.257)
 cpp_refuse_stmt(What) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, What).
 %% A REFUSAL MET IN THE LIBRARY'S BODY OVER THE PROGRAM'S CLASS IS SAID AT THE PROGRAM'S LINE (0.258): the line of the program's

@@ -332,7 +332,12 @@ cpp_eval_side_effects(E) :- compound(E), \+ cpp_eval_inert(E), E =.. [_|As], mem
 cpp_eval_inert(str(_)).  cpp_eval_inert(u8str(_)).   % a literal, a name or a value holds no effect, and a string's codes were walked a code at a time (0.165)
 cpp_eval_inert(int(_)).
 cpp_eval_inert(id(_)).
+%% ... A TEMPORARY MADE MEMBER BY MEMBER WRITES ITS OWN OBJECT ALONE (1.6.214): `V{1}.cmp(V{2}).v' over a class with a default member initializer and a result of
+%% class type was no constant, `static assertion expression is not an integral constant expression'
+cpp_eval_inert(stmt_expr(block([declaration(_, _, _, [var(N, _, none)])|Ss]))) :- atom(N), sub_atom(N, 0, _, _, '$tmp'), \+ ( member(S, Ss), \+ cpp_eval_own_write(S, N) ).
 cpp_eval_inert('$val'(_)).
+cpp_eval_own_write(expr(_, assign('=', member(id(N0), F), V)), N) :- N0 == N, atom(F), !, \+ cpp_eval_side_effects(V).
+cpp_eval_own_write(expr(_, E), _) :- \+ cpp_eval_side_effects(E).
 %% THE VALUES (0.98): an integer, `big(A)', `arr(L)', `obj(Ps)', and a POINTER `ptr(Base, Off)' -- its base an `arr(L)' (a string
 %% literal's codes with their zero, an array named, a pointer's own) or an `obj(Ps)' (`&q', `this') -- a COPY read through
 %% and never written: `s[n]', `*s', `s++', `p - s', `p->x', a pointer compared with another, where a store through one
@@ -762,9 +767,11 @@ cpp_eval_zero(_, 0).
 cpp_eval_all([], _).
 cpp_eval_all([Z|L], Z) :- cpp_eval_all(L, Z).
 cpp_eval_placeish(id(_)).
-cpp_eval_placeish(index(P, _)) :- cpp_eval_placeish(P).
+%% ... AN ELEMENT AND A MEMBER THROUGH ANY POINTER ([expr.sub]/2, [expr.ref]/2; 1.6.214): `m[i][j] = 1' over a class whose operator[] gives a row's address,
+%% `at(p)[0]++' and `self()->n = 4' were no assignments, and the function no constant, `static assertion expression is not an integral constant expression'
+cpp_eval_placeish(index(_, _)).
 cpp_eval_placeish(member(P, _)) :- cpp_eval_placeish(P).
-cpp_eval_placeish(arrow(P, _)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(arrow(_, _)).
 cpp_eval_placeish(deref(_)).   % EVERY `*p' IS A PLACE (0.258; [expr.unary.op]/1), its address the pointer's value: `*(unsigned long *)(raw + 0) = n', an array new's cookie, and `*(p + 1) = v' were no assignment
 cpp_eval_placeish(call(id(F), _)) :- cpp_eval_ref_fn(F).   % A CALL OF A FUNCTION THAT RETURNS A REFERENCE IS A PLACE TO STORE THROUGH (0.201): `__partial_sums[__i] = __running_sum;' over a std::array in <mdspan>'s `__static_partial_sums', and `constexpr std::array<int, 3> r = f();' over such a store was a run-time initialization
 %% THE ADDRESS OF A PLACE (0.99): a name's cell (an alias: what it aliases; a const global: a cell holding its value, one

@@ -30,6 +30,14 @@ cpp_redeclare_globals([var(N, T0, _)|Vs], [var(_, T, _)|Ws]) :-
 %% ... an object of an unnamed class, whose type the read's table holds with no name (1.6.193, cpp_sco_items/2)
 cpp_anon_class_in(base(_, [C])) :- !, compound(C), ( C = class(_, anon, _, _) -> true ; C = union(_, Ms), is_list(Ms), cpp_union_class_decl(Ms) ).   % ... and a union's with a member function, named or not
 cpp_anon_class_in(T) :- compound(T), ( T = arr(_, X) ; T = ptr(_, X) ), !, cpp_anon_class_in(X).
+%% ... AND A STATIC DATA MEMBER'S DEFINITION OUT OF ITS CLASS (1.6.214; [expr.const]/4, [class.static.data]/4): after `const int S::k = 5;' and
+%% `constexpr O O::less{-1};' the member is a constant as a namespace's object is; `static_assert(S::k == 5)', a bound and a case over one were `static
+%% assertion expression is not an integral constant expression' in every version, the idiom of a class's constants of its own type
+cpp_static_def_const(L, C, Sto, B, N, T, I0, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), I0 \== none, B = base(Q, _), memberchk(const, Q), !,
+    (   cpp_class_of_type(T, TC), cpp_has_ctors(TC)
+    ->  I = I0, ( cpp_agg_usable(B), nb_current('$cpp_ctor_av', av(AV)) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, '$value'(AV), global)), nb_setval('$cpp_cx_seen', yes) ; true )
+    ;   cpp_fold_const_inits(B, Sto, [var(N, T, I0)], [var(N, T, I0)], [var(_, _, I)]), ccl_note_own_constant(declaration(L, Sto, B, [var(N, T, I)])) ).
+cpp_static_def_const(_, _, _, _, _, _, I, I).
 %% A FILE-SCOPE `const' OBJECT INITIALIZED BY A CONSTEXPR CALL TAKES ITS VALUE ([expr.const]; 0.95): `constexpr int N =
 %% twice(21);' reached the lowering as a call in a global's initializer (0.88's cpp_global_const folds such a name
 %% where a CONSTANT is asked for, and the lowering never asks). Only where the fold answers: any other initializer

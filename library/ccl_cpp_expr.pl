@@ -3,6 +3,7 @@
 %% deduction, the math builtins, temporaries, operators over classes and enums, the allocation functions. A part of
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
+cpp_expr(_, assign(_, '$cap_const'(W), _), _) :- !, cpp_refuse_prog(assign_to_capture(W)).   % (1.6.214, cpp_lambda_dep_writes/5)
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
 cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
 cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),
@@ -201,7 +202,7 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% which took it as `T()' before -- the parenthesized form's own check of the value it makes not asked (cpp_paren_value_fault/2).
 %% A braced list that a member of the program's aggregate takes no item of is the list's fault (cpp_default_ctor_fault/3: `Y{}'
 %% over a reference member, 1.6.62), of the braces with items too
-cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_default_ctor_fault(T, init(Items), W), !, cpp_refuse_stmt(W).
+cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_ctad_caller(cpp_default_ctor_fault(T, init(Items), W)), !, cpp_refuse_stmt(W).
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
     findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
@@ -1889,7 +1890,7 @@ cpp_call_member_(Ctx, X, M, As, E) :-
 %% ... A DEDUCED INSTANCE'S REFUSAL OF A SITE'S WORDS IS SAID AT ITS LINE (1.6.67): `return a;' in `template <class T> T *g(T a)'
 %% called `g(1)' was `cannot initialize return object ...' at no line, where an instance named by its arguments, `g<int>(1)',
 %% had the line of its body's statement; a site's words come from the program's code alone (dr_site_word/1)
-cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; ( dr_site_word(W) ; W = with_notes(_, _) ; W = record_no_conversion_operator(_, _), nb_current('$cpp_fn_refusal_of', F), atom(F), \+ catch(cpp_library_function(F), _, fail) ), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
+cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; ( dr_site_word(W) ; W = with_notes(_, _) ; nb_current('$cpp_fn_refusal_of', F), atom(F), \+ catch(cpp_library_function(F), _, fail) ), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
 %% A LOCAL OBJECT'S CALL THAT NO operator() OF ITS CLASS TAKES (1.6.67; [over.call.object]/1, [over.match.viable]/4): `f(2.5)'
 %% of a closure over `[](int *p)' reached the lowering as a call of the object, `not lowered yet: call(id(f))'; clang++'s
 %% `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'' (cpp_closure_spelled/2). A class whose
@@ -3207,8 +3208,10 @@ cpp_ctad_caller(G) :- ccl_global('$cpp_caller', Old, none),
 %% 0.201): the list as one argument, which only an `initializer_list<P>' parameter deduces from, each item a P -- `std::vector
 %% v{1, 2, 3};' is a vector<int>, where its items were three arguments and no constructor deduced the element -- then the items
 %% as the arguments; a list of one item of the template's own class, or a class derived from one, is its copy (P0702: `std::vector
-%% w{v};' is v's type), and a designated list goes to the items as before
-cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_copy_item(TN, As), cpp_ctad_args(TN, [init(Items)], Args), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
+%% w{v};' is v's type), and a designated list goes to the items as before. The one item is asked in the caller's words too (1.6.214): a closure
+%% with a written result that captures a capture of the lambda around it, `return Gen{[f, g]() -> int { return f(g()); }};', was made once
+%% with no class, its body's `f' no name, and `the check or the lowering failed without saying why'
+cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_caller(cpp_ctad_copy_item(TN, As)), cpp_ctad_args(TN, [init(Items)], Args), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
 cpp_ctad_init(TN, _, As, Args) :- cpp_ctad_args(TN, As, Args).
 %% THE DECLARATORS OF ONE DEDUCED CLASS DEDUCE ONE TYPE ([dcl.type.class.deduct]/1, [dcl.spec.auto.general]/9; 1.6.214): `Box a(1), b(2.5);' was two types' objects, with no word
 cpp_ctad_one(L, N, TN, Args, Vs) :- (   nb_getval('$cpp_in_lib', no), member(var(N2, base(_, [typedef(TN0)]), I2), Vs), cpp_ctad_name(TN0, TN1), TN1 == TN, cpp_init_args(I2, As2), As2 \== [],

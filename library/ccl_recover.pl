@@ -783,7 +783,13 @@ dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- 
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
-    \+ integer(L0), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+    \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+%% THE PURE VIRTUAL FUNCTIONS THAT MAKE A CLASS ABSTRACT (1.6.214; clang's note_pure_virtual_function, Sema::DiagnoseAbstractType): under a
+%% class's first such error one note a function that has no overrider that is not pure, at its declaration, the bases' first: `note:
+%% unimplemented pure virtual method 'f' in 'A'', the class the one that the error names. None had one
+dr_en(error(not_lowered(W), _), pure(C, Cn, Ps), F) :- cpp_pure_word(W, C1), C1 == C, !,
+    ( nb_current('$dr_pure_said', Sd) -> true ; Sd = [] ), \+ memberchk(F-C, Sd), ( nb_current('$dr_dry', yes) -> true ; nb_setval('$dr_pure_said', [F-C|Sd]) ),
+    forall(member(p(M, L), Ps), ( ( catch(ccl_line_plain(L, P, L1), _, fail) -> true ; P = F, L1 = L ), dr_note_line(P, L1, ['unimplemented pure virtual method ''', M, ''' in ''', Cn, '''']) )).
 %% ... a member written in a const member function (1.6.196): the function's own place, by its class's scopes
 dr_en(error(ownership(assign_to_const, _, const_method(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
 dr_en(error(not_lowered(const_method_member(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
@@ -796,6 +802,9 @@ dr_acc_note(Ts, A, C, N, Nt, F) :- ( catch(dr_decl_class(C, N, D), _, fail) -> t
     (   Nt = acc_on(S) -> dr_acc_at(Ts, D, N, _, L, _), dr_class_spelled(S, T), dr_note_line(F, L, ['can only access this member on an object of type ''', T, ''''])
     ;   D \== C -> dr_acc_at(Ts, D, N, _, L, _), dr_acc_head(Ts, C, Key, Bs, _), dr_acc_base(Bs, Key, none, A, BL, Hb), dr_note_line(F, BL, ['constrained by ', Hb, A, ' inheritance here']), dr_note_line(F, L, ['member is declared here'])
     ;   findall(L1-H1, dr_acc_at(Ts, C, N, A, L1, H1), Ls), sort(Ls, [L-H]), ( H == implicit -> W = 'implicitly declared ' ; W = 'declared ' ), dr_note_line(F, L, [W, A, ' here']) ).
+dr_method_name(operator(conv(T)), S) :- !, ir_type_text(T, S0), atom_concat('operator ', S0, S).
+dr_method_name(operator(O), S) :- !, atom_concat(operator, O, S).
+dr_method_name(M, M).
 dr_acc_name(C, N) :- ( catch('$cpp_inst'(C, inst(T, _)), _, fail) -> true ; T = C ), cpp_last_segment(T, N).
 dr_acc_head(Ts, C, Key, Bs, Body) :- dr_acc_name(C, Nm), append(_, [tok(kw, Key, _), tok(id, Nm, _)|R0], Ts), memberchk(Key, [class, struct, union]), ( R0 = [tok(id, final, _)|R1] -> true ; R1 = R0 ),
     ( R1 = [tok(p, '{', _)|Body] -> Bs = [] ; R1 = [tok(p, ':', _)|R2], append(Bs, [tok(p, '{', _)|Body], R2) ), !.
@@ -858,6 +867,14 @@ dr_en_ident(_, []).
 %% the line of a record's key whose braces hold the line L
 dr_en_inside(Ts, K, Tg, L, L1) :- append(_, [tok(kw, K, _), tok(id, Tg, L1), tok(p, '{', _)|R], Ts), L1 =< L, ccl_scan_group(R, 1, R1), ( R1 = [tok(_, _, L2)|_] -> L2 >= L ; true ), !.
 dr_en_first_tag(Ts, Key, Tag, L, L0) :- append(_, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), ( K == Key ; ccl_lang(cpp), memberchk(K, [struct, class, union]) ), integer(L0), ( L0 =< L -> true ; ! , fail ), !.
+%% ... in C++ the declaration alone that the name finds from the line L, the innermost of the scopes around it, by its whole name (1.6.214):
+%% `note: forward declaration of 'Out::In'' of a member `In v;' in a class that Out nests, and of `R::S s;'; it was `'In'', or none
+dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf, [Tag], Ps), dr_en_upto(Ts, L, [], Bs), dr_en_scopes(Bs, Here),
+    findall(N-c(L1, Sc), ( append(Pre, [tok(kw, K, _), tok(id, Tag, L1), tok(p, ';', _)|_], Ts), memberchk(K, [struct, class, union]), integer(L1), L1 =< L, reverse(Pre, Rs), dr_en_scopes(Rs, Sc),
+                           append(X, Pf, Sc), append(X, _, Here), length(X, N) ), Cs),
+    Cs \== [], keysort(Cs, Cs1), last(Cs1, M-_), member(M-c(L0, Sc0), Cs1), !, append(Sc0, [Tag], Ws), atomic_list_concat(Ws, '::', W).
+dr_en_first_scopes(Ts, L, Sc) :- append(Pre, [tok(K, X, L1)|R], Ts), L1 == L, !, append(In, [tok(p, '[', _)|_], [tok(K, X, L1)|R]), reverse(In, In1), reverse(Pre, Rs), append(In1, Rs, Bs), !, dr_en_scopes(Bs, Sc).   % up to the first `[' of the line L
+dr_en_scopes(Rs, Sc) :- dr_en_encl(Rs, 0, Es), \+ member(scope(none), Es), findall(N, member(scope(N), Es), Ns), reverse(Ns, Sc).
 %% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there
 dr_en_back(F, L, Rs) :- dr_en_toks(F, Ts), dr_en_upto(Ts, L, [], Rs).
 dr_en_upto([T|Ts], L, A, Rs) :- T = tok(_, _, L1), integer(L1), L1 =< L, !, dr_en_upto(Ts, L, [T|A], Rs).

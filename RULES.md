@@ -6419,7 +6419,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   type and a library header's read are asked nothing, and a `[[no_unique_address]]` member, whose mark stands in a
   bit-field's slot, nothing of a width. Six were named at the record's first line (the check's `ck_neg_arrays/1` and
   `ck_void_fault_item/3`, the desugaring's `cpp_member_spec_fault/6`), the rest taken. AND IN C++ A MEMBER OF A CLASS
-  NOT COMPLETE THERE AND OF AN ABSTRACT CLASS (`cpp_incomplete_members_check/2`, `cpp_abstract_members_check/2`,
+  NOT COMPLETE THERE AND OF AN ABSTRACT CLASS (`cpp_incomplete_members_check/3`, `cpp_abstract_members_check/2`,
   `cpp_member_line/4`): the reader notes each data member of the program's C++ records with its line (`'$ccl_mlines'`,
   `ccl_mlines_note/2`), which the desugaring reads in the same process, as cicilang++ keeps no store; a member of a
   class that the program declares and has not defined there, its own record's among them (`ir_cpp_incomplete_name/1`),
@@ -6435,7 +6435,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the record's layout recursing with no end. It is asked when the program's classes are registered, before any layout. A
   pointer, a reference and a static member are no such member. A nested record that no member holds is asked when the
   walk meets its own record, so a second clause for it, which asked it again, is gone (1.6.99). AND A MEMBER OF A CLASS
-  THAT A NAMESPACE DECLARES AND HAS NOT DEFINED, NAMED WITH ITS SCOPE (`cpp_incomplete_members_check/2`), `struct M {
+  THAT A NAMESPACE DECLARES AND HAS NOT DEFINED, NAMED WITH ITS SCOPE (`cpp_incomplete_members_check/3`), `struct M {
   q::I i; };` over `namespace q { struct I; }`, built; it is `field has incomplete type 'q::I'` at the member's line,
   the class's tag spelled bare, as the lowering keeps tags, and its qualified name no class of the program's, so that a
   complete `q::I` beside the file's incomplete `I` builds; and a `q::I` that a namespace declares and no namespace
@@ -6446,7 +6446,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`cpp_ns_def/2`, 1.6.101). `boundkept.cpp` holds the records that hold pointers and a static member of their type.
   (1.6.95)
 - ... AND A CLASS'S NESTED CLASS, COMPLETE, IS NO INCOMPLETE MEMBER (1.6.102; lowering 265; `cpp_nested_complete/2` in
-  `cpp_incomplete_members_check/2`): `A::B` and `q::A::B` name the class `A.B` of the class that their scope names, so a
+  `cpp_incomplete_members_check/3`): `A::B` and `q::A::B` name the class `A.B` of the class that their scope names, so a
   member `A::B b;` over `struct A { struct B { int x; }; };` -- a union's too, through a namespace too -- was `field has
   incomplete type 'A::B'` where clang++ builds it; a nested class declared only stays incomplete. `driver.sh`'s check.
   (1.6.102)
@@ -9638,7 +9638,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   struct with members -- a substituted template argument's, `T y = x;` -- is renamed nothing. `localstruct.cpp`,
   `stdexpected.cpp`, `stdalgorithmstr.cpp`. (0.201) - A MEMBER OF A CLASS THAT IS ONLY DECLARED IN THE PROGRAM'S OWN
   HEADER IS REFUSED AT THE MEMBER (1.6.196; [class.mem]/18), `field has incomplete type 'Q'` with clang++'s note, as the
-  file's is, since the build goes on after an error (`cpp_incomplete_members_check/2`). An unnamed record's bit-field in
+  file's is, since the build goes on after an error (`cpp_incomplete_members_check/3`). An unnamed record's bit-field in
   the program's header names the record by the header, `(unnamed struct at ./h.h:1:12)` (`ir_anon_member_loc/3`).
   (`group196/D` memberclass, memberbits.)
 
@@ -11506,6 +11506,32 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `accnote`, `gonenote`. (1.6.214)
 - THE SIZE AND THE ALIGNMENT OF A REFERENCE TYPE ARE THE REFERENCED TYPE'S ([expr.sizeof]/2, [expr.alignof]/3; 1.6.214; `ccl_sized_type/2`): `sizeof(int &)`, `sizeof(SR)` of a typedef and
   `sizeof(T)` of a forwarding parameter bound to `S &` were each 8, a wrong value with no word in every version. The lists' topic `sizeref`. (1.6.214)
+- A NESTED CLASS HOLDS ANOTHER CLASS OF ITS HOLDER ([class.mem.general]/6, [basic.lookup.unqual]/8; 1.6.214; `cpp_holder_complete/2` in `cpp_incomplete_members_check/3`): `struct Map {
+  struct Entry { int key; }; struct Node { Node *next; Entry e; }; };` was `field has incomplete type 'Entry'`, a valid program refused since 1.6.90; the name is looked up from the record
+  out through its holders and their bases. One declared alone there is incomplete, the note by its whole name, `forward declaration of 'Out::In'` (`dr_en_scoped_tag/5`); an elaborated
+  member, `struct Y y;`, and a member of a class that a body holds are asked too (`cpp_tag_step/4`), which built. The lists' topics `nestsib`, `localinc`. (1.6.214)
+- THE PURE FUNCTIONS THAT MAKE A CLASS ABSTRACT, AND A LATER BASE'S AMONG THEM ([class.abstract]/4; 1.6.214; `cpp_virtuals/3`, `cpp_abstract_class/1`'s second clause): `struct D : X, Y { };
+  D d;` over a pure function of Y, and one of a virtual base, built with no word, the place in the table null. Each error of an abstract class has clang++'s notes, once a class, `unimplemented
+  pure virtual method 'f' in 'A'`, a function a line, the bases' first (`cpp_pure_note/1` where it is refused, `dr_en/3` where it is said); an array at file scope is `array of abstract
+  class type`, and a member of a nested class's type is at its own line. The lists' topic `abspure`. (1.6.214)
+- AN ELEMENT AND A MEMBER THROUGH ANY POINTER ARE PLACES IN A CONSTANT EVALUATION ([expr.sub]/2, [expr.ref]/2; 1.6.214; `cpp_eval_placeish/1`): `m[i][j] += 1` over a class whose operator[] gives a
+  row's address, `at(v, 0)[0]++` and `self()->n = 4` were no assignments, and the function no constant. The lists' topic `evalidx`. (1.6.214)
+- A STATIC DATA MEMBER DEFINED OUT OF ITS CLASS IS A CONSTANT FROM THERE ON ([expr.const]/4, [class.static.data]/4; 1.6.214; `cpp_static_def_const/8`): `const int S::k = 5;` and `constexpr O
+  O::less{-1};` -- a class's constants of its own type, std::strong_ordering's idiom -- in a static assertion, a bound, a case and a template's argument were `static assertion expression is
+  not an integral constant expression` in every version. A template's member, whose definition clang++ takes for no constant before its instance, is taken. The lists' topic `oolconst`. (1.6.214)
+- A TEMPORARY MADE MEMBER BY MEMBER HAS NO EFFECT BUT ITS OWN ([expr.const]; 1.6.214; `cpp_eval_inert/1`): `V{1}.cmp(V{2}).v` over a class with a default member initializer and a result of class
+  type was no constant. The lists' topic `dmitemp`. (1.6.214)
+- A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`
+  was refused as a write of the outer closure's n. A write of a capture by copy has clang++'s words, `cannot assign to a variable captured by copy in a non-mutable lambda`, of a member or an
+  element of one `read-only variable is not assignable`; and one whose value a generic lambda's own parameter gives is the instance's to say (`cpp_lambda_dep_writes/5`), none where nothing
+  calls it. The lists' topic `lamown`. (1.6.214)
+- A CLOSURE BEHIND A DEDUCED CLASS IS MADE IN THE WORDS OF THE CLASS AROUND IT (1.6.214; `cpp_ctad_caller/1` around `cpp_ctad_copy_item/2` and the braces' default constructor's test):
+  `return Gen{[f, g]() -> int { return f(g()); }};` in a generic lambda that captured f was made a second time with no f, and `the check or the lowering failed without saying why`. The
+  lists' topic `lamctad`. (1.6.214)
+- WHAT ASKED A GENERIC LAMBDA'S INSTANCE, UNDER AN ERROR AND A WARNING OF ITS BODY (1.6.214; Sema::PrintInstantiationStack; `cpp_inst_erred/2`, `ir_inst_closure/2`): `in instantiation of
+  function template specialization 'main()::(lambda)::operator()<int>' requested here`, a file's `'(lambda)::operator()<int>'`, a namespace's `'n::m::(lambda)::...'` by its place
+  (`dr_en_first_scopes/3`), with the instance around it. And the fault of a return whose type is deduced is said at the return's line (`cpp_at_return/3`): `template <class T> auto f(T k) {
+  return k.x; }` of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)`. The lists' topic `laminst`. (1.6.214)
 - A CLASS'S ENUMERATORS ARE NO NAMES OF THE ENCLOSING SCOPE ([dcl.enum]/11, [basic.scope.class]; 1.6.214): `enum { e = sizeof(Al) };` in a class or a template's instance, whose value folds
   once a class is known, stood before the file's own `e` in the passes' table, and `printf("%d", e)` printed the class's, a wrong value with no word in every version. The items of nested
   enumerations stand after the file's, as a block's (`ccl_collect_spec/5`), and `K::e` in a constant asks the class's own enumeration (`ccl_const_eval/2`, `ccl_path_tag/3`), where it took the
@@ -29202,7 +29228,7 @@ in the first topic (The ccllib gate).
   cast's `)` in an enumerator's value, `dr_syn_walk/7`'s -- the clauses after it give that form no words either; AP5,
   the stop asked before a namespace's fault (`dr_syn_stop/4` before `dr_syn_scope_fault/5`) -- no form that both answer,
   and differently, was found; AP8, the cut of a namespace's `}` (`dr_syn_ns_items/5`) -- the clauses after it take no
-  `}`; AQ19, the class test of a member named with its scope (`cpp_incomplete_members_check/2`) -- the lowering keeps
+  `}`; AQ19, the class test of a member named with its scope (`cpp_incomplete_members_check/3`) -- the lowering keeps
   the tags by their bare names, so a complete `q::I` beside the file's `struct I;` builds with the test and without it,
   and a `q::I` declared only beside a complete `::I` builds with both (Not done, `A RECORD'S MEMBERS ...`). Each copy
   built and refused as the tree does over every check's form: a form that tells it apart is a check to write.
