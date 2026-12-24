@@ -5886,7 +5886,7 @@ ccl_div_by_zero(Op, B) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V),
 ccl_mf_static(E) :- compound(E), E = base(Q, _), is_list(Q), memberchk(static, Q).
 %% ... a member's bound of no constant (1.6.90): it does not fold and it names an object that the reader types as no const one, or a call,
 %% outside sizeof and alignof; a name that the reader cannot type is taken
-ccl_mf_vla_bound(B) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ccl_mf_runtime(B), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ck_sub_term(X, B), X = id(N), atom(N), memberchk(N, Fs), \+ ccl_mf_file_call(N, B) ), !.   % ... a base's constant that hides the file's variable, `int b[n];' (1.6.196)
+ccl_mf_vla_bound(B) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), \+ ( ccl_lang(c), ck_sub_term(Y, B), compound(Y), Y = id(M), atom(M), \+ ccl_use_known(M), \+ ( ck_sub_term(Z, B), compound(Z), Z = call(id(M1), _), M1 == M ) ), ccl_mf_runtime(B), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ck_sub_term(X, B), X = id(N), atom(N), memberchk(N, Fs), \+ ccl_mf_file_call(N, B) ), !.   % ... a base's constant that hides the file's variable, `int b[n];' (1.6.196)
 %% ... but the frame is the names that the class's text writes before a `(' or a `;' (1.6.207): `f' of `int a[f()];' is the file's function
 ccl_mf_file_call(N, B) :- catch('$ccl_plainfn'(_, N), _, fail), ck_sub_term(X, B), X = call(id(N0), _), N0 == N, !.
 ccl_mf_runtime(id(N)) :- !, atom(N), \+ ccl_enum_value(N, _), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(Q, _)), _, fail), \+ ( is_list(Q), memberchk(const, Q) ).
