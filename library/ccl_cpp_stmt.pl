@@ -442,7 +442,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps('$switch'(Ctx), E, E9, Ts), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
     ( nb_current('$cpp_switch_t', T0) -> true ; T0 = none ), ( nb_getval('$cpp_in_lib', no), cpp_arm_text(E1, ST) -> ( cpp_scoped_enum_typed(E1, _) -> SK = scoped ; SK = plain ), ST9 = SK-ST ; ST9 = none ), nb_setval('$cpp_switch_t', ST9),
-    ( catch(cpp_stmt(Ctx, S, S1), Err, ( nb_setval('$cpp_switch_t', T0), throw(Err) )) -> nb_setval('$cpp_switch_t', T0) ; nb_setval('$cpp_switch_t', T0), fail ), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
+    ( catch(cpp_stmt(Ctx, S, S1), Err, ( nb_setval('$cpp_switch_t', T0), throw(Err) )) -> nb_setval('$cpp_switch_t', T0) ; nb_setval('$cpp_switch_t', T0), fail ), cpp_switch_enums(E1, S), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_case_type_check(L, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
     ( catch(( cpp_watched_value(E1, K) -> true ; cpp_const_int(E1, K) ), _, fail), integer(K) -> E2 = int(K) ; cpp_unfolded_said(E1, L, case_nonconst_cpp) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
@@ -459,11 +459,12 @@ cpp_case_type_check(L, E) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_sw
 %% order; `(C)c;' and `C{c};' of the class's own object and `C();' none
 cpp_thrown_away(call(scoped([std], N), _), _, E2, E1) :- ( N == move ; nonvar(N), N = tmpl(forward, _) ), !, cpp_thrown_nd(E2, E1).
 cpp_thrown_away(call(_, _), ccast(static, _, _), E2, E1) :- !, cpp_thrown_nd(E2, E1).
-cpp_thrown_away(ccast(static, T, _), _, E2, E1) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), \+ ( catch('$cpp_attr'(C, W, fattr(_)), _, fail), ( W == tag ; W = ctor(_) ) ), !, cpp_thrown_said(E2, E1).
-cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, D), _, fail), !, ( D == C -> ( cpp_arg_lvalue(X) -> E1 = cast(base([], [void]), E2) ; cpp_thrown_said(E2, E1) ) ; cpp_class_method(D, operator(conv(CT)), _, _, _, _), cpp_class_of_type(CT, C) -> cpp_thrown_said(E2, E1) ; E1 = E2 ).
+cpp_thrown_away(ccast(static, T, _), _, E2, E1) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), \+ ( catch('$cpp_attr'(C, W, _), _, fail), ( W == tag ; W = ctor(_) ), \+ cpp_has_dtor(C) ), !, cpp_thrown_said(E2, E1).   % one that a destructor ends is a value to clang, whatever its class asks
+cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, D), _, fail), !, ( D == C -> ( cpp_arg_lvalue(X) -> E1 = cast(base([], [void]), E2) ; catch('$cpp_attr'(C, tag, _), _, fail), \+ cpp_has_dtor(C) -> E1 = E2 ; cpp_thrown_said(E2, E1) ) ; cpp_class_method(D, operator(conv(CT)), _, _, _, _), cpp_class_of_type(CT, C) -> cpp_thrown_said(E2, E1) ; E1 = E2 ).
 cpp_thrown_away(braced_temp(call(id(_), [X])), id(_), E2, cast(base([], [void]), E2)) :- X = id(_), !.
 cpp_thrown_away(cast(T, X), _, E2, cast(base([], [void]), E2)) :- X = id(_), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, RX), ccl_resolve_type(T, RT), RX = base(_, [struct(Tg, _)]), RT = base(_, [struct(Tg, _)]) ), _, fail), !.   % a plain struct's too
-cpp_thrown_away(call(id(_), []), compound_lit(T, _), E2, cast(base([], [void]), E2)) :- \+ catch(ir_type_nodiscard(T, _), _, fail), !.   % `C();', where `C{};' is a value thrown away
+cpp_thrown_away(braced_temp(call(id(_), [])), compound_lit(T, _), E2, cast(base([], [void]), E2)) :- catch(ir_type_nodiscard(T, ty(N, A)), _, fail), !, cpp_warn(nd(none, fattr_unused(ty(N, A)))).   % a list's `return value', where `C()' is a temporary
+cpp_thrown_away(call(id(_), []), compound_lit(T, _), E2, E1) :- !, ( catch(ir_type_nodiscard(T, _), _, fail) -> E1 = E2 ; E1 = cast(base([], [void]), E2) ).   % `C();', where `C{};' is a value thrown away
 cpp_thrown_away(X, _, E2, E1) :- nb_getval('$cpp_in_lib', no), cpp_own_literal(X, T1, _), catch(( cpp_type(T1, T2), cpp_class_of_type(T2, C) ), _, fail), cpp_ctorless(C), cpp_dtor(C, _), !, cpp_thrown_said(E2, E1).   % `Q{4};' of an aggregate with a destructor (1.6.214)
 cpp_thrown_away(_, _, E, E).
 cpp_thrown_said(E, comma(cast(base([], [void]), E), ccast(static, base([], [int]), int(0)))).
@@ -497,6 +498,10 @@ cpp_case_bound(Ctx, E, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_int(E1, K)
 %% around the loop hides it from the check's ck_form_errors/4
 cpp_for_redef(Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, _, _), Ws), atom(N), memberchk(var(N, _, _), Vs), !, cpp_refuse(Ln, redef(N)).
 cpp_for_redef(_, _).
+%% A CASE OF ANOTHER ENUMERATION THAN THE SWITCH'S (1.6.214; clang's checkEnumTypesInSwitchStmt), said nowhere: `comparison of different enumeration types in switch
+%% statement ('C' and 'D')', of two that have a name for linkage; C's enumerator is an int
+cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_enum_side(E, K, S), !, forall(( member(L-CE, Rs), CE \= scoped(_, _), ir_enum_side(CE, K1, S1), K1 \== K ), cpp_at_line(L, cpp_warn(enum_switch(S, S1)))).
+cpp_switch_enums(_, _).
 %% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
 cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
@@ -2401,7 +2406,8 @@ cpp_elem_int_ptr(ET, V) :- ( V \= init(_), \+ ET = ref(_, _), \+ cpp_class_of_ty
 cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, V)]), cpp_braced_scalar_type(T) -> cpp_item_at(V, cpp_narrow_check(T, X)) ; true ).   % at the value's own line (1.6.122): `int x{' over `2.5};' on the next line said the statement's
 cpp_narrow_item(T, init([item([], X)])) :- X \= init(_), cpp_braced_scalar_type(T), !, cpp_narrow_check(T, X).   % a scalar's braced item, `{ 1, {d} }' (1.6.100; [dcl.init.aggr]/4.2, it was taken)
 cpp_narrow_item(T, V) :- ( V \= init(_), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, V) ; true ).
-cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, catch(cpp_narrow_words(T, X, W0), _, fail) -> ( catch(( ccl_unref(T, T1), ccl_resolve_type(T1, RT), cpp_enum_place(RT, _) ), _, fail) -> W = narrow_enum(W0) ; W = W0 ), cpp_refuse_stmt(W) ; true ).
+cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, cpp_narrow_told(T, X, W) -> cpp_refuse_stmt(W) ; true ).
+cpp_narrow_told(T, X, W) :- catch(cpp_narrow_words(T, X, W0), _, fail), ( catch(( ccl_unref(T, T1), ccl_resolve_type(T1, RT), cpp_enum_place(RT, _) ), _, fail) -> W = narrow_enum(W0) ; W = W0 ), !.
 cpp_enum_underlying(RT, X, U) :- cpp_enum_place(RT, EA), cpp_enum_fixed(RT), \+ ( catch(ccl_type_of(X, XT), _, fail), XT \== unknown, catch(ccl_resolve_type(XT, RX), _, fail), cpp_enum_source(X, RX, EA) ),
     RT = base(_, [E]), arg(1, E, Tag), arg(2, E, Ms0), ( catch(ccl_enum_tag_members(Tag, Ms0, Ms), _, fail), is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_resolve_type(B, U) ; U = base([], [int]) ), !.
 cpp_narrow_words(T0, X, W) :- ccl_unref(T0, T), catch(ccl_resolve_type(T, RT0), _, fail), \+ cpp_class_of_type(T, _), ( cpp_enum_type(RT0, _) -> cpp_enum_underlying(RT0, X, RT) ; RT = RT0 ), ( ccl_is_arith(RT) ; cpp_bool_res(RT) ),   % an enumeration of a fixed type narrows as its type does (1.6.196)
@@ -2967,7 +2973,7 @@ cpp_discard(E, E).
 cpp_discard_(comma(A, B0), comma(A, B)) :- !, cpp_discard_(B0, B).
 cpp_discard_(cast(T, X0), cast(T, X)) :- !, ccl_void_typed(T), cpp_discard_(X0, X).
 cpp_discard_(ccast(K, T, X0), ccast(K, T, X)) :- !, ccl_void_typed(T), cpp_discard_(X0, X).
-cpp_discard_(X, assign('=', id(Tmp), X)) :- cpp_member_prvalue(X, T, Dtor), !, ccl_gensym('$tmpd', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
+cpp_discard_(X, assign('=', id(Tmp), X)) :- catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !, ccl_gensym('$tmpd', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
 cpp_discard_(cond(C, A0, B0), cond(C, A, B)) :- cpp_discard(A0, A), cpp_discard(B0, B), \+ ( A == A0, B == B0 ).
 %% an expression that a full expression is, or one whose value a for's part throws away
 cpp_full_expr(cpp_discarded(Ctx), E, E1) :- !, cpp_expr(Ctx, E, E0), cpp_discard(E0, E1).
