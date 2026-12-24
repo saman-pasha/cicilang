@@ -356,3 +356,18 @@ second is the better. `int k(Num auto x);' beside `int k(...);' could not be cal
 
 The merges of this round found the same rule written by two areas eight times (the comma, the fields left uninitialized, an unnamed class's typedef, a file's initializers, C++'s arrays of
 no bound, a defaulted constructor's candidate, an assertion's words, a range-for's row), and each time a fixture of the one was wrong under the other's text.
+
+Classes by their names. A path through a class of a namespace, `core::Tr<int>::id()', `typename core::Tr<T>::Ty', `core::Cl::E', named the file's class of that name where there was one,
+with no word: a path's last name alone was looked for in its namespace. In `template <class T> struct D : B<T> { int a() { return val + get(); } };' beside `int val = 50; int get();' of the file
+each instance read its base's val and called its base's get(), where [temp.dep]/3 gives the file's. An instance's own template name as a member, the injected class name -- `Base::count', `Base x(2);',
+`this->Base::val' in `struct Plain : Base<char>' and in a class over it --, was refused. `template <class T> A<T>::B::C::C() : y(2) {}', a nested class's member two levels deep, and a nested
+class's static member out of a template were undefined symbols at the link.
+
+Arrays by reference and conversion templates. `c(const int (&)[3])' beside `c(const int (&)[4])' was `call to 'c' is ambiguous' in every version, and `cr("abc")' over `cr(const char (&)[4])' and
+`cr(const char *)' called the second with no word. `A<double> y = x;' over `template <class U> operator A<U>() const' of an A<int> with a default member initializer was refused at each of its five
+sites, and an aggregate's `A<double> z(x);' took the value for its first member. `static_assert(t.v == 7);' of a static constexpr member through an object that is not constexpr was refused by the read.
+
+The second and the third merge brought main's 1.6.215, the stage of B, C, D, F, H and K. The rules that two areas had written -- a file's pointers and lists, arrays of no bound, a defaulted
+constructor's candidate, `struct ::T' at file scope, an inherited constructor's line, a class handed as its base, a friend that waits -- are one rule each; six fixtures of C were wrong under the
+first form of the merge and are clang's again. Over the merged tree the whole list of E and R, 488 lines, had three that differed: vbinit1.cpp and ctorrank2.cpp, broken by two rules of this area's own
+last batch and mended, and R's hdrbody.c under -Wall, which has two words more of its header's unused variables on the trunk alone too.
