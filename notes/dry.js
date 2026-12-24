@@ -1,0 +1,4 @@
+const fs=require('fs'),M=process.argv[2];let s=fs.readFileSync(M+'/implement2.js','utf8').replace('export const meta','const meta');
+const A=JSON.parse(fs.readFileSync(M+'/implement2.args.json','utf8'));const AF=Object.getPrototypeOf(async function(){}).constructor;let n=0,ps=[];
+const f=new AF('args','agent','parallel','pipeline','phase','log','budget',s);
+f(A,async(p,o)=>{n++;ps.push(o.label+'\n'+p);if(o.phase=='Do')return{done:['x'],left:[],summary:'s'};if(o.phase=='Break')return{faults:n%2?[{title:'t',file:'f',kind:'words',evidence:'e'}]:[],summary:'z'};return{done:['x'],left:[],summary:'m'}},null,async(items,...st)=>Promise.all(items.map(async(it,i)=>{let v=it;for(const g of st)v=await g(v,it,i);return v})),()=>{},()=>{},{}).then(r=>{console.log(n,'agents',r.length,'areas');console.log(ps.find(x=>x.startsWith('do:E')).slice(0,3300));console.log('-----');console.log(ps.find(x=>x.startsWith('break')).slice(0,2600))}).catch(e=>console.log('ERR',e))

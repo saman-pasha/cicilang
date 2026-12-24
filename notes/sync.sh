@@ -25,6 +25,8 @@ push) exec 9> $M/trunk.lock; flock 9
       fi
       git grep -n -e '^<<<<<<< ' -e '^>>>>>>> ' -- library RULES.md test | head -5 | grep . && { echo "sync: a conflict's marks stand in the tree"; exit 1; }
       git ls-files | grep -e '/\.cicilang/' -e '\.sum$' -e '\.mac$' -e '\.so$' -e '\.o$' | head -5 | grep . && { echo "sync: scratch in the tree's commits (a cache, an object): git rm --cached them, commit, push again"; exit 1; }
+      [ -f $M/end/net.json ] && { PR_SLOTS=$M/end/slots PR_N=2 nice -n -5 python3 $M/net.py "$T" -n 90 > $M/tmp/net.$(basename "$T") 2>&1; tail -1 $M/tmp/net.$(basename "$T")   # the old fixtures (1.6.213)
+        grep -q ': 0 worse' $M/tmp/net.$(basename "$T") || { cut -c1-220 $M/tmp/net.$(basename "$T") | grep -A8 '^WORSE' | head -30; echo "sync: NOT pushed: an old fixture lost clang's words; mend it, then push"; exit 1; }; }
       git push -q trunk HEAD:main && echo "sync: pushed $(git rev-parse --short HEAD)" ;;
 *) echo "sync.sh TREE pull|push"; exit 2 ;;
 esac

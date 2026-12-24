@@ -1594,5 +1594,187 @@
   "code": "ccl_ir.pl's -Wconstant-conversion asks the initializer's own constant; clang walks a conditional's arms and a comma's right operand",
   "cluster": "initwords",
   "note": "`char c = n ? 300 : 1;`, `char d = (n, 400);`, `c = n ? 1 : 500;`: clang `implicit conversion from 'int' to 'char' changes value from 300 to 44`, we say nothing."
+ },
+ {
+  "id": "E201",
+  "line": 0,
+  "title": "a class defined with its object, then `auto g2 = g1;`: redefinition, or no matching constructor",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/de1.cpp",
+   "test/c/group195/de2.cpp",
+   "test/c/group195/de3.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "at file scope and in a block; `struct T { int a = 4; } a, *p = &a; int main() { auto c = a; }` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E202",
+  "line": 0,
+  "title": "a member function of a class in a class that has none, called through a file's object defined with it",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/de4.cpp",
+   "test/c/group195/de5.cpp",
+   "test/c/group195/de6.cpp",
+   "test/c/group195/fu1.cpp",
+   "test/c/group195/fu2.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "no_member(f, ...) or `no member named`; unnamed classes and a union too (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E203",
+  "line": 0,
+  "title": "an unnamed class's member of its object's name: `field has incomplete type`",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/ta1.cpp",
+   "test/c/group195/ta2.cpp",
+   "test/c/group195/ta3.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`struct { struct { int a = 7; } in; } in;` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E204",
+  "line": 0,
+  "title": "an enumeration of a member function's body is not known by its name alone",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/ke1.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`struct S { int m() { enum F { A = 2 }; F e = A; return e; } };` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E205",
+  "line": 0,
+  "title": "a lambda's enumeration where an enumerator has the name of a local around the lambda",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/ea1.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": " (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E206",
+  "line": 0,
+  "title": "an object of a scoped enumeration's name in a block",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/tg1.cpp",
+   "test/c/group195/tg2.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`enum class s { t = 5 }; int s = t; ... s::t` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E207",
+  "line": 0,
+  "title": "a namespace with a member of its own name, named by its path",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/al1.cpp",
+   "test/c/group195/al3.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "no_member_type(n,n) and a syntax error (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E208",
+  "line": 0,
+  "title": "an object of its local class's name",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`struct point { int x; }; point point = { 3 }; return point.x;` in a block (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E209",
+  "line": 0,
+  "title": "a name that a nested block's alias gives is the outer block's class, with no word",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`struct T { static int f() { return 1; } }; { using T = B; T::f(); }` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E210",
+  "line": 0,
+  "title": "two enumerations with an enumerator of one name, each value a call's, have the last one's, with no word",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`constexpr int four() { return 4; } enum class H { u = four() }; enum class M { u = four() + 1 };` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E211",
+  "line": 0,
+  "title": "a C++ overload of an extern \"C\" function has the C function's symbol",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`::abs(-2.5)` beside `extern \"C\" int abs(int);` and `double abs(double)` is 2; two definitions are `invalid redefinition of function` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E212",
+  "line": 0,
+  "title": "an enumerator's value that names an outer object after a scoped enumeration with an enumerator of its name, and a block's that names a local or an earlier function's enumerator",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "L",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "the five forms of the bullet: `int t = 9; enum class D { t = 5 }; enum { Z = t };`, `int k = 2; enum { P = 1, Q = P * k };` in a block, an earlier function's enumerator, `u = t + Q::s`, `t = four(), u = 8 / t`; and the two sentences of the words (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "E213",
+  "line": 0,
+  "title": "a block's typedef T of a block's enumeration E, then a template's 'enum E : T' in a block, then an enumerator over another block's: more than 100 s for four lines (the typedef names the enumeration, whose base names the typedef)",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [
+   "E213.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "test/c/group193/en4.cpp takes 75 processor seconds and 1.3 GB by it, over main 1.6.213; every pair of its functions is fast. ccl_enum_underlying/2 and ccl_resolve_base/3 (ccl_infer.pl) go round between the tag's enum_base(typedef(T)) and the block's typedef T of the tag: a template's parameter named T is no typedef of an earlier block. Mend it at the cause (whose T is meant), not by a cap alone"
  }
 ]

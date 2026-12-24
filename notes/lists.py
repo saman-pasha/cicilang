@@ -23,6 +23,11 @@ def lines(tree, only=None, skip=()):
             p = l.split('|')
             if len(p) < 3: r.append((a, l, None)); continue
             r.append((a, l, (p[0], p[1].strip(), '%s/%s/%s' % (g, a, p[2].strip()), p[3].split() if len(p) > 3 else [])))
+    d = tree + '/test/c/group207/R'   # the forms that the merged stages broke (1.6.207 to 1.6.209), every area's: area R
+    if os.path.isfile(d + '/LIST') and not (only and 'R' not in only) and 'R' not in skip:
+        for l in open(d + '/LIST'):
+            p = l.rstrip('\n').split('|')
+            if len(p) > 2: r.append(('R', l.rstrip('\n'), (p[0], p[1].strip(), d + '/' + p[2].strip(), p[3].split() if len(p) > 3 else [])))
     return r
 def run(tree, it):
     a, l, p = it

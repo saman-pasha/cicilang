@@ -448,5 +448,45 @@
   "cluster": "firsterror",
   "code": "cpp_refuse/2, cpp_refuse_stmt, ir_fail (ccl_cpp.pl, ccl_ir.pl): a throw out of the whole unit",
   "note": "Every C++ word probe with two faults shows it. A design: a refusal that is a sema error is noted and the statement or the item is dropped (as the C reader's held words are), the unit going on to the next, the exit status 1; the cascade that a dropped declaration makes (its name undeclared) has to be held back."
+ },
+ {
+  "id": "J201",
+  "line": 0,
+  "title": "a class's object for a constructor's parameter of another class: the candidates' notes",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves207",
+  "note": "`struct S { int a; }; struct T { int b; }; struct K { K(S) {} }; ... K k(t);` has the error alone; and the pointer that & would mend stands first among notes of one distance (RULES.md, Not done, WHAT THE CHAIN OF 1.6.207 TO 1.6.209 SHOWED AND LEFT)"
+ },
+ {
+  "id": "J202",
+  "line": 0,
+  "title": "a false static assertion in a class template's member has no `in instantiation of template class` note",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "test/cpp/memassert2.cpp",
+   "test/cpp/sassertvirt.cpp",
+   "test/cpp/sassertinst.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves207",
+  "note": " (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "J203",
+  "line": 0,
+  "title": "a for whose parts have several stops loses the words after the first",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves207",
+  "note": "`for (int i = 1.5 2; i < 3 x)` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
  }
 ]

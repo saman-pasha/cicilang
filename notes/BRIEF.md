@@ -27,6 +27,7 @@ Put many files in ONE call (they run in parallel): 40 files take about 10 s in C
 - The tree's home is `TREE.home`. C runs with no store unless -k. A C++ run keeps summaries of the library headers there:
   after a change that can alter how a library header is read (ccl_syntax, ccl_pp, ccl_include, ccl_infer) run
   `rm -rf TREE.home` once, or you see the old read.
+- The tree of main 1.6.212, where this turn starts: `/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/b212` (its home beside it).
 - The base tree, 1.6.195 as it is on main: `/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/base` (its home beside it). Ask it whether a fault is old.
 - `clang -fsyntax-only -Xclang -ast-dump`, `clang -S -emit-llvm -o -` and the like are free to use (clang 23 is first on
   PATH after env.sh; `clang --version` must say 23).
@@ -100,3 +101,30 @@ pr.py said SAME for the final tree. If you find that an item's record is stale (
   summaries), as after your own change of them.
 - The items were given to the areas by their cause: an item of the list that you meet and that is not in your JSON belongs to
   another area (J has the recovery after an error, K the flags, the targets and the intrinsics); leave it to that area.
+
+
+## SINCE THE PAUSE OF 2026-12-23 (read this part twice: it changes what stands above)
+
+- The gates and the chain ran over main's 1.6.206 to 1.6.210 (HISTORY.md, the entries of 1.6.207 to 1.6.212). They found about a hundred faults that the stages of this
+  very work had made in OLD fixtures, each mended on main, and THE TRUNK HAS MAIN'S 1.6.213 NOW (1.6.213: the numbers of that chain, and cocolog 4.8.0 and ZiguratIP 1.2.4 under every tree). Your tree has not: your first pull brings it. In a conflict main's mend of
+  1.6.207 to 1.6.212 stays (grep the version in the conflict), your rule goes beside it. The version in your new comments and rules is 1.6.214.
+- main's 1.6.211 is THE OWNER'S WORD: the pass of library/ccl_alike.pl IS OFF (ccl_alike_on/0 fails) and stays off. No rule goes into that file, and nothing of yours turns it on:
+  a form is made right in the reader, the desugaring, the check or the lowering itself.
+- WHAT THE CHAIN TAUGHT, the kinds of faults that the stages made; ask each of your rules about them:
+  (1) A RULE OF THE PROGRAM'S CODE REACHED THE LIBRARY'S. A match of a member's types, asked of libc++'s templates, broke every stream class (24 fixtures). A new rule of the
+      desugaring asks `'$cpp_in_lib'` or `cpp_lib_origin/2`, or is probed over <sstream>, <iostream>, <vector>, <map>, <string>, <functional>, <optional>.
+  (2) AN ERROR WAS LOST BY THE BUILD THAT GOES ON (library/ccl_recover.pl): the whole's error is dropped where its parts, asked again, have none, and a wrong program is BUILT WITH
+      NO WORD. After a change there, each refusal is probed alone in a file, at file scope, in a block and in a header.
+  (3) NOTES THAT ARE NOT FOUND must leave the error alone, never fail it (`( cands(...) -> true ; true )`).
+  (4) THE WORDS OF THE PROGRAM'S OWN HEADERS were held to the file's lines; two files, two numberings.
+  (5) A VALID PROGRAM WAS REFUSED by a rule for an invalid one: an enumeration defined in a type name and used later, `typedef struct Y Y;` before the struct, offsetof beside a
+      scoped enumeration, an anonymous struct in a union.
+  (6) -std=c17's trigraphs, -E, -fsyntax-only, -c and the store (-k) are four roads: a rule of the words is probed by the one that users take, the command.
+- THE NET, new: `python3 /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/net.py YOUR_TREE [-n N] [-c|-p] [WORD...]` holds some 2,400 old fixtures' words to what main 1.6.212 said, in a few minutes whole (C files -c some
+  two minutes). A line `WORSE` is a file that was clang's and is no more by your change: mend it before you push. Run it with -n 150 after every item or cluster, with a WORD for the
+  fixtures that your predicates reach, and WHOLE once at the round's end. sync.sh push runs a sample of it by itself and does not push where it finds a WORSE.
+- `lists.py YOUR_TREE -a R` runs test/c/group207/R, the forms that the stages broke; they stay right.
+- /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/end/copies-1.6.209.log has the broken copies' run over main 1.6.209: its lines `MISSED <your area> ID` are guards of yours that no line of your LIST catches any more. For each: take
+  the guard out, or write the fixture that catches it, or say in copies.py's WHAT which other check does. (`runcopies.py YOUR_TREE -a <area> -o ID,ID -j 1` in /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/end asks them again.)
+- FINDING of cocolog's chart: a character past ASCII in a clause of library/*.pl loses the clause after it in the flow gate. Write ASCII in comments and code.
+- Each predicate's clauses stand together, a helper after the last clause: the flow gate is RED at a split, and four of the stages' predicates had been split.

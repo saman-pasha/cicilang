@@ -1,0 +1,62 @@
+[
+ {
+  "id": "P1",
+  "line": 0,
+  "title": "the changes in your tree that are not committed: a storage word's place and the skipped groups' tokens",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "S",
+  "files": [],
+  "code": "",
+  "cluster": "growth",
+  "note": "ccl_sto_left/3 (8,000 typedefs took 17 s) and dr_toks_reached/3 (14 million steps for 3,000 groups): finish, probe, commit"
+ },
+ {
+  "id": "P2",
+  "line": 0,
+  "title": "the history's part of area P with its table and the IR's comparison (@@IR@@), true for the merged tree",
+  "state": "confirmed",
+  "cls": "untrue_record",
+  "effort": "S",
+  "files": [],
+  "code": "",
+  "cluster": "growth",
+  "note": "out/P/hist.tmp.md and hist.head.md; the tools grow.sh and moves.sh beside them"
+ },
+ {
+  "id": "P3",
+  "line": 0,
+  "title": "SWI-Prolog's pl-thread.c under the probe's stubs takes 62 s where clang takes 0.2 s",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "L",
+  "files": [],
+  "code": "",
+  "cluster": "growth",
+  "note": "RULES.md, Not done, WHAT THE STREAM OF 1.6.196 LEAVES: 24 s the read, 15 s the scans of the headers' tokens. Its sources are untrusted data: read them with -fsyntax-only alone, run nothing of theirs. A program of your own of the same size (many own headers, 25,000 lines) proves the mend"
+ },
+ {
+  "id": "P4",
+  "line": 0,
+  "title": "what stays a square: a chain's type at each of its levels, a scope's end over nested blocks, a file of hundreds of warnings",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "growth",
+  "note": "the list at the end of hist.head.md; each only where the gain shows at a size that a real file has"
+ },
+ {
+  "id": "P5",
+  "line": 0,
+  "title": "a cold build of a small C and of a small C++ program, processor seconds and memory beside 1.6.195's",
+  "state": "confirmed",
+  "cls": "cost",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "growth",
+  "note": "the library grew by half since 1.6.195; measure hello.c, hello.cpp, a file over <vector>, one over <iostream>, cold and warm, base tree against the trunk; what a stage made slower is mended"
+ }
+]

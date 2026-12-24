@@ -1601,5 +1601,148 @@
   "cluster": "candnotes",
   "code": "dr_error and the notes list (ccl_driver.pl), nce(_) (ccl_cpp_init.pl:191)",
   "note": "BESIDE. A constexpr variable's error has clang++'s `non-constexpr function 'get' cannot be used in a constant expression` and `declared here`; an instance's error its instantiation note. The names and lines are at hand ('$cpp_nce', the instance's use)."
+ },
+ {
+  "id": "F201",
+  "line": 0,
+  "title": "`int *p = &::v;` is refused by the safe part",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "test/c/group195/us1.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": " (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F202",
+  "line": 0,
+  "title": "`::tab[i]` of a constexpr array in a constexpr function is no constant",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [
+   "test/c/group195/us2.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": " (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F203",
+  "line": 0,
+  "title": "a range-for over a namespace's array by a name that hides it",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "S",
+  "files": [
+   "test/c/group195/ap7.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`for (int & x : n::x)` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F204",
+  "line": 0,
+  "title": "`decltype(::gr) b = ::o;` copies o where clang binds it, with no word",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "S",
+  "files": [
+   "test/c/group195/ba2.cpp",
+   "test/c/group195/ap25.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": " (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F205",
+  "line": 0,
+  "title": "a deprecated static member by a path says no word in a function that has a parameter of the name",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [
+   "test/c/group196/D/depcpp2.cpp"
+  ],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "ccl_cdep_less/3, ccl_cdep_path/2 (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F206",
+  "line": 0,
+  "title": "`const T & r{x};` at file scope, x an int and T a class with a constructor of it",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "global_init(id(x)) (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F207",
+  "line": 0,
+  "title": "`static_cast<t>(301)` in a local class's member function, t the class's typedef and a parameter of the function around it: a syntax error",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": " (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F208",
+  "line": 0,
+  "title": "calls by a path in the initializer of a local of the function's name that names the local, or over a using-declaration",
+  "state": "confirmed",
+  "cls": "refused_valid",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`long f = n::f(sizeof f);`; `namespace n { using a::f; }`; and one that its namespace declares only after the call is taken (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F209",
+  "line": 0,
+  "title": "a block's static, an array's element and a comma's right side initialized by a call of a `T &&` make no move",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`static T s = m();` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F210",
+  "line": 0,
+  "title": "a call by a path of a namespace that has no function of the name takes one that another scope has, with no word",
+  "state": "confirmed",
+  "cls": "accepted_invalid",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`namespace n { typedef long f; }` beside two functions ::f, `n::f(3)` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F211",
+  "line": 0,
+  "title": "a call that a template with a dependent result or default argument does not fit is refused or takes it",
+  "state": "confirmed",
+  "cls": "wrong_silent",
+  "effort": "M",
+  "files": [],
+  "code": "",
+  "cluster": "leaves211",
+  "note": "`template <class T> typename T::type f(T a)` beside `int f(int)` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
  }
 ]
