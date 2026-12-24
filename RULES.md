@@ -5734,6 +5734,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `cpp_enum_path_tag/3`): `enum class H { u = four() }; enum class M { u = four() + 1 };` had the last one's u for both, with no word, since
   what the reader does not fold went to the table of all enumerators by its bare name; and so did a class's `S::F::u`, a nested class's and
   a template's instance's. `test/c/group196/C/enumcall1.cpp`, `enumcall2.cpp`.
+- A REFERENCE TO A CONST NUMBER TAKES NO POINTER (1.6.214; [dcl.init.ref]/5.4.2: its temporary is made by an implicit
+  conversion; `cpp_cref_unmet/2`): `f(p)` over a `f(const int &)` and an `int *p`, a member function's, a
+  constructor's, `const int &r = p;` and an rvalue reference's were built, the pointer's bits the number's, and so
+  were a number and another type's pointer for a `T *const &`. Each has clang++'s words of its site. WHAT SUCH A
+  REFERENCE DOES TAKE IS CONVERTED FIRST (`cpp_ref_made/3`): an array for a reference to a const pointer, which handed
+  the array's own address, a segmentation fault, and a pointer for a `const bool &`, whose first byte was read. A
+  `const F &` of an `enum class F` takes an F, which was refused. Fixtures `crefkept1.cpp`, `crefkept2.cpp` and
+  `crefmisfit1.cpp` (group196/J).
+- A MEMBER OPERATOR THAT ITS ARGUMENT'S TYPE MISFITS IS NO CANDIDATE (1.6.214; [over.match.viable]/4;
+  `cpp_op_misfits/4`): `m = "a";`, `m += c;` and `m["a"]` over an `int *` parameter were built, the pointer's bits
+  taken; a free operator, a conversion and clang++'s words follow, with a note a candidate, the class's own in their
+  order and the implicit assignments after them (`cpp_assign_words/3`, `ir_assign_notes/5`). Fixture `opmisfit1.cpp`
+  (group196/J).
+- THE FIX THAT CLANG NAMES IN A CONVERSION'S WORDS, ONE RULE FOR C AND C++ (1.6.214; ConversionFixItGenerator;
+  `ir_fix_hint/4`): `; dereference with *`, `; take the address with &`, `; remove *` and `; remove &`, where the
+  pointee or the address is the target's type with no qualifier lost, at each site: C's integers, pointers and
+  records, C++'s assignments (`hinted/2`) and the candidates' notes, which take a number for another too. Fixtures
+  `convfix1.cpp` and `convfix2.c` (group196/J).
 - AN ENUMERATOR'S VALUE THAT NAMES ANOTHER ENUM'S, A HEADER'S OR A CONSTANT (0.195): the bulk noter sets the unit's table
   once, at the end, and folded each enum with its own enumerators alone, so `enum B { Y = X + 1 };` after `enum A { X = 5
   };`, an enumerator over a header's (the unit's own items come first) or over a named constant took the value after the
@@ -26724,6 +26742,16 @@ in the first topic (The ccllib gate).
   it silent, one that is right goes to the lowering, `'$parts'`, which asks it for its errors, and the error over
   operands that the desugaring took, `'$over'`, is said where the lowering takes them too. A template's instance's
   statement ends at its first error, as clang++ rebuilds it. Fixtures `stmterrs1.cpp` to `stmterrs3.cpp` (group196/J).
+- AN ERROR OF A TEMPLATE'S OWN TEXT IS SAID ONCE (1.6.214; [temp.res.general]/6; `cpp_rc_ndst/4`, `ir_rc_ndst_out/2`):
+  `return s->zz;` of a class template's member, and `s.c` of `a + s.c` whose `a` alone depends, were said under each
+  instance with the note of what asked it; the object that depends on no parameter has its error where the text
+  stands, before the instances', with no note. The desugaring's own errors have it from `cpp_rc_def_mark/3`. Fixture
+  `tmplbody2.cpp` (group196/J).
+- A MEMBER OF WHAT IS NO RECORD, CALLED OR NOT (1.6.214; [expr.ref]/2; `ir_member_words/3`, `cpp_no_arrow/2`,
+  `cpp_no_member/2`): `p->f()` over an `int *`, `e.f()` over an enumeration and `d->h()` over a double were `not
+  lowered yet: no_member(...)`, said nowhere beside another error; `t.f()` over a pointer to a class says that it is a
+  pointer and, where the class has no f, that too. A parameter declared as an array is a pointer in the words. Fixture
+  `memberbase1.cpp` (group196/J).
 - A BODY THAT THE DESUGARING REFUSED HAS ITS FORM'S ERRORS (1.6.214; `ck_fn_checked/5`, `ck_form_errors/4`): a name
   declared twice, a jump with no loop, a label that is not there or stands twice, a `case` outside a switch, two
   defaults, an extern's initializer and a jump into a scope were lost wherever one statement of the function was
