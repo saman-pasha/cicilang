@@ -466,3 +466,8 @@ injected|r|injbase1.cpp|-w
 dep-base|r|depbase1.cpp|-w
 net-class|r|classnet4.cpp|-w -std=c++20
 net-class|r|classnet5.cpp|-w -std=c++20
+conv-tmpl|r|convtmpl1.cpp|-w
+conv-tmpl|r|convtmpl2.cpp|-w
+const-obj|r|constauto1.cpp|-w
+const-obj|r|constauto2.cpp|-w
+const-obj|r|constauto3.cpp|-w

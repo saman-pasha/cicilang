@@ -1859,7 +1859,7 @@ ccl_nc_known(E, _, _, _, E).
 ccl_nc_init(F, N, DL, X) :- dr_en_toks(F, Ts), append(_, [tok(id, N, DL), tok(p, '=', _)|R], Ts), !, phrase(ccl_cond_expr(X), R, [tok(p, C, _)|_]), memberchk(C, [';', ',']), !.
 ccl_nc_known_all([], _, _, _, []).
 ccl_nc_known_all([A|As], F, L, D, [B|Bs]) :- ccl_nc_known(A, F, L, D, B), ccl_nc_known_all(As, F, L, D, Bs).
-ccl_nc(id(N), F, L, [n(F, L, W), n(F, DL, ['declared here'])]) :- atom(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) ), ccl_declared(N, T0), ccl_resolve_type(T0, base(Q0, Ss)), \+ ( member(S, Ss), compound(S) ), ( T0 = base(Q1, _) -> append(Q0, Q1, Q) ; Q = Q0 ), \+ memberchk(volatile, Q),
+ccl_nc(id(N), F, L, [n(F, L, W), n(F, DL, ['declared here'])]) :- atom(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) ), ccl_declared(N, T0), ccl_resolve_type(T0, base(Q0, Ss)), \+ ( member(S, Ss), ( compound(S) ; S == auto ) ), ( T0 = base(Q1, _) -> append(Q0, Q1, Q) ; Q = Q0 ), \+ memberchk(volatile, Q),
     dr_en_any(F, N, L, DL), ccl_nc_place(F, N, DL, Pl),
     (   Pl == param -> W = ['function parameter \'', N, '\' with unknown value cannot be used in a constant expression']
     ;   ( memberchk(float, Ss) ; memberchk(double, Ss) ) -> W = ['read of non-constexpr variable \'', N, '\' is not allowed in a constant expression']
@@ -1877,10 +1877,12 @@ ccl_nc(bin(Op, A, B), F, L, Ns) :- ( ccl_nc_not(A) -> ccl_nc(A, F, L, Ns) ; ccl_
 ccl_nc(gnu_range(A, B), F, L, Ns) :- ( ccl_nc_not(A) -> X = A ; X = B ), ccl_nc(X, F, L, Ns).
 ccl_nc(cond(C, A, B), F, L, Ns) :- ( ccl_nc_not(C) -> X = C ; ccl_const_eval(C, 0) -> X = B ; X = A ), ccl_nc(X, F, L, Ns).
 ccl_nc(E, F, L, Ns) :- E =.. [K|As], memberchk(K, [neg, pos, not, bitnot, cast, ccast, paren]), last(As, X), ccl_nc(X, F, L, Ns).
-ccl_nc_root(member(X, _), N) :- ( X = id(N) -> true ; ccl_nc_root(X, N) ).
+ccl_nc_root(member(X, M), N) :- ccl_nc_data(X, M), ( X = id(N) -> true ; ccl_nc_root(X, N) ).
 ccl_nc_root(index(X, I), N) :- \+ ccl_nc_not(I), ( X = id(N) -> true ; ccl_nc_root(X, N) ).
 ccl_nc_root(deref(id(N)), N).
 ccl_nc_root(arrow(id(N), _), N).
+%% ... a data member, which reads its object: `t.v' of a static one or of an enumerator is a constant of any object ([expr.const]/5; 1.6.214)
+ccl_nc_data(X, M) :- atom(M), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, C), ccl_tag(C, Ms), is_list(Ms), member(member(MT, M, _), Ms), \+ ( ck_sub_term(B, MT), B = base(Q, _), is_list(Q), memberchk(static, Q) ), !.
 %% ... a declaration's place: a parameter's name stands before a `,' or a `)' in parentheses, an extern one has no initializer
 ccl_nc_place(F, N, DL, Pl) :- dr_en_toks(F, Ts), append(Pre, [tok(id, N, DL), tok(p, X, _)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, D, St), ( D > 0, memberchk(X, [',', ')', '=']) -> Pl = param ; X == ';', memberchk(tok(kw, extern, _), St) -> Pl = extern ; Pl = object ).
 ccl_nc_back([T|Rs], D0, D, St) :- ( T = tok(p, C, _), memberchk(C, [';', '{', '}']) -> D = D0, St = [] ; St = [T|St1], ( T = tok(p, '(', _) -> D1 is D0 + 1 ; T = tok(p, ')', _) -> D1 is D0 - 1 ; D1 = D0 ), ccl_nc_back(Rs, D1, D, St1) ).

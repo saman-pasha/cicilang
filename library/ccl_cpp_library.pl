@@ -112,7 +112,7 @@ cpp_twin_ambiguous(_, _, _, _).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
-    (   R = ref(_, X0) -> catch(once(ccl_resolve_type(X0, X)), _, fail), cpp_cv_quals(X, Qs), Qs == [const], cpp_param_core(X, K)
+    (   R = ref(_, X0) -> catch(once(ccl_resolve_type(X0, X)), _, fail), ( X = arr(B, _) -> ( catch(ccl_const_eval(B, BV), _, fail) -> true ; BV = none ), cpp_param_core(X, K0), K = array(BV, K0) ; cpp_cv_quals(X, Qs), Qs == [const], cpp_param_core(X, K) )
     ;   R \= rref(_, _), cpp_param_core(R, K) ).
 %% ... AND TWO WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK, OR EACH BETTER AT ANOTHER ARGUMENT, RANK ALIKE TOO
 %% (1.6.61; [over.match.best]/2, [over.ics.rank]/4: an integral, a floating, a floating-integral and a boolean conversion are

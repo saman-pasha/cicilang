@@ -12661,6 +12661,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ambiguous`, a valid program refused in every version, and `cr("abc")` over `cr(const char (&)[4])` and `cr(const char
   *)`, two exact matches, called the second with no word. Two prototypes that no definition follows keep the first.
   Fixtures `arrref1.cpp`, `arrref2.cpp`. (1.6.214)
+- A CONVERSION FUNCTION TEMPLATE MAKES AN OBJECT OF A CLASS WITH CONSTRUCTORS TOO (1.6.214; [temp.deduct.conv]/1,
+  [dcl.init.general]/16.6.2; `cpp_conv_by_any/2`, `cpp_conv_value/3`): `A<double> y = x;`, `A<double> z(x);`, an
+  argument, a return and an assignment over `template <class U> operator A<U>() const` of an A<int> with a default
+  member initializer were `no viable conversion from 'A<int>' to 'A<double>'`: the plain conversion functions alone were
+  asked, and an aggregate's parentheses took the value for its first member. Fixtures `convtmpl1.cpp`, `convtmpl2.cpp`.
+  (1.6.214)
 - A function parameter pack is less specialized ([temp.deduct.partial]/8; `cpp_has_pack_param`). Fixtures:
   `packorder.cpp`, `stdinvoke.cpp` (libc++'s `__invoke` for a data-member pointer). (0.99)
 - A POINTEE'S QUALIFIERS ARE NOT DEDUCED AWAY in the comparison ([temp.deduct.partial] deduces as [temp.deduct.type]
@@ -15924,6 +15930,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   through it is no constant. `static int a[3]; constexpr S s(a, 3), u(a + 1, 2), t(&a[1], 2);` over a constexpr
   constructor of a pointer and a count were made at run time, and `static_assert(s.n == 3)` refused. Fixture
   `cxaddr1.cpp`. (1.6.214)
+- A CONSTANT OVER AN OBJECT THAT IS NONE READS A DATA MEMBER ALONE (1.6.214; [expr.const]/5; `ccl_nc/4`,
+  `ccl_nc_data/2`): the read refused `static_assert(t.v == 7);` of a static constexpr member, and of an enumerator,
+  through an object that is not constexpr, and `auto c = Em(); static_assert(c == 5);` over a constexpr conversion that
+  reads nothing, the `auto` that it has not deduced taken for an arithmetic type: `read of non-constexpr variable 't' is
+  not allowed in a constant expression`. Fixtures `constauto1.cpp` to `constauto3.cpp`. (1.6.214)
 - FLOATING ARITHMETIC IN A CONSTANT EVALUATION (0.258; [expr.const], [conv.fpint], [expr.arith.conv]): a `float` or a
   `double` value is `flt(Kind, X)`, X the double it is, a float's rounded to its 24 bits (`cpp_eval_round/3`). A
   literal, a cast, a parameter, a local, a return and a store of a floating type make one (`cpp_eval_fconst/3`,

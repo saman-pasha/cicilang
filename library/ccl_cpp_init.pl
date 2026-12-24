@@ -1322,7 +1322,7 @@ cpp_dmi_users(_, _, _).
 cpp_member_conv_fits(K, MT, MC, A) :- \+ '$cpp_mt'(MC, ctor, _, _),   % ... a class with a copy constructor, an assignment or a destructor of its own too, the conversion's value the member itself (1.6.196)
     ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, A, A1)), _, fail),
     cpp_class_of_type_of(A1, D), D \== MC, \+ cpp_derives(D, MC), \+ cpp_ctor_takes_class(MC, D),
-    ( K == direct -> catch(cpp_no_ctor_converts(MC, A1, D), _, fail) ; true ), catch(cpp_conv_result(D, MT, _), _, fail), !.
+    ( K == direct -> catch(cpp_no_ctor_converts(MC, A1, D), _, fail) ; true ), cpp_conv_by_any(D, MT), !.
 %% A MEMBER THAT ITS DEFAULT MEMBER INITIALIZER INITIALIZES IS INITIALIZED AT THE INITIALIZER'S LINE (1.6.65; the reader's
 %% `dmi_line(N, L)', '$cpp_dmi_line'/3): `X x{};' over `X() = delete' is clang++'s `call to deleted constructor of 'X'' at
 %% the member's line, where its refusal named no line (the implicit constructor's statements have none)
@@ -1871,9 +1871,11 @@ cpp_params_no_args([P|Ps]) :- ( P = param(_, _, _) -> true ; P = param(pack(_), 
 %% braces and parentheses are one node after `new'), `int a[](9, 10, 11);' a VLA initialized, and `is_constructible_v<P, int, int>'
 %% false. A value that cannot be typed is no aggregate's (a copy is meant, or nothing is known).
 cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = ref(_, _), \+ R = rref(_, _),
-    (   cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_aggregate_args(As, T), \+ cpp_derived_value(As, C)
+    (   cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_aggregate_args(As, T), \+ cpp_derived_value(As, C), \+ cpp_conv_value(As, C, T)
     ;   R = arr(_, _) -> true
     ;   cpp_plain_aggregate(T), cpp_aggregate_args(As, T) ), !.
+%% ... nor one value of another class that converts to it, a conversion template's too, which the implicit copy constructor takes (1.6.214): `A<double> z(x);'
+cpp_conv_value([A], C, T) :- nb_getval('$cpp_in_lib', no), A \= init(_), catch(cpp_class_of_type_of(A, D), _, fail), D \== C, cpp_conv_by_any(D, T).
 %% ... BELOW C++20 ([dcl.init.general]/16.6.2.2 is C++20's, P0960): an aggregate class's object from parenthesized values is a
 %% construction that no constructor takes, clang++'s `no matching constructor for initialization of 'B'' at the declaration's
 %% line, in the program's code (1.6.89; it was `not lowered yet: expr(ctor(...))'); a copy from the class's own value is a
