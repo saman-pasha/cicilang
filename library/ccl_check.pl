@@ -245,7 +245,7 @@ ck_cp_map(B, Ps, Map) :- findall(P-Pl, ( ck_sub_term(D, B), nonvar(D), D = decla
 %% free(h);' over an owner h left h->a as it was, a leak that was built, `char *b = q->a; free(h->a); *b' read the freed block, each with no word, and `free(q->a)' was
 %% `a borrow consumed'. The own fields alone are read by the other's name, and an argument that its callee does not take; Os the names of the members that hold them
 ck_cp_as(B, Ps, P, H, Os) :- ck_sub_term(D, B), nonvar(D), D = declaration(_, Sto, _, Vs), Sto \== static, Sto \== extern, is_list(Vs), member(V, Vs), nonvar(V), V = var(P, T, _), atom(P), \+ ck_own_type(T), \+ ck_param_pos(Ps, P, 1, _), ck_cp_once(B, P), ck_cp_value(B, P, I), I = id(H), atom(H), H \== P,
-    (   ck_param_pos(Ps, H, 1, J) -> ck_al_once_param(B, H), \+ ck_ptr_write(B, H, _), ck_param_type(Ps, J, HT)
+    (   ck_param_pos(Ps, H, 1, J) -> \+ ck_ptr_write(B, H, _), ck_param_type(Ps, J, HT)
     ;   ck_cp_once(B, H), findall(W, ck_ptr_write(B, H, W), [_]), once(( ck_sub_term(X, B), nonvar(X), X = var(H1, HT, _), H1 == H )), ck_cp_before(B, H, P) ),
     catch(ccl_resolve_type(T, ptr(_, ET)), _, fail), catch(ccl_resolve_type(HT, ptr(_, HE)), _, fail), ck_same_type(ET, HE), catch(ck_pointee_fields(P, T, Ks), _, fail),
     findall(O, ( member(K, Ks), atom_concat(P, '->', P1), atom_concat(P1, O0, K), ( sub_atom(O0, Bf, 1, _, '.') -> sub_atom(O0, 0, Bf, _, O) ; O = O0 ) ), Os0), sort(Os0, Os).
