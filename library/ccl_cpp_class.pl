@@ -14,7 +14,9 @@ cpp_class_encloses(scoped(Path, _), Name) :- !, atomic_list_concat(Path, '.', En
 cpp_class_encloses(_, _).
 cpp_fn_body_mark(none, no) :- !.
 cpp_fn_body_mark(_, yes).
-cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ), !.
+cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ; M = member(T, N, _), atom(N), cpp_static_typed(T) ), !.   % ... and one with a static data member (1.6.196; [class.union]/2): `union U { static int arr[2]; int k; };' was C's, its `U::arr' `member_of_class(...)'
+cpp_static_typed(base(Q, _)) :- !, is_list(Q), memberchk(static, Q).
+cpp_static_typed(T) :- ( T = arr(_, X) ; T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_typed(X).
 cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), memberchk(default_init(_, _), Ms) ).   % ... a union at namespace scope with a default member initializer too (1.6.55)
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
@@ -120,12 +122,11 @@ cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A, nb_setval('$cpp_ac
 cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
 cpp_access_decl(member(_, N, _), C, A) :- atom(N), !, cpp_acc_put(C, N, A).
 cpp_access_decl(method(L, _, _, operator('='), [P], _, B), C, A) :- !, cpp_acc_put(C, operator('='), A), cpp_sacc_put(C, assign, P, L, A, B).   % ... with its place (1.6.214, cpp_inacc/6)
-cpp_access_decl(method(_, _, _, operator('&'), [], _, _), _, _) :- nb_setval('$cpp_addr_op', yes), fail.   % a unary one (1.6.214, cpp_addr_operator/3)
 cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(Op), \+ Op = conv(_) ), !, cpp_acc_put(C, M, A).   % an OPERATOR by its name `operator(Op)' (0.127): `a < b' over a private operator< is refused
 cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A), ( S = enum(_, Es), is_list(Es) -> forall(( member(enumerator(E, _), Es), atom(E) ), cpp_acc_put(C, E, A)) ; true ).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
 cpp_access_decl(typedef(_, Vs), C, A) :- !, forall(( member(var(N, _, _), Vs), atom(N) ), cpp_acc_put(C, N, A)).   % ... a member typedef's and alias's too
 cpp_access_decl(method(_, _, _, _, _, _, _), _, _) :- !.
-cpp_access_decl(ctor(L, _, Ps, _, B), C, A) :- !, cpp_acc_put(C, '$ctor', A), cpp_sacc_put(C, ctors, Ps, L, A, B), ( Ps = [P|Ps1], cpp_params_no_args(Ps1) -> cpp_sacc_put(C, ctor, P, L, A, B) ; true ).
+cpp_access_decl(ctor(L, _, Ps, _, B), C, A) :- !, cpp_acc_put(C, '$ctor', A), cpp_sacc_put(C, ctors, Ps, L, A, B), ( Ps = [P|Ps1], cpp_params_no_args(Ps1) -> cpp_sacc_put(C, ctor, P, L, A, B) ; true ), ( A \== (public), nb_getval('$cpp_in_lib', no) -> assertz('$cpp_ctor_acc'(C, Ps, A)) ; true ).
 cpp_access_decl(dtor(L, _, B), C, A) :- !, cpp_acc_put(C, '$dtor', A), cpp_sacc_put(C, dtor, none, L, A, B).
 cpp_access_decl(template(_, _, M), C, A) :- !, cpp_access_decl(M, C, A).
 cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( atom(N), N \== C -> cpp_acc_put(C, N, A) ; true ).
@@ -190,7 +191,7 @@ cpp_once_each([X|Xs], S, Ys) :- ( memberchk(X, S) -> Ys = Ys1 ; Ys = [X|Ys1] ), 
 cpp_object_member(X, N) :- ( cpp_data_member(X, N, []) -> true ; cpp_class(X, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, _, _, _), Ms), \+ memberchk(static, Qs) ), !.
 cpp_check_access(Ctx, C, N, Obj) :- cpp_check_ambiguous(C, N),
     (   nb_getval('$cpp_in_lib', no), atom(C), ( atom(N) ; N = operator(_) ), cpp_acc_owner(C, N, Owner, A), A \== (public), \+ cpp_may_access(Ctx, Owner, A, N, Obj)
-    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, access(A, Owner, N))
+    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( A == protected, cpp_access_scopes(Ctx, Ss), member(S, Ss), cpp_derives(S, Owner) -> nb_setval('$ir_fail_note', acc_on(S)) ; true ), cpp_refuse(L, access(A, Owner, N))   % (dr_acc_note/6)
     ;   true ).
 %% the class on C's way down through its bases that declares N, and the access it has AS A MEMBER OF C: a base's private member stays
 %% the base's; a public or protected one reached through a protected or private base is C's own protected or private one (0.127,
@@ -209,6 +210,19 @@ cpp_acc_base(C, B, N, Owner, A) :-
     ;   Owner = Owner0, A = A1 ).
 %% ... a PROTECTED non-static member named through an object, from a class S derived from its owner, only on an object of S or of a class
 %% derived from S ([class.protected]; 0.127): `b.secret' of a Base inside Derived's member is refused, `o.secret' of an OwnType is not
+%% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED FOR ITS OWN ACCESS (1.6.214; [class.access.general]/4, [over.match.general]/3): `K k(1);' over
+%% `class K { K(int); public: K(); };' was built, since a name's access was the most open of its overloads; clang++ says `calling a private
+%% constructor of class 'K'', and of a base `base class 'K' has private constructor'. The code's class is any that the walk is in
+cpp_ctor_acc_ok(C, Ps) :-
+    (   nb_getval('$cpp_in_lib', no), atom(C), '$cpp_ctor_acc'(C, _, _), catch(cpp_params_key(Ps, K), _, fail), '$cpp_ctor_acc'(C, Ps0, A), catch(cpp_params_key(Ps0, K0), _, fail), K0 == K,
+        \+ ( member(G, ['$cpp_acc_scope', '$cpp_class_ctx', '$cpp_body_ctx']), nb_current(G, Cx), atom(Cx), Cx \== none, cpp_may_access(Cx, C, A, '$ctor', none) ), \+ cpp_may_access(none, C, A, '$ctor', none)
+    ->  ( ( nb_current('$cpp_base_ctor', B9), memberchk(B9, [yes, field]) ; nb_current('$cpp_implicit_ctor', yes) ) -> true ; cpp_refuse(0, access(A, C, '$ctor')) )   % a base's and a member's are the constructor's own words (cpp_ctor_part_inacc/6)
+    ;   true ).
+%% AN OBJECT MADE OF ONE OF ITS OWN CLASS ASKS NOT THE OTHER CONSTRUCTORS' ACCESS (1.6.214; [dcl.init.general]/16.6.1, [class.copy.ctor]/6): `Key k =
+%% Key::make(1);' over a class whose constructors are private is the prvalue itself, and `Key c = k;' calls the implicit copy constructor, which
+%% is public; each was `calling a private constructor of class 'Key''. A copy constructor that the class declares is asked still
+cpp_ctor_copies(C, [A]) :- catch(cpp_class_of_type_of(A, D), _, fail), ( D == C -> true ; cpp_derives(D, C) ),
+    ( D == C, \+ cpp_lvalue(A), \+ cpp_xvalue_object(A), \+ catch(cpp_arg_type(A, ref(_, _)), _, fail) -> true ; cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, [P|_], _, _), Ms), cpp_rc_copies(P, C, _) ) ), !.
 cpp_may_access(Ctx, Owner, A, N, Obj) :-
     cpp_access_scopes(Ctx, Scopes),
     (   memberchk(Owner, Scopes) -> true
@@ -274,7 +288,10 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        assertz('$cpp_friend_inst'(C, Friends1)), cpp_note_friend_fns(Friends1), cpp_register_(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+        assertz('$cpp_friend_inst'(C, Friends1)), cpp_note_friend_fns(Friends1), cpp_friend_tmpl_ns(C, Friends1), cpp_register_(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+%% a friend template that its class alone defines is of the class's namespace ([namespace.memdef]/3; 1.6.214): `_ZN1n2tfIiEET_RKNS_1WIiEES1_...' was `_Z2tfIiiE...'
+cpp_friend_tmpl_ns(C, Fs) :- forall(( member(template(_, _, I), Fs), catch(cpp_template_name(I, N), _, fail), atom(N), \+ catch('$cpp_own_ns_full'(N, _), _, fail), \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_tmpl'(N, _, _), _, fail), \+ catch('$cpp_fn'(N, _, _, _, _), _, fail),
+    catch(cpp_class_scope(C, P, _), _, fail), P \== [] ), assertz('$cpp_own_ns_full'(N, P))).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
 %% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1). EVERY ONE IS SINCE 1.6.196:
@@ -354,7 +371,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :- ( atom(C), \+ catch('$cpp_class_kw
     ( DReq == none -> true ; cpp_method_viable(C, DReq, []) -> ( '$cpp_default_ctor'(C) -> true ; assertz('$cpp_default_ctor'(C)) ) ; cpp_trace(default_ctor_unmet(C)) ),
     ( cpp_declares_no_ctor(Ms00), \+ cpp_declares_no_ctor(Ms0), \+ '$cpp_default_ctor'(C), cpp_default_parts(C) -> assertz('$cpp_default_ctor'(C)) ; true ),   % the implicit one beside the inherited (1.6.214)
     ( '$cpp_inst'(C, _) -> true ; cpp_member_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
-    cpp_nested_classes(L, C, Ms).                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
+    cpp_nested_classes(L, C, Ms), cpp_nested_walk_later.                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
 %% A STATIC ASSERTION AMONG A CLASS'S MEMBERS ([class.mem]/1, [dcl.pre]/10; 0.205) is checked once the class is registered, in
 %% its words (its statics and typedefs, cpp_in_class/2): an instance's once its template's arguments are substituted, a template's
 %% never. It was read and dropped: `struct A { static_assert(sizeof(int) == 8); };' compiled, where clang++ refuses it.
@@ -547,7 +564,7 @@ cpp_nested_names(L, C, Ms) :-
               ( '$cpp_nested'(Name, _, _, _, _) -> true ; assertz('$cpp_nested'(Name, L, C, N, M)) ) ) ),
     forall( ( member(M, Ms), cpp_nested_enum(C, M, N, Name, Spec) ),
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
-              cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
+              cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
 cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_class(L, C, N, NMs, M) ),
     forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), cpp_nested_enum_item(L, Name, Spec) ).
 %% A NESTED ENUM is a type of the class that holds it, as a nested class is: `ios_base::seekdir', which libc++'s
@@ -592,6 +609,7 @@ cpp_ns_before_enum(Path, N, V) :- is_list(Path), Path \== [], ccl_last(Path, E),
 cpp_ns_reach(Cur, Q, F, K) :- append(Pre, _, Cur), append(Pre, Q, F), length(Pre, K).
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
+cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), ccl_last(Prefix, Q), compound(Q), ( nb_getval('$cpp_in_lib', no) -> true ; '$cpp_nenum'(E) ), catch(cpp_scope_class(Prefix, C), _, fail), atom(C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), ccl_is_enum_tag(Ms), !.   % ... a template's instance (1.6.214): `T<3>::E::u' of a scoped enumeration of T was another u of the unit, or 0, with no word
 cpp_enum_path_tag(_, Path, Tag) :- nb_getval('$cpp_in_lib', no), append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), catch(cpp_scope_class(Prefix, Q), _, fail), atom(Q), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % ... a nested class's and a template's instance's (1.6.214), `A::B::F::u' and `T<int>::F::u'
 cpp_enum_path_tag(_, Path, K) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), cpp_ns_key(Prefix, E, K), K \== E, ccl_tag(K, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % `n2::Mode::Fast': a tag two namespaces declare, by its key (0.127)
 cpp_enum_path_tag(Ctx, Path, Tag) :- cpp_enum_class_alias(Ctx, Path, Tag), !.   % AN ALIAS OF AN ENUMERATION names its enumerators (1.6.196), below: a class's, and one that the path names through its class
@@ -612,8 +630,8 @@ cpp_enum_class_of(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
 cpp_enum_class_of(_, C) :- cpp_class_ctx(C).
 %% `Shape::Circle', an enumerator of an UNSCOPED enum nested in the class the path names: the enumerators are the class's
 %% members ([dcl.enum]/11), and the enum is the nested one whose list holds the name (0.127; the path names no enum)
-cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E),
-    catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.
+cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E), atom(E),
+    catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), \+ '$cpp_nenum'(scoped(Tag)), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.   % (no scoped enumeration's, 1.6.214: `S::u' beside `enum class E { u }' was E's)
 cpp_enum_key_name(Path, N, NK) :- append(Prefix, [_], Path), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N.   % ... its enumerator renamed with it (cpp_qualify_enum)
 %% `n::y', AN ENUMERATOR OF AN UNSCOPED ENUM OF THE PROGRAM'S NAMESPACE named through the namespace (0.198; [namespace.qual],
 %% [dcl.enum]/10: an unscoped enum's enumerators are names of the enum's scope): the enum is the one of that namespace -- its tag
@@ -643,10 +661,12 @@ cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-
     (   E == none -> V0 = K
-    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a constexpr call's too (1.6.214): `S::F::u' of a class's `enum class F { u = four() }' was the u of another enumeration
-      % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit
+    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1
+    ;   cpp_enum_calls(E), cpp_replace_ids(E, Seen, E1), catch(cpp_unevaluated(( cpp_expr(none, E1, E2), cpp_const_value(E2, V1) )), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a constexpr call's too (1.6.214): `S::F::u' of a class's `enum class F { u = four() }' was the u of another enumeration
+      % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit; and a constexpr call's (1.6.214): `struct S { enum class E { u = f() + 20 }; };' beside another u was that u's, with no word
     ccl_w_add(V0, 1, K1), cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
 cpp_enum_walk(_, _, Seen, Seen).   % an initializer that does not fold ends the walk: the enumerators before it stand
+cpp_enum_calls(E) :- nb_getval('$cpp_in_lib', no), compound(E), ( E = call(_, _) -> true ; E =.. [_|As], member(A, As), cpp_enum_calls(A) ), !.
 %% AN INITIALIZER THAT NAMES ANOTHER ENUM'S ENUMERATOR BY ITS QUALIFIED NAME folds it as its own enum gives it (0.198):
 %% libc++ 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' ended the walk, and the name was the
 %% table's, right only by the order of <compare>'s two enums
@@ -696,8 +716,14 @@ cpp_nested_class(L, C, N, NMs, M) :-
     ;   ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, Bases = Bs0 ; K = struct, Bases = [] ),
         cpp_encloses(Name, C),
         ( '$cpp_lazy_c'(C) -> cpp_lazy_instance(yes, Name) ; '$cpp_lazy_p'(C) -> cpp_lazy_instance(prog, Name) ; true ),   % A NESTED CLASS OF A LAZY CLASS IS LAZY: its members come as they are used. Registered eagerly, basic_ostream's `sentry' walked its constructor, which calls flush(), whose body declares a sentry -- the class still mid-registration, so the ask failed and the local was initialized as a plain value
-        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items) )),   % inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
+        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items) ) )),   % inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
                 cpp_add_instance_items(Items) ) ).
+%% ... THE PROGRAM'S, ASKED BY A MEMBER OF ITS TYPE BEFORE ITS HOLDER IS REGISTERED, IS LAID OUT THEN AND ITS BODIES WALKED ONCE THE HOLDER IS
+%% (1.6.214; [class.mem.general]/6: a nested class's member functions are in the holder's complete class too): `struct S { static int g; struct In
+%% { int a() { return g; } } in; };' beside the file's `int g' read the file's, with no word, and beside a function `int g(int)' was refused
+cpp_enclosers_ready(C) :- cpp_class_l(C, _), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
+cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs), cpp_enclosers_ready(C), retract('$cpp_nested_later'(C, L, K, Name, Bases, NMs)) ),
+    \+ \+ ( cpp_isolated(cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)), cpp_add_instance_items(Items) )).
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup
 %% goes to the enclosing class itself (which walks its own bases) rather than a copy of its direct entries
 cpp_encloses(Nested, C) :- ( '$cpp_encl'(Nested, _) -> true ; asserta('$cpp_encl'(Nested, C)) ).

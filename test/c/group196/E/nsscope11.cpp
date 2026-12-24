@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+template <class T> struct Tr { static int id() { return 1; } typedef char Ty; static const int k = 1; struct In { char c; }; }; struct Cl { static int id() { return 1; } typedef char Ty; enum { E = 1 }; };
+namespace app { namespace core { template <class T> struct Tr { static int id() { return 2; } typedef short Ty; static const int k = 2; struct In { char c[2]; }; }; struct Cl { static int id() { return 2; } typedef short Ty; enum { E = 2 }; }; }
+ int a() { return core::Tr<int>::id(); } int b() { return core::Cl::id(); } int c() { return sizeof(core::Tr<int>::Ty) + sizeof(core::Cl::Ty); } int d() { return core::Tr<int>::k + core::Cl::E; } template <class T> int e() { return core::Tr<T>::id() + core::Tr<T>::k; } template <class T> int f() { typename core::Tr<T>::Ty x = 0; typename core::Tr<T>::In y; return sizeof(x) + sizeof(y); } int g() { core::Tr<int>::In y; return sizeof(y); } struct H : core::Tr<int>::In { }; }
+int o() { return app::core::Tr<int>::id() + app::core::Cl::id() + app::core::Tr<char>::k; } using namespace app; int p() { return core::Tr<int>::id() + core::Cl::id() + Tr<int>::id(); }
+int main() { printf("%d %d %d %d %d %d %d %d %d %d\n", a(), b(), c(), d(), e<int>(), f<int>(), g(), (int) sizeof(H), o(), p()); }
