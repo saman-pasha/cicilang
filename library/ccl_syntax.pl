@@ -8591,8 +8591,18 @@ ccl_member_name(operator(Op)) --> ccl_cpp, ccl_kw(operator), !, ccl_op_name(Op).
 ccl_member_name(tmpl(operator(Op), As)) --> ccl_cpp, ccl_kw(template), ccl_kw(operator), !, ccl_op_name(Op), { Env = genv }, ccl_targs(Env, As).   % `f.template operator()<I>()': libc++'s __for_each_index_sequence
 ccl_member_name(tmpl(N, As)) --> ccl_cpp, ccl_kw(template), !, ccl_id(N), { Env = genv }, ccl_targs(Env, As).   % `x.template f<T>(args)': the disambiguator on an OBJECT, as `X<T>::template f<U>' already had it on a scope
 ccl_member_name(scoped([A|P], N)) --> ccl_cpp, ccl_member_qseg(A), ccl_p('::'), !, ccl_member_qrest(P, N).   % `b.A::v', `p->A::f()', `this->Base<T>::f()': a member named by its QUALIFIED name ([expr.ref]/7) -- a base's data member the class hides, a base's method called without dispatch (0.112)
-ccl_member_name(tmpl(N, As)) --> ccl_cpp, ccl_id(N), ccl_targs_ahead, { Env = genv }, ccl_targs(Env, As), !.
+ccl_member_name(tmpl(N, As)) --> ccl_cpp, ccl_id(N), ccl_targs_ahead, ccl_member_targs_likely(N), { Env = genv }, ccl_targs(Env, As), !.
 ccl_member_name(N) --> ccl_id(N).
+%% ... A MEMBER THAT NO TEMPLATE OF THE PROGRAM NAMES IS COMPARED (1.6.214; [temp.names]/3): `a.c < b.c ? -1 : a.c > b.c' and `p->c < x || x > (3)' were read as
+%% the member template `c<...>', a valid program refused. A member template that a body names before its declaration is one still: a call follows its
+%% arguments, and none of them holds an operator that compares, joins or chooses
+ccl_member_targs_likely(N, S, S) :- ( nb_current('$ccl_lib_unit', yes) ; ccl_known_template(N) ), !.
+ccl_member_targs_likely(_, S, S) :- S = [tok(p, '<', _)|T], ccl_skip_targs(T, 1, R), R = [tok(p, '(', _)|_], append(As, [_|R], T), !, \+ ccl_targs_compare(As, 0).
+ccl_targs_compare([tok(p, V, _)|_], 0) :- memberchk(V, ['?', '||', '==', '!=', '<=', '>=']), !.
+ccl_targs_compare([tok(p, '&&', _), tok(K, V, _)|_], 0) :- \+ ( K == p, memberchk(V, ['>', ',', '...', '>>']) ), !.
+ccl_targs_compare([tok(p, V, _)|Ts], D) :- memberchk(V, ['(', '[', '{']), !, D1 is D + 1, ccl_targs_compare(Ts, D1).
+ccl_targs_compare([tok(p, V, _)|Ts], D) :- memberchk(V, [')', ']', '}']), !, D1 is D - 1, ccl_targs_compare(Ts, D1).
+ccl_targs_compare([_|Ts], D) :- ccl_targs_compare(Ts, D).
 ccl_member_qseg(tmpl(N, As)) --> ccl_id(N), ccl_targs_ahead, { Env = genv }, ccl_targs(Env, As), !.
 ccl_member_qseg(N) --> ccl_id(N).
 ccl_member_qrest([A|P], N) --> ccl_member_qseg(A), ccl_p('::'), !, ccl_member_qrest(P, N).
