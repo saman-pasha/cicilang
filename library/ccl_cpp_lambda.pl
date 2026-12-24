@@ -658,6 +658,8 @@ cpp_first_return_plain(declare(L, base(_, [E0])), Ss, Ss1) :- cpp_enum_hides(E0,
     cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ),
     cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1).
 cpp_first_return_plain(declare(_, base(_, [E])), Ss, Ss) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), !, cpp_enum_local_note(E).
+cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [D1|Ss]) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), !, cpp_unnamed_local_name(L, K, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S),   % ... AND ONE OF NO NAME (1.6.214): `auto f() { struct { int p; } r{1}; return r; }'
+    cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1).
 cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [declare(L, base([], [S0])), D1|Ss]) :- Vs \== [],
     (   cpp_plain_local(S0, K, N, _), \+ '$cpp_localst'(_, N) -> T =.. [K, N, none] ; cpp_enum_hides(S0, _, N, _), N \== anon -> T = enum(N, none) ),
     cpp_subst_term(S0, T, declaration(L, Sto, base(Q, [S0]), Vs), D1).
