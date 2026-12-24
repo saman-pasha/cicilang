@@ -8170,6 +8170,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   over a class's objects by value, the loop bound the name to the element's bytes -- an int read as an A, a string
   never copied --, with no word; a braced list of a class's temporaries was `not_checked 'range_for'`. Fixtures
   `rangemake1.cpp` to `rangemake3.cpp`. (1.6.196)
+- A RANGE-FOR'S `auto` NAME HAS THE ELEMENT'S TYPE WHILE THE BODY IS WALKED (1.6.214; [stmt.ranged], [dcl.type.auto.deduct]; `cpp_range_row/3`): `S arr[3]; for (auto &s : arr) s.k();` was
+  `no member named 'k' in 'S'`, and `s += "y"` over the class's own operator `no conversion from 'S' to 'long'` -- the name kept `auto &`, which told the desugaring nothing; only an array of
+  arrays and an element that a constructor copies were asked. Valid programs, in every version. The lists' topic `rangeauto`. (1.6.214)
 - `E e = {5};` IS NO `E e{5};` (1.6.196; [dcl.init.list]/3.8, [over.ics.list]/10; `'$ccl_brinit'(Name, Line, eq or
   dir)` by `ccl_brinit_put/3`, `cpp_copy_listed/2`): the read gives both one tree and notes which each name's is. A
   copy-list-initialization of an enumeration from an integer -- a variable's, a member's default, a return's, an
@@ -10328,6 +10331,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   'int *' with an lvalue of type 'D' (aka 'double')`, where it was the lowering's `no viable conversion from 'double' to
   'int *'`, and `S s{&x};` over a `long m` and `S s = {1, l};` over an `int *m` and a long built.
   `test/cpp/aggitem_*.cpp`. (0.168, 1.6.67)
+- AN UNNAMED BIT-FIELD TAKES NO ITEM IN C++'S LISTS EITHER ([dcl.init.aggr]/6, [class.bit]/2; 1.6.214; `ccl_initialized_members/2` in `cpp_init_convs/3` and `cpp_narrow_list/2`): of
+  `struct Bits { unsigned a : 3; unsigned : 0; int d : 20; };` the second item was held to the unnamed one's type, `constant expression evaluates to -77 which cannot be narrowed to type
+  'unsigned int'`, a valid program. The lists' topic `bitunnamed`. (1.6.214)
 - A BRACED ARGUMENT TO A PLAIN STRUCT OR UNION PARAMETER, by value or bound to a reference to const, is a compound
   literal of its type ([dcl.init.list]/3.4, [over.ics.list]; `cpp_copies_` over `cpp_plain_struct_param/2`; 0.168), its
   class items converted as above: `sum({3, 4})` over `int sum(P)` reached the lowering as a bare braced list (`not
@@ -11000,10 +11006,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   and its friends is `cannot cast 'P' to its private base class 'B'` with `declared private here` at the base's place (`implicitly declared private here` where the class writes no access;
   `dr_base_spec/5`), a const reference's sides both const, as clang++ writes them; `static_cast<P *>(b)` is `cannot cast private base class 'B' to 'P'`; and of a base that is two
   subobjects `ambiguous conversion from derived class 'RR' to base class 'B':` with a line a path, down `ambiguous cast from base 'B' to derived 'RR':`, a C-style cast's too, which asks
-  no access. The function's classes are its `this` parameter's or its name's (`ir_fn_scopes/2`), a friend's by the table of friends; a library's
-  function and class ask nothing. A base sub-object that a copy takes is a static_cast to the copy's reference where the base is not
+  no access. The function's classes are its `this` parameter's or its name's (`ir_fn_scopes/2`), a friend's by the table of friends; the object that a member function is
+  handed asks nothing -- `pr.id()` over `using A::id;` of a private base (`ir_base_freed/2`) --, and a library's function and class none. A base sub-object that a copy takes is a static_cast to the copy's reference where the base is not
   public or not one (`cpp_slice_asked/4`), and so is a comparison's operand (`cpp_composite_cast/5`). Each built, in every version. NOT SAID: the name of a private base where it is
   hidden by its own injected name in a class derived further. The lists' topic `baseacc`. (1.6.214)
+- A FRIEND THAT A TEMPLATE'S INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214; `cpp_registering/2`, `'$cpp_friends_wait'`):
+  `template <class D> struct Eq { friend bool operator!=(const D &a, const D &b) { return !(a == b); } };` with `struct Pt : Eq<Pt>` whose own friend is the `==` -- the Barton-Nackman
+  idiom -- was `not lowered yet: type(unknown)`, since Pt's base is made before Pt's friends are registered. The lists' topic `friendwait`. (1.6.214)
 - A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
   and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
   ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
@@ -20081,6 +20090,8 @@ in the first topic (The ccllib gate).
   local takes it off. `test/c/run/staticrecords.c`, in C and as C++; `test/c/safe/static_record_free.c`,
   `static_filled_free.c`, `static_copy_free.c`, `static_copy_assign_free.c`, `static_copy_copy_free.c` and
   `static_copy_array_out.c`. (0.294, 1.6.35)
+- ... AND A RECORD THAT THE FUNCTION RETURNS AS A LITERAL OF STATIC VALUES (1.6.214; `ck_return_static/1` over `ck_static_record/1`): `return (struct R){1, "z"};` and C++'s `return {1, "z"};`
+  left their caller's `struct R r = mk();` with `no owner behind`, where the same through a local was taken. The lists' topic `statrec`. (1.6.214)
 - STATIC STORAGE IS A BORROW THAT NOTHING ENDS (0.294; `ck_kind/3` over `ck_static_value/1`, and a plain local given it
   by its declaration or an assignment, `borrow(static(N))`): its free, and its hand-over to an own parameter, are
   `borrow_consumed`, and its store into an owner `borrow_stored`, named by its global, the function that answers it, or

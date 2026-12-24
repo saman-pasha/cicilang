@@ -444,3 +444,14 @@ memamb|w|memamb1.cpp|
 memamb|r|memamb2.cpp|
 memamb|w|memamb3.cpp|
 defdef|w|defdef3.cpp|
+friendwait|r|friendwait1.cpp|
+tortcpp|r|tortcpp1.cpp|
+tortcpp|r|tortcpp2.cpp|
+tortcpp|r|tortcpp3.cpp|
+rangeauto|r|rangeauto1.cpp|
+tortcpp|r|tortcpp4.cpp|
+tortcpp|r|tortcpp5.cpp|
+statrec|l|statrec1.c|
+statrec|l|statrec2.cpp|
+vbaseabs|w|vbaseabs1.cpp|
+bitunnamed|w|bitunnamed1.cpp|

@@ -440,6 +440,9 @@ cpp_range_call_type(R, RT) :- ccl_type_of(R, RT), RT \== unknown.
 %% for (auto &e : r)' over `int g[2][2]' kept r's type `auto &', which told the inner range nothing, `not_checked 'range_for''; a const goes to
 %% the row's elements
 cpp_range_row(T, R, ref(Q, Row)) :- ( T = ref(Q, A) ; T = rref(Q, A) ), A = base(AQ, [auto]), catch(( ccl_type_of(R, RT0), RT0 \== unknown, ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(_, ET)), ccl_resolve_type(ET, arr(_, _)) ), _, fail), !, cpp_row_quals(AQ, ET, Row).
+%% ... AND OVER AN ARRAY OF ANY OTHER ELEMENT THE NAME HAS THE ELEMENT'S TYPE WHILE THE BODY IS WALKED (1.6.214): `for (auto &s : arr) s.k();' of `S arr[3]' was `no member named 'k' in 'S'',
+%% and `s += "y"' over the class's own operator `no conversion from 'S' to 'long'', a valid program in every version; `auto s' of a plain struct too
+cpp_range_row(T, R, T2) :- nb_getval('$cpp_in_lib', no), cpp_auto_result(T), catch(( ccl_type_of(R, RT0), RT0 \== unknown, ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(_, ET)), cpp_range_type(T, ET, T1), cpp_range_const(T, R, T1, T2) ), _, fail), !.
 cpp_range_row(T, _, T).
 %% ... AND AN AUTO REFERENCE OVER THE ARRAY MEMBER OF A CONST OBJECT IS A REFERENCE TO CONST (1.6.215; cpp_auto_ref_const/3): `for (auto &r : m)' in a
 %% const member function, whose element is const (cpp_obj_const/2), was `int (&)[3]' and refused, `binds_const(r)'
@@ -2140,7 +2143,7 @@ cpp_plain_init(I, _, I).
 cpp_init_convs(T, init(Items0), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items0, Rs0), cpp_convs_elided(elems(ET), Items0, Rs0, Items, Rs),   % the written items, a literal's own (1.6.121)
     forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),
-    ccl_members_of(RT, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, ( cpp_agg_all_braced(MTs, Items) -> true ; \+ cpp_item_whole(Items) ) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
+    ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), ( member(MT, MTs), ccl_resolve_type(MT, arr(_, _)) -> Arr = yes, ( cpp_agg_all_braced(MTs, Items) -> true ; \+ cpp_item_whole(Items) ) ; Arr = no ), !,   % AN ARRAY MEMBER WHOSE ITEMS ARE BRACED moves no position (1.6.122, cpp_agg_all_braced/2)
     cpp_take_raw(Items, Rs0), ( Arr == yes, cpp_agg_all_braced(MTs, Items) -> ItemsE = Items, Rs = Rs0 ; cpp_convs_elided(record(RT), Items, Rs0, ItemsE, Rs) ),   % a record member's items braced first, as the lowering takes them (1.6.69), and an array member's (1.6.196)
     forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
