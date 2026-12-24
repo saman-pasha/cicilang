@@ -51,3 +51,7 @@ ccllib_set_opts(Base, _, _, _) :-
     atomic_list_concat(['a ', Base, ' takes its element''s type, and after it the name of a function that orders two ',
                         elements], M),
     ccl_macro_error(M).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_set.
+made_multiset.

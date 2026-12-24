@@ -1392,7 +1392,7 @@ ir_defer_push(Body) :- ccl_fr_add('$ir_defers', Body).
 %% the place L of a type with a drop D, in the program's own code (1.6.137): no name, or a global's, which the unit's end
 %% drops (ir_gdrops_note/2)
 ir_drop_place(L) :- L \= id(_), !.
-ir_drop_place(id(N)) :- atom(N), \+ ir_local_loc(N, _).
+ir_drop_place(id(N)) :- atom(N), ( ir_local_loc(N, loc(A, _)) -> atom(A), sub_atom(A, 0, 1, _, '@') ; true ).   % ... or a static local's, whose value is the program's (1.6.214, ck_static_dropped/1)
 ir_place_drop(L, D) :- nb_current('$ir_ctext', no), catch(ccl_type_of(L, T), _, fail), T \== unknown, ck_type_drop(T, D).
 %% the local N of the innermost scope that has the name is an object that its scope drops, by the drop D (0.287)
 ir_autodropped(N, D) :- atom(N), nb_current('$ir_autodrops', As), As \== [], ir_local_loc(N, loc(Addr, _)), memberchk(Addr-D, As).

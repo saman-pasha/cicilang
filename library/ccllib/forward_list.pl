@@ -372,3 +372,6 @@ ccllib_forward_list_merge_text(Name, Param, Lt, Text) :-
     }
     @{N}_clear(w);
 }"], Text).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_forward_list.

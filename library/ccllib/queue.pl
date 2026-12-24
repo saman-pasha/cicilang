@@ -268,3 +268,7 @@ ccllib_pq_fn(clone, _, "@N @{N}_clone(const @N *v) {
 %% the text of `A comes out after B': the element's `<', or the call of the comparison that the type names
 ccllib_pq_lt(none, A, B, Lt) :- !, append([A, " < ", B], Lt).
 ccllib_pq_lt(F, A, B, Lt) :- atom_codes(F, Fs), append([Fs, "(", A, ", ", B, ")"], Lt).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_queue.
+made_priority_queue.

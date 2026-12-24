@@ -54,3 +54,7 @@ fn_unordered_multiset(Name, As, Items) :-
 ccllib_uset_opts(Base, Multi, [K|Fs], O) :- !, ccllib_table_opts(set, Base, Multi, [K], Fs, O).
 ccllib_uset_opts(Base, _, _, _) :-
     atomic_list_concat(['an ', Base, ' takes its element''s type'], M), ccl_macro_error(M).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_unordered_set.
+made_unordered_multiset.

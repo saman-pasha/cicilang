@@ -226,3 +226,6 @@ ccllib_vector_fn(le, "int @{N}_le(const @N *a, const @N *b) {
     return a->len <= b->len;
 }").
 ccllib_vector_fn(ge, "int @{N}_ge(const @N *a, const @N *b) { return @{N}_le(b, a); }").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_vector.

@@ -184,3 +184,6 @@ ccllib_variant_visit_case(Void, G, I, Arg, C) :-
 %% (ccl_typed_place/2)
 place_variant_get.
 place_variant_emplace.
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_variant.

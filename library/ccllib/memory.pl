@@ -245,3 +245,8 @@ ccllib_weak_ptr_text(reset, _, _, Text) :- !, ccllib_shared_ptr_release(reset, '
 ccllib_weak_ptr_text(swap, _, _, "void @{W}_swap(@W *a, @W *b) { own size_t *t = a->slot; a->slot = b->slot; b->slot = t; }") :- !.
 ccllib_weak_ptr_take(Fn, Of, Text) :-
     atomic_list_concat(['@W @{W}_', Fn, '(const ', Of, ' *s) { @W v; v.slot = 0; if (!s->slot) return v; own size_t *t = malloc(sizeof *t); if (!t) abort(); *t = *s->slot; if (!@{P}_weak_up(*t)) { free(t); return v; } v.slot = t; return v; }'], Text).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_unique_ptr.
+made_shared_ptr.
+made_weak_ptr.

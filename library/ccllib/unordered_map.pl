@@ -62,3 +62,7 @@ fn_unordered_multimap(Name, As, Items) :-
 ccllib_umap_opts(Base, Multi, [K, V|Fs], O) :- V \= id(_), !, ccllib_table_opts(map, Base, Multi, [K, V], Fs, O).
 ccllib_umap_opts(Base, _, _, _) :-
     atomic_list_concat(['an ', Base, ' takes its key''s type and its value''s'], M), ccl_macro_error(M).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_unordered_map.
+made_unordered_multimap.

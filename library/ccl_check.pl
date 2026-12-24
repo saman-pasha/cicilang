@@ -860,16 +860,13 @@ ck_static_replaced(_, St, St).
 ck_type_rules(N, T, Form) :-
     ck_bounds_ok(T, N, Form), ck_release_known(T, N, Form),
     ccl_resolve_type(T, T1),
-    ck_no_dropped_array(N, T1),
     (   T1 = ptr(_, PT) -> ck_array_struct_ok(PT, N, Form)
     ;   T1 = base(_, [struct(_, _)]) -> ( ck_has_own_array(T1) -> ck_fail(own_array_by_value, N, Form) ; true )
     ;   true ).
 %% AN ARRAY OF OBJECTS THAT HAVE A DROP (0.262): a block's automatic one is dropped element by element, the last first,
 %% where its scope ends (1.6.137; library(ccl_syntax)'s ccl_autodrop_vars/4), and a struct's array member by the struct's
-%% drop; one of static storage is not done, as nothing drops its elements, and is refused by name
-ck_no_dropped_array(N, arr(_, ET)) :- ck_is_static(N), ck_dropped_elem(ET), !,
-    nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(array_of_objects_with_a_drop), where(Fn, line(L)))).
-ck_no_dropped_array(_, _).
+%% drop; one of static storage is zero at birth, its elements the program's as a global object is (1.6.214: it was refused by
+%% name), dropped after `main' where it stands at file scope (library(ccl_ir)'s ir_gdrops_note/2)
 ck_dropped_elem(T) :- ck_type_drop(T, _), !.
 ck_dropped_elem(T) :- catch(ccl_resolve_type(T, R), _, fail), R = arr(_, ET), ck_dropped_elem(ET).
 %% the drop of a type, as the program's symbol table has it: <tag>_drop, its one parameter a dying pointer (0.262); a
@@ -2524,7 +2521,7 @@ ck_stmt(declaration(_, Sto, _, Vs), dead, dead) :- !, ck_dead_decls(Sto, Vs).   
 ck_stmt(S, dead, dead) :- S \= label(_, _, _), S \= case(_, _, _), S \= default(_, _), \+ ck_block_label(S), !.   % dead code is not walked -- but a LABEL is, the gotos to it may bring a state (0.133), and a block that holds one (1.6.79), below
 ck_stmt(block(Is), St0, St) :- !, ck_sj_mark(M), ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Is, St1, St2), ck_scope_end(St2, St), ck_bpath_pop, ccl_scope_pop, ck_sj_dead_block(St, Is, M).
 ck_stmt('$splice'(Is), St0, St) :- !, ck_stmts(Is, St0, St).
-ck_stmt(declaration(L, Sto, Base, Vs), St0, St) :- !, ck_line(L), ( memberchk(Sto, [static, extern]) -> ck_note_statics(Vs) ; true ), ck_decls(Vs, St0, St1), ccl_note_block_constants(Base, Vs),
+ck_stmt(declaration(L, Sto, Base, Vs), St0, St) :- !, ck_line(L), ( memberchk(Sto, [static, extern]) -> ck_note_statics(Vs), b_setval('$ck_dsto', static) ; b_setval('$ck_dsto', none) ), ck_decls(Vs, St0, St1), ccl_note_block_constants(Base, Vs),
     ( ck_initialized_local(Sto, Vs) -> ck_defer(St1, '$jumpless'(block([])), St) ; St = St1 ).   % C++: a local's initialization, which no jump bypasses (1.6.25)   % a C23 `constexpr' local is a constant of its block (0.195)
 ck_stmt(typedef(_, Vs), St, St) :- !, ( ccl_lang(c) -> ccl_block_typedefs(Vs) ; true ).   % a C block's typedef is its block's (1.6.2)
 ck_stmt(declare(_, _), St, St) :- !.
@@ -2921,8 +2918,8 @@ ck_decls([], St, St).
 ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
     ck_shadow_outer(St00, N, St0),   % the outer states under the name hidden in this frame (0.297)
     ck_ref_decl(N, T0, Init0, T, Init), ck_ref_value_init(T0, T, Init0, Init, St0, St0w),
-    ccl_declare(N, T), ck_note_arrlocal(N, T), ck_dd_note(N, T, Init0), ck_type_rules(N, T, var(N, Init)),
-    ck_var_fields(N, T, Fs), ck_states(Fs, unset, FOs),
+    ccl_declare(N, T), ck_static_note(N, T), ck_note_arrlocal(N, T), ck_dd_note(N, T, Init0), ck_type_rules(N, T, var(N, Init)),
+    ( ck_static_dropped(N) -> Fs = [] ; ck_var_fields(N, T, Fs) ), ck_states(Fs, unset, FOs),
     ck_declare_all(St0w, FOs, St1), ck_field_ties(N, T, St1, St2, Ts), ck_anchor_addrs(Init, St2, St3),
     (   ck_own_array_type(T)
     ->  ck_note_array(N),
@@ -3150,12 +3147,23 @@ ck_borrowed_ptr(id(N), St) :- atom(N), ck_is_local(N), ck_state(St, N, borrow(P)
 %% pointer, a member or an element, its type with a drop, outside a type macro's C text and outside an initialization
 %% that the desugaring writes as a store: the old value is dropped first, as it is over an object that its scope drops
 ck_place_over(L, T) :- ck_drop_place(L, T), \+ ( catch(b_getval('$ck_init_place', P), _, fail), P == L ), !.
+%% A STATIC LOCAL OF A TYPE WITH A DROP OWNS AS A GLOBAL DOES (1.6.214): its value is the program's, what an earlier call left
+%% in it, so no frame holds its fields' states -- `static string s = "abc";' was `owner leaked: s.data in return', and `static
+%% string s; if (!n) s = "abc"; push(s, 'x');' `use after move'
+ck_static_dropped(N) :- atom(N), nb_current('$ck_ctext', no), ccl_fr_find('$ccl_scope', '$ck_st'(N), Sto), Sto == static, ccl_fr_find('$ccl_scope', N, T), ck_type_drop(T, _), !.
+%% the innermost declaration of the name with such a type, by its storage
+ck_static_note(N, T) :- ( atom(N), nb_current('$ck_dsto', Sto), ck_dropped_elem(T) -> ccl_declare('$ck_st'(N), Sto) ; true ).
 ck_drop_place(L, T) :- ( L = id(N) -> ck_global_name(N) ; true ), T \== unknown, nb_current('$ck_ctext', no), ck_type_drop(T, _), !.
 %% a global's name, no local's or parameter's (1.6.137): the unit's end drops it, library(ccl_ir)'s ir_gdrops_note/2
+ck_global_name(N) :- ck_static_dropped(N), !.
 ck_global_name(N) :- atom(N), \+ ck_is_param(N), \+ ccl_fr_find('$ccl_scope', N, _), catch(ccl_declared(N, T), _, fail), T \= fn(_, _, _), !.
 ck_handed_value(move(_)).
 ck_handed_value(call(_, _)).
 ck_handed_value(compound_lit(_, _)).
+%% ... a compound literal's items go to the place whole (1.6.214): `r = (struct rec){mk(), 3}' over a struct that holds a string
+%% was `no owner behind: 'name''
+ck_handed_expr(compound_lit(T, init(Items)), St0, St) :- \+ ck_view_type(T), !, ck_init_slots(Items, T, '$out', St0, St).
+ck_handed_expr(R, St0, St) :- ck_expr(R, St0, St).
 ck_fill_drop(new, _, St, St) :- !.
 ck_fill_drop(over, Key, St0, St) :- ck_autodrop(Key, St0, St).
 ck_set_live(St, [], _, St).
@@ -3204,7 +3212,7 @@ ck_init_slots(Items0, T, Base, St0, St) :- ccl_resolve_type(T, T1), ( T1 = arr(_
 ck_init_slots_([], _, _, _, St, St).
 ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     ck_slot(T, Ds, I, SlotT, F, I1),
-    ( ( Base == none ; F == none ) -> Key = none ; atomic_list_concat([Base, '.', F], Key) ),
+    ( ( Base == none ; Base == '$out' ; F == none ) -> Key = none ; atomic_list_concat([Base, '.', F], Key) ),
     ck_slot_label(Base, F, Key, Name),
     (   F == '$this' -> ck_expr(V, St0, St1)                                            % A CLOSURE'S CAPTURED OBJECT: `[this]' keeps the enclosing this, which outlives the
     ;   ck_init_where(Base, Key, W), ck_init_slot(V, SlotT, Key, Name, W, St0, St1) ),   % closure -- a lambda is scope-bound here, as a reference capture already is
@@ -3224,7 +3232,7 @@ ck_slot(T, [], I, MT, F, I1) :- ccl_members_of(T, Ms), ccl_init_at(Ms, I, I2), I
 ck_slot(_, _, I, unknown, none, I1) :- I1 is I + 1.
 ck_member_at([member(MT, F, _)|_], F, I, MT, I) :- !.
 ck_member_at([_|Ms], F, I0, MT, I) :- I1 is I0 + 1, ck_member_at(Ms, F, I1, MT, I).
-ck_init_slot(init(Sub), SlotT, Key, _, _, St0, St) :- !, ck_init_slots(Sub, SlotT, Key, St0, St).
+ck_init_slot(init(Sub), SlotT, Key, _, W, St0, St) :- !, ( W == out, Key == none -> B = '$out' ; B = Key ), ck_init_slots(Sub, SlotT, B, St0, St).
 ck_init_slot(V, SlotT, _, Name, W, St0, St) :- W \== temp, SlotT \== unknown, \+ ck_own_type(SlotT), ck_type_drop(SlotT, _), !,   % A MEMBER WHOSE TYPE HAS A DROP IS ITS OBJECT'S (1.6.142): `pair<vector<int>, int> p = {v, 1};' -- the object's drop drops it, as its own field is an owner's
     ck_handed_whole(V, Name, init(V), St0, St).
 ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
@@ -3234,6 +3242,7 @@ ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
     ;   SlotT \== unknown, ck_carries_type(SlotT) -> ck_into_plain(Name, V, init(V), W, St0, St)
     ;   ck_expr(V, St0, St) ).
 %% where an initializer's slot lands (0.217): in the variable it initializes, a static outliving the function
+ck_init_where('$out', _, out) :- !.   % ... one assigned to a place whose drop drops it (1.6.214, ck_handed_expr/3)
 ck_init_where(none, _, temp) :- !.   % a compound literal's or a braced temporary's own slot (1.6.127): its value carries what it is given (ck_borrows_from/3 of a compound literal)
 ck_init_where(Base, Key, W) :- ck_key_root(Base, R),
     (   ( ck_is_static(R) ; \+ ck_is_local(R) ) -> W = out
@@ -3750,7 +3759,7 @@ ck_expr(assign(Op, '$init'(L), R), St0, St) :- !, b_setval('$ck_init_place', L),
 %% a copy of a place's, keeps the rules below
 ck_expr(assign('=', L, R), St0, St) :- ( L = id(N0) -> ck_global_name(N0) ; L \= '$init'(_) ), \+ ( ck_path(L, K0), ck_own_under(St0, K0, [_|_]) ),
     catch(ccl_type_of(L, T0), _, fail), ck_drop_place(L, T0), ck_handed_value(R), !,
-    ck_expr(R, St0, St1), ck_lval_use(L, St1, St).
+    ck_handed_expr(R, St0, St1), ck_lval_use(L, St1, St).
 ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_by_value(L), ck_own_under(St0, K, [_|_]), !,
     ( ccl_type_of(L, T) -> true ; T = unknown ),
     ( L = id(V), ck_autodropped(St0, V) -> Over = over ; ck_place_over(L, T) -> Over = over ; Over = new ),   % an object that its scope drops, named by its name: its old value is dropped first (0.287); a place of the program's code (1.6.137)

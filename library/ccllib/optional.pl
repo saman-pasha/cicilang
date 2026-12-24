@@ -139,3 +139,6 @@ ccllib_optional_fn(le_value, "int @{N}_le_@w(const @N *a, @T x) { return !a->has
 ccllib_optional_fn(ge_value, "int @{N}_ge_@w(const @N *a, @T x) { return a->has && a->value >= x; }").
 ccllib_optional_fn(le_nullopt_t, "int @{N}_le_nullopt_t(const @N *a, nullopt_t n) { (void)n; return !a->has; }").
 ccllib_optional_fn(ge_nullopt_t, "int @{N}_ge_nullopt_t(const @N *a, nullopt_t n) { (void)a; (void)n; return 1; }").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_optional.

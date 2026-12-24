@@ -480,3 +480,6 @@ ccllib_string_source(1, '_basic_string_view_char', "read_first const basic_strin
 ccllib_string_source(2, '_basic_string_view_char', "read_first const basic_string_view_char *t, size_t at, size_t k",
                      "if (at > t->len) abort(); if (k > t->len - at) k = t->len - at; ",
                      "replace", "t->data + at, k").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_basic_string.

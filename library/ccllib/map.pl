@@ -58,3 +58,7 @@ ccllib_map_opts(Base, _, _, _) :-
     atomic_list_concat(['a ', Base, ' takes its key''s type and its value''s, and after them the name of a function ',
                         'that orders two keys'], M),
     ccl_macro_error(M).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_map.
+made_multimap.

@@ -187,3 +187,6 @@ ccllib_bitset_fn(shr_assign, "void @{N}_shr_assign(@N *a, size_t n) {
         a->w[i] = x;
     }
 }").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_bitset.

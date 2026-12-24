@@ -94,3 +94,6 @@ ccllib_any_builtin(bool, base([], [bool])).
 ccllib_any_builtin('_Bool', base([], ['_Bool'])).
 ccllib_any_builtin(size_t, base([], [typedef(size_t)])).
 ccl_macro_error_words(W, M) :- atomic_list_concat(['a type ''', W, ''': ', M], Text), ccl_macro_error(Text).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_any.
