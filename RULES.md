@@ -8216,8 +8216,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A RANGE-BASED `for` MAKES ITS NAME'S OBJECT IN EACH PASS (1.6.196; [stmt.ranged]/1; `cpp_range_makes/6`): over an
   array whose element the name's type converts, `for (const A &e : ints)`, `for (const std::string &s : names)`, and
   over a class's objects by value, the loop bound the name to the element's bytes -- an int read as an A, a string
-  never copied --, with no word; a braced list of a class's temporaries was `not_checked 'range_for'`. Fixtures
-  `rangemake1.cpp` to `rangemake3.cpp`. (1.6.196)
+  never copied --, with no word; a braced list of a class's temporaries was `not_checked 'range_for'`. The name is
+  declared by the type that the loop writes, its const with it. Fixtures `rangemake1.cpp` to `rangemake3.cpp`.
+  (1.6.196, 1.6.214)
 - `E e = {5};` IS NO `E e{5};` (1.6.196; [dcl.init.list]/3.8, [over.ics.list]/10; `'$ccl_brinit'(Name, Line, eq or
   dir)` by `ccl_brinit_put/3`, `cpp_copy_listed/2`): the read gives both one tree and notes which each name's is. A
   copy-list-initialization of an enumeration from an integer -- a variable's, a member's default, a return's, an
@@ -9049,11 +9050,6 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   reference type 'int &' would not be initialized` --, that part's own after it, and `'X' has been explicitly marked
   deleted here` at the member that says so. A template's instance's says none yet. `test/c/group196/E/gonenotes1.cpp`,
   `gonenotes2.cpp`. (1.6.196)
-- A FIELD READ IN A CONSTRUCTOR'S INITIALIZERS BEFORE ITS OWN (1.6.196; [class.base.init]/13; clang's
-  DiagnoseUninitializedFields; `cpp_ctor_uninit_warn/3`): `S() : b(1), a(b) {}` over `int a; int b;`, `a(a)` and a
-  base's initializer that reads a field are clang++'s `field 'b' is uninitialized when used here [-Wuninitialized]`,
-  at the constructor's line. The scalar fields read as values are asked; a call's argument, an address and a parameter
-  of the name are none. `test/c/group196/E/fielduninit1.cpp`. (1.6.196)
 - AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT C HAS NOT HAS ITS WORD (1.6.196; [dcl.typedef]/9; clang's
   getNonCLikeKindForAnonymousStruct; `cpp_anon_typedefs/1`): with a base, a member function, a type of its own by a
   using or a typedef, a friend or a default member initializer, in a member class too, `typedef struct { int f(); }
@@ -9100,7 +9096,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   were `no viable overloaded '='` or of a wrong count: each element that is an aggregate or an array takes the items
   that its members need, where no conversion makes the item the element. The read counts by the class's own words where
   no class is registered yet (`ccl_read_class/3`, `ccl_class_aggregate/1`), and a class of constructors takes one item
-  (`ccl_built_class/1`). A DERIVED CLASS'S OBJECT INITIALIZES AN AGGREGATE BASE by its sub-object (`cpp_sliced/3`;
+  (`ccl_built_class/1`). A class's items are braced by `cpp_vals_braced/3` first, an array's elements by this.
+  A DERIVED CLASS'S OBJECT INITIALIZES AN AGGREGATE BASE by its sub-object (`cpp_sliced/3`;
   [dcl.init.general]/16.6.2): `I b = e;`, `I a[2] = {e, E(6)};` and `O o = {e, 3};` were `no viable conversion from 'E'
   to 'I'`. Fixtures `arrelide1.cpp` to `arrelide5.cpp`, `slice1.cpp`. (1.6.214)
 - A NEW-EXPRESSION OF A STRUCT NESTED IN A CLASS TEMPLATE NAMES THE INSTANCE'S (1.6.196; `cpp_new_incomplete/1`): `new
@@ -11567,12 +11564,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   count taken. The built-in operators take a class's conversion too ([over.built]; `cpp_builtin_via_conv/4`):
   `arr[x]`, `q[1]`, `*q`, `q + 2`, `if (x)`, `while (x)` and `switch (x)`. An explicit conversion function serves a
   direct-initialization alone. Fixtures `convinit1.cpp` to `convinit3.cpp`, `convop1.cpp`, `convop2.cpp`. (1.6.196)
-- A CLASS'S OWN `operator,` AND `operator->*` ARE CALLED, AND A POINTER TO MEMBER MOVES THE OBJECT TO ITS CLASS
-  (1.6.196; [over.match.oper]/2 and /9, [expr.mptr.oper]/2): `m, 42;` over a member or a free `operator,` was the
-  built-in comma, with no word -- `a, b, c` is `(a, b), c` where an operand is a class's (`'$ccl_pcomma'` holds the
-  commas that parentheses hold) --; `operator->*` was a syntax error; and `(d.*pg)()` and `d.*pb` over a pointer to a
-  member of a later base read the first base's bytes, with no word (`cpp_memptr_as/3`). Fixtures `commaop1.cpp`,
-  `commaop2.cpp`, `memptrbase1.cpp`, `convop1.cpp`. (1.6.196)
+- A CLASS'S OWN `operator->*` IS CALLED, AND A POINTER TO MEMBER MOVES THE OBJECT TO ITS CLASS (1.6.196;
+  [over.match.oper]/2, [expr.mptr.oper]/2; the comma's rule is `cpp_comma_two/5`'s): `operator->*` was a syntax error;
+  and `(d.*pg)()` and `d.*pb` over a pointer to a member of a later base read the first base's bytes, with no word
+  (`cpp_memptr_as/3`). Fixtures `commaop1.cpp`, `commaop2.cpp`, `memptrbase1.cpp`, `convop1.cpp`. (1.6.196)
 - A CONSTRUCTOR'S AND A DESTRUCTOR'S RETURN IS ONE OF ITS OWN BODY (1.6.196; [class.ctor.general]/12;
   `cpp_own_return/2`): `S() { auto g = [] { return 1; }; }` and a local class's member function in one were refused,
   `constructor 'S' should not return a value`. `return 3;` of the body's own is refused as before. Fixtures
@@ -11597,7 +11592,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   was refused. The items of an element whose braces are elided are braced first (`cpp_vals_braced/3`,
   `cpp_items_braced/3`), and a class's value that is none of the element's is its first member's (`cpp_val_elided/2`).
   A global's designated list over a class with constructors' members, `A g{.t = 12, .k = 13};`, had its designators
-  dropped. Fixtures `aggarr1.cpp` to `aggarr7.cpp`, `aggarr9.cpp`. (1.6.196)
+  dropped. A base is a part as a member is: `D d{{22}, 4};` over `struct D : Q { int z; };` and a Q with a destructor
+  was `no matching constructor`. And a class whose one constructor is the memberwise copy that a member's copy gives it
+  is made by its braces still (`cpp_ctorless/1`): `U{T(4), 5}` thrown away, thrown, at file scope and in an array.
+  Fixtures `aggarr1.cpp` to `aggarr7.cpp`, `aggarr9.cpp`, and `aggtemp1.cpp` to `aggtemp4.cpp` of `test/c/group196/E`.
+  (1.6.196, 1.6.214)
 - AN AGGREGATE'S MEMBER OR ELEMENT OF A CLASS WITH NO CONSTRUCTOR TAKES A VALUE BY THAT VALUE'S CONVERSION FUNCTION
   (1.6.196; [over.match.copy]/1; `cpp_member_from/6`): `Q q = {c, 5};` and `R r[1] = {c};` over `Cv::operator R()`
   were `no viable overloaded '='`. Fixture `aggconv1.cpp`. (1.6.196)
@@ -11689,8 +11688,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   this constructor` for a default member initializer's. The desugared initializers are walked in their order, each a
   statement over the member that it makes: what stands for a value reads, an address and a reference's argument reads
   not, a member function's object and a copy constructor's source are read, an assignment inside an initializer sets
-  its member for the next ones, and an array's element is never said. A union's, an anonymous member's, a base's
-  member and a template's instance are asked not. Fixtures `unset1.cpp` to `unset3.cpp`. (1.6.196)
+  its member for the next ones, and an array's element is never said. A base's initializer reads what it names, an
+  empty base's and a virtual one's too. A union's, an anonymous member's, a base's member and a template's instance are
+  asked not. Fixtures `unset1.cpp` to `unset3.cpp`, and `fielduninit1.cpp` of `test/c/group196/E`. (1.6.196, 1.6.214)
 - A CLASS'S LITERAL VALUE FOR A GLOBAL SCALAR IS CONVERTED (1.6.196; [dcl.init.general]/16.7; `cpp_dyn_scalar/9`,
   `cpp_converts_out/1`): `int v = V{};` over `V::operator int()` at file scope was the literal's zero bytes, and `int
   (*fp)(int) = [](int k) { return k; };` a null pointer, each with no word. Fixtures `globconv1.cpp` to
@@ -14407,8 +14407,11 @@ is in `test/cpp/run/`.
   operand is desugared first, and the two are the operator's where one of them is of a class or an enumeration that it
   takes; a left operand that stays the built-in comma gives its last value to it (`cpp_comma_last/2`,
   `cpp_comma_put/3`). `commaop1.cpp`. An operand of no value is none of an operator's, `(f(), w)` over a `void f()` and
-  a template of the operator (`cpp_void_value/1`), and an enumeration's operator is asked as a class's is.
-  `test/c/group196/E/commaop1.cpp` to `commaop4.cpp`. (1.6.196)
+  a template of the operator (`cpp_void_value/1`), and an enumeration's operator is asked as a class's is. A prvalue of
+  a class on the right is the comma's own value (`cpp_comma_made/3`; [class.copy.elision]/1): `T b = (T(2), T(3));`
+  built b of T(3)'s bits and destroyed both. It is the one rule of the comma: three areas had each written one, and the
+  first of them in the file answered for all. `test/c/group196/E/commaop1.cpp` to `commaop4.cpp`, `commaop1.cpp` to
+  `commaop3.cpp` of `test/c/group196/F`. (1.6.196, 1.6.214)
 - A member operator that is not exact for the arguments (`cpp_member_exact/2`) yields to a free operator that answers
   where the free one's parameters score at least the member's (`cpp_prefer_free/3`, 0.127; [over.match.best]: the members
   and the free functions are one set). Why: `cout << "hello"` is the free `const _CharT *` template, not the member over
@@ -15304,8 +15307,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   and `constexprstore.cpp`'s assertions among it -- on the owner's choice, against refusing them.
   `test/cpp/sassertunfold.cpp` (refused), `test/cpp/run/sassertmember.cpp`. (0.257, 0.258)
 - A STATIC ASSERTION'S CONDITION IS CONTEXTUALLY CONVERTED TO bool (1.6.196; [dcl.pre]/10, [conv.bool]/1;
-  `cpp_assert_truth/4`, asked where the fold gives no value): an object's or a function's address, a string, a
-  captureless closure's pointer, a class's value by its conversion, a floating constant, a null pointer and a
+  `cpp_assert_truth/4`, asked before the evaluator, whose answer has no word): an object's or a function's address, a
+  string, a captureless closure's pointer, a class's value by its conversion, a floating constant, a null pointer and a
   comparison with one were `static assertion expression is not an integral constant expression`; clang++'s word of an
   address as a truth value, of its comparison and of a floating constant goes with each. The call's note of a function
   compared with null is said where a call of no argument gives a pointer, or in C an integer (`dr_callable_for/1`,
