@@ -870,13 +870,15 @@ cpp_defined_out_of_class(C, Kind, K) :- cpp_last_segment(C, Last), Last \== C, '
 cpp_ool_written(C, What, Ps0, Ps) :- Ps0 \== [], nb_getval('$cpp_in_lib', no), length(Ps0, A), findall(D, ( '$cpp_decl'(C, What, _, D), length(D, A) ), Ds), Ds \== [],
     catch(cpp_in_class(C, cpp_params_key(Ps0, K0)), _, fail), \+ ( member(D1, Ds), catch(cpp_in_class(C, cpp_params_key(D1, K1)), _, fail), K1 == K0 ), member(D2, Ds), cpp_same_ptypes(C, D2, Ps0), !, cpp_ptypes_put(Ps0, D2, Ps).
 cpp_same_ptypes(C, Ps, Qs) :- Ps = [_|_], catch(cpp_in_class(C, cpp_same_ptypes_(Ps, Qs)), _, fail).
-%% ... a class template's own typedef in its declaration, whose instance has no record yet: by the template's member and the instance's arguments
-cpp_same_tptypes(N, Name, Args, Ps0, Qs) :- ( cpp_same_ptypes(Name, Ps0, Qs) -> true ; Ps0 = [_|_], cpp_class_template(N, TPs, declare(_, base(_, [class(_, _, _, Ms)]))), cpp_bind_targs(TPs, Args, B), cpp_ptypes_own(Ps0, Ms, B, Ps), cpp_same_ptypes(Name, Ps, Qs) ).
-cpp_ptypes_own([], _, _, []).
-cpp_ptypes_own([P|Ps0], Ms, B, [param(T, p)|Ps]) :- cpp_param_t(P, T0), cpp_ptype_own(T0, Ms, B, T), cpp_ptypes_own(Ps0, Ms, B, Ps).
-cpp_ptype_own(base(Q, [typedef(V)]), Ms, B, T) :- atom(V), member(typedef(_, Vs), Ms), member(var(V, T0, _), Vs), !, cpp_subst(T0, B, T1), ( T1 = base(Q1, S) -> append(Q, Q1, Q2), T = base(Q2, S) ; T = T1 ).
-cpp_ptype_own(T0, Ms, B, T) :- T0 =.. [K, Q, E], memberchk(K, [ptr, ref, rref]), !, cpp_ptype_own(E, Ms, B, E1), T =.. [K, Q, E1].
-cpp_ptype_own(T, _, _, T).
+%% ... a class template's own typedef, whose instance has no record yet: by the template's member and the instance's arguments, in the declaration and in the definition.
+%% Each is written as its type before the types are resolved, one over another one and one among a template-id's arguments too (1.6.208; until then a bare one alone):
+%% `int f(S<ct, tt> *p, vt q);' asked for an instance of S over the two names, a class of its own, which every later `S<ct, tt>' was then given
+cpp_same_tptypes(N, Name, Args, Ps0, Qs0) :- Ps0 = [_|_],
+    ( cpp_class_template(N, TPs, declare(_, base(_, [class(_, _, _, Ms)]))), cpp_bind_targs(TPs, Args, B0) -> cpp_ptypes_own(Ms, [N-base([], [typedef(Name)])|B0], B), cpp_subst(Ps0, B, Ps), cpp_subst(Qs0, B, Qs) ; Ps = Ps0, Qs = Qs0 ),
+    cpp_same_ptypes(Name, Ps, Qs).
+cpp_ptypes_own(Ms, B0, B) :- findall(V-T, ( member(typedef(_, Vs), Ms), member(var(V, T, _), Vs), atom(V) ), VTs), cpp_ptypes_own_(VTs, B0, B).
+cpp_ptypes_own_([], B, B).
+cpp_ptypes_own_([V-T0|VTs], B0, B) :- cpp_subst(T0, B0, T), cpp_ptypes_own_(VTs, [V-T|B0], B).
 cpp_same_ptypes_([], []).
 cpp_same_ptypes_([P|Ps], [Q|Qs]) :- cpp_param_t(P, T), cpp_param_t(Q, U), ( T == U -> true ; cpp_ptype_canon(T, K, B), cpp_ptype_canon(U, K1, B1), K == K1, B == B1 ), cpp_same_ptypes_(Ps, Qs).
 cpp_ptype_canon(T0, K, B) :- ( T0 = ref(_, E0) -> F = ref ; T0 = rref(_, E0), F = rref ), !, cpp_ptype_canon(ptr([], E0), K0, B), K =.. [F, K0].
@@ -923,7 +925,8 @@ cpp_op_word(literal(S), W) :- !, atom_concat(literal_, S, W).                   
 cpp_op_word(Op, W) :- atom_codes(Op, Cs), atomic_list_concat([op|Cs], '_', W).
 %% ... and the operator that a word names, a conversion function's and a literal operator's none (1.6.196)
 cpp_word_op(W, Op) :- atom_concat('op_', R, W), !, atomic_list_concat(Ns, '_', R), findall(C, ( member(N, Ns), atom_number(N, C) ), Cs), atom_codes(Op, Cs).
-cpp_word_op(W, Op) :- \+ sub_atom(W, 0, _, _, conv_), \+ sub_atom(W, 0, _, _, literal_), cpp_op_word(Op, W), atom(Op), !.
+cpp_word_op(W, Op) :- ( cpp_op_syms(Os), member(Op, Os) ; member(Op, [co_await, new, 'new[]', delete, 'delete[]']) ), cpp_op_word(Op, W), !.   % (each name asked: a free operator went into cpp_type_key/2, 1.6.207)
+cpp_op_syms(['+', '-', '*', '/', '%', '==', '!=', '<', '>', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '[]', '()', '<<', '>>', '!', '&&', '||', '&', '|', '^', '~', '++', '--', '=', '->', '<<=', '>>=', '&=', '|=', '^=', '<=>', ',', '->*']).
 %% the default arguments of a function, by its (mangled) name: '$cpp_dflt'(Name, [none | E ...]) (0.119: a fact, as a global list it was copied at every call)
 cpp_note_defaults(Name, Ps) :- ( member(param(_, _, _), Ps) -> cpp_defaults_of(Ps, Ds0), length(Ds0, N), cpp_defaults_ctx(Ds0, N, Name, Ds), asserta('$cpp_dflt'(Name, Ds)) ; true ).
 %% ... each lambda in one marked with its parameter's place, counted from the last (1.6.196, cpp_dctx_mark/3)

@@ -180,7 +180,7 @@ cpp_own_flat(P, [I|Is], [in(P, I)|Flat]) :- cpp_own_flat(P, Is, Flat).
 cpp_ns_path(P, N, P1) :- ( atom(N), N \== anon -> append(P, [N], P1) ; N = inline(_) -> append(P, [N], P1) ; P1 = P ).
 cpp_ns_item_path(P, I, PI) :- ( '$cpp_ns_names'(Ns) -> ccl_item_ns_path(P, I, Ns, PI) ; PI = P ).
 cpp_ns_rewrite_units([], _, []).
-cpp_ns_rewrite_units([unit(Is)|Us], Qs, [unit(Is1)|Us1]) :- cpp_reset('$cpp_ns_seen'/2), cpp_ns_rewrite_items(Is, [], Qs, Is1), cpp_ns_rewrite_units(Us, Qs, Us1).
+cpp_ns_rewrite_units([unit(Is)|Us], Qs, [unit(Is1)|Us1]) :- cpp_reset('$cpp_ns_seen'/2), cpp_reset('$cpp_ns_dir'/2), cpp_ns_dirs(Is, []), cpp_ns_rewrite_items(Is, [], Qs, Is1), cpp_ns_rewrite_units(Us, Qs, Us1).
 cpp_ns_rewrite_items([], _, _, []).
 cpp_ns_rewrite_items([namespace(L, N, Js)|Is], P, Qs, [namespace(L, N, Js1)|Is1]) :- !, cpp_ns_path(P, N, P1), cpp_ns_rewrite_items(Js, P1, Qs, Js1), cpp_ns_rewrite_items(Is, P, Qs, Is1).
 cpp_ns_rewrite_items([include(L, S, file(F, raw, unit(Js)))|Is], P, Qs, [include(L, S, file(F, raw, unit(Js1)))|Is1]) :- !, cpp_ns_rewrite_items(Js, P, Qs, Js1), cpp_ns_rewrite_items(Is, P, Qs, Is1).
@@ -240,9 +240,27 @@ cpp_lib_outer_key(Qs, NP, N, K) :- member(q(_, N, _), Qs), \+ memberchk(q(_, N, 
 cpp_using_map(name(scoped(Path, N)), NP, Qs, [N-K]) :- atom(N), cpp_abs_ns_path(Path, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), Ns \== bare, !, atomic_list_concat([Ns, '.', N], K).
 cpp_using_map(namespace(Q), NP, Qs, Map) :- cpp_using_ns_segs(Q, Segs), Segs \== [],
     (   Segs = [global|Abs] -> Cand = Abs
-    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( memberchk(q(_, _, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ) -> true ),   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
-    findall(N-K, ( member(q(Ns, N, Cand), Qs), Ns \== bare, atomic_list_concat([Ns, '.', N], K) ), Map), !.
+    ;   length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( ( memberchk(q(_, _, Cand0), Qs) -> true ; catch('$cpp_ns_dir'(Cand0, _), _, fail) ) -> Cand = Cand0 ; cpp_anon_in(Cand0, _, Qs, Cand) ) -> true ),   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
+    cpp_dir_closure([Cand], [], Cs), findall(N-K, ( member(C, Cs), member(q(Ns, N, C), Qs), Ns \== bare, atomic_list_concat([Ns, '.', N], K) ), Map), !.
 cpp_using_map(_, _, _, []).
+%% A USING-DIRECTIVE IS TRANSITIVE ([namespace.udir]/4; 1.6.204): the directives that the nominated namespace holds, an unnamed namespace's own
+%% among them ([namespace.unnamed]/1), are in force too: `namespace q { namespace { int qh; } } namespace o { using namespace q; } using
+%% namespace o;' brings qh, and `namespace { namespace deep { int dd; } using namespace deep; }' dd, each refused `use of undeclared
+%% identifier'. '$cpp_ns_dir'(Path, Q) holds each namespace's directives
+cpp_ns_dirs([], _).
+cpp_ns_dirs([I|Is], P) :-
+    (   I = namespace(_, N, Js), is_list(Js) -> cpp_ns_path(P, N, P1), cpp_ns_dirs(Js, P1)
+    ;   I = include(_, _, file(_, raw, unit(Js))), is_list(Js) -> cpp_ns_dirs(Js, P)
+    ;   I = using(_, namespace(Q)), P \== [], cpp_ns_named_path(P, NP) -> assertz('$cpp_ns_dir'(NP, Q))
+    ;   true ),
+    cpp_ns_dirs(Is, P).
+cpp_dir_closure([], Seen, Cs) :- reverse(Seen, Cs).
+cpp_dir_closure([C|Cs0], Seen, Cs) :-
+    (   memberchk(C, Seen) -> cpp_dir_closure(Cs0, Seen, Cs)
+    ;   findall(D, ( '$cpp_ns_dir'(C, Q), cpp_using_ns_segs(Q, Segs), cpp_dir_names(Segs, C, D) ), Ds), append(Cs0, Ds, Cs1), cpp_dir_closure(Cs1, [C|Seen], Cs) ).
+%% ... the namespace that a directive in C names, from C's own scope outwards; one that holds no name is every candidate
+cpp_dir_names([global|D], _, D) :- !.
+cpp_dir_names(Segs, C, D) :- length(C, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, C), append(Pre, Segs, D).
 cpp_using_ns_segs(Q, [Q]) :- atom(Q), !.
 cpp_using_ns_segs(scoped(P, X), Segs) :- atom(X), is_list(P), forall(member(S, P), atom(S)), append(P, [X], Segs).
 cpp_using_blocks(T, _, _, T) :- \+ compound(T), !.
@@ -417,7 +435,7 @@ cpp_scoped_last(tmpl(N, _), N) :- atom(N).
 cpp_abs_ns_path([global|P], N, _, Qs, Cand) :- !, forall(member(S, P), atom(S)), ( P \== [], memberchk(q(_, N, P), Qs) -> Cand = P ; cpp_anon_in(P, N, Qs, Cand) ).
 cpp_abs_ns_path(P, N, NP, Qs, Cand) :- P \== [], forall(member(S, P), atom(S)), memberchk(q(_, N, _), Qs),
     length(NP, Len), between(0, Len, J), K is Len - J, length(Pre, K), append(Pre, _, NP), append(Pre, P, Cand0),
-    ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, N, Qs, Cand) ), !.
+    ( memberchk(q(_, N, Cand0), Qs) -> Cand = Cand0 ; cpp_anon_in(Cand0, N, Qs, Cand) -> true ; catch('$cpp_ns_dir'(Cand0, _), _, fail), cpp_dir_closure([Cand0], [], [_|Cs]), member(Cand, Cs), memberchk(q(_, N, Cand), Qs) ), !.   % ... or in a namespace that its using-directives nominate ([namespace.qual]/2; 1.6.204)
 %% ... and a namespace's UNNAMED namespace where the namespace itself declares no such name ([namespace.qual]/2: the members of
 %% the namespaces its using-directives nominate, the unnamed one's implicit directive among them; 0.192): `n::deep()' and `::helper()'
 %% ... AND AN UNNAMED NAMESPACE ANYWHERE IN THE PATH (1.6.172): `deep::g' and `using namespace deep;' over `namespace { namespace

@@ -232,3 +232,6 @@ errfirst|w|errfirst2.cpp|
 statnarrow|w|statnarrow1.cpp|
 selffield|w|selffield1.cpp|
 ooldef|w|ooldef1.cpp|
+va-opt-hash|r|vaopthash1.c|
+va-opt-hash|w|vaopthash2.c|
+va-opt-hash|r|vaopthash3.cpp|-std=c++20

@@ -388,6 +388,8 @@ cpp_rt_static_array(T) :- catch(ccl_resolve_type(T, arr(_, E)), _, fail), \+ cpp
 cpp_rt_thread(T) :- ( T = base(Q, _) -> memberchk(thread_local, Q) ; T = arr(_, E) -> cpp_rt_thread(E) ; T = ptr(Q, _), memberchk(thread_local, Q) ).
 cpp_rt_place(id(X)) :- ( atom(X), catch(ccl_declared(X, T), _, fail) -> \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail), \+ catch(ccl_resolve_type(T, rref(_, _)), _, fail), \+ cpp_rt_thread(T) ; true ).
 cpp_rt_place(scoped(P, N)) :- cpp_rt_key(P, N, K), cpp_rt_place(id(K)).
+cpp_rt_place(index(A, K)) :- cpp_rt_array_place(A), catch(ccl_const_eval(K, V), _, fail), integer(V).
+cpp_rt_place(member(A, F)) :- atom(F), cpp_rt_place(A), catch(ccl_type_of(A, T), _, fail), \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail).
 cpp_rt_key(P, N, K) :- atom(N), cpp_ns_only(P), ( catch(cpp_ns_key(P, N, K0), _, fail) -> K = K0 ; K = N ).
 cpp_rt_array_place(E) :- cpp_rt_place(E), cpp_rt_type(E, T), cpp_rt_static_array(T).
 %% ... a namespace's array and an object under `&' by the name that the lowering knows
@@ -398,8 +400,6 @@ cpp_rt_names(E, E).
 cpp_rt_names_([], []).
 cpp_rt_names_([A|As], [B|Bs]) :- cpp_rt_names(A, B), cpp_rt_names_(As, Bs).
 cpp_rt_type(E, T) :- ( E = scoped(P, N), cpp_rt_key(P, N, K) -> E1 = id(K) ; E1 = E ), catch(ccl_type_of(E1, T), _, fail), T \== unknown.
-cpp_rt_place(index(A, K)) :- cpp_rt_array_place(A), catch(ccl_const_eval(K, V), _, fail), integer(V).
-cpp_rt_place(member(A, F)) :- atom(F), cpp_rt_place(A), catch(ccl_type_of(A, T), _, fail), \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail).
 cpp_rt_node(call(_, _)) :- !.
 cpp_rt_node(id(X)) :- !, atom(X), ccl_declared(X, T), \+ ccl_resolve_type(T, fn(_, _, _)), \+ catch(ccl_const_eval(id(X), _), _, fail), \+ cpp_rt_static_array(T).
 cpp_rt_node(index(A, K)) :- !, \+ cpp_rt_array_place(index(A, K)).
@@ -568,6 +568,10 @@ cpp_auto_ptrs_same(L, Vs, Vs1) :- findall(N-A, ( nth1(K, Vs, var(N, T0, _)), ato
     member(N2-A2, Rest), catch(ccl_type_canon(A1, K1), _, fail), catch(ccl_type_canon(A2, K2), _, fail), K1 \== K2, !,
     ck_c_type_text(A1, S1), ck_c_type_text(A2, S2), cpp_refuse(L, auto_differs(S1, N1, S2, N2)).
 cpp_auto_ptrs_same(_, _, _).
+%% ... AND A BLOCK'S (1.6.209): `auto *y = &g, *z = &d;' built two objects of two types; each is in the block's scope with its type once its pieces are made
+cpp_auto_ptrs_local(L, Vs) :- Vs = [_, _|_], nb_getval('$cpp_in_lib', no), member(var(_, ptr(Q9, X9), _), Vs), cpp_has_auto(ptr(Q9, X9)), !,
+    findall(var(N, T, none), ( member(var(N, _, _), Vs), ( atom(N), ccl_fr_find('$ccl_scope', N, T0) -> T = T0 ; T = none ) ), Vs1), cpp_auto_ptrs_same(L, Vs, Vs1).
+cpp_auto_ptrs_local(_, _).
 cpp_auto_bound(base(_, [auto]), T, A) :- !, ( T = base(_, Sp) -> A = base([], Sp) ; A = T ).
 cpp_auto_bound(ptr(_, X0), ptr(_, X), A) :- cpp_auto_bound(X0, X, A).
 %% ... a global's one item in parentheses or braces, of a scalar type, is the value that the rule asks (1.6.106): `U g(7);' and
