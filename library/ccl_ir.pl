@@ -3028,8 +3028,8 @@ ir_int_fp_arm(E, ET, T) :- ( ccl_is_float(T), \+ ccl_is_float(ET), \+ ccl_gnu_nu
 ir_null_expr(E, ET, T) :- nonvar(E), \+ ccl_gnu_null(E), E \= cast(base([], [_, long, long]), ulong(0)), E \= cast(base([], [long, long]), long(0)), E \= int(_), E \= long(_), E \= uint(_), E \= ulong(_), ET \== unknown, catch(( ccl_resolve_type(T, ptr(_, _)), ccl_resolve_type(ET, R), ccl_is_integer(R), ccl_const_eval(E, V), \+ ccl_nonice(E) ), _, fail), V == 0.
 %% ... AN ENUMERATION FOR ANOTHER ONE, C'S (1.6.196; clang's -Wimplicit-enum-enum-cast): a value of `enum F', an enumerator of it too,
 %% for a place of `enum E' is `implicit conversion from enumeration type 'enum F' to different enumeration type 'enum E''
-ir_enum_enum(E, ET, T, SA, SB) :- ccl_resolve_type(T, base(_, [enum(TB, _)])), atom(TB), TB \== anon,
-    ( ccl_resolve_type(ET, base(_, [enum(TA, _)])) -> ST = ET ; E = id(N), atom(N), ccl_enumerator_tag(N, TA), ST = base([], [enum(TA, none)]) ), atom(TA), TA \== anon, TA \== TB, !,
+ir_enum_enum(E, ET, T0, SA, SB) :- ir_enum_linked(T0, TB, T),   % (a typedef's enumeration of no tag too, 1.6.214)
+    ( ir_enum_linked(ET, TA, ST) -> true ; E = id(N), atom(N), ( ccl_enumerator_tag(N, TA), atom(TA), TA \== anon -> ST = base([], [enum(TA, none)]) ; ccl_en_find('$ta'(N), TD), ST = base([], [typedef(TD)]), ir_enum_linked(ST, TA, _) ) ), TA \== TB, !,
     ir_unqual(ST, ST1), ir_type_aka(ST1, SA), ir_canon_top_noq(T, TU), ir_type_aka(TU, SB).
 ir_lit_past64(E) :- nonvar(E), E =.. [K, big(A)], memberchk(K, [int, uint, long, ulong]), catch(pp_big_past64(A), _, fail), !.
 %% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
@@ -4926,7 +4926,12 @@ ir_enum_cmp_warn(_, _, _).
 ir_enum_side(id(N), K, S) :- atom(N), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon, !, ( ccl_lang(cpp) -> S = Tag ; atom_concat('enum ', Tag, S) ),
     ( catch(( ccl_typedef_of(Tag, TT), ccl_resolve_type(TT, base(_, [enum(anon, Ms)])) ), _, fail) -> K = Ms ; K = Tag ).   % a typedef's unnamed enum by its members (1.6.111): `a == A1' of `AT a' compares one enumeration
 ir_enum_side(id(N), Ms, S) :- atom(N), ccl_en_find('$ta'(N), TD), catch(( ccl_typedef_of(TD, T), ccl_resolve_type(T, base(_, [enum(anon, Ms)])) ), _, fail), !, ir_type_aka(base([], [typedef(TD)]), S).   % C's enumerator of an unnamed enum by the typedef that names it, `'AT'' (1.6.111)
-ir_enum_side(X, K, S) :- catch(( ccl_type_of(X, T), T \== unknown, ccl_resolve_type(T, base(_, [E])) ), _, fail), compound(E), E = enum(Tag, Ms), !, ( atom(Tag), Tag \== anon -> K = Tag ; K = Ms ), ir_type_aka(T, S).
+ir_enum_side(X, K, S) :- catch(( ccl_type_of(X, T), T \== unknown ), _, fail), ir_enum_linked(T, K, T1), !, ir_type_aka(T1, S).
+%% ... AN ENUMERATION THAT HAS NO NAME FOR LINKAGE IS COMPARED WITH NO WORD (1.6.214; [dcl.typedef]/4, clang's checkEnumComparison): a tag's or, for one of no tag, its
+%% typedef's; `enum { A } a; enum { B } b; a == b' said the two by their places, and two of a function's body stopped the driver
+ir_enum_linked(T, K, T1) :- catch(ccl_resolve_type(T, base(_, [enum(Tag, Ms)])), _, fail),
+    ( atom(Tag), Tag \== anon -> K = Tag, T1 = T ; K = Ms, ( ir_enum_typedef(T, 8) -> T1 = T ; Ms = [enumerator(N, _)|_], ccl_en_find('$ta'(N), TD), T1 = base([], [typedef(TD)]) ) ).   % ... by its first enumerator where the type came resolved, an assignment's
+ir_enum_typedef(base(_, [typedef(TD)]), D) :- D > 0, catch(ccl_typedef_of(TD, T), _, fail), ( T = base(_, [enum(_, _)]) -> true ; D1 is D - 1, ir_enum_typedef(T, D1) ).
 %% C++'S UNICODE CHARACTER TYPES MIXED (1.6.182; clang 23's -Wcharacter-conversion): two operands of char8_t, char16_t and
 %% char32_t, of two of them, are `arithmetic between different Unicode character types 'char16_t' and 'char32_t'' under + - * / %,
 %% `bitwise operation between ...' under & | ^, `conditional expression between ...' as a conditional's arms, each by its
