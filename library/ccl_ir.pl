@@ -4398,7 +4398,7 @@ ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C
     ir_block(LE), ( W == yes -> ir_phi(ptr, [InA, InB], P), ir_places_joined(PA, PB, P, Pl), ir_given(Pl, LL, V) ; ir_phi(LL, [InA, InB], V) ), ir_ca_blocks([M0, M1, M2], rev).
 ir_expr_(comma(A, _), _, _, _) :- ir_vol_disc(A), fail.   % its left operand thrown away (1.6.183)
 ir_expr_(comma(A, B), V, T, LL) :- !, ( nb_current('$ir_line', L0) -> true ; L0 = 0 ), ir_effect(A), ir_dep_at(L0, ir_comma_warn(A)), ir_expr(B, V, T, LL).   % the left operand's own words, then the comma's, as clang's parse says them (1.6.168), at the line where the comma's expression began: a statement expression on the left moves the line
-ir_expr_(move(E), V, T, LL) :- ir_own_elem(E), !, ir_lval(E, Slot, T, LL), ir_load_slot(Slot, T, LL, V), ir_store_slot(Slot, T, LL, null).   % out of an own array: the slot nulled
+ir_expr_(move(E), V, T, LL) :- ( ir_own_elem(E) -> true ; ir_hs_field(E) ), !, ir_lval(E, Slot, T, LL), ir_load_slot(Slot, T, LL, V), ir_store_slot(Slot, T, LL, null).   % out of an own array: the slot nulled
 ir_expr_(move(E), V, T, LL) :- ir_lvalue_form(E), ir_lval(E, Slot, T, LL), ccl_resolve_type(T, T1), T1 = base(_, [struct(_, _)]), ( ir_has_own_fields(T1) -> true ; ir_inst_drop(T1) ), !,   % a struct with owners moved: its own fields nulled behind it (C++: its destructor then frees nothing)
     ir_load_slot(Slot, T, LL, V0), ir_kept(V0, T, H), ir_slot_addr(Slot, Addr), ir_moved_behind(Addr, T1, LL), ir_kept_value(H, LL, V).
 ir_expr_(move(E), V, T, LL) :- !, ir_expr(E, V, T, LL).                        % a move is the value; the checker did the rest
@@ -6386,8 +6386,12 @@ ir_moved_args(F, Args, Args1) :-
     ir_moved_args_(Args, Callee, 1, Args1).
 ir_moved_args_([], _, _, []).
 ir_moved_args_([A|As], Callee, I, [A1|As1]) :-
-    ( Callee \== none, ir_own_elem(A), ck_consumes_arg(Callee, I, A) -> A1 = move(A) ; A1 = A ),
+    ( Callee \== none, ir_own_elem(A), ck_consumes_arg(Callee, I, A) -> A1 = move(A) ; Callee \== none, ir_hs_slot(A, A2), ck_consumes_arg(Callee, I, A) -> A1 = A2 ; A1 = A ),
     I1 is I + 1, ir_moved_args_(As, Callee, I1, As1).
+%% ... and an own field behind a pointer, in a function that gives one of a slot away (1.6.214, the check's ck_hs_give/4): left null, a cast around it or none
+ir_hs_slot(cast(T, E), cast(T, M)) :- !, ir_hs_slot(E, M).
+ir_hs_slot(E, move(E)) :- ir_hs_field(E).
+ir_hs_field(E) :- nonvar(E), ( E = arrow(_, _) ; E = member(_, _) ), nb_current('$ck_hs_fns', [G|Gs]), nb_current('$ir_fn', F), memberchk(F, [G|Gs]), ck_hs_typed(E), ck_hs_split(E, _, _, _), !.
 %% a[i] = R: ({ T *n = R; T **p = &a[i]; if (*p) { drain(*p); free(*p); } *p = n; }), the right side first (0.197)
 ir_elem_assign(L, R, stmt_expr(block([declaration(0, none, Base, [var(N, ET, R)]),
                                       declaration(0, none, Base, [var(P, ptr([], ET), addr(L))]),
