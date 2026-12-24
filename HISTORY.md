@@ -531,6 +531,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.212 | the Mac's job builds ZiguratIP 1.2.3 again: `<ios>` given to a header that names std::streamsize and includes it not | no gate of the box asks `test/ci.sh`; the Mac's job is started over this commit; the chain over 1.6.210 goes on: cross 400 and the Mac's gate on this box 53 GREEN |
 | 1.6.213 | the chain over 1.6.210 is GREEN but for its flow gate, which runs over this commit; cocolog 4.8.0 and ZiguratIP 1.2.4, the latest masters | GREEN over 1.6.210 on cocolog 4.2.1: cross 400, the Mac's gate here 53, C++ 2462, ccllib 806, the library read 24; GREEN over this commit on 4.8.0: toolchain 17, reader 193, compile 749, objects 29, proof; the flow gate runs |
 | 1.6.214 | cocolog 4.9.0, which a Mac compiles again, for the mac job; the flow gate over 1.6.213 is GREEN, and the areas' work goes on | GREEN over 1.6.213 on cocolog 4.8.0: the flow gate, 63 checks, 0 findings, in 1564 s; GREEN over this commit on 4.9.0: toolchain 17, reader 193, objects 29, proof |
+| 1.6.215 | a stage of the whole Not done list (areas B, C, D, F, H, K), saved while the work goes on, each change named in its entry | over the merged tree the 549 lines of area D's list held to clang 23's own words and runs, one of them not clang's yet (classconst3.cpp, a class template's array bound by its own constant object); area F's lines that differed asked again, none differs; the old fixtures' words, 2,755 files over the first merge and 450 more by chance after the mends, none that was clang's lost but one note too many (nullfor_tmplint.cpp); THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -40558,3 +40559,283 @@ STATE AT THE COMMIT: over it, on cocolog 4.9.0, the toolchain (17), reader (193)
 word ("Resume the paused works after the gates finish"), twelve areas in rounds, then a review of each. A RULE OF THE RESUMED WORK CARRIES THE
 NUMBER 1.6.214 in RULES.md and in the library, the number that its first round was given, whichever stage brings it to main, as those before
 the pause carry 1.6.196. The chain runs once, over the finished list, on cocolog's latest master.
+
+## 1.6.215 — the Not done list, a stage
+
+**1.6.215: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas B, C, D, F, H, K gave:
+
+1. An alias of an enumeration names its enumerators (std::format over libc++ 23 builds again), and the constant
+   evaluator's operations and stores are of their types
+2. A constexpr variable whose initializer is no constant expression is refused in clang++'s words with its notes; a
+   literal type is asked of it; a function that is not constexpr by its own definition, a friend's, a conversion
+   function's and a library's among them
+3. Constexpr pointers, references, unions and pointers to members are constants; what makes an evaluation no constant
+   expression is refused with clang++'s notes, a template argument's too; a verbose trap's string is evaluated
+4. area C: unavailable by deprecated's road, a parameter's too; function specifiers on no function; vector_size's errors
+   and its place among the specifiers
+5. area C: init_priority's errors, nomerge, the kernels and a bound's empty list, a macro scope in a block and a record,
+   the attributes' words by value, string and result type
+6. area C: the brackets' attributes of every declaration, the subjects of member functions, final classes, records with
+   objects, constant widths, qualified types, direct initialization; NSObject, used and retain
+7. area C: the rules of the attributes in RULES.md
+8. area C: __has_constexpr_builtin, clang's own attribute answers in the program's text
+9. area C: rules of the attribute tests
+10. area C: two overloads that differ by an ellipsis are ambiguous; fixtures
+11. area C: the words of two declarations of one name, an attribute after the definition is dropped, C++'s exception
+    specifications over two declarations
+12. area C: the attribute words of the program's own headers
+13. area C: clang's diagnose_if, the math functions that set no errno by flag and target
+14. area C: every library builtin's incompatible redeclaration
+15. area C: the rules of the second half in RULES.md, the Not done list
+16. area C: a declaration's words in clang's order over its lines, GCC's place on any line, other machines' and Swift's
+    attributes
+17. area C: the notes of a value and an attribute through a macro's argument
+18. nonnull, returns_nonnull and sentinel as clang says them
+19. area C: nonnull of the C library's functions and of _Nonnull, the format builtins' own words, the seven builtins
+    over a FILE
+20. area C: objc_gc and Apple's __weak, a pointer's nonnull, the rules of the last steps
+21. area C: C++'s deprecated functions, members, constructors, operators, conversions and virtual calls
+22. area C: C++'s deprecated data members
+23. area C: C++'s deprecated types, namespaces, enumerators, default arguments and addresses
+24. area C: nodiscard's classes, enumerations, constructors and virtual functions, in C++ and in C23
+25. area C: a fixture of the deprecated uses' edges
+26. area C: a system header's functions and classes of C++ linkage by their Itanium names; two declarations of a line in
+    order
+27. area C: the rules of C++'s deprecated and nodiscard and of a system header's names
+28. area C: an own header's deprecated types
+29. area C: a guard that no copy catches
+30. area C: a line's deprecated uses in their tokens' order, a block's types
+31. area C: the order alone, its rule
+32. area C: an inline function of C linkage and one defined after its inline declaration are one definition
+33. area C: a line's order by area J's rule alone; fnspec1's stop in its own function
+34. 1.6.196 (H): the safe part's noreturn, function pointers, longjmp per path, callbacks, signals; const by typedef A
+    call through a constant pointer to a function is read as a call of it; a body that returns never is found by its
+    reachability; what a setjmp's second return sees is kept per path; functions that may longjmp are followed as
+    callbacks and signal handlers; a const written by a typedef keeps a parameter's pointee; C++: an object's operator()
+    and methods chosen by the object's const in lambdas and members. RULES.md follows.
+35. a nonnull parameter is found through the frames' lists
+36. Work in progress of area F, not yet proved whole: conversions, copies, closures, commas, references to class
+    temporaries, candidates' notes
+37. 1.6.196 (H): the rules of the noreturn, the longjmps, the callbacks; a library header's function that returns never
+    in C++
+38. wip (H): braced mem-initializers by the initializer-list constructor; the frames' index over the scope's new form
+39. A class value thrown away is destroyed, a class that holds an object is copied by its copy, closures over static
+    locals hold nothing, constants are not captured, a T && takes a converted temporary, the candidates' notes
+40. References judged by the function that a call chose at every site, copy-list-initializations of an enumeration, the
+    notes of a default's temporary, a switch over every enumerator
+41. F: bases written twice A direct base written twice is refused, an inaccessible direct base is warned of with its
+    paths.
+42. F: ambiguous conversions and constructors, arrays of aggregates that construct Two user-defined conversions tie; a
+    class's constructors are ranked; an array of aggregates whose member constructs is made element by element; a list's
+    bound counts a class's elements; a global's = E is a copy-initialization.
+43. F: a written (void *)0L, a list that elides an array member's braces The items of such a list are asked their rules
+    in C++; a string literal and a record's value in an elided element, in C and in C++.
+44. F: the program's own tuple protocol A member get, a get that answers a value and a plain struct's; a template's
+    candidate over a plain struct takes no other.
+45. wip (H): the flows of what a parameter's object holds, the far stores of a local's address
+46. F: an auto name's operands asked An auto name whose initializer is an operator or an overloaded name's call is asked
+    its pointer type.
+47. F: enumerations of no name, an unnamed namespace's types An enumerator of an unnamed enumeration by its scopes; a
+    type of an unnamed namespace as it is written; a declared function by its name in a note.
+48. area C: enable_if and pass_object_size, C linkage by the function, an array for a pointer exact, clang's string
+    builtins as constants, the attributes that LLVM does, C++'s unavailable types
+49. Aggregates' braces in member initializers and around their own value, their temporaries destroyed, inherited
+    constructors' arguments forwarded, a library class's deleted copy, a union where another type is needed The braces
+    of a member initializer over an aggregate are its list at every level; one value of the aggregate itself in braces
+    is the value; a default member initializer is walked where its member takes no item; an inherited constructor hands
+    its arguments on as they came.
+50. A nested aggregate's default member initializers in the member's class, an array's unnamed elements made, an array
+    new over default member initializers Over struct A { int a = 1; int b = a + 1; }; a nested list's default named an
+    undeclared a or was 0; the merge's two tuple protocols are one.
+51. wip (H): the roads of an allocator's result, in-out parameters, wrappers, the roads of a condition
+52. An empty base past the class's table pointer, a bit-field's word at its item The Itanium ABI 2.4 II.1: the pointer
+    or a nearly empty primary virtual base is laid before the bases.
+53. A consteval call that is no constant in clang++'s words with its notes, a consteval constructor folded wherever the
+    object is made, a library class's static member with an ellipsis as a value Areas F1 and F3.
+54. wip (H): the C library's tables, a result's key, a chained assignment, a remembered call's const; RULES.md
+55. area C: a hidden friend is one of its name's set in every class and instance, by clang++'s symbol, and a call that
+    no argument's class gives it is refused
+56. The types of a conversion's words as the declarations wrote them, a class's value for a global of a scalar type, a
+    constructor template's conditional explicit The words read out of the file's tokens (dr_wr_words/4); a typeof's
+    operand with each operator; a class's conversion functions have their notes; int w = S{3}; at file scope built with
+    no word; a class whose one constructor is a template has no default constructor.
+57. wip (H): a key an element, a member's own at a record's copy
+58. A constructor's fields read before they are set, a reference's address and a class's value at file scope, the types
+    of arguments and candidates as written, a tuple binding's type int *p = &rn; over a reference at file scope held the
+    reference's own slot, int v = V{}; the literal's zero bytes and int (*fp)() = []() {...}; a null pointer; a class
+    whose conversion gives a pointer is a truth value; static int *p; with int *C::p = &n; was refused by this version's
+    rule of a definition out of its class.
+59. A construction table for each virtual base that has a table pointer, a claim at a virtual base that a later
+    sub-object claims struct C : virtual B, A {}; over B : virtual A, and E : virtual C, was refused: the VTT named a
+    table that nothing made.
+60. 1.6.196 (D): the rule of the expression net
+61. area C: the two sources of a C++ deprecated name's words joined, storage words in a type's name, a class's own
+    constructor hides the inherited one
+62. wip (H): a container's last element and a map's constant key
+63. 1.6.196 (D): an operator's parameters, default arguments over a function's declarations, a base twice, a try's
+    handlers
+64. 1.6.196 (D): a template's arguments by their kind, a scoped enumeration's value, constexpr objects over what is no
+    constant; a static reference's definition
+65. wip (H): the algorithms that store by their function
+66. area C: two members of other conditions are two, a header's deprecated uses said once
+67. wip (H): what is read out of a freed block
+68. 1.6.196 (D): a function's default arguments over its declarations, one set, their names the declaration's; a default
+    member initializer's names; conflicting deductions, an explicit constructor's copy-initialization
+69. area C: strings, arrays and constexpr pointers in C++'s constant expressions, the addresses of static storage
+    constants
+70. wip (H): a plain null, an element's holder
+71. wip (H): a counted loop over an array's elements
+72. The ABI's own places of a class's bases, an empty base after the first made and destroyed, an aggregate's empty base
+    from its item, the takers of a virtual base by their roads The reader's reads and the lowering's output change.
+    Beside it: a class of the program's over std::istream builds again (a rule of area D's was asked of the library's
+    templates), a plain record's field read before it is set.
+73. 1.6.196 (D): the net of ordinary C++ programs: implicit copies, braces around an own value, arrays captured and made
+    in place, an object in its own closure, an overloaded comma, a built-in operator over a conversion, a class
+    template's friend
+74. area H: the working versions are 1.6.214
+75. area K: one table of the flags that change what clang builds (work in progress)
+76. wip (H): the own fields of a local array's elements, static locals of records and of types that have a drop
+77. area K: the driver's flags -- the link's, the questions, the aliases, @FILE, unknown ones in clang's words (work in
+    progress)
+78. area K: headers as inputs, targets refused by name, Android's and musl's settings, -fno-exceptions' words (work in
+    progress)
+79. area K: the rules and the fixtures of the flags; clang's resource directory last; x86's assembler dialects
+80. area K: __builtin_bit_cast in C, GCC's target attribute
+81. area K: a library header's #error that the file's macros meet, _mm_malloc
+82. area K: a library header's #error goes on
+83. area K: fixtures, the flow gate's list
+84. wip (H): unions' own members, a pointer that names one place for good, borrows through far pointers, library chains'
+    pointers
+85. area K: -fvisibility-inlines-hidden, -fno-threadsafe-statics, -nostdlib++
+86. area C: the notes of a macro's levels by clang's context, C23's bit functions, an overloadable function's
+    parameter's note, the reader's check of a library header's ask
+87. area K: clang's intrinsics headers read as far as the program names them
+88. wip (H): temporaries of a type that has a drop, braced lists of such, a pointer through a C++ reference, a chained
+    assignment's clone
+89. area H: fixtures
+90. Names by a path, sets and templates as values, moves from an xvalue at each site, references and aggregates that a
+    list makes, a namespace that lacks a name The eleven leaves of 1.6.211 of this area. The reader's reads and the
+    lowering's output change.
+91. Inline namespaces' names and using-declarations by a path, a substitution failure's note, guards that no fixture
+    caught taken out us::g(1) over a using-declaration of a::g beside ::g called the file's, a::v1::h(1) too, with no
+    word.
+92. An aggregate made before main says no unused value
+93. area K: clang's x86 builtins by a generated table; the net set of x86 flags and aarch64 extensions (work in
+    progress)
+94. area C: a calling convention is of the function's type, C++'s static_cast between pointers, a function for a pointer
+    to an object, an incomplete class's pointer; the deprecated uses of the merge
+95. area H: the rules of 1.6.214's clusters in RULES.md, their fixtures
+96. area K: a universal binary of two -arch, the net set of extensions and feature flags
+97. area H: RULES.md's Not done
+98. area K: the standard input, -x's language of any file
+99. area C: pointers of another function type, of functions and of classes declared alone, static_cast between pointers,
+    new of a nested class in a member out of its class
+100. area K: clang's x86 builtins, the whole table; the features that a call needs
+101. area C: an unavailable or deprecated function in a default argument, sizeof and noexcept
+102. An enumeration has no member type, a name that the global namespace lacks, an enumeration's type that names itself
+     template <class X, class = typename X::type> int h(X) beside int h(int) took the template over an enumeration, with
+     no word.
+103. The rules of this round's items, the Not done list true
+104. area K: the intrinsics' fixtures
+105. Constants that classes ask while they are registered, sizeof's and typeof's operands of variable length arrays
+     evaluated once, records declared only at a site, a do with no while, a stray token of a later item, and the missed
+     copies of 1.6.209 answered
+106. incuse27 without the words that wait for a function's end
+107. area C: C23's auto and __auto_type beside other specifiers, nullability on no pointer, enable_if of no truth value,
+     pass_object_size twice, a format through a pointer
+108. area C: _Generic by a pointer's own qualifiers, an object's size before it, the rules of round 1
+109. area K: the warnings that clang keeps off by default: unused names and comparisons of different signs, C's
+110. area K: missing fields and braces of an initializer, self-assignment, char subscripts under their flags
+111. The notes of what asked an instance under its body's errors, a typename member's type as written
+112. A class with a constructor template has the recovery's notes
+113. area K: the predefined macros' order under the flags
+114. Designators that their object has not, C's designated forms in C++, a record with a const member stored through any
+     place, and the residues of the nets of declarations
+115. area K: aarch64's NEON builtins by the table; the rules
+116. area K: a fixture of a pasted intrinsic's name
+117. area F: each unit of a string literal is held as its element's type holds it, in the evaluator
+118. area K: variables read before anything is stored in them, precedence within || and ^, strings with no place for
+     their zero
+119. area K: errno's flags read once
+120. area C: a library function's nodiscard in C++, by the header's own read
+121. area K: a probe's caches out of the tree
+122. area K: -H, -dD and -dI, and a header's guard found past its comments
+123. area H: a library container's elements, memory resources, a pointer with no value, new memory's members, pointers
+     as keys and in an any, a forward-declared class template (H48, H49, H72, H73, H89, H90, H111, H114)
+124. area C: a class's value for a non-const lvalue reference in a call and a constructor, a class as a truth value,
+     std::string by its own name
+125. area C: a pointer parameter's warn_unused_result, C's deprecated names of one statement in their written order
+126. area K: -save-temps, the smaller words of -Wall and -Wextra, static functions used and not defined, an object named
+     in its own initializer
+127. A token too many or too few is clang's error and the file is read on, named break and continue, an object's name
+     before another, a name corrected to a keyword, and the words of what is not evaluated
+128. area C: a tag of a parameter list in a body, a function that two blocks declare, a member of an anonymous record
+     declared again
+129. area K: function multiversioning, target on aarch64, the symbol of one overload's alias, the note of a redefinition
+     after attributes
+130. A record that the program writes with its word keeps it under a pointer in the words; a stop's guard that nothing
+     needs is out
+131. A cast's parentheses before a value are no group of values, a for's comparison before its missing `;', an
+     overloaded callee is no undeclared name
+132. area H: a statement destroys the temporaries that its code names and no other; clzg over a vector; the Not done
+     texts of what is done
+133. area H: five fixtures that had no line of the LIST
+134. A function's own enumerator in a local class's default argument, clzg over a vector's fallback, GNU's packed before
+     a tag's declaration alone
+135. A computed goto's second error is C's alone
+136. GNU's packed before a storage class and a tag's declaration alone
+137. area C: C++'s deprecated names after a call's arguments, under sizeof and in a path; a statement that begins with a
+     static member's name
+138. area C: a reference's misfit through a pointer to a function, a base's conversion functions, a plain struct made of
+     a class that converts to it; packed before a type alone
+139. merged areas: a set's function of C linkage chosen by its target, a pointer to a class declared alone in a
+     candidate's note
+140. area C: a probe's cache out of the tree
+141. area C: strings in braces and arrays of no bound, C++'s arrays that a later declaration completes, function types
+     among a template's arguments, enumerators that a call gives, an alias as a second definition, words of the Not done
+     list
+142. area C: a library header's static function declared again is defined
+143. area C: compound literals at file scope checked, converted, folded and their addresses; each item's error of a
+     static initializer; excess items after a string literal in braces; overridden items' conversions
+144. area C: the errors of offsetof, -Winvalid-offsetof; the traits of a type's layout by the standard; braces for a
+     class that is no aggregate
+145. area C: what a builtin's arguments may be, the atomic builtins' objects, counts and orders, the errors of va_arg
+     and va_start
+146. area C: a choice over no constant is an error that the read goes on from, held by a fixture
+147. area K's fold of a written (float) cast (c30a942b), taken before its merge: test/c/folds.c
+148. area C: a function template's instance beside a plain overload of its name; an atomic operation's object of a
+     record in C11's
+149. merged areas: one rule of the overloaded comma, an auto reference over a const object's array member, a default
+     member initializer's hidden names by one predicate
+150. area C: a function's reference to a template's instance is no scalar's; the walk for compound literals passes over
+     a text's characters
+151. an enumeration's own values have a predicate of their own name
+
+What was seen of it: over the merged tree the 549 lines of area D's list held to clang 23's own words and runs, one of
+them not clang's yet (classconst3.cpp, a class template's array bound by its own constant object); area F's lines that
+differed asked again, none differs; the old fixtures' words, 2,755 files over the first merge and 450 more by chance
+after the mends, none that was clang's lost but one note too many (nullfor_tmplint.cpp). No gate, no broken copy and no
+chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+THE MAC JOB OVER 1.6.214 (run 51578516455, the third start; GitHub gave the first two no runner) IS GREEN: cocolog 4.9.0
+and ZiguratIP 1.2.4 build on Apple silicon (macOS 15.8.3, the SDK 15.5, LLVM 23.1.7), the toolchain gate is GREEN there,
+and so are the driver checks that its input `only' names, `Darwin|Apple|macOS' -- 52 `ok' lines, no FAIL.
+
+A stage's words are held to the old fixtures' too since this one: `net.py', the areas' tool, holds the words of 2,759
+old fixtures of `test/c' and `test/cpp' to what main 1.6.213 said of each, 1,540 of them clang 23's own; an area's push
+runs 90 of them by chance and is refused where one that was clang's is no more.
+
+THE MERGED TREE OF THE AREAS HELD NINE FAULTS THAT NO AREA HAD ALONE, and each is mended in this stage: a call of
+cpp_dmi_members/3 whose clauses a merge had dropped (each default member initializer over an aggregate stopped the
+build); three rules of an overloaded comma, two of them against each other (a temporary destroyed twice, a right fold's
+operands grouped to the left); an auto reference over an array member of a const object; braces around an enumeration's
+value taken for its class's, and a namespace's template asked by its bare name in an object's braces; a library header's
+static function declared again and a written `(float)2.0' in a bound; an overload set's function of C linkage; a pointer
+to a class declared alone in a candidate's note. Two files defined a cpp_enum_folded/2 each, with two meanings: the
+areas' tool asks, before each push, for a predicate that a clause calls and no file defines, and for one that two files
+define.
