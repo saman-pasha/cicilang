@@ -4001,7 +4001,7 @@ cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), mem
 %% array's `new A[2]{{n}, {1}}' and a template's instance's `new T{x...}' built, where a declaration's list is asked each item (cpp_narrow_item/2)
 cpp_new_fault(new_brace(T0, As), W) :- cpp_cxx_strict, cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_narrow_list(T, Items, W).
 cpp_new_fault(new_array_init(T0, _, Is), W) :- cpp_cxx_strict, is_list(Is), cpp_type(T0, T), member(I0, Is), ( I0 = item(_, V) -> true ; V = I0 ), nonvar(V), ( V = init(Sub) -> cpp_narrow_list(T, Sub, W) ; cpp_braced_scalar_type(T), catch(cpp_narrow_words(T, V, W), _, fail) ), !.
-cpp_new_fault(new_brace(T0, As), W) :- As = [_|_], cpp_type(T0, T), catch(cpp_agg_ref_members(T, Ms), _, fail), cpp_new_ref_item(Ms, As, MT, V), cpp_ref_init_asked(MT), ( catch(cpp_ref_init_words(MT, V, W), _, fail) -> true ; catch(cpp_ref_init_called(MT, V, W), _, fail) ), !.   % `new G{mk(1)}' over `struct G { A &r; }' (1.6.196)
+cpp_new_fault(new_brace(T0, As), W) :- As = [_|_], cpp_type(T0, T), catch(cpp_agg_ref_members(T, Ms), _, fail), cpp_new_ref_item(Ms, As, MT, V0), cpp_ref_init_asked(MT), cpp_ref_init_form(V0, V), ( catch(cpp_ref_init_words(MT, V, W), _, fail) -> true ; catch(cpp_ref_init_called(MT, V, W), _, fail) ), !.   % `new G{mk(1)}' over `struct G { A &r; }' (1.6.196), by the function that the call chooses
 cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
     ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
 cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).

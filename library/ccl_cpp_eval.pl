@@ -216,7 +216,8 @@ cpp_eval_args([param(T, _)|Ps], [A|As], Env, [V|Vs]) :- !, cpp_eval_arg(T, A, En
 cpp_eval_args([param(T, _, _)|Ps], [A|As], Env, [V|Vs]) :- !, cpp_eval_arg(T, A, Env, V0), cpp_eval_conv_val(T, A, Env, V0, V), cpp_eval_args(Ps, As, Env, Vs).
 cpp_eval_args([_|Ps], [A|As], Env, [V|Vs]) :- cpp_eval_reduce(A, Env, V), cpp_eval_args(Ps, As, Env, Vs).
 cpp_eval_arg(T, A, Env, '$val'(P)) :- cpp_eval_ref_type(T), !,
-    (   cpp_eval_addr(A, Env, P0) -> P = P0
+    (   A = init(_), nb_getval('$cpp_in_lib', no), ccl_unref(T, T1), catch(ccl_resolve_type(T1, AT), _, fail), AT = arr(_, _) -> cpp_eval_reduce(compound_lit(AT, A), Env, R), cpp_eval_value(R, V), cpp_ec_new(V, Id), P = ptr(cell(Id), [])   % a braced list for a reference to an array, a constructor's too (1.6.214): `constexpr M m({1, 2});' over `M(const int (&x)[2])' was no constant
+    ;   cpp_eval_addr(A, Env, P0) -> P = P0
     ;   A = id(N), cpp_eval_scalar_cell(N, Env, P0) -> P = P0   % the scalar's own cell, one a name (1.6.214): `prx == px' over `constexpr const int &rx = x, *px = &x, *prx = &rx;' was false
     ;   cpp_eval_reduce(A, Env, R), cpp_eval_value(R, V) -> cpp_ec_new(V, Id), P = ptr(cell(Id), [])
     ;   cpp_eval_unseen(A, Env), cpp_eval_unseen_cell(A, Id), P = ptr(cell(Id), []) ).
