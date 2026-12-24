@@ -3107,6 +3107,7 @@ pp_builtin_answer('__has_attribute', Args, V) :- !, ( pp_attr_name(Args, N), ato
 %% (the plainest path)
 %% ... AND C'S OWN FEATURES (1.6.82; clang's Features.def): `__has_feature(c_static_assert)' and the five beside it are 1 in C
 %% from C11, and `__has_extension' of each is 1 at every level of both languages, as clang answers them; they were 0
+pp_builtin_answer(B, [tok(_, F, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), pp_san_feature(F), !.   % the sanitizers that the command turns on (1.6.214, library(ccl_san))
 pp_builtin_answer('__has_feature', [tok(_, F, _)], V) :- pp_c_feature(F), !, ( ccl_lang(c), ccl_c_at_least(11) -> V = 1 ; V = 0 ).
 pp_builtin_answer('__has_extension', [tok(_, F, _)], 1) :- pp_c_feature(F), !.
 pp_builtin_answer('__has_extension', [tok(_, c_atomic, _)], 1) :- !.
@@ -3140,6 +3141,8 @@ pp_builtin_answer('__is_target_vendor', [tok(_, V0, _)], V) :- !, pp_os(O), ( O 
 pp_builtin_answer('__is_target_environment', [tok(_, E, _)], V) :- !, pp_os(O), ( O == linux, E == gnu -> V = 1 ; V = 0 ).
 pp_builtin_answer('__is_target_os', [tok(_, OS, _)], V) :- !, pp_os(O), ( O == darwin, memberchk(OS, [macos, darwin, macosx]) -> V = 1 ; O == linux, OS == linux -> V = 1 ; V = 0 ).
 pp_builtin_answer(_, _, 0).                                                       % features, attributes, warnings, modules: the plainest path
+pp_san_feature(undefined_behavior_sanitizer_finegrained_feature_checks).
+pp_san_feature(F) :- nb_current('$san_marks', On), On \== [], ( F == undefined_behavior_sanitizer -> san_group(undefined, Us), member(K, Us), memberchk(K, On) ; F == shift_sanitizer -> member(K, ['shift-base', 'shift-exponent']), memberchk(K, On) ; F == safe_stack -> memberchk('safe-stack', On) ; memberchk(F, [memory_sanitizer, leak_sanitizer]) -> atom_concat(K, '_sanitizer', F), memberchk(K, On) ; san_group(undefined, Us), member(K, On), memberchk(K, Us), atomic_list_concat(Ps, '-', K), atomic_list_concat(Ps, '_', K1), atom_concat(K1, '_sanitizer', F) ), !.
 pp_c_feature(F) :- memberchk(F, [c_alignas, c_alignof, c_atomic, c_generic_selections, c_static_assert, c_thread_local]).
 pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
 pp_gnu_attribute(N) :- pp_vendor_attribute(clang, N), !.   % clang's own, which `__attribute__((NAME))' spells too (1.6.166): `disable_tail_calls' and `unsafe_buffer_usage' of Apple's <sys/cdefs.h> among them

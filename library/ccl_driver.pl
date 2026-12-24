@@ -308,9 +308,9 @@ dr_cpu_other_flags(_).
 %% one letter from it, `; did you mean '-fwrapv'?'; a value that its flag does not take is `unsupported argument'; and one of another
 %% machine's `unsupported option'. Every -f flag was accepted, a misspelled one among them, and none but a few did a thing
 dr_fflags(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> true ; nb_current('$ccl_target', target(_, linux, T)), \+ sub_atom(T, _, _, _, gnu), Fs = [] ), catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
-    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none).
-dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none).
-dr_fflag_words(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> forall(member(F, Fs), ( dr_fflag_word(F) -> true ; true )), dr_fflag_sanitize(Fs) ; true ).
+    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none), dr_san_read(Fs).
+dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none), dr_san_read([]).
+dr_fflag_words(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> forall(member(F, Fs), ( dr_fflag_word(F) -> true ; true )), dr_fflag_sanitize(Fs) ; dr_fflag_sanitize([]) ).
 dr_fflag_word(F) :- ccl_fflag_unused(F), !, dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', F, '\'']).
 dr_fflag_word(F) :- ccl_fflag_refused(F, W), !, dr_report(cicilang, error(flag_not_done(F, W), cicilang)).
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), \+ dr_x86_flag(F, _), catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, N, Form), Form \== sep, dr_flag_foreign(F, N), !.
@@ -335,10 +335,25 @@ dr_link_words(Options) :- dr_no_link(Options), \+ memberchk(qunused, Options), !
     forall(member(lkflag(unused, T), Options), dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', T, '\''])).
 dr_link_words(_).
 dr_error_silent :- nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1).
-%% ... the sanitizers that the flags leave on, refused by name: a program that asks for the check is not built without it
-dr_fflag_sanitize(Fs) :- findall(S, ( member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), \+ ccl_sanitizer(S) ), Bad),
-    forall(member(S, Bad), dr_report(cicilang, error(unsupported_argument(S, '-fsanitize='), cicilang))),
-    (   Bad == [], ccl_sanitizers(Fs, Ss), Ss \== [] -> atomic_list_concat(Ss, ',', T), atom_concat('-fsanitize=', T, F), dr_report(cicilang, error(flag_not_done(F, 'a check at run time'), cicilang)) ; true ).
+%% THE SANITIZERS (1.6.214; clang's SanitizerArgs, library(ccl_san)): the checks of -fsanitize=undefined and of its kin are written into the
+%% IR, and the runtime that clang has beside it is linked; -fsanitize=leak is the link's alone and -fsanitize=safe-stack a mark of each
+%% function. One that asks a pass over the module -- address, thread, memory -- is refused by name: the flag was taken and the
+%% program built without it. A name that is no sanitizer is `unsupported argument'
+dr_san_read(Fs) :- nb_setval('$san_set', []), nb_setval('$san', no), nb_setval('$san_libs', none), nb_setval('$san_marks', []), nb_setval('$san_bad', []), \+ ( member(F, Fs), sub_atom(F, _, _, _, sanitize) ), !.
+dr_san_read(Fs) :- ensure_loaded(library(ccl_san)), ccl_san_flags(Fs, s(On0, Fatal0, Trap0, Min)), findall(K, ( member(K, On0), K \== all, ccl_sanitizer(K) ), On1),
+    ( nb_current('$ccl_opt', '-O0') -> subtract(On1, ['object-size'], On2) ; On2 = On1 ), ( ccl_fopt(wrap, yes) -> subtract(On2, ['signed-integer-overflow'], On) ; On = On2 ),
+    findall(K, ( member(K, On), \+ san_done(K) ), Bad), nb_setval('$san_bad', Bad), ( memberchk(all, Fatal0) -> Fatal = On ; Fatal = Fatal0 ), ( memberchk(all, Trap0) -> Trap = On ; Trap = Trap0 ),
+    findall(K, ( member(K, On), san_ub(K) ), Us), nb_setval('$san_set', Us), nb_setval('$san_fatal', Fatal), nb_setval('$san_trap', Trap), nb_setval('$san_minimal', Min), nb_setval('$san_off', []), nb_setval('$san_marks', On), ( Us == [] -> nb_setval('$san', no) ; nb_setval('$san', on) ),
+    findall(L, dr_san_lib(On, Us, Trap, Min, L), Ls), nb_setval('$san_libs', Ls).
+dr_fflag_sanitize(Fs) :-
+    forall(( member(F, Fs), member(O, ['-fsanitize=', '-fno-sanitize=', '-fsanitize-recover=', '-fno-sanitize-recover=', '-fsanitize-trap=', '-fno-sanitize-trap=']), atom_concat(O, V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), ( S == all -> O == '-fsanitize=' ; \+ ccl_sanitizer(S) ) ), dr_report(cicilang, error(unsupported_argument(S, O), cicilang))),
+    ( nb_current('$san_bad', Bad), Bad \== [] -> atomic_list_concat(Bad, ',', T), atom_concat('-fsanitize=', T, FT), dr_report(cicilang, error(flag_not_done(FT, 'a check at run time'), cicilang)) ; true ),
+    ( nb_current('$ccl_opt', '-O0'), dr_san_named(Fs, 'object-size') -> dr_driver_warn('invalid-command-line-argument', ['the object size sanitizer has no effect at -O0, but is explicitly enabled: -fsanitize=object-size']) ; true ).
+dr_san_named(Fs, K) :- member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), memberchk(K, Ns), !.
+%% ... the runtimes that the link takes: none where each check traps
+dr_san_lib(_, Us, Trap, Min, L) :- member(K, Us), \+ memberchk(K, Trap), !, ( Min == yes -> L = ubsan_minimal ; L = ubsan_standalone ).
+dr_san_lib(On, _, _, _, lsan) :- memberchk(leak, On).
+dr_san_lib(On, _, _, _, safestack) :- memberchk('safe-stack', On).
 %% ... a -m flag of another machine's
 dr_flag_foreign(F, N) :- catch(ccl_flag_not_for(N, Ss), _, fail), dr_flag_system(S), memberchk(S, Ss), !, ( dr_flag_said(F) -> true ; dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option(N, T), cicilang)) ).
 %% a flag of clang's by its name, or by the start of one that takes its value in the same word
@@ -784,6 +799,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   memberchk(ast, Options) -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162)
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
+            ;   nb_current('$san', on) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', columns)   % a check's own column, found as -g finds it (1.6.214, san_loc/1)
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
             (   dr_ir_run(F, AST, IR)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
