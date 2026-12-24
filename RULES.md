@@ -1975,7 +1975,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parameter list and a for's third clause -- the walk counts a for's clauses, p(for), p(for2), p(for3) -- two literals,
   a name and a literal, a postfix step and a value, and in C a literal and a name and two names in a condition's or a
   group's are `expected ')'` at the second's line, `while (x 1)`, `g(1 2, 3)`, `for (;; x 1)`, `int f(int a 1);`; two
-  strings are one, as C joins them; and a for's postfix step before its block's `{` is `expected ')'` too. Before a
+  strings are one, as C joins them; a for's postfix step before its block's `{` is `expected ')'` too, and so are two
+  names in a call of a statement, `g(a b)` (`dr_syn_arg_pair/3`, `J/callcomma1.c`; 1.6.214), whose item's other errors
+  were lost. Before a
   statement's end on one line, a postfix step and a value, `x++ x;`, a name and a literal, `y -= x 2;`, and two names
   after an assignment's name, `x = y y;`, are `expected ';' after expression`. C++'s literal before a name on its line
   is a user-defined literal's where the name is a suffix's -- `_` first, or chrono's, complex's, string's and
@@ -28107,6 +28109,33 @@ in the first topic (The ccllib gate).
   that a type's name begins is `expected unqualified-id`, `S.a = 1;` `cannot use dot operator on a type`. Each was `use of
   undeclared identifier` or `no member named`. A static member function through an object, `int (*q)() = s.h;`, is its
   address. Fixture `J/novalue1.cpp`. (1.6.214)
+- THE PROGRAM'S ENTRY HAS RULES OF ITS OWN (1.6.214; C17 5.1.2.2.1, 6.7.4/4, [basic.start.main]/2, /3; clang's
+  Sema::CheckMain; `ccl_main_errs/3`, `ccl_main_err/5`, `ir_main_warn/4`, `cpp_main_c_warn/1`): a parameter of `main` that is
+  no `int` and no `char **`, more than three -- a Darwin target's four -- and `inline` are errors in C and in C++; a result
+  that is no `int`, `static` and a global variable of the name are C++'s errors and C's warnings, `[-Wmain-return-type]` and
+  `[-Wmain]`; an ellipsis, one parameter alone, `_Noreturn` and `extern "C"` are the warnings of both. An `int` of any
+  qualifiers fits in C, a `char *const *` in both; no such rule holds a freestanding build, a namespace's `main` or a
+  member. A `main` of another result says `[-Wreturn-type]` at its end as any function does. Each was built with no word.
+  Fixtures `J/mainwords1.c` and `J/mainwords1.cpp`. (1.6.214)
+- A BLOCK'S DECLARATION WITH LINKAGE NAMES THE FILE'S, WHICH MAY BE OF ANOTHER KIND (1.6.214; C17 6.2.2/4, 6.7/4,
+  [basic.link]/8; `ccl_scd_other/4`): `int g(void) { extern int g; }` and `int x; int f(void) { int x(void); }` are
+  `redefinition of 'x' as different kind of symbol` with the file's place, in a namespace's function the namespace's;
+  each was built. Fixtures `J/otherkind1.c` and `J/otherkind1.cpp`. (1.6.214)
+- A FALSE STATIC ASSERTION OF A CLASS TEMPLATE'S INSTANCE IS SAID, AND THE CLASS STANDS (1.6.214; [dcl.pre]/10,
+  [temp.inst]/2; `cpp_rc_member_asserts/2`, `cpp_rc_inst_said/3`, `cpp_rc_pend_say/1`): each instance's, once, with its own
+  requirement and the notes of what asked it. An instance that a pointer or a reference alone names asks none until a use
+  asks it complete, at that use's line. The first ended the unit's walk, whose second run left the template out: `no
+  template named 'B'` at each later use, and the other instances' lost. Fixtures `J/classassert1.cpp` and
+  `J/classassert2.cpp`. (1.6.214)
+- A PACK IS CAPTURED BY REFERENCE, `[&xs...]` (1.6.214; [expr.prim.lambda.capture]/1; the reader's `cap(ref_pack, N)`,
+  `cpp_subst_caps/3`): one capture by reference an element. A valid program, no item of which was read. Fixture
+  `J/refpack1.cpp`. (1.6.214)
+- VALID PROGRAMS BESIDE THESE RULES (1.6.214): a path through an inline namespace, `out::v2::f(3)` (`cpp_ns_blocks/2`), an
+  enumerator that an instance's class or its base holds, `G<N - 1>::v` (`cpp_class_enumerates/3`), a member of the type
+  that its own record nests, `struct P { struct N {}; P::N m; }` in another class (`cpp_incomplete_members_check/2`), and
+  a constructor's argument that the desugaring has not walked, `E(vtag())` beside a constructor template (`cpp_ctor/3`),
+  each refused by a rule for an invalid one; and a class named before its declaration is `use of undeclared identifier`,
+  no name without a value (`cpp_named_later/1`). Fixtures `J/validkept1.cpp` and `J/validkept2.cpp`. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of
