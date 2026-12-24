@@ -36,7 +36,7 @@ int f4(int x) {
   x3 const int q = 1;
   while (x < 3 { x++; }
   x = 4;
-  if (x) x = 1; else if (x < 3 { x++; }
+  if (x) x = 1; else if (x < 3 { x = w6; }
   x = u5;
   x = u2;
   return u3;
