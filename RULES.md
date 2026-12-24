@@ -2010,18 +2010,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   past the braces of a block (`ccl_rc_decl_skip/2`, clang's SkipMalformedDecl); `int (int a) { ... }`, which was read
   as a function of no name with no word, has `expected identifier or '('` and `expected ')'` with its note. IN A BLOCK
   a bracket that closes nothing, an operator or a word where an expression is wanted (`x = x + return;`, `return ->
-  n;`, `(while);`, `if (> 3)`, `a[] = 3;`, `++;`), an `else` that no `if` waits for (`dr_syn_if_waits/1`), two values
-  side by side (`x = q y;`, `a[1] q;`, `return (s) 2;`, `(a > 3) {`) and a `:` for a `;`, which clang takes for it;
-  `extraneous ']' before ';'`; a call or a subscript that nothing closes is no expression, its statement left out. IN
-  A FOR'S HEAD a part with no `;`, a step of nothing and `for (int = 0; ...)`. IN A RECORD a token that begins no
-  member has clang's three errors, a member with no type `type name requires a specifier or qualifier`, `x int b;`
+  n;`, `return);`, `(while);`, `if (> 3)`, `a[] = 3;`, `++;`), an `else` that no `if` waits for (`dr_syn_if_waits/1`),
+  two values side by side (`x = q y;`, `a[1] q;`, `return (s) 2;`, `(a > 3) {`) and a `:` for a `;`, which clang takes
+  for it; `extraneous ']' before ';'`; a call or a subscript that nothing closes is no expression, its statement left
+  out. IN A FOR'S HEAD a part with no `;`, a step of nothing and `for (int = 0; ...)`. IN A RECORD a token that begins
+  no member has clang's three errors, a member with no type `type name requires a specifier or qualifier`, `x int b;`
   `unknown type name 'x'`; an enumerator with no name `expected identifier`, and an enumeration that nothing closes
   what clang says at the file's end. IN A PARAMETER LIST `int f(a, int b)` and a `(` that nothing closes before the
   body. A FUNCTION WHOSE `}` IS MISSING before the next one has `function definition is not allowed here` where its
   parameters name a struct too, whose braces were taken for the tag's. WHAT FOLLOWS a `;` that is put in is a
   statement of its own and its error is said, in the parse's order, the words of one line too, after a conversion's
-  error, which leaves the statement whole (`ir_rc_after_semi/3`, `ir_rc_conv/1`). (`group196/D` stopfile, stopblock,
-  stopmember, stopenum, stopconv.)
+  error, which leaves the statement whole (`ir_rc_after_semi/3`); but an expression of a NAME THAT NOTHING DECLARES is
+  none to clang, which asks no `;` after it and leaves out what follows up to the next, `nn = 1 a;`
+  (`ccl_rc_undeclared/3`, `ir_rc_nameless/1`: every other error gives the expression a value, and its `;` is asked
+  for). A `}` that ends a subscript or a call ends an initializer past it and a return before it. (`group196/D`
+  stopfile, stopblock, stopmember, stopenum, stopconv, stopvalue, stopreturn.)
 - C2Y'S NAMED `break` AND `continue` (1.6.214; N3355; clang's ParseBreakOrContinueStatement; `ccl_jump_end//3`,
   `ccl_loop_named//2`): `break x;` is `named 'break' is only supported in C2y`, in C and in C++, a name that labels no
   loop or switch around it `'break' label does not name an enclosing loop or 'switch'` too, and a `continue` of a
