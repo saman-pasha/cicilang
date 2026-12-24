@@ -1734,7 +1734,7 @@ cpp_self_global(X, _, X).
 %% file scope and of a static the item was bound as the object, `integer/byte constant must have integer/byte type'
 cpp_ref_braced(T0, init(Items), E) :- is_list(Items), \+ ( member(item(D, _), Items), D \== [], D \== none ), ( T0 = ref(_, X0) -> true ; T0 = rref(_, X0) ), nonvar(X0), \+ cpp_has_auto(X0),
     catch(cpp_type(X0, X1), _, fail), cpp_strip_quals(X1, _, X), findall(V, member(item(_, V), Items), Vs),
-    (   cpp_class_of_type(X, C) -> \+ '$cpp_inst'(C, inst(initializer_list, _)), ( Vs = [V1], cpp_ref_related(V1, C) -> E = V1 ; cpp_ref_list_temp(T0, X0), E = braced_temp(call(id(C), Vs)) )
+    (   cpp_class_of_type(X, C) -> \+ '$cpp_inst'(C, inst(initializer_list, _)), ( Vs = [V1], cpp_value_related(V1, C) -> E = V1 ; cpp_ref_list_temp(T0, X0), E = braced_temp(call(id(C), Vs)) )
     ;   catch(ccl_resolve_type(X, R), _, fail), ( R = arr(_, _) -> cpp_size_by_init(X, init(Items), XT) ; R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ), XT = X ),
         ( Vs = [V1], V1 \= init(_), catch(cpp_arg_type(V1, VT), _, fail), VT \== unknown, ccl_unref(VT, VT1), catch(ccl_resolve_type(VT1, VR), _, fail), ( VR = arr(_, _), R = arr(_, _) ; VR = base(_, S), R = base(_, S) ) -> E = V1 ; cpp_ref_list_temp(T0, X0), ( X1 = base(_, [typedef(N)]), atom(N) -> E = braced_temp(call(id(N), Vs)) ; E = compound_lit(XT, init(Items)) ) )
     ;   Vs = [V1], ( V1 = int(_) ; V1 = float(_) ; V1 \= init(_), cpp_ref_new_temp(V1) ), cpp_ref_list_temp(T0, X0), fail ).
@@ -1743,7 +1743,7 @@ cpp_ref_list_temp(ref(_, _), X0) :- nb_getval('$cpp_in_lib', no), cpp_elem_of_al
 cpp_ref_list_temp(_, _).
 cpp_elem_of_all(arr(_, E0), E) :- !, cpp_elem_of_all(E0, E).
 cpp_elem_of_all(E, E).
-cpp_ref_related(V, C) :- V \= init(_), catch(( cpp_class_of_type_of(V, D) -> true ; cpp_arg_type(V, VT), VT \== unknown, ccl_unref(VT, VT1), cpp_class_of_type(VT1, D) ), _, fail), ( D == C -> true ; cpp_derives(D, C) ), !.
+cpp_value_related(V, C) :- V \= init(_), catch(( cpp_class_of_type_of(V, D) -> true ; cpp_arg_type(V, VT), VT \== unknown, ccl_unref(VT, VT1), cpp_class_of_type(VT1, D) ), _, fail), ( D == C -> true ; cpp_derives(D, C) ), !.
 cpp_il_written(base(_, [typedef(X)])) :- cpp_il_written_(X).
 cpp_il_written_(scoped(_, X)) :- !, cpp_il_written_(X).
 cpp_il_written_(tmpl(initializer_list, _)) :- !.

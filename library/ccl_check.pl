@@ -2766,12 +2766,12 @@ ck_fl2_held(_, S, P) :- ( S = borrow(P) ; S = slot(P) ; S = mixed(P) ), atom(P).
 ck_fl2_held(K, dangling(P), _) :- ck_key_root(K, R), \+ nb_getval('$ck_unread', R), ck_held_name(K, N), ck_fail_dangling(N, P).
 ck_fl2_put([], _, _, _, _, St, St).
 ck_fl2_put([T-Bs|TBs], F, Args, Ps, St0, St1, St) :- ck_fl2_static(T, Bs, F, Args, Ps, St0), ck_fl2_objs(T, Args, Ps, St0, Objs), ck_fl2_put_all(Objs, Bs, call(id(F), Args), St1, St2), ck_fl2_put(TBs, F, Args, Ps, St0, St2, St).
-ck_fl2_objs(out(G), _, _, _, [out(G)]).
 %% ... none of a local where the target may be static storage, or, for a flow that the older scan has not, what a call gave
 ck_fl2_static(T, Bs, F, Args, Ps, St) :- nb_current('$ck_fl2_st', [_|_]), member(P, Bs), ck_short_lived(P), nb_current('$ck_fn', Fn), nb_getval('$ck_fl2_st', Sts),
     (   T = deep(I), ck_fl2_names(I, Args, Ps, St, R, Ns) -> Rs = [R|Ns] ; T = o(I), ccl_nth(I, Args, A), nonvar(A), A = id(V) -> Rs = [V] ; fail ),
     member(st(Fn, N, K), Sts), memberchk(N, Rs), ( K == g -> true ; \+ ( nb_getval('$ck_flows', Fl1), member(flow(F, _, I), Fl1) ) ), !, ck_fail(borrow_stored, P, call(id(F), Args)).
 ck_fl2_static(_, _, _, _, _, _).
+ck_fl2_objs(out(G), _, _, _, [out(G)]).
 ck_fl2_objs(o(I), Args, Ps, St, Objs) :- ( ccl_nth(I, Args, A), ck_param_type(Ps, I, PT), ck_fl2_obj(A, PT, St, O) -> Objs = [O] ; Objs = [] ).
 ck_fl2_objs(deep(I), Args, Ps, St, Objs) :- ck_fl2_objs(o(I), Args, Ps, St, Os), ( ck_fl2_names(I, Args, Ps, St, _, Ns) -> findall(D, ( member(N, Ns), ck_fl2_deep_obj(N, St, D) ), Ds) ; Ds = [] ), append(Os, Ds, Objs).
 %% ... a pointer that owns or holds new memory stands for its block, which a store of a pointer reaches only where its type holds one: `push(v, s); push(v, "lit"); free(s);' over a
