@@ -1947,6 +1947,7 @@ dr_syn_side([p(K), B|_], _, tok(p, C, L), _, _, L, ['expected '')''']) :- member
 dr_syn_side([s(_), B|_], _, tok(p, C, L), _, _, L, ['expected '']''']) :- memberchk(C, [')', '}']), B == b, !.
 dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile, other, grp, for3]), dr_syn_pair(K, V, T), T = tok(_, _, L), !.   % two values side by side in a parenthesis (1.6.93)
 dr_syn_side([p(K)|_], V, tok(kw, W, L), _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile]), dr_syn_value(V), dr_syn_stmt_word(W), !.   % `if (v return 1;' (1.6.214)
+dr_syn_side([p(other)|St], V, T, H, K, L, ['expected '')''']) :- dr_syn_in_block(St), dr_syn_arg_pair(V, K, T), ( dr_syn_decl_head(H) -> memberchk(tok(p, '=', _), H) ; true ), T = tok(_, _, L), !.   % two arguments of a call with no comma between them, `g(a b)' in a statement (1.6.214)
 dr_syn_side([s(arr)|_], V, T, _, _, L, ['expected '']''']) :- dr_syn_pair(grp, V, T), T = tok(_, _, L), !.   % ... in a subscript, `a[1 2]' (1.6.204)
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
 dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.199): at that token's line, as clang
@@ -2017,6 +2018,10 @@ dr_syn_pair(_, tok(id, W, _), tok(K2, _, _)) :- dr_syn_lit(K2), K2 \== str, \+ d
 dr_syn_pair(_, V, T) :- V = tok(K1, _, _), T = tok(id, W, _), dr_syn_lit(K1), \+ dr_syn_attr_name(W), \+ dr_syn_udl(V, T), !.
 dr_syn_pair(_, tok(p, Op, _), T) :- memberchk(Op, ['++', '--']), dr_syn_value(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), !.
 dr_syn_pair(K, tok(id, V, _), tok(id, W, _)) :- memberchk(K, [cond, dowhile, grp]), \+ dr_syn_type_name(V), \+ dr_syn_attr_name(V), \+ dr_syn_attr_name(W).
+%% ... a call's argument that ends and what no operator joins to it (1.6.214); and the innermost brace a block's
+dr_syn_arg_pair(V, K, T) :- ( V = tok(id, N, _) -> \+ dr_syn_type_name(N), \+ dr_syn_attr_name(N) ; V = tok(p, P, _), memberchk(P, [')', ']']) -> K \== none ; V = tok(VK, _, _), dr_syn_lit(VK) ),
+    ( T = tok(id, W, _) -> \+ dr_syn_attr_name(W), \+ dr_syn_joined(V, T) ; T = tok(TK, _, _), dr_syn_lit(TK), \+ dr_syn_joined(V, T) ), !.
+dr_syn_in_block([S|St]) :- ( S == b -> true ; memberchk(S, [p(_), s(_), i(_), do]), dr_syn_in_block(St) ).
 dr_syn_lit(K) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.
 dr_syn_joined(tok(str, _, _), tok(str, _, _)) :- !.
 dr_syn_joined(V, T) :- dr_syn_udl(V, T).
@@ -2129,7 +2134,7 @@ dr_syn_head(tok(p, '}', _), _, St, _, H1) :- !, ( member(B, St), dr_syn_brace(B)
 dr_syn_head(tok(p, P, _), _, _, _, []) :- memberchk(P, [';', '{']), !.
 dr_syn_head(_, closed(K), _, _, []) :- memberchk(K, [cond, for, for2, for3]), !.
 dr_syn_head(tok(p, ':', _), none, _, [H0|Hs], []) :- ( H0 = tok(kw, W, _), memberchk(W, [case, default]) ; H0 = tok(id, _, _), Hs == [] ), !.   % a label's statement has a head of its own (1.6.196)
-dr_syn_head(T, _, _, H, H1) :- ( H = [_, _|_] -> H1 = H ; append(H, [T], H1) ).
+dr_syn_head(T, _, _, H, H1) :- ( H = [A, B] -> ( T = tok(p, '=', _) -> H1 = [A, B, T] ; H1 = H ) ; H = [_, _, _] -> H1 = H ; append(H, [T], H1) ).   % the first two tokens, and an `=' after them (1.6.214)
 %% ... a value's end -- a literal, a name, a `]', a `)' of a call or a group -- and a value's or a statement's beginning
 dr_syn_end(tok(p, ')', _), K) :- !, ( K == closed(other) ; K == closed(grp) ).
 dr_syn_end(tok(p, ']', _), _) :- !.
@@ -2192,7 +2197,7 @@ dr_syn_end_words(H, ['expected '';'' at end of declaration']) :- dr_syn_decl_hea
 dr_syn_end_words(_, ['expected '';'' after expression']).
 dr_syn_decl_head([tok(kw, W, _)|_]) :- memberchk(W, [int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, struct, union, enum, const, volatile, static, extern, typedef, register, auto]), !.
 dr_syn_decl_head([tok(id, Ty, _)|_]) :- nb_current('$dr_syn_types', Tys), memberchk(Ty, Tys), !.   % a typedef's name of the file's, one token of the head (1.6.92, dr_syn_types_note/1); in C++ a class's or an alias's too (1.6.93)
-dr_syn_decl_head([tok(id, _, _), tok(id, _, _)]).
+dr_syn_decl_head([tok(id, _, _), tok(id, _, _)|E]) :- ( E == [] ; E = [tok(p, '=', _)] ), !.
 dr_syn_type_word(W) :- memberchk(W, [int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, auto, wchar_t, char8_t, char16_t, char32_t]), !.
 dr_syn_attr_name(W) :- ( memberchk(W, ['__attribute__', '__attribute', '__declspec', '__extension__']) -> true ; catch(ccl_attr_word(W), _, fail) ).   % a word that follows a declarator: an attribute's, `asm' where it is a keyword (ccl_asm_keyword/0)
 dr_syn_binop(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '+', '-', '/', '%', '|', '^', '&&', '||', '==', '!=', '<=', '>=', '<<']), !.
@@ -2735,7 +2740,9 @@ dr_diag(F, cannot_infer(N, E), here(_, L)) :- !, dr_error(F, L, ['cannot infer t
 dr_diag(F, pp_fatal(M), here(H, L)) :- !, ( H == '<built-in>' -> F1 = H ; F1 = F ), dr_fatal(F1, L, [M]), dr_fw_missing_note_m(F, L, M).   % ... -include's and -imacros's at <built-in> (1.6.178)                      % -E's #include that finds no file (1.6.24)
 dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]), dr_fw_missing_note_m(H, L, M) ; dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M) ).   % ... and an own header's, at the header's line (1.6.170)
 dr_diag(F, pp_error(M), here(_, L)) :- !, dr_error(F, L, [M]).                      % the file's own #error, its text; an #embed of nothing
-dr_diag(F, static_assert_failed(T), here(_, L)) :- nb_current('$dr_assert_notes', As0), reverse(As0, As), member(a(L, T, Rq, Nt), As), !, ( T == '' -> Tx = '' ; T == '$empty' -> Tx = ': ' ; atom_concat(': ', T, Tx) ), dr_error(F, L, ['static assertion failed due to requirement ''', Rq, '''', Tx]), dr_assert_insts(F, L, T), dr_inst_say(F), ( Nt == none -> true ; dr_note_line(F, L, ['expression evaluates to ''', Nt, '''']) ).   % (1.6.196, dr_assert_note/3)
+dr_diag(F, static_assert_of(W, Rq, Nt, Cs), here(X, L)) :- !, ( W = static_assert_failed(T), Rq \== none -> dr_diag(F, static_assert_noted(T, Rq, Nt, Cs), here(X, L)) ; dr_diag(F, W, here(X, L)), dr_ci_notes(Cs, F) ).   % an instance's, its own requirement (1.6.214, cpp_rc_inst_said/3)
+dr_diag(F, static_assert_failed(T), here(X, L)) :- nb_current('$dr_assert_notes', As0), reverse(As0, As), member(a(L, T, Rq, Nt), As), !, dr_diag(F, static_assert_noted(T, Rq, Nt, take), here(X, L)).
+dr_diag(F, static_assert_noted(T, Rq, Nt, Cs), here(_, L)) :- !, ( T == '' -> Tx = '' ; T == '$empty' -> Tx = ': ' ; atom_concat(': ', T, Tx) ), dr_error(F, L, ['static assertion failed due to requirement ''', Rq, '''', Tx]), ( Cs == take -> dr_assert_insts(F, L, T) ; dr_ci_notes(Cs, F) ), dr_inst_say(F), ( Nt == none -> true ; dr_note_line(F, L, ['expression evaluates to ''', Nt, '''']) ).   % (1.6.196, dr_assert_note/3)
 dr_diag(F, static_assert_failed(T), here(_, L)) :- !, ( T == '' -> dr_error(F, L, ['static assertion failed']) ; T == '$empty' -> dr_error(F, L, ['static assertion failed: ']) ; dr_error(F, L, ['static assertion failed: ', T]) ).
 dr_diag(F, list_literal(M), here(_, L)) :- !, dr_error(F, L, [M]).   % a list or map literal refused at its read (0.263)
 dr_diag(F, static_assert_unfolded(Ns), here(X, L)) :- !, dr_diag(F, static_assert_unfolded, here(X, L)), ( dr_ref_noted('static assertion expression is not an integral constant expression', L) -> true ; dr_eval_notes(Ns, F) ).   % ... with clang++'s notes of the evaluation (1.6.196)

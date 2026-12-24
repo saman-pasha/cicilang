@@ -398,7 +398,8 @@ cpp_enum_named(X) :- catch(once(ccl_resolve_type(base([], [typedef(X)]), base(_,
 %% x; };' were refused, `no_member_type(long, type)', where a block's pointer was taken already. The instance keeps its refusal
 %% (cpp_inst_fault_note/3), and a use that asks it complete says it
 cpp_type_named(T0, T) :- T0 = base(_, [typedef(X)]), cpp_template_id(X, _, _), nb_getval('$cpp_in_lib', no), !,
-    catch(cpp_type(T0, T), error(not_lowered(W), Wh), ( cpp_type_unmade(T0, T) -> true ; throw(error(not_lowered(W), Wh)) )).
+    ( nb_current('$cpp_named_only', Nd) -> true ; Nd = no ), nb_setval('$cpp_named_only', yes),
+    (   catch(cpp_type(T0, T1), E, true) -> nb_setval('$cpp_named_only', Nd), ( var(E) -> T = T1 ; E = error(not_lowered(_), _), cpp_type_unmade(T0, T) -> true ; throw(E) ) ; nb_setval('$cpp_named_only', Nd), fail ).
 cpp_type_named(T0, T) :- cpp_type(T0, T).
 cpp_type_unmade(T0, T) :- catch(cpp_type(T0, T), error(not_lowered(_), _), fail), T = base(_, [typedef(Nm)]), atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), nb_setval('$ir_fail_note', none).
 %% the name of an elaborated class name that its class's definition does not follow (1.6.72)
@@ -685,7 +686,7 @@ cpp_no_member_type(C, N) :- cpp_refuse(0, no_member_type(C, N)).
 %% computed before: `std::string s; s += "x";' asks for `allocator_traits<allocator<char>>' 267 times and for
 %% `__allocator_traits_base' 283, and the desugaring took 2.9 GB where the read took 48 MB. Args are compared with
 %% `==', never unified, so an unbound argument matches nothing.
-cpp_instantiate_class_(N, Args, Name) :- '$cpp_iname'(N, A, Name0), A == Args, !, Name = Name0.
+cpp_instantiate_class_(N, Args, Name) :- '$cpp_iname'(N, A, Name0), A == Args, !, Name = Name0, cpp_rc_pend_say(Name).
 cpp_instantiate_class_(N, Args, Name) :-
     ( member(A, Args), cpp_free_arg(A) -> cpp_wstack(W), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), ( nb_current('$cpp_making', Mk) -> true ; Mk = none ), cpp_trace(free_name_instance(N, A, ctx(Cx), making(Mk), from(W))) ; true ),   % an instance asked on a name the tables do not know is TRACED with its breadcrumb (0.49's, 0.60's and 0.64's defect, from the other side); refusing it took an instance name still being registered for a free name (`__tree<__value_type<int, int>>'), 37 fixtures RED
     ( member(A, Args), cpp_free_reserved(A, FN) -> cpp_refuse(0, template_argument_free(FN)) ; true ),   % never over a library template's own parameter (below)
@@ -862,7 +863,7 @@ cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( Lib \== yes, member(A, FullArgs), cpp_incomplete_arg(A) -> cpp_trace(crtp_lazy(Name)) ; true ),   % ... and so is one over a class STILL BEING REGISTERED (the CRTP, 0.110): its members name the derived class's, which exist once it is complete -- C++ instantiates a member function where it is used ([temp.inst]/4)
     (   cpp_as_lib(Lib, ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms),
                                         ( cpp_item(declare(L, base([], [class(K, Name, Bases, Ms)])), Items) -> true ; cpp_refuse(L, instance_not_emitted(Name)) ) )),
-                          cpp_add_instance_items(Items), cpp_isolated(cpp_member_asserts(Name, Ms)) ))   % its static assertions once it is complete (0.221)
+                          cpp_add_instance_items(Items), cpp_isolated(cpp_rc_member_asserts(Name, Ms)) ))   % its static assertions once it is complete (0.221)
     ->  true ; cpp_refuse(0, instance_not_emitted(Name)) ).
 %% ---- A CLASS TEMPLATE'S MEMBER DEFINED OUT OF ITS CLASS ---------------------------------------------
 %% `template <class _Tp, class _Allocator> void __vector_layout<_Tp, _Allocator>::__set_bound_using_pointer(

@@ -1245,6 +1245,18 @@ cpp_rc_inst(Of, G) :- nb_current('$cpp_rc_loose', yes), ir_rc_on, \+ nb_current(
     ( catch(G, E, true) -> true ; E = fail ), nb_setval('$cpp_rc_splitting', Sp0), nb_getval('$cpp_rc_errs', Es1), nb_setval('$cpp_rc_base', B0), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), nb_setval('$cpp_rec', R0),
     (   var(E) -> nb_setval('$ir_fail_note', Nt), ( nb_current('$cpp_rc_ierrs', Is0) -> true ; Is0 = [] ), append(Es1, Is0, Is1), nb_setval('$cpp_rc_ierrs', Is1) ; E == fail -> fail ; throw(E) ).
 cpp_rc_inst(_, G) :- call(G).
+%% ... AND A CLASS TEMPLATE'S INSTANCE WHOSE STATIC ASSERTION IS FALSE IS A CLASS STILL (1.6.214; [dcl.pre]/10, [temp.inst]): each such assertion is said, once an
+%% instance, and what names the class goes on; the assertion threw out of the statement or of the unit's own walk, whose second run left the template
+%% out: `no template named 'B'' at each later use, and the assertions of the unit's other instances were lost
+cpp_rc_member_asserts(C, Ms) :- cpp_rc_on, !, forall(member(static_assert(L, X, M), Ms), ( catch(cpp_in_class(C, cpp_static_assert(none, L, X, M)), E, true), ( var(E) -> true ; E = error(W, here(_, _)), ( W = static_assert_failed(_) ; W = static_assert_unfolded(_) ; W == static_assert_unfolded ) -> cpp_rc_inst_said(C, L, E) ; throw(E) ) )).
+cpp_rc_member_asserts(C, Ms) :- cpp_member_asserts(C, Ms).
+cpp_rc_inst_said(C, L, error(W, Wh)) :- cpp_reset('$cpp_assert_failed'/2), ( W = static_assert_failed(T), nb_current('$dr_assert_notes', [a(L, T, Rq, Nt)|_]) -> true ; Rq = none, Nt = none ), ( nb_current('$cpp_ci', Cs) -> true ; Cs = [] ), E = error(static_assert_of(W, Rq, Nt, Cs), Wh), 
+    (   nb_current('$cpp_named_only', yes) -> findall(Nm, ( member(c(N, A, _), Cs), '$cpp_iname'(N, A1, Nm), A1 == A ), Nms), assertz('$cpp_rc_pend'([C|Nms], L, E))   % the instances that hold it with it
+    ;   cpp_rc_inst_say(L, E) ).
+cpp_rc_inst_say(L, E) :- ( nb_current('$cpp_rc_ino', N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$cpp_rc_ino', N), K is N * 100000,
+    ( nb_current('$cpp_rc_ierrs', Is) -> true ; Is = [] ), nb_setval('$cpp_rc_ierrs', [r(K, E, none, [])|Is]), cpp_add_instance_items(['$refused'(L, K)]).
+%% ... where a complete type is asked: a pointer's or a reference's target asks none, and its assertion waits for the use that does (cpp_type_named/2)
+cpp_rc_pend_say(C) :- ( nb_current('$cpp_named_only', yes) -> true ; findall(p(Cs, L, E), ( catch('$cpp_rc_pend'(Cs, L, E), _, fail), memberchk(C, Cs) ), Ps), Ps \== [] -> forall(( member(P, Ps), P = p(Cs, L, E) ), ( retract('$cpp_rc_pend'(Cs, L, E)), cpp_rc_inst_say(L, E) )) ; true ).
 %% ... WHAT DEPENDS ON NO PARAMETER IS THE TEMPLATE'S OWN TEXT'S (1.6.214; [temp.res.general]/6): clang++ says its error once, at the definition, with no note
 %% of an instance, and no instance says it again. The statements of each template's text that do not depend are noted before the walk (cpp_tdef_s/7's,
 %% the return's kept with whether the result depends); a refused statement of an instance that is one of them says nothing there, and the word is an item
