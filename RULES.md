@@ -15468,6 +15468,12 @@ is in `test/cpp/run/`.
   was a reference to a pointer, `sizeof t` 8 for 4. Fixture `strlitref1.cpp`. A MEMBER OF A PLAIN STRUCT'S PRVALUE IS
   AN XVALUE, as a class's is ([expr.ref]/6.2; `cpp_plain_prvalue/1`): `int &&m = mk(5).a;` was refused, and
   `over(mk(1).a)` called `over(const int &)` beside `over(int &&)`, with no word. Fixture `plainprv1.cpp`. (1.6.214)
+- A CONSTANT OF THE FUNCTION THAT A LAMBDA READS WITH NO CAPTURE KEEPS ITS TYPE ([expr.prim.lambda.capture]/7;
+  `cpp_lconst_typed/3`): `f(c)` in a lambda over a `const long c = 5;` called `f(int)`, with no word, and a const
+  enumeration's was refused, `no matching function`; an argument by value of a named scalar type is a read of the
+  value and no use (`cpp_ref_typed/1`). AN OBJECT HIDES THE ENUMERATOR OF ITS NAME in -Wenum-compare
+  (`ir_enum_side/3`): a parameter x of an `E` beside `enum class F { x };` was `comparison of different enumeration
+  types ('F' and 'E')`. Fixtures `lamconst1.cpp`, `scopedenum5.cpp`. (1.6.214)
 - A REFERENCE DECLARED WITH NO INITIALIZER IS REFUSED BY THAT ([dcl.init.ref]/3; the first clause of
   `cpp_explicit_vars/4`): `int &rr;` in a block had another refusal's words; `declaration of reference variable 'rr'
   requires an initializer`; an extern's is taken. Fixture `refnoinit1.cpp`. A NOTE AT A NAME'S DECLARATION PASSES `=
