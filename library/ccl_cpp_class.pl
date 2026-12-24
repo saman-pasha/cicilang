@@ -200,10 +200,11 @@ cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
 %% with no word; clang++'s `member 'x' found in multiple base classes of different types', and `non-static member 'r' found in multiple base-class subobjects of type 'R':' where one class
 %% is a base twice, with each path. The class's own declaration hides its bases', a using-declaration's among them, and one in a class hides a virtual base's; a static member, a
 %% type and an enumerator are one in several subobjects. The program's classes: a library's base declares none here
-cpp_check_ambiguous(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ memberchk(N, ['$ctor', '$dtor']), cpp_lookup_set(C, N, Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, N, Es, W)
+cpp_check_ambiguous(C, N) :- cpp_rc_pend_say(C), ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ memberchk(N, ['$ctor', '$dtor']), cpp_lookup_set(C, N, Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, N, Es, W)
     -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, W) ; true ).
 cpp_lookup_set(C, N, [e(C, [])]) :- '$cpp_acc'(C, N, _), !.
-cpp_lookup_set(C, N, Es) :- ( cpp_lib_class(C) -> Bs = [] ; catch(cpp_direct_bases(C, Bs), _, fail) -> true ; Bs = [] ), findall(e(X, [h(C, B)|P]), ( member(B, Bs), atom(B), cpp_lookup_set(B, N, Es1), member(e(X, P), Es1) ), Es).
+cpp_lookup_set(C, N, Es) :- ( cpp_lib_class(C) -> Bs = [] ; catch(cpp_bases_written(C, Bs), _, fail) -> true ; Bs = [] ), findall(e(X, [h(C, B)|P]), ( member(B-_, Bs), atom(B),   % as written, no primary virtual base that the layout moved
+      cpp_lookup_set(B, N, Es1), member(e(X, P), Es1) ), Es).
 cpp_lookup_kept(Es0, Es) :- findall(k(X, K, P), ( member(e(X, P), Es0), ir_path_object(P, K) ), Ks0), cpp_lookup_once(Ks0, [], Ks),
     findall(e(X, P), ( member(k(X, K, P), Ks), \+ ( K = [v, V|_], member(k(Y, _, _), Ks), Y \== X, cpp_vbases_of(Y, Vs), memberchk(V, Vs) ) ), Es).
 cpp_lookup_once([], _, []).

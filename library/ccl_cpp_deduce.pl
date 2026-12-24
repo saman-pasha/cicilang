@@ -995,8 +995,8 @@ cpp_cap_packs([C|Cs], B0, B) :- ( C = cap(init_pack, N, E) ; C = cap(init_ref_pa
     cpp_cap_packs(Cs, [N-vpack(Ids)|B0], B).
 cpp_cap_packs([_|Cs], B0, B) :- cpp_cap_packs(Cs, B0, B).
 cpp_subst_caps([], _, []).
-cpp_subst_caps([cap(pack, N)|Cs], B, Out) :- ( memberchk(N-vpack(Xs), B) ; memberchk(N-pack(Xs), B) ), !,   % `[xs...]' over a bound pack: one capture by value per element (0.99)
-    findall(cap(val, X), member(id(X), Xs), Cs1), cpp_subst_caps(Cs, B, Rest), append(Cs1, Rest, Out).
+cpp_subst_caps([C|Cs], B, Out) :- ( C = cap(pack, N), W = val ; C = cap(ref_pack, N), W = ref ), ( memberchk(N-vpack(Xs), B) ; memberchk(N-pack(Xs), B) ), !,   % `[xs...]' over a bound pack: one capture by value per element (0.99), of `[&xs...]' by reference (1.6.214)
+    findall(cap(W, X), member(id(X), Xs), Cs1), cpp_subst_caps(Cs, B, Rest), append(Cs1, Rest, Out).
 cpp_subst_caps([C|Cs], B, Out) :- ( C = cap(init_pack, N, E), W = init ; C = cap(init_ref_pack, N, E), W = init_ref ), cpp_pack_names(E, B, [_|_]), !,   % an init-capture pack (0.198, above): one init-capture an element
     cpp_expand_pack(E, B, Es), findall(cap(W, Nk, Ek), ( nth1(I, Es, Ek), atomic_list_concat([N, '$', I], Nk) ), Cs1), cpp_subst_caps(Cs, B, Rest), append(Cs1, Rest, Out).
 cpp_subst_caps([C|Cs], B, [C1|Cs1]) :- cpp_subst(C, B, C1), cpp_subst_caps(Cs, B, Cs1).

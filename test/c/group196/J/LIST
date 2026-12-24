@@ -244,3 +244,16 @@ forstop|w|forstop1.cpp|-ferror-limit=0
 validkept|r|validkept1.cpp|
 novalue|w|novalue1.cpp|-ferror-limit=0
 callwords|w|callwords1.cpp|-ferror-limit=0
+mainwords|w|mainwords1.cpp|-ferror-limit=0
+mainwords|w|mainwords1.c|-DONE
+mainwords|w|mainwords1.c|-DTWO
+mainwords|w|mainwords1.c|-DTHREE
+mainwords|w|mainwords1.c|-DFOUR
+mainwords|w|mainwords1.c|-DFIVE
+mainwords|w|mainwords1.c|-DSIX
+mainwords|w|mainwords1.c|-DSEVEN
+mainwords|w|mainwords1.c|-DEIGHT
+otherkind|w|otherkind1.c|
+otherkind|w|otherkind1.cpp|
+classassert|w|classassert2.cpp|
+refpack|r|refpack1.cpp|

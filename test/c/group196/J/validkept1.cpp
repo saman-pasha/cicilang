@@ -23,7 +23,12 @@ template <class T> struct Box {
     int rank(kind k) { return k == kind::Small ? sizeof(T) : 10 * sizeof(T); }
     int of(N m) { return m.t + n.t; }
 };
+struct vtag { }; struct dtag { };
+template <class T> struct elem { elem(dtag) { } elem(vtag) : v() { } template <class U> explicit elem(U &&u) : v(u) { } T v; };
+struct D : elem<int> { D() : elem<int>(vtag()) { } };
+struct Fp { int (*f)(int); };
 int main() {
+    D d; Fp fp{[](int x) { return x + 1; }}; printf("%d %d\n", d.v, fp.f(2));
     Ctx<int, char> c; c.args.v.c = 'q'; c.args.kind = 2;
     unsigned char p[] = {0, 1, 0, 2};
     S s = {4}; W w; Box<int> b; b.n.t = 5;

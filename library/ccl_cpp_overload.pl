@@ -398,7 +398,6 @@ cpp_assign_sliced(_, B, B).
 %% ... AND A PLAIN STRUCT MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT (1.6.214; [dcl.init.general]/16.6.1, [dcl.init.list]/3.1, [class.copy.ctor]):
 %% `P p = d;', `P p(d);', `P p{d};' over `struct P { int a; }; struct D : P { int b; };' were refused, `no viable conversion from 'D' to 'P'', no
 %% constructor standing to take the object: its P part is the value. A class with constructors takes its copy constructor's road as before
-cpp_slice_init(Ctx, T0, I, '$cpp_walked'(Sub)) :- cpp_slice_of(Ctx, T0, I, X, _, C), !, cpp_expr(Ctx, X, E), Sub = deref(cast(ptr([], base([], [typedef(C)])), addr(E))).
 cpp_slice_of(Ctx, T0, I, X, X1, C) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = init(Is) -> Is = [item([], X)] ; I = ctor(As) -> As = [X] ; X = I ), nonvar(X), X \= init(_), \+ T0 = ref(_, _), \+ T0 = rref(_, _), \+ T0 = ptr(_, _), \+ T0 = arr(_, _),
     catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), \+ cpp_has_ctors(C), catch(cpp_unevaluated(cpp_expr(Ctx, X, X1)), error(not_lowered(_), _), fail), cpp_class_of_type_of(X1, D), D \== C, cpp_class_fits(D, C), !.
 %% A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS IS BOUND TO THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES OF IT (1.6.214; [dcl.init.ref]/5.4.1,
@@ -513,7 +512,8 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
     (   cpp_class(C, cls(_, _, Ms, _, _, _)), findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_copy_or_move(C, Ps), cpp_method_viable(C, Qs, Ps) ), Cands), Cands \== []
     ->  cpp_as_callee(C, cpp_pick(Cands, [E0], Ps)), cpp_ctor_acc_ok(C, Ps), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name)
     ;   ( ( E0 = move(_) ; Cat == rvalue ) -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, Name) ).
-cpp_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), Args = [_|_], \+ \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ cpp_lib_class(C), \+ ( Args = [E], cpp_class_of_type_of(E, C) ), length(Args, N),   % A CONSTRUCTOR TEMPLATE WHOSE INSTANCE TAKES THE ARGUMENTS EXACTLY IS BETTER THAN A CONSTRUCTOR THAT CONVERTS THEM (1.6.214; [over.match.best]/2.1): `Bx<double> d = b;' of a Bx<int> over `Bx(T)' and `template <class U> Bx(const Bx<U> &)' was made of b's conversion to int, with no word
+cpp_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), Args = [_|_], \+ \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ cpp_lib_class(C), \+ ( Args = [E], cpp_class_of_type_of(E, C) ), \+ ( member(call(id(Tn), _), Args), atom(Tn), \+ cpp_local(Tn), ( catch(cpp_class_l(Tn, _), _, fail) ; catch(ccl_tag(Tn, _), _, fail) ), \+ cpp_names_function(Tn) ),   % (an argument as it is read, `E(vtag())', whose type is none yet, matched the template: a valid program refused)
+    length(Args, N),   % A CONSTRUCTOR TEMPLATE WHOSE INSTANCE TAKES THE ARGUMENTS EXACTLY IS BETTER THAN A CONSTRUCTOR THAT CONVERTS THEM (1.6.214; [over.match.best]/2.1): `Bx<double> d = b;' of a Bx<int> over `Bx(T)' and `template <class U> Bx(const Bx<U> &)' was made of b's conversion to int, with no word
     cpp_class(C, cls(_, _, Ms, _, _, _)), once(( member(ctor(_, Qs0, Ps0, _, _), Ms), cpp_ctor_takes(Qs0, Ps0, N) )), \+ ( member(ctor(_, Qs1, Ps1, _, _), Ms), cpp_ctor_open(C, Qs1), cpp_exact_count(Ps1, N, none, Ps2), cpp_exact_params(Ps2, Args) ),
     catch(cpp_member_template_ctor(C, Args, Name), error(not_lowered(_), _), fail), ccl_declared(Name, fn(_, [_|Ps3], _)), length(Ps4, N), append(Ps4, _, Ps3), cpp_exact_params(Ps4, Args), !.
 cpp_ctor(C, Args, Name) :-

@@ -8376,7 +8376,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN OBJECT'S TYPE NAMES THE CLASS OR THE ENUMERATION THAT ITS DECLARATION DEFINES (`ccl_class_by_name/2`): the symbol
   table holds `T`, not the definition, for `struct T { int a = 4; } a;`, so that `auto c = a;`, `decltype(a)`, a deduced
   argument and `enum E { A } e; auto z = e;` have the type; each was refused, a valid program. An elaborated
-  enumeration, `enum E g; f(g);`, is that enumeration in an overload's choice (`cpp_type/2`), where `f(int)` was called
+  enumeration, `enum E g; f(g);`, is that enumeration in an overload's choice (`cpp_arg_untagged/2`), where `f(int)` was called
   with no word. (`J/autotag1.cpp`; 1.6.214)
 - C++'S `for (static int q = 0; ...)` AND `if (static int k = f(); k)` KEEP THE STORAGE CLASS (1.6.196; [stmt.for]/1,
   [stmt.pre]/4; `ccl_for_init//2`'s `sdecl(static, Base, Vars)`): the word was read and dropped, so the object was
@@ -11803,7 +11803,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A BLOCK'S PLAIN RECORD HAS ITS MEMBERS' TYPES ASKED (`cpp_block_record/3`, `cpp_decl_unknowns/4`): `struct Q { nosuch
   a; };` in a body was laid out with no word; each such member has its error and the record stands without them.
   (`J/localrec1.cpp`; 1.6.214)
-- A PLAIN STRUCT IS MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT ([dcl.init.general]/16.6.1; `cpp_slice_init/4`,
+- A PLAIN STRUCT IS MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT ([dcl.init.general]/16.6.1; `cpp_sliced/3`,
   `cpp_slice_vars/2`, `ir_init_slice/3`): `P p = d;`, an element's and a member's too, take the object's P part, where
   they were refused. (`J/slice1.cpp`; 1.6.214)
 - A CONVERSION FUNCTION'S POINTER CONVERTS AS A POINTER DOES ([conv.ptr]; `cpp_conv_pointee/2`): to its type, to `void
