@@ -440,7 +440,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ( nb_current('$ck_releasers', Rls) -> findall(RP, member(Name-_-RP, Rls), RPs) ; RPs = [] ), nb_setval('$ck_released', RPs), nb_setval('$ck_released_ends', []),   % the parameters whose pointee the body frees (1.6.126)
     findall(RK-RS, ( member(RP, RPs), atom_concat('*', RP, RK), ( ck_out_alloc_param(Name, RP), \+ ( memberchk(Name-IOi-RP, Rls), nb_current('$ck_out_inout', IOs), memberchk(Name-IOi, IOs) ) -> RS = null ; RS = live ) ), ROs0),
     findall(RI-none, ( member(RP, RPs), nb_current('$ck_out_inout', IOs1), memberchk(Name-IOj-RP, Rls), memberchk(Name-IOj, IOs1), atom_concat('$io:', RP, RI) ), RIs), append(ROs0, RIs, ROs),   % what an in-out parameter held at the entry is there yet (1.6.214, ck_io_stored/3)   % an allocator's `*out' holds nothing at the entry (1.6.128)
-    ck_param_selves(Names, Selves), append(Owners, Selves, Owners00), append(Owners00, ROs, Owners0), ck_static_array_frame(Names, SAs), append(Owners0, SAs, Owners1a), ( nb_current('$ck_sj_on', yes) -> ck_async_start(Name, SjL), Owners1b = ['$sj'-sj(SjL, [])|Owners1a], ck_sj_note_ptrs(Body0) ; Owners1b = Owners1a ),
+    ck_param_selves(Names, Selves0), ( ck_own_dealloc(Name, DP) -> Selves = [DP-loose|Selves0] ; Selves = Selves0 ), append(Owners, Selves, Owners00), append(Owners00, ROs, Owners0), ck_static_array_frame(Names, SAs), append(Owners0, SAs, Owners1a), ( nb_current('$ck_sj_on', yes) -> ck_async_start(Name, SjL), Owners1b = ['$sj'-sj(SjL, [])|Owners1a], ck_sj_note_ptrs(Body0) ; Owners1b = Owners1a ),
     ( nb_current('$ck_frame_slots', FSl), FSl \== [] -> findall(FG-none, ( member(FG, FSl), \+ memberchk(FG, Names) ), FGs), append(FGs, Owners1b, Owners1c) ; Owners1c = Owners1b ), ck_res_frame(Names, Owners1c, Owners1),   % the slots that a block's frame is linked in (1.6.214, ck_frame_slots/1)
     ck_param_ties(Params, [], st([fr(Owners1, [])]), St0),
     ck_param_dtors(Params, Body, Body1),
@@ -1847,7 +1847,7 @@ ck_array_member(E, F) :- ccl_type_of(member(E, F), MT), ccl_resolve_type(MT, arr
 %% ('$ck_released', ck_path/2's key `*p'), which every path consumes or leaves null, a leak else; at a call the argument
 %% `&v' there consumes v as `free(v)' does -- an owner's and new memory's last use, a borrow's refusal, a freed one's
 %% double free. The pointee's own state at the call is the caller's: a null one is freed with no harm, as free takes it
-ck_releasers(Units) :-
+ck_releasers(Units) :- ck_own_deallocs(Units),
     findall(F-I-P, ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F), nth1(I, Ps, param(T, P)), atom(P), P \== anon, ck_ptr_to_ptr(T),
                      ck_sub_term(C, B), nonvar(C), C = call(id(G), [A|_]), nonvar(A), A == deref(id(P)), atom(G), ( G == free ; ck_lib_closer(G) ) ), Rs0),
     findall(F-I-P, ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F), nth1(I, Ps, param(T, P)), atom(P), P \== anon, ck_ptr_to_ptr(T),
@@ -5220,9 +5220,10 @@ ck_consume_or_use(E, St0, St) :- ck_owner_path(St0, E, K), ck_is_borrowed_field(
 ck_consume_or_use(E, St0, St) :- ck_owner_path(St0, E, K), !, ck_base_use(E, St0, St1), ck_consume(K, move, E, St1, St, _).
 ck_consume_or_use(move(E), St0, St) :- !, ck_expr(move(E), St0, St).
 ck_consume_or_use(E, St0, St) :- ck_path(E, K), ck_by_value(E), ck_has_array_under(St0, K), !, ck_fail(own_array_by_value, K, E).
-ck_consume_or_use(E, St0, _) :- ck_borrowed_owner(E, St0), !, ck_borrowed_words(E, N), ck_fail(owner_copied, N, return(E)).   % `return *s;' over a parameter s (1.6.214)
+ck_consume_or_use(E, St0, _) :- ck_borrowed_owner(E, St0), \+ ck_ref_result, !, ck_borrowed_words(E, N), ck_fail(owner_copied, N, return(E)).   % `return *s;' over a parameter s (1.6.214); a reference result copies nothing: `Bag &me() { return *this; }'
 ck_consume_or_use(E, St0, St) :- ck_struct_path(E, St0, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, E, St).
 ck_consume_or_use(E, St0, St) :- ck_given_expr(E, St0, St1), ck_loose_taken(E, St1, St).
+ck_ref_result :- nb_getval('$ck_ret', R), ck_ref_as_ptr(R, P), P \== R.
 %% a struct held by value, not a pointer to one (whose own fields are the struct's, not the pointer's to move)
 ck_by_value(E) :- ccl_type_of(E, T), T \== unknown, \+ ck_is_pointer_type(T).
 %% consuming an owner, by free (fclose) or by move: it must be live or null; its
@@ -6292,7 +6293,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
     ck_slot_whole(A, call(Callee, [A|As])),   % a value that owns, handed by value out of a borrowed place (1.6.141)
     ck_dropped_assign(A, St0, call(Callee, [A|As])),
     (   ck_consumes_arg(Callee, I, A)
-    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
+    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; ck_own_dealloc(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
         ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ), ck_release_fits(Callee, A, Form),
         ck_strip_move(A, A1), ck_junk_freed(A1, St0, Form),
         (   ck_plain_null(St0, A1) -> ck_expr(A, St0, St1)   % (1.6.214)
@@ -6305,7 +6306,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
         ;   A = move(_) -> ck_expr(A, St0, St1)
         ;   nb_getval('$ck_unions', [_|_]), nonvar(A1), ck_un_place(A1, _, _) -> ck_expr(A, St0, St1)   % a followed union's member (1.6.214, ck_un_form/5)
         ;   ck_path(A, K), ck_by_value(A), ck_own_under(St0, K, Fs), Fs \== [] -> ck_expr(A, St0, St1a), ck_move_out(St1a, Fs, Form, St1)
-        ;   Callee = id(PF), ck_pool_member(PF, takes), ck_borrows_from(A, St0, PP), \+ ck_state(St0, PP, loose) -> ck_expr(A, St0, St1a), ( ck_strip_casts(A1, id(PN)), atom(PN), PN \== PP, ck_state(St1a, PN, borrow(_)) -> ck_set(St1a, PN, freed, St1) ; St1 = St1a )   % a memory resource's block given back (1.6.214, ck_pool_of/3)
+        ;   Callee = id(PF), ck_pool_member(PF, takes), ck_borrows_from(A, St0, PP), \+ ck_state(St0, PP, loose), ck_pool_block(A1, PP) -> ck_expr(A, St0, St1a), ( ck_strip_casts(A1, id(PN)), atom(PN), PN \== PP, ck_state(St1a, PN, borrow(_)) -> ck_set(St1a, PN, freed, St1) ; St1 = St1a )   % a memory resource's block given back (1.6.214, ck_pool_of/3)
         ;   ck_borrows_from(A, St0, P), ck_state(St0, P, loose), ck_loaded_out(A1, P) -> ck_expr(A, St0, St1)   % an element's own pointer, not the memory that holds it (1.6.214)
         ;   ck_borrows_from(A, St0, P), ck_state(St0, P, loose) -> ( How == free, ck_strip_casts(A1, id(AN)), atom(AN), \+ ck_exact_copy(St0, AN, P) -> ck_fail(borrow_consumed, AN, Form) ; true ),   % a pointer into the memory is not its pointer (1.6.126)
             ck_expr(A, St0, St1a), ( How == free -> ck_free_loose(St1a, P, St1) ; Callee == id(realloc) -> ck_realloc_loose(St1a, P, St1) ; ck_consume_loose(St1a, P, St1) )   % loose memory freed, or taken by an own parameter
@@ -6636,6 +6637,7 @@ ck_consumes(id(free), 1) :- !.
 ck_consumes(id(F), 1) :- atom(F), ck_lib_closer(F), !.   % fclose, and the other closers (1.6.83, ck_lib_closer/1)
 ck_consumes(id(realloc), 1) :- !.                                    % the old block goes; the result is the new owner
 ck_consumes(id(F), I) :- ccl_lang(cpp), ck_lib_deallocate(F, J), !, I == J.   % an allocator's block given back (0.238)
+ck_consumes(id(F), 2) :- ck_own_dealloc(F, _), !.   % ... and one of the program's own allocator class (1.6.214, ck_own_deallocs/1)
 ck_consumes(id(F), I) :- ccl_declared(F, T), ck_fn_params(T, Ps), ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 ck_consumes(params(Ps), I) :- ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 %% (<mm_malloc.h>'s _mm_malloc is new memory and _mm_free frees it, 1.6.214: `plain pointer not consumed' was said of a program
@@ -6751,5 +6753,24 @@ ck_pool_of(addr(E), K, R) :- !, ck_path_root(E, V), nb_getval('$ck_body0', B),
 ck_pool_of(cast(_, E), K, R) :- !, ck_pool_of(E, K, R).
 ck_pool_of(call(id(F), As), _, R) :- atom(F), !, ( sub_atom(F, _, _, _, new_delete_resource) -> R = new ; As == [] -> R = static ; ck_borrows_from(call(id(F), As), st([]), P), R = at(P) ).
 ck_pool_of(id(V), K, R) :- atom(V), nb_getval('$ck_body0', B), ( K > 0, \+ ck_is_param(V), \+ ck_is_ref(V), findall(W, ck_ptr_write(B, V, W), [W1]), W1 \== '$other' -> K1 is K - 1, ck_pool_of(W1, K1, R) ; ck_is_param(V) -> R = at(V) ; R = static ).
+%% what is given back is a resource's block, borrowed of a resource: a plain parameter, a plain slot and an array are none, as free takes none --
+%% `static void give(std::pmr::memory_resource *r, int *p) { r->deallocate(p, 16); }' was built, and two calls of it freed one block twice
+ck_pool_block(_, static(F)) :- !, ck_pool_member(F, gives).
+ck_pool_block(A, P) :- atom(P), \+ ck_path_root(A, P), catch(ccl_type_of(id(P), T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), catch(ccl_resolve_type(T1, T2), _, fail),
+    ( T2 = ptr(_, T3) -> catch(ccl_resolve_type(T3, T4), _, fail) ; T4 = T2 ), T4 = base(_, [struct(N, _)]), atom(N), ( ck_library_class(N) -> true ; cpp_derives(N, B), ck_library_class(B) ), !.
+%% THE PROGRAM'S OWN ALLOCATOR CLASS AND ITS OWN MEMORY RESOURCE (1.6.214; [allocator.requirements.general], [mem.res.private]): `T *allocate(std::size_t n) {
+%% return static_cast<T *>(::operator new(n * sizeof(T))); }' and `void deallocate(T *p, std::size_t) { ::operator delete(p); }' are a pair: the block that
+%% the second is given is the first's. The body was `a borrow consumed: 'p'', and a caller's `a.deallocate(q, 3)' left q `not consumed'. Where the first's
+%% body asks for new memory, the second's p is new memory at the entry, which every road gives back, and a call of it frees its argument ('$ck_own_deallocs',
+%% F-P); where it does not -- an arena's, whose block is a part of the object --, nothing is told, and a free of p is refused as before. A do_deallocate of a
+%% class of the library's memory_resource is the same, which the library alone calls
+ck_own_deallocs(Units) :- ccl_lang(cpp), !,
+    findall(F-P, ( ck_unit_item(Units, function(_, _, _, F, [_, param(PT, P)|_], _, B)), atom(F), atom(P), P \== anon, B \== none, member(DW-AW, ['.deallocate.'-'.allocate.', '.do_deallocate.'-'.do_allocate.']),
+                   once(sub_atom(F, B0, _, _, DW)), \+ ck_library_fn(F), \+ ck_own_type(PT), ck_is_pointer_type(PT), sub_atom(F, 0, B0, _, C), atom_concat(C, AW, CA),
+                   once(( ck_unit_item(Units, function(_, _, _, G, _, _, GB)), atom(G), sub_atom(G, 0, _, _, CA), GB \== none, ck_sub_term(X, GB), ck_asks_memory(X) )) ), Ds),
+    nb_setval('$ck_own_deallocs', Ds).
+ck_own_deallocs(_) :- nb_setval('$ck_own_deallocs', []).
+ck_asks_memory(X) :- nonvar(X), ( X = call(id(G), _), atom(G), ( ck_allocator(G) ; ck_lib_allocate(G) ; ck_pool_member(G, gives) ) ; X = new(_, _) ; X = new_array(_, _) ), !.
+ck_own_dealloc(F, P) :- atom(F), nb_current('$ck_own_deallocs', Ds), Ds \== [], memberchk(F-P, Ds).
 %% a constructor's name holds its class's twice, `polymorphic_allocator.int.polymorphic_allocator.int.memory_resource_p'
 ck_pool_ctor(F) :- atom_concat('polymorphic_allocator.', R, F), sub_atom(R, _, _, _, '.polymorphic_allocator.'), !.
