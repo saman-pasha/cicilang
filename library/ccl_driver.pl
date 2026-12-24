@@ -4184,6 +4184,8 @@ dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, L0), P, L)|Ws], F0, Last) :- L0 
 dr_ir_warnings_([w(fmt(C, call, sarr(K, H, Nd, I)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), C = c(N, _),   % an argument for `[static 3]', where a declaration's tokens have the word (1.6.196, ir_static_args/3)
     ( catch(dr_static_param(F, N, I, NF, NL), _, fail) -> dr_ir_warnings_([w(fmt(C, call, sarr(K, H, Nd, NF, NL)), P, L)|Ws], F0, Last) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w('$inst'(X), _, _)|Ws], F0, Last) :- !, ( nb_current('$dr_inst', St0), is_list(St0) -> true ; St0 = [] ), ( X = on(Ns) -> St = [Ns|St0] ; St0 = [_|St] -> true ; St = [] ), nb_setval('$dr_inst', St), dr_ir_warnings_(Ws, F0, Last).   % an instance's words begin and end (1.6.196, ir_inst_marked/3)
+dr_ir_warnings_([w(assume_effects, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(( dr_vp_tokens(F, L, Xs), findall(LT0, append(_, [tok(id, '__builtin_assume', _), tok(p, '(', _), tok(_, _, LT0)|_], Xs), LTs), member(LT1, LTs), \+ integer(LT1), dr_vl_next(F, L, assume, K), nth1(K, LTs, LT) ), _, fail), !,   % at the operand's first token, which a macro writes (1.6.218)
+    dr_line_file(LT, L1), dr_line_notes(LT, Ns), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, assume_effects, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(nd(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a call whose result is to be used, at its callee's own line with every macro's note (1.6.196, ir_unused_say/3)
     ( catch(dr_nd_place(F, L, Tok, LT), _, fail) -> dr_line_file(LT, L1), ( integer(LT) -> Ns = none ; catch(dr_line_notes(LT, Ns), _, fail) -> true ; Ns = none ) ; L1 = L, Ns = none ),
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
@@ -5162,7 +5164,7 @@ dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL)
 dr_warn_note(fmt(_, _, sarr(_, _, _, NF, NL)), _, _) :- !, dr_note_line(NF, NL, ['callee declares array parameter as static here']).   % 1.6.196
 dr_warn_note(fmt(_, _, memset0), F, L) :- !, dr_note_line(F, L, ['parenthesize the third argument to silence']), dr_mnote_say.   % 1.6.196
 dr_warn_note(fmt(_, _, memcmp_size(N)), F, L) :- !, dr_note_line(F, L, ['did you mean to compare the result of \'', N, '\' instead?']), dr_mnote_say, dr_note_line(F, L, ['explicitly cast the argument to size_t to silence this warning']), dr_mnote_say.
-dr_warn_note(const_init_field(_, Tag, M), F, _) :- !, ( catch(dr_member_line(F, Tag, M, DL), _, fail) -> dr_note_line(F, DL, ['member \'', M, '\' declared \'const\' here']) ; true ).   % 1.6.196
+dr_warn_note(const_init_field(_, Tag, M), F, _) :- !, ( catch(dr_member_place(F, Tag, M, DF, DL), _, fail) -> dr_note_line(DF, DL, ['member \'', M, '\' declared \'const\' here']) ; true ).   % 1.6.196
 dr_warn_note(va_start_promotes(S, param(C, DL, I, PN)), F, _) :- !, ( catch(dr_param_line(F, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(F, PL, ['parameter of type \'', S, '\' is declared here']) ; true ).
 dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': note: treat the string as an argument to avoid this'), nl.   % 1.6.109
 dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109; an integer conversion's on a Darwin target (1.6.166)
@@ -7144,8 +7146,14 @@ dr_param_segs([tok(p, ')', _)|_], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), ( C
 dr_param_segs([tok(p, ',', _)|Ts], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), dr_param_segs(Ts, 0, [], [C1|Acc], Segs).
 dr_param_segs([T|Ts], D, Cur, Acc, Segs) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), dr_param_segs(Ts, D1, [T|Cur], Acc, Segs).
 %% the line where a member's declaration begins in the definition of `struct Tag {' (`union', `class') in the file
-dr_member_line(F, Tag, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, _), tok(p, '{', _)|Rest], Ts), memberchk(K, [struct, union, class]), !,
+dr_member_line(F, Tag, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(_, K, _)|R0], Ts), memberchk(K, [struct, union, class]), dr_past_words(R0, [tok(id, Tag, _), tok(p, '{', _)|Rest]), !,
     dr_member_decl(Rest, N, none, L).
+%% ... an attribute's words between the key and the tag (1.6.218): `struct __attribute__((aligned(8))) B {', `struct ALIGNAS(8) B {'
+dr_past_words([tok(id, _, _), tok(p, '(', _)|Ts], Rest) :- !, dr_unseq_paren(Ts, 1, _, Ts1), dr_past_words(Ts1, Rest).
+dr_past_words(Ts, Ts).
+%% ... in the file, else in a header of the program's own that the unit reads (1.6.218)
+dr_member_place(F, Tag, N, F, L) :- catch(dr_member_line(F, Tag, N, L), _, fail), !.
+dr_member_place(F, Tag, N, P, L) :- ( nb_current('$ccl_text_paths', Ps) -> true ; Ps = [] ), ( nb_current('$ccl_src_file', S) -> true ; S = F ), member(P, [S|Ps]), P \== F, catch(dr_member_line(P, Tag, N, L), _, fail), !.
 dr_member_decl([tok(p, '}', _)|_], _, _, _) :- !, fail.
 dr_member_decl([tok(p, ';', _)|Ts], N, _, L) :- !, dr_member_decl(Ts, N, none, L).
 dr_member_decl([tok(id, N, _)|_], N, S, L) :- !, S = at(L).

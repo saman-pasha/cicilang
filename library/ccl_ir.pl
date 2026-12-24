@@ -6588,11 +6588,12 @@ ir_call(id('__builtin_flt_rounds'), [], V, base([], [int])) :- !, ir_note_extern
 %% `__builtin_COLUMN()' and `__builtin_FUNCTION()' answer their own place, which no default argument moves in C (the
 %% desugaring's cpp_srcloc_value/3 in C++): the file the compiler was given and its base name, the builtin's line and column
 %% found in the statement's text (cpp_srcloc_place/5), the function's name
-ir_call(id(B), [], V, T) :- cpp_srcloc_builtin(B, K), !, ( nb_current('$ccl_src_file', File), atom(File) -> true ; File = '' ), nb_getval('$ir_line', L0),
+%% (1.6.218: in a header of the program's own the header, which was the file that the compiler was given)
+ir_call(id(B), [], V, T) :- cpp_srcloc_builtin(B, K), !, nb_getval('$ir_line', L00), nb_getval('$ir_fn', D), ir_word_file(D, HP), ( HP == none -> cpp_srcloc_file(L00, File, L0) ; File = HP, L0 = L00 ),
     ( catch(cpp_srcloc_place(File, L0, tok(B, call), Line, Col), _, fail) -> true ; Line = L0, Col = 1 ),
     (   K == line -> format(atom(V), '~w', [Line]), T = base([], [unsigned])
     ;   K == column -> format(atom(V), '~w', [Col]), T = base([], [unsigned])
-    ;   ( K == file -> A = File ; K == file_name -> atomic_list_concat(Ps, '/', File), last(Ps, A) ; nb_getval('$ir_fn', A) ),
+    ;   ( K == file -> pp_file_shown(File, A) ; K == file_name -> atomic_list_concat(Ps, '/', File), last(Ps, A) ; nb_getval('$ir_fn', A) ),
         ccl_atom_bytes(A, Cs), ir_expr(str(Cs), V, _, _), T = ptr([], base([const], [char])) ).
 %% `__builtin_unreachable()' -- C23's `unreachable()' in <stddef.h> -- is LLVM's terminator of that name
 ir_call(id('__builtin_unreachable'), [], none, base([], [void])) :- !, ( nb_current('$san', on) -> san_unreachable(unreachable, builtin_unreachable) ; true ), ir_end(['unreachable']).
@@ -7513,8 +7514,11 @@ ir_atomic_place(B, P, PV, ET, EL) :-
     ir_atomic_plain(ET0, ET), ir_type(ET, EL).                             % `volatile _Tp *' is the same object to the instruction
 ir_atomic_plain(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), ( X = taligned(_) ; X = aligned(_) ; X == '_Atomic' ) ), Q1).   % its alignment kept (0.205): a TYPEDEF's, libc++ 21's atomic_ref `_Aligned_Tp'; an `_Atomic' type's (0.206, ccl_size_align/3)
 ir_atomic_plain(T, T).
-%% an operand of `__builtin_assume' that does something (1.6.84): a call, an assignment or a step anywhere in it
+%% an operand of `__builtin_assume' that does something (1.6.84): a call, an assignment or a step anywhere in it; a call of a function that its
+%% declarations or clang's library builtins mark const or pure does nothing (1.6.218; clang's Expr::HasSideEffects), its arguments asked
+ir_assume_effects(call(id(N), As)) :- atom(N), ( ir_builtin_fattr(N, _) -> true ; catch(ccl_declared(N, T), _, fail), ir_fn_fattr(N, T, _) ), !, member(A, As), ir_assume_effects(A), !.
 ir_assume_effects(E) :- compound(E), ( E = call(_, _) ; E = assign(_, _, _) ; memberchk(E, [preinc(_), predec(_), postinc(_), postdec(_)]) ), !.
+ir_assume_effects(E) :- compound(E), ( E = id(_) ; E = deref(_) ; E = index(_, _) ; E = member(_, _) ; E = arrow(_, _) ), catch(( ccl_type_of(E, T), ir_volatile_q(T) ), _, fail), !.   % ... and a volatile object's read (1.6.218)
 ir_assume_effects(E) :- compound(E), E =.. [_|As], member(A, As), ir_assume_effects(A), !.
 ir_atomic_align(T, A) :- ccl_resolve_type(T, T1), ( ccl_size_align(T1, _, A0) -> A = A0 ; A = 8 ).
 %% the LLVM types an atomic load and store take as they are: an integer, a floating type of a power-of-two size, a pointer (0.206);

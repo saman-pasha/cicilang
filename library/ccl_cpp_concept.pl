@@ -530,8 +530,10 @@ cpp_srcloc(addr(id(G))) :-
 %% line and Own, a token to find there (none: the line's first character that is no blank)
 cpp_srcloc_here(Own, File, Line, Col) :-
     ( nb_current('$cpp_dflt_site', site(L0, SN)) -> cpp_srcloc_token(SN, Tok) ; ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), Tok = Own ),
-    ( nb_current('$ccl_src_file', File), atom(File) -> true ; File = '' ),
-    cpp_srcloc_place(File, L0, Tok, Line, Col).
+    cpp_srcloc_file(L0, File, L), cpp_srcloc_place(File, L, Tok, Line, Col).
+%% ... in a header of the program's own the header and its own line (1.6.218): a line of its text carries its file (ccl_line_code/3), and
+%% `__builtin_LINE()', a source location's line() and glibc's `assert' there gave the carried number, 67108870, and the file the compiler was given
+cpp_srcloc_file(L0, File, L) :- ( ccl_line_plain(L0, File, L) -> true ; L = L0, ( nb_current('$ccl_src_file', File), atom(File) -> true ; File = '' ) ).
 %% CLANG'S SOURCE-LOCATION BUILTINS (0.201): `__builtin_FILE()', `__builtin_FILE_NAME()' (its base name), `__builtin_LINE()',
 %% `__builtin_COLUMN()' and `__builtin_FUNCTION()' (the function's name, `__func__''s) answer the place a source location has --
 %% in a default argument the outermost call's, else their own, the builtin's name found in its line's text -- a file and a
@@ -545,7 +547,7 @@ cpp_srcloc_builtin('__builtin_LINE', line).
 cpp_srcloc_builtin('__builtin_COLUMN', column).
 cpp_srcloc_builtin('__builtin_FUNCTION', function).
 cpp_srcloc_value(K, B, E) :- cpp_srcloc_here(tok(B, call), File, Line, Col), cpp_srcloc_answer(K, File, Line, Col, E).
-cpp_srcloc_answer(file, File, _, _, E) :- !, cpp_cstr_value(File, E).
+cpp_srcloc_answer(file, File0, _, _, E) :- !, pp_file_shown(File0, File), cpp_cstr_value(File, E).
 cpp_srcloc_answer(file_name, File, _, _, E) :- !, atomic_list_concat(Parts, '/', File), last(Parts, Base), cpp_cstr_value(Base, E).
 cpp_srcloc_answer(line, _, Line, _, uint(Line)) :- !.
 cpp_srcloc_answer(column, _, _, Col, uint(Col)) :- !.
@@ -566,7 +568,9 @@ cpp_srcloc_place(File, L0, tok(T, K), Line, Col) :- File \== '', integer(L0), L0
 cpp_srcloc_place(File, L0, _, L0, Col) :- ( File \== '', integer(L0), cpp_src_line(File, L0, Text), atom_codes(Text, Cs), cpp_srcloc_nonblank(Cs, 0, P) -> Col is P + 1 ; Col = 1 ).
 cpp_srcloc_find(File, L, T, K, N, Line, Col) :- N =< 20, cpp_src_line(File, L, Text), atom_codes(Text, Cs),
     (   atom_codes(T, TCs), cpp_srcloc_word(Cs, TCs, 0, P) -> cpp_srcloc_at(K, Cs, P, TCs, P1), Line = L, Col is P1 + 1
-    ;   \+ memberchk(59, Cs), L1 is L + 1, N1 is N + 1, cpp_srcloc_find(File, L1, T, K, N1, Line, Col) ).
+    ;   cpp_srcloc_on(Cs), L1 is L + 1, N1 is N + 1, cpp_srcloc_find(File, L1, T, K, N1, Line, Col) ).
+%% ... a line whose last character ends no statement goes on (1.6.218: a `;' in the middle of it, `S s; f(1,', ended the look)
+cpp_srcloc_on(Cs) :- ( append(P, [47, 47|_], Cs) -> true ; P = Cs ), reverse(P, R), cpp_srcloc_blanks(R, R1), \+ ( R1 = [C|_], memberchk(C, [59, 125]) ).
 %% a constructor's place in a declaration is its declarator's, `a' of `Lg a(1);', as clang has it; any other call's
 %% begins where its callee's spelling does
 cpp_srcloc_at(ctor, Cs, P, TCs, P1) :- length(TCs, TL), Q is P + TL, length(Pre, Q), append(Pre, After, Cs), cpp_srcloc_blanks(After, A1),
@@ -596,9 +600,9 @@ cpp_srcloc_ident([C|Cs], R) :- cpp_srcloc_idc(C), !, cpp_srcloc_ident(Cs, R).
 cpp_srcloc_ident(R, R).
 cpp_srcloc_close([], _, _, _, []).
 cpp_srcloc_close([C|Cs], Cl, O, D, R) :- ( C =:= O -> D1 is D - 1, ( D1 =:= 0 -> R = Cs ; cpp_srcloc_close(Cs, Cl, O, D1, R) ) ; C =:= Cl -> D1 is D + 1, cpp_srcloc_close(Cs, Cl, O, D1, R) ; cpp_srcloc_close(Cs, Cl, O, D, R) ).
-%% a line of the file the compiler was given, read once
-cpp_src_line(File, L, Text) :- ( nb_current('$cpp_srcf', File) -> true ; cpp_src_load(File) ), atom_concat('$cpp_srcl:', L, K), nb_current(K, Text).
-cpp_src_load(File) :- nb_setval('$cpp_srcf', File),
-    ( catch(read_file_to_codes(File, Cs), _, fail) -> atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A), cpp_src_note(Ls, 1) ; true ).
-cpp_src_note([], _).
-cpp_src_note([T|Ts], N) :- atom_concat('$cpp_srcl:', N, K), nb_setval(K, T), N1 is N + 1, cpp_src_note(Ts, N1).
+%% a line of a file, each file read once
+cpp_src_line(File, L, Text) :- ( nb_current('$cpp_srcf', Fs) -> true ; Fs = [] ), ( nth1(I, Fs, F), F == File -> true ; append(Fs, [File], Fs1), nb_setval('$cpp_srcf', Fs1), length(Fs1, I), cpp_src_load(File, I) ),
+    atomic_list_concat(['$cpp_srcl:', I, ':', L], K), nb_current(K, Text).
+cpp_src_load(File, I) :- ( catch(read_file_to_codes(File, Cs), _, fail) -> atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A), cpp_src_note(Ls, I, 1) ; true ).
+cpp_src_note([], _, _).
+cpp_src_note([T|Ts], I, N) :- atomic_list_concat(['$cpp_srcl:', I, ':', N], K), nb_setval(K, T), N1 is N + 1, cpp_src_note(Ts, I, N1).

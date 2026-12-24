@@ -3545,6 +3545,7 @@ ccl_external(Env, Env, '$splice'([])) --> ccl_cpp, ccl_opt_export, ccl_id(module
 ccl_external(Env0, Env, I) --> ccl_cpp, ccl_line(L), ccl_opt_export, ccl_id(import), ccl_import_target(T), ccl_p(';'), !, { ccl_import(L, T, Env0, Env, I) }.
 ccl_external(Env0, Env, '$splice'(Is)) --> ccl_cpp, ccl_id(export), ccl_p('{'), !, ccl_export_items(Env0, Env, Is), ccl_p('}'), { forall(member(I, Is), ccl_note_export(I)) }.
 ccl_external(Env0, Env, I) --> ccl_cpp, ccl_id(export), !, ccl_external(Env0, Env, I), { ccl_note_export(I) }.
+ccl_external(Env0, Env, I) --> ccl_ext_sa, !, ccl_external(Env0, Env, I).
 ccl_external(Env, Env, static_assert(L, E, M)) --> ccl_c_or_cpp, ccl_line(L), ccl_word(static_assert), !, ccl_static_assert(L, E, M).   % C++11's and C23's: static_assert(e, "msg"), the message optional
 ccl_external(Env, Env, static_assert(L, E, M)) --> ccl_line(L), ccl_kw('_Static_assert'), !, ccl_static_assert(L, E, M).                    % C11's spelling
 ccl_external(Env, Env, I) --> [tok(pp, Text, L), tok(pragma, own(E, P), _)], { ccl_include_spec(Text, Spec) }, !, { ccl_stream_item(L, Spec, E, P, I) }.   % the program's own header, whose tokens the file's run made (1.6.196)
@@ -7723,6 +7724,11 @@ ccl_auto_shape(base(_, [auto])).
 ccl_auto_shape(ref(_, base(_, [auto]))).
 ccl_auto_shape(rref(_, base(_, [auto]))).
 %% static_assert(e, "msg") and static_assert(e): an item, a member, a statement -- static_assert(L, E, Msg | none)
+%% GNU'S `__extension__' BEFORE A STATIC ASSERTION (1.6.218; GCC's manual, Alternate Keywords): `__extension__ _Static_assert(1, "x");' at file
+%% scope, Ruby's headers' own, and in a block was `could not read this item', the word an attribute's before a declaration's specifiers alone
+ccl_ext_sa --> [tok(id, '__extension__', _)], ccl_ext_sa_.
+ccl_ext_sa_ --> [tok(id, '__extension__', _)], !, ccl_ext_sa_.
+ccl_ext_sa_, [T] --> [T], { T = tok(_, W, _), memberchk(W, ['_Static_assert', static_assert]) }.
 ccl_static_assert(L, E, M) --> ccl_p('('), ccl_const_mark(O), ccl_assign_expr(E0), { b_setval('$ccl_in_const', O) }, ( ccl_p(','), !, ccl_assign_expr(M) ; { M = none } ), ccl_p(')'), ccl_p(';'), { ( ccl_cpp_undecl(E0, UN) -> ccl_here(UF, _), ccl_refuse_on(UF, L, ['use of undeclared identifier \'', UN, '\'']), E = int(1) ; ccl_cpp_sure(L, E0, ['static assertion expression is not an integral constant expression']) -> E = int(1) ; E = E0 ), ccl_comma_notes(L, E), ccl_cpp_ub_check(L, E, ['static assertion expression is not an integral constant expression']), ccl_assert_holds(L, E, M) }.
 %% A STATIC ASSERTION IS CHECKED WHERE IT FOLDS: the item was read and dropped by every pass, so a false one
 %% passed. What does not fold is not checked (a template's `is_x<T>::value' before its instantiation), and
@@ -8269,6 +8275,7 @@ ccl_block_item(Env, Env, S) --> ccl_gnu_asm_stmt(S), !.   % GNU's asm statement 
 ccl_block_item(Env0, Env, I) --> ccl_cpp, ccl_id('__extension__'), ccl_peek(kw, using), !, ccl_block_item(Env0, Env, I).   % `__extension__ using T = ...;' (0.136): the word before a declaration is dropped, as before an expression (libc++ 21's linear_congruential_engine)
 ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_line(L), ccl_p('{'), ccl_pattern(P), ccl_p('}'), ccl_p(':='), !, ccl_expr(E), ccl_p(';'), { ccl_destructure(L, P, E, Ds) }.
 ccl_block_item(Env, Env, D) --> ccl_line(L), ccl_id(N), ccl_p(':='), !, { ccl_own_not(N) }, ccl_expr(E0), ccl_tie_name(Y), ccl_p(';'), { ccl_lit_resolve(E0, none, E), ccl_infer_decl(L, N, E, Y, D0), ccl_note_item(D0), ccl_autodrop_decl(D0, D) }.
+ccl_block_item(Env0, Env, I) --> ccl_ext_sa, !, ccl_block_item(Env0, Env, I).
 ccl_block_item(Env, Env, static_assert(L, E, M)) --> ccl_c_or_cpp, ccl_line(L), ccl_word(static_assert), ccl_peek(p, '('), !, ccl_static_assert(L, E, M).   % in a block as well as at file scope
 ccl_block_item(Env, Env, static_assert(L, E, M)) --> ccl_line(L), ccl_kw('_Static_assert'), !, ccl_static_assert(L, E, M).
 ccl_block_item(Env, Env, D) --> ccl_c_or_cpp, ccl_line(L), ccl_kw(auto), ( ccl_p('&'), { R = ref } ; { R = none } ), ccl_id(N), { ccl_own_not(N) }, ccl_p('='), ccl_assign_expr(E0), { ccl_lit_resolve(E0, none, E), ccl_auto_decl(L, N, E, R, D1) }, ccl_auto_more(L, D1, D0), ccl_p(';'), !, { ccl_auto_drops(D0, D) }.
@@ -9324,6 +9331,10 @@ ccl_postfix_p('[', A, E) --> !, ccl_p('['), ccl_expr(I), ccl_p(']'), { ccl_iop_i
 %% offsetof/2, folded wherever a constant is wanted
 ccl_postfix_p('(', id('__builtin_va_arg'), E) --> !, ccl_p('('), ccl_assign_expr(AP), ccl_p(','), { Env = genv }, ccl_type_name(Env, T), ccl_p(')'), ccl_postfix_(va_arg(AP, T), E).
 ccl_postfix_p('(', id('__builtin_types_compatible_p'), E) --> { \+ ccl_lang(cpp) }, !, ccl_p('('), { Env = genv }, ccl_type_name(Env, T1), ccl_p(','), ccl_type_name(Env, T2), ccl_p(')'), { ccl_types_compat(T1, T2, V) }, ccl_postfix_(int(V), E).   % GCC's type test in C, an integer constant (0.258, ccl_types_compat/3)
+%% CLANG'S SOURCE-LOCATION BUILTINS IN C ARE CONSTANTS OF THEIR OWN PLACE (1.6.218; clang's SourceLocExpr): `static int g = __builtin_LINE();', an
+%% enumerator, a bound and `const char *f = __builtin_FILE();' at file scope were `use of unknown builtin' or no constant, the lowering's call alone
+%% knowing them. In C++, where a default argument's is its call's place, one in a constant expression that the read folds
+ccl_postfix_p('(', id(B), E) --> { atom(B), ccl_srcloc_own(B, K) }, ccl_line(L), ccl_p('('), ccl_p(')'), !, { ccl_srcloc_lit(K, B, L, X) }, ccl_postfix_(X, E).
 ccl_postfix_p('(', id('__builtin_choose_expr'), E) --> { \+ ccl_lang(cpp) }, ccl_line(L), ccl_p('('), ccl_assign_expr(C), ccl_p(','), ccl_assign_expr(A), ccl_p(','), ccl_assign_expr(B), ccl_p(')'), !, { catch(ccl_const_eval(C, V), _, fail), integer(V) -> ( V =\= 0 -> X = A ; X = B ) ; ccl_here(CF, _), ccl_refuse_on(CF, L, ['\'__builtin_choose_expr\' requires a constant expression']), X = A }, ccl_postfix_(X, E).   % GCC'S CHOICE IN C (1.6.80): the operand that its constant condition names, of that operand's own type
 %% CLANG'S __builtin_bit_cast(T, E) IN C (1.6.214; its builtin of C++20's std::bit_cast, which clang takes in C too): the bytes of E read
 %% as a T, through a union whose member holds E's value -- an array's through its address --, and `size of '__builtin_bit_cast' source
@@ -9349,6 +9360,10 @@ ccl_postfix_p('...', A, E) --> ccl_cpp, ccl_p('...'), ccl_p('['), !, ccl_expr(I)
 ccl_postfix_p('++', A, E) --> !, ccl_p('++'), { ccl_iop_step('++', post_inc, A, postinc(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p('--', A, E) --> !, ccl_p('--'), { ccl_iop_step('--', post_dec, A, postdec(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p(_, E, E) --> [].
+ccl_srcloc_own(B, K) :- sub_atom(B, 0, _, _, '__builtin_'), memberchk(B-K, ['__builtin_LINE'-line, '__builtin_COLUMN'-column, '__builtin_FILE'-file, '__builtin_FILE_NAME'-file_name]), ( ccl_lang(cpp) -> nb_current('$ccl_in_const', yes) ; true ).
+ccl_srcloc_lit(K, B, L0, X) :- ( ccl_line_plain(L0, F, L) -> true ; L = L0, nb_getval('$ccl_file', F0), ( atom(F0) -> F = F0 ; F = '' ) ),
+    (   K == line -> X = uint(L) ; K == column -> cpp_srcloc_place(F, L, tok(B, call), _, C), X = uint(C)
+    ;   ( K == file -> pp_file_shown(F, A) ; atomic_list_concat(Ps, '/', F), last(Ps, A) ), ccl_atom_bytes(A, Cs), X = cast(ptr([], base([const], [char])), str(Cs)) ).
 %% THE ERRORS OF AN offsetof (1.6.214; clang's Sema::BuildBuiltinOffsetOf; C17 7.19/3): a member that the record has not, `no member named 'b' in 'S'', a
 %% bit-field, a member of a type that is no record, `[i]' of one that is no array; the first of the designator's. A member that is not there was `not lowered
 %% yet: offsetof(...)' in a body, `use of undeclared identifier' in a constant, and a type that is no record's built where the value was thrown away. An

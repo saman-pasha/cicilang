@@ -258,3 +258,16 @@ fmttype|w|fmttd1.c|
 fmttype|w|fmttd2.cpp|
 fmttype|w|fmttd3.c|
 hdrstop|w|sm5.c|
+dirinside|r|dirin1.c|
+dirinside|r|dirin2.cpp|
+dirinside|r|dirin3.c|
+extsa|r|extsa1.c|
+extsa|r|extsa2.cpp|
+srcline|r|srcln1.c|
+srcline|r|srcln2.cpp|
+srcline|r|srcln3.c|
+srcline|r|srcln4.cpp|
+srcline|r|srcln5.cpp|-std=c++20
+assume|w|assume1.c|
+assume|w|assume2.c|
+assume|r|assume3.cpp|
