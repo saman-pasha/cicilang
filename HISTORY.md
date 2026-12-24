@@ -519,6 +519,17 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.200 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | each line of area A's list (168) and 60 of the other areas' by chance, all against clang 23, and a sample of the run fixtures, 44 C and 17 C++ programs, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.201 | a stage of the whole Not done list (areas A, F), saved while the work goes on, each change named in its entry | each line of the lists of areas A, F and P (201) and 60 of the other areas' by chance, all against clang 23, a sample of the run fixtures, 44 C and 17 C++ programs, and five programs of std::format and enumerations, each to its .expect; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.202 | a stage of the whole Not done list (areas D, P), saved while the work goes on, each change named in its entry | probes: the 437 lines of area D's lists and 110 others by chance, 65 C and 17 C++ run fixtures, each as clang or its .expect has it (three of area D's lines differed first: two for a library that the probe did not link, one mended here); the reader gate's three checks of the lexers alone; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.203 | a stage of the whole Not done list (areas B, D), saved while the work goes on, each change named in its entry | probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each as clang or its .expect has it; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.204 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.205 | `#__VA_OPT__(...)` is one string in the driver's own expansion too: test/c/run/stringizevo.c builds again | the fixture and three new lines of area B's list as clang 23 has them, C and C++; three broken copies caught; the gates and the chain follow over it (the owner's word: "Fix test/c/run/stringizevo.c problem then gates and chains on main") |
+| 1.6.206 | cocolog 4.2.1 and ZiguratIP 1.2.3, the latest masters, pinned for the chain that follows | both built by cocolog's installer's steps over clang 23 (ZiguratIP's own tests green), its schema and modules, and this repository's two modules over them; THE GATES AND THE CHAIN RUN OVER THIS COMMIT, their numbers are the next one's |
+| 1.6.207 | the first gates over the merged stages: what 1.6.196 to 1.6.206 broke, found by the chain over 1.6.206 and mended | GREEN over 1.6.206: toolchain 17, reader 193, objects 29, proof, libc++ 24; RED and mended: flow, compile (3 of 749), driver (31 checks of 816, 26 of them faults of the library, five expectations that clang's own words replace), one check of the C++ gate; each check held to clang 23 by its own files; the gates run again over this commit, their numbers are the next one's |
+| 1.6.208 | what the C++ gate and the rest of the chain over 1.6.206 found: the stream classes, an enumeration that a type name defines, a header's errors, and nine more | GREEN over 1.6.206: the Mac's gate run on this box 53; RED and mended: lists (2 of 1250), the C++ gate (28 fixtures and one check), each mended form built again over this tree; the gates run again over this commit, their numbers are the next one's |
+| 1.6.209 | the end of the C++ gate over 1.6.206 and the first findings over 1.6.208: an error of a declaration whole that was lost, a static bound, the ends of a header's bodies | GREEN over 1.6.208: toolchain 17, reader 193, compile 749, objects 29, proof; RED over 1.6.206 and mended: the C++ gate (40 of 2462 checks); RED over 1.6.208 and mended: two checks of the driver gate; the C++ gate runs over this library, the flow, driver, lists, ccllib and cross gates after it |
+| 1.6.210 | what the ccllib, cross and flow gates found: a type's second aka in C++, trigraphs in the driver's own tokens, the flow gate's own file | GREEN over 1.6.209: toolchain 17, reader 193, compile 749, objects 29, proof, driver 816, lists 1268 lines; RED and mended: the C++ gate (2 of 2462, expected texts), ccllib (8 of 806), cross (1 of 400; 30 builds more were killed for the flow gate's memory beside it), flow (1 file of 62); GREEN over this commit: cross 400 in 610 s, alone; the other four run again over it, their numbers are the next one's; the areas' broken copies: 565 caught, 55 not |
+| 1.6.211 | the pass of forms said by others (1.6.195) off, by the owner's word, and what it had hidden: a call by a path in the initializer of a local of the function's name, a reference bound to such a call, an enumerator's value that names an earlier one | 493 programs against clang 23, the pass on and off: right 173 and 332, built wrong with no word 234 and 38, invalid ones taken 16 and 0; GREEN over this commit: lists 1,269, 29 checks of the driver gate by name; over the change on 1.6.209: the 1131 run fixtures of the C++ gate, the flow gate but for its own file; THE OTHER GATES DID NOT RUN over it, and those over 1.6.208 to 1.6.210 ran with the pass on |
+| 1.6.212 | the Mac's job builds ZiguratIP 1.2.3 again: `<ios>` given to a header that names std::streamsize and includes it not | no gate of the box asks `test/ci.sh`; the Mac's job is started over this commit; the chain over 1.6.210 goes on: cross 400 and the Mac's gate on this box 53 GREEN |
+| 1.6.213 | the chain over 1.6.210 is GREEN but for its flow gate, which runs over this commit; cocolog 4.8.0 and ZiguratIP 1.2.4, the latest masters | GREEN over 1.6.210 on cocolog 4.2.1: cross 400, the Mac's gate here 53, C++ 2462, ccllib 806, the library read 24; GREEN over this commit on 4.8.0: toolchain 17, reader 193, compile 749, objects 29, proof; the flow gate runs |
 
 ## M5 — the C++ mode
 
@@ -40153,3 +40164,374 @@ What was seen of it: probes: the 437 lines of area D's lists and 110 others by c
 each as clang or its .expect has it (three of area D's lines differed first: two for a library that the probe did not
 link, one mended here); the reader gate's three checks of the lexers alone. No gate, no broken copy and no chain ran
 over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.203 — the Not done list, a stage
+
+**1.6.203: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas B, D gave:
+
+1. area B: a literal is one token to its closing quote and has clang's literal parsers' words, where the macros put it;
+   # and ## in a body put in place, the body in force and whole statements for the words that the tokens confirm; a
+   continued line's tokens on their own lines; the words of the own headers' text
+2. area B: C++'s records of no name, members and declarations that declare nothing, specifiers where none may stand; the
+   places of a value's and an operator's words by the file's tokens; C's default words of constants, conversions,
+   unevaluated operands and builtins
+3. area B: a call whose result is to be used wherever clang's rule reaches it, by its pointer, its member and its
+   result's type; a deprecated name in what the read folds, in own headers' declarations, of types of no name, through
+   macros and elided braces; an array captured by copy copied whole; a lambda's and a global's words where they stand
+4. area B: clang's note of what asked a template's instance under the instance's first word, an argument for a parameter
+   of [static N], limits.h's and stdbool.h's macros on clang's lines
+5. area B: strncat's size in C++
+6. area B: the C library's names declared by hand, K&R parameters of narrow types
+7. area B: -Wvisibility
+8. area B: the name of _Bool and a statement's words where clang says them, two memory calls on a line
+9. area B: designated bit-fields' words as written, a declaration of no type
+10. area B: a new-expression's lines and narrowing, mem-initializers, C++20's parenthesized aggregates, a block's const
+    integers
+11. area B: a default member initializer's words
+12. area B: a lambda's words in a template's instance
+13. a memory function over a class; the special members' triviality by the parts
+14. area B: a header read twice says its words by each inclusion
+15. area B: libdecl2's ISO names
+16. area B: C++'s nodiscard and deprecated, a class's value thrown away destroyed
+17. area B: C++'s absolute values
+18. area B: two fixtures' cases for their copies
+19. area B: a K&R prototype's typedef by its aka
+20. area B: a member function's and a function template's candidates, lists for scalar parameters
+21. area B: docs and copies of the candidates
+22. area B: C++'s deprecated types
+23. area B: deptype7
+24. area B: the words of a template's own text at its definition, and a class template's default member initializers
+25. area B: the fixtures of a template's own words
+26. area B: a constant call's arguments' words, a default argument's at its parameter, unnamed enumerations by their
+    place, the program's operator comma, static data members' constants in their objects, operator templates' symbols, a
+    prvalue cast to its own class, abs of an unsigned
+27. area B: a class's words in the order that clang reads the class, a thrown-away value's type asked quietly
+28. area B: a conditional's precedence word, the words of folded constants' operators and of a constant list's items, a
+    comma's converted value
+29. area B: the desugaring's words and errors among the lowering's in clang's order (B118)
+30. area B: a static data member's list narrows nothing, a field assigned to itself
+31. 1.6.196 (D): the declarators that C refuses, and an opaque enumeration's fixed type
+32. 1.6.196 (D): C++'s names and members declared twice, an opaque enumeration and its definition, an arm that calls
+    what nothing declares
+33. area B: the storage words are the reader's alone, an assigned pointer by its typedef's name
+34. 1.6.196 (D): a class's own overloads by C++'s rule, an array's pointer exact, two hidden friends of one name; the
+    rules of the nets
+35. area B: C++'s deprecated names by one owner each -- the read's types, enumerators, namespaces and data members, the
+    desugaring's functions
+36. 1.6.196 (D): what a net of C's expressions and statements showed
+37. 1.6.196 (D): two definitions out of their class that an ellipsis tells apart are two
+38. area B: std::abs(double) over <cstdlib> alone returned its argument; a function before a template of its own
+    parameters; C++'s casts thrown away; static pointer members defined out of their class
+39. area B: restrict's error is the reader's too, the driver's specifier scan gone
+
+What was seen of it: probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each
+as clang or its .expect has it. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they
+run once, over the finished list.
+
+## 1.6.204 — the Not done list, a stage
+
+**1.6.204: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area A gave:
+
+1. area A: a pack cap left by a header of a header, the read's types in a stop's words, a dependent argument that a
+   format does not name, the notes of a header included twice
+2. area A: a name declared twice in a block, a class or a namespace is refused, in C and C++; the members of one
+   declaration hold its type each; a header with no guard included twice has clang's notes
+3. area A: a call of an undeclared function declares it for its later declaration; a block's using-declaration hides the
+   class's member
+4. area A: a using-directive is transitive; stale records leave the Not done list
+5. area A: the versions of this round's rules
+6. area A: a for's enumeration in its own declarators; each declaration's two parameters of one name
+7. area A: a directive inside a macro's arguments; the preprocessor's words of #line, #include, the pragmas and a guard;
+   a character that begins no token
+8. area A: fixtures of the preprocessor's words
+9. area A: literals whose escapes are none, an address for a narrower integer; the rules of the round
+10. area A: the stray character's stops in a parameter list, an enumeration, a record and a subscript
+11. area A: a stray character's stop in C++, by the walk of the lexical stops
+12. area A: a stray character in a conditional, a case and an initializer's braces
+13. area A: the rules' lines
+14. area A: -E says the preprocessor's errors and has their exit status
+15. area A: the notes of a macro's text, whose place asks the file's own codes
+16. area A: the stray character's fixtures, less than twenty errors each
+17. area A: a header's chain once; -E's fixtures
+18. area A: the two walks of a name declared again in C++ are one word; the round's version 1.6.203
+19. area A: a predicate's clauses together
+20. area A: a tag that an expression's type name defines is declared before its statement; C++'s type defined in a type
+    specifier or a parameter
+21. area A: the merge with area B's literals; C++'s declaration as a statement's part, an object of a record of no name,
+    a result type that defines a type
+22. area A: RULES of the round's last rules
+23. area A: area B's literals stand for this area's own
+24. area A: the round's version is 1.6.204 (main's 1.6.203 is published)
+25. area A: -E's fixtures with -Qunused-arguments
+
+What was seen of it: probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each
+as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's
+stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on. No gate, no broken copy and
+no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.205 — a group that is stringized is one string
+
+The owner's words: "Fix test/c/run/stringizevo.c problem then gates and chains on main". 1.6.204's probe had found the
+fixture refused, on main since 1.6.203 at the latest: `#define SO2(a, ...) #__VA_OPT__(<a>__VA_ARGS__ x)` and
+`puts(SO2(1, 2))` were `chained comparison 'X < Y > Z' does not behave the same as a mathematical expression`. The
+preprocessor's own expansion is right (0.209), so the program's tokens were; the words of C's chained comparisons are
+read from the driver's expansion of the file's tokens (`dr_xtok_file/3`), whose `dr_macro_hash/6` knew `#x` and
+`__VA_OPT__(...)` and not the two together: the group's tokens stood there, `<`, `a` and `>` among them.
+
+What it does now: `#__VA_OPT__(...)` is one string of the group, its own `#` and `##` done, and `__VA_OPT__(...)` is an
+operand of `##` too, a group of no token a placemarker (C23 6.10.5.4, [cpp.subst]); one clause for each in
+`dr_hash_operand/7` over `dr_hash_opt/6`, and `dr_macro_hash/6`'s clause of the group is gone. `test/c/group196/B`'s
+`vaopthash1.c` and `vaopthash3.cpp` run the forms beside it -- a group that no argument fills, a paste on each side, a
+stringized argument through another macro, a format --, and `vaopthash2.c` holds the words: a chained comparison that
+the group writes is one still, one that an empty group does not write is none. A copy with neither clause, or whose
+group stands where the rest is empty, fails them.
+
+Found beside it and written in RULES.md's Not done: in C++ the error of a chained comparison that a macro writes lacks
+clang++'s note `expanded from macro`; it never had it.
+
+What was seen of it: the fixture and the three lines as clang 23 has them. The flow gate and the chain run over this
+commit and are the next entry's.
+
+## 1.6.206 — the neighbours for the chain
+
+The owner's rule takes cocolog at its latest master before a step's chain, and seven commits of cocolog and nine of
+ZiguratIP had come since 1.6.196's update: cocolog 4.0.4 to 4.2.1 (`f3a7684`) and ZiguratIP 1.0.9 to 1.2.3 (`67dac65`).
+They are the store's: a commit is one write and one sync of `DIR/journal.bin`, which stands after a machine's stop, a
+rollback takes back what goals changed in the program's memory, two sessions that claim one machine are told apart, and
+a walk of an index is whole beside its writers. What a query of this library answers is as before by their notes; the
+chain says so or not. `RULES.md`'s findings about the neighbours have the record of 4.x.
+
+Nothing else changed: this commit stands before its chain so that the work is not only on the box.
+
+## 1.6.207 — the chain's first findings over the merged stages
+
+At the user's word ("Fix test/c/run/stringizevo.c problem then gates and chains on main") the gates run over `main` for the first
+time since 1.6.195: ten commits of stages had stood on probes alone. The chain ran over a copy of 1.6.206. Each check that failed
+was run again from its own files with this tree's compiler and with clang 23, so that each verdict is clang's: a fault of the
+library, or an expected text older than clang's words that the compiler says now.
+
+What the stages had broken, each mended here:
+
+- a C program that hands a transparent union, glibc's `<sys/socket.h>` functions among them, was refused with a type error
+  (`ir_vis_params/4`, 1.6.203);
+- AN `asm goto` OVER A `defer` OR A DESTRUCTOR WAS BUILT WITH NO WORD: 1.6.202's frames in chunks left the check of its edge with
+  nothing to see (`ir_trampolines/3`);
+- `struct In { int k = 4; } in, in2;` in C++ was a class defined twice (`ccl_scd_skel/2`, 1.6.204); `struct n::S g;` stopped the
+  check of a tag named alone; `int a[f()];` of a member, whose `f` is not constexpr, was taken (`ccl_mf_file_call/2`, 1.6.202);
+- the attributes of a header's declarations counted for nothing after a declaration of the unit's own, and `pure` hid
+  `warn_unused_result` (`ir_attr_late/2`, `ir_attr_own_note/1`, 1.6.203);
+- below C++20 `B b(1, 2.5);` over a plain struct was `not lowered yet: statement`: the notes that the build that goes on looks
+  for failed, and the error with them (`cpp_rc_refused/5`, 1.6.200); it has clang++'s three implicit candidates now;
+- `int (*@fp)(void);` was a parameter of no type (`ccl_param_closed//0`, 1.6.196's rule, in the way since 1.6.204);
+- words twice or out of their order: an indirect goto's error over two labels of one scope, `'mutable' and 'const' cannot be
+  mixed`, an undeclared `bool`, the count of a call without a prototype, a range-based `for`'s empty body, a `for`'s second part
+  of two values, a name after a missing `;`, the escapes of a macro's body and of its argument, and `__has_include(<stdio.h>)` in a
+  text line, a chained comparison.
+
+Five expected texts of the driver gate follow clang now: a row that an `#include` puts in place is named at its own file and line
+under `In file included from`, a static assertion names its requirement, a second enum of no tag has clang's six lines; and the
+mangler's check asks the value rule with its substitutions.
+
+THE FLOW GATE had grown out of its limit. `library(flow/findings)` copies the graph, some 1.4 GB for `ccl_ir.pl` and for the
+desugaring, into the first `findall/3`: `fg_findings/2` walks it in place, and both are charted under the 2 GB. The charts then
+said that thirty clauses are dead and thirteen calls raise errors, and both roots were real: `cpp_word_op/2` asked every
+operator's word with the operator free, so that an unknown word went into `cpp_type_key/2` with a free type; and cocolog 4.2.1's
+chart loses a clause after a character past ASCII, since `stream_position/2` counts bytes where the text is characters
+(`fg_ascii/2` in the gate's copies; the findings about cocolog in `RULES.md`). The second was found by halving the comments of
+`ccl_syntax.pl` until the four lines with an accent were left. Four predicates of `ccl_ir.pl`, one of `ccl_syntax.pl` and one of
+`ccl_recover.pl` had been split by a helper between their clauses; they are whole again, the same lines in another order.
+
+`test/c/group207/R` holds the forms that no check held: a class of several objects, a `for`'s stops, a parenthesized plain struct;
+and, met beside them, a class's constructor templates among an error's candidates, and the candidates of one distance, of which
+clang++ says those with too few parameters first, where ours stood last, functions too. The reader is 332 and the lowering 359.
+
+STATE AT THE COMMIT: the lists, the Mac's, the C++, the ccllib and the cross gates run still over 1.6.206; the 31 checks that failed
+in the driver gate, the three of the compile gate and the flow gate run again over this commit. Nothing is claimed GREEN but the gates
+of the row above.
+
+## 1.6.208 — the stream classes, and the rest of the chain's findings
+
+The gates over 1.6.206 went on while 1.6.207 was made. The C++ gate ended with 28 fixtures and one check that failed, the lists with
+two lines, and nine checks of the driver gate were left from 1.6.207. Each fault is of the stages of 1.6.196 to 1.6.204, and each
+was found by the stage that made it: the trees of the stages stand beside one another, and a reduction is asked of each.
+
+- THE STREAM CLASSES (24 fixtures, from 1.6.202): `std::istringstream in("12 x"); in >> a;` was `not lowered yet:
+  cannot_deduce('_InputIterator')`. The rule that a class template's member may be defined with its types by other words asked the
+  library's templates too, before their instance had its record, and so made `basic_streambuf<char_type, traits_type>` over the two
+  NAMES, a class whose traits have no `copy`; every later use was given it. A stop at that instance's making named the rule at once,
+  where the swaps of single files had shown nothing: the build ran right with the stop, since the rule's own `catch` took it. The
+  rule is the program's templates' alone now, and there it writes the class's typedefs as their types first, in the declaration
+  and in the definition (`group207/R` oolown: a typedef over another one, and one among a template-id's arguments);
+- `offsetof(Hold, b)` beside `enum class Small { a, b };` in C++ was a use of an undeclared `b` (from 1.6.196; offscoped);
+- `(enum E { C = 9 })3` and then a use of `C` declared the enumeration twice, and a valid C program was refused (from 1.6.204);
+- an anonymous struct of a block's union lost its members in C++ (from 1.6.200);
+- `typedef struct Y Y; struct Y { ... };` in C++ was a clash (from 1.6.203; tdtag, and tdtagin for a class's scope, where it is one);
+- an error in the program's own header, and the words of the later bodies' ends; the fatal error of a missing header said twice after
+  a later stop; `sizeof(wchar_t)` in a static assertion said twice; the word of a static array's bound that names nothing;
+  `_Alignof`'s GNU word before its operand's error; `-E`'s lines of the diagnostic pragmas (from 1.6.200);
+- the flow gate's walks of the recursion and of the split predicates went over a copy of the graph; the charts of `ccl_syntax.pl`,
+  `ccl_ir.pl` and the desugaring say 0 findings now.
+
+`test/cpp/deptypedefs.cpp`'s check holds clang++'s own words, which the compiler says since 1.6.196. The reader is 333 and the
+lowering 360.
+
+STATE AT THE COMMIT: nothing is claimed GREEN but the gates over 1.6.206 that the two rows name; the flow, reader, compile, driver,
+lists, C++, ccllib and cross gates run over this commit.
+
+## 1.6.209 — an error of a declaration whole, and the ends of a header's bodies
+
+The C++ gate over 1.6.206 came to its end while 1.6.208 was made, and the first gates ran over 1.6.208.
+
+- TWO POINTEES OF ONE `auto` WERE BUILT WITH NO WORD (from 1.6.200): `auto *p = &g, *q = &d;` at file scope. The comparison was right and
+  threw; the build that goes on then asks each declarator by itself, neither has an error, and the whole's error was dropped with the
+  first try. It stands now where the parts say nothing, in a block too, where the comparison was never made; and a namespace-scope
+  declaration that the desugaring refuses says each name that nothing declares, as a statement does;
+- `A3 a = A3();` of an array type said its second error alone (from 1.6.202);
+- `static int a[n];` OVER A LOCAL n WAS BUILT, a fault of 1.6.208's own: its rule for a bound that names nothing asked the read's scope after
+  the read, which has no local any more. The names are the function's parameters and the declarations of its body now, and a bound of a
+  name alone, `static int a[nosuch];`, which said nothing, has clang's word;
+- THE ENDS OF A HEADER'S BODIES WERE LOST BEFORE A LATER ERROR OF THE FILE (from 1.6.196): the line of a header's body was held to the lines of
+  the file's errors. Found by the probe that looked for a check of 1.6.208's guard;
+- the order of a comma's word and the `;` that is missing in a `for` (from 1.6.207): a clause that no form needed, taken out;
+- three expected texts of the C++ gate follow clang++'s words now, `static assertion failed due to requirement '...'`.
+
+THE BROKEN COPIES of the guards of 1.6.208 and of this step, each over a copy of the repository with a fresh home: a home that an earlier
+copy had warmed served the old read from its store and answered three of them wrongly, `MISSED` where the check catches. The guards that no
+check held have fixtures now, `test/c/group207/R`: arrvalue, autowhole, staticbound, enumlift, enumscope, hdrbody, hdrends1, hdrends2.
+
+STATE AT THE COMMIT: GREEN over 1.6.208 are the toolchain, reader, compile, objects and proof gates. The C++ gate runs over this library but
+the last three items; the flow, driver, lists, ccllib and cross gates run after it over this commit.
+
+## 1.6.210 — the ccllib, cross and flow gates' findings
+
+The rest of the chain over 1.6.209. The driver gate is GREEN with its 816 checks, the lists with 1268 lines in 348 topics.
+
+- TWO OPERANDS OF ONE TYPE had its aka twice in C++, `('P' (aka 'struct P') and 'P' (aka 'struct P'))`, where clang++ 23 says it with the
+  first alone, as C's words had it since 1.6.196. Eight refusals of `test/ccllib/safe` found it: their texts were older than clang 23's
+  `(aka 'struct vector_int')`, and hold it now;
+- `??=include <stdio.h>` WAS A CHAINED COMPARISON: the driver's own tokens of the file were read before phase 1, so `test/c/run/trigraphs.c`
+  was refused under -std=c17 from 1.6.196. The compile gate builds by the doors, which do not ask the driver's tokens, and only the cross
+  gate builds the file by the command;
+- THE CROSS GATE RAN BESIDE THE FLOW GATE, and its cap sums every cocolog of the box: thirty builds were killed for the flow gate's charts. It
+  runs alone, as the Mac's gate;
+- THE FLOW GATE'S OWN FILE had ten answers: its chart loads the gate's copy of `test/flow.pl` beside the file, each clause stands twice, and
+  the walk of 1.6.207, a recursion where `library(flow/findings)` has a `findall/3`, answered twice a panel. The walk is asked once.
+
+THE BROKEN COPIES of the areas ran over 1.6.209 for the first time: 2177 copies, 534 of them seen caught before; of the 1643 that ran, 565 are
+caught, 1023 name a text that `main` has not -- 951 of those stand in their own area's tree, whose later work is not merged --, and 55 are
+caught by no line of their area's list over `main`, where they were in their own trees: the merged stages made another rule serve the form,
+or the fixture's present words come with a rule that is not merged. They are listed beside the areas' work on the branch
+`claude/nice-bohr-20vvhm` (`notes/copies-missed-1.6.209.txt`), to be taken out or held by a fixture when the areas go on.
+
+STATE AT THE COMMIT: the cross gate is GREEN over it, 400 checks. The C++, ccllib and flow gates, the library read and the Mac's gate run over
+this commit.
+
+## 1.6.211 — the pass of forms said by others is off
+
+The owner asked what switching the pass of 1.6.195 off on `main` would do, read the measurement below, and said "Ok do it". The step
+was made by the session that works on github.com/saman-pasha/reasoning, a language model and not a person; the loop that wrote the
+pass had no part in it.
+
+WHY. The pass writes a form that the compiler has wrong as another of the same meaning, over a C++ program's own words. Its twelve
+rules were tried on the programs that they were made for and on this repository's. 493 programs of a few lines were written since,
+most of them to break it, and compared with clang 23:
+
+| of 493 programs | 1.6.209, the pass on | 1.6.209, `CCL_ALIKE_OFF=1` | 1.6.211 |
+|---|---|---|---|
+| right | 173 | 332 | 332 |
+| built wrong, with no word | 234 | 38 | 38 |
+| valid and refused | 54 | 91 | 91 |
+| invalid and taken, of 31 | 16 | 0 | 0 |
+
+(One more gives another answer at each run, clang 23's too.) What it had wrong are not corners alone: a packed class defined with
+its attribute after the brace had `sizeof` 8 for 5, a class between `#pragma pack(push, 1)` and its pop too, and `::a[0]` beside a
+local array a was the local's. `test/c/group211/of1.cpp` to `of14.cpp` are fourteen of them.
+
+WHAT IT DOES NOW. `ccl_alike_on/0` fails, so `ccl_alike_pass/2` gives the words back as they came, and `ccl_alike_door/1`, by which
+a command ran in a process of its own and once more where it was refused, opens for none. The file stands, to be turned on again
+(RULES.md says how).
+
+WHAT THE PASS HAD HIDDEN. Of the 222 C++ programs of this repository whose words it changed, 28 needed it: 22 of `test/c/group195`,
+which are in no check now, `depcpp2.cpp` of `test/c/group196/D`, and the form of two more of that directory, `struct stat stat;`,
+which name the object otherwise now -- all open (RULES.md, WHAT 1.6.211 LEAVES); and three that faults younger than the pass had
+wrong behind it, mended here:
+
+1. A CALL BY A PATH IN THE INITIALIZER OF A LOCAL OF THE FUNCTION'S NAME, over a function template or overloads: `int twice =
+   n::twice(4);` was `not lowered yet: call(global_fn(twice))` since 1.6.196, whose rule for a path there took the name for one
+   function. The call is worked out before the name is declared now. `test/cpp/run/qualshadow.cpp`; `ca1.cpp` to `ca3.cpp`.
+2. AN ENUMERATOR'S VALUE THAT NAMES AN EARLIER ONE OF ITS LIST: `int t = 9; enum class E { t = 5, u = t + 1 };` was refused since
+   1.6.202, whose question of what is no constant read the outer t. `se22.cpp` and `se23.cpp` of `test/c/group194`; `en1.cpp`,
+   `en2.cpp`.
+
+AND A FAULT THAT THE PASS HID IN PART, met beside the first and in the everyday `auto &config = app::config();`: a call of the
+file's function by a path, beside a local of its name, was no lvalue to the desugaring whatever the function's result. With the pass
+on too, `auto &all = db::all();` over a `std::vector<int> &` bound a copy and destroyed it twice, `free(): double free detected`;
+`auto &note = app::note(); note += "x";` changed a copy; both with no word; and `int &count = app::count();` was refused. `T f =
+n::f(3);` over a `T &` made no copy where the pass had not changed the name. One clause each for the three questions,
+`cpp_lvalue/1`, `cpp_xvalue_call/1` and `cpp_prvalue_class/3`. `ca3.cpp`, `ca4.cpp`.
+
+WHAT WENT WRONG FIRST. Four reviewers, language models too, each had one part to break, and the session's own programs broke more:
+
+- the first form of 1 left the path to every call, and `int f = n::f(3);` over an object that is called had the local for the
+  object; the second did so for every overloaded name, and 124 of a reviewer's programs that `main` has right were refused or wrong.
+  The third works the call out first; it called another scope's function where the path's namespace has none, and took a template
+  whose result is not there before the plain function that fits. Each has a condition now (`cpp_self_not/2`);
+- the first form of 2 put the list's values into every value: `enum Size : unsigned { KB = 1024, ... TWO = GB * 2 };` was refused,
+  and `k * P` over a local k was taken. The second asks only what is to be refused; without its last condition ten invalid values in
+  a block, `t + r.k` among them, were taken with no word, which seventy programs of its own showed and the reviewer's 391 did not;
+- two repairs more were taken out again: an object of its local class's name (the first form gave wrong answers with no word), and
+  the word of a deprecated static member by a path (it was said where clang++ has none). Both forms are open;
+- the switch's reviewer found no difference over some ninety command lines between this and `CCL_ALIKE_OFF=1`, and false sentences
+  in its texts, which are mended.
+
+THE NAME ALONE MAY MAKE NO DIFFERENCE, so each of 768 programs, up to 35 uses of 12 kinds of result by a namespace's path and by
+`::`, was built twice, the local named as the function and otherwise. With 1.6.209 and its pass the name alone made 62 of them wrong
+with no word or taken; here it makes none. Of the 3,619 programs of the call's reviewer 2,554 are right in 1.6.204 with the pass off
+and 3,234 here; beside 1.6.209 with its pass two are worse, each a program that clang 23 refuses and that is taken now: a call of a
+function that its namespace declares only after it, and a `requires` without `-std=c++20`.
+
+PROOF. Over this commit: the 493 programs, above; the lists' gate GREEN (1,269 lines in 350 topics); the driver gate's 29 checks of
+1.6.193 to 1.6.196 and of this step GREEN; the flow gate's chart of its own file, and cocolint over the changed ones. Over the same
+change on 1.6.209, before 1.6.210 was merged under it, with cocolog 4.2.1 and ZiguratIP 1.2.3: the 222 programs, 199 with the words,
+the status and the output that 1.6.209 has with its pass, and the 23 open ones; the 3,619 and the 768 pairs; the 1,131 run fixtures
+of the C++ gate, each as its `.expect` says; the flow gate, 0 findings in each chart, RED for the chart of `test/flow.pl` alone,
+1.6.209's own fault, which 1.6.210 mended. Thirty-two broken copies, one condition or clause taken out of each, are each caught by
+`test/c/group211`. The reader is 335 and the lowering 362.
+
+STATE AT THE COMMIT: THE OTHER GATES AND THE CHAIN DID NOT RUN OVER IT, and nothing is claimed GREEN but what is said above. The
+gates over 1.6.208 to 1.6.210 ran with the pass on.
+
+## 1.6.212 — the Mac's job builds ZiguratIP 1.2.3 again
+
+The Mac's job over 1.6.210, asked for the 62 driver checks whose titles name Darwin, Apple or macOS, did not reach them: the first run was given
+no machine in 15 minutes, and the second stopped in its setup, `RED: ci: cocolog's installer`. ZiguratIP 1.2.3, the pin since 1.6.206, names
+`std::streamsize` in `StreamIO/storejournal.hpp` and includes no `<ios>`; on Linux the files that include the header have it before.
+`test/ci.sh` gives `-include ios` by `CXXFLAGS` on a Mac while the header has none of its own (the CI job's topic in `RULES.md`), a finding for
+ZiguratIP's owner: one line, `#include <ios>`. Seen here: the header alone has 17 errors over libc++ 18, 21, 22 and 23, and none with the flag.
+
+## 1.6.213 — the chain over 1.6.210, and the neighbours' latest masters
+
+THE CHAIN OVER 1.6.210, on cocolog 4.2.1, clang 23 and libc++ 23: toolchain 17; cross 400 in 610 s, alone; the Mac's gate run on this box 53 in
+280 s; the C++ gate 2462 in 3051 s; ccllib 806 -- 49 programs in three runs, 247 refused, 21 alone -- in 4037 s; the library read 24 in 1258 s.
+Over 1.6.209, whose library differs by the driver's two changes of 1.6.210: reader 193, compile 749, objects 29, proof, driver 816, lists 1268
+lines. 1.6.211, the pass of forms said by others off by the owner's word, came from another session while the chain ran, and the chain is no
+proof of it.
+
+THE NEIGHBOURS, at the owner's word ("Fixed ZiguratIP, pull repos and rebuild"): ZiguratIP 1.2.4 (`0d458ad`) includes `<ios>` in
+`StreamIO/storejournal.hpp`, and 1.6.212's workaround is out of `test/ci.sh`; cocolog 4.3.0 to 4.8.0 (`db9ea55`), seven commits, are the store's
+beside other sessions (`RULES.md`'s findings about the neighbours). Cicili had nothing new. Built by the installer's steps over clang 23, with the
+schema, the modules and this repository's two modules.
+
+STATE AT THE COMMIT: over it, on the new neighbours, the toolchain, reader (193), compile (749), objects (29) and proof gates are GREEN, and the
+flow gate runs. The rest of the chain runs on them once, over the finished Not done list; the areas' work, paused at the owner's word on
+2026-12-23, goes on after this step, also at the owner's word ("Resume the paused works after the gates finish").

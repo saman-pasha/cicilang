@@ -249,7 +249,6 @@ ccl_lit_units(u32str(S), Us) :- ir_utf8_decode(S, Us).
 ccl_lit_units(u16str(S), Ws) :- ir_utf8_decode(S, Us), ir_utf16(Us, Ws).
 %% clang's string builtins over literals (1.6.196): a length, a comparison's -1, 0 or 1 over unsigned bytes, a memory comparison no
 %% further than its literals. An operand is a literal, or one under casts and an offset within it
-ccl_str_builtin(B) :- memberchk(B, ['__builtin_strlen', '__builtin_wcslen', '__builtin_strcmp', '__builtin_strncmp', '__builtin_memcmp', '__builtin_bcmp']).
 ccl_str_fold(B, [X], V) :- memberchk(B, ['__builtin_strlen', '__builtin_wcslen']), !, ccl_str_run(X, Us), ccl_str_len(Us, 0, V).
 ccl_str_fold(B, [X, Y|R], V) :- memberchk(B-K, ['__builtin_strcmp'-str, '__builtin_strncmp'-strn, '__builtin_memcmp'-mem, '__builtin_bcmp'-mem]), ccl_str_run(X, Us0), ccl_str_run(Y, Ws0), append(Us0, [0], Us), append(Ws0, [0], Ws),
     ( K == str -> R = [], N = none ; R = [NX], ccl_const_eval(NX, N), integer(N), N >= 0 ), ccl_str_cmp(Us, Ws, N, K, V).
@@ -1982,8 +1981,6 @@ ccl_gattr_of(ref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_gattr_of(rref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_gattr_of(arr(_, T), G) :- !, ccl_gattr_of(T, G).
 ccl_gattr_of(fn(R, _, _), G) :- ccl_gattr_of(R, G).
-ccl_gattr_of(ref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
-ccl_gattr_of(rref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_asm_of(base(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ptr(Q, _), N, S) :- memberchk(asm(N, S), Q), !.
 ccl_asm_of(ref(_, T), N, S) :- !, ccl_asm_of(T, N, S).

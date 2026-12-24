@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_kind_clashes(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2).   % ... and each template's own text, for its words (1.6.196)
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
@@ -356,42 +356,18 @@ cpp_ea_cv(X0, S) :- cpp_ea_res(X0, X), ( X = base(Q, Sp) -> cpp_ea_base_text(Sp,
 cpp_ea_quals(Q, S0, S) :- ( memberchk(const, Q) -> atom_concat(S0, ' const', S1) ; S1 = S0 ), ( memberchk(volatile, Q) -> atom_concat(S1, ' volatile', S) ; S = S1 ).
 cpp_ea_base_text(Sp, S) :- member(X, Sp), compound(X), ( X = struct(Tag, _) ; X = union(Tag, _) ; X = class(_, Tag, _, _) ; X = enum(Tag, _) ; X = enum_class(Tag, _) ), atom(Tag), !, S = Tag.
 cpp_ea_base_text(Sp, S) :- ir_type_text(base([], Sp), S0), atom(S0), S = S0.
-%% A NAME OF THE FILE SCOPE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL (1.6.24; [basic.scope.declarative]/4, [dcl.typedef]):
-%% an object and a function of one name, a typedef's name and either, an enumerator and either, among the program's own
-%% items of the global scope and of its `extern "C"' blocks, are clang++'s `redefinition of 't' as different kind of
-%% symbol' at the later one's line, where they were built -- `int t(void); int t;' -- or refused in LLVM's words. A
-%% function's overloads are one kind, a class's or an enumeration's tag no name of these, and a namespace's names are
-%% its own scope's; C's file scope is the reader's (ccl_kind_clash/2)
-cpp_kind_clashes([]).
-cpp_kind_clashes([unit(Is)|Us]) :- !, ccl_nm_open('$cpp_kinds'), cpp_kind_walk(Is, ''), cpp_redef_walk(Is, [], _), cpp_kind_clashes(Us).
-cpp_kind_clashes([_|Us]) :- cpp_kind_clashes(Us).
-cpp_kind_walk([], _).
-cpp_kind_walk([extern_c(_, Js)|Is], P) :- !, cpp_kind_walk(Js, P), cpp_kind_walk(Is, P).
-cpp_kind_walk([namespace(_, Nm, Js)|Is], P) :- atom(Nm), is_list(Js), !, atomic_list_concat([P, Nm, '::'], P1), cpp_kind_walk(Js, P1), cpp_kind_walk(Is, P).   % A NAMESPACE'S ITEMS (1.6.28), its blocks one scope
-cpp_kind_walk([I|Is], P) :- findall(k(N, Kd, L), cpp_item_kind(I, N, Kd, L), Ks), cpp_kind_note(Ks, P), cpp_kind_walk(Is, P).
-cpp_item_kind(function(L, _, _, N, _, _, _), N, fn, L) :- atom(N).
-cpp_item_kind(template(_, _, function(L, _, _, N, _, _, _)), N, fn, L) :- atom(N).
-cpp_item_kind(declaration(L, _, B, Vs), N, Kd, L) :- ( member(var(N, T, _), Vs), atom(N), ( T = fn(_, _, _) -> Kd = fn ; Kd = obj ) ; cpp_base_enumerator(B, N), Kd = enumerator ).
-cpp_item_kind(declare(L, B), N, enumerator, L) :- cpp_base_enumerator(B, N).
-cpp_item_kind(typedef(L, Vs), N, type, L) :- member(var(N, _, _), Vs), atom(N).
-cpp_base_enumerator(base(_, [enum(_, Es)]), N) :- is_list(Es), member(enumerator(N, _), Es), atom(N).
-%% ... A HEADER OF THE PROGRAM'S OWN IS WALKED WHERE IT STANDS (1.6.42; its items the unit's since 1.6.196, cpp_text_units/2), and a
-%% clash in it is refused at the header's line under its name, as clang++ names it: `int f(int); int f;' in the header, and `int t;' in
-%% the file before an `#include' whose `int t(void);' clashes, are `./h.h:2:5: error: redefinition of 'f' as different kind of
-%% symbol', and a header's second definition of a function, or one beside the file's, `redefinition of 'f''. A header that the reader
-%% read alone -- a macro file's C header, a header unit that `import' names -- is no text of the program's, as in C
-%% ... AND A NAMESPACE'S, ITS BLOCKS ONE SCOPE (1.6.28; [namespace.def]/2: a namespace's later blocks extend it): each name
-%% keyed by its namespaces' names, P, `n::t' (a named table's entry, 1.6.196), and refused by its own name, `int t();' in one block of n and `int t;' in another
-%% as in one, which built; a nested namespace is its own scope
-cpp_kind_note([], _).
-cpp_kind_note([k(N, Kd, L)|Ks], P) :- atom_concat(P, N, K), ( ccl_nm_get('$cpp_kinds', K, Kd0) -> ( Kd0 == Kd -> true ; ( Kd == enumerator -> W = redefinition(N) ; W = kind_redefinition(N) ), cpp_redef_throw(W, L) ) ; ccl_nm_put('$cpp_kinds', K, Kd) ), cpp_kind_note(Ks, P).   % before the desugaring's state: no trace to note it in
-%% ... AND A SECOND DEFINITION (1.6.24; [basic.def.odr]/1: no translation unit holds two definitions of a variable, a
+%% A NAME OF THE FILE SCOPE OR OF A NAMESPACE DECLARED AGAIN AS ANOTHER KIND OF SYMBOL is the reader's in C++ too since 1.6.204
+%% (ccl_scope_dups/3), with clang++'s note and its words of an enumerator
+%% A SECOND DEFINITION (1.6.24; [basic.def.odr]/1: no translation unit holds two definitions of a variable, a
 %% function, a class or an enumeration), in clang++'s words, `redefinition of 'f'': a function of one name and one list of
 %% parameter types, each its adjusted type ([dcl.fct]/5: an array a pointer, a function a pointer, a top-level qualifier
 %% off), its typedefs resolved; an object defined twice -- an object with no `extern' is a definition in C++ --, and one
 %% declared again with another type, C's words (ccl_redef_obj_compat/2); a class, a union or an enumeration with two
 %% bodies. Each was LLVM's `invalid redefinition of function', or built with the first. An instance's function is passed
 %% over (`linkonce'), and a type that does not resolve leaves its function out
+cpp_redefinitions([]).
+cpp_redefinitions([unit(Is)|Us]) :- !, cpp_redef_walk(Is, [], _), cpp_redefinitions(Us).
+cpp_redefinitions([_|Us]) :- cpp_redefinitions(Us).
 cpp_redef_walk([], S, S).
 cpp_redef_walk([extern_c(_, Js)|Is], S0, S) :- !, cpp_redef_walk(Js, S0, S1), cpp_redef_walk(Is, S1, S).
 cpp_redef_walk([namespace(_, Nm, Js)|Is], S0, S) :- is_list(Js), !, cpp_const_walk(Js), cpp_redef_ns(Nm, Js, S0, S1), cpp_redef_walk(Is, S1, S).   % a namespace's const objects (1.6.43), below; its second definitions (1.6.74, cpp_redef_ns/4)
@@ -717,7 +693,8 @@ cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, 
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Ps),
     ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_hides ).
 cpp_member_spec_fault(_, _, _, Ms, Lm, abstract_param(C)) :- member(method(Lm, _, _, _, Ps, _, Body), Ms), integer(Lm), Body \== none, Body \== pure, is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)).
-cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
+cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), \+ ( nb_current('$ccl_rc_members', Rm), memberchk(N, Rm) ),   % (the read's own error is said, 1.6.207)
+    memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
 cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = ctor ; member(dtor(_, _, Body), Ms), K = dtor ), ck_sub_term(R, Body), nonvar(R), R = return(Lr, E), integer(Lr), E \== none.
 cpp_method_spec_fault(_, Sp, _, _, static_const) :- memberchk(static, Sp), memberchk(const, Sp).
 cpp_method_spec_fault(_, Sp, _, _, virtual_place) :- memberchk(virtual, Sp), memberchk(static, Sp).

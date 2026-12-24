@@ -1091,7 +1091,7 @@ module/cicilang.cicili         the module: registration, the native lexer (C, in
                                the objects-and-modules layer
 module/ccl_llvm.cicili         the embedded LLVM, a cocolog module over llvm-c (module/build-llvm.sh)
 library/ccl_syntax.pl          the lexer (the DCG the native one follows) and the parser; the symbol table
-library/ccl_alike.pl           forms that the language says by others, written as those before the words are parsed
+library/ccl_alike.pl           forms that the language says by others, written as those before the words are parsed (off since 1.6.211)
 library/ccl_pp.pl              the preprocessor, in cocolog
 library/ccl_include.pl         #include: the inclusion path, the knowledge base, the C++ summaries
 library/ccl_infer.pl           what a macro can ask: type inference, sizes, lookups
