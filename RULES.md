@@ -28238,6 +28238,57 @@ in the first topic (The ccllib gate).
   a constructor's argument that the desugaring has not walked, `E(vtag())` beside a constructor template (`cpp_ctor/3`),
   each refused by a rule for an invalid one; and a class named before its declaration is `use of undeclared identifier`,
   no name without a value (`cpp_named_later/1`). Fixtures `J/validkept1.cpp` and `J/validkept2.cpp`. (1.6.214)
+- C++'S OWN PIECES AT A STOP (1.6.214; clang's Parser; `dr_syn_walk/7`, `dr_syn_side/6`, `dr_syn_ns_bare/1`): an access
+  specifier with no `:`, a handler and a named cast with no `(` or `<`, `using namespace ;`, `using n = ;`, a base clause,
+  a `new` and a `delete` of nothing, a namespace's name with no `{`, an enumerator's empty value, and a bracket that
+  nothing opens in a record have clang++'s words at their token; `static;` and `const;` are warnings, declarations that
+  declare nothing. Fixtures `J/cppstop9.cpp`, `J/cppstop10.cpp` and `J/stop8.c`. (1.6.214)
+- A FUNCTION WHOSE DEDUCED RESULT NAMES WHAT NOTHING DECLARES IS ONE STILL (1.6.214; `cpp_rc_no_result/3`,
+  `cpp_rc_no_method_result/4`, `cpp_rc_lost_result/3`): each statement of a function, a member function and a lambda whose
+  return names what nothing declares says its own words. Where each return's value is lost by such a name the result is
+  void, as clang's is, and `int g() { return f(); }` says so; where the name is a call's callee or stands in an argument the
+  call keeps its form, and its uses say nothing. They were `not lowered yet: lambda_result_type` and `auto_result`, and the
+  unit's other errors were lost. Fixture `J/noresult1.cpp`. (1.6.214)
+- WHAT A SPECIALIZATION AND AN EXPLICIT INSTANTIATION NAME IS LOOKED UP (1.6.214; `cpp_spec_args/5`): the arguments,
+  `template struct Box<nosuch>;`, are `use of undeclared identifier`, a specialization's own parameters and result
+  `unknown type name`, each on its own; `extern template int f<int>(int);` of no template is clang++'s `explicit
+  instantiation of 'f' does not refer to ...`. Each built. Fixture `J/specargs1.cpp`. (1.6.214)
+- AN EXPLICIT SPECIALIZATION STANDS BEFORE THE FIRST INSTANCE, AND ONCE (1.6.214; [temp.expl.spec]/7, [basic.def.odr]/1,
+  [temp.explicit]/5; `cpp_spec_key/4`, `cpp_spec_order/6`, `cpp_spec_made/2`): of a function template, a class template, a
+  class template's member function and static data member, and a variable template. One after an explicit instantiation or
+  after the first use that makes the instance is `explicit specialization of 'f<int>' after instantiation`, a second
+  definition `redefinition of 'f<int>'`, a second explicit instantiation `duplicate explicit instantiation of 'f<int>'`,
+  each with clang++'s note, and an explicit instantiation after the specialization has the warning
+  `[-Winstantiation-after-specialization]`. An operand that is not evaluated, a pointer, a prototype and an instance's body,
+  which is made at the unit's end, make none; a specialization declared first is right, and so are two of one signature over
+  two templates of one name. Each built, with the specialization's body. Fixtures `J/specorder1.cpp` and `J/specorder2.cpp`.
+  (1.6.214)
+- AN EXPLICIT SPECIALIZATION'S MEMBERS ARE A CLASS'S, NOT AN INSTANCE'S (1.6.214; [temp.expl.spec]/5; `cpp_spec_class_def/1`,
+  `cpp_inst_own/1`, `cpp_spec_here/2`): each member function of `template <> struct B<int> { ... };` is made and its body
+  asked, whether anything calls it or not, its errors where the program writes them, with no note of what asked them, and one
+  that nothing calls is in no object, as clang++'s is. It is registered before the unit's classes (`cpp_register_specs/1`):
+  `struct H { B<int> *p; };` before it made `B<int>` of the template's own body, and `b.k` was refused in a valid program.
+  Fixtures `J/specargs1.cpp` and `J/specorder2.cpp`. (1.6.214)
+- A VARIABLE TEMPLATE'S EXPLICIT INSTANTIATION, `template int v<int>;` (1.6.214; [temp.explicit]/3; `cpp_explicit_var_def/4`),
+  makes the object that the template-id names for the other units, `weak_odr`; another type than the template's is clang++'s
+  word. It was refused by name. Fixture `J/specorder2.cpp`. (1.6.214)
+- A STATIC DATA MEMBER'S INITIALIZER IS HELD TO ITS TYPE AS A NAMESPACE'S OBJECT'S IS (1.6.214; [class.static.data], [dcl.init];
+  `cpp_static_fits/7`, `cpp_var_fits/6`, `cpp_static_said/3`): in its class, out of it, of a nested class and of a class
+  template's instance, an array's items and a reference's binding too: `int *B::w = 3;` and `static inline int *w = 3;` were
+  built with no word. An instance's is said once, at its definition, with the note `in instantiation of static data member`, and
+  what named it goes on. A scalar for a class that no constructor makes of it, `Q w = 3;` at file scope, is `no viable
+  conversion` (`cpp_record_scalar/4`). Fixtures `J/staticinit1.cpp` and `J/staticinit2.cpp`. (1.6.214)
+- A CLASS TEMPLATE'S STATIC POINTER IS NO CONSTANT (1.6.214; `cpp_static_mutable/2`, `cpp_static_top/3`): `static T *w;` that
+  is not const itself is its object, whatever its pointee is; `B<int>::w = &x;` was `expression is not assignable`, the first
+  value read at each use. Fixture `J/staticinit3.cpp`. (1.6.214)
+- A DEFAULT ARGUMENT IS HELD TO ITS PARAMETER WHERE THE FUNCTION DECLARES IT (1.6.214; [dcl.fct.default]/5;
+  `cpp_default_misfit/5`, `cpp_default_undeclared/2`): a prototype's, a definition's, a member function's, a constructor's and a
+  template's whose parameter and argument name none of the template's: the words of a call of it, with the note `passing argument
+  to parameter 'k' here`, and a name that nothing declares. Each was built where no call took the default. Fixtures
+  `J/defaultarg1.cpp` and `J/defaultarg2.cpp`. (1.6.214)
+- A TEMPLATE'S DEFINITION THAT DEPENDS ON NO PARAMETER IS SAID ONCE THERE (1.6.214; `cpp_tdef_item/10`, `cpp_tmpl_text/5`): a static
+  data member's, `template <class T> int A<T>::n = "a";`, and a variable template's too, and a default member initializer's name
+  at its own line. Fixture `J/staticinit2.cpp`. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of
