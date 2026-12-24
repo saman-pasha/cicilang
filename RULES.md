@@ -24885,9 +24885,14 @@ in the first topic (The ccllib gate).
   (`is not needed and will not be emitted`), a static variable only assigned, and a block's typedef at the unit's end; `comparison of
   integers of different signs: 'int' and 'unsigned int'`, by the range of the signed operand (`wx_range/2`, clang's GetExprRange) and
   held to the function's end; `missing field 'y' initializer` at the list's closing brace and `suggest braces around initialization of
-  subobject`; `x = x`; and an index of type char. A declaration whose lines hold `unused`, `maybe_unused` or `used`, a macro's too, says
+  subobject`; a string that leaves no place for its zero; `'&&' within '||'` and a bitwise operator within another; `x = x`; and an index
+  of type char. A VARIABLE READ BEFORE ANYTHING IS STORED IN IT (`wx_uninit/1`, clang's UninitializedValues): a scalar local's state is
+  followed over the paths of the function's tree, u, i or m with the branches at whose edge it was u and from which the use is reached
+  whatever follows, so that `variable 'a' is uninitialized when used here` and `variable 'a' is used uninitialized whenever 'if' condition
+  is false`, with its notes, are said where clang says them and in its order, one of `&&`, `||` and `?:` too; a loop and a switch name
+  no branch, as in clang, and a function with a label or a setjmp says none. A declaration whose lines hold `unused`, `maybe_unused` or `used`, a macro's too, says
   none (`wx_note_attrs/1`), and such a file is not kept in the store. A list whose braces a macro writes, a compound literal's list and
-  C++ say none of these yet. Fixture topics `wunused`, `wsign`, `winit`, `wself`. (1.6.214)
+  C++ say none of these yet. Fixture topics `wunused`, `wsign`, `winit`, `wself`, `wuninit`, `wprec`, `wstrz`. (1.6.214)
 
 ## Time and memory
 

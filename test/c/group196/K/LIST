@@ -106,3 +106,9 @@ forder|w|forder1.c|--target=aarch64-linux-musl
 forder|w|forder1.c|-fPIC -ffast-math -funsigned-char -mavx10.2
 neon|l|neon1.c|--target=aarch64-linux-gnu
 ia|r|iapaste1.c|
+wuninit|l|wuninit1.c|-Wall
+wuninit|l|wuninit2.c|-Wall -Wno-unused
+wuninit|l|wuninit3.c|-Wsometimes-uninitialized
+wprec|l|wprec1.c|-Wall
+wprec|l|wprec1.c|
+wstrz|l|wstrz1.c|-Wextra

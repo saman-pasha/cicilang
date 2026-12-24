@@ -3818,6 +3818,7 @@ ir_expr(E, V, T, LL) :- ir_expr_x(E, V, T, LL).
 ir_expr_x(E, V, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_expr_(E, V, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).
 ir_expr_x(E, V, T, LL) :- ir_expr_(E, V, T, LL).
 ir_expr_('$refused'(K), _, _, _) :- !, ir_rc_refused(K).   % an expression that the C++ desugaring refused (1.6.196)
+ir_expr_(bin('||', A, B), _, _, _) :- nb_current('$dr_wextra', yes), ir_wx(ir_prec_warn('||', A, B)), fail.   % `a && b || c' (1.6.214)
 ir_expr_(bin('/', sizeof(E), R), V, T, LL) :- ( R = sizeof(_) ; R = sizeof_type(_) ), X = bin('/', sizeof(E), R), \+ ( nb_current('$ir_szdiv', X0), X0 == X ), !,   % sizeof over sizeof that counts no elements, said after its operands' own words (1.6.123, ir_sizeof_div_warn/2)
     nb_setval('$ir_szdiv', X), ( catch(ir_expr_(X, V, T, LL), Ball, ( nb_setval('$ir_szdiv', none), throw(Ball) )) -> nb_setval('$ir_szdiv', none) ; nb_setval('$ir_szdiv', none), fail ),
     ( catch(ir_sizeof_div_warn(E, R), _, fail) -> true ; true ).
@@ -4831,6 +4832,8 @@ ir_compound_warn(Op, L, LT, R, RT) :- ir_arith_warn(Op, L, LT, R, RT).
 %% tokens confirm (dr_prec_match/6), since the read keeps no parentheses; none where both operands of the bitwise operator compare
 ir_prec_warn('&', A, B) :- ir_lnot_warn('&', A, B), fail.   % ... and a logical not on the left of a bitwise and (1.6.123)
 ir_prec_warn(Op, A, B) :- ir_word_line(L), forall(ir_prec_form(Op, A, B, W), ir_kw_warn(W, L)).
+ir_prec_form(Op, A, B, prec_in(Op, C, S)) :- nb_current('$dr_wextra', yes), memberchk(Op-G, ['||'-'logical-op-parentheses', '|'-'bitwise-op-parentheses', '^'-'bitwise-op-parentheses']), wx_on(G), ( X = A, S = left ; X = B, S = right ),   % `a && b || c', `a & b ^ c' (1.6.214)
+    X = bin(C, X1, X2), ( Op == '||' -> C == '&&', ( S == left -> Y = X1 ; Y = X2 ), \+ Y = str(_) ; Op == '|' -> memberchk(C, ['&', '^']) ; C == '&' ).
 ir_prec_form(Op, A, B, prec_bit(Op, C, S)) :- memberchk(Op, ['&', '|', '^']), !, ( ir_prec_cmp(A, C), \+ ir_prec_cmp(B, _) -> S = left ; ir_prec_cmp(B, C), \+ ir_prec_cmp(A, _) -> S = right ).
 ir_prec_form(Op, A, B, prec_shift(Op, C, S)) :- memberchk(Op, ['<<', '>>']), ( X = A, S = left ; X = B, S = right ), X = bin(C, _, _), memberchk(C, ['+', '-']).
 ir_prec_cmp(bin(C, _, _), C) :- memberchk(C, ['==', '!=', '<', '>', '<=', '>=']).
@@ -8319,6 +8322,7 @@ ir_dmi_twice(_, Ws, Ws).
 ir_tdef_cpp_of(Name, w(inst(N, _), _, _)) :- N == Name.
 ir_tdef_only(prec_bit(_, _, _, _)).
 ir_tdef_only(prec_shift(_, _, _, _)).
+ir_tdef_only(prec_in(_, _, _, _)).
 ir_tdef_only(braced_scalar).
 ir_tdef_const(W, L, F) :- ( W = div_zero(_) -> Os = ['/', '%'] ; W == shift_overflow, Os = ['<<', '>>'] ), ck_sub_term(S, F), compound(S), arg(1, S, L), ck_sub_term(bin(Op, int(_), int(_)), S), memberchk(Op, Os), !.
 ir_tdef_strip([], _, _, []).
@@ -8812,7 +8816,7 @@ ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(
 ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), ( catch('$cpp_inst_at'(N, _, _), _, fail) -> true ; ir_inst_lambda(N, _, _) ), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, nd, dep_other, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, prec_in, nd, dep_other, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
@@ -10391,7 +10395,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ( ir_gattr_any(Name, Ret, naked(NkL)) -> Naked = yes, ir_naked_body(Body, Params, NkL), findall(St, ( member(St, Stores), St = local(_, _, _) ), Stores1) ; Naked = no, Stores1 = Stores ), ir_section_note(Name, Ret, fn), ir_sym_faults(Name, Ret, Sto),   % GCC's naked (1.6.196): no slot of a parameter, no prologue
     nb_setval('$ir_dbg_prologue', yes), ir_run_lines(Stores1), nb_setval('$ir_dbg_prologue', no), nb_setval('$ir_dbg_args', []),
     ir_vm_params(Params),
-    ( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_stmt(Body), ir_wx(wx_params(Params, Body)),
+    ( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_stmt(Body), ir_wx(wx_params(Params, Body)), ir_wx(wx_uninit(Body)),
     ( ir_terminated(yes) -> true
     ; Naked == yes -> ir_end(['unreachable'])
     ; RL == void -> ir_end(['ret void'])
