@@ -1,1 +1,0 @@
-contains of set_string takes the address of its argument, which is no lvalue: name it first

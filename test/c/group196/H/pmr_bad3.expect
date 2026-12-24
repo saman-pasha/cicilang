@@ -1,0 +1,1 @@
+pmr_bad3.cpp:4: error: a borrow leaves the function: 'p' in borrowed_from(pool) (function get)

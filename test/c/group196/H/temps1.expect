@@ -1,0 +1,33 @@
+drop thrown
+after
+drop void
+drop c2
+drop c1
+drop mem
+v 7
+two 3
+drop y
+drop x
+arr 4
+drop arr
+deep 4
+drop deep
+len 3
+idx 20
+drop cond
+yes
+drop loop
+drop loop
+drop loop
+drop for
+body
+drop ret
+ret 6
+ne 1
+tern 3
+text
+eq
+abcdef
+drop sw
+two
+end

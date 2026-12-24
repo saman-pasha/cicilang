@@ -431,9 +431,14 @@ cpp_trivially_made(T0, Args) :- ccl_unref(T0, T), ( catch(ccl_resolve_type(T, ar
     ;   cpp_special_triv(dtor, T), ( Args == [] -> true ; Args = [_] -> cpp_special_triv(copy, T) ; true ) ).
 cpp_trivially_put(T0, F) :- ccl_unref(T0, T), ( cpp_class_of_type(T, C) -> ccl_unref(F, F1), cpp_class_of_type(F1, D), ( D == C -> true ; cpp_derives(D, C) ), ( ( F = ref(_, _) ; F1 = base(Q, _), is_list(Q), memberchk(const, Q) ) -> Op = copy_assign ; Op = move_assign ), cpp_special_triv(Op, T) ; cpp_special_triv(copy_assign, T) ).
 cpp_has_dtor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( memberchk(dtor(_, _, _), Ms) -> true ; cpp_implicit_dtor_needed(C) ).
-cpp_trait_type(type(T0), T) :- !, cpp_type(T0, T).
-cpp_trait_type(id(N), T) :- cpp_type(base([], [typedef(N)]), T), !.
-cpp_trait_type(T0, T) :- cpp_type(T0, T).
+cpp_trait_type(type(T0), T) :- !, cpp_type(T0, T1), cpp_const_td_open(T1, T).
+cpp_trait_type(id(N), T) :- cpp_type(base([], [typedef(N)]), T1), !, cpp_const_td_open(T1, T).
+cpp_trait_type(T0, T) :- cpp_type(T0, T1), cpp_const_td_open(T1, T).
+%% the program's typedef of a const type is the const type (1.6.214): `std::bind(cf)' keeps an F, as `std::decay_t<CF>' is one
+cpp_const_td_open(base(Q, [typedef(N)]), T) :- atom(N), cpp_const_td(N), ccl_typedef_of(N, base(Q1, S1)), is_list(Q1), !, append(Q, Q1, Q2), sort(Q2, Q3), cpp_const_td_open(base(Q3, S1), T).
+cpp_const_td_open(ref(Q, X), ref(Q, T)) :- !, cpp_const_td_open(X, T).
+cpp_const_td_open(rref(Q, X), rref(Q, T)) :- !, cpp_const_td_open(X, T).
+cpp_const_td_open(T, T).
 cpp_trait_of('__is_integral', R, V) :- ( R = base(_, S), cpp_arith(R), \+ memberchk(float, S), \+ memberchk(double, S) -> V = true ; V = false ).
 cpp_trait_of('__is_floating_point', R, V) :- ( R = base(_, S), ( memberchk(float, S) ; memberchk(double, S) ) -> V = true ; V = false ).
 cpp_trait_of('__is_arithmetic', R, V) :- ( cpp_arith(R) -> V = true ; V = false ).
