@@ -10,7 +10,7 @@
 %% is LLVM IR with %aI for the operand I, %tJ for a value of its own and {C,B,W,...} for a number that the constant arguments
 %% give: C and the weight W of each bit B that is set of the constants' number, the first one's value and 256 times the second's.
 
-ccl_tb_row(B, tb(R, Ps, F, Cs, Bs)) :- atom(B), sub_atom(B, 0, 15, _, '__builtin_ia32_'), dr_cpu_x86,
+ccl_tb_row(B, tb(R, Ps, F, Cs, Bs)) :- atom(B), \+ sub_atom(B, 0, 15, _, '__builtin_neon_'), dr_cpu_x86,
     (   ccl_tb_load(ccl_ia32), ccl_ia32(B, R, Ps, F, Cs, Bs) -> true
     ;   ccl_tb_load(ccl_ia32x), ccl_ia32x(B, R, Ps, F, Cs, Bs) -> true ).
 ccl_tb_load(L) :- ( nb_current('$ccl_tb_loaded', Ls) -> true ; Ls = [] ), ( memberchk(L, Ls) -> true ; ensure_loaded(library(L)), nb_setval('$ccl_tb_loaded', [L|Ls]) ).
@@ -31,11 +31,11 @@ ccl_tb_word(ullong, [unsigned, long, long]).
 ccl_tb_word(int128, ['__int128']).
 ccl_tb_word(uint128, [unsigned, '__int128']).
 
-ir_tb_call(B, tb(R, Ps, _, Cs, Bs), Args, V, T) :-
+ir_tb_call(B, tb(R, Ps, F, Cs, Bs), Args, V, T) :-
     ccl_tb_ctypes(Ps, Ts), ccl_tb_params(Ts, Fps), ir_arg_count(callee(B), Fps, false, Args),
     ir_tb_consts(Cs, Args, B, 0, 0, Key), ir_tb_args(Args, Ts, Cs, 0, Vs),
     ( member(b(Ns, Ls), Bs), ccl_tb_in(Key, Ns) -> true ; ir_fail(builtin_const_arg(B)) ),
-    ccl_tb_ctype(R, T), ir_tb_lines(Ls, Key, Vs, [], Vr), ( R == void -> V = 0 ; ir_type(T, TL), atom_concat(TL, ' ', TP), atom_concat(TP, V, Vr) ).
+    ccl_tb_ctype(R, T), ir_tb_needs(B, F), ir_tb_lines(Ls, Key, Vs, [], Vr), ( R == void -> V = 0 ; ir_type(T, TL), atom_concat(TL, ' ', TP), atom_concat(TP, V, Vr) ).
 ccl_tb_ctypes([], []).
 ccl_tb_ctypes([P|Ps], [T|Ts]) :- ccl_tb_ctype(P, T), ccl_tb_ctypes(Ps, Ts).
 ccl_tb_params([], []).
@@ -81,3 +81,50 @@ ir_tb_sum([B, W|Ws], K, N0, N) :- ( K >> B /\ 1 =:= 1 -> N1 is N0 + W ; N1 = N0 
 %% ... the declaration of the intrinsic that a line calls
 ir_tb_declare(X) :- ( sub_atom(X, B, 6, _, '@llvm.') -> S is B + 1, sub_atom(X, S, _, 0, Y), sub_atom(Y, E, 1, _, '('), !, sub_atom(Y, 0, E, _, N), ( ( ccl_tb_loaded(ccl_ia32), ccl_ia32_decl(N, D) ; ccl_tb_loaded(ccl_ia32x), ccl_ia32x_decl(N, D) ) -> ir_note_extern(N, raw(D)) ; true ) ; true ).
 ccl_tb_loaded(L) :- nb_current('$ccl_tb_loaded', Ls), memberchk(L, Ls).
+%% THE FEATURES THAT A CALL NEEDS (1.6.214; clang's CodeGenFunction::checkTargetFeatures, C and C++ alike): a builtin whose features the
+%% function has not is `'__builtin_ia32_phaddd256' needs target feature avx2', and a call of an `always_inline' function with a
+%% target attribute from one that lacks a feature of it `always_inline function '_mm256_add_epi32' requires target feature 'avx2',
+%% but would be inlined into function 'f' that is compiled without support for 'avx2'', the first of the attribute that is missing.
+%% The function's features are the build's flags with its own attribute's. LLVM's words of it, `Cannot select', stopped the run
+ir_tb_needs(_, '') :- !.
+ir_tb_needs(B, F) :- ( ir_tb_has(F) -> true ; atomic_list_concat(['\'', B, '\' needs target feature ', F], W), ir_tb_say(W) ).
+%% ... the first function with such an error alone (clang's CodeGenerator::HandleTopLevelDecl, which makes no code after it); an ABI word stops nothing
+ir_tb_say(W) :- nb_getval('$ir_fn', F), ( nb_current('$ir_tb_stop', F0), F0 \== none, F0 \== F -> true ; nb_setval('$ir_tb_stop', F), ir_warn(say(W, error, [])) ).
+ir_tb_stopped :- nb_current('$ir_tb_stop', F0), F0 \== none, nb_getval('$ir_fn', F), F0 \== F.
+ir_tb_target_call(N, T, Ps, RT) :- ( ir_gattr_any(N, T, target(S)) -> atomic_list_concat(Ws, ',', S) ; Ws = [] ),
+    (   Ws \== [], ir_gattr_any(N, T, always_inline), member(W, Ws), ir_tb_positive(W), \+ ir_tb_has(W), !, nb_getval('$ir_fn', F), dr_short_name(N, N1), dr_short_name(F, F1),
+        atomic_list_concat(['always_inline function \'', N1, '\' requires target feature \'', W, '\', but would be inlined into function \'', F1, '\' that is compiled without support for \'', W, '\''], M), ir_tb_say(M) ; true ),
+    ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ir_tb_wide(PT, Fe), ir_tb_wide_said(argument, PT, Fe, Ws, N, T) -> true
+    ; ir_tb_wide(RT, Fr), ir_tb_wide_said(return, RT, Fr, Ws, N, T) -> true ; true ).
+ir_tb_positive(W) :- \+ ( member(P, ['no-', 'arch=', 'tune=']), sub_atom(W, 0, _, _, P) ), W \== default, W \== ''.
+%% ... AND A VECTOR WIDER THAN 128 BITS CHANGES THE ABI WITH AVX (clang's X86_64TargetCodeGenInfo::checkFunctionCallABI): an argument or a result of
+%% one, where the caller or the callee alone has AVX -- AVX-512 past 256 bits -- is an error, and where neither has and the callee is seen by other
+%% units clang's warning [-Wpsabi]; the first such argument alone, then the result
+ir_tb_wide(T, F) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [vec(_, _, _)]), catch(ccl_size_of(R, S), _, fail), S > 16, ( S > 32 -> F = avx512f ; F = avx ).
+ir_tb_wide_said(K, T, F, Ws, N, NT) :- \+ ir_tb_stopped, ( ir_tb_has(F) -> A = yes ; A = no ), ( ( findall(X, ( member(W, Ws), ir_tb_positive(W), X = W ), Xs), ir_tb_has_in(F, build, Xs) ) -> B = yes ; B = no ),
+    (   A == yes, B == yes -> fail
+    ;   A == no, B == no -> \+ ir_gattr_any(N, NT, always_inline), \+ ir_tb_internal(N), Kd = ' [-Wpsabi]'
+    ;   Kd = error ),
+    ( catch(ir_type_aka(T, TT), _, fail) -> true ; TT = '?' ), ( F == avx -> Av = 'AVX' ; Av = 'AVX512' ), ir_tb_vector_words(T, Vw),
+    atomic_list_concat([Av, ' vector ', K, ' of type \'', TT, '\'', Vw, ' without \'', F, '\' enabled changes the ABI'], M), ir_warn(say(M, Kd, [])).
+ir_tb_internal(N) :- nb_current('$ir_unit_defs', Ds), memberchk(N, Ds), !.
+ir_tb_vector_words(T, W) :- ( ccl_vector_parts(T, size, K, E), catch(ir_type_text(E, ET), _, fail), \+ ( catch(ir_type_text(T, TT), _, fail), sub_atom(TT, _, _, _, vector_size) ) -> atomic_list_concat([' (vector of ', K, ' \'', ET, '\' values)'], W) ; W = '' ).
+%% a feature expression of clang's, `avx512f,avx512vl', `sse4.2|crc32', `(avx512bf16,avx512vl)|avxneconvert', in the function that is lowered
+ir_tb_has(F) :- nb_getval('$ir_fn', Fn), ( nb_current('$ir_feat_memo', m(Fn, Ms)) -> true ; Ms = [] ),
+    ( memberchk(F-R, Ms) -> true ; ( ir_tb_has_in(F, fn(Fn), []) -> R = yes ; R = no ), nb_setval('$ir_feat_memo', m(Fn, [F-R|Ms])) ), R == yes.
+ir_tb_has_in(F, Where, More) :- atom_codes(F, Cs), ir_tb_alts(As, Cs, []), !, ( Where = fn(Fn) -> ir_tb_fn_words(Fn, Ws) ; Ws = [] ), append(Ws, More, Ws1), ir_tb_with(Ws1, ir_tb_any(As)).
+ir_tb_alts([A|As]) --> ir_tb_ands(A), ( "|" -> ir_tb_alts(As) ; { As = [] } ).
+ir_tb_ands([X|Xs]) --> ir_tb_atom(X), ( "," -> ir_tb_ands(Xs) ; { Xs = [] } ).
+ir_tb_atom(any(As)) --> "(", !, ir_tb_alts(As), ")".
+ir_tb_atom(W) --> ir_tb_word(Cs), { Cs \== [], atom_codes(W, Cs) }.
+ir_tb_word([C|Cs]) --> [C], { \+ memberchk(C, [0'(, 0'), 0',, 0'|]) }, !, ir_tb_word(Cs).
+ir_tb_word([]) --> [].
+ir_tb_any(As) :- member(A, As), \+ ( member(X, A), \+ ir_tb_one(X) ), !.
+ir_tb_one(any(As)) :- !, ir_tb_any(As).
+ir_tb_one(F) :- atom_concat('-m', F, X), findall(M, catch(ccl_cpu_flag_macro(x86_64, X, M, _), _, fail), Ms), \+ ( member(M, Ms), \+ pp_predef_macro(M, obj, _) ).
+ir_tb_fn_words(Fn, Ws) :- ( atom(Fn), ( catch(ccl_declared(Fn, T), _, fail) -> true ; T = none ), ir_gattr_any(Fn, T, target(S)) -> atomic_list_concat(Ws, ',', S) ; Ws = [] ).
+%% ... under a function's own words, the flags and the CPU that it names
+ir_tb_with(Ws, G) :- catch(ensure_loaded(library(ccl_cpuflags)), _, true), ( nb_current('$ccl_cpu_flags', Fs0) -> true ; Fs0 = [] ), ( nb_current('$ccl_cpu_tab', Tab0) -> true ; Tab0 = none ),
+    findall(x86(X), ( member(W, Ws), ( atom_concat('no-', N, W) -> atom_concat('-mno-', N, X) ; \+ sub_atom(W, _, _, _, '='), W \== default, atom_concat('-m', W, X) ) ), Fs1), append(Fs0, Fs1, Fs),
+    ( member(W, Ws), atom_concat('arch=', C, W) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true), Tab = cpu(x86_64, march, C) ; Tab = Tab0 ),
+    nb_setval('$ccl_cpu_flags', Fs), nb_setval('$ccl_cpu_tab', Tab), ( catch(G, _, fail) -> R = yes ; R = no ), nb_setval('$ccl_cpu_flags', Fs0), nb_setval('$ccl_cpu_tab', Tab0), R == yes.

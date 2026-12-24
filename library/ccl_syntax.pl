@@ -4982,6 +4982,7 @@ ccl_layout_scan([tok(id, W, L)|R]) :- ccl_deprecated_word(W), !, ( ccl_deprecate
 ccl_layout_scan([tok(K, W, _)|R]) :- memberchk(K, [id, kw]), ccl_fattr_word(W, A), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(fattr(A)), ccl_layout_scan(R).   % GCC's const and pure (1.6.113, ccl_fattr_word/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak), ccl_layout_scan(R).   % GCC's weak, alias and section (1.6.40, ccl_gattr_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_gattr_word(W, K), ccl_sym_here(K), !, atom_codes(A, Cs), G =.. [K, A], ccl_gattr_note(G), ccl_layout_scan(R).
+ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [always_inline, '__always_inline__']), ( nb_current('$ccl_gattrs', Gs), memberchk(target(_), Gs) -> true ; member(tok(id, W2, _), R), memberchk(W2, [target, '__target__']) -> true ), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(always_inline), ccl_layout_scan(R).   % beside a target attribute (1.6.214, ir_tb_target_call/4)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [no_destroy-no, '__no_destroy__'-no, always_destroy-always, '__always_destroy__'-always]), ccl_lang(cpp), ccl_prog_text, \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(destroy(K)), ccl_layout_scan(R).   % clang's no_destroy and always_destroy (1.6.196, cpp_no_destroy/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [nothrow, '__nothrow__']), ccl_lang(cpp), ccl_prog_text, \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(nothrow), ccl_layout_scan(R).   % GCC's nothrow (1.6.196, ccl_nothrow_mark/3)
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_cc_word(W, K), ccl_sym_here(K), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(cc(K)), ccl_layout_scan(R).   % a calling convention (1.6.196, ccl_cc_word/2)
@@ -6346,7 +6347,7 @@ ccl_regcall_sym(N, fn(_, _, _), S) :- atom(N), ccl_lang(c), ( nb_current('$ccl_g
 %% `_ZL3ilkv'; a member's keeps its name (the lowering's `internal')
 ccl_intlink_sto(none, static) :- ccl_lang(cpp), nb_current('$ccl_gattrs_spec', Gs), memberchk(internal_linkage, Gs), !.
 ccl_intlink_sto(S, S).
-ccl_sym_here(K) :- ( ccl_lang(c) -> true ; memberchk(K, [alias, section]) -> true ; ccl_prog_text ).
+ccl_sym_here(K) :- ( ccl_lang(c) -> true ; memberchk(K, [alias, section, target]) -> true ; ccl_prog_text ).
 %% GCC'S `constructor' AND `destructor' ON A FUNCTION (1.6.8): the specifiers' and the declarator's own, the qualifier
 %% gnu_init(K, Prio) on its result (ccl_add_init/4), which the lowering asks of the function's definition and of its
 %% declarations (ir_inits_note/3); on what is no function, dropped, as clang drops it with a warning

@@ -1692,8 +1692,11 @@ ccl_char_unsigned :- ccl_fopt(char, V), !, V == unsigned.
 ccl_char_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
 ccl_wchar_unsigned :- ccl_fopt(wchar, short), !.
 ccl_wchar_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
-%% A BUILTIN OF THE MACHINE BY ITS NAME (1.6.214): library(ccl_tbuiltin) and its tables are loaded at a run's first one
-ccl_tb_name(B) :- atom(B), sub_atom(B, 0, 15, _, P), ( P == '__builtin_ia32_' ; P == '__builtin_neon_' ), !, ( nb_current('$ccl_tb_on', yes) -> true ; ensure_loaded(library(ccl_tbuiltin)), nb_setval('$ccl_tb_on', yes) ).
+%% A BUILTIN OF THE MACHINE BY ITS NAME (1.6.214): library(ccl_tbuiltin) and its tables are loaded at a run's first one. `_mm_pause' and
+%% its kin are builtins that a header of clang's declares, and `__rdtsc' one that none does
+ccl_tb_name(B) :- atom(B), sub_atom(B, 0, 1, _, '_'), ( sub_atom(B, 0, 15, _, P), ( P == '__builtin_ia32_' ; P == '__builtin_neon_' ) -> true ; ccl_tb_header_name(B), ( B == '__rdtsc' -> true ; catch(ccl_declared(B, _), _, fail) ), \+ catch(ir_defined(B), _, fail) ), !, ccl_tb_on.
+ccl_tb_header_name(B) :- memberchk(B, ['_m_prefetch', '_m_prefetchw', '_mm_clflush', '_mm_getcsr', '_mm_lfence', '_mm_mfence', '_mm_pause', '_mm_prefetch', '_mm_setcsr', '_mm_sfence', '__rdtsc']).
+ccl_tb_on :- ( nb_current('$ccl_tb_on', yes) -> true ; ensure_loaded(library(ccl_tbuiltin)), nb_setval('$ccl_tb_on', yes) ).
 %% A SETTING OF THE BUILD'S FLAGS (1.6.214; library/ccl_fflags.pl's table, dr_fflags/1): `Key-Value', where a flag of the command gave
 %% one; it fails where none did, which is the target's and the language's own default
 ccl_fopt(K, V) :- nb_current('$ccl_fopts', Ss), Ss = [_|_], memberchk(K-V, Ss).

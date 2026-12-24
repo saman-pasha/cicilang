@@ -42,6 +42,7 @@ ccl_ia32('__builtin_ia32_blendvps256', v(8, float), [v(8, float), v(8, float), v
 ccl_ia32('__builtin_ia32_bzhi_di', ullong, [ullong, ullong], 'bmi2', [], [b([0], ['%t1 = call i64 @llvm.x86.bmi.bzhi.64(i64 %a0, i64 %a1)', '= i64 %t1'])]).
 ccl_ia32('__builtin_ia32_bzhi_si', uint, [uint, uint], 'bmi2', [], [b([0], ['%t1 = call i32 @llvm.x86.bmi.bzhi.32(i32 %a0, i32 %a1)', '= i32 %t1'])]).
 ccl_ia32('__builtin_ia32_cldemote', void, [pc(void)], 'cldemote', [], [b([0], ['call void @llvm.x86.cldemote(ptr %a0)'])]).
+ccl_ia32('__builtin_ia32_clflush', void, [pc(void)], '', [], [b([0], ['call void @llvm.x86.sse2.clflush(ptr %a0)'])]).
 ccl_ia32('__builtin_ia32_clflushopt', void, [pc(void)], 'clflushopt', [], [b([0], ['call void @llvm.x86.clflushopt(ptr %a0)'])]).
 ccl_ia32('__builtin_ia32_clrssbsy', void, [p(void)], 'shstk', [], [b([0], ['call void @llvm.x86.clrssbsy(ptr %a0)'])]).
 ccl_ia32('__builtin_ia32_clui', void, [], 'uintr', [], [b([0], ['call void @llvm.x86.clui()'])]).
@@ -170,6 +171,8 @@ ccl_ia32('__builtin_ia32_insertq', v(2, llong), [v(2, llong), v(2, llong)], 'sse
 ccl_ia32('__builtin_ia32_invpcid', void, [uint, p(void)], 'invpcid', [], [b([0], ['call void @llvm.x86.invpcid(i32 %a0, ptr %a1)'])]).
 ccl_ia32('__builtin_ia32_lddqu', v(16, char), [pc(char)], 'sse3', [], [b([0], ['%t1 = call <16 x i8> @llvm.x86.sse3.ldu.dq(ptr %a0)', '= <16 x i8> %t1'])]).
 ccl_ia32('__builtin_ia32_lddqu256', v(32, char), [pc(char)], 'avx', [], [b([0], ['%t1 = call <32 x i8> @llvm.x86.avx.ldu.dq.256(ptr %a0)', '= <32 x i8> %t1'])]).
+ccl_ia32('__builtin_ia32_ldmxcsr', void, [uint], '', [], [b([0], ['%t1 = alloca i32, align 4', 'store i32 %a0, ptr %t1, align 4', 'call void @llvm.x86.sse.ldmxcsr(ptr %t1)'])]).
+ccl_ia32('__builtin_ia32_lfence', void, [], '', [], [b([0], ['call void @llvm.x86.sse2.lfence()'])]).
 ccl_ia32('__builtin_ia32_llwpcb', void, [p(void)], 'lwp', [], [b([0], ['call void @llvm.x86.llwpcb(ptr %a0)'])]).
 ccl_ia32('__builtin_ia32_loadiwkey', void, [v(2, llong), v(2, llong), v(2, llong), uint], 'kl', [], [b([0], ['call void @llvm.x86.loadiwkey(<2 x i64> %a0, <2 x i64> %a1, <2 x i64> %a2, i32 %a3)'])]).
 ccl_ia32('__builtin_ia32_lwpins32', uchar, [uint, uint, uint], 'lwp', [c(2, [0-255])], [b([0-255], ['%t1 = call i8 @llvm.x86.lwpins32(i32 %a0, i32 %a1, i32 {0,0,1,1,2,2,4,3,8,4,16,5,32,6,64,7,128})', '= i8 %t1'])]).
@@ -185,6 +188,7 @@ ccl_ia32('__builtin_ia32_maxps', v(4, float), [v(4, float), v(4, float)], '', []
 ccl_ia32('__builtin_ia32_maxps256', v(8, float), [v(8, float), v(8, float)], 'avx', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.avx.max.ps.256(<8 x float> %a0, <8 x float> %a1)', '= <8 x float> %t1'])]).
 ccl_ia32('__builtin_ia32_maxsd', v(2, double), [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call <2 x double> @llvm.x86.sse2.max.sd(<2 x double> %a0, <2 x double> %a1)', '= <2 x double> %t1'])]).
 ccl_ia32('__builtin_ia32_maxss', v(4, float), [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.sse.max.ss(<4 x float> %a0, <4 x float> %a1)', '= <4 x float> %t1'])]).
+ccl_ia32('__builtin_ia32_mfence', void, [], '', [], [b([0], ['call void @llvm.x86.sse2.mfence()'])]).
 ccl_ia32('__builtin_ia32_minpd', v(2, double), [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call <2 x double> @llvm.x86.sse2.min.pd(<2 x double> %a0, <2 x double> %a1)', '= <2 x double> %t1'])]).
 ccl_ia32('__builtin_ia32_minpd256', v(4, double), [v(4, double), v(4, double)], 'avx', [], [b([0], ['%t1 = call <4 x double> @llvm.x86.avx.min.pd.256(<4 x double> %a0, <4 x double> %a1)', '= <4 x double> %t1'])]).
 ccl_ia32('__builtin_ia32_minps', v(4, float), [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.sse.min.ps(<4 x float> %a0, <4 x float> %a1)', '= <4 x float> %t1'])]).
@@ -220,6 +224,7 @@ ccl_ia32('__builtin_ia32_packuswb128', v(16, char), [v(8, short), v(8, short)], 
 ccl_ia32('__builtin_ia32_packuswb256', v(32, char), [v(16, short), v(16, short)], 'avx2', [], [b([0], ['%t1 = call <32 x i8> @llvm.x86.avx2.packuswb(<16 x i16> %a0, <16 x i16> %a1)', '= <32 x i8> %t1'])]).
 ccl_ia32('__builtin_ia32_palignr128', v(16, char), [v(16, char), v(16, char), int], 'ssse3', [c(2, [0-255])], [b([0-16], ['%t1 = shufflevector <16 x i8> %a1, <16 x i8> %a0, <16 x i32> <i32 {0,0,1,1,2,2,4,3,8,4,16}, i32 {1,0,1,1,2,2,4,3,8,4,16}, i32 {2,0,1,1,2,2,4,3,8,4,16}, i32 {3,0,1,1,2,2,4,3,8,4,16}, i32 {4,0,1,1,2,2,4,3,8,4,16}, i32 {5,0,1,1,2,2,4,3,8,4,16}, i32 {6,0,1,1,2,2,4,3,8,4,16}, i32 {7,0,1,1,2,2,4,3,8,4,16}, i32 {8,0,1,1,2,2,4,3,8,4,16}, i32 {9,0,1,1,2,2,4,3,8,4,16}, i32 {10,0,1,1,2,2,4,3,8,4,16}, i32 {11,0,1,1,2,2,4,3,8,4,16}, i32 {12,0,1,1,2,2,4,3,8,4,16}, i32 {13,0,1,1,2,2,4,3,8,4,16}, i32 {14,0,1,1,2,2,4,3,8,4,16}, i32 {15,0,1,1,2,2,4,3,8,4,16}>', '= <16 x i8> %t1']), b([17-31], ['%t1 = shufflevector <16 x i8> %a0, <16 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <16 x i32> <i32 {0,0,1,1,2,2,4,3,8}, i32 {1,0,1,1,2,2,4,3,8}, i32 {2,0,1,1,2,2,4,3,8}, i32 {3,0,1,1,2,2,4,3,8}, i32 {4,0,1,1,2,2,4,3,8}, i32 {5,0,1,1,2,2,4,3,8}, i32 {6,0,1,1,2,2,4,3,8}, i32 {7,0,1,1,2,2,4,3,8}, i32 {8,0,1,1,2,2,4,3,8}, i32 {9,0,1,1,2,2,4,3,8}, i32 {10,0,1,1,2,2,4,3,8}, i32 {11,0,1,1,2,2,4,3,8}, i32 {12,0,1,1,2,2,4,3,8}, i32 {13,0,1,1,2,2,4,3,8}, i32 {14,0,1,1,2,2,4,3,8}, i32 {15,0,1,1,2,2,4,3,8}>', '= <16 x i8> %t1']), b([32-255], ['= <16 x i8> zeroinitializer'])]).
 ccl_ia32('__builtin_ia32_palignr256', v(32, char), [v(32, char), v(32, char), int], 'avx2', [c(2, [0-255])], [b([0-1], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {0,0,1}, i32 {1,0,1}, i32 {2,0,1}, i32 {3,0,1}, i32 {4,0,1}, i32 {5,0,1}, i32 {6,0,1}, i32 {7,0,1}, i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {16,0,1}, i32 {17,0,1}, i32 {18,0,1}, i32 {19,0,1}, i32 {20,0,1}, i32 {21,0,1}, i32 {22,0,1}, i32 {23,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}>', '= <32 x i8> %t1']), b([2-3], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {2,0,1}, i32 {3,0,1}, i32 {4,0,1}, i32 {5,0,1}, i32 {6,0,1}, i32 {7,0,1}, i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {18,0,1}, i32 {19,0,1}, i32 {20,0,1}, i32 {21,0,1}, i32 {22,0,1}, i32 {23,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}>', '= <32 x i8> %t1']), b([4-5], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {4,0,1}, i32 {5,0,1}, i32 {6,0,1}, i32 {7,0,1}, i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {20,0,1}, i32 {21,0,1}, i32 {22,0,1}, i32 {23,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}>', '= <32 x i8> %t1']), b([6-7], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {6,0,1}, i32 {7,0,1}, i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {22,0,1}, i32 {23,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}>', '= <32 x i8> %t1']), b([8-9], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}>', '= <32 x i8> %t1']), b([10-11], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {40,0,1}, i32 {41,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}, i32 {56,0,1}, i32 {57,0,1}>', '= <32 x i8> %t1']), b([12-13], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {40,0,1}, i32 {41,0,1}, i32 {42,0,1}, i32 {43,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}, i32 {56,0,1}, i32 {57,0,1}, i32 {58,0,1}, i32 {59,0,1}>', '= <32 x i8> %t1']), b([14], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 14, i32 15, i32 32, i32 33, i32 34, i32 35, i32 36, i32 37, i32 38, i32 39, i32 40, i32 41, i32 42, i32 43, i32 44, i32 45, i32 30, i32 31, i32 48, i32 49, i32 50, i32 51, i32 52, i32 53, i32 54, i32 55, i32 56, i32 57, i32 58, i32 59, i32 60, i32 61>', '= <32 x i8> %t1']), b([15], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 15, i32 32, i32 33, i32 34, i32 35, i32 36, i32 37, i32 38, i32 39, i32 40, i32 41, i32 42, i32 43, i32 44, i32 45, i32 46, i32 31, i32 48, i32 49, i32 50, i32 51, i32 52, i32 53, i32 54, i32 55, i32 56, i32 57, i32 58, i32 59, i32 60, i32 61, i32 62>', '= <32 x i8> %t1']), b([16], ['%t1 = shufflevector <32 x i8> %a1, <32 x i8> %a0, <32 x i32> <i32 32, i32 33, i32 34, i32 35, i32 36, i32 37, i32 38, i32 39, i32 40, i32 41, i32 42, i32 43, i32 44, i32 45, i32 46, i32 47, i32 48, i32 49, i32 50, i32 51, i32 52, i32 53, i32 54, i32 55, i32 56, i32 57, i32 58, i32 59, i32 60, i32 61, i32 62, i32 63>', '= <32 x i8> %t1']), b([17-19], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {0,0,1,1,2}, i32 {1,0,1,1,2}, i32 {2,0,1,1,2}, i32 {3,0,1,1,2}, i32 {4,0,1,1,2}, i32 {5,0,1,1,2}, i32 {6,0,1,1,2}, i32 {7,0,1,1,2}, i32 {8,0,1,1,2}, i32 {9,0,1,1,2}, i32 {10,0,1,1,2}, i32 {11,0,1,1,2}, i32 {12,0,1,1,2}, i32 {-3,0,17,1,18}, i32 {14,0,1,1,18}, i32 {31,0,1,1,2}, i32 {16,0,1,1,2}, i32 {17,0,1,1,2}, i32 {18,0,1,1,2}, i32 {19,0,1,1,2}, i32 {20,0,1,1,2}, i32 {21,0,1,1,2}, i32 {22,0,1,1,2}, i32 {23,0,1,1,2}, i32 {24,0,1,1,2}, i32 {25,0,1,1,2}, i32 {26,0,1,1,2}, i32 {27,0,1,1,2}, i32 {28,0,1,1,2}, i32 {13,0,17,1,18}, i32 {30,0,1,1,18}, i32 {47,0,1,1,2}>', '= <32 x i8> %t1']), b([20-21], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {4,0,1}, i32 {5,0,1}, i32 {6,0,1}, i32 {7,0,1}, i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {20,0,1}, i32 {21,0,1}, i32 {22,0,1}, i32 {23,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}>', '= <32 x i8> %t1']), b([22-23], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {6,0,1}, i32 {7,0,1}, i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {22,0,1}, i32 {23,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}>', '= <32 x i8> %t1']), b([24-25], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {8,0,1}, i32 {9,0,1}, i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {24,0,1}, i32 {25,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}>', '= <32 x i8> %t1']), b([26-27], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {10,0,1}, i32 {11,0,1}, i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {40,0,1}, i32 {41,0,1}, i32 {26,0,1}, i32 {27,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}, i32 {56,0,1}, i32 {57,0,1}>', '= <32 x i8> %t1']), b([28-29], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {12,0,1}, i32 {13,0,1}, i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {40,0,1}, i32 {41,0,1}, i32 {42,0,1}, i32 {43,0,1}, i32 {28,0,1}, i32 {29,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}, i32 {56,0,1}, i32 {57,0,1}, i32 {58,0,1}, i32 {59,0,1}>', '= <32 x i8> %t1']), b([30-31], ['%t1 = shufflevector <32 x i8> %a0, <32 x i8> <i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0, i8 0>, <32 x i32> <i32 {14,0,1}, i32 {15,0,17}, i32 {32,0,1}, i32 {33,0,1}, i32 {34,0,1}, i32 {35,0,1}, i32 {36,0,1}, i32 {37,0,1}, i32 {38,0,1}, i32 {39,0,1}, i32 {40,0,1}, i32 {41,0,1}, i32 {42,0,1}, i32 {43,0,1}, i32 {44,0,1}, i32 {45,0,1}, i32 {30,0,1}, i32 {31,0,17}, i32 {48,0,1}, i32 {49,0,1}, i32 {50,0,1}, i32 {51,0,1}, i32 {52,0,1}, i32 {53,0,1}, i32 {54,0,1}, i32 {55,0,1}, i32 {56,0,1}, i32 {57,0,1}, i32 {58,0,1}, i32 {59,0,1}, i32 {60,0,1}, i32 {61,0,1}>', '= <32 x i8> %t1']), b([32-255], ['= <32 x i8> zeroinitializer'])]).
+ccl_ia32('__builtin_ia32_pause', void, [], '', [], [b([0], ['call void @llvm.x86.sse2.pause()'])]).
 ccl_ia32('__builtin_ia32_pavgb128', v(16, uchar), [v(16, uchar), v(16, uchar)], '', [], [b([0], ['%t1 = call <16 x i8> @llvm.x86.sse2.pavg.b(<16 x i8> %a0, <16 x i8> %a1)', '= <16 x i8> %t1'])]).
 ccl_ia32('__builtin_ia32_pavgb256', v(32, uchar), [v(32, uchar), v(32, uchar)], 'avx2', [], [b([0], ['%t1 = call <32 x i8> @llvm.x86.avx2.pavg.b(<32 x i8> %a0, <32 x i8> %a1)', '= <32 x i8> %t1'])]).
 ccl_ia32('__builtin_ia32_pavgw128', v(8, ushort), [v(8, ushort), v(8, ushort)], '', [], [b([0], ['%t1 = call <8 x i16> @llvm.x86.sse2.pavg.w(<8 x i16> %a0, <8 x i16> %a1)', '= <8 x i16> %t1'])]).
@@ -374,6 +379,7 @@ ccl_ia32('__builtin_ia32_rdseed32_step', uint, [p(uint)], 'rdseed', [], [b([0], 
 ccl_ia32('__builtin_ia32_rdseed64_step', uint, [p(ullong)], 'rdseed', [], [b([0], ['%t1 = call { i64, i32 } @llvm.x86.rdseed.64()', '%t2 = extractvalue { i64, i32 } %t1, 0', 'store i64 %t2, ptr %a0, align 8', '%t3 = extractvalue { i64, i32 } %t1, 1', '= i32 %t3'])]).
 ccl_ia32('__builtin_ia32_rdsspd', uint, [uint], 'shstk', [], [b([0], ['%t1 = call i32 @llvm.x86.rdsspd(i32 %a0)', '= i32 %t1'])]).
 ccl_ia32('__builtin_ia32_rdsspq', ullong, [ullong], 'shstk', [], [b([0], ['%t1 = call i64 @llvm.x86.rdsspq(i64 %a0)', '= i64 %t1'])]).
+ccl_ia32('__builtin_ia32_rdtsc', ullong, [], '', [], [b([0], ['%t1 = call i64 @llvm.x86.rdtsc()', '= i64 %t1'])]).
 ccl_ia32('__builtin_ia32_rdtscp', ullong, [p(uint)], '', [], [b([0], ['%t1 = call { i64, i32 } @llvm.x86.rdtscp()', '%t2 = extractvalue { i64, i32 } %t1, 1', 'store i32 %t2, ptr %a0, align 4', '%t3 = extractvalue { i64, i32 } %t1, 0', '= i64 %t3'])]).
 ccl_ia32('__builtin_ia32_readeflags_u64', ullong, [], '', [], [b([0], ['%t1 = call i64 @llvm.x86.flags.read.u64()', '= i64 %t1'])]).
 ccl_ia32('__builtin_ia32_roundpd', v(2, double), [v(2, double), int], 'sse4.1', [c(1, [0-15])], [b([0-7, 12-15], ['%t1 = call <2 x double> @llvm.x86.sse41.round.pd(<2 x double> %a0, i32 {0,0,1,1,2,2,4,3,8})', '= <2 x double> %t1']), b([8], ['%t1 = call <2 x double> @llvm.roundeven.v2f64(<2 x double> %a0)', '= <2 x double> %t1']), b([9], ['%t1 = call <2 x double> @llvm.floor.v2f64(<2 x double> %a0)', '= <2 x double> %t1']), b([10], ['%t1 = call <2 x double> @llvm.ceil.v2f64(<2 x double> %a0)', '= <2 x double> %t1']), b([11], ['%t1 = call <2 x double> @llvm.trunc.v2f64(<2 x double> %a0)', '= <2 x double> %t1'])]).
@@ -390,6 +396,7 @@ ccl_ia32('__builtin_ia32_saveprevssp', void, [], 'shstk', [], [b([0], ['call voi
 ccl_ia32('__builtin_ia32_senduipi', void, [ulong], 'uintr', [], [b([0], ['call void @llvm.x86.senduipi(i64 %a0)'])]).
 ccl_ia32('__builtin_ia32_serialize', void, [], 'serialize', [], [b([0], ['call void @llvm.x86.serialize()'])]).
 ccl_ia32('__builtin_ia32_setssbsy', void, [], 'shstk', [], [b([0], ['call void @llvm.x86.setssbsy()'])]).
+ccl_ia32('__builtin_ia32_sfence', void, [], '', [], [b([0], ['call void @llvm.x86.sse.sfence()'])]).
 ccl_ia32('__builtin_ia32_sha1msg1', v(4, int), [v(4, int), v(4, int)], 'sha', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.sha1msg1(<4 x i32> %a0, <4 x i32> %a1)', '= <4 x i32> %t1'])]).
 ccl_ia32('__builtin_ia32_sha1msg2', v(4, int), [v(4, int), v(4, int)], 'sha', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.sha1msg2(<4 x i32> %a0, <4 x i32> %a1)', '= <4 x i32> %t1'])]).
 ccl_ia32('__builtin_ia32_sha1nexte', v(4, int), [v(4, int), v(4, int)], 'sha', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.sha1nexte(<4 x i32> %a0, <4 x i32> %a1)', '= <4 x i32> %t1'])]).
@@ -402,72 +409,11 @@ ccl_ia32('__builtin_ia32_shufpd256', v(4, double), [v(4, double), v(4, double), 
 ccl_ia32('__builtin_ia32_shufps', v(4, float), [v(4, float), v(4, float), int], '', [c(2, [0-255])], [b([0-255], ['%t1 = shufflevector <4 x float> %a0, <4 x float> %a1, <4 x i32> <i32 {0,0,1,1,2}, i32 {0,2,1,3,2}, i32 {4,4,1,5,2}, i32 {4,6,1,7,2}>', '= <4 x float> %t1'])]).
 ccl_ia32('__builtin_ia32_shufps256', v(8, float), [v(8, float), v(8, float), int], 'avx', [c(2, [0-255])], [b([0-255], ['%t1 = shufflevector <8 x float> %a0, <8 x float> %a1, <8 x i32> <i32 {0,0,1,1,2}, i32 {0,2,1,3,2}, i32 {8,4,1,5,2}, i32 {8,6,1,7,2}, i32 {4,0,1,1,2}, i32 {4,2,1,3,2}, i32 {12,4,1,5,2}, i32 {12,6,1,7,2}>', '= <8 x float> %t1'])]).
 ccl_ia32('__builtin_ia32_slwpcb', p(void), [], 'lwp', [], [b([0], ['%t1 = call ptr @llvm.x86.slwpcb()', '= ptr %t1'])]).
+ccl_ia32('__builtin_ia32_stmxcsr', uint, [], '', [], [b([0], ['%t1 = alloca i32, align 4', 'call void @llvm.x86.sse.stmxcsr(ptr %t1)', '%t2 = load i32, ptr %t1, align 4', '= i32 %t2'])]).
 ccl_ia32('__builtin_ia32_stui', void, [], 'uintr', [], [b([0], ['call void @llvm.x86.stui()'])]).
 ccl_ia32('__builtin_ia32_subborrow_u32', uchar, [uchar, uint, uint, p(uint)], '', [], [b([0], ['%t1 = call { i8, i32 } @llvm.x86.subborrow.32(i8 %a0, i32 %a1, i32 %a2)', '%t2 = extractvalue { i8, i32 } %t1, 1', 'store i32 %t2, ptr %a3, align 4', '%t3 = extractvalue { i8, i32 } %t1, 0', '= i8 %t3'])]).
 ccl_ia32('__builtin_ia32_subborrow_u64', uchar, [uchar, ullong, ullong, p(ullong)], '', [], [b([0], ['%t1 = call { i8, i64 } @llvm.x86.subborrow.64(i8 %a0, i64 %a1, i64 %a2)', '%t2 = extractvalue { i8, i64 } %t1, 1', 'store i64 %t2, ptr %a3, align 8', '%t3 = extractvalue { i8, i64 } %t1, 0', '= i8 %t3'])]).
 ccl_ia32('__builtin_ia32_testui', uchar, [], 'uintr', [], [b([0], ['%t1 = call i8 @llvm.x86.testui()', '= i8 %t1'])]).
-ccl_ia32('__builtin_ia32_tpause', uchar, [uint, uint, uint], 'waitpkg', [], [b([0], ['%t1 = call i8 @llvm.x86.tpause(i32 %a0, i32 %a1, i32 %a2)', '= i8 %t1'])]).
-ccl_ia32('__builtin_ia32_tzcnt_u16', ushort, [ushort], '', [], [b([0], ['%t1 = call i16 @llvm.cttz.i16(i16 %a0, i1 false)', '= i16 %t1'])]).
-ccl_ia32('__builtin_ia32_tzcnt_u32', uint, [uint], '', [], [b([0], ['%t1 = call i32 @llvm.cttz.i32(i32 %a0, i1 false)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_tzcnt_u64', ullong, [ullong], '', [], [b([0], ['%t1 = call i64 @llvm.cttz.i64(i64 %a0, i1 false)', '= i64 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomieq', int, [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse.ucomieq.ss(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomige', int, [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse.ucomige.ss(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomigt', int, [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse.ucomigt.ss(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomile', int, [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse.ucomile.ss(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomilt', int, [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse.ucomilt.ss(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomineq', int, [v(4, float), v(4, float)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse.ucomineq.ss(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomisdeq', int, [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse2.ucomieq.sd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomisdge', int, [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse2.ucomige.sd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomisdgt', int, [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse2.ucomigt.sd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomisdle', int, [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse2.ucomile.sd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomisdlt', int, [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse2.ucomilt.sd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_ucomisdneq', int, [v(2, double), v(2, double)], '', [], [b([0], ['%t1 = call i32 @llvm.x86.sse2.ucomineq.sd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_umonitor', void, [pc(void)], 'waitpkg', [], [b([0], ['call void @llvm.x86.umonitor(ptr %a0)'])]).
-ccl_ia32('__builtin_ia32_umwait', uchar, [uint, uint, uint], 'waitpkg', [], [b([0], ['%t1 = call i8 @llvm.x86.umwait(i32 %a0, i32 %a1, i32 %a2)', '= i8 %t1'])]).
-ccl_ia32('__builtin_ia32_undef128', v(2, double), [], '', [], [b([0], ['= <2 x double> zeroinitializer'])]).
-ccl_ia32('__builtin_ia32_undef256', v(4, double), [], '', [], [b([0], ['= <4 x double> zeroinitializer'])]).
-ccl_ia32('__builtin_ia32_urdmsr', ullong, [ullong], 'usermsr', [], [b([0], ['%t1 = call i64 @llvm.x86.urdmsr(i64 %a0)', '= i64 %t1'])]).
-ccl_ia32('__builtin_ia32_uwrmsr', void, [ullong, ullong], 'usermsr', [], [b([0], ['call void @llvm.x86.uwrmsr(i64 %a0, i64 %a1)'])]).
-ccl_ia32('__builtin_ia32_vbcstnebf162ps128', v(4, float), [pc(__bf16)], 'avxneconvert', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.vbcstnebf162ps128(ptr %a0)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vbcstnebf162ps256', v(8, float), [pc(__bf16)], 'avxneconvert', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.vbcstnebf162ps256(ptr %a0)', '= <8 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vbcstnesh2ps128', v(4, float), [pc(_Float16)], 'avxneconvert', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.vbcstnesh2ps128(ptr %a0)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vbcstnesh2ps256', v(8, float), [pc(_Float16)], 'avxneconvert', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.vbcstnesh2ps256(ptr %a0)', '= <8 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneebf162ps128', v(4, float), [p(v(8, __bf16))], 'avxneconvert', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.vcvtneebf162ps128(ptr %a0)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneebf162ps256', v(8, float), [p(v(16, __bf16))], 'avxneconvert', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.vcvtneebf162ps256(ptr %a0)', '= <8 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneeph2ps128', v(4, float), [p(v(8, _Float16))], 'avxneconvert', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.vcvtneeph2ps128(ptr %a0)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneeph2ps256', v(8, float), [p(v(16, _Float16))], 'avxneconvert', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.vcvtneeph2ps256(ptr %a0)', '= <8 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneobf162ps128', v(4, float), [p(v(8, __bf16))], 'avxneconvert', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.vcvtneobf162ps128(ptr %a0)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneobf162ps256', v(8, float), [p(v(16, __bf16))], 'avxneconvert', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.vcvtneobf162ps256(ptr %a0)', '= <8 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneoph2ps128', v(4, float), [p(v(8, _Float16))], 'avxneconvert', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.vcvtneoph2ps128(ptr %a0)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtneoph2ps256', v(8, float), [p(v(16, _Float16))], 'avxneconvert', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.vcvtneoph2ps256(ptr %a0)', '= <8 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtps2ph', v(8, short), [v(4, float), int], 'f16c', [c(1, [0-255])], [b([0-255], ['%t1 = call <8 x i16> @llvm.x86.vcvtps2ph.128(<4 x float> %a0, i32 {0,0,1,1,2,2,4,3,8,4,16,5,32,6,64,7,128})', '= <8 x i16> %t1'])]).
-ccl_ia32('__builtin_ia32_vcvtps2ph256', v(8, short), [v(8, float), int], 'f16c', [c(1, [0-255])], [b([0-255], ['%t1 = call <8 x i16> @llvm.x86.vcvtps2ph.256(<8 x float> %a0, i32 {0,0,1,1,2,2,4,3,8,4,16,5,32,6,64,7,128})', '= <8 x i16> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v16hi', short, [v(16, short), int], 'avx', [c(1, [0-15])], [b([0-15], ['%t1 = extractelement <16 x i16> %a0, i64 {0,0,1,1,2,2,4,3,8}', '= i16 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v16qi', char, [v(16, char), int], 'sse4.1', [c(1, [0-15])], [b([0-15], ['%t1 = extractelement <16 x i8> %a0, i64 {0,0,1,1,2,2,4,3,8}', '= i8 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v2di', llong, [v(2, llong), int], '', [c(1, [0-1])], [b([0-1], ['%t1 = extractelement <2 x i64> %a0, i64 {0,0,1}', '= i64 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v32qi', char, [v(32, char), int], 'avx', [c(1, [0-31])], [b([0-31], ['%t1 = extractelement <32 x i8> %a0, i64 {0,0,1,1,2,2,4,3,8,4,16}', '= i8 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v4di', llong, [v(4, llong), int], 'avx', [c(1, [0-3])], [b([0-3], ['%t1 = extractelement <4 x i64> %a0, i64 {0,0,1,1,2}', '= i64 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v4hi', short, [v(4, short), int], '', [c(1, [0-3])], [b([0-3], ['%t1 = extractelement <4 x i16> %a0, i64 {0,0,1,1,2}', '= i16 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v4sf', float, [v(4, float), int], '', [c(1, [0-3])], [b([0-3], ['%t1 = extractelement <4 x float> %a0, i64 {0,0,1,1,2}', '= float %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v4si', int, [v(4, int), int], '', [c(1, [0-3])], [b([0-3], ['%t1 = extractelement <4 x i32> %a0, i64 {0,0,1,1,2}', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v8hi', short, [v(8, short), int], '', [c(1, [0-7])], [b([0-7], ['%t1 = extractelement <8 x i16> %a0, i64 {0,0,1,1,2,2,4}', '= i16 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_ext_v8si', int, [v(8, int), int], 'avx', [c(1, [0-7])], [b([0-7], ['%t1 = extractelement <8 x i32> %a0, i64 {0,0,1,1,2,2,4}', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v16hi', v(16, short), [v(16, short), short, int], 'avx', [c(2, [0-15])], [b([0-15], ['%t1 = insertelement <16 x i16> %a0, i16 %a1, i64 {0,0,1,1,2,2,4,3,8}', '= <16 x i16> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v16qi', v(16, char), [v(16, char), char, int], 'sse4.1', [c(2, [0-15])], [b([0-15], ['%t1 = insertelement <16 x i8> %a0, i8 %a1, i64 {0,0,1,1,2,2,4,3,8}', '= <16 x i8> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v2di', v(2, llong), [v(2, llong), llong, int], 'sse4.1', [c(2, [0-1])], [b([0-1], ['%t1 = insertelement <2 x i64> %a0, i64 %a1, i64 {0,0,1}', '= <2 x i64> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v32qi', v(32, char), [v(32, char), char, int], 'avx', [c(2, [0-31])], [b([0-31], ['%t1 = insertelement <32 x i8> %a0, i8 %a1, i64 {0,0,1,1,2,2,4,3,8,4,16}', '= <32 x i8> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v4di', v(4, llong), [v(4, llong), llong, int], 'avx', [c(2, [0-3])], [b([0-3], ['%t1 = insertelement <4 x i64> %a0, i64 %a1, i64 {0,0,1,1,2}', '= <4 x i64> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v4hi', v(4, short), [v(4, short), short, int], '', [c(2, [0-3])], [b([0-3], ['%t1 = insertelement <4 x i16> %a0, i16 %a1, i64 {0,0,1,1,2}', '= <4 x i16> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v4si', v(4, int), [v(4, int), int, int], 'sse4.1', [c(2, [0-3])], [b([0-3], ['%t1 = insertelement <4 x i32> %a0, i32 %a1, i64 {0,0,1,1,2}', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v8hi', v(8, short), [v(8, short), short, int], '', [c(2, [0-7])], [b([0-7], ['%t1 = insertelement <8 x i16> %a0, i16 %a1, i64 {0,0,1,1,2,2,4}', '= <8 x i16> %t1'])]).
-ccl_ia32('__builtin_ia32_vec_set_v8si', v(8, int), [v(8, int), int, int], 'avx', [c(2, [0-7])], [b([0-7], ['%t1 = insertelement <8 x i32> %a0, i32 %a1, i64 {0,0,1,1,2,2,4}', '= <8 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vextractf128_pd256', v(2, double), [v(4, double), int], 'avx', [c(1, [0-1])], [b([0-1], ['%t1 = shufflevector <4 x double> %a0, <4 x double> poison, <2 x i32> <i32 {0,0,2}, i32 {1,0,2}>', '= <2 x double> %t1'])]).
-ccl_ia32('__builtin_ia32_vextractf128_ps256', v(4, float), [v(8, float), int], 'avx', [c(1, [0-1])], [b([0-1], ['%t1 = shufflevector <8 x float> %a0, <8 x float> poison, <4 x i32> <i32 {0,0,4}, i32 {1,0,4}, i32 {2,0,4}, i32 {3,0,4}>', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vextractf128_si256', v(4, int), [v(8, int), int], 'avx', [c(1, [0-1])], [b([0-1], ['%t1 = shufflevector <8 x i32> %a0, <8 x i32> poison, <4 x i32> <i32 {0,0,4}, i32 {1,0,4}, i32 {2,0,4}, i32 {3,0,4}>', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vfmaddsubpd', v(2, double), [v(2, double), v(2, double), v(2, double)], 'fma|fma4', [], [b([0], ['%t1 = call <2 x double> @llvm.x86.fma.vfmaddsub.pd(<2 x double> %a0, <2 x double> %a1, <2 x double> %a2)', '= <2 x double> %t1'])]).
-ccl_ia32('__builtin_ia32_vfmaddsubpd256', v(4, double), [v(4, double), v(4, double), v(4, double)], 'fma|fma4', [], [b([0], ['%t1 = call <4 x double> @llvm.x86.fma.vfmaddsub.pd.256(<4 x double> %a0, <4 x double> %a1, <4 x double> %a2)', '= <4 x double> %t1'])]).
-ccl_ia32('__builtin_ia32_vfmaddsubps', v(4, float), [v(4, float), v(4, float), v(4, float)], 'fma|fma4', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.fma.vfmaddsub.ps(<4 x float> %a0, <4 x float> %a1, <4 x float> %a2)', '= <4 x float> %t1'])]).
-ccl_ia32('__builtin_ia32_vfmaddsubps256', v(8, float), [v(8, float), v(8, float), v(8, float)], 'fma|fma4', [], [b([0], ['%t1 = call <8 x float> @llvm.x86.fma.vfmaddsub.ps.256(<8 x float> %a0, <8 x float> %a1, <8 x float> %a2)', '= <8 x float> %t1'])]).
 ccl_ia32('__builtin_ia32_vfrczpd', v(2, double), [v(2, double)], 'xop', [], [b([0], ['%t1 = call <2 x double> @llvm.x86.xop.vfrcz.pd(<2 x double> %a0)', '= <2 x double> %t1'])]).
 ccl_ia32('__builtin_ia32_vfrczpd256', v(4, double), [v(4, double)], 'xop', [], [b([0], ['%t1 = call <4 x double> @llvm.x86.xop.vfrcz.pd.256(<4 x double> %a0)', '= <4 x double> %t1'])]).
 ccl_ia32('__builtin_ia32_vfrczps', v(4, float), [v(4, float)], 'xop', [], [b([0], ['%t1 = call <4 x float> @llvm.x86.xop.vfrcz.ps(<4 x float> %a0)', '= <4 x float> %t1'])]).
@@ -546,59 +492,6 @@ ccl_ia32('__builtin_ia32_vpshlb', v(16, char), [v(16, char), v(16, char)], 'xop'
 ccl_ia32('__builtin_ia32_vpshld', v(4, int), [v(4, int), v(4, int)], 'xop', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.xop.vpshld(<4 x i32> %a0, <4 x i32> %a1)', '= <4 x i32> %t1'])]).
 ccl_ia32('__builtin_ia32_vpshlq', v(2, llong), [v(2, llong), v(2, llong)], 'xop', [], [b([0], ['%t1 = call <2 x i64> @llvm.x86.xop.vpshlq(<2 x i64> %a0, <2 x i64> %a1)', '= <2 x i64> %t1'])]).
 ccl_ia32('__builtin_ia32_vpshlw', v(8, short), [v(8, short), v(8, short)], 'xop', [], [b([0], ['%t1 = call <8 x i16> @llvm.x86.xop.vpshlw(<8 x i16> %a0, <8 x i16> %a1)', '= <8 x i16> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm3msg1', v(4, uint), [v(4, uint), v(4, uint), v(4, uint)], 'sm3', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.vsm3msg1(<4 x i32> %a0, <4 x i32> %a1, <4 x i32> %a2)', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm3msg2', v(4, uint), [v(4, uint), v(4, uint), v(4, uint)], 'sm3', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.vsm3msg2(<4 x i32> %a0, <4 x i32> %a1, <4 x i32> %a2)', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm3rnds2', v(4, uint), [v(4, uint), v(4, uint), v(4, uint), uint], 'sm3', [c(3, [0-255])], [b([0-255], ['%t1 = call <4 x i32> @llvm.x86.vsm3rnds2(<4 x i32> %a0, <4 x i32> %a1, <4 x i32> %a2, i32 {0,0,1,1,2,2,4,3,8,4,16,5,32,6,64,7,128})', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm4key4128', v(4, uint), [v(4, uint), v(4, uint)], 'sm4', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.vsm4key4128(<4 x i32> %a0, <4 x i32> %a1)', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm4key4256', v(8, uint), [v(8, uint), v(8, uint)], 'sm4', [], [b([0], ['%t1 = call <8 x i32> @llvm.x86.vsm4key4256(<8 x i32> %a0, <8 x i32> %a1)', '= <8 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm4rnds4128', v(4, uint), [v(4, uint), v(4, uint)], 'sm4', [], [b([0], ['%t1 = call <4 x i32> @llvm.x86.vsm4rnds4128(<4 x i32> %a0, <4 x i32> %a1)', '= <4 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vsm4rnds4256', v(8, uint), [v(8, uint), v(8, uint)], 'sm4', [], [b([0], ['%t1 = call <8 x i32> @llvm.x86.vsm4rnds4256(<8 x i32> %a0, <8 x i32> %a1)', '= <8 x i32> %t1'])]).
-ccl_ia32('__builtin_ia32_vtestcpd', int, [v(2, double), v(2, double)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestc.pd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestcpd256', int, [v(4, double), v(4, double)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestc.pd.256(<4 x double> %a0, <4 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestcps', int, [v(4, float), v(4, float)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestc.ps(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestcps256', int, [v(8, float), v(8, float)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestc.ps.256(<8 x float> %a0, <8 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestnzcpd', int, [v(2, double), v(2, double)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestnzc.pd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestnzcpd256', int, [v(4, double), v(4, double)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestnzc.pd.256(<4 x double> %a0, <4 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestnzcps', int, [v(4, float), v(4, float)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestnzc.ps(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestnzcps256', int, [v(8, float), v(8, float)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestnzc.ps.256(<8 x float> %a0, <8 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestzpd', int, [v(2, double), v(2, double)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestz.pd(<2 x double> %a0, <2 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestzpd256', int, [v(4, double), v(4, double)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestz.pd.256(<4 x double> %a0, <4 x double> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestzps', int, [v(4, float), v(4, float)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestz.ps(<4 x float> %a0, <4 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vtestzps256', int, [v(8, float), v(8, float)], 'avx', [], [b([0], ['%t1 = call i32 @llvm.x86.avx.vtestz.ps.256(<8 x float> %a0, <8 x float> %a1)', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_vzeroall', void, [], 'avx', [], [b([0], ['call void @llvm.x86.avx.vzeroall()'])]).
-ccl_ia32('__builtin_ia32_vzeroupper', void, [], 'avx', [], [b([0], ['call void @llvm.x86.avx.vzeroupper()'])]).
-ccl_ia32('__builtin_ia32_wbinvd', void, [], '', [], [b([0], ['call void @llvm.x86.wbinvd()'])]).
-ccl_ia32('__builtin_ia32_wbnoinvd', void, [], 'wbnoinvd', [], [b([0], ['call void @llvm.x86.wbnoinvd()'])]).
-ccl_ia32('__builtin_ia32_wrfsbase32', void, [uint], 'fsgsbase', [], [b([0], ['call void @llvm.x86.wrfsbase.32(i32 %a0)'])]).
-ccl_ia32('__builtin_ia32_wrfsbase64', void, [ullong], 'fsgsbase', [], [b([0], ['call void @llvm.x86.wrfsbase.64(i64 %a0)'])]).
-ccl_ia32('__builtin_ia32_wrgsbase32', void, [uint], 'fsgsbase', [], [b([0], ['call void @llvm.x86.wrgsbase.32(i32 %a0)'])]).
-ccl_ia32('__builtin_ia32_wrgsbase64', void, [ullong], 'fsgsbase', [], [b([0], ['call void @llvm.x86.wrgsbase.64(i64 %a0)'])]).
-ccl_ia32('__builtin_ia32_writeeflags_u64', void, [ullong], '', [], [b([0], ['call void @llvm.x86.flags.write.u64(i64 %a0)'])]).
-ccl_ia32('__builtin_ia32_wrpkru', void, [uint], 'pku', [], [b([0], ['call void @llvm.x86.wrpkru(i32 %a0)'])]).
-ccl_ia32('__builtin_ia32_wrssd', void, [uint, p(void)], 'shstk', [], [b([0], ['call void @llvm.x86.wrssd(i32 %a0, ptr %a1)'])]).
-ccl_ia32('__builtin_ia32_wrssq', void, [ullong, p(void)], 'shstk', [], [b([0], ['call void @llvm.x86.wrssq(i64 %a0, ptr %a1)'])]).
-ccl_ia32('__builtin_ia32_wrussd', void, [uint, p(void)], 'shstk', [], [b([0], ['call void @llvm.x86.wrussd(i32 %a0, ptr %a1)'])]).
-ccl_ia32('__builtin_ia32_wrussq', void, [ullong, p(void)], 'shstk', [], [b([0], ['call void @llvm.x86.wrussq(i64 %a0, ptr %a1)'])]).
-ccl_ia32('__builtin_ia32_xabort', void, [char], 'rtm', [c(0, [0-255])], [b([0-255], ['call void @llvm.x86.xabort(i8 {0,0,1,1,2,2,4,3,8,4,16,5,32,6,64,7,-128})'])]).
-ccl_ia32('__builtin_ia32_xbegin', int, [], 'rtm', [], [b([0], ['%t1 = call i32 @llvm.x86.xbegin()', '= i32 %t1'])]).
-ccl_ia32('__builtin_ia32_xend', void, [], 'rtm', [], [b([0], ['call void @llvm.x86.xend()'])]).
-ccl_ia32('__builtin_ia32_xgetbv', ullong, [uint], 'xsave', [], [b([0], ['%t1 = call i64 @llvm.x86.xgetbv(i32 %a0)', '= i64 %t1'])]).
-ccl_ia32('__builtin_ia32_xresldtrk', void, [], 'tsxldtrk', [], [b([0], ['call void @llvm.x86.xresldtrk()'])]).
-ccl_ia32('__builtin_ia32_xrstor', void, [p(void), ullong], 'xsave', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xrstor(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xrstor64', void, [p(void), ullong], 'xsave', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xrstor64(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xrstors', void, [p(void), ullong], 'xsaves', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xrstors(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xrstors64', void, [p(void), ullong], 'xsaves', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xrstors64(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsave', void, [p(void), ullong], 'xsave', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsave(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsave64', void, [p(void), ullong], 'xsave', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsave64(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsavec', void, [p(void), ullong], 'xsavec', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsavec(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsavec64', void, [p(void), ullong], 'xsavec', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsavec64(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsaveopt', void, [p(void), ullong], 'xsaveopt', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsaveopt(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsaveopt64', void, [p(void), ullong], 'xsaveopt', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsaveopt64(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsaves', void, [p(void), ullong], 'xsaves', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsaves(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsaves64', void, [p(void), ullong], 'xsaves', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsaves64(ptr %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsetbv', void, [uint, ullong], 'xsave', [], [b([0], ['%t1 = lshr i64 %a1, 32', '%t2 = trunc i64 %t1 to i32', '%t3 = trunc i64 %a1 to i32', 'call void @llvm.x86.xsetbv(i32 %a0, i32 %t2, i32 %t3)'])]).
-ccl_ia32('__builtin_ia32_xsusldtrk', void, [], 'tsxldtrk', [], [b([0], ['call void @llvm.x86.xsusldtrk()'])]).
-ccl_ia32('__builtin_ia32_xtest', int, [], 'rtm', [], [b([0], ['%t1 = call i32 @llvm.x86.xtest()', '= i32 %t1'])]).
 ccl_ia32_decl('llvm.ceil.f32', 'declare float @llvm.ceil.f32(float)').
 ccl_ia32_decl('llvm.ceil.f64', 'declare double @llvm.ceil.f64(double)').
 ccl_ia32_decl('llvm.ceil.v2f64', 'declare <2 x double> @llvm.ceil.v2f64(<2 x double>)').
@@ -608,9 +501,6 @@ ccl_ia32_decl('llvm.ceil.v8f32', 'declare <8 x float> @llvm.ceil.v8f32(<8 x floa
 ccl_ia32_decl('llvm.ctlz.i16', 'declare i16 @llvm.ctlz.i16(i16, i1)').
 ccl_ia32_decl('llvm.ctlz.i32', 'declare i32 @llvm.ctlz.i32(i32, i1)').
 ccl_ia32_decl('llvm.ctlz.i64', 'declare i64 @llvm.ctlz.i64(i64, i1)').
-ccl_ia32_decl('llvm.cttz.i16', 'declare i16 @llvm.cttz.i16(i16, i1)').
-ccl_ia32_decl('llvm.cttz.i32', 'declare i32 @llvm.cttz.i32(i32, i1)').
-ccl_ia32_decl('llvm.cttz.i64', 'declare i64 @llvm.cttz.i64(i64, i1)').
 ccl_ia32_decl('llvm.floor.f32', 'declare float @llvm.floor.f32(float)').
 ccl_ia32_decl('llvm.floor.f64', 'declare double @llvm.floor.f64(double)').
 ccl_ia32_decl('llvm.floor.v2f64', 'declare <2 x double> @llvm.floor.v2f64(<2 x double>)').
@@ -687,20 +577,6 @@ ccl_ia32_decl('llvm.x86.avx.vpermilvar.pd', 'declare <2 x double> @llvm.x86.avx.
 ccl_ia32_decl('llvm.x86.avx.vpermilvar.pd.256', 'declare <4 x double> @llvm.x86.avx.vpermilvar.pd.256(<4 x double>, <4 x i64>)').
 ccl_ia32_decl('llvm.x86.avx.vpermilvar.ps', 'declare <4 x float> @llvm.x86.avx.vpermilvar.ps(<4 x float>, <4 x i32>)').
 ccl_ia32_decl('llvm.x86.avx.vpermilvar.ps.256', 'declare <8 x float> @llvm.x86.avx.vpermilvar.ps.256(<8 x float>, <8 x i32>)').
-ccl_ia32_decl('llvm.x86.avx.vtestc.pd', 'declare i32 @llvm.x86.avx.vtestc.pd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.avx.vtestc.pd.256', 'declare i32 @llvm.x86.avx.vtestc.pd.256(<4 x double>, <4 x double>)').
-ccl_ia32_decl('llvm.x86.avx.vtestc.ps', 'declare i32 @llvm.x86.avx.vtestc.ps(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.avx.vtestc.ps.256', 'declare i32 @llvm.x86.avx.vtestc.ps.256(<8 x float>, <8 x float>)').
-ccl_ia32_decl('llvm.x86.avx.vtestnzc.pd', 'declare i32 @llvm.x86.avx.vtestnzc.pd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.avx.vtestnzc.pd.256', 'declare i32 @llvm.x86.avx.vtestnzc.pd.256(<4 x double>, <4 x double>)').
-ccl_ia32_decl('llvm.x86.avx.vtestnzc.ps', 'declare i32 @llvm.x86.avx.vtestnzc.ps(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.avx.vtestnzc.ps.256', 'declare i32 @llvm.x86.avx.vtestnzc.ps.256(<8 x float>, <8 x float>)').
-ccl_ia32_decl('llvm.x86.avx.vtestz.pd', 'declare i32 @llvm.x86.avx.vtestz.pd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.avx.vtestz.pd.256', 'declare i32 @llvm.x86.avx.vtestz.pd.256(<4 x double>, <4 x double>)').
-ccl_ia32_decl('llvm.x86.avx.vtestz.ps', 'declare i32 @llvm.x86.avx.vtestz.ps(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.avx.vtestz.ps.256', 'declare i32 @llvm.x86.avx.vtestz.ps.256(<8 x float>, <8 x float>)').
-ccl_ia32_decl('llvm.x86.avx.vzeroall', 'declare void @llvm.x86.avx.vzeroall()').
-ccl_ia32_decl('llvm.x86.avx.vzeroupper', 'declare void @llvm.x86.avx.vzeroupper()').
 ccl_ia32_decl('llvm.x86.avx2.gather.d.d', 'declare <4 x i32> @llvm.x86.avx2.gather.d.d(<4 x i32>, ptr, <4 x i32>, <4 x i32>, i8)').
 ccl_ia32_decl('llvm.x86.avx2.gather.d.d.256', 'declare <8 x i32> @llvm.x86.avx2.gather.d.d.256(<8 x i32>, ptr, <8 x i32>, <8 x i32>, i8)').
 ccl_ia32_decl('llvm.x86.avx2.gather.d.pd', 'declare <2 x double> @llvm.x86.avx2.gather.d.pd(<2 x double>, ptr, <4 x i32>, <2 x double>, i8)').
@@ -791,11 +667,6 @@ ccl_ia32_decl('llvm.x86.encodekey256', 'declare { i32, <2 x i64>, <2 x i64>, <2 
 ccl_ia32_decl('llvm.x86.enqcmd', 'declare i8 @llvm.x86.enqcmd(ptr, ptr)').
 ccl_ia32_decl('llvm.x86.enqcmds', 'declare i8 @llvm.x86.enqcmds(ptr, ptr)').
 ccl_ia32_decl('llvm.x86.flags.read.u64', 'declare i64 @llvm.x86.flags.read.u64()').
-ccl_ia32_decl('llvm.x86.flags.write.u64', 'declare void @llvm.x86.flags.write.u64(i64)').
-ccl_ia32_decl('llvm.x86.fma.vfmaddsub.pd', 'declare <2 x double> @llvm.x86.fma.vfmaddsub.pd(<2 x double>, <2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.fma.vfmaddsub.pd.256', 'declare <4 x double> @llvm.x86.fma.vfmaddsub.pd.256(<4 x double>, <4 x double>, <4 x double>)').
-ccl_ia32_decl('llvm.x86.fma.vfmaddsub.ps', 'declare <4 x float> @llvm.x86.fma.vfmaddsub.ps(<4 x float>, <4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.fma.vfmaddsub.ps.256', 'declare <8 x float> @llvm.x86.fma.vfmaddsub.ps.256(<8 x float>, <8 x float>, <8 x float>)').
 ccl_ia32_decl('llvm.x86.fxrstor', 'declare void @llvm.x86.fxrstor(ptr)').
 ccl_ia32_decl('llvm.x86.fxrstor64', 'declare void @llvm.x86.fxrstor64(ptr)').
 ccl_ia32_decl('llvm.x86.fxsave', 'declare void @llvm.x86.fxsave(ptr)').
@@ -838,6 +709,7 @@ ccl_ia32_decl('llvm.x86.rdseed.32', 'declare { i32, i32 } @llvm.x86.rdseed.32()'
 ccl_ia32_decl('llvm.x86.rdseed.64', 'declare { i64, i32 } @llvm.x86.rdseed.64()').
 ccl_ia32_decl('llvm.x86.rdsspd', 'declare i32 @llvm.x86.rdsspd(i32)').
 ccl_ia32_decl('llvm.x86.rdsspq', 'declare i64 @llvm.x86.rdsspq(i64)').
+ccl_ia32_decl('llvm.x86.rdtsc', 'declare i64 @llvm.x86.rdtsc()').
 ccl_ia32_decl('llvm.x86.rdtscp', 'declare { i64, i32 } @llvm.x86.rdtscp()').
 ccl_ia32_decl('llvm.x86.rstorssp', 'declare void @llvm.x86.rstorssp(ptr)').
 ccl_ia32_decl('llvm.x86.saveprevssp', 'declare void @llvm.x86.saveprevssp()').
@@ -863,6 +735,7 @@ ccl_ia32_decl('llvm.x86.sse.cvtss2si', 'declare i32 @llvm.x86.sse.cvtss2si(<4 x 
 ccl_ia32_decl('llvm.x86.sse.cvtss2si64', 'declare i64 @llvm.x86.sse.cvtss2si64(<4 x float>)').
 ccl_ia32_decl('llvm.x86.sse.cvttss2si', 'declare i32 @llvm.x86.sse.cvttss2si(<4 x float>)').
 ccl_ia32_decl('llvm.x86.sse.cvttss2si64', 'declare i64 @llvm.x86.sse.cvttss2si64(<4 x float>)').
+ccl_ia32_decl('llvm.x86.sse.ldmxcsr', 'declare void @llvm.x86.sse.ldmxcsr(ptr)').
 ccl_ia32_decl('llvm.x86.sse.max.ps', 'declare <4 x float> @llvm.x86.sse.max.ps(<4 x float>, <4 x float>)').
 ccl_ia32_decl('llvm.x86.sse.max.ss', 'declare <4 x float> @llvm.x86.sse.max.ss(<4 x float>, <4 x float>)').
 ccl_ia32_decl('llvm.x86.sse.min.ps', 'declare <4 x float> @llvm.x86.sse.min.ps(<4 x float>, <4 x float>)').
@@ -872,12 +745,9 @@ ccl_ia32_decl('llvm.x86.sse.rcp.ps', 'declare <4 x float> @llvm.x86.sse.rcp.ps(<
 ccl_ia32_decl('llvm.x86.sse.rcp.ss', 'declare <4 x float> @llvm.x86.sse.rcp.ss(<4 x float>)').
 ccl_ia32_decl('llvm.x86.sse.rsqrt.ps', 'declare <4 x float> @llvm.x86.sse.rsqrt.ps(<4 x float>)').
 ccl_ia32_decl('llvm.x86.sse.rsqrt.ss', 'declare <4 x float> @llvm.x86.sse.rsqrt.ss(<4 x float>)').
-ccl_ia32_decl('llvm.x86.sse.ucomieq.ss', 'declare i32 @llvm.x86.sse.ucomieq.ss(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.sse.ucomige.ss', 'declare i32 @llvm.x86.sse.ucomige.ss(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.sse.ucomigt.ss', 'declare i32 @llvm.x86.sse.ucomigt.ss(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.sse.ucomile.ss', 'declare i32 @llvm.x86.sse.ucomile.ss(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.sse.ucomilt.ss', 'declare i32 @llvm.x86.sse.ucomilt.ss(<4 x float>, <4 x float>)').
-ccl_ia32_decl('llvm.x86.sse.ucomineq.ss', 'declare i32 @llvm.x86.sse.ucomineq.ss(<4 x float>, <4 x float>)').
+ccl_ia32_decl('llvm.x86.sse.sfence', 'declare void @llvm.x86.sse.sfence()').
+ccl_ia32_decl('llvm.x86.sse.stmxcsr', 'declare void @llvm.x86.sse.stmxcsr(ptr)').
+ccl_ia32_decl('llvm.x86.sse2.clflush', 'declare void @llvm.x86.sse2.clflush(ptr)').
 ccl_ia32_decl('llvm.x86.sse2.cmp.sd', 'declare <2 x double> @llvm.x86.sse2.cmp.sd(<2 x double>, <2 x double>, i8)').
 ccl_ia32_decl('llvm.x86.sse2.comieq.sd', 'declare i32 @llvm.x86.sse2.comieq.sd(<2 x double>, <2 x double>)').
 ccl_ia32_decl('llvm.x86.sse2.comige.sd', 'declare i32 @llvm.x86.sse2.comige.sd(<2 x double>, <2 x double>)').
@@ -895,14 +765,17 @@ ccl_ia32_decl('llvm.x86.sse2.cvttpd2dq', 'declare <4 x i32> @llvm.x86.sse2.cvttp
 ccl_ia32_decl('llvm.x86.sse2.cvttps2dq', 'declare <4 x i32> @llvm.x86.sse2.cvttps2dq(<4 x float>)').
 ccl_ia32_decl('llvm.x86.sse2.cvttsd2si', 'declare i32 @llvm.x86.sse2.cvttsd2si(<2 x double>)').
 ccl_ia32_decl('llvm.x86.sse2.cvttsd2si64', 'declare i64 @llvm.x86.sse2.cvttsd2si64(<2 x double>)').
+ccl_ia32_decl('llvm.x86.sse2.lfence', 'declare void @llvm.x86.sse2.lfence()').
 ccl_ia32_decl('llvm.x86.sse2.max.pd', 'declare <2 x double> @llvm.x86.sse2.max.pd(<2 x double>, <2 x double>)').
 ccl_ia32_decl('llvm.x86.sse2.max.sd', 'declare <2 x double> @llvm.x86.sse2.max.sd(<2 x double>, <2 x double>)').
+ccl_ia32_decl('llvm.x86.sse2.mfence', 'declare void @llvm.x86.sse2.mfence()').
 ccl_ia32_decl('llvm.x86.sse2.min.pd', 'declare <2 x double> @llvm.x86.sse2.min.pd(<2 x double>, <2 x double>)').
 ccl_ia32_decl('llvm.x86.sse2.min.sd', 'declare <2 x double> @llvm.x86.sse2.min.sd(<2 x double>, <2 x double>)').
 ccl_ia32_decl('llvm.x86.sse2.movmsk.pd', 'declare i32 @llvm.x86.sse2.movmsk.pd(<2 x double>)').
 ccl_ia32_decl('llvm.x86.sse2.packssdw.128', 'declare <8 x i16> @llvm.x86.sse2.packssdw.128(<4 x i32>, <4 x i32>)').
 ccl_ia32_decl('llvm.x86.sse2.packsswb.128', 'declare <16 x i8> @llvm.x86.sse2.packsswb.128(<8 x i16>, <8 x i16>)').
 ccl_ia32_decl('llvm.x86.sse2.packuswb.128', 'declare <16 x i8> @llvm.x86.sse2.packuswb.128(<8 x i16>, <8 x i16>)').
+ccl_ia32_decl('llvm.x86.sse2.pause', 'declare void @llvm.x86.sse2.pause()').
 ccl_ia32_decl('llvm.x86.sse2.pavg.b', 'declare <16 x i8> @llvm.x86.sse2.pavg.b(<16 x i8>, <16 x i8>)').
 ccl_ia32_decl('llvm.x86.sse2.pavg.w', 'declare <8 x i16> @llvm.x86.sse2.pavg.w(<8 x i16>, <8 x i16>)').
 ccl_ia32_decl('llvm.x86.sse2.pmadd.wd', 'declare <4 x i32> @llvm.x86.sse2.pmadd.wd(<8 x i16>, <8 x i16>)').
@@ -926,12 +799,6 @@ ccl_ia32_decl('llvm.x86.sse2.psrl.w', 'declare <8 x i16> @llvm.x86.sse2.psrl.w(<
 ccl_ia32_decl('llvm.x86.sse2.psrli.d', 'declare <4 x i32> @llvm.x86.sse2.psrli.d(<4 x i32>, i32)').
 ccl_ia32_decl('llvm.x86.sse2.psrli.q', 'declare <2 x i64> @llvm.x86.sse2.psrli.q(<2 x i64>, i32)').
 ccl_ia32_decl('llvm.x86.sse2.psrli.w', 'declare <8 x i16> @llvm.x86.sse2.psrli.w(<8 x i16>, i32)').
-ccl_ia32_decl('llvm.x86.sse2.ucomieq.sd', 'declare i32 @llvm.x86.sse2.ucomieq.sd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.sse2.ucomige.sd', 'declare i32 @llvm.x86.sse2.ucomige.sd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.sse2.ucomigt.sd', 'declare i32 @llvm.x86.sse2.ucomigt.sd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.sse2.ucomile.sd', 'declare i32 @llvm.x86.sse2.ucomile.sd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.sse2.ucomilt.sd', 'declare i32 @llvm.x86.sse2.ucomilt.sd(<2 x double>, <2 x double>)').
-ccl_ia32_decl('llvm.x86.sse2.ucomineq.sd', 'declare i32 @llvm.x86.sse2.ucomineq.sd(<2 x double>, <2 x double>)').
 ccl_ia32_decl('llvm.x86.sse3.addsub.pd', 'declare <2 x double> @llvm.x86.sse3.addsub.pd(<2 x double>, <2 x double>)').
 ccl_ia32_decl('llvm.x86.sse3.addsub.ps', 'declare <4 x float> @llvm.x86.sse3.addsub.ps(<4 x float>, <4 x float>)').
 ccl_ia32_decl('llvm.x86.sse3.hadd.pd', 'declare <2 x double> @llvm.x86.sse3.hadd.pd(<2 x double>, <2 x double>)').
@@ -995,53 +862,12 @@ ccl_ia32_decl('llvm.x86.subborrow.64', 'declare { i8, i64 } @llvm.x86.subborrow.
 ccl_ia32_decl('llvm.x86.tbm.bextri.u32', 'declare i32 @llvm.x86.tbm.bextri.u32(i32, i32)').
 ccl_ia32_decl('llvm.x86.tbm.bextri.u64', 'declare i64 @llvm.x86.tbm.bextri.u64(i64, i64)').
 ccl_ia32_decl('llvm.x86.testui', 'declare i8 @llvm.x86.testui()').
-ccl_ia32_decl('llvm.x86.tpause', 'declare i8 @llvm.x86.tpause(i32, i32, i32)').
-ccl_ia32_decl('llvm.x86.umonitor', 'declare void @llvm.x86.umonitor(ptr)').
-ccl_ia32_decl('llvm.x86.umwait', 'declare i8 @llvm.x86.umwait(i32, i32, i32)').
-ccl_ia32_decl('llvm.x86.urdmsr', 'declare i64 @llvm.x86.urdmsr(i64)').
-ccl_ia32_decl('llvm.x86.uwrmsr', 'declare void @llvm.x86.uwrmsr(i64, i64)').
-ccl_ia32_decl('llvm.x86.vbcstnebf162ps128', 'declare <4 x float> @llvm.x86.vbcstnebf162ps128(ptr)').
-ccl_ia32_decl('llvm.x86.vbcstnebf162ps256', 'declare <8 x float> @llvm.x86.vbcstnebf162ps256(ptr)').
-ccl_ia32_decl('llvm.x86.vbcstnesh2ps128', 'declare <4 x float> @llvm.x86.vbcstnesh2ps128(ptr)').
-ccl_ia32_decl('llvm.x86.vbcstnesh2ps256', 'declare <8 x float> @llvm.x86.vbcstnesh2ps256(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneebf162ps128', 'declare <4 x float> @llvm.x86.vcvtneebf162ps128(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneebf162ps256', 'declare <8 x float> @llvm.x86.vcvtneebf162ps256(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneeph2ps128', 'declare <4 x float> @llvm.x86.vcvtneeph2ps128(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneeph2ps256', 'declare <8 x float> @llvm.x86.vcvtneeph2ps256(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneobf162ps128', 'declare <4 x float> @llvm.x86.vcvtneobf162ps128(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneobf162ps256', 'declare <8 x float> @llvm.x86.vcvtneobf162ps256(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneoph2ps128', 'declare <4 x float> @llvm.x86.vcvtneoph2ps128(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtneoph2ps256', 'declare <8 x float> @llvm.x86.vcvtneoph2ps256(ptr)').
-ccl_ia32_decl('llvm.x86.vcvtps2ph.128', 'declare <8 x i16> @llvm.x86.vcvtps2ph.128(<4 x float>, i32)').
-ccl_ia32_decl('llvm.x86.vcvtps2ph.256', 'declare <8 x i16> @llvm.x86.vcvtps2ph.256(<8 x float>, i32)').
 ccl_ia32_decl('llvm.x86.vgf2p8affineinvqb.128', 'declare <16 x i8> @llvm.x86.vgf2p8affineinvqb.128(<16 x i8>, <16 x i8>, i8)').
 ccl_ia32_decl('llvm.x86.vgf2p8affineinvqb.256', 'declare <32 x i8> @llvm.x86.vgf2p8affineinvqb.256(<32 x i8>, <32 x i8>, i8)').
 ccl_ia32_decl('llvm.x86.vgf2p8affineqb.128', 'declare <16 x i8> @llvm.x86.vgf2p8affineqb.128(<16 x i8>, <16 x i8>, i8)').
 ccl_ia32_decl('llvm.x86.vgf2p8affineqb.256', 'declare <32 x i8> @llvm.x86.vgf2p8affineqb.256(<32 x i8>, <32 x i8>, i8)').
 ccl_ia32_decl('llvm.x86.vgf2p8mulb.128', 'declare <16 x i8> @llvm.x86.vgf2p8mulb.128(<16 x i8>, <16 x i8>)').
 ccl_ia32_decl('llvm.x86.vgf2p8mulb.256', 'declare <32 x i8> @llvm.x86.vgf2p8mulb.256(<32 x i8>, <32 x i8>)').
-ccl_ia32_decl('llvm.x86.vsm3msg1', 'declare <4 x i32> @llvm.x86.vsm3msg1(<4 x i32>, <4 x i32>, <4 x i32>)').
-ccl_ia32_decl('llvm.x86.vsm3msg2', 'declare <4 x i32> @llvm.x86.vsm3msg2(<4 x i32>, <4 x i32>, <4 x i32>)').
-ccl_ia32_decl('llvm.x86.vsm3rnds2', 'declare <4 x i32> @llvm.x86.vsm3rnds2(<4 x i32>, <4 x i32>, <4 x i32>, i32)').
-ccl_ia32_decl('llvm.x86.vsm4key4128', 'declare <4 x i32> @llvm.x86.vsm4key4128(<4 x i32>, <4 x i32>)').
-ccl_ia32_decl('llvm.x86.vsm4key4256', 'declare <8 x i32> @llvm.x86.vsm4key4256(<8 x i32>, <8 x i32>)').
-ccl_ia32_decl('llvm.x86.vsm4rnds4128', 'declare <4 x i32> @llvm.x86.vsm4rnds4128(<4 x i32>, <4 x i32>)').
-ccl_ia32_decl('llvm.x86.vsm4rnds4256', 'declare <8 x i32> @llvm.x86.vsm4rnds4256(<8 x i32>, <8 x i32>)').
-ccl_ia32_decl('llvm.x86.wbinvd', 'declare void @llvm.x86.wbinvd()').
-ccl_ia32_decl('llvm.x86.wbnoinvd', 'declare void @llvm.x86.wbnoinvd()').
-ccl_ia32_decl('llvm.x86.wrfsbase.32', 'declare void @llvm.x86.wrfsbase.32(i32)').
-ccl_ia32_decl('llvm.x86.wrfsbase.64', 'declare void @llvm.x86.wrfsbase.64(i64)').
-ccl_ia32_decl('llvm.x86.wrgsbase.32', 'declare void @llvm.x86.wrgsbase.32(i32)').
-ccl_ia32_decl('llvm.x86.wrgsbase.64', 'declare void @llvm.x86.wrgsbase.64(i64)').
-ccl_ia32_decl('llvm.x86.wrpkru', 'declare void @llvm.x86.wrpkru(i32)').
-ccl_ia32_decl('llvm.x86.wrssd', 'declare void @llvm.x86.wrssd(i32, ptr)').
-ccl_ia32_decl('llvm.x86.wrssq', 'declare void @llvm.x86.wrssq(i64, ptr)').
-ccl_ia32_decl('llvm.x86.wrussd', 'declare void @llvm.x86.wrussd(i32, ptr)').
-ccl_ia32_decl('llvm.x86.wrussq', 'declare void @llvm.x86.wrussq(i64, ptr)').
-ccl_ia32_decl('llvm.x86.xabort', 'declare void @llvm.x86.xabort(i8)').
-ccl_ia32_decl('llvm.x86.xbegin', 'declare i32 @llvm.x86.xbegin()').
-ccl_ia32_decl('llvm.x86.xend', 'declare void @llvm.x86.xend()').
-ccl_ia32_decl('llvm.x86.xgetbv', 'declare i64 @llvm.x86.xgetbv(i32)').
 ccl_ia32_decl('llvm.x86.xop.vfrcz.pd', 'declare <2 x double> @llvm.x86.xop.vfrcz.pd(<2 x double>)').
 ccl_ia32_decl('llvm.x86.xop.vfrcz.pd.256', 'declare <4 x double> @llvm.x86.xop.vfrcz.pd.256(<4 x double>)').
 ccl_ia32_decl('llvm.x86.xop.vfrcz.ps', 'declare <4 x float> @llvm.x86.xop.vfrcz.ps(<4 x float>)').
@@ -1088,19 +914,3 @@ ccl_ia32_decl('llvm.x86.xop.vpshlb', 'declare <16 x i8> @llvm.x86.xop.vpshlb(<16
 ccl_ia32_decl('llvm.x86.xop.vpshld', 'declare <4 x i32> @llvm.x86.xop.vpshld(<4 x i32>, <4 x i32>)').
 ccl_ia32_decl('llvm.x86.xop.vpshlq', 'declare <2 x i64> @llvm.x86.xop.vpshlq(<2 x i64>, <2 x i64>)').
 ccl_ia32_decl('llvm.x86.xop.vpshlw', 'declare <8 x i16> @llvm.x86.xop.vpshlw(<8 x i16>, <8 x i16>)').
-ccl_ia32_decl('llvm.x86.xresldtrk', 'declare void @llvm.x86.xresldtrk()').
-ccl_ia32_decl('llvm.x86.xrstor', 'declare void @llvm.x86.xrstor(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xrstor64', 'declare void @llvm.x86.xrstor64(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xrstors', 'declare void @llvm.x86.xrstors(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xrstors64', 'declare void @llvm.x86.xrstors64(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsave', 'declare void @llvm.x86.xsave(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsave64', 'declare void @llvm.x86.xsave64(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsavec', 'declare void @llvm.x86.xsavec(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsavec64', 'declare void @llvm.x86.xsavec64(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsaveopt', 'declare void @llvm.x86.xsaveopt(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsaveopt64', 'declare void @llvm.x86.xsaveopt64(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsaves', 'declare void @llvm.x86.xsaves(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsaves64', 'declare void @llvm.x86.xsaves64(ptr, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsetbv', 'declare void @llvm.x86.xsetbv(i32, i32, i32)').
-ccl_ia32_decl('llvm.x86.xsusldtrk', 'declare void @llvm.x86.xsusldtrk()').
-ccl_ia32_decl('llvm.x86.xtest', 'declare i32 @llvm.x86.xtest()').

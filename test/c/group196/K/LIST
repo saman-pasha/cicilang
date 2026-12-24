@@ -65,3 +65,17 @@ fstatic|r|fstatic1.cpp|
 fstatic|r|fstatic1.cpp|-fno-threadsafe-statics -nostdlib++ -fno-exceptions -fno-rtti
 fvisinl|r|fvisinl1.cpp|-rdynamic
 fvisinl|r|fvisinl1.cpp|-rdynamic -fvisibility-inlines-hidden
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=cortex-a710+nosve2+sve2
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=cortex-a53+sve+nofp+fp
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=generic+crypto+nosha2
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv9-a+nosve2+sve2-aes
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8.6-a+nobf16+sve2-sha3+nosha3
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8.2-a+sve2+nosve
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=cortex-a53+noneon
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8-a+neon
+exts|w|exts1.c|-mavx2 -mno-avx
+exts|w|exts1.c|-mno-popcnt -msse4.2
+exts|w|exts1.c|-mpopcnt -msse4.2 -mno-sse4.2
+exts|w|exts1.c|-mfma -mno-sse
+fat|w|fat1.c|--target=x86_64-apple-macos13 -arch x86_64 -arch arm64
+fat|w|fat1.c|--target=arm64-apple-macos13 -arch arm64 -arch x86_64

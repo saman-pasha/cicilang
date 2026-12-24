@@ -660,6 +660,7 @@ pp_cpu_flag_off(armc(_, _, E)) :- sub_atom(E, 0, 2, _, no).
 pp_cpu_flag_before(Rs, N) :- pp_cpu_flag_last(Rs, N, T), !, T \== '$undef'.
 pp_cpu_flag_before(_, N) :- pp_cpu_table(A, K, C), catch(ccl_cpu_macro(A, K, C, N, T), _, fail), T \== '$undef'.
 pp_cpu_flag_line(x86(F), N, T) :- catch(ccl_cpu_flag_macro(x86_64, F, N, T), _, fail).
+pp_cpu_flag_line(mac(N0, T0), N, T) :- N = N0, T = T0.   % a macro of the net set of aarch64's extensions (1.6.214, dr_arm_exts_net/4)
 pp_cpu_flag_line(arm(A, E), N, T) :- catch(ccl_arm_ext_macro(A, E, N, T), _, fail).
 pp_cpu_flag_line(armc(C, A, E), N, T) :- ( catch(ccl_arm_cpu_ext(C, E), _, fail) -> catch(ccl_arm_cpu_ext_macro(C, E, N, T), _, fail) ; catch(ccl_arm_ext_macro(A, E, N, T), _, fail) ).   % -mcpu=CPU+EXT's, the CPU's own where clang's differ from the architecture's (1.6.165, library/ccl_cpuexts.pl)
 %% ... AND x86_64h's (clang's X86 driver): `__x86_64h' and `__x86_64h__', and its CPU's RDRND, AES, PCLMUL, RTM and FSGSBASE taken

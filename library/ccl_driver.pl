@@ -22,8 +22,7 @@ ccl_drive(Inputs, Options0) :- dr_arch_opts(Options0, Options), once(dr_drive(In
 %% -arch AS CLANG'S DRIVER TAKES IT (1.6.186; its Darwin toolchain's getArchTypeForMachOArchName): the architecture of an Apple
 %% system's triple, the command's or a Mac host's -- x86_64, x86_64h, arm64 or arm64e in place of the triple's own, an x86 iOS its
 %% simulator --; on any other target clang's `unsupported option '-arch' for target 'T'', a name that clang does not know `invalid
-%% arch name '-arch N'', clang's 32-bit names refused by name, and two of them, a universal binary of two builds and lipo, refused by
-%% name. It was `unknown argument: '-arch''. AS CLANG ORDERS THEM (1.6.187; the mac job over 1.6.186, and its probes): on a target
+%% arch name '-arch N'', clang's 32-bit names refused by name; two of them are a universal binary, whose runs bin/cicilang makes (1.6.214). It was `unknown argument: '-arch''. AS CLANG ORDERS THEM (1.6.187; the mac job over 1.6.186, and its probes): on a target
 %% that is not an Apple system's each -arch flag is `unsupported option', whatever its name, a 32-bit name's and two flags' among
 %% them; on an Apple system's each name that clang does not know is its own `invalid arch name', in the command's order, before any
 %% refusal by name, and the triple's architecture is the first name that clang knows, else `unknown', which the SDK's words name
@@ -35,7 +34,8 @@ dr_arch_opts(Os0, Os) :- findall(A, member(arch(A), Os0), As), As \== [], !,
     (   Given \== no, dr_apple_triple(T0, _, _, _, _)
     ->  list_to_set(As, Us), findall(arch_err(invalid_arch(N)), ( member(N, As), \+ dr_arch_known(N) ), Es),
         (   Es \== [] -> ( member(N1, As), dr_arch_known(N1) -> true ; N1 = unknown ), append(Os0, [arch_triple(N1)|Es], Os)
-        ;   Us = [_, _|_] -> append(Os0, [arch_err(arch_universal)], Os)
+        ;   Us = [_, _|_] -> ( member(A, Us), dr_arch_32(A) -> append(Os0, [arch_err(arch_not_lowered(A))], Os) ; append(Os0, [arch_err(arch_universal)], Os) )   % each other pair is bin/cicilang's, a run an architecture (1.6.214)
+       
         ;   Us = [A], dr_arch_32(A) -> append(Os0, [arch_err(arch_not_lowered(A))], Os)
         ;   Us = [A], atomic_list_concat([_|R], '-', T0), atomic_list_concat([A|R], '-', T1),
             ( Given == yes -> findall(O, ( member(O0, Os0), ( O0 = target(_) -> O = target(T1) ; O = O0 ) ), Os) ; append(Os0, [target(T1)], Os) ) )
@@ -385,8 +385,8 @@ dr_cpu_table(Options) :- findall(X, member(cpu(X), Options), Xs),
     ;   Tab = none ),
     ( Tab = cpu(_, _, _) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true) ; true ), nb_setval('$ccl_cpu_tab', Tab),
     (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, native), dr_native_flags(Fl0) -> true ; Fl0 = [] ), findall(x86(X), ( member(X, Xs), dr_x86_flag(X, _) ), Fl1), append(Fl0, Fl1, Fl2), dr_x86_net(Fl2, Fl)   % ... and the feature flags' and the extensions' macros, in their order (1.6.164), after the host's (1.6.165)
-    ;   dr_cpu_last('-march=', Xs, A3), dr_arm_exts(A3, A30, Es3), dr_arm_march_ok(A3) -> dr_arm_exts_net(Es3, A30, none, Es3n), findall(arm(A30, E3), member(E3, Es3n), Fl)
-    ;   \+ dr_cpu_last('-march=', Xs, _), dr_cpu_last('-mcpu=', Xs, C3), dr_cpu_mcpu_exts(C3, C30, A30, Es3), dr_arm_mcpu_ok(C3) -> dr_arm_exts_net(Es3, A30, C30, Es3n), findall(armc(C30, A30, E3), member(E3, Es3n), Fl)   % -mcpu=CPU+EXT's over the CPU's (1.6.165)
+    ;   dr_cpu_last('-march=', Xs, A3), dr_arm_exts(A3, A30, Es3), dr_arm_march_ok(A3) -> dr_arm_exts_net(Es3, A30, none, Fl)
+    ;   \+ dr_cpu_last('-march=', Xs, _), dr_cpu_last('-mcpu=', Xs, C3), dr_cpu_mcpu_exts(C3, C30, A30, Es3), dr_arm_mcpu_ok(C3) -> dr_arm_exts_net(Es3, A30, C30, Fl)   % -mcpu=CPU+EXT's over the CPU's (1.6.165)
     ;   Fl = [] ),
     nb_setval('$ccl_cpu_flags', Fl),
     ( memberchk(cpu('-mno-fmv'), Options) -> nb_setval('$ccl_no_fmv', yes) ; nb_setval('$ccl_no_fmv', no) ).   % clang's buffer with no function multiversioning's line (1.6.183, pp_fmv/0)
@@ -452,16 +452,26 @@ dr_arm_ext_ok(A0, E) :- catch(ensure_loaded(library(ccl_cpuflags)), _, fail), ca
 %% THE EXTENSIONS THAT A LIST LEAVES ON (1.6.214; LLVM's AArch64::ExtensionSet; library/ccl_armdeps.pl, clang's own answers): `+E'
 %% turns E on and what E needs, `+noX' turns X off and what needs X, and the macros are those of the set at the end over the
 %% architecture's or the CPU's: `cortex-a53+sve2+nosve' has no `__ARM_FEATURE_SVE2', `cortex-a710+nosve2+sve2' has it, `+sve+nofp+fp'
-%% `__ARM_FP' and no SVE. Each extension's change alone stood, the last one's of a name. Dr_arm_exts_net/4 gives the extensions in the
-%% order of their lines: the base's that are off, then those that are on, one that others need before them
-dr_arm_exts_net(Es, _, _, Es) :- Es = [_], !.
-dr_arm_exts_net(Es, A, C, Ns) :- catch(ensure_loaded(library(ccl_armdeps)), _, fail), !, findall(E, ( ccl_arm_deps(E, _), dr_arm_ext_base(A, C, E) ), B0),
-    dr_arm_exts_on(Es, B0, On), findall(K-No, ( member(X, B0), \+ memberchk(X, On), atom_concat(no, X, No), ccl_arm_ext(A, No, _), ccl_arm_deps(X, D), length(D, K) ), Offs0),
-    findall(K-E, ( member(E, On), \+ memberchk(E, B0), ccl_arm_ext(A, E, _), ccl_arm_deps(E, D), length(D, K0), K is -K0 ), Ons0), keysort(Offs0, Offs), keysort(Ons0, Ons), append(Offs, Ons, Ks), findall(E, member(_-E, Ks), Ns).
-dr_arm_exts_net(Es, _, _, Es).
-dr_arm_ext_base(A, C, E) :- ( ccl_arm_ext(A, E, '') -> true ; C \== none, catch(ccl_arm_cpu_ext(C, E), _, fail), \+ catch(ccl_arm_cpu_ext_macro(C, E, _, _), _, fail), once(ccl_arm_ext_macro(A, E, _, _)) ), !.
+%% `__ARM_FP' and no SVE. Each extension's change alone stood, the last one's of a name. Dr_arm_exts_net/4 gives the macros of the set,
+%% `mac(Name, Body)', in the order of their lines: those that go with an extension of the base's that is off, but one that an extension
+%% that is on gives, then those of the extensions that are on, one that others need before them, but one that a base's extension
+%% that is off has a part in (bf16's of `__ARM_FEATURE_SVE_BF16')
+dr_arm_exts_net([E], A, C, Fl) :- !, ( C == none -> Fl = [arm(A, E)] ; Fl = [armc(C, A, E)] ).
+dr_arm_exts_net(Es, A, C, Fl) :- catch(ensure_loaded(library(ccl_armdeps)), _, fail), !, findall(E, ( ccl_arm_deps(E, _), dr_arm_ext_base(A, C, E) ), B0),
+    dr_arm_exts_on(Es, B0, On), findall(X, ( member(X, B0), \+ memberchk(X, On) ), Off), ( C == none -> F = arm(A, E0) ; F = armc(C, A, E0) ),
+    findall(K-X, ( member(X, Off), ccl_arm_deps(X, D), length(D, K) ), Offs0), keysort(Offs0, Offs), findall(K-E, ( member(E, On), \+ memberchk(E, B0), ccl_arm_deps(E, D), length(D, K0), K is -K0 ), Ons0), keysort(Ons0, Ons),
+    findall(mac(N, T), ( member(_-X, Offs), atom_concat(no, X, E0), pp_cpu_flag_line(F, N, T), \+ ( member(E, On), once(ccl_arm_ext_macro('armv8-a', E, N, _)) ) ), M1),
+    findall(mac(N, T), ( member(_-E0, Ons), pp_cpu_flag_line(F, N, T), \+ ( member(X, Off), \+ once(ccl_arm_ext_macro('armv8-a', E0, N, _)), atom_concat(no, X, NX), once(ccl_arm_ext_macro(_, NX, N, '$undef')) ) ), M2), append(M1, M2, Fl).
+dr_arm_exts_net(Es, A, C, Fl) :- findall(X, ( member(E, Es), ( C == none -> X = arm(A, E) ; X = armc(C, A, E) ) ), Fl).
+dr_arm_ext_base(A, C, E) :- ( ccl_arm_ext(A, E, '') -> true ; C \== none, catch(ensure_loaded(library(ccl_cpumacros)), _, fail), once(ccl_arm_ext_macro(A, E, _, _)), \+ ( ccl_arm_ext_macro(A, E, N, T), \+ ccl_cpu_macro(aarch64, mcpu, C, N, T) ) ), !.
 dr_arm_exts_on([], On, On).
-dr_arm_exts_on([E|Es], On0, On) :- ( atom_concat(no, X, E), ccl_arm_deps(X, Ds) -> findall(O, ( member(O, On0), \+ memberchk(O, Ds) ), On1) ; findall(G, ( ccl_arm_deps(G, Ds), memberchk(E, Ds) ), Gs), append(On0, [E|Gs], On2), sort(On2, On1) ), dr_arm_exts_on(Es, On1, On).
+dr_arm_exts_on([E|Es], On0, On) :- ( atom_concat(no, X, E), ccl_arm_deps(X, _) -> dr_arm_exts_drop([X], On0, On1) ; findall(G, dr_arm_ext_needs(E, G), Gs), append(On0, [E|Gs], On2), sort(On2, On1) ), dr_arm_exts_on(Es, On1, On).
+%% ... off with X all that its list names, and with each of them what its own names: `+crypto+nosha2' has no AES, as crypto's end takes both
+dr_arm_exts_drop([], On, On).
+dr_arm_exts_drop([X|Xs], On0, On) :- ccl_arm_deps(X, Ds0), ( X == fp -> Ds = [simd|Ds0] ; Ds = Ds0 ), findall(D, ( member(D, Ds), D \== X, memberchk(D, On0) ), Gone), findall(O, ( member(O, On0), \+ memberchk(O, Ds) ), On1), append(Gone, Xs, Ys), dr_arm_exts_drop(Ys, On1, On).
+%% ... what `+E' turns on: each extension whose features are among E's own, and the floating point and NEON where E ends with them
+dr_arm_ext_needs(E, G) :- ccl_arm_ext('armv8-a', E, Fe), atomic_list_concat(Es, ',', Fe), ccl_arm_deps(G, Ds), G \== E, ccl_arm_ext('armv8-a', G, Fg),
+    ( Fg == '' -> memberchk(G, [fp, simd]), memberchk(E, Ds) ; atomic_list_concat(Gs, ',', Fg), \+ ( member(X, Gs), \+ memberchk(X, Es) ) ).
 %% A CPU'S NAME THAT CLANG DOES NOT KNOW IS REFUSED IN ITS WORDS (1.6.126; library/ccl_cpus.pl, clang 23's own lists, loaded at a
 %% run's first CPU flag): `-march=nosuch' and `-mtune=nosuch' on x86-64 are `unknown target CPU 'nosuch'' with the note of
 %% the valid names in clang's order, and `-mcpu=nosuch' on aarch64 `unsupported argument 'nosuch' to option '-mcpu=''. The

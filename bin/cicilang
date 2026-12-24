@@ -94,6 +94,14 @@ while [ -n "$_rsp" ] && [ "$_rn" -lt 20 ]; do
     printf " '%s'" "$(printf '%s' "$_a" | sed "s/'/'\\\\''/g")"; done); eval "set -- $_rw"
   for _a in "$@"; do case "$_a" in (@?*) [ -f "${_a#@}" ] && _rsp=1 ;; esac; done
 done
+# TWO -arch FLAGS ON AN APPLE TARGET ARE A UNIVERSAL BINARY (1.6.214; clang's Darwin driver, one compile an architecture and a file, and
+# `lipo -create'): the command runs once for each architecture of each input, and the outputs are the slices of one file, whose header
+# this script writes, as lipo's -- x86-64's at a page of 4096 and arm64's of 16384, arm64's last. It was refused by name
+_archs=""; _p=""; _fatt=$(uname -s 2>/dev/null); for _a in "$@"; do case "$_p" in (-arch) case " $_archs " in (*" $_a "*) ;; (*) _archs="$_archs $_a" ;; esac ;; (-target) _fatt="$_a" ;; esac; case "$_a" in (--target=*) _fatt="${_a#--target=}" ;; esac; _p="$_a"; done
+fat=""; case "$_archs" in (' '*' '*) [ -z "${CICILANG_FAT_ARCH:-}" ] && case "$_fatt" in (*apple*|*darwin*|Darwin) fat=1 ;; esac ;; esac
+for _a in $_archs; do case "$_a" in (x86_64|x86_64h|arm64|arm64e) ;; (*) fat="" ;; esac; done   # another name is the driver's to refuse
+sq() { printf " '%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+_fatv=""; _ins=""; [ -n "$fat" ] && for _a in "$@"; do _fatv="$_fatv$(sq "$_a")"; done
 inputs=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
@@ -323,7 +331,7 @@ while [ $# -gt 0 ]; do
     -g|-g[23]|-ggdb|-ggdb[23]|-gdwarf*|-gfull|-glldb|-gsce) gdbg="debug," ;;   # -g: the line tables (0.128), the variables, their types and the blocks (0.130)
     --target=*) opts="$opts target($(q "${1#--target=}")),"; tgt=1 ;;   # another machine (0.131): clang's spelling, both of them
     -target) need "$@"; shift; opts="$opts target($(q "$1")), target_sep,"; tgt=1 ;;   # ... its spelling, for clang's words of an option that it overrides (1.6.174)
-    -arch) need "$@"; shift; opts="$opts arch($(q "$1")),"; tgt=1 ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
+    -arch) need "$@"; shift; [ -n "${CICILANG_FAT_ARCH:-}" ] && [ "$1" != "$CICILANG_FAT_ARCH" ] || opts="$opts arch($(q "$1")),"; tgt=1 ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
     -fdebug-macro) dmac="debug_macro," ;;   # the macros in the debug information (0.134): with -g only, as clang
     -fno-debug-macro) dmac="" ;;
     -frtti) rtti="" ;;   # libc++ with RTTI, as clang++ has it (0.191); the last -frtti or -fno-rtti wins
@@ -346,10 +354,34 @@ while [ $# -gt 0 ]; do
     -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
     -f*|-pedantic|--pedantic|-pedantic-errors|--pedantic-errors|-no-pedantic|--no-pedantic|-g*) ;;   # a -f flag is the driver's to read (1.6.214, dr_fflags/1): accepted where it changes nothing, refused where clang knows it not
     -*) opts="$opts other($(q "$1"))," ;;   # the driver's to name (1.6.214, dr_other_words/1): clang's `unknown argument', or a flag of clang's that is not done
-    *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.h) [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && [ "$curx" != 'c++-header' ] && opts="$opts h_as_cpp($(q "$1"))," ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
+    *) if [ -n "${CICILANG_FAT_IN:-}" ] && [ "$1" != "$CICILANG_FAT_IN" ]; then shift; continue; fi; [ -n "$fat" ] && _ins="$_ins$(sq "$1")"   # another input's run of a universal binary
+      inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.h) [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && [ "$curx" != 'c++-header' ] && opts="$opts h_as_cpp($(q "$1"))," ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
   esac
   shift
 done
+if [ -n "$fat" ]; then
+  _k=""; case "$opts" in (*emit_llvm,*) _k=ir ;; (*assembly,*) _k=assembler ;; (*deps\(*print*) _k=dependencies ;; (*preprocess,*) _k=cpp-output ;; esac
+  [ -n "$_k" ] && { echo "$me: error: cannot use '$_k' output with multiple -arch options" >&2; exit 1; }
+  [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
+  _rc=0; eval "set -- $_ins"; for _f in "$@"; do [ -e "$_f" ] || { echo "$_f: error: no such file or directory" >&2; _rc=1; }; done; [ $_rc = 0 ] || exit 1
+  _t=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-fat.XXXXXX") || exit 1; trap 'rm -rf "$_t"' EXIT; _rc=0
+  be32() { printf "\\$(printf '%03o' $(($1 >> 24 & 255)))\\$(printf '%03o' $(($1 >> 16 & 255)))\\$(printf '%03o' $(($1 >> 8 & 255)))\\$(printf '%03o' $(($1 & 255)))"; }
+  # the file $1 out of the slices $_t/ARCH.o, the arm64 family's after the others
+  fatjoin() { _o="$1"; _fs=""; _n=0; for _a in $_archs; do case "$_a" in (arm*) ;; (*) _fs="$_fs $_a"; _n=$((_n + 1)) ;; esac; done; for _a in $_archs; do case "$_a" in (arm*) _fs="$_fs $_a"; _n=$((_n + 1)) ;; esac; done
+    { be32 3405691582; be32 $_n; _at=$((8 + 20 * _n)); for _a in $_fs; do case "$_a" in (arm*) _al=14 ;; (*) _al=12 ;; esac; _at=$(((_at + (1 << _al) - 1) >> _al << _al)); _sz=$(wc -c < "$_t/$_a.o")
+        for _w in $(od -An -tu4 -j4 -N8 "$_t/$_a.o"); do be32 "$_w"; done; be32 $_at; be32 $_sz; be32 $_al; _at=$((_at + _sz)); done; } > "$_t/fat"
+    _at=$((8 + 20 * _n)); for _a in $_fs; do case "$_a" in (arm*) _al=14 ;; (*) _al=12 ;; esac; _to=$(((_at + (1 << _al) - 1) >> _al << _al)); head -c $((_to - _at)) /dev/zero >> "$_t/fat"; cat "$_t/$_a.o" >> "$_t/fat"; _at=$((_to + $(wc -c < "$_t/$_a.o"))); done
+    cat "$_t/fat" > "$_o"; }
+  case "$opts" in
+    (*syntax_only,*) eval "set -- $_ins"; for _f in "$@"; do for _a in $_archs; do ( eval "set -- $_fatv"; CICILANG_FAT_ARCH=$_a CICILANG_FAT_IN=$_f "$0" "$@" ) || _rc=1; done; done ;;
+    (*compile_only,*) eval "set -- $_ins"; for _f in "$@"; do _o="$out"; [ -n "$_o" ] || { _o="${_f##*/}"; _o="${_o%.*}.o"; }; _ok=1
+        for _a in $_archs; do ( eval "set -- $_fatv"; case " $_fatv " in (*" '-MF'"*) ;; (*" '-MD' "*|*" '-MMD' "*) set -- "$@" -MF "${_o%.*}.d" -MT "$_o" ;; esac; CICILANG_FAT_ARCH=$_a CICILANG_FAT_IN=$_f CICILANG_FAT_OUT="$_t/$_a.o" "$0" "$@" ) || { _rc=1; _ok=""; }; done
+        [ -n "$_ok" ] && fatjoin "$_o"; done ;;
+    (*) for _a in $_archs; do ( eval "set -- $_fatv"; CICILANG_FAT_ARCH=$_a CICILANG_FAT_OUT="$_t/$_a.o" "$0" "$@" ) || _rc=1; done; [ $_rc = 0 ] && { fatjoin "${out:-a.out}"; chmod +x "${out:-a.out}"; } ;;
+  esac
+  exit $_rc
+fi
+[ -n "${CICILANG_FAT_OUT:-}" ] && out="$CICILANG_FAT_OUT"
 # THE ENVIRONMENT'S DIRECTORIES (1.6.176; clang's driver addDirectoryList): $CPATH's an -I directory each, after the command's -I and
 # -F ones, and $C_INCLUDE_PATH's -- $CPLUS_INCLUDE_PATH's in C++ -- a system directory each, after -iframework's; an empty name is
 # the working directory, and an empty variable names none. Neither was read: a Mac's Homebrew <libintl.h>, which the CI's

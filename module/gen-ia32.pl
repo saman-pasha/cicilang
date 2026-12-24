@@ -61,7 +61,7 @@ sub base { my ($e) = @_; $e =~ s/^const //; my %m = ('float' => 'float', 'double
 sub isptr { $_[0] =~ /\*$/ }
 
 # ---- a function that calls NAME: its operands through pointers, one an argument a line
-my $SEQ = 0;
+my @INC = ('-include', 'x86intrin.h');   # the builtins that a header declares
 sub fn { my ($n, $id, $k) = @_; my @p = @{$par{$n}}; my (@ps, @as);
   for my $i (0 .. $#p) { my $t = $p[$i];
     if (defined $k->{$i}) { push @as, $k->{$i}; next }
@@ -73,7 +73,7 @@ sub fn { my ($n, $id, $k) = @_; my @p = @{$par{$n}}; my (@ps, @as);
 sub check { my ($jobs) = @_; my (@ok, @why); my $CH = 20000;
   for (my $b = 0; $b < @$jobs; $b += $CH) { my $e = $b + $CH - 1; $e = $#$jobs if $e > $#$jobs; my ($s, $l, @at) = ('', 1);
     for my $j ($b .. $e) { my $t = fn($jobs->[$j][0], "f$j", $jobs->[$j][1]); my $c = () = $t =~ /\n/g; $at[$_] = $j for $l .. $l + $c - 1; $s .= $t; $l += $c; $ok[$j] = 1 }
-    my $f = put('v.c', $s); for (sh($C, @TR, '-fsyntax-only -ferror-limit=0', @F, $f, '2>&1')) { if (/v\.c:(\d+):\d+: error: (.*)/ && defined $at[$1]) { $ok[$at[$1]] = 0; $why[$at[$1]] //= $2 } } }
+    my $f = put('v.c', $s); for (sh($C, @TR, @INC, '-fsyntax-only -ferror-limit=0', @F, $f, '2>&1')) { if (/v\.c:(\d+):\d+: error: (.*)/ && defined $at[$1]) { $ok[$at[$1]] = 0; $why[$at[$1]] //= $2 } } }
   return (\@ok, \@why) }
 use Storable qw(store retrieve); my $state = $ENV{STATE} // ''; my $st = $state ne '' && -f $state ? retrieve($state) : undef;
 # ---- the arguments that must be constants: the fewest of the integers whose constants clang takes
@@ -96,7 +96,7 @@ store([\%const, \%vals, \%left], $state) if $state ne '' && !$st;
 my %feat;
 { my @jobs; for my $n (@N) { my $k = {}; if ($const{$n}) { for my $i (keys %{$const{$n}}) { my @v = sort { $a <=> $b } keys %{$vals{$n}{$i} || {}}; $k->{$i} = @v ? $v[0] : 0 } } push @jobs, [$n, $k] }
   my ($ok) = check(\@jobs); my $s = "void f(void) {\n" . join('', map { my $t = fn($jobs[$_][0], 'f', $jobs[$_][1]); $t =~ s/^void f\((.*?)\) \{ (?=\S*(?: = )?\w+\(\n)//s; my $ps = $1; $ps = $ps eq 'void' ? '' : join('', map { "$_; " } split /, (?=__typeof__)/, $ps); "{ $ps$t" } grep { $ok->[$_] } 0 .. $#jobs) . "}\n";   # an error of the read would keep all from the code generation, and one of a function's the next functions
-  my $f = put('t.c', $s); for (sh($C, @TR, '-c -o /dev/null -ferror-limit=0', $f, '2>&1')) { $feat{$1} = $2 if /error: '(__builtin_ia32_\w+)' needs target feature (\S+)/ } }
+  my $f = put('t.c', $s); for (sh($C, @TR, @INC, '-c -o /dev/null -ferror-limit=0', $f, '2>&1')) { $feat{$1} = $2 if /error: '(__builtin_ia32_\w+)' needs target feature (\S+)/ } }
 # ---- the IR
 my %body; my %decl;
 { my @jobs;
@@ -105,14 +105,16 @@ my %body; my %decl;
     if ($none) { $left{$n} = 'no constant is taken'; next }
     if (@i > 2 || @combos > 4096) { $left{$n} = 'too many constants'; next }
     push @jobs, [$n, $_, \@i] for @combos }
-  my $CH = 8000; for (my $b = 0; $b < @jobs; $b += $CH) { my $e = $b + $CH - 1; $e = $#jobs if $e > $#jobs; my $s = '';
-    $s .= fn($jobs[$_][0], "f$_", $jobs[$_][1]) for $b .. $e; my $f = put('i.c', $s);
+  my $CH = 8000; for (my $b = 0; $b < @jobs; $b += $CH) { my $e = $b + $CH - 1; $e = $#jobs if $e > $#jobs; my ($s, $l, @at) = ('', 1);
+    for my $j ($b .. $e) { next if $left{$jobs[$j][0]}; my $t = fn($jobs[$j][0], "f$j", $jobs[$j][1]); my $c = () = $t =~ /\n/g; $at[$_] = $j for $l .. $l + $c - 1; $s .= $t; $l += $c } my $f = put('i.c', $s);
     my ($cur, @ls);
-    for (sh($C, @TR, '-O1 -Xclang -disable-llvm-passes -Xclang -relaxed-aliasing -S -emit-llvm -o -', @F, $f, "2>$T/i.err |", $OPT, '-S -passes=mem2reg')) {
+    for (sh($C, @TR, @INC, '-O1 -Xclang -disable-llvm-passes -Xclang -relaxed-aliasing -S -emit-llvm -o -', @F, $f, "2>$T/i.err |", $OPT, '-S -passes=mem2reg')) {
       if (/^define .*? \@f(\d+)\((.*)\)/) { $cur = $1; @ls = (); next }
       if (/^\}/ && defined $cur) { take($jobs[$cur], [@ls]); undef $cur; next }
       if (defined $cur) { push @ls, $_ if /\S/; next }
-      if (/^(declare .*? \@([\w.]+)\(.*?\))(?: |$)/) { my ($d, $n) = ($1, $2); $d =~ s/ (?:immarg|noundef|captures\(\w+\)|readonly|writeonly|nocapture|dead_on_unwind|noalias)(?=[,) ])//g; $decl{$n} = $d } } } }
+      if (/^(declare .*? \@([\w.]+)\(.*?\))(?: |$)/) { my ($d, $n) = ($1, $2); $d =~ s/ (?:immarg|noundef|captures\(\w+\)|readonly|writeonly|nocapture|dead_on_unwind|noalias)(?=[,) ])//g; $decl{$n} = $d } }
+    # an error of the code generation, a feature that no flag here gives: its builtin goes, and the chunk is asked again
+    open(my $ef, '<', "$T/i.err"); my $bad = 0; while (<$ef>) { if (/i\.c:(\d+):\d+: error: (.*)/ && defined $at[$1]) { $left{$jobs[$at[$1]][0]} = $2; $bad = 1 } } close $ef; if ($bad) { $b -= $CH; next } } }
 sub take { my ($j, $ls) = @_; my ($n, $k, $i) = @$j; my @p = @{$par{$n}}; my (%m, $np); $np = 0;
   my @out; my $res = '';
   for my $x (0 .. $#p) { next if defined $k->{$x}; $m{'%' . $np} = isptr($p[$x]) ? "%a$x" : "\@$x"; $np++ } my $rp = $ret{$n} ne 'void' ? '%' . $np : ''; my $nt = 0;

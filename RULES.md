@@ -1342,6 +1342,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing, a `-mcpu=` on x86 was dropped, and `cortex-a72+crypto` was a CPU's name that LLVM did not know, its generic
   CPU taken. The driver hands `--cpu=NAME` and `--features=+a,+b` to the embedded LLVM, whose topic names the default
   and the checks.
+- SEVERAL EXTENSIONS AND SEVERAL FEATURE FLAGS ARE ONE SET (1.6.214; LLVM's AArch64::ExtensionSet and clang's initFeatureMap): on
+  aarch64 `+E` turns on E and what E needs and `+noX` turns off X and what needs X, in the list's order, and the macros are those of
+  the set at the end over the architecture's or the CPU's (`dr_arm_exts_net/4`, over library/ccl_armdeps.pl, clang's own answers to
+  each pair by `module/gen-armdeps.pl`): `cortex-a53+sve2+nosve` has no `__ARM_FEATURE_SVE2`, `cortex-a710+nosve2+sve2` has it, and
+  `+sve+nofp+fp` has `__ARM_FP` and no SVE, where each extension's change alone stood. On x86-64 a feature's last flag alone counts
+  (`dr_x86_net/2`: `-msse4.2 -mno-sse4.2` turns on nothing), and `__POPCNT__`, `__CRC32__` and `__XSAVE__`, which SSE4.2 and AVX bring,
+  go with them, `-mno-popcnt`'s before or after (`pp_cpu_flag_derived/3`). `neon` and `noneon` have clang's word, `[no]neon is not
+  accepted as modifier, please use [no]simd instead`, said twice for -mcpu=. Fixture topic `exts`; sixty lists of chance were clang's
+  but one. (1.6.214)
 - AN x86-64 FEATURE FLAG AND AN aarch64 EXTENSION OF `-march=` ARE CLANG'S (1.6.164; `library/ccl_cpuflags.pl`, written by
   `module/gen-cpuflags.sh` from clang 23's `-###` and `-E -dM`, loaded at a run's first such flag; `dr_x86_flag/2`,
   `dr_cpu_arm_arch/2`, `dr_arm_exts/3`, `pp_cpu_flag_macro/2`): each -m flag is `cpu(F)` beside its `link(F)`, and the 223 of
@@ -1611,10 +1620,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `arch(A)`, `dr_arch_opts/2`): x86_64, x86_64h, arm64 or arm64e in place of the arch of the command's Apple triple or of a Mac
   host's, an x86 iOS its simulator, and the macros of the triple so made; on any other target clang's `unsupported option '-arch'
   for target 'T'`, a name that clang does not know `invalid arch name '-arch N'`, aarch64 among them, each before the deploy's
-  words; clang's 32-bit names, i386 and the armv ones, are refused by name, `not lowered yet: -arch i386, a 32-bit architecture`,
-  and two `-arch`, a universal binary of two builds and lipo, `not lowered yet: two -arch flags, a universal binary`. It was
-  `unknown argument: '-arch'`. The driver gate's checks of eight commands' words and macros against clang's and of the two
-  refusals. (1.6.186) IN CLANG'S ORDER (1.6.187; the mac job over 1.6.186 and the probes beside it): on a target that is no Apple
+  words; clang's 32-bit names, i386 and the armv ones, are refused by name, `not lowered yet: -arch i386, a 32-bit architecture`.
+  It was `unknown argument: '-arch'`. The driver gate's checks of eight commands' words and macros against clang's and of the
+  refusals. (1.6.186) TWO `-arch` ARE A UNIVERSAL BINARY (1.6.214; clang's Darwin driver; `bin/cicilang`'s `fat`): the command runs
+  once for each architecture of each input, its words said for each as clang's are, and the script writes the file that `lipo
+  -create` does -- the header of big-endian words, each slice's CPU type and subtype out of its Mach-O header, x86-64's slice at a
+  multiple of 4096 and arm64's of 16384, arm64's last; byte for byte llvm-lipo's --; `-MD` names the one object; and an output that
+  no universal file has is clang's `cannot use 'assembler' output with multiple -arch options`, `ir`, `cpp-output` and
+  `dependencies` alike. No LLVM binary runs. It was refused by name. IN CLANG'S ORDER (1.6.187; the mac job over 1.6.186 and the probes beside it): on a target that is no Apple
   system's each `-arch` is its own `unsupported option`, whatever its name, a 32-bit name's and two flags' among them -- one
   name that clang does not know was `invalid arch name`, and two flags a universal binary refused by name --; on an Apple
   system's each name that clang does not know is its own `invalid arch name`, in the command's order, before any refusal by
@@ -27557,8 +27570,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the host CPU's name gives the instructions of its features -- the copy that took them away was caught by nothing; they stay,
   as clang passes them, for a host whose features its CPU's name does not give (a virtual machine that hides AVX-512) --; on an
   aarch64 Linux host `-mcpu=native`'s macros are the host CPU's name's, not the features that clang reads from the host; and
-  `-mcpu=CPU+EXT+EXT`'s macros apply each extension's change over the CPU in turn, each computed over the CPU alone (over the
-  CPU with EXT for a `noEXT`), where clang computes the whole set once.
+  a lone `-mcpu=CPU+noEXT`'s macros are the change over the CPU with EXT: `cortex-a715+nobti` takes
+  `__ARM_FEATURE_BTI` away, which clang keeps, its driver giving `-bti` to no CPU that has it by its name.
 - AN OVER-ALIGNED new BELOW macOS 10.13, WHAT 1.6.165 LEAVES (the C++ desugaring's topic): the first fault is clang++'s words
   and its note since 1.6.165, and its later faults -- a new-expression's deallocation function after its allocation function,
   each later new and delete of the unit -- are not said, the run stopping at the first;
