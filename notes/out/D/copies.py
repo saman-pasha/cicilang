@@ -401,3 +401,54 @@ _M = {
  'D294': ("nb_setval('$ccl_cr_tps', []), ccl_cr_items(Is, [], File) ; true ).", "nb_setval('$ccl_cr_tps', []) ; true )."),
 }
 COPIES = [(i, f, _M[i][0], _M[i][1], x, w) if i in _M else (i, f, o, n, x, w) for i, f, o, n, x, w in COPIES]
+# ... the missed ones of the chain of 1.6.209, answered (1.6.214): a guard that another rule stands for now is out, each other has a fixture that catches it
+_OUT = ('D4', 'D44', 'D73', 'D99', 'D191', 'D194', 'D195', 'D248', 'D285')
+COPIES = [c for c in COPIES if c[0] not in _OUT]
+_T = {
+ 'D27': (None, None, ['vlaoper1.c', 'vlaoper2.c']), 'D28': (None, None, ['vlaptr4.c']), 'D45': (None, None, ['strayitem6.cpp']), 'D64': (None, None, ['unevalcpp3.cpp']),
+ 'D72': ("length(Vs, N), Vs = [V|_], dr_unseq_from(V, C), \\+ ( member(W, Vs), \\+ dr_unseq_from(W, C) ), !,", "length(Vs, N), !,", ['seqmac3.c']),
+ 'D77': (None, None, ['forstep1.c', 'forstep2.cpp']), 'D80': (None, None, ['pragmaop1.c']), 'D85': (None, None, ['seqcpp5.cpp']), 'D101': (None, None, ['casename1.c']),
+ 'D119': (None, None, ['membername10.cpp']), 'D130': ("( catch(dr_tok_file(F, Ts), _, fail), member(tok(id, N, L2), Ts), integer(L2), L2 >= L1, L2 =< L0 -> L = L2 ; L = L1 )", "L = L1", ['asserterr1.c']),
+ 'D141': ("memberchk(F, [say, sub_zero, nd, dep_other, eq_sign, noproto_args,", "memberchk(F, [say, sub_zero, nd, dep_other, eq_sign,", ['noproto1.c']),
+ 'D183': ("['expected ''while'' in do/while loop']) :- ( V = tok(p, '}', _) ; V = tok(p, ';', _) ),", "['expected ''while'' in do/while loop']) :- fail, ( V = tok(p, '}', _) ; V = tok(p, ';', _) ),", ['dowhile2.c', 'cstop2.c']),
+ 'D221': ("cpp_base_scope(C, B) :- nb_current('$cpp_reg_base', [R|Rs]),", "cpp_base_scope(C, B) :- fail, nb_current('$cpp_reg_base', [R|Rs]),", ['cppbase1.cpp', 'classtarg2.cpp']),
+ 'D188': (None, None, ['jumpend1.c']), 'D189': (None, None, ['dowhile2.c']), 'D207': (None, None, ['chaincmp4.cpp']), 'D261': (None, None, ['speccombo1.c', 'speccombo12.cpp']),
+ 'D297': (None, None, ['redecl5.cpp']), 'D298': ("ccl_cr_same_type(T0, T) :- ( T0 == T -> true ; ccl_ool_plain(T0), ccl_ool_plain(T) ->", "ccl_cr_same_type(T0, T) :- ( T0 == T -> true ; ccl_ool_plain(T0), ccl_ool_plain(T) -> fail ; T0 == none ->", ['redecl4.cpp']),
+}
+COPIES = [(i, f, _T[i][0] or o, _T[i][1] or n, _T[i][2], w + (' (caught by the driver gate, its check of test/c/pragmalines.c, the pragma lines of -E)' if i == 'D80' else '')) if i in _T else (i, f, o, n, x, w) for i, f, o, n, x, w in COPIES]
+_E = 'library/ccl_cpp_eval.pl'; _K = 'library/ccl_cpp_class.pl'; _RC = 'library/ccl_recover.pl'; _CK = 'library/ccl_check.pl'; _CP = 'library/ccl_cpp.pl'
+_N2 = [
+ (_E, "cpp_eval_fn(F, Params, Ss) :- '$cpp_early'(F,", None, ['latebound7.cpp', 'latebound8.cpp', 'latebound9.cpp', 'latebound10.cpp'], "a function of arithmetic is evaluated while the classes are registered"),
+ (_E, "cpp_early_form(for(L, I, C, S, B0), Y) :- !,", "cpp_early_form(for(L, I, C, S, B0), Y) :- fail,", ['latebound7.cpp', 'latebound8.cpp', 'latebound9.cpp', 'latebound10.cpp', 'latebound12.cpp'], "its for as the walk writes one"),
+ (_CP, "cpp_names_nothing(N), \\+ catch('$cpp_sinit'(_, N, _), _, fail), !.", "cpp_names_nothing(N), !.", ['classtarg1.cpp', 'latebound7.cpp', 'latebound8.cpp', 'latebound9.cpp'], "a class's constant as a template's argument"),
+ (_K, "nb_setval('$cpp_reg_base', [C-Base|RB0]),", "nb_setval('$cpp_reg_base', [C-none|RB0]),", ['classtarg1.cpp', 'classtarg2.cpp'], "a base's constant while the class's members are typed"),
+ (R, "ir_vla_operand(E) :- ( E = deref(_) ; E = index(_, _) ), !,", "ir_vla_operand(E) :- fail, !,", ['vlaoper1.c', 'vlaoper2.c'], "sizeof's operand of a variable length array's type is evaluated"),
+ (R, "ir_vm_raw(T) :- ir_vm_typeof(T, _), !.\n", "", ['vlaoper1.c', 'vlaoper2.c', 'vlaoper3.c'], "a typeof's operand in a cast, a sizeof and a typedef"),
+ (R, "ir_vm_eval(T0, T) :- ir_vm_typeof(T0, E), !, ir_vm_operand(E, T).\n", "", ['vlaoper2.c', 'vlaoper3.c'], "a typeof's operand is evaluated"),
+ (S, "\\+ ( ccl_lang(c), ir_is_vm(X0) )", "true", ['vlaoper2.c', 'vlaoper3.c'], "a typeof of a variable length array's type keeps its expression"),
+ (R, "ir_vm_spec(Base, Vs, Vs1) :- Vs = [_, _|_],", "ir_vm_spec(Base, Vs, Vs1) :- fail, Vs = [_, _|_],", ['vlaoper3.c'], "a typeof's bounds once for a declaration's declarators"),
+ (R, "ir_sub_zero(B, TB) :- (", "ir_sub_zero(B, TB) :- fail, (", ['zerosub1.c'], "a difference of pointers to what has no size"),
+ (_CK, "ck_c_bound_text(vla(V), K) :- !,", "ck_c_bound_text(vla(V), K) :- fail,", ['vlatext1.c', 'zerosub1.c'], "a variable length array's bound in a type's words"),
+ (_CK, "( P > 15 -> atomic_list_concat(['(', Op, AT, ')'], T) ;", "( fail -> atomic_list_concat(['(', Op, AT, ')'], T) ;", ['vlatext1.c'], "a unary operator's parentheses in a bound's words"),
+ (D, "( ccl_lang(cpp) -> dr_lex_cpp_words(St1, St), \\+ dr_lex_cpp_only(St) ; St = St1 )", "( ccl_lang(cpp) -> St = St1, \\+ dr_lex_cpp_only(St) ; St = St1 )", ['strayitem7.cpp'], "C++'s words before a token that fits no place"),
+ (S, "X = base(_, _), catch(ccl_dependent_type(X), _, fail), !.", "fail, !.", ['unevalcpp3.cpp'], "a dependent type in an operand that is not evaluated"),
+ (D, "K == p, memberchk(V, ['(', ')']), I1 is I + D, dr_unseq_side(", "fail, I1 is I + D, dr_unseq_side(", ['seqmac3.c'], "a modification's own operand through its parentheses"),
+ (R, "ir_inc_node(assign('=', A, B), W) :- catch(ccl_type_of(A, T), _, fail),", "ir_inc_node(assign('=', A, B), W) :- fail, catch(ccl_type_of(A, T), _, fail),", ['incuse28.c'], "a record declared only assigned to another type's object"),
+ (R, "PN = anon ), F = id(Fn),", "PN = anon ), fail, F = id(Fn),", ['incuse28.c'], "... handed to another type's parameter"),
+ (_RC, "ir_rc_inc_site(Site, X, T, E0, E) :- ccl_lang(c),", "ir_rc_inc_site(Site, X, T, E0, E) :- fail, ccl_lang(c),", ['incuse28.c'], "... returned and in an initializer"),
+ (_RC, "-> ir_fail(switch_operand(XA)) ; true )", "-> true ; true )", ['incuse28.c'], "... a switch's operand"),
+ (R, "ir_c_cast_check(T, _, _) :- ir_inc_type(T, N), !,", "ir_c_cast_check(T, _, _) :- fail, ir_inc_type(T, N), !,", ['incuse29.c'], "a cast to a record declared only"),
+ (_RC, "ir_rc_rx(stmt_expr(block(Is)), Q) :- ccl_lang(c),", "ir_rc_rx(stmt_expr(block(Is)), Q) :- fail, ccl_lang(c),", ['incuse29.c'], "a statement expression's value over one"),
+ (R, "( ccl_lang(c), nb_current('$ir_rec', yes) -> catch(ir_type_refuse(incomplete_var(W)), E, true), ir_rc_note(E) ;", "( fail -> true ;", ['incuse27.c'], "a parameter of one, the body walked on"),
+ (_RC, "ccl_rc_to_semi([T|R], R0), ( R0 = [tok(p, ';', _)|_] -> R1 = R0 ; R1 = [tok(p, ';', L)|R0] ), append(Pre, [V, tok(kw, while, L),", "R1 = [tok(p, ';', L), T|R], append(Pre, [V, tok(kw, while, L),", ['dowhile2.c'], "what follows a do with no while is skipped"),
+ (D, "( V = tok(p, '}', _) ; V = tok(p, ';', _) ), \\+ ccl_lang(cpp), dr_syn_stack(V, P, St, H, [do|_], _),", "V = tok(p, '}', _), \\+ ccl_lang(cpp), dr_syn_stack(V, P, St, H, [do|_], _),", ['dowhile1.c', 'dowhile2.c'], "a do's body of one statement"),
+ (D, "dr_syn_pop_brace([B|St], St1) :- dr_syn_brace(B), !, St1 = St.", "dr_syn_pop_brace([B|St], St) :- dr_syn_brace(B), !.", ['dowhile1.c', 'dowhile2.c'], "a block's `}' in a do is not the do's"),
+ (D, "dr_typo_stmt(p-')', Item) :- append(", "dr_typo_stmt(p-')', Item) :- fail, append(", ['typostmt1.c'], "a misspelled word after a condition's head"),
+ (D, "dr_typo_stmt(p-':', Item) :- append(", "dr_typo_stmt(p-':', Item) :- fail, append(", ['typostmt1.c'], "... after a case's and a label's colon"),
+ (R, "catch(ir_ends(S), _, fail), \\+ ir_continues(S) ->", "fail ->", ['seqstep1.c'], "a for's step that no path reaches has no sequence word"),
+ (R, "ir_us_visit(E) :- ccl_lang(cpp), ( E = cast(T, X) ; E = ccast(_, T, X) ), ir_us_lvalue(X),", "ir_us_visit(E) :- fail, ( E = cast(T, X) ; E = ccast(_, T, X) ), ir_us_lvalue(X),", ['seqcpp5.cpp'], "C++'s cast to void reads no lvalue"),
+ (S, "integer(L0), L0 >= L, L0 =< LE -> true ;", "L0 == L -> true ;", ['asserterr1.c'], "an assertion of several lines whose name has an error is no constant's too"),
+ (D, "\\+ ( dr_item_after(Ts, After),", "\\+ ( fail, dr_item_after(Ts, After),", ['strayitem9.c'], "a token that fits no place in a later item"),
+ (_RC, "( ccl_rc_to_close(R, ']', 0, R1) -> true ; ccl_rc_to_semi(R, R0),", "( ccl_rc_to_close(R, ']', 0, R1) -> true ; fail, ccl_rc_to_semi(R, R0),", ['strayitem9.c'], "a bound that nothing closes, with such a token"),
+]
+COPIES += [('D%d' % (428 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N2)]

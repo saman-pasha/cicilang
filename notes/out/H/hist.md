@@ -38,3 +38,49 @@ return -1; *buf = q;`, a road that frees what it stored, and a function that han
 strdup("a")) != NULL) { free(l); }` was `use after free`: the two roads of an `&&` were joined before the test. 600 programs by chance: none
 that is taken leaks or frees twice; one of them reads through a null pointer, which the check has never asked.
 
+**Round 1 after the pause: the merge of 1.6.213 and 1.6.214, and what the area's earlier rules had broken.** The merge kept main's mends of
+1.6.207 to 1.6.212. Holding the verdict of every C program of the repository (2,422) to 1.6.212's found two of `test/ccllib` that the earlier
+stages of this area refused, `borrows.c` and `borrows3.c`: a push of a local's text after one of static storage, `push(v, greek[1]); push(v,
+local);`, was `a borrow stored where it cannot be followed`, since the flow of `v->data[v->len++] = x` took the static text for a place that the
+next push stores in; and `push(v, s); push(v, "lit"); free(s);` over new memory s lost s's own state. A pointer to data that holds no pointer is
+no such place now (`ck_fs_read/3`), nor is a block of such data (`ck_fl2_deep_obj/3`). `flows6.c`; no fixture of the area had held a container of
+both.
+
+**The own fields of a local array's elements (H69) and of static storage in a function (H77, H78).** `struct V t[2]; t[0].data = strdup("ab"); ...
+free(t[0].data);` was `a borrow consumed: 't'`. The fields are own slots, as a global array's are since 1.6.128 (`ck_local_slots/4`), and the
+lowering frees what they hold where the scope ends (`ir_slot_drains/3`). The first form gave slots to every array of records, and valgrind then
+found a double free after `memmove(v, v + 1, ...)` and after an element's address handed to another unit: a walk of the function's body gives them
+only to an array whose every use it reads (`ck_local_arrays/1`, `ck_al/2`). A static local's record, array of records and object with a drop were
+`owner used before it was given anything`, `owner leaked` or `not lowered yet`; each is dropped after `main`, before the globals (`ir_sdrops_note/3`).
+Beside them a silent fault, old: `char *p = g.tag; g = tracked<int>("b", 1); puts(p);` over a global object read the dropped tag.
+
+**A union's own member (H80, H98).** `v.o = strdup("ab"); return 0;` was built, a leak, and `free(v.o); v.p[0]` a read of freed memory. The union has
+one state, the member that is live or freed, in a function whose every use of it is plain to see (`ck_un_objects/4`, `ck_un_form/5`); a join of
+two roads that differ knows nothing, since the program's tag tells (`union3.c`).
+
+**Pointers that name a place, and borrows through pointers to pointers (H66, H67, H68).** `struct buf *pv = &h.v; int *q = &pv->data[0]; growb(pv, 1);
+*q` read freed memory with no word, and so did the same through `(*pp)->data`, `(*c->pp)->data` and `c->b->data`. The first is the place itself,
+written out before the check's passes (`ck_const_places/2`); the others are told by their text where the function writes no part of it
+(`ck_far_note/4`, `ck_far_replaced/5`).
+
+**Elements and members that hold a borrow each (H36, H37, H38, H47, H74), and a constant loop (H111's `free(v[i])`).** A container, an array and a
+copied record had one key each for what they hold, so `v[1] = 0`, `v.pop_back()`, `m.erase(2)` let go of nothing. An element under a constant index,
+the last one pushed and a map's under a constant key have keys of their own (`ck_elem_key/2`, `ck_cont_op/4`), a copied record its members'
+(`ck_record_copied/5`), and a loop of eight passes at most over an array of pointers is walked pass by pass (`ck_unrolled/5`).
+
+**The library's stores and its pointers (H39, H40, H41, H55, H56, H65, H101, H104).** `std::transform`, `std::for_each`, `std::iter_swap`,
+`std::swap_ranges` and `std::ranges::copy` and `fill` put a local's address into a returned vector with no word; `r = b;` through a `char *&r` did so to
+the caller's pointer. `&m.find(1)->second`, `e.what()`, `v.front().data()` and `std::pmr::new_delete_resource()` were `plain pointer not consumed`, and so were 22
+of 79 functions of glibc that answer a pointer; `getpwnam_r`'s record and `scandir`'s list were followed by nobody. The guard of a block that the
+function stores into (`ck_block_stored/2`) was caught by no broken copy and refused `p->next = NULL; free(p);`: it is gone.
+
+**Temporaries, lists and chains of a type that has a drop (H75, H76, H79, H81).** `make(4);`, `make(4).val`, `len(make(3))`, `a + b + c`, `a = b = c` and `pair2
+a[2] = { { make(6), 7 }, ... };` were each refused. The reader gives such a value a name in a block around its full expression, with its drop
+(`ccl_dt_items/2`), a chain the clone of the inner object (`ccl_chain_value/2`), and a braced list its items' memory (`ck_owned_slots/4`). Five fixtures that
+held the refusals are gone: `test/c/safe/drop_temporary.c`, and `find_rvalue_key.c`, `holder_dropped_value.c`, `string_add_three.c` and `view_stored.c` of
+`test/ccllib/safe`.
+
+**A class template that its header only declares (H114).** `std::ctype<char>::classic_table()` was a syntax error in any program: `template <class T> class
+ctype;` alone, whose every use is a specialization, was no template's name in the header's summary (`ccl_template_name/2`), so `ctype <` was a comparison. `std::numpunct`
+and `std::codecvt` too. `fwdtmpl1.cpp`.
+

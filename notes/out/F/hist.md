@@ -62,3 +62,17 @@ F4, F7, F7c, F8: the places of a class's bases are the ABI's, computed as clang'
 And the places of a virtual base that another sub-object takes as its primary: the walk of 0.174 gave each taker its place as it met it, so a base met before its own taker was known had a claim
 at a place that it left. Four shapes, met by random hierarchies and by one check of each class's own roads beside the ABI's record (540 hierarchies, 1,589 places). Beside them a fault of 1.6.196's own, of area D and in the trunk since its first stage: no class of the program's
 over `std::istream` was built (`cannot_deduce('_InputIterator')`), since a member's definition by other words was asked of a library's template too, and made an instance over two names.
+
+ROUND 1 AFTER THE PAUSE. The trunk's 1.6.213 merged: 48 conflicts, the trunk's array captures kept for this area's, the narrowing of a list's items beside this area's copy-initialization, one line of the two merged wrong and found by discard1.cpp (a value thrown away).
+F201, F202, F204: an object by its path is the object for every pass after the desugaring: `int *p = &::v;` was refused by the safe part, `::tab[i]` no constant, `decltype(::gr) b = ::o;` a copy with no word.
+F203: a range that names what the loop's name hides: `for (int x : x)`, `for (auto [a, b] : a)` too.
+F205: a deprecated member by its class's whole path, in a function with a parameter of the name.
+F206: a braced list for a reference to a record. FOUND BESIDE, WRONG WITH NO WORD, in 1.6.212 too: `A g{x};` at file scope over `struct A { int a; int b = 4; int s(); };` had 0 in g.b; a local `const A &l{x};` read what stood in the members' bytes; `static A s{x};` was refused.
+F207: a local class's own type name beside a parameter of the function around it: `static_cast<t>(301)` a syntax error, `sizeof(t)` the parameter's.
+F208: a call by a path in the initializer of a local of the function's name, over a using-declaration.
+F209: an xvalue is moved from at each site: a block's static, an array's element, a comma, a conditional of two and of mixed arms, an element of an xvalue's array, a call through a pointer; each took the object's bytes, and both were destroyed.
+F210: a name by a path of a namespace that has it not, a function, an object, a template, an enumerator: each built with no word (13 of 15 forms of one file), refused now in clang++'s words with their notes. FOUND BESIDE, WRONG WITH NO WORD, in 1.6.212 too: `us::g(1)` over `namespace us { using a::g; }` beside ::g called ::g, and `a::v1::h(1)` through an inline namespace's name ::h.
+F211: a template whose own declaration names a member that the argument's type has not: over an enumeration it was taken, with no word, or refused.
+FOUND BESIDE, REFUSED AND VALID, in 1.6.212 too: an overloaded name and a function template's name as a value: `p = g;`, `return g;`, items, members, `new FP(g)`, `int (*p)(int) = h;` over a template; `double (*p)(int) = h;` over `T h(T)` built.
+FOUND BESIDE, NO END: `enum E : T` in a template beside another function's `typedef E T;` (test/c/group193/en4.cpp over cocolog 4.9.0, in 1.6.212's tree too): the underlying type asked itself.
+F28: a type written `typename T::P` in an instance is named by the instance's argument, and an error of a function template's instance has clang++'s notes of what asked it; the note stands once under two errors of one instance. Fixtures instnote1.cpp to instnote5.cpp.

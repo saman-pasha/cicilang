@@ -305,3 +305,23 @@ COPIES += [
 ("F310", "library/ccl_syntax.pl", "ccl_cls_key_enc(none), ccl_ns_path_now([]) -> AT1 = member", "ccl_cls_key_enc(none) -> AT1 = member", ["deppath1.cpp"], "... outside every namespace"),
 ("F311", "library/ccl_driver.pl", "Ls \\== [] -> last(Ls, L) ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).", "Ls \\== [] -> Ls = [L|_] ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).", ["nslack1.cpp"], "a function's last declaration"),
 ]
+
+COPIES += [
+("F312", "library/ccl_infer.pl", "( ccl_resolve_type(U0, base(_, [E0])), compound(E0), ccl_enum_spec(E0) -> U = base([], [int]) ; U = U0 )", "U = U0", ["enumcycle1.cpp"], "an enumeration's underlying type that resolves to an enumeration"),
+]
+COPIES += [
+("F313", "library/ccl_cpp_template.pl", "cpp_type(base(_, [typedef(scoped([X], N))]), _) :- atom(X), atom(N),", "cpp_type(base(_, [typedef(scoped([X], N))]), _) :- fail, atom(X), atom(N),", ["tmplsub6.cpp", "tmplsub7.cpp"], "an enumeration has no member type"),
+]
+COPIES += [
+("F314", "library/ccl_cpp_namespace.pl", "cpp_ns_lacks([global], N, Q) :- nb_current('$cpp_in_lib', no),", "cpp_ns_lacks([global], N, Q) :- fail, nb_current('$cpp_in_lib', no),", ["nslack5.cpp"], "a name that the global namespace has not"),
+]
+COPIES += [
+("F315", "library/ccl_cpp_deduce.pl", "( nb_setval('$cpp_making', M0), cpp_inst_failed(E, Name, F, TPs, B), throw(E) )", "( nb_setval('$cpp_making', M0), throw(E) )", ["instnote1.cpp", "instnote3.cpp", "instnote5.cpp"], "an error of an instance's body has the note of what asked it"),
+("F316", "library/ccl_driver.pl", "atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(", "atom(Name), fail -> true ; catch('$cpp_inst_err'(", ["instnote2.cpp", "instnote4.cpp"], "... by the function that the error stands in"),
+("F317", "library/ccl_driver.pl", "( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ) ), !,", "true ), !,", ["instnote3.cpp"], "... of the error's line"),
+("F318", "library/ccl_driver.pl", "( dr_wr_rparam(R2, P1) -> dr_wr_bound(P1, B1), atomic_list_concat([B1|Ps1], '::', N2) ; N2 = N )", "N2 = N", ["instnote1.cpp", "instnote2.cpp"], "a template's parameter by the instance"),
+("F319", "library/ccl_driver.pl", "W9 = spelled(Tx, _), dr_wr_member_type(Tx, C) ->", "W9 = spelled(Tx, _), fail, dr_wr_member_type(Tx, C) ->", ["instnote1.cpp"], "a member's type tells which declaration of the line"),
+]
+COPIES += [
+("F320", "library/ccl_cpp_overload.pl", "cpp_ctor_notes(call, C, _, []) :- nb_getval('$cpp_in_lib', no),", "cpp_ctor_notes(call, C, _, []) :- fail, nb_getval('$cpp_in_lib', no),", ["ctornote1.cpp"], "a class with a constructor template has the recovery's notes"),
+]

@@ -130,3 +130,17 @@
   and C++'s bounds of no integer. Clang++'s default warning of an unnamed class that a typedef names and that is no C struct.
 - THE BROKEN COPIES THAT NOTHING CAUGHT: the walk of a lexical stop over the file's own text (1.6.91) ran for -ast-dump alone since the other commands go on after an error; -ast-dump says their words now and that walk is gone
   (`dr_read_faulty/0`), D43, D46 and D49 with it.
+- A CONSTANT THAT A CLASS ASKS WHILE IT IS REGISTERED, `static_assert(f(1) == 2);`, `alignas(f(7))`, `T<f(2)> t;` and `T<k + 1>` in a class, valid and refused in every version: a constexpr function of arithmetic alone is kept
+  as it is written and evaluated then (`cpp_early_fns/1`); and a class's own constant as a template's argument, `static constexpr int k = 3; T<k> t;`, was `use of undeclared identifier 'k'` (`cpp_targ_unknown/3`). latebound7 to
+  latebound12, classtarg1 and 2.
+- SILENT AND WRONG, found by the copies D27 and D28 that nothing caught: the operand of a sizeof and of a typeof of a variable length array's type was not evaluated, `sizeof(*p++)`, `sizeof(a[i++])`, `__typeof__(a[i++]) r`,
+  and a cast's bound was, four times, `sizeof(*(int (*)[n++]) b)`; `__typeof__(a) b` after `n = 10` took n's new value. Once each now, as clang (`ir_vm_operand/2`); vlaoper1 to 3, vlaptr4. With them the bound in a type's words,
+  `int (*)[n + 1]` for `int (*)[]`, and clang's `subtraction of pointers to type ... of zero size`.
+- THE MISSED COPIES OF 1.6.209's CHAIN, all 26 answered: nine guards are out, each stood for now by another rule (D4, D44, D73, D99, D191, D194, D195, D248, D285, with the code that they broke: the types of a header read out of its
+  text again, the walk of an incomplete record's first use, the misspelled name at a stop, a macro's note by its value's place); the others have a fixture that catches each. What the fixtures found beside them:
+  - `this->a = 1 @;` in C++ was `syntax error`: `this`, `new`, `delete`, `throw` and the named casts before a token that fits no place (`dr_lex_cpp_words/2`).
+  - A stop lost its words to a stray token of a LATER function, `int g(void) { return 0 }` before `char q[3 @;` (`dr_item_after/2`); and that function was left out whole (`ccl_rc_bracket/3`).
+  - A do with no while: a body of one statement was `could not read this item`, a block in its body said the word twice, and what follows was read as statements (`dr_syn_pop_brace/2`, `dr_syn_do_back/5`).
+  - A record declared only where another type is wanted has its site's words, a parameter of one leaves its function's body walked, and a cast to one is `cast to incomplete type` (`ir_inc_apart/4`).
+  - The notes of an unsequenced word through two macros, `ID(BAD(i))` and `(x)++` (`dr_unseq_shared/4`); a for's step that no path reaches says no sequence word; C++'s cast to void reads no lvalue.
+  - `sizeof(gi += sizeof(T))` of a template's parameter said a side effect's word; `if (x) retunr 3;` was corrected to `return`; an assertion of several lines stands at its name's own line, with no second error.

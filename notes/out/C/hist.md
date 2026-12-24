@@ -77,3 +77,23 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 **Found and left, of the base too.** `struct C { C(int); }; template <class T> struct H { T h; }; H<C> h{C(1)};` at file scope is refused, `no matching constructor`; `Q<decltype(f)>::v` of a function's type in a body is `use of undeclared identifier 'v'`.
 
 **What changes.** The reader's reads change (attributes' notes and qualifiers, `ccl_reader_version/1` to be raised) and so does what the lowering emits (`ccl_lowering_version/1`). No module changed.
+
+## Round 1 after the pause (1.6.214)
+
+**The merge of the trunk (1.6.213, 1.6.214).** Areas B and D had written C++'s deprecated and nodiscard names, the attributes of two declarations and the library builtins' words at the same time; the join keeps one machine for each: the read's and the driver's of B and D for names, C's for two declarations (`dr_uattr_twice/3`), whose tags alone B's walk keeps. Its faults were mended before the push: sixteen fixtures of the area's list said a word twice, none, or refused a valid program (`struct { int (*a)(int); } o = { g };`, `int (C::*pm)() = &C::m;`).
+
+**Which macro levels have a note.** `#define ID(x) x` over `char c = ID(300);` had no note `expanded from macro 'ID'` and an argument in an argument one too many: a level is left out only where the word's place and each of its ranges stand in one argument of the call.
+
+**A calling convention is of the function's type.** `int (*p)(int) = msf;` over a function of `ms_abi`, and one for the other in an argument, a return, a comparison, a template's argument and a _Generic, built with no word; the call through the pointer handed its arguments in the wrong registers.
+
+**C++'s pointers.** `int *p = f;` in a block, `int **q = &fp;`, two pointers to functions of two types compared, `static_cast<long *>(p)` of an int's pointer, a cast that drops a qualifier or goes down a virtual base, and a pointer to a class that is declared alone for one of another type were built with no word. Refused and right, now taken: `new Impl` of a nested class in a constructor defined out of its class, and `class K *b = a;` where `struct K` had been written.
+
+**Unavailable functions.** In a default argument they said no word, nor in `sizeof` and `noexcept` in a function's body, where a deprecated one said none either; a call in a template that depends on no parameter is said once, not at each instance.
+
+**Specifiers beside auto.** Found beside the nullability words: C23's `const auto b = v;`, `static auto c = 4;`, `constexpr auto k = 2;`, GNU's `__auto_type const a = v;`, `static __auto_type c = 4;` and a for's `__auto_type i = 0` were refused, valid programs all.
+
+**_Generic and a pointer's qualifiers.** Found beside them: `_Generic(p, char **: 1, char *const *: 2)` was refused as two compatible types, a valid program, `_Generic(&q, char **: 1, default: 0)` of a `char *const q` was 1 where it is 0, and `_Generic(&tl, int *: 1, default: 0)` of a thread's int was 0 where it is 1: wrong programs with no word, of 1.6.195 too.
+
+**Clang's own attributes.** `int _Nonnull x;` and its kin, a condition of `enable_if` that is a record, two sizes of `pass_object_size` on two declarations, and a format through a pointer that has GCC's `format` said nothing; `int _Nonnull (*fp)(void);` was a syntax error. `__builtin_object_size(b - 1, 0)` was -1 at -O0 where clang has 0.
+
+**The reader gate.** A name that one library header defines and the next asks (C70) had no check that its broken copy failed: `k184d`.

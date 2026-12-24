@@ -165,7 +165,7 @@
  },
  "G112": {
   "s": "left",
-  "why": "the C++ library's path is $LLVM's"
+  "why": "over libc++ 18 to 22 alone"
  },
  "G154": {
   "s": "left",
@@ -176,16 +176,16 @@
   "why": "-ftrivial-auto-var-init done; the sanitizers refused by name"
  },
  "C18f": {
-  "s": "left",
-  "why": "target() done; the ia32 builtins not"
+  "s": "done",
+  "why": "the target attribute and the builtins"
  },
  "G158": {
   "s": "left",
   "why": "Android's and musl's macros done; riscv64, FreeBSD, mingw refused by name"
  },
  "C5": {
-  "s": "left",
-  "why": "the macros are there; library/ccl_predeforder.pl to be made again by module/gen-predeforder.pl"
+  "s": "done",
+  "why": "the order's table regenerated with the flags' and Android's and musl's sets; -fopenmp and -fsanitize are other items"
  },
  "D28": {
   "s": "done",
@@ -206,5 +206,13 @@
  "G63": {
   "s": "done",
   "why": "[no]neon's word"
+ },
+ "G28": {
+  "s": "done",
+  "why": "clang's x86 builtins by a generated table; 2008 of 2037"
+ },
+ "G109": {
+  "s": "done",
+  "why": "the intrinsics headers flattened by one run"
  }
 }
