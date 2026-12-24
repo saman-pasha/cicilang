@@ -34,7 +34,34 @@ cpp_pod_mark(C, D0, D) :- ( '$cpp_nonpod'(C) -> append(D0, ['$nonpod'], D) ; D =
 %% it, the argument stayed the call, keyed by its spelling (`ratio.1.callidpow10idfw'), and `ratio''s `__static_gcd' of
 %% unfolded terms made instances without end: every `std::chrono::hh_mm_ss', and with it `std::format' of a duration. Such
 %% a member is left as written in a first record, resolved, and the record put again (cpp_register_class_).
-cpp_member_types_now(C, Ms, Ns, Later) :- ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; Later = no, cpp_member_types(Ms, Ns) ).
+cpp_member_types_now(C, Ms, Ns, Later) :- ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+%% ... AND ONE WHOSE BOUND DOES NOT FOLD BEFORE THE FUNCTIONS ARE WALKED (1.6.214): `constexpr int f(int a) { return a + 1; } struct L { static constexpr int k = f(4); int a[k]; int b[f(2)];
+%% };', a static constexpr array's element, a record's member and a class object's conversion as the bound laid the array out with NO element, with no word, and each store went past the
+%% object: every class is registered first, and a constexpr function is evaluated from its walked body. Such a member is left as written, and settled where the class's own item is walked
+%% (cpp_late_bounds/1), the functions before it known; a bound that folds nowhere is refused by name in the program's code, `array_member_bound(...)', but an own array's, whose count is a member
+cpp_unfolded_bound(arr(B, E), X) :- ( B \== none, \+ integer(B), \+ catch(ccl_const_eval(B, _), _, fail) -> X = B ; cpp_unfolded_bound(E, X) ).
+cpp_unfolded_bound(base(_, [S]), X) :- compound(S), S =.. [K|As], memberchk(K, [struct, union, class]), last(As, Ms), is_list(Ms), member(member(T, _, _), Ms), cpp_unfolded_bound(T, X), !.   % an unnamed record's members
+cpp_keep_unfolded([], [], []).
+cpp_keep_unfolded([M|Ms], [N0|Ns0], [N|Ns]) :- ( N0 = member(T, X, W), cpp_unfolded_bound(T, _), M = member(T0, _, _) -> cpp_written_bound(T0, T, T1), N = member(T1, X, W) ; N = N0 ), cpp_keep_unfolded(Ms, Ns0, Ns).
+%% ... the bound as it is written, over the element's type as the class resolved it
+cpp_written_bound(arr(B0, E0), arr(B1, E1), arr(B, E)) :- !, ( catch(ccl_const_eval(B1, _), _, fail) -> B = B1 ; B = B0 ), cpp_written_bound(E0, E1, E).
+cpp_written_bound(base(_, [S0]), base(Q, [S1]), base(Q, [S])) :- compound(S0), compound(S1), S0 =.. [K|As0], S1 =.. [K|As1], append(_, [Ms0], As0), append(Bs, [Ms1], As1), is_list(Ms0), is_list(Ms1), cpp_keep_unfolded(Ms0, Ms1, Ms), !, append(Bs, [Ms], As), S =.. [K|As].
+cpp_written_bound(_, T, T).
+cpp_late_bounds(C) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_fns_walked', yes), atom(C), forall('$cpp_encl'(D, C), cpp_late_bounds(D)), catch('$cpp_cls'(C, cls(B, Data0, Ms, St, Df, Sl)), _, fail), member(member(T, _, _), Data0), cpp_unfolded_bound(T, _), !,
+    cpp_in_class(C, cpp_late_members(Data0, Data)), cpp_bound_refused(C, Data), retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(B, Data, Ms, St, Df, Sl)),
+    cpp_late_tag(C, Data), cpp_nv_tag(C, NV), cpp_late_tag(NV, Data), cpp_late_out(C, Data).
+cpp_late_bounds(C) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_fns_walked', yes), atom(C), catch('$cpp_encl'(C, Enc), _, fail), \+ catch('$cpp_cls'(C, _), _, fail), catch(ccl_tag(C, Ts), _, fail), is_list(Ts), member(member(T, _, _), Ts), cpp_unfolded_bound(T, _), !,   % ... a nested union of data alone, which has no record
+    findall(X, ( member(X, Ts), X = member(_, _, _) ), Ds0), cpp_in_class(Enc, cpp_late_members(Ds0, Ds)), cpp_bound_refused(C, Ds), cpp_late_tag(C, Ds), cpp_late_out(C, Ds).
+cpp_late_bounds(_).
+cpp_late_members([], []).
+cpp_late_members([member(T0, N, W)|Ms], [member(T, N, W)|Ns]) :- cpp_unfolded_bound(T0, _), !, cpp_member_types([member(T0, N, W)], [member(T, _, _)]), cpp_late_members(Ms, Ns).
+cpp_late_members([M|Ms], [M|Ns]) :- cpp_late_members(Ms, Ns).
+%% ... a nested class's struct was put out when its enclosing class was registered
+cpp_late_out(C, Data) :- forall(( '$cpp_out'('', I0), I0 = declare(L, base(Q, [S0])), compound(S0), S0 =.. [K, C, Ds0|As], is_list(Ds0), memberchk(K, [struct, union]) ),
+    ( cpp_late_list(Ds0, Data, Ds), Ds \== Ds0 -> retract('$cpp_out'('', I0)), S =.. [K, C, Ds|As], asserta('$cpp_out'('', declare(L, base(Q, [S])))) ; true )).
+cpp_late_list(Ts0, Data, Ts) :- findall(X, ( member(X0, Ts0), ( X0 = member(T0, N, W), cpp_unfolded_bound(T0, _), memberchk(member(T, N, _), Data) -> X = member(T, N, W) ; X = X0 ) ), Ts).
+cpp_late_tag(C, Data) :- ( catch(ccl_tag(C, Ts0), _, fail), is_list(Ts0) -> cpp_late_list(Ts0, Data, Ts), ( Ts \== Ts0 -> ccl_note_tag(C, Ts) ; true ) ; true ).
+cpp_bound_refused(C, Data) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_fns_walked', yes), member(member(T, _, _), Data), cpp_unfolded_bound(T, B), \+ ( ck_sub_term(id(N), B), atom(N), memberchk(member(_, N, _), Data) ), \+ ( ck_sub_term(arrow(_, N), B), memberchk(member(_, N, _), Data) ), \+ cpp_lib_class(C) -> cpp_refuse(0, array_member_bound(B)) ; true ).
 cpp_type_names_call(_, T) :- cpp_has_call(T), !.
 cpp_type_names_call(C, T) :- cpp_mentions_typedef(T, N), '$cpp_ctype'(C, N, Def), cpp_has_call(Def), !.
 cpp_type_names_call(C, T) :- cpp_fn_targ_name(T, N), '$cpp_sfn_pre'(C, N), \+ '$cpp_ctype'(C, N, _), !.   % ... and so does `array<int, rank()>' over the class's own static `rank' (0.201): read as a function type, it is the call cpp_targ_value/2 makes of it, which asks the record
@@ -150,7 +177,7 @@ cpp_typed_const(_, _, V, V).
 %% ... A CLASS'S ENUMERATOR NAMED BARE IN THE CLASS IS OF ITS ENUMERATION (1.6.122; [dcl.enum]/5), as the scoped name is
 %% (0.127): the enumeration that declares it in the class, a base or an enclosing class, named and unscoped; the program's code
 cpp_bare_enum_tag(C, N, Tag) :- atom(N), cpp_bare_enum_owner(C, N, D), catch(cpp_class(D, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), cpp_member_enum_named(M, T0, Es), memberchk(enumerator(N, _), Es), !,
-    atom(T0), T0 \== anon, cpp_class_typedef(D, T0, base(_, [typedef(Tag)]), _), atom(Tag).
+    atom(T0), ( T0 == anon -> findall(x, ( member(M1, Ms), cpp_member_enum_named(M1, anon, _) ), [_]) ; true ), cpp_class_typedef(D, T0, base(_, [typedef(Tag)]), _), atom(Tag).   % ... one of no name, the class's one (1.6.196)
 cpp_member_enum_named(nested(base(_, [enum(T0, Es)])), T0, Es) :- is_list(Es).
 cpp_member_enum_named(member(base(_, S), _, _), T0, Es) :- member(enum(T0, Es), S), is_list(Es), !.
 cpp_bare_enum_owner(C, N, C) :- '$cpp_sinit'(C, N, _), !.
@@ -187,7 +214,9 @@ cpp_fold_static(C, N, E, V) :-
     atomic_list_concat(['$cpp_folding:', C, '.', N], K), \+ nb_current(K, yes), nb_setval(K, yes),
     ( catch(cpp_in_class(C, cpp_expr(C, E, E1)), error(not_lowered(_), _), fail) -> true ; E1 = '$none' ),
     nb_setval(K, no), E1 \== '$none',
-    ( E1 = bool(_) -> V = E1 ; cpp_const_value(E1, K2) -> V = int(K2) ; fail ).   % a constexpr function's call among them (cpp_const_value)
+    ( E1 = bool(_) -> V = E1 ; cpp_const_value(E1, K2) -> V = int(K2) ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
+%% ... an integral static's floating constant, `static const int k = 2.5;', is its value converted (1.6.196): the member was made at run time
+cpp_static_fp_shape(C, N, E, T) :- catch(( ccl_type_of(E, ET), ir_fp_global(ET, _), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), cpp_in_class(C, cpp_type(T0, T)), ccl_resolve_type(T, RT), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail), !.
 %% ... BUT THE CLASS'S OWN STATIC SHADOWS A GLOBAL ENUMERATOR OF THE SAME NAME ([basic.lookup.unqual]: class scope
 %% before namespace scope; 0.94): `static const fmtflags floatfield = scientific | fixed;' in ios_base names its own
 %% `scientific' and `fixed', and the flattened <iostream> of libc++ 18 also holds `enum class chars_format { scientific
@@ -942,7 +971,7 @@ cpp_slot_def(C, M, K, Name) :- cpp_class(C, cls(B, _, Ms, _, _, _)),
 cpp_slot_none(C, M, K, E) :- ( cpp_slot_pure(C, M, K) -> E = id('__cxa_pure_virtual') ; E = nullptr ).   % cpp_slot_pure/3: the abstract classes' rule (ccl_cpp_overload.pl)
 cpp_split_members([], [], [], []).
 cpp_split_members([member(T0, N, _)|Ms], Data, [N-T|Ss], Ds) :- cpp_static_type(T0, T1), !, cpp_static_inline_take(N, T1, T), cpp_split_members(Ms, Data, Ss, Ds).
-cpp_split_members([member(T0, N, W0)|Ms], [member(T, N, W)|Data], Ss, Ds) :- !, ( cpp_class_ctx(C), cpp_type_names_call(C, T0) -> T = T0 ; cpp_type(T0, T1), cpp_fold_aligned(T1, T) ), cpp_bit_width(W0, W), cpp_split_members(Ms, Data, Ss, Ds).   % a type that names a call waits for the class's record (cpp_member_types_now, 0.136)
+cpp_split_members([member(T0, N, W0)|Ms], [member(T, N, W)|Data], Ss, Ds) :- !, ( cpp_class_ctx(C), cpp_type_names_call(C, T0) -> T = T0 ; cpp_type(T0, T1), ( cpp_unfolded_bound(T1, _) -> cpp_written_bound(T0, T1, T) ; cpp_fold_aligned(T1, T) ) ), cpp_bit_width(W0, W), cpp_split_members(Ms, Data, Ss, Ds).   % a type that names a call waits for the class's record (cpp_member_types_now, 0.136)
 cpp_split_members([default_init(N, E0)|Ms], Data, Ss, [N-E|Ds]) :- !, ( cpp_class_ctx(C), atom(N) -> cpp_dctx_mark(dmi(C, N), E0, E) ; E = E0 ), cpp_split_members(Ms, Data, Ss, Ds).   % a lambda in it named by the member (1.6.196)
 cpp_split_members([_|Ms], Data, Ss, Ds) :- cpp_split_members(Ms, Data, Ss, Ds).
 %% `static' sits in the INNERMOST base's qualifiers, so a static POINTER or ARRAY member -- `static const char
@@ -977,8 +1006,8 @@ cpp_declare_members([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- memberchk(ex
     cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_self_param(L, C, N, T0, Self),
     cpp_fsig_own(M, fsig(member, C, M, Ret0, Ps, V, Qs, none), Sig), cpp_with_fsig(Sig, cpp_method_ret(C, Ret0, [Self|Ps1], Body, Ret)),   % (its body walked as the method's own, 0.166: a lambda it makes is the one its emission makes) the result resolved as any method's is, an `auto' one as the first return's type with the object parameter in scope (0.117): `std::string name(this const Box &self)' was left as written
     ccl_declare(Name, fn(Ret, [Self|Ps1], V)), cpp_note_defaults(Name, Ps), cpp_declare_members(Ms, C).
-cpp_declare_members([method(_, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- !,
-    cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, Qs, ThisT),
+cpp_declare_members([method(_, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- !, cpp_dep_base(M, Ret0),
+    cpp_mangle_q(C, M, Qs, Ps, Name), ( M = operator(conv(CT)) -> forall(( '$cpp_attr'(C, conv(CT0), G), CT0 == CT, \+ '$cpp_fattr'(Name, G) ), ( assertz('$cpp_fattr'(Name, G)), assertz('$cpp_fattr'(Name, to(CT))) )) ; true ), cpp_plain_params(Ps, Ps1), cpp_this_type(C, Qs, ThisT),
     nb_getval('$ccl_scope', S0),   % the deduction's frame is popped by its success only: a member left undeclared restores the scope
     cpp_fsig_own(M, fsig(member, C, M, Ret0, Ps, V, Qs, none), Sig),   % the body walked as the method's own (0.166): the lambda an `auto' result returns is the one the emission makes
     (   catch(cpp_with_fsig(Sig, cpp_method_ret(C, Ret0, [param(ThisT, this)|Ps1], Body, Ret)), E, ( nb_setval('$ccl_scope', S0), ( cpp_unmet_member(C, Qs, Ps, Name) -> Ret = '$unmet' ; cpp_auto_waits(E, C, Ret0, m(Sig, Ret0, ThisT, Ps1, Body, V, Name, Ps, Qs)) -> Ret = '$later' ; throw(E) ) )) -> true
@@ -990,6 +1019,7 @@ cpp_declare_members([ctor(_, Qs, Ps, _, _)|Ms], C) :- memberchk(requires(_), Qs)
     cpp_declare_members(Ms, C).
 cpp_declare_members([ctor(L, Qs, Ps, _, _)|Ms], C) :- !,
     cpp_mangle(C, C, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_this_type(C, [], [fresh], ThisT), ( cpp_ctor_va_q(Qs) -> V = true, cpp_ctor_va_twin(L, C, Ps) ; V = false ),   % a constructor with an ellipsis is variadic (1.6.155)
+    forall(( '$cpp_attr'(C, ctor(Ps0), G), ( Ps0 == Ps -> true ; catch(cpp_mangle(C, C, Ps0, Name0), _, fail), Name0 == Name ), \+ '$cpp_fattr'(Name, G) ), assertz('$cpp_fattr'(Name, G))),   % its attributes, by its function's name (1.6.196)
     ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps),
     ( cpp_has_nv_form(C), \+ cpp_lib_class(C) -> atom_concat(Name, '.nv', NV), cpp_vtt_type(VttT), ccl_declare(NV, fn(base([], [void]), [param(ThisT, this), param(VttT, '$vtt')|Ps1], V)) ; true ),   % the base variant takes its part of the VTT (0.172)
     cpp_declare_members(Ms, C).
@@ -1096,7 +1126,7 @@ cpp_use_static(C, N) :-
     (   cpp_is_lazy(C), \+ cpp_instance_done(static(C, N)), \+ cpp_making(static(C, N)),
         cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T, Ss)
     ->  cpp_trace(use_static(C, N)),
-        nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [static(C, N)|M0]),
+        nb_getval('$cpp_making', M0), ( nb_getval('$cpp_in_lib', no), catch(cpp_static_name(C, N, Nm), _, fail) -> cpp_inst_asked(Nm, M0) ; true ), nb_setval('$cpp_making', [static(C, N)|M0]),   % what asked it, for clang's note (1.6.196)
         cpp_lazy_lib(C, Lib),
         (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_static_decls(0, C, [N-T], Ds))), cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) )),
                   E, ( nb_setval('$cpp_making', M0), throw(E) ))
