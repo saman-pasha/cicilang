@@ -1,0 +1,1 @@
+libout_bad1.c:6: error: plain pointer not consumed: 'z' in return(int(0)) (function main)

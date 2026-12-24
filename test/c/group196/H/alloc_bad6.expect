@@ -1,0 +1,1 @@
+alloc_bad6.c:5: error: a borrow consumed: 'buf' in call(id(realloc),[deref(id(buf)),id(n)]) (function grow)
