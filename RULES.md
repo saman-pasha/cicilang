@@ -2866,10 +2866,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   LANGUAGE: `-fgnu-keywords`, `-fasm` and their twins (`ccl_gnu_kw/0`), `-fchar8_t` (`ccl_char8/0`), `-fms-extensions`'
   anonymous member of a named record's type (`ccl_ms_anon/3`), `-fno-dollars-in-identifiers`. The settings are in the
   store's key and a C++ summary's (`ccl_config_key/1`). REFUSED BY NAME, `not lowered yet: -m32, a 32-bit target`
-  (`ccl_fflag_refused/2`): -m32, -mx32, -m16, -fno-elide-constructors, -fms-compatibility, and the sanitizers that the flags
-  leave on (`dr_fflag_sanitize/1`); -fopenmp and the profile's flags, without which the program is right, say clang's
+  (`ccl_fflag_refused/2`): -m32, -mx32, -m16, -fno-elide-constructors, -fms-compatibility, and the sanitizers that ask a
+  pass over the module (`dr_fflag_sanitize/1`); -fopenmp and the profile's flags, without which the program is right, say clang's
   `argument unused during compilation`. Fixtures `test/c/group196/K`, the topics `fsizes`, `foverflow`, `ffp`, `fround`,
   `fauto`, `fldbl`, `fdefs`, `fmsext`, `fkeyw`, `fchar8`, `fwords`. (1.6.214)
+- -fsanitize=undefined AND ITS KIN ARE CHECKS IN THE IR (1.6.214; clang's EmitCheck, SanitizerArgs; library/ccl_san.pl, loaded at such a flag;
+  '$san' is `on` where the lowering asks it). The parts of `undefined` -- signed overflow, a shift's count and lost bits, a division by
+  zero, an index past its array's bound, a computed address that wraps or leaves null, a null, misaligned or too small object at a load, a
+  store, a member's access, a reference's binding and a member function's call, a floating value past its integer type, a bool's and an
+  enumeration's value, a variable length array's bound, GCC's nonnull and returns_nonnull, `__builtin_ctz(0)`, a function called through a
+  pointer of another type (the XXH3 of the type's Itanium name, before the code as clang puts it: `san_fn_hash/2`, `xx_hash/3`), what is
+  not reached and C++'s function that returns nothing -- and float-divide-by-zero, unsigned-integer-overflow and
+  unsigned-shift-base each are a condition (`san_check/4`), a branch and a call of clang's own runtime, which the driver links
+  (`ccl_san_link/2`: the installed clang's archive, else the linker's own -fsanitize=). -fno-sanitize-recover, -fsanitize-trap,
+  -fsanitize-minimal-runtime and `no_sanitize("...")` are read as clang reads them, and `__has_feature` of each check is clang's answer.
+  A CHECK'S COLUMN is found by -g's alignment of a statement with its tokens (`ir_xbegin/1`, '$ccl_debug_kind' `columns`), with the
+  places that clang gives a cast, an operand in parentheses, an item of a braced list, a bound and what a macro writes; a statement that
+  does not align has the line alone. -fsanitize=leak links its runtime and -fsanitize=safe-stack marks each function. Refused by name:
+  address, thread, memory and the others that are passes of LLVM's, implicit-conversion, nullability and vptr. A C++ library function's
+  check has the file `<libc++>`. Fixture topics `ubsan`, `ubfn`, `safestk`. (1.6.214)
+- A FUNCTION TYPE'S PARAMETER OF ARRAY TYPE IS A POINTER IN A COMPARISON OF TYPES TOO (1.6.214; C17 6.7.6.3/7, /8 and /15, [dcl.fct]/5;
+  `ccl_canon_param/2`, `cpp_fn_param_same/2`, `ck_c_param_type/2`): `int (*p)(int *) = f;` over `int f(int x[3])` was `incompatible function
+  pointer types`, a valid program refused in both languages since C's function types were compared; and two function types that differ in a
+  qualifier under a parameter's pointer are clang's error (`ir_canon_fnq/2`), built with no word. Fixture topic `fnarr`. (1.6.214)
 - THE MACROS OF THOSE FLAGS ARE CLANG'S (1.6.214; `ccl_fflags_macros/2`, `pp_fflag_macro/2`, before every other table):
   `-ffast-math`'s `__FAST_MATH__`, `__FINITE_MATH_ONLY__` and `__NO_MATH_ERRNO__` where every setting of it stands, `-fPIC`'s
   `__PIC__` with no `__PIE__`, `-fexceptions`' `__EXCEPTIONS` in C, `-ffreestanding`'s `__STDC_HOSTED__` 0, `-pthread`'s
@@ -2905,6 +2924,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A HEADER GIVEN AS THE INPUT IS CHECKED AND PREPROCESSED (1.6.214; `dr_header_ext/1`): `-fsyntax-only x.h`, `-E`, `-MM` and
   `-ast-dump` read it as a file of the command's language, clang's c-header, with no `#pragma once in main file`; it was
   `unknown kind of file`. A build of one is a precompiled header, refused by name. Fixture topic `hdrin`. (1.6.214)
+- FREEBSD, AND NetBSD ON x86-64, ARE TARGETS (1.6.214; `dr_bsd/4`, `ccl_target_settings/3`): `--target=x86_64-unknown-freebsd14` and `aarch64-unknown-freebsd14.1` build
+  the code of a Linux target with no PIE by default, under their own triple, and predefine clang's macros of the system -- `__FreeBSD__` with the triple's
+  version, 8 with none, `__FreeBSD_cc_version`, a signed wint_t, no `__linux__` and no C++ `_GNU_SOURCE` --; their headers are the sysroot's `/usr/include` and no
+  multiarch directory. They were refused by name. NetBSD on aarch64, OpenBSD, whose int64_t is a long long, mingw and riscv64 are still. Fixture topic `bsd`.
+  (1.6.214)
 - A TRIPLE THAT CLANG KNOWS AND THIS COMPILER DOES NOT BUILD FOR IS REFUSED BY NAME (1.6.214; `dr_arch_not_done/1`): `not
   lowered yet: the target 'riscv64-linux-gnu''`. `aarch64_be-linux-gnu` and `arm64_32-apple-watchos` passed by their first
   letters and built a little-endian program of 64-bit pointers with no word. Fixture topic `fwords`. (1.6.214)
@@ -7932,6 +7956,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   expression ; }` as [stmt.for]/1 writes it, and each `continue` of the body's own loop -- not a nested loop's -- is a
   goto to it, so x, of any type, is in scope in the step and destroyed after it. 1.6.79 declared a scalar ahead of the
   loop and left a class's refused. `test/cpp/run/forcondstep.cpp`, `test/cpp/run/forcondclass.cpp`. (1.6.79, 1.6.80)
+- A RANGE-FOR'S HEAD KEEPS ITS QUALIFIERS AND ITS COPY DROPS THE ELEMENT'S (1.6.214; [dcl.spec.auto], [stmt.ranged]; `ccl_range_decl`, `cpp_range_type`): `for
+  (const auto c : a)`'s c is const, a write of it refused in clang++'s words, where the word was dropped; `for (auto c : k)` over a const array
+  copies, and its write was refused, a valid program; and `for (auto row : m)` over an array of arrays is a pointer to the row's first element, where
+  LLVM refused the IR. Fixture topic `rangeauto`. (1.6.214)
+- A STRUCTURED BINDING TAKES ATTRIBUTES AND ITS INITIALIZER IN BRACES OR PARENTHESES (1.6.214; [dcl.struct.bind]/1; `ccl_binding_attrs//0`,
+  `ccl_binding_init//1`): `[[maybe_unused]] auto [a, b] = p;`, `auto [a, b]{p};` and `auto [a, b](p);` were syntax errors. Fixture topic `bindinit`.
+  (1.6.214)
 - The range of a range-for may be a braced list ([stmt.ranged]; `ccl_range_expr//1`, `ccl_range_stmt/5`):
   `for (int v : {4, 9, 1, 7})`. The list is the backing array of the `initializer_list` it would make, a local array
   of the first item's type (decayed, unqualified as `:=` has it) in a block of its own, iterated as any array is. An
@@ -9971,6 +10002,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`g.key_comp()(3, 1)`; one the call returns through the hidden pointer is constructed in place since 0.192, the
   Lowering's topic of temporaries). `(*p)(a)`, `fs[i](a)` and a call returning a reference use their own address
   (`cpp_addressable/1`). `tempcall.cpp`, `aggcall.cpp`, `tempsret.cpp`. (0.55, 0.72, 0.80, 0.192)
+- std::move OF A TEMPORARY FOR A BY-VALUE PARAMETER MOVES THE TEMPORARY ONCE (1.6.214; [expr.call]/7; `cpp_copies_`, `'$cpp_walked'`): `take(std::move(T()))` was
+  refused, `type(unknown)`, the temporary made by one walk and asked by another. Fixture topic `movetemp`. (1.6.214)
 - A CALLEE WRITTEN `std::move(f)` IS THE OBJECT f ([expr.call]/1: the xvalue names it; 0.206; the `cpp_call` clause over
   `move(X)` and `cpp_std_move_call/2`, before the general clause): libc++'s `basic_string::resize_and_overwrite` calls
   `std::move(__op)(data(), __n)`, and the call of a `move` reached the lowering. `ftm23.cpp`.
@@ -26849,6 +26882,74 @@ in the first topic (The ccllib gate).
   holds (`wx_tauts/1`, `wx_fn_first/2`); a #pragma or a _Pragma that clang has no handler of (`pp_unknown_pragma/3`); a line comment that a
   backslash continues; and an outer frame's builtin. A name that _Generic holds is used, though the read has taken its choice
   (`wx_in_generic/1`). Fixture topics `wquals`, `wnull`, `wmisc`, `wtaut`, `wprag`, `wcomment`. (1.6.214)
+- ... AND THE WORDS THAT NO GROUP OF -Wall TURNS ON, IN C (1.6.214; library/ccl_wextra.pl), each at its flag alone, or at -Weverything: `-Wshadow`,
+  a local or a parameter that hides a parameter, a variable or an object of the file, with the note of the one that it hides, a for's own
+  scope and an enumerator that hides a variable among them, a function, a typedef and a block's extern none (`wx_founds/2`, `wx_sh/3`,
+  `wx_hidden/4`); `-Wimplicit-fallthrough`, clang's two notes of the attribute and of a break, over the same walk of the paths as
+  `wx_uninit/1`, so that a section that no path leaves, a label's own `[[fallthrough]]` and a chain of labels say none (`wx_falls/1`,
+  `wx_flat_labels/2`, `wx_annotated/2`); `-Wstrict-prototypes` and `-Wmissing-prototypes`, its note with the file's own declaration where one has no
+  prototype (`wx_proto/4`); `-Wmissing-variable-declarations`, an object with an initializer at its place and a tentative one at the unit's end
+  (`wx_no_extern/4`, `wx_tentatives/1`); `-Wdeclaration-after-statement`, a block's first alone (`wx_mixed/2`); `-Wvla`, a word a variable bound
+  (`wx_vla_words/3`); `-Wswitch-enum` and `-Wswitch-default`; `-Wcast-qual` and `-Wcast-align`; `-Wgnu-pointer-arith` of a pointer to void or to a
+  function, two of them in a subtraction; `-Wfloat-equal`, but for a constant that the type holds exactly; `-Wformat-nonliteral`; and `-Wundef` of a name
+  that a condition evaluates (`pp_ev_val`), but one that `defined` asks or that a short circuit leaves. `sizeof(void)` of -Wpointer-arith and a cast's type
+  of -Wstrict-prototypes and -Wvla are not said yet. Fixture topics `wshadow`, `wfall`, `wproto`, `wvardecl`, `wptrarith`, `wundefif`, `wmore`.
+  (1.6.214)
+- ... AND IN C++ (1.6.214; library/ccl_wextra.pl; `wx_cpp/1` says which rule stands over which function): the words of -Wall, -Wextra and of the flags that
+  stand alone are said of the desugared function where the name and the type are the program's still, and of the source where they are not. A
+  template's own text is walked as clang's Sema parses it (`wx_pat/5`, `wx_pat_words/3`): its unused names, parameters and typedefs are the
+  pattern's, and an instance says those that its types make alone -- a comparison of different signs, a function that calls itself, a member
+  initializer --, its words before those of the instances that its body asks and after those of an `auto` or a constexpr one that it needs at once
+  (`ir_inst_first/0`). A structured binding is unused where none of its names is (`wx_cpp_bind/3`); `lambda capture 'this' is not used`; a member's
+  value has its class's own typedef in a word, `'size_type' (aka 'unsigned long')` (`ir_member_written/2`); an enumeration promotes to an int that
+  holds its values. Fixture topics `wcxx`, `instorder`, `bindinit`, `wsign`. (1.6.214)
+- ... C++'S OWN WORDS (1.6.214): of a class, `-Woverloaded-virtual`, `-Wnon-virtual-dtor`, `-Wsuggest-override` and `-Wsuggest-destructor-override`, each once
+  at the class (`wx_class_word/3`); of a source's statement, `-Wpessimizing-move`, `-Wredundant-move`, `-Wself-move`, `-Wself-assign-overloaded`,
+  `-Wold-style-cast` and `-Wrange-loop-construct`, which the desugaring rewrites, so that the source is read before it and each word waits for the
+  lowering to come to its line (`wx_src_word/3`); `-Wmismatched-tags` off the file's tokens, since the read keeps no key (`wx_mm/6`); `-Wreorder-ctor`,
+  `-Wunused-private-field`; and, on by default, `-Wdelete-abstract-non-virtual-dtor` (`cpp_delete_word/4`; -Wall's
+  `-Wdelete-non-abstract-non-virtual-dtor`) and THE VEXING PARSE, `T a();` and `T b(T());` in a block, a function's declaration with clang's notes of
+  the braces and of the parentheses (`cpp_vexing/3`). Fixture topics `wcxx`, `vexing`. (1.6.214)
+- ... AND C++'S -Wshadow (1.6.214; `wx_shc_unit/2`, clang's CheckShadow, DiagnoseShadowingLambdaDecls and CheckShadowingDeclModification), over the
+  source's tree, since the desugaring renames: the scopes are one list with a mark where a function or a lambda begins, and what a name
+  finds is clang's lookup for a redeclaration -- the class's own members, no base's, and the innermost namespace, no outer one's, but an unnamed or an
+  inline namespace's inside it. A lambda's declaration hides a local that the lambda captures alone, with the note of the capture, and a field where
+  it captures `this`; a local class's function hides no local around it, a static one no field; a constructor's parameter with a field's name says
+  its word where the body writes it, `modifying constructor parameter 'x' that shadows a field of 'A'`, or under -Wshadow-all that it is there. A type is
+  named with its scopes and its template's parameters, `'G<T, N, Ts...>'`. Fixture topic `wcxxsh`. (1.6.214)
+- A UNIT WITH AN ERROR SAYS THE WORDS THAT WAIT TOO (1.6.214; `wx_timed_back/0`, `wx_lam_place/0`): a lambda's words stand at a mark among the function's until
+  the unit's end, and one that an error stopped printed the mark, `atomic_list_concat/3: Type error`; the words that wait for their line were lost with
+  the function that the error dropped. Fixture topic `wcxxsh`. (1.6.214)
+- THE IMPLICIT CONVERSIONS, -Wconversion AND -Wdouble-promotion (1.6.214; library/ccl_wextra.pl, `wx_cv_at/1`, `wx_cv_stmt/1`; clang's AnalyzeImplicitConversions,
+  CheckImplicitConversion and GetExprRange): each full expression is walked as clang's worklist walks it -- a node's conversion to the type of its place
+  first, then its operands, the last one first --, the places being an initializer and its lists' items, an assignment, a parameter, a result and an
+  operand of the usual conversions. A conversion is judged by the range of the VALUE, a width and whether it may be negative (`wx_cr/3`), so that
+  `c = i & 0x7f`, `uc = uc >> 1` and `c = c + c` say none and `c = i` `implicit conversion loses integer precision: 'int' to 'char'`; a 64-bit value
+  for 32 bits is -Wshorten-64-to-32's and is held to the function's end. A conditional's arms are judged each at its place (`operand of ? changes
+  signedness`), a comparison of mixed signs keeps its operands out, since -Wsign-compare's word is of them, and a constant's words are the lowering's as
+  before. The type of a usual conversion keeps the typedef of the operand that has it, and sizeof's is clang's `'__size_t'`. IN C++ the same walk goes over the
+  desugared function: a condition and an operand of `!`, `&&` and `||` convert to bool, an enumeration's range is its values', an initializer's
+  type keeps its const, and a template says the conversions of its own text and each instance those of its types. -Wzero-as-null-pointer-constant is C++'s
+  literal zero for a pointer, no more of them in a line than the line has zeros, since a default argument's stands elsewhere. Fixture topics `wconv`,
+  `wconvpp`, `wzero`. (1.6.214)
+- ... AND -Warray-parameter IN C AND -Wextra-semi (1.6.214; library/ccl_wextra.pl): an array parameter with another bound than the declaration before it gave,
+  a pointer none (`wx_ap/1`); and a `;` that ends nothing, in a class after a member function's definition or not, in a C struct and outside of a function, off
+  the file's tokens, a brace's kind by the tokens before it (`wx_xs/5`). Fixture topic `wmore`. (1.6.214)
+- CLANG'S BLOCKS (1.6.214; library/ccl_blocks.pl over the tree as it was read, before the desugaring and the check; Clang's Block Language Specification and
+  Block Implementation Specification), under -fblocks and on Apple's targets, where `__has_feature(blocks)`, `__has_extension(blocks)` and `__BLOCKS__` say
+  so (`ccl_blocks_on/0`; -fno-blocks turns them off, and a `^` with neither is clang's error). The reader takes `^(int x) { ... }`, `^{ ... }`, `^T(...) { ... }`,
+  a literal's call and the declarator `T (^b)(...)` (`ccl_block_literal//2`, a type `block(Quals, fn(R, Ps, V))`). A LITERAL IS A RECORD, the class's address, the
+  flags, the function and a descriptor, then the captured values by their alignment; its function is static and takes the record first; one that captures
+  nothing is a static record of `_NSConcreteGlobalBlock`. A name of the function around it is captured by a const copy, a `__block` one through a record of
+  its own with a pointer to where it lives, which a scope's end hands to `_Block_object_dispose` as a defer does; the descriptor holds the size, the
+  signature in Objective-C's encoding (`ccl_block_encoding/2`) and, where a captured value is a block or a __block variable, the functions that copy and
+  release it. A static local that a literal names is the file's. A block converts to `void *` and to a block of its type alone (`blk_misfit/4`), it has no
+  arithmetic, no ordered comparison, no `*` and no `[]` (`blk_op_bad/2`), an array is not captured, a captured copy is not assigned, and a literal that
+  captures is not returned, each in clang's words. In C++ a member that a literal names, an object of a class captured, a lambda in a literal and a literal
+  in a template are refused by name. The program links with the blocks runtime, as clang's does. Fixture topic `blocks`. (1.6.214)
+- AN OBJECT DECLARED ELSEWHERE WHOSE ONE USE IS A CONSTANT'S ADDRESS IS DECLARED IN C++ TOO (1.6.214; `ir_gconst/3`, `ir_glval/4`): `extern int g; int *q = &g;`
+  was LLVM's `use of undefined value '@g'`, a valid program refused; a function's name in a site's words has its own type, `'int (void)'`, no pointer's
+  (`ir_site_from_type/3`). Fixture topics `externaddr`, `fndesig`. (1.6.214)
 - THE WORDS OF THE UNIT'S END (1.6.214; `w(uend(W), File, Line)`): the unused names of the file and of its own headers -- a header's variables and
   inline functions none, as clang has it --, and, on by default, A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (`ir_undef_internals/2`,
   clang's checkUndefinedButUsed): `function 'f' has internal linkage but is not defined` at its first declaration with the note `used here`, by
@@ -29665,7 +29766,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   for its place among the file's tokens; and the lists of one entry an included file or a namespace's name
   (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
 - A `-f` or `-m` flag that changes nothing here and `-pedantic` are accepted and ignored (owner's rule: clang's arguments, no
-  new flags); what is refused by name is -m32's kin, the sanitizers, -fno-elide-constructors, -fms-compatibility, a precompiled
+  new flags); what is refused by name is -m32's kin, the sanitizers that are passes over the module (address, thread, memory ...: the pipeline
+  is the module's, module/ccl_llvm.cicili), -fno-elide-constructors, -fms-compatibility, a precompiled
   header, --coverage, -### and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
@@ -29850,8 +29952,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
   `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
   a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
-- APPLE'S BLOCKS (found by the mac job, 1.6.160): on a Darwin target
-  `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
+- WHAT BLOCKS LEAVE (1.6.214, library(ccl_blocks)): in C++, a literal that names a member of its class or `this`, captures an object of a class, holds a
+  lambda, stands in a template or whose result type only the classes give, each refused by name; an error of a `^` without -fblocks is said once a line;
+  and the names of the helper functions are not clang's, which no other unit asks.
+- WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): -Wunused-macros; in C++
+  -Wdeprecated-copy, -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
+  program's own headers and in an explicit specialization, and -Wshadow-field; a type that the program writes with its
+  scope, `'std::size_t'`, and a library member's parameter by its class's typedef in -Wconversion's words, `'size_t'` here; a value converted for a reference; a captured name that `is not required to be captured for this use`; and the order
+  of words of several kinds on one line.
 - WHAT THE MAC JOBS SHOWED AND 1.6.168 LEAVES (the run over 1.6.167, 50195993767; its log is the step's record. Of its
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's
   regular expressions --, and the reader's eight and the compile gate's one were `tvector.c`'s read, mended at 1.6.168,
