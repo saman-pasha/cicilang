@@ -2548,7 +2548,8 @@ dr_diag(F, not_lowered(scalar_statement(A)), where(_, line(L))) :- !, dr_error(F
 dr_diag(F, not_lowered(const_var(N, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to variable ''', N, ''' with const-qualified type ''', A, '''']).   % C: a const place, in clang's words (1.6.22, ir_c_const_place/2)
 dr_diag(F, not_lowered(const_member(M, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member ''', M, ''' with const-qualified type ''', A, '''']).
 dr_diag(F, not_lowered(const_method_member(M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member within const member function ''', M, '''']).   % C++: a const member function's write of a member (1.6.24)
-dr_diag(F, not_lowered(const_data_member(N, M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to variable ''', N, ''' with const-qualified data member ''', M, '''']).
+dr_diag(F, not_lowered(const_data_member(Pl, [f(M, Nd)|_])), where(_, line(L))) :- !, ( Pl = variable(N) -> Ps = ['variable ''', N, ''''] ; Pl = member(N) -> Ps = ['non-static data member ''', N, ''''] ; Ps = [lvalue] ), ( Nd == nested -> NW = 'nested ' ; NW = '' ),
+    append(['cannot assign to '|Ps], [' with ', NW, 'const-qualified data member ''', M, ''''], Ws), dr_error(F, L, Ws).
 dr_diag(F, not_lowered(read_only), where(_, line(L))) :- !, dr_error(F, L, ['read-only variable is not assignable']).
 dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % C++: a member's initializer that no constructor takes, in clang++'s words (1.6.22); an instance's or a keyed class's name keeps the term
 dr_diag(F, not_lowered(lvalue_cast), where(_, line(L))) :- !, dr_error(F, L, ['assignment to cast is illegal, lvalue casts are not supported']).   % C: a cast as the left operand (1.6.22), clang's own words for it
@@ -2845,6 +2846,7 @@ dr_value_text(vla_initialized(_), ['variable-sized object may not be initialized
 dr_value_text(coro_required_member(P, M), ['''', P, ''' is required to declare the member ''', M, '()''']).   % a promise's unhandled_exception (1.6.91)
 dr_value_text(incomplete_field(N), ['field has incomplete type ''', N, '''']).   % a C++ member of a class not complete there (1.6.90)
 dr_value_text(incomplete_result(N), ['incomplete result type ''', N, ''' in function definition']).   % ... a function's result (1.6.61)
+dr_value_text(designator_none(F, A), ['field designator ''', F, ''' does not refer to any field in type ''', A, '''']).   % one of a template's instance, whose members the read does not know (1.6.214, ccl_dsg_vars/3)
 dr_value_text(incomplete_member(A), ['incomplete definition of type ''', A, '''']).   % a member of a tag that nothing defines yet (1.6.196)
 dr_value_text(incomplete_sizeof(N), ['invalid application of ''sizeof'' to an incomplete type ''', N, '''']).   % ... sizeof of it (1.6.61)
 dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, ''' that is never completed']).   % ... C's global of it (1.6.61)
