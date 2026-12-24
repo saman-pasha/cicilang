@@ -463,6 +463,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `flow_findings/2` that copies the graph's panels, and past the limit the search is an error: the chart did not
   finish, `RED: a file was not charted`, the first run of 1.6.13's text. Under 2 GB its peak is 1883 MB, below a run's
   2800 MB, and the pool's caps stay. (1.6.13)
+- A COPY THAT IS CHARTED HOLDS ASCII ALONE (1.6.207; `fg_ascii/2`): an `x` for each character past ASCII, so that each column stays; the
+  chart loses a clause after such a character (the findings about cocolog). (1.6.207)
+- THE FINDINGS ARE WALKED OVER THE GRAPH ITSELF, WITH NO COPY OF IT (1.6.207; `fg_findings/2` in `test/flow.pl`): the library doubled
+  from 1.6.195 to 1.6.206, and `flow_findings/2`'s first `findall/3`, which copies each panel, passed the stack limit of 2 GB for
+  `library/ccl_ir.pl` and for the desugaring's one program: neither was charted. The same steps over the same helpers of
+  `library(flow/findings)` keep the terms where they stand, with one panel in each `findall/3`: the two charts end at 2559 MB in 184 s
+  and at 2713 MB in 201 s beside other work. (1.6.207)
 
 ### cocolint: the dialect linter, in the flow gate
 
@@ -2494,7 +2501,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   that fits no place, `tok(other, Code, Line)`: its item stops there with the words of 1.6.91's walk over the item's tokens
   (`dr_stray_stop/5`), the note of each macro whose text writes it (`dr_stray_notes/3`), and the read goes on as clang's parser skips
   (`ccl_rc_stray/4`): to the `)` of an `if`'s condition or of a parameter list, the `]` of a subscript or an enumerator's `,`, after an expression at the token itself, whose own
-  `expected expression` follows the `;`'s word, and otherwise past the statement's `;`, a declaration kept without its value. A literal left
+  `expected expression` follows the `;`'s word, and otherwise past the statement's `;`, a declaration kept without its value. THE WORDS OF A
+  LINE KEEP THE PARSE'S ORDER (1.6.207; `ir_rc_insert/3`): a name that nothing declares after a `;` that is missing, no name of the line
+  before it, comes after the `;`'s word (`semi(K, Names-Before)`, `ir_rc_semi_next/3`), and a stop that the parse met after such a `;`
+  comes after it too (`ir_rc_after_semi/3`); a `for`'s second part that holds two values is left out up to its `;`, where the first
+  part's second value begins the second part, as clang's ParseForStatement has it (`ccl_rc_for_second/1`). (`group207/R` forstops.) A literal left
   open takes the rest of its line, its warning said there and at a `#define` that writes it (`pp_lit_toks/2`, `ccl_pp_token//3`); a
   character past ASCII is `unexpected character <U+201C>` between tokens, left out, and `not allowed in an identifier` in a name, which goes on
   with it. A literal whose escape or characters are none is a value with its own words (`pp_lit_words/2`, `pp_lit_bad/3`). The driver's raw
@@ -3016,7 +3027,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   MACRO PUTS THE LITERAL (1.6.187, 1.6.196; clang checks a literal where the expansion puts it): a body's at each use under the
   note `expanded from macro 'ESC'`, an argument's as the body writes it -- `CH('\777')` of `#define CH(c) c` the error, and
   `WIDE("\x1234")` of `#define WIDE(s) L ## s` a wide string after the paste -- by the walk of the driver's topic
-  (`dr_lit_macro_warns/5`). `test/c/escmacros.c`, the driver gate's check. (1.6.182, 1.6.187, 1.6.196)
+  (`dr_lit_macro_warns/5`). `test/c/escmacros.c`, the driver gate's check. A line's words keep the expansion's order (`dr_lit_forth/4`,
+  1.6.207): `STR2("\p")` of `"x\w" a "\j"` says `\w`, `\p`, `\j`, where the body's stood before the argument's. (1.6.182, 1.6.187, 1.6.196)
 - A LITERAL IS ONE TOKEN TO ITS CLOSING QUOTE, WHATEVER IT HOLDS (1.6.196; C17 6.4.4.4/1 and clang's `LexCharConstant` and
   `LexStringLiteral`, which ask nothing of the characters): in the preprocessor's mode `''`, `L'ab'`, `u8'ab'`, `'\u12'` and
   `"\x"` are `tok(lit, Spelling, L)` (`ccl_odd_lit/2`), and a quote that nothing closes begins one token to the line's end,
@@ -5118,7 +5130,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A PARAMETER WITH NO TYPE IN C (1.6.196; C99 6.7.2/2; `ccl_param_or_int//3`): `int f(int a, b)`, `int f(const x)`,
   `int f(int a, *p)` are `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int
   [-Wimplicit-int]`, each parameter one error, two on a line two (each kept by its place among the tokens), and the
-  list goes on with an int; at C23 the name is `unknown type name 'b'`, the parameter has none and its uses are
+  list goes on with an int -- the word is said where the parameter ends in its list, at a `,` or the `)` (1.6.207; `ccl_param_closed//0`):
+  `int (*@fp)(void)`, whose `(` is tried as a list first, said it for its `*` --; at C23 the name is `unknown type name 'b'`, the parameter has none and its uses are
   undeclared, and qualifiers alone are `a type specifier is required for all declarations`. It was `could not read
   this item`. (`group196/D` paramint.)
 - THE DECLARATORS THAT C REFUSES (1.6.196; a net of 59 one-line declarations and one of 13 held to clang 23):
@@ -5429,7 +5442,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_redef_obj_type/6`). Each name's own line and the earlier one's are found among the file's tokens
   (`dr_en_own_line/2`, `sd(Name, Place, ...)`). THE MEMBERS OF ONE DECLARATION HOLD ITS TYPE EACH: `struct s { enum { A }
   m, n; };` and `struct t { int a; } p, *q;` among a struct's members were `redefinition of enumerator 'A'` and
-  `redefinition of 't'` in C since 1.6.7, valid programs refused (`ccl_scd_joint_note/1`). IN C++ A SECOND WALK SAYS A NAME
+  `redefinition of 't'` in C since 1.6.7, valid programs refused (`ccl_scd_joint_note/1`), and so was C++'s `struct In { int k = 4; } in,
+  in2;`, whose two copies of the body are not one term: each copy is told by its key, its tag and its members' kinds and names
+  (`ccl_scd_skel/2`, 1.6.207; `group207/R` twoobjs). IN C++ A SECOND WALK SAYS A NAME
   DECLARED AGAIN (1.6.196, `ccl_cr_items/3`, `ccl_cr_entries/1`: a class's functions, a template, an alias, a namespace); an
   error that both say at one place is said once, with this walk's notes, a type alias's with the other's words, and at the
   other's place among its line's (`ccl_scd_merge/0`). `test/c/group196/A/dn1.c` to `dn9.c`, `group196/D` redecl. (1.6.204)
@@ -22963,7 +22978,8 @@ in the first topic (The ccllib gate).
   line (`dr_dep_list/3`, `ir_dep_lit/2`). A NAME THAT A MACRO WRITES beside the same name in its statement has the macro's note
   (`dr_dep_occs/4`, `dr_dep_said/7`), and a library attribute's macro its own macro's, `__MALLOC_DEPRECATED`, then
   `__attribute_deprecated__`, at the line of the #define that holds the word (`dr_dep_attr_chain/3`). AN ATTRIBUTE OF A DECLARATION AFTER
-  THE USE counts not (`ir_attr_late/2`), `warn_unused_result`'s and `const`'s too. `test/c/group196/B/depfold1.c`, `depfold2.c`, `depanon1.c`,
+  THE USE counts not (`ir_attr_late/2`), `warn_unused_result`'s and `const`'s too, where a declaration of the unit's own gives it
+  (`ir_attr_own_note/1`: a library header's and an own header's counts at every use, 1.6.207), each attribute by itself. `test/c/group196/B/depfold1.c`, `depfold2.c`, `depanon1.c`,
   `deptd1.c`, `depelide1.c`, `deplit1.c`, `depmac1.c`, `libdep1.c`, `depafter1.c`. (1.6.196)
 - ... THE DECLARATIONS OF THE PROGRAM'S OWN HEADERS THAT DEFINE NOTHING HAVE THEIR WORDS (1.6.196; clang reads a header as it reads
   the file; `ir_header_decls/2`, `ir_header_decl/3`, `ir_word_file/2`): a prototype's, an extern object's, a typedef's, a record's and an
@@ -24190,7 +24206,8 @@ in the first topic (The ccllib gate).
   a handler's end -- is refused, `asm_goto_over_defer(L)`, as clang refuses it ("cannot jump from this asm goto
   statement to one of its possible targets", for a destructor in C++ and for `__attribute__((cleanup))` in C; g++ 13
   takes it and runs no destructor); a label behind is asked at the asm, one ahead where it is lowered, its edge's
-  trampoline marked (`'$ir_asm_tramps'`). Leaving a VLA's scope runs nothing and is taken, as clang takes it; entering
+  trampoline marked (`'$ir_asm_tramps'`), whose frames are read as lists (`ccl_fr_lists/2`: 1.6.202's frames in chunks left that check
+  with nothing to see, and the program was built with no cleanup and no word until 1.6.207). Leaving a VLA's scope runs nothing and is taken, as clang takes it; entering
   one, or passing a defer forward, is refused as a goto's is (`ir_skip_check/5`). `asmgoto.c`'s three templates and
   constraints are clang 18's, character for character, and it prints what clang's build prints on x86-64 and on
   aarch64 Linux under qemu; `asmgoto.cpp` jumps in a function whose local has a destructor, the label in the local's
@@ -24646,6 +24663,11 @@ in the first topic (The ccllib gate).
   error that no item's absence moves ends the unit after those before it. A function with a refused statement is not the
   safe part's. `fns3.cpp`, `fns4.cpp`, `cppstmt1.cpp`, `cppstmt2.cpp`, `cpphdr1.cpp`, `hdrerr2.cpp`, `cppredef1.cpp`.
   (1.6.196)
+- THE NOTES OF AN ERROR ARE NO CONDITION OF IT (1.6.207; `cpp_rc_refused/5`): where `cpp_rc_cands/3` found no candidates it failed, and
+  the statement's error was `not lowered yet: statement`. A PLAIN STRUCT BELOW C++20 GIVEN PARENTHESIZED VALUES notes its implicit
+  copy, move and default constructors, as clang++ does, and a class's CONSTRUCTOR TEMPLATES are among its candidates, `candidate
+  constructor template not viable: ...`, after the others. OF ONE DISTANCE the candidates with too few parameters come before those
+  with too many (clang's CompareOverloadCandidatesForDisplay). (`group207/R` parenagg, ctortmpl, candorder, candnone.)
 - CLANG++'S NOTES OF THE CANDIDATES (1.6.196; [over.match.viable], clang's OverloadCandidateSet::NoteCandidates;
   `cpp_rc_cands/3`, `cpp_rc_why/6`): a call that no function takes notes each of the program's own functions of the
   name, `candidate function not viable: requires 2 arguments, but 3 were provided`, `requires single argument 'a', but
@@ -25140,6 +25162,12 @@ in the first topic (The ccllib gate).
   SEMICOLON OR AN ARROW IS WRITTEN IN PARENTHESES, `(public)`, the form that standard Prolog reads as the atom (3.37.0
   does, and 3.62.2: the chain of 0.292). The seven places where such an atom stands before a closing parenthesis (`A0 =
   public )`) are as they were: the report's load took them. (0.290, 0.292)
+- cocolog 4.2.1's `library(flow/chart)` LOSES A CLAUSE AFTER A CHARACTER PAST ASCII (1.6.207, to be raised with its repository's owner):
+  `flow_read_terms/9` cuts each clause's text out of `read_file_to_codes/2`'s characters by `stream_position/2`, which counts bytes, so
+  that after a comment with three accents each text begins three characters late, and a clause whose late text raises an error in
+  `flow_source_clause/7` is left out by its `catch(..., _, fail)`, with no word. `ccl_pointers([]) --> [].` of `library/ccl_syntax.pl`
+  was left out so (four of the file's lines hold such a character), the chart held that no declarator is ever read, and seven false
+  findings of free arguments followed. The gate's copies hold ASCII alone (`fg_ascii/2`).
 - cocolog is at 4.2.1 since 1.6.206 (`f3a7684`), taken at its latest master for the chain that the user asked for,
   beside ZiguratIP 1.2.3 (`67dac65`); the steps 1.6.192 to 1.6.205 ran on 3.82.1 (`b323c42`), then on 4.0.3
   (`f395e93`), and no chain ran over the second. What reaches cicilang of 4.x: a program's definition of a library's

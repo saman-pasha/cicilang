@@ -913,7 +913,8 @@ cpp_op_word(literal(S), W) :- !, atom_concat(literal_, S, W).                   
 cpp_op_word(Op, W) :- atom_codes(Op, Cs), atomic_list_concat([op|Cs], '_', W).
 %% ... and the operator that a word names, a conversion function's and a literal operator's none (1.6.196)
 cpp_word_op(W, Op) :- atom_concat('op_', R, W), !, atomic_list_concat(Ns, '_', R), findall(C, ( member(N, Ns), atom_number(N, C) ), Cs), atom_codes(Op, Cs).
-cpp_word_op(W, Op) :- \+ sub_atom(W, 0, _, _, conv_), \+ sub_atom(W, 0, _, _, literal_), cpp_op_word(Op, W), atom(Op), !.
+cpp_word_op(W, Op) :- ( cpp_op_syms(Os), member(Op, Os) ; member(Op, [co_await, new, 'new[]', delete, 'delete[]']) ), cpp_op_word(Op, W), !.   % (each name asked: a free operator went into cpp_type_key/2, 1.6.207)
+cpp_op_syms(['+', '-', '*', '/', '%', '==', '!=', '<', '>', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '[]', '()', '<<', '>>', '!', '&&', '||', '&', '|', '^', '~', '++', '--', '=', '->', '<<=', '>>=', '&=', '|=', '^=', '<=>', ',', '->*']).
 %% the default arguments of a function, by its (mangled) name: '$cpp_dflt'(Name, [none | E ...]) (0.119: a fact, as a global list it was copied at every call)
 cpp_note_defaults(Name, Ps) :- ( member(param(_, _, _), Ps) -> cpp_defaults_of(Ps, Ds0), length(Ds0, N), cpp_defaults_ctx(Ds0, N, Name, Ds), asserta('$cpp_dflt'(Name, Ds)) ; true ).
 %% ... each lambda in one marked with its parameter's place, counted from the last (1.6.196, cpp_dctx_mark/3)

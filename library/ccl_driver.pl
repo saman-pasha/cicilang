@@ -3191,7 +3191,7 @@ dr_chain_scan([], _, _, []).
 dr_chain_scan([T|Ts], P, [Op|St], Cs) :- ( T = tok(p, X, LT), dr_chain_step(X, LT, P, Op, St, St1, Cs, Cs1) -> true ; St1 = [Op|St], Cs1 = Cs ), dr_chain_scan(Ts, T, St1, Cs1).
 dr_chain_step(X, _, _, Op, St, [none, Op|St], Cs, Cs) :- memberchk(X, ['(', '[', '{']), !.
 dr_chain_step(X, _, _, Op, St, St2, Cs, Cs) :- memberchk(X, [')', ']', '}']), !, ( St == [] -> St1 = [Op] ; St1 = St ), ( X == '}' -> St1 = [_|S], St2 = [none|S] ; St2 = St1 ).
-dr_chain_step(X, LT, _, Op, St, [X|St], Cs, Cs1) :- memberchk(X, ['<', '>', '<=', '>=']), !, ( Op == none -> Cs = Cs1 ; Cs = [c(Op, X, LT)|Cs1] ).
+dr_chain_step(X, LT, P, Op, St, [X|St], Cs, Cs1) :- memberchk(X, ['<', '>', '<=', '>=']), P \== none, \+ ( P = tok(p, O, _), \+ memberchk(O, [')', ']', '}', '++', '--']) ), !, ( Op == none -> Cs = Cs1 ; Cs = [c(Op, X, LT)|Cs1] ).
 dr_chain_step(X, _, P, _, St, [none|St], Cs, Cs) :- memberchk(X, [',', ';', '?', ':', '=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=', '==', '!=', '&&', '||', '^', '|', '&']), ( X == '&' -> P \== none, dr_operand_end(P) ; true ).
 %% ... a relational operator that no parentheses of the body hold
 dr_chain_open([T|Ts], D) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, ['<', '>', '<=', '>=']) -> true ; dr_tok_depth(T, D, D1), dr_chain_open(Ts, D1) ).
@@ -4607,7 +4607,7 @@ dr_ir_warning(F, Last, What, L) :- dr_warn_words(What, M0, Fl), dr_aka_close(M0,
 %% the file's end (ck_c_spec_text/2), so `#define bool _Bool' or `#undef bool' after the word gave it the later name. The file's own
 %% directives of the name before the place say it (dr_file_defs/3), the place where clang says the word: a word that Sema holds
 %% to the body's end has read the token after the body, and a directive before that token (dr_emit_key/3)
-dr_bool_named(F, What, L, M0, M) :- ccl_lang(c), atom(M0), integer(L), atom(F), ( sub_atom(M0, _, _, _, '_Bool') -> true ; sub_atom(M0, _, _, _, bool) ), \+ ccl_c23_, catch(dr_file_defs(F, bool, Ds), _, fail), Ds \== [], !,
+dr_bool_named(F, What, L, M0, M) :- ccl_lang(c), atom(M0), integer(L), atom(F), ( sub_atom(M0, _, _, _, '_Bool') -> true ; sub_atom(M0, _, _, _, bool) ), \+ ccl_c23_, \+ sub_atom(M0, 0, _, _, 'use of undeclared identifier'), catch(dr_file_defs(F, bool, Ds), _, fail), Ds \== [], !,   % a name as the program wrote it is no type's (1.6.207)
     ( What \== error, catch(dr_emit_key(F, w(What, none, L), K), _, fail), last(K, At) -> true ; At = L ), dr_bool_state(F, Ds, At, N), ( N == bool -> O = '_Bool' ; O = bool ), dr_word_replaced(M0, O, N, M).
 dr_bool_named(_, _, _, M, M).
 dr_bool_state(F, Ds, At, N) :- findall(D, ( member(D, Ds), arg(1, D, X), X < At ), Bs),
@@ -5088,7 +5088,11 @@ dr_xword_note(_, _, _, []).
 %% literal gives -- a comment's, a trigraph's -- stay as they were. An argument that a macro drops said its word, and a kept
 %% one a note that clang has not
 dr_lit_macro_warns(F, RWs, LWs0, LWs, MWs) :- ( member(rw(_, lit(_), _), RWs) -> dr_used_macros(F, Us), ( Us = [_|_] -> true ; memberchk(rw(_, lit(0), _), RWs) ) ; true ),
-    nb_setval('$dr_sp', yes), ( catch(( ( member(rw(_, lit(_), _), RWs) -> true ; dr_macro_holds(F, lit) ), dr_sp_xtoks(F, Xs), dr_lit_walk(Xs, F, KWs) ), _, fail) -> Ok = yes ; Ok = no ), nb_setval('$dr_sp', no), Ok == yes, dr_lit_others(RWs, LWs0, Os), append(Os, KWs, K0), keysort(K0, K1), findall(W, member(_-W, K1), LWs), MWs = [].
+    nb_setval('$dr_sp', yes), ( catch(( ( member(rw(_, lit(_), _), RWs) -> true ; dr_macro_holds(F, lit) ), dr_sp_xtoks(F, Xs), dr_lit_walk(Xs, F, KWs0), dr_lit_forth(KWs0, none, 0, KWs) ), _, fail) -> Ok = yes ; Ok = no ), nb_setval('$dr_sp', no), Ok == yes, dr_lit_others(RWs, LWs0, Os), append(Os, KWs, K0), keysort(K0, K1), findall(W, member(_-W, K1), LWs), MWs = [].
+%% ... a word stands not before one that the expansion writes first on its line (1.6.207): the body's word after an argument's, `STR2("\p")' over
+%% `"x\w" a "\j"', has the column of the macro's name
+dr_lit_forth([], _, _, []).
+dr_lit_forth([k(L, C0)-W|Ks], L0, Cm, [k(L, C)-W|Rs]) :- ( L == L0 -> C is max(C0, Cm) ; C = C0 ), dr_lit_forth(Ks, L, C, Rs).
 dr_lit_others([], [], []).
 dr_lit_others([rw(L, C, _)|RWs], [W|Ws], Os) :- ( C = lit(_) -> Os = Os1 ; Os = [k(L, C)-W|Os1] ), dr_lit_others(RWs, Ws, Os1).
 %% the file's tokens in the preprocessor's mode, a skipped group's aside, with the macros' bodies in place

@@ -64,7 +64,7 @@ fg_root_file(F, Dir, RS, Ps) :-
     fg_max_arity(Ps, 0, N),
     fg_base_name(F, Base),
     atomic_list_concat([Dir, '/', Base], Out),
-    read_file_to_codes(F, Codes),
+    read_file_to_codes(F, Codes0), fg_ascii(Codes0, Codes),
     open(Out, write, S),
     format(S, "~s", [Codes]),
     (   append(_, [0'\n], Codes) -> true ; nl(S) ),
@@ -78,6 +78,13 @@ fg_root_file(F, Dir, RS, Ps) :-
     close(S),
     length(Ps, K),
     format(RS, "~w ~w ~w~n", [Base, N, K]).
+
+%% A COPY HOLDS ASCII ALONE (1.6.207), an `x' for each character past it, so each column stays: the chart cuts a clause's text out of
+%% the file by stream_position/2, which counts bytes, and the file's codes are characters, so that after a comment with an accent
+%% each text began that much late, and a clause that did not fit its text was dropped with no word (cocolog 4.2.1's flow_read_terms/9).
+%% `ccl_pointers([]) --> [].' was one, and the chart held that no declarator is ever read
+fg_ascii([], []).
+fg_ascii([C|Cs], [D|Ds]) :- ( C > 127 -> D = 0'x ; D = C ), fg_ascii(Cs, Ds).
 
 fg_base_name(F, Base) :-
     atomic_list_concat(Parts, '/', F),
@@ -109,7 +116,7 @@ fg_join_parts([], _, _, _, Ps, Ps).
 fg_join_parts([F|Fs], S, JS, First, Acc0, Ps) :-
     fg_defined(F, FPs),
     fg_add_new(FPs, Acc0, Acc1),
-    read_file_to_codes(F, Codes),
+    read_file_to_codes(F, Codes0), fg_ascii(Codes0, Codes),
     format(S, "~s", [Codes]),
     (   append(_, [0'\n], Codes) -> true ; nl(S) ),
     fg_newlines(Codes, 0, NL0),
@@ -195,11 +202,38 @@ fg_library_file(F) :- atomic_list_concat(Parts, '/', F), append(_, [library, _],
 
 fg_findings_main(Src, N, Loads, Mods, Out) :-
     flow_graph('$fg_all'/N, G, [source(Src), load(Loads), modules(Mods)]),
-    flow_findings(G, Fs),
+    fg_findings(G, Fs),
     open(Out, write, S),
     forall(( member(F, Fs), F = finding(_, _, _, _, In, _, _, _), In \== '$fg_all'/N ),
            fg_finding_line(S, F)),
     close(S).
+
+%% library(flow/findings)'s flow_findings/2 with no copy of the graph (1.6.207): each findall/3 there copies its goal, the panels
+%% in it, and the largest charts -- ccl_ir.pl's and the desugaring's, each some 1.4 GB since the library doubled -- passed the
+%% stack limit of 2 GB in the first of them. The same steps over the same helpers: a walk of the panels that keeps the terms it
+%% stands on, and one panel in each findall/3
+fg_findings(graph(_, Src, Panels, Ids, Docs), Fs) :-
+    fg_panels(Panels, own, Own0),
+    (   flow_graph_lanes(Ids, []) -> Own = Own0
+    ;   empty_assoc(Seen0), flow_first_pairs(Own0, Seen0, Own) ),
+    fg_panels(Panels, root, Roots),
+    fg_panel_findings(Own, Src, Docs, KFs0),
+    fg_goal_findings(Roots, KFsR),
+    flow_left_recursion(Own, Ids, KFs1),
+    append(Own, Roots, Mine),
+    flow_thread_findings(Mine, Panels, Ids, KFs2),
+    flow_discontiguous(Own, Src, KFsD),
+    append([KFs0, KFsR, KFs1, KFs2, KFsD], KFs3),
+    keysort(KFs3, KFs),
+    flow_number_findings(KFs, 1, Fs).
+fg_panels([], _, []).
+fg_panels([P|Ps], K, Out) :- ( fg_panel(K, P) -> Out = [P|Out1] ; Out = Out1 ), fg_panels(Ps, K, Out1).
+fg_panel(own, panel(I, _, K, _, _, rows(_), _, _)) :- I > 0, memberchk(K, [user, dynamic]).
+fg_panel(root, panel(_, _, lane(_, _), _, _, rows(_), _, _)).
+fg_panel_findings([], _, _, []).
+fg_panel_findings([P|Ps], Src, Docs, KFs) :- findall(Key-F, flow_panel_finding(P, Src, Docs, Key, F), New), append(New, KFs1, KFs), fg_panel_findings(Ps, Src, Docs, KFs1).
+fg_goal_findings([], []).
+fg_goal_findings([P|Ps], KFs) :- findall(Key-F, flow_goal_findings(P, Key, F), New), append(New, KFs1, KFs), fg_goal_findings(Ps, KFs1).
 
 fg_finding_line(S, finding(_, Kind, Sev, _, In, Where, Text, _)) :-
     (   Where = where(_, L, C) -> true ; L = 0, C = 0 ),

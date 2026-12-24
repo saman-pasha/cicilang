@@ -523,6 +523,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.204 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.205 | `#__VA_OPT__(...)` is one string in the driver's own expansion too: test/c/run/stringizevo.c builds again | the fixture and three new lines of area B's list as clang 23 has them, C and C++; three broken copies caught; the gates and the chain follow over it (the owner's word: "Fix test/c/run/stringizevo.c problem then gates and chains on main") |
 | 1.6.206 | cocolog 4.2.1 and ZiguratIP 1.2.3, the latest masters, pinned for the chain that follows | both built by cocolog's installer's steps over clang 23 (ZiguratIP's own tests green), its schema and modules, and this repository's two modules over them; THE GATES AND THE CHAIN RUN OVER THIS COMMIT, their numbers are the next one's |
+| 1.6.207 | the first gates over the merged stages: what 1.6.196 to 1.6.206 broke, found by the chain over 1.6.206 and mended | GREEN over 1.6.206: toolchain 17, reader 193, objects 29, proof, libc++ 24; RED and mended: flow, compile (3 of 749), driver (31 checks of 808, 26 of them faults of the library, five expectations that clang's own words replace), one check of the C++ gate; each check held to clang 23 by its own files; the gates run again over this commit, their numbers are the next one's |
 
 ## M5 — the C++ mode
 
@@ -40305,3 +40306,49 @@ a walk of an index is whole beside its writers. What a query of this library ans
 chain says so or not. `RULES.md`'s findings about the neighbours have the record of 4.x.
 
 Nothing else changed: this commit stands before its chain so that the work is not only on the box.
+
+## 1.6.207 — the chain's first findings over the merged stages
+
+At the user's word ("Fix test/c/run/stringizevo.c problem then gates and chains on main") the gates run over `main` for the first
+time since 1.6.195: ten commits of stages had stood on probes alone. The chain ran over a copy of 1.6.206. Each check that failed
+was run again from its own files with this tree's compiler and with clang 23, so that each verdict is clang's: a fault of the
+library, or an expected text older than clang's words that the compiler says now.
+
+What the stages had broken, each mended here:
+
+- a C program that hands a transparent union, glibc's `<sys/socket.h>` functions among them, was refused with a type error
+  (`ir_vis_params/4`, 1.6.203);
+- AN `asm goto` OVER A `defer` OR A DESTRUCTOR WAS BUILT WITH NO WORD: 1.6.202's frames in chunks left the check of its edge with
+  nothing to see (`ir_trampolines/3`);
+- `struct In { int k = 4; } in, in2;` in C++ was a class defined twice (`ccl_scd_skel/2`, 1.6.204); `struct n::S g;` stopped the
+  check of a tag named alone; `int a[f()];` of a member, whose `f` is not constexpr, was taken (`ccl_mf_file_call/2`, 1.6.202);
+- the attributes of a header's declarations counted for nothing after a declaration of the unit's own, and `pure` hid
+  `warn_unused_result` (`ir_attr_late/2`, `ir_attr_own_note/1`, 1.6.203);
+- below C++20 `B b(1, 2.5);` over a plain struct was `not lowered yet: statement`: the notes that the build that goes on looks
+  for failed, and the error with them (`cpp_rc_refused/5`, 1.6.200); it has clang++'s three implicit candidates now;
+- `int (*@fp)(void);` was a parameter of no type (`ccl_param_closed//0`, 1.6.196's rule, in the way since 1.6.204);
+- words twice or out of their order: an indirect goto's error over two labels of one scope, `'mutable' and 'const' cannot be
+  mixed`, an undeclared `bool`, the count of a call without a prototype, a range-based `for`'s empty body, a `for`'s second part
+  of two values, a name after a missing `;`, the escapes of a macro's body and of its argument, and `__has_include(<stdio.h>)` in a
+  text line, a chained comparison.
+
+Five expected texts of the driver gate follow clang now: a row that an `#include` puts in place is named at its own file and line
+under `In file included from`, a static assertion names its requirement, a second enum of no tag has clang's six lines; and the
+mangler's check asks the value rule with its substitutions.
+
+THE FLOW GATE had grown out of its limit. `library(flow/findings)` copies the graph, some 1.4 GB for `ccl_ir.pl` and for the
+desugaring, into the first `findall/3`: `fg_findings/2` walks it in place, and both are charted under the 2 GB. The charts then
+said that thirty clauses are dead and thirteen calls raise errors, and both roots were real: `cpp_word_op/2` asked every
+operator's word with the operator free, so that an unknown word went into `cpp_type_key/2` with a free type; and cocolog 4.2.1's
+chart loses a clause after a character past ASCII, since `stream_position/2` counts bytes where the text is characters
+(`fg_ascii/2` in the gate's copies; the findings about cocolog in `RULES.md`). The second was found by halving the comments of
+`ccl_syntax.pl` until the four lines with an accent were left. Four predicates of `ccl_ir.pl`, one of `ccl_syntax.pl` and one of
+`ccl_recover.pl` had been split by a helper between their clauses; they are whole again, the same lines in another order.
+
+`test/c/group207/R` holds the forms that no check held: a class of several objects, a `for`'s stops, a parenthesized plain struct;
+and, met beside them, a class's constructor templates among an error's candidates, and the candidates of one distance, of which
+clang++ says those with too few parameters first, where ours stood last, functions too. The reader is 332 and the lowering 359.
+
+STATE AT THE COMMIT: the lists, the Mac's, the C++, the ccllib and the cross gates run still over 1.6.206; the 31 checks that failed
+in the driver gate, the three of the compile gate and the flow gate run again over this commit. Nothing is claimed GREEN but the gates
+of the row above.

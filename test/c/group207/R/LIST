@@ -1,0 +1,6 @@
+classes|r|twoobjs.cpp|
+stops|w|forstops.c|
+constructors|w|parenagg.cpp|-std=c++17
+constructors|w|ctortmpl.cpp|
+constructors|w|candorder.cpp|
+constructors|f|candnone.cpp|
