@@ -1300,6 +1300,7 @@ ccl_cpp_effect(E) :- compound(E), \+ is_list(E), functor(E, K, A), \+ memberchk(
     ;   memberchk(K-A, [assign-3, preinc-1, predec-1, postinc-1, postdec-1]), ( K == assign -> arg(2, E, X) ; arg(1, E, X) ), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_resolve_type(T0, T), ir_us_scalar(T) ), _, fail) -> true
     ;   E =.. [_|As], member(B, As), ( is_list(B) -> member(C, B), ccl_cpp_effect(C) ; ccl_cpp_effect(B) ) ), !.
 ccl_cpp_effect(item(_, V)) :- ccl_cpp_effect(V).
+ccl_cpp_unknown_in(E) :- ck_sub_term(X, E), compound(X), X = base(_, _), catch(ccl_dependent_type(X), _, fail), !.   % `sizeof(gi += sizeof(T))' (1.6.214)
 ccl_cpp_unknown_in(E) :- ck_sub_term(X, E), compound(X), X = id(N), atom(N), \+ ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, \+ ccl_dependent_type(T0) ), !.
 %% C++'S DEPRECATED TYPEDEF, ALIAS, CLASS, ENUMERATION, ENUMERATOR AND MEMBER (1.6.196; [dcl.attr.deprecated], GCC's `deprecated'): each use is clang++'s `'old_t' is deprecated: use
 %% new' with the note `'old_t' has been explicitly marked deprecated here'. A file's tokens are scanned once, before they are parsed (ccl_cdep_scan/1), where one of them is the
@@ -1836,21 +1837,21 @@ ccl_nonice_operand(E) :- ccl_nonice(E).
 %% among them -- are refused in clang's words, `use of undeclared identifier 'N'' and behind a pointer `expected expression' after
 %% it; the enumerator was the pointer's size, the program taken, and the assertion `not an integral constant expression'
 ccl_undecl_operand(E) :- ccl_lang(c), compound(E), ck_sub_term(X, E), compound(X), ( X = sizeof_type(T) ; X = alignof_type(T) ; X = cast(T, _), T = ptr(_, _) ), catch(ir_undeclared_tname(T, W), _, fail), !,
-    ccl_undecl_here(F, L), ( W = undeclared_star(N) -> atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_undecl_alignof(X, F, L, Ctx), ccl_rc_throw(error(refusal2(M, 'expected expression', here(F, L)), Ctx))
+    ( W = undeclared_star(N) -> true ; W = undeclared_use(N) ), ccl_undecl_here(N, F, L), ( W = undeclared_star(N) -> atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_undecl_alignof(X, F, L, Ctx), ccl_rc_throw(error(refusal2(M, 'expected expression', here(F, L)), Ctx))
     ; W = undeclared_use(N), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_rc_throw(error(refusal(M, here(F, L)), _)) ).
 ccl_undecl_operand(E) :- ccl_lang(c), compound(E), \+ nb_current('$ccl_in_param', yes), ck_sub_term(X, E), compound(X), ( X = sizeof(id(N)) ; X = alignof_expr(id(N)) ), atom(N),
     \+ sub_atom(N, 0, _, _, '__'), \+ ccl_use_known(N), !,   % ... AND AN OPERAND THAT IS A NAME THAT NOTHING DECLARES (1.6.185): `sizeof(foo_t)', `_Alignof(foo_t)' -- a bound's took no word, an enumerator's was `expression is not an integer constant expression'
-    ccl_undecl_here(F, L), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_rc_throw(error(refusal(M, here(F, L)), early)).
+    ccl_undecl_here(N, F, L), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_rc_throw(error(refusal(M, here(F, L)), early)).
 ccl_undecl_operand(_).
-%% ... at the reader's line, or at the assertion's own, which is read past its `;' (1.6.196)
-ccl_undecl_here(F, L) :- ccl_here(F, L0), ( nb_current('$ccl_undecl_line', L1), integer(L1) -> L = L1 ; L = L0 ).
+%% ... at the reader's line, or at the name's own in an assertion, which is read past its `;' (1.6.196, 1.6.214)
+ccl_undecl_here(N, F, L) :- ccl_here(F, L0), ( nb_current('$ccl_undecl_line', L1), integer(L1) -> ( catch(dr_tok_file(F, Ts), _, fail), member(tok(id, N, L2), Ts), integer(L2), L2 >= L1, L2 =< L0 -> L = L2 ; L = L1 ) ; L = L0 ).
 %% ... AND A NAME THAT NOTHING DECLARES IN GCC'S `aligned' (1.6.189; clang's Sema of the attribute's argument): `int x
 %% __attribute__((aligned(zz)));', and a typedef's `aligned(sizeof(w2))' that names the typedef itself with no earlier `w2',
 %% are `use of undeclared identifier' at the attribute's line, in C, where the name is never a member's or a parameter's; they
 %% took no word, the alignment the natural one, and the second's layout asked its own alignment again with no end
 ccl_undecl_attr(E) :- ccl_lang(c), \+ nb_current('$ccl_in_param', yes), compound(E), ccl_named_in(X, E), X = id(N), atom(N),
     \+ sub_atom(N, 0, _, _, '__'), \+ ccl_use_known(N), !,
-    ccl_undecl_here(F, L), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_rc_throw(error(refusal(M, here(F, L)), early)).
+    ccl_undecl_here(N, F, L), atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), ccl_rc_throw(error(refusal(M, here(F, L)), early)).
 ccl_undecl_attr(E) :- ccl_undecl_operand(E).
 %% ... an enumerator's: the value that names it is none, as clang goes on (1.6.196)
 ccl_undecl_value(V, V) :- \+ ccl_prog_text, !, ccl_undecl_operand(V).   % a library header's read has not every name
@@ -2343,7 +2344,6 @@ ccl_use_known_as(q(_), N) :- ccl_en_find(N, _), !.
 ccl_use_known_as(_, N) :- ccl_use_known(N).
 ccl_use_ns_only(N) :- \+ nb_current('$ccl_prog_using', yes), nb_current('$ccl_prog_nsdecl', Ds), member(_-N, Ds), !, \+ ccl_nm_get('$ccl_prog_names', N, _), \+ ( member(Q0-N, Ds), ccl_ns_open_path(Q0, []) ).
 ccl_use_known(N) :- catch(ccl_known(N), _, fail), !.
-ccl_use_known(N) :- nb_current('$ccl_enum_open', Ons), is_list(Ons), memberchk(N, Ons), !.   % an enumerator of the enumeration that is read, in a header's read too (1.6.196)
 ccl_use_known(N) :- nb_current('$ccl_use_pending', p(Ps)), memberchk(N, Ps), \+ ccl_nm_get('$ccl_dropped_enums', N, _), !.   % ... a block's enumerator after its block is none (1.6.30)
 ccl_use_known(N) :- ccl_en_find(N, _), \+ ( ccl_lang(cpp), ccl_scoped_enumerator(N) ), !.   % ... a scoped enumeration's is no name of its scope (1.6.196; [dcl.enum]/11): `return t;' built as `enum class E { t = 5 };'s
 ccl_use_known(N) :- ccl_lang(cpp), nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs), !.   % C++: a member of the class whose body is read, in its complete class (1.6.70)
@@ -4798,7 +4798,7 @@ ccl_typeof(typeof(X)) --> ccl_id(T), { ccl_typeof_word(T) }, ccl_p('('), ccl_lin
 %% an expression that the read cannot type, or whose type is no type term (a vector's), keeps its typeof for the passes
 ccl_typeof_here(E, X) :-
     (   ( ccl_lang(c) -> true ; nb_current('$ccl_use_off', o(yes)) ),
-        catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T1), _, fail), ccl_place_free(T1, X0), ccl_type_term(X0)
+        catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T1), _, fail), ccl_place_free(T1, X0), ccl_type_term(X0), \+ ( ccl_lang(c), ir_is_vm(X0) )   % ... nor one of a variable length array, whose operand is evaluated where it stands (1.6.214, ir_vla_operand/1)
     ->  ( X0 = base(_, [void]), ccl_spell_operand(E, S) -> X = spelled(S, X0) ; X = X0 )   % a void operand's spelling, for a void variable's words (1.6.41)
     ;   X = E ).
 %% `typeof(K)' of an OBJECT is its expression: a lone identifier the tables do not know as a type name is
@@ -5954,6 +5954,7 @@ ccl_mf_runtime(X) :- compound(X), functor(X, F, _), \+ memberchk(F, [sizeof, siz
 %% member) is a bound of no constant where it calls no function of the file that the program's text defines with constexpr: a
 %% template's call is its instance's to ask, and a member function's, which its class does not define yet, is none
 ccl_mf_constexpr_callee(id(N)) :- atom(N), \+ catch('$ccl_plainfn'(_, N), _, fail), catch(ccl_declared(N, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
+ccl_mf_constexpr_callee(F) :- ( F = scoped(_, N) ; F = member(_, N) ; F = arrow(_, N) ), atom(N), \+ catch('$ccl_plainfn'(_, N), _, fail), !.   % ... a namespace's, a class's static and an object's member function (1.6.214), `int a[ns::g()]; int c[K(2).get()];'
 ccl_mf_incomplete(T) :- compound(T), T = base(_, _), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, Tag, none], memberchk(K, [struct, union]),
     atom(Tag), Tag \== anon, \+ catch(ccl_tag(Tag, _), _, fail).
 %% ... the record that a member's type, or its array's element, names and that no definition has completed
@@ -6551,7 +6552,7 @@ ccl_static_assert(L, E, M) --> ccl_p('('), ccl_assign_expr(E0), ( ccl_p(','), !,
 ccl_assert_holds(L, E, M) :- ccl_lang(c), once(ccl_const_eval(E, V)), V =:= 0, !, ccl_here(F, _), ccl_assert_text(M, Text), dr_assert_note(E, L, Text), ccl_rc_throw(error(static_assert_failed(Text), here(F, L))).   % IN C ONLY: a C++ template may write `static_assert(false, ...)' in a branch no instantiation takes, which C++23 allows and this reader would refuse at the read
 ccl_assert_holds(L, E, _) :- nb_setval('$ccl_undecl_line', L), ( catch(( ccl_prog_text -> ccl_undecl_attr(E) ; ccl_undecl_operand(E) ), X, ( nb_setval('$ccl_undecl_line', none), throw(X) )) -> true ; true ), nb_setval('$ccl_undecl_line', none), fail.   % an undeclared name in an operand's type (1.6.183, ccl_undecl_operand/1)
 ccl_assert_holds(_, E, _) :- ccl_sz_bad(E), !.
-ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_eval(E, _)), !, ccl_here(F, _), ( ccl_rc_on, nb_getval('$ccl_soft', Sf), member(error(refusal(_, here(F0, L0)), _), Sf), F0 == F, L0 == L -> true ; ccl_rc_throw(error(static_assert_unfolded, here(F, L))) ).   % ... an undeclared name's error of its line said already (1.6.196)
+ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_eval(E, _)), !, ccl_here(F, LE), ( ccl_rc_on, nb_getval('$ccl_soft', Sf), member(error(refusal(_, here(F0, L0)), _), Sf), F0 == F, integer(L0), L0 >= L, L0 =< LE -> true ; ccl_rc_throw(error(static_assert_unfolded, here(F, L))) ).   % ... an undeclared name's error of its lines said already (1.6.196)
 ccl_assert_holds(_, _, _).
 ccl_assert_text(none, '') :- !.
 ccl_assert_text(str(Cs), T) :- !, atom_codes(T, Cs).
