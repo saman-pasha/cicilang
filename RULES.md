@@ -11812,6 +11812,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A FRIEND THAT A TEMPLATE'S INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214; `cpp_registering/2`, `'$cpp_friends_wait'`):
   `template <class D> struct Eq { friend bool operator!=(const D &a, const D &b) { return !(a == b); } };` with `struct Pt : Eq<Pt>` whose own friend is the `==` -- the Barton-Nackman
   idiom -- was `not lowered yet: type(unknown)`, since Pt's base is made before Pt's friends are registered. The lists' topic `friendwait`. (1.6.214)
+- ... AND IT IS NO DEFINITION WHERE NOTHING CALLS IT (1.6.214; [temp.inst]/3.1, /4; `cpp_friends_items/3`,
+  `cpp_friend_faults/1`): `template <class T> struct Vec { ... friend bool operator==(const Vec &a, const Vec &b); }`
+  over an element with no `==` was refused in each program that makes a Vec of it, by its body's error. The walk of an
+  instance's friend that has an error is given up, its scope put back (`cpp_isolated/1`), and the error is the program's
+  where the unit names the function, with clang's note `in instantiation of member function 'operator==' requested here`
+  at the statement that does. In the program's code. Fixtures `friendidle1.cpp` to `friendidle3.cpp`, the net
+  `prognet1.cpp`. (1.6.214)
 - A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
   and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
   ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
@@ -15116,6 +15123,12 @@ is in `test/cpp/run/`.
   first, where they had a pointer's words or built. An operand of a class or an enumeration keeps the operator that
   takes the set, `m << e` and `g - a`, whose parameter chooses (`cpp_operand_misfit/2`). Asked in the program's code.
   Fixtures `ovlauto1.cpp`, `ovlauto2.cpp`. (1.6.214)
+- A CONST OBJECT OF A SCOPED ENUMERATION IS A VALUE OF IT FOR A PARAMETER ([conv.lval]/1, [dcl.fct]/5; 1.6.214;
+  `cpp_scalar_value_misfit/5`): `const Op p = Op::b; name(p)`, a const object's member and an element of a const array
+  over `int name(Op)` were `no matching function for call to 'name'`, `no known conversion from 'const Op' to 'Op'`, a
+  valid program refused since the stage of 1.6.215. Fixture `enumconst1.cpp`. AN OPERAND THAT IS A CONST OBJECT'S MEMBER IS
+  CONST IN THE WORDS OF AN OPERATOR (`cpp_plain_operand_text/3`): `a.d == b.d` over two `const V &` is of a `'const F'`.
+  Fixture `constword1.cpp`. (1.6.214)
 - C++'S TYPE'S NAME WHERE A VALUE STANDS HAS CLANG++'S WORDS (1.6.214; [expr.prim.id]; `ir_type_no_value/2`): `int x =
   P;` of a class or an enumeration is `'P' does not refer to a value` with the note of its declaration, of a typedef or
   an alias `unexpected type name 'I': expected expression`, of a class template `use of class template 'Q' requires
@@ -16341,6 +16354,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   through it is no constant. `static int a[3]; constexpr S s(a, 3), u(a + 1, 2), t(&a[1], 2);` over a constexpr
   constructor of a pointer and a count were made at run time, and `static_assert(s.n == 3)` refused. Fixture
   `cxaddr1.cpp`. (1.6.214)
+- AN ELEMENT OF A POINTER'S VALUE AND A MEMBER THROUGH ONE ARE PLACES OF A CONSTANT EVALUATION (1.6.214; [expr.sub]/2,
+  [expr.ref]/2; `cpp_eval_placeish/1`): `r[i][j] = m[j][i];` through a class's `constexpr int *operator[](int)`,
+  `s.self()->v = 5;`, `s.arr()[2]++` and `(p + 1)[-1] = 20;` stored nowhere, and their function was no constant: `static
+  assertion expression is not an integral constant expression` over a constexpr matrix's transpose. Fixture
+  `evalplace1.cpp`. (1.6.214)
 - A CONSTANT OVER AN OBJECT THAT IS NONE READS A DATA MEMBER ALONE (1.6.214; [expr.const]/5; `ccl_nc/4`,
   `ccl_nc_data/2`): the read refused `static_assert(t.v == 7);` of a static constexpr member, and of an enumerator,
   through an object that is not constexpr, and `auto c = Em(); static_assert(c == 5);` over a constexpr conversion that

@@ -1193,7 +1193,7 @@ cpp_scalar_value_misfit(PT, _, _, A, _) :- catch(cpp_type_misfit_pair(PT, A), _,
 cpp_scalar_value_misfit(_, _, RB, A, _) :- cpp_string_literal(A, arr(_, E0)), !, RB = ptr(_, BP0), catch(( ccl_resolve_type(BP0, BP), ccl_resolve_type(E0, E), ccl_strip_quals(BP, BU), ccl_strip_quals(E, EU) ), _, fail),
     \+ cpp_same_type(BU, EU), \+ ( ccl_void_typed(BU), cpp_type_const(BP0) ).
 cpp_scalar_value_misfit(_, _, RB, _, AT) :- RB = ptr(_, BP0), catch(( ccl_resolve_type(AT, RA), ( RA = ptr(_, AP0) ; RA = arr(_, AP0) ), ccl_resolve_type(BP0, BP), ccl_resolve_type(AP0, AP) ), _, fail), cpp_pointee_depth(BP, N), cpp_pointee_depth(AP, K), N \== K, \+ ccl_void_typed(BP), !.
-cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> RA \== RB ; true ).
+cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> RA = base(_, SA), RB = base(_, SB), SA \== SB ; true ).   % (a const object of the enumeration is one, 1.6.214: `const Op p = Op::b; name(p)' was refused)
 cpp_pointee_depth(T, N) :- ( catch(ccl_resolve_type(T, ptr(_, P)), _, fail) -> cpp_pointee_depth(P, K), N is K + 1 ; N = 0 ).
 %% a pointer to void or to a class that is declared only
 cpp_cand_incomplete(A) :- catch(( cpp_arg_type(A, AT), ccl_unref(AT, AU), ccl_resolve_type(AU, ptr(_, P0)), ccl_resolve_type(P0, P) ), _, fail), ( ccl_void_typed(P) -> true ; cpp_inc_side(P, inc(_)) -> true ; cpp_rec_tag(P, C), \+ catch(cpp_class_l(C, _), _, fail), \+ ( catch(ccl_tag(C, Ms), _, fail), Ms \== none ) ).

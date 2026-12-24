@@ -7947,6 +7947,7 @@ ir_trailing_member(M) :- ( M = member(X, F) ; M = arrow(X0, F), catch(ccl_type_o
 %% comparison its words. A for's init too, each said after its operands' own words, as clang says them. A parenthesized comparison, which the read keeps no group of, takes the comparison's words where clang says
 %% the value's. Each built with no word
 ir_unused_warn(_) :- nb_current('$ir_fn', F), atom(F), sub_atom(F, 0, _, _, '$cpp_ginit'), !.   % the statements of the unit's initialization function are the compiler's own (1.6.214)
+ir_unused_warn(_) :- ccl_lang(cpp), nb_current('$ir_line', 0), !.   % nor is a statement that the desugaring made, at no line, the program's (1.6.214): `if (!push({n, 1})) throw F{n, 2};'
 ir_unused_warn(E) :- catch(ir_unused_kind(E, W), _, fail), ir_unused_say(E, W, unused_value), !.
 ir_unused_warn(_).
 %% A RESULT THAT AN ATTRIBUTE BIDS TO USE IS SAID WHERE NO PATH REACHES THE CALL TOO, AND IN A MACRO'S BODY (1.6.196; clang's

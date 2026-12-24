@@ -504,3 +504,13 @@ blk-extern|r|blkextern1.cpp|-w
 glob-temp|r|globtemp1.cpp|-w
 stat-str|r|statstr1.cpp|-w
 bound-size|r|boundsize1.cpp|-w
+net-op|r|opnet1.cpp|-w -std=c++20
+net-ptr|r|ptrnet2.cpp|-w -std=c++20
+net-prog|r|prognet1.cpp|-w -std=c++20
+eval-place|r|evalplace1.cpp|-w
+friend-idle|r|friendidle1.cpp|-w
+friend-idle|w|friendidle2.cpp|
+friend-idle|w|friendidle3.cpp|
+enum-const|r|enumconst1.cpp|-w
+unused-line|r|unusedline1.cpp|
+const-word|w|constword1.cpp|
