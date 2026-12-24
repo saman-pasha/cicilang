@@ -321,6 +321,15 @@ cpp_plain_copy_check(T, E) :-
     (   cpp_class_of_type(T, C), cpp_class_of_type_of(E, C)
     ->  ( cpp_lvalue(E) -> cpp_copy_not_deleted(C) ; E = move(X), cpp_lvalue(X) -> cpp_move_not_deleted(C) ; true )
     ;   cpp_plain_uncopy_check(T, E) ).
+%% ... AND A VALUE THAT A RETURN, AN ARGUMENT BY VALUE OR A throw COPIES (1.6.214; [stmt.return]/5, [expr.call]/5, [except.throw]/3): `S f() { S t; return t; }', `g(s)' over `void g(S)' and `throw s;'
+%% over `S(const S &) = delete' or a private one were built, the bytes copied. A local named in a return or a throw is moved first ([class.copy.elision]/3)
+cpp_value_copied_check(T, E, How) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), \+ cpp_lib_class(C), ( E = move(X) -> true ; X = E ), cpp_class_of_type_of(X, D), ( D == C -> true ; cpp_derives(D, C) ), !,
+    (   ( E = move(_) ; How == local ) -> ( cpp_lvalue(X) -> cpp_move_not_deleted(C), ( cpp_sdecl(C, move_ctor, _) -> A = move(X) ; A = X ), cpp_ctor_access_check(C, [A]) ; true )
+    ;   cpp_lvalue(X) -> cpp_copy_not_deleted(C), cpp_ctor_access_check(C, [X]) ; true ).
+cpp_value_copied_check(_, _, _).
+%% ... the argument's, with clang++'s note at the parameter (cpp_ambig_param/5)
+cpp_arg_copied_check(P, A) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), \+ PT = ref(_, _), \+ PT = rref(_, _), nb_getval('$cpp_in_lib', no), cpp_class_of_type(PT, _), !, ( arg(2, P, N) -> nb_setval('$cpp_copied_param', N) ; true ), cpp_value_copied_check(PT, A, copy).
+cpp_arg_copied_check(_, _).
 %% ... AND A PLAIN STRUCT WITH A MEMBER OF RVALUE REFERENCE TYPE, COPIED FROM AN LVALUE OF ITS OWN (1.6.134; cpp_plain_uncopyable/1):
 %% `A3 o = m;', `H g(h);' over a member of such a struct and `take(m)' for a parameter by value are clang++'s `call to
 %% implicitly-deleted copy constructor of 'A3''; they built, two objects holding one reference. A move binds it
@@ -1386,6 +1395,12 @@ cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, W) :- ( W0 = ambiguous_convers
     (   ( X == PT ; A = init(_) ), '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) )   % a reference's says none
     ->  ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ), append(Ns, [n(fn(F, L), Ws)], Ns1) ; Ns1 = Ns ),
     W = with_notes(W1, Ns1).
+cpp_ambig_param(W0, Name, _, _, with_notes(W0, [n(L, Ws)])) :- ( W0 = deleted_call(_, _, _) ; W0 = access(_, _, ctor(_, _)) ), nb_current('$cpp_copied_param', N), cpp_named_fn_line(Name, L), cpp_param_note(N, Ws).
+%% ... the line that declares the function of the name that a call gives, a template's its own
+cpp_named_fn_line(Name, L) :- catch('$cpp_fninst'(Name, F, _, _, _, _, _), _, fail), !, catch('$cpp_tmpl'(F, _, I0), _, fail), cpp_fn_item(I0, I), arg(1, I, L), integer(L), !.
+cpp_named_fn_line(Name, L) :- '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) ), !.
+cpp_named_fn_line(Name, L) :- catch(ccl_declared(Name, fn(_, [P|_], _)), _, fail), arg(1, P, ptr(_, T)), cpp_class_of_type(T, C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(X, Ms), nonvar(X), ( X = method(L, _, _, _, _, _, _) ; X = ctor(L, _, _, _, _) ), integer(L), catch(cpp_member_mangled(C, X, Name), _, fail), !.
+cpp_param_note(N, Ws) :- ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter \'', N, '\' here'] ; Ws = ['passing argument to parameter here'] ).
 cpp_uc_param([P|Ps], [A|As], PT, N, B) :- (   cpp_param_type_of(P, T), cpp_uc_class(T, C), cpp_class(C, _), \+ cpp_class_of_type_of(A, C), ( A = init(Is) -> findall(E, member(item(_, E), Is), Es) ; Es = [A] ),
         findall(X, ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, X, _, _), Ms), length(Es, NE), cpp_arity_fits(X, NE), cpp_args_no_clash(X, Es) ), [_, _|_]) -> arg(2, P, N), PT = T, B = A ; cpp_uc_param(Ps, As, PT, N, B) ).
 cpp_ambig_assign(C, A, G) :- nb_getval('$cpp_in_lib', no), \+ cpp_sdecl(C, copy_assign, _), \+ cpp_sdecl(C, move_assign, _), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_ctor(C, S), _), S \== none, cpp_arg_words(A, AS)

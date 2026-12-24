@@ -568,7 +568,7 @@ cpp_nonliteral(C, D, N) :- D > 0, atom(C), \+ cpp_lib_class(C), \+ sub_atom(C, 0
     ;   member(member(MT, M, _), Data), atom(M), cpp_literal_class(MT, MC), cpp_nonliteral(MC, D1, _), ir_type_aka(MT, MA), N = n(member(C, M), ['''', S, ''' is not literal because it has data member ''', M, ''' of non-literal type ''', MA, '''']) ), !.
 %% the constructor's fault before 1.6.50's words, the destructor's after them, as clang++ asks them
 cpp_default_object_fault(ctor, T0, I, W) :- cpp_default_ctor_fault(T0, I, W).
-cpp_default_object_fault(dtor, T0, _, deleted_use) :- cpp_object_class(T0, _, _, Cls), cpp_object_dtor_gone(Cls).
+cpp_default_object_fault(dtor, T0, _, deleted_use) :- cpp_object_class(T0, _, _, Cls), cpp_object_dtor_gone(Cls), cpp_object_dtor_note(Cls).
 cpp_default_object_fault(dtor, T0, _, access(A, C, '$dtor')) :- cpp_object_class(T0, _, _, class(C)), cpp_acc_closed(C, '$dtor', A).   % ... a file's object's too (1.6.214)
 %% the constructor's fault, which a new-expression asks alone (cpp_new_fault/2): its object is destroyed by a delete, if ever
 cpp_default_ctor_fault(T0, I, access(A, C, ctor(L, Im))) :- cpp_object_class(T0, _, K, class(C)), cpp_default_init_form(K, I, C), catch('$cpp_ctor_acc'(C, L, [], A, Im), _, fail), cpp_acc_closed(C, A), !.   % a private `C() = default' (1.6.214)
@@ -626,6 +626,7 @@ cpp_object_resolved(T0, R) :- catch(once(ccl_resolve_type(T0, R0)), _, fail), ( 
 cpp_assert_through(error(E, W)) :- ( E = static_assert_failed(_) ; E == static_assert_unfolded ; E = static_assert_unfolded(_) ), !, throw(error(E, W)).
 cpp_assert_through(error(not_lowered(F), W)) :- nonvar(F), cpp_spec_fault_word(F), !, throw(error(not_lowered(F), W)).   % ... and a member's specifier fault of the program's template's instance (1.6.98)
 cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides]), !.
+cpp_object_dtor_note(Cls) :- ( ( Cls = class(C) ; Cls = struct(C, _) ; Cls = union(C, _) ), atom(C) -> cpp_dtor_gone_note(C) ; true ).
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _).
 cpp_object_dtor_gone(struct(_, Ms)) :- cpp_struct_dtor_gone(Ms).
 cpp_object_dtor_gone(union(_, Ms)) :- cpp_union_dtor_gone(Ms).
