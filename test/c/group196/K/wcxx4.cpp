@@ -1,0 +1,2 @@
+class Q { int a; Q(); ~Q(); void m(int) const; int operator+(int); operator int(); friend int fr(Q &); friend class R; friend struct S2; template <class T> void tm(T); class N { int z; }; static int st; int bf : 3; union { int ua; int ub; }; enum E { E1 }; using X = int; void inl() { a = 1; } virtual void pv() = 0; void del() = delete; Q(const Q &) = default; };
+Q::Q() : a(1) {} Q::~Q() {} void Q::m(int) const {} int Q::operator+(int) { return 1; } Q::operator int() { return 2; } template <class T> void Q::tm(T) {}

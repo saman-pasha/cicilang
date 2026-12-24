@@ -151,3 +151,133 @@ mv|l|mvtv1.c|--target=aarch64-linux-gnu
 redefattr|l|redefattr1.c|
 redefattr|l|redefattr2.c|-std=c23
 aliasovl|r|aliasovl1.cpp|
+wshadow|l|wshadow1.c|-Wshadow
+wfall|l|wfall1.c|-Wimplicit-fallthrough
+wfall|l|wfall2.c|-Wimplicit-fallthrough -std=c23
+wundefif|l|wundefif1.c|-Wundef
+wvardecl|l|wvardecl1.c|-Wmissing-variable-declarations
+wptrarith|l|wptrarith1.c|-Wpointer-arith
+wproto|l|wproto1.c|-Wstrict-prototypes -Wmissing-prototypes -Wvla -Wdeclaration-after-statement
+wmore|l|wmore1.c|-Wshadow -Wimplicit-fallthrough -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations -Wdeclaration-after-statement -Wvla -Wswitch-enum -Wswitch-default -Wcast-qual -Wcast-align -Wfloat-equal -Wformat-nonliteral
+ubsan|r|ubsan1.c|-w -fsanitize=undefined
+ubsan|r|ubsan2.c|-w -fsanitize=undefined
+ubsan|r|ubsan3.c|-w -fsanitize=undefined
+ubsan|r|ubsan4.c|-fsanitize=undefined,float-divide-by-zero,unsigned-integer-overflow,unsigned-shift-base
+ubsan|r|ubsan4.c|-fsanitize=undefined -fno-sanitize-recover=all
+ubsan|r|ubsan4.c|-fsanitize=undefined -fsanitize-trap=undefined
+ubsan|r|ubsan4.c|-fsanitize=signed-integer-overflow,shift -fno-sanitize-recover=shift
+ubsan|r|ubsan4.c|-O2 -fsanitize=undefined -fwrapv
+ubsan|w|ubsan4.c|-fsanitize=undefined,foo -fsanitize-recover=bar -fsanitize=all
+ubsan|w|ubsan4.c|-fsanitize=object-size
+ubsan|r|ubsan5.cpp|-w -fsanitize=undefined
+ubsan|r|ubsan6.c|-w -fsanitize=undefined
+ubfn|r|ubfn1.c|-fsanitize=function -fsanitize-trap=function
+ubfn|r|ubfn1.c|-O2 -fsanitize=function -fsanitize-trap=function
+safestk|r|safestk1.c|-fsanitize=safe-stack
+fnarr|r|fnarr1.c|
+fnarr|r|fnarr1.cpp|
+fnarr|l|fnarr2.c|
+fnarr|l|fnarr2.cpp|
+fnarr|l|fnarr3.c|
+wtaut|l|wtaut2.c|-Wall -Wextra
+wtaut|l|wtaut3.c|-Wall -Wextra
+wcxx|l|wcxx1.cpp|-Wall -Wextra
+wcxx|l|wcxx2.cpp|-Wall -Wextra
+wcxx|l|wcxx3.cpp|-Wall -Wextra
+wcxx|l|wcxx4.cpp|-Wall -Wextra
+wcxx|l|wcxx5.cpp|-Wall -Wextra
+wcxx|l|wcxx6.cpp|-Wall -Wextra
+wcxx|l|wcxx7.cpp|-Wall -Wextra
+wcxx|l|wcxx8.cpp|-Wall -Wextra
+wcxx|l|wcxx9.cpp|-Wall -Wextra
+wcxx|l|wcxx10.cpp|-Wall -Wextra
+wcxx|l|wcxx11.cpp|-Wall -Wextra
+wcxx|l|wcxx12.cpp|-Wall -Wextra
+wcxx|l|wcxx13.cpp|-Wall -Wextra
+wcxx|l|wcxx14.cpp|-Wall -Wextra
+wcxx|l|wcxx15.cpp|-Wall -Wextra
+wcxx|l|wcxx16.cpp|-Wall -Wextra
+wcxx|l|wcxx17.cpp|-Wall -Wextra
+wcxx|l|wcxx18.cpp|-Wall -Wextra
+wcxx|l|wcxx19.cpp|-Wall -Wextra
+wcxx|l|wcxx20.cpp|-Wall -Wextra
+wcxx|l|wcxx21.cpp|-Wall -Wextra
+wsign|l|wsign3.c|-Wall -Wextra
+instorder|l|instorder1.cpp|
+instorder|l|instorder2.cpp|
+bindinit|r|bindinit1.cpp|
+trunkreg|l|trunkreg1.cpp|
+trunkreg|l|trunkreg2.cpp|
+trunkreg|l|trunkreg3.cpp|
+trunkreg|l|trunkreg4.cpp|
+trunkreg|l|trunkreg5.cpp|
+trunkreg|l|trunkreg6.cpp|
+vexing|l|vexing1.cpp|
+wcxx|l|wcxx23.cpp|-Wall -Wextra
+wcxx|l|wcxx24.cpp|-Wall -Wextra
+wcxx|l|wcxx25.cpp|-Wall -Wextra
+wcxx|l|wcxx26.cpp|-Wall -Wextra
+wcxx|l|wcxx27.cpp|-Wall -Wextra
+wcxx|l|wcxx28.cpp|-Wall -Wextra
+wcxx|l|wcxx29.cpp|-Wall -Wextra
+wcxx|l|wcxx30.cpp|-Wall -Wextra
+wcxx|l|wcxx31.cpp|-Wall -Wextra
+wcxx|l|wcxx32.cpp|-Wall -Wextra
+wcxx|l|wcxx33.cpp|-Wall -Wextra
+wcxx|l|wcxx34.cpp|-Wall -Wextra
+wcxx|l|wcxx35.cpp|-Wall -Wextra
+wcxx|l|wcxx36.cpp|-Wall -Wextra
+wcxx|l|wcxx37.cpp|-Wnon-virtual-dtor -Wsuggest-override -Wsuggest-destructor-override
+wcxx|l|wcxx38.cpp|-Wall -Wextra
+wcxx|l|wcxx38.cpp|
+wcxx|l|wcxx39.cpp|-Wall -Wextra -Wold-style-cast
+wcxx|l|wcxx40.cpp|-Wall -Wextra
+rangeauto|r|rangeauto1.cpp|
+rangeauto|l|rangeauto2.cpp|
+rangeauto|l|rangeauto3.cpp|
+rangeauto|l|rangeauto4.cpp|
+rangeauto|r|rangeauto5.cpp|
+rangeauto|r|rangeauto6.cpp|
+movetemp|r|movetemp1.cpp|
+movetemp|r|movetemp2.cpp|
+blocks|w|blocks1.c|-fblocks
+blocks|w|blocks12.c|
+blocks|r|blocks2.c|-fblocks
+blocks|r|blocks2.c|-fblocks -O2
+blocks|l|blocks3.c|-fblocks
+blocks|r|blocks4.c|-fblocks
+blocks|l|blocks5.c|-fblocks
+blocks|l|blocks6.c|-fblocks -ferror-limit=0
+blocks|l|blocks7.c|-fblocks
+blocks|r|blocks8.c|-fblocks
+blocks|l|blocks9.c|--target=arm64-apple-macos15
+blocks|w|blocks9.c|-fblocks
+blocks|w|blocks10.c|--target=arm64-apple-macos15
+blocks|w|blocks10.c|--target=x86_64-apple-macos15 -fno-blocks
+blocks|w|blocks10.c|-fblocks
+blocks|k|blocks11.c|-fblocks
+blocks|r|blockscpp1.cpp|-fblocks
+blocks|l|blockscpp2.cpp|-fblocks
+blocks|f|blockscpp3.cpp|-fblocks
+blocks|f|blockscpp4.cpp|-fblocks
+blocks|f|blockscpp5.cpp|-fblocks
+blocks|f|blockscpp6.cpp|-fblocks
+blocks|f|blockscpp7.cpp|-fblocks
+externaddr|l|externaddr1.cpp|
+externaddr|l|externaddr2.cpp|
+fndesig|l|fndesig1.c|
+wcxxsh|w|wcxxsh1.cpp|-Wshadow
+wcxxsh|w|wcxxsh2.cpp|-Wshadow
+wcxxsh|w|wcxxsh2.cpp|-Wshadow-all
+wcxxsh|w|wcxxsh3.cpp|-Wshadow
+wcxxsh|w|wcxxsh4.cpp|-Wshadow-all
+wcxxsh|w|wcxxsh5.cpp|-Wshadow
+wcxxsh|w|wcxxsh5.cpp|-Wall -Wextra
+wcxxsh|w|wcxxsh6.cpp|-Wshadow -Wall -Wextra
+wconv|w|wconv1.c|-Wconversion -Wdouble-promotion
+wconv|w|wconv2.c|-Wconversion -Wdouble-promotion
+wconv|w|wconv4.c|-Wconversion
+wconv|w|wconv5.c|-Wconversion
+wconv|w|wconv6.c|-Wconversion -Wdouble-promotion
+wconv|w|wconv6.c|-Wsign-conversion
+wconv|l|wconv7.c|-Wconversion -Wdouble-promotion

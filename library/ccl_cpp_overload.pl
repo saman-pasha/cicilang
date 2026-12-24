@@ -1178,7 +1178,7 @@ cpp_fix_fits(X, Y) :- cpp_cv_missing(Y, X, none), catch(( ccl_strip_quals(X, X1)
 %% the record: the class then has no notes, and one that inherits constructors has none -- but a default one written `= default' stands at its place among the
 %% written ones (1.6.214): without it `struct H { H() = default; H(int); }; struct In { H h; };' was `no matching constructor for initialization of 'H'', a valid
 %% program. A library's class has none
-cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, ctor, _, K), memberchk(K, [default, delete]) ), \+ catch('$cpp_mem_del'(C, '$ctor', _, _, _), _, fail),
+cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, ctor, P0, K), P0 \= dflt(_), memberchk(K, [default, delete]) ), \+ catch('$cpp_mem_del'(C, '$ctor', _, _, _), _, fail),
     ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), findall(c(L, Qs, Ps), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), L > 0 ), Cs1),
     ( catch('$cpp_default_ctor'(C), _, fail), \+ ( Cs1 = [_|_], \+ ( member(c(_, Qs1, _), Cs1), \+ memberchk(inherited, Qs1) ) ) -> catch('$cpp_default_ctor_at'(C, DL, DK), _, fail), cpp_ctor_put_default(DK, DL, Cs1, Cs2) ; Cs2 = Cs1 ), findall(L-c(L, Qs, Ps), member(c(L, Qs, Ps), Cs2), LCs0), keysort(LCs0, LCs), findall(X, member(_-X, LCs), Cs0),
     T = base([], [typedef(C)]), P = class(C),
