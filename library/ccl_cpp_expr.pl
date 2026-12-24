@@ -319,7 +319,7 @@ cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_
     (   catch(cpp_cast_ref_words(T, X, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_stmt(W)
     ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), fail ).
 cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
-cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
+cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_named_cast_check(K, T0, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_cast_to(X1, T, X2), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     (   ccl_type_of(X1, T), T \== unknown, ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
@@ -1967,6 +1967,67 @@ cpp_word_target(fp_ptr_cast(K, A, _), B, fp_ptr_cast(K, A, B)).
 cpp_static_ptr_check(static, T, X) :- nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, RT), ccl_is_integer(RT), \+ ir_bool_type(RT), ccl_type_of(X, XT), XT \== unknown,
       ccl_resolve_type(XT, RX), ( RX = ptr(_, _) -> PT = XT ; RX = arr(_, E), PT = ptr([], E) ) ), _, fail), !, ir_type_aka(PT, A), ir_type_aka(T, B), cpp_refuse_stmt(static_ptr_int(A, B)).
 cpp_static_ptr_check(_, _, _).
+%% WHAT A NAMED CAST DOES NOT CONVERT (1.6.214; [expr.static.cast]/9 to /14, [expr.reinterpret.cast]/1 to /11, [expr.const.cast]/1 to /4), in clang++'s words by the
+%% cast and the kinds of its operand and its target: `static_cast<int *>(p)' of an int, `static_cast<char *>(q)' of an int *, one that drops a const,
+%% `static_cast<void *>(f)' of a function's pointer, two classes that no inheritance relates; `reinterpret_cast<int>(1.5)', of an int to a long, of nullptr
+%% to a pointer, one that drops a const, of a value to a reference; and const_cast to what is no pointer to an object and no reference, or to another type.
+%% Each was the C cast's value. A class's operand and target, a member pointer and a type that the walk does not know are asked nothing here
+cpp_named_cast_check(K, T0, T, X) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_named_cast_fault(K, T, X, How, A), _, fail) -> ( cpp_ncast_own_text(T, B0) -> B = B0 ; catch(cpp_written_words(T0, T, B0), _, fail) -> B = B0 ; ir_type_aka(T, B) ), cpp_named_cast_words(How, K, A, B, W), cpp_refuse_stmt(fault(W)) ; true ).
+cpp_named_cast_words(not_allowed, K, A, B, [K1, ' from \'', A, '\' to \'', B, '\' is not allowed']) :- cpp_named_cast_name(K, K1).
+cpp_named_cast_words(unrelated, K, A, B, [K1, ' from \'', A, '\' to \'', B, '\', which are not related by inheritance, is not allowed']) :- cpp_named_cast_name(K, K1).
+cpp_named_cast_words(quals, K, A, B, [K1, ' from \'', A, '\' to \'', B, '\' casts away qualifiers']) :- cpp_named_cast_name(K, K1).
+cpp_named_cast_words(rvalue, K, _, B, [K1, ' from rvalue to reference type \'', B, '\'']) :- cpp_named_cast_name(K, K1).
+cpp_named_cast_words(to_pointer, _, A, B, ['cannot cast from type \'', A, '\' to pointer type \'', B, '\'']).
+cpp_named_cast_words(smaller, _, _, B, ['cast from pointer to smaller type \'', B, '\' loses information']).
+cpp_named_cast_words(no_target, _, _, B, ['const_cast to \'', B1, '\', which is not a reference, pointer-to-object, or pointer-to-data-member']) :- ( atom_concat('const ', B1, B), \+ sub_atom(B, _, _, _, '(aka') -> true ; B1 = B ).
+cpp_named_cast_name(static, static_cast).
+cpp_named_cast_name(reinterpret, reinterpret_cast).
+cpp_named_cast_name(const, const_cast).
+cpp_named_cast_fault(K, T, X, How, A) :- memberchk(K, [static, reinterpret, const]), ccl_type_of(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT1), ccl_arm_decay(XT1, XT), once(ccl_resolve_type(T, RT)), once(ccl_resolve_type(XT, RX)), \+ ccl_void_typed(RX),
+    cpp_ncast_kind(RT, KT), cpp_ncast_kind(RX, KX), KT \== other, KX \== other, cpp_ncast(K, KT, KX, RT, RX, X, How), !, ( cpp_ncast_own_text(XT, A0) -> A = A0 ; ( ir_unqual(XT, XU) -> true ; XU = XT ), ir_type_aka(XU, A) ).
+cpp_ncast_own_text(T, 'std::nullptr_t') :- ccl_nullptr_type(T), !.
+cpp_ncast_own_text(base(_, [typedef(E)]), A) :- atom(E), catch(ccl_scoped_enum(E), _, fail), catch(dr_class_spelled(E, A), _, fail), atom(A).
+cpp_ncast_own_text(T, A) :- T = base(_, [_]), cpp_ncast_class(T, C), catch(dr_class_spelled(C, A), _, fail), atom(A).
+cpp_ncast_kind(ref(_, T), ref) :- !, ccl_resolve_type(T, R), \+ R = fn(_, _, _).
+cpp_ncast_kind(rref(_, _), other) :- !.
+cpp_ncast_kind(ptr(_, P), K) :- !, ( catch(ccl_resolve_type(P, fn(_, _, _)), _, fail) -> K = fnptr ; K = ptr ).
+cpp_ncast_kind(T, nullptr) :- ccl_nullptr_type(T), !.
+cpp_ncast_kind(base(_, [typedef(E)]), enum) :- atom(E), catch(ccl_scoped_enum(E), _, fail), !.
+cpp_ncast_kind(base(_, [S]), enum) :- compound(S), ( S = enum(_, _) ; S = enum_class(_, _) ), !.
+cpp_ncast_kind(T, float) :- ccl_is_float(T), !.
+cpp_ncast_kind(T, int) :- ccl_is_integer(T), !.
+cpp_ncast_kind(T, class) :- cpp_ncast_class(T, _), !.
+cpp_ncast_kind(_, other).
+%% static_cast: a pointer from an integer, from an unrelated pointer or one whose const it drops
+cpp_ncast(static, ptr, KX, _, _, X, to_pointer) :- memberchk(KX, [int, enum]), \+ ccl_null_constant(X).
+cpp_ncast(static, fnptr, KX, _, _, X, to_pointer) :- memberchk(KX, [int, enum]), \+ ccl_null_constant(X).
+cpp_ncast(static, ptr, fnptr, _, _, _, not_allowed).
+cpp_ncast(static, fnptr, ptr, _, _, _, not_allowed).
+cpp_ncast(static, ptr, ptr, ptr(_, P), ptr(_, Q), _, How) :- ccl_resolve_type(P, RP), ccl_resolve_type(Q, RQ), ( cpp_ncast_const_lost(RP, RQ) -> How = not_allowed ; ( ccl_void_typed(RP) ; ccl_void_typed(RQ) ) -> fail ; cpp_ncast_same(RP, RQ) -> fail
+    ;   cpp_ncast_class(P, C), cpp_ncast_class(Q, D) -> \+ cpp_class_fits(C, D), \+ cpp_class_fits(D, C), \+ catch(cpp_derives(C, D), _, fail), \+ catch(cpp_derives(D, C), _, fail), How = unrelated
+    ;   How = not_allowed ).
+%% reinterpret_cast: a number to another type of number, nullptr to a pointer, a const that it drops, a value to a reference
+cpp_ncast(reinterpret, ref, _, _, _, X, rvalue) :- \+ cpp_lvalue(X), \+ cpp_xvalue_object(X).
+cpp_ncast(reinterpret, ptr, nullptr, _, _, _, not_allowed).
+cpp_ncast(reinterpret, ptr, ptr, ptr(_, P), ptr(_, Q), _, quals) :- ccl_resolve_type(P, RP), ccl_resolve_type(Q, RQ), cpp_ncast_const_lost(RP, RQ).
+cpp_ncast(reinterpret, KT, KX, RT, RX, _, not_allowed) :- memberchk(KT, [int, enum, float]), memberchk(KX, [int, enum, float]), \+ cpp_ncast_same(RT, RX).
+cpp_ncast(reinterpret, class, _, _, _, _, not_allowed).
+cpp_ncast(reinterpret, int, KX, RT, _, _, smaller) :- memberchk(KX, [ptr, fnptr, nullptr]), ir_bool_type(RT).
+%% const_cast: a pointer to an object or a reference, to the operand's type but for its qualifiers
+cpp_ncast(const, KT, _, _, _, _, no_target) :- memberchk(KT, [int, enum, float, fnptr, class]).
+cpp_ncast(const, ref, _, _, _, X, rvalue) :- \+ cpp_lvalue(X), \+ cpp_xvalue_object(X).
+cpp_ncast(const, ref, KX, ref(_, T), RX, _, not_allowed) :- KX \== class, ccl_resolve_type(T, R), \+ cpp_ncast_unqual_same(R, RX).
+cpp_ncast(const, ptr, KX, _, _, _, not_allowed) :- \+ memberchk(KX, [ptr, class]).
+cpp_ncast(const, ptr, ptr, RT, RX, _, not_allowed) :- \+ cpp_ncast_unqual_same(RT, RX).
+cpp_ncast_class(T, C) :- ( cpp_class_of_type(T, C) -> true ; ccl_unref(T, T1), T1 = base(_, [S]), ( S = typedef(C) ; S = struct(C, _) ; S = union(C, _) ), atom(C), \+ catch(ccl_typedef_of(C, _), _, fail) ), !.
+cpp_ncast_const_lost(P, Q) :- ccl_pointee_quals(ptr([], Q), QQ), ccl_pointee_quals(ptr([], P), QP), member(X, [const, volatile]), memberchk(X, QQ), \+ memberchk(X, QP), !.
+cpp_ncast_same(A, B) :- ccl_strip_quals(A, A1), ccl_strip_quals(B, B1), ccl_type_canon(A1, K1), ccl_type_canon(B1, K2), cpp_ncast_bare(K1, K), cpp_ncast_bare(K2, K), !.
+cpp_ncast_unqual_same(A, B) :- cpp_ncast_same(A, B).
+%% ... a canonical type with no qualifier at any level
+cpp_ncast_bare(base(_, S), base([], S)) :- !.
+cpp_ncast_bare(ptr(T), ptr(T1)) :- !, cpp_ncast_bare(T, T1).
+cpp_ncast_bare(arr(N, T), arr(N, T1)) :- !, cpp_ncast_bare(T, T1).
+cpp_ncast_bare(T, T).
 cpp_cast_ref_words(T, X, W) :- cpp_lref_misfit([param(T, '$r')], [X], K, RT, AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W).
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution

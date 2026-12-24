@@ -3910,7 +3910,7 @@ ir_expr_(label_addr(_, N), V, ptr([], base([], [void])), ptr) :- !, ir_label_add
 ir_expr_(nullptr, null, base([], [nullptr_t]), ptr) :- !.   % a `std::nullptr_t' (0.206)
 ir_expr_(scoped(_, N), V, T, LL) :- !, ir_expr(id(N), V, T, LL).
 ir_expr_(global_fn(N), V, ptr([], T0), ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, V), ir_note_extern(S, T0).   % the file's function beside a local of its name, as a value (1.6.34, cpp_global_callee/2)
-ir_expr_(ccast(K, T, E), V, T1, LL) :- !, ( \+ ccl_void_typed(T), ir_void_expr(E) -> ir_void_cast(K, T) ; true ), ir_cpp_record_cast_check(K, T, E), ir_expr(cast(T, E), V, T1, LL).   % a named cast of a void value (1.6.14, ir_void_cast/2)
+ir_expr_(ccast(K, T, E), V, T1, LL) :- !, ( \+ ccl_void_typed(T), ir_void_expr(E) -> ir_void_cast(K, T) ; true ), ir_cpp_record_cast_check(K, T, E), ( K == reinterpret -> nb_setval('$ir_rcast', E) ; true ), ir_expr(cast(T, E), V, T1, LL).   % a named cast of a void value (1.6.14, ir_void_cast/2)
 ir_expr_(new(T, Args), V, T1, LL) :- !, ir_new(T, Args, E), ir_expr(E, V, T1, LL).
 ir_expr_(new_array(T, N), V, T1, LL) :- !,
     ir_expr(alloc(garbage, T, call(id('_Znam'), [bin('*', cast(base([], [unsigned, long]), N), sizeof_type(T))])), V, T1, LL).
@@ -5599,6 +5599,7 @@ ir_range_empty(Step, block([_, empty])) :- ck_sub_term(id(B), Step), atom(B), su
 %% 'int *' [-Wpointer-to-int-cast]', from a void pointer `[-Wvoid-pointer-to-int-cast]', to an enumeration `[-Wpointer-to-enum-cast]',
 %% and in C++ clang++'s error `cast from pointer to smaller type 'int' loses information' (ir_ptr_trunc_cast/3); each was cast with no
 %% word
+ir_cast_warn(_, E, _) :- nb_current('$ir_rcast', E0), E0 == E, !, nb_setval('$ir_rcast', none).   % clang++ says no `cast to 'int *' from smaller integer type 'int'' of a reinterpret_cast (1.6.214)
 ir_cast_warn(T, E, T0) :- catch(( ccl_resolve_type(T, RT), ccl_resolve_type(T0, R0), ir_cast_warn_kind(RT, R0, E, W0) ), _, fail), !, ir_type_aka(T, S), ir_type_aka(T0, S0), W0 =.. [F|As], append(As, [S, S0], As1), W =.. [F|As1], ir_warn(W).
 ir_cast_warn(_, _, _).
 ir_cast_warn_kind(ptr(_, P), R0, E, int_to_ptr(K)) :- ccl_is_integer(R0), \+ ir_bool_type(R0), \+ ir_enum_rtype(R0), ccl_size_align(R0, Sz, _), Sz < 8,
@@ -8740,7 +8741,7 @@ ir_dry_names(['$ir_abicache', '$ir_addr_labels', '$ir_alabel_sigs', '$ir_aliases
     '$ir_held', '$ir_hfile', '$ir_hlib', '$ir_igoto_sigs', '$ir_implicit_fns', '$ir_implicit_lib', '$ir_in_addr', '$ir_init_of', '$ir_inits', '$ir_kw_seen', '$ir_labels',
     '$ir_late_warns', '$ir_lcobj', '$ir_ldecl', '$ir_lfmt', '$ir_libattrs', '$ir_line', '$ir_line_seen', '$ir_lit_inner', '$ir_llvm_major', '$ir_loops', '$ir_maps',
     '$ir_masm', '$ir_mpoison', '$ir_musttail', '$ir_musttails', '$ir_nlp', '$ir_noproto_defs', '$ir_abs_of', '$ir_to', '$ir_eq_used', '$ir_ovf_seen', '$ir_own_lists', '$ir_packed', '$ir_pend', '$ir_personality',
-    '$ir_pnotes', '$ir_quiet', '$ir_rc_cut', '$ir_rc_end', '$ir_rc_file', '$ir_rc_first', '$ir_rc_lib', '$ir_rc_nl', '$ir_rc_pt', '$ir_rc_tents', '$ir_rc_tmpl',
+    '$ir_pnotes', '$ir_quiet', '$ir_rc_cut', '$ir_rc_end', '$ir_rc_file', '$ir_rc_first', '$ir_rc_lib', '$ir_rc_nl', '$ir_rc_pt', '$ir_rc_tents', '$ir_rc_tmpl', '$ir_rcast',
     '$ir_reach_labels', '$ir_rec', '$ir_reg', '$ir_ret', '$ir_ret_abi', '$ir_rx', '$ir_rx_poison', '$ir_sections', '$ir_seen_fns', '$ir_seg', '$ir_slocal_n', '$ir_spos',
     '$ir_sret_into', '$ir_statics', '$ir_strings', '$ir_struct', '$ir_structs', '$ir_sw', '$ir_szdiv', '$ir_tcache', '$ir_tent', '$ir_tent_warns', '$ir_term', '$ir_trace',
     '$ir_trap_inits', '$ir_trial', '$ir_tries', '$ir_uneval_err', '$ir_unit_folds', '$ir_unreached', '$ir_unwinding', '$ir_ut_found', '$ir_ut_names', '$ir_ut_scan',

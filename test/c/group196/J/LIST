@@ -133,3 +133,7 @@ refmade|r|refmade1.cpp|
 refmade|w|refmade2.cpp|
 refmade|r|refmade3.cpp|
 protos|w|protos2.cpp|
+casts|w|casts1.cpp|-ferror-limit=0
+casts|r|casts2.cpp|
+casts|w|casts3.cpp|
+instbody|w|instbody1.cpp|
