@@ -882,7 +882,7 @@ cpp_stmts(Ctx, [using(_, name(scoped(Path, N)))|Ss], Ts) :- atom(N), cpp_ns_key(
 %% name it by that name. Its name is unique (`Loc.local_7'), so two functions' `Loc' are two classes. libc++ 18's `variant' assigns an alternative through
 %% `struct { void operator()(true_type) const {...} void operator()(false_type) const {...}; __assignment *__this; _Arg &&__arg; } __impl{this, std::forward<_Arg>(__arg)};'.
 cpp_stmts(Ctx, [declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ts) :- atom(N), N \== anon, !,
-    cpp_local_class(L, K, N, Bases, Ms, Name), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1), cpp_stmts(Ctx, Ss1, Ts).
+    cpp_local_class(L, K, N, Bases, Ms, Name), cpp_class_scoped(Ss, N, Name, Ss1), cpp_stmts(Ctx, Ss1, Ts).
 %% A PLAIN LOCAL STRUCT OR UNION (0.201; [class.local]) is the unit's under a name of its own too: the table holds one tag a name, and two
 %% functions' -- or two instances of one function template's -- `struct X { T a; char b; }' had one layout, the first met (`f<double>()'
 %% read f<int>'s `sizeof(X)', a silent wrong answer; libc++ 18's std::expected asks `__fits_in_tail_padding<_First, _Second>', a lambda's
@@ -933,7 +933,7 @@ cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- ( S =.. [F, L|_], integer(L) -> W = stmt(F, L
 cpp_tag_step(plain, declare(L, base(Q, [S0])), Ss, Ss2) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !,
     (   K == struct, cpp_struct_promotes(N, Ms0)
     ->  Ss2 = [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss]
-    ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1),
+    ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_class_scoped(Ss, N, Name, Ss1),
         Ss2 = [declare(L, base(Q, [S]))|Ss1] ).
 cpp_tag_step(enum, declare(L, base(Q, [E0])), Ss, Ss2) :- cpp_enum_hides(E0, F, N, Es0), !,
     cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ), cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1), Ss2 = [declare(L, base(Q, [E1]))|Ss1].
@@ -1196,7 +1196,10 @@ cpp_hid(id(N), M, id(K)) :- atom(N), memberchk(N-K, M), !.
 cpp_hid(typedef(N), M, typedef(K)) :- atom(N), memberchk(tag(N)-K, M), !.
 cpp_hid(enum(N, none), M, enum(K, none)) :- atom(N), memberchk(tag(N)-K, M), !.
 cpp_hid(enum_class(N, none), M, enum_class(K, none)) :- atom(N), memberchk(tag(N)-K, M), !.
+cpp_hid(S, M, S1) :- functor(S, F, 2), memberchk(F, [struct, union, class]), arg(2, S, none), arg(1, S, N), atom(N), memberchk(tag(N)-K, M), !, S1 =.. [F, K, none].   % a class's (1.6.214)
+cpp_hid(base(Acc, N), M, base(Acc, K)) :- cpp_base_access(Acc), atom(N), memberchk(tag(N)-K, M), !.   % ... in a base clause
 cpp_hid(scoped([E], A), M, X) :- atom(E), memberchk(tag(E)-K, M), !, ( atom(A), memberchk(A-A1, M) -> X = id(A1) ; X = scoped([K], A) ).
+cpp_hid(scoped(P0, X0), M, scoped(P, X)) :- is_list(P0), !, ( P0 = [E|P1], atom(E), memberchk(tag(E)-K, M) -> P2 = [K|P1] ; P2 = P0 ), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a longer path's first class, and the arguments in a path (1.6.214)
 cpp_hid(scoped(P, X), _, scoped(P, X)) :- !.
 cpp_hid(block(Is0), M, block(Is)) :- is_list(Is0), !, cpp_hid_list(Is0, M, Is).
 cpp_hid(for(L, I0, C0, S0, B0), M, for(L, I, C, S, B)) :- !, cpp_hid_declares(I0, Ds), cpp_hid_minus(M, Ds, M1), ( I0 = decl(BT0, Vs0) -> cpp_hid(BT0, M, BT), cpp_hid_vars(Vs0, M, Vs), I = decl(BT, Vs) ; cpp_hid_stmt(I0, M, M1, I) ),
@@ -1212,6 +1215,10 @@ cpp_hid(enum(N, Es0), M, enum(N, Es)) :- is_list(Es0), !, cpp_hid_enumerators(Es
 cpp_hid(enum_class(N, Es0), M, enum_class(N, Es)) :- is_list(Es0), !, cpp_hid_enumerators(Es0, M, Es).
 cpp_hid(T, M, T1) :- cpp_hid_inner(T, Ds), !, cpp_hid_minus(M, Ds, M1), T =.. [F|As], cpp_hid_args(As, M1, Bs), T1 =.. [F|Bs].
 cpp_hid(T, M, T1) :- T =.. [F|As], cpp_hid_args(As, M, Bs), T1 =.. [F|Bs].
+cpp_hid_segs([], _, []).
+cpp_hid_segs([S|Ss], M, [T|Ts]) :- cpp_hid_seg(S, M, T), cpp_hid_segs(Ss, M, Ts).
+cpp_hid_seg(tmpl(N, As), M, tmpl(N, Bs)) :- is_list(As), !, cpp_hid_args(As, M, Bs).
+cpp_hid_seg(S, _, S).
 %% an `if', a `while' or a `switch' with a declaration in its head, and a handler, whose names stand in what follows
 cpp_hid_inner(T, Ds) :- functor(T, F, _), memberchk(F, [if, while, switch, if_constexpr, catch, handler, ctor, dtor]), T =.. [_|As], findall(D, ( member(A, As), cpp_hid_head_name(A, D) ), Ds), Ds \== [].
 cpp_hid_head_name(A, D) :- compound(A), ( cpp_hid_declares(A, Ds), member(D, Ds) ; is_list(A), ( cpp_hid_param_names(A, Ds), member(D, Ds) ; cpp_hid_var_names(A, Ds), member(D, Ds) ) ; A = var(D, _, _), atom(D) ; A = param(_, D), atom(D) ; functor(A, F, _), memberchk(F, [cond_decl, init_stmt, declaration]), A =.. [_|Bs], member(B, Bs), cpp_hid_head_name(B, D) ).
@@ -1225,6 +1232,22 @@ cpp_hid_args([A|As], M, [B|Bs]) :- cpp_hid(A, M, B), cpp_hid_args(As, M, Bs).
 cpp_subst_term(Old, New, X, Y) :- ( X == Old -> Y = New ; compound(X) -> X =.. [F|As], cpp_subst_term_l(As, Old, New, Bs), Y =.. [F|Bs] ; Y = X ).
 cpp_subst_term_l([], _, _, []).
 cpp_subst_term_l([A|As], Old, New, [B|Bs]) :- cpp_subst_term(Old, New, A, B), cpp_subst_term_l(As, Old, New, Bs).
+%% A LOCAL CLASS'S NAME THAT ITS SCOPE GIVES AGAIN (1.6.214; [basic.scope.hiding], [basic.lookup.qual]/1): an object, a parameter, a binding, an alias or
+%% an enumeration of the name in the statements after the class, `struct point { int x; }; point point = { 3 };' and `{ using T = B; T::f(); }', hides it
+%% from there on, and the names are put in place by the walk of the scopes (cpp_hid_list/3); the plain renaming below gave the object the class's own
+%% name, `undeclared('point.local_1_...')', and the alias's name the outer block's class, with no word. So it is in a namespace that has the name itself
+cpp_class_scoped(Ss, N, Name, Ss1) :- nb_getval('$cpp_in_lib', no), M0 = [tag(N)-Name, call(N)-Name], cpp_hid_keyed(M0, M), ( M \== M0 -> true ; cpp_names_again(Ss, N) ), !, cpp_hid_list(Ss, M, Ss1).
+cpp_class_scoped(Ss, N, Name, Ss1) :- cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1).
+cpp_names_again(T, N) :- compound(T), ( cpp_names_again_(T, N) -> true ; T =.. [_|As], member(A, As), cpp_names_again(A, N) ), !.
+cpp_names_again_(var(N, _, _), N).
+cpp_names_again_(param(_, N), N).
+cpp_names_again_(param(_, N, _), N).
+cpp_names_again_(member(T, N, _), N) :- compound(T), memberchk(T, [base(_, _), ptr(_, _), ref(_, _), rref(_, _), arr(_, _), fn(_, _, _)]).
+cpp_names_again_(method(_, _, _, N, _, _, _), N).
+cpp_names_again_(bindings(_, _, Ns, _), N) :- ( memberchk(N, Ns) -> true ; memberchk(pack(N), Ns) ).
+cpp_names_again_(cap(_, N, _), N).
+cpp_names_again_(enum(N, Es), N) :- is_list(Es).
+cpp_names_again_(enum_class(N, Es), N) :- is_list(Es).
 %% A LOCAL TAG'S NAME IS RENAMED IN ITS SCOPE (0.201; [basic.scope.block]): the statements after its definition, but from a
 %% nested block's own definition of the name on, which names its own type there (its own clause renames it when the walk
 %% gets there): `{ struct S { short x, y; } t; struct S *p = &t; ... p->y }' inside a block of another `struct S' read the
