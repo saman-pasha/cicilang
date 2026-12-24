@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.210 the versions are: the module 1.6.210 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 334 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 361 (`ccl_lowering_version/1`,
+At 1.6.211 the versions are: the module 1.6.211 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 335 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 362 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -456,7 +456,7 @@ module/cicilang.c, ccl_llvm.c, ccl_uninames.h, ccl_xid.h, sdk.cicili
 
 library/ccl_syntax.pl       the DCG lexer (the specification and the fallback), the parser, the symbol table kept
                             while parsing, ccl_reader_version/1
-library/ccl_alike.pl        forms that the language says by others, written as those before the words are parsed
+library/ccl_alike.pl        forms that the language says by others, written as those before the words are parsed; off since 1.6.211
 library/ccl_recover.pl      a build that goes on after an error (1.6.196): where the read starts again, each error in its place
 library/ccl_pp.pl           the preprocessor in cocolog: directives, macros, built-ins; pp_predef/3 facts at its end
 library/ccl_include.pl      #include: the inclusion path, the nested read, .pl macro files, #cocolog blocks, the

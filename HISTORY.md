@@ -527,6 +527,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.208 | what the C++ gate and the rest of the chain over 1.6.206 found: the stream classes, an enumeration that a type name defines, a header's errors, and nine more | GREEN over 1.6.206: the Mac's gate run on this box 53; RED and mended: lists (2 of 1250), the C++ gate (28 fixtures and one check), each mended form built again over this tree; the gates run again over this commit, their numbers are the next one's |
 | 1.6.209 | the end of the C++ gate over 1.6.206 and the first findings over 1.6.208: an error of a declaration whole that was lost, a static bound, the ends of a header's bodies | GREEN over 1.6.208: toolchain 17, reader 193, compile 749, objects 29, proof; RED over 1.6.206 and mended: the C++ gate (40 of 2462 checks); RED over 1.6.208 and mended: two checks of the driver gate; the C++ gate runs over this library, the flow, driver, lists, ccllib and cross gates after it |
 | 1.6.210 | what the ccllib, cross and flow gates found: a type's second aka in C++, trigraphs in the driver's own tokens, the flow gate's own file | GREEN over 1.6.209: toolchain 17, reader 193, compile 749, objects 29, proof, driver 816, lists 1268 lines; RED and mended: the C++ gate (2 of 2462, expected texts), ccllib (8 of 806), cross (1 of 400; 30 builds more were killed for the flow gate's memory beside it), flow (1 file of 62); GREEN over this commit: cross 400 in 610 s, alone; the other four run again over it, their numbers are the next one's; the areas' broken copies: 565 caught, 55 not |
+| 1.6.211 | the pass of forms said by others (1.6.195) off, by the owner's word, and what it had hidden: a call by a path in the initializer of a local of the function's name, a reference bound to such a call, an enumerator's value that names an earlier one | 493 programs against clang 23, the pass on and off: right 173 and 332, built wrong with no word 234 and 38, invalid ones taken 16 and 0; GREEN over this commit: lists 1,269, 29 checks of the driver gate by name; over the change on 1.6.209: the 1131 run fixtures of the C++ gate, the flow gate but for its own file; THE OTHER GATES DID NOT RUN over it, and those over 1.6.208 to 1.6.210 ran with the pass on |
 
 ## M5 — the C++ mode
 
@@ -40432,3 +40433,78 @@ or the fixture's present words come with a rule that is not merged. They are lis
 
 STATE AT THE COMMIT: the cross gate is GREEN over it, 400 checks. The C++, ccllib and flow gates, the library read and the Mac's gate run over
 this commit.
+
+## 1.6.211 — the pass of forms said by others is off
+
+The owner asked what switching the pass of 1.6.195 off on `main` would do, read the measurement below, and said "Ok do it". The step
+was made by the session that works on github.com/saman-pasha/reasoning, a language model and not a person; the loop that wrote the
+pass had no part in it.
+
+WHY. The pass writes a form that the compiler has wrong as another of the same meaning, over a C++ program's own words. Its twelve
+rules were tried on the programs that they were made for and on this repository's. 493 programs of a few lines were written since,
+most of them to break it, and compared with clang 23:
+
+| of 493 programs | 1.6.209, the pass on | 1.6.209, `CCL_ALIKE_OFF=1` | 1.6.211 |
+|---|---|---|---|
+| right | 173 | 332 | 332 |
+| built wrong, with no word | 234 | 38 | 38 |
+| valid and refused | 54 | 91 | 91 |
+| invalid and taken, of 31 | 16 | 0 | 0 |
+
+(One more gives another answer at each run, clang 23's too.) What it had wrong are not corners alone: a packed class defined with
+its attribute after the brace had `sizeof` 8 for 5, a class between `#pragma pack(push, 1)` and its pop too, and `::a[0]` beside a
+local array a was the local's. `test/c/group211/of1.cpp` to `of14.cpp` are fourteen of them.
+
+WHAT IT DOES NOW. `ccl_alike_on/0` fails, so `ccl_alike_pass/2` gives the words back as they came, and `ccl_alike_door/1`, by which
+a command ran in a process of its own and once more where it was refused, opens for none. The file stands, to be turned on again
+(RULES.md says how).
+
+WHAT THE PASS HAD HIDDEN. Of the 222 C++ programs of this repository whose words it changed, 28 needed it: 22 of `test/c/group195`,
+which are in no check now, `depcpp2.cpp` of `test/c/group196/D`, and the form of two more of that directory, `struct stat stat;`,
+which name the object otherwise now -- all open (RULES.md, WHAT 1.6.211 LEAVES); and three that faults younger than the pass had
+wrong behind it, mended here:
+
+1. A CALL BY A PATH IN THE INITIALIZER OF A LOCAL OF THE FUNCTION'S NAME, over a function template or overloads: `int twice =
+   n::twice(4);` was `not lowered yet: call(global_fn(twice))` since 1.6.196, whose rule for a path there took the name for one
+   function. The call is worked out before the name is declared now. `test/cpp/run/qualshadow.cpp`; `ca1.cpp` to `ca3.cpp`.
+2. AN ENUMERATOR'S VALUE THAT NAMES AN EARLIER ONE OF ITS LIST: `int t = 9; enum class E { t = 5, u = t + 1 };` was refused since
+   1.6.202, whose question of what is no constant read the outer t. `se22.cpp` and `se23.cpp` of `test/c/group194`; `en1.cpp`,
+   `en2.cpp`.
+
+AND A FAULT THAT THE PASS HID IN PART, met beside the first and in the everyday `auto &config = app::config();`: a call of the
+file's function by a path, beside a local of its name, was no lvalue to the desugaring whatever the function's result. With the pass
+on too, `auto &all = db::all();` over a `std::vector<int> &` bound a copy and destroyed it twice, `free(): double free detected`;
+`auto &note = app::note(); note += "x";` changed a copy; both with no word; and `int &count = app::count();` was refused. `T f =
+n::f(3);` over a `T &` made no copy where the pass had not changed the name. One clause each for the three questions,
+`cpp_lvalue/1`, `cpp_xvalue_call/1` and `cpp_prvalue_class/3`. `ca3.cpp`, `ca4.cpp`.
+
+WHAT WENT WRONG FIRST. Four reviewers, language models too, each had one part to break, and the session's own programs broke more:
+
+- the first form of 1 left the path to every call, and `int f = n::f(3);` over an object that is called had the local for the
+  object; the second did so for every overloaded name, and 124 of a reviewer's programs that `main` has right were refused or wrong.
+  The third works the call out first; it called another scope's function where the path's namespace has none, and took a template
+  whose result is not there before the plain function that fits. Each has a condition now (`cpp_self_not/2`);
+- the first form of 2 put the list's values into every value: `enum Size : unsigned { KB = 1024, ... TWO = GB * 2 };` was refused,
+  and `k * P` over a local k was taken. The second asks only what is to be refused; without its last condition ten invalid values in
+  a block, `t + r.k` among them, were taken with no word, which seventy programs of its own showed and the reviewer's 391 did not;
+- two repairs more were taken out again: an object of its local class's name (the first form gave wrong answers with no word), and
+  the word of a deprecated static member by a path (it was said where clang++ has none). Both forms are open;
+- the switch's reviewer found no difference over some ninety command lines between this and `CCL_ALIKE_OFF=1`, and false sentences
+  in its texts, which are mended.
+
+THE NAME ALONE MAY MAKE NO DIFFERENCE, so each of 768 programs, up to 35 uses of 12 kinds of result by a namespace's path and by
+`::`, was built twice, the local named as the function and otherwise. With 1.6.209 and its pass the name alone made 62 of them wrong
+with no word or taken; here it makes none. Of the 3,619 programs of the call's reviewer 2,554 are right in 1.6.204 with the pass off
+and 3,234 here; beside 1.6.209 with its pass two are worse, each a program that clang 23 refuses and that is taken now: a call of a
+function that its namespace declares only after it, and a `requires` without `-std=c++20`.
+
+PROOF. Over this commit: the 493 programs, above; the lists' gate GREEN (1,269 lines in 350 topics); the driver gate's 29 checks of
+1.6.193 to 1.6.196 and of this step GREEN; the flow gate's chart of its own file, and cocolint over the changed ones. Over the same
+change on 1.6.209, before 1.6.210 was merged under it, with cocolog 4.2.1 and ZiguratIP 1.2.3: the 222 programs, 199 with the words,
+the status and the output that 1.6.209 has with its pass, and the 23 open ones; the 3,619 and the 768 pairs; the 1,131 run fixtures
+of the C++ gate, each as its `.expect` says; the flow gate, 0 findings in each chart, RED for the chart of `test/flow.pl` alone,
+1.6.209's own fault, which 1.6.210 mended. Thirty-two broken copies, one condition or clause taken out of each, are each caught by
+`test/c/group211`. The reader is 335 and the lowering 362.
+
+STATE AT THE COMMIT: THE OTHER GATES AND THE CHAIN DID NOT RUN OVER IT, and nothing is claimed GREEN but what is said above. The
+gates over 1.6.208 to 1.6.210 ran with the pass on.

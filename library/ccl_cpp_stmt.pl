@@ -785,6 +785,7 @@ cpp_range_type(T, _, T).
 cpp_lvalue(id(_)).
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one
+cpp_lvalue(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(R, _, _)), R = ref(_, _).   % ... SO IS ONE OF THE FILE'S FUNCTION BY A PATH, beside a local of its name (1.6.211; cpp_global_callee/2): `auto &all = db::all();' bound a copy, destroyed twice, and `int &n = app::n();' was refused
 cpp_lvalue(rtti(_)).   % `typeid(X)' is an lvalue ([expr.typeid]/1; 1.6.196): `const std::type_info &r = typeid(d);' made a temporary of it, `not lowered yet: expr(rtti_dyn(id(d)))'
 cpp_lvalue(rtti_dyn(_)).
 cpp_lvalue(member(_, _)).
@@ -1250,7 +1251,11 @@ cpp_decl_pieces(_, _, _, _, [], []).
 %% [basic.lookup.qual]/1): `int &w = ::w;' over a using-directive's or an inline namespace's w was bound to its own slot, with no word,
 %% and the program crashed; `int *v = &v::v;' was `plain pointer not consumed'. The path is walked with the name declared, as
 %% one beside a local of the name is (cpp_hidden_global/3)
-cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N), cpp_self_init(I, Ctx, N, I1), I1 \== I, !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
+%% ... AND A CALL BY A PATH CHOOSES AMONG A TEMPLATE'S INSTANCES AND AMONG OVERLOADS BEFORE THE NAME IS DECLARED (1.6.211): `int area = geo::area(2);' over
+%% two overloads and `int twice = n::twice(4);' over a function template were `not lowered yet: call(global_fn(area))' since 1.6.196, the name taken for one
+%% function. The initializer is walked here, once, as `auto's is; one that is refused here takes the road below, as before
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N),
+    ( cpp_self_calls(I, Ctx, N), catch(cpp_self_walk(I, Ctx, N, I1), error(not_lowered(_), _), fail) -> true ; cpp_self_init(I, Ctx, N, I1), I1 \== I ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(Ctx, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `int &w = n::v;' (1.6.194): the object by its own name
 %% A VOID VARIABLE OF A `decltype' TYPE NAMES THE TYPE AS WRITTEN (1.6.41), as clang++'s words do: `'decltype(f())' (aka 'void')',
 %% where the lowering met the type resolved and said `'void''
@@ -1510,6 +1515,42 @@ cpp_self_path(X, N) :- compound(X), arg(_, X, A), cpp_self_path(A, N), !.
 cpp_self_init(X, _, _, X) :- \+ compound(X), !.
 cpp_self_init(scoped(P, N0), Ctx, N, E) :- N0 == N, cpp_ns_only(P), !, ccl_scope_push, ccl_declare(N, base([], [int])), ( catch(cpp_expr(Ctx, scoped(P, N), E0), Err, ( ccl_scope_pop, throw(Err) )) -> E = E0 ; E = scoped(P, N) ), ccl_scope_pop.
 cpp_self_init(X, Ctx, N, Y) :- X =.. [F|As], findall(A1, ( member(A, As), once(cpp_self_init(A, Ctx, N, A1)) ), Bs), Y =.. [F|Bs].
+%% does an initializer call, by a path, a function template or one of several functions of the declared name N, which it names in no other way? One function alone
+%% is the road's below, `global_fn'
+cpp_self_calls(I, Ctx, N) :- ck_sub_term(C, I), compound(C), C = call(scoped(P, N0), _), N0 == N, cpp_self_init(scoped(P, N), Ctx, N, global_fn(_)), !,
+    ( cpp_fn_template(N) -> true ; cpp_plain_fns(N, several) ), \+ ( ck_sub_term(X, I), compound(X), cpp_self_not(X, N) ).
+cpp_self_not(id(N0), N) :- N0 == N, !.
+cpp_self_not(scoped(P, N0), N) :- N0 == N, cpp_ns_only(P), \+ cpp_self_has(P, N), !.
+cpp_self_not(call(scoped(_, N0), As), N) :- N0 == N, cpp_self_open(N, As).
+%% ... is the function of the bare name the one of the path's namespace? Another scope's would be called, with no word
+cpp_self_has(P, N) :- findall(S, ( member(S, P), atom(S), S \== global ), NP),
+    (   NP == [] -> \+ catch('$cpp_type_ns'(N, _), _, fail)
+    ;   catch('$cpp_type_ns'(N, NP), _, fail) -> true
+    ;   catch('$cpp_ns_alias'(Al), _, fail), member(S1, NP), memberchk(S1, Al) -> true
+    ;   catch('$cpp_own_ns_full'(N, FP), _, fail), last(NP, S2), memberchk(S2, FP) ), !.
+%% ... and one plain function beside a template of as many parameters whose result or default argument is a type by a path, `typename T::type', stays the one that
+%% is called: the choice does not ask whether that type is there
+cpp_self_open(N, As) :- cpp_plain_fns(N, one), length(As, K), cpp_template(N, TPs, Item), cpp_fn_item(Item, function(_, _, R, _, Ps, _, _)), length(Ps, K), ck_sub_term(X, s(TPs, R)), compound(X), functor(X, scoped, _), !.
+%% the plain functions of a name: none, one or several. One definition beside declarations of its parameters is one function, whose types a declaration may say by
+%% other names, `int f(EE);' of a typedef; a declaration's default argument asks the choice
+cpp_plain_fns(F, How) :- findall(D-Ps, catch('$cpp_fn'(F, _, Ps, D, _), _, fail), Fs),
+    (   Fs == [] -> How = none
+    ;   ( Fs = [_] -> true ; findall(Ps0, member(yes-Ps0, Fs), [Ps1]), \+ ( member(no-Ps2, Fs), \+ cpp_plain_same(Ps2, Ps1) ) ) -> How = one
+    ;   How = several ).
+cpp_plain_same([], []).
+cpp_plain_same([param(T, _)|Ps], [Q|Qs]) :- arg(1, Q, U), catch(( cpp_plain_type(T, K), cpp_plain_type(U, K1) ), _, fail), K == K1, cpp_plain_same(Ps, Qs).
+cpp_plain_type(ref(_, T), ref(K)) :- !, cpp_plain_type(T, K).
+cpp_plain_type(rref(_, T), rref(K)) :- !, cpp_plain_type(T, K).
+cpp_plain_type(T, K) :- cpp_type(T, T1), ccl_type_canon(T1, K).
+cpp_self_walk(ctor(Xs), Ctx, N, ctor(Ys)) :- is_list(Xs), !, findall(Y, ( member(X, Xs), once(cpp_self_walk_(X, Ctx, N, Y)) ), Ys).
+cpp_self_walk(init(Is), Ctx, N, init(Js)) :- is_list(Is), !, findall(J, ( member(I, Is), ( I = item(D, X) -> once(cpp_self_walk_(X, Ctx, N, Y)), J = item(D, Y) ; J = I ) ), Js).
+cpp_self_walk(X, Ctx, N, Y) :- cpp_self_walk_(X, Ctx, N, Y).
+cpp_self_walk_(X, Ctx, N, '$cpp_walked'(Y)) :- X \= init(_), cpp_self_path(X, N), !, cpp_expr(Ctx, X, Y0), cpp_self_global(Y0, N, Y).
+cpp_self_walk_(X, _, _, X).
+%% ... what the walk still names by the bare name is the one function that the call chose, no local (cpp_global_callee/2)
+cpp_self_global(id(N0), N, global_fn(N)) :- N0 == N, !.
+cpp_self_global(X, N, Y) :- compound(X), !, X =.. [F|As], findall(B, ( member(A, As), cpp_self_global(A, N, B) ), Bs), Y =.. [F|Bs].
+cpp_self_global(X, _, X).
 %% a declaration's written type that names `std::initializer_list' (0.206): its template-id, or an instance's name, the `auto' road's
 cpp_il_written(base(_, [typedef(X)])) :- cpp_il_written_(X).
 cpp_il_written_(scoped(_, X)) :- !, cpp_il_written_(X).
@@ -1701,6 +1742,7 @@ cpp_prvalue_class(braced_temp(E), C, T) :- !, cpp_prvalue_class(E, C, T).
 cpp_prvalue_class(call(id(N), _), N, base([], [typedef(N)])) :- atom(N), ( cpp_class_known(N) -> true ; catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), cpp_record_type(R) ), !.
 cpp_prvalue_class(call(id(F), As), C, T) :- atom(F), \+ cpp_class_known(F), \+ catch(ccl_typedef_of(F, _), _, fail), \+ cpp_local(F), findall(K, '$cpp_fn'(F, K, _, _, _), [_]),   % one function of the name, whose call is no lvalue: a call's inferred type shows no reference
     \+ cpp_lvalue(call(id(F), As)), ccl_type_of(call(id(F), As), T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), cpp_record_type(T), cpp_ref_class_name(T0, C).
+cpp_prvalue_class(call(global_fn(F), As), C, T) :- atom(F), \+ cpp_lvalue(call(global_fn(F), As)), ccl_type_of(call(global_fn(F), As), T0), T0 \== unknown, ccl_resolve_type(T0, T), cpp_record_type(T), cpp_ref_class_name(T0, C).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
 cpp_rref_lvalue(T, I, RS, AS) :- ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), \+ cpp_record_type(X), X \= fn(_, _, _),
     cpp_arg_type(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(I), \+ cpp_forward_xvalue(I), cpp_lref_related(X, U),
     ir_type_aka(X, RS), ir_type_aka(U, AS).

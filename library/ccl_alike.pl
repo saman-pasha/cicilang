@@ -23,10 +23,15 @@
 %% A program that is refused after its words were changed is told of as it stands: the same command runs again without this
 %% file's rules, and that is the answer (door/1, command/1). Any other answer says the program's names, not those made here.
 %% A debugger is told the program's names (shown/2).
+%% THE PASS IS OFF SINCE 1.6.211, by the owner's word (on/0): its rules changed programs that the compiler has right. Of 493 programs of a few
+%% lines, most of them written to break it, 173 were clang 23's with it and 332 are without it; 234 were built wrong with it, with no word, and 38 are
+%% (RULES.md, FORMS THAT THE LANGUAGE SAYS BY OTHERS). No word of a program is changed, and a command runs once.
 
 :- use_module(library(process)).   % proc_run/4, for the command that runs again
+%% is the pass on? `true' turns it on, with higher numbers of ccl_reader_version/1 and ccl_lowering_version/1: what the store keeps was made without it
+ccl_alike_on :- fail.
 ccl_alike_pass(Ts0, Ts) :-
-    (   ccl_alike_wanted(Ts0), \+ ccl_alike_spelled(Ts0), \+ getenv('CCL_ALIKE_OFF', _) ->
+    (   ccl_alike_on, ccl_alike_wanted(Ts0), \+ ccl_alike_spelled(Ts0), \+ getenv('CCL_ALIKE_OFF', _) ->
         ccl_alike_taken(Ts0), ccl_alike_rounds(3, Ts0, Ts), ( Ts == Ts0 -> true ; nb_setval('$ccl_alike_did', yes) )
     ;   Ts = Ts0 ).
 %% the program's own names in the form of those made here
@@ -114,7 +119,7 @@ ccl_alike_first_line([N|_], L) :- ( N = tok(_, _, L) ; N = g(tok(_, _, L), _, _)
 %% again with the pass off, and what that one prints and ends with is the answer. So no program that was taken before is refused
 %% for the pass, and a wrong one has the messages it had. Any other answer says the program's names, not those made here.
 ccl_alike_door(P) :-
-    \+ nb_current('$ccl_alike_in', _), nb_setval('$ccl_alike_in', yes), current_prolog_flag(os_argv, As), last(As, Q),
+    ccl_alike_on, \+ nb_current('$ccl_alike_in', _), nb_setval('$ccl_alike_in', yes), current_prolog_flag(os_argv, As), last(As, Q),
     atom_concat(P, '(', C), sub_atom(Q, _, _, _, C), !.
 ccl_alike_command(G) :-
     with_output_to(atom(T0), ccl_alike_held(G, R)),
