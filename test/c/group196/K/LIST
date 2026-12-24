@@ -306,3 +306,7 @@ wsign|w|wsign4.cpp|-Wall -Wextra
 basename|w|basename1.cpp|
 wsign|w|wsign5.c|-Wextra
 wsign|w|wsign6.cpp|-Wextra
+wvlapp|w|wvlapp1.cpp|-Wall
+wvlapp|w|wvlapp1.cpp|-Wvla
+wvlapp|w|wvlapp1.cpp|
+wvlapp|w|wvlapp2.cpp|-Wall
