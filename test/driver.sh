@@ -3966,7 +3966,7 @@ tf181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do for f in twofns typ
 check "C and C++: GCC's attributes before a declarator past the first, the specifiers' lists of a declaration of several functions by each one's type, a calling convention's first word alone, and a function type's attribute on a parameter and in C++ by its type, on two machines, as clang's (1.6.181; ccl_init_declarators//3, dr_uattr_more_fns/5, dr_uattr_param_ty/3, dr_uattr_classes/2)" "$(tf181_e "$CICILI")" "$(tf181_e clang)"
 dp181_e() { "$1++" -fsyntax-only "$ROOT/test/cpp/depobjs.cpp" 2>&1 < /dev/null | fmtf; }
 check "C++: a deprecated object's use -- a file's, a namespace's, a block's, a static local's, one declarator of several, an extern one's message -- is clang++'s -Wdeprecated-declarations with its note (1.6.181; ccl_dep_object/0)" "$(dp181_e "$CICILI")" "$(dp181_e clang)"
-check "C++: an object of a block's deprecated typedef and of a file's says no word of its own, whose type's words C++ does not say yet (1.6.181; ccl_dep_object/0)" "$("$CICILI++" -fsyntax-only "$ROOT/test/cpp/deptypedefs.cpp" 2>&1 < /dev/null | fmtf)" ""
+check "C++: an object of a block's deprecated typedef and of a file's says its type's words alone, clang++'s (1.6.181, 1.6.196; ccl_dep_object/0)" "$("$CICILI++" -fsyntax-only "$ROOT/test/cpp/deptypedefs.cpp" 2>&1 < /dev/null | fmtf)" "$(clang++ -fsyntax-only "$ROOT/test/cpp/deptypedefs.cpp" 2>&1 < /dev/null | fmtf)"
 # FORMAT'S ARCHETYPES (1.6.181): printf's checks are each known archetype's, strftime's third argument is 0, and a name that
 # clang knows not is its warning
 fk181_e() { for t in "$X64" "--target=aarch64-linux-gnu"; do echo "[$t] $("$1" $t -fsyntax-only "$R/fmtkinds.c" 2>&1 < /dev/null | fmtf | tr '\n' '|')"; done; }

@@ -4,3 +4,7 @@ constructors|w|parenagg.cpp|-std=c++17
 constructors|w|ctortmpl.cpp|
 constructors|w|candorder.cpp|
 constructors|f|candnone.cpp|
+typedefs|r|tdtag.cpp|
+typedefs|w|tdtagin.cpp|
+ooltypes|r|oolown.cpp|
+offsetof|r|offscoped.cpp|

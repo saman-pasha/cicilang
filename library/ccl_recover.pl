@@ -67,9 +67,12 @@ ir_rc_pend(E, Fn) :- ( nb_current('$ir_fail_note', Nt), Nt \== none -> nb_getval
 %% THE UNIT'S NAMES THAT NAME NO TYPE (ir_unknown_types/1), each an error that waits, and what clang makes of each declaration
 %% that names one: a file's object, a function and a record's member are invalid declarations, whose uses say nothing, and a
 %% typedef is one of int
-ir_rc_ut(Us, Units) :- findall(N, ( member(u(_, _, _, W), Us), arg(1, W, N) ), Ns0), sort(Ns0, Ns), nb_setval('$ir_ut_names', Ns), nb_getval('$ir_apoison', Ap),
-    forall(( member(u(P, F, L, W), Us), arg(1, W, N1), \+ memberchk(N1, Ap) ), ( nb_setval('$ir_fail_file', P), ir_rc_pend(error(not_lowered(W), where(F, line(L))), F) )), nb_setval('$ir_fail_file', none),
+ir_rc_ut(Us, Units) :- findall(N, ( member(u(_, _, _, W), Us), arg(1, W, N) ), Ns0), sort(Ns0, Ns), nb_setval('$ir_ut_names', Ns), nb_getval('$ir_apoison', Ap), nb_getval('$ir_pend', Es0),
+    forall(( member(u(P, F, L, W), Us), arg(1, W, N1), \+ memberchk(N1, Ap), \+ ir_rc_ut_read(error(not_lowered(W), where(F, line(L))), P, Es0) ), ( nb_setval('$ir_fail_file', P), ir_rc_pend(error(not_lowered(W), where(F, line(L))), F) )), nb_setval('$ir_fail_file', none),
     forall(( ir_ut_own_item(Units, none, _, I), ir_rc_ut_item(I, Ns) ), true).
+%% ... none that the read said at its place already (1.6.208): `_Static_assert(sizeof(wchar_t) == 4, "");' had it twice
+ir_rc_ut_read(E, P, Es) :- Es \== [], nb_setval('$ir_fail_file', P), ir_rc_class(E, _, T), ir_rc_place(E, P1, L1), E = error(not_lowered(W), _), arg(1, W, N), atomic_list_concat(['use of undeclared identifier \'', N, '\''], U),
+    member(pe(P2, _, L2, T2, error(R, _), _), Es), P2 == P1, L2 == L1, ( R = refusal(M, _) ; R = refusal2(M, _, _) ), ( T2 == T ; M == U ), !.
 ir_rc_ut_item(typedef(L, Vs), Ns) :- is_list(Vs), !, forall(member(var(_, T0, _), Vs), ir_rc_ut_members(T0, Ns)), forall(( member(var(N, T, _), Vs), atom(N), ir_rc_unknown_out(T, Ns) ), ( ccl_tab_del('$ccl_typedefs', N), ccl_note_items([typedef(L, [var(N, base([], [int]), none)])]) )), ccl_tables_changed.
 ir_rc_ut_item(declaration(_, _, B, Vs), Ns) :- !, forall(( member(var(N, T, _), Vs), atom(N), ir_rc_unknown_out(T, Ns) ), ir_rc_gpoison(N)), ir_rc_ut_members(B, Ns).
 ir_rc_ut_item(function(_, _, R, N, Ps, _, B), Ns) :- !, ( ( ir_rc_unknown_out(R, Ns) ; member(P, Ps), ir_rc_unknown_out(P, Ns) ) -> ir_rc_gpoison(N) ; true ), ( B == none -> true ; ir_rc_ut_members(B, Ns) ).
@@ -88,6 +91,7 @@ ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current(
 ir_rc_order(Ws, Ws1) :- findall(k(T, P, L)-W, ( member(W, Ws), ir_rc_hdr_word(W, T, P, L) ), KVs0), KVs0 \== [], !, exclude(ir_rc_is_hdr_word, Ws, Ms), keysort(KVs0, KVs), ir_rc_weave(KVs, Ms, Ws1).
 ir_rc_order(Ws, Ws).
 ir_rc_is_hdr_word(W) :- ir_rc_hdr_word(W, _, _, _), !.
+ir_rc_hdr_word(w(return_type(_, N, L0), none, _), T, P, L) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), P \== none, !, ( ccl_line_plain(L0, _, L1) -> true ; L1 = L0 ), dr_fn_close(P, L1, L), catch(dr_top_include_line(P, T), _, fail), integer(T), !.   % a body's end, by its closing brace (1.6.208)
 ir_rc_hdr_word(W, T, P, L) :- W = w(_, P0, C), ( ccl_line_plain(C, P, L) -> true ; P = P0, L = C ), atom(P), P \== none, \+ nb_current('$ccl_src_file', P), catch(dr_top_include_line(P, T), _, fail), integer(T), !.
 ir_rc_weave([], Ms, Ms).
 ir_rc_weave([k(T, _, _)-W|KVs], Ms, [W|Ws]) :- \+ ( Ms = [w(_, _, L)|_], integer(L), L < T ), !, ir_rc_weave(KVs, Ms, Ws).
@@ -159,7 +163,7 @@ ir_rc_gpoison(N) :- nb_getval('$ir_gpoison', Ns), ( memberchk(N, Ns) -> true ; n
 ir_rc_item_end(I, Is, ws(Ws0, _, _, _, _)) :- nb_getval('$ir_pend', Es), ( Es == [] -> true ; ir_rc_item_end_(I, Is, Ws0, Es) ).
 ir_rc_item_end_(I, Is, Ws0, Es) :-
     ( ir_rc_next_line(Is, NL) -> true ; nb_getval('$ir_rc_nl', NL) ),
-    (   I = function(FL0, _, _, Name, _, _, B), B \== none, ( ir_rc_of_header(I) -> FL = header ; FL = FL0 ), partition(ir_rc_pend_of(Name, FL, NL), Es, Mine0, _), Mine0 \== []
+    (   I = function(FL0, _, _, Name, _, _, B), B \== none, ( ir_rc_of_header(I) -> ir_rc_in_header(Name, FL0, Is, FL) ; FL = FL0 ), partition(ir_rc_pend_of(Name, FL, NL), Es, Mine0, _), Mine0 \== []
     ->  ( memberchk(pe(_, _, _, _, _, safe), Mine0), ir_rc_owns(I) -> nb_setval('$ir_warnings', Ws0), nb_getval('$ir_errs0', Er0), nb_setval('$ir_errs', Er0), nb_setval('$ir_fn_err', no), Mine1 = [] ; Mine1 = Mine0 ),
         ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
         ( ( nb_current('$ir_fn_err', yes) ; nb_getval('$ir_apoison', Ap), Ap \== [], ck_sub_term(Y, I), nonvar(Y), Y = id(An), memberchk(An, Ap) ; memberchk(pe(_, _, _, _, _, clang), Mine1) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
@@ -168,9 +172,12 @@ ir_rc_item_end_(I, Is, Ws0, Es) :-
         subtract(Es, Mine0, Es1)
     ;   Es1 = Es ),
     nb_setval('$ir_pend', Es1), ( I =.. [_, IL|_], integer(IL) -> true ; IL = 1000000000 ), ir_rc_flush(NL, IL).
-ir_rc_pend_of(Name, header, _, pe(_, Fn, _, _, _, _)) :- !, Fn == Name.
+ir_rc_pend_of(Name, header(P, L0, NH), _, pe(P1, Fn, L, _, _, _)) :- !, ( Fn == Name -> true ; Fn == file, atom(P), P1 == P, L >= L0, ( integer(NH) -> L < NH ; true ) ).   % ... and the read's of its lines, a header's too (1.6.208)
 ir_rc_pend_of(Name, FL, NL, pe(P, Fn, L, _, _, _)) :- L >= FL, ( Fn == Name -> true ; Fn == file, P == none, ( integer(NL) -> L < NL ; true ) ).   % ... and the read's of its lines
 ir_rc_pend_safe(pe(_, _, _, _, _, safe)).
+%% a header's function: its file, its line there and the next one of the header's items
+ir_rc_in_header(Name, L, Is, header(P, L0, NH)) :- ( catch('$ir_hfile'(Name, P0), _, fail) -> P = P0 ; P = none ), ( ccl_line_plain(L, _, L1) -> L0 = L1 ; L0 = L ),
+    ( member(I, Is), ir_rc_of_header(I), arg(1, I, L2), integer(L2), ( ccl_line_plain(L2, P2, L3) -> P2 == P, NH0 = L3 ; NH0 = L2 ), NH0 > L0 -> NH = NH0 ; NH = none ).
 ir_rc_is_after(Afts, Pe) :- member(after(_, Pe1), Afts), Pe1 == Pe, !.
 %% ... BUT A FUNCTION THAT OWNS, in cicilang's C, and that the safe part refuses has the safe part's word: the lowering of what it
 %% refused calls the drains and the releases that the refusal is about, and its errors are none of clang's

@@ -470,6 +470,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `library/ccl_ir.pl` and for the desugaring's one program: neither was charted. The same steps over the same helpers of
   `library(flow/findings)` keep the terms where they stand, with one panel in each `findall/3`: the two charts end at 2559 MB in 184 s
   and at 2713 MB in 201 s beside other work. (1.6.207)
+- ... THE RECURSION AND THE SPLIT PREDICATES TOO (1.6.208; `fg_left_recursion/3`, `fg_discontiguous/3`): each asked the graph whole
+  again, and a walk of the threads runs where the file has a lane alone. `library/ccl_syntax.pl`, `library/ccl_ir.pl` and the
+  desugaring's one program are charted with 0 findings under the limit, the last in 212 s at 2756 MB; a file with one fault of
+  each kind on purpose gives the findings that `flow_findings/2` gives. (1.6.208)
 
 ### cocolint: the dialect linter, in the flow gate
 
@@ -2158,6 +2162,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   return a value`. Where the lowering ended at the error, the words of the bodies that end before its line are said
   before it and the held words of the bodies that end after it, after it. `if (0) memcpy(b4, b8, 8);` after Apple's
   undeclared `mempcpy` was not said; `if (0) a[5] = 1;` before the call was said before the error.
+- ... AND AN ERROR OR A BODY OF THE PROGRAM'S OWN HEADER COUNTS BY ITS PLACE IN THE UNIT (1.6.208; `dr_end_after_key/3`,
+  `ir_rc_in_header/4`, `ir_rc_pend_of/4`, `ir_rc_hdr_word/4`): `int f(void) { return 1 +; }` in a header said `non-void
+  function does not return a value` at its own end and at each later function's of the header and of the file. The error and
+  the brace are compared by the `#include`s that lead to each and their lines; the errors that the read met in a header's
+  function are said with that function's, those from its line to the header's next item. (1.6.208)
 - THE BUILD'S WORDS BEFORE AN ERROR ARE SAID BEFORE IT (1.6.173; `dr_ir_warnings/1`; fixture `test/c/aftererr_clash.c`):
   its first branch, which puts the bodies' ends that no lowering said among the lowering's words (1.6.105), named them
   `RWs`, and 1.6.167 gave the name to `dr_pp_lex/3`'s third argument, the file's text's words with their columns; where
@@ -2419,6 +2428,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang says it while it reads the declaration, a block's after them, at the function's end, where clang's DiagRuntimeBehavior
   delays it; a block's fold is said before its function's first word, and the notes keep the order of their read. Each was not
   said. `test/c/commas.c`, `test/cpp/commas.cpp`. (1.6.184)
+- ... AN ERROR OF THE OPERAND STANDS BEFORE `_Alignof`'S GNU WORD OF ITS LINE (1.6.208; `dr_fold_after/2`): `use of undeclared
+  identifier 'foo'` and then `'_Alignof' applied to an expression is a GNU extension`, the order of clang's read. (1.6.208)
 - C'S COMMA AS AN ALIGNMENT IS NO INTEGER CONSTANT (1.6.184; C17 6.6/3): `_Alignas((1, 8))` and `aligned((1, 8))` in C are clang's
   `'aligned' attribute requires integer constant`, after the comma's own word; a comma of the argument's own level is no argument
   of one (`dr_align_top_comma/2`), and C++ takes the comma, a constant expression there. Each was taken, the alignment 8.
@@ -4164,7 +4175,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`pp_pragma_raw/2`, the token `raw(A)`); `once`, `mark`, `region` and `endregion` are dropped; `#pragma message` is written
   `#pragma message("T")` and `#pragma GCC warning` `#pragma GCC warning "T"`, the text's `"`, `\`, control bytes and each UTF-8
   byte past ASCII `\NNN` in octal (`pp_msg_escape/2`, the token `msg(Kind, Text)`). `-E` wrote none. `test/c/pragmalines.c`.
-  (1.6.184)
+  The lines of `clang diagnostic` and `GCC diagnostic`, whose words the run itself reads since 1.6.200, were lost until 1.6.208.
+  (1.6.184, 1.6.208)
 - `-E` SAYS THE PREPROCESSOR'S WORDS (1.6.184): a `#warning`, a `#pragma message`, a macro defined again, a predefined macro
   defined again and a builtin macro undefined, each with the `In file included from` lines of its header -- the chain kept the
   first time that the header says a word (`pp_e_chain_note/1`, `'$pp_e_chains'`), said where the words' file changes (the driver's
@@ -5419,12 +5431,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   1.6.28, 1.6.204; [basic.scope.scope]/4, [dcl.typedef]; `ccl_scope_dups/3`, the next rule's walk, before the
   desugaring): an object and a function of one name, a typedef's name and either, an enumerator and either are clang++'s
   `redefinition of 't' as different kind of symbol` at the later one's line, with its note -- `int t(void); int t;` was
-  built --, and an enumerator that comes second `redefinition of 'g'`. A function's overloads and its templates are one
+  built --, and an enumerator that comes second `redefinition of 'g'`. A typedef that names the tag of its own name is no
+  clash with it, `typedef struct Y Y;` before `struct Y { ... };` ([dcl.typedef]/4; 1.6.208, `ccl_cr_own_tag/2`; refused
+  from 1.6.203), out of a class, whose scope has the name but once (`group207/R` tdtag, tdtagin). A function's overloads and its templates are one
   kind, a class's and an enumeration's tag no name of these. A namespace's blocks are one scope and its `extern "C"`
   block is the namespace's ([namespace.def]/2). A header of the program's own is walked where its `#include` stands, a
   clash in it refused at the header's line; one that the run did not run -- a macro file's C header -- is no text of the
   program's, as in C. The driver gate's ten bodies and ten. Through 1.6.200 it was a walk of the desugaring's
-  (`cpp_kind_walk/3`), with no note. (1.6.24, 1.6.28, 1.6.42, 1.6.204)
+  (`cpp_kind_walk/3`), with no note. (1.6.24, 1.6.28, 1.6.42, 1.6.204, 1.6.208)
 - A NAME DECLARED TWICE IN A BLOCK, A CLASS OR A NAMESPACE IS REFUSED (1.6.204; C17 6.7/3 and 6.7.2.3/1,
   [basic.scope.scope]/4, [class.mem.general]/5; `ccl_scd_items/4` and the clauses after it, in C from each function
   that `ccl_redefinitions/3` walks, in C++ from `ccl_scope_dups/3` at the end of the file's read). In a function's body
@@ -5460,6 +5474,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   be defined in the result type of a function`, a member function's and a pointer's to a function too (`ccl_tn_result/3`). The name has its
   class's or its namespace's path, `'C::D::q2'`, `'n::(anonymous namespace)::s2'`, no inline namespace's (`ccl_tn_path/1`). They were taken.
   `test/c/group196/A/td1.c` to `td6.cpp`. (1.6.204)
+- ... AN ENUMERATION SO DEFINED IS DECLARED ONCE IN ITS SCOPE (1.6.208; `ccl_tn_def_note/1`, `ccl_lift_new/1`, `ccl_lift_scope/1`): a
+  use of a named enumeration's enumerator is a cast to it, which holds its body, so that `return r + C;` after
+  `(enum E { C = 9 })3` declared `E` again, and a valid program was refused from 1.6.204 to 1.6.207. The read notes each body that a
+  type name writes, and the walk declares that one alone, once; a block's own does not go out of it. (1.6.208)
 - C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.204; [stmt.pre]/1, [stmt.select]/1: its scope is the statement's own):
   `if (n) int z = 1;`, `else int k = 5;`, `for (;;) struct s { int a; } v;` were `could not read this item`, a valid program refused. A part of an if, a
   loop or a switch that begins with a type's or a declaration's word is a block of that one declaration (`ccl_substmt//2`,
@@ -5720,7 +5738,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   text's items, or of a header's, inside an item of the file keeps none. The three backtrackable globals of the read
   hold compounds (the findings about the neighbours: cocolog answers an atomic value of a backtrackable global as the
   global's own cell). A C text's names are no uses of the file, since a macro's text may define its functions in any
-  order, nor are the names of the member in an `offsetof` (`ccl_use_quiet/1`). A unit so refused is not kept in the
+  order, nor are the names of the member in an `offsetof` (`ccl_use_quiet/1`), in C++ too since 1.6.208: `offsetof(Hold, b)`
+  beside `enum class Small { a, b };` was a use of `b` before any declaration (`group207/R` offscoped). A unit so refused is not kept in the
   store, so the next build reads it again. The program's file alone (Not done); C++ since 1.6.70 (below).
   `test/c/run/declorder.c` holds what C takes: a later global's name over a parameter, a local, a member, a designator,
   a label, a `:=` local and an `offsetof`'s member, recursion, a prototype before a mutual recursion, a block's own
@@ -7185,6 +7204,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   in a definition, `int TD_t::t()` over `typedef struct TD { int t(); } TD_t;` (`ccl_alias_head//0`,
   `ccl_alias_scan/4`, `ccl_alias_class/3`), which was `not lowered yet: member_of_class(...)`. (`group196/D`
   ooltypedef.)
+- THAT MATCH BY TYPES IS THE PROGRAM'S TEMPLATES' ALONE, AND A CLASS'S OWN TYPEDEFS ARE WRITTEN AS THEIR TYPES FIRST
+  (1.6.208; `cpp_member_def_key/6`, `cpp_lib_origin/2`, `cpp_same_tptypes/5`, `cpp_ptypes_own/3`): asked of a library's
+  template, it resolved `basic_streambuf<char_type, traits_type>` before the instance had its record, over the two names
+  alone, and that instance, a class of its own, was then given to each later use: `in >> a` over a `std::istringstream` was
+  `not lowered yet: cannot_deduce('_InputIterator')` from 1.6.202 to 1.6.207, and 24 fixtures of the C++ gate. A library's
+  template keeps the match by words. In the program's, each member typedef is replaced by its type in the order of the
+  class, one over another one and one among a template-id's arguments too, in the declaration and in the definition:
+  `int f(S<ct, tt> *p, vt q);` defined `S<T, U>::f(S<T, U> *p, T q)`, which did not link. `group207/R` oolown. (1.6.208)
 
 ### Attributes and qualifiers
 
@@ -8486,6 +8513,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   class is keyed by its line, its function and its text (`cpp_local_key/2`), and `{ struct S { ... }; ... } { struct S {
   ... }; ... }` of one text on one line, a macro's two uses, was one class: one static local, one type. The second on a
   line holds an empty typedef of its rank, so its text is its own. `twolocal1.cpp`. (1.6.196)
+- ... A RECORD OF NO NAME AND OF DATA ALONE IS NONE OF THEM (1.6.208): with the empty typedef an anonymous struct of a block's
+  union was a class of its own, and the names of its members were lost to the union (from 1.6.200 to 1.6.207). (1.6.208)
 - A LAMBDA'S AND AN `auto` FUNCTION'S FIRST RETURN IS TYPED WITH THE BLOCK'S OWN TYPES DECLARED (1.6.196;
   `cpp_first_return_plain/3`): a plain struct, a union and an enumeration of the block, and a class of its object's
   declaration, under the names that `cpp_stmts/3` gives them: `[](int t) { struct Q { int t; }; Q q{t}; return q.t;
@@ -20405,6 +20434,7 @@ in the first topic (The ccllib gate).
   1.5;`, found by the probes run again before the step's chain) -- or a call, `__builtin_clz(0u) + 1` among them,
   outside sizeof and alignof, but a bit count that folds, as clang folds it (1.6.92: `static int a[n *
   __builtin_ctz(8u)];` over `const int n = 2;` was refused; a count of zero, undefined, folds not and stays run time).
+  A bound that names nothing has the word of the name alone (1.6.208).
   Each was taken, a file's array laid at some size. C's, and since 1.6.95 C++'s (lowering 259): a global's, a static's,
   a namespace's, a typedef's, a pointer's to one and a static member's definition, `int n = 3; int a[n];`, built, where
   clang++ says the same words; and C++'s member array of a bound of no constant (reader 248, `ccl_mf_fault/4`), `struct
@@ -24727,6 +24757,8 @@ in the first topic (The ccllib gate).
   The unit is cut at the line and lowered for its words; what waits for the unit's end -- a tentative definition's
   error, a tentative array's warning -- is not said, the end not being met. `before1.c` to `before3.c`, `before4.cpp`.
   (1.6.196)
+- ... THE FATAL ERROR IS SAID ONCE (1.6.208; `dr_words_before/3`): a stop of the read after the directive, which clang does not
+  reach, is no word of the cut unit, whose own words said the fatal error a second time. (1.6.208)
 
 ## Time and memory
 

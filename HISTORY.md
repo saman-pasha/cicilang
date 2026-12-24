@@ -523,7 +523,8 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.204 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.205 | `#__VA_OPT__(...)` is one string in the driver's own expansion too: test/c/run/stringizevo.c builds again | the fixture and three new lines of area B's list as clang 23 has them, C and C++; three broken copies caught; the gates and the chain follow over it (the owner's word: "Fix test/c/run/stringizevo.c problem then gates and chains on main") |
 | 1.6.206 | cocolog 4.2.1 and ZiguratIP 1.2.3, the latest masters, pinned for the chain that follows | both built by cocolog's installer's steps over clang 23 (ZiguratIP's own tests green), its schema and modules, and this repository's two modules over them; THE GATES AND THE CHAIN RUN OVER THIS COMMIT, their numbers are the next one's |
-| 1.6.207 | the first gates over the merged stages: what 1.6.196 to 1.6.206 broke, found by the chain over 1.6.206 and mended | GREEN over 1.6.206: toolchain 17, reader 193, objects 29, proof, libc++ 24; RED and mended: flow, compile (3 of 749), driver (31 checks of 808, 26 of them faults of the library, five expectations that clang's own words replace), one check of the C++ gate; each check held to clang 23 by its own files; the gates run again over this commit, their numbers are the next one's |
+| 1.6.207 | the first gates over the merged stages: what 1.6.196 to 1.6.206 broke, found by the chain over 1.6.206 and mended | GREEN over 1.6.206: toolchain 17, reader 193, objects 29, proof, libc++ 24; RED and mended: flow, compile (3 of 749), driver (31 checks of 816, 26 of them faults of the library, five expectations that clang's own words replace), one check of the C++ gate; each check held to clang 23 by its own files; the gates run again over this commit, their numbers are the next one's |
+| 1.6.208 | what the C++ gate and the rest of the chain over 1.6.206 found: the stream classes, an enumeration that a type name defines, a header's errors, and nine more | GREEN over 1.6.206: the Mac's gate run on this box 53; RED and mended: lists (2 of 1250), the C++ gate (28 fixtures and one check), each mended form built again over this tree; the gates run again over this commit, their numbers are the next one's |
 
 ## M5 — the C++ mode
 
@@ -40352,3 +40353,32 @@ clang++ says those with too few parameters first, where ours stood last, functio
 STATE AT THE COMMIT: the lists, the Mac's, the C++, the ccllib and the cross gates run still over 1.6.206; the 31 checks that failed
 in the driver gate, the three of the compile gate and the flow gate run again over this commit. Nothing is claimed GREEN but the gates
 of the row above.
+
+## 1.6.208 — the stream classes, and the rest of the chain's findings
+
+The gates over 1.6.206 went on while 1.6.207 was made. The C++ gate ended with 28 fixtures and one check that failed, the lists with
+two lines, and nine checks of the driver gate were left from 1.6.207. Each fault is of the stages of 1.6.196 to 1.6.204, and each
+was found by the stage that made it: the trees of the stages stand beside one another, and a reduction is asked of each.
+
+- THE STREAM CLASSES (24 fixtures, from 1.6.202): `std::istringstream in("12 x"); in >> a;` was `not lowered yet:
+  cannot_deduce('_InputIterator')`. The rule that a class template's member may be defined with its types by other words asked the
+  library's templates too, before their instance had its record, and so made `basic_streambuf<char_type, traits_type>` over the two
+  NAMES, a class whose traits have no `copy`; every later use was given it. A stop at that instance's making named the rule at once,
+  where the swaps of single files had shown nothing: the build ran right with the stop, since the rule's own `catch` took it. The
+  rule is the program's templates' alone now, and there it writes the class's typedefs as their types first, in the declaration
+  and in the definition (`group207/R` oolown: a typedef over another one, and one among a template-id's arguments);
+- `offsetof(Hold, b)` beside `enum class Small { a, b };` in C++ was a use of an undeclared `b` (from 1.6.196; offscoped);
+- `(enum E { C = 9 })3` and then a use of `C` declared the enumeration twice, and a valid C program was refused (from 1.6.204);
+- an anonymous struct of a block's union lost its members in C++ (from 1.6.200);
+- `typedef struct Y Y; struct Y { ... };` in C++ was a clash (from 1.6.203; tdtag, and tdtagin for a class's scope, where it is one);
+- an error in the program's own header, and the words of the later bodies' ends; the fatal error of a missing header said twice after
+  a later stop; `sizeof(wchar_t)` in a static assertion said twice; the word of a static array's bound that names nothing;
+  `_Alignof`'s GNU word before its operand's error; `-E`'s lines of the diagnostic pragmas (from 1.6.200);
+- the flow gate's walks of the recursion and of the split predicates went over a copy of the graph; the charts of `ccl_syntax.pl`,
+  `ccl_ir.pl` and the desugaring say 0 findings now.
+
+`test/cpp/deptypedefs.cpp`'s check holds clang++'s own words, which the compiler says since 1.6.196. The reader is 333 and the
+lowering 360.
+
+STATE AT THE COMMIT: nothing is claimed GREEN but the gates over 1.6.206 that the two rows name; the flow, reader, compile, driver,
+lists, C++, ccllib and cross gates run over this commit.

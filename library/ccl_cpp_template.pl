@@ -826,7 +826,7 @@ cpp_member_def(N, Name, Args, M0, M) :- cpp_member_def_key(N, Name, Args, plain,
 cpp_member_def_key(N, Name, Args, Where, M0, M) :-
     (   cpp_mdef_match(agree, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
     ;   cpp_mdef_match(any, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
-    ;   nb_getval('$cpp_in_lib', no), cpp_mdef_match(types, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)   % ... one whose parameters are the same types by other words (cpp_same_ptypes/3)
+    ;   cpp_lib_origin(N, no), cpp_mdef_match(types, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)   % ... one of the PROGRAM'S template (1.6.208: a library's, <streambuf>'s, asked for instances over its own typedefs' names) whose parameters are the same types by other words (cpp_same_ptypes/3)
     ;   M = M0 ).
 %% THE DEFINITION WHOSE TEMPLATE PARAMETERS AGREE WITH THE DECLARATION'S IS PREFERRED (0.100): two member templates of one
 %% name and one parameter list, told apart by a SFINAE default alone -- libc++ 18's `__split_buffer::__construct_at_end'

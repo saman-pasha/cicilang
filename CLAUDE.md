@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.207 the versions are: the module 1.6.207 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 332 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 359 (`ccl_lowering_version/1`,
+At 1.6.208 the versions are: the module 1.6.208 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 333 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 360 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -905,7 +905,9 @@ test/c/ownread/             the program's own headers read as clang reads them i
 test/c/group196/            the whole Not done list (1.6.196): a directory an area, A to K, each with its LIST, the lines of
                             test/lists.sh, and the programs and headers that the lines name
 test/c/group207/R           the forms that the merged stages broke and no check held (1.6.207), its LIST the lines of
-                            test/lists.sh: a class of several objects, a for's stops, a parenthesized plain struct
+                            test/lists.sh: a class of several objects, a for's stops, a parenthesized plain struct; a member
+                            defined with its types by other words, offsetof beside a scoped enumeration, a typedef of a
+                            tag's own name (1.6.208)
 test/c/group191/            a group of Not done (1.6.191), each file against clang 23: en, an enumerator before a literal; at,
                             attributes' arguments that the table has no form for; sz, a sizeof's operand's words; an, C++'s
                             anonymous struct; fp, a floating value for a pointer; nt, a bracket's note; us, a logical operator's

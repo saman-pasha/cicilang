@@ -696,6 +696,7 @@ dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', 
 %% of the lines before among them; what waits for the unit's end is not said, the end not being met
 dr_words_before(F, unit(Is), ML) :- integer(ML), ML > 0, nb_current('$ccl_goon', no), \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !,
     ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ir_rc_place(E, P, L), ( P \== none ; L < ML ) ), Es), nb_setval('$ccl_soft', Es),
+    ( nb_current('$ccl_rc_own', error(syntax_error(cicilang_ast(_, line(Lo), _)), _)), integer(Lo), Lo >= ML -> nb_setval('$ccl_rc_own', none) ; true ),   % a stop after the directive, which the cut unit has not (1.6.208)
     nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F).
 dr_words_before(F, _, ML) :- dr_soft_say(F, ML).
 dr_item_before(I, ML) :- compound(I), ( arg(1, I, L), integer(L) -> ( ccl_line_plain(L, _, _) -> true ; L < ML ) ; true ).
@@ -3140,7 +3141,8 @@ dr_plain_warns([W|Ws0], F, [W|Ws]) :- dr_plain_warns(Ws0, F, Ws).
 %% function after the error said its end's word
 dr_after_errors(F, GWs, Ws0, Ws) :- dr_unit_errors(F, GWs, Ws0, Es, EF),
     ( nb_current('$ir_dead_warns', Ds0), Ds0 \== [] -> reverse(Ds0, Ds1), dr_dead_now(F, Ds1, Ds), findall(C-W, ( member(d(W, Fn, FL), Ds), dr_err_before_end(F, Es, EF, Fn, FL, W), dr_fn_close(F, FL, C) ), Ks) ; Ks = [] ),
-    ( Es == [], EF == none -> Ws1 = Ws0 ; exclude(dr_end_after_error(F, Es, EF), Ws0, Ws1) ),
+    ( Es == [], EF == none -> Ws00 = Ws0 ; exclude(dr_end_after_error(F, Es, EF), Ws0, Ws00) ),
+    findall(K, ( ( member(W0, GWs) ; member(W0, Ws0) ), W0 = w(_, P0, L0), integer(L0), dr_error_word(W0), dr_pos_key(F, P0, L0, K) ), EKs), ( EKs == [] -> Ws1 = Ws00 ; exclude(dr_end_after_key(F, EKs), Ws00, Ws1) ),
     ( Ks == [] -> Ws = Ws1 ; reverse(Ws1, Fwd), dr_dead_insert(Ks, Fwd, Fwd1), reverse(Fwd1, Ws) ).
 dr_unit_errors(F, GWs, Ws, Es, EF) :- findall(E, ( ( member(W, GWs) ; member(W, Ws) ), dr_error_word(W), W = w(_, P, E), P == none, integer(E) ), Es0), sort(Es0, Es),
     ( nb_current('$dr_unit_err', e(Fn, L, File)) -> ( File == F -> EF = e(Fn, L) ; EF = e(Fn, none) ) ; EF = none ).
@@ -3151,6 +3153,11 @@ dr_err_before_end(F, Es, EF, _, FL, w(_, P, _)) :- P == none, dr_fn_close(F, FL,
 dr_error_word(W) :- dr_hard_word(W), !.
 dr_error_word(w(What, _, _)) :- catch(once(dr_warn_words(What, _, Fl)), _, fail), ( Fl == error ; dr_err_flag(Fl) ; Fl = hard(_), dr_warn_state_fl(Fl, error) ), !.
 dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, dr_fn_close(F, L0, C), ( member(E, Es), ( E < C -> true ; E =:= C, E >= L0 ) -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.   % ... or on its one line (1.6.196)
+%% ... AND WHERE THE ERROR OR THE BODY IS A HEADER'S (1.6.208): by their places in the unit, the #includes that lead to each and its line, a body's
+%% its closing brace's -- `int f(void) { return 1 +; }' in the program's own header, whose own end and each later one of the header and
+%% of the file said its word
+dr_end_after_key(F, EKs, w(return_type(_, N, L0), _, _)) :- ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> true ; P = F ), ( ccl_line_plain(L0, _, L1) -> true ; L1 = L0 ), dr_fn_close(P, L1, C), dr_pos_key(F, P, C, K),
+    member(E, EKs), \+ dr_key_less(K, E), !.
 dr_fn_close(F, L0, C) :- catch(dr_close_line(F, L0, C0), _, fail), !, C = C0.
 dr_fn_close(_, L0, L0).
 %% ... the words of a function whose end comes after the error's line wait for the call after the error, as clang says them at
@@ -6289,6 +6296,7 @@ dr_fold_after(w(fold_lead(block, _), _, LX), W) :- !, dr_fold_now(W, T), integer
 dr_fold_after(w(fold_held(_, _), _, LX), W) :- !, dr_fold_now(W, T), W \= w(fold_held(_, _), _, _), integer(LX), LX >= T.
 dr_fold_after(w(err(_, _), P, LX), w(fold_lead(block, _), _, L)) :- P == none, integer(LX), integer(L), nb_current('$dr_tok_file', _-Ts), dr_top_spans(Ts, [], Ss), member(s(Lo, Lc, _), Ss), Lo =< L, L =< Lc, LX =< Lc, !, fail.   % ... an error of its function's, which clang says at once (1.6.196)
 dr_fold_after(w(err(E, _), _, LX), w(Fd, _, L)) :- ( Fd = fold_vla(_) ; Fd = fold_lead(_, _) ), integer(LX), integer(L), LX =:= L, !, \+ dr_early_error(E).   % ... a note of the error's line is said before it, but one of an undeclared name (1.6.196, dr_read_folds/3's rule)
+dr_fold_after(w(err(error(_, C), _), _, LX), w(fold_now(_, _), _, L)) :- C == early, LX == L, !, fail.   % ... an error of the operand before the operator's word of its line (1.6.208)
 dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of their read
 dr_fold_after(w(X, P, LX), w(fold_held(_, T), _, L)) :- !, integer(LX), ( LX > L, \+ ir_warn_at_once(w(X, P, LX)) -> true ; ( P == none -> nb_current('$ccl_src_file', PF) ; PF = P ), dr_fn_close(PF, T, C), LX > C ).   % a word that a function's end holds: after what its parse said, before a later function's (1.6.196)
 dr_fold_after(X, w(Fw, P, L)) :- X = w(DX, _, _), functor(DX, deprecated, 4), ( Fw = fold_now(D, _) ; Fw = fold_lead(file, D) ), nb_current('$dr_dep_pos', Ps), memberchk(p(X, St, IX), Ps), memberchk(p(w(D, P, L), St, IW), Ps), !, IX > IW.   % two deprecated names of one statement by their places (1.6.196)

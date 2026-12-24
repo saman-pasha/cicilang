@@ -219,10 +219,10 @@ fg_findings(graph(_, Src, Panels, Ids, Docs), Fs) :-
     fg_panels(Panels, root, Roots),
     fg_panel_findings(Own, Src, Docs, KFs0),
     fg_goal_findings(Roots, KFsR),
-    flow_left_recursion(Own, Ids, KFs1),
-    append(Own, Roots, Mine),
-    flow_thread_findings(Mine, Panels, Ids, KFs2),
-    flow_discontiguous(Own, Src, KFsD),
+    fg_left_recursion(Own, Ids, KFs1),
+    (   flow_graph_lanes(Ids, []), flow_graph_link_rows(Ids, []) -> KFs2 = []   % no thread, nothing to ask of one
+    ;   append(Own, Roots, Mine), flow_thread_findings(Mine, Panels, Ids, KFs2) ),
+    fg_discontiguous(Own, Src, KFsD),
     append([KFs0, KFsR, KFs1, KFs2, KFsD], KFs3),
     keysort(KFs3, KFs),
     flow_number_findings(KFs, 1, Fs).
@@ -232,6 +232,25 @@ fg_panel(own, panel(I, _, K, _, _, rows(_), _, _)) :- I > 0, memberchk(K, [user,
 fg_panel(root, panel(_, _, lane(_, _), _, _, rows(_), _, _)).
 fg_panel_findings([], _, _, []).
 fg_panel_findings([P|Ps], Src, Docs, KFs) :- findall(Key-F, flow_panel_finding(P, Src, Docs, Key, F), New), append(New, KFs1, KFs), fg_panel_findings(Ps, Src, Docs, KFs1).
+%% ... a recursion that never reads input: an edge a row, without its clause's text, and each cycle asked of the panels where they stand
+fg_left_recursion(Own, Ids, KFs) :- fg_left_edges(Own, Ids, PEs0), keysort(PEs0, PEs), flow_group(PEs, Grouped), list_to_assoc(Grouped, Es), fg_cycles(Own, Es, Own, KFs).
+fg_left_edges([], _, []).
+fg_left_edges([P|Ps], Ids, PEs) :- P = panel(I, K, X, CM, Y, rows(Rows), Z, W), fg_row_edges(Rows, panel(I, K, X, CM, Y, Z, W), Ids, PEs, PEs1), fg_left_edges(Ps, Ids, PEs1).
+fg_row_edges([], _, _, Es, Es).
+fg_row_edges([R|Rs], P, Ids, Es0, Es) :- P = panel(I, K, X, CM, Y, Z, W),
+    (   flow_left_edge(panel(I, K, X, CM, Y, rows([R]), Z, W), Ids, I, Q, Map, GId, CI0) -> exclude(fg_text, CI0, CI), Es0 = [I-e(I, Q, Map, GId, CI)|Es1] ; Es0 = Es1 ), fg_row_edges(Rs, P, Ids, Es1, Es).
+fg_text(text(_)).
+fg_cycles([], _, _, []).
+fg_cycles([panel(P, _, _, _, _, _, _, _)|Ps], Es, Own, KFs) :- ( get_assoc(P, Es, _), flow_lr_cycle(P, Es, Own, K, F) -> KFs = [K-F|KFs1] ; KFs = KFs1 ), fg_cycles(Ps, Es, Own, KFs1).
+%% ... and the clauses that are not together
+fg_discontiguous(Own, Src, KFs) :- fg_keys(Own, KIs0), keysort(KIs0, KIs), flow_first_panels(KIs, Firsts),
+    ( Firsts == [] -> KFs = [] ; flow_clause_seq(Src, Seq, Decl), flow_clause_index(Seq, Ix), fg_splits(Firsts, Ix, Decl, Own, KFs) ).
+fg_keys([], []).
+fg_keys([panel(I, K, _, _, _, _, _, _)|Ps], [K-I|KIs]) :- fg_keys(Ps, KIs).
+fg_splits([], _, _, _, []).
+fg_splits([K-I|KIs], Ix, Decl, Own, KFs) :-
+    (   get_assoc(K, Ix, Cls), flow_disc_runs(K, Cls, Runs), Runs = [_, _|_], ( flow_twice_finding(K, I, Own, Cls, Runs, J, F) -> true ; \+ memberchk(K, Decl), flow_disc_finding(K, I, Own, Runs, J, F) )
+    ->  KFs = [k(I, J, 0)-F|KFs1] ; KFs = KFs1 ), fg_splits(KIs, Ix, Decl, Own, KFs1).
 fg_goal_findings([], []).
 fg_goal_findings([P|Ps], KFs) :- findall(Key-F, flow_goal_findings(P, Key, F), New), append(New, KFs1, KFs), fg_goal_findings(Ps, KFs1).
 
