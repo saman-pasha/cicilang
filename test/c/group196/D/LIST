@@ -539,9 +539,12 @@ stopblock|w|stopblock1.c|-ferror-limit=0
 stopblock|w|stopblock2.c|-ferror-limit=0
 stopblock|w|stopblock3.c|-ferror-limit=0
 stopblock|w|stopblock4.c|-ferror-limit=0
+stopblock|w|stopblock5.c|-ferror-limit=0
+stopreturn|w|stopret1.cpp|-ferror-limit=0
 stopmember|w|stopmember1.c|-ferror-limit=0
 stopenum|w|stopenum1.c|
 stopconv|w|stopconv1.c|
+stopvalue|w|stopvalue1.c|
 typokw|w|typokw1.c|
 unchosen|w|unchosen1.c|
 namedjump|w|namedjump4.c|
