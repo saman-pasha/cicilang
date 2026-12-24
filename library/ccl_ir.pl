@@ -9280,7 +9280,7 @@ ir_stmt_(S) :- nb_current('$wx_mis', [_|_]), ir_wx(wx_at_stmt(S)), fail.   % (1.
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
-ir_stmt_(declaration(L, _, B, Vs)) :- nb_current('$dr_wextra', yes), ( ccl_lang(cpp) -> ir_wx(wx_inst_vars(L, Vs)) ; ir_wx(wx_quals(L, B, Vs)), ir_wx(wx_decl(L, Vs)) ), fail.   % the lists of a declaration's initializers (1.6.214)
+ir_stmt_(declaration(L, _, B, Vs)) :- nb_current('$dr_wextra', yes), ( ccl_lang(cpp) -> ir_wx(wx_inst_vars(L, Vs)) ; true ), ir_wx(wx_quals(L, B, Vs)), ir_wx(wx_decl(L, Vs)), fail.   % the lists of a declaration's initializers (1.6.214)
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- \+ ccl_lang(cpp), ( Sto == static -> Mode = init ; Mode = noinit ), ir_dep_at(L, ir_dep_decl(Base, Vs, Mode)), fail.   % the deprecated names of a declaration (1.6.125)
 ir_stmt_(typedef(L, Vs)) :- nb_current('$dr_wextra', yes), ir_wx(wx_quals(L, none, Vs)), fail.   % (1.6.214)
 ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(Vs)), fail.

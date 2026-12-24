@@ -1274,11 +1274,27 @@ cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =..
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
     cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
-    cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs),   % an object of an abstract class (1.6.76), `register' (1.6.77)
+    cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs), ( cpp_vexing(L, Sto, Vs) -> true ; true ),   % an object of an abstract class (1.6.76), `register' (1.6.77)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces0), cpp_auto_ptrs_local(L, Vs),
     ( Sto == nrvo, Vs = [var(N, _, _)] -> cpp_nrvo_pieces(L, N, Pieces0, Pieces) ; Pieces = Pieces0 ),   % the named return value (0.199, cpp_nrvo/3)
     ( Sto == static, ccl_locals([_|_]) -> forall(( member(var(N, _, _), Vs), atom(N) ), ccl_declare('$sl'(N), static)) ; true ),   % a static local marked in its frame (0.197): no implicitly movable entity
     ( Pieces = [One] -> S = One ; S = '$splice'(Pieces) ).
+%% A BLOCK'S DECLARATION OF A FUNCTION THAT MAY BE MEANT AS AN OBJECT (1.6.214; clang's warnAboutAmbiguousFunction): `A a();' is `empty parentheses
+%% interpreted as a function declaration [-Wvexing-parse]' and `A b(int());' `parentheses were disambiguated as a function declaration', each with
+%% the note of what declares a variable. None says it for a result of void or a reference, after `extern', where a word follows the parentheses and
+%% where a parameter is one that no expression is. The parentheses are read off the file's tokens; it had no word
+cpp_vexing(L, Sto, Vs) :- nb_current('$cpp_in_lib', no), \+ memberchk(Sto, [extern, typedef]), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ), member(var(_, fn(_, _, _), none), Vs), !, nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), integer(L),
+    forall(( member(var(N, fn(RT, _, _), none), Vs), atom(N) ), ( cpp_vexing_one(L, N, RT, Ts) -> true ; true )).
+cpp_vexing_one(L, N, RT, Ts) :- \+ ( catch(ccl_resolve_type(RT, R), _, fail), ( R = base(_, [void]) ; R = ref(_, _) ; R = rref(_, _) ) ), once(( append(_, [tok(id, N, L1), tok(p, '(', L2)|Rs], Ts), integer(L1), L1 >= L )),
+    length(Rs, K0), nb_getval('$cpp_vex_said', Vx), \+ memberchk(K0, Vx), nb_setval('$cpp_vex_said', [K0|Vx]),   % a lambda's body is walked twice
+    (   Rs = [tok(p, ')', _), tok(p, P, _)|_] -> memberchk(P, [';', ',']), ( cpp_vexing_plain(RT) -> T = 'remove parentheses to declare a variable' ; T = 'replace parentheses with an initializer to declare a variable' ), cpp_at_line(L2, cpp_warn(say('empty parentheses interpreted as a function declaration', ' [-Wvexing-parse]', [n(L2, T)])))
+    ;   Rs = [tok(K, W, L3)|Rs1], memberchk(K, [id, kw]), W \== decltype, cpp_vexing_type(Rs1), cpp_at_line(L2, cpp_warn(say('parentheses were disambiguated as a function declaration', ' [-Wvexing-parse]', [n(L3, 'add a pair of parentheses to declare a variable')]))) ).
+cpp_vexing_type([tok(p, '(', _)|_]).
+cpp_vexing_type([tok(p, '::', _), tok(id, _, _)|Ts]) :- cpp_vexing_type(Ts).
+%% ... a class with no data or with a default constructor that the program writes
+cpp_vexing_plain(RT) :- catch(ccl_resolve_type(RT, base(_, [struct(_, [])])), _, fail), !.
+cpp_vexing_plain(RT) :- cpp_class_of_type(RT, C), catch(cpp_class(C, cls(B, _, Ms, _, _, _)), _, fail),
+    ( member(ctor(_, Qs, Ps, _, Bd), Ms), \+ memberchk(defaulted, Qs), Bd \== defaulted, \+ ( member(P, Ps), \+ P = param(_, _, _) ) -> true ; B == none, catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), \+ member(member(_, _, _), Data) ), !.
 %% NRVO, THE NAMED RETURN VALUE ([class.copy.elision]/1.1; 0.199): a named local of the result's class, of automatic storage, that
 %% every return in its scope returns -- none there returns another expression, and the name is declared once -- is the result
 %% object itself, as clang builds it at every level of optimization: its storage the caller's (`nrvo' in its storage slot, which
