@@ -1,0 +1,1 @@
+trythrow_bad2.cpp:2: error: use after free of 'p' in id(p) (function f)

@@ -3689,16 +3689,29 @@ ck_set_null(E, St0, St) :-
 %% on one and loose on the other is loose (ck_merge_state/3), so `if (!p) puts("none");' with no free after it is still
 %% refused
 ck_stmts([], St, St).
-ck_stmts([S|Ss], St0, St) :- ck_try_note(St0), ck_stmt(S, St0, St1), ck_async_points(St1), ck_stmts(Ss, St1, St).
+ck_stmts([S|Ss], St0, St) :- ck_stmt(S, St0, St1), ck_try_whole(S, St0, St1), ck_async_points(St1), ck_stmts(Ss, St1, St).
 %% the states a try's handlers may be entered from: one record a try open, `t(Depth, States)' in `'$ck_trys'', each state
-%% before a statement of its body cut to the try's frames (a state is st(Frames), the innermost frame first)
+%% where its body may throw cut to the try's frames (a state is st(Frames), the innermost frame first): AT EACH CALL THAT MAY
+%% THROW, its arguments taken (ck_throw_point/2; 1.6.214), and around a statement with a call that no such point is asked of
+%% (ck_try_whole/3). The state before every statement was one: `delete[] p;' at a body's end, whose handler deletes p too,
+%% was a use after free, and `delete p; throw 5;' a pointer not consumed. A body that throws nowhere has the entry's state
 ck_try_body(Body, St0, StB, St0) :- St0 \= st(_), !, ck_stmt(Body, St0, StB).   % a try on an ended path
 ck_try_body(Body, St0, StB, StH) :- St0 = st(Fs0), length(Fs0, D), nb_getval('$ck_trys', Ts0), nb_setval('$ck_trys', [t(D, [])|Ts0]),
     (   catch(ck_stmt(Body, St0, StB), E, ( nb_setval('$ck_trys', Ts0), throw(E) ))
-    ->  nb_getval('$ck_trys', [t(_, Rec)|_]), nb_setval('$ck_trys', Ts0), ck_merge_all([St0, StB|Rec], StH)
+    ->  nb_getval('$ck_trys', [t(_, Rec)|_]), nb_setval('$ck_trys', Ts0), ( Rec == [] -> StH = St0 ; ck_merge_all(Rec, StH) )
     ;   nb_setval('$ck_trys', Ts0), fail ).
 ck_try_note(st(Fs)) :- nb_current('$ck_trys', [_|_]), !, nb_getval('$ck_trys', Ts0), length(Fs, N), ck_try_note_(Ts0, Fs, N, Ts), nb_setval('$ck_trys', Ts).
 ck_try_note(_).
+ck_try_whole(S, St0, St) :- nb_current('$ck_trys', [_|_]), ck_unasked_throw(S), !, ck_try_note(St0), ck_try_note(St).
+ck_try_whole(_, _, _).
+%% a call that the check walks as something else, a class's implicit copy as an assignment, a container's own: no throw point
+%% (a block's statements are asked by themselves, a statement expression's last one is its value)
+ck_unasked_throw(T) :- \+ compound(T), !, fail.
+ck_unasked_throw(block(_)) :- !, fail.
+ck_unasked_throw(stmt_expr(block(Is))) :- !, append(_, [X], Is), !, ck_unasked_throw(X).
+ck_unasked_throw(dyncast_ref(_, _, _, _)) :- !.
+ck_unasked_throw(call(id(F), As)) :- atom(F), ( ck_implicit_assign_fn(F) ; ck_implicit_copy_fn(F) ; ck_cont_op(F, As, _, _) ), ck_may_throw(id(F)), !.
+ck_unasked_throw(T) :- arg(_, T, A), ck_unasked_throw(A), !.
 ck_try_note_([], _, _, []).
 ck_try_note_([t(D, R)|Ts], Fs, N, [t(D, R1)|Ts1]) :- K is N - D, ( K >= 0, length(Pre, K), append(Pre, P, Fs) -> R1 = [st(P)|R] ; R1 = R ), ck_try_note_(Ts, Fs, N, Ts1).
 
@@ -6130,11 +6143,12 @@ ck_release_type0(T, R) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), ck_re
 %% `throw' and a `throw;' ask as a call that throws. Inside a `try' its handler is entered from the call
 %% (ck_try_note/1). The state is the one after the call's arguments: an owner the call takes is the callee's. The walk
 %% of the defers writes what a walk writes; it is put back after it (ck_walk_snapshot/1)
+ck_throw_point(F, St) :- ccl_lang(cpp), St = st(_), nb_current('$ck_trys', [_|_]), \+ nb_current('$ck_unwinding', yes), !, ( ck_may_throw(F) -> ck_try_note(St) ; true ).   % in a try, its handlers are entered from here
 ck_throw_point(F, St) :- ccl_lang(cpp), nb_current('$cpp_throws', yes), St = st(_), nb_current('$ck_trys', []), \+ nb_current('$ck_unwinding', yes), ck_live_owner(St), ck_may_throw(F), !, ck_unwind(F, St).
 ck_throw_point(_, _).   % ... and a defer's own calls on that path make none: a throw out of a destructor while one unwinds is std::terminate
 %% ... where an object the call constructs holds nothing yet: its own fields as they were before the call (a constructor
 %% that throws destroys what it built, [except.ctor]/3; its object's destructor is no defer before it returns)
-ck_throw_point(F, Args, St0, St1) :- ( ck_live_owner(St1) -> ck_fresh_args(Args, F, 1, St0, St1, StT), ck_throw_point(F, StT) ; true ).
+ck_throw_point(F, Args, St0, St1) :- ( ( ck_live_owner(St1) ; nb_current('$ck_trys', [_|_]) ) -> ck_fresh_args(Args, F, 1, St0, St1, StT), ck_throw_point(F, StT) ; true ).
 ck_fresh_args([], _, _, _, St, St).
 ck_fresh_args([A|As], F, I, St0, St1, St) :-
     ( ck_fresh_param(F, I), ck_arg_base(A, K), ck_own_under(St1, K, Fs), Fs \== [] -> ck_restore_keys(Fs, St0, St1, St2) ; St2 = St1 ),
@@ -6159,7 +6173,7 @@ ck_live_owner(st(Frs)) :- member(fr(Os, _), Frs), member(_-S, Os), ( S == live ;
 %% ... BUT ONE DECLARED `noexcept(false)' (1.6.155; [except.spec]/8, [expr.delete]/7): its throw leaves the delete-expression after
 %% the block is given back, so the owners live then are asked, as at any call that may throw; `delete t' over `~T() noexcept(false)'
 %% made none, and an owner live beside it leaked unseen. The program's classes, by cpp_dtor_nothrow/1
-ck_dtor_throw_point(D, St) :- ccl_lang(cpp), nonvar(D), D = call(id(DN), _), atom(DN), ck_dtor_class(DN, C), \+ cpp_lib_class(C), \+ cpp_dtor_nothrow(C), !,
+ck_dtor_throw_point(D, St) :- ccl_lang(cpp), nonvar(D), D = call(id(DN), _), atom(DN), ck_dtor_class(DN, C), \+ cpp_lib_class(C), \+ cpp_dtor_nothrow(C), !, ( nb_current('$ck_trys', [_|_]) -> ck_try_note(St) ; true ),
     ( nb_current('$cpp_throws', yes), St = st(_), nb_current('$ck_trys', []), \+ nb_current('$ck_unwinding', yes), ck_live_owner(St) -> ck_unwind(id(DN), St) ; true ).
 ck_dtor_throw_point(_, _).
 ck_dtor_class(DN, C) :- ( sub_atom(DN, B, _, 0, '.dtor.0') ; sub_atom(DN, B, _, 0, '.dtor_del.0') ), !, sub_atom(DN, 0, B, _, C).

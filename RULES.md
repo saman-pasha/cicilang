@@ -22913,14 +22913,20 @@ in the first topic (The ccllib gate).
 - A closure's `'$this'` slot is walked (`ck_init_slots_/6`), and a bound reference member is a plain walk
   (`ck_stmt(expr(_, bind_ref(_, E)))`): the check follows neither object. It follows a closure where it is made, and
   since 0.216 one a `std::function` holds, a library object that holds borrows. (0.59, 0.61, 0.216)
-- A `try` checks its body, then each handler, and merges them (`ck_catches/4`). A HANDLER IS ENTERED FROM ANY POINT OF
-  ITS TRY'S BODY (0.193; `ck_try_body/4`, `ck_try_note/1`): it starts from the join of the body's entry state, its exit
-  and the state before each statement of the body, each cut to the try's own frames, so an owner the body consumed is
-  `partial` in the handler and its use there refused (`test/cpp/tryowner.cpp`); it started from the entry state alone,
-  and the handler freed again an owner the body had freed before the call that threw. A `try` that is only a noexcept
+- A `try` checks its body, then each handler, and merges them (`ck_catches/4`). A HANDLER IS ENTERED FROM THE CALLS OF ITS
+  BODY THAT MAY THROW (0.193; 1.6.214; `ck_try_note/1`, `ck_throw_point/2`): it starts from the join of the states there,
+  each cut to the try's frames, the call's arguments taken -- a call that may throw is one that the defer rule asks, a
+  `throw`, a new-expression and a destructor that is `noexcept(false)`, and never a function of the C library --, and from
+  the states around a statement whose call the check walks as something else (`ck_try_whole/3`: a class's implicit copy as an
+  assignment, a container's own, a `dynamic_cast` to a reference). An owner that the body consumed before such a call is
+  `partial` in the handler and its use there refused (`test/cpp/tryowner.cpp`). Until 1.6.214 it was the join of the entry,
+  the exit and the state before EVERY statement, and `try { p = new int[4]; fill(p); delete[] p; } catch (int) { delete[]
+  p; }` was a use after free, `try { ...; delete p; throw 5; }` a pointer not consumed. A body that throws nowhere gives
+  the entry's state. A `try` that is only a noexcept
   function's terminate guard is checked as its body.
   `if consteval` checks the run-time branch (`ck_stmt(ifce)`). `co_return` exits as a return does. A `dynamic_cast`
-  borrows what its operand borrows. `[[assume(e)]]` only reads `e`. (0.93, 0.108)
+  borrows what its operand borrows. `[[assume(e)]]` only reads `e`. `trythrow1.cpp`,
+  `trythrow_bad1.cpp` to `trythrow_bad7.cpp` (1.6.214). (0.93, 0.108, 0.193, 1.6.214)
 - THE DEFER RULE (0.237; the owner's decision, from 0.221's record; `ck_throw_point/2`, `ck_unwind/2`): in C++, where
   the program throws (`'$cpp_throws'`), an owner live or partial where a call that may throw is made, outside every
   `try` of its function, is freed by a defer that the unwinding runs -- the defers and the destructors of the scopes it

@@ -680,3 +680,11 @@ ordcpp|r|ordcpp7.cpp|
 opbeside|f|opbeside1.cpp|
 ctorpick|r|ctorpick1.cpp|
 ctorpick|r|ctorpick2.cpp|
+trythrow|r|trythrow1.cpp|
+trythrow|f|trythrow_bad1.cpp|
+trythrow|f|trythrow_bad2.cpp|
+trythrow|f|trythrow_bad3.cpp|
+trythrow|f|trythrow_bad4.cpp|
+trythrow|f|trythrow_bad5.cpp|
+trythrow|f|trythrow_bad6.cpp|
+trythrow|f|trythrow_bad7.cpp|
