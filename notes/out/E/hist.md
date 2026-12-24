@@ -239,3 +239,40 @@ the one item is the class's own walked the item and left its temporary in the st
 type keeps the register now, wherever it is asked. The net prints clang++'s lines, and is a fixture; a program over
 std::string, a copy of a struct that holds one at eight places, is clang++'s too. 13 broken copies more.
 
+
+ROUND 1 AFTER THE PAUSE (1.6.214). The merge of the trunk at 1.6.213: main's mends of 1.6.207 to 1.6.212 stand, `cpp_auto_ptrs_local/2` of
+1.6.209 is `cpp_autos_same/2` of this area, which asks a plain declarator beside a pointer too, and a using-directive that is transitive (1.6.204)
+is asked with an inline namespace's path (1.6.196). An address in a static int had its second word twice in the merged tree, once by each side.
+
+E201, E202, E203 (the cluster `leaves211', the programs that only the pass of forms said by others had right). `struct T { int a; } g1 = { 6 }; auto
+g2 = g1;` was `redefinition of 'T''; the read held the class's text for the type of each object defined with it. The read splits the declaration,
+as a block's plain struct since 0.201. Found beside them, each so in every version tried: `n::t.b' over a namespace's T beside the file's T; `auto h
+= hold.in;' over a member class; `auto [x] = pl;', `auto pl2 = pl;' and `for (auto e : ar)' in a block over an unnamed struct of the file; `struct T
+t;' in a namespace that declares T beside the file's T; two namespaces' plain unions of one name, one union; `struct ::T g;' a syntax error; and
+`::stat("/", &st)' of <sys/stat.h>, `no viable conversion from 'stat' to 'int''.
+
+E204, E205, E206 were right after the merge (this area's enumerations of a lambda's and a member function's body, 1.6.196): their files are fixtures now,
+`leaves10.cpp' to `leaves12.cpp'. E207: `n::n &w = n::s;'.
+
+E208, E209. `struct point { int x; }; point point = { 3 };' was `undeclared('point.local_1_...')', and in `{ using T = B; T::f(); }' the outer block's T
+was called, 1 for 2, with no word. A local class of the name that its namespace has was the namespace's in the function's body.
+
+E210. `enum class H { u = four() }; enum class M { u = four() + 1 };' printed 5 5 for 4 5. Beside it, each with no word: `T<3>::E::u' of a class template's
+scoped enumeration was another u of the unit (77 for 4), or 0; `S::u' of a class's `enum { u = 34 }' beside its `enum class E { u = 24 }' was 24; a
+namespace's scoped enumeration of a call's value gave its value to the file's enumerator of the name.
+
+E211. `::abs(-2.5)' beside `extern "C" int abs(int);' and a `double abs(double)' was 2, with no word. The symbols of twenty functions of a file are clang++'s
+by nm, and `double abs(const C &)' beside <cstdlib> is `_Z3absRK1C', where it was `abs.const_C_r'.
+
+E212. The five forms and the two sentences. The function's name in `declared in enclosing function 'n::S::g'' is found by the braces of the file's tokens.
+Two errors of one line and one sentence are said once: the driver's own rule, not changed.
+
+The work that the pause cut, an aggregate with a destructor and no constructor: `f(Q{5})', `Q{5}.id' and `f({5})' over `struct Q { int id; ~Q(); };' destroyed
+nothing, in every version, with no word; `H(int k) : a{k}, s{{k}, 2} {}' was refused, or left a member of two items unset; `Q b[2] = {5, 6};' was `no
+viable overloaded '=''; `I b = e;' of a derived class's object was refused. After the merge a global `S g1{h()};' of such a class had its literal destroyed
+once more, in the unit's initialization (`birth5.cpp'): the global's list is the object itself now.
+
+The guards that the copies' run over 1.6.209 missed: E4 has nest12.c and E6 nest13.c; E5's guard is taken out of the code, since no program of fifteen
+tells it. nest13.c found a fault of every version beside it: a switch's statement after a return, before the next label, said the words that clang's
+CFG holds. Of the copies of this round's rules three guards were not caught and are taken out: the read's split of a class in C++'s form, the tag that a
+folded enumeration was noted by, and the second walk of an enumeration that ended short.

@@ -57,6 +57,6 @@
   "files": [],
   "code": "",
   "cluster": "growth",
-  "note": "the library grew by half since 1.6.195; measure hello.c, hello.cpp, a file over <vector>, one over <iostream>, cold and warm, base tree against the trunk; what a stage made slower is mended"
+  "note": "the library grew by half since 1.6.195; measure hello.c, hello.cpp, a file over <vector>, one over <iostream>, cold and warm, base tree against the trunk; what a stage made slower is mended; seen by the main session on 2026-12-24 beside other builds: test/cpp/fmttype.cpp at -std=c++20 -fsyntax-only, five lines over <format>: 1.6.195 65 s cold and 43 s warm, 1.6.212 87 s cold and 61 s warm, processor seconds: a third to a half more; find by the steps (test/prof.sh, the windows) which rules of the desugaring cost it, and mend them"
  }
 ]

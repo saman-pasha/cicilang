@@ -406,5 +406,53 @@
  "E115": {
   "s": "done",
   "why": "a file's function beside a header's file-scope using-declaration"
+ },
+ "E201": {
+  "s": "done",
+  "why": "leaves1.cpp to leaves3.cpp, defobj1.cpp"
+ },
+ "E202": {
+  "s": "done",
+  "why": "leaves4.cpp to leaves7.cpp, defobj2.cpp, unionholds1.cpp"
+ },
+ "E203": {
+  "s": "done",
+  "why": "leaves8.cpp, leaves9.cpp, unnnest1.cpp"
+ },
+ "E204": {
+  "s": "done",
+  "why": "leaves10.cpp (right after the merge)"
+ },
+ "E205": {
+  "s": "done",
+  "why": "leaves11.cpp (right after the merge)"
+ },
+ "E206": {
+  "s": "done",
+  "why": "leaves12.cpp (right after the merge)"
+ },
+ "E207": {
+  "s": "done",
+  "why": "leaves13.cpp, leaves14.cpp, nsownname1.cpp"
+ },
+ "E208": {
+  "s": "done",
+  "why": "lclagain1.cpp, lclagain3.cpp"
+ },
+ "E209": {
+  "s": "done",
+  "why": "lclagain2.cpp, lclagain3.cpp"
+ },
+ "E210": {
+  "s": "done",
+  "why": "enumcall1.cpp to enumcall3.cpp"
+ },
+ "E211": {
+  "s": "done",
+  "why": "clinkover1.cpp to clinkover3.cpp"
+ },
+ "E212": {
+  "s": "done",
+  "why": "enumouter1.cpp to enumouter5.cpp, lrefword1.cpp to lrefword4.cpp; two errors of one line and one sentence are said once (the driver's)"
  }
 }

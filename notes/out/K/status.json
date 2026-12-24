@@ -1,0 +1,190 @@
+{
+ "C101": {
+  "s": "done",
+  "why": "-funsigned-char, -fsigned-char"
+ },
+ "G64": {
+  "s": "done",
+  "why": "the same"
+ },
+ "I88": {
+  "s": "done",
+  "why": "the same"
+ },
+ "C102": {
+  "s": "done",
+  "why": "-fshort-enums, -fpack-struct, -fshort-wchar (C; C++ refused by name)"
+ },
+ "G65": {
+  "s": "done",
+  "why": "-fshort-wchar"
+ },
+ "G66": {
+  "s": "done",
+  "why": "-fshort-enums"
+ },
+ "G68": {
+  "s": "done",
+  "why": "-fpack-struct=N"
+ },
+ "I91": {
+  "s": "done",
+  "why": "the same"
+ },
+ "G67": {
+  "s": "done",
+  "why": "-fwrapv, -fno-strict-overflow"
+ },
+ "I89": {
+  "s": "done",
+  "why": "the same"
+ },
+ "I90": {
+  "s": "done",
+  "why": "-ftrapv"
+ },
+ "G69": {
+  "s": "done",
+  "why": "-mlong-double-64, -128"
+ },
+ "C130": {
+  "s": "done",
+  "why": "the flags' macros; -ansi stays refused by design"
+ },
+ "G70": {
+  "s": "done",
+  "why": "__STDC_HOSTED__"
+ },
+ "G71": {
+  "s": "done",
+  "why": "_REENTRANT"
+ },
+ "G72": {
+  "s": "done",
+  "why": "__PIE__"
+ },
+ "I96": {
+  "s": "done",
+  "why": "the flags' macros"
+ },
+ "G73": {
+  "s": "done",
+  "why": "-m32 refused by name; the i386 target itself is D29"
+ },
+ "G74": {
+  "s": "done",
+  "why": "-pedantic-errors"
+ },
+ "I102": {
+  "s": "done",
+  "why": "the same, and --pedantic"
+ },
+ "I92": {
+  "s": "done",
+  "why": "area C's -fvisibility; -shared's word with -c"
+ },
+ "I93": {
+  "s": "done",
+  "why": "-fms-extensions"
+ },
+ "I94": {
+  "s": "done",
+  "why": "-fno-char8_t"
+ },
+ "G157": {
+  "s": "done",
+  "why": "the same"
+ },
+ "I95": {
+  "s": "done",
+  "why": "-fgnu-keywords, -fasm"
+ },
+ "I98": {
+  "s": "done",
+  "why": "a$b refused; the words are the reader's own"
+ },
+ "I100": {
+  "s": "done",
+  "why": "-fno-math-errno"
+ },
+ "I101": {
+  "s": "done",
+  "why": "words"
+ },
+ "G156": {
+  "s": "done",
+  "why": "the same"
+ },
+ "G155": {
+  "s": "done",
+  "why": "unknown flags and values in clang's words"
+ },
+ "G150": {
+  "s": "done",
+  "why": ""
+ },
+ "G151": {
+  "s": "done",
+  "why": ""
+ },
+ "G152": {
+  "s": "done",
+  "why": "-stdlib=libstdc++ refused by name"
+ },
+ "G160": {
+  "s": "done",
+  "why": "refused by name"
+ },
+ "G108": {
+  "s": "done",
+  "why": ""
+ },
+ "G111": {
+  "s": "done",
+  "why": ""
+ },
+ "G110": {
+  "s": "done",
+  "why": ""
+ },
+ "D76": {
+  "s": "done",
+  "why": "-fsyntax-only, -E, -MM of a header; a precompiled header refused by name"
+ },
+ "G27": {
+  "s": "done",
+  "why": "searched last"
+ },
+ "I2": {
+  "s": "stays",
+  "why": "by design: a flag that changes no program is accepted and ignored"
+ },
+ "G153": {
+  "s": "done",
+  "why": "but -###, refused by name"
+ },
+ "G112": {
+  "s": "left",
+  "why": "the C++ library's path is $LLVM's"
+ },
+ "G154": {
+  "s": "left",
+  "why": "-H, -dD, -save-temps refused by name still"
+ },
+ "I97": {
+  "s": "left",
+  "why": "-ftrivial-auto-var-init done; the sanitizers refused by name"
+ },
+ "C18f": {
+  "s": "left",
+  "why": "target() done; the ia32 builtins not"
+ },
+ "G158": {
+  "s": "left",
+  "why": "Android's and musl's macros done; riscv64, FreeBSD, mingw refused by name"
+ },
+ "C5": {
+  "s": "left",
+  "why": "the macros are there; library/ccl_predeforder.pl to be made again by module/gen-predeforder.pl"
+ }
+}
