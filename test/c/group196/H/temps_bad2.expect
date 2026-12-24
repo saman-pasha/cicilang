@@ -1,0 +1,1 @@
+temps_bad2.c:7: error: an object that its scope drops, copied whole (move it): 'a' in assign(=,id(b),assign(=,id(a),call(id(make),[int(4)]))) (function main)

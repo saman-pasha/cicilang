@@ -1,0 +1,2 @@
+temps_bad1.c:5: error: plain pointer not consumed: 'p' in return(int(0)) (function main)
+temps_bad1.c:5: note: expanded from macro 'basic_string' on char

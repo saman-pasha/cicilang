@@ -163,3 +163,13 @@ farplace|f|farplace_bad2.c|
 farplace|f|farplace_bad3.c|
 farplace|f|farplace_bad4.c|
 farplace|f|farplace_bad5.c|
+temps|e|temps1.c|
+temps|e|temps2.cpp|
+temps|e|temps3.c|
+temps|f|temps_bad1.c|
+temps|f|temps_bad2.c|
+listcall|e|listcall1.c|
+listcall|e|listcall2.cpp|
+listcall|f|listcall_bad1.c|
+listcall|f|listcall_bad2.c|
+listcall|f|listcall_bad3.c|

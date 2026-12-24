@@ -1,0 +1,2 @@
+listcall_bad2.c:8: error: a value that has a drop, given no name (nothing drops it): 'temporary' in addr(compound_lit(base([],[struct(tk,none)]),init([item([],call(id(track_int_make),[str([97]),int(1)])),item([],int(2))]))) (function main)
+listcall_bad2.c:8: note: expanded from macro 'tracked' on types([base([],[int])]), str([97]), int(1)
