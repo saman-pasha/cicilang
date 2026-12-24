@@ -1,8 +1,11 @@
-/* a lookup by a key that is no lvalue: the call takes its address */
+/* a call's value for a parameter that the function writes: `swap(s, make())' trades an object that the end of the statement
+   drops, where std::swap takes no rvalue. A lookup by a call's value, `contains(s, word())', which was refused here, is C++'s
+   since 1.6.214 */
 #include <set.pl>
 #include <string.pl>
-static string word(void) { string w = "x"; return w; }
+static set<string> make(void) { set<string> t = ["x"]; return t; }
 int main(void) {
     set<string> s;
-    return (int)contains(s, word());
+    swap(s, make());
+    return (int)len(s);
 }

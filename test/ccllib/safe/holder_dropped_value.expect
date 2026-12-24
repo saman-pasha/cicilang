@@ -1,1 +1,1 @@
-a value that has a drop, given no name (nothing drops it)
+the value borrows a temporary object, which ends with this expression: name the object first

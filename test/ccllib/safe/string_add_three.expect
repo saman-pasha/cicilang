@@ -1,1 +1,1 @@
-the operator + of basic_string_char takes the address of its operand, which is no lvalue: name it first
+the value borrows a temporary object, which ends with this expression: name the object first

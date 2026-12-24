@@ -1,7 +1,8 @@
-/* the typed call by name takes its first argument's address, as a call by name does: a value that is no lvalue -- a
-   call's result -- is named first, where C++'s get binds a temporary to its reference (0.305) */
+/* the typed call by name over a call's value (0.305): the tuple is a temporary of the full expression since 1.6.214, so the
+   place that get gives ends with it, and a pointer to it does not outlive the declaration */
 #include <tuple.pl>
 static tuple<int, int> make(void) { tuple<int, int> t = {1, 2}; return t; }
 int main(void) {
-    return get<0>(make());
+    int *p = &get<0>(make());
+    return *p;
 }

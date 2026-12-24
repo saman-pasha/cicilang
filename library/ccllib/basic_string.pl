@@ -7,8 +7,10 @@
 %%   if (s == "abc" || "abc" < s || s < t) ...;  n = find(s, "de");  if (n != npos) ...;  u := substr(s, n, 2);
 %%   c := "<" + s;  d := c + ">";  printf("%s\n", c_str(d));  w := to_string(42);  k := stoi(w);
 %%
-%% A string that an operator or a call makes has no name, and a function of the instance takes its object's address:
-%% `a + b + c' and `stoi(to_string(42))' are refused by name, and each part is named first, as above.
+%% `a + b + c' and `stoi(to_string(42))' are C++'s since 1.6.214: a string that an operator or a call makes is dropped at the end of its
+%% full expression.
+%% THE ELEMENT IS A CHARACTER TYPE (1.6.214): the texts below are written for char, and `basic_string<wchar_t>' has each with its own
+%% type in it (library(ccllib/ccllib)'s ccllib_char_text/4); the numbers of a text and to_string are char's alone.
 %%
 %% type_basic_string/3 gives the instance's type, `basic_string_char': an own pointer, a length, and sixteen bytes that
 %% hold the capacity, or -- while the string has fifteen characters or fewer -- the characters themselves, so that a

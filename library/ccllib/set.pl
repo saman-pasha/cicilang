@@ -30,8 +30,9 @@
 %%   find of a multiset gives the first of the equal elements, where C++ says any of them;
 %%   merge takes the other set's elements one by one, and the other's places end; an element that this set holds
 %%     stays in the other, as in C++;
-%%   equal_range(s, k) gives the two places of lower_bound and upper_bound, `first' and `second' (1.6.130); there is no
-%%   extract and no insert with a hint.
+%%   equal_range(s, k) gives the two places of lower_bound and upper_bound, `first' and `second' (1.6.130);
+%%   extract(s, k) takes the element out and gives it, as C++'s node handle holds it, and insert(s, p, k) is an insert whose place is a
+%%     hint (1.6.214); rbegin(s) and rend(s) walk it back (reverse_iterator.pl).
 :- ensure_loaded(library(ccllib/ccllib)).
 :- ensure_loaded(library(ccllib/tree)).
 type_set(As, base([], [typedef(N)]), Items) :-

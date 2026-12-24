@@ -20,15 +20,17 @@
 %% instance's deref and arrow (the reader's pointer's type macro, 0.309), and the fact maker_unique_ptr_make_unique
 %% makes `make_unique<point>(x)' the instance's make_unique (the reader's maker by name). What differs from C++:
 %%   the object holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.143; an own pointer
-%%     is no such object), no array -- unique_ptr<T[]> waits, since a type of no bound has no word -- and no void;
-%%     there is no deleter: the object is freed, and a release of another kind waits for the owner's word (0.307's
-%%     question of a FILE and an SSL_SESSION);
+%%     is no such object), no array of a count and no void;
+%%   unique_ptr<int[]> p = make_unique<int[]>(n) owns an array and holds its count: p[i] is a place, held to the count, len(p) the count,
+%%     and there is no *p, as C++'s has none (1.6.214);
+%%   unique_ptr<FILE, fclose> names the function that releases the object, where C++ names a type: a function of one parameter that owns,
+%%     and get_deleter(p) gives it (1.6.214);
 %%   make_unique<T>(x) takes a value of T and make_unique<T>() makes T's zero, where C++ passes its arguments to a
 %%     constructor; a unique_ptr is made of an own pointer, `unique_ptr<point> p = r;', which moves r into it;
 %%   *p and p->m over an empty unique_ptr stop the program (abort), where C++ is undefined; get(p) gives the null
 %%     pointer;
 %%   `if (p)', `!p', `p == NULL' and `p == nullptr' are its truth value and its relations with a null pointer (1.6.130);
-%%     `p == 0' has no form;
+%%     `p == 0' too since 1.6.132;
 %%   a unique_ptr is not copied: clone(p) is refused by name, as C++ deletes the copy;
 %%   the relations compare the pointers, as C++'s do; hash(p) is its pointer's hash, and `out << p' writes its pointer
 %%     (1.6.130).
@@ -52,7 +54,7 @@
 %%   the object holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.143), no array and
 %%     no void, and there is no deleter and no aliasing constructor;
 %%   *p and p->m over an empty shared_ptr stop the program (abort), where C++ is undefined; get(p) gives the null
-%%     pointer; `if (p)', `!p', `p == NULL' and `p == nullptr' as a unique_ptr's (1.6.130), and `p == 0' has no form;
+%%     pointer; `if (p)', `!p', `p == NULL' and `p == nullptr' as a unique_ptr's (1.6.130);
 %%   weak_ptr<T> is there (1.1.5): `weak_ptr<int> w = p;', lock, expired, use_count, reset, swap and clone, below;
 %%   the relations compare the objects' addresses, as C++'s do; use_count(p) and unique(p) read the strong count, and
 %%     a block whose last strong owner is gone but whose weak count is not stays until the weak count ends;

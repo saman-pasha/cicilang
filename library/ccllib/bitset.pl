@@ -13,8 +13,10 @@
 %%     last bit, where C++'s test, set, reset and flip throw and its [] is undefined;
 %%   b[i] is a bit's VALUE, the int 0 or 1, and b[i] = x writes the bit (0.284); a bit has no place of its own, where
 %%     C++'s b[i] is a reference to it: `b[i] |= x' and `&b[i]' are refused by name -- flip(b, i) and set(b, i, x) are
-%%     the calls --, and `~b[i]' is C's `~' of the number, where C++'s is the other bit: write `!b[i]';
-%%   set, reset and flip give nothing back, where C++'s give the set of bits, so that calls chain;
+%%     the calls --, and `~b[i]' is the other bit, as C++'s is (1.6.214);
+%%   set, reset and flip give the set of bits, so that calls chain, as C++'s do (1.6.214);
+%%   set_text(b, s, pos, n, zero, one) makes b of a part of a text and of two characters, in its five counts, and in C++ `bitset<8>(s, 2)'
+%%     too, where C++ has constructors (1.6.214);
 %%   bitset<12> c = "1010" reads its text as C++'s constructor does -- the LAST character is the bit 0, the first 12
 %%     characters are taken -- and stops the program at a character that is no 0 and no 1, where C++ throws;
 %%   to_ulong(b) and to_ullong(b) stop the program where a bit past the result's width is set, where C++'s throw;

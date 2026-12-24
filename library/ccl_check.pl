@@ -3196,6 +3196,7 @@ ck_global_name(N) :- atom(N), \+ ck_is_param(N), \+ ccl_fr_find('$ccl_scope', N,
 ck_handed_value(move(_)).
 ck_handed_value(call(_, _)).
 ck_handed_value(compound_lit(_, _)).
+ck_handed_value(stmt_expr(block(Is))) :- append(_, [expr(_, E)], Is), !, ck_handed_value(E).   % a full expression's temporaries before it (1.6.214)
 %% ... a compound literal's items go to the place whole (1.6.214): `r = (struct rec){mk(), 3}' over a struct that holds a string
 %% was `no owner behind: 'name''
 ck_handed_expr(compound_lit(T, init(Items)), St0, St) :- \+ ck_view_type(T), !, ck_init_slots(Items, T, '$out', St0, St).

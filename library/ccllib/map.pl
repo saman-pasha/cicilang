@@ -36,8 +36,9 @@
 %%     the key, where C++ says any of them;
 %%   merge takes the other map's entries one by one, and the other's places end; an entry whose key this map holds
 %%     stays in the other, as in C++;
-%%   equal_range(m, k) gives the two places of lower_bound and upper_bound, `first' and `second' (1.6.130); there is no
-%%   extract and no insert with a hint.
+%%   equal_range(m, k) gives the two places of lower_bound and upper_bound, `first' and `second' (1.6.130);
+%%   extract(m, k) takes the entry of k out and gives its value, as C++'s node handle holds it, and insert(m, p, k, x) is an insert whose
+%%     place is a hint (1.6.214); rbegin(m) and rend(m) walk it back, key(r) and value(r) the entry (reverse_iterator.pl).
 :- ensure_loaded(library(ccllib/ccllib)).
 :- ensure_loaded(library(ccllib/tree)).
 type_map(As, base([], [typedef(N)]), Items) :-

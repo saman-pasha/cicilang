@@ -15,19 +15,20 @@
 %% alternative's place (the fact place_variant_get). What differs from C++:
 %%   each alternative holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), no array and no void; a variant
 %%     has one alternative at least, as in C++, and 255 at most;
-%%   a variant is made of a value whose type is exactly one alternative's, by its _of of that type's word: a value of
-%%     another type is refused by name, where C++ converts it to the alternative that its overload resolution picks, and
+%%   a variant is made of a value whose type is exactly one alternative's, by its _of of that type's word, or
+%%     converts to one alternative alone with no narrowing, a short to its int, a text to its string (1.6.214), and
 %%     C's character constant is an int, so `v = 'c'' makes the int alternative where C++ makes the char one --
-%%     `(char)'c'' makes the char one in both; there is no in_place_index or in_place_type, and no variant made of
-%%     another;
+%%     `(char)'c'' makes the char one in both; in_place_index and in_place_type are C++'s in cicilang++ (1.6.214), and
+%%     emplace<I>(v, x) in both; no variant is made of another;
 %%   get<I>(v) and get<T>(v) of an alternative that v does not hold stop the program (abort), where C++ throws
 %%     bad_variant_access; get<I> past the end, and a type that the variant holds twice or not at all, make no function,
 %%     and the reader refuses the call by the name of the function that the module has not;
-%%   visit<f>(v) takes one variant, and calls f_<word> for its alternative -- f_int, f_double, f_monostate -- each
+%%   visit<f>(v) calls f_<word> for its alternative -- f_int, f_double, f_monostate -- each
 %%     declared before the visit, taking the alternative by value or by a pointer to it, and all giving one type: C has
-%%     no overloaded function; C++'s visit takes a callable and any count of variants;
+%%     no overloaded function; visit<f>(v, w) calls f_<word>_<word>, and in cicilang++ visit(callable, v) takes a lambda or a function
+%%     object (1.6.214);
 %%   variant_size(v) is the count of v's alternatives (1.6.130), a function of the object where C++'s is a type's
-%%     trait, and variant_npos the index of no alternative; variant_alternative has no form;
+%%     trait, and variant_npos the index of no alternative; variant_alternative<I, V> names an alternative's type (1.6.214);
 %%     valueless_by_exception is false: C has no exception;
 %%   the relations are C++20's: two variants that hold different alternatives are ordered by the index, and two that
 %%     hold one by its own relation, so that a NaN makes `==', `<', `<=', `>' and `>=' false; two monostates are

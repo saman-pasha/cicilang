@@ -34,13 +34,14 @@
 %%   key(s, p) gives the element at a place, a pointer to one that owns; a walk gives the elements in the slots'
 %%     order, which is not C++'s;
 %%   a multiset's equal elements do NOT stand side by side in a walk: count(s, k) says how many they are, and
-%%     find(s, k, i) gives the place of each, i from 0; there is no equal_range;
-%%   the slots are C++'s buckets: bucket_count, load_factor and max_load_factor (three of four, and not to be set),
+%%     find(s, k, i) gives the place of each, i from 0; equal_range is refused by name, with those two ways;
+%%   the slots are C++'s buckets: bucket_count, load_factor and max_load_factor (three of four, and a number given is a hint that changes nothing),
 %%     rehash and reserve are there; bucket, bucket_size and the walk of one bucket are not, since a slot holds one
 %%     element;
 %%   merge takes the other set's elements one by one, and the other's places end; an element that this set holds
 %%     stays in the other, as in C++;
-%%   there is `==' and no `<', as in C++; no extract and no insert with a hint.
+%%   there is `==' and no `<', as in C++; extract(s, k) takes the element out and gives it, and insert(s, p, k) is an insert whose place is a
+%%     hint (1.6.214).
 :- ensure_loaded(library(ccllib/ccllib)).
 :- ensure_loaded(library(ccllib/table)).
 type_unordered_set(As, base([], [typedef(N)]), Items) :-

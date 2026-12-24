@@ -18,7 +18,7 @@
 %% an element holds no pointer, or is an instance's object that owns (CCLLIB.md's decision 2, 1.6.143), whose front,
 %% back and at are refused, as they would copy it out; a place or a count past the end stops the program (abort), where
 %% C++ is undefined; front, back and at are values, as a vector's are; as_bytes gives a span of `const unsigned char', C's
-%% byte (1.6.214); there is no reverse iterator.
+%% byte (1.6.214); rbegin and rend give a reverse iterator (reverse_iterator.pl).
 :- ensure_loaded(library(ccllib/ccllib)).
 view_span.
 type_span([T], base([], [typedef(N)]), Items) :- !,

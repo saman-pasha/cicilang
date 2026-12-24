@@ -1,7 +1,8 @@
-/* OPERATORS ON INSTANCES (0.266): the reader check k140 -- pt_double_eq takes its operands by address, and a + b is no
-   lvalue */
-#include "run/topers.pl"
+/* OPERATORS ON INSTANCES (0.266): the reader check k140 -- a step writes its operand, and a call's value is no lvalue
+   (`(a + b) == c', which was refused here, takes the sum in a temporary since 1.6.214, as C++ does) */
+#include "run/topers3.pl"
+tally<int> make(void);
 int main(void) {
-    pt<double> a = { 1, 2 }, b = { 3, 4 }, c = { 4, 6 };
-    return (a + b) == c;
+    ++make();
+    return 0;
 }

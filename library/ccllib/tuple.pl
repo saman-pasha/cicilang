@@ -17,7 +17,7 @@
 %%     no forward_as_tuple, no tuple_cat, no apply, and no tuple made of a tuple of other types;
 %%   get<I> past the end, and get<T> of a type that the tuple holds twice or not at all, make no function, and the reader
 %%     refuses the call by the name of the function that the module has not, where C++ fails a static assertion;
-%%   tuple_size and tuple_element have no form: the count and the types are the instance's own;
+%%   tuple_element<I, T> names an element's type (1.6.214); tuple_size has no form: the count is the instance's own;
 %%   the relations are C++20's: `==' of each element, and `<', `<=', `>' and `>=' by the elements' order, where an
 %%     element that is unordered with the other's (a NaN) ends the comparison, all four false;
 %%   hash comes with phase 1b's hash.
