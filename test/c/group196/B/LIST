@@ -308,3 +308,6 @@ enumlink|w|enumlink2.cpp|
 retonly|w|retonly1.cpp|
 narrowall|w|narrowall1.cpp|
 stdname|r|stdname1.cpp|
+libcand|f|libcand1.cpp|
+memcand|w|memcand5.cpp|
+aliasdef|w|aliasdef1.cpp|

@@ -13,3 +13,4 @@ int m2(void) { struct T c = { .two = 1 }; struct T d = { .two = 300 }; struct T 
 int m3(void) { struct T c = { 300, 1 }; struct T d = { M, 1 }, e = { 1, M }; struct T g = { 1 + 299, 7 };
   struct T h = { .two = M
     + 0 }; return d.two + c.two; }
+int n2(int q) { if (q) { struct T c = { .two = 300 }; q = c.two; } struct T g2 = { .two = M }; return q + g2.two; }

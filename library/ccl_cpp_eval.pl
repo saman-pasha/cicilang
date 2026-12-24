@@ -1099,10 +1099,12 @@ cpp_ce_item(static_assert(L, E, _), C) :- cpp_ce_say(file, L, same, E, C).
 cpp_ce_item(declare(L, base(_, Ss)), C) :- member(S, Ss), ( S = enum_class(_, Es), is_list(Es), member(enumerator(_, E), Es), E \== none, cpp_ce_say(file, L, same, E, C) ; S = class(_, _, _, Ms), is_list(Ms), cpp_ce_member(Ms, C) ).
 cpp_ce_item(function(L, _, _, _, Ps, _, Body), C) :- ( cpp_ce_params_in(L, Ps, C) ; compound(Body), cpp_ce_body(L, Body, C) ).
 cpp_ce_item(template(_, _, function(L, _, _, _, Ps, _, _)), C) :- cpp_ce_params_in(L, Ps, C).
-%% ... a default argument's calls: its own conversion is the read's word (1.6.214, ccl_dflt_notes/4)
+%% ... a member's default argument's own conversion, which clang says at the parameter once (Sema::ActOnParamDefaultArgument), another's the read's word (1.6.214, ccl_dflt_notes/4);
+%% and each one's calls
+cpp_ce_param_conv(L, Ps, ce(file, now, W, L)) :- is_list(Ps), member(param(T, _, D), Ps), compound(D), cpp_dflt_word(T, D, _, W).
 cpp_ce_params_in(L, Ps, C) :- is_list(Ps), member(param(_, _, D), Ps), compound(D), cpp_ce_say(file, L, all, D, C).
-cpp_ce_member(Ms, C) :- member(M, Ms), ( M = method(L, _, _, _, Ps, _, Body), ( cpp_ce_params_in(L, Ps, C) ; compound(Body), cpp_ce_body(L, Body, C) )
-    ; M = ctor(L, _, Ps, _, _), cpp_ce_params_in(L, Ps, C)
+cpp_ce_member(Ms, C) :- member(M, Ms), ( M = method(L, _, _, _, Ps, _, Body), ( cpp_ce_param_conv(L, Ps, C) ; cpp_ce_params_in(L, Ps, C) ; compound(Body), cpp_ce_body(L, Body, C) )
+    ; M = ctor(L, _, Ps, _, _), ( cpp_ce_param_conv(L, Ps, C) ; cpp_ce_params_in(L, Ps, C) )
     ; M = default_init(N, E), member(member(base(Q, _), N1, _), Ms), N1 == N, is_list(Q), memberchk(static, Q), memberchk(const, Q), memberchk(dmi_line(N, L), Ms), ( memberchk(constexpr, Q) -> Md = same ; Md = all ), cpp_ce_say(file, L, Md, E, C) ).
 %% ... the operand of `noexcept', which nothing evaluates and clang converts (1.6.214): `bool b = noexcept(g(300));' of `int g(signed char)'
 cpp_ce_nx_in(X, E) :- compound(X), X \= lambda(_, _, _, _), ( X = noexcept_expr(E0) -> E = E0 ; X =.. [_|As], member(A, As), cpp_ce_nx_in(A, E) ).

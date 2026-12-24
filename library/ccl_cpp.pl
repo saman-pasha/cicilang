@@ -488,7 +488,9 @@ cpp_redef_vars([var(N, T, Init)|Vs], Sto, L, S0, S) :- atom(N), \+ ccl_redef_fn_
         ;   true )
     ;   true ),
     cpp_redef_vars(Vs, Sto, L, [ob(N, T, D)|S0], S).
-cpp_redef_vars([var(N, fn(R, Ps, V), _)|Vs], Sto, L, S0, S) :- atom(N), catch(cpp_redef_sig(Ps, V, Sig), _, fail), !, cpp_redef_ret(N, Sig, R, L, S0, S1), cpp_redef_vars(Vs, Sto, L, S1, S).
+cpp_redef_vars([var(N, fn(R, Ps, V), _)|Vs], Sto, L, S0, S) :- atom(N), catch(cpp_redef_sig(Ps, V, Sig), _, fail), !, cpp_redef_ret(N, Sig, R, L, S0, S2),
+    ( ccl_gattr_of(fn(R, Ps, V), alias(_)), \+ ccl_gattr_of(fn(R, Ps, V), weakref(_)) -> ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ), S1 = [fn(N, Sig)|S2] ; S1 = S2 ),   % GCC's alias is a definition (1.6.214): `int f() {...}' and `int f() __attribute__((alias("g")));' were taken
+    cpp_redef_vars(Vs, Sto, L, S1, S).
 cpp_redef_vars([_|Vs], Sto, L, S0, S) :- cpp_redef_vars(Vs, Sto, L, S0, S).
 %% FUNCTIONS THAT DIFFER IN THEIR RESULT ALONE (1.6.78; [over.load]/2.1, [basic.link]/11): a declaration or a definition of
 %% a name and parameters that an earlier one has, with another result, is clang++'s `functions that differ only in their
