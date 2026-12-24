@@ -14449,7 +14449,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   as its element's type does, zeros past them; the pointer is noted once, as a block's or a file's constant object is
   (`'$value'(V)`), a null one too; a read through `*`, `[]` and `->`, a comparison, a difference and the truth of
   pointers are the evaluator's. A pointer to what is no constant, `constexpr int *p = &gi;`, reads nothing, as in
-  clang++. Fixtures `conststr1.cpp` to `conststr3.cpp`.
+  clang++. EACH UNIT OF A LITERAL IS HELD AS ITS ELEMENT'S TYPE HOLDS IT (1.6.214; `cpp_eval_text_units/3`), in an array
+  and through a pointer alike: `"\xff"` over a plain char is -1 where the target's char is signed, 255 over an unsigned
+  one, and a pointer spelled back into its literal has the bytes again. A braced string for an array of pointers or of
+  rows, `constexpr const char *names[] = {"abc"};`, is an item, no array's characters. Fixtures `conststr1.cpp` to
+  `conststr3.cpp`, and `test/c/group196/F/constsign1.cpp`.
 - A file-scope `const` integral object with a constant initializer is a constant ([expr.const]): a HEADER's through
   `cpp_global_const/2` -> `cpp_fold_global/2` under `'$cpp_gfolding:N'`, keeping only a SUCCESS (`'$cpp_gconst:N'`), the
   program's own a named constant (above, 0.195). Why: a failure in an abandoned candidate would stand for ever;

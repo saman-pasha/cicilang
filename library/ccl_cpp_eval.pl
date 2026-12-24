@@ -311,7 +311,7 @@ cpp_eval_reduce('$val'(V), _, '$val'(V)) :- !.
 cpp_eval_reduce(id(G), _, R) :- atom(G), atom_concat('$glob.', N, G), !, cpp_eval_reduce(id(N), [], R).   % `::tab' beside a parameter tab: the object that the reference of the unit's own names, no parameter in sight (1.6.193, cpp_glob_alias/3)
 cpp_eval_reduce(id(N), Env, '$val'(F)) :- atom(N), nb_current('$cpp_flt_seen', yes), \+ memberchk(N-_, Env), cpp_eval_flt_const(N, F), !.   % a constexpr floating object's value (0.258, cpp_note_const/5)
 cpp_eval_reduce(id(N), Env, R) :- !, ( cpp_eval_addr(id(N), Env, A), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R) ; memberchk(N-'$cell'(Id), Env), cpp_ec_get(Id, '$undef'(_, _)) -> fail ; cpp_eval_function(N) -> R = '$val'(fn(N)) ; R = id(N) ).   % a name: its cell's value, an array DECAYED to a pointer to its first element
-cpp_eval_reduce(W, _, '$val'(ptr(cell(Id), [0]))) :- ( W = str(Cs) ; W = u8str(Cs) ), !, append(Cs, [0], L), cpp_ec_new(arr(L), Id), atom_concat('$cpp_ecs:', Id, SK), nb_setval(SK, yes).   % the cell is a literal's: a pointer into it may be a global's constant
+cpp_eval_reduce(W, _, '$val'(ptr(cell(Id), [0]))) :- ( W = str(Cs0) ; W = u8str(Cs0) ), !, ( member(C, Cs0), C > 127, catch(ccl_type_of(index(W, int(0)), ET), _, fail), ET \== unknown -> cpp_eval_text_units(Cs0, ET, Cs) ; Cs = Cs0 ), append(Cs, [0], L), cpp_ec_new(arr(L), Id), atom_concat('$cpp_ecs:', Id, SK), nb_setval(SK, yes).   % the cell is a literal's: a pointer into it may be a global's constant
 %% ... A WIDE LITERAL is its code units (0.115): `L"true"' and `U"..."' the code points, `u"..."' UTF-16 units
 %% (ir_utf8_decode, ir_wide_units: the lowering's own doors), the cell marked with its kind so a pointer into it spells
 %% back as that literal. Why: `__bool_strings<wchar_t>::__true{L"true"}' did not fold, the static stayed an undefined
@@ -610,7 +610,7 @@ cpp_eval_init_term(flt(wide, X), T) :- !, cpp_eval_wide_term(X, T).   % (1.6.193
 cpp_eval_init_term(arr(L), init(Items)) :- !, cpp_eval_init_items(L, Items).
 cpp_eval_init_term(obj(Ps), init(Items)) :- !, findall(X, member(_-X, Ps), Xs), cpp_eval_init_items(Xs, Items).
 cpp_eval_init_term(uni(F-V, Ms), init([item(Ds, T)])) :- !, cpp_eval_init_term(V, T), ( Ms = [member(_, F, _)|_] -> Ds = [] ; Ds = [field(F)] ).   % a union by its active member (1.6.196)
-cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_str(Id), cpp_ec_get(Id, arr(L)), append(Cs, [0], L), !,   % A POINTER INTO A STRING LITERAL is the literal, at its offset (0.112): `constexpr string_view g{"hello"}'
+cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_str(Id), cpp_ec_get(Id, arr(L)), append(Cs0, [0], L), !, ( member(C0, Cs0), C0 < 0 -> findall(C, ( member(C1, Cs0), C is C1 /\ 255 ), Cs) ; Cs = Cs0 ),   % A POINTER INTO A STRING LITERAL is the literal, at its offset (0.112): `constexpr string_view g{"hello"}'
     ( K =:= 0 -> T = str(Cs) ; T = addr(index(str(Cs), int(K))) ).   % an element's address, so that no word of an integer added to a string is said (1.6.196)
 cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_lit(Id, W), W \== str, !,   % ... and into a wide one, as that literal (0.115)
     ( K =:= 0 -> T = W ; T = bin('+', W, int(K)) ).
@@ -654,12 +654,11 @@ cpp_eval_zeroed(uni(_, Ms), uni(F-Z, Ms)) :- Ms = [member(MT, F, _)|_], !, cpp_e
 cpp_eval_zeroed(_, 0).
 cpp_eval_agg_init(arr(B, ET), Init, Env0, Env, arr(L)) :- ( Init == none ; Init == init([]) ), !, Env = Env0, cpp_eval_expr(B, Env0, K), integer(K), cpp_eval_zero(ET, Z), length(L, K), cpp_eval_all(L, Z).
 %% AN ARRAY OF CHARACTERS MADE OF A LITERAL (1.6.196; [dcl.init.string]/1, /3), its bound's rest zero: `constexpr char buf[] = "text";' was no value
-cpp_eval_agg_init(arr(B, _), init([item([], S)]), Env0, Env, V) :- cpp_eval_text_lit(S, _), !, cpp_eval_agg_init(arr(B, none), S, Env0, Env, V).
-cpp_eval_agg_init(arr(B, _), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us0), !, append(Us0, [0], Us), length(Us, N0),
+cpp_eval_agg_init(arr(B, ET), init([item([], S)]), Env0, Env, V) :- cpp_eval_text_lit(S, _), catch(ccl_is_integer(ET), _, fail), !, cpp_eval_agg_init(arr(B, ET), S, Env0, Env, V).
+cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us1), !, cpp_eval_text_units(Us1, ET, Us0), append(Us0, [0], Us), length(Us, N0),
     ( B == none -> L = Us ; cpp_eval_expr(B, Env, K), integer(K), ( K >= N0 -> P is K - N0, length(Pad, P), cpp_eval_all(Pad, 0), append(Us, Pad, L) ; length(L, K), append(L, _, Us) ) ).
 cpp_eval_agg_init(arr(B, ET), init(Items), Env0, Env, arr(L)) :- !, cpp_eval_items(Items, ET, Env0, Env, L0), length(L0, N0),
     ( B == none -> K = N0 ; cpp_eval_expr(B, Env0, K), integer(K), K >= N0 ), P is K - N0, cpp_eval_zero(ET, Z), length(Pad, P), cpp_eval_all(Pad, Z), append(L0, Pad, L).
-cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- cpp_eval_text(S, ET, Cs), !, append(Cs, [0], L0), ( B == none -> L = L0 ; cpp_eval_expr(B, Env, K), integer(K), length(L, K), cpp_eval_pad(L, L0) ).   % A STRING LITERAL'S CHARACTERS (1.6.196; [dcl.init.string])
 cpp_eval_agg_init(arr(_, _), E, Env0, Env, V) :- cpp_eval_effect(E, Env0, Env, V), V = arr(_).
 cpp_eval_agg_init(obj(Ms), Init, Env, Env, obj(Ps)) :- ( Init == none ; Init == init([]) ), !, cpp_eval_members_zero(Ms, Ps).
 cpp_eval_agg_init(uni(Ms), Init, Env, Env, uni(none, Ms)) :- ( Init == none ; Init == init([]) ), !.   % A UNION'S VALUE IS ITS ACTIVE MEMBER (0.234; [class.union]/2): none until one is written,
@@ -669,6 +668,8 @@ cpp_eval_agg_init(obj(Ms), init(Items), Env0, Env, obj(Ps)) :- !, cpp_eval_membe
 cpp_eval_agg_init(obj(Ms), compound_lit(_, I), Env0, Env, V) :- !, cpp_eval_agg_init(obj(Ms), I, Env0, Env, V).
 cpp_eval_agg_init(obj(_), E, Env0, Env, V) :- cpp_eval_effect(E, Env0, Env, V), V = obj(_).
 cpp_eval_text_lit(S, Us) :- nonvar(S), ( S = str(_) ; S = u8str(_) ; S = wstr(_) ; S = u16str(_) ; S = u32str(_) ), ccl_lit_units(S, Us).
+%% ... EACH UNIT AS ITS ELEMENT'S TYPE HOLDS IT (1.6.214): a plain char's `\xff' is -1 where the target's char is signed
+cpp_eval_text_units(Us, ET, Vs) :- ( member(U, Us), U > 127 -> findall(V, ( member(U1, Us), ccl_w_cast(ET, U1, V) ), Vs) ; Vs = Us ), !.
 cpp_eval_items([], _, Env, Env, []).
 cpp_eval_items([item([], E)|Is], ET, Env0, Env, [V|Vs]) :- cpp_eval_init(ET, E, Env0, Env1, V), cpp_eval_items(Is, ET, Env1, Env, Vs).
 cpp_eval_fields([], _, _, Ps, Env, Env, Ps).
@@ -906,10 +907,6 @@ cpp_const_through(E) :- cpp_const_ptrs(E).
 cpp_const_through(deref(_)).
 cpp_const_through(arrow(_, _)).
 cpp_const_through(index(id(N), _)) :- cpp_global_agg(N, ptr(_, _)).
-%% a string literal's characters as an array of the type holds them, and the zeros past them
-cpp_eval_text(S, ET, Cs) :- compound(S), S =.. [K, Cs0], memberchk(K, [str, u8str, wstr, u16str, u32str]), is_list(Cs0), ( memberchk(K, [str, u8str]), catch(ccl_const_eval(cast(ET, int(255)), -1), _, fail) -> findall(C, ( member(C0, Cs0), ( C0 > 127 -> C is C0 - 256 ; C = C0 ) ), Cs) ; Cs = Cs0 ).
-cpp_eval_pad([], _).
-cpp_eval_pad([X|Xs], L) :- ( L = [X|L1] -> true ; X = 0, L1 = [] ), cpp_eval_pad(Xs, L1).
 %% a LOCAL's noted aggregate, from the innermost open frame that holds its name (0.257, cpp_note_local_agg/3): a local of the name
 %% with no note there is no constant, and hides a file-scope one
 cpp_global_agg(N, V) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, F), !, ccl_fr_in(F, '$lagg'(N), agg(T, Init)), cpp_agg_value(T, Init, V).
