@@ -19,4 +19,8 @@ static int fill_rl1(struct R *r, const char *x) { int rc = -1; r->a = r->b = NUL
 static int rl1(void) { struct R r; if (fill_rl1(&r, "x") != 0) return 1; puts(r.a); free(r.a); free(r.b); return 0; }
 static int fill_ro3(struct R *r, const char *x) { int rc = -1; r->a = r->b = NULL; for (int i = 0; i < 2; i++) { if (x[i] == 'q') goto out; if (i) { free(r->a); r->a = strdup(x); if (!r->a) goto out; } } rc = r->a ? 0 : -1; out: if (rc) done(r); return rc; } 
 static int ro3(void) { struct R r; if (fill_ro3(&r, "x")) return 1; puts(r.a); done(&r); return 0; }
-int main(void) { return rl1() | ro3() | st1() | st2() | st3() | st7() | st8(); }
+static int fill_w(struct S *o, const char *x) { int rc = -1; o->a = strdup(x); if (o->a) rc = 0; return rc; }
+static int wrap(struct S *o, const char *x) { return fill_w(o, x); }
+static int more(struct S *o, const char *x) { int rc = wrap(o, x); if (rc != 0) return rc; o->n = 3; return 0; }
+static int w1(void) { struct S p; if (wrap(&p, "w")) return 1; puts(p.a); free(p.a); struct S q; if (more(&q, "m") < 0) return 1; puts(q.a); free(q.a); return 0; }
+int main(void) { return w1() | rl1() | ro3() | st1() | st2() | st3() | st7() | st8(); }
