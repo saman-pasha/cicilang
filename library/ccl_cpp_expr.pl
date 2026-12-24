@@ -1656,7 +1656,7 @@ cpp_call(Ctx, id(F), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(F), cpp_d
     cpp_closure_member(F, Hops, X), cpp_class_of_type_of(X, C), cpp_op_call_method(X, C, As, Name, FH), !, cpp_op_call(X, C, Name, FH, As, E).
 cpp_call(Ctx, id(F), As, call(X, As)) :- cpp_closure_this(Ctx, EC), \+ cpp_local(F), cpp_data_member(EC, F, Hops),
     cpp_closure_member(F, Hops, X), catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, ptr(_, FT)), ccl_resolve_type(FT, fn(_, _, _)), !.
-cpp_call(Ctx, scoped([std], move), [X], E) :- !, cpp_expr(Ctx, move(X), E).                     % std::move is Cicili's move: the fields go, the source is emptied; of an int, the int
+cpp_call(Ctx, scoped([std], move), [X0], E) :- !, ( X0 = stmt_expr(block([D|_])), ( D = declaration(0, _, _, _) ; D = '$splice'(_) ) -> X = '$cpp_walked'(X0) ; X = X0 ), cpp_expr(Ctx, move(X), E).   % (a temporary that the arguments' walk made is walked once: its declaration was made twice, 1.6.214)                     % std::move is Cicili's move: the fields go, the source is emptied; of an int, the int
 %% A QUALIFIED NAME THAT NOTHING DECLARES (1.6.27; [namespace.qual]/2): `n::nowhere()' in the program's code is clang++'s
 %% `no member named 'nowhere' in namespace 'n'', and `in the global namespace' for `::nowhere()' -- `std::ref(c)' with no
 %% `<functional>' among them --; it was the lowering's `not lowered yet: undeclared(nowhere)', or what met the call's value
@@ -3622,6 +3622,7 @@ cpp_trivial_copy_init(C, [E]) :- cpp_class_of_type_of(E, C), \+ cpp_copy_ctor(C,
 %% object's destructor and the global function over the address its table's offset-to-top gives (delete_poly, 0.108). A
 %% DESTROYING delete (C++20, [expr.delete]/9) runs in place of the destructor. The pointer is a name or a temporary of its own
 %% (cpp_delete_operand/3): the check frees a borrow otherwise.
+cpp_delete(_, X, _) :- cpp_delete_word(X), fail.
 cpp_delete(G, X, E) :- cpp_pointee_class_of(X, C), cpp_slot(C, '$dtor', 0, _), !, cpp_dtor(C, DName), cpp_delete_operand(X, Pre, Q),
     (   G == no -> cpp_slot(C, '$dtor_del', 0, Slot), cpp_dispatch(Q, C, Slot, [], D0), D = dealloc(D0, none, Q)
     ;   cpp_destroy(Q, C, DName, D1), ( cpp_alloc_align(base([], [typedef(C)]), A) -> AA = ulong(A) ; AA = none ), D = delete_poly(Q, D1, AA) ),
@@ -3631,6 +3632,11 @@ cpp_delete(G, X, E) :- cpp_delete_pointee(X, T), cpp_delete_operand(X, Pre, Q), 
     ;   cpp_class_of_type(T, C), cpp_dtor(C, DName) -> cpp_destroy(Q, C, DName, D1), D = dealloc(D1, Free, Q)
     ;   D = dealloc(none, Free, Q) ),
     cpp_delete_expr(Pre, D, E).
+%% A DELETE THROUGH A POINTER TO A CLASS THAT HAS VIRTUAL FUNCTIONS AND NO VIRTUAL DESTRUCTOR (1.6.214; clang's CheckVirtualDtorCall): of an abstract
+%% class always, of another under -Wall; none of a final class
+cpp_delete_word(X) :- nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_polymorphic(C), \+ catch(cpp_slot(C, '$dtor', 0, _), _, fail), \+ '$cpp_final'(C), \+ cpp_lib_class(C), ir_type_aka(base([], [typedef(C)]), A),
+    (   cpp_abstract_class(C) -> atomic_list_concat(['delete called on ''', A, ''' that is abstract but has non-virtual destructor'], W), cpp_warn(say(W, ' [-Wdelete-abstract-non-virtual-dtor]', []))
+    ;   nb_current('$dr_wextra', yes), wx_on('delete-non-abstract-non-virtual-dtor'), atomic_list_concat(['delete called on non-final ''', A, ''' that has virtual functions but non-virtual destructor'], W), cpp_warn(say(W, ' [-Wdelete-non-abstract-non-virtual-dtor]', [])) ).
 cpp_delete_expr([], D, D) :- !.
 cpp_delete_expr(Pre, D, stmt_expr(block(Ss))) :- append(Pre, [expr(0, D)], Ss).
 cpp_delete_operand(X, [], X) :- X = id(_), !.
