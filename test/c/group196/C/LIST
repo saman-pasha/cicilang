@@ -408,3 +408,5 @@ atorder|w|atorder1.c|
 atorder|r|atorder2.c|
 vafault|w|vafault1.c|
 ovlstr|w|ovlstr1.c|
+ovltmpl|r|ovltmpl1.cpp|
+ovltmpl|r|ovltmpl2.cpp|

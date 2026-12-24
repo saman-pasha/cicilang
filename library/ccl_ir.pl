@@ -7403,9 +7403,12 @@ ir_atomic_misfit(B, Op, T, K) :- ( T = ptr(_, E0) ; T = arr(_, E0) ), !, catch(c
     (   sub_atom(B, 0, _, _, '__c11_') -> ( \+ ir_atomic_qualified(E0) -> K = c11 ; Op \== load, memberchk(const, Q) -> K = c11_const )
     ;   Op == sync -> \+ ccl_is_integer(E), \+ E = ptr(_, _), \+ ir_is_bool(E), K = sync
     ;   Op \== load, memberchk(const, Q) -> K = const
+    ;   ir_atomic_qualified(E0) -> fail   % C11's, which its own builtin hands on
     ;   ir_atomic_bits(B) -> \+ ccl_is_integer(E), K = integer
-    ;   ( E = base(_, [struct(_, _)]) ; E = base(_, [union(_, _)]) ), \+ memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange', '__atomic_compare_exchange', '__atomic_test_and_set', '__atomic_clear']), K = scalar ).
-ir_atomic_bits(B) :- member(X, [and, or, xor, nand]), sub_atom(B, _, _, _, X), \+ sub_atom(B, _, _, _, '_and_set'), !.
+    ;   ( E = base(_, [struct(_, _)]) ; E = base(_, [union(_, _)]) ), ir_atomic_sums(B), K = scalar ).
+ir_atomic_bits(B) :- ir_atomic_rest(B, N), member(X, [and, or, xor, nand]), ( atom_concat(fetch_, X, N) ; atom_concat(X, '_fetch', N) ), !.
+ir_atomic_sums(B) :- ir_atomic_rest(B, N), ( member(X, [add, sub, min, max]), ( atom_concat(fetch_, X, N) ; atom_concat(X, '_fetch', N) ) ; sub_atom(N, _, 2, 0, '_n') ), !.
+ir_atomic_rest(B, N) :- ( atom_concat('__atomic_', N, B) -> true ; atom_concat('__c11_atomic_', N, B) ).
 ir_atomic_qualified(T) :- ck_sub_term(X, T), nonvar(X), ( X == atomic ; X == '_Atomic' ; compound(X), functor(X, atomic, _) ), !.
 ir_atomic_qualified(T) :- T = base(_, [typedef(N)]), catch(ccl_typedef_of(N, T1), _, fail), ir_atomic_qualified(T1).
 ir_atomic_mnotes(K, Ns) :- ( nb_current('$ir_word_file', F0), F0 \== none -> F = F0 ; nb_getval('$ccl_src_file', F) ), nb_getval('$ir_line', L), dr_tok_file(F, Ts), member(tok(id, M, L0), Ts), L0 == L, catch(dr_macro_value(M, K), _, fail), dr_macro_chain(F, M, C), !,
