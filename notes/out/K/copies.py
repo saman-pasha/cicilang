@@ -66,7 +66,7 @@ COPIES = [
  ('K65', 'bin/cicilang', "(' '*' '*) [ -z ", "(' none '*) [ -z ", ['fat1.c'], 'two -arch flags are refused'),
  ('K66', 'library/ccl_wextra.pl', "( Op \\== '=', nb_current('$wx_volatile', yes) -> A1 = A0 ;", "( nb_current('$wx_volatile', yes) -> A1 = A0 ;", ['wunused1.c'], 'a volatile object only assigned is not said'),
  ('K67', 'library/ccl_wextra.pl', 'wx_items([I|Is], N, R0, R, A0, A) :-\n    (   I = declaration(_, _, B, Vs) -> wx_r(B, N, R0, R1, A0, A1), wx_vars(Vs, N, R1, R2, A1, A2, Hid), ( Hid == yes ->', 'wx_items([I|Is], N, R0, R, A0, A) :-\n    (   I = declaration(_, _, B, Vs) -> wx_r(B, N, R0, R1, A0, A1), wx_vars(Vs, N, R1, R2, A1, A2, Hid), ( Hid == never ->', ['wunused2.c'], 'a name that an inner block declares again counts for the outer one'),
- ('K68', 'library/ccl_wextra.pl', 'UW >= WU ; \\+ wx_decided(Op, A, S, U, W), \\+ wx_decided(Op, A, U, S, W) ),', 'UW >= WU ; true ),', ['wsign1.c'], '-1 < u is said'),
+ ('K68', 'library/ccl_wextra.pl', 'UW >= WU ; \\+ wx_decided(Op, A, S, U, WU), \\+ wx_decided(Op, A, U, S, WU) ),', 'UW >= WU ; true ),', ['wsign1.c'], '-1 < u is said'),
  ('K69', 'library/ccl_wextra.pl', 'wx_range(S, r(_, neg)),', 'true,', ['wsign1.c'], 'a signed operand that is never negative is said'),
  ('K70', 'library/ccl_wextra.pl', 'Is = [item([], int(0))] -> Z = yes ; Z = no )', 'Is = [item([], int(9))] -> Z = yes ; Z = no )', ['winit1.c'], '{0} says its missing fields'),
  ('K71', 'library/ccl_wextra.pl', "( Z == no, One == no, wx_on('missing-braces'),", "( Z == no, wx_on('missing-braces'),", ['winit1.c'], "a struct of one member's braces are asked"),
@@ -190,4 +190,8 @@ COPIES = [
  ('K196', 'library/ccl_wextra.pl', "wx_xs_same([tok(p, ';', L)|Ts0], L, Ts) :- !,", "wx_xs_same([tok(p, ';', L)|Ts0], L, Ts) :- fail, !,", ['wsemi1.cpp', 'wsemi2.c'], "each `;' of a row says a word"),
  ('K197', 'library/ccl_fflags.pl', '[bsd-[S, V], errno-no, pie-0, pic-0]) :- dr_bsd', '[bsd-[S, V], errno-no]) :- dr_bsd', ['bsd1.c'], "a BSD's code is a PIE's by default"),
  ('K198', 'library/ccl_fflags.pl', "linux-'$undef', '_GNU_SOURCE'-'$undef',", "linux-'$undef',", ['bsd3.cpp'], 'C++ on FreeBSD has _GNU_SOURCE'),
+ ('K199', 'library/ccl_wextra.pl', "( T = ref(_, _) ; T = rref(_, _) ; \\+ wx_scalar(T) ) ),   % C++'s class", "( T = rref(_, _), \\+ wx_scalar(T) ) ),   % C++'s class", ['wcxx41.cpp'], 'C++: a class parameter that an assignment names is set and not used'),
+ ('K200', 'library/ccl_wextra.pl', "R =:= A, \\+ ( ccl_lang(cpp), ( T = ref(_, _) ; T = rref(_, _) ) ) -> G = 'unused-but-set-variable',", "R =:= A -> G = 'unused-but-set-variable',", ['wcxx41.cpp'], 'C++: a reference written through is set and not used'),
+ ('K201', 'library/ccl_wextra.pl', '; wx_cap_idle(C, B, I, N), wx_line(L, N, L1),', '; fail, wx_cap_idle(C, B, I, N), wx_line(L, N, L1),', ['wcxx42.cpp'], 'a capture that sizeof names alone is used'),
+ ('K202', 'library/ccl_wextra.pl', '\\+ ( ccl_lang(cpp), wx_src_named(DL, N) ),', '', ['wcxx42.cpp'], "a local that a lambda's sizeof names is unused"),
 ]

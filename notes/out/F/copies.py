@@ -480,3 +480,6 @@ COPIES += [
 ("F453", "library/ccl_driver.pl", "( dr_nested_off(Rest, 0, Rest1), dr_member_decl(Rest1, N, none, L) -> true ;", "( fail -> true ;", ["delnote12.cpp"], "a member's line past a nested class"),
 ("F454", "library/ccl_cpp.pl", "( I = init(_), cpp_agg_parts(Cls, Ds, _),", "( I = init(_), fail, cpp_agg_parts(Cls, Ds, _),", ["delnote12.cpp"], "an aggregate's braces ask each member's destructor"),
 ]
+COPIES += [
+("F455", "library/ccl_cpp_expr.pl", "( As = [A|_], catch(cpp_ce_arg_text(A, AT), _, fail) -> true ; AT = none )", "AT = none", ["fmtbad1.cpp"], "the argument of a consteval constructor template in its words"),
+]

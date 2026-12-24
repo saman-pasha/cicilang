@@ -438,5 +438,9 @@
 "F29": {
 "s": "done",
 "why": "std::sort over a class with no operator< has the first of clang++'s twenty errors, and a library's candidate templates have no note (RULES.md, Not done)"
+},
+"F2": {
+"s": "done",
+"why": "the error line is clang++'s; the notes of its evaluator's calls inside libc++ are not said (RULES.md, Not done)"
 }
 }

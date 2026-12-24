@@ -76,6 +76,10 @@ conversions are clang's worklist, its last operand first, and its ranges of valu
 fixtures of test/c/run are clang's under -Wconversion. The same walk goes over C++'s desugared functions, templates and their instances among them;
 -Wzero-as-null-pointer-constant, -Wextra-semi and C's -Warray-parameter came with it.
 
+A net of the C++ run fixtures under -Wall -Wextra -Wshadow -Wconversion found the rest: a reference written through and a class assigned were `set but not
+used`, a local that a lambda's sizeof names was unused, a class's made value in an array wanted braces, and `b.q > -1` over a bit-field of 40 bits was a
+comparison of different signs.
+
 **Clang's blocks (C9, I99).** `^(int x) { return x + k; }` was a syntax error, and `__has_feature(blocks)` answered 0 on Apple's targets for it. library/ccl_blocks.pl
 makes each literal the record that the ABI says, its function, its descriptor with the signature in Objective-C's encoding and its copy and dispose
 helpers, and a __block variable a record of its own; the records were held to clang's by a runtime of the fixture's own, which prints what it is handed.

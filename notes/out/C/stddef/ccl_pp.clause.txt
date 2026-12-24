@@ -1,0 +1,4 @@
+739-pp_table_void(P, Kind, N, Older) :- Older \== [], atomic_list_concat([' ', N, ':'], Key), pp_place_find(Kind, P, 0, Key, F, _), pp_whole_guard(F),
+740-    member(hk(_, P1, K1), Older), ( P1 == F -> true ; pp_table_file(K1, P1, 0, F) ), !.
+741:pp_table_void(P, Kind, 'NULL', Older) :- pp_header_macro_in(Kind, P, '_CICILANG_STDDEF_H', _, _), atom_concat(_, '/library/include/stddef.h', P), member(hk(_, P1, K1), Older), pp_header_macro_in(K1, P1, '_CICILANG_STDDEF_H', _, _), !.   % the compiler's <stddef.h> gives NULL at its first whole #include, or at a request (1.6.214)
+742-pp_table_file(Kind, P, I, F) :- atom_concat('#at:', I, AN), catch(pp_header_macro_in(Kind, P, AN, _, A), _, fail), atom(A), !,

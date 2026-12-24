@@ -127,6 +127,13 @@ in this round's first form; the first two fixtures put into one file met it at o
 *A fault of plain C++ behind it.* `typedef struct nd { int k; n::P val; } nd;` and any use of `val`: `no member named 'val' in 'nd'`, in 1.6.212 too, with no ccllib in the
 file. The typedef's struct kept the member's type as it was written.
 
+*A copy that no rule saw.* `vector<int> c = *&a;`, `= (&a)[0]` and `= ({ vector<int> *q = &a; *q; })` WERE BUILT IN EVERY VERSION and stopped in free, `double free detected`: found when the net
+showed that test/c/safe/drop_copied.c, `vector<int> c = ({ a; });`, builds now (the walk of the moves reaches a statement expression's value since this round, and the program
+is right, valgrind says). The fixture asks `*&a` now, refused as owner_copied.
+
+*What the merged lists caught.* The first form of the namespace rule took an instance that is first named in a class's body, `struct keep { optional<string> o; ... };`, for a class
+nested in it, and `*o` was `indirection requires pointer operand`: ctmpl2.cpp. The rule reads the program's own text alone now.
+
 *A program's own tool.* scratch/I/z/tw.sh rewrites a ccllib program to its twin over std:: by a header of shims and four sed rules and compares the two outputs; thirty-odd
 programs went through it. It is what found the faults with no word above; a fixture's .expect was written from cicilang's output only where the twin's was the same.
 

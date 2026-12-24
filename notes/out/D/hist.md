@@ -160,3 +160,23 @@
   said at its line. stopblock5, stopvalue1, stopret1.
 - FAULTS THAT THE AREA'S OWN NETS FOUND IN THE MERGED TREE, each mended before the push: a function's own enumerator in a local class's default argument (enumdflt1); GNU's `packed` before a tag's declaration alone (packedlead1); the elementwise bit
   counts over a vector's typedef; `struct pt *` as it is written; a computed goto's second error in C++, which is C's alone.
+
+### After the pause of 2026-12-23, round 1 (1.6.214)
+
+The area's 72 items were settled before this round (65 done, 4 stale, 3 that stay); the round is about the stops of the read, the cluster whose C++ half RULES.md named as not done, and about what the earlier work on them had broken.
+
+- THE WALK FOUND STOPS IN VALID TEXT. The walk of a stopped item (`dr_syn_stop/4`) says the first place that its forms take for a fault, and since the walk of C had grown it took `for (size_t i = 0; ...)`, `c ? a[0] : b`, a cast's parenthesis, `case 0 ... 9:`
+  for one: a later error of the function had the words of a place that is none, and the read that goes on left the valid line out (`test/c/folds.c` was no more clang's). A copy of the reader that walks each item that the parse takes, over 200 C and 160 C++ run
+  fixtures, found such a stop in 50 and 33 files; 2 and 2 are left. walkvalid1 to 6, walkvalidcpp1, walkinit1, walkcast1.
+- C++'S STOPS. A bad line put into valid C++ fixtures was `syntax error: could not read this item` in most, after which nothing of the file was read. C's forms are asked in C++ in its words, and C++ has its own: a member that is none, a prototype with no `;`, `public int a;`,
+  `x = ::;`, `new;`, `while (x y)`, `using namespace;`, `using X = ;`, `static_cast<int>3`, `f(a) { }`. stopcpprec1 to 3, stopcpptype1, stopcppproto1, stopcppexpr1 and 2.
+- A STOP THAT NO FORM OF THE READ THAT GOES ON TELLS left out the function's body, and with it every later error; now its statement. The names that the statement has and nothing declares are said, and in clang's order (`ccl_rc_keep_names/5`, `ir_rc_named_before/3`). stopname1 to 4, stopgroup1 and 2,
+  stopnext1 and 2, stopfile2, fnafter1 and 2, typeless1.
+- BUILT OR REFUSED WRONG: `struct C : A, D` where nothing declares D was TAKEN WITH NO WORD, D dropped (nobase1, nobase2); a local class over a plain struct, valid C++, was refused, `variable has incomplete type 'M'` (localbase1); so was a C++ function that hands on a reference to a class declared only,
+  `not lowered yet: typedef(P)` (incref1, incref2).
+- A `;' BEFORE A CLOSING BRACKET, `f(1, 2;)`, was `expected ')'` with its note and `expected expression`; clang's one word is `unexpected ';' before ')'` (semiclose1, semiclose2).
+- A `}' TOO MANY, the plainest slip, leaves the calls of the function's rest at file scope. `foo(3);` said its missing type alone in C, and in C++ `redefinition of 'foo' as different kind of symbol` and `cannot initialize a variable of type 'int' ...`, which clang++ says not; `foo(g1);` ended the read. filecall1 to 4,
+  listproto1.
+- `int 3x;` was `invalid suffix 'x' on integer constant`, and two of them `redefinition of '$rc_num'`, a name of the compiler's own; `x = y 1.5f;` was `could not read this item`, since the walk knew no literal but the plain ones. namenum1 and 2, litpair1 and 2.
+- NUMBERS. A bad line put into 37, 49 and 46 valid C fixtures: 16, 24 and 7 differed from clang, 5, 13 and 7 of the same files after; into 16 and 41 C++ ones: 12 and 17, then 10 and 15.
+- FOUND IN ANOTHER AREA'S: `test/c/group196/B/libdecl2.c` differs in the trunk since area C's rule of a function that two blocks declare: `int k(void) { int exit(int); ... } void exit(int);`, whose block's declaration clang drops, is `conflicting types for 'exit'` a second time. Left to C.
