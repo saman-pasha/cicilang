@@ -611,3 +611,46 @@ _N7 = [
 ]
 COPIES += [('D%d' % (595 + i), f, o, _f(o + ' ').rstrip() if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N7)]
 COPIES = [c[:4] + (['stopblock4.c'],) + c[5:] if c[0] == 'D527' else c for c in COPIES]
+
+# ---- the texts that this round's rules moved (the stops in C++, the trunk's merges): the copy's new OLD, its NEW `fail' at the clause's head where none is given
+_U = {
+ 'D36': ("\\+ ccl_redef_seen(ft, N, _), ccl_redef_implicit_at(N, Pv) -> ccl_refuse_on(", "fail, ccl_redef_implicit_at(N, Pv) -> ccl_refuse_on("),
+ 'D63': "ccl_uneval_effect(E, L, S) :- ( ccl_lang(cpp),",
+ 'D180': "dr_syn_walk([tok(p, ';', L)|R], s(P, _, _), [s(K)|_], _, _, L, ['expected '']''']) :- ( K == arr -> true",
+ 'D181': "dr_syn_walk([tok(p, ',', _), tok(p, C, L)|_], _, [p(other)|St], H, _, L, ['expected parameter declarator']) :- ",
+ 'D182': "dr_syn_walk([tok(p, ')', _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_cast_back",
+ 'D214': "ccl_cpp_sure(L, E, Ws) :- \\+ ( ck_sub_term(Y, E), compound(Y), Y = call(Fn, _), Fn == id('__builtin_offsetof') ), ccl_nc_why(",
+ 'D450': ("( T = tok(p, '}', _) -> R00 = R ; R00 = [T|R] ), ccl_rc_to_semi(R00, R0),", "R0 = [T|R],"),
+ 'D186': "dr_syn_walk([V, T|R], s(P, K1, X1), St, H, _, L, [W]) :- H \\== [], V = tok(K0, W0, LV), ( W0 == ')', K0 == p -> ",
+ 'D481': "dr_syn_walk([tok(p, '(', _), T|_], s(tok(kw, W0, _), _, _), St, H, _, L, ['expected identifier or ''(''']) :- ",
+ 'D451': ("dr_syn_walk([V, T|R], P, St, H, _, L, ['expected ''while'' in do/while loop']) :- ( V = tok(p, '}', _) ; V = tok(p, ';', _) ),", "dr_syn_walk([V, T|R], P, St, H, _, L, ['expected ''while'' in do/while loop']) :- V = tok(p, '}', _),"),
+ 'D482': "dr_syn_walk([T|R], s(none, _, _), [], [], _, L, [W]) :- dr_syn_no_decl(",
+ 'D484': "dr_syn_walk([tok(kw, W, _), tok(p, '[', L)|_], s(P0, _, _), St, _, _, L, ['expected identifier or ''(''']) :- ",
+ 'D485': "dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], s(tok(p, '(', _), _, _), [p(for)|_], _, _, L, ['expected identifier or ''(''']) :- ",
+ 'D492': "dr_syn_walk([tok(K, C, L)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['type name requires a specifier or qualifier']) :- ",
+ 'D494': "dr_syn_walk([tok(id, N, L), tok(p, C, _)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['type name requires a specifier or qualifier']) :- ",
+ 'D495': "dr_syn_walk([tok(p, O, L)|_], s(tok(p, '(', _), _, _), St, _, _, L, ['expected expression']) :- ",
+ 'D496': "dr_syn_walk([tok(p, ',', _), tok(kw, W, L)|R], s(tok(id, N, _), _, _), [p(other)], H, _, L, ['expected identifier']) :- ",
+ 'D500': "dr_syn_walk([tok(p, Op, _), T|_], s(P, _, _), St, _, _, L, [W]) :- memberchk(Op, ['.', '->']), ",
+ 'D507': "dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_binop(Op), ",
+ 'D512': "dr_syn_side([b|_], V, tok(p, C, LC), H, _, L, Ps) :- ",
+ 'D513': "dr_syn_side([b|_], V, tok(K, W, _), H, _, L, Ps) :- ",
+ 'D514': "dr_syn_side([b|_], V, tok(K, W, _), H, Cl, L, Ps) :- ",
+ 'D515': "dr_syn_side([], V, tok(p, C, _), H, _, L, ['expected '';'' after top level declarator']) :- ",
+ 'D517': "dr_syn_ends_there('{', V, H) :- !, ",
+ 'D518': "dr_syn_ends_there(':', _, H) :- H = [H0|H1], ",
+ 'D535': "ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \\';\\' in \\'for\\' statement specifier', !,",
+ 'D536': "ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \\')\\'', ccl_rc_stmt_start(Pre, _, St), ccl_rc_declares(St), ",
+ 'D547': "ccl_rc_at(M, [tok(p, O, _)|R], Pre, Ts) :- M == 'expected expression', ( dr_syn_no_begin(O) -> ",
+ 'D552': "ccl_rc_at(M, [V, tok(p, C, L)|R], Pre, Ts) :- ( M == 'expected \\')\\'' -> ",
+ 'D554': "ccl_rc_at(M, [T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \\'(\\'', 'while loop outside of a function']), ",
+ 'D556': "ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \\')\\'', T = tok(kw, _, L), ",
+ 'D583': ("( Rest = [_|Rest1], dr_uattr_lists(Rest1, _, Rest2), dr_uattr_alone(Rest2) -> ", "( fail -> "),
+ 'D586': "ccl_rc_at(M, [V|R], Pre, Ts) :- M == 'expected \\';\\' after expression', append(Pre, [V], Pre2), ccl_rc_stmt_start(Pre2, Pre1, St), ccl_rc_undeclared(",
+ 'D592': ("ccl_rc_at(M, [V, T|R], Pre, Ts) :- atom(M), memberchk(M, ['expected \\':\\' after \\'case\\'', 'expected \\':\\' after \\'default\\'']), !,", "ccl_rc_at(M, [V, T|R], Pre, Ts) :- atom(M), memberchk(M, ['expected \\':\\' after \\'case\\'']), !,"),
+}
+def _u(c):
+    if c[0] not in _U: return c
+    u = _U[c[0]]; o, n = u if isinstance(u, tuple) else (u, _f(u))
+    return c[:2] + (o, n) + c[4:]
+COPIES = [_u(c) for c in COPIES]

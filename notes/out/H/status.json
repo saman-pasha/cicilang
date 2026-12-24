@@ -418,5 +418,41 @@
  "H83": {
   "s": "stays",
   "why": "a parameter by value is its callee's in the language; the caller's destruction differs in the order of printed drops only"
+ },
+ "H117": {
+  "s": "done",
+  "why": "found: an owner handed by its own name (ck_replaced_base/3)"
+ },
+ "H118": {
+  "s": "done",
+  "why": "found: a pointer that holds another's value, or one of several structs (ck_cp_as/5, ck_tg_note/4)"
+ },
+ "H119": {
+  "s": "done",
+  "why": "found: what a function leaves in the own fields that it is handed, and what it reads first (ck_leaves/1)"
+ },
+ "H120": {
+  "s": "done",
+  "why": "found: initializers (ck_lv_tries/6)"
+ },
+ "H121": {
+  "s": "done",
+  "why": "found: a struct with own fields stored and read whole through a pointer (ck_whole_ptr/4, ck_struct_path/3)"
+ },
+ "H122": {
+  "s": "done",
+  "why": "found: a plain local pointer that holds a new struct to its free (ck_cp_fresh/3)"
+ },
+ "H123": {
+  "s": "done",
+  "why": "found: a struct handed by a pointer's name after its field went (ck_dropped_arg/6)"
+ },
+ "H124": {
+  "s": "done",
+  "why": "found: the names that a walk ended by an error left behind (ck_scope_back/1)"
+ },
+ "H125": {
+  "s": "done",
+  "why": "found: the own fields of a new-expression with no constructor (ck_alloc_mode/2)"
  }
 }

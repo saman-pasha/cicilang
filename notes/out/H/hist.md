@@ -137,3 +137,20 @@ the object to another member function, is refused as before. `~Rows() { delete[]
 
 **Two slips of this area's earlier stages, mended.** `cpp_ref_related/2` stood in two files, this area's of a braced list beside the older one of `ccl_cpp_traits.pl`, each answering the other's calls: it is `cpp_listed_related/2` now;
 and `ck_fl2_objs/5`'s first clause stood apart from its others.
+
+**The own fields of a struct through each pointer that names it (found by a net of random programs, not in the list).** The items of the list being done, the check was held to 1,900 random C programs of owners, structs that hold them, a
+heap struct, pointers to them, borrows, branches and loops (`fuzz_own.py`, each program run by clang under AddressSanitizer with every road taken), and to the forms beside what it found. Each of these was built by main 1.6.212 with NO WORD:
+`char *b = h->a; repl(h); *b` over an owner h, handed by its own name (a freed block read); `repl(h); free(h);` over a null field that repl fills (a leak); `struct S *q = h; q->a = strdup("x"); free(h);` (a leak) and `b = q->a; free(h->a);
+*b`; `struct S *q = c ? &s : &t; q->a = strdup("x");` with neither freed; a C++ reference bound so; `free(h->a); show(h);` and `free(s->a); show(s);`; `struct S s; clear(&s);`, a free of no value; `*s = (struct S){0}` and a memset over a
+parameter whose struct holds memory; `*d = *s`, `return *s`, `eat(*h)`, `struct S t = *h` and a memcpy of a struct that owns, each a double free; `struct S *h = calloc(1, sizeof *h); h->a = strdup("x"); free(h);`. Beside them these valid
+programs were refused: `void clear(struct S *s) { free(s->a); s->a = NULL; }` and a scope's end after `clear(&s)`; a borrow kept across `show(&s)`; `static void init(struct S *s) { s->a = NULL; }`; `free(s->a); *s = make();`; `struct S t = *h;
+free(h);`; `own S *h = new S{}; h->a = ...`. What was done: an owner's name hands what it points to (`ck_replaced_base/3`); a pointer whose one value is another's is read by the other's name (`ck_cp_as/5`); what a local pointer may name
+stands in the state, joined at a join (`ck_tg_note/4`), and a store or a call through it reaches each struct; a function's body says which fields it leaves alone, which it leaves null, and which it reads before it gives them a value
+(`ck_leaves/1`), by its own quiet walks, callees first; a function that gives the fields their first values is an initializer, its calls held to structs that hold nothing (`ck_lv_tries/6`); a struct is stored and read whole through a pointer
+as a named one is (`ck_whole_ptr/4`, `ck_struct_path/3`); a plain local pointer that holds a new struct to its free is its owner (`ck_cp_fresh/3`). An own field further than one pointer away, `p.in->a`, and one of an element of a heap
+array, `v[1].a`, are not followed still. The random programs after it: none taken that ASan refuses but by a null pointer read, some nine of ten of the clean ones taken.
+
+**A walk that an error ended left its names behind (found, not in the list).** The quiet walks of a releaser, of a function that jumps and of the facts above end by an exception where the function is refused, and the symbol table's frames stayed
+pushed: a later function's name had the type of a local of the walked one, and `test/ccllib/holders.c` was `indirection requires pointer operand`. `ck_scope_back/1` closes them.
+
+**`test/c/group196/H/aslot5.c` counted glibc's own lists of freed blocks** (`mallinfo2().uordblks`), and failed with an unchanged IR on this box: its first round is run before the count.
