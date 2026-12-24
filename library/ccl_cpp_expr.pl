@@ -228,6 +228,7 @@ cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_na
 cpp_expr(_, call(F, [A]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_cast_value_words(functional, F, T, A, W), _, fail), !, cpp_refuse_stmt(W).   % A CLASS'S VALUE CAST (1.6.66): `M(f())', `::M(f())', `I(s)'
 cpp_expr(_, call(scoped(Path, _), _), _) :- cpp_inc_scope(Path), fail.   % (1.6.214)
 cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
+cpp_expr(_, call(tmpl(N, As), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), '$cpp_tmplh'(N, _, other, _), \+ '$cpp_tmplh'(N, _, class, _), cpp_inc_type(invalid, base([], [typedef(tmpl(N, As))])), fail.   % ... and of a class template that nothing defines
 cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
 %% v of b's A sub-object -- a base's data member the derived class hides -- and `b.A::f()', `p->A::f()' call A's f
@@ -3737,7 +3738,7 @@ cpp_new_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L0),
 %% 'Fwd'', where it was the lowering's `sizeof' words of the size it allocates, the class's names noted before the
 %% desugaring (ir_cpp_note_tags/1). A plain aggregate, which the desugaring registers as no class, has its members in the
 %% tag table: the rule's first form refused `new P(7, 8)' of a defined one. The program's code alone
-cpp_new_incomplete(T) :- T = base(_, [typedef(N)]), cpp_undef_inst(N), !, cpp_inc_refuse(new, undef(N)).
+cpp_new_incomplete(T0) :- nb_getval('$cpp_in_lib', no), T0 = base(_, [typedef(TI)]), compound(TI), catch(cpp_type(T0, T), _, fail), T = base(_, [typedef(N)]), cpp_undef_inst(N), !, cpp_inc_refuse(new, undef(N)).
 cpp_new_incomplete(T) :- nb_getval('$cpp_in_lib', no), T = base(_, [typedef(N)]), atom(N), ir_cpp_class_spelled(N), \+ cpp_class_of_type(T, _), \+ catch(cpp_class_l(N, _), _, fail), \+ catch(ccl_tag(N, _), _, fail), \+ cpp_new_nested(T), !,
     cpp_refuse_prog(incomplete_new(N)).
 %% ... BUT A NESTED CLASS BY ITS NAME IN A MEMBER DEFINED OUT OF ITS CLASS IS NONE (1.6.214; [basic.scope.class], [class.nest]/3): `S::S() : p(new

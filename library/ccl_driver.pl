@@ -2061,6 +2061,7 @@ dr_syn_brace_kind(s(tok(p, '(', _), _, _), [p(grp)|_], _, b) :- ccl_lang(cpp), !
 dr_syn_brace_kind(s(tok(p, ')', _), closed(K), _), St, _, i) :- memberchk(K, [other, grp]), \+ ccl_lang(cpp), St \== [], !.
 dr_syn_brace_kind(s(tok(p, ')', _), closed(grp), _), [], _, i) :- \+ ccl_lang(cpp), !.   % a compound literal's list at file scope, after a group (1.6.92)
 dr_syn_brace_kind(s(tok(p, ']', _), closed(arr), _), _, _, i) :- !.
+dr_syn_brace_kind(s(tok(kw, W, _), _, _), [e(_)|_], _, i) :- ccl_lang(cpp), dr_syn_type_word(W), !.   % `B = int { 1 },' of an enumerator (1.6.214)
 dr_syn_brace_kind(s(Prev, _, _), St, H, B) :- ccl_lang(cpp), dr_syn_cpp_list(Prev, St, H), !, ( dr_syn_sure_list(Prev, St, H) -> B = i ; B = u ).
 dr_syn_brace_kind(_, _, _, b).
 dr_syn_cpp_list(tok(p, P, _), [p(_)|_], _) :- memberchk(P, ['(', ',']), !.

@@ -1317,7 +1317,7 @@ cpp_implicit_making(G) :- ( nb_current('$cpp_implicit_ctor', W) -> true ; W = no
 %% -- IN CLANG++'S WORDS IN THE PROGRAM'S CODE (1.6.214; [class.base.init]/2), each a statement of the constructor's where the build goes on, before the initializations (S0 to S): a
 %% name of no member and of no type, a class that is no base of its class, which was taken, and a type that is no class
 cpp_inits_known(_, _, _, [], [], S, S).
-cpp_inits_known(L, C, B, [init(N, _)|Is], Js, S0, S) :- atom(N), cpp_init_fault(C, B, N, W), !, E = error(not_lowered(W), where(file, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
+cpp_inits_known(L, C, B, [init(N, _)|Is], Js, S0, S) :- atom(N), cpp_init_fault(C, B, N, W), !, ( sub_atom(C, _, _, _, '.local_') -> Fn = C ; Fn = file ), E = error(not_lowered(W), where(Fn, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
 cpp_inits_known(L, C, B, [I|Is], [I|Js], S0, S) :- cpp_inits_known(L, C, B, Is, Js, S0, S).
 cpp_init_fault(C, B, N, W) :- nb_getval('$cpp_in_lib', no), N \== B, N \== C, \+ catch(cpp_data_member(C, N, _), _, fail), \+ '$cpp_base_slot'(C, N, _), \+ '$cpp_base_slot'(C, _, N), \+ '$cpp_vb_holder'(C, N), \+ cpp_lib_class(C),
     (   catch(cpp_class_l(N, _), _, fail) -> \+ cpp_derives(C, N), \+ catch(cpp_class_typedef(C, N, _, _), _, fail), dr_class_spelled(N, NS), dr_class_spelled(C, CS), W = fault(['type \'', NS, '\' is not a direct or virtual base of \'', CS, '\''])

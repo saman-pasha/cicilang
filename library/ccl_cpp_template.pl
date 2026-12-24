@@ -752,7 +752,7 @@ cpp_instance_body(N, Name, FullArgs, Item1) :-
 %% clang++'s at the member's line with `in instantiation of template class 'A<void>' requested here', and most of them built or were a word of another rule at the asking line. The
 %% faults of what depends on no argument are the template's own. Asked before the instance is registered, all of them, the notes with the first
 cpp_instance_faults(N, Item0, B, Item1) :- nb_getval('$cpp_in_lib', no), cpp_lib_origin(N, no), cpp_instance_class(Item0, L, _, Bs0, Ms0), cpp_instance_class(Item1, _, _, Bs1, Ms1),
-    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, cpp_inst_member_fault(M1, Ms1, W), cpp_inst_member_line(L, M0, Ms0, ML) ), Fs), Fs = [f(ML1, W1)|_], !,
+    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, ( cpp_inst_mutable(M0, M1, W) -> true ; cpp_inst_member_fault(M1, Ms1, W) ), cpp_inst_member_line(L, M0, Ms0, ML) ), Fs), Fs = [f(ML1, W1)|_], !,
     ( nb_current('$cpp_ci', Cs), is_list(Cs) -> true ; Cs = [] ), ( W1 = undef(C) -> cpp_undef_words(C, W2), nb_current('$ir_fail_note', Nt) ; W2 = W1, Nt = none ),
     ( Fs = [_] -> W3 = W2 ; findall(ML2-W4, ( member(f(ML2, W0), Fs), ( W0 = undef(C1) -> cpp_undef_words(C1, W4) ; W4 = W0 ) ), Xs), W3 = faults(Xs) ), E = error(not_lowered(W3), where(file, line(ML1))), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts(Cs, Nt, W3)), throw(E).
 cpp_instance_faults(_, _, _, _).
@@ -768,7 +768,8 @@ cpp_inst_prior(T, fault(['type \'', A, '\' cannot be used prior to \'::\' becaus
 cpp_inst_no_base(T, W) :- catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_base(X) ).
 cpp_inst_no_base(T, final_base(X)) :- catch(cpp_class_of_type(T, X), _, fail), !, '$cpp_final'(X).
 cpp_inst_no_base(T, fault([W])) :- catch(ccl_resolve_type(T, R), _, fail), ( ( ccl_is_arith(R) ; memberchk(R, [ptr(_, _), ref(_, _), rref(_, _), arr(_, _), fn(_, _, _), base(_, [void])]) ) -> W = 'base specifier must name a class' ; R = base(_, [union(_, _)]), W = 'unions cannot be base classes' ).
-%% ... a member's
+%% ... a member's, `mutable T a;' over a reference or a const type ([dcl.stc]/9) and the rest
+cpp_inst_mutable(member(base(Q, _), _, _), member(T, _, _), W) :- is_list(Q), memberchk(mutable, Q), ( ( T = ref(_, _) ; T = rref(_, _) ) -> W = fault(['\'mutable\' cannot be applied to references']) ; cpp_type_const(T), W = mutable_const ).
 cpp_inst_member_fault(member(T0, N, Bits), _, W) :- atom(N), ( T0 = base(Q, _), is_list(Q), memberchk(static, Q) -> K = static ; K = field ),
     (   cpp_neg_bound_type(T0) -> W = neg_array(N)
     ;   cpp_inst_type_fault(T0, N, W0) -> W = W0
