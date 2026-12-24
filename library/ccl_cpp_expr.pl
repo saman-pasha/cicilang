@@ -106,7 +106,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   cpp_closure_uncaptured(Ctx, EC, K), cpp_data_member(EC, N, _) -> cpp_unthis_words(K, use(N), W), cpp_refuse_prog(W)   % ... a member of the enclosing class in a lambda that captured no `this' (1.6.29), below
     ;   nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, _), cpp_data_member(EC, N, Hops) -> cpp_null_object(EC, P), cpp_access(P, N, Hops, E)   % ... unevaluated, typed (1.6.31)
     ;   cpp_lconsts_now(LCf), memberchk('$cvf'(N)-flt(FK, FX), LCf) -> ( FK == wide -> cpp_eval_wide_term(FX, E) ; FK == float -> E = cast(base([], [float]), float(FX)) ; E = float(FX) )   % ... a floating one's too
-    ;   ccl_body_constant(N, V0), V0 \= agg(_, _) -> E = int(V0)                              % A CONSTANT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN, read with no capture (0.258; [expr.prim.lambda.capture]/7): its value -- `undeclared(n)' in the body's function
+    ;   ccl_body_constant(N, V0), V0 \= agg(_, _) -> cpp_lconst_typed(N, V0, E)                              % A CONSTANT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN, read with no capture (0.258; [expr.prim.lambda.capture]/7): its value -- `undeclared(n)' in the body's function
     ;   cpp_static_fn_value(Ctx, N, E0) -> E = E0                                           % A STATIC MEMBER FUNCTION NAMED BARE AS A VALUE (0.126), below
     ;   cpp_using_key(N, K), cpp_using_value(K, E0) -> E = E0                                  % A HEADER'S KEYED OBJECT OR FUNCTION NAMED BARE through a using of its namespace (0.161; cpp_using_value)
     ;   cpp_global_const(N, V) -> E = V                                                       % a file-scope `const' of integral type with a constant initializer: the constant (below)
@@ -457,7 +457,7 @@ cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no),   % ... AND A POIN
 cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no), ( cpp_scoped_enum_typed(A, SA) -> true ; cpp_scoped_enum_typed(B, SB) ),   % ... and a scoped enumeration beside any other type (1.6.214)
     ( nonvar(SA) -> cpp_arm_text(B, SB) ; cpp_arm_text(A, SA) ), SA \== SB, !, cpp_refuse_stmt(cond_incompatible(SA, SB)).
 cpp_cond_classes_check(_, _).
-cpp_arm_text(X, S) :- X \= call(id('__cxa_throw'), _), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_arm_decay(T0, T1), \+ cpp_class_of_type(T1, _), ir_unqual(T1, T), ir_type_aka(T, S) ), _, fail).
+cpp_arm_text(X, S) :- X \= call(id('__cxa_throw'), _), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_arm_decay(T0, T1), \+ cpp_class_of_type(T1, _), ir_unqual(T1, T), ir_type_aka(T, S0), cpp_enum_text(S0, S) ), _, fail).
 cpp_cond_null_arm(X) :- ( ccl_null_constant(X) ; X == cast(ptr([], base([], [void])), long(0)) ; X == nullptr ), !.   % a literal zero and `__null' (1.6.68)
 %% ... a cast of one to a type that none of its functions has ([expr.static.cast], [over.over]/1.6; 1.6.214), static_cast's words its own
 cpp_cast_set_check(K, T, X) :- ( compound(X), cpp_set_arg_misfit(T, X), cpp_set_misfit(X, T, W0) -> ( K == static -> ( W0 = with_notes(overload_address(F, _), Ns0) -> findall(n(P, ['candidate function']), member(n(P, _), Ns0), Ns) ; W0 = overload_address(F, _), Ns = [] ), ir_type_aka(T, TS), cpp_noted(overload_cast(F, TS), Ns, W) ; W = W0 ), cpp_refuse_stmt(W) ; true ).
@@ -2607,7 +2607,7 @@ cpp_fntype_words(param(I, T01, T02), W) :- !, cpp_ordinal(I, O), ck_c_param_type
 cpp_fntype_words(ret(T1, T2), W) :- !, ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['different return type (''', S1, ''' vs ''', S2, ''')'], W).
 cpp_fntype_words(_, '').
 cpp_ordinal(I, O) :- ( I mod 100 >= 11, I mod 100 =< 13 -> X = th ; I mod 10 =:= 1 -> X = st ; I mod 10 =:= 2 -> X = nd ; I mod 10 =:= 3 -> X = rd ; X = th ), atom_concat(I, X, O).
-cpp_nx_source(B) :- ( B = id(N) ; B = addr(id(N)) ), atom(N), ccl_nothrow(N), !.
+cpp_nx_source(B) :- ( B = id(N) ; B = addr(id(N)) ), atom(N), ( ccl_nothrow(N) -> true ; ccl_set_has('$cpp_nxfns', N) -> true ; nb_getval('$cpp_in_lib', no), cpp_set_nx_key(N) ), !.   % ... one of several overloads too (1.6.214): `int (*q)(int) noexcept = g;' over `int g(int) noexcept; int g(int, int);' was refused
 %% ... AND AN ARGUMENT THAT A POINTER PARAMETER DOES NOT TAKE (1.6.66): 1.6.28's, 1.6.64's and these rules, for a template's parameter
 cpp_ptr_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), cpp_type_misfit_pair(PT0, A), !.
 cpp_enum_type(base(_, S), E) :- member(X, S), compound(X), X = enum(E, _), !.
@@ -3683,9 +3683,11 @@ cpp_scoped_op_word(Op, A, [B], W) :- cpp_src_words(( cpp_arg_words(A, TA), cpp_a
     ( cpp_assign_op(Op) -> Xs = [B-A] ; Xs = [A-B, B-A] ), ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(n(L, ['no implicit conversion for scoped enum; consider casting to underlying type']), ( member(X-Y, Xs), cpp_scoped_enum_typed(X, _), cpp_integral_operand(Y) ), Ns),
     ( Ns == [] -> W = binary_operands(TA, TB) ; W = with_notes(binary_operands(TA, TB), Ns) ).
 %% an operand of an enumeration type, of any kind, and its type's text
-cpp_enum_typed(X, S) :- catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), member(Y, Ss), compound(Y), ( Y = enum(_, _) ; Y = enum_class(_, _) ), ir_unqual(T, T1), ir_type_aka(T1, S) ), _, fail), !.
+%% ... and an object that `auto' gave the enumeration has its bare name (1.6.214): `auto c = static_cast<Color>(5); c == Color::green' was refused, 'enum Color' beside 'Color'
+cpp_enum_text(S0, S) :- ( atom_concat('enum ', S, S0) -> true ; S = S0 ).
+cpp_enum_typed(X, S) :- catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), member(Y, Ss), compound(Y), ( Y = enum(_, _) ; Y = enum_class(_, _) ), ir_unqual(T, T1), ir_type_aka(T1, S0), cpp_enum_text(S0, S) ), _, fail), !.
 cpp_integral_operand(X) :- X \== nullptr, ( cpp_enum_typed(X, _) -> true ; catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), ccl_is_integer(R) ), _, fail) ), !.   % whose conversion of the other to an integer clang's note offers
-cpp_scoped_enum_typed(X, S) :- X \== nullptr, catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), ( member(Y, Ss), compound(Y), ( Y = enum_class(_, _) -> true ; Y = enum(N, _), ccl_scoped_enum(N) ) -> true ; fail ), ir_unqual(T, T1), ir_type_aka(T1, S) ), _, fail).
+cpp_scoped_enum_typed(X, S) :- X \== nullptr, catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), ( member(Y, Ss), compound(Y), ( Y = enum_class(_, _) -> true ; Y = enum(N, _), ccl_scoped_enum(N) ) -> true ; fail ), ir_unqual(T, T1), ir_type_aka(T1, S0), cpp_enum_text(S0, S) ), _, fail).
 %% A BUILT-IN OPERATOR OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS REFUSED IN CLANG++'S WORDS (1.6.22;
 %% [expr.unary.op], [expr.arith.conv]): `-s', `!s' and `s + 1' are `invalid argument type 'S' to unary expression' and
 %% `invalid operands to binary expression ('S' and 'int')', `*s' `indirection requires pointer operand ('S' invalid)', as C's

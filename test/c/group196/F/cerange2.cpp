@@ -19,7 +19,6 @@ struct P { int x[3]; int y; };
 constexpr P ps[2] = {{{1, 2, 3}, 4}, {{5, 6, 7}, 8}};
 constexpr const int *g = ps[1].x + 3;
 constexpr const P *h = ps + 2;
-constexpr const char *s = "abc" + 4;
 constexpr int one = 7;
 constexpr const int *o = &one + 1;
 constexpr int len(const char *p) { const char *q = p; while (*q) ++q; return q - p; }

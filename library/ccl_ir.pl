@@ -3218,7 +3218,7 @@ ir_enum_conv_source(E, RT, const_conv(_, SB, V, V1, Now), const_conv(SA, SB, V, 
 ir_enum_conv_source(E, RT, const_conv(_, SB, V, V1, Now), const_conv(SA, SB, V, V1, Now)) :- ccl_lang(cpp), ir_enum_of(E, RT, Tag), ir_enum_scoped_text(Tag, SA), !.
 ir_enum_conv_source(_, _, W, W).
 ir_enum_of(_, base(_, [X]), Tag) :- compound(X), X = enum(Tag, _), atom(Tag), Tag \== anon, !.
-ir_enum_of(id(N), _, Tag) :- atom(N), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon.
+ir_enum_of(id(N), _, Tag) :- atom(N), \+ ir_lookup(N, loc(_, _)), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon.
 ir_enum_scoped_text(Tag, S) :- atom(Tag), sub_atom(Tag, _, 11, _, '_GLOBAL__N_'), !, atomic_list_concat(Ps0, '.', Tag), ir_anon_segs(Ps0, Ps), atomic_list_concat(Ps, '::', S).   % an unnamed namespace's, `(anonymous namespace)::K' (1.6.196)
 ir_enum_scoped_text(Tag, S) :- catch(ck_cpp_member_enum(Tag, S0), _, fail), !, S = S0.
 ir_enum_scoped_text(Tag, S) :- catch(ck_cpp_local_name(Tag, S0), _, fail), !, S = S0.   % a function's own (1.6.196)
@@ -4927,7 +4927,8 @@ ir_cmp_more(Op, A, TA, B, TB) :- ir_wx(wx_float_eq(Op, A, TA, B, TB)), ir_int_fp
 %% integer none. It compared with no word
 ir_enum_cmp_warn(Op, A, B) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_enum_side(A, KA, SA), ir_enum_side(B, KB, SB), KA \== KB, !, ir_warn(enum_cmp(SA, SB)).
 ir_enum_cmp_warn(_, _, _).
-ir_enum_side(id(N), K, S) :- atom(N), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon, !, ( ccl_lang(cpp) -> S = Tag ; atom_concat('enum ', Tag, S) ),
+%% an object hides the enumerator of its name (1.6.214): a parameter x of an `E' beside `enum class F { x };' was of 'F'
+ir_enum_side(id(N), K, S) :- atom(N), \+ ir_lookup(N, loc(_, _)), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon, !, ( ccl_lang(cpp) -> S = Tag ; atom_concat('enum ', Tag, S) ),
     ( catch(( ccl_typedef_of(Tag, TT), ccl_resolve_type(TT, base(_, [enum(anon, Ms)])) ), _, fail) -> K = Ms ; K = Tag ).   % a typedef's unnamed enum by its members (1.6.111): `a == A1' of `AT a' compares one enumeration
 ir_enum_side(id(N), Ms, S) :- atom(N), ccl_en_find('$ta'(N), TD), catch(( ccl_typedef_of(TD, T), ccl_resolve_type(T, base(_, [enum(anon, Ms)])) ), _, fail), !, ir_type_aka(base([], [typedef(TD)]), S).   % C's enumerator of an unnamed enum by the typedef that names it, `'AT'' (1.6.111)
 ir_enum_side(X, K, S) :- catch(( ccl_type_of(X, T), T \== unknown, ccl_resolve_type(T, base(_, [E])) ), _, fail), compound(E), E = enum(Tag, Ms), !, ( atom(Tag), Tag \== anon -> K = Tag ; K = Ms ), ir_type_aka(T, S).

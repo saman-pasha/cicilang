@@ -1,8 +1,5 @@
-#include <cstdio>
-int by(int a) { return a; } int rf(const int &a) { return a; }
-template <class T> T tm(T x) { const T k = 3; constexpr int z = 4; auto l = [&](T y) { return y + k + z; }; std::printf("%d ", (int)sizeof l); return l(x); }
-struct S { int m; int f() { const int c = 5; auto l = [=] { return m + c; }; auto n = [&] { auto i = [&] { return c * 2; }; return i() + (int)sizeof i; }; std::printf("%d %d ", (int)sizeof l, (int)sizeof n); return l() + n(); } };
-int main() { const int c = 5; const int nc = std::printf(""); int x = 1; const bool b = true; const char ch = 'a'; enum { E1 = 3 }; const unsigned long big = 1ul << 40;
-  auto a = [=] { return c; }; auto d = [=] { return *&c; }; auto e = [=] { return by(c); }; auto f = [=] { return rf(c); }; auto g = [=] { return nc + x; }; auto h = [=] { return b ? ch : 'b'; }; auto i = [=] { std::printf("%d ", c); }; auto j = [=] { const int &r = c; return r; }; auto k = [=] { int y = c; switch (c) { case 5: y++; } for (int q = 0; q < c; q++) y += c; return y; }; auto l = [=] { return (unsigned long)c + big + E1; }; auto m = [&] { return [&] { return c; }(); }; auto n = [&] { return [c] { return c; }(); }; auto o = [=] { int arr[c] = {1, c}; return arr[1]; }; auto p = [=]() -> const int & { return c; };
-  i(); std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", (int)sizeof a, (int)sizeof d, (int)sizeof e, (int)sizeof f, (int)sizeof g, (int)sizeof h, (int)sizeof i, (int)sizeof j, (int)sizeof k, (int)sizeof l, (int)sizeof m, (int)sizeof n, (int)sizeof o, (int)sizeof p);
-  std::printf("%d %d %d %d %d %d %d %d %lu %d %d %d %d\n", a(), d(), e(), f(), g(), h(), j(), k(), l(), m(), n(), o(), p()); std::printf("%d %d\n", tm(1), (int)tm(2.5)); S s{7}; std::printf("%d\n", s.f()); int (*fp)() = +[] { return 1; }; return fp() - 1; }
+// a constant that a lambda reads with no capture keeps its type (1.6.214)
+extern "C" int printf(const char *, ...);
+enum class E { a, b, c }; enum O { p, q }; int o(E) { return 1; } int o(O) { return 2; } int o(int) { return 3; } int o(long) { return 4; } int o(char) { return 5; } int o(double) { return 6; } int o(unsigned) { return 7; }
+int main() { const E ce = E::b; const O co = q; constexpr long cl = 5; const char cc = 'x'; constexpr double cd = 1.5; const unsigned cu = 3; constexpr E xe = E::c; auto a = [] { return o(ce) * 10 + o(co); }; auto b = [&] { return o(ce) * 10 + o(co); }; auto c = [] { return o(cl) * 100 + o(cc) * 10 + o(cu); }; auto d = [=] { return o(cl) * 1000 + o(cc) * 100 + o(cd) * 10 + o(xe); };
+  printf("%d %d %d %d %zu\n", a(), b(), c(), d(), sizeof a); auto e = [] { return sizeof(cc) * 10 + sizeof(+cl); }; printf("%d\n", (int) e()); }

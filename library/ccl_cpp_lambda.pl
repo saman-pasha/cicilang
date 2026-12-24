@@ -440,6 +440,8 @@ cpp_member_reads_only(T, _) :- \+ compound(T), !.
 cpp_member_reads_only(member(id(N0), _), N) :- N0 == N, !.
 cpp_member_reads_only(id(N0), N) :- !, N0 \== N.
 cpp_member_reads_only(T, N) :- T =.. [_|As], forall(member(A, As), cpp_member_reads_only(A, N)).
+cpp_lconst_typed(N, V, E) :- nb_getval('$cpp_in_lib', no), cpp_lconsts_now(LC), memberchk('$cvt'(N)-T, LC), T \= base(_, [int]), !, E = cast(T, int(V)).
+cpp_lconst_typed(_, V, int(V)).
 %% ... NOR IS A CONSTANT OF THE FUNCTION WHOSE EVERY USE READS ITS VALUE ([basic.def.odr]/5, [expr.prim.lambda.capture]/7; 1.6.196): `const int c = 5;
 %% auto z = [=] { return c + x; };' captures x alone, and `[=] { return c; }' nothing, so its closure is empty; each held a copy of c, and
 %% its size was not clang++'s. A use under an operator, a condition, a cast, an object's initializer that is no reference, a return and an
@@ -473,6 +475,7 @@ cpp_plain_written(ptr(_, _)) :- !.
 cpp_plain_written(base(_, Ss)) :- is_list(Ss), Ss \== [], \+ ( member(S, Ss), \+ ( atom(S), S \== auto ) ).
 cpp_reads_args([], _, _).
 cpp_reads_args([A|As], Ps, N) :- ( Ps = [P|Ps1] -> cpp_param_type_of(P, PT), ( cpp_ref_typed(PT) -> C = odr ; C = val ) ; Ps1 = [], C = val ), cpp_reads_value(A, N, C), cpp_reads_args(As, Ps1, N).
+cpp_ref_typed(T) :- T = base(_, [typedef(_)]), nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, R), ( ccl_is_arith(R) -> true ; R = ptr(_, _) -> true ; cpp_enum_type(R) ) ), _, fail), !, fail.   % a name of a scalar type (1.6.214): `f(c)' of a const enumeration in a lambda with no capture was refused
 cpp_ref_typed(T) :- ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, [typedef(_)]) ; T = base(_, [decltype(_)]) ), !.
 %% A CAPTURED CONSTANT WHERE A CONSTANT EXPRESSION STANDS ([expr.const]/6, [expr.prim.lambda.capture]/11; 1.6.196): `[c] { int a[c]; }', `case
 %% c:', `static_assert(c == 5)' and `A<c>' over the function's `const int c = 5;' read the constant, no member of the closure; each was

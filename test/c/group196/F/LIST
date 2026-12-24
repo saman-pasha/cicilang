@@ -648,3 +648,6 @@ statmemptr|r|statmemptr1.cpp|
 statmemptr|r|statmemptr2.cpp|
 globref|r|globref1.cpp|
 globref|r|globref2.cpp|
+scopedenum|r|scopedenum5.cpp|
+lamconst|r|lamconst1.cpp|
+oversetnx|w|oversetnx1.cpp|
