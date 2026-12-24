@@ -9985,6 +9985,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   given to no one, the elements zero; (e) a temporary of a default ends with that member's initializer
   (`cpp_dmi_ends/4`), and one of a default that no member takes is none (`cpp_dmi_unused/3`, whose test had its
   arguments the wrong way round until this version). Fixtures `aggdflt1.cpp` to `aggdflt8.cpp`. (1.6.214)
+- A MEMBER OF AN AGGREGATE CLASS IN A MEM-INITIALIZER'S BRACES IS MADE OF ITS ITEMS (1.6.214; [class.base.init]/7,
+  [dcl.init.aggr]; `cpp_agg_listed/1`, `cpp_braced_args/3`, `cpp_member_inits/6`): over `struct T { int v, w; int get();
+  }; struct H { T t; H(int k) : t{k} {} };` the member was `no viable overloaded '='`, and of two items, `t{k, 2}`, it
+  was left as it lay, with no word; a plain struct's and one with a destructor were right. One of a base or of defaults,
+  one item that is a nested list, and a constructor template's pack in a class template, `t{a...}`, too. Fixtures
+  `agginit1.cpp` to `agginit3.cpp` of `test/c/group196/E`. (1.6.214)
+- A GLOBAL'S ARGUMENTS ARE WALKED ONCE, AND A CALL'S VALUE OF ITS CLASS IS THE OBJECT IN THE CONSTANT EVALUATION TOO
+  (1.6.214; [dcl.init.general]/16.6.1; `cpp_fold_ctor_value/4`, `cpp_fold_ctor_args/5`): `H h(I(2));` at file scope over
+  a class I with no default constructor was `no matching constructor for initialization of 'I'`, since I(2)'s temporary
+  was walked again; `constexpr I i = mi(3);` over `constexpr I mi(int)`, a block's too, was made by the run time, and
+  `i.v` was no constant. An implicit copy or move is a constexpr function where its members' are ([class.copy.ctor]/12;
+  the mark `implicit` in `cpp_note_nce/4`): `constexpr H h(i0);` whose constructor copies its argument into a member was
+  no constant. Fixtures `globarg1.cpp`, `constobj5.cpp` to `constobj7.cpp`. (1.6.214)
 - A LOCAL `std::initializer_list<E>` FROM A BRACED LIST ([dcl.init.list]/6: the backing array lives as long as the list;
   0.206; a `cpp_decl_pieces` clause): the array is a local of its own, `$ila`, built by the declaration's roads (an array
   of objects in place, destroyed at the scope's end), and the list is the class's two-argument constructor over it, as
@@ -11561,6 +11574,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `S s = 1;` over `explicit S(int)` and `S(double)`, an argument, a result, an element, a member's default and an
   assignment took the explicit one, with no word. The program's classes alone. Fixtures `ctorrank1.cpp` to
   `ctorrank3.cpp`. (1.6.214)
+- THE OPERATORS THAT NO ROAD ASKED (1.6.214; [over.oper], [over.built]/7, /13): (a) the program's unary `&`, a member or
+  a friend: where the text declares one, each `&x` that it writes is `'$addr_op'(x)` before the walk (`cpp_addr_ops/2`),
+  and the addresses that the desugaring takes for its own calls stay the objects'; `&o` over `int operator&()` was o's
+  address, with no word; the reader's type of an `auto` over such a `&x` is the pointer still; (b) `operator->*`, read
+  as two punctuators (`ccl_op_name//1`), and `r->*x` over a class that has one (`cpp_expr/3`); (c) `*r`, `r[2]`, `r + 1`
+  and `r == p` over a class that converts to a pointer (`cpp_pointer_conv/2`), `not lowered yet: no_operator(*)`. THE
+  ADDRESS OF A CAST TO A REFERENCE is the cast of the address (`cpp_ref_cast_addr/2`): `const int *a =
+  &static_cast<const int &>(y);` was new memory to the safe part. Fixtures `unaryops1.cpp`, `unaryops2.cpp`,
+  `refcastaddr1.cpp`. (1.6.214)
 - A FUNCTION OR AN ARRAY GIVEN TO A PARAMETER OF POINTER TYPE IS THE POINTER IT DECAYS TO ([temp.deduct.call]/2: P is
   no reference; 0.201; `cpp_ptr_decay/3` in `cpp_deduce_one/5`'s last clause): `template <class R, class... A> int
   arity(R (*)(A...))` called with a function's name, and libc++'s guide `function(_Rp (*)(_Ap...)) -> function<_Rp(_Ap...)>`
