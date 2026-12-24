@@ -1818,7 +1818,7 @@ ccl_fold_folds(B) :- \+ catch(ck_runtime_term(B, []), _, fail).
 %% A WORD THAT THE READ SAYS OF A DECLARATION (1.6.196), w(File, Line, Words, Flag, Notes), among the folds' notes: the lowering says
 %% it (ir_item/1) as ir_say/2's
 ccl_say_note(L, W, K, Ns) :- ccl_here(F, _), ccl_gnu_note(w(F, L, W, K, Ns)).
-ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = l(_, _, undeclared_fn(N), _, _), memberchk(l(_, _, undeclared_fn(N), _, file), Fs0) -> true ;  X = w(_, _, _, _, _-_), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196)
+ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = l(_, _, undeclared_fn(N), _, _), memberchk(l(_, _, undeclared_fn(N), _, file), Fs0) -> true ; X = g(_, _, G, _), G \== '', memberchk(X, Fs0) -> true ;  X = w(_, _, _, _, _-_), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196), a block's struct's member's bound that folds too (1.6.214)
 %% A COMMA IN A CONSTANT THAT THE READ FOLDS (1.6.184; clang's DiagnoseCommaOperator, `left operand of comma operator has no effect'
 %% [-Wunused-value]), in C and in C++: an array's bound in every declarator and type's name, a bit-field's width, a case's value,
 %% an alignment's argument, an enumerator's value, a static assertion's condition and a file's object's initializer -- the read
@@ -1841,8 +1841,8 @@ ccl_ovf_at(_, _, _).
 ccl_ovf_word(E, W) :- ck_sub_term(X, E), X = bin('<<', A, B), catch(( ccl_type_of(A, TA0), ccl_resolve_type(TA0, TA), ir_arith_warn_kind('<<', A, TA, B, TA, W) ), _, fail), W = shift_result(_, _, _, _).
 ccl_ovf_word(E, W) :- ck_sub_term(X, E), memberchk(X, [bin(_, _, _), neg(_)]), !, catch(phrase(ir_ovf_in(E), Ws), _, fail), member(W, Ws).
 %% ... an inline static member's shift's count (1.6.196), where a path reaches it (ir_ginit_sub/4): the desugaring folds it
-ccl_cfg_at(L, E) :- \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !, findall(W, ccl_cfg_word(E, W), Ws), ccl_word_put(Ws, F, L, none, 0).
-ccl_cfg_at(_, _).
+ccl_cfg_at(L, E, S) :- \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !, findall(W, ccl_cfg_word(E, W), Ws), ccl_word_put(Ws, F, L, S, 0).
+ccl_cfg_at(_, _, _).
 ccl_cfg_word(E, W) :- ir_ginit_sub(E, live, X, live), compound(X), X = bin(Op, A, B), catch(( ccl_type_of(A, TA), ccl_type_of(B, TB), ir_arith_warn_kind(Op, A, TA, B, TB, W) ), _, fail), memberchk(W, [shift_overflow, shift_negative]).   % a division by zero is the run time's, which the lowering says
 %% ... a case's value, a full expression to clang, whose walk stops at its top (ir_ovf_top/3)
 ccl_ovf_full_at(L, gnu_range(A, B), S) :- !, ccl_ovf_full_at(L, A, S), ccl_ovf_full_at(L, B, S).
@@ -6791,7 +6791,7 @@ ccl_member_default(_, _, []) --> [].
 %% none where it is not inline (ccl_comma_reach/2); a member's own is its constructor's
 ccl_member_static(Base, St) :- ( nb_current('$ccl_sto_words', Ws), is_list(Ws), memberchk(static, Ws), \+ ccl_use_in_tmpl -> ( memberchk(inline, Ws) -> ccl_init_mode(Base, St) ; St = const ) ; St = no ),
     ( St == no -> b_setval('$ccl_dmi_static', no) ; b_setval('$ccl_dmi_static', yes) ).
-ccl_member_notes(St, L, E) :- b_setval('$ccl_dmi_static', no), ( St == no -> true ; ( E = init(_) -> true ; ccl_ovf_full_at(L, E, none), ( St == file -> ccl_cfg_at(L, E) ; true ) ), ccl_init_words(L, [var(none, none, E)], St), ccl_init_notes(St, [var(none, none, E)]) ).
+ccl_member_notes(St, L, E) :- b_setval('$ccl_dmi_static', no), ( St == no -> true ; ( E = init(_) -> true ; ccl_ovf_full_at(L, E, none), ( St == file -> ccl_cfg_at(L, E, none) ; true ) ), ccl_init_words(L, [var(none, none, E)], St), ccl_init_notes(St, [var(none, none, E)]) ).
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
 ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00), ccl_undecl_bounds(T00), ccl_bb(ML, T00) }, ccl_attrs, { ccl_member_nn(T00, T0n), ccl_vec_take(T0n, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_const_cond(Bits00), { ccl_cf(Bits00, Bits0a), ( ccl_c_const_fault(WL, Bits0a) -> Bits0 = int(1) ; Bits0 = Bits00 ), ccl_comma_at(WL, Bits0, WS), ccl_dep_at(WL, Bits0, WS), ccl_cpp_ub_check(WL, Bits0, ['expression is not an integral constant expression']), ( ccl_lang(c) -> ccl_undecl_attr(Bits0) ; ccl_cpp_width(WL, Bits0) ) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_folds_here(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_note(N, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_const_cond(Bits).
@@ -7639,8 +7639,17 @@ ccl_rows_bad(arr(_, E), B) :- compound(E), ( catch(ccl_resolve_type(E, arr(none,
 ccl_param_notes_saved(pn(R, G, GI)) :- ccl_run_notes_saved(R), ( nb_current('$ccl_gattrs', G) -> true ; G = [] ),
     ( nb_current('$ccl_gnu_inline', Y) -> true ; Y = no ), ( nb_current('$ccl_gnu_inline_at', At) -> true ; At = none ), GI = gi(Y, At).
 ccl_param_notes_put(pn(R, G, gi(Y, At))) :- ccl_run_notes_put(R), b_setval('$ccl_gattrs', G), b_setval('$ccl_gnu_inline', Y), b_setval('$ccl_gnu_inline_at', At).
-ccl_param_default(T, N, param(T, N, E)) --> ccl_cpp, ccl_p('='), !, ccl_initializer(E).        % C++'s default argument -- an expression, or a BRACED LIST (`_Pred __pred = {}', every ranges algorithm of libc++ at C++20; the four C++20 headers stopped there, 0.93)
+ccl_param_default(T, N, param(T, N, E)) --> ccl_cpp, ccl_p('='), !, ccl_here_toks(S), ccl_line(L), ccl_initializer(E), { ccl_dflt_notes(L, T, E, S) }.        % C++'s default argument -- an expression, or a BRACED LIST (`_Pred __pred = {}', every ranges algorithm of libc++ at C++20; the four C++20 headers stopped there, 0.93)
 ccl_param_default(T, N, param(T, N)) --> [].
+%% ... C++'S DEFAULT ARGUMENT HAS ITS WORDS AT THE PARAMETER, ONCE (1.6.214; clang's Sema::ActOnParamDefaultArgument): a shift's count, a comma, a logical operator's
+%% constant, an overflow and a side effect that is not evaluated said nothing at `int f(int k = 1 << 33);' and each at every call that took it, whose default is
+%% now its value (cpp_dflt_said/2); its conversion's word goes before them, a lambda's too, but a generic one's, which clang says where a call makes it
+ccl_dflt_notes(_, _, init(_), _) :- !.
+ccl_dflt_notes(L, T, E, S) :- compound(E),
+    ( ccl_dflt_conv(T, E, W), nb_current('$ccl_file', F), atom(F), \+ nb_current('$ccl_lib_unit', yes) -> ccl_word_put([W], F, L, S, 4000) ; true ),
+    ( cpp_dflt_folded(E, _) -> ccl_uneval_at(L, E, S), ccl_ovf_at(L, E, S), ccl_cfg_at(L, E, S), ccl_comma_at(L, E, S, file) ; true ), !.
+ccl_dflt_notes(_, _, _, _).
+ccl_dflt_conv(T, E, W) :- catch(( ccl_resolve_type(T, RT), ccl_is_arith(RT), ccl_type_of(E, ET), ET \== unknown, ir_const_conv_word(E, ET, T, W) ), _, fail), nonvar(W), !.
 %% A PARAMETER OF FUNCTION TYPE IS A POINTER TO THE FUNCTION (1.6.171, reader 299; C17 6.7.6.3/8, "a declaration of a parameter
 %% as `function returning type' shall be adjusted to `pointer to function returning type'", [dcl.fct]/5): `int apply(int f(int),
 %% int x) { return f(x); }' and a parameter whose type is a typedef of a function type, `fn_t f'. The parameter kept the function
@@ -8616,7 +8625,7 @@ ccl_binds_own_(sub(Ps)) :- ccl_binds_own(Ps).
 %% which is a postfix expression and may be followed by `.x' and the rest
 ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
 ccl_cast_expr(E) --> ccl_unary(E).
-ccl_cast_rest(Sto, T0, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T0), ccl_cf_type(T0, T), ccl_complit_vla(L, T) }, ccl_initializer(I0), { ccl_open_array(T, I0, T0), ccl_dsg_vars(L, [var(none, T0, I0)], [var(_, _, I)]), ccl_braced_string(T0, I, IS), ccl_sized_by_init(T0, IS, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185); a string in braces by its characters, as `char a[] = {"abc"}' (1.6.214): `(char[]){"abc"}' was an array of one element
+ccl_cast_rest(Sto, T00, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T00), ccl_cf_type(T00, T), ccl_complit_vla(L, T) }, ccl_initializer(I0), { ccl_open_array(T, I0, T0), ccl_dsg_vars(L, [var(none, T0, I0)], [var(_, _, I)]), ccl_braced_string(T0, I, IS), ccl_sized_by_init(T0, IS, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185); a string in braces by its characters, as `char a[] = {"abc"}' (1.6.214): `(char[]){"abc"}' was an array of one element
 ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E), { E = float(V), T == base([], [float]) -> ( nb_current('$ccl_fcasts', Vs) -> true ; Vs = [] ), nb_setval('$ccl_fcasts', [V|Vs]) ; true }.
 %% A COMPOUND LITERAL'S BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.185; C17 6.5.2.5/1, which takes no variable length
 %% array): clang folds it with its word, `variable length array folded to constant array as an extension', at once where it reads

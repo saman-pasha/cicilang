@@ -295,3 +295,11 @@ cearg|w|cearg4.cpp|
 cearg|w|cearg5.cpp|
 enumarg|r|enumarg1.cpp|
 dynmem|w|dynmem2.cpp|
+globdiv|r|globdiv1.cpp|
+globdiv|r|globdiv2.c|
+fortref|w|fortref1.cpp|
+constfold|w|constfold5.c|
+rrefover|r|rrefover1.cpp|
+rrefcall|w|rrefcall1.cpp|
+dfltword|w|dfltword1.cpp|
+dfltword|w|dfltword2.cpp|

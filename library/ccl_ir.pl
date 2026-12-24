@@ -2591,6 +2591,7 @@ ir_convert(V, From, FL, To, TL, V1) :-
     ;   ir_fp_ll(FL) -> ( nb_current('$san', on) -> san_conv_at(LK), san_last(LK, san_float_int(V, From, FL, To, TL)) ; true ), ( ir_signed(To) -> Op = fptosi ; Op = fptoui ), ir_op1(Op, FL, V, TL, V1)
     ;   ir_fp_ll(TL) -> ( ir_signed(From) -> Op = sitofp ; Op = uitofp ), ir_op1(Op, FL, V, TL, V1)
     ;   ( FL == ptr ; ir_isfn(From) ), TL == ptr -> V1 = V
+    ;   integer(V), V >= 0, TL \== ptr, ir_bits(FL, B1), ir_bits(TL, B2), B1 < B2, V < 1 << (B1 - 1) -> V1 = V   % a literal's widening is the literal (1.6.214): `7L % 0' is no instruction
     ;   FL == ptr -> ir_op1(ptrtoint, FL, V, TL, V1)
     ;   TL == ptr, ir_bits(FL, FB), FB < 64 -> ( ir_signed(From) -> Op = sext ; Op = zext ), ir_op1(Op, FL, V, i64, V0), ir_op1(inttoptr, i64, V0, TL, V1)   % widened by its sign first, as clang widens it (1.6.97)
     ;   TL == ptr -> ir_op1(inttoptr, FL, V, TL, V1)
@@ -5368,7 +5369,7 @@ ir_fort_ptr(bin('+', A, I), R, O) :- ir_fort_int(I, K), !, ir_fort_elem(A, ES), 
 ir_fort_ptr(bin('+', I, A), R, O) :- ir_fort_int(I, K), !, ir_fort_elem(A, ES), ir_fort_ptr(A, R, O0), O is O0 + K * ES, O >= 0.
 ir_fort_ptr(bin('-', A, I), R, O) :- ir_fort_int(I, K), !, ir_fort_elem(A, ES), ir_fort_ptr(A, R, O0), O is O0 - K * ES, O >= 0.
 ir_fort_ptr(P, R, O) :- ir_fort_is_array(P), ir_fort_place(P, R, O).
-ir_fort_place(id(X), id(X), 0) :- !, atom(X), ir_fort_object(X).
+ir_fort_place(id(X), R, O) :- !, atom(X), ( ir_fort_object(X) -> R = id(X), O = 0 ; ir_fort_ref(X, R, O) ).
 %% ... A LAMBDA'S CAPTURE IS THE OBJECT THAT IT NAMES (1.6.196): `[b]' and `[&b]' of `char b[4]', then `memset(b, 0, 10)' in the body say b's
 %% overflow, its size the member's; a capture of a reference, and what `this' reaches, clang knows not
 ir_fort_place(arrow(id(this), F), cap(T), 0) :- ccl_lang(cpp), atom(F), F \== '$this', catch(ccl_type_of(id(this), ptr(_, base(_, [typedef(C)]))), _, fail), atom(C), sub_atom(C, 0, _, _, 'lambda.'),
@@ -5376,10 +5377,17 @@ ir_fort_place(arrow(id(this), F), cap(T), 0) :- ccl_lang(cpp), atom(F), F \== '$
 ir_fort_place(member(P, F), R, O) :- !, atom(F), ir_fort_place(P, R, O0), ir_fort_moff(P, F, MO), O is O0 + MO.
 ir_fort_place(index(A, I), R, O) :- !, ir_fort_int(I, K), ir_fort_elem(A, ES), ir_fort_ptr(A, R, O0), O is O0 + K * ES, O >= 0.
 ir_fort_place(deref(E), R, O) :- ir_fort_ptr(E, R, O).
+%% ... A C++ REFERENCE THAT ITS INITIALIZER BINDS TO AN OBJECT OF STATIC STORAGE IS THAT OBJECT (1.6.214; [expr.const]/8): `S &u = t;' of a static or a global t, an
+%% array's, an element's, a member's and another such reference's; clang's evaluator knows it, as it knows no reference to a local, a parameter or a temporary. A
+%% local's is kept beside the const objects as r(Slot, Size, Offset), a file's is the desugaring's '$cpp_rt_ref'
+ir_fort_ref(X, sz(S), O) :- ir_local_loc(X, loc(A, _)), !, nb_current('$ir_lcobj', Os), once(( member(X-r(A0, S, O), Os), A0 == A )).
+ir_fort_ref(X, R, O) :- catch('$cpp_rt_ref'(X, E), _, fail), E \== none, ir_fort_place(E, R, O).
+ir_fort_static(P, S, O) :- ir_fort_place(P, R, O), ( R = id(Y) -> ir_lookup(Y, loc(A, _)), atom(A), sub_atom(A, 0, 1, _, '@') ; R = sz(_) ), ir_fort_root_size(R, S), !.
 ir_fort_is_array(P) :- catch(( ccl_type_of(P, T), ccl_resolve_type(T, R) ), _, fail), R = arr(_, _).
 ir_fort_elem(A, ES) :- catch(( ccl_type_of(A, T), ccl_resolve_type(T, R), ( R = arr(_, E) ; R = ptr(_, E) ), ccl_sizeof_value(E, ES) ), _, fail), integer(ES), ES > 0, !.
 ir_fort_moff(P, F, MO) :- catch(( ccl_type_of(P, T), ccl_resolve_type(T, R), ccl_offset_member_of(R, F, _, MO) ), _, fail), integer(MO), !.
 ir_fort_object(X) :- \+ ( ir_lookup(X, loc(_, T0)), ( T0 = ref(_, _) ; T0 = rref(_, _) ) ), catch(( ccl_type_of(id(X), T), ccl_resolve_type(T, R) ), _, fail), \+ R = fn(_, _, _), !.   % a pointer's own object too, `&p'; a C++ reference's object clang knows not (1.6.196): `memset(o.b, 0, 12)' of an `S &o' said the overflow of S
+ir_fort_root_size(sz(S0), S) :- !, S = S0.
 ir_fort_root_size(cap(T), S) :- !, catch(ccl_sizeof_value(T, S), _, fail), integer(S), S > 0.
 ir_fort_root_size(str(Cs), S) :- !, length(Cs, N), S is N + 1.
 ir_fort_root_size(id(X), S) :- catch(( ccl_type_of(id(X), T), ccl_sizeof_value(T, S) ), _, fail), integer(S), S > 0.
@@ -5401,9 +5409,11 @@ ir_fort_rest(Cs, I, L) :- is_list(Cs), ir_fort_int(I, K), K >= 0, length(Cs, N),
 %% clang's -Wfortify-source was not said. The objects noted beside their declarations, a function's apart from the file's
 %% ('$ir_lcobj', '$ir_gcobj'), a local by its slot, as a format's literal is (ir_fmt_strs_local/2); a name whose object is no
 %% such object is none, a depth of four the end of a chain
-ir_cobj_local(Vs, Sto) :- ( Sto == static -> St = static ; St = auto ), findall(N-o(T, I, A, St), ( member(var(N, T, I), Vs), atom(N), I \== none, ir_cobj_ok(T), ir_local_loc(N, loc(A, _)) ), New), New \== [], !,
+ir_cobj_local(Vs, Sto) :- ( Sto == static -> St = static ; St = auto ), findall(N-Ob, ( member(var(N, T, I), Vs), atom(N), I \== none, ir_cobj_noted(T, I, N, St, Ob) ), New), New \== [], !,
     ( nb_current('$ir_lcobj', O0) -> true ; O0 = [] ), append(New, O0, O1), nb_setval('$ir_lcobj', O1).
 ir_cobj_local(_, _).
+ir_cobj_noted(T, I, N, St, o(T, I, A, St)) :- ir_cobj_ok(T), !, ir_local_loc(N, loc(A, _)).
+ir_cobj_noted(T, I, N, _, r(A, S, O)) :- ( T = ref(_, _) ; T = rref(_, _) ), ir_local_loc(N, loc(A, _)), ir_fort_static(I, S, O).
 ir_cobj_global(Key, Vs) :- ( Key == '$ir_gdecl' -> forall(( member(var(N, T, I), Vs), atom(N), I \== none, ir_cobj_ok(T) ), ( ccl_nm_put('$ir_gcobj', N, o(T, I, global, static)), nb_setval('$ir_gcobj_any', yes) )) ; true ).
 ir_cobj_ok(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, E) -> catch(ccl_resolve_type(E, base(Q, _)), _, fail) ; R = ptr(Q, _) -> true ; R = base(Q, _) ), memberchk(const, Q), \+ memberchk(volatile, Q), !.
 ir_cobj(X, T, I, St) :- ( ir_local_loc(X, loc(A, _)) -> nb_current('$ir_lcobj', Os), once(( member(X-o(T, I, A0, St), Os), A0 == A )) ; ccl_nm_get('$ir_gcobj', X, o(T, I, _, St)) ).
@@ -6210,6 +6220,7 @@ ir_traps(T, LL) :- ccl_fopt(trapv, yes), ir_signed(T), ir_bits(LL, _), !.
 ir_arith_ins(Op, T, LL, A, B, V) :- nb_current('$san', on), san_arith(Op, T, LL, A, B, V), !.   % -fsanitize=undefined (1.6.214, library/ccl_san.pl)
 ir_arith_ins(Op, T, LL, A, B, V) :- memberchk(Op-Nm-K, ['+'-sadd-0, '-'-ssub-21, '*'-smul-12]), ir_traps(T, LL), !, ir_overflow_ins(Nm, K, LL, A, B, V).
 ir_arith_ins(Op, _, LL, A, B, V) :- memberchk(Op, ['+', '-']), nb_current('$ir_fmuls', Ms), Ms = [_|_], ir_fmuladd_ll(LL, LS), ir_fmuladd(Op, LL, LS, A, B, Ms, V), !, nb_setval('$ir_fmuls', []).
+ir_arith_ins(Op, _, _, A, B, poison) :- B == 0, integer(A), memberchk(Op, [/, '%']), !.   % a constant's division by zero is no instruction (1.6.214): LLVM's builder folds it for clang, and `int d = 1 / 0;' trapped here before main
 ir_arith_ins(Op, T, LL, A, B, V) :- ir_arith_op(Op, T, LL, Ins), ir_fresh(V), ir_ins([V, ' = ', Ins, ' ', LL, ' ', A, ', ', B]), ( Ins == fmul -> ir_fmul_note(V, LL, A, B) ; true ).
 %% A PRODUCT ADDED IN ITS OWN EXPRESSION IS ONE OPERATION, `llvm.fmuladd' (1.6.214; C17 6.5/8 and 7.12.2, clang's -ffp-contract=on, its
 %% default, tryEmitFMulAdd): `a * b + c' rounds once where the machine has a fused operation -- aarch64, x86-64 under -mfma -- and

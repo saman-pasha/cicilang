@@ -2336,7 +2336,7 @@ cpp_null_aka(T, S) :- ir_type_aka(T, S).
 %% it is made, an aggregate temporary, a data member through an object, a pointer or this, an object through `*p' or `a[i]', and
 %% a base's operator(); the program's code alone
 cpp_object_lref_check(C, Name, As) :-
-    (   nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_lref_misfit(Ps, As, _, _, _)
+    (   nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_misfit_param(Ps, As, _, _)   % ... an rvalue reference for an lvalue too (1.6.214): `s(i)' of `operator()(int &&)' moved out of i
     ->  ( cpp_closure_spelled(C, S) -> true ; dr_class_spelled(C, S) ), cpp_refuse_prog(no_matching_object_call(S))
     ;   true ).
 %% A CLOSURE'S TYPE IN clang++'S WORDS, `(lambda at FILE:LINE:COLUMN)' (1.6.56): its introducer's line and column, found in the
@@ -3944,10 +3944,6 @@ cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_del
 cpp_new_fault(new_default(T0), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, none, W).
 cpp_new_fault(new(T0, []), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, paren, W).   % `new T()' value-initializes, `new T{}' list-initializes (1.6.62)
 cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_default_ctor_fault(T, init(Items), W).
-%% ... AND AN AGGREGATE'S ITEM THAT NARROWS (1.6.196; [dcl.init.list]/7): `new A{n}' over `struct A { char a; }' and an int, `new C{{n}, 2}', an
-%% array's `new A[2]{{n}, {1}}' and a template's instance's `new T{x...}' built, where a declaration's list is asked each item (cpp_narrow_item/2)
-cpp_new_fault(new_brace(T0, As), W) :- cpp_cxx_strict, cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_narrow_list(T, Items, W).
-cpp_new_fault(new_array_init(T0, _, Is), W) :- cpp_cxx_strict, is_list(Is), cpp_type(T0, T), member(I0, Is), ( I0 = item(_, V) -> true ; V = I0 ), nonvar(V), ( V = init(Sub) -> cpp_narrow_list(T, Sub, W) ; cpp_braced_scalar_type(T), catch(cpp_narrow_words(T, V, W), _, fail) ), !.
 cpp_new_fault(new_brace(T0, As), W) :- As = [_|_], cpp_type(T0, T), catch(cpp_agg_ref_members(T, Ms), _, fail), cpp_new_ref_item(Ms, As, MT, V), cpp_ref_init_asked(MT), ( catch(cpp_ref_init_words(MT, V, W), _, fail) -> true ; catch(cpp_ref_init_called(MT, V, W), _, fail) ), !.   % `new G{mk(1)}' over `struct G { A &r; }' (1.6.196)
 cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
     ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).

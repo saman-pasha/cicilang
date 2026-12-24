@@ -7476,8 +7476,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the namespace's name reads (`ccl_param_no_type/3`): after another error the unit was a syntax error.
   `test/c/group196/E/enumqual1.cpp` to `enumqual4.cpp`, `tdname1.cpp`, `tdname2.cpp`, `nsarg1.cpp`, `nsarg2.cpp`,
   `nsenumname1.cpp`. (1.6.196)
-- A BRACED NEW-EXPRESSION'S ITEMS NARROW AS A DECLARATION'S DO (1.6.196; [dcl.init.list]/7; `cpp_new_fault/2` over
-  `cpp_narrow_list/3`): `new A{n}` over `struct A { char a; }` and an int, a nested list's, an array's `new A[2]{{n},
+- A BRACED NEW-EXPRESSION'S ITEMS NARROW AS A DECLARATION'S DO (1.6.196; [dcl.init.list]/7; `cpp_new_narrow/2`, an
+  array's `cpp_new_narrow_elems/2`, each item at its own line): `new A{n}` over `struct A { char a; }` and an int, a nested list's, an array's `new A[2]{{n},
   {1}}` and a template's instance's `new T{x...}` built. `test/c/group196/E/narrownew1.cpp`, `narrownew2.cpp`.
   (1.6.196)
 - A BASE NAMED BY A TYPEDEF OR AN ALIAS OF A TEMPLATE'S INSTANCE GIVES ITS MEMBERS BEFORE THE GLOBAL MACROS (1.6.196;
