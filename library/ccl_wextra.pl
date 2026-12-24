@@ -253,9 +253,11 @@ wx_fields_on(Ms, One, K, Ps0, Ps, C, How) :- wx_fields(Ms, One, K, Ps0, Ps, C, H
 %% ... one subobject: a braced list is its own, a value of its type or a string fills it, and else the items that follow are its subobjects'
 wx_sub(T, One, [item(_, V)-Tk|Ps0], Ps, C) :-
     (   V = init(Is) -> ( append(_, [tok(p, '{', BL)|R], Tk) -> ( Is == [] -> true ; wx_list(T, Is, [tok(p, '{', BL)|R]) ) ; true ), Ps = Ps0
-    ;   ccl_resolve_type(T, R), ( R = arr(_, _) ; wx_members(R, _, _) ), \+ ( V = str(_), R = arr(_, _) ), \+ V = wstr(_), \+ ( catch(ccl_type_of(V, VT0), _, fail), VT0 \== unknown, ccl_resolve_type(VT0, VR), wx_members(VR, _, _) )
+    ;   ccl_resolve_type(T, R), ( R = arr(_, _) ; wx_members(R, _, _) ), \+ ( V = str(_), R = arr(_, _) ), \+ V = wstr(_), \+ ( ccl_lang(cpp), wx_cpp_made_val(V) ), \+ ( catch(ccl_type_of(V, VT0), _, fail), VT0 \== unknown, ccl_resolve_type(VT0, VR), wx_members(VR, _, _) )
     ->  C = c(CL, Z), wx_fill(T, [item([], V)-Tk|Ps0], Ps, c(CL, Z), elided), ( Z == no, One == no, wx_on('missing-braces'), Tk = [tok(_, _, L)|_] -> wx_say(L, 'missing-braces', ['suggest braces around initialization of subobject']) ; true )
     ;   wx_str_end(T, V, Tk), Ps = Ps0 ).
+%% ... a value that a class's name makes, `M(1)', is whole
+wx_cpp_made_val(V) :- compound(V), ( V = call(F, _) -> true ; V = braced_temp(call(F, _)) ), ( F = id(N) -> true ; F = scoped(_, N) ), atom(N), catch(wx_class_t(base([], [typedef(N)]), _), _, fail), !.
 %% ---- A VARIABLE READ BEFORE ANYTHING IS STORED IN IT (clang's UninitializedValues.cpp and UninitValsDiagReporter): a scalar local declared with no
 %% value, followed over the function's paths. Its state is u, nothing stored on any path, i, stored on each, or m(Cs), stored on some: Cs
 %% are the branches b(Kind, Line, TF, D, Order) at whose edge it was u and from which the use is reached whatever follows (D of 0; a region that

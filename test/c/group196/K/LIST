@@ -298,3 +298,4 @@ bsd|l|bsd3.cpp|--target=x86_64-unknown-freebsd14
 wcxx|w|wcxx41.cpp|-Wall -Wextra
 blocks|r|blockscpp8.cpp|-fblocks
 wcxx|w|wcxx42.cpp|-Wall -Wextra
+wcxx|w|wcxx43.cpp|-Wall -Wextra
