@@ -33,6 +33,7 @@ type_list([T], base([], [typedef(N)]), Items) :-
     ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t p = v->head; p; p = v->data[p - 1].next) ', D, ' free(v->data); }'], Drop) ),
     atomic_list_concat(['typedef struct @{N}_node { size_t prev, next; @W x; } @{N}_node; typedef struct @N { size_t len, cap, top, free, head, tail; own @{N}_node *data; } @N; ', Drop], Text),
     ccllib_slot_type(T, W0), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'W' = type(W0)], Items).
+fn_list(Name, [T], Items) :- ccl_instance_name(list, [T], N), ccllib_reverse_fn(Name, place, N, T, Items), !.   % rbegin, rend (1.6.214)
 fn_list(Name, [T], Items) :-
     (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_list_own_fn(Name, Text) ) -> true
     ;   ccllib_list_fn(Name, Text) ),
@@ -144,6 +145,10 @@ ccllib_list_own_fn(Name, Text) :- \+ memberchk(Name, ['_unlink', '_forget', eras
 %% a function's C text by its name. The node of the place p is v->data[p - 1]; `top' counts the nodes that the arena
 %% ever gave, `free' is the first of the erased ones, which their `next' chains and whose `prev' is (size_t)-1
 %% -- the capacity
+% C++'s `list<int> v(3)' and `v(3, 7)' (1.6.214; the reader's counted `_of', ccl_ctor_value/4): so many elements, zero or a copy of
+% the one given
+ccllib_list_fn(of1, "@N @{N}_of1(size_t n) { @N r = {0}; @{N}_resize(&r, n); return r; }").
+ccllib_list_fn(of2, "@N @{N}_of2(size_t n, @T x) { @N r = {0}; @{N}_resize3(&r, n, x); return r; }").
 ccllib_list_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_list_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_list_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(@{N}_node); }").
@@ -371,3 +376,6 @@ ccllib_list_merge_text(Name, Param, Lt, Text) :-
     }
     @{N}_clear(w);
 }"], Text).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_list.

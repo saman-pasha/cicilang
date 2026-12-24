@@ -211,7 +211,7 @@ aslot|e|aslot5.c|
 constplace|e|constplace2.c|
 contkey|f|contkey_bad4.c|
 contkey|f|contkey_bad5.c|
-sstat|f|sstat_bad7.cpp|
+sstat|e|sstat7.cpp|
 holdkey|e|holdkey2.c|
 holdkey|f|holdkey_bad6.c|
 holdkey|f|holdkey_bad7.c|
