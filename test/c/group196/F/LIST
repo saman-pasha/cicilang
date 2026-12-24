@@ -630,3 +630,10 @@ convwords|w|convwords1.cpp|
 explist|w|explist1.cpp|
 explist|r|explist2.cpp|-std=c++20
 listrank|r|listrank1.cpp|
+refnoinit|w|refnoinit1.cpp|
+notevalued|w|notevalued1.cpp|
+cerange|w|cerange1.cpp|
+cerange|r|cerange2.cpp|
+constlit|w|constlit1.cpp|
+constlit|w|constlit2.c|
+statenum|r|statenum1.cpp|-std=c++20

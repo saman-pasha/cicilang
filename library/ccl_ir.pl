@@ -2911,7 +2911,7 @@ ir_packed_taken(T, Al) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P
 %% (finding 34's neighbours: its own form, a pointer for a `double', has been refused since 0.288). C alone: C++'s conversions
 %% are the desugaring's
 ir_int_ptr_check(_, addr(M), ET, T) :- ir_packed_addr(M, N, Tag, Al), ir_packed_taken(T, Al), \+ catch(( ccl_type_canon(ET, CK), ccl_type_canon(T, CK) ), _, fail), nb_current('$ir_warnings', Ws), once(( append(A, [w(packed_addr(N1, Tag1), _, _)|B], Ws), N1 == N, Tag1 == Tag )), append(A, B, Ws1), nb_setval('$ir_warnings', Ws1), fail.   % given to a pointer of no more alignment, `void *', it says none
-ir_int_ptr_check(_, E, ET, T) :- ccl_lang(cpp), !, ( ir_is_bool(T), ir_never_null(E, K, N) -> ir_warn(ptr_bool(K, N)) ; ir_const_conv_warn(E, ET, T) ).   % C++ refused its pointers' faults before; its constants' conversions are clang++'s warnings (1.6.106)
+ir_int_ptr_check(S, E, ET, T0) :- ccl_lang(cpp), !, ( S == passing -> ir_canon_top_noq(T0, T) ; T = T0 ), ( ir_is_bool(T), ir_never_null(E, K, N) -> ir_warn(ptr_bool(K, N)) ; ir_const_conv_warn(E, ET, T) ).   % C++ refused its pointers' faults before; its constants' conversions are clang++'s warnings (1.6.106)
 ir_int_ptr_check(Site, E, ET, T) :- ir_ptr_site_check(Site, E, ET, T), ir_site_conv_warn(Site, E, ET, T).
 ir_ptr_site_check(_, E, _, T) :- ir_is_bool(T), ir_never_null(E, K, N), !, ir_warn(ptr_bool(K, N)).   % ... an address for a truth value (1.6.196): `_Bool b = &x;', an array and a function too, always true
 ir_ptr_site_check(Site, E, ET, T) :-
@@ -3096,7 +3096,7 @@ ir_lit_conv(E, T, W) :- catch(ir_ld_lit(E, Neg, M, X, P), _, fail), !, ccl_resol
 ir_lit_conv(E, T, W) :- ir_float_lit(E, V, S, P), ccl_resolve_type(T, R), ccl_is_integer(R), ir_canon_top_noq(T, TU), ir_type_aka(TU, B),
     (   R = base(_, Sp), ( memberchk('_Bool', Sp) ; memberchk(bool, Sp) )
     ->  V =\= 0, V =\= 1, ir_lit_fp_text(V, P, VT), W = lit_conv(S, B, VT, true)
-    ;   ir_lit_bounds(R, Lo, Hi), ( ( Lo - 1.0 =:= Lo -> V < Lo ; V =< Lo - 1.0 ) ; V >= Hi + 1.0 ) -> W = lit_range(S, B)   % a 64-bit low bound, which `Lo - 1.0' rounds to Lo, holds Lo itself (1.6.120)
+    ;   ir_lit_bounds(R, Lo, Hi), ( ( Lo - 1.0 =:= Lo -> V < Lo ; V =< Lo - 1.0 ) ; V >= Hi + 1.0 ) -> ( ccl_lang(cpp), ir_top_const(T) -> atom_concat('const ', B, B1) ; B1 = B ), W = lit_range(S, B1)   % C++'s by a const object's own type (1.6.214): `from 'double' to 'const int' is undefined'; a 64-bit low bound, which `Lo - 1.0' rounds to Lo, holds Lo itself (1.6.120)
     ;   T1 is truncate(V), T1 =\= V, ir_lit_fp_text(V, P, VT), W = lit_conv(S, B, VT, T1) ).
 %% the target's range as floating values: cocolog's integers stop at 64 bits
 ir_lit_bounds(R, Lo, Hi) :- ccl_size_align(R, Sz, _), N is Sz * 8, ( ir_signed(R) -> Lo is -(2.0 ** (N - 1)), Hi is 2.0 ** (N - 1) - 1.0 ; Lo = 0.0, Hi is 2.0 ** N - 1.0 ).

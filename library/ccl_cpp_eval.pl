@@ -419,8 +419,8 @@ cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_ref_type(T), !, cpp_eval_red
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_ref_type(T), !, cpp_eval_reduce(E, Env, R).
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_float_kind(T, K), !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum_for(K, E1, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).   % A CAST TO `float' OR `double' MAKES A FLOATING VALUE (0.258, cpp_eval_fbin/4) -- `u.f = 1.5f' stores one in a union's member, which `u.i = 4' replaces, 0.257's held value
 cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_float_kind(T, K), !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum_for(K, E1, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).
-cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_int_type(T), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ccl_w_cast(T, X, V), R = int(V) ; R = cast(T, E1) ).   % ... and a floating value to an integer type, truncated toward zero ([conv.fpint]/1; 0.258)
-cpp_eval_reduce(ccast(C, T, E), Env, R) :- cpp_eval_int_type(T), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ccl_w_cast(T, X, V), R = int(V) ; R = ccast(C, T, E1) ).
+cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_int_type(T), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> cpp_eval_fint(T, K, X, V), R = int(V) ; R = cast(T, E1) ).   % ... and a floating value to an integer type, truncated toward zero ([conv.fpint]/1; 0.258)
+cpp_eval_reduce(ccast(C, T, E), Env, R) :- cpp_eval_int_type(T), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> cpp_eval_fint(T, K, X, V), R = int(V) ; R = ccast(C, T, E1) ).
 cpp_eval_reduce(cast(base(_, [void]), E), Env, int(0)) :- !, ( E = id(_) -> true ; cpp_eval_reduce(E, Env, R), cpp_eval_value(R, _) ).   % A CAST TO VOID DISCARDS ITS OPERAND ([expr.static.cast]/6, [expr.context]/2): a NAME is not read -- `(void)__first' over a pointer, `(void)__comp' over an object, as clang takes them; anything else is evaluated and must give a value, a null pointer's `(void)*p' refused as clang refuses it. libc++ 18's __check_strict_weak_ordering_sorted is `(void)__first; (void)__last; (void)__comp;', the last call of every constexpr std::sort and std::sort_heap, and the pointer's value, no integer, failed the whole fold (0.257)
 cpp_eval_reduce(E, Env, R) :- cpp_eval_effect_place(E, P), cpp_eval_placeish(P), !, cpp_eval_effect(E, Env, _, V), cpp_eval_lit(V, R).
 cpp_eval_reduce(cond(C, A, B), Env, R) :- !, cpp_eval_reduce(C, Env, C1),   % THE CONDITION REDUCED ONCE (0.165): one that did not fold went down the generic road and was reduced again, 2^n down a chain of n
@@ -628,9 +628,9 @@ cpp_eval_deref(ptr(C, Path), V) :- cpp_eval_load(ptr(C, Path), V).
 cpp_eval_deref(arr(L), V) :- nth0(0, L, V).
 cpp_eval_ptr_bin(Op, A, B, V) :- cpp_eval_ptrish(A, P), cpp_eval_ptrish(B, Q), !, cpp_eval_poff(P, Q, O1, O2),
     ( Op == '-' -> V is O1 - O2 ; memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ccl_const_op(Op, O1, O2, V) ).
-cpp_eval_ptr_bin('+', A, B, V) :- cpp_eval_ptrish(A, P), cpp_eval_value(B, K), integer(K), !, cpp_eval_padd(P, K, V).
-cpp_eval_ptr_bin('+', A, B, V) :- cpp_eval_ptrish(B, P), cpp_eval_value(A, K), integer(K), !, cpp_eval_padd(P, K, V).
-cpp_eval_ptr_bin('-', A, B, V) :- cpp_eval_ptrish(A, P), cpp_eval_value(B, K), integer(K), !, K1 is -K, cpp_eval_padd(P, K1, V).
+cpp_eval_ptr_bin('+', A, B, V) :- cpp_eval_ptrish(A, P), cpp_eval_value(B, K), integer(K), !, cpp_eval_padd_in(P, K, V).
+cpp_eval_ptr_bin('+', A, B, V) :- cpp_eval_ptrish(B, P), cpp_eval_value(A, K), integer(K), !, cpp_eval_padd_in(P, K, V).
+cpp_eval_ptr_bin('-', A, B, V) :- cpp_eval_ptrish(A, P), cpp_eval_value(B, K), integer(K), !, K1 is -K, cpp_eval_padd_in(P, K1, V).
 cpp_eval_ptr_bin(Op, A, B, V) :- memberchk(Op, ['==', '!=']), ( cpp_eval_ptrish(A, _), cpp_eval_value(B, 0) ; cpp_eval_ptrish(B, _), cpp_eval_value(A, 0) ), !,   % a pointer against null: never null here
     ( Op == '==' -> V = 0 ; V = 1 ).
 cpp_eval_ptrish('$val'(ptr(B, P)), ptr(B, P)).
@@ -638,6 +638,9 @@ cpp_eval_ptrish('$val'(ptr(B, P)), ptr(B, P)).
 cpp_eval_poff(ptr(C, P1), ptr(C, P2), O1, O2) :- append(Pre, [O1], P1), append(Pre, [O2], P2), integer(O1), integer(O2), !.
 cpp_eval_poff(ptr(C, P1), ptr(C, P2), 0, 0) :- P1 == P2, !.
 cpp_eval_poff(_, _, 0, 1).
+%% a pointer moved past its array's end or before its first element is no constant ([expr.add]/4.3, [expr.const]/5.8; 1.6.214): `constexpr const int *p = ar + 4;' over three elements was taken
+cpp_eval_padd_in(P, K, V) :- cpp_eval_padd(P, K, V0), ( K =\= 0, cpp_eval_ptr_past(V0, I, N) -> cpp_eval_fault(beyond(I, N)) ; V = V0 ).
+cpp_eval_ptr_past(ptr(C, Path), I, N) :- append(Pre, [I], Path), !, integer(I), cpp_eval_unfaulted(catch(cpp_eval_load(ptr(C, Pre), arr(L)), _, fail)), length(L, N), ( I < 0 -> true ; I > N ).
 cpp_eval_padd(ptr(cell(Id), ['$cookie']), K, P) :- cpp_eval_cookie(Id, Ck), !, ( K =:= 0 -> P = ptr(cell(Id), ['$cookie']) ; K =:= Ck -> P = ptr(cell(Id), ['$elems', 0]) ).   % a cookie block's start: itself, or its first element past the cookie (0.258)
 cpp_eval_padd(ptr(cell(Id), ['$elems', 0]), K, ptr(cell(Id), ['$cookie'])) :- K < 0, cpp_eval_cookie(Id, Ck), K =:= -Ck, !.   % ... and back from the first element, `(char *)p - 8'
 cpp_eval_padd(P, 0, P) :- P = ptr(_, _), !.
@@ -866,7 +869,7 @@ cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], catch(cpp_class_of_type
 %% kept every pointer as it came, so `B *pb = &d' over `struct D : A, B' named the whole D: `pb->b' found no `b', and a
 %% dynamic_cast's base answered `$base' where `&d' is the object -- `pa == &d' was false
 cpp_eval_conv_ptr(T, _, _, V0, V) :- cpp_eval_float_kind(T, K), !, cpp_eval_fnum_for(K, V0, X0), cpp_eval_round(K, X0, X), V = flt(K, X).   % TO A FLOATING TYPE, the value of that type (0.258), a long double's too (1.6.193)
-cpp_eval_conv_ptr(T, _, _, flt(_, X), V) :- cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % ... and a floating value to an integer type, truncated (0.258)
+cpp_eval_conv_ptr(T, _, _, flt(K, X), V) :- cpp_eval_int_type(T), !, cpp_eval_fint(T, K, X, V).   % ... and a floating value to an integer type, truncated (0.258)
 cpp_eval_conv_ptr(T, _, _, X, V) :- integer(X), cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % ... AND AN INTEGER TO AN INTEGER TYPE, of its width (1.6.22): `return x;' of a `signed char' over 200 is -56
 cpp_eval_conv_ptr(T, E, Env, V0, V) :- V0 = ptr(_, _), cpp_eval_target_class(T, B), cpp_eval_static_class(E, Env, D), D \== B, !, cpp_eval_conv_class(D, B, V0, V).
 cpp_eval_conv_ptr(_, _, _, V, V).
@@ -875,10 +878,13 @@ cpp_eval_conv_class(D, B, ptr(Cell, Path), V) :- catch(once(cpp_base_hops(B, D, 
 cpp_eval_conv_class(_, _, V, V).
 cpp_eval_conv_val(T, A, Env, '$val'(P0), '$val'(P)) :- !, cpp_eval_conv_ptr(T, A, Env, P0, P).
 cpp_eval_conv_val(T, A, Env, V0, '$val'(V)) :- cpp_eval_float_kind(T, _), !, cpp_eval_value(V0, X0), cpp_eval_conv_ptr(T, A, Env, X0, V).   % an argument of a floating parameter, of the parameter's type (0.258)
-cpp_eval_conv_val(T, _, _, V0, int(V)) :- cpp_eval_float_term(V0), cpp_eval_int_type(T), cpp_eval_value(V0, flt(_, X)), !, ccl_w_cast(T, X, V).
+cpp_eval_conv_val(T, _, _, V0, int(V)) :- cpp_eval_float_term(V0), cpp_eval_int_type(T), cpp_eval_value(V0, flt(K, X)), !, cpp_eval_fint(T, K, X, V).
 cpp_eval_conv_val(T, _, _, int(X), int(V)) :- integer(X), cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % AN INTEGER ARGUMENT OF AN INTEGER PARAMETER is of the parameter's width (1.6.22): `f8(200)' over a `signed char' is -56
 cpp_eval_conv_val(T, _, _, V0, int(V)) :- V0 \= int(_), cpp_eval_int_type(T), cpp_eval_value(V0, X), cpp_eval_scalar(X), !, ccl_w_cast(T, X, V).   % ... AND ONE THAT ITS REDUCTION LEFT AN OPERATION (1.6.196), `g(-2)' over an unsigned parameter, `neg(int(2))': it was bound as -2, and `v / 2' gave -1
 cpp_eval_conv_val(_, _, _, V, V).
+%% a floating value that its integer type holds not is no constant ([conv.fpint]/1; 1.6.214): `constexpr int c = (int) 1e20;' was the nearest, with no word
+cpp_eval_fint(T, K, X, V) :- ( cpp_eval_flt_past(T, X) -> cpp_eval_fault(flt_range(K, X, T)) ; ccl_w_cast(T, X, V) ).
+cpp_eval_flt_past(T, X) :- nb_current('$cpp_in_lib', no), number(X), cpp_eval_shape_of(T, Bits, Sg), \+ ( catch(ccl_resolve_type(T, RT), _, fail), ir_bool_type(RT) ), ( Sg == true -> H is 2.0 ** (Bits - 1), Lo is -H - 1.0 ; H is 2.0 ** Bits, Lo = -1.0 ), ( X >= H -> true ; Sg == true, Bits >= 53 -> X < -H ; X =< Lo ), !.
 cpp_eval_conv_ret(Env, E, V0, V) :- ( memberchk('$ret'-RT, Env) -> cpp_eval_conv_ptr(RT, E, Env, V0, V) ; V = V0 ).
 cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_early'(F, function(_, _, Ret, F, _, _, _)) ), !.
 %% the hops with the first bases' steps that end them dropped

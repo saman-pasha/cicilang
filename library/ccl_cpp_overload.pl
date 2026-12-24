@@ -532,6 +532,8 @@ cpp_init_ctor(I, C, Args, Name) :- ( I \= ctor(_), I \= init(_), I \== none -> c
 %% A COPY-LIST-INITIALIZATION THAT CHOOSES AN EXPLICIT CONSTRUCTOR IS ILL-FORMED ([over.match.list]/1; 1.6.214): `A a = {"x"};', `return {"x"};', an element's `{"x"}' and
 %% `a = {"x"};' over `explicit A(const char *)' were built, with no word: `chosen constructor is explicit in copy-initialization' with the constructor's note. Asked of a class of
 %% the program's that has an explicit constructor alone. Items are walked unevaluated; an array's and an aggregate's items that are lists are copy-initialized each
+cpp_explicit_vars(_, L, Sto, Vs) :- nb_getval('$cpp_in_lib', no), \+ memberchk(Sto, [extern, typedef]), member(var(N0, T, none), Vs), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !,   % A REFERENCE WITH NO INITIALIZER ([dcl.init.ref]/3; 1.6.214)
+    ( N0 = scoped(_, N) -> true ; N = N0 ), cpp_refuse(L, ref_var_no_init(N)).
 cpp_explicit_vars(Ctx, L, Sto, Vs) :- ( nb_getval('$cpp_in_lib', no), Sto \== typedef, member(var(N, T, I), Vs), nonvar(I), I = init(Is), Is \== [], ( atom(N), cpp_copy_listed(N, L) -> H = copy ; H = direct ), cpp_explicit_list(Ctx, H, T, Is, W) -> cpp_refuse(L, W) ; true ).
 cpp_explicit_list(Ctx, H, T0, Is, W) :- catch(( cpp_type(T0, T), once(ccl_resolve_type(T, R)) ), _, fail),
     (   R = arr(_, ET) -> member(item(_, init(Js)), Is), cpp_explicit_list(Ctx, copy, ET, Js, W)

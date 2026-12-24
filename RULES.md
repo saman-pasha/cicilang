@@ -15129,6 +15129,17 @@ is in `test/cpp/run/`.
   with no word, in 1.6.212 too. And a reference to an array of const elements binds a non-const one by adding const
   (/3.2.6; `cpp_const_ref_to/2`): `b(ar)` over `const T (&)[N]` beside `T &&`. The program's code alone; a library's
   keeps the shapes that are certain. Fixtures `refrank1.cpp` to `refrank3.cpp`. (1.6.214)
+- A CLASS'S STATIC CONSTANT OF AN ENUMERATION'S TYPE KEEPS IT WHERE IT IS READ ([basic.lval]/5; `cpp_typed_const/4`,
+  `cpp_static_enum_type/3`): over `static constexpr E k = E::a;` the read was an int, so that `f(S::k)` beside
+  `f(int)` and `f(E)` called the first, with no word, and `return S::k;` for an `E` was refused. A `using enum E;` in
+  a class gives such constants. Fixture `statenum1.cpp`. (1.6.214)
+- A REFERENCE DECLARED WITH NO INITIALIZER IS REFUSED BY THAT ([dcl.init.ref]/3; the first clause of
+  `cpp_explicit_vars/4`): `int &rr;` in a block had another refusal's words; `declaration of reference variable 'rr'
+  requires an initializer`; an extern's is taken. Fixture `refnoinit1.cpp`. A NOTE AT A NAME'S DECLARATION PASSES `=
+  &v;`, which names the object (`dr_name_decl_line/4`, `dr_en_valued/1`). Fixture `notevalued1.cpp`. THE WORD OF A
+  FLOATING LITERAL OUT OF RANGE NAMES A CONST OBJECT'S TYPE WITH ITS CONST IN C++, `from 'double' to 'const int' is
+  undefined`, and a parameter's without (`ir_lit_conv/3`, `ir_int_ptr_check/4`); C says neither. Fixtures
+  `constlit1.cpp`, `constlit2.c`. (1.6.214)
 - A SCOPED ENUMERATION HAS NO BUILT-IN OPERATOR BUT THE COMPARISON OF TWO OF ITS TYPE ([dcl.enum]/10,
   [expr.arith.conv]/1; `cpp_scoped_op_check/3`): `-e`, `!e`, `e + 1`, `e == 1`, `e & E::b`, `p + e` and `a[e]` over an
   `enum class E` were built on its integer, with no word, in every version; clang++'s `invalid operands to binary
@@ -16518,6 +16529,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`cpp_eval_conv_val/5`); a step's, a compound assignment's and a bit-field's value is of its place
   (`cpp_eval_stepped/4`, `cpp_eval_place_conv/6`, `cpp_eval_bits/4`), a bit-field's item in a braced list too.
   Fixtures `cxarith1.cpp` to `cxarith5.cpp` of `test/c/group196/F`.
+- A FLOATING VALUE THAT ITS INTEGER TYPE HOLDS NOT, AND A POINTER PAST ITS ARRAY'S END OR BEFORE ITS FIRST ELEMENT,
+  ARE NO CONSTANTS ([conv.fpint]/1, [expr.add]/4.3; `cpp_eval_fint/4`, `cpp_eval_flt_past/2`, `cpp_eval_padd_in/3`):
+  `constexpr int c = (int) 1e20;` was the nearest value and `constexpr const int *p = ar + 4;` over three elements was
+  taken, each with no word, through a call too. `value 1.0E+20 is outside the range of representable values of type
+  'int'`, the number by APFloat's text (`ir_lit_fp_text/3`), `cannot refer to element 4 of array of 3 elements in a
+  constant expression`, and a call's floating argument as `%e` writes it, `in call to 'ff(3.000000e+10)'`. A constexpr
+  scalar's floating initializer is asked at the object's own type (`cpp_constexpr_scalar/5`). A library's body keeps
+  the nearest value. Fixtures `cerange1.cpp`, `cerange2.cpp`. (1.6.214)
 - A CONSTEXPR VARIABLE WHOSE INITIALIZER IS NO CONSTANT EXPRESSION IS REFUSED WHERE THE EVALUATION STOPS, WITH
   CLANG++'S NOTES (1.6.196; [expr.const]/5, [dcl.constexpr]/10; `cpp_eval_fault/1`, `cpp_eval_said/2`,
   `cpp_constexpr_folds/5`, `cpp_constexpr_scalar/5`, `cpp_object_faulted/1`): `constexpr int x = f(0);` over `return 1

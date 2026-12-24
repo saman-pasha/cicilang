@@ -873,11 +873,12 @@ dr_en_after(tok(id, X, _)) :- memberchk(X, ['__attribute__', '__attribute']).
 %% ... D the braces closed on the way back; `same' looks no further than the block, and the parameters of a body's function
 dr_en_decl(Rs, N, D, M, L0) :- dr_en_decl(Rs, none, N, D, M, L0).
 dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
-    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), dr_en_declares(Rs) -> L0 = L1
+    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), \+ dr_en_valued(Rs), dr_en_declares(Rs) -> L0 = L1
     ;   T = tok(p, '}', _) -> D1 is D + 1, dr_en_decl(Rs, T, N, D1, M, L0)
     ;   T = tok(p, '{', _), D > 0 -> D1 is D - 1, dr_en_decl(Rs, T, N, D1, M, L0)
     ;   T = tok(p, '{', _), M == same -> Rs = [tok(p, ')', _)|_], dr_en_params(Rs, 0, Ps), dr_en_decl(Ps, none, N, 0, params, L0)
     ;   dr_en_decl(Rs, T, N, D, M, L0) ).
+dr_en_valued([tok(p, X, _)|Rs]) :- ( X == '=' -> true ; memberchk(X, ['*', '&', '-', '+', '!', '~']), dr_en_valued(Rs) ).   % `= &v;' names a value (1.6.214)
 dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
 %% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration
 dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', '&', '&&', ',', '(', '}']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St0), dr_en_noattr(St0, St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.

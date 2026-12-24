@@ -3228,6 +3228,7 @@ dr_value_text(targ_count(K, N), ['too ', K, ' template arguments for class templ
 dr_value_text(targ_conversion(T, K, _, _), ['conversion from ''', T, ''' to ''', K, ''' is not allowed in a converted constant expression']).
 dr_value_text(targ_narrowed(V, A), ['non-type template argument evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).
 dr_value_text(enumerator_not_constant(_), ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant (1.6.94)
+dr_value_text(ref_var_no_init(N), ['declaration of reference variable ''', N, ''' requires an initializer']).   % (1.6.214, cpp_explicit_vars/4)
 dr_value_text(ref_requires_init(A), ['reference to type ''', A, ''' requires an initializer']).   % C++: a reference member's `c()' (1.6.98, cpp_ref_empty_words/5)
 dr_value_text(ref_member_temp(N), ['reference member ''', N, ''' binds to a temporary object whose lifetime would be shorter than the lifetime of the constructed object']).   % (1.6.89, cpp_ref_member_temps/3)
 dr_value_text(no_matching_ctor(C), ['no matching constructor for initialization of ''', S, '''']) :- dr_class_spelled(C, S).
@@ -5217,7 +5218,7 @@ dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
-dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, memberchk(Q, ['=', ';', ',', '{', '[', ')']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
+dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(Hd, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, memberchk(Q, ['=', ';', ',', '{', '[', ')']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&', '&&']), last(Hd, tok(K1, P1, _)), ( K1 == id ; K1 == kw, \+ memberchk(P1, [return, case, sizeof, else]) ; memberchk(P1, ['*', '&', '>']) ) ) ), Ls), last(Ls, L).   % (`= &v;' declares nothing, 1.6.214)
 %% ... its declarators in the blocks that are open at the line, the innermost's last: a frame a block, f(Depth, Own, In), Own the line of the last one outside
 %% parentheses and In that of a parameter's, which ends with the body or the declaration that follows the list
 dr_local_line([], _, _, Fs, L) :- dr_local_top(Fs, L).

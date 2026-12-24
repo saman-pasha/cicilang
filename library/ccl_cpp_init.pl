@@ -380,8 +380,9 @@ cpp_watched_value(E, V) :- ( nb_current('$cpp_in_lib', no) -> cpp_eval_watch ; t
 cpp_unfolded_said(E, L, W) :- nb_current('$cpp_in_lib', no), compound(E), ( cpp_eval_asked(E) -> true ; true ), cpp_eval_said(L, Ns), ( L == 0 -> cpp_refuse_stmt(with_notes(W, Ns)) ; cpp_refuse(L, with_notes(W, Ns)) ).
 %% A CONSTEXPR SCALAR WHOSE INITIALIZER THE FOLD TOOK, ASKED STILL ([expr.const]/5; 1.6.196): `constexpr int x = 1 << 33;' and `= arr[3]' past
 %% the array's end built with a warning alone, and `= 1 / 0' was `not lowered yet: global_init(...)'
-cpp_constexpr_scalar(L, base(Q, _), N, I, T) :- is_list(Q), memberchk(constexpr, Q), atom(N), nb_current('$cpp_in_lib', no), compound(I), I \= init(_), \+ cpp_eval_lit_term(I), catch(cpp_dyn_scalar_type(T), _, fail), !,
-    cpp_eval_watch, ( cpp_eval_asked(I) -> true ; cpp_eval_said(L, Ns) -> ( L == 0 -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; cpp_refuse(L, with_notes(constexpr_not_constant(N), Ns)) ) ; true ).
+cpp_constexpr_scalar(L, base(Q, _), N, I, T) :- is_list(Q), memberchk(constexpr, Q), atom(N), nb_current('$cpp_in_lib', no), compound(I), I \= init(_), catch(cpp_dyn_scalar_type(T), _, fail), ( cpp_eval_lit_term(I) -> I = float(_), cpp_eval_int_type(T) ; true ), !,
+    ( T = base(_, S), cpp_eval_int_type(T), \+ I = cast(_, _), cpp_eval_float_term(I) -> E = cast(base([const], S), I) ; E = I ),   % ... and a floating value is asked at the object's own type (1.6.214): `constexpr int c = 1e20;'
+    cpp_eval_watch, ( cpp_eval_asked(E) -> true ; cpp_eval_said(L, Ns) -> ( L == 0 -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; cpp_refuse(L, with_notes(constexpr_not_constant(N), Ns)) ) ; true ).
 cpp_constexpr_scalar(_, _, _, _, _).
 cpp_eval_lit_term(I) :- functor(I, F, 1), memberchk(F, [int, uint, long, ulong, chr, bool, float, str, wstr, u8str, u16str, u32str]).
 %% ... and a constexpr object's constructor that stopped at a fault
@@ -395,6 +396,8 @@ cpp_eval_said_word(shift(V0, T, W), _, ['shift count ', V, ' >= width of type ''
 cpp_eval_said_word(shift_neg(V0), _, ['negative shift count ', V], []) :- ( V0 = big(V) -> true ; V = V0 ).
 cpp_eval_said_word(index(K, K), _, ['read of dereferenced one-past-the-end pointer is not allowed in a constant expression'], []) :- !.
 cpp_eval_said_word(index(K, N), _, ['cannot refer to element ', K, ' of array of ', N, W], []) :- ( N =:= 1 -> W = ' element in a constant expression' ; W = ' elements in a constant expression' ).
+cpp_eval_said_word(beyond(K, N), _, ['cannot refer to element ', K, ' of array of ', N, W], []) :- ( N =:= 1 -> W = ' element in a constant expression' ; W = ' elements in a constant expression' ).
+cpp_eval_said_word(flt_range(K, X, T), _, Ws, []) :- ( K == float -> P = 8 ; P = 16 ), ir_lit_fp_text(X, P, D), dr_ub_words(range(D, T), Ws).
 cpp_eval_said_word(uninit(_, DL), _, ['read of uninitialized object is not allowed in a constant expression'], [n(DL, ['declared here'])]).
 cpp_eval_said_word(null, _, ['dereferencing a null pointer is not allowed in a constant expression'], []).
 cpp_eval_said_word(null_field, _, ['cannot access field of null pointer'], []).
@@ -422,6 +425,7 @@ cpp_eval_frame_args([], _, _, []) :- !.
 cpp_eval_frame_args([P|Ps], [A|As], [V|Vs], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_eval_frame_arg(PT, A, V, T), cpp_eval_frame_args(Ps, As, Vs, Ts).
 cpp_eval_frame_arg(PT, A, '$cellv'(Id), T) :- !, cpp_ec_get(Id, V0), cpp_eval_lit(V0, V), cpp_eval_frame_arg(PT, A, V, T).   % a parameter's value where the evaluation stopped
 cpp_eval_frame_arg(PT, _, int(V), T) :- catch(ccl_resolve_type(PT, R), _, fail), ccl_is_integer(R), !, ( ccl_is_bool_type(R) -> ( V == 0 -> T = false ; T = true ) ; V = big(T0) -> T = T0 ; T = V ).
+cpp_eval_frame_arg(_, _, V0, T) :- ( V0 = '$val'(V) -> true ; V = V0 ), ( V = flt(_, X) ; V = float(X) ), number(X), !, format(atom(T), '~6e', [X]).   % a floating one as `%e' writes it (1.6.214): `in call to 'ff(3.000000e+10)''
 cpp_eval_frame_arg(PT, A, _, T) :- catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), !, ( ( A == nullptr ; A == int(0) ) -> T = nullptr ; A = id(N), catch(ccl_type_of(A, AT), _, fail), catch(ccl_resolve_type(AT, arr(_, _)), _, fail) -> atomic_list_concat(['&', N, '[0]'], T) ; A = addr(id(N)) -> atom_concat('&', N, T) ; A = addr(index(id(N), int(K))), atomic_list_concat(['&', N, '[', K, ']'], T) ).
 %% ... AND ONE WHOSE EVALUATION MEETS AN UNDEFINED STEP IN A FUNCTION THAT IT CALLS (1.6.196; [expr.const]/5.8): `constexpr int a = f(2147483647);' over
 %% `return x + 1;' was built with -2147483648 for it. The fold is watched as a constant's is (ccl_const_ub/2), and the step's note stands at

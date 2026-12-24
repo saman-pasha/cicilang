@@ -190,8 +190,11 @@ cpp_elem_type(T0, T) :- ( T0 = arr(_, T1) -> cpp_elem_type(T1, T) ; T = T0 ).
 %% than int, an enumeration excepted (it keeps its value's kind, as the inference types an enumerator).
 cpp_static_value(C, N, E) :- cpp_static_const(C, N, V), cpp_typed_const(C, N, V, E).
 cpp_typed_const(C, N, int(K), E) :- cpp_static_decl_type(C, N, T), !, E = cast(T, int(K)).
+%% ... and a static member of an enumeration's type keeps it (1.6.214): `f(S::k)' over `static constexpr E k = E::a;' called f(int)
+cpp_typed_const(C, N, int(K), cast(T, int(K))) :- nb_current('$cpp_in_lib', no), cpp_static_enum_type(C, N, T), !.
 cpp_typed_const(C, N, int(K), E) :- nb_current('$cpp_in_lib', no), cpp_bare_enum_tag(C, N, Tag), !, E = cast(base([], [typedef(Tag)]), int(K)).   % a class's enumerator named bare, of its enumeration (1.6.122)
 cpp_typed_const(_, _, V, V).
+cpp_static_enum_type(C, N, base([], Sp)) :- catch(( cpp_static_member(C, N, SN), ccl_declared(SN, T0), T0 = base(_, Sp0), cpp_enum_type(T0), findall(X, ( member(X, Sp0), X \== static ), Sp) ), _, fail).
 %% ... A CLASS'S ENUMERATOR NAMED BARE IN THE CLASS IS OF ITS ENUMERATION (1.6.122; [dcl.enum]/5), as the scoped name is
 %% (0.127): the enumeration that declares it in the class, a base or an enclosing class, named and unscoped; the program's code
 cpp_bare_enum_tag(C, N, Tag) :- atom(N), cpp_bare_enum_owner(C, N, D), catch(cpp_class(D, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), cpp_member_enum_named(M, T0, Es), memberchk(enumerator(N, _), Es), !,
