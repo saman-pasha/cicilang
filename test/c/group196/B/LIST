@@ -291,3 +291,7 @@ logicmac|w|logicmac1.cpp|
 logicmac|w|logicmac1.c|
 declover|w|declover1.cpp|
 declover|w|declover2.cpp|
+cearg|w|cearg4.cpp|
+cearg|w|cearg5.cpp|
+enumarg|r|enumarg1.cpp|
+dynmem|w|dynmem2.cpp|

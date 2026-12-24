@@ -10644,7 +10644,7 @@ ir_memaccess_fn(N, LenI) :- ( atom_concat('__builtin___', B0, N), atom_concat(B,
 %% two calls of the line have the same; else the K-th of the line's calls of the function
 ir_cpp_written(F, Args, B) :- ccl_lang(cpp), nb_current('$cpp_bwritten', Ws), Ws \== [], ( nb_current('$ir_line', L), integer(L) -> true ; L = 0 ),   % (the line bound before the two questions: the second asked it unbound, 1.6.214)
     (   L > 0, findall(B0, ( member(w(L, F, B0, As0), Ws), As0 == Args ), Bs), Bs \== [] -> ir_cpp_written_k(Bs, L, F, B1)
-    ;   L > 0, findall(B0, member(w(L, F, B0, _), Ws), Bs), Bs \== [] -> ir_cpp_written_k(Bs, L, F, B1)
+    ;   L > 0, \+ ( F == memset, Args = [addr(P), int(0), sizeof_type(_)], cpp_own_zeroed(P) ), findall(B0, member(w(L, F, B0, _), Ws), Bs), Bs \== [] -> ir_cpp_written_k(Bs, L, F, B1)   % the desugaring's own zero of an element is none (1.6.214)
     ;   member(w(0, F, B1, As), Ws), As == Args ), !, B = B1.
 ir_cpp_written_k(Bs0, L, F, B) :- sort(Bs0, U), ( U = [B1] -> B = B1 ; ( nb_current('$ir_bwk', Ks) -> true ; Ks = [] ), ( memberchk(k(L, F, K0), Ks) -> true ; K0 = 0 ), K is K0 + 1, nb_setval('$ir_bwk', [k(L, F, K)|Ks]), length(Bs0, N), J is N - K0 mod N, nth1(J, Bs0, B) ).
 ir_memaccess_warn(N, LenI, Args) :- nth1(LenI, Args, Len), ( Len = sizeof(SE) -> K = expr(SE) ; Len = sizeof_type(ST) -> K = type(ST) ; K = none ), Last is LenI - 1,

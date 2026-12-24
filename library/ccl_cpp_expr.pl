@@ -2933,9 +2933,10 @@ cpp_builtin_called(F, As) :- ( nb_current('$cpp_in_lib', no), memberchk(F, [strl
 cpp_builtin_named(B) :- ( atom(B), nb_current('$cpp_in_lib', no), atom_concat('__builtin_', F, B), \+ '$cpp_biname'(F) -> assertz('$cpp_biname'(F)) ; true ).
 cpp_trap_text(A, Cs) :- A \= str(_), nb_current('$cpp_in_lib', no), catch(cpp_with_ce(cpp_eval_expr(A, [], P)), _, fail), P = ptr(_, _), catch(cpp_eval_cstr(P, 0, Cs), _, fail), !.
 %% a memory function that the program calls by its own name, noted beside the builtins of its line (1.6.196, ir_cpp_written/3)
-cpp_builtin_plain(N, As) :- atom(N), \+ sub_atom(N, 0, 2, _, '__'), catch(ir_memaccess_fn(N, _), _, fail), \+ ( N == memset, As = [addr(P), int(0), sizeof_type(_)], cpp_own_place(P, P1), nb_current('$cpp_own_zeros', Ps), member(P0, Ps), P0 == P1 ), cpp_builtin_written(N, N, As).
+cpp_builtin_plain(N, As) :- atom(N), \+ sub_atom(N, 0, 2, _, '__'), catch(ir_memaccess_fn(N, _), _, fail), \+ ( N == memset, As = [addr(P), int(0), sizeof_type(_)], cpp_own_zeroed(P) ), cpp_builtin_written(N, N, As).
 %% ... but the desugaring's own zero of a member (cpp_own_zero/1), the memset that a constructor's body is given
 cpp_own_zero(P) :- cpp_own_place(P, P1), ( nb_current('$cpp_own_zeros', Ps) -> true ; Ps = [] ), nb_setval('$cpp_own_zeros', [P1|Ps]).
+cpp_own_zeroed(P) :- cpp_own_place(P, P1), nb_current('$cpp_own_zeros', Ps), member(P0, Ps), P0 == P1, !.
 cpp_own_place(arrow(T, N), id(N)) :- ( T == this ; T == id(this) ), !.   % a member before its walk and after it
 cpp_own_place(index(A, I), index(B, I)) :- !, cpp_own_place(A, B).
 cpp_own_place(member(A, N), member(B, N)) :- !, cpp_own_place(A, B).

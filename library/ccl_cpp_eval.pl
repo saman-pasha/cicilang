@@ -1063,11 +1063,13 @@ cpp_ce_decl(FL, L, B, Vs, C) :- is_list(Vs), B = base(Q, Ss),
         ( ( E0 = ctor(As) ; cpp_ce_record(T), E0 \= init(_), As = [E0] ) -> cpp_ce_ctor(T, As, Ps), cpp_ce_args(FL, L, Md, As, Ps, C) ; cpp_ce_say(FL, L, Md, E0, C) ) ).
 cpp_ce_record(T) :- catch(cpp_class_of_type(T, _), _, fail), !.
 cpp_ce_ctor(T, As, Ps) :- length(As, K), catch(cpp_class_of_type(T, Cl), _, fail), catch(cpp_class(Cl, cls(_, _, Ms, _, _, _)), _, fail), findall(P1, ( member(ctor(_, _, P1, _, _), Ms), length(P1, K) ), [Ps]).
-%% ... an expression's calls, the inner ones of a call's arguments first
-cpp_ce_say(FL, L, Md, E, C) :- compound(E), cpp_ce_sub(E, X), ( X = call(F, As), is_list(As), As \== [], cpp_ce_params(F, As, Ps) -> cpp_ce_args1(As, Ps, A, T), cpp_ce_word(FL, L, Md, A, T, C) ).
-cpp_ce_args(FL, L, Md, As, Ps, C) :- ( member(A0, As), cpp_ce_say(FL, L, Md, A0, C) ; cpp_ce_args1(As, Ps, A, T), cpp_ce_word(FL, L, Md, A, T, C) ).
-cpp_ce_args1(As, Ps, A, T) :- length(As, K), append(Ps1, _, Ps), length(Ps1, K), !, reverse(As, RAs), reverse(Ps1, RPs), nth0(I, RAs, A), nth0(I, RPs, P), arg(1, P, T).
-cpp_ce_sub(E, X) :- compound(E), \+ E = lambda(_, _, _, _), ( E = call(_, As), is_list(As) -> ( reverse(As, RAs), member(A, RAs), cpp_ce_sub(A, X) ; X = E ) ; E =.. [_|As], member(A, As), compound(A), cpp_ce_sub(A, X) ).
+%% ... an expression's calls in the order of clang++'s walk (1.6.214; Sema's AnalyzeImplicitConversions, whose list of what is to be asked is taken from its end): a call's
+%% arguments from the right, each one's own conversion before what it holds, an operator's operands from the right, a conditional's parts from the left
+cpp_ce_say(FL, L, Md, E, C) :- compound(E), \+ E = lambda(_, _, _, _),
+    (   E = call(F, As), is_list(As) -> ( As \== [], cpp_ce_params(F, As, Ps0) -> Ps = Ps0 ; Ps = none ), cpp_ce_args(FL, L, Md, As, Ps, C)
+    ;   E =.. [_|Ts], ( E = cond(_, _, _) -> Rs = Ts ; reverse(Ts, Rs) ), member(A, Rs), cpp_ce_say(FL, L, Md, A, C) ).
+cpp_ce_args(FL, L, Md, As, Ps, C) :- ( is_list(Ps) -> length(As, K), append(Ps1, _, Ps), length(Ps1, K), !, reverse(Ps1, RPs) ; RPs = none ), reverse(As, RAs), nth0(I, RAs, A),
+    ( RPs \== none, nth0(I, RPs, P), arg(1, P, T), cpp_ce_word(FL, L, Md, A, T, C) ; cpp_ce_say(FL, L, Md, A, C) ).
 cpp_ce_params(id(F), As, Ps) :- atom(F), length(As, K), findall(P1, ( catch('$cpp_fn'(F, _, P1, _, _), _, fail), length(P1, K) ), Pss0), sort(Pss0, [Ps]), \+ catch(cpp_template(F, _, _), _, fail), !.
 cpp_ce_params(member(X, M), As, Ps) :- atom(M), length(As, K), catch(( ccl_type_of(X, T), T \== unknown, cpp_class_of_type(T, Cl), cpp_class(Cl, cls(_, _, Ms, _, _, _)) ), _, fail), findall(P1, ( member(method(_, _, _, M, P1, _, _), Ms), length(P1, K) ), [Ps]).
 cpp_ce_word(FL, L, Md, A0, T, ce(FL, K, W, L)) :- \+ ( A0 = init(_) ), catch(( cpp_type(T, T1), ccl_type_of(A0, ET), ET \== unknown, ( catch(ccl_const_eval(A0, _), _, fail) -> A = A0 ; cpp_const_value(A0, V), integer(V) -> A = cast(ET, int(V)) ; A = A0 ), ir_const_conv_word(A, ET, T1, W) ), _, fail), nonvar(W),
