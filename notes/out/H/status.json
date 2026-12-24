@@ -264,8 +264,8 @@
   "why": "a map's element under a constant key has a key of its own, which erase lets go (ck_cont_op/4)"
  },
  "H74": {
-  "s": "done",
-  "why": "a push reads no element (ck_cont_after/5)"
+  "s": "stays",
+  "why": "the owner's decision of 1.6.153: each use of a ccllib container is a use of what it holds, and test/ccllib/safe/borrows_len.c and borrows_loop.c hold it; the push is taken over the library's containers in C++"
  },
  "H37": {
   "s": "done",
@@ -354,5 +354,41 @@
  "H104": {
   "s": "done",
   "why": "a chain of library calls borrows the object it starts at; a value class's text (ck_lib_chain_root/3, ck_ref_rooted/1)"
+ },
+ "H48": {
+  "s": "done",
+  "why": "the resource is told by what the allocator was made of; new_delete_resource()'s block is new memory (ck_pool_of/3)"
+ },
+ "H49": {
+  "s": "done",
+  "why": "a block given back is freed, whoever's it was (ck_pool_member/2)"
+ },
+ "H89": {
+  "s": "done",
+  "why": "a pointer that no road, or not each road, gave a value is not freed (ck_junk_note/5)"
+ },
+ "H90": {
+  "s": "done",
+  "why": "the elements of a library object end where a member ends them (ck_el_note/5, ck_el_does/3)"
+ },
+ "H105": {
+  "s": "stale",
+  "why": "done by another area's stage in 1.6.203: the words are clang's in H105_nonnull.c and in eight forms beside it"
+ },
+ "H111": {
+  "s": "done",
+  "why": "13 forms; 12 are taken, and the list's push is a flow in the function (ck_fx_fresh/2), where the caller's `h = push(h, i)' over a plain h is refused by the language's own rule, plain pointer not consumed"
+ },
+ "H114": {
+  "s": "done",
+  "why": "a class template that its header only declares is a template's name (ccl_template_name/2)"
+ },
+ "H72": {
+  "s": "done",
+  "why": "a pointer is hashed by its address (ccllib_table_address/1), one to characters names its functions"
+ },
+ "H73": {
+  "s": "done",
+  "why": "an any that holds a pointer is a borrow of its source (ck_ccl_made/4)"
  }
 }

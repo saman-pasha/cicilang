@@ -39,6 +39,7 @@ for i, x in enumerate(subs):
     t, _, b = x.partition('\n'); b = '\n'.join(l for l in b.split('\n') if not re.match(r'(Co-Authored-By|Claude-Session)', l))
     e.append(w('%d. %s%s' % (i + 1, t, (' ' + b) if b.strip() else ''), '', ' ' * len('%d. ' % (i + 1))))
 e += ['', w('What was seen of it: %s. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.' % PROBES), '']
+if len(sys.argv) > 3: e += [w(x) + '\n' for x in open(sys.argv[3], encoding='utf-8').read().split('\n\n') if x.strip()]   # what else belongs to the stage's entry
 wr('HISTORY.md', h.rstrip('\n') + '\n' + '\n'.join(e))
 for f in ('lists.sh',):
     if not os.path.exists(T + '/test/' + f): sys.exit('no test/' + f)
@@ -53,7 +54,7 @@ assert not sh('git status --porcelain', R), 'the repository is not clean'
 sh('git fetch -q --update-shallow %s/.git HEAD && git read-tree -m -u HEAD FETCH_HEAD' % T, R)
 sh('HOME=/root CICILI=/root/Projects/GitHub/cicili COCOLOG=/root/Projects/GitHub/cocolog sh module/build.sh > %s/end/build.log 2>&1' % M, R)
 v = sh('. %s/env.sh %s && bin/cicilang --version' % (M, T), R); print(v.split('\n')[0]); assert V in v, 'the module does not say ' + V
-msg = '%s: a stage of the whole Not done list, area%s %s: %d changes, each named in HISTORY.md, probed against clang 23; no gate ran, the chain runs once over the finished list\n\nCo-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01FUuQ3oBiKs3XpXAEHLCL1F\n' % (V, 's' if len(areas) > 1 else '', ', '.join(areas), len(subs))
+msg = '%s: a stage of the whole Not done list, area%s %s: %d changes, each named in HISTORY.md, probed against clang 23; the chain runs once over the finished list\n\nCo-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01FUuQ3oBiKs3XpXAEHLCL1F\n' % (V, 's' if len(areas) > 1 else '', ', '.join(areas), len(subs))
 open(M + '/end/msg', 'w').write(msg); print(sh('cd /tmp && HOME=/root sh %s/n/commit.sh %s %s/end/msg HISTORY.md CLAUDE.md' % (S, V, M)))
 sh('git fetch -q --update-shallow %s/.git HEAD' % R); mc = sh('git rev-parse FETCH_HEAD')
 if sh('git rev-parse FETCH_HEAD^{tree}') != sh('git rev-parse HEAD^{tree}'): sys.exit("main's tree is not T's")

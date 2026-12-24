@@ -1,0 +1,57 @@
+# Area I, the history's paragraphs
+
+**An instance's value that has no name (I44, I45, I104, I110, I113, I115, I25).** `a + b + c` over strings was `the operator + of
+basic_string_char takes the address of its operand, which is no lvalue: name it first`, `stoi(to_string(42))` the same of its argument,
+`len(c ? x : y)` the same in C, and `mk(2);` alone `a value that has a drop, given no name (nothing drops it)`. The reader puts such a
+value in a temporary of its full expression, `'$itmp'(T, E)`, which the walk at the function's end makes a block's object and drops at the
+statement's end, C++'s rule; a value that borrows one is refused at a declaration and a return. A member read off a call's value,
+`mb().n` and `vector<int> v = mb().v;`, was refused by the same words; the first mend of it built the copy with no word and freed the
+buffer twice, and a member that has a drop is moved out now. test/c/safe/drop_temporary.c and seven of test/ccllib/safe held what is taken now: each has a form that is refused still.
+
+**Literals where no place gave a type (I5, I6, I7, I21, I105, I106).** `argc > 1 ? [1] : [2]` was `not lowered yet:
+list_literal_with_no_type_given`, `[1, 2] == v` and `len([1, 2])` the same, `[[1], [2, 3]]` in C++ an attribute. TWO WERE BUILT WRONG WITH
+NO WORD: `vector<string> v = ["a", "b"]` put a text's pointer into a string's fields and stopped at the drop, and `map<int, optional<int> >
+m = [1: 5, 2: 6]` gave has_value 6 and 0.
+
+**A value of another type at an argument, a return and a member (I33, I34, I46, I57, I61, I78, I122, I123).** `f("abc")` over a string
+parameter was `passing 'char *' to parameter of incompatible type`, `return x;` in an optional<int> function the same of the result,
+`push(v, "abc")` over a vector of strings refused by the typed name that it asked. A record's member given a text was built, and `free():
+invalid pointer` at its drop.
+
+**Braced lists, parentheses and file scope (I36, I35, I103, I31, I32).** `vector<int> v = {1, 2, 3}` filled the pointer and the counts of the
+instance with 1, 2 and 3, with no word; `optional<int> s{5}` in C++ held no value. The fact made_<macro> says that a macro's fields are its
+own, and a list makes the object of its values. `string name = "abc";` at file scope was LLVM's `integer constant must have integer
+type`; a static local's value was `owner leaked` at the return; malloc's memory for a vector held what the heap held, 23041562771 for
+len.
+
+**The program's own words (I17, I28, I29, I75, I77, I79, I83).** `tie this->v` did not read; a result tied to a struct of two own fields was
+a borrow of the first of them, so a use after free of the second was built and a right free of the first refused; C++'s `operator==` of
+the program over a vector was not called, the macro's was, with no word; the program's `insert(vector<int> *, point)` took every insert.
+
+**Numbers (I27, I81, I109, I41, I38, I40).** `b - 1L` found no `_sub_int`; `o == 5` over an optional<double> was refused; `~b[0]` of a bitset
+was -2. An operand's own word goes first, the promoted type's next, and then the one function that a conversion finds.
+
+**C++ over ccllib (I37, I107, I112, I114, I59, I60, I121, I49, I53, I63, I50).** `auto v = mk();` was `owner leaked`, `items == o.items` in a
+class's body refused, `for (int x : v)` `not_checked(range_for)`, a default member initializer of an optional C++'s own conversion that
+is not there. `const vector<int> &r = v; len(v)` was `use after move` in every version since 0.267: the walk of the moves wrapped a
+reference's initializer. `string s = "a", t = "<" + s;` was refused in both languages: the names of one declaration were noted at its end.
+
+**What the modules had not (I23, I54, I55, I56, I58, I62, I65, I66, I68, I71, I72, I127, I128, I10, I43, I52).** `*o` over an optional, a span of a
+fixed extent and its bytes, reverse iterators of the containers with an order, visit of several variants, tuple_element and
+variant_alternative, unique_ptr<T[]> and a deleter's name, extract, an insert with a hint, a comparison that takes pointers, strings and
+views of wchar_t, char8_t, char16_t and char32_t. std::'s twin prints the lines of test/c/group196/I/wide.c but the capacity.
+
+**The macro files (I18, I19, I85).** A DCG macro takes an argument unread; a `>` in parentheses closed the list; a C text's NULL was
+`undeclared('NULL')`.
+
+**The store and its lock (I4, I111).** A build with any -D read its headers at each build. The key of a kept read has the command line's
+macros since 1.6.161, so the C store serves such a build now; over seven headers the first build of a set took 10 s on the loaded
+box and the next ones 2.1 to 3.5 s. A file keeps eight sets of macros, 3.5 MB a set over the seven headers, and 22 sets built one after another left the store
+at 36 MB. A build that waits for the lock has a word after ten seconds and goes on with no store after 120; it is seen to do both over a
+lock that a live process held.
+
+**Found stale (I8, I9, I39, I47, I48, I51, I67, I86, I87, I129)**: each reduction builds and prints std::'s twin's lines at 1.6.213, or is
+refused as clang refuses it. A struct's compound literal that holds a string, beside I47, was refused as an argument and as a return's
+value and is taken now.
+
+**Left.** A function template over an instance's type (I108); a header that ends inside a struct's braces (I22, area A's A22).

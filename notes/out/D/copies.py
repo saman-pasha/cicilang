@@ -106,7 +106,7 @@ _N = [
  (S, "ccl_cdep_member(A, How, N, S) :- ( atom(N),", "ccl_cdep_member(A, How, N, S) :- ( fail, atom(N),", _t('depcpp'), "a deprecated member's use"),
  (S, "ccl_cdep_path(scoped(Path0, N0), S) :- ccl_cdep_on,", None, _t('depcpp'), "a deprecated name in a path"),
  (S, "ccl_cdep_items(T, Init, S) :- ( ccl_cdep_on,", "ccl_cdep_items(T, Init, S) :- ( fail, ccl_cdep_on,", _t('depcpp'), "a deprecated member that a list gives a value"),
- (S, "ccl_cdep_less(S, New, New1) :- ccl_cdep_own(S),", None, _t('depcpp'), "a deprecated item's own uses"),
+ (S, "ccl_cdep_less(S, New, New1) :- ccl_cdep_own(S, M),", None, _t('depcpp'), "a deprecated item's own uses"),
  (S, "ccl_cdep_order(S, New, New1) :- ccl_cdep_paren(", None, _t('depcpp'), "a result's word after its parameters'"),
  (S, "\\+ ccl_cdep_hidden(N, S, Ds) -> ccl_cdep_put(", "true -> ccl_cdep_put(", _t('depcpp'), "a block's own type of the name"),
  (S, "ccl_cdep_alone(N, Ps, Ds) :- \\+ (", "ccl_cdep_alone(N, Ps, Ds) :- true ; \\+ (", _t('depcpp'), "an overload that is not deprecated"),
@@ -338,7 +338,7 @@ _N = [
  ('library/ccl_cpp_overload.pl', "cpp_member_template_wins(C, M, Cands, Args) :- ", "cpp_member_template_wins(C, M, Cands, Args) :- fail, ", ['ovlrank1.cpp'], "a member template beside a member that converts"),
  ('library/ccl_cpp_overload.pl', "\\+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),", "", ['ovlrank1.cpp'], "an exact member stands before a template"),
  ('library/ccl_cpp_deduce.pl', "( Hs \\== [], nb_getval('$cpp_in_lib', no), \\+ cpp_lib_class(C) -> findall(K-F,", "( fail -> findall(K-F,", ['ovlrank1.cpp'], "the most specialized member template"),
- ('library/ccl_cpp_class.pl', "( All = [_, _|_] -> cpp_note_fns(All) ; true )", "true", ['ovlrank1.cpp'], "two hidden friends of one name"),
+ ('library/ccl_cpp_class.pl', "F = function(_, _, _, N, _, _, _), atom(N) ), cpp_note_fns([F])),", "F = function(_, _, _, N, _, _, _), atom(N) ), true),", ['ovlrank1.cpp'], "two hidden friends of one name"),
 
  (S, "ccl_generic_defaults(As, S0) :- ( findall(x,", "ccl_generic_defaults(As, S0) :- ( fail, findall(x,", ['exprnet1.c'], "two defaults of a _Generic"),
  (R, "ir_undeclared(N) :- ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !,", "ir_undeclared(N) :- fail, ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !,", ['exprnet1.c'], "a type's name where a value stands"),
@@ -380,7 +380,7 @@ _N = [
  (S, "ccl_cr_tps(N, L) :- ", None, ['tpshadow1.cpp'], "a template's parameter's name in its function"),
  (S, "( ccl_prog_text, member(N1, Ns), member(NF, F0), memberchk(N1, NF) ->", "( fail, member(N1, Ns), member(NF, F0), memberchk(N1, NF) ->", ['tpshadow1.cpp'], "a nested template's parameter of the name"),
  (S, "ccl_cr_fault(tag, td(T), N, W, ['previous definition is here']) :- ", "ccl_cr_fault(tag, td(T), N, W, ['previous definition is here']) :- fail, ", ['nesttd1.cpp'], "a nested type and a typedef of its name"),
- (S, "ccl_td_linkage(K, L, [var(N, base(Q, [C]), _)|_]) :- ", None, ['tdlink1.cpp'], "an unnamed class that a typedef names"),
+ (S, "ccl_td_linkage(K, L, Vs) :- ", None, ['tdlink1.cpp'], "an unnamed class that a typedef names"),
  (S, "ccl_bb_word(L, T, W) :- ", None, ['cppbd1.cpp', 'cppbd2.cpp'], "a bound of no integer in C++"),
  (S, "( \\+ ccl_std_at_least(14) -> W = ['size of array", "( fail -> W = ['size of array", ['cppbd3.cpp'], "its words before C++14"),
 ]
@@ -409,7 +409,7 @@ _T = {
  'D72': ("length(Vs, N), Vs = [V|_], dr_unseq_from(V, C), \\+ ( member(W, Vs), \\+ dr_unseq_from(W, C) ), !,", "length(Vs, N), !,", ['seqmac3.c']),
  'D77': (None, None, ['forstep1.c', 'forstep2.cpp']), 'D80': (None, None, ['pragmaop1.c']), 'D85': (None, None, ['seqcpp5.cpp']), 'D101': (None, None, ['casename1.c']),
  'D119': (None, None, ['membername10.cpp']), 'D130': ("( catch(dr_tok_file(F, Ts), _, fail), member(tok(id, N, L2), Ts), integer(L2), L2 >= L1, L2 =< L0 -> L = L2 ; L = L1 )", "L = L1", ['asserterr1.c']),
- 'D141': ("memberchk(F, [say, sub_zero, nd, dep_other, eq_sign, noproto_args,", "memberchk(F, [say, sub_zero, nd, dep_other, eq_sign,", ['noproto1.c']),
+ 'D141': ("memberchk(F, [say, sub_zero, nd, dep_other, dep_member, eq_sign, noproto_args,", "memberchk(F, [say, sub_zero, nd, dep_other, dep_member, eq_sign,", ['noproto1.c']),
  'D183': ("['expected ''while'' in do/while loop']) :- ( V = tok(p, '}', _) ; V = tok(p, ';', _) ),", "['expected ''while'' in do/while loop']) :- fail, ( V = tok(p, '}', _) ; V = tok(p, ';', _) ),", ['dowhile2.c', 'cstop2.c']),
  'D221': ("cpp_base_scope(C, B) :- nb_current('$cpp_reg_base', [R|Rs]),", "cpp_base_scope(C, B) :- fail, nb_current('$cpp_reg_base', [R|Rs]),", ['cppbase1.cpp', 'classtarg2.cpp']),
  'D188': (None, None, ['jumpend1.c']), 'D189': (None, None, ['dowhile2.c']), 'D207': (None, None, ['chaincmp4.cpp']), 'D261': (None, None, ['speccombo1.c', 'speccombo12.cpp']),
@@ -452,3 +452,26 @@ _N2 = [
  (_RC, "( ccl_rc_to_close(R, ']', 0, R1) -> true ; ccl_rc_to_semi(R, R0),", "( ccl_rc_to_close(R, ']', 0, R1) -> true ; fail, ccl_rc_to_semi(R, R0),", ['strayitem9.c'], "a bound that nothing closes, with such a token"),
 ]
 COPIES += [('D%d' % (428 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N2)]
+COPIES = [c for c in COPIES if c[0] != 'D427']   # (the words before C++14 are out: the command takes C++17 to C++26)
+_N3 = [
+ (S, "ccl_dsg_each([V|Vs], L, [V1|Vs1]) :- ( V = var(N, T, I),", "ccl_dsg_each([V|Vs], L, [V1|Vs1]) :- ( fail, V = var(N, T, I),", ['desig1.c', 'desig2.c', 'desig3.c', 'desig4.c'], "a designator that its object has not"),
+ (S, "I = init(_), \\+ ccl_dsg_undeclared(I),", "I = init(_),", ['desig4.c'], "a list that names what nothing declares is no initializer"),
+ (S, "ccl_dsg_near(F, R, ['; did you mean", "ccl_dsg_near(_, _, [], []) :- !.\nccl_dsg_near(F, R, ['; did you mean", ['desig4.c', 'desig5.cpp'], "the nearest member"),
+ (S, "nth0(J0, Cs, C1), C is C1 + 1,", "J0 >= 0, Cs = [C1|_], C is C1 + 1,", ['desig1.c'], "the J-th key of a line for an unnamed record"),
+ (S, "ccl_refuse_on(P, L1, W, dsg(Of, Nm, F)).", "ccl_refuse_on(P, L1, W).", ['desig2.c', 'desig3.c'], "two objects' errors of one line are two"),
+ (S, "( ccl_lang(cpp) -> forall(member(var(_, _, I1), Ds0), ccl_dsg_c99(I1, L)), nb_setval('$ccl_dsg_lines', []) ; true )", "true", ['desig6.cpp'], "C's designated lists in C++"),
+ (S, "!, ccl_here(_, L), ccl_dsg_vars(L, [var(none, base([], [Spec]), init(Is0))], [var(_, _, I)]).", "!, I = init(Is0).", ['desig5.cpp'], "a braced temporary's designators"),
+ (R, "\\+ memberchk(member(_, F, _), DMs) -> ir_type_aka(T1, TA), ir_fail(designator_none(F, TA)) ; true )", "fail -> true ; true )", ['desig7.cpp'], "an instance's designators"),
+ (S, "ccl_lang(cpp), is_list(Vs), member(var(N, base(Q, [C]), _), Vs), atom(N),", "ccl_lang(cpp), Vs = [var(N, base(Q, [C]), _)|_], atom(N),", ['tdlink2.cpp'], "the first declarator that is the class itself"),
+ (R, "ir_c_const_place(E, const_data_member(Pl, Fs)) :-", "ir_c_const_place(E, const_data_member(Pl, Fs)) :- E = id(_),", ['constfield1.c'], "a record with a const member stored through a pointer"),
+ (R, "append(Ts, Us, Ts1), K1 is K + 1,", "Us = Us, Ts1 = Ts, K1 is K + 1,", ['constfield1.c'], "a nested const member"),
+ (_RC, "dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- is_list(Fs), !,", "dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- fail, !,", ['constfield1.c'], "the note of each const member"),
+ (R, "ccl_lang(c), ET = base(_, [enum(_, none)]), ir_incomplete_type(ET, _) -> ir_sizeof_refuse(ET) ;", "fail -> true ;", ['enumsize1.c'], "sizeof of an enumeration that nothing completes"),
+ (S, "( Op == '<=>', ccl_lang(c) ->", "( fail ->", ['igotofault1.c'], "C has no three-way comparison"),
+ (R, "ir_str_arr_text(wstr(S), A) :- ccl_lang(c),", "ir_str_arr_text(wstr(S), A) :- fail,", ['widelit1.c'], "a wide literal's array in the words"),
+ (_RC, "( E \\= error(not_lowered(igoto_nolabels), _), nb_getval('$ir_addr_labels', []) ->", "( fail ->", ['igotofault1.c'], "a computed goto's second error"),
+ (_RC, "dr_en_prev(outer, N, L, F) :- !,", "dr_en_prev(outer, N, L, F) :- !, fail,", ['anonredecl1.c'], "the note of a member that an anonymous record redeclares"),
+ (_RC, "[C]), ( S == empty -> ir_loop_empty(while, L) ; true ),", "[C]),", ['emptybody1.c'], "a refused while's empty body"),
+ (_RC, "( S == empty, \\+ ( C \\== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true )", "( S == empty -> ir_loop_empty(for, L) ; true )", ['emptybody1.c'], "a for's over an undeclared name says none"),
+]
+COPIES += [('D%d' % (460 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N3)]

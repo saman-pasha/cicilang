@@ -97,3 +97,5 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 **Clang's own attributes.** `int _Nonnull x;` and its kin, a condition of `enable_if` that is a record, two sizes of `pass_object_size` on two declarations, and a format through a pointer that has GCC's `format` said nothing; `int _Nonnull (*fp)(void);` was a syntax error. `__builtin_object_size(b - 1, 0)` was -1 at -O0 where clang has 0.
 
 **The reader gate.** A name that one library header defines and the next asks (C70) had no check that its broken copy failed: `k184d`.
+
+**The library's nodiscard in C++.** `v.empty();`, `std::max(1, 2);`, `s.substr(1);` said nothing, where clang++ says a word of each: the read of a library header notes its functions of `[[nodiscard]]` beside its summary, and a call thrown away asks them. Over libc++ 23 four files of 20, 19, 12 and 17 such statements have clang's words, line for line.

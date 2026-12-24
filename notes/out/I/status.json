@@ -24,8 +24,8 @@
   "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
  },
  "I108": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "function templates over an instance's type made by the reader; tmplinst.cpp, tmplinst2.cpp, tmplspec.cpp, tmplno.cpp. A CLASS template with such a member is found beside it and is in Not done"
  },
  "I109": {
   "s": "done",
@@ -40,8 +40,8 @@
   "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
  },
  "I111": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "the wait on the store's lock has a word after 10 s and ends after $CICILANG_KB_WAIT, 120 s (kb_lock); I111_lock.sh with CICILANG_KB_WAIT=2 shows it, no line of LIST can"
  },
  "I112": {
   "s": "done",
@@ -137,7 +137,7 @@
  },
  "I22": {
   "s": "left",
-  "why": "not begun"
+  "why": "area A has it as A22: a header of the program that ends inside a struct's or a function's braces"
  },
  "I23": {
   "s": "done",
@@ -208,8 +208,8 @@
   "why": "the triage: works at 1.6.195 already (The record is wrong: clang++ refuses `b & 5' too (`invalid operands to binary expression'), as the module's own head says. Ours: passing 'int' to parameter of i)"
  },
  "I4": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "the C store serves a run with -D and -U, eight sets a file (bin/cicilang, ccl_kb_room/3); no fixture can see it: a driver check could time two builds"
  },
  "I40": {
   "s": "done",
@@ -224,8 +224,8 @@
   "why": "by design: std::bitset has no initializer_list constructor either: refused by name, `the type bitset_8 takes no literal'."
  },
  "I43": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "a string and a view of wchar_t, char8_t, char16_t, char32_t; wide.c, widenot.c (unsigned char refused, as libc++ 23 has no traits of it)"
  },
  "I44": {
   "s": "done",
@@ -264,8 +264,8 @@
   "why": "the triage: works at 1.6.195 already (clang 23's libc++ writes 0.100000 at -std=c++26 too (P2587 is not in it): the same text as ours.)"
  },
  "I52": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "a string and a view of wchar_t, char8_t, char16_t, char32_t; wide.c, widenot.c (unsigned char refused, as libc++ 23 has no traits of it)"
  },
  "I53": {
   "s": "done",
@@ -280,8 +280,8 @@
   "why": "modules.c"
  },
  "I56": {
-  "s": "left",
-  "why": "not begun"
+  "s": "done",
+  "why": "reverse_iterator.pl: rbegin, rend, crbegin, crend; reverse.c, revdead.c, revdead2.c, revmap.c"
  },
  "I57": {
   "s": "done",

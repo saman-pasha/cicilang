@@ -130,7 +130,7 @@ COPIES = [
 ("F223", "library/ccl_ir.pl", "!, catch('$cpp_rt_ref'(N, E), _, fail), E \\== none, ir_gconst(addr(E), T0, Ref).", "fail, catch('$cpp_rt_ref'(N, E), _, fail), E \\== none, ir_gconst(addr(E), T0, Ref).", ["refaddr1.cpp"], "a reference's address in a static initializer"),
 ("F224", "library/ccl_ir.pl", "!, catch('$cpp_rt_ref'(N, E), _, fail), E \\== none, ir_glval(E, Ref, Off, T).", "fail, catch('$cpp_rt_ref'(N, E), _, fail), E \\== none, ir_glval(E, Ref, Off, T).", ["refaddr1.cpp"], "... and a sum over it"),
 ("F225", "library/ccl_cpp_init.pl", "( '$cpp_rt_ref'(X, none) -> true ; \\+ '$cpp_rt_ref'(X, _), catch(ccl_gdeclared(X, T), _, fail), ( T = ref(_, _) ; T = rref(_, _) ) ), !.", "'$cpp_rt_ref'(X, none), !.", ["refaddr4.cpp"], "a reference declared alone so far"),
-("F226", "library/ccl_cpp_init.pl", "cpp_rt_node(addr(id(X))) :- !, atom(X), \\+ cpp_local(X), cpp_rt_open_ref(X).", "cpp_rt_node(addr(id(_))) :- !, fail.", ["refaddr3.cpp"], "... its address"),
+("F226", "library/ccl_cpp_init.pl", "cpp_rt_node(addr(id(X))) :- !, atom(X), \\+ cpp_local(X), ( cpp_rt_open_ref(X) -> true ; catch(ccl_declared(X, T), _, fail), cpp_rt_thread(T) ).", "cpp_rt_node(addr(id(_))) :- !, fail.", ["refaddr3.cpp"], "... its address"),
 ("F227", "library/ccl_syntax.pl", "ccl_ool_bare(T0, T) :- T0 =.. [F, Q0, A], memberchk(F, [ref, rref, ptr, arr]),", "ccl_ool_bare(T0, T) :- fail, T0 =.. [F, Q0, A], memberchk(F, [ref, rref, ptr, arr]),", ["oolref1.cpp"], "static under a pointer in a static member's type"),
 ("F228", "library/ccl_cpp_virtual.pl", "member(V, Vs1), cpp_data_member(V, '$vptr', _), \\+ cpp_empty_class(V) ), Vs).", "member(V, Vs1), cpp_polymorphic(V), \\+ cpp_empty_class(V) ), Vs).", ["ctorvt1.cpp"], "a construction table of a base with no virtual function"),
 ("F229", "library/ccl_cpp_layout.pl", "memberchk(B-R, Cs) -> cpp_claim_place(Top, Cs, R, H) ;", "fail -> H = R ;", ["ctorvt6.cpp", "vblay20.cpp"], "a claim at a virtual base that is claimed later"),
@@ -324,4 +324,9 @@ COPIES += [
 ]
 COPIES += [
 ("F320", "library/ccl_cpp_overload.pl", "cpp_ctor_notes(call, C, _, []) :- nb_getval('$cpp_in_lib', no),", "cpp_ctor_notes(call, C, _, []) :- fail, nb_getval('$cpp_in_lib', no),", ["ctornote1.cpp"], "a class with a constructor template has the recovery's notes"),
+]
+COPIES += [
+("F321", "library/ccl_cpp_eval.pl", "cpp_eval_text_units(Us, ET, Vs) :- ( member(U, Us), U > 127 ->", "cpp_eval_text_units(Us, ET, Vs) :- ( fail, member(U, Us), U > 127 ->", ["constsign1.cpp"], "a literal's unit past 127 as its element's type holds it"),
+("F322", "library/ccl_cpp_eval.pl", "catch(ccl_is_integer(ET), _, fail), !, cpp_eval_agg_init(arr(B, ET), S, Env0, Env, V).", "!, cpp_eval_agg_init(arr(B, ET), S, Env0, Env, V).", ["constsign1.cpp"], "a braced string for an array of pointers or of rows"),
+("F323", "library/ccl_cpp_eval.pl", "( member(C0, Cs0), C0 < 0 -> findall(C, ( member(C1, Cs0), C is C1 /\\ 255 ), Cs) ; Cs = Cs0 )", "Cs = Cs0", ["constsign1.cpp"], "a signed unit spelled back into its literal"),
 ]

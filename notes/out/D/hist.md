@@ -144,3 +144,9 @@
   - A record declared only where another type is wanted has its site's words, a parameter of one leaves its function's body walked, and a cast to one is `cast to incomplete type` (`ir_inc_apart/4`).
   - The notes of an unsequenced word through two macros, `ID(BAD(i))` and `(x)++` (`dr_unseq_shared/4`); a for's step that no path reaches says no sequence word; C++'s cast to void reads no lvalue.
   - `sizeof(gi += sizeof(T))` of a template's parameter said a side effect's word; `if (x) retunr 3;` was corrected to `return`; an assertion of several lines stands at its name's own line, with no second error.
+- A DESIGNATOR THAT ITS OBJECT HAS NOT, `struct P g = { .q = 1 };`: a file's object lost the item with no word, or the build stopped at `not lowered yet: item(declaration(g1))`, and a block's had a member access's words. The read walks each
+  list now as clang's CheckDesignatedInitializer does, at each depth, a compound literal's and an unnamed record's too, with the nearest member (`ccl_dsg_vars/3`, `ccl_dsg_walk/7`); and C++ says clang++'s default warnings of C's
+  designated forms (`ccl_dsg_c99/2`). desig1 to desig7.
+- A STRUCT WITH A CONST MEMBER STORED THROUGH A POINTER, `*p = *q`, was stored with no word; it is refused by any place, the nested members and each one's note with it (`ir_const_fields/4`; constfield1).
+- THE RESIDUES OF THE NETS OF DECLARATIONS: `sizeof(enum E)` of an enumeration never completed was an int's size, `n <=> m` in C was `not lowered yet`, a wide literal's own type, `goto *n;`'s second error, the note of a member that an
+  anonymous record's redeclares, and the empty body's word of a loop whose condition is refused. enumsize1, igotofault1, widelit1, anonredecl1, emptybody1. A typedef's first declarator that is the class itself names it, `*TP, TV` (tdlink2).

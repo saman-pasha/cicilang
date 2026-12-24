@@ -63,10 +63,13 @@ two roads that differ knows nothing, since the program's tag tells (`union3.c`).
 written out before the check's passes (`ck_const_places/2`); the others are told by their text where the function writes no part of it
 (`ck_far_note/4`, `ck_far_replaced/5`).
 
-**Elements and members that hold a borrow each (H36, H37, H38, H47, H74), and a constant loop (H111's `free(v[i])`).** A container, an array and a
+**Elements and members that hold a borrow each (H36, H37, H38, H47), and a constant loop (H111's `free(v[i])`).** A container, an array and a
 copied record had one key each for what they hold, so `v[1] = 0`, `v.pop_back()`, `m.erase(2)` let go of nothing. An element under a constant index,
 the last one pushed and a map's under a constant key have keys of their own (`ck_elem_key/2`, `ck_cont_op/4`), a copied record its members'
-(`ck_record_copied/5`), and a loop of eight passes at most over an array of pointers is walked pass by pass (`ck_unrolled/5`).
+(`ck_record_copied/5`), and a loop of eight passes at most over an array of pointers is walked pass by pass (`ck_unrolled/5`). H74, the push in
+a loop's next pass over the last pass's local, was taken by the first form of the rule for ccllib's containers too, and `borrows_len.c` and `borrows_loop.c`
+of 1.6.153 say that each use of such a container is a use of what it holds, the owner's decision: the push is taken for the library's containers in C++ alone
+(`ck_cont_use/2`), and H74 stays as the owner decided it.
 
 **The library's stores and its pointers (H39, H40, H41, H55, H56, H65, H101, H104).** `std::transform`, `std::for_each`, `std::iter_swap`,
 `std::swap_ranges` and `std::ranges::copy` and `fill` put a local's address into a returned vector with no word; `r = b;` through a `char *&r` did so to
@@ -84,3 +87,21 @@ held the refusals are gone: `test/c/safe/drop_temporary.c`, and `find_rvalue_key
 ctype;` alone, whose every use is a specialization, was no template's name in the header's summary (`ccl_template_name/2`), so `ctype <` was a comparison. `std::numpunct`
 and `std::codecvt` too. `fwdtmpl1.cpp`.
 
+**The elements of a library's container (H90).** `int *p = &v[0]; v.push_back(i); *p`, an iterator after its `erase`, a string's `c_str()` after an append, a unique_ptr's
+`get()` after its `reset()` or after its move into an object whose scope ended, a `string_view` over a string that was assigned: each was built and read freed memory, as a
+library class has no own field to the check. A pointer, a reference, an iterator and a view that the library's members gave is told by its texts now, and a table of members ends them
+(`ck_el_note/5`, `ck_el_does/3`). The rule that a push may move a vector's block is held to a local vector that its function gives no room, so a program that reserves is not
+refused (`ck_el_tight/1`); an object moved hands its elements on (`ck_el_hand/4`), which takes `s = q.get(); vs.push_back(std::move(q)); *s` past q's scope, refused before. The
+members that libc++'s binary defines, `_ZNSt3__112basic_string...6appendEmc`, are no function of the read headers to the check, and the first form saw none of them.
+
+**Memory resources (H48, H49).** A `polymorphic_allocator`'s block was a borrow of the allocator: handed out over the caller's resource it was refused, and one of
+`new_delete_resource()` never given back was built. The resource is told by what the allocator was made of (`ck_pool_of/3`).
+
+**A plain pointer with no value (H89) and a list's push (H111).** `char *p; if (c) p = malloc(4); free(p);` was built and stopped in free (`ck_junk_note/5`). A function that links its
+parameter into new memory that it returns, `n->next = h; return n;`, is a flow now (`ck_fx_fresh/2`); the caller's `h = push(h, i);` over a plain h is refused still, `plain pointer
+not consumed`, as the block that h names has no owner after it: the last form of H111 is the language's own rule, whose list has `own struct N *next`. A first form of the rule gave the
+argument's block to the result, and `free(h)` over a list of two then leaked one of them with no word: it is not in.
+
+**Pointers in ccllib's hash tables and in an any (H72, H73).** An `unordered_set<int *>` hashes the address (`ccllib_table_address/1`), one of `const char *` names its functions still; `any<> a
+= p;` is a borrow of p's source (`ck_ccl_made/4`). `test/ccllib/safe/any_of_pointer.c` is valid now and gone. H105, clang's `null passed to a callee that requires a non-null
+argument`, was done by another area's stage in 1.6.203.

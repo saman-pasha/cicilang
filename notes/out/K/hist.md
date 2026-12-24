@@ -23,6 +23,28 @@ run as clang's (`_mm_malloc` new memory, `_mm_free` its free, G111). <immintrin.
 round's. `__builtin_bit_cast` in C (G108) and `__attribute__((target("avx2")))` (C18f's half) are in; a library header's `#error` that
 the file's macros meet is said (G110: <varargs.h>, <ia32intrin.h> alone).
 
+**The intrinsics (G28, G29, G109, C18f).** <immintrin.h> is 1.7 MB once preprocessed and its read took minutes and passed the cap: it and
+clang's other headers are flattened by one run now, and of their functions those that the program names are parsed, 9 s of a processor.
+`module/gen-tbuiltins.pl` asks clang itself for each builtin's prototype, constants, features and IR at each constant's value, and folds
+the IRs of one shape into one line whose numbers are sums over the constants' bits, so that 256 shuffles are one row: 2,008 of x86-64's
+2,037 builtins and 1,061 of aarch64's 1,071 are three tables of 230, 810 and 1,400 KB, loaded at a run's first name. Programs of SSE to
+AVX2, AES, CRC32, BMI, F16C and FMA print as clang's, AVX-512's builds, and NEON's program of 47 lines prints as clang's under qemu.
+Found on the way: `llvm.sadd.sat.<8 x i16>` was the name of a vector's saturating sum, which LLVM refuses to read; `#include
+<x86intrin.h>` lost `__rdtsc` with no word; `target` was dropped in a C++ library header.
+**The features that a call needs.** `always_inline function 'F' requires target feature 'avx2'`, `'B' needs target feature` and the AVX
+vectors' ABI words are said as clang's code generation says them, the first function in error the last.
+**The sets of flags (G24, G61, G62, G63).** Several extensions or -m flags are one set at the end: LLVM's ExtensionSet over a table of
+clang's answers to 5,000 pairs, and x86-64's popcnt, crc32 and xsave follow SSE4.2 and AVX. Fifty lists of chance were clang's but one.
+**A universal binary (D28)** is two runs of the command and a header that the script writes, byte for byte llvm-lipo's. `-` is the standard
+input and `-x c` gives its language to a file of any name: `echo ... | cicilang -E -dM -` was `no input files`.
+**The warnings that clang keeps off (I1, in C).** Unused names, comparisons of different signs, missing fields and braces, variables read
+before they are set with clang's `whenever 'if' condition is false` and its notes, `&&` within `||`, self-assignment, char subscripts and
+strings with no place for their zero: ten groups by clang's own rules and in its order; over fifty old fixtures under -Wall -Wextra no
+word of them was wrong but in the language's own forms. The predefined macros' order (C5) was made again with the flags' and the
+targets' sets.
+**What is not done.** C++ has none of the -Wall words; C6 to C9, I99, D29 and G158 are machines and languages of their own.
+
 **What changes.** The reader's reads change (keywords by the level, packed enums, attributes' notes: `ccl_reader_version/1`) and what the
-lowering emits (`ccl_lowering_version/1`). No module changed. New files: library/ccl_fflags.pl, library/ccl_flags.pl, module/gen-flags.pl;
+lowering emits (`ccl_lowering_version/1`). No module changed. New files: library/ccl_fflags.pl, library/ccl_flags.pl, module/gen-flags.pl, library/ccl_tbuiltin.pl, library/ccl_ia32.pl, library/ccl_ia32x.pl,
+library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl;
 test/flow.sh's list needs the two libraries. test/cpp.sh's loop of refusals changed.

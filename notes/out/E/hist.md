@@ -276,3 +276,39 @@ The guards that the copies' run over 1.6.209 missed: E4 has nest12.c and E6 nest
 tells it. nest13.c found a fault of every version beside it: a switch's statement after a return, before the next label, said the words that clang's
 CFG holds. Of the copies of this round's rules three guards were not caught and are taken out: the read's split of a class in C++'s form, the tag that a
 folded enumeration was noted by, and the second walk of an enumeration that ended short.
+
+NETS OF ORDINARY C++ (1.6.214), each file printing what clang++'s build prints; every fault below stood in 1.6.212 too.
+
+A range-for over an array of objects or of pointers with `auto` was refused: `B *b[2] = {&i, &j}; for (auto p : b) s += p->g();' said `no member named 'g'
+in 'B''. The body was walked while the name's type was `auto'. `for (auto const &x : v)' was a syntax error, and the read dropped the const of `const auto
+&x', so x.f() called the member that is not const: 11 for 22, with no word.
+
+Explicit specializations. `int V<int>::a() { return 55; }' over `template <> struct V<int> { int a(); };' was `member_of_class(...)'; `template <> int
+Name<long>::id() { return 7; }' over a member with its body in the class, and `template <> int P::conv(double u)' of a member template, were passed over with no
+word: 0 for 7, 4 for 44. One declared alone, whose definition is another unit's, ran the generic body, 1 2 3 for 11 22 33 in the two units' program, and a
+definition that its own unit uses not was no symbol. The three pairs of units link and print the same in the four ways now, each compiler's first and second unit.
+
+Member class templates. Their members defined out of them were undefined symbols at the link, and two of one class had one symbol for `h()',
+`_ZN3Out3int1hEv', LLVM's redefinition. Beside them the symbols of a pack: `int g(std::tuple<int, char>)' was `_Z1gNSt3__15tupleIicEE' for clang++'s
+`_Z1gNSt3__15tupleIJicEEE' in every version, and a function over a std::variant the same.
+
+Hidden friends. Two instances' friends of one name, `fr(a) + fr(b)' over B<int> and B<char>, were refused, two nested classes' too; `friend std::string
+to_string(const B &)' was `no matching function', and where it built it printed nothing, the call's value having no type; `swap(r, q)' over `friend void
+swap(R &a, R &b) { ... std::swap(a.n, b.n); }' called the library's template with no word. Every hidden friend's name is an overload set from the start now,
+which took out the conditions of 1.6.72 and 1.6.196 that asked what stood beside it.
+
+Access. `Key k = Key::make(1);' over private constructors was `calling a private constructor', and `K k(1);' over a private `K(int)' beside a public
+`K()' was built, with ten other forms of a construction. clang's notes of an access error, `declared private here' and its kin, are said.
+
+`const T &' given an array deduced a pointer: sizeof(T) 8 for 12. `Mat a{{1, 2, 3}, {4, 5, 6}};' over a list of lists was refused.
+
+The nets' second half, of names, templates and classes, each fault with no word but where it says so. `using namespace o; int z = 100; return z;` over a z of
+the file and one of o gave o's: a block's using renamed every such name of the statements after, whatever a nearer scope declared. `struct S { static int g;
+struct In { int a() { return g; } } in; };' read the file's g, since a member of a nested class's type has it walked before its holder is known. `template <>
+struct A<char>' of `template <class T, class U = T, int N = sizeof(T)>' was never chosen, the defaults standing in the primary's words; `template <> int
+f<int>()' was f<int, char>'s body too; `kc(add3)' took `const T *' for a function. Refused before: `Event::Tick' of `struct Event { enum Kind { Start, Tick }
+kind; };' and any braced list with it, a union's own enumeration, `using B::B;' over a template's parameter and in a class of two bases, `int P = 3; { struct P
+{ char c; }; ... sizeof(P) }', and `Mat a{{1, 2}, {3, 4}};' over a list of lists.
+
+Nine nets stand as fixtures: names (`namesnet1.cpp', `namesnet2.cpp'), classes and operators (`classnet1.cpp', `classnet2.cpp'), templates (`tmplnet1.cpp'), objects'
+lives (`livesnet2.cpp'), access (`access4.cpp', `access5.cpp') and friends (`friendset1.cpp'); of the objects' lives none was wrong.

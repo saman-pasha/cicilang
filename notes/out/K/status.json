@@ -214,5 +214,57 @@
  "G109": {
   "s": "done",
   "why": "the intrinsics headers flattened by one run"
+ },
+ "G29": {
+  "s": "done",
+  "why": "aarch64's NEON builtins by the same table; the header read in part"
+ },
+ "C6": {
+  "s": "left",
+  "why": "function multiversioning: an ifunc resolver over cpu_supports"
+ },
+ "C7": {
+  "s": "left",
+  "why": "target_clones, the same"
+ },
+ "C8": {
+  "s": "left",
+  "why": "the macro only with the versions"
+ },
+ "C9": {
+  "s": "left",
+  "why": "blocks: a reader and a lowering of their own"
+ },
+ "I99": {
+  "s": "left",
+  "why": "the same"
+ },
+ "D29": {
+  "s": "left",
+  "why": "a 32-bit target: sizes, layout, ABI and mangler throughout"
+ },
+ "D30": {
+  "s": "stays",
+  "why": "cl, flang and dxc are other drivers and languages; the refusal by name is right"
+ },
+ "G22": {
+  "s": "stays",
+  "why": "no host here whose features its CPU's name does not give"
+ },
+ "G23": {
+  "s": "stays",
+  "why": "no aarch64 host here"
+ },
+ "G39": {
+  "s": "stays",
+  "why": "a module map is read under -fmodules alone, which is refused by name"
+ },
+ "I1": {
+  "s": "left",
+  "why": "C's -Wall and -Wextra: ten groups done; C++'s, -Wshadow, -Wconversion left"
+ },
+ "I3": {
+  "s": "stays",
+  "why": "by the owner's rule -pedantic is accepted and ignored"
  }
 }
