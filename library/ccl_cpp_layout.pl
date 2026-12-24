@@ -148,7 +148,7 @@ cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setv
 %% A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4): `static inline int count = 5;' and a
 %% class template's `template <class T> int Box<T>::count = 0;' folded to their initializers, and `++count' was `not lowered yet:
 %% lvalue(int(5))'; a scalar one of no such word is its global
-cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(MT0, N, _), Ms), cpp_elem_type(MT0, MT), MT = base(Q, _), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.   % ... an array's by its elements (1.6.214)
+cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
 cpp_elem_type(T0, T) :- ( T0 = arr(_, T1) -> cpp_elem_type(T1, T) ; T = T0 ).
 %% ... AND THE CONSTANT KEEPS THE MEMBER'S TYPE where it stands in an expression (0.117): `static const long long v = -3;' named `A::v' was the
 %% INT literal -3, passed to a variadic call as an int -- `printf("%lld", A::v)' read the upper half of the slot as zero and printed

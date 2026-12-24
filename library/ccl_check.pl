@@ -347,7 +347,7 @@ ck_cl_ends_list([S|Ss]) :- ( ck_cl_ends(S) -> true ; \+ ck_free_jump(S, break), 
 %% a switch's statements in their order, whether a path reaches each: a label starts one, a statement that ends stops it, and a
 %% break that a path reaches leaves the switch (brk); the end is `no' where no path falls past the last
 ck_cl_scan([], L, L).
-ck_cl_scan([I|Is], L0, L) :- ck_cl_unlabel(I, S, L0, L1), ( L1 == yes, ck_cl_brk(S) -> L = brk ; ( L1 == yes, \+ ck_cl_ends(S) -> L2 = yes ; L2 = no ), ck_cl_scan(Is, L2, L) ).
+ck_cl_scan([I|Is], L0, L) :- ck_cl_unlabel(I, S, L0, L1a), ( L1a \== yes, ck_inner_label(S) -> L1 = yes ; L1 = L1a ), ( L1 == yes, ck_cl_brk(S) -> L = brk ; ( L1 == yes, \+ ck_cl_ends(S) -> L2 = yes ; L2 = no ), ck_cl_scan(Is, L2, L) ).
 ck_cl_unlabel(case(_, _, S0), S, _, L) :- !, ck_cl_unlabel(S0, S, yes, L).
 ck_cl_unlabel(default(_, S0), S, _, L) :- !, ck_cl_unlabel(S0, S, yes, L).
 ck_cl_unlabel(S, S, L, L).

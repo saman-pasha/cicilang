@@ -72,7 +72,7 @@ cpp_fn_result(fn(R, _, _), R) :- !.
 cpp_fn_result(ref(_, T), R) :- !, cpp_fn_result(T, R).
 cpp_fn_result(rref(_, T), R) :- !, cpp_fn_result(T, R).
 cpp_fn_result(ptr(_, T), R) :- cpp_fn_result(T, R).
-cpp_decltype_paren(E, T) :- cpp_decltype_of(E, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, T = T0.
+cpp_decltype_paren(E, T) :- cpp_decltype_of(E, T0), ( T0 = ref(_, _) ; T0 = rref(_, X) ), !, ( T0 = rref(_, _), ( E = id(_) ; E = scoped(_, _) ; E = member(_, _) ; E = arrow(_, _) ) -> T = ref([], X) ; T = T0 ).   % a name of an rvalue reference is an lvalue (1.6.214): `decltype((o)) d = o;' over `int && o'
 %% A MEMBER OF AN RVALUE IS AN XVALUE ([expr.ref]/6.2, [basic.lval]/4; 1.6.21): `decltype((std::move(a).val))' is `double &&', and
 %% so is a member of a class prvalue, `decltype((f().val))'; an rvalue's const is the member's as an lvalue's is
 cpp_decltype_paren(member(X, M), rref([], T)) :- cpp_rvalue_object(X), ccl_type_of(member(X, M), T0), T0 \== unknown, !,

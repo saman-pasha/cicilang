@@ -422,3 +422,5 @@ defctor|r|defctor1.cpp|
 defctor|w|defctor2.cpp|
 memberset|r|memberset1.cpp|
 ownset|r|ownset1.cpp|
+nestsym|r|nestsym1.cpp|
+parenref|r|parenref1.cpp|
