@@ -2901,6 +2901,7 @@ dr_value_text(bad_dynamic_cast(A, B), ['cannot use dynamic_cast to convert from 
 dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).
 dr_value_text(overload_address(F, T), ['address of overloaded function ''', S, ''' does not match required type ''', T, '''']) :- dr_short_name(F, S).   % (1.6.214, cpp_set_misfit/3)
+dr_value_text(overload_cast(F, T), ['address of overloaded function ''', S, ''' cannot be static_cast to type ''', T, '''']) :- dr_short_name(F, S).
 dr_value_text(overload_unresolved, ['reference to overloaded function could not be resolved; did you mean to call it?']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(auto_no_init(N, S), ['declaration of variable ''', N, ''' with deduced type ''', S, ''' requires an initializer']).   % C++: an `auto' with no initializer (1.6.73)
@@ -4828,7 +4829,9 @@ dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !
 dr_warn_note(_, _, _).
 %% the notes that an error brings (1.6.196): n(Line, Words), and n(decl(N, L), Words) at the declaration of N that stands before line L
 dr_eval_notes([], _).
-dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
+dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; L0 = fn(N, L), catch(dr_note_clib(F, N, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
+%% ... a function of a library header of C linkage, at its declaration there (1.6.214; cpp_set_notes/3)
+dr_note_clib(F, N, P, L) :- ( nb_current('$dr_inc_chains', Cs) -> findall(H, member(H-_, Cs), Hs0) ; Hs0 = [] ), ( catch(pp_header_files(Hs1), _, fail) -> true ; Hs1 = [] ), append(Hs0, Hs1, Hs), member(P, Hs), atom(P), P \== F, \+ sub_atom(P, _, _, _, '/c++/'), dr_file_lines(P, Ss), nth1(L, Ss, S), string_codes(S, Cs1), atom_codes(A, Cs1), once(sub_atom(A, _, _, _, N)), !.
 dr_note_place(any_decl(N, L1), F, L) :- ( findall(L0, ( catch('$cpp_fn_at'(N, _, _, _, L0), _, fail), L0 =< L1 ), Ls), Ls \== [] -> last(Ls, L) ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).   % a function's last declaration, any other name's first (1.6.214)
 dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the declaration of a name before a line
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it

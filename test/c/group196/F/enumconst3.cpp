@@ -1,0 +1,2 @@
+enum class Col : unsigned char { R = 1, G = 2, B = 4 }; constexpr Col operator|(Col a, Col b) { return Col((int)a | (int)b); } constexpr bool has(Col a, Col b) { return ((int)a & (int)b) != 0; }
+int main() { constexpr Col rg = Col::R | Col::G; static_assert(has(rg, Col::G)); static_assert(!has(rg, Col::B)); static_assert(has(rg, Col::G) && !has(rg, Col::B)); constexpr int k = 3; static_assert(has((Col)k, Col::R)); return 0; }

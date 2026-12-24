@@ -1640,7 +1640,7 @@ cpp_item(declaration(L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs]), Out) 
     cpp_init_args(I, As), ( As \== [] ; I == init([]) ), cpp_ctad_init(TN, I, As, Args), !,
     T1 = base(Q, [typedef(tmpl(TN, Args))]), ( B0 = base(Q0, [typedef(TN0)]) -> B1 = base(Q0, [typedef(tmpl(TN, Args))]) ; B1 = B0 ),
     cpp_item(declaration(L, Sto, B1, [var(N, T1, I)|Vs]), Out).
-cpp_item(declaration(L, Sto, B, Vs0), Out) :- cpp_set_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `FP p{g};', `int (&r)(int) = h;' over an overload set or a function template (1.6.214)
+cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, _, I0), Vs0), nonvar(I0), cpp_set_one(I0, _, _), nb_setval('$cpp_line', L), cpp_set_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `FP p{g};', `int (&r)(int) = h;' over an overload set or a function template (1.6.214)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, _, init([_])), Vs0), cpp_own_brace_vars(none, Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `B q{p};' (1.6.196)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- cpp_paren_list_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `N g({S{9}, 1});' (1.6.196)
 cpp_item(declaration(L, _, _, Vs0), _) :- member(var(_, T0, ctor(As)), Vs0), cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
