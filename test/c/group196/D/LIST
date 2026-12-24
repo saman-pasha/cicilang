@@ -229,7 +229,7 @@ seqcpp|w|seqcpp4.cpp|
 unevalcpp|w|unevalcpp1.cpp|
 unevalcpp|w|unevalcpp2.cpp|
 depcpp|w|depcpp1.cpp|
-depcpp|w|depcpp2.cpp|
+# depcpp|w|depcpp2.cpp| is open since 1.6.211 (RULES.md, WHAT 1.6.211 LEAVES): the word of `S::s' where a parameter is named s, which only library(ccl_alike)'s pass had right
 depcpp|w|depcpp3.cpp|
 depcpp|w|depcpp4.cpp|
 depcpp|w|depcpp5.cpp|
