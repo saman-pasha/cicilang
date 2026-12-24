@@ -302,9 +302,9 @@ cpp_mentions_scoped(T) :- compound(T), ( T = scoped(_, _) -> true ; T =.. [_|As]
 %% would drag in what this compiler cannot lower (`__int128_t') for nothing.
 cpp_use_fn(F, Ps, Name) :-
     (   '$cpp_fn'(F, _, Ps, yes, lazy(function(L, Sto, Ret, N, Ps2, V, Body))), \+ cpp_instance_done(Name), \+ cpp_making(Name)
-    ->  cpp_trace(use_fn(Name, emit)), nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),                % IN PROGRESS while it emits, NOTED after (0.69's rule, in its fourth place): noted first, an emission a candidate's check abandoned left the name behind, and the real call to `__convert_to_integral' had no declaration and no type
+    ->  cpp_trace(use_fn(Name, emit)), nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]), cpp_lib_enter(Name, plain(F), L, AL),                % IN PROGRESS while it emits, NOTED after (0.69's rule, in its fourth place): noted first, an emission a candidate's check abandoned left the name behind, and the real call to `__convert_to_integral' had no declaration and no type
         ( '$cpp_friend_in'(F, Ps, FC) -> Walk = cpp_in_class(FC, cpp_item(function(L, Sto, Ret, N, Ps2, V, Body), Items)) ; Walk = cpp_item(function(L, Sto, Ret, N, Ps2, V, Body), Items) ),   % a hidden friend's body in its class (0.112)
-        (   catch(\+ \+ cpp_as_lib(yes, ( cpp_isolated(Walk), cpp_add_instance_items(Items), cpp_declare_emitted(Items) )), E, ( nb_setval('$cpp_making', M0), throw(E) ))   % inside `\+ \+': the items go to the facts, the walk's intermediates are reclaimed
+        (   catch(\+ \+ cpp_as_lib(yes, ( cpp_isolated(Walk), cpp_add_instance_items(Items), cpp_declare_emitted(Items) )), E, ( nb_setval('$cpp_making', M0), cpp_lib_frame(E, plain(F), L, AL), throw(E) ))   % inside `\+ \+': the items go to the facts, the walk's intermediates are reclaimed
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, hdr)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) )   % never silently: the call would be emitted and the definition not, and the linker would say so
     ;   ( cpp_instance_done(Name) -> cpp_trace(use_fn(Name, done)) ; cpp_making(Name) -> cpp_trace(use_fn(Name, making)) ; '$cpp_fn'(F, _, Ps, yes, O) -> cpp_trace(use_fn(Name, origin(O))) ; cpp_c_decl_current(F, Ps), cpp_trace(use_fn(Name, no_entry)) ) ).
@@ -485,6 +485,27 @@ cpp_as_lib(Flag, Goal) :- nb_getval('$cpp_in_lib', Was), cpp_lib_depth_in(Flag, 
 cpp_lib_depth_in(yes, D0) :- !, ( nb_current('$cpp_lib_depth', D0) -> true ; D0 = 0 ), ( D0 =:= 0, nb_current('$cpp_line', PL) -> nb_setval('$cpp_prog_line', PL) ; true ), D1 is D0 + 1, nb_setval('$cpp_lib_depth', D1).
 cpp_lib_depth_in(_, none).
 cpp_lib_back(Was, D0) :- nb_setval('$cpp_in_lib', Was), ( D0 == none -> true ; nb_setval('$cpp_lib_depth', D0) ).
+%% THE ROAD OF AN ERROR OUT OF THE LIBRARY'S BODIES (1.6.214), for clang++'s place and notes: `std::make_unique<N>()' over a deleted `N()' is an error at the
+%% header's line, `unique_ptr.h:708: error: call to deleted constructor of 'N'', with a note of each instance that asked the body, `in instantiation of function template
+%% specialization 'std::make_unique<N, 0>' requested here'. Each body that the error leaves is a frame, f(What, Line, AskLine), the innermost first; no body is entered
+%% between the frames of one error, which the tick tells from an earlier error of the same words that a candidate's check took. Where the road reaches the program's
+%% statement it is noted, '$cpp_lib_err'(Word, Line, HeaderLine, Frames, Said), which the driver asks (dr_lib_error/4), Said the word with an operator's operands
+cpp_lib_enter(Name, D, L, AL) :- ( nb_current('$cpp_lib_tick', T) -> true ; T = 0 ), T1 is T + 1, nb_setval('$cpp_lib_tick', T1), nb_setval('$cpp_err_line', none), ( nb_current('$cpp_line', AL0), integer(AL0) -> AL = AL0 ; AL = 0 ),
+    (   ( nb_getval('$cpp_in_lib', yes) -> true ; cpp_lib_frame_of([f(D, L, AL)]) ) -> nb_getval('$cpp_making', [_|M0]), ( member(P, M0), atom(P) -> true ; P = none ), assertz('$cpp_lib_at'(Name, L, AL, P, D)) ; true ).   % ... and what the lowering refuses in a body, whose road is asked by its name (dr_lib_made/4)
+cpp_lib_frame(E, D, L, AL) :- ( nonvar(E), E = error(not_lowered(W0), _), nonvar(W0), nb_current('$cpp_err_line', EL0), integer(EL0) -> cpp_lib_core(W0, W), nb_getval('$cpp_lib_tick', T),
+        ( nb_current('$cpp_lib_fr', fr(W1, EL, T1, Fs0)), T1 == T, W1 =@= W -> true ; EL = EL0, Fs0 = [] ),
+        append(Fs0, [f(D, L, AL)], Fs), nb_setval('$cpp_lib_fr', fr(W, EL, T, Fs)),
+        ( nb_getval('$cpp_in_lib', no), cpp_lib_frame_of(Fs), \+ ( '$cpp_lib_err'(W9, AL, EL, Fs9, _), W9 =@= W, Fs9 =@= Fs ) -> cpp_trace(lib_err(W, AL, EL)), ( nonvar(W), W = no_operator(Op), nb_current('$cpp_lib_opnds', o(Op, Ts)), catch(cpp_lib_said(Op, Ts, Wd), _, fail) -> true ; Wd = W ), assertz('$cpp_lib_err'(W, AL, EL, Fs, Wd)) ; true )
+    ;   true ).
+cpp_lib_frame_of([f(D, _, _)|_]) :- ( ( D = fn(F, _, _) ; D = fn(F, _) ; D = plain(F) ) -> catch('$cpp_lib'(F), _, fail) ; arg(1, D, C), cpp_lib_class(C) ), !.   % the body of the error is the library's
+cpp_lib_said(_, [A, B], binary_operands(SA, SB)) :- ccl_unref(A, A1), ccl_unref(B, B1), ir_type_aka(A1, SA), ir_type_aka(B1, SB).
+cpp_lib_said(Op, [A], W) :- ccl_unref(A, A1), ir_type_aka(A1, SA), ( Op == '*' -> W = pointer_operand(indirection, SA) ; Op == '++' -> W = step_record(add, SA) ; Op == '--' -> W = step_record(sub, SA) ; W = unary_operand(SA) ).
+%% an operator's operands' types, at the refusal, whose locals are gone where the word is made
+cpp_lib_opnds(Op, As) :- ( nb_getval('$cpp_in_lib', yes), catch(cpp_lib_types(As, Ts), _, fail) -> nb_setval('$cpp_lib_opnds', o(Op, Ts)) ; true ).
+cpp_lib_types([], []).
+cpp_lib_types([A|As], [T|Ts]) :- cpp_arg_type(A, T), T \== unknown, cpp_lib_types(As, Ts).
+cpp_lib_core(instance_refused(_, W0), W) :- !, cpp_lib_core(W0, W).
+cpp_lib_core(W, W).
 cpp_lib_origin(N, Flag) :- ( '$cpp_lib'(N) -> Flag = yes ; '$cpp_nested_tmpl'(EC, _, N), cpp_lib_class(EC) -> Flag = yes ; Flag = no ).   % a MEMBER class template of a library class is the library's (0.113): transform_view's `__iterator<_Const>', checked as the program's, refused its `__parent_(std::addressof(__parent))'
 cpp_lib_class(C) :- ( '$cpp_lazy_c'(C) -> true ; '$cpp_lib'(C) -> true ; '$cpp_inst'(C, inst(N, _)), '$cpp_lib'(N) ).   % a LIBRARY class is lazy; a lazy class is not always the library's (0.127: the program's instances are lazy too, '$cpp_lazy_p')
 cpp_lib_class(C) :- '$cpp_lib_closure'(C), !.   % A CLOSURE MADE IN A LIBRARY'S WALK (0.201): a generic lambda's call operator template is instantiated where it is called, and its instance took the class's origin -- the program's, for a closure made in a free function template of a header: libc++ 18's `__pstl_transform_reduce' makes `[__transform, __reduce](auto __brick_first, auto __brick_last, _Tp __brick_init) { ... std::move(__transform) ... }', checked as the program's, `move of a non-owner'
@@ -611,10 +632,10 @@ cpp_use_member(C, Name) :- cpp_unev_off(Name),
 %% `std::vector<std::string>' lost `basic_string''s move constructor exactly so.
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
-    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
+    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]), arg(1, M, ML), ( M = method(_, _, _, MN, _, _, _) -> MK = MN ; functor(M, MK, _) ), cpp_lib_enter(Name, m(C, MK), ML, AL),
     cpp_lazy_lib(C, Lib),
     (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) )),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
-              E, ( nb_setval('$cpp_making', M0), ( cpp_lazy_typed(Name, M0, M, E) -> true ; throw(E) ) ))
+              E, ( nb_setval('$cpp_making', M0), ( cpp_lazy_typed(Name, M0, M, E) -> true ; cpp_lib_frame(E, m(C, MK), ML, AL), throw(E) ) ))
     ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, C), cpp_note_unev(Lib, Name) )
     ;   nb_setval('$cpp_making', M0), cpp_refuse(0, member_not_emitted(Name)) ).
 %% ... in an unevaluated operand its declared type is all that is asked, whatever its body does (1.6.214, cpp_typed_only/3)

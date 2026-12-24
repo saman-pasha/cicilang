@@ -1053,7 +1053,7 @@ cpp_plain_params_seq([P|Ps], [P|Qs]) :- cpp_plain_params_seq(Ps, Qs).
 cpp_this_type(C, Quals, T) :- cpp_this_type(C, Quals, [], T).
 %% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2)
 cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(volatile, Quals), nb_getval('$cpp_in_lib', no) -> Q1 = [volatile|Marks] ; Q1 = Marks ), ( memberchk(const, Quals) -> Q = [const|Q1] ; Q = Q1 ).   % a volatile method's this points to a volatile object ([class.this]/1, 1.6.152): its calls of the class's members choose the volatile overloads
-cpp_refuse(L, What) :- ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
+cpp_refuse(L, What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_line', EL) -> nb_setval('$cpp_err_line', EL) ; true ), ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
 %% a refusal at the line of the statement being walked ('$cpp_line', cpp_stmt/3), 0 outside one (0.257)
 cpp_refuse_stmt(What) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, What).
 %% A REFUSAL MET IN THE LIBRARY'S BODY OVER THE PROGRAM'S CLASS IS SAID AT THE PROGRAM'S LINE (0.258): the line of the program's
@@ -1172,12 +1172,18 @@ cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_
 %% a name of one declaration `'N' has been explicitly marked deleted here', and of a function that a call chose among its overloads `candidate function has
 %% been explicitly deleted' and a note of each other, the viable ones first. No deleted function's error had a note. They are kept by the error's kind,
 %% the name and the line, '$cpp_del_note'(Kind, Name, Line, Notes), which the driver asks (dr_deleted_say/4)
-cpp_del_note(K, S, Ns) :- ( Ns \== [], nb_getval('$cpp_in_lib', no), ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), \+ catch('$cpp_del_note'(K, S, L, _), _, fail) -> assertz('$cpp_del_note'(K, S, L, Ns)) ; true ).
-cpp_del_mark(K, C, M, G) :- ( atom(C), nb_getval('$cpp_in_lib', no), '$cpp_del_line'(C, M, Ps, L), \+ \+ G = Ps, ( M == '$ctor' -> cpp_class_bare(C, S) ; M == '$dtor' -> cpp_class_bare(C, S0), atom_concat('~', S0, S) ; M = operator(Op) -> atom_concat(operator, Op, S) ; S = M )
+cpp_del_note(K, S, Ns) :- ( Ns \== [], ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_prog_line', L), integer(L) -> true ; nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), \+ catch('$cpp_del_note'(K, S, L, _), _, fail) -> assertz('$cpp_del_note'(K, S, L, Ns)) ; true ).
+cpp_del_mark(K, C, M, G) :- ( atom(C), \+ cpp_lib_class(C), '$cpp_del_line'(C, M, Ps, L), \+ \+ G = Ps, ( M == '$ctor' -> cpp_class_bare(C, S) ; M == '$dtor' -> cpp_class_bare(C, S0), atom_concat('~', S0, S) ; M = operator(Op) -> atom_concat(operator, Op, S) ; S = M )
     -> cpp_del_note(K, S, [n(in(C, L), ['''', S, ''' has been explicitly marked deleted here'])]) ; true ).
 cpp_class_bare(C, S) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, _, _, '<') -> sub_atom(S0, 0, B, _, S1) ; S1 = S0 ), atomic_list_concat(Ps, '::', S1), last(Ps, S).
 %% ... a destructor that is not there, declared deleted or implicitly deleted by a part
 cpp_del_dtor(C) :- ( cpp_dtor_fault(C, F) -> ( F == deleted -> cpp_del_mark(use, C, '$dtor', []) ; cpp_gone_note(use, dtor, C, C) ) ; true ).
+%% ... a type's text with no scope at all, as clang names a base class there, `B<N>' of n::B<n::N>
+cpp_scopes_off(S0, S) :- ( sub_atom(S0, B, 2, A, '::') -> sub_atom(S0, 0, B, _, H), sub_atom(S0, _, A, 0, T), atom_codes(H, Hs), reverse(Hs, Rs), cpp_word_off(Rs, Rs1), reverse(Rs1, Hs1), atom_codes(H1, Hs1), atom_concat(H1, T, S1), cpp_scopes_off(S1, S) ; S = S0 ).
+cpp_word_off([C|Cs], R) :- ( C >= 97, C =< 122 ; C >= 65, C =< 90 ; C >= 48, C =< 57 ; C =:= 95 ), !, cpp_word_off(Cs, R).
+cpp_word_off(Cs, Cs).
+%% ... a class as clang names a declaration, with its arguments and no scope
+cpp_class_own_name(C, S) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, _, _, '<') -> sub_atom(S0, 0, B, _, S1), sub_atom(S0, B, _, 0, T) ; S1 = S0, T = '' ), atomic_list_concat(Ps, '::', S1), last(Ps, S2), atom_concat(S2, T, S).
 %% ... the default constructor, whose parameters are none or have defaults
 cpp_del_default(C) :- ( atom(C), '$cpp_del_line'(C, '$ctor', Ps, _), cpp_arity_fits(Ps, 0) -> cpp_del_mark(ctor, C, '$ctor', Ps) ; true ).
 cpp_del_special(C, Ref) :- ( '$cpp_del_line'(C, '$ctor', [P], _), cpp_sdecl_param(ctor, P, C, Ref) -> cpp_del_mark(ctor, C, '$ctor', [P]) ; true ).
@@ -1193,13 +1199,18 @@ cpp_del_tmpl(F, L, TPs, B, As) :- ( nb_getval('$cpp_in_lib', no), atom(F), \+ ca
     ;   true ).
 %% ... AND WHY A SPECIAL MEMBER IS IMPLICITLY DELETED (1.6.214; Sema::ShouldDeleteSpecialMember's notes): the class's own move member, else its first base or
 %% field that stops it, a chain down to the function that is declared deleted. Kinds default, copy and assign
-cpp_gone_note(K0, K, S, C) :- ( nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail) -> cpp_del_note(K0, S, Ns) ; true ).
+cpp_gone_note(K0, K, S, C) :- ( atom(C), \+ cpp_lib_class(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail) -> cpp_del_note(K0, S, Ns) ; true ).
 cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
-    '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !, dr_class_spelled(C, S).
-cpp_gone_notes(K, C, D, Ns) :- memberchk(K-W, [default-'default constructor', copy-'copy constructor', assign-'copy assignment operator', dtor-destructor]), dr_class_spelled(C, S), cpp_gone_part(C, Pl, Part, T, Q), cpp_gone_why(K, Part, T, Q, Y, Next), !,
-    ( Part = base(B) -> dr_class_spelled(B, BS), atomic_list_concat(['base class ''', BS, ''''], PS) ; Part = field(M), atomic_list_concat(['field ''', M, ''''], PS) ),
+    '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !, cpp_class_own_name(C, S).
+cpp_gone_notes(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
+cpp_gone_notes(K, C, D, Ns) :- memberchk(K-W, [default-'default constructor', copy-'copy constructor', assign-'copy assignment operator', dtor-destructor]), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), cpp_gone_why(K, Part, T, Q, Y, Next), !,
+    ( Part = base(B) -> dr_class_spelled(B, BS0), cpp_scopes_off(BS0, BS), atomic_list_concat(['base class ''', BS, ''''], PS) ; Part = field(M), atomic_list_concat(['field ''', M, ''''], PS) ),
     D1 is D - 1, cpp_gone_next(Next, D1, Ns1), Ns = [n(Pl, [W, ' of ''', S, ''' is implicitly deleted because ', PS, Y])|Ns1].
+%% ... a union's variant member, an anonymous union's in its class too, whose own special member is there and not trivial ([class.default.ctor]/2.1, [class.dtor]/7.1)
+cpp_gone_notes(K, C, _, [n(member(C, M), [W, ' of ''', S, ''' is implicitly deleted because variant field ''', M, ''' has a non-trivial ', X])]) :- memberchk(K-W-X, [default-'default constructor'-'default constructor', dtor-destructor-destructor]),
+    ( catch(cpp_class(C, cls(_, Ds, _, _, _, _)), _, fail) -> true ; ccl_tag(C, Ds) ), is_list(Ds), ( member(member(base(_, [union(anon, Ns)]), _, _), Ds), is_list(Ns) ; Ns = Ds ), member(member(T, M, _), Ns), atom(M), \+ sub_atom(M, 0, 1, _, '$'), ( K == default -> cpp_variant_default_gone(T) ; cpp_variant_dtor_kept(T) ), !, cpp_class_own_name(C, S).
+cpp_union_all_const(C) :- catch(once(ccl_resolve_type(base([], [typedef(C)]), base(_, [union(_, Ms)]))), _, fail), is_list(Ms), findall(T, ( member(member(T, N, _), Ms), atom(N) ), Ts), Ts \== [], forall(member(T, Ts), cpp_const_part(T)).
 %% the parts in their order, a field with whether the class gives it a default
 cpp_gone_part(C, base(C, B), base(B), base([], [typedef(B)]), no) :- catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B).
 cpp_gone_part(C, member(C, M), field(M), T, Q) :- ( cpp_class(C, cls(_, Ds, _, _, Df, _)) -> true ; ccl_tag(C, Ds), Df = [] ), is_list(Ds), member(member(T, M, _), Ds), atom(M), M \== anon, \+ sub_atom(M, 0, 1, _, '$'), ( ( memberchk(M-_, Df) ; memberchk(default_init(M, _), Ds) ) -> Q = yes ; Q = no ).
@@ -1212,6 +1223,9 @@ cpp_gone_why(default, Part, T, Q, Y, Next) :- ( Q == no ; Part = base(_) ), cpp_
 cpp_gone_why(copy, _, T, _, ' has a deleted copy constructor', Next) :- cpp_part_class(T, P), \+ catch(cpp_special_there(P, copy), _, fail), !, ( cpp_sdecl(P, copy_ctor, delete) -> Next = at(P, copy) ; Next = of(copy, P) ).
 cpp_gone_why(assign, _, T, _, ' has a deleted copy assignment operator', Next) :- cpp_part_class(T, P), \+ catch(cpp_assign_special(P, copy), _, fail), !, ( cpp_sdecl(P, copy_assign, delete) -> Next = at(P, assign) ; Next = of(assign, P) ).
 cpp_gone_why(K, _, T, _, ' has a deleted destructor', Next) :- K \== assign, cpp_part_class(T, P), cpp_dtor_fault(P, F), ( F == deleted -> Next = at(P, dtor) ; Next = of(dtor, P) ).
+cpp_gone_why(default, field(_), T, no, ' has a deleted default constructor', of(default, SN)) :- cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_default_gone(Ms) ; cpp_union_default_gone(Ms) ).   % a plain struct's or union's
+cpp_gone_why(K, field(_), T, _, ' has a deleted destructor', of(dtor, SN)) :- K \== assign, cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_dtor_gone(Ms) ; cpp_union_dtor_gone(Ms) ).
+cpp_part_plain(T, SN, Cls) :- catch(cpp_object_class(T, _, _, Cls), _, fail), Cls \= class(_), arg(1, Cls, SN), atom(SN).
 cpp_gone_next(none, _, []) :- !.
 cpp_gone_next(of(K, P), D, Ns) :- ( cpp_gone_notes(K, P, D, Ns) -> true ; Ns = [] ).
 cpp_gone_next(at(P, K), _, Ns) :- ( cpp_gone_line(K, P, L, S) -> Ns = [n(in(P, L), ['''', S, ''' has been explicitly marked deleted here'])] ; Ns = [] ).
