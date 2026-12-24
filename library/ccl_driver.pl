@@ -917,7 +917,7 @@ dr_macro_trace(F, Options) :-
 dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alternative tokens as written (0.228, pp_norm_toks/2)
     ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []), ( memberchk(hier, Options) -> dr_hier_begin ; true ),
     ( memberchk(deps(_, print), Options) -> dr_deps_begin(F, Options) ; nb_setval('$pp_deps', none) ),   % -M and -MM: the files that the run reads (1.6.183)
-    findall(D, ( member(D, [defs, incs]), memberchk(D, Options) ), DDs), nb_setval('$pp_dd', DDs),   % -dD and -dI (1.6.214, pp_dd/5)
+    dr_dd_set(Options),   % -dD and -dI (1.6.214, pp_dd/5)
     (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), dr_pp_thrown(F, E) ))
     ->  nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', [])
     ;   nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), fail ),
@@ -925,13 +925,15 @@ dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alterna
     nb_getval('$pp_e_fatal', Stop),   % an #include that found no file: the text, then its error (1.6.180, pp_e_stop/1)
     (   memberchk(deps(K, print), Options) -> dr_deps_text(F, K, Deps, Options, Codes)   % -M and -MM: make's rule of the file, not its text (1.6.183)
     ;   memberchk(dump_macros, Options) -> catch(pp_dump_macros(Codes), _, Codes = [])   % -dM: the macros at the file's end (1.6.126)
-    ;   ccl_pp_spell(Tokens, Codes1), ( memberchk(defs, DDs) -> pp_dd_predef(Codes0), append(Codes0, Codes1, Codes) ; Codes = Codes1 ) ),
+    ;   dr_dd_text(Tokens, Options, Codes) ),
     ( memberchk(deps(_, print), Options) -> nb_setval('$pp_warnings', []) ; catch(pp_cmdline_warns, _, true), nb_getval('$pp_e_chains', ECs), nb_setval('$dr_inc_chains', ECs), nb_setval('$dr_e_lead', last(F)), dr_pp_warnings, nb_setval('$dr_e_lead', none) ),   % -E's #warning and pragma messages, as clang's -E says them, and -M's none (1.6.184)
     (   memberchk(deps(_, print), Options), memberchk(dep_file(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )   % ... to -MF's file
     ;   memberchk(out(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )
     ;   memberchk(deps(_, print), Options), Stop \== none -> true   % ... and no rule where a file was not found, as clang's
     ;   atom_codes(A, Codes), write(A) ),
     ( Stop == none -> true ; dr_pp_thrown(F, Stop) ).
+dr_dd_set(Options) :- findall(D, ( member(D, [defs, incs]), memberchk(D, Options) ), DDs), nb_setval('$pp_dd', DDs).
+dr_dd_text(Tokens, Options, Codes) :- ccl_pp_spell(Tokens, Codes1), ( memberchk(defs, Options) -> pp_dd_predef(Codes0), append(Codes0, Codes1, Codes) ; Codes = Codes1 ).
 %% the preprocessor's own throw, at the -E file's line (1.6.24): `fatal error: 'nope.h' file not found' and `expected
 %% "FILENAME" or <FILENAME>', as the build's words
 dr_pp_thrown(_, pp_fatal(0, M)) :- nb_current('$ccl_preincludes', [_|_]), !, throw(error(pp_fatal(M), here('<built-in>', 1))).   % -include's and -imacros's file under -E, at clang's place (1.6.178)
@@ -960,11 +962,12 @@ dr_deps_after(F, Options) :- memberchk(deps(K, file), Options), \+ memberchk(dep
     (   dr_deps_pass(F, Options, Deps) -> dr_deps_text(F, K, Deps, Options, Codes), catch(write_file_from_codes(DF, Codes), _, true)
     ;   catch(delete_file(DF), _, true) ).
 dr_deps_after(_, _).
-dr_deps_pass(F, Options, Deps) :-
+dr_deps_pass(F, Options, Deps) :- dr_pp_pass(F, Options, _, Deps).
+dr_pp_pass(F, Options, Tokens, Deps) :-
     ( nb_current('$pp_warnings', W0) -> true ; W0 = [] ), ( nb_current('$pp_e_top', T0) -> true ; T0 = none ),
     ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []),
     dr_deps_begin(F, Options),
-    ( catch(ccl_pp_file(F, _, _), E, true) -> true ; E = failed ),
+    ( catch(ccl_pp_file(F, Tokens, _), E, true) -> true ; E = failed ),
     dr_deps_end(Deps), nb_getval('$pp_e_fatal', Stop),
     nb_setval('$pp_spelled_out', no), nb_setval('$pp_e_top', T0), nb_setval('$pp_e_fatal', none), nb_setval('$pp_warnings', W0),
     var(E), Stop == none.
@@ -1593,7 +1596,9 @@ dr_cxx_ir_write(P, IR) :- ccl_sum_dir(SD), atomic_list_concat(['mkdir -p \'', SD
 dr_ll(F, Options, Flags, Objs, Objs1) :-
     nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say, read_file_to_codes(F, Cs), atom_codes(IR, Cs),
     ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) ).
-dr_emit(F, IR, Options, Flags, Objs, Objs1) :-
+dr_emit(F, IR, Options, Flags, Objs, Objs1) :- memberchk(save_temps(W), Options), !, dr_save_temps(W, F, IR, Options, Flags), dr_emit_(F, IR, Options, Flags, Objs, Objs1).
+dr_emit(F, IR, Options, Flags, Objs, Objs1) :- dr_emit_(F, IR, Options, Flags, Objs, Objs1).
+dr_emit_(F, IR, Options, Flags, Objs, Objs1) :-
     (   memberchk(syntax_only, Options) -> Objs = Objs1
     ;   memberchk(emit_llvm, Options) -> dr_out(F, Options, ll, Out), dr_say(['write ', Out]), atom_codes(IR, Cs), write_file_from_codes(Out, Cs), Objs = Objs1
     ;   memberchk(assembly, Options) -> dr_out(F, Options, s, Out), dr_say(['assemble ', Out]), dr_compile(F, IR, Out, ['-S'|Flags]), Objs = Objs1
@@ -1604,6 +1609,7 @@ dr_emit(F, IR, Options, Flags, Objs, Objs1) :-
 %% this compiler does not (no LLVM binary: the owner's rule). So under -g on a Mac a source's object outlives the build, in the
 %% user's cache as the store is (~/.cicilang/objects/<fold>-<fold>/<stem>-<fold>.o, keyed by the output's absolute path and the
 %% source's), each build of the same program writing it again; anywhere else, and without -g, it is a temporary file
+dr_link_obj(F, Options, Out) :- memberchk(save_temps(W), Options), !, dr_temp_name(W, F, o, Options, Out).
 dr_link_obj(F, Options, Out) :-
     (   ( memberchk(debug, Options) ; memberchk(debug(_), Options) ), catch(pp_os(darwin), _, fail)
     ->  ( memberchk(out(O), Options) -> true ; O = 'a.out' ), dr_abs_path(O, AO), atom_codes(AO, OCs), dr_fold(OCs, 7, 131, S1), dr_fold(OCs, 13, 137, S2),
@@ -1613,6 +1619,15 @@ dr_link_obj(F, Options, Out) :-
         dr_basename(F, Base), dr_stem(Base, Stem),
         atomic_list_concat([Dir, '/', Stem, '-', S3, '.o'], Out)
     ;   tmp_file(cicilang, T), atom_concat(T, '.o', Out) ).
+%% -save-temps, =cwd AND =obj (1.6.214; clang's driver): the build's steps kept in files named after the source, in the working directory or
+%% beside -o's file: the preprocessed text, `m.i' or `m.ii', the assembly, `m.s', and the link's object, `m.o'; the IR is LLVM's text, `m.ll',
+%% where clang keeps its bitcode, `m.bc'. It was refused by name
+dr_save_temps(W, F, IR, Options, Flags) :-
+    ( dr_ext(F, ll) -> true ; ( ccl_lang(cpp) -> X = ii ; X = i ), dr_temp_name(W, F, X, Options, PI), dr_dd_set(Options), ( dr_pp_pass(F, Options, Ts, _) -> dr_dd_text(Ts, Options, Cs), write_file_from_codes(PI, Cs) ; true ), nb_setval('$pp_dd', []) ),
+    (   memberchk(syntax_only, Options) -> true
+    ;   ( memberchk(emit_llvm, Options) -> true ; dr_temp_name(W, F, ll, Options, PL), atom_codes(IR, IC), write_file_from_codes(PL, IC) ),
+        ( ( memberchk(emit_llvm, Options) ; memberchk(assembly, Options) ) -> true ; dr_temp_name(W, F, s, Options, PS), dr_compile(F, IR, PS, ['-S'|Flags]) ) ).
+dr_temp_name(W, F, X, Options, P) :- dr_basename(F, B), dr_stem(B, S), atomic_list_concat([S, '.', X], N), ( W == obj, memberchk(out(O), Options), sub_atom(O, _, _, _, '/') -> file_directory_name(O, D), atomic_list_concat([D, '/', N], P) ; P = N ).
 dr_compile(F, IR, Out, Flags) :- dr_catch(cicilang_compile(IR, Out, Flags), E, (dr_report(F, E), fail)).
 %% the output name: -o, else the input's basename with the new extension, in the working directory. THE BASENAME LOSES ITS LAST
 %% SUFFIX, WHATEVER IT IS (1.6.165), as clang's: `cicilang++ -c a.cpp' wrote `a.cpp.o', and -S and -emit-llvm `a.cpp.s' and

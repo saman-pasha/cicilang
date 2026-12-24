@@ -112,3 +112,6 @@ wuninit|l|wuninit3.c|-Wsometimes-uninitialized
 wprec|l|wprec1.c|-Wall
 wprec|l|wprec1.c|
 wstrz|l|wstrz1.c|-Wextra
+savet|r|savet1.c|-save-temps=obj -dD
+savet|r|savet1.c|-save-temps=obj -dD -DSV_CMD=3 -O1
+hier|w|savet1.c|-H
