@@ -45,7 +45,7 @@ dr_arch_known(A) :- memberchk(A, [x86_64, x86_64h, arm64, arm64e]), !.
 dr_arch_known(A) :- dr_arch_32(A).
 dr_arch_32(A) :- memberchk(A, [i386, arm64_32, armv4t, armv5, armv6, armv6m, armv7, armv7em, armv7k, armv7m, armv7s]).
 dr_drive(Inputs, Options) :-
-    dr_setup(Options, Flags), nb_setval('$ccl_children', opts(Options)),   % a cold library header read by a process of its own (0.188)
+    nb_setval('$dr_tmps', []), dr_setup(Options, Flags), nb_setval('$ccl_children', opts(Options)),   % a cold library header read by a process of its own (0.188)
     dr_mj_write(Options),   % the compilation database's entries (1.6.185)
     dr_sdk_words(Options),   % the SDK's words of a Darwin target (1.6.173)
     (   nb_getval('$dr_errors', N0), N0 > 0 -> Objects = []     % A FLAG'S ERROR STOPS THE BUILD (1.6.48), as clang's driver stops: an unknown triple, a CPU flag
@@ -59,6 +59,7 @@ dr_drive(Inputs, Options) :-
         findall(F, ( member(link(F), Options), \+ dr_link_dropped(F) ), LinkFlags0), dr_rtlib_link(Options, RtFs), append(LinkFlags0, RtFs, LinkFlags),   % ... and the runtime library's (1.6.185)   % ... a Darwin version's flag none of a link on Linux, which gcc's cc refuses (1.6.174)
         dr_say(['link ', Out]),
         dr_catch(cicilang_link(Objects, LinkFlags, Out), E, dr_report(Out, E)) ),
+    dr_tmps_drop,
     nb_getval('$dr_errors', N1),
     ( N1 =:= 0 -> write('cicilang: ok') ; write('cicilang: '), write(N1), write(' error(s)') ), nl.
 %% A COMPILATION DATABASE'S ENTRY A FILE (1.6.185; clang's -MJ, its Driver's dumpCompilationDatabase): `{ "directory": D, "file": F,
@@ -1656,7 +1657,11 @@ dr_link_obj(F, Options, Out) :-
         dr_abs_path(F, AF), atom_codes(AF, FCs), dr_fold(FCs, 7, 131, S3),
         dr_basename(F, Base), dr_stem(Base, Stem),
         atomic_list_concat([Dir, '/', Stem, '-', S3, '.o'], Out)
-    ;   tmp_file(cicilang, T), atom_concat(T, '.o', Out) ).
+    ;   tmp_file(cicilang, T), atom_concat(T, '.o', Out), nb_getval('$dr_tmps', Ts), nb_setval('$dr_tmps', [Out|Ts]) ).
+%% THE TEMPORARY OBJECTS GO WITH THE RUN (1.6.218; clang's driver, whose temporary files end with it): each object that a build made for
+%% its link alone is deleted after the link, after a link that failed too and where another file's error left no link. Until then each
+%% build of a program left one in /tmp for good, 36,000 of them on the box that ran the Not done list's probes
+dr_tmps_drop :- nb_getval('$dr_tmps', Ts), forall(( member(T, Ts), exists_file(T) ), catch(delete_file(T), _, true)), nb_setval('$dr_tmps', []).
 %% -save-temps, =cwd AND =obj (1.6.214; clang's driver): the build's steps kept in files named after the source, in the working directory or
 %% beside -o's file: the preprocessed text, `m.i' or `m.ii', the assembly, `m.s', and the link's object, `m.o'; the IR is LLVM's text, `m.ll',
 %% where clang keeps its bitcode, `m.bc'. It was refused by name
