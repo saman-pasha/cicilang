@@ -5850,7 +5850,7 @@ ir_arith_ins(Op, T, LL, A, B, V) :- ir_arith_op(Op, T, LL, Ins), ir_fresh(V), ir
 %% first, then the right one's; `x - a * b' negates the product's operand and `a * b - x' x. The products of the expression are kept
 %% by their value's name ('$ir_fmuls'), so that one stored in an object, whose load has another name, is none; one of two constants
 %% clang folds first. -ffp-contract=off writes none, and =fast the flag `contract' in place of the call (ir_fmf/1)
-ir_fmul_note(V, LL, A, B) :- ( ir_fmuladd_ll(LL, _), \+ ( ir_fp_text(A), ir_fp_text(B) ), \+ ccl_fopt(contract, off), \+ ccl_fopt(contract, fast) -> ( nb_current('$ir_fmuls', Ms) -> true ; Ms = [] ), ( Ms = [M1|_] -> Ms1 = [M1] ; Ms1 = [] ), nb_setval('$ir_fmuls', [fmul(V, A, B)|Ms1]) ; true ).
+ir_fmul_note(V, LL, A, B) :- ( ir_fmuladd_ll(LL, _), \+ ( ir_fp_text(A), ir_fp_text(B) ), \+ ccl_fopt(contract, off), \+ ccl_fopt(contract, fast), \+ ir_strict_fp(_) -> ( nb_current('$ir_fmuls', Ms) -> true ; Ms = [] ), ( Ms = [M1|_] -> Ms1 = [M1] ; Ms1 = [] ), nb_setval('$ir_fmuls', [fmul(V, A, B)|Ms1]) ; true ).
 ir_fmuladd_ll(float, f32).
 ir_fmuladd_ll(double, f64).
 ir_fmuladd_ll(x86_fp80, f80).
@@ -9395,6 +9395,8 @@ ir_vm_typedefs([V|Vs], [V|Vs1]) :- ir_vm_typedefs(Vs, Vs1).
 ir_locals([], _).
 ir_locals([V|Vs], Sto) :- V = var(_, _, I), compound(I), I = init(_), \+ nb_current('$ir_xroot', in), !, ir_ca_root(ir_locals([V], Sto)), ir_locals(Vs, Sto).   % a braced list is one full expression (1.6.112)
 ir_locals([var(N, T, none)|_], Sto) :- \+ ccl_lang(cpp), atom(N), \+ memberchk(Sto, [extern, static]), catch(ir_const_init_warn(T), _, fail), fail.
+ir_locals([var(N, T, none)|Vs], Sto) :- ccl_fopt(autoinit, K), \+ memberchk(Sto, [extern, static, register, '$autoinit']), \+ ir_gattr_any(N, T, uninitialized), !,
+    ir_locals([var(N, T, none)], '$autoinit'), ( ir_local_loc(N, loc(A, T1)), atom(A), \+ sub_atom(A, 0, 1, _, '@') -> ir_auto_init(K, A, T1) ; true ), ir_locals(Vs, Sto).
 ir_locals([var(N, T00, Init)|Vs], Sto) :-
     ir_xvar(N), ccl_resolve_type(T00, T10), ( T10 \= base(_, _), ir_is_vm(T10) -> ir_vm_eval(T10, T1), T = T1 ; T1 = T10, T = T00 ),   % a variably modified type's bounds, evaluated here once (1.6.196)
     (   ( T1 = ref(_, _) ; T1 = rref(_, _) )                             % C++: a reference, bound once to an address
@@ -9428,6 +9430,28 @@ ir_locals([var(N, T00, Init)|Vs], Sto) :-
         nb_getval('$ir_reg', K), K1 is K + 1, nb_setval('$ir_reg', K1), ir_reg_name(N, RN), atomic_list_concat(['%', RN, '.', K1], Addr),
         ir_alloca_typed(Addr, ST), ir_local(N, ST, Addr), ir_io_check(N, ST, Init, Init1), ir_init_as(variable, ir_init(Addr, ST, Init1)) ),   % an item that a later one overrides (1.6.115)
     ir_locals(Vs, Sto).
+%% -ftrivial-auto-var-init=zero AND =pattern (1.6.214; clang's emitZeroOrPatternForAutoVarInit): an automatic object declared with no
+%% initializer is given zero bytes, or a pattern, where its declaration is reached -- each byte 0xAA and a floating object's bits all
+%% ones, a union's by its storage's member --, but one marked `uninitialized'. The flag was taken and the object held the stack's bytes
+ir_auto_init(K, A, T) :- T = arr(_, _), ir_has_vla(T), !, ir_vla_bytes(T, N), ( K == zero -> B = 0 ; ir_auto_fp(T) -> B = -1 ; B = -86 ), ir_auto_fill(A, B, N).
+ir_auto_init(K, A, T) :- ccl_size_of(T, N), integer(N), N > 0, !, ( K == zero -> ir_auto_fill(A, 0, N) ; ir_auto_fp(T) -> ir_auto_fill(A, -1, N) ; ir_auto_fill(A, -86, N), findall(at(O, S), ir_auto_fps(T, 0, O, S), Os), ir_auto_fp_fill(Os, A) ).
+ir_auto_init(_, _, _).
+ir_auto_fill(A, B, N) :- ir_note_extern('llvm.memset.p0.i64', raw('declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)')), ir_ins(['call void @llvm.memset.p0.i64(ptr ', A, ', i8 ', B, ', i64 ', N, ', i1 false)']).
+ir_auto_fp_fill([], _).
+ir_auto_fp_fill([at(O, S)|Os], A) :- ir_fresh(P), ir_ins([P, ' = getelementptr i8, ptr ', A, ', i64 ', O]), ir_auto_fill(P, -1, S), ir_auto_fp_fill(Os, A).
+%% a type of floating objects alone, with no byte beside them
+ir_auto_fp(T) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ir_auto_fp(E) ; \+ T1 = ptr(_, _), ir_type(T1, LL), ( memberchk(LL, [float, double, half, fp128]) -> true ; ir_complex_ll(LL), ir_complex_elem(LL, EL), memberchk(EL, [float, double, half, fp128]) ) ), !.
+%% the floating objects in a type, each with its offset and its bytes
+ir_auto_fps(T, O0, O, S) :- ccl_resolve_type(T, T1),
+    (   T1 = arr(NE, E) -> ccl_const_eval(NE, N), ccl_size_of(E, ES), N1 is N - 1, ( ir_auto_fp(E) -> O = O0, S is N * ES ; once(ir_auto_fps(E, 0, _, _)), between(0, N1, I), O1 is O0 + I * ES, ir_auto_fps(E, O1, O, S) )
+    ;   ir_auto_fp(T1) -> O = O0, ccl_size_of(T1, S)
+    ;   T1 = ptr(_, _) -> fail
+    ;   ir_type(T1, LL), LL == x86_fp80 -> O = O0, S = 10
+    ;   T1 = base(_, [union(_, _)]) -> ccl_members_of(T1, Ms), ir_auto_union(Ms, none, 0, 0, MT), MT \== none, ir_auto_fps(MT, O0, O, S)
+    ;   ccl_members_of(T1, Ms), is_list(Ms), ccl_members_layout(Ms, Lays, _, _), member(lay(_, MT, MO, none), Lays), O1 is O0 + MO, ir_auto_fps(MT, O1, O, S) ).
+ir_auto_union([], MT, _, _, MT).
+ir_auto_union([member(T, _, _)|Ms], T0, A0, S0, MT) :- ccl_size_align(T, S, A), !, ( ( A > A0 ; A =:= A0, S > S0 ) -> ir_auto_union(Ms, T, A, S, MT) ; ir_auto_union(Ms, T0, A0, S0, MT) ).
+ir_auto_union([_|Ms], T, A, S, MT) :- ir_auto_union(Ms, T, A, S, MT).
 ir_has_vla(arr(NE, E)) :- ( \+ ccl_const_eval(NE, _) -> true ; ir_has_vla(E) ).
 %% A FUNCTION AND AN `extern' OBJECT THAT A BLOCK DECLARES ARE IN SCOPE THERE (1.6.14; C17 6.2.1/4, 6.2.2/4, 6.7/7): the
 %% name answers a call or a use in the block, by the file's own symbol -- `int k(int); k(1);' was `call to undeclared
@@ -10364,6 +10388,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
 %% THE FLAGS THAT MARK A FUNCTION'S INSTRUCTIONS (1.6.214): the fast-math flags on each floating operation, as clang's builder writes
 %% them -- `fast' where -ffast-math's seven stand, else each by its own flag, `nnan ninf' of -ffinite-math-only --, and no
 %% `inbounds' under -fwrapv-pointer, whose addresses wrap. A line at a time, and none where the build has no such flag
+ir_flag_lines(B0, B) :- ir_strict_fp(X), !, maplist(ir_strict_line(X), B0, B).
 ir_flag_lines(B0, B) :- nb_current('$ccl_fopts', [_|_]), ir_fmf(F), ( ccl_fopt(ptrwrap, yes) -> W = yes ; W = no ), ( F \== '' ; W == yes ), !, maplist(ir_flag_line(F, W), B0, B).
 ir_flag_lines(B, B).
 ir_flag_line(F, W, L0, L) :- atom(L0), sub_atom(L0, 0, 3, _, '  %'), sub_atom(L0, I, 3, _, ' = '), !, J is I + 3, sub_atom(L0, J, _, 0, R), sub_atom(L0, 0, J, _, H),
@@ -10378,6 +10403,7 @@ ir_flag_line(_, _, L, L).
 ir_fn_flag_attrs(N, T, A0, A) :- nb_current('$ccl_fopts', [_|_]), !,
     findall(W, ( ccl_fopt(ssp, L), L > 0, \+ ir_gattr_any(N, T, no_stack_protector), nth1(L, [' ssp', ' sspstrong', ' sspreq'], W)
                ; ccl_fopt(nullvalid, yes), W = ' null_pointer_is_valid'
+               ; ir_strict_fp(_), W = ' strictfp'
                ; ccl_fopt(frame, all), A0 == '', W = ' "frame-pointer"="all"'
                ; ccl_fopt(fnattr(_), W0), atom_concat(' ', W0, W) ), Ws),
     atomic_list_concat([A0|Ws], A).
@@ -10392,6 +10418,25 @@ ir_instrumented(N, T, Nk, B0, B) :- ccl_fopt(instrument, yes), Nk == no, \+ ir_g
     findall(L, ( member(L0, B0), ( atom(L0), sub_atom(L0, 0, 6, _, '  ret ') -> ( L = X ; L = L0 ) ; L = L0 ) ), B1),
     B = ['  %cyg.ra = call ptr @llvm.returnaddress.p0(i32 0)', E|B1].
 ir_instrumented(_, _, _, B, B).
+%% -frounding-math AND -ffp-exception-behavior= (1.6.214; C17 7.6.1, clang's constrained floating point): the rounding mode is the run
+%% time's, so no operation is folded or moved past a call of fesetround -- each is LLVM's `llvm.experimental.constrained' one, with the
+%% round.dynamic and the exceptions' behaviour, and the function `strictfp'. The flags were taken, and `1.0 / 3.0' after
+%% `fesetround(FE_UPWARD)' was rounded to nearest at -O1
+ir_strict_fp(X) :- ( ccl_fopt(fpexcept, X0), X0 \== ignore -> X = X0 ; ccl_fopt(rounding, yes) -> X = ignore ).
+ir_strict_line(X, L0, L) :- atom(L0), sub_atom(L0, 0, 3, _, '  %'), sub_atom(L0, I, 3, _, ' = '), !, J is I + 3, sub_atom(L0, J, _, 0, R), sub_atom(L0, 0, J, _, H),
+    ( ir_dbg_apart(R, R1, D), ir_strict_ins(R1, X, R2) -> atomic_list_concat([H, R2, D], L) ; L = L0 ).
+ir_strict_line(_, L, L).
+ir_dbg_apart(R, R1, D) :- ( sub_atom(R, B, _, _, ', !dbg !') -> sub_atom(R, 0, B, _, R1), sub_atom(R, B, _, 0, D) ; R1 = R, D = '' ).
+ir_strict_ins(R, X, L) :- atomic_list_concat([Op|Ws], ' ', R), ir_strict_op(Op, Ws, X, Nm, RT, As), !,
+    findall(P, ( member(A, As), ( A = T-V -> atomic_list_concat([T, ' ', V], P) ; atomic_list_concat(['metadata !"', A, '"'], P) ) ), Ps), atomic_list_concat(Ps, ', ', PT),
+    findall(T, ( member(A, As), ( A = T0-_ -> T = T0 ; T = metadata ) ), Ts), atomic_list_concat(Ts, ', ', TT), atomic_list_concat(['declare ', RT, ' @', Nm, '(', TT, ')'], D), ir_note_extern(Nm, raw(D)),
+    atomic_list_concat(['call ', RT, ' @', Nm, '(', PT, ') strictfp'], L).
+ir_strict_op(Op, [T, A0, B], X, N, T, [T-A, T-B, 'round.dynamic', E]) :- memberchk(Op, [fadd, fsub, fmul, fdiv, frem]), ir_strict_ll(T, S), atom_concat(A, ',', A0), atom_concat('fpexcept.', X, E), atomic_list_concat(['llvm.experimental.constrained.', Op, '.', S], N).
+ir_strict_op(fcmp, [C, T, A0, B], X, N, i1, [T-A, T-B, C, E]) :- ir_strict_ll(T, S), atom_concat(A, ',', A0), atom_concat('fpexcept.', X, E), ( memberchk(C, [olt, ole, ogt, oge]) -> K = fcmps ; K = fcmp ), atomic_list_concat(['llvm.experimental.constrained.', K, '.', S], N).
+ir_strict_op(Op, [T, A, to, U], X, N, U, [T-A|Ms]) :- memberchk(Op, [fptrunc, fpext, sitofp, uitofp, fptosi, fptoui]), ir_strict_tll(T, S), ir_strict_tll(U, V), atom_concat('fpexcept.', X, E),
+    ( memberchk(Op, [fptrunc, sitofp, uitofp]) -> Ms = ['round.dynamic', E] ; Ms = [E] ), atomic_list_concat(['llvm.experimental.constrained.', Op, '.', V, '.', S], N).
+ir_strict_ll(T, S) :- memberchk(T-S, [float-f32, double-f64, x86_fp80-f80, fp128-f128, half-f16]).
+ir_strict_tll(T, S) :- ( ir_strict_ll(T, S) -> true ; ir_bits(T, _), S = T ).
 ir_fmf(F) :- findall(W, ( member(K-V-W, [assoc-yes-reassoc, nans-no-nnan, infs-no-ninf, szero-no-nsz, recip-yes-arcp, contract-fast-contract, afn-yes-afn]), ccl_fopt(K, V), ( W == reassoc -> ccl_fopt(szero, no), ccl_fopt(trapping, no) ; true ) ), Ws),
     ( length(Ws, 7) -> F = fast ; atomic_list_concat(Ws, ' ', F) ).
 %% THE BASE OBJECT'S CONSTRUCTOR AND DESTRUCTOR OF A CLASS WITH NO VIRTUAL BASE (1.6.147): `C2' and `D2' are aliases of the

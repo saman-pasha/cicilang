@@ -179,7 +179,7 @@ dr_setup(Options, Flags) :-
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
     forall(member(c_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c\' input as \'c++\' when in C++ mode, this behavior is deprecated'])),   % A .c INPUT OF cicilang++ (1.6.186): clang++'s driver word, an input each; -x c++ before it says none
-    dr_opt_words(Options),
+    dr_opt_words(Options), dr_other_words(Options), dr_fflag_words(Options), dr_link_words(Options),   % the words of the flags (1.6.214), after the -W flags are read
     dr_deploy_say(Options),   % the words of a Darwin version's flags (1.6.174, dr_deploy_target/2), after the -W flags are read
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
     dr_rtlib_flags(Options),   % the runtime library (1.6.185)
@@ -304,18 +304,36 @@ dr_cpu_other_flags(_).
 %% one letter from it, `; did you mean '-fwrapv'?'; a value that its flag does not take is `unsupported argument'; and one of another
 %% machine's `unsupported option'. Every -f flag was accepted, a misspelled one among them, and none but a few did a thing
 dr_fflags(Options) :- memberchk(flags(Fs), Options), Fs \== [], catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
-    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none), dr_fflag_words(Fs).
+    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none).
 dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none).
-dr_fflag_words([]).
-dr_fflag_words([F|Fs]) :- ( dr_fflag_word(F) -> true ; true ), dr_fflag_words(Fs).
+dr_fflag_words(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> forall(member(F, Fs), ( dr_fflag_word(F) -> true ; true )), dr_fflag_sanitize(Fs) ; true ).
+dr_fflag_word(F) :- ccl_fflag_unused(F), !, dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', F, '\'']).
 dr_fflag_word(F) :- ccl_fflag_refused(F, W), !, dr_report(cicilang, error(flag_not_done(F, W), cicilang)).
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), \+ dr_x86_flag(F, _), catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, N, Form), Form \== sep, dr_flag_foreign(F, N), !.
 dr_fflag_word(F) :- ccl_fflag_settings(F, _), !.
 dr_fflag_word(F) :- ccl_fflag_plain(F), !.
+dr_fflag_word(F) :- member(P, ['-fcf-protection=', '-fvisibility=']), atom_concat(P, V, F), !, write('error: invalid value \''), write(V), write('\' in \''), write(F), write('\''), nl, dr_error_silent.
+dr_fflag_word(F) :- member(P, ['-fexec-charset=', '-finput-charset=']), atom_concat(P, V, F), !, ( downcase_atom(V, 'utf-8') -> true ; dr_report(cicilang, error(invalid_value(V, F), cicilang)) ).
 dr_fflag_word(F) :- ccl_fflag_val(P, _, _), atom_concat(P, V, F), !, dr_report(cicilang, error(unsupported_argument(V, P), cicilang)).
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), dr_cpu_x86, dr_x86_flag(F, _), !.
 dr_fflag_word(F) :- catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, _, _), !.
 dr_fflag_word(F) :- ( dr_flag_near(F, N) -> true ; N = none ), dr_report(cicilang, error(unknown_flag(F, N), cicilang)).
+%% A FLAG THAT IS NO -f OR -m FLAG AND THAT THE COMMAND KNOWS NOT (1.6.214): clang's `unknown argument' where clang knows it not either,
+%% else refused by name, `not lowered yet: -emit-ast, a flag of clang's'. Each was `unknown argument', clang's own flags among them
+dr_other_words(Options) :- findall(F, member(other(F), Options), Fs), Fs \== [], catch(ensure_loaded(library(ccl_flags)), _, fail), !,
+    forall(member(F, Fs), ( dr_flag_known(F, _, _) -> dr_report(cicilang, error(flag_not_done(F, 'a flag of clang\'s'), cicilang)) ; ( dr_flag_near(F, N) -> true ; N = none ), dr_report(cicilang, error(unknown_flag(F, N), cicilang)) )).
+dr_other_words(_).
+%% THE LINK'S FLAGS IN A BUILD THAT LINKS NOT (1.6.214; clang's Driver, -Wunused-command-line-argument): what the linker reads as an
+%% input, `-lm: 'linker' input unused', the inputs first, and the others, `argument unused during compilation: '-s''
+dr_link_words(Options) :- dr_no_link(Options), \+ memberchk(qunused, Options), !,
+    forall(member(lkflag(input, T), Options), dr_driver_warn('unused-command-line-argument', [T, ': \'linker\' input unused'])),
+    forall(member(lkflag(unused, T), Options), dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', T, '\''])).
+dr_link_words(_).
+dr_error_silent :- nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1).
+%% ... the sanitizers that the flags leave on, refused by name: a program that asks for the check is not built without it
+dr_fflag_sanitize(Fs) :- findall(S, ( member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), \+ ccl_sanitizer(S) ), Bad),
+    forall(member(S, Bad), dr_report(cicilang, error(unsupported_argument(S, '-fsanitize='), cicilang))),
+    (   Bad == [], ccl_sanitizers(Fs, Ss), Ss \== [] -> atomic_list_concat(Ss, ',', T), atom_concat('-fsanitize=', T, F), dr_report(cicilang, error(flag_not_done(F, 'a check at run time'), cicilang)) ; true ).
 %% ... a -m flag of another machine's
 dr_flag_foreign(F, N) :- catch(ccl_flag_not_for(N, Ss), _, fail), dr_flag_system(S), memberchk(S, Ss), !, ( dr_flag_said(F) -> true ; dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option(N, T), cicilang)) ).
 %% a flag of clang's by its name, or by the start of one that takes its value in the same word
@@ -2678,6 +2696,7 @@ dr_diag(F, tos_os(O, A), _) :- !, dr_error(F, 0, ['invalid OS value \'', O, '\' 
 dr_diag(F, env_conflict(A, B), _) :- !, dr_error(F, 0, ['conflicting deployment targets, both \'', A, '\' and \'', B, '\' are present in environment']).
 dr_diag(F, vmin_missing(A), _) :- !, dr_error(F, 0, ['missing version number in \'', A, '\'']).
 dr_diag(F, flag_not_done(O, W), _) :- !, dr_error(F, 0, ['not lowered yet: ', O, ', ', W]).   % a flag that changes the program and is not done (1.6.214, dr_fflag_words/1)
+dr_diag(F, invalid_value(V, O), _) :- !, dr_error(F, 0, ['invalid value \'', V, '\' in \'', O, '\'']).
 dr_diag(F, unknown_flag(O, none), _) :- !, dr_error(F, 0, ['unknown argument: \'', O, '\'']).
 dr_diag(F, unknown_flag(O, N), _) :- !, dr_error(F, 0, ['unknown argument \'', O, '\'; did you mean \'', N, '\'?']).
 dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).

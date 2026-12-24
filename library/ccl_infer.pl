@@ -1673,6 +1673,7 @@ ccl_offset_member_of(R, N, MT, MO) :- ccl_members_of(R, Ms), ( R = base(_, [unio
     ; member(lay(A, AT, AO, _), Lays), ccl_anon_member(A), ccl_resolve_type(AT, AR), ccl_offset_member_of(AR, N, MT, O2), MO is AO + O2 ), !.
 ccl_offset_member_of(R, '$base', MT, 0) :- ccl_members_of_(R, Ms), memberchk(vbase_ref('$base', MT, _), Ms), \+ memberchk(virtual_base_of(_), Ms), !.   % A NEARLY EMPTY PRIMARY VIRTUAL BASE, `$base' of no storage, lies at the COMPLETE object's own address (0.235; the Itanium ABI 2.4 II.1b) -- the tables that name its sub-objects are the complete object's: `C5 : virtual C4' over a nearly empty C4 refused `global_init(offsetof(C5, $base.$base))' for C4's construction table. Not in a base-variant form, where the complete object claims it (cpp_vbase_loc/3): such a table is refused by name still
 ccl_anon_member(A) :- atom(A), sub_atom(A, 0, _, _, '$anon'), !.
+ccl_long_double(K) :- ccl_fopt(ldbl, B), !, ( B =:= 64 -> K = double ; K = quad ).   % -mlong-double-64's and -mlong-double-128's, x86's (1.6.214)
 ccl_long_double(K) :- nb_current('$ccl_ldbl', K0), !, K = K0.
 ccl_long_double(K) :- ( once(catch(pp_arch(A), _, fail)) -> true ; A = x86_64 ),   % the target's (0.131): an IEEE quad on Linux aarch64, a double on Apple's arm64, x87's on x86-64
     ( A == arm64, once(catch(pp_os(linux), _, fail)) -> K0 = quad ; A == arm64 -> K0 = double ; K0 = x87 ), nb_setval('$ccl_ldbl', K0), K = K0.
