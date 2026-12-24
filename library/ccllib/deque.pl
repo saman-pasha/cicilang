@@ -124,6 +124,10 @@ ccllib_deque_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, i
 %% a function's C text by its name
 %% -- the capacity. __grow makes room for n more elements: the ring grows in its place (realloc), and the part of it
 %%    that went round the old end is put after it
+% C++'s `deque<int> v(3)' and `v(3, 7)' (1.6.214; the reader's counted `_of', ccl_ctor_value/4): so many elements, zero or a copy of
+% the one given
+ccllib_deque_fn(of1, "@N @{N}_of1(size_t n) { @N r = {0}; @{N}_resize(&r, n); return r; }").
+ccllib_deque_fn(of2, "@N @{N}_of2(size_t n, @T x) { @N r = {0}; @{N}_resize3(&r, n, x); return r; }").
 ccllib_deque_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_deque_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_deque_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(@T); }").

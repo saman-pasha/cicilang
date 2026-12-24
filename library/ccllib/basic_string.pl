@@ -187,6 +187,18 @@ ccllib_string_fn(copy4, "size_t @{N}_copy4(const @N *v, char *to, size_t n, size
 }").
 %% -- a string made: of a text of C (C's literal and C++'s), of a view (0.295: `string s = v;', where C++ writes
 %% `std::string s(v)'), a copy, a part, a list literal's characters
+%% -- of a text and a count, its zeros among them, and of a count and a character (1.6.214): `"a\\0b"s', and C++'s `string t("abc", 2)'
+%%    and `string t(3, 'x')', by the reader's counted `_of' (ccl_ctor_value/4)
+ccllib_string_fn(of2_ptr_const_char, "@N @{N}_of2_ptr_const_char(const char *s, size_t n) {
+    @N r = {0};
+    @{N}__replace(&r, 0, 0, s, n);
+    return r;
+}").
+ccllib_string_fn(of2, "@N @{N}_of2(size_t n, char c) {
+    @N r = {0};
+    for (size_t i = 0; i < n; i++) @{N}_push(&r, c);
+    return r;
+}").
 ccllib_string_fn(of_ptr_const_char, "@N @{N}_of_ptr_const_char(const char *s) {
     @N r = {0};
     @{N}__replace(&r, 0, 0, s, strlen(s));
