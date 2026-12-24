@@ -371,6 +371,7 @@ cpp_note_specials(C, Ms) :- retractall('$cpp_sdecl'(C, _, _, _)), retractall('$c
     forall(( member(ctor(_, _, Ps, _, B), Ms), ccl_deleted_body(B, _) ), assertz('$cpp_dctor'(C, Ps))),
     forall(( member(M, Ms), cpp_deleted_member(M, N, Qs, Ps, Why) ), assertz('$cpp_mem_del'(C, N, Qs, Ps, Why))).
 cpp_special_decl(ctor(_, _, [P|Ps], _, B), ctor, P, K) :- forall(member(Q, Ps), Q = param(_, _, _)), cpp_body_kind(B, K).
+cpp_special_decl(ctor(L, _, [], _, default), ctor, dflt(L), default).   % a default one defaulted, which leaves the record too (1.6.214): `struct H { H() = default; H(int); }; struct In { H h; } x;' found no constructor of H
 cpp_special_decl(method(_, _, _, operator('='), [P], _, B), assign, P, K) :- cpp_body_kind(B, K).
 cpp_special_decl(dtor(_, _, B), dtor, none, K) :- cpp_body_kind(B, K).
 cpp_body_kind(B, K) :- ( ccl_deleted_body(B, _) -> K = delete ; B == default -> K = default ; K = user ).

@@ -24,6 +24,7 @@ ccl_fflags_put([K-V|As], Bs, Ss0, Ss) :- ( select(K-_, Ss0, Ss1) -> true ; Ss1 =
 %% functions set no errno, and Android's x86-64 long double is the IEEE quad; the triple was taken as glibc's
 ccl_target_settings(A, T, Ss) :- atom(T), ( sub_atom(T, _, _, _, '-android') -> Ss0 = [android-L, errno-no], atomic_list_concat(Ps, '-', T), last(Ps, P), ( atom_concat(android, L0, P), atom_number(L0, L1), integer(L1) -> L = L1 ; L = 0 ), ( A == x86_64 -> Ss = [ldbl-128|Ss0] ; Ss = Ss0 )
     ; sub_atom(T, _, _, _, '-musl') -> Ss = [errno-no] ), !.
+ccl_target_settings(A, T, [bsd-[S, V], errno-no, pie-0, pic-0]) :- dr_bsd(T, A, S, V), !.   % FreeBSD's and NetBSD's (1.6.214)
 ccl_target_settings(_, _, []).
 %% a flag's settings, by its name whole, or by the text after its `='; fails for a flag that is no row
 ccl_fflag_settings(F, As) :- ccl_fflag(F, As), !.
@@ -110,6 +111,8 @@ ccl_fflag('-fcoroutines', [coro-yes]).
 ccl_fflag('-fno-coroutines', [coro-default]).
 ccl_fflag('-fno-operator-names', [opnames-no]).
 ccl_fflag('-foperator-names', [opnames-default]).
+ccl_fflag('-fblocks', [blocks-yes]).   % library(ccl_blocks)
+ccl_fflag('-fno-blocks', [blocks-no]).
 ccl_fflag('-fms-extensions', [msext-yes]).
 ccl_fflag('-fno-ms-extensions', [msext-default]).
 ccl_fflag('-fgnu89-inline', [inline-gnu89]).
@@ -194,6 +197,8 @@ ccl_fflag_macro(ssp, L, _, ['__SSP__'-A, '__SSP_STRONG__'-B, '__SSP_ALL__'-C]) :
 ccl_fflag_macro(cet, L, _, ['__CET__'-T]) :- ccl_fflag_level(L, T).
 ccl_fflag_macro(char8, no, _, ['__cpp_char8_t'-'$undef', '__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef']) :- ccl_lang(cpp).
 ccl_fflag_macro(char8, yes, _, ['__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__cpp_char8_t'-'202207L']) :- ccl_lang(cpp).
+ccl_fflag_macro(blocks, yes, _, ['__BLOCKS__'-'1'|B]) :- ( pp_os(darwin) -> B = [] ; B = ['__block'-'__attribute__((__blocks__(byref)))'] ).
+ccl_fflag_macro(blocks, no, _, ['__BLOCKS__'-'$undef']) :- pp_os(darwin).
 ccl_fflag_macro(msext, yes, _, ['_NATIVE_WCHAR_T_DEFINED'-'1', '_WCHAR_T_DEFINED'-'1']) :- ccl_lang(cpp).
 ccl_fflag_macro(inline, gnu89, _, ['__GNUC_GNU_INLINE__'-'1', '__GNUC_STDC_INLINE__'-'$undef']) :- ccl_lang(c).
 ccl_fflag_macro(hosted, no, _, ['__STDC_HOSTED__'-'0'|U]) :- ( ccl_lang(c) -> U = ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef'] ; U = [] ).
@@ -215,6 +220,8 @@ ccl_fflag_macro(cmodel, M, _, [N-'1', '__code_model_small__'-'$undef']) :- membe
 ccl_fflag_macro(bti, yes, _, ['__ARM_FEATURE_BTI_DEFAULT'-'1']).
 ccl_fflag_macro(pac, yes, _, ['__ARM_FEATURE_PAC_DEFAULT'-'1']).
 ccl_fflag_macro(gcs, yes, _, ['__ARM_FEATURE_GCS_DEFAULT'-'1']).
+ccl_fflag_macro(bsd, [S, V], _, Ms) :- M0 = ['__linux__'-'$undef', '__linux'-'$undef', '__gnu_linux__'-'$undef', linux-'$undef', '_GNU_SOURCE'-'$undef', '__WINT_MAX__'-'2147483647', '__WINT_MIN__'-'(-__WINT_MAX__ - 1)', '__WINT_TYPE__'-int, '__WINT_UNSIGNED__'-'$undef'],
+    ( S == freebsd -> ( V =:= 0 -> R = 8 ; R = V ), C is R * 100000 + 1, atom_number(RA, R), atom_number(CA, C), Ms = ['__FreeBSD__'-RA, '__FreeBSD_cc_version'-CA, '__KPRINTF_ATTRIBUTE__'-'1', '__STDC_MB_MIGHT_NEQ_WC__'-'1'|M0] ; Ms = ['__NetBSD__'-'1', '__unix'-'$undef', unix-'$undef'|M0] ).
 ccl_fflag_level(L, T) :- ( L =:= 0 -> T = '$undef' ; atom_number(T, L) ).
 %% every setting of -ffast-math stands (clang's __FAST_MATH__), and those of -funsafe-math-optimizations
 ccl_fflags_fast(Ss) :- ccl_fflags_unsafe(Ss), forall(member(K, [nans, infs, errno]), memberchk(K-no, Ss)), \+ memberchk(rounding-yes, Ss).
@@ -242,10 +249,22 @@ ccl_fflag_refused('-fshort-wchar', 'C++\'s wchar_t') :- ccl_lang(cpp).
 ccl_fflag_refused('-fno-elide-constructors', 'each temporary constructed').
 ccl_fflag_refused('-fms-compatibility', 'Microsoft\'s C++').
 ccl_fflag_refused('-fapple-kext', 'a kernel extension').
-%% ... the sanitizers, each a check of the program at run time: those that the flags leave on, a -fno-sanitize='s taken away
-ccl_sanitizers(Fs, Ss) :- ccl_sanitizers_(Fs, [], Ss).
-ccl_sanitizers_([], Ss, Ss).
-ccl_sanitizers_([F|Fs], Ss0, Ss) :- ( atom_concat('-fsanitize=', V, F) -> atomic_list_concat(Ns, ',', V), append(Ss0, Ns, Ss1) ; atom_concat('-fno-sanitize=', V, F) -> atomic_list_concat(Ns, ',', V), ( memberchk(all, Ns) -> Ss1 = [] ; subtract(Ss0, Ns, Ss1) ) ; Ss1 = Ss0 ), ccl_sanitizers_(Fs, Ss1, Ss).
+%% ... THE SANITIZERS (clang's SanitizerArgs): the checks that the flags leave on, in their order, each a group's members; those that end the
+%% program, those that trap and whether the runtime is the minimal one. The groups are library(ccl_san)'s
+ccl_san_flags(Fs, s(On, Fatal, Trap, Min)) :- ccl_san_flags_(Fs, [], [], [], no, On, Fatal, Trap, Min).
+ccl_san_flags_([], On, Fa, Tr, M, On, Fa, Tr, M).
+ccl_san_flags_([F|Fs], On0, Fa0, Tr0, M0, On, Fa, Tr, M) :-
+    (   ccl_san_list('-fsanitize=', F, Ks) -> union(On0, Ks, On1), Fa1 = Fa0, Tr1 = Tr0, M1 = M0
+    ;   ccl_san_list('-fno-sanitize=', F, Ks) -> ( memberchk(all, Ks) -> On1 = [] ; subtract(On0, Ks, On1) ), Fa1 = Fa0, Tr1 = Tr0, M1 = M0
+    ;   ( F == '-fno-sanitize-recover', Ks = [all] ; ccl_san_list('-fno-sanitize-recover=', F, Ks) ) -> union(Fa0, Ks, Fa1), On1 = On0, Tr1 = Tr0, M1 = M0
+    ;   ( F == '-fsanitize-recover', Ks = [all] ; ccl_san_list('-fsanitize-recover=', F, Ks) ) -> ( memberchk(all, Ks) -> Fa1 = [] ; subtract(Fa0, Ks, Fa1) ), On1 = On0, Tr1 = Tr0, M1 = M0
+    ;   ( memberchk(F, ['-fsanitize-trap', '-fsanitize-undefined-trap-on-error']), Ks = [all] ; ccl_san_list('-fsanitize-trap=', F, Ks) ) -> union(Tr0, Ks, Tr1), On1 = On0, Fa1 = Fa0, M1 = M0
+    ;   ( memberchk(F, ['-fno-sanitize-trap', '-fno-sanitize-undefined-trap-on-error']), Ks = [all] ; ccl_san_list('-fno-sanitize-trap=', F, Ks) ) -> ( memberchk(all, Ks) -> Tr1 = [] ; subtract(Tr0, Ks, Tr1) ), On1 = On0, Fa1 = Fa0, M1 = M0
+    ;   F == '-fsanitize-minimal-runtime' -> M1 = yes, On1 = On0, Fa1 = Fa0, Tr1 = Tr0
+    ;   F == '-fno-sanitize-minimal-runtime' -> M1 = no, On1 = On0, Fa1 = Fa0, Tr1 = Tr0
+    ;   On1 = On0, Fa1 = Fa0, Tr1 = Tr0, M1 = M0 ),
+    ccl_san_flags_(Fs, On1, Fa1, Tr1, M1, On, Fa, Tr, M).
+ccl_san_list(P, F, Ks) :- atom_concat(P, V, F), atomic_list_concat(Ns, ',', V), findall(K, ( member(N, Ns), san_kinds(N, Ks0), member(K, Ks0) ), Ks).
 ccl_sanitizer(S) :- memberchk(S, [address, 'pointer-compare', 'pointer-subtract', 'kernel-address', hwaddress, 'kernel-hwaddress', memtag, 'memtag-stack', 'memtag-heap', 'memtag-globals', type, memory, 'kernel-memory', fuzzer, 'fuzzer-no-link', leak, thread, realtime, 'alloc-token', numerical,
     alignment, 'array-bounds', bool, builtin, enum, 'float-cast-overflow', 'float-divide-by-zero', function, 'integer-divide-by-zero', 'nonnull-attribute', null, 'nullability-arg', 'nullability-assign', 'nullability-return', nullability, 'object-size', 'pointer-overflow', return, 'returns-nonnull-attribute',
     'shift-base', 'shift-exponent', shift, 'signed-integer-overflow', unreachable, 'vla-bound', vptr, 'unsigned-integer-overflow', 'unsigned-shift-base', dataflow, cfi, 'cfi-cast-strict', 'cfi-derived-cast', 'cfi-icall', 'cfi-mfcall', 'cfi-unrelated-cast', 'cfi-nvcall', 'cfi-vcall', kcfi, 'safe-stack', 'shadow-call-stack',
