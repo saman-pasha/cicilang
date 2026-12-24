@@ -36,5 +36,5 @@ int main(void) {
     SHOW(m["abc"]); SHOW(m["d"]); SHOW(m["ef"]); SHOW(len(m));
     vector<string> w; push(w, "x"); push(w, word("yy") + "z"); push(w, n > 1 ? "t" : "f"); SHOW(len(w)); SHOW(len(w[1]));
     string c = n > 100 ? word("big") : "small"; printf("%s\n", c_str(c));
-    return (int)len(c + "!");
+    printf("%d\n", (int)len(c + "!")); return 0;
 }

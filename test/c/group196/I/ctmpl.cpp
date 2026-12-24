@@ -28,6 +28,7 @@ template <class T> struct pairof { base<T> a, b; pairof<T> *next = nullptr; int 
 template <class T> int show(const base<T> &b) { return b.total() + 1000; }
 template <> struct base<char> { string s; void put(char c) { s += c; } int total() const { return -1; } };
 typedef int id;
+template struct base<long>; extern template class ring<short, 3>;
 int main() {
   ring<int> r(5); ring<double, 2> q;
   printf("%d %d %d\n", r.put(6), r.put(7), r.size());
