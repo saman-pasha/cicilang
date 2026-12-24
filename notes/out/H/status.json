@@ -470,5 +470,9 @@
  "H129": {
   "s": "done",
   "why": "found: the block that realloc could not grow, by an own result's null test (ck_ra_note/5)"
+ },
+ "H130": {
+  "s": "done",
+  "why": "found: a function that fills a struct and says by its result whether it did (ck_lv_roads/4)"
  }
 }

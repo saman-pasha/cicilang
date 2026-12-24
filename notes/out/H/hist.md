@@ -168,3 +168,7 @@ borrows, functions, whole moves and swaps (`fuzz_heap.py`, each run by clang und
 that is no number, which the check does not follow (Not done).
 
 **`own int *w = realloc(b->d, n); if (!w) return; b->d = w;` (found beside it)** was refused, `b->d` taken for lost where realloc failed; the null test of the result finds the old block its owner's still.
+
+**Ten programs as C is written (found beside it).** An open-addressing table, a growing vector sorted and cut, a tree with its children in a heap array, a ring of jobs, a parser of pairs, an object of several allocations, a list, a string
+builder, a search tree and a lexer, each with `own` before what it owns: main 1.6.212 took two of them, and the check takes the ten now, each built and run under valgrind with no fault. The last form that stood in the way was `if
+(!init(&t)) return 1;`, `owner leaked: 't.v'`: a function's own ends say with which results a field is null (`ck_lv_roads/4`).

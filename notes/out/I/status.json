@@ -9,7 +9,7 @@
  },
  "I104": {
   "s": "done",
-  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp; in C++ a struct's values that references bind, their lists and the calls that give references, reftemps.cpp, refauto.cpp, refcalls.cpp, throwlists.cpp, promoted.cpp"
  },
  "I105": {
   "s": "done",

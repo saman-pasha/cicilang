@@ -152,6 +152,10 @@ every object of it was freed twice. Both came from a probe of a guard's broken c
 *The last run over test/ccllib* (70 programs as C++, over the merged tree) found one more fault of the round: `any(bits)` over a bitset beside an `any<>` had become a value of the type any, since
 C++'s functional cast over an instance's type is read since this round, and `printf("%d")` printed its address's bits. The call by name of the operand's own function goes first (anycall.cpp).
 
+*A last probe, three programs as a C++ programmer writes them* (a shop of items by name, polygons in a namespace, a holder template): two passed with the twin's lines, and one line of the third did not,
+`for (auto &[k, v] : m)` over a map<string, int>, which was `a borrow handed to a call that may replace its owner`: the range-for read the value by the map's own `[]`. And `for (const auto &x : v)
+x = 5;` was taken with no word. rangemap.cpp, rangeconst.cpp.
+
 *A rule of area E met.* c53a96e7's walk of a class's value that is thrown away (`$tmpv`) left the temporary's own fields with no value, and `mk(1);` over a class that holds a vector was `owner used before it was
 given anything` on the trunk; such a class is given its value (promoted.cpp).
 
