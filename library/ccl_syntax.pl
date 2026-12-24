@@ -1309,7 +1309,13 @@ ccl_block_folds(L, Ds) :- ccl_fold_notes(L, Ds).
 %% C++'S OPERANDS THAT ARE NOT EVALUATED (1.6.196; clang++'s -Wunevaluated-expression at each of sizeof, alignof, noexcept, decltype and typeid): a step or an
 %% assignment of a scalar, a new, a delete or a throw in one is `expression with side effects has no effect in an unevaluated context' at the read; a
 %% class's operator is a call, which may have none, an operand that a template's parameter types says nothing, and an inner such operand its own word alone
-ccl_uneval_cpp(E, L, S) :- ( ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_cpp_effect(E), \+ ( ccl_use_in_tmpl, ccl_cpp_unknown_in(E) ) -> ccl_word_put([uneval_side(none, none, none)], F, L, S, 6000) ; true ).
+ccl_uneval_cpp(E, L, S) :- ( ccl_lang(cpp), catch(ccl_dep_objs(E, L, S), _, fail) -> true ; true ), ( ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_cpp_effect(E), \+ ( ccl_use_in_tmpl, ccl_cpp_unknown_in(E) ) -> ccl_word_put([uneval_side(none, none, none)], F, L, S, 6000) ; true ).
+%% ... AND A DEPRECATED OBJECT NAMED IN ONE (1.6.214): the lowering, which says each use of an object, has no code of `sizeof(old)', `decltype(old) x',
+%% `noexcept(old)'; an inner such operand has its own word already, and a lambda's body its own code
+ccl_dep_objs(E, L, S) :- compound(E), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), findall(W, ccl_dep_obj_in(E, W), Ws), Ws \== [],
+    length(S, P), ( nb_getval('$ccl_scope', [_|_]), nb_current('$ccl_top_line', TL), integer(TL) -> At = TL ; At = file ), ccl_dep_put(Ws, F, L, P, At, 0).
+ccl_dep_obj_in(id(N), W) :- !, atom(N), ccl_declared(N, T), nonvar(T), T \= fn(_, _, _), ccl_gattr_of(T, deprecated(DL, M)), W = deprecated(N, M, DL).
+ccl_dep_obj_in(E, W) :- compound(E), functor(E, K, _), \+ memberchk(K, [sizeof, alignof_expr, noexcept_expr, decltype, decltype_expr, typeid, lambda, str]), arg(_, E, A), ccl_dep_obj_in(A, W).
 ccl_cpp_effect(E) :- compound(E), \+ is_list(E), functor(E, K, A), \+ memberchk(K, [sizeof, sizeof_type, sizeof_pack, alignof_expr, alignof_type, noexcept_expr, decltype_expr, decltype, typeid, lambda, base, ptr, arr, ref, rref, fn, str]),
     (   memberchk(K, [new, new_brace, new_array, new_at, new_default, delete, delete_array, throw]) -> true
     ;   memberchk(K-A, [assign-3, preinc-1, predec-1, postinc-1, postdec-1]), ( K == assign -> arg(2, E, X) ; arg(1, E, X) ), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_resolve_type(T0, T), ir_us_scalar(T) ), _, fail) -> true
