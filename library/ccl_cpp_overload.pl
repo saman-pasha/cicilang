@@ -374,6 +374,25 @@ cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> M
     cpp_class_fits(DC, C), \+ cpp_written_copy_assign(C), !,
     Sub = deref(cast(ptr([], base([], [typedef(C)])), addr(X))), ( Mv == yes -> B = move(Sub) ; B = Sub ).
 cpp_assign_sliced(_, B, B).
+%% ... AND A PLAIN STRUCT MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT (1.6.214; [dcl.init.general]/16.6.1, [dcl.init.list]/3.1, [class.copy.ctor]):
+%% `P p = d;', `P p(d);', `P p{d};' over `struct P { int a; }; struct D : P { int b; };' were refused, `no viable conversion from 'D' to 'P'', no
+%% constructor standing to take the object: its P part is the value. A class with constructors takes its copy constructor's road as before
+cpp_slice_init(Ctx, T0, I, '$cpp_walked'(Sub)) :- cpp_slice_of(Ctx, T0, I, X, _, C), !, cpp_expr(Ctx, X, E), Sub = deref(cast(ptr([], base([], [typedef(C)])), addr(E))).
+cpp_slice_of(Ctx, T0, I, X, X1, C) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = init(Is) -> Is = [item([], X)] ; I = ctor(As) -> As = [X] ; X = I ), nonvar(X), X \= init(_), \+ T0 = ref(_, _), \+ T0 = rref(_, _), \+ T0 = ptr(_, _), \+ T0 = arr(_, _),
+    catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), \+ cpp_has_ctors(C), catch(cpp_unevaluated(cpp_expr(Ctx, X, X1)), error(not_lowered(_), _), fail), cpp_class_of_type_of(X1, D), D \== C, cpp_class_fits(D, C), !.
+%% A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS IS BOUND TO THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES OF IT (1.6.214; [dcl.init.ref]/5.4.1,
+%% [class.temporary]/6): `const K &k = x;' over a `K(int)' was bound to the int itself, its members read out of the int's bytes with no word, and
+%% `K &&k = 5;', a pointer's, an element's and a range-for's as well. The initializer is the constructor's call, whose temporary lives as long as the reference
+cpp_ref_made(Ctx, T, I, call(id(C), [X])) :- cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, _), \+ cpp_class_arg_none(T2, X1).
+%% ... and one that no converting constructor takes, clang++'s `reference to type 'const Kx' could not bind to an lvalue of type 'int''; it was bound too
+cpp_ref_unmade(Ctx, T, I, ['reference to type \'', A, '\' could not bind to an ', K, ' of type \'', B, '\'']) :- nb_getval('$cpp_in_lib', no), T = ref(_, T0), cpp_ref_class_value(Ctx, T, I, _, X1, T2, _, XT), cpp_class_arg_none(T2, X1), ( cpp_lvalue(X1) -> K = lvalue ; K = rvalue ), ir_type_aka(T0, A), ir_type_aka(XT, B).
+cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, XT) :- ( T = ref(_, T1), T1 = base(Q, _), is_list(Q), memberchk(const, Q), \+ memberchk(volatile, Q) ; T = rref(_, T1) ), !, compound(I), I \= '$cpp_walked'(_), ( I = init(Is) -> Is = [item([], X)] ; I = ctor(As) -> As = [X] ; X = I ), nonvar(X), X \= init(_),
+    catch(cpp_type(T1, T2), _, fail), T2 = base(_, _), cpp_class_of_type(T2, C), atom(C), cpp_has_ctors(C), catch(cpp_unevaluated(cpp_expr(Ctx, X, X1)), error(not_lowered(_), _), fail), \+ cpp_class_of_type_of(X1, _),
+    catch(ccl_type_of(X1, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT), catch(ccl_resolve_type(XT, R), _, fail), \+ ccl_void_typed(R), \+ ( R = base(_, [S]), compound(S) ).
+%% ... and a file's object, `P gp = d;', the declaration's text made the base's place before the walk
+cpp_slice_vars([], []).
+cpp_slice_vars([var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :- ( atom(N), cpp_slice_of(none, T, I, X, X1, C), cpp_lvalue(X1) -> I1 = deref(cast(ptr([], base([], [typedef(C)])), addr(X))) ; I1 = I ), cpp_slice_vars(Vs, Ws).
+cpp_slice_vars([V|Vs], [V|Ws]) :- V \= var(_, _, _), cpp_slice_vars(Vs, Ws).
 %% AN OVERLOADED ASSIGNMENT'S RIGHT OPERAND IS EVALUATED FIRST (C++17, [expr.ass]/1, [over.match.oper]/2: the operands of an
 %% operator function are sequenced as the built-in operator's; 0.197): the call `F(&a, b)' of `a = b' or `a += b' evaluates
 %% the object first, so where both operands can do something the right one is bound first, to a local of the parameter's

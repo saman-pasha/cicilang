@@ -7846,12 +7846,14 @@ ir_init(Slot, T, cond(C, A, B)) :- ir_init_in_place(T, A), ir_init_in_place(T, B
     ir_block(LT), ir_init(Slot, T, A), ir_end(['br label %', LE]),
     ir_block(LF), ir_init(Slot, T, B), ir_end(['br label %', LE]),
     ir_block(LE), ir_cond_prec_warn(C, L).
+ir_init(Slot, T, E) :- ccl_lang(cpp), ir_init_slice(T, E, E1), !, ir_init(Slot, T, E1).   % an element or a member of a plain struct from a derived class's object (1.6.214)
 ir_init(Slot, T, E) :-
     ccl_resolve_type(T, T1),
     (   T1 = arr(_, El), ( E = str(S) ; E = u8str(S) ) -> ir_slot_addr(Slot, Addr), ir_type(El, _), ir_init_zero(Addr, T), ir_init_string(Addr, T1, S)
     ;   T1 = arr(_, El), ( E = wstr(S) ; E = u16str(S) ; E = u32str(S) ) -> ir_slot_addr(Slot, Addr), ir_type(El, EL), ir_init_zero(Addr, T),   % `wchar_t a[6] = L"..."' (0.99): the code points, one element each, the rest zero
         ir_utf8_decode(S, Us0), ir_wide_units(EL, Us0, Us), ir_string_bound(T1, Us, Us1), ir_init_chars(Us1, EL, Addr, 0)
     ;   ir_expr(E, V0, ET, EL), ir_void_check(initializing, ET, T), ir_type(T, TL), ir_int_ptr_check(initializing, E, ET, T), ir_site(initializing, E, ir_convert(V0, ET, EL, T, TL, V)), ir_with_flag('$ir_bf_init', yes, ir_bitfield_warn(Slot, T, E, ET)), ir_store_slot(Slot, T, TL, V) ).
+ir_init_slice(T, E, deref(cast(ptr([], T), addr(E)))) :- compound(E), \+ E = init(_), catch(( cpp_class_of_type(T, C), \+ cpp_has_ctors(C), cpp_class_of_type_of(E, D) ), _, fail), D \== C, cpp_class_fits(D, C), !.
 %% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
 %% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third
 %% and what follows clang's excess of a scalar; one item is the complex value itself. It was `initializer_of_a_scalar(...)', and at

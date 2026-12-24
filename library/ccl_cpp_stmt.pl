@@ -303,6 +303,8 @@ cpp_stmt_(Ctx, for_each(L, bindings(Ref, Ns), R, S), Out) :- cpp_expr(Ctx, R, R1
     cpp_stmt(Ctx, For, Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- cpp_range_call_array(Ctx, R, AT), !,   % ... AND OVER A CALL'S ARRAY BY REFERENCE (1.6.159): `for (auto &x : s.get())' of `int (&get())[3]' binds the call's array to a reference of its own, `auto &$range = s.get();', and walks it as the case below; its reference variable was the iterator's plain pointer, `plain pointer not consumed: 'x'', where clang++ builds it
     ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
+cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- cpp_range_class_array(Ctx, T0, R, AT), !,   % ... AND OVER AN ARRAY BY A CLASS'S OBJECT (1.6.214; [stmt.ranged]/1): `for (K k : arr)' over a `K(int)' and an `int arr[3]', whose element makes the object, was refused, `no viable conversion from 'int' to 'K''; the array bound to a reference, walked by the case below
+    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, _), R, S), Out) :- R = id(Rn), atom(Rn), ccl_locals(Fs), once(( member(F, Fs), memberchk(Rn-RT0, F) )), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, ET)) ), _, fail), NE \== none, !,   % A RANGE-FOR OVER A REFERENCE TO AN ARRAY (1.6.133; [stmt.ranged]/1): `auto &o = arr; for (auto &x : o)' and `int (&q)[2] = arr;' -- by the bound, as a binding's is above; it was the check's `not_checked 'range_for''
     cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_gensym('$i', Ix),
     For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, ET, [var(N, T1, index(R, id(Ix)))]), S])),
@@ -399,6 +401,10 @@ cpp_thrown_nd(E, cast(base([], [void]), E)) :- cpp_warn(nd(none, fattr_unused(no
 %% ... BY THE FUNCTION THAT THE CALL CHOSE (1.6.193): cpp_call_ret_type/2 knows a name of one function, and `for (int x : g(1))' over `int
 %% (&g(int))[3]' beside `double (&g(char))[2]' walked the plain iterator over the reference's own bytes, a sum of garbage with no word. The
 %% range is walked unevaluated for its type; an operator's call, `o[3]' and `o()' over a class, is a call too
+cpp_range_class_array(Ctx, T0, R, AT) :- \+ ( R = id(N), atom(N), sub_atom(N, 0, _, _, '$range') ), catch(cpp_type(T0, T), _, fail), ( T = base(_, [_]) -> By = value ; ( T = ref(_, T1) ; T = rref(_, T1) ), T1 = base(_, [S1]), S1 \== auto, By = ref ),
+    ( By == value -> true ; cpp_class_of_type(T1, _) ), catch(cpp_unevaluated(cpp_expr(Ctx, R, R1)), _, fail), cpp_lvalue(R1), catch(( ccl_type_of(R1, RT0), ccl_unref(RT0, RT), ccl_resolve_type(RT, AT) ), _, fail), AT = arr(NE, ET), NE \== none,
+    (   By == ref -> cpp_class_of_type(T1, C), cpp_has_ctors(C), \+ ( cpp_class_of_type(ET, D), cpp_class_fits(D, C) )   % ... a reference to a class that the element is not, whose temporary each pass makes: it was bound to the element's bytes
+    ;   ( T = base(_, [auto]) -> cpp_class_of_type(ET, C) ; cpp_class_of_type(T, C) -> true ; T = base(_, [typedef(C)]), atom(C), catch(ccl_tag(C, _), _, fail) ), ( cpp_has_ctors(C) -> true ; cpp_class_of_type(ET, D), D \== C ) ).
 cpp_range_call_array(Ctx, R, AT) :- ( R = call(_, _) -> true ; R = index(O, _), catch(cpp_unevaluated(cpp_expr(Ctx, O, O1)), _, fail), cpp_class_of_type_of(O1, _) ), nb_getval('$cpp_in_lib', no),
     catch(( cpp_unevaluated(cpp_expr(Ctx, R, R1)), cpp_range_call_type(R1, RT0), ccl_unref(RT0, AT), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none, !.
 cpp_range_call_array(_, R, AT) :- R = call(_, _), catch(cpp_call_ret_type(R, RT0), _, fail), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none.
@@ -1257,6 +1263,9 @@ cpp_decl_pieces(_, _, _, _, [], []).
 %% function. The initializer is walked here, once, as `auto's is; one that is refused here takes the road below, as before
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N),
     ( cpp_self_calls(I, Ctx, N), catch(cpp_self_walk(I, Ctx, N, I1), error(not_lowered(_), _), fail) -> true ; cpp_self_init(I, Ctx, N, I1), I1 \== I ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), Sto \== typedef, cpp_slice_init(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % an object of a derived class (1.6.214)
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_made(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `const K &k = x;' over a `K(int)' (1.6.214)
+cpp_decl_pieces(Ctx, L, _, _, [var(N, T, I)|_], _) :- atom(N), nonvar(T), T = ref(_, _), cpp_ref_unmade(Ctx, T, I, W), !, cpp_refuse(L, fault(W)).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(Ctx, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `int &w = n::v;' (1.6.194): the object by its own name
 %% A VOID VARIABLE OF A `decltype' TYPE NAMES THE TYPE AS WRITTEN (1.6.41), as clang++'s words do: `'decltype(f())' (aka 'void')',
 %% where the lowering met the type resolved and said `'void''
