@@ -266,7 +266,8 @@ cpp_void_ctor_check(C, Args, At) :- ( member(A, Args), cpp_void_value(A) -> ( At
 cpp_plain_ctor_check(C, Args) :- cpp_plain_ctor_check(C, Args, prog).
 cpp_plain_ctor_check(C, Args, At) :- ( nb_current('$cpp_copy_init', C) -> true ; cpp_plain_ctors_misfit(C, Args) -> cpp_ctor_notes(call, C, Args, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( At == prog -> cpp_refuse_prog(W) ; cpp_refuse(At, W) ) ; true ).   % a member's at its constructor's line, as a void value's
 cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
-cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N),
+cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail),
+    \+ ( Args = [A0], ( A0 = move(A1) -> true ; A1 = A0 ), cpp_class_of_type_of(A1, D), ( D == C ; cpp_derives(D, C) ) ), length(Args, N),   % ... nor the class's own value, which its copy or its move takes (1.6.214): `Q b = a;' over a Q whose one constructor takes a class with none
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
     forall(member(Ps, PsL), cpp_plain_class_misfit(Ps, Args, _, _)).
 %% A DELETED CONSTRUCTOR OF THE PROGRAM'S CLASS IS ASKED IN THE LIBRARY'S BODY TOO (0.258): `v.push_back(a)' over a std::vector<NC>
@@ -415,7 +416,7 @@ cpp_fixed_operand(ccast(_, _, X)) :- !, cpp_fixed_operand(X).
 cpp_fixed_operand(E) :- functor(E, F, 1), memberchk(F, [int, uint, long, ulong, big, float, ldbl, chr, wchr, u8chr, u16chr, u32chr, str, wstr, u8str, u16str, u32str, sizeof_type, alignof_type, alignof_expr, imag, imagf, imagl]), !.
 cpp_implicit_assign_(C, Kind, Name) :- '$cpp_implicit_assign'(C, Kind, Name), !.
 cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), \+ cpp_written_copy_assign(C),
-    \+ cpp_holds_owners(base([], [typedef(C)])),
+    \+ cpp_holds_uncloned(base([], [typedef(C)])),
     ( Kind == copy -> PT = ref([const], base([], [typedef(C)])) ; PT = rref([], base([], [typedef(C)])) ),
     findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, '$src', Src) ; cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ) ), BStmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
     findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id('$src'), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts),
@@ -428,10 +429,11 @@ cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Default
 %% assigned, in the manner appropriate to the element type"), its bytes where the element's assignment is trivial: `struct P { M arr[2]; };'
 %% copied the bytes whatever M's operator= does, and with a destructor `p = q' was `array type 'M[2]' is not assignable'
 cpp_memberwise_assign(MT, D, S, Kind, St) :- catch(ccl_resolve_type(MT, arr(NE, ET)), _, fail), catch(ccl_const_eval(NE, K), _, fail), integer(K), !,
-    (   cpp_elem_class(ET, EC), ( cpp_dtor(EC, _) ; cpp_written_copy_assign(EC) ; cpp_assigns_parts(EC) )
+    (   ( cpp_elem_class(ET, EC), ( cpp_dtor(EC, _) ; cpp_written_copy_assign(EC) ; cpp_assigns_parts(EC) ) ; cpp_holds_owners(ET) )
     ->  ccl_gensym('$i', I), SzT = base([], [unsigned, long]), cpp_memberwise_assign(ET, index(D, id(I)), index(S, id(I)), Kind, St1),
         St = for(0, decl(SzT, [var(I, SzT, int(0))]), bin('<', id(I), int(K)), preinc(id(I)), block([St1]))
     ;   St = expr(0, call(id('__builtin_memcpy'), [addr(D), addr(S), sizeof_type(MT)])) ).
+cpp_memberwise_assign(MT, D, S, Kind, expr(0, assign('=', D, Src))) :- cpp_instance_src(Kind, MT, S, Src), !.   % an instance's object (1.6.214)
 cpp_memberwise_assign(_, D, S, Kind, expr(0, assign('=', D, Src))) :- cpp_memberwise_src(Kind, S, Src).
 %% ... AND A CLASS ONE OF WHOSE PARTS WRITES ITS OWN ASSIGNMENT IS ASSIGNED PART BY PART (1.6.196; [class.copy.assign]/9 and /12: the implicit
 %% assignment is trivial only where each base's and each member's is), a base, a member or an array's element, at any depth: `struct W {
@@ -802,10 +804,23 @@ cpp_callee_params(F, Ps) :-
 cpp_holds_owners(T) :- ck_own_type(T), !.
 cpp_holds_owners(T) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), Ms \== none, member(member(MT, _, _), Ms), cpp_holds_owners(MT), !.
 cpp_holds_owners(T) :- catch(ccl_inst_drop_of(T, _), _, fail), !.   % AN INSTANCE WITH A DROP HOLDS OWNERS (1.6.142): `array<string, 3>', its strings in an array member, moves as a vector does
+cpp_holds_owners(T) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), cpp_holds_owners(ET), !.   % an array of such (1.6.214): `struct P { vector<int> vs[2]; };' copied the vectors' bytes, a double free with no word
+%% ... AND ONE THAT NOTHING COPIES (1.6.214): an own pointer or an own array, an instance's object whose type macro has no clone, and
+%% what holds one; an instance that has a clone is copied by it (cpp_clone_of/2), a class by its own copy constructor
+cpp_holds_uncloned(T) :- ck_own_type(T), !.
+cpp_holds_uncloned(T) :- cpp_clone_of(T, _), !, fail.
+cpp_holds_uncloned(T) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, cpp_holds_uncloned(ET).
+cpp_holds_uncloned(T) :- cpp_class_of_type(T, C), !, \+ cpp_written_copy_ctor(C), catch(ccl_resolve_type(T, base(_, [struct(_, Ms)])), _, fail), is_list(Ms), member(member(MT, _, _), Ms), cpp_holds_uncloned(MT), !.
+cpp_holds_uncloned(T) :- cpp_holds_owners(T).
+cpp_clone_of(T, F) :- catch(ccl_inst_drop_of(T, _), _, fail), ccl_clone_known(T, F).
+cpp_cloned_class(C) :- atom(C), nb_getval('$ccl_instances', Is), Is = [_|_], \+ cpp_lib_class(C), \+ '$cpp_union'(C), \+ cpp_written_copy_ctor(C), T = base([], [typedef(C)]), cpp_holds_owners(T), \+ cpp_holds_uncloned(T).
+%% ... and an object of it, or of a class derived from it, which its implicit copy takes though it has no constructor
+cpp_cloned_value(C, E) :- cpp_cloned_class(C), cpp_lvalue(E), cpp_class_of_type_of(E, D), cpp_class_fits(D, C), !.
 cpp_has_ctors(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), memberchk(ctor(_, _, _, _, _), Ms), !.
 cpp_has_ctors(C) :- '$cpp_mt'(C, ctor, _, _), !.                                              % a constructor template
 cpp_has_ctors(C) :- cpp_implicit_ctor_needed(C).
 cpp_has_ctors(C) :- cpp_deep_copied(C).
+cpp_has_ctors(C) :- cpp_closure_class(C), cpp_cloned_class(C).   % ... or an instance's object that its clone copies (1.6.214)
 %% the class of a member's type, or of an array member's element
 cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, fail) -> cpp_elem_or_self_class(ET, MC) ; cpp_class_of_type(MT, MC) ), atom(MC), !.
 %% A CLASS OF THE PROGRAM THAT HOLDS AN OBJECT WHOSE COPY IS A FUNCTION'S HAS A MEMBERWISE COPY OF ITS OWN (1.6.196; [class.copy.ctor]/14):
