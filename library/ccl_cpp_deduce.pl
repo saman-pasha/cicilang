@@ -393,15 +393,16 @@ cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :-
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
     ;   nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
-        (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), cpp_inst_failed(E, Name, F, TPs, B), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
+        (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), cpp_inst_failed(E, Name, F, TPs, B, Ps), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, F), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) ) ).
 %% ... THE LINE THAT ASKS THE PROGRAM'S INSTANCE FIRST, and the instance whose body asks it (1.6.196), for clang's note `in instantiation of
 %% function template specialization 'f<int>' requested here' under the instance's first word (ir_inst_chain/2)
 %% ... AND AN ERROR OF THE INSTANCE'S BODY has the same note (1.6.214): the error's term with the instance that it left, '$cpp_inst_err'(Error, Name), the innermost
 %% first, and the instance's template with its arguments, which no finished instance's fact holds; the driver asks for the error's own (dr_inst_of/1)
-cpp_inst_failed(E, Name, F, TPs, B) :- ( nb_getval('$cpp_in_lib', no), nonvar(E), E = error(not_lowered(W), Wh), '$cpp_inst_at'(Name, _, _), \+ catch('$cpp_lib'(F), _, fail), ( nonvar(Wh), Wh = where(_, line(L)), integer(L) -> true ; L = none ), \+ ( '$cpp_inst_err'(W0, _), W0 =@= W-L )
-    -> assertz('$cpp_inst_err'(W-L, Name)), ( '$cpp_inst_bad'(Name, _, _, _) -> true ; assertz('$cpp_inst_bad'(Name, F, TPs, B)) ) ; true ).
+cpp_inst_failed(E, Name, F, TPs, B, Ps) :- ( nb_getval('$cpp_in_lib', no), nonvar(E), E = error(not_lowered(_), _), '$cpp_inst_at'(Name, _, _), \+ catch('$cpp_lib'(F), _, fail)
+    -> ( cpp_inst_erred(E, Name) -> true ; true ), ( '$cpp_inst_bad'(Name, _, _, _, _) -> true ; assertz('$cpp_inst_bad'(Name, F, TPs, B, Ps)) ) ; true ).
+cpp_inst_erred(E, Name) :- nb_getval('$cpp_in_lib', no), nonvar(E), E = error(not_lowered(W), Wh), '$cpp_inst_at'(Name, _, _), ( nonvar(Wh), Wh = where(_, line(L)), integer(L) -> true ; L = none ), \+ ( '$cpp_inst_err'(W0, _), W0 =@= W-L ), assertz('$cpp_inst_err'(W-L, Name)).
 cpp_inst_asked(Name, M0) :- ( nb_getval('$cpp_in_lib', no), atom(Name), \+ '$cpp_inst_at'(Name, _, _), nb_current('$cpp_line', L), integer(L), L > 0 -> ( member(P, M0), atom(P), '$cpp_inst_at'(P, _, _) -> true ; P = none ), assertz('$cpp_inst_at'(Name, L, P)) ; true ).
 %% ... and the program's own template's instance is kept with what its Itanium name is made of (1.6.132), for GCC's alias of it
 %% (cpp_own_itanium_fn/2): its template, the parameters' bindings, its result and its parameters as the template writes them
@@ -1260,7 +1261,7 @@ cpp_make_member(Name, C, L, Qs, Ret1, MName, Ps1, V, Body1) :-
                 G = cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))),
                                       cpp_add_instance_items(Fns) )),
                 ( Lib == no -> cpp_evaluated(G) ; call(G) ) ),   % the program's class's member: its body evaluated (1.6.71, cpp_evaluated/1)
-              E, ( nb_setval('$cpp_making', M0), throw(E) ))
+              E, ( nb_setval('$cpp_making', M0), ( catch('$cpp_minst'(Name, _, _, _, _, _, _, _, _), _, fail), cpp_inst_erred(E, Name) -> true ; true ), throw(E) ))   % ... and what asked it, for the note under its error (1.6.214)
     ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, C)
     ;   nb_setval('$cpp_making', M0), cpp_refuse(L, member_instance_not_emitted(Name)) ).
 cpp_variadic_member(_-method(_, _, _, _, _, true, _)).

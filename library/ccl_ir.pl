@@ -8702,7 +8702,7 @@ ir_inst_base(Name, F) :- '$cpp_fninst'(Name, F0, _, _, _, _, _), !, F = F0.
 ir_inst_base(Name, M) :- '$cpp_minst'(Name, _, M0, _, _, _, _, _, _), !, atom(M0), M = M0.
 ir_inst_base(Name, M) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZN', _, S), cpp_demangle(S, D), ir_inst_dname(D, N), !, atomic_list_concat(Ps, '::', N), last(Ps, M).
 ir_inst_text(Name, T) :- '$cpp_fninst'(Name, F, TPs, B, _, _, _), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).
-ir_inst_text(Name, T) :- '$cpp_inst_bad'(Name, F, TPs, B), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).   % one that an error stopped (1.6.214, cpp_inst_failed/5)
+ir_inst_text(Name, T) :- '$cpp_inst_bad'(Name, F, TPs, B, _), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).   % one that an error stopped (1.6.214, cpp_inst_failed/5)
 ir_inst_text(Name, T) :- '$cpp_minst'(Name, C, M, TPs, B, _, _, _, _), ir_inst_args(TPs, B, As), ( M = operator(O) -> atom_concat(operator, O, Mt) ; Mt = M ),
     ( sub_atom(C, 0, _, _, 'lambda.') -> ir_inst_closure(Name, Ct) ; ir_type_text(base([], [typedef(C)]), Ct) ), atomic_list_concat(['function template specialization ''', Ct, '::', Mt, '<', As, '>'''], T).
 ir_inst_text(Name, T) :- catch('$cpp_static_inst'(Name, _), _, fail), !, '$cpp_ita_sym'(Name, S), cpp_demangle(S, D), ir_inst_dname(D, N), atomic_list_concat(['static data member ''', N, ''''], T).
@@ -8727,9 +8727,15 @@ ir_inst_args(TPs, B, A) :- findall(T, ( member(tparam(_, P, _), TPs), memberchk(
 ir_inst_arg(X, T) :- ( compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, llong, ullong]) -> arg(1, X, T) ; X = bool(V) -> ( V == 0 -> T = false ; T = true ) ; atomic(X) -> T = X ; ir_type_text(X, T), atom(T) ).
 %% ... the function that a closure is made in, by the closure's symbol, `_ZZ' and that function's before an `E', demangled: `gt(S &)', no
 %% result and no template's arguments
-ir_inst_closure(Name, T) :- '$cpp_inst_at'(Name, _, Q), Q \== none, '$cpp_fninst'(Q, F, _, B, _, Ps, _), !, cpp_subst(Ps, B, Ps1), findall(X, ( member(P, Ps1), arg(1, P, PT), ir_inst_ptext(PT, X) ), Xs), atomic_list_concat(Xs, ', ', A), atomic_list_concat([F, '(', A, ')::(lambda)'], T).   % made in a template's instance
+ir_inst_closure(Name, T) :- '$cpp_inst_at'(Name, _, Q), Q \== none, ( '$cpp_fninst'(Q, F, _, B, _, Ps, _) -> true ; '$cpp_inst_bad'(Q, F, _, B, Ps) ), !, cpp_subst(Ps, B, Ps1), findall(X, ( member(P, Ps1), arg(1, P, PT), ir_inst_ptext(PT, X) ), Xs), atomic_list_concat(Xs, ', ', A), atomic_list_concat([F, '(', A, ')::(lambda)'], T).   % made in a template's instance
 ir_inst_closure(Name, T) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZZ', R, S), sub_atom(R, B, 1, _, 'E'), sub_atom(R, 0, B, _, Fn), atom_concat('_Z', Fn, S1), cpp_demangle(S1, D), !,
     ( sub_atom(D, PB, 1, _, '(') -> sub_atom(D, 0, PB, _, H), sub_atom(D, PB, _, 0, Ps) ; H = D, Ps = '()' ), atom_codes(H, Hs0), ir_inst_plain(Hs0, 0, [], Hs), atom_codes(Ps, Cs0), ir_inst_spaced(Cs0, Cs), append(Hs, Cs, Fs), atom_codes(F, Fs), atom_concat(F, '::(lambda)', T).
+ir_inst_closure(Name, '(lambda)') :- \+ '$cpp_ita_sym'(Name, _), '$cpp_minst'(Name, C, _, _, _, _, _, _, _), '$cpp_pf_closure'(C, none, _), !.   % one of file scope, of internal linkage (1.6.214)
+ir_inst_closure(Name, T) :- '$cpp_ita_sym'(Name, S), sub_atom(S, B, _, _, '$_'), \+ atom_concat('_ZZ', _, S), !, atom_codes(S, Cs), length(Pre, B), append(Pre, _, Cs), ir_inst_scopes(Pre, Ns), findall(X, ( member(N, Ns), atom_concat(N, '::', X) ), Xs), append(Xs, ['(lambda)'], Ys), atomic_list_concat(Ys, T).   % file scope's, a namespace's (1.6.214)
+%% the names of a symbol's scopes before a file-scope closure's `$_N', `_ZNK1n1m3'
+ir_inst_scopes(Cs, Ns) :- append(_, [C|R], Cs), C >= 0'0, C =< 0'9, !, ir_inst_scopes_([C|R], Ns).
+ir_inst_scopes(_, []).
+ir_inst_scopes_(Cs, Ns) :- append(Ds, R, Cs), \+ ( member(D, Ds), \+ ( D >= 0'0, D =< 0'9 ) ), \+ ( R = [D1|_], D1 >= 0'0, D1 =< 0'9 ), !, ( Ds == [] -> Ns = [] ; number_codes(K, Ds), length(Xs, K), append(Xs, R1, R) -> atom_codes(N, Xs), Ns = [N|Ns1], ir_inst_scopes_(R1, Ns1) ; Ns = [] ).
 ir_inst_ptext(ref(Q, arr(N, E)), X) :- !, ir_type_text(arr(N, E), A), sub_atom(A, B, _, _, '['), !, sub_atom(A, 0, B, _, H0), sub_atom(A, B, _, 0, D), ( atom_concat(H, ' ', H0) -> true ; H = H0 ), Q = Q, atomic_list_concat([H, ' (&)', D], X).
 ir_inst_ptext(T, X) :- ir_type_text(T, X).
 ir_inst_plain([], _, A, Hs) :- reverse(A, Hs).

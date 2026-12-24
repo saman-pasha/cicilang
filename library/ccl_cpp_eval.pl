@@ -762,9 +762,11 @@ cpp_eval_zero(_, 0).
 cpp_eval_all([], _).
 cpp_eval_all([Z|L], Z) :- cpp_eval_all(L, Z).
 cpp_eval_placeish(id(_)).
-cpp_eval_placeish(index(P, _)) :- cpp_eval_placeish(P).
+%% ... AN ELEMENT AND A MEMBER THROUGH ANY POINTER ([expr.sub]/2, [expr.ref]/2; 1.6.214): `m[i][j] = 1' over a class whose operator[] gives a row's address,
+%% `at(p)[0]++' and `self()->n = 4' were no assignments, and the function no constant, `static assertion expression is not an integral constant expression'
+cpp_eval_placeish(index(_, _)).
 cpp_eval_placeish(member(P, _)) :- cpp_eval_placeish(P).
-cpp_eval_placeish(arrow(P, _)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(arrow(_, _)).
 cpp_eval_placeish(deref(_)).   % EVERY `*p' IS A PLACE (0.258; [expr.unary.op]/1), its address the pointer's value: `*(unsigned long *)(raw + 0) = n', an array new's cookie, and `*(p + 1) = v' were no assignment
 cpp_eval_placeish(call(id(F), _)) :- cpp_eval_ref_fn(F).   % A CALL OF A FUNCTION THAT RETURNS A REFERENCE IS A PLACE TO STORE THROUGH (0.201): `__partial_sums[__i] = __running_sum;' over a std::array in <mdspan>'s `__static_partial_sums', and `constexpr std::array<int, 3> r = f();' over such a store was a run-time initialization
 %% THE ADDRESS OF A PLACE (0.99): a name's cell (an alias: what it aliases; a const global: a cell holding its value, one
