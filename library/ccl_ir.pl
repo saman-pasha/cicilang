@@ -10417,6 +10417,10 @@ ir_instrumented(N, T, Nk, B0, B) :- ccl_fopt(instrument, yes), Nk == no, \+ ir_g
     atom_concat('  call void @__cyg_profile_func_enter(', A, E), atom_concat('  call void @__cyg_profile_func_exit(', A, X),
     findall(L, ( member(L0, B0), ( atom(L0), sub_atom(L0, 0, 6, _, '  ret ') -> ( L = X ; L = L0 ) ; L = L0 ) ), B1),
     B = ['  %cyg.ra = call ptr @llvm.returnaddress.p0(i32 0)', E|B1].
+%% ... AND -pg'S CALL OF `mcount' AT EACH FUNCTION'S START (1.6.214; GCC's manual): x86-64's takes its caller from the frame, aarch64's
+%% `_mcount' the return address; the link adds gcrt1.o by the same flag, and the program writes gmon.out as it ends
+ir_instrumented(N, T, Nk, B0, [C|B0]) :- ccl_fopt(instrument, mcount), Nk == no, \+ ir_gattr_any(N, T, no_instrument_function), \+ catch(pp_os(darwin), _, fail), ir_arch(sysv), !,
+    C = '  call void @mcount()', ir_note_extern(mcount, raw('declare void @mcount()')).
 ir_instrumented(_, _, _, B, B).
 %% -frounding-math AND -ffp-exception-behavior= (1.6.214; C17 7.6.1, clang's constrained floating point): the rounding mode is the run
 %% time's, so no operation is folded or moved past a call of fesetround -- each is LLVM's `llvm.experimental.constrained' one, with the

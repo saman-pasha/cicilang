@@ -139,7 +139,7 @@ dr_out_dir_missing(Options, Out, D) :-
     memberchk(out(Out), Options), atom(Out), sub_atom(Out, _, _, _, '/'), file_directory_name(Out, D), D \== '', \+ exists_directory(D).
 %% THE OPTIONS AS A RUN OF THE COMMAND SETS THEM: the language and its level, another machine, the command line's macros
 %% and directories, the compile's flags (0.188: a cold header's process sets them as its build does, ccl_drive_header/3)
-dr_setup(Options, Flags) :-
+dr_setup(Options0, Flags) :- ( memberchk(target(T0), Options0), sub_atom(T0, 0, _, _, x86_64), sub_atom(T0, _, _, _, '-android') -> append([cpu('-msse4.2'), cpu('-mpopcnt'), cpu('-mcx16')], Options0, Options) ; Options = Options0 ),   % what Android's x86-64 has (1.6.214; clang's getX86TargetFeatures)
     ccl_ensure_globals, nb_setval('$dr_errors', 0),
     ( memberchk(lang(cpp), Options) -> nb_setval('$ccl_lang_forced', cpp), nb_setval('$ccl_lang', cpp) ; nb_setval('$ccl_lang_forced', none) ),   % cicilang++: everything C++
     ( memberchk(std(Std), Options) -> nb_setval('$ccl_std', Std) ; nb_setval('$ccl_std', 17) ),                                       % -std=c++20: the level libc++ keys on
@@ -179,6 +179,7 @@ dr_setup(Options, Flags) :-
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
     forall(member(c_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c\' input as \'c++\' when in C++ mode, this behavior is deprecated'])),   % A .c INPUT OF cicilang++ (1.6.186): clang++'s driver word, an input each; -x c++ before it says none
+    forall(member(h_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c-header\' input as \'c++-header\' when in C++ mode, this behavior is deprecated'])),
     dr_opt_words(Options), dr_other_words(Options), dr_fflag_words(Options), dr_link_words(Options),   % the words of the flags (1.6.214), after the -W flags are read
     dr_deploy_say(Options),   % the words of a Darwin version's flags (1.6.174, dr_deploy_target/2), after the -W flags are read
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
@@ -303,7 +304,7 @@ dr_cpu_other_flags(_).
 %% neither the table nor clang's own list (library/ccl_flags.pl) holds is clang's `unknown argument: '-fxyzzy'', with the name that is
 %% one letter from it, `; did you mean '-fwrapv'?'; a value that its flag does not take is `unsupported argument'; and one of another
 %% machine's `unsupported option'. Every -f flag was accepted, a misspelled one among them, and none but a few did a thing
-dr_fflags(Options) :- memberchk(flags(Fs), Options), Fs \== [], catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
+dr_fflags(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> true ; nb_current('$ccl_target', target(_, linux, T)), \+ sub_atom(T, _, _, _, gnu), Fs = [] ), catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
     ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none).
 dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none).
 dr_fflag_words(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> forall(member(F, Fs), ( dr_fflag_word(F) -> true ; true )), dr_fflag_sanitize(Fs) ; true ).
@@ -314,6 +315,7 @@ dr_fflag_word(F) :- ccl_fflag_settings(F, _), !.
 dr_fflag_word(F) :- ccl_fflag_plain(F), !.
 dr_fflag_word(F) :- member(P, ['-fcf-protection=', '-fvisibility=']), atom_concat(P, V, F), !, write('error: invalid value \''), write(V), write('\' in \''), write(F), write('\''), nl, dr_error_silent.
 dr_fflag_word(F) :- member(P, ['-fexec-charset=', '-finput-charset=']), atom_concat(P, V, F), !, ( downcase_atom(V, 'utf-8') -> true ; dr_report(cicilang, error(invalid_value(V, F), cicilang)) ).
+dr_fflag_word(F) :- atom_concat('-mcmodel=', V, F), !, dr_cpu_triple(T), dr_report(cicilang, error(unsupported_argument(V, '-mcmodel=', T), cicilang)).
 dr_fflag_word(F) :- ccl_fflag_val(P, _, _), atom_concat(P, V, F), !, dr_report(cicilang, error(unsupported_argument(V, P), cicilang)).
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), dr_cpu_x86, dr_x86_flag(F, _), !.
 dr_fflag_word(F) :- catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, _, _), !.
@@ -694,6 +696,10 @@ dr_darwin_sdk :- ( nb_current('$ccl_isysroot', R), R \== none ; nb_current('$ccl
 dr_vendor(T, Vd) :- ( dr_apple_triple(T, _, _, _, _), atomic_list_concat([_, Vd|_], '-', T) -> true ; Vd = apple ).
 dr_apple_triple(T, Ar, P, V, Env) :- atom(T), atomic_list_concat([Ar, Vd, OS|Rest], '-', T), Vd \== '', ( Rest = [Env] -> true ; Rest == [] -> Env = '' ),   % any vendor, as clang's Darwin toolchain by the OS (1.6.178)
     member(W-P, [macosx-macos, macos-macos, ios-ios, tvos-tvos, watchos-watchos, xros-xros, driverkit-driverkit, darwin-darwin]), atom_concat(W, V, OS), !.
+%% ... A TRIPLE OF A MACHINE THAT CLANG KNOWS AND THIS COMPILER DOES NOT BUILD FOR IS REFUSED BY NAME (1.6.214): `riscv64-linux-gnu',
+%% `x86_64-unknown-freebsd14' and `x86_64-w64-mingw32' were clang's `unknown target triple', which clang says of none of them, and
+%% `aarch64_be-linux-gnu' and `arm64_32-apple-watchos' passed by their first letters and built a little-endian, 64-bit program
+dr_set_target(T) :- atomic_list_concat([Ar|_], '-', T), ( dr_arch_not_done(Ar) ; sub_atom(T, _, _, 0, x32) ), !, ( nb_current('$dr_arch_unsup', yes) -> true ; dr_report(T, error(target_not_done(T), cicilang)) ).
 dr_set_target(T) :-
     (   ( sub_atom(T, 0, _, _, aarch64) ; sub_atom(T, 0, _, _, arm64) ) -> A = arm64
     ;   sub_atom(T, 0, _, _, x86_64) -> A = x86_64
@@ -706,20 +712,26 @@ dr_set_target(T) :-
         ( A == arm64 -> nb_setval('$ir_arch', aapcs) ; nb_setval('$ir_arch', sysv) ),
         ( A == arm64, O == linux -> K = quad ; A == arm64 -> K = double ; K = x87 ), nb_setval('$ccl_ldbl', K)
     ;   nb_current('$dr_arch_unsup', yes) -> true   % `unsupported option '-arch'' alone, as clang's driver stops at it: `x86_64-pc-windows-msvc' (1.6.188)
+    ;   A \== unknown -> dr_report(T, error(target_not_done(T), cicilang))   % a system that is none of Linux's and Apple's: clang takes any
     ;   dr_report(T, error(unknown_target(T), cicilang)) ).
+dr_arch_not_done(A) :- memberchk(A, [aarch64_be, aarch64_32, arm64_32, arm64ec, arm64_be, thumb, x86, amd64_x32]), !.
+dr_arch_not_done(A) :- member(P, [i386, i486, i586, i686, arm, thumb, riscv, mips, powerpc, ppc, sparc, s390, systemz, wasm, loongarch, hexagon, avr, msp430, bpf, amdgcn, r600, nvptx, lanai, ve, xcore, m68k, csky, arc, spir, dxil, xtensa]),
+    sub_atom(A, 0, _, _, P), \+ sub_atom(A, 0, _, _, arm64), !.
 dr_inputs([], _, _, []).
 dr_inputs([F|Fs], Options, Flags, Objects) :-
     dr_input(F, Options, Flags, Objects, Objects1),
     dr_inputs(Fs, Options, Flags, Objects1).
 dr_input(F, _, _, Objs, Objs) :- \+ exists_file(F), !, dr_error(F, 0, ['no such file or directory']).   % as clang says it; a missing input compiled to `cicilang: ok' once
 dr_input(F, Options, Flags, Objs, Objs1) :-
-    (   ( dr_ext(F, c) ; dr_cpp_ext(F) ) -> nb_setval('$dr_file_errors', 0), nb_setval('$dr_fatal_said', no), catch(dr_c(F, Options, Flags, Objs, Objs1), E, dr_stop_caught(E, Objs, Objs1)), dr_deps_after(F, Options)   % -MD's and -MMD's file after the build (1.6.183)   % clang's stop at its twentieth error and after a fatal one (1.6.167, dr_error_count/0, dr_stop_check/0)
+    (   dr_header_ext(F), \+ ( member(O, [syntax_only, preprocess, ast, deps(_, print)]), memberchk(O, Options) ) -> dr_report(cicilang, error(flag_not_done(F, 'a precompiled header of it'), cicilang)), Objs = Objs1   % A HEADER GIVEN AS THE INPUT (1.6.214; clang's c-header) is checked, preprocessed and dumped as a source is, which editors and build tools ask; a build of one is a precompiled header, not done
+    ;   ( dr_ext(F, c) ; dr_cpp_ext(F) ; dr_header_ext(F) ) -> nb_setval('$dr_file_errors', 0), nb_setval('$dr_fatal_said', no), catch(dr_c(F, Options, Flags, Objs, Objs1), E, dr_stop_caught(E, Objs, Objs1)), dr_deps_after(F, Options)   % -MD's and -MMD's file after the build (1.6.183)   % clang's stop at its twentieth error and after a fatal one (1.6.167, dr_error_count/0, dr_stop_check/0)
     ;   dr_ext(F, ll) -> dr_ll(F, Options, Flags, Objs, Objs1)
     ;   ( dr_ext(F, o) ; dr_ext(F, a) ; dr_ext(F, so) ; dr_ext(F, dylib) ) -> Objs = [F|Objs1]
     ;   dr_error(F, 0, ['unknown kind of file']), Objs = Objs1 ).
 dr_stop_caught(dr_too_many_errors, Objs, Objs) :- !, write('fatal error: too many errors emitted, stopping now [-ferror-limit=]'), nl.
 dr_stop_caught(dr_stop_quiet, Objs, Objs) :- !.
 dr_stop_caught(E, _, _) :- throw(E).
+dr_header_ext(F) :- member(E, [h, hh, hpp, hxx, 'H', 'h++', hp, tcc]), dr_ext(F, E), !.
 dr_ext(F, E) :- atom_concat('.', E, Dot), sub_atom(F, _, _, 0, Dot).
 dr_abs_path(F, A) :- ( catch(absolute_file_name(F, A0), _, fail) -> A = A0 ; A = F ).
 dr_cpp_ext(F) :- member(E, [cpp, cc, cxx, 'C', cppm, ccm, cxxm, ixx, mpp]), dr_ext(F, E), !.
@@ -2584,6 +2596,10 @@ dr_diag(F, ownership(vla_storage(static), _, _), where(_, line(L))) :- !, dr_err
 dr_diag(F, ownership(vla_storage(extern), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration cannot have ''extern'' linkage']).
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
 dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_dup_param(F, L, N).
+%% C++ WITH NO EXCEPTIONS OR NO RTTI (1.6.214, in clang++'s words; cpp_eh_needed/1, cpp_rtti_needed/1): each was `not lowered yet:
+%% throw_requires_exceptions', with no line of its own
+dr_diag(F, not_lowered(W), where(_, line(L))) :- atom(W), memberchk(W-T, [throw_requires_exceptions-'cannot use \'throw\' with exceptions disabled', try_requires_exceptions-'cannot use \'try\' with exceptions disabled',
+        typeid_requires_rtti-'use of typeid requires -frtti', dynamic_cast_requires_rtti-'use of dynamic_cast requires -frtti']), !, dr_error(F, L, [T]).
 dr_diag(F, not_lowered(dup_param(N)), where(_, line(L))) :- !, dr_dup_param(F, L, N).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
 dr_diag(F, not_lowered(neg_array(N)), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).   % a template's instance's member array (1.6.172, cpp_instance_bounds_check/1)
@@ -2688,7 +2704,8 @@ dr_diag(F, not_lowered(int_conversion(Dir, Site, A, B)), where(_, line(L))) :- !
     dr_int_conv_site(Site, A, B, Ps), dr_error(F, L, [K|Ps]).
 dr_diag(F, not_lowered(What), where(Fn, line(L))) :- !, dr_error(F, L, ['not lowered yet: ', What, ' (function ', Fn, ')']).
 dr_diag(F, compile_failed(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).
-dr_diag(F, unknown_target(T), _) :- !, dr_error(F, 0, ['unknown target triple \'', T, '\'']).
+dr_diag(_, target_not_done(T), _) :- !, dr_error(cicilang, 0, ['not lowered yet: the target \'', T, '\'']).
+dr_diag(_, unknown_target(T), _) :- !, write('error: unknown target triple \''), write(T), write('\''), nl, dr_error_silent.   % clang's cc1, with no name before it (1.6.214)
 dr_diag(F, vmin_not_allowed(A, B), _) :- !, dr_error(F, 0, ['invalid argument \'', A, '\' not allowed with \'', B, '\'']).   % two platforms' version flags (1.6.174, dr_deploy/4)
 dr_diag(F, vmin_invalid(A), _) :- !, dr_error(F, 0, ['invalid version number in \'', A, '\'']).
 dr_diag(F, tos_with(A, B), _) :- !, dr_error(F, 0, ['cannot specify \'', A, '\' along with \'', B, '\'']).   % -mtargetos= beside a triple or a version flag (1.6.174, dr_deploy_tos/5)
@@ -2706,6 +2723,7 @@ dr_diag(F, arch_universal, _) :- !, dr_error(F, 0, ['not lowered yet: two -arch 
 dr_diag(F, rtlib_invalid(Sp), _) :- !, dr_error(F, 0, ['invalid runtime library name in argument \'', Sp, '\'']).   % (1.6.185, dr_rtlib_flags/1)
 dr_diag(F, rtlib_platform(V, P), _) :- !, dr_error(F, 0, ['unsupported runtime library \'', V, '\' for platform \'', P, '\'']).   % a CPU flag, in clang's words (1.6.48)
 dr_diag(F, unknown_cpu(N, L), _) :- !, ( dr_error(F, 0, ['unknown target CPU \'', N, '\'']) -> true ; true ), write(F), write(': note: valid target CPU values are: '), write(L), nl.   % clang's two lines (1.6.126)
+dr_diag(F, unsupported_argument(A, O, T), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\' for target \'', T, '\'']).
 dr_diag(F, unsupported_argument(A, O), _) :- !, dr_error(F, 0, ['unsupported argument \'', A, '\' to option \'', O, '\'']).
 dr_diag(F, no_embedded_llvm, _) :- !, dr_error(F, 0, ['the embedded LLVM is not built: LLVM=... sh module/build-llvm.sh']).
 dr_diag(F, cocolog_error(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).            % the embedded LLVM's refusal

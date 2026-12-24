@@ -100,7 +100,7 @@ need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; e
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
 # `cicilang++ f.c', and `cicilang++ -x c f.c' a C build over no store; a command of both languages is refused by name. Each was
 # `unknown argument'
-_xl=""; _xn=""; for _a in "$@"; do case "$_xn$_a" in -x) _xn=v ;; v*) _xl="$_xl ${_a#v}"; _xn="" ;; -x?*) _xl="$_xl ${_a#-x}" ;; esac; done
+_xl=""; _xn=""; for _a in "$@"; do case "$_xn$_a" in -x) _xn=v ;; v*) _a="${_a#v}"; _xl="$_xl ${_a%-header}"; _xn="" ;; -x?*) _a="${_a#-x}"; _xl="$_xl ${_a%-header}" ;; esac; done
 case " $_xl " in *" c "*" c++ "*|*" c++ "*" c "*) echo "$me: error: -x of two languages in one command is not done" >&2; exit 1 ;; esac
 case "${CICILANG_LANG:-c}:$_xl" in
   cpp:*" c") CICILANG_LANG=c exec "$0" "$@" ;;
@@ -149,7 +149,7 @@ while [ $# -gt 0 ]; do
     -Wp,?*) _al="${1#-Wp,}"; shift; set -- "$_al" "$@" ;;
   esac
   case "$1" in -std=c++*|-std=gnu++*) stdarg="$1"; stdlang=cpp ;; -std=*) stdarg="$1"; stdlang=c ;; esac   # the last -std= and its language, asked of the inputs after the loop (0.257)
-  case "$1" in -mllvm) ;; -f*|-m*|-pthread|-static|-Ofast) fl="$fl $(q "$1")," ;; esac   # the flags that may change what is built, in their order (1.6.214, dr_fflags/1)
+  case "$1" in -mllvm) ;; -f*|-m*|-pthread|-static|-Ofast|-pg) fl="$fl $(q "$1")," ;; esac   # the flags that may change what is built, in their order (1.6.214, dr_fflags/1)
   case "$1" in
     --version) "$C" --local query "use_module(library(cicilang)), ccl_version(V), ( catch(ccl_cocolog_version(CV), _, fail) -> true ; CV = '?' ), ( catch(use_module(library(ccl_llvm)), _, fail), catch(ccl_llvm_version(L), _, fail) -> true ; L = 'not built' ), write('cicilang '), write(V), write(' (cocolog '), write(CV), write('; LLVM '), write(L), write(')'), nl" 2>/dev/null | grep -a "^cicilang"; exit 0 ;;
     -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -291,7 +291,7 @@ while [ $# -gt 0 ]; do
     -l|-L) need "$@"; if [ "$1" = -l ]; then lk input "-l $2" "-l$2"; else lk unused "-L$2" "-L$2"; fi; shift ;;
     -l*) lk input "$1" "$1" ;;
     -L*|-shared|-rdynamic) lk unused "$1" "$1" ;;
-    -static|-fPIC|-pthread) opts="$opts link($(q "$1"))," ;;
+    -static|-fPIC|-pthread|-pg) opts="$opts link($(q "$1"))," ;;
     -std=c++17|-std=c++1z) lvl="std(17), iso," ;;   # the language level: C++17 the baseline, then the majors; an ISO mode predefines __STRICT_ANSI__ (0.214)
     -std=gnu++17|-std=gnu++1z) lvl="std(17)," ;;
     -std=c++20|-std=c++2a) lvl="std(20), iso," ;;
@@ -338,15 +338,15 @@ while [ $# -gt 0 ]; do
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
-    -x) need "$@"; shift; curx=$1; case $1 in c|c++|none) ;; c-header|c++-header|cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
-    -x?*) curx=${1#-x}; case ${1#-x} in c|c++|none) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
+    -x) need "$@"; shift; curx=$1; case $1 in c|c++|none|c-header|c++-header) ;; cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
+    -x?*) curx=${1#-x}; case ${1#-x} in c|c++|none|c-header|c++-header) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
     -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
     -f*|-pedantic|--pedantic|-pedantic-errors|--pedantic-errors|-no-pedantic|--no-pedantic|-g*) ;;   # a -f flag is the driver's to read (1.6.214, dr_fflags/1): accepted where it changes nothing, refused where clang knows it not
     -*) opts="$opts other($(q "$1"))," ;;   # the driver's to name (1.6.214, dr_other_words/1): clang's `unknown argument', or a flag of clang's that is not done
-    *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
+    *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.h) [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && [ "$curx" != 'c++-header' ] && opts="$opts h_as_cpp($(q "$1"))," ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
   esac
   shift
 done

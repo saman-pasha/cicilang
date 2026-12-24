@@ -15,16 +15,22 @@
 %% are in the store's key and a C++ summary's (ccl_config_key/1), since a header reads otherwise under them. The driver loads this
 %% file at a run's first such flag (dr_fflags/1).
 
-ccl_fflags_read(Fs, Ss) :- ccl_fflags_read_(Fs, [], Ss0), msort(Ss0, Ss).
-ccl_fflags_read_([], Ss, Ss).
-ccl_fflags_read_([F|Fs], Ss0, Ss) :- ( ccl_fflag_settings(F, As) -> ccl_fflags_put(As, Ss0, Ss1) ; Ss1 = Ss0 ), ccl_fflags_read_(Fs, Ss1, Ss).
-ccl_fflags_put([], Ss, Ss).
-ccl_fflags_put([K-V|As], Ss0, Ss) :- ( select(K-_, Ss0, Ss1) -> true ; Ss1 = Ss0 ), ( V == default -> Ss2 = Ss1 ; Ss2 = [K-V|Ss1] ), ccl_fflags_put(As, Ss2, Ss).
+ccl_fflags_read(Fs, Ss) :- ( nb_current('$ccl_target', target(A, _, T)) -> ccl_target_settings(A, T, Bs) ; Bs = [] ), ccl_fflags_read_(Fs, Bs, Bs, Ss0), msort(Ss0, Ss).
+ccl_fflags_read_([], _, Ss, Ss).
+ccl_fflags_read_([F|Fs], Bs, Ss0, Ss) :- ( ccl_fflag_settings(F, As) -> ccl_fflags_put(As, Bs, Ss0, Ss1) ; Ss1 = Ss0 ), ccl_fflags_read_(Fs, Bs, Ss1, Ss).
+ccl_fflags_put([], _, Ss, Ss).
+ccl_fflags_put([K-V|As], Bs, Ss0, Ss) :- ( select(K-_, Ss0, Ss1) -> true ; Ss1 = Ss0 ), ( V == default -> ( memberchk(K-V0, Bs) -> Ss2 = [K-V0|Ss1] ; Ss2 = Ss1 ) ; Ss2 = [K-V|Ss1] ), ccl_fflags_put(As, Bs, Ss2, Ss).
+%% THE SETTINGS OF A LINUX TARGET'S C LIBRARY (1.6.214; clang's Linux toolchain and its Android targets): musl's and Bionic's math
+%% functions set no errno, and Android's x86-64 long double is the IEEE quad; the triple was taken as glibc's
+ccl_target_settings(A, T, Ss) :- atom(T), ( sub_atom(T, _, _, _, '-android') -> Ss0 = [android-L, errno-no], atomic_list_concat(Ps, '-', T), last(Ps, P), ( atom_concat(android, L0, P), atom_number(L0, L1), integer(L1) -> L = L1 ; L = 0 ), ( A == x86_64 -> Ss = [ldbl-128|Ss0] ; Ss = Ss0 )
+    ; sub_atom(T, _, _, _, '-musl') -> Ss = [errno-no] ), !.
+ccl_target_settings(_, _, []).
 %% a flag's settings, by its name whole, or by the text after its `='; fails for a flag that is no row
 ccl_fflag_settings(F, As) :- ccl_fflag(F, As), !.
 ccl_fflag_settings(F, As) :- ccl_fflag_val(P, K, W), atom_concat(P, V, F), !, ccl_fflag_value(W, V, X), As = [K-X].
 ccl_fflag_value(zcur, V, T) :- atomic_list_concat(['"zero-call-used-regs"="', V, '"'], T).
 ccl_fflag_value(int, V, N) :- catch(atom_number(V, N), _, fail), integer(N).
+ccl_fflag_value(cmodel, V, V) :- ( pp_arch(x86_64) -> memberchk(V, [small, medium, large, kernel]) ; memberchk(V, [tiny, small, large]) ).
 ccl_fflag_value(atom, V, V).
 ccl_fflag_value(fpexcept, V, X) :- memberchk(V-X, [strict-strict, maytrap-maytrap, ignore-default]).
 ccl_fflag_value(autoinit, V, X) :- memberchk(V-X, [zero-zero, pattern-pattern, uninitialized-default]).
@@ -150,6 +156,7 @@ ccl_fflag('-mbranch-protection=none', [bti-default, pac-default, fnattr(bti)-def
 ccl_fflag('-mbranch-protection=bti', [bti-yes, pac-default, fnattr(bti)-'"branch-target-enforcement"', fnattr(pac)-default]).
 ccl_fflag('-mbranch-protection=pac-ret', [bti-default, pac-yes, fnattr(bti)-default, fnattr(pac)-'"sign-return-address"="non-leaf" "sign-return-address-key"="a_key"']).
 ccl_fflag('-mbranch-protection=standard', [bti-yes, pac-yes, gcs-yes, fnattr(bti)-'"branch-target-enforcement" "guarded-control-stack"', fnattr(pac)-'"sign-return-address"="non-leaf" "sign-return-address-key"="a_key"']).
+ccl_fflag('-pg', [instrument-mcount, frame-all]).
 ccl_fflag('-pthread', [pthread-yes]).
 ccl_fflag('-static', [static-yes]).
 %% long double's format on x86, the code's model
@@ -162,7 +169,7 @@ ccl_fflag_val('-fpack-struct=', pack, int).
 ccl_fflag_val('-fcf-protection=', cet, cet).
 ccl_fflag_val('-ffp-contract=', contract, contract).
 ccl_fflag_val('-ftrivial-auto-var-init=', autoinit, autoinit).
-ccl_fflag_val('-mcmodel=', cmodel, atom).
+ccl_fflag_val('-mcmodel=', cmodel, cmodel).
 ccl_fflag_val('-ffp-exception-behavior=', fpexcept, fpexcept).
 ccl_fflag_val('-fzero-call-used-regs=', fnattr(zcur), zcur).
 
@@ -171,7 +178,7 @@ ccl_fflags_macros(Ss, Ms) :- findall(N-T, ( member(K-V, Ss), ccl_fflag_macro(K, 
 ccl_fflag_macro(char, unsigned, _, ['__CHAR_UNSIGNED__'-'1']).
 ccl_fflag_macro(char, signed, _, ['__CHAR_UNSIGNED__'-'$undef']).
 ccl_fflag_macro(enums, short, _, ['__ARM_SIZEOF_MINIMAL_ENUM'-'1']) :- pp_arch(arm64).
-ccl_fflag_macro(wchar, short, _, ['__SIZEOF_WCHAR_T__'-'2', '__WCHAR_MAX__'-'65535', '__WCHAR_TYPE__'-'unsigned short', '__WCHAR_UNSIGNED__'-'1', '__WCHAR_WIDTH__'-'16', '__clang_wide_literal_encoding__'-'"UTF-16"'|A]) :-
+ccl_fflag_macro(wchar, short, _, ['__SIZEOF_WCHAR_T__'-'2', '__WCHAR_MAX__'-'65535', '__WCHAR_MIN__'-'0', '__WCHAR_TYPE__'-'unsigned short', '__WCHAR_UNSIGNED__'-'1', '__WCHAR_WIDTH__'-'16', '__clang_wide_literal_encoding__'-'"UTF-16"'|A]) :-
     ( pp_arch(arm64) -> A = ['__ARM_SIZEOF_WCHAR_T'-'2'] ; A = [] ).
 ccl_fflag_macro(assoc, yes, Ss, ['__FAST_MATH__'-'1']) :- ccl_fflags_fast(Ss).
 ccl_fflag_macro(assoc, yes, Ss, ['__ARM_FP_FAST'-'1']) :- pp_arch(arm64), ccl_fflags_unsafe(Ss).
@@ -190,6 +197,7 @@ ccl_fflag_macro(inline, gnu89, _, ['__GNUC_GNU_INLINE__'-'1', '__GNUC_STDC_INLIN
 ccl_fflag_macro(hosted, no, _, ['__STDC_HOSTED__'-'0'|U]) :- ( ccl_lang(c) -> U = ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef'] ; U = [] ).
 ccl_fflag_macro(uwtable, no, Ss, ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef']) :- ccl_lang(c), \+ memberchk(unwind-yes, Ss).
 ccl_fflag_macro(unwind, no, _, ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef']) :- pp_os(darwin), pp_arch(arm64).
+ccl_fflag_macro(android, L, _, ['__ANDROID__'-'1', '__gnu_linux__'-'$undef'|M]) :- ( L > 0 -> atom_number(A, L), M = ['__ANDROID_MIN_SDK_VERSION__'-A, '__ANDROID_API__'-'__ANDROID_MIN_SDK_VERSION__'] ; M = [] ).
 ccl_fflag_macro(unwind, yes, _, ['__EXCEPTIONS'-'1']) :- ccl_lang(c).
 ccl_fflag_macro(safestatics, no, _, ['__cpp_threadsafe_static_init'-'$undef']).
 ccl_fflag_macro(sizeddel, no, _, ['__cpp_sized_deallocation'-'$undef']).
@@ -226,6 +234,8 @@ ccl_fflag_unused(F) :- member(P, ['-fopenmp=', '-fprofile-generate=', '-fprofile
 ccl_fflag_refused('-m32', 'a 32-bit target').
 ccl_fflag_refused('-mx32', 'a target of 32-bit pointers').
 ccl_fflag_refused('-m16', 'a 16-bit target').
+ccl_fflag_refused('-pg', 'a profile of this machine') :- ( pp_os(darwin) ; pp_arch(arm64) ), !.
+ccl_fflag_refused('-fshort-wchar', 'C++\'s wchar_t') :- ccl_lang(cpp).
 ccl_fflag_refused('-fno-elide-constructors', 'each temporary constructed').
 ccl_fflag_refused('-fms-compatibility', 'Microsoft\'s C++').
 ccl_fflag_refused('-fapple-kext', 'a kernel extension').
