@@ -2864,9 +2864,10 @@ dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, 
 dr_diag(F, not_lowered(W), where(_, line(L))) :- W = aligned_unavailable(_, _), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % ... and an over-aligned new's note, clang++'s (1.6.165)
     dr_place(F, L), write(': note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic'), nl.
 dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_error(F, L, Ps).   % A VOID VALUE AND THE OPERANDS BESIDE IT (1.6.14, dr_value_text/2)
-dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B0)), where(_, line(L))) :- !, ( B0 = amp(B) -> dr_int_conv_site(Site, A, B, Ps0), append(Ps0, ['; remove &'], Ps) ; B = B0, dr_int_conv_site(Site, A, B, Ps) ),   % `n = &n' (1.6.196)
+dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B0)), where(_, line(L))) :- !, ( B0 = fix(B, H) -> dr_int_conv_site(Site, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps) ; B = B0, dr_int_conv_site(Site, A, B, Ps) ),   % `n = &n' (1.6.196)
     ( K == function -> W = 'incompatible function pointer types ', Fl = ' [-Wincompatible-function-pointer-types]' ; W = 'incompatible pointer types ', Fl = ' [-Wincompatible-pointer-types]' ), append([W|Ps], [Fl], Ps1), dr_error(F, L, Ps1).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4), with clang's flag of an error that a warning's group makes (1.6.104)
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
+dr_diag(F, not_lowered(hinted(W, H)), where(Fn, line(L))) :- !, dr_dry(error(not_lowered(W), where(Fn, line(L))), Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C++'s words of a site with the fix that clang++ names (1.6.214, ir_fix_hint/4)
 dr_diag(F, not_lowered(block_conversion(S, A, B)), where(_, line(L))) :- !, dr_int_conv_site(S, A, B, Ps), dr_error(F, L, ['invalid block pointer conversion '|Ps]).   % C: an integer for a block (1.6.214)
 dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C: a value of another type at a site, in clang's words (1.6.26)
 dr_diag(F, not_lowered(incompatible_ptr_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['incompatible pointer types assigning to ''', A, ''' from ''', B, '''']).   % C++: a pointer to another type (1.6.28)
@@ -2881,9 +2882,6 @@ dr_diag(F, not_lowered(return_mismatch(A, Cat, B)), where(_, line(L))) :- !, dr_
 dr_diag(F, not_lowered(fn_mismatch(S, A, Cat, B, D)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), ( D == '' -> P = P0 ; append(P0, [': ', D], P) ), dr_error(F, L, P).   % C++: a function of another type for a pointer to a function, its detail (1.6.73)
 dr_diag(F, not_lowered(nx_mismatch(S, A, Cat, B)), where(_, line(L))) :- !, dr_site_head(S, A, Cat, B, P0), append(P0, [': different exception specifications'], P), dr_error(F, L, P).   % C++: a function with no noexcept for a pointer to one (1.6.66)
 dr_diag(F, not_lowered(assign_void_fn(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' converts between void pointer and function pointer']).   % C++: a void pointer for a pointer to a function (1.6.66)
-dr_diag(F, not_lowered(int_conversion_amp(Dir, Site, A, B)), where(_, line(L))) :- !,   % C++: an lvalue whose address is the place's type, named (1.6.24)
-    ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
-    dr_int_conv_site(Site, A, B, Ps), append([K|Ps], ['; take the address with &'], Ps1), dr_error(F, L, Ps1).
 dr_diag(F, not_lowered(c_int_conversion(Dir, Site, A, B, H)), where(_, line(L))) :- !,   % C's, its hint and its flag (1.6.77)
     ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
     dr_hint(H, HT),
@@ -2941,7 +2939,7 @@ dr_inner_worded(W, W) :- dr_site_word(W), !.   % ... and a site's, which dr_diag
 %% the words of a site -- an initialization, an assignment, a return, a member's initializer -- that dr_diag/3 says by
 %% clauses of their own; the desugaring asks them only in the program's code (cpp_int_ptr_check/3), so their line is the
 %% program's (1.6.67, cpp_call/4's deduced instance)
-dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, elem_mismatch/3, value_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0, const_this/2, const_this_as/2, narrow_type/2, narrow_nonconst/2, narrow_const/2]), !.   % a const object's non-const member at its line in a function template's instance (1.6.83); a braced list's narrowing (1.6.156)
+dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), memberchk(N/A, [hinted/2, incompatible_ptr_assign/2, assign_discards/2, assign_nested_discards/2, incompatible_assign/2, init_mismatch/3, member_init_mismatch/3, elem_mismatch/3, value_mismatch/3, return_mismatch/3, nx_mismatch/4, fn_mismatch/5, assign_void_fn/2, binary_operands/2, incompatible_pointers/2, ptr_int_compare/2, ptr_zero_order/2, distinct_ptr_compare/2, void_ptr_arith/0, void_ptrs_arith/0, fn_ptr_arith/1, const_var/2, read_only/0, const_this/2, const_this_as/2, narrow_type/2, narrow_nonconst/2, narrow_const/2]), !.   % a const object's non-const member at its line in a function template's instance (1.6.83); a braced list's narrowing (1.6.156)
 %% what clang says of a call that chooses a deleted function (0.257, cpp_deleted_call/3, cpp_deleted_member_check/4,
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 dr_deleted_text(function, N, T) :- !, dr_short_name(N, S), atomic_list_concat(['call to deleted function \'', S, '\''], T).
@@ -3403,7 +3401,7 @@ dr_sys_word(F, W) :- \+ nb_current('$dr_sys_warn', yes), W = w(X, P0, L), atom(P
 %% ... AND ALL OF THEM, an error's and its notes', as terms that dr_diag/3 says later (said(Ws), 1.6.196): a stop's words are made
 %% where the read stops, while its tokens are at hand
 dr_collect(F, error(E, W), Ws) :- nb_setval('$dr_collected', []), nb_setval('$dr_dry', collect), ( catch(once(dr_diag(F, E, W)), _, true) -> true ; true ), nb_setval('$dr_dry', no), nb_getval('$dr_collected', Ws0), reverse(Ws0, Ws).
-dr_dry(error(E, W), Ps) :- ( nb_current('$dr_ut_said', U0) -> true ; U0 = none ), nb_setval('$dr_dry', yes), ( catch(once(dr_diag(none, E, W)), dr_dry(Ps0), true) -> true ; true ), nb_setval('$dr_dry', no), nb_setval('$dr_ut_said', U0), nonvar(Ps0), Ps = Ps0.
+dr_dry(error(E, W), Ps) :- ( nb_current('$dr_ut_said', U0) -> true ; U0 = none ), ( nb_current('$dr_dry', D0) -> true ; D0 = no ), nb_setval('$dr_dry', yes), ( catch(once(dr_diag(none, E, W)), dr_dry(Ps0), true) -> true ; true ), nb_setval('$dr_dry', D0), nb_setval('$dr_ut_said', U0), nonvar(Ps0), Ps = Ps0.
 %% THE LOWERING'S WARNINGS (1.6.104, ir_excess_warn/1): C's excess items, in clang's words and flag, at the object's line, in
 %% the order the lowering met them, a header's in the header's name after the includes that brought it (dr_included_from/1), which a warning
 %% in the file of the one before it does not say again, as clang's do not; -w says none

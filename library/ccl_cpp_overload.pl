@@ -1148,7 +1148,7 @@ cpp_cand_arg(Mode, _, PT, A, W, F) :- cpp_arg_words(A, AS), ( cpp_string_literal
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, Cat, AS, W, 9) :- PC \== none, AC \== none, ( AC == PC -> true ; cpp_derives(AC, PC) ), !,   % the class's own value, or a derived one: its reference alone may not bind
     ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none, AC == PC -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Q \== none -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == lvalue, W = rvalue ), PT = PT.
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, _, AS, baseo(AS, BS), 9) :- PC \== none, AC \== none, ( RP = ref(_, _) ; RP = rref(_, _) ), cpp_derives(PC, AC), cpp_cv_missing(B, AT, none), !, ir_type_aka(PT, BS).
-cpp_cand_arg_(copy, _, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( PC == none -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).
+cpp_cand_arg_(copy, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( ( PC == none ; AC == none, \+ RP = rref(_, _) ) -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).
 cpp_cand_arg_(_, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- PC \== none, !, ( RP = ref(_, B1), cpp_ref_keeps(B1) -> true ; \+ ( cpp_class(PC, _), cpp_converting_ctor(PC, A), \+ cpp_ctor_none(copy, PC, [A]) ), \+ ( cpp_class(PC, _), cpp_class_ctor_any(PC) ) ),   % (a constructor's temporary binds to no lvalue reference to what is not const, 1.6.214)
     \+ ( AC \== none, ( catch(cpp_conv_result(AC, base([], [typedef(PC)]), _), _, fail) -> true ; cpp_cand_converts(RP, A, AC, B) ) ), ( RP = ref(_, B0), cpp_ref_keeps(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ), cpp_cand_fix(B, A, PT, Fix, F).
 cpp_cand_arg_(_, RP, PT, B, _, _, A, _, AC, _, AS, known(AS, BS, Fix), F) :- AC \== none, !, cpp_arg_fit(PT, A, S), S =:= 0, \+ cpp_cand_converts(RP, A, AC, B), ( RP = ref(_, B0), cpp_ref_keeps(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ), cpp_cand_fix(B, A, PT, Fix, F).   % ... a class's value too, whose address the parameter takes (1.6.196)
@@ -1185,11 +1185,12 @@ cpp_lose_words([X], X, qualifier) :- !.
 cpp_lose_words(_, 'const and volatile', qualifiers).
 %% what clang proposes: `*' for a pointer to the parameter's type, `&' for an lvalue of the pointee's, the two taken off where written
 cpp_cand_fix(B, A, _, Fix, F) :- \+ cpp_string_literal(A, _), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(once(ccl_resolve_type(AT, RA)), _, fail), catch(once(ccl_resolve_type(B, RB)), _, fail),
-    (   RA = ptr(_, AP), \+ cpp_null_arg(A), cpp_fix_fits(AP, B) -> ( A = addr(_) -> Fix = '; remove &' ; Fix = '; dereference the argument with *' )
+    (   RA = ptr(_, AP), \+ cpp_null_arg(A), ( cpp_fix_fits(AP, B) -> true ; cpp_fix_arith(AP), cpp_fix_arith(RB) ) -> ( A = addr(_) -> Fix = '; remove &' ; Fix = '; dereference the argument with *' )
     ;   RB = ptr(_, BP), cpp_fix_fits(AT, BP), cpp_arg_lvalue(A) -> ( A = deref(_) -> Fix = '; remove *' ; Fix = '; take the address of the argument with &' ) ), !, F = 1.
 cpp_cand_fix(_, _, _, '', 9).
 cpp_fix_fits(X, Y) :- cpp_cv_missing(Y, X, none), catch(( ccl_strip_quals(X, X1), ccl_strip_quals(Y, Y1), ccl_resolve_type(X1, X2), ccl_resolve_type(Y1, Y2) ), _, fail),
     ( cpp_same_type(X2, Y2) ; X2 = ptr(_, XP), Y2 = ptr(_, YP), ccl_strip_quals(XP, XP1), ccl_strip_quals(YP, YP1), cpp_same_type(XP1, YP1) ; cpp_rec_tag(X2, CX), cpp_rec_tag(Y2, CY), cpp_derives(CX, CY) ), !.
+cpp_fix_arith(T0) :- ccl_resolve_type(T0, T), ( ccl_is_arith(T) ; ir_bool_type(T) ), !.   % a number for another, which an implicit conversion makes (1.6.214)
 %% A CLASS'S CONSTRUCTORS, THE IMPLICIT ONES FIRST, which stand at the class's name: a default one where the class writes no constructor, a
 %% copy one unless it writes its own, and a move one where it writes none of the five. A constructor declared deleted or defaulted has left
 %% the record: the class then has no notes. A library's class has none
@@ -1216,7 +1217,7 @@ cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
 cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), L2 > L ).
 cpp_member_notes(C, M, As, Ns) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), findall(cand(in(C, L), 'candidate function', Ps, V, fn), ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, _, _, M, Ps, V0, _), Ms), integer(L), L > 0, ( ( V0 == true ; nonvar(V0), V0 = q(true, _) ) -> V = true ; V = false ) ), Cs), Cs \== []
-    -> cpp_cand_notes(call, C, Cs, As, Ns) ; Ns = [] ).
+    -> ( M = operator(_) -> findall(Ns1, ( member(Cd, Cs), cpp_cand_notes(call, C, [Cd], As, Ns1) ), Nss), append(Nss, Ns) ; cpp_cand_notes(call, C, Cs, As, Ns) ) ; Ns = [] ).   % (an operator's in the class's order, 1.6.214)
 %% THE OVERLOADS OF A CALL THAT NONE IS BETTER THAN, IN CLANG++'S WORDS (1.6.196; [over.match.best]/2; clang's BestViableFunction and
 %% CompareConversions): the error has a note of each overload that the best one does not beat, and of each that such a one does not. The
 %% order is by the first argument whose conversions differ, a standard one before a user-defined, the better rank first, then the file's. A

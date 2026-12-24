@@ -308,7 +308,7 @@ cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A
     (   cpp_class_of_type_of(A1, C), cpp_assign_from_own(B1, C, B0), \+ cpp_written_copy_assign(C),   % THE IMPLICIT COPY OR MOVE ASSIGNMENT where the class writes operator= for other types only (0.112)
         ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)
     ->  ( Name \== none -> cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E) ; E = assign('=', A1, B0) )
-    ;   cpp_class_of_type_of(A1, C), cpp_method(C, operator('='), [B1], Name, Hops)              % the class's operator=, copy or move by the value category
+    ;   cpp_class_of_type_of(A1, C), cpp_method(C, operator('='), [B1], Name, Hops), \+ cpp_op_misfits(C, operator('='), Name, [B1])              % the class's operator=, copy or move by the value category
     ->  cpp_hops(A1, Hops, Base), cpp_object_arg(Name, addr(Base), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E0), cpp_rhs_first(E0, E)   % THROUGH THE CALL'S ARGUMENT PASS (0.132), as any call: `l = {4, 5, 6};' over `operator=(std::initializer_list<int>)' left the braced list raw for the lowering
     ;   cpp_class_of_type_of(A1, C), \+ cpp_dtor(C, _), ccl_type_of(B1, BT), BT \== unknown, \+ cpp_class_of_type_of(B1, C), cpp_converting_ctor(C, B1)   % A VALUE OF ANOTHER TYPE ASSIGNED converts through the class's converting constructor, as a call's argument (0.66) and a return (0.79) do: libc++'s `__f = erase(__f)' stores an `iterator' into a `const_iterator', and taken raw the lowering cast one struct to the other
     ->  cpp_ambig_assign(C, A1, cpp_temporary(base([], [typedef(C)]), C, [B1], B2)), E = assign('=', A1, B2)
@@ -317,7 +317,7 @@ cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A
     ;   ccl_type_of(A1, AT), AT \== unknown, ccl_resolve_type(AT, arr(_, _)) -> ( B1 = move(B0) -> true ; B0 = B1 ), E = call(id(memcpy), [addr(A1), addr(B0), sizeof_type(AT)])   % an array assigned (the memberwise assignment's): its bytes
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), cpp_class_of_type_of(B1, C), cpp_implicit_assign(C, B1, Name)   % THE IMPLICIT MEMBERWISE ASSIGNMENT, where no operator= is written
     ->  cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E)
-    ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ B1 = move(_) -> ( nb_getval('$cpp_in_lib', no), cpp_assign_apart(C, B1) -> cpp_refuse_stmt(no_viable_assign('=')) ; cpp_refuse(0, assignment_to_a_class_with_destructor(C)) )   % the old value would never be destroyed, the new freed twice; a move into a fresh slot is the holder's business
+    ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ B1 = move(_) -> ( nb_getval('$cpp_in_lib', no), cpp_assign_apart(C, B1) -> cpp_assign_words(A1, B1, Wa), cpp_refuse_stmt(Wa) ; cpp_refuse(0, assignment_to_a_class_with_destructor(C)) )   % the old value would never be destroyed, the new freed twice; a move into a fresh slot is the holder's business
     ;   cpp_overload_marker(B1), ccl_type_of(A1, AT), AT \== unknown, cpp_conv_to(B1, AT, B2), B2 \== B1 -> E = assign('=', A1, B2)   % AN OVERLOAD SET ASSIGNED, or a member initialized from one (0.126): the target chooses ([over.over]; cpp_conv_to), as an argument's and a declaration's already did
     ;   \+ cpp_class_of_type_of(A1, _), cpp_class_of_type_of(B1, _), ccl_type_of(A1, AT), AT \== unknown   % A CLASS VALUE ASSIGNED TO A SCALAR converts through its conversion operator (0.112), as a declaration's and an argument's have since 0.78: a member of function-pointer type initialized from a captureless lambda
     ->  cpp_conv_to(B1, AT, B2), E = assign('=', A1, B2)
@@ -742,13 +742,15 @@ cpp_nullptr_words(Site, TA, W) :- memberchk(Site-W, [initializing-init_mismatch(
 cpp_int_ptr_term(Site, fntype(D), _, TA, B, TB, fn_mismatch(Site, SA, Cat, SB, DW)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ), cpp_fntype_words(D, DW).   % `...: type mismatch at 1st parameter ('int' vs 'double')' (1.6.73)
 cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
 cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer' (1.6.66)
-cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB),
-    ( Dir == int_ptr, cpp_lvalue(B), catch(ccl_type_canon(ptr([], TB), K1), _, fail), catch(ccl_type_canon(TA, K2), _, fail), K1 == K2 -> W = int_conversion_amp(Dir, assigning, SB, SA) ; W = int_conversion(Dir, assigning, SB, SA) ).
+cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), cpp_fix_hinted(B, TB, TA, int_conversion(Dir, assigning, SB, SA), W).
 cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0 ; ir_type_aka(TB, SB) ).
-cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
+cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_assign(SA, SB)) :- catch(ccl_resolve_type(TB, arr(_, _)), _, fail), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % an array's own type (1.6.214)
+cpp_int_ptr_term(assigning, ptrptr, _, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), cpp_fix_hinted(B, TB, TA, incompatible_ptr_assign(SA, SB), W).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
 cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB), value-value_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; cpp_src_type_text(B, TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+%% ... an assignment's words with the fix that clang++ names (1.6.214, ir_fix_hint/4)
+cpp_fix_hinted(B, TB, TA, W0, W) :- ir_fix_hint(B, TB, TA, H), ( H == none -> W = W0 ; W = hinted(W0, H) ).
 %% ... AN ENUMERATOR OF AN ENUMERATION OF NO NAME BY ITS KEY'S PLACE (1.6.159; clang++'s `(unnamed enum at F:L:C)'): `E e = N::A;' of
 %% `namespace N { enum { A, B }; }' is `... with an rvalue of type 'N::(unnamed enum at c23a.cpp:2:3)'', where the words said
 %% `'int'' -- the desugaring folds the enumerator to its value, and the value's form as written ('$cpp_enum_raw') names it. The
@@ -765,6 +767,7 @@ cpp_src_type_text(B, TB, S) :- TB = base([], [typedef(T)]), atom(T), ( B == int(
 cpp_src_type_text(_, TB, S) :- ir_type_aka(TB, S).
 %% ... a string literal's type is its array's, `const char[4]', where the inference answers the pointer it becomes
 cpp_int_ptr_source_type(str(Cs), arr(int(N), base([const], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
+cpp_int_ptr_source_type(id(N), ptr([], T)) :- atom(N), catch(ccl_arr_param(N), _, fail), catch(ccl_type_of(id(N), T0), _, fail), ccl_resolve_type(T0, arr(_, T)), !.   % a parameter declared as an array is a pointer ([dcl.fct]/5; 1.6.214)
 cpp_int_ptr_source_type(B, T) :- catch(ccl_type_of(B, T), _, fail).
 %% ... two pointees of one shape and one type, their qualifiers aside: a nested level's qualifiers that the target drops or
 %% adds with no const before it (1.6.64), clang++'s `discards qualifiers in nested pointer types' where it assigns
@@ -1677,7 +1680,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ;   atom(M), cpp_pointee_class_of(X, C), ( cpp_member_type_misfit(C, M, As, yes, W) -> true ; cpp_member_tmpl_misfit(C, M, W) ) -> cpp_refuse_prog(W)   % ... and one that an argument misfits by its type (1.6.64), a member template's too (1.6.196)
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), catch(ccl_type_of(X, PT0), _, fail), nonvar(PT0), ccl_unref(PT0, PT1), catch(ccl_resolve_type(PT1, ptr(_, base(PQ, _))), _, fail), memberchk(const, PQ) -> cpp_const_this_refuse(M, C)   % ... and a non-const member through a pointer to a const object (1.6.76)
     ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), cpp_ptr_vol(X, vol) -> cpp_vol_this_refuse(M, C)   % ... and one that is not volatile through a pointer to a volatile object (1.6.152)
-    ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_refuse(0, no_member(M, XT))   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
+    ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_no_arrow(M, XT)   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
     ;   cpp_callee_count_wrong(arrow(X, M), As, W) -> cpp_refuse_prog(W)   % a pointer member called with another count of arguments than its type's (0.302)
     ;   E = call(arrow(X, M), As) ).
 cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.204)
@@ -3193,8 +3196,14 @@ cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _
 cpp_arr_target(_).
 %% A MEMBER THAT ITS OBJECT'S TYPE DOES NOT HAVE, in the program's code (1.6.76): the lowering's words (ir_member_words/3) at
 %% the statement's line; a library's refusal keeps its term, whose catch is a detection's
-cpp_no_member(M, T) :- nb_getval('$cpp_in_lib', no), ir_member_words(M, T, W), !, cpp_refuse_stmt(W).
+cpp_no_member(M, T) :- nb_getval('$cpp_in_lib', no), ir_member_words(M, T, W), !,
+    (   W = member_ref_ptr(_), ir_rc_on, ccl_resolve_type(T, ptr(_, P)), catch(\+ cpp_has_any_member(P, M), _, fail), ir_member_words(M, P, W2), W2 = member_ref_none(_, _) -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, faults([L-W, L-W2]))   % clang++ takes `->' for the `.' and goes on (1.6.214)
+    ;   cpp_refuse_stmt(W) ).
 cpp_no_member(M, T) :- cpp_refuse(0, no_member(M, T)).
+cpp_has_any_member(T, M) :- ( cpp_class_of_type(T, C), catch(cpp_has_member(C, M), _, fail) -> true ; ccl_members_of(T, Ms), member(member(_, N, _), Ms), N == M ), !.
+%% ... `p->f()' over a pointer to what is no class, and over what is no pointer (1.6.214): it was `not lowered yet: no_member(f, ptr(...))'
+cpp_no_arrow(M, T) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P) -> ir_type_aka(P, S), W = member_ref_base(S) ; ir_type_aka(T, S), W = fault(['member reference type \'', S, '\' is not a pointer']) ), !, cpp_refuse_stmt(W).
+cpp_no_arrow(M, T) :- cpp_refuse(0, no_member(M, T)).
 cpp_hops_class(C, [], C).
 cpp_hops_class(C, [H|Hs], B) :- cpp_class_l(C, cls(B0, _, _, _, _)),
     (   H == '$base', B0 \== none, \+ cpp_empty_class(B0) -> cpp_hops_class(B0, Hs, B)
@@ -3501,8 +3510,12 @@ cpp_comma_operand(X) :- cpp_op_operand(X), !.
 cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(once(ccl_resolve_type(T1, base(_, [S]))), _, fail), compound(S).   % a class, a plain struct or an enumeration
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
+%% A MEMBER OPERATOR THAT ITS ARGUMENT'S TYPE MISFITS IS NONE (1.6.214; [over.match.viable]/4): `m = "a";', `m += c;' and `m["a"]' over an `int *' parameter were built, the
+%% pointer's bits taken; a free operator, a conversion and clang++'s words of the expression follow, as where the class has no such operator
+cpp_op_misfits(C, M, Name, As) :- nb_getval('$cpp_in_lib', no), As = [_|_], atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, M, _, _), _, fail), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), catch(cpp_arg_misfit_words(Ps, As, _), _, fail),
+    length(As, K), \+ ( cpp_class_method(C, M, _, _, Ps1, V1), cpp_count_takes(Ps1, V1, K), \+ catch(cpp_arg_misfit_words(Ps1, As, _), _, fail) ), !.
 cpp_operator(Op, A, Args, Plain, E) :-
-    (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
+    (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops), \+ cpp_op_misfits(C, operator(Op), Name, Args)
     ->  ( nb_getval('$cpp_in_lib', no), cpp_lib_class(C), cpp_lib_misfit(Name, Args), cpp_plain_operand_text(A, AT, _) -> ( Op == '[]' -> cpp_refuse_stmt(no_viable_subscript(AT)) ; cpp_builtin_op_words(Op, A, Args, MW) -> cpp_refuse_stmt(MW) ; true ) ; true ),   % `m["a"]' over a std::map<int, int> (1.6.214)
         cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
         (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
@@ -3544,8 +3557,16 @@ cpp_builtin_op_words(Op, A, Args, W) :- \+ nb_current('$cpp_in_lib', yes), \+ ( 
                       ; Op == '++' -> W = step_record(add, TA) ; Op == '--' -> W = step_record(sub, TA) )
     ;   memberchk(Op, ['++', '--']), Args = [int(0)] -> ( Op == '++' -> W = step_record(add, TA) ; W = step_record(sub, TA) )   % `++s' over a plain struct (1.6.130) and `k++' over a class (1.6.214): `cannot increment value of type 'S'', which was `no_operator(++)'
     ;   Args = [B], cpp_plain_operand_text(B, TB, RB), ( RA == record ; RB == record ),
-        ( RA == record, cpp_assign_op(Op) -> W = no_viable_assign(Op) ; Op == '[]' -> cpp_subscript_words(A, TA, W) ; W = binary_operands(TA, TB) ) ), !,
+        ( RA == record, Op == '=' -> cpp_assign_words(A, B, W) ; RA == record, cpp_assign_op(Op) -> cpp_compound_words(A, Op, B, W) ; Op == '[]' -> cpp_subscript_words(A, B, TA, W) ; W = binary_operands(TA, TB) ) ), !,
     ( Args == [] -> RA == record ; true ).
+%% ... an assignment's words with a note an operator= of the class, the implicit ones where it writes none (1.6.214; [class.copy.assign]/2, /4)
+cpp_assign_words(A, B, W) :- catch(( ccl_type_of(A, T0), ccl_unref(T0, T1), cpp_rec_tag(T1, C), cpp_assign_notes(C, B, Ns) ), _, fail), Ns \== [], !, W = with_notes(no_viable_assign, Ns).
+cpp_assign_words(_, _, no_viable_assign('=')).
+cpp_compound_words(A, Op, B, W) :- ( cpp_op_notes(A, Op, B, Ns) -> cpp_noted(no_viable_assign(Op), Ns, W) ; W = no_viable_assign(Op) ).
+%% ... the notes of a class's own operator that does not take the operand
+cpp_op_notes(A, Op, B, Ns) :- catch(( ccl_type_of(A, T0), ccl_unref(T0, T1), cpp_rec_tag(T1, C), \+ cpp_lib_class(C), cpp_class_method(C, operator(Op), _, _, _, _), cpp_member_notes(C, operator(Op), [B], Ns) ), _, fail), !.
+cpp_assign_notes(C, B, Ns) :- \+ cpp_lib_class(C), ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), \+ ( member(M, Ms), nonvar(M), M = template(_, _, method(_, _, _, operator('='), _, _, _)) ),
+    cpp_arg_type(B, BT0), BT0 \== unknown, ccl_unref(BT0, BT), ( cpp_string_literal(B, BT1) -> true ; BT1 = BT ), ir_type_aka(BT1, S), ir_assign_notes(B, BT, S, base([], [typedef(C)]), Ns).
 %% ... an assignment's value that is no object of the class, of one derived from it nor of a class with a conversion function (1.6.214)
 cpp_assign_apart(C, B) :- cpp_arg_type(B, BT), BT \== unknown, \+ ( cpp_class_of_type_of(B, D), ( D == C ; cpp_derives(D, C) ; cpp_converts_out(D) ) ), \+ B = init(_), \+ catch(cpp_converting_ctor(C, B), _, fail).
 %% ... A CLASS'S UNARY OPERATOR, STEP, SUBSCRIPT AND COMPOUND ASSIGNMENT THAT NO operator TAKES (1.6.214): `-v', `v++', `*v', `v[1]' and `v += 1' over a class with
@@ -3553,11 +3574,11 @@ cpp_assign_apart(C, B) :- cpp_arg_type(B, BT), BT \== unknown, \+ ( cpp_class_of
 cpp_class_lone_words(Op, A, Args, W) :- \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(A, C), atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), catch(( ccl_type_of(A, T0), ccl_unref(T0, T1), ir_type_aka(T1, T) ), _, fail),
     (   Op == '++' -> W = step_record(add, T) ; Op == '--' -> W = step_record(sub, T)
     ;   Args == [] -> ( Op == '*' -> W = pointer_operand(indirection, T) ; memberchk(Op, ['-', '+', '~']), W = unary_operand(T) )
-    ;   Args = [_], ( cpp_assign_op(Op) -> W = no_viable_assign(Op) ; Op == '[]', W = no_subscript(T) ) ), !.
+    ;   Args = [B], ( Op == '=' -> cpp_assign_words(A, B, W) ; cpp_assign_op(Op) -> cpp_compound_words(A, Op, B, W) ; Op == '[]', cpp_subscript_words(A, B, T, W) ) ), !.
 %% ... A SUBSCRIPT'S IS ITS LEFT OPERAND'S (1.6.26): `type 'S' does not provide a subscript operator', and over a pointer or an
 %% array `no viable overloaded operator[] for type 'int *''; they were named as a binary operator's operands, `invalid
 %% operands to binary expression ('set_int' and 'int')', which 1.6.25's net found in the ccllib gate
-cpp_subscript_words(A, TA, W) :- ( catch(ccl_type_of(A, T), _, fail), ccl_is_pointer(T) -> W = no_viable_subscript(TA) ; W = no_subscript(TA) ).
+cpp_subscript_words(A, B, TA, W) :- ( catch(ccl_type_of(A, T), _, fail), ccl_is_pointer(T) -> W = no_viable_subscript(TA) ; cpp_op_notes(A, '[]', B, Ns) -> cpp_noted(no_viable_subscript(TA), Ns, W) ; W = no_subscript(TA) ).
 %% ... an assignment's over a class is its operator='s, clang++'s `no viable overloaded '+='' (1.6.24: it was named as a
 %% binary operator's operands, `invalid operands to binary expression ('W' and 'int')')
 cpp_assign_op(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']).
