@@ -1530,7 +1530,8 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         %% built it is the object too, so the statement must not destroy it (cpp_temp_elide, as a by-value
         %% parameter and a return already do).
         (   Args = [E0], cpp_class_of_type_of(E0, C), \+ cpp_lvalue(E0), \+ ( E0 = move(X0), cpp_lvalue(X0) ), \+ cpp_xvalue_object(E0)   % ... and a CALL RETURNING `T &&' names an object too (0.132: `std::string t = take(s);' over `std::string &&take(std::string &)' made t the bytes of s; the move constructor takes it) ... but `std::move(q)' NAMES AN OBJECT and is no temporary to elide ([basic.lval]: an xvalue, not a prvalue): elided, `auto r = std::move(q)' made r the bytes of q, both unique_ptrs held the pointer and both freed it
-        ->  cpp_temp_elide(E0, E1), Pieces = [declaration(L, Sto, B, [var(N, T, E1)])|P1]
+        ->  ( B = base(QB9, _), memberchk(constexpr, QB9), nb_getval('$cpp_in_lib', no), catch(( cpp_eval_effect(E0, [], _, AV9), AV9 = obj(_), cpp_eval_init_term(AV9, IV9) ), _, fail) -> cpp_note_local_agg(N, T, IV9) ; true ),   % a constexpr object of a call's value, for the evaluator (1.6.214)
+            cpp_temp_elide(E0, E1), Pieces = [declaration(L, Sto, B, [var(N, T, E1)])|P1]
         ;   cpp_ctor(C, Args, CName), '$cpp_consteval'(CName)   % A CONSTEVAL CONSTRUCTOR runs at compile time (0.112): the object's value is the local's initializer
         ->  cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1),
             ( catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), cpp_eval_init_term(AV, IV) -> Pieces = [declaration(L, Sto, B, [var(N, T, IV)])|P1] ; cpp_refuse(L, consteval_call_not_constant(CName)) )

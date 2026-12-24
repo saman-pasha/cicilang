@@ -93,7 +93,19 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+%% A PROGRAM THAT OVERLOADS THE UNARY `&' (1.6.214; [over.oper], [over.unary]): each `&x' that its text writes is '$addr_op'(x) from here on, whose walk asks the
+%% operator, and the addresses that the desugaring takes for its own calls stay the objects'. `&o' of a class with `int operator&()' was o's address, with no word
+cpp_addr_ops(Us0, Us) :- ( nb_current('$ccl_addr_op', yes), member(unit(Is), Us0), member(I, Is), I \= include(_, _, file(_, _, _)), cpp_addr_op_in(I) -> cpp_addr_units(Us0, Us) ; Us = Us0 ).
+cpp_addr_op_in(I) :- ck_sub_term(X, I), compound(X), ( X = method(_, _, _, operator(O), [], _, _) ; X = friend(_, Fs), is_list(Fs), member(method(_, _, _, operator(O), [_], _, _), Fs) ; X = function(_, _, _, operator(O), [_], _, _) ; X = function(_, _, _, scoped(_, operator(O)), Ps, _, _), Ps = [_] ), O == '&', !.
+cpp_addr_units([], []).
+cpp_addr_units([unit(Is0)|Us0], [unit(Is)|Us]) :- !, findall(I, ( member(I0, Is0), ( I0 = include(_, _, file(_, _, _)) -> I = I0 ; cpp_addr_mark(I0, I) ) ), Is), cpp_addr_units(Us0, Us).
+cpp_addr_units([U|Us0], [U|Us]) :- cpp_addr_units(Us0, Us).
+cpp_addr_mark(X, X) :- \+ compound(X), !.
+cpp_addr_mark(addr(X0), Y) :- !, cpp_addr_mark(X0, X), ( X0 = scoped(_, _) -> Y = addr(X) ; Y = '$addr_op'(X) ).
+cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
+cpp_addr_marks([], []).
+cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
+ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0a), cpp_text_units(Units0a, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), cpp_register_units(Units2), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_anon_typedefs(Units0x), cpp_units(Units2, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), cpp_tls_units(Units9, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;

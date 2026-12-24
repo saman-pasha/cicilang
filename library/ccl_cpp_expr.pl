@@ -29,7 +29,7 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
     ( cpp_class_of_type(T, C), cpp_dtor(C, DName) -> D = id(DName) ; D = nullptr ).
 cpp_expr(Ctx, arrow(this, '$this'), arrow(id(this), '$this')) :- cpp_closure_this(Ctx, _), !.   % the closure's OWN member holding the captured object, named by a generated body (its destructor's, its copy's): the closure's this, never the enclosing object's (0.101)
 cpp_expr(Ctx, this, E) :- cpp_closure_this(Ctx, _), !, cpp_closure_object([], E).      % inside a lambda that captured it, `this' is the enclosing object's address
-cpp_expr(Ctx, '$cpp_fill'(P0, T0, A), stmt_expr(block(Ss1))) :- !, cpp_expr(Ctx, P0, P), cpp_type(T0, T1), cpp_tls_plain(T1, T), cpp_expr(Ctx, A, V), cpp_elem_from(T, P, V, 0, Ss, []), append(Ss, [expr(0, int(0))], Ss1).   % an aggregate made member by member where it stands (1.6.196)
+cpp_expr(Ctx, '$cpp_fill'(P0, T0, A), stmt_expr(block(Ss1))) :- !, cpp_expr(Ctx, P0, P), cpp_type(T0, T1), cpp_tls_plain(T1, T), cpp_expr(Ctx, A, V), cpp_elem_from(T, P, V, 0, Ss, []), append(Ss, [expr(0, cast(base([], [void]), int(0)))], Ss1).   % an aggregate made member by member where it stands (1.6.196)
 cpp_expr(Ctx, '$cpp_make'(P0, _, A), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx, A, A1), ( cpp_prvalue_in_place(A1, P, S) -> E = stmt_expr(block([S, expr(0, int(0))])) ; cpp_temp_elide(A1, A2), E = born(P, A2) ).   % an object made by a prvalue of its class, where it stands (1.6.196, cpp_made_by/3)
 cpp_expr(Ctx, '$cpp_conv_init'(T, A), E) :- !, cpp_expr(Ctx, A, A1), ( catch(cpp_conv_to(A1, T, E0), _, fail) -> E = E0 ; E = A1 ).   % a member made by its value's conversion function (cpp_member_inits/6, 1.6.114)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
@@ -134,7 +134,7 @@ cpp_expr(Ctx, addr(id(N)), addr(id(Name))) :- atom(N), \+ cpp_local(N), cpp_bare
 %% offset, as the member's type -- `*(T *) ((char *) &x + pm)'; a pointer to a member FUNCTION means something only
 %% when it is called (cpp_call's memptr clauses), and named bare is refused
 cpp_expr(Ctx, memptr_get(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), cpp_memptr_read(addr(X), F, E0), cpp_memptr_qualify(obj, X, E0, E).
-cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), cpp_memptr_read(X, F, E0), cpp_memptr_qualify(ptr, X, E0, E).
+cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), ( cpp_op_operand(X), nb_getval('$cpp_in_lib', no), cpp_operator('->*', X, [F], none, E1), E1 \== none -> E = E1 ; cpp_arrow_star(X, F, E) ).   % a class's own `->*' first (1.6.214; [over.oper])
 %% A TYPE ARGUMENT IS A TYPE (0.93): the reader gives a builtin trait's type arguments as `type(T)', and the generic walk
 %% below took the term apart and read `typename add_const<_Tp>::type' inside it as an EXPRESSION -- a scoped name, which
 %% is the nested type's NAME as an id -- so libc++ 18's is_copy_constructible, `__is_constructible(_Tp,
@@ -366,6 +366,9 @@ cpp_expr(Ctx, cond(C, A, B), E) :- cpp_expr(Ctx, C, C1), !, cpp_expr_cond(Ctx, C
 %% type 'int'' and `expression is not assignable'; the assignment and the step ran on a temporary, and the address was the
 %% safe part's `plain pointer not consumed'. A call whose result is a reference is a place, and a class's prvalue takes its
 %% own operators. C's are the check's and the lowering's (ccl_c_no_lvalue/1)
+cpp_expr(Ctx, '$addr_op'(X), E) :- !, (   catch(cpp_unevaluated(( cpp_expr(Ctx, X, X1), ( cpp_class_of_type_of(X1, C), cpp_method_on(X1, C, operator('&'), [], _, _) -> true ; cpp_free_operator_call('&', X1, [], _) ) )), error(not_lowered(_), _), fail) -> cpp_expr(Ctx, X, X2), cpp_operator('&', X2, [], none, E)
+    ;   cpp_expr(Ctx, addr(X), E) ).   % a written `&x' where the program overloads the unary `&' (1.6.214, cpp_addr_ops/2)
+cpp_expr(Ctx, addr(X), E) :- \+ nb_current('$cpp_in_lib', yes), ( X = ccast(_, ref(_, _), _) ; X = cast(ref(_, _), _) ), cpp_expr(Ctx, X, X1), cpp_ref_cast_addr(X1, E), !.   % THE ADDRESS OF A CAST TO A REFERENCE IS THE CAST OF THE ADDRESS (1.6.214; [expr.static.cast]/2, /11, [expr.reinterpret.cast]/11): `const int *a = &static_cast<const int &>(y);' was new memory to the safe part, `plain pointer not consumed: 'a''
 cpp_expr(Ctx, addr(X), _) :- \+ nb_current('$cpp_in_lib', yes), cpp_cxx_strict, cpp_prvalue_scalar_form(X), cpp_expr(Ctx, X, X1), cpp_prvalue_scalar_form(X1), catch(ccl_type_of(X1, T), _, fail), nonvar(T), T \== unknown, \+ cpp_class_of_type(T, _), !,   % ... A LITERAL'S, AN ARITHMETIC RESULT'S (1.6.76; [expr.unary.op]/3)
     ( catch(ir_type_text(T, A), _, fail) -> true ; A = '?' ), cpp_refuse_stmt(address_of_rvalue(A)).
 cpp_expr(Ctx, addr(X), E) :- X = call(_, _), !, cpp_expr(Ctx, X, X1),
@@ -2429,6 +2432,8 @@ cpp_deleted_call(_, _, _).
 %% specialization's, a member template's (cpp_deleted_fn_item/2, cpp_norm_members_/3). Where a substitution asks the call, the
 %% refusal takes the candidate out, as any refusal there does ([temp.deduct.general]/8: a deleted function chosen is a failure)
 cpp_deleted_body_check(Body, Kind, N) :- ( nonvar(Body), Body = '$deleted'(Why) -> cpp_refuse_stmt(deleted_call(Kind, N, Why)) ; true ).
+cpp_arrow_star(X, F, E) :- cpp_memptr_read(X, F, E0), cpp_memptr_qualify(ptr, X, E0, E).
+cpp_ref_cast_addr(X, E) :- ( X = ccast(K, ref(_, T), Y), E = ccast(K, ptr([], T), addr(Y)) ; X = cast(ref(_, T), Y), E = cast(ptr([], T), addr(Y)) ), !, cpp_lvalue(Y), \+ ( cpp_class_of_type(T, C), catch(cpp_class_method(C, operator('&'), _, _, _, _), _, fail) ).
 %% A CALL THROUGH AN OBJECT WHOSE operator() NOTHING FITS IS A REFUSAL (0.221; [over.call.object]/1, [temp.deduct.general]/8):
 %% a temporary or an object of class type called, `compare_three_way()(t, u)', where no operator() of its class takes the
 %% arguments -- one whose constraint fails among them -- is ill-formed, and where its type is asked the refusal takes the
@@ -3210,12 +3215,15 @@ cpp_deleted_operator(Op, Operands, Why) :- nb_getval('$cpp_in_lib', no), length(
 %% `Meters' with `operator double'. Only after the class's own operators and the free ones have answered nothing, and only a
 %% non-explicit function (cpp_scalar_conv); a compound assignment keeps its left side, which must be the object assigned to.
 cpp_builtin_via_conv(A, Args, Plain, E) :- Plain =.. [F, Op, _, _], memberchk(F, [bin, assign]), Args = [B],
-    (   cpp_scalar_conv(A, A1) -> true ; \+ cpp_op_operand(A), A1 = A ),
-    (   cpp_scalar_conv(B, B1) -> true ; \+ cpp_op_operand(B), B1 = B ),
+    (   cpp_scalar_conv(A, A1) -> true ; cpp_pointer_conv(A, A1) -> true ; \+ cpp_op_operand(A), A1 = A ),
+    (   cpp_scalar_conv(B, B1) -> true ; cpp_pointer_conv(B, B1) -> true ; \+ cpp_op_operand(B), B1 = B ),
     ( A1 \== A ; B1 \== B ), ( F == assign -> A1 == A ; true ),
     E =.. [F, Op, A1, B1].
 cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, pos, bitnot]), cpp_scalar_conv(A, A1), E =.. [F, A1].
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
+cpp_builtin_via_conv(A, [], deref(_), deref(A1)) :- cpp_pointer_conv(A, A1).   % `*r', `r[2]' and `r + 1' over a class that converts to a pointer (1.6.214; [over.built]/7, /13)
+cpp_builtin_via_conv(A, [I], index(_, _), index(A1, I1)) :- cpp_pointer_conv(A, A1), ( cpp_scalar_conv(I, I1) -> true ; \+ cpp_op_operand(I), I1 = I ).
+cpp_pointer_conv(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_ptr_conv_result(C, PT), cpp_conv_to(E, PT, E1), E1 \== E.
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
 cpp_arith_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
     cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT) ; RCT = RCT0 ), ccl_is_arith(RCT), !.   % ... to a reference too (1.6.196; [over.built]/2): `r + 3' of a std::reference_wrapper<int> was `no_operator(+)'

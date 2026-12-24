@@ -405,3 +405,16 @@ aliasparam|r|aliasparam2.cpp|
 ctorrank|r|ctorrank1.cpp|
 ctorrank|r|ctorrank2.cpp|
 ctorrank|r|ctorrank3.cpp|
+constnet|r|constnet1.cpp|
+namesnet|r|namesnet3.cpp|
+const-obj|r|constobj5.cpp|
+const-obj|r|constobj6.cpp|
+const-obj|r|constobj7.cpp|
+globarg|r|globarg1.cpp|
+agginit|r|agginit1.cpp|
+agginit|r|agginit2.cpp|
+agginit|r|agginit3.cpp|
+ptrnet|r|ptrnet1.cpp|
+unaryops|r|unaryops1.cpp|
+unaryops|r|unaryops2.cpp|
+refcastaddr|r|refcastaddr1.cpp|

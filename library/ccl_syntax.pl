@@ -6764,7 +6764,8 @@ ccl_op_name('()') --> ccl_p('('), !, ccl_p(')').
 ccl_op_name(Op) --> ccl_kw(new), !, ( ccl_p('['), ccl_p(']'), !, { Op = 'new[]' } ; { Op = new } ).   % `operator new[]' IS ANOTHER FUNCTION ([new.delete.array]; 0.202): read as `operator new' it took that one's place
 ccl_op_name(Op) --> ccl_kw(delete), !, ( ccl_p('['), ccl_p(']'), !, { Op = 'delete[]' } ; { Op = delete } ).
 ccl_op_name(co_await) --> ccl_kw(co_await), !.                                     % C++20: operator co_await (0.110)
-ccl_op_name(Op) --> [tok(p, Op, _)], !.
+ccl_op_name('->*') --> ccl_p('->'), ccl_peek(p, '*'), !, ccl_p('*').   % two punctuators to the lexers (1.6.214)
+ccl_op_name(Op) --> [tok(p, Op, _)], !, { Op == '&' -> nb_setval('$ccl_addr_op', yes) ; true }.   % the program may overload the unary one (1.6.214, cpp_addr_ops/2)
 ccl_op_name(conv(T)) --> { Env = genv }, ccl_conv_type(Env, T).   % a conversion function's type is specifiers and pointers only ([class.conv.fct]): read as a type name, `int ()' was a FUNCTION type and `S::operator int() const { ... }' out of the class (libc++'s valarray expressions) a syntax error (0.117)
 ccl_suffixes(Env, [S|Ss]) --> ccl_suffix(Env, S), !, ( ccl_peek_brackets -> ccl_type_attrs(sfx) ; [] ), ccl_suffixes(Env, Ss).
 ccl_suffixes(_, []) --> [].
