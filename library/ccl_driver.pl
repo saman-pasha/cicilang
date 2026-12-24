@@ -2731,6 +2731,8 @@ dr_value_text(override_nonvirtual, ['only virtual member functions can be marked
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
 dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).
 dr_value_text(access(A, C, '$ctor'), ['calling a ', A, ' constructor of class ''', S, '''']) :- !, atom(A), dr_class_spelled(C, S).   % a constructor's and a destructor's own words, an operator by its spelling (1.6.102)
+dr_value_text(access(A, C, ctor(_, _)), Ws) :- !, dr_value_text(access(A, C, '$ctor'), Ws).   % the constructor that the arguments choose (1.6.214)
+dr_value_text(access(A, C, '$dtor_call'), ['calling a ', A, ' destructor of class \'', S, '\'']) :- !, atom(A), dr_class_spelled(C, S).   % a delete's (1.6.214)
 dr_value_text(access(A, C, '$dtor'), ['variable of type ''', S, ''' has ', A, ' destructor']) :- !, atom(A), dr_class_spelled(C, S).
 dr_value_text(access(A, C, operator(Op)), ['''operator', Op, ''' is a ', A, ' member of ''', S, '''']) :- !, atom(A), atom(Op), dr_class_spelled(C, S).
 dr_value_text(access(A, C, N), ['''', N, ''' is a ', A, ' member of ''', S, '''']) :- atom(A), atom(N), ( catch(dr_decl_class(C, N, D), _, fail) -> true ; D = C ), dr_class_spelled(D, S).   % a member named where its access forbids it, in clang++'s words (1.6.102: it was `not lowered yet: access(...)')

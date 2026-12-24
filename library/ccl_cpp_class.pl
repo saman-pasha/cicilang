@@ -66,7 +66,7 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
     ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
     cpp_register_friends(C, Friends), cpp_declare_later(C).
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
@@ -108,6 +108,36 @@ cpp_auto_waits(error(not_lowered(_), _), C, Ret0, Rec) :- cpp_auto_result(Ret0),
 %% `A::e1' of a private section built)
 cpp_note_access(K, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), !, ( K == class -> A0 = private ; A0 = public ), cpp_note_access_(Ms, C, A0).
 cpp_note_access(_, _, _).
+%% ... AND WHERE EACH MEMBER HAS ITS ACCESS (1.6.214): clang++'s note of a member named where its access forbids it, `declared private here' at the
+%% member's line, `implicitly' where no access specifier stands before it, '$cpp_acc_at'(Class, Name, Access, Implicit, Line); and each
+%% constructor's own access, '$cpp_ctor_acc', since an overloaded name's is its most open one: `P q(1.5);' over a public P(int) and a private P(double)
+cpp_note_access_at(K, L, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), is_list(Ms), !, ( K == class -> A0 = private ; A0 = public ), retractall('$cpp_ctor_acc'(C, _, _, _, _)), cpp_note_access_at_(Ms, L, C, A0, implicitly).
+cpp_note_access_at(_, _, _, _).
+cpp_note_access_at_([], _, _, _, _).
+cpp_note_access_at_([M|Ms], L, C, A0, I0) :- ( M = access(A) -> A1 = A, I1 = explicitly ; A1 = A0, I1 = I0, ( A0 \== (public), cpp_acc_line(M, L, N, ML) -> assertz('$cpp_acc_at'(C, N, A0, I0, ML)) ; true ),
+        ( M = ctor(CL, _, Ps, _, _) -> assertz('$cpp_ctor_acc'(C, CL, Ps, A0, I0)) ; true ) ), cpp_note_access_at_(Ms, L, C, A1, I1).
+cpp_acc_line(member(T, N, _), L, N, ML) :- atom(N), !, cpp_member_line(L, N, T, ML).
+cpp_acc_line(method(ML, _, _, N, _, _, _), _, N, ML) :- ( atom(N) ; N = operator(_) ), !.
+cpp_acc_line(ctor(ML, _, _, _, _), _, '$ctor', ML) :- !.
+cpp_acc_line(dtor(ML, _, _), _, '$dtor', ML) :- integer(ML), !.
+cpp_acc_line(template(_, _, M), L, N, ML) :- cpp_acc_line(M, L, N, ML).
+cpp_acc_noted(C, N, A, gnotes([n(line(L), [W])])) :- ( N = ctor(L, I) -> true ; ( N == '$dtor_call' -> M = '$dtor' ; M = N ), catch('$cpp_acc_at'(C, M, A, I, L), _, fail) ), integer(L), !, cpp_acc_words(I, A, W).
+cpp_acc_words(I, A, W) :- ( I == implicitly -> atomic_list_concat(['implicitly declared ', A, ' here'], W) ; atomic_list_concat(['declared ', A, ' here'], W) ).
+%% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED ITS ACCESS (1.6.214; [class.access]/4, [class.ctor]): `C c;', `C a[2];', `C();' and `P q = p;' of the
+%% program's class whose chosen constructor is private or protected are clang++'s `calling a private constructor of class 'C''; each built where another
+%% constructor of the class was public. A derived class's own bases are asked by none
+cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_base_ctor', yes), \+ nb_current('$cpp_memberwise', yes), catch('$cpp_ctor_acc'(C, _, _, A0, _), _, fail), A0 \== (public), is_list(Args), \+ cpp_class_prvalue_arg(C, Args), !,
+    length(Args, N), findall(Qs-Ps, ( '$cpp_ctor_acc'(C, L, Ps, A, I), Qs = [q(L, A, I)], cpp_arity_fits(Ps, N) ), All),
+    (   catch(cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, All), cpp_args_fit(Ps, Args) ), [C1|Cs]), ( Cs == [] -> C1 = Q1-_ ; cpp_pick_q([C1|Cs], Args, Q1-_) ) )), error(not_lowered(_), _), fail), Q1 = [q(L1, A1, I1)], A1 \== (public),
+        cpp_acc_closed(C, A1)
+    ->  cpp_refuse_prog(access(A1, C, ctor(L1, I1)))
+    ;   true ).
+cpp_ctor_access_check(_, _).
+%% ... whether the code that is walked may not name a member of access A of C, one that '$cpp_acc' holds for N
+cpp_acc_closed(C, N, A) :- atom(C), catch('$cpp_acc'(C, N, A), _, fail), cpp_acc_closed(C, A), !.
+cpp_acc_closed(C, A) :- nb_getval('$cpp_in_lib', no), A \== (public), cpp_body_ctx(BC), \+ cpp_may_access(BC, C, A, '$ctor', none), \+ ( cpp_class_ctx(CC), CC \== BC, cpp_may_access(CC, C, A, '$ctor', none) ).
+%% ... and a delete's destructor, which clang++ says as a call
+cpp_delete_access(Ctx, C) :- catch(cpp_check_access(Ctx, C, '$dtor'), error(not_lowered(access(A, O, '$dtor')), W), throw(error(not_lowered(access(A, O, '$dtor_call')), W))).
 cpp_note_access_([], _, _).
 cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A ; cpp_access_decl(M, C, A0), A1 = A0 ), cpp_note_access_(Ms, C, A1).
 cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
@@ -363,7 +393,7 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
     member(using(_, name(U)), Ms0), cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
-            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0),
+            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_ctor_hides(Ms0, Base, Ps0),
               cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Args)), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
             Ctors),
     findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
@@ -372,6 +402,9 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% ... none that the class declares with the same parameters (1.6.214; [namespace.udecl]/14): `struct Q : P { using P::P; Q() {} };' over a P() had two
+%% default constructors, `redefinition of global '@_ZN1QC2Ev''
+cpp_own_ctor_hides(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), ( N =:= 0 -> true ; catch(( cpp_params_key(Ps1, K1), cpp_in_class(Base, cpp_params_key(Ps, K)) ), _, fail), K1 == K ), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
 %% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4
