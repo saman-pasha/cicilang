@@ -1190,12 +1190,13 @@ wx_cv_compound(_, _, _, _).
 wx_cv_conv(E, T, Arm) :- wx_cv_type(E, S), ( wx_cv_same(S, T) -> true ; wx_cv_judge(E, S, T, Arm) ), !.
 wx_cv_conv(_, _, _).
 wx_cv_same(S, T) :- ccl_type_canon(S, K1), ccl_type_canon(T, K2), K1 == K2.
+wx_cv_judge(E, S, T, _) :- ccl_is_complex(S), !, ( ccl_is_complex(T), ccl_complex_real(S, SR), ccl_complex_real(T, TR), wx_cv_fp(SR, KS) -> ( wx_cv_fp(TR, KT) -> ( KS > KT -> wx_cv_say('implicit-float-conversion', ['implicit conversion loses floating-point precision: ', from(E, S), ' to ', to(T)], E) ; KS < KT -> wx_cv_say('double-promotion', ['implicit conversion increases floating-point precision: ', from(E, S), ' to ', to(T)], E) ; true ) ; wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(E, S), ' to ', to(T)], E) ) ; true ).   % GNU's and C99's complex values by their elements
 wx_cv_judge(E, S, T, _) :- wx_cv_fp(S, KS), !,
     (   wx_cv_fp(T, KT) -> ( KS > KT -> ( catch(ir_fp_value(E, V), _, fail), wx_cv_exact(V, KT) -> true ; wx_cv_say('implicit-float-conversion', ['implicit conversion loses floating-point precision: ', from(E, S), ' to ', to(T)], E) ) ; KS < KT -> wx_cv_say('double-promotion', ['implicit conversion increases floating-point precision: ', from(E, S), ' to ', to(T)], E) ; true )
     ;   ccl_is_integer(T), \+ catch(ir_fp_value(E, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(E, S), ' to ', to(T)], E) ; true ).
 wx_cv_judge(E, S, T, _) :- wx_cv_fp(T, KT), !, ccl_is_integer(S), ( wx_cfold(E, _) -> true ; wx_ct(S, r(SW, _)), wx_cr(E, SW, r(W, _)), W > KT -> wx_cv_say('implicit-int-float-conversion', ['implicit conversion from ', from(E, S), ' to ', to(T), ' may lose precision'], E) ; true ).
 wx_cv_judge(E, S, T, Arm) :- ccl_is_integer(S), ccl_is_integer(T), ccl_resolve_type(T, RT), \+ ( RT = base(_, Ss), ( memberchk('_Bool', Ss) ; memberchk(bool, Ss) ) ), wx_ct(S, r(SW, SK)), wx_cr(E, SW, r(LW, LK)), wx_ct(T, r(TW, TK)),
-    (   LW > TW -> ( wx_cfold(E, _) -> true ; E = neg(_) -> wx_cv_say('implicit-int-conversion-on-negation', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T), ' on negation'], E) ; TW =:= 32, SW =:= 64 -> wx_cv_say('shorten-64-to-32', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T)], E) ; wx_cv_say('implicit-int-conversion', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T)], E) )
+    (   LW > TW -> ( ( wx_cfold(E, _) ; wx_cbig(E, _) ) -> true ; E = neg(_) -> wx_cv_say('implicit-int-conversion-on-negation', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T), ' on negation'], E) ; TW =:= 32, SW =:= 64 -> wx_cv_say('shorten-64-to-32', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T)], E) ; wx_cv_say('implicit-int-conversion', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T)], E) )
     ;   TW > SW, E = neg(_), SK == nn -> ( TK == nn -> wx_cv_say('implicit-int-conversion', ['higher order bits are zeroes after implicit conversion'], E) ; wx_cv_say('sign-conversion', ['the resulting value is always non-negative after implicit conversion'], E) )
     ;   TW =:= LW, TK == neg, LK == nn, SK == neg, wx_cfold(E, _) -> true
     ;   ( TK == nn, LK == neg ; TK == neg, LK == nn, LW =:= TW ), \+ ( SK == TK, \+ wx_cv_enum(S), \+ wx_cv_enum(T) ), \+ ( wx_cv_enum(S), wx_cv_enum(T) ) -> ( Arm == yes -> W1 = 'operand of ? changes signedness: ' ; W1 = 'implicit conversion changes signedness: ' ), wx_cv_say('sign-conversion', [W1, from(E, S), ' to ', to(T)], E)
@@ -1208,12 +1209,15 @@ wx_cv_scaled(X, K, Y) :- Top is 2.0 ** K, Low is 2.0 ** (K - 1), wx_cv_scale(X, 
 wx_cv_scale(X, Low, Top, Y) :- ( X >= Top -> X1 is X / 2.0, wx_cv_scale(X1, Low, Top, Y) ; X < Low -> X1 is X * 2.0, wx_cv_scale(X1, Low, Top, Y) ; Y = X ).
 %% ---- the range of a value (GetExprRange)
 wx_cfold(E, V) :- ( catch(ccl_const_eval(E, V0), _, fail) -> true ; ir_cobj_any, catch(( ir_cobj_fold(E, 4, E1), E1 \== E, ccl_const_eval(E1, V0) ), _, fail) ), integer(V0), !, V = V0.
+wx_cbig(cast(_, L), W) :- !, wx_cbig(L, W).   % LL's
+wx_cbig(L, W) :- functor(L, F, 1), memberchk(F-W, [int-63, long-63, llong-63, uint-64, ulong-64, ullong-64]), arg(1, L, big(_)), !.
 wx_ct(T0, r(W, K)) :- ccl_resolve_type(T0, T), ( T = base(_, S), ( memberchk('_Bool', S) ; memberchk(bool, S) ) -> W = 1, K = nn ; ccl_size_of(T, Z), W is Z * 8, ( ir_signed(T) -> K = neg ; K = nn ) ).
 wx_cr(E, M, R) :- wx_cfold(E, V), !, wx_bits(V, r(W0, K)), W is min(W0, M), R = r(W, K).
 wx_cr(E, M, R) :- wx_cr_(E, M, R0), !, R = R0.
 wx_cr(E, _, r(W, K)) :- wx_bitfield(E, W, S), !, ( S == s -> K = neg ; K = nn ).
 wx_cr(E, _, R) :- wx_cv_type(E, T), wx_ct(T, R).
 wx_cr_(cond(C, A, B), M, R) :- ( wx_cfold(C, V) -> ( V =\= 0 -> wx_cr(A, M, R) ; wx_cr(B, M, R) ) ; wx_cv_type(cond(C, A, B), T), wx_crc(A, T, M, RA), wx_crc(B, T, M, RB), wx_cjoin(RA, RB, R) ).
+wx_cr_(L, _, r(W, nn)) :- wx_cbig(L, W).   % a literal past 60 bits
 wx_cr_(comma(_, B), M, R) :- wx_cr(B, M, R).
 wx_cr_(assign('=', A, B), M, R) :- wx_cv_type(A, T), wx_crc(B, T, M, R).
 wx_cr_(not(_), _, r(1, nn)).
