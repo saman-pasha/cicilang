@@ -239,24 +239,19 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        cpp_note_inst_friends(C, Friends1), cpp_register_(Friends1), cpp_note_friend_fns(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
-%% A FRIEND THAT A CLASS TEMPLATE DEFINES IS A FUNCTION OF EACH INSTANCE ([temp.friend]/1; 1.6.196): `friend int fr(const Arr &a) { ... }' of two instances was `invalid redefinition of function 'fr'': an overload set of its name,
-%% each by its parameters and by clang++'s symbol, `_Z2frRK3ArrIiLi3EE'
-cpp_note_inst_friends(C, Fs) :- catch('$cpp_inst'(C, inst(_, _)), _, fail), !,
-    forall(( member(F, Fs), F = function(_, _, _, N, Ps, V, _), cpp_friend_plain(F, N) ),
-           ( ( '$cpp_inst_friend'(N) -> true ; assertz('$cpp_inst_friend'(N)) ), cpp_note_fns([F]), cpp_params_key(Ps, K),
-             ( '$cpp_ita'(N, K, _) -> true ; catch(cpp_program_ita([], N, Ps, V, S), _, fail) -> assertz('$cpp_ita'(N, K, S)), atomic_list_concat([N, '.', K], NK), assertz('$cpp_ita_sym'(NK, S)) ; true ) )).
-cpp_note_inst_friends(_, _).
+        assertz('$cpp_friend_inst'(C, Friends1)), cpp_note_friend_fns(Friends1), cpp_register_(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
-%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
-%% the name is the program's, so that a friend alone keeps its road
-cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), cpp_note_friend_name(N, Fs)).
-%% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
-cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
-    (   catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) -> cpp_note_fns(Fs1)
-    ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
-cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
+%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1). EVERY ONE IS SINCE 1.6.196:
+%% beside a C function of its name, `friend int read(Conn &, int)' and <unistd.h>'s, beside another class's friend
+%% (cpp_note_friend_sets/1), and alone, its type in the file's table -- `auto l = [&] { return one(a); };' over a friend was
+%% `not lowered yet: lambda_result_type', and `nm(a).c_str()' over one that returns a std::string `no member named 'c_str''. A name
+%% that the friend makes an overload set has its other functions' types by their names of the set, the friends' and the file's own
+cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N) ), cpp_note_fns([F])),
+    forall(( member(function(_, _, _, N, _, _, _), Fs), atom(N) ),
+           ( ( cpp_fn_overloaded(N), catch(ccl_gdeclared(N, fn(R0, Ps0, V0)), _, fail), is_list(Ps0) -> cpp_friend_decl(N, R0, Ps0, V0) ; true ),
+             forall(( '$cpp_friend_inst'(_, Gs), member(function(_, _, R, N, Ps, V, _), Gs) ), cpp_friend_decl(N, R, Ps, V)) )).
+cpp_friend_decl(N, R, Ps, V) :- cpp_fn_name_va(N, Ps, V, yes, Name), ( catch(ccl_declared(Name, _), _, fail) -> true ; cpp_c_decl_put(Name, fn(R, Ps, V)) ).
 cpp_friends_resolved(_, [], []).
 cpp_friends_resolved(C, [function(L, Sto, Ret0, M, Ps0, V, Body)|Fs], [function(L, Sto, Ret, M, Ps, V, Body)|Rs]) :- !,
     ( catch(cpp_in_class(C, ( cpp_type_or_self(Ret0, Ret), cpp_resolved_params(Ps0, Ps) )), error(not_lowered(_), _), fail) -> true ; Ret = Ret0, Ps = Ps0 ),
@@ -370,7 +365,7 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
     member(using(_, name(U)), Ms0), cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
-            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0),
+            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
               cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Args)), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
             Ctors),
     findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
@@ -379,6 +374,8 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% ... NOT ONE OF THE PARAMETERS OF A CONSTRUCTOR THAT THE CLASS DECLARES (1.6.196; [namespace.udecl]/14): `struct R : S { R() : S(1) {} using S::S; };' over `S() {}' made two `R()', an `invalid redefinition'
+cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), catch(( cpp_in_class(Base, cpp_redef_sig(Ps, false, S)), cpp_redef_sig(Ps1, false, S) ), _, fail), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
 %% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4

@@ -35,7 +35,7 @@ cpp_args_no_clash([P|Ps], [A|As]) :-
     cpp_args_no_clash(Ps, As).
 cpp_method(C, M, Args, Name, Hops) :-
     cpp_class(C, cls(B, _, Ms, _, _, _)), length(Args, N),
-    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cands0),   % a member whose trailing requires-clause is unmet is no candidate, nor a non-const one on a const object
+    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cands00), cpp_enif_mcands(Cands00, C, Args, Cands0),   % a member whose trailing requires-clause is unmet is no candidate, nor a non-const one on a const object
     cpp_deleted_member_check(C, M, Args, Cands0),   % ... and a deleted member that the arguments choose is refused (0.257)
    
     %% IN ITS OWN CLASS: a candidate's parameter type is written in the class's words and read at the CALL SITE,
@@ -653,12 +653,13 @@ cpp_arg_fit_(PT, A, S) :-
         (   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, C) -> ( PT = rref(_, _), \+ cpp_arg_lvalue(A) -> S = 4 ; S = 3 )   % an rvalue takes the move constructor first; so does a member of an xvalue (0.121)
         ;   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, AC), AC \== C, cpp_derives(AC, C) -> S = 2                % A DERIVED OBJECT for a base's reference or value ([over.ics.ref]/1, [over.best.ics]/6; 0.112): a derived-to-base Conversion, worse than the class itself. Scored 0, libc++'s `__save_flags<_CharT, _Traits> __sf(__is)' over an istream took the PRIVATE copy constructor, declared and never defined, where `explicit __save_flags(basic_ios &)' is meant -- the link named it
         ;   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, AC), AC \== C, cpp_conv_result(AC, PT1, _) -> S = 1.5              % a class with a conversion operator to the parameter's class: a USER-DEFINED conversion, below every standard one ([over.ics.rank]/2.2; 1.6.114)
-        ;   ccl_resolve_type(PT1, RT1), ccl_resolve_type(AT1, RT2), cpp_bare_type(RT1, BT), cpp_bare_type(RT2, BT) -> ( PT = rref(_, _), \+ cpp_arg_lvalue(A) -> S = 4 ; S = 3 )   % the SAME type, registered class or not, in one spelling (`unsigned' is `unsigned int'): two plain structs alike fit each other
+        ;   ccl_resolve_type(PT1, RT1), ccl_resolve_type(AT1, RT20), cpp_arr_decay(RT1, RT20, RT2), cpp_bare_type(RT1, BT), cpp_bare_type(RT2, BT) -> ( PT = rref(_, _), \+ cpp_arg_lvalue(A) -> S = 4 ; S = 3 )   % the SAME type, registered class or not, in one spelling (`unsigned' is `unsigned int'): two plain structs alike fit each other
         ;   cpp_class_of_type(AT1, AC), \+ cpp_class_of_type(PT1, _), cpp_conv_result(AC, PT1, RCT)   % a class with a conversion operator to the parameter's kind
         ->  ( ccl_resolve_type(PT1, RP), cpp_bare_type(RP, B1), cpp_bare_type(RCT, B2), B1 == B2 -> S = 1.5 ; S = 1 )   % ... and to the parameter's own scalar type 1.5 (1.6.114): `f(d)' of a class derived from Base with `operator int()' calls `f(const Base &)' beside `f(int)', as clang++ does; both were 2, and the first declared won
         ;   cpp_pointerish(PT1), cpp_null_constant(A) -> S = 2                        % a literal 0 IS a pointer's value
         ;   cpp_pointerish(PT1), ccl_nullptr_type(AT1) -> S = 2                       % ... and so is a `std::nullptr_t' (0.206)
         ;   ccl_resolve_type(PT1, PM), PM = memptr(_, _, _), ccl_resolve_type(AT1, AM), AM = memptr(_, _, _) -> cpp_memptr_fit(PM, AM, S)
+        ;   cpp_ptr_quals_fit(PT1, AT1, S0) -> S = S0
         ;   cpp_pointerish(PT1), cpp_pointerish(AT1) -> ( cpp_pointer_fit(PT1, AT1) -> ( cpp_void_for_class(PT1, AT1) -> S = 1 ; S = 2 ) ; S = 0 )   % B * to A * is a better conversion than B * to void * ([over.ics.rank]/4.2; 0.117): `cout << in.rdbuf()' took the member over `const void *', declared first, and printed the filebuf's address
         ;   ccl_is_arith(PT1), ccl_is_arith(AT1) -> cpp_arith_fit(PT1, AT1, S)
         ;   S = 0 )
@@ -689,6 +690,14 @@ cpp_pointerish(T) :- ccl_resolve_type(T, R), ( R = ptr(_, _) ; R = arr(_, _) ; R
 %% to a class one to a class; the rest -- the scalars, `char *' to `const char *' -- fit as they always did. Scored
 %% as any two pointers, basic_ostream's manipulator inserter, `operator<<(basic_ostream &(*)(basic_ostream &))',
 %% took `cout << "hello"' and the literal was CALLED.
+%% A QUALIFICATION CONVERSION IS OF THE EXACT MATCH'S RANK ([over.ics.scs], Table; [over.ics.rank]/3.2.1 and 3.2.5; 1.6.196): `char *' for `const
+%% char *' is better than for `const void *', which was called where it was declared first, and `void *' takes a `char *' before
+%% `const void *'. In the program's code
+cpp_ptr_quals_fit(PT, AT, S) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT, ptr(_, P0)), ccl_resolve_type(AT, AR), ( AR = ptr(_, A0) ; AR = arr(_, A0) ), !, ccl_resolve_type(P0, P), ccl_resolve_type(A0, A), P \= fn(_, _, _), A \= fn(_, _, _),
+    cpp_ptr_top(P, QP, X), cpp_ptr_top(A, QA, Y), \+ ( member(Q, QA), memberchk(Q, [const, volatile]), \+ memberchk(Q, QP) ), member(Q1, QP), memberchk(Q1, [const, volatile]), \+ memberchk(Q1, QA), !,
+    ( X == Y -> S = 2.9 ; X = base([], [void]) -> ( cpp_void_for_class(PT, AT) -> S = 0.95 ; S = 1.95 ) ).
+cpp_ptr_top(base(Q, Sp), Q, B) :- cpp_bare_type(base(Q, Sp), B).
+cpp_ptr_top(ptr(Q, X), Q, ptr([], X)).
 cpp_pointer_fit(P, A) :- ccl_resolve_type(P, ptr(_, PE)), ccl_resolve_type(A, AR), ( AR = ptr(_, AE) ; AR = arr(_, AE) ; AR = fn(_, _, _), AE = AR ), !, cpp_pointee_fit(PE, AE).
 cpp_pointer_fit(_, _).
 cpp_pointee_fit(PE, AE) :- ccl_resolve_type(AE, fn(_, _, _)), !, ccl_resolve_type(PE, fn(R1, Ps1, V1)), ccl_resolve_type(AE, fn(R2, Ps2, V2)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % A FUNCTION FITS ONLY A FUNCTION POINTER: `cout << std::hex' went to the character-string inserter and printed the manipulator's code bytes; `cin >> std::noskipws' to the char extractor, writing into code
@@ -878,6 +887,7 @@ cpp_ptype_canon(T0, K, B) :- cpp_type(T0, T1), ( T1 = base(_, S) -> T2 = base([]
 cpp_ptypes_put([], _, []).
 cpp_ptypes_put([P|Ps], [Q|Qs], [P1|Ps1]) :- cpp_param_t(Q, T), ( P = param(_, N) -> P1 = param(T, N) ; P = param(_, N, D) -> P1 = param(T, N, D) ; P1 = P ), cpp_ptypes_put(Ps, Qs, Ps1).
 cpp_params_key([], '0') :- !.
+cpp_params_key(Ps, K) :- ccl_enif_of(Ps, Cs), !, ccl_enif_off(Ps, Ps2), cpp_params_key(Ps2, K0), findall(E, member(c(E, _, _), Cs), Es), term_to_atom(Es, A), atom_codes(A, As), ccl_fold(As, 7, 31, H), atomic_list_concat([K0, '.ei', H], K).   % clang's enable_if tells two functions apart (1.6.196)
 cpp_params_key(Ps, K) :- member(P, Ps), cpp_param_t(P, T), cpp_has_decltype(T), !, cpp_params_keys_seq(Ps, [], Ks), atomic_list_concat(Ks, '.', K).   % A PARAMETER'S NAME IS IN SCOPE IN THE LATER PARAMETERS' TYPES ([basic.scope.param]; 0.109): libc++'s `__rewrap(_Iter __orig_iter, decltype(std::__unwrap_iter(__orig_iter)) __iter)'
 cpp_params_key(Ps, K) :- findall(TK, ( member(P, Ps), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_param_fn_type(T0, T), cpp_type_key(T, TK) ), Ks), atomic_list_concat(Ks, '.', K).
 cpp_param_t(param(T, _), T).

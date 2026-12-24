@@ -273,7 +273,7 @@ cpp_type(base(Q, [decltype(paren(E))]), T) :- !, ( cpp_class_ctx(Cx) -> true ; C
     ( cpp_decltype_paren_src(E, E1, T0) -> cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).
 cpp_type(base(Q, [decltype(E)]), T) :- cpp_decltype_declared(E, T0), !, cpp_merge_quals(Q, T0, T).   % AN UNPARENTHESIZED NAME'S DECLARED TYPE, before the desugaring folds a constant (0.199; cpp_decltype_declared/2)
 cpp_type(base(Q, [decltype(E)]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_unevaluated(( cpp_std_move_call(E, X) -> cpp_expr(Cx, X, X1), E1 = move(X1) ; cpp_expr(Cx, E, E1) )),   % `decltype(std::move(x))' typed before the desugaring drops the move of a value without owners (0.112)   % IN THE CLASS whose member the decltype is, where C++ looks its names up: `using type = decltype(__find_base(static_cast<_Tp *>(nullptr)))' names a static member of that class, and walked with no context the call stayed as written and had no type
-    ( cpp_decltype_of(E1, T0) -> cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
+    ( cpp_decltype_of(E1, T0) -> cpp_dep_uneval(E1), cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
 cpp_type(base(Q, [builtin_type(N, Args)]), T) :- !, cpp_builtin_type(N, Args, T0), cpp_merge_quals(Q, T0, T).
 cpp_type(base(_, [typedef(scoped(Path, N))]), _) :- memberchk(nonclass(A), Path), !, cpp_refuse(0, no_member_type(A, N)).   % a type has no member types (cpp_subst_path)
 cpp_type(base(Q, [typedef(scoped(Path, N))]), base(Q, [typedef(N)])) :- atom(N), ccl_typedef_of(N, D), cpp_self_typedef(N, D), !.   % ... AND A NAME WHOSE FLATTENED FORM IS ITS OWN DEFINITION IS LEFT ALONE, without the hook and without the trace (0.64's self-typedef, from the flattened side): libc++'s type_info writes `typedef __type_info_implementations::__impl __impl' over a NAMESPACE, and the namespace flattening makes that `typedef __impl __impl' -- asked once per member of the class, it printed 139,393 flattens and took the machine's memory
@@ -1260,15 +1260,26 @@ cpp_object_value(compound_lit(T, init(_))) :- cpp_class_of_type(T, _).
 %% class-typed parameter's argument, the constraints -- is no candidate (SFINAE), and of those that hold the MOST
 %% SPECIALIZED wins: X is more specialized than Y when Y's parameter types deduce from X's, taken as arguments with X's
 %% own parameters opaque (`swap(vector<T, A> &, ...)' over `swap(T &, T &)'); the first declared among equals.
+%% ... THOSE THAT CLANG'S `enable_if' LEAVES (1.6.196, cpp_enif_cands/3): a template's conditions over the arguments that were bound,
+%% the ones of more conditions first, which is the choice among two as special
+cpp_enif_holding(Hs0, As, Hs) :- member(h(_, _, F0, _, _), Hs0), arg(5, F0, Ps0), is_list(Ps0), ccl_enif_of(Ps0, _), !,   % function/7 and method/7 alike
+    findall(N-H, ( member(H, Hs0), H = h(_, _, F1, B, _), arg(5, F1, Ps), ( ccl_enif_of(Ps, _) -> cpp_enif_bound(Ps, B, Ps1), ccl_enif_of(Ps1, Es), length(Es, K), N is -K, ccl_enif_holds(Es, Ps1, As) ; N = 0 ) ), NHs), keysort(NHs, NHs1), findall(H, member(_-H, NHs1), Hs).
+cpp_enif_holding(Hs, _, Hs).
+%% ... and none left is clang++'s `no matching function', each candidate disabled by its words where they all are
+cpp_enif_none(F, NC, Hs0, As) :- Hs0 \== [], length(Hs0, N), ( N =:= NC -> findall(c(L, disabled(M)), ( member(h(_, _, F1, B, _), Hs0), arg(1, F1, L), arg(5, F1, Ps), cpp_enif_bound(Ps, B, Ps1), ccl_enif_of(Ps1, Es), ccl_enif_miss(Es, Ps1, As, M) ), Ws), nb_setval('$ir_fail_note', mcands(Ws)) ; true ), cpp_refuse_prog(no_matching_call(F)).
+cpp_enif_bound(Ps0, B, Ps) :- ccl_enif_of(Ps0, Cs0), findall(c(E, M, L), ( member(c(E0, M, L), Cs0), cpp_subst(E0, B, E) ), Cs), ccl_enif_off(Ps0, Ps1), findall(P, ( member(P0, Ps1), P0 =.. [K, T0|Xs], cpp_subst(T0, B, T), P =.. [K, T|Xs] ), Ps2),
+    append(Ps3, [Pz], Ps2), Pz =.. [K1, Tz|Ys], Tz =.. [F, Q|Zs], T1 =.. [F, [gattr(enif(Cs))|Q]|Zs], Py =.. [K1, T1|Ys], append(Ps3, [Py], Ps).
 cpp_instantiate_function(F, Explicit, As, Name) :- cpp_where(fn(F), cpp_instantiate_function__(F, Explicit, As, Name)).
 cpp_instantiate_function__(F, Explicit, As, Name) :-
     ( nb_getval('$cpp_trace', yes) -> findall(A-T, ( member(A, As), ( ccl_type_of(A, T0), T0 \== unknown -> T = T0 ; T = unknown ) ), ATs), cpp_trace(call_types(F, ATs)) ; true ),
     cpp_fn_candidates(F, Cands00), cpp_libq_cands(F, Cands00, Cands01), cpp_lib_unq_cands(F, As, Cands01, Cands),     % assertz: declaration order; the merged set kept per name (0.97); the program's own hidden as cpp_fn_hidden/3 hides them (0.233)
     length(Cands, NC), ( nb_current('$cpp_first_refusal', Outer) -> true ; Outer = none ), nb_setval('$cpp_first_refusal', none),
-    (   catch(cpp_holding_set(F, Explicit, As, Cands, NC, Hs), E, ( nb_setval('$cpp_first_refusal', Outer), throw(E) ))
+    (   catch(cpp_holding_set(F, Explicit, As, Cands, NC, Hs0), E, ( nb_setval('$cpp_first_refusal', Outer), throw(E) ))
     ->  nb_getval('$cpp_first_refusal', FirstW), nb_setval('$cpp_first_refusal', Outer)   % THE ENCLOSING CALL'S FIRST REFUSAL BACK (0.112): a candidate check makes calls of its own, each resetting the one global, and the reason reported for `std::invoke' was a nested `__sfinae_test_impl''s
     ;   nb_setval('$cpp_first_refusal', Outer), fail ),
-    (   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
+    cpp_enif_holding(Hs0, As, Hs),
+    (   Hs == [], Hs0 \== [] -> cpp_enif_none(F, NC, Hs0, As)
+    ;   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
     ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _)), cpp_deleted_body_check(Body, function, F),
         ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
