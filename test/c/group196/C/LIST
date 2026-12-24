@@ -302,3 +302,6 @@ enifbool|w|enifbool2.cpp
 nonptr|w|nonptr1.c|-ferror-limit=0
 nonptr|w|nonptr2.cpp
 nonptr|w|nonptr3.c
+genptr|r|genptr1.c
+genptr|w|genptr2.c
+objsz|r|objsz6.c

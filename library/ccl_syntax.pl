@@ -7963,9 +7963,9 @@ ccl_generic_assoc(assoc(T, X)) --> { b_setval('$ccl_assoc_type', yes) }, ccl_typ
 ccl_generic_pick(C, As, E) :-
     (   ccl_generic_dup(As, T1, T2) -> E = generic_dup(T2, T1)   % two compatible types, refused (1.6.112)
     ;   ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_type_canon(T2, K),
-        member(assoc(T, X), As), ccl_type_canon(T, K) -> E = X   % an association's qualifiers kept: `const int' is never chosen (1.6.112)
+        ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_type_canon(T, K), ccl_redef_ptr_quals(T, PQ) -> E = X   % an association's qualifiers kept: `const int' is never chosen (1.6.112), and a pointee pointer's (1.6.214)
     ;   ccl_lang(c), ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_generic_under(T2, K, Ke),
-        member(assoc(T, X), As), ccl_generic_under(T, KT, KTe), Ke \== KTe, KT == K -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
+        ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_generic_under(T, KT, KTe), Ke \== KTe, KT == K, ccl_redef_ptr_quals(T, PQ) -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
     ;   memberchk(default(X), As) -> E = X
     ;   E = generic(C, As) ).
 %% C'S _GENERIC OVER AN ENUM (1.6.111; C17 6.5.1.1/2, 6.7.2.2/4): a type's canon with an enum, at its top or under its pointers,
@@ -7979,8 +7979,10 @@ ccl_generic_under_(T, K, no) :- ccl_type_canon(T, K).
 %% _GENERIC'S ASSOCIATIONS OF COMPATIBLE TYPES (1.6.112; C17 6.5.1.1/2, a constraint): `_Generic(x, int: 1, int: 2)' and, in C,
 %% `_Generic(e, enum F: 1, unsigned: 2)' are `type 'unsigned int' in generic association compatible with previously specified
 %% type 'enum F'' with clang's note `compatible type 'enum F' specified here' (the lowering's generic_dup/2); a qualifier
-%% makes another type. The first association took them
+%% makes another type. The first association took them. ... AND A POINTER'S OWN QUALIFIERS AT EACH LEVEL (1.6.214): `char **' and `char *const *' are two types,
+%% which the canonical type sets aside -- both in one _Generic were refused, a valid program, and `_Generic(&p, char **: 1, default: 0)' of a `char *const p' was 1
 ccl_generic_dup(As, T1, T2) :- append(_, [assoc(T1, _)|Rest], As), member(assoc(T2, _), Rest), ccl_generic_compat(T1, T2), !.
+ccl_generic_compat(T1, T2) :- ccl_redef_ptr_quals(T1, Q1), ccl_redef_ptr_quals(T2, Q2), Q1 \== Q2, !, fail.
 ccl_generic_compat(T1, T2) :- catch(( ccl_type_canon(T1, K1), ccl_type_canon(T2, K2) ), _, fail), K1 == K2, !.
 ccl_generic_compat(T1, T2) :- ccl_lang(c), catch(( ccl_generic_under(T1, K1, E1), ccl_generic_under(T2, K2, E2) ), _, fail), K1 == K2, E1 \== E2.
 

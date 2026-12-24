@@ -5022,6 +5022,13 @@ ir_fort_chk(snfmt, B, [_, SA, _, OS|_], fort_chk(B, DS, Tx)) :- ir_fort_osize(OS
 ir_fort_osize(E, DS) :- ir_fort_size(E, V, _), !, integer(V), DS = V.
 ir_fort_osize(cast(_, X), DS) :- !, ir_fort_osize(X, DS).
 ir_fort_osize(call(id(B), [P, Ty]), DS) :- memberchk(B, ['__builtin_object_size', '__builtin_dynamic_object_size']), ( catch(ir_const_int(Ty, K), _, fail), memberchk(K, [1, 3]), ir_fort_sub(K, P, DS0) -> DS = DS0 ; ir_fort_dest(P, DS) ).
+%% ... BEFORE ITS OBJECT (1.6.214; clang's tryEvaluateBuiltinObjectSize): `__builtin_object_size(b - 1, 0)' and `&b[-2]' over an object that the expression
+%% names are 0 at every level; at -O0 LLVM's own fold saw no offset, and the size was -1
+ir_osize_before(cast(_, X)) :- !, ir_osize_before(X).
+ir_osize_before(bin('-', A, I)) :- !, ir_fort_int(I, K), K > 0, ir_osize_off(A, K).
+ir_osize_before(bin('+', A, I)) :- !, ir_fort_int(I, K), K < 0, K1 is -K, ir_osize_off(A, K1).
+ir_osize_before(addr(index(A, I))) :- ir_fort_int(I, K), K < 0, K1 is -K, ir_osize_off(A, K1).
+ir_osize_off(A, K) :- ir_fort_elem(A, ES), ir_fort_ptr(A, _, O), O - K * ES < 0.
 %% ... OF TYPE 1, THE CLOSEST SUBOBJECT (1.6.170; clang's object size of type 1): a member that is an array is its own size,
 %% whatever follows it in its record and through `->' too, whose whole object type 0 knows not -- Apple's <secure/_stdio.h>
 %% writes `sprintf(s.a, "abcd")' as `__builtin___sprintf_chk(s.a, 0, __builtin_object_size(s.a, 1), "abcd")', and clang says
@@ -6229,6 +6236,7 @@ ir_call(id('__builtin_prefetch'), [P|Rest], none, base([], [void])) :- !, ir_exp
     ir_ins(['call void @llvm.prefetch.p0(ptr ', PV, ', i32 ', W, ', i32 ', K, ', i32 1)']).
 ir_call(id(B), [P, Ty], V, base([], [unsigned, long])) :- memberchk(B, ['__builtin_object_size', '__builtin_dynamic_object_size']), catch(ir_const_int(Ty, K), _, fail), ir_pos_known(P, K, V), !.   % a parameter with clang's pass_object_size (1.6.196)
 ir_call(id(B), [P, Ty], V, base([], [unsigned, long])) :- memberchk(B, ['__builtin_object_size', '__builtin_dynamic_object_size']), catch(ir_fort_osize(call(id(B), [P, Ty]), V0), _, fail), integer(V0), !, V = V0, ir_expr(P, _, _, _).   % (its operand's own words said) an object that the expression names is clang's constant at -O0 too (1.6.196): `__builtin_object_size(b + 2, 0)' was -1
+ir_call(id(B), [P, _], 0, base([], [unsigned, long])) :- memberchk(B, ['__builtin_object_size', '__builtin_dynamic_object_size']), catch(ir_osize_before(P), _, fail), !, ir_expr(P, _, _, _).
 ir_call(id(B), [P, Ty], V, base([], [unsigned, long])) :- memberchk(B-Dy, ['__builtin_object_size'-false, '__builtin_dynamic_object_size'-true]), !, ir_expr(P, PV0, _, PL), ir_const_int(Ty, T),
     ( PL == ptr -> PV = PV0 ; ( PV0 == 0 ; PV0 == '0' ) -> PV = null ; ir_fresh(PV), ir_ins([PV, ' = inttoptr ', PL, ' ', PV0, ' to ptr']) ),   % A NULL POINTER CONSTANT'S SIZE (1.6.174, the mac job over 1.6.171): `ptr null', as clang's; Apple's `vsnprintf(0, 0, f, ap)' over __darwin_obsz(0) wrote `ptr 0', which LLVM refuses
     ( T /\ 2 =:= 0 -> Min = false ; Min = true ),

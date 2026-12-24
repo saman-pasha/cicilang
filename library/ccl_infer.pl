@@ -1567,6 +1567,7 @@ ccl_type_canon_(T, T).
 ccl_layout_free([], []).
 ccl_layout_free([X|Xs], Ys) :- ( ( ccl_layout_q(X) ; ccl_fn_mark_q(X) ) -> Ys = Ys1 ; Ys = [X|Ys1] ), ccl_layout_free(Xs, Ys1).
 ccl_layout_q(packed).
+ccl_layout_q(thread_local).   % a thread's storage (1.6.214): `_Generic(&tl, int *: 1, default: 0)' of a `_Thread_local int tl' was 0
 ccl_layout_q(aligned(_)).
 ccl_layout_q(taligned(_)).
 ccl_layout_q(ualign(_)).
