@@ -105,3 +105,4 @@ forder|w|forder1.c|--target=x86_64-linux-android
 forder|w|forder1.c|--target=aarch64-linux-musl
 forder|w|forder1.c|-fPIC -ffast-math -funsigned-char -mavx10.2
 neon|l|neon1.c|--target=aarch64-linux-gnu
+ia|r|iapaste1.c|
