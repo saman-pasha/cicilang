@@ -208,19 +208,20 @@ cpp_exact_params([P|Ps], [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), cp
 cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT).   % a template's name the target deduces is exact
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
 cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact.   % a reference to an array (1.6.214)
-cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), ccl_type_of(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
+cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_exact_type(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
     cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(P, RP), ccl_resolve_type(E, RE), cpp_type_key(RP, KP), cpp_type_key(RE, KE), KP == KE, cpp_pointee_quals(RP, QP), cpp_pointee_quals(RE, QE), findall(X, ( member(X, [const, volatile]), memberchk(X, QP) ), Xs), findall(X, ( member(X, [const, volatile]), memberchk(X, QE) ), Xs).
-cpp_arg_exact(PT0, A) :- ccl_type_of(A, AT), AT \== unknown,
+cpp_arg_exact(PT0, A) :- cpp_exact_type(A, AT), AT \== unknown,
     cpp_type_or_self(PT0, PT),                                                              % the parameter as WRITTEN, resolved: a program's `operator<<(std::ostream &, const P &)' is noted raw, and `std::ostream' is nothing to the inference
     ccl_unref(PT, PT1), ccl_unref(AT, AT1), ccl_resolve_type(PT1, R1), ccl_resolve_type(AT1, R20), cpp_arr_decay(R1, R20, R2),
     cpp_bare_type(R1, B1), cpp_bare_type(R2, B2), ( B1 == B2 -> true ; cpp_memptr_key_same(B1, B2) -> true ; cpp_ptr_top_same(R1, R2) ),
     \+ cpp_category_mismatch(PT, A),                                                          % an rvalue reference takes no lvalue ([dcl.init.ref]/5; 0.122)
     \+ cpp_lref_drops_cv(PT, R1, R2, A).                                                      % ... and a non-const one no object of more qualifiers, a const object's member among them (1.6.51)
+cpp_exact_type(A, T) :- ( nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T0) -> T = T0 ; ccl_type_of(A, T1), ( T1 == unknown, nb_getval('$cpp_in_lib', no), catch(cpp_deduce_type(A, T2), _, fail) -> T = T2 ; T = T1 ) ).   % an argument that no walk has desugared yet, a base's `B(tag())', by its type as a template deduces it
 %% A REFERENCE TO AN ARRAY TAKES AN ARRAY OF ITS BOUND AND ELEMENT, EXACTLY, AND NOTHING ELSE (1.6.214; [dcl.init.ref]/4, [conv.array]): `c(const int (&)[3])' beside `c(const int
 %% (&)[4])' was `call to 'c' is ambiguous', a valid program, and `cr("abc")' over `cr(const char (&)[4])' and `cr(const char *)' called the second with no word, where
 %% clang++ finds the two exact. The program's code alone; an argument whose type is not known, and a class's, are not told
 cpp_ref_array_arg(PT0, A, V) :- nb_getval('$cpp_in_lib', no), ( PT0 = ref(_, X) ; PT0 = rref(_, X) ), cpp_type_or_self(X, X1), catch(ccl_resolve_type(X1, arr(B, E)), _, fail), !,
-    ( cpp_string_literal(A, AT) -> true ; catch(ccl_type_of(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT) ), \+ cpp_class_of_type(AT, _),
+    ( cpp_string_literal(A, AT) -> true ; catch(cpp_exact_type(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT) ), \+ cpp_class_of_type(AT, _),
     (   catch(ccl_resolve_type(AT, arr(B2, E2)), _, fail), ( B == none -> true ; catch(( ccl_const_eval(B, K), ccl_const_eval(B2, K2) ), _, fail) -> K == K2 ; true ),
         ccl_resolve_type(E, RE), ccl_resolve_type(E2, RE2), cpp_strip_quals(RE, Q, RE0), cpp_strip_quals(RE2, Q2, RE20), cpp_type_key(RE0, KE), cpp_type_key(RE20, KE2), KE == KE2, \+ ( member(W, [const, volatile]), memberchk(W, Q2), \+ memberchk(W, Q) ) -> V = exact ; V = misfit ).
 %% A NON-CONST LVALUE REFERENCE IS NO EXACT MATCH FOR AN OBJECT OF MORE QUALIFIERS (1.6.51; [dcl.init.ref]/5): `r(a)' of

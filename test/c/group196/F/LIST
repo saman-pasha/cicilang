@@ -660,3 +660,4 @@ bindbits|r|bindbits1.cpp|-std=c++20
 constlist|w|constlist1.cpp|
 memptrarg|r|memptrarg1.cpp|
 cerange|w|cerange3.cpp|-Wno-literal-conversion
+arrorder|r|arrorder1.cpp|

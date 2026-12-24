@@ -15,3 +15,4 @@ template <class T> struct K { const T &p; K(const T &x) : p(x) {} }; K<int> kk(g
 struct M { const int &r; M(const M &) = default; M(int &x) : r(x) {} }; void q(M m) { M n(m); (void) n; }
 struct N { const char *const &s; N() : s("abc") {} };
 struct O { const int *const &r; O(int (&a)[3]) : r(a) {} };
+struct Pc { const int &r; Pc(long x) : r((int) x) {} }; struct Ps { const int &r; Ps(int x) : r(static_cast<int>(x)) {} };
