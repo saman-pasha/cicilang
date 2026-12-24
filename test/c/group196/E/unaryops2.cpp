@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct O { int v; int operator&() { return v + 1; } }; struct Q { int v; friend int operator&(Q &q) { return q.v + 2; } }; struct R { int operator,(int k) { return k * 2; } int operator*() { return 4; } int operator+() { return 5; } int operator~() { return 6; } int operator%(int k) { return k; } R &operator<<=(int) { return *this; } int operator&&(int k) { return k + 7; } int operator||(int k) { return k + 8; } int operator->*(int k) { return k + 9; } };
+int main() { O o{3}; Q q{4}; O a[2] = {{7}, {8}}; O *p = a; R r; printf("%d %d %d %d\n", &o, &q, &a[1], &*p); printf("%d %d %d %d %d %d %d %d\n", (r, 3), *r, +r, ~r, r % 9, r && 1, r || 1, r->*1); }

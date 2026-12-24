@@ -159,6 +159,7 @@ cpp_targ_values([], []).
 cpp_targ_values([A0|As], [A|Bs]) :- cpp_targ_value(A0, A), cpp_targ_values(As, Bs).
 cpp_targ_value(type(T0), T) :- !, cpp_type(T0, T).
 cpp_targ_value('$tref'(E), A) :- !, ( cpp_ref_targ(E, A0) -> A = A0 ; cpp_targ_value(E, A) ).
+cpp_targ_value(A0, A) :- cpp_ns_object_targ(A0, K), !, cpp_targ_value(id(K), A).   % a namespace's object or function whose name a file's type has (1.6.196): `w<n::E>()' over `long E[4]' beside `enum class E'
 cpp_targ_value(A0, tname(mt(C, N))) :- ( A0 = base(_, [typedef(scoped(Path, N))]) ; A0 = scoped(Path, N) ), atom(N), Path \== [], catch(cpp_scope_class(Path, C0), _, fail), cpp_member_alias_of(C0, N, C, _, _), !.   % `Tester::template Apply' with no arguments: a member alias template's NAME, a template template argument (0.109)
 cpp_targ_value(base([], [typedef(scoped(Path, N))]), A) :- atom(N), cpp_scope_class(Path, C), \+ cpp_class_typedef(C, N, _), !,   % a NAME: `X<T>::value'; a template-id last, `C::template ap<T>', is a member alias template and a TYPE, taken below (0.93)   % X<T>::value read as a type: the class has no such type, so a value
     ( cpp_static_const(C, N, _) -> true ; cpp_static_member(C, N, _) -> true ; cpp_refuse(0, no_member_type(C, N)) ),   % ... unless it has no such MEMBER either: `typename _Up::category' on a class without one, which is the SFINAE that rejects the candidate
@@ -173,6 +174,7 @@ cpp_targ_value(scoped(Path, N), A) :- cpp_enumerator(Path, N, V), !, cpp_enum_ta
 cpp_targ_value(scoped(Path, N), T) :- atom(N), cpp_scope_class(Path, C), cpp_class_typedef(C, N, _), !, cpp_type(base([], [typedef(scoped(Path, N))]), T).
 cpp_targ_value(base(_, [typedef(X)]), bool(V)) :- cpp_template_id(X, N, Args0), cpp_concept_known(N), !,   % a CONCEPT-ID as a template argument is its truth: `conditional_t<__primary_template<iterator_traits<...>>, ...>' (C++20's iterator_traits)
     cpp_targ_values(Args0, Args), ( cpp_concept_holds(N, Args) -> V = true ; V = false ).
+cpp_targ_value(base(_, [typedef(X)]), A) :- cpp_member_vt_id(X, MN, Args0), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, A).   % ... and a member variable template's (1.6.196)
 cpp_targ_value(base(_, [typedef(X)]), A) :- cpp_template_id(X, N, Args0), cpp_variable_template(N), !,   % `integral_constant<bool, __is_floating_point_impl<T>>': read as a type, it is a VARIABLE template's value
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, A).
 %% `X::template f<U>()' in a template argument reads as a FUNCTION TYPE returning `X::f<U>' and taking nothing --
@@ -235,6 +237,9 @@ cpp_value_lit_(Cs, V, cast(base([], Cs), int(V))) :- memberchk(Cs, [[short], [un
 cpp_enum_scope(Path) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms).   % the enum's name last (the namespaces before it flatten away); its enumerators are global names
 cpp_variable_template(N) :- atom(N), catch(cpp_template(N, _, declaration(_, _, _, [var(_, _, _)|_])), _, fail),
     \+ ( cpp_template(N, _, I), cpp_template_class_def(I) ), !.
+cpp_member_vt_id(scoped(Path, tmpl(N, Args)), MN, Args) :- atom(N), cpp_member_vt(Path, N, MN).
+cpp_member_vt_id(tmpl(N, Args), MN, Args) :- atom(N), cpp_nested_template(N, MN), cpp_variable_template(MN).
+cpp_member_vt(Path, N, MN) :- catch(cpp_scope_class(Path, C), _, fail), atom(C), cpp_nested_template_of(C, N, MN), cpp_variable_template(MN), !.
 %% every type the walk meets goes through here: a template-id becomes its instance's name
 cpp_type(T0, T) :- \+ compound(T0), !, T = T0.
 %% A SCOPED NAME AN EXPRESSION WALK TURNED INTO `id(N)' IS THE TYPEDEF N (0.93): a builtin trait's `type(...)' argument goes
@@ -525,7 +530,9 @@ cpp_types([T0|Ts], [T|Us]) :- cpp_type(T0, T), cpp_types(Ts, Us).
 cpp_call_targs([], []).
 cpp_call_targs([A0|As], [A|Bs]) :- cpp_targ_id(A0, N), ( cpp_variable_template(N) ; cpp_concept_known(N) ), !,
     cpp_targ_value(A0, A), cpp_call_targs(As, Bs).
+cpp_call_targs([A0|As], [id(K)|Bs]) :- cpp_ns_object_targ(A0, K), !, cpp_call_targs(As, Bs).
 cpp_call_targs([A0|As], [A|Bs]) :- cpp_type(A0, A), cpp_call_targs(As, Bs).
+cpp_ns_object_targ(base([], [typedef(scoped(Path, N))]), K) :- atom(N), is_list(Path), Path \== [], catch(cpp_ns_only(Path), _, fail), catch(cpp_ns_key(Path, N, K), _, fail), K \== N, catch(ccl_gdeclared(K, _), _, fail), \+ catch(ccl_typedef_of(K, _), _, fail), !.
 cpp_targ_id(base(_, [typedef(X)]), N) :- cpp_template_id(X, N, _).
 cpp_template_id(tmpl(N, Args), N, Args).
 cpp_template_id(scoped(_, tmpl(N, Args)), N, Args).                      % a namespace flattens here too
@@ -656,9 +663,15 @@ cpp_instantiate_class_(N, Args, Name) :-
     ;   \+ \+ ( cpp_spend(instance(Name)), cpp_full_args(TPs, B, FullArgs), cpp_instance_note(Name, inst(N, FullArgs)),
                 Self = N-base([], [typedef(Name)]),                                                                % the injected class name: inside its body, `vector' is this instance
                 ( '$cpp_nested_tmpl'(_, Short, N), Short \== N -> Selves = [Self, Short-base([], [typedef(Name)])] ; Selves = [Self] ),   % ... and a MEMBER class template's SHORT name too (0.112): `friend bool operator==(const iterator_t<_Base> &, const __sentinel &)' inside take_while_view's `__sentinel<_Const>' named `V.S' to nobody, and the friend reached the lowering as typedef('__sentinel')
-                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
-                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
+                (   cpp_pick_spec(N, FullArgs, SB, SItem0), cpp_template_defined(SItem0) -> cpp_ctor_usings(SItem0, SB, SItem), append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
+                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_ctor_usings(Item, B, Item2), cpp_subst(Item2, B1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
                 ;   cpp_incomplete_instance(N, Name) ) ) ).
+%% `using B::B;' OVER A PARAMETER NAMES THE BASE'S CONSTRUCTORS WHATEVER THE PARAMETER IS ([class.qual]/2.2, [namespace.udecl]/3; 1.6.214): `template <class
+%% B> struct Der : B { using B::B; };' inherits those of the instance's base; the last name stood for a member `B' of it, and `Der<Bs> d(21);' had
+%% no constructor
+cpp_ctor_usings(declare(L, base(Q, [class(K, N, Bs, Ms0)])), B, declare(L, base(Q, [class(K, N, Bs, Ms)]))) :- is_list(Ms0), member(using(_, name(scoped([P], P))), Ms0), memberchk(P-_, B), !,
+    findall(M, ( member(M0, Ms0), ( M0 = using(L1, name(scoped([P1], P2))), P1 == P2, memberchk(P1-_, B) -> M = using(L1, name(scoped([P1], '$inherit'))) ; M = M0 ) ), Ms).
+cpp_ctor_usings(I, _, I).
 %% A FREE RESERVED NAME IS NO TEMPLATE ARGUMENT (0.136): `_Rep', `_Tp' -- an underscore and a capital, a name only the
 %% implementation writes ([lex.name]/3) -- that no table holds is a library template's own parameter met outside its
 %% template, never a type. Instantiated, `duration<_Rep, _Period>' (the chrono formatter's walk) made ratio's
@@ -757,10 +770,17 @@ cpp_mdef_item(declaration(_, _, _, [var(scoped(Path, N), T, Init)]), C, Pat, sta
 %% _CharT, _Traits>::sentry::sentry(basic_ostream &)': kept by the enclosing class's name under the key
 %% nested_member(sentry, ...), bound by its template-id's pattern as any member's is, and merged into the nested
 %% class's own members when the instance's are (cpp_nested_defs) -- so the nested class registers with its bodies.
-cpp_mdef_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), C, Pat, in_nested(N, method(L, Qs, Ret, M, Ps, V, Body))) :-
-    Body \== none, append(Front, [N], Path), atom(N), ccl_last(Front, tmpl(C, Pat)), cpp_mdef_name(M), cpp_sto_quals(Sto, Qs), !.
-cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs, Ps, Inits, Body), C, Pat, in_nested(N, ctor(L, Qs, Ps, Inits, Body))) :- atom(N), Body \== none, cpp_mdef_class(Path, C, Pat).
-cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs, Body), C, Pat, in_nested(N, dtor(L, Qs, Body))) :- atom(N), Body \== none, cpp_mdef_class(Path, C, Pat).
+%% ... AT ANY DEPTH, A STATIC DATA MEMBER AMONG THEM (1.6.214; [class.nest]/2): `template <class T> A<T>::B::C::C() : y(2) {}' and `int A<T>::B::s = 7;' reached no
+%% instance, an undefined symbol at the link, or a zero with no word
+cpp_mdef_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), C, Pat, W) :-
+    Body \== none, cpp_mdef_deep(Path, C, Pat, Ns), cpp_mdef_name(M), cpp_sto_quals(Sto, Qs), cpp_nest_wrap(Ns, method(L, Qs, Ret, M, Ps, V, Body), W), !.
+cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, W) :- atom(N), Body \== none, cpp_mdef_deep(Path, C, Pat, Ns), !, cpp_take_pattern(Qs0, _, Qs), append(Ns, [N], Ns1), cpp_nest_wrap(Ns1, ctor(L, Qs, Ps, Inits, Body), W).
+cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, W) :- atom(N), Body \== none, cpp_mdef_deep(Path, C, Pat, Ns), !, cpp_take_pattern(Qs0, _, Qs), append(Ns, [N], Ns1), cpp_nest_wrap(Ns1, dtor(L, Qs, Body), W).
+cpp_mdef_item(declaration(_, _, _, [var(scoped(Path, N), T, Init)]), C, Pat, W) :- atom(N), \+ T = fn(_, _, _), nb_getval('$cpp_in_lib', no), cpp_mdef_deep(Path, C, Pat, Ns), !, cpp_nest_wrap(Ns, static_def(N, Init), W).
+cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, ctor(L, Qs, Ps, Inits, Body)) :- atom(N), Body \== none, memberchk(pattern(_), Qs0), cpp_mdef_nested_of(Path, N, C), !, cpp_take_pattern(Qs0, Pat, Qs).   % (1.6.214)
+cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, dtor(L, Qs, Body)) :- atom(N), Body \== none, memberchk(pattern(_), Qs0), cpp_mdef_nested_of(Path, N, C), !, cpp_take_pattern(Qs0, Pat, Qs).
+cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, in_nested(N, ctor(L, Qs, Ps, Inits, Body))) :- atom(N), Body \== none, \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat), cpp_take_pattern(Qs0, _, Qs).
+cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, in_nested(N, dtor(L, Qs, Body))) :- atom(N), Body \== none, \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat), cpp_take_pattern(Qs0, _, Qs).
 cpp_mdef_item(ctor_def(L, C, Qs0, Ps, Inits, Body), C, Pat, ctor(L, Qs, Ps, Inits, Body)) :- atom(C), Body \== none, cpp_take_pattern(Qs0, Pat, Qs).
 cpp_mdef_item(dtor_def(L, C, Qs0, Body), C, Pat, dtor(L, Qs, Body)) :- atom(C), Body \== none, cpp_take_pattern(Qs0, Pat, Qs).
 %% ... AND A NESTED CLASS DEFINED OUT OF ITS CLASS TEMPLATE: `template <class _CharT, class _Traits> class
@@ -781,12 +801,32 @@ cpp_sto_quals(mreq(R, S), [requires(R)|Qs], S0) :- !, cpp_sto_quals(S, Qs, S0). 
 cpp_sto_quals(S, [], S).
 %% the class's template-id of an out-of-class constructor or destructor travels as the qualifier pattern(Args) (the reader, 0.117)
 cpp_take_pattern(Qs0, Pat, Qs) :- ( memberchk(pattern(P), Qs0) -> Pat = P, ccl_delete_one(Qs0, pattern(P), Qs) ; Pat = none, Qs = Qs0 ).
+%% A MEMBER CLASS TEMPLATE'S MEMBER DEFINED OUT OF IT ([temp.mem.class]/1; 1.6.214): `template <class T> int Out::In<T>::g() { ... }' of a plain
+%% class is kept by the member template's own name, `Out.In' (cpp_mdef_class/3, cpp_mdef_nested_of/3), and `template <class A> template
+%% <class T> int Tq<A>::In<T>::g() { ... }' of a class template with both lists of parameters, '$cpp_mdefn'(Holder, Name, HolderParams, HolderPattern,
+%% Params, Pattern, Member), which each instance of the holder takes under its own member template's name (cpp_nested_mdefs/3). Each
+%% was kept by the bare `In', which no instance has, an undefined symbol at the link
+cpp_mdef_class(Path, C, Pat) :- append(Front, [tmpl(N, Pat)], Path), Front = [_|_], atom(N), cpp_mdef_nested_of(Front, N, C), !.
 cpp_mdef_class(Path, C, Pat) :- ccl_last(Path, S), ( S = tmpl(C, Pat) -> true ; atom(S), C = S, Pat = none ).
 %% A PATH THAT NAMES A NESTED CLASS OF A CLASS TEMPLATE'S, `A<T>::B' (1.6.102): a member defined out of its class there is the nested
 %% class's (in_nested, above); the first clause took `B' for the class, with no pattern, and `template <class T> T A<T>::B::f() const'
 %% reached no instance -- a link that named `A<int>::B::f'
-cpp_mdef_nested_path(Path) :- append(Front, [N], Path), atom(N), Front \== [], ccl_last(Front, tmpl(_, _)), !.
+cpp_mdef_nested_path(Path) :- cpp_mdef_deep(Path, _, _, _).
+cpp_mdef_deep(Path, C, Pat, [N|Ns]) :- append(_, [tmpl(C, Pat), N|Ns], Path), \+ ( member(X, [N|Ns]), \+ atom(X) ), !.
+cpp_nest_wrap([], M, M).
+cpp_nest_wrap([N|Ns], M0, in_nested(N, M)) :- cpp_nest_wrap(Ns, M0, M).
+cpp_mdef_nested_of(Front, N, C) :- nb_getval('$cpp_in_lib', no), \+ ( member(S, Front), \+ atom(S) ), catch(cpp_scope_class(Front, E), _, fail), '$cpp_nested_tmpl'(E, N, C), !.
+cpp_mdefn_item(template(_, TPs, I), H, N, HPat, TPs, Pat, M) :- TPs = [_|_],
+    (   I = ctor_def(L, scoped(Fr, N), Qs0, Ps, Is, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = ctor(L, Qs, Ps, Is, B)
+    ;   I = dtor_def(L, scoped(Fr, N), Qs0, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = dtor(L, Qs, B)
+    ;   ( I = function(L, _, _, scoped(Pth, _), _, _, _) ; I = declaration(L, _, _, [var(scoped(Pth, _), _, _)]) ), append(Fr, [tmpl(N, Pat)], Pth), ( cpp_mdef_item(I, _, _, M) -> true ; cpp_static_noinit_item(I, _, _, M) ) ),
+    atom(N), Pat = [_|_], ccl_last(Fr, tmpl(H, HPat)), !.
+cpp_nested_mdefs(C, N, MN) :- atom(N), '$cpp_iname'(H, HArgs, C), !,
+    forall(( '$cpp_mdefn'(H, N, HTPs, HPat, TPs, Pat, M), cpp_mdef_bind(HPat, HArgs, HTPs, B) ), ( cpp_subst(M, B, M1), cpp_mdef_put(MN, TPs, Pat, M1) )).
+cpp_nested_mdefs(_, _, _).
 cpp_mdef_name(M) :- ( atom(M) -> true ; M = operator(_) ).
+%% a member of a full specialization defined out of its class: the class's template, its arguments and the member (1.6.214)
+cpp_spec_member(I, C, Pat, Member) :- functor(I, F, _), memberchk(F, [function, ctor_def, dtor_def, declaration]), ( cpp_mdef_item(I, C, Pat, Member) ; cpp_static_noinit_item(I, C, Pat, Member) ), Pat = [_|_], !.
 cpp_mdef_put(C, TPs, Pat, Member) :- cpp_member_shape(Member, K, _, _), assertz('$cpp_mdef'(C, K, TPs, Pat, Member)).
 %% a member's key, its parameters and its body, the member template's own wrapper looked through
 %% A MEMBER TEMPLATE DEFINED OUT OF CLASS MAY NAME ITS OWN PARAMETERS DIFFERENTLY from the declaration ([temp.mem]: the
@@ -816,10 +856,10 @@ cpp_member_defs(N, Name, Args, Ms0, Ms) :- cpp_mdef_types(Ms0, [], Map), nb_setv
     cpp_static_defs(N, Name, Args, Ms1, Ms).
 %% the initializers of the class's STATIC members defined out of it, as defaults of the members (the reader writes default_init(N, E) for one written in the class)
 cpp_static_defs(N, Name, Args, Ms1, Ms) :-
-    findall(default_init(SN, Init), ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), cpp_static_def_init(Item, SN, Init0), Init0 \== none,
+    findall(default_init(SN, Init), ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), \+ cpp_mdecl_static(N, SN, Args, TPs), cpp_static_def_init(Item, SN, Init0), Init0 \== none,
                                        member(member(MT, SN, _), Ms1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), Ms1),
                                        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds),
-    findall(SN, ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), cpp_static_def_init(Item, SN, none), cpp_mdef_bind(Pat, Args, TPs, _) ), Bare),
+    findall(SN, ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), cpp_static_def_init(Item, SN, none), \+ cpp_mdecl_static(N, SN, Args, TPs), cpp_mdef_bind(Pat, Args, TPs, _) ), Bare),
     cpp_static_noinit_defs(Bare, Ms1, Ms2), append(Ms2, Ds, Ms3),
     findall(dmi_line(SN, DL), ( member(default_init(SN, _), Ds), catch('$cpp_sdef_line'(N, SN, DL), _, fail) ), DLs), forall(member(dmi_line(SN, _), DLs), assertz('$cpp_sdef_out'(Name, SN))), append(Ms3, DLs, Ms).   % the program's definition's line, for its words (1.6.196, cpp_static_inst_note/4)
 cpp_static_def_init(template(_, _, I), SN, Init) :- !, cpp_static_def_init(I, SN, Init).
@@ -838,12 +878,19 @@ cpp_static_noinit_defs(Bare, Ms0, Ms) :-
 %% the class's own typedefs AS ITS MEMBER LIST HAS THEM, substituted with the instance's arguments: the merge runs before
 %% the instance is registered, so the registry knows none of them yet, and the kinds are compared against these
 cpp_mdef_types(Ms, Map0, Map) :- findall(A-T, ( member(typedef(_, Vs), Ms), member(var(A, T, _), Vs) ), Own), append(Own, Map0, Map).
-cpp_member_def(N, Name, Args, M0, M) :- cpp_member_def_key(N, Name, Args, plain, M0, M1), cpp_nested_defs(N, Name, Args, M1, M).
+cpp_member_def(N, Name, Args, M0, M) :- cpp_member_def_key(N, Name, Args, plain, M0, M1), cpp_nested_defs(N, Name, Args, [], M1, M).
 cpp_member_def_key(N, Name, Args, Where, M0, M) :-
-    (   cpp_mdef_match(agree, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
+    (   '$cpp_mdecl'(N, _, _, _, _), cpp_mdecl_fits(N, Name, Args, Where, M0), \+ cpp_mdef_match(special, N, Name, Args, Where, M0, _, _, _) -> cpp_bodiless(M0, M)   % its explicit specialization is declared and another unit defines it (1.6.214)
+    ;   cpp_mdef_match(agree, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
     ;   cpp_mdef_match(any, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
     ;   cpp_lib_origin(N, no), cpp_mdef_match(types, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)   % ... one whose parameters are the same types by other words (cpp_same_ptypes/3), of the program's template: a library's says its own words, and asking it costs 0.2 s of the 3.6 s of a build over <sstream> (1.6.209)
     ;   M = M0 ).
+cpp_mdecl_fits(N, Name, Args, Where, M0) :- cpp_member_shape(M0, K, Ps, _), cpp_mdef_key(Where, K, Key), cpp_member_const(M0, CK), cpp_params_key(Ps, PK),
+    '$cpp_mdecl'(N, Key, Pat, Ps0, CK), cpp_mdef_bind(Pat, Args, [], B), cpp_subst(Ps0, [N-base([], [typedef(Name)])|B], Ps1), cpp_params_key(Ps1, PK), !.
+cpp_mdecl_static(N, SN, Args, TPs) :- TPs \== [], '$cpp_mdecl'(N, static_def(SN), Pat, _, _), cpp_mdef_bind(Pat, Args, [], _), !.
+cpp_bodiless(template(L, TPs, M0), template(L, TPs, M)) :- !, cpp_bodiless(M0, M).
+cpp_bodiless(method(L, Qs, R, M, Ps, V, _), method(L, Qs, R, M, Ps, V, none)) :- !.
+cpp_bodiless(M, M).
 %% THE DEFINITION WHOSE TEMPLATE PARAMETERS AGREE WITH THE DECLARATION'S IS PREFERRED (0.100): two member templates of one
 %% name and one parameter list, told apart by a SFINAE default alone -- libc++ 18's `__split_buffer::__construct_at_end'
 %% over `__has_exactly_input_iterator_category' and over `__has_forward_iterator_category', both `(_It, _It)', and
@@ -853,7 +900,7 @@ cpp_member_def_key(N, Name, Args, Where, M0, M) :-
 %% declaration's guard over `value_type' and the definition's over `_Tp', one type under two spellings. A definition
 %% that agrees with none still falls to the key alone, as before.
 cpp_mdef_match(Mode, N, Name, Args, Where, M0, Ps, Ps1, M1) :-
-    cpp_member_shape(M0, K, Ps, none), cpp_params_key(Ps, PK), cpp_mdef_key(Where, K, Key), cpp_mdef_lookup(N, K, Key, TPs, Pat, Item0),
+    cpp_member_shape(M0, K, Ps, B0), cpp_mdef_key(Where, K, Key), ( B0 == none -> true ; '$cpp_mdef'(N, Key, [], [_|_], _) -> true ), cpp_params_key(Ps, PK), cpp_mdef_lookup(N, K, Key, TPs, Pat, Item0), ( B0 == none, Mode \== special -> true ; TPs == [], Pat = [_|_] ),   % ... AN EXPLICIT SPECIALIZATION OF A MEMBER THAT HAS ITS BODY IN THE CLASS IS THE MEMBER OF ITS INSTANCE ([temp.expl.spec]/1; 1.6.214): `template <> int Name<long>::id() { return 7; }' was passed over with no word and the generic body ran
     cpp_mdef_inner(Item0, Item1), cpp_align_tparams(M0, Item1, Item), cpp_mdef_bind(Pat, Args, TPs, B),
     cpp_subst(Item, [N-base([], [typedef(Name)])|B], M1a), cpp_member_shape(M1a, K1, Ps1, B1), cpp_same_member_key(Name, K, K1, M1a, M1), B1 \== none, ( Mode == types -> cpp_same_tptypes(N, Name, Args, Ps, Ps1) ; cpp_params_key(Ps1, PK) ), cpp_member_const(M0, CK), cpp_member_const(M1, CK),   % ... of the same constness: `find(const _Key &)' and `find(const _Key &) const' are two members, each with its own body out of class
     cpp_member_req(M0, RQ), cpp_member_req(M1, RQ),                      % ... and the same trailing requires-clause (0.205, below)
@@ -1015,17 +1062,20 @@ cpp_special_pattern(Pat) :- is_list(Pat), Pat \== [], \+ cpp_identity_pattern(Pa
 cpp_identity_pattern([], _).
 cpp_identity_pattern([A|As], Seen) :- ( A = base([], [typedef(P)]) ; A = id(P) ; A = pack(base([], [typedef(P)])) ; A = pack(id(P)) ), atom(P), \+ memberchk(P, Seen), cpp_identity_pattern(As, [P|Seen]).
 cpp_mdef_key(plain, K, K).
-cpp_mdef_key(nested(Nested), K, nested_member(Nested, K)).
-cpp_mdef_inner(in_nested(_, Item), Item) :- !.
-cpp_mdef_inner(template(L, TPs, in_nested(_, Item)), template(L, TPs, Item)) :- !.
+cpp_mdef_key(nested([]), K, K).
+cpp_mdef_key(nested([N|Ns]), K, nested_member(N, K1)) :- cpp_mdef_key(nested(Ns), K, K1).
+cpp_mdef_inner(in_nested(_, Item0), Item) :- !, cpp_mdef_inner(Item0, Item).
+cpp_mdef_inner(template(L, TPs, in_nested(_, Item0)), template(L, TPs, Item)) :- !, cpp_mdef_inner(Item0, Item).
 cpp_mdef_inner(Item, Item).
 %% a nested class's members, once the class itself is whole: each bodyless one takes its definition from the
 %% enclosing class's records, keyed nested_member(Nested, K)
-cpp_nested_defs(N, Name, Args, nested(base(Q, [class(K, Nested, Bases, NMs0)])), nested(base(Q, [class(K, Nested, Bases, NMs)]))) :-
-    is_list(NMs0), atom(Nested), '$cpp_mdef'(N, nested_member(Nested, _), _, _, _), !,
+cpp_nested_defs(N, Name, Args, Pre, nested(base(Q, [class(K, Nested, Bases, NMs0)])), nested(base(Q, [class(K, Nested, Bases, NMs)]))) :-
+    is_list(NMs0), atom(Nested), append(Pre, [Nested], Pth), cpp_mdef_key(nested(Pth), _, Key), '$cpp_mdef'(N, Key, _, _, _), !,
     ( nb_current('$cpp_mdef_types', Map0) -> true ; Map0 = [] ), cpp_mdef_types(NMs0, Map0, Map), nb_setval('$cpp_mdef_types', Map),
-    findall(M, ( member(M0, NMs0), cpp_member_def_key(N, Name, Args, nested(Nested), M0, M) ), NMs), nb_setval('$cpp_mdef_types', Map0).
-cpp_nested_defs(_, _, _, M, M).
+    findall(M, ( member(M0, NMs0), cpp_member_def_key(N, Name, Args, nested(Pth), M0, M1), cpp_nested_defs(N, Name, Args, Pth, M1, M) ), NMs1), nb_setval('$cpp_mdef_types', Map0),
+    findall(default_init(SN, Init), ( cpp_mdef_key(nested(Pth), static_def(SN), SK), '$cpp_mdef'(N, SK, TPs, Pat, Item), cpp_mdef_inner(Item, static_def(_, Init0)), Init0 \== none, member(member(MT, SN, _), NMs1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), NMs1),
+        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds), append(NMs1, Ds, NMs).
+cpp_nested_defs(_, _, _, _, M, M).
 %% A DEFAULT ARGUMENT BELONGS TO THE DECLARATION, and C++ forbids repeating it on an out-of-class definition -- so
 %% taking the definition whole threw the defaults away, and libc++'s `__grow_by_without_replace(a, b, c, d, 0)',
 %% five arguments to six parameters, found no member of that arity at all.
@@ -1050,7 +1100,7 @@ cpp_full_args([tparam(_, P, _)|TPs], B, As) :- memberchk(P-A, B), ( cpp_pack_lis
 %% the specialization whose pattern matches, the most specialized of those that do (X is more specialized than Y when
 %% X's pattern, taken as arguments, matches Y's)
 cpp_pick_spec(N, Args, SB, Item) :-
-    findall(m(TPs, Pat1, It), ( '$cpp_spec'(N, TPs, Pat, It), cpp_spec_pattern(N, Pat, Args, Pat1) ), Cands), Cands \== [],
+    findall(m(TPs, Pat1, It), ( '$cpp_spec'(N, TPs, Pat, It), cpp_spec_pattern(N, Pat, Args, TPs, Pat1) ), Cands), Cands \== [],
     findall(m(TPs, Pat, It, B), ( member(m(TPs, Pat, It), Cands), cpp_match_pattern(Pat, Args, TPs, [], B),
                                   catch(cpp_constraints_hold(N, TPs, B), error(not_lowered(_), _), fail) ), Ms00), Ms00 \== [],   % A CONSTRAINED PARTIAL SPECIALIZATION is a candidate only where its constraints hold ([temp.spec.partial.match]; 0.109): libc++'s `indirectly_readable_traits<_Ip> requires is_array_v<_Ip>' took every iterator, its value_type the iterator itself
     cpp_by_constraints(Ms00, Ms0),   % ... and of two with one pattern the MORE CONSTRAINED is tried first ([temp.constr.order], by the count of its conjuncts)
@@ -1067,14 +1117,23 @@ cpp_pick_spec(N, Args, SB, Item) :-
 %% length never matched and `__is_trivially_equality_comparable_v<int, int>' was FALSE for everything, which sent
 %% `std::find' to the overload guarded by its negation, whose body calls __find again: a stack overflow on
 %% `std::find(v.begin(), v.end(), 5)'.
-cpp_spec_pattern(N, Pat, Args, Pat1) :-
+cpp_spec_pattern(N, Pat, Args, STPs, Pat1) :-
     length(Pat, LP), length(Args, LA),
     (   LP >= LA -> Pat1 = Pat
     ;   K is LA - LP,
         cpp_template(N, TPs0, _), cpp_plain_tparams(TPs0, TPs), length(TPs, LT), LT >= LA,
-        cpp_nth_tail(LP, TPs, Rest), cpp_default_args(K, Rest, Extra)
+        cpp_nth_tail(LP, TPs, Rest), cpp_default_args(K, Rest, Extra0), cpp_spec_extra(Extra0, Rest, TPs, Pat, STPs, Extra)
     ->  append(Pat, Extra, Pat1)
     ;   Pat1 = Pat ).
+%% ... EACH DEFAULT OVER THE PATTERN'S OWN ARGUMENTS (1.6.214; [temp.param]/14, [temp.class.spec]): `template <class T, class U = T, int N = sizeof(T)> struct
+%% A' specialized `template <> struct A<char>' is A<char, char, 1>, and `template <class T> struct A<T *>' A<T *, T *, sizeof(T *)>; the defaults stood in
+%% the primary's words, so no such specialization was ever chosen, with no word. A value over the specialization's own parameters waits for them
+cpp_spec_extra(Ds, _, _, _, _, Ds) :- \+ ( member(D, Ds), compound(D) ), !.
+cpp_spec_extra(Ds, Rest, TPs, Pat, STPs, Es) :- findall(P-A, ( nth1(I, TPs, tparam(_, P, _)), atom(P), nth1(I, Pat, A) ), B), cpp_spec_extra_(Ds, Rest, B, STPs, Es).
+cpp_spec_extra_([], _, _, _, []).
+cpp_spec_extra_([D|Ds], [tparam(_, P, _)|Rest], B, STPs, [E|Es]) :- cpp_subst(D, B, D1),
+    ( \+ ( member(tparam(_, S, _), STPs), atom(S), cpp_term_mentions(D1, S) ), catch(cpp_type_or_value(D1, E0), error(not_lowered(_), _), fail) -> E = E0 ; E = D1 ),
+    ( atom(P) -> B1 = [P-E|B] ; B1 = B ), cpp_spec_extra_(Ds, Rest, B1, STPs, Es).
 cpp_plain_tparams([], []).
 cpp_plain_tparams([requires(_)|Ts], Us) :- !, cpp_plain_tparams(Ts, Us).
 cpp_plain_tparams([ttp(_, _)|Ts], Us) :- !, cpp_plain_tparams(Ts, Us).
@@ -1141,9 +1200,9 @@ cpp_match_one(base(Q, [typedef(P)]), A, TPs, B0, B) :- memberchk(tparam(type, P,
 cpp_match_one(base(_, [typedef(P)]), tname(X), TPs, B0, B) :- memberchk(tparam(template, P, _), TPs), !, ( memberchk(P-A0, B0) -> A0 == tname(X), B = B0 ; B = [P-tname(X)|B0] ).
 cpp_match_one(base(_, [typedef(X)]), tname(X), _, B, B) :- !.
 cpp_match_one(id(P), A, TPs, B0, B) :- memberchk(tparam(K, P, _), TPs), \+ memberchk(K, [type, pack, template]), !, ( memberchk(P-A0, B0) -> cpp_same_value(A0, A), B = B0 ; B = [P-A|B0] ).
-cpp_match_one(base(_, [typedef(tmpl(N, Sub))]), A, TPs, B0, B) :- !, cpp_match_tmpl(N, Sub, A, TPs, B0, B).
-cpp_match_one(base(_, [typedef(scoped(_, tmpl(N, Sub)))]), A, TPs, B0, B) :- !, cpp_match_tmpl(N, Sub, A, TPs, B0, B).
-cpp_match_one(ptr(_, X), A, TPs, B0, B) :- !, ccl_resolve_type(A, A1), A1 = ptr(_, Y), cpp_match_one(X, Y, TPs, B0, B).
+cpp_match_one(base(Q, [typedef(tmpl(N, Sub))]), A, TPs, B0, B) :- !, cpp_spec_cv_same_type(Q, A), cpp_match_tmpl(N, Sub, A, TPs, B0, B).
+cpp_match_one(base(Q, [typedef(scoped(_, tmpl(N, Sub)))]), A, TPs, B0, B) :- !, cpp_spec_cv_same_type(Q, A), cpp_match_tmpl(N, Sub, A, TPs, B0, B).
+cpp_match_one(ptr(Q, X), A, TPs, B0, B) :- !, ccl_resolve_type(A, A1), A1 = ptr(QA, Y), cpp_spec_cv_same(Q, QA), cpp_match_one(X, Y, TPs, B0, B).   % ... AND ITS OWN QUALIFIERS (1.6.196; [temp.deduct.type]/8): `X<U *>' took `X<int *const>', whose specialization is `X<const U>' or the primary
 cpp_match_one(ref(_, X), A, TPs, B0, B) :- !, A = ref(_, Y), cpp_match_one(X, Y, TPs, B0, B).
 cpp_match_one(rref(_, X), A, TPs, B0, B) :- !, A = rref(_, Y), cpp_match_one(X, Y, TPs, B0, B).
 cpp_match_one(arr(K, X), A, TPs, B0, B) :- !, ccl_resolve_type(A, A1), A1 = arr(KA, Y), cpp_match_bound_one(K, KA, TPs, B0, B1), cpp_match_one(X, Y, TPs, B1, B).   % ... AND ITS BOUND (0.167): `formatter<_CharT[_Size], _CharT>' over `char[2]' binds `_Size = 2', which libc++'s character-array formatter reads; `T[]' takes no bounded array, `T[N]' no unbounded one
@@ -1161,6 +1220,9 @@ cpp_match_one(base(_, [vector(K, X, E)]), A, TPs, B0, B) :- !, ccl_resolve_type(
     cpp_match_one(X, int(V), TPs, B0, B1), cpp_match_one(E, AE, TPs, B1, B).
 cpp_match_one(P, A, _, B, B) :- cpp_is_type(P), !, cpp_same_type(P, A).
 cpp_match_one(P, A, _, B, B) :- cpp_same_value(P, A).
+%% ... a template-id's too: `Te<0, Tu<H, T...>>' took `Te<0, const Tu<int>>', whose specialization is `Te<N, const T>', libc++'s tuple_element of a const tuple
+cpp_spec_cv_same_type(Q, A) :- ( A = base(QA, _) -> cpp_spec_cv_same(Q, QA) ; true ).
+cpp_spec_cv_same(Q, QA) :- forall(member(W, [const, volatile]), ( memberchk(W, Q) -> memberchk(W, QA) ; \+ memberchk(W, QA) )).
 %% a function type's mark matches the argument's, AND ITS `noexcept(i)' DEDUCES i ([temp.deduct.type]/8, P0012; 0.205): true
 %% where the argument's type is noexcept, false where it is not, the rest of the marks alike -- `template <bool B> int
 %% callp(void (*)() noexcept(B))' called with a function's name was no_matching_template, B deduced from nothing
@@ -1179,6 +1241,8 @@ cpp_match_bound_one(id(P), KA, TPs, B0, B) :- memberchk(tparam(K, P, _), TPs), \
 cpp_match_bound_one(K, KA, _, B, B) :- ( catch(once(ccl_const_eval(K, V1)), _, fail), catch(once(ccl_const_eval(KA, V2)), _, fail) -> V1 =:= V2 ; true ).
 cpp_pattern_quals([], A, A) :- !.
 cpp_pattern_quals(Q, base(Q0, S), base(Q1, S)) :- forall(member(X, Q), memberchk(X, Q0)), findall(Y, ( member(Y, Q0), \+ memberchk(Y, Q) ), Q1).
+cpp_pattern_quals(Q, arr(N, E), arr(N, E1)) :- cpp_pattern_quals(Q, E, E1).   % an array's are its elements' ([basic.type.qualifier]/3)
+cpp_pattern_quals(Q, ptr(Q0, X), ptr(Q1, X)) :- forall(member(W, Q), memberchk(W, Q0)), subtract(Q0, Q, Q1).   % `const U' over `int *const' (1.6.196)
 cpp_match_tmpl(N, Sub, A, TPs, B0, B) :- memberchk(tparam(template, N, _), TPs), !,               % `_Sp<_Tp, _Args...>': the template deduced too (tname)
     cpp_instance_of(A, N1, SubArgs), ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ), cpp_match_pattern(Sub, SubArgs, TPs, B1, B).
 cpp_match_tmpl(N, Sub, A, TPs, B0, B) :- cpp_instance_of(A, N, SubArgs), cpp_fill_pattern(N, Sub, SubArgs, Sub1), cpp_match_pattern(Sub1, SubArgs, TPs, B0, B).
@@ -1222,12 +1286,44 @@ cpp_value_of(E, V) :- ( ccl_const_eval(E, V0) -> V = V0 ; E = bool(X) -> ( X == 
     ; catch(cpp_targ_value(E, A), error(not_lowered(_), _), fail), ( A = int(V0) -> V = V0 ; A = bool(X) -> ( X == true -> V = 1 ; V = 0 ) ; A = cast(ET, X), cpp_enum_type(ET) -> cpp_value_of(X, V) ) ).   % a scoped enumerator's value is its enum's typed value (0.203)
 %% a variable template's instance: the initializer under the bindings, a constant where it folds
 cpp_instantiate_variable(N, Args, E) :- ground(Args), '$cpp_vtm'(N, A0, E0), A0 == Args, !, E = E0.   % A VARIABLE TEMPLATE'S VALUE IS REMEMBERED (0.112): one instance per arguments -- `is_convertible_v' was evaluated 1031 times over libc++'s ranges, 35 instances in all
-cpp_instantiate_variable(N, Args, E) :- cpp_instantiate_variable_(N, Args, E), ( ground(Args) -> assertz('$cpp_vtm'(N, Args, E)) ; true ).
-cpp_instantiate_variable_(N, Args, E) :-
-    ( cpp_class_template(N, TPs, declaration(_, _, _, [var(_, VT, Init)])) -> true ; cpp_refuse(0, template_without_body(N)) ),
+cpp_instantiate_variable(N, Args, E) :- cpp_vt_in_class(N, cpp_instantiate_variable_(N, Args, no, E)), ( ground(Args) -> assertz('$cpp_vtm'(N, Args, E)) ; true ).
+cpp_instantiate_variable_(N, Args, Obj, E) :-
+    ( cpp_class_template(N, TPs, declaration(L0, Sto0, DB0, [var(_, VT, Init)])) -> true ; cpp_refuse(0, template_without_body(N)) ),
     cpp_bind_targs(TPs, Args, B), cpp_full_args(TPs, B, FullArgs),
-    ( cpp_pick_spec(N, FullArgs, SB, declaration(_, _, _, [var(_, SVT, SInit)])) -> cpp_subst(SInit, SB, I1), VB = SB, VT1 = SVT ; cpp_subst(Init, B, I1), VB = B, VT1 = VT ),
+    ( cpp_pick_spec(N, FullArgs, SB, declaration(L1, Sto1, DB1, [var(_, SVT, SInit)])) -> cpp_subst(SInit, SB, I1), VB = SB, VT1 = SVT, L = L1, DB = DB1, ( SB == [], Sto1 == none -> Sto = none ; Sto1 == static -> Sto = static ; Sto = inline )
+    ; cpp_subst(Init, B, I1), VB = B, VT1 = VT, L = L0, DB = DB0, ( Sto0 == static, \+ catch('$cpp_nested_tmpl'(_, _, N), _, fail) -> Sto = static ; Sto = inline ) ),
+    (   cpp_vt_object_type(N, VT1, VB, I1, Obj, OT) -> cpp_vt_object(N, TPs, B, d(L, Sto, DB, OT, I1), E)
+    ;   catch(cpp_vt_value(N, Args, VT1, VB, I1, E), Ex, true), ( var(Ex) -> true ; Ex = error(not_lowered(variable_template_not_constant(_)), _), cpp_vt_object_type(N, VT1, VB, I1, yes, OT) -> cpp_vt_object(N, TPs, B, d(L, Sto, DB, OT, I1), E) ; throw(Ex) ) ).   % ... and a constant one that has no value of its own, `constexpr Q qv{N};' over a constructor
+cpp_vt_value(N, Args, VT1, VB, I1, E) :-
     cpp_expr(none, I1, I2), cpp_trace(vartmpl(N, Args, I2)), ( I2 = bool(_) -> E = I2 ; ccl_const_eval(I2, V) -> cpp_vt_typed_value(VT1, VB, I2, V, E) ; cpp_eval_constant(I2, V) -> cpp_vt_typed_value(VT1, VB, I2, V, E) ; cpp_object_value(I2) -> E = I2 ; cpp_braced_object(I2, VT1, VB, E0) -> E = E0 ; cpp_vt_floating(VT1, VB, I2, E0) -> E = E0 ; cpp_trace(vartmpl_not_constant(I2)), cpp_refuse(0, variable_template_not_constant(N)) ).
+%% A VARIABLE TEMPLATE'S INSTANCE THAT IS NO CONSTANT IS AN OBJECT (1.6.196; [temp.pre]/1, [temp.inst]): `template <class T> T gv = T(5);' and `gv<int> = 7;', `++cnt<3>',
+%% `&cnt<3>' were `not lowered yet: lvalue(int(5))', and `gv<int>' read after a write through another name its initializer. It is an inline
+%% object of the program by clang++'s symbol, `_Z2gvIiE', made where it is first named; a full specialization's a definition of its own. The program's
+%% templates alone: a library's are values
+cpp_vt_object_type(N, VT1, B, I, K, T) :- cpp_lib_origin(N, no), cpp_subst(VT1, B, VT2), cpp_storage_off(VT2, VT3),
+    ( cpp_has_auto(VT3) -> cpp_vt_type(VT1, B, I, T) ; cpp_type(VT3, T0), cpp_size_by_init(T0, I, T) ), \+ T = fn(_, _, _),
+    ( K == yes -> true ; \+ cpp_vt_const(T) -> true ; cpp_class_of_type(T, C), cpp_has_ctors(C) ), !.   % an array of constants is an object too, `arr<4>[1]', and one that a constructor makes
+%% ... AND A CONSTANT ONE WHOSE ADDRESS IS TAKEN: `&pi<double>', which was the address of its value's temporary
+cpp_vt_address(X, E) :- nb_getval('$cpp_in_lib', no), ( X = tmpl(N, As) ; X = scoped(P, tmpl(N, As)) ), atom(N),
+    ( X = tmpl(_, _) -> ( cpp_nested_template(N, K) -> true ; K = N ) ; cpp_member_vt(P, N, K) -> true ; cpp_ns_key(P, N, K) -> true ; K = N ), cpp_variable_template(K), cpp_lib_origin(K, no),
+    cpp_targ_values(As, Args), cpp_vt_in_class(K, cpp_instantiate_variable_(K, Args, yes, E)), E = id(_), !.
+cpp_vt_const(base(Q, _)) :- ( memberchk(const, Q) ; memberchk(constexpr, Q) ), !.
+cpp_vt_const(ptr(Q, _)) :- ( memberchk(const, Q) ; memberchk(constexpr, Q) ), !.
+cpp_vt_const(ref(_, _)).
+cpp_vt_const(rref(_, _)).
+%% ... the declaration's base of an instance, whose `constexpr' lets a constant expression read it
+cpp_vt_base(DB, T, B) :- ( ( T = ptr(_, X) ; T = arr(_, X) ) -> cpp_vt_base(DB, X, B) ; DB = base(DQ, _), memberchk(constexpr, DQ), T = base(Q, S) -> B = base([constexpr|Q], S) ; B = T ).
+cpp_vt_object(N, TPs, B, d(L, Sto0, DB, T, I), id(Name)) :- cpp_instance_name(N, TPs, B, Name),
+    (   cpp_instance_done(Name) -> true
+    ;   cpp_instance_note(Name, N), ccl_gdeclare([Name-T]), ( catch(cpp_vt_symbol(N, Sto0, TPs, B, Sym), _, fail) -> ( Sym == internal -> Sto = static ; Sto = Sto0, cpp_ita_sym_put(Name, Sym) ) ; Sto = Sto0 ),
+        \+ \+ cpp_as_lib(no, cpp_isolated(cpp_vt_in_class(N, ( cpp_vt_base(DB, T, TB), cpp_item(declaration(L, Sto, TB, [var(Name, T, I)]), Items), cpp_add_instance_items(Items) )))) ).
+cpp_vt_symbol(N, Sto, TPs, B, Sym) :- cpp_ita_tparams(TPs, 0, _), cpp_ita_bound_args(TPs, B, Args),
+    ( '$cpp_nested_tmpl'(C, M, N) -> cpp_ita_prog_class(C, _, Path, Chain) ; cpp_plain_ns_name(N, M, Path), Chain = [] ),
+    (   memberchk('$anon', Path) -> Sym = internal
+    ;   ( Path == [], Chain == [] -> C1 = '', T1 = '', Subs1 = [], A = '_Z', Z = 'E' ; cpp_ita_ns(Path, '', '', [], C0, T0, Subs0), cpp_ita_chain(Chain, C0, T0, Subs0, C1, T1, Subs1), A = '_ZN', Z = 'EE' ),
+        ccl_byte_length(M, K0), ( Sto == static -> atom_concat('L', K0, K) ; K = K0 ), atomic_list_concat([C1, K, M], C2), cpp_ita_level(C2, T1, K, M, Subs1, T2, Subs2), cpp_ita_fn_targs(TPs, Args, Subs2, AText, _), atomic_list_concat([A, T2, 'I', AText, Z], Sym) ).
+%% a member variable template's instance in its class's scope (cpp_nested_vt_put/6)
+cpp_vt_in_class(N, G) :- ( atom(N), sub_atom(N, _, _, _, '.'), catch('$cpp_nested_tmpl'(C, _, N), _, fail) -> cpp_in_class(C, G) ; G ).
 %% A VARIABLE TEMPLATE'S VALUE OF ITS DECLARED TYPE (0.199): `template <auto N> constexpr auto w = N;' over 'b' a char,
 %% `tuple_size_v<T>' a size_t; the value was an int whatever the variable's type
 cpp_vt_typed_value(VT0, B, I2, V, E) :- integer(V), catch(( cpp_vt_type(VT0, B, I2, T), ( cpp_value_lit(T, V, E0) -> true ; cpp_enum_value_lit(T, V, E0) ) ), _, fail), !, E = E0.
@@ -1287,12 +1383,31 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
     cpp_enif_holding(Hs0, As, Hs),
     (   Hs == [], Hs0 \== [] -> cpp_enif_none(F, NC, Hs0, As)
     ;   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
-    ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _)), cpp_deleted_body_check(Body, function, F),
+    ;   cpp_fewest_conversions(Hs, Hs10), cpp_refs_better(Hs10, As, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H0), cpp_tmpl_tied(F, H0, Hs), H0 = h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _), cpp_deleted_body_check(Body, function, F),
         cpp_instance_fn(NC, F, K, TPs, B, FN),
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
         catch(cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), error(not_lowered(W), H),
               ( ( W = instance_refused(_, _) ; W = deleted_call(_, _, _) ) -> throw(error(not_lowered(W), H)) ; throw(error(not_lowered(instance_refused(Name, W)), H)) )) ).   % A CANDIDATE HELD, and its body refused: the refusal is THAT, named -- a deleted specialization chosen is the call's own (0.258)
+%% ... TWO THAT NOTHING ORDERS ARE AN AMBIGUOUS CALL ([over.match.best]/2, [temp.func.order]; 1.6.214): `q(a)' over `template <class T> int q(T)' and
+%% `q(const T &)', `r(x)' over `r(T &)' and `r(T)' and `u(1, 2)' over `u(T, int)' and `u(int, T)' called the first declared, with no word. Asked of the program's
+%% templates of type parameters alone, with no default and no constraint, whose parameters for these arguments are of the same types, one a reference or not
+cpp_tmpl_tied(F, H, Hs) :- ( atom(F), \+ catch('$cpp_lib'(F), _, fail) -> cpp_tmpl_tied(fn([F]), [], H, Hs) ; true ).
+%% ... a class's member and its constructor by the same rule, of one list of qualifiers
+cpp_tmpl_tied(Who, As, H0, Hs0) :-
+    (   Hs0 = [_, _|_], nb_getval('$cpp_in_lib', no), cpp_tie_fn(H0, H), cpp_tie_plain(H, _), H = h(_, _, _, _, Cv-_), findall(X, ( member(X0, Hs0), cpp_tie_fn(X0, X), X = h(_, _, _, _, Cv-_) ), Hs1), cpp_defined_first(Hs1, Hs), member(Y, Hs), Y \== H, cpp_tie_plain(Y, _), cpp_tie_types(H, Y), \+ cpp_tie_orders(H, Y)
+    ->  ( Who = fn([F]) -> Pl = fn(F, L), Wd = function ; arg(1, Who, C), Pl = in(C, L), ( Who = ctor(_, _) -> Wd = constructor ; Wd = function ) ),
+        findall(n(Pl, Ws), ( member(X, Hs), ( X == H -> true ; cpp_tie_plain(X, _), cpp_tie_types(H, X), \+ cpp_tie_orders(H, X) ), X = h(_, TPs, function(L, _, _, _, _, _, _), B, _),
+            findall(W, ( member(tparam(_, P, _), TPs), memberchk(P-T, B), ir_type_text(T, S), atomic_list_concat([P, ' = ', S], W) ), Bs), atomic_list_concat(Bs, ', ', BS), Ws = ['candidate ', Wd, ' [with ', BS, ']'] ), Ns),
+        cpp_tied_word(Who, As, W1), cpp_noted(W1, Ns, W0), cpp_refuse_prog(W0)
+    ;   true ).
+cpp_tie_fn(h(Z, TPs, F, B, Cv), h(Z, TPs, G, B, Cv)) :- ( F = function(_, _, _, _, _, _, _) -> G = F ; F = method(L, Q, R, M, Ps, V, Bd) -> G = function(L, Q, R, M, Ps, V, Bd) ; F = ctor(L, Q, Ps, _, Bd), G = function(L, Q, none, ctor, Ps, false, Bd) ).
+cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, false, _), B, _), Ps) :- TPs = [_|_], \+ ( member(P, TPs), \+ ( P = tparam(type, N, none), memberchk(N-_, B) ) ), \+ ( member(P, Ps), \+ P = param(_, _) ), \+ ( ck_sub_term(X, Ps), compound(X), functor(X, G, _), memberchk(G, [scoped, tmpl, pack, decltype, gattr]) ).
+cpp_tie_types(h(_, _, function(_, SQ, _, _, Ps, _, _), B, _), h(_, _, function(_, SQ2, _, _, Qs, _, _), B2, _)) :- ( is_list(SQ) -> SQ == SQ2 ; true ), length(Ps, K), length(Qs, K), \+ ( nth1(I, Ps, P), nth1(I, Qs, Q), cpp_param_type_of(P, T0), cpp_param_type_of(Q, U0), cpp_subst(T0, B, T), cpp_subst(U0, B2, U), \+ cpp_tie_type(T, U) ).
+cpp_tie_type(T, U) :- cpp_same_type(T, U), !.
+cpp_tie_type(ref(_, T), U) :- \+ U = ref(_, _), \+ U = rref(_, _), cpp_rc_unqual_top(T, T1), cpp_rc_unqual_top(U, U1), cpp_same_type(T1, U1), !.
+cpp_tie_type(T, ref(Q, U)) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_tie_type(ref(Q, U), T).
+cpp_tie_orders(X, Y) :- ( once(cpp_fn_more_special(X, Y)) -> \+ cpp_fn_more_special(Y, X) ; once(cpp_fn_more_special(Y, X)) ).
 %% ... and not a chance for the plain overloads of the name (cpp_call's template road, cpp_free_operator_call): the
 %% getline<char, ...> that held and whose body refused `auto &' fell through to C's getline(char **, size_t *, FILE *),
 %% three arguments alike, and the stream and the string went to it as pointers
@@ -1366,7 +1481,7 @@ cpp_fn_item(declaration(L, Sto, _, [var(operator(Op), fn(Ret, Ps, V), none)]), f
 %% reference for reference, then its result, the defaults and the constraints; the first candidate of the name that
 %% holds) and scores it exact; any other parameter takes it not at all; and where the candidate is chosen
 %% (cpp_ref_args_) the argument becomes the instance's name, emitted as any instance is (cpp_deduce_target).
-cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), !.
+cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), \+ cpp_member_hides(F), !.
 cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_scope_class(Path, _), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(Path, F, K0) -> K = K0 ; K = F ), cpp_fn_template(K), !.
 cpp_fn_template(F) :- \+ \+ ( cpp_template(F, _, Item), cpp_fn_item(Item, _) ).
 cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; R = fn(_, _, _), T = R ), ccl_resolve_type(T, FnT), FnT = fn(_, _, _), !.
