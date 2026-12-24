@@ -8220,6 +8220,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a parameter s too (1.6.214; `ccl_cdep_path/2`, `ccl_cdep_less/3`): such a word is marked a member's, which the
   parameters' names do not take out. A path of a class that a namespace may have too keeps the older rule. Fixture
   `deppath1.cpp`. (1.6.214)
+- A MEMBER THAT NO TEMPLATE OF THE PROGRAM NAMES IS COMPARED ([temp.names]/3; 1.6.214; `ccl_member_targs_likely/3`): `a.c < b.c ? -1 : a.c > b.c` and `p->c < x || x > (3)` were read as the
+  member template `c<...>`, a syntax error of a valid program in every version. A name that no template has is a template-id only where a call follows its arguments and none of them holds
+  an operator that compares, joins or chooses, so a member template that a body names before its declaration is one still. The lists' topic `memless`. (1.6.214)
 
 ## Includes, summaries and the store
 
@@ -11029,6 +11032,30 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   compared too, where one class alone has the name (`ccl_ool_class_word/1`: `void A::f(Q *) {}` over `void f(P *);` was taken); a name that a nested class alone has is none of the
   class's (`ccl_ool_inner/1`); and a second definition leaves the walk its table, which it lost -- each later definition of the file was then `redefinition` of a name at no place,
   or the read did not end. The lists' topic `oolcls`. (1.6.214)
+- A SPECIAL MEMBER DEFAULTED OUT OF ITS CLASS IS THE MEMBER THAT THE CLASS DECLARES ([dcl.fct.def.default]/1 and /5; 1.6.214; `cpp_ool_defaults/2`, a walk of the units before the
+  classes register): `T::T() = default;`, `T::~T() = default;` -- the class of a pointer to its implementation --, `T::T(const T &) = default;`, `T &T::operator=(T &&) = default;`, a nested
+  class's, a namespace's and a class template's. The default constructor and the destructor have an empty body, a copy and a move the memberwise initializers of 0.198's marker, an
+  assignment the parts' own (`cpp_assign_part_stmts/6`, by `cpp_stmts/3`). Each was `not lowered yet: phase(desugaring)`, a valid program refused in every version. The lists' topic
+  `ooldef`. (1.6.214)
+- CONSTRUCTORS INHERITED ([namespace.udecl], [class.qual]/2; 1.6.214): `using B::B;` in `template <class B> struct Loud : B` over its own parameter names the constructors of the class that B
+  is bound to (`cpp_subst/3`'s clause of `'$base_ctors'`), a pack's `using B::B...;` each base's, and a class of SEVERAL bases inherits each that a using-declaration names, the other
+  bases made by their default constructors (`cpp_inherit_ctors/4`); a class of one base alone inherited, and only by the base's own name: `D d(3);` of `struct D : A, M { using A::A; };` was
+  `no matching constructor for initialization of 'D'`. The implicit default constructor of a class is none where a LATER base has none (`cpp_implicit_ctor_needed/1`). The lists' topics
+  `inhparam`, `inhmulti`. (1.6.214)
+- AN AGGREGATE OVER A BASE THAT CONSTRUCTS IS MADE PART BY PART ([dcl.init.aggr]/5; 1.6.214; `cpp_agg_member_constructs/1`): `L l{ 5 };` of `struct L : A { int k = 9; };` over an A of `A(int)`
+  alone left k zero, its default member initializer never run, a wrong value with no word; a declaration, an item, an argument, a global, a new-expression and a return's braces. The
+  lists' topic `agbase`. (1.6.214)
+- A CLASS'S OWN VALUE NEEDS NO CONSTRUCTOR THAT IS NOT PUBLIC ([dcl.init]/17.6.1, [class.copy.ctor]/6; 1.6.214; `cpp_check_ctor_access/3`): `Money a = Money::cents(150);` and `Money b = a;` of a
+  class whose written constructors are private -- the named constructor's idiom -- were `calling a private constructor of class 'Money'`, valid programs refused in every version. The
+  lists' topic `ctorfree`. (1.6.214)
+- WHERE A MEMBER THAT IS NOT PUBLIC IS DECLARED, AND WHY A MEMBER IS DELETED (1.6.214): clang++'s notes. A barred member's is `declared private here`, `implicitly declared private here` where no
+  label stands before it (`dr_member_spec/6`, by the class's body in the file), and of a base's name `constrained by implicitly private inheritance here` with `member is declared here`; a
+  deleted default constructor's the first base or field that deletes it, `because base class 'A' has no default constructor`, `because field 'r' of reference type 'int &' would not be
+  initialized`, with what deletes that one in its turn (`dr_gone_part/4`); a deleted copy's and assignment's the same (`dr_copy_gone/4`), `because 'Mv' has a user-declared move
+  constructor` and `'Nc' has been explicitly marked deleted here` among them. NOT SAID: -Wdefaulted-function-deleted, a deleted function's own notes, `inaccessible`. The lists' topics
+  `accnote`, `gonenote`. (1.6.214)
+- THE SIZE AND THE ALIGNMENT OF A REFERENCE TYPE ARE THE REFERENCED TYPE'S ([expr.sizeof]/2, [expr.alignof]/3; 1.6.214; `ccl_sized_type/2`): `sizeof(int &)`, `sizeof(SR)` of a typedef and
+  `sizeof(T)` of a forwarding parameter bound to `S &` were each 8, a wrong value with no word in every version. The lists' topic `sizeref`. (1.6.214)
 - A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
   and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
   ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
@@ -30051,6 +30078,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `-Wdangling` of `char *p = (char[]){"x"};`; a private base's injected name in a class derived further, `'B' is a private member of 'B'`; a class's name in clang++'s words for a function of a
   namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++;
   an array of a class with an `own` member whose element a call makes (`no owner behind: 'arr[]'`); the conversion's warning beside a narrowing's error at file scope; a range-for
-  over a braced list in C++ with no <initializer_list>, which clang++ refuses and cicilang++ takes; the note of a second definition where `template <>` was extraneous on the first;
+  over a braced list in C++ with no <initializer_list>, which clang++ refuses and cicilang++ takes; -Wdefaulted-function-deleted, the notes of a deleted function called, `has an
+  inaccessible default constructor`; a private constructor beside a public one of the class, which cicilang++ takes; `true;` of an empty fold over `&&`, `expression result unused`; a class's
+  local with a pointer's default member initializer that a function returns (`no owner behind`); the note of a second definition where `template <>` was extraneous on the first;
   and an iterator that holds its container's address, `iterator begin() const { return { this, 0 }; }`, which asks for its `tie this`, as any function whose result borrows a parameter
   does. (1.6.214)
