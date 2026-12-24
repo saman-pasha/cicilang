@@ -106,7 +106,7 @@ cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
 cpp_addr_marks([], []).
 cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
 ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_anon_typedefs(Units0x), cpp_units(Units2, Units10), cpp_late_end, cpp_slk_units(Units10, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), cpp_tls_units(Units9, Units).   % ... and each template's own text, for its words (1.6.196)
+    catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_units(Units2, Units10), cpp_late_end, cpp_slk_units(Units10, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), cpp_tls_units(Units9, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
@@ -137,22 +137,6 @@ cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0
     ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
 cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
-%% AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT C HAS NOT (1.6.196; [dcl.typedef]/9; clang's getNonCLikeKindForAnonymousStruct): one with a base, a
-%% member function, a type of its own by a using or a typedef, a friend or a default member initializer, in a member class too, is clang++'s
-%% `anonymous non-C-compatible type given name for linkage purposes by typedef declaration; add a tag name here', with the note of what is not C's
-%% and of the name; nothing was said. One with a static member is an error's, and says none
-cpp_anon_typedefs(Units) :- forall(( member(unit(Is), Units), member(I, Is), I \= include(_, _, _), cpp_anon_typedef(I, L, N, Ms, Bs) ),
-    ( cpp_non_c(Ms, Bs, L, RL, R) -> cpp_anon_named_line(L, N, NL), atom_concat('type is not C-compatible due to this ', R, T1), atomic_list_concat(['type is given name \'', N, '\' for linkage purposes by this typedef declaration'], T2),
-        cpp_at_line(L, cpp_warn(say('anonymous non-C-compatible type given name for linkage purposes by typedef declaration; add a tag name here', ' [-Wnon-c-typedef-for-linkage]', [n(RL, T1), n(NL, T2)]))) ; true )).
-cpp_anon_typedef(T, L, N, Ms, Bs) :- compound(T), ( T = typedef(L, [var(N, base(_, [S]), _)|_]), atom(N), integer(L), compound(S), ( S = class(_, anon, Bs, Ms) ; S = struct(anon, Ms), Bs = [] ; S = union(anon, Ms), Bs = [] ), is_list(Ms)
-    ; ( T = namespace(_, _, X) ; T = extern_c(_, X) ; T = function(_, _, _, _, _, _, X) ; T = block(X) ; is_list(T), member(X, T) ; T = declare(_, base(_, [class(_, _, _, X)])) ; T = method(_, _, _, _, _, _, X) ), cpp_anon_typedef(X, L, N, Ms, Bs) ).
-cpp_non_c(Ms, _, _, _, _) :- member(member(T, _, _), Ms), cpp_static_typed(T), !, fail.
-cpp_non_c(_, [_|_], L, L, 'base class') :- !.
-cpp_non_c(Ms, _, L, RL, R) :- append(_, [M|Rest], Ms), cpp_non_c_member(M, Rest, L, RL, R), !.
-cpp_non_c_member(member(T, N, _), Rest, L, RL, R) :- ( memberchk(default_init(N, _), Rest) -> R = 'default member initializer', ( memberchk(dmi_line(N, RL), Rest) -> true ; RL = L ) ; T = base(_, [S]), compound(S), ( S = class(_, _, Bs, Ms) ; S = struct(_, Ms), Bs = [] ), is_list(Ms), cpp_non_c(Ms, Bs, L, RL, R) ).
-cpp_non_c_member(nested(base(_, [S])), _, L, RL, R) :- compound(S), ( S = class(_, _, Bs, Ms) ; S = struct(_, Ms), Bs = [] ), is_list(Ms), cpp_non_c(Ms, Bs, L, RL, R).
-cpp_non_c_member(M, _, L, RL, R) :- compound(M), functor(M, F, _), memberchk(F, [method, ctor, dtor, typedef, using, template, friend]), ( arg(1, M, RL0), integer(RL0) -> RL = RL0 ; RL = L ), ( F == friend -> R = 'friend declaration' ; R = 'member declaration' ).
-cpp_anon_named_line(L, N, NL) :- ( ( nb_current('$ccl_src_file', F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(p, '}', _), tok(id, N, NL0)|_], Ts), NL0 >= L -> NL = NL0 ; NL = L ) ).
 %% ONE OF SEVERAL OVERLOADS DECLARED noexcept AND DEFINED IN ANOTHER UNIT (1.6.196; [except.spec]/5): `int f(int) noexcept; int f(double);' -- a call of
 %% f(int) where a destructor waits was an invoke, clang++'s a call: the reader's set holds a name alone (`'$ccl_nxs''), so each declaration's
 %% name and parameters are kept (`'$ccl_nxkeys'') and its emitted name joins the functions that throw nothing

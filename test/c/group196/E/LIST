@@ -427,3 +427,4 @@ parenref|r|parenref1.cpp|
 aggtemp|r|aggtemp4.cpp|-w
 enum-round|r|enumround1.cpp|-w
 comma-op|r|commaop5.cpp|-w
+using-enum|w|uenum6.cpp|

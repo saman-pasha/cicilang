@@ -2266,7 +2266,8 @@ ccl_unsized_vars(Ds, Sto, L) :- ( \+ memberchk(Sto, [extern, typedef]), \+ nb_cu
 %% AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT IS NO C STRUCT ([dcl.typedef]/5, P1766; 1.6.214): `typedef struct { int a; int f(); } T;' has clang++'s `anonymous non-C-compatible type
 %% given name for linkage purposes by typedef declaration; add a tag name here [-Wnon-c-typedef-for-linkage]', a default warning, with the notes of the first of what C has not -- a base
 %% class, a default member initializer, a friend, another member's declaration -- and of the name's place. An alias's too; the first declarator alone, with no `const', `*' or `[]'
-ccl_td_linkage(K, L, Vs) :- ccl_lang(cpp), is_list(Vs), member(var(N, base(Q, [C]), _), Vs), atom(N), \+ ( member(X, Q), memberchk(X, [const, volatile]) ), ccl_td_unnamed(C, Bs, Ms), ccl_prog_text, ccl_here(F, _),
+ccl_td_linkage(K, L, Vs) :- ccl_lang(cpp), is_list(Vs), member(var(N, base(Q, [C]), _), Vs), atom(N), \+ ( member(X, Q), memberchk(X, [const, volatile]) ), ccl_td_unnamed(C, Bs, Ms), ccl_prog_text, \+ ( member(M9, Ms), ( M9 = member(T9, _, _) ; M9 = nested(T9) ), \+ ccl_mf_static(T9), T9 = base(_, [C9]), ccl_td_record(C9, Js9), ccl_td_static(Js9) ), ccl_here(F, _),   % a static data member is an error's and no reason; one of a record inside takes the word away
+   
     ( Bs \== [] -> Wh = 'base class', ML = L ; ccl_td_nonc(Ms, F, L, Wh, ML) ), !,
     ( K == typedef, catch(( dr_en_toks(F, Ts), append(_, [tok(p, '}', LB)|R], Ts), integer(LB), LB >= ML, once(append(Dl, [tok(p, ';', _)|_], R)), member(tok(id, N, NL), Dl) ), _, fail) -> true ; NL = L ),   % the first declarator that is the class itself, `*TP, TV' (1.6.214)
     atomic_list_concat(['anonymous non-C-compatible type given name for linkage purposes by ', K, ' declaration; add a tag name here'], W), atomic_list_concat(['type is not C-compatible due to this ', Wh], W1), atomic_list_concat(['type is given name \'', N, '\' for linkage purposes by this ', K, ' declaration'], W2),
@@ -2274,13 +2275,13 @@ ccl_td_linkage(K, L, Vs) :- ccl_lang(cpp), is_list(Vs), member(var(N, base(Q, [C
 ccl_td_linkage(_, _, _).
 ccl_td_unnamed(C, Bs, Ms) :- compound(C), ( C = class(_, anon, Bs, Ms) ; C = struct(anon, Ms), Bs = [] ; C = union(anon, Ms), Bs = [] ), is_list(Ms), !.
 ccl_td_nonc([M|Ms], F, L, W, ML) :- ( ccl_td_nonc_(M, Ms, F, L, W, ML) -> true ; ccl_td_nonc(Ms, F, L, W, ML) ).
-ccl_td_nonc_(member(T, N, _), Ms, F, L, W, ML) :- ( memberchk(default_init(N, _), Ms) -> W = 'default member initializer', ( memberchk(dmi_line(N, ML), Ms) -> true ; ML = L ) ; ccl_mf_static(T) -> W = 'member declaration', ccl_td_mline(N, L, ML) ; T = base(_, [C]), ccl_td_record(C, Js), ccl_td_nonc(Js, F, L, W, ML) ).
+ccl_td_nonc_(member(T, N, _), Ms, F, L, W, ML) :- \+ ccl_mf_static(T), ( memberchk(default_init(N, _), Ms) -> W = 'default member initializer', ( memberchk(dmi_line(N, ML), Ms) -> true ; ML = L ) ; T = base(_, [C]), ccl_td_record(C, Js), ccl_td_nonc(Js, F, L, W, ML) ).
 ccl_td_nonc_(nested(base(_, [C])), _, F, L, W, ML) :- ccl_td_record(C, Js), ccl_td_nonc(Js, F, L, W, ML).
 ccl_td_nonc_(friend(ML, _), _, _, _, 'friend declaration', ML).
 ccl_td_nonc_(access(A), _, F, L, 'member declaration', ML) :- ( catch(( dr_en_toks(F, Ts), append(_, [tok(_, A, ML), tok(p, ':', _)|_], Ts), integer(ML), ML >= L ), _, fail) -> true ; ML = L ).
 ccl_td_nonc_(M, _, _, L, 'member declaration', ML) :- compound(M), functor(M, K, _), memberchk(K, [method, ctor, dtor, typedef, using, template]), ( arg(1, M, ML), integer(ML) -> true ; ML = L ).
+ccl_td_static(Ms) :- member(M, Ms), ( M = member(T, _, _) ; M = nested(T) ), ( ccl_mf_static(T) -> true ; T = base(_, [C]), ccl_td_record(C, Js), ccl_td_static(Js) ), !.
 ccl_td_record(C, Ms) :- compound(C), ( C = class(_, _, _, Ms) ; C = struct(_, Ms) ; C = union(_, Ms) ), is_list(Ms), !.
-ccl_td_mline(N, L, ML) :- ( nb_current('$ccl_mlines', Ls), findall(X, ( member(m(N, _, X), Ls), X >= L ), Xs), Xs \== [] -> min_list(Xs, ML) ; ML = L ).
 ccl_typedef_inits(Ds, L) :- ( member(var(_, _, I), Ds), I \== none, \+ nb_current('$ccl_lib_unit', yes) -> ccl_here(F, _), ccl_refuse_on(F, L, ['illegal initializer (only variables can be initialized)']) ; true ).
 %% A TYPEDEF OF A BLOCK IS ITS BLOCK'S IN C (1.6.2; C17 6.2.1/4, 6.7.8/3; the forms beside the review's ninth item): a
 %% block's typedef names its type to the end of the block, where an outer meaning of the name comes back, and two blocks

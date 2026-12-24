@@ -1,4 +1,12 @@
-// a path to an enumerator beside a local of its name
-#include <cstdio>
-enum class E { t = 5, u = 6 }; namespace n { enum class F { p = 8 }; } struct C { enum { k = 7 }; };
-int main() { int u = 3, p = 4, k = 5; printf("%d %d %d\n", (int) E::u, (int) n::F::p, (int) C::k); E e = E::u; int a[(int) E::u]; printf("%d %d %d\n", (int) e, (int) sizeof a, u + p + k); switch (e) { case E::u: printf("u\n"); default: ; } auto g = E::u; printf("%d\n", (int) g); }
+enum class E { t = 5 }; void f(int); struct S { int k; };
+void a() { int x = t; }
+void b() { int x; x = t; }
+void c() { f(t); }
+int d() { return t + 1; }
+void e(int k) { switch (k) { case t: break; } }
+bool g() { return t; }
+E h() { return t; }
+void i() { int v[2] = {t, 1};
+  S s{t}; }
+bool j(E x) { return x == t; }
+int main() { if (t) return 1; }

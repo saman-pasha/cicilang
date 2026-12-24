@@ -7731,7 +7731,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [-Wnon-c-typedef-for-linkage]`, with the notes of the first of what C has not -- a base class, a default member
   initializer, a friend, another member's declaration, an access word among them, at any depth of its records -- and
   of the name's place; an alias's, a class's and a block's too, by the first declarator that is the class itself,
-  `*TP, TV` by TV, and none with a `const`. (`group196/D` tdlink.)
+  `*TP, TV` by TV, and none with a `const`. (`group196/D` tdlink, `group196/E` non-compat.)
 - A BOUND OF NO INTEGER IN C++ (1.6.214; [dcl.array]/1, [expr.const]/10; `ccl_bb_vars/2`, `ccl_bb/2`,
   `ccl_bb_words/2`): `int a[2.5];` was taken with two elements; it is `conversion from 'double' to '__size_t' (aka
   'unsigned long') is not allowed in a converted constant expression`, a scoped enumeration's, a pointer's, a string's
@@ -9050,13 +9050,6 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   reference type 'int &' would not be initialized` --, that part's own after it, and `'X' has been explicitly marked
   deleted here` at the member that says so. A template's instance's says none yet. `test/c/group196/E/gonenotes1.cpp`,
   `gonenotes2.cpp`. (1.6.196)
-- AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT C HAS NOT HAS ITS WORD (1.6.196; [dcl.typedef]/9; clang's
-  getNonCLikeKindForAnonymousStruct; `cpp_anon_typedefs/1`): with a base, a member function, a type of its own by a
-  using or a typedef, a friend or a default member initializer, in a member class too, `typedef struct { int f(); }
-  T;` is clang++'s `anonymous non-C-compatible type given name for linkage purposes by typedef declaration; add a tag
-  name here [-Wnon-c-typedef-for-linkage]`, with the note of what is not C's, at its line, and the note of the name.
-  AN UNNAMED CLASS WITH A BASE, `struct : B { int a; } x;` ([class.pre]/1; `ccl_struct_body//3`), was a syntax error.
-  `test/c/group196/E/noncompat1.cpp`, `unnbase1.cpp`. (1.6.196)
 - A BASE BY ITS INJECTED-CLASS-NAME WHERE THE DESUGARING'S NAME OF IT IS A PATH (1.6.196; [class.pre]/2,
   [class.base.init]/2, [basic.lookup.classref]/4): `D() : Base(9) {}` over a virtual base of an unnamed namespace, or
   one that a namespace shares its name with, was `unknown_initializer(D, Base)` (`cpp_injected_base/3`), and
