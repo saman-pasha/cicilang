@@ -480,6 +480,9 @@ cpp_not_abstract(C) :- ( nb_current('$cpp_base_ctor', yes) -> true   % a BASE su
 %% asked only for a slot nothing implements, and the pure declaration counts as its implementation since 0.99, so
 %% `std::is_abstract_v' was false for every class -- test/cpp/run/abstracttrait.cpp)
 cpp_abstract_class(C) :- cpp_class_l(C, cls(_, _, _, _, Slots)), member(slot(M, K, _, _, _), Slots), ( \+ cpp_slot_impl(C, M, K, _) ; cpp_slot_pure(C, M, K) ), !.
+%% ... and the pure ones, each with its declaration's line (1.6.214)
+cpp_pure_methods(C, Ms) :- cpp_class_l(C, cls(_, _, _, _, Slots)), findall(M-L, ( member(slot(M, K, _, _, _), Slots), ( \+ cpp_slot_impl(C, M, K, _) -> true ; cpp_slot_pure(C, M, K) ), atom(M), cpp_pure_line(C, M, K, L) ), Ms).
+cpp_pure_line(C, M, K, L) :- cpp_class(C, cls(B, _, Ms, _, _, _)), ( cpp_slot_method(C, Ms, M, K, Qs, _), memberchk(pure, Qs), member(method(L0, Qs, _, M, _, _, _), Ms), integer(L0) -> L = L0 ; B \== none, cpp_pure_line(B, M, K, L) -> true ; '$cpp_extra'(C, Es), member(E, Es), cpp_pure_line(E, M, K, L) ), !.
 cpp_base_ctor(B, BArgs, BName) :- nb_setval('$cpp_base_ctor', yes),
     ( catch(cpp_ctor(B, BArgs, BName), E, ( nb_setval('$cpp_base_ctor', no), throw(E) )) -> nb_setval('$cpp_base_ctor', no) ; nb_setval('$cpp_base_ctor', no), fail ).
 cpp_slot_pure(C, M, K) :- cpp_class(C, cls(B, _, Ms, _, _, _)),   % the slot's implementation is the PURE declaration itself ([class.abstract]; 0.99: cpp_slot_impl answered it as an implementation, so an abstract class was constructed and the link named nothing)

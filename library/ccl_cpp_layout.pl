@@ -729,7 +729,7 @@ cpp_member_body(template(_, _, M), B) :- cpp_member_body(M, B).
 %% FIRST (cpp_vbase_dtor_slots/3, gone), and a destructor virtual by a later base was no slot at all, so a delete through the class
 %% ran no derived destructor.
 cpp_slots(Base, Other, Ms, C, Slots) :-
-    ( Base == none -> S0 = [] ; cpp_class_l(Base, cls(_, _, _, _, S0)) -> true ; cpp_refuse(0, base_not_registered(Base, C)) ),   % never a silent failure: a half-registered class corrupts every later lookup
+    ( Base == none -> S0 = [] ; cpp_class_l(Base, cls(_, _, _, _, S0)) -> true ; nb_setval('$cpp_rc_badbase', b(Base)), ( cpp_undef_inst(Base) -> cpp_inc_refuse(base, undef(Base)) ; cpp_refuse_stmt(base_not_registered(Base, C)) ) ),   % never a silent failure: a half-registered class corrupts every later lookup
     ( '$cpp_extra'(C, Es) -> true ; Es = [] ), findall(H, '$cpp_vb_holder'(C, H), Hs), append([[Base, Other], Es, Hs], Bs0), findall(X, ( member(X, Bs0), X \== none ), Bs),
     cpp_own_slots(Ms, Bs, S0, S1), cpp_implicit_dtor_slots(Ms, Bs, S1, Slots).
 cpp_own_slots([], _, S, S).

@@ -673,6 +673,7 @@ cpp_catches(Ctx, [catch(K, B)|Cs], [catch(K, B1)|Cs1]) :- ( K == any ; K == term
 %% exception object -- a hidden reference binds the object, the named parameter is a local copied from it at the
 %% handler's head and destroyed at its end, before __cxa_end_catch destroys the object itself
 cpp_catches(_, [catch(P, _)|_], _) :- nb_getval('$cpp_in_lib', no), compound(P), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_type_unknown(T0, W), !, cpp_refuse_prog(W).   % (1.6.214)
+cpp_catches(_, [catch(P, _)|_], _) :- nb_getval('$cpp_in_lib', no), compound(P), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_inc_handler(catch, T0), fail.   % ... and a class that is not complete (1.6.214; [except.handle]/2)
 cpp_catches(Ctx, [catch(P, B)|Cs], Out) :- ( P = param(T0, N) ; P = param(T0, N, _) ), N \== anon, T0 \= ref(_, _), T0 \= rref(_, _),
     catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_has_ctors(C), !,
     ccl_gensym('$exref', X), ( B = block([S1|_]), arg(1, S1, L), integer(L) -> true ; L = 0 ),

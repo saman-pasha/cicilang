@@ -5758,7 +5758,7 @@ ccl_class_head_words(F) --> ccl_id(W), { memberchk(W, [final, trivially_relocata
 ccl_class_head_words([]) --> [].
 %% A CLASS'S `final' IS KEPT, the layout marker `final_class' among its members (0.206; [class.pre]/3): `__is_final' asks it,
 %% where it was read and dropped and `std::is_final_v' was false for every class
-ccl_class_tail(Env, K, N, A, T) --> ccl_class_head_words(F), ( ccl_p(':'), !, ccl_bases(Env, Bs) ; { Bs = [] } ),
+ccl_class_tail(Env, K, N, A, T) --> ccl_class_head_words(F), ( ccl_p(':'), !, ccl_line(BL), ccl_bases(Env, Bs0), { ccl_bases_check(Bs0, N, BL, Bs) } ; { Bs = [] } ),
     ( ccl_p('{'), !, { ccl_vis_in(A, DS) }, ccl_class_members(Env, N, Bs, Ms), { ccl_vis_out(DS), ccl_layout_clear }, ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_nd_split(DG1, _), ccl_layout_grab(none, A2), append(A, A2, A30), append(A30, F, A3) }, ccl_class_twin(K, N, Ms, Ms1), { ccl_make_class(K, N, Bs, Ms1, A3, T) } ; { Bs == [], T =.. [K, N, none] } ).
 %% TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local], [basic.link]/8): the desugaring keys a local class by its
 %% line, its function and its text (cpp_local_key/2), so `{ struct S { ... }; ... } { struct S { ... }; ... }' of one text on one line -- a
@@ -5769,6 +5769,21 @@ ccl_class_twin(K, N, Ms, Ms1, S, S) :- K \== union, \+ ( N == anon, \+ ( member(
     ( nb_current('$ccl_twins', twins(L, N, Ps0)) -> true ; Ps0 = [] ), ( memberchk(P, Ps0) -> Ps = Ps0 ; append(Ps0, [P], Ps) ), nb_setval('$ccl_twins', twins(L, N, Ps)),
     nth1(I, Ps, P), ( I =:= 1 -> Ms1 = Ms ; append(Ms, [typedef(I, [])], Ms1) ).
 ccl_class_twin(_, _, Ms, Ms, S, S).
+%% A BASE THAT NAMES NO COMPLETE CLASS (1.6.214; [class.derived.general]/2): `struct A : nosuch', `: I' of a class declared only or of the class itself, `: T1' of a typedef of an int and
+%% an enumeration were `not lowered yet: base_not_registered(...)' with no line, the unit's one error; each is clang++'s and the class stands without the base. A name
+%% that a header or a namespace's using may give, a path's and a template-id's are asked nothing here
+ccl_bases_check(Bs0, N, L, Bs) :- ( ccl_prog_text -> ccl_bases_ok(Bs0, N, L, Bs) ; Bs = Bs0 ).
+ccl_bases_ok([], _, _, []).
+ccl_bases_ok([base(_, scoped([P|_], X))|Bs0], N, L, Bs) :- atom(P), atom(X), \+ memberchk(P, [std, global]), \+ ccl_dep_base(P), \+ ccl_use_known(P), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-_, Ds), memberchk(P, Q0) ), ccl_here(F, _), dr_en_toks(F, Ts), \+ ( member(tok(kw, namespace, _), Ts), append(_, [tok(id, P, _), tok(p, NP, _)|_], Ts), memberchk(NP, ['{', '=']) ), \+ catch(ccl_ns_path_known(P), _, fail), !,
+    ccl_refuse_on(F, L, ['use of undeclared identifier \'', P, '\'']), ccl_refuse_on(F, L, ['expected class name']), ccl_bases_ok(Bs0, N, L, Bs).
+ccl_bases_ok([B|Bs0], N, L, Bs) :- B = base(_, Q), ( atom(Q), \+ ccl_dep_base(Q), ccl_here(F, _), ccl_base_fault(Q, N, F, L, W, Ns) -> ccl_refuse_noted_on(F, L, [W], Ns), Bs = Bs1 ; Bs = [B|Bs1] ), ccl_bases_ok(Bs0, N, L, Bs1).
+ccl_base_fault(Q, _, _, _, 'expected class name', []) :- \+ ccl_use_known(Q), !.
+ccl_base_fault(Q, N, F, _, 'base class has incomplete type', [n(F, L1, ['definition of \'', Q, '\' is not complete until the closing \'}\''])]) :- ( Q == N -> true ; nb_current('$ccl_class', Cs), member(C, Cs), ccl_class_bare(C, Q) ), \+ catch(ccl_tag(Q, _), _, fail), !, ccl_base_place(Q, F, L1).
+ccl_base_fault(Q, _, _, _, 'base specifier must name a class', []) :- catch(ccl_typedef_of(Q, T), _, fail), !, catch(once(ccl_resolve_type(T, R)), _, fail), \+ ccl_dependent_type(R), ( ccl_is_arith(R) -> true ; R = ptr(_, _) -> true ; R = arr(_, _) -> true ; R = base(_, [void]) -> true ; R = base(_, [E]), compound(E), functor(E, enum, _) ).
+ccl_base_fault(Q, _, _, _, W, []) :- catch(ccl_tag(Q, Ms), _, fail), !, is_list(Ms), ( memberchk(union_tag, Ms) -> W = 'unions cannot be base classes' ; Ms = [enumerator(_, _)|_], W = 'base specifier must name a class' ).
+ccl_base_fault(Q, _, F, _, 'base class has incomplete type', [n(F, L1, ['forward declaration of \'', Q, '\''])]) :- ccl_base_place(Q, F, L1), \+ ( dr_en_toks(F, Ts), append(_, [tok(kw, K, _), tok(id, Q, _), tok(p, P, LD)|_], Ts), memberchk(K, [struct, class]), memberchk(P, ['{', ':']), integer(LD), ccl_here(_, L0), LD =< L0 ).
+%% ... a class's declaration alone or its definition's head, at the last before here
+ccl_base_place(Q, F, L) :- ccl_here(_, L0), catch(dr_en_toks(F, Ts), _, fail), findall(L1, ( append(_, [tok(kw, K, L1), tok(id, Q, _), tok(p, P, _)|_], Ts), memberchk(K, [struct, class]), memberchk(P, [';', '{', ':']), integer(L1), L1 =< L0 ), Ls), last(Ls, L).
 ccl_base_virtual(virtual) --> ccl_kw(virtual), !.
 ccl_base_virtual(none) --> [].
 ccl_bases(Env, [base(A1, Q)|Bs]) --> ccl_base_virtual(V1), ( ccl_kw(A), { memberchk(A, [public, private, protected]) }, ! ; { A = none } ), ccl_base_virtual(V2), ccl_comma_here(S0), ccl_qname(Env, type, Q0), { atom(Q0) -> ccl_cdep_type(Q0, S0) ; ccl_cdep_path(Q0, S0) }, ccl_targ_pack(Q0, Q),
