@@ -76,7 +76,7 @@ cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
 cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
     ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ).
-cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friend_items(Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friends_items(C, Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
 cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
@@ -244,6 +244,16 @@ cpp_with_access_scope(C, Goal) :- ( nb_current('$cpp_acc_scope', C0) -> true ; C
     ( catch(Goal, E, (nb_setval('$cpp_acc_scope', C0), throw(E))) -> nb_setval('$cpp_acc_scope', C0) ; nb_setval('$cpp_acc_scope', C0), fail ).
 cpp_with_fn(N, Goal) :- ( nb_current('$cpp_cur_fn', N0) -> true ; N0 = none ), nb_setval('$cpp_cur_fn', N),
     ( catch(Goal, E, (nb_setval('$cpp_cur_fn', N0), throw(E))) -> nb_setval('$cpp_cur_fn', N0) ; nb_setval('$cpp_cur_fn', N0), fail ).
+%% A FRIEND THAT AN INSTANCE DEFINES IS NO DEFINITION WHERE NOTHING CALLS IT (1.6.214; [temp.inst]/3.1, /4): `friend bool operator==(const Vec &a, const Vec &b)' over an
+%% element with no `==' refused each program that makes a Vec of it. The body's error waits, by the function's name, and is the program's where the unit names the function
+%% (cpp_friend_faults/1)
+cpp_friends_items(C, Fs, Is) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), !, cpp_friends_tried(Fs, Is).
+cpp_friends_items(_, Fs, Is) :- cpp_friend_items(Fs, Is).
+cpp_friends_tried([], []).
+cpp_friends_tried([F|Fs], Is) :- catch(cpp_item(F, Is1), E, ( E = error(not_lowered(_), _), cpp_friend_named(F, N), assertz('$cpp_friend_fault'(N, E)), Is1 = [] )), cpp_friends_tried(Fs, Is2), append(Is1, Is2, Is).
+cpp_friend_named(function(_, _, _, M, Ps, _, _), N) :- ( M = operator(Op) -> cpp_free_operator(Op, Ps, N) ; atom(M), N = M ).
+cpp_friend_faults(_) :- \+ catch('$cpp_friend_fault'(_, _), _, fail), !.
+cpp_friend_faults(Is) :- findall(N, ( member(I, Is), I = function(_, _, _, N, _, _, _) ), Ds), forall('$cpp_friend_fault'(N0, E), ( atom_concat(N0, '.', P), ck_sub_term(X, Is), compound(X), X = id(M), atom(M), ( M == N0 ; sub_atom(M, 0, _, _, P) ), \+ memberchk(M, Ds) -> throw(E) ; true )).
 cpp_friend_items([], []).
 cpp_friend_items([F|Fs], Items) :- cpp_item(F, Is), cpp_friend_items(Fs, Js), append(Is, Js, Items).
 cpp_split_friends(Ms, Ms1, Friends) :- cpp_split_friends_(Ms, Ms, Ms1, Friends).
