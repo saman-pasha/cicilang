@@ -143,8 +143,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_local_arrays(Units), ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_local_arrays(Units), ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
 %% A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.214; C17 6.5.2.2/1, 6.7.3/6: a const object is
 %% modified by nothing that the program may do): `static void (*const die)(int) = exit; ... die(3);' went on past the call, `use
 %% after free' of what the branch had freed, and `static void (*const rel)(void *) = free; rel(p);' consumed nothing, `plain
@@ -335,7 +335,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     nb_setval('$ck_live_return', no),                                    % a return that a path reaches, for C's warning of a body's end (1.6.105)
     ck_lib_calls(Body0, Body00), ck_sj_tagged(Body00, Body),              % C: a library builtin is its function (1.6.47), below
     ck_ref_params(Params0, Params),                                      % C++: a reference parameter is a borrow, as a pointer is
-    ck_edges_open, nb_setval('$ck_fn', Name), nb_setval('$ck_reallocs', []), nb_setval('$ck_local_slots', []), nb_setval('$ck_static_copies', []), nb_setval('$ck_ret', Ret), nb_setval('$ck_line', L), nb_setval('$ck_loops', []), nb_setval('$ck_trys', []), nb_setval('$ck_ties', []), nb_setval('$ck_statics', []), nb_setval('$ck_arrays', []),
+    ck_edges_open, nb_setval('$ck_fn', Name), nb_setval('$ck_reallocs', []), nb_setval('$ck_local_slots', []), ( ck_aslots_of(Name, _, SAl) -> nb_setval('$ck_aslot_al', SAl) ; nb_setval('$ck_aslot_al', []) ), nb_setval('$ck_static_copies', []), nb_setval('$ck_ret', Ret), nb_setval('$ck_line', L), nb_setval('$ck_loops', []), nb_setval('$ck_trys', []), nb_setval('$ck_ties', []), nb_setval('$ck_statics', []), nb_setval('$ck_arrays', []),
     nb_setval('$ck_arrlocals', []), nb_setval('$ck_ref_binds', []), nb_setval('$ck_holders', []), nb_setval('$ck_tops', []), nb_setval('$ck_cont', []), nb_setval('$ck_unread', none), ck_note_arrparams(Params),
     ck_note_whole(Body0),                                                % the locals that hold another's value as it is (1.6.126)
     nb_setval('$ck_body0', Body0), ck_note_out_results(Body0),                                          % the locals that took an allocating call's result (1.6.128)
@@ -737,10 +737,13 @@ ck_own_array_type(base(_, [S|_])) :- atom(S), !, fail.
 ck_own_array_type(T) :- ccl_resolve_type(T, arr(_, ET)), ck_own_type(ET), !.
 ck_const(E, N) :- ccl_const_eval(E, N), !.                          % a literal, an enumerator, a constant expression
 ck_note_array(K) :- nb_getval('$ck_arrays', As), ( memberchk(K, As) -> true ; nb_setval('$ck_arrays', [K|As]) ).
-ck_is_array_key(K) :- nb_getval('$ck_arrays', As), memberchk(K, As).
+ck_is_array_key(K) :- nb_getval('$ck_arrays', As), memberchk(K, As), \+ ck_hidden_array(K).
+%% ... NOT A LOCAL'S OF ANOTHER TYPE THAT HIDES THE GLOBAL OF THE KEY (1.6.214; C17 6.2.1/4): over `static track<int> t;' the function of the
+%% type macro's text that has a local `t' was refused, `a struct with an own array is not copied by value'
+ck_hidden_array(K) :- nb_current('$ck_static_arrays', Ks), memberchk(K, Ks), ck_key_root(K, R0), ck_slot_key_root(R0, R), ck_is_local(R), ck_local_type(R, T), catch(ck_static_array_keys(R, T, As), _, fail), \+ memberchk(K, As), \+ ( nb_current('$ck_local_slots', Ls), memberchk(K, Ls) ).
 ck_own_elem(index(A, _), K) :- ck_path(A, K), ck_is_array_key(K), \+ ck_plain_array_named(A).
 ck_own_elem(E, K) :- ( E = id(_) ; E = member(_, _) ; E = scoped(_, _) ), ck_path(E, K), ck_static_slot(K), !.   % an own pointer of static storage: its own element (1.6.126)
-ck_own_elem(E, K) :- E = member(_, _), ck_slot_path(E, K, R), sub_atom(K, _, _, _, '[]'), \+ ck_is_local(R), \+ ck_is_param(R), ck_static_slot(K), !.   % ... and an own field of an element of a global array of records (1.6.128, ck_slot_path/3)
+ck_own_elem(E0, K) :- ck_slot_form(E0, E), ck_slot_path(E, K, _), sub_atom(K, _, _, _, '[]'), ck_static_slot(K), !.   % ... and an own field of an element of a global array of records (1.6.128, ck_slot_path/3)
 %% AN OWN FIELD OF AN ELEMENT OF A GLOBAL ARRAY OF RECORDS IS AN OWN SLOT TOO (1.6.128; the record of 0.290 and 1.6.126): over
 %% `struct V { own char *data; }; static struct V table[2];' a store over `table[0].data' freed nothing, so two stores
 %% lost the first block, and `char *q = table[0].data; free(q);' was built, the element left with the freed pointer --
@@ -750,8 +753,126 @@ ck_own_elem(E, K) :- E = member(_, _), ck_slot_path(E, K, R), sub_atom(K, _, _, 
 %% ... AND A RECORD OF STATIC STORAGE THAT HOLDS OWN SLOTS IS NOT COPIED WHOLE: `struct V v = table[0]; free(v.data);' was built, and
 %% the element kept the pointer that the copy freed. The copy's field would own what the slot holds still, `slot_not_moved';
 %% the program takes the field by move(), which empties the slot
-ck_slot_holder(R, SK) :- ck_slot_path(R, P, Root), \+ ck_is_local(Root), \+ ck_is_param(Root), nb_current('$ck_static_slots', Ss), atom_concat(P, '.', Pre),
-    member(SK, Ss), atom_concat(Pre, _, SK), !.
+%% ... AND SO IS ONE OF AN ELEMENT OF A LOCAL ARRAY OF RECORDS (1.6.214; C17 6.2.4/5): `struct V t[2]; t[0].data = strdup("ab"); ... free(t[0].data);'
+%% was `a borrow consumed: 't'', where clang builds it. The fields of all the elements are one key, `t[].data', in state `array' where the array
+%% is declared (ck_local_slots/4), as an own array's elements are: a store frees what the slot held, a free, a move and an own
+%% parameter leave it null, and the lowering gives the array zeros where it has no initializer and frees what the slots hold where its
+%% scope ends (library(ccl_ir)'s ir_slot_drains/3). A static local record or array of records has its slots so too, its storage never
+%% ending. A class of C++ with a destructor of its own frees its fields itself, and a type with a drop is the drop's: neither has one
+ck_slot_holder(R0, SK) :- ck_slot_form(R0, R), ck_slot_path(R, P, Root), \+ ck_is_param(Root), ( ck_is_local(Root) -> nb_current('$ck_local_slots', Ss) ; nb_current('$ck_static_slots', Ss) ; nb_current('$ck_local_slots', Ss) ),
+    atom_concat(P, '.', Pre), member(SK, Ss), atom_concat(Pre, _, SK), !.
+%% the slots of a place that a store of the whole object replaces
+ck_slots_under(L0, Ks) :- ck_slot_form(L0, L), ck_slot_path(L, P, R), ( ck_is_param(R) -> fail ; ck_is_local(R) -> Ss = [] ; nb_current('$ck_static_slots', Ss) -> true ; Ss = [] ), ( nb_current('$ck_local_slots', Ls) -> true ; Ls = [] ),
+    atom_concat(P, '.', Pre), findall(K, ( ( member(K, Ls) ; member(K, Ss) ), atom_concat(Pre, _, K) ), Ks), Ks \== [].
+%% ... nor is it handed or returned whole (1.6.214): the callee frees the field, `eat(g[1]); g[1].data = strdup("b");', and the store freed it again
+ck_slot_whole(E, Form) :- compound(E), ck_slot_holder(E, SK), !, ck_slot_kind(SK, elem_not_moved, Kd), ck_fail(Kd, SK, Form).
+ck_slot_whole(_, _).
+%% `t->f' over an array t is `t[0].f', and `(t + i)->f' and `(*(t + i)).f' are `t[i].f' (C17 6.5.2.1/2, 6.5.3.2/4)
+ck_slot_form(E, E) :- var(E), !.
+ck_slot_form(member(X, F), member(Y, F)) :- !, ck_slot_form(X, Y).
+ck_slot_form(index(X, I), index(id(N), I)) :- nonvar(X), X = id(P), atom(P), nb_current('$ck_aslot_al', As), memberchk(P-N, As), !.
+ck_slot_form(index(X, I), index(Y, I)) :- !, ck_slot_form(X, Y).
+ck_slot_form(arrow(X, F), member(index(Y, I), F)) :- ck_slot_elem(X, Y, I), !.
+ck_slot_form(deref(X), index(Y, I)) :- ck_slot_elem(X, Y, I), !.
+ck_slot_form(E, E).
+ck_slot_elem(bin('+', X, I), Y, I) :- !, ck_slot_elem(X, Y, _).
+ck_slot_elem(id(P), id(N), int(0)) :- atom(P), nb_current('$ck_aslot_al', As), memberchk(P-N, As), !.   % a local pointer that walks the array's elements (ck_local_arrays/1)
+ck_slot_elem(X, Y, int(0)) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_slot_form(X, Y).
+%% the own slots of a local of the type T: an automatic one's under its arrays, a static one's every own field, each a key of the
+%% array's one state. No fields of a class that destroys them, of a type that has a drop or beside an own array
+ck_local_slots(N, T, St0, St) :- ck_slot_keys_of(N, T, Ks), Ks \== [], !, ck_states(Ks, array, Ps), ck_declare_all(St0, Ps, St), forall(member(K, Ks), ( ck_note_array(K), ck_note_local_slot(K) )).
+ck_local_slots(_, _, St, St).
+ck_slot_keys_of(N, T, Ks) :- atom(N), ( ck_is_static(N), ck_dropped_elem(T) -> true ; ck_slot_type(T) ), ( ck_is_static(N) -> ck_static_slot_keys(N, T, Ks0), Ks0 \== [N], Ks = Ks0 ; nb_current('$ck_fn', F), ck_aslots_of(F, Ns, _), memberchk(N, Ns), ck_static_slot_keys(N, T, Ks0), findall(K, ( member(K, Ks0), sub_atom(K, _, _, _, '[]') ), Ks) ).
+ck_slot_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) ; T1 = base(_, [struct(_, _)]) ), !, ck_owner_in_type(T1), \+ ck_own_array_in(T1), \+ ck_fields_destroyed(T1).
+%% an own field in an element of an array that the type holds by value
+ck_slots_in(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) -> true ; T1 = base(_, [struct(_, _)]), ccl_members_of(T1, Ms), member(member(MT, _, _), Ms), ck_owner_in_type(MT), \+ ck_own_type(MT), ck_slots_in(MT) ), !.
+ck_own_array_in(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( ck_own_array_type(T1) ; T1 = arr(_, ET), ck_own_array_in(ET) ; T1 = base(_, [struct(_, _)]), ck_has_own_array(T1) ), !.
+ck_fields_destroyed(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, ET) -> ck_fields_destroyed(ET) ; ck_type_drop(T1, _) -> true ; T1 = base(_, [struct(C, _)]), ( ccl_lang(cpp), atom(C), catch(cpp_dtor(C, _), _, fail) -> true ; ccl_members_of(T1, Ms), member(member(MT, _, _), Ms), \+ ck_is_pointer_type(MT), ck_fields_destroyed(MT) ) ), !.
+%% WHICH ONES (ck_local_arrays/1, before the walk): a free that the lowering makes is right where no pointer to a field's memory stands in two
+%% places, so an automatic array has slots only where every use of it is one that the walk and the lowering read whole -- a field of an
+%% element, `t[i].f', `t->f', `(t + i)->f'; the array, an element's address or a sum in a comparison; handed to a function of the unit whose
+%% parameter is used so too, to a memset of zeros and to qsort, which moves the records about; a local pointer that takes such an
+%% address at its every write, used the same way --, and no jump passes its declaration. An array with another use -- an element copied whole, its address stored or
+%% handed to another unit's function, a memmove over the elements, which leaves a pointer twice -- is followed as it was before 1.6.214. In C alone
+ck_local_arrays(Units) :- ccl_nm_open('$ck_aslots_of'), nb_setval('$ck_al_fns', none), nb_setval('$ck_al_good', []), nb_setval('$ck_aslot_al', []),
+    (   ccl_lang(c) -> forall(( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F) ), ignore(ck_al_fn(F, Ps, B, Units))) ; true ).
+ck_al_fn(F, Ps, B, Units) :-
+    findall(N-T, ( ck_sub_term(D, B), nonvar(D), D = declaration(_, Sto, _, Vs), \+ memberchk(Sto, [static, extern, typedef]), is_list(Vs), member(var(N, T, _), Vs), atom(N), once(catch(( ck_slots_in(T), ck_slot_type(T) ), _, fail)) ), Cs0), sort(Cs0, Cs), Cs \== [],
+    ( nb_getval('$ck_al_fns', none) -> findall(f(G, GPs, GB), ( ck_unit_item(Units, function(_, _, _, G, GPs, _, GB)), atom(G), GB \== none ), Fns), nb_setval('$ck_al_fns', Fns) ; true ),
+    findall(N-As, ( member(N-T, Cs), ck_al_once(B, N), \+ ck_param_pos(Ps, N, 1, _), ck_al_jumps(B, N), catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, ET) -> K = p(ET) ; K = s(T1) ), ck_al_names(B, Ps, [N-K], 6, S), ck_al(B, S), findall(P-N, ( member(P-_, S), P \== N ), As0), sort(As0, As) ), NAs), NAs \== [],
+    findall(N, member(N-_, NAs), Ns), findall(X, ( member(_-As1, NAs), member(X, As1) ), Al), ccl_nm_put('$ck_aslots_of', F, al(Ns, Al)).
+ck_aslots_of(F, Ns, Al) :- atom(F), ccl_nm_get('$ck_aslots_of', F, al(Ns, Al)).
+ck_al_once(B, N) :- findall(x, ( ck_sub_term(X, B), nonvar(X), X = var(N1, _, _), N1 == N ), [_]).
+%% no jump may pass the declaration, whose storage the lowering gives zeros: a label after it in its block has every goto to it there, no computed one
+%% stands in the body, and a switch's own items do not hold it
+ck_al_jumps(B, N) :- \+ ( ck_sub_term(X, B), nonvar(X), ( X = igoto(_, _) ; X = gnu_asm(_, ext(_, _, _, _, _, [_|_])) ; X = switch(_, _, block(Is)), member(D, Is), nonvar(D), D = declaration(_, _, _, Vs), member(V, Vs), nonvar(V), V = var(N, _, _) ) ),
+    once(( ck_sub_term(X1, B), nonvar(X1), X1 = block(Is1), is_list(Is1), append(_, [D1|Post], Is1), nonvar(D1), D1 = declaration(_, _, _, Vs1), member(var(N1, _, _), Vs1), N1 == N )),
+    \+ ( ck_sub_term(X2, Post), nonvar(X2), X2 = label(_, L, _), findall(x, ( ck_sub_term(G, B), nonvar(G), G = goto(_, L1), L1 == L ), Gs), findall(x, ( ck_sub_term(G, Post), nonvar(G), G = goto(_, L1), L1 == L ), Gs1), Gs \== Gs1 ).
+%% the local pointers that take an address in the array, each write such an address or a null
+ck_al_names(_, _, S, 0, S) :- !.
+ck_al_names(B, Ps, S0, K, S) :- findall(P-p(ET), ( ck_al_write(B, P, W), \+ memberchk(P-_, S0), ck_al_ptr(W, S0, ET, _) ), New0), sort(New0, New),
+    ( New == [] -> S = S0 ; \+ ( member(P-_, New), \+ ( \+ ck_param_pos(Ps, P, 1, _), ck_al_once(B, P) ) ), append(S0, New, S1), K1 is K - 1, ck_al_names(B, Ps, S1, K1, S) ).
+ck_al_write(B, P, W) :- ck_sub_term(X, B), nonvar(X), ( X = var(P, _, W), atom(P) ; X = assign('=', L, W), nonvar(L), L = id(P), atom(P) ), nonvar(W), W \== none.
+%% an address in the array, the type that it points to, and the indexes that it reads
+ck_al_ptr(E, _, _, _) :- var(E), !, fail.
+ck_al_ptr(id(N), S, T, []) :- atom(N), memberchk(N-p(T), S).
+ck_al_ptr(bin(Op, A, I), S, T, [I|Is]) :- memberchk(Op, ['+', '-']), ck_al_ptr(A, S, T, Is), !, \+ ck_al_ptr(I, S, _, _).
+ck_al_ptr(bin('+', I, A), S, T, [I|Is]) :- ck_al_ptr(A, S, T, Is).
+ck_al_ptr(addr(E), S, T, Is) :- nonvar(E), ck_al_place(E, S, T, in, Is).
+ck_al_ptr(E, S, T, Is) :- ( E = index(_, _) ; E = member(_, _) ; E = arrow(_, _) ), ck_al_place(E, S, T0, in, Is), catch(ccl_resolve_type(T0, arr(_, T)), _, fail).   % a row, an array member
+ck_al_ptr(assign('=', L, R), S, T, Is) :- nonvar(L), L = id(P), atom(P), memberchk(P-p(T), S), ck_al_ptr(R, S, _, Is).
+ck_al_ptr(assign(Op, L, I), S, T, [I]) :- memberchk(Op, ['+=', '-=']), nonvar(L), L = id(P), atom(P), memberchk(P-p(T), S).
+ck_al_ptr(E, S, T, []) :- E =.. [F, L], memberchk(F, [preinc, predec, postinc, postdec]), nonvar(L), L = id(P), atom(P), memberchk(P-p(T), S).
+%% a place in the array's own storage (in), or one that a pointer read out of it reaches (out)
+ck_al_place(E, _, _, _, _) :- var(E), !, fail.
+ck_al_place(id(N), S, T, in, []) :- atom(N), memberchk(N-s(T), S).
+ck_al_place(deref(P), S, T, in, Is) :- ck_al_ptr(P, S, T, Is), !.
+ck_al_place(index(P, I), S, T, in, [I|Is]) :- ck_al_ptr(P, S, T, Is), !.
+ck_al_place(arrow(P, F), S, T, in, Is) :- ck_al_ptr(P, S, T0, Is), !, ck_al_member(T0, F, T).
+ck_al_place(member(X, F), S, T, H, Is) :- ck_al_place(X, S, T0, H, Is), !, ck_al_member(T0, F, T).
+ck_al_place(index(X, I), S, T, H, [I|Is]) :- ck_al_place(X, S, T0, H0, Is), !, ck_al_elem(T0, H0, T, H).
+ck_al_place(deref(X), S, T, H, Is) :- ck_al_place(X, S, T0, H0, Is), !, ck_al_elem(T0, H0, T, H).
+ck_al_place(arrow(X, F), S, T, H, Is) :- ck_al_place(X, S, T0, H0, Is), ck_al_elem(T0, H0, T1, H), ck_al_member(T1, F, T).
+ck_al_member(T0, F, T) :- atom(F), catch(ccl_members_of(T0, Ms), _, fail), memberchk(member(T, F, _), Ms).
+ck_al_elem(T0, H0, T, H) :- catch(ccl_resolve_type(T0, T1), _, fail), ( T1 = arr(_, T) -> H = H0 ; T1 = ptr(_, T), H = out ).
+ck_al_whole(T, H) :- H == in, \+ ck_own_type(T), ck_owner_in_type(T).
+%% every use in a term is one of these
+ck_al(T, _) :- \+ compound(T), !.
+ck_al(id(N), S) :- !, \+ memberchk(N-_, S).
+ck_al(E, _) :- functor(E, F, 1), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr, typeof, int, str]), !.
+ck_al(var(_, _, none), _) :- !.
+ck_al(var(N, _, I), S) :- atom(N), memberchk(N-p(_), S), !, ( ck_al_ptr(I, S, _, Is) -> ck_al_list(Is, S) ; I = init(_) -> ck_al(I, S) ; ck_null(I) ).
+ck_al(expr(_, E), S) :- ck_al_ptr(E, S, _, Is), !, ck_al_list(Is, S).
+ck_al(for(_, I, C, P, B), S) :- !, ck_al_void(I, S), ck_al_test(C, S), ck_al_void(P, S), ck_al(B, S).
+ck_al(while(_, C, B), S) :- !, ck_al_test(C, S), ck_al(B, S).
+ck_al(do(_, B, C), S) :- !, ck_al(B, S), ck_al_test(C, S).
+ck_al(if(_, C, T, E), S) :- !, ck_al_test(C, S), ck_al(T, S), ck_al(E, S).
+ck_al(bin(Op, A, B), S) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '-', '&&', '||']), ( ck_al_ptr(A, S, _, _) ; ck_al_ptr(B, S, _, _) ), !, ck_al_test(A, S), ck_al_test(B, S).
+ck_al(not(A), S) :- !, ck_al_test(A, S).
+ck_al(assign('=', L, R), S) :- nonvar(L), L = id(P), atom(P), memberchk(P-p(_), S), !, ( ck_al_ptr(R, S, _, Is) -> ck_al_list(Is, S) ; ck_null(R) ).
+ck_al(call(F, As), S) :- !, ck_al(F, S), ck_al_args(As, F, As, 1, S).
+ck_al(addr(E), S) :- ck_al_place(E, S, T, H, Is), !, \+ ck_al_whole(T, H), \+ ( H == in, ck_own_type(T) ), ck_al_list(Is, S).
+ck_al(E, S) :- ck_al_place(E, S, T, H, Is), !, \+ ck_al_whole(T, H), ck_al_list(Is, S).
+ck_al(E, S) :- E =.. [_|As], ck_al_list(As, S).
+ck_al_list([], _).
+ck_al_list([A|As], S) :- ck_al(A, S), ck_al_list(As, S).
+ck_al_void(E, S) :- compound(E), E = comma(A, B), !, ck_al_void(A, S), ck_al_void(B, S).
+ck_al_void(E, S) :- ( compound(E), ck_al_ptr(E, S, _, Is) -> ck_al_list(Is, S) ; ck_al(E, S) ).
+ck_al_test(E, S) :- ( compound(E), ck_al_ptr(E, S, _, Is) -> ck_al_list(Is, S) ; ck_al(E, S) ).
+ck_al_args([], _, _, _, _).
+ck_al_args([A|As], F, All, I, S) :-
+    (   compound(A), ck_al_ptr(A, S, T, Is), ( ck_owner_in_type(T) -> \+ ck_own_type(T) ; A \= addr(_) ) -> ck_al_list(Is, S), F = id(G), atom(G), ck_al_taken(G, I, All)
+    ;   ck_al(A, S) ), I1 is I + 1, ck_al_args(As, F, All, I1, S).
+%% the function that takes it: a fill with zeros, the C library's sort, or one of the unit whose parameter has these uses alone, a recursion among them
+ck_al_taken(memset, 1, [_, Z, _]) :- !, ck_null(Z).
+ck_al_taken(qsort, 1, _) :- !.
+ck_al_taken(G, I, _) :- nb_getval('$ck_al_good', Gd), ( memberchk(G-I-R, Gd) -> R == yes ; nb_setval('$ck_al_good', [G-I-yes|Gd]), nb_getval('$ck_al_fns', Fns), ( ck_al_param(G, I, Fns) -> true ; nb_getval('$ck_al_good', Gd1), findall(X-no, member(X-no, Gd1), Nos), nb_setval('$ck_al_good', [G-I-no|Nos]), fail ) ).   % a yes that a recursion took for granted is asked again
+ck_al_param(G, I, Fns) :- memberchk(f(G, Ps, B), Fns), ck_param_type(Ps, I, PT), ccl_nth(I, Ps, P0), arg(2, P0, P), atom(P), ck_al_once_param(B, P), catch(ccl_resolve_type(PT, PT1), _, fail), ( PT1 = ptr(_, ET) ; PT1 = arr(_, ET) ), \+ ck_own_type(PT),
+    ck_al_names(B, Ps, [P-p(ET)], 6, S), ck_al(B, S).
+ck_al_once_param(B, P) :- \+ ( ck_sub_term(X, B), nonvar(X), X = var(P1, _, _), P1 == P ).
+%% the slots of a local that an argument hands: its address, an element's, or the array itself, whose pointee holds owners
+ck_handed_slots(A, St, Fs) :- nb_current('$ck_local_slots', [L|Ls]), catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ptr(_, PT) ; T1 = arr(_, PT) ), !,
+    ck_owner_in_type(PT), \+ ck_own_type(PT), ck_borrows_from(A, St, R), atom(R), findall(K, ( member(K, [L|Ls]), ck_key_root(K, R0), ck_slot_key_root(R0, R) ), Fs), Fs \== [].
 ck_slot_path(id(N), N, N) :- atom(N).
 ck_slot_path(member(E, F), K, R) :- atom(F), ck_slot_path(E, K0, R), atomic_list_concat([K0, '.', F], K).
 ck_slot_path(index(E, _), K, R) :- ck_slot_path(E, K0, R), atom_concat(K0, '[]', K).
@@ -794,9 +915,10 @@ ck_member_slot_keys([member(MT, F, _)|Ms], Base, Ks) :- atom(F), F \== anon, !, 
     ck_static_slot_keys(K, MT, K1), ck_member_slot_keys(Ms, Base, K2), append(K1, K2, Ks).
 ck_member_slot_keys([_|Ms], Base, Ks) :- ck_member_slot_keys(Ms, Base, Ks).
 %% the refusal's kind where the key is an own pointer of static storage, an own array's else: the words name what the program wrote
-ck_slot_kind(K, elem_not_moved, slot_not_moved) :- ck_static_slot(K), !.
+ck_slot_kind(K, elem_not_moved, slot_not_moved) :- ck_static_slot(K), \+ ck_auto_slot(K), !.
 ck_slot_kind(K, result_untied, slot_untied) :- ck_static_slot(K), !.
 ck_slot_kind(_, Kd, Kd).
+ck_auto_slot(K) :- ck_key_root(K, R0), ck_slot_key_root(R0, R), ck_is_local(R).   % a slot of an automatic array's element is an own array's element in the words (1.6.214)
 ck_static_slot(K) :- atom(K), nb_current('$ck_static_slots', Ss), memberchk(K, Ss), ck_key_root(K, R0), ck_slot_key_root(R0, R), \+ ck_is_param(R), \+ ck_is_local(R), !.
 ck_static_slot(K) :- atom(K), nb_current('$ck_local_slots', Ls), memberchk(K, Ls).
 ck_slot_key_root(R0, R) :- ( sub_atom(R0, B, _, _, '[') -> sub_atom(R0, 0, B, _, R) ; R = R0 ).   % `table[]' is table's
@@ -920,9 +1042,10 @@ ck_type_rules(N, T, Form) :-
     ;   true ).
 %% AN ARRAY OF OBJECTS THAT HAVE A DROP (0.262): a block's automatic one is dropped element by element, the last first,
 %% where its scope ends (1.6.137; library(ccl_syntax)'s ccl_autodrop_vars/4), and a struct's array member by the struct's
-%% drop; one of static storage is not done, as nothing drops its elements, and is refused by name
-ck_no_dropped_array(N, arr(_, ET)) :- ck_is_static(N), ck_dropped_elem(ET), !,
-    nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(array_of_objects_with_a_drop), where(Fn, line(L)))).
+%% drop; a static local's, an array's or one object's, after `main' (1.6.214, library(ccl_ir)'s ir_sdrops_note/3). A thread's
+%% has no drop, as its thread's end runs none: refused by name
+ck_no_dropped_array(N, T) :- ck_is_static(N), ck_dropped_elem(T), catch(ir_tls(T), _, fail), !,
+    nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(thread_local_object_with_a_drop), where(Fn, line(L)))).
 ck_no_dropped_array(_, _).
 ck_dropped_elem(T) :- ck_type_drop(T, _), !.
 ck_dropped_elem(T) :- catch(ccl_resolve_type(T, R), _, fail), R = arr(_, ET), ck_dropped_elem(ET).
@@ -1809,6 +1932,7 @@ ck_borrows_from(E, St, P) :- ( E = index(_, _) ; E = member(_, _) ), ck_elem_key
 ck_borrows_from(member(E, F), St, P) :- ck_path(member(E, F), K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
 ck_borrows_from(member(E, F), St, P) :- ck_own_elem(member(E, F), K), ck_state(St, K, array), !, P = K.   % an own field of an element of a global array of records: a borrow of its key (1.6.128)
 ck_borrows_from(arrow(E, F), St, P) :- ck_path(arrow(E, F), K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
+ck_borrows_from(arrow(E, F), St, P) :- ck_own_elem(arrow(E, F), K), ck_state(St, K, array), !, P = K.   % ... of the element that a pointer names (1.6.214)
 %% A PLACE THROUGH A LOCAL POINTER OR A LOCAL REFERENCE IS THE PLACE IT NAMES (0.303; ck_resolve/3, 0.217's): `bp->data' over
 %% `buf *bp = &b' is `b.data', whose state the check holds, where the pointer's own key holds none -- so it was a borrow of b,
 %% which no call that replaces b's own fields ends, and `growb(bp, &bp->data[0])' was taken
@@ -3068,7 +3192,7 @@ ck_stmt(coro_done(L, _), _, dead) :- !, ck_line(L).
 ck_stmt(return(L, cond(C, A, B)), St0, St) :- St0 = st(_), ck_null_test(C, deref(id(P)), _), atom(P), ck_released(P), !,   % `return *out ? 0 : -1;' of an allocator is its two roads, each with the state of `*out' and its result (1.6.128, ck_out_lives/3)
     ck_stmt(if(L, C, return(L, A), return(L, B)), St0, St).
 ck_stmt(return(L, move(E)), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, !, ck_stmt(return(L, E), St0, St).   % `return std::move(x);' WITH A REFERENCE RESULT IS A CAST ([expr.static.cast]; 0.132): `T &&' bound to x, which stays the caller's -- nothing moves, and the reference leaves as any other does (a parameter's referent, never a local's); it was refused `move_of_non_owner' for a reference parameter
-ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_ret_class(E, RC), nb_setval('$ck_ret_class', RC), ck_dropped_assign(E, St0, return(E)), ck_anchor_addrs(E, St0, St1), ck_no_escape(E, St1), ck_own_result_elem(E), ck_static_borrow_result(E, St1), ck_consume_or_use(E, St1, St2), ck_released_out(St2, St2r), ck_exit_all(St2r, return(E)).
+ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_ret_class(E, RC), nb_setval('$ck_ret_class', RC), ck_dropped_assign(E, St0, return(E)), ck_slot_whole(E, return(E)), ck_anchor_addrs(E, St0, St1), ck_no_escape(E, St1), ck_own_result_elem(E), ck_static_borrow_result(E, St1), ck_consume_or_use(E, St1, St2), ck_released_out(St2, St2r), ck_exit_all(St2r, return(E)).
 ck_stmt(break(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, break).
 ck_stmt(continue(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, continue).
 ck_stmt(goto(Ln, L), St, dead) :- !, ck_line(Ln), ck_goto(L, Ln, St).
@@ -3474,8 +3598,8 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
     ck_shadow_outer(St00, N, St0),   % the outer states under the name hidden in this frame (0.297)
     ck_ref_decl(N, T0, Init0, T, Init), ck_ref_value_init(T0, T, Init0, Init, St0, St0w),
     ccl_declare(N, T), ck_note_arrlocal(N, T), ck_dd_note(N, T, Init0), ck_type_rules(N, T, var(N, Init)),
-    ck_var_fields(N, T, Fs), ck_states(Fs, unset, FOs),
-    ck_declare_all(St0w, FOs, St1), ck_field_ties(N, T, St1, St2, Ts), ck_anchor_addrs(Init, St2, St3),
+    ck_slot_static(N, T, Slots), ( Slots == yes -> Fs = [] ; ck_var_fields(N, T, Fs) ), ck_states(Fs, unset, FOs),
+    ck_declare_all(St0w, FOs, St1), ck_field_ties(N, T, St1, St2, Ts), ck_anchor_addrs(Init, St2, St3a), ck_local_slots(N, T, St3a, St3),
     (   ck_own_array_type(T)
     ->  ck_note_array(N),
         (   Init = init(Items) -> ck_declare(St3, N, array, St5), ck_init_slots(Items, T, N, St5, St6)
@@ -3491,7 +3615,7 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
     ;   ck_var_tie(N, T, St3, St5),
         (   Init == none -> St6 = St5
         ;   Init = init(Items), ck_view_type(T) -> ck_view_init(N, Items, var(N, Init), St5, St6)   % A VIEW is the borrow of its source (0.295)
-        ;   Init = init(Items) -> ck_init_slots(Items, T, N, St5, St6)
+        ;   Init = init(Items) -> ( Slots == yes -> SB = none ; SB = N ), ck_init_slots(Items, T, SB, St5, St6)
         ;   ck_expr(Init, St5, St5a),
             (   ck_record_copied(Init, id(N), St5, St5a, St6) -> true   % each member's own borrow (1.6.214)
             ;   ck_ccl_borrowing_obj(N), ck_value_held_(Init, N, St5, St5a, St6) -> true   % a ccllib instance of borrows: what its value held (1.6.153, ck_value_held/5)
@@ -3504,6 +3628,8 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
             ;   ck_is_pointer_type(T), ck_null(Init), \+ ck_is_static(N) -> ck_declare(St5a, N, none, St6)   % A PLAIN POINTER DECLARED NULL IS A KEY OF ITS FRAME (1.6.20), a static local's kept as it was, one that holds nothing the check follows: in no frame, a label's join took it for a declaration that a goto jumped over
             ;   ck_no_owner_behind(N, T, Init, var(N, Init)), ck_note_static_copy(N, T, Init), St6 = St5a ) ) ),
     ck_sj_note_result(N, Init0), ck_res_write(id(N), Init0, St6, St7), ck_decls(Vs, St7, St).
+%% a static local record or array of records whose own fields are slots of its storage (1.6.214, ck_local_slots/4)
+ck_slot_static(N, T, S) :- ( atom(N), ck_is_static(N), ck_slot_keys_of(N, T, [_|_]) -> S = yes ; S = no ).
 %% C++: A REFERENCE BOUND TO A VALUE -- the temporary C++ makes for it, no place to borrow -- has its initializer walked
 %% for what it does (1.6.13): until 1.6.13 the walk was left out with the borrow, so `const int &r = consume(move(p));'
 %% and `const int &r = c(move(p)) ? b : b;' moved p unseen, and the `free(p)' after each was taken, a double free
@@ -3644,6 +3770,7 @@ ck_unhold_at(key(_, K, replace), St0, St) :- !, ( ck_state(St0, K, S0), ( S0 = b
 ck_unhold_at(_, St, St).
 %% a slot's name for a diagnostic: a path, `*p', `a[]', else the expression
 ck_slot_name(E, N) :- ck_path(E, N), !.
+ck_slot_name(member(E, F), N) :- atom(F), ck_slot_name(E, N0), atom(N0), !, atomic_list_concat([N0, '.', F], N).
 ck_slot_name(deref(E), N) :- ck_slot_name(E, N0), atom(N0), !, atom_concat('*', N0, N).
 ck_slot_name(index(E, _), N) :- ck_slot_name(E, N0), atom(N0), !, atom_concat(N0, '[]', N).
 ck_slot_name(E, E).
@@ -3683,11 +3810,11 @@ ck_under_root(R0, P, Key, R) :- atom_concat(P, Sfx, R0), ( sub_atom(Sfx, 0, 1, _
 %% the drop
 ck_fill(Key, T, R, Form, St0, St) :- ck_fill(Key, T, R, Form, new, St0, St).
 ck_fill(Key, T, R, Form, Over, St0, St) :-
-    ck_no_array_copy(St0, Key, Form), ck_dropped_assign(R, St0, Form),
+    ( Over == new, Form = var(_, init(_)) -> true ; ck_no_array_copy(St0, Key, Form) ), ck_dropped_assign(R, St0, Form),
     (   R = init(Items) -> ck_fill_drop(Over, Key, St0, St0d), ck_init_slots(Items, T, Key, St0d, St0a), ck_unlisted_null(St0a, Key, St)
     ;   R = compound_lit(_, init(Items)) -> ck_fill_drop(Over, Key, St0, St0d), ck_init_slots(Items, T, Key, St0d, St0a), ck_unlisted_null(St0a, Key, St)
+    ;   ck_slot_holder(R, SK0) -> ck_fail(slot_not_moved, SK0, Form)   % (1.6.128, 1.6.214), a record whose fields the state holds as slots too: `struct buf u = g;' over a global g was built, the field two owners'
     ;   ck_path(R, P), ck_under_states(St0, P, Src), Src \== [] -> ck_dropped_copy(St0, [P], Form), ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_move_fields(St1d, Src, P, Key, Form, St)
-    ;   ck_slot_holder(R, SK) -> ck_fail(slot_not_moved, SK, Form)   % a record of static storage copied whole: its own fields would be two owners' (1.6.128, ck_slot_holder/2)
     ;   ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, Key, Form)   % a value that owns, read out of a place that a borrow reaches (1.6.141, ck_borrowed_owner/2)
     ;   ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_own_under(St1d, Key, Ks), ck_set_live(St1d, Ks, Form, St1e), ck_value_held(R, Key, St0, St1e, St) ).
 %% A VALUE THAT OWNS, READ OUT OF A PLACE THAT A BORROW REACHES, IS NO OWNER OF ITS OWN (1.6.141; found with the owner's
@@ -3714,7 +3841,8 @@ ck_borrowed_ptr(id(N), St) :- atom(N), ck_is_local(N), ck_state(St, N, borrow(P)
 %% that the desugaring writes as a store: the old value is dropped first, as it is over an object that its scope drops
 ck_place_over(L, T) :- ck_drop_place(L, T), \+ ( catch(b_getval('$ck_init_place', P), _, fail), P == L ), !.
 ck_drop_place(L, T) :- ( L = id(N) -> ck_global_name(N) ; true ), T \== unknown, nb_current('$ck_ctext', no), ck_type_drop(T, _), !.
-%% a global's name, no local's or parameter's (1.6.137): the unit's end drops it, library(ccl_ir)'s ir_gdrops_note/2
+%% a global's name, no local's or parameter's (1.6.137): the unit's end drops it, library(ccl_ir)'s ir_gdrops_note/2; and a static local's (1.6.214)
+ck_global_name(N) :- atom(N), ck_is_static(N), \+ ck_is_param(N), ccl_fr_find('$ccl_scope', N, _), !.
 ck_global_name(N) :- atom(N), \+ ck_is_param(N), \+ ccl_fr_find('$ccl_scope', N, _), catch(ccl_declared(N, T), _, fail), T \= fn(_, _, _), !.
 ck_handed_value(move(_)).
 ck_handed_value(call(_, _)).
@@ -4366,7 +4494,7 @@ ck_expr(assign(Op, '$init'(L), R), St0, St) :- !, b_setval('$ck_init_place', L),
 %% a copy of a place's, keeps the rules below
 ck_expr(assign('=', L, R), St0, St) :- ( L = id(N0) -> ck_global_name(N0) ; L \= '$init'(_) ), \+ ( ck_path(L, K0), ck_own_under(St0, K0, [_|_]) ),
     catch(ccl_type_of(L, T0), _, fail), ck_drop_place(L, T0), ck_handed_value(R), !,
-    ck_expr(R, St0, St1), ck_lval_use(L, St1, St).
+    ck_expr(R, St0, St1), ck_lval_use(L, St1, St2), ( ck_slots_under(L, Ks) -> ck_dangle_all(St2, Ks, St) ; St = St2 ).   % what the old value's slots held is freed (1.6.214)
 ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_by_value(L), ck_own_under(St0, K, [_|_]), !,
     ( ccl_type_of(L, T) -> true ; T = unknown ),
     ( L = id(V), ck_autodropped(St0, V) -> Over = over ; ck_place_over(L, T) -> Over = over ; Over = new ),   % an object that its scope drops, named by its name: its old value is dropped first (0.287); a place of the program's code (1.6.137)
@@ -4917,6 +5045,7 @@ ck_replaced_args([], _, _, St, St).
 ck_replaced_args([A|As], Callee, I, St0, St) :- ck_replaced_arg(A, Callee, I, St0, St1), I1 is I + 1, ck_replaced_args(As, Callee, I1, St1, St).
 ck_replaced_arg(A0, Callee, I, St0, St) :- ck_by_address(A0, Callee, I, A), ck_replaced_base(A, St0, K), ck_may_replace(Callee, I),
     ck_own_under(St0, K, Fs), Fs \== [], !, ck_dangle_all(St0, Fs, St1), ck_note_replaced(Fs), ck_null_filled(Fs, St1, St).
+ck_replaced_arg(A0, Callee, I, St0, St) :- ck_by_address(A0, Callee, I, A), ck_handed_slots(A, St0, Fs), ck_may_replace(Callee, I), !, ck_dangle_all(St0, Fs, St), ck_note_replaced(Fs).   % a local's own slots (1.6.214)
 ck_replaced_arg(_, _, _, St, St).
 %% A BORROW HANDED TO A CALL THAT MAY REPLACE ITS OWNER (0.293; the finding of a program over 0.284): where an argument
 %% hands a struct to a call that may replace its own fields (the rule above), another argument that borrows one of
@@ -4927,8 +5056,7 @@ ck_replaced_arg(_, _, _, St, St).
 %% constness of its own parameter, a variadic one too, before the call's other rules; an element handed by its value
 %% (`push_back(v, v[0])' over C's `vector<int>') borrows nothing and stays
 ck_args_alias(Args, Callee, St) :-
-    findall(I-Fs, ( nth1(I, Args, A0), ck_by_address(A0, Callee, I, A), ck_replaced_base(A, St, K), ck_may_replace(Callee, I),
-                    ck_own_under(St, K, Fs), Fs \== [] ), Rs),
+    findall(I-Fs, ( nth1(I, Args, A0), ck_by_address(A0, Callee, I, A), ( ck_replaced_base(A, St, K), ck_own_under(St, K, Fs), Fs \== [] -> true ; ck_handed_slots(A, St, Fs) ), ck_may_replace(Callee, I) ), Rs),
     ( Rs == [] -> true ; ck_args_alias_(Args, 1, Rs, Args, Callee, St) ).
 ck_args_alias_([], _, _, _, _, _).
 ck_args_alias_([A0|As], I, Rs, Args, Callee, St) :-
@@ -5135,7 +5263,8 @@ ck_args_([addr(E)|As], Callee, I, St0, St) :- ck_releases(Callee, I), !, Form = 
     I1 is I + 1, ck_args_(As, Callee, I1, St2, St).
 ck_args_([A|As], Callee, I, St0, St) :-
     ( ck_path(A, AK), ck_by_value(A), ck_has_array_under(St0, AK) -> ck_fail(own_array_by_value, AK, call(Callee, [A|As])) ; true ),
-    ( ck_param_by_value(Callee, I), ck_borrowed_owner(A, St0) -> ck_arg_words(A, Callee, I, AN0), ck_fail(owner_copied, AN0, call(Callee, [A|As])) ; true ),   % a value that owns, handed by value out of a borrowed place (1.6.141)
+    ( ck_param_by_value(Callee, I), ck_borrowed_owner(A, St0) -> ck_arg_words(A, Callee, I, AN0), ck_fail(owner_copied, AN0, call(Callee, [A|As])) ; true ),
+    ck_slot_whole(A, call(Callee, [A|As])),   % a value that owns, handed by value out of a borrowed place (1.6.141)
     ck_dropped_assign(A, St0, call(Callee, [A|As])),
     (   ck_consumes_arg(Callee, I, A)
     ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
