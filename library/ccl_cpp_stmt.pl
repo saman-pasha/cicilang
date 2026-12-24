@@ -185,6 +185,7 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     (   Ref1 == lref   % `auto &[a, b] = make();' (1.6.133; [dcl.struct.bind]/3, [dcl.init.ref]/5): the hidden object is `auto &e = make()', which binds no rvalue -- clang++'s words; the names were bound into a copy
     ->  ( nb_getval('$cpp_in_lib', no), \+ cpp_lvalue(E), catch(ir_type_aka(T, TS), _, fail) -> cpp_refuse(L, ref_temp_bind('non-const', TS, TS)) ; true ), Ref = yes
     ;   Ref = Ref1 ),
+    ( Ref == no -> ccl_strip_quals(T, Tb0) ; Tb0 = T ), cpp_cv_top(Qs, Tb0, Tb), cpp_bind_check(Ctx, L, T, Tb, Ns0),
     cpp_binding_names(L, T, Ns0, Ns),   % a binding pack's elements named (0.198, below)
     length(Ns, K),
     ccl_gensym('$bind', Tmp),
@@ -200,7 +201,7 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     ->  ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ),
         findall(declaration(L, none, base([], [auto]), [var(N, VTn, index(id(Tmp), int(I0)))]), ( nth1(I, Ns, N), N \== '_', I0 is I - 1, cpp_binding_vt(ET, none, Qs, VTn) ), Decls),
         findall(N-RT, ( member(N, Ns), N \== '_', cpp_binding_rt(ET, T, Qs, RT) ), RTs)
-    ;   (   cpp_class_of_type(T, C) -> cpp_class_l(C, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms)   % ... and no unnamed bit-field (1.6.196)
+    ;   (   cpp_class_of_type(T, C) -> cpp_bind_class(C, 16, C1), cpp_class_l(C1, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms)   % ... and no unnamed bit-field (1.6.196)
         ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, ( member(member(MT, M, W), SMs), M \== anon ), Ms)
         ;   cpp_refuse(L, bindings_of(T)) ),
         ( length(Ms, K) -> true ; cpp_refuse(L, bindings_count(K)) ),
@@ -276,7 +277,7 @@ cpp_stmt_(Ctx, if(L, C, T, E), if(L, C2, T1, E1)) :- !, cpp_if_cond(Ctx, L, C, C
 cpp_stmt_(Ctx, while(L, C, S), while(L, C2, S1)) :- !, cpp_cond_once(Ctx, L, C, C2), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, do(L, S, C), do(L, S1, C2)) :- !, cpp_stmt(Ctx, S, S1), cpp_do_cond_line(L), cpp_cond_once(Ctx, L, C, C2).
 cpp_stmt_(Ctx, for(L, decl(B, Vs), C, Step, S), Out) :- !,                                  % A FOR'S DECLARATION IS A DECLARATION IN THE FOR'S OWN SCOPE ([stmt.for]/1: `{ init; for (; c; step) s }'), so it takes the declaration road -- `auto' deduced, a class local constructed and its destructor deferred -- where cpp_vars left `auto it2 = m.begin()' undeduced for the lowering to refuse
-    cpp_for_redef(Vs, S),   % a name of the declaration that the body's own block declares again (1.6.76)
+    cpp_for_redef(L, Vs, S),   % a name of the declaration that the body's own block declares again (1.6.76)
     cpp_stmt_(Ctx, block([declaration(L, none, B, Vs), for(L, none, C, Step, S)]), Out).
 cpp_stmt_(Ctx, for(L, Init, C, Step, S), for(L, Init1, C1, Step1, S1)) :- !,
     cpp_in_frame(( ( Init = decl(B, Vs) -> cpp_vars(Ctx, Vs, Vs1), ccl_declare_vars(Vs1), Init1 = decl(B, Vs1) ; cpp_opt_expr_once(Ctx, L, Init, Init1) ),   % the first part a full expression of its own too (1.6.196): `for (g(8); ...)' keeps its temporaries no longer
@@ -285,6 +286,8 @@ cpp_stmt_(Ctx, for(L, Init, C, Step, S), for(L, Init1, C1, Step1, S1)) :- !,
 %% `for (int &x : n::x)', `for (int x : x)' and `for (auto [a, b] : a)' subscripted the loop's own name, `subscripted value is not an array, pointer, or vector'
 cpp_stmt_(Ctx, for_each(L, D, R, S), Out) :- nb_getval('$cpp_in_lib', no), R \= init(_), ( D = var(N0, _, _) -> Ns = [N0] ; D = bindings(_, Ns) ), once(( ck_sub_term(X, R), nonvar(X), ( X = id(N) ; X = scoped(_, N) ), atom(N), memberchk(N, Ns) )), !,
     ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, base([], [auto]), [var(Rn, rref([], base([], [auto])), R)]), for_each(L, D, id(Rn), S)]), Out).
+cpp_stmt_(Ctx, for_each(L, D, R, S), Out) :- cpp_string_literal(R, AT), !,   % A RANGE-FOR OVER A STRING LITERAL, AN ARRAY OF ITS CHARACTERS ([stmt.ranged]/1, [lex.string]/5; 1.6.214): `for (char c : "ab")' was `invalid range expression of type 'const char *'', a valid program refused
+    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, D, id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, V, R0, S), Out) :- cpp_ref_place(Ctx, R0, R), !, cpp_stmt_(Ctx, for_each(L, V, R, S), Out).   % `for (auto &x : n::a)', the range a reference to the array (1.6.194)
 %% A RANGE-FOR OVER AN OBJECT WITH begin() AND end() IS C++'s: `auto __b = r.begin(), __e = r.end(); for (; __b != __e;
 %% ++__b) { decl = *__b; body }' -- the iterator's `!=', `++' and `*' the class's own (a map's are hidden friends). It
@@ -466,8 +469,8 @@ cpp_case_bound(Ctx, E, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_int(E1, K)
 %% A FOR'S DECLARATION AND ITS BODY'S OWN BLOCK ARE ONE SCOPE (1.6.76; [stmt.for]/1 by [stmt.pre]/5): a name of the one
 %% that the other declares again is clang++'s `redefinition of 'i'', at that declaration's line; the desugaring's block
 %% around the loop hides it from the check's ck_form_errors/4
-cpp_for_redef(Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, _, _), Ws), atom(N), memberchk(var(N, _, _), Vs), !, cpp_refuse(Ln, redef(N)).
-cpp_for_redef(_, _).
+cpp_for_redef(L, Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, _, _), Ws), atom(N), memberchk(var(N, _, _), Vs), !, nb_setval('$ir_fail_note', gnotes([n(line(L), ['previous definition is here'])])), cpp_refuse(Ln, redef(N)).
+cpp_for_redef(_, _, _).
 %% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
 cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
@@ -541,8 +544,32 @@ cpp_binding_names(L, T, Ns0, Ns) :- append(Pre, [pack(X)|Post], Ns0), !,
     append([Pre, XNs, Post], Ns), nb_setval('$cpp_bindpack', [X-vpack(Ids)]).
 cpp_binding_names(_, _, Ns, Ns).
 cpp_binding_count(T, K) :- cpp_tuple_size(T, K), !.
-cpp_binding_count(T, K) :- cpp_class_of_type(T, C), !, cpp_class_l(C, cls(_, Data, _, _, _)), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms), length(Ms, K).
+cpp_binding_count(T, K) :- cpp_class_of_type(T, C), !, cpp_bind_class(C, 16, C1), cpp_class_l(C1, cls(_, Data, _, _, _)), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms), length(Ms, K).
 cpp_binding_count(T, K) :- ccl_resolve_type(T, base(_, [struct(_, SMs)])), findall(M, member(member(_, M, _), SMs), Ms), length(Ms, K).
+%% THE CLASS WHOSE MEMBERS A BINDING NAMES IS THE ONE THAT HAS ANY (1.6.214; [dcl.struct.bind]/5: "all of E's non-static data members shall be direct members of E or of the same base class of
+%% E"): `struct D : B { }; auto [a, b] = d;' was `bindings_count', a valid program refused
+cpp_bind_class(C, K, D) :- ( cpp_bind_own(C, [_|_]) -> D = C ; K > 0, K1 is K - 1, cpp_base_scope(C, B), cpp_bind_class(B, K1, D), cpp_bind_own(D, [_|_]) -> true ; D = C ).
+cpp_bind_own(C, Ms) :- catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), findall(M, ( member(member(_, M, _), Data), M \== '$base', M \== '$vptr', M \== anon, \+ ( atom(M), sub_atom(M, 0, _, _, '$base') ) ), Ms).
+%% ... AND WHAT NO BINDING TAKES IS SAID IN CLANG++'S WORDS (1.6.214; Sema's CheckBindings: the array's count, the tuple protocol's, a type that is no class, the bases, the members' count,
+%% then each member's access): each was `not lowered yet: bindings_count' or built -- a class whose base has members beside its own, a private member and a private base
+cpp_bind_check(Ctx, L, T, Tc, Ns) :- nb_getval('$cpp_in_lib', no), \+ memberchk(pack(_), Ns), length(Ns, K), catch(cpp_bind_fault(Ctx, T, Tc, K, Ps, Nt), _, fail), !, nb_setval('$ir_fail_note', Nt), cpp_refuse(L, fault(Ps)).
+cpp_bind_check(_, _, _, _, _).
+cpp_bind_fault(Ctx, T, Tc, K, Ps, Nt) :- ir_type_aka(Tc, S), catch(ccl_resolve_type(T, R), _, fail),
+    (   R = arr(NE, _) -> ccl_const_eval(NE, N), integer(N), cpp_bind_counts(S, N, K, Ps), Nt = none
+    ;   cpp_tuple_size(T, N) -> cpp_bind_counts(S, N, K, Ps), Nt = none
+    ;   cpp_class_of_type(T, C) -> cpp_bind_class_fault(Ctx, C, S, K, Ps, Nt)
+    ;   R = base(_, [struct(_, SMs)]) -> is_list(SMs), findall(M, ( member(member(_, M, _), SMs), M \== anon ), Ms), length(Ms, N), cpp_bind_counts(S, N, K, Ps), Nt = none
+    ;   R = base(_, [union(_, _)]) -> Ps = ['cannot bind union type \'', S, '\''], Nt = none
+    ;   ( R = ptr(_, _) ; R = base(_, [X|_]), ( memberchk(X, [int, char, float, double, long, short, bool, unsigned, signed, wchar_t]) ; compound(X), functor(X, enum, _) ) ) -> Ps = ['cannot bind non-class, non-array type \'', S, '\''], Nt = none ).
+cpp_bind_counts(S, N, K, ['type \'', S, '\' binds to ', N, E, ', but ', O, K, W]) :- N =\= K, ( N =:= 1 -> E = ' element' ; E = ' elements' ), ( K < N -> O = 'only ' ; O = '' ), ( K =:= 1 -> W = ' name was provided' ; W = ' names were provided' ).
+cpp_bind_class_fault(Ctx, C, S, K, Ps, Nt) :- \+ cpp_lib_class(C), findall(B, ( cpp_bind_base(C, 16, B), cpp_bind_own(B, [_|_]) ), Bs0), sort(Bs0, Bs1), findall(B, ( member(B, Bs0), memberchk(B, Bs1) ), Bs), cpp_bind_own(C, Own),
+    (   Own = [_|_], Bs = [B|_] -> dr_class_spelled(B, SB), Ps = ['cannot bind class type \'', S, '\': both it and its base class \'', SB, '\' have non-static data members'], Nt = none
+    ;   Own == [], Bs = [B1|R], member(B2, R), B2 \== B1 -> dr_class_spelled(B1, S1), dr_class_spelled(B2, S2), Ps = ['cannot bind class type \'', S, '\': its base classes \'', S1, '\' and \'', S2, '\' have non-static data members'], Nt = none
+    ;   ( Own == [], Bs = [D|_] -> cpp_bind_own(D, Ms) ; D = C, Ms = Own ),
+        (   D \== C, cpp_base_access(C, D, A), A \== (public), \+ cpp_may_access(Ctx, C, A, '$ctor', none) -> dr_class_spelled(D, SD), dr_class_spelled(C, SC), Ps = ['cannot bind members of inaccessible base class \'', SD, '\' of \'', SC, '\''], Nt = none
+        ;   length(Ms, N), cpp_bind_counts(S, N, K, Ps) -> Nt = none
+        ;   member(M, Ms), atom(M), catch('$cpp_acc'(D, M, A), _, fail), A \== (public), \+ cpp_may_access(Ctx, D, A, M, obj(D)), dr_class_spelled(D, SD), Ps = ['cannot bind ', A, ' member \'', M, '\' of \'', SD, '\''], ( catch(cpp_acc_noted(D, M, A, Nt), _, fail) -> true ; Nt = none ) ) ).
+cpp_bind_base(C, K, B) :- K > 0, K1 is K - 1, cpp_base_scope(C, B0), ( B = B0 ; cpp_bind_base(B0, K1, B) ).
 %% THE TUPLE PROTOCOL ([dcl.struct.bind]/4): where `std::tuple_size<E>::value' is a constant, THAT many bindings
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
 %% BASES (one `__tuple_leaf' per element) and has no data member of its own, so the member road found none and
