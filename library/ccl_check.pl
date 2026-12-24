@@ -2408,7 +2408,7 @@ ck_no_escape(E, St) :-
         ;   true )
     ;   E = id(N), ck_is_ref(N) -> true                                                % a value out of the referent
     ;   ( E = id(N) ; E = move(id(N)) ), atom(N), ck_ccl_borrowing_obj(N), ck_held_borrows(St, N, Bs), Bs \== [] -> forall(member(P, Bs), ck_ret_held(St, P, RT, N))   % a ccllib instance of borrows returned with what it holds (1.6.153)
-    ;   ck_owner_path(St, E, K) -> ( ck_tied_to(K, R) -> ck_ret_tied(St, R, RT, K, E) ; true )
+    ;   ck_owner_path(St, E, K) -> ( RT \== none, \+ ck_ret_field_ok(St, RT, K) -> ck_fail(tie_mismatch, K, E) ; ck_tied_to(K, R) -> ck_ret_tied(St, R, RT, K, E) ; true )
     ;   E = id(N), ck_state(St, N, dangling(P)) -> ck_fail_dangling(N, P)
     ;   E = id(N), ck_state(St, N, borrow(P)) -> ( ck_local_type(N, T), ck_borrowing_type(T) -> ck_ret_borrow(St, P, RT, N, borrowed_from(P)) ; true )
     ;   ck_array_typed(E), catch(ck_storage_base(E, B), _, fail), ck_is_local(B), \+ ck_is_param(B), \+ ck_is_static(B) -> ck_fail(borrow_escapes, B, E)   % A LOCAL'S ARRAY RETURNED DECAYS TO A POINTER INTO IT (1.6.35; C17 6.3.2.1/3): `char buf[8]; return buf;' and a local record's array member were built, the caller reading a dead frame
@@ -3268,8 +3268,8 @@ ck_slot(_, _, I, unknown, none, I1) :- I1 is I + 1.
 ck_member_at([member(MT, F, _)|_], F, I, MT, I) :- !.
 ck_member_at([_|Ms], F, I0, MT, I) :- I1 is I0 + 1, ck_member_at(Ms, F, I1, MT, I).
 ck_init_slot(init(Sub), SlotT, Key, _, W, St0, St) :- !, ( W == out, Key == none -> B = '$out' ; B = Key ), ck_init_slots(Sub, SlotT, B, St0, St).
-ck_init_slot(V, SlotT, _, Name, W, St0, St) :- W \== temp, SlotT \== unknown, \+ ck_own_type(SlotT), ck_type_drop(SlotT, _), !,   % A MEMBER WHOSE TYPE HAS A DROP IS ITS OBJECT'S (1.6.142): `pair<vector<int>, int> p = {v, 1};' -- the object's drop drops it, as its own field is an owner's
-    ck_handed_whole(V, Name, init(V), St0, St).
+ck_init_slot(V, SlotT, Key, Name, W, St0, St) :- W \== temp, SlotT \== unknown, \+ ck_own_type(SlotT), ck_type_drop(SlotT, _), !,   % A MEMBER WHOSE TYPE HAS A DROP IS ITS OBJECT'S (1.6.142): `pair<vector<int>, int> p = {v, 1};' -- the object's drop drops it, as its own field is an owner's
+    ck_handed_whole(V, Name, init(V), St0, St1), ( Key \== none, ck_own_under(St1, Key, Fs), Fs \== [], member(F, Fs), ck_state(St1, F, moved) -> ck_set_all(St1, Fs, live, St) ; St = St1 ).   % ... its owners the slot's again where the old value was dropped (1.6.214): `r = (struct rec){1, "again"}; r.name' was `use after move'
 ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
     ck_dropped_assign(V, St0, init(V)),   % a braced list's item takes a value too (0.287)
     (   SlotT \== unknown, ck_own_type(SlotT) -> ck_into_own(Key, V, init(V), St0, St, _)
