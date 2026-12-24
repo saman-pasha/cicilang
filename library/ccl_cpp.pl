@@ -1912,7 +1912,7 @@ cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_asse
 cpp_item(I, [I]).
 cpp_ns_item_in(L, N, Is, [namespace(L, N, Js)]) :- cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
 cpp_own_literal_var(var(N, T, I), var(N, T, init(Is))) :- atom(N), nonvar(I), ( I = ctor([X]) -> true ; I = init([item([], X)]) -> true ; X = I ), cpp_own_literal(X, T1, Is), Is \== [],
-    catch(( cpp_type(T1, T2), cpp_class_of_type(T2, C1), cpp_type(T, T3), \+ T3 = ref(_, _), \+ T3 = rref(_, _), cpp_class_of_type(T3, C) ), _, fail), C1 == C, \+ cpp_has_ctors(C), cpp_dtor(C, _), !.
+    catch(( cpp_type(T1, T2), cpp_class_of_type(T2, C1), cpp_type(T, T3), \+ T3 = ref(_, _), \+ T3 = rref(_, _), cpp_class_of_type(T3, C) ), _, fail), C1 == C, cpp_ctorless(C), cpp_dtor(C, _), !.
 cpp_own_literal(X, T, Is) :- nonvar(X), ( X = compound_lit(T, init(Is)) -> true ; X = braced_temp(call(F, As)), ( F = id(N) -> atom(N) ; F = scoped(_, N0), N = F, atom(N0) ), T = base([], [typedef(N)]), is_list(As), findall(item([], A), member(A, As), Is) ).
 cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( cpp_ref_place(none, I, E) ; cpp_ref_braced(T, I, E) ), !.
 %% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on

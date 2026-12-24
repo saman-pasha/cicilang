@@ -824,6 +824,8 @@ cpp_has_ctors(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), memberchk(ctor(_, _, _
 cpp_has_ctors(C) :- '$cpp_mt'(C, ctor, _, _), !.                                              % a constructor template
 cpp_has_ctors(C) :- cpp_implicit_ctor_needed(C).
 cpp_has_ctors(C) :- cpp_deep_copied(C).
+%% ... none but the memberwise copy that a member's copy gives it: braces make it, item by item (1.6.214)
+cpp_ctorless(C) :- \+ ( cpp_class(C, cls(_, _, Ms, _, _, _)), memberchk(ctor(_, _, _, _, _), Ms) ), \+ '$cpp_mt'(C, ctor, _, _), \+ cpp_implicit_ctor_needed(C).
 %% the class of a member's type, or of an array member's element
 cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, fail) -> cpp_elem_or_self_class(ET, MC) ; cpp_class_of_type(MT, MC) ), atom(MC), !.
 %% A CLASS OF THE PROGRAM THAT HOLDS AN OBJECT WHOSE COPY IS A FUNCTION'S HAS A MEMBERWISE COPY OF ITS OWN (1.6.196; [class.copy.ctor]/14):

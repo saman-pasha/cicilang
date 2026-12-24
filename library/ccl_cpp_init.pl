@@ -133,7 +133,7 @@ cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the cl
 %% A CALL'S VALUE OF THE GLOBAL'S OWN CLASS IS THE GLOBAL (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]/1): `S g = mk(5);' over
 %% `S mk(int)' and a class with a destructor made a temporary, copied it into g and destroyed both, `c5 d5 d5' for clang++'s `c5 d5',
 %% with no word; the call builds its value in the global (cpp_new_at/5's clause of a prvalue, `born/2'), and in a member or an element
-cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_lowered(_), _), fail), ( cpp_born_value(E, C) -> true ; E = compound_lit(T, _), \+ cpp_has_ctors(C), cpp_class_of_type(T, C1), C1 == C ), !.   % ... an aggregate's own temporary too, `Q q = Q{9};' (cpp_temp_ends/1)
+cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_lowered(_), _), fail), ( cpp_born_value(E, C) -> true ; E = compound_lit(T, _), cpp_ctorless(C), cpp_class_of_type(T, C1), C1 == C ), !.   % ... an aggregate's own temporary too, `Q q = Q{9};' (cpp_temp_ends/1)
 %% BRACES AROUND ONE VALUE OF THE AGGREGATE ITSELF ([dcl.init.list]/3.2, CWG 1467; 1.6.196): `B q{p};', `B q = {p};' and `P q{mk()};' over `struct B
 %% { int x; int y = 4; };' and a plain struct are the value's copy, or the value; it was the first member's item, `assigning to 'int' from
 %% incompatible type 'B''. The declaration goes on as `B q = p;', an object's, a global's and a static's alike
@@ -471,7 +471,7 @@ cpp_data_part(MT, D) :- catch(ccl_resolve_type(MT, R), _, fail),
     ;   cpp_dyn_scalar_type(MT) ), !.
 cpp_dyn_record_value(T, init(Is), '$cpp_dyn_record'(T, init(Is))) :- !.
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
-cpp_dyn_record_value(T, X, '$cpp_dyn_record'(T, init(Is))) :- cpp_own_literal(X, T0, Is), catch(( cpp_type(T0, T1), cpp_class_of_type(T1, C1), cpp_class_of_type(T, C) ), _, fail), C1 == C, \+ cpp_has_ctors(C), !.   % `S a[2] = {S{h()}};': the temporary is the object (1.6.214)
+cpp_dyn_record_value(T, X, '$cpp_dyn_record'(T, init(Is))) :- cpp_own_literal(X, T0, Is), catch(( cpp_type(T0, T1), cpp_class_of_type(T1, C1), cpp_class_of_type(T, C) ), _, fail), C1 == C, cpp_ctorless(C), !.   % `S a[2] = {S{h()}};': the temporary is the object (1.6.214)
 cpp_dyn_record_value(_, X, X).
 %% ... AND AN ARRAY OF SCALARS OR OF C'S RECORDS WHOSE BRACED ITEMS THE RUN TIME MAKES ([basic.start.dynamic]/1, [dcl.init.aggr]/4;
 %% 1.6.74): `static int t[2] = { later(1), later(2) };' was `not lowered yet: global_init(call(...))'; the array stays its zero, its
