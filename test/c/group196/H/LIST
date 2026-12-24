@@ -223,3 +223,4 @@ contkey|f|contkey_bad6.cpp|
 temps|e|temps5.c|
 algstore|f|algstore_bad5.cpp|
 libptr|e|libptr3.cpp|-std=c++20
+fwdtmpl|r|fwdtmpl1.cpp|
