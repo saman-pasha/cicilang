@@ -167,6 +167,8 @@ while [ $# -gt 0 ]; do
     -fsyntax-only) opts="$opts syntax_only," ;;
     -E) opts="$opts preprocess," ;;
     -P) ;;   # no line markers in -E's text: it holds none (1.6.126: it was `unknown argument')
+    -save-temps|--save-temps|-save-temps=cwd|--save-temps=cwd) opts="$opts save_temps(cwd)," ;; -save-temps=obj|--save-temps=obj) opts="$opts save_temps(obj)," ;;   # the build's steps kept in files (1.6.214, dr_save_temps/5)
+    -save-temps=*|--save-temps=*) opts="$opts save_temps(cwd)," ;;   # clang takes another value for cwd
     -H) opts="$opts hier," ;;   # the headers that a run enters, each with its depth (1.6.214, dr_hier/2)
     -dD) opts="$opts defs," ;; -dI) opts="$opts incs," ;;   # with -E: the #define and #undef lines, and the #include lines, in the text (1.6.214, pp_dd/5)
     -dM) opts="$opts dump_macros," ;;   # with -E: the macros defined at the file's end, a #define a line, as clang's (1.6.126: it was `unknown argument')

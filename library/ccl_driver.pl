@@ -803,6 +803,7 @@ dr_words_before(F, unit(Is), ML) :- integer(ML), ML > 0, nb_current('$ccl_goon',
 dr_words_before(F, _, ML) :- dr_soft_say(F, ML).
 dr_item_before(I, ML) :- compound(I), ( arg(1, I, L), integer(L) -> ( ccl_line_plain(L, _, _) -> true ; L < ML ) ; true ).
 dr_word_at_end(w(tent_array, _, _)).
+dr_word_at_end(w(uend(_), _, _)).   % (1.6.214)
 %% A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS (0.290): the include layer keeps
 %% going over a header that no read takes (`unreadable', library(ccl_include)) and over one whose read stopped (a partial
 %% read is silent), and the program then fails at the first name that the header would have declared,
@@ -917,7 +918,7 @@ dr_macro_trace(F, Options) :-
 dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alternative tokens as written (0.228, pp_norm_toks/2)
     ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []), ( memberchk(hier, Options) -> dr_hier_begin ; true ),
     ( memberchk(deps(_, print), Options) -> dr_deps_begin(F, Options) ; nb_setval('$pp_deps', none) ),   % -M and -MM: the files that the run reads (1.6.183)
-    findall(D, ( member(D, [defs, incs]), memberchk(D, Options) ), DDs), nb_setval('$pp_dd', DDs),   % -dD and -dI (1.6.214, pp_dd/5)
+    dr_dd_set(Options),   % -dD and -dI (1.6.214, pp_dd/5)
     (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), dr_pp_thrown(F, E) ))
     ->  nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', [])
     ;   nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), fail ),
@@ -925,13 +926,15 @@ dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alterna
     nb_getval('$pp_e_fatal', Stop),   % an #include that found no file: the text, then its error (1.6.180, pp_e_stop/1)
     (   memberchk(deps(K, print), Options) -> dr_deps_text(F, K, Deps, Options, Codes)   % -M and -MM: make's rule of the file, not its text (1.6.183)
     ;   memberchk(dump_macros, Options) -> catch(pp_dump_macros(Codes), _, Codes = [])   % -dM: the macros at the file's end (1.6.126)
-    ;   ccl_pp_spell(Tokens, Codes1), ( memberchk(defs, DDs) -> pp_dd_predef(Codes0), append(Codes0, Codes1, Codes) ; Codes = Codes1 ) ),
+    ;   dr_dd_text(Tokens, Options, Codes) ),
     ( memberchk(deps(_, print), Options) -> nb_setval('$pp_warnings', []) ; catch(pp_cmdline_warns, _, true), nb_getval('$pp_e_chains', ECs), nb_setval('$dr_inc_chains', ECs), nb_setval('$dr_e_lead', last(F)), dr_pp_warnings, nb_setval('$dr_e_lead', none) ),   % -E's #warning and pragma messages, as clang's -E says them, and -M's none (1.6.184)
     (   memberchk(deps(_, print), Options), memberchk(dep_file(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )   % ... to -MF's file
     ;   memberchk(out(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )
     ;   memberchk(deps(_, print), Options), Stop \== none -> true   % ... and no rule where a file was not found, as clang's
     ;   atom_codes(A, Codes), write(A) ),
     ( Stop == none -> true ; dr_pp_thrown(F, Stop) ).
+dr_dd_set(Options) :- findall(D, ( member(D, [defs, incs]), memberchk(D, Options) ), DDs), nb_setval('$pp_dd', DDs).
+dr_dd_text(Tokens, Options, Codes) :- ccl_pp_spell(Tokens, Codes1), ( memberchk(defs, Options) -> pp_dd_predef(Codes0), append(Codes0, Codes1, Codes) ; Codes = Codes1 ).
 %% the preprocessor's own throw, at the -E file's line (1.6.24): `fatal error: 'nope.h' file not found' and `expected
 %% "FILENAME" or <FILENAME>', as the build's words
 dr_pp_thrown(_, pp_fatal(0, M)) :- nb_current('$ccl_preincludes', [_|_]), !, throw(error(pp_fatal(M), here('<built-in>', 1))).   % -include's and -imacros's file under -E, at clang's place (1.6.178)
@@ -960,11 +963,12 @@ dr_deps_after(F, Options) :- memberchk(deps(K, file), Options), \+ memberchk(dep
     (   dr_deps_pass(F, Options, Deps) -> dr_deps_text(F, K, Deps, Options, Codes), catch(write_file_from_codes(DF, Codes), _, true)
     ;   catch(delete_file(DF), _, true) ).
 dr_deps_after(_, _).
-dr_deps_pass(F, Options, Deps) :-
+dr_deps_pass(F, Options, Deps) :- dr_pp_pass(F, Options, _, Deps).
+dr_pp_pass(F, Options, Tokens, Deps) :-
     ( nb_current('$pp_warnings', W0) -> true ; W0 = [] ), ( nb_current('$pp_e_top', T0) -> true ; T0 = none ),
     ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []),
     dr_deps_begin(F, Options),
-    ( catch(ccl_pp_file(F, _, _), E, true) -> true ; E = failed ),
+    ( catch(ccl_pp_file(F, Tokens, _), E, true) -> true ; E = failed ),
     dr_deps_end(Deps), nb_getval('$pp_e_fatal', Stop),
     nb_setval('$pp_spelled_out', no), nb_setval('$pp_e_top', T0), nb_setval('$pp_e_fatal', none), nb_setval('$pp_warnings', W0),
     var(E), Stop == none.
@@ -1593,7 +1597,9 @@ dr_cxx_ir_write(P, IR) :- ccl_sum_dir(SD), atomic_list_concat(['mkdir -p \'', SD
 dr_ll(F, Options, Flags, Objs, Objs1) :-
     nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say, read_file_to_codes(F, Cs), atom_codes(IR, Cs),
     ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) ).
-dr_emit(F, IR, Options, Flags, Objs, Objs1) :-
+dr_emit(F, IR, Options, Flags, Objs, Objs1) :- memberchk(save_temps(W), Options), !, dr_save_temps(W, F, IR, Options, Flags), dr_emit_(F, IR, Options, Flags, Objs, Objs1).
+dr_emit(F, IR, Options, Flags, Objs, Objs1) :- dr_emit_(F, IR, Options, Flags, Objs, Objs1).
+dr_emit_(F, IR, Options, Flags, Objs, Objs1) :-
     (   memberchk(syntax_only, Options) -> Objs = Objs1
     ;   memberchk(emit_llvm, Options) -> dr_out(F, Options, ll, Out), dr_say(['write ', Out]), atom_codes(IR, Cs), write_file_from_codes(Out, Cs), Objs = Objs1
     ;   memberchk(assembly, Options) -> dr_out(F, Options, s, Out), dr_say(['assemble ', Out]), dr_compile(F, IR, Out, ['-S'|Flags]), Objs = Objs1
@@ -1604,6 +1610,7 @@ dr_emit(F, IR, Options, Flags, Objs, Objs1) :-
 %% this compiler does not (no LLVM binary: the owner's rule). So under -g on a Mac a source's object outlives the build, in the
 %% user's cache as the store is (~/.cicilang/objects/<fold>-<fold>/<stem>-<fold>.o, keyed by the output's absolute path and the
 %% source's), each build of the same program writing it again; anywhere else, and without -g, it is a temporary file
+dr_link_obj(F, Options, Out) :- memberchk(save_temps(W), Options), !, dr_temp_name(W, F, o, Options, Out).
 dr_link_obj(F, Options, Out) :-
     (   ( memberchk(debug, Options) ; memberchk(debug(_), Options) ), catch(pp_os(darwin), _, fail)
     ->  ( memberchk(out(O), Options) -> true ; O = 'a.out' ), dr_abs_path(O, AO), atom_codes(AO, OCs), dr_fold(OCs, 7, 131, S1), dr_fold(OCs, 13, 137, S2),
@@ -1613,6 +1620,15 @@ dr_link_obj(F, Options, Out) :-
         dr_basename(F, Base), dr_stem(Base, Stem),
         atomic_list_concat([Dir, '/', Stem, '-', S3, '.o'], Out)
     ;   tmp_file(cicilang, T), atom_concat(T, '.o', Out) ).
+%% -save-temps, =cwd AND =obj (1.6.214; clang's driver): the build's steps kept in files named after the source, in the working directory or
+%% beside -o's file: the preprocessed text, `m.i' or `m.ii', the assembly, `m.s', and the link's object, `m.o'; the IR is LLVM's text, `m.ll',
+%% where clang keeps its bitcode, `m.bc'. It was refused by name
+dr_save_temps(W, F, IR, Options, Flags) :-
+    ( dr_ext(F, ll) -> true ; ( ccl_lang(cpp) -> X = ii ; X = i ), dr_temp_name(W, F, X, Options, PI), dr_dd_set(Options), ( dr_pp_pass(F, Options, Ts, _) -> dr_dd_text(Ts, Options, Cs), write_file_from_codes(PI, Cs) ; true ), nb_setval('$pp_dd', []) ),
+    (   memberchk(syntax_only, Options) -> true
+    ;   ( memberchk(emit_llvm, Options) -> true ; dr_temp_name(W, F, ll, Options, PL), atom_codes(IR, IC), write_file_from_codes(PL, IC) ),
+        ( ( memberchk(emit_llvm, Options) ; memberchk(assembly, Options) ) -> true ; dr_temp_name(W, F, s, Options, PS), dr_compile(F, IR, PS, ['-S'|Flags]) ) ).
+dr_temp_name(W, F, X, Options, P) :- dr_basename(F, B), dr_stem(B, S), atomic_list_concat([S, '.', X], N), ( W == obj, memberchk(out(O), Options), sub_atom(O, _, _, _, '/') -> file_directory_name(O, D), atomic_list_concat([D, '/', N], P) ; P = N ).
 dr_compile(F, IR, Out, Flags) :- dr_catch(cicilang_compile(IR, Out, Flags), E, (dr_report(F, E), fail)).
 %% the output name: -o, else the input's basename with the new extension, in the working directory. THE BASENAME LOSES ITS LAST
 %% SUFFIX, WHATEVER IT IS (1.6.165), as clang's: `cicilang++ -c a.cpp' wrote `a.cpp.o', and -S and -emit-llvm `a.cpp.s' and
@@ -3745,6 +3761,7 @@ dr_pos_key(F, Q, L, K) :- ( Q == none -> P = F ; P = Q ), ( P \== F, nb_current(
 dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
 dr_key_less([], [_|_]).
 dr_emit_key(_, w(tent_array, _, _), [1000000000]) :- !.   % the unit's end
+dr_emit_key(_, w(uend(_), _, _), [1000000001]) :- !.   % ... and after its tentative definitions (1.6.214)
 dr_emit_key(F, w(mnoted(TW, _), Q, L), K) :- !, dr_emit_key(F, w(TW, Q, L), K).   % a word with its macro's note is placed as the word (1.6.167)
 dr_emit_key(F, w(tokw('typedef requires a name', _), Q, L), K) :- ( Q == none -> P = F ; P = Q ), catch(dr_typedef_end_key(F, P, L, K0), _, fail), !, K = K0.   % said when the parse has read the token past its `;' (1.6.196)
 dr_emit_key(F, w(err(_, _), Q, L), K) :- !, dr_pos_key(F, Q, L, K0), append(K0, [1], K).   % an error of the walk, after the directives' and the macros' words of its line (1.6.196)
@@ -4033,6 +4050,7 @@ dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == non
     ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
     ( Ns == [] -> dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(uend(_), _, _)|Ws], F0, Last) :- nb_getval('$dr_errors', N), N > 0, !, dr_ir_warnings_(Ws, F0, Last).   % after an error clang says no word of the unit's end (1.6.214)
 dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
 dr_code_file(F, C, F1, L) :- ( ccl_line_plain(C, F1, L) -> true ; F1 = F, L = C ).
 %% THE LINE OF AN UNSEQUENCED WORD (1.6.168; clang's place is the modification's operator): where the statement that begins
@@ -4880,6 +4898,7 @@ dr_ends_id(A, W) :- atom_codes(A, Cs), Cs \== [], ( W == last -> last(Cs, C) ; C
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
 dr_warn_note(held(W, Fl, Ns), F, L) :- !, dr_warn_note(say(W, Fl, Ns), F, L).   % (1.6.214, library(ccl_wextra))
 dr_warn_note(held(W, Fl), F, L) :- !, dr_warn_note(say(W, Fl, []), F, L).
+dr_warn_note(uend(X), F, L) :- !, dr_warn_note(X, F, L).
 dr_warn_note(held(X), F, L) :- !, dr_warn_note(X, F, L).
 dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
@@ -6918,6 +6937,7 @@ dr_warn_by_place(Ws, F, Ws1) :- findall(IL, ( member(W, Ws), dr_warn_file(W, F, 
     ;   dr_warn_keys(Ws, 0, 1, F, ILs, KWs), msort(KWs, S), findall(W, member(_-W, S), Ws1) ).
 dr_warn_keys([], _, _, _, _, []).   % ... a template's instance's stay at the unit's end, a header's template's too (1.6.196, ir_inst_marked/3)
 dr_warn_keys([W|Ws], D, I, F, ILs, [k(B, I)-W|KWs]) :- ( W = w('$inst'(X), _, _) -> ( X == off -> D1 is D - 1 ; D1 is D + 1 ), B = 999999 ; D1 = D, ( D > 0 -> B = 999999 ; dr_warn_key(W, F, ILs, B) ) ), I1 is I + 1, dr_warn_keys(Ws, D1, I1, F, ILs, KWs).
+dr_warn_key(w(uend(_), _, _), _, _, 1000001) :- !.
 dr_warn_key(w(tent_array, _, _), _, _, 1000000) :- !.   % said at the unit's end (1.6.120)
 dr_warn_key(W, F, ILs, B) :- dr_warn_file(W, F, P),
     (   P \== F -> ( dr_warn_top(W, P, IL), nth1(J, ILs, IL) -> B is 2 * J ; B = 0 )
@@ -7006,6 +7026,7 @@ dr_warn_words(macho_section(M), W, error) :- !, atomic_list_concat(['argument to
 dr_warn_words(held(W, Fl, _), W, Fl) :- !.
 dr_warn_words(held(W, Fl), W, Fl) :- !.   % ... one that clang holds to the function's end, DiagRuntimeBehavior's (1.6.214)
 dr_warn_words(held(X), W, Fl) :- !, dr_warn_words(X, W, Fl).   % one held to the body's end (1.6.196)
+dr_warn_words(uend(X), W, Fl) :- !, dr_warn_words(X, W, Fl).   % a word of the unit's end (1.6.214)
 dr_warn_words(say(W, Fl, _), W, Fl) :- !.   % the lowering's own words (1.6.196, ir_say/2)
 dr_warn_words(undeclared_fn(N), W, error) :- !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], W).   % 1.6.173 (ir_call/4)
 dr_warn_words(undeclared_lib(N), W, error) :- !, dr_lib_fn(N, Ty, _), ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared library function \'', N, '\' with type ', Ty, Tl], W).   % 1.6.170 (ir_call/4): an error that the lowering goes on from

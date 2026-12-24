@@ -1851,6 +1851,7 @@ ccl_nonice(X) :- compound(X), X =.. [_|As], member(A, As), compound(A), ccl_noni
 %% C23'S constexpr OBJECT IS A CONSTANT (1.6.196; C23 6.6/8): a block's by its frame's value ('$cv'(N)), the file's by its table; `int a[n];' over one had
 %% the word of a folded array, and a comparison beside one none
 ccl_c_constexpr(N) :- ccl_lang(c), nb_getval('$ccl_scope', Fs), ( ccl_frame_with(Fs, N, F) -> ccl_fr_in(F, '$cv'(N), _) ; nb_current('$ccl_cexprs', Cx), memberchk(N, Cx) ), !.
+ccl_nonice_operand(cast(base([], S), E)) :- memberchk(S-K, [[long, double]-ldbl, [float]-float]), compound(E), functor(E, K, 1), !, fail.   % ... a suffix's literal, `3.5L' and `3.5f' (1.6.214): `char b[(int) 3.5L];' had the word of a fold
 ccl_nonice_operand(E) :- compound(E), functor(E, K, 1), memberchk(K, [float, ldbl, quad]), !, fail.   % a floating literal, the cast's own
 ccl_nonice_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_is_float(T), _, fail), !.
 ccl_nonice_operand(E) :- ccl_nonice(E).

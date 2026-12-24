@@ -17,7 +17,9 @@
 
 wx_on(G) :- nb_current('$dr_wacts', As), As \== [], ( nb_current('$wx_memo', Ms) -> true ; Ms = [] ),
     ( memberchk(G-R, Ms) -> true ; foldl(dr_wact(G), As, s(ignored, false, false), s(Sv, _, _)), ( Sv == ignored -> R = no ; R = yes ), nb_setval('$wx_memo', [G-R|Ms]) ), R == yes.
-wx_groups(['logical-op-parentheses', 'bitwise-op-parentheses', 'unterminated-string-initialization', uninitialized, 'sometimes-uninitialized', 'missing-field-initializers', 'missing-braces', 'self-assign', 'char-subscripts', 'unused-variable', 'unused-but-set-variable', 'unused-parameter', 'unused-but-set-parameter', 'unused-function', 'unused-label', 'unused-local-typedef', 'sign-compare', 'unused-but-set-global', 'unneeded-internal-declaration', 'unused-const-variable']).
+wx_groups(['logical-op-parentheses', 'bitwise-op-parentheses', 'unterminated-string-initialization', uninitialized, 'sometimes-uninitialized', 'missing-field-initializers', 'missing-braces', 'self-assign', 'char-subscripts', 'unused-variable', 'unused-but-set-variable', 'unused-parameter', 'unused-but-set-parameter', 'unused-function', 'unused-label', 'unused-local-typedef', 'sign-compare', 'unused-but-set-global', 'unneeded-internal-declaration', 'unused-const-variable',
+    'ignored-qualifiers', 'unknown-pragmas', 'infinite-recursion', 'misleading-indentation', 'for-loop-analysis', 'gnu-null-pointer-arithmetic', 'null-pointer-arithmetic', 'null-pointer-subtraction',
+    'cast-function-type-mismatch', 'bitwise-instead-of-logical', 'int-in-bool-context', 'frame-address', 'tautological-overlap-compare', 'tautological-bitwise-compare', comment]).
 %% ---- the attributes' lines of the program's text
 wx_note_attrs(Ts) :- ( nb_current('$ccl_file', F) -> true ; F = none ), ( nb_current('$ccl_unused_at', U0) -> true ; U0 = [] ), wx_attr_lines(Ts, F, U0, U), nb_setval('$ccl_unused_at', U).
 wx_attr_lines([], _, U, U).
@@ -31,7 +33,8 @@ wx_attr_at(L, L1) :- nb_current('$ccl_unused_at', U), U \== [], member(_-A, U), 
 %% ---- a name's own line: the first token of it from its declaration's line on
 wx_line(L, N, L1) :- wx_toks(Ts), member(tok(id, N, L0), Ts), integer(L0), L0 >= L, !, L1 = L0.
 wx_line(L, _, L).
-wx_toks(Ts) :- nb_current('$ccl_src_file', F), ( nb_current('$ir_fn', D), D \== file, catch('$ir_hfile'(D, P), _, fail), atom(P) -> Q = P ; Q = F ),
+wx_src(Q) :- nb_current('$ccl_src_file', F), ( nb_current('$wx_in', P0), P0 \== none -> Q = P0 ; nb_current('$ir_fn', D), D \== file, catch('$ir_hfile'(D, P), _, fail), atom(P) -> Q = P ; Q = F ).   % the function's file, or the item's at the unit's end
+wx_toks(Ts) :- wx_src(Q),
     ( nb_current('$wx_toks', t(Q, Ts0)) -> Ts = Ts0 ; catch(dr_file_tokens(Q, Ts0), _, Ts0 = []), findall(tok(id, N, L), member(tok(id, N, L), Ts0), Ts), nb_setval('$wx_toks', t(Q, Ts)) ).
 wx_say(L, G, Parts) :- atomic_list_concat(Parts, W), atomic_list_concat([' [-W', G, ']'], Fl), ( nb_current('$ir_fn', file), nb_current('$ir_gline', G0) -> nb_setval('$ir_gline', L), ir_warn(say(W, Fl, [])), nb_setval('$ir_gline', G0) ; ir_warn_at(L, say(W, Fl, [])) ).
 %% ---- the references of a name in a stretch of the tree: how many, and how many of them an assignment thrown away makes; the stretch
@@ -74,7 +77,10 @@ wx_block_word(Is, L, W) :- append(_, [declaration(DL, Sto, _, Vs)|Rest], Is), St
 %% ... a for's own variables, at its end
 wx_for(decl(_, Vs), L, Rest) :- !, findall(L1-W, ( append(_, [var(N, T, I)|Vs1], Vs), wx_var_word(L, N, T, [for(L, decl(base([], []), [var('$own', none, I)|Vs1]), none, none, block([]))|Rest], L1, W) ), Ws0), keysort(Ws0, Ws), wx_say_all(Ws).
 wx_for(_, _, _).
-wx_var_word(DL, N, T, Region, L, w(G, Ws)) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ ck_sub_term(cleanup(_), T),
+%% ... a name that a _Generic of the function's file holds is used, though the read has taken its choice
+wx_in_generic(N) :- wx_src(Q), ( nb_current('$wx_gens', g(Q, Ns)) -> true ; wx_file_toks(Ts), findall(M, wx_generic_name(Ts, M), Ns0), sort(Ns0, Ns), nb_setval('$wx_gens', g(Q, Ns)) ), memberchk(N, Ns).
+wx_generic_name(Ts, M) :- append(_, [tok(_, '_Generic', _), tok(p, '(', L)|R], Ts), wx_past_paren(R, 1, B), append(In, B, R), member(tok(id, M, _), In), integer(L).
+wx_var_word(DL, N, T, Region, L, w(G, Ws)) :- atom(N), \+ wx_in_generic(N), \+ sub_atom(N, 0, 1, _, '$'), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ ck_sub_term(cleanup(_), T),
     ( ck_sub_term(volatile, T) -> nb_setval('$wx_volatile', yes) ; nb_setval('$wx_volatile', no) ), wx_items(Region, N, 0, R, 0, A), nb_setval('$wx_volatile', no),
     (   R =:= 0 -> G = 'unused-variable', wx_on(G), wx_line(DL, N, L), Ws = ['unused variable \'', N, '\'']
     ;   R =:= A -> G = 'unused-but-set-variable', wx_on(G), wx_line(DL, N, L), Ws = ['variable \'', N, '\' set but not used'] ), \+ wx_attr_at(DL, L).
@@ -83,21 +89,27 @@ wx_fn_word(_, Body, L, w('unused-label', ['unused label \'', N, '\''])) :- wx_on
 wx_fn_word(Ps, Body, L, w('unused-but-set-parameter', ['parameter \'', N, '\' set but not used'])) :- wx_on('unused-but-set-parameter'), wx_param(Ps, N, _), wx_refs(N, Body, R, A), R > 0, R =:= A, nb_getval('$ir_fn_line', FL), wx_line(FL, N, L), \+ wx_attr_at(FL, L).
 wx_param(Ps, N, T) :- member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ), atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$').
 %% ---- a function's end
-wx_params(Ps, Body) :- ( wx_on('unused-parameter'), \+ nb_current('$ir_quiet', yes) -> nb_getval('$ir_fn_line', FL), forall(( wx_param(Ps, N, _), wx_refs(N, Body, 0, _), \+ ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ck_sub_term(id(N), PT) ) ), ( wx_line(FL, N, L), ( wx_attr_at(FL, L) -> true ; wx_say(L, 'unused-parameter', ['unused parameter \'', N, '\'']) ) )) ; true ).
+wx_params(Ps, Body) :- ( wx_on('unused-parameter'), \+ nb_current('$ir_quiet', yes) -> nb_getval('$ir_fn_line', FL), forall(( wx_param(Ps, N, _), wx_refs(N, Body, 0, _), \+ wx_in_generic(N), \+ ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ck_sub_term(id(N), PT) ) ), ( wx_line(FL, N, L), ( wx_attr_at(FL, L) -> true ; wx_say(L, 'unused-parameter', ['unused parameter \'', N, '\'']) ) )) ; true ).
 %% ---- the unit's end: what is static and nobody names, a function's own body and an operand that is not evaluated apart; the variables; the
 %% blocks' typedefs
-wx_unit(Is) :- nb_current('$ir_quiet', yes), !, Is = Is.
-wx_unit(Is) :- nb_setval('$ir_fn', file), findall(X, wx_unit_word(Is, X), Ws0), wx_unit_once(Ws0, [], Ws), forall(member(w(_, L, G, Ps), Ws), wx_say(L, G, Ps)),
-    ( wx_on('unused-local-typedef') -> forall(( member(function(_, _, _, _, _, _, B), Is), B \== none, wx_typedef_word(B, L, N) ), wx_say(L, 'unused-local-typedef', ['unused typedef \'', N, '\''])) ; true ).
+wx_unit(_) :- nb_current('$ir_quiet', yes), !.
+wx_unit(Us) :- nb_setval('$ir_fn', file), findall(it(P, I), ir_ut_own_item(Us, none, P, I), Ps), findall(I, member(it(_, I), Ps), Is), findall(X, wx_unit_word(Ps, Is, X), Ws0), wx_unit_once(Ws0, [], Ws), forall(( member(w(_, L, G, W, P), Ws), G \== 'unused-but-set-global' ), wx_say_in(P, L, G, W)),
+    ( wx_on('unused-local-typedef') -> forall(( member(it(P, function(_, _, _, _, _, _, B)), Ps), B \== none, nb_setval('$wx_in', P), wx_typedef_word(B, L, N) ), wx_say_in(P, L, 'unused-local-typedef', ['unused typedef \'', N, '\''])) ; true ), nb_setval('$wx_in', none),
+    forall(member(w(_, L, 'unused-but-set-global', W, P), Ws), wx_say_in(P, L, 'unused-but-set-global', W)).   % the last, as clang says them
+wx_say_in(P, L, G, Ps) :- atomic_list_concat(Ps, W), atomic_list_concat([' [-W', G, ']'], Fl), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(uend(say(W, Fl, [])), P, L)|Ws]).
 wx_unit_once([], _, []).
-wx_unit_once([W|Ws], Seen, Out) :- W = w(N, _, _, _), ( memberchk(N, Seen) -> Out = Out1 ; Out = [W|Out1] ), wx_unit_once(Ws, [N|Seen], Out1).
-wx_unit_word(Is, w(N, L, G, Ws)) :- member(I, Is),
+wx_unit_once([W|Ws], Seen, Out) :- W = w(N, _, _, _, _), ( memberchk(N, Seen) -> Out = Out1 ; Out = [W|Out1] ), wx_unit_once(Ws, [N|Seen], Out1).
+%% ... a variable of a header is its own business
+wx_unit_word(Ps, Is, w(N, L, G, Ws, P)) :- member(it(P, I), Ps), nb_setval('$wx_in', P),
     (   ( I = function(_, static, _, N, _, _, _) ; I = declaration(_, static, _, Vs), member(var(N, T0, _), Vs), catch(ccl_resolve_type(T0, fn(_, _, _)), _, fail) ), atom(N), \+ sub_atom(N, 0, 1, _, '$'),
-        ( member(function(DL, _, _, N, _, _, B), Is), B \== none -> Def = yes ; I =.. [_, DL|_], Def = no ), wx_line(DL, N, L), \+ wx_attr_any(Is, N),
-        wx_uses(Is, N, U, All), U =:= 0, ( All =:= 0 -> G = 'unused-function', Ws = ['unused function \'', N, '\''] ; Def == yes, G = 'unneeded-internal-declaration', Ws = ['function \'', N, '\' is not needed and will not be emitted'] ), wx_on(G)
-    ;   I = declaration(DL, static, _, Vs), member(var(N, T, _), Vs), atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), wx_line(DL, N, L), \+ wx_attr_at(DL, L), wx_unit_refs(Is, N, R, A),
+        ( member(function(DL, _, _, N, _, _, B), Is), B \== none -> Def = yes ; I =.. [_, DL|_], Def = no ), \+ ( P \== none, wx_inline_at(DL, N) ), wx_line(DL, N, L), \+ wx_attr_any(Is, N),
+        wx_uses(Is, N, U, All), U =:= 0, ( All =:= 0, \+ wx_in_generic(N) -> G = 'unused-function', Ws = ['unused function \'', N, '\''] ; G = 'unneeded-internal-declaration', Ws = ['function \'', N, '\' is not needed and will not be emitted'] ), wx_on(G)
+    ;   P == none, I = declaration(DL, static, _, Vs), member(var(N, T, _), Vs), atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), wx_line(DL, N, L), \+ wx_attr_at(DL, L), wx_unit_refs(Is, N, R, A),
         (   R =:= 0 -> ( wx_const(T) -> G = 'unused-const-variable' ; G = 'unused-variable' ), Ws = ['unused variable \'', N, '\'']
+        ;   wx_uses(Is, N, U, All), All > 0, U =:= 0 -> G = 'unneeded-internal-declaration', Ws = ['variable \'', N, '\' is not needed and will not be emitted']
         ;   R =:= A, G = 'unused-but-set-global', \+ ck_sub_term(volatile, T), Ws = ['variable \'', N, '\' set but not used'] ), wx_on(G) ).
+%% ... an inline function of a header, which clang leaves alone
+wx_inline_at(DL, N) :- wx_file_toks(Ts), wx_from(Ts, DL, Ts1), append(Ts2, [tok(id, N, _)|_], Ts1), !, reverse(Ts2, Rs), append(Rs, [tok(p, ';', 0)], Rs1), append(Ds, [tok(p, X, _)|_], Rs1), memberchk(X, [';', '}', '{']), !, member(tok(_, I, _), Ds), memberchk(I, [inline, '__inline', '__inline__']), !.
 wx_attr_any(Is, N) :- member(I, Is), ( I = function(L, _, _, N, _, _, _) ; I = declaration(L, _, _, Vs), member(var(N, _, _), Vs) ), wx_line(L, N, L1), wx_attr_at(L, L1), !.
 wx_const(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(Q, _) ; R = ptr(Q, _) ; R = arr(_, E), wx_const(E), Q = [const] ), is_list(Q), memberchk(const, Q), !.
 wx_unit_refs(Is, N, R, A) :- findall(R0-A0, ( member(I, Is), ( I = function(_, _, _, _, Ps, _, B) -> \+ ( B \== none, wx_param(Ps, N, _) ), wx_refs(N, f(Ps, B), R0, A0) ; I = declaration(_, _, _, Vs), member(var(_, T, V), Vs), wx_refs(N, v(T, V), R0, A0) ) ), Rs), wx_sum(Rs, 0, R, 0, A).
@@ -203,7 +215,7 @@ wx_sub(T, One, [item(_, V)-Tk|Ps0], Ps, C) :-
 %% label or a setjmp says nothing.
 wx_uninit(Body) :- ( wx_on(uninitialized) -> true ; wx_on('sometimes-uninitialized') ), !,
     (   ( ck_sub_term(label(_, _, _), Body) ; ck_sub_term(goto(_, _), Body) ; ck_sub_term(call(id(F), _), Body), memberchk(F, [setjmp, '_setjmp', sigsetjmp, '__sigsetjmp', vfork]) ) -> true
-    ;   nb_setval('$wx_uses', []), nb_setval('$wx_blk', 0), nb_setval('$wx_ln', 0), nb_setval('$wx_mute', 0), nb_setval('$wx_key', 0), nb_setval('$wx_sw', none), wu_s(Body, l([]), _, k([], []), _), nb_getval('$wx_uses', Us0), wu_report(Us0) ).
+    ;   nb_setval('$wx_uses', []), nb_setval('$wx_self', none), nb_setval('$wx_blk', 0), nb_setval('$wx_ln', 0), nb_setval('$wx_mute', 0), nb_setval('$wx_key', 0), nb_setval('$wx_sw', none), wu_s(Body, l([]), _, k([], []), _), nb_getval('$wx_uses', Us0), wu_report(Us0) ).
 wx_uninit(_).
 %% ... the states: `dead' where no path comes, l(Vs) with v(Name, Key, Value) each; Key tells two variables of one name
 wu_get(l(Vs), N, V) :- member(v(N, _, V0), Vs), !, V = V0.
@@ -239,8 +251,8 @@ wu_use(N, S, How) :- ( nb_getval('$wx_mute', 0), S = l(Vs), member(v(N, K, V), V
 wu_s(_, dead, dead, K, K) :- !.
 wu_s(block(Is), S0, S, K0, K) :- !, wu_is(Is, S0, S1, K0, K), wu_leave(S0, S1, S).
 wu_s(expr(L, E), S0, S, K, K) :- !, wu_ln(L), wu_e(E, S0, S).
-wu_s(return(L, E), S0, dead, K, K) :- !, wu_ln(L), wu_e(E, S0, _), wu_block.
-wu_s(return(_), _, dead, K, K) :- !, wu_block.
+wu_s(return(L, E), S0, dead, K, K) :- !, wu_ln(L), wu_e(E, S0, S1), wu_ret(S1), wu_block.
+wu_s(return(_), S0, dead, K, K) :- !, wu_ret(S0), wu_block.
 wu_s(break(_), S, dead, k(Bs, Cs), k([S|Bs], Cs)) :- !, wu_block.
 wu_s(continue(_), S, dead, k(Bs, Cs), k(Bs, [S|Cs])) :- !, wu_block.
 wu_s(if(L, C, A, B), S0, S, K0, K) :- !, wu_ln(L), wu_edges(C, 'if', L, Ets, Efs), wu_c(C, S0, T0, F0), wu_block, wu_in(S0, T0, T1), wu_in(S0, F0, F1), wu_arm(A, T1, T2, K0, K1), wu_block, ( B == none -> F2 = F1, K = K1 ; wu_arm(B, F1, F2, K1, K), wu_block ),
@@ -258,6 +270,7 @@ wu_s(gnu_asm(_, X), S0, S, K, K) :- !, wu_asm(X, S0, S).
 wu_s(typedef(_, _), S, S, K, K) :- !.
 wu_s(empty, S, S, K, K) :- !.
 wu_s(X, S0, S, K, K) :- wu_e(X, S0, S).
+wu_ret(S) :- ( nb_current('$wx_self', N), N \== none -> nb_getval('$wx_rets', Rs), nb_setval('$wx_rets', [S|Rs]) ; true ).   % (wx_recursion/2)
 wu_ln(L) :- ( integer(L) -> nb_setval('$wx_ln', L) ; true ).
 wu_is([], S, S, K, K).
 wu_is([I|Is], S0, S, K0, K) :- ( S0 == dead, \+ wu_labelled(I) -> S1 = dead, K1 = K0 ; S0 == dead -> wu_s_at(I, S1, K0, K1) ; wu_s(I, S0, S1, K0, K1) ), wu_is(Is, S1, S, K1, K).
@@ -316,7 +329,7 @@ wu_e(comma(A, B), S0, S) :- !, wu_e(A, S0, S1), wu_e(B, S1, S).
 wu_e(cond(C, A, B), S0, S) :- !, nb_getval('$wx_ln', L), wu_edges(C, '?:', L, Ets, Efs), wu_c(C, S0, T0, F0), wu_block, wu_in(S0, T0, T1), wu_in(S0, F0, F1), wu_e(A, T1, T2), wu_block, wu_e(B, F1, F2), wu_block, ( T0 == dead -> wu_out(F2, S) ; F0 == dead -> wu_out(T2, S) ; wu_join(T2, F2, h(Ets, Efs), S) ).
 wu_e(bin(Op, A, B), S0, S) :- memberchk(Op, ['&&', '||']), !, wu_c(bin(Op, A, B), S0, T, F), wu_joins([T, F], dead, S).
 wu_e(stmt_expr(B), S0, S) :- !, nb_getval('$wx_ln', L), wu_s(B, S0, S, k([], []), _), nb_setval('$wx_ln', L).
-wu_e(call(F, As), S0, S) :- !, ( F = id(_) -> S1 = S0 ; wu_e(F, S0, S1) ), wu_args(As, F, 0, S1, S2), ( F = id(N), atom(N), catch(( ccl_declared(N, FT), ccl_noreturn_type(FT) ), _, fail) -> S = dead ; S = S2 ).
+wu_e(call(F, As), S0, S) :- !, ( F = id(_) -> S1 = S0 ; wu_e(F, S0, S1) ), wu_args(As, F, 0, S1, S20), ( F = id(FN), nb_current('$wx_self', Me), FN == Me -> wu_set(S20, '$self', i, S2) ; S2 = S20 ), ( F = id(N), atom(N), catch(( ccl_declared(N, FT), ccl_noreturn_type(FT) ), _, fail) -> S = dead ; S = S2 ).
 wu_e(init(Is), S0, S) :- !, wu_items(Is, S0, S).
 wu_e(compound_lit(_, I), S0, S) :- !, wu_e(I, S0, S).
 wu_e(E, S0, S) :- is_list(E), !, wu_l(E, S0, S).
@@ -345,3 +358,166 @@ wu_branches([], _, _, _, _).
 wu_branches([b(K, BL, T)|Bs], N, L, DL, _) :- ( T == true -> F = false ; F = true ), atomic_list_concat(['remove the \'', K, '\' if its condition is always ', F], W2), ( Bs == [] -> wu_note(N, DL, Nt) ; Nt = [] ),
     wu_word(BL, 'sometimes-uninitialized', ['variable \'', N, '\' is used uninitialized whenever \'', K, '\' condition is ', T], [n(L, 'uninitialized use occurs here'), n(BL, W2)|Nt]), wu_branches(Bs, N, L, DL, no).
 wu_word(L, G, Ps, Ns) :- ( wx_on(G) -> atomic_list_concat(Ps, W), atomic_list_concat([' [-W', G, ']'], Fl), ir_warn_at(L, held(W, Fl, Ns)) ; true ).
+%% ---- THE QUALIFIERS OF A RETURN TYPE (clang's diagnoseRedundantReturnTypeQualifiers, `const int f(void);'): of each function type that the
+%% program writes, at the first qualifier's line, but one that a typedef gives
+wx_item(function(L, _, RT, N, Ps, _, _)) :- atom(N), !, ( ck_library_fn(N) -> true ; ir_dep_file(L, ( wx_ret_quals(L, RT), wx_type_quals(L, Ps) )) ).
+wx_item(declaration(L, _, B, Vs)) :- !, ( member(var(N, _, _), Vs), atom(N), ck_library_fn(N) -> true ; ir_dep_file(L, wx_quals(L, B, Vs)) ).
+wx_item(declare(L, B)) :- !, ir_dep_file(L, wx_quals(L, B, [])).
+wx_item(typedef(L, Vs)) :- !, ( member(var(N, _, _), Vs), atom(N), ck_library_fn(N) -> true ; ir_dep_file(L, wx_quals(L, none, Vs)) ).
+wx_item(_).
+wx_quals(L, B, Vs) :- wx_on('ignored-qualifiers'), !, ( B = base(_, _), ck_sub_term(member(_, _, _), B) -> findall(MT, ( ck_sub_term(M, B), compound(M), M = member(MT, _, _) ), MTs), forall(member(MT, MTs), wx_type_quals(L, MT)) ; true ), forall(member(var(_, T, _), Vs), wx_type_quals(L, T)).
+wx_quals(_, _, _).
+wx_type_quals(_, T) :- ( var(T) ; atomic(T) ), !.
+wx_type_quals(L, fn(RT, Ps, _)) :- !, wx_ret_quals(L, RT), wx_type_quals(L, Ps).
+wx_type_quals(L, [X|Xs]) :- !, wx_type_quals(L, X), wx_type_quals(L, Xs).
+wx_type_quals(L, ptr(_, T)) :- !, wx_type_quals(L, T).
+wx_type_quals(L, arr(_, T)) :- !, wx_type_quals(L, T).
+wx_type_quals(L, P) :- ( P = param(T, _) ; P = param(T, _, _) ), !, wx_type_quals(L, T).
+wx_type_quals(_, _).
+wx_ret_quals(L, RT) :- ( wx_on('ignored-qualifiers'), ( RT = base(Q, _) ; RT = ptr(Q, _) ), is_list(Q), findall(W, ( member(W, [const, volatile, restrict, '_Atomic']), memberchk(W, Q), \+ ( W == '_Atomic', wx_atomic_spec(L) ) ), Ws), Ws \== []
+    -> ( member(W0, [const, '__const', '__const__', volatile, '__volatile__', restrict, '__restrict', '_Atomic']), wx_line(L, W0, L1), wx_toks(Ts), memberchk(tok(id, W0, L1), Ts) -> true ; L1 = L ),
+       atomic_list_concat(Ws, ' ', WT), ( Ws = [_] -> S = '\' type qualifier on return type has no effect' ; S = '\' type qualifiers on return type have no effect' ), wx_say(L1, 'ignored-qualifiers', ['\'', WT, S]) ; true ),
+    wx_type_quals(L, RT).
+%% ... `_Atomic(T)' is a specifier and no qualifier
+wx_atomic_spec(L) :- wx_file_toks(Ts), wx_from(Ts, L, Ts1), append(_, [tok(_, '_Atomic', _)|R], Ts1), !, R = [tok(p, '(', _)|_].
+%% ---- AN EXPRESSION'S OWN WORDS, at its lowering
+wx_expr(bin(Op, A, B)) :- memberchk(Op, ['+', '-']), ( wx_null_ptr(A, TA) -> true ; TA = none ), ( wx_null_ptr(B, TB) -> true ; TB = none ), \+ ( TA == none, TB == none ), !,   % arithmetic on a null pointer (checkArithmeticNull's kin)
+    (   Op == '-', ( TA \== none, ( TB \== none ; wx_pointer(B) ) ; TA == none, wx_pointer(A) ) -> forall(( member(T, [TA, TB]), T \== none ), ( nb_getval('$ir_line', L), wu_word(L, 'null-pointer-subtraction', ['performing pointer subtraction with a null pointer has undefined behavior'], []) ))
+    ;   ( TA \== none -> T = TA ; T = TB ), ( Op == '+', T = ptr(_, E), ccl_resolve_type(E, base(_, [char])) -> wx_say1('gnu-null-pointer-arithmetic', ['arithmetic on a null pointer treated as a cast from integer to pointer is a GNU extension'])
+        ;   wx_say1('null-pointer-arithmetic', ['performing pointer arithmetic on a null pointer has undefined behavior']) ) ).
+wx_expr(bin(Op, A, B)) :- memberchk(Op, ['&', '|']), wx_on('bitwise-instead-of-logical'), ir_known_bool(A), ir_known_bool(B), wx_effect(A), wx_effect(B), !, nb_getval('$ir_line', L), atomic_list_concat(['use of bitwise \'', Op, '\' with boolean operands'], W), ir_warn(say(W, ' [-Wbitwise-instead-of-logical]', [n(L, 'cast one or both operands to int to silence this warning')])).
+wx_expr(cast(T, X)) :- wx_on('cast-function-type-mismatch'), ccl_resolve_type(T, ptr(_, F0)), ccl_resolve_type(F0, F), F = fn(_, _, _), ccl_type_of(X, XT), ( ccl_resolve_type(XT, ptr(_, G0)) -> ccl_resolve_type(G0, G) ; ccl_resolve_type(XT, G) ), G = fn(_, _, _), !,
+    ( wx_fn_fits(G, F) -> true ; ( XT = fn(_, _, _) -> ST0 = ptr([], XT) ; ST0 = XT ), ir_type_aka(ST0, ST), ir_type_aka(T, TT), wx_say1('cast-function-type-mismatch', ['cast from \'', ST, '\' to \'', TT, '\' converts to incompatible function type']) ).
+wx_expr(_).
+%% ... clang's __builtin_return_address and __builtin_frame_address of an outer frame
+wx_frame(B, K) :- ( integer(K), K =\= 0 -> wx_say1('frame-address', ['calling \'', B, '\' with a nonzero argument is unsafe']) ; true ).
+wx_say1(G, Ps) :- ( wx_on(G) -> atomic_list_concat(Ps, W), atomic_list_concat([' [-W', G, ']'], Fl), ir_warn(say(W, Fl, [])) ; true ).
+wx_pointer(E) :- ccl_type_of(E, T), ccl_resolve_type(T, R), ( R = ptr(_, _) ; R = arr(_, _) ), !.
+wx_null_ptr(E, R) :- E = cast(T, _), ccl_resolve_type(T, R), R = ptr(_, _), wx_strip(E, X), ( ccl_null_constant(X) -> true ; wx_const_val(X, 0), \+ wx_pointer(X) ), !.
+wx_strip(cast(_, X), Y) :- !, wx_strip(X, Y).
+wx_strip(X, X).
+wx_effect(E) :- ck_sub_term(X, E), compound(X), functor(X, F, _), memberchk(F, [call, assign, preinc, predec, postinc, postdec]), !.
+%% ... two function types that a cast takes for one another (checkCastFunctionType): `void (*)(void)' fits every one, a type of no prototype each
+%% list of parameters, and else the results and the parameters are of one type, two integers of one size or two pointers
+wx_fn_fits(G, F) :- ( member(X, [G, F]), X = fn(R, [], V), \+ ir_variadic(V), V \= q(false, [noproto]), ccl_resolve_type(R, base(_, [void])) -> true
+    ;   G = fn(RG, PG, VG), F = fn(RF, PF, VF), wx_abi_like(RG, RF), ( VG = q(false, [noproto]) -> true ; VF = q(false, [noproto]) -> true ; wx_params_fit(PG, PF, VG, VF) ) ).
+wx_params_fit([], [], _, _) :- !.
+wx_params_fit([], [_|_], VG, _) :- !, ir_variadic(VG).
+wx_params_fit([_|_], [], _, VF) :- !, ir_variadic(VF).
+wx_params_fit([P|Ps], [Q|Qs], VG, VF) :- arg(1, P, TP), arg(1, Q, TQ), wx_abi_like(TP, TQ), wx_params_fit(Ps, Qs, VG, VF).
+wx_abi_like(A, B) :- ccl_resolve_type(A, RA), ccl_resolve_type(B, RB), ( RA = ptr(_, _), RB = ptr(_, _) -> true ; wx_inty(RA), wx_inty(RB) -> ccl_size_of(RA, S), ccl_size_of(RB, S) ; wx_unq(RA, UA), wx_unq(RB, UB), UA == UB ), !.
+wx_inty(R) :- ( ccl_is_integer(R) -> true ; R = base(_, [E]), compound(E), functor(E, enum, _) ).
+wx_unq(base(_, S), base([], S)) :- !.
+wx_unq(T, T).
+%% ... a shift where a truth value stands, `if (a << 1)'
+wx_shl_bool(E) :- ( wx_on('int-in-bool-context'), ccl_type_of(E, T), ccl_resolve_type(T, R), ir_signed(R) -> wx_say1('int-in-bool-context', ['converting the result of \'<<\' to a boolean; did you mean to compare with \'0\'?']) ; true ).
+%% ---- A for WHOSE CONDITION'S VARIABLES THE LOOP CHANGES NOT (clang's CheckForLoopConditionalStatement): a condition of locals and constants alone,
+%% none of them volatile or static, which the condition, the step and the body only read, with no break, return and goto in the body
+wx_loop(L, C, St, B) :- ( wx_on('for-loop-analysis'), C \== none, wx_cond_vars(C, [], Vs0), reverse(Vs0, Vs), Vs \== [], length(Vs, K), \+ ( member(V, Vs), \+ wx_loop_local(V) ), \+ ck_sub_term_of([break, return, goto], B), \+ ( member(V, Vs), member(X, [C, St, B]), wx_changed(V, X) )
+    -> wx_loop_names(K, Vs, Ns), atomic_list_concat(['variable', Ns, ' used in loop condition not modified in loop body'], W), ir_warn_at(L, say(W, ' [-Wfor-loop-analysis]', [])) ; true ).
+ck_sub_term_of(Fs, T) :- ck_sub_term(X, T), nonvar(X), functor(X, F, _), memberchk(F, Fs), !.
+wx_cond_vars(id(N), Vs0, Vs) :- !, atom(N), ( catch(ccl_enum_value(N, _), _, fail) -> Vs = Vs0 ; memberchk(N, Vs0) -> Vs = Vs0 ; Vs = [N|Vs0] ).
+wx_cond_vars(bin(_, A, B), Vs0, Vs) :- !, wx_cond_vars(A, Vs0, Vs1), wx_cond_vars(B, Vs1, Vs).
+wx_cond_vars(cond(A, B, C), Vs0, Vs) :- !, wx_cond_vars(A, Vs0, Vs1), wx_cond_vars(B, Vs1, Vs2), wx_cond_vars(C, Vs2, Vs).
+wx_cond_vars(E, Vs0, Vs) :- E =.. [F, X], memberchk(F, [not, neg, bitnot, pos, paren]), !, wx_cond_vars(X, Vs0, Vs).
+wx_cond_vars(E, Vs, Vs) :- wx_lit(E).
+wx_lit(E) :- compound(E), functor(E, F, 1), memberchk(F, [int, uint, long, ulong, llong, ullong, chr, float, floatf, floatl]).
+wx_loop_local(N) :- ir_lookup(N, loc(R, T)), atom(R), \+ sub_atom(R, 0, 1, _, '@'), \+ ck_sub_term(volatile, T).
+%% ... a use of it that is no read of its value: a step, an assignment, its address and an operand that is not evaluated
+wx_changed(N, T) :- compound(T), !, ( wx_change_of(T, N) -> true ; T =.. [_|Xs], member(X, Xs), wx_changed(N, X) ), !.
+wx_change_of(assign(_, id(M), _), N) :- M == N.
+wx_change_of(T, N) :- T =.. [F, X], memberchk(F, [preinc, predec, postinc, postdec, addr, sizeof, sizeof_expr, alignof_expr]), X = id(M), M == N.
+wx_change_of(var(M, _, _), N) :- M == N.
+wx_change_of(gnu_asm(_, _), _).
+wx_change_of(op(_, _, id(M)), N) :- M == N.
+wx_loop_names(1, [A], T) :- !, atomic_list_concat([' \'', A, '\''], T).
+wx_loop_names(2, [A, B], T) :- !, atomic_list_concat(['s \'', A, '\' and \'', B, '\''], T).
+wx_loop_names(3, [A, B, C], T) :- !, atomic_list_concat(['s \'', A, '\', \'', B, '\', and \'', C, '\''], T).
+wx_loop_names(4, [A, B, C, D], T) :- !, atomic_list_concat(['s \'', A, '\', \'', B, '\', \'', C, '\', and \'', D, '\''], T).
+wx_loop_names(_, _, s).
+%% ---- COMPARISONS THAT TOGETHER FIX THEIR ANSWER (clang's CFGBuilder, checkIncorrectLogicOperator and checkIncorrectEqualityOperator), the function's from
+%% the last to the first: `x > 5 && x < 3', `x != 1 || x != 2', `(x & 4) == 3', and `x | 1' as a truth value
+wx_tauts(Body) :- ( ( wx_on('tautological-overlap-compare') ; wx_on('tautological-bitwise-compare') ) -> wx_ln_walk(Body, 0, _, [], Ws), wx_fn_first(member(t(L, G, W), Ws), wu_word(L, G, [W], [])) ; true ).
+%% ... said before the words that the function holds to its end, as clang builds the function's graph before it says those
+wx_fn_first(M, G) :- nb_current('$ir_warnings', Ws0), nb_current('$wx_fnw', K), length(Ws0, N), D is N - K, D > 0, !, length(New, D), append(New, Old, Ws0), nb_setval('$ir_warnings', Old), forall(M, G), nb_getval('$ir_warnings', Ws1), append(New, Ws1, Ws2), nb_setval('$ir_warnings', Ws2).
+wx_fn_first(M, G) :- forall(M, G).
+wx_ln_walk(T, L, L, Ws, Ws) :- ( var(T) ; atomic(T) ), !.
+wx_ln_walk(T, L0, L, Ws0, Ws) :- T =.. [F|Xs], ( memberchk(F, [expr, return, if, while, do, for, switch, declaration]), Xs = [L1|_], integer(L1) -> true ; L1 = L0 ),
+    ( catch(wx_taut(T, G, W), _, fail) -> Ws1 = [t(L1, G, W)|Ws0] ; Ws1 = Ws0 ),
+    ( memberchk(F, [if, while]), Xs = [_, C|_], catch(wx_or_true(C), _, fail) -> Ws2 = [t(L1, 'tautological-bitwise-compare', 'bitwise or with non-zero value always evaluates to true')|Ws1] ; Ws2 = Ws1 ), wx_ln_walks(Xs, L1, L, Ws2, Ws).
+wx_ln_walks([], L, L, Ws, Ws).
+wx_ln_walks([X|Xs], L0, L, Ws0, Ws) :- wx_ln_walk(X, L0, L1, Ws0, Ws1), wx_ln_walks(Xs, L1, L, Ws1, Ws).
+wx_or_true(bin('|', A, B)) :- ( wx_int_lit(A, V, _) ; wx_int_lit(B, V, _) ), V =\= 0, !.
+wx_taut(bin(Op, A, B), 'tautological-overlap-compare', W) :- memberchk(Op, ['&&', '||']), wx_cmp_lit(A, OA, XA, KA, TA), wx_cmp_lit(B, OB, XB, KB, TB), XA == XB, TA == TB, !, wx_lit_span(TA, Lo, Hi), Mid is min(KA, KB) + 1, Vs = [Lo, KA, Mid, KB, Hi],
+    findall(RA-RB, ( member(V, Vs), ( wx_cmp(OA, V, KA) -> RA = t ; RA = f ), ( wx_cmp(OB, V, KB) -> RB = t ; RB = f ) ), Rs), memberchk(t-_, Rs), memberchk(f-_, Rs), memberchk(_-t, Rs), memberchk(_-f, Rs),
+    (   Op == '&&' -> \+ memberchk(t-t, Rs), W = 'non-overlapping comparisons always evaluate to false' ; \+ memberchk(f-f, Rs), W = 'overlapping comparisons always evaluate to true' ).
+wx_taut(bin(Op, A, B), 'tautological-bitwise-compare', W) :- memberchk(Op, ['==', '!=']), ( wx_int_lit(A, K, _), X = B ; wx_int_lit(B, K, _), X = A ), !, wx_strip_paren(X, bin(BO, P, Q)), ( wx_int_lit(P, M, _) -> true ; wx_int_lit(Q, M, _) ),
+    ( BO == '&' -> K /\ M =\= K ; BO == '|' -> K \/ M =\= K ), ( Op == '==' -> R = false ; R = true ), atom_concat('bitwise comparison always evaluates to ', R, W).
+wx_strip_paren(paren(X), Y) :- !, wx_strip_paren(X, Y).
+wx_strip_paren(X, X).
+wx_cmp_lit(E0, Op, X, K, T) :- wx_strip_paren(E0, bin(O, A, B)), memberchk(O-O1, ['<'-'>', '>'-'<', '<='-'>=', '>='-'<=', '=='-'==', '!='-'!=']), ( wx_int_lit(B, K, T) -> Op = O, X = A ; wx_int_lit(A, K, T), Op = O1, X = B ), wx_plain_operand(X).
+wx_plain_operand(id(_)).
+wx_plain_operand(member(X, _)) :- wx_plain_operand(X).
+wx_plain_operand(arrow(X, _)) :- wx_plain_operand(X).
+wx_int_lit(E, V, T) :- ( E = neg(E1) -> wx_int_lit(E1, V1, T), V is -V1 ; wx_strip_paren(E, E1), E \== E1 -> wx_int_lit(E1, V, T) ; E = id(N) -> atom(N), catch(ccl_enum_value(N, V), _, fail), T = int ; compound(E), E =.. [T0, V], memberchk(T0-T, [int-int, chr-int, uint-uint, long-long, ulong-ulong]) ), integer(V).
+wx_lit_span(int, -2147483648, 2147483647).
+wx_lit_span(uint, 0, 4294967295).
+wx_lit_span(long, -1152921504606846976, 1152921504606846975).
+wx_lit_span(ulong, 0, 1152921504606846975).
+wx_cmp('<', A, B) :- A < B.
+wx_cmp('>', A, B) :- A > B.
+wx_cmp('<=', A, B) :- A =< B.
+wx_cmp('>=', A, B) :- A >= B.
+wx_cmp('==', A, B) :- A =:= B.
+wx_cmp('!=', A, B) :- A =\= B.
+%% ---- A FUNCTION THAT CALLS ITSELF ON EACH OF ITS PATHS (clang's checkRecursiveFunction): the walk of the paths of wx_uninit/1, with a name that
+%% the call stores in; every return that a path reaches, and the body's end, comes after such a call
+wx_recursion(N, Body) :- ( wx_on('infinite-recursion'), atom(N), ck_sub_term(C, Body), nonvar(C), C = call(id(M), _), M == N, \+ ck_sub_term_of([label, goto, gnu_asm], Body)
+    ->  nb_setval('$wx_uses', []), nb_setval('$wx_blk', 0), nb_setval('$wx_ln', 0), nb_setval('$wx_mute', 1), nb_setval('$wx_key', 0), nb_setval('$wx_sw', none), nb_setval('$wx_self', N), nb_setval('$wx_rets', []),
+        ( wu_s(Body, l([v('$self', 0-0, u)]), S, k([], []), _) -> true ; S = l([v('$self', 0-0, u)]) ), nb_setval('$wx_self', none), nb_getval('$wx_rets', Rs0), findall(R, ( member(X, [S|Rs0]), X \== dead, wu_get(X, '$self', R) ), Rs),
+        ( Rs \== [], \+ ( member(R, Rs), R \== i ) -> wx_body_line(N, L), wx_say(L, 'infinite-recursion', ['all paths through this function will call itself']) ; true )
+    ;   true ).
+wx_body_line(_, L) :- nb_getval('$ir_fn_line', FL), wx_file_toks(Ts), wx_from(Ts, FL, Ts1), wx_open_brace(Ts1, 0, L), !.
+wx_body_line(_, L) :- nb_getval('$ir_fn_line', L).
+wx_from([tok(K, V, L)|Ts], FL, Ts1) :- ( integer(L), L >= FL -> Ts1 = [tok(K, V, L)|Ts] ; wx_from(Ts, FL, Ts1) ).
+wx_open_brace([tok(p, P, L0)|Ts], D, L) :- !, ( memberchk(P, ['(', '[']) -> D1 is D + 1, wx_open_brace(Ts, D1, L) ; memberchk(P, [')', ']']) -> D1 is D - 1, wx_open_brace(Ts, D1, L) ; P == '{', D =:= 0 -> L = L0 ; wx_open_brace(Ts, D, L) ).
+wx_open_brace([_|Ts], D, L) :- wx_open_brace(Ts, D, L).
+wx_file_toks(Ts) :- wx_src(Q), ( nb_current('$wx_ftoks', t(Q, Ts0)) -> Ts = Ts0 ; catch(dr_file_tokens(Q, Ts), _, Ts = []), nb_setval('$wx_ftoks', t(Q, Ts)) ).
+%% ---- A STATEMENT THAT STANDS UNDER A BODY WITH NO BRACES AND IS NOT PART OF IT (clang's MisleadingIndentationChecker): the keyword, the body's first
+%% token and the next statement's each first on its line, the last two at one column past the keyword's, and no directive between them.
+%% Found over the file's tokens as the function's lowering begins, each said where the next statement is lowered
+wx_indents(_) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, K) ; K = 0 ), nb_setval('$wx_fnw', K), fail.
+wx_indents(_) :- ( wx_on('misleading-indentation'), nb_getval('$ir_fn_line', FL), wx_file_toks(Ts), wx_from(Ts, FL, Ts1), wx_body_toks(Ts1, Ts2) -> findall(m(N, S, K), wx_mis(Ts2, FL, N, S, K), Ms), nb_setval('$wx_mis', Ms) ; nb_setval('$wx_mis', []) ).
+wx_body_toks([tok(p, '{', _)|Ts], Bs) :- !, wx_upto_close(Ts, 1, Bs).
+wx_body_toks([_|Ts], Bs) :- wx_body_toks(Ts, Bs).
+wx_upto_close([T|Ts], D, Bs) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Bs = [T] ; Bs = [T|Bs1], wx_upto_close(Ts, D1, Bs1) ).
+wx_mis([tok(K0, V, L)|Ts], PL, N, S, K) :- ( memberchk(V, [if, for, while, else]), K0 \== str, L > PL, wx_mis_body(V, Ts, B), B = [tok(BK, BV, BL)|_], \+ ( BK == p, BV == '{' ), BL > L, wx_skip(B, [tok(NK, NV, NL), T2|_]), \+ ( NK == p, memberchk(NV, [';', '}']) ), V \== else ; fail ),
+    \+ ( T2 = tok(p, ':', _), NK \== p ), wx_first_col(BL, B, CB), wx_first_col(NL, [tok(NK, NV, NL)], CN), CB =:= CN, wx_first_col(L, [tok(K0, V, L)], CS), CB > CS, \+ wx_directive_in(L, NL), N = NL, S = L, K = V.
+wx_mis([tok(_, else, L)|Ts], PL, N, S, else) :- L > PL, Ts = [tok(BK, BV, BL)|_], \+ ( BK == p, BV == '{' ), BL > L, wx_skip(Ts, [tok(NK, NV, NL), T2|_]), \+ ( NK == p, memberchk(NV, [';', '}']) ), \+ ( T2 = tok(p, ':', _), NK \== p ),
+    wx_first_col(BL, Ts, CB), wx_first_col(NL, [tok(NK, NV, NL)], CN), CB =:= CN, wx_first_col(L, [tok(id, else, L)], CS), CB > CS, \+ wx_directive_in(L, NL), N = NL, S = L.
+wx_mis([tok(_, _, L)|Ts], _, N, S, K) :- wx_mis(Ts, L, N, S, K).
+wx_mis_body(_, [tok(p, '(', _)|Ts], B) :- wx_past_paren(Ts, 1, B).
+wx_past_paren([T|Ts], D, B) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> B = Ts ; wx_past_paren(Ts, D1, B) ).
+%% ... past one statement
+wx_skip([tok(p, '{', _)|Ts], R) :- !, wx_upto_close(Ts, 1, Bs), append(Bs, R, Ts).
+wx_skip([tok(_, if, _)|Ts], R) :- !, wx_mis_body(if, Ts, B), wx_skip(B, R1), ( R1 = [tok(_, else, _)|R2] -> wx_skip(R2, R) ; R = R1 ).
+wx_skip([tok(_, W, _)|Ts], R) :- memberchk(W, [for, while, switch]), !, wx_mis_body(W, Ts, B), wx_skip(B, R).
+wx_skip([tok(_, do, _)|Ts], R) :- !, wx_skip(Ts, [tok(_, while, _)|R1]), wx_skip_semi(R1, 0, R).
+wx_skip(Ts, R) :- wx_skip_semi(Ts, 0, R).
+wx_skip_semi([tok(p, P, _)|Ts], D, R) :- !, ( P == ';', D =:= 0 -> R = Ts ; memberchk(P, ['(', '[', '{']) -> D1 is D + 1, wx_skip_semi(Ts, D1, R) ; memberchk(P, [')', ']', '}']) -> D > 0, D1 is D - 1, wx_skip_semi(Ts, D1, R) ; wx_skip_semi(Ts, D, R) ).
+wx_skip_semi([_|Ts], D, R) :- wx_skip_semi(Ts, D, R).
+%% ... the column of a line's first token, which the token is: its indentation in the file's text, a tab to the next eighth column
+wx_first_col(L, [tok(_, _, L)|_], C) :- wx_src(F), dr_file_lines(F, Ls), nth1(L, Ls, S), string_codes(S, Cs), wx_col(Cs, 1, C), wx_line_first(L).
+wx_col([32|Cs], C0, C) :- !, C1 is C0 + 1, wx_col(Cs, C1, C).
+wx_col([9|Cs], C0, C) :- !, C1 is ((C0 - 1) // 8 + 1) * 8 + 1, wx_col(Cs, C1, C).
+wx_col([C1|_], C, C) :- \+ memberchk(C1, [0'#, 0'/]).
+wx_line_first(_).
+wx_directive_in(L, N) :- wx_src(F), dr_file_lines(F, Ls), L1 is L + 1, between(L1, N, I), nth1(I, Ls, S), string_codes(S, Cs), pp_ws(Cs, [0'#|_]), !.
+%% ... at a statement: the word of its line, once
+wx_at_stmt(S) :- nb_current('$wx_mis', Ms), Ms \== [], compound(S), arg(1, S, L), integer(L), select(m(L, SL, K), Ms, Ms1), !, nb_setval('$wx_mis', Ms1), atomic_list_concat(['misleading indentation; statement is not part of the previous \'', K, '\''], W), ir_warn_at(L, say(W, ' [-Wmisleading-indentation]', [n(SL, 'previous statement is here')])).
+wx_at_stmt(_).
+%% ---- A #pragma THAT CLANG DOES NOT KNOW, `unknown pragma ignored': its names and those of its two spaces of names, as clang 23 answers them
+wx_known_pragma([W|_]) :- memberchk(W, [pack, weak, unroll, nounroll, unroll_and_jam, nounroll_and_jam, ms_struct, redefine_extname, unused, message, region, endregion, mark, align, options, comment, float_control, omp, acc, push_macro, pop_macro, once]), !.
+wx_known_pragma(['STDC'|_]).
+wx_known_pragma(['GCC', W]) :- memberchk(W, [unroll, dependency, visibility, warning, error, poison, system_header, diagnostic]), !.
+wx_known_pragma([clang, W]) :- memberchk(W, [loop, section, optimize, fp, attribute, assume_nonnull, arc_cf_code_audited, deprecated, restrict_expansion, final, max_tokens_here, max_tokens_total, unsafe_buffer_usage, '__debug', poison, dependency, system_header, diagnostic]).

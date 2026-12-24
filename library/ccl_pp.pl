@@ -1092,7 +1092,7 @@ pp_strip([X|Xs], [T|Ts]) :- pp_unwrap(X, T, _), pp_strip(Xs, Ts).
 %% (0.209, 0.210)
 pp_toks(_, [], Ls, Ls, Out, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
-    pp_unwrap(X, T, HS),
+    pp_unwrap(X, T, HS), ( T = tok(id, '_Pragma', PL), nb_current('$dr_wextra', yes), M \== marks, pp_pragma_text(Xs, PCs) -> ( pp_unknown_pragma(PCs, PL, scratch) -> true ; true ) ; true ),
     (   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_bad(Xs, Ls, L, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_message(Xs, Ls, L, Out0, Out1) -> true ; pp_scratch(2), M \== marks, pp_pragma_pack_str(Xs, As) -> pp_pack_seen(As, L), Out0 = [tok(pragma, pack(As), L)|Out1] ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out1] ; M \== marks, \+ nb_current('$pp_spelled_out', yes), pp_pragma_decl_str(Xs, DP) -> pp_dst_note(DP), Out0 = [tok(pragma, DP, L)|Out1] ; M \== marks, nb_current('$pp_spelled_out', yes), pp_pragma_other(Xs, A) -> Out0 = [tok(pragma, raw(A), L)|Out1] ; ( M \== marks, pp_pragma_diag_str(Xs, Ds) -> pp_diag_pragma(Ds, L) ; true ), Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
@@ -1206,6 +1206,7 @@ pp_pragma_diag_str([X1, X2, X3|_], R) :- pp_unwrap(X1, tok(p, '(', _), _), pp_un
 pp_pragma_unescape([92, C|Cs], [C|Ds]) :- memberchk(C, [0'", 92]), !, pp_pragma_unescape(Cs, Ds).
 pp_pragma_unescape([C|Cs], [C|Ds]) :- pp_pragma_unescape(Cs, Ds).
 pp_pragma_unescape([], []).
+pp_pragma_text([X1, X2, X3|_], Cs) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs0), pp_pragma_unescape(Cs0, Cs).
 pp_pragma_weak_str([X1, X2, X3|_], Wk) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_weak_words(Cs, Wk).   % `_Pragma("weak X")', GCC's weak pragma's token (1.6.88), where it was dropped
 pp_pragma_str_codes(tok(str, Cs, _), Cs) :- !.
 pp_pragma_str_codes(tok(lit, A, _), Cs) :- atom(A), atom_codes(A, [0'"|Cs0]), append(Cs, [0'"], Cs0).   % a text line's literal as written
@@ -1613,6 +1614,7 @@ pp_directive_(endif, _, _, L, Ls, Ls, Out, Out) :- !, pp_cond_branch(endif, L), 
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas, which clang reads): `pack(N)', `pack()', `pack(push)',
 %% `pack(push, N)' and `pack(pop)' are a token of their own, `tok(pragma, pack(Args), L)', which the reader's pass before its
 %% parse turns into the struct's mark (ccl_pack_pass/2) and -E spells back as the directive; it was dropped with every pragma
+pp_directive_(pragma, Rest, _, L, _, _, _, _) :- nb_current('$dr_wextra', yes), pp_unknown_pragma(Rest, L, no), fail.   % (1.6.214)
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(pack, W), pp_pack_args(R2, As), !, pp_pack_seen(As, L), Out0 = [tok(pragma, pack(As), L)|Out].
 %% ... clang's `#pragma push_macro("N")' and `#pragma pop_macro("N")' (1.6.82; GCC's manual, Push/Pop Macro Pragmas): the first
 %% keeps N's definition, or that it has none, on a stack of the run's, and the second puts the last one kept back, defined or
@@ -1667,6 +1669,12 @@ pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- memberchk(D, [ident, sccs]), p
 pp_directive_(D, _, _, L, Ls, Ls, Out, Out) :- ( atom(D), D \== '', \+ memberchk(D, [warning, ident, sccs, import, cocolog, error, embed]) -> pp_dir_refuse(L, ['invalid preprocessing directive']) ; true ).   % warning, ident, an empty #: nothing; another word, clang's words (1.6.85)
 %% A `#pragma STDC' THAT IS NONE (1.6.204; C17 6.10.6/2, clang's handlers of FP_CONTRACT, FENV_ACCESS, CX_LIMITED_RANGE and FENV_ROUND):
 %% clang's warnings of the switch that is none of ON, OFF and DEFAULT, of the rounding mode and of another name; each was taken with no word
+%% -Wunknown-pragmas (1.6.214; clang's PragmaHandler): a #pragma or a _Pragma of a name that clang has no handler of, `unknown pragma ignored' where a flag
+%% asks for it (library(ccl_wextra), wx_known_pragma/1)
+pp_unknown_pragma(Rest, L, Sc) :- pp_says(F), pp_ws(Rest, R1), pp_word(R1, W1, R2), atom_codes(A1, W1), pp_ws(R2, R3), pp_word(R3, W2, _), atom_codes(A2, W2), ( memberchk(A1, ['GCC', clang]) -> Ws = [A1, A2] ; Ws = [A1] ),
+    \+ wx_known_pragma(Ws), wx_on('unknown-pragmas'),
+    ( Sc == scratch -> ( nb_current('$pp_scratch', N0), integer(N0) -> N is N0 + 2 ; N = none ), ( nb_current('$pp_warnings', PWs) -> true ; PWs = [] ), nb_setval('$pp_warnings', [warning(F, L, 'unknown pragma ignored', ' [-Wunknown-pragmas]', scratch(N))|PWs]), pp_e_chain_note(F)
+    ; pp_warn(F, L, ['unknown pragma ignored'], ' [-Wunknown-pragmas]') ).
 pp_stdc_fault(R0, M, Fl) :- pp_ws(R0, R1), pp_word(R1, W, R2), atom_codes(N, W), pp_ws(R2, R3), pp_word(R3, S, _), atom_codes(Sw, S),
     (   memberchk(N, ['FP_CONTRACT', 'FENV_ACCESS', 'CX_LIMITED_RANGE']) -> \+ memberchk(Sw, ['ON', 'OFF', 'DEFAULT']), M = 'expected \'ON\' or \'OFF\' or \'DEFAULT\' in pragma', Fl = ' [-Wunknown-pragmas]'
     ;   N == 'FENV_ROUND' -> \+ memberchk(Sw, ['FE_DOWNWARD', 'FE_TONEAREST', 'FE_TOWARDZERO', 'FE_UPWARD', 'FE_TONEARESTFROMZERO', 'FE_DYNAMIC']), S \== [], M = 'invalid or unsupported rounding mode in \'#pragma STDC FENV_ROUND\' - ignored', Fl = ' [-Wignored-pragmas]'
@@ -2223,7 +2231,8 @@ pp_rawl_need(out, P, Cs) :- !, ( memberchk(47, Cs), memberchk(42, Cs) -> true ; 
 pp_rawl_need(_, _, _).
 pp_rawc([], St, St1, _, _, Ms, Ms) :- !, ( ( St == in ; St = raw(_) ) -> St1 = St ; St1 = out ).
 pp_rawc([92|R], St, St, _, Len, Ms, Ms0) :- St \== in, St \= raw(_), pp_all_blank(R), !,
-    ( R == [] -> Ms = Ms0 ; length(R, N), C is Len - N, Ms = [m(C, 'backslash and newline separated by space', ' [-Wbackslash-newline-escape]')|Ms0] ).
+    ( R == [], St == lc, nb_current('$dr_wextra', yes), wx_on(comment) -> Ms = [m(Len, 'multi-line // comment', ' [-Wcomment]')|Ms0]   % a line comment that goes on, where a flag asks (1.6.214)
+    ; R == [] -> Ms = Ms0 ; length(R, N), C is Len - N, Ms = [m(C, 'backslash and newline separated by space', ' [-Wbackslash-newline-escape]')|Ms0] ).
 pp_rawc(Cs, out, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc_out(Cs, St1, Tri, Len, Ms, Ms0).
 pp_rawc(Cs, in, St1, Tri, Len, Ms, Ms0) :- !, pp_rawc_in(Cs, St1, Tri, Len, Ms, Ms0).
 pp_rawc(Cs, raw(Cl), St1, Tri, Len, Ms, Ms0) :- !, ( once(( append(_, T0, Cs), append(Cl, R1, T0) )) -> pp_rawc(R1, out, St1, Tri, Len, Ms, Ms0) ; St1 = raw(Cl), Ms = Ms0 ).   % a raw string's lines to the one that ends it (1.6.196): `/*' in it is none

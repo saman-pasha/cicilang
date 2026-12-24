@@ -2796,6 +2796,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-dumpversion`, `-print-resource-dir` and the other questions answer and exit; `-Wp,` and `-Xpreprocessor` hand their words
   to the command, `-Wp,-D_FORTIFY_SOURCE=2` a macro where it did nothing; GNU's long spellings and `@FILE`, an argument file,
   are read. Fixture topics `drvlink`, `fwords`. (1.6.214)
+- -H, -E's -dD AND -dI, AND -save-temps (1.6.214): `-H` lists each header that the run enters on the standard error, its depth in dots before the name
+  that its lookup made, `.. ./inc/c.h` (`dr_hier/2`, `pp_hier_note/5`: a run of -E's ahead of the build, so that the list stands before the
+  words; -include's files say none); `-dD` leaves the #define and #undef lines in -E's text, the predefined macros ahead in the order of
+  clang's <built-in> buffer and the command line's after them, and `-dI` the #include lines (`pp_dd/5`, `pp_dd_predef/1`); `-save-temps`,
+  `=cwd` and `=obj` keep the build's steps, `m.i` (`m.ii`), `m.s` and `m.o`, the IR as LLVM's text `m.ll` where clang keeps its bitcode
+  `m.bc` (`dr_save_temps/5`). Each was refused by name. Fixture topics `savet`, `hier`. (1.6.214)
 - A HEADER GIVEN AS THE INPUT IS CHECKED AND PREPROCESSED (1.6.214; `dr_header_ext/1`): `-fsyntax-only x.h`, `-E`, `-MM` and
   `-ast-dump` read it as a file of the command's language, clang's c-header, with no `#pragma once in main file`; it was
   `unknown kind of file`. A build of one is a precompiled header, refused by name. Fixture topic `hdrin`. (1.6.214)
@@ -3265,6 +3271,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   read (`pp_cond_word`; `pp_defined_body/3` spells `defined(X)`). (0.43)
 - A header that is one `#ifndef X ... #endif` is guarded (`pp_note_guard/2`): included again with X defined, it is
   nothing. `#pragma once` likewise; nesting past 120 is nothing. Why: the SDK includes `sys/cdefs.h` ten times. (M5)
+- ... FOUND PAST THE COMMENTS AND THE BLANK LINES AROUND IT (1.6.214; clang's MultipleIncludeOpt): the first directive `#ifndef X` or `#if !defined(X)`, its
+  #endif the last thing of the file and no #else at its depth, the file by its absolute path. A file's text ends in a newline, an empty
+  line after the #endif, and no guard was found: each guarded header was run again, its text all skipped. (1.6.214)
 - In a header's run an `#include` (literal, or through the macros) is preprocessed in place; a `.pl` is passed on as
   `tok(pp, ...)`; one found nowhere is nothing. `#include_next` searches past the includer's directory. `#pragma` is
   nothing but `once`, GCC's `pack`, clang's `push_macro` and `pop_macro` and GCC's `error` (1.6.82, below);
@@ -22359,6 +22368,12 @@ in the first topic (The ccllib gate).
 - A static local is `@fn.name.K = internal global` (`ir_static_locals/1`), or `internal thread_local global`. A
   `thread_local` global is `thread_local global` (`ir_tls/1`). `linkonce` storage is `linkonce_odr global` for a
   global and `define linkonce_odr` for a function. (M2b, 0.35, 0.93)
+- AN OBJECT IS IN SCOPE IN ITS OWN INITIALIZER (1.6.214; C17 6.2.1/7, [basic.scope.pdecl]/1): a static local is bound to its symbol before its
+  initializer is lowered (`ir_static_locals/1`), so that `static int n = sizeof n;` and `static void *p = &p;` build, which were `use of
+  undeclared identifier`; and C++'s declaration whose initializer names it is declared before the initializer is asked for a narrowing
+  (`N b = { &b, sizeof b };`, whose size no type gave). Fixture topic `selfname`. (1.6.214)
+- A FLOATING LITERAL OF A SUFFIX UNDER A CAST TO AN INTEGER TYPE is a constant expression as one of none is (C17 6.6/6;
+  `ccl_nonice_operand/1`): `static char b[(int) 3.5L];` had the word of a fold. Fixture topic `foldcast`. (1.6.214)
 - AN `extern` OBJECT WITH AN INITIALIZER AT FILE SCOPE IS ITS DEFINITION (1.6.7; C17 6.9.2/1, [basic.def]/2;
   `ir_globals/2`): `extern int w = 4;` is `@w = global i32 4`, as clang has it -- it was no global, and a use of it an
   undefined symbol at the link; an `extern` declaration with no initializer names another unit's object still.
@@ -25867,6 +25882,22 @@ in the first topic (The ccllib gate).
   no branch, as in clang, and a function with a label or a setjmp says none. A declaration whose lines hold `unused`, `maybe_unused` or `used`, a macro's too, says
   none (`wx_note_attrs/1`), and such a file is not kept in the store. A list whose braces a macro writes, a compound literal's list and
   C++ say none of these yet. Fixture topics `wunused`, `wsign`, `winit`, `wself`, `wuninit`, `wprec`, `wstrz`. (1.6.214)
+- ... AND THE SMALLER WORDS OF -Wall AND -Wextra IN C (1.6.214; library/ccl_wextra.pl): `'const' type qualifier on return type has no effect` of
+  each function type that the program writes, but one that a typedef gives (`wx_item/1`, `wx_quals/3`); arithmetic on a null pointer, a
+  char pointer's plus an integer GNU's idiom, and a subtraction with one, held to the function's end; a cast between function types that do
+  not fit, by checkCastFunctionType's rule (`wx_fn_fits/2`); `use of bitwise '&' with boolean operands` where both have effects; a shift as a
+  truth value; `for` whose condition's locals nothing in it changes (`wx_loop/4`); a function each of whose paths calls it, by the walk of
+  the paths of `wx_uninit/1` over a name that the call stores in (`wx_recursion/2`); a statement under a body with no braces that stands at its
+  column (`wx_indents/1`, over the file's tokens and its lines' indentation, found as the function's lowering begins); comparisons that
+  together fix their answer, `x > 5 && x < 3` and `(x & 4) == 3`, the function's from the last to the first and before the words that it
+  holds (`wx_tauts/1`, `wx_fn_first/2`); a #pragma or a _Pragma that clang has no handler of (`pp_unknown_pragma/3`); a line comment that a
+  backslash continues; and an outer frame's builtin. A name that _Generic holds is used, though the read has taken its choice
+  (`wx_in_generic/1`). Fixture topics `wquals`, `wnull`, `wmisc`, `wtaut`, `wprag`, `wcomment`. (1.6.214)
+- THE WORDS OF THE UNIT'S END (1.6.214; `w(uend(W), File, Line)`): the unused names of the file and of its own headers -- a header's variables and
+  inline functions none, as clang has it --, and, on by default, A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (`ir_undef_internals/1`,
+  clang's checkUndefinedButUsed): `function 'f' has internal linkage but is not defined` at its first declaration with the note `used here`, by
+  the order of the first uses that are evaluated. After an error none of them is said. The link's error alone told of it. Fixture topic
+  `wundef`. (1.6.214)
 
 ## Time and memory
 
@@ -28740,7 +28771,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
 - A `-f` or `-m` flag that changes nothing here and `-pedantic` are accepted and ignored (owner's rule: clang's arguments, no
   new flags); what is refused by name is -m32's kin, the sanitizers, -fno-elide-constructors, -fms-compatibility, a precompiled
-  header, -save-temps, -###, -H, -dD and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
+  header, --coverage, -### and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
   container of borrows): a result tie names one parameter, so a function that returns a container of two parameters'

@@ -71,8 +71,8 @@ exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=generic+crypto+nosha2
 exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv9-a+nosve2+sve2-aes
 exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8.6-a+nobf16+sve2-sha3+nosha3
 exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8.2-a+sve2+nosve
-exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=cortex-a53+noneon
-exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8-a+neon
+exts|f|exts3.c|--target=aarch64-linux-gnu -mcpu=cortex-a53+noneon
+exts|f|exts2.c|--target=aarch64-linux-gnu -march=armv8-a+neon
 exts|w|exts1.c|-mavx2 -mno-avx
 exts|w|exts1.c|-mno-popcnt -msse4.2
 exts|w|exts1.c|-mpopcnt -msse4.2 -mno-sse4.2
@@ -112,3 +112,23 @@ wuninit|l|wuninit3.c|-Wsometimes-uninitialized
 wprec|l|wprec1.c|-Wall
 wprec|l|wprec1.c|
 wstrz|l|wstrz1.c|-Wextra
+savet|r|savet1.c|-save-temps=obj -dD
+savet|r|savet1.c|-save-temps=obj -dD -DSV_CMD=3 -O1
+hier|w|savet1.c|-H
+wquals|l|wquals1.c|-Wall -Wextra
+wnull|l|wnull1.c|-Wextra
+wmisc|l|wmisc1.c|-Wall -Wextra
+wundef|l|wundef1.c|
+wundef|l|wundef1.c|-Wall
+wunused|l|wunused3.c|-Wall
+wprag|l|wprag1.c|-Wall
+wprag|l|wprag1.c|
+wtaut|l|wtaut1.c|-Wall
+wtaut|l|wtaut1.c|
+foldcast|l|foldcast1.c|
+selfname|r|selfname1.c|
+selfname|r|selfname1.cpp|
+wcomment|l|wcomment1.c|-Wall
+wcomment|l|wcomment1.c|
+wunused|l|wunused4.c|-Wall
+wunused|l|wunused5.c|-Wall -Wextra
