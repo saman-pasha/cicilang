@@ -526,6 +526,8 @@ cpp_ns_type_name(base(_, Ss), N) :- is_list(Ss), member(S, Ss), compound(S), ( S
 cpp_ns_lacks(P, N, Q) :- nb_current('$cpp_in_lib', no), atom(N), cpp_ns_only(P), findall(S, ( member(S, P), S \== global ), NP), NP \== [], \+ ( catch('$cpp_ns_alias'(Al), _, fail), member(S1, NP), memberchk(S1, Al) ),
     catch('$cpp_ns_has'(_, N), _, fail), findall(R, ( '$cpp_ns_has'(R, _), append(_, NP, R) ), Rs0), sort(Rs0, Rs), Rs = [_|_], \+ ( member(R1, Rs), ( '$cpp_ns_has'(R1, N) ; '$cpp_ns_open'(R1) ) ), \+ '$cpp_ns_open'(NP), \+ catch(cpp_ns_key(P, N, _), _, fail),
     findall(Q0, '$cpp_ns_has'(Q0, N), Qs), ( memberchk([], Qs) -> Q = [] ; Qs = [Q|_] ), !.
+%% ... and the global namespace, `::f(3)' where a namespace alone has the name, unkeyed: nothing else of the program or of a header has it
+cpp_ns_lacks([global], N, Q) :- nb_current('$cpp_in_lib', no), atom(N), catch('$cpp_ns_has'(_, N), _, fail), \+ '$cpp_ns_has'([], N), \+ '$cpp_ns_open'([]), findall(R, '$cpp_ns_has'(R, N), Rs), Rs = [Q], \+ catch(cpp_ns_key(Q, N, _), _, fail), !.
 %% a name QUALIFIED by a namespace whose items were indexed apart (above): `__function::__value_func<...>'
 cpp_ns_key(Path, N, K) :- Path \== c, findall(S, ( member(S, Path), atom(S), S \== global ), NP), length(NP, Len), between(0, Len, J), L1 is Len - J, L1 > 0, cpp_last_n(NP, L1, Sfx), atomic_list_concat(Sfx, '.', Ns),   % the path's SUFFIXES, longest first (0.112: a collided name's key may be longer than its innermost namespace)
     atomic_list_concat([Ns, '.', N], K), ( cpp_hdr_item(K, _) -> true ; catch('$cpp_ns_own'(K), _, fail) ), !.   % a header's key, or the program's own (cpp_ns_resolve)

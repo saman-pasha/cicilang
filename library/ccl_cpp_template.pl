@@ -269,6 +269,10 @@ cpp_type(base(Q, [decltype(E)]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = non
     ( cpp_decltype_of(E1, T0) -> cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
 cpp_type(base(Q, [builtin_type(N, Args)]), T) :- !, cpp_builtin_type(N, Args, T0), cpp_merge_quals(Q, T0, T).
 cpp_type(base(_, [typedef(scoped(Path, N))]), _) :- memberchk(nonclass(A), Path), !, cpp_refuse(0, no_member_type(A, N)).   % a type has no member types (cpp_subst_path)
+%% ... NOR HAS AN ENUMERATION (1.6.214; [temp.deduct.general]/8): `op::h(E1)' over `template <class X, class = typename X::type> int h(X)' beside `int h(int)' took
+%% the template, with no word, and `typename X::type r(X)' was `not lowered yet: instance_refused('r.E',unknown_type(type))': the segment that an enumeration's name is
+%% may name an enumerator, and a type never
+cpp_type(base(_, [typedef(scoped([X], N))]), _) :- atom(X), atom(N), X \== global, cpp_enum_named(X), \+ cpp_ns_only([X]), !, cpp_refuse(0, no_member_type(X, N)).
 cpp_type(base(Q, [typedef(scoped(Path, N))]), base(Q, [typedef(N)])) :- atom(N), ccl_typedef_of(N, D), cpp_self_typedef(N, D), !.   % ... AND A NAME WHOSE FLATTENED FORM IS ITS OWN DEFINITION IS LEFT ALONE, without the hook and without the trace (0.64's self-typedef, from the flattened side): libc++'s type_info writes `typedef __type_info_implementations::__impl __impl' over a NAMESPACE, and the namespace flattening makes that `typedef __impl __impl' -- asked once per member of the class, it printed 139,393 flattens and took the machine's memory
 cpp_type(base(Q, [typedef(scoped(Path, N))]), T) :- atom(N), !,
     ( nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(flatten(Path, N, in(W))),   % std::string: the namespace flattens (a class the resolver missed flattens too -- the trace tells)
@@ -346,6 +350,7 @@ cpp_type(fn(R0, Ps0, V0), fn(R, Ps, V)) :- !, cpp_type(R0, R), cpp_plain_params(
 cpp_type(memptr(C0, Q, T0), memptr(C, Q, T)) :- !,
     ( cpp_type(base([], [typedef(C0)]), base(_, [typedef(C1)])), atom(C1) -> C = C1 ; C = C0 ), cpp_type(T0, T).
 cpp_type(T, T).
+cpp_enum_named(X) :- catch(once(ccl_resolve_type(base([], [typedef(X)]), base(_, [S]))), _, fail), compound(S), ( S = enum(_, _) ; S = enum_class(_, _) ), !.
 %% A CLASS TEMPLATE'S INSTANCE THAT IS NAMED BEHIND A POINTER OR A REFERENCE NEED NOT BE COMPLETE (1.6.172; [temp.inst]/2: the
 %% instance is made where a complete type is asked, and a pointer's or a reference's target asks none): in the program's code a
 %% refusal of the instance's body leaves its name, with no class behind it, as a class that is declared only has -- `struct H {

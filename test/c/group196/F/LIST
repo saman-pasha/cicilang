@@ -379,3 +379,10 @@ tmplsub|w|tmplsub3.cpp|
 tmplsub|w|tmplsub4.cpp|
 overset|w|overset10.cpp|
 xvalue|r|xvalue7.cpp|
+enumcycle|r|enumcycle1.cpp|
+tmplsub|r|tmplsub5.cpp|
+tmplsub|r|tmplsub6.cpp|
+tmplsub|r|tmplsub7.cpp|
+tmplsub|w|tmplsub8.cpp|
+nslack|r|nslack4.cpp|
+nslack|w|nslack5.cpp|
