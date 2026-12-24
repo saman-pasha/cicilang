@@ -112,7 +112,7 @@ ccl_ir_units(Units00, IR) :-
     ir_cpp_trace(phase(lowering)),
     ( ( ir_units(Units), ir_items(Drains) ) -> true ; ir_fail(phase(lowering)) ),
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
-    ( ( ccl_lang(cpp) ; nb_current('$ir_errs', yes) ) -> true ; ir_undef_internals(Units0), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
+    ( ( ccl_lang(cpp) ; nb_current('$ir_errs', yes) ) -> true ; ir_undef_internals(Units0, Units), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
     ir_cpp_trace(phase(assemble)),
     ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR), ( ccl_lang(cpp) -> ir_ce_file, ir_tdefs, ir_inst_owns ; true ).
 
@@ -121,11 +121,12 @@ ir_mv_units(Us0, Us) :- nb_setval('$ir_mv_on', no), nb_setval('$ccl_mv_names', [
     ( ir_ut_own_item(Us0, none, _, I), ccl_mv_marked(I) -> ccl_mv_units(Us0, Us), ( Us == Us0 -> true ; nb_setval('$ir_mv_on', yes) ) ; Us = Us0 ).
 %% A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (1.6.214; clang's checkUndefinedButUsed, -Wundefined-internal and -Wundefined-inline, on by default):
 %% `function 'f' has internal linkage but is not defined' and `inline function 'f' is not defined' at its first declaration, by the order of their first uses
-%% that are evaluated, with the note `used here'; the link's error alone said it. C's
-ir_undef_internals(Us) :- findall(d(N, S, P, L), ( ir_ut_own_item(Us, none, P, declaration(L, S, _, Vs)), memberchk(S, [static, inline]), member(var(N, T, _), Vs), atom(N), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ ccl_gattr_of(T, weakref(_)), \+ ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, ifunc(_)) ), Ds0), Ds0 \== [],
-    findall(D, ( member(D, Ds0), D = d(N, S, _, _), \+ ( ir_ut_own_item(Us, none, _, I), ( I = function(_, _, _, N, _, _, B), B \== none ; S == inline, I = declaration(_, S1, _, Vs1), S1 \== inline, member(var(N, _, _), Vs1) ) ) ), Ds), Ds \== [], !,
-    findall(N, member(d(N, _, _, _), Ds), Ns0), sort(Ns0, Ns), findall(U, ( ir_ut_own_item(Us, none, P, I), ir_first_uses(I, Ns, L0, N), U = u(N, P, L0) ), Us1), ir_undef_say(Us1, Ds, []).
-ir_undef_internals(_).
+%% that are evaluated, with the note `used here'; the link's error alone said it. C's. One that a library header defines is defined,
+%% <byteswap.h>'s __bswap_16 declared again: its definition stands in the lowering's units (ir_header_defs/2), Us1
+ir_undef_internals(Us, Us1) :- findall(d(N, S, P, L), ( ir_ut_own_item(Us, none, P, declaration(L, S, _, Vs)), memberchk(S, [static, inline]), member(var(N, T, _), Vs), atom(N), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ ccl_gattr_of(T, weakref(_)), \+ ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, ifunc(_)) ), Ds0), Ds0 \== [],
+    findall(D, ( member(D, Ds0), D = d(N, S, _, _), \+ ( ir_ut_own_item(Us, none, _, I), ( I = function(_, _, _, N, _, _, B), B \== none ; S == inline, I = declaration(_, S1, _, Vs1), S1 \== inline, member(var(N, _, _), Vs1) ) ), \+ ( member(unit(Is), Us1), member(function(_, _, _, N, _, _, B1), Is), B1 \== none ) ), Ds), Ds \== [], !,
+    findall(N, member(d(N, _, _, _), Ds), Ns0), sort(Ns0, Ns), findall(U, ( ir_ut_own_item(Us, none, P, I), ir_first_uses(I, Ns, L0, N), U = u(N, P, L0) ), Us2), ir_undef_say(Us2, Ds, []).
+ir_undef_internals(_, _).
 ir_undef_say([], _, _).
 ir_undef_say([u(N, P, L)|Us], Ds, Seen) :- ( memberchk(N, Seen) -> true ; memberchk(d(N, S, DP, DL), Ds) -> ( S == static -> atomic_list_concat(['function \'', N, '\' has internal linkage but is not defined'], W), Fl = ' [-Wundefined-internal]' ; atomic_list_concat(['inline function \'', N, '\' is not defined'], W), Fl = ' [-Wundefined-inline]' ),
       ( P == none -> nb_getval('$ccl_src_file', PF) ; PF = P ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_warnings', [w(uend(say(W, Fl, [n(PF, L, 'used here')])), DP, DL)|Ws]) ; true ), ir_undef_say(Us, Ds, [N|Seen]).

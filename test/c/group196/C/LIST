@@ -378,3 +378,4 @@ fnspec|r|fnspec1.cpp|
 fnspec|r|fnspec2.cpp|
 enumcall|r|enumcall1.cpp|
 enumcall|r|enumcall2.cpp|
+undefhdr|w|undefhdr1.c|
