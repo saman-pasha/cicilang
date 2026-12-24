@@ -72,8 +72,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `llvm@N`, libc++'s library under the keg's `lib/c++`, the hints are `brew install`, the SDK is a line of its own (the
   first of `ccl_sdk_dirs/1`'s directories with a `stdio.h`, with macOS's version and the SDK's for Apple's clang), and
   the cross gate is a skip line. (0.223, 0.224)
-- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 3.78.21 `3c30c7e`,
-  Cicili 3.3.0 `3ba2ca4`, ZiguratIP 1.0.4 `655fa38` -- the embedded LLVM's major version, which is the C gates' clang's
+- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 4.2.1 `f3a7684`,
+  Cicili 3.3.0 `3ba2ca4`, ZiguratIP 1.2.3 `67dac65` -- the embedded LLVM's major version, which is the C gates' clang's
   too (23 since 1.6.21, 18 before), and the libc++ trees the C++ gates read (18, 21, 22 and 23; the third since 0.227,
   the fourth since 1.6.21). A pin moves in the step that runs the chain over it, and since
   0.259 cocolog is taken at its latest master every time (the owner's rule, `CLAUDE.md`), so that its pin moves in each
@@ -25140,7 +25140,18 @@ in the first topic (The ccllib gate).
   SEMICOLON OR AN ARROW IS WRITTEN IN PARENTHESES, `(public)`, the form that standard Prolog reads as the atom (3.37.0
   does, and 3.62.2: the chain of 0.292). The seven places where such an atom stands before a closing parenthesis (`A0 =
   public )`) are as they were: the report's load took them. (0.290, 0.292)
-- cocolog is at 3.78.21 since 1.6.22 (`3c30c7e`), its latest master after 1.6.21's chain at the user's word ("After the
+- cocolog is at 4.2.1 since 1.6.206 (`f3a7684`), taken at its latest master for the chain that the user asked for,
+  beside ZiguratIP 1.2.3 (`67dac65`); the steps 1.6.192 to 1.6.205 ran on 3.82.1 (`b323c42`), then on 4.0.3
+  (`f395e93`), and no chain ran over the second. What reaches cicilang of 4.x: a program's definition of a library's
+  name is the program's alone, where it joined the library's clauses; a string stays a string across the store; a
+  consult takes out what its file no longer says; 4.0.5 to 4.2.1 and ZiguratIP 1.0.9 to 1.2.3 are the store's: a
+  commit is one write and one sync of `DIR/journal.bin` and stands after a machine's stop, a rollback takes back what
+  goals changed in memory, two sessions that claim one machine are told apart, and a walk of an index is whole beside
+  its writers. cicilang writes one store, the C headers' (`kb_prepare`, `KB.lock`), by asserted clauses, and asks for
+  no commit and no rollback of its own, so its reads answer as before; A STORE WHOSE LAST PROCESS WAS KILLED IS
+  REFUSED BY AN OLDER COCOLOG until this one has opened it, and the store is a cache, taken away by its stamp or by
+  hand. Both modules are built again over it.
+- cocolog was at 3.78.21 from 1.6.22 (`3c30c7e`), its latest master after 1.6.21's chain at the user's word ("After the
   chain pull cocolog, pin"): four commits past 3.78.18, three versions and a document. 3.78.19 holds a task's charge of
   the dead clauses that its calls pass on the task's machine and puts it into the predicate at 64, 3.78.20 turns a
   try at a sweep down with no write barrier where a frame that stands still holds the dead, and 3.78.21 asks the tasks

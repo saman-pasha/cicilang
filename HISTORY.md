@@ -522,6 +522,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.203 | a stage of the whole Not done list (areas B, D), saved while the work goes on, each change named in its entry | probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each as clang or its .expect has it; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.204 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.205 | `#__VA_OPT__(...)` is one string in the driver's own expansion too: test/c/run/stringizevo.c builds again | the fixture and three new lines of area B's list as clang 23 has them, C and C++; three broken copies caught; the gates and the chain follow over it (the owner's word: "Fix test/c/run/stringizevo.c problem then gates and chains on main") |
+| 1.6.206 | cocolog 4.2.1 and ZiguratIP 1.2.3, the latest masters, pinned for the chain that follows | both built by cocolog's installer's steps over clang 23 (ZiguratIP's own tests green), its schema and modules, and this repository's two modules over them; THE GATES AND THE CHAIN RUN OVER THIS COMMIT, their numbers are the next one's |
 
 ## M5 — the C++ mode
 
@@ -40293,3 +40294,14 @@ clang++'s note `expanded from macro`; it never had it.
 
 What was seen of it: the fixture and the three lines as clang 23 has them. The flow gate and the chain run over this
 commit and are the next entry's.
+
+## 1.6.206 — the neighbours for the chain
+
+The owner's rule takes cocolog at its latest master before a step's chain, and seven commits of cocolog and nine of
+ZiguratIP had come since 1.6.196's update: cocolog 4.0.4 to 4.2.1 (`f3a7684`) and ZiguratIP 1.0.9 to 1.2.3 (`67dac65`).
+They are the store's: a commit is one write and one sync of `DIR/journal.bin`, which stands after a machine's stop, a
+rollback takes back what goals changed in the program's memory, two sessions that claim one machine are told apart, and
+a walk of an index is whole beside its writers. What a query of this library answers is as before by their notes; the
+chain says so or not. `RULES.md`'s findings about the neighbours have the record of 4.x.
+
+Nothing else changed: this commit stands before its chain so that the work is not only on the box.
