@@ -26,7 +26,6 @@ instno|f|nofit.c|
 instno|f|threevals.c|
 instno|f|handfree.c|
 instno|f|unknowncall.cpp|
-instno|f|newarray.cpp|
 refs|e|refs.cpp|
 refs|e|refargs.cpp|
 handrec|e|handrec.c|
@@ -68,3 +67,17 @@ opnew|r|opnew.cpp|
 aggthrow|r|aggthrow.cpp|
 aggthrow|r|aggthrow2.cpp|-std=c++20
 held|e|heldthrow.cpp|
+statcls|e|statcls.cpp|
+inlstat|e|inlstat_a.cpp|inlstat_b.cpp
+tlsdrop|e|tlsdrop.c|
+tlsdrop|e|tlsdrop2.cpp|
+tlsdrop|e|tlsunit_a.c|tlsunit_b.c
+newarr|e|newarr.cpp|
+newarr|e|newtrack.cpp|
+nspace|e|nspace.cpp|
+nspace|e|nsctor.cpp|
+nspace|e|nested.cpp|
+refresult|e|refresult.cpp|
+nstmpl|e|nstmpl.cpp|
+nstmpl|e|partial.cpp|
+nstmpl|f|explno.cpp|

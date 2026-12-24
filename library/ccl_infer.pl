@@ -624,6 +624,7 @@ ccl_type_word(arr(int(N), T), W) :- !, ccl_type_word(T, W0), atomic_list_concat(
 ccl_type_word(T, _) :- term_to_atom(T, A), atom_concat('no word for the type ', A, M), ccl_macro_error(M).
 ccl_quals_word([], W, W) :- !.
 ccl_quals_word(Q, W0, W) :- findall(X, ( member(X, [own, const, volatile, restrict, '_Atomic']), memberchk(X, Q) ), Xs), append(Xs, [W0], Ws), atomic_list_concat(Ws, '_', W).
+ccl_specs_word([typedef(scoped(P0, N))], W) :- atom(N), !, ( append([global], P, P0) -> true ; P = P0 ), append(P, [N], Ws), atomic_list_concat(Ws, '__', W).   % a namespace's (1.6.214)
 ccl_specs_word([typedef(N)], N) :- !.
 ccl_specs_word([S], N) :- compound(S), functor(S, F, 2), memberchk(F, [struct, union, enum]), arg(1, S, N), atom(N), !.
 ccl_specs_word(Ss, W) :- msort(Ss, S), ccl_basic_word(S, W), !.
@@ -660,6 +661,7 @@ ccl_resolve_base([S|Ss], Q, base(Q, [S|Ss])) :- atom(S), !.                     
 ccl_resolve_base([typedef('__builtin_va_list')], Q, T) :- !, ccl_va_list_type(Q, T).
 ccl_resolve_base([typedef(N)], Q, T) :- atom(N), ccl_cached_named('$ccl_r:', N, T1, ccl_resolve_typedef(N, T1)), !, ccl_add_quals(Q, T1, T).
 ccl_resolve_base([typedef(N)], Q, T) :- atom(N), ccl_lang(cpp), ccl_tag(N, Ms), !, ccl_tag_type(N, Ms, Q, T).   % C++: a tag's name is a type name; a template-id (a compound) stays as it is
+ccl_resolve_base([typedef(scoped(P, N))], Q, T) :- ccl_lang(cpp), nb_current('$ccl_ns_held', [_|_]), ccl_ns_alias(scoped(P, N), T0), !, ccl_resolve_type(T0, T1), ccl_add_quals(Q, T1, T).   % a namespace's typedef of an instance's type (1.6.214, ccl_ns_alias/2)
 ccl_resolve_base([typedef(scoped([global], N))], Q, T) :- atom(N), ccl_lang(cpp), !, ccl_resolve_base([typedef(N)], Q, T).   % C++: `::N' is the global N, which keeps the bare name (0.201): libc++ 18's `typedef ::timespec __libcpp_timespec_t;' at file scope resolved to nothing, and `std::barrier''s wait met `decltype(__ts.tv_sec)' of no type
 %% typeof(x): the TYPE when a type was written (GNU's, and C23's own), else the expression's -- nothing
 %% resolved it before, so a `typeof' reached the lowering as a specifier it could not take

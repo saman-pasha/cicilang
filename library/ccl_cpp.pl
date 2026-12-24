@@ -94,7 +94,30 @@
 :- use_module(library(ccl_cpp_concept)).
 
 ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units9), cpp_late_end, cpp_slk_units(Units9, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2).   % ... and each template's own text, for its words (1.6.196)
+    catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units9), cpp_late_end, cpp_slk_units(Units9, Units8), cpp_tc_used(Units8, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2).   % ... and each template's own text, for its words (1.6.196)
+%% A MEMBER FUNCTION OF A CLASS TEMPLATE'S CLASS IS DEFINED WHERE THE PROGRAM USES IT ([temp.inst]/4 and /11; 1.6.214): the reader makes the class of a template
+%% over an instance's type whole (library(ccl_syntax)'s ccl_tc_make/6), and `T last() const { return v[len(v) - 1]; }' of a `box<string>' that no code
+%% calls refused the program by the rule of an element that owns. A member function that nothing which is kept names is taken out; an
+%% explicit instantiation keeps each
+cpp_tc_used(Us, Us) :- \+ nb_current('$ccl_tc_made', [_|_]), !.
+cpp_tc_used(Us0, Us) :- nb_getval('$ccl_tc_made', Ds), ( nb_current('$ccl_tc_expl', Xs) -> true ; Xs = [] ),
+    findall(P, ( member(tcm(_, _, F), Ds), atom(F), \+ memberchk(F, Xs), atom_concat(F, '.', P) ), Ps), ccl_nm_open('$cpp_tcu'),
+    findall(N-I, ( member(unit(Is), Us0), cpp_tc_item(Is, I), I = function(_, _, _, N, _, _, _), atom(N), cpp_tc_member(N, Ps) ), Cs),
+    (   Cs == [] -> Us = Us0
+    ;   forall(member(N1-_, Cs), ccl_nm_put('$cpp_tcu', N1, no)),
+        forall(( member(unit(Is1), Us0), cpp_tc_item(Is1, I1), \+ ( I1 = function(_, _, _, N2, _, _, _), atom(N2), ccl_nm_get('$cpp_tcu', N2, _) ) ), cpp_tc_mark(I1, Cs)),
+        findall(unit(Js), ( member(unit(Is2), Us0), cpp_tc_kept(Is2, Js) ), Us) ).
+cpp_tc_item(Is, I) :- member(I0, Is), ( cpp_tc_block(I0, _, Js) -> cpp_tc_item(Js, I) ; I = I0 ).
+cpp_tc_block('$splice'(Js), '$splice', Js) :- is_list(Js).
+cpp_tc_block(namespace(L, N, Js), namespace(L, N), Js) :- is_list(Js).
+cpp_tc_block(extern_c(L, Js), extern_c(L), Js) :- is_list(Js).
+cpp_tc_kept([], []).
+cpp_tc_kept([I0|Is], Js) :- ( cpp_tc_block(I0, H, Bs) -> cpp_tc_kept(Bs, Cs), H =.. HL, append(HL, [Cs], IL), I =.. IL, Js = [I|Js1] ; I0 = function(_, _, _, N, _, _, _), atom(N), ccl_nm_get('$cpp_tcu', N, no) -> Js = Js1 ; Js = [I0|Js1] ), cpp_tc_kept(Is, Js1).
+cpp_tc_member(N, Ps) :- member(P, Ps), sub_atom(N, B, _, _, P), ( B =:= 0 ; B1 is B - 1, sub_atom(N, B1, 1, _, '.') ), !.
+%% ... what a kept item names is kept, and what that names
+cpp_tc_mark(T, Cs) :- atom(T), !, ( ccl_nm_get('$cpp_tcu', T, no) -> ccl_nm_put('$cpp_tcu', T, yes), forall(member(T-I, Cs), cpp_tc_mark_args(I, Cs)) ; true ).
+cpp_tc_mark(T, Cs) :- ( compound(T) -> cpp_tc_mark_args(T, Cs) ; true ).
+cpp_tc_mark_args(T, Cs) :- T =.. [_|As], forall(member(A, As), cpp_tc_mark(A, Cs)).
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
 %% being walked, where clang++ says `use of undeclared identifier 'nope'' at the definition. It is asked of the program's function
