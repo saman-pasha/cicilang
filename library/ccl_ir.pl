@@ -6441,7 +6441,7 @@ ir_call(id(B), [X|Ys], V, RT) :- ccl_elementwise(B, I0, N, K0), length([X|Ys], M
         findall(A, ( member(Vv, Ops), atomic_list_concat([XL, ' ', Vv], A) ), As), atomic_list_concat(As, ', ', AsA),
         ir_fresh(V0), ir_ins([V0, ' = call ', XL, ' @', Name, '(', AsA, Extra, ')']),
         (   Mc > N -> ( ir_vec_ll(XL) -> Z0 = zeroinitializer ; Z0 = 0 ), ir_fresh(Zc), ir_ins([Zc, ' = icmp eq ', XL, ' ', XV, ', ', Z0]),   % clzg's and ctzg's value of a zero
-            ( ir_vec_ll(XL) -> ccl_vector_parts(R1, _, Len1, _), atomic_list_concat(['<', Len1, ' x i1>'], CL) ; CL = i1 ), ir_fresh(V), ir_ins([V, ' = select ', CL, ' ', Zc, ', ', XL, ' ', Fb, ', ', XL, ' ', V0])
+            ( ir_vec_ll(XL) -> ccl_resolve_type(RT, R1), ccl_vector_parts(R1, _, Len1, _), atomic_list_concat(['<', Len1, ' x i1>'], CL) ; CL = i1 ), ir_fresh(V), ir_ins([V, ' = select ', CL, ' ', Zc, ', ', XL, ' ', Fb, ', ', XL, ' ', V0])
         ;   V = V0 ) ).
 %% ... THE ADDITIONS AND SUBTRACTIONS WITH A CARRY (1.6.81; ccl_carry_builtin/3): two steps of `llvm.uadd.with.overflow' or
 %% `llvm.usub.with.overflow', the second over the carry in, and the carry out, either step's, stored, as clang emits them
