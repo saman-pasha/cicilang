@@ -7436,7 +7436,31 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declaration of an object with a drop has a list with two calls or more, each item with a call is made first, in the list's order, dropped where an
   exception leaves, and moved into the object. A braced list assigned to a record that holds instances, `t[1] = {word("y"), row(3, 4)};` over an array
   of them, through a pointer and a reference, is the record's compound literal (`ccl_iop_assign/4`); it was `no owner behind: 't[]'`.
-  `braceitems.cpp`; `test/ccllib/owners2.c` as C++. (1.6.214)
+  AN ASSIGNMENT'S LIST, A RETURN'S, AN ARGUMENT'S AND A CONSTRUCTOR'S INITIALIZER'S are the desugaring's (`cpp_held_list/3`): where two items or more call and
+  one of them owns, each item with a call is a temporary of the statement or an object of the list's own, in the list's order, and the list moves
+  them in when the last is made; a declaration of several objects is one declaration each. `braceitems.cpp`, `throwlists.cpp` (each road with a
+  throw and with none, held to the twin); `test/ccllib/owners2.c` as C++. (1.6.214)
+- **IN C++ A VALUE WITH A DROP THAT A REFERENCE PARAMETER BINDS IS A TEMPORARY OF THE STATEMENT** (1.6.214; [class.temporary]/4; `cpp_drop_temp/3`,
+  `cpp_drop_prvalue/3`, `ccl_drop_known/2`): `int rt(const two &);` and `rt(mk(7));` over `struct two { int k; vector<int> v; };` LEAKED THE OBJECT WITH NO
+  WORD, and so did a braced list's, `rt({1, row(2, 3)})`, and a member function's, a constructor's, an operator's, a pointer's and a template's
+  argument, `gt(row(3, 4))` over `const T &` too. The object is dropped where its full expression ends, the last made first, and where an
+  exception leaves, by a flag that is set where it is made; the safe part reads the flagged drop as the object's (`ck_stmt/3` over `$tf`,
+  `ck_flag_drop/2`). A struct's drop is made before the next function's body, whether the read asks for it or not (`ccl_drops_due/0`), since the
+  desugaring makes no function. The items of a list for a reference to such a struct are made by the members' types, as a value's are: `f({row(1,
+  2), "text"})` was `a borrow stored where it cannot be followed`, and so was `nest{mk(5), "text"}` (`ccl_braced_temp/4`). `reftemps.cpp`. (1.6.214)
+- **A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP LIVES AS LONG AS THE REFERENCE** (1.6.214; [class.temporary]/6; `ccl_autodrop_decl/2`,
+  `ccl_drop_value/2`): `const two &r = mk(2);`, `vector<int> &&q = row(1, 5);` and `const two &e = two{5, row(6, 7)};` leaked the object with no word; it is an object of
+  its own now, dropped where the reference's scope ends. `const auto &r = v;`, `auto &&s = v;`, `const auto w = row(3, 4);` and `const auto *p = &v;`
+  over an instance, or a struct that holds one, have the type in the read (`ccl_inst_auto/2`), where `r[1]` was `subscripted value is not an array, pointer,
+  or vector` and w was never dropped; `auto w = o.make();` of a member function too. A CONST OBJECT of such a struct, `const two f = mk(6);`, was `not
+  lowered yet: autodrop_of(f)` as C++, an array of them `no matching function for call to '__ccl_drop_struct_two'`, and in C a const vector's drop said
+  `passing 'const vector_int *' ... discards qualifiers` of a call that the program did not write (`ir_ptr_warn/4`). `refauto.cpp`, `constdrop.c`. (1.6.214)
+- **THE OBJECT THAT A CALL'S REFERENCE NAMES IS NO COPY OF IT** (1.6.214; [expr.call]/14; `ccl_ref_call/1`, `ccl_call_result/2`): `same(u).v[1]` over `const cnt
+  &same(const cnt &)` and `push(pick(u, w).v, 11)` over `cnt &pick(cnt &, cnt &)`, in a namespace too, WERE BUILT OVER A COPY OF THE OBJECT'S BYTES,
+  DROPPED AFTER THE STATEMENT: the push was lost, and the object's own drop freed the buffer again. `o.cget().v` of a member function that gives a
+  reference was `a value that has a drop, given no name` (`ck_ref_result/1`), and so was a member function's value whose member is read, `o.make().v[0]`,
+  or that is thrown away, `o.make();` (`ccl_itmp_base/2`, `ccl_stmt_of/3`); a class's static member function's result has its type, `hol::glob().v[0]`
+  (`ccl_iop_cpp_fn/3`). `refcalls.cpp`. (1.6.214)
 - **MALLOC'S MEMORY FOR AN INSTANCE'S OBJECT IS ZERO** (1.6.214): `own vector<int> *p = malloc(sizeof *p);`, with a cast
   too, and `malloc(n * sizeof(T))` over a type that holds an instance's object are `calloc`'s (`ccl_heap_zero/3`), since
   no constructor runs over it and the first `len(*p)` read what the heap held. `braces.c`. IN C++ `new vector<int>`,
@@ -9999,7 +10023,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_cond_once/4`, `cpp_expr_once/4`): an expression whose walk registered temporaries becomes a statement expression
   of its own (`cpp_temps_around/5`) -- the temporaries declared, the value kept in `$cv` after a condition's contextual
   conversion to bool, the destructors run, the value last. Refused as `temporary_in_a_loop_condition` from 0.62, now
-  only where the value has no type. `looptemp.cpp`. (0.62, 0.112)
+  only where the value has no type. AN EXCEPTION OUT OF SUCH AN EXPRESSION DESTROYS THEM TOO (1.6.214; [except.ctor]/2): each is flagged where it is
+  built, as a statement's is; `while (f(T(i)) < k)` and `if (f(T(k)))` whose f throws destroyed none, with no word. `looptemp.cpp`,
+  `condtemps.cpp`. (0.62, 0.112, 1.6.214)
 - THE CONDITION OF AN `if` IS A FULL-EXPRESSION ([intro.execution]/5, [stmt.pre]; 0.201; `cpp_if_cond/4` over
   `cpp_temps_around/5`): its temporaries die when its evaluation ends, before a branch runs, as a loop's condition's do;
   they were the whole statement's, destroyed after the branch. A value the inference cannot type leaves them the
@@ -29959,8 +29985,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   member by its copy constructor and an instance has none (1.6.137). A parameter by value is dropped by the callee, where C++
   (Itanium ABI 3.1.2.3) destroys it in the caller at the end of the full expression: a printed drop comes before the caller's next
   output, which ccllib in cicilang++ (phase 0.10) meets.
-- THE ITEMS OF A BRACED LIST WHERE AN EXCEPTION LEAVES (1.6.214; [except.ctor]/3): an assignment's list, a return's and an argument's, `u = {word("z"), row(5,
-  6)};`, and a declaration of several objects leak the items made before the one that throws, with no word; a block's declaration of one object does not.
 - LITERALS' LIMITS (0.263, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.6): `FOO([int; 1, 2])` of a `#define` macro is two
   arguments, as a compound literal is: written `FOO(([int; 1, 2]))`.
 - THE SAFETY RULES OF 0.265 TO 0.267 IN C++, WHAT 1.6.129 LEAVES (`CCLLIB.md`'s phases 0.8 and 0.10): a C fixture with a

@@ -3304,6 +3304,11 @@ ck_stmt(ifce(_, _, RT), St0, St) :- !, ck_stmt(RT, St0, St).                    
 ck_stmt(try(L, Body, Catches), St0, St) :- !, ck_line(L),
     ( Catches = [catch(terminate, _)] -> ck_stmt(Body, St0, StB), StH = St0 ; ck_try_body(Body, St0, StB, StH) ),
     ck_catches(Catches, StH, StB, St).
+%% THE DROP OF A STATEMENT'S TEMPORARY BY ITS CLEANUP FLAG (1.6.214; library(ccl_cpp)'s cpp_drop_temp/3): the flag is set where the
+%% object is made and says that it stands, so the drop runs where the object's owners are held and is none where nothing made it or a
+%% move emptied it -- both roads of the `if' were followed, and the one with no drop was a leak across a call that may throw
+ck_stmt(if(0, id(F), S, none), St0, St) :- St0 = st(_), atom(F), sub_atom(F, 0, _, _, '$tf'), ck_flag_drop(S, V), !,
+    ( ck_own_under(St0, V, Fs0) -> findall(K, ( member(K, Fs0), ck_state(St0, K, KS), KS \== unset ), Fs) ; Fs = [] ), ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).
 ck_stmt(if(L, C, T, E), St0, St) :- !, ck_line(L),
     ( ck_logical(C) -> ck_anchor_addrs(C, St0, St1), ck_cond_walk(C, St1, StThen, StElse) ; ck_cond_expr(C, St0, St1), ck_refine(C, St1, StThen, StElse) ),
     ck_stmt(T, StThen, StT), ( E == none -> StE = StElse ; ck_stmt(E, StElse, StE) ), ck_merge(StT, StE, St).
@@ -3546,6 +3551,9 @@ ck_jump_catcher(for_each(_, _, _, _), _).
 ck_jump_catcher(switch(_, _, _), break).
 %% a switch's label in a statement, none of a switch in it
 ck_inner_label(T) :- compound(T), ( T = case(_, _, _) -> true ; T = default(_, _) -> true ; T = switch(_, _, _) -> fail ; T =.. [_|As], member(A, As), ck_inner_label(A) ), !.
+%% ... the object that a flagged drop ends: an instance's or a struct's that holds ones, its type's drop called over its address
+ck_flag_drop(block(Is), V) :- !, append(_, [S], Is), ck_flag_drop(S, V).
+ck_flag_drop(expr(_, call(id(D), [addr(id(V))])), V) :- atom(V), catch(ccl_declared(V, T), _, fail), ck_type_drop(T, D).
 %% AN OBJECT'S DROP AT AN EXIT (0.262; library(ccl_syntax)'s ccl_autodrop_decl/2): the drop of V ran, so V's own fields
 %% are gone, each live, null, moved or partial -- a move left it null behind (the lowering's `move'), and the drop frees
 %% what is there -- and what borrowed them dangles; an unset one is garbage, refused
@@ -3562,8 +3570,10 @@ ck_frame_holds(Os, R) :- member(K-_, Os), atom(K), ck_key_of(K, R), !.
 %% A CALL'S VALUE THAT HAS A DROP AND NO NAME (0.262): thrown away by an expression statement or a cast to void, or a
 %% member read off it, it would leak, since nothing drops a temporary yet: refused, `dropped_temporary'
 ck_dropped_value(cast(_, E)) :- !, ck_dropped_value(E).
+ck_dropped_value(call(F, _)) :- ck_ref_result(F), !, fail.   % ... nor one that a call's reference names, `same(u).v[0]' over `const bag &same(const bag &)' (1.6.214)
 ck_dropped_value(call(F, As)) :- catch(ccl_type_of(call(F, As), T), _, fail), T \== unknown, ck_type_drop(T, _).
 ck_dropped_value(compound_lit(T, _)) :- ck_type_drop(T, _).   % ... and a compound literal's object (1.6.214), which its block's end does not drop
+ck_ref_result(F) :- ccl_lang(cpp), ( F = id(N), atom(N), catch(ccl_declared(N, fn(R0, _, _)), _, fail) -> R = R0 ; catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(ir_callee_fn(T0, R, _), _, fail) ), ( R = ref(_, _) ; R = rref(_, _) ), !.
 %% NEW MEMORY THROWN AWAY (0.309; found by the probes of <memory.pl>, whose `release(p);' leaked its object): a call that
 %% gives new memory for certain -- an allocator of the C library by its name, C++'s new through the library's allocation
 %% function (ck_lib_allocation/1), a call whose declared result is

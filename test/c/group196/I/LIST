@@ -87,3 +87,9 @@ nspace|r|tdscoped.cpp|
 copythru|f|copythru.c|
 copythru|f|copythru2.c|
 braceitems|e|braceitems.cpp|
+reftemps|e|reftemps.cpp|
+reftemps|e|refauto.cpp|
+reftemps|e|refcalls.cpp|
+reftemps|e|throwlists.cpp|
+reftemps|r|condtemps.cpp|
+reftemps|e|constdrop.c|-Werror
