@@ -2881,6 +2881,7 @@ ir_src_aka(_, T, A) :- ir_type_aka(T, A).
 %% [-Wincompatible-pointer-types-discards-qualifiers]', a `void *''s too; else pointees that differ in their qualifiers below the
 %% first level alone, either way, `discards qualifiers in nested pointer types' -- each built with no word. A null pointer constant
 %% and a function are none of them
+ir_ptr_warn(passing, _, _, ptr(_, base(Q, _))) :- memberchk(dying, Q), !.   % the drop of a const object at its scope's end, a call that the program did not write (1.6.214): `const vector<int> u = row(7, 1);' was `passing 'const vector_int *' ... discards qualifiers' in C, twice
 ir_ptr_warn(Site, E, ET, T) :- ET \== unknown, catch(ir_ptr_warn_kind(E, ET, T, K), _, fail), !,
     (   E = str(_), ccl_literal_bytes(E, NB) -> format(atom(A), 'char[~w]', [NB])   % a string literal by its array's type, `'char[4]''
     ;   catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A)

@@ -2296,10 +2296,10 @@ ccl_note_tags(fn(R, Ps, _)) :- !, ccl_note_tags(R), ccl_note_params(Ps).
 ccl_note_tags(_).
 ccl_note_specs([]).
 ccl_note_specs([S|Ss]) :- ccl_note_spec(S), ccl_note_specs(Ss).
-ccl_note_spec(struct(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
+ccl_note_spec(struct(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms), ccl_drop_due(Tag, Ms) ), ccl_note_members(Ms).
 ccl_note_spec(union(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; ccl_union_tag_ms(Ms, Ms1), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
 ccl_note_spec(enum(Tag, Es)) :- Es \== none, !, b_setval('$ccl_enum_open', []), ( Tag == anon -> true ; ccl_note_tag(Tag, Es) ), ccl_declare_enumerators(Tag, Es).
-ccl_note_spec(class(_, Tag, Bs, Ms)) :- !, ( Bs = [_|_], atom(Tag), \+ nb_current('$ccl_lib_unit', yes) -> ( nb_current('$ccl_based', B0) -> true ; B0 = [] ), nb_setval('$ccl_based', [Tag|B0]) ; true ), ( Tag == anon -> true ; \+ atom(Tag) -> true ; ( Bs \== [], ccl_inst_any, ccl_held_members(Bs, Ms, Ms1) -> true ; Ms1 = Ms ), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
+ccl_note_spec(class(_, Tag, Bs, Ms)) :- !, ( Bs = [_|_], atom(Tag), \+ nb_current('$ccl_lib_unit', yes) -> ccl_promote_bases(Bs), ( nb_current('$ccl_based', B0) -> true ; B0 = [] ), nb_setval('$ccl_based', [Tag|B0]) ; true ), ( Tag == anon -> true ; \+ atom(Tag) -> true ; ( Bs \== [], ccl_inst_any, ccl_held_members(Bs, Ms, Ms1) -> true ; Ms1 = Ms ), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
 ccl_note_spec(enum_class(Tag, Es)) :- Es \== none, !, ccl_note_tag(Tag, Es), ccl_declare_enumerators(Es, 0, none, Tag),   % a scoped enum, marked (0.127)
     findall(K, ( member(enumerator(N, _), Es), member(K, [N, '$t'(N)]) ), Ks0), reverse(Ks0, Ks), ccl_scoped_take(Ks, New), !, ccl_scoped_kept(New, New1), ccl_tab_add_last('$ccl_enums', New1), ( atom(Tag) -> ccl_tab_add_last('$ccl_enums', ['$s'(Tag)-1]) ; true ).   % ... and after the others, as the bulk noter has it (1.6.194)
 ccl_note_spec(_).
@@ -3074,6 +3074,7 @@ ccl_toks_tight(_, tok(p, P, _)) :- memberchk(P, [')', ']', ',', ';', '.', '->'])
 ccl_toks_tight(tok(id, _, _), tok(p, P, _)) :- memberchk(P, ['(', '[', '++', '--']), !.
 ccl_toks_tight(tok(p, P0, _), tok(p, P, _)) :- memberchk(P0, [')', ']']), memberchk(P, ['(', '[']).
 ccl_stmt_of(L, E, S) :- ccl_is_stmt(E), !, ccl_add_lines(L, E, S).
+ccl_stmt_of(L, E, expr(L, X)) :- E = call(F, _), ( F = member(_, _) ; F = arrow(_, _) ; F = scoped(_, _) ), ccl_lang(cpp), ccl_inst_any, ccl_itmp_base(E, '$itmp'(T, _)), !, X = '$itmp_drop'(T, E).   % a member function's value thrown away, whose object has a type here and none after the body (1.6.214)
 ccl_stmt_of(L, E, expr(L, E)).
 ccl_is_stmt('$splice'(_)).
 ccl_is_stmt(T) :- functor(T, F, _), memberchk(F, [block, if, while, do, for, return, break, continue, goto, switch, case, default, label, empty, declaration, typedef, declare, defer]).
@@ -4724,10 +4725,17 @@ ccl_drop_known(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop
 ccl_member_drops(Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop -> forall(member(member(T, _, _), Ms), ignore(ccl_drop_elems(T, id('__ccl_m'), 0, 1, _))) ; true ).
 %% the drop's key, its parameter's type and the struct: a struct by its tag, one of no tag by the typedef that names it,
 %% one of neither by its members (1.6.147)
-ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms),
+ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms), \+ ccl_promoted(Tag, Ms),
     (   Tag \== anon -> Key = struct(Tag), PT = ptr([], base([dying], [struct(Tag, none)]))
     ;   ccl_sdrop_typedef(T, N) -> Key = typedef(N), PT = ptr([], base([dying], [typedef(N)]))
     ;   Key = anon(Ms), PT = ptr([], base([dying], [struct(anon, Ms)])) ).
+%% IN C++ A PLAIN STRUCT THAT THE DESUGARING MAKES A CLASS HAS NO DROP OF THE READ'S (1.6.214; library(ccl_cpp)'s cpp_struct_promotes/2): one with a member of a
+%% class's type, one with a static member and one that a class names as its base have an implicit destructor there, which drops their instances. `struct
+%% pm { P p; vector<int> v; };' over a P with a member function, and `struct base { vector<int> v; }; struct derived : base { };' beside `base b;',
+%% WERE DROPPED BY BOTH, the memory freed twice with no word
+ccl_promoted(Tag, Ms) :- ccl_lang(cpp), ( nb_current('$ccl_promoted', Ts), memberchk(Tag, Ts) -> true ; member(member(T, _, _), Ms), ( ccl_mf_static(T) -> true ; ccl_promoting(T) ) ), !.
+ccl_promoting(arr(_, T)) :- !, ccl_promoting(T).
+ccl_promoting(T) :- T = base(_, [S]), ( S = typedef(_) ; S = struct(_, _) ; S = class(_, _, _, _) ), ( catch(ccl_resolve_type(T, R), _, fail) -> true ; R = T ), ( R = arr(_, _) -> ccl_promoting(R) ; R = base(_, [struct(Tag, Ms)]), is_list(Ms) -> ccl_promoted(Tag, Ms) ; ccl_class_named(T) ).
 ccl_sdrop_typedef(base(_, [typedef(N)]), M) :- atom(N), catch(ccl_typedef_of(N, T1), _, fail), ( T1 = base(_, [struct(anon, _)]) -> M = N ; ccl_sdrop_typedef(T1, M) ).
 %% the struct's drop: the unit's, or made now
 ccl_sdrop(Key, _, _, D) :- nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D0), Is), !, D = D0.
@@ -4821,12 +4829,23 @@ ccl_static_each([V|Vs], L, Base, Is) :-
 %% AN INSTANCE'S OBJECT IS BORN ZERO (0.285): a block's automatic object of ANY instance's type, with a drop or with
 %% none, declared with no initializer is given zero (ccl_born_zero_vars/2) -- C++'s bitset, pair and optional are born
 %% empty as its vector is, and a plain struct of C is born with what its storage held
+%% `const auto &r = v;', `auto &&r = mk();', `const auto w = mk();' AND `const auto *p = &v;' OVER AN INSTANCE HAVE ITS TYPE IN THE READ (1.6.214;
+%% [dcl.type.auto.deduct]): the read left them to the desugaring's deduction, so that `r[1]' was `subscripted value is not an array, pointer,
+%% or vector', and w was never dropped. `auto' and `auto &' alone had theirs (ccl_auto_decl/5)
+ccl_autodrop_decl(D0, D) :- D0 = declaration(_, _, base(_, [auto]), [_|_]), ccl_lang(cpp), ccl_inst_auto(D0, D1), !, ccl_note_item(D1), ccl_autodrop_decl(D1, D).
+%% A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP IS AN OBJECT THAT LIVES AS LONG AS THE REFERENCE (1.6.214; [class.temporary]/6): `const two
+%% &r = mk(2);' over a struct that holds a vector, and `vector<int> &&q = row(1, 5);', leaked the object, with no word
+ccl_autodrop_decl(declaration(L, Sto, Base, [var(N, RT, E)]), '$splice'(Is)) :- compound(E), ( RT = ref(_, _), I = id(X) ; RT = rref(_, _), I = ccast(static, RT, id(X)) ), memberchk(Sto, [none, auto, register]),
+    ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes), ccl_drop_value(E, T), !, ccl_gensym('$rx', X), ccl_base_of(T, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0),
+    ccl_autodrop_decl(D0, D1), ( D1 = '$splice'(Is0) -> true ; Is0 = [D1] ), append(Is0, [declaration(L, Sto, Base, [var(N, RT, I)])], Is).
 %% IN C++ THE ITEMS OF A BRACED LIST THAT OWN ARE OBJECTS OF THEIR OWN UNTIL THE LAST ONE IS MADE (1.6.214; [except.ctor]/3): `two p = {word("a"), row(1, 2)};' over
 %% two members with a drop leaked the first where row throws, since p's drop is registered after p is whole. Each item with a call is made
 %% first, in the list's order, one with a drop dropped where an exception leaves, and moved into p
 ccl_autodrop_decl(declaration(L, Sto, Base, [var(V, T, init(Is))]), '$splice'(Out)) :- ccl_lang(cpp), memberchk(Sto, [none, auto, register]), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes),
     ccl_calls_of(Is, 0, K), K > 1, ccl_autodrop_type(T, _), ccl_held_items(Is, L, Js, Pre, []), member(defer(_, _, _), Pre), !,
     ccl_autodrop_decl(declaration(L, Sto, Base, [var(V, T, init(Js))]), I1), ( I1 = '$splice'(Is1) -> true ; Is1 = [I1] ), append(Pre, Is1, Out).
+ccl_autodrop_decl(declaration(L, Sto, Base, [V, W|Vs]), '$splice'(Out)) :- ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop, member(var(_, T, init(Is)), [V, W|Vs]), ccl_calls_of(Is, 0, K), K > 1, ccl_autodrop_type(T, _), !,   % ... of several declarators, each a declaration of its own
+    ccl_autodrop_decl(declaration(L, Sto, Base, [V]), I1), ccl_tag_ref(Base, Base1), ccl_autodrop_decl(declaration(L, Sto, Base1, [W|Vs]), I2), ( I1 = '$splice'(Is1) -> true ; Is1 = [I1] ), ( I2 = '$splice'(Is2) -> true ; Is2 = [I2] ), append(Is1, Is2, Out).
 ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     memberchk(Sto, [none, auto, register]), Base = base(Q, _),
     \+ memberchk(constexpr, Q), \+ memberchk('_Thread_local', Q), \+ memberchk(thread_local, Q),
@@ -4836,6 +4855,18 @@ ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     ;   Ds \== Ds0, I = declaration(L, Sto, Base, Ds) ), !.
 ccl_autodrop_decl(declaration(_, Sto, Base, Ds), _) :- once(( Sto == static ; ccl_thread_base(Base) )), ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
 ccl_autodrop_decl(I, I).
+%% ... the `auto' of a declaration of instances' objects, references and pointers, each declarator's deduced alike
+ccl_inst_auto(declaration(L, Sto, base(Q, [auto]), Vs0), declaration(L, Sto, base(Q, S), Vs)) :- ccl_inst_any, \+ nb_current('$ccl_lib_unit', yes), \+ memberchk(decltype_auto, Q), \+ ( member(X, Q), compound(X) ), ccl_inst_auto_vars(Vs0, S, Vs).
+ccl_inst_auto_vars([], _, []).
+ccl_inst_auto_vars([var(N, T0, E)|Vs0], S, [var(N, T, E)|Vs]) :- compound(E), E \= init(_), ccl_iop_type_of(E, ET0), ET0 \== unknown, ( ET0 = ref(_, ET) -> true ; ET0 = rref(_, ET) -> true ; ET = ET0 ), ccl_inst_auto_type(T0, ET, E, S, T), ccl_inst_auto_vars(Vs0, S, Vs).
+ccl_inst_auto_type(base(Q, [auto]), ET, _, S, base(Q, S)) :- ccl_inst_auto_spec(ET, _, S).
+ccl_inst_auto_type(ref(RQ, base(Q0, [auto])), ET, _, S, ref(RQ, base(Q, S))) :- ccl_inst_auto_spec(ET, EQ, S), ccl_inst_auto_cv(EQ, Q0, Q).
+ccl_inst_auto_type(rref(RQ, base(Q0, [auto])), ET, E, S, RT) :- ccl_inst_auto_spec(ET, EQ, S), ccl_inst_auto_cv(EQ, Q0, Q), ( ccl_iop_lvalue(E) -> RT = ref(RQ, base(Q, S)) ; RT = rref(RQ, base(Q, S)) ).
+ccl_inst_auto_type(ptr(PQ, base(Q0, [auto])), ET, _, S, ptr(PQ, base(Q, S))) :- catch(ccl_resolve_type(ET, ptr(_, ET1)), _, fail), ccl_inst_auto_spec(ET1, EQ, S), ccl_inst_auto_cv(EQ, Q0, Q).
+ccl_inst_auto_spec(ET, Q, S) :- ET = base(Q, S), ( ccl_iop_inst_type(ET, _) -> true ; ccl_holds_inst(ET) ), !.
+ccl_inst_auto_cv(EQ, Q0, Q) :- ( member(const, EQ), \+ memberchk(const, Q0) -> Q = [const|Q0] ; Q = Q0 ).
+%% ... a call's value, a compound literal or a conditional of two such, of a type that has a drop
+ccl_drop_value(E, T) :- ( E = call(_, _) -> \+ ccl_ref_call(E) ; E = compound_lit(_, _) -> true ; E = cond(_, A, B), ccl_drop_value(A, _), ccl_drop_value(B, _) ), ccl_iop_type_of(E, T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_autodrop_type(T0, _), ccl_strip_quals(T0, T), !.
 %% ... how many items have a call, and the list with each of them made before it
 ccl_calls_of([], K, K).
 ccl_calls_of([item(_, E)|Is], K0, K) :- ( E = init(Js) -> ccl_calls_of(Js, K0, K1) ; ccl_item_calls(E) -> K1 is K0 + 1 ; K1 = K0 ), ccl_calls_of(Is, K1, K).
@@ -5195,8 +5226,11 @@ ccl_itmp_dropped(comma(A, E0), comma(A, E)) :- !, ccl_itmp_dropped(E0, E).
 ccl_itmp_dropped(cond(C, A0, B0), cond(C, A, B)) :- !, ccl_itmp_dropped(A0, A), ccl_itmp_dropped(B0, B).
 ccl_itmp_dropped(E, '$itmp_drop'(T1, E)) :- ccl_itmp_base(E, '$itmp'(T1, _)).
 %% ... and one whose member is read, `mk(4).len', `mb().v[0]', is the full expression's object, as C++'s is (1.6.214)
-ccl_itmp_base(E, '$itmp'(T1, E)) :- ( E = call(_, _) -> true ; E = compound_lit(_, _) ), ccl_inst_any_drop, catch(ccl_type_of(E, T), _, fail), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_autodrop_type(T, _), !, ccl_strip_quals(T, T1).
+ccl_itmp_base(E, '$itmp'(T1, E)) :- ( E = call(_, _) -> \+ ccl_ref_call(E) ; E = compound_lit(_, _) ), ccl_inst_any_drop, ( catch(ccl_type_of(E, T), _, fail), T \== unknown -> true ; ccl_lang(cpp), catch(ccl_iop_type_of(E, T), _, fail), T \== unknown ), T \= ref(_, _), T \= rref(_, _), ccl_autodrop_type(T, _), !, ccl_strip_quals(T, T1).
 ccl_itmp_base(E, E).
+%% ... but the object that a call's reference names is none of the expression's: `same(u).v[1]' over `const cnt &same(const cnt &)' copied u and dropped the copy, u's memory freed twice
+ccl_ref_call(call(F, _)) :- ccl_lang(cpp), ccl_call_result(F, T), ( T = ref(_, _) ; T = rref(_, _) ), !.
+ccl_call_result(F, T) :- ( ccl_ns_fn_result(F, T0) -> true ; ccl_iop_cpp_fn(F, T0, _) -> true ; catch(ccl_type_of(F, FT0), _, fail), FT0 \== unknown, catch(ccl_resolve_type(FT0, FT1), _, fail), ( FT1 = ptr(_, FT2) -> catch(ccl_resolve_type(FT2, FT), _, fail) ; FT = FT1 ), FT = fn(T0, _, _) ), !, T = T0.
 %% ... a member of it that has a drop is moved out where its value is taken, `vector<int> v = mb().v;', '$mv'(Member) until the walk of the
 %% moves (ccl_amv_expr/4): the object's drop would free what the copy holds
 ccl_itmp_member(A, N, X) :- ( A = '$mv'(A0) -> true ; ccl_itmp_base(A, A0) ), M = member(A0, N),
@@ -8842,6 +8876,8 @@ ccl_iop_cpp_type(deref(P), T) :- ccl_iop_type_of(P, PT), ccl_resolve_type(PT, pt
 ccl_iop_cpp_type(arrow(O, N), T) :- atom(N), ccl_iop_type_of(O, PT), PT = ptr(_, OT), ccl_iop_class_members(OT, Ms), memberchk(member(T, N, _), Ms).
 ccl_iop_cpp_fn(id(N), T, Ps) :- atom(N), ccl_fr_find('$ccl_scope', '$lam'(N), lam(T, Ps)), !.
 ccl_iop_cpp_fn(lambda(Cs, _, _, _), T, Ps) :- last(Cs, at(_, K)), nb_current('$ccl_lam_info', Is), memberchk(K-lam(T, Ps), Is), !.
+ccl_iop_cpp_fn(scoped(P, N), T, Ps) :- atom(N), is_list(P), append(P0, [C], P), atom(C), ( P0 == [] -> TN = C ; TN = scoped(P0, C) ), !,   % a class's static member function, `hol::glob().v[0]'
+    ccl_iop_class_members(base([], [typedef(TN)]), Ms), findall(R-Ps1, member(method(_, _, R, N, Ps1, _, _), Ms), [T-Ps]).
 ccl_iop_cpp_fn(F, T, Ps) :- ( F = member(O, N), ccl_iop_type_of(O, OT0) ; F = arrow(O, N), ccl_iop_type_of(O, PT), ccl_resolve_type(PT, ptr(_, OT0)) ), atom(N), !, ( OT0 = ref(_, OT) -> true ; OT0 = rref(_, OT) -> true ; OT = OT0 ),
     ccl_iop_class_members(OT, Ms), findall(R-Ps1, member(method(_, _, R, N, Ps1, _, _), Ms), [T-Ps]).
 ccl_iop_class_members(T, Ms) :- ccl_ns_held(T, Ms), !.
@@ -8864,7 +8900,7 @@ ccl_iop_arg(A, P, Op, N, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) 
     ;   X = A ).
 ccl_iop_step_word('++').   ccl_iop_step_word('--').
 ccl_iop_lvalue(compound_lit(T, _)) :- !, \+ ccl_lang(cpp), \+ catch(ccl_autodrop_type(T, _), _, fail).   % C's compound literal is an lvalue, C++'s a temporary (1.6.214; [expr.type.conv]): `p == (pair<double, long>){1, 2}' was refused as C++ in the words of the reader's own `&'
-ccl_iop_lvalue(call(F, _)) :- !, ccl_lang(cpp), ( ccl_ns_fn_result(F, T) -> true ; ccl_iop_cpp_fn(F, T, _) -> true ; F = id(N), atom(N), catch(ccl_declared(N, fn(T, _, _)), _, fail) ), T = ref(_, _).   % a call whose result is an lvalue reference names an object ([expr.call]/14; 1.6.214): `push(d.get(), 10)' of `vector<int> &get()' WAS BUILT OVER A COPY OF ITS BYTES, dropped after the push, and d's destructor freed the buffer again
+ccl_iop_lvalue(call(F, _)) :- !, ccl_lang(cpp), ccl_call_result(F, T), T = ref(_, _).   % a call whose result is an lvalue reference names an object ([expr.call]/14; 1.6.214): `push(d.get(), 10)' of `vector<int> &get()' WAS BUILT OVER A COPY OF ITS BYTES, dropped after the push, and d's destructor freed the buffer again
 ccl_iop_lvalue(scoped(_, N)) :- !, atom(N), \+ catch(ccl_enum_value(N, _), _, fail).   % a namespace's or a class's object, `push(n::v, 4)' (1.6.214; [expr.prim.id.qual]/3): it was copied into a temporary, whose push the object never saw, and refused
 ccl_iop_lvalue(A) :- functor(A, F, K), memberchk(F/K, [id/1, member/2, arrow/2, index/2, deref/1, '$itmp'/2, '$mv'/1]).
 ccl_iop_fail(Parts) :- atomic_list_concat(Parts, M), ccl_here(F, L), throw(error(macro_error(M, here(F, L)), _)).
@@ -9154,6 +9190,8 @@ ccl_item_values([item(_, V)|Is], [V|Vs]) :- ccl_item_values(Is, Vs).
 %% `__parsed_specifications<_CharT>{.__std_ = __std{...}, ...}' (std::format) stored its first item into the
 %% anonymous union whole, where `__std_' inside it was meant.
 ccl_braced_temp(Spec, _, Is0, compound_lit(base([], [Spec]), I)) :- member(item(Ds, _), Is0), Ds \== [], Ds \== none, !, ccl_here(_, L), ccl_dsg_vars(L, [var(none, base([], [Spec]), init(Is0))], [var(_, _, I)]).
+ccl_braced_temp(Spec, _, Is, compound_lit(T, I)) :- ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes), T = base([], [Spec]), \+ ccl_iop_inst_type(T, _), catch(ccl_autodrop_type(T, _), _, fail), !,   % a struct that holds ones, its items by the members' types (1.6.214): `nest{mc(5), "text"}' over a string was `a borrow stored where it cannot be followed'
+    ( ccl_braced(T, init(Is), I0), I0 = init(_) -> I = I0 ; I = init(Is) ).
 ccl_braced_temp(_, F, Is, braced_temp(call(F, Vs))) :- ccl_item_values(Is, Vs).   % BRACED, to tell it from `T(args)' (reader version 113): a class with an initializer_list constructor takes `T{a, b}' through it FIRST ([over.match.list]); the desugaring decides. The EMPTY list too (reader 224): `T{}' list-initializes, an aggregate by its members, where `T()' value-initializes ([dcl.init.list]/3.4, [dcl.init]/9)
 
 %% a primary is chosen by its token's kind and value: one look, one clause
@@ -9523,6 +9561,7 @@ ccl_fn_type_of(F, Ps) :- ccl_type_of(F, T0), T0 \== unknown, ccl_resolve_type(T0
 %% the argument B0 at a parameter of the type T (1.6.214)
 ccl_of_arg(yes, T, B0, B) :- T \== none, ccl_inst_any, ccl_of_at(T, B0, B), !.
 ccl_of_arg(_, _, B, B).
+ccl_of_at(RT, init(Is), B) :- ( RT = ref(_, T), ccl_const_pointee(T) ; RT = rref(_, T) ), \+ ccl_iop_inst_type(T, _), catch(ccl_autodrop_type(T, _), _, fail), !, ccl_strip_quals(T, T1), ccl_braced(T1, init(Is), B).   % a list for a reference to a struct that holds ones, its items by the members' types as a value's: `f({row(1, 2), "text"})' was `a borrow stored where it cannot be followed'
 ccl_of_at(ref(_, T), B0, '$itmp'(T1, V)) :- !, ccl_const_pointee(T), ccl_iop_inst_type(T, N), ccl_strip_quals(T, T1), ccl_of_new(N, B0, V).
 ccl_of_at(rref(_, T), B0, '$itmp'(T1, V)) :- !, ccl_iop_inst_type(T, N), ccl_strip_quals(T, T1), ccl_of_new(N, B0, V).
 ccl_of_at(T, '$in_place'(Ws, As), B) :- !, ccl_iop_inst_type(T, _), ccl_of_init(T, '$in_place'(Ws, As), B).
@@ -9534,8 +9573,14 @@ ccl_of_new(N, X, V) :- X \= init(_), ( ccl_of_try(N, X, V) -> true ; ccl_iop_ins
 ccl_lit_return(E0, E) :- ( nb_current('$ccl_lit_ret', T0), T0 \== [] -> true ; T0 = none ), ( T0 == '$lam' -> T = none, ccl_lam_result(E0) ; T = T0 ),
     ( ccl_lit_held(E0) -> ccl_lit_resolve(E0, T, E1) ; E1 = E0 ), ( T \== none, ccl_inst_any, T \= ref(_, _), T \= rref(_, _), ccl_of_at(T, E1, E2) -> E = E2 ; E = E1 ).   % `return x;' of an optional<int> function over an int (1.6.214)
 %% the result type of the function whose body is read, for its returns' literals: kept around the body, put back after
-ccl_lit_ret_enter(Ret, Old) :- ( nb_current('$ccl_lit_ret', Old) -> true ; Old = [] ), nb_setval('$ccl_lit_ret', Ret).
+ccl_lit_ret_enter(Ret, Old) :- ccl_drops_due, ( nb_current('$ccl_lit_ret', Old) -> true ; Old = [] ), nb_setval('$ccl_lit_ret', Ret).
 ccl_lit_ret_leave(Old) :- nb_setval('$ccl_lit_ret', Old).
+%% ... the bases that a class names (ccl_promoted/2)
+ccl_promote_bases(Bs) :- findall(B, ( ck_sub_term(X, Bs), nonvar(X), X = typedef(B0), ( B0 = scoped(_, B1) -> B = B1 ; B = B0 ), atom(B) ), Ns), ( Ns \== [] -> ( nb_current('$ccl_promoted', Ts) -> true ; Ts = [] ), append(Ns, Ts, Us), nb_setval('$ccl_promoted', Us) ; true ).
+%% IN C++ THE DROP OF A STRUCT THAT HOLDS INSTANCES IS MADE BY THE NEXT FUNCTION'S BODY, WHETHER THE READ ASKS FOR IT OR NOT (1.6.214): the desugaring drops
+%% the temporaries that it makes, `rt(mk(7));' over `int rt(const two &)', and can make no function; a unit that declared no object of two had none
+ccl_drop_due(Tag, Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes), is_list(Ms), member(member(T, _, _), Ms), ccl_holds_inst(T) -> ( nb_current('$ccl_drops_due', Ts) -> true ; Ts = [] ), nb_setval('$ccl_drops_due', [Tag|Ts]) ; true ).
+ccl_drops_due :- ( nb_current('$ccl_drops_due', Ts), Ts \== [], ccl_lang(cpp) -> forall(member(T, Ts), ignore(catch(ccl_autodrop_type(base([], [struct(T, none)]), _), _, fail))) ; true ).
 %% A LAMBDA'S RESULT (1.6.214): the one written, or the type of its body's first return, noted by the lambda's count in the file;
 %% its body's returns are its own, no enclosing function's -- a literal there took the enclosing function's result type
 ccl_lam_enter(Ret, o(O, R)) :- ( nb_current('$ccl_lit_ret', O) -> true ; O = [] ), ( nb_current('$ccl_lam_ret', R) -> true ; R = none ),

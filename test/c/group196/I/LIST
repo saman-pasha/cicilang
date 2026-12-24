@@ -87,3 +87,11 @@ nspace|r|tdscoped.cpp|
 copythru|f|copythru.c|
 copythru|f|copythru2.c|
 braceitems|e|braceitems.cpp|
+reftemps|e|reftemps.cpp|
+reftemps|e|refauto.cpp|
+reftemps|e|refcalls.cpp|
+reftemps|e|throwlists.cpp|
+reftemps|r|condtemps.cpp|-std=c++20
+reftemps|e|constdrop.c|-Werror
+reftemps|e|constobj.cpp|
+promoted|e|promoted.cpp|

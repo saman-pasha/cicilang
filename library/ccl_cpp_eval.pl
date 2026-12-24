@@ -237,6 +237,7 @@ cpp_eval_stmt(empty, Env, Env, next) :- !.
 cpp_eval_stmt('$value'(E), Env, Env, ret(V)) :- !, cpp_eval_expr(E, Env, V).   % a statement expression's last expression (0.257)
 cpp_eval_stmt(declare(_, _), Env, Env, next) :- !.   % a type a body declares, a local struct's (0.201): its tag is in the table, no effect
 cpp_eval_stmt(eh_cleanup(_, _), Env, Env, next) :- !.   % a constructor's cleanup of what it built (0.201): run only while an exception unwinds, which a constant evaluation never does
+cpp_eval_stmt(eh_drop(_, _), Env, Env, next) :- !.   % ... and its end (1.6.214, cpp_temps_around/5)
 cpp_eval_stmt(try(_, B, _), Env0, Env, R) :- !, cpp_eval_block(B, Env0, Env, R).   % A TRY BLOCK (C++20's P1002; 0.257): its block runs, and a handler never does -- a throw is no step the evaluator takes (C++26's P3068 is not done), so a throw in the block fails the evaluation
 cpp_eval_stmt(static_assert(_, _, _), Env, Env, next) :- !.
 cpp_eval_stmt(using(_, _), Env, Env, next) :- !.   % A USING-DECLARATION OR -DIRECTIVE IN A BODY (1.6.21) names, and does nothing: libc++ 23's __split_buffer swaps by `using std::swap; swap(__begin_, __begin);', and every push_back that grows a vector was no constant (as the check's and the lowering's using(_, _))

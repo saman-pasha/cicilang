@@ -112,12 +112,17 @@ cpp_expr_temps(Ctx, E, E0, Ts) :- nb_getval('$cpp_temps', B), nb_setval('$cpp_te
     (   catch(cpp_full_expr(Ctx, E, E0), X, (nb_setval('$cpp_temps', B), throw(X)))
     ->  nb_getval('$cpp_temps', Ts0), nb_setval('$cpp_temps', B), cpp_temps_named(Ts0, E0, Ts)
     ;   nb_setval('$cpp_temps', B), fail ).
-cpp_temps_around(L, Ts, E0, How, stmt_expr(block(Ss))) :-
-    reverse(Ts, Order), cpp_temp_decls(Order, Ds), findall(C, (member(X, Ts), cpp_temp_dtor(X, C)), Cs),
+%% ... each flagged where it is built and destroyed on unwinding too, as a statement's are (1.6.214; [except.ctor]/2): `if (f(T(1)))' and `while (g(T(i)))'
+%% whose call throws destroyed no temporary, a class's neither
+cpp_temps_around(L, Ts0, E00, How, stmt_expr(block(Ss))) :- ( nb_getval('$cpp_in_lib', no) -> cpp_cond_flags(Ts0, E00, E0, Ts1), cpp_temps_built_order(Ts1, E0, Ts) ; E0 = E00, Ts = Ts0 ),
+    reverse(Ts, Order), cpp_temp_decls(Order, Ds0), findall(C, ( member(X, Ts), cpp_temp_end(X, C) ), Cs0),
+    findall(eh_cleanup(0, block([C])), ( member(X, Order), cpp_temp_flagged(X), cpp_temp_dtor(X, C) ), Es), append(Ds0, Es, Ds),
+    findall(eh_drop(0, block([C])), ( member(X, Ts), cpp_temp_flagged(X), cpp_temp_dtor(X, C) ), Xs), append(Cs0, Xs, Cs),
     (   How == value
     ->  ( ccl_type_of(E0, VT), VT \== unknown -> true ; cpp_refuse(L, temporary_in_a_loop_condition) ), ccl_gensym('$cv', V), ccl_declare(V, VT),
         append(Ds, [declaration(L, none, VT, [var(V, VT, E0)])|Cs], S0), append(S0, [expr(L, id(V))], Ss)
     ;   append(Ds, [expr(L, E0)|Cs], Ss) ).
+cpp_promoted_object(V) :- atom(V), catch('$cpp_promoted'(_), _, fail), catch(ccl_type_of(id(V), T0), _, fail), T0 \== unknown, ccl_unref(T0, T), cpp_elem_class(T, C), '$cpp_promoted'(C), !.
 %% THE CONDITION OF AN `if' IS A FULL-EXPRESSION ([intro.execution]/5, [stmt.pre]; 0.201): its temporaries die when its
 %% evaluation ends, before a branch runs, as a loop's condition's do (cpp_cond_once); they were the whole statement's,
 %% destroyed after the branch. A value the inference cannot type leaves them the statement's, as before.
@@ -171,6 +176,9 @@ cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list
 cpp_cond_copy_arm(X, _, Tx, X, Tx).
 cpp_class_glvalue(X) :- ( cpp_lvalue(X) -> true ; cpp_xvalue_object(X) ).
 cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).   % a friend template's body in its class (0.115; cpp_friend_tmpl_words)
+%% THE READ'S DROP OF AN OBJECT WHOSE STRUCT IS A CLASS HERE IS THE CLASS'S DESTRUCTOR'S (1.6.214, library(ccl_syntax)'s ccl_promoted/2): a struct that a class
+%% names as its base after the function that declares the object, and one with a member of a library's class
+cpp_stmt_(_, defer(_, [M], _), '$splice'([])) :- ( M = '$autodrop'(V) ; M = '$autodrops'(V) ), cpp_promoted_object(V), !.
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_stmt_(Ctx, '$splice'(Is), '$splice'(Js)) :- !, cpp_stmts(Ctx, Is, Js).
 cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(Ctx, Is, Js)).   % A CONSTRUCTOR'S PROLOGUE (0.258, cpp_ctor_body/7): its block's statements, which initialize and assign nothing the program wrote
@@ -359,7 +367,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), L, Inits),
         append([declaration(L, none, T, [var(Tmp, T, none)])|Inits], [expr(L, id(Tmp))], Ss), E0 = stmt_expr(block(Ss))
-    ;   findall(item([], V), member(V, Vs), Items1), cpp_init_convs(Ret, init(Items1), I2), E0 = compound_lit(Ret, I2) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
+    ;   findall(item([], V), member(V, Vs), Items1), cpp_init_convs(Ret, init(Items1), I2), cpp_held_list(Ret, I2, E0) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
     cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
     cpp_stmt_(Ctx, if(L, C, return(L, A), return(L, B)), Out).
@@ -2660,8 +2668,9 @@ cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param
 cpp_copies_([P|Ps], [init(Items)|As], [stmt_expr(block(Ss))|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), ( PT = ref(_, AT0) ; PT = rref(_, AT0) ), catch(ccl_resolve_type(AT0, arr(_, ET0)), _, fail),
     catch(cpp_type(ET0, ET), _, fail), cpp_elem_class(ET, EC), cpp_elem_made(EC), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % the element's type as the desugaring names it: a declared `std::string (&&)[2]' holds the written name
     findall(E2, ( member(item(_, E1), Items), once(cpp_il_item(ET, E1, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss), cpp_copies_(Ps, As, Bs).
-cpp_copies_([P|Ps], [init(Items)|As], [compound_lit(ST, I1)|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
-    cpp_init_convs(ST, init(Items), I1), cpp_copies_(Ps, As, Bs).
+cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
+    cpp_init_convs(ST, init(Items), I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
+cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_drop_temp(PT, A, A1), !, cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,
     cpp_plain_uncopy_check(PT, A),   % a plain struct by value whose copy is deleted (1.6.134)
@@ -2694,6 +2703,29 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
 cpp_copies_([_|Ps], [A|As], [A|Bs]) :- cpp_copies_(Ps, As, Bs).
 cpp_xvalue_arg(ccast(_, rref(_, _), X), X) :- cpp_lvalue(X), !.   % the object an xvalue names: a cast's lvalue operand, else the xvalue itself, whose reference the constructor's parameter binds
 cpp_xvalue_arg(A, A) :- A \= move(_), cpp_xvalue_object(A), !.
+%% A VALUE OF AN INSTANCE OR OF A PLAIN STRUCT THAT HOLDS ONES, BOUND TO A REFERENCE PARAMETER, IS A TEMPORARY OF THE STATEMENT TOO (1.6.214;
+%% [class.temporary]/4): `ref(mk(2));' over `struct two { int k; vector<int> v; };' and `void ref(const two &)', `ref({1, row(2, 3)})', a
+%% member function's, a constructor's and an operator's argument, and a template's `const T &' over a vector<int> leaked the object, with no
+%% word: the read's drop is no destructor of the desugaring's (ccl_drop_known/2), which ends it as a class's now
+cpp_drop_temp(PT, A, A1) :- ccl_inst_any_drop, cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), !, cpp_drop_object(A, A1, _).
+cpp_drop_object(A, comma(assign('=', id(Tmp), A), id(Tmp)), Tmp) :- cpp_drop_prvalue(A, T, D), ccl_global('$cpp_temps', Ts, none), is_list(Ts), ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_setval('$cpp_temps', [tmp(Tmp, T, D)|Ts]).
+cpp_drop_prvalue(compound_lit(T0, _), T, D) :- !, cpp_drop_known(T0, T, D).
+cpp_drop_prvalue(stmt_expr(block(Is)), T, D) :- !, append(_, [expr(_, E)], Is), E = compound_lit(_, _), cpp_drop_prvalue(E, T, D).   % a list whose items are made first (cpp_held_list/3)
+cpp_drop_prvalue(cond(_, A, B), T, D) :- !, cpp_drop_prvalue(A, T, D), cpp_drop_prvalue(B, _, _).
+cpp_drop_prvalue(call(F, _), T, D) :- ( F = id(N), atom(N), ccl_declared(N, fn(R0, _, _)) -> R = R0 ; catch(ccl_type_of(F, T0), _, fail), ir_callee_fn(T0, R, _) ), \+ R = ref(_, _), \+ R = rref(_, _), cpp_drop_known(R, T, D).
+%% ... AND THE ITEMS OF A BRACED LIST THAT OWN, WHERE MORE THAN ONE ITEM CALLS (1.6.214; [except.ctor]/3): each is a temporary of the statement until the
+%% last one is made, and they are moved into the object then; `u = {word("z"), row(9, 6)};', `return {word("mk"), row(k, 2)};' and `show({word("a"),
+%% row(9, 5)});' leaked the first where row throws. Each item with a call is made first, in the list's order. A block's declaration's list has its
+%% objects from the read (ccl_held_items/5)
+cpp_held_list(T, init(Is), stmt_expr(block(Ss))) :- ccl_inst_any_drop, ccl_global('$cpp_temps', Ts, none), is_list(Ts), ccl_calls_of(Is, 0, K), K > 1, cpp_held_owns(Is), cpp_held_items(Is, Js, Ss, [expr(0, compound_lit(T, init(Js)))]), !.
+cpp_held_list(T, I, compound_lit(T, I)).
+cpp_held_owns(Is) :- member(item(_, E), Is), ( E = init(Js) -> is_list(Js), cpp_held_owns(Js) ; cpp_drop_prvalue(E, _, _) ), !.
+cpp_held_items([], [], Ss, Ss).
+cpp_held_items([item(D, E)|Is], [item(D, F)|Js], Ss, Rs) :-
+    ( E = init(Is1) -> is_list(Is1), cpp_held_items(Is1, Js1, Ss, Ss1), F = init(Js1) ; ccl_item_calls(E) -> cpp_held_item(E, F, S), Ss = [S|Ss1] ; F = E, Ss = Ss1 ), cpp_held_items(Is, Js, Ss1, Rs).
+cpp_held_item(E, move(id(Tmp)), expr(0, A)) :- cpp_drop_object(E, comma(A, _), Tmp), !.
+cpp_held_item(E, id(X), declaration(0, none, T, [var(X, T, E)])) :- catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_strip_quals(T0, T), ccl_gensym('$hv', X), ccl_declare(X, T).
+cpp_drop_known(T0, T, D) :- ccl_drop_known(T0, D), ccl_strip_quals(T0, T), !.
 cpp_dtor_prvalue(call(id(F), _), base([], [typedef(C)]), Dtor) :- atom(F), ccl_declared(F, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.
 cpp_dtor_prvalue(call(F, _), base([], [typedef(C)]), Dtor) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), atom(N), ccl_declared(N, fn(_, _, _)) ), catch(( ccl_type_of(F, FT0), ccl_unref(FT0, FT), ccl_resolve_type(FT, FT1) ), _, fail),
     ( FT1 = fn(R, _, _) -> true ; FT1 = ptr(_, FT2), ccl_resolve_type(FT2, fn(R, _, _)) ), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer to a function, a table's slot too (1.6.196)
