@@ -54,7 +54,7 @@ cpp_srcloc_fn_item(T, N, Ps) :- compound(T),
 cpp_srcloc_fn_item(T, N, Ps) :- compound(T), T \= str(_), T \= u8str(_), T =.. [_|As], member(A, As), cpp_srcloc_fn_item(A, N, Ps).
 cpp_srcloc_param(T) :- atom(T), !, memberchk(T, [source_location, '__builtin_source_location', '__builtin_FUNCTION']).
 cpp_srcloc_param(T) :- compound(T), T \= str(_), T \= u8str(_), T =.. [_|As], member(A, As), cpp_srcloc_param(A), !.
-cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
+cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     nb_getval('$cpp_lambdas', K0), K is K0 + 1, nb_setval('$cpp_lambdas', K), cpp_unit_tag(UT), ( UT == '' -> atomic_list_concat(['lambda.', K], Name) ; atomic_list_concat(['lambda.', K, '_', UT], Name) ),   % THE UNIT'S TAG in the name (0.192, cpp_unit_tag/1)
     T = base([], [typedef(Name)]),
     cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs),
@@ -64,8 +64,8 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
-    cpp_lambda_caps_check(Ctx, Caps), nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
-    cpp_lambda_const_check(Caps, Captures, Body),
+    cpp_lambda_caps_check(Ctx, Caps), nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body0, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
+    cpp_lambda_dep_writes(Caps, Ps1, Captures, Body0, Body), cpp_lambda_const_check(Caps, Captures, Body),
     ( ( This = yes(EC) ; This = star(EC) ) -> cpp_note_closure_this(Name, EC) ; true ),
     findall(param(PT, N), ( member(cap(_, N, _), Caps), memberchk(N-How, Captures), cpp_cap_member_type(How, PT) ), InitPs), append(SelfPs, InitPs, RetPs),   % an init-capture's name is in scope where the result is deduced
     (   Ret0 \== none, TPs == [], cpp_auto_result(Ret0) -> cpp_with_fsig(OpSig, cpp_lambda_auto_ret(Ctx, Ret0, RetPs, Body, Ret))   % A WRITTEN `-> auto &&' (`-> auto &', `-> auto') IS DEDUCED AS A FUNCTION'S IS (0.132, [dcl.spec.auto]): kept as written, a caller typed the call by its decayed first return -- join_view's `auto&& __inner = [this]() -> auto&& { ... return *__get_outer(); }();' made a bitwise COPY of the inner vector, bound the reference to it and destroyed it at the scope's end, freeing the vector's own buffer (views::join crashed)
@@ -551,9 +551,19 @@ cpp_init_capture(Ctx, K, E, How) :- cpp_expr(Ctx, E, E1), ( K \== init, cpp_stri
 %% THROUGH a copied pointer (`*p = 1', `p[i] = 1', `p->x = 1') is the pointee's, which a const pointer leaves writable.
 cpp_lambda_const_check(Caps, Captures, Body) :-
     (   memberchk(mutable, Caps) -> true
-    ;   cpp_declared_names(Body, Bound),
-        findall(N, ( member(N-How, Captures), compound(How), functor(How, val, _), \+ memberchk(N, Bound) ), Ns),
+    ;   cpp_const_captures(Captures, Body, Ns),
         (   Ns \== [], cpp_capture_written(Body, Ns, 0, W, L) -> cpp_refuse(L, assign_to_capture(W)) ; true ) ).
+cpp_const_captures(Captures, Body, Ns) :- cpp_declared_names(Body, Bound), findall(N, ( member(N-How, Captures), compound(How), functor(How, val, _), \+ memberchk(N, Bound) ), Ns).
+%% ... a generic lambda's assignment of a value that its own `auto' parameters name is its instance's to say ([temp.res]; 1.6.214): `[n](auto k) { n =
+%% k; }' is no error till it is called, and is one there, with the note of the instance; the write is marked for cpp_expr/3
+cpp_lambda_dep_writes(Caps, Ps, Captures, Body0, Body) :- \+ memberchk(mutable, Caps), findall(N, ( member(P, Ps), P = param(PT, N), atom(N), cpp_has_auto(PT) ), Ds), Ds \== [], cpp_const_captures(Captures, Body0, Ns), Ns \== [], !,
+    cpp_dep_writes(Body0, Ds, Ns, Body).
+cpp_lambda_dep_writes(_, _, _, Body, Body).
+cpp_dep_writes(T, _, _, T) :- ( \+ compound(T) ; T = str(_) ; T = lambda(_, _, _, _) ), !.
+cpp_dep_writes(assign(Op, P0, R), Ds, Ns, assign(Op, '$cap_const'(W), R)) :- cpp_capture_root(P0, N), memberchk(N, Ns), cpp_ids(R, Is), member(I, Is), memberchk(I, Ds), !, ( P0 = id(_) -> W = N ; W = part(N) ).
+cpp_dep_writes(T0, Ds, Ns, T) :- T0 =.. [F|As0], cpp_dep_writes_l(As0, Ds, Ns, As), T =.. [F|As].
+cpp_dep_writes_l([], _, _, []).
+cpp_dep_writes_l([A0|As0], Ds, Ns, [A|As]) :- cpp_dep_writes(A0, Ds, Ns, A), cpp_dep_writes_l(As0, Ds, Ns, As).
 cpp_declared_names(param(_, N), [N]) :- atom(N), !.                            % a nested lambda's parameter hides a capture of its name
 cpp_declared_names(param(_, N, _), [N]) :- atom(N), !.
 cpp_declared_names(var(N, T, I), [N|Ns]) :- atom(N), !, cpp_declared_names(T, N1), cpp_declared_names(I, N2), append(N1, N2, Ns).
@@ -561,14 +571,20 @@ cpp_declared_names(T, Ns) :- compound(T), !, T =.. [_|As], cpp_declared_names_li
 cpp_declared_names(_, []).
 cpp_declared_names_list([], []).
 cpp_declared_names_list([A|As], Ns) :- cpp_declared_names(A, N1), cpp_declared_names_list(As, N2), append(N1, N2, Ns).
+%% ... NOR IS A NESTED LAMBDA'S OWN COPY THE CAPTURE (1.6.214; [expr.prim.lambda.capture]/10): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }'
+%% was refused, a write of the outer closure's n; its initializers are the outer body's
+cpp_capture_written(lambda(Caps, _, _, B), Ns0, L0, W, L) :- is_list(Caps), !,
+    (   cpp_capture_written_args(caps(Caps), Ns0, L0, W, L) -> true
+    ;   findall(N, ( member(N, Ns0), \+ memberchk(cap(val, N), Caps), \+ member(cap(_, N, _), Caps), \+ ( memberchk(cap(default, '='), Caps), \+ memberchk(cap(ref, N), Caps) ) ), Ns), Ns \== [], cpp_capture_written(B, Ns, L0, W, L) ).
 cpp_capture_written(T, Ns, L0, W, L) :- compound(T),
-    (   T = assign(_, Lhs, _), cpp_capture_root(Lhs, N), memberchk(N, Ns) -> ( Lhs = id(_) -> W = N ; W = m(N) ), L = L0   % ... or a member of it
-    ;   ( T = preinc(X) ; T = postinc(X) ; T = predec(X) ; T = postdec(X) ), cpp_capture_root(X, N), memberchk(N, Ns) -> ( X = id(_) -> W = N ; W = m(N) ), L = L0
+    (   T = assign(_, Lhs, _), cpp_capture_root(Lhs, N), memberchk(N, Ns) -> ( Lhs = id(_) -> W = N ; W = part(N) ), L = L0
+    ;   ( T = preinc(X) ; T = postinc(X) ; T = predec(X) ; T = postdec(X) ), cpp_capture_root(X, N), memberchk(N, Ns) -> ( X = id(_) -> W = N ; W = part(N) ), L = L0
     ;   T =.. [_, A1|_], integer(A1) -> cpp_capture_written_args(T, Ns, A1, W, L)       % a statement carries its line first
     ;   cpp_capture_written_args(T, Ns, L0, W, L) ).
 cpp_capture_written_args(T, Ns, L0, W, L) :- T =.. [_|As], member(A, As), cpp_capture_written(A, Ns, L0, W, L), !.
 cpp_capture_root(id(N), N) :- atom(N), !.
 cpp_capture_root(member(X, _), N) :- cpp_capture_root(X, N).
+cpp_capture_root(index(X, _), N) :- cpp_capture_root(X, N), cpp_local(N), \+ ccl_arr_param(N), catch(( ccl_type_of(X, T), ccl_resolve_type(T, arr(_, _)) ), _, fail).   % an array copied whole (1.6.214)
 cpp_cap_member_type(val(CT), CT).
 cpp_cap_member_type(val(CT, _), CT).
 cpp_cap_member_type(ref(CT), ref([], CT)).
@@ -635,7 +651,7 @@ cpp_ret_fault(member(X, M)) :- atom(M), ccl_type_of(X, T0), T0 \== unknown, ccl_
 cpp_ret_fault(_).
 cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv, Why) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E)
-    ->  ( catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), Why = refused(W, Wh) )) -> ( nonvar(Why) -> E1 = E ; Why = E1 ) ; E1 = E, Why = E ),   % traced: the refusal behind a `lambda_result_type' is otherwise silent. UNEVALUATED (0.206): a temporary the return's expression makes is no temporary of the statement the deduction runs in -- `c_api_make(std::out_ptr(up))' destroyed, at its end, an `out_ptr_t' slot that only the deduction of out_ptr's `auto' result had registered, never constructed: a segmentation fault
+    ->  ( catch(cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(Ctx, E, E1))), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), Why = refused(W, Wh) )) -> ( nonvar(Why) -> E1 = E ; Why = E1 ) ; E1 = E, Why = E ),   % traced: the refusal behind a `lambda_result_type' is otherwise silent. UNEVALUATED (0.206): a temporary the return's expression makes is no temporary of the statement the deduction runs in -- `c_api_make(std::out_ptr(up))' destroyed, at its end, an `out_ptr_t' slot that only the deduction of out_ptr's `auto' result had registered, never constructed: a segmentation fault
         ( cpp_lvalue(E1), \+ cpp_xvalue_object(E1) -> Lv = yes ; Lv = no ),   % a member of an xvalue is one (0.121)
         ( cpp_deduced_ret(E1, T), T \== unknown -> ( Mode == keep -> Ret = T ; cpp_decayed(T, Ret) ) ; Ret = none ),   % DECAYED, the top-level qualifiers dropped ([dcl.spec.auto]: `auto' deduces as a by-value parameter; 0.104): `return partial_ordering::equivalent', a static const, made `common_comparison_category_t' a `const partial_ordering' that `is_same_v' told from the plain one
         true
@@ -713,4 +729,4 @@ cpp_enum_in_frame(_).
 cpp_declare_only(Ctx, S) :- ( catch(cpp_rc_off(cpp_stmt(Ctx, S, _)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
-cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object, read_only]) -> true ; W = static_member_use(_) ; W = const_method_member(_) ; W = const_this(_, _) ), !.   % ... a write of a const object's member and a call of one that is not const (1.6.214)
+cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object, read_only]) -> true ; W = static_member_use(_) ; W = assign_to_capture(_) ; W = const_method_member(_) ; W = const_this(_, _) ), !.   % ... a write of a const object's member and a call of one that is not const (1.6.214)

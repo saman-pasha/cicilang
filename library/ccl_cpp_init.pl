@@ -30,6 +30,14 @@ cpp_redeclare_globals([var(N, T0, _)|Vs], [var(_, T, _)|Ws]) :-
 %% ... an object of an unnamed class, whose type the read's table holds with no name (1.6.193, cpp_sco_items/2)
 cpp_anon_class_in(base(_, [C])) :- !, compound(C), ( C = class(_, anon, _, _) -> true ; C = union(_, Ms), is_list(Ms), cpp_union_class_decl(Ms) ).   % ... and a union's with a member function, named or not
 cpp_anon_class_in(T) :- compound(T), ( T = arr(_, X) ; T = ptr(_, X) ), !, cpp_anon_class_in(X).
+%% ... AND A STATIC DATA MEMBER'S DEFINITION OUT OF ITS CLASS (1.6.214; [expr.const]/4, [class.static.data]/4): after `const int S::k = 5;' and
+%% `constexpr O O::less{-1};' the member is a constant as a namespace's object is; `static_assert(S::k == 5)', a bound and a case over one were `static
+%% assertion expression is not an integral constant expression' in every version, the idiom of a class's constants of its own type
+cpp_static_def_const(L, C, Sto, B, N, T, I0, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), I0 \== none, B = base(Q, _), memberchk(const, Q), !,
+    (   cpp_class_of_type(T, TC), cpp_has_ctors(TC)
+    ->  I = I0, ( cpp_agg_usable(B), nb_current('$cpp_ctor_av', av(AV)) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, '$value'(AV), global)), nb_setval('$cpp_cx_seen', yes) ; true )
+    ;   cpp_fold_const_inits(B, Sto, [var(N, T, I0)], [var(N, T, I0)], [var(_, _, I)]), ccl_note_own_constant(declaration(L, Sto, B, [var(N, T, I)])) ).
+cpp_static_def_const(_, _, _, _, _, _, I, I).
 %% A FILE-SCOPE `const' OBJECT INITIALIZED BY A CONSTEXPR CALL TAKES ITS VALUE ([expr.const]; 0.95): `constexpr int N =
 %% twice(21);' reached the lowering as a call in a global's initializer (0.88's cpp_global_const folds such a name
 %% where a CONSTANT is asked for, and the lowering never asks). Only where the fold answers: any other initializer
@@ -72,7 +80,7 @@ cpp_fold_ctor_value(T, C, '$walked'(I), I1) :- !,   % A DIRECT INITIALIZATION'S 
     ;   cpp_walked_temps(I, I9), cpp_fold_ctor_value(T, C, I9, I1) ).
 cpp_fold_ctor_value(T, C, I, I1) :-
     (   I = init(_), cpp_agg_constant(C, I, I0), \+ ( nb_getval('$cpp_in_lib', no), cpp_runtime_init(I0) ) -> I1 = I0   % an aggregate: its braced list completed by the class's defaults (below); where the run time makes an item, the whole object is made before main (1.6.214): `A g{x};' over `struct A { int a; int b = 4; int s(); };' had 0 in g.b, with no word
-    ;   I = init(_), cpp_class_with_members(C) -> catch(cpp_const_obj(T, I, AV), _, fail), cpp_eval_init_term(AV, I1)   % ... whose members construct (1.6.196, below)
+    ;   I = init(_), cpp_class_with_members(C) -> cpp_unwalk(I, Iu), catch(cpp_const_obj(T, Iu, AV), _, fail), cpp_eval_init_term(AV, I1)   % ... whose members construct (1.6.196, below)
     ;   \+ ( I = init([_|_]), cpp_aggregate_class(C) ),   % an aggregate's braces run none of its constructors (1.6.196): `N g{S(9), 1};' over `struct N { S a; int k; }' asked N's default constructor, which S has none for
         cpp_ctor_args(none, I, C, Args), cpp_list_ctor(I, C), cpp_fold_ctor_args(T, C, I, Args, I1) ).
 cpp_fold_ctor_args(_, C, _, [A], I1) :- \+ cpp_lvalue(A), \+ A = move(_), cpp_class_of_type_of(A, C1), C1 == C, catch(( cpp_eval_effect(A, [], _, AV), AV = obj(_) ), _, fail), !, cpp_eval_init_term(AV, I1).   % a call's value of the class is the object (1.6.214; [dcl.init.general]/16.6.1): `constexpr I i = mi(3);' over `constexpr I mi(int)' was made by the run time, and `i.v' was no constant
@@ -130,6 +138,10 @@ cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the cl
     (   cpp_fold_ctor_value(T, C, IF, I0) -> I1 = I0, ( Sto \== extern, cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) ; true )   % ... AND DESTROYED AT EXIT (0.192), below
     ;   Sto \== extern -> cpp_dynamic_init(Cx, Sto, N, T0, C, ID), I1 = none
     ;   cpp_refuse(0, dynamic_initialization_of_global(N, C)) ).
+%% ... the evaluator's own form of it, with no mark
+cpp_unwalk(X, X) :- \+ compound(X), !.
+cpp_unwalk('$cpp_walked'(X), Y) :- !, cpp_unwalk(X, Y).
+cpp_unwalk(X, Y) :- X =.. [F|As], findall(B, ( member(A, As), once(cpp_unwalk(A, B)) ), Bs), Y =.. [F|Bs].
 %% A GLOBAL'S INITIALIZER IS WALKED BEFORE ITS CONSTRUCTOR IS CHOSEN (1.6.214): the temporaries that the walk made are declared in it, and a second walk of it declared each again with no
 %% initializer: `constexpr M a = M(3) ^ 4;' and `M d = M(3).tw();' over `constexpr M(int)' were `no matching constructor for initialization of 'M'', valid programs
 cpp_walked_temps(X, X) :- \+ compound(X), !.
@@ -390,8 +402,12 @@ cpp_eval_lit_term(I) :- functor(I, F, 1), memberchk(F, [int, uint, long, ulong, 
 %% ... and a constexpr object's constructor that stopped at a fault
 cpp_object_faulted(N) :- ( cpp_eval_said(0, Ns) -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; true ).
 cpp_eval_said(L0, Ns) :- nb_setval('$cpp_eval_said_none', no), nb_getval('$cpp_eval_why', why(K, L1, Fs)), nb_setval('$cpp_eval_why', none), ( L0 == 0, nb_current('$cpp_line', L), integer(L) -> true ; L = L0 ), ( L1 == 0 -> L2 = L ; L2 = L1 ),
-    nb_setval('$cpp_eval_said_none', yes), ( K = no_return(RF), cpp_eval_fn_line(RF, RL) -> L3 = close(RL), Ws = ['control reached end of constexpr function'], Tail = [] ; cpp_eval_said_word(K, L2, Ws, Tail), L3 = L2 ), findall(n(FL, FWs), ( member(fr(F, Ps, As, Vs, FL0), Fs), ( FL0 == 0 -> FL = L ; FL = FL0 ), catch(cpp_eval_frame_word(F, Ps, As, Vs, FWs), _, fail) ), FNs), append([n(L3, Ws)|FNs], Tail, Ns), !, nb_setval('$cpp_eval_said_none', no).
+    nb_setval('$cpp_eval_said_none', yes), ( K = no_return(RF), cpp_eval_fn_line(RF, RL) -> L3 = close(RL), Ws = ['control reached end of constexpr function'], Tail = [] ; cpp_eval_said_word(K, L2, Ws, Tail), L3 = L2 ), findall(n(FL, FWs), ( member(fr(F, Ps, As, Vs, FL0), Fs), ( FL0 == 0 -> FL = L ; FL = FL0 ), catch(cpp_eval_frame_word(F, Ps, As, Vs, FWs), _, fail) ), FNs0), cpp_eval_ten_frames(FNs0, FNs), append([n(L3, Ws)|FNs], Tail, Ns), !, nb_setval('$cpp_eval_said_none', no).
 cpp_eval_said(_, []) :- nb_current('$cpp_eval_said_none', yes), nb_setval('$cpp_eval_said_none', no).   % an error whose cause has no text here: a library function's instance
+%% ... of more than ten calls the first five and the last (1.6.214; clang's -fconstexpr-backtrace-limit)
+cpp_eval_ten_frames(Fs0, Fs) :- length(Fs0, N), N > 10, !, length(A, 5), append(A, R, Fs0), K is N - 10, length(M, K), append(M, B, R), M = [n(L, _)|_], ( K =:= 1 -> Cw = ' call in backtrace;' ; Cw = ' calls in backtrace;' ), append(A, [n(L, ['(skipping ', K, Cw, ' use -fconstexpr-backtrace-limit=0 to see all)'])|B], Fs).
+cpp_eval_ten_frames(Fs, Fs).
+cpp_eval_said_word(depth, _, ['constexpr evaluation exceeded maximum depth of 512 calls'], []).
 cpp_eval_said_word(div, _, ['division by zero'], []).
 cpp_eval_said_word(overflow(V0, T), _, ['value ', V, ' is outside the range of representable values of type ''', S, ''''], []) :- ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(T, S).
 cpp_eval_said_word(shift(V0, T, W), _, ['shift count ', V, ' >= width of type ''', S, ''' (', W, ' bits)'], []) :- ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(T, S).

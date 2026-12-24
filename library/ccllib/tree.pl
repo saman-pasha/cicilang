@@ -477,6 +477,9 @@ ccllib_tree_text(value, tree(map, _, _, _, _, _), [
     vplain-"    return v->data[(q >> 4) - 1].val[q & 15];",
     vown-"    return @{N}__vtake(&v->data[(q >> 4) - 1].val[q & 15]);",
     "}"]).
+%% -- the value's own place, for C++'s range-based for (1.6.214): the reader's alone, no program calls it by name
+ccllib_tree_text('_vat', tree(map, _, _, _, _, _), [
+    "@V *@{N}__vat(const @N *v, size_t p) tie v { size_t q = @{N}__pos(v, p); return &v->data[(q >> 4) - 1].val[q & 15]; }"]).
 ccllib_tree_text(set_value, tree(map, _, _, _, _, _), [
     "void @{N}_set_value(@N *v, size_t p, @V y) {",
     "    size_t q = @{N}__pos(v, p);",

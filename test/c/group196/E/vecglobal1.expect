@@ -1,2 +1,1 @@
-vecglobal1.c:3: error: incompatible integer to pointer conversion initializing 'int *' with an expression of type 'int' [-Wint-conversion]
-vecglobal1.c:3: note: expanded from macro 'vector' on int
+3 2

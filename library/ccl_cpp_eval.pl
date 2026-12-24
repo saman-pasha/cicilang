@@ -31,7 +31,7 @@ cpp_const_fold(call(id(F), Args), V) :- atom(F), ( cpp_fold_depth(0) -> nb_setva
     cpp_eval_args(Params, Args, [], Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V0),
     ( cpp_eval_ref_fn(F), V0 = ptr(_, _) -> cpp_eval_load(V0, V1) ; V1 = V0 ), cpp_eval_scalar(V1), !, V = V1.   % A REFERENCE'S CALL ANSWERS ITS PLACE, and its value is what the place holds (0.257), as cpp_eval_reduce/3 reads it: `squares()[3]' and `r[3]' over std::array's operator[] answered the element's address, no scalar, and did not fold
 cpp_const_fold(call(id(F), Args), V) :- atom(F), \+ nb_current('$cpp_eval_faulted', yes), \+ cpp_eval_nce(F), ( '$cpp_out'(F, function(_, _, _, F, Params, _, block([return(_, E0)]))) ; '$cpp_ownfn'(F, function(_, _, _, F, Params, _, block([return(_, E0)]))) ), !,   % an emitted instance's, or the program's own (0.95): 0.72's road, the arguments bound as WRITTEN, each of its parameter's type (1.6.22, cpp_param_conv/3)
-    cpp_fold_depth(D), D < 32, D1 is D + 1, nb_setval('$cpp_fold_depth', D1),
+    cpp_fold_depth(D), cpp_eval_depth_ok(D), D1 is D + 1, nb_setval('$cpp_fold_depth', D1),
     (   cpp_param_binds(Params, Args, B0), cpp_road_args(B0, B), cpp_replace_ids(E0, B, E), cpp_eval_body_scope(cpp_const_value(E, V))   % the body's free names the file's, not the caller's (0.258), each argument folded where the caller wrote it
     ->  nb_setval('$cpp_fold_depth', D)
     ;   nb_setval('$cpp_fold_depth', D), fail ).
@@ -144,6 +144,11 @@ cpp_eval_fault(K) :- nb_setval('$cpp_eval_faulted', yes),
 cpp_eval_unfaulted(G) :- ( nb_current('$cpp_eval_why', W) -> true ; W = none ), ( nb_current('$cpp_eval_faulted', Q) -> true ; Q = no ), nb_setval('$cpp_eval_why', off),
     ( catch(G, X, ( cpp_eval_why_back(W, Q), throw(X) )) -> cpp_eval_why_back(W, Q) ; cpp_eval_why_back(W, Q), fail ).
 cpp_eval_why_back(W, Q) :- nb_setval('$cpp_eval_why', W), nb_setval('$cpp_eval_faulted', Q).
+%% A CONSTANT EVALUATION'S CALLS NEST 512 DEEP (1.6.214; clang's -fconstexpr-depth, [implimits]): the program's constexpr recursion of 32 calls and more was no constant,
+%% `static assertion expression is not an integral constant expression' of a sum to 40, and a conditional's was tried again at each level, a build with no end; past
+%% the limit the whole evaluation is at fault. The library's stays at 32
+cpp_eval_depth_ok(D) :- D < 32, !.
+cpp_eval_depth_ok(D) :- nb_current('$cpp_in_lib', no), ( D < 512 -> true ; cpp_eval_fault(depth) ).
 cpp_eval_call_of(As, F, Params, Ss, Args, V) :- nb_setval('$cpp_eval_cargs', As), cpp_eval_call(F, Params, Ss, Args, V).
 %% the frame of a body: its function, the call's written arguments and their values, and the line of the call
 cpp_eval_in_frame(F, Ps, Vs0, Env, G) :- findall(V, ( nth0(I, Vs0, V1), ( nth0(I, Ps, P), arg(2, P, PN), memberchk(PN-'$cell'(Id), Env) -> V = '$cellv'(Id) ; V = V1 ) ), Vs), ( nb_current('$cpp_eval_callers', Fs0) -> true ; Fs0 = [] ), ( nb_current('$cpp_eval_line', L0) -> true ; L0 = 0 ), ( nb_current('$cpp_eval_cargs', As) -> true ; As = [] ),
@@ -155,7 +160,7 @@ cpp_eval_returned(_, _, _).
 cpp_eval_leaked(Id) :- ( nb_current('$cpp_eval_heap_at', at(Id, L)) -> true ; L = 0 ), nb_setval('$cpp_eval_line', L), cpp_eval_fault(leak).
 cpp_eval_call(F, Params, Ss, Args, V) :-
     ( cpp_eval_nce(F) -> cpp_eval_fault(nce(F)) ; cpp_eval_ncl(F) -> cpp_eval_fault(nce(F)) ; true ),   % a function of the program's that is not constexpr is no call a constant evaluation makes (0.258, cpp_note_nce/4), noted (1.6.22)
-    cpp_fold_depth(D), D < 32, D1 is D + 1, nb_setval('$cpp_fold_depth', D1), ( nb_current('$cpp_eval_line', CL) -> true ; CL = 0 ), ( nb_current('$ccl_cv_ub', none) -> Wt = yes ; Wt = no ),
+    cpp_fold_depth(D), cpp_eval_depth_ok(D), D1 is D + 1, nb_setval('$cpp_fold_depth', D1), ( nb_current('$cpp_eval_line', CL) -> true ; CL = 0 ), ( nb_current('$ccl_cv_ub', none) -> Wt = yes ; Wt = no ),
     (   cpp_eval_bind_params(Params, Args, Env01), ( cpp_eval_ret_type(F, RT) -> ( cpp_eval_ref_type(RT) -> Env0 = ['$retref'-yes, '$ret'-RT|Env01] ; Env0 = ['$ret'-RT|Env01] ) ; Env0 = Env01 ), ( D == 0 -> nb_setval('$cpp_eval_steps', 0), nb_setval('$cpp_eval_heap', []) ; true ),   % the result type, for a return's conversion (0.258), and a reference's return (0.168), from one look at the item; one budget for the whole fold, a nested constexpr call included; and one heap
         cpp_eval_in_fn(F, cpp_eval_in_frame(F, Params, Args, Env01, ( cpp_eval_body_scope(cpp_eval_stmts(Ss, Env0, _, R)), cpp_eval_returned(R, Env0, F) ))), ( R = ret(V0) -> true ; R == next, V0 = 0 ),   % a void function falls off its end: a constructor, `fill(a, 4, 5)'
         ( D == 0, nb_getval('$cpp_eval_heap', [HId-_|_]) -> cpp_eval_leaked(HId) ; true )   % every block the evaluation allocated is freed where it ends ([expr.const]/5.19; 0.257)
@@ -332,7 +337,12 @@ cpp_eval_side_effects(E) :- compound(E), \+ cpp_eval_inert(E), E =.. [_|As], mem
 cpp_eval_inert(str(_)).  cpp_eval_inert(u8str(_)).   % a literal, a name or a value holds no effect, and a string's codes were walked a code at a time (0.165)
 cpp_eval_inert(int(_)).
 cpp_eval_inert(id(_)).
+%% ... A TEMPORARY MADE MEMBER BY MEMBER WRITES ITS OWN OBJECT ALONE (1.6.214): `V{1}.cmp(V{2}).v' over a class with a default member initializer and a result of
+%% class type was no constant, `static assertion expression is not an integral constant expression'
+cpp_eval_inert(stmt_expr(block([declaration(_, _, _, [var(N, _, none)])|Ss]))) :- atom(N), sub_atom(N, 0, _, _, '$tmp'), \+ ( member(S, Ss), \+ cpp_eval_own_write(S, N) ).
 cpp_eval_inert('$val'(_)).
+cpp_eval_own_write(expr(_, assign('=', member(id(N0), F), V)), N) :- N0 == N, atom(F), !, \+ cpp_eval_side_effects(V).
+cpp_eval_own_write(expr(_, E), _) :- \+ cpp_eval_side_effects(E).
 %% THE VALUES (0.98): an integer, `big(A)', `arr(L)', `obj(Ps)', and a POINTER `ptr(Base, Off)' -- its base an `arr(L)' (a string
 %% literal's codes with their zero, an array named, a pointer's own) or an `obj(Ps)' (`&q', `this') -- a COPY read through
 %% and never written: `s[n]', `*s', `s++', `p - s', `p->x', a pointer compared with another, where a store through one
@@ -765,9 +775,11 @@ cpp_eval_zero(_, 0).
 cpp_eval_all([], _).
 cpp_eval_all([Z|L], Z) :- cpp_eval_all(L, Z).
 cpp_eval_placeish(id(_)).
-cpp_eval_placeish(index(P, _)) :- cpp_eval_placeish(P).
+%% ... AN ELEMENT AND A MEMBER THROUGH ANY POINTER ([expr.sub]/2, [expr.ref]/2; 1.6.214): `m[i][j] = 1' over a class whose operator[] gives a row's address,
+%% `at(p)[0]++' and `self()->n = 4' were no assignments, and the function no constant, `static assertion expression is not an integral constant expression'
+cpp_eval_placeish(index(_, _)).
 cpp_eval_placeish(member(P, _)) :- cpp_eval_placeish(P).
-cpp_eval_placeish(arrow(P, _)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(arrow(_, _)).
 cpp_eval_placeish(deref(_)).   % EVERY `*p' IS A PLACE (0.258; [expr.unary.op]/1), its address the pointer's value: `*(unsigned long *)(raw + 0) = n', an array new's cookie, and `*(p + 1) = v' were no assignment
 cpp_eval_placeish(call(id(F), _)) :- cpp_eval_ref_fn(F).   % A CALL OF A FUNCTION THAT RETURNS A REFERENCE IS A PLACE TO STORE THROUGH (0.201): `__partial_sums[__i] = __running_sum;' over a std::array in <mdspan>'s `__static_partial_sums', and `constexpr std::array<int, 3> r = f();' over such a store was a run-time initialization
 %% THE ADDRESS OF A PLACE (0.99): a name's cell (an alias: what it aliases; a const global: a cell holding its value, one

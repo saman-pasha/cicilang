@@ -1195,13 +1195,15 @@ cpp_method_ret(_, Ret0, Params, _, Ret) :- ( cpp_has_decltype(Ret0) -> cpp_with_
 %% (stdoptional4.cpp)
 cpp_method_auto_ret(C, Params, Body0, Ret) :- ccl_declare_params(Params), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(C, Body, E)
-    ->  cpp_unevaluated(cpp_expr(C, E, E1)), ( cpp_deduced_ret(E1, T), T \== unknown -> cpp_decayed(T, Ret) ; Ret = none )
+    ->  cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(C, E, E1))), ( cpp_deduced_ret(E1, T), T \== unknown -> cpp_decayed(T, Ret) ; Ret = none )
     ;   Ret = base([], [void]) ).
 cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret) :- ccl_declare_params(Params), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(C, Body, E)
-    ->  cpp_unevaluated(cpp_expr(C, E, E1)), ( cpp_lvalue(E1), \+ cpp_xvalue_object(E1) -> Lv = yes ; Lv = no ),
+    ->  cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(C, E, E1))), ( cpp_lvalue(E1), \+ cpp_xvalue_object(E1) -> Lv = yes ; Lv = no ),
         ( cpp_deduced_ret(E1, T0), T0 \== unknown -> ccl_unref(T0, T1), cpp_merge_quals(QA, T1, T), cpp_ref_auto_result(K, Q, T, Lv, Ret) ; Ret = none )
     ;   Ret = Ret0 ).
+%% ... at the return's own line (1.6.214): `auto c = [](auto k) { return k.x; };' called on a later line had the call's
+cpp_at_return(Body, E, G) :- ( nb_getval('$cpp_in_lib', no), ck_sub_term(R, Body), nonvar(R), R = return(L, E0), integer(L), L > 0, E0 == E -> cpp_at_line(L, G) ; call(G) ).
 cpp_has_decltype(base(_, [decltype(_)])) :- !.
 cpp_has_decltype(ref(_, T)) :- !, cpp_has_decltype(T).
 cpp_has_decltype(rref(_, T)) :- !, cpp_has_decltype(T).
