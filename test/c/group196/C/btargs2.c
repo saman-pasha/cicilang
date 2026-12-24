@@ -11,7 +11,7 @@ int f8(void) { return __builtin_add_overflow(1, 2, k); }
 int f9(void) { return __builtin_add_overflow(1, d, &k); }
 int f10(void) { return __builtin_popcountg(d); }
 int f11(void) { return __builtin_clzg(k); }
-int f12(void) { return __builtin_choose_expr(k, 1, 2); }
+int f12(void) { return __builtin_choose_expr(k, 1, 2) + nowhere; }
 int f14(void) { return __builtin_offsetof(struct S, b); }
 int f15(void) { return __builtin_offsetof(int, b); }
 int f16(void) { return __builtin_bswap32(s); }
