@@ -1,0 +1,10 @@
+template <class U> struct X { static constexpr int v = 0; }; template <class U> struct X<U *> { static constexpr int v = 1; }; template <class U> struct X<const U> { static constexpr int v = 2; }; template <class U> struct X<volatile U> { static constexpr int v = 3; }; template <class U> struct X<const volatile U> { static constexpr int v = 4; };
+static_assert(X<int *volatile>::v == 3);
+static_assert(X<int *>::v == 1);
+static_assert(X<int *const volatile>::v == 4);
+static_assert(X<int *const>::v == 2);
+static_assert(X<volatile int>::v == 3);
+static_assert(X<const volatile int>::v == 4);
+static_assert(X<int *const *>::v == 1);
+static_assert(X<int[3]>::v == 0);
+static_assert(X<const int[3]>::v == 2);
