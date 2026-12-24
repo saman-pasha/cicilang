@@ -13,7 +13,7 @@
 %% ActOnEndOfTranslationUnit and AnalyzeComparison), in its order: a scope's words by their lines where the scope ends. A
 %% declaration whose lines hold the attribute `unused', `maybe_unused' or `used' says none ('$ccl_unused_at', wx_note_attrs/1, off
 %% the run's tokens, so that a macro's attribute counts); two declarations on one line share it, which says less, never more.
-%% C++ says none of these yet. The driver loads this file where a flag turns one of the groups on (dr_wextra/0).
+%% C++ says those of its last part. The driver loads this file where a flag turns one of the groups on (dr_wextra/0).
 
 wx_on(G) :- nb_current('$dr_wacts', As), As \== [], ( nb_current('$wx_memo', Ms) -> true ; Ms = [] ),
     ( memberchk(G-R, Ms) -> true ; foldl(dr_wact(G), As, s(ignored, false, false), s(Sv, _, _)), ( Sv == ignored -> R = no ; R = yes ), nb_setval('$wx_memo', [G-R|Ms]) ), R == yes.
@@ -21,7 +21,8 @@ wx_groups(['logical-op-parentheses', 'bitwise-op-parentheses', 'unterminated-str
     'ignored-qualifiers', 'unknown-pragmas', 'infinite-recursion', 'misleading-indentation', 'for-loop-analysis', 'gnu-null-pointer-arithmetic', 'null-pointer-arithmetic', 'null-pointer-subtraction',
     'cast-function-type-mismatch', 'bitwise-instead-of-logical', 'int-in-bool-context', 'frame-address', 'tautological-overlap-compare', 'tautological-bitwise-compare', comment,
     shadow, 'implicit-fallthrough', 'strict-prototypes', 'missing-prototypes', 'missing-variable-declarations', 'declaration-after-statement', vla, 'switch-enum', 'switch-default',
-    'cast-qual', 'cast-align', 'gnu-pointer-arith', 'float-equal', undef, 'format-nonliteral']).
+    'cast-qual', 'cast-align', 'gnu-pointer-arith', 'float-equal', undef, 'format-nonliteral',
+    'reorder-ctor', 'unused-lambda-capture', 'unused-private-field']).
 %% ---- the attributes' lines of the program's text
 wx_note_attrs(Ts) :- ( nb_current('$ccl_file', F) -> true ; F = none ), ( nb_current('$ccl_unused_at', U0) -> true ; U0 = [] ), wx_attr_lines(Ts, F, U0, U), nb_setval('$ccl_unused_at', U).
 wx_attr_lines([], _, U, U).
@@ -90,7 +91,7 @@ wx_var_word(DL, N, T, Region, L, w(G, Ws)) :- atom(N), \+ wx_in_generic(N), \+ s
 %% ... the words of the function's own scope: a label that no goto and no `&&' names, and a parameter that is only assigned
 wx_fn_word(_, Body, L, w('unused-label', ['unused label \'', N, '\''])) :- wx_on('unused-label'), ck_sub_term(label(L, N, _), Body), atom(N), \+ ( ck_sub_term(G, Body), compound(G), functor(G, F, Ar), memberchk(F, [goto, label_addr, asm_goto, asm]), arg(Ar, G, X), ck_sub_term(N, X) ), \+ wx_attr_at(L, L).
 wx_fn_word(Ps, Body, L, w('unused-but-set-parameter', ['parameter \'', N, '\' set but not used'])) :- wx_on('unused-but-set-parameter'), wx_param(Ps, N, _), wx_refs(N, Body, R, A), R > 0, R =:= A, nb_getval('$ir_fn_line', FL), wx_line(FL, N, L), \+ wx_attr_at(FL, L).
-wx_param(Ps, N, T) :- member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ), atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$').
+wx_param(Ps, N, T) :- member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ), atom(N), N \== anon, N \== none, N \== this, \+ sub_atom(N, 0, 1, _, '$'), \+ sub_atom(N, 0, _, _, '__tdef_').
 %% ---- a function's end
 wx_params(Ps, Body) :- ( wx_on('unused-parameter'), \+ nb_current('$ir_quiet', yes) -> nb_getval('$ir_fn_line', FL), forall(( wx_param(Ps, N, _), wx_refs(N, Body, 0, _), \+ wx_in_generic(N), \+ ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ck_sub_term(id(N), PT) ) ), ( wx_line(FL, N, L), ( wx_attr_at(FL, L) -> true ; wx_say(L, 'unused-parameter', ['unused parameter \'', N, '\'']) ) )) ; true ).
 %% ---- the unit's end: what is static and nobody names, a function's own body and an operand that is not evaluated apart; the variables; the
@@ -612,3 +613,95 @@ wx_vla_words(L, N, T) :- ( wx_on(vla), wx_vla_count(T, K), K > 0 -> ( atom(N) ->
 wx_vla_count(arr(B, E), K) :- !, wx_vla_count(E, K0), ( ( K0 > 0 ; B \== none, \+ wx_const_val(B, _) ) -> K is K0 + 1 ; K = K0 ).
 wx_vla_count(ptr(_, E), K) :- !, wx_vla_count(E, K).
 wx_vla_count(_, 0).
+
+%% ---- C++ (1.6.214): the rules that are said of its functions as the desugaring leaves them -- the unused names, the comparisons of
+%% different signs, a function that calls itself on each path -- and of no template's instance, whose words clang says of the pattern
+wx_cpp(G) :- functor(G, F, _), memberchk(F, [wx_block, wx_params, wx_sign_cmp, wx_recursion, wx_tauts, wx_for, wx_lam_mark, wx_lam_open, wx_lam_close, wx_ctor]), ( nb_current('$ir_fn', D), atom(D), D \== file -> \+ wx_cpp_made(D) ; true ).
+wx_cpp_made(D) :- ( catch('$cpp_fninst'(D, _, _, _, _, _, _), _, fail) -> true ; catch('$cpp_minst'(D, _, _, _, _, _, _, _, _), _, fail) -> true ; sub_atom(D, B, 1, _, '.'), sub_atom(D, 0, B, _, C), catch('$cpp_inst'(C, _), _, fail) -> true
+    ; sub_atom(D, 0, _, _, 'lambda.'), ( sub_atom(D, _, _, _, '.conv_fn') ; sub_atom(D, _, _, _, '.fn') ) ), !.
+%% ... what the source alone says, read before the desugaring: a constructor's initializers out of their order, a lambda's captures
+wx_cpp_read(Us) :- nb_setval('$wx_ctors', []), nb_setval('$wx_caps', []), nb_setval('$wx_lams', []), nb_setval('$wx_lam_at', none), findall(I, wx_cx(Us, _, _, I), Is), nb_setval('$wx_items', Is),
+    ( wx_on('reorder-ctor') -> findall(W, wx_ctor_word(Is, W), Ws), nb_setval('$wx_ctors', Ws) ; true ), ( wx_on('unused-lambda-capture') -> findall(K, wx_cap_word(Is, K), Ks), nb_setval('$wx_caps', Ks) ; true ).
+%% ... the program's own items, those of its namespaces and of its linkage specifications: a namespace with no name's are Internal
+wx_cx(Us, P, An, I) :- ir_ut_own_item(Us, none, P, I0), wx_cx_in(I0, no, An, I).
+wx_cx_in(namespace(_, N, Is), An0, An, I) :- is_list(Is), !, ( N == anon -> An1 = yes ; An1 = An0 ), member(J, Is), wx_cx_in(J, An1, An, I).
+wx_cx_in(inline(J), An0, An, I) :- !, wx_cx_in(J, An0, An, I).
+wx_cx_in(T, An0, An, I) :- compound(T), functor(T, F, 2), memberchk(F, [extern_c, linkage]), arg(2, T, Js), is_list(Js), !, member(J, Js), wx_cx_in(J, An0, An, I).
+wx_cx_in(I, An, An, I).
+wx_class(Is, L, C, Bs, Ms) :- member(declare(L, B), Is), wx_class_in(B, C, Bs, Ms).
+wx_class_in(base(_, [class(_, C0, Bs0, Ms0)]), C, Bs, Ms) :- is_list(Ms0), ( C = C0, Bs = Bs0, Ms = Ms0 ; member(nested(B), Ms0), wx_class_in(B, C, Bs, Ms) ).
+%% ---- -Wreorder-ctor (DiagnoseBaseOrMemInitializerOrder): the bases first, then the members as the class declares them
+wx_ctor_word(Is, w(L, C, L1, W)) :- wx_class(Is, _, C, Bs, Ms), atom(C), ( member(ctor(L, _, _, Ins, B), Ms), B \== none ; member(ctor_def(L, C, _, _, Ins, _), Is) ), Ins = [_, _|_],
+    findall(N, ( member(base(_, N0), Bs), ( N0 = tmpl(N, _) -> true ; N = N0 ) ; member(member(MT, N, _), Ms), \+ ( MT = base(Q, _), memberchk(static, Q) ) ; member(nested(base(_, [union(anon, Us)])), Ms), member(member(_, N, _), Us) ), Ord),
+    findall(N, ( member(init(N0, _), Ins), ( N0 = tmpl(N, _) -> true ; N = N0 ) ), Ns), \+ ( member(N, Ns), \+ memberchk(N, Ord) ), \+ ( member(member(_, N, _), Ms), member(base(_, N), Bs) ),
+    findall(K, ( member(N, Ns), once(nth1(K, Ord, N)) ), Ks), wx_out_of(Ks, 1, 0, Ps), Ps = [P1|_], nth1(P1, Ns, A), wx_line(L, A, L1),
+    ( Ps = [_] -> wx_ctor_pair(Ns, Bs, P1, T), W = say(T, ' [-Wreorder-ctor]', []) ; findall(n(NL, T), ( member(P, Ps), nth1(P, Ns, X), wx_line(L, X, NL), wx_ctor_pair(Ns, Bs, P, T) ), Nts), W = say('initializer order does not match the declaration order', ' [-Wreorder-ctor]', Nts) ).
+wx_ctor_pair(Ns, Bs, P, T) :- nth1(P, Ns, A), Q is P + 1, nth1(Q, Ns, B), wx_ctor_kind(A, Bs, KA), wx_ctor_kind(B, Bs, KB), atomic_list_concat([KA, ' \'', A, '\' will be initialized after ', KB, ' \'', B, '\''], T).
+wx_ctor_kind(N, Bs, K) :- ( member(base(_, N0), Bs), ( N0 == N ; N0 = tmpl(N1, _), N1 == N ) -> K = base ; K = field ).
+%% ... the places whose next one stands before it, by clang's scan of the ideal order
+wx_out_of([], _, _, []).
+wx_out_of([K|Ks], I, At, Ps) :- I1 is I + 1, ( K >= At -> Ps = Ps1 ; I0 is I - 1, Ps = [I0|Ps1] ), wx_out_of(Ks, I1, K, Ps1).
+wx_ctor(N) :- nb_current('$wx_ctors', Ws), Ws \== [], nb_getval('$ir_fn_line', L), select(w(L, C, L1, W), Ws, Ws1), atom_concat(C, '.', C1), sub_atom(N, 0, _, _, C1), !, nb_setval('$wx_ctors', Ws1), ir_warn_at(L1, W).
+wx_ctor(_).
+%% ---- -Wunused-lambda-capture: a name that the list writes and the body has not, one whose copy runs no code
+wx_cap_word(Is, k(L, K, Ws)) :- member(I, Is), wx_plain_item(I), ck_sub_term(X, I), compound(X), X = lambda(Cs, _, _, B), member(at(L, K), Cs), findall(L1-T, ( member(C, Cs), wx_cap_unused(C, B, I, N), wx_line(L, N, L1), atomic_list_concat(['lambda capture \'', N, '\' is not used'], T) ), Ws).
+wx_plain_item(I) :- I \= template(_, _), I \= template(_, _, _).
+wx_cap_unused(cap(ref, N), B, _, N) :- atom(N), wx_refs(N, B, 0, _).
+wx_cap_unused(cap(val, N), B, I, N) :- atom(N), wx_refs(N, B, 0, _), wx_cap_scalar(N, I).
+wx_cap_unused(cap(init, N, V), B, _, N) :- atom(N), wx_refs(N, B, 0, _), wx_lit(V).
+wx_cap_scalar(N, I) :- ck_sub_term(D, I), compound(D), ( D = var(N, T, _) ; D = param(T, N) ; D = param(T, N, _) ), !, ( T = ptr(_, _) -> true ; T = base(_, S), catch(cpp_mangle_basic(S, _), _, fail) ), !.
+%% ---- A LAMBDA'S WORDS ARE SAID WHERE IT STANDS (its body is read before its statement ends): a mark there, and at the unit's end the words
+%% of its call operator, with those of its captures, in the mark's place
+wx_lam_mark(S) :- functor(S, F, _), memberchk(F, [expr, declaration, return]), findall(C, ( ck_sub_term(T, S), compound(T), T = typedef(C), atom(C), catch('$cpp_closure_at'(C, _, _), _, fail) ), Cs0), Cs0 \== [], sort(Cs0, Cs), nb_getval('$ir_fn', D), nb_getval('$ir_warnings', Ws), nb_getval('$ir_line', L),
+    findall(w(say('$lam'(C), '', []), D, L), ( member(C, Cs), \+ memberchk(w(say('$lam'(C), _, _), _, _), Ws), \+ ( atom_concat(C, '.', C1), sub_atom(D, 0, _, _, C1) ) ), Ms), append(Ms, Ws, Ws1), nb_setval('$ir_warnings', Ws1).
+%% ... the words of a call operator taken out of the unit's as its lowering ends, a group of the closure's
+wx_lam_of(D, C) :- atom(D), sub_atom(D, 0, _, _, 'lambda.'), sub_atom(D, B, _, _, '.op.'), !, sub_atom(D, 0, B, _, C).
+wx_lam_open(D) :- ( wx_lam_of(D, _), nb_current('$ir_warnings', Ws) -> length(Ws, K), nb_setval('$wx_lam_at', K) ; true ).
+wx_lam_close(D) :- ( wx_lam_of(D, C), nb_current('$wx_lam_at', K), integer(K), nb_getval('$ir_warnings', Ws), length(Ws, N), M is N - K, M > 0 -> length(New, M), append(New, Old, Ws), nb_setval('$ir_warnings', Old), reverse(New, Gs), nb_getval('$wx_lams', Ls), nb_setval('$wx_lams', [C-Gs|Ls]) ; true ), nb_setval('$wx_lam_at', none).
+wx_lam_place :- nb_getval('$ir_warnings', Ws0), nb_getval('$wx_caps', Ks), nb_getval('$wx_lams', Gs), reverse(Ws0, Ws1), wx_lam_put(Ws1, Gs, Ks, Ws2), findall(W, ( member(C-Xs, Gs), \+ ( ( member(w(say('$lam'(C1), _, _), _, _), Ws1) ; member(_-Ys, Gs), member(w(say('$lam'(C1), _, _), _, _), Ys) ), C1 == C ), member(W, Xs) ), Ls), append(Ws2, Ls, Ws3), reverse(Ws3, Ws), nb_setval('$ir_warnings', Ws).
+wx_lam_put([], _, _, []).
+wx_lam_put([W|Ws], Gs, Ks, Out) :- ( W = w(say('$lam'(C), _, _), D, _) -> findall(X, ( member(C1-Xs0, Gs), C1 == C, member(X, Xs0) ), Xs), wx_lam_put(Xs, Gs, Ks, Ys), wx_lam_caps(C, D, Ks, Zs), append(Ys, Zs, Us), append(Us, Out1, Out) ; Out = [W|Out1] ), wx_lam_put(Ws, Gs, Ks, Out1).
+wx_lam_caps(C, _, Ks, Zs) :- '$cpp_closure_at'(C, F, L), findall(C1, '$cpp_closure_at'(C1, F, L), Cs), findall(K, member(k(L, K, _), Ks), Is0), sort(Is0, Is), ( length(Cs, N), length(Is, N), nth1(I, Cs, C), nth1(I, Is, K), member(k(L, K, Ws), Ks) -> true ; Is = [K], Cs = [C], member(k(L, K, Ws), Ks) -> true ; Ws = [] ),
+    findall(w(say(T, ' [-Wunused-lambda-capture]', []), none, L1), member(L1-T, Ws), Zs).
+%% ---- the unit's end in C++: the functions and the variables that no other unit sees and nothing names, the blocks' typedefs, the private fields
+wx_cpp_end(Us) :- nb_setval('$ir_fn', file), ( wx_lam_place -> true ; true ), findall(c(P, An, I), wx_cx(Us, P, An, I), Cs), findall(I, member(c(_, _, I), Cs), Is), findall(w(N, L, G, Ws, P), wx_cpp_word(Cs, Is, N, L, G, Ws, P), Ws0), wx_unit_once(Ws0, [], Ws1), forall(member(w(_, L, G, W, P), Ws1), wx_say_in(P, L, G, W)),
+    ( wx_on('unused-local-typedef') -> forall(( member(c(P, _, I), Cs), wx_plain_item(I), nb_setval('$wx_in', P), wx_cpp_typedef(I, L, N, K) ), wx_say_in(P, L, 'unused-local-typedef', ['unused ', K, ' \'', N, '\''])) ; true ),
+    ( wx_on('unused-private-field') -> forall(( member(c(P, _, I), Cs), nb_setval('$wx_in', P), wx_field_word([I], Is, L, N) ), wx_say_in(P, L, 'unused-private-field', ['private field \'', N, '\' is not used'])) ; true ), nb_setval('$wx_in', none).
+wx_cpp_word(Cs, Is, N, L, G, Ws, P) :- member(c(P, An, I), Cs), nb_setval('$wx_in', P),
+    (   I = function(DL, Sto, _, N, _, _, _), atom(N), ( Sto == static -> true ; An == yes ), N \== main, \+ ( P \== none, wx_inline_at(DL, N) ), wx_line(DL, N, L), \+ wx_attr_cpp(Is, N), \+ wx_named(Is, N), G = 'unused-function', Ws = ['unused function \'', N, '\'']
+    ;   I = declaration(DL, Sto, _, Vs), member(var(N, T, _), Vs), atom(N), T = fn(_, _, _), ( Sto == static -> true ; An == yes ), wx_line(DL, N, L), \+ wx_attr_at(DL, L), \+ wx_named(Is, N), \+ member(function(_, _, _, N, _, _, _), Is), G = 'unused-function', Ws = ['unused function \'', N, '\'']
+    ;   P == none, I = declaration(DL, Sto, _, Vs), Sto \== extern, member(var(N, T, V), Vs), atom(N), wx_plain_type(T), ( Sto == static -> true ; An == yes -> true ; wx_const(T) ), \+ wx_runs(V), wx_line(DL, N, L), \+ wx_attr_at(DL, L), \+ wx_named(Is, N), ( wx_const(T) -> G = 'unused-const-variable' ; G = 'unused-variable' ), Ws = ['unused variable \'', N, '\''] ), wx_on(G).
+wx_plain_type(T) :- ( T = ptr(_, _) -> true ; T = arr(_, E) -> wx_plain_type(E) ; T = base(_, S), catch(cpp_mangle_basic(S, _), _, fail) ), !.
+%% ... an initializer that runs code, which keeps its object
+wx_runs(V) :- ck_sub_term(X, V), compound(X), functor(X, F, _), memberchk(F, [call, new, assign, preinc, predec, postinc, postdec, lambda, throw]), !.
+wx_attr_cpp(Is, N) :- member(function(L, _, _, N, _, _, _), Is), wx_line(L, N, L1), wx_attr_at(L, L1), !.
+%% ... a name that an item says anywhere but as the one that it declares
+wx_named(Is, N) :- member(I, Is), ( I = function(_, _, R, N, Ps, _, B) -> T = f(R, Ps, B) ; I = declaration(_, _, B, Vs), memberchk(var(N, _, _), Vs) -> findall(x(T1, V1), member(var(_, T1, V1), Vs), Xs), T = d(B, Xs) ; T = I ), ck_sub_term(X, T), X == N, !.
+wx_cpp_typedef(I, L, N, K) :- ck_sub_term(block(Js), I), append(_, [typedef(DL, Vs)|Rest], Js), member(var(N, _, _), Vs), atom(N), \+ ( ck_sub_term(X, Rest), X == N ), wx_line(DL, N, L), \+ wx_attr_at(DL, L), ( wx_file_toks(Ts), append(_, [tok(_, using, L0), tok(id, N, L)|_], Ts), L0 >= DL -> K = 'type alias' ; K = typedef ).
+%% ... a private field that no function of its class, of a class in it or of a friend names, each of them defined here
+wx_field_word(Js, Is, L, N) :- wx_class(Js, DL, C, _, Ms), atom(C), wx_private(Ms, Ps), Ps \== [], wx_defined(C, Ms, Is, Ts), member(member(T, N, V), Ps), atom(N), T \= base(_, [auto]), \+ ( T = base(Q, _), memberchk(static, Q) ), \+ wx_runs(V), wx_field_type(T), \+ ( member(Tx, Ts), ck_sub_term(X, Tx), X == N ), wx_line(DL, N, L), \+ wx_attr_at(DL, L).
+wx_field_type(T) :- ( wx_plain_type(T) -> true ; T = base(_, S), \+ S = [_, _|_], ( T = base(_, [typedef(M)]) -> catch(ccl_resolve_type(T, R), _, fail), R \== T, atom(M), wx_plain_type(R) ; fail ) ).
+wx_private(Ms, Ps) :- wx_private_(Ms, private, Ps).
+wx_private_([], _, []).
+wx_private_([M|Ms], A, Ps) :- ( M = access(A1) -> Ps = Ps1 ; M = member(_, _, _), A == private -> A1 = A, Ps = [M|Ps1] ; A1 = A, Ps = Ps1 ), wx_private_(Ms, A1, Ps1).
+wx_defined(C, Ms, Is, Ts) :- \+ ( member(M, Ms), wx_undefined(M, C, Is) ), findall(T, ( member(M, Ms), wx_class_text(M, T) ; member(I, Is), wx_out_text(I, C, Ms, T) ), Ts).
+wx_undefined(method(_, _, _, N, Ps, _, none), C, Is) :- length(Ps, K), \+ ( member(I0, Is), ( I0 = template(_, _, I) -> true ; I = I0 ), I = function(_, _, _, scoped(Pa, N1), Ps1, _, _), last(Pa, C), N1 == N, length(Ps1, K) ).
+wx_undefined(ctor(_, _, Ps, _, none), C, Is) :- length(Ps, K), \+ ( member(ctor_def(_, C, Ps1, _, _, _), Is), length(Ps1, K) ).
+wx_undefined(dtor(_, _, none), C, Is) :- \+ member(dtor_def(_, C, _, _), Is).
+wx_undefined(template(_, _, M), C, Is) :- wx_undefined(M, C, Is).
+wx_undefined(friend(_, Fs), _, Is) :- member(M, Fs), \+ ( M = method(_, _, _, N, Ps, _, B), ( B \== none -> true ; length(Ps, K), member(function(_, _, _, N, Ps1, _, B1), Is), B1 \== none, length(Ps1, K) ) ), !.
+wx_undefined(nested(base(_, [class(_, N, _, Js)])), _, Is) :- ( Js == none -> true ; is_list(Js), member(M, Js), wx_undefined(M, N, Is) ), !.
+wx_undefined(nested(base(_, [S])), _, _) :- compound(S), functor(S, F, _), memberchk(F, [struct, union]), arg(2, S, none).
+wx_class_text(method(_, _, _, _, _, _, B), B).
+wx_class_text(ctor(_, _, Ps, Ins, B), t(Ps, Vs, B)) :- is_list(Ins), findall(V, ( member(init(_, V), Ins), \+ wx_quiet_init(V) ), Vs).
+wx_class_text(dtor(_, _, B), B).
+wx_class_text(member(T, _, V), t(T, V)).
+wx_class_text(nested(B), B).
+wx_class_text(template(_, _, M), T) :- wx_class_text(M, T).
+wx_class_text(friend(_, Fs), T) :- member(M, Fs), wx_class_text(M, T).
+wx_quiet_init(Vs) :- \+ ( ck_sub_term(X, Vs), compound(X), \+ ( X = id(_) ; wx_lit(X) ; X = [_|_] ) ).
+wx_out_text(function(_, _, _, scoped(Pa, _), Ps, _, B), C, _, t(Ps, B)) :- memberchk(C, Pa).
+wx_out_text(function(_, _, _, N, Ps, _, B), _, Ms, t(Ps, B)) :- atom(N), member(friend(_, Fs), Ms), member(method(_, _, _, N, _, _, _), Fs), !.
+wx_out_text(ctor_def(_, C, Ps, _, Ins, B), C, _, t(Ps, Vs, B)) :- is_list(Ins), findall(V, ( member(init(_, V), Ins), \+ wx_quiet_init(V) ), Vs).
+wx_out_text(dtor_def(_, C, _, B), C, _, B).
+wx_out_text(template(_, _, I), C, Ms, T) :- wx_out_text(I, C, Ms, T).

@@ -106,13 +106,14 @@ ccl_ir_units(Units00, IR) :-
     ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units), ir_vis_units(Units0), ir_attr_own_note(Units0), ir_header_decls(Units0, Units) ),
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
     ir_cpp_trace(phase(check)),
+    ( ccl_lang(cpp), nb_current('$dr_wextra', yes), catch(wx_cpp_read(Units0), _, fail) -> true ; true ),   % what the source alone says of -Wall (1.6.214)
     ( ccl_check_noted(Units) -> true ; ir_fail(phase(check)) ),          % the safe part first: a violation is a compile error
     ccl_log_open('$ir_fdefs'), ccl_log_open('$ir_gdefs'), nb_setval('$ir_vtg', []), ccl_log_open('$ir_tent'), nb_setval('$ir_tent_warns', []),               % a function's text is a global of its own (ccl_log_add/2): a list of every text so far was COPIED at each addition
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
     ( ( ir_units(Units), ir_items(Drains) ) -> true ; ir_fail(phase(lowering)) ),
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
-    ( ( ccl_lang(cpp) ; nb_current('$ir_errs', yes) ) -> true ; ir_undef_internals(Units0), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
+    ( nb_current('$ir_errs', yes) -> true ; ccl_lang(cpp) -> ( nb_current('$dr_wextra', yes), catch(wx_cpp_end(Units0), _, fail) -> true ; true ) ; ir_undef_internals(Units0), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
     ir_cpp_trace(phase(assemble)),
     ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR), ( ccl_lang(cpp) -> ir_ce_file, ir_tdefs, ir_inst_owns ; true ).
 
@@ -396,7 +397,7 @@ ir_units([]).
 ir_units([unit(Is)|Us]) :- findall(N, ir_unit_static_def(Is, N), Ds), nb_setval('$ir_unit_defs', Ds), ir_items(Is), ir_units(Us).   % the unit's own static functions, whom no library builtin's call takes (1.6.159, ir_math_call/3); an external definition of the name is the builtin still, as clang's (1.6.162)
 %% THE WARNINGS THAT CLANG KEEPS OFF UNTIL A FLAG ASKS (1.6.214; library/ccl_wextra.pl, dr_wextra/0): the rules of -Wall and -Wextra, in C,
 %% each where clang's Sema says it, in the program's own functions
-ir_wx(G) :- ( nb_current('$dr_wextra', yes), \+ ccl_lang(cpp), \+ ( nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F) ) -> ( catch(G, _, fail) -> true ; true ) ; true ).
+ir_wx(G) :- ( nb_current('$dr_wextra', yes), ( ccl_lang(cpp) -> catch(wx_cpp(G), _, fail) ; true ), \+ ( nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F) ) -> ( catch(G, _, fail) -> true ; true ) ; true ).
 %% ... in a linkage specification and a namespace too (1.6.173): `extern "C" { static double sqrt(double x) { ... } }' was
 %% libm's sqrt to a call
 ir_unit_static_def(Is, N) :- member(I, Is),
@@ -9204,6 +9205,7 @@ ir_stmt_x(S) :- ( nb_current('$ir_dbg_sp', sp(_, _)) -> ( ir_stmt_anchor(S, A) -
 ir_stmt_(S) :- \+ ccl_lang(cpp), ir_us_plain(S), ( nb_current('$us_again', yes) -> nb_setval('$us_again', no), fail ; true ), ir_us_skeleton(S, _, _, Sk), ir_us_worth(Sk), !,   % clang's -Wunsequenced, after the statement's own words (1.6.168)
     nb_setval('$us_again', yes), ir_stmt_(S), ir_unseq_stmt(S).
 ir_stmt_(S) :- \+ ccl_lang(cpp), ir_uneval_stmt(S), fail.   % clang's -Wunevaluated-expression over the statement's sizeof and alignof operands (1.6.168)
+ir_stmt_(S) :- ccl_lang(cpp), nb_current('$dr_wextra', yes), ir_wx(wx_lam_mark(S)), fail.   % (1.6.214)
 ir_stmt_(S) :- nb_current('$wx_mis', [_|_]), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
@@ -10655,7 +10657,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ( ir_gattr_any(Name, Ret, naked(NkL)) -> Naked = yes, ir_naked_body(Body, Params, NkL), findall(St, ( member(St, Stores), St = local(_, _, _) ), Stores1) ; Naked = no, Stores1 = Stores ), ir_section_note(Name, Ret, fn), ir_sym_faults(Name, Ret, Sto),   % GCC's naked (1.6.196): no slot of a parameter, no prologue
     nb_setval('$ir_dbg_prologue', yes), ir_run_lines(Stores1), nb_setval('$ir_dbg_prologue', no), nb_setval('$ir_dbg_args', []), ( nb_current('$san', on), Params = [param(ThT, this)|_] -> san_this(Name, FL, ThT, Stores1) ; true ),
     ir_vm_params(Params),
-    ( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_wx(wx_indents(Name)), ir_wx(wx_founds(Params, Body)), ir_stmt(Body), ir_wx(wx_mis_end), ir_wx(wx_params(Params, Body)), ir_wx(wx_proto(Name, FL, Sto, Var)), ir_wx(wx_tauts(Body)), ir_wx(wx_uninit(Body)), ir_wx(wx_falls(Body)), ir_wx(wx_recursion(Name, Body)),
+    ( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_wx(wx_indents(Name)), ir_wx(wx_founds(Params, Body)), ( ccl_lang(cpp) -> ir_wx(wx_lam_open(Name)), ir_wx(wx_ctor(Name)) ; true ), ir_stmt(Body), ir_wx(wx_mis_end), ir_wx(wx_params(Params, Body)), ir_wx(wx_proto(Name, FL, Sto, Var)), ir_wx(wx_tauts(Body)), ir_wx(wx_uninit(Body)), ir_wx(wx_falls(Body)), ir_wx(wx_recursion(Name, Body)), ( ccl_lang(cpp) -> ir_wx(wx_lam_close(Name)) ; true ),
     ( ir_terminated(yes) -> true
     ; Naked == yes -> ir_end(['unreachable'])
     ; RL == void -> ir_end(['ret void'])
