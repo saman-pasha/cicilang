@@ -1,0 +1,1 @@
+heapslot_bad4.c:7: error: owner used before it was given anything: 'v[1].a' in call(id(free),[member(index(id(v),int(1)),a)]) (function main)
