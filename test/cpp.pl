@@ -316,7 +316,7 @@ c48 :- check('the Itanium mangler spells what a program\'s type information show
           ita_same(cpp_lenc(fsig(free, none, cf, none, [param(I, a)], false, [c_link], none), [], X14, _), X14, '2cf'),
           ita_same(cpp_lenc_with_pattern(['T'-'T_'], [param(TT, t)], cpp_ita_type(base([], [decltype(bin(+, id(t), int(1)))]), [], _, X15, _)), X15, 'DTplfp_Li1EE'),
           ita_same(cpp_lenc_with_pattern(['T'-'T_'], [param(TT, t)], cpp_ita_type(base([], [decltype(id(t))]), [], _, X16, _)), X16, 'Dtfp_E'),
-          ita_same(cpp_ita_value(addr(id(g)), none, X17), X17, 'XadL_Z1gEE')
+          ita_same(cpp_ita_value(addr(id(g)), none, [], X17, _, _), X17, 'XadL_Z1gEE')
       ->  R = true ; R = false ),
       ita_clear, R == true )).
 ita_same(Goal, Got0, Want) :-
