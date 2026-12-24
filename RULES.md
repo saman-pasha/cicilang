@@ -6994,9 +6994,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   that calls it; its errors stand at the template's lines. A template that names a type macro over a parameter is the
   reader's alone and is asked first, as the more specialized one; another is the desugaring's too, and the reader's
   where a type that it deduces holds an instance; an explicit specialization of the name leaves it to the desugaring. A
-  call that none takes is `no matching function for call to 'first'`, clang's word. A class template with a member of an
-  instance's type, `template <class T> struct S { vector<T> v; };`, is not made (Not done). `tmplinst.cpp`,
-  `tmplinst2.cpp`, `tmplspec.cpp`, `tmplno.cpp`. (1.6.214)
+  call that none takes is `no matching function for call to 'first'`, clang's word. A name of `std::`, `std::vector<T>`,
+  is no type macro's there, and `::vector<int>` is the macro's beside a `using namespace std` (`ccl_tmacro_spec//2`'s
+  first clause; it was `no matching constructor`), `beside.cpp`. A class template with a member of an instance's type,
+  `template <class T> struct S { vector<T> v; };`, is not made (Not done). `tmplinst.cpp`, `tmplinst2.cpp`,
+  `tmplspec.cpp`, `tmplno.cpp`. (1.6.214)
 - A BIT-FIELD OF A RECORD OF NO NAME (1.6.159; C17 6.7.2.1/5, [class.bit]/1, clang's `(unnamed at F:L:C)'): `struct { int b; } v
   : 3;' is `bit-field 'v' has non-integral type 'struct (unnamed at b8.c:3:3)''; its qualifiers stand before the key, `'const
   struct (unnamed at ...)'', and a typedef of such a record is named by the typedef, `'TB''. The place is the key's in the

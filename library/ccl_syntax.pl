@@ -4121,6 +4121,7 @@ ccl_specs_type(_, _, St, Q0, St, Q, []) --> [], { reverse(Q0, Q) }.
 %% Items) gives the instance's type and the items that define it, which stand at file scope before the item read now
 %% (ccl_hoist/1), its functions linkonce (`define linkonce_odr', ccl_inst_linkonce/2), so that each unit that uses the
 %% instance makes it and the link keeps one. A use met while its own instance is made is refused by name.
+ccl_tmacro_spec(Env, Spec) --> [tok(p, '::', _), tok(id, N, L)], { ccl_lang(cpp), ccl_type_macro(N, _) }, !, ccl_push_tok(tok(id, N, L)), ccl_tmacro_spec(Env, Spec).   % `::vector<int>', the global name beside std's (1.6.214)
 ccl_tmacro_spec(Env, Spec) --> [tok(id, N, L)], ccl_peek(p, '<'), { ccl_type_macro(N, P), \+ nb_current('$ccl_lib_unit', yes) }, !, { ccl_far(L) },
     ccl_targs(Env, As0), { ccl_tmacro_consts(As0, As), ccl_tmacro_instance(N, P, As, L, T), ccl_tmacro_spec_of(T, Spec) }.
 %% A CONSTANT EXPRESSION AMONG THE ARGUMENTS IS ITS VALUE (1.6.214; [temp.arg.nontype]/2): `array<int, (3 > 2) + 3>' and `array<int,
@@ -4130,6 +4131,7 @@ ccl_tmacro_consts([A0|As0], [A|As]) :- ccl_term_holed(A0), !, ( catch(ccl_unhole
 ccl_tmacro_consts([A0|As0], [A|As]) :- ( compound(A0), functor(A0, F, _), memberchk(F, [bin, cond, neg, pos, bitnot, not, cast, id, chr, sizeof, sizeof_type, alignof_type, alignof_expr, uint, long, ulong]), \+ ( A0 = id(N), \+ ccl_constant_name(N) ), catch(ccl_const_eval(A0, V), _, fail), integer(V) -> A = int(V) ; A = A0 ), ccl_tmacro_consts(As0, As).
 ccl_term_holed(T) :- compound(T), ( T = typedef(H) -> atom(H), sub_atom(H, 0, _, _, ccl_hole_) ; T =.. [_|As], member(A, As), ccl_term_holed(A) ), !.
 ccl_constant_name(N) :- atom(N), ( ccl_tab_member('$ccl_enums', N, _) -> true ; ccl_fr_find('$ccl_scope', '$cv'(N), _) -> true ; ccl_lang(cpp) ).
+ccl_push_tok(T, S, [T|S]).
 ccl_type_macro(N, P) :- atom(N), atom_concat(type_, N, C), nb_getval('$ccl_macros', Ms), memberchk(macro(C, P, 3), Ms).
 ccl_tmacro_instance(N, P, As, L, T) :-
     ccl_inst_touch, ccl_global('$ccl_instances', Is, []), ccl_global('$ccl_inst_making', Mk, []),
@@ -8793,7 +8795,7 @@ ccl_tt_name([X|T], Pre0, Pre, N, Args) :- ccl_tt_name(T, [X|Pre0], Pre, N, Args)
 ccl_tt_commas([], _, A, [As]) :- reverse(A, As).
 ccl_tt_commas([tok(p, ',', _)|T], 0, A, [As|R]) :- !, reverse(A, As), ccl_tt_commas(T, 0, [], R).
 ccl_tt_commas([X|T], D, A, R) :- ( X = tok(p, V, _) -> ( memberchk(V, ['(', '[', '{', '<']) -> D1 is D + 1 ; memberchk(V, [')', ']', '}', '>']) -> D1 is D - 1 ; V == '>>' -> D1 is D - 2 ; D1 = D ) ; D1 = D ), ccl_tt_commas(T, D1, [X|A], R).
-ccl_tt_names_macro(Ts, Ps) :- append(_, [tok(id, M, _), tok(p, '<', _)|T], Ts), ccl_type_macro(M, _), ccl_unread_targs(T, 1, In, _), member(tok(id, P, _), In), memberchk(P, Ps), !.
+ccl_tt_names_macro(Ts, Ps) :- append(_, [tok(PK, PV, _), tok(id, M, _), tok(p, '<', _)|T], [tok(p, ';', 0)|Ts]), \+ ( PK == p, PV == '::' ), ccl_type_macro(M, _), ccl_unread_targs(T, 1, In, _), member(tok(id, P, _), In), memberchk(P, Ps), !.
 %% ccl_tt_call(+Name, +Types, +Args, -Call): fails where no template of the name takes the arguments
 ccl_tt_call(N, Xs, As, call(id(F), Bs)) :- ccl_lang(cpp), nb_current('$ccl_tts', Es), member(tt(N, _, _, _, _, _), Es), \+ ( Xs == [], As = [A|As1], ccl_iop_inst(A, TN), ccl_inst_call_own(N, TN, As1) ), !,
     (   member(K, [only, also]), nth1(I, Es, tt(N, Ps, Ars, Ts, At, K)), ccl_tt_given(Xs, Ps, B0), ccl_tt_deduce(Ars, As, Ps, B0, B), forall(member(P, Ps), memberchk(P-_, B)), ( K == only -> true ; member(_-HT, B), HT \= int(_), ccl_holds_inst(HT) ), !
