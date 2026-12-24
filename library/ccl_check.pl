@@ -6510,7 +6510,7 @@ ck_split_return(L, E0, Env, K, Out) :- K > 0, K1 is K - 1, ck_strip_casts(E0, E)
     ;   E = id(N), Env = env(_, Cs, _), memberchk(N-Ks, Cs) -> ck_split_classes(Ks, L, id(N), Out1)
     ;   E = id(N), atom(N), \+ ck_pointer_operand(id(N)) -> ck_split_classes([zero, pos, neg], L, id(N), Out1)
     ;   E = call(id(G), As), atom(G), ck_one_return(G, As, V) -> ck_split_return(L, V, Env, K1, Out1)
-    ;   E = call(id(G), As), atom(G), nth1(I, As, A), ck_out_place(A, _), ck_out_allocates(id(G), I, _) -> ck_split_classes([zero, pos, neg], L, id('$rc'), Out0), Out1 = [declaration(L, none, base([], [int]), [var('$rc', base([], [int]), E)])|Out0]
+    ;   E = call(id(G), As), atom(G), nth1(I, As, A), ( ck_out_place(A, _), ck_out_allocates(id(G), I, _) -> true ; ck_lv_road_arg(G, I, A, _) ) -> ck_split_classes([zero, pos, neg], L, id('$rc'), Out0), Out1 = [declaration(L, none, base([], [int]), [var('$rc', base([], [int]), E)])|Out0]
     ), !, Out = Out1.
 ck_split_return(L, E, _, _, [return(L, E)]).
 ck_split_classes([C], L, _, [return(L, V)]) :- !, ck_class_value(C, V).
