@@ -108,9 +108,11 @@ wx_for(_, _, _).
 %% ... a name that a _Generic of the function's file holds is used, though the read has taken its choice
 wx_in_generic(N) :- wx_src(Q), ( nb_current('$wx_gens', g(Q, Ns)) -> true ; wx_file_toks(Ts), findall(M, wx_generic_name(Ts, M), Ns0), sort(Ns0, Ns), nb_setval('$wx_gens', g(Q, Ns)) ), memberchk(N, Ns).
 wx_generic_name(Ts, M) :- append(_, [tok(_, '_Generic', _), tok(p, '(', L)|R], Ts), wx_past_paren(R, 1, B), append(In, B, R), member(tok(id, M, _), In), integer(L).
+%% ... a name that the source has beside its declaration, in a lambda's operand that is not evaluated or folded away; of two declarations of a name, neither
+wx_src_named(DL, N) :- nb_current('$wx_items', Is), findall(L-I, ( member(I, Is), compound(I), I =.. [_, L|_], integer(L), L =< DL ), Ks), last(Ks, _-J), findall(x, ( ck_sub_term(D, J), compound(D), D = var(M, _, _), M == N ), [_]), ck_sub_term(X, J), compound(X), X = id(M1), M1 == N, !.
 wx_var_word(DL, N, T, Region, L, w(G, Ws)) :- atom(N), \+ wx_in_generic(N), \+ ( nb_current('$wx_binds', Bs), member(b(DL, Ns), Bs), memberchk(N, Ns) ), \+ sub_atom(N, 0, 1, _, '$'), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ ck_sub_term(cleanup(_), T),
     ( ck_sub_term(volatile, T) -> nb_setval('$wx_volatile', yes) ; nb_setval('$wx_volatile', no) ), wx_items(Region, N, 0, R0, 0, A), nb_setval('$wx_volatile', no), ( R0 =:= A + 1, ccl_lang(cpp), wx_cond_ref(Region, N), wx_scalar(T), wx_cond_at(DL, N) -> R is R0 - 1, A0 = 0 ; R = R0, A0 = R0 ),
-    (   A0 =:= 0, R0 =:= 0 -> G = 'unused-variable', wx_on(G), wx_line(DL, N, L), Ws = ['unused variable \'', N, '\'']
+    (   A0 =:= 0, R0 =:= 0 -> G = 'unused-variable', wx_on(G), \+ ( ccl_lang(cpp), wx_src_named(DL, N) ), wx_line(DL, N, L), Ws = ['unused variable \'', N, '\'']
     ;   R =:= A, \+ ( ccl_lang(cpp), ( T = ref(_, _) ; T = rref(_, _) ) ) -> G = 'unused-but-set-variable', wx_on(G), wx_line(DL, N, L), Ws = ['variable \'', N, '\' set but not used'] ), \+ wx_attr_at(DL, L).
 %% ... A CONDITION'S OWN VARIABLE, `if (int k = f())', which the condition reads: a name that nothing else says is `set but not used'
 wx_cond_ref([_, S|_], N) :- ( S = if(_, C, _, _) ; S = switch(_, C, _) ), ( C = id(N) ; C = not(id(N)) ), !.
@@ -159,9 +161,10 @@ wx_typedef_word(B, L, N) :- ck_sub_term(block(Is), B), append(_, [typedef(DL, Vs
 %% `==' and `!=' none where the unsigned operand is narrower than the comparison
 wx_sign_cmp(Op, A, TA, B, TB) :- wx_on('sign-compare'), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), wx_int(A, TA, SA, WA), wx_int(B, TB, SB, WB), SA \== SB,
     \+ ( wx_const_val(A, _), wx_const_val(B, _) ), ( SA == s -> S = A, WS = WA, WU = WB, U = B ; S = B, WS = WB, WU = WA, U = A ), W is max(WS, 32), WU >= W,   % the usual conversions end at the unsigned type
-    wx_range(S, r(_, neg)), ( memberchk(Op, ['==', '!=']) -> wx_range(U, r(UW, _)), UW >= WU ; \+ wx_decided(Op, A, S, U, W), \+ wx_decided(Op, A, U, S, W) ),
+    wx_range(S, r(_, neg)), ( memberchk(Op, ['==', '!=']) -> wx_range(U, r(UW, _)), UW >= WU ; \+ wx_decided(Op, A, S, U, WU), \+ wx_decided(Op, A, U, S, WU) ),
     wx_type_text(A, TA, TxA), wx_type_text(B, TB, TxB), atomic_list_concat(['comparison of integers of different signs: \'', TxA, '\' and \'', TxB, '\''], M), ir_warn(held(M, ' [-Wsign-compare]')).
 %% ... a constant that decides an ordered comparison with every value of the other side, `-1 < u' and `i < 0u': clang's other rule, off by default
+wx_decided(Op0, A, S, _, W) :- W >= 60, !, wx_const_val(S, V), ( A == S -> memberchk(Op0-Op, ['<'-'>', '>'-'<', '<='-'>=', '>='-'<=']) ; Op = Op0 ), ( V =:= -1 -> memberchk(Op, ['>', '<=']) ; V =:= 0, memberchk(Op, ['<', '>=']) ), !.   % a 64-bit type's ends, past the arithmetic here
 wx_decided(Op0, A, S, U, W) :- wx_const_val(S, V), C is V mod (1 << W), wx_range(U, r(UW0, K)), ( K == neg -> UW = W ; UW = UW0 ), Max is (1 << UW) - 1, ( A == S -> Op = Op0 ; memberchk(Op0-Op, ['<'-'>', '>'-'<', '<='-'>=', '>='-'<=']) ),
     ( Op == '<' -> ( C >= Max ; C < 0 ) ; Op == '>' -> ( C =:= 0 ; C > Max ) ; Op == '<=' -> ( C =:= 0 ; C > Max ) ; ( C >= Max ; C < 0 ) ), !.
 %% ... a type's words: sizeof's, _Alignof's and a library builtin's size_t is clang's own `__size_t'
@@ -826,12 +829,15 @@ wx_ordinal(I, O) :- J is I mod 10, K is I mod 100, ( K >= 11, K =< 13 -> S = th 
 wx_uniq([], []).
 wx_uniq([X|Xs], [X|Ys]) :- findall(Y, ( member(Y, Xs), Y \== X ), Zs), wx_uniq(Zs, Ys).
 %% ---- -Wunused-lambda-capture: a name that the list writes and the body has not, one whose copy runs no code
-wx_cap_word(Is, k(L, K, Ws)) :- member(I, Is), wx_plain_item(I), wx_cap_lambda(I, Cs, B, L, K), findall(L1-T, ( member(C, Cs), wx_cap_unused(C, B, I, N), wx_cap_text(L, N, L1, T) ), Ws).
+wx_cap_word(Is, k(L, K, Ws)) :- member(I, Is), wx_plain_item(I), wx_cap_lambda(I, Cs, B, L, K), findall(L1-T, ( member(C, Cs), ( wx_cap_unused(C, B, I, N), wx_cap_text(L, N, L1, T) ; wx_cap_idle(C, B, I, N), wx_line(L, N, L1), atomic_list_concat(['lambda capture \'', N, '\' is not required to be captured for this use'], T) ) ), Ws).
 wx_cap_lambda(I, Cs, B, L, K) :- ck_sub_term(X, I), compound(X), X = lambda(Cs, _, _, B), member(at(L, K), Cs).
 wx_cap_text(L, N, L1, T) :- wx_line(L, N, L1), atomic_list_concat(['lambda capture \'', N, '\' is not used'], T).
 %% ... in a template's text, said in each instance: whether a copy runs code is its type's there
 wx_cap_tmpl(Is, k(L, K, Ws)) :- member(I, Is), \+ wx_plain_item(I), wx_cap_lambda(I, Cs, B, L, K), findall(c(L1, N, Kd, T), ( member(C, Cs), ( C = cap(ref, N), Kd = ref ; C = cap(val, N), Kd = val ), atom(N), wx_refs(N, B, 0, _), wx_cap_text(L, N, L1, T) ), Ws), Ws \== [].
 wx_plain_item(I) :- I \= template(_, _), I \= template(_, _, _).
+%% ... one that operands which are not evaluated name alone, `sizeof(x)'
+wx_cap_idle(C, B, I, N) :- ( C = cap(ref, N) -> true ; C = cap(val, N) -> true ; C = cap(init, N, V), wx_lit(V) ), atom(N), wx_refs(N, B, R, _), R > 0, \+ wx_evaluated(B, N), ( C = cap(val, _) -> wx_cap_scalar(N, I) ; true ).
+wx_evaluated(T, N) :- nonvar(T), ( T = id(M) -> M == N ; compound(T), functor(T, F, _), \+ memberchk(F, [sizeof, sizeof_type, alignof, alignof_type, noexcept, noexcept_expr, typeof, decltype, base]), T =.. [_|As], member(A, As), wx_evaluated(A, N) ), !.
 wx_cap_unused(cap(ref, N), B, _, N) :- atom(N), wx_refs(N, B, 0, _).
 wx_cap_unused(cap(val, N), B, I, N) :- atom(N), wx_refs(N, B, 0, _), wx_cap_scalar(N, I).
 wx_cap_unused(cap(init, N, V), B, _, N) :- atom(N), wx_refs(N, B, 0, _), wx_lit(V).

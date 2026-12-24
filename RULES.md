@@ -26696,7 +26696,8 @@ in the first topic (The ccllib gate).
   template's own text is walked as clang's Sema parses it (`wx_pat/5`, `wx_pat_words/3`): its unused names, parameters and typedefs are the
   pattern's, and an instance says those that its types make alone -- a comparison of different signs, a function that calls itself, a member
   initializer --, its words before those of the instances that its body asks and after those of an `auto` or a constexpr one that it needs at once
-  (`ir_inst_first/0`). A structured binding is unused where none of its names is (`wx_cpp_bind/3`); `lambda capture 'this' is not used`; a member's
+  (`ir_inst_first/0`). A structured binding is unused where none of its names is (`wx_cpp_bind/3`); `lambda capture 'this' is not used`, and a capture that `sizeof` and its kin name alone
+  `is not required to be captured for this use` (`wx_cap_idle/4`); a local that a lambda's unevaluated operand names is used (`wx_src_named/2`); a member's
   value has its class's own typedef in a word, `'size_type' (aka 'unsigned long')` (`ir_member_written/2`); an enumeration promotes to an int that
   holds its values. Fixture topics `wcxx`, `instorder`, `bindinit`, `wsign`. (1.6.214)
 - ... C++'S OWN WORDS (1.6.214): of a class, `-Woverloaded-virtual`, `-Wnon-virtual-dtor`, `-Wsuggest-override` and `-Wsuggest-destructor-override`, each once
@@ -29758,7 +29759,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): -Wunused-macros; in C++
   -Wdeprecated-copy, -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
   program's own headers and in an explicit specialization, and -Wshadow-field; a type that the program writes with its
-  scope, `'std::size_t'`, and a library member's parameter by its class's typedef in -Wconversion's words, `'size_t'` here; a value converted for a reference; a captured name that `is not required to be captured for this use`; and the order
+  scope, `'std::size_t'`, and a library member's parameter by its class's typedef in -Wconversion's words, `'size_t'` here; a value converted for a reference; a captured constant whose value alone is used; -Wunused-macros' order is a set's of pointers; and the order
   of words of several kinds on one line.
 - WHAT THE MAC JOBS SHOWED AND 1.6.168 LEAVES (the run over 1.6.167, 50195993767; its log is the step's record. Of its
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's
