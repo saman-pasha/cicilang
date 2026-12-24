@@ -1805,6 +1805,7 @@ cpp_item(declaration(L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs]), Out) 
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- cpp_set_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `FP p{g};', `int (&r)(int) = h;' over an overload set or a function template (1.6.214)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, _, init([_])), Vs0), cpp_own_brace_vars(none, Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `B q{p};' (1.6.196)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- cpp_paren_list_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `N g({S{9}, 1});' (1.6.196)
+cpp_item(declaration(L, _, _, Vs0), _) :- member(var(_, T0, I), Vs0), compound(I), I = init(_), cpp_braces_barred(L, T0, I), !.
 cpp_item(declaration(L, _, _, Vs0), _) :- member(var(_, T0, ctor(As)), Vs0), cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- ccl_std_at_least(20), cpp_paren_agg_vars(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % C++20'S PARENTHESIZED AGGREGATE INITIALIZATION AT NAMESPACE SCOPE (cpp_paren_aggregate/2, 0.197): `P g(1, 2);' reached the lowering as `global_init(ctor([1, 2]))'
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(scoped(Path, _), _, _), Vs0), cpp_member_path_class(Path, _), !,
@@ -1817,9 +1818,8 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), Out) :- cpp_cl
     catch(cpp_in_class(C, ( cpp_type(T0, T1), cpp_size_by_init(T1, Init, T), ( ccl_resolve_type(T, arr(_, _)), cpp_elem_class(T, EC), cpp_has_ctors(EC) -> true ; \+ ( B = base(QB, _), memberchk(constexpr, QB) ), cpp_fill_late(T, Init) ) )), _, fail), !,
     cpp_static_elems(L, Sto, B, C, Name, T, Init, Out).   % the items that the run time makes are walked in the class too (cpp_ginit_put/4)
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L, Sto1, B, Vs1)]) :- cpp_class_l(C, _), !,
-    ( catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail) -> T = T1 ; T = T0 ),   % ITS TYPE RESOLVED IN ITS CLASS'S SCOPE (0.218; [basic.scope.class]): `std::vector<int> K::all;' reached the lowering as `typedef(scoped([std], tmpl(vector, ...)))', and no constructor ran; `int K::arr[N]' over the class's N was `global_init(arr(id('N'), ...))'; a type it does not resolve goes on as before
+    ( catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail) -> T = T1 ; T = T0 ), atomic_list_concat([C, '.', N], CN), cpp_array_completed(CN, T),   % ITS TYPE RESOLVED IN ITS CLASS'S SCOPE (0.218; [basic.scope.class]): `std::vector<int> K::all;' reached the lowering as `typedef(scoped([std], tmpl(vector, ...)))', and no constructor ran; `int K::arr[N]' over the class's N was `global_init(arr(id('N'), ...))'; a type it does not resolve goes on as before
     atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_with_access_scope(C, cpp_expr(C, Init, Init1))), cpp_static_enum_check(L, T0, Name, T, Init, Init1), cpp_static_narrows(L, C, T, Init),   % a literal for its enumeration (1.6.121), a list's narrowing (1.6.196)   % the initializer is in the class's scope ([basic.scope.class]): its private statics are the program's to name (0.117)
-    ( T = arr(Bd, _), Bd \== none, nb_getval('$cpp_in_lib', no) -> ccl_gdeclare([Name-T]), ccl_tables_changed ; true ),   % the bound that the definition gives an array declared with none (1.6.214; [dcl.array]/8): `sizeof(H::w)' was 0 over `int H::w[] = {1, 2, 3};', with no word
     cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2a), cpp_set_items(Init2a, T, Init2),                                    % a class-typed one constructed (0.186)
     cpp_dynamic_scalars(L, C, Sto, B, [var(Name, T, Init)], [var(Name, T, Init2)], Vs1), cpp_global_plain_dtors(Sto, [var(Name, T0, Init)], [var(Name, T, Init1)]), cpp_static_array_dtor(Sto, Name, T0, T),   % one of a class with a destructor that no constructor makes is destroyed at exit, and an array of objects (1.6.172)
     ( Sto == inline -> Sto1 = linkonce ; Sto1 = Sto ).   % an inline one linkonce (0.192); a const one keeps its class's external linkage
@@ -1865,6 +1865,7 @@ cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N)
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, Ms), cpp_abstract_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
 cpp_item(declare(L, base(Q, [union(N, Ms)])), [declare(L, base(Q, [union(N, Ms1)]))]) :- atom(N), is_list(Ms), member(member(T, _, _), Ms), cpp_unfolded_bound(T, _), !, cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).   % a plain union's (1.6.214, cpp_unfolded_bound/2)
+cpp_item(declaration(_, _, _, Vs), _) :- is_list(Vs), member(var(N, T, _), Vs), atom(N), nonvar(T), T = arr(_, _), cpp_array_completed(N, T), fail.
 cpp_item(declaration(L, Sto, B, Vs), Out) :- !, cpp_at_line(L, cpp_global_decl(L, Sto, B, Vs, Out)).   % at the declaration's line, as the reader noted the calls it saw (1.6.74, ccl_externals/4)
 cpp_item(typedef(L, Vs), _) :- nb_getval('$cpp_in_lib', no), member(var(_, T, _), Vs), cpp_decl_record_members(T, Ms), cpp_decl_record_checks(L, Ms), fail.   % ... and in a typedef's (1.6.92)
 cpp_item(typedef(_, Vs), _) :- nb_getval('$cpp_in_lib', no), member(var(N, T, _), Vs), cpp_note_const_td(N, T), fail.   % (1.6.214, cpp_type_const/1)
@@ -1891,9 +1892,12 @@ cpp_item(declare(L, base(Q, [E0])), Out) :- compound(E0), ( E0 = enum(Tag, Es0) 
     Es0 = [enum_base(B0)|Rest], B0 = base(_, [typedef(scoped(_, _))]), catch(cpp_type(B0, B), error(not_lowered(_), _), fail), B \== B0, !,
     functor(E0, F, 2), Es1 = [enum_base(B)|Rest], E1 =.. [F, Tag, Es1], ( atom(Tag) -> ccl_note_tag(Tag, Es1) ; true ), cpp_item(declare(L, base(Q, [E1])), Out).
 cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0), ( E0 = enum(Tag, Es0) ; E0 = enum_class(Tag, Es0) ), is_list(Es0),
-    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_fold_enumerators(L, W, Es0, 0, [], Es), E =.. [F, Tag, Es].
+    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_fold_enumerators(L, W, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_folded(Tag, Es).
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
+%% ... AN ARRAY OF NO BOUND HAS A LATER DECLARATION'S AFTER IT (1.6.214; [dcl.array]/8): `int S::q[] = { 1, 2 };' of a class's `static int q[];' and `int
+%% a[3];' after `extern int a[];', whose `sizeof' and range-for were refused, valid programs
+cpp_array_completed(N, T) :- ( T = arr(B, _), B \== none, catch(( ccl_gdeclared(N, T1), ccl_resolve_type(T1, arr(none, _)) ), _, fail) -> ccl_gdeclare([N-T]) ; true ).
 cpp_ns_item_in(L, N, Is, [namespace(L, N, Js)]) :- cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
 cpp_own_literal_var(var(N, T, I), var(N, T, init(Is))) :- atom(N), nonvar(I), ( I = ctor([X]) -> true ; I = init([item([], X)]) -> true ; X = I ), cpp_own_literal(X, T1, Is), Is \== [],
     catch(( cpp_type(T1, T2), cpp_class_of_type(T2, C1), cpp_type(T, T3), \+ T3 = ref(_, _), \+ T3 = rref(_, _), cpp_class_of_type(T3, C) ), _, fail), C1 == C, cpp_ctorless(C), cpp_dtor(C, _), !.

@@ -283,7 +283,7 @@ ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
     ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
-    member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), B == none.   % one with an initializer has its items' bound here already (1.6.131)
+    member(var(N, T0, _), Vs), atom(N), compound(T0), ccl_open_array(T0, sized, T), T = arr(B, _), B == none.   % (a typedef's array too, 1.6.214) one with an initializer has its items' bound here already (1.6.131)
 %% ... A FLOATING VALUE FOR A POINTER (1.6.191; C17 6.5.16.1/1, 6.7.9/11): C's `char *p = 0.5;' at file scope and in a block is clang's
 %% `initializing 'char *' with an expression of incompatible type 'double'' at its line; the file's made an IR that LLVM refused,
 %% `floating point constant invalid for type', and the block's was the safe part's `plain pointer not consumed'
@@ -2766,12 +2766,12 @@ ck_fl2_held(_, S, P) :- ( S = borrow(P) ; S = slot(P) ; S = mixed(P) ), atom(P).
 ck_fl2_held(K, dangling(P), _) :- ck_key_root(K, R), \+ nb_getval('$ck_unread', R), ck_held_name(K, N), ck_fail_dangling(N, P).
 ck_fl2_put([], _, _, _, _, St, St).
 ck_fl2_put([T-Bs|TBs], F, Args, Ps, St0, St1, St) :- ck_fl2_static(T, Bs, F, Args, Ps, St0), ck_fl2_objs(T, Args, Ps, St0, Objs), ck_fl2_put_all(Objs, Bs, call(id(F), Args), St1, St2), ck_fl2_put(TBs, F, Args, Ps, St0, St2, St).
-ck_fl2_objs(out(G), _, _, _, [out(G)]).
 %% ... none of a local where the target may be static storage, or, for a flow that the older scan has not, what a call gave
 ck_fl2_static(T, Bs, F, Args, Ps, St) :- nb_current('$ck_fl2_st', [_|_]), member(P, Bs), ck_short_lived(P), nb_current('$ck_fn', Fn), nb_getval('$ck_fl2_st', Sts),
     (   T = deep(I), ck_fl2_names(I, Args, Ps, St, R, Ns) -> Rs = [R|Ns] ; T = o(I), ccl_nth(I, Args, A), nonvar(A), A = id(V) -> Rs = [V] ; fail ),
     member(st(Fn, N, K), Sts), memberchk(N, Rs), ( K == g -> true ; \+ ( nb_getval('$ck_flows', Fl1), member(flow(F, _, I), Fl1) ) ), !, ck_fail(borrow_stored, P, call(id(F), Args)).
 ck_fl2_static(_, _, _, _, _, _).
+ck_fl2_objs(out(G), _, _, _, [out(G)]).
 ck_fl2_objs(o(I), Args, Ps, St, Objs) :- ( ccl_nth(I, Args, A), ck_param_type(Ps, I, PT), ck_fl2_obj(A, PT, St, O) -> Objs = [O] ; Objs = [] ).
 ck_fl2_objs(deep(I), Args, Ps, St, Objs) :- ck_fl2_objs(o(I), Args, Ps, St, Os), ( ck_fl2_names(I, Args, Ps, St, _, Ns) -> findall(D, ( member(N, Ns), ck_fl2_deep_obj(N, St, D) ), Ds) ; Ds = [] ), append(Os, Ds, Objs).
 %% ... a pointer that owns or holds new memory stands for its block, which a store of a pointer reaches only where its type holds one: `push(v, s); push(v, "lit"); free(s);' over a
@@ -5529,7 +5529,7 @@ ck_c_expr_text(bin(Op, A, B), P, T) :- member(P1-Ops, [13-['*', '/', '%'], 12-['
 %% where its term was printed; an array or a function under one takes the parentheses, `int (*)[2]'
 ck_c_ptr_glyph(ptr(Q, T), Q, T, '*').
 ck_c_ptr_glyph(block(Q, T), Q, T, '^').
-ck_c_ptr_decl(D) :- ( sub_atom(D, 0, 1, _, '*') -> true ; sub_atom(D, 0, 1, _, '^') ).
+ck_c_ptr_decl(D) :- sub_atom(D, 0, 1, _, G), memberchk(G, ['*', '^', '&']).   % ... and a reference's, `int (&)[3]' (1.6.214)
 %% a function type's parameters: `void' where it has none and a prototype, nothing where it has none and no prototype
 %% (`int (*)()'), `...' after the last where it is variadic
 ck_c_params_text([], V, T) :- !, ( ck_c_noproto(V) -> T = '' ; ck_c_variadic(V) -> T = '...' ; ccl_lang(cpp) -> T = '' ; T = void ).   % C++'s `int ()', as clang++ spells it (1.6.24)
