@@ -9338,10 +9338,14 @@ ir_asm_stores([r(LL, Addr)|Rs], I, ST, R) :- ir_fresh(X), ir_ins([X, ' = extract
 %% with one modifier letter, `$' doubled; any other `%' as written
 ir_asm_tpl([], _, []).
 ir_asm_tpl([0'%, 0'%|Cs], Ns, [0'%|Out]) :- !, ir_asm_tpl(Cs, Ns, Out).
+ir_asm_tpl([0'%, C|Cs], Ns, [C|Out]) :- memberchk(C, [0'{, 0'}]), ir_arch(sysv), !, ir_asm_tpl(Cs, Ns, Out).
 ir_asm_tpl([0'%, 0'=|Cs], Ns, Out) :- !, atom_codes('${:uid}', U), append(U, Out1, Out), ir_asm_tpl(Cs, Ns, Out1).
 ir_asm_tpl([0'%|Cs], Ns, Out) :- ir_asm_opref(Cs, Ns, Mod, I, Rest), !, number_codes(I, ICs),
     ( Mod == [] -> append([0'$|ICs], Out1, Out) ; append([0'$, 0'{|ICs], [0':|Mod], P0), append(P0, [0'}|Out1], Out) ), ir_asm_tpl(Rest, Ns, Out1).
 ir_asm_tpl([0'$|Cs], Ns, [0'$, 0'$|Out]) :- !, ir_asm_tpl(Cs, Ns, Out).
+%% ... x86'S DIALECT ALTERNATIVES (1.6.214; GCC's manual, Multiple assembler dialects in asm templates): `xchg{q|} {%%|}rbx' is `xchgq
+%% %rbx' in AT&T's, LLVM's `$(q$|$)'; the braces went to the assembler as written, and <cpuid.h> did not assemble
+ir_asm_tpl([C|Cs], Ns, [0'$, D|Out]) :- memberchk(C-D, [0'{-0'(, 0'|-0'|, 0'}-0')]), ir_arch(sysv), !, ir_asm_tpl(Cs, Ns, Out).
 ir_asm_tpl([C|Cs], Ns, [C|Out]) :- ir_asm_tpl(Cs, Ns, Out).
 ir_asm_opref(Cs, _, [], I, R) :- ir_asm_digits(Cs, Ds, R), Ds \== [], !, number_codes(I, Ds).
 ir_asm_opref([0'[|Cs], Ns, [], I, R) :- !, ir_asm_name(Cs, NCs, R), atom_codes(N, NCs), nth0(I, Ns, N), !.

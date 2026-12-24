@@ -1608,6 +1608,17 @@ ccl_resolve_include(next(Spec), From, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
     ccl_include_path(Dirs), ( ccl_dirs_after(Dirs, From, Rest) -> true ; Rest = Dirs ),
     member(D, Rest), ccl_dir_file(D, N, P), !, Path = P.
+%% CLANG'S RESOURCE DIRECTORY, LAST OF ALL (1.6.214; the main session's decision for the owner): an #include that no directory of the
+%% path holds is looked for among the installed clang's own headers, `LLVM/lib/clang/N/include' -- <cpuid.h>, <unwind.h>, <immintrin.h>,
+%% <arm_neon.h> and their kin, which the machine's headers have not and this compiler's own do not stand for --, each `file not found'.
+%% None of its headers shadows this compiler's or the C library's: a name that the path holds anywhere is never asked there, an
+%% #include_next's neither. A system directory's, found by its place with no clang run; one that is not there changes nothing
+ccl_resolve_include(Spec0, _, Path) :- ( Spec0 = next(Spec) -> true ; Spec = Spec0 ), ( Spec = local(N) ; Spec = system(N) ), atom(N), \+ sub_atom(N, 0, 1, _, '/'), ccl_resource_dir(D),
+    ( Spec0 = next(_) -> ccl_include_path(Dirs), \+ ( member(D1, Dirs), ccl_dir_file(D1, N, _) ) ; true ), atomic_list_concat([D, '/', N], P), exists_file(P), !, Path = P.
+ccl_resource_dir(D) :- \+ ( nb_current('$ccl_nostd', NS), is_list(NS), ( memberchk(all, NS) ; memberchk(builtin, NS) ) ), ( nb_current('$ccl_resdir', D0) -> true ; ccl_resource_dir_(D0), nb_setval('$ccl_resdir', D0) ), D0 \== none, D = D0.
+ccl_resource_dir_(D) :- ccl_llvm_roots(Rs), member(R, Rs), atom_concat(R, '/lib/clang', C), exists_directory(C), catch(directory_files(C, Ns), _, fail),
+    findall(K-N, ( member(N, Ns), atomic_list_concat([V|_], '.', N), atom_number(V, K), integer(K) ), Ks), msort(Ks, Ks1), reverse(Ks1, Ks2), member(_-N1, Ks2), atomic_list_concat([C, '/', N1, '/include'], D0), exists_directory(D0), !, D = D0.
+ccl_resource_dir_(none).
 %% A FRAMEWORK DIRECTORY OF THE PATH (1.6.175; clang's HeaderSearch::LookupFile and DirectoryLookup::DoFrameworkLookup): `-F DIR',
 %% `-iframework DIR' and a Darwin target's System/Library/Frameworks, System/Library/SubFrameworks and Library/Frameworks under its
 %% root stand in the path as fw(DIR), and `<Fw/Rest>' is DIR/Fw.framework/Headers/Rest, else DIR/Fw.framework/PrivateHeaders/Rest;

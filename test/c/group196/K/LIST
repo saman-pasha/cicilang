@@ -1,11 +1,50 @@
-fsizes|r|fsizes1.c|
 fsizes|r|fsizes1.c|-O2
 fsizes|r|fsizes1.c|-funsigned-char -O1
-fsizes|r|fsizes1.c|-fsigned-char
 fsizes|r|fsizes1.c|-fshort-enums
 fsizes|r|fsizes1.c|-fpack-struct
-fsizes|r|fsizes1.c|-fpack-struct=2
 fsizes|r|fsizes1.c|-fshort-wchar -w
-fsizes|r|fsizes1.c|-fwrapv -O2
-fsizes|r|fsizes1.c|-fno-strict-overflow -O2
-fsizes|r|fsizes1.c|-funsigned-char -fshort-enums -fpack-struct=4 -fwrapv -O2
+fsizes|k|fsizes1.c|-funsigned-char -fshort-enums -fpack-struct=2
+foverflow|r|foverflow1.c|-ftrapv
+foverflow|r|foverflow1.c|-ftrapv -O2
+foverflow|r|foverflow1.c|-fno-strict-overflow -O2 -DPTR
+foverflow|r|foverflow1.c|-fwrapv -fwrapv-pointer -O1 -DPTR
+ffp|r|ffp1.c|-lm -march=haswell
+ffp|r|ffp1.c|-lm -march=haswell -O2
+ffp|r|ffp1.c|-lm -march=haswell -ffp-contract=off
+ffp|r|ffp1.c|-lm -march=haswell -ffp-contract=fast -O2
+ffp|r|ffp1.c|-lm -ffast-math -O1
+ffp|r|ffp1.c|-lm -fno-math-errno
+fround|r|fround1.c|-lm -frounding-math -O2
+fround|r|fround1.c|-lm -ffp-model=strict -O1
+fauto|r|fauto1.c|-ftrivial-auto-var-init=zero
+fauto|r|fauto1.c|-ftrivial-auto-var-init=pattern -O1
+fldbl|r|fldbl1.c|-mlong-double-64
+fldbl|r|fldbl1.c|-mlong-double-128 -O2
+fdefs|r|fdefs1.c|-fcommon -fgnu89-inline
+fdefs|r|fdefs1.c|-finstrument-functions -fgnu89-inline -O2
+fdefs|r|fdefs1.c|-fstack-protector-all -fcf-protection -fno-delete-null-pointer-checks -fstack-clash-protection -fgnu89-inline
+fmsext|r|fmsext1.c|-fms-extensions
+fkeyw|r|fkeyw1.c|-std=c17 -fasm
+fkeyw|r|fkeyw1.c|-std=c17 -fgnu-keywords
+fkeyw|r|fkeyw2.c|-fno-asm
+fchar8|r|fchar8.cpp|-std=c++20 -fno-char8_t
+fchar8|r|fchar8.cpp|-std=c++17
+level|r|level1.cpp|-std=c++17
+fmacros|r|fmacros1.c|-ffast-math -pthread -fexceptions -fstack-protector-strong -fcf-protection
+fmacros|r|fmacros1.c|-fPIC -fno-asynchronous-unwind-tables -fgnu89-inline -fstack-protector-all -fcf-protection=branch
+fmacros|r|fmacros1.c|-fno-pic -no-pie -fshort-wchar -funsigned-char -fchar8_t -fstack-protector -O2 -fno-inline
+fmacros|r|fmacros1.c|-fpie -mlong-double-64 -mcmodel=medium -ffinite-math-only
+fmacros|w|fmacros1.c|-ffreestanding
+noeh|w|noeh1.cpp|-fno-exceptions
+nortti|w|nortti1.cpp|-fno-rtti
+hdrin|w|hdrin1.h|
+hdrin|w|hdrin1.h|-x c-header
+drvlink|r|drvlink1.c|-pipe -s -pie -z now -u main -Xlinker --gc-sections -static-libgcc -Wp,-DV=1,-DW=2 --std=c99
+drvlink|r|drvlink1.c|@drvlink1.rsp
+drvlink|r|drvlink1.c|-no-pie -Xpreprocessor -DV=7 --define-macro W=8 --optimize=2 -mllvm -x86-asm-syntax=att
+fwords|f|fwords1.c|-fwrapw -fxyzzy -mfoo -ftrivial-auto-var-init=foo -mcmodel=foo -fcf-protection=foo -fexec-charset=latin1 -mabi=ms -fsanitize=foo
+fwords|f|fwords2.c|-emit-ast -m32 -fno-elide-constructors -fsanitize=address,undefined
+fwords|f|fwords3.c|--target=aarch64_be-linux-gnu
+resdir|r|resdir1.c|
+resdir|r|resdir2.c|
+resdir|w|resdir3.c|

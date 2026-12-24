@@ -1435,7 +1435,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-mtune=`, or else `-mcpu=`, the micro-architecture (`dr_arm_march_ok/1`, `dr_arm_mcpu_ok/1`, `dr_arm_mtune_ok/1`). Both
   faults were said, `-mtune=`'s first: `-march=haswell -mtune=skylake` on Apple's arm64 (the mac job of 1.6.158). The driver
   gate holds ten pairs on three triples to clang's. (1.6.126, 1.6.160)
-- `-f* -pedantic`, `-Wl,`, `-Wa,` and `-Wp,`, clang's driver's `-W` flags of a value (`-Wframe-larger-than=N`,
+- A `-f` flag that changes nothing (1.6.214, the rules at this topic's end), `-pedantic` and `-Wa,`, clang's driver's `-W` flags of a value (`-Wframe-larger-than=N`,
   `-Wlarger-than=N`, `-Wsystem-headers-in-module=`, `-Wundef-prefix=`, `-W[no-]nonportable-cfstrings`) and an unknown
   `-g` form are accepted and ignored, and `-w` says no warning, as clang's (1.6.102: it was `unknown argument: '-w'`);
   `-Wno-NAME`, `-WNAME`, `-Werror`, `-Wno-error` and their `=NAME` forms act (below, 1.6.119, 1.6.120); no `-std=` is
@@ -2725,6 +2725,64 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   after it in that file says no `In file included from` again (`'$dr_note_file'`, dr_ir_warning/4): a header's `#pragma
   pack(push, 1)` says the includer's word, the note at the header's line and the header's word with no chain between.
   (1.6.159)
+- A FLAG THAT CHANGES WHAT CLANG BUILDS IS ACTED ON, OR REFUSED BY ITS NAME (1.6.214; beside the owner's rule that a flag which
+  is not acted on is accepted and ignored; `library/ccl_fflags.pl`, the one table, `ccl_fflag/2`, `ccl_fflag_val/3`,
+  `ccl_fflags_read/2`; `dr_fflags/1`; `ccl_fopt/2`, a setting asked where the read or the lowering depends on it): the
+  command's `-f` and `-m` flags, `-pthread`, `-static`, `-pg` and `-Ofast` give the build's settings in their order, a later
+  flag's over an earlier one's, and each was taken with no word before. THE TYPES: `-funsigned-char` and `-fsigned-char` with
+  their `-fno-` twins, plain char's sign on every target (`ccl_char_unsigned/0`; wchar_t's is `ccl_wchar_unsigned/0`);
+  `-fshort-enums`, every enum packed as GCC's attribute packs one (`ccl_packed_enum_/5`); `-fpack-struct` and
+  `-fpack-struct=N`, the cap of a record that no `#pragma pack` gives one, a library header's too (`ccl_ms_packing/2`);
+  `-fshort-wchar`, C's wchar_t an unsigned short and its literals UTF-16 (`ccl_wide_short/0`), refused by name in C++;
+  `-mlong-double-64`, `-80` and `-128`, x86's (`ccl_long_double/1`; the last mangles `g`). THE ARITHMETIC: `-fwrapv`, no
+  `nsw`, and `-fwrapv-pointer`, no `inbounds`, both of them `-fno-strict-overflow`; `-ftrapv`, LLVM's overflow intrinsics and
+  `llvm.ubsantrap` with clang's numbers (`ir_arith_ins/6`, `ir_overflow_ins/6`); the floating flags one after another as
+  clang's RenderFloatingPointOptions reads them, each operation with its fast-math flags (`ir_flag_lines/2`, `ir_fmf/1`),
+  `-fno-math-errno`'s functions LLVM's intrinsics as a Darwin target's are (`ir_no_math_errno/0`), and `-frounding-math`,
+  `-ffp-exception-behavior=` and `-ffp-model=strict` LLVM's constrained operations (`ir_strict_line/3`). THE PROGRAM'S
+  DEFINITIONS: `-fcommon` (`ir_common/3`), `-fgnu89-inline`, `-fvisibility-inlines-hidden`, `-fno-threadsafe-statics`,
+  `-ftrivial-auto-var-init=zero` and `=pattern` (`ir_auto_init/3`, clang's bytes for each type), `-finstrument-functions` and
+  `-pg` (`ir_instrumented/5`), `-fstack-protector` and its kin, `-fcf-protection` (`ir_cet_flag/1`), `-mbranch-protection=`,
+  `-fno-delete-null-pointer-checks` and the flags that are one attribute of each function (`ir_fn_flag_attrs/4`). THE
+  LANGUAGE: `-fgnu-keywords`, `-fasm` and their twins (`ccl_gnu_kw/0`), `-fchar8_t` (`ccl_char8/0`), `-fms-extensions`'
+  anonymous member of a named record's type (`ccl_ms_anon/3`), `-fno-dollars-in-identifiers`. The settings are in the
+  store's key and a C++ summary's (`ccl_config_key/1`). REFUSED BY NAME, `not lowered yet: -m32, a 32-bit target`
+  (`ccl_fflag_refused/2`): -m32, -mx32, -m16, -fno-elide-constructors, -fms-compatibility, and the sanitizers that the flags
+  leave on (`dr_fflag_sanitize/1`); -fopenmp and the profile's flags, without which the program is right, say clang's
+  `argument unused during compilation`. Fixtures `test/c/group196/K`, the topics `fsizes`, `foverflow`, `ffp`, `fround`,
+  `fauto`, `fldbl`, `fdefs`, `fmsext`, `fkeyw`, `fchar8`, `fwords`. (1.6.214)
+- THE MACROS OF THOSE FLAGS ARE CLANG'S (1.6.214; `ccl_fflags_macros/2`, `pp_fflag_macro/2`, before every other table):
+  `-ffast-math`'s `__FAST_MATH__`, `__FINITE_MATH_ONLY__` and `__NO_MATH_ERRNO__` where every setting of it stands, `-fPIC`'s
+  `__PIC__` with no `__PIE__`, `-fexceptions`' `__EXCEPTIONS` in C, `-ffreestanding`'s `__STDC_HOSTED__` 0, `-pthread`'s
+  `_REENTRANT`, the protector's, `__CET__`, the code model's and the rest, held to clang's `-dM` in C and C++ over Linux's and
+  Apple's x86-64 and arm64. A LINUX TARGET THAT IS NOT GLIBC'S IS SETTINGS TOO (`ccl_target_settings/3`): musl's and Android's
+  `__NO_MATH_ERRNO__`, and Android's `__ANDROID__` with its level, no `__gnu_linux__`, x86-64's quad long double and its SSE4.2.
+  Fixture topic `fmacros`. (1.6.214)
+- A PRODUCT ADDED IN ITS OWN EXPRESSION IS `llvm.fmuladd` (1.6.214; C17 6.5/8, clang's -ffp-contract=on, its default;
+  `ir_fmul_note/4`, `ir_fmuladd/7`): `a * b + c` rounds once where the machine has a fused operation -- under
+  `-march=haswell`, on aarch64 -- and clang's program printed another last digit than this one's there. The left operand's
+  product is taken first; one that is stored has another use and is none (`ir_store_slot/4`); `-ffp-contract=off` writes none
+  and `=fast` the flag `contract`. Fixture topic `ffp`. (1.6.214)
+- A STEP OF A SIGNED TYPE NARROWER THAN AN INT WRAPS (1.6.214; C17 6.5.2.4/2, 6.3.1.3/3; `ir_step_wraps/2`): `short s =
+  SHRT_MAX; s++` is the int's sum converted back, -32768 as clang has it, where `add nsw i16` made it undefined at -O2.
+  Fixture topic `fsizes`. (1.6.214)
+- A FLAG THAT CLANG DOES NOT KNOW IS ITS `unknown argument` (1.6.214; `library/ccl_flags.pl`, made by `module/gen-flags.pl`
+  from `clang --autocomplete` and `-###`; `dr_fflag_word/1`, `dr_other_words/1`, `dr_flag_near/2`): `-fwrapw`, with
+  `; did you mean '-fwrapv'?` of a name one letter away, was accepted as every -f flag was. A value that a flag does not take
+  is clang's `unsupported argument` or `invalid value`, a -m flag of another machine `unsupported option`, and a flag of
+  clang's that is not done is refused by its name, `not lowered yet: -emit-ast`. THE LINK'S FLAGS (`-s`, `-pie`, `-no-pie`,
+  `-r`, `-nostdlib`, `-z`, `-u`, `-e`, `-T`, `-Xlinker`, `-B`, `-static-libgcc` and kin) go to cc's link, which names no library
+  of its own under -nostdlib, -nodefaultlibs and -r (`ccl_link_bare/1`), and a build that links not says clang's words of them
+  (`dr_link_words/1`): `-lm: 'linker' input unused`, then `argument unused during compilation: '-s'`. `-dumpmachine`,
+  `-dumpversion`, `-print-resource-dir` and the other questions answer and exit; `-Wp,` and `-Xpreprocessor` hand their words
+  to the command, `-Wp,-D_FORTIFY_SOURCE=2` a macro where it did nothing; GNU's long spellings and `@FILE`, an argument file,
+  are read. Fixture topics `drvlink`, `fwords`. (1.6.214)
+- A HEADER GIVEN AS THE INPUT IS CHECKED AND PREPROCESSED (1.6.214; `dr_header_ext/1`): `-fsyntax-only x.h`, `-E`, `-MM` and
+  `-ast-dump` read it as a file of the command's language, clang's c-header, with no `#pragma once in main file`; it was
+  `unknown kind of file`. A build of one is a precompiled header, refused by name. Fixture topic `hdrin`. (1.6.214)
+- A TRIPLE THAT CLANG KNOWS AND THIS COMPILER DOES NOT BUILD FOR IS REFUSED BY NAME (1.6.214; `dr_arch_not_done/1`): `not
+  lowered yet: the target 'riscv64-linux-gnu''`. `aarch64_be-linux-gnu` and `arm64_32-apple-watchos` passed by their first
+  letters and built a little-endian program of 64-bit pointers with no word. Fixture topic `fwords`. (1.6.214)
 
 ## The lexers
 
@@ -8331,6 +8389,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `namespace { namespace deep { ... } }` and over `namespace out { namespace { ... } }` name the members as
   [namespace.unnamed]/1's implied using-directive gives them; the key was asked of the written path alone, which has no
   segment for the unnamed one. Fixture `test/cpp/run/anonnested.cpp`.
+- CLANG'S RESOURCE DIRECTORY IS SEARCHED LAST (1.6.214; `ccl_resolve_include/3`'s last clause, `ccl_resource_dir/1`): an
+  `#include` that no directory of the path holds is looked for among the installed clang's own headers,
+  `LLVM/lib/clang/N/include`, the newest N of the first LLVM tree that has one -- <cpuid.h>, <unwind.h>, <mm_malloc.h>,
+  <immintrin.h>, <arm_neon.h> and kin, each `file not found' before. None of its headers shadows this compiler's or the C
+  library's: a name that the path holds anywhere is not asked there, an `#include_next`'s neither. It is found by its place
+  with no clang run, -nostdinc and -nobuiltininc leave it out, and one that is not there changes nothing. Fixture topic
+  `resdir`. (1.6.214)
 
 ## Classes
 
@@ -24761,6 +24826,10 @@ in the first topic (The ccllib gate).
   (1.6.196)
 - ... THE FATAL ERROR IS SAID ONCE (1.6.208; `dr_words_before/3`): a stop of the read after the directive, which clang does not
   reach, is no word of the cut unit, whose own words said the fatal error a second time. (1.6.208)
+- x86'S ASSEMBLER DIALECTS IN A TEMPLATE (1.6.214; GCC's manual, Multiple assembler dialects in asm templates;
+  `ir_asm_tpl/3`): `xchg{q|} {%%|}rbx` in an asm with operands is LLVM's `$(q$|$)`, AT&T's spelling the one that is
+  assembled, and `%{` a brace; the braces went to the assembler as written, `unknown token in expression', so <cpuid.h> did
+  not build. Fixture topic `resdir`. (1.6.214)
 
 ## Time and memory
 
@@ -27495,14 +27564,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   each later new and delete of the unit -- are not said, the run stopping at the first;
   the words where `<new>` is read, `std::size_t` and `std::align_val_t`, are taken from libc++'s guard and held by no check, as
   no Darwin SDK is on the gates' box.
-- THE INTRINSICS HEADERS (found by 1.6.165's probes): `<immintrin.h>`, `<arm_neon.h>` and their kin are clang's own, in its
-  resource directory, which is on no include path of this compiler: `fatal error: 'immintrin.h' file not found`. With the
-  directory named last, `-idirafter $LLVM/lib/clang/23/include`, the header's 100,000 lines are read in 11 s, and the intrinsics
+- THE INTRINSICS HEADERS (found by 1.6.165's probes): `<immintrin.h>`, `<arm_neon.h>` and their kin, clang's own, are found in its
+  resource directory since 1.6.214, and their 40,000 to 100,000 lines are read whole, 11 s and more of a cold read. The intrinsics
   that clang writes with vector operators and `__builtin_shufflevector` build and run as clang's -- `_mm_add_epi32`, `_mm_mul_ps`,
   `_mm_cmpeq_epi8`, `_mm_shuffle_epi32`, `_mm_sad_epu8` --; one that clang writes over an x86 builtin, `_mm_max_ps`'s
-  `__builtin_ia32_maxps`, is `use of unknown builtin`, as no `__builtin_ia32_*` is lowered. THE OWNER'S TO DECIDE: whether
-  clang's resource directory is a place of headers for this compiler, after its own and the C library's; the builtins are a
-  step of their own after it.
+  `__builtin_ia32_maxps`, is `use of unknown builtin`, as no `__builtin_ia32_*` is lowered.
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none (the macros are predefined since 1.6.176).
@@ -27655,8 +27721,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   name called N times, whose every pair is ranked (250 of them 8 s); a file of hundreds of warnings, each of which looks
   for its place among the file's tokens; and the lists of one entry an included file or a namespace's name
   (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
-- `bin/cicilang` accepts and ignores `-W`, `-f...` and `-pedantic` (owner's rule: clang's arguments, no new flags).
-  `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
+- A `-f` or `-m` flag that changes nothing here and `-pedantic` are accepted and ignored (owner's rule: clang's arguments, no
+  new flags); what is refused by name is -m32's kin, the sanitizers, -fno-elide-constructors, -fms-compatibility, a precompiled
+  header, -save-temps, -###, -H, -dD and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
   container of borrows): a result tie names one parameter, so a function that returns a container of two parameters'

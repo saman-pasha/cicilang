@@ -156,6 +156,8 @@ ccl_fflag('-mbranch-protection=none', [bti-default, pac-default, fnattr(bti)-def
 ccl_fflag('-mbranch-protection=bti', [bti-yes, pac-default, fnattr(bti)-'"branch-target-enforcement"', fnattr(pac)-default]).
 ccl_fflag('-mbranch-protection=pac-ret', [bti-default, pac-yes, fnattr(bti)-default, fnattr(pac)-'"sign-return-address"="non-leaf" "sign-return-address-key"="a_key"']).
 ccl_fflag('-mbranch-protection=standard', [bti-yes, pac-yes, gcs-yes, fnattr(bti)-'"branch-target-enforcement" "guarded-control-stack"', fnattr(pac)-'"sign-return-address"="non-leaf" "sign-return-address-key"="a_key"']).
+ccl_fflag('-fno-inline', [noinline-yes]).
+ccl_fflag('-finline', [noinline-default]).
 ccl_fflag('-pg', [instrument-mcount, frame-all]).
 ccl_fflag('-pthread', [pthread-yes]).
 ccl_fflag('-static', [static-yes]).
@@ -190,8 +192,8 @@ ccl_fflag_macro(pie, L, _, ['__PIE__'-T, '__pie__'-T]) :- pp_os(linux), ccl_ffla
 ccl_fflag_macro(static, yes, _, ['__STATIC__'-'1', '__DYNAMIC__'-'$undef', '__PIC__'-'$undef', '__pic__'-'$undef']) :- pp_os(darwin).
 ccl_fflag_macro(ssp, L, _, ['__SSP__'-A, '__SSP_STRONG__'-B, '__SSP_ALL__'-C]) :- findall(X, ( member(I, [1, 2, 3]), ( I =:= L -> atom_number(X, I) ; X = '$undef' ) ), [A, B, C]).
 ccl_fflag_macro(cet, L, _, ['__CET__'-T]) :- ccl_fflag_level(L, T).
-ccl_fflag_macro(char8, no, _, ['__cpp_char8_t'-'$undef', '__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef']).
-ccl_fflag_macro(char8, yes, _, ['__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'2'|C]) :- ( ccl_lang(cpp) -> C = ['__cpp_char8_t'-'202207L'] ; C = [] ).
+ccl_fflag_macro(char8, no, _, ['__cpp_char8_t'-'$undef', '__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef']) :- ccl_lang(cpp).
+ccl_fflag_macro(char8, yes, _, ['__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__cpp_char8_t'-'202207L']) :- ccl_lang(cpp).
 ccl_fflag_macro(msext, yes, _, ['_NATIVE_WCHAR_T_DEFINED'-'1', '_WCHAR_T_DEFINED'-'1']) :- ccl_lang(cpp).
 ccl_fflag_macro(inline, gnu89, _, ['__GNUC_GNU_INLINE__'-'1', '__GNUC_STDC_INLINE__'-'$undef']) :- ccl_lang(c).
 ccl_fflag_macro(hosted, no, _, ['__STDC_HOSTED__'-'0'|U]) :- ( ccl_lang(c) -> U = ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef'] ; U = [] ).
@@ -202,6 +204,7 @@ ccl_fflag_macro(unwind, yes, _, ['__EXCEPTIONS'-'1']) :- ccl_lang(c).
 ccl_fflag_macro(safestatics, no, _, ['__cpp_threadsafe_static_init'-'$undef']).
 ccl_fflag_macro(sizeddel, no, _, ['__cpp_sized_deallocation'-'$undef']).
 ccl_fflag_macro(alignednew, no, _, ['__cpp_aligned_new'-'$undef']).
+ccl_fflag_macro(noinline, yes, _, ['__NO_INLINE__'-'1']).
 ccl_fflag_macro(pthread, yes, _, ['_REENTRANT'-'1']).
 ccl_fflag_macro(ldbl, 64, _, ['__LDBL_DECIMAL_DIG__'-'17', '__LDBL_DENORM_MIN__'-'4.9406564584124654e-324L', '__LDBL_DIG__'-'15', '__LDBL_EPSILON__'-'2.2204460492503131e-16L', '__LDBL_MANT_DIG__'-'53',
     '__LDBL_MAX_10_EXP__'-'308', '__LDBL_MAX_EXP__'-'1024', '__LDBL_MAX__'-'1.7976931348623157e+308L', '__LDBL_MIN_10_EXP__'-'(-307)', '__LDBL_MIN_EXP__'-'(-1021)', '__LDBL_MIN__'-'2.2250738585072014e-308L',
@@ -220,7 +223,7 @@ ccl_fflags_unsafe(Ss) :- memberchk(assoc-yes, Ss), memberchk(recip-yes, Ss), mem
 %% THE FLAGS THAT CHANGE NO PROGRAM HERE, the most used of them, so that a build that names one loads not clang's whole list
 ccl_fflag_plain(F) :- memberchk(F, ['-fno-strict-aliasing', '-fstrict-aliasing', '-ffunction-sections', '-fdata-sections', '-fno-function-sections', '-fno-data-sections', '-fno-plt', '-fplt',
     '-fsyntax-only', '-fcolor-diagnostics', '-fno-color-diagnostics', '-fdiagnostics-color', '-fdiagnostics-color=always', '-fdiagnostics-color=auto', '-fdiagnostics-color=never', '-fno-caret-diagnostics',
-    '-fno-inline', '-finline-functions', '-fno-inline-functions', '-funroll-loops', '-fno-unroll-loops', '-ftree-vectorize', '-fvectorize', '-fno-vectorize', '-fslp-vectorize', '-fno-slp-vectorize',
+    '-finline-functions', '-fno-inline-functions', '-funroll-loops', '-fno-unroll-loops', '-ftree-vectorize', '-fvectorize', '-fno-vectorize', '-fslp-vectorize', '-fno-slp-vectorize',
     '-frtti', '-fno-rtti', '-fcxx-exceptions', '-fno-cxx-exceptions', '-fno-builtin', '-fbuiltin', '-fvisibility=hidden', '-fvisibility=default', '-fvisibility=protected', '-fvisibility=internal',
     '-fno-semantic-interposition', '-faligned-allocation', '-fexperimental-library', '-m64', '-fc++-static-destructors', '-fno-c++-static-destructors', '-fno-exceptions', '-fexceptions']).
 ccl_fflag_plain(F) :- member(P, ['-march=', '-mcpu=', '-mtune=', '-ferror-limit=', '-fmax-errors=', '-fno-builtin-']), atom_concat(P, _, F), !.
