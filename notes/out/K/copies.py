@@ -194,4 +194,10 @@ COPIES = [
  ('K200', 'library/ccl_wextra.pl', "R =:= A, \\+ ( ccl_lang(cpp), ( T = ref(_, _) ; T = rref(_, _) ) ) -> G = 'unused-but-set-variable',", "R =:= A -> G = 'unused-but-set-variable',", ['wcxx41.cpp'], 'C++: a reference written through is set and not used'),
  ('K201', 'library/ccl_wextra.pl', '; wx_cap_idle(C, B, I, N), wx_line(L, N, L1),', '; fail, wx_cap_idle(C, B, I, N), wx_line(L, N, L1),', ['wcxx42.cpp'], 'a capture that sizeof names alone is used'),
  ('K202', 'library/ccl_wextra.pl', '\\+ ( ccl_lang(cpp), wx_src_named(DL, N) ),', '', ['wcxx42.cpp'], "a local that a lambda's sizeof names is unused"),
+ ('K203', 'library/ccl_wextra.pl', '\\+ R = ref(_, _), \\+ R = rref(_, _), wx_dc_value', 'wx_dc_value', ['wdepcopy1.cpp'], "`return *this' of a reference copies"),
+ ('K204', 'library/ccl_wextra.pl', 'wx_dc_stmt(expr(L, E)) :- compound(E), E = call(_, _),', 'wx_dc_stmt(expr(L, E)) :- fail, compound(E), E = call(_, _),', ['wdepcopy1.cpp', 'wdepcopy2.cpp'], 'an implicit copy that the desugaring makes is no use'),
+ ('K205', 'library/ccl_wextra.pl', "( ( B == default ; ccl_deleted_body(B, _) ) -> H = 'user-declared' ;", "( ( B == none ; ccl_deleted_body(B, _) ) -> H = 'user-declared' ;", ['wdepcopy1.cpp'], 'a defaulted member is user-provided'),
+ ('K206', 'library/ccl_wextra.pl', '( Ng =:= 0 -> P > 32, P < 64 ; P + 1 > 32 ; Ng > 32 ), !.   % ... or to a long', 'fail, Ng =:= 0, !.   % ... or to a long', ['wsign4.cpp'], 'an enumeration of 33 bits is an unsigned long'),
+ ('K207', 'library/ccl_driver.pl', 'atom_concat(P1, S1, S0) -> S = S1 ; S = S0 ).', 'atom_concat(P1, _, S0) -> S = S0 ; S = S0 ).', ['basename1.cpp'], "a base's name by its namespace"),
+ ('K208', 'library/ccl_wextra.pl', 'ir_warn(W9), wx_last_first(W9).', 'ir_warn(W9).', ['wsign5.c', 'wsign6.cpp'], 'two comparisons of one expression in their written order'),
 ]

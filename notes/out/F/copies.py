@@ -483,3 +483,11 @@ COPIES += [
 COPIES += [
 ("F455", "library/ccl_cpp_expr.pl", "( As = [A|_], catch(cpp_ce_arg_text(A, AT), _, fail) -> true ; AT = none )", "AT = none", ["fmtbad1.cpp"], "the argument of a consteval constructor template in its words"),
 ]
+COPIES += [
+("F456", "library/ccl_cpp_stmt.pl", "cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- '$cpp_mt'(", "cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- fail, '$cpp_mt'(", ["mtarget1.cpp", "mtarget2.cpp"], "a member template's instance for a target"),
+("F457", "library/ccl_cpp_stmt.pl", "cpp_method_ret_other(C, Ms, N, Ps0, T0) :- nb_getval(", "cpp_method_ret_other(C, Ms, N, Ps0, T0) :- fail, nb_getval(", ["mtarget4.cpp"], "a class's function of another result"),
+("F458", "library/ccl_cpp.pl", "    ;   cpp_auto_set(I) -> W = set_auto(N, S) ).", "    ;   fail, cpp_auto_set(I) -> W = set_auto(N, S) ).", ["mtarget3.cpp", "mtarget4.cpp"], "auto over an overload set"),
+("F459", "library/ccl_cpp_init.pl", "cpp_set_misfit(E, T, W) :- ( E = addr(E1) -> true ; E1 = E ), nonvar(E1), ( E1 = '$staticfn'(C, N), K = static,", "cpp_set_misfit(E, T, W) :- fail, ( E = addr(E1) -> true ; E1 = E ), nonvar(E1), ( E1 = '$staticfn'(C, N), K = static,", ["mtarget3.cpp", "mtarget4.cpp"], "a class's set that has none of the target's type"),
+("F460", "library/ccl_ir.pl", "ir_expr_('$staticfn'(C, N), _, _, _) :- cpp_class_unresolved(C, N, W), !, ir_fail(W).", "ir_expr_('$staticfn'(C, N), _, _, _) :- fail, cpp_class_unresolved(C, N, W), !, ir_fail(W).", ["mtarget3.cpp", "mtarget4.cpp"], "a class's set that nothing chooses among"),
+("F461", "library/ccl_cpp_template.pl", "catch(cpp_type(Ret, T), _, fail), \\+ cpp_same_type(T, R), !, fail.", "catch(cpp_type(Ret, T), _, fail), T == none, \\+ cpp_same_type(T, R), !, fail.", ["mtarget4.cpp"], "a template's result that names no parameter"),
+]

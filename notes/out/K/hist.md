@@ -74,7 +74,7 @@ those of the instances that its body asks, as clang makes them. Fixtures: wcxx1 
 functions beside clang showed that its lookup stops at the innermost namespace and looks into no base, which no reading of the standard tells. The
 conversions are clang's worklist, its last operand first, and its ranges of values: `c = i & 0x7f` says nothing and `c = i` does. Forty-odd C
 fixtures of test/c/run are clang's under -Wconversion. The same walk goes over C++'s desugared functions, templates and their instances among them;
--Wzero-as-null-pointer-constant, -Wextra-semi and C's -Warray-parameter came with it.
+-Wzero-as-null-pointer-constant, -Wextra-semi, -Wextra's -Wdeprecated-copy and C's -Warray-parameter came with it.
 
 A net of the C++ run fixtures under -Wall -Wextra -Wshadow -Wconversion found the rest: a reference written through and a class assigned were `set but not
 used`, a local that a lambda's sizeof names was unused, a class's made value in an array wanted braces, and `b.q > -1` over a bit-field of 40 bits was a
@@ -98,7 +98,7 @@ template_without_body (mctplain.cpp), a designator of an anonymous union was ref
 (nesteddefault.cpp); and area C's cpp_enum_folded/2 had the name of an older predicate in another file, so that every integer passed for an enumeration's
 value and C++'s word of it was gone. net.py does not run test/cpp/run, so none of them was seen; trunkreg1 to 6 hold them now.
 
-**What is not done.** -Wunused-macros; C++'s -Wdeprecated-copy; blocks in C++ that
+**What is not done.** -Wunused-macros; blocks in C++ that
 name a member or capture an object of a class; the sanitizers that are
 passes, i386 (D29), riscv64, OpenBSD and mingw (G158), arm_sve.h's types.
 

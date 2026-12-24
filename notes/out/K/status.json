@@ -261,7 +261,7 @@
  },
  "I1": {
   "s": "left",
-  "why": "C and C++: -Wall, -Wextra, -Wshadow, -Wconversion, -Wdouble-promotion, -Wextra-semi and the class, move, cast, tag and loop words done; left: -Wunused-macros, -Wdeprecated-copy, -Wvla-cxx-extension, -Wunnecessary-virtual-specifier, -Wshadow-field; the scope of std::size_t in the words"
+  "why": "C and C++: -Wall, -Wextra, -Wshadow, -Wconversion, -Wdouble-promotion, -Wextra-semi, -Wzero-as-null-pointer-constant and the class, move, cast, tag and loop words done; left: -Wunused-macros (its order is a pointer set's), -Wvla-cxx-extension, -Wunnecessary-virtual-specifier, -Wshadow-field, -Wshadow in own headers' functions, the scope of std::size_t in the words"
  },
  "I3": {
   "s": "stays",

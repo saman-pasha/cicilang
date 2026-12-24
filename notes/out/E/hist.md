@@ -342,3 +342,17 @@ and the file, its functions and templates ranked together. `using a::f, b::g;' w
 type, where clang++ refuses it. A friend template that its class defines had a symbol without the class's namespace. `static std::initializer_list<int> g = {1, 2};'
 was refused in every version at file scope, in a function and in a class, and so was a list of lists; an inner list's objects died with their statement. `static int a[3];
 constexpr S s(a, 3);' was made at run time and its members were no constants.
+
+A namespace's names and the file's. Where two scopes of the program declare one name, each bare use in the namespace was to be the namespace's own; a net of five programs
+of ordinary C++ found eight ways to the other one, none with a word. A function that declared the name anywhere -- a `for's variable, a handler's or a lambda's parameter, an
+inner block's object -- read the file's in the whole of its body: `int v = 3; namespace n { int v = 1; int f() { int a = v; { int v = 6; a = a * 10 + v; } return a * 10 + v; } }'
+gave 363 for 161. A class's base's member, and in a member defined out of its class the class's own, was the namespace's. `using in::v;' in a function was the function's own
+namespace's v, since that one's names were written first, and `using ::v;' was nothing. A template's parameter named as the namespace's object was the object. The names are
+put in place scope by scope now, by the walk that a block's enumeration has. All of them are as old as the keys of 0.100.
+
+Templates that nothing orders. `q(a)' over `q(T)' and `q(const T &)', `r(x)' over `r(T &)' and `r(T)', `u(1, 2)' over `u(T, int)' and `u(int, T)', and the same of members, constructors
+and operators, called the first declared, where clang++ refuses each; `h(1)' over `h(T...)' and `h(T)' and `a(x)' over `a(T &&)' and `a(T &)' called the first declared too, where the
+second is the better. `int k(Num auto x);' beside `int k(...);' could not be called with a text. `use of overloaded operator ... is ambiguous' was `invalid operands'.
+
+The merges of this round found the same rule written by two areas eight times (the comma, the fields left uninitialized, an unnamed class's typedef, a file's initializers, C++'s arrays of
+no bound, a defaulted constructor's candidate, an assertion's words, a range-for's row), and each time a fixture of the one was wrong under the other's text.
