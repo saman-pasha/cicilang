@@ -3452,7 +3452,7 @@ dr_late_in_body(W, LG) :- W = w(_, _, LW), \+ catch(ir_warn_at_once(W), _, fail)
 %% them all; the read's words keep their order among them, the last at the last token of its name
 dr_dt_sort([], _, []).
 dr_dt_sort([W|Ws0], F, Out) :- dr_dt_line(W, F, FW, L), !, dr_dt_run(Ws0, F, FW, L, Rs, Rest), Rs0 = [W|Rs], partition(dr_dt_read, Rs0, Ts0, Fns),
-    ( Rs \== [], Fns \== [], dr_tok_file(FW, Ts), findall(I-T, ( nth1(I, Ts, T0), T0 = tok(K0, T1, L1), L1 == L, ( K0 == id -> T = T1 ; K0 == p, atom_concat(operator, T1, T) ) ), Ids), findall(I-T, ( member(I-T, Ids), I1 is I + 1, nth1(I1, Ts, tok(p, X, _)), memberchk(X, ['(', '<']) ), Cls), findall(N, ( member(w(deprecated(N0, _, _, _), _, _), Fns), dr_dt_bare(N0, N) ), Ns), findall(I-T, ( member(I-T, Ids), ( \+ dr_dt_called(T, Cls, Ns) -> true ; memberchk(I-T, Cls) ) ), Ids1), dr_dt_keyed(Fns, Ids1, [], 0, Ks1) -> reverse(Ts0, Tr), partition(dr_dt_held(Ts, Ids), Tr, Hs, Tr1), dr_dt_reads(Tr1, Ids, 1000000000, [], Ks2a), dr_dt_past(Hs, Ts, Ids, 10, Ks2a, Ks2), append(Ks1, Ks2, Ks3), keysort(Ks3, Ks), findall(X, member(_-X, Ks), Run) ; Run = Rs0 ), append(Run, Out1, Out), dr_dt_sort(Rest, F, Out1).
+    ( Rs \== [], Fns \== [], dr_tok_file(FW, Ts), findall(I-T, ( nth1(I, Ts, T0), T0 = tok(K0, T1, L1), L1 == L, ( K0 == id -> T = T1 ; K0 == p, atom_concat(operator, T1, T) ) ), Ids), findall(I-T, ( member(I-T, Ids), I1 is I + 1, nth1(I1, Ts, tok(p, X, _)), memberchk(X, ['(', '<']) ), Cls), findall(N, ( member(w(deprecated(N0, _, _, _), _, _), Fns), dr_dt_bare(N0, N) ), Ns), findall(I-T, ( member(I-T, Ids), ( \+ dr_dt_called(T, Cls, Ns) -> true ; memberchk(I-T, Cls) ) ), Ids1), dr_dt_keyed(Fns, Ids1, [], 0, Ts, Ks1) -> reverse(Ts0, Tr), partition(dr_dt_held(Ts, Ids), Tr, Hs, Tr1), dr_dt_reads(Tr1, Ids, 1000000000, [], Ks2a), dr_dt_past(Hs, Ts, Ids, 10, Ks2a, Ks2), append(Ks1, Ks2, Ks3), keysort(Ks3, Ks), findall(X, member(_-X, Ks), Run) ; Run = Rs0 ), append(Run, Out1, Out), dr_dt_sort(Rest, F, Out1).
 dr_dt_sort([W|Ws0], F, [W|Ws]) :- dr_dt_sort(Ws0, F, Ws).
 dr_dt_line(w(deprecated(_, _, _, _), P, L), F, FW, L) :- integer(L), ( P == none -> FW = F ; FW = P ).
 dr_dt_run([W|Ws], F, P, L, [W|Rs], Rest) :- dr_dt_line(W, F, P1, L1), P1 == P, L1 == L, !, dr_dt_run(Ws, F, P, L, Rs, Rest).
@@ -3464,9 +3464,36 @@ dr_dt_bare(Sh, N) :- ( sub_atom(Sh, B, 1, _, '<') -> sub_atom(Sh, 0, B, _, N) ; 
 dr_dt_read(w(deprecated(_, _, AT, _), _, _)) :- nonvar(AT), AT = at(_, _, K), K \== fn.
 dr_dt_reads([], _, _, Ks, Ks).
 dr_dt_reads([W|Ws], Ids, Hi, Ks0, Ks) :- W = w(deprecated(Sh, _, _, _), _, _), dr_dt_bare(Sh, N), findall(J, ( member(J0-N, Ids), J is J0 * 10, J < Hi ), Js), ( last(Js, I) -> true ; I is Hi - 1 ), dr_dt_reads(Ws, Ids, I, [I-W|Ks0], Ks).
-dr_dt_keyed([], _, _, _, []).
-dr_dt_keyed([W|Ws], Ids, Seen, Pv, [I-W|Ks]) :- W = w(deprecated(Sh, _, X, NF), P, L), dr_dt_bare(Sh, N), findall(x, member(N, Seen), Xs), length(Xs, K1), ( ( X = at(DL, _, _) -> true ; DL = X ), DL == L, ( P == NF ; P == none, \+ NF = mac(_, _) ) -> K0 is K1 + 1 ; K0 = K1 ),   % past the name's own declaration on the line
-    findall(J, member(J-N, Ids), Js), ( nth0(K0, Js, I0) -> ( N \== Sh -> I is I0 * 10 + 5 ; I is I0 * 10 ) ; sub_atom(N, 0, _, _, 'operator ') -> I is Pv + 1 ), !, dr_dt_keyed(Ws, Ids, [N|Seen], I, Ks).   % a conversion function's, which no token names, after the word before it
+dr_dt_keyed([], _, _, _, _, []).
+dr_dt_keyed([W|Ws], Ids, Seen, Pv, Ts, [I-W|Ks]) :- W = w(deprecated(Sh, _, X, NF), P, L), dr_dt_bare(Sh, N), findall(x, member(N, Seen), Xs), length(Xs, K1), ( ( X = at(DL, _, _) -> true ; DL = X ), DL == L, ( P == NF ; P == none, \+ NF = mac(_, _) ) -> K0 is K1 + 1 ; K0 = K1 ),   % past the name's own declaration on the line
+    findall(J, member(J-N, Ids), Js), ( nth0(K0, Js, I0) -> ( ccl_lang(cpp), ( X = at(DL1, _, _) -> true ; DL1 = X ), catch(dr_dt_after(Ts, I0, N, DL1, I1), _, fail) -> I = I1 ; N \== Sh -> I is I0 * 10 + 5 ; I is I0 * 10 ) ; sub_atom(N, 0, _, _, 'operator ') -> I is Pv + 1 ), !, dr_dt_keyed(Ws, Ids, [N|Seen], I, Ts, Ks).   % a conversion function's, which no token names, after the word before it
+%% ... C++'S CALL SAYS ITS FUNCTION ONCE ITS ARGUMENTS ARE READ (1.6.214; clang's overload resolution): `of(old)' is old's word and then of's, a constructor's
+%% `S s(old)' and an operator's `o + old' too, where each stood first; a member function and a qualified one of one declaration are named
+%% before them, `s->h(old)'. The place is before the token that ends the arguments
+dr_dt_after(Ts, I0, N, DL, I) :- length(Pre, I0), append(Pre, R, Ts), !,
+    (   sub_atom(N, 0, _, _, operator) -> dr_dt_operand(R, I0, I9), I is I9 * 10 + 1
+    ;   ( R = [tok(p, '<', _)|_] -> dr_dt_targs(R, 0, I0, R1, I1) ; R = [tok(id, _, _)|R1], I1 is I0 + 1 ; R1 = R, I1 = I0 ), R1 = [tok(p, O, _)|R2], ( O == '(' -> C = ')' ; O == '{' -> C = '}' ; O == '=' -> C = ';' ),
+        ( R1 == R, append(_, [tok(p, Q, _), _], Pre), dr_dt_one(Ts, N) -> \+ memberchk(Q, ['.', '->', '::']) ; true ), \+ ( R1 == R, dr_dt_one(Ts, N), dr_dt_member(Ts, none, [], N, DL) ), I2 is I1 + 1, dr_dt_close(R2, 0, C, I2, I9), I is I9 * 10 - 5 ), !.
+dr_dt_close([T|Ts], D, C, I0, I) :- I1 is I0 + 1, ( D =:= 0, T = tok(p, C, _) -> I = I1 ; dr_tok_depth(T, D, D1), dr_dt_close(Ts, D1, C, I1, I) ).
+dr_dt_targs([tok(p, P, _)|R], D, I0, R1, I) :- memberchk(P, ['<', '>']), !, I1 is I0 + 1, ( P == '<' -> D1 is D + 1 ; D1 is D - 1 ), ( D1 =:= 0 -> R1 = R, I = I1 ; dr_dt_targs(R, D1, I1, R1, I) ).
+dr_dt_targs([tok(p, P, _)|_], _, _, _, _) :- memberchk(P, [';', '{', '}', ')']), !, fail.
+dr_dt_targs([_|R], D, I0, R1, I) :- I1 is I0 + 1, dr_dt_targs(R, D, I1, R1, I).
+dr_dt_operand([tok(p, '(', _)|R], I0, I) :- !, I1 is I0 + 1, dr_dt_close(R, 0, ')', I1, I2), K is I2 - I1, length(Q, K), append(Q, R1, R), dr_dt_postfix(R1, I2, I).
+dr_dt_operand([tok(p, _, _)|R], I0, I) :- !, I1 is I0 + 1, dr_dt_operand(R, I1, I).
+dr_dt_operand([_|R], I0, I) :- I1 is I0 + 1, dr_dt_postfix(R, I1, I).
+dr_dt_postfix([tok(p, P, _)|R], I0, I) :- memberchk(P-C, ['('-')', '['-']']), !, I1 is I0 + 1, dr_dt_close(R, 0, C, I1, I2), K is I2 - I1, length(Q, K), append(Q, R1, R), dr_dt_postfix(R1, I2, I).
+dr_dt_postfix([tok(p, P, _), _|R], I0, I) :- memberchk(P, ['.', '->', '::']), !, I1 is I0 + 2, dr_dt_postfix(R, I1, I).
+dr_dt_postfix(_, I, I).
+%% ... a name that the file declares as one function, no class's: each `T N(' whose parameters are the same
+dr_dt_one(Ts, N) :- \+ ( append(_, [tok(kw, K0, _), tok(id, N, _)|_], Ts), memberchk(K0, [struct, class, union]) ), findall(Ws, ( append(_, [P, tok(id, N, _), tok(p, '(', _)|R], Ts), ( P = tok(id, _, _) ; P = tok(kw, K, _), memberchk(K, [int, long, short, char, unsigned, signed, double, float, bool, void, auto]) ), dr_io_close(R, 0, ')', Rest), append(In, Rest, R), findall(W, member(tok(_, W, _), In), Ws) ), Ps0), sort(Ps0, Ps), Ps = [_].
+%% ... declared in a class's braces at its attribute's line
+dr_dt_member([tok(id, N, L), tok(p, '(', _)|_], _, [class|_], N, DL) :- integer(L), integer(DL), L >= DL, L =< DL + 2, !.
+dr_dt_member([T|Ts], K, St, N, DL) :-
+    (   T = tok(kw, W, _), memberchk(W, [struct, class, union]) -> K1 = class, St1 = St
+    ;   T = tok(p, '{', _) -> St1 = [K|St], K1 = none
+    ;   T = tok(p, '}', _) -> ( St = [_|St1] -> true ; St1 = St ), K1 = none
+    ;   T = tok(p, ';', _) -> K1 = none, St1 = St
+    ;   K1 = K, St1 = St ), dr_dt_member(Ts, K1, St1, N, DL).
 %% ... a type that clang holds to its declarator's end, past the initializer's first `,' or `;' outside of its parentheses
 dr_dt_held(_, _, w(deprecated(_, _, AT, _), _, _)) :- nonvar(AT), AT = at(_, _, K), nonvar(K), K = held(_), !.
 dr_dt_held(Ts, Ids, w(deprecated(Sh, _, _, _), _, _)) :- dr_dt_bare(Sh, N), memberchk(I-N, Ids), I0 is I - 1, I1 is I - 2, nth1(I0, Ts, tok(p, '(', _)), nth1(I1, Ts, tok(_, for, _)).   % ... and in a for's head

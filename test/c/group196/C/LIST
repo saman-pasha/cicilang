@@ -333,3 +333,8 @@ visib3|w|visib3.c
 blkfn|w|blkfn1.c
 blkfn|r|blkfn2.c
 visib4|w|visib4.c
+cppdep20|w|cppdep20.cpp|-std=c++20
+cppdep21|w|cppdep21.cpp
+cppdep22|w|cppdep22.cpp
+qualstmt|r|qualstmt1.cpp
+qualstmt|w|qualstmt1.cpp

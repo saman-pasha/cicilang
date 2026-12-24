@@ -2562,6 +2562,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   own has `-Wdeprecated-declarations-switch-case`. A FUNCTION'S WORD, a member function's among them, is the desugaring's, which knows the
   overload that the call chose (below), and an object's the lowering's (`ir_deprecated_use/3`); the words of one line that has both are set in the
   line's order (`dr_dt_sort/3`). (`group196/D` depcpp; `test/c/group196/B/deptype1.cpp` to `deptype9.cpp`.)
+  C++'S CALL SAYS ITS FUNCTION ONCE ITS ARGUMENTS ARE READ (1.6.214; `dr_dt_after/5`): `of(old)` is old's word and then
+  of's, and so are an overloaded one's, a template's, a constructor's and an operator's, where each stood first; a member
+  function and a qualified name that the file declares as one function are named before their arguments, `s->h(old)`,
+  `(of)(old)` too. AND A DEPRECATED OBJECT IN AN OPERAND THAT IS NOT EVALUATED (1.6.214; `ccl_dep_objs/3`): `sizeof(old)`,
+  `decltype(old) x`, `noexcept(old)`, `alignof(old)`, which the lowering has no code of, said none.
+  `test/c/group196/C/cppdep20.cpp`, `cppdep21.cpp`. A TEMPLATE'S INSTANCE AMONG A PATH'S SEGMENTS, `X<int>::s`, a block's
+  `using n::x;` and a class's `using X<int>::s;` say theirs, and a typedef that has the attribute itself has its own note
+  over a deprecated class's (1.6.214, `cppdep22.cpp`).
+- C++: A STATEMENT THAT BEGINS WITH A QUALIFIED NAME OF A VALUE IS AN EXPRESSION (1.6.214; [stmt.ambig]/1; `ccl_qname_value/2`):
+  `O::p * k;` over a class's `operator*`, `O::s * k;` and `n::x & k;` were read as the declaration of a `k`, a pointer to a type
+  `O::p`, and a valid program was refused, `not lowered yet: no_member_type('O',p)` or `redefinition of 'k'`. The class's
+  members and its enumeration's tell it, and the names that the program's namespaces declare. `test/c/group196/C/qualstmt1.cpp`.
 - CLANG'S SPELLING CORRECTION OF A NAME THAT C DOES NOT DECLARE (1.6.196; Sema::CorrectTypo): `use of undeclared
   identifier 'countr'; did you mean 'counter'?` with the note `'counter' declared here`, `unknown type name 'uint_d';
   did you mean 'uint_t'?` in a declaration, and under a call's words the note `did you mean 'strlen'?` with the
@@ -27916,7 +27928,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`vprintf`), the rest said since 1.6.159. clang's column, its count line `N warnings generated.`. The warnings that
   the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so that a candidate in
   parentheses before one with none in the same statement takes its place, and a loop after another statement on its
-  line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wunsequenced`. After a
+  line is no loop of the block's to them. C++'s own forms of clang's words that have no rule: `-Wunsequenced`. A deprecated `operator()` and `operator[]` are said
+  before the deprecated names of their arguments, and C's `_Alignof(old)` before old's. After a
   narrowing that a braced list refuses, the conversion's own word is said of a class's static data member alone, and
   the list's first narrowing is the only one. The words of a constant that the read folds in a compound literal at
   file scope and in a class's `static constexpr` list are not said; a file's comma is said before its declaration's
