@@ -11345,8 +11345,9 @@ ir_gattr_any(N, T, G) :- ( ccl_gattr_of(T, G) -> true ; ir_name_index(N, G) ).
 %% and `protected' on a Mach-O target, which has none, the default. -fvisibility=K gives K to a definition that says none
 %% ('$ccl_fvis', dr_*); a declaration keeps the default there, as clang's does. The attribute, the flag and `#pragma GCC visibility'
 %% were dropped, and a shared library exported each inner name
-ir_vis_word(How, N, T, Link, W) :- \+ sub_atom(Link, _, _, _, internal), ( ir_gattr_any(N, T, visibility(V0)) -> true ; ir_cls_vis(N, V0) -> true ; How == def, nb_current('$ccl_fvis', V0), V0 \== none, \+ ir_lib_sym(N, T) ; How == def, ccl_lang(cpp), ccl_fopt(visinl, hidden), sub_atom(Link, _, _, _, 'define linkonce'), \+ ir_lib_sym(N, T), V0 = hidden ), ir_vis_ll(V0, W), !.   % ... and -fvisibility-inlines-hidden's, an inline function's in C++ (1.6.214)
+ir_vis_word(How, N, T, Link, W) :- \+ sub_atom(Link, _, _, _, internal), ( ir_gattr_any(N, T, visibility(V0)) -> true ; ir_cls_vis(N, V0) -> true ; How == def, nb_current('$ccl_fvis', V0), V0 \== none, \+ ir_lib_sym(N, T) ; How == def, ccl_lang(cpp), ccl_fopt(visinl, hidden), sub_atom(Link, _, _, _, 'define linkonce'), \+ ir_lib_sym(N, T), \+ ir_plain_template(N), V0 = hidden ), ir_vis_ll(V0, W), !.   % ... and -fvisibility-inlines-hidden's, an inline function's in C++ (1.6.214)
 ir_vis_word(_, _, _, _, '').
+ir_plain_template(N) :- ccl_set_has('$cpp_noinline', N).   % an instance of a function template that no `inline' marks (cpp_linkonce/2): not an inline function, which the flag leaves alone (1.6.214)
 %% ... in C++ a name of a class that has a visibility (1.6.196, '$cpp_cls_vis'/2): its implicit members, its tables, a template's
 %% instance over it, whose name holds the class's -- and its typeinfo, by the class's mangled name, a pointer's to it too
 ir_cls_vis(N, V) :- ccl_lang(cpp), atom(N), catch('$cpp_cls_vis'(C, V), _, fail), sub_atom(N, B, K, A, C), ( B =:= 0 ; B1 is B - 1, sub_atom(N, B1, 1, _, P), \+ ir_name_char(P) ), ( A =:= 0 ; E is B + K, sub_atom(N, E, 1, _, Q), \+ ir_name_char(Q) ), !.

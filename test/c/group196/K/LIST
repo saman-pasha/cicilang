@@ -61,3 +61,7 @@ liberr|w|liberr2.c|
 liberr|w|liberr3.c|
 liberr|w|liberr4.c|
 fcommon|r|fcommon1.c|-fcommon fcommon2.c
+fstatic|r|fstatic1.cpp|
+fstatic|r|fstatic1.cpp|-fno-threadsafe-statics -nostdlib++ -fno-exceptions -fno-rtti
+fvisinl|r|fvisinl1.cpp|-rdynamic
+fvisinl|r|fvisinl1.cpp|-rdynamic -fvisibility-inlines-hidden

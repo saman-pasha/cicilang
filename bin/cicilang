@@ -260,7 +260,7 @@ while [ $# -gt 0 ]; do
     -s|-pie|-no-pie|-static-pie|-nostartfiles|-static-libgcc|-static-libstdc++|-shared-libgcc|-t) lk unused "$1" "$1" ;;
     -nostdlib|-nodefaultlibs) lk none "$1" "$1" ;;
     -nolibc) lk unused "$1" "$1" ;;
-    -nostdlib++) lk none "$1" ;;
+    -nostdlib++) lk none "$1" "$1" ;;
     -r) lk input "$1" "$1" -nostdlib ;;
     -u) need "$@"; lk unused "-u $2" -u "$2"; shift ;;
     -u?*) lk unused "-u ${1#-u}" "$1" ;;
