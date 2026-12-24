@@ -439,3 +439,10 @@ ctad-one|w|ctadone1.cpp|
 list-list|r|listlist2.cpp|
 list-list|r|ilstatic1.cpp|
 constexpr-addr|r|cxaddr1.cpp|
+ns-scope|r|nsscope1.cpp|-w
+ns-scope|r|nsscope2.cpp|-w
+ns-scope|r|nsscope3.cpp|-w
+ns-scope|r|nsscope4.cpp|-w
+ns-scope|r|nsscope5.cpp|-w
+ns-scope|r|nsscope6.cpp|-w
+ns-scope|r|tparamhide1.cpp|

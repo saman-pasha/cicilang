@@ -9389,8 +9389,37 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `utag(N)` goes with any declaration of the name), and a using-directive's names leave out those of the function's
   parameters, of a block's, a for's and a lambda's objects and types before it, of a class's members and of the
   using-declarations around: `using namespace o; int z = 100; return z;` gave o's z where the file has a z too, and `int
-  z = 5; { using namespace o; a += z; }` the same, with no word. Two using-declarations of one function's name out of
-  two namespaces in one block are the first's still. Fixture `usingblk1.cpp`. (1.6.214)
+  z = 5; { using namespace o; a += z; }` the same, with no word. Fixture `usingblk1.cpp`. (1.6.214)
+- TWO USING-DECLARATIONS OF ONE FUNCTION'S NAME IN ONE SCOPE ARE ONE SET (1.6.214; [namespace.udecl]/1, [over.match]/1;
+  `cpp_using_sets/4`, `cpp_ns_rewrite_items/4`'s clause of a using-declaration, `'$cpp_using_had'/3`): the calls after
+  the second one, in a block, a namespace or the file, are calls of a name of their own, `$uj+K1+K2.N`, whose functions
+  and templates are the two keys' (`'$cpp_using_join'/2`), ranked by `cpp_adl_joined/4` as any joined set's are; a set
+  that takes the arguments nowhere is `no matching function` with each one's note, two that take them alike an ambiguous
+  call by the bare name (`cpp_joined_tie/3`, by the keys, since two functions of one parameter list tie too), and
+  `c::f(1)` names what c's own using-declarations brought. `using a::f; using b::f; f(1); f(1.5);` called a's alone,
+  with no word. A use that is no call is the first one's still. Fixtures `usingset1.cpp` to `usingset4.cpp`. (1.6.214)
+- A NAME THAT A NAMESPACE KEYS IS RENAMED SCOPE BY SCOPE, AND A CLASS'S OWN NAMES COME BEFORE IT (1.6.214;
+  [basic.scope.block]/1, [basic.lookup.unqual]/8, [temp.dep]/3; `cpp_rename_names/3`, `cpp_rename_class_names/3`,
+  `'$cpp_ns_cls'/4`): where the file and a namespace, or two namespaces, declare one name, the bare uses in the
+  namespace are its key's. A function that declared the name anywhere in it kept the bare name in the whole of its body,
+  the file's: `int v = 3; namespace n { int v = 1; int f() { int a = v; { int v = 6; a = a * 10 + v; } return a * 10 +
+  v; } }` gave 363 for 161, and so did a `for`'s variable, a lambda's or a handler's parameter, a constructor's body and
+  `int w = v; int v = 4;`, each with no word. The uses out of the inner scope are the key's now, by the walk of the
+  scopes that a block's enumeration takes (`cpp_hid_list/3`). `struct D : B { int m() { return v; } };` over a B with a
+  member v read the namespace's v, and so did `int S::h() { return k + v; }` defined out of its class over S's own: a
+  class's bases that are not dependent, and in a member defined out of the class the class and its bases, hide the
+  namespace's name. A template's parameters hide it too. Fixtures `nsscope3.cpp` to `nsscope6.cpp`. (1.6.214)
+- A BLOCK'S USING IS READ BEFORE ITS NAMESPACE'S OWN NAMES, AND IT MAY BRING ONE THAT KEEPS THE BARE NAME (1.6.214;
+  [namespace.udecl]/1; `cpp_ns_rewrite_items/4`, `cpp_using_map/4`, `cpp_ns_unbare/2`): `namespace o { int v = 1;
+  namespace in { int v = 2; } int use() { using in::v; return v; } }` beside the file's own v gave o's v, and `using
+  ::v;` in o gave o's too, with no word. A name that the using brings bare is `$bare.N` until the namespace's own names
+  are written. A using-declaration in an inner block hides the outer block's (`cpp_hid_declares/2`). Fixtures
+  `nsscope1.cpp`, `nsscope2.cpp`, `nsscope5.cpp`. (1.6.214)
+- A MEMBER'S BOUND THAT NAMES A TEMPLATE'S PARAMETER IS NO VARIABLE'S (1.6.214; `ccl_mf_vla_bound/1`): `int total = 7;
+  template <class T, int total = 4> struct P { T a[total]; };` was refused in every version, `fields must have a
+  constant size`, the file's object taken for the parameter. Fixture `tparamhide1.cpp`. (1.6.214)
+- ONE USING-DECLARATION NAMES SEVERAL ([namespace.udecl]/1, C++17; 1.6.214; `ccl_using_many//4`), at file scope, in a
+  namespace, a block and a class: `using a::f, b::g;` was a syntax error at each. Fixture `usingmany1.cpp`. (1.6.214)
 - AN ENUMERATION WITH A NAME THAT A MEMBER'S DECLARATION DEFINES IS THE NESTED ENUMERATION, THEN THE MEMBER (1.6.214;
   [class.mem.general]/3; `cpp_sco_members/2`), as a class is since 1.6.108: over `struct Event { enum Kind { Start, Tick
   } kind; };`, `Event::Tick` was `undeclared('Event.Tick')` and `Event e{Event::Tick};` `cannot initialize a member
@@ -10548,6 +10577,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   the statement's end: a list's sentinel pointed into the dead temporary, and `std::vector<std::list<int>> v{{1, 2},
   {3}}` aborted, as did a vector of sets, of maps and of aggregates holding them. Outside a statement walk (no register
   of temporaries) it keeps that road. `initlistobj.cpp`, `ftm17b.cpp`.
+- THE ARRAY BEHIND AN OBJECT OF std::initializer_list IS AN OBJECT OF THE LIST'S OWN SCOPE AND STORAGE
+  ([dcl.init.list]/6; `cpp_il_array/7`, 1.6.214; a local's since 0.206): a local's, a static local's, a file's, a namespace's and
+  a static data member's, constexpr where the list is, and the list is over it by the class's two-argument constructor, so
+  that a constexpr one's `size()` and `begin()[1]` are constants. `static std::initializer_list<int> g = {1, 2};` at file
+  scope and in a function was `no matching constructor for initialization of 'std::initializer_list<int>'` in every
+  version. An inner list's array is one more of them (`cpp_il_inner/7`), so that the objects of
+  `std::initializer_list<std::initializer_list<P>> q = {{1, 2}, {3}};` live as long as q; it was `not lowered yet`. An
+  element of any other object that is a list takes an array in its place (`cpp_member_from/6`). Fixtures `listlist2.cpp`,
+  `ilstatic1.cpp`. (1.6.214)
 - A LIST OF LISTS (1.6.214; [dcl.init.list]/3.6; `cpp_il_item/3`): an item of an
   `initializer_list<std::initializer_list<T>>` is a list of its own, its backing array made in the item's place: `Mat
   a{{1, 2}, {3, 4}};` over `Mat(std::initializer_list<std::initializer_list<T>>)` was `no matching constructor for
@@ -11262,6 +11300,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   THE FRIEND is clang++'s `use of undeclared identifier 'one'` ([basic.lookup.argdep]/4; `cpp_friend_unfound/2`), where
   no other function, template, local, member or library function has the name (`cpp_note_friend_only/0`): `one(5)` over
   `friend int one(const A &)` handed 5 as the reference with no word. Fixtures `friends1.cpp` to `friends7.cpp`.
+- A FRIEND TEMPLATE THAT ITS CLASS ALONE DEFINES IS OF THE CLASS'S NAMESPACE ([namespace.memdef]/3; 1.6.214;
+  `cpp_friend_tmpl_ns/2`, noted as the class is registered, `'$cpp_own_ns_full'/2`): its instances' symbols have the
+  namespace's path, `_ZN1n2tfIiEET_RKNS_1WIiEES1_` over `namespace n { template <class T> struct W { template <class U>
+  friend U tf(const W &, U) { ... } }; }`, where the symbol was `_Z2tfI...`, no name that another unit's clang++ calls.
+  Fixture `friendns1.cpp`. (1.6.214)
 - THE NAME OF A FRIEND THAT A NESTED CLASS, A CLASS TEMPLATE OR A MEMBER CLASS TEMPLATE DEFINES IS A SET BEFORE ANY
   CLASS IS REGISTERED (1.6.214; [class.friend]/7, [temp.friend]/1; `cpp_friend_def_/4`): such a class is registered as
   its class is walked, after other functions of the name were emitted: two nested classes' friends of one name, and a
@@ -15793,6 +15836,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   ARGUMENT AS ITS VALUE where it folds in the caller's scope, as written where it does not, and folds the body with the
   caller's scope set aside (`cpp_road_args/2`, `cpp_eval_body_scope/1`): its free names are the file's -- the one place
   0.257 left a caller's names in a callee's body. `closureconsts.cpp`. (0.258)
+- A STATIC ARRAY WHOSE ITEMS THE EVALUATION DOES NOT SEE IS ITS ADDRESS STILL ([expr.const]/5.9, [conv.array]; 1.6.214;
+  `cpp_eval_unseen_array/3`, `cpp_eval_init_term/2`): the array's name decays to a pointer into its unseen cell, a sum
+  and an element's address with it, and the pointer is written into a global's initializer by the array's name; a read
+  through it is no constant. `static int a[3]; constexpr S s(a, 3), u(a + 1, 2), t(&a[1], 2);` over a constexpr
+  constructor of a pointer and a count were made at run time, and `static_assert(s.n == 3)` refused. Fixture
+  `cxaddr1.cpp`. (1.6.214)
 - FLOATING ARITHMETIC IN A CONSTANT EVALUATION (0.258; [expr.const], [conv.fpint], [expr.arith.conv]): a `float` or a
   `double` value is `flt(Kind, X)`, X the double it is, a float's rounded to its 24 bits (`cpp_eval_round/3`). A
   literal, a cast, a parameter, a local, a return and a store of a floating type make one (`cpp_eval_fconst/3`,
@@ -30487,13 +30536,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   returns on each road, a nested label's too, says its held words, and `for (;;) { switch (x) { default: return 1; {
   case 2: x++; } } break; }` has not clang's `non-void function does not return a value in all control paths`. (1.6.214)
 - WHAT 1.6.214'S NETS OF ORDINARY C++ LEAVE, each against clang 23: a variable template's explicit specialization that
-  its unit uses not is no definition for the other units (`_Z2vaIiE`); a friend template of a class template in a
-  namespace has no namespace in its symbol (`_Z2tfIcE...` for `_ZN1n2tfIcE...`); two using-declarations of one
-  function's name out of two namespaces in one block call the first's alone; `Box b(2), b2 = b + Box(1.5);` of two
-  deduced classes is taken, where clang++ says `template arguments deduced as 'Box<int>' in declaration of 'b' and
-  deduced as 'Box<double>' in declaration of 'b2'`;  a class's name used as a value where an inner
-  block's class hides an object is `undeclared('P.local_...')` for `'P' does not refer to a value`; `auto il =
-  {std::initializer_list<int>{1, 2}, {3}};` is refused. (1.6.214)
+  its unit uses not is no definition for the other units (`_Z2vaIiE`); two using-declarations of one function's name
+  named as a value, `int (*p)(double) = f;`, are the first's function alone, refused where the second's fits; `n::n`
+  after `using namespace n;` over an n in n is not ambiguous; a class's name used as a value is no word but
+  `undeclared`, where clang++ says `'P' does not refer to a value`; a read through a constexpr pointer into an array
+  that is no constant has no note of the array, `read of non-constexpr variable 'b'`; `U u{};` over a struct with a
+  std::reference_wrapper member is taken. (1.6.214)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
