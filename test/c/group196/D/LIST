@@ -551,3 +551,12 @@ namedjump|w|namedjump4.c|
 groupcast|w|groupcast1.c|
 packedlead|w|packedlead1.c|
 enumdflt|w|enumdflt1.cpp|
+fltcast|w|fltcast1.c|
+walkvalid|w|walkvalid1.c|
+walkvalid|w|walkvalid2.c|
+walkvalid|w|walkvalid3.c|
+walkvalid|w|walkvalid4.c|
+walkvalid|w|walkvalid5.c|
+walkvalid|w|walkvalid6.c|
+unusederr|w|unusederr1.c|-Wall
+unusederr|w|unusederr1.c|

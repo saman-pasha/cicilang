@@ -2295,7 +2295,7 @@ cpp_agg_defaults(Obj, Defs) :- catch(( ccl_type_of(Obj, T), cpp_class_of_type(T,
 %% each where its member takes no item (1.6.196, cpp_agg_no_item/7): walked beside a member that has one, `S b = S(7);' registered a temporary
 %% that nothing made, and the statement's end destroyed its garbage with no word
 cpp_agg_dmis(C, Obj, Defs0, Defs) :- findall(M-'$dmi_of'(C, Obj, D0), member(M-D0, Defs0), Defs).
-cpp_agg_dmi(C, Obj, D0, D) :- cpp_dflt_unhide(D0, C, D01), cpp_dmi_members(C, D01, D00), ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),   % `this' has its type there: `int n = v.size();' over a class member had no type to ask (1.6.196)
+cpp_agg_dmi(C, Obj, D0, D) :- cpp_dflt_unhide(D0, C, D00), ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),   % `this' has its type there: `int n = v.size();' over a class member had no type to ask (1.6.196)
     ( catch(cpp_in_class(C, cpp_agg_default(C, D00, D1)), error(not_lowered(_), _), fail) -> cpp_dmi_leave ; ccl_scope_pop, fail ), !, cpp_this_is(D1, addr(Obj), D).
 cpp_agg_dmi(_, _, D, D).
 cpp_dmi_leave :- nb_getval('$ccl_scope', [F|_]), ccl_fr_list(F, Es), ccl_scope_pop, forall(( member(N-T, Es), N \== this, atom(N) ), ccl_declare(N, T)).   % the temporaries that it made are the function's
