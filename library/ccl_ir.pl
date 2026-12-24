@@ -5807,9 +5807,14 @@ ir_ginit_ptrs(T, Init) :- ccl_lang(c), Init \== none, !, ( nb_current('$ir_fn', 
 ir_ginit_ptrs(_, _).
 %% ... A COMPOUND LITERAL'S ITEMS IN A FILE'S INITIALIZER ARE CHECKED AS AN OBJECT'S (1.6.214), the inner literal before its outer one and both before the
 %% object's own items, as clang's parse builds them: `{ &(struct P){ "x", 1 } }' and `&(struct P){ .b = 1, .b = 2 }' said nothing
-ir_glit_checks(E) :- ( \+ compound(E) ; ir_sizeof_like(E) ), !.
+ir_glit_checks(E) :- ir_no_lits(E), !.
 ir_glit_checks(compound_lit(CT, I)) :- !, ir_glit_checks(I), ( ccl_lang(c) -> ir_io_check(none, CT, I, _) ; true ), ir_gbraced_warns(CT, I), ir_ginit_ptrs(CT, I).
-ir_glit_checks(E) :- E =.. [_|As], forall(member(A, As), ir_glit_checks(A)).
+ir_glit_checks(E) :- ir_lit_parts(E, As), forall(member(A, As), ir_glit_checks(A)).
+%% ... what holds no literal, a string's codes among it, and the parts of the rest: a list's items one after another, never a walk down its cells, which a text of
+%% 60000 characters and a table of thousands end by the stack
+ir_no_lits(E) :- ( \+ compound(E) ; ir_sizeof_like(E) ; functor(E, F, 1), memberchk(F, [str, u8str, wstr, u16str, u32str]) ), !.
+ir_lit_parts(init(Is), As) :- is_list(Is), !, findall(X, ( member(item(_, X), Is), \+ ir_no_lits(X) ), As).
+ir_lit_parts(E, As) :- ( is_list(E) -> As = E ; E =.. [_|As] ).
 ir_ginit_ptr(T1, Init) :-
     (   Init = init([item([], S)|_]), catch(ir_char_array_lit(T1, S), _, fail) -> true   % a literal in braces for an array of characters (1.6.214): `uint8_t two[][4] = { { "abc" } };' was refused
     ;   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail) -> forall(( member(item(Ds, X), Items), ( Ds == [] -> true ; Ds = [D], D \= field(_) ) ), ir_ginit_ptr(E, X))
@@ -5845,9 +5850,9 @@ ir_ginit_cv(T1, Init, Eli) :-
 %% file scope said no word of the items
 ir_ginit_places([], _, _, []).   % ... an array's items by their places, a designated one's by its index
 ir_ginit_places([item(Ds, X)|Is], I, K, Ps) :- ( Ds = [D|_], ( D = at(E) ; D = at_range(E, _) ), catch(ccl_const_eval(E, I0), _, fail), integer(I0) -> true ; I0 = I ), ( Ds = [_, _|_] -> Ps = Ps1 ; Ps = [p(I0, K, X)|Ps1] ), I1 is I0 + 1, K1 is K + 1, ir_ginit_places(Is, I1, K1, Ps1).
-ir_ginit_lits(E) :- ( \+ compound(E) ; ir_sizeof_like(E) ), !.
+ir_ginit_lits(E) :- ir_no_lits(E), !.
 ir_ginit_lits(compound_lit(CT, I)) :- !, ir_ginit_conv(CT, I).
-ir_ginit_lits(E) :- E =.. [_|As], forall(member(A, As), ir_ginit_lits(A)).
+ir_ginit_lits(E) :- ir_lit_parts(E, As), forall(member(A, As), ir_ginit_lits(A)).
 ir_ginit_rec([], _, _, []).
 ir_ginit_rec([item([], X)|Is], Ms, I, Ps) :- ccl_init_at(Ms, I, I1), I1 > I, !, ir_ginit_rec([item([], X)|Is], Ms, I1, Ps).
 ir_ginit_rec([item(Ds, X)|Is], Ms, I, Ps) :- length(Is, Back),   % each pair by its member's place, then its item's
@@ -11312,7 +11317,7 @@ ir_gconst(E, _, _) :- ir_gconst_refuse(E).
 ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
     ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_getval('$ir_line', L), ir_late_warns(L), ir_fail(not_constant_init).
 ir_gconst_refuse(E) :- ir_fail(global_init(E)).
-ir_glit_fold(E, E) :- ( \+ compound(E) ; E = addr(_) ; ir_sizeof_like(E) ), !.
+ir_glit_fold(E, E) :- ( E = addr(_) ; ir_no_lits(E) ), !.
 ir_glit_fold(member(E0, F), E) :- atom(F), ir_glit_fold(E0, compound_lit(T, init(Is))), catch(( ccl_resolve_type(T, R), ccl_members_of(R, Ms) ), _, fail), ccl_member_pos(Ms, F, 0, I), I1 is I + 1, ccl_nth(I1, Ms, member(MT, _, _)), !,
     ir_ginit_rec(Is, Ms, 0, Ps0), ( findall(X, member(p(I, _, _, X, _), Ps0), Xs), last(Xs, V) -> true ; V = int(0) ),
     ( catch(ccl_members_of(MT, _), _, fail) -> ( V = init(_) -> V1 = V ; V = compound_lit(_, V1) -> true ; V1 = init([]) ), E = compound_lit(MT, V1) ; ir_gscalar(MT), ( V = init([item([], V1)|_]) -> true ; V1 = V ), ir_glit_fold(V1, V2), E = cast(MT, V2) ).
