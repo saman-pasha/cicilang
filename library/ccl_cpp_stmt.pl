@@ -309,6 +309,10 @@ cpp_stmt_(Ctx, for_each(L, var(N, T0, _), R, S), Out) :- R = id(Rn), atom(Rn), c
     cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_gensym('$i', Ix),
     For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, ET, [var(N, T1, index(R, id(Ix)))]), S])),
     cpp_stmt(Ctx, For, Out).
+%% A RANGE-FOR OVER WHAT IS NO RANGE (1.6.214; [stmt.ranged]/1): a number, a pointer, a function and a plain struct that no `begin' takes; it was `not_checked range_for'
+cpp_stmt_(Ctx, for_each(L, _, R, _), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_unevaluated(cpp_expr(Ctx, R, R1)), error(not_lowered(_), _), fail), catch(( ccl_type_of(R1, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, RT) ), _, fail),
+    ( ccl_is_arith(RT) ; RT = ptr(_, _) ; RT = fn(_, _, _) ; RT = base(_, [struct(_, _)]), \+ cpp_names_function(begin), ( cpp_class_of_type(T, C) -> \+ cpp_lib_class(C), \+ ( member(Bm, [begin, size]), catch(cpp_has_member(C, Bm), _, fail) ), \+ cpp_converts_out(C) ; true ) ), !, catch(ir_type_aka(T, A), _, fail), atom(A),
+    cpp_refuse(L, fault(['invalid range expression of type \'', A, '\'; no viable \'begin\' function available'])).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
     cpp_type(T0, T), cpp_expr(Ctx, R, R1),
     (   cpp_class_of_type_of(R1, C), cpp_method(C, size, [], _, _), cpp_method(C, operator('[]'), [int(0)], IxName, _)   % a range-for over an object: by size() and []
@@ -613,6 +617,7 @@ cpp_catches(Ctx, [catch(K, B)|Cs], [catch(K, B1)|Cs1]) :- ( K == any ; K == term
 %% A CLASS CAUGHT BY VALUE IS A COPY ([except.handle]/15; 0.110): the handler's parameter is copy-initialized from the
 %% exception object -- a hidden reference binds the object, the named parameter is a local copied from it at the
 %% handler's head and destroyed at its end, before __cxa_end_catch destroys the object itself
+cpp_catches(_, [catch(P, _)|_], _) :- nb_getval('$cpp_in_lib', no), compound(P), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_type_unknown(T0, W), !, cpp_refuse_prog(W).   % (1.6.214)
 cpp_catches(Ctx, [catch(P, B)|Cs], Out) :- ( P = param(T0, N) ; P = param(T0, N, _) ), N \== anon, T0 \= ref(_, _), T0 \= rref(_, _),
     catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_has_ctors(C), !,
     ccl_gensym('$exref', X), ( B = block([S1|_]), arg(1, S1, L), integer(L) -> true ; L = 0 ),

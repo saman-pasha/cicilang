@@ -173,3 +173,4 @@ returns|r|returns2.cpp|-std=c++20
 vexing|w|vexing1.cpp|
 uneval|w|uneval1.cpp|
 blockdecls|w|blockdecls1.cpp|
+scoped|w|scoped5.cpp|

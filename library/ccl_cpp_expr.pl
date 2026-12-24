@@ -66,7 +66,7 @@ cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_global(P, N, T), !, ( catch(
 cpp_expr(Ctx, X, E) :- nb_current('$cpp_anon_bits', yes), ( X = id(N), atom(N), \+ cpp_local(N) -> true ; X = scoped(_, N), atom(N) ), !,   % ... a namespace's, after the lookup of the name (1.6.193)
     nb_setval('$cpp_anon_bits', looked), ( catch(cpp_expr(Ctx, X, E0), Err, ( nb_setval('$cpp_anon_bits', yes), throw(Err) )) -> nb_setval('$cpp_anon_bits', yes) ; nb_setval('$cpp_anon_bits', yes), fail ),
     ( ( E0 = id(K) ; E0 = scoped(P, K0), atom(K0), ( cpp_ns_key(P, K0, K) -> true ; K = K0 ) ), atom(K), catch('$cpp_anon_bit'(K, Obj, F), _, fail) -> cpp_expr(Ctx, member(id(Obj), F), E) ; E = E0 ).
-cpp_expr(Ctx, this, _) :- cpp_static_body_now(Ctx), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
+cpp_expr(Ctx, this, _) :- ( cpp_static_body_now(Ctx) -> true ; Ctx == none, nb_getval('$cpp_in_lib', no), cpp_fsig_now(fsig(free, none, _, _, _, _, _, _)), \+ cpp_local(this) ), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
 cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words(K, this, W), cpp_refuse_prog(W).
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
 cpp_expr(_, this, id(this)) :- !.
@@ -156,7 +156,11 @@ cpp_expr(Ctx, scoped(Path, N), E) :- cpp_scope_class(Path, C), !, cpp_check_acce
     ;   cpp_static_body_now(Ctx), cpp_data_member(C, N, _) -> cpp_refuse_prog(static_member_use(N))   % ... and `S::a' so (1.6.28)
     ;   cpp_qualified_data_member(Ctx, C, N, E) -> true
     ;   nb_current('$cpp_uneval', yes), atom(C), cpp_data_member(C, N, Hops) -> cpp_null_object(C, P), cpp_access(P, N, Hops, E)   % AN UNEVALUATED OPERAND'S `S::a' with no object (1.6.31; [expr.prim.id.general]/4): typed through a null S -- in a lambda that captured no `this' it was `undeclared('S.a')'
+    ;   cpp_scoped_none(C, N, W) -> cpp_refuse_prog(fault(W))
     ;   atomic_list_concat([C, '.', N], Name), E = id(Name) ).
+%% ... an enumerator that its enumeration has not, `E::B' (1.6.214)
+cpp_expr(_, scoped(Path, N), _) :- atom(N), nb_getval('$cpp_in_lib', no), last(Path, Q), atom(Q), \+ catch(cpp_scope_class(Path, _), _, fail), \+ cpp_known_namespace(Q), catch(ccl_resolve_type(base([], [typedef(Q)]), base(_, [En])), _, fail), nonvar(En), ( En = enum(T, Es) ; En = enum_class(T, Es) ), atom(T), is_list(Es),
+    \+ ( member(Y, Es), compound(Y), arg(1, Y, N0), N0 == N ), \+ catch(ccl_enum_value(N, _), _, fail), !, cpp_refuse_prog(fault(['no member named \'', N, '\' in \'', T, '\''])).
 cpp_expr(_, base(_, [typedef(X)]), E) :- cpp_template_id(X, N, Args0), cpp_variable_template(N), !,   % a variable template READ AS A TYPE in an expression: `!__has_max_size_v<const _Ap>' -- the reader cannot tell, and unevaluated it made the negation false
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E).
 cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !,               % a variable template: its instance's value
@@ -1719,7 +1723,7 @@ cpp_call(_, scoped(_, C), As, E) :- atom(C), cpp_class_l(C, _), cpp_class_takes(
 %% _Pointer &>()))', and flattened to a call of the global name `to_address' it was void either way, so every
 %% pointer had one and the wrong overload held. A nested class or a class-scope typedef called by that name is a
 %% temporary or a cast (above), a static data member a value: only a name the class has NOTHING of refuses.
-cpp_call(_, scoped(Path, M), As, _) :- atom(M), cpp_scope_class(Path, C), \+ cpp_has_member(C, M), \+ cpp_class_typedef(C, M, _), !,
+cpp_call(_, scoped(Path, M), As, _) :- atom(M), cpp_scope_class(Path, C), \+ cpp_has_member(C, M), \+ cpp_class_typedef(C, M, _), !, ( cpp_scoped_none(C, M, W) -> cpp_refuse_prog(fault(W)) ; true ),
     length(As, K), cpp_refuse(0, no_member(C, M, K)).
 %% A LOCAL THAT IS A POINTER OR A REFERENCE TO A FUNCTION HIDES THE FILE'S FUNCTIONS OF ITS NAME (1.6.34; [basic.lookup.unqual]/1,
 %% [over.call.func]/3): its call is the general road's, through its value; the overloads of the name were chosen first,
@@ -3663,6 +3667,10 @@ cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_
 %% ... AND A DELETE OF WHAT IS NO POINTER (1.6.76; [expr.delete]/1): clang++'s `cannot delete expression of type 'int'' -- a
 %% scalar, an enumeration, or a class with no conversion function; the lowering's test of the null pointer was LLVM's
 %% parser's error
+%% a name that a class of the program has not, `S::nosuch' and `S::nosuch()', and a data member with no object, `S::a' (1.6.214): the lowering's `undeclared(S.nosuch)'
+cpp_scoped_none(C, N, W) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ cpp_lib_class(C), atomic_list_concat([C, '.', N], Nm), \+ catch(ccl_declared(Nm, _), _, fail), \+ nb_current('$cpp_uneval', yes), catch(dr_class_spelled(C, S), _, fail),
+    ( ( catch(cpp_data_member(C, N, _), _, fail) -> true ; catch(ccl_tag(C, Ms), _, fail), is_list(Ms), memberchk(member(_, N, _), Ms) ) -> W = ['invalid use of non-static data member \'', N, '\''] ; \+ catch(cpp_has_member(C, N), _, fail), \+ catch(cpp_class_typedef(C, N, _), _, fail), W = ['no member named \'', N, '\' in \'', S, '\''] ), !.
+cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), X1 = id(_), catch(( ccl_type_of(X1, T), ccl_resolve_type(T, fn(_, _, _)), ir_type_aka(T, A) ), _, fail), atom(A), !.   % a function's name (1.6.214)
 cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(X1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
     R = base(_, _), \+ ( catch(cpp_class_of_type(T, C), _, fail), cpp_class_method(C, operator(conv(_)), _, _, _, _) ), ir_type_text(T, A), atom(A), !.
 cpp_new_placed(Ctx, Ps1, N0, E) :-
