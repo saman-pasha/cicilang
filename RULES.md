@@ -15442,6 +15442,32 @@ is in `test/cpp/run/`.
   `cpp_static_enum_type/3`): over `static constexpr E k = E::a;` the read was an int, so that `f(S::k)` beside
   `f(int)` and `f(E)` called the first, with no word, and `return S::k;` for an `E` was refused. A `using enum E;` in
   a class gives such constants. Fixture `statenum1.cpp`. (1.6.214)
+- AN ARRAY BOUND TO A REFERENCE TO A POINTER BINDS THE TEMPORARY POINTER THAT IT DECAYS TO ([dcl.init.ref]/5.4;
+  `ir_ref_to/3`, `ir_array_designator/1`): `int *const &p = a;`, `f(a)` for an `int *const &` or an `int *&&` read the
+  array's first bytes as the pointer, with no word. Fixture `refarr1.cpp`. A REFERENCE MEMBER THAT A CONSTRUCTOR BINDS
+  TO SUCH A TEMPORARY, TO A SCALAR'S VALUE OR TO AN OBJECT OF ANOTHER SCALAR TYPE IS REFUSED ([class.base.init]/8;
+  `cpp_ref_member_temps/4`, `cpp_ref_scalar_temp/2`, `cpp_ref_decayed/2`): `: r(x + 1)`, `: r(f())` and `: l(i)` of a
+  `const long &l` over an int were taken, the member read a stack that had ended; with the note `reference member
+  declared here`. Fixture `refmemtemp1.cpp`. (1.6.214)
+- A REFERENCE TO A POINTER OF STATIC STORAGE BOUND TO A POINTER'S VALUE NAMES A TEMPORARY THAT HOLDS IT
+  ([dcl.init.ref]/5.4, [class.temporary]/6; `ir_gref_pointer/2` in `ir_gconst_t/5`): `int *const &p = &g;`, `= ar;`
+  over an array, `= f;` over a function and `= nullptr;` at file scope, in a namespace, a class and a static local
+  were the address itself, which each read took for the pointer's own place, with no word. A FILE'S REFERENCE MADE OF
+  ONE BRACED ITEM, `int &r{g};`, was `not lowered yet: global_init(id(g))` (`cpp_static_ref/5`). Fixtures
+  `globref1.cpp`, `globref2.cpp`. (1.6.214)
+- A STATIC DATA MEMBER OF REFERENCE TYPE INITIALIZED IN ITS CLASS IS DEFINED THERE ([class.static.data]/4;
+  `cpp_static_reference/6`, a namespace's roads): `static inline int &m = g;` and `static constexpr const int &k = g;`
+  were declared and defined nowhere, the link's error; an rvalue reference's `static inline int &&r = 9;` was a slot
+  in each object (`cpp_static_type/2`). SO IS A POINTER TO MEMBER'S (`cpp_static_memptr/4`), whose read keeps its type
+  (`cpp_typed_const/4`): `static inline int (A::*pg)() = &A::f;` was the link's error, and a data member's at offset 0
+  a null pointer. Fixtures `statref1.cpp`, `statmemptr1.cpp`, `statmemptr2.cpp`. (1.6.214)
+- THE SIZE AND THE ALIGNMENT OF A REFERENCE TYPE ARE ITS REFERENT'S ([expr.sizeof]/2, [expr.alignof]/3;
+  `ccl_sizeof_value/2`, `ccl_refers/2`): `sizeof(int (&)[3])`, `sizeof(char &)` and the `sizeof(T)` of a `T &&` over
+  an lvalue were a pointer's, 8 for 12, with no word. Fixtures `sizeofref1.cpp`, `sizeofref2.cpp`. A STRING LITERAL
+  UNDER AN AUTO REFERENCE KEEPS ITS ARRAY ([dcl.type.auto.deduct]/4; `cpp_auto_init_of/3`): `const auto &t = "abc";`
+  was a reference to a pointer, `sizeof t` 8 for 4. Fixture `strlitref1.cpp`. A MEMBER OF A PLAIN STRUCT'S PRVALUE IS
+  AN XVALUE, as a class's is ([expr.ref]/6.2; `cpp_plain_prvalue/1`): `int &&m = mk(5).a;` was refused, and
+  `over(mk(1).a)` called `over(const int &)` beside `over(int &&)`, with no word. Fixture `plainprv1.cpp`. (1.6.214)
 - A REFERENCE DECLARED WITH NO INITIALIZER IS REFUSED BY THAT ([dcl.init.ref]/3; the first clause of
   `cpp_explicit_vars/4`): `int &rr;` in a block had another refusal's words; `declaration of reference variable 'rr'
   requires an initializer`; an extern's is taken. Fixture `refnoinit1.cpp`. A NOTE AT A NAME'S DECLARATION PASSES `=

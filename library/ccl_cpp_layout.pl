@@ -183,12 +183,14 @@ cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setv
 %% class template's `template <class T> int Box<T>::count = 0;' folded to their initializers, and `++count' was `not lowered yet:
 %% lvalue(int(5))'; a scalar one of no such word is its global
 cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
+cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(rref(_, base(Q, _)), N, _), Ms), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), !.   % an rvalue reference's temporary is written (1.6.214)
 cpp_elem_type(T0, T) :- ( T0 = arr(_, T1) -> cpp_elem_type(T1, T) ; T = T0 ).
 %% ... AND THE CONSTANT KEEPS THE MEMBER'S TYPE where it stands in an expression (0.117): `static const long long v = -3;' named `A::v' was the
 %% INT literal -3, passed to a variadic call as an int -- `printf("%lld", A::v)' read the upper half of the slot as zero and printed
 %% 4294967293 (libc++'s `ratio<-1, 2>::num'), and `static const unsigned n = 4; n - 5' was an int. Only an arithmetic type other
 %% than int, an enumeration excepted (it keeps its value's kind, as the inference types an enumerator).
 cpp_static_value(C, N, E) :- cpp_static_const(C, N, V), cpp_typed_const(C, N, V, E).
+cpp_typed_const(C, N, _, id(SN)) :- nb_current('$cpp_in_lib', no), catch(( cpp_static_member(C, N, SN), ccl_declared(SN, T), ccl_resolve_type(T, memptr(_, _, _)) ), _, fail), !.   % a pointer to member keeps its type: its object (1.6.214)
 cpp_typed_const(C, N, int(K), E) :- cpp_static_decl_type(C, N, T), !, E = cast(T, int(K)).
 %% ... and a static member of an enumeration's type keeps it (1.6.214): `f(S::k)' over `static constexpr E k = E::a;' called f(int)
 cpp_typed_const(C, N, int(K), cast(T, int(K))) :- nb_current('$cpp_in_lib', no), cpp_static_enum_type(C, N, T), !.
@@ -1107,6 +1109,7 @@ cpp_static_type(base(Q, S), base(Q1, S)) :- memberchk(static, Q), !, ccl_delete_
 cpp_static_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_static_type(T0, T).
 cpp_static_type(arr(N, T0), arr(N, T)) :- !, cpp_static_type(T0, T).
 cpp_static_type(ref(Q, T0), ref(Q, T)) :- !, cpp_static_type(T0, T).
+cpp_static_type(rref(Q, T0), rref(Q, T)) :- !, cpp_static_type(T0, T).   % ... and an rvalue reference's (1.6.214): `static inline int &&r = 9;' was a slot in each object
 cpp_static_type(memptr(C, Q, T0), memptr(C, Q, T)) :- !, cpp_static_type(T0, T).   % ... and a pointer to member, `static int A::*pm' (1.6.57)
 cpp_static_type(fn(R0, Ps, V), fn(R, Ps, V)) :- !, cpp_static_type(R0, R).   % ... AND A POINTER TO A FUNCTION, `static int (*pick)(int)' (1.6.57): its `static' is its result's base's, and it was split as data, a slot in each object
 %% AN INLINE STATIC WITH NO INITIALIZER (0.218; the reader's `inline' beside `static', ccl_inline_statics/3): noted for its
@@ -1116,7 +1119,10 @@ cpp_static_inline_take(_, T, T).
 cpp_static_inline_type(base(Q, S), base(Q1, S)) :- memberchk(inline, Q), !, ccl_delete_one(Q, inline, Q1).
 cpp_static_inline_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_static_inline_type(T0, T).
 cpp_static_inline_type(arr(N, T0), arr(N, T)) :- !, cpp_static_inline_type(T0, T).
-cpp_static_inline_type(ref(Q, T0), ref(Q, T)) :- cpp_static_inline_type(T0, T).
+cpp_static_inline_type(ref(Q, T0), ref(Q, T)) :- !, cpp_static_inline_type(T0, T).
+cpp_static_inline_type(rref(Q, T0), rref(Q, T)) :- !, cpp_static_inline_type(T0, T).   % (1.6.214) ... and a pointer's to a function or a member, as cpp_static_type/2
+cpp_static_inline_type(memptr(C, Q, T0), memptr(C, Q, T)) :- !, cpp_static_inline_type(T0, T).
+cpp_static_inline_type(fn(R0, Ps, V), fn(R, Ps, V)) :- cpp_static_inline_type(R0, R).
 %% A BITFIELD KEEPS ITS WIDTH, folded in the class's words as an array's bound is: libc++'s string is `unsigned char
 %% __is_long_ : 1; unsigned char __size_ : 7;' in its short form and `size_type __is_long_ : 1; size_type __cap_ :
 %% sizeof(size_type) * CHAR_BIT - 1;' in its long one -- with the widths dropped each was a whole byte or word, the

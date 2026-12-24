@@ -1895,11 +1895,12 @@ ir_ref_to(ccast(reinterpret, T, E), RefT, P) :- ( T = ref(_, _) ; T = rref(_, _)
 ir_ref_to(E0, RefT, P) :- ir_ref_cast(E0, T, E), !, ( E0 = ccast(static, _, _) -> CF = no ; CF = cstyle ), nb_setval('$ir_ref_free', f(CF)), ir_ref_to(E, T, P0), nb_setval('$ir_ref_free', no), ( catch(ccl_type_of(E, ET), _, fail) -> ir_base_down(CF, ET, T), ir_ref_hops_down(P0, ET, T, P1) ; P1 = P0 ), ir_ref_hops(P1, T, RefT, P).
 ir_ref_to(E, RefT, P) :- ir_ref_converts(E, RefT, RT), !, ir_ref_convert(E, RT, P).
 ir_ref_to(E, RefT, P) :- ( nb_current('$ir_ref_free', f(CF)) -> nb_setval('$ir_ref_free', no) ; CF = keep ), ir_ref_of(E, P0), ( ccl_type_of(E, ET) -> true ; ET = unknown ), ( nb_current('$san', on), ET \== unknown -> san_last_at(LK), san_last(LK, san_ref(E, P0, ET)) ; true ),
-    (   ir_fn_designator(ET), ir_ref_pointee(RefT, PT), ccl_resolve_type(PT, ptr(_, _))
+    (   ( ir_fn_designator(ET) ; ir_array_designator(ET) ), ir_ref_pointee(RefT, PT), ccl_resolve_type(PT, ptr(_, _))   % an array too (1.6.214): `int *const &p = a;' read the array's first bytes as the pointer
     ->  ir_fresh(P), ir_alloca_typed(P, ptr([], base([], [void]))), ir_ins(['store ptr ', P0, ', ptr ', P])   % A FUNCTION BOUND TO A REFERENCE TO A POINTER converts first ([conv.func]) and the reference binds the TEMPORARY pointer ([dcl.init.ref]/5): the function's address IS the value a reference to a function carries, and handed on as the pointer's address libc++'s `__tuple_leaf(_Tp &&)' over `int (*const &)(int, int, int)' loaded the CODE of `add3' as the pointer -- std::bind_front jumped into its own callee's bytes
     ;   CF == keep -> ir_ref_hops(P0, ET, RefT, P)
     ;   ir_base_freed(CF, ir_ref_hops(P0, ET, RefT, P)) ).
 ir_fn_designator(T) :- ccl_resolve_type(T, T1), ( T1 = ref(_, F) ; T1 = rref(_, F) ; T1 = F ), ccl_resolve_type(F, fn(_, _, _)), !.
+ir_array_designator(T) :- T \== unknown, ccl_resolve_type(T, T1), ( T1 = ref(_, F) ; T1 = rref(_, F) ; T1 = F ), ccl_resolve_type(F, arr(_, _)), !.
 ir_ref_pointee(ref(_, T), T).
 ir_ref_pointee(rref(_, T), T).
 ir_string_literal(str(_)).
@@ -7827,6 +7828,7 @@ ir_ext_swizzle(E, N, T, Is) :- atom(N), catch(ccl_type_of(E, T0), _, fail), nonv
 ir_lval(E, Slot, T) :- ir_lval(E, Slot, T, _).
 ir_lval(E, Slot, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_lval_(E, Slot, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
 ir_lval(E, Slot, T, LL) :- ir_lval_(E, Slot, T, LL).
+ir_lval_(E, P, T, LL) :- ir_string_literal(E), ccl_lang(cpp), !, ir_expr(E, P, _, _), cpp_string_literal(E, T), ir_type(T, LL).   % a string literal is an lvalue (1.6.214): `[&r = "mno"]'
 ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_enum_name(N) -> ir_fail(address_of_rvalue(int)) ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_tlsw_addr(N, T00, Addr0, Addr1), ir_ref_slot(Addr1, T00, Addr, T0), ccl_resolve_type(T0, T), ir_type(T, LL).
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
@@ -11781,6 +11783,9 @@ ir_gconst_typed(Init, T, LL, C) :- ir_type(T, LL0), ir_gconst_t(Init, T, LL0, LL
 %% A REFERENCE AT NAMESPACE SCOPE IS ITS OBJECT'S ADDRESS (1.6.131; [dcl.init.ref]/5, [basic.start.static]/2): `int &r = g;', `int &m =
 %% s.a;' and `int &e = arr[2];' over objects of static storage are constant initializations, the address that `int *p = &s.a;'
 %% has; each was `not lowered yet: global_init(...)', the initializer asked as a value of the reference's type
+%% ... AND ONE TO A POINTER BOUND TO A POINTER'S VALUE IS THE ADDRESS OF A TEMPORARY THAT HOLDS IT (1.6.214; [dcl.init.ref]/5.4): `int *const &p = &g;', `= ar;' over an
+%% array and `= f;' over a function were the address itself, which the reads took for the pointer's own place
+ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, OT) ; RT = rref(_, OT) ), catch(ccl_resolve_type(OT, OR), _, fail), OR = ptr(_, _), ir_gref_pointer(V, OR), !, ir_ref_temp_global(OT, V, C).
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, OT) ; RT = rref(_, OT) ),
     ir_gref_object(V), !, ir_gconst(addr(V), ptr([], OT), C).
 %% ... AND ONE BOUND TO A CONSTANT IS THE ADDRESS OF A TEMPORARY OF STATIC STORAGE ([class.temporary]/6, [basic.stc.static]): `const
@@ -11801,6 +11806,10 @@ ir_gconst_t(V, T, LL0, LL0, C) :- ir_gconst(V, T, C).
 ir_ref_temp_global(OT, V, Ref) :- ir_type(OT, LL0), ir_gconst_t(V, OT, LL0, LL, C), nb_getval('$ir_strings', K),
     atomic_list_concat(['@.reftemp.', K], Ref), atomic_list_concat([Ref, ' = internal global ', LL, ' ', C], Def), ccl_log_add('$ir_strings', Def).
 ir_named_type(base(_, [S])) :- compound(S), functor(S, F, _), memberchk(F, [struct, union]).
+ir_gref_pointer(nullptr, _) :- !.
+ir_gref_pointer(V, OR) :- V \= init(_), catch(ccl_type_of(V, VT0), _, fail), VT0 \== unknown, ccl_unref(VT0, VT), catch(ccl_resolve_type(VT, VR), _, fail),
+    ( VR = arr(_, _) -> true ; VR = fn(_, _, _) -> true ; \+ ir_gref_object(V), ir_ptr_depth(VR, D), ir_ptr_depth(OR, D) ), !.
+ir_ptr_depth(T, D) :- ( catch(ccl_resolve_type(T, ptr(_, E)), _, fail) -> ir_ptr_depth(E, D0), D is D0 + 1 ; D = 0 ).
 %% the object that a reference at namespace scope names: a name, a member of one, an element of one at a constant place
 ir_gref_object(id(N)) :- atom(N), \+ ( ccl_enum_value(N, _), \+ catch(ccl_gdeclared(N, _), _, fail) ).   % an enumerator is no object (1.6.196): `const K &h = q;' at file scope is a temporary's address
 ir_gref_object(member(E, M)) :- atom(M), ir_gref_object(E).

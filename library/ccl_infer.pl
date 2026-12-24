@@ -217,7 +217,7 @@ ccl_const_eval(offsetof(T, D), V) :- !, ccl_offsetof(T, D, V).
 %% (ccl_note_own_constant/1, ccl_note_block_constants/2; ccl_named_constant/2 and ccl_frame_constant/3 pass it by). It was no
 %% constant: a static assertion over it passed unasked until one that does not fold was refused (ccl_assert_holds/3)
 ccl_const_eval(member(O, F), V) :- atom(F), ccl_agg_member(O, F, MT, E), !, ( E == none -> V = 0 ; E = init(_) -> fail ; ccl_const_eval(cast(MT, E), V) ).
-ccl_const_eval(alignof_type(T), V) :- !, once(( ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % `alignof(T)' ([expr.alignof]): the alignment the layout already computes
+ccl_const_eval(alignof_type(T0), V) :- !, ( ccl_lang(cpp), ccl_refers(T0, T) -> true ; T = T0 ), once(( ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % `alignof(T)' ([expr.alignof]): the alignment the layout already computes
 ccl_const_eval(alignof_expr(E), V) :- !, once(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % GNU's `__alignof__(e)' (0.205): the alignment of the object it names, its declared `_Alignas' with it, else its type's
 ccl_const_eval(sizeof(E), V) :- !, ( ccl_literal_bytes(E, V) -> true ; once(ccl_type_of(E, T)), ccl_sizeof_value(T, V) ).   % a string literal's bytes (0.103)
 ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_const_eval(A, V) ; ccl_const_eval(B, V) ).
@@ -1680,7 +1680,9 @@ ccl_size_of(T, N) :- ccl_resolve_type(T, T1), ccl_size_align(T1, N, _).
 %% THE SIZE THAT `sizeof' GIVES (1.6.14): a function type's is GNU's 1 in C, as clang's (C17 6.5.3.4/1 forbids the operand,
 %% clang takes it as an extension), where the layout answers a pointer's 8 for a function type, and `sizeof(f)' was 8
 ccl_sizeof_value(T, V) :- ccl_lang(c), catch(once(ccl_resolve_type(T, R)), _, fail), R = fn(_, _, _), !, V = 1.
+ccl_sizeof_value(T, V) :- ccl_lang(cpp), ccl_refers(T, T1), !, ccl_sizeof_value(T1, V).   % A REFERENCE TYPE'S SIZE IS ITS REFERENT'S ([expr.sizeof]/2; 1.6.214): `sizeof(int (&)[3])', `sizeof(T)' of a `T &&' over an lvalue, was a pointer's, 8 for 12
 ccl_sizeof_value(T, V) :- once(ccl_size_of(T, V)).
+ccl_refers(T, X) :- ( T = ref(_, X) -> true ; T = rref(_, X) -> true ; catch(ccl_resolve_type(T, R), _, fail), ( R = ref(_, X) ; R = rref(_, X) ) ), !.
 ccl_size_align(ptr(Q, _), 8, A) :- memberchk(packed, Q), !, ccl_q_align(Q, 1, A).   % GCC's `packed' on a member (0.203): its alignment one, or what its own `aligned' says
 ccl_size_align(ptr(Q, _), 8, A) :- memberchk(taligned(E), Q), ccl_const_eval(E, A0), !, ccl_q_align(Q, A0, A).   % a TYPEDEF's own (0.203): the type's alignment, lower or higher, which an object's own may raise
 ccl_size_align(ptr(Q, _), 8, A) :- memberchk(aligned(E), Q), ccl_const_eval(E, A0), !, A is max(8, A0).   % ... and GCC's `aligned' on a pointer variable or member, `_Alignas' on a pointer object (0.203)
