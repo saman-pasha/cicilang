@@ -173,7 +173,8 @@ cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
 cpp_check_ambiguous(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ memberchk(N, ['$ctor', '$dtor']), cpp_lookup_set(C, N, Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, N, Es, W)
     -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, W) ; true ).
 cpp_lookup_set(C, N, [e(C, [])]) :- '$cpp_acc'(C, N, _), !.
-cpp_lookup_set(C, N, Es) :- ( cpp_lib_class(C) -> Bs = [] ; catch(cpp_direct_bases(C, Bs), _, fail) -> true ; Bs = [] ), findall(e(X, [h(C, B)|P]), ( member(B, Bs), atom(B), cpp_lookup_set(B, N, Es1), member(e(X, P), Es1) ), Es).
+cpp_lookup_set(C, N, Es) :- ( cpp_lib_class(C) -> Bs = [] ; catch(cpp_bases_written(C, Bs), _, fail) -> true ; Bs = [] ), findall(e(X, [h(C, B)|P]), ( member(B-_, Bs), atom(B),   % as written, no primary virtual base that the layout moved
+      cpp_lookup_set(B, N, Es1), member(e(X, P), Es1) ), Es).
 cpp_lookup_kept(Es0, Es) :- findall(k(X, K, P), ( member(e(X, P), Es0), ir_path_object(P, K) ), Ks0), cpp_lookup_once(Ks0, [], Ks),
     findall(e(X, P), ( member(k(X, K, P), Ks), \+ ( K = [v, V|_], member(k(Y, _, _), Ks), Y \== X, cpp_vbases_of(Y, Vs), memberchk(V, Vs) ) ), Es).
 cpp_lookup_once([], _, []).
@@ -183,6 +184,9 @@ cpp_ambiguous_word(_, N, Es, W) :- Es = [e(X, _)|Es1], Es1 \== [],
     ;   cpp_object_member(X, N), findall(PT, ( member(e(_, P), Es), ir_path_text(P, PT) ), PTs), W = member_ambiguous_objects(N, X, PTs) ), !.
 cpp_once_each([], _, []).
 cpp_once_each([X|Xs], S, Ys) :- ( memberchk(X, S) -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_once_each(Xs, [X|S], Ys1).
+%% ... a name that a class of the program and its bases declare nowhere, `Tok::Nope' (1.6.214): clang++'s `no member named 'Nope' in 'Tok'', where it was `not lowered yet: undeclared('Tok.Nope')'
+cpp_no_such_member(C, N, S) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), cpp_own_bases(C), catch(cpp_class(C, _), _, fail), cpp_lookup_set(C, N, []), atomic_list_concat([C, '.', N], K), \+ catch(ccl_declared(K, _), _, fail), \+ catch(cpp_has_member(C, N), _, fail), dr_class_spelled(C, S).
+cpp_own_bases(C) :- \+ cpp_lib_class(C), cpp_bases_written(C, Bs), forall(member(B-_, Bs), ( atom(B), cpp_own_bases(B) )).
 %% ... a data member that is not static, or a function of the name that is not
 cpp_object_member(X, N) :- ( cpp_data_member(X, N, []) -> true ; cpp_class(X, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, _, _, _), Ms), \+ memberchk(static, Qs) ), !.
 cpp_check_access(Ctx, C, N, Obj) :- cpp_check_ambiguous(C, N),
@@ -433,11 +437,20 @@ cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_b
 %% and move constructors are not inherited (C++11 [class.inhctor]). libc++'s tree writes its node destructor as
 %% `struct __generic_container_node_destructor<__tree_node<...>, _Alloc> : __tree_node_destructor<_Alloc> { using
 %% __tree_node_destructor<_Alloc>::__tree_node_destructor; };', and `_Dp(__na, true)' found no constructor.
-cpp_inherit_ctors(L0, [B1, B2|Bs], Ms0, Ms) :- member(using(_, name(_)), Ms0), !, cpp_inherit_ctors(L0, [B1], Ms0, Ms1), ( Bs == [] -> cpp_inherit_ctors(L0, [B2], Ms1, Ms) ; cpp_inherit_ctors(L0, [B2|Bs], Ms1, Ms) ).   % of each base that one names (1.6.214): `struct D : A, B { using A::A; };' inherited none
+%% ... OF A CLASS WITH SEVERAL BASES, EACH THAT A USING-DECLARATION NAMES (1.6.214; [namespace.udecl]/4, [class.inhctor.init]): `struct D : A, M { using A::A; };', `struct F : A, C { using
+%% A::A; using C::C; };' and `struct All : B... { using B::B...; }', the other bases made by their default constructors; only a class of one base inherited, and `D d(3);' was `no matching
+%% constructor for initialization of 'D''. The program's classes
+cpp_inherit_ctors(L0, Bases, Ms0, Ms) :- Bases = [_, _|_], nb_getval('$cpp_in_lib', no),
+    findall(L-Base, ( member(using(UL, name(scoped(P, N))), Ms0), atom(N), ( integer(UL), UL > 0 -> L = UL ; L = L0 ), ( append(P0, [Q0], P), P0 \== [] -> Q = scoped(P0, Q0) ; P = [Q0], Q = Q0 ),
+        cpp_using_base(Q, Bases, Base), ( N == '$inherit' ; Q0 == N ; Q0 = tmpl(N, _) ; cpp_own_name(Base, N) ) ), LBs0), LBs0 \== [], !, cpp_dedupe(LBs0, LBs), cpp_inherit_each(LBs, Ms0, Ms0, Ms).
 cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
     member(using(UL, name(U)), Ms0), ( integer(UL), UL > 0 -> L = UL ; L = L0 ),   % each at the using-declaration's line (1.6.214)
     cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( ( N == '$inherit' -> U = scoped([BX], _), ( catch(cpp_base_name(BX, Base1), _, fail), Base1 == Base -> true ; cpp_own_name(Base, BX) ) ; cpp_own_name(Base, N) ) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
-    cpp_class(Base, cls(_, _, BMs, _, _, _)),
+    cpp_inherit_from(L, Base, Ms0, Ms0, Ms).
+cpp_inherit_ctors(_, _, Ms, Ms).
+cpp_inherit_each([], _, Ms, Ms).
+cpp_inherit_each([L-Base|LBs], Own, Ms0, Ms) :- cpp_inherit_from(L, Base, Own, Ms0, Ms1), cpp_inherit_each(LBs, Own, Ms1, Ms).
+cpp_inherit_from(L, Base, Ms0, MsA, Ms) :- cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
             ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
               cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs) ),
@@ -446,8 +459,7 @@ cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
             ( member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
               cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs) ),
             TCtors),
-    append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
-cpp_inherit_ctors(_, _, Ms, Ms).
+    append(MsA, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 %% EACH ARGUMENT IS HANDED ON AS IT CAME ([class.inhctor.init]/1: the base's constructor is called with the arguments themselves; group F): a
 %% parameter that is an rvalue reference, a pack of forwarding references among them, was handed as the lvalue that its name is, so libc++'s
 %% optional, whose storage inherits its constructors three levels deep, copied where clang++ moves, and a type of no copy was refused. A name of a
@@ -710,14 +722,14 @@ cpp_nested_class(L, C, N, NMs, M) :-
     ;   ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, ( nb_getval('$cpp_in_lib', no) -> cpp_bases_in(C, Bs0, Bases) ; Bases = Bs0 ) ; K = struct, Bases = [] ),
         cpp_encloses(Name, C),
         ( '$cpp_lazy_c'(C) -> cpp_lazy_instance(yes, Name) ; '$cpp_lazy_p'(C) -> cpp_lazy_instance(prog, Name) ; true ),   % A NESTED CLASS OF A LAZY CLASS IS LAZY: its members come as they are used. Registered eagerly, basic_ostream's `sentry' walked its constructor, which calls flush(), whose body declares a sentry -- the class still mid-registration, so the ask failed and the local was initialized as a plain value
-        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items) ) )),   % inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
+        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)) ) )),   % in its holder's words, a base's arguments too (1.6.214): `struct Holder { struct In : Eq<In> { ... } in; };' made an Eq<In> of no class; inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
                 cpp_add_instance_items(Items) ) ).
 %% ... THE PROGRAM'S, ASKED BY A MEMBER OF ITS TYPE BEFORE ITS HOLDER IS REGISTERED, IS LAID OUT THEN AND ITS BODIES WALKED ONCE THE HOLDER IS
 %% (1.6.214; [class.mem.general]/6: a nested class's member functions are in the holder's complete class too): `struct S { static int g; struct In
 %% { int a() { return g; } } in; };' beside the file's `int g' read the file's, with no word, and beside a function `int g(int)' was refused
 cpp_enclosers_ready(C) :- cpp_class_l(C, _), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
 cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs), cpp_enclosers_ready(C), retract('$cpp_nested_later'(C, L, K, Name, Bases, NMs)) ),
-    \+ \+ ( cpp_isolated(cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)), cpp_add_instance_items(Items) )).
+    \+ \+ ( cpp_isolated(cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup
 %% goes to the enclosing class itself (which walks its own bases) rather than a copy of its direct entries
 cpp_encloses(Nested, C) :- ( '$cpp_encl'(Nested, _) -> true ; asserta('$cpp_encl'(Nested, C)) ).

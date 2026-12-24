@@ -664,15 +664,9 @@ cpp_instantiate_class_(N, Args, Name) :-
     ;   \+ \+ ( cpp_spend(instance(Name)), cpp_full_args(TPs, B, FullArgs), cpp_instance_note(Name, inst(N, FullArgs)),
                 Self = N-base([], [typedef(Name)]),                                                                % the injected class name: inside its body, `vector' is this instance
                 ( '$cpp_nested_tmpl'(_, Short, N), Short \== N -> Selves = [Self, Short-base([], [typedef(Name)])] ; Selves = [Self] ),   % ... and a MEMBER class template's SHORT name too (0.112): `friend bool operator==(const iterator_t<_Base> &, const __sentinel &)' inside take_while_view's `__sentinel<_Const>' named `V.S' to nobody, and the friend reached the lowering as typedef('__sentinel')
-                (   cpp_pick_spec(N, FullArgs, SB, SItem0), cpp_template_defined(SItem0) -> cpp_ctor_usings(SItem0, SB, SItem), append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
-                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_ctor_usings(Item, B, Item2), cpp_subst(Item2, B1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
+                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
+                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
                 ;   cpp_incomplete_instance(N, Name) ) ) ).
-%% `using B::B;' OVER A PARAMETER NAMES THE BASE'S CONSTRUCTORS WHATEVER THE PARAMETER IS ([class.qual]/2.2, [namespace.udecl]/3; 1.6.214): `template <class
-%% B> struct Der : B { using B::B; };' inherits those of the instance's base; the last name stood for a member `B' of it, and `Der<Bs> d(21);' had
-%% no constructor
-cpp_ctor_usings(declare(L, base(Q, [class(K, N, Bs, Ms0)])), B, declare(L, base(Q, [class(K, N, Bs, Ms)]))) :- is_list(Ms0), member(using(_, name(scoped([P], P))), Ms0), memberchk(P-_, B), !,
-    findall(M, ( member(M0, Ms0), ( M0 = using(L1, name(scoped([P1], P2))), P1 == P2, memberchk(P1-_, B) -> M = using(L1, name(scoped([P1], '$inherit'))) ; M = M0 ) ), Ms).
-cpp_ctor_usings(I, _, I).
 %% A FREE RESERVED NAME IS NO TEMPLATE ARGUMENT (0.136): `_Rep', `_Tp' -- an underscore and a capital, a name only the
 %% implementation writes ([lex.name]/3) -- that no table holds is a library template's own parameter met outside its
 %% template, never a type. Instantiated, `duration<_Rep, _Period>' (the chrono formatter's walk) made ratio's
@@ -827,7 +821,7 @@ cpp_nested_mdefs(C, N, MN) :- atom(N), '$cpp_iname'(H, HArgs, C), !,
 cpp_nested_mdefs(_, _, _).
 cpp_mdef_name(M) :- ( atom(M) -> true ; M = operator(_) ).
 %% a member of a full specialization defined out of its class: the class's template, its arguments and the member (1.6.214)
-cpp_spec_member(I, C, Pat, Member) :- functor(I, F, _), memberchk(F, [function, ctor_def, dtor_def, declaration]), ( cpp_mdef_item(I, C, Pat, Member) ; cpp_static_noinit_item(I, C, Pat, Member) ), Pat = [_|_], !.
+cpp_spec_member(I, C, Pat, Member) :- functor(I, F, _), memberchk(F, [function, ctor_def, dtor_def, declaration]), ( cpp_mdef_item(I, C, Pat0, Member) ; cpp_static_noinit_item(I, C, Pat0, Member) ), Pat0 = [_|_], !, cpp_spec_member_pat(C, Pat0, Pat).
 cpp_mdef_put(C, TPs, Pat, Member) :- cpp_member_shape(Member, K, _, _), assertz('$cpp_mdef'(C, K, TPs, Pat, Member)).
 %% a member's key, its parameters and its body, the member template's own wrapper looked through
 %% A MEMBER TEMPLATE DEFINED OUT OF CLASS MAY NAME ITS OWN PARAMETERS DIFFERENTLY from the declaration ([temp.mem]: the

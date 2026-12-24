@@ -105,7 +105,7 @@ cpp_addr_mark(addr(X0), Y) :- !, cpp_addr_mark(X0, X), ( X0 = scoped(_, _) -> Y 
 cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
 cpp_addr_marks([], []).
 cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
-ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_units(Units2, Units10), cpp_late_end, cpp_slk_units(Units10, Units11), cpp_tc_used(Units11, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), cpp_tls_units(Units9, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% A MEMBER FUNCTION OF A CLASS TEMPLATE'S CLASS IS DEFINED WHERE THE PROGRAM USES IT ([temp.inst]/4 and /11; 1.6.214): the reader makes the class of a template
@@ -733,22 +733,27 @@ cpp_auto_decl_check(L, Sto, Vs) :- ( Sto \== typedef, nb_getval('$cpp_in_lib', n
 cpp_abstract_decl_check(L, Sto, Vs) :- Sto \== typedef, nb_getval('$cpp_in_lib', no), member(var(N, T, _), Vs), atom(N), cpp_abstract_var(T, W), !, cpp_refuse(L, W).
 cpp_abstract_decl_check(_, _, _).
 %% ... and a record's member, `field type 'A' is an abstract class', at its own line (1.6.90, cpp_member_line/4: it was the record's)
-cpp_abstract_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), cpp_abstract_var(T, W0), !, ( W0 = abstract_var(C) -> W = abstract_field(C) ; W = W0 ), cpp_member_line(L, N, T, ML), cpp_refuse(ML, W).
-cpp_abstract_members_check(_, _).
+cpp_abstract_members_check(L, R, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), cpp_abstract_member(R, T, W0), !, ( W0 = abstract_var(C) -> W = abstract_field(C) ; W0 = abstract_var(C, C1) -> W = abstract_field(C, C1) ; W = W0 ), cpp_member_line(L, N, T, ML), cpp_refuse(ML, W).
+cpp_abstract_members_check(_, _, _).
+%% ... one of a class that the record or a holder of it nests, by the name as it is written (1.6.214): `struct Shp { struct A { virtual void f() = 0; };
+%% struct B { A a; }; A b; };' was `allocating an object of abstract class type 'A'' at the record's line
+cpp_abstract_member(R, T, W) :- atom(R), T = base(_, [typedef(N)]), atom(N), catch(cpp_class_typedef(R, N, base(_, [typedef(K)]), _), _, fail), atom(K), K \== N, !, catch(cpp_class_l(K, _), _, fail), cpp_abstract_class(K), W = abstract_var(N, K).
+cpp_abstract_member(_, T, W) :- cpp_abstract_var(T, W).
 %% ... AND A MEMBER OF A CLASS THAT IS NOT COMPLETE THERE (1.6.90; [class.mem]/7, [basic.types]/5): a class that the program
 %% declares and has not defined yet, its own record's among them (ir_cpp_incomplete_name/1), is clang++'s `field has incomplete
 %% type 'I'' at the member's line, an array of one too; a static member is no field, nor a class that the record nests. It was taken
-cpp_incomplete_members_check(L, Ms) :- cpp_incomplete_members_check(L, none, Ms).
-cpp_incomplete_members_check(L, C0, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),
-    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(C)]), \+ memberchk(static, Q), \+ cpp_nests_class(Ms, C), catch(ir_cpp_incomplete_name(C), _, fail), \+ cpp_around_complete(C0, C), !,
-    ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ), cpp_member_line(L, N, T, ML),
+cpp_incomplete_members_check(L, R, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),
+    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [X]), ( X = typedef(C) ; X = struct(C, none) ; X = union(C, none) ), \+ memberchk(static, Q), \+ cpp_nests_class(Ms, C), catch(ir_cpp_incomplete_name(C), _, fail), \+ cpp_holder_complete(R, C), !,   % ... by its elaborated name too (1.6.214)
+    ( X = typedef(_) -> ( catch(ir_type_aka(base([], [X]), A), _, fail) -> true ; A = C ) ; functor(X, Ky, _), atomic_list_concat([Ky, ' ', C], A) ), cpp_member_line(L, N, T, ML),
     cpp_refuse(ML, incomplete_field(A)).
 cpp_incomplete_members_check(L, _, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... a class named with its scope, `q::I i;' (1.6.95)
     ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(scoped(Qs, C0))]), \+ memberchk(static, Q), is_list(Qs), atom(C0), \+ cpp_nested_complete(Qs, C0),
     append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ cpp_ns_def(C, L), ( \+ catch(cpp_class_l(C, _), _, fail), catch(ir_cpp_incomplete_name(C0), _, fail) ; cpp_ns_fwd(C) ), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
 cpp_incomplete_members_check(_, _, _).
-%% ... nor is a class of the class around, by its bare name in a member class template's instance (1.6.214): `struct Outer { struct Inner { ... }; template <class T> struct TI { T t; Inner i; }; };'
-cpp_around_complete(C0, C) :- atom(C0), C0 \== none, cpp_enclosing(C0, E), catch(cpp_class_typedef(E, C, T), _, fail), T = base(_, [typedef(N)]), atom(N), catch(cpp_class_l(N, _), _, fail), !.
+%% ... A CLASS THAT A HOLDER OF THE RECORD NESTS, COMPLETE THERE, IS NONE (1.6.214; [class.mem.general]/6, [basic.lookup.unqual]/8): `struct Map {
+%% struct Entry { int key; }; struct Node { Node *next; Entry e; }; };' was `field has incomplete type 'Entry'', a valid program refused since
+%% 1.6.90; the name is looked up from the record out through its holders and their bases, and one that is declared alone there is incomplete still
+cpp_holder_complete(R, N) :- atom(R), catch(cpp_class_typedef(R, N, T, _), _, fail), ( T = base(_, [typedef(K)]), atom(K), '$cpp_nested'(K, _, _, _, _) -> ( catch(cpp_class_l(K, _), _, fail) -> true ; catch(ccl_tag(K, Ms), _, fail), is_list(Ms) ) ; true ), !.
 %% ... A CLASS'S NESTED CLASS, COMPLETE, IS NONE (1.6.102): `A::B' and `q::A::B' name the class `A.B' of the class that its scope names,
 %% so a member `A::B b;' over `struct A { struct B { int x; }; };' was `field has incomplete type 'A::B'' where clang++ builds it
 cpp_nested_complete(Qs, C0) :- append(Q0, [Last], Qs), ( Q0 == [] -> T0 = base([], [typedef(Last)]) ; T0 = base([], [typedef(scoped(Q0, Last))]) ),
@@ -775,7 +780,7 @@ cpp_ns_fwd_tag(class(_, T, _, B), T, B).
 %% that holds it or of one that holds that, by value, `struct M { M self; };', `struct N { struct M { M m; } x; };', is clang++'s `field
 %% has incomplete type 'M'' at the member's line; it was a stack overflow, the record's layout recursing with no end. A pointer, a
 %% reference and a static member are no such member. A nested record that no member holds is asked when it is registered
-%% (cpp_incomplete_members_check/2): its clause here, a second road, is gone (1.6.99; its broken copy AQ17 built and refused as
+%% (cpp_incomplete_members_check/3): its clause here, a second road, is gone (1.6.99; its broken copy AQ17 built and refused as
 %% the tree does over every form)
 cpp_self_members(Is) :- nb_getval('$cpp_in_lib', no), !, cpp_self_tds_open(Is, P0), ( member(I, Is), cpp_self_item(I), fail ; true ), nb_setval('$cpp_self_tds', P0).
 cpp_self_members(_).
@@ -809,7 +814,7 @@ cpp_self_alias_target(typedef(TN), Ns, D, C) :- D > 0, nb_current('$cpp_self_tds
 %% struct, a union, a class with members of its own, an unnamed one -- are asked for their members as a record's own declaration is:
 %% an unknown type, an incomplete class, an abstract one. They were not asked, and built
 cpp_decl_record_members(base(_, [R]), Ms) :- compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ; R = class(_, _, _, Ms) ), is_list(Ms), !.
-cpp_decl_record_checks(L, Ms) :- cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, Ms), cpp_abstract_members_check(L, Ms).
+cpp_decl_record_checks(L, Ms) :- cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, none, Ms), cpp_abstract_members_check(L, none, Ms).
 cpp_nests_class(Ms, C) :- member(M, Ms), ( M = nested(base(_, [X])) ; M = typedef(_, [var(_, T, _)|_]), cpp_typedef_base(T, X) ), compound(X), ( X = class(_, C0, _, _) ; X =.. [K, C0|_], memberchk(K, [struct, union, class]) ), C0 == C, !.
 %% ... one that the class's typedef defines, `typedef struct M { int a; } M; M m;' (1.6.214: `field has incomplete type 'M'')
 cpp_typedef_base(base(_, [X]), X) :- !, compound(X), X =.. [_|As], last(As, Ms), is_list(Ms).
@@ -831,11 +836,14 @@ cpp_member_specs_check(_, _, _, _).
 %% AttachBaseSpecifiers): `struct B : A, A {}', by a typedef's name too and beside a virtual one, is `base class 'A' specified more than once as
 %% a direct base class', which built; a direct base that is an indirect one as well, over two objects of it, is the warning `direct base 'A' is
 %% inaccessible due to ambiguity:' with each path to it, a line a path. Each class's direct bases are kept, '$cpp_dbs'(Class, Bases)
-cpp_bases_check(L, K, C0, Bs) :- nb_getval('$cpp_in_lib', no), is_list(Bs), Bs \== [], findall(b(V, B), ( member(base(S, B0), Bs), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( catch(cpp_base_name(B1, B), _, fail) -> true ; B = B1 ), ( S = virtual(_) -> V = yes ; V = no ) ), Ds), !,
+cpp_bases_check(L, K, C0, Bs) :- nb_getval('$cpp_in_lib', no), is_list(Bs), Bs \== [], findall(b(V, B), ( member(base(S, B0), Bs), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( catch(cpp_base_name(B1, B2), _, fail) -> true ; B2 = B1 ), cpp_base_scoped(B2, B), ( S = virtual(_) -> V = yes ; V = no ) ), Ds), !,
     ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ), ( catch('$cpp_dbs'(C, _), _, fail) -> true ; assertz('$cpp_dbs'(C, Ds)) ),
     ( append(_, [b(_, B2)|Rest], Ds), member(b(_, B3), Rest), B3 == B2 -> cpp_refuse(L, base_twice(B2)) ; true ),
     forall(( member(b(_, A), Ds), atom(A) ), ( cpp_base_paths(Ds, A, Ps, Subs), length(Ps, NP), NP > 1, length(Subs, NS), NS > 1 -> cpp_at_line(L, cpp_warn(base_inaccessible(K, C, A, Ps))) ; true )).
 cpp_bases_check(_, _, _, _).
+%% ... a base by its namespace's path, `struct D : n::R1, n::B' (1.6.214)
+cpp_base_scoped(K, B) :- atom(K), \+ catch('$cpp_dbs'(K, _), _, fail), \+ catch(cpp_class_l(K, _), _, fail), atomic_list_concat([_, S|Ss], '.', K), last([S|Ss], B), catch(cpp_class_l(B, _), _, fail), !.
+cpp_base_scoped(B, B).
 %% each path to A as clang records them, a virtual base on the way walked once, and the objects of A that they reach
 cpp_base_paths(Ds, A, Ps, Subs) :- cpp_base_walk(Ds, A, [], [], _, Ps0), findall(P, member(p(P, _), Ps0), Ps), findall(S, member(p(_, S), Ps0), Ss0), sort(Ss0, Subs).
 cpp_base_walk([], _, _, Vs, Vs, []).
@@ -1226,7 +1234,7 @@ cpp_register_units(Units) :-
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_inline_decl'/2), cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
     cpp_reset('$cpp_concept'/2), cpp_reset('$cpp_ccm'/3), cpp_reset('$cpp_vtm'/3), cpp_reset('$cpp_friend_in'/3),   % the concepts by name, and the memos of a concept's satisfaction and a variable template's value (0.112)
-    cpp_reset('$cpp_ctype'/3), cpp_reset('$cpp_sinit'/3), cpp_reset('$cpp_sinline'/2), cpp_reset('$cpp_encl'/2), cpp_reset('$cpp_cap_ref'/2), cpp_reset('$cpp_inst_at'/3), cpp_reset('$cpp_inst_err'/2), cpp_reset('$cpp_inst_bad'/4), cpp_reset('$cpp_lambda_in'/3),
+    cpp_reset('$cpp_ctype'/3), cpp_reset('$cpp_sinit'/3), cpp_reset('$cpp_sinline'/2), cpp_reset('$cpp_encl'/2), cpp_reset('$cpp_cap_ref'/2), cpp_reset('$cpp_inst_at'/3), cpp_reset('$cpp_inst_err'/2), cpp_reset('$cpp_inst_bad'/5), cpp_reset('$cpp_lambda_in'/3),
     cpp_reset('$cpp_own_tmplfn'/3), cpp_reset('$cpp_cross_map'/3), cpp_reset('$cpp_cross_none'/2), cpp_reset('$cpp_cross_made'/2), nb_setval('$cpp_ast_gen', 0), nb_setval('$cpp_cross_table', none),   % the cross-read names' memos, by the ASTs loaded (0.219, cpp_cross_table/1)
     cpp_reset('$cpp_lazy_c'/1), cpp_reset('$cpp_lazy_p'/1), nb_setval('$cpp_eh_used', no), nb_setval('$cpp_hdr_loaded', []), nb_setval('$cpp_budget', 0), nb_setval('$cpp_depth', 0), nb_setval('$cpp_class_ctx', none), ( catch(abolish('$cpp_hdr'/2), _, true) -> true ; true ), dynamic('$cpp_hdr'/2), dynamic('$cpp_hdr_ast'/2),
     cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_friend_fault'/2), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
@@ -1739,6 +1747,27 @@ cpp_explicit_mt_deduced(L, C, M, R0, Ps0, _, Name) :-
 cpp_explicit_member(method(_, _, _, _, _, _, B)) :- B = block(_).
 cpp_explicit_member(ctor(_, _, _, _, B)) :- B = block(_).
 cpp_explicit_member(dtor(_, _, B)) :- B = block(_).
+%% A SPECIAL MEMBER DEFAULTED OUT OF ITS CLASS ([dcl.fct.def.default]/1, /5; 1.6.214): `T::T() = default;', `T::~T() = default;' -- a pointer to an implementation's class --, `T::T(const
+%% T &) = default;' and `T &T::operator=(T &&) = default;' define the member that the class declares, one the program provides: an empty body for the default constructor and the
+%% destructor, the memberwise initializers (cpp_ctor_body/7's marker) and the memberwise assignment ('$memberwise_assign'(Source, Kind), cpp_stmts/3) for a copy and a move; a class
+%% template's too. Each was `not lowered yet: phase(desugaring)', a valid program refused
+cpp_ool_defaults([], []).
+cpp_ool_defaults([unit(Is)|Us], [unit(Js)|Vs]) :- !, cpp_ood_items(Is, Js), cpp_ool_defaults(Us, Vs).
+cpp_ool_defaults([U|Us], [U|Vs]) :- cpp_ool_defaults(Us, Vs).
+cpp_ood_items([], []).
+cpp_ood_items([I|Is], [J|Js]) :- ( cpp_ood_item(I, J0) -> J = J0 ; J = I ), cpp_ood_items(Is, Js).
+cpp_ood_item(namespace(L, N, Is), namespace(L, N, Js)) :- is_list(Is), cpp_ood_items(Is, Js).
+cpp_ood_item(extern_c(L, Is), extern_c(L, Js)) :- is_list(Is), cpp_ood_items(Is, Js).
+cpp_ood_item(include(A, B, file(F, raw, unit(Is))), include(A, B, file(F, raw, unit(Js)))) :- is_list(Is), cpp_ood_items(Is, Js).
+cpp_ood_item(template(L, TPs, I), template(L, TPs, J)) :- cpp_ood_item(I, J).
+cpp_ood_item(ctor_def(L, C, Qs, [], [], default), ctor_def(L, C, Qs, [], [], block([]))).
+cpp_ood_item(ctor_def(L, C, Qs, [P], [], default), ctor_def(L, C, Qs, [param(T, S)], memberwise(S, K), block([]))) :- ( P = param(T, S0) ; P = param(T, S0, _) ), cpp_ood_param(T, K), ( S0 == anon -> S = '$src' ; S = S0 ).
+cpp_ood_item(dtor_def(L, C, Qs, default), dtor_def(L, C, Qs, block([]))).
+cpp_ood_item(function(L, Sto, R, scoped(P, operator('=')), [Q], V, default), function(L, Sto, R, scoped(P, operator('=')), [param(T, S)], V, block(['$memberwise_assign'(S, K), return(L, deref(id(this)))]))) :-
+    ( Q = param(T, S0) ; Q = param(T, S0, _) ), cpp_ood_param(T, K), ( S0 == anon -> S = '$src' ; S = S0 ).
+cpp_ood_item(declaration(L, Sto, _, [var(scoped(P, operator('=')), fn(R, Ps, V), default)]), J) :- cpp_ood_item(function(L, Sto, R, scoped(P, operator('=')), Ps, V, default), J).   % (the read's form of it)
+cpp_ood_param(ref(_, _), copy).
+cpp_ood_param(rref(_, _), move).
 %% A FRIEND DECLARED ONLY IN ITS CLASS IS A FUNCTION OF THE CLASS'S NAMESPACE (1.6.148; [class.friend]/7, [namespace.memdef]/3): `struct H {
 %% friend int peek(const H &); };' declares `peek', which a call finds by its argument; the friend was split out of the class and
 %% nothing declared it, so a unit that only declares it called no function (clang++'s `_Z4peekRK1H' of another unit) and a call
@@ -1781,7 +1810,7 @@ cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item
     cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0),
     (   nb_current('$cpp_reg_open', [_|_]), catch('$cpp_inst'(C, _), _, fail) -> assertz('$cpp_friends_wait'(C, Fs)), Items = Items0   % an instance's that a class being registered asked for (cpp_registering/2)
     ;   cpp_friends_waiting(C, Fs, Fs1), cpp_in_class(C, cpp_friends_items(C, Fs1, FItems)), cpp_note_inline_defs(FItems), append(Items0, FItems, Items) ).   % their bodies walked in the class (0.115)
-cpp_item(declare(L, base(Q, [class(Kc, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, C0, Ms0), cpp_abstract_members_check(L, Ms0), cpp_bases_check(L, Kc, C0, Bs0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), cpp_ref_default_members_check(L, Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ), cpp_late_bounds(C),   % ... each member's bound that waited for the functions before the class (1.6.214)
+cpp_item(declare(L, base(Q, [class(Kc, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, C0, Ms0), cpp_abstract_members_check(L, C0, Ms0), cpp_bases_check(L, Kc, C0, Bs0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), cpp_ref_default_members_check(L, Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ), cpp_late_bounds(C),   % ... each member's bound that waited for the functions before the class (1.6.214)
     ( cpp_class(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) -> true ; cpp_trace(item_no_class(C)), fail ),
     cpp_base_layout(C, Base, Data, Data1), cpp_dmi_note(C, Base, Data, Ms0, Defaults),
     (   cpp_is_lazy(C) -> Fns0 = []                                                                  % a LAZY class's statics come as they are named (cpp_use_static, 0.112)
@@ -1826,6 +1855,7 @@ cpp_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), Out) :- cpp_member
 cpp_item(function(L, _, _, _, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), member(param(_, _, D), Ps), nonvar(D), D \== none, cpp_at_line(L, cpp_param_default_refs(Ps)), fail.   % a reference parameter's default argument (1.6.133, cpp_param_default_refs/1)
 cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), is_list(Vs), member(var(_, FT, _), Vs), nonvar(FT), FT = fn(_, Ps, _), is_list(Ps), member(param(_, _, D), Ps), nonvar(D), D \== none, cpp_at_line(L, cpp_param_default_refs(Ps)), fail.   % ... and a declaration's
 cpp_item(declaration(L, _, B, _), _) :- nb_getval('$cpp_in_lib', no), cpp_decl_record_members(B, Ms), cpp_decl_record_checks(L, Ms), fail.   % A RECORD DEFINED IN AN OBJECT'S DECLARATION, ITS MEMBERS ASKED (1.6.92, cpp_decl_record_members/2); then the declaration's own road
+cpp_item(declaration(L, Sto, _, Vs), _) :- nb_getval('$cpp_in_lib', no), is_list(Vs), member(var(_, T, _), Vs), nonvar(T), T = arr(_, _), cpp_abstract_decl_check(L, Sto, Vs), fail.   % an array of an abstract class, before its elements are made (1.6.214): `allocating an object of abstract class type'
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), cpp_alias_targets(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % GCC's alias of the program's mangled name (1.6.58, cpp_alias_targets/2)
 %% CLASS TEMPLATE ARGUMENT DEDUCTION OF A GLOBAL (1.6.111; [dcl.type.class.deduct]): `Box w{5};', `Box w(5);', `Box w = Box(5);' at
 %% namespace scope, as a local's (cpp_decl_pieces/6): the template's name as the type, its arguments deduced from the initializer.
@@ -1854,7 +1884,7 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), Out) :- cpp_cl
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L, Sto1, B, Vs1)]) :- cpp_class_l(C, _), !,
     ( catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail) -> T = T1 ; T = T0 ), atomic_list_concat([C, '.', N], CN), cpp_array_completed(CN, T),   % ITS TYPE RESOLVED IN ITS CLASS'S SCOPE (0.218; [basic.scope.class]): `std::vector<int> K::all;' reached the lowering as `typedef(scoped([std], tmpl(vector, ...)))', and no constructor ran; `int K::arr[N]' over the class's N was `global_init(arr(id('N'), ...))'; a type it does not resolve goes on as before
     atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_with_access_scope(C, cpp_expr(C, Init, Init1))), cpp_static_enum_check(L, T0, Name, T, Init, Init1), cpp_static_narrows(L, C, T, Init),   % a literal for its enumeration (1.6.121), a list's narrowing (1.6.196)   % the initializer is in the class's scope ([basic.scope.class]): its private statics are the program's to name (0.117)
-    cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2a), cpp_set_items(Init2a, T, Init2),                                    % a class-typed one constructed (0.186)
+    nb_setval('$cpp_ctor_av', none), cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2a), cpp_set_items(Init2a, T, Init2b), cpp_static_def_const(L, C, Sto, B, Name, T, Init2b, Init2),                                    % a class-typed one constructed (0.186)
     cpp_dynamic_scalars(L, C, Sto, B, [var(Name, T, Init)], [var(Name, T, Init2)], Vs1), cpp_global_plain_dtors(Sto, [var(Name, T0, Init)], [var(Name, T, Init1)]), cpp_static_array_dtor(Sto, Name, T0, T),   % one of a class with a destructor that no constructor makes is destroyed at exit, and an array of objects (1.6.172)
     ( Sto == inline -> Sto1 = linkonce ; Sto1 = Sto ).   % an inline one linkonce (0.192); a const one keeps its class's external linkage
 %% ... ITS NAMES ARE LOOKED UP IN ITS CLASS ([basic.lookup.unqual]/8 -- the result's after the declarator-id too, [dcl.fct]/1;
@@ -1896,7 +1926,7 @@ cpp_item(function(L, Sto, Ret0, N, Ps, V, Body), [function(L, Sto, Ret, Name, Ps
     ( Ret0 = base(Q0, _), memberchk(consteval, Q0) -> assertz('$cpp_consteval'(Name)) ; true ), cpp_note_nce_free(L, N, Ps, Name), cpp_note_fnword(none, N, Name).   % C++20's IMMEDIATE FUNCTION: every call of it is folded (cpp_free_call), or refused (0.99)
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), Items) :- atom(N), '$cpp_promoted'(N), !, cpp_item(declare(L, base(Q, [class(struct, N, [], Ms)])), Items), cpp_trace(promoted_items(N, Items)).   % promoted at registration (cpp_struct_promotes)
 cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N), cpp_class_l(N, _), cpp_union_class_decl(Ms), !, cpp_item(declare(L, base(Q, [class(union, N, [], Ms)])), Items).   % a union class (cpp_register_): its struct, its members as functions
-cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, Ms), cpp_abstract_members_check(L, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
+cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, N, Ms), cpp_abstract_members_check(L, N, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
 cpp_item(declare(L, base(Q, [union(N, Ms)])), [declare(L, base(Q, [union(N, Ms1)]))]) :- atom(N), is_list(Ms), member(member(T, _, _), Ms), cpp_unfolded_bound(T, _), !, cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).   % a plain union's (1.6.214, cpp_unfolded_bound/2)
 cpp_item(declaration(_, _, _, Vs), _) :- is_list(Vs), member(var(N, T, _), Vs), atom(N), nonvar(T), T = arr(_, _), cpp_array_completed(N, T), fail.

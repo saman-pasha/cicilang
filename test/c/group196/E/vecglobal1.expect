@@ -1,2 +1,1 @@
-vecglobal1.c:3: error: cannot assign to variable 'gv' with const-qualified type 'const vector_int' (aka 'const struct vector_int')
-vecglobal1.c:3: note: expanded from macro 'vector' on int
+3 2
