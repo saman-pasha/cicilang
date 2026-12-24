@@ -540,10 +540,9 @@ ccl_rc_call_around(St, N) :- reverse(St, Rs), ccl_rc_call_open(Rs, 0, R), append
 ccl_rc_no_loop(M, Ts0) :- memberchk(M-Kw, ['expected \';\' after break statement'-break, 'expected \';\' after continue statement'-continue]), \+ ( member(tok(kw, W, _), Ts0), memberchk(W, [for, while, do]) ), \+ ( Kw == break, memberchk(tok(kw, switch, _), Ts0) ).
 %% ... A CALL WHOSE ARGUMENTS NAME WHAT NOTHING DECLARES IS LEFT WITH NO WORD OF ITS `)' (1.6.214; clang's ParseExpressionList fails, and the parser skips to the bracket)
 ccl_rc_args_bad(M, Ts0) :- M == 'expected \')\'', nb_getval('$dr_syn_left', K), integer(K), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, [tok(p, ';', _)|_], Ts0), reverse(Pre, Rs), ccl_rc_call_open(Rs, 0, Rs1), Rs1 = [_|_], reverse(Rs1, Pre1), append(Pre1, [_|As], Pre), ccl_rc_unknown_ids(As, none, Pre1, [_|_]).
-ccl_rc_in_bracket(St) :- reverse(St, Rs), ccl_rc_opener(Rs, 0).
-ccl_rc_opener([tok(p, X, _)|Rs], D) :- memberchk(X, [')', ']', '}']), !, D1 is D + 1, ccl_rc_opener(Rs, D1).
-ccl_rc_opener([tok(p, X, _)|Rs], D) :- memberchk(X, ['(', '[', '{']), !, ( D =:= 0 -> X \== '{' ; D1 is D - 1, ccl_rc_opener(Rs, D1) ).
-ccl_rc_opener([_|Rs], D) :- ccl_rc_opener(Rs, D).
+ccl_rc_in_bracket(St) :- reverse(St, Rs), ccl_rc_innermost(Rs, 0, [tok(p, X, _)|_]), X \== '{'.
+%% ... the innermost open bracket of tokens read backwards, and what stands before it
+ccl_rc_innermost([T|Rs], D, R) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D + 1, ccl_rc_innermost(Rs, D1, R) ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> R = [T|Rs] ; D1 is D - 1, ccl_rc_innermost(Rs, D1, R) ) ; ccl_rc_innermost(Rs, D, R) ).
 ccl_rc_value_end(tok(K, X, _)) :- ( K == id -> true ; dr_syn_lit(K) -> true ; K == p, memberchk(X, [')', ']']) ), !.
 ccl_rc_goes_out([T|Rs], D, L) :-
     (   T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D + 1, ccl_rc_goes_out(Rs, D1, L)
@@ -713,6 +712,8 @@ ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', V \= tok(p, ';', _), T
 %% ... a case's and a default's `:', and a choice's `:' whose arm is missing too
 ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- memberchk(M, ['expected \':\' after \'case\'', 'expected \':\' after \'default\'']), !, append(Pre, [V, tok(p, ':', L)|R], Ts), ccl_rc_past_at(R).   % (1.6.214)
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- atom(M), memberchk(M, ['expected \':\' after \'case\'', 'expected \':\' after \'default\'']), !, V = tok(_, _, L), append(Pre, [V, tok(p, ':', L), T|R], Ts).
+ccl_rc_at(M, [V, tok(p, ';', L), tok(p, C, LC)|R], Pre, Ts) :- M == 'expected \':\'', V = tok(_, _, L0), memberchk(C-O, [')'-'(', ']'-'[', '}'-'{']), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, O, _)|Rs1]), ( O == '{' -> Rs1 = [tok(p, '=', _)|_] ; true ), !, ccl_rc_also(L, 'expected expression'),
+    ( O == '(', ccl_rc_call_open(Rs, 0, _) -> W2 = 'expected expression' ; atomic_list_concat(['unexpected \';\' before \'', C, '\''], W2) ), ccl_rc_also(L, W2), append(Pre, [V, tok(p, ':', L0), tok(int, 0, L), tok(p, C, LC)|R], Ts), ccl_rc_past_at(R).   % ... before the bracket that closes its group, `(x ? 1;)' (1.6.214)
 ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \':\'', V = tok(_, _, L0), !, nb_getval('$ccl_file', F), ccl_soft(error(refusal('expected expression', here(F, L)), _)), append(Pre, [V, tok(p, ':', L0), tok(int, 0, L), tok(p, ';', L)|R], Ts).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \':\'', !, V = tok(_, _, L), append(Pre, [V, tok(p, ':', L), T|R], Ts), ccl_rc_past_at(R).   % `x ? 1 2' and `public int a;' (1.6.214)
 ccl_rc_at(M, [V, tok(p, ':', L)|R], Pre, Ts) :- M == 'expected \';\' after expression', !, append(Pre, [V, tok(p, ';', L)|R], Ts), ccl_rc_past_at(R).   % clang takes a `:' there for the `;' (IsCommonTypo, 1.6.214)
@@ -751,6 +752,7 @@ ccl_rc_at(M, [_, T|R], Pre, Ts) :- M == 'expected \'}\'', reverse(Pre, Rs), ccl_
     (   By == '=' -> \+ ( append(_, [tok(p, '[', _), tok(p, ']', _)|_], St) ; ccl_lang(cpp), member(X, [tok(kw, auto, _), tok(kw, const, _), tok(kw, constexpr, _), tok(p, '&', _), tok(p, '&&', _)]), memberchk(X, St) ), ccl_rc_block([T|R], K, R1), append(P1, R1, Ts)
     ;   St = [T0|_], \+ ccl_rc_declares(St), ccl_rc_block([T|R], K, R1), ccl_rc_to_semi(R1, [tok(p, ';', L)|R2]), ( T0 = tok(kw, return, _) -> S = [tok(id, '__builtin_unreachable', L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|R2] ; S = [tok(p, ';', L)|R2] ), append(P0, S, Ts) ), !.
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'}\'', ccl_rc_to_brace([T|R], R1), !, append(Pre, [V|R1], Ts).   % ... and one of two values, which goes on at its `}'
+ccl_rc_at(M, [tok(kw, catch, L)|R], Pre, Ts) :- M == 'expected \'(\'', !, append(Pre, [tok(kw, catch, L), tok(p, '(', L), tok(p, '...', L), tok(p, ')', L)|R], Ts), ccl_rc_past_at(R).   % `catch { }', whose block clang reads
 ccl_rc_at(M, [T|R], Pre, Ts) :- M == 'expected namespace name', !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_past_semi([T|R], R1), append(Pre1, R1, Ts), ccl_rc_past_at(R1).   % (1.6.214)
 ccl_rc_at(M, [_|R], Pre, Ts) :- atom(M), ( sub_atom(M, 0, _, _, 'expected \'(\' after \'') -> true ; sub_atom(M, 0, _, _, 'expected \'<\' after \'') ), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).   % `if n > 2 ...;', a statement that is none
 ccl_rc_at(M, [_|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, St), St = [tok(kw, W, L)|_], memberchk(W, [if, while, switch]), !, ccl_rc_to_semi(R, R1), append(Pre1, [tok(p, ';', L)|R2], Ts), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ).

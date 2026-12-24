@@ -8017,6 +8017,7 @@ ir_unused_res(call(F, _), fcall(A, F)) :- !, catch(ir_call_fattr(F, A), _, fail)
 ir_unused_res(E, E) :- ( E = neg(_) ; E = pos(_) ; E = not(_) ; E = bitnot(_) ; E = addr(_) ), !.
 ir_unused_res(E, E) :- ( E = deref(_) ; E = member(_, _) ; E = arrow(_, _) ; E = index(_, _) ; E = id(_) ), !, catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ir_volatile_type(T).
 ir_unused_res(E, E) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = llong(_) ; E = ullong(_) ; E = float(_) ; E = chr(_) ; E = str(_) ; E = sizeof(_) ; E = sizeof_type(_) ; E = compound_lit(_, _) ), !.
+ir_unused_res(E, E) :- ( E == nullptr -> true ; compound(E), functor(E, K, 1), memberchk(K, [wstr, u16str, u32str, u8str, wchr, u16chr, u32chr, bool]) ), !.   % a wide literal, `true;' and `nullptr;' thrown away, which said nothing (1.6.214)
 ir_volatile_type(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(Q, _) ; R = ptr(Q, _) ), is_list(Q), memberchk(volatile, Q), !.
 %% an assignment's place, the store made as ir_expr_/4 makes it: an object that its scope drops is dropped first, and
 %% its name is its place again, which takes nothing twice; an own array's element is freed in a block of its own

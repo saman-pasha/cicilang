@@ -601,3 +601,10 @@ stopcppexpr|w|stopcppexpr2.cpp|
 filecall|w|filecall5.c|
 filecall|w|filecall6.cpp|
 walkvalid|w|walkvalid7.c|
+stopmore|w|stopmore1.cpp|-ferror-limit=0
+stopmore|w|stopmore2.cpp|
+stopmore|w|stopmore3.c|-ferror-limit=0
+unusedwide|w|unusedwide1.c|
+unusedwide|w|unusedwide2.cpp|
+semiclose|w|semiclose3.c|
+semiclose|w|semiclose4.cpp|
