@@ -1,0 +1,2 @@
+explno.cpp:3: error: a borrow leaves the function: 'this->v.data' in deref(call(id(vector_string_index),[addr(arrow(id(this),v)),bin(-,call(id(vector_string_len),[addr(arrow(id(this),v))]),int(1))])) (function box__string.last.0.c)
+explno.cpp:3: note: expanded from macro 'vector' on string

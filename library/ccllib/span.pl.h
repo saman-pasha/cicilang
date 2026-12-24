@@ -4,5 +4,6 @@
 #ifndef _CICILANG_CCLLIB_SPAN_PL_H
 #define _CICILANG_CCLLIB_SPAN_PL_H
 #include <stdlib.h>
+#include <reverse_iterator.pl>
 static const size_t dynamic_extent = (size_t)-1;
 #endif

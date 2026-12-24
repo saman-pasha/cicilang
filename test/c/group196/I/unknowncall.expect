@@ -1,0 +1,2 @@
+unknowncall.cpp:5: error: use of undeclared identifier 'push_front'
+unknowncall.cpp:5: note: expanded from macro 'vector' on int

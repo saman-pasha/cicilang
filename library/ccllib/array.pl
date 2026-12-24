@@ -21,6 +21,7 @@ type_array([T, int(K)], base([], [typedef(N)]), Items) :-
     (   D == '' -> Text = 'typedef struct @N { @T a[@k]; } @N;'
     ;   atomic_list_concat(['typedef struct @N { @W a[@k]; } @N; void @{N}_drop(@N *v) { for (size_t i = 0; i < @k; i++) ', D, ' }'], Text) ),
     ccllib_slot_type(T, W0), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'W' = type(W0), k = name(KA)], Items).
+fn_array(Name, [T, int(K)], Items) :- ccl_instance_name(array, [T, K], N), ccllib_reverse_fn(Name, ptr, N, T, Items), !.   % rbegin, rend (1.6.214)
 fn_array(Name, [T, int(K)], Items) :-
     (   ccllib_array_get(Name, K, Text) -> true
     ;   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_array_own_fn(Name, Text) ) -> true
