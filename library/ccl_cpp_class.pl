@@ -417,8 +417,8 @@ cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_b
 %% and move constructors are not inherited (C++11 [class.inhctor]). libc++'s tree writes its node destructor as
 %% `struct __generic_container_node_destructor<__tree_node<...>, _Alloc> : __tree_node_destructor<_Alloc> { using
 %% __tree_node_destructor<_Alloc>::__tree_node_destructor; };', and `_Dp(__na, true)' found no constructor.
-cpp_inherit_ctors(L0, [B1, B2|Bs], Ms0, Ms) :- member(using(_, name(_)), Ms0), !, cpp_inherit_ctors(L, [B1], Ms0, Ms1), ( Bs == [] -> cpp_inherit_ctors(L, [B2], Ms1, Ms) ; cpp_inherit_ctors(L, [B2|Bs], Ms1, Ms) ).   % of each base that one names (1.6.214): `struct D : A, B { using A::A; };' inherited none
-cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
+cpp_inherit_ctors(L0, [B1, B2|Bs], Ms0, Ms) :- member(using(_, name(_)), Ms0), !, cpp_inherit_ctors(L0, [B1], Ms0, Ms1), ( Bs == [] -> cpp_inherit_ctors(L0, [B2], Ms1, Ms) ; cpp_inherit_ctors(L0, [B2|Bs], Ms1, Ms) ).   % of each base that one names (1.6.214): `struct D : A, B { using A::A; };' inherited none
+cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
     member(using(UL, name(U)), Ms0), ( integer(UL), UL > 0 -> L = UL ; L = L0 ),   % each at the using-declaration's line (1.6.214)
     cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( ( N == '$inherit' -> U = scoped([BX], _), catch(cpp_base_name(BX, Base1), _, fail), Base1 == Base ; cpp_own_name(Base, N) ) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
     cpp_class(Base, cls(_, _, BMs, _, _, _)),

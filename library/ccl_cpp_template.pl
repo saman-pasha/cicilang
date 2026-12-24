@@ -1383,7 +1383,7 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
     cpp_enif_holding(Hs0, As, Hs),
     (   Hs == [], Hs0 \== [] -> cpp_enif_none(F, NC, Hs0, As)
     ;   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
-    ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H0), cpp_tmpl_tied(F, H0, Hs), H0 = h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _), cpp_deleted_body_check(Body, function, F),
+    ;   cpp_fewest_conversions(Hs, Hs10), cpp_refs_better(Hs10, As, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H0), cpp_tmpl_tied(F, H0, Hs), H0 = h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _), cpp_deleted_body_check(Body, function, F),
         cpp_instance_fn(NC, F, K, TPs, B, FN),
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
