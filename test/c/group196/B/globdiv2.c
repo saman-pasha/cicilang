@@ -4,7 +4,7 @@ struct S { int a : 4; unsigned b; };
 int f(int k) { return 1 / 0 ? k : k; }
 int main(void) {
   int a = 1 / 0;
-  long b = 7L % 0;
+  long b = 7L % 0, e = 9L / 0;
   unsigned char c = 5u / 0u;
   short h = (short)(3 / 0);
   struct S s = { 1, 9 };
@@ -14,7 +14,7 @@ int main(void) {
   b = a ? 3 : 4 / 0;
   switch (a) { case 2: puts("two"); }
   _Bool q = 1 / 0;
-  (void)(3 / 0); (void)c; (void)h; (void)q; (void)f;
+  (void)(3 / 0); (void)e; (void)c; (void)h; (void)q; (void)f;
   printf("%ld %u\n", b, s.b);
   return 0;
 }

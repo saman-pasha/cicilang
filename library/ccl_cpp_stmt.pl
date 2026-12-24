@@ -450,7 +450,6 @@ cpp_thrown_away(cast(T, X), _, E2, E1) :- cpp_class_of_type(T, C), catch(cpp_cla
 cpp_thrown_away(braced_temp(call(id(_), [X])), id(_), E2, cast(base([], [void]), E2)) :- X = id(_), !.
 cpp_thrown_away(cast(T, X), _, E2, cast(base([], [void]), E2)) :- X = id(_), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, RX), ccl_resolve_type(T, RT), RX = base(_, [struct(Tg, _)]), RT = base(_, [struct(Tg, _)]) ), _, fail), !.   % a plain struct's too
 cpp_thrown_away(braced_temp(call(id(_), [])), compound_lit(T, _), E2, cast(base([], [void]), E2)) :- catch(ir_type_nodiscard(T, ty(N, A)), _, fail), !, cpp_warn(nd(none, fattr_unused(ty(N, A)))).   % a list's `return value', where `C()' is a temporary
-cpp_thrown_away(braced_temp(call(id(_), [])), stmt_expr(block([expr(_, assign('=', id(X), compound_lit(_, init([])))), expr(_, id(X))])), E2, E1) :- !, cpp_thrown_said(E2, E1).   % ... and of an aggregate that a destructor ends (1.6.214)
 cpp_thrown_away(call(id(_), []), compound_lit(T, _), E2, E1) :- !, ( catch(ir_type_nodiscard(T, _), _, fail) -> E1 = E2 ; E1 = cast(base([], [void]), E2) ).   % `C();', where `C{};' is a value thrown away
 cpp_thrown_away(X, _, E2, E1) :- nb_getval('$cpp_in_lib', no), cpp_own_literal(X, T1, _), catch(( cpp_type(T1, T2), cpp_class_of_type(T2, C) ), _, fail), cpp_ctorless(C), cpp_dtor(C, _), !, cpp_thrown_said(E2, E1).   % `Q{4};' of an aggregate with a destructor (1.6.214)
 cpp_thrown_away(_, _, E, E).
