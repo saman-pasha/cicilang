@@ -20127,13 +20127,86 @@ in the first topic (The ccllib gate).
   `test/cpp/slot_computed.cpp`; `test/c/run/slotaliases.c` keeps a pointer written again, a global's slot and an element.
   (1.6.155)
 - A LOCAL POINTER THAT NAMES ONE PLACE FOR GOOD IS READ AS THE PLACE (1.6.214; C17 6.5.3.2/3-4; `ck_const_places/2`
-  before every pass of the check, `ck_cp_map/3`, `ck_cp/3`; in C): a pointer that one declaration gives the address of a
-  local's or a parameter's place, `&s`, `&h.v` or `&hp->v`, which the body never writes, steps or takes the address of,
-  whose place's names are declared once in the function and are no pointer that it writes. `p->f`, `(*p).f` and `p[0].f`
+  before every pass of the check, `ck_cp_map/3`, `ck_cp_value/3`, `ck_cp/3`; in C): a pointer whose every value is the
+  address of one place of a local or a parameter, `&s`, `&h.v` or `&hp->v`, or a null, which the body never steps or
+  takes the address of, whose place's names are declared once in the function, the local's before the pointer, and are no
+  pointer that it writes. `p->f`, `(*p).f` and `p[0].f`
   are the place's member, and `p` as a call's argument is its address. `struct buf *pv = &h.v; int *q = &pv->data[0];
   growb(pv, 1); *q` read the block that growb freed, as pv borrowed h and `pv->data` was no `h.v.data`; `struct S *p =
   &s; p->name = strdup("a"); return 0;` was built, a leak, and `free(p->name)` was `a borrow consumed`. The words name
   the place, `s.name`. `constplace1.c`, `constplace2.c`; refused, `constplace_bad1.c`, `constplace_bad2.c`. (1.6.214)
+- **A POINTER WHOSE ONE VALUE IS ANOTHER POINTER'S NAMES THE SAME STRUCT** (1.6.214; `ck_cp_as/5`, `ck_cp_before/3`,
+  beside the rule above; in C): `struct S *q = h; q->a = strdup("x"); free(h);` over `own struct S *h` left `h->a` as it
+  was, a leak that was built, `char *b = q->a; free(h->a); *b` read the freed block, each with no word, and
+  `free(q->a)` was `a borrow consumed`. The other pointer is a parameter that nothing writes or a local that its
+  declaration alone gives a value, declared before this one. The own fields are read by the other's name, and an
+  argument that its callee does not take; `free(q)` stays `a borrow consumed`. `test/c/group196/H/same1.c`; refused,
+  `same_bad3.c` to `same_bad6.c`. AND AN OWNER HANDED BY ITS OWN NAME HANDS WHAT IT POINTS TO (a clause of
+  `ck_replaced_base/3`; in C++ too, `h->fill()` and `fill(*h)`): `char *b = h->a; repl(h); *b` read the freed block, and
+  what repl put into a null field of h was lost, each built with no word, where the same through `&s` was refused since
+  0.265. `same_bad1.c`, `same_bad2.c`, `sameref_bad1.cpp`. (1.6.214)
+- **A POINTER THAT MAY NAME ONE OF SEVERAL STRUCTS STORES INTO EACH OF THEM, OR INTO NONE** (1.6.214; `ck_note_targets/2`,
+  `ck_tg_note/4`, `ck_tg_keys/3`, `ck_weak_store/4`, `ck_weak_arg/5`): `struct S *q = c ? &s : &t; q->a = strdup("x");
+  return 0;` and `q = NULL; if (c) q = h; q->a = ...` left `s.a`, `t.a` and `h->a` as they were, leaks that were built with
+  no word, and a field that such a pointer read outlived the free of the struct's. What a local pointer to a struct with
+  own fields was given last stands beside its state, `q.$tg` tg(Rs): an address of a place, another pointer, what a pointer
+  of its kind names, or another value; a join has both roads', and a place behind a pointer that the function moves on is
+  another value. A store and a call that takes the pointer leave a null field of each of them live and its borrows ended
+  (`ck_weak_set/4`, in every block that declares the name), and what is read through it is a borrow of each, the texts of
+  the rule below (`ck_far_keys/3`), which `ck_dangle/3` ends. A C++ reference, `S &q = c ? s : t;`, is such a pointer.
+  `ptrs1.c`, `sameref1.cpp`; refused, `ptrs_bad1.c` to `ptrs_bad7.c`, `sameref_bad2.cpp` to `sameref_bad4.cpp`. (1.6.214)
+- **A PLAIN LOCAL POINTER THAT HOLDS A NEW STRUCT FROM ITS DECLARATION TO ITS free IS THE STRUCT'S OWNER** (1.6.214;
+  `ck_cp_fresh/3`, `ck_fr/2`; in C): `struct S *h = calloc(1, sizeof *h); h->a = strdup("x"); free(h);` lost h's own
+  field with no word, where `own struct S *h` was refused: a plain pointer has no own fields in the state. One whose one
+  value is malloc's, calloc's or a call's of an own result, which is only read through, tested, handed to a plain
+  parameter and freed by its name, is `own` for the check. One that is returned, stored, indexed, stepped or handed to
+  an own parameter stays plain. `fresh1.c`; refused, `fresh_bad1.c` to `fresh_bad3.c`. (1.6.214)
+- **WHAT A FUNCTION LEAVES IN THE OWN FIELDS OF THE STRUCT THAT IT IS HANDED IS READ FROM ITS BODY** (1.6.214;
+  `ck_leaves/1` before the units' walk, `ck_lv_note/5`, `ck_lv_t/4`, `ck_lv_split/7`): a call that takes a struct by a
+  plain pointer or a reference may replace its own fields, so each was live after it, whatever the function does: `void
+  clear(struct S *s) { free(s->a); s->a = NULL; }` and `clear(&s); return 0;` was `owner leaked: 's.a'`, and `show(&s)`
+  of a parameter that is not const ended the caller's borrows. Three facts of each such parameter of each function that the
+  units define: the fields that the body does not write, whose address it does not hand on and which no call that it hands
+  the struct to may write, are after the call what they were before it, their borrows too, but one whose pointee holds
+  pointers is so where the body does not read it either, as `free(s->n->t)` ends a borrow of the node's text; those that
+  hold a null at each end of the function's own walk are null after it; and those that the walk reads or frees before it
+  gives them a value (`ck_lv_needs/5`, the walk asked again with fields that hold none). The walk finds its fields live at
+  the entry, so the second holds for any state, and it is asked of the body where the parameter is not null
+  (`ck_lv_given/3`), as `if (!s) return;` leaves no struct. The functions are asked callees first, and a recursion has no
+  facts; a parameter that the body gives another name has none; and the facts are not used where another argument may name
+  the struct, and the null one not where the argument may name another struct. A function of a type macro's C text has
+  none: each call that may change a container ends its borrows. `leave1.c`, `leavep1.cpp`; refused, `leave_bad1.c` to
+  `leave_bad13.c`, `leave_badp1.cpp` to `leave_badp3.cpp`. (1.6.214)
+- **A STRUCT HANDED WHILE A FIELD OF IT HOLDS NOTHING IS REFUSED WHERE THE CALLEE READS THE FIELD** (1.6.214, narrowing and
+  widening the rule of 1.6.128; `ck_dropped_arg/6`, `ck_handed_base/3`, `ck_lv_unread/4`, `ck_init_arg/5`): `free(h->a);
+  show(h);` over an owner h, `free(s->a); show(s);` over a parameter and a pointer that may name such a struct handed the
+  callee a freed block, and `struct S s; clear(&s);` a field with no value, which clear freed, each with no word. The
+  third fact above tells what the callee reads: `free(s->a); setk(s, 3); s->a = strdup(t);` is taken, `&s` too, and a
+  callee that another unit defines is taken to read a freed field and to give a value to one that has none.
+  `handed1.c`; refused, `handed_bad1.c` to `handed_bad4.c`, `init_bad6.c`, `init_bad7.c`. (1.6.214)
+- **A FUNCTION THAT GIVES THE OWN FIELDS THEIR FIRST VALUES IS AN INITIALIZER** (1.6.214; `ck_lv_tries/6`, `'$ck_inits'`,
+  `ck_entry_unset/3`, `ck_init_arg/5`; in C and C++): `static void init(struct S *s) { s->a = NULL; s->k = 0; }` was
+  `owner overwritten while live: 's->a'`, as a parameter's fields are live at the entry, where C writes it in no other way,
+  and `*s = (struct S){0}` and a memset over the parameter, which were taken, lost with no word what a caller's struct
+  held. A function whose walk stops at such a store is asked again with that parameter's fields holding nothing, and where
+  that walk passes they hold nothing at its entry; its call over a struct whose field holds memory is `owner overwritten
+  while live: 's.a' in call(init)`, and one over a struct with no value, or freed fields, is taken. A FUNCTION WHOSE CALLS
+  ARE NOT ALL SEEN, of external linkage or taken as a value, is an initializer where the first such store is of the whole
+  struct alone, as before: `void name(struct S *s, const char *t) { s->name = strdup(t); }` stays refused, the setter that
+  leaks. `init1.c`; refused, `init_bad1.c` to `init_bad5.c`, `init_bad8.c`. (1.6.214)
+- **A STRUCT WITH OWN FIELDS IS STORED AND READ WHOLE THROUGH A POINTER AS A NAMED ONE IS** (1.6.214; C17 6.5.16.1/2;
+  `ck_whole_ptr/4`, `ck_whole_set/6`, `ck_struct_path/3`; in C): `*s = v`, `*h = make()` and `s[0] = (struct S){ .k = 3 }`
+  fill an object of their own, as a declaration's initializer does, whose fields are then the pointee's; a live field there
+  is `owner overwritten while live`. They were refused over a parameter whose field was freed, `a borrowed struct's own
+  field not whole`, and taken over a live one, which was lost with no word. `struct S t = *h; free(h);` over an owner moves
+  h's own fields out, as `t = s` does; `eat(*h)`, `t = *h` and `struct S t = *h` with `free(h->a)` after them were double
+  frees that were built. `*d = *s` and `return *s` of a parameter's pointee copy an owner, `owner_copied`, as `struct S t =
+  *s;` has since 1.6.141; and a memcpy or a memmove of one such struct is its assignment. `whole1.c`; refused,
+  `whole_bad1.c` to `whole_bad8.c`. (1.6.214)
+- A NEW-EXPRESSION WITH NO CONSTRUCTOR TO CALL GIVES THE ALLOCATION'S BYTES (1.6.214; [expr.new]/19; a clause of
+  `ck_alloc_mode/2`): `own S *h = new S{}; h->a = strdup("x");` was `owner overwritten while live: 'h->a'`, each own field
+  live after it; `new S()` and `new S{}` leave nulls, `new S` nothing, and `new S{nullptr, 2}` a null where the list gives
+  one or gives nothing. `newfields1.cpp`. (1.6.214)
 - A BORROW OF AN OWN FIELD THROUGH A POINTER THAT THE STATE HOLDS NO KEY OF ENDS WHERE A CALL MAY REPLACE THE FIELD
   (1.6.214; the record of 0.303; `ck_far_note/4`, `ck_far_text/2`, `ck_far_replaced/5`, `ck_args_alias/3`): `int *q =
   &(*pp)->data[0]; growb(*pp); *q` over a parameter `struct buf **pp`, and the same through `*c->pp` and `c->b` over
