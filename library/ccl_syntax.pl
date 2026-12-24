@@ -1705,6 +1705,7 @@ ccl_cpp_sure(L, E, Ws) :- ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns), 
 ccl_cpp_constant(L, E) :- ( ccl_cpp_undecl(E, N) -> Ws = ['use of undeclared identifier \'', N, '\''] ; ccl_lang(cpp), compound(E), ccl_prog_text, \+ ccl_use_in_tmpl, catch(( ccl_type_of(E, T), ccl_is_float(T), ( T = base(_, TSs) -> T1 = base([], TSs) ; T1 = T ), ir_type_text(T1, A) ), _, fail), Ws = ['integral constant expression must have integral or unscoped enumeration type, not \'', A, '\''] ), !,
     ccl_here(F, _), ccl_refuse_on(F, L, Ws).
 ccl_nc_sure(_, _, _, _, [n(_, _, [W|_])|_]) :- memberchk(W, ['read of non-const variable \'', 'function parameter \'', 'read of volatile-qualified type \'', 'division by zero']), !.
+ccl_nc_sure(_, _, _, _, [n(_, _, ['initializer of \'', _, '\' is unknown'])|_]) :- !.   % ... an extern one's with no initializer (1.6.214)
 ccl_nc_sure(_, _, _, _, [n(_, _, ['non-constexpr function \'', N|_]), n(F, DL, _)]) :- !, dr_en_toks(F, Ts), append(Pre, [tok(id, N, DL)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), \+ ( member(T, St), T = tok(id, _, _) ).   % ... whose head is keywords alone: a macro's name may be the `constexpr'
 ccl_nc_sure(E, F, L, D, [n(_, _, ['initializer of \'', N, '\' is not a constant expression'])|_]) :- D > 0, D1 is D - 1, \+ E = id(N), !, ccl_nc_sure(id(N), F, L, D1, [n(F, L, ['initializer of \'', N, '\' is not a constant expression'])]).
 ccl_nc_sure(id(N), F, L, D, [n(_, _, ['initializer of \'', N, '\' is not a constant expression'])|_]) :- D > 0, dr_en_any(F, N, L, DL), ccl_nc_init(F, N, DL, X), compound(X), ccl_nc_not(X), D1 is D - 1, ccl_nc_known(X, F, DL, D1, X1), ccl_nc(X1, F, DL, Ns), ccl_nc_sure(X1, F, DL, D1, Ns).
@@ -1730,7 +1731,8 @@ ccl_nc(id(N), F, L, [n(F, L, W), n(F, DL, ['declared here'])]) :- atom(N), \+ ( 
     ;   W = ['initializer of \'', N, '\' is not a constant expression'] ).
 ccl_nc(id(N), F, L, [n(F, L, ['read of volatile-qualified type \'', A, '\' is not allowed in a constant expression'])]) :- atom(N), ccl_declared(N, T0), T0 = base(Q, Ss), memberchk(volatile, Q), \+ ( member(S, Ss), compound(S) ), ir_type_text(T0, A).
 ccl_nc(call(id(N), _), F, L, [n(F, L, ['non-constexpr function \'', N, '\' cannot be used in a constant expression']), n(F, DL, ['declared here'])]) :- atom(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) ), ccl_declared(N, T0), T0 = fn(_, _, _),
-    dr_en_any(F, N, L, DL), dr_en_toks(F, Ts), \+ ( append(_, [tok(_, K, _)|R], Ts), memberchk(K, [constexpr, consteval, template]), append(H, [tok(id, N, _)|_], R), \+ memberchk(tok(p, ';', _), H), \+ memberchk(tok(p, '}', _), H) ).
+    dr_en_any(F, N, L, DL), dr_en_toks(F, Ts), \+ ( append(_, [tok(_, K, _)|R], Ts), memberchk(K, [constexpr, consteval, template]), append(H, [tok(id, N, _)|_], R), \+ ( member(tok(p, HC, _), H), memberchk(HC, [';', '}', '=']) ) ).   % ... nor an `=': `constexpr int c = f(1);' declares no f (1.6.214)
+ccl_nc(call(id(N), As), F, L, Ns) :- atom(N), is_list(As), ccl_declared(N, fn(_, Ps, _)), is_list(Ps), nth0(I, As, A), nth0(I, Ps, P), arg(1, P, PT), PT = base(_, _), catch(ccl_resolve_type(PT, R), _, fail), ( ccl_is_integer(R) -> true ; ccl_is_float(R) ), ccl_nc_not(A), A = id(_), !, ccl_nc(A, F, L, Ns).   % ... a constexpr function's argument by value (1.6.214)
 ccl_nc(bin(Op, A, B), F, L, Ns) :- ( ccl_nc_not(A) -> ccl_nc(A, F, L, Ns) ; ccl_nc_not(B) -> ccl_nc(B, F, L, Ns) ; memberchk(Op, ['/', '%']), ccl_const_eval(B, 0), Ns = [n(F, L, ['division by zero'])] ).
 ccl_nc(gnu_range(A, B), F, L, Ns) :- ( ccl_nc_not(A) -> X = A ; X = B ), ccl_nc(X, F, L, Ns).
 ccl_nc(cond(C, A, B), F, L, Ns) :- ( ccl_nc_not(C) -> X = C ; ccl_const_eval(C, 0) -> X = B ; X = A ), ccl_nc(X, F, L, Ns).
@@ -1740,8 +1742,15 @@ ccl_nc_place(F, N, DL, Pl) :- dr_en_toks(F, Ts), append(Pre, [tok(id, N, DL), to
 ccl_nc_back([T|Rs], D0, D, St) :- ( T = tok(p, C, _), memberchk(C, [';', '{', '}']) -> D = D0, St = [] ; St = [T|St1], ( T = tok(p, '(', _) -> D1 is D0 + 1 ; T = tok(p, ')', _) -> D1 is D0 - 1 ; D1 = D0 ), ccl_nc_back(Rs, D1, D, St1) ).
 ccl_nc_back([], D, D, []).
 ccl_cpp_ub(E, U) :- ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_const_ub(E, U).
-ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), !, forall(( member(var(N, _, E), Ds), atom(N), compound(E) ), ccl_cpp_ub_check(L, E, ['constexpr variable \'', N, '\' must be initialized by a constant expression'])).
+%% ... NOR IS WHAT IT READS A CONSTANT (1.6.214; [dcl.constexpr]/7, [expr.const]/5): `constexpr int c = p;' of a parameter, of a non-const object, of a const one
+%% whose own initializer is none, and a call of a function that is not constexpr, are clang++'s error of the variable with the reason; each was built, the
+%% object's initializer the run time's. An arithmetic object's initializer alone, where the reason is sure (ccl_nc_sure/5); one that names an object that is
+%% constexpr itself and that the read does not fold, a floating or a class's, says nothing
+ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), !, forall(( member(var(N, T, E), Ds), atom(N), compound(E) ), ( Ws = ['constexpr variable \'', N, '\' must be initialized by a constant expression'], ( ccl_cx_value(T, E, X), ccl_cpp_sure(L, X, Ws) -> true ; ccl_cpp_ub_check(L, E, Ws) ) )).
 ccl_cpp_ub_vars(_, _, _).
+ccl_cx_value(T, E, X) :- ( E = init(Is) -> Is = [item([], X)] ; E = ctor(As) -> As = [X] ; X = E ), compound(X), X \= init(_), T = base(_, _), catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_integer(R) -> true ; ccl_is_float(R) -> true ; ir_bool_type(R) ),
+    \+ ( ccl_cx_name(X, N), ( ccl_declared(N, T0) -> T0 = base(Q, _), memberchk(constexpr, Q), ccl_nc_not(id(N)) ; true ) ).
+ccl_cx_name(X, N) :- ck_sub_term(S, X), compound(S), S = id(N), atom(N).
 ccl_comma_at(L, E, S, Mode) :- \+ nb_current('$ccl_lib_unit', yes), integer(L), compound(E), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !,
     findall(N, ( ccl_comma_walk(E, N), \+ ( Mode == lowered, N = alignof(_) ) ), Ns), ( S == none -> P = none ; length(S, P) ), ccl_comma_put(Ns, F, L, P, 0).
 ccl_comma_at(_, _, _, _).

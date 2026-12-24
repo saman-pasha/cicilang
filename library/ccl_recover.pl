@@ -759,8 +759,9 @@ dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
     ;   T = tok(p, '{', _), M == same -> Rs = [tok(p, ')', _)|_], dr_en_params(Rs, 0, Ps), dr_en_decl(Ps, none, N, 0, params, L0)
     ;   dr_en_decl(Rs, T, N, D, M, L0) ).
 dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
-%% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration
-dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> ( memberchk(X, ['*', ',', '(', '}']) -> true ; ccl_lang(cpp), memberchk(X, ['&', '&&']) ) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
+%% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration; not a value's
+%% operand, `int *q = &p;' (1.6.214)
+dr_en_declares([P|Rs]) :- \+ ( P = tok(p, U, _), memberchk(U, ['*', '&']), Rs = [tok(p, '=', _)|_] ), ( P = tok(p, X, _) -> ( memberchk(X, ['*', ',', '(', '}']) -> true ; ccl_lang(cpp), memberchk(X, ['&', '&&']) ) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
 dr_en_stmt([], _, St, St).
 dr_en_stmt([T|Rs], D, St0, St) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0, St0 \== [] -> St = St0 ; D1 is D + 1, dr_en_stmt(Rs, D1, [T|St0], St) )
     ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> St = St0 ; D1 is D - 1, dr_en_stmt(Rs, D1, [T|St0], St) )
@@ -1242,6 +1243,8 @@ dr_as_text(alignof_type(Ty), _, T) :- !, dr_as_type(Ty, B), ( ( ccl_lang(cpp) ; 
 dr_as_text(sizeof(E), _, T) :- !, dr_as_text(E, 0, B), atomic_list_concat(['sizeof(', B, ')'], T).
 dr_as_text(offsetof(Ty, D0), _, T) :- dr_as_text(D0, 15, D), !, dr_as_type(Ty, B), atomic_list_concat(['__builtin_offsetof(', B, ', ', D, ')'], T).
 dr_as_text(member(A, M), _, T) :- atom(M), !, dr_as_text(A, 15, X), atomic_list_concat([X, '.', M], T).
+dr_as_text(arrow(A, M), _, T) :- atom(M), !, dr_as_text(A, 15, X), atomic_list_concat([X, '->', M], T).
+dr_as_text(index(A, I), _, T) :- !, dr_as_text(A, 15, X), dr_as_text(I, 0, Y), atomic_list_concat([X, '[', Y, ']'], T).
 dr_as_text(call(F, As), _, T) :- is_list(As), !, dr_as_text(F, 15, FT), findall(X, ( member(A, As), dr_as_text(A, 0, X) ), Xs), length(As, N), length(Xs, N), atomic_list_concat(Xs, ', ', XT), atomic_list_concat([FT, '(', XT, ')'], T).
 dr_as_text(cast(Ty, E), P, T) :- !, dr_as_type(Ty, B), dr_as_text(E, 14, X), atomic_list_concat(['(', B, ')', X], T0), dr_as_close(P, 14, T0, T).
 dr_as_text(cond(C, A, B), P, T) :- !, dr_as_text(C, 3, CT), dr_as_text(A, 0, AT), dr_as_text(B, 2, BT), atomic_list_concat([CT, ' ? ', AT, ' : ', BT], T0), dr_as_close(P, 2, T0, T).

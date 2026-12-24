@@ -4325,6 +4325,7 @@ dr_op_word(overflow(_, _), ov).
 dr_op_word(range_cmp(K, _, _), rc(K)).
 dr_op_word(bool_cmp(K, _, _), rc(K)).
 dr_op_word(self_cmp(_), sc).
+dr_op_word(array_cmp(_), sc).
 dr_op_word(null_cmp(_, N, _, _), nc(N)).
 dr_op_word(str_cmp, st).
 dr_op_word(ptr_distinct(_, _), only).
@@ -6435,6 +6436,9 @@ dr_warn_words(ptr_distinct(A, B), M, ' [-Wcompare-distinct-pointer-types]') :- !
 dr_warn_words(extern_init, '''extern'' variable has an initializer', ' [-Wextern-initializer]') :- !.   % 1.6.123
 dr_warn_words(no_declaration, 'declaration does not declare anything', ' [-Wmissing-declarations]') :- !.   % 1.6.123, ir_declares_nothing/1
 dr_warn_words(null_deref, 'indirection of non-volatile null pointer will be deleted, not trap', ' [-Wnull-dereference]') :- !.   % 1.6.123, ir_null_deref_warn/1
+dr_warn_words(array_depr(17), 'comparison between two arrays compare their addresses and will be deprecated in c++20; to compare array addresses, use unary ''+'' to decay operands to pointers', ' [-Warray-compare]') :- !.   % 1.6.214, ir_cmp_warn/5
+dr_warn_words(array_depr(20), 'comparison between two arrays is deprecated; to compare array addresses, use unary ''+'' to decay operands to pointers', ' [-Wdeprecated-array-compare]') :- !.
+dr_warn_words(array_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['array comparison always evaluates to ', R], M).   % 1.6.214
 dr_warn_words(self_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['self-comparison always evaluates to ', R], M).   % 1.6.107, ir_self_cmp_warn/4
 dr_warn_words(null_cmp(K, N, Op, R), M, ' [-Wtautological-pointer-compare]') :- !, dr_never_null_words(K, N, W), ( Op == '==' -> E = equal ; E = 'not equal' ),
     atomic_list_concat(['comparison of ', W, ' ', E, ' to a null pointer is always ', R], M).   % 1.6.107, ir_null_cmp_warn/3

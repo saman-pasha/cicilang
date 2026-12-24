@@ -148,3 +148,11 @@ scoped|r|scoped4.cpp|
 enumzero|w|enumzero1.cpp|
 targs|w|targs1.cpp|-ferror-limit=0
 targs|r|targs2.cpp|
+constexpr1|w|constexpr1.cpp|-ferror-limit=0
+addrfold|r|addrfold1.c|
+addrfold|w|addrfold1.c|
+addrfold|w|addrfold2.c|
+arrcmp|w|arrcmp1.cpp|
+arrcmp|w|arrcmp1.cpp|-std=c++20
+arrcmp|w|arrcmp2.cpp|-std=c++26
+nonnull|w|nonnull1.c|

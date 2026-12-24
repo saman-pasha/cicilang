@@ -4618,6 +4618,10 @@ ir_expr_i1(bin(Op, A, B), C) :-
 %% `ordered comparison between pointer and integer (...)', which no group names; a character constant zero is `comparing a pointer
 %% to a null character constant; did you mean to compare to (void *)0? [-Wpointer-compare]'. Each was compared with no word
 ir_cmp_warn(Op, A, _, B, _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_lnot_warn(Op, A, B), fail.   % a logical not on its left (1.6.123), said first, as clang's CheckCompareOperands says it
+%% ... AND C++'S COMPARISON OF TWO ARRAYS (1.6.214; [expr.rel]/1, [depr.array.comp], P2865): clang++'s warning of the level, -Warray-compare
+%% before C++20 and -Wdeprecated-array-compare from it, and its error at C++26; it compared their addresses with no word at each level
+ir_cmp_warn(Op, A, TA, B, TB) :- ccl_lang(cpp), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_array_side(A, TA), ir_array_side(B, TB),
+    ( ccl_std_at_least(26) -> ir_fail(fault(['comparison between two arrays is ill-formed in C++26; to compare array addresses, use unary ''+'' to decay operands to pointers [-Warray-compare-cxx26]'])) ; ccl_std_at_least(20) -> K = 20 ; K = 17 ), ir_warn(array_depr(K)), fail.
 ir_cmp_warn(Op, A, TA, B, TB) :- ir_cmp_more(Op, A, TA, B, TB), fail.
 %% ... A COMPARISON AGAINST A STRING LITERAL, AND C'S COMPARISON OF TWO POINTERS TO OTHER TYPES (1.6.123; clang's -Wstring-compare and
 %% -Wcompare-distinct-pointer-types; C17 6.5.8/2 and 6.5.9/2): an operand that is a string literal, through casts, beside one that
@@ -4630,6 +4634,7 @@ ir_cmp_warn(Op, A, TA, B, TB) :- ccl_lang(c), memberchk(Op, ['==', '!=', '<', '>
     catch(( ir_cmp_ptrish(TA, PA), ir_cmp_ptrish(TB, PB), ir_ptr_distinct(PA, PB), ir_cmp_text(A, PA, SA), ir_cmp_text(B, PB, SB) ), _, fail), ir_warn(ptr_distinct(SA, SB)), fail.
 ir_cmp_warn(Op, A, TA, B, TB) :- ccl_lang(c), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), catch(ir_cmp_pair(A, TA, B, TB, W), _, fail), !, ir_cmp_words(Op, W, What), ir_warn(What).
 ir_cmp_warn(_, _, _, _, _).
+ir_array_side(E, T) :- ( ir_str_lit(E, _) -> true ; ir_array_name(E) -> true ; E \= cast(_, _), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ), !.
 ir_cmp_pair(A, TA, B, TB, W) :-
     (   ir_cmp_ptrish(TA, PA), ir_cmp_int(TB) -> I = B, ir_cmp_text(A, PA, SA), ir_cmp_text(B, TB, SB)
     ;   ir_cmp_ptrish(TB, PB), ir_cmp_int(TA) -> I = A, ir_cmp_text(A, TA, SA), ir_cmp_text(B, PB, SB) ),
@@ -4684,6 +4689,8 @@ ir_uchar_unit(char16_t, V) :- V >= 0, V < 65536.
 ir_uchar_unit(char32_t, V) :- V >= 0, V =< 1114111, \+ ( V >= 55296, V =< 57343 ).
 ir_self_cmp_warn(Op, A, TA, B) :- memberchk(Op-R, ['=='-true, '<='-true, '>='-true, '!='-false, '<'-false, '>'-false]), ir_same_operand(A, B),
     \+ catch(ccl_const_eval(A, _), _, fail), catch(( ccl_resolve_type(TA, RT), \+ ccl_is_float(RT), \+ ccl_is_complex(RT) ), _, fail), !, ir_warn(self_cmp(R)).
+ir_self_cmp_warn(Op, A, _, B) :- ir_array_name(A), ir_array_name(B), !, ( Op == '==' -> R = false ; Op == '!=' -> R = true ; R = 'a constant' ), ir_warn(array_cmp(R)).   % two arrays (1.6.214), their addresses
+ir_array_name(id(N)) :- atom(N), catch(( ccl_type_of(id(N), T), ccl_resolve_type(T, arr(_, _)) ), _, fail), \+ ir_never_null_weak(T, T).
 ir_same_operand(id(N), id(M)) :- atom(N), N == M, !.
 ir_same_operand(this, this) :- !.
 ir_same_operand(member(X, F), member(Y, G)) :- atom(F), F == G, !, ir_same_operand(X, Y).
@@ -4694,7 +4701,9 @@ ir_null_cmp_warn(Op, A, B) :- memberchk(Op, ['==', '!=']), ( ir_null_operand(B),
 ir_null_operand(E) :- ( E == nullptr -> true ; catch(ir_null_ptr_const(E), _, fail) ).
 %% ... an operand that no null pointer is: an array, a function, a name's address
 ir_never_null(id(N), K, Nm) :- atom(N), catch(( ccl_type_of(id(N), T), ccl_resolve_type(T, R) ), _, fail), ( R = arr(_, _) -> K = array ; R = fn(_, _, _) -> K = function ), \+ ir_never_null_weak(T, R), !, ( K == function, ccl_lang(cpp), catch('$cpp_fninst'(N, F, TPs, B, _, _, _), _, fail) -> ir_inst_args(TPs, B, As), atomic_list_concat([F, '<', As, '>'], Nm) ; Nm = N ).   % a template's instance as clang++ writes it, `f<int>', not `f.int' (1.6.196)
-ir_never_null(addr(id(N)), address, N) :- atom(N), catch(( ccl_type_of(id(N), T), T \== unknown ), _, fail), \+ ir_never_null_weak(T, T), !.
+ir_never_null(M, array, Nm) :- ( M = member(_, F) ; M = arrow(_, F) ), atom(F), \+ sub_atom(F, 0, _, _, '$'), catch(( ccl_type_of(M, T), ccl_resolve_type(T, arr(_, _)), dr_as_text(M, 0, Nm) ), _, fail), !.
+ir_never_null(addr(M), address, Nm) :- ( M = member(_, F) ; M = arrow(_, F) ), atom(F), \+ sub_atom(F, 0, _, _, '$'), catch(( dr_as_text(M, 0, Nm), ccl_type_of(M, T), T \== unknown, \+ ccl_resolve_type(T, fn(_, _, _)) ), _, fail), !.   % a member's (1.6.214), as clang prints the expression
+ir_never_null(addr(id(N)), address, N) :- atom(N), catch(( ccl_type_of(id(N), T), T \== unknown, \+ ccl_resolve_type(T, fn(_, _, _)) ), _, fail), \+ ir_never_null_weak(T, T), !.
 ir_never_null_weak(T, R) :- ( catch(ccl_gattr_of(T, weak), _, fail) ; catch(ccl_gattr_of(T, weakref(_)), _, fail) ; R = fn(Ret, _, _), catch(ccl_gattr_of(Ret, weak), _, fail) ), !.   % GCC's weak may be null (1.6.107's mend)
 %% ... AND C'S CONSTANT COMPARED WITH A TRUTH VALUE (1.6.168; clang's CheckTautologicalComparison over
 %% Expr::isKnownToHaveBooleanValue): an operand that is 0 or 1 by its form -- a comparison, `!', `&&', `||', a bit operator
@@ -5618,9 +5627,11 @@ ir_ginit_term(ldbl(_)).
 ir_ginit_term(not(_)).   % a truth value's operands (1.6.196), as a condition's (ir_cond_x/2)
 ir_ginit_term(cond(_, _, _)).
 ir_ginit_term(bin(Op, _, _)) :- memberchk(Op, ['&&', '||']).
+ir_ginit_term(bin(Op, _, _)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']).   % ... and a comparison that its operands fix (1.6.214)
 ir_ginit_term_warn(not(E)) :- !, ir_ginit_truth_warn(E).
 ir_ginit_term_warn(cond(C, _, _)) :- !, ir_ginit_truth_warn(C).
 ir_ginit_term_warn(bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, ir_ginit_truth_warn(A), ir_ginit_truth_warn(B).
+ir_ginit_term_warn(bin(Op, A, B)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), !, ( catch(( ccl_type_of(A, TA), ccl_type_of(B, TB) ), _, fail) -> ir_cmp_warn(Op, A, TA, B, TB) ; true ).
 ir_ginit_term_warn(bin(Op, A, B)) :- catch(ccl_type_of(A, TA), _, fail), catch(ccl_type_of(B, TB), _, fail), !, ( Op == '+' -> ir_str_plus_warn(A, B) ; true ), ir_arith_warn(Op, A, TA, B, TB), ir_int_fp_operands(Op, A, TA, B, TB).
 ir_ginit_term_warn(neg(E)) :- catch(ccl_type_of(E, T), _, fail), !, ir_neg_warn(E, T).
 ir_ginit_term_warn(cast(base(_, [float]), float(F))) :- !, ir_lit_mag_float(F).
@@ -8185,7 +8196,7 @@ ir_lambda_name(N) :- atom(N), sub_atom(N, 0, _, _, 'lambda.').
 %% ... A COMPARISON'S CONSTANT ANSWER AND A LOGICAL OPERATOR'S CONSTANT ARE NEVER AN INSTANCE'S WORDS (clang's inTemplateInstantiation() in
 %% CheckTautologicalComparison, diagnoseTautologicalComparison and CheckLogicalOperands): `t == 400' over a signed char is what the arguments
 %% make of it, and a plain one's word is the definition's
-ir_inst_never(w(W, _, _)) :- compound(W), functor(W, F, _), memberchk(F, [range_cmp, bool_cmp, self_cmp, logic_const]).
+ir_inst_never(w(W, _, _)) :- compound(W), functor(W, F, _), memberchk(F, [range_cmp, bool_cmp, self_cmp, array_cmp, array_depr, logic_const]).
 ir_inst_marked(Ws0, Name, Us) :- Ws0 = [_|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, exclude(ir_inst_never, Ws0, Ws), ir_inst_marked_(Ws, Ns, Us).
 ir_inst_marked(Ws, _, Ws).
 ir_inst_marked_([], _, []).
@@ -8696,11 +8707,11 @@ ir_constraint(W) :- compound(W) -> functor(W, F, _), \+ memberchk(F, [undeclared
     ;   memberchk(W, [read_only, lvalue_cast, not_assignable, index_operand]), !.
 ir_uneval_word(E, W) :- ir_dry_words(E, Ws), member(W, Ws), ir_parse_word(W).
 ir_parse_word(W0) :- ir_word_core(W0, W), ir_parse_core(W).
-ir_parse_core(W) :- ir_warn_at_once(w(W, none, 0)), functor(W, F, _), \+ memberchk(F, [void_indirect, uneval_side, alignof_gnu, int_bool, str_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, self_cmp, const_conv, unused_cmp, unused_voidptr, deprecated, assign_cond, empty_body]).
+ir_parse_core(W) :- ir_warn_at_once(w(W, none, 0)), functor(W, F, _), \+ memberchk(F, [void_indirect, uneval_side, alignof_gnu, int_bool, str_cmp, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, self_cmp, array_cmp, const_conv, unused_cmp, unused_voidptr, deprecated, assign_cond, empty_body]).
 %% ... an association of a `_Generic' that is not chosen (1.6.196): the parse's words, a comparison's of its form among them, and those that a function's end holds -- a
 %% shift's count, a division by zero, a comma's left operand --, no CFG having the expression; none of the full expression's, a conversion's or a range's
 ir_other_word(W0, When) :- ir_word_core(W0, W), functor(W, F, _),
-    ( memberchk(F, [self_cmp, str_cmp, unused_cmp]) -> When = now ; memberchk(F, [shift_overflow, shift_negative, div_zero, comma_left]) -> When = held ; ir_parse_core(W), When = now ).
+    ( memberchk(F, [self_cmp, array_cmp, str_cmp, unused_cmp]) -> When = now ; memberchk(F, [shift_overflow, shift_negative, div_zero, comma_left]) -> When = held ; ir_parse_core(W), When = now ).
 ir_word_core(W0, W) :- compound(W0), ( W0 = mb(_, W1) ; W0 = ca_done(W1) ; W0 = pc(W1, _) ; W0 = noted(W1, _) ), !, ir_word_core(W1, W).
 ir_word_core(W, W).
 %% A LOWERING THAT LEAVES ITS WORDS ALONE (1.6.196): ir_dry(E, Words, R), the warnings, in their order, of an expression that no code is made of, and R its
@@ -8780,7 +8791,7 @@ ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(
 ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), ( catch('$cpp_inst_at'(N, _, _), _, fail) -> true ; ir_inst_lambda(N, _, _) ), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, void_indirect, nd, dep_other, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, void_indirect, array_depr, nd, dep_other, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, array_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
@@ -10784,6 +10795,7 @@ ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
 ir_gconst_refuse(E) :- ir_fail(global_init(E)).
 ir_gnot_constant(E) :- ck_sub_term(X, E), compound(X), ir_gnot_constant_(X), !.
 ir_gnot_constant_(bin(Op, _, B)) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V == 0.
+ir_gnot_constant_(bin(Op, A, B)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '-']), catch(( ir_gaddress(A), ir_gaddress(B), ir_gaddr(A, RA, _), ir_gaddr(B, RB, _) ), _, fail), RA \== RB.   % two objects' addresses that nothing orders (1.6.214)
 ir_gnot_constant_(sizeof_type(T)) :- ccl_c_vla_type(T).   % sizeof of a variable length array's type (1.6.185)
 ir_gnot_constant_(call(id(N), _)) :- atom(N), \+ sub_atom(N, 0, _, _, '__builtin_'), catch(ir_lookup(N, loc(_, T)), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).
 ir_gnot_constant_(id(N)) :- atom(N), \+ ccl_enum_value(N, _), catch(ir_lookup(N, loc(_, T)), _, fail), catch(ccl_resolve_type(T, R), _, fail), \+ R = fn(_, _, _), \+ R = arr(_, _).
@@ -10916,6 +10928,7 @@ ir_gfold(cond(C, A, B), E) :- A \== none, ir_gtruth(C, V), !, ( V =:= 1 -> X = A
     ( catch(( ccl_type_of(A, TA), ccl_is_arith(TA), ccl_type_of(B, TB), ccl_is_arith(TB), ccl_usual(TA, TB, U) ), _, fail) -> E = cast(U, X) ; E = X ).
 ir_gfold(bin(Op, A, B), int(V)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( ir_gfloating(A) ; ir_gfloating(B) ), !, catch(( ir_fp_value(A, VA), ir_fp_value(B, VB), ir_gfp_cmp(VA, VB, C) ), _, fail),
     ( ir_gcmp(Op, C) -> V = 1 ; V = 0 ).
+ir_gfold(bin(Op, A, B), C) :- ir_gaddr_fold(Op, A, B, C), !.
 ir_gfold(bin(Op, A, B), int(V)) :- memberchk(Op, ['&&', '||']), !, ir_gtruth(A, VA), ( Op == '&&', VA =:= 0 -> V = 0 ; Op == '||', VA =:= 1 -> V = 1 ; ir_gtruth(B, V) ).
 ir_gfold(not(A), int(V)) :- !, ir_gtruth(A, V0), V is 1 - V0.
 ir_gfold(bin(Op, A0, B0), bin(Op, A, B)) :- !, ( ir_gfold(A0, A) -> ( ir_gfold(B0, B) -> true ; B = B0 ) ; A = A0, ir_gfold(B0, B) ).
@@ -10924,6 +10937,22 @@ ir_gfold(neg(A0), neg(A)) :- !, ir_gfold(A0, A).
 ir_gfold(bitnot(A0), bitnot(A)) :- !, ir_gfold(A0, A).
 ir_gfold(cast(T, A0), cast(T, A)) :- !, ir_gfold(A0, A).
 ir_gfloating(E) :- catch(ccl_type_of(E, T), _, fail), ccl_is_float(T), !.
+%% ... AND TWO ADDRESSES (1.6.214; as clang's evaluator folds them): `int d = &x != 0;', `&a[3] - &a[1]', `&a[3] > &a[1]', `&a == &b' and
+%% `f != 0' at file scope are constants, and each was `not lowered yet: global_init(...)' or no constant. An address beside a null
+%% pointer constant is not null where its object is not weak; two into one object are their offsets; into two objects they are
+%% not equal where neither is one past its object's end, and nothing orders them
+ir_gaddr_fold(Op, A, B, int(V)) :- memberchk(Op, ['==', '!=']), ( ir_gnull(B) -> X = A ; ir_gnull(A), X = B ), ir_gaddress(X), !, ( Op == '==' -> V = 0 ; V = 1 ).
+ir_gaddr_fold(Op, A, B, int(V)) :- memberchk(Op, ['==', '!=']), ir_gfunction(A, F), ir_gfunction(B, G), !, ( F == G -> E = (=) ; E = (<) ), ( ir_gcmp(Op, E) -> V = 1 ; V = 0 ).
+ir_gaddr_fold(Op, A, B, C) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '-']), ir_gaddress(A), ir_gaddress(B), ir_gaddr(A, RA, OA), ir_gaddr(B, RB, OB),
+    (   RA == RB -> ( Op == '-' -> ir_gaddr_elem(A, _, _, ES), ES > 0, 0 =:= (OA - OB) mod ES, V is (OA - OB) // ES, C = long(V) ; compare(R, OA, OB), ( ir_gcmp(Op, R) -> C = int(1) ; C = int(0) ) )
+    ;   ( Op == '==' -> C = int(0) ; Op == '!=', C = int(1) ), ir_gaddr_within(A, OA), ir_gaddr_within(B, OB) ).
+ir_gfunction(E, F) :- ( E = addr(id(F)) ; E = id(F) ), atom(F), catch(( ccl_type_of(id(F), T), ccl_resolve_type(T, fn(_, _, _)) ), _, fail), \+ ir_never_null_weak(T, T), !.
+ir_gnull(E) :- ( E == nullptr -> true ; ir_gint_const(E, 0) ), !.
+%% an address of a static object that is there: no weak one, and no integer that a cast made of one
+ir_gaddress(X) :- X \= cast(_, _), X \= ccast(_, _, _), ( ir_gaddr_true(X) -> true ; ir_gaddr(X, _, _), \+ ( ck_sub_term(S, X), S = id(N), atom(N), catch(( ccl_type_of(S, T), ir_never_null_weak(T, T) ), _, fail) ) ), !.
+ir_gaddr_within(X, Off) :- ir_gaddr_root(X, N), ( ir_static_local_sym(N, T, _) -> true ; ccl_declared(N, T) ), ccl_size_of(T, Z), Off >= 0, Off < Z, !.
+ir_gaddr_root(id(N), N) :- !, atom(N).
+ir_gaddr_root(X, N) :- ( X = addr(Y) ; X = index(Y, _) ; X = member(Y, _) ; X = bin(_, Y, K), ir_gint_const(K, _) ; X = bin('+', K, Y), ir_gint_const(K, _) ), ir_gaddr_root(Y, N), !.
 %% two values as `<', `=' or `>', `none' where one is a NaN; a long double's by the sign of their exact difference
 ir_gfp_cmp(A, B, none) :- ( A = nan(_) ; A = snan(_) ; B = nan(_) ; B = snan(_) ), !.
 ir_gfp_cmp(A, B, C) :- number(A), number(B), !, ( A =:= B -> C = (=) ; A < B -> C = (<) ; C = (>) ).
@@ -10938,8 +10967,8 @@ ir_gcmp('>=', C) :- memberchk(C, [>, =]).
 ir_gtruth(E0, V) :- ( ir_gfold(E0, E) -> true ; E = E0 ),
     (   catch(ccl_const_eval(E, N), _, fail), ( integer(N) ; N = big(_) ) -> ( N == 0 -> V = 0 ; V = 1 )
     ;   ir_gfloating(E), catch(( ir_fp_value(E, F), ir_gfp_cmp(F, 0.0, C) ), _, fail) -> ( C == (=) -> V = 0 ; V = 1 )
-    ;   ir_gaddr_true(E), V = 1 ).
-ir_gaddr_true(E) :- ( ir_str_lit(E, _) -> true ; catch(ir_never_null(E, _, _), _, fail) ), !.
+    ;   ir_gaddress(E), V = 1 ).
+ir_gaddr_true(E) :- \+ ( ( E = addr(M) ; E = M ), nonvar(M), ( M = member(_, _) ; M = arrow(_, _) ) ), ( ir_str_lit(E, _) -> true ; ir_gfunction(E, _) -> true ; catch(ir_never_null(E, _, _), _, fail) ), !.
 ir_gscalar(T1) :- \+ T1 = base(_, [struct(_, _)]), \+ T1 = base(_, [union(_, _)]), \+ T1 = arr(_, _), \+ T1 = base(_, [vec(_, _, _)]), \+ T1 = memptr(_, _, _), \+ ccl_is_complex(T1).
 %% AN ADDRESS CONSTANT (C17 6.6/9, [expr.const]; 0.208): a pointer to a static object made by an array's name or a member array's,
 %% decayed, by an element's or a member's address, and by an integer constant added or taken -- its object's symbol and a byte
