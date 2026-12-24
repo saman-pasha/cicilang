@@ -631,4 +631,12 @@ COPIES = [
  ('C726', 'library/ccl_cpp_stmt.pl', 'cpp_no_bool(E9, none, T9) ), _, fail) -> cpp_refuse(L, not_contextually_bool(T9)) ; true ),', 'fail ), _, fail) -> cpp_refuse(L, not_contextually_bool(T9)) ; true ),', ['convexpl6.cpp', 'convexpl7.cpp'], "a static assertion of a class's value"),
  ('C727', 'library/ccl_ir.pl', '( S == assigning -> Ns = [] ; ir_conv_notes(From, To, Ns) ),', 'ir_conv_notes(From, To, Ns),', ['convexpl5.cpp', 'convexpl6.cpp'], "an assignment's notes"),
  ('C728', 'library/ccl_cpp_expr.pl', 'cpp_plain_ctors_misfit(CT, [A]), \\+ ( catch(cpp_class_of_type(AT, CV), _, fail), cpp_conv_by_any_(explicit, CV, T) )', 'cpp_plain_ctors_misfit(CT, [A])', ['convexpl9.cpp', 'tortcpp33.cpp'], 'a cast that a conversion function makes beside constructors'),
+ ('C729', 'library/ccl_cpp_deduce.pl', '( cpp_signature_holds(C, TPs, Ps, [], As, B), cpp_member_tmpl_req(C, Qs, Ps, B) )', 'cpp_signature_holds(C, TPs, Ps, [], As, B)', ['ctorreq1.cpp'], "a constructor template's trailing requires-clause unasked"),
+ ('C730', 'library/ccl_cpp_deduce.pl', 'findall(Q, ( member(Q, Qs), \\+ Q = requires(_) ), QsI)', 'QsI = Qs', ['ctorreq1.cpp'], "... and its instance's own"),
+ ('C731', 'library/ccl_cpp_eval.pl', "cpp_eval_open_calls(E) :- nb_current('$cpp_in_lib', no),", 'cpp_eval_open_calls(E) :- fail,', ['tortcpp34.cpp', 'ctorreq1.cpp'], 'a call in an arm that an unknown condition leaves'),
+ ('C732', 'library/ccl_cpp_eval.pl', 'cpp_const_reduce(cond(C, A, B), E) :- \\+ cpp_fold_depth(0),', 'cpp_const_reduce(cond(C, A, B), E) :- fail,', ['tortcpp34.cpp', 'ctorreq1.cpp'], '... in the fold of a call by its text'),
+ ('C733', 'library/ccl_cpp_eval.pl', "(   A = init(_), nb_getval('$cpp_in_lib', no), ccl_unref(T, T1)", '(   fail, ccl_unref(T, T1)', ['evalarrlist1.cpp', 'tortcpp35.cpp'], 'a braced list for a reference to an array in an evaluation'),
+ ('C734', 'library/ccl_infer.pl', 'ccl_record_type(MT), \\+ ccl_built_class(MT), ccl_read_class(V, XC, XR),', 'ccl_record_type(MT), ccl_read_class(V, XC, XR),', ['arrofcls1.cpp'], "an array's item of a class of constructors"),
+ ('C735', 'library/ccl_cpp_layout.pl', '( cpp_late_settle(D) -> true ; true ), cpp_late_data(D, _, Ds, _), delete', 'cpp_late_data(D, _, Ds, _), delete', ['instbound1.cpp'], "an instance's late bound"),
+ ('C736', 'library/ccl_cpp_expr.pl', 'cpp_ref_init_asked(MT), cpp_ref_init_form(V0, V), (', 'cpp_ref_init_asked(MT), V = V0, (', ['newrefitem1.cpp'], "a new's reference member by the function that the call chooses"),
 ]

@@ -237,5 +237,7 @@ COPIES = [
   ('A245', 'library/ccl_syntax.pl', 'ccl_substmt(Env, block([D])) --> ccl_cpp,', 'ccl_substmt(Env, block([D])) --> { fail },', ['ds1.cpp'], "C++'s declaration is a statement"),
   ('A246', 'library/ccl_driver.pl', "dr_group_braces(B, 0, In, Af), Af = [tok(p, ';', _)|_] ->", "dr_group_braces(B, 0, In, [tok(p, ';', _)|_]) ->", ['an1.cpp'], 'a record of no name with an object is no anonymous record'),
   ('A215', 'library/ccl_recover.pl', "( append(P1, [tok(p, ',', _)], Pre) -> true ; P1 = Pre ), append(P1, R1, Ts).", 'append(Pre, R1, Ts).', ['sc2.c'], '... in a parameter list, after a comma'),
-  ('A239', 'library/ccl_driver.pl', 'dr_pow_order(F, PWs2, PWs1)', 'PWs1 = PWs2', ['ht8.c'], "the file's 2 ^ 8 among the run's other words"),
+  ('A247', 'library/ccl_driver.pl', 'dr_pow_order(F, PWs2, PWs1)', 'PWs1 = PWs2', ['ht8.c'], "the file's 2 ^ 8 among the run's other words"),
+  ('A248', 'library/ccl_syntax.pl', "( I0 = '$splice'(Is) -> member(I, Is) ; I = I0 )", 'I = I0', ['td5.cpp'], 'a result type that defines a class, its objects split'),
+  ('A249', 'library/ccl_syntax.pl', '( ccl_redef_seen(ft, N, _), \\+ ccl_redef_seen(bp, N, at(_, _)) -> B = none ; B = at(F, L) )', 'B = at(F, L)', ['dn9.c'], "a block's declaration after the file's own: the note"),
 ]
