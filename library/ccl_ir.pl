@@ -98,7 +98,7 @@ ccl_lowering_version(362).   % 362 (1.6.211): library(ccl_alike)'s pass is off (
 
 ccl_ir_units(Units00, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), ( ir_rc_on -> forall(member(l(_, _, undeclared_fn(IN), _, file), AllF), ( nb_getval('$ir_gimplicit', IGs), nb_setval('$ir_gimplicit', [IN|IGs]) )) ; true ), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
-    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units01), ir_note_units(Units01), ir_mv_units(Units01, Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units01), ir_note_units(Units01), ir_mv_units(Units01, Units0), ir_wx(wx_note_globals(Units0)),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     ir_dup_params(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ( cpp_rc_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -4068,7 +4068,7 @@ ir_expr_(drain_free(E), V, RT, LL) :- !, ir_free_known, ir_call(id(free), [E], V
 %% the vector's place has no side effect to run twice (ccl_range_effects/1); one that has is refused by name
 ir_expr_(assign('=', X, Y), _, _, _) :- ir_self_field(X, Y), fail.
 ir_expr_(assign('=', id(N), id(M)), _, _, _) :- N == M, ir_wx(wx_assign(N)), fail.   % (1.6.214)
-ir_expr_(E, _, _, _) :- nb_current('$dr_wextra', yes), functor(E, F, _), memberchk(F, [bin, cast, call]), ir_wx(wx_expr(E)), fail.   % (1.6.214)
+ir_expr_(E, _, _, _) :- nb_current('$dr_wextra', yes), functor(E, F, _), memberchk(F, [bin, cast, call, preinc, predec, postinc, postdec, assign]), ir_wx(wx_expr(E)), fail.   % (1.6.214)
 ir_expr_(assign('=', A, R), _, _, _) :- ( R = pos(_) -> Op = '+' ; R = neg(_), Op = '-' ), ( ( A = id(N) ; A = member(_, N) ; A = arrow(_, N) ), atom(N) -> true ; N = '' ), ir_eq_sign(Op, N), fail.
 ir_expr_(assign('=', A, B), _, _, _) :- ir_vol_assign_warn(assign('=', A, B)), fail.   % the result of an assignment to a volatile object (1.6.183)
 ir_expr_(assign(Op, arrow(E, N), R), V, T, LL) :- ir_ext_arrow(E, N), !, ir_expr_(assign(Op, member(deref(E), N), R), V, T, LL).   % `p->xy += w' over a pointer to an ext vector (1.6.193)
@@ -4726,7 +4726,7 @@ ir_cmp_words(Op, pair(A, B), ptr_int_cmp(K, A, B)) :- ( memberchk(Op, ['==', '!=
 %% pointer `comparison of array 'a' equal to a null pointer is always false', a function's with clang's two notes; and a constant
 %% that the other operand's type does not hold, in the comparison's type, `result of comparison of constant 256 with expression
 %% of type 'unsigned char' is always false', which clang holds to the body's end. Each was compared with no word
-ir_cmp_more(Op, A, TA, B, TB) :- ir_int_fp_operands(Op, A, TA, B, TB), ir_uchar_cmp_warn(Op, A, TA, B, TB), ir_enum_cmp_warn(Op, A, B), ( ir_self_cmp_warn(Op, A, TA, B) -> true ; ir_null_cmp_warn(Op, A, B) -> true ; ir_bool_cmp_warn(Op, A, B) -> true ; ir_range_cmp_warn(Op, A, TA, B, TB) -> true ; ir_wx(wx_sign_cmp(Op, A, TA, B, TB)) ).
+ir_cmp_more(Op, A, TA, B, TB) :- ir_wx(wx_float_eq(Op, A, TA, B, TB)), ir_int_fp_operands(Op, A, TA, B, TB), ir_uchar_cmp_warn(Op, A, TA, B, TB), ir_enum_cmp_warn(Op, A, B), ( ir_self_cmp_warn(Op, A, TA, B) -> true ; ir_null_cmp_warn(Op, A, B) -> true ; ir_bool_cmp_warn(Op, A, B) -> true ; ir_range_cmp_warn(Op, A, TA, B, TB) -> true ; ir_wx(wx_sign_cmp(Op, A, TA, B, TB)) ).
 %% ... AND A COMPARISON OF TWO ENUMERATION TYPES (1.6.109; clang's -Wenum-compare): an operand of one enumeration -- a name, a member,
 %% a cast, an enumerator of a named enum -- beside one of another is `comparison of different enumeration types ('enum A' and 'enum
 %% B')', each by its type as written, `'TA' (aka 'enum A')', an enumerator by its enum, `'enum A'' in C and `'A'' in C++; a cast to an
@@ -5028,6 +5028,7 @@ ir_fmt_check(K, C, Args, FI, AI) :- nth1(FI, Args, FA0), ir_fmt_literals(FA0, Ls
 ir_fmt_check(K, C, Args, FI, AI) :- nth1(FI, Args, id(X)), atom(X), ir_fmt_const_str(X, Cs, DL), !, nth1(FI, Args, _, Rest), nth1(FI, Args1, str(Cs), Rest),
     ir_warn_mark(M0), ir_fmt_check(K, C, Args1, FI, AI), ir_fmt_defined(M0, DL).   % a const object's literal (1.6.111)
 ir_fmt_check(K, C, Args, FI, _) :- nth1(FI, Args, id(X)), atom(X), ir_fmt_caller_kind(X, K0), K0 \== K, !, ir_warn(fmt(C, arg(FI), kind(K0, K))).   % the caller's format of the other kind (1.6.110)
+ir_fmt_check(K, C, Args, FI, AI) :- nb_current('$dr_wextra', yes), \+ K == strftime, nth1(FI, Args, FA), ir_fmt_place(FA), ( AI =:= 0 -> true ; length(Args, NA), NA >= AI ), ir_wx(wx_say1('format-nonliteral', ['format string is not a string literal'])), fail.   % (1.6.214)
 ir_fmt_check(K, C, Args, FI, AI) :- AI > 0, length(Args, NA), NA < AI, nth1(FI, Args, FA), ir_fmt_place(FA), !, ir_warn(fmt(C, arg(FI), security(K))).
 ir_fmt_check(_, _, _, _, _).
 %% ... the formats that a literal gives: a literal, a literal plus a constant in its bound (its rest, by its offset), a cast's,
@@ -9183,6 +9184,7 @@ ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
 ir_stmt_(declaration(L, _, B, Vs)) :- nb_current('$dr_wextra', yes), ir_wx(wx_quals(L, B, Vs)), ir_wx(wx_decl(L, Vs)), fail.   % the lists of a declaration's initializers (1.6.214)
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- \+ ccl_lang(cpp), ( Sto == static -> Mode = init ; Mode = noinit ), ir_dep_at(L, ir_dep_decl(Base, Vs, Mode)), fail.   % the deprecated names of a declaration (1.6.125)
+ir_stmt_(typedef(L, Vs)) :- nb_current('$dr_wextra', yes), ir_wx(wx_quals(L, none, Vs)), fail.   % (1.6.214)
 ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(Vs)), fail.
 ir_stmt_(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(B, [], noinit)), fail.
 ir_stmt_(static_assert(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_expr(E)), fail.
@@ -9748,7 +9750,7 @@ ir_continue_target(LC, D) :- nb_getval('$ir_loops', L), ( member(loop(_, LC, D),
 %% `enumeration values 'A' and 'B' ...', `'A', 'B', and 'C'', and past three `5 enumeration values not handled in switch: 'A',
 %% 'B', 'C'...'. The first and the last stand at the switch's line, a case's at its own. Each was said by no word
 ir_switch_warns(L, E, T0, Is) :- ( catch(ir_switch_warns_(L, E, T0, Is), _, fail) -> true ; true ).
-ir_switch_warns_(L, E, T0, Is) :-
+ir_switch_warns_(L, E, T0, Is) :- ir_wx(wx_switch(L, E, T0, Is)),
     ( ir_bool_valued(E, T0) -> ir_warn_at(L, switch_bool) ; true ),
     ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(member(c(CL, V, V), RCs), ir_switch_overflow(Is, T0, CL, V)) ; true ),   % C's: C++ converts a case to the promoted type
     findall(Lo2-EL, ( member(c(EL, Lo2, Hi2), Cs), Hi2 < Lo2 ), ERs0), keysort(ERs0, ERs), forall(member(_-EL2, ERs), ir_warn_at(EL2, empty_case_range)),   % a range that holds nothing, `case 5 ... 1:', by the ranges' low bounds (1.6.196; clang's warn_case_empty_range, of no flag): it was said by no word
@@ -10627,7 +10629,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ( ir_gattr_any(Name, Ret, naked(NkL)) -> Naked = yes, ir_naked_body(Body, Params, NkL), findall(St, ( member(St, Stores), St = local(_, _, _) ), Stores1) ; Naked = no, Stores1 = Stores ), ir_section_note(Name, Ret, fn), ir_sym_faults(Name, Ret, Sto),   % GCC's naked (1.6.196): no slot of a parameter, no prologue
     nb_setval('$ir_dbg_prologue', yes), ir_run_lines(Stores1), nb_setval('$ir_dbg_prologue', no), nb_setval('$ir_dbg_args', []),
     ir_vm_params(Params),
-    ( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_wx(wx_indents(Name)), ir_stmt(Body), ir_wx(wx_params(Params, Body)), ir_wx(wx_tauts(Body)), ir_wx(wx_uninit(Body)), ir_wx(wx_recursion(Name, Body)),
+    ( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_wx(wx_indents(Name)), ir_wx(wx_founds(Params, Body)), ir_stmt(Body), ir_wx(wx_mis_end), ir_wx(wx_params(Params, Body)), ir_wx(wx_proto(Name, FL, Sto, Var)), ir_wx(wx_tauts(Body)), ir_wx(wx_uninit(Body)), ir_wx(wx_falls(Body)), ir_wx(wx_recursion(Name, Body)),
     ( ir_terminated(yes) -> true
     ; Naked == yes -> ir_end(['unreachable'])
     ; RL == void -> ir_end(['ret void'])

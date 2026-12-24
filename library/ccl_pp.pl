@@ -2959,7 +2959,7 @@ pp_ev_val(lit, A, R, L, _, V, R) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, 0'
 pp_ev_val(K, N, Ts, L, Lv, V, R) :- ( K == id ; K == kw ), !,
     (   N == defined -> ( Ts = [P0|Ts1], pp_ev_tok(P0, p, '(') -> true ; Ts1 = Ts ), ( Ts1 = [tok(K1, _, _)|_], \+ memberchk(K1, [id, kw]) -> pp_ev_fail(L, ['macro name must be an identifier']) ; Ts1 == [] -> pp_ev_fail(L, ['macro name missing']) ; pp_ev_unmatched(L, ['missing \')\' after \'defined\''], '(') )
     ;   memberchk(N, [true, false]), ( ccl_lang(cpp) -> true ; ccl_c_at_least(23) ) -> ( N == true -> X = 1 ; X = 0 ), V = v(X, no, none), R = Ts
-    ;   ( N == true -> pp_ev_warn(Lv, L, ['\'true\' is not defined, evaluates to 0'], ' [-Wundef-true]') ; true ), V = v(0, no, N), R = Ts ).
+    ;   ( N == true -> pp_ev_warn(Lv, L, ['\'true\' is not defined, evaluates to 0'], ' [-Wundef-true]') ; nb_current('$dr_wextra', yes), wx_on(undef) -> atomic_list_concat(['\'', N, '\' is not defined, evaluates to 0'], UM), pp_ev_warn(Lv, L, [UM], ' [-Wundef]') ; true ), V = v(0, no, N), R = Ts ).   % -Wundef's (1.6.214)
 pp_ev_val(_, _, _, L, _, _, _) :- pp_ev_fail(L, ['invalid token at start of a preprocessor expression']).
 %% a number: its fault, a floating or an imaginary constant, a digit separator before C23 -- the constant ends there --, its value modulo
 %% 2^64, unsigned by its suffix or where only an unsigned type holds it

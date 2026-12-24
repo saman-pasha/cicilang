@@ -25906,6 +25906,19 @@ in the first topic (The ccllib gate).
   holds (`wx_tauts/1`, `wx_fn_first/2`); a #pragma or a _Pragma that clang has no handler of (`pp_unknown_pragma/3`); a line comment that a
   backslash continues; and an outer frame's builtin. A name that _Generic holds is used, though the read has taken its choice
   (`wx_in_generic/1`). Fixture topics `wquals`, `wnull`, `wmisc`, `wtaut`, `wprag`, `wcomment`. (1.6.214)
+- ... AND THE WORDS THAT NO GROUP OF -Wall TURNS ON, IN C (1.6.214; library/ccl_wextra.pl), each at its flag alone, or at -Weverything: `-Wshadow`,
+  a local or a parameter that hides a parameter, a variable or an object of the file, with the note of the one that it hides, a for's own
+  scope and an enumerator that hides a variable among them, a function, a typedef and a block's extern none (`wx_founds/2`, `wx_sh/3`,
+  `wx_hidden/4`); `-Wimplicit-fallthrough`, clang's two notes of the attribute and of a break, over the same walk of the paths as
+  `wx_uninit/1`, so that a section that no path leaves, a label's own `[[fallthrough]]` and a chain of labels say none (`wx_falls/1`,
+  `wx_flat_labels/2`, `wx_annotated/2`); `-Wstrict-prototypes` and `-Wmissing-prototypes`, its note with the file's own declaration where one has no
+  prototype (`wx_proto/4`); `-Wmissing-variable-declarations`, an object with an initializer at its place and a tentative one at the unit's end
+  (`wx_no_extern/4`, `wx_tentatives/1`); `-Wdeclaration-after-statement`, a block's first alone (`wx_mixed/2`); `-Wvla`, a word a variable bound
+  (`wx_vla_words/3`); `-Wswitch-enum` and `-Wswitch-default`; `-Wcast-qual` and `-Wcast-align`; `-Wgnu-pointer-arith` of a pointer to void or to a
+  function, two of them in a subtraction; `-Wfloat-equal`, but for a constant that the type holds exactly; `-Wformat-nonliteral`; and `-Wundef` of a name
+  that a condition evaluates (`pp_ev_val`), but one that `defined` asks or that a short circuit leaves. `sizeof(void)` of -Wpointer-arith and a cast's type
+  of -Wstrict-prototypes and -Wvla are not said yet. Fixture topics `wshadow`, `wfall`, `wproto`, `wvardecl`, `wptrarith`, `wundefif`, `wmore`.
+  (1.6.214)
 - THE WORDS OF THE UNIT'S END (1.6.214; `w(uend(W), File, Line)`): the unused names of the file and of its own headers -- a header's variables and
   inline functions none, as clang has it --, and, on by default, A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (`ir_undef_internals/1`,
   clang's checkUndefinedButUsed): `function 'f' has internal linkage but is not defined` at its first declaration with the note `used here`, by

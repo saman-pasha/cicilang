@@ -151,3 +151,11 @@ mv|l|mvtv1.c|--target=aarch64-linux-gnu
 redefattr|l|redefattr1.c|
 redefattr|l|redefattr2.c|-std=c23
 aliasovl|r|aliasovl1.cpp|
+wshadow|l|wshadow1.c|-Wshadow
+wfall|l|wfall1.c|-Wimplicit-fallthrough
+wfall|l|wfall2.c|-Wimplicit-fallthrough -std=c23
+wundefif|l|wundefif1.c|-Wundef
+wvardecl|l|wvardecl1.c|-Wmissing-variable-declarations
+wptrarith|l|wptrarith1.c|-Wpointer-arith
+wproto|l|wproto1.c|-Wstrict-prototypes -Wmissing-prototypes -Wvla -Wdeclaration-after-statement
+wmore|l|wmore1.c|-Wshadow -Wimplicit-fallthrough -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations -Wdeclaration-after-statement -Wvla -Wswitch-enum -Wswitch-default -Wcast-qual -Wcast-align -Wfloat-equal -Wformat-nonliteral

@@ -51,7 +51,7 @@ FLOW_JOBS=${FLOW_JOBS:-4}; FLOW_LAUNCH_MB=${FLOW_LAUNCH_MB:-9000}; FLOW_HARD_MB=
 FLOW_TIMES=${FLOW_TIMES:-$HOME/.cicilang/flow-times}
 FILES="ccl_syntax ccl_alike ccl_recover ccl_pp ccl_include ccl_infer ccl_format ccl_cpp ccl_cpp_namespace ccl_cpp_mangle ccl_cpp_library
 ccl_cpp_class ccl_cpp_layout ccl_cpp_overload ccl_cpp_virtual ccl_cpp_init ccl_cpp_stmt ccl_cpp_expr ccl_cpp_eval
-ccl_cpp_template ccl_cpp_deduce ccl_cpp_traits ccl_cpp_lambda ccl_cpp_concept ccl_check ccl_ir ccl_build ccl_fflags ccl_driver"   # ccl_cpp and its sixteen parts (0.223)
+ccl_cpp_template ccl_cpp_deduce ccl_cpp_traits ccl_cpp_lambda ccl_cpp_concept ccl_check ccl_ir ccl_build ccl_fflags ccl_tbuiltin ccl_mv ccl_wextra ccl_driver"   # ccl_cpp and its sixteen parts (0.223)
 # THE DESUGARING'S SEVENTEEN FILES ARE CHARTED AS ONE PROGRAM (0.230): joined, in their order, into ccl_cpp_all.pl with one
 # root over all their predicates (fg_roots_main/3), so a call from one part into another is charted, not a box, and each
 # finding is put back at its part's own file and line (src/joined.txt). Charted apart (0.223 to 0.229), each part's chart
@@ -86,8 +86,8 @@ fi
 echo "-- no predicate defined in two files: the $(echo $FILES | wc -w | tr -d ' ') of the library, and none of them in a gate program"
 
 # one job a file, the heaviest first
-loads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119; ccl_cpuflags: 1.6.164; ccl_cpuexts: 1.6.165; ccl_libattrs: 1.6.166; ccl_predeforder: 1.6.179)
-tloads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
+loads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_wextra), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119; ccl_cpuflags: 1.6.164; ccl_cpuexts: 1.6.165; ccl_libattrs: 1.6.166; ccl_predeforder: 1.6.179; the builtins of x86-64 and of aarch64: 1.6.214)
+tloads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_wextra), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
 mods="['$ROOT/module/cicilang.cicili', '$ROOT/module/ccl_llvm.cicili']"
 for f in $ALONE; do
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
