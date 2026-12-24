@@ -443,8 +443,10 @@ cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), C \== non
 cpp_ret_spelled(T, A, RA) :- catch(ir_type_text(T, A), _, fail), atom(A), catch(ccl_resolve_type(T, R), _, fail), catch(ir_type_text(R, RA), _, fail), atom(RA).
 %% the program's free function whose body is walked now, by its plain name, and its result written: no member, closure,
 %% operator or instance, whose words name them otherwise (1.6.76)
-cpp_free_fn_now(F, Ret) :- nb_getval('$cpp_in_lib', no), cpp_cxx_strict, cpp_body_ctx(none), nb_current('$cpp_cur_fn', F), atom(F), F \== none, \+ sub_atom(F, _, _, _, '.'),
-    nb_current('$cpp_ret', Ret), Ret \== none, \+ ( ck_sub_term(A, Ret), A == auto ), !.
+%% ... and a member function's, and an instance's by its arguments, `t1<int>' (1.6.214): `struct P { int m() { return; } };' was built. No lambda's, and not a
+%% template's definition's, whose function here has a name of the desugaring's own
+cpp_free_fn_now(F, Ret) :- nb_getval('$cpp_in_lib', no), cpp_cxx_strict, cpp_fsig_now(fsig(K, C, N, _, _, _, _, TA)), ( K == free -> true ; K == member, atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), \+ cpp_closure_class(C) ), atom(N), \+ sub_atom(N, 0, _, _, 'tdef.'),
+    nb_current('$cpp_ret', Ret), Ret \== none, \+ ( ck_sub_term(A, Ret), A == auto ), ( TA = ta(TPs, B), catch(ir_inst_args(TPs, B, As), _, fail) -> atomic_list_concat([N, '<', As, '>'], F) ; F = N ), !.
 %% a do's condition is walked at its own line, which the reader noted by the do's (1.6.74, ccl_do_line_note/2): the line of a call that
 %% it saw and of a refusal in it, where the line was the body's last statement's
 cpp_do_cond_line(L) :- nb_current('$cpp_in_lib', no), nb_current('$ccl_do_lines', Ds), memberchk(L-LC, Ds), !, nb_setval('$cpp_line', LC).

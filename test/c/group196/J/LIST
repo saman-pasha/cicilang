@@ -168,3 +168,5 @@ capture|w|capture1.cpp|
 convfn|w|convfn1.cpp|
 convfn|r|convfn2.cpp|
 classassert|w|classassert1.cpp|
+returns|w|returns1.cpp|-ferror-limit=0
+returns|r|returns2.cpp|-std=c++20

@@ -756,8 +756,15 @@ cpp_item_fault(template(L, [], I), L, said(['no function template matches functi
     findall(t(TPs, L1, R1, Ps1, V1), ( catch('$cpp_tmpl'(N, TPs, I0), _, fail), cpp_fn_item(I0, function(L1, _, R1, _, Ps1, V1, _)) ), Ts),
     ( Ts == [] -> \+ catch(cpp_template(N, _, _), _, fail), Nt = none ; Ts = [t(TP, L2, R2, Ps2, V2)], integer(L2), \+ ( member(X, TP), \+ X = tparam(type, _, _) ), length(As, NA), length(TP, NT), NA =< NT, cpp_bind_explicit(TP, As, B0),
         \+ catch(cpp_spec_matches([R2|Ps2], [R|Ps], TP, B0), _, true), ( NA =:= NT, cpp_subst(fn(R2, Ps2, V2), B0, T2), catch(( ir_type_aka(T2, A2), ir_type_aka(fn(R, Ps, V), A1) ), _, fail) -> W = ['could not match \'', A2, '\' against \'', A1, '\''] ; W = ['failed template argument deduction'] ), Nt = gnotes([n(line(L2), ['candidate template ignored: '|W])]) ), !.
+%% ... A RETURN AGAINST ITS TEMPLATE'S RESULT (1.6.214; [stmt.return]/2), at the definition, whether an instance is made or not: no value for a result that
+%% depends on no parameter and is not void, a constant for a void one; an instance's says it again
+cpp_item_fault(template(_, TPs, I), L, W, none) :- TPs \== [], ( I = function(_, _, R, N, _, _, B) ; I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), member(method(_, _, R, N, _, _, B), Ms) ), atom(N), compound(B), nonvar(R),
+    \+ ( ck_sub_term(X, R), nonvar(X), ( X == auto ; X = typedef(P), \+ ( atom(P), \+ memberchk(tparam(_, P, _), TPs), catch(ccl_resolve_type(base([], [typedef(P)]), _), _, fail) ) ) ),
+    ( catch(ccl_resolve_type(R, base(_, [void])), _, fail) -> K = void ; K = value ), cpp_return_of(B, L, E), ( K == value -> E == none, W = ret_novalue(N) ; E \== none, compound(E), functor(E, F, _), memberchk(F, [int, long, float, chr, str, bool]), W = ret_value(N) ).
 cpp_spec_matches([], [], _, _).
 cpp_spec_matches([P|Ps], [Q|Qs], TP, B0) :- cpp_spec_type(P, T0), cpp_spec_type(Q, U), cpp_subst(T0, B0, T), cpp_spec_match(T, U, TP, B0, B1), cpp_spec_matches(Ps, Qs, TP, B1).
+%% a body's returns, a lambda's and a local class's aside
+cpp_return_of(S, L, E) :- compound(S), ( S = return(L, E0) -> integer(L), ( nonvar(E0) -> E = E0 ; fail ) ; S = return(L) -> integer(L), E = none ; functor(S, F, _), \+ memberchk(F, [lambda, class, struct, stmt_expr]), arg(_, S, X), ( is_list(X) -> member(Y, X) ; Y = X ), cpp_return_of(Y, L, E) ).
 cpp_spec_type(P, T) :- ( ( P = param(T0, _) ; P = param(T0, _, _) ) -> cpp_spec_top(T0, T) ; T = P ).
 cpp_spec_top(base(Q, S), base(Q1, S)) :- is_list(Q), !, subtract(Q, [const, volatile], Q1).
 cpp_spec_top(arr(_, T), ptr([], T)) :- !.
