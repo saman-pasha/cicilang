@@ -199,3 +199,15 @@ localwords|w|localwords1.cpp|
 localwords|w|localwords2.cpp|
 braceagg|r|braceagg1.cpp|-w
 braceagg|r|braceagg2.cpp|-w
+lambody|w|lambody1.cpp|-ferror-limit=0
+lambody|w|lambody2.cpp|-ferror-limit=0
+lambody|w|lambody3.cpp|-ferror-limit=0
+lambody|w|lamret1.cpp|-ferror-limit=0
+lambody|w|usings1.cpp|-ferror-limit=0
+lambody|w|tmplbody1.cpp|-ferror-limit=0
+synwalk|w|synwalk1.c|-ferror-limit=0
+synwalk|w|synwalk2.c|-ferror-limit=0
+synwalk|w|synwalk3.c|-ferror-limit=0
+synwalk|w|synwalk1.cpp|-ferror-limit=0
+synwalk|w|synwalk2.cpp|-ferror-limit=0
+synwalk|w|synwalk3.cpp|-ferror-limit=0

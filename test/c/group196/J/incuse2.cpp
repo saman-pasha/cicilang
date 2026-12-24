@@ -15,3 +15,5 @@ int h2() { ri(); return 0; }
 int h3() { return ri().x; }
 int h4() { return sizeof(ri()); }
 void h5() { I &r = ri(); }
+I *mk();
+void d1() { I *p = mk(); delete p; }
