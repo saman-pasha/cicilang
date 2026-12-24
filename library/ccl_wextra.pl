@@ -22,7 +22,8 @@ wx_groups(['logical-op-parentheses', 'bitwise-op-parentheses', 'unterminated-str
     'cast-function-type-mismatch', 'bitwise-instead-of-logical', 'int-in-bool-context', 'frame-address', 'tautological-overlap-compare', 'tautological-bitwise-compare', comment,
     shadow, 'implicit-fallthrough', 'strict-prototypes', 'missing-prototypes', 'missing-variable-declarations', 'declaration-after-statement', vla, 'switch-enum', 'switch-default',
     'cast-qual', 'cast-align', 'gnu-pointer-arith', 'float-equal', undef, 'format-nonliteral',
-    'reorder-ctor', 'unused-lambda-capture', 'unused-private-field', 'overloaded-virtual', 'non-virtual-dtor', 'suggest-override', 'suggest-destructor-override', 'pessimizing-move', 'redundant-move', 'self-move', 'self-assign-overloaded', 'old-style-cast', 'range-loop-construct', 'mismatched-tags', 'delete-non-abstract-non-virtual-dtor']).
+    'reorder-ctor', 'unused-lambda-capture', 'unused-private-field', 'overloaded-virtual', 'non-virtual-dtor', 'suggest-override', 'suggest-destructor-override', 'pessimizing-move', 'redundant-move', 'self-move', 'self-assign-overloaded', 'old-style-cast', 'range-loop-construct', 'mismatched-tags', 'delete-non-abstract-non-virtual-dtor',
+    'shadow-uncaptured-local', 'shadow-field-in-constructor', 'shadow-field-in-constructor-modified']).
 %% ---- the attributes' lines of the program's text
 wx_note_attrs(Ts) :- ( nb_current('$ccl_file', F) -> true ; F = none ), ( nb_current('$ccl_unused_at', U0) -> true ; U0 = [] ), wx_attr_lines(Ts, F, U0, U), nb_setval('$ccl_unused_at', U).
 wx_attr_lines([], _, U, U).
@@ -584,7 +585,7 @@ wx_col([C1|_], C, C) :- \+ memberchk(C1, [0'#, 0'/]).
 wx_line_first(_).
 wx_directive_in(L, N) :- wx_src(F), dr_file_lines(F, Ls), L1 is L + 1, between(L1, N, I), nth1(I, Ls, S), string_codes(S, Cs), pp_ws(Cs, [0'#|_]), !.
 %% ... the function's words that its declarations and blocks have by their lines, in the text's order (wx_found/2), beside the indentation's
-wx_founds(Ps, Body) :- nb_getval('$ir_fn_line', FL), findall(W, ( ( wx_on(shadow) -> true ; wx_on('declaration-after-statement') ), ( wx_on(shadow), wx_param(Ps, N, _), wx_hidden(N, [mark], FL, W) ; wx_scope_params(Ps, FL, Sc), wx_sh(Body, Sc, W) ) ), Ws0), nb_getval('$wx_mis', Ms), findall(L-m(L, x(W, Fl, Ns), at), member(w(L, W, Fl, Ns), Ws0), Ks0), findall(L-m(L, S, K), member(m(L, S, K), Ms), Ks1), append(Ks0, Ks1, Ks2), keysort(Ks2, Ks), findall(M, member(_-M, Ks), Ms1), nb_setval('$wx_mis', Ms1).
+wx_founds(Ps, Body) :- nb_getval('$ir_fn_line', FL), findall(W, ( ccl_lang(c), ( wx_on(shadow) -> true ; wx_on('declaration-after-statement') ), ( wx_on(shadow), wx_param(Ps, N, _), wx_hidden(N, [mark], FL, W) ; wx_scope_params(Ps, FL, Sc), wx_sh(Body, Sc, W) ) ), Ws0), nb_getval('$wx_mis', Ms), findall(L-m(L, x(W, Fl, Ns), at), member(w(L, W, Fl, Ns), Ws0), Ks0), findall(L-m(L, S, K), member(m(L, S, K), Ms), Ks1), append(Ks0, Ks1, Ks2), keysort(Ks2, Ks), findall(M, member(_-M, Ks), Ms1), nb_setval('$wx_mis', Ms1).
 %% ---- A DECLARATION THAT HIDES ANOTHER (clang's CheckShadow): the scopes are the names seen, s(Name, Line, Kind), the inner first; a variable of an outer
 %% scope or of the file is hidden, and no function, enumerator or typedef
 wx_scope_params(Ps, FL, [mark|Sc]) :- findall(s(N, L, local), ( wx_param(Ps, N, _), wx_line(FL, N, L) ), Sc).
@@ -670,7 +671,8 @@ wx_in_tdef(D) :- sub_atom(D, _, _, _, 'tdef.'), !.
 %% ... what the source alone says, read before the desugaring: a constructor's initializers out of their order, a lambda's captures
 wx_cpp_read(Us) :- ( wx_on('mismatched-tags'), nb_current('$ccl_src_file', TF), catch(dr_file_tokens(TF, TTs), _, fail), catch(wx_mm(TTs, [sc([], ns)], no, 0, [], TWs0), _, fail) -> TWs1 = TWs0 ; TWs1 = [] ),
     ( wx_on('old-style-cast') -> findall(KL-tw(KL, 'old-style-cast', 'use of old-style cast', []), ( wx_cx(Us, KP, _, KI), KP == none, ( KI = declaration(KL0, _, _, KT) ; KI = template(_, _, _), wx_pat(KI, no, [], [], f(KL0, _, KIn, KB, _)), KT = t(KIn, KB) ), wx_sx(KT, [], none, KL0, sw(KL, c_cast)) ), KWs0) ; KWs0 = [] ),
-    findall(TL-TW, ( member(TW, TWs1), arg(1, TW, TL) ), KWs1), append(KWs1, KWs0, KWs2), keysort(KWs2, KWs3), findall(TW, member(_-TW, KWs3), TWs), nb_setval('$wx_timed', TWs),
+    ( ( wx_on(shadow) -> true ; wx_on('shadow-uncaptured-local') -> true ; wx_on('shadow-field-in-constructor') -> true ; wx_on('shadow-field-in-constructor-modified') ) -> wx_shc_unit(Us, KWs9) ; KWs9 = [] ),
+    findall(TL-TW, ( member(TW, TWs1), arg(1, TW, TL) ), KWs10), append(KWs9, KWs10, KWs1), append(KWs1, KWs0, KWs2), keysort(KWs2, KWs3), findall(TW, member(_-TW, KWs3), TWs), nb_setval('$wx_timed', TWs), nb_setval('$wx_timed0', TWs),
     ( member(SG, ['pessimizing-move', 'redundant-move', 'self-move', 'self-assign-overloaded', 'old-style-cast', 'range-loop-construct']), wx_on(SG) -> findall(W, ( wx_cx(Us, _, _, SI), wx_src_fn(SI, FL, R, Ps, Ins, B), wx_src_env(Ps, param, Env), wx_sx(t(Ins, B), Env, R, FL, W0), W0 = sw(SL, SK), W = sw(FL, SL, SK) ), SWs) ; SWs = [] ), nb_setval('$wx_srcw', SWs),
     nb_setval('$wx_cls_said', []), ( ( wx_on('missing-field-initializers') -> true ; wx_on('missing-braces') ; wx_on('missing-designated-field-initializers') ) -> findall(i(L, N, I), ( wx_cx(Us, _, _, J), wx_plain_item(J), ck_sub_term(D, J), compound(D), D = declaration(L, _, _, Vs), member(var(N, _, I), Vs), nonvar(I), I = init([_|_]) ), Ins) ; Ins = [] ), nb_setval('$wx_inits', Ins),
     nb_setval('$wx_binds', []), findall(b(L, Ns), wx_cpp_bind(Us, L, Ns), Bs), nb_setval('$wx_binds', Bs), nb_setval('$wx_ctors', []), nb_setval('$wx_caps', []), nb_setval('$wx_lams', []), nb_setval('$wx_lam_at', none), findall(I, wx_cx(Us, _, _, I), Is), nb_setval('$wx_items', Is), findall(p(P, F), ( wx_cx(Us, P, _, I), wx_pat(I, no, [], Is, F) ), Fs), nb_setval('$wx_pats', Fs), nb_setval('$wx_pats0', Fs), nb_setval('$wx_ivs', none), findall(L-N, ( member(I, Is), I = template(_, _, _), ck_sub_term(friend(_, Fr), I), member(method(L, _, _, N, _, _, block(_)), Fr), atom(N) ), Frs), nb_setval('$wx_friends', Frs),
@@ -746,6 +748,12 @@ wx_typed_name(A, Tx) :- ( catch(ccl_type_of(A, T0), _, fail), T0 \== unknown -> 
 %% qualified name and a template's parameter aside. The words wait for the lowering to come to their line
 wx_timed_say(L) :- nb_current('$wx_timed', Ws), Ws = [tw(L1, _, _, _)|_], L1 =< L, !, wx_timed_pop(Ws, L, Rest), nb_setval('$wx_timed', Rest).
 wx_timed_say(_).
+%% ... those of a unit with an error, whose function the build left: each at its line among the words
+wx_timed_back :- nb_current('$wx_timed0', Ts), Ts \== [], nb_getval('$ir_warnings', Ws0), wx_timed_in(Ts, Ws0, Ws), nb_setval('$ir_warnings', Ws).
+wx_timed_in([], Ws, Ws).
+wx_timed_in([tw(L, G, T, Ns)|Ts], Ws0, Ws) :- atomic_list_concat([' [-W', G, ']'], Fl), ( member(w(say(T, Fl, _), _, L), Ws0) -> Ws1 = Ws0 ; wx_timed_put(Ws0, w(say(T, Fl, Ns), none, L), L, Ws1) ), wx_timed_in(Ts, Ws1, Ws).
+wx_timed_put([W|Ws0], X, L, [W|Ws]) :- W = w(Y, P, L1), integer(L1), ( L1 > L -> true ; L1 =:= L, \+ ( Y = say(T1, _, _), nb_getval('$wx_timed0', Ts0), memberchk(tw(L1, _, T1, _), Ts0) ) ), \+ ( atom(P), P \== none, \+ nb_current('$ccl_src_file', P) ), !, wx_timed_put(Ws0, X, L, Ws).
+wx_timed_put(Ws, X, _, [X|Ws]).
 wx_timed_pop([tw(L1, G, T, Ns)|Ws], L, Rest) :- L1 =< L, !, atomic_list_concat([' [-W', G, ']'], Fl), ( nb_current('$ir_fn', file) -> wx_class_say(L1, say(T, Fl, Ns)) ; ir_warn_at(L1, say(T, Fl, Ns)) ), wx_timed_pop(Ws, L, Rest).
 wx_timed_pop(Ws, _, Ws).
 wx_mm([], _, _, _, _, []) :- !.
@@ -945,3 +953,158 @@ wx_out_text(function(_, _, _, N, Ps, _, B), _, Ms, t(Ps, B)) :- atom(N), member(
 wx_out_text(ctor_def(_, C, Ps, _, Ins, B), C, _, t(Ps, Vs, B)) :- is_list(Ins), findall(V, ( member(init(_, V), Ins), \+ wx_quiet_init(V) ), Vs).
 wx_out_text(dtor_def(_, C, _, B), C, _, B).
 wx_out_text(template(_, _, I), C, Ms, T) :- wx_out_text(I, C, Ms, T).
+%% ---- C++'S DECLARATION THAT HIDES ANOTHER (1.6.214; clang's Sema::CheckShadow, DiagnoseShadowingLambdaDecls and CheckShadowingDeclModification), over the
+%% source's tree, since the desugaring renames: the scopes are one list, the inner first -- v(Name, Line, Kind), Kind a local, bind (a structured binding),
+%% glob(Path) (a namespace's), field(C), sfield(C) (a static member), td(How, Where) (a typedef's or an alias's), en(Where), cpar(C, Line) (a constructor's
+%% parameter that a field has the name of) or other --, with a mark fn(Kind) where a function begins, lam(Captures, Body) a lambda's. A lambda's
+%% declaration hides a local that the lambda captures alone, and a field where it captures `this'; a local class's function hides no local of the
+%% function around it. The words wait for the lowering to come to their line; an own header's function says none
+wx_shc_unit(Us, Ws) :- nb_setval('$wx_shw', []), nb_setval('$wx_shn', []), nb_setval('$wx_shq', []), nb_setval('$wx_sht', none), nb_setval('$wx_shf', none), findall(I, ( ir_ut_own_item(Us, none, P, I0), ( P == none -> I = I0 ; I = hdr(P, I0) ) ), Is), nb_setval('$wx_shc', []),
+    ( catch(wx_shc_top(Is, [], []), error(_, _), true) -> true ; true ), nb_getval('$wx_shw', Ws0), reverse(Ws0, Ws1), findall(L1-W, ( member(W, Ws1), arg(1, W, L1) ), Ws).
+wx_shc_say(L, G, T, Ns) :- ( ( wx_on(G) -> true ; G == 'shadow-field-in-constructor-modified' ) -> nb_getval('$wx_shw', Ws), nb_setval('$wx_shw', [tw(L, G, T, Ns)|Ws]) ; true ).
+%% ... the items of a namespace: what each declares is in scope for those after it, and in its later blocks; clang's look for a declaration of the name ends at
+%% the innermost namespace and looks into no base (LookupName for a redeclaration)
+wx_shc_top([], _, _).
+wx_shc_top([I|Is], Pt, E) :- wx_shc_item(I, Pt, E, E1), wx_shc_top(Is, Pt, E1).
+wx_shc_item(hdr(P, I), Pt, E, E1) :- !, findall(v(N, h(P, L), K), ( wx_shc_named(I, Pt, N, L, K) ), Vs), append(Vs, E, E1).
+wx_shc_item(namespace(_, N0, Is), Pt, E, E1) :- is_list(Is), !, ( N0 = inline(N) -> true ; N = N0 ), append(Pt, [N], P1), nb_getval('$wx_shq', Q0), nb_setval('$wx_shq', P1), nb_getval('$wx_shn', Ns), ( memberchk(P1-Vs, Ns) -> true ; Vs = [] ), wx_shc_top(Is, P1, Vs),
+    findall(v(M, L, K), ( member(J, Is), wx_shc_named(J, P1, M, L, K) ), Vs1), append(Vs1, Vs, Vs2), nb_getval('$wx_shn', Ns1), nb_setval('$wx_shn', [P1-Vs2|Ns1]), nb_setval('$wx_shq', Q0), ( ( N == anon ; N0 \== N ) -> append(Vs1, E, E1) ; E1 = E ).   % an unnamed or an inline namespace's are the outer's too
+wx_shc_item(I, Pt, E, E1) :- compound(I), functor(I, F, 2), memberchk(F, [extern_c, linkage]), arg(2, I, Js), is_list(Js), !, wx_shc_seq(Js, Pt, E, E1).
+wx_shc_item(inline(I), Pt, E, E1) :- !, wx_shc_item(I, Pt, E, E1).
+wx_shc_item(I, Pt, E, E1) :- findall(v(N, L, K), wx_shc_named(I, Pt, N, L, K), Vs), append(Vs, E, E1), wx_shc_def(I, E1).
+wx_shc_seq([], _, E, E).
+wx_shc_seq([I|Is], Pt, E0, E) :- wx_shc_item(I, Pt, E0, E1), wx_shc_seq(Is, Pt, E1, E).
+%% ... the names that an item of a namespace declares
+wx_shc_named(declaration(L, _, _, Vs), Pt, N, L, K) :- member(var(N, T, _), Vs), atom(N), ( wx_shc_fn(T) -> K = other ; K = glob(Pt) ).
+wx_shc_named(function(L, _, _, N, _, _, _), _, N, L, other) :- atom(N).
+wx_shc_named(typedef(L, Vs), Pt, N, L, td(How, Pt)) :- member(var(N, _, _), Vs), atom(N), ( wx_shc_alias(L, N) -> How = 'type alias' ; How = typedef ).
+wx_shc_named(template(_, _, I), Pt, N, L, other) :- wx_shc_named(I, Pt, N, L, _).
+wx_shc_named(declare(L, base(_, Ss)), Pt, N, L, K) :- member(S, Ss), compound(S), ( S = enum(_, Es), is_list(Es), member(enumerator(N, _), Es), K = en(Pt) ; S =.. [F, A|_], ( memberchk(F, [struct, union, enum, enum_class]) -> N = A ; F == class, arg(2, S, N) ), atom(N), N \== anon, K = other ).
+wx_shc_named(using(_, _), _, _, _, _) :- fail.
+wx_shc_fn(T) :- nonvar(T), ( T = fn(_, _, _) -> true ; catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ).
+wx_shc_alias(L, N) :- wx_src(F), catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(kw, using, L1), tok(id, N, _)|_], Ts), L1 >= L, !, L1 =:= L.
+%% ... a definition: a function's body, a class's members'
+wx_shc_def(function(L, _, _, N, Ps, _, B), E) :- !, ( B = block(_) -> ( N = scoped(P, M) -> ( wx_shc_scope(P, E, C, E1) -> true ; C = none, E1 = E ), ( C \== none, wx_shc_static(C, M) -> K = static ; K = method ) ; E1 = E, K = plain, nb_setval('$wx_shf', N) ), wx_shc_fun(L, K, Ps, none, B, E1) ; true ).
+wx_shc_def(ctor_def(L, C, _, Ps, Ins, B), E) :- !, ( B = block(_) -> ( wx_shc_scope([C], E, _, E1) -> true ; E1 = E ), wx_shc_fun(L, ctor, Ps, Ins, B, E1) ; true ).
+wx_shc_def(dtor_def(L, C, _, B), E) :- !, ( B = block(_) -> ( wx_shc_scope([C], E, _, E1) -> true ; E1 = E ), wx_shc_fun(L, method, [], none, B, E1) ; true ).
+wx_shc_def(template(_, TPs, I), E) :- !, nb_getval('$wx_sht', O), nb_setval('$wx_sht', TPs), wx_shc_def(I, E), nb_setval('$wx_sht', O).
+wx_shc_def(declare(L, base(_, Ss)), E) :- !, forall(( member(S, Ss), nonvar(S), S = class(_, C, Bs, Ms), is_list(Ms) ), wx_shc_class(L, C, Bs, Ms, E)).
+wx_shc_def(declaration(L, _, B, Vs), E) :- !, wx_shc_def(declare(L, B), E), forall(( member(var(_, _, I), Vs), nonvar(I) ), wx_shc_x(I, L, E)).
+wx_shc_def(_, _).
+%% ... the scope of a member defined out of its class
+wx_shc_scope(P, E, C, E1) :- last(P, C0), ( C0 = tmpl(C, _) -> true ; C = C0 ), nb_getval('$wx_shc', Cs), ( memberchk(C-_, Cs) -> wx_shc_frame(C, Fs), append(Fs, E, E1) ; nb_getval('$wx_shn', Ns), member(P1-Vs, Ns), append(_, P, P1), !, E1 = Vs ).
+wx_shc_static(C, M) :- nb_getval('$wx_shc', Cs), member(C-cl(_, Ms, _), Cs), member(X, Ms), ( X = template(_, _, Y) -> true ; Y = X ), Y = method(_, Qs, _, M, _, _, _), memberchk(static, Qs), !.
+%% ... the members of a class, no base's
+wx_shc_frame(C, Fs) :- nb_getval('$wx_shc', Cs), ( memberchk(C-cl(X, Ms, L), Cs) -> wx_shc_members(C, X, Ms, L, Fs) ; Fs = [] ).
+wx_shc_members(C, X, Ms, L, Fs) :- findall(v(N, m(C, L, N), K), ( member(M, Ms), wx_shc_member(M, X, N, K) ), Fs).
+%% ... a class's name in clang's words: its scopes, a template's parameters
+wx_shc_text(C, _) :- \+ atom(C), !, fail.
+wx_shc_text(C, X) :- nb_getval('$wx_sht', TPs), ( is_list(TPs) -> findall(A, ( member(tparam(K, N, _), TPs), ( K == pack -> atom_concat(N, '...', A) ; A = N ) ), As), atomic_list_concat(As, ', ', S), atomic_list_concat([C, '<', S, '>'], X) ; X = C ).
+wx_shc_member(member(T, N, _), C, N, K) :- atom(N), ( nonvar(T), wx_shc_base(T, Q), memberchk(static, Q) -> K = sfield(C) ; K = field(C) ).
+wx_shc_member(method(_, _, _, N, _, _, _), _, N, other) :- atom(N).
+wx_shc_member(template(_, _, M), C, N, other) :- wx_shc_member(M, C, N, _).
+wx_shc_member(typedef(_, Vs), C, N, td(typedef, class(C))) :- member(var(N, _, _), Vs), atom(N).
+wx_shc_member(nested(base(_, Ss)), C, N, K) :- member(S, Ss), compound(S), ( S = enum(_, Es), is_list(Es), member(enumerator(N, _), Es), K = en(class(C)) ; S =.. [F, anon, Ms], memberchk(F, [struct, union]), is_list(Ms), member(member(_, N, _), Ms), atom(N), K = other ; S = class(_, N, _, _), atom(N), K = other ).
+wx_shc_base(base(Q, _), Q).
+wx_shc_base(arr(_, T), Q) :- wx_shc_base(T, Q).
+wx_shc_base(ptr(_, T), Q) :- wx_shc_base(T, Q).
+wx_shc_class(L, C, _, Ms, E) :- wx_shc_text(C, X0), !, nb_getval('$wx_shq', Q0), findall(X1, ( member(X2, Q0), ( X2 == anon -> X1 = '(anonymous namespace)' ; X1 = X2 ) ), Q1), append(Q1, [X0], Q2), atomic_list_concat(Q2, '::', X), nb_getval('$wx_shc', Cs), nb_setval('$wx_shc', [C-cl(X, Ms, L)|Cs]), append(Q0, [C], Q), nb_setval('$wx_shq', Q), nb_getval('$wx_sht', O), nb_setval('$wx_sht', none),
+    wx_shc_members(C, X, Ms, L, Fs), append(Fs, E, E1), forall(member(M, Ms), wx_shc_in(M, C, E1)), nb_setval('$wx_shq', Q0), nb_setval('$wx_sht', O).
+wx_shc_class(_, _, _, _, _).   % ... a specialization's (its words are not said)
+wx_shc_in(method(L, Qs, _, _, Ps, _, B), _, E) :- !, ( B = block(_) -> ( memberchk(static, Qs) -> K = static ; K = method ), wx_shc_fun(L, K, Ps, none, B, E) ; true ).
+wx_shc_in(ctor(L, _, Ps, Ins, B), _, E) :- !, ( B = block(_) -> wx_shc_fun(L, ctor, Ps, Ins, B, E) ; true ).
+wx_shc_in(dtor(L, _, B), _, E) :- !, ( B = block(_) -> wx_shc_fun(L, method, [], none, B, E) ; true ).
+wx_shc_in(template(_, TPs, M), C, E) :- !, nb_getval('$wx_sht', O), nb_setval('$wx_sht', TPs), wx_shc_in(M, C, E), nb_setval('$wx_sht', O).
+wx_shc_in(friend(_, Fs), C, E) :- is_list(Fs), !, forall(member(F, Fs), ( F = method(L, _, _, _, Ps, _, B), B = block(_) -> wx_shc_fun(L, static, Ps, none, B, E) ; true )), C = C.
+wx_shc_in(nested(base(_, Ss)), _, E) :- !, forall(( member(S, Ss), nonvar(S), S = class(_, C1, Bs, Ms), is_list(Ms) ), wx_shc_class(1, C1, Bs, Ms, E)).
+wx_shc_in(_, _, _).
+%% ... a function: its parameters in a scope of their own, its body's block the same one in C++
+wx_shc_fun(L, K, Ps, Ins, B, E) :- nb_getval('$wx_shq', Q0), nb_setval('$wx_shq', []), nb_getval('$wx_sht', O), nb_setval('$wx_sht', none), wx_shc_params(Ps, L, [fn(K)|E], E1), wx_shc_x(Ins, L, E1), B = block(Is), wx_shc_is(Is, L, E1), nb_setval('$wx_shq', Q0), nb_setval('$wx_sht', O), ( K == ctor -> wx_shc_unmod(E1) ; true ).
+%% ... a constructor's parameter that hides a field and that the body writes not
+wx_shc_unmod([v(N, L, K)|E]) :- !, wx_shc_unmod(E), ( K = cpar(C, L0), nb_getval('$wx_shw', Ws), \+ member(tw(_, 'shadow-field-in-constructor-modified', _, [n(L, _)|_]), Ws) -> atomic_list_concat(['constructor parameter \'', N, '\' shadows the field \'', N, '\' of \'', C, '\''], T), wx_shc_note(L0, N1), wx_shc_say(L, 'shadow-field-in-constructor', T, [N1]) ; true ).
+wx_shc_unmod(_).
+wx_shc_params([], _, E, E).
+wx_shc_params([P|Ps], L, E0, E) :- ( ( P = param(_, N) ; P = param(_, N, _) ), atom(N), N \== anon -> wx_line(L, N, L1), wx_shc_new(param, N, L1, E0, K), E1 = [v(N, L1, K)|E0] ; E1 = E0 ), wx_shc_params(Ps, L, E1, E).
+%% ... a block's items
+wx_shc_is([], _, _).
+wx_shc_is([I|Is], L, E) :- wx_shc_i(I, L, E, E1), wx_shc_is(Is, L, E1).
+wx_shc_i(I, _, E, E) :- ( var(I) ; atomic(I) ), !.
+wx_shc_i('$splice'(Is), L, E, E1) :- is_list(Is), !, ( member('$bind_names'(Ns, _), Is) -> true ; Ns = [] ), wx_shc_spl(Is, Ns, L, E, E1).
+wx_shc_i(declaration(L, Sto, B, Vs), _, E, E1) :- !, wx_shc_i(declare(L, B), L, E, E0), wx_shc_vs(Vs, Sto, L, var, E0, E1).
+wx_shc_i(bindings(L, _, Ns, X), _, E, E1) :- is_list(Ns), !, wx_shc_x(X, L, E), wx_shc_bind(Ns, L, E, E1).
+wx_shc_i(typedef(L, Vs), _, E, E1) :- !, findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns), wx_shc_tds(Ns, L, E, E1).
+wx_shc_i(declare(L, B), _, E, E1) :- !, ( nonvar(B), B = base(_, Ss), is_list(Ss) -> true ; Ss = [] ), forall(( member(S, Ss), nonvar(S), S = class(_, C, Bs, Ms), is_list(Ms) ), wx_shc_class(L, C, Bs, Ms, E)), findall(N, ( member(S, Ss), nonvar(S), S = enum(_, Es), is_list(Es), member(enumerator(N, _), Es) ), Ns), wx_shc_ens(Ns, L, E, E1).
+wx_shc_i(I, L, E, E) :- wx_shc_x(I, L, E).
+wx_shc_spl([], _, _, E, E).
+wx_shc_spl([I|Is], Ns, L, E0, E) :- ( I = declaration(L1, _, _, [var(N, _, X)]), memberchk(N, Ns) -> ( nonvar(X) -> wx_shc_x(X, L1, E0) ; true ), wx_shc_bind([N], L1, E0, E1) ; wx_shc_i(I, L, E0, E1) ), wx_shc_spl(Is, Ns, L, E1, E).
+wx_shc_bind([], _, E, E).
+wx_shc_bind([N|Ns], L, E0, E) :- ( atom(N) -> wx_line(L, N, L1), wx_shc_new(bind, N, L1, E0, _), E1 = [v(N, L1, bind)|E0] ; E1 = E0 ), wx_shc_bind(Ns, L, E1, E).
+wx_shc_tds([], _, E, E).
+wx_shc_tds([N|Ns], L, E0, E) :- wx_line(L, N, L1), wx_shc_new(td, N, L1, E0, _), ( wx_shc_alias(L, N) -> How = 'type alias' ; How = typedef ), nb_getval('$wx_shf', Fn), wx_shc_tds(Ns, L, [v(N, L1, td(How, fn(Fn)))|E0], E).
+wx_shc_ens([], _, E, E).
+wx_shc_ens([N|Ns], L, E0, E) :- wx_line(L, N, L1), wx_shc_new(en, N, L1, E0, _), wx_shc_ens(Ns, L, [v(N, L1, en(fn))|E0], E).
+wx_shc_vs([], _, _, _, E, E).
+wx_shc_vs([var(N, T, X)|Vs], Sto, L, H, E0, E) :- !, ( atom(N), \+ sub_atom(N, 0, 1, _, '$') -> wx_line(L, N, L1), ( wx_shc_fn(T) -> K = other ; K = local, ( Sto == extern -> true ; wx_shc_new(H, N, L1, E0, _) ) ), E1 = [v(N, L1, K)|E0] ; E1 = E0 ), ( nonvar(X) -> wx_shc_x(X, L, E1) ; true ), wx_shc_vs(Vs, Sto, L, H, E1, E).
+wx_shc_vs([_|Vs], Sto, L, H, E0, E) :- wx_shc_vs(Vs, Sto, L, H, E0, E).
+%% ... statements and expressions
+wx_shc_x(T, _, _) :- ( var(T) ; atomic(T) ), !.
+wx_shc_x(block(Is), L, E) :- is_list(Is), !, wx_shc_is(Is, L, E).
+wx_shc_x('$splice'(Is), L, E) :- is_list(Is), !, wx_shc_is(Is, L, E).
+wx_shc_x(for(L, I, C, S, B), _, E) :- !, ( nonvar(I), I = decl(_, Vs) -> wx_shc_vs(Vs, none, L, var, E, E1) ; wx_shc_x(I, L, E), E1 = E ), wx_shc_x(C, L, E1), wx_shc_x(S, L, E1), wx_shc_x(B, L, E1).
+wx_shc_x(for_each(L, V, R, B), _, E) :- !, wx_shc_x(R, L, E), ( V = bindings(_, Ns) -> wx_shc_bind(Ns, L, E, E1) ; V = var(_, _, _) -> wx_shc_vs([V], none, L, var, E, E1) ; E1 = E ), wx_shc_x(B, L, E1).
+wx_shc_x(catch(P, B), L, E) :- !, ( ( P = param(_, N) ; P = param(_, N, _) ), atom(N), N \== anon -> E1 = [v(N, L, local)|E] ; E1 = E ), wx_shc_x(B, L, E1).
+wx_shc_x(lambda(Cs, Ps, _, B), L0, E) :- !, ( memberchk(at(L, _), Cs), integer(L) -> true ; L = L0 ), forall(member(cap(init, _, X), Cs), wx_shc_x(X, L, E)), findall(v(N, L, local), ( member(C, Cs), ( C = cap(init, N, _) ; C = cap(init_ref, N, _) ) ), Is), append(Is, [fn(lam(Cs, L, B))|E], E1), wx_shc_params(Ps, L, E1, E2), ( B = block(Bs) -> wx_shc_is(Bs, L, E2) ; true ).
+wx_shc_x(assign(_, A, B), L, E) :- !, wx_shc_mod(A, L, E), wx_shc_x(A, L, E), wx_shc_x(B, L, E).
+wx_shc_x(T, L, E) :- functor(T, F, 1), memberchk(F, [preinc, postinc, predec, postdec]), !, arg(1, T, A), wx_shc_mod(A, L, E), wx_shc_x(A, L, E).
+wx_shc_x(T, L0, E) :- T =.. [F|As], ( As = [L1|_], integer(L1), L1 > 0, \+ memberchk(F, [int, uint, long, ulong, llong, ullong, chr, float, bool]) -> L = L1 ; L = L0 ), ( As = [_, _|_] -> true ; true ), wx_shc_l(As, L, E).
+wx_shc_l([], _, _).
+wx_shc_l([A|As], L, E) :- wx_shc_x(A, L, E), wx_shc_l(As, L, E).
+%% ... a declaration of the name N: the one that it finds in the scopes around it, by what lies between them
+wx_shc_new(H, N, L, E, KN) :- ( wx_shc_find(E, N, [], Fs, L0, K0) -> ( wx_shc_hides(H, K0, Fs, N, E, How) -> true ; How = no ) ; How = no, K0 = none ),
+    ( H == param, K0 = field(C0), Fs = [ctor|_] -> KN = cpar(C0, L0) ; KN = local ),
+    ( How = word(G, Cn) -> wx_shc_words(K0, T), wx_shc_note(L0, N2), append(Cn, [N2], Nts), atom_concat('declaration shadows a ', T, T2), wx_shc_say(L, G, T2, Nts) ; true ).
+wx_shc_find([fn(K)|E], N, Fs0, Fs, L, Kd) :- !, wx_shc_find(E, N, [K|Fs0], Fs, L, Kd).
+wx_shc_find([v(N0, L0, K0)|_], N, Fs0, Fs, L, Kd) :- N0 == N, !, reverse(Fs0, Fs), L = L0, ( K0 = cpar(_, _) -> Kd = local ; Kd = K0 ).
+wx_shc_find([_|E], N, Fs0, Fs, L, Kd) :- wx_shc_find(E, N, Fs0, Fs, L, Kd).
+wx_shc_hides(td, td(_, _), _, _, _, word(shadow, [])) :- !.
+wx_shc_hides(td, _, _, _, _, _) :- !, fail.
+wx_shc_hides(H, en(_), _, _, _, word(shadow, [])) :- !, H == en.
+wx_shc_hides(H, K, Fs, N, E, How) :- memberchk(H, [var, param, bind, en]), wx_shc_seen(K), ( Fs = [F|_] -> true ; F = plain ),
+    (   K = field(_) -> ( append(_, [F1|_], Fs), F1 \= lam(_, _, _) -> F1 \== static ; true ), \+ ( H == param, F == ctor ), ( F = lam(Cs, _, B), H \== en -> ( wx_shc_this(Cs, B, E) -> How = word(shadow, []) ; How = word('shadow-uncaptured-local', []) ) ; How = word(shadow, []) )
+    ;   F = lam(Cs, L, B), H \== en -> ( wx_shc_captured(Cs, L, H, B, N, Cn) -> How = word(shadow, Cn) ; How = word('shadow-uncaptured-local', []) )
+    ;   memberchk(K, [local, bind]) -> \+ ( member(F2, Fs), F2 \= lam(_, _, _) ), How = word(shadow, [])
+    ;   How = word(shadow, []) ).
+wx_shc_seen(K) :- ( memberchk(K, [local, bind]) ; K = glob(_) ; K = field(_) ; K = sfield(_) ), !.
+%% ... whether a lambda captures the name, by its list, or by its default where its body uses it
+wx_shc_captured(Cs, L, _, _, N, [n(L1, T)]) :- ( member(cap(How, N), Cs), memberchk(How, [val, ref, copy]) -> true ; fail ), !, wx_line(L, N, L1), ( memberchk(cap(default, _), Cs) -> W = implicitly ; W = explicitly ), wx_shc_cap(N, W, T).
+wx_shc_captured(Cs, L, H, B, N, [n(L1, T)]) :- H \== param, memberchk(cap(default, _), Cs), wx_shc_uses(B, N), !, wx_line(L, N, L1), wx_shc_cap(N, implicitly, T).
+wx_shc_cap(N, W, T) :- atomic_list_concat(['variable \'', N, '\' is ', W, ' captured here'], T).
+wx_shc_this(Cs, _, _) :- member(C, Cs), ( C == this ; C = cap(this) ; C = cap(_, this) ; C = cap(star_this) ), !.
+wx_shc_this(Cs, B, E) :- memberchk(cap(default, _), Cs), ck_sub_term(X, B), ( X == this ; nonvar(X), X = id(N), atom(N), wx_shc_find(E, N, [], _, _, field(_)) ), !.
+wx_shc_uses(T, N) :- nonvar(T), ( T = id(M), M == N -> true ; T = block(Is), is_list(Is) -> wx_shc_uses_is(Is, N) ; compound(T), T =.. [_|As], member(A, As), wx_shc_uses(A, N) ), !.
+wx_shc_uses_is([I|Is], N) :- ( I = declaration(_, _, _, Vs), append(Pre, [var(M, _, _)|_], Vs), M == N -> member(var(_, _, X), Pre), wx_shc_uses(X, N) ; wx_shc_uses(I, N) -> true ; wx_shc_uses_is(Is, N) ), !.
+%% ... what is hidden, in clang's words, and its line
+wx_shc_words(local, 'local variable').
+wx_shc_words(bind, 'structured binding').
+wx_shc_words(glob(P), T) :- wx_shc_where(P, W), atom_concat('variable in ', W, T).
+wx_shc_words(en(fn), 'local variable') :- !.
+wx_shc_words(en(P), T) :- wx_shc_where(P, W), atom_concat('variable in ', W, T).
+wx_shc_words(field(C), T) :- wx_shc_where(class(C), W), atom_concat('field of ', W, T).
+wx_shc_words(sfield(C), T) :- wx_shc_where(class(C), W), atom_concat('static data member of ', W, T).
+wx_shc_words(td(How, P), T) :- wx_shc_where(P, W), atomic_list_concat([How, ' in ', W], T).
+wx_shc_where([], 'the global namespace') :- !.
+wx_shc_where(class(C), W) :- !, atomic_list_concat(['\'', C, '\''], W).
+wx_shc_where(fn(F), W) :- !, atomic_list_concat(['function \'', F, '\''], W).
+wx_shc_where(P, W) :- findall(X, ( member(X0, P), ( X0 == anon -> X = '(anonymous)' ; X = X0 ) ), Xs), atomic_list_concat(Xs, '::', S), atomic_list_concat(['namespace \'', S, '\''], W).
+wx_shc_note(L, n(L1, 'previous declaration is here')) :- integer(L), !, L1 = L.
+wx_shc_note(h(P, L), n(P, L1, 'previous declaration is here')) :- !, L1 = L.
+wx_shc_note(m(C, L, N), n(L1, 'previous declaration is here')) :- ( wx_shc_field_line(C, L, N, L1) -> true ; L1 = L ).
+%% ... a member's line: its name in the class's braces, in no parentheses, before what ends a declarator
+wx_shc_field_line(C, L, N, L1) :- wx_src(F), catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(kw, K, L0), tok(id, C, _)|R], Ts), integer(L0), L0 >= L, memberchk(K, [struct, class, union]), wx_mm_open(R, R1), !, wx_shc_fl(R1, 0, N, L1).
+wx_shc_fl([tok(p, P, _)|Ts], D, N, L) :- memberchk(P, ['{', '(', '[']), !, D1 is D + 1, wx_shc_fl(Ts, D1, N, L).
+wx_shc_fl([tok(p, P, _)|Ts], D, N, L) :- memberchk(P, ['}', ')', ']']), !, D > 0, D1 is D - 1, wx_shc_fl(Ts, D1, N, L).
+wx_shc_fl([tok(id, N, L0), tok(p, P, _)|_], 0, N, L) :- memberchk(P, [';', ',', '=', '{', '[', ':']), !, L = L0.
+wx_shc_fl([_|Ts], D, N, L) :- wx_shc_fl(Ts, D, N, L).
+%% ... an assignment or a step of a constructor's parameter that a field has the name of, said once
+wx_shc_mod(id(N), L, E) :- atom(N), member(X, E), ( X = v(N0, L1, K), N0 == N ), !, ( K = cpar(C, L0) -> nb_getval('$wx_shw', Ws), atomic_list_concat(['modifying constructor parameter \'', N, '\' that shadows a field of \'', C, '\''], T), wx_shc_note(L0, N1), atomic_list_concat(['variable \'', N, '\' is declared here'], T1), Nts = [n(L1, T1), N1], ( member(tw(_, _, T, Nts), Ws) -> true ; wx_shc_say(L, 'shadow-field-in-constructor-modified', T, Nts) ) ; true ).
+wx_shc_mod(_, _, _).

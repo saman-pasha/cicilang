@@ -88,7 +88,9 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 %% THE UNIT'S END: the errors that wait still, then every word is the driver's (error(ir_errors, _)); with no error of clang's
 %% the first of the compiler's own is thrown, the words as they stood when it was met
 ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current('$ir_rc_cut', yes) -> Tn = [] ; nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn) ),   % a unit that ends at a missing header has no end (dr_words_before/3)
-    forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ) -> ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+    forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ir_rc_failed -> ( ccl_lang(cpp), nb_current('$wx_caps', _), wx_lam_place -> true ; true ), ( ccl_lang(cpp), wx_timed_back -> true ; true ),   % the lambdas' words at their places (1.6.214): a mark of one was printed for them
+     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ), !.
 
 %% the words of a unit with an error, those of the program's own headers, by their lines, before the file's of a later line than
 %% the #include that brings them

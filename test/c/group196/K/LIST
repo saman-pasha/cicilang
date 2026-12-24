@@ -266,3 +266,11 @@ blocks|f|blockscpp7.cpp|-fblocks
 externaddr|l|externaddr1.cpp|
 externaddr|l|externaddr2.cpp|
 fndesig|l|fndesig1.c|
+wcxxsh|w|wcxxsh1.cpp|-Wshadow
+wcxxsh|w|wcxxsh2.cpp|-Wshadow
+wcxxsh|w|wcxxsh2.cpp|-Wshadow-all
+wcxxsh|w|wcxxsh3.cpp|-Wshadow
+wcxxsh|w|wcxxsh4.cpp|-Wshadow-all
+wcxxsh|w|wcxxsh5.cpp|-Wshadow
+wcxxsh|w|wcxxsh5.cpp|-Wall -Wextra
+wcxxsh|w|wcxxsh6.cpp|-Wshadow -Wall -Wextra
