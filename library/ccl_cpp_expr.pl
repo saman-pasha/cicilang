@@ -358,7 +358,7 @@ cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_
     (   catch(cpp_cast_ref_words(T, X, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_stmt(W)
     ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), fail ).
 cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
-cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
+cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), ( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) ), ( cpp_cast_made(T, X1, X2) -> E = X2 ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
     (   ccl_type_of(X1, T), T \== unknown, ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)

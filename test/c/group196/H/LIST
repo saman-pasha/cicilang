@@ -385,3 +385,5 @@ ptrs|e|ptrs2.c|
 whole|f|whole_badp1.cpp|
 whole|e|wholep1.cpp|
 leave|e|leave2.c|
+refarr|r|refarr1.cpp|-std=c++20 -w
+reintval|r|reintval1.cpp|-std=c++20 -w
