@@ -3987,7 +3987,7 @@ dr_co_rest([W|Ws], D, Cl, In, Post) :- dr_co_depth(W, D, D1),
     ;   W = w(ctor_use(_), _, _) -> In = [], Post = [W|Ws]
     ;   Post = [W|Post1], dr_co_rest(Ws, D1, Cl, In, Post1) ).
 dr_co_depth(w(X, _, _), D, D1) :- ( X = '$inst'(on(_)) -> D1 is D + 1 ; X = '$inst'(off) -> D1 is D - 1 ; D1 = D ).
-dr_co_own(w(X, P, L), r(A, B, Ts)) :- P == none, integer(L), \+ X = ctor_use(_), dr_co_within(X, L, A, B, Ts).
+dr_co_own(w(X, P, L), r(A, B, Ts)) :- P == none, integer(L), \+ X = ctor_use(_), \+ X = uend(_), dr_co_within(X, L, A, B, Ts).
 dr_co_group(X, L, Gs, Ts, G) :- findall(k(G1, C1), ( member(g(C1, C2, G1), Gs), L >= C1 >> 24, L =< C2 >> 24 ), Gs0), sort(Gs0, Gs1),
     (   Gs1 == [] -> G = k(0, 0)
     ;   dr_co_attr(X), Gs1 = [k(_, C0)|_], C0 >> 24 =:= L -> G = k(0, 0)   % an attribute's word on the line where a member's body or value begins is its declaration's (1.6.214)

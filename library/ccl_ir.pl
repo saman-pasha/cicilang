@@ -98,7 +98,7 @@ ccl_lowering_version(362).   % 362 (1.6.211): library(ccl_alike)'s pass is off (
 
 ccl_ir_units(Units00, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), ( ir_rc_on -> forall(member(l(_, _, undeclared_fn(IN), _, file), AllF), ( nb_getval('$ir_gimplicit', IGs), nb_setval('$ir_gimplicit', [IN|IGs]) )) ; true ), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
-    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units01), ir_note_units(Units01), ir_mv_units(Units01, Units0), ir_wx(wx_note_globals(Units0)),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_inst_now', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units01), ir_note_units(Units01), ir_mv_units(Units01, Units0), ir_wx(wx_note_globals(Units0)),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     ir_dup_params(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ( cpp_rc_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -113,9 +113,9 @@ ccl_ir_units(Units00, IR) :-
     ir_cpp_trace(phase(lowering)),
     ( ( ir_units(Units), ir_items(Drains) ) -> true ; ir_fail(phase(lowering)) ),
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
-    ( nb_current('$ir_errs', yes) -> true ; ccl_lang(cpp) -> ( nb_current('$dr_wextra', yes), catch(wx_cpp_end(Units0), _, fail) -> true ; true ) ; ir_undef_internals(Units0), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
+    ( nb_current('$ir_errs', yes) -> true ; ccl_lang(cpp) -> true ; ir_undef_internals(Units0), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
     ir_cpp_trace(phase(assemble)),
-    ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR), ( ccl_lang(cpp) -> ir_ce_file, ir_tdefs, ir_inst_owns ; true ).
+    ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR), ( ccl_lang(cpp) -> ir_ce_file, ir_tdefs, ( ir_inst_first -> true ; true ), ir_inst_owns, ( nb_current('$dr_wextra', yes), \+ nb_current('$ir_errs', yes) -> ( catch(wx_pat_rest, _, fail) -> true ; true ), ( catch(wx_cpp_end(Units0), _, fail) -> true ; true ) ; true ) ; true ).
 
 %% A FUNCTION OF SEVERAL VERSIONS (1.6.214, library(ccl_mv)): the units that hold one are given a function a version, a resolver and an ifunc
 ir_mv_units(Us0, Us) :- nb_setval('$ir_mv_on', no), nb_setval('$ccl_mv_names', []), nb_setval('$ir_mv_statics', []), nb_setval('$ir_mv_base', 0),
@@ -5503,6 +5503,7 @@ ir_fmt_lit_char(chr(V), LM) :- ccl_lang(c), integer(V), V >= 0, V =< 255, LM \= 
 ir_fmt_lit_char(wchr(V), LM) :- ccl_lang(c), \+ ccl_wchar_unsigned, integer(V), V >= 0, V =< 255, LM \= lm(hh, _).   % a wide one whose type is an int (1.6.110)
 ir_fmt_words(want(_, Rep), T, Under, type(Rep, Tx, Under)) :- ir_fmt_tx(T, Tx).
 ir_fmt_tx('$size_t', Tx) :- !, char_code(K, 1), atomic_list_concat(['__size_t'' (aka ''unsigned long', K], Tx).
+ir_fmt_tx('$mty'(M, T), Tx) :- !, ( catch(ccl_resolve_type(T, R), _, fail), R = base(_, _) -> true ; R = T ), ir_type_text(R, Tx0), char_code(K, 1), atomic_list_concat([M, ''' (aka ''', Tx0, K], Tx).
 ir_fmt_tx(T, Tx) :- ir_type_aka(T, Tx).
 %% ... the decision: the promoted type first, then, where an integer promotion made it, the type before
 ir_fmt_ok(want(E, _), U0) :- ( U0 = enum(U, _) -> true ; U = U0 ), ir_fmt_promote(U, P), ir_fmt_m(E, P, M1),
@@ -5541,13 +5542,17 @@ ir_fmt_shown(wchr(_), _, T) :- ccl_lang(c), !, ir_fmt_wint(T).   % C's wide lite
 ir_fmt_shown(wstr(_), _, ptr([], T)) :- ccl_lang(c), !, ir_fmt_wint(T).
 ir_fmt_shown(str(_), _, T) :- !, ( ccl_lang(cpp) -> T = ptr([], base([const], [char])) ; T = ptr([], base([], [char])) ).
 ir_fmt_shown(X, _, '$size_t') :- compound(X), functor(X, F, 1), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr]), !.   % clang 23's sizeof, `'__size_t' (aka 'unsigned long')'
+ir_fmt_shown(E, T0, '$mty'(M, T0)) :- ir_member_written(E, M), !.   % `v.size()', `'size_type' (aka 'unsigned long')' (1.6.214)
 ir_fmt_shown(_, T0, T) :- ( T0 = arr(_, E) -> T = ptr([], E) ; catch(ccl_resolve_type(T0, R), _, fail), ( R = arr(_, E) -> T = ptr([], E) ; R = fn(_, _, _) -> T = ptr([], T0) ; ( R = ref(_, X) ; R = rref(_, X) ) -> T = X ; T = T0 ) ), !.
 ir_fmt_shown(_, T, T).
+ir_member_written(call(id(F), _), M) :- ccl_lang(cpp), atom(F), catch('$cpp_wret'(F, M), _, fail), !.
+ir_member_written(E, M) :- ccl_lang(cpp), compound(E), ( E = member(O, N) ; E = arrow(O, N) ), !, atom(N), catch(( ccl_type_of(O, T0), ccl_unref(T0, T1), ( E = member(_, _) -> T2 = T1 ; ccl_resolve_type(T1, ptr(_, T2)) ), ( T2 = base(_, [typedef(C)]) ; ccl_resolve_type(T2, base(_, [struct(C, _)])) ), '$cpp_wret'(fld(C, N), M) ), _, fail), !.
 ir_fmt_wint(T) :- ( ccl_wchar_unsigned -> T = base([], [unsigned, int]) ; T = base([], [int]) ).
 %% ... a type's kind: an integer's or a floating type's, an enumeration's enum(Kind, Underlying), a pointer's ptr(Pointee,
 %% const or none), other for a record; unknown for a _BitInt, a decimal, a vector, a complex and __float128, which no word
 %% here names
 ir_fmt_kind('$size_t', ulong) :- !.
+ir_fmt_kind('$mty'(_, T), K) :- !, ir_fmt_kind(T, K).
 ir_fmt_kind(T, K) :- catch(ccl_resolve_type(T, R), _, fail), ( ir_fmt_kind_(R, K0) -> K = K0 ; K = unknown ), !.
 ir_fmt_kind(_, unknown).
 ir_fmt_kind_(ptr(_, P), ptr(PK, Q)) :- !, ( catch(ccl_resolve_type(P, PR), _, fail) -> true ; PR = unknown ), ( PR = base(PQ, _), is_list(PQ), memberchk(const, PQ) -> Q = const ; Q = none ),
@@ -8412,7 +8417,7 @@ ir_lambda_name(N) :- atom(N), sub_atom(N, 0, _, _, 'lambda.').
 %% CheckTautologicalComparison, diagnoseTautologicalComparison and CheckLogicalOperands): `t == 400' over a signed char is what the arguments
 %% make of it, and a plain one's word is the definition's
 ir_inst_never(w(W, _, _)) :- compound(W), functor(W, F, _), memberchk(F, [range_cmp, bool_cmp, self_cmp, logic_const]).
-ir_inst_marked(Ws0, Name, Us) :- Ws0 = [_|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, exclude(ir_inst_never, Ws0, Ws1), partition(ir_inst_indep, Ws1, Is, Ws), ( Is == [] -> true ; ( nb_current('$ir_inst_own', Os) -> true ; Os = [] ), append(Os, Is, Os1), nb_setval('$ir_inst_own', Os1) ), ir_inst_marked_(Ws, Ns, Us).
+ir_inst_marked(Ws0, Name, Us) :- Ws0 = [_|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, exclude(ir_inst_never, Ws0, Ws1), partition(ir_inst_indep, Ws1, Is, Ws), ( Is == [] -> true ; ( nb_current('$ir_inst_own', Os) -> true ; Os = [] ), append(Os, Is, Os1), nb_setval('$ir_inst_own', Os1) ), ( ir_inst_at_once(Name) -> ( nb_current('$ir_inst_now', Ks) -> true ; Ks = [] ), nb_setval('$ir_inst_now', [Ns|Ks]) ; true ), ir_inst_marked_(Ws, Ns, Us).
 ir_inst_marked(Ws, _, Ws).
 %% ... A DEPRECATED FUNCTION'S CALL THAT NO PARAMETER REACHES IS THE TEMPLATE'S OWN (1.6.214; [temp.nondep]/1): `f(1)' in a template's body, whose
 %% arguments name nothing, is looked up where the template is defined, and clang says its word there once, with no note of an instance; each
@@ -8420,6 +8425,18 @@ ir_inst_marked(Ws, _, Ws).
 ir_inst_indep(w(deprecated(cpp(_, B), _, _), P, L)) :- P == none, atom(B), integer(L), nb_current('$ccl_src_file', F), catch(dr_tok_file(F, Ts), _, fail), findall(In, ( append(_, [tok(id, B, L), tok(p, '(', _)|R], Ts), dr_io_close(R, 0, ')', Rs), append(In, Rs, R) ), Cs), Cs = [_|_], \+ ( member(In, Cs), member(tok(id, _, _), In) ).
 ir_inst_owns :- nb_current('$ir_inst_own', Is0), Is0 = [_|_], !, nb_setval('$ir_inst_own', []), sort(Is0, Is), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), reverse(Ws, F0), ir_warn_globals(Is, Bs, F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
 ir_inst_owns.
+%% ... AN INSTANCE'S WORDS STAND BEFORE THOSE OF THE INSTANCES THAT ITS BODY ASKS (1.6.214): clang makes what a body asks once the body is made
+%% (Sema::PerformPendingInstantiations), where the desugaring makes it first; an instance whose result is deduced or that is constexpr is made
+%% where it is named
+ir_inst_at_once(Name) :- ( '$cpp_fninst'(Name, _, _, _, R, _, _) ; '$cpp_minst'(Name, _, _, _, _, R, _, _, _) ), ck_sub_term(auto, R), !.
+ir_inst_at_once(Name) :- catch('$cpp_wret'(now(Name), _), _, fail), !.
+ir_inst_at_once(Name) :- \+ catch('$cpp_nce'(Name), _, fail).
+ir_inst_first :- nb_current('$ir_warnings', Ws), member(w('$inst'(on([_, _|_])), _, _), Ws), !, ( nb_current('$ir_inst_now', Ks) -> true ; Ks = [] ), nb_setval('$ir_inst_now', []), reverse(Ws, F0), ir_inst_groups(F0, Ks, [], Gs), findall(W, ( member(g(_, Xs), Gs), member(W, Xs) ), F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
+ir_inst_groups([], _, Gs, Gs).
+ir_inst_groups([W|Ws], Ks, Gs0, Gs) :-
+    (   W = w('$inst'(on(Ns)), _, _), append(In, [Off|Ws1], Ws), Off = w('$inst'(off), _, _) -> G = g(Ns, [W|Xs]), append(In, [Off], Xs), ( append(Pre, [G1|Post], Gs0), G1 = g(Ns1, _), ir_inst_below(Ns1, Ns, Ks, no) -> findall(X, ( member(X, Post), X = g(Ns2, _), ir_inst_below(Ns2, Ns, Ks, yes) ), Now), findall(X, ( member(X, Post), \+ memberchk(X, Now) ), Post1), append([Pre, Now, [G, G1|Post1]], Gs1) ; append(Gs0, [G], Gs1) ), ir_inst_groups(Ws1, Ks, Gs1, Gs)
+    ;   append(Gs0, [g([], [W])], Gs1), ir_inst_groups(Ws, Ks, Gs1, Gs) ).
+ir_inst_below(Ns1, Ns, Ks, Now) :- Ns1 \== [], append(Pre, Ns, Ns1), Pre \== [], !, last(Pre, N), ( ( N = n(_, sub, _, _) ; memberchk([N|Ns], Ks) ) -> Now = yes ; Now = no ).
 ir_inst_marked_([], _, []).
 ir_inst_marked_(Ws, Ns, Us) :- Ws = [w(_, P, L)|_], last(Ws, w(_, P1, L1)),
     (   Ns = [n(_, sub, _, _)|Ns1] -> ir_warn_split(Ws, Now, Late), ( Now == [] -> Us0 = [] ; append([w('$inst'(on(Ns)), P, L)|Now], [w('$inst'(off), P1, L1)], Us0) ), ( Late == [] -> Us1 = [] ; append([w('$inst'(on(Ns1)), P, L)|Late], [w('$inst'(off), P1, L1)], Us1) ), append(Us0, Us1, Us)   % what Sema holds to the lambda's end is said once it is substituted
@@ -8502,7 +8519,7 @@ ir_tdefs :- nb_current('$cpp_tdefs', Fs), Fs = [_|_], !, nb_setval('$cpp_tdefs',
 ir_tdefs.
 ir_tdef_one(t(Kd, F, Xs)) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_tdef_words', []), F = function(_, _, _, N, _, _, _),
     ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), _, fail) -> true ; nb_setval('$ir_tdef_words', []) ), nb_getval('$ir_tdef_words', New), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
-    nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), findall(DN-DT, ( ck_sub_term(D, F), ( D = param(DT, DN) ; D = param(DT, DN, _) ; D = var(DN, DT, _) ), atom(DN) ), DTs), nb_setval('$ir_tdef_tys', DTs), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_setval('$ir_tdef_tys', none), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), append(Now1, Late, All), append(Now1, Late0, All0),
+    nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), findall(DN-DT, ( ck_sub_term(D, F), ( D = param(DT, DN) ; D = param(DT, DN, _) ; D = var(DN, DT, _) ), atom(DN) ), DTs), nb_setval('$ir_tdef_tys', DTs), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_setval('$ir_tdef_tys', none), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), ( nb_current('$dr_wextra', yes), F = function(FL, _, _, _, _, _, _), catch(wx_pat_take(FL, Now1, Now2), _, fail) -> true ; Now2 = Now1 ), append(Now2, Late, All), append(Now1, Late0, All0),
     findall(D, ( member(D, All0), D = w(W, _, WL), ( ir_tdef_only(W) -> true ; ir_tdef_const(W, WL, F) ) ), Ds), nb_getval('$ir_tdef_said', Ds0), append(Ds, Ds0, Ds1), nb_setval('$ir_tdef_said', Ds1),
     ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), reverse(Ws, F0), ir_warn_globals(All, Bs, F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
 ir_tdef_form(x(L, self, N)) :- !, ir_kw_warn(self_field(N), L).   % ... and a member assigned to itself
@@ -9258,12 +9275,12 @@ ir_stmt_x(S) :- ( nb_current('$ir_dbg_sp', sp(_, _)) -> ( ir_stmt_anchor(S, A) -
 ir_stmt_(S) :- \+ ccl_lang(cpp), ir_us_plain(S), ( nb_current('$us_again', yes) -> nb_setval('$us_again', no), fail ; true ), ir_us_skeleton(S, _, _, Sk), ir_us_worth(Sk), !,   % clang's -Wunsequenced, after the statement's own words (1.6.168)
     nb_setval('$us_again', yes), ir_stmt_(S), ir_unseq_stmt(S).
 ir_stmt_(S) :- \+ ccl_lang(cpp), ir_uneval_stmt(S), fail.   % clang's -Wunevaluated-expression over the statement's sizeof and alignof operands (1.6.168)
-ir_stmt_(S) :- ccl_lang(cpp), nb_current('$dr_wextra', yes), ir_wx(wx_lam_mark(S)), fail.   % (1.6.214)
+ir_stmt_(S) :- ccl_lang(cpp), nb_current('$dr_wextra', yes), ir_wx(wx_lam_mark(S)), ir_wx(wx_inst_caps(S)), fail.   % (1.6.214)
 ir_stmt_(S) :- nb_current('$wx_mis', [_|_]), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
-ir_stmt_(declaration(L, _, B, Vs)) :- nb_current('$dr_wextra', yes), ir_wx(wx_quals(L, B, Vs)), ir_wx(wx_decl(L, Vs)), fail.   % the lists of a declaration's initializers (1.6.214)
+ir_stmt_(declaration(L, _, B, Vs)) :- nb_current('$dr_wextra', yes), ( ccl_lang(cpp) -> ir_wx(wx_inst_vars(L, Vs)) ; ir_wx(wx_quals(L, B, Vs)), ir_wx(wx_decl(L, Vs)) ), fail.   % the lists of a declaration's initializers (1.6.214)
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- \+ ccl_lang(cpp), ( Sto == static -> Mode = init ; Mode = noinit ), ir_dep_at(L, ir_dep_decl(Base, Vs, Mode)), fail.   % the deprecated names of a declaration (1.6.125)
 ir_stmt_(typedef(L, Vs)) :- nb_current('$dr_wextra', yes), ir_wx(wx_quals(L, none, Vs)), fail.   % (1.6.214)
 ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(Vs)), fail.

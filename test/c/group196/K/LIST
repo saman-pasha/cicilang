@@ -181,3 +181,28 @@ fnarr|l|fnarr2.cpp|
 fnarr|l|fnarr3.c|
 wtaut|l|wtaut2.c|-Wall -Wextra
 wtaut|l|wtaut3.c|-Wall -Wextra
+wcxx|l|wcxx1.cpp|-Wall -Wextra
+wcxx|l|wcxx2.cpp|-Wall -Wextra
+wcxx|l|wcxx3.cpp|-Wall -Wextra
+wcxx|l|wcxx4.cpp|-Wall -Wextra
+wcxx|l|wcxx5.cpp|-Wall -Wextra
+wcxx|l|wcxx6.cpp|-Wall -Wextra
+wcxx|l|wcxx7.cpp|-Wall -Wextra
+wcxx|l|wcxx8.cpp|-Wall -Wextra
+wcxx|l|wcxx9.cpp|-Wall -Wextra
+wcxx|l|wcxx10.cpp|-Wall -Wextra
+wcxx|l|wcxx11.cpp|-Wall -Wextra
+wcxx|l|wcxx12.cpp|-Wall -Wextra
+wcxx|l|wcxx13.cpp|-Wall -Wextra
+wcxx|l|wcxx14.cpp|-Wall -Wextra
+wcxx|l|wcxx15.cpp|-Wall -Wextra
+wcxx|l|wcxx16.cpp|-Wall -Wextra
+wcxx|l|wcxx17.cpp|-Wall -Wextra
+wcxx|l|wcxx18.cpp|-Wall -Wextra
+wcxx|l|wcxx19.cpp|-Wall -Wextra
+wcxx|l|wcxx20.cpp|-Wall -Wextra
+wcxx|l|wcxx21.cpp|-Wall -Wextra
+wsign|l|wsign3.c|-Wall -Wextra
+instorder|l|instorder1.cpp|
+instorder|l|instorder2.cpp|
+bindinit|r|bindinit1.cpp|
