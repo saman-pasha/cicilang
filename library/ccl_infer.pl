@@ -1413,7 +1413,6 @@ ccl_type_of(alignof_type(_), T) :- !, ccl_size_type(T).
 ccl_type_of(alignof_expr(_), T) :- !, ccl_size_type(T).
 ccl_type_of(cast(memptr(C, Q0, T), _), memptr(C, Q, T)) :- select(mname(_), Q0, Q), !.   % the member that a template's argument names is no part of the type (1.6.196, cpp_member_targ/2)
 ccl_type_of(cast(T, _), T) :- !.
-ccl_type_of('$val'(_, T, _), T) :- !.   % (1.6.214, ir_expr_/4)
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).

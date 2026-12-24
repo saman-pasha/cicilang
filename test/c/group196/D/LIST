@@ -668,6 +668,7 @@ slicev|r|slicev4.cpp|
 tmpvirt|r|tmpvirt1.cpp|
 lamfree|r|lamfree1.cpp|
 lamfree|r|lamfree2.cpp|
+lamfree|r|lamfree3.cpp|
 opbeside|r|opbeside2.cpp|
 ordcpp|r|ordcpp1.cpp|
 ordcpp|r|ordcpp2.cpp|

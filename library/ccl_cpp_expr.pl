@@ -3180,7 +3180,7 @@ cpp_dispatch(P, C, Slot, As, call(arrow(cast(ptr([], base([], [struct(VT, none)]
     (   ccl_tag(VT, _) -> true
     ;   cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_vt_struct(0, C, Slots, declare(_, base(_, [struct(VT, VMs)]))), ccl_note_tag(VT, VMs) ).
 %% ... the object of a call through a pointer to member function held by a reference, since it stands twice in the call (1.6.214, ir_dispatch_once/4)
-cpp_obj_held(P, C, addr(id(Tmp)), declaration(0, none, T, [var(Tmp, ref([], T), B)])) :- ccl_gensym('$obj', Tmp), ( catch(ccl_type_of(P, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, T1)), _, fail) -> T = T1 ; T = base([], [typedef(C)]) ), ( P = addr(B0) -> B = B0 ; B = deref(P) ), ccl_declare(Tmp, ref([], T)).
+cpp_obj_held(P, C, addr(id(Tmp)), declaration(0, none, T, [var(Tmp, ref([], T), B)])) :- ccl_gensym('$obj', Tmp), ( catch(ccl_type_of(P, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, T1)), _, fail) -> T = T1 ; T = base([], [typedef(C)]) ), B = deref(P), ccl_declare(Tmp, ref([], T)).
 %% a value whose dynamic type is its static one: a named object, or a member of one; not a reference
 cpp_static_object(id(N)) :- ccl_declared(N, T), \+ T = ref(_, _), \+ T = rref(_, _).
 cpp_static_object(member(X, M)) :- cpp_static_object(X), \+ cpp_member_is_ref(X, M).
