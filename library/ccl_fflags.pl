@@ -110,6 +110,8 @@ ccl_fflag('-fcoroutines', [coro-yes]).
 ccl_fflag('-fno-coroutines', [coro-default]).
 ccl_fflag('-fno-operator-names', [opnames-no]).
 ccl_fflag('-foperator-names', [opnames-default]).
+ccl_fflag('-fblocks', [blocks-yes]).   % library(ccl_blocks)
+ccl_fflag('-fno-blocks', [blocks-no]).
 ccl_fflag('-fms-extensions', [msext-yes]).
 ccl_fflag('-fno-ms-extensions', [msext-default]).
 ccl_fflag('-fgnu89-inline', [inline-gnu89]).
@@ -194,6 +196,8 @@ ccl_fflag_macro(ssp, L, _, ['__SSP__'-A, '__SSP_STRONG__'-B, '__SSP_ALL__'-C]) :
 ccl_fflag_macro(cet, L, _, ['__CET__'-T]) :- ccl_fflag_level(L, T).
 ccl_fflag_macro(char8, no, _, ['__cpp_char8_t'-'$undef', '__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'$undef']) :- ccl_lang(cpp).
 ccl_fflag_macro(char8, yes, _, ['__CLANG_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__GCC_ATOMIC_CHAR8_T_LOCK_FREE'-'2', '__cpp_char8_t'-'202207L']) :- ccl_lang(cpp).
+ccl_fflag_macro(blocks, yes, _, ['__BLOCKS__'-'1'|B]) :- ( pp_os(darwin) -> B = [] ; B = ['__block'-'__attribute__((__blocks__(byref)))'] ).
+ccl_fflag_macro(blocks, no, _, ['__BLOCKS__'-'$undef']) :- pp_os(darwin).
 ccl_fflag_macro(msext, yes, _, ['_NATIVE_WCHAR_T_DEFINED'-'1', '_WCHAR_T_DEFINED'-'1']) :- ccl_lang(cpp).
 ccl_fflag_macro(inline, gnu89, _, ['__GNUC_GNU_INLINE__'-'1', '__GNUC_STDC_INLINE__'-'$undef']) :- ccl_lang(c).
 ccl_fflag_macro(hosted, no, _, ['__STDC_HOSTED__'-'0'|U]) :- ( ccl_lang(c) -> U = ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef'] ; U = [] ).
