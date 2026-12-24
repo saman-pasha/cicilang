@@ -72,7 +72,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     ;   Ret0 \== none, TPs \== [] -> Ret = base([], [auto]), Trail = [trailing(Ret0)]   % A GENERIC LAMBDA'S WRITTEN RESULT names its own parameters (0.201): its call operator template's trailing type, made at the instance with its bindings (cpp_trailing_rets) and part of its signature -- `[](auto x) -> decltype(x + 1)' was resolved over the invented `$A1', `decltype_unknown', and libc++ 18's parallel algorithms dispatch through `[](auto &&... __args) -> decltype(std::__pstl_sort<_Policy>(...))'
     ;   Ret0 \== none -> cpp_lambda_written_ret(Ret0, RetPs, Ret)
     ;   TPs \== [] -> Ret = base([], [auto])
-    ;   cpp_with_fsig(OpSig, cpp_lambda_ret(Ctx, RetPs, Body, Ret)) ),   % IN THE ENCLOSING CONTEXT: a member named in the body is a call or an access of this, which has a type
+    ;   assertz('$cpp_lam_deduced'(Name)), cpp_with_fsig(OpSig, cpp_lambda_ret(Ctx, RetPs, Body, Ret)) ),   % IN THE ENCLOSING CONTEXT: a member named in the body is a call or an access of this, which has a type
     assertz('$cpp_closure_made'(Name, Ctx)),
     ( nb_getval('$cpp_in_lib', yes) -> assertz('$cpp_lib_closure'(Name)) ; true ),   % A CLOSURE MADE IN A LIBRARY'S WALK IS THE LIBRARY'S CLASS (0.201, cpp_lib_class/1)
     ( cpp_lambda_scope(Ctx, Enc) -> asserta('$cpp_encl'(Name, Enc)) ; true ),   % A CLOSURE IS ENCLOSED BY THE CLASS IT IS MADE IN, as a nested class is: its types, statics and enumerators are in scope in the body, this captured or not -- a default argument filled inside a string's lambda, `__reset_internal_buffer(__rep __new_rep = __short())', named the nested __short and found nothing
@@ -91,7 +91,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
         Conv = [method(0, [const], FPT, operator(conv(FPT)), [], false, block([return(0, addr(id(Invoker)))]))]
     ;   Conv = [] ),
     append(Ms0, [Op|Conv], Ms),
-    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(0, Name, [], Ms), cpp_item(declare(0, base([], [class(struct, Name, [], Ms)])), Its) )),
+    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(0, Name, [], Ms), cpp_rc_inst(closure, cpp_item(declare(0, base([], [class(struct, Name, [], Ms)])), Its)) )),
     cpp_add_instance_items(Its),
     ( Conv \== [] -> cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) ; true ),
     cpp_closure_value(T, Name, Ms0, Items, E).

@@ -373,6 +373,10 @@ cpp_stmt_(Ctx, return(L, paren(E)), Out) :- !, cpp_stmt_(Ctx, return(L, E), Out)
 cpp_stmt_(_, return(L, nrvo(N)), block([expr(L, assign('=', id(F), int(1))), return(L, id(N))])) :- !, cpp_nrvo_flag(N, F).   % THE NAMED RETURN VALUE (0.199, cpp_nrvo/3): it is the result already
 cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !, cpp_refuse(L, ret_novalue(F)).   % C++: `return;' in a non-void function, `return 5;' in a void one (1.6.76; [stmt.return]/2), each in clang++'s words; the first built nothing, LLVM's words, the second the value dropped
 cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
+%% ... AND A LAMBDA WITH NO RESULT TYPE HAS ONE FOR ALL ITS RETURNS (1.6.214; [expr.prim.lambda.closure]/4, [dcl.spec.auto.general]/11): `[] { return; return 1; }' and `[] { return 1; return 1.5; }' built,
+%% in clang++'s words of a lambda; a value of no known type is asked nothing
+cpp_stmt_(Ctx, S, _) :- ( S = return(L), E = none ; S = return(L, E) ), cpp_lam_deduced_now(C), ( E == none -> T = base([], [void]) ; catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T0), _, fail), T0 \== unknown, cpp_decayed(T0, T) ),
+    cpp_ret_spelled(T, H0, HR), ( H0 == nullptr_t -> H = 'std::nullptr_t' ; H = H0 ), ( '$cpp_lam_first'(C, R, RR) -> RR \== HR, cpp_refuse(L, fault(['return type \'', H, '\' must match previous return type \'', R, '\' when lambda expression has unspecified explicit return type'])) ; assertz('$cpp_lam_first'(C, H, HR)), fail ).
 cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % AN `auto' RESULT DEDUCED TWICE (1.6.76; [dcl.spec.auto.general]/11)
     cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, auto_twice(H, R)).
 %% A RETURN'S VALUE FOR A REFERENCE RESULT IS JUDGED AS A DECLARATION'S INITIALIZER IS (1.6.133; [stmt.return]/2,
@@ -481,6 +485,8 @@ cpp_ret_spelled(T, A, RA) :- catch(ir_type_text(T, A), _, fail), atom(A), catch(
 %% operator or instance, whose words name them otherwise (1.6.76)
 %% ... and a member function's, and an instance's by its arguments, `t1<int>' (1.6.214): `struct P { int m() { return; } };' was built. No lambda's, and not a
 %% template's definition's, whose function here has a name of the desugaring's own
+%% the lambda with a deduced result whose body is walked now, a generic one aside
+cpp_lam_deduced_now(C) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_fsig_now(fsig(member, C, operator('()'), _, _, _, _, _)), atom(C), '$cpp_lam_deduced'(C), !.
 cpp_free_fn_now(F, Ret) :- nb_getval('$cpp_in_lib', no), cpp_cxx_strict, cpp_fsig_now(fsig(K, C, N, _, _, _, _, TA)), ( K == free -> true ; K == member, atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), \+ cpp_closure_class(C) ), atom(N), \+ sub_atom(N, 0, _, _, 'tdef.'),
     nb_current('$cpp_ret', Ret), Ret \== none, \+ ( ck_sub_term(A, Ret), A == auto ), ( TA = ta(TPs, B), catch(ir_inst_args(TPs, B, As), _, fail) -> atomic_list_concat([N, '<', As, '>'], F) ; F = N ), !.
 %% a do's condition is walked at its own line, which the reader noted by the do's (1.6.74, ccl_do_line_note/2): the line of a call that
@@ -1157,7 +1163,7 @@ cpp_local_class(L, K, N, Bases0, Ms0, Name) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), ( N == anon -> Name = G ; atomic_list_concat([N, '.', G], Name) ),   % the unit's tag in the name (0.192)
     ( N == anon -> Bases = Bases0, Ms = Ms0 ; cpp_rename_names(Bases0, ['$deep'-yes, N-Name], Bases), cpp_rename_names(Ms0, ['$deep'-yes, N-Name], Ms) ),   % its own name inside it is the new one
     cpp_fsig_now(Encl), ( N == anon -> cpp_local_note(anon, Name, Encl) ; assertz('$cpp_pf_local'(Name, N, Encl)), cpp_local_note(named(N), Name, Encl) ),   % the function it is written in: its members' own names (0.166), its local name (0.236)
-    cpp_note_encl_consts(Name), cpp_local_decltypes(Ms, Ms2), cpp_local_statics(Ms2, Bases, Ms1), cpp_isolated(( cpp_register_class(L, Name, Bases, Ms1), cpp_rc_class_item(declare(L, base([], [class(K, Name, Bases, Ms1)])), Its) )),
+    cpp_note_encl_consts(Name), cpp_local_decltypes(Ms, Ms2), cpp_local_statics(Ms2, Bases, Ms1), cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms1), cpp_rc_class_item(declare(L, base([], [class(K, Name, Bases, Ms1)])), Its) )),
     cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_trace(local_class(Name)).
 %% A MEMBER'S `decltype' TYPE IS RESOLVED WHERE THE CLASS STANDS ([class.local]/1, [dcl.type.decltype]/1; 1.6.72), before its
 %% registration, which walks in no function's scope: `struct S { decltype(lam) f; int k; };' over a local lambda `lam' was
@@ -1895,6 +1901,8 @@ cpp_return_movable(id(N), T) :- atom(N), ccl_locals(Fs), member(F, Fs), memberch
 %% ... A CALL OF ONE OF SEVERAL FUNCTIONS OF ITS NAME IS JUDGED BY THE ONE THAT IT CHOSE (1.6.193; cpp_ref_init_form/2): `double &r = h('c');' over
 %% `int &h(int)' and `double &h(char)' was refused by the first one's result, `cannot bind to a value of unrelated type 'int''
 cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), catch(cpp_unevaluated(cpp_expr(none, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.
+%% ... AND A NAME THAT A LAMBDA CAPTURED IS ITS CLOSURE'S MEMBER (1.6.214): `int &&r = p;' and `S &r = q;' in a lambda's body built, the name of no type there
+cpp_ref_init_form(id(N), arrow(id(this), N)) :- atom(N), \+ cpp_local(N), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), atom(C), memberchk(closure, FQs), catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_ref_init_form(I, I).
 %% THE NAMESPACE'S OR THE FILE'S OBJECT OR REFERENCE that a path names, by its key, where no local has the name (1.6.194): `int &w = n::v;'
 %% was `cannot bind to a temporary of type 'int'', a qualified name taken for no lvalue

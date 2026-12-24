@@ -1602,8 +1602,9 @@ ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', [])
 ccl_ool_walk([], _, _, Db, Db).
 ccl_ool_walk([I|Is], P, F, Db0, Db) :- ccl_ool_usings(I, P, F, Db0), ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_item_names(I, P, Db1, Db2), ccl_ool_walk(Is, P, F, Db2, Db).
 %% ... A USING-DECLARATION OF A NAME THAT ITS NAMESPACE HAS NOT (1.6.214; [namespace.udecl]/1), at file scope, in a namespace and in a function's body: `using N::zz;' was taken
-ccl_ool_usings(I, P, F, Db) :- ( ( I = using(_, name(_)) ; I = function(_, _, _, _, _, _, B), compound(B) ; I = template(_, _, function(_, _, _, _, _, _, B1)), compound(B1) ) ->
-    forall(( ck_sub_term(X, I), compound(X), X = using(L, name(scoped(Q, N))), atom(N), is_list(Q), ccl_ool_whole(P, Q, Db, S), \+ member(name(S, N), Db) ), ( atomic_list_concat(S, '::', SA), ccl_refuse_on(F, L, ['no member named \'', N, '\' in namespace \'', SA, '\'']) )) ; true ).
+ccl_ool_usings(I, P, F, Db) :- ( ( I = using(_, name(_)), J = I ; I = function(_, _, _, _, _, _, B), compound(B), J = I ; I = template(_, _, function(_, _, _, _, _, _, B1)), compound(B1), J = I
+        ; ( I = template(_, _, I1) -> true ; I1 = I ), ( I1 = declare(_, D) ; I1 = declaration(_, _, D, _) ), D = base(_, [class(_, _, _, Ms)]), is_list(Ms), findall(M, ( member(M, Ms), nonvar(M), functor(M, MF, _), memberchk(MF, [method, ctor, dtor]) ), J), J \== [] ) ->   % ... and in the bodies of a class's members
+    forall(( ck_sub_term(X, J), compound(X), X = using(L, name(scoped(Q, N))), atom(N), is_list(Q), ccl_ool_whole(P, Q, Db, S), \+ member(name(S, N), Db) ), ( atomic_list_concat(S, '::', SA), ccl_refuse_on(F, L, ['no member named \'', N, '\' in namespace \'', SA, '\'']) )) ; true ).
 ccl_ool_whole(P, Q, Db, S) :- \+ ( member(X, Q), \+ atom(X) ), Q = [Q1|_], \+ memberchk(Q1, [std, global]), findall(Pre, append(Pre, _, P), Pres0), reverse(Pres0, Pres), member(Pre, Pres), append(Pre, Q, S), member(space(S), Db), !, \+ member(opaque(S), Db).
 %% ... every name that an item gives its namespace: the tags, the enumerators and the templates too; a form that is not known may give any
 ccl_ool_item_names(I, P, Db0, Db) :- ( ccl_ool_gives(I, Ns) -> findall(name(P, N), member(N, Ns), Xs), append(Xs, Db0, Db) ; Db = [opaque(P)|Db0] ).
@@ -3992,7 +3993,7 @@ ccl_lambda_capture_fault(Caps, Ps, Body) :-
     ->  ccl_refuse(['''', N, ''' in capture list does not name a variable'])
     ;   member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), ccl_static_local(N)
     ->  ccl_here(F, L), ( catch(dr_en_any(F, N, L, DL), _, fail) -> Ns = [n(F, DL, ['\'', N, '\' declared here'])] ; Ns = [] ), ccl_refuse_noted_on(F, L, ['''', N, ''' cannot be captured because it does not have automatic storage duration'], Ns)   % ... with its note (1.6.214)
-    ;   ccl_prog_text, \+ ccl_use_in_tmpl, member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), atom(N), \+ ccl_fr_find('$ccl_scope', N, _), ccl_capture_words(N, Ws)   % ... A FILE'S OBJECT, OR WHAT NOTHING DECLARES (1.6.214)
+    ;   ccl_prog_text, member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), atom(N), \+ ccl_dep_base(N), \+ ccl_fr_find('$ccl_scope', N, _), ccl_capture_words(N, Ws)   % ... A FILE'S OBJECT, OR WHAT NOTHING DECLARES (1.6.214)
     ->  ccl_here(F, L), ( Ws = ['\''|_], catch(dr_en_any(F, N, L, DL), _, fail) -> Ns = [n(F, DL, ['\'', N, '\' declared here'])] ; Ns = [] ), ccl_refuse_noted_on(F, L, Ws, Ns)
     ;   ccl_used_names(Body, [], Ns), member(N, Ns), ccl_anon_union_name(N), \+ ccl_lambda_own_name(N, Caps, Ps, Body)
     ->  ( ccl_name_line(Body, N, L0) -> ccl_anon_use_line(N, L0, L), ccl_refuse_line(L, ['unnamed variable cannot be implicitly captured in a lambda expression'])
@@ -5946,6 +5947,8 @@ ccl_cls_key_top(QK) :- ( nb_current('$ccl_cls_keys', [_|B]) -> nb_setval('$ccl_c
 ccl_cls_path_of(L0, L) :- is_list(L0), !, findall(A, ( member(X, L0), ccl_class_base(X, A), atom(A) ), L), L \== [].
 ccl_cls_path_of(scoped(P, Last), L) :- is_list(P), !, append(P, [Last], L0), ccl_cls_path_of(L0, L).
 ccl_cls_path_of(X, [K]) :- ccl_class_base(X, K), atom(K).
+%% a term of no template's text, or one of a template's that names no parameter and nothing that the read does not know
+ccl_tmpl_indep(X) :- ( ccl_use_in_tmpl -> \+ ccl_dep_base(X), \+ ccl_cpp_unknown_in(X) ; true ).
 %% A BASE THAT DEPENDS ON A TEMPLATE'S PARAMETER BRINGS NO NAMES ([temp.dep.general]/4; 1.6.74): an unqualified name in a class
 %% template is not looked up in such a base, so `print("{}", 5)' in `D : B<T>' is the global macro's where `B' declares a `print' --
 %% it was the program's name, and the call of no declaration `use of undeclared identifier 'print''
@@ -6657,7 +6660,7 @@ ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('
 %% `initializing wide char array with incompatible wide string literal'. Each built, or said `variable-sized object may not be initialized'.
 %% A compound literal is GNU's initializer, whose list is the array's, and the array is one with none after the error. C++'s arrays of scalars
 %% out of a template too, whose wide elements are its own types
-ccl_array_init(L, T0, I0, T, I) :- ( ccl_lang(c) -> I = none ; \+ ccl_use_in_tmpl, I = init([]) ), compound(I0), \+ ( functor(I0, K, _), memberchk(K, [init, ctor, compound_lit, generic, choose_expr, stmt_expr]) ), \+ nb_current('$ccl_lib_unit', yes),
+ccl_array_init(L, T0, I0, T, I) :- ( ccl_lang(c) -> I = none ; ccl_tmpl_indep(T0-I0), I = init([]) ), compound(I0), \+ ( functor(I0, K, _), memberchk(K, [init, ctor, compound_lit, generic, choose_expr, stmt_expr]) ), \+ nb_current('$ccl_lib_unit', yes),
     catch(( ccl_resolve_type(T0, arr(B, E)), ( B == none -> true ; ccl_const_eval(B, _) ), ccl_type_canon(E, C) ), _, fail), \+ ( C = base(_, Ss), member(typedef(_), Ss) ), ( ccl_lang(c) -> true ; C = ptr(_) -> true ; \+ ( ck_sub_term(Y, C), compound(Y), Y = base(_, Sy), member(X, Sy), ( compound(X) ; X == char8_t ) ) ), ccl_array_init_word(C, I0, W), !,
     ccl_here(F, _), ( ccl_array_value_called(I0) -> ccl_refuse_on(F, L, ['array types cannot be value-initialized']) ; true ), ccl_refuse_on(F, L, [W]), ( T0 = arr(none, E1) -> T = arr(int(1), E1) ; T = T0 ).
 ccl_array_init(_, T0, compound_lit(T1, init(Is)), T, init(Is)) :- ccl_lang(c), nonvar(T0), T0 = arr(B0, E), nonvar(T1), T1 = arr(B1, E1), catch(( ccl_type_canon(E, C0), ccl_type_canon(E1, C1) ), _, fail), ( C0 = base(_, K0), C1 = base(_, K1) -> K0 == K1 ; C0 == C1 ), !, ( B0 == none -> T = arr(B1, E) ; T = T0 ).   % ... whose list it is

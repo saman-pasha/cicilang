@@ -1084,7 +1084,7 @@ cpp_rc_poison(Ns) :- nb_getval('$cpp_poison', Ps), append(Ns, Ps, Ps1), nb_setva
 %% of the instance's own; the names that are no declarations are the asking body's, not its. An unevaluated operand's instance throws as before
 cpp_rc_inst(Of, G) :- nb_current('$cpp_rc_loose', yes), ir_rc_on, \+ nb_current('$cpp_uneval', yes), cpp_rc_inst_own(Of), !,
     nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), nb_getval('$cpp_rec', R0), ( nb_current('$cpp_rc_ino', N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$cpp_rc_ino', N), ( nb_current('$cpp_rc_base', B0) -> true ; B0 = 0 ), B is N * 100000,
-    ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$cpp_rc_base', B), nb_setval('$cpp_rc_errs', []), nb_setval('$cpp_poison', []), nb_setval('$cpp_rec', item),
+    ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$cpp_rc_base', B), nb_setval('$cpp_rc_errs', []), ( Of == closure -> true ; nb_setval('$cpp_poison', []) ), nb_setval('$cpp_rec', item),
     ( catch(G, E, true) -> true ; E = fail ), nb_getval('$cpp_rc_errs', Es1), nb_setval('$cpp_rc_base', B0), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), nb_setval('$cpp_rec', R0),
     (   var(E) -> nb_setval('$ir_fail_note', Nt), ( nb_current('$cpp_rc_ierrs', Is0) -> true ; Is0 = [] ), append(Es1, Is0, Is1), nb_setval('$cpp_rc_ierrs', Is1) ; E == fail -> fail ; throw(E) ).
 cpp_rc_inst(_, G) :- call(G).
@@ -1111,8 +1111,9 @@ cpp_rc_defs_put([], Is, Is).
 cpp_rc_defs_put([L-K|Ds], Is, Js) :- F is L >> 26, ( append(A, [I|B], Is), cpp_rc_line(I, L1), L1 >> 26 =:= F, L1 > L -> append(A, ['$refused'(L, K), I|B], Is1) ; append(Is, ['$refused'(L, K)], Is1) ), cpp_rc_defs_put(Ds, Is1, Js).
 cpp_rc_defs_sorted(Ds, Ls) :- findall(L-K, member(d(L, K), Ds), Ls0), keysort(Ls0, Ls).
 cpp_rc_inst_own(own) :- nb_getval('$cpp_in_lib', no).
+cpp_rc_inst_own(closure) :- nb_getval('$cpp_in_lib', no).   % a lambda's body, whose first error ended it with the statement that it stands in
 cpp_rc_inst_own(lib(no)) :- nb_getval('$cpp_in_lib', no).
-cpp_rc_inst_own(F) :- atom(F), F \== own, nb_getval('$cpp_in_lib', no), cpp_lib_origin(F, no).
+cpp_rc_inst_own(F) :- atom(F), F \== own, F \== closure, nb_getval('$cpp_in_lib', no), cpp_lib_origin(F, no).
 cpp_rc_kept(K, E, Nt, Ns) :- nb_getval('$cpp_rc_errs', Es), ( memberchk(r(K, E, Nt, Ns), Es) -> true ; nb_current('$cpp_rc_ierrs', Is), memberchk(r(K, E, Nt, Ns), Is) ).
 cpp_rc_err(E, Ns, K) :- ( E = error(Fl, here(_, _)), compound(Fl), functor(Fl, static_assert_failed, _) -> cpp_reset('$cpp_assert_failed'/2) ; E = error(static_assert_unfolded, here(_, _)) -> cpp_reset('$cpp_assert_failed'/2) ; true ),   % ... an assertion's, which the unit kept for its end (cpp_kept_assert_failure/0): the function's later ones were not said
     ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), nb_getval('$cpp_rc_errs', Es), length(Es, K0), ( nb_current('$cpp_rc_base', KB) -> true ; KB = 0 ), K is KB + K0, nb_setval('$cpp_rc_errs', [r(K, E, Nt, Ns)|Es]),
@@ -1168,6 +1169,7 @@ cpp_rc_redo(declaration(L, _, B, [var(N, T, I)]), Ctx, E, Js) :- !, ( I \== none
 cpp_rc_redo(bindings(L, Q, Ns, X), _, E, [S]) :- !, cpp_rc_refused(L, bindings(L, Q, Ns, X), E, Ns, S).
 cpp_rc_redo(for_each(L, V, R0, S), Ctx, E, Js) :- !, ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), cpp_rc_refused(L, R0, E, Ns, J), cpp_stmts(Ctx, [for(L, none, none, none, S)], Js1), Js = [block([J|Js1])].
 cpp_rc_redo(for(L, I, C, St, S), Ctx, E, Js) :- ( I \== none ; C \== none ; St \== none ), !, ( I = decl(_, Vs) -> findall(N, member(var(N, _, _), Vs), Ns) ; Ns = [] ), cpp_rc_refused(L, x(I, C, St), E, Ns, J), cpp_stmts(Ctx, [for(L, none, none, none, S)], Js1), Js = [block([J|Js1])].
+cpp_rc_redo(return(L), _, E, [R, expr(L, call(id('__builtin_unreachable'), []))]) :- !, cpp_rc_refused(L, none, E, [], R).   % (no path of the body goes past it, 1.6.214)
 cpp_rc_redo(return(L, X), _, E, [return(L, R)]) :- !, cpp_rc_refused(L, X, E, [], expr(_, R)).
 cpp_rc_redo(if(L, C, T, F), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, if(L, R, T, F), Js).
 cpp_rc_redo(while(L, C, S), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, while(L, R, S), Js).
