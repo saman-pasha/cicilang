@@ -651,6 +651,7 @@ ccl_cocolog_block(L, Text) :-
     nb_setval('$ccl_inc_line', L),
     tmp_file(cocolog, P0), atomic_list_concat([P0, '-', L, '.pl'], P),
     atom_codes(Text, Cs), write_file_from_codes(P, Cs),
+    ( nb_current('$dr_tmps', Ts) -> nb_setval('$dr_tmps', [P|Ts]) ; true ),   % the command deletes it at the run's end (1.6.218), not here: the file is read again where another took its predicates (1.6.130)
     ccl_load_macros(P, _).
 ccl_load_macros(Path, Preds) :- ccl_macro_loaded(Path, Preds), !,
     ccl_macro_taken(Path, Preds, Taken), ( Taken == [] -> true ; consult(Path), ccl_macro_own(Path, Preds) ),   % its predicates that another file took since: the file read again (1.6.130)

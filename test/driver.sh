@@ -4394,6 +4394,7 @@ check "C and C++: __FILE__ in a file that -include names by a relative path is .
 # ... a build's own object for its link is deleted with the run, as clang's driver deletes its temporary files
 tmps218() { T=$D/tmps218; rm -rf "$T"; mkdir -p "$T/t"; for e in c cpp; do case $e in (c) c=$1 ;; (*) c=$1++ ;; esac
     printf 'int main(void) { return 0; }\n' > "$T/a.$e"; printf 'int f(void); int main(void) { return f(); }\n' > "$T/b.$e"; printf 'int g(void) { return x; }\n' > "$T/c.$e"
-    for f in "a.$e -o a" "b.$e -o b" "a.$e c.$e -o c" "a.$e -c"; do (cd "$T" && env TMPDIR="$T/t" "$c" $f > /dev/null 2>&1 < /dev/null; echo "$f: $? $(ls t | wc -l | tr -d ' ')"); done; done; }
-check "C and C++: the object that a build made for its link alone goes with the run, where the link failed and where another file had an error too (1.6.218; dr_tmps_drop/0)" "$(tmps218 "$CICILI")" "$(tmps218 clang)"
+    [ "$1" = clang ] && cp "$T/a.$e" "$T/d.$e" || printf '#cocolog\n  two(_, int(6)).\n#end\nint main(void) { return two(3) - 6; }\n' > "$T/d.$e"
+    for f in "a.$e -o a" "b.$e -o b" "a.$e c.$e -o c" "a.$e -c" "d.$e -o d"; do (cd "$T" && env TMPDIR="$T/t" "$c" $f > /dev/null 2>&1 < /dev/null; echo "$f: $? $(ls t | wc -l | tr -d ' ')"); done; done; }
+check "C and C++: the object that a build made for its link alone goes with the run, where the link failed and where another file had an error too, and a #cocolog block's file (1.6.218; dr_tmps_drop/0)" "$(tmps218 "$CICILI")" "$(tmps218 clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi
