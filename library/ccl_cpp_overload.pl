@@ -104,7 +104,13 @@ cpp_member_exact_ranked(_, _, _, _, Best, Best).
 cpp_member_rank_ambiguous(C, M, Cands, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(ellipsis_twin, Q0), cpp_mq(Q0, MQ0), cpp_params_key(P0, K0),
     member(Q-P, Cands), \+ memberchk(ellipsis_twin, Q), cpp_mq(Q, MQ0), cpp_params_key(P, K1), K1 \== K0, cpp_arith_cmps(P0, P, Args, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     findall(Z, member(_-Z, Cands), Zs), cpp_refuse_tied(member(C, M, Q0), Zs, Args).
+%% ... AND OF TWO QUALIFICATIONS, ONE BETTER FOR THE OBJECT AND THE OTHER AT AN ARGUMENT (1.6.214; [over.match.best]/2, [over.ics.rank]/3.2.6): `s.f(1L)' of `f(int)' beside `f(long) const'
+%% over an S that is not const took the const one, where clang++ says `call to member function 'f' is ambiguous'
+cpp_member_rank_ambiguous(C, M, Cands, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(static, Q0),
+    findall(P, ( member(Q-P, Cands), \+ memberchk(static, Q), cpp_member_cross(Q0-P0, Q-P, Args) ), Ts), Ts \== [], !, cpp_refuse_tied(member(C, M, Q0), these([P0|Ts]), Args).
 cpp_member_rank_ambiguous(_, _, _, _, _).
+cpp_member_cross(Q0-P0, Q-P, Args) :- cpp_cv_set(Q0, S0), cpp_cv_set(Q, S), S \== S0, ( subtract(S0, S, []) -> O = better ; subtract(S, S0, []), O = worse ), cpp_params_key(P0, K0), cpp_params_key(P, K), K \== K0,
+    cpp_arith_cmps(P0, P, Args, Rs), \+ ( \+ memberchk(worse, [O|Rs]), memberchk(better, [O|Rs]) ).
 cpp_mq(Q, MQ) :- findall(X, ( member(X, Q), ( X == const ; X == 'volatile' ; X == 'static' ; X = refq(_) ) ), MQ0), msort(MQ0, MQ).
 cpp_mexact_keyed([], Ks, Ks).
 cpp_mexact_keyed([K-QP|Cs], Ks0, Ks) :- ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-QP], Ks1) ), cpp_mexact_keyed(Cs, Ks1, Ks).
@@ -1251,6 +1257,7 @@ cpp_member_notes(C, M, As, Ns) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cp
 %% constructor's words are of the site: `call to constructor of 'W' is ambiguous', a copy-initialization's `conversion from 'int' to 'W' is
 %% ambiguous', a cast's `ambiguous conversion for C-style cast from 'int' to 'W''. Who is fn(Names), member(Class, Name, Qualifiers) or ctor(Class, How)
 %% ... and where each of them misfits, the call has none (1.6.214): `m.k("abc")' over `k(const char (&)[2])' and `k(const char (&)[3])' was ambiguous
+cpp_refuse_tied(Who, these(Ts), As) :- !, ( catch(cpp_tied_notes(Who, these(Ts), As, Ns), _, fail) -> true ; Ns = [] ), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).   % the tied ones known (1.6.214)
 cpp_refuse_tied(Who, Cands, As) :- nb_getval('$cpp_in_lib', no), \+ ( member(X, Cands), \+ cpp_cand_misfits(As, X) ), cpp_untied_word(Who, As, W), !, cpp_refuse_prog(W).
 cpp_refuse_tied(Who, Cands, As) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_tied_notes(Who, Cands, As, Ns), _, fail) -> true ; Ns = [] ), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
 cpp_untied_word(fn([F|_]), As, W) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W).
@@ -1276,6 +1283,7 @@ cpp_tied_ctor(C, L, _, _, _, L, [n(in(C, L), ['candidate constructor'])]).
 cpp_tied_ranks([P|Ps], [A|As], [R|Rs]) :- !, cpp_param_type_of(P, T), ( cpp_uc_class(T, C), catch(cpp_uc_by(C, A, _), _, fail) -> R = 3 ; cpp_arg_fit(T, A, S), ( S >= 3 -> R = 0 ; S > 2 -> R = 1 ; R = 2 ) ), cpp_tied_ranks(Ps, As, Rs).   % a namespace's own type by its bare name fits nothing where the call stands: `n::f(S)' lost its note (1.6.214)
 cpp_tied_ranks(_, _, []).
 %% the best one and what is tied with it, with each tied one's own
+cpp_tied(these(Ts), _, Ts) :- !.
 cpp_tied(Cs, As, Ts) :- ( member(X, Cs), \+ ( member(Y, Cs), Y \== X, cpp_beats(Y, X, As) ) -> true ; Cs = [X|_] ), cpp_tied_from([X], Cs, As, [X], Ts).
 cpp_tied_from([], _, _, Ts, Ts).
 cpp_tied_from([X|Xs], Cs, As, T0, Ts) :- findall(Y, ( member(Y, Cs), \+ ( member(Z, T0), Z == Y ), \+ cpp_beats(X, Y, As) ), Ys), append(T0, Ys, T1), append(Xs, Ys, Xs1), cpp_tied_from(Xs1, Cs, As, T1, Ts).
