@@ -231,4 +231,6 @@ COPIES = [
  ('J242', 'library/ccl_recover.pl', "ir_rc_ginit(E, Init) :- E = error(_, W), nb_setval('$ir_rx', []),", "ir_rc_ginit(E, Init) :- \\+ ccl_lang(cpp), E = error(_, W), nb_setval('$ir_rx', []),", ['callwords1.cpp'], "the errors of a file's initializer in C++"),
  ('J243', 'library/ccl_syntax.pl', '\\+ ccl_known_template(N) }, ccl_peek(kw, operator), !.', '\\+ ccl_known_template(N), fail }, ccl_peek(kw, operator), !.', ['callwords1.cpp'], 'an operator function of an unknown result'),
  ('J244', 'library/ccl_cpp_expr.pl', 'cpp_call(_, F, _, _) :- ( F = tmpl(_, TAs) ;', 'cpp_call(_, F, _, _) :- fail, ( F = tmpl(_, TAs) ;', ['callwords1.cpp'], "a template's written argument that nothing declares"),
+ ('J245', 'library/ccl_driver.pl', "dr_syn_side([p(other)|St], V, T, H, K, L, ['expected '')''']) :- dr_syn_in_block(St),", "dr_syn_side([p(other)|St], V, T, H, K, L, ['expected '')''']) :- fail, dr_syn_in_block(St),", ['callcomma1.c', 'callcomma1.cpp'], 'two arguments of a call with no comma'),
+ ('J246', 'library/ccl_cpp_overload.pl', '\\+ ( member(call(id(Tn), _), Args), atom(Tn), \\+ cpp_local(Tn),', '\\+ ( fail, member(call(id(Tn), _), Args), atom(Tn), \\+ cpp_local(Tn),', ['validkept1.cpp'], 'a raw argument that names a class is no exact match of a constructor template'),
 ]

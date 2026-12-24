@@ -149,6 +149,12 @@ to clang++).
 both a vector<int> and a member of a class of C++, `struct pm { P p; vector<int> v; };`, or one that a class derives from, was dropped by the read's drop and by the desugaring's implicit destructor:
 every object of it was freed twice. Both came from a probe of a guard's broken copy, which needed a struct with a class's member, not from a list.
 
+*The last run over test/ccllib* (70 programs as C++, over the merged tree) found one more fault of the round: `any(bits)` over a bitset beside an `any<>` had become a value of the type any, since
+C++'s functional cast over an instance's type is read since this round, and `printf("%d")` printed its address's bits. The call by name of the operand's own function goes first (anycall.cpp).
+
+*A rule of area E met.* c53a96e7's walk of a class's value that is thrown away (`$tmpv`) left the temporary's own fields with no value, and `mk(1);` over a class that holds a vector was `owner used before it was
+given anything` on the trunk; such a class is given its value (promoted.cpp).
+
 *What the merged lists caught.* The first form of the namespace rule took an instance that is first named in a class's body, `struct keep { optional<string> o; ... };`, for a class
 nested in it, and `*o` was `indirection requires pointer operand`: ctmpl2.cpp. The rule reads the program's own text alone now.
 

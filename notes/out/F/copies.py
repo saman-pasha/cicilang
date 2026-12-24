@@ -32,17 +32,17 @@ COPIES = [
 ("F122", "library/ccl_cpp_init.pl", "( I0 = init(ItemsD), ( cpp_designated(ItemsD) -> true ;", "( fail, I0 = init(ItemsD), ( cpp_designated(ItemsD) -> true ;", ["aggarr9.cpp"], "a global's designated list"),
 ("F123", "library/ccl_cpp_stmt.pl", "member(V, Vs0), cpp_val_elided(ET, V), !, cpp_vals_braced_(Vs0, ET, Vs).", "member(V, Vs0), cpp_val_elided(ET, V), fail, !, cpp_vals_braced_(Vs0, ET, Vs).", ["aggarr6.cpp"], "an element's elided braces"),
 ("F124", "library/ccl_cpp_stmt.pl", "cpp_braced_bound(arr(none, E), _, Vs, arr(int(K), E)) :- !, length(Vs, K).", "", ["aggarr6.cpp"], "the bound that they give"),
-("F125", "library/ccl_infer.pl", "R = class(_, _, [], Ms), is_list(Ms),", "fail, R = class(_, _, [], Ms), is_list(Ms),", ["aggarr8.cpp"], "a class's elements counted at the read"),
+("F125", "library/ccl_infer.pl", "R = class(_, _, [], Ms), ccl_class_aggregate(Ms) ), !.", "fail ), !.", ["aggarr8.cpp"], "a class's elements counted at the read"),
 ("F126", "library/ccl_cpp_stmt.pl", "\\+ cpp_derives(D, MC), cpp_conv_to(E, MT, E1) ), _, fail), E1 \\== E, !,", "\\+ cpp_derives(D, MC), cpp_conv_to(E, MT, E1) ), _, fail), E1 \\== E, fail, !,", ["aggconv1.cpp"], "a member by its value's conversion function"),
 ("F127", "library/ccl_cpp_expr.pl", "( \\+ cpp_trivial_class(C) ; cpp_agg_member_constructs(C) ;", "( \\+ cpp_trivial_class(C) ;", ["aggarr1.cpp"], "a new array of aggregates"),
-("F128", "library/ccl_cpp_stmt.pl", "\\+ cpp_lib_class(C) -> true ; I = init(_), cpp_agg_member_constructs(C) ), !,", "\\+ cpp_lib_class(C) ), !,", ["aggarr3.cpp"], "a static local of an aggregate"),
+("F128", "library/ccl_cpp_stmt.pl", "( cpp_agg_member_constructs(C) -> true ; \\+ ( B = base(QB, _), memberchk(constexpr, QB) ), catch(cpp_fill_late(T, I), _, fail) ) ), !,", "( \\+ ( B = base(QB, _), memberchk(constexpr, QB) ), catch(cpp_fill_late(T, I), _, fail) ) ), !,", ["aggarr3.cpp"], "a static local of an aggregate"),
 ("F129", "library/ccl_recover.pl", "nb_setval('$cpp_rc_cases', [L|Ls]), fail.", "fail.", ["cxplace3.cpp"], "a refused case's switch says no word of its condition"),
 ("F130", "library/ccl_cpp_library.pl", "    ;   cpp_std_over_user(PT, QT, A) -> R = better\n", "", ["ambigconv6.cpp"], "a standard conversion beside a user-defined one"),
 ("F131", "library/ccl_syntax.pl", "{ E0 == long(0), T = ptr([], base([], [void])), ccl_lang(cpp) -> E = cast(base([], [long]), int(0)) ; E = E0,", "{ E = E0,", ["null0l1.cpp"], "a written (void *)0L"),
 ("F132", "library/ccl_cpp_stmt.pl", "cpp_convs_elided(elems(ET), Items0, Rs0, Items, Rs),", "Items = Items0, Rs = Rs0,", ["elide1.cpp"], "an array's list that elides an element's braces"),
 ("F133", "library/ccl_cpp_stmt.pl", "( cpp_agg_all_braced(MTs, Items) -> true ; \\+ cpp_item_whole(Items) ) ; Arr = no ), !,", "cpp_agg_all_braced(MTs, Items) ; Arr = no ), !,", ["elide1.cpp"], "a record's list that elides an array member's braces"),
 ("F134", "library/ccl_cpp_stmt.pl", "( Rs0 == none -> Rs = none ; cpp_elide_raw(Is, Is0, Rs0, Rs, _, _) -> true ; Rs = none ).", "Rs = none.", ["elide1.cpp"], "the written list goes with it"),
-("F135", "library/ccl_infer.pl", "ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \\== B, \\+ (", "ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \\== B, fail, \\+ (", ["elide4.c"], "a record's value of another type"),
+("F135", "library/ccl_infer.pl", "ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \\== B, !.", "ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \\== B, fail, !.", ["elide4.c"], "a record's value of another type"),
 ("F136", "library/ccl_infer.pl", "catch(ccl_resolve_type(El, arr(_, E1)), _, fail), \\+ ccl_literal_of(E1, V) ), !.", "catch(ccl_resolve_type(El, arr(_, E1)), _, fail), \\+ ccl_string_item(V) ), !.", ["elide5.c"], "a string literal for an array of arrays"),
 ("F137", "library/ccl_ir.pl", "integer(K), K >= 1, ccl_elem_elided(ET, X)   % an array of records", "integer(K), K >= 1, fail, ccl_elem_elided(ET, X)   % an array of records", ["elide5.c"], "a global's conversions walked at the elided items' places"),
 ("F140", "library/ccl_cpp_stmt.pl", "\\+ cpp_lib_class(TC), \\+ cpp_tuple_quals_lib -> TS0 = Tc ; TS0 = T )", "fail -> TS0 = Tc ; TS0 = T )", ["ownbind3.cpp"], "the protocol asked with the head's qualifiers"),
@@ -79,7 +79,7 @@ COPIES = [
 ("F172", "library/ccl_cpp_class.pl", "( Q == explicit ; nonvar(Q), Q = explicit(_) ; Q == constexpr ; Q == consteval )", "( Q == explicit ; nonvar(Q), Q = explicit(_) )", ["inhctor2.cpp"], "... constexpr where the base's is"),
 ("F173", "library/ccl_cpp_init.pl", "( nonvar(Inits), Inits = memberwise(_, _) -> true ; cpp_note_nce(C, Qs, Body, CName) )", "cpp_note_nce(C, Qs, Body, CName)", ["copycx1.cpp"], "a memberwise copy in a constant"),
 ("F174", "library/ccl_cpp_stmt.pl", "( Defs \\== [], \\+ cpp_raw_place(Place) -> cpp_agg_dmis(MC, Place, Defs, Defs1) ; Defs1 = Defs ),", "Defs1 = Defs,", ["dmiagg5.cpp"], "a nested list's defaults in the member's class"),
-("F175", "library/ccl_cpp_init.pl", "cpp_agg_named(D1, Ks, D2), \\+ cpp_mentions(D2, this), G = yes(D2)", "G = yes(D1)", ["dmiagg2.cpp", "dmiagg1.cpp"], "a constant default that names a member before it"),
+("F175", "library/ccl_cpp_init.pl", "cpp_agg_named(D0, Ks, D2), \\+ cpp_mentions(D2, this), G = yes(D2)", "G = yes(D0)", ["dmiagg2.cpp", "dmiagg1.cpp"], "a constant default that names a member before it"),
 ("F176", "library/ccl_cpp_stmt.pl", "    N1 is N - 1, cpp_array_from_empty(NV, N1, ET, Place, L, Inits, Rest).", "    fail, N1 is N - 1, cpp_array_from_empty(NV, N1, ET, Place, L, Inits, Rest).", ["dmiagg3.cpp"], "the elements that an array's list leaves"),
 ("F177", "library/ccl_cpp_expr.pl", "cpp_has_dmi(C) :- cpp_class_l(", "cpp_has_dmi(C) :- fail, cpp_class_l(", ["dmiagg2.cpp"], "an array new over a class with a default member initializer"),
 ("F178", "library/ccl_cpp_expr.pl", " -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_dtor(C, _), ccl_global(", " -> true ; cpp_dtor(C, _), ccl_global(", ["dmiagg4.cpp"], "a temporary over a member with a default member initializer"),
@@ -102,7 +102,7 @@ COPIES = [
 ("F195", "library/ccl_ir.pl", "ir_conv_fn_notes(C, _, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !,", "ir_conv_fn_notes(C, _, []) :- cpp_closure_class(C), !.\nir_conv_fn_notes(C, _, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !,", ["convfn1.cpp", "convfn2.cpp"], "a closure's"),
 ("F196", "library/ccl_cpp.pl", "cpp_global_record_scalar(L, Vs1), ", "", ["globrec1.cpp"], "a class's value for a global of a scalar type"),
 ("F197", "library/ccl_cpp_deduce.pl", "( How == copy -> findall(H, ( member(H, Hs0), H = h(_, _, ctor(_, Qs9, _, _, _), B9, _), \\+ cpp_explicit_under(C, Qs9, B9) ), Hs) ; Hs = Hs0 )", "Hs = Hs0", ["tmplctor3.cpp"], "a conditional explicit under the deduced parameters"),
-("F198", "library/ccl_cpp_overload.pl", ", \\+ ( \\+ cpp_lib_class(C), '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), \\+ memberchk(inherited, Qs) ) ).", "  ).", ["tmplctor1.cpp", "tmplctor2.cpp"], "a constructor template gives no default constructor"),
+("F198", "library/ccl_cpp_overload.pl", "\\+ ( '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), \\+ memberchk(inherited, Qs), \\+ ( cpp_lib_class(C),", "\\+ ( fail, '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), \\+ memberchk(inherited, Qs), \\+ ( cpp_lib_class(C),", ["tmplctor1.cpp", "tmplctor2.cpp"], "a constructor template gives no default constructor"),
 ("F199", "library/ccl_cpp_overload.pl", "cpp_refuse_noctor(C, As, _) :- As = [A], nb_current(", "cpp_refuse_noctor(C, As, _) :- fail, As = [A], nb_current(", ["globcopy1.cpp"], "a global's copy-initialization's words"),
 ("F200", "library/ccl_cpp_overload.pl", "( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 )", "Cands = Cands0", ["tmplctor3.cpp"], "an explicit constructor template's note"),
 ("F201", "library/ccl_recover.pl", "cpp_rc_insts_back :- nb_getval(", "cpp_rc_insts_back. cpp_rc_insts_back_off :- nb_getval(", ["globcopy2.cpp"], "an instance's name after the run without it"),
@@ -118,12 +118,12 @@ COPIES = [
 ("F211", "library/ccl_cpp_stmt.pl", ", cpp_tuple_named(L, Ns, Tc, RTs)", "", ["tupname1.cpp"], "a tuple binding's type"),
 ("F212", "library/ccl_recover.pl", "( dr_en_any(F, N, L, L0) -> true ; dr_en_binding(F, N, L, L0) )", "dr_en_any(F, N, L, L0)", ["constnote1.cpp"], "a binding's const note"),
 ("F213", "library/ccl_recover.pl", "memberchk(X, ['*', '&', '&&', ',', '(', '}'])", "memberchk(X, ['*', ',', '(', '}'])", ["constnote1.cpp"], "a reference's const note"),
-("F214", "library/ccl_recover.pl", "where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).\ndr_en_method", "where(_, line(_))), _, _) :- !, M = M, fail.\ndr_en_method", ["constnote1.cpp"], "a const member function's note"),
+("F214", "library/ccl_recover.pl", "dr_en(error(not_lowered(const_method_member(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).", "dr_en(error(not_lowered(const_method_member(M)), where(_, line(_))), _, _) :- !, M = M, fail.", ["constnote1.cpp"], "a const member function's note"),
 ("F215", "library/ccl_cpp_init.pl", ", ( catch(cpp_unset_fields(L, C, Inits, Body1), _, fail) -> true ; true ).", ".", ["unset2.cpp"], "a field read before it is set"),
 ("F216", "library/ccl_cpp_init.pl", "cpp_unset_v(assign('=', P, V), U) --> !, ( { P = arrow(id(this), F), memberchk(F-K, U), K \\== ref } -> [set(F)] ;", "cpp_unset_v(assign('=', P, V), U) --> !, ( { fail } -> [] ;", ["unset1.cpp"], "a member set inside an initializer"),
 ("F217", "library/ccl_cpp_init.pl", "memberchk(P-K, Pre), ( K = class(_) ; K = arr(class(_)) ) )", "memberchk(P-K, Pre), fail )", ["unset4.cpp"], "a member that its own constructor makes unwritten"),
 ("F218", "library/ccl_cpp_init.pl", "( D == no, As = [_], cpp_unset_copies(N) -> Ts = [val] ; Ts = Ts0 )", "( D = D, Ts = Ts0 )", ["unset3.cpp"], "a copy's source is read"),
-("F219", "library/ccl_cpp_init.pl", "( cpp_runtime_init(IV) -> true ; IV = compound_lit(CT, _), catch(cpp_class_of_type(CT, CC), _, fail), ( cpp_closure_class(CC) -> true ; cpp_converts_out(CC) ) )", "cpp_runtime_init(IV)", ["globconv1.cpp"], "a class's literal value converted at file scope"),
+("F219", "library/ccl_cpp_init.pl", "( cpp_runtime_items(Ctx, T, IV) -> true ; IV = compound_lit(CT, _), catch(cpp_class_of_type(CT, CC), _, fail), ( cpp_closure_class(CC) -> true ; cpp_converts_out(CC) ) )", "cpp_runtime_items(Ctx, T, IV)", ["globconv1.cpp"], "a class's literal value converted at file scope"),
 ("F220", "library/ccl_cpp_init.pl", "( cpp_closure_class(C0) -> true ; \\+ cpp_converts_out(C0) )", "true", ["globconv3.cpp"], "a class with a conversion function no error"),
 ("F221", "library/ccl_cpp_stmt.pl", "( RT = base(_, [bool]), ( RCT = ptr(_, _) ; RCT = memptr(_, _, _) ) -> true ", "( fail -> true ", ["convbool1.cpp"], "a conversion's pointer as a truth value"),
 ("F222", "library/ccl_cpp_stmt.pl", "cpp_conv_to(How, E, T0, cast(base([], [bool]), E2)) :- cpp_class_of_type_of(E, C), cpp_closure_class(C),", "cpp_conv_to(How, E, T0, cast(base([], [bool]), E2)) :- fail, cpp_class_of_type_of(E, C), cpp_closure_class(C),", ["convbool2.cpp"], "a closure as a truth value"),
@@ -147,18 +147,16 @@ COPIES = [
 ("F240", "library/ccl_cpp_overload.pl", "( Slot == '$none' -> cpp_empty_assigns(B) ; true ).", "Slot \\== '$none'.", ["embase3.cpp"], "an empty base's assignment"),
 ("F241", "library/ccl_cpp_stmt.pl", "cpp_agg_empty_made(OC), cpp_direct_bases(OC, Bs), cpp_agg_with_bases(OC, Data0, Data1), !,", "fail, cpp_direct_bases(OC, Bs), cpp_agg_with_bases(OC, Data0, Data1), !,", ["embase4.cpp"], "an aggregate's empty base from its item"),
 ("F242", "library/ccl_cpp_stmt.pl", "cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_agg_based(MC), !,", "cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), fail, !,", ["embase5.cpp"], "... in a member that is an aggregate"),
-("F243", "library/ccl_cpp_expr.pl", "( cpp_empty_class(B) -> true ; \\+ memberchk(member(_, '$base', _), Data) )", "cpp_empty_class(B)", ["embase6.cpp"], "an aggregate temporary with bases"),
+("F243", "library/ccl_cpp_expr.pl", "( cpp_empty_class(B) -> true ; \\+ ( ( Sl = '$base' ; '$cpp_base_slot'(C, B, Sl) ), memberchk(member(_, Sl, _), Data) ) )", "cpp_empty_class(B)", ["embase6.cpp"], "an aggregate temporary with bases"),
 ("F244", "library/ccl_cpp_layout.pl", "cpp_class_base_place(C, B, P) :- '$cpp_vbase'(C), cpp_empty_class(B), !, cpp_empty_vb_place(C, B, P).", "", ["vbempty2.cpp"], "an empty virtual first base's place"),
 ("F245", "library/ccl_cpp_init.pl", "cpp_vb_place(C, V, P) :- cpp_empty_class(V), !, cpp_empty_vb_place(C, V, P).", "cpp_vb_place(C, V, cast(ptr([], base([], [typedef(V)])), cast(ptr([], base([], [void])), id(this)))) :- cpp_empty_class(V), !.", ["vbempty1.cpp"], "... a held one's"),
 ("F246", "library/ccl_cpp_overload.pl", "( cpp_deep_copied_(C, Data), \\+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no )", "( cpp_deep_copied_(C, Data) -> V = yes ; V = no )", ["ownmove1.cpp"], "a class that holds an owner moved whole"),
-("F247", "library/ccl_infer.pl", "A \\== B, \\+ ( ccl_lang(cpp), cpp_class_of_type(T, XC), catch(cpp_conv_op(implicit, V, XC, MT, _, _), _, fail) ), !.", "A \\== B, !.", ["aggconv1.cpp"], "a class's value that its conversion function makes the member's record"),
+("F247", "library/ccl_infer.pl", "\\+ ccl_read_converts(V, XR, XC, C, MT), !.", "!.", ["aggconv1.cpp"], "a class's value that its conversion function makes the member's record"),
 ("F248", "library/ccl_cpp_layout.pl", "( cpp_vprim_outside(V0) -> true ; cpp_claimed_away(C, WBs, V0) )", "cpp_vprim_outside(V0)", ["vblay20.cpp"], "a primary whose own virtual base another sub-object takes"),
 ("F249", "library/ccl_cpp_layout.pl", "\\+ '$cpp_vprim'(Top, I), \\+ memberchk(I-_, Cs0)", "\\+ memberchk(I-_, Cs0)", ["vblay20.cpp"], "the class's own primary taken from another"),
 ("F250", "library/ccl_cpp_layout.pl", "cpp_claim_vloc(Top, B, H0), append(H0, T, H) )", "cpp_claim_vloc(Top, B, H) )", ["ctorvt1.cpp", "vblay6.cpp", "vblay20.cpp", "vblay17.cpp"], "a taker inside a held virtual base"),
 ("F251", "library/ccl_cpp_virtual.pl", "cpp_vbase_loc(C, V, []) :- '$cpp_vprim'(C, P), \\+ '$cpp_vb_holder'(C, V), cpp_vbases_of(P, PVs), memberchk(V, PVs), !.", "cpp_vbase_loc(C, V, []) :- '$cpp_vprim'(C, P), \\+ '$cpp_vb_holder'(C, V), cpp_vbases_of(P, PVs), memberchk(V, PVs), cpp_vbase_loc(P, V, PH), PH == [], !.", ["vblay20.cpp"], "a virtual base inside a plain base of the primary"),
 ("F252", "library/ccl_cpp_init.pl", "( C = plain(R) -> ccl_member_type(R, M, T) ;", "( C = plain(R) -> fail, ccl_member_type(R, M, T) ;", ["unset4.cpp"], "a field of a plain record"),
-]
-COPIES += [
 ("F13", "library/ccl_cpp_eval.pl", "cpp_eval_bin(Op, _, _, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), !, cpp_eval_fault(div).", "", ["cxfault16.cpp", "cxfault1.cpp"], "a division by zero is a fault"),
 ("F14", "library/ccl_cpp_eval.pl", "cpp_eval_bin(Op, A, int(X), B, int(Y), Env, _) :- cpp_eval_past(Op, A, X, B, Y, Env, K), !, cpp_eval_fault(K).", "", ["cxfault1.cpp", "cxfault2.cpp", "cxfault8.cpp"], "an overflow and a shift's count"),
 ("F15", "library/ccl_cpp_eval.pl", "W \\== V0 -> cpp_eval_store(P, W, Env, _), cpp_eval_fault(overflow(V0, PT)) ;", "W \\== V0, fail -> true ;", ["cxfault37.cpp"], "a step's overflow"),
@@ -179,11 +177,10 @@ COPIES += [
 ("F30", "library/ccl_syntax.pl", "{ ccl_note_plain_fn(base(Qs0, []), Name, L, []) },", "", ["cxplain2.cpp"], "a conversion function defined out of its class"),
 ("F31", "library/ccl_cpp_class.pl", "assertz('$ccl_fnword'(L, K, Ps, W)) ; true ).", "true ; true ).", ["cxplain3.cpp", "cxplain4.cpp"], "a hidden friend's word"),
 ("F32", "library/ccl_cpp_init.pl", "\\+ ( memberchk(cx-_, Ws), \\+ cpp_plain_one(Ws, Ps) ), !.", "!.", ["cxplain8.cpp"], "two definitions of one name on a line"),
-("F33", "library/ccl_cpp_init.pl", "\\+ cpp_static_in(Body) ), \\+ memberchk(defaulted, Qs), \\+ cpp_lib_class(C) -> cpp_nce_name(Name)", "true ), \\+ memberchk(defaulted, Qs), \\+ cpp_lib_class(C) -> cpp_nce_name(Name)", ["cxstatic1.cpp"], "a closure whose body defines a static object"),
+("F33", "library/ccl_cpp_init.pl", "\\+ cpp_static_in(Body) ), \\+ memberchk(defaulted, Qs), \\+ memberchk(implicit, Qs), \\+ cpp_lib_class(C) -> cpp_nce_name(Name)", "true ), \\+ memberchk(defaulted, Qs), \\+ memberchk(implicit, Qs), \\+ cpp_lib_class(C) -> cpp_nce_name(Name)", ["cxstatic1.cpp"], "a closure whose body defines a static object"),
 ("F34", "library/ccl_cpp.pl", "cpp_literal_fault(base(Q, _), T, with_notes(nonliteral_type(A), [N])) :- is_list(Q),", "cpp_literal_fault(base(Q, _), T, with_notes(nonliteral_type(A), [N])) :- fail, is_list(Q),", ["cxliteral1.cpp"], "a constexpr variable's literal type"),
 ("F35", "library/ccl_cpp_init.pl", "cpp_note_ncl_free(L, N, Name) :- (", "cpp_note_ncl_free(L, N, Name) :- true ; (", ["cxlib1.cpp"], "a library header's free function that is not constexpr"),
 ("F36", "library/ccl_cpp_init.pl", "cpp_note_ncl(C, M, Qs, Body, Name) :- (", "cpp_note_ncl(C, M, Qs, Body, Name) :- true ; (", ["cxlib2.cpp"], "a library class's member that is not constexpr"),
-("F37", "library/ccl_cpp_init.pl", "cpp_eval_folded_fn", "", [], ""),
 ("F38", "library/ccl_cpp_init.pl", "cpp_fold_const_inits_(yes, Sto, [_|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :- atom(N), I \\== none,", "cpp_fold_const_inits_(yes, Sto, [_|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :- fail, atom(N), I \\== none,", ["cxvalue1.cpp"], "a constexpr pointer's or reference's value at file scope"),
 ("F39", "library/ccl_cpp_stmt.pl", "nb_current('$cpp_in_lib', no), cpp_cx_pointer(T, I, V), !,", "nb_current('$cpp_in_lib', no), fail, cpp_cx_pointer(T, I, V), !,", ["cxvalue1.cpp"], "a block's constexpr pointer"),
 ("F40", "library/ccl_cpp_eval.pl", "cpp_const_value(E, V) :- nb_current('$cpp_cx_seen', yes), compound(E),", "cpp_const_value(E, V) :- fail, nb_current('$cpp_cx_seen', yes), compound(E),", ["cxvalue1.cpp"], "an integer constant over a constexpr pointer"),
@@ -197,16 +194,10 @@ COPIES += [
 ("F48", "library/ccl_ir.pl", "ir_gconst(addr(index(str(S), int(K))), T, C) :- integer(K), K >= 0, !,", "ir_gconst(addr(index(str(S), int(K))), T, C) :- fail, integer(K), K >= 0, !,", ["cxvalue5.c", "cxvalue1.cpp"], "an element's address of a literal at file scope"),
 ("F49", "library/ccl_cpp_init.pl", "cpp_init_folds(yes, T, I, I1) :- compound(I),", "cpp_init_folds(yes, T, I, I1) :- fail, compound(I),", ["cxvalue1.cpp"], "a constexpr scalar's initializer of any form"),
 ("F50", "library/ccl_cpp_init.pl", "( cpp_ncl_named(Mb, M, Q) ; Mb = template(_, _, T), cpp_ncl_named(T, M, _), Q = template ).", "( cpp_ncl_named(Mb, M, Q0), Q = [] ).", ["cxlib3.cpp"], "a library's constexpr member defined out of its class"),
-]
-COPIES = [c for c in COPIES if c[0] != "F37"]
-COPIES += [
 ("F51", "library/ccl_cpp_expr.pl", "( cpp_trap_text(A0, Cs) -> A = str(Cs) ; A = A0 )", "A = A0", ["trapstr1.cpp", "trapstr2.cpp"], "a verbose trap's string evaluated"),
 ("F52", "library/ccl_cpp_eval.pl", "cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us1), !,", "cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- fail, cpp_eval_text_lit(S, Us1), !,", ["cxvalue7.cpp"], "a character array made of a literal"),
 ("F53", "library/ccl_cpp_eval.pl", "cpp_eval_reduce(sizeof(E), Env, int(S)) :- cpp_eval_stype(E, Env, T),", "cpp_eval_reduce(sizeof(E), Env, int(S)) :- fail, cpp_eval_stype(E, Env, T),", ["cxvalue7.cpp"], "a size of what no local holds"),
-]
-COPIES += [
 ("F54", "library/ccl_cpp_stmt.pl", "cpp_expr(Ctx, E, E0), cpp_dropped(E0, E2), cpp_thrown_away", "cpp_expr(Ctx, E, E0), E2 = E0, cpp_thrown_away", ["discard1.cpp", "discard2.cpp"], "a call's class value thrown away by a statement"),
-("F56", "library/ccl_cpp_expr.pl", ";   cpp_discard(A1, A2), ( B1 = stmt_expr(block(Is))", ";   A2 = A1, ( B1 = stmt_expr(block(Is))", ["discard1.cpp", "commaop1.cpp"], "a comma's left operand thrown away"),
 ("F57", "library/ccl_cpp_stmt.pl", "cpp_flag_set(N, F, comma(A, B), comma(comma(A, assign('=', id(F), int(1))), B)) :- A = assign('=', Id, _), Id == id(N), !.", "", ["discard1.cpp", "discard2.cpp"], "a value made ahead of a comma's right operand, on unwinding"),
 ("F58", "library/ccl_cpp_stmt.pl", "cpp_expr_temps(Ctx, '$dropped'(E), E0, Ts)", "cpp_expr_temps(Ctx, E, E0, Ts)", ["discard1.cpp"], "a for's step"),
 ("F59", "library/ccl_cpp_stmt.pl", "( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),", "E1 = E9, nb_getval('$cpp_temps', Tz), append(Ts, Tz, Ty), nb_setval('$cpp_temps', Ty),", ["discard3.cpp"], "a switch's condition is a full expression"),
@@ -216,16 +207,15 @@ COPIES += [
 ("F63", "library/ccl_cpp_overload.pl", "\\+ ( nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type(T, C), _, fail), \\+ cpp_arg_of_class(A, C) ), !.", "!.", ["rrefconv1.cpp"], "an lvalue of an unrelated class for a T &&"),
 ("F64", "library/ccl_cpp_deduce.pl", "catch(cpp_class_of_type(T, C), _, fail), \\+ cpp_arg_of_class(A, C), !, cpp_ref_demerit.", "fail, catch(cpp_class_of_type(T, C), _, fail), \\+ cpp_arg_of_class(A, C), !, cpp_ref_demerit.", ["rrefconv1.cpp"], "... a template's"),
 ("F65", "library/ccl_cpp_overload.pl", "( nb_current('$cpp_copy_init', C) -> \\+ cpp_is_explicit(C, Qs) ; true ).", "true.", ["explicitinit1.cpp"], "a copy-initialization asks no explicit constructor"),
-("F66", "library/ccl_cpp_overload.pl", "cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.", "cpp_plain_ctors_misfit(_, _) :- fail.", ["candnote6.cpp", "candnote7.cpp", "candnote8.cpp", "candnote9.cpp", "candnote10.cpp"], "a constructor that none of the arguments fits"),
+("F66", "library/ccl_cpp_overload.pl", "cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.", "cpp_plain_ctors_misfit(_, _) :- fail.", ["candnote17.cpp"], "a constructor that none of the arguments fits"),
 ("F67", "library/ccl_cpp_overload.pl", "msort(KNs, S), findall(N, ( member(_-N, S), N \\== none ), Ns).", "KNs = S, findall(N, ( member(_-N, S), N \\== none ), Ns).", ["candnote2.cpp", "candnote1.cpp", "candnote3.cpp", "candnote5.cpp"], "the candidates' order"),
 ("F68", "library/ccl_cpp_stmt.pl", "    cpp_class_ref_temp(Ctx, T0, I0, X, I), !,", "    fail, cpp_class_ref_temp(Ctx, T0, I0, X, I), !,", ["classref1.cpp", "classref2.cpp"], "a reference to a class bound to a value of no class"),
 ("F69", "library/ccl_cpp_stmt.pl", "cpp_agg_ref_items(Ctx, T0, Items, Items1, Ts), Ts \\== [], !,", "cpp_agg_ref_items(Ctx, T0, Items, Items1, Ts), Ts \\== [], fail, !,", ["aggref1.cpp"], "a temporary that an aggregate's reference member binds"),
-("F70", "library/ccl_cpp_stmt.pl", "cpp_range_makes(Ctx, T0, R, NE, ET, T1), !, ccl_gensym('$i', Ix),", "fail, cpp_range_makes(Ctx, T0, R, NE, ET, T1), !, ccl_gensym('$i', Ix),", ["rangemake1.cpp", "rangemake2.cpp", "rangemake3.cpp"], "a range-based for's name made in each pass"),
 ("F72", "library/ccl_cpp_expr.pl", "cpp_memptr_as(P0, C, P) :- catch((", "cpp_memptr_as(P0, C, P) :- fail, catch((", ["memptrbase1.cpp"], "a pointer to a member of a later base"),
 ("F73", "library/ccl_cpp_expr.pl", "cpp_builtin_via_conv(A, [B], index(_, _), E) :- !,", "cpp_builtin_via_conv(A, [B], index(_, _), E) :- fail, !,", ["convop1.cpp", "convop2.cpp"], "the built-in subscript over a conversion"),
 ("F74", "library/ccl_cpp_lambda.pl", "cpp_capture_how(val, CT, val(arr(int(N), E))) :- ", "cpp_capture_how(val, CT, val(arr(int(N), E))) :- fail, ", ["arrcap1.cpp", "arrcap2.cpp"], "an array captured by copy"),
 ("F75", "library/ccl_cpp_lambda.pl", "D \\== none, P = param(T, N) -> Q = param(T, N, D) ; Q = P )", "D \\== none, P = param(T, N), fail -> true ; Q = P )", ["lamdefault1.cpp", "lamdefault2.cpp"], "a lambda's default arguments"),
-("F76", "library/ccl_cpp_lambda.pl", "\\+ cpp_static_shared(N, Body), \\+ cpp_constant_reads(N, Body) ), Names),", "\\+ cpp_static_shared(N, Body) ), Names),", ["lamconst1.cpp"], "a constant whose value alone is read"),
+("F76", "library/ccl_cpp_lambda.pl", "\\+ cpp_static_shared(N, Body), \\+ cpp_constant_reads(N, Body), \\+ ( cpp_block_decl(N, D9)", "\\+ cpp_static_shared(N, Body), \\+ ( cpp_block_decl(N, D9)", ["lamconst1.cpp"], "a constant whose value alone is read"),
 ("F77", "library/ccl_cpp_lambda.pl", "    ( NVs == [] -> B = B0 ; cpp_const_places(B0, NVs, B) ).", "    ( true -> B = B0 ; cpp_const_places(B0, NVs, B) ).", ["lamconst2.cpp", "lamconst3.cpp", "lamconst4.cpp", "lamconst5.cpp"], "a captured constant where a constant expression stands"),
 ("F78", "library/ccl_cpp_lambda.pl", "cpp_slk_units(Us, Us) :- \\+ '$cpp_slk_used'(_), !.", "cpp_slk_units(Us, Us) :- !.", ["lamstatic2.cpp", "lamstatic4.cpp"], "the function that holds the static is lowered first"),
 ("F79", "library/ccl_cpp_lambda.pl", "K == k(F, T, C) -> G = G0 ;", "K == k(F, T, C), fail -> G = G0 ;", ["lamstatic1.cpp"], "one key for a declaration in each walk"),
@@ -236,9 +226,6 @@ COPIES += [
 ("F84", "library/ccl_syntax.pl", "Sto == static, ccl_lang(cpp) -> Init = sdecl(static, Base, Ds) ;", "", ["forstatic1.cpp", "forstatic2.cpp"], "a for's static object"),
 ("F85", "library/ccl_cpp_expr.pl", "cpp_expr(Ctx, comma(A, B), E) :- !, cpp_expr(Ctx, A, A0), cpp_comma_last(A0, L),", "cpp_expr(Ctx, comma(A, B), E) :- !, cpp_expr(Ctx, A, A0), L = A0,", ["commaop1.cpp", "commaop2.cpp"], "a chain of commas groups from the left"),
 ("F86", "library/ccl_cpp_expr.pl", "cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- cpp_memptr_op(Ctx, X0, C), !,", "cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- fail, cpp_memptr_op(Ctx, X0, C), !,", ["arrowstar1.cpp", "arrowstar2.cpp"], "a class's own operator->*"),
-]
-COPIES = [(c[0], c[1], c[2], c[3], (["candnote17.cpp"] if c[0] == "F66" else c[4]), c[5]) for c in COPIES]
-COPIES += [
 ("F87", "library/ccl_cpp_stmt.pl", "( catch(cpp_ref_init_words(T, I1, W), _, fail) -> true ; catch(cpp_ref_init_called(T, I1, W), _, fail) )", "catch(cpp_ref_init_words(T, I1, W), _, fail)", ["refsite1.cpp", "refsite5.cpp"], "a reference's initializer that calls an overloaded name, a member or an operator"),
 ("F88", "library/ccl_cpp_stmt.pl", "cpp_ref_call_value(T, call(id(F), _), rref_lvalue_bind(RS, AS)) :- atom(F),", "cpp_ref_call_value(T, call(id(F), _), rref_lvalue_bind(RS, AS)) :- fail, atom(F),", ["refsite4.cpp", "refsite1.cpp"], "an rvalue reference bound to a call's lvalue"),
 ("F89", "library/ccl_cpp_stmt.pl", "cpp_ref_call_value(T, cond(_, A, B), W) :- cpp_ref_call_value(T, A, W), cpp_ref_call_value(T, B, _), !.", "", ["refsite1.cpp"], "a conditional of two such calls"),
@@ -256,9 +243,6 @@ COPIES += [
 ("F101", "library/ccl_include.pl", "ccl_plain_term(n(C, Ws), n(at(P, L), Ws)) :- ccl_line_plain(C, P, L), !.", "", ["cxplace1.cpp", "cxlib1.cpp"], "a note at a header's line"),
 ("F102", "library/ccl_driver.pl", "member(lf(P, _, _, _), Fs), P \\== F, catch(dr_note_place(L0, P, L), _, fail)", "fail, member(lf(P, _, _, _), Fs), P \\== F, catch(dr_note_place(L0, P, L), _, fail)", ["candnote16.cpp"], "a class's note in the program's own header"),
 ("F103", "library/ccl_cpp_expr.pl", "( A = init(_), \\+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),", "Ns2 = [n(in(C, L), Ws)],", ["enumlist1.cpp"], "a braced argument's note said twice"),
-]
-
-COPIES += [
 ("F260", "library/ccl_cpp_expr.pl", "cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_plain_global(P, N), !,", "cpp_expr(_, scoped(P, N), E) :- fail, atom(N), cpp_plain_global(P, N), !,", ["pathobj1.cpp", "pathobj4.cpp"], "an object by its path is the object"),
 ("F261", "library/ccl_cpp_expr.pl", "cpp_overload_marker(B) :- ( cpp_fn_set_src(B) -> true ;", "cpp_overload_marker(B) :- ( fail ;", ["overset1.cpp", "overset7.cpp"], "a set's bare name as a value"),
 ("F262", "library/ccl_cpp_expr.pl", "cpp_fn_template_ref(B1, TF), cpp_target_deduces(TF, P) ),", "fail, cpp_fn_template_ref(B1, TF), cpp_target_deduces(TF, P) ),", ["overset1.cpp", "overset2.cpp"], "a template that the target deduces is no misfit"),
@@ -304,33 +288,18 @@ COPIES += [
 ("F309", "library/ccl_syntax.pl", "( Own == Path, ccl_cls_key_enc(none), ccl_ns_path_now([]) -> AT1 = member ; AT1 = enumerator )", "AT1 = enumerator", ["deppath1.cpp"], "a deprecated member by its class's whole path"),
 ("F310", "library/ccl_syntax.pl", "ccl_cls_key_enc(none), ccl_ns_path_now([]) -> AT1 = member", "ccl_cls_key_enc(none) -> AT1 = member", ["deppath1.cpp"], "... outside every namespace"),
 ("F311", "library/ccl_driver.pl", "Ls \\== [] -> last(Ls, L) ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).", "Ls \\== [] -> Ls = [L|_] ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).", ["nslack1.cpp"], "a function's last declaration"),
-]
-
-COPIES += [
 ("F312", "library/ccl_infer.pl", "( ccl_resolve_type(U0, base(_, [E0])), compound(E0), ccl_enum_spec(E0) -> U = base([], [int]) ; U = U0 )", "U = U0", ["enumcycle1.cpp"], "an enumeration's underlying type that resolves to an enumeration"),
-]
-COPIES += [
 ("F313", "library/ccl_cpp_template.pl", "cpp_type(base(_, [typedef(scoped([X], N))]), _) :- atom(X), atom(N),", "cpp_type(base(_, [typedef(scoped([X], N))]), _) :- fail, atom(X), atom(N),", ["tmplsub6.cpp", "tmplsub7.cpp"], "an enumeration has no member type"),
-]
-COPIES += [
 ("F314", "library/ccl_cpp_namespace.pl", "cpp_ns_lacks([global], N, Q) :- nb_current('$cpp_in_lib', no),", "cpp_ns_lacks([global], N, Q) :- fail, nb_current('$cpp_in_lib', no),", ["nslack5.cpp"], "a name that the global namespace has not"),
-]
-COPIES += [
 ("F315", "library/ccl_cpp_deduce.pl", "cpp_inst_failed(E, Name, F, TPs, B), cpp_lib_frame(E, fn(F, TPs, B), L, AL), throw(E)", "cpp_lib_frame(E, fn(F, TPs, B), L, AL), throw(E)", ["instnote1.cpp", "instnote3.cpp", "instnote5.cpp"], "an error of an instance's body has the note of what asked it"),
 ("F316", "library/ccl_driver.pl", "atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(", "atom(Name), fail -> true ; catch('$cpp_inst_err'(", ["instnote2.cpp", "instnote4.cpp"], "... by the function that the error stands in"),
 ("F317", "library/ccl_driver.pl", "( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ) ), !,", "true ), !,", ["instnote3.cpp"], "... of the error's line"),
 ("F318", "library/ccl_driver.pl", "( dr_wr_rparam(R2, P1) -> dr_wr_bound(P1, B1), atomic_list_concat([B1|Ps1], '::', N2) ; N2 = N )", "N2 = N", ["instnote1.cpp", "instnote2.cpp"], "a template's parameter by the instance"),
 ("F319", "library/ccl_driver.pl", "W9 = spelled(Tx, _), dr_wr_member_type(Tx, C) ->", "W9 = spelled(Tx, _), fail, dr_wr_member_type(Tx, C) ->", ["instnote1.cpp"], "a member's type tells which declaration of the line"),
-]
-COPIES += [
 ("F320", "library/ccl_cpp_overload.pl", "cpp_ctor_notes(call, C, _, []) :- nb_getval('$cpp_in_lib', no),", "cpp_ctor_notes(call, C, _, []) :- fail, nb_getval('$cpp_in_lib', no),", ["ctornote1.cpp"], "a class with a constructor template has the recovery's notes"),
-]
-COPIES += [
 ("F321", "library/ccl_cpp_eval.pl", "cpp_eval_text_units(Us, ET, Vs) :- ( member(U, Us), U > 127 ->", "cpp_eval_text_units(Us, ET, Vs) :- ( fail, member(U, Us), U > 127 ->", ["constsign1.cpp"], "a literal's unit past 127 as its element's type holds it"),
 ("F322", "library/ccl_cpp_eval.pl", "catch(ccl_is_integer(ET), _, fail), !, cpp_eval_agg_init(arr(B, ET), S, Env0, Env, V).", "!, cpp_eval_agg_init(arr(B, ET), S, Env0, Env, V).", ["constsign1.cpp"], "a braced string for an array of pointers or of rows"),
 ("F323", "library/ccl_cpp_eval.pl", "( member(C0, Cs0), C0 < 0 -> findall(C, ( member(C1, Cs0), C is C1 /\\ 255 ), Cs) ; Cs = Cs0 )", "Cs = Cs0", ["constsign1.cpp"], "a signed unit spelled back into its literal"),
-]
-COPIES += [
 ("F324", "library/ccl_cpp_expr.pl", "cpp_src_type(E, T) :- compound(E), ccl_lang(cpp),", "cpp_src_type(E, T) :- fail, compound(E), ccl_lang(cpp),", ["srctype2.cpp"], "a value's type as its declaration writes it"),
 ("F325", "library/ccl_cpp_expr.pl", "cpp_src_raw(member(X, F), C, R) :- !, atom(F),", "cpp_src_raw(member(X, F), C, R) :- !, fail, atom(F),", ["srctype2.cpp"], "a data member's"),
 ("F326", "library/ccl_cpp_expr.pl", "cpp_src_raw(id(N), C, R) :- !, atom(N), cpp_src_var(N, C0, W),", "cpp_src_raw(id(N), C, R) :- !, fail, atom(N), cpp_src_var(N, C0, W),", ["srctype2.cpp", "srctype3.cpp"], "a variable's"),
@@ -359,12 +328,8 @@ COPIES += [
 ("F351", "library/ccl_cpp_expr.pl", "cpp_object_tmpl_notes(C, Pl, As, Ns) :- length(As, N),", "cpp_object_tmpl_notes(C, Pl, As, Ns) :- fail, length(As, N),", ["objcall3.cpp"], "an operator() template's note"),
 ("F352", "library/ccl_cpp_library.pl", "cpp_object_call(Name, _, As, _) :- cpp_object_call_words(id(Name), As, W), cpp_refuse_prog(W).", "cpp_object_call(_, _, _, _) :- fail.", ["objcall3.cpp"], "a file's object that no operator() takes"),
 ("F353", "library/ccl_ir.pl", "cpp_assign_hint(S, To, Ec, x, with_notes(x, Hs)) -> append(Ns0, Hs, Ns) ; Ns = Ns0", "fail -> true ; Ns = Ns0", ["asghint1.cpp"], "the hint of a class's value assigned to a pointer"),
-]
-COPIES += [
 ("F355", "library/ccl_cpp_stmt.pl", "\\+ cpp_free_operator_call(Op, A, [B], _), !, cpp_logic_side(A, A, B, A2)", "!, cpp_logic_side(A, A, B, A2)", ["classop7.cpp"], "a free operator && over two objects"),
 ("F356", "library/ccl_cpp_stmt.pl", "\\+ ( cpp_class_of_type_of(A, C), catch(cpp_method_on(A, C, operator(Op), [B], _, _), error(not_lowered(_), _), fail) ), \\+ cpp_free", "\\+ cpp_free", ["classop7.cpp"], "a member's operator &&"),
-]
-COPIES += [
 ("F357", "library/ccl_ir.pl", "( catch(ir_record_type(E1), _, fail) -> ( catch(ir_member_words(N, E1, W2)", "( \\+ catch(ccl_resolve_type(E1, ptr(_, _)), _, fail) -> ( catch(ir_member_words(N, E1, W2)", ["memref1.cpp", "memref2.c"], "a member of a pointer to what is no record"),
 ("F358", "library/ccl_ir.pl", "-> W = both(member_ref_ptr(TP), W2) ; W = member_ref_ptr(TP) )", "-> W = member_ref_ptr(TP) ; W = member_ref_ptr(TP) )", ["memref1.cpp", "memref2.c"], "the record's own word after the pointer's"),
 ("F359", "library/ccl_recover.pl", "ir_rc_own(both(W, _)) :- !, ir_rc_own(W).", "ir_rc_own(both(_, _)) :- !, fail.", ["memref2.c"], "C's two errors of one operation"),
@@ -372,15 +337,11 @@ COPIES += [
 ("F361", "library/ccl_cpp_expr.pl", "cpp_int_ptr_term(initializing, K, Dir, TA, B, TB, W) :- nb_current(", "cpp_int_ptr_term(initializing, K, Dir, TA, B, TB, W) :- fail, nb_current(", ["srctype9.cpp"], "a variable by its class's own typedef"),
 ("F362", "library/ccl_cpp_expr.pl", "( cpp_src_asked(A, ATs) -> true ; ATs = AT )", "ATs = AT", ["srctype10.cpp"], "an argument's words"),
 ("F363", "library/ccl_cpp_expr.pl", "cpp_member_type_misfit(C, M, As, Obj, W) :- cpp_src_words(cpp_member_type_misfit_(C, M, As, Obj, W)).", "cpp_member_type_misfit(C, M, As, Obj, W) :- cpp_member_type_misfit_(C, M, As, Obj, W).", ["srctype9.cpp"], "a member's call that found none"),
-]
-COPIES += [
 ("F364", "library/ccl_cpp_expr.pl", "cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 )", "fail -> true ; W0 = W00 )", ["srctype10.cpp"], "a member's parameter as the member writes it"),
 ("F365", "library/ccl_cpp_expr.pl", "( LA = [_, _|_] -> cpp_member_none_word(", "( L = [_, _|_] -> cpp_member_none_word(", ["srctype10.cpp"], "a name's other overload of another count"),
 ("F366", "library/ccl_ir.pl", "( S == initializing, ir_init_src(To, To1) -> ir_type_aka(To1, B)", "( fail, S == initializing, ir_init_src(To, To1) -> ir_type_aka(To1, B)", ["srctype10.cpp"], "a class's value for a local of its class's own typedef"),
 ("F367", "library/ccl_cpp_expr.pl", "( catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail) -> Ps = Ps1 ; Ps = Ps0 ).", "Ps = Ps0.", ["membertd1.cpp"], "a member's parameters as its class reads them"),
 ("F368", "library/ccl_driver.pl", "( sub_atom(Hd, _, _, _, '::') -> sub_atom(Tx1, _, _, 0, Hd) ; true )", "true", ["srctype4.cpp", "srctype8.cpp"], "a scoped name that the words have"),
-]
-COPIES += [
 ("F369", "library/ccl_cpp_class.pl", " \\+ ( Ps0 == [], cpp_declares_no_ctor(Ms0) ),\n", "\n", ["inhdef2.cpp"], "a base's default constructor, not inherited by a class that declares none"),
 ("F370", "library/ccl_cpp_class.pl", "cpp_default_parts(C) -> assertz('$cpp_default_ctor'(C)) ; true ),", "fail -> true ; true ),", ["inhdef3.cpp", "inhdef4.cpp"], "the implicit default constructor beside inherited ones"),
 ("F371", "library/ccl_cpp_overload.pl", "\\+ ( As == [], '$cpp_default_ctor'(C) ), ", "", ["inhdef1.cpp", "inhdef3.cpp"], "a defaulted default constructor that no candidate names"),
@@ -391,24 +352,19 @@ COPIES += [
 ("F376", "library/ccl_cpp_overload.pl", "cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ( cpp_has_ctors(B) -> true ; cpp_dtor(B, _) -> true", "fail, cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ( cpp_has_ctors(B) -> true ; cpp_dtor(B, _) -> true", ["aggbase1.cpp", "aggbase2.cpp"], "an aggregate's base that constructs, the class with no default constructor"),
 ("F377", "library/ccl_cpp_traits.pl", "    \\+ cpp_part_default_gone(T1, none, member(_)), \\+", "    \\+", ["deftrait1.cpp", "deftrait2.cpp"], "a part that deletes the default constructor, asked by the traits"),
 ("F378", "library/ccl_cpp_traits.pl", "\\+ ( cpp_part_class(T1, C1), cpp_dtor_fault(C1, _) ),", "true,", ["deftrait1.cpp"], "a deleted destructor, asked by the traits"),
-("F379", "library/ccl_cpp_traits.pl", "!, N \== none, cpp_constructible(E, []).", "fail.", ["deftrait3.cpp"], "an array made of nothing, by its element"),
+("F379", "library/ccl_cpp_traits.pl", "!, N \\== none, cpp_constructible(E, []).", "fail.", ["deftrait3.cpp"], "an array made of nothing, by its element"),
 ("F380", "library/ccl_cpp_traits.pl", "cpp_nothrow_ctor(T0, Args) :- catch(ccl_resolve_type(T0, arr(_, E)), _, fail), !, cpp_nothrow_ctor(E, Args).", "%", ["deftrait1.cpp"], "an array's nothrow construction, its element's"),
 ("F381", "library/ccl_cpp_traits.pl", "\\+ cpp_inherited_ctor_gone(C, Qs0, I), ", "", ["deftrait2.cpp"], "an inherited constructor that a part deletes, asked by the traits"),
 ("F382", "library/ccl_cpp_traits.pl", "cpp_ctor_arity_fits(C, 0), cpp_default_ctor_exists(C) -> true", "cpp_ctor_arity_fits(C, 0) -> true", ["deftrait1.cpp"], "a default constructor's constraint, asked by the traits"),
 ("F383", "library/ccl_cpp_traits.pl", "Op == default -> ( cpp_class(C, cls(_, _, Ms, _, [], _)), (", "Op == default -> ( fail, cpp_class(C, cls(_, _, Ms, _, [], _)), (", ["deftrait1.cpp", "deftrait2.cpp"], "a defaulted default constructor over a base that has constructors, trivial"),
-("F384", "library/ccl_cpp_traits.pl", "!, N \== none, cpp_constructible(E, []).", "!, cpp_constructible(E, []).", ["deftrait3.cpp"], "an array of no bound, made of nothing"),
-]
-COPIES += [("F385", "library/ccl_cpp_overload.pl", "ccl_strip_quals(RA, RA1), ccl_strip_quals(RB, RB1), RA1 \\== RB1 ; true )", "RA \\== RB ; true )", ["enumconst1.cpp", "enumconst2.cpp", "enumconst3.cpp"], "a const object of a scoped enumeration, an argument")]
-COPIES += [
+("F384", "library/ccl_cpp_traits.pl", "!, N \\== none, cpp_constructible(E, []).", "!, cpp_constructible(E, []).", ["deftrait3.cpp"], "an array of no bound, made of nothing"),
+("F385", "library/ccl_cpp_overload.pl", "ccl_strip_quals(RA, RA1), ccl_strip_quals(RB, RB1), RA1 \\== RB1 ; true )", "RA \\== RB ; true )", ["enumconst1.cpp", "enumconst2.cpp", "enumconst3.cpp"], "a const object of a scoped enumeration, an argument"),
 ("F386", "library/ccl_cpp_stmt.pl", "cpp_fill_defaults(CName, [E], Args0), cpp_ref_args_of(CName, Args0, Args), S = expr", "cpp_fill_defaults(CName, [E], Args), S = expr", ["moveitem1.cpp", "moveitem3.cpp"], "an item's constructor's argument pass, `Pr p{std::move(c), 2};'"),
 ("F387", "library/ccl_cpp_expr.pl", "cpp_expr(Ctx, X, E) :- ( X = cond(_, _, _) ; X = comma(_, _) ), cpp_moved_cast(X, X1), !, cpp_expr(Ctx, X1, E).", "%", ["movecond1.cpp", "movecond3.cpp"], "a conditional of two moves"),
 ("F388", "library/ccl_cpp_stmt.pl", "cpp_moved_cast(comma(A, B), comma(A, B1)) :- !, cpp_moved_cast(B, B1).", "%", ["movecond1.cpp", "movecond2.cpp"], "a comma's move"),
 ("F389", "library/ccl_cpp_stmt.pl", "cpp_class_of_type(XT, _), \\+ cpp_holds_owners(XT), !.", "cpp_class_of_type(XT, _), !.", ["moveown1.cpp"], "a class that holds owners, whose move is the language's"),
 ("F390", "library/ccl_cpp_stmt.pl", ", \\+ ( ( I = cond(_, _, _) ; I = comma(_, _) ), cpp_xvalue_object(I) ), !,   % an xvalue's object itself", ", !,   % an xvalue's object itself", ["movecond2.cpp"], "a reference bound to a conditional's object"),
 ("F391", "library/ccl_cpp_expr.pl", "cpp_ret_arm(id(N), ccast(static, ref([], T), id(N))) :- atom(N), catch(ccl_type_of(id(N), T0), _, fail), T0 \\== unknown, ccl_unref(T0, T), !.", "%", ["retcond1.cpp", "trcount1.cpp"], "a returned conditional's local, copied"),
-("F392", "library/ccl_cpp_expr.pl", "cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E0), cpp_rhs_first(E0, E) ; E = assign('=', A1, B0) )", "cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E) ; E = assign('=', A1, B0) )", ["asgtemp1.cpp", "trcount1.cpp"], "a call's value assigned to an aggregate, destroyed"),
-]
-COPIES += [
 ("F393", "library/ccl_infer.pl", "( ccl_scalar_value_type(T) -> true ; ccl_decayed_item(T, ET) ), !.", "ccl_scalar_value_type(T), !.", ["elidefn4.c", "elidefn5.cpp"], "a function's and an array's name for an array member of pointers"),
 ("F394", "library/ccl_infer.pl", "( ccl_scalar_value_type(T) -> true ; catch(once(ccl_resolve_type(T, T1)), _, fail), ( T1 = fn(_, _, _) ; T1 = arr(_, _) ) ) ), !.", "ccl_scalar_value_type(T) ), !.", ["elidefn4.c", "elidefn5.cpp"], "a function's and an array's name for a record"),
 ("F395", "library/ccl_cpp_stmt.pl", "cpp_fn_valset(F) :- nb_getval('$cpp_in_lib', no), '$cpp_fn'(F, K1, Ps1, no, _)", "cpp_fn_valset(F) :- fail, '$cpp_fn'(F, K1, Ps1, no, _)", ["setdecl12.cpp"], "a set of functions that are declared alone"),
@@ -435,14 +391,10 @@ COPIES += [
 ("F416", "library/ccl_cpp_overload.pl", "\\+ ( member(K-(L2-_-_), Ks), cpp_cand_later(At, L, L2) ).", "\\+ ( member(K-(L2-_-_), Ks), L2 > L ).", ["setmisfit6.cpp"], "a candidate at its last declaration before the error"),
 ("F417", "library/ccl_check.pl", "memberchk(G, ['*', '^', '&']).", "memberchk(G, ['*', '^']).", ["setmisfit5.cpp"], "a reference to a function in the words, `double (&)(int)'"),
 ("F418", "library/ccl_driver.pl", "narrow_const/2, param_mismatch/3, ref_temp_bind/3, ref_unrelated_bind/3, too_few_args/2, too_few_args_at_least/2, too_many_args/2, too_many_args_at_most/2]), !.", "narrow_const/2]), !.", ["callptr3.cpp"], "a call's words in a template's instance at the body's line"),
-]
-COPIES += [
 ("F419", "library/ccl_cpp_deduce.pl", "( select(P-pack(Xs), B0, B1) -> true ; Xs = [], B1 = B0 ), cpp_drop_as(Xs, ATs, ATs1),", "Xs = [], B1 = B0, ATs1 = ATs,", ["packexpl1.cpp", "packexpl2.cpp"], "a pack's given elements"),
 ("F420", "library/ccl_cpp_expr.pl", "compound(X), X = typedef(N), compound(N) )), cpp_type_or_self(T1, U1),", "compound(X), X = typedef(N), compound(N) )), fail, cpp_type_or_self(T1, U1),", ["pathfn1.cpp"], "a function whose parameter's type is named by a path"),
 ("F421", "library/ccl_cpp_stmt.pl", "\\+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ),\n", "\\+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ), fail,\n", ["selfinit1.cpp"], "a local in its own initializer"),
-("F422", "library/ccl_cpp_expr.pl", "T2 = fn(_, _, _) -> T3 = ptr([], T2) ; T3 = T2 ), cpp_strip_top(T3, T), Args = [E1] ),", "T3 = T2 ), cpp_strip_top(T3, T), Args = [E1] ),", ["throwfn1.cpp"], "a function thrown"),
-]
-COPIES += [
+("F422", "library/ccl_cpp_expr.pl", "T2 = fn(_, _, _) -> T3 = ptr([], T2) ; T3 = T2 ), cpp_strip_top(T3, T), (", "T3 = T2 ), cpp_strip_top(T3, T), (", ["throwfn1.cpp"], "a function thrown"),
 ("F423", "library/ccl_cpp_overload.pl", "    -> cpp_del_note(K, S, [n(in(C, L), ['''', S, ''' has been explicitly marked deleted here'])]) ; true ).", "    -> true ; true ).", ["delnote1.cpp", "delnote5.cpp"], "`'N' has been explicitly marked deleted here'"),
 ("F424", "library/ccl_cpp_overload.pl", "cpp_del_note(K, N, [n(D, ['candidate function has been explicitly deleted'])|N3]).", "true.", ["delnote1.cpp", "delnote2.cpp"], "the notes of a deleted function that a call chose"),
 ("F425", "library/ccl_cpp_overload.pl", "cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(", "cpp_gone_note(K0, K, S, C) :- ( fail, atom(C), catch(", ["delnote3.cpp", "delnote4.cpp", "delnote7.cpp"], "why a special member is implicitly deleted"),
@@ -451,8 +403,6 @@ COPIES += [
 ("F428", "library/ccl_cpp_init.pl", "cpp_del_field(member(C, N, _)) :- nb_current(", "cpp_del_field(member(C, N, _)) :- fail, nb_current(", ["delnote5.cpp"], "`default constructed field'"),
 ("F429", "library/ccl_cpp_overload.pl", "\\+ '$cpp_del_line'(C, '$ctor', [P], _), '$cpp_sdecl_line'(C, ctor, P, L) ), Cs2),", "fail ), Cs2),", ["delnote6.cpp", "delnote8.cpp"], "a defaulted constructor among the candidates"),
 ("F430", "library/ccl_cpp_init.pl", "nb_setval('$cpp_line', L), ( cpp_ctor_part_fault(C, B, Inits, W) -> true", "( cpp_ctor_part_fault(C, B, Inits, W) -> true", ["delnote5.cpp", "delnote10.cpp"], "the constructor's line of a part's notes"),
-]
-COPIES += [
 ("F431", "library/ccl_cpp_deduce.pl", "cpp_typed_only(Name, M0, E) :- nonvar(E),", "cpp_typed_only(Name, M0, E) :- fail, nonvar(E),", ["uneval1.cpp", "uneval4.cpp"], "an instance typed alone in an unevaluated operand"),
 ("F432", "library/ccl_cpp_library.pl", "cpp_lazy_typed(Name, M0, M, E) :- nonvar(E),", "cpp_lazy_typed(Name, M0, M, E) :- fail, nonvar(E),", ["uneval1.cpp"], "a lazy member typed alone"),
 ("F433", "library/ccl_cpp_deduce.pl", "cpp_unev_units(Us, Us) :- \\+ '$cpp_unev'(_), !.", "cpp_unev_units(Us, Us) :- !.", ["uneval1.cpp", "uneval2.cpp", "uneval3.cpp"], "the instances that unevaluated operands alone ask"),
@@ -462,8 +412,6 @@ COPIES += [
 ("F437", "library/ccl_syntax.pl", "( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) )", "ccl_uneval_cpp(E, L, S0)", ["uneval8.cpp"], "typeid's words of a class"),
 ("F438", "library/ccl_cpp.pl", "cpp_note_after(W0, N, W) :- ( W0", "cpp_note_after(W0, _, W0) :- !.\ncpp_note_after(W0, N, W) :- ( W0", ["aggnote1.cpp"], "`in implicit initialization of field'"),
 ("F439", "library/ccl_cpp.pl", "W = with_notes(ref_member_uninit(A), [n(member(C, N), ['uninitialized reference member is here'])]), Rest = []", "W = ref_member_uninit(A), Rest = []", ["aggnote1.cpp"], "`uninitialized reference member is here'"),
-]
-COPIES += [
 ("F440", "library/ccl_cpp_library.pl", "( nb_getval('$cpp_in_lib', no), cpp_lib_frame_of(Fs), \\+ (", "( fail, cpp_lib_frame_of(Fs), \\+ (", ["libword1.cpp", "libword2.cpp"], "the road of an error out of the library's bodies"),
 ("F441", "library/ccl_driver.pl", "dr_lib_made(W, Name, L, at(H, L, Ns, none)) :- W \\=", "dr_lib_made(W, Name, L, at(H, L, Ns, none)) :- fail, W \\=", ["libword5.cpp"], "the lowering's error in a library's instance"),
 ("F442", "library/ccl_cpp_library.pl", "nb_current('$cpp_lib_opnds', o(Op, Ts)), catch(", "nb_current('$cpp_lib_opnds', o(Op, Ts)), fail, catch(", ["libword5.cpp"], "an operator's operands in a library's body"),
@@ -479,19 +427,13 @@ COPIES += [
 ("F452", "library/ccl_cpp_overload.pl", "cpp_scopes_off(BS0, BS),", "BS = BS0,", ["delnote12.cpp"], "a base class's name in the reason"),
 ("F453", "library/ccl_driver.pl", "( dr_nested_off(Rest, 0, Rest1), dr_member_decl(Rest1, N, none, L) -> true ;", "( fail -> true ;", ["delnote12.cpp"], "a member's line past a nested class"),
 ("F454", "library/ccl_cpp.pl", "( I = init(_), cpp_agg_parts(Cls, Ds, _),", "( I = init(_), fail, cpp_agg_parts(Cls, Ds, _),", ["delnote12.cpp"], "an aggregate's braces ask each member's destructor"),
-]
-COPIES += [
 ("F455", "library/ccl_cpp_expr.pl", "( As = [A|_], catch(cpp_ce_arg_text(A, AT), _, fail) -> true ; AT = none )", "AT = none", ["fmtbad1.cpp"], "the argument of a consteval constructor template in its words"),
-]
-COPIES += [
 ("F456", "library/ccl_cpp_stmt.pl", "cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- '$cpp_mt'(", "cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- fail, '$cpp_mt'(", ["mtarget1.cpp", "mtarget2.cpp"], "a member template's instance for a target"),
 ("F457", "library/ccl_cpp_stmt.pl", "cpp_method_ret_other(C, Ms, N, Ps0, T0) :- nb_getval(", "cpp_method_ret_other(C, Ms, N, Ps0, T0) :- fail, nb_getval(", ["mtarget4.cpp"], "a class's function of another result"),
 ("F458", "library/ccl_cpp.pl", "    ;   cpp_auto_set(I) -> W = set_auto(N, S) ).", "    ;   fail, cpp_auto_set(I) -> W = set_auto(N, S) ).", ["mtarget3.cpp", "mtarget4.cpp"], "auto over an overload set"),
 ("F459", "library/ccl_cpp_init.pl", "cpp_set_misfit(E, T, W) :- ( E = addr(E1) -> true ; E1 = E ), nonvar(E1), ( E1 = '$staticfn'(C, N), K = static,", "cpp_set_misfit(E, T, W) :- fail, ( E = addr(E1) -> true ; E1 = E ), nonvar(E1), ( E1 = '$staticfn'(C, N), K = static,", ["mtarget3.cpp", "mtarget4.cpp"], "a class's set that has none of the target's type"),
 ("F460", "library/ccl_ir.pl", "ir_expr_('$staticfn'(C, N), _, _, _) :- cpp_class_unresolved(C, N, W), !, ir_fail(W).", "ir_expr_('$staticfn'(C, N), _, _, _) :- fail, cpp_class_unresolved(C, N, W), !, ir_fail(W).", ["mtarget3.cpp", "mtarget4.cpp"], "a class's set that nothing chooses among"),
 ("F461", "library/ccl_cpp_template.pl", "catch(cpp_type(Ret, T), _, fail), \\+ cpp_same_type(T, R), !, fail.", "catch(cpp_type(Ret, T), _, fail), T == none, \\+ cpp_same_type(T, R), !, fail.", ["mtarget4.cpp"], "a template's result that names no parameter"),
-]
-COPIES += [
 ("F462", "library/ccl_cpp.pl", "cpp_item(I0, Out) :- cpp_ool_default(I0, I), !, cpp_item(I, Out).", "cpp_item(I0, Out) :- fail, cpp_ool_default(I0, I), !, cpp_item(I, Out).", ["ooldef1.cpp", "ooldef2.cpp", "ooldef3.cpp"], "a member defaulted out of its class"),
 ("F463", "library/ccl_syntax.pl", "S = [tok(p, '=', _), tok(kw, default, _), tok(p, ';', _)|_],", "S = [tok(p, '=', _), tok(kw, nothing, _), tok(p, ';', _)|_],", ["ooldef1.cpp", "ooldef2.cpp"], "an operator defaulted out of its class is a definition"),
 ("F464", "library/ccl_cpp_overload.pl", "cpp_ool_gone(L, C, K) :- nb_getval('$cpp_in_lib', no),", "cpp_ool_gone(L, C, K) :- fail, nb_getval('$cpp_in_lib', no),", ["ooldef3.cpp", "inacc1.cpp"], "one that its parts delete"),
@@ -521,9 +463,42 @@ COPIES += [
 ("F488", "library/ccl_cpp_stmt.pl", "cpp_if_cond(Ctx, L, C, C2) :- cpp_expr_temps('$cond'(Ctx), C, Cb, Ts),", "cpp_if_cond(Ctx, L, C, C2) :- cpp_expr_temps(Ctx, C, C9, Ts), cpp_cond_bool(C9, Cb),", ["optemp5.cpp"], "an if's conversion is of its condition"),
 ("F489", "library/ccl_cpp_deduce.pl", "cpp_own_rvalue(A) :- nb_getval('$cpp_in_lib', no),", "cpp_own_rvalue(A) :- fail, nb_getval('$cpp_in_lib', no),", ["refrank1.cpp", "refrank2.cpp"], "an rvalue prefers T &&"),
 ("F490", "library/ccl_cpp_deduce.pl", " ; T = arr(_, E), cpp_const_ref_to([], E) ).", " ).", ["refrank3.cpp"], "a reference to an array of const elements"),
-("F491", "library/ccl_cpp_expr.pl", "cpp_addr_op_there :- ( nb_current(", "cpp_addr_op_there :- fail, ( nb_current(", ["addrop1.cpp", "addrop2.cpp"], "a class's own unary &"),
-("F492", "library/ccl_cpp_expr.pl", "nb_current('$cpp_addr_op', yes), ccl_declared(F, fn(_, [param(_, P0)|_], _)), P0 == this, !,", "fail, ccl_declared(F, fn(_, [param(_, P0)|_], _)), P0 == this, !,", ["addrop2.cpp"], "a member function's object that the desugaring wrote"),
-("F493", "library/ccl_cpp.pl", "cpp_global_elems_const(N, base(Q, _), T, EC, no, Es, I) :- is_list(Q),", "cpp_global_elems_const(N, base(Q, _), T, EC, no, Es, I) :- fail, is_list(Q),", ["constarr1.cpp", "constarr2.cpp"], "a constant array of objects"),
-("F494", "library/ccl_cpp_init.pl", "cpp_walked_temps(X, '$cpp_walked'(X)) :- X = stmt_expr(", "cpp_walked_temps(X, '$cpp_walked'(X)) :- fail, X = stmt_expr(", ["globtemp1.cpp", "globtemp2.cpp"], "a global's initializer walked once"),
 ("F495", "library/ccl_cpp_eval.pl", "cpp_eval_case(gnu_range(A, B), Env, V) :- !,", "cpp_eval_case(gnu_range(A, B), Env, V) :- !, fail,", ["caserange1.cpp"], "GNU's case range in a constant"),
+("F496", "library/ccl_cpp_expr.pl", "cpp_list_target(T, _) :- cpp_plain_record(T), !.", "cpp_list_target(T, _) :- fail, cpp_plain_record(T), !.", ["listassign1.cpp", "listassign2.cpp"], "a braced list assigned to a plain struct"),
+("F497", "library/ccl_cpp_expr.pl", "member(item([_|_], _), Items), catch(cpp_class_of_type(T, C), _, fail), cpp_aggregate_class(C), !.", "fail, member(item([_|_], _), Items), catch(cpp_class_of_type(T, C), _, fail), cpp_aggregate_class(C), !.", ["listassign3.cpp"], "one with designators to an aggregate class"),
+("F498", "library/ccl_cpp_expr.pl", "length(MTs, N), length(Vs, K), K > N, \\+ (", "length(MTs, N), length(Vs, K), K > N, fail, \\+ (", ["listassign2.cpp"], "more items than the members"),
+("F499", "library/ccl_cpp_expr.pl", "cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), cpp_plain_record(T),", "cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- fail, Vs = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), cpp_plain_record(T),", ["listassign2.cpp"], "a plain struct's braced temporary by a declaration's words"),
+("F500", "library/ccl_cpp_lambda.pl", "cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- nb_getval(", "cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- fail, nb_getval(", ["lamcap1.cpp"], "a local that a lambda captures not"),
+("F501", "library/ccl_cpp_lambda.pl", "memberchk(N, Ns), \\+ cpp_constant_reads(N, P).", "memberchk(N, Ns).", ["lamcap1.cpp"], "a constant's address, each use its own"),
+("F502", "library/ccl_cpp_lambda.pl", "( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),", "Lm1 = Lm, Cs = Cs, L = L,", ["lamcap1.cpp"], "the innermost lambda that captures it not"),
+("F503", "library/ccl_cpp_lambda.pl", "\\+ memberchk(N, Es), \\+ memberchk(N, Is) ), Ns)", "\\+ memberchk(N, Es) ), Ns)", ["lamcap1.cpp"], "an init-capture of the name in an inner lambda"),
+("F504", "library/ccl_cpp_lambda.pl", "memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, decltype, typeid, noexcept, requires, class]),", "memberchk(F, [class]),", ["lamcap1.cpp"], "an unevaluated operand"),
+("F505", "library/ccl_cpp_lambda.pl", "\\+ ( K == value, memberchk(cap(this), Caps), \\+ ccl_std_at_least(20) )", "\\+ K == none", ["lamcap1.cpp"], "`default capture by value' beside [this]"),
+("F506", "library/ccl_cpp_lambda.pl", "( Sto == extern -> true ; T = fn(_, _, _) ), !.", "fail, ( Sto == extern -> true ; T = fn(_, _, _) ), !.", ["lamcap3.cpp"], "a block's function and extern object in a lambda"),
+("F507", "library/ccl_cpp_lambda.pl", "declaration(0, none, B, [var(N, T, I)])) :- T = ref(_, _),", "declaration(0, none, B, [var(N, T, I)])) :- fail, T = ref(_, _),", ["lamcap2.cpp", "lamcap3.cpp"], "a reference to static storage in a lambda"),
+("F508", "library/ccl_cpp_lambda.pl", "-> cpp_block_decl_all(D1, D) ; fail ).", "-> cpp_block_decl_all(D1, D), fail ; fail ).", ["lamcap2.cpp"], "... the static local that it is bound to"),
+("F509", "library/ccl_cpp_lambda.pl", "cpp_static_lvalue(_, scoped(P, N)) :- !,", "cpp_static_lvalue(_, scoped(P, N)) :- !, fail,", ["lamcap3.cpp"], "... a namespace's function"),
+("F510", "library/ccl_cpp_lambda.pl", "-> true ; atom(Ctx), Ctx \\== none, catch(cpp_static_use(Ctx, G, _), _, fail) ) )", "-> true ; fail ) )", ["lamcap3.cpp"], "... a class's static member"),
+("F511", "library/ccl_cpp_lambda.pl", "cpp_ret_fault(E) :- E \\= refused(_, _), ck_sub_term(", "cpp_ret_fault(E) :- fail, E \\= refused(_, _), ck_sub_term(", ["lamret1.cpp"], "a lambda's return that names nothing"),
+("F512", "library/ccl_cpp_lambda.pl", "cpp_ret_fault(refused(W, Wh)) :- nonvar(W), !,", "cpp_ret_fault(refused(W, Wh)) :- fail, nonvar(W), !,", ["lamret1.cpp"], "a lambda's return that the walk refused"),
+("F513", "library/ccl_cpp_lambda.pl", "cpp_ret_fault(member(X, M)) :- atom(M),", "cpp_ret_fault(member(X, M)) :- fail, atom(M),", ["lamret1.cpp"], "a lambda's return of a member that is not there"),
+("F514", "library/ccl_cpp_lambda.pl", "( Lhs = id(_) -> W = N ; W = m(N) )", "W = N", ["lamret1.cpp"], "a member of a captured copy"),
+("F515", "library/ccl_cpp_expr.pl", "cpp_no_member_named(C, N) :- (", "cpp_no_member_named(C, N) :- fail, ! ; (", ["lamret1.cpp"], "a member that the class has not, by a path"),
+("F516", "library/ccl_cpp_expr.pl", "cpp_named_cast_check(K, T, X) :- nb_getval(", "cpp_named_cast_check(K, T, X) :- fail, nb_getval(", ["castwords1.cpp", "castwords2.cpp", "castwords3.cpp", "castwords4.cpp", "castwords5.cpp"], "the pairs of a named cast"),
+("F517", "library/ccl_cpp_expr.pl", "cpp_cast_drops(P0, Q0), F = quals ;", "fail, cpp_cast_drops(P0, Q0), F = quals ;", ["castwords1.cpp"], "a reinterpret_cast that casts away qualifiers"),
+("F518", "library/ccl_cpp_expr.pl", "\\+ ( KA == ptr, cpp_cast_similar(T, A) ).", "\\+ KA == ptr.", ["castwords4.cpp"], "a const_cast to another type"),
+("F519", "library/ccl_cpp_expr.pl", "\\+ cpp_arg_lvalue(X), \\+ cpp_xvalue_object(X) -> ir_type_aka(T, B), W = named_cast_rvalue(K, B)", "fail -> ir_type_aka(T, B), W = named_cast_rvalue(K, B)", ["castwords4.cpp", "castwords5.cpp"], "a named cast of an rvalue to a reference"),
+("F520", "library/ccl_cpp_expr.pl", "KA == ptr, W = fp_ptr_cast(K, SA, B) ).", "fail ).", ["castwords3.cpp"], "a pointer cast to a scoped enumeration"),
+("F521", "library/ccl_cpp_expr.pl", "cpp_no_place(A) -> cpp_refuse_stmt(not_assignable) ;", "fail -> cpp_refuse_stmt(not_assignable) ;", ["noplace1.cpp"], "a prvalue assigned"),
+("F522", "library/ccl_cpp_virtual.pl", "cpp_not_polymorphic(S) :- (", "cpp_not_polymorphic(S) :- true ; (", ["dynpoly1.cpp"], "a downcast of a class with no virtual function"),
+("F523", "library/ccl_cpp_expr.pl", "( cpp_term_calls(A) -> A1 = A ; A1 = cast(base([], [void]), comma(A, int(0))) ).", "cpp_term_calls(A), A1 = A.", ["elidelocal2.cpp"], "a comma's prvalue after an operand that calls nothing"),
+("F524", "library/ccl_cpp_expr.pl", "( cpp_term_calls(A) -> A1 = A ; A1 = cast(base([], [void]), comma(A, int(0))) ).", "A1 = A.", ["elidelocal3.cpp"], "... the operand's own word"),
+("F525", "library/ccl_cpp_stmt.pl", "cpp_elided_piece(declaration(L0, Sto, B, [var(N, T, E)]), L, [declaration(L0, Sto, B, [var(N, T, none)])|Is]) :- memberchk(", "cpp_elided_piece(declaration(L0, Sto, B, [var(N, T, E)]), L, [declaration(L0, Sto, B, [var(N, T, none)])|Is]) :- fail, memberchk(", ["elidelocal1.cpp", "elidelocal4.cpp"], "a local that a prvalue makes"),
+("F526", "library/ccl_cpp_stmt.pl", "cpp_elided_made(cond(C, A0, B0), N, [cond(C, A, B)]) :- cpp_elided_made(", "cpp_elided_made(cond(C, A0, B0), N, [cond(C, A, B)]) :- fail, cpp_elided_made(", ["elidelocal4.cpp"], "... a conditional's arm"),
+("F527", "library/ccl_cpp_stmt.pl", "cpp_prvalue_init(T0, I, ctor(As)), As = [_|_], !, cpp_decl_pieces(Ctx, L, static, B,", "fail, cpp_prvalue_init(T0, I, ctor(As)), As = [_|_], !, cpp_decl_pieces(Ctx, L, static, B,", ["elidelocal1.cpp"], "... a static local's"),
+("F528", "library/ccl_driver.pl", "dr_note_place(local(N, L1), F, L) :- dr_file_tokens(F, Ts), (", "dr_note_place(local(N, L1), F, L) :- fail, dr_file_tokens(F, Ts), (", ["lamcap1.cpp"], "the declaration of a local that a line sees"),
+("F529", "library/ccl_cpp_class.pl", "( ( nb_current('$cpp_base_ctor', B9), memberchk(B9, [yes, field]) ; nb_current('$cpp_implicit_ctor', yes) ) -> true ;", "( fail -> true ;", ["inacc1.cpp", "inacc2.cpp"], "a part's constructor out of reach has the constructor's words"),
+("F530", "library/ccl_recover.pl", "cpp_rc_noted(A0) :- atom(A0), (", "cpp_rc_noted(A0) :- fail, atom(A0), (", ["inacc4.cpp", "inacc6.cpp"], "a deleted special member's notes once"),
+("F531", "library/ccl_cpp_init.pl", "    ;   cpp_walked_temps(I, I9), cpp_fold_ctor_value(T, C, I9, I1) ).", "    ;   cpp_fold_ctor_value(T, C, I, I1) ).", ["globtemp1.cpp", "globtemp2.cpp"], "a global's initializer walked once"),
+("F532", "library/ccl_recover.pl", "uncaptured(N, K), [_, n(LL, _)|Ns])), where(_, line(L))), uc(N, K, L, LL, Ns)).", "uncaptured(N, K), [_, n(LL, _)|Ns])), where(_, line(L))), uc(N, K, L, LL, Ns)) :- fail.", ["lamcap1.cpp"], "a use said once in a lambda whose body is walked twice"),
 ]

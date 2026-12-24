@@ -462,5 +462,13 @@
  "H127": {
   "s": "done",
   "why": "found: the value of a cast to a reference that reinterprets its operand (ir_reint_value/3)"
+ },
+ "H128": {
+  "s": "done",
+  "why": "found: the own fields of the elements that a pointer reaches (ck_hs_place/3), what a freed array's elements hold (ck_gv_put/4)"
+ },
+ "H129": {
+  "s": "done",
+  "why": "found: the block that realloc could not grow, by an own result's null test (ck_ra_note/5)"
  }
 }

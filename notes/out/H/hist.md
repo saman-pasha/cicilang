@@ -159,3 +159,12 @@ pushed: a later function's name had the type of a local of the walked one, and `
 bytes, and the vector stored `ab` as the pointer. It is so in main 1.6.212 too: `const char *const &r = b; printf("%s", r);`. The array converts first and the reference binds a temporary pointer (`ir_ref_to/3`, `ir_array_operand/1`), a
 conditional of two arrays of different lengths too. Beside it, `(int &)f` and `reinterpret_cast<int &>(f)` over a float, read as values, were the float's value converted, `(int &)a` over an array was refused, and `reinterpret_cast<int &>(d)`
 over an object with an `operator int()` called it: the value is read from the operand's bytes (`ir_reint_value/3`).
+
+**The own fields of the elements that a pointer reaches (found, not in the list; the Not done text of the paragraph above asked for it).** Beside `v[1].a`, which was not followed, stood four faults of main 1.6.212: `char *b = v[1].a; rel(&v[1]); puts(b);`
+over an owner v read a freed block with no word, and so did `struct S *p = &g[1]; char *b = p->a; free(g[1].a); puts(b)` over a static array; over a plain `struct S *v` a field freed twice and read after its free was built; and `free(v[i].a)` over
+an owner, C's own way to free a table of records, was `a borrow consumed: 'v'`, as was `t->v[i].a`. Each such field is a slot now, as an own array's element is: a free, a move, `realloc` and an own parameter take it and leave it null, a local
+that holds its value ends with it, and what a freed array's elements were given is `owner leaked: 'v[1].a'`. `struct S t = move(v[i]);` takes an element whole. The rule was held to 960 random programs of arrays, holders, pointers to elements,
+borrows, functions, whole moves and swaps (`fuzz_heap.py`, each run by clang under AddressSanitizer): of 400 with no fault in them 393 are taken; of 560 with faults none is taken that frees twice or reads a freed block, and 70 are that lose memory by an index
+that is no number, which the check does not follow (Not done).
+
+**`own int *w = realloc(b->d, n); if (!w) return; b->d = w;` (found beside it)** was refused, `b->d` taken for lost where realloc failed; the null test of the result finds the old block its owner's still.
