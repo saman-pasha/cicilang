@@ -232,3 +232,4 @@ convfix|w|convfix1.cpp|-ferror-limit=0
 convfix|w|convfix2.c|-ferror-limit=0
 stmterrs|w|memberbase1.cpp|-ferror-limit=0
 stmterrs|w|ginitmember1.cpp|-ferror-limit=0
+tmplbody|w|tmplbody2.cpp|-ferror-limit=0

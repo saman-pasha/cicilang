@@ -99,11 +99,13 @@ ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current(
      ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 %% ... AN ERROR OF A STATEMENT THAT DEPENDS ON NO PARAMETER OF ITS TEMPLATE IS THE TEMPLATE'S OWN TEXT'S (1.6.214; [temp.res.general]/6; cpp_rc_ndst/4): `return s->zz;'
 %% of a class template's member said it under each instance, with the note of what asked it; clang++ says it once, where the text stands, with none
-ir_rc_ndst_out(Ws0, Ws) :- ( ccl_lang(cpp), catch('$cpp_ndst'(_, _, _), _, fail) -> ir_rc_ndst_walk(Ws0, 0, [], Ws1, Os), ( Os == [] -> Ws = Ws0 ; ir_tdef_among(Os, Ws1, Ws) ) ; Ws = Ws0 ).
+ir_rc_ndst_out(Ws0, Ws) :- ( ccl_lang(cpp), catch('$cpp_ndst'(_, _, _), _, fail) -> ir_rc_ndst_walk(Ws0, 0, [], Ws1, Os), ( Os == [] -> Ws = Ws0 ; ir_rc_ndst_put(Os, Ws1, Ws) ) ; Ws = Ws0 ).
+ir_rc_ndst_put([], Ws, Ws).   % before the instances, which clang++ makes at the unit's end
+ir_rc_ndst_put([S|Ss], Ws0, Ws) :- S = w(_, _, L), ( append(Pre, [W|Post], Ws0), W = w(W0, _, L1), ( W0 = '$inst'(on(_, _)) ; integer(L1), L1 > L ) -> append(Pre, [S, W|Post], Ws1) ; append(Ws0, [S], Ws1) ), ir_rc_ndst_put(Ss, Ws1, Ws).
 ir_rc_ndst_walk([], _, Os, [], Rs) :- reverse(Os, Rs).
 ir_rc_ndst_walk([W|Ws], D, Os0, Out, Os) :-
     (   W = w('$inst'(X), _, _) -> ( X == off -> D1 is D - 1 ; D1 is D + 1 ), Out = [W|Out1], Os1 = Os0
-    ;   D1 = D, D > 0, W = w(err(error(not_lowered(N), _), _), P, L), ir_rc_ndst_names(N, L) -> Out = Out1, ( member(w(err(error(not_lowered(N1), _), _), P1, L1), Os0), N1 == N, P1 == P, L1 == L -> Os1 = Os0 ; Os1 = [W|Os0] )
+    ;   D1 = D, D > 0, W = w(err(error(not_lowered(N), where(_, Ln)), Nt), P, L), ir_rc_ndst_names(N, L) -> Out = Out1, W1 = w(err(error(not_lowered(N), where(file, Ln)), Nt), P, L), ( member(w(err(error(not_lowered(N1), _), _), P1, L1), Os0), N1 == N, P1 == P, L1 == L -> Os1 = Os0 ; Os1 = [W1|Os0] )
     ;   D1 = D, Out = [W|Out1], Os1 = Os0 ), ir_rc_ndst_walk(Ws, D1, Os1, Out1, Os).
 ir_rc_ndst_names(member_ref_none(N, _), L) :- atom(N), '$cpp_ndst'(L, X, _), ck_sub_term(Y, X), compound(Y), ( Y = member(_, M) ; Y = arrow(_, M) ), M == N, !.
 ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ), !.
@@ -1139,7 +1141,8 @@ cpp_rc_inst(_, G) :- call(G).
 %% of the unit at the template's place
 cpp_rc_ndsts(Units) :- nb_setval('$cpp_rc_defs', []), ( ir_rc_on -> forall(( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, _, _, Ps, R, Body, Dep0, _) ), ( catch(cpp_rc_ndst(Ps, R, Body, Dep0), _, true) -> true ; true )) ; true ).
 cpp_rc_ndst(Ps, R, Body, Dep0) :- cpp_tdef_params(Ps, Dep0, _, Dep), ( ( cpp_tdef_dep(R, Dep) ; ck_sub_term(auto, R) ) -> Rd = yes ; Rd = no ), cpp_tdef_s(Body, k(void), Dep, B, _, _, []),
-    forall(( ck_sub_term(S, B), compound(S), cpp_rc_ndst_of(S, L, X, Rd, D) ), assertz('$cpp_ndst'(L, X, D))).
+    forall(( ck_sub_term(S, B), compound(S), cpp_rc_ndst_of(S, L, X, Rd, D) ), assertz('$cpp_ndst'(L, X, D))),
+    forall(( ck_sub_term(S1, Body), compound(S1), ( S1 = expr(L1, X1) ; S1 = return(L1, X1) ; S1 = declaration(L1, _, _, X1) ), integer(L1), ck_sub_term(Y, X1), compound(Y), ( Y = member(O, M) ; Y = arrow(O, M) ), atom(M), O \== this, O \== id(this), \+ cpp_tdef_dep(O, Dep) ), assertz('$cpp_ndst'(L1, Y, sub))).   % ... and a member's object that does not, in one that does (1.6.214)
 cpp_rc_ndst_of(expr(L, cast(base([], [void]), E)), L, E, Rd, Rd).
 cpp_rc_ndst_of(expr(L, E), L, expr(L, E), _, no).
 cpp_rc_ndst_of(declaration(L, _, _, Vs), L, V, _, no) :- member(V, Vs), V = var(_, _, I), I \== none.
