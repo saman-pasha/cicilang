@@ -113,3 +113,7 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 **C++'s deprecated names of one call.** `of(old)` says old's word before of's, as clang's overload resolution has it, over 26 forms of a use; `sizeof(old)`, `decltype(old)`, `noexcept(old)` and `alignof(old)` of a deprecated object said none.
 
 **A statement that begins with a qualified name.** Found by those probes: `O::p * k;` over a static member of a class with an `operator*` was refused, a valid program, the statement read as a declaration (since 1.6.195 at least); `n::x * k;` was `redefinition of 'k'`.
+
+**Conversions of a base (found by the class rules' probes).** `S &r = d;` and `f(d)` of `void f(S &)` over a class whose base has `operator S &` were refused; an inherited conversion template handed the object's own bytes; `S s(b);` of a plain S and a class with `operator S` was `no matching constructor`: valid programs, of 1.6.195 too. And `fp(3)` through a `void (*fp)(int &)` built, the function writing into the temporary.
+
+**Faults of this area's own that the nets found.** `__attribute__((packed)) struct A { ... };` said `'packed' attribute ignored` beside its right word (since 1.6.208), `S &r = T();` lost clang's `a temporary of type 'T'` for the hours of this round, and `fp == p` over a void pointer was refused by this step's own rule until its probe.

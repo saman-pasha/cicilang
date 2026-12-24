@@ -398,3 +398,13 @@ COPIES += [
 ("F383", "library/ccl_cpp_traits.pl", "Op == default -> ( cpp_class(C, cls(_, _, Ms, _, [], _)), (", "Op == default -> ( fail, cpp_class(C, cls(_, _, Ms, _, [], _)), (", ["deftrait1.cpp", "deftrait2.cpp"], "a defaulted default constructor over a base that has constructors, trivial"),
 ("F384", "library/ccl_cpp_traits.pl", "!, N \== none, cpp_constructible(E, []).", "!, cpp_constructible(E, []).", ["deftrait3.cpp"], "an array of no bound, made of nothing"),
 ]
+COPIES += [("F385", "library/ccl_cpp_overload.pl", "ccl_strip_quals(RA, RA1), ccl_strip_quals(RB, RB1), RA1 \\== RB1 ; true )", "RA \\== RB ; true )", ["enumconst1.cpp", "enumconst2.cpp", "enumconst3.cpp"], "a const object of a scoped enumeration, an argument")]
+COPIES += [
+("F386", "library/ccl_cpp_stmt.pl", "cpp_fill_defaults(CName, [E], Args0), cpp_ref_args_of(CName, Args0, Args), S = expr", "cpp_fill_defaults(CName, [E], Args), S = expr", ["moveitem1.cpp", "moveitem3.cpp"], "an item's constructor's argument pass, `Pr p{std::move(c), 2};'"),
+("F387", "library/ccl_cpp_expr.pl", "cpp_expr(Ctx, X, E) :- ( X = cond(_, _, _) ; X = comma(_, _) ), cpp_moved_cast(X, X1), !, cpp_expr(Ctx, X1, E).", "%", ["movecond1.cpp", "movecond3.cpp"], "a conditional of two moves"),
+("F388", "library/ccl_cpp_stmt.pl", "cpp_moved_cast(comma(A, B), comma(A, B1)) :- !, cpp_moved_cast(B, B1).", "%", ["movecond1.cpp", "movecond2.cpp"], "a comma's move"),
+("F389", "library/ccl_cpp_stmt.pl", "cpp_class_of_type(XT, _), \\+ cpp_holds_owners(XT), !.", "cpp_class_of_type(XT, _), !.", ["moveown1.cpp"], "a class that holds owners, whose move is the language's"),
+("F390", "library/ccl_cpp_stmt.pl", ", \\+ ( ( I = cond(_, _, _) ; I = comma(_, _) ), cpp_xvalue_object(I) ), !,   % an xvalue's object itself", ", !,   % an xvalue's object itself", ["movecond2.cpp"], "a reference bound to a conditional's object"),
+("F391", "library/ccl_cpp_expr.pl", "cpp_ret_arm(id(N), ccast(static, ref([], T), id(N))) :- atom(N), catch(ccl_type_of(id(N), T0), _, fail), T0 \\== unknown, ccl_unref(T0, T), !.", "%", ["retcond1.cpp", "trcount1.cpp"], "a returned conditional's local, copied"),
+("F392", "library/ccl_cpp_expr.pl", "cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E0), cpp_rhs_first(E0, E) ; E = assign('=', A1, B0) )", "cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E) ; E = assign('=', A1, B0) )", ["asgtemp1.cpp", "trcount1.cpp"], "a call's value assigned to an aggregate, destroyed"),
+]

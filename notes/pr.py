@@ -32,13 +32,26 @@ def env(tree):
              PATH=P + '/.ci-bin:' + e['PATH'], HOME=tree.rstrip('/') + '.home')
     e.pop('COCOLOG_LIBRARY', None); os.makedirs(e['HOME'], exist_ok=True); return e
 def lim(): resource.setrlimit(resource.RLIMIT_AS, (2800 << 20, 2800 << 20)); os.setsid()
+def tree(pid):   # kills a run and what it started: a C++ build's processes for its headers have sessions of their own, and a kill of the group left them on the box for half an hour (24 December)
+    r = {}
+    for l in subprocess.run(['ps', '-eo', 'pid,ppid,args'], capture_output=True, text=True).stdout.split('\n')[1:]:
+        f = l.split(None, 2)
+        if len(f) == 3: r.setdefault(int(f[1]), []).append(int(f[0]))
+        if len(f) == 3 and f[1] == '1' and 'ccl_drive_header(' in f[2] and 'cocolog' in f[2].split()[0]:   # one whose build is dead
+            try: os.kill(int(f[0]), 9)
+            except OSError: pass
+    L = [pid]
+    for q in L: L += r.get(q, [])
+    for q in L:
+        try: os.kill(q, 9)
+        except OSError: pass
 def run(cmd, cwd, e, t, limited=True):
     f = slot()
     try:
         p = subprocess.Popen(cmd, cwd=cwd, env=e, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, preexec_fn=lim if limited else os.setsid)
         try: o, _ = p.communicate(timeout=t); return p.returncode, o.decode('utf-8', 'replace')
         except subprocess.TimeoutExpired:
-            os.killpg(p.pid, 9); o, _ = p.communicate(); return 'TIMEOUT %ss' % t, o.decode('utf-8', 'replace')
+            tree(p.pid); o, _ = p.communicate(); return 'TIMEOUT %ss' % t, o.decode('utf-8', 'replace')
     finally: f.close()
 def words(o):
     r = []
@@ -68,6 +81,9 @@ def one(tree, f, o):
     return f, a, m
 def behind(tree):   # the main session's word where a tree holds many commits that the trunk has not: a late merge is a hard merge
     if not re.search(r'/wt/[A-K]$', tree): return
+    w = S + '/tmp/word.' + tree[-1]   # a word of the main session to one area, said once
+    try: t = open(w).read(); os.unlink(w); print('MAIN SESSION:', t.strip())
+    except OSError: pass
     try:
         g = S + '/trunk.git'; h = subprocess.run(['git', '-C', g, 'rev-parse', 'main'], timeout=20, capture_output=True, text=True).stdout.strip()
         n = int(subprocess.run(['git', '-C', tree, 'rev-list', '--count', '--no-merges', h + '..HEAD'], timeout=20, capture_output=True, text=True, env=dict(os.environ, GIT_ALTERNATE_OBJECT_DIRECTORIES=g + '/objects')).stdout or 0)

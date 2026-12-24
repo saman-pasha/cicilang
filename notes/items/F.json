@@ -1744,5 +1744,19 @@
   "code": "",
   "cluster": "leaves211",
   "note": "`template <class T> typename T::type f(T a)` beside `int f(int)` (RULES.md, Not done, WHAT 1.6.211 LEAVES has the words; files that begin with test/ are in the tree)"
+ },
+ {
+  "id": "F213",
+  "line": 0,
+  "title": "an overload set of a program's function and a library header's of C linkage that does not fit its target: the header's candidate has no note (string.h:407), and the wanted type's typedef is said where clang says 'unsigned long (char)'",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "S",
+  "files": [
+   "F213.cpp"
+  ],
+  "code": "ccl_cpp_init.pl cpp_set_notes/3 (cpp_c_decl/3 gives the header's), cpp_set_misfit/3's ir_type_aka",
+  "cluster": "sets",
+  "note": "Probe python3 pr.py TREE items/F/F213.cpp"
  }
 ]

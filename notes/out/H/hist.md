@@ -130,3 +130,10 @@ clang++ in seven lines in main 1.6.212. They have the flags and the cleanups tha
 
 **A pointer into a temporary (found, not in the list).** `const char *s = std::string(t).c_str(); std::puts(s);` was built and read freed memory; it is `use of a borrow after its owner was consumed: 's' in borrowed_from('a temporary')`.
 The library's members that give a place in the object itself are asked, and no class of the program: its `get` may give a pointer that it does not own.
+
+**A field that a constructor leaves null, and `delete[]` over a class that owns (found, not in the list).** `Node(int x) : v(x), next(nullptr) {}` and `k = new Node(1); k->next = move(head);` was `owner overwritten while live:
+'k->next'`: each own field was live after any constructor. A field whose every store in the constructor is a null, where `this` stands before members alone, is null after it (`ck_note_ctor_nulls/1`); a constructor that may fill it, or hands
+the object to another member function, is refused as before. `~Rows() { delete[] d; }` over a class whose destructor frees its own field was `owner leaked: '$del->v'`.
+
+**Two slips of this area's earlier stages, mended.** `cpp_ref_related/2` stood in two files, this area's of a braced list beside the older one of `ccl_cpp_traits.pl`, each answering the other's calls: it is `cpp_listed_related/2` now;
+and `ck_fl2_objs/5`'s first clause stood apart from its others.

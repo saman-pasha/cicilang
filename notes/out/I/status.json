@@ -25,7 +25,7 @@
  },
  "I108": {
   "s": "done",
-  "why": "function templates over an instance's type made by the reader; tmplinst.cpp, tmplinst2.cpp, tmplspec.cpp, tmplno.cpp. A CLASS template with such a member is found beside it and is in Not done"
+  "why": "function templates over an instance's type made by the reader; tmplinst.cpp, tmplinst2.cpp, tmplspec.cpp, tmplno.cpp. class and alias templates too: ctmpl.cpp, ctmpl2.cpp, ctmplno.cpp; a partial specialization and one in a namespace are refused by name"
  },
  "I109": {
   "s": "done",
