@@ -3281,10 +3281,10 @@ cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), 
     cpp_aggregate_inits(Data, As, deref(id(P)), NL, Inits), cpp_new_block(Spec, T, garbage, P, Inits, E).
 cpp_new(Spec, T, As, E) :- \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), cpp_paren_aggregate(T, As), !, cpp_new_line(NL),
     findall(item([], A), member(A, As), Items), ccl_gensym('$new', P), PT = ptr([], T), ccl_declare(P, PT),
-    cpp_new_block(Spec, T, garbage, P, [expr(NL, assign('=', deref(id(P)), compound_lit(T, init(Items))))], E).
+    cpp_init_place(T, deref(id(P)), Pl), cpp_new_block(Spec, T, garbage, P, [expr(NL, assign('=', Pl, compound_lit(T, init(Items))))], E).
 cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, ( As == [], cpp_value_zeroes(C) -> M = zeroed ; M = garbage ), cpp_new_ctor(Spec, M, T, C, As, E).
 cpp_new(Spec, T, [], E) :- !, cpp_new_zeroed(Spec, T, E).
-cpp_new(Spec, T, [A], E) :- !, cpp_void_init_check(new_value, T, A), cpp_plain_copy_check(T, A), ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [expr(0, assign('=', deref(id(P)), A))], E).   % `new T(v)' of a type with no constructor: v stored
+cpp_new(Spec, T, [A], E) :- !, cpp_void_init_check(new_value, T, A), cpp_plain_copy_check(T, A), ccl_gensym('$new', P), cpp_init_place(T, deref(id(P)), Pl), cpp_new_block(Spec, T, garbage, P, [expr(0, assign('=', Pl, A))], E).   % `new T(v)' of a type with no constructor: v stored   % ... the store an initialization's (1.6.214, cpp_init_place/3): `new string("abc")' dropped what the storage held
 cpp_new(_, T, _, _) :- cpp_refuse(0, new_with_constructor(T)).
 cpp_new_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 %% ... OF A CLASS THAT THE PROGRAM DECLARES AND DOES NOT DEFINE (1.6.61; [expr.new]/1): clang++'s `allocation of incomplete type
@@ -3309,7 +3309,7 @@ cpp_new_ctor(Spec, Mode, T, C, As00, E) :-
     ( Mode == zeroed, cpp_zero_not_null(T, deref(id(P)), Null) -> Inits = [Null, Ctor] ; Inits = [Ctor] ),
     cpp_new_block(Spec, T, Mode, P, Inits, E).
 cpp_new_zeroed(Spec, T, E) :- \+ ccl_resolve_type(T, arr(_, _)), cpp_scalar_type(T), cpp_zero_of(T, Z), !,
-    ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [expr(0, assign('=', deref(id(P)), Z))], E).
+    ccl_gensym('$new', P), cpp_init_place(T, deref(id(P)), Pl), cpp_new_block(Spec, T, garbage, P, [expr(0, assign('=', Pl, Z))], E).
 cpp_new_zeroed(Spec, T, E) :- ccl_gensym('$new', P), ( cpp_zero_not_null(T, deref(id(P)), Null) -> Inits = [Null] ; Inits = [] ), cpp_new_block(Spec, T, zeroed, P, Inits, E).
 %% A TYPE WHOSE ZERO BYTES ARE NOT ITS ZERO (0.161): one that holds a pointer to a data member, whose null is -1 (ir_null_const/3) --
 %% its object zero-initialized by calloc or memset is given the type's zero after the bytes, a compound literal with no items, which the
@@ -3333,9 +3333,9 @@ cpp_new_at(Init, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, P
     ( Init == value, As == [], cpp_value_zeroes(C) -> ( cpp_zero_not_null(T, deref(id(N)), Nl) -> Ns = [Nl] ; Ns = [] ), append([expr(0, call(id(memset), [id(N), int(0), sizeof_type(T)]))|Ns], [expr(0, Call), expr(0, id(N))], Ss) ; Ss = [expr(0, Call), expr(0, id(N))] ).   % `new (p) T()' zeroes a class whose default constructor is not user-provided (0.127); a pointer to a data member's zero is -1 (0.161)
 cpp_new_at(default, [P], T, [], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, id(N))]))) :- !,   % `new (p) T' with nothing to construct: its bytes as they are ([dcl.init]/7; 0.127)
     ccl_gensym('$at', N), PT = ptr([], T).
-cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, assign('=', deref(id(N)), V)), expr(0, id(N))]))) :-
+cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, assign('=', Pl, V)), expr(0, id(N))]))) :-
     cpp_placed_value(T, As, V), !,
-    ccl_gensym('$at', N), PT = ptr([], T).
+    ccl_gensym('$at', N), PT = ptr([], T), cpp_init_place(T, deref(id(N)), Pl).
 cpp_new_at(_, Ps, T, As, _) :- length(Ps, NP), length(As, NA), cpp_refuse(0, placement_new(T, NP, NA)).
 %% WHAT A PLACEMENT NEW STORES where no constructor runs ([expr.new]/24, [dcl.init]): with no argument the type
 %% VALUE-INITIALIZED -- a scalar's zero, a struct's or a union's every byte zero (`new (p) T' alone, which leaves the
