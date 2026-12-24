@@ -1396,7 +1396,7 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
     (   Hs == [], Hs0 \== [] -> cpp_enif_none(F, NC, Hs0, As)
     ;   Hs == [] -> ( FirstW == none -> cpp_refuse(0, no_matching_template(F)) ; cpp_refuse(0, FirstW) )   % none fit: the first one's reason
     ;   cpp_fewest_conversions(Hs, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, h(K, TPs, function(L, Sto, Ret, _, Ps, V, Body), B, _)), cpp_deleted_body_check(Body, function, F),
-        ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
+        cpp_instance_fn(NC, F, K, TPs, B, FN),
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
         catch(cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), error(not_lowered(W), H),
@@ -1479,10 +1479,15 @@ cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_scope_class(Path, _),
 cpp_fn_template(F) :- \+ \+ ( cpp_template(F, _, Item), cpp_fn_item(Item, _) ).
 cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; R = fn(_, _, _), T = R ), ccl_resolve_type(T, FnT), FnT = fn(_, _, _), !.
 cpp_target_deduces(F, FnT) :- \+ \+ cpp_target_bindings(F, FnT, _, _, _, _).
+%% THE NAME THAT AN INSTANCE'S KEYS FOLLOW: the template's, with its place among the candidates where it has more than one, `over.c2.int'. ONE THAT A PLAIN OVERLOAD'S
+%% PARAMETERS GIVE TOO (1.6.214): over<int>(int *) beside `int over(int)' and `int over(const char *)' was `over.int' as the overload is, one name of two functions, which
+%% LLVM refused as defined twice, and a class's value for `over(int)' was held to the instance's parameter, `no conversion from 'Conv' to 'int''
+cpp_instance_fn(NC, F, K, TPs, B, FN) :- ( NC =:= 1, \+ cpp_instance_clash(F, TPs, B) -> FN = F ; atomic_list_concat([F, '.c', K], FN) ).
+cpp_instance_clash(F, TPs, B) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), '$cpp_fn'(F, K, _, _, own(_)), atomic_list_concat([F, '.', K], N), cpp_instance_name(F, TPs, B, Name), Name == N, !.
 cpp_deduce_target(F, FnT, Name) :- cpp_where(fn(F), cpp_deduce_target_(F, FnT, Name)).
 cpp_deduce_target_(F, FnT, Name) :-
     cpp_target_bindings(F, FnT, NC, K0, TPs0, H0), cpp_defined_twin(F, K0, TPs0, H0, K, TPs, h(function(L, Sto, Ret, _, Ps0, V0, Body), B)),
-    ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
+    cpp_instance_fn(NC, F, K, TPs, B, FN),
     (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps0, V0, Name0) -> Name = Name0   % the shipped library's symbol, as at the call road: an instance with no body ANYWHERE defines nothing under a name of ours
     ;   cpp_instance_name(FN, TPs, B, Name) ),
     cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps0, V0, Body, Name).
@@ -1496,7 +1501,7 @@ cpp_explicit_instance_(F, Explicit, Name) :-
     cpp_fn_candidates(F, Cands), length(Cands, NC),
     (   cpp_explicit_candidate(Cands, 1, F, Explicit, K0, TPs0, H0) -> cpp_defined_twin(F, K0, TPs0, H0, K, TPs, h(function(L, Sto, Ret, _, Ps, V, Body), B))
     ;   cpp_refuse(0, no_matching_template(F)) ),
-    ( NC =:= 1 -> FN = F ; atomic_list_concat([F, '.c', K], FN) ),
+    cpp_instance_fn(NC, F, K, TPs, B, FN),
     (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0
     ;   cpp_instance_name(FN, TPs, B, Name) ),
     cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name).

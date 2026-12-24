@@ -1952,7 +1952,6 @@ ccl_marked(Tag, T) :- nb_current('$ccl_marks', M), is_list(M), member(Tag0-T0, M
 ccl_first_n(N, L, F) :- length(L, Len), ( Len =< N -> F = L ; length(F, N), append(F, _, L) ).
 %% ... a comparison in parentheses: clang's DiagnoseUnusedComparison asks the operand itself, and a parenthesized one is no
 %% comparison to it -- `((1 == 1), 2)' is `left operand of comma operator has no effect', where `(1 == 1, 2)' is the comparison's
-ccl_paren_mark(E) :- E = comma(_, _), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), assertz('$ccl_pcomma'(E)), fail.   % a comma in parentheses, which the desugaring tells from a chain's rest over a class (1.6.196, cpp_expr/3's comma)
 ccl_paren_mark(E) :- nonvar(E), E = bin(Op, _, _), ccl_comma_cmp(Op, _), !, ccl_mark(paren, E).
 ccl_paren_mark(_).
 ccl_comma_once(Xs, Seen, Ys) :- ccl_comma_once_(Xs, Seen, Zs), ccl_prec_number(Zs, [], Ys).

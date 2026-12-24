@@ -287,13 +287,10 @@ cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
 cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_expr_logic(Ctx, Op, A1, B, E).
-cpp_expr(Ctx, comma(A, B), E) :- cpp_comma_overloaded(A), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), ( ( cpp_comma_operand(A1) ; cpp_comma_operand(B1) ) -> catch(cpp_operator(',', A1, [B1], comma(A1, B1), E), error(not_lowered(no_operator(',')), _), E = comma(A1, B1)) ; E = comma(A1, B1) ).   % AN OVERLOADED COMMA ([over.match.oper]/9; 1.6.196): `(v, 5)' over `V operator,(int)' was the int
 cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_null_operands(Op, A1, B1), cpp_ptr_operands(Op, A1, B1), ( memberchk(Op, ['+', '-']) -> cpp_inc_use(arithmetic, A1, pointee), cpp_inc_use(arithmetic, B1, pointee) ; true ), cpp_inc_operands(A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
 %% A COMMA WITH AN OPERAND OF A CLASS OR AN ENUMERATION IS ITS operator, WHERE ONE TAKES IT ([over.match.oper]/2, /9; 1.6.196): `m, 42;' over a
 %% member `operator,(int)' and `(a, b)' over a free one were the built-in comma, with no word. Else a prvalue of a class on the right is
 %% the comma's own value ([class.copy.elision]): `T b = (T(2), T(3));' built b of T(3)'s bits and destroyed both
-cpp_expr(Ctx, comma(A, B0), E) :- nb_getval('$cpp_in_lib', no), B0 = comma(B1, B2), \+ catch('$ccl_pcomma'(B0), _, fail), ( cpp_quiet_type(Ctx, A, _, TA0), ccl_unref(TA0, TA), cpp_op_type(TA) -> true ; cpp_quiet_type(Ctx, B1, _, TB0), ccl_unref(TB0, TB), cpp_op_type(TB) ), !,   % `a, b, c' is `(a, b), c' ([expr.comma]/1), where the reader's tree holds the rest of the chain on the right
-    cpp_expr(Ctx, comma(comma(A, B1), B2), E).
 cpp_expr(Ctx, comma(A, B), E) :- nb_getval('$cpp_in_lib', no), cpp_quiet_type(Ctx, B, _, TB0), ccl_unref(TB0, TB), ( cpp_quiet_type(Ctx, A, _, TA0) -> ccl_unref(TA0, TA) ; TA = TB ), ( cpp_op_type(TA) -> true ; cpp_op_type(TB) ), !,
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1),
     (   cpp_class_of_type_of(A1, C), cpp_method_on(A1, C, operator(','), [B1], _, _) -> cpp_operator(',', A1, [B1], none, E)
@@ -2333,25 +2330,28 @@ cpp_binds_rvalue(T) :- ( T = base(Q, _) ; T = ptr(Q, _) ), memberchk(const, Q), 
 %% class binds the temporary (cpp_binds_rvalue/1)
 cpp_lvalue_lref_pair(PT0, A) :- cpp_lvalue_lref_kind(PT0, A, _).
 cpp_lvalue_lref_pair(PT0, A) :- cpp_lit_lref_kind(PT0, A, _, _, _).
-cpp_lvalue_lref_kind(PT0, A, K) :- ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T),
+cpp_lvalue_lref_kind(PT0, A, K) :- ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T),
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(A),
     (   cpp_record_type(T) -> \+ cpp_binds_rvalue(T), K = unrelated
     ;   cpp_lref_related(T, U) -> cpp_lref_dropped(T, U, Ds), Ds \== [], ( T = arr(_, _), cpp_binds_rvalue(T) -> K = lvalue ; K = drops(Ds) )
     ;   \+ cpp_binds_rvalue(T), ( cpp_lref_similar(T, U) -> K = incompatible ; K = unrelated ) ), !.
 %% ... A CLASS'S OBJECT OF MORE QUALIFIERS (1.6.214; [dcl.init.ref]/5.1): `tr(r)' of `void tr(S &)' over a `const S &r', a member of a const object, `*this' of a const
 %% member function and a derived class's const object built, and the function wrote through it. The program's code alone
-cpp_lvalue_lref_kind(PT0, A, drops(Ds)) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), cpp_record_type(T),
+cpp_lvalue_lref_kind(PT0, A, drops(Ds)) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), cpp_record_type(T),
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_arg_lvalue(A), cpp_static_class(T, CT), cpp_static_class(U, CU), ( CT == CU -> true ; catch(cpp_derives(CU, CT), _, fail) ),
     cpp_lref_dropped(T, U, Ds), Ds \== [], !.
 %% ... A CLASS'S PRVALUE, `tr(mks());' and `tr(S(1));', AND AN OBJECT OF ANOTHER CLASS that neither derives from the parameter's nor has a conversion
 %% function to an lvalue reference (1.6.214; [dcl.init.ref]/5.1): the initialization's rules of 1.6.133 and 1.6.134, which a call's argument was not asked; the
 %% function wrote into the temporary, or into the other object's bytes
-cpp_lvalue_lref_kind(PT0, A, K) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), cpp_record_type(T), \+ cpp_binds_rvalue(T), cpp_static_class(T, CT),
+cpp_lvalue_lref_kind(PT0, A, K) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), cpp_record_type(T), \+ cpp_binds_rvalue(T), cpp_static_class(T, CT),
     ( cpp_class_temp_arg(A) -> V = temporary ; cpp_arg_lvalue(A), V = unrelated ), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_static_class(U, CU),
     ( ( CT == CU ; catch(cpp_derives(CU, CT), _, fail) ) -> V == temporary, K = V ; \+ cpp_conv_to_lref(CU), K = unrelated ), !.
 %% ... AND A CLASS'S OBJECT FOR A SCALAR'S REFERENCE, `g(s)' of `void g(int &)' and through a pointer to one, where nothing converts it to an lvalue
-cpp_lvalue_lref_kind(PT0, A, unrelated) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), \+ cpp_record_type(T), \+ T = fn(_, _, _), \+ cpp_binds_rvalue(T),
+cpp_lvalue_lref_kind(PT0, A, unrelated) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), ( ccl_is_arith(T) ; T = ptr(_, _) ; T = memptr(_, _, _) ; T = base(_, [enum(_, _)]) ; T = base(_, [enum_class(_, _)]) ), \+ cpp_binds_rvalue(T),
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), ( cpp_class_temp_arg(A) -> true ; cpp_arg_lvalue(A) ), cpp_static_class(U, CU), \+ cpp_conv_to_lref(CU), !.
+%% ... the referenced type, a template-id its instance (1.6.214): `void ins(Pt<Node> &t)' over a `Pt<Node> t' was `no matching function', the unresolved name taken for
+%% a scalar's
+cpp_lref_target(T0, T) :- cpp_type_or_self(T0, T1), ccl_resolve_type(T1, T), \+ ( T = base(_, [S]), compound(S), S = tmpl(_, _) ).
 cpp_class_temp_arg(A) :- ( A = compound_lit(_, _) ; A = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), ( sub_atom(T, 0, _, _, '$tmp_') ; sub_atom(T, 0, _, _, '$tmpv') ) ; cpp_prvalue_call(A) ; catch(cpp_prvalue_class(A, _, _), _, fail) ; A = call(id(F), _), atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), R \= ref(_, _), R \= rref(_, _), catch(ccl_resolve_type(R, RR), _, fail), cpp_record_type(RR) ), !.   % (a plain struct's value too)
 cpp_lref_related(arr(N, E0), arr(M, F0)) :- !, N == M, ccl_resolve_type(E0, E), ccl_resolve_type(F0, F), cpp_lref_related(E, F).
 cpp_lref_related(T, U) :- T = fn(_, _, _), U = fn(_, _, _), cpp_type_or_self(T, fn(R1, Ps1, V1)), cpp_type_or_self(U, fn(R2, Ps2, V2)), \+ cpp_fntype_detail(R1, Ps1, V1, R2, Ps2, V2, _), !.   % a function's type by what its names mean (1.6.214): `S (&r)(int) = make;' of `using T = S; T make(int);' was of an unrelated type
@@ -3499,8 +3499,6 @@ cpp_comma_operand(X) :- cpp_op_operand(X), !.
 cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(once(ccl_resolve_type(T1, base(_, [S]))), _, fail), compound(S).   % a class, a plain struct or an enumeration
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
-cpp_comma_overloaded(_) :- cpp_free_operator(',', [_, _], N), ( catch('$cpp_fn'(N, _, _, _, _), _, fail) -> true ; catch('$cpp_tmplh'(N, _, _, _), _, fail) ), !.
-cpp_comma_overloaded(A) :- catch(cpp_class_of_type_of(A, C), _, fail), cpp_has_member(C, operator(',')).
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
     ->  ( nb_getval('$cpp_in_lib', no), cpp_lib_class(C), cpp_lib_misfit(Name, Args), cpp_plain_operand_text(A, AT, _) -> ( Op == '[]' -> cpp_refuse_stmt(no_viable_subscript(AT)) ; cpp_builtin_op_words(Op, A, Args, MW) -> cpp_refuse_stmt(MW) ; true ) ; true ),   % `m["a"]' over a std::map<int, int> (1.6.214)
