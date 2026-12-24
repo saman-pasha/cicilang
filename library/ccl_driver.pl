@@ -4033,6 +4033,7 @@ dr_tiny_num_(Cs0) :- exclude(==(39), Cs0, Cs), ( memberchk(0'., Cs) ; memberchk(
 dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), arg(3, W, L) ), Ps), keysort(Ps, Ss), findall(W, member(_-W, Ss), Ws).
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
+dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_fold_word(W), !, dr_merge_by_line(Gs, Ws, Out).   % one that is put in its place after this (1.6.214, dr_fold_place/3): the words of the tokens stood before a parameter list's tag's, and so before an earlier function's
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
@@ -5161,6 +5162,7 @@ dr_warn_note(lnot(_, K, _), F, L) :- !, dr_note_line(F, L, ['add parentheses aft
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
 dr_warn_note(undeclared_fn(N), F, L) :- !, ( catch(dr_typo_call(F, L, N), _, true) -> true ; true ).   % 1.6.196
+dr_warn_note(ptr_plus_char(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
 dr_warn_note(deprecated(N, M, X, mac(NF, Note)), F, L) :- !, ( is_list(Note) -> forall(member(Nt, Note), dr_mnote_one(Nt)) ; dr_mnote_one(Note) ), dr_warn_note(deprecated(N, M, X, NF), F, L).   % 1.6.125: a macro's name first (dr_dep_macro/6)
 dr_warn_note(deprecated(N, Msg, X, NF), F, _) :- !, ( nonvar(Msg), Msg = una(_) -> Mk = unavailable ; Mk = deprecated ), ( X = at(DL, NN, _) -> true ; DL = X, NN = N ),   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3); 1.6.125: a deprecated enumeration's name under its enumerator's word
@@ -7375,6 +7377,8 @@ dr_warn_words(vol_step(K, A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_c
 dr_warn_words(uchar_conv(A, B, K), M, ' [-Wcharacter-conversion]') :- !, ( K == lose -> H = 'may lose precision and change' ; H = 'may change' ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' ', H, ' the meaning of the represented code unit'], M).   % 1.6.182, ir_uchar_conv_word/4
 dr_warn_words(uchar_point(A, B, Ch, U), M, ' [-Wcharacter-conversion]') :- !, ( Ch == none -> P = '' ; atomic_list_concat(['\'', Ch, '\' '], P) ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code point ', P, 'U+', U], M).
 dr_warn_words(uchar_cunit(A, B, H), M, ' [-Wcharacter-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code unit <0x', H, '>'], M).
+dr_warn_words(ptr_plus_char(S), M, ' [-Wstring-plus-char]') :- !, atomic_list_concat(['adding \'', S, '\' to a string pointer does not append to the string'], M).   % 1.6.214, ir_ptr_plus_char/2
+dr_warn_words(ord_fn_cmp(A, B), M, ' [-Wordered-compare-function-pointers]') :- !, atomic_list_concat(['ordered comparison of function pointers (''', A, ''' and ''', B, ''')'], M).   % 1.6.214
 dr_warn_words(float_lit_cmp(R, T), M, ' [-Wliteral-range]') :- !, atomic_list_concat(['floating-point comparison is always ', R, '; constant cannot be represented exactly in type ''', T, ''''], M).   % 1.6.214, ir_float_lit_cmp/5
 dr_warn_words(enum_switch(A, B), M, ' [-Wenum-compare-switch]') :- !, atomic_list_concat(['comparison of different enumeration types in switch statement (''', A, ''' and ''', B, ''')'], M).   % 1.6.214, ir_switch_enums/2
 dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3

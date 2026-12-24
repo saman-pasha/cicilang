@@ -4891,8 +4891,10 @@ ir_cmp_warn(Op, A, TA, B, TB) :- ir_cmp_more(Op, A, TA, B, TB), fail.
 %% pointers to functions of other types, neither a pointer to void and neither a null pointer constant, are `comparison of
 %% distinct pointer types ('int *' and 'long *')', an array by its pointer. C++ refuses the second (1.6.68). Each compared silently
 ir_cmp_warn(Op, A, _, B, _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( ( ir_str_operand(A), \+ ir_null_operand(B) ; ir_str_operand(B), \+ ir_null_operand(A) ) -> ir_warn(str_cmp) ; true ), fail.
+ir_cmp_warn(Op, A, TA, B, TB) :- memberchk(Op, ['<', '>', '<=', '>=']),   % two pointers to functions ordered, in C++ too (1.6.214; -Wordered-compare-function-pointers)
+    catch(( ir_cmp_ptrish(TA, PA), ir_cmp_ptrish(TB, PB), ir_fn_pointee(PA, _), ir_fn_pointee(PB, _), ir_cmp_text(A, PA, SA), ir_cmp_text(B, PB, SB) ), _, fail), ir_warn(ord_fn_cmp(SA, SB)), fail.
 ir_cmp_warn(Op, A, TA, B, TB) :- ccl_lang(c), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']),
-    catch(( ir_cmp_ptrish(TA, PA), ir_cmp_ptrish(TB, PB), ir_ptr_distinct(PA, PB), ir_cmp_text(A, PA, SA), ir_cmp_text(B, PB, SB) ), _, fail), ir_warn(ptr_distinct(SA, SB)), fail.
+    catch(( ir_cmp_ptrish(TA, PA), ir_cmp_ptrish(TB, PB), ir_ptr_distinct(Op, PA, PB), ir_cmp_text(A, PA, SA), ir_cmp_text(B, PB, SB) ), _, fail), ir_warn(ptr_distinct(SA, SB)), fail.
 ir_cmp_warn(Op, A, TA, B, TB) :- ccl_lang(c), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), catch(ir_cmp_pair(A, TA, B, TB, W), _, fail), !, ir_cmp_words(Op, W, What), ir_warn(What).
 ir_cmp_warn(_, _, _, _, _).
 ir_cmp_pair(A, TA, B, TB, W) :-
@@ -4906,8 +4908,10 @@ ir_cmp_text(E, T, A) :- ( catch(ccl_type_of(E, T1), _, fail), T1 \== unknown, ca
 ir_cmp_ptrish(T, P) :- ccl_resolve_type(T, R), ( R = ptr(_, _) -> P = T ; R = arr(_, E) -> P = ptr([], E) ; R = fn(_, _, _) -> P = ptr([], T) ).
 ir_cmp_int(T) :- ccl_resolve_type(T, R), \+ R = ptr(_, _), \+ R = arr(_, _), \+ R = fn(_, _, _), ccl_is_integer(R).
 ir_str_operand(E) :- nonvar(E), ( E = str(_) -> true ; E = cast(_, X) -> ir_str_operand(X) ).
-ir_ptr_distinct(PA, PB) :- \+ catch(( ir_elem(PA, A), ir_elem(PB, B), ir_vla_compatible(A, B) ), _, fail), \+ ccl_void_ptr_quals(PA, _), \+ ccl_void_ptr_quals(PB, _),
-    (   ir_fn_pointee(PA, FA), ir_fn_pointee(PB, FB) -> \+ catch(( ccl_type_canon(FA, K), ccl_type_canon(FB, K) ), _, fail)
+ir_ptr_distinct(Op, PA, PB) :- \+ catch(( ir_elem(PA, A), ir_elem(PB, B), ir_vla_compatible(A, B) ), _, fail),
+    (   ( ccl_void_ptr_quals(PA, _) -> VA = yes ; VA = no ), ( ccl_void_ptr_quals(PB, _) -> VB = yes ; VB = no ), ( VA == yes ; VB == yes ) -> VA \== VB, memberchk(Op, ['<', '>', '<=', '>='])   % C17 6.5.8/2, object types that are compatible (1.6.214): `p < v' of a char pointer and a void one said nothing
+    ;   ( ir_fn_pointee(PA, _) -> \+ ir_fn_pointee(PB, _) ; ir_fn_pointee(PB, _) ) -> true   % a function's and an object's (1.6.214)
+    ;   ir_fn_pointee(PA, FA), ir_fn_pointee(PB, FB) -> \+ catch(( ccl_type_canon(FA, K), ccl_type_canon(FB, K) ), _, fail)
     ;   catch(( ccl_cond_pointers(PA, PB, T0), T0 == ptr([], base([], [void])) ), _, fail) ).
 ir_cmp_words(_, null_char, ptr_null_char) :- !.
 ir_cmp_words(Op, pair(A, B), ptr_int_cmp(K, A, B)) :- ( memberchk(Op, ['==', '!=']) -> K = equality ; K = ordered ).
@@ -5877,8 +5881,14 @@ ir_ld_suffix(C) :- memberchk(C, [0'l, 0'L, 0'f, 0'F]).
 %% the string' with clang's note; a wide, a UTF-16, a UTF-32 and a UTF-8 literal's too, and in a global's initializer (1.6.111,
 %% ir_ginit_term_warn/1), of which it said none
 ir_str_plus_warn(A, B) :- ( ir_str_lit(A, Cs), I = B ; ir_str_lit(B, Cs), I = A ), is_list(Cs), catch(( ccl_type_of(I, IT), ccl_resolve_type(IT, RI), ccl_is_integer(RI) ), _, fail),
-    !, ir_type_aka(IT, S), ir_warn(str_plus(S)).
-ir_str_plus_warn(_, _).
+    !, ir_type_aka(IT, S), ir_warn(str_plus(S)), ir_ptr_plus_char(A, B).
+ir_str_plus_warn(A, B) :- ir_ptr_plus_char(A, B).
+%% ... AND A CHARACTER LITERAL ADDED TO A CHARACTER POINTER (1.6.214; clang's -Wstring-plus-char): `"ab" + 'c'', which has the literal's word too, `p + 'c'' and `'c' + p' are `adding 'char' to a
+%% string pointer does not append to the string', with the same note; it was said by no word
+ir_ptr_plus_char(A, B) :- ( ir_char_lit(B, S), P = A ; ir_char_lit(A, S), P = B ), catch(( ccl_type_of(P, T), ccl_resolve_type(T, R), ( R = ptr(_, E) ; R = arr(_, E) ), ccl_resolve_type(E, base(_, Es)), ir_char_like(Es) ), _, fail), !, ir_warn(ptr_plus_char(S)).
+ir_ptr_plus_char(_, _).
+ir_char_lit(E, S) :- compound(E), ( E = chr(_) -> S = char ; memberchk(E, [wchr(_), u16chr(_), u32chr(_), u8chr(_)]), catch(ccl_type_of(E, T), _, fail), ir_type_aka(T, S) ).
+ir_char_like(Es) :- ( memberchk(char, Es) ; member(X, Es), memberchk(X, [wchar_t, char8_t, char16_t, char32_t]) ), !.
 ir_str_lit(X, Cs) :- compound(X), X =.. [F, Cs], memberchk(F, [str, wstr, u16str, u32str, u8str]), !.
 %% C'S CONDITIONAL OF A POINTER AND AN INTEGER, AND OF TWO INCOMPATIBLE POINTERS (1.6.114; C17 6.5.15/3 and /6, GNU's as clang
 %% takes them): `c ? p : 7' is `pointer/integer type mismatch in conditional expression ('int *' and 'int')
@@ -9355,7 +9365,7 @@ ir_warn_at_once(w(say(_, ' [-Wshorten-64-to-32]', _), _, _)) :- !, fail.   % a 6
 ir_warn_at_once(w(uend(_), _, _)) :- !.   % (1.6.214)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, float_lit_cmp, null_conv, null_arith, null_compare, sub_zero, prec_in, nd, dep_other, dep_member, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, ptr_plus_char, float_lit_cmp, ord_fn_cmp, null_conv, null_arith, null_compare, sub_zero, prec_in, nd, dep_other, dep_member, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)

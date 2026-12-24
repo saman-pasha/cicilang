@@ -321,3 +321,9 @@ tmplkept|w|tmplkept1.cpp|
 floatlit|w|floatlit1.c|
 floatlit|w|floatlit2.cpp|
 cforms|w|cforms1.c|
+ptrcmp|w|ptrcmp1.c|
+ptrcmp|w|ptrcmp2.cpp|
+strchar|w|strchar1.c|
+enumbig|r|enumbig1.cpp|
+cforms|w|cforms2.c|
+cforms|w|cforms3.c|
