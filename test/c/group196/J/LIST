@@ -13,6 +13,7 @@ stop|w|stop3.c|
 stop|w|stop4.c|-ferror-limit=0
 stop|w|stop5.c|-ferror-limit=0
 stop|w|stop6.c|
+stop|w|stop7.c|
 foldstop|w|foldstop1.c|
 foldstop|w|foldstop2.c|
 foldnote|w|foldnote1.c|
@@ -88,6 +89,7 @@ cppstop|w|cppstop4.cpp|
 cppstop|w|cppstop5.cpp|
 cppstop|w|cppstop6.cpp|
 cppstop|w|cppstop7.cpp|
+cppstop|w|cppstop8.cpp|
 cppstop|w|cppstop1.cpp|
 cppns|w|cppns1.cpp|
 cppns|r|cppns2.cpp|
