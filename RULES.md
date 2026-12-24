@@ -5520,6 +5520,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (0.302)
 - `a[static 3]`, `a[const static 3]` and `a[*]` parameters are the pointer they decay to. `_Bool` is a byte with C's
   conversion rules. (0.108)
+- A NAME `anon` OF THE PROGRAM IS A NAME (1.6.214; `ccl_anon_toks/2`): the tree has `anon` for a declarator, a tag and a parameter with no name, so `int anon = 1;`, `struct anon { ... }`,
+  a label and `auto [a, b] = anon;` were syntax errors. The parser is given the program's as `anon-`, a name that no program has, and it is `anon` again where a name is written: a symbol
+  and its Itanium length (`ir_sym_text/2`), the debug information, `__func__`, and each word and note (`ccl_name_shown/2` in `dr_aka_close/2`). The lists' topic `anonname`. (1.6.214)
+- C++'S ELABORATED NAME OF THE GLOBAL SCOPE, `struct ::foo b` and `enum ::E e` ([dcl.type.elab]/1), is the name's own type (1.6.214; a clause of `ccl_struct_spec//2`); it was a syntax
+  error. The topic `globelab`. (1.6.214)
 - A C11 anonymous struct or union member is a hidden member `$anonK` (`ccl_anon_name`, C only), its members the
   holder's, reached through `ccl_anon_route`. (0.108)
 - C'S DECLARATION OF NO MEMBER AMONG A STRUCT'S MEMBERS IS NO MEMBER (1.6.123, reader 264; C17 6.7.2.1/2 asks for a
@@ -5770,7 +5775,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   designator cannot initialize non-array type 'struct P'`, a scalar's list with a designator `initialization of
   non-aggregate type 'int' with a designated initializer list`. Each list of an object of the file, of a block, of a
   static and of a compound literal is walked at the read, at each depth, the place of an item with no designator
-  followed until an item's braces are elided; an unnamed record is named by its key's place (`ccl_dsg_loc/3`), and a
+  followed until an item's braces are elided (C++'s anonymous records, which a class keeps among its nested types, at their places, `ccl_dsg_members/2`: `Plain{.s = 1}` over a member of an
+  anonymous union was the error's; a class with a base, whose items come first, is not judged, `'$ccl_based'`; the lists' topic `dsganon`); an unnamed record is named by its key's place (`ccl_dsg_loc/3`), and a
   list that names what nothing declares is no initializer to clang, its names' errors alone. In C++ a class with no
   base too; one of a template's instance is the lowering's in a function (`designator_none/2`), and at file scope is
   taken. A file's object lost the item with no word or was `not lowered yet: item(declaration(g1))`, and a block's had
@@ -8278,6 +8284,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   over a class's objects by value, the loop bound the name to the element's bytes -- an int read as an A, a string
   never copied --, with no word; a braced list of a class's temporaries was `not_checked 'range_for'`. Fixtures
   `rangemake1.cpp` to `rangemake3.cpp`. (1.6.196)
+- A RANGE-FOR'S `auto` NAME HAS THE ELEMENT'S TYPE WHILE THE BODY IS WALKED (1.6.214; [stmt.ranged], [dcl.type.auto.deduct]; `cpp_range_row/3`): `S arr[3]; for (auto &s : arr) s.k();` was
+  `no member named 'k' in 'S'`, and `s += "y"` over the class's own operator `no conversion from 'S' to 'long'` -- the name kept `auto &`, which told the desugaring nothing; only an array of
+  arrays and an element that a constructor copies were asked. Valid programs, in every version. The lists' topic `rangeauto`. (1.6.214)
 - `E e = {5};` IS NO `E e{5};` (1.6.196; [dcl.init.list]/3.8, [over.ics.list]/10; `'$ccl_brinit'(Name, Line, eq or
   dir)` by `ccl_brinit_put/3`, `cpp_copy_listed/2`): the read gives both one tree and notes which each name's is. A
   copy-list-initialization of an enumeration from an integer -- a variable's, a member's default, a return's, an
@@ -9759,6 +9768,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   copy or move, the arity alone (`cpp_args_no_clash`), and `C.C.0`. A constructor whose requires-clause fails is no
   candidate and is not instantiated (`cpp_method_viable`, 0.112). Why: `ostreambuf_iterator(ostream_type &)` took an
   iterator, and every stream fixture crashed. (0.83, 0.84, 0.112)
+- A DEFAULT CONSTRUCTOR WRITTEN `= default` IS A CANDIDATE AT ITS PLACE (1.6.214; [class.default.ctor]; `'$cpp_default_ctor_at'/3`, `cpp_ctor_put_default/4` in `cpp_ctor_cands/2`): the
+  class's record keeps it as the implicit one, so the candidates' test found none for no argument -- `struct H { H() = default; H(int); }; struct In { H h; };` made In's constructor
+  `no matching constructor for initialization of 'H'`, a valid program. It has its note among the others, `candidate constructor not viable: requires 0 arguments, but 1 was provided`.
+  A CLASS THAT ONLY INHERITS CONSTRUCTORS HAS ITS IMPLICIT DEFAULT ONE ([namespace.udecl]/16; `cpp_implicit_beside_inherited/3`): `struct D : B { using B::B; };` over a B whose own is
+  `= default` had none. An inherited one's note is at the base's constructor, `candidate inherited constructor not viable: ...`, with `constructor from base class 'B' inherited here` at the
+  using-declaration, the base's implicit copy and move after them where the count misfits (`cpp_ctor_inh_copies/5`, `cpp_cand_keyed/6`). AND A CLASS'S OWN CONSTRUCTOR IS BETTER THAN AN INHERITED ONE OF THE SAME TYPES FOR THE ARGUMENTS ([over.match.best]/2.7;
+  `cpp_own_first/4`): `E e;` of `struct E : A { using A::A; E(); };` over `A(int v = 5)` was ambiguous. The lists' topics `defdef` and `ownctor`. (1.6.214)
 - The implicit default constructor `C.C.0` (`cpp_implicit_ctor`) is made where `cpp_implicit_ctor_needed/1` holds:
   default member initializers, a base or member (or array element) class with constructors, a polymorphic class, a
   diamond's holder. A written constructor or constructor template suppresses it ([class.default.ctor]/1) unless
@@ -10429,6 +10445,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   'int *' with an lvalue of type 'D' (aka 'double')`, where it was the lowering's `no viable conversion from 'double' to
   'int *'`, and `S s{&x};` over a `long m` and `S s = {1, l};` over an `int *m` and a long built.
   `test/cpp/aggitem_*.cpp`. (0.168, 1.6.67)
+- AN UNNAMED BIT-FIELD TAKES NO ITEM IN C++'S LISTS EITHER ([dcl.init.aggr]/6, [class.bit]/2; 1.6.214; `ccl_initialized_members/2` in `cpp_init_convs/3` and `cpp_narrow_list/2`): of
+  `struct Bits { unsigned a : 3; unsigned : 0; int d : 20; };` the second item was held to the unnamed one's type, `constant expression evaluates to -77 which cannot be narrowed to type
+  'unsigned int'`, a valid program. The lists' topic `bitunnamed`. (1.6.214)
 - A BRACED ARGUMENT TO A PLAIN STRUCT OR UNION PARAMETER, by value or bound to a reference to const, is a compound
   literal of its type ([dcl.init.list]/3.4, [over.ics.list]; `cpp_copies_` over `cpp_plain_struct_param/2`; 0.168), its
   class items converted as above: `sum({3, 4})` over `int sum(P)` reached the lowering as a bare braced list (`not
@@ -11096,6 +11115,23 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `accessctl2.cpp` (a private nested type, a private virtual function called through the public one, a protected
   constructor, `using` to open a base's member, friends of every kind, lambdas in a member function). `test/cpp.pl`'s
   `c38` checks the reader's forms. (0.117)
+- A CONVERSION TO A BASE ASKS THE BASE'S ACCESS, AND THAT IT IS ONE ([conv.ptr]/3, [class.access.base]/4 and /5; 1.6.214; the lowering's `ir_base_conv/4` at each implicit conversion of a
+  pointer (`ir_convert/6`) and of a reference (`ir_ref_hops/4`), and at a static_cast's; `ir_base_down/3` the way back): `B *b = p;` over `struct P : private B` outside P, its members
+  and its friends is `cannot cast 'P' to its private base class 'B'` with `declared private here` at the base's place (`implicitly declared private here` where the class writes no access;
+  `dr_base_spec/5`), a const reference's sides both const, as clang++ writes them; `static_cast<P *>(b)` is `cannot cast private base class 'B' to 'P'`; and of a base that is two
+  subobjects `ambiguous conversion from derived class 'RR' to base class 'B':` with a line a path, down `ambiguous cast from base 'B' to derived 'RR':`, a C-style cast's too, which asks
+  no access. The function's classes are its `this` parameter's or its name's (`ir_fn_scopes/2`), a friend's by the table of friends; the object that a member function is
+  handed asks nothing -- `pr.id()` over `using A::id;` of a private base (`ir_base_freed/2`) --, and a library's function and class none. A base sub-object that a copy takes is a static_cast to the copy's reference where the base is not
+  public or not one (`cpp_slice_asked/4`), and so is a comparison's operand (`cpp_composite_cast/5`). Each built, in every version. NOT SAID: the name of a private base where it is
+  hidden by its own injected name in a class derived further. The lists' topic `baseacc`. (1.6.214)
+- A FRIEND THAT A TEMPLATE'S INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214; `cpp_registering/2`, `'$cpp_friends_wait'`):
+  `template <class D> struct Eq { friend bool operator!=(const D &a, const D &b) { return !(a == b); } };` with `struct Pt : Eq<Pt>` whose own friend is the `==` -- the Barton-Nackman
+  idiom -- was `not lowered yet: type(unknown)`, since Pt's base is made before Pt's friends are registered. The lists' topic `friendwait`. (1.6.214)
+- A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
+  and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
+  ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
+  declaration, a using-declaration's too, hides its bases', one in a class hides a virtual base's (`cpp_lookup_kept/2`), and a static member, a type and an enumerator are one in several
+  subobjects (`cpp_object_member/2`). A library's base declares none here. The lists' topic `memamb`. (1.6.214)
 - An unscoped enum's enumerators have the access of the enum's section (1.6.102, `cpp_access_decl/3`): `A::e1` of a
   private enum was taken, in a return, a call's argument and through a namespace. `driver.sh`'s check. (1.6.102)
 - The forms 0.117 left unasked are asked since 0.127:
@@ -11687,6 +11723,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `over.int` and `over.const_char_p`, by their parameters' keys, and the one template's instance over<int>(int *) was `over.int` too, by its arguments' -- LLVM refused the unit
   as `invalid redefinition of function '_Z4overi'`, and a class's value for `over(int)` was held to the instance's parameter, `no conversion from 'Conv' to 'int'`. Where an overload of
   the program has that name the instance takes its place among the candidates into it, `over.c1.int`, as one of several templates does. The lists' topic `ovltmpl`. (1.6.214)
+- A CLASS'S OWN TEMPLATE OF A NAME IS THE ONE THAT ITS MEMBERS NAME (1.6.214; [basic.lookup.unqual]/8; `cpp_targs_params/3`): the arguments' count and kind are asked of the member alias
+  or the member class template of the class being walked, a name that a namespace qualifies of the namespace's, and a wrong count's words name it, `too many template arguments for alias
+  template 'Iq'`, with the member template's line. `Buf<T, int>` in a class with `template <class U, class A> using Buf = ns::Buf<U, A, 3>;` was `too few template arguments`. AND AN
+  OBJECT'S TYPE BY ITS CLASS'S PATH IS THAT CLASS'S (`cpp_class_of_type_/2`): `L::N<char> c{'q'};` was asked as `N<char>` before the declaration's type was walked, `not lowered yet:
+  template_without_body('N')`. The lists' topic `owntmpl`. (1.6.214)
 - `cpp_type_key/2`: specifiers joined by `_`, `const` and `volatile` first (`cpp_cv_key`: `const_int`); a pointer `_p`
   with its own `c` or `v` (`int_pc` is `int *const`), a reference `_r`, an rvalue reference `_rr`, an array `_a` and
   its folded bound (`int_a3`; 0.167: `T &` over an `int[3]` and an `int[5]` named one instance, and the second read the
@@ -14602,7 +14643,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   and target, `lambda.K.fn.<keys>`, whose body calls a temporary closure's `operator()` over the target's parameters,
   so the member template is instantiated by that call; the invoker's address is the value (`cpp_generic_closure/1`,
   `cpp_generic_invoker/5`, `'$cpp_gen_invs'`). Why: the closure's struct was handed on as the pointer, an `inttoptr`
-  LLVM refused. `genericfp.cpp`. (0.112)
+  LLVM refused. `genericfp.cpp`. (0.112) AMONG OVERLOADS IT FITS A POINTER TO A FUNCTION OF AS MANY PARAMETERS, a pack among its own any number (1.6.214; `cpp_generic_takes/2`): the
+  overload's fit, the clash's test and the candidates' verdict ask it, so `over([](auto a, auto b) { ... })` takes `over(int (*)(int, int))` beside `over(int (*)(int))`; it took the
+  first declared, and a constructor's was refused. The lists' topic `genlamptr`.
 - It serves a declaration, an argument, an assignment and a member initializer; a function-pointer conversion fits
   only an agreeing function type (`cpp_conv_fits/2`, `cpp_fn_types_agree/2`). `lambdafp.cpp`. Why: `<format>` stores
   `__flush_([](_CharT *, size_t, void *) {...})`. (0.112)
@@ -16011,6 +16054,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A cast to a reference is a conversion of its own ([expr.static.cast]): `ir_ref_to` makes the operand-to-target
   conversion (`ir_ref_cast`), then the binding's (`ir_ref_hops`). `basecast.cpp`. Else tuple's
   `L1::sw(static_cast<L1 &>(o))` swapped the wrong leaf. (0.90)
+- EACH PLACE THAT BINDS A REFERENCE CONVERTS TO THE BASE OR FROM IT (1.6.214; [dcl.init.ref]/5.1.1, [expr.static.cast]/2, /3): a function's result, `B &h(D &d) { return d; }` of
+  `struct D : A, B`, a reference member's initializer, `H(D &d) : b(d)` and `G g{ d }`, a cast that a member is read from, `static_cast<D &>(b).a`, and a cast's value returned take the
+  address through `ir_ref_to/3` as a local's binding does (`ir_bind_into/3`, the return's statement, `ir_lval_/4`, `ir_expr_/4` and `ir_ref_of/2` over a cast). Each gave the object's own
+  address, so that the second base's `b` read the first one's member and a CRTP over a second base read before its object -- a silent wrong answer in every version. A REINTERPRET_CAST
+  MOVES NO ADDRESS ([expr.reinterpret.cast]/7, /11; `ir_reinterpreted/3`): it was converted as a static_cast; between a class and its base at an offset that is not zero, or a virtual
+  one, clang++'s word is on by default, `'reinterpret_cast' from class 'D *' to its base at non-zero offset 'B *' behaves differently from 'static_cast'` [-Wreinterpret-base-class],
+  with `use 'static_cast' to adjust the pointer correctly while upcasting` (`ir_reint_word/3`). The lists' topics `baseref` and `reintbase`. (1.6.214)
+- ... AND A DOWNCAST TO A REFERENCE IS NO MISFIT (1.6.214; `cpp_down_ref/7` in `cpp_cast_ref_words/3`): the rule of an object of another class for a non-const lvalue reference is a
+  call's argument's; `static_cast<D &>(b)` and a CRTP's `static_cast<X &>(*this)` bind the object that holds the base. One that drops a qualifier is `static_cast from 'const B' to
+  'D &' casts away qualifiers`, and one through a virtual base `cannot cast 'B' to 'V &' via virtual base 'B'`, a const and an rvalue reference's too. The topic `downref`. (1.6.214)
 
 ### Virtual functions and vtables
 
@@ -20151,6 +20204,8 @@ in the first topic (The ccllib gate).
   local takes it off. `test/c/run/staticrecords.c`, in C and as C++; `test/c/safe/static_record_free.c`,
   `static_filled_free.c`, `static_copy_free.c`, `static_copy_assign_free.c`, `static_copy_copy_free.c` and
   `static_copy_array_out.c`. (0.294, 1.6.35)
+- ... AND A RECORD THAT THE FUNCTION RETURNS AS A LITERAL OF STATIC VALUES (1.6.214; `ck_return_static/1` over `ck_static_record/1`): `return (struct R){1, "z"};` and C++'s `return {1, "z"};`
+  left their caller's `struct R r = mk();` with `no owner behind`, where the same through a local was taken. The lists' topic `statrec`. (1.6.214)
 - STATIC STORAGE IS A BORROW THAT NOTHING ENDS (0.294; `ck_kind/3` over `ck_static_value/1`, and a plain local given it
   by its declaration or an assignment, `borrow(static(N))`): its free, and its hand-over to an own parameter, are
   `borrow_consumed`, and its store into an owner `borrow_stored`, named by its global, the function that answers it, or
