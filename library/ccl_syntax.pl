@@ -1243,13 +1243,17 @@ ccl_forget_named([P|Ps]) :- ccl_nm_open(P), ccl_forget_named(Ps).
 ccl_items_note(Is) :-
     nb_setval('$ccl_eretry', []), nb_setval('$ccl_blk_enums_acc', []), nb_setval('$ccl_scoped_acc', []),
     ccl_own_first(Is, Own, Incs), append(Own, Incs, Ordered),                              % THE UNIT'S OWN ITEMS FIRST, its includes' after: a name the unit DEFINES shadows a header's declaration of it (the lookup takes the first), and the C++ desugaring emits a header's inline function with its types resolved where the summary declares it raw
-    ccl_collect_items(Ordered, D, [], T, [], G, [], E, []),
-    ccl_scope_add(D),
+    ccl_collect_items(Ordered, D, [], T, [], G, [], E, []), ccl_plain_first(Own, D, D1),
+    ccl_scope_add(D1),
     ccl_tab_add('$ccl_typedefs', T),
     ccl_tab_add('$ccl_tags', G), ccl_tables_changed,
     nb_getval('$ccl_blk_enums_acc', Bl), nb_setval('$ccl_blk_enums_acc', []), append(E, Bl, EBl), ( nb_current('$ccl_eretry', ER), memberchk(blk(_), ER) -> findall(N, ( member(N-_, E), atom(N) ), EFs), nb_setval('$ccl_efile', EFs) ; true ),   % a C block's enumerators after the file's (1.6.30)
     ccl_en_add(EBl), nb_getval('$ccl_scoped_acc', Sc), nb_setval('$ccl_scoped_acc', []), ( Sc == [] -> true ; ccl_scoped_kept(Sc, Sc1), ccl_tab_add_last('$ccl_enums', Sc1) ),   % a scoped enumeration's after all of them (1.6.194, ccl_collect_spec/5)
     ccl_enum_retries.
+%% ... A FUNCTION BEFORE THE TEMPLATE OF ITS NAME (1.6.214): the table answers one type for a name, the first, and a call of `int j(W<int>, double)'
+%% written after `template <class T> int j(W<T>, T *)' had its arguments passed by the template's own parameters: `unknown type name 'T'', a program refused
+ccl_plain_first(Own, D, D1) :- ( ccl_lang(cpp), findall(N, ccl_own_fn(Own, yes, N-_), Ns), Ns \== [] -> findall(N-T, ( ccl_own_fn(Own, no, N-T), memberchk(N, Ns) ), Fs), append(Fs, D, D1) ; D1 = D ).
+ccl_own_fn(Is, K, N-fn(R, Ps, V)) :- member(I, Is), ( I = namespace(_, _, Js) -> ccl_own_fn(Js, K, N-fn(R, Ps, V)) ; I = extern_c(_, Js) -> ccl_own_fn(Js, K, N-fn(R, Ps, V)) ; K == yes -> I = template(_, _, function(_, _, R, N, Ps, V, _)), atom(N) ; I = function(_, _, R, N, Ps, V, _), atom(N) ).
 %% ... A UNIT OF THE PROGRAM, its named constants with it (0.195, ccl_note_own_constants/1): the passes' table (ccl_ir_units,
 %% the check's own, the desugaring's after a namespace collision), never an included unit's scope, which a library header's is;
 %% and the enums that name one folded again (ccl_enum_retries/0)
