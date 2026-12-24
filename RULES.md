@@ -13069,7 +13069,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   their specialization (`cpp_most_special_ctor/3`). A COPY-INITIALIZATION AND AN IMPLICIT CONVERSION CHOOSE AMONG THE
   CONSTRUCTORS THAT ARE NOT EXPLICIT ([over.match.copy]/1.1; `cpp_as_copy_init/2`, `cpp_ctor_open/2`): `S s = 1;` over
   `explicit S(int)` and `S(double)`, an argument, a result, an element, a member's default and an assignment took the
-  explicit one, with no word. The program's classes alone. Fixtures `ctorrank1.cpp` to `ctorrank3.cpp`. (1.6.214)
+  explicit one, with no word. The program's classes alone. THE TEMPLATE'S INSTANCE IS MADE WHERE ITS PARAMETERS ARE THE
+  ARGUMENTS' TYPES ALONE (`cpp_member_template_ctor/4`), each set's parameters read in the class: `elem(vtag)` beside
+  `template <class U> explicit elem(U &&u) : v(u)`, named by a base's or a member's initializer, made the template's body
+  too, `assigning to 'int' from incompatible type 'vtag'`; the argument there is not desugared yet, and its type is what a
+  template deduces of it (`cpp_exact_type/2`). Fixtures `ctorrank1.cpp` to `ctorrank3.cpp`, `ctorpick1.cpp`,
+  `ctorpick2.cpp`. (1.6.214)
 - THE OPERATORS THAT NO ROAD ASKED (1.6.214; [over.oper], [over.built]/7, /13): (a) the program's unary `&`, a member or
   a friend: where the text declares one, each `&x` that it writes is `'$addr_op'(x)` before the walk (`cpp_addr_ops/2`),
   and the addresses that the desugaring takes for its own calls stay the objects'; `&o` over `int operator&()` was o's
