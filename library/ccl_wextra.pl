@@ -176,6 +176,7 @@ wx_written_of(bin(Op, A, B), M) :- memberchk(Op, ['+', '-', '*', '/', '%', '&', 
 wx_sizeish(E) :- compound(E), functor(E, F, _), ( memberchk(F, [sizeof, sizeof_type, alignof, alignof_type]) -> true ; E = call(id(N), _), atom(N), ccl_lang(c), catch(dr_lib_fn(N, _, _), _, fail) -> true ; ( E = bin(_, A, B) ; E = cond(_, A, B) ), ( wx_sizeish(A) ; wx_sizeish(B) ), \+ ( member(X, [A, B]), \+ wx_sizeish(X), ir_src_aka(X, none, T), sub_atom(T, 0, 6, _, size_t) ) ), !.
 wx_int(E, _, S, W) :- wx_bitfield(E, BW, BS), BW < 32, !, W = 32, ( BS == u, BW =:= 32 -> S = u ; S = s ).   % promoted to an int
 wx_int(E, _, s, 32) :- wx_enum_bits(E, P, _), P < 32, !.   % C++'s enum promotes to an int that holds its values ([conv.prom]/3)
+wx_int(E, _, s, 64) :- wx_enum_bits(E, P, Ng), ( Ng =:= 0 -> P > 32, P < 64 ; P + 1 > 32 ; Ng > 32 ), !.   % ... or to a long
 wx_int(E, T0, S, W) :- ( catch(ccl_type_of(E, T1), _, fail), T1 \== unknown -> true ; T1 = T0 ), ccl_unref(T1, T), ccl_resolve_type(T, R), ccl_is_integer(R), R = base(_, Ss), \+ memberchk('_Bool', Ss), \+ memberchk(bool, Ss), ccl_size_of(R, Z), W is Z * 8, ( ir_signed(R) -> S = s ; S = u ).
 wx_enum_bits(E, P, Ng) :- ccl_lang(cpp), catch(( ccl_type_of(E, T0), ccl_unref(T0, T1), ccl_resolve_type(T1, base(_, [S])), compound(S), ccl_enum_spec_members(S, Ms), is_list(Ms), \+ memberchk(enum_base(_), Ms), ir_enum_bits(Ms, P, Ng) ), _, fail), !.
 wx_const_val(E, V) :- catch(ccl_const_eval(E, V), _, fail), integer(V).
