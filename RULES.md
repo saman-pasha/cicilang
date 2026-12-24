@@ -10326,6 +10326,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `rvalue reference to type 'int' cannot bind to lvalue of type 'int'` refused them. `tempmembers.cpp`,
   `condmembers.cpp`.
   (1.6.149, 1.6.150)
+- ... AND ONE OF A CALL ON ANOTHER (1.6.214): in `x.up().rev().k` the second value, whose call stands after the first one's
+  temporary in a comma, was never destroyed, with no word. `tmpchain1.cpp`, `tmpchain2.cpp`. (1.6.214)
 
 ### Temporaries and type names called
 
@@ -12016,6 +12018,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   an object whose copy is a function's is not made for one whose member has an own field; `members.push(std::move(p))`
   over a struct that holds a string class of an own pointer was refused by this version's own rule, `a borrowed
   struct's own field not whole at the return`. Fixture `ownmove1.cpp`. (1.6.196)
+- A CLASS WITH A TABLE IS COPIED BY ITS CONSTRUCTOR (1.6.214; [class.copy.ctor]/11.1, /14; `cpp_deep_copied_/2`): the copy is an object
+  of the class, whatever the class of the object that it is copied from, and its bytes hold the derived class's table --
+  `int f(V v) { return v.a(); }` of a U, or of a `V &` to one, called U's a, with no word, and so did `V g(U &u) { return u; }`,
+  `V(u).a()`, a conditional's arm and a member initialized by one. One whose copy is defaulted too. `slicev1.cpp`, `slicev2.cpp`,
+  `slicev4.cpp`. (1.6.214)
+- A DERIVED CLASS'S PRVALUE WHERE AN OBJECT OF A BASE IS MADE IS A TEMPORARY, ITS BASE SUB-OBJECT MOVED OR COPIED (1.6.214;
+  [dcl.init.general]/16.6.2; `cpp_derived_prvalue/3`, `cpp_slice_made/3`): `X h() { return Y(7); }` gave Y's bytes and never ran `~Y`,
+  `f(Y(2))` over `int f(X)` ran no copy, `static_cast<X>(mk())` was `no conversion from 'Y' to 'X'` and `struct D { V m = U(); };`
+  `no viable conversion from 'U' to 'V'`. `slicev3.cpp`. (1.6.214)
 - AN XVALUE IS MOVED FROM AT EACH SITE THAT MAKES AN OBJECT (1.6.214; [dcl.init.general]/16.6.2, [expr.comma]/1,
   [expr.cond]/4, [expr.sub]/2; `cpp_xvalue_object/1`, `cpp_indirect_ret/2`, `cpp_cond_copy_arm/5`): a block's `static
   T s = m();` of a `T &&m()`, an array's element, a comma that ends in one, a conditional of two, a conditional of an
@@ -14881,6 +14892,10 @@ is in `test/cpp/run/`.
   the class's own operators, the free ones, the enumeration ones and the rewritten comparisons have answered nothing,
   and before the refusal `no_operator`; only a non-`explicit` function (`cpp_arith_conv_result/2`, bases included); a
   compound assignment keeps its left side. Unary `-` and `~` alike. `convarith.cpp`. (0.117)
+- A MEMBER OPERATOR THAT CONVERTS ITS OPERAND BESIDE THE BUILT-IN ONE THAT CONVERTS ITS OBJECT IS AMBIGUOUS (1.6.214;
+  [over.match.best]/2, [over.built]; `cpp_member_beside_builtin/5`), as a free one is since 1.6.196: `p + 4` over `P operator+(const
+  P &) const` of a P that an int makes and that converts to one called the member, with no word. NOT SAID: clang++'s notes of each
+  built-in candidate. `test/c/group196/D/opbeside1.cpp`, `opbeside2.cpp`. (1.6.214)
 - Rewritten candidates ([over.match.oper]/3.4; `cpp_rewritten_cmp/4`): with `<=>` and no `<`, `a < b` (`>`, `<=`, `>=`)
   is `(a <=> b) < 0`, the `< 0` taken by the class `<=>` answers; `a != b` is `!(a == b)`. (0.93, 0.101)
 - The rewritten candidates also take a FREE `operator<=>` (`cpp_free_operator_call` on `<=>`; the result goes through
@@ -15208,6 +15223,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   purpose are each caught. (1.6.132)
 - A default capture takes each enclosing local the body names, less its parameters and own declarations, kept where
   `cpp_local/1` (`cpp_lambda_free/3`): by value for `[=]`, by reference for `[&]`. (0.36)
+- THE NAMES THAT A LAMBDA'S BODY TAKES FROM AROUND IT ARE THOSE THAT NO SCOPE IN IT DECLARES (1.6.214; [basic.scope.block],
+  [expr.prim.lambda.capture]/7; `cpp_fv/4`, the program's code): a name declared anywhere in the body was none, so `[=] { { int z =
+  1; f(z); } return z; }` was `use of undeclared identifier 'z'`, and an inner lambda's parameter was one, in the closure's key too
+  (`cpp_lambda_key_ids/3`): `[](int x) { return [=](int y) { return [=](int z) { return x + y + z; }; }; }` beside a local z of the
+  function was two classes for one closure, `no viable conversion from returned value`. `lamfree1.cpp`, `lamfree2.cpp`. (1.6.214)
 - An init-capture is a member named by the capture ([expr.prim.lambda.capture]/6; `cpp_init_capture/4`): `[n = e]`
   (`cap(init, N, E)`) of `e`'s type decayed, `[&r = e]` (`cap(init_ref, N, E)`) a reference bound to `e`. `e` is walked
   once in the enclosing scope (`'$cpp_walked'`, `cpp_cap_init/3`); the name is in scope for the result.
@@ -17005,6 +17025,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   argument out has fewer arguments, and `p->f(3)` over `virtual int f(int a, int b = 2)` found no slot of one parameter
   and called the base's f statically -- and, where several slots share them, the one whose parameter types are the
   method's, as declared under its mangled name. `virtualdefault.cpp`. (0.34, 0.72, 0.88, 0.110, 0.134)
+- THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE (1.6.214; [expr.call]/7, [expr.ref]/1; `ir_call/4`'s clause of a table's slot,
+  `ir_held_in/4`): its pointer stands twice in the call that the desugaring writes, for the table and as `this`, so `next()->f()`,
+  `tab[i++]->f()`, `(*it++).f()`, `(p = q())->f()` and `h->f()` of an `operator->` ran next() twice, one object's function on another,
+  with no word, in every version. One that has an effect (`cpp_term_calls/1`) is lowered first and its value, `'$val'(V, T, LL)`,
+  stands at both places; a call through a pointer to member function holds its object by a reference (`cpp_obj_held/4`).
+  `test/c/group196/D/vcallonce1.cpp`, `vcallonce2.cpp`. (1.6.214)
+- A TEMPORARY MADE WHERE IT STANDS IS A STATIC OBJECT (1.6.214; `cpp_static_object/1`): `X(5).c()` of a virtual c made the object
+  twice, for the table and as `this`, and destroyed one. `tmpvirt1.cpp`. (1.6.214)
+- A VIRTUAL FUNCTION'S REFERENCE RESULT IS AN LVALUE (1.6.214; [expr.call]/14; `cpp_indirect_ret/2`): `X &r = p->self();` was bound to
+  a copy of the object, a write through r lost with no word, and `int &i = p->ri();` was refused, `cannot bind to a temporary`, in
+  every version; `p->self().v()` called v on a copy. `refvirt1.cpp`, `refvirt2.cpp`. (1.6.214)
 - AN OVERRIDE OF A VIRTUAL BASE'S SLOT DISPATCHES THROUGH THAT BASE (0.139; `cpp_vbase_slot_call/6`, on the three roads: `o.m()`,
   `p->m()`, a bare `m()`): a class over a virtual base has a table of its own for its own NEW virtual functions, and an
   override of the virtual base's is no slot of it, so `p->f()` with `const L *p` to an `M` -- `struct L : virtual V`
