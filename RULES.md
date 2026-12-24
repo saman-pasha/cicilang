@@ -1742,6 +1742,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   marks and an alias's target that the unit does not define, which clang -fsyntax-only takes too, and the IR cache's
   signature holds the mode (`dr_ir_sig/3`), so that a later `-c` over the store is served no IR that skipped them. Then
   `dr_emit` writes the `.ll`, the assembly, the object, or a temporary object to link. (M5, 0.87, 1.6.59, 1.6.82)
+- The object that a build made for its link alone goes with the run (`dr_tmps_drop/0` over `dr_link_obj/3`'s), as clang's
+  driver deletes its temporary files: after the link, after a link that failed, and where another file's error left no
+  link. Each build of a program left one in `/tmp` for good until then. The objects that a Mac's debug map names and
+  `-save-temps`' files stay. The file that a `#cocolog ... #end` block is read from goes too, at the
+  run's end, since it may be read again (1.6.130). The driver gate's check holds the builds to clang's. (1.6.218)
 - The link runs unless the run had errors, made no object, or stops before it (`-c -S -emit-llvm -fsyntax-only
   -ast-dump -E`; `dr_no_link`). Its output is `-o`'s file, else `a.out`. The run ends `cicilang: ok` or
   `cicilang: N error(s)`. (M4)
