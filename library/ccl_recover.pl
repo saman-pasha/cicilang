@@ -907,7 +907,10 @@ cpp_rc_softs(Fs) :- Fs = [L-_, _|_], nb_current('$cpp_rec', R), R \== no, \+ ( m
 cpp_rc_softs([L-(W-Nt)|_]) :- nb_setval('$ir_fail_note', Nt), cpp_refuse(L, W).
 cpp_rc_weave([], Js, Js).
 cpp_rc_weave([L-K|Fr], Js0, Js) :- append(Pre, [J|Post], Js0), compound(J), arg(1, J, L1), integer(L1), L1 > L, !, append(Pre, ['$refused'(L, K), J|Post], Js1), cpp_rc_weave(Fr, Js1, Js).
-cpp_rc_weave([L-K|Fr], Js0, Js) :- ( Js0 = [J|_], compound(J), functor(J, F, _), F \== declare -> Js1 = ['$refused'(L, K)|Js0] ; append(Js0, ['$refused'(L, K)], Js1) ), cpp_rc_weave(Fr, Js1, Js).
+cpp_rc_weave([L-K|Fr], Js0, Js) :- cpp_rc_weave_past(Js0, L, Rs, Js2), ( Js2 = [J|_], compound(J), functor(J, F, _), F \== declare -> append(Rs, ['$refused'(L, K)|Js2], Js1) ; append(Js0, ['$refused'(L, K)], Js1) ), cpp_rc_weave(Fr, Js1, Js).
+%% ... after the faults of the item that stand before it there
+cpp_rc_weave_past([J|Js], L, [J|Rs], Rest) :- compound(J), J = '$refused'(L0, _), integer(L0), L0 =< L, !, cpp_rc_weave_past(Js, L, Rs, Rest).
+cpp_rc_weave_past(Js, _, [], Js).
 %% an error that names no line is at its item's
 cpp_rc_lined(error(W, where(Fn, line(0))), L, error(W, where(Fn, line(L)))) :- integer(L), L > 0, !.
 cpp_rc_lined(E, _, E).
