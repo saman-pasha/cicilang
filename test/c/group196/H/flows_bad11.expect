@@ -1,0 +1,1 @@
+flows_bad11.c:6: error: a borrow stored where it cannot be followed: 'b' in call(id(put),[int(1),addr(id(s))]) (function f)

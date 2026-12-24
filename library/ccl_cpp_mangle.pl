@@ -15,8 +15,11 @@
 %% occurrence of a component as S_, S0_ ... and a straight re-encoding would be a different symbol.
 %% THE PROGRAM'S OWN FUNCTION'S ITANIUM NAME (1.6.140, cpp_note_itas/2): at file scope `_Z' and the unscoped name, in a
 %% namespace `_ZN', the path, the name and `E'; then the parameters, as the library's names are spelled
-cpp_program_ita([], F, Ps, V, Name) :- !, cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], PText, _), atomic_list_concat(['_Z', MText, PText], Name).
-cpp_program_ita(Path, F, Ps, V, Name) :- Path \= [std|_], cpp_ita_function(Path, [], F, [], Ps, V, Name).
+cpp_program_ita(Path, F, Ps, V, Name) :- atom(F), nb_current('$ccl_mv_names', Ms), Ms \== [], member(F-mv(B, Sfx, Of), Ms),   % a version's, `_Z1fv.avx2' (1.6.214, library(ccl_mv))
+    ( Of == same -> cpp_program_ita_(Path, B, Ps, V, N0) ; Of = of(Ps1, V1) -> cpp_program_ita_(Path, B, Ps1, V1, N0) ; Of = sig(Ps1, V1), cpp_program_ita_(Path, B, Ps, V, N0), cpp_program_ita_(Path, B, Ps1, V1, N1), N1 == N0 ), !, atom_concat(N0, Sfx, Name).
+cpp_program_ita(Path, F, Ps, V, Name) :- cpp_program_ita_(Path, F, Ps, V, Name).
+cpp_program_ita_([], F, Ps, V, Name) :- !, cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], PText, _), atomic_list_concat(['_Z', MText, PText], Name).
+cpp_program_ita_(Path, F, Ps, V, Name) :- Path \= [std|_], cpp_ita_function(Path, [], F, [], Ps, V, Name).
 cpp_mangled_name(F, Ps, Name) :-
     atom(F), \+ cpp_c_name(F), \+ cpp_header_c_name(F), '$cpp_fn'(F, _, Ps, no, decl(_, V)),   % ... NOR A NAME THE C LIBRARY DECLARES (0.117): the index lists a name's paths in the order the headers were read, `remove' as `[std, __1]' (the algorithm's template) before `c' (stdio.h's) when <fstream> comes before <cstdio>, and the plain declaration -- stdio's -- was called as `std::remove(const char *)', a symbol no library has
     cpp_hdr_ns(F, Path), Path = [_|_],
@@ -90,7 +93,7 @@ cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :-
     atomic_list_concat(['_ZN', T1, 'I', AText, 'EE', RText, PText], Name).
 %% ... AND THE PROGRAM'S OWN TEMPLATE'S INSTANCE (1.6.132), which this compiler emits under a name of its own: at file scope the
 %% name is unscoped, `_Z5twiceIiET_S0_' -- the template's name a candidate, no `N ... E' --, in a namespace nested as above
-cpp_ita_own_fn_instance(F, TPs, B, Ret, Ps, V, Name) :- atom(F), cpp_plain_ns_name(F, N, NP),
+cpp_ita_own_fn_instance(F, TPs, B, Ret0, Ps0, V, Name) :- atom(F), cpp_plain_ns_name(F, N, NP), cpp_ita_enif_inst(B, Ret0, Ps0, Ret, Ps),
     cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
     cpp_lenc_with_pattern(Refs, Ps, cpp_ita_own_fn_inst_(NP, N, TPs, Args, Ret, Ps, V, Name)).   % in the pattern's words (1.6.171): a template-id over a value parameter, `Arr<T, N> &', is `R3ArrIT_XT0_EE'; the instance kept this compiler's name, `fd.int.4'
 cpp_ita_own_fn_inst_([], F, TPs, Args, Ret, Ps, V, Name) :- !,
@@ -98,6 +101,10 @@ cpp_ita_own_fn_inst_([], F, TPs, Args, Ret, Ps, V, Name) :- !,
     cpp_ita_fn_targs(TPs, Args, Subs2, AText, Subs3), cpp_ita_type(Ret, Subs3, _, RText, Subs4), cpp_ita_params(Ps, V, Subs4, PText, _),
     atomic_list_concat(['_Z', T1, 'I', AText, 'E', RText, PText], Name).
 cpp_ita_own_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :- cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name).
+%% ... clang's enable_if of a template (1.6.196): `_Z1tIiEUa9enable_ifIXeqLm4ELi4EEEiT_', its conditions over the instance's arguments,
+%% before the result
+cpp_ita_enif_inst(B, Ret, Ps0, '$enif'(Cs, Ret), Ps) :- is_list(Ps0), ccl_enif_of(Ps0, Cs0), !, cpp_enif_bound(Ps0, B, Ps1), ccl_enif_of(Ps1, Cs1), findall(c(E, M, L), ( member(c(E0, M, L), Cs1), cpp_ita_res(E0, Ps1, E) ), Cs), length(Cs0, K), length(Cs, K), ccl_enif_off(Ps0, Ps).
+cpp_ita_enif_inst(_, Ret, Ps, Ret, Ps).
 %% ... the template's own segment: its length and its name, an operator's code alone (1.6.196; <operator-name>), one of one parameter the
 %% unary's, a literal operator's `li' before its suffix: `template <class T> V operator+(V, T)' over int is `_ZplIiE1VS0_T_', which was
 %% `_Z9op.plus.2IiE...', and in a namespace no symbol at all, `_ZN2n12IiEE...'; no unit that clang++ built found it
@@ -112,7 +119,7 @@ cpp_ita_fop(F, Ps, Code) :- atom(F), atom_concat('op.', W0, F), ( sub_atom(W0, B
 %% unit that clang++ built finds
 %% ... an operator's and a conversion function's too (1.6.196; <operator-name> ::= cv <type>), the last with no result in its encoding:
 %% `template<class T> operator V<T>()' of `O' over int is `_ZN1Ocv1VIT_EIiEEv'
-cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Name) :-
+cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret0, Ps0, V, Name) :- cpp_ita_enif_inst(B, Ret0, Ps0, Ret, Ps),
     cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
     cpp_lenc_with_pattern(Refs, Ps, cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name)).
 cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name) :-
@@ -294,8 +301,46 @@ cpp_ita_targs([], Subs, '', '', Subs).
 cpp_ita_targs([A|As], Subs0, Canon, Text, Subs) :- cpp_ita_type(A, Subs0, C1, T1, Subs1), cpp_ita_targs(As, Subs1, C2, T2, Subs), atom_concat(C1, C2, Canon), atom_concat(T1, T2, Text).
 %% the parameters: `v' for none, `z' for the ellipsis
 cpp_ita_params([], false, Subs, v, Subs) :- !.
+cpp_ita_params(Ps, V, Subs0, Text, Subs) :- ccl_enif_of(Ps, Cs0), !, findall(c(E, M, L), ( member(c(E0, M, L), Cs0), cpp_ita_res(E0, Ps, E) ), Cs), length(Cs0, N), length(Cs, N), cpp_ita_enif(Cs, Subs0, T0, Subs1), ccl_enif_off(Ps, Ps1), cpp_ita_params(Ps1, V, Subs1, T1, Subs), atomic_list_concat(['Ua9enable_ifI', T0, 'E', T1], Text).   % clang's enable_if, `_Z1gUa9enable_ifIXgtfL0p_Li5EEEi' (1.6.196)
 cpp_ita_params(Ps, V, Subs0, Text, Subs) :- cpp_ita_ptypes(Ps, Subs0, T0, Subs), ( V == true -> atom_concat(T0, z, Text) ; Text = T0 ).
+%% ... its conditions, each a template argument's expression, a literal with no `X...E'; a parameter `fL0p_', the next `fL0p0_'
+cpp_ita_enif([], Subs, '', Subs).
+cpp_ita_enif([c(E, _, _)|Cs], Subs0, T, Subs) :- cpp_ita_expr(E, Subs0, _, T1, Subs1), ( sub_atom(T1, 0, 1, _, 'L') -> T2 = T1 ; atomic_list_concat(['X', T1, 'E'], T2) ), cpp_ita_enif(Cs, Subs1, T3, Subs), atom_concat(T2, T3, T).
+%% ... its names as clang resolved them (1.6.196): the function that a call names `L_Z <encoding> E', a builtin by its own name, an object
+%% `L_ZN1nL1KEE', an enumerator its value, a size its number, a floating literal its bits. One that is not told here fails, and
+%% the function keeps this compiler's name
+cpp_ita_res(paren(E0), Ps, E) :- !, cpp_ita_res(E0, Ps, E).
+cpp_ita_res(call(F, As0), Ps, call(E, As)) :- !, cpp_ita_res_fn(F, As0, E), findall(A, ( member(A0, As0), cpp_ita_res(A0, Ps, A) ), As), length(As0, N), length(As, N).
+cpp_ita_res(id(X), _, E) :- atom(X), \+ sub_atom(X, 0, _, _, '$fp'), !, cpp_ita_res_name(id(X), X, g(X), E).
+cpp_ita_res(scoped(P, X), _, E) :- atom(X), !, ( catch(cpp_scope_class(P, C), _, fail) -> atomic_list_concat([C, '.', X], K), E = '$ext'(g(K)) ; catch(cpp_ns_key(P, X, K), _, fail) -> cpp_ita_res_name(scoped(P, X), K, s(P, X), E) ; cpp_ita_res_name(scoped(P, X), X, s(P, X), E) ).
+cpp_ita_res(sizeof(E0), Ps, ulong(V)) :- !, cpp_ita_res_type(E0, Ps, T), catch(ccl_const_eval(sizeof_type(T), V), _, fail).
+cpp_ita_res(sizeof_type(T), _, ulong(V)) :- !, catch(ccl_const_eval(sizeof_type(T), V), _, fail).
+cpp_ita_res(cast(base([], [float]), float(F)), _, '$bits'(f, H)) :- number(F), !, cpp_ita_fbits(F, f, H).
+cpp_ita_res(float(F), _, '$bits'(d, H)) :- number(F), !, cpp_ita_fbits(F, d, H).
+cpp_ita_res(str(Cs), _, '$text'(T)) :- !, length(Cs, N), N1 is N + 1, atomic_list_concat(['LA', N1, '_KcE'], T).
+cpp_ita_res(cast(T, E0), Ps, cast(T, E)) :- !, cpp_ita_res(E0, Ps, E).
+cpp_ita_res(ccast(K, T, E0), Ps, ccast(K, T, E)) :- !, cpp_ita_res(E0, Ps, E).
+cpp_ita_res(member(E0, F), Ps, member(E, F)) :- !, atom(F), cpp_ita_res(E0, Ps, E).
+cpp_ita_res(arrow(E0, F), Ps, arrow(E, F)) :- !, atom(F), cpp_ita_res(E0, Ps, E).
+cpp_ita_res(E0, Ps, E) :- E0 =.. [F|Xs], ( F == bin, Xs = [Op, A0, B0] -> cpp_ita_res(A0, Ps, A), cpp_ita_res(B0, Ps, B), E = bin(Op, A, B) ; memberchk(F, [neg, pos, not, bitnot, addr, deref, cond, index]) -> cpp_ita_res_l(Xs, Ps, Ys), E =.. [F|Ys] ; \+ ( member(X, Xs), compound(X) ), E = E0 ).
+cpp_ita_res_l([], _, []).
+cpp_ita_res_l([X|Xs], Ps, [Y|Ys]) :- cpp_ita_res(X, Ps, Y), cpp_ita_res_l(Xs, Ps, Ys).
+cpp_ita_res_name(E0, K, G, E) :- ( catch(ccl_enum_value(K, V), _, fail) -> catch(ccl_type_of(E0, T), _, fail), T = base(_, S), E = '$enum'(base([], S), V) ; catch(ccl_gdeclared(K, _), _, fail) -> E = '$ext'(G) ; fail ).
+cpp_ita_res_type(id(X), Ps, T) :- atom(X), atom_concat('$fp', I0, X), atom_number(I0, I), !, nth0(I, Ps, P), arg(1, P, T0), ccl_enif_bare(T0, T).
+cpp_ita_res_type(E, _, T) :- catch(ccl_type_of(E, T), _, fail), T \== unknown.
+cpp_ita_res_fn(id(F), _, '$text'(T)) :- atom(F), sub_atom(F, 0, _, _, '__builtin_'), !, ccl_byte_length(F, L), atomic_list_concat(['L_Z', L, F, 'E'], T).
+cpp_ita_res_fn(scoped(P, F), _, '$ext'(m(C, F, fn(R, Ps, V)))) :- catch(cpp_scope_class(P, C), _, fail), !, findall(fn(R1, Ps1, V1), cpp_class_method(C, F, _, R1, Ps1, V1), [fn(R, Ps, V)]).
+cpp_ita_res_fn(scoped(P, F), As, E) :- atom(F), !, ( catch(cpp_ns_key(P, F, K), _, fail) -> true ; K = F ), cpp_ita_res_fn_(K, As, E).
+cpp_ita_res_fn(id(F), As, E) :- atom(F), cpp_ita_res_fn_(F, As, E).
+cpp_ita_res_fn_(F, _, '$ext'(f(F, Ps, V))) :- findall(Ps1-O, '$cpp_fn'(F, _, Ps1, _, O), Cs0), sort(Cs0, Cs), findall(K, ( member(Ps1-_, Cs), cpp_params_key(Ps1, K) ), Ks0), sort(Ks0, [_]), Cs = [Ps-O|_], ( cpp_fn_variadic(O) -> V = true ; V = false ), \+ cpp_template(F, _, _).
+%% ... a floating value's bits in hexadecimal, of its x87 form: the exponent's bias, the fraction's upper bits
+cpp_ita_fbits(F, K, H) :- F =:= 0.0, !, ( K == f -> H = '00000000' ; H = '0000000000000000' ).
+cpp_ita_fbits(F, K, H) :- ir_x87(F, A), atom_concat('0xK', X, A), cpp_ita_hexnum(X, 0, 4, SE), cpp_ita_hexnum(X, 4, 8, HH), cpp_ita_hexnum(X, 12, 8, HL), Sg is SE >> 15, E is (SE /\ 32767) - 16383, Fr is HH /\ 2147483647,
+    (   K == f -> E > -127, E < 128, W is (Sg << 31) \/ ((E + 127) << 23) \/ (Fr >> 8), ir_hexn(W, 8, H0)
+    ;   E > -1023, E < 1024, W1 is (Sg << 11) \/ (E + 1023), W2 is (Fr << 21) \/ (HL >> 11), ir_hexn(W1, 3, H1), ir_hexn(W2, 13, H2), atom_concat(H1, H2, H0) ), atom_codes(H0, Cs0), findall(C, ( member(C0, Cs0), ( C0 >= 0'A, C0 =< 0'F -> C is C0 + 32 ; C = C0 ) ), Cs), atom_codes(H, Cs).
+cpp_ita_hexnum(X, B, L, N) :- sub_atom(X, B, L, _, S), atom_concat('0x', S, A), atom_number(A, N).
 cpp_ita_ptypes([], Subs, '', Subs).
+cpp_ita_ptypes([P|Ps], Subs0, Text, Subs) :- ( P = param(PTp, _) ; P = param(PTp, _, _) ), nonvar(PTp), ccl_pos_of(PTp, K, Dy, PT0), !, cpp_ita_ptype(PT0, PT), cpp_ita_type(PT, Subs0, _, T1, Subs1), cpp_ita_ptypes(Ps, Subs1, T2, Subs), ( Dy == true -> W = 'U25pass_dynamic_object_size' ; W = 'U17pass_object_size' ), atomic_list_concat([T1, W, K, T2], Text).   % clang's pass_object_size (1.6.196): `_Z2szPvU17pass_object_size0'
 cpp_ita_ptypes([P|Ps], Subs0, Text, Subs) :- ( P = param(PT0, _) ; P = param(PT0, _, _) ), !, cpp_ita_ptype(PT0, PT), cpp_ita_type(PT, Subs0, _, T1, Subs1), cpp_ita_ptypes(Ps, Subs1, T2, Subs), atom_concat(T1, T2, Text).
 cpp_ita_ptypes([_|Ps], Subs0, Text, Subs) :- cpp_ita_ptypes(Ps, Subs0, Text, Subs).
 %% A PARAMETER OF THE VARIABLE ARGUMENT LIST'S TYPE IS THE TARGET ABI'S TYPE IN THE SYMBOL (1.6.170; the Itanium ABI's names as
@@ -334,6 +379,7 @@ cpp_ita_named(C0, Q, Subs0, Canon, Text, Subs) :- ( cpp_ita_sub(C0, Subs0, Code)
 %% anonymous struct, which the resolution walked straight through to the struct and could not spell; asked BEFORE the
 %% resolution, the chain is walked one typedef at a time to the one that names the struct, and a NAMED C struct is its tag.
 cpp_ita_type(base(Q, ['$va_list_tag']), Subs0, Canon, Text, Subs) :- !, cpp_ita_named('13__va_list_tag', Q, Subs0, Canon, Text, Subs).   % the ABI's types of a variable argument list (1.6.170, cpp_ita_ptype/2)
+cpp_ita_type('$enif'(Cs, R), Subs0, Canon, Text, Subs) :- !, cpp_ita_enif(Cs, Subs0, T0, Subs1), cpp_ita_type(R, Subs1, C1, T1, Subs), atomic_list_concat(['Ua9enable_ifI', T0, 'E', C1], Canon), atomic_list_concat(['Ua9enable_ifI', T0, 'E', T1], Text).   % a template's conditions, then its result (1.6.196)
 cpp_ita_type(base(Q, ['$c_tag'(N)]), Subs0, Canon, Text, Subs) :- !, ccl_byte_length(N, L), atom_concat(L, N, T), cpp_ita_named(T, Q, Subs0, Canon, Text, Subs).   % a record or an enumeration of C, an overloadable function's parameter (1.6.196, ccl_ovl_ctype/2)
 cpp_ita_type(base(Q, ['$std_va_list']), Subs0, Canon, Text, Subs) :- !, cpp_ita_named('St9__va_list', Q, Subs0, Canon, Text, Subs).
 cpp_ita_type(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs) :- atom(N), cpp_ita_tparam(N, _), !, cpp_ita_type_(base(Q, [typedef(N)]), Subs0, Canon, Text, Subs).   % a template's own parameter, never a typedef of its name (0.236)
@@ -566,13 +612,15 @@ cpp_mangle_basic(S, C) :- memberchk(char, S), !, ( memberchk(signed, S) -> C = a
 cpp_mangle_basic(S, C) :- memberchk(short, S), !, ( memberchk(unsigned, S) -> C = t ; C = s ).
 cpp_mangle_basic(S, C) :- ccl_count(long, S, 2), !, ( memberchk(unsigned, S) -> C = y ; C = x ).
 cpp_mangle_basic(S, C) :- memberchk(long, S), !,
-    ( memberchk(double, S) -> C = e ; memberchk(unsigned, S) -> C = m ; C = l ).
+    ( memberchk(double, S) -> ( ccl_fopt(ldbl, 128) -> C = g ; C = e ) ; memberchk(unsigned, S) -> C = m ; C = l ).   % `g' for x86's quad of -mlong-double-128 (1.6.214)
 cpp_mangle_basic(S, f) :- memberchk(float, S), !.
 cpp_mangle_basic(S, d) :- memberchk(double, S), !.
 cpp_mangle_basic(S, C) :- ( memberchk(int, S) ; memberchk(signed, S) ; memberchk(unsigned, S) ), !,
     ( memberchk(unsigned, S) -> C = j ; C = i ).
 cpp_fn_overloaded(F) :- atom(F), atomic_list_concat([op, _, K], '.', F), atom_number(K, _), !.   % A FREE OPERATOR SET'S NAME, `op.eq.2' exactly (an instance of one, `op.lt.2.c21.char...', is one function under its own name), IS ALWAYS AN OVERLOAD SET: every class's hidden friend `operator==' is `op.eq.2', and the first registered -- __tree_iterator's, alone at that moment -- was declared under the bare name, so once the others arrived the call's `op.eq.2.<keys>' named nothing and `__i == end()' stayed a comparison of two structs
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, _, yes, _), '$cpp_fn'(F, K2, _, yes, _), K1 \== K2, !.
+cpp_fn_overloaded(F) :- catch('$cpp_friend_set'(F), _, fail), !.   % several classes' hidden friends of one name (1.6.196, cpp_note_friend_sets/1)
+cpp_fn_overloaded(F) :- cpp_c_any(F), '$cpp_fn'(F, _, Ps, _, _), \+ cpp_c_keeps(F, Ps, any), !.   % beside a function of C linkage (1.6.196, cpp_c_any/1)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K, _, yes, O1), cpp_fn_variadic(O1), '$cpp_fn'(F, K, _, yes, O2), \+ cpp_fn_variadic(O2), !.   % one key with the ellipsis and without it (1.6.38, cpp_fn_name_va/5)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, Ps1, yes, _), '$cpp_fn'(F, K2, Ps2, no, _), K1 \== K2, cpp_params_surely_differ(Ps1, Ps2), !.   % ONE DEFINITION BESIDE A DECLARATION OF OTHER PARAMETERS (0.181, below)
 %% ---- A CLASS'S ABI TAGS (0.236; the Itanium ABI's <abi-tags>, GCC's `abi_tag', as clang spells them) -----------------
@@ -792,12 +840,24 @@ cpp_ita_dep_targs([A|As], Subs0, Canon, Text, Subs) :-
     ;   cpp_ita_expr(A, Subs0, C0, T0, Subs1), atomic_list_concat(['X', C0, 'E'], C1), atomic_list_concat(['X', T0, 'E'], T1) ),
     cpp_ita_dep_targs(As, Subs1, C2, T2, Subs), atom_concat(C1, C2, Canon), atom_concat(T1, T2, Text).
 cpp_ita_expr(paren(E), Subs0, C, T, Subs) :- !, cpp_ita_expr(E, Subs0, C, T, Subs).
+cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), atom_concat('$fp', I0, X), atom_number(I0, I), !, ( I == 0 -> C = 'fL0p_' ; I1 is I - 1, atomic_list_concat(['fL0p', I1, '_'], C) ).   % an enable_if's parameter (1.6.196)
+cpp_ita_expr('$text'(T), Subs, T, T, Subs) :- !.   % the resolved names of an enable_if's condition (1.6.196, cpp_ita_res/3)
+cpp_ita_expr('$bits'(K, H), Subs, T, T, Subs) :- !, atomic_list_concat(['L', K, H, 'E'], T).
+cpp_ita_expr('$ext'(G), Subs0, C, T, Subs) :- !, ( G = f(F, Ps, V) -> ( cpp_c_keeps(F, Ps, V) -> Qs = [c_link] ; cpp_ita_internal_name(F) -> Qs = [static] ; Qs = [] ), cpp_lenc_free(F, none, Ps, V, Qs, none, Subs0, X, Subs) ; cpp_ita_ext(G, Subs0, X, Subs) ), atomic_list_concat(['L_Z', X, 'E'], T), C = T.
+cpp_ita_expr('$enum'(Ty, V), Subs0, C, T, Subs) :- !, cpp_ita_type(Ty, Subs0, C1, T1, Subs), ( V < 0 -> V1 is -V, atom_concat(n, V1, VT) ; VT = V ), atomic_list_concat(['L', C1, VT, 'E'], C), atomic_list_concat(['L', T1, VT, 'E'], T).
+cpp_ita_expr(nullptr, Subs, 'LDnE', 'LDnE', Subs) :- !.
+cpp_ita_expr(cond(A, B, D), Subs0, C, T, Subs) :- !, cpp_ita_exprs([A, B, D], Subs0, C0, T0, Subs), atom_concat(qu, C0, C), atom_concat(qu, T0, T).   % a conditional, a cast, a member, an element (1.6.196)
+cpp_ita_expr(index(A, B), Subs0, C, T, Subs) :- !, cpp_ita_exprs([A, B], Subs0, C0, T0, Subs), atom_concat(ix, C0, C), atom_concat(ix, T0, T).
+cpp_ita_expr(member(A, F), Subs0, C, T, Subs) :- atom(F), !, cpp_ita_expr(A, Subs0, C0, T0, Subs), ccl_byte_length(F, L), atomic_list_concat([dt, C0, L, F], C), atomic_list_concat([dt, T0, L, F], T).
+cpp_ita_expr(arrow(A, F), Subs0, C, T, Subs) :- atom(F), !, cpp_ita_expr(A, Subs0, C0, T0, Subs), ccl_byte_length(F, L), atomic_list_concat([pt, C0, L, F], C), atomic_list_concat([pt, T0, L, F], T).
+cpp_ita_expr(ccast(K, Ty, A), Subs0, C, T, Subs) :- memberchk(K-W, [static-sc, reinterpret-rc, const-cc, dynamic-dc, functional-cv]), !, cpp_ita_type(Ty, Subs0, C1, T1, Subs1), cpp_ita_expr(A, Subs1, C2, T2, Subs), atomic_list_concat([W, C1, C2], C), atomic_list_concat([W, T1, T2], T).
 cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), nb_current('$cpp_ita_fps', fps(Ps)), cpp_ita_fp_index(Ps, X, 0, I), !, ( I == 0 -> C = 'fp_' ; I1 is I - 1, atomic_list_concat([fp, I1, '_'], C) ).
 cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), cpp_ita_tparam(X, Code), !, C = Code.
 cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), !, ccl_byte_length(X, L), atomic_list_concat([L, X], C).
 cpp_ita_expr(A, Subs, C, C, Subs) :- cpp_ita_value(A, none, C), !.
 cpp_ita_expr(bin(Op, A, B), Subs0, C, T, Subs) :- !, cpp_ita_op(Op, Code), cpp_ita_expr(A, Subs0, CA, TA, Subs1), cpp_ita_expr(B, Subs1, CB, TB, Subs),
     atomic_list_concat([Code, CA, CB], C), atomic_list_concat([Code, TA, TB], T).
+cpp_ita_expr(cast(Ty, A), Subs0, C, T, Subs) :- !, cpp_ita_type(Ty, Subs0, C1, T1, Subs1), cpp_ita_expr(A, Subs1, C2, T2, Subs), atomic_list_concat([cv, C1, C2], C), atomic_list_concat([cv, T1, T2], T).
 cpp_ita_expr(E, Subs0, C, T, Subs) :- E =.. [F, A], cpp_ita_unop(F, Code), !, cpp_ita_expr(A, Subs0, CA, TA, Subs), atom_concat(Code, CA, C), atom_concat(Code, TA, T).
 cpp_ita_expr(call(F, Args), Subs0, C, T, Subs) :- !, cpp_ita_expr(F, Subs0, CF, TF, Subs1), cpp_ita_exprs(Args, Subs1, CAs, TAs, Subs),
     atomic_list_concat([cl, CF, CAs, 'E'], C), atomic_list_concat([cl, TF, TAs, 'E'], T).
@@ -934,6 +994,7 @@ cpp_dm_last(P, L) :- atomic_list_concat(Ps, '::', P), last(Ps, L0), ( sub_atom(L
 %% ... an operator's name (1.6.196): its two letters, and a conversion function's `cv' and its type
 cpp_dm_unq([A, B|Cs], Cs, U) :- A >= 0'a, A =< 0'z, atom_codes(K, [A, B]), K \== cv, !, ( cpp_ita_op(Op, K) -> true ; cpp_ita_unary(Op, K) ), ( sub_atom(Op, 0, 1, _, F), char_type(F, alpha) -> atom_concat('operator ', Op, U) ; atom_concat(operator, Op, U) ).
 cpp_dm_unq(Cs, Rest, U) :- cpp_dm_digits(Cs, C1, Ds), Ds \== [], number_codes(N, Ds), length(Id, N), append(Id, Rest, C1), atom_codes(U, Id).
+cpp_dm_unq([0'c, 0'v|Cs], Rest, U) :- !, cpp_dm_type(Cs, Rest, [], _, T), atom_concat('operator ', T, U).   % ... a conversion function and an operator (1.6.196)
 cpp_dm_digits([D|Cs], R, [D|Ds]) :- code_type(D, digit), !, cpp_dm_digits(Cs, R, Ds).
 cpp_dm_digits(Cs, Cs, []).
 %% the substitutions: S_ the first, S<base 36>_ the later ones, and the ABI's abbreviations

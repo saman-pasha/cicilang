@@ -1,0 +1,2 @@
+cxlib2.cpp:3: error: constexpr variable 'p' must be initialized by a constant expression
+cxlib2.cpp:3: note: non-constexpr function 'size' cannot be used in a constant expression
