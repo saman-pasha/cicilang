@@ -2052,7 +2052,7 @@ cpp_explicit_alone(C, A) :- \+ cpp_lib_class(C), A \== nullptr, A \= init(_), \+
 %% and `Cv::operator A()' take the conversion's object, as `A a = c;' does -- the test by the arguments' fit took A(int), and the
 %% lowering said `no conversion from 'Cv' to 'int''
 cpp_no_ctor_converts(C, A, _) :- \+ cpp_converting_ctor(C, A), !.
-cpp_no_ctor_converts(C, _, D) :- nb_getval('$cpp_in_lib', no), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), ( catch('$cpp_mt'(D, operator(conv(_)), _, _), _, fail) -> \+ ( member(ctor(_, _, Ps1, _, _), Ms), cpp_arity_fits(Ps1, 1), \+ cpp_own_class_param(C, Ps1) ) ; true ),
+cpp_no_ctor_converts(C, _, D) :- nb_getval('$cpp_in_lib', no), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ catch('$cpp_mt'(D, operator(conv(_)), _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)),
     \+ ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 1), \+ cpp_own_class_param(C, Ps), Ps = [P|_], cpp_param_type_of(P, PT0),
          catch(cpp_in_class(C, cpp_param_ref(PT0, PT1)), _, fail), ccl_unref(PT1, PT), catch(cpp_conv_result(D, PT, _), _, fail) ).
 cpp_copy_init_misfit(C, A) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ '$cpp_mt'(C, ctor, _, _),

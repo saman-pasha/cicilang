@@ -1582,12 +1582,14 @@ cpp_braced_unscalar(MT) :- catch(( cpp_type(MT, T), ccl_resolve_type(T, R) ), _,
 cpp_injected_base_inits(_, [], []).
 cpp_injected_base_inits(C, [init(N, As)|Is], [init(N1, As)|Js]) :- !, ( cpp_injected_base(C, N, K) -> N1 = K ; N1 = N ), cpp_injected_base_inits(C, Is, Js).
 cpp_injected_base_inits(C, [I|Is], [I|Js]) :- cpp_injected_base_inits(C, Is, Js).
-cpp_injected_base(C, N, K) :- atom(N), \+ catch(cpp_data_member(C, N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail), \+ catch(cpp_class_typedef(C, N, _, _), _, fail),
+cpp_injected_base(C, N, K) :- atom(N), \+ catch(cpp_data_member(C, N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail), \+ cpp_named_type_of(C, N),
     catch(cpp_direct_bases(C, Bs), _, fail), findall(B, ( member(B, Bs), atom(B), catch('$cpp_inst'(B, inst(TN, _)), _, fail), cpp_tmpl_short(TN, N) ), [K]).
 %% ... AND A VIRTUAL BASE BY ITS OWN NAME, an indirect one too, where its namespace's path or its instance's name is the desugaring's (1.6.196):
 %% `struct D : L, R { D() : Base(9) {} }' over virtual bases `Base' of an unnamed namespace was `unknown_initializer(D, Base)'
-cpp_injected_base(C, N, K) :- atom(N), \+ catch(cpp_data_member(C, N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail), \+ catch(cpp_class_typedef(C, N, _, _), _, fail),
+cpp_injected_base(C, N, K) :- atom(N), \+ catch(cpp_data_member(C, N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail), \+ cpp_named_type_of(C, N),
     findall(B, ( ( catch('$cpp_vb_holder'(C, B), _, fail) ; catch(cpp_direct_bases(C, Bs0), _, fail), member(B, Bs0) ), atom(B), ( catch('$cpp_inst'(B, inst(TN, _)), _, fail) -> true ; TN = B ), cpp_tmpl_short(TN, N) ), Bs), sort(Bs, [K]).
+%% ... a type of the class by the name, an instance's injected name aside (1.6.214, cpp_class_typedef/4)
+cpp_named_type_of(C, N) :- catch(cpp_class_typedef(C, N, T, D), _, fail), \+ T = base([], [typedef(D)]).
 cpp_tmpl_short(TN, N) :- TN == N, !.
 cpp_tmpl_short(TN, N) :- atom(TN), atomic_list_concat(Ps, '.', TN), last(Ps, N).
 %% the class an initializer's argument has, on the RAW expression a constructor's initializer list carries (it is
