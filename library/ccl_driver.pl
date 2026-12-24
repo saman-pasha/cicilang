@@ -304,10 +304,11 @@ dr_cpu_other_flags(_).
 %% one letter from it, `; did you mean '-fwrapv'?'; a value that its flag does not take is `unsupported argument'; and one of another
 %% machine's `unsupported option'. Every -f flag was accepted, a misspelled one among them, and none but a few did a thing
 dr_fflags(Options) :- memberchk(flags(Fs), Options), Fs \== [], catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
-    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none), dr_fflag_words(Fs).
+    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none), dr_fflag_words(Fs), dr_fflag_sanitize(Fs).
 dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none).
 dr_fflag_words([]).
 dr_fflag_words([F|Fs]) :- ( dr_fflag_word(F) -> true ; true ), dr_fflag_words(Fs).
+dr_fflag_word(F) :- ccl_fflag_unused(F), !, dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', F, '\'']).
 dr_fflag_word(F) :- ccl_fflag_refused(F, W), !, dr_report(cicilang, error(flag_not_done(F, W), cicilang)).
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), \+ dr_x86_flag(F, _), catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, N, Form), Form \== sep, dr_flag_foreign(F, N), !.
 dr_fflag_word(F) :- ccl_fflag_settings(F, _), !.
@@ -316,6 +317,10 @@ dr_fflag_word(F) :- ccl_fflag_val(P, _, _), atom_concat(P, V, F), !, dr_report(c
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), dr_cpu_x86, dr_x86_flag(F, _), !.
 dr_fflag_word(F) :- catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, _, _), !.
 dr_fflag_word(F) :- ( dr_flag_near(F, N) -> true ; N = none ), dr_report(cicilang, error(unknown_flag(F, N), cicilang)).
+%% ... the sanitizers that the flags leave on, refused by name: a program that asks for the check is not built without it
+dr_fflag_sanitize(Fs) :- findall(S, ( member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), \+ ccl_sanitizer(S) ), Bad),
+    forall(member(S, Bad), dr_report(cicilang, error(unsupported_argument(S, '-fsanitize='), cicilang))),
+    (   Bad == [], ccl_sanitizers(Fs, Ss), Ss \== [] -> atomic_list_concat(Ss, ',', T), atom_concat('-fsanitize=', T, F), dr_report(cicilang, error(flag_not_done(F, 'a check at run time'), cicilang)) ; true ).
 %% ... a -m flag of another machine's
 dr_flag_foreign(F, N) :- catch(ccl_flag_not_for(N, Ss), _, fail), dr_flag_system(S), memberchk(S, Ss), !, ( dr_flag_said(F) -> true ; dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option(N, T), cicilang)) ).
 %% a flag of clang's by its name, or by the start of one that takes its value in the same word

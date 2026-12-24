@@ -26,6 +26,7 @@ ccl_fflag_settings(F, As) :- ccl_fflag_val(P, K, W), atom_concat(P, V, F), !, cc
 ccl_fflag_value(zcur, V, T) :- atomic_list_concat(['"zero-call-used-regs"="', V, '"'], T).
 ccl_fflag_value(int, V, N) :- catch(atom_number(V, N), _, fail), integer(N).
 ccl_fflag_value(atom, V, V).
+ccl_fflag_value(fpexcept, V, X) :- memberchk(V-X, [strict-strict, maytrap-maytrap, ignore-default]).
 ccl_fflag_value(autoinit, V, X) :- memberchk(V-X, [zero-zero, pattern-pattern, uninitialized-default]).
 ccl_fflag_value(cet, V, N) :- memberchk(V-N, [full-3, branch-1, return-2, none-0]).
 ccl_fflag_value(contract, V, X) :- memberchk(V-X, [fast-fast, on-on, off-off, 'fast-honor-pragmas'-fast]).
@@ -56,6 +57,9 @@ ccl_fflag('-fno-fast-math', [nans-default, infs-default, errno-default, szero-de
 ccl_fflag('-Ofast', As) :- ccl_fflag('-ffast-math', As).
 ccl_fflag('-ffp-model=fast', As) :- ccl_fflag('-ffast-math', As).
 ccl_fflag('-ffp-model=precise', As) :- ccl_fflag('-fno-fast-math', As).
+ccl_fflag('-ffp-model=strict', [nans-default, infs-default, szero-default, assoc-default, recip-default, afn-default, trapping-default, rounding-yes, fpexcept-strict, contract-off]).
+ccl_fflag('-frounding-math', [rounding-yes]).
+ccl_fflag('-fno-rounding-math', [rounding-default]).
 ccl_fflag('-ffinite-math-only', [nans-no, infs-no]).
 ccl_fflag('-fno-finite-math-only', [nans-default, infs-default]).
 ccl_fflag('-funsafe-math-optimizations', [szero-no, assoc-yes, recip-yes, afn-yes, trapping-no, contract-fast]).
@@ -159,6 +163,7 @@ ccl_fflag_val('-fcf-protection=', cet, cet).
 ccl_fflag_val('-ffp-contract=', contract, contract).
 ccl_fflag_val('-ftrivial-auto-var-init=', autoinit, autoinit).
 ccl_fflag_val('-mcmodel=', cmodel, atom).
+ccl_fflag_val('-ffp-exception-behavior=', fpexcept, fpexcept).
 ccl_fflag_val('-fzero-call-used-regs=', fnattr(zcur), zcur).
 
 %% THE MACROS OF THE SETTINGS, each as clang 23's -dM lists it under the flag
@@ -184,7 +189,7 @@ ccl_fflag_macro(msext, yes, _, ['_NATIVE_WCHAR_T_DEFINED'-'1', '_WCHAR_T_DEFINED
 ccl_fflag_macro(inline, gnu89, _, ['__GNUC_GNU_INLINE__'-'1', '__GNUC_STDC_INLINE__'-'$undef']) :- ccl_lang(c).
 ccl_fflag_macro(hosted, no, _, ['__STDC_HOSTED__'-'0'|U]) :- ( ccl_lang(c) -> U = ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef'] ; U = [] ).
 ccl_fflag_macro(uwtable, no, Ss, ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef']) :- ccl_lang(c), \+ memberchk(unwind-yes, Ss).
-ccl_fflag_macro(unwind, no, _, ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef']) :- pp_os(darwin).
+ccl_fflag_macro(unwind, no, _, ['__GCC_HAVE_DWARF2_CFI_ASM'-'$undef']) :- pp_os(darwin), pp_arch(arm64).
 ccl_fflag_macro(unwind, yes, _, ['__EXCEPTIONS'-'1']) :- ccl_lang(c).
 ccl_fflag_macro(safestatics, no, _, ['__cpp_threadsafe_static_init'-'$undef']).
 ccl_fflag_macro(sizeddel, no, _, ['__cpp_sized_deallocation'-'$undef']).
@@ -212,7 +217,23 @@ ccl_fflag_plain(F) :- memberchk(F, ['-fno-strict-aliasing', '-fstrict-aliasing',
     '-fno-semantic-interposition', '-faligned-allocation', '-fexperimental-library', '-m64', '-fc++-static-destructors', '-fno-c++-static-destructors', '-fno-exceptions', '-fexceptions']).
 ccl_fflag_plain(F) :- member(P, ['-march=', '-mcpu=', '-mtune=', '-ferror-limit=', '-fmax-errors=', '-fno-builtin-']), atom_concat(P, _, F), !.
 
+%% THE FLAGS THAT GIVE THE PROGRAM A PART THAT IS NOT DONE and whose program is right without it -- its loops run in one thread, no
+%% profile is written: clang's word of an argument that does nothing, `argument unused during compilation: '-fopenmp''
+ccl_fflag_unused(F) :- memberchk(F, ['-fopenmp', '-fopenmp-simd', '-fopenacc', '-fprofile-generate', '-fprofile-instr-generate', '-fcs-profile-generate', '-fprofile-arcs', '-ftest-coverage', '-fcoverage-mapping', '-fxray-instrument']), !.
+ccl_fflag_unused(F) :- member(P, ['-fopenmp=', '-fprofile-generate=', '-fprofile-instr-generate=', '-fcs-profile-generate=', '-fprofile-list=', '-fbasic-block-sections=']), atom_concat(P, _, F), !.
+
 %% THE FLAGS THAT CHANGE THE PROGRAM AND ARE NOT DONE, each refused by its name with what it asks
 ccl_fflag_refused('-m32', 'a 32-bit target').
 ccl_fflag_refused('-mx32', 'a target of 32-bit pointers').
 ccl_fflag_refused('-m16', 'a 16-bit target').
+ccl_fflag_refused('-fno-elide-constructors', 'each temporary constructed').
+ccl_fflag_refused('-fms-compatibility', 'Microsoft\'s C++').
+ccl_fflag_refused('-fapple-kext', 'a kernel extension').
+%% ... the sanitizers, each a check of the program at run time: those that the flags leave on, a -fno-sanitize='s taken away
+ccl_sanitizers(Fs, Ss) :- ccl_sanitizers_(Fs, [], Ss).
+ccl_sanitizers_([], Ss, Ss).
+ccl_sanitizers_([F|Fs], Ss0, Ss) :- ( atom_concat('-fsanitize=', V, F) -> atomic_list_concat(Ns, ',', V), append(Ss0, Ns, Ss1) ; atom_concat('-fno-sanitize=', V, F) -> atomic_list_concat(Ns, ',', V), ( memberchk(all, Ns) -> Ss1 = [] ; subtract(Ss0, Ns, Ss1) ) ; Ss1 = Ss0 ), ccl_sanitizers_(Fs, Ss1, Ss).
+ccl_sanitizer(S) :- memberchk(S, [address, 'pointer-compare', 'pointer-subtract', 'kernel-address', hwaddress, 'kernel-hwaddress', memtag, 'memtag-stack', 'memtag-heap', 'memtag-globals', type, memory, 'kernel-memory', fuzzer, 'fuzzer-no-link', leak, thread, realtime, 'alloc-token', numerical,
+    alignment, 'array-bounds', bool, builtin, enum, 'float-cast-overflow', 'float-divide-by-zero', function, 'integer-divide-by-zero', 'nonnull-attribute', null, 'nullability-arg', 'nullability-assign', 'nullability-return', nullability, 'object-size', 'pointer-overflow', return, 'returns-nonnull-attribute',
+    'shift-base', 'shift-exponent', shift, 'signed-integer-overflow', unreachable, 'vla-bound', vptr, 'unsigned-integer-overflow', 'unsigned-shift-base', dataflow, cfi, 'cfi-cast-strict', 'cfi-derived-cast', 'cfi-icall', 'cfi-mfcall', 'cfi-unrelated-cast', 'cfi-nvcall', 'cfi-vcall', kcfi, 'safe-stack', 'shadow-call-stack',
+    undefined, 'undefined-trap', 'implicit-unsigned-integer-truncation', 'implicit-signed-integer-truncation', 'implicit-integer-truncation', 'implicit-integer-sign-change', 'implicit-integer-arithmetic-value-change', 'implicit-conversion', 'implicit-bitfield-conversion', integer, 'local-bounds', bounds, 'bounds', scudo, all]).
