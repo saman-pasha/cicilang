@@ -228,7 +228,7 @@ ccl_kb_forget_file(Path) :- ccl_kb_ready, ccl_kb_name(Path, N), retractall('$ccl
 
 ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> ccl_lazy_forget, nb_setval('$ccl_src_file', File), nb_setval('$ccl_tag_kinds', []), nb_setval('$ccl_tag_defs', []), nb_setval('$ccl_own_tuple_size', no), ccl_linesegs_drop(File), ccl_nm_open('$ccl_prog_names'), ccl_nm_open('$ccl_prog_over'), nb_setval('$ccl_sz_bad', []), nb_setval('$ccl_targ_faults', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), ccl_nm_open('$ccl_prog_nsnames'), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_op_using', no), nb_setval('$ccl_ue_mlines', []), nb_setval('$ccl_nxkeys', []), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []), nb_setval('$ccl_tp_line', 0), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), dynamic('$ccl_fnword'/4), retractall('$ccl_fnword'(_, _, _, _)), dynamic('$ccl_brinit'/3), retractall('$ccl_brinit'(_, _, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
-ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
+ccl_inst_reset :- nb_setval('$ccl_tts', []), nb_setval('$ccl_tt_made', []), nb_setval('$ccl_tcs', []), nb_setval('$ccl_drops_due', []), nb_setval('$ccl_promoted', []), nb_setval('$ccl_ns_held', []), nb_setval('$ccl_ns_types', []), nb_setval('$ccl_tc_alias', []), nb_setval('$ccl_tc_ps', []), nb_setval('$ccl_tc_expl', []), nb_setval('$ccl_tc_ns', []), nb_setval('$ccl_hoist_top', []), nb_setval('$ccl_tc_made', []), nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
 ccl_set_lang(File) :-
     (   nb_getval('$ccl_lang_forced', F), F \== none -> nb_setval('$ccl_lang', F)
@@ -286,7 +286,7 @@ ccl_kb_forget_each([P|Ps]) :- ccl_kb_forget_items(P), ccl_kb_forget_each(Ps).
 ccl_kb_remember(Path, What0, Unit) :-
     ccl_kb_ready,
     (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (ccl_presumed/4)
-    ;   ccl_kb_key(Path, K)
+    ;   ccl_kb_key(Path, K), ccl_kb_room(ast, Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
         K = key(_, V), ccl_kb_name(Path, Nm), retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V),
         ccl_kb_items(Path, F), ( What0 == top -> nb_setval('$ccl_kb_top', yes), ( nb_current('$ccl_sorder', So0) -> reverse(So0, So) ; So = [] ), nb_setval('$ccl_kb_sents', So) ; nb_setval('$ccl_kb_top', no) ),
@@ -299,6 +299,20 @@ ccl_kb_remember(Path, What0, Unit) :-
             ccl_kb_forget_level(Path, V)
         )
     ;   true ).
+%% EIGHT SETS OF MACROS A FILE (1.6.214): a read under -D, -U or another option of its macros (ccl_kb_macros_key/2) has rows of its
+%% own beside the file's other reads, 3.5 MB a set over seven of the C library's headers, and a project that gives each of its files a
+%% -D of its own would write a set at every build, half as slow again as a build with no store. A file that has eight others keeps
+%% no more, but for one build in eight, by the clock, whose set takes the place of the oldest: the sets of a project's flags of last
+%% month go so, in a few builds
+ccl_kb_room(_, _, key(_, V)) :- \+ ccl_kb_macset(V), !.
+ccl_kb_room(W, Path, key(_, V)) :- ccl_kb_name(Path, Nm), findall(V2, ( ccl_kb_kept(W, Nm, V2), V2 \== V, ccl_kb_macset(V2) ), Vs), length(Vs, N),
+    ( N < 8 -> true ; get_time(T), 0 =:= truncate(T) mod 8, Vs = [Old|_], ccl_kb_drop_set(W, Path, Nm, Old) ).
+ccl_kb_macset(at(_, V)) :- !, ccl_kb_macset(V).
+ccl_kb_macset(mac(_, _)).
+ccl_kb_kept(ast, Nm, V) :- '$ccl_ast'(Nm, key(_, V), _).
+ccl_kb_kept(macros, Nm, V) :- '$ccl_hmeta'(Nm, key(_, V), _).
+ccl_kb_drop_set(ast, Path, Nm, V) :- retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V).
+ccl_kb_drop_set(macros, Path, Nm, V) :- retractall('$ccl_hmeta'(Nm, key(_, V), _)), ccl_kb_hm(Path, F), T =.. [F, _, key(_, V), _], retractall(T).
 ccl_kb_linemapped(Path) :- nb_current('$pp_linesegs', [_|_]), nb_getval('$pp_linesegs', Ss), catch(absolute_file_name(Path, A), _, fail),
     member(F0-_, Ss), catch(absolute_file_name(F0, A0), _, fail), A0 == A, !.
 ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), retractall(T).
@@ -499,7 +513,7 @@ ccl_ensure_globals :-
       nb_setval('$ccl_lm_units', []), nb_setval('$ccl_lm_raws', []),   % the prints and the kept trees of the files that #line maps (ccl_lm_note/2, ccl_door_tree/3, 1.6.166)
       nb_setval('$ccl_lang', c), nb_setval('$ccl_lang_forced', none), ccl_fn_templates_put([]), nb_setval('$ccl_class', []), nb_setval('$ccl_inc_kind', local), nb_setval('$ccl_hash', line), nb_setval('$ccl_lib_unit', no),
       nb_setval('$ccl_targ', 0), nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tt_pending', []), nb_setval('$ccl_tt_frames', []), nb_setval('$ccl_vparams', []), nb_setval('$ccl_vhead', []),
-      nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_inst_count', 0), nb_setval('$ccl_placed', 0), nb_setval('$ccl_hoist', []),
+      nb_setval('$ccl_tts', []), nb_setval('$ccl_tt_made', []), nb_setval('$ccl_tcs', []), nb_setval('$ccl_drops_due', []), nb_setval('$ccl_promoted', []), nb_setval('$ccl_ns_held', []), nb_setval('$ccl_ns_types', []), nb_setval('$ccl_tc_alias', []), nb_setval('$ccl_tc_ps', []), nb_setval('$ccl_tc_expl', []), nb_setval('$ccl_tc_ns', []), nb_setval('$ccl_hoist_top', []), nb_setval('$ccl_tc_made', []), nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_inst_count', 0), nb_setval('$ccl_placed', 0), nb_setval('$ccl_hoist', []),
       ( nb_current('$ccl_std', _) -> true ; nb_setval('$ccl_std', 17) ),
       ccl_seed_template_names(Seed), ccl_templates_put(Seed),
       ( catch(ccl_lex_native('', 1, line, c, _, _), _, fail) -> nb_setval('$ccl_lexer', native) ; nb_setval('$ccl_lexer', dcg) ),
@@ -754,7 +768,18 @@ ccl_pl_unread(Term, macro(C, _, A), Ps0, Ps) :-
     integer(A), ( Term = (H :- _) -> true ; H = Term ), compound(H), functor(H, _, A),
     findall(I, ( between(1, A, I), arg(I, H, X), nonvar(X), X = unread(_) ), Is), Is \== [], !,
     ( select(unread(C, A, Js), Ps0, Ps1) -> append(Js, Is, K0), sort(K0, Ks), Ps = [unread(C, A, Ks)|Ps1] ; Ps = [unread(C, A, Is)|Ps0] ).
+%% ... AND A DCG MACRO'S (1.6.214): `[unread(B)]' among the terminals that its body begins with marks the argument there, at any
+%% count of arguments, unread(CName, dcg, Places) -- a terminal after a nonterminal has no place that the text says
+ccl_pl_unread((_ --> B), macro(C, _, dcg), Ps0, Ps) :- ccl_pl_terminals(B, 1, _, Is), Is \== [], !,
+    ( select(unread(C, dcg, Js), Ps0, Ps1) -> append(Js, Is, K0), sort(K0, Ks), Ps = [unread(C, dcg, Ks)|Ps1] ; Ps = [unread(C, dcg, Is)|Ps0] ).
 ccl_pl_unread(_, _, Ps, Ps).
+ccl_pl_terminals(B, _, none, []) :- var(B), !.
+ccl_pl_terminals((A, B), I0, I, Is) :- !, ccl_pl_terminals(A, I0, I1, Is1), ( I1 == none -> I = none, Is = Is1 ; ccl_pl_terminals(B, I1, I, Is2), append(Is1, Is2, Is) ).
+ccl_pl_terminals({_}, I, I, []) :- !.
+ccl_pl_terminals(!, I, I, []) :- !.
+ccl_pl_terminals([], I, I, []) :- !.
+ccl_pl_terminals([X|Xs], I0, I, Is) :- !, I1 is I0 + 1, ( nonvar(X), X = unread(_) -> Is = [I0|Is1] ; Is = Is1 ), ccl_pl_terminals(Xs, I1, I, Is1).
+ccl_pl_terminals(_, _, none, []).
 
 ccl_register_macros(Preds) :- ccl_global('$ccl_macros', M0, []), append(Preds, M0, M), nb_setval('$ccl_macros', M),
     ( ccl_user_macro_files -> nb_setval('$ccl_macro_file', yes) ; true ).   % the unit has a macro file, whose types and calls by name write `<' for a bracket in C (1.6.196, dr_chain_words/2)
@@ -1658,7 +1683,7 @@ ccl_kb_macro(Path, K, N, Ps, A) :- ccl_kb_hm_name(Path, F), T =.. [F, N, K, macr
 %% too, dep(I), since one clause naming them all is over the store's budget
 ccl_kb_remember_macros(Path, Files, Ms) :-
     ccl_kb_ready,
-    (   ccl_kb_key(Path, K)
+    (   ccl_kb_key(Path, K), ccl_kb_room(macros, Path, K)
     ->  findall(P-PK, ( member(P, Files), ccl_kb_key(P, PK) ), Deps),
         K = key(_, KV), ccl_kb_name(Path, Nm), retractall('$ccl_hmeta'(Nm, key(_, KV), _)), ccl_kb_hm(Path, F), T0 =.. [F, _, key(_, KV), _], retractall(T0),   % THIS LEVEL's rows only (0.99): the C17 rows and the C23 rows of one header live side by side
         (   catch(( ccl_kb_store_macros(Ms, F, K, 0, N), ccl_kb_store_deps(Deps, F, K, 0, ND), assertz('$ccl_hmeta'(Nm, K, meta(N, ND))) ),

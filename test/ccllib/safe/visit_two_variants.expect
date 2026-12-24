@@ -1,1 +1,1 @@
-visit_show of variant_int_double takes 1 argument(s), and the call has 2
+visit<show> calls show_int_int for the alternatives int, int, and no function show_int_int is declared before it
