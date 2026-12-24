@@ -352,11 +352,18 @@ cpp_note_specials(C, Ms) :- retractall('$cpp_sdecl'(C, _, _, _)), retractall('$c
     retractall('$cpp_udecl_ctor'(C)), ( ( memberchk(ctor(_, _, _, _, _), Ms) ; memberchk(template(_, _, ctor(_, _, _, _, _)), Ms) ) -> assertz('$cpp_udecl_ctor'(C)) ; true ),   % ... AND WHETHER IT DECLARES A CONSTRUCTOR (1.6.55; [class.default.ctor]/1): an inherited one is the base's, a deleted or a defaulted one the class's
     forall(( member(M, Ms), cpp_special_decl(M, What, P, Body) ), assertz('$cpp_sdecl'(C, What, P, Body))),
     forall(( member(ctor(_, _, Ps, _, B), Ms), ccl_deleted_body(B, _) ), assertz('$cpp_dctor'(C, Ps))),
+    retractall('$cpp_sdecl_line'(C, _, _, _)), forall(( member(M8, Ms), cpp_special_decl(M8, W8, P8, _), M8 =.. [_, L8|_], integer(L8) ), assertz('$cpp_sdecl_line'(C, W8, P8, L8))),
+    ( member(ctor(L0, _, [], _, default), Ms), integer(L0) -> assertz('$cpp_sdecl_line'(C, ctor0, none, L0)) ; true ),   % ... and the line of `C() = default'
+    retractall('$cpp_del_line'(C, _, _, _)), forall(( member(M9, Ms), cpp_del_lined(M9, N9, Ps9, L9), integer(L9) ), assertz('$cpp_del_line'(C, N9, Ps9, L9))),
     forall(( member(M, Ms), cpp_deleted_member(M, N, Qs, Ps, Why) ), assertz('$cpp_mem_del'(C, N, Qs, Ps, Why))).
 cpp_special_decl(ctor(_, _, [P|Ps], _, B), ctor, P, K) :- forall(member(Q, Ps), Q = param(_, _, _)), cpp_body_kind(B, K).
 cpp_special_decl(method(_, _, _, operator('='), [P], _, B), assign, P, K) :- cpp_body_kind(B, K).
 cpp_special_decl(dtor(_, _, B), dtor, none, K) :- cpp_body_kind(B, K).
 cpp_body_kind(B, K) :- ( ccl_deleted_body(B, _) -> K = delete ; B == default -> K = default ; K = user ).
+%% ... and the line of each, a destructor's too, for clang++'s note `'N' has been explicitly marked deleted here' (1.6.214, cpp_del_mark/4)
+cpp_del_lined(method(L, _, _, N, Ps, _, B), N, Ps, L) :- ccl_deleted_body(B, _).
+cpp_del_lined(ctor(L, _, Ps, _, B), '$ctor', Ps, L) :- ccl_deleted_body(B, _).
+cpp_del_lined(dtor(L, _, B), '$dtor', [], L) :- ccl_deleted_body(B, _).
 cpp_deleted_member(method(_, Qs, _, N, Ps, _, B), N, Qs, Ps, Why) :- ccl_deleted_body(B, Why).
 cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_body(B, Why).
 %% INHERITING CONSTRUCTORS: `using Base::Base;' in a class body gives the class every constructor of its base --
