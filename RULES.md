@@ -27846,9 +27846,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   1.6.61 C++'s sites and casts of a class's value, 1.6.66 a cast through a file's typedef called by its name, a
   class's typedef, a namespace's and a decltype, and a class named with its scope, 1.6.67 a C++ block's typedef and
   alias, 1.6.68 a block's typedef of a class declared only): the reader keeps no `typename`: a declaration's and a
-  cast's are found in the file's text since 1.6.196 (the driver's topic), but a variable of `typename T::P` in a
-  template names its target, `'int *'`, where clang++ writes `'typename C::P' (aka 'int *')` with the instance's
-  argument.
+  cast's are found in the file's text since 1.6.196 (the driver's topic), an instance's with its argument since 1.6.214;
+  what is left is a member of a class template's instance, `z.m = r;` over `template <class T> struct Q { typename T::P
+  m; };`, and a function template's parameter in a candidate's note, which name the target alone.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads'
