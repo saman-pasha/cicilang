@@ -7359,8 +7359,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   too, and `malloc(n * sizeof(T))` over a type that holds an instance's object are `calloc`'s (`ccl_heap_zero/3`), since
   no constructor runs over it and the first `len(*p)` read what the heap held. `braces.c`. IN C++ `new vector<int>`,
   `new string("abc")` and `new` of a class that holds one make the object by the rules above, and `delete p` drops it
-  (`ccl_new_inst/2`, `ccl_delete_inst/2`, `cpp_init_place/3`); an array of objects with a drop is refused by name,
-  `newarray.cpp`, since the array has no count of its own. (1.6.214)
+  (`ccl_new_inst/2`, `ccl_delete_inst/2`, `cpp_init_place/3`). AN ARRAY OF THEM, `new vector<int>[n]` ([expr.new]/15,
+  [expr.delete]/7), is zero, its braced items made as a declaration's are, and where the elements have a drop their count
+  stands in the ABI's cookie, by which `delete[]` drops each, the last first, an array of arrays' too
+  (`cpp_new_dropped/6`, `cpp_dropped_elem/1`, `cpp_delete_array/3`); it was refused by name. An array placed in the
+  program's storage, `new (b) vector<int>[2]`, and one of a type with no drop, `new optional<int>[n]`, held what the memory
+  held, with no word. `delete[] p` of an own parameter whose elements own was `owner leaked: 'p->p'`, a class's with a
+  destructor too: the loop ends the fields (`dealloc('$elems', F, X)`). `newarr.cpp`, `newtrack.cpp`. (1.6.214)
+- **A THREAD'S OBJECT THAT OWNS IS MADE WHERE ITS THREAD FIRST NAMES IT AND DROPPED WHERE THE THREAD ENDS** (1.6.214;
+  [basic.stc.thread]/2, [basic.start.dynamic]/7, C17 6.2.4/4): `_Thread_local vector<int> v;` at file scope WAS BUILT WRONG WITH NO
+  WORD, dropped after `main` for the main thread alone and leaked by every other one, its literal the main thread's alone; a block's
+  was `thread_local_object_with_a_drop`. Each use of the name is a call of the object's own function, `__ccl_tls.<symbol>`
+  (`ir_tls_first/4`, `ir_tls_wrapper/1`), as clang's goes through `_ZTW`: at the thread's first one it gives the C library the drop
+  for the thread's end -- `__cxa_thread_atexit_impl` in C, glibc's, `__cxa_thread_atexit` in C++, Darwin's `_tlv_atexit` -- and runs
+  the function that makes the value, the reader's `$ccl_tinit_<name>` (`ccl_global_makes/5`). The objects of a thread end in the
+  reverse order of their first uses. One of external linkage has one such function and one byte in the program, `linkonce_odr`, and
+  another unit asks for its value by an alias of its name, weakly. A block's value is stored under a word of the thread's
+  (`ccl_static_each/4`). `tlsdrop.c`, `tlsdrop2.cpp`, `tlsunit_a.c` over two units; clean under valgrind. (1.6.214)
 - **A NUMBER GOES TO THE FORM THAT TAKES IT** (1.6.214; [over.match.oper], the arithmetic conversions): an operator and
   a call by name whose operand's own word names no function of the instance ask the words of the types that the number
   converts to -- the promoted type first, then the wider integers and the floating types, a constant alone to a narrower
@@ -7459,6 +7474,49 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_tc_up/3`, [temp.deduct.call]/4.3). The read of its tokens keeps the notes of the names used, since the class's frame of its
   members' types, by which `push(v, x)` in a member is the instance's call, stands in the program's text alone. A count of
   arguments that does not fit and a name that nothing declares have clang's words. `ctmpl.cpp`, `ctmpl2.cpp`, `ctmplno.cpp`. (1.6.214)
+- **... AND IN A NAMESPACE, FUNCTION TEMPLATES TOO** (1.6.214): a template that a namespace declares keeps its path
+  (`'$ccl_tc_ns'`, the `in(At, Path)` of `'$ccl_tts'`), its tokens are read with the namespace open (`ccl_tt_read/5`), and what it
+  makes stands in it: where the reader is in the namespace before the item that is read, elsewhere in a reopened `namespace` before
+  the item, and before the whole of another namespace's block (`ccl_hoist_ns/2`). `n::total(v)`, `n::first<double>(v)` and
+  `n::box<int>` name it (`ccl_tt_scoped/4`). Each was `no member named 'total' in namespace 'n'` or refused by name. TWO CLASS
+  TEMPLATES OF ONE NAME, in the file's scope and in namespaces, are two: the second is kept under a key of its own (`ccl_tc_add/1`,
+  `'$ccl_tc_alias'`), and a name takes the one of the qualifier before it (`ccl_q_put/1`, `ccl_qseg//3`) or of the place
+  (`ccl_tc_key/2`), `box<int>` in b and `a::box<int>` beside it. `nstmpl.cpp`, `twotmpl.cpp`.
+- **A PARTIAL SPECIALIZATION OF ONE** (1.6.214; [temp.spec.partial.match], [temp.spec.partial.order]): `template <class T> struct box<T
+  *> { vector<T *> v; ... };` serves the arguments that its own are for some types of its parameters, deduced and then read back
+  (`ccl_tc_part_fits/4`); of several the one whose arguments, over types of their own, every other one serves
+  (`ccl_tc_part_best/2`), and where there is none the use is refused, `ambiguous partial specializations of 'pr'`. Its members are
+  defined out of it by its arguments' tokens (`ccl_tc_part_member/3`). `partial.cpp`, `ctmplno.cpp`.
+- **A MEMBER FUNCTION OF SUCH A CLASS THAT NOTHING USES IS NOT MADE** ([temp.inst]/11; 1.6.214): `T last() const { return v[len(v) -
+  1]; }` of a `box<string>` that no code calls refused the program by the rule of an element that owns. After the desugaring, a
+  member function that no kept item names is taken out (`cpp_tc_used/2`, `cpp_tc_mark/2`); an explicit instantiation keeps each.
+  `nstmpl.cpp`, `explno.cpp`. (1.6.214)
+- A TYPEDEF'S STRUCT WHOSE MEMBER'S TYPE A NAMESPACE HAS (1.6.214; [basic.lookup.qual]; `cpp_td_members/2`): `typedef struct nd { int k; n::P val; } nd;`
+  kept `n::P` as it was written, and each use of the member was `no member named 'val' in 'nd'`, in every version; a type macro's
+  instance over a namespace's type is such a struct. `tdscoped.cpp`. (1.6.214)
+- **A CLASS OF A NAMESPACE OR OF A CLASS THAT HOLDS AN INSTANCE'S OBJECT** (1.6.214; [basic.lookup.qual]): the reader's table of tags
+  has the last name alone, and `n::H h; push(h.v, 3);` was `owner used before it was given anything`, `n::C c;` over a class with
+  constructors `C(0)` WITH NO WORD where its born value was `{0}`, and `n::ints a` over a namespace's typedef no instance.
+  `'$ccl_ns_held'` has each such class by its path with its members, a member of a nested class's type by that one's path, and each
+  typedef of an instance's type (`ccl_ns_held_note/4`, `ccl_ns_held/2`, `ccl_ns_alias/2`); a name takes the class whose path ends
+  with the one written, a namespace alias for its namespace (`ccl_nsalias_path/2`), the one that shares the most with the place first
+  (`ccl_ns_held_pick/3`), so that `a::H` and `b::H` are two.
+  A struct of data alone among them is a class, whose destructor is the desugaring's, since the drop that the reader makes is named
+  by the tag. A namespace's object is an lvalue, `push(n::v, 4)`, which was copied into a temporary. `nspace.cpp`, `nsctor.cpp`,
+  `nested.cpp`. (1.6.214)
+- **A NAMESPACE'S TYPE AS AN ELEMENT IS NAMED BY ITS WHOLE PATH** (1.6.214; [temp.type]/1): `vector<n::P>` was `expected a text, got
+  scoped([n],'P')`. An instance's argument that a namespace of the program declares is written with its path before the type
+  macro is asked, in the namespace and out of it, through an alias and a using (`ccl_ns_canons/2`, `'$ccl_ns_types'`), and its
+  word is the path's, `vector_n__P` (`ccl_specs_word/2`), so that `vector<P>` in n and `vector<n::P>` in main are one type, and a's
+  P and b's two. A namespace's function and object of an instance's type are typed by their paths too (`ccl_ns_fn_result/2`,
+  `ccl_ns_obj_type/2`): the reader's table of names has the last of two alone, and `a::mk(7)` beside b's `mk` had b's type.
+  `nstypes.cpp`, `refresult.cpp`. (1.6.214)
+- **A REFERENCE RESULT NAMES ITS OBJECT, AND A GLOBAL THAT OWNS GOES TO A REFERENCE BY ITS ADDRESS** (1.6.214; [expr.call]/14, [dcl.ref]/5):
+  `push(d.get(), 10)` over `vector<int> &get()` WAS BUILT OVER A COPY OF ITS BYTES, whose drop freed d's buffer, a double free with no
+  word (`ccl_iop_lvalue/1`); `vector<int> &get() { return v; }` was `a borrowed struct's own field not whole at the return`
+  (`ck_stmt/3`'s return of a reference result); `bag g; add(g, 1)` over `void add(bag &b, int x)` was `a struct with an own array held
+  by value` (`ck_ref_parameter/2`). The members of a call's object, of `*p()` and of an element are typed for the calls by name
+  (`ccl_iop_cpp_type/2`). `refresult.cpp`. (1.6.214)
 - **A MEM-INITIALIZER'S CALLS SEE THE CONSTRUCTOR'S PARAMETERS** (1.6.214; [class.base.init]/15): `bag(const bag &o) :
   items(clone(o.items)) {}` was `cannot_clone`, since the reader declared the parameters for the body alone (`ccl_ctor_inits//3`,
   in a unit with an instance). `held2.cpp`. (1.6.214)
@@ -21030,8 +21088,13 @@ in the first topic (The ccllib gate).
   `owner used before it was given anything`, `static track<int> t;` too, `owner leaked` with `= {0}`, and an array of
   such objects `not lowered yet`. Its own fields are own slots of static storage, as a global's are; an object of a type
   that has a drop is the empty object before the program starts, an assignment drops the old value, and its drop runs
-  after `main`, before the globals' drops, the last one that the unit defines first ([basic.start.term]/1-3). A
-  thread's, and one of an inline function of C++, which every unit would drop, are refused by name (`sstat_bad7.cpp`).
+  after `main`, before the globals' drops, the last one that the unit defines first ([basic.start.term]/1-3). ONE OF AN
+  INLINE FUNCTION OF C++, a template's instance's and a class's member's among them, is one object in the program, and each
+  unit that holds the function runs a drop of it: a byte beside it of the object's linkage says that one did
+  (`ir_gdrop_once/4`; it was refused by name), `sstat7.cpp`, `inlstat_a.cpp` over two units. A STATIC LOCAL OF A CLASS WHOSE
+  DESTRUCTOR FREES ITS FIELDS, `static bag b;` over a class that holds a vector or an own pointer, has its fields for slots of
+  static storage too (`ck_static_ended/1`): no exit of the function ends the object, and the registration of its destructor
+  was `owner live where a call may throw, and no defer frees it` (`statcls.cpp`).
   `sstat1.c` to `sstat3.c`, `sstat4.cpp`; a borrow of a slot of a global's or a static local's object ends where the
   object is assigned (`ck_slots_under/2`), which built before for a global, and a record of static storage is not
   copied, handed or returned whole (`ck_slot_whole/2`), `eat(g[1]); g[1].data = strdup("b");` a double free:
@@ -29562,10 +29625,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C++ builds it; an unordered set or map of `const char *` names its hash and its equality, where C++ hashes the
   address; a push in a loop's next pass over the last pass's block local is refused at the push, where C++ keeps a
   dangling value that it does not read: each use of the container is a use of what it holds, by the owner's decision.
-- AUTODROP'S LIMITS (0.262, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.5): a thread's object of such a type, and a static local of
-  one in an inline function of C++, are refused by name; the value of an assignment over an object whose type macro defines no
-  `_clone` is refused; a union's member that has a drop is dropped by hand, as the program's tag alone tells whether it is there
-  (1.6.214). A copy of a C++ class that holds an instance is refused, `copy_of_a_class_with_destructor`, where C++ copies each
+- AUTODROP'S LIMITS (0.262, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.5): the value of an assignment over an object whose type macro
+  defines no `_clone` is refused; a union's member that has a drop is dropped by hand, as the program's tag alone tells whether it is
+  there (1.6.214). A copy of a C++ class that holds an instance is refused, `copy_of_a_class_with_destructor`, where C++ copies each
   member by its copy constructor and an instance has none (1.6.137). A parameter by value is dropped by the callee, where C++
   (Itanium ABI 3.1.2.3) destroys it in the caller at the end of the full expression: a printed drop comes before the caller's next
   output, which ccllib in cicilang++ (phase 0.10) meets.
@@ -29577,11 +29639,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C++ as they stand, and `test/cpp/` holds their rules in C++'s forms.
 - AN ARGUMENT TAKEN UNREAD, ITS LIMIT (0.264; `CCLLIB.md`'s phase 0.7): a text that puts an unread argument twice reads
   it twice, its macros run twice, as a `#define` macro's argument is expanded where each `#` of it stands.
-- CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): a CLASS TEMPLATE OVER AN INSTANCE'S TYPE stands at file
-  scope alone, and its partial specializations are not made, each refused by its name; it is no template template argument, and
-  EVERY MEMBER FUNCTION OF ITS CLASS IS MADE, used or not, where C++ makes those that a program uses ([temp.inst]/11), so a member
-  that does not compile over the arguments refuses the program (1.6.214). A block's `static d1 s;` of a class that holds an
-  instance's object is `owner live where a call may throw`. The safety rules' limits in C++ are the item above.
+- CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): a CLASS TEMPLATE OVER AN INSTANCE'S TYPE is no template template
+  argument (1.6.214). The safety rules' limits in C++ are the item above.
 - OPERATORS ON INSTANCES, THEIR LIMITS (0.266, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.9): the address of an element
   that `[]` gives as a value is refused (`&b[i]`, since 0.286), as C++'s of a `bitset::reference` names no bit; an
   operator whose instance is on the right alone is the type macro's `_r<word>_<left's word>` (0.291: `2 * a` is
@@ -29589,8 +29648,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   MACRO DEFINES NO `_le` AND `_ge`, `<=` AND `>=` ARE THE NEGATIONS OF `>` AND `<` -- `a <= b` is `!lt(b, a)`, `a >= b`
   `!lt(a, b)`, and their typed forms `!_gt_W` and `!_lt_W` (0.266, 0.291) --, which hold for a total order alone: over a
   NaN a program's own macro gets C++17's `<=` and `>=`, not C++20's.
-- AN INSTANCE'S BIRTH, ITS LIMIT (0.285, 0.297, what 1.6.214 leaves): in C++ `new vector<int>[3]`, an array of objects
-  with a drop, is refused by name, since `delete[]` finds no count of theirs: a vector of them drops each.
 - A BITSET, ITS LIMITS (0.286, what 1.6.214 leaves): a number is no operand of its binary operators, `b & 5`, as clang++
   23 refuses it too; a list literal makes none, since a literal's slots have the type of the instance's first argument,
   which is the count here.

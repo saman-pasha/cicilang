@@ -1,5 +1,5 @@
-ctmplno.cpp:5: error: a partial specialization of the class template 'st' over a type macro's instance is not lowered yet
-ctmplno.cpp:6: error: the class template 'q' over a type macro's instance stands at file scope alone, in no namespace
-ctmplno.cpp:7: error: too many template arguments for class template 'st'
-ctmplno.cpp:8: error: use of undeclared identifier 'nosuch'
-ctmplno.cpp:9: error: no member named 'g' in 'st__int_2'
+ctmplno.cpp:9: error: a member of a specialization of the class template 'two' that is not declared
+ctmplno.cpp:10: error: too many template arguments for class template 'st'
+ctmplno.cpp:11: error: use of undeclared identifier 'nosuch'
+ctmplno.cpp:12: error: no member named 'g' in 'st__int_2'
+ctmplno.cpp:13: error: ambiguous partial specializations of 'pr'

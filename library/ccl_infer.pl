@@ -624,6 +624,7 @@ ccl_type_word(arr(int(N), T), W) :- !, ccl_type_word(T, W0), atomic_list_concat(
 ccl_type_word(T, _) :- term_to_atom(T, A), atom_concat('no word for the type ', A, M), ccl_macro_error(M).
 ccl_quals_word([], W, W) :- !.
 ccl_quals_word(Q, W0, W) :- findall(X, ( member(X, [own, const, volatile, restrict, '_Atomic']), memberchk(X, Q) ), Xs), append(Xs, [W0], Ws), atomic_list_concat(Ws, '_', W).
+ccl_specs_word([typedef(scoped(P0, N))], W) :- atom(N), !, ( append([global], P, P0) -> true ; P = P0 ), append(P, [N], Ws), atomic_list_concat(Ws, '__', W).   % a namespace's (1.6.214)
 ccl_specs_word([typedef(N)], N) :- !.
 ccl_specs_word([S], N) :- compound(S), functor(S, F, 2), memberchk(F, [struct, union, enum]), arg(1, S, N), atom(N), !.
 ccl_specs_word(Ss, W) :- msort(Ss, S), ccl_basic_word(S, W), !.
@@ -660,6 +661,7 @@ ccl_resolve_base([S|Ss], Q, base(Q, [S|Ss])) :- atom(S), !.                     
 ccl_resolve_base([typedef('__builtin_va_list')], Q, T) :- !, ccl_va_list_type(Q, T).
 ccl_resolve_base([typedef(N)], Q, T) :- atom(N), ccl_cached_named('$ccl_r:', N, T1, ccl_resolve_typedef(N, T1)), !, ccl_add_quals(Q, T1, T).
 ccl_resolve_base([typedef(N)], Q, T) :- atom(N), ccl_lang(cpp), ccl_tag(N, Ms), !, ccl_tag_type(N, Ms, Q, T).   % C++: a tag's name is a type name; a template-id (a compound) stays as it is
+ccl_resolve_base([typedef(scoped(P, N))], Q, T) :- ccl_lang(cpp), nb_current('$ccl_ns_held', [_|_]), ccl_ns_alias(scoped(P, N), T0), !, ccl_resolve_type(T0, T1), ccl_add_quals(Q, T1, T).   % a namespace's typedef of an instance's type (1.6.214, ccl_ns_alias/2)
 ccl_resolve_base([typedef(scoped([global], N))], Q, T) :- atom(N), ccl_lang(cpp), !, ccl_resolve_base([typedef(N)], Q, T).   % C++: `::N' is the global N, which keeps the bare name (0.201): libc++ 18's `typedef ::timespec __libcpp_timespec_t;' at file scope resolved to nothing, and `std::barrier''s wait met `decltype(__ts.tv_sec)' of no type
 %% typeof(x): the TYPE when a type was written (GNU's, and C23's own), else the expression's -- nothing
 %% resolved it before, so a `typeof' reached the lowering as a specifier it could not take
@@ -1258,7 +1260,9 @@ ccl_type_of(wchr(_), base([], Ws)) :- !, ir_wchar_words(Ws).
 ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
+ccl_type_of(id(N), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), catch(ccl_ns_obj_type(id(N), T0), _, fail), !, ccl_unref(T0, T).   % a namespace's object, by its path (1.6.214)
 ccl_type_of(id(N), T) :- !, ( ccl_declared_id(N, T0) -> ccl_unref(T0, T1), ( ccl_c_int_enumerator(N, T1) -> T = base([], [int]) ; T = T1 ) ; atom(N), ccl_en_find(N, _) -> ccl_enumerator_type(N, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
+ccl_type_of(call(F, _), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), ccl_ns_fn_result(F, T0), !, ccl_unref(T0, T).   % a namespace's function, by its path (1.6.214)
 ccl_type_of(call(id(F), As), T) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, As, R), R \== ok(F), !, ( R = ok(N), memberchk(o(F, N, fn(T, _, _)), Os) -> true ; T = unknown ).   % clang's overloadable (1.6.196)
 ccl_type_of(call(id(B), _), base([], [bool])) :- ( ccl_overflow_builtin(B, _) ; ccl_typed_overflow(B, _, _) ), !.
 ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_result(B), ccl_type_of(P, PT), ccl_resolve_type(PT, PT1), ( PT1 = ptr(_, T0) ; PT1 = arr(_, T0) ), !, ccl_strip_quals(T0, T).   % GCC's and clang's atomic built-ins by the object (1.6.200): `auto r = __atomic_fetch_or(&g, 1, 5);' was no type
@@ -1340,6 +1344,7 @@ ccl_type_of(index(A, _), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1),
 ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T) ; T = unknown ).
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
+ccl_type_of(scoped(P, N), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), catch(ccl_ns_obj_type(scoped(P, N), T0), _, fail), !, ccl_unref(T0, T).
 ccl_type_of(scoped(P, N), T) :- atom(N), ccl_lang(cpp), ( cpp_hidden_global(P, N, T0) ; cpp_hidden_through(P, N, T0) ; cpp_hidden_function(P, N), ccl_gdeclared(N, T0) ), !, T = T0.   % `n::t' beside a local t (1.6.193)
 %% A QUALIFIED NAME NAMES NO LOCAL (1.6.196; [basic.lookup.qual]/1): `int f = 1; auto p = n::f;' and `auto a = n::arr;' beside a local
 %% arr gave the auto the local's type in the reader, and the initializer was refused for it; the type is not known there, and

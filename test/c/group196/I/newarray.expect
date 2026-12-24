@@ -1,1 +1,0 @@
-newarray.cpp:3: error: macro: an array of vector_int is no new-expression's, whose delete[] would drop none of its objects: a vector of them drops each
