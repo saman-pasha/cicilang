@@ -5635,13 +5635,9 @@ ir_fmt_rep_words(R, X) :- sub_atom(R, Bf, _, Af, '\' (aka \''), !, Bf1 is Bf - 1
 ir_fmt_rep_words(R, X) :- sub_atom(R, 1, _, 1, X).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
-    nb_setval('$ir_ovf_seen', no), forall(( ir_ginit_sub(X, Init, yes, Rch), ir_ginit_term(X), \+ ir_ginit_dead(X, Init) ), ( nb_setval('$ir_gdead', Rch), ir_ginit_term_warn(X) )), nb_setval('$ir_gdead', yes), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
+    nb_setval('$ir_ovf_seen', no), forall(( ir_ginit_sub(X, Init, yes, Rch), ir_ginit_term(X) ), ( nb_setval('$ir_gdead', Rch), ir_ginit_term_warn(X) )), nb_setval('$ir_gdead', yes), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
 ir_ginit_warns(_).
 %% ... none of a division or a shift that the initializer never evaluates, `int x = 0 && 1 / 0;' (1.6.214; clang says them of evaluated code alone)
-ir_ginit_dead(X, Init) :- X = bin(Op, _, _), memberchk(Op, ['/', '%', '<<', '>>']), ck_sub_term(S, Init), compound(S), ir_ginit_never(S, D), \+ \+ ( ck_sub_term(Y, D), Y == X ), !.
-ir_ginit_never(bin('&&', A, B), B) :- catch(ccl_const_eval(A, V), _, fail), V =:= 0.
-ir_ginit_never(bin('||', A, B), B) :- catch(ccl_const_eval(A, V), _, fail), V =\= 0.
-ir_ginit_never(cond(C, A, B), D) :- catch(ccl_const_eval(C, V), _, fail), ( V =:= 0 -> D = A ; D = B ).
 ir_ginit_truth_warn(E) :- ( ccl_lang(cpp) -> ( catch(ir_lit_bool_warn(E), _, fail) -> true ; true ) ; catch(ir_lit_conv(E, base([], ['_Bool']), W), _, fail) -> ir_warn(W) ; true ), ( \+ ccl_lang(cpp), catch(ir_int_bool_warn(E), _, fail) -> true ; true ), ( catch(ir_ptr_bool_warn(E), _, fail) -> true ; true ).
 %% A FLOATING CONSTANT THAT ITS TYPE DOES NOT HOLD (1.6.107; clang's -Wliteral-range): one that rounds to an infinity is `magnitude of
 %% floating-point constant too large for type 'float'; maximum is 3.40282347E+38', one whose nonzero value rounds to zero `... too

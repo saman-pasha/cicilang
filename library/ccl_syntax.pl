@@ -2888,7 +2888,7 @@ ccl_scd_vars([V|Vs], Sto, At, Cx, Sc0, Sc) :-
     (   V = var(N, T, Init)
     ->  ( T = fn(_, _, _) -> K = fn ; T = base(_, [typedef(_)]), ccl_redef_fn_type(T) -> K = fn ; K = obj ),
         ( Sto == linkonce -> Sc1 = Sc0 ; ccl_scd_name(N, K, T, At, none, Cx, Sc0, Sc1) ), At = at(L, _, F),
-        ( ccl_lang(c), atom(N), ( K == fn -> Tb = ft, ccl_redef_fn_check(N, T, F, L) ; Sto == extern -> Tb = ot, ccl_redef_obj_type(N, T, extern, none, F, L) ), ccl_redef_seen(Tb, N, Tp), ccl_redef_obj_compat(Tp, T) -> ccl_redef_see(bl, N, h(F, L)) ; ccl_lang(cpp), atom(N), Cx = cx(_, block), T = fn(_, _, _) -> ccl_scd_block_fn(block, N, T, F, L) ; ccl_lang(cpp), atom(N), T = fn(_, _, _) -> ccl_scd_block_fn(file, N, T, F, L) ; true ), ( Init == none -> true ; ccl_scd_sub(Init, F) )
+        ( ccl_lang(c), atom(N), ( K == fn -> Tb = ft, \+ ( catch(ir_lib_fn(N, _), _, fail), \+ ccl_redef_seen(ft, N, _) ), ccl_redef_fn_check(N, T, F, L) ; Sto == extern -> Tb = ot, ccl_redef_obj_type(N, T, extern, none, F, L) ), ccl_redef_seen(Tb, N, Tp), ccl_redef_obj_compat(Tp, T) -> ( ccl_redef_seen(bl, N, none) -> true ; ccl_redef_see(bl, N, h(F, L)) ) ; ccl_lang(cpp), atom(N), Cx = cx(_, block), T = fn(_, _, _) -> ccl_scd_block_fn(block, N, T, F, L) ; ccl_lang(cpp), atom(N), T = fn(_, _, _) -> ccl_scd_block_fn(file, N, T, F, L) ; true ), ( Init == none -> true ; ccl_scd_sub(Init, F) )
     ;   Sc1 = Sc0 ),
     ccl_scd_vars(Vs, Sto, At, Cx, Sc1, Sc).
 %% ... AND C++'S BLOCK DECLARES A FUNCTION AGAIN WITH ANOTHER RESULT ALONE (1.6.214; [over.dcl]/2.1, [basic.link]/6): `int g(); float g();' in the
