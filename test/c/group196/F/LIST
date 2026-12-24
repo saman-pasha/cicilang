@@ -651,3 +651,11 @@ globref|r|globref2.cpp|
 scopedenum|r|scopedenum5.cpp|
 lamconst|r|lamconst1.cpp|
 oversetnx|w|oversetnx1.cpp|
+convplace|r|convplace1.cpp|
+convplace|w|convplace2.cpp|
+bitval|r|bitval1.c|-w
+bitval|r|bitval2.cpp|
+bindcall|r|bindcall1.cpp|
+bindbits|r|bindbits1.cpp|-std=c++20
+constlist|w|constlist1.cpp|
+memptrarg|r|memptrarg1.cpp|

@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+template <class... A> void p(A... a) { (a.f(), ...); } template <class... A> int q(A... a) { return ((a.f(), ...), 3); } template <class... A> void v(A... a) { return (a.f(), ...); } template <class... A> bool r(A... a) { return (a && ...); } template <class... A> void s(A... a) { (void)(a.f(), ...); ((void)a, ...); } template <class... A> auto w(A... a) { return ((a.f(), ...), 5); }
+template <class... A> struct Z : A... { Z() { (A::f(), ...); } }; template <int... I> void idx() { (printf("%d ", I), ...); printf("\n"); } template <class... A> auto x(A... a) -> decltype((a.f(), ...)) { return (a.f(), ...); }
+struct S { void f() { printf("f"); } int g() { return 1; } };
+int main() { p(); p(S()); p(S(), S()); printf("%d %d\n", q(), q(S())); v(); v(S()); r(); r(true); s(); s(S()); printf("%d\n", w()); Z<> z; Z<S> y; (void)z; (void)y; idx<>(); idx<1, 2>(); x(); x(S()); for (int i = 0; i < 1; i++, p()) ; true ? p() : p(S()); static_assert(__is_same(decltype(x()), void)); }
