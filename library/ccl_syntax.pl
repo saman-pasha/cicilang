@@ -7126,7 +7126,7 @@ ccl_block_item(Env, Env, S) --> ccl_statement(Env, S).
 %% substitution makes that shape too, and `T y = x;' over a deduced struct of the program was renamed a local struct of its own
 %% (`std::sort' of a vector of a program's struct: argument_mismatch). C keeps the one declaration (ir_block_tags/2 reads it).
 ccl_block_tag_split(declaration(L, Sto, base(Q, [S0]), Ds), '$splice'([declare(L, base(Q, [S0])), declaration(L, Sto, base(Q, [R]), Ds1)])) :-
-    ccl_lang(cpp), compound(S0), ( S0 =.. [K, N, Ms], ( K == struct ; K == union ) -> true ; S0 = class(K, N, _, Ms), memberchk(K, [struct, class]) ), atom(N), N \== anon, is_list(Ms), !,
+    ccl_lang(cpp), S0 =.. [K, N, Ms], ( K == struct ; K == union ), atom(N), N \== anon, is_list(Ms), !,
     R =.. [K, N, none], ccl_term_subst(S0, R, Ds, Ds1).
 ccl_block_tag_split(I, I).
 %% ... AND ONE AT FILE SCOPE OR IN A NAMESPACE (1.6.214; [class.pre]/1, [dcl.dcl]/1): `struct T { int a; } g1 = { 6 };' is the struct, then the object by

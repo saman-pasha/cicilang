@@ -7418,6 +7418,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`cpp_decltype_paren/2`), where the declared name was a copy. `::f` before the file's f asks the file's scope alone,
   where a namespace's f made it known (`ccl_use_ns_only/1`). Fixtures `path1.cpp` to `path6.cpp`, `shadow1.cpp` to
   `shadow3.cpp` and `gpath1.cpp` of `test/c/group196/E`. (1.6.196)
+- A NAMESPACE'S CLASS OF A NAMESPACE'S NAME, A PLAIN UNION OF TWO NAMESPACES AND AN ELABORATED NAME IN ONE (1.6.214): a
+  class, a union, an enumeration or a typedef of a namespace that has the name of a namespace of its path is keyed,
+  `n.n`, as a collided name is, the namespace's name counting as declared where it stands (`cpp_ns_named_as_ns/2`;
+  [basic.lookup.qual]/1): `n::n &w = n::s;` was `no_member_type(n,n)`. A PLAIN UNION'S TAG is a name of its namespace
+  (`cpp_ns_union_name/2`): `union U` of the file and of n was one union, `no member named 'd' in 'U'`. `struct T t;` in
+  a namespace that declares a class or an enumeration T is that one (`'$cpp_ns_tag'/1`, `cpp_rename_names/3`;
+  [basic.lookup.elab]/2), where a file's T was taken; a function's key names no class. `struct ::T g;`, `enum ::n::E e;`
+  and `struct ::T` as a parameter's or a result's type were syntax errors (`ccl_elab_global//1`). `::f(x)` where a
+  function of the file has a class's name is the function's call (`cpp_fn_hides_class/1`; [basic.scope.hiding]/2):
+  `::stat("/", &st)` made a `struct stat`. Fixtures `leaves13.cpp`, `leaves14.cpp`, `nsownname1.cpp`, `nsunion1.cpp` to
+  `nsunion3.cpp`, `elabns1.cpp`, `elabns2.cpp`, `elabglobal1.cpp`, `elabglobal2.cpp`, `fnhides1.cpp`. (1.6.214)
 - A NAME THAT ITS NAMESPACE DECLARES FURTHER ON IS THE OUTER ONE (1.6.196; [basic.lookup.unqual]/4): `enum { A = 1 };
   int v = 2; namespace n { int k() { return A * 100 + v; } enum { A = 9 }; int v = 7; }` was 907 for clang++'s 102,
   with no word. The namespaces' pass notes what the unit's items have declared so far (`'$cpp_ns_seen'/2`) and leaves
@@ -7427,6 +7438,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   one T. A path whose last segment is a namespace and another namespace's enumeration, `n::t` beside `m::n::t`, is the
   nearer one's from the namespace of the use (`cpp_ns_before_enum/3`, `'$cpp_ns_at'`). Fixtures `late1.cpp` to
   `late3.cpp`, `nstypedef1.cpp`, `nsenum1.cpp` and `nsenum2.cpp` of `test/c/group196/E`. (1.6.196)
+- AN ENUMERATOR WHOSE VALUE IS A CONSTEXPR CALL'S IS ITS OWN ENUMERATION'S (1.6.214; [dcl.enum]/5): the desugaring that
+  folds the values notes the tag with them (`cpp_fold_enumerators/6`), a scoped enumeration's never for another's name;
+  a class's enumeration folds such a value too (`cpp_enum_walk/4`, `cpp_enum_calls/1`), and a walk that ended short is
+  asked again. `enum class H { u = four() }; enum class M { u = four() + 1 };` were 5 and 5. `T<3>::E::u` of a scoped
+  enumeration of a class template was another `u` of the unit, or 0, whatever its value (`cpp_enum_path_tag/3`), and
+  `S::u` of a class's `enum { u }` beside its `enum class E { u }` was E's (`cpp_enum_class_tag/3`) -- each with no
+  word. Fixtures `enumcall1.cpp` to `enumcall3.cpp`. (1.6.214)
 
 ### Expressions and statements
 
@@ -8702,8 +8720,33 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   its name, each object's type the class's elaborated name, `struct Gm`, as the program wrote it (1.6.71,
   `cpp_sco_tag/3`), as a block's is: `gm.get()` was `not lowered yet: no_member(get, ...)` and `fo(1)` over a call
   operator `class('Fo')`, where clang++ builds them; a constructor and a destructor, a base, a static member, an array
-  of the objects and a pointer among them. A class of data members alone, which the reader reads a struct, keeps its
-  road. `test/cpp/run/classdecls.cpp`. (1.6.69, 1.6.71)
+  of the objects and a pointer among them. A class of data members alone is the reader's since 1.6.214, below.
+  `test/cpp/run/classdecls.cpp`. (1.6.69, 1.6.71, 1.6.214)
+- ... AND THE READ SPLITS ONE TOO, A STRUCT'S FORM AND A CLASS'S, AT FILE SCOPE, IN A NAMESPACE AND IN A BLOCK (1.6.214;
+  [class.pre]/1, [dcl.dcl]/1; `ccl_file_tag_split/2` over `ccl_block_tag_split/2`): `struct T { int a; } g1 = { 6 };` is
+  the struct, then the object by its elaborated name, and the symbol table holds that name for the object's type. It
+  held the class's text, which each use of the type gave again: `auto g2 = g1;` was `redefinition of 'T'`, `auto c = a;`
+  over `struct T { int a = 4; } a;` `no matching constructor`, a member function of a class in a class that has none
+  `no_member(f, ...)`, and `n::t.b` over a namespace's T beside the file's `no member named 'b'`. An `auto` over an
+  object of a class's member class or of an unnamed class stays `auto` in the tree, noted by its type in the read's
+  table, and the desugaring deduces it (`ccl_auto_nested/1`, `ccl_type_defines/1`): `auto h = hold.in;` was a class of
+  the file's beside `Hold::In`; and a structured binding over an unnamed class's object declares its hidden object with
+  `auto`. Fixtures `leaves1.cpp` to `leaves6.cpp`, `defobj1.cpp` to `defobj5.cpp`, `unnauto1.cpp` of
+  `test/c/group196/E`. (1.6.214)
+- ... A UNION OF DATA THAT HOLDS, AT ANY DEPTH, A CLASS WITH A MEMBER FUNCTION IS A UNION CLASS (1.6.214;
+  [class.union]/1; `cpp_union_decl_members/2`, `cpp_holds_fn/1`), named or not, at file scope, as a member and in a
+  block, by a declared function of no use, as a typedef's is since 1.6.196: `union { struct { struct { int a; int f(); }
+  d; } in; } nest;` was `no_member(f, ...)`. AN UNNAMED CLASS IN ANOTHER BY ONE NAME, `struct { struct { int a = 7; }
+  in; } in;`, has the count of those that it holds in its own name (`cpp_anon_name/3`): both were `__anon_in`, `field
+  has incomplete type`. Fixtures `leaves7.cpp` to `leaves9.cpp`, `unionholds1.cpp`, `unnnest1.cpp`. (1.6.214)
+- A LOCAL CLASS'S NAME THAT ITS SCOPE GIVES AGAIN NAMES THE NEWER THING FROM THERE ON (1.6.214; [basic.scope.hiding],
+  [basic.lookup.qual]/1, [basic.lookup.elab]; `cpp_class_scoped/4`, `cpp_names_again/2`): an object, a parameter, a
+  binding, an alias, an enumeration or a member of the name in the statements after the class sends the names through
+  the walk of the scopes that the block's enumerations take (`cpp_hid_list/3`), which leaves the class to a type's
+  place, to `struct N` and before `::`. `struct point { int x; }; point point = { 3 };` was
+  `undeclared('point.local_1_...')`, and `{ using T = B; T::f(); }` called the outer block's T, with no word. A class of
+  a namespace that has the name itself goes the same way: the function's uses were the namespace's class. Fixtures
+  `lclagain1.cpp` to `lclagain3.cpp`. (1.6.214)
 - ... AND ONE IN A CLASS'S MEMBERS (1.6.108; [class.mem], [class.nest]; `cpp_sco_members/2`, `cpp_sco_body/2`,
   `cpp_sco_named/5`, `cpp_sco_decl_class/3`): `struct A { struct In { int k = 4; } in, in2; };` is the nested class
   `In`, then the members `in` and `in2` of the type `struct In`, at every depth -- a class declared alone whose member

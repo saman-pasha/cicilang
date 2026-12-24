@@ -10,3 +10,6 @@ int k(int x) { signed char c = 0; switch (x) { case 1: { x = 1; break;
   c = 305;
   case 5: { return 5;
   c = 306; } } return c; }
+int m(int x) { signed char c = 0; switch (x) { default: c = 1; { case 7: return 5;
+  c = 307;
+  case 8: c = 308; } } return c; }

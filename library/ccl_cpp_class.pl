@@ -558,7 +558,7 @@ cpp_enum_value(Tag, N, V) :- '$cpp_enumv'(Tag, N, V0), !, V = V0.
 cpp_enum_value(Tag, N, V) :- \+ '$cpp_enumv'(Tag, '$walked', _), ccl_tag(Tag, Es), is_list(Es), ccl_is_enum_tag(Es),   % the whole list once: every enumerator that folds is remembered, the rest are the table's
     ( nb_current('$cpp_enum_walking', W0) -> true ; W0 = [] ), \+ memberchk(Tag, W0),   % never an enum's walk inside its own (0.198: an initializer names another enum's enumerators, cpp_enum_quals/2)
     nb_setval('$cpp_enum_walking', [Tag|W0]), ( catch(cpp_enum_walk_in(Tag, Es, Pairs), _, fail) -> nb_setval('$cpp_enum_walking', W0) ; nb_setval('$cpp_enum_walking', W0), fail ),
-    cpp_enum_remember(Pairs, Tag), ( nb_getval('$cpp_in_lib', no), length(Pairs, PK), findall(x, member(enumerator(_, _), Es), Xs), length(Xs, XK), PK < XK -> true ; assertz('$cpp_enumv'(Tag, '$walked', 0)) ), '$cpp_enumv'(Tag, N, V0), !, V = V0.   % (a walk that ends short, a function not registered yet, is asked again)
+    cpp_enum_remember(Pairs, Tag), assertz('$cpp_enumv'(Tag, '$walked', 0)), '$cpp_enumv'(Tag, N, V0), !, V = V0.
 %% ... a class's enumeration's in the words of the class that holds it (1.6.196): `enum { r = (int)Q::none };' over the class's `using Q = q::K;'
 cpp_enum_walk_in(Tag, Es, Pairs) :- ( sub_atom(Tag, _, _, _, '.'), '$cpp_nested_out'(Tag), '$cpp_ctype'(C, E, base(_, [typedef(Tag)])), atomic_list_concat([C, '.', E], Tag) -> cpp_in_class(C, cpp_enum_walk(Es, 0, [], Pairs)) ; cpp_enum_walk(Es, 0, [], Pairs) ).
 cpp_enum_walk([], _, Seen, Seen) :- !.
@@ -579,7 +579,7 @@ cpp_enum_quals(T, T).
 cpp_enum_quals_list([], []).
 cpp_enum_quals_list([X|Xs], [Y|Ys]) :- cpp_enum_quals(X, Y), cpp_enum_quals_list(Xs, Ys).
 cpp_enum_remember([], _).
-cpp_enum_remember([M-int(V)|Ps], Tag) :- ( '$cpp_enumv'(Tag, M, _) -> true ; assertz('$cpp_enumv'(Tag, M, V)) ), cpp_enum_remember(Ps, Tag).
+cpp_enum_remember([M-int(V)|Ps], Tag) :- assertz('$cpp_enumv'(Tag, M, V)), cpp_enum_remember(Ps, Tag).
 cpp_note_nested_enum(N) :- ( '$cpp_nenum'(N) -> true ; assertz('$cpp_nenum'(N)) ).
 %% THE ENCLOSING CLASS'S OWN REGISTRATION CAN ASK FOR A NESTED CLASS: declaring vector's members resolves types that
 %% instantiate templates, whose bodies call vector's members, whose bodies name `_ConstructTransaction' -- all before
