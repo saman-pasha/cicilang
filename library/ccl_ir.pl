@@ -1873,9 +1873,16 @@ ir_ref_to(E, RefT, P) :- ir_ref_converts(E, RefT, RT), !, ir_ref_convert(E, RT, 
 ir_ref_to(E, RefT, P) :- ( nb_current('$ir_ref_free', f(CF)) -> nb_setval('$ir_ref_free', no) ; CF = keep ), ir_ref_of(E, P0), ( ccl_type_of(E, ET) -> true ; ET = unknown ), ( nb_current('$san', on), ET \== unknown -> san_last_at(LK), san_last(LK, san_ref(E, P0, ET)) ; true ),
     (   ir_fn_designator(ET), ir_ref_pointee(RefT, PT), ccl_resolve_type(PT, ptr(_, _))
     ->  ir_fresh(P), ir_alloca_typed(P, ptr([], base([], [void]))), ir_ins(['store ptr ', P0, ', ptr ', P])   % A FUNCTION BOUND TO A REFERENCE TO A POINTER converts first ([conv.func]) and the reference binds the TEMPORARY pointer ([dcl.init.ref]/5): the function's address IS the value a reference to a function carries, and handed on as the pointer's address libc++'s `__tuple_leaf(_Tp &&)' over `int (*const &)(int, int, int)' loaded the CODE of `add3' as the pointer -- std::bind_front jumped into its own callee's bytes
+    ;   ir_array_for_pointer(E, ET, RefT) -> ir_fresh(P), ir_alloca_typed(P, ptr([], base([], [void]))), ir_ins(['store ptr ', P0, ', ptr ', P])   % ... and AN ARRAY converts first as well ([conv.array]; 1.6.214): `const char *const &r = b' over `char b[4]' bound the array's own bytes, and `std::vector<const char *>::push_back(b)' stored them as the pointer
     ;   CF == keep -> ir_ref_hops(P0, ET, RefT, P)
     ;   ir_base_freed(CF, ir_ref_hops(P0, ET, RefT, P)) ).
 ir_fn_designator(T) :- ccl_resolve_type(T, T1), ( T1 = ref(_, F) ; T1 = rref(_, F) ; T1 = F ), ccl_resolve_type(F, fn(_, _, _)), !.
+%% ... an array that has a place, for a reference to a pointer that may bind a temporary; a string literal's own road gives a
+%% temporary pointer already, in a conditional's arm too
+ir_array_for_pointer(E, ET, RefT) :- ET \== unknown, ir_ref_pointee(RefT, PT), ccl_resolve_type(PT, ptr(_, _)), ccl_unref(ET, T1), ccl_resolve_type(T1, arr(_, _)), \+ ir_literal_place(E).
+ir_literal_place(E) :- ir_string_literal(E), !.
+ir_literal_place(cond(_, A, B)) :- ( ir_literal_place(A) -> true ; ir_literal_place(B) ), !.
+ir_literal_place(comma(_, B)) :- ir_literal_place(B).
 ir_ref_pointee(ref(_, T), T).
 ir_ref_pointee(rref(_, T), T).
 ir_string_literal(str(_)).
