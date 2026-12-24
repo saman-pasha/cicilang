@@ -1509,6 +1509,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :- cpp_has_auto(T0)
 %% the expression road's since this step). The base spec is rewritten with it, so the lowering sees the instance.
 cpp_decl_pieces(Ctx, L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs], Pieces) :- cpp_ctad_name(TN0, TN), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),
     cpp_init_args(I, As), ( As \== [] ; I == init([]) ), cpp_ctad_init(TN, I, As, Args), !,   % `std::less l{};' too, the template's defaults (0.201)
+    cpp_ctad_one(L, N, TN, Args, Vs),
     T1 = base(Q, [typedef(tmpl(TN, Args))]), ( B0 = base(Q0, [typedef(TN0)]) -> B1 = base(Q0, [typedef(tmpl(TN, Args))]) ; B1 = B0 ),
     cpp_decl_pieces(Ctx, L, Sto, B1, [var(N, T1, I)|Vs], Pieces).
 %% C++20'S PARENTHESIZED AGGREGATE INITIALIZATION OF A LOCAL (0.197; cpp_paren_aggregate/2): `P p(1, 2);', `Q q(3, P(4, 5));',
@@ -2595,7 +2596,9 @@ cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), c
     ,   catch(cpp_conv_to(E, MT, E1), _, fail), E1 \== E   % the item is walked already: its conversion made here
     ->  (   cpp_arg_lvalue(E1) -> ( cpp_ctor(MC, [E1], CName) -> true ; cpp_no_item_ctor(L, MT, MC, E) ), S = expr(L, call(id(CName), [addr(Place), E1]))   % a reference's, copied (1.6.196)
         ;   cpp_init_place(MT, Place, P1), cpp_temp_elide(E1, E2), S = expr(L, born(P1, E2)) )
-    ;   ( cpp_implicit_ctor(MC, [E], CName) -> true ; cpp_no_item_ctor(L, MT, MC, E) ), cpp_fill_defaults(CName, [E], Args), S = expr(L, call(id(CName), [addr(Place)|Args])) ).
+    ;   cpp_implicit_ctor(MC, [E], CName) -> cpp_fill_defaults(CName, [E], Args), S = expr(L, call(id(CName), [addr(Place)|Args]))
+    ;   catch(cpp_class_of_type_of(E, EC), _, fail), EC == MC, \+ cpp_dtor(MC, _), \+ cpp_ret_constructs(MC) -> cpp_deleted_ctor_check(MC, [E]), cpp_init_place(MT, Place, P1), ( E = move(X9) -> true ; X9 = E ), S = expr(L, assign('=', P1, X9))   % the implicit copy, bitwise, as a local's (1.6.214): an element that is an initializer_list of its own
+    ;   cpp_no_item_ctor(L, MT, MC, E) ).
 cpp_member_from(MT, Place, E0, L, Inits, Rest) :- ccl_resolve_type(MT, arr(B, ET)), !, ( E0 = move(E) -> true ; E = E0 ),
     (   cpp_elem_class(ET, EC), ( cpp_has_ctors(EC) -> true ; cpp_agg_member_constructs(EC) )                                                   % an array of objects: element by element, through their constructors
     ->  cpp_array_bound_n(arr(B, ET), N), N1 is N - 1, cpp_array_elems(0, N1, ET, Place, E0, L, Inits, Rest)

@@ -3517,6 +3517,8 @@ ccl_external(Env, Env, using(L, enum(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using
 ccl_external(Env, Env, using(L, namespace(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_kw(namespace), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_prog_using_seen, ccl_cdep_ns(Q, S0) }.
 ccl_external(Env0, [T|Env0], typedef(L, [var(T, Type, none)])) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(T), ccl_attrs, ccl_p('='), !, { ccl_own_not(T) }, ccl_alias_rhs(Env0, Type0),
     { ccl_abom_alias(T), ccl_vec_take(Type0, Type1), ccl_talign_take(Type1, Type), ccl_td_linkage(alias, L, [var(T, Type, none)]), ccl_add_env(T), ccl_note_item(typedef(L, [var(T, Type, none)])) }.
+%% SEVERAL NAMES IN ONE USING-DECLARATION ([namespace.udecl]/1, C++17; 1.6.214): `using a::f, b::g;' was a syntax error at every scope
+ccl_external(Env, Env, '$splice'(Is)) --> ccl_using_many(Env, L, S0, Us), !, { ccl_prog_using_seen, forall(member(name(Q), Us), ( ccl_cdep_using(Q, S0), ccl_op_using_seen(Q), ccl_ue_note(file, name(Q)) )), findall(using(L, U), member(U, Us), Is) }.
 ccl_external(Env, Env, using(L, name(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_using(Q, S0), ccl_prog_using_seen, ccl_op_using_seen(Q), ccl_ue_note(file, name(Q)) }.
 %% `extern "C"' gives its block C LINKAGE: the item keeps the block, and nothing inside it is mangled.
 %% `extern "C++"' NAMES THE DEFAULT, so its block is TRANSPARENT -- the items are spliced where it stood and
@@ -6512,6 +6514,7 @@ ccl_member_decl(Env, [typedef(L, [var(N, T, none)])]) --> ccl_cpp, ccl_line(L), 
 %% `using typename Base<T>::type;' -- A TYPE BROUGHT FROM A BASE: the class-scope typedef `type' of the same name (reader version 114). libc++ 18's <charconv> `__traits'
 %% writes it for the base's `using type = uint32_t;', and the `type &' of its members stayed a name nothing declared (`type(unknown)' at the lowering)
 ccl_member_decl(Env, [typedef(L, [var(N, base([], [typedef(Q)]), none)])]) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_kw(typename), ccl_qname(Env, type, Q), ccl_p(';'), { Q = scoped(_, N), atom(N) }, !, { ccl_add_env(N) }.
+ccl_member_decl(Env, Is) --> ccl_using_many(Env, L, S0, Us), !, { forall(member(name(Q), Us), ccl_cdep_using(Q, S0)), findall(using(L, U), member(U, Us), Is) }.
 ccl_member_decl(Env, [using(L, name(Q))]) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), !, { ccl_cdep_using(Q, S0) }.   % `using Base::Base;' -- an INHERITING CONSTRUCTOR, kept with its name for the desugaring (cpp_inherit_ctors); `using Base::f;' alike
 ccl_member_decl(Env, [using(L, pack(Q))]) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_qname(Env, type, Q), ccl_p('...'), ccl_p(';'), !.   % `using Bs::operator()...;' -- the pack form of the same declaration (reader version 115): the desugaring expands it over the bound pack, one using-declaration per base (libc++'s __all_overloads, and the `overloaded' idiom of C++17)
 %% ... AND A CLASS'S using enum (1.6.196; [enum.udecl]/2): each enumerator a name of the class, read as the class's constant `static
@@ -6540,6 +6543,11 @@ ccl_member_decl(Env, Ms) --> ccl_line(L), { b_setval('$ccl_mnotes', m([])) }, cc
 ccl_member_end(_, _) --> ccl_p(';'), !.
 %% ... with clang's word of it, and an unnamed record that no `;' ends is its error (1.6.196)
 ccl_member_end(L, Ms, S0, S) :- S0 = [tok(p, '}', L1)|_], \+ ccl_lang(cpp), !, S = S0, ( Ms == [] -> ccl_refuse_line(L1, ['expected member name or \';\' after declaration specifiers']) ; ccl_ext_word(member_semi, L, S0, 5000) ).
+%% the names of a using-declaration of several, a pack's each `pack(Q)'
+ccl_using_many(Env, L, S0, [U|Us]) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_comma_here(S0), ccl_using_one(Env, U), ccl_peek(p, ','), !, ccl_using_names(Env, Us), ccl_p(';').
+ccl_using_names(Env, [U|Us]) --> ccl_p(','), !, ccl_using_one(Env, U), ccl_using_names(Env, Us).
+ccl_using_names(_, []) --> [].
+ccl_using_one(Env, U) --> ( ccl_kw(typename) ; [] ), !, ccl_qname(Env, type, Q), ( ccl_p('...'), !, { U = pack(Q) } ; { U = name(Q) } ).
 %% CLANG'S DEFAULT WORDS OF THREE FORMS THAT THE READER TAKES (1.6.196): a struct's last member with no `;', `expected ';' at end of declaration list'; before C23
 %% and C++23 a label at a block's end, `label at end of compound statement is a C23 extension'; and before C23 a definition's parameter with no
 %% name, `omitting the parameter name in a function definition is a C23 extension'. Each said nothing
@@ -7785,6 +7793,7 @@ ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_he
     ccl_p('['), ccl_pattern(Ps), ccl_p(']'), ccl_p('='), !, ccl_expr(E), ccl_p(';'), { ccl_bindings_decl(L, Ref, Ps, E, Ds) }.
 ccl_block_item(Env0, [N|Env0], typedef(L, [var(N, T, none)])) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(N), ccl_attrs, ccl_p('='), !, { ccl_own_not(N) }, ccl_alias_rhs(Env0, T0),   % C++11: using T = type; in a block
     { ccl_vec_take(T0, T1), ccl_talign_take(T1, T), ccl_td_linkage(alias, L, [var(N, T, none)]), ccl_add_env(N), ccl_note_item(typedef(L, [var(N, T, none)])) }.
+ccl_block_item(Env, Env, '$splice'(Is)) --> ccl_using_many(Env, L, S0, Us), !, { ccl_prog_using_seen, forall(member(name(Q), Us), ( ccl_cdep_using(Q, S0), ccl_op_using_seen(Q), ccl_ue_note(block, name(Q)) )), findall(using(L, U), member(U, Us), Is) }.
 ccl_block_item(Env, Env, using(L, U)) --> ccl_cpp, ccl_line(L), ccl_kw(using), !, { ccl_prog_using_seen }, ( ccl_kw(namespace), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), { U = namespace(Q), ccl_cdep_ns(Q, S0) } ; ccl_kw(enum), !, ccl_qname(Env, type, Q), { U = enum(Q) } ; ccl_comma_here(S1), ccl_qname(Env, type, Q), { U = name(Q), ccl_op_using_seen(Q), ccl_cdep_using(Q, S1) } ), ccl_p(';'), { ccl_ue_note(block, U) }.
 ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_ns(Q, S0) }.   % A NAMESPACE ALIAS IN A BLOCK ([namespace.alias], a block-declaration; 1.6.21), as the file scope's (ccl_external//3): `namespace di = deep::inner;' in a body was a syntax error
 ccl_block_item(Env, Env, S) --> ccl_cpp, ccl_typed_name_stmt_ahead, ccl_statement(Env, S), !.   % a typed call by name over an instance begins a statement, no declaration (0.305, ccl_typed_name_stmt_ahead/2)

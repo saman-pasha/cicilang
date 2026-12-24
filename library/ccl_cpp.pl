@@ -1800,6 +1800,7 @@ cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), cpp_
 %% Each was `variable has incomplete type 'Box''
 cpp_item(declaration(L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs]), Out) :- atom(N), cpp_ctad_name(TN0, TN), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),
     cpp_init_args(I, As), ( As \== [] ; I == init([]) ), cpp_ctad_init(TN, I, As, Args), !,
+    ( Vs == [], catch('$cpp_split'(L, N, Vs1), _, fail) -> true ; Vs1 = Vs ), cpp_ctad_one(L, N, TN, Args, Vs1),
     T1 = base(Q, [typedef(tmpl(TN, Args))]), ( B0 = base(Q0, [typedef(TN0)]) -> B1 = base(Q0, [typedef(tmpl(TN, Args))]) ; B1 = B0 ),
     cpp_item(declaration(L, Sto, B1, [var(N, T1, I)|Vs]), Out).
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- cpp_set_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `FP p{g};', `int (&r)(int) = h;' over an overload set or a function template (1.6.214)

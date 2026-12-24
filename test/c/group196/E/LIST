@@ -429,3 +429,10 @@ enum-round|r|enumround1.cpp|-w
 comma-op|r|commaop5.cpp|-w
 using-enum|w|uenum9.cpp|
 nesttmpl|r|nesttmpl1.cpp|-w
+using-set|r|usingset1.cpp|-w
+using-set|r|usingset2.cpp|-w
+using-set|r|usingset3.cpp|-w
+using-set|w|usingset4.cpp|
+using-set|r|usingmany1.cpp|
+friendset|r|friendns1.cpp|
+ctad-one|w|ctadone1.cpp|

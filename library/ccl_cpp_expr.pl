@@ -1693,6 +1693,7 @@ cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ 
 %% (cpp_count_words/5); it was the overloads' `no matching function for call to 'f'', which clang++ says of a bare name
 cpp_call(_, scoped(Path, F), As, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), \+ catch(cpp_class_l(F, _), _, fail),
     ( catch(cpp_ns_key(Path, F, K), _, fail) -> true ; K = F ), cpp_one_function(K, Ps, V), length(As, M), cpp_count_words(callee(K), Ps, V, M, W), !, cpp_refuse_prog(W).
+cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), is_list(Path), ( Path = [global|P1] -> true ; P1 = Path ), catch('$cpp_using_had'(P1, F, Ks), _, fail), Ks = [_, _|_], !, cpp_uj_name(Ks, F, SN), cpp_call_adl(Ctx, id(SN), As, E).   % `c::f(1)' of two using-declarations of c (1.6.214)
 cpp_call(_, scoped(Path, tmpl(F, TArgs)), As, E) :- \+ cpp_scope_class(Path, _), !, ( atom(F), cpp_ns_key(Path, F, K) -> F1 = K ; F1 = F ), cpp_without_using(F1, cpp_call(none, tmpl(F1, TArgs), As, E)).        % std::swap<int>(a, b): the namespace flattens -- to a deeper namespace's KEY where the name collided (0.112): `__elements::__fn<0>{}', views::keys, is no bare `__fn'
 cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), Path \== [], cpp_ns_key(Path, F, K), \+ ( catch(cpp_scope_class(Path, SC), _, fail), cpp_has_member(SC, F) ), !,   % A NAMESPACE'S KEY BEFORE A CLASS OF THE SAME NAME (0.109): namespaces flatten here, and libc++ has both `ranges::views::__all', the namespace of `__all::__fn', and a class template `__all' -- taken as that class's member, `views::all' was built as the wrong `__fn'; the key the header indexed is the namespace's own, unless the class truly has such a member
     ( cpp_callable_global(K, Name, C) -> cpp_object_call(Name, C, As, E)
@@ -2680,6 +2681,8 @@ cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call(Ctx, F, As, E).   % `(g
 cpp_call_adl(_, id(F), As, E) :- atom(F), cpp_dep_adl_only(F, As, Ks), !, ( member(K, Ks), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail) -> E = E0 ; nb_current('$cpp_line', L), cpp_refuse_prog(dep_unfound(F, L)) ).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined(F, As, K, Ps), !, cpp_fn_defined(K, Ps, D), cpp_free_call(K, Ps, D, As, E).   % the argument's namespace's overload where it wins (1.6.22, cpp_adl_joined/4)
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined_tmpl(F, As, K), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail), !, E = E0.
+cpp_call_adl(_, id(F), As, _) :- atom(F), sub_atom(F, 0, _, _, '$uj'), !, cpp_bare_name(F, N), findall(cand(fn(K, L), 'candidate function', Ps, V, fn), ( '$cpp_using_join'(F, K), cpp_fn_cand(K, L, Ps, V) ), Cs),   % none of a block's using-declarations' functions (1.6.214)
+    ( catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(no_matching_call(N), Ns, W), cpp_refuse_prog(W).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), cpp_adl_own_key(Ctx, F, As, K), cpp_adl_call(K, As, E0), !, E = E0.
 cpp_call_adl(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).
 cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(N), _, fail), \+ cpp_member_scope(Ctx, N),
@@ -2703,10 +2706,11 @@ cpp_adl_joined(F, As, K, Ps) :- length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
     findall(K1-Ps0, ( member(K1, [F|Ks]), catch(cpp_fn_ready(K1), _, fail), '$cpp_fn'(K1, _, Ps0, _, O), \+ cpp_fn_hidden(K1, O, As), \+ cpp_blk_hidden(K1, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), KCs),
     findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie([F|Ks], KCs, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F,
-    \+ ( nb_getval('$cpp_in_lib', no), \+ \+ catch(cpp_template(F, _, _), _, fail), cpp_exact_count(Ps, N, none, Ps1), \+ cpp_exact_params(Ps1, As), cpp_held_quietly(F, As, [_|_]) ).   % ... the file's template that deduces the arguments is better than one that converts them (1.6.214)
+    \+ ( nb_getval('$cpp_in_lib', no), ( sub_atom(F, 0, _, _, '$uj') -> member(F9, Ks) ; F9 = F ), \+ \+ catch(cpp_template(F9, _, _), _, fail), cpp_exact_count(Ps, N, none, Ps1), \+ cpp_exact_params(Ps1, As), cpp_held_quietly(F9, As, [_|_]) ).   % ... the file's template that deduces the arguments is better than one that converts them (1.6.214)
 %% ... A FUNCTION TEMPLATE OF THE ARGUMENT'S NAMESPACE JOINS THE ORDINARY PLAIN ONES (1.6.196; [over.match.best]/2: a template's exact instance is
 %% better than a plain function that converts): `q(n::a)' beside the file's `int q(int)' and `n::q<T>(T)' called the file's, 90 for 9, with
 %% no word. Asked in the program's code where the bare name has no template and no plain candidate takes the arguments exactly
+cpp_adl_joined_tmpl(F, As, K) :- atom(F), sub_atom(F, 0, _, _, '$uj'), !, findall(K0, '$cpp_using_join'(F, K0), Ks), cpp_tmpls_ranked(Ks, As, K).   % a block's using-declarations' templates (1.6.214)
 cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ catch(cpp_template(F, _, _), _, fail), length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ), Ks0), sort(Ks0, Ks), member(K, Ks), catch(cpp_template(K, _, _), _, fail),
     \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ), !.
@@ -2715,8 +2719,10 @@ cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ catch(cpp_temp
 cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ \+ catch(cpp_template(F, _, _), _, fail), \+ cpp_lib_origin(F, yes), length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, F, K0), K0 \== F, \+ \+ catch(cpp_template(K0, _, _), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],
     \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ),
-    findall(N1-H1, ( member(N1, [F|Ks]), cpp_held_quietly(N1, As, Hs), member(H1, Hs) ), NHs), findall(H1, member(_-H1, NHs), Hs0), Hs0 \== [],
-    cpp_fewest_conversions(Hs0, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H), member(K2-H3, NHs), H3 == H, !, K2 \== F, K = K2.
+    cpp_tmpls_ranked([F|Ks], As, K2), !, K2 \== F, K = K2.
+%% ... the one of several names whose template is the best for the arguments
+cpp_tmpls_ranked(Ns, As, K) :- findall(N1-H1, ( member(N1, Ns), \+ \+ catch(cpp_template(N1, _, _), _, fail), cpp_held_quietly(N1, As, Hs), member(H1, Hs) ), NHs), findall(H1, member(_-H1, NHs), Hs0), Hs0 \== [],
+    cpp_fewest_conversions(Hs0, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H), member(K-H3, NHs), H3 == H, !.
 cpp_held_quietly(F, As, Hs) :- cpp_fn_candidates(F, Cs), length(Cs, NC), ( nb_current('$cpp_first_refusal', W) -> true ; W = none ), nb_setval('$cpp_first_refusal', none),
     ( catch(cpp_holding_set(F, [], As, Cs, NC, Hs0), _, fail) -> Hs = Hs0 ; Hs = [] ), nb_setval('$cpp_first_refusal', W).
 %% ... AND TWO OF THE JOINED SET THAT TAKE THE ARGUMENTS EXACTLY AND RANK ALIKE ARE AMBIGUOUS (1.6.72; [over.ics.rank]/3.2, the
@@ -2725,7 +2731,7 @@ cpp_held_quietly(F, As, Hs) :- cpp_fn_candidates(F, Cs), length(Cs, NC), ( nb_cu
 %% ... and each function is its own, two of one parameter list too (1.6.196): the file's `int f(n::S)' beside `n::f(S)', which was called
 cpp_joined_tie(Gs, KCs, As) :- nb_getval('$cpp_in_lib', no), length(As, N), findall(K, ( member(K-_, KCs) ), Fs0), sort(Fs0, Fs),
     findall((K-Pk)-C, ( member(K, Fs), findall(C1, ( member(K-C1, KCs), cpp_exact_count(C1, N, none, C2), cpp_exact_params(C2, As) ), Ex), cpp_exact_keyed(Ex, [], EKs), member(Pk-C, EKs) ), Ks), Ks = [_, _|_],
-    \+ ( member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) ), !, findall(X, member(_-X, Ks), Xs), cpp_refuse_tied(fn(Gs), Xs, As).
+    \+ ( member(KX-X, Ks), forall(( member(KY-Y, Ks), KY \== KX ), cpp_exact_better(X, Y, As)) ), !, findall(X, member(_-X, Ks), Xs), cpp_refuse_tied(fn(Gs), Xs, As).
 cpp_joined_tie(_, _, _).
 %% the key of a name in an argument's namespace, asked by a call of a namespace's own keyed function too (1.6.196): `f(y)' in `b' of a class derived from
 %% `a::X', beside b's `int f(int)', is `a::f(X)', the outermost of the name that keeps it bare; it was `no matching function for call to 'f''
@@ -3185,6 +3191,10 @@ cpp_ctad_caller(G) :- ccl_global('$cpp_caller', Old, none),
 %% w{v};' is v's type), and a designated list goes to the items as before
 cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_copy_item(TN, As), cpp_ctad_args(TN, [init(Items)], Args), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
 cpp_ctad_init(TN, _, As, Args) :- cpp_ctad_args(TN, As, Args).
+%% THE DECLARATORS OF ONE DEDUCED CLASS DEDUCE ONE TYPE ([dcl.type.class.deduct]/1, [dcl.spec.auto.general]/9; 1.6.214): `Box a(1), b(2.5);' was two types' objects, with no word
+cpp_ctad_one(L, N, TN, Args, Vs) :- (   nb_getval('$cpp_in_lib', no), member(var(N2, base(_, [typedef(TN0)]), I2), Vs), cpp_ctad_name(TN0, TN1), TN1 == TN, cpp_init_args(I2, As2), As2 \== [],
+        catch(( cpp_ctad_init(TN, I2, As2, Args2), cpp_type(base([], [typedef(tmpl(TN, Args))]), T1), cpp_type(base([], [typedef(tmpl(TN, Args2))]), T2) ), _, fail), T1 \== T2
+    ->  ir_type_aka(T1, S1), ir_type_aka(T2, S2), cpp_refuse(L, ctad_differs(S1, N, S2, N2)) ; true ).
 cpp_ctad_copy_item(TN, [A]) :- catch(cpp_init_arg_class(A, IC), error(not_lowered(_), _), fail), cpp_ctad_of_template(TN, IC), !.
 cpp_ctad_of_template(TN, C) :- '$cpp_inst'(C, inst(TN, _)), !.
 cpp_ctad_of_template(TN, C) :- cpp_base_scope(C, B), cpp_ctad_of_template(TN, B), !.

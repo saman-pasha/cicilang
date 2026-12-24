@@ -1234,7 +1234,7 @@ cpp_refuse_tied(Who, Cands, As) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_tie
 cpp_untied_word(fn([F|_]), As, W) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W).
 cpp_untied_word(member(C, M, Qs), As, W) :- atom(M), ( memberchk(static, Qs) -> Obj = no ; Obj = yes ), cpp_member_none_word(C, M, As, Obj, W).
 cpp_untied_word(ctor(C, _), As, W) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W).
-cpp_tied_word(fn([F|_]), _, ambiguous_call(F)).
+cpp_tied_word(fn([F|_]), _, ambiguous_call(N)) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_bare_name(F, N) ; N = F ).   % a block's using-declarations' set by its name (1.6.214)
 cpp_tied_word(member(_, operator('()'), _), _, ambiguous_object(S)) :- cpp_obj_expr_now(O), cpp_arg_words(O, S), !.
 cpp_tied_word(member(_, operator(Op), _), As, ambiguous_operator(Op, Ss)) :- Op \= conv(_), cpp_obj_expr_now(O), cpp_tied_texts([O|As], Ss), !.
 cpp_tied_word(member(_, M, Qs), _, W) :- ( memberchk(static, Qs) -> W = ambiguous_call(M) ; W = ambiguous_member(M) ).

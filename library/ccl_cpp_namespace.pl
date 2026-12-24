@@ -24,7 +24,7 @@ cpp_ns_resolve(Units000, Units) :-
     sort(Pairs0, Pairs), findall(TyN-[], ( member(in([], typedef(_, TyVs)), Flat), member(var(TyN, _, _), TyVs), atom(TyN), member(TyN-TyP, Pairs), TyP \== [] ), TyPs), cpp_ns_named_as_ns(Flat, NsPs), append(NsPs, TyPs, TyPs1), append(TyPs1, Pairs, PairsT0), sort(PairsT0, PairsT),   % ... a file's typedef of the name of a namespace's function, object or class too (1.6.196): `typedef ns::S twice;' beside `ns::twice(int)', and `twice{k + 1}' called the function
     cpp_ns_quals_(PairsT, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs1), cpp_ns_typedef_quals(Flat, Pairs, Qs1, TQs), append(Qs1, TQs, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4), and the typedefs of one name in two namespaces (1.6.196), as a header's are (0.201): `typedef int T; namespace n { typedef long T; ... sizeof(T) }' was the int's
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
-    cpp_reset('$cpp_using_join'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
+    cpp_reset('$cpp_using_had'/3), cpp_reset('$cpp_using_join'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
     cpp_reset('$cpp_own_ns'/2), forall(( member(N-NP, Pairs), NP \== [] ), assertz('$cpp_own_ns'(N, NP))),   % the namespace of each of the program's own names, where argument-dependent lookup looks (cpp_adl_fn, 0.134)
     cpp_reset('$cpp_inline_ns'/1), findall(IP, ( member(in(IPath, _), Flat), IPath \== c, append(IPre, [inline(IN)|_], IPath), cpp_ns_plain(IPre, IP0), append(IP0, [IN], IP) ), IPs0), sort(IPs0, IPs), forall(member(IP1, IPs), assertz('$cpp_inline_ns'(IP1))),   % the inline namespaces' paths (cpp_ns_canon/2)
     cpp_reset('$cpp_own_ns_full'/2), forall(( member(in(FPath, FI), Flat), FPath \== c, memberchk(inline(_), FPath), ( catch(once(cpp_index_name(FI, FN)), _, fail) ; cpp_ns_enum_name(FI, FN) ), atom(FN), cpp_ns_plain(FPath, FP) ),
@@ -123,11 +123,12 @@ cpp_anon_ns_items([I|Is], AN, [I|Is1]) :- cpp_anon_ns_items(Is, AN, Is1).
 %% or in a namespace, is one declaration a declarator, in their order, before the names are gathered -- an unnamed type's too, whose
 %% text is one type in each, as a named struct's, union's and enumeration's is. One of `auto' that the reader left
 %% whole keeps its form: its declarators are compared (cpp_auto_decl_check/3, cpp_auto_ptrs_same/3)
-cpp_ns_declarators_units(Us0, Us) :- findall(unit(Is1), ( member(unit(Is), Us0), cpp_ns_declarators(Is, Is1) ), Us).
+cpp_ns_declarators_units(Us0, Us) :- cpp_reset('$cpp_split'/3), findall(unit(Is1), ( member(unit(Is), Us0), cpp_ns_declarators(Is, Is1) ), Us).
 cpp_ns_declarators([], []).
 cpp_ns_declarators([namespace(L, N, Js)|Is], [namespace(L, N, Js1)|Is1]) :- !, cpp_ns_declarators(Js, Js1), cpp_ns_declarators(Is, Is1).
 cpp_ns_declarators([include(L, S, file(F, raw, unit(Js)))|Is], [include(L, S, file(F, raw, unit(Js1)))|Is1]) :- !, cpp_ns_declarators(Js, Js1), cpp_ns_declarators(Is, Is1).
 cpp_ns_declarators([declaration(L, Sto, B, [V1, V2|Vs])|Is], Out) :- cpp_ns_declarators_apart(B, [V1, V2|Vs]), !,
+    ( V1 = var(N1, base(_, [typedef(TN)]), _), atom(TN) -> assertz('$cpp_split'(L, N1, [V2|Vs])) ; true ),   % a class template's name among them, which deduces one type (cpp_ctad_one/5)
     findall(declaration(L, Sto, B, [V]), member(V, [V1, V2|Vs]), Ds), append(Ds, Is1, Out), cpp_ns_declarators(Is, Is1).
 cpp_ns_declarators([I|Is], [I|Is1]) :- cpp_ns_declarators(Is, Is1).
 cpp_ns_declarators_apart(base(_, Ws), Vs) :- is_list(Ws), \+ memberchk(auto, Ws), forall(member(V, Vs), ( V = var(N, _, _), atom(N) )).
@@ -212,6 +213,13 @@ cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(sco
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = namespace(_), cpp_ns_named_path(P, []), cpp_using_map(U, [], Qs, Map0), findall(N-K, ( member(N-K, Map0), memberchk(q(bare, N, []), Qs) ), Js), Js \== [], !, subtract(Map0, Js, Map),
     forall(member(N-K, Js), ( '$cpp_using_join'(N, K) -> true ; assertz('$cpp_using_join'(N, K)) )),
     cpp_ns_using_seen(U, [], Qs), ( Map == [] -> Is0 = Is ; cpp_using_rename(Is, Map, P, Qs, Is0) ), cpp_ns_rewrite_items(Is0, P, Qs, Is1).
+%% ... AND TWO USING-DECLARATIONS OF ONE FUNCTION'S NAME IN ONE SCOPE ARE ONE SET (1.6.214, cpp_using_sets/4): the items between them have the first's, those
+%% after the second the two. '$cpp_using_had'(Path, Name, Keys) holds what the scope's using-declarations brought so far
+cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(scoped(P0, N)), atom(N), cpp_ns_named_path(P, NP), cpp_using_fn_key(P0, N, NP, Qs, K),
+    ( retract('$cpp_using_had'(NP, N, Ks0)) -> true ; Ks0 = [] ), ( memberchk(K, Ks0) -> Ks = Ks0 ; append(Ks0, [K], Ks) ), assertz('$cpp_using_had'(NP, N, Ks)),
+    ( append(Is2, [I2|Is3], Is), I2 = using(_, name(scoped(_, N2))), N2 == N -> true ; Is2 = Is, Is3 = none ), ( Ks = [_, _|_] -> true ; Is3 \== none ), !,
+    (   Ks = [K1, _|_] -> cpp_uj_name(Ks, N, SN), cpp_using_rename(Is2, [N-SN], P, Qs, Is4), cpp_uj_calls(Is4, SN, K1, Is5) ; Ks = [K1], ( K1 == N -> Is5 = Is2 ; cpp_using_rename(Is2, [N-K1], P, Qs, Is5) ) ),
+    ( Is3 == none -> Is6 = Is5 ; append(Is5, [I2|Is3], Is6) ), cpp_ns_rewrite_items(Is6, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
     cpp_ns_using_seen(U, NP, Qs), cpp_using_rename(Is, Map, P, Qs, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
 cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), ( I = using(_, U), cpp_ns_named_path(P, UP) -> cpp_ns_using_seen(U, UP, Qs0) ; true ), cpp_ns_not_late(P, Qs0, Qs),
@@ -314,7 +322,7 @@ cpp_using_ns_segs(scoped(P, X), Segs) :- atom(X), is_list(P), forall(member(S, P
 %% int z = 100; return z;' gave o's z, and `int z = 5; { using namespace o; a += z; }' too, with no word
 cpp_using_blocks(T, NP, Qs, T1) :- cpp_using_blocks(T, [], NP, Qs, T1).
 cpp_using_blocks(T, _, _, _, T) :- \+ compound(T), !.
-cpp_using_blocks(block(Ss), Ls, NP, Qs, block(Ss1)) :- is_list(Ss), !, cpp_using_stmts(Ss, Ls, NP, Qs, Ss1).
+cpp_using_blocks(block(Ss), Ls, NP, Qs, block(Ss1)) :- is_list(Ss), !, cpp_using_sets(Ss, NP, Qs, Ss0), cpp_using_stmts(Ss0, Ls, NP, Qs, Ss1).
 cpp_using_blocks(T, Ls, NP, Qs, T1) :- cpp_using_scope(T, Ds), append(Ds, Ls, Ls1), T =.. [F|As], cpp_using_blocks_l(As, Ls1, NP, Qs, As1), T1 =.. [F|As1].
 cpp_using_blocks_l([], _, _, _, []).
 cpp_using_blocks_l([A|As], Ls, NP, Qs, [A1|As1]) :- cpp_using_blocks(A, Ls, NP, Qs, A1), cpp_using_blocks_l(As, Ls, NP, Qs, As1).
@@ -326,6 +334,29 @@ cpp_using_stmts([S|Ss], Ls, NP, Qs, [S1|Ss1]) :-
     ;   Ss0 = Ss ),
     ( S = using(_, name(scoped(_, UN))), atom(UN) -> Ds = [UN] ; cpp_hid_declares(S, Ds0), findall(D, ( member(D0, Ds0), ( D0 = tag(D) -> true ; D = D0 ) ), Ds) ), append(Ds, Ls, Ls1),
     cpp_using_blocks(S, Ls1, NP, Qs, S1), cpp_using_stmts(Ss0, Ls1, NP, Qs, Ss1).
+%% TWO USING-DECLARATIONS OF ONE FUNCTION'S NAME IN A BLOCK ARE ONE SET ([namespace.udecl]/1, [over.match]/1; 1.6.214): `using a::f; using b::f; f(1); f(1.5);' called a's
+%% alone, with no word, since the first had renamed the uses. The uses after the second are calls of a name of their own, `$uj.N.f', whose functions are the two
+%% keys' ('$cpp_using_join'/2, ranked by cpp_adl_joined/4); Us holds each name's keys so far
+%% and the name of its uses; a use that is no call is the first one's
+cpp_using_sets(Ss, NP, Qs, Ss1) :- findall(N, ( member(using(_, name(scoped(_, N))), Ss), atom(N) ), Ns), ( append(_, [N|R], Ns), memberchk(N, R) -> cpp_using_sets_(Ss, [], NP, Qs, Ss1) ; Ss1 = Ss ).
+cpp_using_sets_([], _, _, _, []).
+cpp_using_sets_([S|Ss], Us, NP, Qs, [S|Ss2]) :- S = using(_, U), U = name(scoped(P0, N)), atom(N), cpp_using_fn_key(P0, N, NP, Qs, K), !,
+    ( selectchk(N-u(Ks0, Cur), Us, Us0) -> true ; Ks0 = [], Cur = N, Us0 = Us ), ( memberchk(K, Ks0) -> Ks = Ks0 ; append(Ks0, [K], Ks) ),
+    (   Ks = [_, _|_], Ks \== Ks0 -> cpp_uj_name(Ks, N, SN),
+        cpp_hid_list(Ss, [Cur-SN], Ss0), cpp_uj_calls(Ss0, SN, N, Ss1)
+    ;   SN = Cur, Ss1 = Ss ),
+    cpp_using_sets_(Ss1, [N-u(Ks, SN)|Us0], NP, Qs, Ss2).
+cpp_using_sets_([S|Ss], Us, NP, Qs, [S|Ss1]) :- cpp_using_sets_(Ss, Us, NP, Qs, Ss1).
+cpp_uj_name(Ks, N, SN) :- atomic_list_concat(['$uj'|Ks], '+', X), atomic_list_concat([X, '.', N], SN), forall(member(K, Ks), ( '$cpp_using_join'(SN, K) -> true ; assertz('$cpp_using_join'(SN, K)) )).
+%% ... the key of a function that a using names: the file's by its bare name
+cpp_using_fn_key([global], N, _, Qs, N) :- !, memberchk(q(bare, N, []), Qs).
+cpp_using_fn_key(P0, N, NP, Qs, K) :- cpp_abs_ns_path(P0, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), ( Ns == bare -> K = N ; atomic_list_concat([Ns, '.', N], K) ).
+cpp_uj_calls(T, _, _, T) :- \+ compound(T), !.
+cpp_uj_calls(call(id(F), As), SN, N, call(id(F), Bs)) :- F == SN, !, cpp_uj_calls(As, SN, N, Bs).
+cpp_uj_calls(id(F), SN, N, id(N)) :- F == SN, !.
+cpp_uj_calls(T, SN, N, T1) :- T =.. [F|As], cpp_uj_calls_l(As, SN, N, Bs), T1 =.. [F|Bs].
+cpp_uj_calls_l([], _, _, []).
+cpp_uj_calls_l([A|As], SN, N, [B|Bs]) :- cpp_uj_calls(A, SN, N, B), cpp_uj_calls_l(As, SN, N, Bs).
 cpp_using_scope(T, Ds) :- functor(T, F, _),
     (   memberchk(F, [function, method, ctor, ctor_def, lambda]) -> T =.. [_|As], findall(D, ( member(A, As), is_list(A), cpp_hid_param_names(A, Ds0), member(D, Ds0) ), Ds)
     ;   T = class(_, _, _, Ms), is_list(Ms) -> cpp_hid_member_names(Ms, Ds0), findall(D, ( member(D0, Ds0), ( D0 = tag(D) -> true ; D = D0 ) ), Ds)

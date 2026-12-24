@@ -257,7 +257,10 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        assertz('$cpp_friend_inst'(C, Friends1)), cpp_note_friend_fns(Friends1), cpp_register_(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+        assertz('$cpp_friend_inst'(C, Friends1)), cpp_note_friend_fns(Friends1), cpp_friend_tmpl_ns(C, Friends1), cpp_register_(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+%% a friend template that its class alone defines is of the class's namespace ([namespace.memdef]/3; 1.6.214): `_ZN1n2tfIiEET_RKNS_1WIiEES1_...' was `_Z2tfIiiE...'
+cpp_friend_tmpl_ns(C, Fs) :- forall(( member(template(_, _, I), Fs), catch(cpp_template_name(I, N), _, fail), atom(N), \+ catch('$cpp_own_ns_full'(N, _), _, fail), \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_tmpl'(N, _, _), _, fail), \+ catch('$cpp_fn'(N, _, _, _, _), _, fail),
+    catch(cpp_class_scope(C, P, _), _, fail), P \== [] ), assertz('$cpp_own_ns_full'(N, P))).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
 %% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1). EVERY ONE IS SINCE 1.6.196:
