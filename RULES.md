@@ -7692,6 +7692,28 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and `V a[2] = {l, r, 3, 1, 2, 3};` built, an int for a Dir; the items are braced as the lowering takes them before
   they are asked, the written list with them. A class's value among them is converted at its place, `V v = {l, r,
   cv};`. Fixtures `elide1.cpp` to `elide3.cpp`. (1.6.196)
+- A LOCAL CLASS'S OWN TYPE NAME HIDES AN OBJECT OF THE FUNCTION AROUND IT (1.6.214; [basic.scope.class],
+  [basic.scope.hiding]/1; `ccl_cls_tns_open/1`, `ccl_cls_type_inner/1`): `static_cast<t>(301)` in a member's body,
+  over the class's `typedef signed char t;` and a parameter t of the function, was a syntax error, and `sizeof(t)` the
+  parameter's. The type names that the class's body declares stand with the count of the scope's frames at its `{`; a
+  member's own parameter or local, a frame further in, hides them again. Fixtures `tynhide1.cpp`, `tynhide2.cpp`.
+  (1.6.214)
+- A NAME BY ITS PATH IS THE NAMESPACE'S, AND ONE THAT THE NAMESPACE HAS NOT IS REFUSED (1.6.214; [namespace.qual]/2,
+  [basic.lookup.qual]; `cpp_plain_global/2`, `cpp_ns_members_note/1`, `cpp_ns_lacks/3`, `cpp_ns_key/3`): an object of
+  the program's that no local hides is written by its bare name for each later pass, so `int *p = &::v;` is a borrow
+  of static storage and `::tab[i]` a constant; `decltype(::gr)` over a reference is the reference (it was a copy, with
+  no word). The names that each namespace of the unit declares are noted (`'$cpp_ns_has'/2`), with its types
+  (`'$cpp_ns_ty'/2`), its using-declarations (`'$cpp_ns_use'/3`) and where a using-directive or a form that names
+  nothing here stands (`'$cpp_ns_open'/1`): `n::f(3)`, `n::v` and `::f(3)` of a name that another scope alone has took
+  that one, with no word, where clang++ says `no member named 'f' in namespace 'n'; did you mean simply 'f'?` with the
+  declaration's note; `n::f(3)` over a typedef f of n beside functions ::f is a cast; `us::g(1)` over `namespace us {
+  using a::g; }` and `a::v1::h(1)` through an inline namespace's name are a's beside a function of the name at file
+  scope, which each called, with no word. A header's namespace is let pass. Fixtures `pathobj1.cpp` to `pathobj4.cpp`,
+  `pathdecl1.cpp`, `pathdecl2.cpp`, `nslack1.cpp` to `nslack5.cpp`, `nstype1.cpp`, `nstype2.cpp`. (1.6.214)
+- A DEPRECATED MEMBER BY ITS CLASS'S WHOLE PATH, `S::s`, outside every namespace, says its word in a function that has
+  a parameter s too (1.6.214; `ccl_cdep_path/2`, `ccl_cdep_less/3`): such a word is marked a member's, which the
+  parameters' names do not take out. A path of a class that a namespace may have too keeps the older rule. Fixture
+  `deppath1.cpp`. (1.6.214)
 
 ## Includes, summaries and the store
 
@@ -10810,6 +10832,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   an object whose copy is a function's is not made for one whose member has an own field; `members.push(std::move(p))`
   over a struct that holds a string class of an own pointer was refused by this version's own rule, `a borrowed
   struct's own field not whole at the return`. Fixture `ownmove1.cpp`. (1.6.196)
+- AN XVALUE IS MOVED FROM AT EACH SITE THAT MAKES AN OBJECT (1.6.214; [dcl.init.general]/16.6.2, [expr.comma]/1,
+  [expr.cond]/4, [expr.sub]/2; `cpp_xvalue_object/1`, `cpp_indirect_ret/2`, `cpp_cond_copy_arm/5`): a block's `static
+  T s = m();` of a `T &&m()`, an array's element, a comma that ends in one, a conditional of two, a conditional of an
+  lvalue and an xvalue, an element of an xvalue's array and a call through a pointer to a function took the object's
+  bytes, no constructor run, and both were destroyed, with no word. Fixtures `xvalue1.cpp` to `xvalue7.cpp`. (1.6.214)
+- A BRACED LIST FOR A REFERENCE TO A RECORD MAKES AN OBJECT OF ITS OWN (1.6.214; [dcl.init.list]/3.9, /3.10,
+  [class.temporary]/6; `cpp_static_ref/5`): `const T &r{x};` at file scope over `T(int)` was `not lowered yet:
+  global_init(id(x))`; a local `const A &l{x};` over an aggregate class read what stood in its members' bytes, with no
+  word, and `const P &p{x, 2};` was refused. The object lives as long as the reference; a list of one item of the
+  class itself is that item. AND A STATIC AGGREGATE WITH A DEFAULT MEMBER INITIALIZER WHOSE ITEM THE RUN TIME MAKES is
+  made whole before main ([dcl.init.aggr]/5.1; `cpp_fold_ctor_value/4`): `A g{x};` over `struct A { int a; int b = 4;
+  int s(); };` had 0 in g.b, with no word. Fixtures `reflist1.cpp` to `reflist5.cpp`. (1.6.214)
+- A RANGE THAT NAMES WHAT THE LOOP'S OWN NAME HIDES is bound before the declaration (1.6.214; [stmt.ranged]/1): `for
+  (int &x : n::x)`, `for (int x : x)` and `for (auto [a, b] : a)` subscripted the loop's own name. Fixtures
+  `rangehide1.cpp`, `rangehide2.cpp`. (1.6.214)
 
 ## Templates
 
@@ -13438,6 +13475,31 @@ is in `test/cpp/run/`.
   a named one's `'n::Q'` and an enumerator's `'(anonymous namespace)::K'`. A function that the unit declares alone was
   named by its symbol in a constant expression's note, `'_Z4seedi'`, with no `declared here` (`cpp_ita_declared/3`),
   and an enumerator after a refused one was undeclared. Fixtures `anonenum1.cpp`, `anonenum2.cpp`. (1.6.196)
+- AN OVERLOAD SET'S NAME AND A FUNCTION TEMPLATE'S ARE THE FUNCTION THAT THE TARGET ASKS, AT EACH SITE (1.6.214;
+  [over.over]/1, /2, [temp.deduct.funcaddr]; `cpp_overload_marker/1`, `cpp_set_value/3`, `cpp_set_vars/2`,
+  `cpp_conv_to/4`): `p = g;`, `return g;`, an item of an array and of a record, a designated one, a member's
+  initializer, a static data member's definition, `new FP(g)` and a reference's `int (&r)(int) = h;` over two
+  overloads were `use of undeclared identifier 'g'`, and over a template `cannot initialize a variable of type 'int
+  (*)(int)' with an lvalue of type 'T (T)'`; a declaration's plain `= g` and an argument alone took them. A
+  namespace's set beside another scope's of the name is the namespace's (`cpp_ns_set_key/3`). Where no function fits,
+  clang++'s `address of overloaded function 'g' does not match required type 'void (char)'` with a note of each
+  candidate (`cpp_set_misfit/3`), and where nothing chooses, `reference to overloaded function could not be resolved;
+  did you mean to call it?` (`cpp_set_unresolved/2`). A template's result is of the type that its parameters gave
+  (`cpp_target_ret_same/4`): `double (*p)(int) = h;` over `T h(T)` built. Fixtures `overset1.cpp` to `overset10.cpp`.
+  (1.6.214)
+- A CANDIDATE WHOSE OWN DECLARATION NAMES A MEMBER THAT THE ARGUMENT'S TYPE HAS NOT IS NONE (1.6.214;
+  [temp.deduct.general]/8; `cpp_prog_undeduced/2`, `cpp_type/2`, `cpp_rc_tmpl_why/7`): over an enumeration `template
+  <class X, class = typename X::type> int h(X)` beside `int h(int)` was taken, with no word, and `typename X::type
+  r(X)` was `not lowered yet: instance_refused(...)`; the refusal where none is left is clang++'s, with `candidate
+  template ignored: substitution failure [with T = N]: no type named 'type' in 'N'`. Fixtures `tmplsub1.cpp` to
+  `tmplsub8.cpp`. (1.6.214)
+- A CALL BY A PATH IN THE INITIALIZER OF A LOCAL OF THE FUNCTION'S NAME is chosen with the local declared (1.6.214;
+  [basic.scope.pdecl]/1; `cpp_self_declared/5`): `int f = u::f(3);` over a using-declaration in u, and one that names
+  the local, `long f = n::f(sizeof f);`, over overloads or a template, were `not lowered yet: call(global_fn(f))`.
+  Fixtures `pathself1.cpp` to `pathself3.cpp`. (1.6.214)
+- AN ENUMERATION'S UNDERLYING TYPE IS NO ENUMERATION (1.6.214; `ccl_enum_underlying/2`): a template's `enum E : T`
+  beside another function's `typedef E T;` asked its own type for ever, and the build did not end. Fixture
+  `enumcycle1.cpp`. (1.6.214)
 
 ## Lambdas
 
@@ -27921,8 +27983,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `#pragma pack` and is read raw gives that one no cap; a library header's `#pragma clang diagnostic` with no `pop` sets nothing
   in its includer; the note `expanded from here` of a `_Pragma`'s own word is not said; and the words of two pragmas and a value on
   one line are told apart by the line alone.
-- C++: THE CANDIDATES' NOTES, WHAT 1.6.196 LEAVES (the overloads' topic; found at 1.6.112): a template among the
-  candidates, a library class's members and constructors (`v.push_back(5)` over a vector of strings is `no member
+- C++: THE CANDIDATES' NOTES, WHAT 1.6.196 LEAVES (the overloads' topic; found at 1.6.112): a library class's members and constructors (`v.push_back(5)` over a vector of strings is `no member
   named 'push_back'`), a class with a defaulted or a deleted constructor and a braced list have no note.
 - C++: A REFERENCE'S BINDING, WHAT 1.6.134 LEAVES (the overloads' topic; [dcl.init.ref]/5): A structured binding over
   the tuple protocol names its type `'const int'`, where clang++ writes `'std::tuple_element<0UL, const std::pair<int,
@@ -28380,60 +28441,50 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   return t_b < & x > () + t_b < arr > () + w < n_b::E > (); } int main() { }` is refused, `not lowered yet:
   kind_mismatch('P') (function file)`; `static_assert(""); int main() { }` is refused, `static assertion expression is
   not an integral constant expression`. (1.6.195, 1.6.211)
+- C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): a class's static member
+  function template named as a value, `FP p = J::h;`, is refused, `not lowered yet: undeclared('J.h')`; a conditional
+  whose arms are one set, `p = 1 ? g : g;`, is taken, where clang++ says `reference to overloaded function could not
+  be resolved`, and `g + 1` over a set has the words of a function's pointer; the notes of a template that the target
+  does not deduce are said where its types conflict alone; a call by a path through a using-declaration that
+  initializes a reference of the function's name, `const T &f = u::f(3);`, is `not lowered yet: call(global_fn(f))`;
+  `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
+  with a type, where clang++ says that the call is ambiguous; and a local of the name beside a path that has it not
+  has the first error alone, not `called object type 'int' is not a function or function pointer`. (1.6.214)
 - WHAT 1.6.211 LEAVES, the pass of forms said by others being off (`ccl_alike_on/0`): programs that only the pass had
-  right, each against clang 23, each so in 1.6.194 too but the deprecated word's, and in no check until the compiler
-  has them: 22 of `test/c/group195`, `depcpp2.cpp` of `test/c/group196/D`, and three forms more. A CLASS DEFINED WITH
-  ITS OBJECT: `struct T { int a; } g1 = { 6 }; auto g2 = g1;` is refused, `redefinition of 'T'`, at file scope and in
-  a block (`de1.cpp`, `de2.cpp`), and `struct T { int a = 4; } a, *p = &a; int main() { auto c = a; }` is, `no
-  matching constructor for initialization of 'T'` (`de3.cpp`). A MEMBER FUNCTION OF A CLASS IN A CLASS THAT HAS NONE,
-  called through an object of file scope defined with it: `struct A { struct B { int a; int f() { return a; } } in; }
-  nest = { { 44 } }; int main() { return nest.in.f(); }` is refused, `not lowered yet: no_member(f, ...)` (`de5.cpp`;
-  unnamed classes, `fu1.cpp`, `fu2.cpp`), or `no member named 'f'` where B is a union or is defined before its object
-  (`de4.cpp`, `de6.cpp`). AN UNNAMED CLASS'S MEMBER OF ITS OBJECT'S NAME: `struct { struct { int a = 7; } in; } in;`
-  is refused, `field has incomplete type 'struct __anon_in'` (`ta1.cpp` to `ta3.cpp`). ENUMERATIONS IN A FUNCTION: one
-  of a class's member function is not known by its name alone, `struct S { int m() { enum F { A = 2 }; F e = A; return
-  e; } };`, `unknown type name 'F'` (`ke1.cpp`), nor a lambda's where an enumerator has the name of a local around the
-  lambda (`ea1.cpp`); an object of a scoped one's name, `enum class s { t = 5 }; int s = t; ... s::t`, is `use of
-  undeclared identifier 's'` (`tg1.cpp`, `tg2.cpp`). A NAMESPACE WITH A MEMBER OF ITS NAME, named by its path:
-  `namespace n { struct n { int k; }; n s = { }; } int main() { n::n & w = n::s; }` is refused, `not lowered yet:
-  no_member_type(n,n)`, and `namespace n { enum n { t = 11 }; } int ov(n::n) { return 1; }` is a syntax error
-  (`al1.cpp`, `al3.cpp`). A PATH: `int v = 4; int main() { int *p = &::v; printf("%d\n", *p); }` is refused, `plain
-  pointer not consumed: 'p' in scope_end` (`us1.cpp`); `::tab[i]` of a constexpr array is no constant of a constexpr
-  function (`us2.cpp`); a range-for over a namespace's array by a name that hides it is refused, `for (int & x :
-  n::x)` (`ap7.cpp`); and `int o = 1; int &gr = o; int main() { decltype(::gr) b = ::o; b = 9; }` copies o where clang
-  23 binds it, WITH NO WORD (`ba2.cpp`, `ap25.cpp`). A DEPRECATED STATIC MEMBER BY A PATH, `S::s`, says no word in a
-  function that has a parameter s (since 1.6.202; `depcpp2.cpp`): the read takes the words of a parameter's name out
-  of its item (`ccl_cdep_less/3`), and the path's class is looked for by its last name alone (`ccl_cdep_path/2`), so
-  that keeping them there said words that clang++ has not, of another class's member of the name. THREE FORMS MORE: an
+  right, each against clang 23, each so in 1.6.194 too, and in no check until the compiler has them: 17 of
+  `test/c/group195` and one form more. A CLASS DEFINED WITH ITS OBJECT: `struct T { int a; } g1 = { 6 }; auto g2 =
+  g1;` is refused, `redefinition of 'T'`, at file scope and in a block (`de1.cpp`, `de2.cpp`), and `struct T { int a =
+  4; } a, *p = &a; int main() { auto c = a; }` is, `no matching constructor for initialization of 'T'` (`de3.cpp`). A
+  MEMBER FUNCTION OF A CLASS IN A CLASS THAT HAS NONE, called through an object of file scope defined with it: `struct
+  A { struct B { int a; int f() { return a; } } in; } nest = { { 44 } }; int main() { return nest.in.f(); }` is
+  refused, `not lowered yet: no_member(f, ...)` (`de5.cpp`; unnamed classes, `fu1.cpp`, `fu2.cpp`), or `no member
+  named 'f'` where B is a union or is defined before its object (`de4.cpp`, `de6.cpp`). AN UNNAMED CLASS'S MEMBER OF
+  ITS OBJECT'S NAME: `struct { struct { int a = 7; } in; } in;` is refused, `field has incomplete type 'struct
+  __anon_in'` (`ta1.cpp` to `ta3.cpp`). ENUMERATIONS IN A FUNCTION: one of a class's member function is not known by
+  its name alone, `struct S { int m() { enum F { A = 2 }; F e = A; return e; } };`, `unknown type name 'F'`
+  (`ke1.cpp`), nor a lambda's where an enumerator has the name of a local around the lambda (`ea1.cpp`); an object of
+  a scoped one's name, `enum class s { t = 5 }; int s = t; ... s::t`, is `use of undeclared identifier 's'`
+  (`tg1.cpp`, `tg2.cpp`). A NAMESPACE WITH A MEMBER OF ITS NAME, named by its path: `namespace n { struct n { int k;
+  }; n s = { }; } int main() { n::n & w = n::s; }` is refused, `not lowered yet: no_member_type(n,n)`, and `namespace
+  n { enum n { t = 11 }; } int ov(n::n) { return 1; }` is a syntax error (`al1.cpp`, `al3.cpp`). ONE FORM MORE: an
   object of its local class's name, `struct point { int x; }; point point = { 3 }; return point.x;` in a block, is
   refused, `not lowered yet: undeclared('point.local_1_...')` (`ovlrank1.cpp` and `redecl4.cpp` of `test/c/group196/D`
-  had the form and name the object otherwise now); `const T & r{x};` at file scope, x an int and T a class with a
-  constructor of it, is refused, `not lowered yet: global_init(id(x))`; and `static_cast<t>(301)` in a local class's
-  member function, t the class's typedef and a parameter of the function around it, is a syntax error, which the pass
-  had right where the program has a class t too. CALLS BY A PATH IN THE INITIALIZER OF A LOCAL OF THE FUNCTION'S NAME,
-  over overloads or a template, are refused, `not lowered yet: call(global_fn(f))`, where the initializer names the
-  local, `long f = n::f(sizeof f);`, and where a using-declaration brings the function into the path's namespace,
-  `namespace n { using a::f; }`; and one of a function that its namespace declares only after the call is taken. FOUND
-  BESIDE THEM, in 1.6.209 too: two enumerations that have an enumerator of one name, each value a call's, have the
-  last one's, `constexpr int four() { return 4; } enum class H { u = four() }; enum class M { u = four() + 1 };` 5 and
-  5 for 4 and 5, WITH NO WORD; a C++ overload of an `extern "C"` function has the C function's symbol, so that
-  `::abs(-2.5)` beside `extern "C" int abs(int);` and a `double abs(double)` is 2, with no word, and two definitions
-  are `invalid redefinition of function`; an object of a block's `static`, an array's element and a comma's right side
-  initialized by a call of a `T &&` make no move, `static T s = m();`; an enumerator's value that names an outer
-  object after a scoped enumeration with an enumerator of its name is that enumerator's, `int t = 9; enum class D { t
-  = 5 }; enum { Z = t };` builds with Z 5 where clang 23 refuses it; `int k = 2; enum { P = 1, Q = P * k };` in a
-  block is taken, with no word, since the question of what is no constant stops at P; an enumerator of an earlier
-  function's block is still one for the question of a later block's value, `int f() { enum { t = 5 }; return t; } int
-  t = 9; int main() { enum { w = t + 1 }; ... }` is taken; `int t = 9; enum class E { t = 5, u = t + Q::s };` over a
-  class's static constant, and one over a call's value, `t = four(), u = 8 / t`, are refused for the outer t (since
-  1.6.202); a local that an enumerator's value names has clang++'s second error alone, not `reference to local
-  variable 'k' declared in enclosing function 'main'`, and a scoped enumeration's has the unscoped one's sentence,
-  where clang++ says `enumerator value is not a constant expression`; a call by a path of a namespace that has no
-  function of the name takes one that another scope has, `namespace n { typedef long f; }` beside two functions ::f,
-  `n::f(3)`, with no word; a call that a template with a dependent result or default argument does not fit, `template
-  <class T> typename T::type f(T a)` beside `int f(int)`, is refused or takes it; and a name that a nested block's
-  alias gives, `struct T { static int f() { return 1; } }; { using T = B; T::f(); }`, is the outer block's class, with
-  no word. (1.6.211)
+  had the form and name the object otherwise now). FOUND BESIDE THEM, in 1.6.209 too: two enumerations that have an
+  enumerator of one name, each value a call's, have the last one's, `constexpr int four() { return 4; } enum class H {
+  u = four() }; enum class M { u = four() + 1 };` 5 and 5 for 4 and 5, WITH NO WORD; a C++ overload of an `extern "C"`
+  function has the C function's symbol, so that `::abs(-2.5)` beside `extern "C" int abs(int);` and a `double
+  abs(double)` is 2, with no word, and two definitions are `invalid redefinition of function`; an enumerator's value
+  that names an outer object after a scoped enumeration with an enumerator of its name is that enumerator's, `int t =
+  9; enum class D { t = 5 }; enum { Z = t };` builds with Z 5 where clang 23 refuses it; `int k = 2; enum { P = 1, Q =
+  P * k };` in a block is taken, with no word, since the question of what is no constant stops at P; an enumerator of
+  an earlier function's block is still one for the question of a later block's value, `int f() { enum { t = 5 };
+  return t; } int t = 9; int main() { enum { w = t + 1 }; ... }` is taken; `int t = 9; enum class E { t = 5, u = t +
+  Q::s };` over a class's static constant, and one over a call's value, `t = four(), u = 8 / t`, are refused for the
+  outer t (since 1.6.202); a local that an enumerator's value names has clang++'s second error alone, not `reference
+  to local variable 'k' declared in enclosing function 'main'`, and a scoped enumeration's has the unscoped one's
+  sentence, where clang++ says `enumerator value is not a constant expression`; and a name that a nested block's alias
+  gives, `struct T { static int f() { return 1; } }; { using T = B; T::f(); }`, is the outer block's class, with no
+  word. (1.6.211)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
