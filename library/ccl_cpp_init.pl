@@ -762,6 +762,16 @@ cpp_init_call(E) :- compound(E), functor(E, F, _), memberchk(F, [bin, neg, not, 
 %% refused, `static assertion expression is not an integral constant expression'
 cpp_init_folds(_, _, I, I) :- cpp_init_call(I), !.
 cpp_init_folds(yes, T, I, I1) :- compound(I), nb_current('$cpp_in_lib', no), I \= init(_), \+ cpp_eval_lit_term(I), \+ catch(ccl_const_eval(I, _), _, fail), catch(cpp_dyn_scalar_type(T), _, fail), cpp_cx_value(T, I, I1).
+%% THE ARRAY BEHIND AN OBJECT OF std::initializer_list ([dcl.init.list]/6; 1.6.214): an object of the list's own scope and storage beside it, `$ila', and the
+%% list over it by the class's two-argument constructor; an inner list's array one more of them, so that the objects of `std::initializer_list<std::
+%% initializer_list<P>> q = {{1, 2}, {3}};' live as long as q. `static std::initializer_list<int> g = {1, 2};' at file scope and in a function was `no
+%% matching constructor for initialization of 'std::initializer_list<int>'' in every version, and a list of lists `not lowered yet'
+cpp_il_array(How, L, T0, C, Items0, [id(Arr), int(K)], Ps) :- '$cpp_inst'(C, inst(initializer_list, [ET])), length(Items0, K), cpp_il_items(Items0, How, L, T0, ET, Items, P0), ccl_gensym('$ila', Arr),
+    ( T0 = base(Q, _), memberchk(constexpr, Q) -> ccl_add_quals([constexpr], ET, ET1) ; ET1 = ET ), V = var(Arr, arr(int(K), ET1), init(Items)),
+    ( How = local(Ctx, Sto) -> cpp_decl_pieces(Ctx, L, Sto, ET1, [V], P1) ; cpp_item(declaration(L, static, ET1, [V]), P1) ), append(P0, P1, Ps).
+cpp_il_items([], _, _, _, _, [], []).
+cpp_il_items([item(D, init([I|Is]))|Xs], How, L, T0, ET, [item(D, call(id(C), As))|Ys], Ps) :- cpp_class_of_type(ET, C), '$cpp_inst'(C, inst(initializer_list, _)), !, cpp_il_array(How, L, T0, C, [I|Is], As, P0), append(P0, P1, Ps), cpp_il_items(Xs, How, L, T0, ET, Ys, P1).
+cpp_il_items([X|Xs], How, L, T0, ET, [X|Ys], Ps) :- cpp_il_items(Xs, How, L, T0, ET, Ys, Ps).
 %% auto parameters become invented type parameters, in order: `$A1', `$A2' ...
 cpp_auto_params(Ps, K, Ps1, TPs) :-
     cpp_auto_params_(Ps, K, Ps1, TPs0, Rs),
