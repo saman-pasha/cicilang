@@ -30,6 +30,10 @@ using ints = bag<int>;
 template <class T> typename bag<T>::value_type sum(const bag<T> &b) { typename bag<T>::value_type t = 0; for (size_t i = 0; i < b.size(); i++) t += b[i]; return t; }
 static bag<int> twice(const bag<int> &b) { bag<int> r; r = b; return r; }
 struct holder { int k; ints i; };
+template <class T> struct box { T v; int k = 2; size_t n() const { return len(v); } };
+template <class T> struct late { vector<T> v; int first() const; };
+static int early(const late<int> &l) { return l.first(); }
+template <class T> int late<T>::first() const { return (int)v[0]; }
 int main() {
   {
     ints a; a.add(1).add(2).add(3); ints b = a; b[0] = 9; bag<int> c; c = b;
@@ -44,5 +48,7 @@ int main() {
     printf("%zu\n", sizeof(bag<int>) / sizeof(vector<int>));
   }
   printf("%d %d\n", ints::gone, bag<double>::gone);
+  box<vector<int>> bv; push(bv.v, 4); box<vector<int>> *pb = new box<vector<int>>; printf("%zu %zu %d\n", bv.n(), pb->n(), bv.k); delete pb;
+  late<int> l; push(l.v, 12); printf("%d\n", early(l));
   return 0;
 }

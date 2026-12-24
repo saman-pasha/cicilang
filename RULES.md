@@ -7162,7 +7162,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   then its implicit constructor; its own default constructor where it has one, as `T x;` calls), a class's name being no
   typedef of the reader's, so that its tag's members are asked (`ccl_class_named/1`) -- declared with no initializer is
   born zero, and a `for`'s declaration so too. A CONSTRUCTOR ZEROES A MEMBER THAT HOLDS ONE AND THAT NO INITIALIZER
-  NAMES (`cpp_member_inits/6`, the Classes topic). A unit with no instance answers no at once. Why: `holder h;
+  NAMES (`cpp_member_inits/6`, the Classes topic). A CLASS WHOSE BASE HOLDS ONE HOLDS ONE (1.6.214): the tag that the reader
+  keeps of a class has its own members alone, so `struct derived : base { }; derived d;` over `vector<int> v;` in the base left
+  the vector's garbage, and the first push wrote through it, with no word. Such a class's tag has the base's members before its
+  own (`ccl_held_members/3`), so `push(d.v, 1)` is the instance's call, and a destructor's mark, since its destructor is the
+  desugaring's and the reader makes it no drop; `new derived` is `new derived()` (`ccl_new_inst/2`), and a constructor zeroes a
+  base that no constructor makes, the first and each other (`cpp_base_born/2`). An array of such classes is born `{}`: `bag
+  two[2];` was `no viable conversion from 'int' to 'bag'` (`ccl_class_elem/1`). `held.cpp`, `held2.cpp`. A unit with no
+  instance answers no at once. Why: `holder h;
   push_back(h.items, k);` over `typedef struct holder { vector<int> items; int n; } holder;` wrote through the garbage
   of `h.items` (the Ambitious session's finding 20: a fault, or a heap that the program's next allocation found broken),
   and so did a struct of such in an array member of another, a struct with a string member, an array of such structs and
@@ -7348,9 +7355,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   where a type that it deduces holds an instance; an explicit specialization of the name leaves it to the desugaring. A
   call that none takes is `no matching function for call to 'first'`, clang's word. A name of `std::`, `std::vector<T>`,
   is no type macro's there, and `::vector<int>` is the macro's beside a `using namespace std` (`ccl_tmacro_spec//2`'s
-  first clause; it was `no matching constructor`), `beside.cpp`. A class template with a member of an instance's type,
-  `template <class T> struct S { vector<T> v; };`, is not made (Not done). `tmplinst.cpp`, `tmplinst2.cpp`,
-  `tmplspec.cpp`, `tmplno.cpp`. (1.6.214)
+  first clause; it was `no matching constructor`), `beside.cpp`. `tmplinst.cpp`, `tmplinst2.cpp`, `tmplspec.cpp`, `tmplno.cpp`. (1.6.214)
+- **A CLASS TEMPLATE AND AN ALIAS TEMPLATE OVER AN INSTANCE'S TYPE, IN C++** (1.6.214; [temp.class.general], [temp.alias]): `template <class
+  T> struct stack2 { vector<T> v; void put(T x) { push(v, x); } };` was `unknown type name 'T'`. The reader keeps the class's tokens
+  and those of its members defined out of it, before or after the class's first use (`ccl_tc_item/2`, `'$ccl_tcs'`), and where a type
+  names it makes the class of the arguments, a default argument read over the ones before it (`ccl_tc_use/3`, `ccl_tc_args/4`):
+  `stack2<int>` is the class `stack2__int`, its name by the arguments' words as an instance's is, so that two units make one, at
+  file scope before the item that is read (`ccl_tc_make/6`). The class's own name in it, bare or with its own parameters, is the
+  class (`ccl_tc_named/5`); a member defined out of it is `inline`; a typedef of a basic type or of a pointer is the type that it
+  names (`ccl_tc_arg/2`); `template <> struct stack2<char> { }` is that class, and `template struct stack2<int>;` makes it.
+  `template <class T> using list_of = vector<T>;` is a typedef for each set of arguments. A class that names no type macro
+  over a parameter, `template <class T> struct box { T v; };`, stays the desugaring's and is the reader's over an instance's type
+  alone. A function template takes one, `const stack2<T> &`, and a class that derives from one (`ccl_tc_args_of/3`,
+  `ccl_tc_up/3`, [temp.deduct.call]/4.3). The read of its tokens keeps the notes of the names used, since the class's frame of its
+  members' types, by which `push(v, x)` in a member is the instance's call, stands in the program's text alone. A count of
+  arguments that does not fit and a name that nothing declares have clang's words. `ctmpl.cpp`, `ctmpl2.cpp`, `ctmplno.cpp`. (1.6.214)
+- **A MEM-INITIALIZER'S CALLS SEE THE CONSTRUCTOR'S PARAMETERS** (1.6.214; [class.base.init]/15): `bag(const bag &o) :
+  items(clone(o.items)) {}` was `cannot_clone`, since the reader declared the parameters for the body alone (`ccl_ctor_inits//3`,
+  in a unit with an instance). `held2.cpp`. (1.6.214)
 - A BIT-FIELD OF A RECORD OF NO NAME (1.6.159; C17 6.7.2.1/5, [class.bit]/1, clang's `(unnamed at F:L:C)'): `struct { int b; } v
   : 3;' is `bit-field 'v' has non-integral type 'struct (unnamed at b8.c:3:3)''; its qualifiers stand before the key, `'const
   struct (unnamed at ...)'', and a typedef of such a record is named by the typedef, `'TB''. The place is the key's in the
@@ -9521,6 +9543,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   through `cpp_member_from` on `init(Items)`): an aggregate member by its items and its own defaults, a class through
   its constructors. Why: libc++ 18's format-spec parser holds `__code_point<_CharT> __fill_{}`, which refused
   `member_not_constructed`. `aggdefaults.cpp`. (0.112)
+- `S s{};`, `S s = {};`, `new S{}`, `new S()` AND `new (p) S{}` OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED BESIDE OTHERS (1.6.214;
+  [dcl.init.general]/9: such a class is zero-initialized first): `struct S { int k; S() = default; S(int q) : k(q) {} };` left what the
+  storage held for the first two, with no word, and was `no matching constructor` for the others and, from 1.6.196's candidates on,
+  for all of them (`cpp_ctor_none/3` asks no candidate where `'$cpp_default_ctor'` says one is there). AN ABSTRACT CLASS'S VIRTUAL BASE with no default
+  constructor is the most derived class's to build (1.6.62), and its candidates are not asked: `struct B : virtual A { virtual int f() = 0;
+  };` was refused from 1.6.196's candidates on. `valinit.cpp`. (1.6.214)
 - `m{}` OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED AND HAS NOTHING TO DO is value-initialized, its bytes zero
   ([dcl.init.list]/3.5, [dcl.init]/8; 0.201; `cpp_member_from/6`'s `init([])` clause over `cpp_trivial_default/1`): the
   constructor road named an implicit constructor that is never made -- `<mdspan>`'s `__extents_{}` -- and the zeroing of
@@ -10004,6 +10032,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `__bit_iterator(const __bit_iterator<_Cp, false> &)` is the copy constructor of the non-const iterator, and the first
   chain of 0.197 refused its return and its argument by value (`vector<bool>`, `bitset`). `implicitmove.cpp`,
   `retmember.cpp`, `vectorbool.cpp`.
+- AN AGGREGATE'S ITEM WHOSE CONSTRUCTION THROWS DESTROYS THE MEMBERS BUILT BEFORE IT, the last first (1.6.214; [except.ctor]/3,
+  [dcl.init.aggr]/9; `cpp_agg_next/8` over `cpp_agg_inits_/6`): `struct H { A a; B b; }; H h{A(2), B(3)};` over a B whose constructor
+  throws left the A built, with no word, and so did `H h = {A(4), 5};`, `new H{6, 7}` and an array's element. Each member with a
+  destructor is followed by its destruction as a cleanup that only the unwinding runs, where what follows calls something, and
+  the members' construction is a block of its own then, as an array's elements' is (`cpp_elems_unwind/8`, 0.201). The safe part runs
+  such a cleanup of a local on the unwinding road (`'$eh_only'` in `ck_run_defers/3`), so `struct hq { q1 a; q2 b; }; hq m;` over two
+  classes that hold an instance's object builds. `aggthrow.cpp`, `held2.cpp`. (1.6.214)
 - NRVO, THE NAMED RETURN VALUE ([class.copy.elision]/1.1; 0.199, lowering 112; `cpp_nrvo/3` in `cpp_method_body_/5`): a
   named local of the result's class -- automatic, not volatile, declared alone -- that every return of the statements
   after it returns by its name (`return s;`, `return (s);`), at least one, and that no other declaration there names, is
@@ -10014,7 +10049,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   where the scope ends otherwise -- an exception, a jump (`cpp_nrvo_pieces/4`). A lambda's and a local class's returns
   are their own (`cpp_nrvo_opaque/1`), and a coroutine's body is left alone. It was moved into the result, the implicit
   move of 0.197, where clang runs no constructor: `S make() { S s(3); s.v = 4; return s; }` printed `move 4` and a second
-  destructor. Two locals that two returns name keep the implicit move, as clang does. `nrvo.cpp`.
+  destructor. Two locals that two returns name keep the implicit move, as clang does. `nrvo.cpp`. THE SAFE PART RUNS THAT DEFER'S
+  DESTRUCTOR ON THE UNWINDING ROAD (1.6.214; `ck_nrvo_defer/2`), where the flag is not set: `bag r; r.add(x); return r;` over a
+  class that holds an instance's object was `owner live where a call may throw, and no defer frees it`. `held2.cpp`.
 - A COPY OR MOVE CONSTRUCTOR WHOSE PARAMETER NAMES THE CLASS OTHERWISE THAN BY ITS PLAIN NAME (0.198; `cpp_named_self/3` over
   `cpp_special_param/3`): by a template-id of its own template, `S(const S<T> &)` and `S(S<T> &&)` ([temp.local]/1), or by an
   alias of the class, `A(const Self &)`, it is the class's copy or move constructor to `cpp_copy_ctor/2` -- which the return,
@@ -10967,6 +11004,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_new_line/1` in `cpp_new/4`): `new P(5.5, 6.5)`'s conversion words had no line. A new-expression over several
   lines says them at its statement's first, where clang++ says each at its item (Not done). The driver gate's check of
   1.6.120. (1.6.120)
+- AN ALLOCATION FUNCTION CALLED BY ITS BARE NAME (1.6.214; [over.oper.general]/5; `cpp_call/4`'s first clause): `void *p = operator new(64);
+  operator delete(p);` is the class's own of the body's class where it has one (`cpp_alloc_owner/3`), else the global one. Each was an
+  internal error, `type_error(atomic, operator(new))`. `opnew.cpp`. (1.6.214)
 - A NEW-EXPRESSION (`cpp_new_expr/5`, `cpp_new_block/6` over `cpp_alloc_call/7`): for a class, unless it is written
   `::new`, the class's own `operator new` -- a member or a base's, static whether or not it says so ([class.free]/1;
   `cpp_alloc_members/2`, `'$cpp_alloc_m'/2`, `cpp_alloc_owner/3`), a member template among them, its instance the
@@ -29019,12 +29059,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   C++ as they stand, and `test/cpp/` holds their rules in C++'s forms.
 - AN ARGUMENT TAKEN UNREAD, ITS LIMIT (0.264; `CCLLIB.md`'s phase 0.7): a text that puts an unread argument twice reads
   it twice, its macros run twice, as a `#define` macro's argument is expanded where each `#` of it stands.
-- CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): a program's own header that does not read whole in
-  C++ through the preprocessor in the file's mode goes the old way (0.268): raw, its macros unexpanded, or flattened, a
-  library header to the desugaring; the headers found that do not read whole are those that end inside a struct's or a
-  function's braces. A CLASS TEMPLATE WITH A MEMBER OF AN INSTANCE'S TYPE, `template <class T> struct S { vector<T> v;
-  };`, does not read (found at 1.6.214, beside the function templates that it makes): the type macro runs where T has no
-  type yet, `unknown type name 'T'`. The safety rules' limits in C++ are the item above.
+- CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): a CLASS TEMPLATE OVER AN INSTANCE'S TYPE stands at file
+  scope alone, and its partial specializations are not made, each refused by its name; it is no template template argument, and
+  EVERY MEMBER FUNCTION OF ITS CLASS IS MADE, used or not, where C++ makes those that a program uses ([temp.inst]/11), so a member
+  that does not compile over the arguments refuses the program (1.6.214). A block's `static d1 s;` of a class that holds an
+  instance's object is `owner live where a call may throw`. The safety rules' limits in C++ are the item above.
 - OPERATORS ON INSTANCES, THEIR LIMITS (0.266, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.9): the address of an element
   that `[]` gives as a value is refused (`&b[i]`, since 0.286), as C++'s of a `bitset::reference` names no bit; an
   operator whose instance is on the right alone is the type macro's `_r<word>_<left's word>` (0.291: `2 * a` is

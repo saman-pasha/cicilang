@@ -2583,7 +2583,7 @@ ck_stmt(defer(L, ['$autodrops'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0,
 ck_stmt('$autodrop'(_, V), St0, St) :- !, ck_autodrop(V, St0, St).
 ck_stmt(defer(L, Tag, Body), St0, St) :- !, ck_line(L), ( ck_jumpless_defer(Tag) -> B = '$jumpless'(Body) ; B = Body ), ck_defer(St0, B, St).   % a cleanup's and a C++ destructor's marked (1.6.25)
 ck_stmt('$jumpless'(B), St0, St) :- !, ck_stmt(B, St0, St).
-ck_stmt(eh_cleanup(_, _), St, St) :- !.   % a constructor's cleanup of what it built, run only while an exception unwinds (0.201): the check follows no unwinding path
+ck_stmt(eh_cleanup(_, B), St0, St) :- !, ( St0 = st(_) -> ck_defer(St0, '$eh_only'(B), St) ; St = St0 ).   % what a constructor or an aggregate built, destroyed where an exception leaves (0.201): the unwinding road alone runs it (1.6.214, ck_run_defers/3)
 ck_stmt(eh_drop(_, _), St, St) :- !.   % ... and a statement's temporary's, dropped at its end (0.207)
 ck_stmt(ifce(_, _, RT), St0, St) :- !, ck_stmt(RT, St0, St).                                % `if consteval': the run-time branch (0.108)
 %% a try (0.108): the body, then each handler from the state the try began in (what the body did before it threw is
@@ -3625,6 +3625,7 @@ ck_ending_keys([K-S|Os], Frs, Ks) :-
     ;   Ks = [K|Ks1] ),
     ck_ending_keys(Os, Frs, Ks1).
 ck_run_defers([], St, St).
+ck_run_defers(['$eh_only'(B)|Bs], St0, St) :- !, ( nb_current('$ck_unwinding', yes) -> ck_stmt(B, St0, St1) ; St1 = St0 ), ck_run_defers(Bs, St1, St).
 ck_run_defers([B|Bs], St0, St) :- ( nb_current('$ck_unwinding', yes), ck_nrvo_defer(B, D) -> true ; D = B ), ck_stmt(D, St0, St1), ck_run_defers(Bs, St1, St).
 %% THE NAMED RETURN VALUE'S DESTRUCTOR RUNS WHERE AN EXCEPTION LEAVES (1.6.214; [class.copy.elision]/1.1, cpp_nrvo_pieces/4): its defer asks the flag
 %% that the return alone sets, so on the unwinding road it frees the object. `bag r; r.add(x); return r;' over a class that holds an

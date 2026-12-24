@@ -1160,7 +1160,8 @@ cpp_fntry_handlers(L, [C|Cs], [C|Cs1]) :- cpp_fntry_handlers(L, Cs, Cs1).
 %% the first base's constructor over its place, from its initializer in the class, else by its default constructor
 cpp_first_base_call(L, C, B, Inits, FirstCall) :-
     ( memberchk(init(B, BArgs), Inits) -> true ; cpp_alias_base_init(C, B, Inits, BArgs) -> true ; BArgs = [] ),   % the base named through an ALIAS: `using __base = __optional_iterator_base<_Tp>; ... : __base(in_place, ...)' -- dropped, the base was default-constructed and the optional never engaged
-    ( cpp_class_base_place(C, B, BPl0), cpp_base_agg(L, B, deref(BPl0), BArgs, Inits, FirstCall) -> true
+    ( BArgs == [], cpp_abstract_vbase(C, B), catch(cpp_ctor_none(call, B, []), _, fail) -> FirstCall = []   % an abstract class's virtual base with no default constructor, its candidates not asked (1.6.214): `struct B : virtual A { virtual int f() = 0; };' was `no matching constructor for initialization of 'A''
+    ; cpp_class_base_place(C, B, BPl0), cpp_base_agg(L, B, deref(BPl0), BArgs, Inits, FirstCall) -> true
     ; cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace|BArgs1], CArgs), FirstCall = [expr(L, call(id(BName), CArgs))]
     ; cpp_base_born(B, BArgs) -> cpp_class_base_place(C, B, BPl1), ( BPl1 = addr(BP) -> true ; BP = deref(BPl1) ), cpp_zero_fill(base([], [typedef(B)]), BP, L, FirstCall, [])
     ; BArgs == [], \+ cpp_no_default_ctor(B) -> FirstCall = []
@@ -1190,7 +1191,8 @@ cpp_vb_dtors([V|Vs], L, C, B, FirstDtor, Out) :-
 cpp_vb_calls([], _, _, _, []).
 cpp_vb_calls([V|Vs], L, C, Inits, Calls) :- cpp_vb_place(C, V, VPl),
     ( memberchk(init(V, VArgs), Inits) -> true ; VArgs = [] ),
-    (   cpp_base_agg(L, V, deref(VPl), VArgs, Inits, Call) -> true
+    (   VArgs == [], cpp_abstract_class(C), catch(cpp_ctor_none(call, V, []), _, fail) -> Call = []   % ... a held one alike (1.6.214)
+    ;   cpp_base_agg(L, V, deref(VPl), VArgs, Inits, Call) -> true
     ;   cpp_at_line(L, cpp_base_ctor(V, VArgs, VName0)) -> cpp_fill_defaults(VName0, VArgs, VArgs1),
         ( cpp_vb_nv(V) -> atom_concat(VName0, '.nv', VName), cpp_vtt_vpass(C, V, VName, [VPl|VArgs1], CArgs) ; VName = VName0, CArgs = [VPl|VArgs1] ),   % one with virtual bases of its own by its base variant and its part of the VTT (0.173)
         Call = [expr(L, call(id(VName), CArgs))]

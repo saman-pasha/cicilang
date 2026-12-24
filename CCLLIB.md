@@ -1137,7 +1137,8 @@ caught.
   character types; `rbegin` and `rend` of every container that has an order (`reverse_iterator.pl`).
 - IN CICILANG++: `auto v = mk();`, a class's members and their initializers, a range-based `for`, `<=>`, `new` and
   `delete` of an instance, a lambda for `visit`, the program's own `operator==` before the macro's, and a function
-  template over an instance's type. A class template that has one as a member waits.
+  template, a class template and an alias template over an instance's type; a class that derives from one that holds an
+  instance's object.
 - THE FACTS THAT A MODULE MAY PUT BESIDE ITS TYPE MACRO, with `view_`, `pointer_`, `place_`, `maker_` and `item_bit_`:
   `made_<macro>`, the fields are the macro's own, so that a braced list makes the object; `alias_<macro>`, the macro
   names a type that is there and makes no instance.
