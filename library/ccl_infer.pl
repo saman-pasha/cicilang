@@ -623,6 +623,7 @@ ccl_basic_word([long, long], llong).         ccl_basic_word([int, long, long], l
 ccl_basic_word([int, long, long, signed], llong).  ccl_basic_word([long, long, unsigned], ullong).  ccl_basic_word([int, long, long, unsigned], ullong).
 ccl_basic_word([float], float).              ccl_basic_word([double], double).              ccl_basic_word([double, long], ldouble).
 ccl_basic_word(['_Bool'], bool).             ccl_basic_word([bool], bool).                  ccl_basic_word([void], void).
+ccl_basic_word([wchar_t], wchar_t).          ccl_basic_word([char8_t], char8_t).            ccl_basic_word([char16_t], char16_t).         ccl_basic_word([char32_t], char32_t).   % C++'s own character types, by the names of C's typedefs (1.6.214)
 ccl_basic_word([nullptr_t], nullptr_t).      % the type of `nullptr' (1.6.130): `p == nullptr' over an instance asks `<name>_eq_nullptr_t'
 
 %% ---- resolving ------------------------------------------------------------------

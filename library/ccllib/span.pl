@@ -32,6 +32,7 @@ type_span(_, _, _) :- ccl_macro_error('a span has one type argument, and after i
 fn_span(Name, [T|_], _) :- memberchk(Name, [at, front, back]), ccllib_owning(T, _), !,
     atomic_list_concat(['a span sees elements that it does not own, and ', Name, ' would copy one that owns out of it: read it in place, s[i]'], M),
     ccl_macro_error(M).
+fn_span(Name, [T|As], Items) :- ( As = [int(K)] -> true ; As = [K] -> true ; K = none ), ( K == none -> ccl_instance_name(span, [T], N) ; ccl_instance_name(span, [T, K], N) ), ccllib_reverse_fn(Name, ptr, N, T, Items), !.   % rbegin, rend (1.6.214)
 %% -- the fixed extent's functions: the same texts, the count the type's; its parts are spans of a count of their own object's,
 %% `span<T>', as C++'s first(n) and subspan(n) give; made of a C array and of an array of the same count, and of a span whose
 %% count is asked when it runs

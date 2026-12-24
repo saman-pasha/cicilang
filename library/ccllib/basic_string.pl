@@ -19,24 +19,24 @@
 %% from C++ is CCLLIB.md's section of the string.
 :- ensure_loaded(library(ccllib/ccllib)).
 type_basic_string([T], base([], [typedef(N)]), Items) :-
-    (   ccl_arg_words([T], [char]) -> true
-    ;   ccl_macro_error('a basic_string''s element is char: the other character types wait') ),
+    ccllib_char_element('a basic_string', T, _),   % ... or another character type, whose texts are char's with its own type in them (1.6.214)
     ccl_instance_name(basic_string, [T], N),
-    ccl_c_items("typedef struct @N { own char *data; size_t len; union { size_t cap; char small[16]; } u; } @N;
-void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N)], Items).
+    ccl_c_items("typedef struct @N { own @C *data; size_t len; union { size_t cap; @C small[16]; } u; } @N;
+void @{N}_drop(@N *v) { free(v->data); }", ['N' = name(N), 'C' = type(T)], Items).
+fn_basic_string(Name, [T], Items) :- ccl_instance_name(basic_string, [T], N), ccllib_reverse_fn(Name, ptr, N, T, Items), !.   % rbegin, rend (1.6.214)
 fn_basic_string(Name, [T], Items) :-
-    ccllib_string_fn(Name, Text), ccl_instance_name(basic_string, [T], N), ccl_c_items(Text, ['N' = name(N)], Items).
+    ccllib_char_text(T, ccllib_string_fn, Name, Text), ccl_instance_name(basic_string, [T], N), ccl_c_items(Text, ['N' = name(N), 'C' = type(T)], Items).
 %% a function's C text by its name. A name that begins with `_' is an inner helper's.
 %% -- THE FORM: `__p' the first character, in the block or in the object; `__set_cap' a block of c characters and the
 %% NUL; `__room' room for `need' characters, by twice the capacity at least
 ccllib_string_fn('_p', "static char *@{N}__p(const @N *v) tie v { return v->data ? v->data : (char *)v->u.small; }").
 ccllib_string_fn('_set_cap', "static void @{N}__set_cap(@N *v, size_t c) {
-    if (c > (size_t)-1 / 2 - 1) abort();
+    if (c > (size_t)-1 / 2 / sizeof(char) - 1) abort();
     if (v->data) {
-        v->data = (char *)realloc(v->data, c + 1);
+        v->data = (char *)realloc(v->data, (c + 1) * sizeof(char));
         if (!v->data) abort();
     } else {
-        own char *d = (char *)malloc(c + 1);
+        own char *d = (char *)malloc((c + 1) * sizeof(char));
         if (!d) abort();
         memcpy(d, v->u.small, v->len + 1);
         v->data = d;
@@ -55,7 +55,7 @@ ccllib_string_fn('_room', "static void @{N}__room(@N *v, size_t need) {
 %% (0.293: a borrow handed to a call that may replace its owner), which does not see that the change copies it first:
 %% the part goes by the string and its place, append(s, s, 2)
 ccllib_string_fn('_splice', "static void @{N}__splice(@N *v, size_t pos, size_t n1, const char *src, size_t n2) {
-    if (n2 > (size_t)-1 / 2 - 1 - (v->len - n1)) abort();
+    if (n2 > (size_t)-1 / 2 / sizeof(char) - 1 - (v->len - n1)) abort();
     size_t len = v->len - n1 + n2;
     @{N}__room(v, len);
     char *p = @{N}__p(v);
@@ -69,7 +69,7 @@ ccllib_string_fn('_replace', "static void @{N}__replace(@N *v, size_t pos, size_
     if (n1 > v->len - pos) n1 = v->len - pos;
     const char *p = @{N}__p(v);
     if (n2 && src >= p && src <= p + v->len) {
-        own char *tmp = (char *)malloc(n2);
+        own char *tmp = (char *)malloc(n2 * sizeof(char));
         if (!tmp) abort();
         memcpy(tmp, src, n2);
         @{N}__splice(v, pos, n1, tmp, n2);
@@ -79,7 +79,7 @@ ccllib_string_fn('_replace', "static void @{N}__replace(@N *v, size_t pos, size_
 ccllib_string_fn('_fill', "static void @{N}__fill(@N *v, size_t pos, size_t n1, size_t n2, char c) {
     if (pos > v->len) abort();
     if (n1 > v->len - pos) n1 = v->len - pos;
-    if (n2 > (size_t)-1 / 2 - 1 - (v->len - n1)) abort();
+    if (n2 > (size_t)-1 / 2 / sizeof(char) - 1 - (v->len - n1)) abort();
     size_t len = v->len - n1 + n2;
     @{N}__room(v, len);
     char *p = @{N}__p(v);
@@ -100,7 +100,7 @@ ccllib_string_fn(length, "size_t @{N}_length(const @N *v) { return v->len; }").
 ccllib_string_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_string_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_string_fn(capacity, "size_t @{N}_capacity(const @N *v) { return v->data ? v->u.cap : 15; }").
-ccllib_string_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 - 1; }").
+ccllib_string_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(char) - 1; }").
 ccllib_string_fn(reserve, "void @{N}_reserve(@N *v, size_t n) {
     if (n > (v->data ? v->u.cap : 15)) @{N}__set_cap(v, n);
 }").

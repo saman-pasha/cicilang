@@ -45,6 +45,7 @@ ccllib_tree_type(O, Items) :-
         "typedef struct @{N}_range { size_t first, second; } @{N}_range;",
         DropLine], Text),
     ccllib_tree_holes(N, K, V, Hs), ccl_c_items(Text, Hs, Items).
+ccllib_tree_fn(tree(_, _, _, N, _, _), Name, Items) :- ccllib_reverse_fn(Name, place, N, none, Items), !.   % rbegin, rend (1.6.214)
 ccllib_tree_fn(O, Name, Items) :-
     O = tree(_, _, _, N, K, V),
     ccllib_tree_text(Name, O, Lines), ccllib_tree_lines(O, Lines, Text),

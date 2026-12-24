@@ -27,6 +27,7 @@ type_deque([T], base([], [typedef(N)]), Items) :-
     ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
     atomic_list_concat(['typedef struct @N { size_t len, cap, head; @B data; } @N; ', Drop], Text),
     ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
+fn_deque(Name, [T], Items) :- ccl_instance_name(deque, [T], N), ccllib_reverse_fn(Name, ring, N, T, Items), !.   % rbegin, rend (1.6.214)
 fn_deque(Name, [T], Items) :-
     (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_deque_own_fn(Name, Text) ) -> true
     ;   ccllib_deque_fn(Name, Text) ),

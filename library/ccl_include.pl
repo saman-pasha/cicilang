@@ -283,7 +283,7 @@ ccl_kb_forget_each([P|Ps]) :- ccl_kb_forget_items(P), ccl_kb_forget_each(Ps).
 ccl_kb_remember(Path, What0, Unit) :-
     ccl_kb_ready,
     (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (ccl_presumed/4)
-    ;   ccl_kb_key(Path, K)
+    ;   ccl_kb_key(Path, K), ccl_kb_room(ast, Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
         K = key(_, V), ccl_kb_name(Path, Nm), retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V),
         ccl_kb_items(Path, F), ( What0 == top -> nb_setval('$ccl_kb_top', yes), ( nb_current('$ccl_sorder', So0) -> reverse(So0, So) ; So = [] ), nb_setval('$ccl_kb_sents', So) ; nb_setval('$ccl_kb_top', no) ),
@@ -296,6 +296,20 @@ ccl_kb_remember(Path, What0, Unit) :-
             ccl_kb_forget_level(Path, V)
         )
     ;   true ).
+%% EIGHT SETS OF MACROS A FILE (1.6.214): a read under -D, -U or another option of its macros (ccl_kb_macros_key/2) has rows of its
+%% own beside the file's other reads, 3.5 MB a set over seven of the C library's headers, and a project that gives each of its files a
+%% -D of its own would write a set at every build, half as slow again as a build with no store. A file that has eight others keeps
+%% no more, but for one build in eight, by the clock, whose set takes the place of the oldest: the sets of a project's flags of last
+%% month go so, in a few builds
+ccl_kb_room(_, _, key(_, V)) :- \+ ccl_kb_macset(V), !.
+ccl_kb_room(W, Path, key(_, V)) :- ccl_kb_name(Path, Nm), findall(V2, ( ccl_kb_kept(W, Nm, V2), V2 \== V, ccl_kb_macset(V2) ), Vs), length(Vs, N),
+    ( N < 8 -> true ; get_time(T), 0 =:= truncate(T) mod 8, Vs = [Old|_], ccl_kb_drop_set(W, Path, Nm, Old) ).
+ccl_kb_macset(at(_, V)) :- !, ccl_kb_macset(V).
+ccl_kb_macset(mac(_, _)).
+ccl_kb_kept(ast, Nm, V) :- '$ccl_ast'(Nm, key(_, V), _).
+ccl_kb_kept(macros, Nm, V) :- '$ccl_hmeta'(Nm, key(_, V), _).
+ccl_kb_drop_set(ast, Path, Nm, V) :- retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V).
+ccl_kb_drop_set(macros, Path, Nm, V) :- retractall('$ccl_hmeta'(Nm, key(_, V), _)), ccl_kb_hm(Path, F), T =.. [F, _, key(_, V), _], retractall(T).
 ccl_kb_linemapped(Path) :- nb_current('$pp_linesegs', [_|_]), nb_getval('$pp_linesegs', Ss), catch(absolute_file_name(Path, A), _, fail),
     member(F0-_, Ss), catch(absolute_file_name(F0, A0), _, fail), A0 == A, !.
 ccl_kb_forget_level(Path, V) :- ccl_kb_items_goal(Path, key(_, V), _, _, T), retractall(T).
@@ -1585,7 +1599,7 @@ ccl_kb_macro(Path, K, N, Ps, A) :- ccl_kb_hm_name(Path, F), T =.. [F, N, K, macr
 %% too, dep(I), since one clause naming them all is over the store's budget
 ccl_kb_remember_macros(Path, Files, Ms) :-
     ccl_kb_ready,
-    (   ccl_kb_key(Path, K)
+    (   ccl_kb_key(Path, K), ccl_kb_room(macros, Path, K)
     ->  findall(P-PK, ( member(P, Files), ccl_kb_key(P, PK) ), Deps),
         K = key(_, KV), ccl_kb_name(Path, Nm), retractall('$ccl_hmeta'(Nm, key(_, KV), _)), ccl_kb_hm(Path, F), T0 =.. [F, _, key(_, KV), _], retractall(T0),   % THIS LEVEL's rows only (0.99): the C17 rows and the C23 rows of one header live side by side
         (   catch(( ccl_kb_store_macros(Ms, F, K, 0, N), ccl_kb_store_deps(Deps, F, K, 0, ND), assertz('$ccl_hmeta'(Nm, K, meta(N, ND))) ),

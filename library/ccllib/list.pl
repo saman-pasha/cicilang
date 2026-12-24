@@ -33,6 +33,7 @@ type_list([T], base([], [typedef(N)]), Items) :-
     ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t p = v->head; p; p = v->data[p - 1].next) ', D, ' free(v->data); }'], Drop) ),
     atomic_list_concat(['typedef struct @{N}_node { size_t prev, next; @W x; } @{N}_node; typedef struct @N { size_t len, cap, top, free, head, tail; own @{N}_node *data; } @N; ', Drop], Text),
     ccllib_slot_type(T, W0), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'W' = type(W0)], Items).
+fn_list(Name, [T], Items) :- ccl_instance_name(list, [T], N), ccllib_reverse_fn(Name, place, N, T, Items), !.   % rbegin, rend (1.6.214)
 fn_list(Name, [T], Items) :-
     (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_list_own_fn(Name, Text) ) -> true
     ;   ccllib_list_fn(Name, Text) ),
