@@ -274,6 +274,7 @@ cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1)
 %% A COMMA WITH AN OPERAND OF A CLASS OR AN ENUMERATION IS ITS operator, WHERE ONE TAKES IT ([over.match.oper]/2, /9; 1.6.196): `m, 42;' over a
 %% member `operator,(int)' and `(a, b)' over a free one were the built-in comma, with no word. Else a prvalue of a class on the right is
 %% the comma's own value ([class.copy.elision]): `T b = (T(2), T(3));' built b of T(3)'s bits and destroyed both
+cpp_expr(Ctx, X, E) :- ( X = cond(_, _, _) ; X = comma(_, _) ), cpp_moved_cast(X, X1), !, cpp_expr(Ctx, X1, E).   % the casts that the moves are (1.6.214, cpp_moved_cast/2)
 cpp_expr(Ctx, comma(A, B0), E) :- nb_getval('$cpp_in_lib', no), B0 = comma(B1, B2), \+ catch('$ccl_pcomma'(B0), _, fail), ( cpp_quiet_type(Ctx, A, _, TA0), ccl_unref(TA0, TA), cpp_op_type(TA) -> true ; cpp_quiet_type(Ctx, B1, _, TB0), ccl_unref(TB0, TB), cpp_op_type(TB) ), !,   % `a, b, c' is `(a, b), c' ([expr.comma]/1), where the reader's tree holds the rest of the chain on the right
     cpp_expr(Ctx, comma(comma(A, B1), B2), E).
 cpp_expr(Ctx, comma(A, B), E) :- nb_getval('$cpp_in_lib', no), cpp_quiet_type(Ctx, B, _, TB0), ccl_unref(TB0, TB), ( cpp_quiet_type(Ctx, A, _, TA0) -> ccl_unref(TA0, TA) ; TA = TB ), ( cpp_op_type(TA) -> true ; cpp_op_type(TB) ), !,
@@ -292,7 +293,7 @@ cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items
 cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B10), cpp_assign_int_ptr(B, A1, B10), cpp_assign_sliced(A1, B10, B1), cpp_const_object_check(A, A1, B1), cpp_deleted_assign_check(A1, B1),
     (   cpp_class_of_type_of(A1, C), cpp_assign_from_own(B1, C, B0), \+ cpp_written_copy_assign(C),   % THE IMPLICIT COPY OR MOVE ASSIGNMENT where the class writes operator= for other types only (0.112)
         ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)
-    ->  ( Name \== none -> cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E) ; E = assign('=', A1, B0) )
+    ->  ( Name \== none -> cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E0), cpp_rhs_first(E0, E) ; E = assign('=', A1, B0) )   % the copy pass too (1.6.214): `r = mk();' never destroyed the call's value
     ;   cpp_class_of_type_of(A1, C), cpp_method(C, operator('='), [B1], Name, Hops)              % the class's operator=, copy or move by the value category
     ->  cpp_hops(A1, Hops, Base), cpp_object_arg(Name, addr(Base), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E0), cpp_rhs_first(E0, E)   % THROUGH THE CALL'S ARGUMENT PASS (0.132), as any call: `l = {4, 5, 6};' over `operator=(std::initializer_list<int>)' left the braced list raw for the lowering
     ;   cpp_class_of_type_of(A1, C), \+ cpp_dtor(C, _), ccl_type_of(B1, BT), BT \== unknown, \+ cpp_class_of_type_of(B1, C), cpp_converting_ctor(C, B1)   % A VALUE OF ANOTHER TYPE ASSIGNED converts through the class's converting constructor, as a call's argument (0.66) and a return (0.79) do: libc++'s `__f = erase(__f)' stores an `iterator' into a `const_iterator', and taken raw the lowering cast one struct to the other
@@ -428,6 +429,11 @@ cpp_cond_classes_check(_, _).
 cpp_cond_null_arm(X) :- ( ccl_null_constant(X) ; X == cast(ptr([], base([], [void])), long(0)) ; X == nullptr ), !.   % a literal zero and `__null' (1.6.68)
 cpp_cond_arms_check(Ctx, A, B) :- nb_getval('$cpp_in_lib', no), catch(( cpp_unevaluated(cpp_expr(Ctx, A, A1)), cpp_unevaluated(cpp_expr(Ctx, B, B1)) ), _, fail), !, cpp_cond_classes_check(A1, B1).   % ... and a return's, whose arms are returned each on its own
 cpp_cond_arms_check(_, _, _).
+%% A CONDITIONAL'S ARM IS NO RETURN OF A LOCAL BY ITS NAME ([class.copy.elision]/3, [expr.prim.id.unqual]/4: the return's operand is a possibly parenthesized
+%% id-expression; 1.6.214): `return c ? a : b;' copies the local that it chooses, an lvalue. Each arm returned on its own moved from it, in 1.6.213 too, with no word
+cpp_ret_arm(paren(E), R) :- !, cpp_ret_arm(E, R).
+cpp_ret_arm(id(N), ccast(static, ref([], T), id(N))) :- atom(N), catch(ccl_type_of(id(N), T0), _, fail), T0 \== unknown, ccl_unref(T0, T), !.
+cpp_ret_arm(E, E).
 %% THE ARMS OF TWO TYPES, ONE A CLASS, CONVERTED ([expr.cond]/4; 1.6.114): where one arm converts to the other's type and the other
 %% does not, that arm is converted in its own branch -- `b ? Plain(1) : 7' constructs a Plain of the 7, `b ? Plain(2) : Conv{3}'
 %% takes Conv's `operator Plain()', `b ? std::string("x") : "yz"' makes a string of the literal, and `b ? t : 6' of `Tag t' takes
@@ -2375,7 +2381,7 @@ cpp_top_unqual(T, T).
 %% an overload set named as the source, bare, qualified or by its address ([over.over]): the target chooses among its members,
 %% and the type of its first declaration is none of the conversion's (nsvalues.cpp, overloadset.cpp, varoverload.cpp)
 cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1), ( B1 = id(F) ; B1 = scoped(P0, F0), atom(F0), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(P0, F0, F) -> true ; F = F0 ) ), atom(F), \+ cpp_local(F),
-    ( cpp_fn_overloaded(F) -> true ; cpp_using_key(F, KF), cpp_fn_overloaded(KF) ), !.
+    ( cpp_fn_valset(F) -> true ; cpp_using_key(F, KF), cpp_fn_valset(KF) ), !.
 cpp_fn_var_of(V, X) :- ( V == true -> X = true ; nonvar(V), V = q(W, _), W == true -> X = true ; X = false ).
 cpp_fntype_words(count(NP, NS), W) :- !, atomic_list_concat(['different number of parameters (', NP, ' vs ', NS, ')'], W).
 cpp_fntype_words(param(I, T1, T2), W) :- !, cpp_ordinal(I, O), ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['type mismatch at ', O, ' parameter (''', S1, ''' vs ''', S2, ''')'], W).

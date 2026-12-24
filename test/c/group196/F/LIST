@@ -433,3 +433,17 @@ aggbase|r|aggbase2.cpp|
 deftrait|r|deftrait1.cpp|
 deftrait|r|deftrait2.cpp|
 deftrait|r|deftrait3.cpp|
+enumconst|r|enumconst1.cpp|
+enumconst|r|enumconst2.cpp|
+enumconst|r|enumconst3.cpp|
+movecond|r|movecond1.cpp|
+movecond|r|movecond2.cpp|
+movecond|r|movecond3.cpp|
+moveitem|r|moveitem1.cpp|
+moveitem|r|moveitem2.cpp|
+moveitem|r|moveitem3.cpp|
+retcond|r|retcond1.cpp|
+retcond|r|retcond2.cpp|
+asgtemp|r|asgtemp1.cpp|
+trcount|r|trcount1.cpp|
+moveown|e|moveown1.cpp|
