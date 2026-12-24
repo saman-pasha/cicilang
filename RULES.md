@@ -21220,9 +21220,10 @@ in the first topic (The ccllib gate).
   - AN ELEMENT WHOLE: `struct S t = move(v[i]);` and `return move(t->v[n]);` give the struct with its owners and leave the
     element's own fields null (`ck_hs_object/3`, `ir_hs_moved/2`), so a swap is three moves; with no `move()` it is
     `owner_copied` in a function that frees elements. `v[i] = t;` and `v[i] = make();` move t's fields in
-    (`ck_hs_fill/8`): t's were t's still, `owner leaked` or two frees of one block.
-  `heapslot1.c` to `heapslot4.c`, `heapslotp1.cpp`; refused, `heapslot_bad5.c` to `heapslot_bad12.c`, `heapslot_bad14.c`,
-  `heapslot_bad15.c`, `heapslot_bad18.c` to `heapslot_bad23.c`, `heapslot_bad25.c` to `heapslot_bad28.c`,
+    (`ck_hs_fill/8`): t's were t's still, `owner leaked` or two frees of one block; and `v[n++] = (struct S){ s, 1 };`
+    gives the element the literal's items, where it was a borrow stored.
+  `heapslot1.c` to `heapslot5.c`, `heapslotp1.cpp`; refused, `heapslot_bad5.c` to `heapslot_bad12.c`, `heapslot_bad14.c`,
+  `heapslot_bad15.c`, `heapslot_bad18.c` to `heapslot_bad23.c`, `heapslot_bad25.c` to `heapslot_bad30.c`,
   `heapslotp_bad1.cpp` to `heapslotp_bad3.cpp`. (1.6.214)
 - **WHAT THE ELEMENTS OF A HEAP ARRAY HOLD WHERE THE ARRAY IS FREED** (1.6.214; `ck_gv_put/4`, `ck_gv_left/3`; in C): `v[1].a =
   strdup("x"); free(v);`, the same in a loop, and `p.in->a = strdup("x"); free(p.in);` were built and lost the memory. An
@@ -21246,8 +21247,8 @@ in the first topic (The ccllib gate).
   t->v != NULL;` say that a class of the result -- zero, positive, negative (`ck_ret_class/2`) -- comes with a null field
   alone, by the ends of the function's own walk, and the test of the call, `if (init(&t) < 0) return 1;`, or of the local
   that keeps its result, finds the field null on that road (`ck_out_refine/5`'s `lv(Y, Ls)`): it was `owner leaked: 't.v'`,
-  as an allocator's out-parameter had been before 1.6.128. `fillroad1.c`, and the programs `ownprog1.c` to `ownprog8.c`,
-  each C as it is written, of tables, vectors, trees, rings and lists, of which main 1.6.212 took none; refused,
+  as an allocator's out-parameter had been before 1.6.128. `fillroad1.c`, and the programs `ownprog1.c` to `ownprog10.c`,
+  each C as it is written, of tables, vectors, trees, rings, lists and matrices, of which main 1.6.212 took none; refused,
   `fillroad_bad1.c` to `fillroad_bad4.c`. (1.6.214)
 - `delete v[i].p` OF AN OWN FIELD OR AN OWN ARRAY'S ELEMENT GIVES THE PLACE'S POINTER AWAY (1.6.214; `cpp_delete_operand/3`):
   the pointer that the delete-expression names first took it with no move, `a borrow stored where it cannot be followed`.
