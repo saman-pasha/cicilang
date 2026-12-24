@@ -309,3 +309,6 @@ ctornull|f|ctornull_bad1.cpp|
 staticobj|e|staticobj2.cpp|
 ctornull|f|ctornull_bad2.cpp|
 ctornull|f|ctornull_bad3.cpp|
+classcopy|e|classcopy11.cpp|
+classcopy|f|classcopy_bad4.cpp|
+classcopy|f|classcopy_bad5.cpp|
