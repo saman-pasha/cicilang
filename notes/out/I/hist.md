@@ -54,4 +54,23 @@ lock that a live process held.
 refused as clang refuses it. A struct's compound literal that holds a string, beside I47, was refused as an argument and as a return's
 value and is taken now.
 
-**Left.** A function template over an instance's type (I108); a header that ends inside a struct's braces (I22, area A's A22).
+**Function templates over an instance (I108).** `template <class T> int first(const vector<T> &v)` was `the type of its value is not
+known here` at `v[0]`: the reader makes an instance's calls and operators, and a template's body has no type yet. The reader keeps such a template's
+tokens and reads them once a set of types, deduced from the call's arguments or written; an explicit specialization leaves the name to
+the desugaring where the template is not the reader's. A CLASS template whose member is an instance's object over its parameter is found
+beside it and is not done.
+
+**The words of a typedef's type at an instance's call (beside I34).** `typedef const char *text; text t = "ab"; s == t` found no `_eq_ptr_char`, nor did a
+variant take a `(ul)3` of a typedef of unsigned long: an operand's words are the typedef's name's first and then those of the type
+that it names.
+
+**A header that ends inside a struct's or a function's braces (I22).** Area A's A22 did it: the six files of the reduction print clang++'s lines.
+
+**Found on the trunk, by the merge.** From area F's 333ff7bc on, a function's candidates are held to their arguments' value categories, and
+`static int ins(vector<int> &v)` called `ins(v)` was `no matching function for call to 'ins'`, `expects an lvalue for 1st argument`: the read
+writes the moves of an object that its scope drops before the desugaring chooses the function, `ins(move(v))`. No fixture of the areas had
+a ccllib object handed to a reference. cpp_read_move/2 judges the object; test/c/group196/I/refargs.cpp has a free function's, a member
+function's, a static's, an overload's, a constructor's, a function object's, a closure's and an operator's such parameter.
+
+**Found and left to area F.** `typedef A TA; template <> int r<TA>(const TA &)` beside the primary `template <class T> int r(const T &)`: `r(a)` calls the
+primary where clang++ calls the specialization, with no word, in 1.6.212 too.

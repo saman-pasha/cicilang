@@ -164,12 +164,12 @@
   "why": "but -###, refused by name"
  },
  "G112": {
-  "s": "left",
-  "why": "over libc++ 18 to 22 alone"
+  "s": "done",
+  "why": "the header's __FILE__ through bin/../, -E's 50 texts of <span> the same over libc++ 18 and 22; no LIST line can hold it, the gates' tree is 23's: a driver gate's check"
  },
  "G154": {
-  "s": "left",
-  "why": "-H, -dD, -save-temps refused by name still"
+  "s": "done",
+  "why": "-H, -dD, -dI and -save-temps; --coverage (LLVM's pass, a change of the module) and -emit-ast (clang's own binary tree) stay refused by name"
  },
  "I97": {
   "s": "left",
@@ -220,16 +220,16 @@
   "why": "aarch64's NEON builtins by the same table; the header read in part"
  },
  "C6": {
-  "s": "left",
-  "why": "function multiversioning: an ifunc resolver over cpu_supports"
+  "s": "done",
+  "why": "library(ccl_mv): a function a version, a resolver, an ifunc; C++ too; members and namespaces left in Not done"
  },
  "C7": {
-  "s": "left",
-  "why": "target_clones, the same"
+  "s": "done",
+  "why": "target_clones by the same; the clones share their static locals"
  },
  "C8": {
-  "s": "left",
-  "why": "the macro only with the versions"
+  "s": "done",
+  "why": "the macro with the versions, under compiler-rt"
  },
  "C9": {
   "s": "left",
@@ -261,7 +261,7 @@
  },
  "I1": {
   "s": "left",
-  "why": "C's -Wall and -Wextra: ten groups done; C++'s, -Wshadow, -Wconversion left"
+  "why": "C's -Wall and -Wextra: some 24 groups done; -Wshadow, -Wconversion, -Warray-parameter and C++'s are left"
  },
  "I3": {
   "s": "stays",

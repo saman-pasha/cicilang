@@ -136,8 +136,8 @@
   "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
  },
  "I22": {
-  "s": "left",
-  "why": "area A has it as A22: a header of the program that ends inside a struct's or a function's braces"
+  "s": "done",
+  "why": "area A's A22 on the trunk: the six files of the reduction build and print clang++'s lines (looked at one by one, 1.6.214)"
  },
  "I23": {
   "s": "done",

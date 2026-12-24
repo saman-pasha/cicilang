@@ -57,3 +57,30 @@ that nothing declares, whose object the rest of the function then had not.
 
 A comparison of the words of every file of `test/c` between two trees found that the ordering of a line's words had lost the attributes'
 words of twelve fixtures of the driver gate where a word with a note stood on the next line; `order2.c` holds it.
+
+ROUND 1 AFTER THE PAUSE OF 2026-12-23 (1.6.214): WHAT THE BUILD SAID NOTHING OF. The recovery's own nets of two errors had found no more; so 226 faults
+of one line each were written -- a declaration, a statement, an expression that clang refuses -- and each was put alone, as the second declarator of a
+declaration, in a block, in an own header, after another error, in a template's member and in a lambda, in batches of one command, and the words held to
+clang 23's (`fl/gen.py`, `fl/run.py`). The recovery was not at fault for the most: of the C++ faults a third said NOTHING, and the program was built. Each is a
+rule now, most of them asked before an item is desugared (`cpp_item_fault/4`), the item standing after its words.
+
+WRONG ANSWERS WITH NO WORD, which the net found beside its faults: `const K &k = x;` over a `K(int)` read K's members out of the int's bytes; `struct R { int a[2]
+= {1, 2, 3}; };` wrote past the array; `enum E g; f(g);` called f(int) beside f(E); `double *y = E();` over an `operator int *()` took the pointer.
+
+VALID PROGRAMS THAT WERE REFUSED, each found by the valid program written beside a rule: `int d = &a[3] > &a[1];` and `&x != 0` at file scope; `0 && 1 / 0` in a bound;
+`int a[std::integral_constant<int, 3>{}]`, `case cn:`; `struct T { int a = 4; } a; ... auto c = a;` and `decltype(a)`, whose type was the definition itself; `P p = d;` of
+a derived object; `int m[2][2] = {1, 2, 3, 4};` of a member; `struct Q : P { using P::P; Q() {} };`, two definitions of one symbol; `if (v)`, `switch (v)`, `*v` and `v[1]` through a
+conversion function; a range-for over a class's object bound to an array's elements.
+
+THE ACCESS OF A CONSTRUCTOR was its class's most open one: `class C { C(); public: C(int); }; C c;` was built. Each constructor has its own now, asked of the one that the arguments
+choose. The first form asked it of a member that a constructor makes with no body's class in force, and refused a friend class's member; `access2.cpp` holds the places where a private
+one may be named -- a member, a friend, a friend template's instance, a nested class, a derived class, `std::make_shared` over a passkey.
+
+A NET FOUND WHAT THE FIXTURES HAD NOT: the rule of a scoped enumeration for a number's parameter took a class's own value for a misfit where the class has one constructor of a number, so
+`C cp = a;` was `no matching constructor` for a day (test/c/group193/tl2.cpp).
+
+THE INSTANCES' BODIES. A template's function was walked once, with no recovery: its first error ended it, and the note `in instantiation of ... requested here` stood after no word of the
+desugaring's. The body goes on now, and the errors of a statement that depends on no parameter are the definition's, said once. The note stands before the error's other notes, as Sema's
+does (`dr_inst_say/1`): `insert an explicit cast` and `expression evaluates to` had stood before it. A class instance that a static assertion refuses has its chain of requests, `'$cpp_ci'`.
+
+THE BOX. A file asked alone waits for a slot longer than it runs: the lists and the nets are asked in batches of one command, and the files that differ there alone (`lb.py`, `net2.py`).

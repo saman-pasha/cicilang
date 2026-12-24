@@ -312,3 +312,10 @@ kind; };' and any braced list with it, a union's own enumeration, `using B::B;' 
 
 Nine nets stand as fixtures: names (`namesnet1.cpp', `namesnet2.cpp'), classes and operators (`classnet1.cpp', `classnet2.cpp'), templates (`tmplnet1.cpp'), objects'
 lives (`livesnet2.cpp'), access (`access4.cpp', `access5.cpp') and friends (`friendset1.cpp'); of the objects' lives none was wrong.
+
+Objects of static storage. `const S H::u[2] = {8, 9};' over a class with constructors was LLVM's error, and an instance's or an inline array of them, or one whose
+items the run time makes, was an undefined symbol; `static inline const D f = D(two());' too, a clause's variable bound by the clause before it. `B2 *p = &d;' at
+file scope over `struct D : B1, B2' held d's own address, and `p->j' printed 5 for 6; `extern int w[]; int w[] = {1, 2, 3};' and `int H::w[] = {1, 2, 3};' had sizeof 0;
+`T a[] = {1, 2, 3, 4};' in a template over a T of two members had four elements for two; main destroyed a D that nothing made where it read a static inline
+array of them. None of these said a word. `int z[2][2] = {{1, two()}, {two()}};' and `static int a[3] = {two(), i};' were `not lowered yet'. An array of addresses, `const
+char *n[2] = {a, b};', was made before main in the unit's order, where an initializer before it read null; it is data now, as clang's is.

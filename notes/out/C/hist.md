@@ -99,3 +99,13 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 **The reader gate.** A name that one library header defines and the next asks (C70) had no check that its broken copy failed: `k184d`.
 
 **The library's nodiscard in C++.** `v.empty();`, `std::max(1, 2);`, `s.substr(1);` said nothing, where clang++ says a word of each: the read of a library header notes its functions of `[[nodiscard]]` beside its summary, and a call thrown away asks them. Over libc++ 23 four files of 20, 19, 12 and 17 such statements have clang's words, line for line.
+
+**A class's object where C++ takes none (found by asking std::string's words).** `void f(S &)` took a const S, a temporary and an object of another class, a constructor `K(int &)` a 3 and a const int, and `if (v)`, `!v` and `bool b = v;` a class that converts to nothing, each built with no word, and the function wrote through the const object: of 1.6.195 too. And valid programs were refused or wrong: a class of `operator int()` or `operator int *()` as a condition was `LLVM: ir_parse_failed`, and a derived class's temporary called `f(const Base &)` beside `f(Base &&)`. A net of 35 one-statement programs over a class and 40 lines of constructions have clang++'s words and notes.
+
+**Two words left of 1.6.124.** The `warn_unused_result` of a parameter that is a pointer to a function is said at its call, and C's deprecated names of one statement in the order that they are written, `old = new1;` old's first.
+
+**A tag of a parameter list in a body.** `int g(struct S *p);` in a block, a function's type in a cast and `int h(enum { A } e)` say clang's -Wvisibility, and each such word stands among the unit's other words and errors, where they stood before all of them (since 1.6.196).
+
+**A function that two blocks declare.** Found beside it: `void a(void) { int g(int *p); } void b(void) { int g(long *p); }` built with no word, where C17 6.2.7/2 has one function; and a valid program was refused, `typedef long T; int g(int);` beside a body's `typedef int T; int g(T);`, `conflicting types for 'g'`, the file's typedef read for the block's.
+
+**A member of an anonymous record declared again.** Each has its note, the key is that of the record that stands in the owner, and a C++ struct whose anonymous struct holds another is asked: `struct P { struct { struct { int q; }; int b; }; int b; };` built.
