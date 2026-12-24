@@ -9921,7 +9921,7 @@ ir_dep_gdecl(_, Vs) :- ccl_lang(cpp), !, ( Vs = [var(G, _, _)|_], atom(G) -> tru
 ir_dep_gdecl(Base, Vs) :- ( Vs = [var(N, _, _)|_], atom(N) -> G = N ; G = none ), nb_setval('$ir_gname', G),   % a definition of the program's own header: its words the header's ('$ir_hfile'/2 by the name); a library's says none
     ( ir_dep_lib(G) -> true ; ir_dep_decl(Base, Vs, init) ).
 ir_dep_lib(N) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), ir_hdr_lib_path(P).
-ir_dep_address(F) :- catch(ccl_gdeclared(F, T), _, fail), nonvar(T), T = fn(_, _, _), ( ir_fn_result_quals(F, Q), memberchk(unavailable(L, M, B), Q) -> ir_warn(deprecated(B, una(M), L)) ; ir_deprecated_use(F, none, T) ), !, nb_getval('$ir_warnings', [w(_, P, LW)|_]), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-LW|FWs]).   % ... before which a run-time global's word of an earlier line goes (ir_warn_globals/4)
+ir_dep_address(F) :- catch(ccl_gdeclared(F, T), _, fail), nonvar(T), T = fn(_, _, _), ir_warn_mark(N0), ( ir_fn_result_quals(F, Q), memberchk(unavailable(L, M, B), Q) -> ir_warn(deprecated(B, una(M), L)) ; ir_deprecated_use(F, none, T) ), ir_warn_mark(N1), N1 > N0, !, nb_getval('$ir_warnings', [w(_, P, LW)|_]), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-LW|FWs]).   % ... before which a run-time global's word of an earlier line goes (ir_warn_globals/4)
 ir_dep_address(_).
 ir_dep_vars([], _, _, _).
 ir_dep_vars([var(N, T, Init)|Vs], Base, First, Mode) :-
