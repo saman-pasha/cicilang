@@ -4136,7 +4136,9 @@ ck_hs_owned(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_own_type(
 %% the pointer that it is reached from: an owner's path; the source of the borrow of a local pointer that the function gives one value, where that is an object, or such a pointer itself; else the local pointer, `q = q->next', whose places are others' after its next value (ck_hs_moved/3); the text of
 %% a pointer that another holds, no part of it written or handed on (ck_far_text/2); `$any' where none is certain
 ck_hs_root(Y0, St, R) :- ck_strip_casts(Y0, Y), ( ck_path(Y, K), ck_is_owner(St, K) -> R = K ; ck_path_root(Y, V), atom(V), ck_hs_from(Y, V, St, R0) -> R = R0 ; Y = addr(_), ck_borrows_from(Y, St, P), ck_hs_steady(P, St, R1) -> R = R1 ; R = '$any' ).
-ck_hs_from(id(V), V, St, R) :- !, ( ck_borrows_from(id(V), St, P), P \== V, ck_hs_once(V), ck_hs_steady(P, St, R0) -> R = R0 ; R = V ).
+ck_hs_from(id(V), V, St, R) :- !, ( ck_borrows_from(id(V), St, P), P \== V, ck_hs_once(V), ck_hs_same_type(V, P), ck_hs_steady(P, St, R0) -> R = R0 ; R = V ).
+%% ... of the struct that its source holds, points to or has as elements: `struct S *q = (struct S *)d;' reads another type's field, and `&t.in' one of a part
+ck_hs_same_type(V, P) :- ( atom(P), catch(ccl_type_of(id(P), T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T1), _, fail) -> ( ( T1 = ptr(_, T) ; T1 = arr(_, T) ) -> true ; T = T1 ), ck_tg_pointee(id(V), PT), ck_same_type(PT, T) ; true ).
 ck_hs_from(Y, V, St, R) :- ( ck_is_ref(V) ; ( Y = arrow(_, _) ; Y = member(_, _) ; Y = deref(_) ; Y = index(_, _) ), \+ ck_plain_reached(Y) ), !, ck_borrows_from(Y, St, P), ck_hs_steady(P, St, R).
 ck_hs_from(Y, _, _, R) :- ck_far_text(Y, R).
 %% a pointer that another pointer's object holds, and that is nobody's own
