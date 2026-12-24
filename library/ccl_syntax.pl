@@ -74,7 +74,7 @@
 
 %% the reader's version, part of the knowledge base's cache key: bump it when
 %% the grammar changes, so what an older grammar left partial is read again
-ccl_reader_version(336).   % 336 (1.6.215): a stage of the Not done work (HISTORY.md's 1.6.215 names each change of it), so what an older version kept is read and built again. 335 (1.6.211): library(ccl_alike)'s pass is off (ccl_alike_on/0), so what an older version kept of a program whose words it had changed is read and built again. 334 (1.6.209): C++'s array of an array type's call has the word of the value-initialized array first --. 333 (1.6.208): an enumeration that a type name defines is lifted once in its scope, an unnamed record of data alone has no twin, `typedef struct Y Y;' before the struct, C++'s offsetof keeps its member's name quiet, -E keeps its diagnostic pragmas --. 332 (1.6.207): the regressions that the gates found over 1.6.206 -- a class of several objects, a member's bound of a call, a scoped tag, a parameter of no type, a missing `;''s place --. 331 (1.6.204): a stage of the Not done work (HISTORY.md's 1.6.204 names each change of it), so what an older version kept is read and built again. 330 (1.6.203): a stage of the Not done work (HISTORY.md's 1.6.203 names each change of it), so what an older version kept is read and built again. 329 (1.6.202): a stage of the Not done work (HISTORY.md's 1.6.202 names each change of it), so what an older version kept is read and built again. 328 (1.6.201): a stage of the Not done work (HISTORY.md's 1.6.201 names each change of it), so what an older version kept is read and built again. 327 (1.6.200): a stage of the Not done work (HISTORY.md's 1.6.200 names each change of it), so what an older version kept is read and built again. 326 (1.6.199): a stage of the Not done work (HISTORY.md's 1.6.199 names each change of it), so what an older version kept is read and built again. 325 (1.6.198): a stage of the Not done work (HISTORY.md's 1.6.198 names each change of it), so what an older version kept is read and built again. 324 (1.6.197): a stage of the Not done work (HISTORY.md's 1.6.197 names each change of it), so what an older version kept is read and built again. 323 (1.6.196): a stage of the Not done work (HISTORY.md's 1.6.196 names each change of it), so what an older version kept is read and built again. 322 (1.6.195): the words of a C++ program's own file come to the parse in another form of the same meaning where a rule of library(ccl_alike) has one (ccl_alike_pass/2), so what an older version kept of them is other. 321 (1.6.194): a scoped enumeration's enumerators stand after every other entry of the enumerators' table (ccl_collect_spec/5), so a kept unit's and a summary's order is other. 320 (1.6.193): a file's key in the store and a summary's dep hold its text's fold beside its time (ccl_file_stamp/2), a unit names the files that its #embed reads and what its run looked for (pp_find_note/3), `__FILE__' of a file that -include names is the command's name (pp_file_shown/2), and a namespace's anonymous union's bit-field is a declaration of its own (ccl_anon_union/5), a union's anonymous struct is one member (ccl_union_anons/3), an enumeration of a type name declares its enumerators in C (ccl_type_name_enum/1) and an enumerator's initializer reads its own list first (ccl_enumerator//1), so a kept read is other. 319 (1.6.192): the store's rows, a summary and its deps name a file by itself and not by a path relative to the working directory (ccl_file_id/2), so what an older version kept under such a path is another file's. 318 (1.6.191): C++'s struct of no name and no declarator outside a class is refused (ccl_anon_union/5), so a kept read is other. 317 (1.6.190): the program's own header in C is read in its includer's scope where its read alone stops, is refused, is not read or names a typedef of its includer, at any depth (ccl_include_own/2, ccl_include_in_place/3, ccl_own_closure/2), a read that took one so is kept in no cache (ccl_placed_since/1), and a read thrown away takes its notes with it (ccl_read_try/1), and preprocessed where a header that it includes defines a macro that it names (ccl_nested_defines/2), and the configuration at its #include holds the includer's macros that the bodies of the macros that it names name, and a pasting macro's file's (pp_user_closure/4, pp_paste_family/3), so a kept read is other. 316 (1.6.189): a typedef's alignment that names the typedef is folded at its declaration (ccl_talign_self/3), an undeclared name in GCC's `aligned' is refused (ccl_undecl_attr/1), an own header's directives keep their own open conditionals and an #else or #elif after an #else is refused (pp_own_conds_end/1, pp_after_else/2), a nested run's #include of a header that the reader has open runs its directives alone, the configuration at an own header's #include keeps its open includers' guards (pp_open_guards/1), and a flattened read notes the file of its stop (ccl_flat_stop_note/4), so a kept read is other. 315 (1.6.188): a literal past 64 bits keeps its whole value in the native lexer, `0x' and its digits or a decimal one's digits, as the DCG's (ccl_lx_bigtext), where its high bits were lost, and the preprocessor's words of the file's text say clang's error of it (pp_big_past64/1), so a kept read's tokens and words are other. 314 (1.6.187): C's `_Alignof(T *)' is marked with its spelling (ccl_alignof_mark/2) and `_Alignof(N *)' of an undeclared N notes its GNU word (ccl_undecl_alignof/4), and the file's `#include <N>' of a file that only its directory holds reads N (pp_angle_beside/4), so a kept read holds other notes and items. 313 (1.6.186): a structured binding by value is the desugaring's, a binding by reference's names noted with their referenced types ('$bind_names'/2), and a range-based for's volatile binding read (ccl_range_decl//2), so a kept read holds other items. 312 (1.6.185): a folded constant's logical operators and C's `_Alignof' of an expression are notes of the read, l/5, a comparison in parentheses no comparison's (ccl_mark/2), a block's static initializer and a compound literal's fold noted (ccl_static_notes/3, ccl_complit_fold/2), an undeclared name under sizeof and alignof refused (ccl_undecl_operand/1), and `volatile auto [k, m]' read (ccl_bind_cv//2), so a kept read holds other notes and items. 311 (1.6.184): `#pragma message' and `#pragma GCC warning' are words of the file's run, and -E keeps a pragma's line (pp_pragma_texts/2, pp_pragma_raw/2), so a kept read's words are other. 310 (1.6.183): a unit keeps the bounds of C's arrays that fold and are no constant expression, its item '$gnu_folds' (ccl_fold_notes/2), and C's enumerator and _Static_assert over an undeclared name in an operand's type is refused (ccl_undecl_operand/1), so a kept read is other. 309 (1.6.182): a wide string's escape past 127 is its value's UTF-8 in the body, not its low byte (ccl_escape_codes//3, the native lexer's ccl_lx_string_k), a value past 2^21 seven bytes, the lead 254 (ccl_utf8_ext/4), and a wide character's value past a signed wchar_t's range is the wchar_t's (ccl_wchr_value/2), so a kept read is other. 308 (1.6.181): GCC's attributes before a declarator past the first are read, `int a, __attribute__((unused)) b;' (ccl_init_declarators//3), and C++'s deprecated note is kept on an object's declarator (ccl_dep_object/0), so a kept read holds it; the compiler's <stddef.h> names the target's wchar_t. 307 (1.6.179): C++'s `[[gnu::const]]' and `[[gnu::pure]]' are kept on the function, as C's are (ccl_skip_attr//0). 306 (1.6.178): -imacros's files change what a read defines, so a kept read is cold (pp_imacros/1). 305 (1.6.177): -nostdinc and its kin, -include's files and a directory named twice change what a read finds, so a kept read under the old path is cold (ccl_toolchain_dirs/1, pp_preincludes/2, ccl_dedup_dirs/3). 304 (1.6.176): #import an #include once, -iwithsysroot's, -iframeworkwithsysroot's, -iprefix's and $CPATH's directories, a Linux target's headers no Mac SDK's, and arm64e's macros, so a cached read under the old directories is cold (pp_hash_import/5, dr_sysroot_dir/2, ccl_sdk_dirs/1, pp_arm64e/0). 303 (1.6.175): -F's, -iframework's and a Darwin target's root's framework directories in the include path, a framework's home, and the version macros' major of 100 or more, written as clang writes it (ccl_dir_file/3, pp_apple_major/2). 302 (1.6.174): a Darwin target's headers are its root's -- -isysroot's, $SDKROOT's, --sysroot's -- and a Linux target's --sysroot's, and $SDKROOT's no Linux target's (ccl_root/1, ccl_sdk_dirs/1), and an x86 device's triple is its simulator's, so a cached read under the old directories is cold
+ccl_reader_version(338).   % 338 (1.6.217): a stage of the Not done work (HISTORY.md's 1.6.217 names each change of it), so what an older version kept is read and built again. 337 (1.6.216): a stage of the Not done work (HISTORY.md's 1.6.216 names each change of it), so what an older version kept is read and built again. 336 (1.6.215): a stage of the Not done work (HISTORY.md's 1.6.215 names each change of it), so what an older version kept is read and built again. 335 (1.6.211): library(ccl_alike)'s pass is off (ccl_alike_on/0), so what an older version kept of a program whose words it had changed is read and built again. 334 (1.6.209): C++'s array of an array type's call has the word of the value-initialized array first --. 333 (1.6.208): an enumeration that a type name defines is lifted once in its scope, an unnamed record of data alone has no twin, `typedef struct Y Y;' before the struct, C++'s offsetof keeps its member's name quiet, -E keeps its diagnostic pragmas --. 332 (1.6.207): the regressions that the gates found over 1.6.206 -- a class of several objects, a member's bound of a call, a scoped tag, a parameter of no type, a missing `;''s place --. 331 (1.6.204): a stage of the Not done work (HISTORY.md's 1.6.204 names each change of it), so what an older version kept is read and built again. 330 (1.6.203): a stage of the Not done work (HISTORY.md's 1.6.203 names each change of it), so what an older version kept is read and built again. 329 (1.6.202): a stage of the Not done work (HISTORY.md's 1.6.202 names each change of it), so what an older version kept is read and built again. 328 (1.6.201): a stage of the Not done work (HISTORY.md's 1.6.201 names each change of it), so what an older version kept is read and built again. 327 (1.6.200): a stage of the Not done work (HISTORY.md's 1.6.200 names each change of it), so what an older version kept is read and built again. 326 (1.6.199): a stage of the Not done work (HISTORY.md's 1.6.199 names each change of it), so what an older version kept is read and built again. 325 (1.6.198): a stage of the Not done work (HISTORY.md's 1.6.198 names each change of it), so what an older version kept is read and built again. 324 (1.6.197): a stage of the Not done work (HISTORY.md's 1.6.197 names each change of it), so what an older version kept is read and built again. 323 (1.6.196): a stage of the Not done work (HISTORY.md's 1.6.196 names each change of it), so what an older version kept is read and built again. 322 (1.6.195): the words of a C++ program's own file come to the parse in another form of the same meaning where a rule of library(ccl_alike) has one (ccl_alike_pass/2), so what an older version kept of them is other. 321 (1.6.194): a scoped enumeration's enumerators stand after every other entry of the enumerators' table (ccl_collect_spec/5), so a kept unit's and a summary's order is other. 320 (1.6.193): a file's key in the store and a summary's dep hold its text's fold beside its time (ccl_file_stamp/2), a unit names the files that its #embed reads and what its run looked for (pp_find_note/3), `__FILE__' of a file that -include names is the command's name (pp_file_shown/2), and a namespace's anonymous union's bit-field is a declaration of its own (ccl_anon_union/5), a union's anonymous struct is one member (ccl_union_anons/3), an enumeration of a type name declares its enumerators in C (ccl_type_name_enum/1) and an enumerator's initializer reads its own list first (ccl_enumerator//1), so a kept read is other. 319 (1.6.192): the store's rows, a summary and its deps name a file by itself and not by a path relative to the working directory (ccl_file_id/2), so what an older version kept under such a path is another file's. 318 (1.6.191): C++'s struct of no name and no declarator outside a class is refused (ccl_anon_union/5), so a kept read is other. 317 (1.6.190): the program's own header in C is read in its includer's scope where its read alone stops, is refused, is not read or names a typedef of its includer, at any depth (ccl_include_own/2, ccl_include_in_place/3, ccl_own_closure/2), a read that took one so is kept in no cache (ccl_placed_since/1), and a read thrown away takes its notes with it (ccl_read_try/1), and preprocessed where a header that it includes defines a macro that it names (ccl_nested_defines/2), and the configuration at its #include holds the includer's macros that the bodies of the macros that it names name, and a pasting macro's file's (pp_user_closure/4, pp_paste_family/3), so a kept read is other. 316 (1.6.189): a typedef's alignment that names the typedef is folded at its declaration (ccl_talign_self/3), an undeclared name in GCC's `aligned' is refused (ccl_undecl_attr/1), an own header's directives keep their own open conditionals and an #else or #elif after an #else is refused (pp_own_conds_end/1, pp_after_else/2), a nested run's #include of a header that the reader has open runs its directives alone, the configuration at an own header's #include keeps its open includers' guards (pp_open_guards/1), and a flattened read notes the file of its stop (ccl_flat_stop_note/4), so a kept read is other. 315 (1.6.188): a literal past 64 bits keeps its whole value in the native lexer, `0x' and its digits or a decimal one's digits, as the DCG's (ccl_lx_bigtext), where its high bits were lost, and the preprocessor's words of the file's text say clang's error of it (pp_big_past64/1), so a kept read's tokens and words are other. 314 (1.6.187): C's `_Alignof(T *)' is marked with its spelling (ccl_alignof_mark/2) and `_Alignof(N *)' of an undeclared N notes its GNU word (ccl_undecl_alignof/4), and the file's `#include <N>' of a file that only its directory holds reads N (pp_angle_beside/4), so a kept read holds other notes and items. 313 (1.6.186): a structured binding by value is the desugaring's, a binding by reference's names noted with their referenced types ('$bind_names'/2), and a range-based for's volatile binding read (ccl_range_decl//2), so a kept read holds other items. 312 (1.6.185): a folded constant's logical operators and C's `_Alignof' of an expression are notes of the read, l/5, a comparison in parentheses no comparison's (ccl_mark/2), a block's static initializer and a compound literal's fold noted (ccl_static_notes/3, ccl_complit_fold/2), an undeclared name under sizeof and alignof refused (ccl_undecl_operand/1), and `volatile auto [k, m]' read (ccl_bind_cv//2), so a kept read holds other notes and items. 311 (1.6.184): `#pragma message' and `#pragma GCC warning' are words of the file's run, and -E keeps a pragma's line (pp_pragma_texts/2, pp_pragma_raw/2), so a kept read's words are other. 310 (1.6.183): a unit keeps the bounds of C's arrays that fold and are no constant expression, its item '$gnu_folds' (ccl_fold_notes/2), and C's enumerator and _Static_assert over an undeclared name in an operand's type is refused (ccl_undecl_operand/1), so a kept read is other. 309 (1.6.182): a wide string's escape past 127 is its value's UTF-8 in the body, not its low byte (ccl_escape_codes//3, the native lexer's ccl_lx_string_k), a value past 2^21 seven bytes, the lead 254 (ccl_utf8_ext/4), and a wide character's value past a signed wchar_t's range is the wchar_t's (ccl_wchr_value/2), so a kept read is other. 308 (1.6.181): GCC's attributes before a declarator past the first are read, `int a, __attribute__((unused)) b;' (ccl_init_declarators//3), and C++'s deprecated note is kept on an object's declarator (ccl_dep_object/0), so a kept read holds it; the compiler's <stddef.h> names the target's wchar_t. 307 (1.6.179): C++'s `[[gnu::const]]' and `[[gnu::pure]]' are kept on the function, as C's are (ccl_skip_attr//0). 306 (1.6.178): -imacros's files change what a read defines, so a kept read is cold (pp_imacros/1). 305 (1.6.177): -nostdinc and its kin, -include's files and a directory named twice change what a read finds, so a kept read under the old path is cold (ccl_toolchain_dirs/1, pp_preincludes/2, ccl_dedup_dirs/3). 304 (1.6.176): #import an #include once, -iwithsysroot's, -iframeworkwithsysroot's, -iprefix's and $CPATH's directories, a Linux target's headers no Mac SDK's, and arm64e's macros, so a cached read under the old directories is cold (pp_hash_import/5, dr_sysroot_dir/2, ccl_sdk_dirs/1, pp_arm64e/0). 303 (1.6.175): -F's, -iframework's and a Darwin target's root's framework directories in the include path, a framework's home, and the version macros' major of 100 or more, written as clang writes it (ccl_dir_file/3, pp_apple_major/2). 302 (1.6.174): a Darwin target's headers are its root's -- -isysroot's, $SDKROOT's, --sysroot's -- and a Linux target's --sysroot's, and $SDKROOT's no Linux target's (ccl_root/1, ccl_sdk_dirs/1), and an x86 device's triple is its simulator's, so a cached read under the old directories is cold
 %% ccl_reader_version(301).   % 301 (1.6.173): a `darwin' triple over $SDKROOT's macOS SDK predefines the SDK's version (pp_macos_version/3, pp_sdk_macos/1), so a cached read of a library header under it differs; the library headers' files of a run are named (pp_header_files/1)
 %% ccl_reader_version(300).   % 300 (1.6.172): a qualified name of the global namespace or of a namespace is noted where nothing declares its name yet (ccl_use_qual/2), refused at the file's end where a later declaration of the very scope names it, and a qualified call notes the declarations that it saw (ccl_use_call/4)
 %% ccl_reader_version(299).   % 299 (1.6.171): a parameter of function type is read as the pointer to the function, a typedef of a function type too (ccl_param_adjust/2), and a parenthesized type's name in a parameter begins a function's parameters; two declarations of a function compare their parameters' adjusted types (ccl_redef_adjust/2) -- a kept read of a unit with such a parameter holds the function type, and one that the redeclaration refused holds a partial read
@@ -1087,7 +1087,7 @@ ccl_note_items([I|Is]) :- ccl_note_item(I), ccl_note_items(Is).
 %% declared or looked up must not copy them (the check declared 250 locals
 %% and asked 600 names of the B-tree: 0.14 ms each)
 ccl_declare(N, T) :- ccl_kept_proto(N, T), !.
-ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_lib_over(N), ccl_gdeclare([N-T]), ccl_prog_note(N) ; true ).
+ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_lib_over(N), ccl_gdeclare([N-T]), ccl_prog_note(N), ( T = fn(RT, _, _) -> ccl_ns_fn_note(N, RT) ; true ) ; N = operator(Op), ccl_lang(cpp), ccl_inst_any -> nb_getval('$ccl_instances', Is), nb_setval('$ccl_instances', [op(Op, T)|Is]) ; true ).   % a free operator beside the unit's instances (1.6.214, ccl_iop_program/3)
 %% ... a name of C's file scope that the program's file declares after a library header did (ccl_redef_storage/5's question)
 ccl_lib_over(N) :- ( ccl_lang(c), ccl_prog_text, \+ ccl_nm_get('$ccl_prog_names', N, _), ccl_tab_find('$ccl_gscope', N, _) -> ccl_nm_put('$ccl_prog_over', N, yes) ; true ).
 %% A FUNCTION DECLARED AGAIN WITH NO PROTOTYPE KEEPS THE PROTOTYPE BEFORE IT (C17 6.2.7/3, the composite type; 0.302):
@@ -1218,7 +1218,7 @@ ccl_gdeclare_recheck([N-_|Ds]) :- ( atom(N), ccl_nm_get('$ccl_g:', N, _) -> ccl_
 %% a list of declarations into the innermost frame -- the file scope's when no frame is open
 ccl_scope_add(Ds) :- ( ccl_in_block -> ccl_fr_adds('$ccl_scope', Ds) ; ccl_gdeclare(Ds) ).
 ccl_note_typedef(N, T) :- ccl_tab_add('$ccl_typedefs', [N-T]), ccl_tables_changed.
-ccl_note_tag(Tag, Ms0) :- ( ccl_lang(cpp) -> ccl_slim_members(Ms0, Ms) ; Ms = Ms0 ),     % C++: a class's tag without its bodies -- the table is copied whole at every lookup, and cocolog reclaims nothing
+ccl_note_tag(Tag, Ms0) :- ccl_ns_type_note(Tag), ( ccl_lang(cpp) -> ccl_slim_members(Ms0, Ms) ; Ms = Ms0 ),     % C++: a class's tag without its bodies -- the table is copied whole at every lookup, and cocolog reclaims nothing
     ccl_tab_add('$ccl_tags', [Tag-Ms]), ccl_tables_changed.
 %% a class's members with the bodies dropped: what the tables need (the shapes, the data members, the typedefs)
 ccl_slim_members(none, none) :- !.
@@ -2318,7 +2318,7 @@ ccl_declare_vars([]).
 ccl_declare_vars([var(N, _, _)|Ds]) :- \+ atom(N), !, ccl_declare_vars(Ds).
 ccl_declare_vars([var(_, fn(_, _, _), delete)|Ds]) :- !, ccl_declare_vars(Ds).   % a deleted function types no call of its name (0.201), as the bulk noter has it (ccl_collect_vars/7)
 ccl_declare_vars([var(_, fn(_, _, _), deleted(_))|Ds]) :- !, ccl_declare_vars(Ds).   % ... and one deleted with its reason (0.257)
-ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ccl_declare_vars(Ds).
+ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ( ccl_in_block -> true ; T = fn(_, _, _) -> true ; ccl_ns_fn_note(N, T) ), ccl_declare_vars(Ds).
 %% A C++ BLOCK'S STATIC OBJECT IS MARKED IN ITS FRAME (1.6.132), as the desugaring marks it in its own (0.197): `'$sl'(N)' beside
 %% the name, which a lambda's capture list asks (ccl_lambda_capture_fault/3). The innermost frame that declares the name says
 %% whether it is the static one (ccl_static_local/2)
@@ -2326,7 +2326,7 @@ ccl_note_static_locals(S, Ds) :- ( S == static, ccl_lang(cpp) -> forall(( member
 ccl_static_local(N) :- ccl_static_local(N, _).
 ccl_static_local(N, F) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ccl_fr_in(F, '$sl'(N), _).
 ccl_note_typedefs([]).
-ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T), ccl_typedef_enum(N, T), ccl_note_typedefs(Ds).
+ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T), ccl_ns_type_note(N), ccl_ns_alias_note(N, T), ccl_typedef_enum(N, T), ccl_note_typedefs(Ds).
 %% a C++ array object of no bound and no initializer (1.6.196; [dcl.array]/4, [basic.def.odr]/1): `int a[];' at file scope was an array of no element
 ccl_unsized_vars(Ds, Sto, L) :- ( \+ memberchk(Sto, [extern, typedef]), \+ nb_current('$ccl_linkage_one', yes), \+ nb_current('$ccl_lib_unit', yes), member(var(N, T0, none), Ds), atom(N), ccl_open_array(T0, sized, arr(none, E)), \+ ( compound(E), E = arr(none, _) ) -> ccl_here(F, _), ccl_refuse_on(F, L, ['definition of variable with array type needs an explicit size or an initializer']) ; true ).
 %% a typedef has no initializer (1.6.196; C17 6.7/1's grammar for an object, [dcl.typedef]/1): `typedef int T = 3;' was taken
@@ -2381,10 +2381,10 @@ ccl_note_tags(fn(R, Ps, _)) :- !, ccl_note_tags(R), ccl_note_params(Ps).
 ccl_note_tags(_).
 ccl_note_specs([]).
 ccl_note_specs([S|Ss]) :- ccl_note_spec(S), ccl_note_specs(Ss).
-ccl_note_spec(struct(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
+ccl_note_spec(struct(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms), ccl_drop_due(Tag, Ms) ), ccl_note_members(Ms).
 ccl_note_spec(union(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; ccl_union_tag_ms(Ms, Ms1), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
 ccl_note_spec(enum(Tag, Es)) :- Es \== none, !, b_setval('$ccl_enum_open', []), ( Tag == anon -> true ; ccl_note_tag(Tag, Es) ), ccl_declare_enumerators(Tag, Es).
-ccl_note_spec(class(_, Tag, Bs, Ms)) :- !, ( Bs = [_|_], atom(Tag), \+ nb_current('$ccl_lib_unit', yes) -> ( nb_current('$ccl_based', B0) -> true ; B0 = [] ), nb_setval('$ccl_based', [Tag|B0]) ; true ), ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
+ccl_note_spec(class(_, Tag, Bs, Ms)) :- !, ( Bs = [_|_], atom(Tag), \+ nb_current('$ccl_lib_unit', yes) -> ccl_promote_bases(Bs), ( nb_current('$ccl_based', B0) -> true ; B0 = [] ), nb_setval('$ccl_based', [Tag|B0]) ; true ), ( Tag == anon -> true ; \+ atom(Tag) -> true ; ( Bs \== [], ccl_inst_any, ccl_held_members(Bs, Ms, Ms1) -> true ; Ms1 = Ms ), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
 ccl_note_spec(enum_class(Tag, Es)) :- Es \== none, !, ccl_note_tag(Tag, Es), ccl_declare_enumerators(Es, 0, none, Tag),   % a scoped enum, marked (0.127)
     findall(K, ( member(enumerator(N, _), Es), member(K, [N, '$t'(N)]) ), Ks0), reverse(Ks0, Ks), ccl_scoped_take(Ks, New), !, ccl_scoped_kept(New, New1), ccl_tab_add_last('$ccl_enums', New1), ( atom(Tag) -> ccl_tab_add_last('$ccl_enums', ['$s'(Tag)-1]) ; true ).   % ... and after the others, as the bulk noter has it (1.6.194)
 ccl_note_spec(_).
@@ -2439,13 +2439,17 @@ ccl_macro_name(N) :- nb_getval('$ccl_macros', Ms), memberchk(macro(N, _, _), Ms)
 %% what a macro produced can say so (the driver's `note: expanded from macro').
 ccl_expand_macro(N, As, R) :-
     nb_getval('$ccl_macros', Ms), length(As, K), K1 is K + 1,
-    ( memberchk(macro(N, P, K1), Ms) -> append(As, [R0], Args), G =.. [P|Args] ; memberchk(macro(N, P, dcg), Ms), G = phrase(N1, As), N1 =.. [P, R0] ),
+    ( memberchk(macro(N, P, K1), Ms) -> append(As, [R0a], Args), G =.. [P|Args] ; memberchk(macro(N, P, dcg), Ms), G = phrase(N1, As), N1 =.. [P, R0a] ),
     ccl_here(File, L), ccl_macro_file(P, MF), ccl_noted_args(As, Bs),
     (   catch(G, E, ( ccl_macro_ball(E) -> throw(E) ; throw(error(macro_error(N, Bs, E), here(File, L, in_macro(P, MF)))) ))
-    ->  ccl_unread_back(N, As, R0, File, L),
+    ->  ccl_unread_back(N, As, R0a, File, L), ccl_lit_back(As, R0a, R0),
         ( is_list(R0) -> ccl_add_lines(L, '$splice'(R0), R) ; ccl_add_lines(L, R0, R) ),
         ccl_note_expansion(L, N, Bs)
     ;   throw(error(macro_failed(N, Bs), here(File, L, in_macro(P, MF)))) ).
+%% A LITERAL THAT THE MACRO WROTE BACK AS IT WAS HANDED IT, AT NO PLACE THAT GIVES A TYPE, is its own type's value (1.6.214), as
+%% at `:='; a macro that reads its items reads them still
+ccl_lit_back(As, R0, R) :- member(A, As), ccl_lit_held(A), \+ \+ ( ccl_range_sub(X, R0), X == A ), !, ccl_lit_resolve(A, none, V), ccl_term_subst(A, V, R0, R1), ccl_lit_back(As, R1, R).
+ccl_lit_back(_, R, R).
 %% a ball that already says where it was thrown, passed on as it is: a macro's own message (ccl_macro_error/1), and the
 %% error or the failure of a macro that a C text which this macro read called (0.260): that report is the nearer one
 ccl_macro_ball(error(macro_error(_, here(_, _)), _)).
@@ -2468,8 +2472,25 @@ ccl_call_or_macro(id(N), As, R) :- length(As, K), ccl_is_macro(N, K), \+ ccl_pro
         ;   catch(ccl_expand_macro(N, As, R), E, ( ( E = error(macro_error(W, here(_, _)), _), ( W = cannot_format(_) ; W = cannot_clone(_) ) ; E = error(macro_failed(_, _), _) ) -> R = call(id(N), As) ; throw(E) )) )   % A TEMPLATE'S CALL OVER A DEPENDENT ARGUMENT IS THE INSTANCE'S (1.6.196; [temp.dep.candidate]/1): `template <class T> void show(T t) { println("{}", t); }' was `macro: cannot_format(id(t))' where the template is never instantiated and where the argument's namespace has a println, each valid C++; at the instance it is that println, or a name that nothing declares
     ;   memberchk(N, [format, print, println, clone]), nb_current('$ccl_macro_late', _) -> catch(ccl_expand_macro(N, As, R), E, ( ccl_macro_refused(E) -> nb_getval('$ccl_macro_late', Ls), nb_setval('$ccl_macro_late', [late(N, E)|Ls]), R = call(id(N), As) ; throw(E) ))   % ... AND A CALL THAT THE MACRO DOES NOT TAKE IS THE PROGRAM'S OWN FUNCTION'S WHERE A LATER LINE DECLARES IT (1.6.196): `format(1)' before `static int format(int)' was `macro 'format' failed', and is clang's `use of undeclared identifier 'format''; the macro's words are said at the file's end where nothing declares the name (ccl_macro_late_check/0)
     ;   ccl_expand_macro(N, As, R) ).
+%% C++'s `string("abc")' over a typedef of an instance's type (1.6.214): the functional form, as `optional<int>(5)' is
+ccl_call_or_macro(id(N), As, E) :- As = [_|_], ccl_lang(cpp), ccl_inst_any, atom(N), catch(ccl_typedef_of(N, _), _, fail), T = base([], [typedef(N)]), ccl_iop_inst_type(T, TN), \+ ( As = [A|_], ccl_iop_inst(A, AN), AN \== TN, atomic_list_concat([AN, '_', N], F), ccl_iop_declared(F, _) ), ccl_ctor_value(T, TN, As, E), !.   % ... but the call by name of its first operand's own function, `any(bits)' over a bitset beside an `any<>', which was `any's (1.6.214)
+%% C++'S `visit(f, v)' OF A CALLABLE (1.6.214; [variant.visit]): a lambda or an object with an operator() called over the
+%% alternative that the variant holds, by its place -- one variant, whose calls give one type
+ccl_call_or_macro(id(visit), [F, V], R) :- ccl_lang(cpp), ccl_inst_any, \+ catch(ccl_declared(visit, _), _, fail), ccl_iop_inst(V, N), ccl_iop_lvalue(V), \+ ccl_range_effects(V), ccl_iop_type_of(V, VT0), ( VT0 = ref(_, VT) -> true ; VT = VT0 ), ccl_inst_args(VT, variant, Ts), !,
+    ( F = id(_) -> G = F, Ds = [] ; ccl_gensym('$vis', GN), G = id(GN), Ds = [declaration(0, none, base([], [auto]), [var(GN, base([], [auto]), F)])] ), length(Ts, K), ccl_visit_calls(0, K, N, V, G, E),
+    ( Ds == [] -> R = E ; append(Ds, [expr(0, E)], Is), R = stmt_expr(block(Is)) ).
+ccl_call_or_macro(id(N), [A0|As], R) :- ccl_lit_held(A0), \+ catch(ccl_declared(N, _), _, fail), !, ccl_lit_resolve(A0, none, A), ccl_call_or_macro(id(N), [A|As], R).   % a literal is a call by name's object (1.6.214): `len([int; 3, 4])'
+ccl_call_or_macro(id(N), As, R) :- ccl_tt_call(N, [], As, R), !.   % a function template over an instance's type (1.6.214)
+ccl_call_or_macro(scoped(P, N), As, R) :- ccl_tt_scoped(scoped(P, N), [], As, R), !.
 ccl_call_or_macro(id(N), [A|As], R) :- ccl_inst_ensure(N), \+ ccl_inst_made(N), ccl_inst_call(N, A, As, R), !.   % an instance's function by its own name (0.274); by its full name it is a plain call
-ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N) ; true ), ccl_lit_args(F, As, Bs).
+ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N), ccl_undecl_call(N, As) ; true ), ccl_lit_args(F, As, Bs).
+ccl_visit_calls(I, K, N, V, G, E) :- atomic_list_concat([N, '_get_', I], F), ccl_iop_declared(F, _), C = call(G, [deref(call(id(F), [addr(V)]))]), I1 is I + 1,
+    ( I1 =:= K -> E = C ; atom_concat(N, '_index', FI), ccl_iop_declared(FI, _), E = cond(bin('==', call(id(FI), [addr(V)]), int(I)), C, E1), ccl_visit_calls(I1, K, N, V, G, E1) ).
+%% A CALL OVER AN INSTANCE'S OBJECT OF A NAME THAT NOTHING DECLARES, IN C++ (1.6.214): clang++'s word at the call -- the
+%% desugaring's came after the check's, and `push_front(v, 3); len(v)' was `use after move' at the second line, no word of the
+%% first. A class's body, a template's and a unit with a using-directive keep the desugaring's lookup
+ccl_undecl_call(N, As) :- ( ccl_lang(cpp), atom(N), As = [A|_], ccl_inst_any, \+ ( nb_current('$ccl_cls_body', [B|_]), B \== none ), \+ nb_current('$ccl_prog_using', yes), \+ ccl_use_in_tmpl, \+ sub_atom(N, 0, _, _, '__'),
+      ccl_iop_inst(A, _), \+ catch(ccl_declared(N, _), _, fail), \+ catch(ccl_typedef_of(N, _), _, fail), \+ catch(ccl_tag(N, _), _, fail), \+ ccl_known_template(N), \+ ccl_macro_name(N) -> ccl_refuse(['use of undeclared identifier \'', N, '\'']) ; true ).
 %% A NAME THAT THE PROGRAM DECLARES IS NO MACRO'S (1.6.2; the review of 1.1.3 to 1.6.0, its first item): a macro file's
 %% macro -- ccllib's `hash' and `less', a `.pl' of the program's own -- is a name of that file, as C++'s std::hash is
 %% std's, and C++ calls the program's own `hash' where the program declares one. Through 1.6.0 `static unsigned
@@ -3138,7 +3159,7 @@ ccl_unread_macro(N) :- atom(N), nb_getval('$ccl_macros', Ms), memberchk(unread(N
 ccl_unread_call(N, Off, As, S0, S) :- ccl_unread_ahead(N, Off, S0, Parts, Is, Close, S), !, ccl_unread_read(Parts, Off, Is, As), ccl_far(Close).
 ccl_unread_ahead(N, Off, [tok(p, '(', _)|T], Parts, Is, Close, S) :-
     ccl_unread_macro(N), \+ ccl_prog_named(N), ccl_unread_split(T, Parts, Close, S), length(Parts, K), K1 is K + Off + 1,
-    nb_getval('$ccl_macros', Ms), memberchk(unread(N, K1, Is), Ms), !.
+    nb_getval('$ccl_macros', Ms), ( memberchk(unread(N, K1, Is), Ms) -> true ; memberchk(unread(N, dcg, Is), Ms) ), !.   % ... or a DCG macro's places (1.6.214)
 ccl_unread_split([tok(p, ')', L)|S], [], L, S) :- !.
 ccl_unread_split(T, [P|Ps], L, S) :- ccl_unread_part(T, 0, P, T1), ccl_unread_more(T1, Ps, L, S).
 ccl_unread_more([tok(p, ',', _)|T], [P|Ps], L, S) :- !, ccl_unread_part(T, 0, P, T1), ccl_unread_more(T1, Ps, L, S).
@@ -3155,7 +3176,13 @@ ccl_unread_angle(N) :- ( ccl_lang(cpp) -> ccl_known_template(N) ; ccl_type_macro
 ccl_unread_targs([tok(p, '<', L)|T], D, [tok(p, '<', L)|P], R) :- !, D1 is D + 1, ccl_unread_targs(T, D1, P, R).
 ccl_unread_targs([tok(p, '>', L)|T], D, [tok(p, '>', L)|P], R) :- !, D1 is D - 1, ( D1 =:= 0 -> P = [], R = T ; ccl_unread_targs(T, D1, P, R) ).
 ccl_unread_targs([tok(p, '>>', L)|T], D, [tok(p, '>>', L)|P], R) :- D >= 2, !, D1 is D - 2, ( D1 =:= 0 -> P = [], R = T ; ccl_unread_targs(T, D1, P, R) ).
+ccl_unread_targs([tok(p, V, L)|T], D, [tok(p, V, L)|P], R) :- memberchk(V, ['(', '[', '{']), !,   % A BRACKET IN THE LIST IS KEPT WHOLE (1.6.214): the `>' of `ar<int, (3 > 2) + 3>' closes no list
+    ccl_unread_group(T, 0, P1, T1), append(P1, P2, P), ccl_unread_targs(T1, D, P2, R).
 ccl_unread_targs([X|T], D, [X|P], R) :- ccl_unread_targs(T, D, P, R).
+%% the tokens to the bracket that closes one already passed, that bracket with them
+ccl_unread_group([tok(p, V, L)|T], D, [tok(p, V, L)|P], R) :- memberchk(V, [')', ']', '}']), !, ( D =:= 0 -> P = [], R = T ; D1 is D - 1, ccl_unread_group(T, D1, P, R) ).
+ccl_unread_group([tok(p, V, L)|T], D, [tok(p, V, L)|P], R) :- memberchk(V, ['(', '[', '{']), !, D1 is D + 1, ccl_unread_group(T, D1, P, R).
+ccl_unread_group([X|T], D, [X|P], R) :- ccl_unread_group(T, D, P, R).
 %% the arguments: a marked place unread(Tokens), each other one read as an assignment expression, as ccl_args//1 reads it
 ccl_unread_read(Parts, Off, Is, As) :- ccl_unread_read_(Parts, 1, Off, Is, As).
 ccl_unread_read_([], _, _, _, []).
@@ -3165,7 +3192,7 @@ ccl_unread_read_([P|Ps], I, Off, Is, [A|As]) :-
 ccl_macro_args(N, Off, As) --> ccl_unread_call(N, Off, As), !.
 ccl_macro_args(_, _, As) --> ccl_p('('), ccl_args(As), ccl_p(')').
 %% a macro that took an argument unread gives back none unread: a C text reads it
-ccl_unread_back(N, As, R0, File, L) :- memberchk(unread(_), As), ccl_holds_unread(R0), !,
+ccl_unread_back(N, _, R0, File, L) :- ccl_holds_unread(R0), !,   % ... a DCG's result that is one too (1.6.214): `rep(unread(B)) --> [B].' was the desugaring's `not lowered yet: expr(unread(...))'
     atomic_list_concat(['the macro ', N, ' gives back an argument that it took unread: a C text reads it, `@x'' with x = the argument'], M),
     throw(error(macro_error(M, here(File, L)), _)).
 ccl_unread_back(_, _, _, _, _).
@@ -3185,6 +3212,7 @@ ccl_toks_tight(_, tok(p, P, _)) :- memberchk(P, [')', ']', ',', ';', '.', '->'])
 ccl_toks_tight(tok(id, _, _), tok(p, P, _)) :- memberchk(P, ['(', '[', '++', '--']), !.
 ccl_toks_tight(tok(p, P0, _), tok(p, P, _)) :- memberchk(P0, [')', ']']), memberchk(P, ['(', '[']).
 ccl_stmt_of(L, E, S) :- ccl_is_stmt(E), !, ccl_add_lines(L, E, S).
+ccl_stmt_of(L, E, expr(L, X)) :- E = call(F, _), ( F = member(_, _) ; F = arrow(_, _) ; F = scoped(_, _) ), ccl_lang(cpp), ccl_inst_any, ccl_itmp_base(E, '$itmp'(T, _)), !, X = '$itmp_drop'(T, E).   % a member function's value thrown away, whose object has a type here and none after the body (1.6.214)
 ccl_stmt_of(L, E, expr(L, E)).
 ccl_is_stmt('$splice'(_)).
 ccl_is_stmt(T) :- functor(T, F, _), memberchk(F, [block, if, while, do, for, return, break, continue, goto, switch, case, default, label, empty, declaration, typedef, declare, defer]).
@@ -3291,7 +3319,7 @@ ccl_ctext_read(Kind, Cs, L, Stands, Out) :-
     ccl_use_quiet(Q), ( nb_current('$ccl_in_ctext', C0) -> true ; C0 = no ), b_setval('$ccl_in_ctext', yes),   % a macro's C text, whose `_Bool' C++ takes (ccl_specs/10)
     ( catch(ccl_tokens(Cs, Ts0, R), _, fail) -> true ; R = Cs ),
     ( R == [] -> true ; ( ccl_line_of(Cs, R, TL0) -> true ; TL0 = 1 ), ccl_ctext_fail(['C text: the text does not lex (its line ', TL0, ')']) ),
-    ccl_ctext_at(Ts0, L, Ts1), ccl_ctext_unread(Ts1, Stands, Ts),
+    ccl_ctext_at(Ts0, L, Ts1), ccl_ctext_macros(Ts1, Ts2), ccl_ctext_unread(Ts2, Stands, Ts),
     ( Kind == items -> nb_setval('$ccl_scope', []) ; true ),
     ccl_ctext_open(Stands), nb_setval('$ccl_far', 0),
     (   ccl_ctext_parse(Kind, Ts, Out0) -> Out = Out0
@@ -3302,6 +3330,19 @@ ccl_ctext_read(Kind, Cs, L, Stands, Out) :-
         ;   ccl_ctext_fail(['C text: the text does not read as ', KW, ' (its line ', TL, ')']) ) ),
     b_setval('$ccl_use_off', o(Q)), b_setval('$ccl_in_ctext', C0).
 ccl_ctext_fail(Parts) :- atomic_list_concat(Parts, M), ccl_ctext_error(M).
+%% A MACRO'S NAME IN A C TEXT (1.6.214): `NULL', `EOF', `INT_MAX', `errno', and a macro of the program -- each was `use of
+%% undeclared identifier', since a text is read after the preprocessor. A name of the unit's macros is expanded there with its
+%% call where it is no name of the text's own: one with no lower-case letter, or one of the C library's lower-case object
+%% macros. A text's other names stay its own, whatever the program defines -- `#define len 3' changes no module's text
+ccl_ctext_macros(Ts0, Ts) :- ( member(tok(id, N, _), Ts0), ccl_ctext_macro(N) -> ccl_ctext_expand(Ts0, Ts) ; Ts = Ts0 ).
+ccl_ctext_macro(N) :- atom(N), ( memberchk(N, [errno, stdin, stdout, stderr]) -> true ; atom_length(N, K), K > 1, atom_codes(N, Cs), \+ ( member(C, Cs), C >= 0'a, C =< 0'z ), member(C1, Cs), C1 >= 0'A, C1 =< 0'Z ), catch(pp_macro(N, _, _), _, fail), !.
+ccl_ctext_expand([], []).
+ccl_ctext_expand([tok(id, N, L)|Ts0], Ts) :- ccl_ctext_macro(N), pp_macro(N, Ps, _), !,
+    ( is_list(Ps), Ts0 = [tok(p, '(', L1)|T1], ccl_unread_group(T1, 0, As, T2) -> Call = [tok(id, N, L), tok(p, '(', L1)|As], Rest = T2 ; Call = [tok(id, N, L)], Rest = Ts0 ),
+    ( catch(( pp_expand_all(Call, X0), ccl_ctext_norm(X0, X) ), _, fail) -> true ; X = Call ), ccl_ctext_at(X, L, X1), append(X1, Ts1, Ts), ccl_ctext_expand(Rest, Ts1).
+ccl_ctext_expand([T|Ts0], [T|Ts]) :- ccl_ctext_expand(Ts0, Ts).
+ccl_ctext_norm([], []).
+ccl_ctext_norm([T0|Ts0], [T|Ts]) :- ( pp_norm(T0, T) -> true ; T = T0 ), ccl_ctext_norm(Ts0, Ts).
 ccl_ctext_error(M) :- throw(error(ctext_error(M), _)).
 ccl_ctext_at([], _, []).
 ccl_ctext_at([T|Ts], L, [U|Us]) :- ( T = tok(K, V, _) -> U = tok(K, V, L) ; U = T ), ccl_ctext_at(Ts, L, Us).
@@ -3487,8 +3528,13 @@ ccl_externals(Env, Items, S0, S) :-
 %% global's initializer over two lines noted its call at the call's line, which no walk named, and called the later overload
 ccl_item_line_at(S0) :- ( S0 = [tok(_, _, L)|_], integer(L) -> b_setval('$ccl_stmt_line', L), b_setval('$ccl_top_line', L) ; true ), nb_setval('$ccl_init_leaves', []).   % and the item's, a block's fold's (1.6.184, ccl_block_folds/2)
 ccl_hoist_open(H0) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), nb_setval('$ccl_hoist', []).
-ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H), nb_setval('$ccl_hoist', H0), ( H == [] -> I = I0 ; reverse(H, Hs), ( I0 = '$splice'(Is0) -> append(Hs, Is0, Is) ; append(Hs, [I0], Is) ), I = '$splice'(Is) ).
+ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H1), nb_setval('$ccl_hoist', H0), ( nb_current('$ccl_hoist_top', [T|Tps]), ccl_ns_depth_now(0) -> nb_setval('$ccl_hoist_top', []), append(H1, [T|Tps], H) ; H = H1 ), ( H == [] -> I = I0 ; reverse(H, Hs), ( I0 = '$splice'(Is0) -> append(Hs, Is0, Is) ; append(Hs, [I0], Is) ), I = '$splice'(Is) ).
 %% a macro's items for file scope, before the item that the reader reads now (the newest last)
+%% ... items of the namespace of the path P (1.6.214): as they are where the reader stands in it, in a reopened `namespace' before the item elsewhere,
+%% and before the whole of another namespace's block, which is no place to reopen the first
+ccl_hoist_ns(P, Items) :- ccl_ns_path_now(P0), ( P0 == P -> ccl_hoist(Items) ; ccl_hoist_wrap(P, Items, [W]), ( P0 == [] -> ccl_hoist([W]) ; ( nb_current('$ccl_hoist_top', T) -> true ; T = [] ), nb_setval('$ccl_hoist_top', [W|T]) ) ).
+ccl_hoist_wrap([], Is, Is).
+ccl_hoist_wrap([N|P], Is, [namespace(0, N, Js)]) :- ccl_hoist_wrap(P, Is, Js).
 ccl_hoist(Items) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), reverse(Items, R), append(R, H0, H), nb_setval('$ccl_hoist', H).
 %% one #include read: its node, and what it brings into scope
 ccl_include_item(L, Spec, Env0, Env, include(L, Spec, R)) :-
@@ -3569,7 +3615,7 @@ ccl_external(Env, Env, static_assert(L, E, Msg)) --> ccl_line(L), ccl_kw('_Stati
 %% C++ items: a namespace (its items inside), using, extern "C", a template
 %% (its type parameters are type names inside it), `auto' by inference, a
 %% constructor or destructor defined out of its class, static_assert
-ccl_external(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_ns(Q, S0) }.   % A NAMESPACE ALIAS, `namespace views = ranges::views;' ([namespace.alias]; 0.109): namespaces flatten here, so it names nothing new and is an item that does nothing, as `using' is -- the last item of <ranges>
+ccl_external(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_ns(Q, S0), ccl_nsalias_note(N, Q) }.   % A NAMESPACE ALIAS, `namespace views = ranges::views;' ([namespace.alias]; 0.109): namespaces flatten here, so it names nothing new and is an item that does nothing, as `using' is -- the last item of <ranges>
 ccl_external(Env, Env, namespace(L, N1, Items)) --> ccl_cpp, ccl_line(L), ( ccl_kw(inline), { Inl = yes } ; { Inl = no } ), ccl_kw(namespace), !, { ccl_dep_mark(VG0) }, ccl_attrs, ( ccl_id(N), !, { ccl_own_not(N) } ; { N = anon } ),
     { ( Inl == yes, N \== anon -> N1 = inline(N) ; N1 = N ) },                          % AN INLINE NAMESPACE IS MARKED (0.100): its name stays in the mangler's path (`std::__1') and is skipped where the innermost NAMED namespace keys a colliding name (libc++'s `ranges::__cpo::iter_move' is `ranges.iter_move')
     ccl_ns_segs(Segs), ccl_attrs, { ccl_vis_split(VG0, [], VA), ccl_vis_in(VA, VS) }, ccl_p('{'), { ( Inl == yes, atom(N) -> ( nb_current('$ccl_inl_ns', IN0) -> true ; IN0 = [] ), nb_setval('$ccl_inl_ns', [N|IN0]) ; true ), ccl_ns_body_in(D0), ccl_ns_path_in([N|Segs], P0), ( nb_current('$ccl_ue_file', U0) -> true ; U0 = [] ) }, ccl_externals(Env, Items0), ccl_p('}'), { ccl_vis_out(VS), ( ( N1 == anon ; N1 = inline(_) ) -> true ; nb_setval('$ccl_ue_file', U0) ), b_setval('$ccl_ns_depth', D0), b_setval('$ccl_ns_path', P0), ccl_ns_nest(Segs, L, Items0, Items) }.   % the depth of the namespaces' bodies, for the program's names (1.6.73, ccl_prog_note/1)
@@ -3587,9 +3633,11 @@ ccl_external(Env, Env, using(L, name(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using
 %% AST could not be written at all, and every name inside such a block was a C name.
 ccl_external(Env, Env, I) --> ccl_cpp, ccl_kw(extern), [tok(str, [67, 43, 43], _)], !, ccl_linkage_block(Env, Is), { ccl_spliced(Is, I) }.
 ccl_external(Env, Env, extern_c(L, Items)) --> ccl_cpp, ccl_line(L), ccl_kw(extern), [tok(str, [67], _)], !, ccl_linkage_block(Env, Items).
+ccl_external(Env, Env, '$splice'([])) --> ccl_cpp, ccl_tc_explicit, !.   % `template struct stack2<int>;' of a class template over an instance's type (1.6.214)
 %% explicit instantiations: `extern template void X<char>::f(int);' (a declaration), `template class X<char>;' (a definition)
 ccl_external(Env, Env, extern_template(L, Item)) --> ccl_cpp, ccl_line(L), ccl_kw(extern), ccl_kw(template), !, ccl_external(Env, _, Item).
 ccl_external(Env, Env, explicit_instantiation(L, Item)) --> ccl_cpp, ccl_line(L), ccl_kw(template), ccl_peek(K, V), { \+ ( K == p, V == '<' ) }, !, ccl_external(Env, _, Item).
+ccl_external(Env, Env, '$splice'([])) --> ccl_cpp, ( ccl_tc_item ; ccl_tt_item ), !.   % a class or a function template over an instance's type (1.6.214)
 ccl_external(Env0, Env0, template(L, PsF, ItemF)) --> ccl_cpp, ccl_line(L), ccl_kw(template), !, { ccl_env_mark(G0) }, ccl_tparams(Env0, Ps0, Env1),
     ( ccl_kw(requires), ccl_constraint(R), { ccl_add_requires(Ps0, R, Ps) } ; { Ps = Ps0 } ),        % C++20: a requires-clause on the head, kept with the parameters (conjoined with a constrained parameter's)
     { ccl_tparams_enter(G0, Ps0, New), ccl_use_tmpl(UQ) }, ccl_vartmpl_ahead, ( ccl_external(Env1, _, Item), !, { ccl_tparams_leave(New), b_setval('$ccl_use_tmplf', t(UQ)) } ; { ccl_tparams_leave(New), fail } ),   % a template's body notes a call of literal arguments alone: its dependent names are looked up where it is made (1.6.70, ccl_use_tmpl/1)
@@ -3698,8 +3746,8 @@ ccl_qdef_kind(scoped(Path, C), ctor(P, CName)) --> { atom(C), ccl_last(Path, P),
 ccl_qdef_kind(Q, dtor(C)) --> { ccl_class_base(Q, C) }, ccl_p('::'), ccl_p('~'), !.
 ccl_qdef_kind(scoped(_, operator(conv(T))), conv(T)) --> ccl_p('('), ccl_p(')').
 ccl_qdef(ctor(P, CName), Env, L, _, Qs2, scoped(_, C), ctor_def(L, CName, Qs, Ps, Inits, Body)) -->
-    ccl_params(Env, Ps, _), ccl_p(')'), ccl_method_quals(Qs1), { ccl_cls_enter(P, O) }, ( ccl_ctor_rest(Env, Ps, Inits, Body), !, { ccl_cls_leave(O) } ; { ccl_cls_leave(O) }, { fail } ),
-    { append(Qs2, Qs1, Qs3), ccl_def_pattern(CName, C, P, Qs3, Qs) }.
+    ccl_params(Env, Ps, _), ccl_p(')'), ccl_method_quals(Qs1), { ccl_cls_enter(P, O) }, ( ccl_ctor_rest(Env, Ps, Inits0, Body), !, { ccl_cls_leave(O) } ; { ccl_cls_leave(O) }, { fail } ),
+    { append(Qs2, Qs1, Qs3), ccl_def_pattern(CName, C, P, Qs3, Qs), ( atom(C), Inits0 = [_|_], ccl_inst_any, catch(ccl_tag(C, Ms), _, fail), is_list(Ms) -> ccl_inst_mem_inits(Ps, Inits0, Ms, Inits) ; Inits = Inits0 ) }.   % a member of an instance's type made of its initializer (1.6.214)
 ccl_qdef(dtor(C), Env, L, _, Qs2, Q, dtor_def(L, CName, Qs, Body)) -->
     ccl_id(C), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), { ccl_cls_enter(Q, O) }, ( ccl_dtor_body(Env, Body), !, { ccl_cls_leave(O) } ; { ccl_cls_leave(O) }, { fail } ),
     { ccl_dtor_class(Q, C, CName), append(Qs2, Qs1, Qs3), ccl_last_seg(Q, P), ccl_def_pattern(CName, C, P, Qs3, Qs) }.
@@ -3948,8 +3996,9 @@ ccl_template_name(_, none).
 ccl_auto_decl(L, N, E, R, D) :-
     (   \+ ( R == ref, ccl_lang(cpp), ccl_auto_ref_deferred(E) ),   % `auto &o = arr;' is the desugaring's to deduce, a reference to the array (1.6.133, ccl_auto_ref_deferred/1)
         \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D00), ccl_auto_undefine(D00, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D0a = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> K = sure ; K = unsure ), ccl_note_auto_name(N, L, K)   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
+    ;   R \== ref, ccl_lang(cpp), ccl_inst_any, catch(ccl_iop_cpp_type(E, T0), _, fail), ccl_iop_inst_type(T0, _) -> ccl_strip_quals(T0, T), D0a = declaration(L, none, T, [var(N, T, E)])   % (1.6.214, ccl_iop_cpp_type/2)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D0a = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
-    ccl_note_item(D0a),
+    ccl_note_item(D0a), ccl_lam_named(N, E),
     ( ccl_lang(cpp), ccl_auto_nested(D0a) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
 %% ... AND AN OBJECT OF A CLASS'S MEMBER CLASS KEEPS `auto' (1.6.214; [dcl.type.auto.deduct]): `struct Hold { struct In { int z; } in; } hold; auto h =
 %% hold.in;' took In's definition for h's type, a class of the file's beside `Hold::In' (`no viable conversion from 'Hold::In' to 'In''); the
@@ -4015,6 +4064,10 @@ ccl_c_auto_rest([tok(p, ',', _)|S], T) :- ccl_c_auto_name(S, N, R1), catch(ccl_a
 %% of the first's initializer and the declaration named `it' alone, with a comma expression for its value (`auto(q)' not lowered)
 ccl_auto_more(L, D1, '$splice'(Ds)) --> ccl_p(','), !, ccl_auto_next(L, [D1], Ds), { ccl_auto_same(L, Ds) }.
 ccl_auto_more(_, D, D) --> [].
+%% AN `auto' OBJECT OF AN INSTANCE'S TYPE IS BORN AND DROPPED AS ANOTHER IS (1.6.214, ccl_autodrop_decl/2): `auto v = mk();' was
+%% `owner leaked' at its scope's end
+ccl_auto_drops('$splice'(Ds0), '$splice'(Ds)) :- !, findall(D, ( member(D0, Ds0), ccl_auto_drops(D0, D1), ( D1 = '$splice'(Is) -> member(D, Is) ; D = D1 ) ), Ds).
+ccl_auto_drops(D0, D) :- ( ccl_inst_any, D0 = declaration(_, _, _, [var(_, T, _)]), T \= ref(_, _), T \= rref(_, _) -> ccl_autodrop_decl(D0, D) ; D = D0 ).
 %% EACH DECLARATOR OF ONE `auto' DEDUCES ONE TYPE (1.6.73; [dcl.spec.auto.general]/7 and C23 6.7.10/2): `auto a = 1, b = 2.0;' built
 %% two objects of two types, where clang++ and clang say `'auto' deduced as 'int' in declaration of 'a' and deduced as
 %% 'double' in declaration of 'b'' -- each later declarator is held to the first that the reader deduced, a reference's
@@ -4092,7 +4145,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
     { \+ ccl_lang(cpp) }, ccl_pointers(Ptrs), ccl_id(Name), ccl_p('('), ccl_knr_ids(Ids), ccl_p(')'), ccl_knr_decls(Env, Ds), ccl_peek(p, '{'), !,
     { ccl_knr_check(L, Ids, Ds), ccl_apply_pointers(Ptrs, Base, Ret), ccl_knr_proto(Name, Ids, Protos), ccl_knr_params(Ids, Ds, Protos, L, Params, Shown, Pre), Type = fn(Ret, Params, q(false, [noproto])) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },
-    ccl_push_scope, { ccl_declare_params(Shown) }, ccl_compound(Env, Body0), ccl_pop_scope, !, { ( Pre \== [], Body0 = block(Is0) -> append(Pre, Is0, Is), Body = block(Is) ; Body = Body0 ) }.
+    ccl_push_scope, { ccl_declare_params(Shown) }, ccl_compound(Env, Body00), ccl_pop_scope, !, { ccl_autodrop_fn(L, Shown, Body00, Body0), ( Pre \== [], Body0 = block(Is0) -> append(Pre, Is0, Is), Body = block(Is) ; Body = Body0 ) }.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
     ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_bb_vars(L, Ds0), ccl_cx_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ0), ccl_init_notes(all, Ds0), ccl_dsg_vars(L, DsZ0, DsZ), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
@@ -4523,10 +4576,37 @@ ccl_specs_type(_, _, St, Q0, St, Q, []) --> [], { reverse(Q0, Q) }.
 %% Items) gives the instance's type and the items that define it, which stand at file scope before the item read now
 %% (ccl_hoist/1), its functions linkonce (`define linkonce_odr', ccl_inst_linkonce/2), so that each unit that uses the
 %% instance makes it and the link keeps one. A use met while its own instance is made is refused by name.
+ccl_tmacro_spec(Env, Spec) --> [tok(p, '::', _), tok(id, N, L)], { ccl_lang(cpp), ccl_type_macro(N, _) }, !, ccl_push_tok(tok(id, N, L)), ccl_tmacro_spec(Env, Spec).   % `::vector<int>', the global name beside std's (1.6.214)
 ccl_tmacro_spec(Env, Spec) --> [tok(id, N, L)], ccl_peek(p, '<'), { ccl_type_macro(N, P), \+ nb_current('$ccl_lib_unit', yes) }, !, { ccl_far(L) },
-    ccl_targs(Env, As), { ccl_tmacro_instance(N, P, As, L, T), ccl_tmacro_spec_of(T, Spec) }.
+    ccl_targs(Env, As0), { ccl_tmacro_consts(As0, As), ccl_tmacro_instance(N, P, As, L, T), ccl_tmacro_spec_of(T, Spec) }.
+ccl_tmacro_spec(Env, typedef(F)) --> [tok(id, N, L)], ccl_tc_ahead(N), !, { ccl_far(L) }, ccl_targs(Env, As), { ccl_tc_use(N, As, F) }.   % a class template over an instance's type (1.6.214)
+%% A CONSTANT EXPRESSION AMONG THE ARGUMENTS IS ITS VALUE (1.6.214; [temp.arg.nontype]/2): `array<int, (3 > 2) + 3>' and `array<int,
+%% N>' over an enumerator are array<int, 4>'s instance, where the type macro was handed the expression's term
+ccl_tmacro_consts([], []).
+ccl_tmacro_consts([A0|As0], [A|As]) :- ccl_term_holed(A0), !, ( catch(ccl_unhole(A0, A1), _, fail) -> A = A1 ; A = A0 ), ccl_tmacro_consts(As0, As).   % a C text's `span<@T>' is the instance of the hole's type (1.6.214)
+ccl_tmacro_consts([A0|As0], [A|As]) :- ( compound(A0), functor(A0, F, _), memberchk(F, [bin, cond, neg, pos, bitnot, not, cast, id, chr, sizeof, sizeof_type, alignof_type, alignof_expr, uint, long, ulong]), \+ ( A0 = id(N), \+ ccl_constant_name(N) ), catch(ccl_const_eval(A0, V), _, fail), integer(V) -> A = int(V) ; A = A0 ), ccl_tmacro_consts(As0, As).
+ccl_term_holed(T) :- compound(T), ( T = typedef(H) -> atom(H), sub_atom(H, 0, _, _, ccl_hole_) ; T =.. [_|As], member(A, As), ccl_term_holed(A) ), !.
+ccl_constant_name(N) :- atom(N), ( ccl_tab_member('$ccl_enums', N, _) -> true ; ccl_fr_find('$ccl_scope', '$cv'(N), _) -> true ; ccl_lang(cpp) ).
+ccl_push_tok(T, S, [T|S]).
 ccl_type_macro(N, P) :- atom(N), atom_concat(type_, N, C), nb_getval('$ccl_macros', Ms), memberchk(macro(C, P, 3), Ms).
-ccl_tmacro_instance(N, P, As, L, T) :-
+%% A TYPE OF A NAMESPACE AMONG THE ARGUMENTS IS NAMED BY ITS WHOLE PATH (1.6.214; [basic.lookup.qual], [temp.type]/1): `vector<n::P>' was `expected a text, got
+%% scoped([n],'P')', and `vector<P>' in n is the same type: its instance is `vector_n__P' for both (ccl_specs_word/2)
+ccl_ns_canons(As, As) :- \+ ( ccl_lang(cpp), nb_current('$ccl_ns_types', [_|_]) ), !.
+ccl_ns_canons([], []).
+ccl_ns_canons([A0|As0], [A|As]) :- ( ccl_ns_canon(A0, A1) -> A = A1 ; A = A0 ), ccl_ns_canons(As0, As).
+ccl_ns_canon(T0, T) :- compound(T0), T0 =.. [F, Q, E0], memberchk(F, [ptr, ref, rref, arr]), !, ccl_ns_canon(E0, E), T =.. [F, Q, E].
+ccl_ns_canon(base(Q, [typedef(X)]), base(Q, [typedef(scoped(P, N))])) :- ccl_ns_held_name(X, W, N), nb_getval('$ccl_ns_types', Ds), findall(P1-P1, member(P1-N, Ds), Cs), Cs \== [],
+    ( ccl_ns_held_pick(Cs, W, P) -> true ; W == bare, nb_current('$ccl_prog_using', yes), Cs = [P-_], ccl_ns_path_now([]) ), P \== [].
+%% ... and a function of a namespace whose result is an instance is typed by its path, `a::mk(7)' beside b's `mk' (1.6.214): the table of names has the last one alone
+ccl_ns_fn_note(N, T) :- ( ccl_ns_prog, atom(N), ccl_inst_any, ccl_ns_path_now(P), ( nb_current('$ccl_ns_held', L0) -> true ; L0 = [] ), ( T = ref(_, T1) -> true ; T1 = T ), ( catch(ccl_iop_inst_type(T1, _), _, fail) -> true ; memberchk(fnr(_, N, _), L0) ), \+ memberchk(fnr(P, N, T), L0) -> ccl_ns_held_add(fnr(P, N, T)) ; true ).
+ccl_ns_fn_result(F, T) :- nb_current('$ccl_ns_held', L), ( F = id(X) -> atom(X), W = bare, N = X ; F = scoped(_, _), ccl_ns_held_name(F, W, N) ), findall(P-T1, member(fnr(P, N, T1), L), Cs), Cs \== [], ccl_ns_held_pick(Cs, W, T), \+ ( member(P1-T, Cs), member(P1-T2, Cs), T2 \== T ).
+%% ... an object's too, `nr::w' beside nq's `w'; a bare name where two of its kind have two types and no local or member hides them
+ccl_ns_obj_type(scoped(P, N), T) :- ccl_ns_fn_result(scoped(P, N), T).
+ccl_ns_obj_type(id(N), T) :- atom(N), nb_current('$ccl_ns_held', L), memberchk(fnr(_, N, T1), L), member(fnr(_, N, T2), L), T2 \== T1, !, \+ ccl_fr_find('$ccl_scope', N, _), \+ catch(ccl_cls_member_type(N, _), _, fail), ccl_ns_fn_result(id(N), T).
+%% ... '$ccl_ns_types' has the path of each type that a namespace of the program declares
+ccl_ns_type_note(N) :- ( ccl_ns_prog, atom(N), ccl_ns_path_now(P), P \== [], ( nb_current('$ccl_ns_types', L) -> true ; L = [] ), \+ memberchk(P-N, L) -> nb_setval('$ccl_ns_types', [P-N|L]) ; true ).
+ccl_tmacro_instance(N, P, As0, L, T) :- ccl_ns_canons(As0, As), ccl_tmacro_instance_(N, P, As, L, T).
+ccl_tmacro_instance_(N, P, As, L, T) :-
     ccl_inst_touch, ccl_global('$ccl_instances', Is, []), ccl_global('$ccl_inst_making', Mk, []),
     (   memberchk(inst(N, As, T0, _), Is) -> T = T0
     ;   memberchk(N-As, Mk)
@@ -4534,11 +4614,15 @@ ccl_tmacro_instance(N, P, As, L, T) :-
     ;   nb_setval('$ccl_inst_making', [N-As|Mk]),
         catch(ccl_tmacro_run(N, P, As, L, T, Items0), E, ( nb_setval('$ccl_inst_making', Mk), throw(E) )),
         nb_setval('$ccl_inst_making', Mk),
+        ( ccl_alias_macro(N) -> true ;   % A TYPE MACRO THAT NAMES ANOTHER TYPE, `variant_alternative<1, V>' (1.6.214): its file's fact alias_<N>; the type is no instance of its own
         ccl_inst_unique(N, As, T, L, P),
         ccl_inst_linkonce(Items0, Items1), ccl_inst_drop(T, Items1, Items, D), ccl_hoist(Items),
         ccl_global('$ccl_instances', Is1, []), nb_setval('$ccl_instances', [inst(N, As, T, D)|Is1]),
         ( ccl_view_macro(N) -> nb_getval('$ccl_instances', Is2), nb_setval('$ccl_instances', [view(T)|Is2]) ; true ),
-        ccl_note_expansion(L, N, As) ).
+        ccl_note_expansion(L, N, As) ) ).
+ccl_alias_macro(N) :- atom_concat(alias_, N, C), nb_current('$ccl_macros', Ms), memberchk(macro(C, _, 0), Ms), !.
+%% the type arguments of the instance that a type is, its type macro M
+ccl_inst_args(T, M, As) :- ccl_iop_inst_type(T, N), nb_getval('$ccl_instances', Is), member(inst(M, As, IT, _), Is), ccl_inst_type_name(IT, N1), N1 == N, !.
 %% A VIEW'S TYPE MACRO (0.295): one whose macro file has the fact `view_<N>' beside its `type_<N>/3' -- found as each of
 %% the file's predicates is, in the unit's macros, a name of each module's own -- makes instances that the safe part
 %% takes for borrows (ck_view_type/1, library(ccl_check)): the instance's `view(T)' stands beside its `inst/4'
@@ -4619,18 +4703,41 @@ ccl_inst_made(F) :- nb_current('$ccl_instances', Is), memberchk(fn(F), Is).
 %% `_' is no call by name: an instance's inner helpers are named so (`vector_int__grow'), and its text calls them by
 %% their full names. In C a name that neither the instance nor the program has is refused by name; in C++ the call is
 %% left to the desugaring.
-ccl_inst_call(N0, A, As, call(id(F), Bs)) :- atom(N0), \+ sub_atom(N0, 0, 1, _, '_'), ccl_inst_call_type(A, TN), \+ ccl_inst_call_own(N0, TN),
+ccl_inst_call(N0, A, As, E) :- atom(N0), \+ sub_atom(N0, 0, 1, _, '_'), ccl_inst_call_type(A, TN), \+ ccl_inst_call_own(N0, TN, As),
     ccl_inst_call_fn(TN, N0, [A|As], F, Ps), !,
-    ccl_inst_call_args([A|As], Ps, N0, TN, Args), ccl_lit_args(id(F), Args, Bs).
+    ccl_inst_call_args([A|As], Ps, N0, TN, Args), ccl_lit_args(id(F), Args, Bs0), ccl_inst_call_drop(N0, TN, F, Bs0, E).
 ccl_inst_call(N0, A, _, _) :- atom(N0), \+ ccl_lang(cpp), ccl_inst_call_type(A, TN), \+ catch(ccl_declared(N0, _), _, fail),
     ccl_iop_fail([TN, ' has no function ', N0, ': its type macro defines no ', TN, '_', N0]).
+%% C++'S DROP BY HAND LEAVES THE EMPTY OBJECT (1.6.214): `drop(*p); delete p;', whose delete drops too, gave the buffer back twice
+ccl_inst_call_drop(drop, TN, F, [P], comma(call(id(F), [P]), cast(base([], [void]), call(id('__builtin_memset'), [cast(ptr([], base([], [void])), P), int(0), sizeof_type(base([], [typedef(TN)]))])))) :- ccl_lang(cpp), \+ ccl_range_effects(P), \+ ( nb_current('$ccl_in_ctext', C), C == yes ), !.
+ccl_inst_call_drop(_, _, F, Bs, call(id(F), Bs)).
 ccl_inst_call_type(A, TN) :- ( ccl_iop_inst(A, TN0) -> TN = TN0 ; ccl_iop_ptr_inst(A, TN) ).
-ccl_inst_call_own(N0, TN) :- catch(ccl_declared(N0, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, [P|_], _)), _, fail),
+ccl_inst_call_own(N0, TN, As) :- ( ccl_lang(cpp) -> ccl_tab_member('$ccl_gscope', N0, FT) ; catch(ccl_declared(N0, FT), _, fail) ), catch(ccl_resolve_type(FT, fn(_, [P|Ps], V)), _, fail),
     ( P = param(PT0, _) -> true ; P = param(PT0, _, _) ), ( PT0 = ref(_, PT) -> true ; PT0 = rref(_, PT) -> true ; PT = PT0 ),
-    ( ccl_iop_inst_type(PT, PN) -> true ; catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN) ), PN == TN.
+    ( ccl_iop_inst_type(PT, PN) -> true ; catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN) ), PN == TN, ccl_inst_call_own_takes(Ps, V, As), !.
+%% ... AND WHOSE OTHER PARAMETERS TAKE THE OTHER ARGUMENTS (1.6.214; [over.match.viable]): `insert(v, 0, 7)' beside the program's
+%% `insert(vector<int> *, point)' is the vector's, where the first parameter alone told the program's. A record takes a record,
+%% a number a number, a pointer a pointer or a null; an argument whose type the reader does not know is taken
+ccl_inst_call_own_takes([], V, As) :- ( V == true -> true ; As == [] ).
+ccl_inst_call_own_takes([P|Ps], V, As) :- ( As = [A|As1] -> ( P = param(T, _) -> true ; P = param(T, _, _) ), \+ ccl_inst_call_clash(T, A), ccl_inst_call_own_takes(Ps, V, As1) ; ccl_lang(cpp), P = param(_, _, _) ).
+ccl_inst_call_clash(T0, A) :- ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_inst_arg_shape(T1, S1), catch(ccl_iop_type_of(A, AT0), _, fail), AT0 \== unknown, ( AT0 = ref(_, AT1) -> true ; AT0 = rref(_, AT1) -> true ; AT1 = AT0 ),
+    catch(ccl_decay(AT1, AT), _, fail), ccl_inst_arg_shape(AT, S2), S1 \== S2, \+ ( S1 == ptr, ( ccl_null_constant(A) -> true ; S2 = rec(_), ccl_resolve_type(T1, ptr(_, T2)), ccl_iop_inst_type(T2, N), ccl_iop_inst(A, N1), N1 == N ) ), !.
+ccl_inst_arg_shape(T, S) :- catch(ccl_resolve_type(T, R), _, fail), ( catch(ccl_is_arith(R), _, fail) -> S = num ; R = ptr(_, _) -> S = ptr ; R = base(_, [struct(N, _)]) -> S = rec(N) ; R = base(_, [union(N, _)]) -> S = rec(N) ).
 ccl_inst_call_fn(TN, N0, Args, F, Ps) :- length(Args, K), ccl_inst_call_name(TN, N0, K, Args, How, F),
     ccl_inst_ensure(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, Ps, V)), _, fail),
-    ( ccl_inst_call_count(Ps, V, K) -> true ; How == plain, ccl_inst_call_miscount(N0, TN, Ps, K) ), !.
+    \+ ( How == typed, Ps = [_|Ps1], Args = [_|As1], \+ ccl_inst_call_own_takes(Ps1, V, As1) ),   % A NAME WITH THE WORD OF A TYPE OF THE PROGRAM'S IS NO FORM OF THE CALL WHERE ITS FUNCTION MEANS ANOTHER THING BY THE WORD (1.6.214): `assign(v, 3, r)' of a `range' of the program met the vector's `_assign_range', whose parameters take no such r
+    ( ccl_inst_call_count(Ps, V, K) -> true ; How == plain, ccl_inst_call_miscount(N0, TN, Ps, K) ),
+    \+ ( How == plain, ccl_inst_call_conv(TN, N0, Args, Ps, _) ), !.
+ccl_inst_call_fn(TN, N0, Args, F, Ps) :- length(Args, K), ccl_inst_call_name(TN, N0, K, Args, plain, F0), ccl_inst_ensure(F0), catch(ccl_declared(F0, FT0), _, fail), catch(ccl_resolve_type(FT0, fn(_, Ps0, _)), _, fail),
+    ccl_inst_call_conv(TN, N0, Args, Ps0, F), !, ccl_iop_declared(F, Ps).
+%% the call's plain function takes an instance where the argument is an arithmetic value: the typed function that takes the
+%% value converted (1.6.214, ccl_iop_converted/5) -- `find(s, uc)' of an unsigned char is the character's
+ccl_inst_call_conv(TN, N0, Args, Ps0, F) :- length(Args, K), nth1(I, Args, A), I > 1, ccl_iop_takes_inst(I, Ps0), ccl_iop_type_of(A, T0), T0 \== unknown,
+    ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), catch(ccl_is_arith(T1), _, fail), \+ ccl_null_constant(A), ccl_conv_words(TN, T1, First, Words),
+    ( ccl_inst_call_counted(N0, K, N1) ; N1 = N0 ),
+    (   First \== none, ccl_conv_call(TN, N1, First, I, K, F) -> true
+    ;   findall(W1-F1, ( member(W1-_, Words), W1 \== First, ccl_conv_call(TN, N1, W1, I, K, F1) ), Fs), ccl_conv_one(Fs, F) ), !.
+ccl_conv_call(TN, N1, W, I, K, F) :- ccl_conv_fn(TN, N1, W, I, F, Ps), ccl_inst_call_count(Ps, false, K).
 %% THE NAMES THAT A CALL BY NAME ASKS, IN THEIR ORDER (0.288; what a string's `append(s, t)', `append(s, "lit")' and
 %% `find(s, 'c')' need, which C++ tells by the type of an argument): for each argument after the object, in its order,
 %% and each word that its type asks (ccl_arg_type_words/2), `<instance>_<name><count>_<word>' and
@@ -4642,6 +4749,8 @@ ccl_inst_call_fn(TN, N0, Args, F, Ps) :- length(Args, K), ccl_inst_call_name(TN,
 %% four parameters with another meaning. A NAME THAT ENDS IN A DIGIT TAKES NO COUNT (0.308; ccl_inst_call_counted/3): the
 %% count after it is a longer number, and a tuple's plain `get_1(t)' asked `_get_11' first, element 11's where the tuple
 %% has twelve, and a variant's `emplace_1(v, x)' `_emplace_12'; no module names a form by its count after a digit
+%% the words of every argument after the object first, `_f_int_double' at `f(t, 1, 2.5)' (1.6.214)
+ccl_inst_call_name(TN, N0, _, [_|As], typed, F) :- As = [_, _|_], findall(W, ( member(A, As), once(( ccl_arg_type_words(A, [W|_]) )) ), Ws), length(As, N), length(Ws, N), atomic_list_concat([TN, N0|Ws], '_', F).
 ccl_inst_call_name(TN, N0, K, [_|As], typed, F) :- member(A, As), ccl_arg_type_words(A, Ws), member(W, Ws),
     ( ccl_inst_call_counted(N0, K, N1), atomic_list_concat([TN, '_', N1, '_', W], F) ; atomic_list_concat([TN, '_', N0, '_', W], F) ).
 ccl_inst_call_name(TN, N0, K, _, plain, F) :- ( ccl_inst_call_counted(N0, K, N1), atomic_list_concat([TN, '_', N1], F) ; atomic_list_concat([TN, '_', N0], F) ).
@@ -4667,17 +4776,35 @@ ccl_arg_type_words(B, Ws) :-
 ccl_arg_type_word(T, W) :- nb_current('$ccl_instances', [_|_]), ccl_iop_inst_type(T, W).
 ccl_arg_type_word(T, W) :- catch(ccl_type_word(T, W), _, fail).
 ccl_arg_type_word(ptr(_, base(Q, Sp)), W) :- \+ memberchk(const, Q), catch(ccl_type_word(ptr([], base([const|Q], Sp)), W), _, fail).
+ccl_arg_type_word(base(Q, [typedef(N)]), W) :- atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), R), _, fail), ( R = ptr(_, _) -> true ; R = base(_, [S|_]), atom(S) ), ccl_strip_quals(R, R1), ccl_arg_type_word(R1, W).   % ... and the words of the type that a typedef names (1.6.214): `typedef const char *text; s == t' asked `_eq_text' alone, and `u64' over a bitset's twelve integer words was ambiguous
 ccl_arg_words_once([], _, []).
 ccl_arg_words_once([W|Ws], Seen, Out) :- ( memberchk(W, Seen) -> Out = Out1 ; Out = [W|Out1] ), ccl_arg_words_once(Ws, [W|Seen], Out1).
 ccl_inst_call_args([], _, _, _, []).
-ccl_inst_call_args([A|As], Ps, N0, TN, [X|Xs]) :- ( Ps = [P|Ps1] -> true ; P = none, Ps1 = [] ), ccl_inst_call_arg(A, P, N0, TN, X), ccl_inst_call_args(As, Ps1, N0, TN, Xs).
-ccl_inst_call_arg(A, P, N0, TN, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) -> true ; PT = none ),
+ccl_inst_call_args([A|As], Ps, N0, TN, Xs) :- ccl_inst_call_args([A|As], Ps, N0, TN, object, Xs).
+ccl_inst_call_args([], _, _, _, _, []).
+ccl_inst_call_args([A|As], Ps, N0, TN, W, [X|Xs]) :- ( Ps = [P|Ps1] -> true ; P = none, Ps1 = [] ), ccl_inst_call_arg(A, P, N0, TN, W, X), ccl_inst_call_args(As, Ps1, N0, TN, argument, Xs).
+%% ... AN ARGUMENT THAT IS NO LVALUE, and one of another type that the instance is made of, is a temporary of the full
+%% expression (1.6.214; [class.temporary]/4, ccl_inst_address/4): `len(a + b)', `stoi(to_string(42))', `contains(m, "abc")'
+%% over a map<string, int>, where the parameter is a pointer to const or the argument is the call's object, which C++ lets a
+%% member function change; a second object that the function writes, `swap(a, f())', is refused by name as it was
+ccl_inst_call_arg(A0, P, N0, TN, Who, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) -> true ; PT = none ),
     (   PT \== none, catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN)
-    ->  (   A \= addr(_), ccl_iop_inst(A, AN), AN == PN
-        ->  ( ccl_iop_lvalue(A) -> X = addr(A) ; ccl_dt_addr(A, X) -> true ; ccl_iop_fail([N0, ' of ', TN, ' takes the address of its argument, which is no lvalue: name it first']) )
-        ;   ccl_inst_call_other(A, PN, W) -> ccl_inst_call_refuse(N0, TN, PN, W)
+    ->  ( ccl_lit_held(A0) -> ccl_strip_quals(Pointee, PT0), ccl_lit_resolve(A0, PT0, A) ; A = A0 ),
+        (   A \= addr(_), ccl_iop_inst(A, AN), AN == PN
+        ->  (   ( Who == object ; ccl_const_pointee(Pointee) ) -> ccl_inst_address(A, Pointee, X)
+            ;   ccl_iop_lvalue(A) -> X = addr(A)
+            ;   ccl_iop_fail([N0, ' of ', TN, ' takes the address of its argument, which is no lvalue: name it first']) )
+        ;   ccl_inst_call_other(A, PN, W) -> ( Who \== object, ccl_const_pointee(Pointee), ccl_of_try(PN, A, V) -> ccl_inst_address(V, Pointee, X) ; ccl_inst_call_refuse(N0, TN, PN, W) )
         ;   X = A )
-    ;   X = A ).
+    ;   X = A0 ).
+ccl_const_pointee(base(Q, S)) :- ( memberchk(const, Q) -> true ; S = [typedef(N)], atom(N), catch(ccl_typedef_of(N, T), _, fail), ccl_const_pointee(T) ).
+%% the address of the object A of an instance, the pointee of the parameter Pointee: an lvalue's own, each arm's of a
+%% conditional and a comma's right side's, an assignment's left side's, and a value's as the temporary that it is made in
+ccl_inst_address(A, _, addr(A)) :- ccl_iop_lvalue(A), !.
+ccl_inst_address(cond(C, A0, B0), PT, cond(C, A, B)) :- !, ccl_inst_address(A0, PT, A), ccl_inst_address(B0, PT, B).
+ccl_inst_address(comma(A, B0), PT, comma(A, B)) :- !, ccl_inst_address(B0, PT, B).
+ccl_inst_address(assign(Op, L, R), _, comma(assign(Op, L, R), addr(L))) :- ccl_iop_lvalue(L), \+ ccl_range_effects(L), !.
+ccl_inst_address(A, PT, addr('$itmp'(T, A))) :- ccl_strip_quals(PT, T).
 %% AN ARGUMENT OF ANOTHER TYPE WHERE THE FUNCTION TAKES A POINTER TO THE INSTANCE (0.288): a number, a C text, a pointer
 %% to another type, an object of another type. It went as it was written, and C's lowering made a pointer of a number
 %% (`inttoptr') and handed a pointer to another type as it was, with no message: `append(s, 5)' and, where the type
@@ -4756,10 +4883,17 @@ ccl_drop_known(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop
 ccl_member_drops(Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop -> forall(member(member(T, _, _), Ms), ignore(ccl_drop_elems(T, id('__ccl_m'), 0, 1, _))) ; true ).
 %% the drop's key, its parameter's type and the struct: a struct by its tag, one of no tag by the typedef that names it,
 %% one of neither by its members (1.6.147)
-ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms),
+ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms), \+ ccl_promoted(Tag, Ms),
     (   Tag \== anon -> Key = struct(Tag), PT = ptr([], base([dying], [struct(Tag, none)]))
     ;   ccl_sdrop_typedef(T, N) -> Key = typedef(N), PT = ptr([], base([dying], [typedef(N)]))
     ;   Key = anon(Ms), PT = ptr([], base([dying], [struct(anon, Ms)])) ).
+%% IN C++ A PLAIN STRUCT THAT THE DESUGARING MAKES A CLASS HAS NO DROP OF THE READ'S (1.6.214; library(ccl_cpp)'s cpp_struct_promotes/2): one with a member of a
+%% class's type, one with a static member and one that a class names as its base have an implicit destructor there, which drops their instances. `struct
+%% pm { P p; vector<int> v; };' over a P with a member function, and `struct base { vector<int> v; }; struct derived : base { };' beside `base b;',
+%% WERE DROPPED BY BOTH, the memory freed twice with no word
+ccl_promoted(Tag, Ms) :- ccl_lang(cpp), ( nb_current('$ccl_promoted', Ts), memberchk(Tag, Ts) -> true ; member(member(T, _, _), Ms), ( ccl_mf_static(T) -> true ; ccl_promoting(T) ) ), !.
+ccl_promoting(arr(_, T)) :- !, ccl_promoting(T).
+ccl_promoting(T) :- T = base(_, [S]), ( S = typedef(_) ; S = struct(_, _) ; S = class(_, _, _, _) ), ( catch(ccl_resolve_type(T, R), _, fail) -> true ; R = T ), ( R = arr(_, _) -> ccl_promoting(R) ; R = base(_, [struct(Tag, Ms)]), is_list(Ms) -> ccl_promoted(Tag, Ms) ; ccl_class_named(T) ).
 ccl_sdrop_typedef(base(_, [typedef(N)]), M) :- atom(N), catch(ccl_typedef_of(N, T1), _, fail), ( T1 = base(_, [struct(anon, _)]) -> M = N ; ccl_sdrop_typedef(T1, M) ).
 %% the struct's drop: the unit's, or made now
 ccl_sdrop(Key, _, _, D) :- nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D0), Is), !, D = D0.
@@ -4797,17 +4931,54 @@ ccl_drop_elems(T, X, L, K, [for(L, decl(base([], [long]), [var(I, base([], [long
 %% a function of GCC's constructor attribute, `__ccl_ginit_g', that assigns it the literal's value before `main' (its
 %% store marked an initialization, `'$init'(id(g))'); in C++ the literal is the global's initializer, which the
 %% desugaring runs before `main' (`$cpp_ginit')
+%% ... AND A VALUE THAT THE OBJECT IS MADE OF (1.6.214), `optional<int> g = 5;', `string s = "abc";', a braced list over an
+%% instance or over a record or an array that holds one: the same road, each element of an array assigned; `g = 5' was LLVM's
+%% `integer constant must have integer type'
 ccl_global_inits(declaration(L, Sto, Base, Ds0), I) :- memberchk(Sto, [none, static]), ccl_inst_any, !,
     forall(member(var(_, T, _), Ds0), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))),
-    (   ccl_lang(cpp) -> ccl_lit_vars(Ds0, Ds), I = declaration(L, Sto, Base, Ds)
-    ;   ccl_global_lits(Ds0, L, Ds, Fs), ( Fs == [] -> I = declaration(L, Sto, Base, Ds) ; I = '$splice'([declaration(L, Sto, Base, Ds)|Fs]) ) ).
+    ccl_lit_vars(Ds0, Ds1), ccl_of_vars(Ds1, Ds2),
+    (   ccl_lang(cpp), \+ ccl_thread_base(Base) -> ccl_itmp_moved(Ds2, Ds), I = declaration(L, Sto, Base, Ds)
+    ;   ccl_global_makes(Ds2, Base, L, Ds, Fs), ( Fs == [] -> I = declaration(L, Sto, Base, Ds) ; I = '$splice'([declaration(L, Sto, Base, Ds)|Fs]) ) ).
 ccl_global_inits(I, I).
-ccl_global_lits([], _, [], []).
-ccl_global_lits([var(N, T, I0)|Vs], L, [var(N, T, none)|Ws], [F|Fs]) :- atom(N), I0 = list_lit(_, _, _), !,
-    ccl_lit_resolve(I0, T, E), atom_concat('__ccl_ginit_', N, FN),
-    F = function(L, static, base([gnu_init(ctor, 65535)], [void]), FN, [], false, block([expr(L, assign('=', '$init'(id(N)), E))])),
-    ccl_global_lits(Vs, L, Ws, Fs).
-ccl_global_lits([X|Vs], L, [X|Ws], Fs) :- ccl_global_lits(Vs, L, Ws, Fs).
+ccl_global_makes([], _, _, [], []).
+ccl_global_makes([V|Vs], Base, L, [var(N, T, none)|Ws], [F|Fs]) :- V = var(N, T, _), ccl_dynamic_var(V), !,
+    ccl_dynamic_stores(V, L, Ss), ( ccl_thread_base(Base) -> P = '$ccl_tinit_', Q = [] ; P = '__ccl_ginit_', Q = [gnu_init(ctor, 65535)] ), atom_concat(P, N, FN), ccl_autodrop_fn(L, [], block(Ss), B),
+    F = function(L, static, base(Q, [void]), FN, [], false, B),   % a thread's object is made where its thread first names it (library(ccl_ir)'s ir_tls_first/4)
+    ccl_global_makes(Vs, Base, L, Ws, Fs).
+ccl_global_makes([X|Vs], Base, L, [X|Ws], Fs) :- ccl_global_makes(Vs, Base, L, Ws, Fs).
+ccl_thread_base(base(Q, _)) :- memberchk(thread_local, Q).
+%% an object of static storage whose initializer calls what makes an instance: C has no such initializer
+ccl_dynamic_var(var(N, T, I)) :- atom(N), I \== none, ccl_holds_inst(T), ccl_range_sub(X, I), nonvar(X), X = call(id(F), _), atom(F), ccl_inst_named_fn(F), !.
+ccl_inst_named_fn(F) :- nb_current('$ccl_instances', Is), member(inst(_, _, IT, _), Is), ccl_inst_type_name(IT, N), member(W, ['_of', '_from']), atom_concat(N, W, P), sub_atom(F, 0, _, _, P), !.
+%% the stores that make it: the object whole, or an array's elements each in its place
+ccl_dynamic_stores(var(N, T, I), L, Ss) :- ccl_dynamic_store(T, id(N), I, L, Ss).
+ccl_dynamic_store(T, P, init(Is), L, Ss) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), \+ ( member(item(D, _), Is), D \== [], D \== none ), !,
+    findall(S, ( nth0(I, Is, item(_, V)), ccl_dynamic_store(ET, index(P, int(I)), V, L, Ss0), member(S, Ss0) ), Ss).
+ccl_dynamic_store(_, _, V, _, []) :- V = init(Js), ccl_zero_list(Js), !.
+ccl_dynamic_store(T, P, init(Is), L, Ss) :- ccl_pl_places(T, Ps), is_list(Ps), !, ccl_dynamic_members(Is, Ps, P, L, Ss).
+ccl_dynamic_store(T, P, I, L, [expr(L, assign('=', '$init'(P), E))]) :- ( I = init(_) -> ccl_strip_quals(T, T1), E = compound_lit(T1, I) ; E = I ).
+ccl_dynamic_members([], _, _, _, []).
+ccl_dynamic_members([item([field(F)], V)|Is], Ps, P, L, Ss) :- !, memberchk(m(F, MT), Ps), ccl_dynamic_store(MT, member(P, F), V, L, S1), ccl_dynamic_members(Is, Ps, P, L, S2), append(S1, S2, Ss).
+ccl_dynamic_members([item(_, V)|Is], [m(F, MT)|Ps], P, L, Ss) :- ccl_dynamic_store(MT, member(P, F), V, L, S1), ccl_dynamic_members(Is, Ps, P, L, S2), append(S1, S2, Ss).
+%% A BLOCK'S STATIC OBJECT THAT A VALUE MAKES, IN C (1.6.214): made where its declaration is first reached, by one thread, as
+%% C++'s is ([stmt.dcl]/3) -- `static string s = "abc";' was `not a compile-time constant' --, over a word of the object's own
+%% that holds 0, 1 while one thread makes the object and 2 after; the others wait. C++'s is the desugaring's guard
+ccl_static_once(declaration(L, static, Base, Ds0), '$splice'(Is)) :- \+ ccl_lang(cpp), ccl_inst_any, member(V, Ds0), ccl_dynamic_var(V), !, ccl_static_each(Ds0, L, Base, Is).
+ccl_static_once(I, I).
+ccl_static_each([], _, _, []).
+ccl_static_each([V|Vs], L, Base, Is) :-
+    (   ccl_dynamic_var(V), ccl_thread_base(Base)   % a thread's, once in each thread (1.6.214)
+    ->  V = var(N, T, _), ccl_dynamic_stores(V, L, Ss), ccl_gensym('$once', O), Int = base([thread_local], [int]),
+        Is = [declaration(L, static, Base, [var(N, T, none)]), declaration(L, static, Int, [var(O, Int, none)]), if(L, not(id(O)), block([expr(L, assign('=', id(O), int(1)))|Ss]), none)|Is1]
+    ;   ccl_dynamic_var(V)
+    ->  V = var(N, T, _), ccl_dynamic_stores(V, L, Ss), ccl_gensym('$once', O), ccl_gensym('$once', Z), Int = base([], [int]), P = addr(id(O)),
+        Is = [declaration(L, static, Base, [var(N, T, none)]), declaration(L, static, Int, [var(O, Int, none)]),
+              while(L, bin('!=', call(id('__atomic_load_n'), [P, int(2)]), int(2)),
+                    block([declaration(L, none, Int, [var(Z, Int, int(0))]),
+                           if(L, call(id('__atomic_compare_exchange_n'), [P, addr(id(Z)), int(1), int(0), int(2), int(2)]), block(Ss1), none)]))|Is1],
+        append(Ss, [expr(L, call(id('__atomic_store_n'), [P, int(2), int(3)]))], Ss1)
+    ;   Is = [declaration(L, static, Base, [V])|Is1] ),
+    ccl_static_each(Vs, L, Base, Is1).
 %% AUTODROP (0.262; CCLLIB.md's phase 0.5, the owner's decision of 2026-11-08): an object of an instance's type that has
 %% a drop is dropped where its scope ends, on every way out of it, the last declared first, as C++ runs a destructor. A
 %% block's automatic object gets a defer after its declaration, `defer(L, ['$autodrop'(V)], block([expr(L, call(id(D),
@@ -4816,6 +4987,23 @@ ccl_global_lits([X|Vs], L, [X|Ws], Fs) :- ccl_global_lits(Vs, L, Ws, Fs).
 %% AN INSTANCE'S OBJECT IS BORN ZERO (0.285): a block's automatic object of ANY instance's type, with a drop or with
 %% none, declared with no initializer is given zero (ccl_born_zero_vars/2) -- C++'s bitset, pair and optional are born
 %% empty as its vector is, and a plain struct of C is born with what its storage held
+%% `const auto &r = v;', `auto &&r = mk();', `const auto w = mk();' AND `const auto *p = &v;' OVER AN INSTANCE HAVE ITS TYPE IN THE READ (1.6.214;
+%% [dcl.type.auto.deduct]): the read left them to the desugaring's deduction, so that `r[1]' was `subscripted value is not an array, pointer,
+%% or vector', and w was never dropped. `auto' and `auto &' alone had theirs (ccl_auto_decl/5)
+ccl_autodrop_decl(D0, D) :- D0 = declaration(_, _, base(_, [auto]), [_|_]), ccl_lang(cpp), ccl_inst_auto(D0, D1), !, ccl_note_item(D1), ccl_autodrop_decl(D1, D).
+%% A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP IS AN OBJECT THAT LIVES AS LONG AS THE REFERENCE (1.6.214; [class.temporary]/6): `const two
+%% &r = mk(2);' over a struct that holds a vector, and `vector<int> &&q = row(1, 5);', leaked the object, with no word
+ccl_autodrop_decl(declaration(L, Sto, Base, [var(N, RT, E)]), '$splice'(Is)) :- compound(E), ( RT = ref(_, _), I = id(X) ; RT = rref(_, _), I = ccast(static, RT, id(X)) ), memberchk(Sto, [none, auto, register]),
+    ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes), ccl_drop_value(E, T), !, ccl_gensym('$rx', X), ccl_base_of(T, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0),
+    ccl_autodrop_decl(D0, D1), ( D1 = '$splice'(Is0) -> true ; Is0 = [D1] ), append(Is0, [declaration(L, Sto, Base, [var(N, RT, I)])], Is).
+%% IN C++ THE ITEMS OF A BRACED LIST THAT OWN ARE OBJECTS OF THEIR OWN UNTIL THE LAST ONE IS MADE (1.6.214; [except.ctor]/3): `two p = {word("a"), row(1, 2)};' over
+%% two members with a drop leaked the first where row throws, since p's drop is registered after p is whole. Each item with a call is made
+%% first, in the list's order, one with a drop dropped where an exception leaves, and moved into p
+ccl_autodrop_decl(declaration(L, Sto, Base, [var(V, T, init(Is))]), '$splice'(Out)) :- ccl_lang(cpp), memberchk(Sto, [none, auto, register]), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes),
+    ccl_calls_of(Is, 0, K), K > 1, ccl_autodrop_type(T, _), ccl_held_items(Is, L, Js, Pre, []), member(defer(_, _, _), Pre), !,
+    ccl_autodrop_decl(declaration(L, Sto, Base, [var(V, T, init(Js))]), I1), ( I1 = '$splice'(Is1) -> true ; Is1 = [I1] ), append(Pre, Is1, Out).
+ccl_autodrop_decl(declaration(L, Sto, Base, [V, W|Vs]), '$splice'(Out)) :- ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop, member(var(_, T, init(Is)), [V, W|Vs]), ccl_calls_of(Is, 0, K), K > 1, ccl_autodrop_type(T, _), !,   % ... of several declarators, each a declaration of its own
+    ccl_autodrop_decl(declaration(L, Sto, Base, [V]), I1), ccl_tag_ref(Base, Base1), ccl_autodrop_decl(declaration(L, Sto, Base1, [W|Vs]), I2), ( I1 = '$splice'(Is1) -> true ; Is1 = [I1] ), ( I2 = '$splice'(Is2) -> true ; Is2 = [I2] ), append(Is1, Is2, Out).
 ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     memberchk(Sto, [none, auto, register]), Base = base(Q, _),
     \+ memberchk(constexpr, Q), \+ memberchk('_Thread_local', Q), \+ memberchk(thread_local, Q),
@@ -4823,8 +5011,29 @@ ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     (   ccl_inst_any_drop, ccl_autodrop_vars(Ds, L, Ds1, Fs), Fs \== []
     ->  ( Ds1 = [_] -> Is = [declaration(L, Sto, Base, Ds1)|Fs] ; ccl_autodrop_split(Ds1, Fs, L, Sto, Base, Is) ), I = '$splice'(Is)
     ;   Ds \== Ds0, I = declaration(L, Sto, Base, Ds) ), !.
-ccl_autodrop_decl(declaration(_, Sto, _, Ds), _) :- Sto == static, ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
+ccl_autodrop_decl(declaration(_, Sto, Base, Ds), _) :- once(( Sto == static ; ccl_thread_base(Base) )), ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
 ccl_autodrop_decl(I, I).
+%% ... the `auto' of a declaration of instances' objects, references and pointers, each declarator's deduced alike
+ccl_inst_auto(declaration(L, Sto, base(Q, [auto]), Vs0), declaration(L, Sto, base(Q, S), Vs)) :- ccl_inst_any, \+ nb_current('$ccl_lib_unit', yes), \+ memberchk(decltype_auto, Q), \+ ( member(X, Q), compound(X) ), ccl_inst_auto_vars(Vs0, S, Vs).
+ccl_inst_auto_vars([], _, []).
+ccl_inst_auto_vars([var(N, T0, E)|Vs0], S, [var(N, T, E)|Vs]) :- compound(E), E \= init(_), ccl_iop_type_of(E, ET0), ET0 \== unknown, ( ET0 = ref(_, ET) -> true ; ET0 = rref(_, ET) -> true ; ET = ET0 ), ccl_inst_auto_type(T0, ET, E, S, T), ccl_inst_auto_vars(Vs0, S, Vs).
+ccl_inst_auto_type(base(Q, [auto]), ET, _, S, base(Q, S)) :- ccl_inst_auto_spec(ET, _, S).
+ccl_inst_auto_type(ref(RQ, base(Q0, [auto])), ET, _, S, ref(RQ, base(Q, S))) :- ccl_inst_auto_spec(ET, EQ, S), ccl_inst_auto_cv(EQ, Q0, Q).
+ccl_inst_auto_type(rref(RQ, base(Q0, [auto])), ET, E, S, RT) :- ccl_inst_auto_spec(ET, EQ, S), ccl_inst_auto_cv(EQ, Q0, Q), ( ccl_iop_lvalue(E) -> RT = ref(RQ, base(Q, S)) ; RT = rref(RQ, base(Q, S)) ).
+ccl_inst_auto_type(ptr(PQ, base(Q0, [auto])), ET, _, S, ptr(PQ, base(Q, S))) :- catch(ccl_resolve_type(ET, ptr(_, ET1)), _, fail), ccl_inst_auto_spec(ET1, EQ, S), ccl_inst_auto_cv(EQ, Q0, Q).
+ccl_inst_auto_spec(ET, Q, S) :- ET = base(Q, S), ( ccl_iop_inst_type(ET, _) -> true ; ccl_holds_inst(ET) ), !.
+ccl_inst_auto_cv(EQ, Q0, Q) :- ( member(const, EQ), \+ memberchk(const, Q0) -> Q = [const|Q0] ; Q = Q0 ).
+%% ... a call's value, a compound literal or a conditional of two such, of a type that has a drop
+ccl_drop_value(E, T) :- ( E = call(_, _) -> \+ ccl_ref_call(E) ; E = compound_lit(_, _) -> true ; E = cond(_, A, B), ccl_drop_value(A, _), ccl_drop_value(B, _) ), ccl_iop_type_of(E, T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_autodrop_type(T0, _), ccl_strip_quals(T0, T), !.
+%% ... how many items have a call, and the list with each of them made before it
+ccl_calls_of([], K, K).
+ccl_calls_of([item(_, E)|Is], K0, K) :- ( E = init(Js) -> ccl_calls_of(Js, K0, K1) ; ccl_item_calls(E) -> K1 is K0 + 1 ; K1 = K0 ), ccl_calls_of(Is, K1, K).
+ccl_item_calls(E) :- ck_sub_term(X, E), nonvar(X), X = call(_, _), !.
+ccl_held_items([], _, [], Ps, Ps).
+ccl_held_items([item(D, E)|Is], L, [item(D, F)|Js], Ps, Qs) :-
+    ( E = init(Is1) -> ccl_held_items(Is1, L, Js1, Ps, Ps1), F = init(Js1) ; ccl_item_calls(E) -> ccl_held_item(E, L, F, Ps, Ps1) ; F = E, Ps = Ps1 ), ccl_held_items(Is, L, Js, Ps1, Qs).
+ccl_held_item(E, L, F, Ps, Qs) :- catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_strip_quals(T0, T), ccl_gensym('$hi', V), ccl_base_of(T, B), D0 = declaration(L, none, B, [var(V, T, E)]), ccl_note_item(D0),
+    ccl_autodrop_decl(D0, D), ( D = '$splice'(Ds) -> true ; Ds = [D] ), append(Ds, Qs, Ps), ( ccl_autodrop_type(T, _) -> F = move(id(V)) ; F = id(V) ).
 %% A DECLARATION OF SEVERAL OBJECTS IS ONE A DECLARATOR (1.6.144): each declarator stands in a declaration of its own,
 %% and its object's drop right after it, so that the next declarator's initializer runs where that object's drop is
 %% one of the scope's exits -- C++'s `string a = f(), b = g();' was `owner live where a call may throw, and no defer
@@ -4838,7 +5047,7 @@ ccl_autodrop_split([D|Ds], Fs, L, Sto, Base, [declaration(L, Sto, Base, [D])|Is]
 ccl_inst_any :- nb_current('$ccl_instances', Is), \+ nb_current('$ccl_lib_unit', yes), memberchk(inst(_, _, _, _), Is).
 ccl_born_zero_vars([], []).
 ccl_born_zero_vars([var(V, T, none)|Vs], [var(V, T, init(Z))|Ws]) :- atom(V), ccl_holds_instance(T), !,
-    ( ccl_class_named(T) -> Z = [] ; Z = [item([], int(0))] ), ccl_born_zero_vars(Vs, Ws).   % a class of C++, `{}' (0.297)
+    ( ccl_class_elem(T) -> Z = [] ; Z = [item([], int(0))] ), ccl_born_zero_vars(Vs, Ws).   % a class of C++, `{}' (0.297), and an array of them (1.6.214): `bag two[2];' was `no viable conversion from 'int' to 'bag''
 ccl_born_zero_vars([X|Vs], [X|Ws]) :- ccl_born_zero_vars(Vs, Ws).
 %% A STRUCT OR AN ARRAY THAT HOLDS AN INSTANCE'S OBJECT IS BORN ZERO TOO (0.297): the instance's type, an array of a type
 %% that holds one, and a struct of C with a member of such at any depth -- `holder h;' over `typedef struct holder {
@@ -4853,11 +5062,59 @@ ccl_holds_instance(T) :- nb_current('$ccl_instances', [_|_]), ccl_holds_inst(T),
 ccl_holds_inst(T) :- ccl_iop_inst_type(T, _), !.
 ccl_holds_inst(base(_, [typedef(N)])) :- ccl_lang(cpp), atom(N), \+ catch(ccl_typedef_of(N, _), _, fail),   % a class of C++ by its name, no typedef of the reader's: its tag's members (0.297)
     catch(ccl_tag(N, Ms), _, fail), is_list(Ms), member(member(MT, _, _), Ms), ccl_holds_inst(MT), !.
+ccl_holds_inst(T) :- ccl_ns_held(T, _), !.
+ccl_holds_inst(base(Q, [typedef(scoped([global], N))])) :- atom(N), !, ccl_holds_inst(base(Q, [typedef(N)])).   % `::bag b;' (1.6.214)
 ccl_holds_inst(T) :- catch(ccl_resolve_type(T, R), _, fail), ccl_holds_inst_(R), !.
 ccl_holds_inst_(arr(_, ET)) :- ccl_holds_inst(ET).
 ccl_holds_inst_(base(Q, [struct(N, B)])) :- catch(ccl_members_of(base(Q, [struct(N, B)]), Ms), _, fail), member(member(MT, _, _), Ms), ccl_holds_inst(MT).
 ccl_holds_inst_(class(_, _, _, Ms)) :- is_list(Ms), member(member(MT, _, _), Ms), ccl_holds_inst(MT).
+%% A CLASS WHOSE BASE HOLDS AN INSTANCE'S OBJECT HAS THE BASE'S MEMBERS IN ITS TAG (1.6.214), before its own that hide none of them, so
+%% that `struct derived : base { }; derived d;' over `vector<int> v;' in the base is born zero -- the vector was garbage, and the
+%% first push wrote through it -- and `push(d.v, 1)' is the instance's call. The destructor that such a class has is the desugaring's, and the
+%% tag of one with no other member function says it, so that the read makes it no struct's drop (ccl_sdrop_key/4)
+ccl_held_members(Bs, Ms, Ms1) :- findall(M, ( member(base(_, B), Bs), atom(B), ccl_holds_inst(base([], [typedef(B)])), catch(ccl_tag(B, BMs), _, fail), member(M, BMs), M = member(_, N, _), \+ memberchk(member(_, N, _), Ms) ), Hs), Hs \== [], append(Hs, Ms, Ms2), ( member(M3, Ms2), M3 \= member(_, _, _) -> Ms1 = Ms2 ; append(Ms2, [dtor(0, [], none)], Ms1) ).
+%% A CLASS OF A NAMESPACE OR OF A CLASS THAT HOLDS AN INSTANCE'S OBJECT IS FOUND BY ITS PATH (1.6.214; [basic.lookup.qual]): the tags' table has the last
+%% name alone and `n::H h;' names typedef(scoped([n], 'H')), so that `h.v' had no type for the calls by name and h no birth: `push(h.v, 3)' was
+%% `owner used before it was given anything'. '$ccl_ns_held' has held(Path, Name, Members) of each such class and alias(Path, Name, Type) of
+%% each typedef of an instance's type there, `n::ints'. One of data alone is a class with an implicit destructor, no struct whose drop
+%% the read makes (ccl_sdrop/4), whose name would hold no path: an empty typedef among its members says it
+ccl_ns_held_note(N, Bs, Ms0, Ms) :- ccl_ns_prog, ccl_inst_any, atom(N), N \== anon, ccl_ns_held_path(P), append(P, [N], PN),
+    forall(( member(typedef(_, Ds), Ms0), member(var(X, XT, _), Ds), atom(X), ( catch(ccl_iop_inst_type(XT, _), _, fail) -> true ; ccl_ns_held(XT, _) ) ), ccl_ns_held_add(alias(PN, X, XT))), ccl_ns_held_quals(Ms0, PN, MsQ), ( P \== [] -> true ; member(member(HT, _, _), MsQ), ccl_ns_held_in(HT) -> true ; member(base(_, HB), Bs), \+ atom(HB) -> true ),
+    findall(M, ( member(base(_, B), Bs), BT = base([], [typedef(B)]), ( ccl_ns_held(BT, BMs) -> true ; atom(B), ccl_holds_inst(BT), catch(ccl_tag(B, BMs), _, fail) ), member(M, BMs), M = member(_, _, _) ), Hs),
+    ( Hs \== [] -> true ; member(member(T, _, _), MsQ), ccl_holds_inst(T) -> true ), !,
+    ( member(M1, Ms0), functor(M1, F, _), memberchk(F, [method, ctor, dtor]) -> Ms = Ms0 ; append(Ms0, [typedef(0, [])], Ms) ), append(Hs, MsQ, HMs), ccl_ns_held_add(held(P, N, HMs)).
+ccl_ns_held_note(_, _, Ms, Ms).
+ccl_ns_held_in(T) :- ( T = arr(_, E) -> ccl_ns_held_in(E) ; ccl_ns_held(T, _) ).
+%% ... a member of a nested class's type, `struct T { struct H { ... }; H h; };', or of the namespace's, by its path
+ccl_ns_held_quals([], _, []).
+ccl_ns_held_quals([M0|Ms0], P, [M|Ms]) :- ( M0 = member(T0, F, B) -> ccl_ns_held_qual(T0, P, T), M = member(T, F, B) ; M0 = method(L, Q, T0, N, Ps, V, B) -> ccl_ns_held_qual(T0, P, T), M = method(L, Q, T, N, Ps, V, none) ; M = M0 ), ccl_ns_held_quals(Ms0, P, Ms).
+ccl_ns_held_qual(base(Q, [typedef(H)]), P, base(Q, [typedef(scoped(P1, H))])) :- atom(H), nb_current('$ccl_ns_held', L),
+    findall(K-P2, ( member(X, L), ( X = held(P2, H, _) ; X = alias(P2, H, _) ), P2 \== [], append(P2, _, P), length(P2, K0), K is -K0 ), Ps), keysort(Ps, [_-P1|_]), !.   % the class's own, or an enclosing class's or namespace's
+ccl_ns_held_qual(T0, P, T) :- compound(T0), T0 =.. [F, Q, E0], memberchk(F, [ptr, ref, rref, arr]), !, ccl_ns_held_qual(E0, P, E), T =.. [F, Q, E].
+ccl_ns_held_qual(T, _, T).
+%% ... an alias of an instance's type, or of such a class
+ccl_ns_alias_note(N, T) :- ( ccl_ns_prog, atom(N), ccl_inst_any, ccl_ns_held_path(P), P \== [], ( catch(ccl_iop_inst_type(T, _), _, fail) ; ccl_ns_held(T, _) ) -> ccl_ns_held_add(alias(P, N, T)) ; true ).
+ccl_ns_alias(X, T) :- nb_current('$ccl_ns_held', L), ccl_ns_held_name(X, P, N), findall(Q-T1, member(alias(Q, N, T1), L), Cs), Cs \== [], ccl_ns_held_pick(Cs, P, T).
+%% ... in the program's own text alone: an instance first named in a class's body or in a namespace is neither's
+ccl_ns_prog :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ catch(b_getval('$ccl_in_ctext', yes), _, fail).
+ccl_ns_held_add(X) :- ( nb_current('$ccl_ns_held', L) -> true ; L = [] ), nb_setval('$ccl_ns_held', [X|L]).
+%% the path of what is declared here: its enclosing class's key, or its namespaces'
+ccl_ns_held_path(P) :- ( nb_current('$ccl_cls_keys', [K|_]), atom(K), K \== none -> atomic_list_concat(P0, '::', K), ( P0 = [''|P1] -> P = P1 ; P = P0 ) ; ccl_ns_path_now(P) ).
+ccl_ns_held(base(_, [typedef(X)]), Ms) :- nb_current('$ccl_ns_held', L), ccl_ns_held_name(X, P, N), findall(Q-Ms1, member(held(Q, N, Ms1), L), Cs), ccl_ns_held_pick(Cs, P, Ms).
+ccl_ns_held_name(N, bare, N) :- atom(N), !.
+ccl_ns_held_name(scoped(P0, N), P, N) :- atom(N), is_list(P0), ( P0 = [global|P1] -> P = [''|P1] ; ccl_nsalias_path(P0, P) ).
+%% ... `namespace ad = app::detail;': a path that begins with the name is the namespace's
+ccl_nsalias_note(N, Q) :- ( nb_current('$ccl_lib_unit', yes) -> true ; ( Q = scoped(P0, M) -> append(P0, [M], P) ; P = [Q] ), ccl_ns_held_add(ns(N, P)) ).
+ccl_nsalias_path([A|P0], P) :- nb_current('$ccl_ns_held', L), memberchk(ns(A, P1), L), P1 \= [A|_], !, append(P1, P0, P2), ccl_nsalias_path(P2, P).
+ccl_nsalias_path(P, P).
+%% the class whose path ends with the one written, the longest that the place shares first
+ccl_ns_held_pick(Cs, [''|P], Ms) :- !, memberchk(P-Ms, Cs).
+ccl_ns_held_pick(Cs, bare, Ms) :- !, ccl_ns_held_path(Here), findall(K-X, ( member(Q-X, Cs), append(Q, _, Here), length(Q, K0), K is -K0 ), Rs0), keysort(Rs0, [_-Ms|_]).   % by its bare name where the place is in its namespace or its class
+ccl_ns_held_pick(Cs, P, Ms) :- ccl_ns_held_path(Here), findall(K-X, ( member(Q-X, Cs), append(Q1, P, Q), ( append(Q1, _, Here) -> length(Q1, K0), K is -K0 ; K = 1 ) ), Rs0), keysort(Rs0, [_-Ms|_]).
 %% a class of C++: a `class(...)' type, or a class's name that no typedef of the reader's is
+ccl_class_elem(T) :- ( ccl_lang(cpp), catch(ccl_resolve_type(T, arr(_, ET)), _, fail) -> ccl_class_elem(ET) ; ccl_class_named(T) ), !.
+ccl_class_named(base(Q, [typedef(scoped([global], N))])) :- atom(N), \+ ccl_ns_held(base(Q, [typedef(scoped([global], N))]), _), !, ccl_class_named(base(Q, [typedef(N)])).
+ccl_class_named(T) :- ccl_ns_held(T, _), !.   % a class of a namespace or of a class (1.6.214)
 ccl_class_named(T) :- catch(ccl_resolve_type(T, class(_, _, _, _)), _, fail), !.
 ccl_class_named(base(_, [typedef(N)])) :- ccl_lang(cpp), atom(N), \+ catch(ccl_typedef_of(N, _), _, fail), catch(ccl_tag(N, Ms), _, fail), is_list(Ms), !.
 %% a `for''s declaration, which no block item is: its objects are born zero too
@@ -4874,23 +5131,149 @@ ccl_of_vars(Ds, Ds) :- \+ ccl_inst_any, !.
 ccl_of_vars([], []).
 ccl_of_vars([var(V, T, I0)|Vs], [var(V, T, I)|Ws]) :- !, ccl_of_init(T, I0, I), ccl_of_vars(Vs, Ws).
 ccl_of_vars([X|Vs], [X|Ws]) :- ccl_of_vars(Vs, Ws).
-ccl_of_init(_, I0, I) :- ccl_chain_value(I0, I), !.   % `string t = (b = c);' (1.6.214)
+ccl_of_init(T, I0, I) :- nonvar(I0), I0 = assign('=', L, _), ccl_iop_inst(L, N), ccl_iop_inst_type(T, N1), N1 == N, ccl_chain_value(I0, I), !.   % `string t = (b = c);' (1.6.214); another instance's, `bitset<8> d = a = "1110";' over a string, converts below
+ccl_of_init(T, I0, I) :- nonvar(I0), ccl_in_place(I0, Ws, As), ccl_iop_inst_type(T, N), !, atomic_list_concat([N, in_place|Ws], '_', F),
+    ( ccl_iop_declared(F, Ps), length(Ps, K), length(As, K) -> true ; ccl_iop_fail(['a ', N, ' has no alternative of that place, or takes one value for it: its type macro defines no ', F]) ), ccl_ctor_args(As, Ps, N, Bs), I = call(id(F), Bs).
+ccl_of_init(T, init(Is), I) :- !, ( ccl_braced(T, init(Is), E) -> I = E ; I = init(Is) ).
+ccl_of_init(T, ctor(Xs), I) :- !, ( Xs \== [], ccl_iop_inst_type(T, N), \+ ( nb_current('$ccl_in_ctext', C), C == yes ), ccl_ctor_value(T, N, Xs, E) -> I = E ; I = ctor(Xs) ).   % C++'s `string s("abc")' (1.6.214)
+ccl_of_init(T, compound_lit(T1, init(Is)), I) :- !, ( ccl_braced(T1, init(Is), E0) -> ( E0 = init(_) -> E = compound_lit(T1, E0) ; E = E0 ) ; E = compound_lit(T1, init(Is)) ), ( ccl_iop_inst_type(T, N), ccl_of_value(N, E, I) -> true ; I = E ).
+ccl_of_init(T, cond(C, A0, B0), cond(C, A, B)) :- ccl_iop_inst_type(T, N), ccl_of_mixed(N, A0, B0), !, ccl_of_init(T, A0, A), ccl_of_init(T, B0, B).   % `string s = c ? t : "b";' (1.6.214): the arm of another type made an instance, as C++ converts it ([expr.cond]/4)
 ccl_of_init(T, I0, I) :- I0 \== none, I0 \= init(_), ccl_iop_inst_type(T, N), ccl_of_value(N, I0, I), !.
+%% MALLOC'S MEMORY FOR AN INSTANCE'S OBJECT IS ZERO (1.6.214): `own vector<int> *p = malloc(sizeof *p); len(*p)' read what the heap
+%% held; a pointer to an instance, or to a record that holds one, is given calloc's, the empty object, as a declared one is born
+ccl_of_init(T, I0, I) :- ccl_heap_zero(T, I0, I), !.
 ccl_of_init(_, I, I).
+ccl_heap_zero(T, cast(CT, I0), cast(CT, I)) :- !, ccl_heap_zero(T, I0, I).
+ccl_heap_zero(T, call(id(malloc), [E]), call(id(calloc), [int(1), E])) :- catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), ccl_holds_inst(PT), catch(ccl_declared(calloc, _), _, fail).
+ccl_in_place('$in_place'(Ws, As), Ws, As).
+ccl_in_place(ctor([tmpl(N, Ts)|As]), Ws, As) :- memberchk(N, [in_place_index, in_place_type]), ccl_typed_name_words(Ts, Ws).
+ccl_ctor_value(T, N, [X], E) :- !, ( ccl_lit_held(X) -> ccl_lit_resolve(X, T, E) ; X = init(_) -> ccl_of_init(T, X, E) ; ccl_iop_inst(X, N1), N1 == N -> E = X ; ccl_of_try(N, X, E) -> true ; atom_concat(N, '_of1', F), ccl_iop_declared(F, Ps) -> ccl_ctor_args([X], Ps, N, As), E = call(id(F), As) ; ccl_of_init(T, X, E), E \== X ).
+%% ... several values by the counted `_of<K>', C++'s explicit constructors: `bitset<8> b(s, 2)' is `bitset_8_of2_basic_string_char(&s, 2)'
+ccl_ctor_value(T, N, Xs, E) :- length(Xs, K), Xs = [X|_], atomic_list_concat([of, K], W), ccl_iop_pick(W, ab, N, X, F, Ps, _), length(Ps, K), !, ccl_strip_quals(T, _), ccl_ctor_args(Xs, Ps, N, Args), E = call(id(F), Args).
+ccl_ctor_value(_, N, Xs, _) :- ccl_inst_made_of(N), length(Xs, K), ccl_iop_fail(['a ', N, ' is not made of ', K, ' values in parentheses: write a literal, or declare it and call its functions']).
+ccl_ctor_args([], [], _, []).
+ccl_ctor_args([X|Xs], [P|Ps], N, [A|As]) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) ), ( ccl_of_at(PT, X, X1) -> true ; X1 = X ), ccl_iop_arg(X1, P, '=', N, A), ccl_ctor_args(Xs, Ps, N, As).
+%% A BRACED LIST OVER AN INSTANCE, AND OVER A RECORD OR AN ARRAY THAT HOLDS ONE (1.6.214; [dcl.init.list]/3, C17 6.7.9/13 and
+%% /20). A type macro whose file has the fact `made_<macro>' makes objects whose fields are its own: a list for one is what a
+%% C++ class makes of it -- one value that the instance is made of (`optional<int> o = {5}', `string s = {"abc"}'), else a
+%% literal's elements (`vector<int> v = {3, 4}', `map<int, int> m = {{1, 2}, {3, 4}}'), else it is refused by name; it filled
+%% the fields, with no word: `optional<int> o = {5};' had no value, and `vector<int> v = {3, 4};' a length of 3 over a null
+%% buffer. An empty list, `{0}' and a list of designators stay C's; so does each list over a type macro with no such fact, a
+%% pair's or a program's own, whose fields are its values. In a record's or an array's list each item whose place is an
+%% instance's object is made one: the list is placed as C places it, an item at a time, elided braces and designators
+%% followed (ccl_pl_fill/5), and written back whole, a list each subobject (ccl_pl_build/3). A type macro's C text keeps its
+%% own lists, and a list that the walk does not follow stays as it was
+ccl_braced(T, init(Is), E) :- nb_current('$ccl_instances', [_|_]), ccl_inst_any, \+ ( nb_current('$ccl_in_ctext', C), C == yes ), \+ ccl_zero_list(Is), ccl_holds_inst(T),
+    ( ccl_iop_inst_type(T, N) -> ccl_braced_inst(T, N, Is, E) ; ccl_pl_whole(T, Is, E) ), !.
+%% an array of no bound is sized by its list, whose items are placed first (1.6.214): `string a[] = {"x", "y"}' is two strings
+ccl_of_unsized(T, I0, I) :- nonvar(T), T = arr(none, _), I0 = init(_), ccl_inst_any, ccl_braced(T, I0, E), E = init(_), !, I = E.
+ccl_of_unsized(_, I, I).
+ccl_zero_list([]).
+ccl_zero_list([item([], int(0))]).
+ccl_braced_inst(T, N, Is, E) :- ccl_inst_made_of(N), \+ ( member(item(D, _), Is), D \== [] ), !, findall(X, member(item(_, X), Is), Xs), ccl_made_of(T, N, Xs, E).
+ccl_braced_inst(T, _, Is, E) :- ccl_pl_whole(T, Is, E).
+ccl_inst_made_of(N) :- nb_current('$ccl_instances', Is), member(inst(M, _, IT, _), Is), ccl_inst_type_name(IT, N0), N0 == N, atom(M), atom_concat(made_, M, C), nb_current('$ccl_macros', Ms), memberchk(macro(C, _, 0), Ms), !.
+%% the instance made of the values Xs of a list or of C++'s `T a(x, ...)'
+ccl_made_of(T, N, [X], E) :- X \= init(_), ( ccl_lit_held(X) -> ccl_lit_resolve(X, T, E) ; ccl_iop_inst(X, N1), N1 == N -> E = X ; ccl_of_try(N, X, E) ), !.
+ccl_made_of(T, N, [init(Is)], E) :- atomic_list_concat([N, '_of'], F), \+ ccl_made_from(N, _), ccl_iop_declared(F, [P|_]), ( P = param(PT, _) -> true ; P = param(PT, _, _) ), !,   % `optional<pt> o{{1, 2}}'
+    ( ccl_braced(PT, init(Is), X) -> true ; X = init(Is) ), ( X = init(_) -> ccl_strip_quals(PT, PT1), Y = compound_lit(PT1, X) ; Y = X ), ccl_of_init(T, Y, E).
+ccl_made_of(T, N, Xs, E) :- ccl_made_from(N, K), ccl_here(_, L), !,
+    (   K == map, forall(member(X, Xs), X = init([item([], _), item([], _)])) -> findall(kv(A, B), member(init([item(_, A), item(_, B)]), Xs), Es)
+    ;   findall(el(X), member(X, Xs), Es) ),
+    ccl_lit_resolve(list_lit(L, [], Es), T, E).
+ccl_made_of(_, N, Xs, _) :- length(Xs, K), ccl_iop_fail(['a ', N, ' is not made of a list of ', K, ' values: its type macro defines no ', N, '_from']).
+%% whether the instance takes a literal, a sequence's elements or a map's keys and values, by the parameters of its `_from'
+ccl_made_from(N, K) :- atom_concat(N, '_from', F), ccl_iop_declared(F, Ps), ( Ps = [_, _, _|_] -> K = map ; K = seq ).
+%% ... a list's one value is an element where the instance takes elements of its type: `vector<vector<int> > v{w}'
+%% THE PLACING: the list of a record or an array T, read into a tree, `leaf(V)' or `node(Kvs)' by a member's name or an
+%% element's index, and the tree written back
+ccl_pl_whole(T, Is, E) :- ccl_pl_list(T, Is, node([]), Node, Rest), Rest == [], ccl_pl_build(T, Node, E).
+%% the items of a list that stands in T's own braces
+ccl_pl_list(T, Is, N0, N, Rest) :- ccl_pl_places(T, Ps), ccl_pl_items(Is, T, Ps, Ps, N0, N, braces, Rest).
+%% the places of T: a record's members in their order, an array's elements counted
+ccl_pl_places(T, Ps) :- catch(ccl_resolve_type(T, R), _, fail),
+    (   R = arr(B, ET) -> ( B == none -> N = inf ; catch(ccl_const_eval(B, N), _, fail), integer(N) ), Ps = elems(0, N, ET)
+    ;   ccl_pl_record(R, Ms), \+ ( member(M, Ms), \+ ccl_pl_plain(M) ), findall(m(F, MT), ( member(member(MT, F, W), Ms), \+ ( F == none, W \== none ) ), Ps), Ps \== [], \+ ( member(m(F, _), Ps), F == none ) ).
+ccl_pl_record(base(Q, [struct(N, B)]), Ms) :- !, ccl_members_of(base(Q, [struct(N, B)]), Ms).
+ccl_pl_record(class(_, _, [], Ms), Ms) :- is_list(Ms).
+ccl_pl_plain(member(T, _, _)) :- T \= fn(_, _, _), T \= ref(_, _), T \= rref(_, _).
+ccl_pl_plain(tagdef(_, _)).
+%% ccl_pl_items(+Items, +T, +Places, +All, +Node0, -Node, +How, -Rest): How is braces, or elided, where a designator is the enclosing list's
+ccl_pl_items([], _, _, _, N, N, _, []) :- !.
+ccl_pl_items([item(D0, V)|Is], T, _, All, N0, N, braces, Rest) :- ( D0 == none -> D = [] ; D = D0 ), D = [D1|Ds], !,
+    ccl_pl_seek(D1, All, K, MT, Next), ccl_pl_at(K, N0, Sub0), ( Ds == [] -> ccl_pl_one(MT, V, Is, node([]), Sub, Is1) ; ccl_pl_places(MT, SPs), ccl_pl_items_one([item(Ds, V)|Is], MT, SPs, Sub0, Sub, Is1) ),
+    ccl_pl_put(K, Sub, N0, N1), ccl_pl_items(Is1, T, Next, All, N1, N, braces, Rest).
+ccl_pl_items([item(D, V)|Is], _, _, _, N, N, elided, [item(D, V)|Is]) :- D \== [], D \== none, !.
+ccl_pl_items(Is, T, Ps, All, N0, N, How, Rest) :-
+    (   ccl_pl_next(Ps, K, MT, Next) -> Is = [item(_, V)|Is0], ccl_pl_one(MT, V, Is0, node([]), Sub, Is1), ccl_pl_put(K, Sub, N0, N1), ccl_pl_items(Is1, T, Next, All, N1, N, How, Rest)
+    ;   N = N0, Rest = Is ).
+%% a designator's further steps, then the items after it in the subobject that they name
+ccl_pl_items_one([item(Ds, V)|Is], MT, SPs, Sub0, Sub, Rest) :- Ds = [D1|Ds1], ccl_pl_seek(D1, SPs, K, T2, Next), ccl_pl_at(K, Sub0, S20),
+    ( Ds1 == [] -> ccl_pl_one(T2, V, Is, node([]), S2, Is1) ; ccl_pl_places(T2, SPs2), ccl_pl_items_one([item(Ds1, V)|Is], T2, SPs2, S20, S2, Is1) ),
+    ccl_pl_put(K, S2, Sub0, Sub1), ccl_pl_items(Is1, MT, Next, SPs, Sub1, Sub, elided, Rest).
+%% the object of the type MT by the item V and, where its braces are elided, the items after it
+ccl_pl_one(MT, V, Is, _, leaf(E), Is) :- V = init(Js), !, ( ccl_braced(MT, init(Js), E) -> true ; E = init(Js) ).
+ccl_pl_one(MT, V, Is, _, leaf(E), Is) :- ccl_iop_inst_type(MT, N), ( ccl_lit_held(V) -> true ; ccl_inst_made_of(N) -> true ; ccl_iop_inst(V, N1), N1 == N -> true ; ccl_of_try(N, V, _) ), !, ccl_lit_resolve(V, MT, V1), ccl_of_init(MT, V1, E).
+ccl_pl_one(MT, V, Is, _, leaf(V), Is) :- ccl_pl_leaf(MT, V), !.
+ccl_pl_one(MT, V, Is, N0, Sub, Rest) :- ccl_pl_places(MT, Ps), ccl_pl_items([item([], V)|Is], MT, Ps, Ps, N0, Sub, elided, Rest).
+%% a value that is its place's whole: a scalar's, a class's, a character array's literal, and a value of the record's own type
+ccl_pl_leaf(MT, V) :- catch(ccl_resolve_type(MT, R), _, fail),
+    (   R = arr(_, _) -> V =.. [K|_], ccl_string_kind(K)
+    ;   ccl_pl_record(R, _) -> catch(ccl_type_of(V, VT), _, fail), VT \== unknown, catch(ccl_resolve_type(VT, VR), _, fail), \+ catch(ccl_is_arith(VR), _, fail), VR \= ptr(_, _), VR \= arr(_, _)
+    ;   true ).
+ccl_pl_next([m(F, MT)|Ps], F, MT, Ps).
+ccl_pl_next(elems(I, N, ET), I, ET, elems(I1, N, ET)) :- ( N == inf -> true ; I < N ), I1 is I + 1.
+ccl_pl_seek(field(F), Ps, F, MT, Next) :- is_list(Ps), append(_, [m(F, MT)|Next], Ps), !.
+ccl_pl_seek(at(E), elems(_, N, ET), I, ET, elems(I1, N, ET)) :- catch(ccl_const_eval(E, I), _, fail), integer(I), I >= 0, I1 is I + 1.
+ccl_pl_at(K, node(Kvs), Sub) :- ( memberchk(K-S, Kvs) -> Sub = S ; Sub = node([]) ).
+ccl_pl_at(_, leaf(_), node([])).
+ccl_pl_put(K, Sub, node(Kvs0), node(Kvs)) :- ( append(A, [K-_|B], Kvs0) -> append(A, [K-Sub|B], Kvs) ; append(Kvs0, [K-Sub], Kvs) ).
+%% the tree as a list: each member or element in its order, one that no item names zero; a union's by its designator
+ccl_pl_build(_, leaf(E), E) :- !.
+ccl_pl_build(T, node(Kvs), init(Is)) :- ccl_pl_places(T, Ps), ccl_pl_last(Ps, Kvs, Last), ccl_pl_build_(Ps, Last, Kvs, Is).
+ccl_pl_last(elems(_, _, _), Kvs, Last) :- !, findall(K, member(K-_, Kvs), Ks), max_list([-1|Ks], Last).
+ccl_pl_last(Ps, Kvs, Last) :- findall(F, ( member(m(F, _), Ps), memberchk(F-_, Kvs) ), Fs), ( Fs == [] -> Last = none ; last(Fs, Last) ).
+ccl_pl_build_(elems(I, N, ET), Last, Kvs, Is) :- !, ( I > Last -> Is = [] ; ( memberchk(I-S, Kvs) -> ccl_pl_build(ET, S, V) ; ccl_pl_zero(ET, V) ), I1 is I + 1, Is = [item([], V)|Js], ccl_pl_build_(elems(I1, N, ET), Last, Kvs, Js) ).
+ccl_pl_build_(_, none, _, []) :- !.
+ccl_pl_build_([m(F, MT)|Ps], Last, Kvs, [item([], V)|Is]) :- ( memberchk(F-S, Kvs) -> ccl_pl_build(MT, S, V) ; ccl_pl_zero(MT, V) ), ( F == Last -> Is = [] ; ccl_pl_build_(Ps, Last, Kvs, Is) ).
+ccl_pl_zero(T, V) :- ( ccl_lang(cpp) -> V = init([]) ; catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, _) ; R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) -> V = init([item([], int(0))]) ; V = int(0) ).
+%% one arm of a conditional is an object of the instance N and the other's known type is not
+ccl_of_mixed(N, A, B) :- ( ccl_iop_inst(A, N1), N1 == N -> \+ ( ccl_iop_inst(B, N2), N2 == N ), X = B ; ccl_iop_inst(B, N2), N2 == N, X = A ), catch(ccl_type_of(X, T), _, fail), T \== unknown.
 %% ccl_of_value(+N, +X, -Call): X, whose type is known and is not the instance N's, made an N
 ccl_of_value(N, X, call(id(F), Args)) :-
     catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
     \+ ( ccl_iop_inst_type(T1, N1), N1 == N ),
     (   ccl_of_array(N, T1, F, Ps) -> true
     ;   ccl_iop_pick(of, ab, N, X, F, Ps, _) -> true
+    ;   ccl_of_through(N, X, X1, F, Ps) -> true
     ;   ( \+ ccl_lang(cpp) ; ccl_iop_inst_type(T1, _) ), ccl_of_refused(N, T1) ),
-    ccl_iop_args([X], Ps, '=', N, Args).
+    ( nonvar(X1) -> ccl_iop_args([X1], Ps, '=', N, Args) ; ccl_of_made(X, Ps, N, Args) ).
 %% AN ARRAY OF A KNOWN COUNT IS ASKED BY ITS OWN WORD FIRST (0.295; what a span needs, which C++ makes of an array by
 %% the count of its type): `span_int_of_arr_5_int', where the type macro defines it, before the words of the pointer
 %% that the array decays to. The count is in the function's name, and the array goes as its pointer
 ccl_of_array(N, T, F, Ps) :-
     catch(ccl_resolve_type(T, R), _, fail), R = arr(int(K), _), integer(K),
     catch(ccl_type_word(R, W), _, fail), atomic_list_concat([N, '_of_', W], F), ccl_iop_declared(F, Ps).
+%% ... with no refusal (1.6.214): an argument's and a return's value, which C and C++ refuse in their own words where no
+%% function makes it
+ccl_of_try(N, X, call(id(F), Args)) :-
+    catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
+    \+ ( ccl_iop_inst_type(T1, N1), N1 == N ),
+    ( ccl_of_array(N, T1, F, Ps) -> true ; ccl_iop_pick(of, ab, N, X, F, Ps, _), ccl_of_fits(T1, Ps) -> true ), !, ccl_of_made(X, Ps, N, Args).
+%% ... BY THE ONE TYPE ARGUMENT THAT IS MADE OF THE VALUE (1.6.214; [variant.ctor]/14): a `variant<int, string>' of a text is its
+%% string's
+ccl_of_try(N, X, E) :- ccl_of_through(N, X, V, F, Ps), ccl_iop_args([V], Ps, '=', N, Args), E = call(id(F), Args).
+ccl_of_through(N, X, V, F, Ps) :- nb_current('$ccl_instances', Is), member(inst(_, As, IT, _), Is), ccl_inst_type_name(IT, N1), N1 == N, !, As = [_, _|_],
+    findall(V0-W, ( member(A, As), ccl_iop_inst_type(A, AN), AN \== N, catch(ccl_type_word(A, W), _, fail), ccl_of_try(AN, X, V0) ), [V-W]), atomic_list_concat([N, '_of_', W], F), ccl_iop_declared(F, Ps).
+%% the `_of' of no word takes the value's type: an arithmetic one an arithmetic one, an instance what the instance is made of
+ccl_of_fits(T, [P|_]) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) ),
+    (   ccl_iop_inst_type(PT, N) -> ( ccl_iop_inst_type(T, N1), N1 == N -> true ; \+ ccl_lit_plain_type(T, base([], [void])) )
+    ;   catch(ccl_is_arith(PT), _, fail) -> catch(ccl_is_arith(T), _, fail)
+    ;   true ).
+ccl_lit_plain_type(T, T1) :- catch(ccl_resolve_type(T, R), _, fail), ccl_lit_plain(R, T1).
+%% ... and an instance of an instance is made of what the inner one is (1.6.214): `optional<string> f(void) { return "zero"; }',
+%% C++'s optional by its constructor template
+ccl_of_made(X, Ps, N, Args) :- ( Ps = [param(PT, _)|_] -> true ; Ps = [param(PT, _, _)|_] -> true ; PT = none ), ( PT \== none, ccl_of_at(PT, X, X1) -> true ; X1 = X ), ccl_iop_args([X1], Ps, '=', N, Args).
 ccl_of_refused(N, T) :- ( catch(ccl_decay(T, T1), _, fail), ccl_strip_quals(T1, T2), catch(ccl_type_word(T2, W0), _, fail) -> W = W0 ; W = 'that type' ),
     ccl_iop_fail(['a ', N, ' is not made of a value of the type ', W, ': its type macro defines no ', N, '_of']).
 ccl_autodrop_vars([], _, [], []).
@@ -4905,87 +5288,123 @@ ccl_autodrop_vars([X|Vs], L, [X|Ws], Fs) :- ccl_autodrop_vars(Vs, L, Ws, Fs).
 %% a function's PARAMETER BY VALUE of such a type is the callee's: a defer of its drop at the body's head. Then each
 %% autodropped object named whole where its value is taken is MOVED, `move(v)' (ccl_amv_stmt/3), which the lowering takes
 %% and leaves null behind (ir_null_own_fields/2): its drop then frees nothing, and the check takes its owners as gone
-ccl_autodrop_fn(_, _, B, B) :- \+ ccl_inst_any_drop, !.
-ccl_autodrop_fn(L, Ps, block(Is0), block(Is)) :- !,
+ccl_autodrop_fn(L, Ps, B0, B) :- ( ccl_inst_any -> ccl_itmp_stmt(B0, B1) ; B1 = B0 ), ccl_autodrop_body(L, Ps, B1, B).
+ccl_autodrop_body(_, _, B, B) :- \+ ccl_inst_any_drop, !.
+ccl_autodrop_body(L, Ps, block(Is0), block(Is)) :- !,
     findall(defer(L, ['$autodrop'(P)], block([expr(L, call(id(D), [addr(id(P))]))])),
             ( member(param(T, P), Ps), atom(P), P \== anon, ccl_autodrop_type(T, D) ), Ds),
-    append(Ds, Is0, Is1), ccl_amv_items(Is1, [], Is2), ccl_dt_items(Is2, Is).
-ccl_autodrop_fn(_, _, B, B).
-%% A TEMPORARY OF A TYPE THAT HAS A DROP IS DESTROYED AT THE END OF ITS FULL EXPRESSION (1.6.214; [class.temporary]/4): `make(4);', `make(4).len', `len(make(3))'
-%% and `make(3)[0]' were refused, `a temporary ... name it first'. The object gets a name, `$dt', declared in a block around the full expression as the
-%% empty object and dropped where that block ends, and the call's value is stored into it where the call stands, so an operand that is
-%% not evaluated makes none: `make(4).len' is `({ T $dt = {0}; ... ($dt = make(4), $dt.len); })'. The operators' and the calls by name's operands get theirs
-%% where the read makes the call (ccl_dt_addr/2); a call thrown away and one under a member or an index here, once the body is read, the
-%% call's type its function's (ccl_dt_items/2)
-ccl_dt_addr(A, comma(assign('=', id(V), A), addr(id(V)))) :- \+ A = assign(_, _, _), catch(ccl_iop_type_of(A, T), _, fail), T \== unknown, ccl_dt_new(T, V), ccl_declare(V, T).
-ccl_dt_new(T, V) :- ccl_autodrop_type(T, D), ccl_gensym('$dt', V), ( nb_current('$ccl_dts', Ds) -> true ; Ds = [] ), nb_setval('$ccl_dts', [dt(V, T, D)|Ds]).
-ccl_dt_items([], []).
-ccl_dt_items([I0|Is0], [I|Is]) :- ccl_dt_stmt(I0, I), ccl_dt_items(Is0, Is).
-ccl_dt_stmt(block(Is0), block(Is)) :- is_list(Is0), !, ccl_dt_items(Is0, Is).
-ccl_dt_stmt('$splice'(Is0), '$splice'(Is)) :- is_list(Is0), !, ccl_dt_items(Is0, Is).
-ccl_dt_stmt(if(L, C0, T0, E0), if(L, C, T, E)) :- !, ccl_dt_full(C0, L, C), ccl_dt_stmt(T0, T), ccl_dt_stmt(E0, E).
-ccl_dt_stmt(while(L, C0, B0), while(L, C, B)) :- !, ccl_dt_full(C0, L, C), ccl_dt_stmt(B0, B).
-ccl_dt_stmt(do(L, B0, C0), do(L, B, C)) :- !, ccl_dt_stmt(B0, B), ccl_dt_full(C0, L, C).
-ccl_dt_stmt(for(L, I0, C0, P0, B0), for(L, I, C, P, B)) :- !, ( I0 = decl(Base, Ds0) -> ccl_dt_vars(Ds0, L, Ds), I = decl(Base, Ds) ; ccl_dt_full(I0, L, I) ), ccl_dt_full(C0, L, C), ccl_dt_void(P0, L, P), ccl_dt_stmt(B0, B).
-ccl_dt_stmt(switch(L, E0, B0), switch(L, E, B)) :- !, ccl_dt_full(E0, L, E), ccl_dt_stmt(B0, B).
-ccl_dt_stmt(case(L, E, B0), case(L, E, B)) :- !, ccl_dt_stmt(B0, B).
-ccl_dt_stmt(default(L, B0), default(L, B)) :- !, ccl_dt_stmt(B0, B).
-ccl_dt_stmt(label(L, N, B0), label(L, N, B)) :- !, ccl_dt_stmt(B0, B).
-ccl_dt_stmt(return(L, E0), return(L, E)) :- !, ccl_dt_full(E0, L, E).
-ccl_dt_stmt(expr(L, E0), S) :- !, ccl_dt_drops(E0, E1), ccl_dt_expr(E1, E2), ccl_dt_named(E2, Ds), ( Ds == [] -> S = expr(L, E2) ; ccl_dt_decls(Ds, L, Is, [expr(L, E2)]), S = block(Is) ).
-ccl_dt_stmt(declaration(L, Sto, Base, Ds0), declaration(L, Sto, Base, Ds)) :- Sto \== static, is_list(Ds0), !, ccl_dt_vars(Ds0, L, Ds).
-ccl_dt_stmt(X, X).
-ccl_dt_vars([], _, []).
-ccl_dt_vars([var(V, T, I0)|Vs], L, [var(V, T, I)|Ws]) :- !, ccl_dt_init(I0, L, I), ccl_dt_vars(Vs, L, Ws).
-ccl_dt_vars([X|Vs], L, [X|Ws]) :- ccl_dt_vars(Vs, L, Ws).
-ccl_dt_init(init(Is0), L, init(Is)) :- is_list(Is0), !, findall(J, ( member(I, Is0), ( I = item(D, V0) -> ccl_dt_init(V0, L, V), J = item(D, V) ; J = I ) ), Is).
-ccl_dt_init(E0, L, E) :- ccl_dt_full(E0, L, E).
-%% a full expression whose value is taken, and one whose value is thrown away
-ccl_dt_full(E0, _, E0) :- \+ compound(E0), !.
-ccl_dt_full(E0, L, E) :- ccl_dt_expr(E0, E1), ccl_dt_wrap(E1, L, E).
-ccl_dt_void(E0, _, E0) :- \+ compound(E0), !.
-ccl_dt_void(E0, L, E) :- ccl_dt_drops(E0, E1), ccl_dt_expr(E1, E2), ccl_dt_wrap(E2, L, E).
-ccl_dt_wrap(E1, L, E) :- ccl_dt_named(E1, Ds), ( Ds == [] -> E = E1 ; ccl_dt_decls(Ds, L, Is, [expr(L, E1)]), E = stmt_expr(block(Is)) ).
-%% the temporaries that an expression names, in the order of their making; a block of its own has had its own
-ccl_dt_named(E, Ds) :- ( nb_current('$ccl_dts', [X|Xs]) -> findall(V, ccl_dt_at(E, V), Vs0), ccl_dt_once(Vs0, [], Vs), findall(dt(V, T, D), ( member(V, Vs), memberchk(dt(V, T, D), [X|Xs]) ), Ds) ; Ds = [] ).
-ccl_dt_at(E, V) :- compound(E), ( E = id(N) -> atom(N), sub_atom(N, 0, 3, _, '$dt'), V = N ; E = stmt_expr(_) -> fail ; E =.. [_|As], member(A, As), ccl_dt_at(A, V) ).
-ccl_dt_once([], _, []).
-ccl_dt_once([V|Vs], Seen, Out) :- ( memberchk(V, Seen) -> Out = Out1 ; Out = [V|Out1] ), ccl_dt_once(Vs, [V|Seen], Out1).
-ccl_dt_decls([], _, Is, Is).
-ccl_dt_decls([dt(V, T, D)|Ds], L, [declaration(L, none, B, [var(V, T, init([item([], int(0))]))]), defer(L, ['$autodrop'(V)], block([expr(L, call(id(D), [addr(id(V))]))]))|Is], Rest) :- ccl_base_of(T, B), ccl_dt_decls(Ds, L, Is, Rest).
-%% a value of such a type thrown away
-ccl_dt_drops(E0, E) :- compound(E0), ccl_dt_drops_(E0, E), !.
-ccl_dt_drops(E, E).
-ccl_dt_drops_(cast(T, A0), cast(T, A)) :- catch(ccl_resolve_type(T, base(_, [void])), _, fail), ccl_dt_drops(A0, A).
-ccl_dt_drops_(comma(A0, B0), comma(A, B)) :- ccl_dt_drops(A0, A), ccl_dt_drops(B0, B).
-ccl_dt_drops_(cond(C, A0, B0), cond(C, A, B)) :- ccl_dt_drops(A0, A), ccl_dt_drops(B0, B), ( A \== A0 ; B \== B0 ), A \= assign(_, _, _), B \= assign(_, _, _).
-ccl_dt_drops_(E, comma(assign('=', id(V), E), int(0))) :- ccl_dt_value(E, T), ccl_dt_new(T, V).
-%% a call, or a compound literal, whose value is an object of a type that has a drop
-ccl_dt_value(call(id(F), _), T) :- atom(F), catch(ccl_gdeclared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(T, _, _)), _, fail), ccl_autodrop_type(T, _), !.
-ccl_dt_value(compound_lit(T, _), T) :- ccl_autodrop_type(T, _).
-ccl_dt_expr(E, E) :- \+ compound(E), !.
-ccl_dt_expr(sizeof(E), sizeof(E)) :- !.
-ccl_dt_expr(stmt_expr(B0), stmt_expr(B)) :- !, ccl_dt_block(B0, B).
-ccl_dt_expr(comma(A0, B0), comma(A, B)) :- !, ccl_dt_drops(A0, A1), ccl_dt_expr(A1, A), ccl_dt_expr(B0, B).
-ccl_dt_expr(E0, comma(assign('=', id(V), C), E)) :- ( E0 = member(_, _) ; E0 = index(_, _) ), ccl_dt_path(E0, V, C0, E1), ccl_dt_value(C0, T), !, ccl_dt_new(T, V), ccl_dt_args(C0, C), ccl_dt_expr(E1, E).
-ccl_dt_expr(E0, E) :- E0 =.. [F|As0], ccl_dt_list(As0, As), E =.. [F|As].
-ccl_dt_list([], []).
-ccl_dt_list([A0|As0], [A|As]) :- ccl_dt_expr(A0, A), ccl_dt_list(As0, As).
-%% the call's own arguments are its own
-ccl_dt_args(call(F, As0), call(F, As)) :- !, ccl_dt_list(As0, As).
-ccl_dt_args(E, E).
-%% a member, or an element of a member that is an array, of a call's value: the call, and the place over the name V
-ccl_dt_path(member(X, F), V, C, member(Y, F)) :- nonvar(X), ( ( X = member(_, _) ; X = index(_, _) ) -> ccl_dt_path(X, V, C, Y) ; C = X, Y = id(V) ).
-ccl_dt_path(index(X, I), V, C, index(Y, I)) :- nonvar(X), ( X = member(_, _) ; X = index(_, _) ), ccl_dt_path(X, V, C, Y).
-ccl_dt_block(block(Is0), block(Is)) :- is_list(Is0), append(Is1, [expr(L, E0)], Is0), !, ccl_dt_items(Is1, Is2), ccl_dt_full(E0, L, E), append(Is2, [expr(L, E)], Is).   % a statement expression's last statement is its value
-ccl_dt_block(B, B).
+    append(Ds, Is0, Is1), ccl_amv_items(Is1, [], Is).
+ccl_autodrop_body(_, _, B, B).
+%% THE TEMPORARIES OF THE INSTANCES (1.6.214; [class.temporary]/4, C++'s; C's own full expressions, C17 6.8/4): a value of an
+%% instance whose address a call takes -- an operator's or a call's result, a value made of another type -- is the node
+%% `'$itmp'(T, E)' where it was read (ccl_inst_address/3), and this walk, over a function's body once it is read, gives each
+%% full expression's its objects: born zero before the expression, assigned where they are met, so one that no road reaches
+%% stays empty, and dropped by the autodrop's defer when the expression ends, the last made first. A statement `f(a + b);' is
+%% a block of the objects and the statement; a value -- an initializer, a condition, a return's -- a statement expression,
+%% whose value is taken before its drops run. Until it `a + b + c', `len(f())' and `stoi(to_string(42))' were refused, `takes
+%% the address of its operand, which is no lvalue: name it first'. An operand that is not evaluated takes a null pointer's
+ccl_itmp_stmt(S, S) :- \+ compound(S), !.
+ccl_itmp_stmt([], []) :- !.
+ccl_itmp_stmt([I0|Is0], [I|Is]) :- !, ccl_itmp_stmt(I0, I), ccl_itmp_stmt(Is0, Is).
+ccl_itmp_stmt(block(Is0), block(Is)) :- !, ccl_itmp_stmt(Is0, Is).
+ccl_itmp_stmt(expr(L, E0), S) :- !, ( ccl_itmp_dropped(E0, E1) -> true ; E1 = E0 ), ccl_itmp_full(E1, E, Ds), ( Ds == [] -> S = expr(L, E) ; append(Ds, [expr(L, E)], Is), S = block(Is) ).
+ccl_itmp_stmt(declaration(L, Sto, Base, Vs0), declaration(L, Sto, Base, Vs)) :- !, b_setval('$ccl_itmp_line', L), ccl_itmp_vars(Vs0, Vs).
+ccl_itmp_stmt(decl(Base, Vs0), decl(Base, Vs)) :- !, ccl_itmp_vars(Vs0, Vs).
+ccl_itmp_stmt(return(L, init(Is0)), return(L, init(Is))) :- !, ccl_itmp_items(Is0, Is).
+ccl_itmp_stmt(return(L, E0), return(L, E)) :- !, ccl_itmp_kept(E0, L, E).
+ccl_itmp_stmt(S0, S) :- S0 =.. [F|As0], ccl_itmp_args(As0, As), S =.. [F|As].
+ccl_itmp_args([], []).
+ccl_itmp_args([A0|As0], [A|As]) :- ( \+ compound(A0) -> A = A0 ; ccl_itmp_is_stmt(A0) -> ccl_itmp_stmt(A0, A) ; ccl_itmp_value(A0, A) ), ccl_itmp_args(As0, As).
+%% a part of a statement that is a statement itself: a block's kinds and a for's declaration
+ccl_itmp_is_stmt([_|_]) :- !.
+ccl_itmp_is_stmt(decl(_, _)) :- !.
+ccl_itmp_is_stmt(T) :- functor(T, F, _), memberchk(F, [block, expr, declaration, if, while, do, for, for_each, return, switch, case, default, label, defer, try, catch, '$splice', typedef, declare]).
+%% ... of a declaration that no function's walk reaches: a global's, a member's default and a constructor's initializer
+ccl_itmp_moved(Vs0, Vs) :- ccl_itmp_vars(Vs0, Vs1), ccl_amv_vars(Vs1, [], Vs).
+ccl_itmp_vars([], []).
+ccl_itmp_vars([var(N, T, I0)|Vs0], [var(N, T, I)|Vs]) :- !, ( I0 = init(Is0) -> ccl_itmp_items(Is0, Is), I = init(Is) ; I0 = ctor(As0) -> ccl_itmp_each(As0, As), I = ctor(As) ; compound(I0) -> ( nb_current('$ccl_itmp_line', L) -> true ; L = 0 ), ccl_itmp_kept(I0, L, I) ; I = I0 ), ccl_itmp_vars(Vs0, Vs).
+ccl_itmp_vars([V|Vs0], [V|Vs]) :- ccl_itmp_vars(Vs0, Vs).
+%% a braced list's items, each its own expression here: a temporary's end is its item's, where C++ has the whole list's
+ccl_itmp_items([], []).
+ccl_itmp_items([item(D, V0)|Is0], [item(D, V)|Is]) :- !, ( V0 = init(Js0) -> ccl_itmp_items(Js0, Js), V = init(Js) ; compound(V0) -> ccl_itmp_value(V0, V) ; V = V0 ), ccl_itmp_items(Is0, Is).
+ccl_itmp_items([I|Is0], [I|Is]) :- ccl_itmp_items(Is0, Is).
+ccl_itmp_each([], []).
+ccl_itmp_each([A0|As0], [A|As]) :- ( compound(A0) -> ccl_itmp_value(A0, A) ; A = A0 ), ccl_itmp_each(As0, As).
+%% ... AND A VALUE THAT IS KEPT -- an initializer's, a return's -- IS NO BORROW OF A TEMPORARY OF ITS EXPRESSION, which ends there:
+%% `const char *p = c_str(a + "z");' and `string_view v = a + "z";' are refused by name, clang's -Wdangling
+ccl_itmp_kept(E0, L, E) :- ccl_itmp_full(E0, E1, Ds), ( Ds == [] -> E = E1 ; ccl_itmp_borrows(E1) -> ccl_here(F, _), ccl_refuse_at(F, L, ['the value borrows a temporary object, which ends with this expression: name the object first']) ; append(Ds, [expr(0, E1)], Is), E = stmt_expr(block(Is)) ).
+ccl_itmp_borrows(cast(_, E)) :- !, ccl_itmp_borrows(E).
+ccl_itmp_borrows(cond(_, A, B)) :- !, ( ccl_itmp_borrows(A) -> true ; ccl_itmp_borrows(B) ).
+ccl_itmp_borrows(comma(A, B)) :- A \= assign('=', '$init'(id(_)), _), !, ccl_itmp_borrows(B).
+ccl_itmp_borrows(call(id(F), As)) :- atom(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(R, Ps, _)), _, fail), ccl_tie_of(R, Y), nth1(I, Ps, P), ( P = param(_, Y) ; P = param(_, Y, _) ), nth1(I, As, A), !,
+    ccl_itmp_borrows(A).
+ccl_itmp_borrows(comma(assign('=', '$init'(id(_)), _), addr(id(_)))) :- !.
+ccl_itmp_borrows(addr(P)) :- ccl_itmp_place(P).
+ccl_itmp_place(comma(assign('=', '$init'(id(_)), _), id(_))) :- !.
+ccl_itmp_place(deref(E)) :- !, ccl_itmp_borrows(E).
+ccl_itmp_place('$mv'(P)) :- !, ccl_itmp_place(P).
+ccl_itmp_place(member(P, _)) :- ccl_itmp_place(P).
+ccl_itmp_value(E0, E) :- ccl_itmp_full(E0, E1, Ds), ( Ds == [] -> E = E1 ; append(Ds, [expr(0, E1)], Is), E = stmt_expr(block(Is)) ).
+%% a full expression: its temporaries' declarations and drops, an inner one's first, and the expression that makes them
+ccl_itmp_full(E0, E, Ds) :- ( ccl_itmp_in(E0) -> ccl_itmp_expr(E0, E, Ds, []) ; E = E0, Ds = [] ).
+ccl_itmp_in(E) :- compound(E), functor(E, F, _), ( memberchk(F, ['$item_set', '$itmp', '$itmp_drop', stmt_expr, lambda, comma]) -> true ; E =.. [_|As], member(A, As), ccl_itmp_in(A) ), !.
+ccl_itmp_expr(E, E, Ds, Ds) :- \+ compound(E), !.
+ccl_itmp_expr(addr('$itmp'(T, E0)), comma(assign('=', '$init'(id(V)), E), addr(id(V))), Ds0, Ds) :- !, ccl_itmp_expr(E0, E, Ds0, Ds1), ccl_itmp_object(T, V, Ds1, Ds).
+ccl_itmp_expr('$itmp'(T, E0), comma(assign('=', '$init'(id(V)), E), id(V)), Ds0, Ds) :- ccl_lang(cpp), !, ccl_itmp_expr(E0, E, Ds0, Ds1), ccl_itmp_object(T, V, Ds1, Ds).
+ccl_itmp_expr('$itmp'(T, E0), deref(comma(assign('=', '$init'(id(V)), E), addr(id(V)))), Ds0, Ds) :- !, ccl_itmp_expr(E0, E, Ds0, Ds1), ccl_itmp_object(T, V, Ds1, Ds).
+ccl_itmp_expr('$itmp_drop'(T, E0), cast(base([], [void]), assign('=', '$init'(id(V)), E)), Ds0, Ds) :- !, ccl_itmp_expr(E0, E, Ds0, Ds1), ccl_itmp_object(T, V, Ds1, Ds).
+%% AN ELEMENT THAT `[]' GIVES AS A VALUE, ASSIGNED WHERE THE ASSIGNMENT'S VALUE IS TAKEN (1.6.214; C17 6.5.16/3), is the call
+%% that writes it and then its value read again, `int x = (b[0] |= 1);'; a statement keeps the call alone
+ccl_itmp_expr('$item_set'(S0, V), E, Ds0, Ds) :- !, ( S0 = stmt_expr(_) -> ccl_itmp_expr(V, E, Ds0, Ds) ; ccl_itmp_expr(comma(S0, V), E, Ds0, Ds) ).
+ccl_itmp_expr(comma(A0, B0), E, Ds0, Ds) :- ccl_itmp_dropped(A0, A1), !, ccl_itmp_expr(comma(A1, B0), E, Ds0, Ds).
+ccl_itmp_expr(stmt_expr(B0), stmt_expr(B), Ds, Ds) :- !, ccl_itmp_block_value(B0, B).
+ccl_itmp_expr(lambda(Cs0, Ps, R, B0), lambda(Cs, Ps, R, B), Ds0, Ds) :- !, ccl_itmp_expr(Cs0, Cs, Ds0, Ds), ccl_itmp_stmt(B0, B).
+ccl_itmp_expr(E0, E, Ds, Ds) :- functor(E0, F, _), memberchk(F, [sizeof, sizeof_type, alignof, alignof_expr, typeof, typeof_expr, decltype, decltype_expr, noexcept_expr, typeid]), !, ccl_itmp_uneval(E0, E).
+ccl_itmp_expr(E0, E, Ds0, Ds) :- E0 =.. [F|As0], ccl_itmp_expr_args(As0, As, Ds0, Ds), E =.. [F|As].
+ccl_itmp_expr_args([], [], Ds, Ds).
+ccl_itmp_expr_args([A0|As0], [A|As], Ds0, Ds) :- ccl_itmp_expr(A0, A, Ds0, Ds1), ccl_itmp_expr_args(As0, As, Ds1, Ds).
+%% the object of a temporary: a declaration of its own, its drop after it
+ccl_itmp_object(T, V, Ds0, Ds) :- ccl_gensym('$it', V), ccl_autodrop_decl(declaration(0, none, T, [var(V, T, none)]), D), ( D = '$splice'(Is) -> true ; Is = [D] ), append(Is, Ds, Ds0).
+%% a statement expression's block: its last expression is its value, whose temporaries end with it
+ccl_itmp_block_value(block(Is0), block(Is)) :- append(Js0, [expr(L, E0)], Is0), !, ccl_itmp_stmt(Js0, Js), ccl_itmp_value(E0, E), append(Js, [expr(L, E)], Is).
+ccl_itmp_block_value(B0, B) :- ccl_itmp_stmt(B0, B).
+ccl_itmp_uneval(E, E) :- \+ compound(E), !.
+ccl_itmp_uneval('$itmp'(T, _), deref(cast(ptr([], T), int(0)))) :- !.
+ccl_itmp_uneval('$mv'(E0), E) :- !, ccl_itmp_uneval(E0, E).
+ccl_itmp_uneval(E0, E) :- E0 =.. [F|As0], ccl_itmp_uneval_args(As0, As), E =.. [F|As].
+ccl_itmp_uneval_args([], []).
+ccl_itmp_uneval_args([A0|As0], [A|As]) :- ccl_itmp_uneval(A0, A), ccl_itmp_uneval_args(As0, As).
+%% A CALL'S VALUE THAT OWNS AND THAT NOTHING TAKES IS DROPPED WHERE THE STATEMENT ENDS (1.6.214; [class.temporary]/4): `mk(2);'
+%% over a function that gives a vector<int> was refused, `new memory thrown away'
+ccl_itmp_dropped(cast(T, E0), cast(T, E)) :- T = base(_, [void]), !, ccl_itmp_dropped(E0, E).
+ccl_itmp_dropped('$item_set'(S, _), S) :- !.
+ccl_itmp_dropped(deref(C), C) :- C = call(id(F), _), atom(F), nb_current('$ccl_instances', Is), member(inst(M, _, IT, _), Is), ccl_inst_type_name(IT, TN), atom_concat(TN, '_', P), atom_concat(P, R, F),   % a typed call's place that no one reads (1.6.214): `emplace<1>(v, 4);' was `expression result unused', a dereference that the program did not write
+    nb_current('$ccl_macros', Ms), atom_concat(place_, M, PM), atom_concat(PM, '_', PN), member(macro(C0, _, 0), Ms), atom_concat(PN, N, C0), atom_concat(N, '_', NP), sub_atom(R, 0, _, _, NP), !.
+ccl_itmp_dropped(comma(A, E0), comma(A, E)) :- !, ccl_itmp_dropped(E0, E).
+ccl_itmp_dropped(cond(C, A0, B0), cond(C, A, B)) :- !, ccl_itmp_dropped(A0, A), ccl_itmp_dropped(B0, B).
+ccl_itmp_dropped(E, '$itmp_drop'(T1, E)) :- ccl_itmp_base(E, '$itmp'(T1, _)).
+%% ... and one whose member is read, `mk(4).len', `mb().v[0]', is the full expression's object, as C++'s is (1.6.214)
+ccl_itmp_base(E, '$itmp'(T1, E)) :- ( E = call(_, _) -> \+ ccl_ref_call(E) ; E = compound_lit(_, _) ), ccl_inst_any_drop, ( catch(ccl_type_of(E, T), _, fail), T \== unknown -> true ; ccl_lang(cpp), catch(ccl_iop_type_of(E, T), _, fail), T \== unknown ), T \= ref(_, _), T \= rref(_, _), ccl_autodrop_type(T, _), !, ccl_strip_quals(T, T1).
+ccl_itmp_base(E, E).
+%% ... but the object that a call's reference names is none of the expression's: `same(u).v[1]' over `const cnt &same(const cnt &)' copied u and dropped the copy, u's memory freed twice
+ccl_ref_call(call(F, _)) :- ccl_lang(cpp), ccl_call_result(F, T), ( T = ref(_, _) ; T = rref(_, _) ), !.
+ccl_call_result(F, T) :- ( ccl_ns_fn_result(F, T0) -> true ; ccl_iop_cpp_fn(F, T0, _) -> true ; catch(ccl_type_of(F, FT0), _, fail), FT0 \== unknown, catch(ccl_resolve_type(FT0, FT1), _, fail), ( FT1 = ptr(_, FT2) -> catch(ccl_resolve_type(FT2, FT), _, fail) ; FT = FT1 ), FT = fn(T0, _, _) ), !, T = T0.
+%% ... a member of it that has a drop is moved out where its value is taken, `vector<int> v = mb().v;', '$mv'(Member) until the walk of the
+%% moves (ccl_amv_expr/4): the object's drop would free what the copy holds
+ccl_itmp_member(A, N, X) :- ( A = '$mv'(A0) -> true ; ccl_itmp_base(A, A0) ), M = member(A0, N),
+    ( ccl_itmp_root(A0), catch(ccl_type_of(M, T), _, fail), T \== unknown, ccl_autodrop_type(T, _) -> X = '$mv'(M) ; X = M ).
+ccl_itmp_root('$itmp'(_, _)) :- !.
+ccl_itmp_root(member(A, _)) :- ccl_itmp_root(A).
 %% THE WALK OF THE MOVES (0.262): an autodropped object -- a name of the defers above, in scope; a later declaration of
 %% the name hides it -- named whole where its value is taken is wrapped in move(...): an initializer, the right side
 %% of `=', a call's argument, a return's value, a braced list's item, a conditional's branch or a comma's right side
 %% there. sizeof, typeof and alignof are not entered (their operand is not evaluated); what the walk does not reach,
 %% a statement expression's value, the check refuses (`dropped_copied')
 ccl_amv_items([], _, []).
+ccl_amv_items(['$splice'(Js)|Is0], S, Is) :- !, append(Js, Is0, Is1), ccl_amv_items(Is1, S, Is).
 ccl_amv_items([I0|Is0], S, [I|Is]) :- ccl_amv_stmt(I0, S, I), ccl_amv_scope(I0, S, S1), ccl_amv_items(Is0, S1, Is).
+ccl_amv_items_in([], S, [], S).
+ccl_amv_items_in([I0|Is0], S0, [I|Is], S) :- ccl_amv_stmt(I0, S0, I), ccl_amv_scope(I0, S0, S1), ccl_amv_items_in(Is0, S1, Is, S).
 ccl_amv_scope(defer(_, ['$autodrop'(V)], _), S, [V|S]) :- !.
 ccl_amv_scope(declaration(_, _, _, Ds), S, S1) :- !, findall(X, ( member(X, S), \+ memberchk(var(X, _, _), Ds) ), S1).
 ccl_amv_scope(_, S, S).
@@ -5008,18 +5427,28 @@ ccl_amv_stmt(defer(L, Vs, B0), S, defer(L, Vs, B)) :- !, ccl_amv_stmt(B0, S, B).
 ccl_amv_stmt(declaration(L, Sto, Base, Ds0), S, declaration(L, Sto, Base, Ds)) :- !, ccl_amv_vars(Ds0, S, Ds).
 ccl_amv_stmt(X, _, X).
 ccl_amv_vars([], _, []).
-ccl_amv_vars([var(N, T, I0)|Vs0], S, [var(N, T, I)|Vs]) :- !, ( I0 == none -> I = none ; ccl_amv_expr(I0, value, S, I) ), ccl_amv_vars(Vs0, S, Vs).
+ccl_amv_vars([var(N, T, I0)|Vs0], S, [var(N, T, I)|Vs]) :- !, ( I0 == none -> I = none ; I0 = init(Is0), ccl_lang(cpp), ccl_amv_ref_members(T, Ms) -> ccl_amv_member_items(Is0, Ms, S, Is), I = init(Is) ; compound(T), memberchk(T, [ref(_, _), rref(_, _)]) -> ccl_amv_expr(I0, plain, S, I) ; ccl_amv_expr(I0, value, S, I) ), ccl_amv_vars(Vs0, S, Vs).   % (a reference is another name of the object and moves nothing, 1.6.214: `const vector<int> &r = v; len(v)' was `use after move')
 ccl_amv_vars([X|Vs0], S, [X|Vs]) :- ccl_amv_vars(Vs0, S, Vs).
+%% ... an aggregate's reference member too (1.6.214): `struct V { const vector<int> &r; int n; }; V x{v, 1}; push(v, 3);'
+ccl_amv_ref_members(T, Ms) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [struct(_, _)]), catch(ccl_members_of(T1, Ms), _, fail), member(member(R, _, _), Ms), compound(R), memberchk(R, [ref(_, _), rref(_, _)]), !.
+ccl_amv_member_items([], _, _, []).
+ccl_amv_member_items([item([], V0)|Is0], [member(T, _, _)|Ms], S, [item([], V)|Is]) :- !, ( compound(T), memberchk(T, [ref(_, _), rref(_, _)]) -> C = plain ; C = value ), ccl_amv_expr(V0, C, S, V), ccl_amv_member_items(Is0, Ms, S, Is).
+ccl_amv_member_items([item([field(F)], V0)|Is0], Ms, S, [item([field(F)], V)|Is]) :- append(_, [member(T, F, W)|Ms1], Ms), !, ccl_amv_member_items([item([], V0)|Is0], [member(T, F, W)|Ms1], S, [item([], V)|Is]).
+ccl_amv_member_items(Is0, _, S, Is) :- ccl_amv_init_items(Is0, S, Is).
 ccl_amv_expr(id(V), value, S, move(id(V))) :- memberchk(V, S), !.
 ccl_amv_expr(E, _, _, E) :- \+ compound(E), !.
 ccl_amv_expr(move(E), _, _, move(E)) :- !.
+ccl_amv_expr('$mv'(E0), X, S, E) :- !, ccl_amv_expr(E0, plain, S, E1), ( X == value -> E = move(E1) ; E = E1 ).
 ccl_amv_expr(assign(Op, A0, B0), _, S, assign(Op, A, B)) :- !, ccl_amv_expr(A0, plain, S, A), ( Op == '=' -> C = value ; C = plain ), ccl_amv_expr(B0, C, S, B).
 ccl_amv_expr(call(F0, As0), _, S, call(F, As)) :- !, ccl_amv_expr(F0, plain, S, F), ccl_amv_list(As0, value, S, As).
 ccl_amv_expr(cond(C0, A0, B0), X, S, cond(C, A, B)) :- !, ccl_amv_expr(C0, plain, S, C), ccl_amv_expr(A0, X, S, A), ccl_amv_expr(B0, X, S, B).
 ccl_amv_expr(comma(A0, B0), X, S, comma(A, B)) :- !, ccl_amv_expr(A0, plain, S, A), ccl_amv_expr(B0, X, S, B).
 ccl_amv_expr(init(Is0), _, S, init(Is)) :- !, ccl_amv_init_items(Is0, S, Is).
 ccl_amv_expr(compound_lit(T, I0), _, S, compound_lit(T, I)) :- !, ccl_amv_expr(I0, value, S, I).
+ccl_amv_expr(stmt_expr(block(Is0)), value, S, stmt_expr(block(Is))) :- append(Js0, [expr(L, E0)], Is0), !,   % its value is its last expression's (1.6.214): `string r = ({ string t = f(); t; });' moves t out, which was refused
+    ccl_amv_items_in(Js0, S, Js, S1), ccl_amv_expr(E0, value, S1, E), append(Js, [expr(L, E)], Is).
 ccl_amv_expr(stmt_expr(B0), _, S, stmt_expr(B)) :- !, ccl_amv_stmt(B0, S, B).
+ccl_amv_expr(lambda(Cs, Ps, R, B0), _, _, lambda(Cs, Ps, R, B)) :- !, ccl_autodrop_body(0, Ps, B0, B).   % a lambda's body is a function's (1.6.214): its parameters by value and its own objects
 ccl_amv_expr(E0, _, S, E) :- E0 =.. [F|As0], memberchk(F, [index, member, arrow, postinc, postdec, preinc, predec, neg, pos, not, bitnot, addr, deref, cast, bin]), !,
     ccl_amv_list(As0, plain, S, As), E =.. [F|As].
 ccl_amv_expr(E, _, _, E).
@@ -5131,12 +5560,15 @@ ccl_paren_declarator_ahead(S, S) :- S = [tok(p, '(', _), tok(p, V, _)|_], member
 ccl_qname(Env, Mode, Q) --> ccl_p('::'), !, ccl_qseg(Env, Mode, S0), ccl_qrest(Env, Mode, [S0], global, Q).
 ccl_qname(Env, Mode, Q) --> ccl_qseg(Env, Mode, S0), ccl_qrest(Env, Mode, [S0], none, Q).
 ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_kw(template), !, ccl_id(N), ( ccl_targs(Env, As), !, { Seg = tmpl(N, As) } ; { Seg = N } ), ccl_qrest(Env, Mode, [Seg|Acc], Lead, Q).   % X<T>::template f<U>: a dependent template; `X<T>::template f' alone names the member template (C++20's common_reference hands `__xref<_Tp>::template __apply' as a template template argument)
-ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_qseg(Env, Mode, S), !, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
+ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), { ccl_q_put(Acc) }, ccl_qseg(Env, Mode, S), !, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
 ccl_qrest(_, _, [S], none, S) --> !.
 ccl_qrest(_, _, [Last|Rev], Lead, scoped(Path, Last)) --> { reverse(Rev, P0), ( Lead == global -> Path = [global|P0] ; Path = P0 ) }.
 ccl_qseg(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.   % decltype(e)::value
 ccl_qseg(_, _, operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).                        % ::operator new(n), std::operator+(a, b)
-ccl_qseg(Env, Mode, S) --> ccl_id(N), ( ccl_targs_start(N, Mode), ccl_targs(Env, As), { S = tmpl(N, As) }, ! ; { S = N } ).
+ccl_qseg(Env, Mode, S) --> { ccl_q_take(Acc) }, ccl_id(N), ( ccl_targs_start(N, Mode), ccl_targs(Env, As), { ccl_q_put(Acc), ( ccl_tc_use(N, As, S0) -> S = S0 ; S = tmpl(N, As) ), ccl_q_put([]) }, ! ; { S = N } ).
+%% the segments before the one that is read, for a class template's name in two scopes (1.6.214, ccl_tc_key/2)
+ccl_q_put(Acc) :- ( nb_current('$ccl_tc_alias', [_|_]) -> b_setval('$ccl_q_acc', Acc) ; true ).
+ccl_q_take(Acc) :- ( nb_current('$ccl_tc_alias', [_|_]), catch(b_getval('$ccl_q_acc', A), _, fail), A = [_|_] -> Acc = A, b_setval('$ccl_q_acc', []) ; Acc = [] ).
 ccl_targs_start(N, _) --> ccl_peek(p, '<'), { ccl_known_template(N) }, !.
 ccl_targs_start(_, type) --> ccl_targs_ahead.
 ccl_targs_ahead(S, S) :- S = [tok(p, '<', _)|T], ccl_skip_targs(T, 1, R), ccl_targs_follow(R).
@@ -5928,8 +6360,8 @@ ccl_class_head_words(F) --> ccl_id(W), { memberchk(W, [final, trivially_relocata
 ccl_class_head_words([]) --> [].
 %% A CLASS'S `final' IS KEPT, the layout marker `final_class' among its members (0.206; [class.pre]/3): `__is_final' asks it,
 %% where it was read and dropped and `std::is_final_v' was false for every class
-ccl_class_tail(Env, K, N, A, T) --> ccl_class_head_words(F), ( ccl_p(':'), !, ccl_bases(Env, Bs) ; { Bs = [] } ),
-    ( ccl_p('{'), !, { ccl_vis_in(A, DS) }, ccl_class_members(Env, N, Bs, Ms), { ccl_vis_out(DS), ccl_layout_clear }, ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_nd_split(DG1, _), ccl_layout_grab(none, A2), append(A, A2, A30), append(A30, F, A3) }, ccl_class_twin(K, N, Ms, Ms1), { ccl_make_class(K, N, Bs, Ms1, A3, T) } ; { Bs == [], T =.. [K, N, none] } ).
+ccl_class_tail(Env, K, N, A, T) --> ccl_class_head_words(F), ( ccl_p(':'), !, ccl_bases(Env, Bs), { ccl_tc_derived(N, Bs) } ; { Bs = [] } ),
+    ( ccl_p('{'), !, { ccl_vis_in(A, DS) }, ccl_class_members(Env, N, Bs, Ms), { ccl_vis_out(DS), ccl_layout_clear }, ccl_p('}'), { ccl_dep_mark(DG1) }, ccl_attrs, { ccl_nd_split(DG1, _), ccl_layout_grab(none, A2), append(A, A2, A30), append(A30, F, A3) }, ccl_class_twin(K, N, Ms, Ms1), { ccl_inst_members(Ms1, Ms20), ccl_ns_held_note(N, Bs, Ms20, Ms2), ccl_make_class(K, N, Bs, Ms2, A3, T) } ; { Bs == [], T =.. [K, N, none] } ).
 %% TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local], [basic.link]/8): the desugaring keys a local class by its
 %% line, its function and its text (cpp_local_key/2), so `{ struct S { ... }; ... } { struct S { ... }; ... }' of one text on one line -- a
 %% macro's two uses -- was one class, one static local in its member functions and one type. The second on a line, and each after it,
@@ -6219,6 +6651,22 @@ ccl_cls_enter(C, O) :- ccl_lang(cpp), ccl_prog_text, ccl_cls_key_enc(E), ccl_cls
 ccl_cls_enter(_, keep).
 ccl_cls_enter_fn(scoped(Path, _), O) :- Path = [_|_], !, ccl_cls_enter(Path, O).   % the class by its path as written (1.6.74)
 ccl_cls_enter_fn(_, keep).
+%% A MEMBER OF AN INSTANCE'S TYPE IS MADE OF ITS INITIALIZER (1.6.214): a default member initializer, `optional<int> o = 5;',
+%% `string name = "def";', and a constructor's, `name("abc")', `o{k}', the constructor's parameters in scope, as a declaration's
+%% initializer is (ccl_of_init/3); each was C++'s own, `no viable overloaded '=''
+ccl_inst_members(Ms0, Ms) :- ( ccl_lang(cpp), ccl_inst_any, ( member(member(T, _, _), Ms0), ccl_holds_inst(T) -> true ; member(M, Ms0), ( M = default_init(_, X) ; M = ctor(_, _, _, X, _) ), ccl_itmp_in(X) ) -> ccl_inst_members_(Ms0, Ms0, Ms) ; Ms = Ms0 ).
+ccl_inst_members_([], _, []).
+ccl_inst_members_([M0|Ms0], All, [M|Ms]) :- ( ccl_inst_member(M0, All, M1) -> M = M1 ; M = M0 ), ccl_inst_members_(Ms0, All, Ms).
+ccl_inst_member(default_init(N, I0), All, default_init(N, I)) :- ccl_inst_member_type(N, All, T), ccl_lit_resolve(I0, T, I1), ccl_of_init(T, I1, I2), ccl_itmp_moved([var(N, T, I2)], [var(_, _, I)]).
+ccl_inst_member(default_init(N, I0), _, default_init(N, I)) :- ccl_itmp_in(I0), ccl_itmp_moved([var(N, base([], [auto]), I0)], [var(_, _, I)]).   % a member of another type, over a temporary: `int n = mk().n;'
+ccl_inst_member(ctor(L, Q, Ps, Is0, B), All, ctor(L, Q, Ps, Is, B)) :- Is0 = [_|_], ccl_inst_mem_inits(Ps, Is0, All, Is).
+ccl_inst_member_type(N, All, T) :- atom(N), memberchk(member(T, N, _), All), ccl_holds_inst(T).
+ccl_inst_mem_value(T, _, _, ['$braced'(X)|Xs], V) :- !, findall(item([], A), member(A, [X|Xs]), Is), ccl_of_init(T, init(Is), V), V \= init(_).
+ccl_inst_mem_value(T, TN, _, As, V) :- ccl_ctor_value(T, TN, As, V).
+%% the mem-initializers Is0 of a constructor of the parameters Ps over the class's members
+ccl_inst_mem_inits(Ps, Is0, All, Is) :- ccl_scope_push, ( catch(( ccl_declare_params(Ps), ccl_inst_mem_inits_(Is0, All, Is1) ), E, ( ccl_scope_pop, throw(E) )) -> ccl_scope_pop, Is = Is1 ; ccl_scope_pop, Is = Is0 ).
+ccl_inst_mem_inits_([], _, []).
+ccl_inst_mem_inits_([I0|Is0], All, [I|Is]) :- ( I0 = init(N, As), As \== [], ccl_inst_member_type(N, All, T), ccl_iop_inst_type(T, TN), ccl_inst_mem_value(T, TN, N, As, V0) -> ccl_itmp_moved([var(N, T, V0)], [var(_, _, V)]), I = init(N, [V]) ; I0 = init(N, [E0]), ccl_itmp_in(E0) -> ccl_itmp_moved([var(N, base([], [auto]), E0)], [var(_, _, E)]), I = init(N, [E]) ; I = I0 ), ccl_inst_mem_inits_(Is0, All, Is).
 ccl_make_class(K, N, Bs, Ms0, A, T) :- ccl_align_members(A, Ms0, Ms), ccl_make_class(K, N, Bs, Ms, T).
 ccl_make_class(union, N, _, Ms0, union(N, Ms)) :- !, ( ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_union_anons(Ms0, 0, Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
 ccl_make_class(K, N, Bs, Ms0, class(K, N, Bs, Ms)) :- ccl_lang(cpp), ( N \== anon, \+ nb_current('$ccl_lib_unit', yes) -> ccl_member_enums(Ms0, [], Ms) ; Ms = Ms0 ), ( K == class ; Bs \== [] ; member(M, Ms), ( M \= member(_, _, _) ; N \== anon, \+ nb_current('$ccl_lib_unit', yes), M = member(MT, _, _), ccl_member_enum(MT, _, _) ) ), !.   % one of no name stays the member's type, its enumerators the class's (cpp_member_enum/2)
@@ -6604,7 +7052,7 @@ ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)|As]) --> ccl_cpp, ccl_line(L)
 ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
 ccl_member_decl(Env, M) --> ccl_cpp, ccl_dtor_result, !, ccl_member_decl(Env, M).   % `void ~S();' (1.6.214)
 ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), { ccl_dep_mark(PG0) }, ccl_member_prefix(Qs0), { ccl_dep_mark(PG1) }, ccl_decl_specs(Env, member, Sto, Base), { ccl_prefix_gattrs(PG0, PG1) }, ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !, { ccl_tn_defines(Base, L, 'the result type of a function') },   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
-    ccl_method_quals(Qs11), ccl_tie(TypeA, TypeA1), { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
+    ccl_method_quals(Qs11), ccl_tie(TypeA, TypeAt), { ccl_tie_member(TypeAt, TypeA1) }, { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
       ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10n), ccl_nothrow_qual(L, Name, Ps, Ret, Qs10n, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs3), append(Qs3, AQs, Qs) }.   % a typedef's abominable qualifiers its own (1.6.152)
 ccl_member_decl(Env, Ms) --> ccl_line(L), { b_setval('$ccl_mnotes', m([])) }, ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0b), ccl_member_notes(Ms0b, Ms0) }, ccl_member_end(L, Ms0),
     { Ms0 == [] -> ( \+ ccl_lang(cpp), ccl_anon_aggregate(Base) -> ccl_anon_name(A), Ms = [member(Base, A, none)] ; \+ ccl_lang(cpp), ccl_ms_anon(Base, L, MB) -> ccl_anon_name(A), Ms = [member(MB, A, none)] ; \+ ccl_lang(cpp) -> Ms = [tagdef(L, Base)] ; Ms = [nested(Base)] ) ; Ms = Ms0 }.   % C's `int;' and `struct V { ... };' among the members declare no member (1.6.123; clang takes them with a warning): a mark, tagdef(Line, Base), that no layout reads (ccl_layout_marker/1), the tags of its base the enclosing scope's (ccl_note_members/1). It was C++'s nested(Base), which no walk of C's members knew: `not lowered yet: phase(check)'   % `struct I { ... };' inside a class: a nested type, kept
@@ -6737,13 +7185,17 @@ ccl_rename_ids([A|As], R, V, [A1|As1]) :- ccl_rename_id(A, R, V, A1), ccl_rename
 %% desugaring builds (cpp_ctor_body/7: what was built destroyed before a handler, the exception rethrown at its end); any other
 %% function's `{ try Body Handlers }', which it is ([except.handle]/16). The parameters are in scope in the handlers. libc++ 21's
 %% flat_map and flat_set write their move constructors so, and the read of <flat_map> stopped there, silently.
-ccl_ctor_rest(Env, Ps, Inits, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_ctor_inits(Env, Inits), ccl_fn_try_body(Env, Ps, Body, Cs).
-ccl_ctor_rest(Env, Ps, Inits, Body) --> ccl_line(IL), ccl_comma_here(S0), ccl_ctor_inits(Env, Inits), { ccl_unseq_inits(Ps, Inits, IL, S0) }, ccl_fn_body(Env, Ps, Body).
+ccl_ctor_rest(Env, Ps, Inits, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_ctor_inits(Env, Ps, Inits), ccl_fn_try_body(Env, Ps, Body, Cs).
+ccl_ctor_rest(Env, Ps, Inits, Body) --> ccl_line(IL), ccl_comma_here(S0), ccl_ctor_inits(Env, Ps, Inits), { ccl_unseq_inits(Ps, Inits, IL, S0) }, ccl_fn_body(Env, Ps, Body).
 ccl_dtor_body(Env, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_fn_try_body(Env, [], Body, Cs).
 ccl_dtor_body(Env, Body) --> ccl_fn_body(Env, [], Body).
-ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_catches(Env, Cs), ccl_pop_scope.
-ccl_ctor_inits(Env, Inits) --> ccl_p(':'), !, ccl_init_list(Env, Inits).
-ccl_ctor_inits(_, []) --> [].
+ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body0), ccl_catches(Env, Cs0), ccl_pop_scope, { ccl_autodrop_fn(0, Ps, Body0, Body), ccl_autodrop_catches(Cs0, Cs) }.
+ccl_autodrop_catches([], []).
+ccl_autodrop_catches([catch(P, B0)|Cs0], [catch(P, B)|Cs]) :- !, ccl_autodrop_fn(0, [], B0, B), ccl_autodrop_catches(Cs0, Cs).
+ccl_autodrop_catches([C|Cs0], [C|Cs]) :- ccl_autodrop_catches(Cs0, Cs).
+ccl_ctor_inits(Env, Ps, Inits) --> ccl_p(':'), { ccl_inst_any }, !, ccl_push_scope, { ccl_declare_params(Ps) }, ccl_init_list(Env, Inits), ccl_pop_scope.   % the parameters are in scope for an instance's calls (1.6.214): `bag(const bag &o) : items(clone(o.items)) {}' was `cannot_clone'
+ccl_ctor_inits(Env, _, Inits) --> ccl_p(':'), !, ccl_init_list(Env, Inits).
+ccl_ctor_inits(_, _, []) --> [].
 ccl_init_list(Env, [I|Is]) --> ccl_line(NL), ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren), ( As = [A1], nonvar(A1), A1 = init(_) -> ccl_item_line_note(A1, NL) ; true ) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_brace_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X|Xs] -> As = ['$braced'(X)|Xs] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
     ( ccl_p(','), !, ccl_init_list(Env, Is) ; { Is = [] } ).
 %% A MEMBER INITIALIZER'S DESIGNATED BRACED LIST (C++20, [class.base.init]/7, [dcl.init.aggr]/3.1; 0.201): `__containers_{.keys =
@@ -6757,7 +7209,7 @@ ccl_fn_body(_, _, default) --> ccl_p('='), ccl_kw(default), !, ccl_p(';').
 ccl_fn_body(_, _, B) --> ccl_p('='), ccl_kw(delete), !, ccl_delete_reason(B), ccl_p(';').
 ccl_fn_body(_, _, none) --> ccl_p(';'), !.
 ccl_fn_body(Env, Ps, block([try(L, Body, Cs)])) --> ccl_cpp, ccl_line(L), ccl_kw(try), !, ccl_fn_try_body(Env, Ps, Body, Cs).   % a method's function-try-block (0.201, ccl_ctor_rest//4)
-ccl_fn_body(Env, Ps, Body) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body), ccl_pop_scope.
+ccl_fn_body(Env, Ps, Body) --> ccl_line(L), ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body0), ccl_pop_scope, { ccl_autodrop_fn(L, Ps, Body0, Body) }.   % its parameters' drops, its objects' moves and its temporaries (1.6.214), as a function's: a member function's `return v;' of a local instance was `copied whole (move it)'
 %% C++26'S `= delete("why")' (P2573; 0.257): the body `deleted(Why)', Why the text, which the refusal of a call names
 %% (cpp_deleted_call/3) -- it was read and dropped -- and a bare `= delete' the body `delete' as ever. libc++ writes no reason, so a
 %% summary holds the bare one alone
@@ -6888,8 +7340,13 @@ ccl_alias_class(base(_, [S]), D, P) :- compound(S), ( S = class(_, N, _, _) ; S 
 %% declaration of nothing, and the call of a temporary's operator() was DROPPED -- libc++ 18's ranges::copy calls its
 %% `__copy_loop<_AlgPolicy>()(first, last, result)' so, and nothing was copied. `tempcallstmt.cpp'.
 ccl_init_declarators(Env, Base, Ds) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_declarators(Env, Base, Ds).   % (an #include stops a raw read, 0.310)
-ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, ccl_attrs, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).   % GCC's attributes before a declarator past the first, `int a, __attribute__((unused)) b;' (1.6.181)
-ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_initprio_check(N0, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b0), ccl_late_take(N0, T1b0, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_comma_here(SI), ccl_var_init_in(N0, T0, Init00), { ccl_cdep_items(T0, Init00, SI), ccl_paren_auto(Init00, Init0, T1, T1n0), ccl_open_array(T1n0, Init0, T1n), ccl_braced_string(T1n, Init0, Init1a), ccl_array_init(NL0, T1n, Init1a, T1m, Init1), ccl_prior_bound(N0, T1m, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
+ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, { ccl_declared_ahead(D) }, ccl_attrs, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).   % GCC's attributes before a declarator past the first, `int a, __attribute__((unused)) b;' (1.6.181)
+%% AN INSTANCE'S OBJECT IS DECLARED FOR THE DECLARATORS AFTER IT (1.6.214; C17 6.2.1/7, [basic.scope.pdecl]/1: a name's scope begins after its
+%% declarator): the operators and the calls by name ask an operand's type while the declaration is read, and `string s = "a", t = "<" + s;'
+%% was `invalid operands to binary expression'
+ccl_declared_ahead(var(N, T, _)) :- ccl_inst_any, atom(N), \+ ccl_auto_type(T), !, ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; ccl_gdeclare([N-T]) ).
+ccl_declared_ahead(_).
+ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_initprio_check(N0, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b0), ccl_late_take(N0, T1b0, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_comma_here(SI), ccl_var_init_in(N0, T0, Init00), { ccl_cdep_items(T0, Init00, SI), ccl_paren_auto(Init00, Init0, T1, T1n0), ccl_open_array(T1n0, Init0, T1n), ccl_braced_string(T1n, Init0, Init1a), ccl_array_init(NL0, T1n, Init1a, T1m, Init1u), ccl_prior_bound(N0, T1m, T1p), ccl_of_unsized(T1p, Init1u, Init1), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
 %% AN ARRAY'S INITIALIZER IS A LIST OR A STRING LITERAL OF ITS ELEMENT'S KIND IN C (1.6.196; C17 6.7.9/14 to /16, constraints; clang's
 %% IsStringInit and FK_ArrayNeedsInitList): `int x[2] = 5;', `= p' and `= other_array' are `array initializer must be an initializer list
 %% or wide string literal', a char array's `... or string literal', another's without it; `int a[] = "ab";' is `initializing wide char array
@@ -7351,9 +7808,21 @@ ccl_declarator(Env, Base, Name, Type) --> ccl_decl_syntax(Env, D), { ccl_mk_type
 %% a CONTEXTUAL word, read only here and only before a name: it is no keyword
 %% (the lexers give it as an identifier), so `std::tie' and any C name `tie'
 %% stay what they are. The owner's spelling since 0.109; it was `<*>' before.
-ccl_tie(T0, T) --> ccl_id(tie), ccl_id(Y), !, { ccl_add_tie(Y, T0, T) }.
-ccl_tie(T0, T) --> ccl_cpp, ccl_id(tie), ccl_kw(this), !, { ccl_add_tie(this, T0, T) }.   % C++: A MEMBER FUNCTION'S RESULT TIED TO ITS OBJECT, `int *begin() tie this' (1.6.129): `this' is the parameter that the desugaring gives the function
+ccl_tie(T0, T) --> ccl_id(tie), ccl_id(Y), !, { ccl_add_tie(Y, T0, T1) }, ccl_tie_path(T1, T).
+ccl_tie(T0, T) --> ccl_cpp, ccl_id(tie), ccl_kw(this), !, { ccl_add_tie(this, T0, T1) }, ccl_tie_path(T1, T).   % C++: A MEMBER FUNCTION'S RESULT TIED TO ITS OBJECT, `int *begin() tie this' (1.6.129): `this' is the parameter that the desugaring gives the function
 ccl_tie(T, T) --> [].
+%% A TIE TO ONE FIELD OF THE OBJECT (1.6.214): `int *geta(two *t) tie t->a', `int *get() tie this->v', a path of members, says
+%% which of the fields that the object owns the result lies in (ck_tied_own/4 in library(ccl_check))
+ccl_tie_path(T0, T) --> ccl_tie_step(F0), !, ccl_tie_steps(F0, F), { ccl_add_tie_field(F, T0, T) }.
+ccl_tie_path(T, T) --> [].
+ccl_tie_step(F) --> ( ccl_p('->') ; ccl_p('.') ), !, ccl_id(F).
+ccl_tie_steps(F0, F) --> ( ccl_p('->'), { S = '->' } ; ccl_p('.'), { S = '.' } ), !, ccl_id(F1), { atomic_list_concat([F0, S, F1], F2) }, ccl_tie_steps(F2, F).
+ccl_tie_steps(F, F) --> [].
+%% ... and `tie v' of a member function that has no parameter v and whose class has a member of the name is `tie this->v'
+ccl_tie_member(T0, T) :- T0 = fn(_, Ps, _), ccl_tie_of(T0, Y), atom(Y), Y \== this, \+ ( member(P, Ps), ( P = param(_, Y) ; P = param(_, Y, _) ) ),
+    ( nb_current('$ccl_fmt_cls', F0) -> true ; F0 = no ), nb_setval('$ccl_fmt_cls', yes), ( catch(ccl_cls_member_type(Y, _), _, fail) -> nb_setval('$ccl_fmt_cls', F0) ; nb_setval('$ccl_fmt_cls', F0), fail ), !,
+    ccl_term_subst(tie(Y), tie(this), T0, T1), ccl_add_tie_field(Y, T1, T).
+ccl_tie_member(T, T).
 ccl_tie_name(Y) --> ccl_id(tie), ccl_id(Y), !.
 ccl_tie_name(none) --> [].
 ccl_abstract_or_declarator(Env, Base, Name, Type) --> ccl_decl_syntax(Env, D), !, { ccl_mk_type(D, Base, Name, Type), ccl_use_pend(Name) }.   % a parameter too (1.1.2)
@@ -7852,7 +8321,7 @@ ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_line(L), ccl_p('{'), ccl_pattern
 ccl_block_item(Env, Env, D) --> ccl_line(L), ccl_id(N), ccl_p(':='), !, { ccl_own_not(N) }, ccl_expr(E0), ccl_tie_name(Y), ccl_p(';'), { ccl_lit_resolve(E0, none, E), ccl_infer_decl(L, N, E, Y, D0), ccl_note_item(D0), ccl_autodrop_decl(D0, D) }.
 ccl_block_item(Env, Env, static_assert(L, E, M)) --> ccl_c_or_cpp, ccl_line(L), ccl_word(static_assert), ccl_peek(p, '('), !, ccl_static_assert(L, E, M).   % in a block as well as at file scope
 ccl_block_item(Env, Env, static_assert(L, E, M)) --> ccl_line(L), ccl_kw('_Static_assert'), !, ccl_static_assert(L, E, M).
-ccl_block_item(Env, Env, D) --> ccl_c_or_cpp, ccl_line(L), ccl_kw(auto), ( ccl_p('&'), { R = ref } ; { R = none } ), ccl_id(N), { ccl_own_not(N) }, ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, R, D1) }, ccl_auto_more(L, D1, D), ccl_p(';'), !.
+ccl_block_item(Env, Env, D) --> ccl_c_or_cpp, ccl_line(L), ccl_kw(auto), ( ccl_p('&'), { R = ref } ; { R = none } ), ccl_id(N), { ccl_own_not(N) }, ccl_p('='), ccl_assign_expr(E0), { ccl_lit_resolve(E0, none, E), ccl_auto_decl(L, N, E, R, D1) }, ccl_auto_more(L, D1, D0), ccl_p(';'), !, { ccl_auto_drops(D0, D) }.
 ccl_block_item(Env, Env, '$local_labels'([N|Ns])) --> ccl_id('__label__'), !, ccl_id(N), ccl_label_names(Ns), ccl_p(';').   % GNU's `__label__ a, b;' (1.6.80), ccl_local_labels/2's
 ccl_block_item(Env, Env, D) --> ccl_line(L), ccl_id('__auto_type'), ccl_id(N), { ccl_own_not(N) }, ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, none, D1) }, ccl_auto_more(L, D1, D), ccl_p(';'), !.   % GNU'S `__auto_type x = e;' (1.6.80), C23's auto at every level
 ccl_block_item(Env0, Env, D, S0, S) :- ccl_c_auto_ahead(S0, S1), !, ccl_block_item(Env0, Env, D, S1, S).   % ... beside other specifiers (1.6.214)
@@ -7866,13 +8335,13 @@ ccl_block_item(Env0, [N|Env0], typedef(L, [var(N, T, none)])) --> ccl_cpp, ccl_l
     { ccl_vec_take(T0, T1), ccl_talign_take(T1, T), ccl_td_linkage(alias, L, [var(N, T, none)]), ccl_add_env(N), ccl_note_item(typedef(L, [var(N, T, none)])) }.
 ccl_block_item(Env, Env, '$splice'(Is)) --> ccl_using_many(Env, L, S0, Us), !, { ccl_prog_using_seen, forall(member(name(Q), Us), ( ccl_cdep_using(Q, S0), ccl_op_using_seen(Q), ccl_ue_note(block, name(Q)) )), findall(using(L, U), member(U, Us), Is) }.
 ccl_block_item(Env, Env, using(L, U)) --> ccl_cpp, ccl_line(L), ccl_kw(using), !, { ccl_prog_using_seen }, ( ccl_kw(namespace), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), { U = namespace(Q), ccl_cdep_ns(Q, S0) } ; ccl_kw(enum), !, ccl_qname(Env, type, Q), { U = enum(Q) } ; ccl_comma_here(S1), ccl_qname(Env, type, Q), { U = name(Q), ccl_op_using_seen(Q), ccl_cdep_using(Q, S1) } ), ccl_p(';'), { ccl_ue_note(block, U) }.
-ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_ns(Q, S0) }.   % A NAMESPACE ALIAS IN A BLOCK ([namespace.alias], a block-declaration; 1.6.21), as the file scope's (ccl_external//3): `namespace di = deep::inner;' in a body was a syntax error
+ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_ns(Q, S0), ccl_nsalias_note(N, Q) }.   % A NAMESPACE ALIAS IN A BLOCK ([namespace.alias], a block-declaration; 1.6.21), as the file scope's (ccl_external//3): `namespace di = deep::inner;' in a body was a syntax error
 ccl_block_item(Env, Env, S) --> ccl_cpp, ccl_typed_name_stmt_ahead, ccl_statement(Env, S), !.   % a typed call by name over an instance begins a statement, no declaration (0.305, ccl_typed_name_stmt_ahead/2)
 ccl_block_item(Env0, Env, I) --> ccl_line(L), ccl_decl_specs(Env0, block, Sto, Base), { ( nb_current('$ccl_blocksto', OS) -> true ; OS = none ), nb_setval('$ccl_blocksto', Sto) },
     ( ccl_block_declarators(Env0, Base, Ds0), { nb_setval('$ccl_blocksto', OS) } ; { nb_setval('$ccl_blocksto', OS), fail } ), ccl_p(';'), !,   % the storage, for an object's deprecated note in C++ (1.6.181)
     { ccl_cpp_ub_vars(L, Base, Ds0), ccl_bb_vars(L, Ds0), ccl_cx_vars(L, Base, Ds0), ( memberchk(Sto, [static, extern]) -> ccl_block_folds(L, Ds0) ; true ), ccl_static_notes(Sto, L, Ds0), ccl_dsg_vars(L, Ds0, Ds01), ccl_fix_bounds(Ds01, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },   % ... a block's static and extern one (1.6.183), a static's initializer (1.6.185)
     { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT), I = typedef(L, DsT), ccl_note_item(I)   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
-    ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_block_tag_split(I0, I1), ( I1 = '$splice'(Js) -> ccl_note_items(Js) ; ccl_note_item(I1) ), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
+    ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_block_tag_split(I0, I1a), ( I1a = '$splice'(Js) -> ccl_note_items(Js) ; ccl_note_item(I1a) ), ccl_static_once(I1a, I1), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
 ccl_block_item(Env, Env, Item) --> ccl_line(L), ccl_decl_specs(Env, block, Sto, Base), ccl_p(';'), !, { ccl_note_item(declare(L, Base)), ccl_anon_union(block, L, Sto, Base, Item) }.
 ccl_block_item(Env, Env, S) --> ccl_statement(Env, S).
 %% A BLOCK'S NAMED STRUCT OR UNION DEFINED WITH ITS DECLARATORS, `struct S { long a; } s;', is read in C++ as its definition and
@@ -8100,17 +8569,17 @@ ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('(
 %% the test is the temporary's -- a class through its operator bool, as any condition is
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_bind_cond(L, Tmp, Ds), ccl_p(')'), !,
     ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { append(Ds, [if(L, id(Tmp), T, E)], Items) }.
-ccl_statement_(Env, block([D, if(L, id(N), T, E)])) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !,   % if (T x = e): the declaration, then the test of x
+ccl_statement_(Env, block([D, if(L, C, T, E)])) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_cond_decl(Env, L, N, D0), ccl_p(')'), !, { ccl_cond_made(D0, N, D, C) },   % if (T x = e): the declaration, then the test of x
     ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { ccl_cond_redef(N, T), ccl_cond_redef(N, E) }.
 ccl_statement_(Env, if(L, C, T, E)) --> ccl_line(L), ccl_kw(if), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ).
-ccl_statement_(Env, for(L, none, none, none, block([D, if(L, not(id(N)), break(L), none), S]))) --> ccl_cpp, ccl_line(L), ccl_kw(while), ccl_p('('), ccl_cond_decl(Env, L, N, D), ccl_p(')'), !, ccl_statement(Env, S), { ccl_cond_redef(N, S) }.   % while (T x = e): x made and tested in each pass (1.6.78)
+ccl_statement_(Env, for(L, none, none, none, block([D, if(L, not(C), break(L), none), S]))) --> ccl_cpp, ccl_line(L), ccl_kw(while), ccl_p('('), ccl_cond_decl(Env, L, N, D0), ccl_p(')'), !, { ccl_cond_made(D0, N, D, C) }, ccl_statement(Env, S), { ccl_cond_redef(N, S) }.   % while (T x = e): x made and tested in each pass (1.6.78)
 ccl_statement_(Env, while(L, C, S)) --> ccl_line(L), ccl_kw(while), !, ccl_p('('), ccl_truth_expr(C), ccl_p(')'), ccl_substmt(Env, S).
 ccl_statement_(Env, do(L, S, C)) --> ccl_line(L), ccl_kw(do), !, ccl_substmt(Env, S), ccl_kw(while), ccl_p('('), ccl_line(LC), { ccl_do_line_note(L, LC), ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', LC) }, ccl_truth_expr(C), { b_setval('$ccl_stmt_line', O) }, ccl_p(')'), ccl_p(';').   % the condition's calls at its own line (1.6.74, ccl_do_line_note/2)
 %% A `for' IS A BLOCK (C17 6.8.5/5, [stmt.for]/1; 0.264): its init's names end with it, as a compound statement's do --
 %% `double m = 0.5; for (int m = 0; ...) ...; println("{}", m);' printed the double by `%d', the loop's int still in scope
 ccl_statement_(Env, S) --> ccl_line(L), ccl_kw(for), !, ccl_p('('), ccl_push_scope, ccl_for_rest(Env, L, S), ccl_pop_scope.
 ccl_statement_(Env, try(L, Body, Catches)) --> ccl_cpp, ccl_line(L), ccl_kw(try), !, ccl_compound(Env, Body), ccl_catches(Env, Catches).
-ccl_statement_(_, return(L, I)) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_peek(p, '{'), !, ccl_initializer(I), ccl_p(';').   % return { a, b };
+ccl_statement_(_, return(L, I)) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_peek(p, '{'), !, ccl_initializer(I0), ccl_p(';'), { ccl_lit_return(I0, I) }.   % return { a, b };
 ccl_statement_(_, return(L, paren(E))) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_peek(p, ';'), { ccl_paren_matters(E) }, !, ccl_p(';').   % `return (x);' (0.197): a parenthesized name's parentheses kept, which decltype(auto) makes a reference to it ([dcl.type.auto.deduct]/5)
 ccl_statement_(_, return(L, E)) --> ccl_line(L), ccl_kw(return), ccl_expr(E0), !, ccl_p(';'), { ccl_lit_return(E0, E), ccl_block_ret(E) }.
 ccl_statement_(_, return(L)) --> ccl_line(L), ccl_kw(return), !, ccl_p(';'), { ccl_block_ret(none) }.
@@ -8133,7 +8602,7 @@ ccl_statement_(Env, defer(L, Vars, Body)) --> ccl_line(L), ccl_id(defer), ccl_p(
 ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_loop_named(N, O), ccl_label_body(Env, S), { b_setval('$ccl_loop_names', O) }.   % GNU's attributes of the label first (1.6.167, ccl_label_attrs//0)
 ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_label_lead, ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_label_body(Env, S).   % ... and before the label, `__attribute__((unused)) out: ;' (1.6.169, ccl_label_lead//0)
 ccl_statement_(_, empty) --> ccl_p(';'), !.
-ccl_statement_(_, S) --> ccl_line(L), ccl_expr(E), ccl_p(';'), { ccl_stmt_of(L, E, S) }.   % a macro's result may be a statement
+ccl_statement_(_, S) --> ccl_line(L), ccl_stmt_brackets, ccl_expr(E), ccl_p(';'), { ccl_stmt_of(L, E, S) }.   % a macro's result may be a statement
 %% C2Y'S NAMED `break' AND `continue' ARE AN ERROR BEFORE C2Y, WHICH IS NO LEVEL HERE (1.6.214; N3355; clang's ParseBreakOrContinueStatement and FindLabeledBreakContinueScope):
 %% `break x;' is `named 'break' is only supported in C2y', and a name that labels no loop or switch around it `'break' label does not name an enclosing loop or 'switch'' too, a `continue' of a
 %% switch's `label of 'continue' refers to a switch statement'. It was `expected ';' after break statement'. The names of the loops around are kept as each label is read, the one right before the loop, `ccl_loop_named//2'
@@ -8173,12 +8642,12 @@ ccl_var_names(T, Ns) :- findall(N, ccl_var_name(T, N), Ns).
 ccl_var_name(T, _) :- var(T), !, fail.
 ccl_var_name(var(N, _, _), N) :- atom(N), !.
 ccl_var_name(T, N) :- compound(T), \+ T = init(_), arg(_, T, X), ccl_var_name(X, N).
-ccl_cond_decl(Env, L, N, declaration(L, none, Base, [var(N, Ty, Init)])) --> ccl_decl_specs(Env, block, _, Base), ccl_init_declarator(Env, Base, var(N, Ty, Init)), { atom(N), Init \== none, ccl_note_item(declaration(L, none, Base, [var(N, Ty, Init)])) }.
+ccl_cond_decl(Env, L, N, declaration(L, none, Base, [var(N, Ty, Init)])) --> ccl_decl_specs(Env, block, _, Base), ccl_init_declarator(Env, Base, var(N, Ty, Init0)), { ccl_lit_vars([var(N, Ty, Init0)], Vs1), ccl_of_vars(Vs1, [var(_, _, Init)]) }, { atom(N), Init \== none, ccl_note_item(declaration(L, none, Base, [var(N, Ty, Init)])) }.
 %% C++: for (decl : range) S is for_each(L, var(N, T, none), Range, S); `auto', `auto &', `auto &&', `auto *' read as such
-ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_line(L1), ccl_comma_here(S0), ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), { ccl_std_at_least(20) -> true ; ccl_ext_word(range_init, L1, S0, 5100) }, ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_range_stmt(L, Decl, R, S, Out) }.   % C++20: for (init; x : xs)
-ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_substmt(Env, S), { ccl_var_names(Decl, Ns), forall(member(N, Ns), ccl_cond_redef(N, S)), ccl_range_stmt(L, Decl, R, S, Out) }.
-ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_for_init(Env, Init), ccl_cond_decl(Env, L, N, D), ccl_p(';'), !, ccl_opt_expr(Step), ccl_p(')'), ccl_substmt(Env, S),   % for (init; T x = e; step): x made and tested in each pass (1.6.78)
-    { ccl_cond_redef(N, S), ( Step \== none, ccl_names_id(N, Step) -> ccl_gensym('$fstep', Lab), ccl_cont_goto(S, Lab, S1), ccl_cleanup_for(L, Init, none, none, block([D, if(L, not(id(N)), break(L), none), S1, label(L, Lab, expr(L, Step))]), Out) ; ccl_cleanup_for(L, Init, none, Step, block([D, if(L, not(id(N)), break(L), none), S]), Out) ) }.
+ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_line(L1), ccl_comma_here(S0), ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), { ( ccl_std_at_least(20) -> true ; ccl_ext_word(range_init, L1, S0, 5100) ), ccl_range_inst(L, Decl, R, Plan) }, ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ( Plan == none -> ccl_range_stmt(L, Decl, R, S, Out) ; ccl_range_inst_stmt(L, Plan, S, Out) ) }.   % C++20: for (init; x : xs)
+ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), { ccl_range_inst(L, Decl, R, Plan) }, ccl_substmt(Env, S), { Plan \== none -> ccl_range_inst_stmt(L, Plan, S, Out) ; ccl_var_names(Decl, Ns), forall(member(N, Ns), ccl_cond_redef(N, S)), ccl_range_stmt(L, Decl, R, S, Out) }.
+ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_for_init(Env, Init), ccl_cond_decl(Env, L, N, D0), ccl_p(';'), !, { ccl_cond_made(D0, N, D, C) }, ccl_opt_expr(Step), ccl_p(')'), ccl_substmt(Env, S),   % for (init; T x = e; step): x made and tested in each pass (1.6.78)
+    { ccl_cond_redef(N, S), ( Step \== none, ccl_names_id(N, Step) -> ccl_gensym('$fstep', Lab), ccl_cont_goto(S, Lab, S1), ccl_cleanup_for(L, Init, none, none, block([D, if(L, not(C), break(L), none), S1, label(L, Lab, expr(L, Step))]), Out) ; ccl_cleanup_for(L, Init, none, Step, block([D, if(L, not(C), break(L), none), S]), Out) ) }.
 ccl_for_rest(Env, L, Out) --> ccl_for_init(Env, Init), ccl_opt_expr(C0), { ccl_iop_truth(C0, C) }, ccl_p(';'), ccl_opt_expr(Step), ccl_p(')'), ccl_substmt(Env, S), { ccl_cleanup_for(L, Init, C, Step, S, Out) }.
 %% ... AND ITS STEP NAMES IT ([stmt.for]/1, [stmt.pre]/2; 1.6.79, 1.6.80): `for (; int x = next(); s += x)' was `use of undeclared
 %% identifier 'x'', the step standing outside the body's block that declares x. The step is the block's last statement, behind a
@@ -8203,6 +8672,38 @@ ccl_cleanup_for(L, Init, C, Step, S, for(L, Init, C, Step, S)).
 %% `for (int v : {4, 9, 1, 7})' and `for (auto s : {"a", "b"})' were a syntax error. The list is the backing array of the
 %% initializer_list it would make -- a local array of the first item's type, decayed and unqualified as `:=' has it -- iterated
 %% as any array is, in a block of its own. An untypable first item keeps the braced range (the desugaring refuses it by name).
+%% C++'S RANGE-BASED FOR OVER AN INSTANCE (1.6.214; [stmt.ranged]): `for (int x : v)' was the check's own `not_checked
+%% 'range_for''. The instance has no iterators: a vector, an array, a deque, a span, a string and a view are walked by their
+%% count, a list and a set by their places, `begin(v)' to `end(v)', and a map by its keys where the declaration binds two
+%% names, the key and the value's place; the element's declaration is the loop's body's first, its type known to the body. An
+%% element that owns, declared by value, is a clone, as C++ copies it. A range that is a value stands in an object of the loop's
+ccl_range_inst(L, Decl, R0, plan(Pre, Is, C, St, D)) :- ccl_inst_any, ( ccl_lit_held(R0) -> ccl_lit_resolve(R0, none, R) ; R = R0 ), R \= init(_), ccl_iop_inst(R, N), !,
+    nb_getval('$ccl_instances', Insts), member(inst(M, _, IT, _), Insts), ccl_inst_type_name(IT, N1), N1 == N, !, ccl_strip_quals(IT, T),
+    (   ccl_iop_lvalue(R) -> Pre0 = [], O = R
+    ;   ccl_gensym('$rg', G), ccl_note_item(declaration(L, none, T, [var(G, T, R)])), ccl_autodrop_decl(declaration(L, none, T, [var(G, T, R)]), GD), Pre0 = [GD], O = id(G) ),
+    ccl_gensym('$rp', P), PT = ptr([], T), ccl_note_item(declaration(L, none, T, [var(P, PT, addr(O))])), Au = base([], [auto]), PD = declaration(L, none, Au, [var(P, ptr([], Au), addr(O))]), append(Pre0, [PD], Pre),   % `auto *', since a parameter `const vector<int> &' and a const member function's member are const
+    ccl_gensym('$ri', I), ccl_size_type(ST), ccl_note_item(declaration(L, none, ST, [var(I, ST, int(0))])),
+    (   memberchk(M, [vector, array, deque, span, basic_string, basic_string_view])
+    ->  ccl_inst_call(len, id(P), [], LE), Is = decl(ST, [var(I, ST, int(0))]), C = bin('<', id(I), LE), St = preinc(id(I)), ccl_iop_index(deref(id(P)), id(I), E), Es = [E]
+    ;   memberchk(M, [list, forward_list, set, multiset, unordered_set, unordered_multiset, map, multimap, unordered_map, unordered_multimap])
+    ->  ccl_inst_call(begin, id(P), [], BE), ccl_inst_call(end, id(P), [], EE), ccl_inst_call(next, id(P), [id(I)], NE),
+        Is = decl(ST, [var(I, ST, BE)]), C = bin('!=', id(I), EE), St = assign('=', id(I), NE),
+        (   memberchk(M, [list, forward_list]) -> ccl_iop_index(deref(id(P)), id(I), E), Es = [E]
+        ;   ccl_inst_call(key, id(P), [id(I)], KE0), ( ccl_type_of(KE0, ptr(_, _)), ccl_iop_ptr_inst(KE0, _) -> KE = deref(KE0) ; KE = KE0 ),
+            ( memberchk(M, [set, multiset, unordered_set, unordered_multiset]) -> Es = [KE] ; memberchk(M, [map, unordered_map]), Decl = bindings(_, [_, _]) -> ccl_iop_index(deref(id(P)), KE, VE), Es = [KE, VE]
+            ;   ccl_iop_fail(['a range-based for over a ', N, ' binds the key and the value, for (auto &[k, v] : m), or walks its places, begin(m) to end(m)']) ) )
+    ;   ccl_iop_fail(['a range-based for walks no ', N]) ),
+    ccl_range_elems(L, Decl, Es, D).
+ccl_range_inst(_, _, _, none).
+ccl_range_elems(L, bindings(_, [K, V]), [KE, VE], [KD, VD]) :- !, ccl_range_elem(L, K, base([], [auto]), KE, KD), ccl_range_elem(L, V, ref([], base([], [auto])), VE, VD).
+ccl_range_elems(L, bindings(Ref, Ns), [E], [bindings(L, Ref, Ns, E)]) :- !.
+ccl_range_elems(L, var(X, DT, _), [E], [D]) :- ccl_range_elem(L, X, DT, E, D).
+ccl_range_elem(L, X, DT, E0, D) :- ccl_type_of(E0, ET0), ccl_strip_quals(ET0, ET),
+    (   ( DT = ref(_, _) ; DT = rref(_, _) ), ccl_iop_lvalue(E0) -> ( DT = ref(_, base(_, [auto])) -> T = ref([], ET) ; DT = rref(_, base(_, [auto])) -> T = ref([], ET) ; T = DT ), E = E0
+    ;   ( DT = ref(_, DT1) -> true ; DT = rref(_, DT1) -> true ; DT1 = DT ), ( DT1 = base(_, [auto]) -> T = ET ; T = DT1 ),
+        ( ccl_iop_inst(E0, EN), ccl_iop_inst_type(T, TN), TN == EN, ccl_autodrop_type(T, _), ccl_iop_lvalue(E0), ccl_inst_call(clone, E0, [], CE) -> E = CE ; ccl_of_vars([var(X, T, E0)], [var(_, _, E)]) ) ),
+    ( T = ref(_, B0) -> true ; B0 = T ), ccl_base_of(B0, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0), ( T = ref(_, _) -> D = D0 ; ccl_autodrop_decl(D0, D) ).
+ccl_range_inst_stmt(L, plan(Pre, Is, C, St, Ds), S, block(Is1)) :- append(Ds, [S], Body), append(Pre, [for(L, Is, C, St, block(Body))], Is1).
 ccl_range_expr(R) --> ccl_peek(p, '{'), !, ccl_initializer(R).
 ccl_range_expr(R) --> ccl_expr(R).
 ccl_range_stmt(L, Decl, init(Items), S, block([declaration(L, none, Base, [var(Tmp, arr(int(N), ET), init(Items))]), for_each(L, Decl, id(Tmp), S)])) :-
@@ -8236,10 +8737,13 @@ ccl_for_init(Env, Init, S0, S) :- ccl_c_auto_ahead(S0, S1), !, ccl_for_init(Env,
 ccl_for_init(Env, Init) --> ccl_decl_specs(Env, block, Sto, Base), { b_setval('$ccl_cleanups', cs([])) }, ccl_init_declarators(Env, Base, Ds0), ccl_p(';'), !, { ccl_lit_vars(Ds0, Ds1), ccl_of_vars(Ds1, Ds2), ccl_for_born(Ds2, Ds), ccl_note_item(declaration(0, none, Base, Ds)),
     nb_getval('$ccl_cleanups', cs(Cs)), ( member(_-c(_, _), Cs) -> Init = cdecl(Base, Ds, Cs) ; Sto == static, ccl_lang(cpp) -> Init = sdecl(static, Base, Ds) ; Init = decl(Base, Ds) ) }.   % a cleanup's object: cdecl/3, its pieces made where the statement is (1.6.8, ccl_cleanup_for/6)
 ccl_for_init(_, E) --> ccl_opt_expr(E), ccl_p(';').
+%% THE OBJECT THAT A CONDITION DECLARES (1.6.214): dropped where the statement ends, and tested by its type macro's truth value,
+%% `if (optional<int> o = f())' (ccl_iop_truth/2)
+ccl_cond_made(D0, N, D, C) :- ccl_autodrop_decl(D0, D), ccl_iop_truth(id(N), C).
 ccl_init_stmt(_, bindings(Ds), init_items(Ds)) :- !.                                          % several items: spliced into the block by ccl_init_stmt_items
 ccl_init_stmt(L, cdecl(Base, Ds, Cs), '$splice'(Ps)) :- !, ccl_cleanup_pieces(Ds, Cs, L, none, Base, Ps).   % its objects' cleanups (1.6.8)
 ccl_init_stmt(L, sdecl(Sto, Base, Ds), declaration(L, Sto, Base, Ds)) :- !.   % `if (static int k = f(); k)' (1.6.196)
-ccl_init_stmt(L, decl(Base, Ds), declaration(L, none, Base, Ds)) :- !.
+ccl_init_stmt(L, decl(Base, Ds), D) :- !, ccl_autodrop_decl(declaration(L, none, Base, Ds), D).   % its objects' drops (1.6.214): `if (string s = f(); len(s))' leaked s
 ccl_init_stmt(L, alias(N, T), typedef(L, [var(N, T, none)])) :- !.
 ccl_init_stmt(_, none, empty) :- !.
 ccl_init_stmt(L, E, expr(L, E)).
@@ -8343,12 +8847,23 @@ ccl_binop('<<', 8). ccl_binop('>>', 8). ccl_binop('+', 9). ccl_binop('-', 9). cc
 %% object in its place, where `a = a + b' would make a second one. `v[i]' IS A VALUE where the macro defines `_item'
 %% and no `_index' -- an element that has no address, a bit of a set of bits --, and `v[i] = x' is then
 %% `<name>_set_item(&v, i, x)'.
+ccl_iop_index(A0, I, X) :- ccl_lit_held(A0), !, ccl_lit_resolve(A0, none, A), ccl_iop_index(A, I, X).
 ccl_iop_index(A, I, X) :- ccl_iop_inst(A, N), !, ccl_iop_index_(N, A, I, X).
 ccl_iop_index(A, I, index(A, I)).
 ccl_iop_index_(N, A, I, X) :- atom_concat(N, '_index', F), ccl_iop_declared(F, Ps), !, ccl_iop_args([A, I], Ps, '[]', N, Args), X = deref(call(id(F), Args)).
 ccl_iop_index_(N, A, I, X) :- atom_concat(N, '_item', F), ccl_iop_declared(F, Ps), !, ccl_iop_args([A, I], Ps, '[]', N, Args), X = call(id(F), Args).
 ccl_iop_index_(_, A, I, index(A, I)) :- ccl_lang(cpp), !.
 ccl_iop_index_(N, _, _, _) :- ccl_iop_undefined('[]', N, index).
+ccl_iop_binary(Op, A0, B0, X) :- ( ccl_lit_held(A0) -> true ; ccl_lit_held(B0) ), !, ccl_lit_operands(Op, A0, B0, A, B), ccl_iop_binary(Op, A, B, X).
+ccl_iop_binary(Op, A, B, bin(Op, A, B)) :- ccl_lang(cpp), ( Op == '<=>' -> true ; ccl_iop_word(Op, _, _) ), ccl_iop_program(Op, A, B), !.
+%% C++20'S `<=>' OVER TWO INSTANCES (1.6.214; [expr.spaceship]) is their `<' and `==' as a value of <compare>'s strong_ordering,
+%% or of its partial_ordering where a type argument is a floating type or an instance over one, whose values may be unordered:
+%% it was `not lowered yet: three_way_comparison_of_a_class', at no line. Each operand is read once
+ccl_iop_binary('<=>', A0, B0, X) :- ccl_lang(cpp), ccl_iop_inst(A0, N), ccl_iop_inst(B0, N1), N1 == N, !, ccl_iop_once(A0, A, Ds, Ds1), ccl_iop_once(B0, B, Ds1, []),
+    ccl_iop_binary('<', A, B, Lt), ccl_iop_binary('==', A, B, Eq),
+    (   ccl_iop_partial(N) -> ccl_iop_binary('>', A, B, Gt), C = partial_ordering, E = cond(Eq, scoped([std, C], equivalent), cond(Gt, scoped([std, C], greater), scoped([std, C], unordered)))
+    ;   C = strong_ordering, E = cond(Eq, scoped([std, C], equal), scoped([std, C], greater)) ),
+    X0 = cond(Lt, scoped([std, C], less), E), ( Ds == [] -> X = X0 ; append(Ds, [expr(0, X0)], Is), X = stmt_expr(block(Is)) ).
 ccl_iop_binary(Op, A, B, X) :- ccl_iop_word(Op, Fw, Order), ( ccl_iop_inst(A, N) -> true ; memberchk(Op, ['<<', '>>']), ccl_iop_ptr_inst(A, N) ),
     (   ccl_iop_own(Op, Ow), ccl_iop_typed(N, Ow, B, F), ccl_iop_declared(F, Ps) -> O = ab
     ;   ccl_iop_own(Op, _), ccl_iop_typed_form(Fw, Order, Tw, O), ccl_iop_typed(N, Tw, B, F), ccl_iop_declared(F, Ps) -> true   % `<=' AND `>=' BY THE RIGHT OPERAND'S TYPE BEFORE THE PLAIN FORMS (1.6.132): `p <= NULL' over a unique_ptr is `!_gt_ptr_void', where the plain `_le', which takes two pointers, was asked first and refused the operand
@@ -8360,11 +8875,27 @@ ccl_iop_binary(Op, A, B, X) :- ccl_iop_word(Op, Fw, Order), ( ccl_iop_inst(A, N)
 ccl_iop_binary(Op, A, B, X) :- ccl_iop_word(Op, _, _), ccl_iop_inst(B, N), \+ ccl_iop_inst(A, _), ccl_iop_mirror(Op, Mw, Mo0, Swap),
     (   ccl_iop_mirror_own(Op, Ow), ccl_iop_typed(N, Ow, A, F), ccl_iop_declared(F, Ps) -> Mo = ab
     ;   ccl_iop_typed(N, Mw, A, F), ccl_iop_declared(F, Ps) -> Mo = Mo0
+    ;   ccl_iop_mirror_own(Op, Ow), ccl_iop_converted(N, Ow, A, F, Ps) -> Mo = ab
+    ;   ccl_iop_converted(N, Mw, A, F, Ps) -> Mo = Mo0
     ;   \+ ccl_lang(cpp), ccl_iop_mirror_refused(Op, N, Mw, A) ), !,
     ( Swap == yes -> Os = [B, A] ; Os = [A, B] ),
     ccl_iop_args(Os, Ps, Op, N, Args), C = call(id(F), Args), ( Mo == not_ab -> X = not(C) ; X = C ).
 ccl_iop_binary(Op, A, B, bin(Op, A1, B1)) :- ( Op == '&&' ; Op == '||' ), !, ccl_iop_truth(A, A1), ccl_iop_truth(B, B1).
 ccl_iop_binary(Op, A, B, bin(Op, A, B)).
+%% an operand read twice: itself where it has no effect, else a reference to it or the object that holds its value
+ccl_iop_once(A, A, Ds, Ds) :- ccl_iop_lvalue(A), \+ ccl_range_effects(A), !.
+ccl_iop_once(A, id(V), Ds0, Ds) :- ccl_iop_type_of(A, T0), ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T), ccl_gensym('$so', V),
+    ( ccl_iop_lvalue(A) -> VT = ref([], T) ; VT = T ), D0 = declaration(0, none, T, [var(V, VT, A)]), ccl_note_item(D0), ( VT == T -> ccl_autodrop_decl(D0, D) ; D = D0 ), Ds0 = [D|Ds].
+ccl_iop_partial(N) :- nb_getval('$ccl_instances', Is), member(inst(_, As, IT, _), Is), ccl_inst_type_name(IT, N0), N0 == N, member(A, As), ( catch(ccl_is_float(A), _, fail) -> true ; ccl_iop_inst_type(A, N1), ccl_iop_partial(N1) ), !.
+%% IN C++ A FREE OPERATOR THAT THE PROGRAM DECLARES OVER THE INSTANCE BEFORE THE USE GOES FIRST (1.6.214; the owner's rule of
+%% 1.6.9, what the program implements wins over ccllib's; [over.match.oper]): `bool operator==(const box<int> &, const box<int>
+%% &)' of the program was never called, the type macro's `_eq' run with no word. `!=' asks `operator==' too, C++20's rewritten
+ccl_iop_program(Op, A, B) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$ccl_lib_unit', yes), ( ccl_iop_inst(A, N) -> true ; ccl_iop_inst(B, N) ), ( Op1 = Op ; Op == '!=', Op1 = '==' ),
+    nb_getval('$ccl_instances', Is), member(op(Op1, FT), Is), catch(ccl_resolve_type(FT, fn(_, Ps, _)), _, fail), length(Ps, 2),
+    ccl_iop_program_fits(Ps, [A, B], N, 0, K), K > 0, !.
+ccl_iop_program_fits([], [], _, K, K).
+ccl_iop_program_fits([P|Ps], [A|As], N, K0, K) :- ( P = param(T0, _) -> true ; P = param(T0, _, _) ), ( T0 = ref(_, T) -> true ; T0 = rref(_, T) -> true ; T = T0 ),
+    ( ccl_iop_inst_type(T, M) -> ccl_iop_inst(A, M1), M1 == M, ( M == N -> K1 is K0 + 1 ; K1 = K0 ) ; \+ ccl_iop_inst(A, _), K1 = K0 ), ccl_iop_program_fits(Ps, As, N, K1, K).
 %% `<=' AND `>=' ASK THE TYPE MACRO'S OWN FUNCTION FIRST (0.304): `<name>_le' and `<name>_ge', named with the right
 %% operand's word and plain, the operands in their order; the negations of `>' and `<' after them, which hold for a
 %% total order alone -- over an unordered pair, a NaN, C++20's `<=' and `>=' are false, as `<' and `>' are, and the
@@ -8420,7 +8951,40 @@ ccl_iop_param_ptr(P) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) ), catc
 %% (0.291: `s > "abc"' is `<name>_gt_ptr_const_char(s, "abc")', `s <= "abc"' its `!'); else `<name>_<word>' in the
 %% operator's own order (`pt_double_add', `bits_12_shl'); it fails where the macro defines neither
 ccl_iop_pick(Fw, Order, N, B, F, Ps, O) :- ccl_iop_typed_form(Fw, Order, Tw, O), ccl_iop_typed(N, Tw, B, F), ccl_iop_declared(F, Ps), !.
+ccl_iop_pick(Fw, Order, N, B, F, Ps, O) :- ccl_iop_typed_form(Fw, Order, Tw, O), ccl_iop_converted(N, Tw, B, F, Ps), !.
 ccl_iop_pick(Fw, Order, N, _, F, Ps, Order) :- atomic_list_concat([N, '_', Fw], F), ccl_iop_declared(F, Ps).
+%% AN ARITHMETIC OPERAND THAT NO FUNCTION OF ITS OWN WORD TAKES IS CONVERTED WHERE ONE FUNCTION ALONE TAKES IT (1.6.214;
+%% [over.ics.scs]): `s += 66L' over a string whose type macro has `_add_assign_char', `o == 5' over an optional<double>, `find(s,
+%% uc)' of an unsigned char -- after the operand's own word, and before the function of no word where that one takes an
+%% instance. The word that the type promotes to comes first (a char, a short and a bool to an int, a float to a double); else
+%% the arithmetic words that the type macro answers, an integer's to every one, a floating type's to the floating ones: two of
+%% them are C++'s ambiguity, refused by name as before. What an instance is made of (`_of') takes a word that holds each
+%% value of the operand's type, as C++'s variant does ([variant.ctor]/14): a `short' is a variant<int, double>'s int, a `long'
+%% neither's
+ccl_iop_converted(N, W, B, F, Ps) :-
+    atomic_list_concat([N, '_', W], F0), ( ( W == of ; ccl_iop_mirror(_, W, _, no) ) -> I = 1 ; I = 2 ), \+ ( ccl_iop_declared(F0, Ps0), \+ ccl_iop_takes_inst(I, Ps0) ),
+    ccl_iop_type_of(B, T0), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), catch(ccl_is_arith(T1), _, fail),
+    ccl_conv_words(N, T1, First, Words),
+    (   First \== none, ccl_conv_fn(N, W, First, I, F1, Ps1) -> F = F1, Ps = Ps1
+    ;   findall(W1-(F1-Ps1), ( member(W1-WT, Words), W1 \== First, ( W == of -> ccl_conv_holds(WT, T1) ; true ), ccl_conv_fn(N, W, W1, I, F1, Ps1) ), Fs), ccl_conv_one(Fs, F-Ps) ).
+ccl_iop_takes_inst(I, Ps) :- nth1(I, Ps, P), ( P = param(PT, _) -> true ; P = param(PT, _, _) ), ( ccl_iop_inst_type(PT, _) -> true ; catch(ccl_resolve_type(PT, ptr(_, PT1)), _, fail), ccl_iop_inst_type(PT1, _) ), !.
+%% the one function; an `_int' beside a `_char' is one with it, the form that C's `'c'' asks, an int
+ccl_conv_one([_-F], F) :- !.
+ccl_conv_one(Fs, F) :- memberchk(int-F, Fs), \+ ( member(W-_, Fs), W \== int, W \== char ).
+ccl_conv_fn(N, W, W1, I, F, Ps) :- atomic_list_concat([N, '_', W, '_', W1], F), ccl_iop_declared(F, Ps), nth1(I, Ps, P), ( P = param(PT, _) -> true ; P = param(PT, _, _) ), catch(ccl_is_arith(PT), _, fail).
+%% the word that a type promotes to, or none, and the words that it converts to, each with its type: the instance's own type
+%% arguments' first, `size_t' among them, then the basic types'
+ccl_conv_words(N, T0, First, Words) :-
+    ccl_strip_quals(T0, T),
+    findall(W-A, ( nb_current('$ccl_instances', Is), member(inst(_, As, IT, _), Is), ccl_inst_type_name(IT, N1), N1 == N, member(A, As), catch(ccl_is_arith(A), _, fail), catch(ccl_type_word(A, W), _, fail) ), Own),
+    findall(W-base([], Sp), ( ccl_conv_word(W, Sp), \+ memberchk(W-_, Own) ), Basic), append(Own, Basic, All),
+    (   ccl_is_float(T) -> findall(W-A, ( member(W-A, All), ccl_is_float(A) ), Words), ( catch(ccl_type_word(T, float), _, fail) -> First = double ; First = none )
+    ;   Words = All, ( catch(ccl_resolve_type(T, base(_, [enum(_, _)])), _, fail) -> First = int ; catch(ccl_size_of(T, S), _, fail), S < 4 -> First = int ; First = none ) ).
+ccl_conv_word(int, [int]).   ccl_conv_word(uint, [unsigned]).   ccl_conv_word(long, [long]).   ccl_conv_word(ulong, [unsigned, long]).   ccl_conv_word(llong, [long, long]).   ccl_conv_word(ullong, [unsigned, long, long]).
+ccl_conv_word(char, [char]).   ccl_conv_word(schar, [signed, char]).   ccl_conv_word(uchar, [unsigned, char]).   ccl_conv_word(short, [short]).   ccl_conv_word(ushort, [unsigned, short]).   ccl_conv_word(bool, ['_Bool']).
+ccl_conv_word(double, [double]).   ccl_conv_word(float, [float]).   ccl_conv_word(ldouble, [long, double]).
+%% each value of the arithmetic type T is one of WT's
+ccl_conv_holds(WT, T) :- ( ccl_is_float(T) -> ccl_is_float(WT), ccl_size_of(WT, A), ccl_size_of(T, B), A >= B ; ccl_is_float(WT) -> fail ; ccl_lit_holds(WT, T) ).
 ccl_iop_typed_form(lt, ba, gt, ab) :- !.
 ccl_iop_typed_form(lt, not_ba, gt, not_ab) :- !.
 ccl_iop_typed_form(Fw, Order, Fw, Order) :- memberchk(Order, [ab, not_ab]).
@@ -8435,6 +8999,7 @@ ccl_iop_no_fn(Op, Fw, N, _) :- ccl_iop_undefined(Op, N, Fw).
 ccl_iop_undefined(Op, N, Fw) :- ccl_iop_fail(['the operator ', Op, ' of ', N, ' is not defined: its type macro defines no ', N, '_', Fw]).
 %% A UNARY OPERATOR OVER AN INSTANCE (0.284): `-a' is `<name>_neg(a)' and `~a' `<name>_compl(a)'; in C++ where the
 %% macro defines the function, else C++'s own operator
+ccl_iop_unary('~', A, _, not(A)) :- A = call(id(G), [_, _]), atom(G), atom_concat(N, '_item', G), ccl_iop_inst_named(N), ccl_item_bit(N), !.   % `~b[i]' of a bit's value is the other bit (1.6.214; [template.bitset.general], reference's operator~): it was C's ~ of 0 or 1, -1 or -2, true both ways, with no word
 ccl_iop_unary(Op, A, _, X) :- ccl_iop_unary_word(Op, W), ccl_iop_inst(A, N), atomic_list_concat([N, '_', W], F),
     ( ccl_iop_declared(F, Ps) -> true ; \+ ccl_lang(cpp), ccl_iop_undefined(Op, N, W) ), !,
     ccl_iop_args([A], Ps, Op, N, Args), X = call(id(F), Args).
@@ -8485,7 +9050,9 @@ ccl_inst_any_pointer :- nb_current('$ccl_instances', Is), \+ nb_current('$ccl_li
 ccl_iop_assign('=', call(id(G), [O, I]), R, X) :- atom(G), atom_concat(N, '_item', G), ccl_iop_inst_named(N), !,
     atom_concat(N, '_set_item', S),
     ( ccl_iop_declared(S, Ps) -> true ; ccl_iop_fail(['an element of ', N, ' is not assigned: its type macro defines no ', S]) ),
-    ( O = addr(O1) -> true ; O1 = O ), ccl_iop_args([O1, I, R], Ps, '[]', N, Args), X = call(id(S), Args).
+    ( O = addr(O1) -> true ; O1 = O ),
+    (   ( ccl_range_effects(O) ; ccl_range_effects(I) ) -> ccl_iop_args([O1, I, R], Ps, '[]', N, Args), X = call(id(S), Args)
+    ;   ccl_iop_args([O1, I, R], Ps, '[]', N, Args), X = '$item_set'(call(id(S), Args), call(id(G), [O, I])) ).
 ccl_iop_assign(Op, call(id(G), [O, I]), R, X) :- Op \== '=', atom(G), atom_concat(N, '_item', G), ccl_iop_inst_named(N), !,
     atom_concat(N, '_set_item', S),
     ( ccl_iop_declared(S, Ps), \+ ccl_range_effects(O), \+ ccl_item_bit(N) -> true
@@ -8494,13 +9061,17 @@ ccl_iop_assign(Op, call(id(G), [O, I]), R, X) :- Op \== '=', atom(G), atom_conca
     ( ccl_range_effects(I)
     ->  ccl_gensym('$ix', V), T = base([], [typeof(I)]),
         ccl_iop_args([O1, id(V), bin(B, call(id(G), [O, id(V)]), R)], Ps, '[]', N, Args),
-        X = stmt_expr(block([declaration(0, none, T, [var(V, T, I)]), expr(0, call(id(S), Args))]))
-    ;   ccl_iop_args([O1, I, bin(B, call(id(G), [O, I]), R)], Ps, '[]', N, Args), X = call(id(S), Args) ).
+        D = declaration(0, none, T, [var(V, T, I)]), X = '$item_set'(stmt_expr(block([D, expr(0, call(id(S), Args))])), stmt_expr(block([D, expr(0, call(id(S), Args)), expr(0, call(id(G), [O, id(V)]))])))
+    ;   ccl_iop_args([O1, I, bin(B, call(id(G), [O, I]), R)], Ps, '[]', N, Args), X = '$item_set'(call(id(S), Args), call(id(G), [O, I])) ).
 ccl_iop_assign(Op, A, R, X) :- ccl_iop_assign_word(Op, W), ccl_iop_inst(A, N), atom_concat(W, '_assign', Fw),
     ( ccl_iop_pick(Fw, ab, N, R, F, Ps, _) -> true ; \+ ccl_lang(cpp), ccl_iop_undefined(Op, N, Fw) ), !,
     ccl_iop_args([A, R], Ps, Op, N, Args), X = call(id(F), Args).
-ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_chain_value(R, X), !.
+ccl_iop_assign('=', A, R, assign('=', A, X)) :- nonvar(R), R = assign('=', L, _), ccl_iop_inst(L, N), ccl_iop_inst(A, N1), N1 == N, ccl_chain_value(R, X), !.
+ccl_iop_assign('=', A, '$in_place'(Ws, As), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_of_init(T, '$in_place'(Ws, As), X), !.
+ccl_iop_assign('=', A, init(Is), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_braced(T, init(Is), X), !.   % C++'s `o = {5}' (1.6.214)
+ccl_iop_assign('=', A, init(Is), assign('=', A, compound_lit(T, X))) :- ccl_lang(cpp), ccl_inst_any, ccl_iop_type_of(A, T0), ( T0 = ref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T), \+ ccl_iop_inst_type(T, _), ccl_autodrop_type(T, _), ccl_of_init(T, init(Is), X), X = init(_), !.   % ... to a record that holds instances, `t[1] = {word("y"), row(3, 4)};' over an array of them, which was `no owner behind: 't[]'' ([expr.assign]/8; 1.6.214)
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_iop_inst(A, N), ccl_of_value(N, R, X), !.      % a = x, x of another type: a = <name>_of(x) (0.285)
+ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_inst_any, compound(R), ( R = call(id(malloc), _) ; R = cast(_, call(id(malloc), _)) ), ccl_iop_type_of(A, T), ccl_heap_zero(T, R, X), !.
 ccl_iop_assign(Op, A, R, assign(Op, A, R)).
 %% THE VALUE OF AN ASSIGNMENT OVER AN OBJECT THAT HAS A DROP IS A COPY OF THE OBJECT (1.6.214; [class.copy.assign], [expr.ass]/1): `a = b = c;' and `string t = (b = c);' over
 %% <string.pl> were `an autodropped object copied whole'. Where the type macro defines `_clone' the value is the object's clone, made once
@@ -8534,7 +9105,33 @@ ccl_iop_ptr_inst(A, N) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$c
 %% over a member that is an instance's object are the instance's calls. They were read as they were written -- the
 %% reader declares neither `this' nor the class's members in the body --, and the safe part refused what it was handed
 ccl_iop_type_of(A, T) :- ( nb_current('$ccl_fmt_cls', F0) -> true ; F0 = no ), nb_setval('$ccl_fmt_cls', yes),
-    ( catch(ccl_type_of(A, T0), _, fail) -> nb_setval('$ccl_fmt_cls', F0), T = T0 ; nb_setval('$ccl_fmt_cls', F0), fail ).
+    ( ccl_lang(cpp), catch(ccl_iop_cpp_member(A, T0), _, fail) -> nb_setval('$ccl_fmt_cls', F0), T = T0 ; catch(ccl_type_of(A, T0), _, fail), ( ccl_lang(cpp) -> T0 \== unknown, T0 \= base(_, [auto]) ; true ) -> nb_setval('$ccl_fmt_cls', F0), T = T0
+    ; ccl_lang(cpp), catch(ccl_iop_cpp_type(A, T0), _, fail) -> nb_setval('$ccl_fmt_cls', F0), T = T0 ; nb_setval('$ccl_fmt_cls', F0), fail ).
+%% C++'S CALLS THAT THE READER TYPES FOR THE INSTANCES (1.6.214): a member function's that its class declares once, `len(b.out())',
+%% and a lambda's by its result, written or its first return's, `auto f = [](int k) { vector<int> v; ... return v; }; auto g =
+%% f(4);' -- each was typed by the desugaring alone, after the calls by name were read
+%% ... AND A MEMBER OF ANOTHER OBJECT OF THE CLASS WHOSE BODY IS READ (1.6.214): `bool same(Bag &o) { return items == o.items; }',
+%% by the open class's members as its own names are typed, since the class has no members in the tables until its end
+ccl_iop_cpp_member(call(F, _), T) :- ccl_ns_fn_result(F, T), !.
+ccl_iop_cpp_member(member(O, N), T) :- atom(N), nb_current('$ccl_ns_held', [_|_]), ccl_iop_type_of(O, OT0), ( OT0 = ref(_, OT) -> true ; OT0 = rref(_, OT) -> true ; OT = OT0 ), ccl_ns_held(OT, Ms), memberchk(member(T, N, _), Ms), !.   % by the class's path, `t.h.v' over a nested class (1.6.214)
+ccl_iop_cpp_member(member(O, N), T) :- atom(N), O \= member(_, _), ccl_cls_open_name(C), ccl_type_of(O, OT0), ( OT0 = ref(_, OT) -> true ; OT0 = rref(_, OT) -> true ; OT = OT0 ), OT = base(_, [typedef(C1)]), C1 == C, ccl_cls_member_type(N, T).
+ccl_iop_cpp_member(arrow(O, N), T) :- atom(N), O \== this, ccl_cls_open_name(C), ccl_type_of(O, OT), OT = ptr(_, base(_, [typedef(C1)])), C1 == C, ccl_cls_member_type(N, T).
+ccl_cls_open_name(C) :- nb_current('$ccl_cls_types', f(K, _)), atom(K), ( atomic_list_concat(Parts, '::', K), last(Parts, C) -> true ; C = K ).
+ccl_iop_cpp_type(call(F, _), T) :- ccl_iop_cpp_fn(F, T, _), T \== none, T \= base(_, [auto]).
+ccl_iop_cpp_type(member(O, N), T) :- atom(N), ccl_iop_type_of(O, OT0), ( OT0 = ref(_, OT) -> true ; OT0 = rref(_, OT) -> true ; OT = OT0 ), ccl_iop_class_members(OT, Ms), memberchk(member(T, N, _), Ms).   % a member of a class of a namespace, or of a call's object, `gb().v' (1.6.214)
+ccl_iop_cpp_type(index(E, _), T) :- ccl_iop_type_of(E, ET), ccl_resolve_type(ET, R), ( R = arr(_, T) ; R = ptr(_, T) ), !.   % `v.t[1]'
+ccl_iop_cpp_type(deref(P), T) :- ccl_iop_type_of(P, PT), ccl_resolve_type(PT, ptr(_, T)).   % `*c.p()'
+ccl_iop_cpp_type(arrow(O, N), T) :- atom(N), ccl_iop_type_of(O, PT), PT = ptr(_, OT), ccl_iop_class_members(OT, Ms), memberchk(member(T, N, _), Ms).
+ccl_iop_cpp_fn(id(N), T, Ps) :- atom(N), ccl_fr_find('$ccl_scope', '$lam'(N), lam(T, Ps)), !.
+ccl_iop_cpp_fn(lambda(Cs, _, _, _), T, Ps) :- last(Cs, at(_, K)), nb_current('$ccl_lam_info', Is), memberchk(K-lam(T, Ps), Is), !.
+ccl_iop_cpp_fn(scoped(P, N), T, Ps) :- atom(N), is_list(P), append(P0, [C], P), atom(C), ( P0 == [] -> TN = C ; TN = scoped(P0, C) ), !,   % a class's static member function, `hol::glob().v[0]'
+    ccl_iop_class_members(base([], [typedef(TN)]), Ms), findall(R-Ps1, member(method(_, _, R, N, Ps1, _, _), Ms), [T-Ps]).
+ccl_iop_cpp_fn(F, T, Ps) :- ( F = member(O, N), ccl_iop_type_of(O, OT0) ; F = arrow(O, N), ccl_iop_type_of(O, PT), ccl_resolve_type(PT, ptr(_, OT0)) ), atom(N), !, ( OT0 = ref(_, OT) -> true ; OT0 = rref(_, OT) -> true ; OT = OT0 ),
+    ccl_iop_class_members(OT, Ms), findall(R-Ps1, member(method(_, _, R, N, Ps1, _, _), Ms), [T-Ps]).
+ccl_iop_class_members(T, Ms) :- ccl_ns_held(T, Ms), !.
+ccl_iop_class_members(base(Q, [typedef(scoped([global], N))]), Ms) :- atom(N), !, ccl_iop_class_members(base(Q, [typedef(N)]), Ms).
+ccl_iop_class_members(base(_, [typedef(C)]), Ms) :- atom(C), \+ catch(ccl_typedef_of(C, _), _, fail), !, ccl_tag(C, Ms), is_list(Ms).
+ccl_iop_class_members(T, Ms) :- ccl_resolve_type(T, R), ( R = class(_, C, _, _) ; R = base(_, [struct(C, _)]) ; R = base(_, [class(_, C, _, _)]) ), atom(C), !, ccl_tag(C, Ms), is_list(Ms).
 ccl_iop_inst_type(T, N) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, _)]), atom(Tag), nb_getval('$ccl_instances', Is),
     member(inst(_, _, IT, _), Is), catch(ccl_resolve_type(IT, IR), _, fail), IR = base(_, [struct(Tag2, _)]), Tag2 == Tag, ccl_inst_type_name(IT, N), !.
 %% an operand by its address where the parameter is a pointer to an instance -- an lvalue of that instance's type; an
@@ -8544,12 +9141,16 @@ ccl_iop_args([A|As], Ps, Op, N, [X|Xs]) :- ( Ps = [P|Ps1] -> true ; P = none, Ps
 ccl_iop_arg(A, P, Op, N, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) -> true ; PT = none ),
     (   PT \== none, A \= addr(_), catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN)
     ->  (   \+ ( ccl_iop_inst(A, AN), AN == PN )
-        ->  ccl_iop_fail(['the operator ', Op, ' of ', N, ' takes an object of ', PN, ', which its operand is not'])
-        ;   ccl_iop_lvalue(A) -> X = addr(A)
-        ;   ccl_dt_addr(A, X) -> true
-        ;   ccl_iop_fail(['the operator ', Op, ' of ', N, ' takes the address of its operand, which is no lvalue: name it first']) )
+        ->  (   Op == '[]', ccl_const_pointee(Pointee), ccl_of_try(PN, A, V) -> ccl_inst_address(V, Pointee, X)   % C++'s operator[] is a member, whose key a constructor makes (1.6.214): `m["d"]' over a map<string, int>; its `==' is a template, which converts none
+            ;   ccl_iop_fail(['the operator ', Op, ' of ', N, ' takes an object of ', PN, ', which its operand is not']) )
+        ;   ccl_iop_step_word(Op), \+ ccl_iop_lvalue(A) -> ccl_iop_fail(['the operator ', Op, ' of ', N, ' takes the address of its operand, which is no lvalue: name it first'])
+        ;   ccl_inst_address(A, Pointee, X) )   % a value's in the temporary that it is made in (1.6.214): `a + b + c' over strings
     ;   X = A ).
-ccl_iop_lvalue(A) :- functor(A, F, K), memberchk(F/K, [id/1, member/2, arrow/2, index/2, deref/1, compound_lit/2]), \+ ( A = compound_lit(T, _), catch(ccl_autodrop_type(T, _), _, fail) ).   % ... a literal's object that has a drop gets a name (1.6.214, ccl_dt_addr/2)
+ccl_iop_step_word('++').   ccl_iop_step_word('--').
+ccl_iop_lvalue(compound_lit(T, _)) :- !, \+ ccl_lang(cpp), \+ catch(ccl_autodrop_type(T, _), _, fail).   % C's compound literal is an lvalue, C++'s a temporary (1.6.214; [expr.type.conv]): `p == (pair<double, long>){1, 2}' was refused as C++ in the words of the reader's own `&'
+ccl_iop_lvalue(call(F, _)) :- !, ccl_lang(cpp), ccl_call_result(F, T), T = ref(_, _).   % a call whose result is an lvalue reference names an object ([expr.call]/14; 1.6.214): `push(d.get(), 10)' of `vector<int> &get()' WAS BUILT OVER A COPY OF ITS BYTES, dropped after the push, and d's destructor freed the buffer again
+ccl_iop_lvalue(scoped(_, N)) :- !, atom(N), \+ catch(ccl_enum_value(N, _), _, fail).   % a namespace's or a class's object, `push(n::v, 4)' (1.6.214; [expr.prim.id.qual]/3): it was copied into a temporary, whose push the object never saw, and refused
+ccl_iop_lvalue(A) :- functor(A, F, K), memberchk(F/K, [id/1, member/2, arrow/2, index/2, deref/1, '$itmp'/2, '$mv'/1]).
 ccl_iop_fail(Parts) :- atomic_list_concat(Parts, M), ccl_here(F, L), throw(error(macro_error(M, here(F, L)), _)).
 %% a form of the program that the reader refuses by name, at the line that it reached (0.290): printed as it is, with no
 %% `macro:' before it
@@ -8600,7 +9201,7 @@ ccl_binds_own_(sub(Ps)) :- ccl_binds_own(Ps).
 %% which is a postfix expression and may be followed by `.x' and the rest
 ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
 ccl_cast_expr(E) --> ccl_unary(E).
-ccl_cast_rest(Sto, T, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T) }, ccl_initializer(I0), { ccl_open_array(T, I0, T0), ccl_dsg_vars(L, [var(none, T0, I0)], [var(_, _, I)]), ccl_braced_string(T0, I, IS), ccl_sized_by_init(T0, IS, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185); a string in braces by its characters, as `char a[] = {"abc"}' (1.6.214): `(char[]){"abc"}' was an array of one element
+ccl_cast_rest(Sto, T, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T) }, ccl_initializer(I0), { ccl_open_array(T, I0, T0), ccl_dsg_vars(L, [var(none, T0, I0)], [var(_, _, I1)]), ccl_of_unsized(T0, I1, I), ccl_braced_string(T0, I, IS), ccl_sized_by_init(T0, IS, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185); a string in braces by its characters, as `char a[] = {"abc"}' (1.6.214): `(char[]){"abc"}' was an array of one element
 ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E0), { E0 == long(0), T = ptr([], base([], [void])), ccl_lang(cpp) -> E = cast(base([], [long]), int(0)) ; E = E0, ( E0 = float(V), T == base([], [float]) -> ( nb_current('$ccl_fcasts', Vs) -> true ; Vs = [] ), nb_setval('$ccl_fcasts', [V|Vs]) ; true ) }.   % C++'s `(void *)0L' is a void pointer's value, no null pointer constant ([conv.ptr]/1), and `cast(void *, long(0))' is the tree of `__null' (1.6.196): `int *p = (void *)0L;' built
 %% A COMPOUND LITERAL'S BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.185; C17 6.5.2.5/1, which takes no variable length
 %% array): clang folds it with its word, `variable length array folded to constant array as an extension', at once where it reads
@@ -8614,7 +9215,7 @@ ccl_complit_fold(L, T) :- ( nb_getval('$ccl_scope', []) -> ccl_fold_notes(L, [va
 %% back as 7. gcc's form; clang 23 reads no storage class there, nor C++
 ccl_complit_stored(static, L, T, I, deref(stmt_expr(block([declaration(L, static, T, [var(N, T, I)]), expr(L, addr(id(N)))])))) :- ccl_lang(c), !, ccl_gensym('$cl', N).
 ccl_complit_stored(Sto, L, _, _, _) :- ccl_lang(cpp), Sto \== none, !, ccl_refuse_line(L, ['type name does not allow storage class to be specified']).   % C++'S TYPE NAME TAKES NO STORAGE CLASS (1.6.39; [dcl.name]/1, clang++ 23's words): `(static int){ 7 }' was read as an automatic literal
-ccl_complit_stored(_, _, T, I, compound_lit(T, I)).
+ccl_complit_stored(_, _, T, I, X) :- ( ccl_inst_any, ccl_braced(T, I, E) -> ( E = init(_) -> X = compound_lit(T, E) ; X = E ) ; X = compound_lit(T, I) ).   % one of an instance's type, `(optional<int>){5}', made of its value (1.6.214, ccl_braced/3)
 
 %% a unary expression is chosen by its first token (the value first, so the
 %% clause is found by indexing, one try where each alternative was one)
@@ -8625,7 +9226,7 @@ ccl_unary_('__real__', id, real_part(E)) --> ccl_id('__real__'), !, ccl_cast_exp
 ccl_unary_('__imag__', id, imag_part(E)) --> ccl_id('__imag__'), !, ccl_cast_expr(E).
 ccl_unary_(new, kw, E) --> ccl_cpp, !, ccl_kw(new), ccl_new_expr(E).
 ccl_unary_('::', p, global(E)) --> ccl_cpp, ccl_p('::'), ( ccl_kw(new), !, ccl_new_expr(E) ; ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { E = delete(X) } ) ), !.   % `::new', `::delete': marked, since only the global allocation and deallocation functions are looked up for them ([expr.new]/12, [expr.delete]/9; 0.202)
-ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { E = delete(X) } ).
+ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X), ccl_deleted_drop(X) } ; ccl_cast_expr(X), { ccl_delete_inst(X, E) } ).
 ccl_unary_(co_await, kw, co_await(E)) --> ccl_cpp, !, ccl_kw(co_await), ccl_cast_expr(E).                  % C++20 coroutines: read, refused later
 ccl_unary_(noexcept, kw, noexcept_expr(E)) --> ccl_cpp, !, ccl_kw(noexcept), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.   % noexcept(e): a bool
 ccl_unary_(alignof, kw, A) --> ccl_cpp, !, ccl_line(L), ccl_comma_here(S0), ccl_kw(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }.
@@ -8680,8 +9281,24 @@ ccl_new_dims(T, T) --> [].
 ccl_new_array_init(As) --> ccl_p('('), !, ccl_args(As), ccl_p(')').
 ccl_new_array_init(As) --> ccl_p('{'), !, ccl_brace_args(As), ccl_p('}').
 ccl_new_array_init(none) --> [].
-ccl_new_node([], N, N) :- !.
-ccl_new_node(Ps, N, new_at(Ps, N)).
+ccl_new_node(Ps, N0, E) :- ccl_new_inst(N0, N), ( Ps == [] -> E = N ; E = new_at(Ps, N) ).
+%% A NEW-EXPRESSION OF AN INSTANCE'S TYPE, OR OF A DATA-ONLY STRUCT THAT HOLDS ONE (1.6.214): `new vector<int>' is the empty
+%% object, `new T()''s zero, as a declared one is born; one of a value is made of it as a declaration's is, `new string("abc")',
+%% `new vector<int>{1, 2}'. `delete p' drops the object before it gives the storage back (ccl_delete_inst/2): it was `owner
+%% leaked: 'p->data''. An array of them is the desugaring's (cpp_new_dropped/6), its braced items made as a declaration's are
+ccl_new_inst(new_default(T), new(T, [])) :- ccl_lang(cpp), ccl_inst_any, ccl_holds_inst(T), !.
+ccl_new_inst(new(T, As), new(T, [V])) :- As \== [], ccl_new_holds(T), ccl_iop_inst_type(T, N), ccl_ctor_value(T, N, As, V), !.
+ccl_new_inst(new_brace(T, As), new(T, [V])) :- As \== [], ccl_new_holds(T), ccl_iop_inst_type(T, _), findall(item([], A), member(A, As), Is), ccl_of_init(T, init(Is), V), V \= init(_), !.
+ccl_new_inst(new_array(T, N), new_array_init(T, N, [])) :- ccl_lang(cpp), ccl_inst_any, ccl_holds_inst(T), !, ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _)).   % each element is born zero, `new (p) vector<int>[2]' among them, and a struct's drop is made here
+ccl_new_inst(new_array_init(T, N, As), new_array_init(T, N, Vs)) :- As \== [], ccl_new_holds(T), findall(item([], A), member(A, As), Is), ccl_of_init(arr(N, T), init(Is), init(Js)), !, findall(V, member(item(_, V), Js), Vs).
+ccl_new_inst(N, N).
+ccl_new_holds(T) :- ccl_lang(cpp), ccl_inst_any, ccl_holds_inst(T), ( ccl_iop_inst_type(T, _) -> true ; ccl_sdrop_key(T, _, _, _) ), !.
+%% a struct's drop that `delete[]' runs is made where the reader meets it
+ccl_deleted_drop(X) :- ( ccl_inst_any, catch(ccl_iop_type_of(X, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, PT)), _, fail), ccl_drop_elems(PT, id('__ccl_g'), 0, 1, _) -> true ; true ).
+ccl_delete_inst(X, E) :- ccl_inst_any, catch(ccl_iop_type_of(X, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, PT)), _, fail), ccl_autodrop_type(PT, D), !,
+    (   ccl_iop_lvalue(X), \+ ccl_range_effects(X) -> E = stmt_expr(block([if(0, X, expr(0, call(id(D), [X])), none), expr(0, delete(X))]))
+    ;   ccl_iop_fail(['delete over an object that owns names its pointer: declare it first']) ).
+ccl_delete_inst(X, delete(X)).
 %% `default' twice in a _Generic (1.6.196; C17 6.5.1.1/2): the second was dropped
 ccl_generic_defaults(As, S0) :- ( findall(x, member(default(_), As), [_, _|_]), \+ nb_current('$ccl_lib_unit', yes) -> findall(L, ccl_generic_default_at(S0, 0, L), [L1, L2|_]), ccl_here(F, _), ccl_refuse_noted_on(F, L2, ['duplicate default generic association'], [n(F, L1, ['previous default generic association is here'])]) ; true ).
 ccl_generic_default_at([tok(K, V, L)|S], D, L1) :- ( K == p, memberchk(V, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(V, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), D1 >= 0, ( D =:= 0, K == kw, V == default, L1 = L ; ccl_generic_default_at(S, D1, L1) ).
@@ -8761,7 +9378,7 @@ ccl_postfix_p('.', A, E) --> ccl_cpp, ccl_p('.'), ccl_peek(p, '*'), !, ccl_p('*'
 ccl_postfix_p('->', A, E) --> ccl_cpp, ccl_p('->'), ccl_peek(p, '*'), !, ccl_p('*'), ccl_unary(F), ccl_postfix_(memptr_arrow(A, F), E).
 ccl_postfix_p('.', A, E) --> ccl_cpp, ccl_p('.'), ccl_p('~'), !, ccl_id(T), ccl_dtor_targs, ccl_postfix_(member(A, dtor(T)), E).      % C++: x.~T(), the destructor called
 ccl_postfix_p('->', A, E) --> ccl_cpp, ccl_p('->'), ccl_p('~'), !, ccl_id(T), ccl_dtor_targs, ccl_postfix_(arrow(A, dtor(T)), E).
-ccl_postfix_p('.', A, E) --> !, ccl_p('.'), ccl_comma_here(S0), ccl_member_name(N), { ccl_cdep_member(A, dot, N, S0) }, ccl_postfix_(member(A, N), E).
+ccl_postfix_p('.', A, E) --> !, ccl_p('.'), ccl_comma_here(S0), ccl_member_name(N), { ccl_cdep_member(A, dot, N, S0), ccl_itmp_member(A, N, X) }, ccl_postfix_(X, E).
 ccl_postfix_p('->', A, E) --> !, ccl_p('->'), ccl_comma_here(S0), ccl_member_name(N), { ccl_cdep_member(A, arrow, N, S0), ccl_iop_arrow(A, A1) }, ccl_postfix_(arrow(A1, N), E).
 ccl_postfix_p('...', A, E) --> ccl_cpp, ccl_p('...'), ccl_p('['), !, ccl_expr(I), ccl_p(']'), ccl_postfix_(pack_index(A, I), E).   % C++26's pack indexing in an expression, `args...[1]' (a bare `args...' is the caller's expansion, left to it)
 ccl_postfix_p('++', A, E) --> !, ccl_p('++'), { ccl_iop_step('++', post_inc, A, postinc(A), X) }, ccl_postfix_(X, E).
@@ -8835,6 +9452,8 @@ ccl_item_values([item(_, V)|Is], [V|Vs]) :- ccl_item_values(Is, Vs).
 %% `__parsed_specifications<_CharT>{.__std_ = __std{...}, ...}' (std::format) stored its first item into the
 %% anonymous union whole, where `__std_' inside it was meant.
 ccl_braced_temp(Spec, _, Is0, compound_lit(base([], [Spec]), I)) :- member(item(Ds, _), Is0), Ds \== [], Ds \== none, !, ccl_here(_, L), ccl_dsg_vars(L, [var(none, base([], [Spec]), init(Is0))], [var(_, _, I)]).
+ccl_braced_temp(Spec, _, Is, compound_lit(T, I)) :- ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes), T = base([], [Spec]), \+ ccl_iop_inst_type(T, _), catch(ccl_autodrop_type(T, _), _, fail), !,   % a struct that holds ones, its items by the members' types (1.6.214): `nest{mc(5), "text"}' over a string was `a borrow stored where it cannot be followed'
+    ( ccl_braced(T, init(Is), I0), I0 = init(_) -> I = I0 ; I = init(Is) ).
 ccl_braced_temp(_, F, Is, braced_temp(call(F, Vs))) :- ccl_item_values(Is, Vs).   % BRACED, to tell it from `T(args)' (reader version 113): a class with an initializer_list constructor takes `T{a, b}' through it FIRST ([over.match.list]); the desugaring decides. The EMPTY list too (reader 224): `T{}' list-initializes, an aggregate by its members, where `T()' value-initializes ([dcl.init.list]/3.4, [dcl.init]/9)
 
 %% a primary is chosen by its token's kind and value: one look, one clause
@@ -8843,6 +9462,13 @@ ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ccl_udl(E0, E).
 %% No valid program has a literal and an identifier side by side (the tokens carry no column, so `5 _km' reads alike, as it spells
 %% back from `-E'), and the lexers stay as they were. The node is udl(Suffix, Literal); the desugaring calls the literal operator
 %% (cpp_expr). The imaginary mark `i' after a number stays GNU's (the lexer takes it with the number).
+%% `"abc"s' AND `"abc"sv' ARE <string.pl>'S AND <string_view.pl>'S (1.6.214; [basic.string.literals], [string.view.literals]): a
+%% string of the literal's characters, its zeros among them, and a view of them. C has no such suffix, and a name after a
+%% literal reads as nothing there; in C++ the library's operators stand in a namespace that the program asks by a using, and a
+%% unit with one keeps C++'s
+ccl_udl(str(Cs), E) --> [tok(id, Sfx, L)], { ccl_string_suffix(Sfx, M), \+ nb_current('$ccl_lib_unit', yes), ( ccl_lang(cpp) -> \+ nb_current('$ccl_prog_using', yes) ; true ), ccl_type_macro(M, P) }, !,
+    { ccl_far(L), ccl_tmacro_instance(M, P, [base([], [char])], L, T), ccl_strip_quals(T, T1), length(Cs, N), ccl_inst_type_name(T, TN), atom_concat(TN, '_of2_ptr_const_char', F),
+      ( M == basic_string, ccl_iop_declared(F, _) -> E = call(id(F), [str(Cs), int(N)]) ; E = compound_lit(T1, init([item([], str(Cs)), item([], int(N))])) ) }.
 ccl_udl(E0, udl(Sfx, E1)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(id, Sfx, L)], { \+ memberchk(Sfx, ['__attribute__', '__attribute']) }, ccl_udl_rest(R), { ccl_udl_joined(E0, Sfx, L, R, Sp) }, !, { ccl_far(L), ccl_udl_spelled(E0, Sp, E1) }.   % ... but GNU's attribute word after a bit-field's width, `unsigned m : 5 __attribute__((unused));', which was the literal's suffix and the list its call (1.6.169)
 ccl_udl(E0, udl(if, E0)) --> { ccl_udl_base(E0) }, ccl_cpp, [tok(kw, if, L)], !, { ccl_far(L) }.   % `3if' (0.179): <complex>'s suffix, which lexes as the keyword
 ccl_udl(E, E) --> [].
@@ -8982,11 +9608,21 @@ ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL),
     ccl_attrs, ( ccl_p('('), !, ccl_params(Env, Ps, LV), ccl_p(')') ; { Ps = [] } ), ccl_lambda_specs(Ms), ( ccl_p('->'), !, ccl_type_name(Env, Ret) ; { Ret = none } ),
     ( ccl_kw(requires), ccl_constraint(R2), ! ; { R2 = none } ),                                                       % C++20: a TRAILING requires-clause on a lambda (libc++'s __synth_three_way), kept too: the desugaring checks both as the operator template's constraint
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
-    ccl_push_scope, { ccl_declare_params(Ps), ccl_notes_mark(NM) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
+    ccl_push_scope, { ccl_declare_params(Ps), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
 ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
     ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ccl_uneval_cpp(E, L, S0) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
     ccl_targs(genv, Ts), ccl_macro_args(N, 1, As), { ccl_typed_call(N, Ts, As, L, E) }.
+%% C++'S FUNCTIONAL FORM OF AN INSTANCE'S TYPE (1.6.214; [expr.type.conv]): `vector<int>{1, 2}', `optional<int>(5)' -- the type
+%% macro's name and its list, then a braced list or arguments in parentheses, a value of the instance as a declaration's is
+ccl_primary_(id, N, E) --> { ccl_lang(cpp), ccl_type_macro(N, _), \+ nb_current('$ccl_lib_unit', yes) }, ccl_functional_ahead, ccl_tmacro_spec(genv, Spec), { T = base([], [Spec]) },
+    (   ccl_peek(p, '{') -> ccl_initializer(I), { ccl_complit_stored(none, 0, T, I, E) }
+    ;   ccl_p('('), { ccl_targ_save(D) }, ccl_args(As), { ccl_targ_restore(D) }, ccl_p(')'), { As == [] -> E = compound_lit(T, init([])) ; ccl_iop_inst_type(T, TN), ccl_ctor_value(T, TN, As, E) } ), !.
+%% `in_place_index<1>(4)' AND `in_place_type<int>(4)' (1.6.214; [variant.ctor]): a value that the place's variant makes of the
+%% alternative named, `'$in_place'(Words, Args)', since two alternatives of one type have no `_of'
+ccl_primary_(id, N, '$in_place'(Ws, As)) --> { memberchk(N, [in_place_index, in_place_type]), ccl_inst_any, \+ ccl_lang(cpp) }, ccl_typed_name_ahead(N), !, [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts), ccl_typed_name_args(As), { ccl_typed_name_words(Ts, Ws) -> true ; ccl_iop_fail([N, '<...> takes an index or a type']) }.
+ccl_primary_(id, N, E) --> { memberchk(N, [in_place_index, in_place_type]), ccl_lang(cpp), ccl_inst_any, \+ ccl_known_template(N) }, !, [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts),   % ... and C++'s `v(in_place_index<1>, 4)', the tag of <utility> where the program has none
+    ( ccl_peek(p, '('), ccl_typed_name_args(As), { ccl_typed_name_words(Ts, Ws) } -> { E = '$in_place'(Ws, As) } ; { E = tmpl(N, Ts) } ).
 ccl_primary_(id, N, E) --> ccl_typed_name_ahead(N), [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts), ccl_typed_name_args(As),
     { ( ccl_typed_maker(N, M) -> ccl_typed_maker_call(N, M, Ts, As, L, E) ; ccl_typed_name_call(N, Ts, As, E) ) }, !.
 %% `own' USED AS A NAME IS REFUSED WHERE IT IS USED (0.290). `own' is the owner's word in a declaration, so no object has
@@ -9018,9 +9654,16 @@ ccl_primary_(p, '(', F)      --> ccl_cpp, ccl_p('('), ccl_fold(F), !, ccl_p(')')
 ccl_primary_(p, '(', paren_callee(id(N))) --> ccl_cpp, ccl_p('('), ccl_id(N), ccl_p(')'), ccl_peek(p, '('), !.   % A PARENTHESIZED NAME CALLED, `(g)(a)' (1.6.22; [basic.lookup.argdep]/1): no argument's namespace is looked in, and it was `g(a)'
 ccl_primary_(p, '(', E)      --> ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_paren_mark(E) }.   % a comparison's parentheses marked (1.6.185, ccl_paren_mark/1)
 ccl_primary_(p, '[', E)      --> { \+ ccl_lang(cpp) }, ccl_list_literal(E).   % C: a list or map literal (0.263)
+ccl_functional_ahead(S, S) :- S = [tok(id, _, _), tok(p, '<', _)|T], ccl_skip_targs(T, 1, [tok(p, P, _)|_]), memberchk(P, ['(', '{']).
+ccl_string_suffix(s, basic_string).
+ccl_string_suffix(sv, basic_string_view).
 %% the brackets at the tokens' head are no lambda's introducer (0.269): nothing is read
-ccl_cpp_list_ahead(S, S) :- \+ nb_current('$ccl_lib_unit', yes), S = [tok(p, '[', _)|T], T \= [tok(p, '[', _)|_],
+%% ... AND TWO BRACKETS BEGIN A LITERAL OF LITERALS IN AN EXPRESSION (1.6.214): `v = [[1], [2, 3]]' was refused, `[[' being an
+%% attribute's everywhere; [dcl.attr.grammar]/7 has none where an expression stands but at a statement's beginning
+%% ('$ccl_stmt_brackets', the count of the tokens there)
+ccl_cpp_list_ahead(S, S) :- \+ nb_current('$ccl_lib_unit', yes), S = [tok(p, '[', _)|T], ( T = [tok(p, '[', _)|_] -> \+ ( nb_current('$ccl_stmt_brackets', N), length(S, N) ) ; true ),
     ccl_brackets_close(T, 0, After), \+ ccl_lambda_follows(After).
+ccl_stmt_brackets(S, S) :- ( ccl_lang(cpp), S = [tok(p, '[', _), tok(p, '[', _)|_] -> length(S, N), b_setval('$ccl_stmt_brackets', N) ; true ).
 %% the tokens after the `]' that closes a `[' already passed, brackets, parentheses and braces counted on the way
 ccl_brackets_close([tok(p, P, _)|T], D, After) :- memberchk(P, [']', ')', '}']), !, ( D =:= 0 -> P == ']', After = T ; D1 is D - 1, ccl_brackets_close(T, D1, After) ).
 ccl_brackets_close([tok(p, P, _)|T], D, After) :- memberchk(P, ['[', '(', '{']), !, D1 is D + 1, ccl_brackets_close(T, D1, After).
@@ -9059,7 +9702,17 @@ ccl_lit_value(K, el(E)) --> ccl_assign_rest(K, E).
 %% are refused. Anything else is itself
 ccl_lit_resolve(list_lit(L, Ts, Is), Target, E) :- !,
     ccl_lit_container(L, Ts, Is, Target, C, Kind, ETs), ccl_lit_make(L, C, Kind, ETs, Is, E).
+%% A LITERAL IN A CONDITIONAL'S ARM AND ON A COMMA'S RIGHT (1.6.214) takes the place's type too, as a braced list's elements
+%% do not: `vector<int> v = c ? [1, 2] : [3, 4, 5];' and `v = (n++, [3, 4]);' were `list_literal_with_no_type_given'. With no
+%% type at the place, the other arm's is the literal's where it is no literal, else the first literal's own
+ccl_lit_resolve(cond(C, A0, B0), Target, cond(C, A, B)) :- ( ccl_lit_held(A0) -> true ; ccl_lit_held(B0) ), !,
+    (   Target \== none -> T = Target
+    ;   ( ccl_lit_held(A0) -> ( ccl_lit_held(B0) -> ccl_lit_resolve(A0, none, X) ; X = B0 ) ; X = A0 ), ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown -> T = T0 ; T = none ) ),
+    ccl_lit_resolve(A0, T, A), ccl_lit_resolve(B0, T, B).
+ccl_lit_resolve(comma(A, B0), Target, comma(A, B)) :- ccl_lit_held(B0), !, ccl_lit_resolve(B0, Target, B).
 ccl_lit_resolve(E, _, E).
+%% a literal, or an expression whose value may be one's
+ccl_lit_held(E) :- compound(E), ( E = list_lit(_, _, _) -> true ; E = cond(_, A, B) -> ( ccl_lit_held(A) -> true ; ccl_lit_held(B) ) ; E = comma(_, B) -> ccl_lit_held(B) ).
 %% the container: the target's instance, or the default one made now; Kind is seq or map, ETs the slots' types
 ccl_lit_container(L, Ts, Is, Target, C, Kind, ETs) :- Target \== none, ccl_lit_instance(Target, IAs), !,
     ccl_lit_kind(L, Ts, Is, Kind), ccl_lit_slots(L, Kind, IAs, ETs),
@@ -9115,7 +9768,7 @@ ccl_lit_from(L, C, F) :- ( catch(ccl_resolve_type(C, R), _, fail), R = base(_, [
     atom_concat(TN, '_from', F), ccl_inst_ensure(F), ( catch(ccl_declared(F, _), _, fail) -> true ; ccl_lit_fail(L, ['the type ', TN, ' takes no literal: its instance defines no ', F]) ).
 ccl_lit_from(L, C, _) :- ccl_lit_word(C, W), ccl_lit_fail(L, ['the type ', W, ' takes no literal']).
 ccl_lit_slot_items(_, [], _, []).
-ccl_lit_slot_items(L, [X0|Xs], T, [item([], X)|Ys]) :- ccl_lit_resolve(X0, T, X), ccl_lit_narrow(L, X, T), ccl_lit_slot_items(L, Xs, T, Ys).
+ccl_lit_slot_items(L, [X0|Xs], T, [item([], X)|Ys]) :- ccl_lit_resolve(X0, T, X1), ccl_of_init(T, X1, X), ccl_lit_narrow(L, X, T), ccl_lit_slot_items(L, Xs, T, Ys).   % an element of another type made the slot's instance (1.6.214): `vector<string> v = ["a", "b"]' ended by `free(): invalid pointer' as C++, `[1: 5]' over a map<int, optional<int> > had the values' first fields
 ccl_lit_narrow(L, X, T) :- ( ccl_lit_type(X, XT), ccl_lit_narrows(X, XT, T) -> ccl_lit_word(XT, A), ccl_lit_word(T, B), ccl_lit_fail(L, ['narrowing conversion of an element of the literal from ', A, ' to ', B]) ; true ).
 ccl_lit_narrows(_, XT, T) :- ccl_is_float(XT), ccl_is_integer(T), !.
 ccl_lit_narrows(X, XT, T) :- ccl_is_float(XT), ccl_is_float(T), ccl_size_of(XT, SX), ccl_size_of(T, ST), SX > ST, \+ ccl_lit_float_const(X), !.
@@ -9136,26 +9789,69 @@ ccl_lit_keys_unique(L, Ks) :- findall(V, ( member(K, Ks), once(ccl_const_eval(K,
 ccl_lit_word(T, W) :- ( catch(ccl_type_word(T, W0), _, fail) -> W = W0 ; W = 'that type' ).
 ccl_lit_fail(L, Parts) :- atomic_list_concat(Parts, M), ccl_here(F, _), throw(error(list_literal(M), here(F, L))).
 %% where a literal takes its type: a declaration's variables, the right side of `=', a call's arguments, a return
-ccl_lit_vars(Ds, Ds) :- \+ memberchk(var(_, _, list_lit(_, _, _)), Ds), !.
+ccl_lit_vars(Ds, Ds) :- \+ ( member(var(_, _, I), Ds), ccl_lit_held(I) ), !.
 ccl_lit_vars([], []).
 ccl_lit_vars([var(N, T, I0)|Vs], [var(N, T, I)|Ws]) :- !, ccl_lit_resolve(I0, T, I), ccl_lit_vars(Vs, Ws).
 ccl_lit_vars([X|Vs], [X|Ws]) :- ccl_lit_vars(Vs, Ws).
-ccl_lit_assign('=', A, R0, R) :- R0 = list_lit(_, _, _), !, ( catch(ccl_type_of(A, T), _, fail) -> true ; T = none ), ccl_lit_resolve(R0, T, R).
+ccl_lit_assign('=', A, R0, R) :- ccl_lit_held(R0), !, ( catch(ccl_type_of(A, T), _, fail) -> true ; T = none ), ccl_lit_resolve(R0, T, R).
+ccl_lit_assign(_, A, R0, R) :- ccl_lit_held(R0), !, ccl_lit_beside(A, T), ccl_lit_resolve(R0, T, R).   % `v += [4, 5]' (1.6.214)
 ccl_lit_assign(_, _, R, R).
-ccl_lit_args(F, As, Bs) :- memberchk(list_lit(_, _, _), As), !,
-    ( F = id(N), atom(N), catch(ccl_declared(N, FT), _, fail), FT = fn(_, Ps, _) -> true ; Ps = [] ), ccl_lit_args_(As, Ps, Bs).
+%% A LITERAL AS AN OPERATOR'S OPERAND (1.6.214) takes the type of the instance on the other side, but at `<<' and `>>', whose
+%% operands have two; with none there it is its own, as at `:=': `v == [int; 1, 2]' was refused, `takes an object of
+%% vector_int, which its operand is not'
+ccl_lit_operands(Op, A0, B0, A, B) :- ( memberchk(Op, ['<<', '>>']) -> TA = none, TB = none ; ( ccl_lit_held(A0) -> TB = none ; ccl_lit_beside(A0, TB) ), ( ccl_lit_held(B0) -> TA = none ; ccl_lit_beside(B0, TA) ) ),
+    ccl_lit_resolve(A0, TA, A), ( TB == none, ccl_lit_held(A0), ccl_lit_held(B0) -> ccl_lit_beside(A, TB1) ; TB1 = TB ), ccl_lit_resolve(B0, TB1, B).
+ccl_lit_beside(A, T) :- ( ccl_iop_inst(A, _), ccl_iop_type_of(A, T0) -> ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T) ; T = none ).
+%% AN ARGUMENT OF ANOTHER TYPE IS MADE AN INSTANCE WHERE THE PARAMETER IS ONE (1.6.214; [over.best.ics]/4, a user-defined
+%% conversion by the class's constructor), as an initializer and an assignment make it since 0.285: `f(5)' over `int
+%% f(optional<int>)', `sum(v)' over a span and a vector, `push(v, "abc")' over a vector<string>, whose type macro defines the
+%% `_of' of the argument's type; else the argument goes as it is written, and C or C++ refuses it in its words. In C++ a
+%% name of several declarations is the overload resolution's (ccl_auto_by_overload/1), and a parameter that is a reference
+%% to const or an rvalue reference binds the temporary that the value is made in
+ccl_lit_args(F, As, Bs) :- ( member(A, As), ccl_lit_held(A) -> true ; ccl_inst_any ), !,
+    ( F = id(N), atom(N), catch(ccl_declared(N, FT), _, fail), FT = fn(_, Ps, _) -> true ; ( ccl_lang(cpp) -> F = id(_) ; true ), catch(ccl_fn_type_of(F, Ps), _, fail) -> true ; ccl_lang(cpp), ccl_inst_any, catch(ccl_iop_cpp_fn(F, _, Ps), _, fail) -> true ; Ps = [] ),
+    ( ccl_lang(cpp), ccl_auto_by_overload(call(F, As)) -> One = no ; One = yes ), ccl_lit_args_(As, Ps, One, Bs).
 ccl_lit_args(_, As, As).
-ccl_lit_args_([], _, []).
-ccl_lit_args_([A|As], Ps, [B|Bs]) :- ( Ps = [param(T, _)|Ps1] -> true ; T = none, Ps1 = [] ), ccl_lit_arg(A, T, B), ccl_lit_args_(As, Ps1, Bs).
+ccl_lit_args_([], _, _, []).
+ccl_lit_args_([A|As], Ps, One, [B|Bs]) :- ( Ps = [param(T, _)|Ps1] -> true ; Ps = [param(T, _, _)|Ps1] -> true ; T = none, Ps1 = [] ), ccl_lit_arg(A, T, B0), ccl_of_arg(One, T, B0, B), ccl_lit_args_(As, Ps1, One, Bs).
 %% a literal as an argument takes its parameter's type; one with no parameter -- a variadic function's `...', a callee
 %% with no prototype -- would make a value that nobody drops: refused
-ccl_lit_arg(list_lit(L, _, _), none, _) :- !, ccl_lit_fail(L, ['a list literal as an argument takes its parameter''s type, and this argument has no parameter']).
+ccl_lit_arg(A, none, _) :- ccl_lit_held(A), !, ccl_here(_, L), ccl_lit_fail(L, ['a list literal as an argument takes its parameter''s type, and this argument has no parameter']).
 ccl_lit_arg(A, T, B) :- ccl_lit_resolve(A, T, B).
-ccl_lit_return(E0, E) :- E0 = list_lit(_, _, _), !, ( nb_current('$ccl_lit_ret', T), T \== [] -> true ; T = none ), ccl_lit_resolve(E0, T, E).
-ccl_lit_return(E, E).
+%% a pointer to a function's parameters, C's
+ccl_fn_type_of(F, Ps) :- ccl_type_of(F, T0), T0 \== unknown, ccl_resolve_type(T0, T1), ( T1 = ptr(_, T2) -> ccl_resolve_type(T2, fn(_, Ps, _)) ; T1 = fn(_, Ps, _) ).
+%% the argument B0 at a parameter of the type T (1.6.214)
+ccl_of_arg(yes, T, B0, B) :- T \== none, ccl_inst_any, ccl_of_at(T, B0, B), !.
+ccl_of_arg(_, _, B, B).
+ccl_of_at(RT, init(Is), B) :- ( RT = ref(_, T), ccl_const_pointee(T) ; RT = rref(_, T) ), \+ ccl_iop_inst_type(T, _), catch(ccl_autodrop_type(T, _), _, fail), !, ccl_strip_quals(T, T1), ccl_braced(T1, init(Is), B).   % a list for a reference to a struct that holds ones, its items by the members' types as a value's: `f({row(1, 2), "text"})' was `a borrow stored where it cannot be followed'
+ccl_of_at(ref(_, T), B0, '$itmp'(T1, V)) :- !, ccl_const_pointee(T), ccl_iop_inst_type(T, N), ccl_strip_quals(T, T1), ccl_of_new(N, B0, V).
+ccl_of_at(rref(_, T), B0, '$itmp'(T1, V)) :- !, ccl_iop_inst_type(T, N), ccl_strip_quals(T, T1), ccl_of_new(N, B0, V).
+ccl_of_at(T, '$in_place'(Ws, As), B) :- !, ccl_iop_inst_type(T, _), ccl_of_init(T, '$in_place'(Ws, As), B).
+ccl_of_at(T, init(Is), B) :- !, ccl_braced(T, init(Is), B).
+ccl_of_at(T, cond(C, A0, B0), cond(C, A, B)) :- ccl_iop_inst_type(T, N), ccl_of_mixed(N, A0, B0), !, ( ccl_of_at(T, A0, A) -> true ; A = A0 ), ( ccl_of_at(T, B0, B) -> true ; B = B0 ).
+ccl_of_at(T, B0, B) :- ccl_iop_inst_type(T, N), ccl_of_try(N, B0, B).
+%% a value of the instance N that a reference binds: made of another type's, or a call's of N itself
+ccl_of_new(N, X, V) :- X \= init(_), ( ccl_of_try(N, X, V) -> true ; ccl_iop_inst(X, N1), N1 == N, X = call(_, _), V = X ).
+ccl_lit_return(E0, E) :- ( nb_current('$ccl_lit_ret', T0), T0 \== [] -> true ; T0 = none ), ( T0 == '$lam' -> T = none, ccl_lam_result(E0) ; T = T0 ),
+    ( ccl_lit_held(E0) -> ccl_lit_resolve(E0, T, E1) ; E1 = E0 ), ( T \== none, ccl_inst_any, T \= ref(_, _), T \= rref(_, _), ccl_of_at(T, E1, E2) -> E = E2 ; E = E1 ).   % `return x;' of an optional<int> function over an int (1.6.214)
 %% the result type of the function whose body is read, for its returns' literals: kept around the body, put back after
-ccl_lit_ret_enter(Ret, Old) :- ( nb_current('$ccl_lit_ret', Old) -> true ; Old = [] ), nb_setval('$ccl_lit_ret', Ret).
+ccl_lit_ret_enter(Ret, Old) :- ccl_drops_due, ( nb_current('$ccl_lit_ret', Old) -> true ; Old = [] ), nb_setval('$ccl_lit_ret', Ret).
 ccl_lit_ret_leave(Old) :- nb_setval('$ccl_lit_ret', Old).
+%% ... the bases that a class names (ccl_promoted/2)
+ccl_promote_bases(Bs) :- findall(B, ( ck_sub_term(X, Bs), nonvar(X), X = typedef(B0), ( B0 = scoped(_, B1) -> B = B1 ; B = B0 ), atom(B) ), Ns), ( Ns \== [] -> ( nb_current('$ccl_promoted', Ts) -> true ; Ts = [] ), append(Ns, Ts, Us), nb_setval('$ccl_promoted', Us) ; true ).
+%% IN C++ THE DROP OF A STRUCT THAT HOLDS INSTANCES IS MADE BY THE NEXT FUNCTION'S BODY, WHETHER THE READ ASKS FOR IT OR NOT (1.6.214): the desugaring drops
+%% the temporaries that it makes, `rt(mk(7));' over `int rt(const two &)', and can make no function; a unit that declared no object of two had none
+ccl_drop_due(Tag, Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes), is_list(Ms), member(member(T, _, _), Ms), ccl_holds_inst(T) -> ( nb_current('$ccl_drops_due', Ts) -> true ; Ts = [] ), nb_setval('$ccl_drops_due', [Tag|Ts]) ; true ).
+ccl_drops_due :- ( nb_current('$ccl_drops_due', Ts), Ts \== [], ccl_lang(cpp) -> forall(member(T, Ts), ignore(catch(ccl_autodrop_type(base([], [struct(T, none)]), _), _, fail))) ; true ).
+%% A LAMBDA'S RESULT (1.6.214): the one written, or the type of its body's first return, noted by the lambda's count in the file;
+%% its body's returns are its own, no enclosing function's -- a literal there took the enclosing function's result type
+ccl_lam_enter(Ret, o(O, R)) :- ( nb_current('$ccl_lit_ret', O) -> true ; O = [] ), ( nb_current('$ccl_lam_ret', R) -> true ; R = none ),
+    ( Ret == none -> b_setval('$ccl_lit_ret', '$lam') ; b_setval('$ccl_lit_ret', Ret) ), b_setval('$ccl_lam_ret', none).
+ccl_lam_leave(o(O, R), Ret, Ps, at(_, K)) :- nb_getval('$ccl_lam_ret', R1), b_setval('$ccl_lit_ret', O), b_setval('$ccl_lam_ret', R), ( Ret == none -> T = R1 ; T = Ret ),
+    ( ccl_inst_any -> ( nb_current('$ccl_lam_info', Is) -> true ; Is = [] ), nb_setval('$ccl_lam_info', [K-lam(T, Ps)|Is]) ; true ).
+ccl_lam_result(E) :- ( ccl_inst_any, nb_current('$ccl_lam_ret', none), E \= init(_), ccl_iop_type_of(E, T0), T0 \== unknown -> ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T), b_setval('$ccl_lam_ret', T) ; true ).
+%% a name declared with a lambda for its initializer
+ccl_lam_named(N, E) :- ( ccl_lang(cpp), ccl_inst_any, nonvar(E), E = lambda(_, _, _, _), ccl_iop_cpp_fn(E, T, Ps) -> ccl_declare('$lam'(N), lam(T, Ps)) ; true ).
 %% a typed call's look: a name and `<' -- the two tokens first, every name of an expression passes here -- a macro's name,
 %% the list to its `>' (ccl_skip_targs/3), then `('
 ccl_typed_call_ahead(N, S, S) :- S = [tok(id, N, _), tok(p, '<', _)|T], \+ nb_current('$ccl_lib_unit', yes), ccl_macro_name(N), ccl_skip_targs(T, 1, R), R = [tok(p, '(', _)|_].
@@ -9163,6 +9859,180 @@ ccl_typed_call(N, Ts, As, L, E) :-
     length(As, K), K1 is K + 1,
     (   ccl_is_macro(N, K1) -> ccl_expand_macro(N, [types(Ts)|As], E)
     ;   ccl_here(File, _), atomic_list_concat(['the macro ', N, ' takes no types before its ', K, ' argument(s)'], M), throw(error(macro_error(M, here(File, L)), _)) ).
+%% A FUNCTION TEMPLATE OVER AN INSTANCE'S TYPE, IN C++ (1.6.214; [temp.deduct.call], [temp.inst]): a type macro runs where its name is
+%% read, so `template <class T> T first(vector<T> &v) { return v[0]; }' had no type to make a vector of, `unknown type name 'T'',
+%% and a call by name in a template's body, `len(v)' over a `const T &v', no instance to ask. The reader keeps the tokens of such a
+%% template, its parameters types and counts ('$ccl_tts': tt(Name, Params, Signature's parameters, Tokens, Kind)), and makes the instance
+%% itself at a call: the types, and the counts of an `int N', deduced from the arguments' -- `T', `const T &', `T *' and `M<..., T, ...>' of an instance --, the tokens read
+%% again with each parameter a stand-in of its type, as a C text's type hole is, the function static, named `<name>__tt<k>', before
+%% the item that calls it. A template whose signature or body names a type macro over a parameter is this one's alone (`only'), asked first; another is
+%% the desugaring's too, and this one's where a type that it deduces is an instance's or holds one (`also'), whose operators, calls by
+%% name and drops the reader writes; an explicit specialization of the name leaves it to the desugaring
+ccl_tt_item([tok(kw, template, _), tok(p, '<', _), tok(p, '>', _)|T], _) :- nb_current('$ccl_tts', Es0), Es0 \== [], ccl_tt_split(T, Sig, _, _), append(_, [tok(id, N, _), tok(p, D, _)|_], Sig), memberchk(D, ['(', '<']), member(tt(N, _, _, _, _, also), Es0), !,
+    findall(E, ( member(E, Es0), \+ E = tt(N, _, _, _, _, also) ), Es), nb_setval('$ccl_tts', Es), fail.
+ccl_tt_item(S, R) :- S = [tok(kw, template, _), tok(p, '<', _)|T], \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_macros', Ms), member(macro(C, _, 3), Ms), atom_concat(type_, _, C), !,
+    ccl_tt_params(T, Ps, T1), Ps \== [], ccl_tt_split(T1, Sig, Body, R0), ccl_tt_name(Sig, [], Pre, N, Args), append(Sig, Body, Ts),
+    ( ccl_tt_names_macro(Ts, Ps) -> K = only ; K = also ), length(Pre, At0), ccl_ns_path_now(NP), ( NP == [] -> At = At0 ; At = in(At0, NP) ),   % a namespace's, with its path
+    ( nb_current('$ccl_tts', E0) -> true ; E0 = [] ), nb_setval('$ccl_tts', [tt(N, Ps, Args, Ts, At, K)|E0]), K == only, ccl_note_template(N), R = R0.
+ccl_tt_params([tok(K, W, _), tok(id, P, _), tok(p, D, _)|T], [P|Ps], R) :- ( K == kw -> memberchk(W, [class, typename, int, unsigned, long]) ; W == size_t ), ( D == '>' -> Ps = [], R = T ; D == ',', ccl_tt_params(T, Ps, R) ).
+%% the signature's tokens to the body's `{', the body's with its braces, and what follows; a declaration, a class and a variable are none
+ccl_tt_split([tok(p, '{', L)|T], [], [tok(p, '{', L)|B], R) :- !, ccl_unread_group(T, 0, B, R).
+ccl_tt_split([tok(K, V, L)|T], [tok(K, V, L)|S], B, R) :- \+ ( K == p, memberchk(V, [';', '=']) ), \+ ( K == kw, memberchk(V, [class, struct, union, enum, using, requires, concept, friend, template, operator]) ), ccl_tt_split(T, S, B, R).
+%% the declarator's name, the first before a `(', the tokens before it reversed, and its parameters, each a list of tokens
+ccl_tt_name([tok(id, N, _), tok(p, '(', _)|T], Pre, Pre, N, Args) :- !, ccl_unread_group(T, 0, G, _), append(In, [_], G), ccl_tt_commas(In, 0, [], Args0), ( Args0 = [[]] -> Args = [] ; Args = Args0 ).
+ccl_tt_name([X|T], Pre0, Pre, N, Args) :- ccl_tt_name(T, [X|Pre0], Pre, N, Args).
+ccl_tt_commas([], _, A, [As]) :- reverse(A, As).
+ccl_tt_commas([tok(p, ',', _)|T], 0, A, [As|R]) :- !, reverse(A, As), ccl_tt_commas(T, 0, [], R).
+ccl_tt_commas([X|T], D, A, R) :- ( X = tok(p, V, _) -> ( memberchk(V, ['(', '[', '{', '<']) -> D1 is D + 1 ; memberchk(V, [')', ']', '}', '>']) -> D1 is D - 1 ; V == '>>' -> D1 is D - 2 ; D1 = D ) ; D1 = D ), ccl_tt_commas(T, D1, [X|A], R).
+ccl_tt_names_macro(Ts, Ps) :- append(_, [tok(PK, PV, _), tok(id, M, _), tok(p, '<', _)|T], [tok(p, ';', 0)|Ts]), \+ ( PK == p, PV == '::' ), ( ccl_type_macro(M, _) -> true ; ccl_tc_only(M) ), ccl_unread_targs(T, 1, In, _), member(tok(id, P, _), In), memberchk(P, Ps), !.
+%% ... a qualified one, `n::total(v)'
+ccl_tt_scoped(scoped(P0, tmpl(N, Xs)), [], As, R) :- !, ccl_tt_scoped(scoped(P0, N), Xs, As, R).
+ccl_tt_scoped(scoped(P0, N), Xs, As, R) :- atom(N), nb_current('$ccl_tts', Es), ccl_nsalias_path(P0, P1), member(tt(N, _, _, _, in(_, P), _), Es), append(_, P1, P), !, ccl_tt_call(N, Xs, As, R).
+%% ccl_tt_call(+Name, +Types, +Args, -Call): fails where no template of the name takes the arguments
+ccl_tt_call(N, Xs, As, call(Fn, Bs)) :- ccl_lang(cpp), nb_current('$ccl_tts', Es), member(tt(N, _, _, _, _, _), Es), \+ ( Xs == [], As = [A|As1], ccl_iop_inst(A, TN), ccl_inst_call_own(N, TN, As1) ), !,
+    (   member(K, [only, also]), nth1(I, Es, tt(N, Ps, Ars, Ts, At, K)), ccl_tt_given(Xs, Ps, B0), ccl_tt_deduce(Ars, As, Ps, B0, B), forall(member(P, Ps), memberchk(P-_, B)), ( K == only -> true ; member(_-HT, B), HT \= int(_), ccl_holds_inst(HT) ), !
+    ->  length(Es, E), Id is E - I, findall(T, ( member(P, Ps), memberchk(P-T, B) ), Tys), ccl_tt_make(N, Id, Tys, Ps, Ts, At, F), ccl_lit_args(id(F), As, Bs), ( At = in(_, TP), ccl_ns_path_now(HP), HP \== TP -> Fn = scoped(TP, F) ; Fn = id(F) )
+    ;   \+ member(tt(N, _, _, _, _, also), Es), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_use_in_tmpl, ccl_refuse(['no matching function for call to \'', N, '\'']) ).
+ccl_tt_given([], _, []).
+ccl_tt_given([X|Xs], [P|Ps], [P-X|B]) :- ccl_tt_given(Xs, Ps, B).
+ccl_tt_deduce([], [], _, B, B).
+ccl_tt_deduce([P|Ps], [], _, B, B) :- memberchk(tok(p, '=', _), P), Ps = Ps.
+ccl_tt_deduce([P|Ps], [A|As], Vs, B0, B) :- catch(ccl_iop_type_of(A, T0), _, fail), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
+    ( memberchk(tok(p, '&', _), P) -> T2 = T1 ; ccl_decay(T1, T2) ), ccl_strip_quals(T2, T), ccl_tt_match(P, T, Vs, B0, B1), ccl_tt_deduce(Ps, As, Vs, B1, B).
+ccl_tt_match([tok(kw, const, _)|P], T, Vs, B0, B) :- !, ccl_tt_match(P, T, Vs, B0, B).
+ccl_tt_match([tok(id, M, _), tok(p, '<', _)|P], T, Vs, B0, B) :- ( ccl_type_macro(M, _) -> true ; ccl_tc_of(M, _) ), !, ccl_unread_targs(P, 1, G, _), append(In, [_], G), ccl_tt_commas(In, 0, [], Ls), ( ccl_inst_args(T, M, As) -> true ; ccl_tc_args_of(T, M, As) ), length(Ls, K), length(As, K), ccl_tt_match_each(Ls, As, Vs, B0, B).
+ccl_tt_match([tok(id, V, _)|P], T0, Vs, B0, B) :- memberchk(V, Vs), !, ccl_tt_stars(P, T0, T1), ccl_strip_quals(T1, T), ( memberchk(V-T2, B0) -> ccl_lit_same([T2], [T]), B = B0 ; B = [V-T|B0] ).
+ccl_tt_match(_, _, _, B, B).
+ccl_tt_stars([tok(kw, const, _)|P], T0, T) :- !, ccl_tt_stars(P, T0, T).
+ccl_tt_stars([tok(p, '*', _)|P], T0, T) :- !, ccl_resolve_type(T0, ptr(_, T1)), ccl_strip_quals(T1, T2), ccl_tt_stars(P, T2, T).
+ccl_tt_stars(_, T, T).
+ccl_tt_match_each([], [], _, B, B).
+ccl_tt_match_each([L|Ls], [A|As], Vs, B0, B) :- ( member(tok(id, V, _), L), memberchk(V, Vs) -> ( ( integer(A) -> I = A ; A = int(I) ) -> L = [_], ( memberchk(V-X, B0) -> X == int(I), B1 = B0 ; B1 = [V-int(I)|B0] ) ; ccl_tt_match(L, A, Vs, B0, B1) ) ; B1 = B0 ), ccl_tt_match_each(Ls, As, Vs, B1, B).
+%% the function of one set of types, made once
+ccl_tt_make(N, Id, Tys, Ps, Ts0, At1, F) :- ( At1 = in(At, NP) -> true ; At = At1, NP = [] ), ( nb_current('$ccl_tt_made', Ds) -> true ; Ds = [] ),
+    (   memberchk(made(N, Id, Tys, F), Ds) -> true
+    ;   length(Ds, K), atomic_list_concat([N, '__tt', K], F), nb_setval('$ccl_tt_made', [made(N, Id, Tys, F)|Ds]), ccl_ctext_seq(Q),
+        findall(h(P, H, T), ( nth1(I, Ps, P), nth1(I, Tys, T), atomic_list_concat([ccl_hole_, Q, '_', P], H) ), Hs), length(Pre, At), append(Pre, [tok(id, N, NL)|Post], Ts0), append(Pre, [tok(id, F, NL)|Post], Ts1), ccl_tt_put(Ts1, none, Hs, Ts),
+        ccl_tt_read(N, NP, Ts, Hs, Is1),
+        findall(J, ( member(I1, Is1), ( I1 = function(L, none, R, F1, Fp, V, Bd) -> J = function(L, static, R, F1, Fp, V, Bd) ; J = I1 ) ), Is), ccl_hoist_ns(NP, Is) ).
+%% a template's tokens read at file scope with its parameters' stand-ins Hs, the types put for them in the items
+ccl_tt_read(N, P, Ts, Hs, Is) :- ccl_ns_depth_now(D0), ccl_ns_path_now(P0), length(P, D), b_setval('$ccl_ns_depth', D), b_setval('$ccl_ns_path', P),
+    catch(ccl_tt_read(N, Ts, Hs, Is), E, ( b_setval('$ccl_ns_depth', D0), b_setval('$ccl_ns_path', P0), throw(E) )), b_setval('$ccl_ns_depth', D0), b_setval('$ccl_ns_path', P0).
+ccl_tt_read(N, Ts, Hs, Is) :- findall(H-type(T), ( member(h(_, H, T), Hs), T \= int(_) ), Stands), ccl_ctext_keys(Ks), ccl_ctext_save(Ks, Saved), nb_getval('$ccl_scope', Sc0), ( nb_current('$ccl_use_off', o(UQ)) -> true ; UQ = no ), ( ccl_tc_of(N, _) -> true ; ccl_use_quiet(_) ), nb_setval('$ccl_scope', []),
+    (   catch(( ccl_ctext_open(Stands), nb_setval('$ccl_far', 0), phrase(ccl_externals(genv, Is0), Ts, []) ), E, ( ccl_ctext_restore(Saved), nb_setval('$ccl_scope', Sc0), throw(E) )) -> true
+    ;   ccl_ctext_restore(Saved), nb_setval('$ccl_scope', Sc0), ccl_refuse(['the template \'', N, '\' does not read over the types of this use']) ),
+    ccl_ctext_restore(Saved), nb_setval('$ccl_scope', Sc0), b_setval('$ccl_use_off', o(UQ)), ccl_ctext_subst(Is0, Stands, Is).
+ccl_tt_put([], _, _, []).
+ccl_tt_put([tok(id, P, L)|Ts0], Pv, Hs, [X|Ts]) :- \+ memberchk(Pv, ['.', '->', '::']), memberchk(h(P, H, T), Hs), !, ( T = int(I) -> X = tok(int, I, L) ; X = tok(id, H, L) ), ccl_tt_put(Ts0, H, Hs, Ts).
+ccl_tt_put([X|Ts0], _, Hs, [X|Ts]) :- ( X = tok(_, V, _) -> true ; V = none ), ccl_tt_put(Ts0, V, Hs, Ts).
+%% A CLASS TEMPLATE AND AN ALIAS TEMPLATE OVER AN INSTANCE'S TYPE, IN C++ (1.6.214; [temp.class.general], [temp.alias]): `template <class
+%% T> struct stack2 { vector<T> v; void put(T x) { push(v, x); } };' was `unknown type name 'T''. The reader keeps the class's tokens and
+%% those of its members defined out of it ('$ccl_tcs': tc(Name, Params, Tokens, Kind, Members)), and makes the class of a set of
+%% arguments where a type names it, `stack2<int>' the class `stack2__int' at file scope before the item that is read, one name in every
+%% unit ('$ccl_tc_made'). A class that names no type macro over a parameter is the desugaring's too, and this one's where an
+%% argument is an instance's type or holds one (`also': `template <class T> struct box { T v; };' over a vector). A default argument
+%% is read over the arguments before it; an explicit specialization is the class of its arguments. File scope's alone
+ccl_tc_item(S, R) :- S = [tok(kw, template, _), tok(p, '<', _)|T0], \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_macros', Ms), member(macro(C, _, 3), Ms), atom_concat(type_, _, C), !, ccl_tc_head(T0, Ps, T), ccl_tc_item_(T, Ps, R), !.
+%% ... and an explicit instantiation makes the class
+ccl_tc_explicit(S, R) :- S = [_|_], ( S = [tok(kw, extern, _), tok(kw, template, _)|T] -> true ; S = [tok(kw, template, _)|T] ), T = [tok(kw, W, _), tok(id, N, _), tok(p, '<', L)|T1], memberchk(W, [struct, class]), ccl_tc_only(N), ccl_unread_targs(T1, 1, G, [tok(p, ';', _)|R]),
+    phrase(ccl_targs(genv, As), [tok(p, '<', L)|G]), ccl_tc_use(N, As, F), ( nb_current('$ccl_tc_expl', Xs) -> true ; Xs = [] ), nb_setval('$ccl_tc_expl', [F|Xs]).   % each member is defined (cpp_tc_used/2)
+ccl_tc_item_([tok(kw, using, _), tok(id, N, _), tok(p, '=', _)|T], Ps, R) :- !, Ps \== [], ccl_tc_end(T, 0, B, R), append(Ts, [_], B), ccl_tc_vars(Ps, Vs), ccl_tt_names_macro(Ts, Vs), ccl_tc_add(tc(N, Ps, alias(Ts), only, [])).
+ccl_tc_item_([tok(kw, W, L), tok(id, N, NL)|T], Ps, R) :- memberchk(W, [struct, class]), T = [tok(_, D, _)|_], memberchk(D, ['{', ':', final]), !, Ps \== [], ccl_tc_end(T, 0, B, R),
+    Ts = [tok(kw, W, L), tok(id, N, NL)|B], ccl_tc_vars(Ps, Vs), ( ccl_tt_names_macro(Ts, Vs) -> K = only ; K = also ), ccl_tc_add(tc(N, Ps, Ts, K, [])), K == only.
+ccl_tc_item_([tok(kw, W, L), tok(id, N, NL), tok(p, '<', _)|T], [Q|Qs], R) :- memberchk(W, [struct, class]), ccl_tc_key(N, NK), ccl_tc_only(NK), ccl_unread_targs(T, 1, G, T1), T1 = [tok(p, D, _)|_], memberchk(D, ['{', ':']), !,
+    ccl_tc_end(T1, 0, B, R), ccl_tc_inner(G, In), ccl_tt_commas(In, 0, [], Pats), ( nb_current('$ccl_tc_ps', L0) -> true ; L0 = [] ), nb_setval('$ccl_tc_ps', [ps(NK, [Q|Qs], Pats, [tok(kw, W, L), tok(id, N, NL)|B], [])|L0]).
+ccl_tc_item_([tok(kw, W, L), tok(id, N0, NL), tok(p, '<', _)|T], [], R) :- memberchk(W, [struct, class]), !, ccl_tc_key(N0, N), ccl_tc_of(N, tc(N, Ps, Ts, K, Xs)), ccl_unread_targs(T, 1, G, T1), ccl_tc_end(T1, 0, B, R),
+    (   K == only -> phrase(ccl_targs(genv, As0), [tok(p, '<', NL)|G]), ccl_tmacro_consts(As0, As), ccl_tc_args(Ps, As, [], Tys), ccl_tc_name(N, Tys, F), ccl_tc_note(N, Tys, F), ccl_tc_named([tok(kw, W, L), tok(id, N0, NL)|B], N0, [], F, Ts1), ccl_tc_path(N, NP), ccl_tt_read(N, NP, Ts1, [], Is), ccl_hoist_ns(NP, Is), ccl_add_envs([F])
+    ;   nb_getval('$ccl_tcs', Cs0), ccl_sel(tc(N, Ps, Ts, K, Xs), Cs0, Cs), nb_setval('$ccl_tcs', Cs), fail ).
+ccl_tc_item_(T, Ps, R) :- Ps \== [], append(Pre, [tok(id, N0, _), tok(p, '<', _)|T1], T), ccl_tc_key(N0, N), \+ ( member(tok(p, V, _), Pre), memberchk(V, ['(', '{', ';', '=']) ), ccl_tc_of(N, tc(N, Qs, Ts, K, Xs)), ccl_unread_targs(T1, 1, G, [tok(p, '::', _)|T2]), ccl_tc_declares(T2), !,
+    ccl_tc_end(T, 0, B, R), T = [tok(_, _, L)|_], ccl_tc_vars(Ps, Vs), X = x(Vs, [tok(kw, inline, L)|B]), ( ccl_tc_part_member(N, G, X) -> true ; ccl_tc_whole_member(N, Vs, G), ccl_tc_member_put(N, Qs, Ts, K, Xs, X) ), K == only.
+ccl_tc_member_put(N, Qs, Ts, K, Xs, X) :- nb_getval('$ccl_tcs', Cs0), ccl_sel(tc(N, Qs, Ts, K, Xs), Cs0, Cs), nb_setval('$ccl_tcs', [tc(N, Qs, Ts, K, [X|Xs])|Cs]),
+    ( nb_current('$ccl_tc_made', Ds) -> true ; Ds = [] ), forall(member(tcm(N, Tys, F), Ds), ( ccl_tc_member(N, F, Tys, X, Is), ccl_tc_path(N, NP), ccl_hoist_ns(NP, Is) )).
+%% ... the class's scope before the name declared, not before a type of it: `typename bag<T>::value_type sum(const bag<T> &b)' is a function
+ccl_tc_declares([tok(kw, operator, _)|_]) :- !.
+ccl_tc_declares([tok(p, '~', _)|_]) :- !.
+ccl_tc_declares([tok(id, _, _), tok(p, V, _)|_]) :- memberchk(V, ['(', '=', ';', '[', '{']).
+%% the template's parameters, each with its default's tokens
+ccl_tc_head([tok(p, '>', _)|T], [], T) :- !.
+ccl_tc_head([tok(K, W, _), tok(id, P, _)|T], [P-D|Ps], R) :- ( K == kw -> memberchk(W, [class, typename, int, unsigned, long, bool]) ; W == size_t ), ccl_tc_default(T, D, T1), ( T1 = [tok(p, '>', _)|R] -> Ps = [] ; T1 = [tok(p, ',', _)|T2], ccl_tc_head(T2, Ps, R), Ps \== [] ).
+ccl_tc_default([tok(p, '=', _)|T], D, R) :- !, ccl_tc_upto(T, 0, D, R).
+ccl_tc_default(T, none, T).
+ccl_tc_upto([tok(p, V, L)|T], 0, [], [tok(p, V, L)|T]) :- memberchk(V, [',', '>']), !.
+ccl_tc_upto([tok(p, '>>', L)|T], 1, [tok(p, '>', L)], [tok(p, '>', L)|T]) :- !.   % `class V = vector<K>>'
+ccl_tc_upto([X|T], D, [X|Ts], R) :- ( X = tok(p, V, _) -> ( memberchk(V, ['(', '<']) -> D1 is D + 1 ; memberchk(V, [')', '>']) -> D1 is D - 1 ; D1 = D ) ; D1 = D ), ccl_tc_upto(T, D1, Ts, R).
+ccl_tc_vars(Ps, Vs) :- findall(P, member(P-_, Ps), Vs).
+%% an item's tokens to its `;', or to the body's `}' that no `,', `{' or `;' of a constructor's initializers or of a class follows
+ccl_tc_end([tok(p, ';', L)|T], _, [tok(p, ';', L)], T) :- !.
+ccl_tc_end([tok(p, V, L)|T], _, [tok(p, V, L)|Ts], R) :- memberchk(V, ['(', '{', '[']), !, ccl_unread_group(T, 0, G, T1), ( V == '{', \+ ( T1 = [tok(p, W, _)|_], memberchk(W, [',', '{', ';']) ) -> Ts = G, R = T1 ; append(G, Ts1, Ts), ccl_tc_end(T1, 0, Ts1, R) ).
+ccl_tc_end([X|T], D, [X|Ts], R) :- ccl_tc_end(T, D, Ts, R).
+%% a class template's namespaces: '$ccl_tc_ns' has the path of each one that a namespace holds. TWO OF ONE NAME IN TWO SCOPES are two: the second is kept under
+%% a name of its own, al(Name, Path, Key) of '$ccl_tc_alias', and a name takes the one whose path the qualifier before it, '$ccl_q_acc', or the place gives
+ccl_tc_path(N, P) :- ( nb_current('$ccl_tc_ns', L), memberchk(N-P0, L) -> P = P0 ; P = [] ).
+ccl_tc_key(N, K) :- nb_current('$ccl_tc_alias', As), memberchk(al(N, _, _), As), !, findall(P-K1, member(al(N, P, K1), As), Cs), ( catch(b_getval('$ccl_q_acc', Acc), _, fail), Acc = [_|_] -> reverse(Acc, P0), ccl_nsalias_path(P0, Q) ; Q = bare ), ( ccl_ns_held_pick(Cs, Q, K0) -> K = K0 ; Cs = [_-K|_] ).
+ccl_tc_key(N, N).
+ccl_tc_written(K, N) :- ( nb_current('$ccl_tc_alias', As), member(al(N0, _, K0), As), K0 == K -> N = N0 ; N = K ).
+ccl_tc_add(tc(N0, Ps, Ts, K, Xs)) :- ccl_ns_path_now(NP),
+    (   ccl_tc_of(N0, _), ccl_tc_path(N0, NP0), ( nb_current('$ccl_tc_alias', [A0|As0]) -> As1 = [A0|As0] ; As1 = [] ), ( memberchk(al(N0, _, _), As1) -> As2 = As1 ; As2 = [al(N0, NP0, N0)|As1] ), \+ memberchk(al(N0, NP, _), As2)
+    ->  length(As2, C2), atomic_list_concat([N0, '$', C2], N), nb_setval('$ccl_tc_alias', [al(N0, NP, N)|As2]) ; ccl_tc_key(N0, N) ), C = tc(N, Ps, Ts, K, Xs),
+    ( NP == [] -> true ; ( nb_current('$ccl_tc_ns', L0) -> true ; L0 = [] ), nb_setval('$ccl_tc_ns', [N-NP|L0]) ), ( nb_current('$ccl_tcs', Cs) -> true ; Cs = [] ), nb_setval('$ccl_tcs', [C|Cs]), ( K == only -> ccl_note_template(N0) ; true ).
+ccl_tc_of(N, C) :- nb_current('$ccl_tcs', Cs), C = tc(N, _, _, _, _), memberchk(C, Cs).
+ccl_sel(X, [X|T], T) :- !.
+ccl_sel(X, [Y|T], [Y|R]) :- ccl_sel(X, T, R).
+ccl_tc_only(N) :- ccl_tc_of(N, tc(_, _, _, only, _)).
+%% a name of such a template with its arguments, its class's own name after them no scope's
+ccl_tc_ahead(N, S, S) :- S = [tok(p, '<', _)|T], ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_tc_of(N, tc(_, _, _, K, _)), ccl_skip_targs(T, 1, R), \+ R = [tok(p, '::', _)|_], ( K == only -> true ; ccl_tc_inst_in(T, R) ).
+ccl_tc_inst_in(T, R) :- append(Ts, R, T), member(tok(id, M, _), Ts), ( ccl_type_macro(M, _) ; ccl_tc_of(M, _) ; ccl_holds_inst(base([], [typedef(M)])) ), !.
+%% the class of the arguments As, made at its first use; fails where the template is the desugaring's
+ccl_tc_use(N0, As0, F) :- ccl_tc_key(N0, N), ccl_tc_of(N, tc(_, Ps, Ts, K, Xs)), ccl_tmacro_consts(As0, As), ( K == only -> true ; member(A, As), \+ integer(A), A \= int(_), ccl_holds_inst(A) -> true ), ( ccl_tc_args(Ps, As, [], Tys0), ccl_ns_canons(Tys0, Tys) -> true ; K == only, length(Ps, NP), length(As, NA), ( NA > NP -> M = many ; M = few ), ccl_refuse(['too ', M, ' template arguments for class template \'', N0, '\'']) ), ccl_tc_name(N, Tys, F), ccl_tc_make(N, Ps, Tys, Ts, Xs, F), ccl_add_envs([F]).
+ccl_tc_args([], [], _, []) :- !.
+ccl_tc_args([P-_|Ps], [A0|As], B, [A|Ts]) :- !, ccl_tc_arg(A0, A), ccl_tc_args(Ps, As, [P-A|B], Ts).
+ccl_tc_args([P-D|Ps], [], B, [A|Ts]) :- D \== none, ccl_ctext_seq(Q), findall(h(X, H, T), ( member(X-T, B), atomic_list_concat([ccl_hole_, Q, '_', X], H) ), Hs), findall(H-type(T), ( member(h(_, H, T), Hs), T \= int(_) ), Ss),
+    ccl_tt_put(D, none, Hs, D1), append(D1, [tok(p, '>', 0)], D2), ccl_ctext_open(Ss), phrase(ccl_targs(genv, [A0]), [tok(p, '<', 0)|D2]), ccl_ctext_subst(A0, Ss, A1), ccl_tmacro_consts([A1], [A2]), ccl_tc_arg(A2, A), ccl_tc_args(Ps, [], [P-A|B], Ts).
+%% ... a typedef of a basic type or of a pointer is the type that it names, one class of the two
+ccl_tc_arg(base(Q, [typedef(N)]), A) :- atom(N), \+ ccl_iop_inst_type(base(Q, [typedef(N)]), _), catch(ccl_resolve_type(base(Q, [typedef(N)]), R), _, fail), ( R = ptr(_, _) -> true ; R = base(_, [S|_]), atom(S) ), !, A = R.
+ccl_tc_arg(id(N), _) :- atom(N), \+ catch(ccl_declared(N, _), _, fail), !, ccl_refuse(['use of undeclared identifier \'', N, '\'']).
+ccl_tc_arg(A, A).
+ccl_tc_name(K, Tys, F) :- ccl_tc_written(K, N), atom_concat(N, '_', B), ccl_instance_name(B, Tys, F).
+ccl_tc_note(N, Tys, F) :- ( nb_current('$ccl_tc_made', Ds) -> true ; Ds = [] ), nb_setval('$ccl_tc_made', [tcm(N, Tys, F)|Ds]).
+ccl_tc_make(N, _, Tys, _, _, F) :- nb_current('$ccl_tc_made', Ds), memberchk(tcm(N, Tys, F), Ds), !.
+ccl_tc_make(N, Ps, Tys, alias(Ts0), _, F) :- !, ccl_tc_note(N, Tys, F), ccl_tc_stands(Ps, Tys, Hs), ccl_tt_put(Ts0, none, Hs, Ts1), append([tok(kw, typedef, 0)|Ts1], [tok(id, F, 0), tok(p, ';', 0)], Ts), ccl_tc_path(N, NP), ccl_tt_read(N, NP, Ts, Hs, Is), ccl_hoist_ns(NP, Is).
+ccl_tc_make(N, _, Tys, _, _, F) :- nb_current('$ccl_tc_ps', L), findall(m(Qs, Bs, Ts, Pats, Xs), ( member(ps(N, Qs, Pats, Ts, Xs), L), ccl_tc_part_fits(Qs, Pats, Tys, Bs) ), Ms), Ms \== [], !,
+    ( ccl_tc_part_best(Ms, m(Qs1, Bs1, Ts1, _, Xs1)) -> ccl_tc_make_of(N, Qs1, Bs1, Tys, Ts1, Xs1, F) ; ccl_refuse(['ambiguous partial specializations of \'', N, '\'']) ).
+ccl_tc_make(N, Ps, Tys, Ts0, Xs, F) :- ccl_tc_make_of(N, Ps, Tys, Tys, Ts0, Xs, F).
+ccl_tc_make_of(N, Ps, Tys, All, Ts0, Xs, F) :- ccl_tc_note(N, All, F), ccl_tc_vars(Ps, Vs), ccl_tc_stands(Ps, Tys, Hs), ccl_tc_written(N, Nw), ccl_tc_named(Ts0, Nw, Vs, F, Ts1), ccl_tt_put(Ts1, none, Hs, Ts), ccl_tc_path(N, NP), ccl_tt_read(N, NP, Ts, Hs, Is), ccl_hoist_ns(NP, Is),
+    reverse(Xs, Ys), forall(member(X, Ys), ( ccl_tc_member(N, F, Tys, X, Js), ccl_hoist_ns(NP, Js) )).
+%% A PARTIAL SPECIALIZATION, `template <class T> struct box<T *> { ... };' (1.6.214; [temp.spec.partial]): it serves the arguments that its own are made of by
+%% types for its parameters, deduced and then read back; of several the most specialized, whose arguments every other one serves
+ccl_tc_part_fits(Qs, Pats, Tys, Bs) :- ccl_tc_vars(Qs, Vs), length(Pats, K), length(Tys, K), catch(ccl_tt_match_each(Pats, Tys, Vs, [], B), _, fail), findall(T, ( member(V, Vs), memberchk(V-T, B) ), Bs), length(Vs, NV), length(Bs, NV),
+    catch(ccl_tc_part_read(Qs, Bs, Pats, As), _, fail), As == Tys.
+ccl_tc_part_read(Qs, Bs, Pats, As) :- ccl_tc_stands(Qs, Bs, Hs), findall(H-type(T), ( member(h(_, H, T), Hs), T \= int(_) ), Ss), ccl_ctext_open(Ss), ccl_tc_part_args(Pats, Hs, Ss, As).
+ccl_tc_part_args([], _, _, []).
+ccl_tc_part_args([P|Ps], Hs, Ss, [A|As]) :- ccl_tt_put(P, none, Hs, P1), append(P1, [tok(p, '>', 0)], P2), phrase(ccl_targs(genv, [A0]), [tok(p, '<', 0)|P2]), ccl_ctext_subst(A0, Ss, A1), ccl_tmacro_consts([A1], [A2]), ccl_tc_arg(A2, A), ccl_tc_part_args(Ps, Hs, Ss, As).
+ccl_tc_part_best([M], M) :- !.
+ccl_tc_part_best(Ms, M) :- member(M, Ms), M = m(Qs, _, _, Pats, _), findall(base([], [struct(X, none)]), ( nth1(I, Qs, _), atom_concat('$ccl_q', I, X) ), Us), catch(ccl_tc_part_read(Qs, Us, Pats, As), _, fail), forall(( member(O, Ms), O \== M ), ( O = m(Rs, _, _, OPats, _), ccl_tc_part_fits(Rs, OPats, As, _) )), !.
+%% ... a member of it, or of the template whole, defined out of the class: the class's arguments tell which
+ccl_tc_part_member(N, G, x(Vs, Ts)) :- nb_current('$ccl_tc_ps', L), ccl_tc_inner(G, In), findall(W, member(tok(_, W, _), In), Ws), append(A, [ps(N, Qs, Pats, Ts0, Xs)|Z], L), findall(W1, ( nth1(I, Pats, P), ( I > 1, W1 = ',' ; member(tok(_, W1, _), P) ) ), Ws), !,
+    append(A, [ps(N, Qs, Pats, Ts0, [x(Vs, Ts)|Xs])|Z], L1), nb_setval('$ccl_tc_ps', L1).
+%% ... the tokens between a template-id's `<' and its `>', which `>>' may write with the one before it
+ccl_tc_inner(G, In) :- append(In0, [tok(_, V, L)], G), ( V == '>>' -> append(In0, [tok(p, '>', L)], In) ; In = In0 ).
+ccl_tc_whole_member(N, Vs, G) :- ( append(In, [_], G), findall(V, member(tok(id, V, _), In), Vs), findall(x, member(tok(_, _, _), In), Xs), length(Xs, K), length(Vs, NV), K =:= 2 * NV - 1 -> true ; ccl_refuse(['a member of a specialization of the class template \'', N, '\' that is not declared']) ).
+%% a member defined out of its class, over the class's arguments by the definition's own parameters
+ccl_tc_member(N, F, Tys, x(Vs, Ts0), Is) :- findall(V-none, member(V, Vs), Ps), ccl_tc_stands(Ps, Tys, Hs), ccl_tc_written(N, Nw), ccl_tc_named(Ts0, Nw, Vs, F, Ts1), ccl_tt_put(Ts1, none, Hs, Ts), ccl_tc_path(N, NP), ccl_tt_read(N, NP, Ts, Hs, Is).
+ccl_tc_stands(Ps, Tys, Hs) :- ccl_ctext_seq(Q), findall(h(P, H, T), ( nth1(I, Ps, P-_), nth1(I, Tys, T), atomic_list_concat([ccl_hole_, Q, '_', P], H) ), Hs).
+%% the class's own name in its tokens, bare or with its own parameters
+ccl_tc_named([], _, _, _, []).
+ccl_tc_named([tok(id, N, L), tok(p, '<', PL)|T], N, Vs, F, Ts) :- !, ( ccl_unread_targs(T, 1, G, T1), findall(V, member(tok(id, V, _), G), Vs), length(G, K), length(Vs, NV), K =:= 2 * NV -> Ts = [tok(id, F, L)|Ts1], ccl_tc_named(T1, N, Vs, F, Ts1) ; Ts = [tok(id, N, L), tok(p, '<', PL)|Ts1], ccl_tc_named(T, N, Vs, F, Ts1) ).
+ccl_tc_named([tok(id, N, L)|T], N, Vs, F, [tok(id, F, L)|Ts]) :- !, ccl_tc_named(T, N, Vs, F, Ts).
+ccl_tc_named([X|T], N, Vs, F, [X|Ts]) :- ccl_tc_named(T, N, Vs, F, Ts).
+%% the arguments of the class that a type is, made of the template M
+ccl_tc_args_of(T, M, As) :- ccl_strip_quals(T, T1), ccl_tc_class(T1, F), nb_current('$ccl_tc_made', Ds), ccl_tc_up(F, G, Ds), member(tcm(K, As, G), Ds), ccl_tc_written(K, M), !.
+%% ... or a class that derives from it ([temp.deduct.call]/4.3), its bases noted at its head
+ccl_tc_class(base(_, [typedef(scoped(_, N))]), N) :- atom(N), !.   % a namespace's class (1.6.214)
+ccl_tc_class(base(_, [typedef(N)]), F) :- atom(N), !, ( catch(ccl_typedef_of(N, T), _, fail) -> ccl_tc_class(T, F) ; F = N ).
+ccl_tc_class(T, F) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), S =.. [_, F|_], atom(F).
+ccl_tc_up(F, F, _).
+ccl_tc_up(F, G, Ds) :- member(tcb(F, B), Ds), ccl_tc_up(B, G, Ds).
+ccl_tc_derived(N, Bs) :- ( nb_current('$ccl_tc_made', Ds), Ds = [_|_], atom(N), findall(tcb(N, B), ( member(base(_, B), Bs), atom(B) ), Ns), Ns \== [] -> append(Ns, Ds, Es), nb_setval('$ccl_tc_made', Es) ; true ).
 %% A TYPED CALL BY NAME (0.305; what std::get needs: `get<0>(t)', `get<double>(t)'): in a unit with an instance, a name
 %% that is no macro, no type macro and no name that the read declares, its list `<...>' and `(' -- `get<0>(t)' -- is the
 %% call of the function `<instance>_<name>_<word>...' of the instance whose object, or a pointer to one, is the first
@@ -9180,11 +10050,13 @@ ccl_typed_call(N, Ts, As, L, E) :-
 ccl_typed_name_ahead(N, S, S) :- S = [tok(id, N, _), tok(p, '<', _)|T], ( ccl_inst_any -> true ; ccl_typed_maker(N, _) ), \+ ccl_macro_name(N), \+ ccl_type_macro(N, _),
     \+ catch(ccl_declared(N, _), _, fail), ccl_skip_targs(T, 1, R), R = [tok(p, '(', _)|_].
 ccl_typed_name_args(As) --> ccl_p('('), { ccl_targ_save(D) }, ( ccl_args(As), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')').
+ccl_typed_name_call(N, Ts, As, E) :- ccl_tt_call(N, Ts, As, E), !.
 ccl_typed_name_call(N, Ts, [A|As], E) :-
     ccl_inst_call_type(A, TN),
     (   ccl_typed_name_words(Ts, Ws) -> true
     ;   ccl_iop_fail(['the typed call ', N, '<...> of ', TN, ' takes types, constants and the names of functions between its < and >']) ),
-    atomic_list_concat([N|Ws], '_', N1), atomic_list_concat([TN, '_', N1], F),
+    atomic_list_concat([N|Ws], '_', N10), ( As = [_|_], findall(W2, ( member(A2, As), ccl_iop_inst(A2, W2) ), Ws2), length(As, KA), length(Ws2, KA), atomic_list_concat([N10|Ws2], '_', N11), atomic_list_concat([TN, '_', N11], F1), ccl_iop_declared(F1, _) -> N1 = N11 ; N1 = N10 ),   % `visit<show>(v, w)' by the names of the other instances first (1.6.214)
+    atomic_list_concat([TN, '_', N1], F),
     (   ccl_inst_ensure(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, Ps, V)), _, fail)
     ->  length([A|As], K), ( ccl_inst_call_count(Ps, V, K) -> true ; ccl_inst_call_miscount(N1, TN, Ps, K) ),
         ccl_inst_call_args([A|As], Ps, N1, TN, Args), ccl_lit_args(id(F), Args, Bs), C = call(id(F), Bs),

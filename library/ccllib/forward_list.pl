@@ -153,6 +153,10 @@ ccllib_forward_list_own_fn(Name, Text) :- \+ memberchk(Name, ['_unlink_after', '
 %% ever gave, `free' is the first of the erased ones; an erased node's `next' is the complement of the next erased
 %% one's number, which is past every number of a node, so __live knows it
 %% -- the capacity
+% C++'s `forward_list<int> v(3)' and `v(3, 7)' (1.6.214; the reader's counted `_of', ccl_ctor_value/4): so many elements, zero or a copy of
+% the one given
+ccllib_forward_list_fn(of1, "@N @{N}_of1(size_t n) { @N r = {0}; @{N}_resize(&r, n); return r; }").
+ccllib_forward_list_fn(of2, "@N @{N}_of2(size_t n, @T x) { @N r = {0}; @{N}_resize3(&r, n, x); return r; }").
 ccllib_forward_list_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_forward_list_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_forward_list_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 4 / sizeof(@{N}_node); }").
@@ -372,3 +376,6 @@ ccllib_forward_list_merge_text(Name, Param, Lt, Text) :-
     }
     @{N}_clear(w);
 }"], Text).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_forward_list.

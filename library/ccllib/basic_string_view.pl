@@ -24,12 +24,12 @@
 :- ensure_loaded(library(ccllib/ccllib)).
 view_basic_string_view.
 type_basic_string_view([T], base([], [typedef(N)]), Items) :-
-    (   ccl_arg_words([T], [char]) -> true
-    ;   ccl_macro_error('a basic_string_view''s element is char: the other character types wait') ),
+    ccllib_char_element('a basic_string_view', T, _),
     ccl_instance_name(basic_string_view, [T], N),
-    ccl_c_items("typedef struct @N { const char *data; size_t len; } @N;", ['N' = name(N)], Items).
+    ccl_c_items("typedef struct @N { const @C *data; size_t len; } @N;", ['N' = name(N), 'C' = type(T)], Items).
+fn_basic_string_view(Name, [T], Items) :- ccl_instance_name(basic_string_view, [T], N), ccl_c_type("const @T", ['T' = type(T)], CT), ccllib_reverse_fn(Name, ptr, N, CT, Items), !.   % rbegin, rend (1.6.214)
 fn_basic_string_view(Name, [T], Items) :-
-    ccllib_view_fn(Name, Text), ccl_instance_name(basic_string_view, [T], N), ccl_c_items(Text, ['N' = name(N)], Items).
+    ccllib_char_text(T, ccllib_view_fn, Name, Text), ccl_instance_name(basic_string_view, [T], N), ccl_c_items(Text, ['N' = name(N), 'C' = type(T)], Items).
 %% a function's C text by its name. A name that begins with `_' is an inner helper's. A view born zero has no first
 %% character (data is null) and a count of 0: no function hands its null to the C library's memcmp, memcpy or memchr,
 %% whose parameters are not null even for a count of 0 (C17 7.24.1/2)
@@ -49,7 +49,7 @@ ccllib_view_fn(hash, "unsigned long long @{N}_hash(const @N *v) {
 ccllib_view_fn(length, "size_t @{N}_length(const @N *v) { return v->len; }").
 ccllib_view_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_view_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
-ccllib_view_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 - 1; }").
+ccllib_view_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(char) - 1; }").
 ccllib_view_fn(data, "const char *@{N}_data(const @N *v) tie v { return v->data; }").
 ccllib_view_fn(begin, "const char *@{N}_begin(const @N *v) tie v { return v->data; }").
 ccllib_view_fn(end, "const char *@{N}_end(const @N *v) tie v { return v->data + v->len; }").

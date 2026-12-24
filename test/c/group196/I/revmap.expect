@@ -1,0 +1,1 @@
+revmap.c:4: error: macro: a map's entry is its key and its value, no one object: key(r) and value(r) of a reverse iterator r

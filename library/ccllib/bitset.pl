@@ -13,8 +13,10 @@
 %%     last bit, where C++'s test, set, reset and flip throw and its [] is undefined;
 %%   b[i] is a bit's VALUE, the int 0 or 1, and b[i] = x writes the bit (0.284); a bit has no place of its own, where
 %%     C++'s b[i] is a reference to it: `b[i] |= x' and `&b[i]' are refused by name -- flip(b, i) and set(b, i, x) are
-%%     the calls --, and `~b[i]' is C's `~' of the number, where C++'s is the other bit: write `!b[i]';
-%%   set, reset and flip give nothing back, where C++'s give the set of bits, so that calls chain;
+%%     the calls --, and `~b[i]' is the other bit, as C++'s is (1.6.214);
+%%   set, reset and flip give the set of bits, so that calls chain, as C++'s do (1.6.214);
+%%   set_text(b, s, pos, n, zero, one) makes b of a part of a text and of two characters, in its five counts, and in C++ `bitset<8>(s, 2)'
+%%     too, where C++ has constructors (1.6.214);
 %%   bitset<12> c = "1010" reads its text as C++'s constructor does -- the LAST character is the bit 0, the first 12
 %%     characters are taken -- and stops the program at a character that is no 0 and no 1, where C++ throws;
 %%   to_ulong(b) and to_ullong(b) stop the program where a bit past the result's width is set, where C++'s throw;
@@ -47,6 +49,8 @@ fn_bitset(to_string, [int(K)], Items) :- integer(K), !,
 %% operators take it through the constructor that is not explicit; the function is named with the number's type's word, `b == 5'
 %% asks `_eq_int'. `b & 5', whose operator is no member in C++, stays refused, as C++ refuses it
 fn_bitset(Name, [int(K)], Items) :- integer(K), ccllib_bitset_num_fn(Name, Text), !, ccllib_bitset_holes(K, _, Hs), ccl_c_items(Text, Hs, Items).
+%% ... AND A SET OF A STRING (1.6.214): of its characters whole, `bitset<8> b = s;', where C++ writes `b(s)'
+fn_bitset(Name, [int(K)], Items) :- integer(K), ccllib_bitset_string_fn(Name, Text), ccllib_instance(basic_string_char, basic_string, _), !, ccllib_bitset_holes(K, _, Hs), ccl_c_items(Text, Hs, Items).
 fn_bitset(Name, [int(K)], Items) :-
     integer(K), ccllib_bitset_fn(Name, Text), ccllib_bitset_holes(K, _, Hs), ccl_c_items(Text, Hs, Items).
 ccllib_bitset_num_fn(Name, Text) :- atom(Name), member(Op-Form, [eq-rel, and_assign-asg, or_assign-asg, xor_assign-asg]),
@@ -57,6 +61,18 @@ ccllib_bitset_num_word(int, int).              ccllib_bitset_num_word(uint, unsi
 ccllib_bitset_num_word(ulong, 'unsigned long').  ccllib_bitset_num_word(llong, 'long long').      ccllib_bitset_num_word(ullong, 'unsigned long long').
 ccllib_bitset_num_word(short, short).          ccllib_bitset_num_word(ushort, 'unsigned short').  ccllib_bitset_num_word(char, char).
 ccllib_bitset_num_word(schar, 'signed char').  ccllib_bitset_num_word(uchar, 'unsigned char').    ccllib_bitset_num_word(bool, '_Bool').
+ccllib_bitset_string_fn(of_basic_string_char, "@N @{N}_of_basic_string_char(const basic_string_char *s) { return @{N}__part(basic_string_char_c_str(s), s->len, '0', '1'); }").
+ccllib_bitset_string_fn(of2_basic_string_char, "@N @{N}_of2_basic_string_char(const basic_string_char *s, size_t pos) { return @{N}_of5_basic_string_char(s, pos, (size_t)-1, '0', '1'); }").
+ccllib_bitset_string_fn(of3_basic_string_char, "@N @{N}_of3_basic_string_char(const basic_string_char *s, size_t pos, size_t n) { return @{N}_of5_basic_string_char(s, pos, n, '0', '1'); }").
+ccllib_bitset_string_fn(of5_basic_string_char, "@N @{N}_of5_basic_string_char(const basic_string_char *s, size_t pos, size_t n, char zero, char one) {
+    if (pos > s->len) abort();
+    size_t m = s->len - pos;
+    return @{N}__part(basic_string_char_c_str(s) + pos, n < m ? n : m, zero, one);
+}").
+ccllib_bitset_string_fn(set_text2_basic_string_char, "@N *@{N}_set_text2_basic_string_char(@N *v, const basic_string_char *s) tie v { *v = @{N}_of_basic_string_char(s); return v; }").
+ccllib_bitset_string_fn(set_text3_basic_string_char, "@N *@{N}_set_text3_basic_string_char(@N *v, const basic_string_char *s, size_t pos) tie v { *v = @{N}_of2_basic_string_char(s, pos); return v; }").
+ccllib_bitset_string_fn(set_text4_basic_string_char, "@N *@{N}_set_text4_basic_string_char(@N *v, const basic_string_char *s, size_t pos, size_t n) tie v { *v = @{N}_of3_basic_string_char(s, pos, n); return v; }").
+ccllib_bitset_string_fn(set_text6_basic_string_char, "@N *@{N}_set_text6_basic_string_char(@N *v, const basic_string_char *s, size_t pos, size_t n, char zero, char one) tie v { *v = @{N}_of5_basic_string_char(s, pos, n, zero, one); return v; }").
 %% the holes of a text: @N the instance's name, @k the count of its bits, @w the count of its words
 ccllib_bitset_holes(K, N, ['N' = name(N), k = name(KA), w = name(WA)]) :-
     ccl_instance_name(bitset, [K], N), W is (K + 63) // 64, atom_number(KA, K), atom_number(WA, W).
@@ -98,22 +114,44 @@ ccllib_bitset_fn(set_item, "void @{N}_set_item(@N *v, size_t i, int x) {
 }").
 %% set(b), set(b, i) and set(b, i, x); reset(b) and reset(b, i); flip(b) and flip(b, i): told by the count of their
 %% arguments
-ccllib_bitset_fn(set, "void @{N}_set(@N *v) {
+%% -- EACH GIVES THE SET (1.6.214), its address, as C++'s give a reference: `set(set(b, 1), 2)' and `count(flip(b))'
+ccllib_bitset_fn(set, "@N *@{N}_set(@N *v) tie v {
     for (size_t i = 0; i < @w; i++) v->w[i] = ~0ULL;
     @{N}__trim(v);
+    return v;
 }").
-ccllib_bitset_fn(set2, "void @{N}_set2(@N *v, size_t i) { @{N}_set_item(v, i, 1); }").
-ccllib_bitset_fn(set3, "void @{N}_set3(@N *v, size_t i, int x) { @{N}_set_item(v, i, x); }").
-ccllib_bitset_fn(reset, "void @{N}_reset(@N *v) { for (size_t i = 0; i < @w; i++) v->w[i] = 0; }").
-ccllib_bitset_fn(reset2, "void @{N}_reset2(@N *v, size_t i) { @{N}_set_item(v, i, 0); }").
-ccllib_bitset_fn(flip, "void @{N}_flip(@N *v) {
+ccllib_bitset_fn(set2, "@N *@{N}_set2(@N *v, size_t i) tie v { @{N}_set_item(v, i, 1); return v; }").
+ccllib_bitset_fn(set3, "@N *@{N}_set3(@N *v, size_t i, int x) tie v { @{N}_set_item(v, i, x); return v; }").
+ccllib_bitset_fn(reset, "@N *@{N}_reset(@N *v) tie v { for (size_t i = 0; i < @w; i++) v->w[i] = 0; return v; }").
+ccllib_bitset_fn(reset2, "@N *@{N}_reset2(@N *v, size_t i) tie v { @{N}_set_item(v, i, 0); return v; }").
+ccllib_bitset_fn(flip, "@N *@{N}_flip(@N *v) tie v {
     for (size_t i = 0; i < @w; i++) v->w[i] = ~v->w[i];
     @{N}__trim(v);
+    return v;
 }").
-ccllib_bitset_fn(flip2, "void @{N}_flip2(@N *v, size_t i) {
+ccllib_bitset_fn(flip2, "@N *@{N}_flip2(@N *v, size_t i) tie v {
     if (i >= @k) abort();
     v->w[i / 64] ^= 1ULL << (i % 64);
+    return v;
 }").
+%% A SET OF A PART OF A TEXT, AND OF OTHER CHARACTERS THAN 0 AND 1 (1.6.214; [bitset.cons]/3 to /9): `set_text(b, s, n)' of a C
+%% text's first n characters, `set_text(b, s, n, 'a', 'b')'; of a string from its place pos, at most n of it, `set_text(b, s,
+%% pos)', `set_text(b, s, pos, n)' and `set_text(b, s, pos, n, 'a', 'b')'. In C++ `bitset<8> b(s, 2)' asks the counted `_of'
+%% (ccl_ctor_value/4 in library(ccl_syntax)). Each character is one of the two, and a place is no further than the text's
+%% end, or the program stops, where C++ throws
+ccllib_bitset_fn('_part', "static @N @{N}__part(const char *s, size_t len, char zero, char one) {
+    @N r = {0};
+    size_t m = len < @k ? len : @k;
+    for (size_t j = 0; j < len; j++) if (s[j] != zero && s[j] != one) abort();
+    for (size_t j = 0; j < m; j++) if (s[m - 1 - j] == one) r.w[j / 64] |= 1ULL << (j % 64);
+    return r;
+}").
+ccllib_bitset_fn('_count', "static size_t @{N}__count(const char *s, size_t n) { size_t k = 0; while (k < n && s[k]) k++; return k; }").
+ccllib_bitset_fn(of2_ptr_const_char, "@N @{N}_of2_ptr_const_char(const char *s, size_t n) { return @{N}__part(s, @{N}__count(s, n), '0', '1'); }").
+ccllib_bitset_fn(of4_ptr_const_char, "@N @{N}_of4_ptr_const_char(const char *s, size_t n, char zero, char one) { return @{N}__part(s, @{N}__count(s, n), zero, one); }").
+ccllib_bitset_fn(set_text, "@N *@{N}_set_text(@N *v, const char *s) tie v { *v = @{N}__text(s); return v; }").
+ccllib_bitset_fn(set_text3, "@N *@{N}_set_text3(@N *v, const char *s, size_t n) tie v { *v = @{N}_of2_ptr_const_char(s, n); return v; }").
+ccllib_bitset_fn(set_text5, "@N *@{N}_set_text5(@N *v, const char *s, size_t n, char zero, char one) tie v { *v = @{N}_of4_ptr_const_char(s, n, zero, one); return v; }").
 %% the numbers of a set: the program stops where a bit past the result's width is set
 ccllib_bitset_fn(to_ullong, "unsigned long long @{N}_to_ullong(const @N *v) {
     for (size_t i = 1; i < @w; i++) if (v->w[i]) abort();
@@ -187,3 +225,6 @@ ccllib_bitset_fn(shr_assign, "void @{N}_shr_assign(@N *a, size_t n) {
         a->w[i] = x;
     }
 }").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_bitset.
