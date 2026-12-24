@@ -1579,9 +1579,12 @@ dr_fd_walk([T|Ts], St, Hd, N, L) :- T = tok(p, P, _), memberchk(P, [';', '{', '}
     ( P == '{' -> ( dr_fd_nonblock(Hd) -> St1 = [o|St] ; St1 = [b|St] ) ; P == '}' -> ( St = [_|St1] -> true ; St1 = [] ) ; St1 = St ),
     ( St1 = [b|_], dr_fd_head(Ts, L), L =< N -> true ; dr_fd_walk(Ts, St1, [], N, L) ).
 dr_fd_walk([T|Ts], St, Hd, N, L) :- dr_fd_walk(Ts, St, [T|Hd], N, L).
+dr_fd_nonblock(Hd) :- dr_fd_params_end(Hd), !, fail.   % ... a function's own `{', whose head may name a struct (1.6.214): `int f(struct S *s) { int g(void) { ... } }' had the words of an open block
 dr_fd_nonblock(Hd) :- member(tok(K, W, _), Hd), ( K == kw ; K == id ), memberchk(W, [struct, class, union, enum, namespace]), !.
 dr_fd_nonblock(Hd) :- member(tok(p, '=', _), Hd), !.
 dr_fd_nonblock(Hd) :- append(_, [tok(str, _, _), tok(_, extern, _)], Hd), !.
+dr_fd_params_end([tok(p, ')', _)|_]) :- !.
+dr_fd_params_end([tok(_, W, _)|Hd]) :- memberchk(W, [const, volatile, noexcept, override, final]), dr_fd_params_end(Hd).
 dr_fd_head([T|Ts], L) :- dr_fd_type_word(T), dr_fd_types(Ts, [tok(id, _, _), tok(p, '(', _)|R]), dr_fd_close(R, 1, [tok(p, '{', L)|_]), !.
 dr_fd_types(R, R).
 dr_fd_types([T|Ts], R) :- ( dr_fd_type_word(T) ; T = tok(p, '*', _) ), dr_fd_types(Ts, R).
@@ -2559,6 +2562,7 @@ dr_diag(F, not_lowered(const_member(M, A)), where(_, line(L))) :- !, dr_error(F,
 dr_diag(F, not_lowered(const_method_member(M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member within const member function ''', M, '''']).   % C++: a const member function's write of a member (1.6.24)
 dr_diag(F, not_lowered(const_data_member(N, M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to variable ''', N, ''' with const-qualified data member ''', M, '''']).
 dr_diag(F, not_lowered(read_only), where(_, line(L))) :- !, dr_error(F, L, ['read-only variable is not assignable']).
+dr_diag(F, not_lowered(W), where(_, line(L))) :- ( W = base_constructor(C) ; W = member_not_constructed(C, _) ), atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % ... a base's initializer, and an element's (1.6.214)
 dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % C++: a member's initializer that no constructor takes, in clang++'s words (1.6.22); an instance's or a keyed class's name keeps the term
 dr_diag(F, not_lowered(lvalue_cast), where(_, line(L))) :- !, dr_error(F, L, ['assignment to cast is illegal, lvalue casts are not supported']).   % C: a cast as the left operand (1.6.22), clang's own words for it
 dr_diag(F, not_lowered(constexpr_ub(N, U, [at(SL)|Fs])), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']), dr_eval_notes(U, [at(SL)|Fs], F, L, Ns), forall(member(n(_, NL, Nt), Ns), dr_note_line(F, NL, Nt)).   % (1.6.196, cpp_ub_watched/4)
