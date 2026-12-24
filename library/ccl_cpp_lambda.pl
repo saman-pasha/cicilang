@@ -213,7 +213,7 @@ cpp_closure_invoker(Name, _, _, _, _) :- cpp_refuse(0, closure_invoker(Name)).
 %% destroyed it once more than it was made (0.101).
 cpp_closure_value(T, Name, Ms, Items, V) :- cpp_closure_spread(Ms, Items, Items1), Items1 \== Items, !, cpp_closure_value(T, Name, Ms, Items1, V).   % an array member takes its elements, a list of them where they are few (1.6.196, cpp_capture_how/3)
 cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
-    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), ( cpp_has_ctors(MC) -> true ; cpp_cloned_class(MC) ), !,
+    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), ( cpp_elem_made(MC) -> true ; cpp_cloned_class(MC) ), !,
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits),
@@ -630,17 +630,18 @@ cpp_first_return_in(Ctx, case(_, _, S), E) :- !, cpp_first_return_in(Ctx, S, E).
 cpp_first_return_in(Ctx, default(_, S), E) :- !, cpp_first_return_in(Ctx, S, E).
 cpp_first_return_in(_, S, E) :- cpp_first_return(S, E).
 cpp_first_return_in_([declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ctx, E) :- atom(N), N \== anon, !,   % A LOCAL CLASS (0.121) is registered on the way, the statements after it naming it by its own name (cpp_stmts)
-    cpp_local_class(L, K, N, Bases, Ms, Name), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1), cpp_first_return_in_(Ss1, Ctx, E).
+    cpp_local_class(L, K, N, Bases, Ms, Name), cpp_class_scoped(Ss, N, Name, Ss1), cpp_first_return_in_(Ss1, Ctx, E).
 cpp_first_return_in_([declaration(L, Sto, B, Vs)|Ss], Ctx, E) :- B = base(_, [class(K, anon, Bases, Ms)]), !,
     cpp_local_class(L, K, anon, Bases, Ms, Name), cpp_subst_term(class(K, anon, Bases, Ms), typedef(Name), declaration(L, Sto, B, Vs), D1),
     cpp_declare_only(Ctx, D1), cpp_first_return_in_(Ss, Ctx, E).
 cpp_first_return_in_([declaration(L, Sto, B, Vs)|Ss], Ctx, E) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), !,   % ... and a named one (1.6.196), as cpp_stmts has it: `[](auto a) { struct L { int g(); } l{a}; static int z; return l.g() + ++z; }' was `no_member(g, ...)'
     cpp_sco_tag(K, N, T), cpp_subst_term(class(K, N, Bases, Ms), T, declaration(L, Sto, B, Vs), D1),
     cpp_first_return_in_([declare(L, base([], [class(K, N, Bases, Ms)])), D1|Ss], Ctx, E).
-cpp_first_return_in_([S|Ss], Ctx, E) :- cpp_first_return_plain(S, Ss, Ss1), !, cpp_first_return_in_(Ss1, Ctx, E).
 cpp_first_return_in_([typedef(_, Vs)|Ss], Ctx, E) :- !,   % A BLOCK TYPEDEF OF A NESTED BLOCK (0.132), as the body's own (cpp_body_typedefs): libc++'s ranges::to deduces its container in `if constexpr (...) { using _Result = decltype(_Container(...)); return type_identity<_Result>{}; }', and the free `_Result' was the deduced type
     ( catch(( cpp_vars(none, Vs, Vs1), cpp_block_typedefs(Vs1, B) ), Err, ( Err = error(not_lowered(W), _), cpp_unthis_word(W) -> throw(Err) ; cpp_trace(body_typedef_refused(Err)), fail )), B \== [] -> cpp_subst(Ss, B, Ss1) ; Ss1 = Ss ),
     cpp_first_return_in_(Ss1, Ctx, E).
+cpp_first_return_in_([S|Ss], Ctx, E) :- ( cpp_tag_step(plain, S, Ss, Ss1) -> true ; cpp_tag_step(enum, S, Ss, Ss1) ), !, cpp_first_return_in_(Ss1, Ctx, E).   % a plain class, a union or an enumeration of the body (1.6.196)
+cpp_first_return_in_([S|Ss], Ctx, E) :- S = declare(_, base(_, [E0])), compound(E0), functor(E0, F, _), memberchk(F, [enum, enum_class, struct, union]), !, cpp_enum_note_own(S), cpp_declare_only(Ctx, S), cpp_enum_in_frame(E0), cpp_first_return_in_(Ss, Ctx, E).
 cpp_first_return_in_([S|Ss], Ctx, E) :- S = bindings(_, _, Ns, _), memberchk(pack(_), Ns), !,   % A STRUCTURED BINDING PACK (0.198, cpp_binding_names): the statements after it name its elements, as cpp_stmts has them
     nb_setval('$cpp_bindpack', none), cpp_declare_only(Ctx, S), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
     ( PB == none -> Ss1 = Ss ; cpp_subst(Ss, PB, Ss1) ), cpp_first_return_in_(Ss1, Ctx, E).
@@ -648,19 +649,9 @@ cpp_first_return_in_([S|Ss], Ctx, E) :-
     (   ( S = declaration(_, _, _, _) ; S = bindings(_, _, _, _) ) -> cpp_declare_only(Ctx, S), cpp_first_return_in_(Ss, Ctx, E)
     ;   cpp_first_return_in(Ctx, S, E) -> true
     ;   cpp_first_return_in_(Ss, Ctx, E) ).
-%% ... A PLAIN STRUCT, A UNION AND AN ENUMERATION OF THE BLOCK TOO (1.6.196; [class.local], [dcl.enum]/11), under the names that cpp_stmts
-%% gives them: `[](int t) { struct Q { int t; }; Q q{t}; return q.t; }(1)' was `not lowered yet: lambda_result_type', and `auto g() {
-%% enum E { A } e = A; return e; }' beside another function's E deduced two types
-cpp_first_return_plain(declare(L, base(Q, [S0])), Ss, Ss1) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !,
-    (   K == struct, cpp_struct_promotes(N, Ms0) -> Ss1 = [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss]
-    ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_tag_scoped_list(Ss, N, ['$deep'-yes, N-Name], Ss1) ).
-cpp_first_return_plain(declare(L, base(_, [E0])), Ss, Ss1) :- cpp_enum_hides(E0, F, N, Es0), !,
-    cpp_enum_local_name(L, N, Es0, Name, Es1, Map1), cpp_enum_local_scoped(F, N, Name, Es1, Map1, Es, Map0), cpp_hid_keyed(Map0, Map), ( N == anon -> E1 = enum(anon, Es) ; E1 =.. [F, Name, Es] ),
-    cpp_enum_local_note(E1), cpp_hid_list(Ss, Map, Ss1).
-cpp_first_return_plain(declare(_, base(_, [E])), Ss, Ss) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), !, cpp_enum_local_note(E).
-cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [declare(L, base([], [S0])), D1|Ss]) :- Vs \== [],
-    (   cpp_plain_local(S0, K, N, _), \+ '$cpp_localst'(_, N) -> T =.. [K, N, none] ; cpp_enum_hides(S0, _, N, _), N \== anon -> T = enum(N, none) ),
-    cpp_subst_term(S0, T, declaration(L, Sto, base(Q, [S0]), Vs), D1).
+%% an unscoped enumeration's enumerators, objects of its type to the deduction (1.6.196): `enum { X = 3 }; ... return (int) z + X;'
+cpp_enum_in_frame(enum(N, Es)) :- is_list(Es), !, ( N == anon -> T = base([], [enum(anon, Es)]) ; T = base([], [enum(N, none)]) ), forall(( member(enumerator(A, _), Es), atom(A) ), ccl_declare(A, T)).
+cpp_enum_in_frame(_).
 cpp_declare_only(Ctx, S) :- ( catch(cpp_rc_off(cpp_stmt(Ctx, S, _)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
