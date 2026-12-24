@@ -1603,6 +1603,7 @@ cpp_fd_names(T, X) :- compound(T), ( T = typedef(X) -> true ; T =.. [_|As], memb
 %% ---- items ----------------------------------------------------------------------
 cpp_items([], []).
 cpp_items([I|Is], Out) :- ( compound(I), arg(1, I, IL), integer(IL) -> nb_setval('$cpp_item_line', IL) ; nb_setval('$cpp_item_line', 0) ), cpp_late_now, cpp_rc_item(I, Js), append(Js, Out1, Out), cpp_items(Is, Out1).   % the item's line, a closure's where no statement is walked (1.6.56, cpp_closure_line/1)
+cpp_item(I, []) :- cpp_spec_member(I, L, _), !, cpp_spec_member_def(I, L).   % an explicit specialization's member, defined out of its class (1.6.214)
 %% a class: the struct, the statics, then its members as functions
 cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), integer(L), is_list(Vs),   % C++20'S VOLATILE PARAMETER AND RESULT OF A PROTOTYPE (1.6.183;
     ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L),   % a definition's are the lowering's, ir_vol_sig_warn/2)

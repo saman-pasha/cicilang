@@ -333,6 +333,7 @@ cpp_c_decl_current(F, Ps) :-
 %% function of the name -- a block's declaration, an earlier call's -- keeps the frame's road (cpp_block_object/1)
 cpp_c_decl_seen(F, T) :- ( cpp_block_object(F) -> ccl_gdeclared(F, T) ; ccl_declared(F, T) ).
 cpp_c_decl_put(F, T) :- ( ( cpp_block_object(F) ; \+ ccl_fr_find('$ccl_scope', F, _) ) -> ccl_gdeclare([F-T]) ; ccl_declare(F, T) ).   % ... and one that no frame has the file's table (1.6.196): in a frame it hid its own overload set, whose value a later `size_t (*q)(const S &) = strlen' asks
+cpp_register_([I|Is]) :- cpp_spec_member(I, L, As), !, ( As = item(SC, SP, SM) -> cpp_mdef_put(SC, [], SP, SM) ; cpp_register_([template(L, [], I)]) ), cpp_register_(Is).   % an explicit specialization's member (1.6.214, cpp_spec_member/3)
 cpp_register_([template(_, TPs, concept(_, N, E))|Is]) :- !, asserta('$cpp_concept'(N, concept(TPs, E))), cpp_register_(Is).   % C++20
 cpp_register_([concept(_, N, E)|Is]) :- !, asserta('$cpp_concept'(N, concept([], E))), cpp_register_(Is).
 %% A FUNCTION TEMPLATE WITH AN `auto' PARAMETER BESIDE ITS WRITTEN HEAD ([dcl.fct]/22: the invented parameters follow
@@ -475,6 +476,30 @@ cpp_spec_name(declare(_, base(_, [union(tmpl(N, P), _)])), N, P).
 cpp_spec_name(declaration(_, _, _, [var(tmpl(N, P), _, _)]), N, P).
 cpp_spec_name(declaration(_, _, _, [var(scoped(_, tmpl(N, P)), _, _)]), N, P).   % ... a VARIABLE template's, named with its namespace: libc++'s `__format::__enable_insertable<basic_string<_CharT>>' (0.112)
 cpp_spec_name(function(_, _, _, tmpl(N, P), _, _, _), N, P).
+%% A MEMBER OF AN EXPLICIT SPECIALIZATION DEFINED OUT OF ITS CLASS HAS NO `template <>' (1.6.214; [temp.expl.spec]/5): `const char
+%% *Lim<int>::nm = "int";', `void Lim<int>::f() { }', `Lim<int>::Lim() : v(4) { }' and `Lim<int>::operator int() const { }' after
+%% `template <> struct Lim<int> { ... };' are its members, a namespace's and a nested class's too -- kept as `template <> ...' keeps one of the
+%% primary's (cpp_mdef_item/4), a static with no initializer defined as the member's own; each was `not lowered yet:
+%% member_of_class(...)'. Where no explicit specialization of those arguments stands, the item keeps its own road
+cpp_spec_member(I, L, As) :- cpp_spec_member_path(I, L, Tm, W), cpp_last_tmpl(Tm, C, Pat), nb_getval('$cpp_in_lib', no),
+    '$cpp_spec'(C, [], Pat1, It), cpp_template_class_def(It), ( Pat == Pat1 -> true ; catch(cpp_spec_pattern(C, Pat, Pat1, Pat2), _, fail), length(Pat2, K), length(Pat1, K), catch(cpp_fspec_all_same(Pat2, Pat1), _, fail) ), !,
+    ( W == noinit, cpp_static_noinit_item(I, C, P, M) -> As = item(C, P, M) ; As = head ).
+cpp_spec_member_path(function(L, _, _, scoped(P, _), _, _, B), L, P, def) :- B \== none.
+cpp_spec_member_path(declaration(L, _, _, [var(scoped(P, _), T, I)]), L, P, W) :- \+ T = fn(_, _, _), ( I == none -> W = noinit ; W = def ).
+cpp_spec_member_path(ctor_def(L, C, Qs, _, _, B), L, P, def) :- B \== none, cpp_spec_member_ctor(C, Qs, P).
+cpp_spec_member_path(dtor_def(L, C, Qs, B), L, P, def) :- B \== none, cpp_spec_member_ctor(C, Qs, P).
+cpp_spec_member_ctor(scoped(P, _), _, P) :- !.
+cpp_spec_member_ctor(C, Qs, [tmpl(C, Pat)]) :- atom(C), memberchk(pattern(Pat), Qs).
+cpp_last_tmpl(P, C, Pat) :- is_list(P), append(_, [tmpl(C, Pat)|R], P), ( R == [] ; R = [N], atom(N) ), !.
+%% ... and kept for the other units, as an explicit instantiation of the member is (cpp_explicit_member_def/4): the definition is the program's one
+cpp_spec_member_def(_, L) :- nb_current('$ccl_soft', Es), member(error(refusal(_, here(_, L0)), _), Es), L0 == L, !.   % the read said its fault (ccl_ool_full_member/4)
+cpp_spec_member_def(I, L) :- cpp_spec_member_named(I, Tm, M, T), !, catch(cpp_at_line(L, cpp_explicit_member_def(L, Tm, M, T)), error(not_lowered(explicit_not_instance(C, M1)), _), cpp_refuse(L, ool_no_match(C, M1))).
+cpp_spec_member_def(_, _).   % a destructor's and a nested class's member are made where the program uses them
+cpp_spec_member_named(function(_, _, R, scoped(P, M), Ps, V, _), Tm, M, fn(R, Ps, V)) :- last(P, Tm), Tm = tmpl(_, _).
+cpp_spec_member_named(declaration(_, _, _, [var(scoped(P, M), T, _)]), Tm, M, T) :- last(P, Tm), Tm = tmpl(_, _).
+cpp_spec_member_named(ctor_def(_, C, Qs, Ps, _, _), Tm, '$ctor', fn(none, Ps, false)) :- atom(C), cpp_spec_member_ctor(C, Qs, [Tm]).
+cpp_fspec_all_same([], []).
+cpp_fspec_all_same([A|As], [B|Bs]) :- cpp_fspec_arg_same(A, B), cpp_fspec_all_same(As, Bs).
 %% the out-of-class definitions of the batch, noted BEFORE any class of it registers (the class item comes first in
 %% the header, its members' bodies after it), so the class takes them as its members' bodies (cpp_lazy_class)
 cpp_note_hdr_mdefs([]).

@@ -1620,9 +1620,11 @@ ccl_cdep_own([_|S], M) :- ccl_cdep_own(S, M).
 %% typedef, a library's -- is asked nothing, and a function's parameters are compared by their count alone
 ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []) -> ccl_ool_walk(Is, [], File, [], _), ccl_nm_open('$ccl_crs'), nb_setval('$ccl_cr_tps', []), ccl_cr_items(Is, [], File) ; true ).
 ccl_ool_walk([], _, _, Db, Db).
-ccl_ool_walk([I|Is], P, F, Db0, Db) :- ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_walk(Is, P, F, Db1, Db).
+ccl_ool_walk([I|Is], P, F, Db0, Db) :- nb_setval('$ccl_ool_db', Db0), ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_walk(Is, P, F, Db1, Db).
 ccl_ool_item(include(_, _, file(F1, raw, unit(Js))), P, _, Db0, Db) :- !, ccl_ool_walk(Js, P, F1, Db0, Db).
 ccl_ool_item(namespace(_, N, Js), P, F, Db0, Db) :- !, atom(N), ( N == anon -> P1 = P ; append(P, [N], P1) ), ccl_ool_walk(Js, P1, F, [space(P1)|Db0], Db).
+ccl_ool_item(template(_, [], declare(L, base(_, [S0]))), P, F, Db0, Db) :- ccl_ool_spec_class(S0, S), !, ccl_ool_classes([S], P, F, L, Db0, Db).   % an explicit specialization, `A<int>' (1.6.214)
+ccl_ool_item(I, P, F, Db0, Db) :- ccl_ool_spec_member(I, P, Db0, How, I1), !, ( How = refuse(L, W) -> ccl_refuse_on(F, L, W) ; ccl_ool_item(I1, P, F, Db0, Db) ).
 ccl_ool_item(using(_, _), P, _, Db, [opaque(P)|Db]) :- !.
 ccl_ool_item(declare(L, base(_, Ss)), P, F, Db0, Db) :- !, ccl_ool_classes(Ss, P, F, L, Db0, Db).
 ccl_ool_item(typedef(_, Vs), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
@@ -1632,13 +1634,43 @@ ccl_ool_item(function(_, _, _, N, _, _, _), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, TPs, declare(L, base(_, Ss))), P, F, Db0, Db) :- TPs \== [], !, ccl_ool_classes(Ss, P, F, L, Db0, Db).   % a class template's definition (1.6.196)
 ccl_ool_item(template(_, TPs, declaration(L, _, _, [var(scoped(Q0, N), T, _)])), P, F, Db, Db) :- ccl_ool_own(Q0, TPs, Q, Tx), !, ( atom(N), ccl_ool_var(P, Q, N, T, L, F, Tx, Db) -> true ; true ).
 ccl_ool_item(template(_, TPs, function(L, S, R, scoped(Q0, N), Ps, V, B)), P, F, Db0, Db) :- ccl_ool_own(Q0, TPs, Q, Tx), !, compound(B), ccl_ool_fn(P, q(Q, Tx), N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
+ccl_ool_item(template(_, [], I), P, F, Db, Db) :- ccl_ool_full_member(I, P, Db, F), !.   % `template <> int A<char>::g()' (1.6.214, ccl_ool_full_member/4)
 ccl_ool_item(template(_, _, function(L, S, R, scoped(Q, N), Ps, V, B)), P, F, Db, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, template, Db).
 ccl_ool_item(template(_, _, function(_, _, _, N, _, _, _)), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, _, declaration(_, _, _, Vs)), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
-ccl_ool_item(ctor_def(L, K, _, Ps, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(Q, Ms, CF, CL)), findall(N, ( member(M, Ms), ccl_ool_ctor(M, N) ), Ns), \+ memberchk(any, Ns), length(Ps, N0), \+ memberchk(N0, Ns), !, ccl_ool_refuse(F, L, Q, K, CF, CL, []).
+ccl_ool_item(ctor_def(L, K, _, Ps, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(Q, Ms, CF, CL)), findall(N, ( member(M, Ms), ccl_ool_ctor(M, N) ), Ns), \+ memberchk(any, Ns), length(Ps, N0), \+ memberchk(N0, Ns), !, ccl_ool_bare_name(K, KB), ccl_ool_refuse(F, L, Q, KB, CF, CL, []).
 ccl_ool_item(dtor_def(L, K, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), \+ ( member(M, Ms), ccl_ool_dtor(M) ), !, ccl_refuse_on(F, L, ['definition of implicitly declared destructor']).
+%% ... A MEMBER OF AN EXPLICIT SPECIALIZATION, WRITTEN WITH NO `template <>' (1.6.214; [temp.expl.spec]/5): the walk holds the class by its
+%% name with its arguments, `A<int>', and its members' definitions are asked as any class's. One of a class template that no explicit
+%% specialization of those arguments stands for is clang++'s `template specialization requires 'template<>'', and one written with it is
+%% asked of the template's members by the name alone
+ccl_ool_spec_class(class(K, tmpl(C, As), Bs, Ms), class(K, N, Bs, Ms)) :- is_list(Ms), ccl_ool_spec_name(C, As, N).
+ccl_ool_spec_class(struct(tmpl(C, As), Ms), struct(N, Ms)) :- is_list(Ms), ccl_ool_spec_name(C, As, N).
+ccl_ool_spec_name(C, As, N) :- atom(C), is_list(As), findall(X, ( member(A, As), ccl_ool_targ(A, X) ), Xs), length(As, K), length(Xs, K), atomic_list_concat(Xs, ', ', T), atomic_list_concat([C, '<', T, '>'], N).
+ccl_ool_targ(base(Q, S), X) :- !, ccl_ool_plain(base([], S)), ccl_mf_text(base(Q, S), X).
+ccl_ool_targ(ptr(Q, T), X) :- !, ccl_ool_plain(T), ccl_mf_text(ptr(Q, T), X).
+ccl_ool_targ(int(X), X) :- integer(X).
+ccl_ool_spec_member(function(L, S, R, scoped(Q, N), Ps, V, B), P, Db, How, function(L, S, R, scoped(Q1, N), Ps, V, B)) :- compound(B), ccl_ool_spec_path(Q, L, P, Db, How, Q1).
+ccl_ool_spec_member(declaration(L, S, T0, [var(scoped(Q, N), T, I)]), P, Db, How, declaration(L, S, T0, [var(scoped(Q1, N), T, I)])) :- T \= fn(_, _, _), ccl_ool_spec_path(Q, L, P, Db, How, Q1).
+ccl_ool_spec_member(ctor_def(L, C, Qs, Ps, Is, B), P, Db, How, ctor_def(L, N, Qs, Ps, Is, B)) :- atom(C), memberchk(pattern(As), Qs), ccl_ool_spec_path([tmpl(C, As)], L, P, Db, How, [N]).
+ccl_ool_spec_member(dtor_def(L, C, Qs, B), P, Db, How, dtor_def(L, N, Qs, B)) :- atom(C), memberchk(pattern(As), Qs), ccl_ool_spec_path([tmpl(C, As)], L, P, Db, How, [N]).
+ccl_ool_spec_path(Q, L, P, Db, How, Q1) :- append(Pre, [tmpl(C, As)|R], Q), !, atom(C), \+ sub_atom(C, _, _, _, '<'), ccl_ool_spec_name(C, As, N), append(Pre, [N|R], Q1), append(Pre, [N], KN), append(Pre, [C], KC),
+    ( ccl_ool_class(P, KN, Db, _) -> How = spec ; \+ ccl_ool_more_args(N, Db), R == [], ccl_ool_class(P, KC, Db, _), How = refuse(L, ['template specialization requires \'template<>\'']) ).
+ccl_ool_full_member(function(L, S, R, scoped(Q, N), Ps, V, B), P, Db, F) :- compound(B), last(Q, tmpl(C, As)), ccl_ool_spec_name(C, As, KN), append(Pre, [_], Q), append(Pre, [KN], K1),
+    ( ccl_ool_class(P, K1, Db, cls(_, Ms, _, _)) -> ( \+ atom(N) -> true ; ccl_ool_templ_of(Ms, N) -> true ; ccl_refuse_on(F, L, ['no function template matches function template specialization \'', N, '\'']) )
+    ; append(Pre, [C], K2), ccl_ool_fn(P, q(K2, KN), N, L, S, R, Ps, V, F, plain, Db) ).
+ccl_ool_full_member(ctor_def(L, C, Qs, Ps, _, _), P, Db, F) :- atom(C), memberchk(pattern(As), Qs), ccl_ool_spec_name(C, As, KN),
+    ( ccl_ool_class(P, [KN], Db, cls(_, Ms, _, _)) -> ( member(M, Ms), ccl_ool_ctor(M, X), X == any -> true ; ccl_refuse_on(F, L, ['no function template matches function template specialization \'', C, '\'']) )
+    ; ccl_ool_class(P, [C], Db, cls(K, Ms, CF, CL)), findall(X, ( member(M, Ms), ccl_ool_ctor(M, X) ), Xs), \+ memberchk(any, Xs), length(Ps, X0), \+ memberchk(X0, Xs) -> ccl_ool_refuse(F, L, q(K, KN), C, CF, CL, []) ; true ).
+ccl_ool_full_member(declaration(L, _, _, [var(scoped(Q, N), T, _)]), P, Db, F) :- atom(N), T \= fn(_, _, _), last(Q, tmpl(C, As)), ccl_ool_spec_name(C, As, KN), append(Pre, [_], Q), append(Pre, [KN], K1),
+    ( ccl_ool_class(P, K1, Db, cls(_, Ms, _, _)) -> ( ccl_ool_templ_of(Ms, N) -> true ; ccl_refuse_on(F, L, ['extraneous \'template<>\' in declaration of variable \'', N, '\'']) )
+    ; append(Pre, [C], K2), ( ccl_ool_var(P, K2, N, T, L, F, KN, Db) -> true ; true ) ).
+ccl_ool_templ_of(Ms, N) :- member(template(_, _, X), Ms), ck_sub_term(Y, X), Y == N, !.
+%% ... whose template has arguments by default: `Q<char *>' of `template <> struct Q<char *, 3>' is asked nothing
+ccl_ool_more_args(N, Db) :- atom_concat(N0, '>', N), atom_concat(N0, ', ', Pre), member(cls(K, _, _, _), Db), last(K, X), sub_atom(X, 0, _, _, Pre), !.
+ccl_ool_bare_name(K, B) :- ( atom(K), sub_atom(K, I, _, _, '<') -> sub_atom(K, 0, I, _, B) ; B = K ).
 ccl_ool_ctor(ctor(_, _, Ps, _, _), N) :- !, ( member(P, Ps), ccl_ool_pack(P) -> N = any ; length(Ps, N) ).
-ccl_ool_ctor(M, any) :- compound(M), ( M = template(_, _, _) ; M = using(_, _) ; ccl_ool_vary(M) ), !.
+ccl_ool_ctor(M, any) :- compound(M), ( M = template(_, _, X), ( X = ctor(_, _, _, _, _) ; X = template(_, _, _) ) ; M = using(_, _) ; ccl_ool_vary(M) ), !.
 ccl_ool_vary(M) :- ck_sub_term(X, M), compound(X), functor(X, ctor, A), A \== 5, !.
 ccl_ool_dtor(M) :- ck_sub_term(X, M), compound(X), functor(X, dtor, _), !.
 ccl_ool_pack(P) :- ck_sub_term(X, P), compound(X), X = pack(_), !.
@@ -1682,10 +1714,13 @@ ccl_ool_bare(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, [const, volat
 %% ... the mark `static' stands on the specifiers, under a pointer, a reference and an array (1.6.196): `static int *p;' and `int *C::p = 0;' were `redefinition of 'p' with a different type: 'int *' vs 'int *''
 ccl_ool_bare(T0, T) :- T0 =.. [F, Q0, A], memberchk(F, [ref, rref, ptr, arr]), !, ( F \== arr, is_list(Q0) -> findall(X, ( member(X, Q0), \+ memberchk(X, [static, constexpr, inline]) ), Q) ; Q = Q0 ), ccl_ool_bare(A, B), T =.. [F, Q, B].
 ccl_ool_bare(T, T).
+ccl_ool_plain(base(_, [S])) :- ccl_ool_class_word(S), !.   % a class of the program, by the one name that nothing else has (1.6.214)
 ccl_ool_plain(base(_, Ss)) :- !, \+ ( member(S, Ss), \+ ( atom(S), memberchk(S, [int, char, short, long, unsigned, signed, float, double, bool, '_Bool', void, wchar_t, char16_t, char32_t, char8_t]) ) ).
 ccl_ool_plain(ptr(_, T)) :- !, ccl_ool_plain(T).
 ccl_ool_plain(ref(_, T)) :- !, ccl_ool_plain(T).
 ccl_ool_plain(rref(_, T)) :- ccl_ool_plain(T).
+ccl_ool_class_word(S) :- ( S = typedef(N) ; S = struct(N, none) ; S = class(_, N, _, none) ), !, atom(N), nb_current('$ccl_ool_db', Db), findall(K, ( member(cls(K, _, _, _), Db), last(K, N) ), [_]),
+    \+ member(name(_, N), Db), \+ member(opaque(_), Db), \+ ( member(cls(_, Ms, _, _), Db), member(typedef(_, Vs), Ms), member(var(N, _, _), Vs) ), \+ ( member(tmplname(N), Db) ).
 ccl_ool_ptype(P, T) :- ( P = param(T0, _) ; P = param(T0, _, _) ), !, ( T0 = arr(_, E) -> T = ptr([], E) ; T0 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T = base(Q1, S) ; T0 = ptr(_, E) -> T = ptr([], E) ; T = T0 ).
 ccl_ool_params_differ(Ps0, Ps1, d(I, A, B)) :- nth1(I, Ps0, P0), nth1(I, Ps1, P1), ccl_ool_ptype(P0, A), ccl_ool_ptype(P1, B), ccl_ool_diff(A, B), !.
 ccl_ool_same_params([], []).
@@ -1701,7 +1736,7 @@ ccl_ool_own_([X|Xs], TPs, Ns, [Y|Ys]) :- ( X = tmpl(Y, As) -> atom(Y), length(As
 ccl_ool_text(K, Tx, A) :- ( Tx == none -> atomic_list_concat(K, '::', A) ; append(K1, [_], K), append(K1, [Tx], K2), atomic_list_concat(K2, '::', A) ).
 ccl_ordinal(N, O) :- ( N =:= 1 -> O = '1st' ; N =:= 2 -> O = '2nd' ; N =:= 3 -> O = '3rd' ; atom_concat(N, th, O) ).
 ccl_ool_const(S) :- ck_sub_term(X, S), ( X == const ; compound(X), functor(X, const, _) ), !.
-ccl_ool_refuse(F, L, K0, N, CF, CL, Ns) :- ( K0 = q(K, Tx) -> true ; K = K0, Tx = none ), last(K, KN), ccl_ool_text(K, Tx, KA), ccl_refuse_noted_on(F, L, ['out-of-line definition of \'', N, '\' does not match any declaration in \'', KA, '\''], [n(CF, CL, [KN, ' defined here'])|Ns]).
+ccl_ool_refuse(F, L, K0, N, CF, CL, Ns) :- ( K0 = q(K, Tx) -> true ; K = K0, Tx = none ), last(K, KN), ccl_ool_bare_name(KN, KB), ccl_ool_text(K, Tx, KA), ccl_refuse_noted_on(F, L, ['out-of-line definition of \'', N, '\' does not match any declaration in \'', KA, '\''], [n(CF, CL, [KB, ' defined here'])|Ns]).
 %% ... a second definition of one member or name, by its qualifiers and its parameters as they are written
 ccl_ool_twice(P, Q, N, Key0, F, L, Db0, Db) :- ( ( ccl_ool_class(P, Q, Db0, cls(K, _, _, _)) -> true ; append(P, Q, K0), member(space(K0), Db0) -> K = K0 ) -> ( Key0 = s(S, V0)-Ps -> ccl_ool_types(Ps, Ts), ccl_cr_dots(V0, V), Key = s(S, V)-Ts ; Key = Key0 ),   % the ellipsis tells two overloads apart
        
