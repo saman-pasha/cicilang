@@ -2045,12 +2045,37 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declaration's word wants its `;` and before any other token its body, `expected function body after function
   declarator`, in C too, where `int f()` before the next function was not read (clang's ParseDeclGroup). `using n::x`,
   `using namespace n`, a namespace's alias and an assertion have words of their own of the `;` (`dr_syn_semi_word/2`),
-  and clang skips to the next one. IN AN EXPRESSION `x = ::;`, `new;`, `delete;`, and `while (x y)`, a declaration of
+  and clang skips to the next one; `using namespace;` is `expected namespace name`, `using X = ;` `expected a type`. IN
+  AN EXPRESSION `static_cast<int>3` is `expected '(' after 'static_cast'`, `static_cast(z)` `expected '<'`; a call that
+  is its whole statement before a `{`, `f(a) { }`, wants its `;`; `x = ::;`, `new;`, `delete;`, and `while (x y)`, a declaration of
   a type that nothing declares and `variable declaration in condition must have an initializer`. IN BOTH LANGUAGES `x
   ? 1 2` is `expected ':'` with its note, `case 1;` `expected ':' after 'case'` (clang takes the `;` for it), `int[3]
   y;` `brackets are not allowed here`, `do x--; }` skips the brace with what follows; in C `x = {1, 2};`, `f({1, 2})`
   and `return {1};` are `expected expression` at the brace. (stopcpprec, stopcppproto, stopcppexpr, stopnext,
   stopfile2.)
+- A `;` BEFORE THE BRACKET THAT CLOSES ITS GROUP (1.6.214; clang's BalancedDelimiterTracker::consumeClose): `f(1, 2;)`,
+  `a[1;]`, `int a[] = {1, 2; };`, `int f(int a;);`, `while (x;)` are `unexpected ';' before ')'` and no more, and the
+  read goes on without the `;` (`dr_syn_closes/2`); each was `expected ')'` with its note and a second error. C++'s
+  `if (x;)` and `switch (x;)`, whose `;` ends an init-statement, want the condition, `expected expression`. A for's
+  own `;` and an enumeration's are other words. (semiclose1, semiclose2.)
+- A CALL AT FILE SCOPE, WHAT FOLLOWS A `}` TOO MANY (1.6.214; clang's ParseParameterDeclarationClause;
+  `dr_file_call/4`). In C `foo(3);` is a function's declarator of no parameters: `expected parameter declarator`,
+  `expected ')'` with its note, the missing type, and the words of the declaration `int foo()` that is left; a value
+  after names, `foo(x, 1)`, `expected identifier`. A name before the `(` that is a macro, `asm` or a type is none of
+  it. A LIST OF NAMES IN A DECLARATION THAT DEFINES NOTHING, `int foo(g1);`, is `a parameter list without types is only
+  allowed in a function definition`, in a block and in a record too, and its name says nothing more. In C++ `foo(3);`
+  is an object with no type, `a type specifier is required for all declarations`, which redeclares nothing: its value
+  alone is asked, under a name of the read's own; and `foo(g1);` declares a g1 of `unknown type name 'foo'`. Each
+  ended the read, or said a redefinition that clang says not. A declaration's stop stands before the words that what
+  is left of it gives (`ir_rc_decl_stop/4`). (filecall1 to 4, listproto1.)
+- A NUMBER THAT IS NO CONSTANT WHERE A NAME IS WANTED (1.6.214; C17 6.4.8/4): `int 3x;` is `expected identifier or
+  '('`, a member's `expected member name or ';' after declaration specifiers`, a parameter's `expected ')'`: clang asks
+  a number's own words where it reads its value alone. `invalid suffix 'x' on integer constant` was said and the
+  declaration taken, the object named by the read's own name of such a number, which stood in the words of a second
+  one, `redefinition of '$rc_num'`. The declarator takes that name no more, the stop is asked with a literal in its
+  place, and the number's words go (`ccl_rc_num_named/1`). AND EVERY LITERAL IS ONE to the walk (`dr_syn_lit/1`): two
+  values side by side of which one is `1.5f`, `2LL`, `L'a'` or `L"a"` were `could not read this item`. (namenum1,
+  namenum2, litpair1, litpair2.)
 - A DECLARATION THAT NAMES NO TYPE GOES ON WITH AN int (1.6.214; C99 6.7.2/2, [dcl.type]/2; `dr_no_type/6`,
   `ccl_rc_at/4`): `static x = 3;`, `f(void) { ... }`, `g(a) int a; { ... }` and `*p;` are read with the type that
   clang gives them, so that a function's body is walked and its errors said; in C++ `a type specifier is required for
@@ -29899,7 +29924,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `:` clang asks too; `( }` and `struct }` before a function's end, after which clang reads on past the brace; two
   errors of the same words on one line of file scope in two items; `case }`; the words of `-Wc23-extensions` of a
   parameter with no name before a one-line body's errors; the value unused of a statement that no path reaches in a
-  function that has a syntax error; and an undeclared name of a line's later statement before a stop of its line.
+  function that has a syntax error; and an undeclared name of a line's later statement before a stop of its line; `int
+  y = }`, after which clang reads the rest of the file as the initializer; `x ? ;` in a group; `struct s { int a; , int
+  b; };` and `* int b;`, `: int b;`, `{ int b; };` among the members; `? return x;`; an enumerator and a tag that a
+  literal stands for, `enum { 1, 2 };`, `struct 3 { };`; a for's declaration of a literal, `for (int 3 = 0; ...)`; the
+  `-Wreturn-type` of a one-line function before an error on its line, the `;`'s order beside a redefinition on its
+  line, `expression result unused` after `f(zq) 4;`. IN C++ TOO: a `(`, a `[`, a `{` or a `~` that begins a member or a
+  file's declaration, `class C { C( { } }`; `const;` and `static;` alone in a block, clang++'s `declaration does not
+  declare anything`; `template <class T int f`; `namespace n int a; }`; a lambda with a part that is not closed; `extern
+  "C" { int f(void) }`; a base that no class is, in a block, in a class or qualified, `not lowered yet:
+  base_not_registered`; a reference that a call at file scope declares, `foo(&x);`, and the second value of its list;
+  the uses of an object that has no type; and `did you mean` of an object in its own initializer.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; an
