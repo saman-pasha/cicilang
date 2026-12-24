@@ -794,8 +794,8 @@ cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- is_lis
 cpp_vexing_warn(declaration(L, none, _, Vs)) :- is_list(Vs), \+ cpp_vexing_inst, !, forall(( member(var(N, fn(R, [], false), none), Vs), atom(N), \+ ( nb_current('$cpp_warns', Ws), is_list(Ws), member(w(say(_, ' [-Wvexing-parse]', [n(L, _), of(N)]), _, _), Ws) ), \+ cpp_vexing_void(L, N) ), cpp_vexing_say(L, N, R)).
 cpp_vexing_warn(_).
 cpp_vexing_inst :- cpp_fsig_now(fsig(_, C, F, _, _, _, _, TA)), ( TA \== none -> true ; atom(F), sub_atom(F, 0, _, _, 'tdef.') -> true ; atom(C), C \== none, '$cpp_inst'(C, _) ), !.
-%% ... `T x(void);' declares nothing else: the tree has no word of it, the file's tokens have
-cpp_vexing_void(L, N) :- ( ccl_line_plain(L, F, L1) -> true ; nb_current('$ccl_src_file', F), L1 = L ), catch(dr_en_toks(F, Ts), _, fail), append(_, [tok(id, N, L2), tok(p, '(', _), T|_], Ts), integer(L2), L2 >= L1, !, T = tok(kw, void, _).
+%% ... `T x(void);' declares nothing else, nor does a declarator in parentheses, `T(x());': the tree has no word of either, the file's tokens have
+cpp_vexing_void(L, N) :- ( ccl_line_plain(L, F, L1) -> true ; nb_current('$ccl_src_file', F), L1 = L ), catch(dr_en_toks(F, Ts), _, fail), append(_, [P, tok(id, N, L2), tok(p, '(', _), T|_], Ts), integer(L2), L2 >= L1, !, ( T = tok(kw, void, _) ; P = tok(p, '(', _) ), !.
 cpp_vexing_say(L, N, R) :- ( catch(ccl_resolve_type(R, base(_, [void])), _, fail) -> true
     ; ( catch(cpp_vexing_default(R), _, fail) -> H = 'remove parentheses to declare a variable' ; H = 'replace parentheses with an initializer to declare a variable' ),
       ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L), cpp_warn(say('empty parentheses interpreted as a function declaration', ' [-Wvexing-parse]', [n(L, H), of(N)])), nb_setval('$cpp_line', L0) ).
@@ -809,7 +809,7 @@ cpp_item_fault(declare(L, base(_, [E])), ML, incomplete_field(S), none) :- compo
     atom_concat(P, C, S), cpp_member_line(L, N, T, ML).   % a member of an elaborated type's name, `struct I i;'
 cpp_item_fault(declaration(L, _, B, _), ML, W, none) :- B = base(_, [K]), compound(K), memberchk(K, [struct(_, _), union(_, _), class(_, _, _, _)]), cpp_item_fault(declare(L, B), ML, W, none), W = incomplete_field(_).
 cpp_item_fault(I, ML, W, none) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), cpp_dflt_member(Ms, ML, T, X), cpp_dflt_fault(T, X, W).
-cpp_item_fault(I, ML, W, Nt) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), member(default_init(N, X), Ms), X = init(_), memberchk(member(T, N, _), Ms), T = arr(_, _), memberchk(dmi_line(N, ML), Ms), \+ cpp_dflt_fault(T, X, _),   % ... nor narrows (1.6.214)
+cpp_item_fault(I, ML, W, Nt) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), member(default_init(N, X), Ms), X = init(_), memberchk(member(T, N, _), Ms), T = arr(_, _), \+ ( ck_sub_term(Bq, T), compound(Bq), Bq = base(Q, _), is_list(Q), memberchk(static, Q) ), memberchk(dmi_line(N, ML), Ms), \+ cpp_dflt_fault(T, X, _),   % ... nor narrows, a static one judged where it is declared (1.6.214, cpp_static_narrow/4)
     nb_setval('$ir_fail_note', none), catch(( cpp_at_line(ML, cpp_narrow_list(T, X)), fail ), error(not_lowered(W), _), true), nb_current('$ir_fail_note', Nt).
 cpp_item_fault(concept(L, _, _), L, said(['unknown type name \'concept\'']), none) :- \+ ccl_std_at_least(20).
 cpp_item_fault(declaration(L, explicit, _, _), L, said(['\'explicit\' can only appear on non-static member functions']), none).
