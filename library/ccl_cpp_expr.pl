@@ -153,6 +153,7 @@ cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx,
 %% pointer and every plain struct, and `__unwrap_iter' (guarded by is_copy_constructible of the iterator) held for nothing
 cpp_expr(_, type(T0), type(T)) :- !, cpp_type(T0, T).
 cpp_expr(Ctx, sizeof(X), sizeof(X1)) :- cpp_dep_operand(X), nb_current('$cpp_cur_fn', F), atom(F), F \== none, !, cpp_unevaluated(cpp_expr(Ctx, X, X1)), cpp_dep_uneval(X1).   % ... a call of a deprecated or an unavailable function under it, said as decltype's is (1.6.214): the lowering has no code of it
+cpp_expr(Ctx, sizeof(X), _) :- nb_getval('$cpp_in_lib', no), ( X = id(_) ; X = member(_, _) ; X = arrow(_, _) ; X = scoped(_, _) ), catch(( cpp_operand_named(Ctx, X, X1), ccl_type_of(X1, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, arr(none, _)), ir_type_aka(T, W) ), _, fail), !, cpp_refuse_prog(incomplete_sizeof(W)).   % an array of no bound at this place (1.6.214; [expr.sizeof]/1): it was 0
 cpp_expr(Ctx, sizeof(X), E) :- ( cpp_static_body_now(Ctx) ; cpp_closure_uncaptured(Ctx, _, _) ), !, cpp_unevaluated(cpp_expr(Ctx, sizeof(X), E)).   % ... sizeof's operand unevaluated there and in a lambda that captured no `this' (1.6.29), a member that is not static named in it ([expr.prim.id.general]/4)
 cpp_expr(_, sizeof(scoped(Path, N)), sizeof_type(T)) :- atom(N), \+ memberchk(nonclass(_), Path), catch(cpp_scope_class(Path, C), _, fail), catch(cpp_class_typedef(C, N, _), _, fail), !,   % `sizeof(C::type)' OF A MEMBER TYPE IS A TYPE'S SIZE ([expr.sizeof]/1; 0.201): `sizeof(decltype(v)::value_type)' was the size of a static `vector.int.allocator.int.value_type' that is no object
     cpp_type(base([], [typedef(scoped(Path, N))]), T).
@@ -734,6 +735,10 @@ cpp_null_literal(cast(base(_, S), X)) :- is_list(S), memberchk(long, S), compoun
 cpp_ptr_sum_guess(bin(Op, X, Y)) :- memberchk(Op, [+, -]), catch(ccl_type_of(X, TX), _, fail), catch(ccl_type_of(Y, TY), _, fail), ccl_is_pointer(TX), ccl_is_pointer(TY).
 cpp_this_rooted(id(this)) :- !.
 cpp_this_rooted(E) :- ( E = member(X, _) ; E = arrow(X, _) ; E = index(X, _) ; E = deref(X) ), !, cpp_this_rooted(X).
+%% ... a static data member by its bare or its class's name is its object
+cpp_operand_named(Ctx, X, X1) :- ( X = scoped(_, _) -> true ; X = id(N), atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail) ), !, cpp_unevaluated(cpp_expr(Ctx, X, X1)).
+cpp_operand_named(_, X, X).
+cpp_scalar_prvalue_call(compound_lit(T0, _), T) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T0, T), _, fail), ( T = ptr(_, _) ; ccl_is_arith(T) ), !.   % a compound literal's (1.6.214): `++(int){ 3 }' built
 cpp_scalar_prvalue_call(call(id(F), _), T) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), \+ R = ref(_, _), \+ R = rref(_, _),
     catch(ccl_resolve_type(R, T), _, fail), ( T = ptr(_, _) ; ccl_is_arith(T) ), !.
 %% A CONSTEXPR OBJECT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN (0.258): its note is in the walk's constants

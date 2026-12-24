@@ -669,6 +669,9 @@ cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es])
     ccl_en_add([M-V]),
     ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, Es0, K1, [M-int(V)|Seen], Es).
 cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0, K, Seen, Es).
+%% ... each value the enumeration's own (1.6.214): `enum class H { u = four() }; enum class M { u = four() + 1 };' had the last one's u for both, with no word, the
+%% values of an enumeration that a walk had asked before standing as the table's
+cpp_enum_folded(Tag, Es) :- ( atom(Tag), Tag \== anon, catch(cpp_enum_walk(Es, 0, [], Pairs), _, fail) -> retractall('$cpp_enumv'(Tag, _, _)), cpp_enum_remember(Pairs, Tag), assertz('$cpp_enumv'(Tag, '$walked', 0)) ; true ).
 %% A FREE FUNCTION IS DECLARED UNDER ITS RESOLVED RESULT TYPE (0.132), as an `auto' one has been since 0.100: the table
 %% held the reader's `std::string &', a scoped name the inference resolved to the bare C struct, so `get(s).size()' over
 %% `std::string &get(std::string &)' found no member, and `std::string t = take(s);' over `std::string &&take(...)' typed

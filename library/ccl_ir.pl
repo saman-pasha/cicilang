@@ -98,10 +98,10 @@ ccl_lowering_version(362).   % 362 (1.6.211): library(ccl_alike)'s pass is off (
 
 ccl_ir_units(Units00, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ), findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), ( ir_rc_on -> forall(member(l(_, _, undeclared_fn(IN), _, file), AllF), ( nb_getval('$ir_gimplicit', IGs), nb_setval('$ir_gimplicit', [IN|IGs]) )) ; true ), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
-    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ir_composite_arrays(Units00, Units01), ir_note_units(Units01), ir_mv_units(Units01, Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ( ccl_lang(cpp) -> Units01 = Units00 ; ir_composite_arrays(Units00, Units01) ), ir_note_units(Units01), ir_mv_units(Units01, Units0),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     ir_dup_params(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
-    ->  ( cpp_rc_units(Units0, Units) -> true ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
+    ->  ( cpp_rc_units(Units0, UnitsD) -> ir_composite_arrays(UnitsD, Units) ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
         ccl_scope_init, ir_note_units(Units), ir_cpp_prelude              % then the table again from what came out; the allocation functions declared
     ;   ir_unknown_types(Units0), ir_darwin_hdrs(Units0), ir_block_tags(Units0, Units1), ir_header_defs(Units1, Units), ir_vis_units(Units0), ir_attr_own_note(Units0), ir_header_decls(Units0, Units) ),
     ( ccl_lang(cpp), ( \+ nb_current('$ccl_exceptions', no) ; nb_current('$cpp_eh_used', yes) ) -> nb_setval('$ir_eh', yes) ; nb_setval('$ir_eh', no) ),   % a program that throws or catches lowers its calls under the EH rules (0.108), and every C++ program in libc++'s exceptions configuration, whose calls may throw (0.193)
@@ -147,8 +147,9 @@ ir_prelude_mem(N) :- ( ccl_gdeclared(N, _) -> true
 %% THE COMPOSITE TYPE OF A FILE'S ARRAY (1.6.120; C17 6.2.7/3, 6.9.2/2): a declaration at file scope of an array of no bound and
 %% another of the name with a bound are one object of that bound, `int a[]; int a[5];' an array of five -- the reader gives a
 %% later bound to an earlier declaration's name (ccl_prior_bound/3, 0.310), and the program's own items are given an earlier one's
-%% here, before the table: it was [0 x i32], the program's writes past its object, and `sizeof a' not lowered. C alone
-ir_composite_arrays(Us0, Us) :- \+ ccl_lang(cpp),
+%% here, before the table: it was [0 x i32], the program's writes past its object, and `sizeof a' not lowered. C++'s after the desugaring (1.6.214;
+%% [dcl.array]/8), which knows each use's own place: `extern int a[]; int a[] = { 1, 2 };' and a class's `static int q[];' were arrays of none
+ir_composite_arrays(Us0, Us) :-
     findall(N-B, ( ir_ut_own_item(Us0, none, _, declaration(_, Sto, _, Vs)), Sto \== typedef, member(var(N, T, _), Vs), atom(N), catch(ccl_resolve_type(T, arr(B, _)), _, fail), B \== none ), NBs), NBs \== [],
     once(( ir_ut_own_item(Us0, none, _, declaration(_, Sto, _, Vs)), Sto \== typedef, member(var(N, T, _), Vs), atom(N), memberchk(N-_, NBs), catch(ccl_resolve_type(T, arr(none, _)), _, fail) )), !,
     maplist(ir_ca_unit(NBs), Us0, Us).
@@ -5800,7 +5801,8 @@ ir_gbraced(_, _, _).
 ir_ginit_ptrs(T, Init) :- ccl_lang(c), Init \== none, !, ( nb_current('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_ginit_ptr(T, Init).
 ir_ginit_ptrs(_, _).
 ir_ginit_ptr(T1, Init) :-
-    (   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail) -> forall(( member(item(Ds, X), Items), ( Ds == [] -> true ; Ds = [D], D \= field(_) ) ), ir_ginit_ptr(E, X))
+    (   Init = init([item([], S)]), catch(ir_char_array_lit(T1, S), _, fail) -> true   % a literal in braces for an array of characters (1.6.214): `uint8_t two[][4] = { { "abc" } };' was refused
+    ;   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail) -> forall(( member(item(Ds, X), Items), ( Ds == [] -> true ; Ds = [D], D \= field(_) ) ), ir_ginit_ptr(E, X))
     ;   Init = init(Items), catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail)
     ->  ir_ginit_rec(Items, Ms, 0, Ps0), msort(Ps0, Ps), forall(member(p(_, _, MT, X, _), Ps), ir_ginit_ptr(MT, X))
     ;   Init = init([item([], X)|_]) -> ir_ginit_ptr(T1, X)
@@ -6981,7 +6983,7 @@ ir_noproto_note(_, _, _, _).
 %% float q(x) float x; { ... }' is `promoted type 'double' of K&R function parameter is not compatible with the parameter type
 %% 'float' declared in a previous prototype' at the parameter's own declaration, with the note at the prototype's
 ir_knr_promoted(Name, FL, Ps, q(false, [noproto])) :- atom(Name), Ps \== [], ccl_lang(c), !,
-    ( ccl_nm_get('$ir_seen_fns', Name, Ss), member(s(Name, fn(_, P0s, V0), L0, _), Ss), V0 \== q(false, [noproto]) -> true ; P0s = [] ),
+    ( ccl_nm_get('$ir_seen_fns', Name, Ss), member(s(Name, fn(_, P0s, V0), L0, _), Ss), V0 \== q(false, [noproto]) -> true ; catch(ccl_lib_builtin_fn(Name, fn(_, P0s, _)), _, fail) -> L0 = builtin ; P0s = [] ),   % (a library builtin's own prototype, `float sqrtf(x) float x;', 1.6.214)
     forall(( nth1(I, Ps, param(T, N)), ccl_knr_promoted(T, PT), nth1(I, P0s, P0), arg(1, P0, T0), \+ ccl_redef_obj_compat(T0, PT), ccl_redef_obj_compat(T0, T), ir_type_text(PT, A), ir_type_aka(T0, B) ), ir_warn_file(knr_promoted(Name, N, I, A, B, L0), Name, FL)).
 ir_knr_promoted(_, _, _, _).
 %% a K&R definition whose name is a library builtin's, which gives it its prototype (1.6.196): `int abs(x) int x; { ... }' has no word
@@ -10273,8 +10275,11 @@ ir_dep_base(_, _).
 ir_dep_specs([], _).
 ir_dep_specs([S|Ss], What) :- ir_dep_spec(S, What), ir_dep_specs(Ss, What).
 ir_dep_spec(typedef(N), typedefs) :- atom(N), \+ ir_dep_plain(N), catch(ccl_typedef_of(N, TT), _, fail), nonvar(TT), ( ccl_gattr_of(TT, deprecated(L, M)) -> NN = N, K = typedef ; ir_dep_td_tag(TT, 40, L, M, NN), K = tag ), !, ir_warn(deprecated(N, M, at(L, NN, K))).
-ir_dep_spec(S, tags) :- compound(S), S =.. [K, Tag, Ms], Ms == none, memberchk(K, [struct, union, enum]), ir_dep_tag(Tag, L, M), !, ir_warn(deprecated(Tag, M, at(L, Tag, tag))).   % a tag named, not defined: the lowering's own casts hold the definition
+ir_dep_spec(S, tags) :- compound(S), S =.. [K, Tag, Ms], Ms == none, memberchk(K, [struct, union, enum]), ir_dep_tag(Tag, L, M), !, ( ir_dep_later(Tag, L) -> true ; ir_warn(deprecated(Tag, M, at(L, Tag, tag))) ).   % a tag named, not defined: the lowering's own casts hold the definition
 ir_dep_spec(_, _).
+%% ... a use before the declaration that has the attribute is none of it (1.6.214): `struct S; void f(struct S *); struct __attribute__((deprecated)) S { int a; };'
+ir_dep_later(Tag, L) :- ccl_lang(c), \+ ( catch('$ir_hfile'(Tag, P), _, fail), P \== none ), ( nb_current('$ir_word_file', WF) -> WF == none ; true ),
+    ( nb_current('$ir_fn', file), nb_current('$ir_gline', L0), integer(L0), L0 > 0 -> true ; nb_current('$ir_line', L0), integer(L0) ), L0 > 0, L0 < L, !.
 %% A TYPEDEF OF A DEPRECATED TAG IS DEPRECATED (1.6.196; clang's getAvailabilityFromDecl asks a typedef's tag, through any typedef of it):
 %% `typedef struct Old Td; Td x;' is `'Td' is deprecated' with the note at Old's attribute. It said nothing
 ir_dep_td_tag(base(Q, Ss), D, L, M, NN) :- D > 0, is_list(Ss), (   Ss = [typedef(N)] -> atom(N), ccl_typedef_of(N, T), nonvar(T), D1 is D - 1, ir_dep_td_tag(T, D1, L, M, NN)
@@ -11462,7 +11467,7 @@ ir_gref_object(member(E, M)) :- atom(M), ir_gref_object(E).
 ir_gref_object(index(E, I)) :- ir_gref_object(E), catch(once(ccl_const_eval(I, K)), _, fail), integer(K).
 %% A COMPOUND LITERAL AT FILE SCOPE (1.6.94; C17 6.5.2.5/5, static storage): an internal global of its own, its constant the one
 %% a global of its type would have; its name is clang's, `.compoundliteral', with the unit's count of such texts
-ir_complit_global(CT, I, Ref) :- ir_type(CT, LL0), ir_gconst_t(compound_lit(CT, I), CT, LL0, LL, C), nb_getval('$ir_strings', K),
+ir_complit_global(CT, I, Ref) :- ir_type(CT, LL0), ccl_braced_string(CT, I, I1), ( I1 == I -> V = compound_lit(CT, I) ; V = I1 ), ir_gconst_t(V, CT, LL0, LL, C), nb_getval('$ir_strings', K),
     atomic_list_concat(['@.compoundliteral.', K], Ref), atomic_list_concat([Ref, ' = internal global ', LL, ' ', C], Def), ccl_log_add('$ir_strings', Def).
 ir_flex_count(init(Items), K) :- Items \== [], forall(member(I, Items), I = item([], _)), length(Items, K).
 ir_flex_count(str(S), K) :- is_list(S), length(S, K0), K is K0 + 1.

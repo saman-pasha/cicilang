@@ -816,6 +816,7 @@ dr_en_any(F, N, L, L0) :- dr_en_back(F, L, Rs), ( append(_, [tok(id, N, L)|R0], 
 dr_en_drop([T|Rs], Nx, N, R) :- T = tok(id, N, _), dr_en_after(Nx), R = [tok(p, ';', 0)|Rs].
 dr_en_drop([T|Rs], _, N, R) :- dr_en_drop(Rs, T, N, R).
 dr_en_after(tok(p, X, _)) :- memberchk(X, [';', ',', '=', '[', '(', ')', ':']).
+dr_en_after(tok(id, X, _)) :- memberchk(X, ['__attribute__', '__attribute']).
 %% ... D the braces closed on the way back; `same' looks no further than the block, and the parameters of a body's function
 dr_en_decl(Rs, N, D, M, L0) :- dr_en_decl(Rs, none, N, D, M, L0).
 dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
@@ -888,7 +889,8 @@ dr_en_kind(tag, _, [tok(kw, W, _)|_], [tok(p, '{', _)|_], 'previous definition i
 dr_en_kind(use, _, [tok(kw, W, _)|_], _, 'previous use is here') :- !, memberchk(W, [struct, union, enum]).
 dr_en_kind(incompatible, _, _, _, _) :- !, fail.
 dr_en_kind(K, _, Rs, After, W) :- \+ ( Rs = [tok(kw, X, _)|_], memberchk(X, [struct, union, enum]) ), After = [A|_], dr_en_after(A), dr_en_declares(Rs), dr_en_stmt(Rs, 0, [], St),
-    ( append(Pre, [tok(p, '{', _)|_], After), \+ memberchk(tok(p, ';', _), Pre), A = tok(p, '(', _) -> Df = body ; memberchk(tok(kw, extern, _), St), A \= tok(p, '=', _) -> Df = no ; A = tok(p, '(', _) -> Df = no ; A = tok(p, '=', _) -> Df = init ; Df = tentative ),
+    ( append(Pal, [tok(p, ';', _)|_], After), member(tok(id, Al, _), Pal), memberchk(Al, [alias, '__alias__']) -> ( A = tok(p, '(', _) -> Df = body ; Df = init )   % GCC's alias defines (1.6.214)
+    ; append(Pre, [tok(p, '{', _)|_], After), \+ memberchk(tok(p, ';', _), Pre), A = tok(p, '(', _) -> Df = body ; memberchk(tok(kw, extern, _), St), A \= tok(p, '=', _) -> Df = no ; A = tok(p, '(', _) -> Df = no ; A = tok(p, '=', _) -> Df = init ; Df = tentative ),
     ( K == fn -> Df == body ; K == obj -> Df == init ; K == typedef -> memberchk(tok(kw, typedef, _), St) ; memberchk(K, [any, kind, static]) ),   % ... `static' after a definition is after a definition (1.6.196)
     ( Df == no, \+ memberchk(tok(kw, typedef, _), St), K \== typedef -> W = 'previous declaration is here' ; W = 'previous definition is here' ).
 

@@ -1,6 +1,12 @@
-typedef inline int T2;
-struct S { inline int k; int j; inline static int st = 1; inline int f() { return 1; } inline int g(); };
-int f2(inline int p); int f3(int inline p);
-inline int z; extern inline int ze; static inline int zi = 1; inline int fa(), ob;
-int main() { inline int l; static inline int s; extern inline int fx(void); inline int fy(void); return (int)sizeof(inline int); }
-inline struct S3 { int a; } s3; inline enum E { A }; inline int (*fq)(); inline namespace n { int q; }
+#include <cstdio>
+template <class F> struct Fn; template <class R, class A> struct Fn<R(A)> { R (*p)(A); R operator()(A a) const { return p(a); } };
+template <class R, class A> R call(Fn<R(A)> f, A a) { return f(a); }
+template <class R, class A> Fn<R(A)> mk(R (*p)(A)) { return Fn<R(A)>{p}; }
+template <class T> struct Ret; template <class R, class A> struct Ret<R(A)> { typedef R type; typedef A arg; }; template <class R, class A> struct Ret<R (*)(A)> { typedef R type; };
+template <class C, class R, class A> struct Mem { typedef R (C::*T)(A); }; struct S { int m(int x) { return x + 1; } };
+int dbl(int x) { return 2 * x; } double hlf(int x) { return x / 2.0; }
+template <int N> struct K { static const int v = N; }; const int two = 2; typedef int I;
+int main() {
+  Fn<int(int)> f{dbl}; printf("%d %g\n", f(4), call(mk(hlf), 5)); Ret<double(int)>::type d = 2.5; Ret<int (*)(char)>::type e = 3; printf("%g %d\n", d, e);
+  Mem<S, int, int>::T pm = &S::m; S s; printf("%d %d %d\n", (s.*pm)(4), K<(two)>::v, K<I(two)>::v + K<int(3.5)>::v); return 0;
+}
