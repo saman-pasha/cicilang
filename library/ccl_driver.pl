@@ -5067,7 +5067,7 @@ dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union]), dr_class_body_next(Rest), !.
 dr_note_place(in(C, L), F, L) :- dr_note_place(class(C), F, _).   % a line of a class that the file itself defines
-dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts).
+dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
@@ -7087,7 +7087,6 @@ dr_warn_words(noproto_args(none), 'passing arguments to a function without a pro
 dr_warn_words(noproto_args(Fn), M, ' [-Wdeprecated-non-prototype]') :- !, atomic_list_concat(['passing arguments to \'', Fn, '\' without a prototype is deprecated in all versions of C and is not supported in C23'], M).
 dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- !,
     atomic_list_concat(['a function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in C23, conflicting with a ', D, ' ', K], M).
-dr_warn_words(field_uninit(F), M, ' [-Wuninitialized]') :- !, atomic_list_concat(['field \'', F, '\' is uninitialized when used here'], M).   % 1.6.196, cpp_ctor_uninit_warn/3
 dr_warn_words(cxx20_using(K), M, ' [-Wc++20-extensions]') :- !, ( K == enum -> M = 'using enum declaration is a C++20 extension' ; M = 'using declaration naming a scoped enumerator is a C++20 extension' ).   % 1.6.196, cpp_using_words/1
 dr_warn_words(alignof_gnu(Sp), M, ' [-Wgnu-alignof-expression]') :- !, atomic_list_concat(['\'', Sp, '\' applied to an expression is a GNU extension'], M).   % 1.6.168
 dr_warn_words(uneval_side(_, _, _), 'expression with side effects has no effect in an unevaluated context', ' [-Wunevaluated-expression]') :- !.   % 1.6.168 (ir_uneval_stmt/1)
