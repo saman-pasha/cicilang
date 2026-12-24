@@ -312,7 +312,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_walk_body(Body1, St0, St1),
     (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end(L))
-    ;   ( catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
+    ;   ( ck_cl_covers(Body1, Params) -> true ; catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
     ck_released_done(Name),
     ccl_scope_pop.
 %% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
@@ -341,7 +341,7 @@ ck_cl_ends(block(Is)) :- !, ck_cl_ends_list(Is).
 ck_cl_ends(if(_, _, T, E)) :- !, ck_cl_ends(T), ck_cl_ends(E).
 ck_cl_ends(case(_, _, S)) :- !, ck_cl_ends(S).
 ck_cl_ends(default(_, S)) :- !, ck_cl_ends(S).
-ck_cl_ends(switch(_, _, block(Is))) :- !, ck_cl_default(Is), ck_cl_scan(Is, no, no).   % no path past the last statement, nor to a break
+ck_cl_ends(switch(_, E, block(Is))) :- !, ( ck_cl_default(Is) -> true ; ck_cl_covered(E, Is) ), ck_cl_scan(Is, no, no).   % no path past the last statement, nor to a break
 ck_cl_ends(S) :- ( S = while(_, _, _) ; S = do(_, _, _) ; S = for(_, _, _, _, _) ), ck_never(S).
 ck_cl_ends_list([S|Ss]) :- ( ck_cl_ends(S) -> true ; \+ ck_free_jump(S, break), \+ ck_free_jump(S, continue), ck_cl_ends_list(Ss) ).
 %% a switch's statements in their order, whether a path reaches each: a label starts one, a statement that ends stops it, and a
@@ -358,6 +358,14 @@ ck_cl_brk(S) :- ck_free_jump(S, break).
 ck_cl_brk_list([S|Ss]) :- ( ck_cl_brk(S) -> true ; \+ ck_cl_ends(S), ck_cl_brk_list(Ss) ).
 ck_cl_default(default(_, _)) :- !.
 ck_cl_default(T) :- compound(T), \+ T = switch(_, _, _), T =.. [_|As], member(A, As), ck_cl_default(A), !.
+%% ... or a case for each enumerator of its condition's enumeration, whose default edge clang's CFG leaves out (isAllEnumCasesCovered; 1.6.196):
+%% `switch (e) { case A: return 1; case B: return 2; }' over `enum E { A, B }' at a function's end was warned of, `non-void function does not
+%% return a value in all control paths'. The words alone ask it: the safe part follows the path, which a value of no enumerator takes
+ck_cl_covered(E, Is) :- nb_current('$ck_cl_words', yes), ( nb_current('$ck_cl_types', Ts) -> true ; Ts = [] ), ( E = id(N), atom(N), memberchk(N-T, Ts) -> true ; catch(ccl_type_of(E, T), _, fail) ), T \== unknown, ccl_unref(T, T1), ir_switch_enum(T1, _, Pairs), ck_case_flat(Is, Fl),
+    ir_case_all(Fl, Cs, _), Cs \== [], \+ ( member(_-V, Pairs), \+ ( member(c(_, Lo, Hi), Cs), V >= Lo, V =< Hi ) ).
+%% the locals' types of a function, by their names, each declared once
+ck_cl_covers(B, Ps) :- ck_sub_term(X, B), nonvar(X), X = switch(_, _, _), !, findall(N-T, ( ( member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ) ; ck_sub_term(V, B), nonvar(V), V = var(N, T, _) ), atom(N) ), NTs0),
+    findall(N-T, ( member(N-T, NTs0), \+ ( member(N-T1, NTs0), T1 \== T ) ), NTs), nb_setval('$ck_cl_types', NTs), nb_setval('$ck_cl_words', yes), ( catch(ck_cl_ends(B), _, fail) -> R = yes ; R = no ), nb_setval('$ck_cl_words', no), nb_setval('$ck_cl_types', []), R == yes.
 %% THE FUNCTION'S FORM, BEFORE THE WALK (1.6.76), in clang's words at the first by its line (a stable sort keeps a line's
 %% order): a name that one block declares twice, or that the body's own block declares again beside a parameter of the
 %% name -- `redefinition of 'a'' (C17 6.7/3, [basic.scope.block]/2; C++'s for-statement's declaration beside its body's
@@ -4138,13 +4146,16 @@ ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_te
 ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')[', K, ']'], D1) ; atomic_list_concat([D0, '[', K, ']'], D1) ),
     ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ( ck_c_nx(V) -> NX = ' noexcept' ; NX = '' ),   % C++'s `void (*)() noexcept' (1.6.66)
+ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX), ( ck_c_nx(V) -> atom_concat(CX, ' noexcept', NX) ; NX = CX ),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
 ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
 %% ... a pointer's qualifiers after its glyph, in clang's order, `int *const volatile restrict' (1.6.24: `volatile' and
 %% `restrict' were left out, `'int' vs 'int'' for clang's `'int' vs 'volatile int''), and a base's, `const volatile int'
 ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws0), ( ck_c_as_text(Q, AT) -> append(Ws0, [AT], Ws) ; Ws = Ws0 ), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
+%% ... a function type's calling convention after its parameters, as clang's type printer has it (1.6.214)
+ck_c_conv_text(R, T) :- compound(R), arg(1, R, Q), is_list(Q), findall(X, ( member(gattr(G), Q), nonvar(G), ( G = cc(K) ; G == ncsr, K = no_caller_saved_registers ), atomic_list_concat([' __attribute__((', K, '))'], X) ), Xs), Xs \== [], !, atomic_list_concat(Xs, T).
+ck_c_conv_text(_, '').
 ck_c_as_text(Q, T) :- is_list(Q), member(gattr(as(N)), Q), !, atomic_list_concat(['__attribute__((address_space(', N, ')))'], T).   % clang's address_space (1.6.196, ccl_as_take/2)
 ck_c_bound_text(int(K), K) :- !.
 ck_c_bound_text(_, '').

@@ -782,7 +782,7 @@ pp_raw_macro(L, N, Ps, A) :-                                                    
 pp_builtin_name('__has_cpp_attribute') :- !, ccl_lang(cpp).
 pp_builtin_name('__has_c_attribute') :- !, ccl_lang(c).
 pp_builtin_name(N) :- memberchk(N, ['__has_include', '__has_include_next', '__has_feature', '__has_extension', '__has_attribute',
-    '__has_embed', '__has_declspec_attribute', '__has_builtin', '__has_warning', '__is_identifier', '__building_module', '__FILE__', '__FILE_NAME__', '__LINE__',
+    '__has_embed', '__has_declspec_attribute', '__has_builtin', '__has_constexpr_builtin', '__has_warning', '__is_identifier', '__building_module', '__FILE__', '__FILE_NAME__', '__LINE__',
     '__COUNTER__', '__DATE__', '__TIME__', '__INCLUDE_LEVEL__', '__BASE_FILE__', '__is_target_arch', '__is_target_vendor', '__is_target_os', '__is_target_environment',
     '__is_target_variant_os', '__is_target_variant_environment']).
 
@@ -1293,7 +1293,7 @@ pp_builtin_obj('__TIME__', L, [tok(str, Cs, L)]) :- atom_codes('00:00:00', Cs).
 %% counted from 0 and named the header, `0' and `./lv.h' where clang has `1' and `lv.c'
 pp_own_outer(B, Off) :- nb_current('$pp_own_outer', o(B0, Off)), !, ( B0 == none -> ( nb_current('$ccl_src_file', B) -> true ; B = none ) ; B = B0 ).
 pp_own_outer(none, 0).
-pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']), pp_builtin_name(N).   % the questions clang answers in a text line too; `__has_include' is #if's alone
+pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', '__has_attribute', '__has_builtin', '__has_constexpr_builtin', '__has_feature', '__has_extension', '__has_declspec_attribute', '__has_warning', '__is_identifier']), pp_builtin_name(N).   % the questions clang answers in a text line too; `__has_include' is #if's alone
 %% `#line N "file"' (C 6.10.4) and GNU's `# N "file"': the PRESUMED line and file from the next line on, per file --
 %% what __LINE__ and __FILE__ answer (0.108); a diagnostic still names the physical place
 %% ... A FILE THAT -include OR -imacros NAMES BY A RELATIVE PATH IS `./' AND THAT PATH (1.6.193; clang's), and a header that it finds beside
@@ -3055,7 +3055,7 @@ pp_builtin_answer('__has_embed', Args, V) :- !, pp_has_embed(Args, V).
 %% 0 for anything else, a scoped one (`clang::...', which this compiler drops) among them. It was 0 for every attribute:
 %% `__has_cpp_attribute(nodiscard)' was false, and libc++ 18 defined `_LIBCPP_NO_UNIQUE_ADDRESS' as nothing, where clang++'s
 %% build lays its views' members `[[__no_unique_address__]]' (libc++ 21 writes the attribute whatever the answer)
-pp_builtin_answer('__has_c_attribute', Args, V) :- ccl_lang(c), !, ( pp_attr_name(Args, N), ( atom(N) -> pp_c_attribute(N, V0) ; N = scoped(S, A), pp_attr_vendor(S, Vn), ( Vn == gnu -> pp_vendor_attribute(gnu, A) ; pp_c_clang_attribute(A) ), V0 = 1 ) -> V = V0 ; V = 0 ).   % ... a GNU one too (0.205, below), as clang answers it in C
+pp_builtin_answer('__has_c_attribute', Args, V) :- ccl_lang(c), !, ( pp_attr_name(Args, N), ( atom(N) -> pp_c_attribute(N, V0) ; N = scoped(S, A), pp_attr_vendor(S, Vn), ( Vn == gnu, pp_vendor_attribute(gnu, A) -> true ; Vn \== gnu, pp_c_clang_attribute(A) -> true ; pp_prog_attr(b(Vn), A) ), V0 = 1 ) -> V = V0 ; V = 0 ).   % ... a GNU one too (0.205, below), as clang answers it in C
 pp_builtin_answer('__has_cpp_attribute', Args, V) :- ccl_lang(cpp), !, ( pp_attr_name(Args, N), pp_cpp_attr_value(N, V0) -> V = V0 ; V = 0 ).
 %% ... AND GCC'S `__has_attribute(x)' 1 FOR AN ATTRIBUTE THIS COMPILER RECOGNIZES IN THE `__attribute__((x))' FORM (0.221; clang's
 %% answer for each attribute it knows): one it honours -- `packed', `aligned', `vector_size', `ext_vector_type' -- and one
@@ -3064,7 +3064,7 @@ pp_builtin_answer('__has_cpp_attribute', Args, V) :- ccl_lang(cpp), !, ( pp_attr
 %% `constructor', `cleanup' and `visibility' among them, which the reader drops and a program would lean on. It was 0 for every
 %% attribute: a program's `#if __has_attribute(packed)' took its other branch, a layout clang's build does not lay, and libc++
 %% defined `_LIBCPP_PACKED', `_LIBCPP_NOALIAS' and `_LIBCPP_NOINLINE' as nothing where clang++'s build writes the attributes
-pp_builtin_answer('__has_attribute', Args, V) :- !, ( pp_attr_name(Args, N), atom(N), pp_gnu_attribute(N) -> V = 1 ; V = 0 ).
+pp_builtin_answer('__has_attribute', Args, V) :- !, ( pp_attr_name(Args, N), atom(N), ( pp_gnu_attribute(N) ; pp_prog_attr(g, N) ) -> V = 1 ; V = 0 ).
 %% `__has_extension(c_atomic)' answers 1 (0.100): libc++ decides its <atomic> by `__has_feature(cxx_atomic) ||
 %% __has_extension(c_atomic) || __has_keyword(_Atomic)', and with all three 0 it defines NO implementation
 %% (`template_without_body(__cxx_atomic_base_impl)'); this compiler has C11's `_Atomic(T)' and the `__c11_atomic_*'
@@ -3096,6 +3096,11 @@ pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__ha
 %% stays 0 (libc++'s blocks runtime), and so do `overloadable', `internal_linkage', `visibility' and `weak_import', whose meaning
 %% the compiler has not (RULES.md's Not done)
 pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), pp_apple_feature(B, F), !.
+%% CLANG'S `__has_constexpr_builtin(X)' (1.6.196; clang's Language Extensions): 1 for a builtin that a constant expression may call --
+%% clang 23's answer for each name of its own library, the same on x86-64 and aarch64 --, a name of the preprocessor in C and C++,
+%% which `#ifdef' found undefined. In a library header's text it is 0, as libc++'s own fallback for a compiler without it has it:
+%% this compiler's evaluator folds not all of them, and libc++ 18's <cmath> has a road beside each
+pp_builtin_answer('__has_constexpr_builtin', [tok(_, B, _)], 1) :- atom(B), pp_current_file(F), ccl_prog_file(F), pp_cx_builtin(B), !.
 pp_builtin_answer('__is_identifier', _, 1) :- !.
 pp_builtin_answer('__has_builtin', [tok(_, B, _)], 0) :- pp_no_builtin(B), !.        % A BUILTIN THIS COMPILER DOES NOT PROVIDE answers 0, and libc++ takes the branch it writes for a compiler without it (0.126)
 pp_builtin_answer('__has_builtin', _, 1) :- !.                                    % LLVM's builtins are there (libc++'s other branch is an #error)
@@ -3109,6 +3114,8 @@ pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
 pp_gnu_attribute(N) :- pp_vendor_attribute(clang, N), !.   % clang's own, which `__attribute__((NAME))' spells too (1.6.166): `disable_tail_calls' and `unsafe_buffer_usage' of Apple's <sys/cdefs.h> among them
 pp_gnu_attribute(N) :- memberchk(N, [vector_size, ext_vector_type]), !.
 pp_gnu_attribute(abi_tag) :- ccl_lang(cpp).   % GCC's `abi_tag' on a class, which the mangler spells (0.236); C++'s alone, as clang answers
+pp_gnu_attribute(N) :- memberchk(N, [enable_if, pass_object_size]).   % clang's candidates (1.6.196, ccl_enif_of/2): libc++ asks the first for its const overloads of a C library without them, a Mac's
+pp_gnu_attribute(overloadable).   % clang's, C's functions of one name (1.6.196): Apple's <os/base.h> asks it for OS_OVERLOADABLE
 pp_gnu_attribute(N) :- pp_hint_attribute(N), !.
 pp_apple_feature(_, F) :- memberchk(F, [nullability, nullability_on_arrays, nullability_on_classes, nullability_nullable_result, assume_nonnull,
     attribute_availability, attribute_availability_with_message, attribute_availability_app_extension, attribute_availability_swift,
@@ -3121,6 +3128,40 @@ pp_hint_attribute(N) :- memberchk(N, [swift_name, swift_private, swift_attr, swi
     objc_root_class, cf_returns_retained, cf_returns_not_retained, cf_consumed, cf_audited_transfer, cf_unknown_transfer, ns_returns_retained,
     ns_returns_not_retained, ns_returns_autoreleased, ns_consumed, ns_consumes_self, os_returns_retained, os_returns_not_retained, os_consumed,
     os_consumes_this, os_returns_retained_on_zero, os_returns_retained_on_non_zero, sized_by, sized_by_or_null, counted_by_or_null]).
+
+pp_cx_builtin(B) :- atom_concat('__builtin_', N, B), !, ( pp_cx_builtins(Ns), memberchk(N, Ns) -> true ; N == is_constant_evaluated, ccl_lang(cpp) ).
+pp_cx_builtin(B) :- pp_cx_plain(Ns), memberchk(B, Ns), !.
+pp_cx_builtin(B) :- ccl_lang(cpp), !, memberchk(B, ['__addressof', addressof, as_const, forward, forward_like, move, move_if_noexcept]).
+pp_cx_builtin(B) :- ccl_c_at_least(23), atom_concat(S, T, B), memberchk(T, ['_uc', '_us', '_ui', '_ul', '_ull']), atom_concat(stdc_, S1, S), \+ memberchk(S1, [rotate_left, rotate_right]), atom_concat(stdc_, S1, S2), pp_cx_builtins(Ns), memberchk(S2, Ns), !.   % C23's <stdbit.h>
+pp_cx_plain(['__arithmetic_fence', '__atomic_always_lock_free', '__atomic_is_lock_free', '__c11_atomic_is_lock_free', bcmp, memchr, memcmp, memcpy, memmove, strchr, strcmp, strlen, strncmp, wcschr, wcscmp, wcslen, wcsncmp, wmemchr, wmemcmp, wmemcpy, wmemmove]).
+pp_cx_builtins([
+    '__CFStringMakeConstantString', '__NSStringMakeConstantString', abs, add_overflow, addc, addcb, addcl, addcll,
+    addcs, addressof, align_down, align_up, assume, assume_aligned, assume_separate_storage, bcmp, bitreverse16,
+    bitreverse32, bitreverse64, bitreverse8, bitreverseg, bswap16, bswap32, bswap64, bswapg, char_memchr,
+    classify_type, clrsb, clrsbl, clrsbll, clz, clzg, clzl, clzll, clzs, complex, constant_p, convertvector, copysign,
+    copysignf, copysignf128, copysignl, ctz, ctzg, ctzl, ctzll, ctzs, dynamic_object_size, eh_return_data_regno,
+    elementwise_abs, elementwise_add_sat, elementwise_bitreverse, elementwise_clmul, elementwise_clzg,
+    elementwise_ctzg, elementwise_fma, elementwise_fshl, elementwise_fshr, elementwise_max, elementwise_min,
+    elementwise_pdep, elementwise_pext, elementwise_popcount, elementwise_sub_sat, expect, expect_with_probability,
+    fabs, fabsf, fabsf128, fabsl, ffs, ffsl, ffsll, fmax, fmaxf, fmaxf128, fmaxf16, fmaximum_num, fmaximum_numf,
+    fmaximum_numf128, fmaximum_numf16, fmaximum_numl, fmaxl, fmin, fminf, fminf128, fminf16, fminimum_num,
+    fminimum_numf, fminimum_numf128, fminimum_numf16, fminimum_numl, fminl, fpclassify, function_start, huge_val,
+    huge_valf, huge_valf128, huge_valf16, huge_vall, inf, infer_alloc_token, inff, inff128, inff16, infl, invoke,
+    is_aligned, isfinite, isfpclass, isgreater, isgreaterequal, isinf, isinf_sign, isless, islessequal, islessgreater,
+    isnan, isnormal, issignaling, issubnormal, isunordered, iszero, labs, launder, llabs, memchr, memcmp, memcpy,
+    memmove, mul_overflow, nan, nanf, nanf128, nanf16, nanl, nans, nansf, nansf128, nansf16, nansl, object_size,
+    operator_delete, operator_new, os_log_format_buffer_size, parity, parityl, parityll, popcount, popcountg,
+    popcountl, popcountll, ptrauth_sign_constant, ptrauth_string_discriminator, reduce_add, reduce_and, reduce_max,
+    reduce_min, reduce_mul, reduce_or, reduce_xor, rotateleft16, rotateleft32, rotateleft64, rotateleft8,
+    rotateright16, rotateright32, rotateright64, rotateright8, sadd_overflow, saddl_overflow, saddll_overflow,
+    shufflevector, signbit, signbitf, signbitl, smul_overflow, smull_overflow, smulll_overflow, ssub_overflow,
+    ssubl_overflow, ssubll_overflow, stdc_bit_ceil, stdc_bit_floor, stdc_bit_width, stdc_count_ones, stdc_count_zeros,
+    stdc_first_leading_one, stdc_first_leading_zero, stdc_first_trailing_one, stdc_first_trailing_zero,
+    stdc_has_single_bit, stdc_leading_ones, stdc_leading_zeros, stdc_rotate_left, stdc_rotate_right,
+    stdc_trailing_ones, stdc_trailing_zeros, strchr, strcmp, strlen, strncmp, sub_overflow, subc, subcb, subcl,
+    subcll, subcs, uadd_overflow, uaddl_overflow, uaddll_overflow, umul_overflow, umull_overflow, umulll_overflow,
+    usub_overflow, usubl_overflow, usubll_overflow, wcschr, wcscmp, wcslen, wcsncmp, wmemchr, wmemcmp, wmemcpy,
+    wmemmove]).
 
 %% THE BUILTINS LIBC++ HAS A FALLBACK FOR AND THIS COMPILER DOES NOT PROVIDE (0.126). Every other `__has_builtin' is 1 (the
 %% lowering and the desugaring answer them, and libc++'s other branch is often an #error). libc++ 21 writes
@@ -3158,7 +3199,18 @@ pp_cpp_attribute(unlikely, 201803).
 %% declarations, which the reader drops; `__no_destroy__' stays its fallback
 pp_cpp_attr_value(N, V) :- atom(N), !, pp_cpp_attribute(N, V).
 pp_cpp_attr_value(scoped(S, N), 1) :- pp_attr_vendor(S, Ns), pp_vendor_attribute(Ns, N), !.
+pp_cpp_attr_value(scoped(S, N), 1) :- pp_attr_vendor(S, Ns), pp_prog_attr(b(Ns), N), !.
 pp_cpp_attr_value(scoped(S, abi_tag), 1) :- pp_attr_vendor(S, gnu).   % `[[gnu::abi_tag(...)]]' (0.236)
+%% ... AND IN THE PROGRAM'S OWN TEXT THE ANSWER IS CLANG'S (1.6.196; clang 23's for each name, language and machine, library/ccl_attrs.pl's
+%% ccl_attr_has/4): `#if __has_attribute(visibility)' and `... (tls_model)', `(nodebug)', `(acquired_after)' took the other branch.
+%% An attribute that changes what a program does and that the compiler honours not is 0 still (pp_attr_unmet/1), and a library
+%% header is answered as before, by what the compiler was proved to take of it
+pp_prog_attr(Key, N) :- atom(N), pp_current_file(F), ccl_prog_file(F), \+ pp_attr_unmet(N), ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
+    ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch(pp_arch(A0), _, fail), memberchk(A0, [arm64, aarch64]) -> Arch = aarch64 ; Arch = x86_64 ), member(L, [any, Lang]), member(A, [any, Arch]), ccl_attr_has(N, Key, L, A), !.
+pp_attr_unmet(N) :- memberchk(N, [target, target_clones, target_version, cpu_dispatch, cpu_specific,
+    interrupt, no_caller_saved_registers, personality,
+    aarch64_sve_pcs, arm_sve_vector_bits, intel_ocl_bicc, matrix_type, neon_vector_type, neon_polyvector_type, code_model,
+    pointer_field_protection, overflow_behavior, blocks, trivial_abi, clang_builtin_alias, builtin_alias, wasm_funcref]).
 pp_attr_vendor(gnu, gnu).
 pp_attr_vendor(clang, clang).
 pp_attr_vendor('_Clang', clang).
