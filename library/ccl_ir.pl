@@ -3985,6 +3985,7 @@ ir_expr_(drain_free(E), V, RT, LL) :- !, ir_free_known, ir_call(id(free), [E], V
 %% ... AND A COMPOUND ASSIGNMENT TO ONE, `v.xy += w', is the assignment of the operator's value over the swizzle (1.6.165), where
 %% the vector's place has no side effect to run twice (ccl_range_effects/1); one that has is refused by name
 ir_expr_(assign('=', X, Y), _, _, _) :- ir_self_field(X, Y), fail.
+ir_expr_(assign('=', id(N), id(M)), _, _, _) :- N == M, ir_wx(wx_assign(N)), fail.   % (1.6.214)
 ir_expr_(assign('=', A, R), _, _, _) :- ( R = pos(_) -> Op = '+' ; R = neg(_), Op = '-' ), ( ( A = id(N) ; A = member(_, N) ; A = arrow(_, N) ), atom(N) -> true ; N = '' ), ir_eq_sign(Op, N), fail.
 ir_expr_(assign('=', A, B), _, _, _) :- ir_vol_assign_warn(assign('=', A, B)), fail.   % the result of an assignment to a volatile object (1.6.183)
 ir_expr_(assign(Op, arrow(E, N), R), V, T, LL) :- ir_ext_arrow(E, N), !, ir_expr_(assign(Op, member(deref(E), N), R), V, T, LL).   % `p->xy += w' over a pointer to an ext vector (1.6.193)
@@ -7410,7 +7411,7 @@ ir_lval_(index(A, I), Slot, T, LL) :- ir_vec_indexed(A, VT), !, ccl_vector_parts
     ;   ir_expr(A, AV, _, AL), ir_fresh(Base), ir_alloca_typed(Base, VT), ir_ins(['store ', AL, ' ', AV, ', ptr ', Base]) ),
     ir_expr(I, IV, IT, IL), ir_convert(IV, IT, IL, base([], [long]), i64, I1),
     ( ir_bool_vec(VT) -> Slot = vlane(Base, VL, I1) ; ir_vec_lane_ll(VT, EL), ir_fresh(Slot), ir_ins([Slot, ' = getelementptr inbounds ', EL, ', ptr ', Base, ', i64 ', I1]) ).
-ir_lval_(index(A, I), Addr, T, LL) :- !, ir_index_warn(A, I),
+ir_lval_(index(A, I), Addr, T, LL) :- !, ir_index_warn(A, I), ir_wx(wx_index(A, I)),
     ir_ptr_operand(A, P0, PT0), ir_expr(I, IV0, IT0, IL0), ir_subscript(P0, PT0, IV0, IT0, IL0, P, PT, IV, IT, IL),
     ir_elem(PT, TE), ( ir_vm_pointee(TE), catch(ccl_resolve_type(TE, arr(_, _)), _, fail), ir_is_vm(TE) -> ir_vm_eval(TE, T) ; T = TE ), ir_index_operand(IT, IL), ir_convert(IV, IT, IL, base([], [long]), i64, I1),
     (   ir_vla_bytes(T, Bytes)                                                                     % a row of a VLA of a VLA: i * (the row's bytes) into the flat allocation
@@ -9050,6 +9051,7 @@ ir_stmt_(S) :- \+ ccl_lang(cpp), ir_uneval_stmt(S), fail.   % clang's -Wunevalua
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
+ir_stmt_(declaration(L, _, _, Vs)) :- nb_current('$dr_wextra', yes), ir_wx(wx_decl(L, Vs)), fail.   % the lists of a declaration's initializers (1.6.214)
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- \+ ccl_lang(cpp), ( Sto == static -> Mode = init ; Mode = noinit ), ir_dep_at(L, ir_dep_decl(Base, Vs, Mode)), fail.   % the deprecated names of a declaration (1.6.125)
 ir_stmt_(typedef(L, Vs)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_block_typedef(Vs)), fail.
 ir_stmt_(declare(L, B)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_decl(B, [], noinit)), fail.
@@ -10208,6 +10210,7 @@ ir_case_from([case(E0, L0)|Cs], E, L, R) :- ( E0 == E -> L = L0, R = Cs ; ir_cas
 %% ---- functions and globals -------------------------------------------------------------------
 ir_item(function(FL, _, Ret, Name, Ps, _, _)) :- ccl_lang(cpp), ccl_std_at_least(20), atom(Name), \+ ck_library_fn(Name), is_list(Ps), ir_dep_file(FL, ir_vol_sig_warn(Ret, Ps)), fail.   % a volatile parameter and result (1.6.183, ir_vol_sig_warn/2)
 ir_item('$hdr_trial'(I)) :- !, ir_trial_keep(St), nb_setval('$ir_trial', yes), ( catch(\+ \+ ir_item(I), E, true) -> true ; true ), nb_setval('$ir_trial', no), ir_trial_back(St), ( nonvar(E), catch(dr_error_worded(E), _, fail), ( ir_rc_on ; ir_trial_says(E) ) -> ir_item_error(I, E) ; true ).   % an unused definition of the program's own header, lowered into nothing (1.6.196, ir_hdr_trials/4)
+ir_item(declaration(L, _, _, Vs)) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), ir_wx(wx_decl(L, Vs)), fail.   % the lists of its initializers (1.6.214)
 ir_item(declaration(L, register, _, Vs)) :- member(var(N0, T0, _), Vs), atom(N0), ccl_asm_of(T0, N0, _), !, ir_dep_file(L, forall(member(var(N, T, _), Vs), ir_greg_note(L, N, T))).
 ir_item('$gnu_folds'(Fs)) :- !, forall(member(X, Fs), ( X = f(F, L, N) -> ir_fold_warn(F, L, N) ; X = c(F, L, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_comma), F, L) ; X = k(F, L, K, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_cmp(K)), F, L) ; X = h(F, L, W, _, Sc) -> ( Sc = block(TL) -> ir_fold_note(fold_held(W, TL), F, L) ; ir_fold_note(fold_lead(file, W), F, L) ) ; X = l(F, L, deprecated(_, _, _), _, At), ir_dep_fn_line(At) -> true ; X = l(F, L, deprecated(DN, DM, at(DL, anon(DK, DKL), DW)), _, At) -> ir_dep_shown(anon(DK, DKL), DS), ( At == file -> ir_fold_note(fold_lead(file, deprecated(DN, DM, at(DL, DS, DW))), F, L) ; ir_fold_note(fold_now(deprecated(DN, DM, at(DL, DS, DW)), At), F, L) ) ; X = l(F, L, W, _, At) -> ( At == file -> ir_fold_note(fold_lead(file, W), F, L) ; ir_fold_note(fold_now(W, At), F, L) ) ; X = g(F, L, N, TL) -> ir_fold_note(fold_vla_fn(N, TL), F, L) ; X = w(F, L, W, K, Ns0) -> ( Ns0 = _-_ -> Ns = [] ; Ns = Ns0 ), ir_fold_note(fold_lead(file, say(W, K, Ns)), F, L) ; true )).   % C's bounds that fold and are no constant expression (1.6.183, below)
 ir_item(function(_, _, _, operator(Op), _, _, _)) :- !, ir_fail(operator(Op)).                     % C++: the class step's

@@ -97,3 +97,6 @@ wunused|l|wunused2.c|-Wall -Wextra -Wno-unused-parameter
 wunused|l|wunused2.c|-Weverything -Wno-everything -Wunused-variable
 wsign|l|wsign1.c|-Wall -Wextra
 wsign|l|wsign1.c|-Wsign-compare
+winit|l|winit1.c|-Wall -Wextra
+winit|l|winit1.c|-Wmissing-braces
+wself|l|wself1.c|-Wall

@@ -16,7 +16,7 @@
 
 wx_on(G) :- nb_current('$dr_wacts', As), As \== [], ( nb_current('$wx_memo', Ms) -> true ; Ms = [] ),
     ( memberchk(G-R, Ms) -> true ; foldl(dr_wact(G), As, s(ignored, false, false), s(Sv, _, _)), ( Sv == ignored -> R = no ; R = yes ), nb_setval('$wx_memo', [G-R|Ms]) ), R == yes.
-wx_groups(['unused-variable', 'unused-but-set-variable', 'unused-parameter', 'unused-but-set-parameter', 'unused-function', 'unused-label', 'unused-local-typedef', 'sign-compare', 'unused-but-set-global', 'unneeded-internal-declaration', 'unused-const-variable']).
+wx_groups(['missing-field-initializers', 'missing-braces', 'self-assign', 'char-subscripts', 'unused-variable', 'unused-but-set-variable', 'unused-parameter', 'unused-but-set-parameter', 'unused-function', 'unused-label', 'unused-local-typedef', 'sign-compare', 'unused-but-set-global', 'unneeded-internal-declaration', 'unused-const-variable']).
 %% ---- the attributes' lines of the program's text
 wx_note_attrs(Ts) :- ( nb_current('$ccl_file', F) -> true ; F = none ), ( nb_current('$ccl_unused_at', U0) -> true ; U0 = [] ), wx_attr_lines(Ts, F, U0, U), nb_setval('$ccl_unused_at', U).
 wx_attr_lines([], _, U, U).
@@ -144,3 +144,43 @@ wx_range_(bin('/', A, B), r(W, nn)) :- wx_range(A, r(W, nn)), wx_range(B, r(_, n
 wx_range_(bin('%', A, B), r(W, K)) :- wx_range(A, r(WA, K)), wx_range(B, r(WB, _)), W is min(WA, WB).
 wx_range_(paren(A), R) :- wx_range(A, R).
 wx_join(r(WA, KA), r(WB, KB), r(W, K)) :- W is max(WA, WB), ( KA == nn, KB == nn -> K = nn ; K = neg ).
+%% ---- AN ASSIGNMENT OF A NAME TO ITSELF (clang's DiagnoseSelfAssignment), `x = x', but of a volatile object, and AN INDEX OF
+%% THE TYPE char (CreateBuiltinArraySubscriptExpr), but a constant that is not negative
+wx_assign(N) :- wx_on('self-assign'), ccl_type_of(id(N), T), \+ ck_sub_term(volatile, T), !, ir_src_aka(id(N), T, S), atomic_list_concat(['explicitly assigning value of variable of type \'', S, '\' to itself'], W), ir_warn(say(W, ' [-Wself-assign]', [])).
+wx_index(A, B) :- wx_on('char-subscripts'), member(I, [A, B]), ccl_type_of(I, T0), ccl_unref(T0, T1), ccl_resolve_type(T1, base(_, [char])), \+ ( wx_const_val(I, V), V >= 0 ), ir_warn(say('array subscript is of type \'char\'', ' [-Wchar-subscripts]', [])).
+%% ---- AN INITIALIZER'S LISTS (clang's InitListChecker): a struct's list that ends before its members do is `missing field 'y' initializer', the
+%% first of them, at its closing brace -- none for `{0}' and `{}', for a list with a designator, for a union, an unnamed bit-field and an
+%% array of no bound --, and a subobject whose own list the program does not write `suggest braces around initialization of subobject' at
+%% its first item, but in `{0}' and where a struct's one member is that subobject. The tree's lists have no lines: they are walked beside
+%% the file's tokens, and a list whose braces a macro writes says nothing
+wx_decl(DL, Vs) :- ( wx_on('missing-field-initializers') ; wx_on('missing-braces') ), !, forall(( member(var(N, T, I), Vs), I = init(Is), Is \== [] ), ( wx_decl_toks(DL, N, Run) -> wx_list(T, Is, Run) ; true )).
+wx_decl(_, _).
+wx_decl_toks(DL, N, Run) :- nb_current('$ccl_src_file', F), ( nb_current('$ir_fn', D), D \== file, catch('$ir_hfile'(D, P), _, fail), atom(P) -> true ; P = F ), catch(dr_file_tokens(P, Ts), _, fail),
+    append(_, [tok(id, N, L)|R], Ts), integer(L), L >= DL, !, append(_, [tok(p, '=', _)|R1], R), !, R1 = [tok(p, '{', _)|_], Run = R1.
+%% ... an own list: its items beside theirs, its closing brace's line, whether it is `{0}'
+wx_list(T, Is, [tok(p, '{', _)|After]) :- dr_ex_items(After, 0, [], [], Its), length(Is, K), length(Its, K), wx_close(After, 0, CL), wx_pairs(Is, Its, Ps), ( Is = [item([], int(0))] -> Z = yes ; Z = no ), wx_fill(T, Ps, _, c(CL, Z), own), !.
+wx_list(_, _, _).
+wx_close([tok(p, '}', L)|_], 0, L) :- !.
+wx_close([T|Ts], D, L) :- dr_tok_depth(T, D, D1), wx_close(Ts, D1, L).
+wx_pairs([], [], []).
+wx_pairs([I|Is], [T|Ts], [I-T|Ps]) :- wx_pairs(Is, Ts, Ps).
+%% ... an object's subobjects out of the items: the array's elements up to its bound, the struct's members, the union's first
+wx_fill(T, Ps0, Ps, C, How) :- ccl_resolve_type(T, R),
+    (   R = arr(N0, E) -> ( N0 \== none, catch(ccl_const_eval(N0, N), _, fail), integer(N) -> true ; N = -1 ), wx_elems(N, E, Ps0, Ps, C)
+    ;   wx_members(R, K, Ms), ( K == union -> ( Ms = [M|_] -> Ms1 = [M] ; Ms1 = [] ) ; Ms1 = Ms ), ( Ms = [_] -> One = yes ; One = no ), wx_fields(Ms1, One, K, Ps0, Ps, C, How) ).
+wx_members(R, K, Ms) :- R = base(_, [S]), compound(S), S =.. [K, _, Ms0], memberchk(K, [struct, union]), is_list(Ms0), findall(m(N, MT), ( member(member(MT, N, W), Ms0), \+ ( W \== none, N == anon ) ), Ms).
+wx_elems(_, _, [], [], _) :- !.
+wx_elems(0, _, Ps, Ps, _) :- !.
+wx_elems(N, E, [item(Ds, V)-Tk|Ps0], Ps, C) :- ( Ds = [] -> wx_sub(E, no, [item(Ds, V)-Tk|Ps0], Ps1, C) ; Ds = [index(_)] -> wx_sub(E, no, [item([], V)-Tk|Ps0], Ps1, C) ; Ps1 = Ps0 ), N1 is N - 1, wx_elems(N1, E, Ps1, Ps, C).
+wx_fields(Ms, _, K, [], [], c(CL, Z), _) :- !, ( K == struct, Z == no, member(m(N, T), Ms), \+ ( catch(ccl_resolve_type(T, arr(none, _)), _, fail) ) -> ( atom(N), N \== anon, wx_on('missing-field-initializers') -> wx_say(CL, 'missing-field-initializers', ['missing field \'', N, '\' initializer']) ; true ) ; true ).
+wx_fields([], _, _, Ps, Ps, _, _) :- !.
+wx_fields(_, _, _, [item([_|_], _)-_|_], [], _, _) :- !.   % a designator: the list says no field missing in C
+wx_fields([m(_, T)|Ms], One, K, Ps0, Ps, C, How) :- wx_sub(T, One, Ps0, Ps1, C), wx_fields_on(Ms, One, K, Ps1, Ps, C, How).
+wx_fields_on([], _, _, Ps, Ps, _, _) :- !.
+wx_fields_on(Ms, One, K, Ps0, Ps, C, How) :- wx_fields(Ms, One, K, Ps0, Ps, C, How).
+%% ... one subobject: a braced list is its own, a value of its type or a string fills it, and else the items that follow are its subobjects'
+wx_sub(T, One, [item(_, V)-Tk|Ps0], Ps, C) :-
+    (   V = init(Is) -> ( append(_, [tok(p, '{', BL)|R], Tk) -> ( Is == [] -> true ; wx_list(T, Is, [tok(p, '{', BL)|R]) ) ; true ), Ps = Ps0
+    ;   ccl_resolve_type(T, R), ( R = arr(_, _) ; wx_members(R, _, _) ), \+ ( V = str(_), R = arr(_, _) ), \+ V = wstr(_), \+ ( catch(ccl_type_of(V, VT0), _, fail), VT0 \== unknown, ccl_resolve_type(VT0, VR), wx_members(VR, _, _) )
+    ->  C = c(CL, Z), wx_fill(T, [item([], V)-Tk|Ps0], Ps, c(CL, Z), elided), ( Z == no, One == no, wx_on('missing-braces'), Tk = [tok(_, _, L)|_] -> wx_say(L, 'missing-braces', ['suggest braces around initialization of subobject']) ; true )
+    ;   Ps = Ps0 ).
