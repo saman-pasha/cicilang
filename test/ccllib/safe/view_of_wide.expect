@@ -1,1 +1,1 @@
-a basic_string_view's element is char: the other character types wait
+a basic_string_view's element is char, wchar_t, char8_t, char16_t or char32_t

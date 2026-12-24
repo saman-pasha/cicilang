@@ -532,6 +532,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.213 | the chain over 1.6.210 is GREEN but for its flow gate, which runs over this commit; cocolog 4.8.0 and ZiguratIP 1.2.4, the latest masters | GREEN over 1.6.210 on cocolog 4.2.1: cross 400, the Mac's gate here 53, C++ 2462, ccllib 806, the library read 24; GREEN over this commit on 4.8.0: toolchain 17, reader 193, compile 749, objects 29, proof; the flow gate runs |
 | 1.6.214 | cocolog 4.9.0, which a Mac compiles again, for the mac job; the flow gate over 1.6.213 is GREEN, and the areas' work goes on | GREEN over 1.6.213 on cocolog 4.8.0: the flow gate, 63 checks, 0 findings, in 1564 s; GREEN over this commit on 4.9.0: toolchain 17, reader 193, objects 29, proof |
 | 1.6.215 | a stage of the whole Not done list (areas B, C, D, F, H, K), saved while the work goes on, each change named in its entry | over the merged tree the 549 lines of area D's list held to clang 23's own words and runs, one of them not clang's yet (classconst3.cpp, a class template's array bound by its own constant object); area F's lines that differed asked again, none differs; the old fixtures' words, 2,755 files over the first merge and 450 more by chance after the mends, none that was clang's lost but one note too many (nullfor_tmplint.cpp); THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.216 | a stage of the whole Not done list (areas C, K), saved while the work goes on, each change named in its entry | the lists of areas C and K over the merged trunk (769 lines, eight of area K's not clang's yet) and a sample of 250 of the old fixtures, C and C++, none worse than before and fifteen clang's now; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -40839,3 +40840,66 @@ static function declared again and a written `(float)2.0' in a bound; an overloa
 to a class declared alone in a candidate's note. Two files defined a cpp_enum_folded/2 each, with two meanings: the
 areas' tool asks, before each push, for a predicate that a clause calls and no file defines, and for one that two files
 define.
+
+## 1.6.216 — the Not done list, a stage
+
+**1.6.216: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what areas C, K gave:
+
+1. area K: the words that no group of -Wall turns on, in C: -Wshadow, -Wimplicit-fallthrough, the prototypes', the
+   switches', the casts' and -Wundef
+2. area K: -fsanitize=undefined written into the IR with clang's runtime, leak and safe-stack; a function type's array
+   parameter is a pointer; the order of a function's last words
+3. area K: C++'s unused names, captures, private fields, functions and a constructor's order of initializers (in part)
+4. area K: a written (float) cast's fold beside a suffix's literal, two predicates' names apart
+5. area K: C++'s -Wall and -Wextra over a template's own text and its instances, structured bindings, this's capture, a
+   member's written type; instances' words before those that they ask; attributes and braces of a binding;
+   cpp_dmi_members, lost by a merge
+6. area K: the rest of C's own -Wall groups in C++, -Wvexing-parse, a defaulted default constructor beside others is a
+   candidate, a class's nested template's braces and an anonymous union's designator (the trunk's)
+7. area K: C++'s class words, moves, casts, tags and loops under their flags; a range-for's auto keeps its const and
+   drops the element's; std::move of a temporary for a by-value parameter
+8. area K: clang's blocks, -fblocks and Apple's targets, by the Block ABI, and __has_feature(blocks); C++'s extern
+   object whose one use is a constant's address declared; a function's name by its own type in the sites' words
+9. area K: C++'s -Wshadow by the source's scopes, the captures of a lambda and the constructor's parameters; the
+   lambdas' marks and the timed words of a unit with an error
+10. area K: C's -Wconversion and -Wdouble-promotion by the range of the value; the rules' text; an area C's split of
+    cpp_item/2's clauses put back
+11. area K: complex values and literals past 60 bits under -Wconversion; GNU's complex integer compared with itself
+12. area K: the waiting words of a unit with an error where a flag asks them alone
+13. area C: a reference to a base at an offset and back from it, a downcast to a reference, reinterpret_cast; a
+    defaulted default constructor beside others, inherited constructors, a class's own templates, a generic lambda among
+    overloads, the program's name anon
+14. area C: a template's instance as a candidate's parameter in its notes
+15. area K: -Wconversion in C++, -Wzero-as-null-pointer-constant, -Wextra-semi and -Warray-parameter
+16. area K: FreeBSD's and NetBSD's targets
+17. area K: a reference written through and C++'s class assigned are used
+18. area K: libc++'s forms over a block's type
+19. area C: a conversion to a base asks its access and that it is one, a name that several bases declare, inherited
+    constructors' notes
+20. area K: a capture that no evaluated operand names, a local that a lambda's sizeof names, a 64-bit type's ends in a
+    comparison
+21. area C: a base reference's fixture
+22. area K: a local that a lambda's sizeof names alone, in its fixture
+23. area C: a statement expression that ends in a cast to a reference
+24. area K: a class's made value fills an element whole
+25. area K: -Wdeprecated-copy of -Wextra
+26. area C: a range-for's auto over an array of objects, an instance's friend after the classes that asked for it, an
+    unnamed bit-field in a list, returned records of static values, an abstract class's virtual base
+27. area K: an enumeration's promotion to a long, a base's name as its scope writes it
+28. area K: the comparisons of one full expression in clang's order
+29. area K: -Wvla-cxx-extension of -Wall in C++
+30. area K: two bounds of two names in the fixture
+31. area K: area C's place of an ambiguous member under a name of its own, cpp_sliced/3's clauses together
+
+What was seen of it: the lists of areas C and K over the merged trunk (769 lines, eight of area K's not clang's yet) and
+a sample of 250 of the old fixtures, C and C++, none worse than before and fifteen clang's now. No gate, no broken copy
+and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+What the stage leaves in area K's own list: eight lines that are not clang's -- five refusals of C++'s blocks whose
+.expect holds the count line that the lists' gate never keeps, two of -fsanitize='s words under the driver's own name,
+and -Wfloat-conversion of a do's floating condition --, mended in the next stage.

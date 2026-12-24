@@ -551,11 +551,11 @@ op_refused(F, L, M) :- c(F, P), catch(cicilang_ast(P, _), error(macro_error(M0, 
 refusal_at(F, L, M) :- c(F, P), catch(cicilang_ast(P, _), error(refusal(M0, here(P, L0)), _), true), L0 == L, M0 == M.
 k140 :- check('an instance\'s operator is refused at its line by name: one its type macro does not define, an rvalue where its address goes, an operand of another type, no instance on the left, >> into no lvalue, a type whose word names no function',
     ( op_refused('op_undefined.c', 5, 'the operator * of pt_double is not defined: its type macro defines no pt_double_mul'),
-      op_refused('op_rvalue.c', 6, 'the operator == of pt_double takes the address of its operand, which is no lvalue: name it first'),
+      op_refused('op_rvalue.c', 6, 'the operator ++ of tally_int takes the address of its operand, which is no lvalue: name it first'),
       op_refused('op_type.c', 6, 'the operator == of pt_double takes an object of pt_double, which its operand is not'),
       op_refused('op_left.c', 5, 'the operator + of pt_double takes the object on its left: its type macro defines no pt_double_radd_int'),
       op_refused('op_shr.c', 9, 'the operator >> of tbuf_char reads into its right operand, which is no lvalue'),
-      op_refused('op_word.c', 9, 'the operator << of tbuf_char is not defined: its type macro defines no tbuf_char_shl_float') )).
+      op_refused('op_word.c', 9, 'the operator << of tbuf_char is not defined: its type macro defines no tbuf_char_shl_ptr_int') )).
 
 %% THE PROGRAM'S OWN HEADER IN C++ (0.268): test/cpp/run/hdrmacro.cpp over hdrmacro.h, read raw whole before, and
 %% hdrmacro2.h, which reads only through the preprocessor and was read flattened

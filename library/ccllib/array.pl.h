@@ -3,4 +3,5 @@
 #ifndef _CICILANG_CCLLIB_ARRAY_PL_H
 #define _CICILANG_CCLLIB_ARRAY_PL_H
 #include <stdlib.h>
+#include <reverse_iterator.pl>
 #endif

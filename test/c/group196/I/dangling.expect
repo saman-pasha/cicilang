@@ -1,0 +1,2 @@
+dangling.c:4: error: the value borrows a temporary object, which ends with this expression: name the object first
+dangling.c:4: note: expanded from macro 'basic_string' on char
