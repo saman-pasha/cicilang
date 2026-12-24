@@ -1409,6 +1409,9 @@ ck_returns_static(Ps, Es, Vs, B) :-
     nb_setval('$ck_statics', S0), ccl_scope_pop, R == yes.
 ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value(E) ), _, fail), !.
 ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)
+%% ... and a list whose aggregate is made member by member, the desugaring's temporary (1.6.214): each member given static storage, a null or a number, each constructor
+%% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
+ck_return_static(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every
@@ -1420,6 +1423,12 @@ ck_static_filled(L, B) :-
     catch(ck_carries_type(T), _, fail), ck_static_items(Items), !.
 ck_static_items([]).
 ck_static_items([item(_, V)|Is]) :- ( V = init(Js) -> ck_static_items(Js) ; ck_number_read(V) -> true ; ck_static_leaf(V) ), ck_static_items(Is).
+ck_static_part(declaration(_, _, _, [var(N, _, none)]), N).
+ck_static_part(expr(_, assign('=', L, V)), N) :- ck_static_part_of(L, N), ck_static_leaf(V).
+ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, R), ccl_is_arith(R) )).
+ck_static_part_of(id(N), N) :- !.
+ck_static_part_of(member(E, _), N) :- !, ck_static_part_of(E, N).
+ck_static_part_of(deref(E), N) :- ck_strip_casts(E, addr(E1)), ck_static_part_of(E1, N).
 ck_static_leaf(V) :- ck_return_static(V), !.
 ck_static_leaf(V) :- catch(ccl_type_of(V, T), _, fail), T \== unknown, \+ catch(ck_carries_type(T), _, fail).
 %% A POINTER READ OUT OF A PLAIN SLOT OF THE PROGRAM'S OWN GLOBAL OBJECT IS STATIC STORAGE (1.6.31): `names[1]' over `static

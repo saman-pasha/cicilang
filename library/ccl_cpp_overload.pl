@@ -421,13 +421,15 @@ cpp_implicit_assign_(C, Kind, Name) :- '$cpp_implicit_assign'(C, Kind, Name), !.
 cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), \+ cpp_written_copy_assign(C),
     \+ cpp_holds_owners(base([], [typedef(C)])),
     ( Kind == copy -> PT = ref([const], base([], [typedef(C)])) ; PT = rref([], base([], [typedef(C)])) ),
-    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, '$src', Src) ; cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ) ), BStmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
-    findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id('$src'), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts),
+    cpp_assign_part_stmts(C, Base, Data, Kind, '$src', Stmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
     Ps = [param(PT, '$src')], M = method(0, [], ref([], base([], [typedef(C)])), operator('='), Ps, false, block(Stmts0)), append(Stmts, [return(0, deref(id(this)))], Stmts0),
     cpp_mangle(C, operator('='), Ps, Name),
     assertz('$cpp_implicit_assign'(C, Kind, Name)), cpp_trace(implicit_assign(C, Kind)),
     ( cpp_lib_class(C) -> Lib = yes ; Lib = no ),
     \+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))), cpp_add_instance_items(Fns) )).
+cpp_assign_part_stmts(C, Base, Data, Kind, S, Stmts) :-
+    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, S, Src) ; cpp_memberwise_base_src(C, BC, Kind, S, member(id(S), BN), Src) ) ), BStmts),
+    findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id(S), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts).
 %% AN ARRAY MEMBER IS ASSIGNED ELEMENT BY ELEMENT (1.6.196; [class.copy.assign]/12: "if the member is an array, each element is
 %% assigned, in the manner appropriate to the element type"), its bytes where the element's assignment is trivial: `struct P { M arr[2]; };'
 %% copied the bytes whatever M's operator= does, and with a destructor `p = q' was `array type 'M[2]' is not assignable'
@@ -836,6 +838,9 @@ cpp_aggregate_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor
 %% y; }' with `Y(int j) : v(j * 10)' stored the 2 into y's bytes, a SILENT WRONG ANSWER, and an empty Y was `excess elements
 %% in struct initializer'. A temporary's road asked this already (cpp_temporary/4)
 cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_elem_class(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_dtor(MC, _) -> true ; cpp_agg_member_constructs(MC) ), !.   % at any depth, and one that is destroyed (1.6.196)
+%% ... and an aggregate over a base that constructs, whose own default constructor that base's lack of one deletes (1.6.214; [dcl.init.aggr]/5): `L l{ 5 };' of `struct L : A { int k = 9; };'
+%% over `A(int)' was no class to make, and its default member initializers were not run, k zero, a wrong value with no word
+cpp_agg_member_constructs(C) :- nb_getval('$cpp_in_lib', no), atom(C), cpp_aggregate_class(C), catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_has_ctors(B), cpp_no_default_ctor(B), !.
 %% an array's element that its initializer makes: a class with constructors, one with a destructor, and an aggregate that holds a member which
 %% constructs (1.6.196): `A a[2] = {{5}, {"z"}};' over `struct A { W w; int k = 4; };' and a W of `W(long)' and `W(const char *)' took the items' bytes --
 %% W's constructor never run, the literal's address in the long, k zero -- with no word

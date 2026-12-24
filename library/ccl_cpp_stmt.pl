@@ -353,6 +353,9 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C0), cpp_has_ctors(C0), cpp_il_braced(C0, Items, ET0), !,   % `return {"a", "b"}' of a vector<string>: the initializer_list constructor FIRST ([over.match.list]; 0.117), the list one argument
     cpp_init_list(Ctx, ET0, Items, IL0), cpp_temporary(Ret, C0, [IL0], E0), cpp_temp_elide(E0, E2).
+cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, nb_getval('$cpp_in_lib', no), cpp_class_of_type(Ret, C), \+ cpp_has_ctors(C),
+    catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_has_ctors(B), cpp_agg_member_constructs(C), !,   % ... of an aggregate over a base that constructs: a declaration's own road (1.6.214), its default member initializers run
+    cpp_type(Ret, T), ccl_gensym('$tmp', Tmp), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Tmp, T, init(Items))]), expr(L, id(Tmp))]), block(Ss)), cpp_temp_elide(stmt_expr(block(Ss)), E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
     findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_temporary(Ret, C, Vs, E0)
@@ -918,6 +921,7 @@ cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A 
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 cpp_stmts(_, [], []).
+cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B, Data, _, _, _)), cpp_assign_part_stmts(Ctx, B, Data, K, S, As), append(As, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).   % an assignment defaulted out of its class (1.6.214, cpp_ool_defaults/2)
 %% A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME ([basic.lookup.unqual]/1, the innermost scope that has the name; 1.6.204):
 %% `void swap(T &o) { using std::swap; swap(b, o.b); }', the usual way to write a class's swap, was `too many arguments to function call,
 %% expected single argument 'o'', the member called. The name stands in the block's frame, `$use'(N), so it goes with the block and no

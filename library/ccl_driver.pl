@@ -2756,7 +2756,7 @@ dr_diag(F, not_lowered(neg_array(N)), where(_, line(L))) :- !, dr_error(F, L, ['
 dr_diag(F, not_lowered(typedef(Nm)), where(_, line(L0))) :- atom(Nm), catch('$cpp_inst_fault'(Nm, error(not_lowered(W), where(_, line(L1)))), _, fail), !,   % A USE THAT ASKS COMPLETE AN INSTANCE WHOSE BODY WAS REFUSED where a pointer named it says the refusal (1.6.172, cpp_type_named/2), at the template's member's line where the desugaring found it
     ( catch('$cpp_inst_fault_at'(Nm), _, fail), integer(L1), L1 > 0 -> L = L1 ; L = L0 ), dr_diag(F, not_lowered(W), where(file, line(L))).
 dr_diag(F, not_lowered(deleted_call(K, N, Why)), where(_, line(L))) :- !, dr_deleted_text(K, N, T0),   % A CALL OF A DELETED FUNCTION (0.257), in clang's words, its reason after
-    ( Why == none -> T = T0 ; atomic_list_concat([T0, ': ', Why], T) ), dr_error(F, L, [T]).
+    ( Why == none -> T = T0 ; atomic_list_concat([T0, ': ', Why], T) ), dr_error(F, L, [T]), ( catch(dr_gone_notes(K, F, N, Ns), _, fail) -> forall(member(n(NL, Nt), Ns), dr_note_line(F, NL, Nt)) ; true ).
 dr_diag(F, not_lowered(not_constant_init), where(_, line(L))) :- !, dr_error(F, L, ['initializer element is not a compile-time constant']).   % C's static object (1.6.105, ir_gconst/3)
 dr_diag(F, not_lowered(no_conversion(From, To)), where(_, line(L))) :- !, dr_error(F, L, ['no conversion from ''', From, ''' to ''', To, '''']).   % A RECORD WHERE ANOTHER TYPE IS NEEDED (0.286, ir_no_conversion/2): the program's error, no form that is not done
 dr_diag(F, not_lowered(jump_bypass(goto)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from this goto statement to its label']).   % a jump over a cleanup's or a destructor's scope (1.6.25)
@@ -5197,6 +5197,52 @@ dr_eval_args([P|Ps], [A|As], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _)
 %% a base as its class's head writes it (1.6.214): with no scope that the class stands in itself, `struct n::RR -> R1 -> B'
 dr_base_spelled(X, Y, S) :- dr_class_spelled(Y, YS), dr_after_scope(YS, L), ( L \== YS, sub_atom(YS, 0, B, A, _), atom_length(L, A), !, sub_atom(YS, 0, B, _, Pre), dr_class_spelled(X, XS), sub_atom(XS, 0, _, _, Pre) -> S = L ; S = YS ).
 dr_after_scope(A, L) :- ( sub_atom(A, B0, 1, _, '<') -> true ; atom_length(A, B0) ), findall(B, ( sub_atom(A, B, 2, _, '::'), B < B0 ), Bs), ( last(Bs, BL) -> B1 is BL + 2, sub_atom(A, B1, _, 0, L) ; L = A ).
+%% WHY A CLASS HAS NO DEFAULT CONSTRUCTOR (1.6.214; Sema::ShouldDeleteSpecialMember), clang++'s notes of `call to implicitly-deleted default constructor of 'G'': the first base or
+%% field that deletes it, at the base's place or the field's -- `base class 'A' has no default constructor', `has a deleted default constructor' with what deletes that one in its turn,
+%% `has a deleted destructor', a const or a reference field that `would not be initialized' -- and where the class writes it `= default', that place first
+dr_gone_notes(implicit_default, F, S, Ns) :- !, dr_gone_class(S, C), ( atom(C), catch('$cpp_default_ctor'(C), _, fail), dr_defaulted_line(F, C, DL) -> Ns = [n(DL, ['explicitly defaulted function was implicitly deleted here'])|Ns1] ; Ns = Ns1 ), dr_gone_part(F, C, 'default constructor of \'', Ns1).
+%% ... of a copy and a copy assignment that a part deletes, or a move that the class declares; and of a deleted constructor and operator= called, where each is written deleted
+dr_gone_notes(implicit_copy, F, C, Ns) :- !, dr_copy_gone(F, C, copy, Ns).
+dr_gone_notes(implicit_assign, F, C, Ns) :- !, dr_copy_gone(F, C, assign, Ns).
+dr_gone_notes(ctor, F, C, [n(L, ['\'', S, '\' has been explicitly marked deleted here'])]) :- dr_class_body(F, C, _, N, R), findall(L0, dr_ctor_deleted_at(R, N, L0), [L]), dr_class_spelled(C, S).
+dr_copy_words(copy, 'copy constructor', copy_ctor).
+dr_copy_words(assign, 'copy assignment operator', copy_assign).
+dr_copy_there(copy, C) :- cpp_special_there(C, copy).
+dr_copy_there(assign, C) :- cpp_assign_special(C, copy).
+dr_copy_gone(F, C, K, [n(L, [Wd, ' is implicitly deleted because \'', S, '\' has a user-declared move ', M])]) :- dr_copy_words(K, Wd, CK), \+ cpp_sdecl(C, CK, _), member(MK-M, [move_ctor-constructor, move_assign-'assignment operator']), cpp_sdecl(C, MK, _), !,
+    dr_class_spelled(C, S), dr_special_line(F, C, MK, L).
+dr_copy_gone(F, C, K, [n(L, Nt)|Ns]) :- dr_copy_words(K, Wd, _), dr_class_spelled(C, S), atomic_list_concat([Wd, ' of \'', S, '\' is implicitly deleted because '], H), cpp_class_l(C, cls(_, Data, _, _, _)), ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ),
+    (   member(B, Bs), atom(B), \+ dr_copy_there(K, B) -> dr_base_spec(F, C, B, L, _), dr_class_spelled(B, BS), Nt = [H, 'base class \'', BS, '\' has a deleted ', Wd], dr_copy_why(F, B, K, Ns)
+    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), dr_copy_part(K, MT, W), !, dr_member_line(F, C, N, L),
+        (   W = class(PC) -> Nt = [H, 'field \'', N, '\' has a deleted ', Wd], dr_copy_why(F, PC, K, Ns)
+        ;   ir_type_aka(MT, TS), Nt = [H, 'field \'', N, '\' is of ', W, ' type \'', TS, '\''], Ns = [] ) ), !.
+dr_copy_part(K, MT, W) :- catch(ccl_resolve_type(MT, R0), _, fail), ( R0 = arr(_, E) -> ccl_resolve_type(E, R) ; R = R0 ),
+    ( cpp_class_of_type(R, PC) -> \+ dr_copy_there(K, PC), W = class(PC) ; K == assign, ( R = ref(_, _) ; R = rref(_, _) ) -> W = reference ; K == copy, R = rref(_, _) -> W = 'rvalue reference' ; K == assign, ( R = base(Q, _) ; R = ptr(Q, _) ), memberchk(const, Q) -> W = 'const-qualified' ).
+dr_copy_why(F, C, K, Ns) :- dr_copy_words(K, _, CK), ( cpp_sdecl(C, CK, delete) -> ( K == copy -> dr_class_spelled(C, S) ; S = 'operator=' ), ( dr_special_line(F, C, CK, L) -> Ns = [n(L, ['\'', S, '\' has been explicitly marked deleted here'])] ; Ns = [] ) ; dr_copy_gone(F, C, K, Ns) -> true ; Ns = [] ).
+%% where a class writes its copy or its move, by the parameter's `&' or `&&'
+dr_special_line(F, C, K, L) :- dr_class_body(F, C, _, N, R), findall(L0-P, ( ( memberchk(K, [copy_ctor, move_ctor]) -> append(_, [tok(id, N, L0), tok(p, '(', _)|R1], R) ; append(_, [tok(kw, operator, L0), tok(p, '=', _), tok(p, '(', _)|R1], R) ), once(append(P, [tok(p, ')', _)|_], R1)) ), LPs), member(L-P1, LPs), dr_special_param(P1, K), !.
+dr_special_param(P, K) :- \+ memberchk(tok(p, ',', _), P), ( memberchk(K, [move_ctor, move_assign]) -> memberchk(tok(p, '&&', _), P) ; memberchk(tok(p, '&', _), P) ).
+dr_ctor_deleted_at(R, C, L) :- append(_, [tok(id, C, L), tok(p, '(', _)|R1], R), once(( append(H, [tok(p, '=', _), tok(kw, delete, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ) )).
+dr_gone_class(S, C) :- catch('$cpp_cls'(C, _), _, fail), atom(C), \+ catch('$cpp_lib'(C), _, fail), dr_class_spelled(C, S), !.
+dr_gone_class(S, struct(S, Ms)) :- atom(S), ccl_tag(S, Ms), is_list(Ms).
+dr_gone_part(F, C, Hd, [n(L, Nt)|Ns]) :-
+    (   C = struct(S, Ms) -> member(member(MT, N, _), Ms), atom(N), \+ memberchk(default_init(N, _), Ms), cpp_part_default_gone(MT, N, W), !
+    ;   cpp_default_gone(C, W), dr_class_spelled(C, S), cpp_class(C, cls(_, Data, _, _, _, _)), ( arg(1, W, N), member(member(MT, N, _), Data) -> true ; MT = none ) ),
+    ( C = struct(X, _) -> true ; X = C ), atomic_list_concat([Hd, S, '\' is implicitly deleted because '], H),
+    (   W = base(B) -> dr_base_spec(F, X, B, L, _), dr_class_spelled(B, BS), dr_gone_reason(F, B, R, Ns), Nt = [H, 'base class \'', BS, '\' ', R]
+    ;   dr_member_line(F, X, N, L),
+        (   W = const(_), \+ ( cpp_part_class(MT, PC0), cpp_default_fault(PC0, _) ) -> ir_type_aka(MT, TS), Nt = [H, 'field \'', N, '\' of const-qualified type \'', TS, '\' would not be initialized'], Ns = []
+        ;   W = ref(_) -> ir_type_aka(MT, TS), Nt = [H, 'field \'', N, '\' of reference type \'', TS, '\' would not be initialized'], Ns = []
+        ;   ( cpp_part_class(MT, PC) -> true ; cpp_part_struct(MT, PMs), dr_part_tag(MT, PS), PC = struct(PS, PMs) ), dr_gone_reason(F, PC, R, Ns), Nt = [H, 'field \'', N, '\' ', R] ) ), !.
+dr_part_tag(MT, S) :- ccl_resolve_type(MT, R0), ( R0 = arr(_, E) -> ccl_resolve_type(E, R) ; R = R0 ), R = base(_, Ss), member(struct(S, _), Ss), !.
+dr_gone_reason(F, struct(S, Ms), 'has a deleted default constructor', Ns) :- !, dr_gone_part(F, struct(S, Ms), 'default constructor of \'', Ns).
+dr_gone_reason(F, B, R, Ns) :- cpp_default_fault(B, W), !,
+    (   W == none -> R = 'has no default constructor', Ns = []
+    ;   R = 'has a deleted default constructor', ( W = deleted(_) -> dr_class_spelled(B, S), ( dr_deleted_line(F, B, L) -> Ns = [n(L, ['\'', S, '\' has been explicitly marked deleted here'])] ; Ns = [] ) ; dr_gone_part(F, B, 'default constructor of \'', Ns) -> true ; Ns = [] ) ).
+dr_gone_reason(F, B, 'has a deleted destructor', Ns) :- ( dr_member_spec(F, B, '$dtor', _, L, _), dr_class_spelled(B, S) -> Ns = [n(L, ['\'~', S, '\' has been explicitly marked deleted here'])] ; Ns = [] ).
+dr_deleted_line(F, B, L) :- dr_class_body(F, B, _, C, R), dr_ctor_ends(R, C, delete, L).
+dr_defaulted_line(F, B, L) :- dr_class_body(F, B, _, C, R), dr_ctor_ends(R, C, default, L).
+dr_ctor_ends(R, C, W, L) :- append(_, [tok(id, C, L), tok(p, '(', _), tok(p, ')', _)|R1], R), append(H, [tok(p, '=', _), tok(kw, W, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ), !.
 %% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
 dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
 dr_class_body(F, X, K, C, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),

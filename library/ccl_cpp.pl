@@ -93,7 +93,7 @@
 :- use_module(library(ccl_cpp_lambda)).
 :- use_module(library(ccl_cpp_concept)).
 
-ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_friend_decls(Units0s, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_units(Units2, Units9), cpp_late_end, cpp_slk_units(Units9, Units) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2).   % ... and each template's own text, for its words (1.6.196)
 %% A NAME THAT NOTHING DECLARES IN A TEMPLATE IS THE DEFINITION'S ERROR, WHETHER AN INSTANCE IS MADE OR NOT (1.6.196;
 %% [temp.res.general]/6 and /8, two-phase lookup): `template <class T> int t() { return nope; }' was taken, the instances' bodies alone
@@ -1577,6 +1577,27 @@ cpp_explicit_mt_deduced(L, C, M, R0, Ps0, _) :-
 cpp_explicit_member(method(_, _, _, _, _, _, B)) :- B = block(_).
 cpp_explicit_member(ctor(_, _, _, _, B)) :- B = block(_).
 cpp_explicit_member(dtor(_, _, B)) :- B = block(_).
+%% A SPECIAL MEMBER DEFAULTED OUT OF ITS CLASS ([dcl.fct.def.default]/1, /5; 1.6.214): `T::T() = default;', `T::~T() = default;' -- a pointer to an implementation's class --, `T::T(const
+%% T &) = default;' and `T &T::operator=(T &&) = default;' define the member that the class declares, one the program provides: an empty body for the default constructor and the
+%% destructor, the memberwise initializers (cpp_ctor_body/7's marker) and the memberwise assignment ('$memberwise_assign'(Source, Kind), cpp_stmts/3) for a copy and a move; a class
+%% template's too. Each was `not lowered yet: phase(desugaring)', a valid program refused
+cpp_ool_defaults([], []).
+cpp_ool_defaults([unit(Is)|Us], [unit(Js)|Vs]) :- !, cpp_ood_items(Is, Js), cpp_ool_defaults(Us, Vs).
+cpp_ool_defaults([U|Us], [U|Vs]) :- cpp_ool_defaults(Us, Vs).
+cpp_ood_items([], []).
+cpp_ood_items([I|Is], [J|Js]) :- ( cpp_ood_item(I, J0) -> J = J0 ; J = I ), cpp_ood_items(Is, Js).
+cpp_ood_item(namespace(L, N, Is), namespace(L, N, Js)) :- is_list(Is), cpp_ood_items(Is, Js).
+cpp_ood_item(extern_c(L, Is), extern_c(L, Js)) :- is_list(Is), cpp_ood_items(Is, Js).
+cpp_ood_item(include(A, B, file(F, raw, unit(Is))), include(A, B, file(F, raw, unit(Js)))) :- is_list(Is), cpp_ood_items(Is, Js).
+cpp_ood_item(template(L, TPs, I), template(L, TPs, J)) :- cpp_ood_item(I, J).
+cpp_ood_item(ctor_def(L, C, Qs, [], [], default), ctor_def(L, C, Qs, [], [], block([]))).
+cpp_ood_item(ctor_def(L, C, Qs, [P], [], default), ctor_def(L, C, Qs, [param(T, S)], memberwise(S, K), block([]))) :- ( P = param(T, S0) ; P = param(T, S0, _) ), cpp_ood_param(T, K), ( S0 == anon -> S = '$src' ; S = S0 ).
+cpp_ood_item(dtor_def(L, C, Qs, default), dtor_def(L, C, Qs, block([]))).
+cpp_ood_item(function(L, Sto, R, scoped(P, operator('=')), [Q], V, default), function(L, Sto, R, scoped(P, operator('=')), [param(T, S)], V, block(['$memberwise_assign'(S, K), return(L, deref(id(this)))]))) :-
+    ( Q = param(T, S0) ; Q = param(T, S0, _) ), cpp_ood_param(T, K), ( S0 == anon -> S = '$src' ; S = S0 ).
+cpp_ood_item(declaration(L, Sto, _, [var(scoped(P, operator('=')), fn(R, Ps, V), default)]), J) :- cpp_ood_item(function(L, Sto, R, scoped(P, operator('=')), Ps, V, default), J).   % (the read's form of it)
+cpp_ood_param(ref(_, _), copy).
+cpp_ood_param(rref(_, _), move).
 %% A FRIEND DECLARED ONLY IN ITS CLASS IS A FUNCTION OF THE CLASS'S NAMESPACE (1.6.148; [class.friend]/7, [namespace.memdef]/3): `struct H {
 %% friend int peek(const H &); };' declares `peek', which a call finds by its argument; the friend was split out of the class and
 %% nothing declared it, so a unit that only declares it called no function (clang++'s `_Z4peekRK1H' of another unit) and a call
