@@ -481,11 +481,12 @@ cpp_ref_typed(T) :- ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, [typedef(_)])
 %% c:', `static_assert(c == 5)' and `A<c>' over the function's `const int c = 5;' read the constant, no member of the closure; each was
 %% refused, `variable-sized object may not be initialized', `case value is not a constant expression'
 cpp_lambda_const_places(Ps, Body, Captures, B0, B) :- cpp_lambda_free(Ps, Body, Names), nb_getval('$ccl_scope', Fs),
-    findall(N-X, ( member(N, Names), memberchk(N-How, Captures), ( How = val(_) ; How = ref(_) ), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$cv'(N), V), integer(V), ccl_fr_in(F, N, T), ( catch(ccl_resolve_type(T, base(_, [int])), _, fail) -> X = int(V) ; X = cast(T, int(V)) ) ), NVs),
+    findall(N-X, ( member(N, Names), ( memberchk(N-How, Captures) -> ( How = val(_) ; How = ref(_) ) ; true ), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$cv'(N), V), integer(V), ccl_fr_in(F, N, T), ( catch(ccl_resolve_type(T, base(_, [int])), _, fail) -> X = int(V) ; X = cast(T, int(V)) ) ), NVs),
     ( NVs == [] -> B = B0 ; cpp_const_places(B0, NVs, B) ).
 cpp_const_places(T, _, T) :- \+ compound(T), !.
 cpp_const_places(arr(N, T0), Vs, arr(M, T)) :- !, cpp_const_place(N, Vs, M), cpp_const_places(T0, Vs, T).
 cpp_const_places(case(L, E0, S0), Vs, case(L, E, S)) :- !, cpp_const_place(E0, Vs, E), cpp_const_places(S0, Vs, S).
+cpp_const_places(enumerator(A, E0), Vs, enumerator(A, E)) :- !, cpp_const_place(E0, Vs, E).   % (1.6.214): `[&] { enum { Q = c }; return (int) Q; }' was 0
 cpp_const_places(static_assert(L, E0, M), Vs, static_assert(L, E, M)) :- !, cpp_const_place(E0, Vs, E).
 cpp_const_places(tmpl(N, As0), Vs, tmpl(N, As)) :- !, cpp_const_place(As0, Vs, As).
 cpp_const_places(T0, Vs, T) :- T0 =.. [F|As0], cpp_const_places_l(As0, Vs, As), T =.. [F|As].

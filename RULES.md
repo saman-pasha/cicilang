@@ -15571,7 +15571,7 @@ is in `test/cpp/run/`.
   enumeration's was refused, `no matching function`; an argument by value of a named scalar type is a read of the
   value and no use (`cpp_ref_typed/1`). AN OBJECT HIDES THE ENUMERATOR OF ITS NAME in -Wenum-compare
   (`ir_enum_side/3`): a parameter x of an `E` beside `enum class F { x };` was `comparison of different enumeration
-  types ('F' and 'E')`. Fixtures `lamconst1.cpp`, `scopedenum5.cpp`. (1.6.214)
+  types ('F' and 'E')`. Fixtures `lamtyped1.cpp`, `scopedenum5.cpp`. (1.6.214)
 - A SET OF FUNCTIONS FOR A POINTER TO A NOEXCEPT FUNCTION TAKES THE ONE THAT IS NOEXCEPT ([over.over]/3,
   [conv.fctptr]; `cpp_nx_source/1`, `cpp_set_nx_key/1`, `cpp_set_ret_other/2`): `int (*q)(int) noexcept = g;` over
   `int g(int) noexcept; int g(int, int);` was refused, and one that has none is `address of overloaded function 'g'
@@ -15594,7 +15594,7 @@ is in `test/cpp/run/`.
 - A REFERENCE DECLARED WITH NO INITIALIZER IS REFUSED BY THAT ([dcl.init.ref]/3; the first clause of
   `cpp_explicit_vars/4`): `int &rr;` in a block had another refusal's words; `declaration of reference variable 'rr'
   requires an initializer`; an extern's is taken. Fixture `refnoinit1.cpp`. A NOTE AT A NAME'S DECLARATION PASSES `=
-  &v;`, which names the object (`dr_name_decl_line/4`, `dr_en_valued/1`). Fixture `notevalued1.cpp`. THE WORD OF A
+  &v;`, which names the object (`dr_en_valued/1`). Fixture `notevalued1.cpp`. THE WORD OF A
   FLOATING LITERAL OUT OF RANGE NAMES A CONST OBJECT'S TYPE WITH ITS CONST IN C++, `from 'double' to 'const int' is
   undefined`, and a parameter's without (`ir_lit_conv/3`, `ir_int_ptr_check/4`); C says neither. Fixtures
   `constlit1.cpp`, `constlit2.c`. (1.6.214)
