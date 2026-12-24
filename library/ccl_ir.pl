@@ -8933,7 +8933,7 @@ ir_sizeof_like(sizeof(_)).
 ir_sizeof_like(sizeof_type(_)).
 ir_sizeof_like(alignof_expr(_)).
 ir_sizeof_like(alignof_type(_)).
-ir_uneval_said(X) :- ir_uneval_side(X), \+ ( ccl_lang(c), arg(1, X, E), ( nb_current('$ir_externs', _) -> ir_ginit_undeclared(E, _) ; catch(ccl_undecl_in(E), _, fail) ) ).   % an operand that has an error is no expression: `sizeof(undeclared++)' has the error alone (1.6.214)
+ir_uneval_said(X) :- ir_uneval_side(X), \+ ( ccl_lang(c), arg(1, X, E), ( nb_current('$ir_externs', _) -> ir_ginit_undeclared(E, N), \+ ck_sub_term(call(id(N), _), E) ; catch(ccl_undecl_in(E), _, fail) ) ).   % an operand that has an error is no expression: `sizeof(undeclared++)' has the error alone (1.6.214)
 ir_uneval_side(sizeof(E)) :- ir_side_effect(E), \+ ir_uneval_vla(E).
 ir_uneval_side(alignof_expr(E)) :- ir_side_effect(E).
 %% ... an operand of a variable length array type: a VLA's name or its row, and a type written with a bound that is no constant
