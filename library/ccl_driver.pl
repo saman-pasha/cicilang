@@ -168,7 +168,7 @@ dr_setup(Options0, Flags) :- ( memberchk(target(T0), Options0), sub_atom(T0, 0, 
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
     ( nb_current('$dr_eff_target', Tg1), Tg1 \== none -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_fflags(Options),   % the -f flags that change the build (1.6.214, ccl_fopt/2), before a header's key is asked
-    dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
+    dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags), ( member(CF, CFs), atom_concat('--features=', CFt, CF) -> true ; CFt = '' ), nb_setval('$ccl_ll_feats', CFt),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
     findall(NB, member(no_builtin(NB), Options), NBs), nb_setval('$ccl_no_builtin', NBs),   % -fno-builtin, -ffreestanding, -fno-builtin-NAME (1.6.196, ir_lib_known/1)

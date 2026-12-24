@@ -6284,6 +6284,7 @@ ccl_gattr_word(alias, alias).   ccl_gattr_word('__alias__', alias).   ccl_gattr_
 %% library header's read they are dropped still: libc++ writes `hidden' on each of its functions, whose copies are
 %% `linkonce_odr' in every unit
 ccl_gattr_word(ifunc, ifunc).   ccl_gattr_word('__ifunc__', ifunc).   ccl_gattr_word(weakref, weakref).   ccl_gattr_word('__weakref__', weakref).
+ccl_gattr_word(target, target).   ccl_gattr_word('__target__', target).   % GCC's target("avx2") (1.6.214, ir_fn_target/3)
 ccl_gattr_word(visibility, visibility).   ccl_gattr_word('__visibility__', visibility).   ccl_gattr_word(tls_model, tls_model).   ccl_gattr_word('__tls_model__', tls_model).
 ccl_sym_word(naked, naked).   ccl_sym_word('__naked__', naked).   ccl_sym_word(weakref, weakref).   ccl_sym_word('__weakref__', weakref).
 ccl_sym_word(W, K) :- memberchk(W-K, [no_instrument_function-no_instrument_function, '__no_instrument_function__'-no_instrument_function, no_stack_protector-no_stack_protector, '__no_stack_protector__'-no_stack_protector, uninitialized-uninitialized, '__uninitialized__'-uninitialized]).   % what -finstrument-functions, -fstack-protector and -ftrivial-auto-var-init leave alone (1.6.214, ir_instrumented/5, ir_fn_flag_attrs/4, ir_auto_init/3)
@@ -7807,6 +7808,11 @@ ccl_postfix_p('[', A, E) --> !, ccl_p('['), ccl_expr(I), ccl_p(']'), { ccl_iop_i
 ccl_postfix_p('(', id('__builtin_va_arg'), E) --> !, ccl_p('('), ccl_assign_expr(AP), ccl_p(','), { Env = genv }, ccl_type_name(Env, T), ccl_p(')'), ccl_postfix_(va_arg(AP, T), E).
 ccl_postfix_p('(', id('__builtin_types_compatible_p'), E) --> { \+ ccl_lang(cpp) }, !, ccl_p('('), { Env = genv }, ccl_type_name(Env, T1), ccl_p(','), ccl_type_name(Env, T2), ccl_p(')'), { ccl_types_compat(T1, T2, V) }, ccl_postfix_(int(V), E).   % GCC's type test in C, an integer constant (0.258, ccl_types_compat/3)
 ccl_postfix_p('(', id('__builtin_choose_expr'), E) --> { \+ ccl_lang(cpp) }, ccl_line(L), ccl_p('('), ccl_assign_expr(C), ccl_p(','), ccl_assign_expr(A), ccl_p(','), ccl_assign_expr(B), ccl_p(')'), !, { catch(ccl_const_eval(C, V), _, fail), integer(V) -> ( V =\= 0 -> X = A ; X = B ) ; ccl_refuse_line(L, ['\'__builtin_choose_expr\' requires a constant expression']) }, ccl_postfix_(X, E).   % GCC'S CHOICE IN C (1.6.80): the operand that its constant condition names, of that operand's own type
+%% CLANG'S __builtin_bit_cast(T, E) IN C (1.6.214; its builtin of C++20's std::bit_cast, which clang takes in C too): the bytes of E read
+%% as a T, through a union whose member holds E's value -- an array's through its address --, and `size of '__builtin_bit_cast' source
+%% type 'int' does not match destination type 'short' (4 vs 2 bytes)' where they are not of one size. It was an unknown builtin, and
+%% clang's <arm_neon.h> writes most of its intrinsics by it
+ccl_postfix_p('(', id('__builtin_bit_cast'), E) --> { \+ ccl_lang(cpp) }, !, ccl_line(L), ccl_p('('), { Env = genv }, ccl_type_name(Env, T), ccl_p(','), ccl_assign_expr(X), ccl_p(')'), { ccl_bit_cast(L, T, X, B) }, ccl_postfix_(B, E).
 ccl_postfix_p('(', id('__builtin_offsetof'), E) --> { \+ ccl_lang(cpp) }, !, ccl_p('('), { Env = genv }, ccl_type_name(Env, T), ccl_p(','), { ccl_use_quiet(Q) }, ccl_assign_expr(D), { b_setval('$ccl_use_off', o(Q)) }, ccl_p(')'), ccl_postfix_(offsetof(T, D), E).   % the member's names are no uses (1.1.2)
 ccl_postfix_p('(', id('__builtin_offsetof'), E) --> ccl_p('('), { ccl_use_quiet(Q) }, ccl_builtin_args(genv, As), { b_setval('$ccl_use_off', o(Q)) }, ccl_p(')'), !, ccl_postfix_(call(id('__builtin_offsetof'), As), E).   % ... in C++ too (1.6.208): `offsetof(Hold, b)' beside `enum class Small { a, b };' was a use of a name that is in no scope
 ccl_postfix_p('(', id('__builtin_convertvector'), E) --> !, ccl_p('('), ccl_assign_expr(A), ccl_p(','), ccl_type_name(genv, T), ccl_p(')'), ccl_postfix_(call(id('__builtin_convertvector'), [A, type(T)]), E).   % a vector converted lane by lane (0.162): its operand an EXPRESSION, its target a type, in C and C++
@@ -7826,6 +7832,12 @@ ccl_postfix_p('...', A, E) --> ccl_cpp, ccl_p('...'), ccl_p('['), !, ccl_expr(I)
 ccl_postfix_p('++', A, E) --> !, ccl_p('++'), { ccl_iop_step('++', post_inc, A, postinc(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p('--', A, E) --> !, ccl_p('--'), { ccl_iop_step('--', post_dec, A, postdec(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p(_, E, E) --> [].
+ccl_bit_cast(L, T, X, E) :- ( catch(ccl_type_of(X, ST0), _, fail), ST0 \== unknown -> ST = ST0 ; ST = none ),
+    (   ST \== none, catch(( ccl_size_of(ST, N1), ccl_size_of(T, N2) ), _, fail), integer(N1), integer(N2), N1 =\= N2
+    ->  ir_type_aka(ST, A), ir_type_aka(T, B), ccl_refuse_line(L, ['size of \'__builtin_bit_cast\' source type \'', A, '\' does not match destination type \'', B, '\' (', N1, ' vs ', N2, ' bytes)'])
+    ;   ST \== none, catch(ccl_resolve_type(ST, arr(_, _)), _, fail) -> E = deref(cast(ptr([], T), X))
+    ;   ( ST == none -> S0 = base([], [typeof(X)]) ; ST = base(_, W) -> S0 = base([], W) ; ST = ptr(_, P) -> S0 = ptr([], P) ; S0 = ST ),
+        E = member(compound_lit(base([], [union(anon, [member(S0, '$from', none), member(T, '$to', none)])]), init([item([field('$from')], X)])), '$to') ).
 %% `__f_.~__compressed_pair<_Target, _Alloc>()' (libc++ 18's __alloc_func::destroy): the destructor named with its class's
 %% template arguments, which are DROPPED -- the destructor called is the object's own class's whatever the spelling (0.93)
 ccl_dtor_targs --> ccl_peek(p, '<'), !, ccl_targs([], _).

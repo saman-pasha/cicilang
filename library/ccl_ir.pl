@@ -10379,7 +10379,7 @@ ir_function(Sto0, Ret, Name, Params, Var, Body, Text) :- ir_cpp_inline_sto(Name,
     ; ir_zero(RL, Z), ir_end(['ret ', RL, ' ', Z]) ),
     ccl_scope_pop,
     ( ( Sto == static ; ir_gattr_any(Name, Ret, internal_linkage) ) -> Link = 'define internal ' ; Sto == linkonce -> ir_odr_link(Name, Odr), atomic_list_concat(['define ', Odr, ' '], Link) ; Sto == available_externally -> Link = 'define available_externally ' ; ir_gattr_any(Name, Ret, weak) -> Link = 'define weak ' ; Link = 'define ' ),   % linkonce: a header's class or a template's instance, the same in every unit; GCC's weak (1.6.40)
-    ir_vis_word(def, Name, Ret, Link, Vis), ( Naked == yes -> NkA0 = ' naked noinline' ; ir_greg_frame(Body) -> NkA0 = ' "frame-pointer"="all"' ; NkA0 = '' ), ir_fn_flag_attrs(Name, Ret, NkA0, NkA), ir_gattr_section(Ret, ' ', Sec),
+    ir_vis_word(def, Name, Ret, Link, Vis), ( Naked == yes -> NkA0 = ' naked noinline' ; ir_greg_frame(Body) -> NkA0 = ' "frame-pointer"="all"' ; NkA0 = '' ), ir_fn_flag_attrs(Name, Ret, NkA0, NkA1), ir_fn_target(Name, Ret, TgA), atom_concat(NkA1, TgA, NkA), ir_gattr_section(Ret, ' ', Sec),
     ccl_log_list('$ir_allocas', As), ccl_log_list('$ir_body', B00), ir_flag_lines(B00, B01), ir_instrumented(Name, Ret, Naked, B01, B),
     ( nb_getval('$ir_personality', yes) -> Pers = ' personality ptr @__gxx_personality_v0', ir_note_extern('__gxx_personality_v0', raw('declare i32 @__gxx_personality_v0(...)')) ; Pers = '' ),
     ( nb_getval('$ir_coro', none) -> Coro = '' ; Coro = ' presplitcoroutine' ),
@@ -10412,6 +10412,22 @@ ir_fn_flag_attrs(N, T, A0, A) :- nb_current('$ccl_fopts', [_|_]), !,
                ; ccl_fopt(fnattr(_), W0), atom_concat(' ', W0, W) ), Ws),
     atomic_list_concat([A0|Ws], A).
 ir_fn_flag_attrs(_, _, A, A).
+%% GCC'S target("avx2,no-fma") ON A FUNCTION (1.6.214; GCC's manual, x86 Function Attributes, and clang's
+%% CodeGenFunction's feature map): the function's own "target-features", the build's with each name's of the string after them, and
+%% `arch=' and `tune=' its "target-cpu" and "tune-cpu" -- the machine's code for it, which the unit's other functions have not. A name
+%% that clang does not know is its warning, and the attribute goes. It was dropped, and an AVX2 function had SSE2's code
+ir_fn_target(N, T, A) :- ir_gattr_any(N, T, target(S)), dr_cpu_x86, !, atomic_list_concat(Ws, ',', S), findall(X, ( member(W0, Ws), ir_target_word(W0, X) ), Xs),
+    (   member(bad(W), Xs) -> A = '', nb_getval('$ir_fn_line', L), ir_warn_at(L, say(W, ' [-Wignored-attributes]', []))
+    ;   ( nb_current('$ccl_ll_feats', Fs0), Fs0 \== '' -> F0 = [Fs0] ; F0 = [] ), findall(F, member(feat(F), Xs), Fs1), append(F0, Fs1, Fs),
+        ( Fs1 == [] -> A1 = '' ; atomic_list_concat(Fs, ',', FT), atomic_list_concat([' "target-features"="', FT, '"'], A1) ),
+        ( ir_target_last(cpu, Xs, C) -> atomic_list_concat([' "target-cpu"="', C, '"'], A2) ; A2 = '' ), ( ir_target_last(tune, Xs, U) -> atomic_list_concat([' "tune-cpu"="', U, '"'], A3) ; A3 = '' ), atomic_list_concat([A2, A1, A3], A) ).
+ir_fn_target(_, _, '').
+ir_target_word(W, X) :- atom_concat('arch=', C, W), !, ( dr_cpu_known(x86_64, march, C) -> X = cpu(C) ; ir_target_bad(['unknown CPU \'', C, '\' in'], X) ).
+ir_target_word(W, X) :- atom_concat('tune=', C, W), !, ( dr_cpu_known(x86_64, mtune, C) -> X = tune(C) ; ir_target_bad(['unknown tune CPU \'', C, '\' in'], X) ).
+ir_target_word(default, none) :- !.
+ir_target_word(W, X) :- atom_concat('-m', W, F), ( W \== '', dr_x86_flag(F, Ft) -> X = feat(Ft) ; ir_target_bad(['unsupported \'', W, '\' in'], X) ).
+ir_target_last(K, Xs, V) :- findall(V0, ( member(X, Xs), X =.. [K, V0] ), Vs), last(Vs, V).
+ir_target_bad(Ps, bad(W)) :- append(Ps, [' the \'target\' attribute string; \'target\' attribute ignored'], Qs), atomic_list_concat(Qs, W).
 %% ... AND -finstrument-functions (1.6.214; GCC's manual, clang's EntryExitInstrumenter): each function calls `__cyg_profile_func_enter'
 %% at its start and `__cyg_profile_func_exit' before each return, of its own address and its caller's, but one marked
 %% no_instrument_function -- the two functions' own definitions among them, which would call themselves

@@ -48,3 +48,9 @@ fwords|f|fwords3.c|--target=aarch64_be-linux-gnu
 resdir|r|resdir1.c|
 resdir|r|resdir2.c|
 resdir|w|resdir3.c|
+bitcast|r|bitcast1.c|
+bitcast|r|bitcast3.c|
+bitcast|w|bitcast2.c|
+tgattr|r|tgattr1.c|
+tgattr|r|tgattr1.c|-mfma -O2
+tgattr|w|tgattr2.c|
