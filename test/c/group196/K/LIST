@@ -1,0 +1,153 @@
+fsizes|r|fsizes1.c|-O2
+fsizes|r|fsizes1.c|-funsigned-char -O1
+fsizes|r|fsizes1.c|-fshort-enums
+fsizes|r|fsizes1.c|-fpack-struct
+fsizes|r|fsizes1.c|-fshort-wchar -w
+fsizes|k|fsizes1.c|-funsigned-char -fshort-enums -fpack-struct=2
+foverflow|r|foverflow1.c|-ftrapv
+foverflow|r|foverflow1.c|-ftrapv -O2
+foverflow|r|foverflow1.c|-fno-strict-overflow -O2 -DPTR
+foverflow|r|foverflow1.c|-fwrapv -fwrapv-pointer -O1 -DPTR
+ffp|r|ffp1.c|-lm -march=haswell
+ffp|r|ffp1.c|-lm -march=haswell -O2
+ffp|r|ffp1.c|-lm -march=haswell -ffp-contract=off
+ffp|r|ffp1.c|-lm -march=haswell -ffp-contract=fast -O2
+ffp|r|ffp1.c|-lm -ffast-math -O1
+ffp|r|ffp1.c|-lm -fno-math-errno
+fround|r|fround1.c|-lm -frounding-math -O2
+fround|r|fround1.c|-lm -ffp-model=strict -O1
+fauto|r|fauto1.c|-ftrivial-auto-var-init=zero
+fauto|r|fauto1.c|-ftrivial-auto-var-init=pattern -O1
+fldbl|r|fldbl1.c|-mlong-double-64
+fldbl|r|fldbl1.c|-mlong-double-128 -O2
+fdefs|r|fdefs1.c|-fcommon -fgnu89-inline
+fdefs|r|fdefs1.c|-finstrument-functions -fgnu89-inline -O2
+fdefs|r|fdefs1.c|-fstack-protector-all -fcf-protection -fno-delete-null-pointer-checks -fstack-clash-protection -fgnu89-inline
+fmsext|r|fmsext1.c|-fms-extensions
+fkeyw|r|fkeyw1.c|-std=c17 -fasm
+fkeyw|r|fkeyw1.c|-std=c17 -fgnu-keywords
+fkeyw|r|fkeyw2.c|-fno-asm
+fchar8|r|fchar8.cpp|-std=c++20 -fno-char8_t
+fchar8|r|fchar8.cpp|-std=c++17
+level|r|level1.cpp|-std=c++17
+fmacros|r|fmacros1.c|-ffast-math -pthread -fexceptions -fstack-protector-strong -fcf-protection
+fmacros|r|fmacros1.c|-fPIC -fno-asynchronous-unwind-tables -fgnu89-inline -fstack-protector-all -fcf-protection=branch
+fmacros|r|fmacros1.c|-fno-pic -no-pie -fshort-wchar -funsigned-char -fchar8_t -fstack-protector -O2 -fno-inline
+fmacros|r|fmacros1.c|-fpie -mlong-double-64 -mcmodel=medium -ffinite-math-only
+fmacros|w|fmacros1.c|-ffreestanding
+noeh|w|noeh1.cpp|-fno-exceptions
+nortti|w|nortti1.cpp|-fno-rtti
+hdrin|w|hdrin1.h|
+hdrin|w|hdrin1.h|-x c-header
+drvlink|r|drvlink1.c|-pipe -s -pie -z now -u main -Xlinker --gc-sections -static-libgcc -Wp,-DV=1,-DW=2 --std=c99
+drvlink|r|drvlink1.c|@drvlink1.rsp
+drvlink|r|drvlink1.c|-no-pie -Xpreprocessor -DV=7 --define-macro W=8 --optimize=2 -mllvm -x86-asm-syntax=att
+fwords|f|fwords1.c|-fwrapw -fxyzzy -mfoo -ftrivial-auto-var-init=foo -mcmodel=foo -fcf-protection=foo -fexec-charset=latin1 -mabi=ms -fsanitize=foo
+fwords|f|fwords2.c|-emit-ast -m32 -fno-elide-constructors -fsanitize=address,undefined
+fwords|f|fwords3.c|--target=aarch64_be-linux-gnu
+resdir|r|resdir1.c|
+resdir|r|resdir2.c|
+resdir|w|resdir3.c|
+bitcast|r|bitcast1.c|
+bitcast|r|bitcast3.c|
+bitcast|w|bitcast2.c|
+tgattr|r|tgattr1.c|
+tgattr|r|tgattr1.c|-mfma -O2
+tgattr|w|tgattr2.c|
+mmalloc|r|mmalloc1.c|
+mmalloc|f|mmalloc2.c|
+liberr|r|liberr1.c|
+liberr|w|liberr2.c|
+liberr|w|liberr3.c|
+liberr|w|liberr4.c|
+fcommon|r|fcommon1.c|-fcommon fcommon2.c
+fstatic|r|fstatic1.cpp|
+fstatic|r|fstatic1.cpp|-fno-threadsafe-statics -nostdlib++ -fno-exceptions -fno-rtti
+fvisinl|r|fvisinl1.cpp|-rdynamic
+fvisinl|r|fvisinl1.cpp|-rdynamic -fvisibility-inlines-hidden
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=cortex-a710+nosve2+sve2
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=cortex-a53+sve+nofp+fp
+exts|w|exts1.c|--target=aarch64-linux-gnu -mcpu=generic+crypto+nosha2
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv9-a+nosve2+sve2-aes
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8.6-a+nobf16+sve2-sha3+nosha3
+exts|w|exts1.c|--target=aarch64-linux-gnu -march=armv8.2-a+sve2+nosve
+exts|f|exts3.c|--target=aarch64-linux-gnu -mcpu=cortex-a53+noneon
+exts|f|exts2.c|--target=aarch64-linux-gnu -march=armv8-a+neon
+exts|w|exts1.c|-mavx2 -mno-avx
+exts|w|exts1.c|-mno-popcnt -msse4.2
+exts|w|exts1.c|-mpopcnt -msse4.2 -mno-sse4.2
+exts|w|exts1.c|-mfma -mno-sse
+fat|w|fat1.c|--target=x86_64-apple-macos13 -arch x86_64 -arch arm64
+fat|w|fat1.c|--target=arm64-apple-macos13 -arch arm64 -arch x86_64
+xlang|r|xlang1.c|-x c xlang1.txt
+ia|r|ia1.c|
+ia|r|ia1.c|-O2
+ia|r|ia2.c|-msse4.2 -maes -mpclmul -mpopcnt -mlzcnt -mbmi -mbmi2
+ia|r|ia3.c|-mavx2 -mfma -mf16c
+ia|r|ia4.c|-mavx512f -mavx512vl -mavx512dq
+iafeat|l|iafeat1.c|
+iafeat|l|iafeat2.c|
+iafeat|l|iafeat3.c|
+iaconst|w|iaconst1.c|
+ia|r|fp16lib.c|-mf16c
+wunused|l|wunused1.c|-Wall -Wextra
+wunused|l|wunused1.c|-Wall
+wunused|l|wunused1.c|
+wunused|l|wunused2.c|-Wall -Wextra -Wno-unused-parameter
+wunused|l|wunused2.c|-Weverything -Wno-everything -Wunused-variable
+wsign|l|wsign1.c|-Wall -Wextra
+wsign|l|wsign1.c|-Wsign-compare
+winit|l|winit1.c|-Wall -Wextra
+winit|l|winit1.c|-Wmissing-braces
+wself|l|wself1.c|-Wall
+forder|w|forder1.c|--target=x86_64-linux-gnu -fcf-protection -fstack-protector-all -pthread
+forder|w|forder1.c|--target=x86_64-linux-android
+forder|w|forder1.c|--target=aarch64-linux-musl
+forder|w|forder1.c|-fPIC -ffast-math -funsigned-char -mavx10.2
+neon|l|neon1.c|--target=aarch64-linux-gnu
+ia|r|iapaste1.c|
+wuninit|l|wuninit1.c|-Wall
+wuninit|l|wuninit2.c|-Wall -Wno-unused
+wuninit|l|wuninit3.c|-Wsometimes-uninitialized
+wprec|l|wprec1.c|-Wall
+wprec|l|wprec1.c|
+wstrz|l|wstrz1.c|-Wextra
+savet|r|savet1.c|-save-temps=obj -dD
+savet|r|savet1.c|-save-temps=obj -dD -DSV_CMD=3 -O1
+hier|w|savet1.c|-H
+wquals|l|wquals1.c|-Wall -Wextra
+wnull|l|wnull1.c|-Wextra
+wmisc|l|wmisc1.c|-Wall -Wextra
+wundef|l|wundef1.c|
+wundef|l|wundef1.c|-Wall
+wunused|l|wunused3.c|-Wall
+wprag|l|wprag1.c|-Wall
+wprag|l|wprag1.c|
+wtaut|l|wtaut1.c|-Wall
+wtaut|l|wtaut1.c|
+foldcast|l|foldcast1.c|
+selfname|r|selfname1.c|
+selfname|r|selfname1.cpp|
+wcomment|l|wcomment1.c|-Wall
+wcomment|l|wcomment1.c|
+wunused|l|wunused4.c|-Wall
+wunused|l|wunused5.c|-Wall -Wextra
+mv|r|mv1.c|
+mv|r|mv1.c|-O2
+mv|l|mv1.c|-Wall -Wextra
+mv|r|mv2.cpp|
+mv|r|mv2.cpp|-O2
+mv|l|mvwords1.c|
+mv|l|mvwords1.c|--target=aarch64-linux-gnu
+mv|l|mvwords2.c|
+mv|l|mvarm1.c|--target=aarch64-linux-gnu
+mv|l|mvarm1.c|--target=aarch64-linux-gnu -rtlib=compiler-rt
+mv|l|mvha1.c|
+mv|l|mvha1.c|--target=aarch64-linux-gnu -rtlib=compiler-rt
+mv|l|mvha1.c|--target=aarch64-linux-gnu -rtlib=compiler-rt -mno-fmv
+mv|l|mvha1.c|--target=arm64-apple-macos15
+mv|l|mvtv1.c|
+mv|l|mvtv1.c|--target=aarch64-linux-gnu
+redefattr|l|redefattr1.c|
+redefattr|l|redefattr2.c|-std=c23
+aliasovl|r|aliasovl1.cpp|

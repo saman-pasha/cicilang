@@ -1,0 +1,1 @@
+aslot_bad3.c:6: error: an own array's element given to an owner with no move, which its array holds still -- write move() around it, which empties its slot: 't[].data' in var(v,member(index(id(t),int(0)),data)) (function main)

@@ -220,7 +220,10 @@ cpp_friend_item(method(L, _, _, operator('=='), [P1, P2], V, default), All, func
     cpp_eq_conj(Pieces, Cond).
 cpp_friend_item(method(L, Qs, Ret, M, Ps, V, Body), _, function(L, Sto, Ret, M, Ps, V, Body)) :- Body \== none, Body \== default,   % a friend DECLARED only names a function defined elsewhere: nothing here
     ( memberchk(noexcept, Qs) -> Sto = nxif(bool(true), none) ; memberchk(noexcept(E), Qs) -> Sto = nxif(E, none) ; Sto = none ),   % ITS NOEXCEPT KEPT (0.199): `friend void swap(A &, A &) noexcept' was dropped, and `noexcept(swap(a, b))' answered false
-    ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ).
+    ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ), cpp_friend_word(L, Qs, M, Ps).
+%% a hidden friend's word, constexpr or plain, as the reader notes a free function's (1.6.196, ccl_note_plain_fn/4): `constexpr int k = get(S(3));'
+%% over a friend that is not constexpr folded
+cpp_friend_word(L, Qs, M, Ps) :- ( nb_current('$cpp_in_lib', no) -> ( ( memberchk(constexpr, Qs) ; memberchk(consteval, Qs) ) -> W = cx ; W = plain ), ccl_fn_key(M, K), assertz('$ccl_fnword'(L, K, Ps, W)) ; true ).
 %% A HIDDEN FRIEND WHOSE REQUIRES-CLAUSE IS UNMET is no candidate and is not instantiated ([temp.inst]/11,
 %% [over.match.viable]/3), as a member is not (0.110): the split keeps the clause, `req(R, F)', and the friend is
 %% registered only where R holds in its class, decided once the class is registered (`cpp_friends_viable/3'). Why:
@@ -366,14 +369,26 @@ cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
             ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
-              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Args)), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
+              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs) ),
             Ctors),
     findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
             ( member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
-              cpp_named_params_t(Ps0, 1, Ps1, Args), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
+              cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs) ),
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% EACH ARGUMENT IS HANDED ON AS IT CAME ([class.inhctor.init]/1: the base's constructor is called with the arguments themselves; group F): a
+%% parameter that is an rvalue reference, a pack of forwarding references among them, was handed as the lvalue that its name is, so libc++'s
+%% optional, whose storage inherits its constructors three levels deep, copied where clang++ moves, and a type of no copy was refused. A name of a
+%% type that an instance settles is cast to `T &&', which collapses over an lvalue reference; a scalar's value stays as it is.
+cpp_inh_quals(Qs0, Qs) :- findall(Q, ( member(Q, Qs0), ( Q == explicit ; nonvar(Q), Q = explicit(_) ; Q == constexpr ; Q == consteval ) ), Qs).   % ... constexpr where the base's is ([dcl.constexpr]/1)
+cpp_inh_args([], [], _, []).
+cpp_inh_args([P|Ps], [A0|As0], TNs, [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_inh_arg(T, A0, TNs, A), cpp_inh_args(Ps, As0, TNs, As).
+cpp_inh_arg(pack(T), pack(I), TNs, pack(A)) :- !, cpp_inh_arg(T, I, TNs, A).
+cpp_inh_arg(rref(Qs, T), I, TNs, A) :- !, ( T = base(_, [typedef(P)]), atom(P), memberchk(P, TNs) -> A = ccast(static, rref(Qs, T), I) ; A = move(I) ).
+cpp_inh_arg(base(Q, [typedef(P)]), I, TNs, ccast(static, rref([], base(Q, [typedef(P)])), I)) :- TNs \== [], !.
+cpp_inh_arg(base(_, [typedef(P)]), I, _, move(I)) :- atom(P), cpp_class(P, _), !.
+cpp_inh_arg(_, I, _, I).
 %% ... NOT ONE OF THE PARAMETERS OF A CONSTRUCTOR THAT THE CLASS DECLARES (1.6.196; [namespace.udecl]/14): `struct R : S { R() : S(1) {} using S::S; };' over `S() {}' made two `R()', an `invalid redefinition'
 cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), catch(( cpp_in_class(Base, cpp_redef_sig(Ps, false, S)), cpp_redef_sig(Ps1, false, S) ), _, fail), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
@@ -604,7 +619,7 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_
     atomic_list_concat([C, '.', N], Name),
     (   '$cpp_nested_out'(Name) -> true
     ;   assertz('$cpp_nested_out'(Name)), cpp_trace(nested_union(Name)), cpp_encloses(Name, C),
-        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
+        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1), cpp_note_late(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
                        cpp_item(declare(L, base([], [union(Name, NMs1)])), Items) ))),
         cpp_add_instance_items(Items) ).
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atomic_list_concat([C, '.', N], Name),
@@ -632,9 +647,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     ;   Bases = [base(_, B0)] -> cpp_base_name(B0, Base), cpp_path_holder(C, Bases, Base)
     ;   cpp_extra_bases(L, C, Bases, Base) ),
 
-    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = none ), nb_setval('$cpp_reg_base', C-Base),
-    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ), nb_setval('$cpp_reg_base', RB0),
-    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below)
+    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = [] ), nb_setval('$cpp_reg_base', [C-Base|RB0]),
+    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ),
+    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ), nb_setval('$cpp_reg_base', RB0),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below) (the base in scope till then, 1.6.214: `struct D : B { T<bk> t; };' over a constant of B)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _) -> cpp_slots(none, Base, Ms, C, Slots) ; cpp_slots(Base, none, Ms, C, Slots) ),   % over a VIRTUAL base the table is the class's own: the shared base keeps its own pointer inside its sub-object, and an override of its functions is a slot of the class's own table (0.177) -- but a NEARLY EMPTY one is the primary, its slots the table's first (0.174)
     (   ( Slots \== [], ( '$cpp_vbase'(C) ; \+ cpp_has_table(Base) ) ; '$cpp_vbase'(C) ; '$cpp_lvb'(C, _, _), \+ cpp_has_table(Base) )      % the class introduces the table: its pointer is a member of its own -- and a class over a VIRTUAL base always has one (0.160): its table carries the base's offset
     ->  cpp_vt_tag(C, VT), VPtr = [member(ptr([], base([], [struct(VT, none)])), '$vptr', none)]
@@ -642,8 +657,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     append(VPtr, Data0a, DataA), cpp_class_put(C, cls(Base, DataA, Ms, Statics, Defaults, Slots)),
     (   Later == no -> Data = DataA
     ;   cpp_declare_members(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
-        ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), append(VPtr, Data0, Data),
+        ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), cpp_keep_unfolded(Data0a, Data0, Data0k), append(VPtr, Data0k, Data),
         retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) ),   % the record REPLACED
+    cpp_note_late(C, Data),   % a member's bound that waits for the functions (1.6.214)
     cpp_note_claims(C),   % the virtual bases a base sub-object takes as its primary (0.174)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _), Base \== none, cpp_has_table(Base), \+ cpp_empty_class(Base), \+ '$cpp_poly_extra'(C, Base, '$base') -> assertz('$cpp_poly_extra'(C, Base, '$base')) ; true ),   % ... one with a table and no virtual function too, a table of virtual bases' offsets (0.235): it kept its own, whose offsets are its complete object's
     cpp_inherit_poly_extras(C, Base),   % A POLYMORPHIC VIRTUAL BASE is a sub-object with a table of its own (0.110): this class's SECONDARY table goes in it, the base's slots with this class's overriders behind thunks, the offset to the complete object and this class's type_info -- it had kept the base's own table, so `pa->f()' through the base called the base's f and typeid named the base

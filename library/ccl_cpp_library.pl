@@ -37,6 +37,8 @@ cpp_raw_params(Ps) :- member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), c
 %% an overload that a block's declarations of its name do not name, in the rest of that block (1.6.22, '$cpp_blkfns'):
 %% the parameters' types as a call sees them, the top-level qualifiers off and an array or a function a pointer
 cpp_blk_hidden(F, Ps0) :- nb_current('$cpp_blkfns', B), B \== [], memberchk(F-_, B), \+ ( member(F-Ps, B), cpp_same_params(Ps, Ps0) ).
+%% ... whose default arguments are that declaration's ([dcl.fct.default]/4: a declaration in another scope has a set of its own; 1.6.196): `{ int f(int a, int b = 11); f(1); }' was `too few arguments'
+cpp_blk_defaults(F, As, As1) :- nb_current('$cpp_blkfns', B), B \== [], length(As, N), member(F-Ps, B), length(Ps, M), M > N, cpp_arity_fits(Ps, N), !, cpp_defaults_of(Ps, Ds), cpp_drop(N, Ds, Rest), cpp_exprs(none, Rest, Tail), append(As, Tail, As1).
 cpp_same_params([], []).
 cpp_same_params([P|Ps], [Q|Qs]) :- arg(1, P, T), arg(1, Q, U), cpp_param_core(T, K), cpp_param_core(U, K1), K == K1, cpp_same_params(Ps, Qs).
 cpp_param_core(T, K) :- catch(ccl_resolve_type(T, R), _, fail), !, ( R = base(_, S) -> K = base([], S) ; R = ptr(_, X) -> K = ptr([], X) ; R = arr(_, X) -> K = ptr([], X) ; R = fn(_, _, _) -> K = ptr([], R) ; K = R ).
@@ -56,7 +58,7 @@ cpp_rvalue_binds(_, _, 0).
 cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed(Cs, [], Ks), Ks = [_, _|_],
     forall(member(K-_, Ks), '$cpp_fn'(F, K, _, _, own(_))),
     (   member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) -> Ps = X
-    ;   cpp_refuse_prog(ambiguous_call(F)) ).
+    ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
 cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
 cpp_exact_better(X, Y, As) :- cpp_ics_cmps(X, Y, As, Rs), \+ memberchk(worse, Rs), memberchk(better, Rs), !.
@@ -105,11 +107,11 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% of its score; each overload of the name the program's, the program's code alone
 cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_twin_cores(Ps, Ks),
     cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
-    cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_prog(ambiguous_call(F)).
+    cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
-cpp_twin_core(T, K) :- catch(once(ccl_resolve_type(T, R)), _, fail),
+cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
     (   R = ref(_, X0) -> catch(once(ccl_resolve_type(X0, X)), _, fail), cpp_cv_quals(X, Qs), Qs == [const], cpp_param_core(X, K)
     ;   R \= rref(_, _), cpp_param_core(R, K) ).
 %% ... AND TWO WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK, OR EACH BETTER AT ANOTHER ARGUMENT, RANK ALIKE TOO
@@ -122,15 +124,30 @@ cpp_twin_core(T, K) :- catch(once(ccl_resolve_type(T, R)), _, fail),
 %% Each overload of the name the program's, the program's code alone
 cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_params_key(Ps, K0),
     member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
-    cpp_refuse_prog(ambiguous_call(F)).
+    cpp_refuse_tied(fn([F]), Cands, As).
 cpp_rank_ambiguous(_, _, _, _).
 cpp_arith_cmps(_, _, [], []) :- !.
 cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
-    cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ),
-    (   KP == KQ -> R = same
-    ;   ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
+    (   cpp_user_convs(PT, QT, A) -> R = same
+    ;   cpp_std_over_user(PT, QT, A) -> R = better
+    ;   cpp_std_over_user(QT, PT, A) -> R = worse
+    ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
+    ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
+%% ... AND TWO USER-DEFINED CONVERSIONS BY TWO FUNCTIONS, EACH TO A CLASS OF ITS OWN, ARE OF ONE RANK (1.6.196; [over.ics.rank]/3.3):
+%% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
+%% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes
+cpp_user_convs(PT, QT, A) :- cpp_uc_class(PT, CP), cpp_uc_class(QT, CQ), CP \== CQ, cpp_uc_by(CP, A, B1), cpp_uc_by(CQ, A, B2), B1 \== B2.
+cpp_std_over_user(PT, QT, A) :- cpp_uc_class(QT, CQ), cpp_twin_core(PT, KP), ccl_is_arith(KP), cpp_uc_by(CQ, A, _), catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT), ccl_is_arith(AT), cpp_arg_fit(PT, A, S), S > 0.   % ... and a standard conversion is better than one (/2.2)
+cpp_uc_class(T0, C) :- catch(( cpp_type_or_self(T0, T1), once(ccl_resolve_type(T1, T)) ), _, fail), ( T = ref(_, X) -> cpp_type_const(X) ; T = rref(_, X) -> true ; X = T1 ), cpp_class_of_type(X, C), atom(C).
+%% the function that converts the argument to the class: a constructor of the class that is not explicit, or the argument's conversion function
+cpp_uc_by(C, A, By) :- ( A = init([item([], X)]) -> X \= init(_), \+ cpp_aggregate_class(C) ; A \= init(_), X = A ), catch(cpp_arg_type(X, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT),
+    ( catch(cpp_class_of_type(XT, D), _, fail) -> D \== C, \+ cpp_derives(D, C) ; D = none ),
+    (   D \== none, catch(cpp_conv_result(D, base([], [typedef(C)]), R), _, fail) -> By = conv(R)
+    ;   ( cpp_lib_class(C) -> cpp_uc_text(C, XT) ; cpp_converting_ctor(C, X), \+ cpp_ctor_none(copy, C, [X]) ), By = ctor(C) ).
+%% ... the library's classes that are asked, a string and a string's view of a character pointer
+cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, _)), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, [char])), _, fail), !.
 %% an arithmetic argument, or A CLASS'S OF ONE CONVERSION FUNCTION TO AN ARITHMETIC TYPE as that type (1.6.69; [over.ics.rank]/3.3:
 %% two user-defined conversions of one function rank by their second standard conversions): `f(c)' of `f(long)' beside `f(unsigned
 %% long)' over a class with `operator int()' took the first declared, where clang++ says `call to 'f' is ambiguous'
@@ -254,13 +271,13 @@ cpp_int_spelling_(['__int128', signed], ['__int128']).   % `signed __int128' is 
 cpp_int_spelling_(['__int128', unsigned], [unsigned, '__int128']).
 cpp_free_call(F, Ps, D, As, E) :- cpp_deleted_call(F, Ps, As), cpp_free_call_(F, Ps, D, As, E0),   % a deleted function chosen is refused (0.257): every road of a free call comes here
     (   E0 = call(id(Name), _), '$cpp_consteval'(Name)                                             % a consteval function is EVALUATED AT COMPILE TIME ([dcl.constexpr]/13; 0.99: it ran at run time like constexpr since 0.42)
-    ->  ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_refuse(0, consteval_call_not_constant(F)) )
+    ->  ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_consteval_refuse(0, Name, F, E0) )
     ;   E = E0 ).
 %% more arguments than named parameters name the overload with the ellipsis (1.6.38, cpp_fn_name_va/5); as many or fewer
 %% fit both alike, and the call is ambiguous, as clang++ says ([over.ics.rank]: no conversion of an argument tells them apart)
 cpp_free_call_(F, Ps, D, As, call(id(Name), As2)) :-
     ( length(As, NA), length(Ps, NP), NA > NP -> V = true ; V = false ),
-    ( V == false, D == yes, cpp_fn_va_twin(F, Ps) -> cpp_refuse_prog(ambiguous_call(F)) ; true ),
+    ( V == false, D == yes, cpp_fn_va_twin(F, Ps) -> cpp_refuse_tied(fn([F]), [Ps], As) ; true ),
     cpp_fn_name_va(F, Ps, V, D, Name), cpp_use_fn(F, Ps, Name), cpp_use_mangled(F, Ps, Name),
     cpp_fill_defaults(Name, As, As1), cpp_ref_args(Name, As1, As2).
 %% a mangled name is nothing this compiler defines, so the unit needs its PROTOTYPE: the item the lowering
@@ -269,7 +286,7 @@ cpp_use_mangled(F, _, Name) :- Name == F, !, cpp_use_cdecl(F).
 cpp_use_mangled(F, Ps, Name) :-
     (   '$cpp_fn'(F, _, Ps, no, decl(Ret0, V)), \+ cpp_instance_done(Name)
     ->  cpp_instance_note(Name, mangled), cpp_resolved_type(Ret0, Ret), cpp_resolved_params(Ps, Ps1),   % ITS TYPES RESOLVED, as a header's inline function's are (0.58): libc++ declares `string to_string(int)' and the passes rebuild the tables from the summary, where `string' is the raw alias -- `std::to_string(x) + "!"' then deduced nothing for `operator+(const basic_string<_CharT, _Traits, _Allocator> &, const _CharT *)', and the concatenation stayed a raw `+' on a struct
-        cpp_params_bare(Ps1, Ps2), ccl_gdeclare([Name-fn(Ret, Ps2, V)]), cpp_note_defaults(Name, Ps),   % DECLARED AT FILE SCOPE (0.117), not in the innermost frame -- an instance's body walk is one, and the name was noted done: the second function that called `__thread_local_data()' met a call of no type, and `.set_pointer(...)' on it no_member. Its DEFAULT ARGUMENTS under the symbol it is called by (0.108): stoi's `size_t *__idx = nullptr, int __base = 10'
+        cpp_params_bare(Ps1, Ps2), ccl_gdeclare([Name-fn(Ret, Ps2, V)]), ( '$cpp_dflt'(Name, _) -> true ; cpp_note_defaults(Name, Ps) ),   % DECLARED AT FILE SCOPE (0.117), not in the innermost frame -- an instance's body walk is one, and the name was noted done: the second function that called `__thread_local_data()' met a call of no type, and `.set_pointer(...)' on it no_member. Its DEFAULT ARGUMENTS under the symbol it is called by (0.108): stoi's `size_t *__idx = nullptr, int __base = 10'
         cpp_as_lib(yes, cpp_add_instance_items([function(0, extern, Ret, Name, Ps2, V, none)]))
     ;   true ).
 %% A C FUNCTION A HEADER DECLARES IN C++'S WORDS (0.227): libc++ 22 declares `void *__cxa_allocate_exception(std::size_t)
@@ -359,9 +376,11 @@ cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(operator
              ( catch(ccl_declared(Name, _), _, fail) -> true ; ccl_declare(Name, fn(Ret, Ps1, V)) ), cpp_note_defaults(Name, Ps) )),
     cpp_register_(Is).
 cpp_register_([function(_, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
-    cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_defaults(Name, Ps),
+    cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_join_defaults(N, Ps, Name),
     ( Name == N -> true ; ccl_declare(Name, fn(Ret, Ps, V)) ),                                     % an overload's own name is not in the table the reader built
     cpp_register_(Is).
+cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(N0, fn(_, Ps0, _), _), Vs), atom(N0), member(param(_, _, _), Ps0), !,   % a function's declaration with default arguments (1.6.196, cpp_note_join_defaults/3)
+    forall(( member(var(N, fn(_, Ps, V), _), Vs), atom(N), member(param(_, _, _), Ps) ), ( cpp_fn_defined(N, Ps, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_join_defaults(N, Ps, Name) )), cpp_register_(Is).
 cpp_register_([dtor_def(_, C, _, _)|Is]) :- !, asserta('$cpp_dtor_def'(C)), cpp_register_(Is).
 cpp_register_([namespace(_, _, Js)|Is]) :- !, cpp_register_(Js), cpp_register_(Is).
 cpp_register_([extern_c(_, Js)|Is]) :- !, cpp_register_(Js), cpp_register_(Is).
@@ -381,6 +400,10 @@ cpp_register_([declare(L, base(Q, [struct(N, Ms)]))|Is]) :- atom(N), Ms \== none
 cpp_register_([declare(L, base(_, [union(N, Ms)]))|Is]) :- atom(N), N \== anon, cpp_union_class_decl(Ms), \+ cpp_class_l(N, _), !,
     ( '$cpp_union'(N) -> true ; assertz('$cpp_union'(N)) ), cpp_trace(union_class(N)), cpp_register_class(union, L, N, [], Ms), cpp_register_(Is).
 cpp_register_([_|Is]) :- cpp_register_(Is).
+%% ... noted under the symbol that a call of the function names, joined over its declarations (cpp_params_join/3)
+cpp_note_join_defaults(N, Ps, Name) :- cpp_params_key(Ps, K), findall(Qs, ( '$cpp_fn'(N, K, Qs, _, _), length(Ps, L), length(Qs, L) ), Qss), cpp_join_all(Qss, Ps, Ps1), cpp_note_defaults(Name, Ps1).
+cpp_join_all([], Ps, Ps).
+cpp_join_all([Qs|Qss], Ps0, Ps) :- cpp_params_join(Ps0, Qs, Ps1), cpp_join_all(Qss, Ps1, Ps).
 %% THE PROGRAM'S DELETED FUNCTION TEMPLATE IS A CANDIDATE (0.258; [over.match]/2, [dcl.fct.def.delete]/2): its declaration is the function
 %% item whose body is `'$deleted'(Why)', deduced and ranked as any template's, and refused where it is chosen
 %% (cpp_deleted_body_check/3) -- so is an explicit specialization `= delete', which an instance takes as its body (cpp_fspec_for/6).
@@ -547,7 +570,7 @@ cpp_global_var(N, N) :- atom(N), catch('$cpp_ns_own'(N), _, fail), ccl_gdeclared
 cpp_callable_global(F, Name, C) :- atom(F), \+ cpp_local(F),
     ( cpp_global_var(F, Name) -> true ; ccl_gdeclared(F, T0), \+ T0 = fn(_, _, _) -> Name = F ),
     ccl_type_of(id(Name), T), T \== unknown, cpp_class_of_type(T, C), cpp_has_member(C, operator('()')), !.
-cpp_object_call(Name, C, As, call(id(MN), [Obj|As2])) :- cpp_method_on(id(Name), C, operator('()'), As, MN, _), cpp_fill_defaults(MN, As, As1), cpp_object_lref_check(C, MN, As1), cpp_ref_args_of(MN, As1, As2), cpp_object_arg(MN, addr(id(Name)), Obj).   % 1.6.56's rule of its references (cpp_object_lref_check/3)
+cpp_object_call(Name, C, As, E) :- cpp_method_on(id(Name), C, operator('()'), As, MN, Hops), cpp_op_call(id(Name), C, MN, Hops, As, E).   % 1.6.56's rule of its references (cpp_object_lref_check/3); a reference's by the table (1.6.214)
 %% a lazy class: registered, its struct emitted, its members emitted as they are first used (the standard's rule for a
 %% template's members; a library class's methods are hundreds, a program uses three)
 cpp_lazy_class(_, _, _, _, none) :- !.                                                   % `class bad_alloc;': nothing to register or emit

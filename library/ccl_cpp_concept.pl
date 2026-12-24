@@ -217,12 +217,12 @@ cpp_dbg_op_spell(W, S) :- atom_concat('operator_', W, S).
 %% name is used. A type is spelled as written; a template's bound argument as clang prints a canonical type, through its
 %% namespaces (an inline one left out) and with its class template's defaulted arguments left out.
 cpp_with_fsig(S, Goal) :- ( nb_current('$cpp_fsig', S0) -> true ; S0 = none ), ( nb_current('$cpp_dflt_site', D0) -> true ; D0 = none ),
-    cpp_lconsts_now(LC0),
+    cpp_lconsts_now(LC0), ( nb_current('$cpp_slk_n', SK0) -> true ; SK0 = [] ), nb_setval('$cpp_slk_n', []),   % the walk's static locals, counted from its first (cpp_static_id/4)
     nb_setval('$cpp_fsig', S), nb_setval('$cpp_dflt_site', none),                   % a body's own calls are their own places
-    ( catch(Goal, E, ( cpp_fsig_back(S0, D0, LC0), throw(E) )) -> cpp_fsig_back(S0, D0, LC0)
-    ; cpp_fsig_back(S0, D0, LC0), fail ).
+    ( catch(Goal, E, ( cpp_fsig_back(S0, D0, LC0, SK0), throw(E) )) -> cpp_fsig_back(S0, D0, LC0, SK0)
+    ; cpp_fsig_back(S0, D0, LC0, SK0), fail ).
 %% ... and its local constants are its own (0.195, cpp_lconst_push/1)
-cpp_fsig_back(S0, D0, LC0) :- nb_setval('$cpp_fsig', S0), nb_setval('$cpp_dflt_site', D0), nb_setval('$cpp_lconsts', LC0).
+cpp_fsig_back(S0, D0, LC0, SK0) :- nb_setval('$cpp_fsig', S0), nb_setval('$cpp_dflt_site', D0), nb_setval('$cpp_lconsts', LC0), nb_setval('$cpp_slk_n', SK0).
 %% an instance's road names the description its body is walked under, `inst(Name, Sig)': its pattern's, with its arguments
 cpp_fsig_own(Name, Default, Sig) :- ( nb_current('$cpp_fsig', inst(N0, S)), N0 == Name -> Sig = S ; Sig = Default ).
 cpp_fsig_now(S) :- ( nb_current('$cpp_fsig', S0) -> cpp_fsig_unwrap(S0, S) ; S = none ).

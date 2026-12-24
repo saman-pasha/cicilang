@@ -1,0 +1,1 @@
+aslot_bad4.c:6: error: a borrow leaves the function: 't[].data' in member(index(id(t),int(0)),data) (function f)

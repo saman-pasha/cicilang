@@ -206,6 +206,7 @@ clink|r|clink4.cpp
 clink|r|clink5.cpp
 clink|r|clink6.cpp
 clink|r|clink7.cpp
+clink|r|clink8.cpp
 enif|r|enif1.cpp
 enif|r|enif2.cpp
 enif|r|enif3.cpp
@@ -350,3 +351,7 @@ incptr|w|incptr4.cpp
 convinh|r|convinh2.cpp
 convinh|r|convinh3.cpp
 clsarg|w|clsarg1.cpp
+litref|w|litref1.cpp|
+litref|w|litref2.cpp|
+litref|r|litref3.cpp|
+litref|w|litref4.cpp|

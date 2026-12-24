@@ -1,0 +1,2 @@
+flows_bad15.c:15: error: use of a borrow after its owner was consumed: 'w' in borrowed_from(s) (function main)
+flows_bad15.c:15: note: expanded from macro 'vector' on const char *
