@@ -12,6 +12,7 @@ cpp_satisfied(bin('||', A, B)) :- !, ( cpp_satisfied(A) -> true ; cpp_satisfied(
 cpp_satisfied(not(E)) :- !, \+ cpp_satisfied(E).
 cpp_satisfied(bool(true)) :- !.
 cpp_satisfied(bool(false)) :- !, fail.
+cpp_satisfied(tmpl(N, Args0)) :- atom(N), cpp_nested_template(N, MN), cpp_variable_template(MN), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E), ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_refuse(0, constraint_unknown(tmpl(N, Args))) ).   % ... and the class's own member's, `requires ok<T>' (1.6.196)
 cpp_satisfied(tmpl(N, Args0)) :- cpp_variable_template(N), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E),   % a VARIABLE template in a requires-clause is its value: `requires (!is_same_v<...> && is_constructible_v<_Tp &, _Up>)' on optional<T &>, taken for a concept-id
     ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_refuse(0, constraint_unknown(tmpl(N, Args))) ).
 cpp_satisfied(tmpl(C, Args)) :- !, cpp_concept_holds(C, Args).
@@ -71,7 +72,7 @@ cpp_fn_result(fn(R, _, _), R) :- !.
 cpp_fn_result(ref(_, T), R) :- !, cpp_fn_result(T, R).
 cpp_fn_result(rref(_, T), R) :- !, cpp_fn_result(T, R).
 cpp_fn_result(ptr(_, T), R) :- cpp_fn_result(T, R).
-cpp_decltype_paren(E, T) :- cpp_decltype_of(E, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, T = T0.
+cpp_decltype_paren(E, T) :- cpp_decltype_of(E, T0), ( T0 = ref(_, _) ; T0 = rref(_, X) ), !, ( T0 = rref(_, _), ( E = id(_) ; E = scoped(_, _) ; E = member(_, _) ; E = arrow(_, _) ) -> T = ref([], X) ; T = T0 ).   % a name of an rvalue reference is an lvalue (1.6.214): `decltype((o)) d = o;' over `int && o'
 %% A MEMBER OF AN RVALUE IS AN XVALUE ([expr.ref]/6.2, [basic.lval]/4; 1.6.21): `decltype((std::move(a).val))' is `double &&', and
 %% so is a member of a class prvalue, `decltype((f().val))'; an rvalue's const is the member's as an lvalue's is
 cpp_decltype_paren(member(X, M), rref([], T)) :- cpp_rvalue_object(X), ccl_type_of(member(X, M), T0), T0 \== unknown, !,
@@ -124,6 +125,7 @@ cpp_concept_of(scoped(_, X), T) :- cpp_concept_of(X, T).   % a QUALIFIED type-co
 %% a constant condition: a constant expression, or a constraint
 cpp_const_bool(E, V) :- ccl_const_eval(E, N), !, ( N =\= 0 -> V = true ; V = false ).
 cpp_const_bool(bool(B), B) :- !.
+cpp_const_bool(E, V) :- E \= addr(_), cpp_ptr_operand(E), catch(( cpp_eval_reduce(E, [], R), cpp_eval_value(R, X) ), _, fail), ( X = ptr(_, _) -> V = true ; X == 0 -> V = false ), !.   % a constexpr pointer as a truth value (1.6.196)
 cpp_const_bool(tmpl(C, Args), V) :- atom(C), '$cpp_concept'(C, _), !, ( cpp_concept_holds(C, Args) -> V = true ; V = false ).
 cpp_const_bool(E, V) :- compound(E), ( cpp_has_call(E) -> true ; cpp_reads_member(E) -> true ; cpp_reads_place(E) -> true ; cpp_has_float_cmp(E) -> true ; cpp_has_float_truth(E) ), catch(cpp_const_value(E, K), _, fail), !, ( K = bool(V0) -> V = V0 ; integer(K), K =\= 0 -> V = true ; K = big(_) -> V = true ; V = false ).   % A CONSTEXPR CALL decides it too, through the evaluator (0.112): libc++ 18's `if constexpr (__format::__use_packed_format_arg_store(sizeof...(_Args)))' kept both branches, and the other one named a member the store does not have
 %% ... AND ONE INSIDE THE CONDITION (0.197): cpp_const_value/2 folds each call where it sits; libc++ 21's pair writes `explicit(!_CheckArgs::template __is_implicit<_U1 const &, _U2 const &>())', and `!f()' was no constant, so the converting constructor was never explicit
@@ -133,7 +135,7 @@ cpp_const_bool(E, V) :- compound(E), ( cpp_has_call(E) -> true ; cpp_reads_membe
 cpp_reads_member(member(_, F)) :- atom(F), !.
 cpp_reads_member(T) :- compound(T), T =.. [_|As], member(A, As), cpp_reads_member(A), !.
 %% ... AND A PLACE THAT AN INDEX, A `*' OR AN ARROW NAMES (1.6.196): `static_assert(arr[1] == 'b')' over `constexpr char arr[] = "abc";' was no constant
-cpp_reads_place(E) :- compound(E), ( cpp_const_ptrs(E) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E =.. [_|As], member(A, As), cpp_reads_place(A) ), !.
+cpp_reads_place(E) :- compound(E), ( cpp_const_ptrs(E) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = id(N), atom(N), cpp_eval_ptr_const(N, _, _) ; E =.. [_|As], member(A, As), cpp_reads_place(A) ), !.
 %% a plain struct or union (no registered class) value that an lvalue names: the type of `std::move(x)'s cast, `S &&'
 cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
 cpp_scalar_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !.   % an lvalue of arithmetic, enumeration or pointer type (0.201)
