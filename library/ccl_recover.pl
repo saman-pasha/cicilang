@@ -183,7 +183,7 @@ ir_rc_ginit(error(not_lowered(undeclared_use(_)), W), Init) :- \+ ccl_lang(cpp),
     ( forall(member(N, Ns), ir_rc_called(N, Init)), ir_rc_live_call(Init) -> ir_rc_note(error(not_lowered(not_constant_init), W)) ; true ).
 %% ... THE ERRORS THAT ITS OPERANDS HAVE WHEREVER THEY STAND, as a statement's (1.6.214): `int v = gf(1);' over `int gf(int, int)' was `initializer element is
 %% not a compile-time constant', and `int v = 1.5 % 2;' `not lowered yet', where clang's Sema says the call's and the operator's own
-ir_rc_ginit(E, Init) :- \+ ccl_lang(cpp), E = error(_, W), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs([Init], _), nb_getval('$ir_rx', Rs0), member(e(_, _), Rs0), !, reverse(Rs0, Rs), forall(member(R, Rs), ir_rc_say(R, W)).
+ir_rc_ginit(E, Init) :- E = error(_, W), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs([Init], _), nb_getval('$ir_rx', Rs0), member(e(_, _), Rs0), !, reverse(Rs0, Rs), forall(member(R, Rs), ir_rc_say(R, W)).
 ir_rc_ginit(E, Init) :- ir_rc_undeclared(Init, Ns), ( E = error(not_lowered(undeclared_use(N0)), W), Ns = [N0|_] -> forall(( member(N, Ns), \+ ir_rc_poisoned(N) ), ir_rc_note(error(not_lowered(undeclared_use(N)), W))) ; ir_rc_note(E) ).
 ir_rc_undeclared(X, Ns) :- findall(N, ( ck_sub_term(Y, X), nonvar(Y), Y = id(N), atom(N), catch(ir_ginit_undeclared(Y, _), _, fail) ), Ns).
 %% ... and what its object's type refuses of the value, which clang's Sema asks before the constant: a local's declaration of the type tried over it
@@ -1142,15 +1142,26 @@ cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(( cpp_item_check(I), cpp_item(I, J
 %% EACH TYPE NAME THAT NOTHING DECLARES IN AN ITEM'S SIGNATURES (1.6.214; [basic.lookup.unqual], clang's ParseImplicitInt): `int f(nosuch a, nosuch2 b)' and `struct S { nosuch a; nosuch2 *b; }' said
 %% the first alone, and a template that no use instantiates none. Each is said at its line and is an int from there on, as clang++ has it; a parameter of one is a name that its function asks nothing of
 cpp_rc_unk(I, _, I, [], []) :- ( nb_getval('$cpp_in_lib', yes) ; \+ compound(I) ), !.
-cpp_rc_unk(function(L, Sto, R0, N, Ps0, V, B), Ex, function(L, Sto, R, N, Ps, V, B), Fs, Ns) :- atom(N), !, cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, Ns).
+cpp_rc_unk(function(L, Sto, R0, N, Ps0, V, B), Ex, function(L, Sto, R, N, Ps, V, B), Fs, Ns) :- ( atom(N) ; N = operator(_) ), !, cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, Ns).
 cpp_rc_unk(declaration(L, Sto, B, [var(N, fn(R0, Ps0, V), I)]), Ex, declaration(L, Sto, B, [var(N, fn(R, Ps, V), I)]), Fs, []) :- atom(N), !, cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, _).
 cpp_rc_unk(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs, []) :- is_list(Ms0), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs).
 cpp_rc_unk(declare(L, base(Q, [struct(C, Ms0)])), Ex0, declare(L, base(Q, [struct(C, Ms)])), Fs, []) :- is_list(Ms0), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs).
 cpp_rc_unk(typedef(L, Vs0), Ex, typedef(L, Vs), Fs, []) :- is_list(Vs0), !, cpp_rc_unk_vs(Vs0, Ex, L, Vs, Fs).
-cpp_rc_unk(template(L, TPs, I0), Ex0, template(L, TPs, I), Fs, Ns) :- is_list(TPs), compound(I0), !, findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ex1), append(Ex1, Ex0, Ex), cpp_rc_unk(I0, Ex, I, Fs, Ns).
+cpp_rc_unk(template(L, TPs, I0), Ex0, template(L, TPs, I), Fs, Ns) :- is_list(TPs), compound(I0), !, findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ex1), append(Ex1, Ex0, Ex), cpp_rc_unk(I0, Ex, I1, Fs0, Ns), ( TPs == [] -> I = I1, Fs = Fs0 ; cpp_rc_unk_body(I1, Ex, I, Fs1), append(Fs0, Fs1, Fs) ).
 cpp_rc_unk(I, _, I, [], []).
 %% ... a function whose result is one: a call of it says nothing more
 cpp_rc_unk_fn(I, I1, Gs) :- ( ( I = function(_, _, R0, N, _, _, _), I1 = function(_, _, R, _, _, _, _) ; I = declaration(_, _, _, [var(N, fn(R0, _, _), _)]), I1 = declaration(_, _, _, [var(_, fn(R, _, _), _)]) ), atom(N), R \== R0 -> Gs = [N] ; Gs = [] ).
+%% ... the declarations of a template's body, which no instance may walk: the names that the body and the class declare are none of them
+cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), !, cpp_rc_unk_text(B0, B0, Ex, B, Fs).
+cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
+cpp_rc_unk_body(I, _, I, []).
+cpp_rc_unk_bodies([], _, [], []).
+cpp_rc_unk_bodies([M0|Ms0], Ex, [M|Ms], Fs) :- ( M0 = method(L, Qs, R, N, Ps, V, B0), compound(B0) -> cpp_rc_unk_text(B0, B0, Ex, B, F), M = method(L, Qs, R, N, Ps, V, B) ; M = M0, F = [] ), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs1), append(F, Fs1, Fs).
+cpp_rc_unk_text(X, _, _, X, []) :- \+ compound(X), !.
+cpp_rc_unk_text(declaration(L, Sto, B0, Vs0), W, Ex, declaration(L, Sto, B, Vs), [F]) :- integer(L), L > 0, is_list(Vs0), cpp_rc_unk_t(B0, Ex, L, B, [F|_]), \+ ( B0 = base(_, [typedef(N)]), atom(N), ck_sub_term(Y, W), compound(Y), ( Y = typedef(_, Vz), is_list(Vz), member(var(N1, _, _), Vz) ; Y = using(_, U), ck_sub_term(N1, U) ; memberchk(Y, [struct(N1, _), union(N1, _), enum(N1, _), enum_class(N1, _), class(_, N1, _, _)]) ), N1 == N ), !,
+    findall(var(N2, T2, I2), ( member(var(N2, T0, I2), Vs0), cpp_rc_unk_t(T0, Ex, L, T2, _) ), Vs).
+cpp_rc_unk_text([X0|Xs0], W, Ex, [X|Xs], Fs) :- !, cpp_rc_unk_text(X0, W, Ex, X, F), cpp_rc_unk_text(Xs0, W, Ex, Xs, Fs1), append(F, Fs1, Fs).
+cpp_rc_unk_text(X0, W, Ex, X, Fs) :- X0 =.. [G|As0], cpp_rc_unk_text(As0, W, Ex, As, Fs), X =.. [G|As].
 %% ... a typedef's: the name is an int's, and an alias-declaration's is no name at all, as clang++ has the two
 cpp_rc_unk_vs([], _, _, [], []).
 cpp_rc_unk_vs([var(N, T0, I)|Vs0], Ex, L, Vs, Fs) :- cpp_rc_unk_t(T0, Ex, L, T, F0), ( F0 = [Fz|_], atom(N) -> F = [Fz], ( cpp_rc_using_at(N) -> ( nb_current('$cpp_rc_notype', Us) -> true ; Us = [] ), nb_setval('$cpp_rc_notype', [N|Us]), Vs = Vs1 ; ccl_note_typedef(N, T), Vs = [var(N, T, I)|Vs1] ) ; F = F0, Vs = [var(N, T, I)|Vs1] ),
@@ -1463,11 +1474,15 @@ cpp_rc_cands(E, L, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), in
 cpp_rc_cands(error(not_lowered(W), _), _, _) :- ( W = const_this(M, _) ; W = const_this_as(M, _) ; W = vol_this(M, _) ), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(M), nb_setval('$cpp_rc_cls', none), cpp_rc_methods(M, [c(L, _, _)]), !, nb_setval('$ir_fail_note', member_at(M, L)).
 %% ... AN OBJECT'S CALL THAT NO operator() TAKES (1.6.214): each one's reason, and of a lambda that captures nothing, or a class that converts to a pointer to a
 %% function, `conversion candidate of type 'void (*)(int &)''; a generic lambda's say none
-cpp_rc_cands(error(not_lowered(no_matching_object_call(Sp)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), findall(C-As, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, As), is_list(As), nonvar(Z), catch(cpp_class_of_type_of(Z, C), _, fail) ), [C1-As1]),
+cpp_rc_cands(error(not_lowered(no_matching_object_call(Sp)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), findall(C-As, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, As), is_list(As), nonvar(Z), cpp_rc_callee_class(Z, Sp, C) ), [C1-As1]),
     catch(cpp_class(C1, cls(_, _, Ms, _, _, _)), _, fail), \+ ( member(M, Ms), nonvar(M), M = template(_, _, _) ), \+ catch('$cpp_mt'(C1, operator('()'), _, _), _, fail), ( atom(Sp), sub_atom(Sp, 0, _, _, '(lambda at '), atomic_list_concat(Sgs, ':', Sp), append(_, [LA, _], Sgs), atom_number(LA, LC) -> true ; LC = none ),
     findall(c(L, Ps, V), ( member(method(L0, _, _, operator('()'), Ps, V, _), Ms), cpp_rc_line_of(L0, LC, L) ), Cs), Cs = [_|_], length(As1, N), length(Cs, CN), findall(S-c(L1, T), ( member(c(L1, Ps1, V1), Cs), cpp_rc_why(Ps1, V1, As1, N, S, T0), cpp_rc_why_text(T0, T) ), Ws0), length(Ws0, CN), !, keysort(Ws0, Ws1), findall(W, member(_-W, Ws1), Ws2),
     findall(c(L2, T2), ( member(method(L3, _, _, operator(conv(CT)), _, _, _), Ms), nonvar(CT), catch(ccl_resolve_type(CT, ptr(_, FT)), _, fail), catch(ccl_resolve_type(FT, fn(_, _, _)), _, fail), cpp_rc_line_of(L3, LC, L2), ir_type_aka(CT, TS), atomic_list_concat(['conversion candidate of type \'', TS, '\''], T2) ), Ws3), append(Ws2, Ws3, Ws), nb_setval('$ir_fail_note', mcands(Ws)).
 cpp_rc_cands(_, _, _).
+%% ... the class of the object that a callee is: a name's, a lambda's own, and one that a class's name makes, `K()(1)' (1.6.214)
+cpp_rc_callee_class(lambda(_, _, _, _), Sp, C) :- !, atom(Sp), findall(C0, ( '$cpp_closure_at'(C0, _, _), catch(cpp_closure_spelled(C0, S0), _, fail), S0 == Sp ), Cs), last(Cs, C).
+cpp_rc_callee_class(Z, _, C) :- Z = call(id(K), _), atom(K), catch(cpp_class_l(K, _), _, fail), !, C = K.
+cpp_rc_callee_class(Z, _, C) :- catch(cpp_class_of_type_of(Z, C), _, fail).
 %% ... the arguments of the one construction of C in X: `K k(a)', `new K(a)', `K(a)', and `K k;' and `new K' of none (1.6.214)
 cpp_rc_made_of(var(_, _, none), _, []) :- !.
 cpp_rc_made_of(X, C, As) :- findall(As0, ( ck_sub_term(Y, X), nonvar(Y), cpp_rc_made(Y, C, As0) ), [As|Rs]), \+ ( member(R, Rs), R \== As ).

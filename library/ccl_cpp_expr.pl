@@ -1753,6 +1753,7 @@ cpp_call(Ctx, scoped([std], move), [X0], E) :- !, ( X0 = stmt_expr(block([D|_]))
 %% ... AND ONE THAT NAMES A DELETED FUNCTION, the one declaration of its name (1.6.55; [dcl.fct.def.delete]/2): `::h()' and `n::h()' over
 %% `void h() = delete;' are clang++'s `attempt to use a deleted function', no overload resolved -- the deleted declaration is none of
 %% the table's, and the call was the words above
+cpp_call(_, F, _, _) :- ( F = tmpl(_, TAs) ; F = scoped(_, tmpl(_, TAs)) ), is_list(TAs), nb_getval('$cpp_in_lib', no), member(TA, TAs), cpp_targ_unknown(TA, [], N), !, cpp_refuse_prog(undeclared_use(N)).   % `tf<nosuch>(1)' (1.6.214)
 cpp_call(_, scoped(Path, F), _, _) :- ( atom(F) ; F = tmpl(_, _) ), nb_getval('$cpp_in_lib', no), cpp_qual_fault(Path, W), !, cpp_refuse_prog(W).   % ... whose path names nothing (1.6.214)
 cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), cpp_qualified_deleted_alone(Path, F), !, cpp_refuse_prog(deleted_use).
 cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), cpp_declared_nowhere(Path, F), !,
@@ -2013,7 +2014,7 @@ cpp_result_dtor_check(E) :-
 %% ... and one whose result's class is not complete (1.6.214; [expr.call]/7), by the callee's name as the program writes it
 cpp_result_inc_check(F, E) :- ( nb_getval('$cpp_in_lib', no), ccl_global('$cpp_temps', Ts, none), is_list(Ts), E = call(_, _), ( F = id(N) ; F = member(_, N) ; F = arrow(_, N) ; F = scoped(_, N) ), atom(N) -> cpp_inc_use(result(N), E, value) ; true ).
 %% a call of a callee's value: its type's parameters, its count, its temporaries -- the general road, and a callable local's (below)
-cpp_call_value(Ctx, F, As, E) :- cpp_expr(Ctx, F, F1), ( cpp_temp_call(F1, As, E0) -> E = E0 ; cpp_object_unfit(F1, As, C) -> cpp_refuse(0, no_call_operator_fits(C)) ; cpp_callee_count_wrong(F1, As, W) -> cpp_refuse_prog(W) ; cpp_ptr_lref_misfit(F1, As, W1) -> cpp_refuse_prog(W1) ; cpp_callee_params(F1, Ps), cpp_callee_mismatch(Ps, As) -> cpp_refuse(0, argument_mismatch) ; cpp_callee_params(F1, Ps), cpp_ref_args_(Ps, As, As1) -> E = call(F1, As1) ; E = call(F1, As) ).   % ... and A PLAIN STRUCT HANDED TO A SCALAR PARAMETER through a function pointer or reference is refused (0.127), the detection's answer; AN OBJECT WHOSE operator() NOTHING FITS too (0.221, cpp_object_unfit/3)
+cpp_call_value(Ctx, F, As, E) :- cpp_expr(Ctx, F, F1), ( cpp_temp_call(F1, As, E0) -> E = E0 ; ( cpp_object_unfit(F1, As, C) -> true ; F1 = compound_lit(_, _), catch(cpp_class_of_type_of(F1, C), _, fail), cpp_closure_spelled(C, _) ) -> cpp_object_unfit_refuse(C) ; cpp_callee_count_wrong(F1, As, W) -> cpp_refuse_prog(W) ; cpp_ptr_lref_misfit(F1, As, W1) -> cpp_refuse_prog(W1) ; cpp_callee_params(F1, Ps), cpp_callee_mismatch(Ps, As) -> cpp_refuse(0, argument_mismatch) ; cpp_callee_params(F1, Ps), cpp_ref_args_(Ps, As, As1) -> E = call(F1, As1) ; E = call(F1, As) ).   % ... and A PLAIN STRUCT HANDED TO A SCALAR PARAMETER through a function pointer or reference is refused (0.127), the detection's answer; AN OBJECT WHOSE operator() NOTHING FITS too (0.221, cpp_object_unfit/3)
 %% A CALL THAT NO OVERLOAD OF THE NAME FITS BY THE COUNT OF ITS ARGUMENTS, OR BY AN INTEGER AND A POINTER, IS REFUSED in the
 %% program's code (0.302; [over.match.viable]/2-3, [conv.ptr]/1, clang++'s "no matching function for call to"): the name has
 %% functions noted, no local object of the name stands in for them (cpp_fn_best/4 found none that fit), and each candidate
@@ -2482,7 +2483,8 @@ cpp_object_lref_check(C, Name, As) :-
 %% ... in the program's own header by that file's name and line, and one that a macro writes at the macro's name (1.6.196): they were `(lambda at
 %% f.cpp:67108866:1)' and at the line's first column
 cpp_closure_spelled(C, S) :- '$cpp_closure_at'(C, File0, L0), findall(C1, '$cpp_closure_at'(C1, File0, L0), Cs), cpp_nth_of(Cs, C, 1, K), ( ccl_line_plain(L0, File, L1) -> true ; File = File0, L1 = L0 ),
-    ( cpp_lambda_place(File, L1, K, 0, L, Col) -> true ; L = L1, ( cpp_lambda_macro(File, L1, K, Col) -> true ; Col = 1 ) ), !,
+    ( cpp_lambda_place(File, L1, K, 0, L, Col) -> true ; cpp_src_line(File, L1, Text), atom_codes(Text, Cz), cpp_introducers(Cz, 0, none, Pz), length(Pz, NP), NP > 0, K1 is (K - 1) mod NP + 1, cpp_lambda_place(File, L1, K1, 0, L, Col) -> true   % (one that a second walk of its statement made, 1.6.214)
+    ; L = L1, ( cpp_lambda_macro(File, L1, K, Col) -> true ; Col = 1 ) ), !,
     atomic_list_concat(['(lambda at ', File, ':', L, ':', Col, ')'], S).
 cpp_lambda_macro(File, L, K, Col) :- catch(dr_tok_file(File, Ts), _, fail), findall(N, ( member(tok(id, N, L), Ts), atom(N), catch(pp_key(N, PK), _, fail), nb_current(PK, V), compound(V), once(( ck_sub_term(X, V), X == '[' )) ), Ns), nth1(K, Ns, M), cpp_src_line(File, L, Text), sub_atom(Text, C0, _, _, M), !, Col is C0 + 1.
 cpp_nth_of([X|_], C, K, K) :- X == C, !.
@@ -2494,6 +2496,7 @@ cpp_lambda_place(File, L, K, N, Line, Col) :- N =< 20, cpp_src_line(File, L, Tex
 cpp_introducers([], _, _, []).
 cpp_introducers([91, 91|Cs], P, _, Ps) :- !, P1 is P + 2, cpp_introducers(Cs, P1, 91, Ps).   % 91 `[': an attribute's `[['
 cpp_introducers([91|Cs], P, B, Ps) :- !, P1 is P + 1, ( cpp_subscript_before(B) -> Ps = Ps1 ; Ps = [P|Ps1] ), cpp_introducers(Cs, P1, 91, Ps1).
+cpp_introducers([114, 101, 116, 117, 114, 110, X|Cs], P, _, Ps) :- memberchk(X, [32, 9, 91]), !, P1 is P + 6, cpp_introducers([X|Cs], P1, 59, Ps).   % `return [](int a) { ... }(1);', a name's end that is none (1.6.214)
 cpp_introducers([X|Cs], P, B, Ps) :- P1 is P + 1, ( memberchk(X, [32, 9]) -> B1 = B ; B1 = X ), cpp_introducers(Cs, P1, B1, Ps).   % a blank keeps the character before it
 cpp_subscript_before(B) :- integer(B), ( B >= 0'a, B =< 0'z ; B >= 0'A, B =< 0'Z ; B >= 0'0, B =< 0'9 ; memberchk(B, [95, 41, 93, 34, 39]) ), !.   % a name's, a number's, `_' `)' `]' `"' `''
 %% ... the pointees, their qualifiers aside: a void pointer for another and a pointer that drops a qualifier are C's, which
@@ -2839,6 +2842,9 @@ cpp_ref_cast_addr(X, E) :- ( X = ccast(K, ref(_, T), Y), E = ccast(K, ptr([], T)
 %% pointer or a reference to a function is left as it was ([over.call.object]/2's surrogate call functions)
 cpp_object_unfit(F1, As, C) :- cpp_class_of_type_of(F1, C), \+ cpp_method(C, operator('()'), As, _, _),
     \+ ( cpp_class_method(C, operator(conv(T)), _, _, _, _), cpp_fn_target(T, fn(_, _, _)) ), !.
+%% ... a value's of the program's class, `K(1)()' and `[](int a) { return a; }()' (1.6.214): clang++'s words of a local's (cpp_local_object_call/2)
+cpp_object_unfit_refuse(C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), ( cpp_closure_spelled(C, S) -> true ; dr_class_spelled(C, S) ), !, ( once(cpp_class_method(C, operator('()'), _, _, _, _)) -> W = no_matching_object_call(S) ; W = no_call_operator(S) ), cpp_refuse_prog(W).
+cpp_object_unfit_refuse(C) :- cpp_refuse(0, no_call_operator_fits(C)).
 %% A FUNCTION BEFORE A TEMPLATE WHOSE PARAMETERS ARE ITS OWN ([over.match.best]/2.4; 1.6.196): `abs(c)' of an unsigned char over C's `int abs(int)' and
 %% libc++'s `template <class = int> int abs(int)' is C's; the arguments that no overload takes exactly went to the template first. Asked where each template of
 %% the name has parameters that name none of its own, since another one may take the argument better
@@ -3920,6 +3926,7 @@ cpp_new(Spec, T, [A], E) :- cpp_class_of_type(T, C), cpp_ret_constructs(C), ( cp
     ( K == rref -> Arg = move(X) ; Arg = X ), cpp_ctor(C, [Arg], CN), ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [expr(0, call(id(CN), [id(P), X]))], E).
 cpp_new(Spec, T, [A], E) :- !, cpp_void_init_check(new_value, T, A), cpp_plain_copy_check(T, A), ccl_gensym('$new', P), ( cpp_class_of_type(T, C), cpp_own_prvalue(A, C) -> cpp_temp_elide(A, A1), S = born(deref(id(P)), A1) ; S = assign('=', deref(id(P)), A) ),   % `new Q(Q{14})', the temporary the object (1.6.196)
     cpp_new_block(Spec, T, garbage, P, [expr(0, S)], E).   % `new T(v)' of a type with no constructor: v stored
+cpp_new(_, T, _, _) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_arith(R) ; R = ptr(_, _) ), !, cpp_refuse_stmt(fault(['excess elements in scalar initializer'])).   % `new int(1, 2)' (1.6.214)
 cpp_new(_, T, _, _) :- cpp_refuse(0, new_with_constructor(T)).
 cpp_new_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L0), integer(L0) -> L = L0 ; L = 0 ).
 %% ... OF A CLASS THAT THE PROGRAM DECLARES AND DOES NOT DEFINE (1.6.61; [expr.new]/1): clang++'s `allocation of incomplete type
