@@ -2316,8 +2316,6 @@ dr_syn_next_statement(_, tok(p, '}', _), _).
 %% a statement's head that names a type (1.6.93): a type's word, a tag's, or a type's name of the file's
 dr_syn_has_type(H) :- member(tok(K, W, _), H), ( K == kw -> ( dr_syn_type_word(W) ; memberchk(W, [struct, union, enum]) ) ; K == id, dr_syn_type_name(W) ), !.
 dr_syn_type_name(W) :- nb_current('$dr_syn_types', Tys), memberchk(W, Tys), !.
-dr_syn_type_name(W) :- dr_syn_typedef(W).
-dr_syn_type_name(W) :- ccl_lang(cpp), nb_current('$dr_syn_item', Ts), is_list(Ts), append(_, [tok(kw, K, _), tok(id, W, _)|_], Ts), memberchk(K, [class, typename, struct, union, enum]), !.   % a template's parameter, a class of the item's
 dr_syn_end_words([tok(kw, W, _), T|H], Ps) :- memberchk(W, [else, do]), !, dr_syn_end_words([T|H], Ps).   % `else return 2 }' (1.6.196)
 dr_syn_end_words([tok(kw, return, _)|_], ['expected '';'' after return statement']) :- !.
 dr_syn_end_words(H, ['expected '';'' at end of declaration']) :- dr_syn_decl_head(H), !.
