@@ -11536,6 +11536,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `__transform_reduce` deduces from `_DiffT()` -- two instances of one type, the one stored into the other in the IR
   (`execpol.cpp` over libc++ 21 in 0.221's gate). Each spelling keeps its own `'$cpp_iname'` entry, and both find the
   one instance; a class's name, an instance's, an enum and a template's parameter stay as they are. (0.35, 0.48, 0.221)
+- A FUNCTION TEMPLATE'S INSTANCE HAS A NAME OF ITS OWN BESIDE THE PLAIN OVERLOADS (1.6.214; `cpp_instance_fn/6`, `cpp_instance_clash/3`): the overloads of `over` are
+  `over.int` and `over.const_char_p`, by their parameters' keys, and the one template's instance over<int>(int *) was `over.int` too, by its arguments' -- LLVM refused the unit
+  as `invalid redefinition of function '_Z4overi'`, and a class's value for `over(int)` was held to the instance's parameter, `no conversion from 'Conv' to 'int'`. Where an overload of
+  the program has that name the instance takes its place among the candidates into it, `over.c1.int`, as one of several templates does. The lists' topic `ovltmpl`. (1.6.214)
 - `cpp_type_key/2`: specifiers joined by `_`, `const` and `volatile` first (`cpp_cv_key`: `const_int`); a pointer `_p`
   with its own `c` or `v` (`int_pc` is `int *const`), a reference `_r`, an rvalue reference `_rr`, an array `_a` and
   its folded bound (`int_a3`; 0.167: `T &` over an `int[3]` and an `int[5]` named one instance, and the second read the
