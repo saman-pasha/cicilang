@@ -95,3 +95,4 @@ reftemps|r|condtemps.cpp|-std=c++20
 reftemps|e|constdrop.c|-Werror
 reftemps|e|constobj.cpp|
 promoted|e|promoted.cpp|
+anycall|e|anycall.cpp|

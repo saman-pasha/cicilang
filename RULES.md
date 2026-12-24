@@ -30900,7 +30900,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - AN ARGUMENT TAKEN UNREAD, ITS LIMIT (0.264; `CCLLIB.md`'s phase 0.7): a text that puts an unread argument twice reads
   it twice, its macros run twice, as a `#define` macro's argument is expanded where each `#` of it stands.
 - CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): a CLASS TEMPLATE OVER AN INSTANCE'S TYPE is no template template
-  argument (1.6.214). The safety rules' limits in C++ are the item above.
+  argument (1.6.214). AN INSTANCE IS NOT MOVED OUT THROUGH A REFERENCE, an rvalue reference's parameter too: `A(vector<int> &&x) { v = move(x); }` is `move of a
+  non-owner`, as a field moved out of a borrowed struct is no whole field at the return; the parameter by value, `A(vector<int> x) : v(move(x)) {}`, is
+  taken. The safety rules' limits in C++ are the item above.
 - OPERATORS ON INSTANCES, THEIR LIMITS (0.266, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.9): the address of an element
   that `[]` gives as a value is refused (`&b[i]`, since 0.286), as C++'s of a `bitset::reference` names no bit; an
   operator whose instance is on the right alone is the type macro's `_r<word>_<left's word>` (0.291: `2 * a` is
