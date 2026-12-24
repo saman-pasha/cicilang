@@ -380,4 +380,21 @@ COPIES += [
 ("F367", "library/ccl_cpp_expr.pl", "( catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail) -> Ps = Ps1 ; Ps = Ps0 ).", "Ps = Ps0.", ["membertd1.cpp"], "a member's parameters as its class reads them"),
 ("F368", "library/ccl_driver.pl", "( sub_atom(Hd, _, _, _, '::') -> sub_atom(Tx1, _, _, 0, Hd) ; true )", "true", ["srctype4.cpp", "srctype8.cpp"], "a scoped name that the words have"),
 ]
-COPIES += [("F369", "library/ccl_cpp_class.pl", "member(ctor(_, _, Ps1, _, Bd), Ms), Bd \\== default, length(Ps, N),", "member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N),", ["inhdef1.cpp"], "a defaulted constructor, which hides no inherited one here")]
+COPIES += [
+("F369", "library/ccl_cpp_class.pl", " \\+ ( Ps0 == [], cpp_declares_no_ctor(Ms0) ),\n", "\n", ["inhdef2.cpp"], "a base's default constructor, not inherited by a class that declares none"),
+("F370", "library/ccl_cpp_class.pl", "cpp_default_parts(C) -> assertz('$cpp_default_ctor'(C)) ; true ),", "fail -> true ; true ),", ["inhdef3.cpp", "inhdef4.cpp"], "the implicit default constructor beside inherited ones"),
+("F371", "library/ccl_cpp_overload.pl", "\\+ ( As == [], '$cpp_default_ctor'(C) ), ", "", ["inhdef1.cpp", "inhdef3.cpp"], "a defaulted default constructor that no candidate names"),
+("F372", "library/ccl_cpp_class.pl", "( Bases = [_] -> true ; U = scoped(Path, _)", "( Bases = [_] -> true ; fail, U = scoped(Path, _)", ["inhbase1.cpp"], "constructors inherited in a class of several bases"),
+("F373", "library/ccl_cpp_deduce.pl", "cpp_using_ctor_named(scoped(Path, N), B, scoped(Path1, _), scoped(Path1, '$base_ctor')) :- atom(N), last(Path, N), memberchk(N-_, B), !.", "cpp_using_ctor_named(_, _, Q, Q) :- fail.", ["inhbase3.cpp", "inhbase1.cpp"], "`using T::T;' of a template's parameter"),
+("F374", "library/ccl_cpp_class.pl", "QB == Base -> true ; atom(Q), cpp_alias_names_base(Ms0, Q, Base) )", "QB == Base )", ["inhbase2.cpp"], "a base named by the class's own alias among several"),
+("F375", "library/ccl_cpp_overload.pl", "    \\+ ( cpp_extra_slots(C, ESs), member(E-_, ESs), \\+ '$cpp_lvb'(C, E, _), cpp_no_default_ctor(E) ), ", "    ", ["inhbase1.cpp", "aggbase1.cpp"], "a later base with no default constructor"),
+("F376", "library/ccl_cpp_overload.pl", "cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ( cpp_has_ctors(B) -> true ; cpp_dtor(B, _) -> true", "fail, cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ( cpp_has_ctors(B) -> true ; cpp_dtor(B, _) -> true", ["aggbase1.cpp", "aggbase2.cpp"], "an aggregate's base that constructs, the class with no default constructor"),
+("F377", "library/ccl_cpp_traits.pl", "    \\+ cpp_part_default_gone(T1, none, member(_)), \\+", "    \\+", ["deftrait1.cpp", "deftrait2.cpp"], "a part that deletes the default constructor, asked by the traits"),
+("F378", "library/ccl_cpp_traits.pl", "\\+ ( cpp_part_class(T1, C1), cpp_dtor_fault(C1, _) ),", "true,", ["deftrait1.cpp"], "a deleted destructor, asked by the traits"),
+("F379", "library/ccl_cpp_traits.pl", "!, N \== none, cpp_constructible(E, []).", "fail.", ["deftrait3.cpp"], "an array made of nothing, by its element"),
+("F380", "library/ccl_cpp_traits.pl", "cpp_nothrow_ctor(T0, Args) :- catch(ccl_resolve_type(T0, arr(_, E)), _, fail), !, cpp_nothrow_ctor(E, Args).", "%", ["deftrait1.cpp"], "an array's nothrow construction, its element's"),
+("F381", "library/ccl_cpp_traits.pl", "\\+ cpp_inherited_ctor_gone(C, Qs0, I), ", "", ["deftrait2.cpp"], "an inherited constructor that a part deletes, asked by the traits"),
+("F382", "library/ccl_cpp_traits.pl", "cpp_ctor_arity_fits(C, 0), cpp_default_ctor_exists(C) -> true", "cpp_ctor_arity_fits(C, 0) -> true", ["deftrait1.cpp"], "a default constructor's constraint, asked by the traits"),
+("F383", "library/ccl_cpp_traits.pl", "Op == default -> ( cpp_class(C, cls(_, _, Ms, _, [], _)), (", "Op == default -> ( fail, cpp_class(C, cls(_, _, Ms, _, [], _)), (", ["deftrait1.cpp", "deftrait2.cpp"], "a defaulted default constructor over a base that has constructors, trivial"),
+("F384", "library/ccl_cpp_traits.pl", "!, N \== none, cpp_constructible(E, []).", "!, cpp_constructible(E, []).", ["deftrait3.cpp"], "an array of no bound, made of nothing"),
+]

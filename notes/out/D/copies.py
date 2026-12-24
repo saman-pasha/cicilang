@@ -475,7 +475,7 @@ _N3 = [
  (_RC, "( S == empty, \\+ ( C \\== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true )", "( S == empty -> ir_loop_empty(for, L) ; true )", ['emptybody1.c'], "a for's over an undeclared name says none"),
 ]
 COPIES += [('D%d' % (460 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N3)]
-_B4 = ['stopfile1.c', 'stopblock1.c', 'stopblock2.c', 'stopblock3.c', 'stopblock4.c', 'stopmember1.c', 'stopenum1.c', 'stopconv1.c', 'typokw1.c', 'valuename1.c']
+_B4 = ['stopfile1.c', 'stopblock1.c', 'stopblock2.c', 'stopblock3.c', 'stopblock4.c', 'stopmember1.c', 'stopenum1.c', 'stopconv1.c', 'typokw1.c', 'valuename1.c', 'stopblock5.c', 'stopvalue1.c']
 _N4 = [
  (D, "dr_fd_nonblock([tok(p, ')', _)|Hd]) :- \\+ member(tok(p, '='", "dr_fd_nonblock([tok(p, ')', _)|Hd]) :- fail, \\+ member(tok(p, '='", _B4, "a stop of 1.6.214: dr_fd_nonblock([tok(p, ')', _)|Hd]) :- + member(tok(p, '=',"),
  (D, "dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), Kx, _), [b|_], _, _, L, ['expected expression']) :- ( memberchk(X, [';',", "dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), Kx, _), [b|_], _, _, L, ['expected expression']) :- fail, ( memberchk(X, [';',", _B4, 'a stop of 1.6.214: dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), Kx, _), [b|_],'),
@@ -526,7 +526,7 @@ _N4 = [
  (D, 'dr_syn_no_member(K, _) :- dr_syn_lit(K).', 'dr_syn_no_member(K, _) :- fail, dr_syn_lit(K).', _B4, 'a stop of 1.6.214: dr_syn_no_member(K, _) :- dr_syn_lit(K).'),
  (_RC, 'ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E), \\+ ir', 'ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- fail, ir_rc_semi(E), \\+ ir', _B4, 'a stop of 1.6.214: ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_se'),
  (_RC, 'ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi_for(E), E = error(said(Es), _),', 'ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- fail, ir_rc_semi_for(E), E = error(said(Es), _),', _B4, 'a stop of 1.6.214: ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_se'),
- (_RC, 'ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :- ir_rc_semi(E), membe', 'ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :- fail, ir_rc_semi(E), membe', _B4, 'a stop of 1.6.214: ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :'),
+ (_RC, 'ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :- ir_rc_semi(E), ', 'ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :- fail, ir_rc_semi(E), ', _B4, 'a stop of 1.6.214: ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :'),
  (_RC, 'ir_rc_insert([after(E0, pe(P, _, L, _, E, _))|Ps], Ws0, Ws) :- append(Pre, [S|Post]', 'ir_rc_insert([after(E0, pe(P, _, L, _, E, _))|Ps], Ws0, Ws) :- fail, append(Pre, [S|Post]', _B4, 'a stop of 1.6.214: ir_rc_insert([after(E0, pe(P, _, L, _, E, _))|Ps], Ws0, Ws) '),
  (_RC, 'ir_rc_after(w(err(error(not_lowered(X), _), _), _, L), L, _) :- ir_rc_conv(X), !, fa', 'ir_rc_after(w(err(error(not_lowered(X), _), _), _, L), L, _) :- fail, ir_rc_conv(X), !, fa', _B4, 'a stop of 1.6.214: ir_rc_after(w(err(error(not_lowered(X), _), _), _, L), L, _)'),
  (_RC, 'ir_rc_stmt(expr(L, id(N))) :- ccl_lang(c), atom(N)', 'ir_rc_stmt(expr(L, id(N))) :- fail, ccl_lang(c), atom(N)', _B4, 'a stop of 1.6.214: ir_rc_stmt(expr(L, id(N))) :- ccl_lang(c), atom(N), + catch'),
@@ -589,3 +589,25 @@ COPIES += [('D%d' % (560 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f
 COPIES += [('D583', D, "( Rest = [_|Rest1], dr_uattr_alone(Rest1) -> ", "( fail -> ", ['packedlead1.c'], "GNU's packed before a tag's declaration alone"),
  ('D584', D, "dr_uattr_alone([tok(kw, W, _), tok(p, ';', _)|_]) :- dr_syn_type_word(W).", "dr_uattr_alone(none).", ['packedlead1.c'], "... before a type and nothing")]
 COPIES += [('D585', 'library/ccl_cpp_overload.pl', "cpp_local_object(N), \\+ cpp_local_enumerator(N) ->", "cpp_local_object(N) ->", ['enumdflt1.cpp'], "a function's own enumerator in a local class's default argument")]
+
+_N6 = [
+ (_RC, "ccl_rc_at(M, [V|R], Pre, Ts) :- M == 'expected \\';\\' after expression', \\+ ccl_lang(cpp),", None, ['stopvalue1.c'], "what follows an expression of a name that nothing declares"),
+ (_RC, "ccl_rc_at(M, [tok(kw, case, L), T|R], Pre, Ts) :- M ==", "ccl_rc_at(M, [tok(kw, case, L), T|R], Pre, Ts) :- fail, M ==", ['stopblock5.c'], "`case }'"),
+ (_RC, "( B == '{', R1 = [tok(p, '}', L)|_] -> length(R1, K),", "( fail -> length(R1, K),", ['stopblock5.c'], "an enumeration whose one enumerator is none"),
+ (_RC, "ccl_rc_at(M, [V, tok(p, '}', _)|R], Pre, Ts) :- memberchk(M-O,", None, ['stopblock5.c'], "an initializer that a brace ends"),
+ (_RC, "ccl_rc_at(M, [V, tok(p, '}', L)|R], Pre, Ts) :- memberchk(M-O,", None, ['stopblock5.c'], "a return that a brace ends"),
+ (_RC, "( last(St0, tok(kw, return, _)), Ft = [V|_] ->", "( fail, Ft = [V|_] ->", ['stopvalue1.c'], "a return's names"),
+ (_RC, "memberchk(M, ['expected \\':\\' after \\'case\\'', 'expected \\':\\' after \\'default\\''])", "memberchk(M, ['expected \\':\\' after \\'case\\''])", ['stopblock5.c'], "a default's `:'"),
+ (_RC, "memberchk(M, ['expected \\';\\' in \\'for\\' statement specifier', 'expected \\';\\' after do/while statement']).", "M == 'expected \\';\\' in \\'for\\' statement specifier'.", ['stopvalue1.c'], "a do's `;' after its condition's error"),
+ (_RC, "ir_rc_nameless(X) :- compound(X), functor(X, F, _), memberchk(F, [undeclared_use, undeclared_fn]).", "ir_rc_nameless(X) :- compound(X).", ['stopvalue1.c'], "an error whose expression has a value"),
+]
+COPIES += [('D%d' % (586 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N6)]
+COPIES = [c for c in COPIES if c[0] not in ('D528', 'D530', 'D578')]   # (guards that no program reaches, gone)
+COPIES = [c[:4] + (['stopret1.cpp'],) + c[5:] if c[0] == 'D508' else c for c in COPIES]
+_N7 = [
+ (D, "dr_syn_walk([tok(kw, return, _), tok(p, C, L)|_], _, St, _, _, L, ['expected expression']) :-", None, ['stopblock5.c'], "a bracket or a brace after return"),
+ (D, "dr_syn_walk([tok(kw, return, _), tok(kw, W, L)|_], _, _, _, _, L, ['expected expression']) :-", None, ['stopblock5.c'], "a type's word after return"),
+ (_RC, "V = tok(p, C, _), memberchk(C, [')', ']']), R = [tok(p, ';', _)|_] ), !,", "V = tok(p, ')', _), R = [tok(p, ';', _)|_] ), !,", ['stopret1.cpp'], "a stray `]' after a return's value in C++"),
+]
+COPIES += [('D%d' % (595 + i), f, o, _f(o + ' ').rstrip() if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N7)]
+COPIES = [c[:4] + (['stopblock4.c'],) + c[5:] if c[0] == 'D527' else c for c in COPIES]

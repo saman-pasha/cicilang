@@ -109,3 +109,7 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 **A function that two blocks declare.** Found beside it: `void a(void) { int g(int *p); } void b(void) { int g(long *p); }` built with no word, where C17 6.2.7/2 has one function; and a valid program was refused, `typedef long T; int g(int);` beside a body's `typedef int T; int g(T);`, `conflicting types for 'g'`, the file's typedef read for the block's.
 
 **A member of an anonymous record declared again.** Each has its note, the key is that of the record that stands in the owner, and a C++ struct whose anonymous struct holds another is asked: `struct P { struct { struct { int q; }; int b; }; int b; };` built.
+
+**C++'s deprecated names of one call.** `of(old)` says old's word before of's, as clang's overload resolution has it, over 26 forms of a use; `sizeof(old)`, `decltype(old)`, `noexcept(old)` and `alignof(old)` of a deprecated object said none.
+
+**A statement that begins with a qualified name.** Found by those probes: `O::p * k;` over a static member of a class with an `operator*` was refused, a valid program, the statement read as a declaration (since 1.6.195 at least); `n::x * k;` was `redefinition of 'k'`.

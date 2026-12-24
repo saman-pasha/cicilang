@@ -155,3 +155,8 @@
   for; two values side by side; a for's head; a record's member and an enumerator with no name; an unclosed enumeration and parameter list. A SILENT ONE: `int (int a) { return 1; }`, a function of no name, was built with no word. And `q y;` over a
   parameter q said that q is undeclared; a function whose `}` is missing lost clang's first word where its parameters name a struct. stopfile1, stopblock1 to 4, stopmember1, stopenum1, stopconv1, valuename1, typokw1, groupcast1.
 - C2Y'S `break x;`, in clang's words (namedjump1 to 4); a shift's count and a division by zero in what is not evaluated, conversions in a bound (unchosen1).
+- WHAT THE MISSED COPIES OF THOSE STOPS SHOWED (of 170 copies nine were missed): two guards that no program reaches are out, and the lines that the others needed gave seven forms more: `nn = 1 a;` of a name that nothing declares, after which clang
+  asks no `;` and leaves out what follows; `s.w = 1 a;`, whose `;` it asks for; `return);`, `return }` and `return int;`; `case }`; `enum {, q };`, which said an empty enumeration too; `int b = a[1};`; a `return a ];` in C++, whose next stop was
+  said at its line. stopblock5, stopvalue1, stopret1.
+- FAULTS THAT THE AREA'S OWN NETS FOUND IN THE MERGED TREE, each mended before the push: a function's own enumerator in a local class's default argument (enumdflt1); GNU's `packed` before a tag's declaration alone (packedlead1); the elementwise bit
+  counts over a vector's typedef; `struct pt *` as it is written; a computed goto's second error in C++, which is C's alone.

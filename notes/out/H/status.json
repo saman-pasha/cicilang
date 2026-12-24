@@ -390,5 +390,33 @@
  "H73": {
   "s": "done",
   "why": "an any that holds a pointer is a borrow of its source (ck_ccl_made/4)"
+ },
+ "H82": {
+  "s": "done",
+  "why": "the implicit copy of a class clones the instance member by its type macro's clone (cpp_cloned_class/1), its move leaves the empty object"
+ },
+ "H51": {
+  "s": "stays",
+  "why": "a plain pointer that holds an allocation is no owner at a throw point: refusing it would refuse many plain C++ programs that clang++ builds"
+ },
+ "H52": {
+  "s": "stays",
+  "why": "dirname of a path with no slash is static, by the path's value: the check cannot know, the refusal is the safe side"
+ },
+ "H53": {
+  "s": "stays",
+  "why": "the same of basename: the value decides, the refusal is the safe side"
+ },
+ "H54": {
+  "s": "stays",
+  "why": "the same of strerror_r: the value decides, the refusal is the safe side"
+ },
+ "H71": {
+  "s": "stays",
+  "why": "a result tied to two parameters needs a form of the language that the owner names"
+ },
+ "H83": {
+  "s": "stays",
+  "why": "a parameter by value is its callee's in the language; the caller's destruction differs in the order of printed drops only"
  }
 }

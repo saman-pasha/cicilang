@@ -172,8 +172,8 @@
   "why": "-H, -dD, -dI and -save-temps; --coverage (LLVM's pass, a change of the module) and -emit-ast (clang's own binary tree) stay refused by name"
  },
  "I97": {
-  "s": "left",
-  "why": "-ftrivial-auto-var-init done; the sanitizers refused by name"
+  "s": "done",
+  "why": "-fsanitize=undefined and its parts are checks in the IR with clang's runtime, leak and safe-stack linked, -ftrivial-auto-var-init done; address, thread and memory are refused by name (their passes are the module's pipeline, a rebuild)"
  },
  "C18f": {
   "s": "done",

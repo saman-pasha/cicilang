@@ -113,3 +113,20 @@ constructor reads that mark. `ccl_infer.pl` had two calls of `cpp_conv_op/5` tha
 **A temporary that nothing made was destroyed (found, not in the list).** `int n = (int)std::strlen((s + "x").c_str());` over a std::string built with no word and ended by `free(): invalid pointer`, in main 1.6.212
 too: the walks that ask an argument's type or its constant registered eight temporaries of the statement beside the one that its code makes, and the statement's end destroyed the nine. `cpp_temps_named/3` keeps those that
 the walked code names.
+
+**A copy of a class of C++ that holds an instance's object (H82).** `struct Bag { vector<int> v; Bag(); }; Bag b = a;` was refused, `copy_of_a_class_with_destructor`. The implicit copy constructor and assignment
+clone the member by its type macro's `clone` (`cpp_cloned_class/1`, `cpp_instance_src/4`), made where the read meets the member (`ccl_member_clones/1`); the implicit move takes the bytes and leaves the empty object, so a
+`std::vector<Bag>` grows. A class with an own pointer, or whose instance has no clone, has no copy still. The roads were probed one by one -- a local in four forms, an argument, a result, a member, a base, an item, a capture, a
+closure copied, a new object, a temporary, a conditional, an array of instances -- and two of them were found built as copies of the bytes in main 1.6.212, each a double free with no word: `take(S(a))` over a struct with an own
+pointer and a destructor, and a copy of `struct P { vector<int> vs[2]; };`. `classcopy2.cpp` prints each clone and each drop; its twin over a class of C++ prints the same under clang++.
+
+**What a class that owns met beside its copy (found, not in the list).** Each of these valid programs was refused in main 1.6.212, and is taken: a function that makes such an object and returns it by its name, `make(4).sum()` over
+its value (`owner live where a call may throw, and no defer frees it`: the check did not know that the unwinding destroys the named result and the temporary); `Bag a(f(3));`, whose argument's call was asked with the object made
+already; a static local of such a class; `Bag &get() { return in; }`; `Q b = a;` where Q's one constructor takes a class with none (`no matching constructor`); a class with a destructor and no copy constructor returned where two
+names are (`return_of_a_class_with_destructor`).
+
+**A condition's temporaries and an exception (found, not in the list).** The temporaries of an `if`'s, a loop's and a `switch`'s condition were not destroyed where a call beside them threw, with no word: `condtemp1.cpp` differs from
+clang++ in seven lines in main 1.6.212. They have the flags and the cleanups that a statement's temporaries have had since 0.207.
+
+**A pointer into a temporary (found, not in the list).** `const char *s = std::string(t).c_str(); std::puts(s);` was built and read freed memory; it is `use of a borrow after its owner was consumed: 's' in borrowed_from('a temporary')`.
+The library's members that give a place in the object itself are asked, and no class of the program: its `get` may give a pointer that it does not own.

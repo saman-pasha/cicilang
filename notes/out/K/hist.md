@@ -57,10 +57,18 @@ the outer object of the name: a declarator's scope begins after it (6.2.1), and 
 refused: library/ccl_mv.pl writes clang's versions, resolvers and ifuncs, its order of the versions and its words, in C and C++, on x86-64
 and aarch64, and an ifunc's program runs as clang's. `target()` on aarch64 gives its features. **Found beside it.** The alias of
 one overload of two had the function's bare name; a second definition after attributes had no note `previous definition is here`.
-**What is not done.** -Wconversion, -Wdouble-promotion, -Warray-parameter and -Wunused-macros in C, and C++'s whole -Wall; the sanitizers (I97),
-Clang's blocks (C9, I99), i386 (D29), riscv64, FreeBSD and mingw (G158), arm_sve.h's types.
+**-fsanitize=undefined (I97).** The flag was refused by name since the round before, and dropped with no word before that. library/ccl_san.pl
+writes clang's checks into the IR -- 22 kinds, their trap, abort and minimal forms -- and the driver links the runtime that clang has
+beside it; a check's line and column are the expression's own, by the alignment that -g has, so that six programs of some 80 faults print, byte
+for byte, what clang's print. A call through a pointer of another type is found by the hash that clang puts before each function, the XXH3 of
+the type's Itanium name, computed here. address, thread and memory are passes of LLVM's: they ask the module's pipeline.
+**Found beside it: a valid program refused.** `int (*p)(int *) = f;` over `int f(int x[3])`, C's and C++'s, was `incompatible function pointer
+types`: a function type kept its array parameters as arrays. 1.6.195 refused it too; no fixture took a function with an array
+parameter as a value.
+**What is not done.** -Wconversion, -Wdouble-promotion, -Warray-parameter and -Wunused-macros in C, and C++'s whole -Wall; the sanitizers that are
+passes, clang's blocks (C9, I99), i386 (D29), riscv64, FreeBSD and mingw (G158), arm_sve.h's types.
 
 **What changes.** The reader's reads change (keywords by the level, packed enums, attributes' notes: `ccl_reader_version/1`) and what the
 lowering emits (`ccl_lowering_version/1`). No module changed. New files: library/ccl_fflags.pl, library/ccl_flags.pl, module/gen-flags.pl, library/ccl_tbuiltin.pl, library/ccl_ia32.pl, library/ccl_ia32x.pl,
-library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl, library/ccl_mv.pl;
+library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl, library/ccl_mv.pl, library/ccl_san.pl;
 test/flow.sh's list has them. test/cpp.sh's loop of refusals changed.

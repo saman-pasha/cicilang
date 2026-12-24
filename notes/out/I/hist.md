@@ -86,9 +86,10 @@ writes the moves of an object that its scope drops before the desugaring chooses
 a ccllib object handed to a reference. cpp_read_move/2 judges the object; test/c/group196/I/refargs.cpp has a free function's, a member
 function's, a static's, an overload's, a constructor's, a function object's, a closure's and an operator's such parameter.
 
-**Found and left, an aggregate's items and an exception.** `struct H { A a; B b; }; H h{A(2), B(3)};` where B's constructor throws destroys no `a`:
-clang++ prints `~A2` before the handler's line, and so for `= {A(4), 5}`, `new H{6, 7}` and an array's second element, each with no word in
-1.6.212 too. The same missing cleanup is why `struct ha { d1 a; d2 b; }; ha g;` over two classes that hold a vector is refused.
+**An aggregate's items and an exception (found beside it).** `struct H { A a; B b; }; H h{A(2), B(3)};` where B's constructor throws DESTROYED NO `a`,
+with no word, in 1.6.212 too: clang++ prints `~A2` before the handler's line, and so for `= {A(4), 5}`, `new H{6, 7}` and an array's second
+element. The members built are destroyed by a cleanup of the unwinding road now, and the safe part follows it, which refused `struct hq {
+q1 a; q2 b; }; hq m;` over two classes that hold a vector.
 
 **Found and left to area F.** `typedef A TA; template <> int r<TA>(const TA &)` beside the primary `template <class T> int r(const T &)`: `r(a)` calls the
 primary where clang++ calls the specialization, with no word, in 1.6.212 too.
