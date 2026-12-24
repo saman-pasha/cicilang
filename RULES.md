@@ -14748,7 +14748,7 @@ is in `test/cpp/run/`.
   `Mid(Tag)` built through two conversions, and `Plain p(e);` of a scoped enumeration, `DB y(&b);` of a base's pointer
   and `Cp c(5);` of an rvalue for an `int &` took the constructor of the count, their values wrong, with no word. Each
   is refused in clang++'s words. Fixtures `explicitinit1.cpp`, `candnote6.cpp` to `candnote12.cpp`. (1.6.196) `C() =
-  default;` BESIDE ANOTHER CONSTRUCTOR takes no argument and is a candidate at its line (1.6.214; `'$cpp_dflt_at'/2`):
+  default;` BESIDE ANOTHER CONSTRUCTOR takes no argument and is a candidate at its line (1.6.214; `'$cpp_sdecl'/4` with `dflt(L)`):
   it leaves the record as the implicit one, and `Cfg c;` was `no matching constructor for initialization of 'Cfg'`.
   Fixtures `defctor1.cpp`, `defctor2.cpp`. (1.6.214)
 - THE CANDIDATES THAT A CALL OR AN INITIALIZATION DOES NOT TAKE ARE NOTES (1.6.196; [over.match]; `cpp_cand_notes/5`,
