@@ -455,3 +455,11 @@ statrec|l|statrec1.c|
 statrec|l|statrec2.cpp|
 vbaseabs|w|vbaseabs1.cpp|
 bitunnamed|w|bitunnamed1.cpp|
+memenum|r|memenum1.cpp|
+nomember|w|nomember1.cpp|
+nomember|w|nomember2.cpp|
+nsbase|w|nsbase1.cpp|
+tortcpp|r|tortcpp6.cpp|
+tortcpp|r|tortcpp7.cpp|
+tortcpp|r|tortcpp8.cpp|
+memamb|r|memamb4.cpp|

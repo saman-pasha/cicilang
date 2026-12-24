@@ -6032,8 +6032,16 @@ ccl_cls_enter_fn(scoped(Path, _), O) :- Path = [_|_], !, ccl_cls_enter(Path, O).
 ccl_cls_enter_fn(_, keep).
 ccl_make_class(K, N, Bs, Ms0, A, T) :- ccl_align_members(A, Ms0, Ms), ccl_make_class(K, N, Bs, Ms, T).
 ccl_make_class(union, N, _, Ms0, union(N, Ms)) :- !, ( ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_union_anons(Ms0, 0, Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
-ccl_make_class(K, N, Bs, Ms, class(K, N, Bs, Ms)) :- ccl_lang(cpp), ( K == class ; Bs \== [] ; member(M, Ms), M \= member(_, _, _) ), !.
+ccl_make_class(K, N, Bs, Ms0, class(K, N, Bs, Ms)) :- ccl_lang(cpp), ( N \== anon, \+ nb_current('$ccl_lib_unit', yes) -> ccl_member_enums(Ms0, [], Ms) ; Ms = Ms0 ), ( K == class ; Bs \== [] ; member(M, Ms), ( M \= member(_, _, _) ; N \== anon, \+ nb_current('$ccl_lib_unit', yes), M = member(MT, _, _), ccl_member_enum(MT, _, _) ) ), !.   % one of no name stays the member's type, its enumerators the class's (cpp_member_enum/2)
 ccl_make_class(K, N, _, Ms, T) :- T =.. [K, N, Ms].
+%% C++: AN ENUMERATION THAT A MEMBER'S DECLARATION DEFINES IS A NESTED TYPE OF THE CLASS ([class.nest], [class.mem]/1; 1.6.214): `struct Tok { enum Kind { Num, Op } kind; };' was C's
+%% struct, whose enumerators are the file's, and `Tok::Num' `use of undeclared identifier 'Tok.Num'', a valid program in every version
+ccl_member_enums([], _, []).
+ccl_member_enums([member(T0, N, B)|Ms], S, Out) :- ccl_member_enum(T0, E, T), E = enum(Tag, _), Tag \== anon, !, ( memberchk(Tag, S) -> Out = [member(T, N, B)|Out1] ; Out = [nested(base([], [E])), member(T, N, B)|Out1] ), ccl_member_enums(Ms, [Tag|S], Out1).
+ccl_member_enums([M|Ms], S, [M|Out]) :- ccl_member_enums(Ms, S, Out).
+ccl_member_enum(base(Q, [enum(Tag, Es)]), enum(Tag, Es), base(Q, [enum(Tag, none)])) :- atom(Tag), is_list(Es).
+ccl_member_enum(arr(K, T0), E, arr(K, T)) :- ccl_member_enum(T0, E, T).
+ccl_member_enum(ptr(Q, T0), E, ptr(Q, T)) :- ccl_member_enum(T0, E, T).
 %% C++: AN ANONYMOUS STRUCT OR UNION IN A UNION OF DATA MEMBERS IS ONE MEMBER, AS C'S READER MAKES IT (1.6.193; [class.union.anon]): `union U { int i;
 %% struct { unsigned a : 3, b : 5; }; } u;' kept a nested type, which holds no member, and `u.a' was `no_member(a, ...)'. The
 %% program's alone; a union with a member of another kind stays C++'s
