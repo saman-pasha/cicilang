@@ -194,7 +194,7 @@ cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_va
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
     findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
-cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs \== [], cpp_braced_class(F, _, C), '$cpp_inst'(C, inst(initializer_list, [ET])), \+ ( Vs = [V], cpp_ref_related(V, C) ), !, findall(item([], V1), member(V1, Vs), Items), cpp_init_list(Ctx, ET, Items, E).   % a written list, `std::initializer_list<int>{1, 2}' (1.6.214): `no matching constructor'
+cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs \== [], cpp_braced_class(F, _, C), '$cpp_inst'(C, inst(initializer_list, [ET])), \+ ( Vs = [V], cpp_value_related(V, C) ), !, findall(item([], V1), member(V1, Vs), Items), cpp_init_list(Ctx, ET, Items, E).   % a written list, `std::initializer_list<int>{1, 2}' (1.6.214): `no matching constructor'
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_class(F, T, C), findall(item([], V), member(V, Vs), Items), cpp_il_braced(C, Items, ET), !,
     cpp_init_list(Ctx, ET, Items, IL), cpp_temporary(T, C, [IL], E).
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- X \= init(_), X \= pack(_), nb_getval('$cpp_in_lib', no), cpp_braced_class(F, _, C), cpp_aggregate_class(C), cpp_arg_class_is(Ctx, X, C, K), !,   % `P{P{4, 5}}' and `P{p}' of an aggregate class: the one item of the class itself is the object, or its copy (1.6.196; [dcl.init.list]/3.2), where it was the first member's item
@@ -3331,7 +3331,6 @@ cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_un
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_comma_overloaded(_) :- cpp_free_operator(',', [_, _], N), ( catch('$cpp_fn'(N, _, _, _, _), _, fail) -> true ; catch('$cpp_tmplh'(N, _, _, _), _, fail) ), !.
 cpp_comma_overloaded(A) :- catch(cpp_class_of_type_of(A, C), _, fail), cpp_has_member(C, operator(',')).
-cpp_own_prvalue(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), cpp_class_of_type_of(id(T), C) ), !.
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
     ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
