@@ -139,6 +139,11 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
 %% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
 %% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes
 cpp_user_convs(PT, QT, A) :- cpp_uc_class(PT, CP), cpp_uc_class(QT, CQ), CP \== CQ, cpp_uc_by(CP, A, B1), cpp_uc_by(CQ, A, B2), B1 \== B2.
+%% ... and a class argument whose conversion functions give a scalar parameter's type, beside another of them or a class's constructor (1.6.214): `f(d)' of `f(long)' beside
+%% `f(B)' over `operator int()' and `B(const A &)', and of `f(int)' beside `f(const char *)' over a conversion function to each, took one with no word
+cpp_user_convs(PT, QT, A) :- cpp_uc_any(PT, A, B1), cpp_uc_any(QT, A, B2), B1 \== B2.
+cpp_uc_any(T, A, By) :- ( cpp_uc_class(T, C) -> cpp_uc_by(C, A, By) ; A \= init(_), catch(cpp_class_of_type_of(A, D), _, fail), atom(D), \+ cpp_lib_class(D), cpp_type_or_self(T, T1), \+ T1 = ref([], _), ccl_unref(T1, T2), catch(ccl_resolve_type(T2, RT), _, fail),
+    catch(cpp_conv_member(implicit, D, RT, CT, _), _, fail), By = conv(CT) ).
 cpp_std_over_user(PT, QT, A) :- cpp_uc_class(QT, CQ), cpp_twin_core(PT, KP), ccl_is_arith(KP), cpp_uc_by(CQ, A, _), catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT), ccl_is_arith(AT), cpp_arg_fit(PT, A, S), S > 0.   % ... and a standard conversion is better than one (/2.2)
 cpp_uc_class(T0, C) :- catch(( cpp_type_or_self(T0, T1), once(ccl_resolve_type(T1, T)) ), _, fail), ( T = ref(_, X) -> cpp_type_const(X) ; T = rref(_, X) -> true ; X = T1 ), cpp_class_of_type(X, C), atom(C).
 %% the function that converts the argument to the class: a constructor of the class that is not explicit, or the argument's conversion function
