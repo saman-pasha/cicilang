@@ -1026,7 +1026,7 @@ ccl_note_items([I|Is]) :- ccl_note_item(I), ccl_note_items(Is).
 %% declared or looked up must not copy them (the check declared 250 locals
 %% and asked 600 names of the B-tree: 0.14 ms each)
 ccl_declare(N, T) :- ccl_kept_proto(N, T), !.
-ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_lib_over(N), ccl_gdeclare([N-T]), ccl_prog_note(N) ; true ).
+ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_lib_over(N), ccl_gdeclare([N-T]), ccl_prog_note(N) ; N = operator(Op), ccl_lang(cpp), ccl_inst_any -> nb_getval('$ccl_instances', Is), nb_setval('$ccl_instances', [op(Op, T)|Is]) ; true ).   % a free operator beside the unit's instances (1.6.214, ccl_iop_program/3)
 %% ... a name of C's file scope that the program's file declares after a library header did (ccl_redef_storage/5's question)
 ccl_lib_over(N) :- ( ccl_lang(c), ccl_prog_text, \+ ccl_nm_get('$ccl_prog_names', N, _), ccl_tab_find('$ccl_gscope', N, _) -> ccl_nm_put('$ccl_prog_over', N, yes) ; true ).
 %% A FUNCTION DECLARED AGAIN WITH NO PROTOTYPE KEEPS THE PROTOTYPE BEFORE IT (C17 6.2.7/3, the composite type; 0.302):
@@ -2959,7 +2959,7 @@ ccl_ctext_read(Kind, Cs, L, Stands, Out) :-
     ccl_use_quiet(Q), ( nb_current('$ccl_in_ctext', C0) -> true ; C0 = no ), b_setval('$ccl_in_ctext', yes),   % a macro's C text, whose `_Bool' C++ takes (ccl_specs/10)
     ( catch(ccl_tokens(Cs, Ts0, R), _, fail) -> true ; R = Cs ),
     ( R == [] -> true ; ( ccl_line_of(Cs, R, TL0) -> true ; TL0 = 1 ), ccl_ctext_fail(['C text: the text does not lex (its line ', TL0, ')']) ),
-    ccl_ctext_at(Ts0, L, Ts1), ccl_ctext_unread(Ts1, Stands, Ts),
+    ccl_ctext_at(Ts0, L, Ts1), ccl_ctext_macros(Ts1, Ts2), ccl_ctext_unread(Ts2, Stands, Ts),
     ( Kind == items -> nb_setval('$ccl_scope', []) ; true ),
     ccl_ctext_open(Stands), nb_setval('$ccl_far', 0),
     (   ccl_ctext_parse(Kind, Ts, Out0) -> Out = Out0
@@ -2970,6 +2970,19 @@ ccl_ctext_read(Kind, Cs, L, Stands, Out) :-
         ;   ccl_ctext_fail(['C text: the text does not read as ', KW, ' (its line ', TL, ')']) ) ),
     b_setval('$ccl_use_off', o(Q)), b_setval('$ccl_in_ctext', C0).
 ccl_ctext_fail(Parts) :- atomic_list_concat(Parts, M), ccl_ctext_error(M).
+%% A MACRO'S NAME IN A C TEXT (1.6.214): `NULL', `EOF', `INT_MAX', `errno', and a macro of the program -- each was `use of
+%% undeclared identifier', since a text is read after the preprocessor. A name of the unit's macros is expanded there with its
+%% call where it is no name of the text's own: one with no lower-case letter, or one of the C library's lower-case object
+%% macros. A text's other names stay its own, whatever the program defines -- `#define len 3' changes no module's text
+ccl_ctext_macros(Ts0, Ts) :- ( member(tok(id, N, _), Ts0), ccl_ctext_macro(N) -> ccl_ctext_expand(Ts0, Ts) ; Ts = Ts0 ).
+ccl_ctext_macro(N) :- atom(N), ( memberchk(N, [errno, stdin, stdout, stderr]) -> true ; atom_length(N, K), K > 1, atom_codes(N, Cs), \+ ( member(C, Cs), C >= 0'a, C =< 0'z ), member(C1, Cs), C1 >= 0'A, C1 =< 0'Z ), catch(pp_macro(N, _, _), _, fail), !.
+ccl_ctext_expand([], []).
+ccl_ctext_expand([tok(id, N, L)|Ts0], Ts) :- ccl_ctext_macro(N), pp_macro(N, Ps, _), !,
+    ( is_list(Ps), Ts0 = [tok(p, '(', L1)|T1], ccl_unread_group(T1, 0, As, T2) -> Call = [tok(id, N, L), tok(p, '(', L1)|As], Rest = T2 ; Call = [tok(id, N, L)], Rest = Ts0 ),
+    ( catch(( pp_expand_all(Call, X0), ccl_ctext_norm(X0, X) ), _, fail) -> true ; X = Call ), ccl_ctext_at(X, L, X1), append(X1, Ts1, Ts), ccl_ctext_expand(Rest, Ts1).
+ccl_ctext_expand([T|Ts0], [T|Ts]) :- ccl_ctext_expand(Ts0, Ts).
+ccl_ctext_norm([], []).
+ccl_ctext_norm([T0|Ts0], [T|Ts]) :- ( pp_norm(T0, T) -> true ; T = T0 ), ccl_ctext_norm(Ts0, Ts).
 ccl_ctext_error(M) :- throw(error(ctext_error(M), _)).
 ccl_ctext_at([], _, []).
 ccl_ctext_at([T|Ts], L, [U|Us]) :- ( T = tok(K, V, _) -> U = tok(K, V, L) ; U = T ), ccl_ctext_at(Ts, L, Us).
@@ -4193,17 +4206,26 @@ ccl_inst_made(F) :- nb_current('$ccl_instances', Is), memberchk(fn(F), Is).
 %% `_' is no call by name: an instance's inner helpers are named so (`vector_int__grow'), and its text calls them by
 %% their full names. In C a name that neither the instance nor the program has is refused by name; in C++ the call is
 %% left to the desugaring.
-ccl_inst_call(N0, A, As, call(id(F), Bs)) :- atom(N0), \+ sub_atom(N0, 0, 1, _, '_'), ccl_inst_call_type(A, TN), \+ ccl_inst_call_own(N0, TN),
+ccl_inst_call(N0, A, As, call(id(F), Bs)) :- atom(N0), \+ sub_atom(N0, 0, 1, _, '_'), ccl_inst_call_type(A, TN), \+ ccl_inst_call_own(N0, TN, As),
     ccl_inst_call_fn(TN, N0, [A|As], F, Ps), !,
     ccl_inst_call_args([A|As], Ps, N0, TN, Args), ccl_lit_args(id(F), Args, Bs).
 ccl_inst_call(N0, A, _, _) :- atom(N0), \+ ccl_lang(cpp), ccl_inst_call_type(A, TN), \+ catch(ccl_declared(N0, _), _, fail),
     ccl_iop_fail([TN, ' has no function ', N0, ': its type macro defines no ', TN, '_', N0]).
 ccl_inst_call_type(A, TN) :- ( ccl_iop_inst(A, TN0) -> TN = TN0 ; ccl_iop_ptr_inst(A, TN) ).
-ccl_inst_call_own(N0, TN) :- catch(ccl_declared(N0, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, [P|_], _)), _, fail),
+ccl_inst_call_own(N0, TN, As) :- ( ccl_lang(cpp) -> ccl_tab_member('$ccl_gscope', N0, FT) ; catch(ccl_declared(N0, FT), _, fail) ), catch(ccl_resolve_type(FT, fn(_, [P|Ps], V)), _, fail),
     ( P = param(PT0, _) -> true ; P = param(PT0, _, _) ), ( PT0 = ref(_, PT) -> true ; PT0 = rref(_, PT) -> true ; PT = PT0 ),
-    ( ccl_iop_inst_type(PT, PN) -> true ; catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN) ), PN == TN.
+    ( ccl_iop_inst_type(PT, PN) -> true ; catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN) ), PN == TN, ccl_inst_call_own_takes(Ps, V, As), !.
+%% ... AND WHOSE OTHER PARAMETERS TAKE THE OTHER ARGUMENTS (1.6.214; [over.match.viable]): `insert(v, 0, 7)' beside the program's
+%% `insert(vector<int> *, point)' is the vector's, where the first parameter alone told the program's. A record takes a record,
+%% a number a number, a pointer a pointer or a null; an argument whose type the reader does not know is taken
+ccl_inst_call_own_takes([], V, As) :- ( V == true -> true ; As == [] ).
+ccl_inst_call_own_takes([P|Ps], V, As) :- ( As = [A|As1] -> ( P = param(T, _) -> true ; P = param(T, _, _) ), \+ ccl_inst_call_clash(T, A), ccl_inst_call_own_takes(Ps, V, As1) ; ccl_lang(cpp), P = param(_, _, _) ).
+ccl_inst_call_clash(T0, A) :- ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_inst_arg_shape(T1, S1), catch(ccl_iop_type_of(A, AT0), _, fail), AT0 \== unknown, ( AT0 = ref(_, AT1) -> true ; AT0 = rref(_, AT1) -> true ; AT1 = AT0 ),
+    catch(ccl_decay(AT1, AT), _, fail), ccl_inst_arg_shape(AT, S2), S1 \== S2, \+ ( S1 == ptr, ( ccl_null_constant(A) -> true ; S2 = rec(_), ccl_resolve_type(T1, ptr(_, T2)), ccl_iop_inst_type(T2, N), ccl_iop_inst(A, N1), N1 == N ) ), \+ ( ccl_lang(cpp), S1 = rec(_) ), !.
+ccl_inst_arg_shape(T, S) :- catch(ccl_resolve_type(T, R), _, fail), ( catch(ccl_is_arith(R), _, fail) -> S = num ; R = ptr(_, _) -> S = ptr ; R = base(_, [struct(N, _)]) -> S = rec(N) ; R = base(_, [union(N, _)]) -> S = rec(N) ).
 ccl_inst_call_fn(TN, N0, Args, F, Ps) :- length(Args, K), ccl_inst_call_name(TN, N0, K, Args, How, F),
     ccl_inst_ensure(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, Ps, V)), _, fail),
+    \+ ( How == typed, Ps = [_|Ps1], Args = [_|As1], \+ ccl_inst_call_own_takes(Ps1, V, As1) ),   % A NAME WITH THE WORD OF A TYPE OF THE PROGRAM'S IS NO FORM OF THE CALL WHERE ITS FUNCTION MEANS ANOTHER THING BY THE WORD (1.6.214): `assign(v, 3, r)' of a `range' of the program met the vector's `_assign_range', whose parameters take no such r
     ( ccl_inst_call_count(Ps, V, K) -> true ; How == plain, ccl_inst_call_miscount(N0, TN, Ps, K) ),
     \+ ( How == plain, ccl_inst_call_conv(TN, N0, Args, Ps, _) ), !.
 ccl_inst_call_fn(TN, N0, Args, F, Ps) :- length(Args, K), ccl_inst_call_name(TN, N0, K, Args, plain, F0), ccl_inst_ensure(F0), catch(ccl_declared(F0, FT0), _, fail), catch(ccl_resolve_type(FT0, fn(_, Ps0, _)), _, fail),
@@ -7715,6 +7737,7 @@ ccl_iop_index_(N, A, I, X) :- atom_concat(N, '_item', F), ccl_iop_declared(F, Ps
 ccl_iop_index_(_, A, I, index(A, I)) :- ccl_lang(cpp), !.
 ccl_iop_index_(N, _, _, _) :- ccl_iop_undefined('[]', N, index).
 ccl_iop_binary(Op, A0, B0, X) :- ( ccl_lit_held(A0) -> true ; ccl_lit_held(B0) ), !, ccl_lit_operands(Op, A0, B0, A, B), ccl_iop_binary(Op, A, B, X).
+ccl_iop_binary(Op, A, B, bin(Op, A, B)) :- ccl_lang(cpp), ccl_iop_word(Op, _, _), ccl_iop_program(Op, A, B), !.
 ccl_iop_binary(Op, A, B, X) :- ccl_iop_word(Op, Fw, Order), ( ccl_iop_inst(A, N) -> true ; memberchk(Op, ['<<', '>>']), ccl_iop_ptr_inst(A, N) ),
     (   ccl_iop_own(Op, Ow), ccl_iop_typed(N, Ow, B, F), ccl_iop_declared(F, Ps) -> O = ab
     ;   ccl_iop_own(Op, _), ccl_iop_typed_form(Fw, Order, Tw, O), ccl_iop_typed(N, Tw, B, F), ccl_iop_declared(F, Ps) -> true   % `<=' AND `>=' BY THE RIGHT OPERAND'S TYPE BEFORE THE PLAIN FORMS (1.6.132): `p <= NULL' over a unique_ptr is `!_gt_ptr_void', where the plain `_le', which takes two pointers, was asked first and refused the operand
@@ -7733,6 +7756,15 @@ ccl_iop_binary(Op, A, B, X) :- ccl_iop_word(Op, _, _), ccl_iop_inst(B, N), \+ cc
     ccl_iop_args(Os, Ps, Op, N, Args), C = call(id(F), Args), ( Mo == not_ab -> X = not(C) ; X = C ).
 ccl_iop_binary(Op, A, B, bin(Op, A1, B1)) :- ( Op == '&&' ; Op == '||' ), !, ccl_iop_truth(A, A1), ccl_iop_truth(B, B1).
 ccl_iop_binary(Op, A, B, bin(Op, A, B)).
+%% IN C++ A FREE OPERATOR THAT THE PROGRAM DECLARES OVER THE INSTANCE BEFORE THE USE GOES FIRST (1.6.214; the owner's rule of
+%% 1.6.9, what the program implements wins over ccllib's; [over.match.oper]): `bool operator==(const box<int> &, const box<int>
+%% &)' of the program was never called, the type macro's `_eq' run with no word. `!=' asks `operator==' too, C++20's rewritten
+ccl_iop_program(Op, A, B) :- nb_current('$ccl_instances', [_|_]), \+ nb_current('$ccl_lib_unit', yes), ( ccl_iop_inst(A, N) -> true ; ccl_iop_inst(B, N) ), ( Op1 = Op ; Op == '!=', Op1 = '==' ),
+    nb_getval('$ccl_instances', Is), member(op(Op1, FT), Is), catch(ccl_resolve_type(FT, fn(_, Ps, _)), _, fail), length(Ps, 2),
+    ccl_iop_program_fits(Ps, [A, B], N, 0, K), K > 0, !.
+ccl_iop_program_fits([], [], _, K, K).
+ccl_iop_program_fits([P|Ps], [A|As], N, K0, K) :- ( P = param(T0, _) -> true ; P = param(T0, _, _) ), ( T0 = ref(_, T) -> true ; T0 = rref(_, T) -> true ; T = T0 ),
+    ( ccl_iop_inst_type(T, M) -> ccl_iop_inst(A, M1), M1 == M, ( M == N -> K1 is K0 + 1 ; K1 = K0 ) ; \+ ccl_iop_inst(A, _), K1 = K0 ), ccl_iop_program_fits(Ps, As, N, K1, K).
 %% `<=' AND `>=' ASK THE TYPE MACRO'S OWN FUNCTION FIRST (0.304): `<name>_le' and `<name>_ge', named with the right
 %% operand's word and plain, the operands in their order; the negations of `>' and `<' after them, which hold for a
 %% total order alone -- over an unordered pair, a NaN, C++20's `<=' and `>=' are false, as `<' and `>' are, and the
