@@ -194,10 +194,8 @@ ir_rc_insert([after(_, Pe)|Ps], Ws0, Ws) :- !, ir_rc_insert([Pe], Ws0, Ws1), ir_
 ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_pnote(E, Nt), W = w(err(E, Nt), P, L), ( E = error(ownership(undeclared_label, _, _), _) -> Lb = yes ; Lb = no ),
     ( ( ir_rc_of_read(pe(P, _, L, _, E, _)) -> L0 is L - 1 ; L0 = L ), append(Pre, [X|Post], Ws0), ir_rc_after(X, L0, Lb) -> append(Pre, [W, X|Post], Ws1) ; append(Ws0, [W], Ws1) ), !, ir_rc_insert(Ps, Ws1, Ws).
 %% ... THE FIRST WORD OF WHAT FOLLOWS A `;' THAT IS MISSING, WHICH COMES AFTER THE `;''S (1.6.207; clang's parser says the `;' and goes on with the
-%% token after it): `p = (struct P){1, 2} x;' names an `x' that nothing declares, no name of the line before the `;', and a for's later
-%% part has a value thrown away
+%% token after it): `p = (struct P){1, 2} x;' names an `x' that nothing declares, no name of the line before the `;'
 ir_rc_semi_next(error(said(Ws), _), L, w(err(error(not_lowered(X), _), _), _, L)) :- memberchk(semi(_, Xs-Ys), Ws), compound(X), X =.. [F, N|_], memberchk(F, [undeclared_use, undeclared_call, undeclared_fn]), \+ memberchk(N, Xs), \+ memberchk(N, Ys), !.
-ir_rc_semi_next(error(said(Ws), _), L, w(mb(_, _), _, L)) :- memberchk(err(_, _, _, ['expected \';\' in \'for\' statement specifier']), Ws), !.
 %% ... and a stop of the line that the parse met after a `;' that is missing comes after the `;''s word, past the words that clang says at once
 ir_rc_late([], [], []).
 ir_rc_late([X|Xs], Now, Late) :- ( ir_warn_at_once(X) -> Now = [X|Now1], ir_rc_late(Xs, Now1, Late) ; Now = [], Late = [X|Xs] ).
@@ -842,12 +840,15 @@ cpp_rc_item(I, Js) :- \+ cpp_rc_on, !, cpp_item(I, Js).
 cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(cpp_item(I, Js0), E, true), ( var(E) -> true ; nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js).
 cpp_rc_warns(Ws) :- ( nb_current('$cpp_warns', Ws0) -> Ws = Ws0 ; Ws = [] ).
 cpp_rc_item_(E, _, Js, Js) :- var(E), !.
-cpp_rc_item_(_, declaration(L, Sto, B, [V, V1|Vs]), _, Js) :- !, findall(declaration(L, Sto, B, [X]), member(X, [V, V1|Vs]), Ds), cpp_rc_items(Ds, Js).
+%% (an error of the declaration whole, `auto *p = &g, *q = &d;' of two pointees, is none of a declarator's alone, and was lost, 1.6.209)
+cpp_rc_item_(E, declaration(L, Sto, B, [V, V1|Vs]), _, Js) :- !, ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es0),
+    findall(declaration(L, Sto, B, [X]), member(X, [V, V1|Vs]), Ds), cpp_rc_items(Ds, Js0), nb_getval('$cpp_rc_errs', Es1),
+    ( Es1 == Es0, E \== none, \+ ir_rc_through(E) -> nb_setval('$ir_fail_note', Nt), cpp_rc_lined(E, L, E1), cpp_rc_err(E1, [], K), Js = ['$refused'(L, K)|Js0] ; Js = Js0 ).
 cpp_rc_item_(E, I, _, Js) :- ( ir_rc_through(E) -> throw(E) ; true ), ( I =.. [_, L|_], integer(L) -> true ; L = 0 ), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), cpp_rc_warns(Ws), ir_rc_scope_to(0),
     nb_setval('$cpp_rec', item), ( catch(cpp_item(I, Js1), E1, true) -> true ; E1 = none ), nb_setval('$cpp_rec', no), ir_rc_scope_to(0), nb_getval('$cpp_rc_errs', Es1), nb_setval('$cpp_poison', Ps0),
     (   var(E1), Es1 \== Es0 -> Js = Js1
     ;   nonvar(E1), E1 \== none, ir_rc_through(E1) -> throw(E1)
-    ;   nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_warns', Ws), nb_setval('$ir_fail_note', Nt), ( cpp_rc_mentions(I, Ps0) -> E2 = silent ; E2 = E ),
+    ;   nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_warns', Ws), nb_setval('$ir_fail_note', Nt), ( cpp_rc_mentions(I, Ps0) -> E2 = silent ; I = declaration(_, _, _, _), cpp_rc_undeclared(E, L, I, E2) -> true ; E2 = E ),   % ... each name of a declaration that nothing declares, `auto *v = nosuch;' (1.6.209)
         ( cpp_rc_bare_item(I, Js2) -> Ns = [] ; Js2 = [], cpp_rc_item_names(I, Ns), cpp_rc_poison(Ns) ), nb_setval('$ir_fail_note', Nt), cpp_rc_lined(E2, L, E3), cpp_rc_err(E3, Ns, K), Js = ['$refused'(L, K)|Js2] ), !.
 %% an error that names no line is at its item's
 cpp_rc_lined(error(W, where(Fn, line(0))), L, error(W, where(Fn, line(L)))) :- integer(L), L > 0, !.
@@ -879,7 +880,9 @@ cpp_rc_walk(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$
     ( catch(G, E, true) -> true ; E = error(not_lowered(statement), where(none, line(0))) ), nb_setval('$cpp_rec', yes),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( R == one -> nb_setval('$cpp_warns', Ws) ; true ), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), ir_rc_scope_to(D) ).
 %% the statements that stand for a refused one
-cpp_rc_redo(declaration(L, Sto, B, [V, V1|Vs]), Ctx, _, Js) :- !, findall(declaration(L, Sto, B, [X]), member(X, [V, V1|Vs]), Ds), cpp_stmts(Ctx, Ds, Js).
+cpp_rc_redo(declaration(L, Sto, B, [V, V1|Vs]), Ctx, E, Js) :- !, ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es0),
+    findall(declaration(L, Sto, B, [X]), member(X, [V, V1|Vs]), Ds), cpp_stmts(Ctx, Ds, Js0), nb_getval('$cpp_rc_errs', Es1),
+    ( Es1 == Es0, E \== none -> nb_setval('$ir_fail_note', Nt), cpp_rc_refused(L, none, E, [], R), Js = [R|Js0] ; Js = Js0 ).   % (an error of the declaration whole, 1.6.209)
 cpp_rc_redo(declaration(L, _, B, [var(N, T, I)]), Ctx, E, Js) :- !, ( I \== none, atom(N), cpp_rc_unconst(T, T1), nb_setval('$cpp_rec', no), catch(cpp_stmts(Ctx, [declaration(L, none, B, [var(N, T1, none)])], Ds0), _, fail) -> Ds = Ds0, Ns = [] ; atom(N), cpp_rc_plain_decl(L, E, N, T, D) -> Ds = [D], Ns = [] ; Ds = [], Ns = [N] ), nb_setval('$cpp_rec', yes),
     cpp_rc_refused(L, var(N, T, I), E, Ns, S), Js = [S|Ds].
 cpp_rc_redo(bindings(L, Q, Ns, X), _, E, [S]) :- !, cpp_rc_refused(L, bindings(L, Q, Ns, X), E, Ns, S).

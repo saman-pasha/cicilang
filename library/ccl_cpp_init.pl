@@ -547,6 +547,10 @@ cpp_auto_ptrs_same(L, Vs, Vs1) :- findall(N-A, ( nth1(K, Vs, var(N, T0, _)), ato
     member(N2-A2, Rest), catch(ccl_type_canon(A1, K1), _, fail), catch(ccl_type_canon(A2, K2), _, fail), K1 \== K2, !,
     ck_c_type_text(A1, S1), ck_c_type_text(A2, S2), cpp_refuse(L, auto_differs(S1, N1, S2, N2)).
 cpp_auto_ptrs_same(_, _, _).
+%% ... AND A BLOCK'S (1.6.209): `auto *y = &g, *z = &d;' built two objects of two types; each is in the block's scope with its type once its pieces are made
+cpp_auto_ptrs_local(L, Vs) :- Vs = [_, _|_], nb_getval('$cpp_in_lib', no), member(var(_, ptr(Q9, X9), _), Vs), cpp_has_auto(ptr(Q9, X9)), !,
+    findall(var(N, T, none), ( member(var(N, _, _), Vs), ( atom(N), ccl_fr_find('$ccl_scope', N, T0) -> T = T0 ; T = none ) ), Vs1), cpp_auto_ptrs_same(L, Vs, Vs1).
+cpp_auto_ptrs_local(_, _).
 cpp_auto_bound(base(_, [auto]), T, A) :- !, ( T = base(_, Sp) -> A = base([], Sp) ; A = T ).
 cpp_auto_bound(ptr(_, X0), ptr(_, X), A) :- cpp_auto_bound(X0, X, A).
 %% ... a global's one item in parentheses or braces, of a scalar type, is the value that the rule asks (1.6.106): `U g(7);' and

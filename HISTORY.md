@@ -525,6 +525,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.206 | cocolog 4.2.1 and ZiguratIP 1.2.3, the latest masters, pinned for the chain that follows | both built by cocolog's installer's steps over clang 23 (ZiguratIP's own tests green), its schema and modules, and this repository's two modules over them; THE GATES AND THE CHAIN RUN OVER THIS COMMIT, their numbers are the next one's |
 | 1.6.207 | the first gates over the merged stages: what 1.6.196 to 1.6.206 broke, found by the chain over 1.6.206 and mended | GREEN over 1.6.206: toolchain 17, reader 193, objects 29, proof, libc++ 24; RED and mended: flow, compile (3 of 749), driver (31 checks of 816, 26 of them faults of the library, five expectations that clang's own words replace), one check of the C++ gate; each check held to clang 23 by its own files; the gates run again over this commit, their numbers are the next one's |
 | 1.6.208 | what the C++ gate and the rest of the chain over 1.6.206 found: the stream classes, an enumeration that a type name defines, a header's errors, and nine more | GREEN over 1.6.206: the Mac's gate run on this box 53; RED and mended: lists (2 of 1250), the C++ gate (28 fixtures and one check), each mended form built again over this tree; the gates run again over this commit, their numbers are the next one's |
+| 1.6.209 | the end of the C++ gate over 1.6.206 and the first findings over 1.6.208: an error of a declaration whole that was lost, a static bound, the ends of a header's bodies | GREEN over 1.6.208: toolchain 17, reader 193, compile 749, objects 29, proof; RED over 1.6.206 and mended: the C++ gate (40 of 2462 checks); RED over 1.6.208 and mended: two checks of the driver gate; the C++ gate runs over this library, the flow, driver, lists, ccllib and cross gates after it |
 
 ## M5 — the C++ mode
 
@@ -40382,3 +40383,27 @@ lowering 360.
 
 STATE AT THE COMMIT: nothing is claimed GREEN but the gates over 1.6.206 that the two rows name; the flow, reader, compile, driver,
 lists, C++, ccllib and cross gates run over this commit.
+
+## 1.6.209 — an error of a declaration whole, and the ends of a header's bodies
+
+The C++ gate over 1.6.206 came to its end while 1.6.208 was made, and the first gates ran over 1.6.208.
+
+- TWO POINTEES OF ONE `auto` WERE BUILT WITH NO WORD (from 1.6.200): `auto *p = &g, *q = &d;` at file scope. The comparison was right and
+  threw; the build that goes on then asks each declarator by itself, neither has an error, and the whole's error was dropped with the
+  first try. It stands now where the parts say nothing, in a block too, where the comparison was never made; and a namespace-scope
+  declaration that the desugaring refuses says each name that nothing declares, as a statement does;
+- `A3 a = A3();` of an array type said its second error alone (from 1.6.202);
+- `static int a[n];` OVER A LOCAL n WAS BUILT, a fault of 1.6.208's own: its rule for a bound that names nothing asked the read's scope after
+  the read, which has no local any more. The names are the function's parameters and the declarations of its body now, and a bound of a
+  name alone, `static int a[nosuch];`, which said nothing, has clang's word;
+- THE ENDS OF A HEADER'S BODIES WERE LOST BEFORE A LATER ERROR OF THE FILE (from 1.6.196): the line of a header's body was held to the lines of
+  the file's errors. Found by the probe that looked for a check of 1.6.208's guard;
+- the order of a comma's word and the `;` that is missing in a `for` (from 1.6.207): a clause that no form needed, taken out;
+- three expected texts of the C++ gate follow clang++'s words now, `static assertion failed due to requirement '...'`.
+
+THE BROKEN COPIES of the guards of 1.6.208 and of this step, each over a copy of the repository with a fresh home: a home that an earlier
+copy had warmed served the old read from its store and answered three of them wrongly, `MISSED` where the check catches. The guards that no
+check held have fixtures now, `test/c/group207/R`: arrvalue, autowhole, staticbound, enumlift, enumscope, hdrbody, hdrends1, hdrends2.
+
+STATE AT THE COMMIT: GREEN over 1.6.208 are the toolchain, reader, compile, objects and proof gates. The C++ gate runs over this library but
+the last three items; the flow, driver, lists, ccllib and cross gates run after it over this commit.

@@ -2166,7 +2166,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ir_rc_in_header/4`, `ir_rc_pend_of/4`, `ir_rc_hdr_word/4`): `int f(void) { return 1 +; }` in a header said `non-void
   function does not return a value` at its own end and at each later function's of the header and of the file. The error and
   the brace are compared by the `#include`s that lead to each and their lines; the errors that the read met in a header's
-  function are said with that function's, those from its line to the header's next item. (1.6.208)
+  function are said with that function's, those from its line to the header's next item. A header's body is held to its own
+  brace's place alone (1.6.209, `dr_end_after_error/4`): its line was compared with the lines of the file's errors, and an error of
+  the file's line 3 took the ends' words of every body of the header below its line 3 (since 1.6.196). `group207/R` hdrbody,
+  hdrends1, hdrends2. (1.6.208, 1.6.209)
 - THE BUILD'S WORDS BEFORE AN ERROR ARE SAID BEFORE IT (1.6.173; `dr_ir_warnings/1`; fixture `test/c/aftererr_clash.c`):
   its first branch, which puts the bodies' ends that no lowering said among the lowering's words (1.6.105), named them
   `RWs`, and 1.6.167 gave the name to `dr_pp_lex/3`'s third argument, the file's text's words with their columns; where
@@ -5215,7 +5218,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   non-wide string literal`, `char c[] = L"a";` `initializing char array with wide string literal`, and a wide literal of
   another kind its own words. Each was built with no word, `int z[] = g;` `variable-sized object may not be
   initialized`. In C++ an array of scalars out of a template. A compound literal is GNU's initializer: its list is the
-  array's, a bound of none its bound, where the program was refused. (`group196/D` arrinit.)
+  array's, a bound of none its bound, where the program was refused. (`group196/D` arrinit.) C++'s `A3 a = A3();` and
+  `= A3(1, 2)` of an array type's name say `array types cannot be value-initialized` first (1.6.209, `ccl_array_value_called/1`;
+  the word was lost from 1.6.202). `group207/R` arrvalue.
 
 ### Typedef names and the symbol table
 
@@ -5477,7 +5482,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... AN ENUMERATION SO DEFINED IS DECLARED ONCE IN ITS SCOPE (1.6.208; `ccl_tn_def_note/1`, `ccl_lift_new/1`, `ccl_lift_scope/1`): a
   use of a named enumeration's enumerator is a cast to it, which holds its body, so that `return r + C;` after
   `(enum E { C = 9 })3` declared `E` again, and a valid program was refused from 1.6.204 to 1.6.207. The read notes each body that a
-  type name writes, and the walk declares that one alone, once; a block's own does not go out of it. (1.6.208)
+  type name writes, and the walk declares that one alone, once; a block's own does not go out of it. `group207/R` enumlift, enumscope. (1.6.208)
 - C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.204; [stmt.pre]/1, [stmt.select]/1: its scope is the statement's own):
   `if (n) int z = 1;`, `else int k = 5;`, `for (;;) struct s { int a; } v;` were `could not read this item`, a valid program refused. A part of an if, a
   loop or a switch that begins with a type's or a declaration's word is a block of that one declaration (`ccl_substmt//2`,
@@ -11724,8 +11729,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   and in a namespace, were `cannot initialize a variable of type 'auto *' with an rvalue of type 'int *'` -- the fit was
   asked of the written type --, where a block's built and a reference's did; a function's name is its pointer first. THE
   DECLARATORS OF ONE `auto` THAT DEDUCE TWO POINTEES are clang++'s `'auto' deduced as 'int' in declaration of 'p' and
-  deduced as 'double' in declaration of 'q'` (`test/cpp/autodiff_ns.cpp`, `autodiff_ptr.cpp`). Fixture
-  `test/cpp/run/autoptrs.cpp`.
+  deduced as 'double' in declaration of 'q'` (`test/cpp/autodiff_ns.cpp`, `autodiff_ptr.cpp`); a block's too
+  since 1.6.209, `auto *y = &g, *z = &d;`, which built two objects of two types: each declarator is in the block's scope with its
+  type once its pieces are made (`cpp_auto_ptrs_local/2`). Fixtures `test/cpp/run/autoptrs.cpp`, `group207/R` autowhole.
 
 ## Concepts and constraints
 
@@ -20434,7 +20440,9 @@ in the first topic (The ccllib gate).
   1.5;`, found by the probes run again before the step's chain) -- or a call, `__builtin_clz(0u) + 1` among them,
   outside sizeof and alignof, but a bit count that folds, as clang folds it (1.6.92: `static int a[n *
   __builtin_ctz(8u)];` over `const int n = 2;` was refused; a count of zero, undefined, folds not and stays run time).
-  A bound that names nothing has the word of the name alone (1.6.208).
+  A static bound that names nothing has the word of the name alone, `use of undeclared identifier 'nosuch'`, once where the read
+  said it (1.6.209, `ck_bound_unnamed/4`): a name that is no parameter's and no declaration's of the body either. 1.6.208 asked the read's
+  scope, which has none of them any more, and built `static int a[n];` over a local n (`group207/R` staticbound).
   Each was taken, a file's array laid at some size. C's, and since 1.6.95 C++'s (lowering 259): a global's, a static's,
   a namespace's, a typedef's, a pointer's to one and a static member's definition, `int n = 3; int a[n];`, built, where
   clang++ says the same words; and C++'s member array of a bound of no constant (reader 248, `ccl_mf_fault/4`), `struct
@@ -24693,6 +24701,12 @@ in the first topic (The ccllib gate).
   error that no item's absence moves ends the unit after those before it. A function with a refused statement is not the
   safe part's. `fns3.cpp`, `fns4.cpp`, `cppstmt1.cpp`, `cppstmt2.cpp`, `cpphdr1.cpp`, `hdrerr2.cpp`, `cppredef1.cpp`.
   (1.6.196)
+- AN ERROR OF A DECLARATION OF SEVERAL DECLARATORS IS KEPT WHERE NO ONE OF THEM HAS IT ALONE (1.6.209; `cpp_rc_item_/4`,
+  `cpp_rc_redo/4`): the build that goes on asks each declarator by itself, so that each error is said, and the two pointees of
+  one `auto` were then no error of any: a program that clang++ refuses was built, with no word, from 1.6.200 to 1.6.208. Where the
+  parts say nothing, the whole's error stands, and the parts are declared. A NAME THAT NOTHING DECLARES in a namespace-scope
+  declaration that the desugaring refuses, `auto *v = nosuch;`, is said as a statement's is (`cpp_rc_undeclared/4`). `group207/R`
+  autowhole. (1.6.209)
 - THE NOTES OF AN ERROR ARE NO CONDITION OF IT (1.6.207; `cpp_rc_refused/5`): where `cpp_rc_cands/3` found no candidates it failed, and
   the statement's error was `not lowered yet: statement`. A PLAIN STRUCT BELOW C++20 GIVEN PARENTHESIZED VALUES notes its implicit
   copy, move and default constructors, as clang++ does, and a class's CONSTRUCTOR TEMPLATES are among its candidates, `candidate
@@ -27547,6 +27561,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
   of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
   itself, with the first value.
+- WHAT THE CHAIN OF 1.6.207 TO 1.6.209 SHOWED AND LEFT: a class's object for a constructor's parameter of another class,
+  `K k(t);`, has the error alone, with no note of the candidates where one of them asks a class, and among notes of one distance
+  the pointer that `&` would mend stands not first; a false static assertion in a class template's member has no `in instantiation
+  of template class` note; a `for` whose parts have several stops, `for (int i = 1.5 2; i < 3 x)`, loses the words after the first.
 - THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.204 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there
   or newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of
   the macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray

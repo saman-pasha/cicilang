@@ -3152,7 +3152,7 @@ dr_err_before_end(F, Es, EF, _, FL, w(_, P, _)) :- P == none, dr_fn_close(F, FL,
 %% that the file's tokens refuse, `'aligned' attribute requires an integer constant'
 dr_error_word(W) :- dr_hard_word(W), !.
 dr_error_word(w(What, _, _)) :- catch(once(dr_warn_words(What, _, Fl)), _, fail), ( Fl == error ; dr_err_flag(Fl) ; Fl = hard(_), dr_warn_state_fl(Fl, error) ), !.
-dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, dr_fn_close(F, L0, C), ( member(E, Es), ( E < C -> true ; E =:= C, E >= L0 ) -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.   % ... or on its one line (1.6.196)
+dr_end_after_error(F, Es, EF, w(return_type(_, N, L0), P, _)) :- ( EF = e(Fn, _), Fn == N -> true ; P == none, \+ ( atom(N), catch('$ir_hfile'(N, P1), _, fail), atom(P1) ), dr_fn_close(F, L0, C), ( member(E, Es), ( E < C -> true ; E =:= C, E >= L0 ) -> true ; EF = e(_, EL), integer(EL), EL < C ) ), !.   % ... or on its one line (1.6.196); a header's body is dr_end_after_key/3's (1.6.209: its line was held to the file's)
 %% ... AND WHERE THE ERROR OR THE BODY IS A HEADER'S (1.6.208): by their places in the unit, the #includes that lead to each and its line, a body's
 %% its closing brace's -- `int f(void) { return 1 +; }' in the program's own header, whose own end and each later one of the header and
 %% of the file said its word
