@@ -197,6 +197,10 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% over a reference member, 1.6.62), of the braces with items too
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_default_ctor_fault(T, init(Items), W), !, cpp_refuse_stmt(W).
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
+cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), cpp_plain_record(T), \+ ( Vs = [V1], cpp_quiet_type(Ctx, V1, _, VT0), ccl_unref(VT0, VT), ( cpp_same_type(VT, T) ; cpp_class_of_type(VT, _) ) ), !,   % OF A PLAIN STRUCT OR A UNION,
+    findall(item([], V), member(V, Vs), Items), cpp_narrow_list(T, init(Items)), cpp_expr(Ctx, compound_lit(T, init(Items)), E).   % its list as a declaration's (1.6.214): `P{1.5, 2}' built and `P{1, 2, 3}' was `use of undeclared identifier 'P''
+cpp_expr(_, braced_temp(call(F, Vs)), _) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_class_of_type(T, C), _, fail), \+ cpp_lib_class(C), cpp_aggregate_class(C), findall(item([], V), member(V, Vs), Items),   % ... and of an aggregate class
+    ( cpp_list_excess(T, Vs) -> cpp_refuse_stmt(excess_elements(struct)) ; true ), cpp_narrow_list(T, init(Items)), fail.
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
     findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), F = id(Nm), atom(Nm), findall(item([], V), member(V, Vs), Items), cpp_braces_barred(prog, base([], [typedef(Nm)]), init(Items)), !.   % (1.6.214)
@@ -294,10 +298,13 @@ cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), cpp_fn_compound(A1, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items), D \== [] ), cpp_expr(Ctx, A, A1), cpp_class_of_type_of(A1, C),   % A BRACED LIST ASSIGNED TO A CLASS ([expr.ass]/9; 0.132): where the class's own operator= takes no list, `x = {a, b}' is `x = C{a, b}', the temporary through the constructors, then the assignment -- libc++'s split_view writes `__next_ = {__cur_, __cur_};' over a subrange, and the list reached the lowering
     ( nb_getval('$cpp_in_lib', no), cpp_own_assigns(C) -> true ; \+ catch(cpp_method(C, operator('='), [init(Items)], _, _), error(not_lowered(_), _), fail) ), !,   % ... and a class whose operators = are its copy and its move takes the temporary by the move (1.6.196)
-    findall(V, member(item(_, V), Items), Vs), ( Vs == [] -> T = call(id(C), []) ; T = braced_temp(call(id(C), Vs)) ),
+    findall(V, member(item(_, V), Items), Vs), ( nb_getval('$cpp_in_lib', no), cpp_aggregate_class(C), T9 = base([], [typedef(C)]), cpp_list_excess(T9, Vs) -> cpp_list_unfit(C, T9) ; true ),
+    ( Vs == [] -> T = call(id(C), []) ; T = braced_temp(call(id(C), Vs)) ),
     cpp_expr(Ctx, assign('=', A, T), E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items == [] ), cpp_expr(Ctx, A, A1), catch(ccl_type_of(A1, TA0), _, fail), nonvar(TA0), TA0 \== unknown, ccl_unref(TA0, TA),
     cpp_braced_scalar_type(TA), \+ cpp_class_of_type(TA, _), !, ( Items = [item(_, X)] -> X2 = '$narrow_checked'(TA, X) ; cpp_zero_of(TA, X2) ), cpp_expr(Ctx, assign('=', A, X2), E).   % A BRACED LIST ASSIGNED TO A SCALAR is its one item, or its zero ([expr.assign]/8; 1.6.75): `x = {4}' was `not lowered yet: expr(init(...))'
+cpp_expr(Ctx, assign('=', A, init(Items)), E) :- cpp_quiet_type(Ctx, A, _, T0), ccl_unref(T0, T1), cpp_list_target(T1, Items), ir_unqual(T1, T), !,   % A BRACED LIST ASSIGNED TO A PLAIN STRUCT OR A UNION, and one with designators to an aggregate class, is a value of it
+    cpp_list_value(T, Items, B), cpp_expr(Ctx, assign('=', A, B), E).   % ([expr.assign]/8; 1.6.214): `p = {1, 2};' was `not lowered yet: expr(init(...))'
 cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B10), cpp_assign_int_ptr(B, A1, B10), cpp_assign_sliced(A1, B10, B1), cpp_const_object_check(A, A1, B1), cpp_deleted_assign_check(A1, B1), cpp_assign_access(A, A1, B1),
     (   cpp_class_of_type_of(A1, C), cpp_assign_from_own(B1, C, B0), \+ cpp_written_copy_assign(C),   % THE IMPLICIT COPY OR MOVE ASSIGNMENT where the class writes operator= for other types only (0.112)
         ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)
@@ -489,6 +496,16 @@ cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp
 cpp_paren_value_fault(F, W) :- cpp_value_called_type(F, T), ( catch(once(ccl_resolve_type(T, arr(_, _))), _, fail) -> W = array_value_init ; cpp_default_ctor_fault(T, paren, W) ).
 cpp_value_called_type(id(N), base([], [typedef(N)])) :- atom(N), \+ cpp_local(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(cpp_class_l(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % a plain struct's or union's tag, which C++ names as its type
 cpp_value_called_type(F, base([], [typedef(F)])) :- ( F = scoped(P, N), is_list(P), atom(N) ; F = tmpl(N, _), atom(N), catch(( cpp_class_template(N, _, Item), cpp_template_class_def(Item) ), _, fail) ), cpp_object_class(base([], [typedef(F)]), _, _, _), !.   % ... a class by its qualified name or its template-id (1.6.65): `n::P()', `B<int>()'
+cpp_list_target(T, _) :- cpp_plain_record(T), !.
+cpp_list_target(T, Items) :- member(item([_|_], _), Items), catch(cpp_class_of_type(T, C), _, fail), cpp_aggregate_class(C), !.
+%% ... the value as `T{...}' writes it, whose words of a narrowing are its own; a list that the struct does not take is clang++'s `no viable overloaded '=''
+cpp_list_value(T, Items, B) :- cpp_rec_tag(T, N), atom(N), N \== anon, \+ member(item([_|_], _), Items), cpp_value_called_type(id(N), _), !, findall(V, member(item(_, V), Items), Vs),
+    ( nb_getval('$cpp_in_lib', no), Vs = [_|_], ( cpp_list_excess(T, Vs) -> true ; \+ catch(cpp_aggregate_args(Vs, T), _, true) ) -> cpp_list_unfit(N, T) ; true ), ( Vs == [] -> B = call(id(N), []) ; B = braced_temp(call(id(N), Vs)) ).
+cpp_list_value(T, Items, compound_lit(T, init(Items))).
+%% ... more items than an aggregate of scalar members has
+cpp_list_excess(T, Vs) :- catch(( ccl_resolve_type(T, RT), RT = base(_, [struct(_, _)]), ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ), _, fail), length(MTs, N), length(Vs, K), K > N, \+ ( member(MT, MTs), \+ cpp_scalar_member_type(MT) ).
+cpp_list_unfit(N, T) :- ( ir_type_aka(T, S) -> true ; S = N ), findall(n(class(N), ['candidate function (the implicit ', K, ' assignment operator) not viable: cannot convert initializer list argument to ''', Q, S, '''']), member(K-Q, [copy-'const ', move-'']), Ns),
+    cpp_noted(no_viable_assign('='), Ns, W), cpp_refuse_stmt(W).
 cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W), \+ cpp_record_place(A) -> cpp_refuse_stmt(W) ; true ).
 %% ... OVER A CLASS OR A STRUCT THE OPERATORS DECIDE (1.6.214; [over.match.oper]/2, [class.mfct.non.static.cv]): `p += 4', `++p' and `p = 7' over a const
 %% object whose operators are const member functions, or free ones that take a reference to const, are calls, a proxy's assignment among them, where

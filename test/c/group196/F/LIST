@@ -596,3 +596,6 @@ globtemp|r|globtemp2.cpp|
 caserange|r|caserange1.cpp|
 addrop|r|addrop1.cpp|
 addrop|r|addrop2.cpp|
+listassign|r|listassign1.cpp|
+listassign|w|listassign2.cpp|
+listassign|r|listassign3.cpp|-std=c++20
