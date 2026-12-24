@@ -90,7 +90,7 @@ ccl_pp_run(Path, Top, Tokens, Files) :-
 %% (0.239, pp_inc_config/2): late as Spec-Cfg, made ready under Cfg. The file's own configuration ('$pp_ftm') stays the
 %% one its prologue found; it was run again under the last system #include's (0.215), every header read under that
 ccl_pp_top_run(Path, Tried, Tokens, Files) :-
-    nb_setval('$pp_inc_cfgs', []), nb_setval('$pp_cfg_lib', none),
+    nb_setval('$pp_tried', Tried), nb_setval('$pp_inc_cfgs', []), nb_setval('$pp_cfg_lib', none),
     ccl_pp_run(Path, yes, Tokens0, Files0), nb_getval('$pp_late', Late0), reverse(Late0, Late1), pp_new_specs(Late1, Tried, Late),
     (   Late \== [] -> pp_prescan_ready(Late, Path), nb_setval('$pp_warnings', []), append(Tried, Late, Tried1), ccl_pp_top_run(Path, Tried1, Tokens, Files)
     ;   Tokens = Tokens0, Files = Files0 ).
@@ -119,7 +119,8 @@ pp_ready_one(Spec, Path) :- ccl_header_macros_ready(Spec, Path).
 %% `nest(Spec, Includer)', each own header walked once
 pp_own_nested(Specs, From, Nested) :- pp_nested_walk(Specs, From, top, [], _, [], N0), reverse(N0, Nested).
 pp_nested_walk([], _, _, S, S, N, N).
-pp_nested_walk([Spec|Specs], From, Lv, S0, S, N0, N) :-
+pp_nested_walk([Spec0|Specs], From, Lv, S0, S, N0, N) :-
+    ccl_angle_local(Spec0, From, Spec),   % ... one that `<...>' finds in a user's directory too (1.6.218)
     (   Spec = local(_), ccl_resolve_include(Spec, From, P), \+ sub_atom(P, _, 3, 0, '.pl'), ccl_own_header(P)
     ->  (   memberchk(P, S0) -> S1 = S0, N1 = N0
         ;   catch(pp_source(P, Ls), _, fail) -> pp_prescan_specs(Ls, Ss), pp_nested_walk(Ss, P, inner, [P|S0], S1, N0, N1)
@@ -1657,7 +1658,12 @@ pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- !, pp_ws(Rest, R1), pp_w
 %% by the driver (dr_pp_warnings); in a header both stay what they were, the file stopping at an #error (libc++'s
 %% other branch), a warning nothing.
 pp_directive_(error, Rest, _, L, Ls, Ls, Out, Out) :- nb_current('$pp_spelled_out', yes), pp_says(F), !, pp_ws(Rest, R1), atom_codes(M, R1), pp_warn(F, L, [M], error).   % -E's (1.6.204): it left the rest of the file out with no word and exit status 0
-pp_directive_(error, Rest, _, L, _, [], Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)).   % THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built
+%% ... THE PROGRAM'S OWN HEADER'S #error (0.298), at its own line: its text in the file's run (pp_own_text/1) meets it where clang does; it built.
+%% Where the build goes on so does the header, as clang's does (1.6.218), and in a run that a library header made late runs again (`'$pp_late'')
+%% it is that run's: `#define H <limits.h>', `#include H' and `#ifndef UCHAR_MAX' with an #error in a header was refused, a valid program, and
+%% so was <Python.h> of a directory of -I
+pp_directive_(error, Rest, _, L, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1),
+    ( ccl_rc_on -> pp_warn(F, L, [M], error) ; nb_getval('$pp_late', Lt), nb_getval('$pp_tried', Tr), pp_new_specs(Lt, Tr, [_|_]) -> true ; pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)) ).
 pp_directive_(error, Rest, _, L, Ls, Ls1, Out, Out) :- nb_getval('$pp_top', yes), !, pp_ws(Rest, R1), atom_codes(M, R1), pp_error_on(L, M), ( ccl_rc_on -> Ls1 = Ls ; Ls1 = [] ).   % the lines after a kept error are read, as clang reads them (1.6.196)
 
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]), pp_e_chain_note(F).   % ... and -E's run's (1.6.184)
@@ -2604,11 +2610,9 @@ pp_depth_word(id).
 %% the fence with no item begun is a header whole
 pp_streaming :- nb_getval('$pp_top', yes), \+ nb_current('$pp_prologue', yes).
 pp_streams_reset :- nb_setval('$pp_splice_at', []), nb_setval('$pp_own_ents', []), nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_hskipped', []), nb_setval('$pp_diags', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no), nb_setval('$pp_dsts', no).
-pp_stream_include(_, L, _, Out, Out) :- ccl_rc_on, nb_getval('$pp_stack', St0), length(St0, D0), D0 >= 200, !, pp_dir_refuse(L, ['#include nested too deeply']).   % the run goes on past the directive (1.6.196, ccl_rc_on/0)
+pp_stream_include(_, L, _, Out, Out) :- nb_getval('$pp_stack', St0), length(St0, D0), D0 >= 200, !, pp_dir_refuse(L, ['#include nested too deeply']).   % clang's depth, its MaxAllowedIncludeStackDepth; the run goes on past the directive (1.6.196)
 pp_stream_include(Path, L, Text, Out0, Out) :-
-    nb_getval('$pp_stack', St), pp_current_file(From), length(St, Depth),
-    ( Depth >= 200 -> pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth
-    ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
+    pp_current_file(From), ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
     ( nb_current('$pp_entered_own', En0) -> true ; En0 = [] ), nb_setval('$pp_entered_own', [Path-[From-L|Ch0]|En0]),   % each entry of a header by its #includes, the innermost first (1.6.196, dr_uattr_own/2, dr_note_includes/2)
     ( nb_current('$pp_packst', P0) -> true ; P0 = pk(none, []) ),
     ( nb_current('$pp_snum', E0) -> true ; E0 = 0 ), E is E0 + 1, nb_setval('$pp_snum', E), nb_getval('$pp_sents', Es), nb_setval('$pp_sents', [E|Es]),

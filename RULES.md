@@ -2765,12 +2765,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a wrong argument and `_Generic`'s association of a qualified type had no word in a header, where the file's own line has it.
   Each own header's tokens are asked as the file's are, once a build, under the lines that its run skipped (`'$pp_hsk'`), each
   word at its place in the text (`dr_header_merge/4` over `dr_pos_key/4`), and those after an error's place after the error
-  (`dr_header_before/3`). The words of its text and of its specifiers -- an escape past its range, clang's error, a program that
+  (`dr_header_before/3`); the file's own `2 ^ 7` before an `#include` whose header has a `#warning` stands before it
+  (`dr_pow_order/3`, 1.6.218). The words of its text and of its specifiers -- an escape past its range, clang's error, a program that
   built, an unknown escape, a comment in a comment, a number that only an unsigned type holds, a specifier written twice, a
   double that rounds to zero -- are `dr_own_text/1`'s (the driver's topic of the text of the program's own headers). The notes of
   a constant that a header's read folds are said there too (`dr_fold_follows/4`), and an error of a header after a word of the
   same header says its `In file included from` no second time (`'$dr_err_last'`, `dr_ir_warnings_/3`).
-  `test/c/group196/A/ht1.c` to `ht5.c`, `fo1.c`, `fo2.cpp`, `test/c/group196/B/hdrerr1.c`. (1.6.196)
+  `test/c/group196/A/ht1.c` to `ht8.c`, `fo1.c`, `fo2.cpp`, `test/c/group196/B/hdrerr1.c`. (1.6.196, 1.6.218)
 - THE NOTE OF THE MACRO THAT WRITES AN UNDECLARED NAME (1.6.196; clang's DiagnosticRenderer; `dr_undeclared_notes/3`,
   `dr_body_notes/5`): `#define B_OUT (B_IN + 1)` and a use of B_OUT said `use of undeclared identifier 'B_IN'` with no
   `note: expanded from macro 'B_OUT'`; and a value that a macro's body in force there writes has its note where a
@@ -5964,7 +5965,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   record, `offsetof(struct { char c; T m; }, m)`, stays where it is. The walk runs where the read met such a name (`$ccl_tn_tag`). In C++
   the definition is `'s' cannot be defined in a type specifier`, and a parameter's `'pp' cannot be defined in a parameter type`,
   each at the type's line (`ccl_tn_defines/3`); an alias's type defines one (`ccl_type_id//4`); and a function's result type is `'rr' cannot
-  be defined in the result type of a function`, a member function's and a pointer's to a function too (`ccl_tn_result/3`). The name has its
+  be defined in the result type of a function`, a member function's and a pointer's to a function too (`ccl_tn_result/3`), asked of
+  each part of a declaration that the read splits. The name has its
   class's or its namespace's path, `'C::D::q2'`, `'n::(anonymous namespace)::s2'`, no inline namespace's (`ccl_tn_path/1`). They were taken.
   `test/c/group196/A/td1.c` to `td6.cpp`. (1.6.204)
 - ... AN ENUMERATION SO DEFINED IS DECLARED ONCE IN ITS SCOPE (1.6.208; `ccl_tn_def_note/1`, `ccl_lift_new/1`, `ccl_lift_scope/1`): a
@@ -6161,7 +6163,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   function call, expected 2, have 3` at the call. The driver gate's check of 1.6.77. A FUNCTION THAT TWO BLOCKS DECLARE IS
   ONE (1.6.214; C17 6.2.2/5, 6.2.7/2; `ccl_scd_fn_again/4`): `int g(int *p);` in one body and `int g(long *p);` in another
   are the same words with the note at the first block's, and a file scope's declaration after a block's is held to it, a
-  `static` one too; a block's was held to the file scope's alone. A BLOCK'S TYPEDEF IS THE TYPE THAT ITS BLOCK GIVES IT
+  `static` one too; a block's was held to the file scope's alone. Where the file's own declaration came first the note is its
+  line's, whatever blocks declare after it (`test/c/group196/A/dn9.c`). A BLOCK'S TYPEDEF IS THE TYPE THAT ITS BLOCK GIVES IT
   (`ccl_scd_td_out/2`): `typedef long T; int g(int);` and `typedef int T; int g(T);` in a body, a valid program, was
   `conflicting types for 'g'`, the file's `T` read for the block's. `test/c/group196/C/blkfn1.c`, `blkfn2.c`. (1.6.77,
   1.6.214)
