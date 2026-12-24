@@ -10922,7 +10922,7 @@ ir_item(extern_c(_, Is)) :- !, ( nb_current('$ir_in_extern_c', yes) -> ir_items(
 ir_item(namespace(_, _, Is)) :- !, ir_items(Is).                          % a namespace flattens to bare names (the symbol table's view too)
 ir_item(using(_, _)) :- !.
 ir_item(template(_, _, _)) :- !, ir_fail(template).
-ir_item('$refused'(_, K)) :- !, ( ir_rc_silent(K) -> true ; ir_rc_refused(K) ).   % an item that the desugaring refused (1.6.196)
+ir_item('$refused'(_, K)) :- !, ( ir_rc_silent(K) -> true ; ir_rc_narrowed(K) -> true ; ir_rc_refused(K) ).   % an item that the desugaring refused (1.6.196)
 ir_item(gnu_asm_file(_, T)) :- !, ir_module_asm(T).            % GNU's file-scope asm (0.215)
 ir_item(_).
 %% GNU'S GLOBAL REGISTER VARIABLE (1.6.196; GCC's manual, Global Register Variables): `register unsigned long sp __asm__("rsp");' at file scope is the register itself, no object: a read is

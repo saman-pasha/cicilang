@@ -306,3 +306,5 @@ dfltword|w|dfltword2.cpp|
 enumlink|w|enumlink1.c|
 enumlink|w|enumlink2.cpp|
 retonly|w|retonly1.cpp|
+narrowall|w|narrowall1.cpp|
+stdname|r|stdname1.cpp|
