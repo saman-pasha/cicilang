@@ -1,4 +1,5 @@
-/* <variant.pl>: visit<f> takes one variant, where C++'s takes any count (0.308) */
+/* <variant.pl>: visit<f> of two variants (1.6.214) calls the function of the two alternatives' words, and a family that has not
+   each is refused, as C++ refuses a visitor that does not take each (0.308 refused the second variant) */
 #include <variant.pl>
 static int show_int(int x) { return x; }
 static int show_double(double x) { return (int)x; }

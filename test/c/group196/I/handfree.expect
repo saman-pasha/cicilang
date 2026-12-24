@@ -1,0 +1,1 @@
+handfree.c:4: error: macro: swap of vector_int takes the address of its argument, which is no lvalue: name it first

@@ -1,4 +1,4 @@
-/* an inline function's static object that has a drop: each unit would drop it */
+/* an inline function's static object that has a drop: one in the program, dropped once (1.6.214) */
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
