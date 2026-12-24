@@ -96,3 +96,7 @@ reftemps|e|constdrop.c|-Werror
 reftemps|e|constobj.cpp|
 promoted|e|promoted.cpp|
 anycall|e|anycall.cpp|
+rangemap|e|rangemap.cpp|
+rangemap|f|rangeconst.cpp|
+rangemap|e|pairfor.cpp|
+rangemap|f|pairconst.cpp|

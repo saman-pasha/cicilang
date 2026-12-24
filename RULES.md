@@ -7470,7 +7470,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   2), "text"})` was `a borrow stored where it cannot be followed`, and so was `nest{mk(5), "text"}` (`ccl_braced_temp/4`). `reftemps.cpp`. (1.6.214)
 - **A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP LIVES AS LONG AS THE REFERENCE** (1.6.214; [class.temporary]/6; `ccl_autodrop_decl/2`,
   `ccl_drop_value/2`): `const two &r = mk(2);`, `vector<int> &&q = row(1, 5);` and `const two &e = two{5, row(6, 7)};` leaked the object with no word; it is an object of
-  its own now, dropped where the reference's scope ends. `const auto &r = v;`, `auto &&s = v;`, `const auto w = row(3, 4);` and `const auto *p = &v;`
+  its own now, dropped where the reference's scope ends. A value that is made an instance of the reference's type is one
+  too, `const string &s = "abc";` (`ccl_ref_made/4`, `pairfor.cpp`), which was `could not bind to an lvalue of type 'const char[4]'`. `const auto &r = v;`, `auto &&s = v;`, `const auto w = row(3, 4);` and `const auto *p = &v;`
   over an instance, or a struct that holds one, have the type in the read (`ccl_inst_auto/2`), where `r[1]` was `subscripted value is not an array, pointer,
   or vector` and w was never dropped; `auto w = o.make();` of a member function too. A CONST OBJECT of such a struct, `const two f = mk(6);`, was `not
   lowered yet: autodrop_of(f)` as C++, an array of them `no matching function for call to '__ccl_drop_struct_two'`, and in C a const vector's drop said
@@ -7552,8 +7553,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   of an instance make its object as a declaration's does (`ccl_inst_members/2`, `ccl_inst_mem_inits/4`); a lambda's call
   by name, its parameters by value and its result are the function's (`ccl_lam_enter/2`, `ccl_lam_result/1`). A
   RANGE-BASED `for` OVER AN INSTANCE walks the vector, the array, the span, the string and the view by their places, the
-  deque by its index, and the list, the set and the map by `next` (`ccl_range_inst/4`, `ccl_range_elems/4`,
-  `ccl_range_elem/5`), a map's element `[k, v]` its key and its value; it was `not_checked(range_for)`. `a <=> b` IS
+  deque by its index, and the list, the set and the map by `next` (`ccl_range_inst/4`, `ccl_range_elems/5`,
+  `ccl_range_elem/6`), a map's element `[k, v]` its key and its value, a multimap's too; it was `not_checked(range_for)`. The value
+  is read by its place (`ccl_range_value/4`, the text's `_vat`): by the map's own `[]`, which may insert, `for (auto &[k, v] : m)` over a map<string,
+  int> was `a borrow handed to a call that may replace its owner`. The name is const where its `auto` or its range is, a span's own const apart, and a
+  map's key always; without `&` it is a copy (`ccl_range_cv/4`; `for (const auto &x : v) x = 5;` was taken). A MAP'S ELEMENT BY ONE NAME, `for (const
+  auto &kv : m) kv.second`, is an object of two references, `first` and `second`, to the key and the value where they lie, since no entry of the map's nodes is a pair; by
+  value `second` is a copy, or const where the value has a drop, and the name is no pair for another function. `rangemap.cpp`, `rangeconst.cpp`, `pairfor.cpp`, `pairconst.cpp`. `a <=> b` IS
   C++20's (`ccl_iop_binary/4`'s clause, `ccl_iop_once/4`): `std::strong_ordering` by `_eq` and `_lt`, or
   `partial_ordering` over a floating element (`ccl_iop_partial/1`), where the program includes `<compare>`. `"abc"s` AND
   `"abc"sv` make a `string` and a `string_view` where <string.pl> or <string_view.pl> is included, in C and in C++
