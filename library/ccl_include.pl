@@ -1534,7 +1534,7 @@ ccl_need_pasted(N) :- atom_length(N, Len), between(1, Len, K), K < Len, sub_atom
 ccl_need_part(X) :- ( ccl_set_has('$ccl_need', X) -> true ; ccl_set_has('$ccl_paste', X) ).
 ccl_need_put([], []).
 ccl_need_put([I|Is], Ts) :- ( I = i(A, K) -> ccl_need_copy(A, K, Ts, Ts1) ; I = f(N, A, K), ccl_set_has('$ccl_take', N) -> ccl_need_copy(A, K, Ts, Ts1) ; Ts1 = Ts ), ccl_need_put(Is, Ts1).
-ccl_need_copy([T|A], K, [T|Ts], Ts1) :- K > 0, !, K1 is K - 1, ccl_need_copy(A, K1, Ts, Ts1).
+ccl_need_copy([T0|A], K, [T|Ts], Ts1) :- K > 0, !, ( T0 = tok(id, '__fp16', L) -> T = tok(kw, '_Float16', L) ; T = T0 ), K1 is K - 1, ccl_need_copy(A, K1, Ts, Ts1).   % the half of 16 bits that is stored alone, `_Float16''s bits: the headers convert it and do no sum over it
 ccl_need_copy(_, _, Ts, Ts).
 
 %% ---- a header's macros, for the user's file -----------------------------------

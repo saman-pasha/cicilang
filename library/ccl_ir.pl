@@ -4372,6 +4372,8 @@ ir_builtin_param(X, XT, PT) :- ir_record_type(XT), !, ir_operand_aka(X, XT, keep
     ( ccl_lang(c) -> ir_fail(site_conversion(passing, SA, SP, none)) ; ir_fail(no_viable_conversion(SA, SP)) ).   % incompatible type 'unsigned int'', C++'s `no viable conversion from 'S' to 'unsigned int''
 ir_builtin_param(X, XT, PT) :- ccl_lang(c), !, nb_setval('$ir_arg_note', none), ir_int_ptr_check(passing, X, XT, PT).
 ir_builtin_param(X, XT0, PT) :- ccl_unref(XT0, XT), ( ir_int_ptr_clash(X, XT, PT, _) -> ( ir_trap_lvalue(X) -> Cat = lvalue ; Cat = rvalue ), ( Cat == rvalue -> ir_unqual(XT, T1) ; T1 = XT ), ir_type_aka(T1, SA), ir_type_aka(PT, SP), ir_fail(param_mismatch(SP, Cat, SA)) ; ir_const_conv_warn(X, XT, PT) ).   % a constant's conversion too (1.6.196)
+%% ... the element's type and its LLVM type, and the name's suffix of a scalar or a vector
+ir_elem_name(XL, RT, E, EL, M) :- ( ir_vec_ll(XL) -> ccl_resolve_type(RT, R1), ccl_vector_parts(R1, _, Len, E), ir_type(E, EL), ir_elem_mangle(EL, M0), atomic_list_concat([v, Len, M0], M) ; E = RT, EL = XL, ir_elem_mangle(XL, M) ).
 ir_elem_mangle(EL, M) :- ( ir_lib_intrinsic_type(EL, M0) -> M = M0 ; ir_vec_mangle(EL, M) ).
 ir_elem_vals([], []).
 ir_elem_vals([E|Es], [v(V, T, L)|Vs]) :- ir_expr(E, V, T0, L), ccl_unref(T0, T), ir_elem_vals(Es, Vs).
@@ -6124,6 +6126,13 @@ ir_call(id('__builtin_ccl_select'), [C, A, B], V, T) :- !, ccl_type_of(call(id('
     ir_expr(C, CV, CT, CL), ir_expr(A, AV0, AT, AL), ir_convert(AV0, AT, AL, T, LL, AV), ir_expr(B, BV0, BT, BL), ir_convert(BV0, BT, BL, T, LL, BV),
     ccl_vector_parts(CT, K, N, _), ( K == ext -> Op = slt ; Op = ne ), ir_fresh(M), ir_ins([M, ' = icmp ', Op, ' ', CL, ' ', CV, ', zeroinitializer']),
     ir_fresh(V), ir_ins([V, ' = select <', N, ' x i1> ', M, ', ', LL, ' ', AV, ', ', LL, ' ', BV]).
+%% ... a value of any bits, `freeze' of LLVM's poison, its operand's type alone asked; and a store and a load past the caches, LLVM's
+%% `!nontemporal' (1.6.214; clang's LanguageExtensions): what clang's _mm256_undefined_ps and _mm_stream_si128 are written with
+ir_call(id('__builtin_nondeterministic_value'), [X], V, T) :- !, ccl_type_of(call(id('__builtin_nondeterministic_value'), [X]), T0), ccl_resolve_type(T0, T), ir_type(T, LL), ir_fresh(V), ir_ins([V, ' = freeze ', LL, ' poison']).
+ir_call(id('__builtin_nontemporal_store'), [X, P], none, base([], [void])) :- !, ccl_type_of(call(id('__builtin_nontemporal_load'), [P]), T0), ccl_resolve_type(T0, T), ir_type(T, LL),
+    ir_expr(X, XV, XT, XL), ir_convert(XV, XT, XL, T, LL, V), ir_expr(P, PV, _, _), ir_nontemporal(M), ( ir_type_ll_align(T, A) -> true ; ccl_size_of(T, A) ), ir_ins(['store ', LL, ' ', V, ', ptr ', PV, ', align ', A, M]).
+ir_call(id('__builtin_nontemporal_load'), [P], V, T) :- !, ccl_type_of(call(id('__builtin_nontemporal_load'), [P]), T0), ccl_resolve_type(T0, T), ir_type(T, LL),
+    ir_expr(P, PV, _, _), ir_nontemporal(M), ( ir_type_ll_align(T, A) -> true ; ccl_size_of(T, A) ), ir_fresh(V), ir_ins([V, ' = load ', LL, ', ptr ', PV, ', align ', A, M]).
 ir_call(id('__builtin_shufflevector'), [A, B|Is], V, T) :- !, ir_expr(A, AV, AT, AL), ir_expr(B, BV, _, BL),
     ( ir_vec_ll(AL), AL == BL -> true ; ir_fail(vector_shuffle(A, B)) ),
     ccl_resolve_type(AT, AT1), ccl_vector_parts(AT1, K, _, E), length(Is, M), T = base([], [vec(K, M, E)]),
@@ -6185,7 +6194,7 @@ ir_call(id(B), [X], V, RT) :- ccl_abs_builtin(B, RT), !, ir_expr(X, XV0, XT, XL)
 %% ccl_sat_builtin/2): both operands brought to the first one's type, signed or unsigned as that type is, the result of its width
 ir_call(id(B), [X, Y], V, RT) :- ccl_sat_builtin(B, Op), !, ir_expr(X, XV0, XT, XL), ir_expr(Y, YV0, YT, YL),
     ccl_unref(XT, XT1), ccl_resolve_type(XT1, RT), ir_type(RT, IL), ir_convert(XV0, XT, XL, RT, IL, XV), ir_convert(YV0, YT, YL, RT, IL, YV),
-    ( ir_signed(RT) -> S = s ; S = u ), atomic_list_concat(['llvm.', S, Op, '.sat.', IL], Name),
+    ir_elem_name(IL, RT, E, _, M), ( ccl_resolve_type(E, E1), ir_signed(E1) -> S = s ; S = u ), atomic_list_concat(['llvm.', S, Op, '.sat.', M], Name),   % a vector's by its lanes (1.6.214)
     atomic_list_concat(['declare ', IL, ' @', Name, '(', IL, ', ', IL, ')'], Decl), ir_note_extern(Name, raw(Decl)),
     ir_fresh(V), ir_ins([V, ' = call ', IL, ' @', Name, '(', IL, ' ', XV, ', ', IL, ' ', YV, ')']).
 %% THE OVERFLOW BUILTINS, `__builtin_add_overflow(a, b, &r)' and kin, which C23's <stdckdint.h> is written on
@@ -6308,7 +6317,7 @@ ir_call(id('__builtin_unpredictable'), [E], V, base([], [long])) :- !, ir_expr(E
 ir_call(id(B), [X|Ys], V, RT) :- ccl_elementwise(B, I0, N, K0), length([X|Ys], Mc), ( Mc =:= N ; Mc =:= 2, memberchk(I0, [ctlz, cttz]) ), !, ir_expr(X, XV, XT, XL), ccl_unref(XT, XT1), ir_elem_vals(Ys, Vs),
     findall(T0, member(v(_, T0, _), Vs), Ts0), ( memberchk(I0, [max, min]) -> K = minmax ; I0 == abs -> K = sfp ; K = K0 ), ir_elem_kinds(K, [XT1|Ts0], 1), ir_elem_same(XT1, Ts0),   % each operand's kind, then one type, in clang's words
     ( catch(ccl_resolve_type(XT1, base(_, S)), _, fail) -> RT = base([], S) ; RT = XT1 ), ir_elem_conv(Vs, RT, XL, YVs),
-    ( ir_vec_ll(XL) -> ccl_resolve_type(RT, R1), ccl_vector_parts(R1, _, Len, E), ir_type(E, EL), ir_elem_mangle(EL, M0), atomic_list_concat([v, Len, M0], M) ; E = RT, EL = XL, ir_elem_mangle(XL, M) ),
+    ir_elem_name(XL, RT, E, EL, M),
     (   I0 == frem -> YVs = [YV], ir_fresh(V), ir_ins([V, ' = frem ', XL, ' ', XV, ', ', YV])   % fmod is LLVM's own instruction
     ;   ( Mc > N -> YVs = [Fb], Ops = [XV] ; Ops = [XV|YVs] ), ir_elem_intr(I0, E, EL, I, Extra, ExtraT), atomic_list_concat(['llvm.', I, '.', M], Name),
         findall(XL, member(_, Ops), Ts), atomic_list_concat(Ts, ', ', TsA), atomic_list_concat(['declare ', XL, ' @', Name, '(', TsA, ExtraT, ')'], D), ir_note_extern(Name, raw(D)),
@@ -6609,6 +6618,7 @@ ir_global_call(N, T0, Args, V, RT) :- ccl_resolve_type(T0, fn(RT, Ps0, Var0)), i
     ir_target_call(N, T0, Ps, RT),   % the features that the callee needs (1.6.214)
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).
 %% THE LIBRARY OF THE MACHINE'S BUILTINS, whose rules of a function's features are asked here too (1.6.214, ir_tb_target_call/4)
+ir_nontemporal(', !nontemporal !1999999999') :- ir_note_extern('$nontemporal', raw('!1999999999 = !{i32 1}')).
 ir_target_call(N, T, Ps, RT) :- ( ( nb_current('$ir_wide_vec', W), W > 16 ; ir_gattr_any(N, T, target(_)) ), dr_cpu_x86 -> ccl_tb_on, ir_tb_target_call(N, T, Ps, RT) ; true ).
 %% A CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS (C17 6.5.2.2/2, a constraint; 0.302): as many as the parameters, or at least
 %% as many where an ellipsis ends them, refused in clang's words. `pick("serif", 1)' of `int pick(const char *, int, int)'

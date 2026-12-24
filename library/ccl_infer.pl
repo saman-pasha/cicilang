@@ -1288,6 +1288,9 @@ ccl_type_of(call(id('__builtin_complex'), [A, _]), T) :- ccl_type_of(A, AT), AT 
 ccl_type_of(call(id(B), _), T) :- ccl_coro_builtin_type(B, T), !.   % C++20's coroutine builtins, libc++'s coroutine_handle (0.108)
 %% THE VECTOR BUILTINS (0.162): a conversion is its type, a shuffle a vector of its first operand's element counted by its indices, a
 %% reduction the element
+ccl_type_of(call(id('__builtin_nondeterministic_value'), [X]), T) :- !, ccl_type_of(X, T0), ccl_unref(T0, T1), ccl_strip_quals(T1, T).   % clang's value of any bits, and its stores and loads past the caches (1.6.214)
+ccl_type_of(call(id('__builtin_nontemporal_load'), [P]), T) :- !, ccl_type_of(P, PT0), ccl_unref(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T0) -> true ; R = arr(_, T0) ), ccl_strip_quals(T0, T).
+ccl_type_of(call(id('__builtin_nontemporal_store'), [_, _]), base([], [void])) :- !.
 ccl_type_of(call(id('__builtin_convertvector'), [_, type(T0)]), T) :- !, ccl_unref(T0, T).
 ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT),   % C++'s conditional over a vector (1.6.196, cpp_expr/3): the arms' vector type, or a vector of the scalars' type in the condition's lanes
     (   ccl_vector_type(AT) -> ccl_strip_quals(AT, T) ; ccl_vector_type(BT) -> ccl_strip_quals(BT, T)

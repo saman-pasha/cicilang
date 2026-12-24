@@ -44,7 +44,7 @@ ccl_tb_params([T|Ts], [param(T, none)|Ps]) :- ccl_tb_params(Ts, Ps).
 ir_tb_consts([], _, _, _, K, K).
 ir_tb_consts([c(I, Ns)|Cs], As, B, Sh, K0, K) :- nth0(I, As, A),
     ( catch(ccl_const_eval(A, N0), _, fail), integer(N0) -> true ; ir_fail(builtin_const_arg(B)) ),
-    ( ccl_tb_in(N0, Ns) -> N = N0 ; N0 < 0, N0 >= -128, N is N0 + 256, ccl_tb_in(N, Ns) -> true ; ccl_tb_range(Ns, Lo, Hi), ir_fail(arg_range(N0, Lo, Hi)) ),
+    ( ccl_tb_in(N0, Ns) -> N = N0 ; N0 < 0, N0 >= -128, N is N0 + 256, ccl_tb_in(N, Ns) -> true ; ccl_tb_range(Ns, Lo, Hi), ( dr_cpu_x86 -> ir_fail(arg_range_w(N0, Lo, Hi)) ; ir_fail(arg_range(N0, Lo, Hi)) ) ),
     K1 is K0 + (N << Sh), Sh1 is Sh + 8, ir_tb_consts(Cs, As, B, Sh1, K1, K).
 ccl_tb_in(N, Ns) :- member(X, Ns), ( X = A-B -> N >= A, N =< B ; N =:= X ), !.
 ccl_tb_range(Ns, Lo, Hi) :- Ns = [A|_], last(Ns, Z), ( A = Lo-_ -> true ; Lo = A ), ( Z = _-Hi -> true ; Hi = Z ).
