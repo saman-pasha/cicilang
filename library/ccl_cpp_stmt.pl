@@ -743,6 +743,8 @@ cpp_cast_made(T, X1, X2) :- X2 == X1, cpp_class_of_type(T, C), cpp_own_prvalue(X
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = stmt_expr(_), cpp_class_of_type(T, _).   % a cast to a class that MADE its prvalue is that prvalue, which the elisions see (0.201)
 cpp_conv_op(How, C, T, Name, Hops) :- ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
+cpp_conv_op(How, C, T, Name, Hops) :- \+ cpp_lib_class(C), ccl_resolve_type(T, RT), cpp_conv_base(C, B), cpp_conv_template(How, B, RT, Name), catch(cpp_base_hops(C, B, Hops), _, fail), !.   % ... AND A BASE'S (1.6.214; [class.conv.fct]/5): `f(d)' of a derived class handed the object's own bytes
+cpp_conv_base(C, B) :- cpp_base_scope(C, B0), ( B = B0 ; cpp_conv_base(B0, B) ).
 %% A CONVERSION FUNCTION TEMPLATE ([temp.deduct.conv]/1, [over.match.conv]; 1.6.21): its template arguments are deduced
 %% from the target type, its result type the parameter and the target the argument, and the instance is the one an
 %% explicit template-id would name (cpp_member_explicit_instance/4: the arguments bound, the defaults, the constraints);
@@ -1738,8 +1740,12 @@ cpp_ref_class_unrelated(T, I, ref_unrelated_bind('non-const', RS, AS)) :-
     \+ cpp_conv_to_lref(C1), !,
     ir_type_aka(X, RS), ir_type_aka(U, AS).
 %% a class with a conversion function to an lvalue reference, written so or through the class's own alias of a reference type
+%% ... its own, a base's ([class.conv.fct]/1; [class.member.lookup]) or a conversion template of either, which may give one (1.6.214): `S &r = d;' over a D
+%% whose base has `operator S &' was refused, a valid program
 cpp_conv_to_lref(C1) :- catch(cpp_class(C1, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, _, _, operator(conv(CT)), _, _, _), Ms), nonvar(CT),
     ( CT = ref(_, _) -> true ; catch(cpp_in_class(C1, cpp_type(CT, CT1)), _, fail), catch(ccl_resolve_type(CT1, ref(_, _)), _, fail) ), !.
+cpp_conv_to_lref(C1) :- catch('$cpp_mt'(C1, operator(conv(CT)), _, _), _, fail), nonvar(CT), \+ CT = ptr(_, _), !.
+cpp_conv_to_lref(C1) :- catch(( cpp_base_scope(C1, B) ; '$cpp_base_slot'(C1, B, _) ), _, fail), B \== C1, cpp_conv_to_lref(B), !.
 %% A CALL'S VALUE OF A CLASS FOR A NON-CONST LVALUE REFERENCE, BY THE FUNCTION THAT THE CALL CHOSE (1.6.134; [dcl.init.ref]/5.1,
 %% [expr.call]/14): the desugared call names its one function -- an overload's, a member function's, an operator's --, whose
 %% declared result says the value's category, so `S &r = pick(1.5);' over `S &pick(int)' and `S pick(double)', `S &r =

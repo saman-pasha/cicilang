@@ -338,3 +338,8 @@ cppdep21|w|cppdep21.cpp
 cppdep22|w|cppdep22.cpp
 qualstmt|r|qualstmt1.cpp
 qualstmt|w|qualstmt1.cpp
+packlone|w|packlone1.c
+clsref9|w|clsref9.cpp
+clsref9|w|clsref10.cpp
+clsref9|w|clsref11.cpp
+convinh|r|convinh1.cpp

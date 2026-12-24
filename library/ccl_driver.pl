@@ -5569,7 +5569,7 @@ dr_uattr_scan_([], _, _, _, []) :- !.
 dr_uattr_scan_([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Tagged)|Es]) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, In, Rest), !,
     ( Marks = [In0-m(Sub0, Id0, K0, I0, G0)|Marks1], In0 == In -> Sub = Sub0, Id = Id0, K = K0, I = I0, G = G0 ; Sub = none, Id = none, K = 1, I = 0, G = no, Marks1 = Marks ),   % the list of a declaration whose subject the walk told
     dr_uattr_kept_in(Kept0, Id, I, Ks0),                                                                                                                                   % ... and the attributes that its earlier lists gave it
-    dr_uattr_cur(Sub, Id, I),
+    dr_uattr_cur(Sub, Id, I), ( Sub == none, Rest = [_|Rest1], dr_uattr_type_alone(Rest1) -> nb_setval('$dr_uattr_after', yes) ; true ),
     dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Items), dr_uattr_subj_words(Sub, dr_uattr_item_words(Items, G), Ks0, Ks, Tagged),
     dr_uattr_kept_out(Kept0, Id, I, Ks, Kept), dr_uattr_scan_(Rest, Local, Marks1, Kept, Es).
 dr_uattr_scan_([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Ws0)|Es]) :- dr_uattr_close(Ts, 0, In, Rest), !,
@@ -5974,6 +5974,8 @@ dr_uattr_packed(Sub, W, b, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, packed), 
     ;   memberchk(Sub, [record, enum]) -> Ts = []
     ;   memberchk(Sub, [member, bitfield]) -> Ts = []
     ;   dr_uattr_packed_w(W, LT, X), Ts = [s(X)] ).
+%% ... the declaration of a type alone, `__attribute__((packed)) struct A { ... };', whose word is `place it after "struct"' and no other (1.6.214)
+dr_uattr_type_alone(Ts0) :- dr_uattr_lists(Ts0, _, Ts), dr_uattr_tag_alone(Ts).
 dr_uattr_packed_w(W, LT, X) :- atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X).
 %% ... clang's nomerge OF AN OBJECT THAT IS NO POINTER TO A FUNCTION (1.6.196; its handleNoMergeAttr): `'nomerge' attribute is ignored
 %% because 'a' is not a function pointer', of each declarator by its name ('$dr_uattr_names', a parameter's too, '' of one with none)
