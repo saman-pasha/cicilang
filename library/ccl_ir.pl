@@ -8736,6 +8736,7 @@ ir_inst_marked_([], _, _, []).
 ir_inst_marked_(Ws, Name, Ns, Us) :- Ws = [w(_, P, L)|_], last(Ws, w(_, P1, L1)),
     (   Ns = [n(_, sub, _, _)|Ns1] -> ir_warn_split(Ws, Now, Late), ( Now == [] -> Us0 = [] ; append([w('$inst'(on(Ns, Name)), P, L)|Now], [w('$inst'(off), P1, L1)], Us0) ), ( Late == [] -> Us1 = [] ; append([w('$inst'(on(Ns1, Name)), P, L)|Late], [w('$inst'(off), P1, L1)], Us1) ), append(Us0, Us1, Us)   % what Sema holds to the lambda's end is said once it is substituted
     ;   append([w('$inst'(on(Ns, Name)), P, L)|Ws], [w('$inst'(off), P1, L1)], Us) ).
+ir_inst_chain(Name, _, []) :- atom(Name), catch('$cpp_inst_own'(Name), _, fail), !.   % an explicit specialization's own (1.6.214, cpp_inst_own/1)
 ir_inst_chain(Name, D, [n(L, sub, none, 1)|Ns]) :- D > 0, ir_inst_lambda(Name, P, L), !, D1 is D - 1, ir_inst_chain(P, D1, Ns).   % a lambda of an instance's body, which the instance substitutes into (1.6.196)
 ir_inst_chain(Name, D, [n(L, T, F, K)|Ns]) :- D > 0, atom(Name), catch('$cpp_inst_at'(Name, L, P), _, fail), catch(ir_inst_text(Name, T), _, fail), !, ( ir_inst_base(Name, F) -> true ; F = none ),
     ( F \== none, findall(M, ( '$cpp_inst_at'(M, L, _), ir_inst_base(M, F1), F1 == F ), Ms), nth1(K, Ms, Name) -> true ; K = 1 ), D1 is D - 1, ir_inst_chain(P, D1, Ns).
