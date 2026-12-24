@@ -1,0 +1,1 @@
+holdkey_bad7.c:5: error: a borrow consumed: 'a' in call(id(free),[index(id(v),id(i))]) (function main)

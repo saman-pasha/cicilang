@@ -1,0 +1,1 @@
+libout_bad4.c:4: error: plain pointer not consumed: 'l' in return(int(0)) (function main)

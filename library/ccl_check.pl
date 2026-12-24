@@ -1844,6 +1844,10 @@ ck_va_value(cast(_, X)) :- ck_va_value(X).
 ck_ref_rooted(addr(P)) :- ck_path_root(P, R), ck_is_ref(R).
 ck_ref_rooted(addr(E)) :- nonvar(E), E = member(X, _), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).   % ... and of its member (1.6.214), `&hr().k'
 ck_ref_rooted(addr(call(id(F), _))) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.   % THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES (1.6.22): `int *p = &hr();' over `int &hr()' is no new memory; it was `plain pointer not consumed'
+%% ... AND THE CONST TEXT THAT A LIBRARY'S VALUE CLASS ANSWERS OVER NO POINTER OF THE PROGRAM (1.6.214): `std::source_location::current().file_name()'
+%% is a member of a temporary that no destructor ends, made of nothing that the program holds
+ck_ref_rooted(call(id(F), [addr(X)])) :- nonvar(X), X = call(_, As), ccl_lang(cpp), atom(F), cpp_library_function(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, _))), _, fail), memberchk(const, Q),
+    catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail), \+ catch(cpp_dtor(C, _), _, fail), \+ ( member(A, As), \+ ck_null(A), \+ ck_static_value(A) ), !.
 ck_path_root(id(R), R).
 ck_path_root(member(X, _), R) :- ck_path_root(X, R).
 ck_path_root(arrow(X, _), R) :- ck_path_root(X, R).
@@ -1861,12 +1865,11 @@ ck_consume_loose(St0, P, St) :- ck_set(St0, P, none, St1), ck_dangle(St1, P, St)
 ck_free_loose(St0, P, St) :- ck_outs_kept(St0, P, St0a), ck_set(St0a, P, freed, St1), ck_dangle(St1, P, St).
 %% ... WHAT WAS READ OUT OF THE BLOCK DOES NOT END WITH IT (1.6.214; C17 7.22.3.3/2: free ends its own block): `struct n *q = p->next; free(p); p = q;', the walk of a list that
 %% another unit made, was `a borrow used after p ended'. A local whose every write is a pointer read out of p's block, or a copy of such a one, is
-%% nobody's after p's free, where the function stores no pointer in the block itself, which may be a circle; what a function of the program
+%% nobody's after p's free; what a function of the program
 %% frees through its parameter may hold it still, and ends it as before
-ck_outs_kept(St0, P, St) :- St0 = st(Frs), nb_getval('$ck_body0', B), findall(N, ( member(fr(Os, _), Frs), member(N-borrow(P), Os), atom(N), N \== P, ck_out_local(N, P, B, 3) ), Ns), Ns \== [], \+ ck_block_stored(B, [P|Ns]), !, ck_set_all(St0, Ns, none, St).
+ck_outs_kept(St0, P, St) :- St0 = st(Frs), nb_getval('$ck_body0', B), findall(N, ( member(fr(Os, _), Frs), member(N-borrow(P), Os), atom(N), N \== P, ck_out_local(N, P, B, 3) ), Ns), Ns \== [], !, ck_set_all(St0, Ns, none, St).
 ck_outs_kept(St, _, St).
 ck_out_local(N, P, B, K) :- K > 0, findall(W, ( ck_ptr_write(B, N, W), \+ ck_null(W) ), Ws), Ws \== [], K1 is K - 1, \+ ( member(W, Ws), \+ ( W \== '$other', ( ck_loaded_out(W, P) -> true ; ck_strip_casts(W, id(M)), atom(M), M \== N, M \== P, ck_out_local(M, P, B, K1) ) ) ).
-ck_block_stored(B, Ns) :- ck_sub_term(X, B), nonvar(X), X = assign(_, L, _), nonvar(L), \+ L = id(_), ck_path_root(L, R), memberchk(R, Ns), catch(ccl_type_of(L, T), _, fail), T \== unknown, ck_carries_type(T), !.
 %% ... AND REALLOC'S OLD BLOCK IS `realloced' (1.6.34; C17 7.22.3.5/3-4): freed where the result is not null, live where it
 %% is null. The result's variable is noted beside it (ck_note_realloc/2), and the result's null test refines it
 %% (ck_realloc_refine/4): live and still to be given back where the result is null, freed where it is not; with no test

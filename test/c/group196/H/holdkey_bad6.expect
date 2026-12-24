@@ -1,0 +1,1 @@
+holdkey_bad6.c:3: error: use of a borrow after its owner was consumed: 'v' in borrowed_from(b) (function main)

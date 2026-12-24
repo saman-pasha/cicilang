@@ -18726,6 +18726,16 @@ in the first topic (The ccllib gate).
   (`ck_args_/5`, `ck_param_by_value/2`). The by-value parameter owns them and must consume them (`ck_param_owners/2`).
   `move(E)` of such a struct moves its fields (`ck_expr(move)`, `ck_kind(move(E))`). `test/c/safe/by_value_move.c`,
   `test/c/run/own_fields.c`. (0.40)
+- A UNION'S OWN MEMBER IS FOLLOWED WHERE EVERY USE OF THE UNION IS PLAIN TO SEE (1.6.214; C17 6.5.2.3/3;
+  `ck_un_objects/4`, `ck_un/2` before the walk, `ck_un_form/5`, `ck_un_after/6`; in C): the union has a key, `v.$un`,
+  that holds un(live, M), the member that was given new memory, or un(freed, M). `v.o = strdup("ab"); return 0;` was
+  built, a leak, and so were a store into the union over the live member, a second free, and `free(v.o); v.p[0]`, a read
+  of the freed block through the union's other pointer; the same over a member whose type has a drop. A join of two
+  paths that differ knows nothing, since the program's tag tells which member is there: `if (x.k == 1) free(x.u.s);`
+  stays taken. A union whose address, whose whole value or whose own member's value goes elsewhere than to a function of
+  the C library is not followed, as before. A PARAMETER'S POINTEE TOO: `if (v->k == 1) free(v->u.s);` over `struct val
+  *v` was `a borrow consumed`; the member freed on every road is no whole object that the caller gets back. `union1.c`,
+  `union2.c`; refused, `union_bad1.c` to `union_bad8.c`. (1.6.214)
 
 ### Borrows and parameters
 
@@ -18913,6 +18923,17 @@ in the first topic (The ccllib gate).
   its string is freed `use of a borrow after its owner was consumed` (`lib_place_freed.c`, `lib_place_returned.c`,
   `lib_token_freed.c`, `lib_strtok_r_dangles.c`, `lib_basename_dangles.c`, `lib_token_after_free.c`). `libplaces.c`,
   `libplacescpp.cpp`. (0.206, 1.6.81, 1.6.83)
+- ... THE REST OF GLIBC'S (1.6.214; `ck_library_borrow/1`, `ck_lib_place_arg/3`, `ck_lib_two_places/3`,
+  `ck_library_static/1`, `ck_lib_closer/1`): in the first argument, `mkdtemp` and `mktemp`, `argz_next`, `envz_get`,
+  `hasmntopt`, `strptime`, `gettext` (the message itself where it has no translation), `fts_read`; in the second or the
+  third, `if_indextoname`, `inet_ntop`, `freopen`, `catgets`; in one of two, `ngettext`, `getmntent_r`; the library's
+  own, `bindtextdomain`, `textdomain`, `gnu_get_libc_version`, `getutent`, `getspnam`, `uselocale`; and the closers
+  `catclose`, `fts_close`, `if_freenameindex` and `sem_close`. 22 of 79 functions probed were `plain pointer not
+  consumed`. `libtab1.c`, `libtab2.c`. THE REENTRANT READS OF THE DATABASES (`ck_lib_fills/4`; POSIX's `getpwnam_r` and
+  its kin) put in the result's pointer the caller's record, whose strings are places in the caller's buffer:
+  `getpwnam_r("root", &pw, b, sizeof b, &res); return res;` handed out a dead local, and `argz_create_sep`'s block and
+  `scandir`'s list were never asked for: each is new memory now, a list freed element by element and then whole, as its
+  manual page has it. `libout1.c`, `libout2.c`; refused, `libout_bad1.c` to `libout_bad4.c`. (1.6.214)
 - ... OVER A CONDITIONAL WHOSE ARMS HOLD NO MEMORY THAT THE CHECK FOLLOWS (1.6.98; lowering 262; `ck_plain_value/3`,
   `ck_plain_arm/3`): each arm plain or static storage, the value is plain -- an anchor where an arm is one, else null
   --, so that `q = strchr(q ? q : g, 'y')` with q null and g a global array builds, as clang builds it; it was new
@@ -19018,6 +19039,23 @@ in the first topic (The ccllib gate).
   through a pointer that the check did not follow, and built. `test/c/safe/slot_param_store.c`, `slot_local_dangle.c`,
   `test/cpp/slot_computed.cpp`; `test/c/run/slotaliases.c` keeps a pointer written again, a global's slot and an element.
   (1.6.155)
+- A LOCAL POINTER THAT NAMES ONE PLACE FOR GOOD IS READ AS THE PLACE (1.6.214; C17 6.5.3.2/3-4; `ck_const_places/2`
+  before every pass of the check, `ck_cp_map/3`, `ck_cp/3`; in C): a pointer that one declaration gives the address of a
+  local's or a parameter's place, `&s`, `&h.v` or `&hp->v`, which the body never writes, steps or takes the address of,
+  whose place's names are declared once in the function and are no pointer that it writes. `p->f`, `(*p).f` and `p[0].f`
+  are the place's member, and `p` as a call's argument is its address. `struct buf *pv = &h.v; int *q = &pv->data[0];
+  growb(pv, 1); *q` read the block that growb freed, as pv borrowed h and `pv->data` was no `h.v.data`; `struct S *p =
+  &s; p->name = strdup("a"); return 0;` was built, a leak, and `free(p->name)` was `a borrow consumed`. The words name
+  the place, `s.name`. `constplace1.c`; refused, `constplace_bad1.c`, `constplace_bad2.c`. (1.6.214)
+- A BORROW OF AN OWN FIELD THROUGH A POINTER THAT THE STATE HOLDS NO KEY OF ENDS WHERE A CALL MAY REPLACE THE FIELD
+  (1.6.214; the record of 0.303; `ck_far_note/4`, `ck_far_text/2`, `ck_far_replaced/5`, `ck_args_alias/3`): `int *q =
+  &(*pp)->data[0]; growb(*pp); *q` over a parameter `struct buf **pp`, and the same through `*c->pp` and `c->b` over
+  `struct ctx *c`, read the block that growb freed: q was a borrow of pp, which no call ends. Such a pointer is told by
+  its text, `(*pp)->data`, where the function writes no part of it and hands none of the pointers that it goes through
+  to a call, which might put another there; the texts stand beside the local's state, `q.$far`, go with its copies and
+  its sums, and join at a join. A call that is handed the text's pointer, not as const, ends it, and one that is handed
+  both is `a borrow handed to a call that may replace its owner`. `farplace1.c`, `farplace2.c`; refused,
+  `farplace_bad1.c` to `farplace_bad5.c`. (1.6.214)
 - **A RESULT TIED TO A STRUCT WITH OWN FIELDS IS A BORROW OF THEM** (0.266; `CCLLIB.md`'s phase 0.9): the result of `V
   *f(S *s, ...) tie s` -- and in C++ of a member function `V *f(...) tie this` (1.6.129; `test/cpp/run/tiethis.cpp`;
   refused, `test/cpp/tiethis_grow.cpp`, `tiethis_leaves.cpp`) -- over `&x`, over a pointer that borrows x, or over `&*p`
@@ -19131,6 +19169,29 @@ in the first topic (The ccllib gate).
   WAS HANDED AT NO MEMBER'S NAME (`ck_held_member_read/3`): a flow's store and a library member's are under the object's
   `$held`, so a read of a member that carries a pointer and has no state of its own reads that key -- `fill(&t, m);
   free(m); puts(t.s);` was built (`flow_read_after_free.c`). (1.6.127)
+- ... BUT ONE THAT A CONSTANT INDEX NAMES IN A LOCAL ARRAY HAS A KEY OF ITS OWN (1.6.214; C17 6.5.2.1/2;
+  `ck_elem_key/2`, `ck_elem_holds/4`, `ck_elem_read/3`), `a.[1].$held`, `t.[0].p.$held`: a store of a null or of static
+  storage lets go what that element held, and a read of it reads its own state and what a computed index stored under
+  the array's one key; an array read whole, or by such an index, reads what every element holds. `int *v[2] = { &a, 0 };
+  { int b; v[1] = &b; ... v[1] = 0; } *v[0]` was `use of a borrow after its owner was consumed`. A PLAIN RECORD COPIED
+  WHOLE OUT OF A LOCAL GIVES EACH MEMBER ITS OWN (`ck_record_copied/5`; 6.5.16.1/2): `q = p;` over `struct P p = { &x,
+  &y };` held the borrow that dangles first alone, so `*q.a` after y's end was refused. A LOOP OF A CONSTANT COUNT OVER
+  THE ELEMENTS OF A LOCAL ARRAY OF POINTERS IS ITS PASSES IN ORDER (`ck_unrolled/5`; 6.8.5.3), eight at most, of a body
+  that neither leaves the loop nor writes its counter: `for (int i = 0; i < 2; i++) free(v[i]);` frees each block that
+  an element holds, where one walk of the body was `a borrow consumed`. `test/c/group196/H/holdkey1.c`, `elemkey1.c`;
+  refused, `holdkey_bad1.c` to `holdkey_bad5.c`: the element that held the ended address, read by its index or by a
+  computed one, the copied record's member, a block that two elements name freed by the loop, and one that the loop
+  leaves. (1.6.214)
+- THE LAST ELEMENT OF A CONTAINER HAS A KEY OF ITS OWN, AND SO HAS A MAP'S UNDER A CONSTANT KEY (1.6.214;
+  [sequence.reqmts], [map.access]; `ck_cont_op/4`, `ck_cont_after/5`, `ck_cont_states/4`): what a vector, a stack or
+  ccllib's vector and stack were handed by the last push is under `v.$top.$held`, what the pushes before gave under
+  `v.$held`, a map's under `m.[2].$held`. `v.push_back(&b); ... v.pop_back();` lets go of b, `m[2] = &b; ...
+  m.erase(2);` too, and a push, a size and a pop read no element, so that a loop's push over the last pass's dangling
+  element is taken, as C++ keeps a value that nothing reads. The two keys are one again (`ck_cont_fold/4`) where a
+  member that the table does not name, a store into an element or a function that takes the container not as const may
+  move the elements, and a container that a reference, a pointer or a closure names beside, or whose element's address
+  is taken, has the one key alone (`ck_cont_alone/1`). `contkey1.c`, `contkey2.cpp`; refused, `contkey_bad1.c`,
+  `contkey_bad2.c`, `contkey_bad3.cpp`: an element before the last, and the last one not popped. (1.6.214)
 - A POINTER THAT A LOCAL RECORD KEEPS POINTS TO THE LOCAL THAT ITS SLOT BORROWS (1.6.127; the record of 0.303;
   `ck_member_points_to/3` in `ck_resolve/3` and `ck_replaced_base/3`): `ctx c = { &v }; grow(c.b, c.b->data)` built, and
   the callee read the buffer that it freed. The slot's key holds the borrow of v, so `c.b->data` is `v.data` and `c.b`
@@ -19223,6 +19284,9 @@ in the first topic (The ccllib gate).
   `test/ccllib/safe/view_after_end.c`, `view_after_push.c`, `view_of_local.c`, `view_param_untied.c`,
   `view_through_tie.c`, `view_stored.c`, `span_after_push.c` and `span_of_local.c`, as C and as C++;
   `view_into_append.c` beside them until 1.6.138. (0.295, 1.6.138)
+- A VIEW THAT A FUNCTION PUTS IN ITS CALLER'S IS A FLOW (1.6.214; `ck_fl2/1`): `static void put(string_view *to, const
+  char *text) { string_view w = text; *to = w; }` was `a borrow stored where it cannot be followed`; each call answers
+  for what it hands. `viewflow1.c`; refused, `viewflow_bad1.c`, `viewflow_bad2.c`. (1.6.214)
 
 ### Loose pointers: every pointer has an ownership path
 
@@ -19290,6 +19354,11 @@ in the first topic (The ccllib gate).
   on one path only, the leak's words as before, `freed_one_path_twice.c`, then a second free, and `realloc_old_freed.c`,
   `realloc_old_leaks.c`, `realloc_old_read.c`, `realloc_untested.c`, `realloc_one_path.c` and `realloc_or_free.c`, the
   joins; `test/cpp/deleted_twice.cpp` and `deleted_read.cpp`. (M3, 1.6.32, 1.6.34)
+- WHAT WAS READ OUT OF A BLOCK DOES NOT END WITH IT (1.6.214; C17 7.22.3.3/2: free ends its own block; `ck_outs_kept/3`,
+  `ck_out_local/4`, `ck_loaded_out/2`): `struct n *q = p->next; free(p); p = q;`, the walk of a list that another unit
+  made, was `use of a borrow after its owner was consumed`. A local whose every write is a pointer read out of p's
+  block, or a copy of such a one, is nobody's after p's free. `freedout1.c`; refused, `freedout_bad1.c`,
+  `freedout_bad2.c`. (1.6.214)
 - **A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN, `mixed(P)`** (1.6.139;
   the owner's decision of 2026-12-14; `ck_merge_state/3`, `ck_mixed_merge/3`, `ck_mixed_value/3`): a join of new memory
   and a borrow -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }`, `if (p == NULL) p = argv[0];` over new
@@ -19601,6 +19670,30 @@ in the first topic (The ccllib gate).
   `slot_not_moved`, and the program takes the field by `move()`. `test/c/run/tableowners.c`, clean under valgrind;
   refused, `test/c/safe/table_owner_free.c`, `table_owner_copy.c`, `table_owner_after_store.c`,
   `table_owner_after_call.c`. (1.6.128)
+- ... AND ONE OF AN ELEMENT OF A LOCAL ARRAY OF RECORDS (1.6.214; C17 6.2.4/5; `ck_local_slots/4`, `ck_local_arrays/1`,
+  `ck_al/2`, `ck_slot_form/2`; the lowering's `ir_own_elem/1`, `ir_slot_locals/3`, `ir_slot_drain/5`; in C): `struct V
+  t[2]; t[0].data = strdup("ab"); ... free(t[0].data);` was `a borrow consumed: 't'`. The key `t[].data` is in state
+  `array` where the array is declared, `t->data` and `(t + i)->data` name it, and so does a local pointer whose every
+  write is an address in the array; a store frees what the slot held, a free, a move and an own parameter leave it null,
+  and the lowering gives the array zeros where it has no initializer and frees what the slots hold where its scope ends.
+  A free that the lowering makes is right only where no pointer to a field's memory stands in two places, so the array
+  has slots only where every use of it is one that the walk and the lowering read whole: a field of an element, a
+  comparison, a function of the unit whose parameter is used so too, a memset of zeros, qsort; and where no jump passes
+  its declaration. An array with another use -- an element copied whole, a `memmove` over the elements, an address
+  stored or handed to another unit -- is followed as it was before. `aslot1.c` to `aslot3.c`, clean under valgrind;
+  refused, `aslot_bad1.c` to `aslot_bad6.c`. (1.6.214)
+- A STATIC LOCAL'S RECORD, ARRAY OF RECORDS AND OBJECT WITH A DROP (1.6.214; `ck_slot_static/3`, `ck_global_name/1`, the
+  reader's `ccl_autodrop_decl/2`, the lowering's `ir_sdrops_note/3`): `static struct buf b;` with an own field was
+  `owner used before it was given anything`, `static track<int> t;` too, `owner leaked` with `= {0}`, and an array of
+  such objects `not lowered yet`. Its own fields are own slots of static storage, as a global's are; an object of a type
+  that has a drop is the empty object before the program starts, an assignment drops the old value, and its drop runs
+  after `main`, before the globals' drops, the last one that the unit defines first ([basic.start.term]/1-3). A
+  thread's, and one of an inline function of C++, which every unit would drop, are refused by name. `sstat1.c` to
+  `sstat3.c`, `sstat4.cpp`; a borrow of a slot of a global's or a static local's object ends where the object is
+  assigned (`ck_slots_under/2`), which built before for a global, and a record of static storage is not copied, handed
+  or returned whole (`ck_slot_whole/2`), `eat(g[1]); g[1].data = strdup("b");` a double free: `sstat_bad1.c` to
+  `sstat_bad6.c`. A LOCAL OF THE NAME OF A GLOBAL WITH SLOTS IS ITS OWN (`ck_hidden_array/1`): over `static track<int>
+  t;` the type macro's own function with a local `t` was refused. (1.6.214)
 - **A VALUE THAT OWNS, READ OUT OF A PLACE THAT A BORROW REACHES, IS NO OWNER OF ITS OWN** (1.6.141; found with the
   owner's decision 2, whose containers of owners hand out such places; `ck_borrowed_owner/2` in `ck_fill/7` and in
   `ck_args_/5`): a struct or an instance's object by value -- no pointer, whose type holds an owner -- read out of an
@@ -19665,6 +19758,24 @@ in the first topic (The ccllib gate).
   comma's right side too (`ck_assign_under/2`) --, `dropped_copied`, the object's name: `an object that its scope drops,
   copied whole (move it): 'a'`. An assignment as a statement, in a `for`'s parts, under a comma at the statement's level
   and in a branch is good. `test/c/safe/assign_value.c`, `assign_arg.c`, `assign_return.c`. (0.287)
+- ... BUT WHERE THE TYPE MACRO DEFINES `_clone` IT IS THE OBJECT'S CLONE (1.6.214; [expr.ass]/1; the reader's
+  `ccl_chain_value/2` in `ccl_iop_assign/4` and `ccl_of_init/3`): `a = b = c;` and `string t = (b = c);` over
+  `<string.pl>` are the inner assignment, then the outer object's from the clone of the inner one, as C++'s chain
+  copies. `temps3.c`; a type with no `_clone` keeps the refusal, `temps_bad2.c`. (1.6.214)
+- A TEMPORARY OF A TYPE THAT HAS A DROP IS DESTROYED AT THE END OF ITS FULL EXPRESSION (1.6.214; [class.temporary]/4;
+  the reader's `ccl_dt_items/2` once a function's body is read, `ccl_dt_addr/2` at a call by name and an operator):
+  `make(4);`, `make(4).val`, `len(make(3))`, `make(3)[0]` and `a + b + c` were refused, `a value that has a drop, given
+  no name` and `takes the address of its argument, which is no lvalue: name it first`. The object gets a name, `$dt`,
+  declared as the empty object in a block around the full expression and dropped where that block ends, and the call's
+  value is stored into it where the call stands, so that an operand that is not evaluated makes none: `make(4).val` is
+  `({ T $dt = {0}; ($dt = make(4), $dt.val); })` with the drop as the block's defer. Several are dropped in the reverse
+  of their making; an initializer, a condition and a return's value are full expressions of their own. `temps1.c`,
+  `temps2.cpp`, `temps4.c`; a pointer into one read after its statement is refused, `temps_bad1.c`. (1.6.214)
+- A BRACED LIST'S ITEM THAT IS A CALL'S VALUE OF SUCH A TYPE IS ITS NEW OWNER'S (1.6.142, 1.6.214; `ck_owned_slots/4`,
+  `ck_init_where/3`'s `handed`): in an array of records, `pair2 a[2] = { { make(6), 7 }, { make(8), 9 } };`, and in a
+  compound literal that a parameter, an assignment or a return takes, `first((pair2){ make(5), 1 })`, where it was `no
+  owner behind: 'a'`. The address of such a literal is refused, as its block drops no unnamed object
+  (`listcall_bad1.c`). `listcall1.c`, `listcall2.cpp`. (1.6.214)
 - A drop (a function whose parameter's pointee is `dying`) may free what its object owns, and it must: an own field
   of the object left live or partial at an exit of the drop is `owner_leaked`, `'v->data'` (a drop that frees nothing,
   `test/c/safe/drop_leaks.c`); `if (v->data) free(v->data);` passes, as the null test makes it. In C++ the rule holds
@@ -19681,10 +19792,9 @@ in the first topic (The ccllib gate).
   (`test/cpp/dropclass_dtor.cpp`); `dropped_copied`, one copied whole where the reader did not move it, a statement
   expression's value (`ck_dropped_copy/3`, in `ck_move_out/4` and `ck_fill/6`; `drop_copied.c`); `dropped_field`, an
   owner inside one taken out -- freed, moved, handed to an own parameter, returned (`ck_dropped_field/3`;
-  `drop_field.c`); `dropped_temporary`, a call's value whose type has a drop thrown away by an expression statement or a
-  cast to void, or a member read off it, since nothing drops a temporary yet (`ck_dropped_value/1`; `drop_temporary.c`);
-  and an array of static storage of objects that have a drop, `not lowered yet: array_of_objects_with_a_drop`
-  (`ck_no_dropped_array/2`). (0.262, 1.6.137)
+  `drop_field.c`); `dropped_temporary`, a value whose type has a drop that no name and no temporary of the reader's
+  holds (`ck_dropped_value/1`): a call through a pointer thrown away, a compound literal's address. (0.262, 1.6.137,
+  1.6.214)
 - AN OBJECT OF A TYPE THAT HAS A DROP HANDED BY ITS ADDRESS (0.262; `ck_dropped_arg/6`): a moved one is refused,
   `use_after_move` -- the move left it empty, and the safe part takes it as gone until it is given a value again
   (`drop_moved.c`); a parameter whose pointee is not const may fill an own field that it found null, so a null one is
@@ -19793,6 +19903,12 @@ in the first topic (The ccllib gate).
   is the pointer held. `r.f` is keyed `r->f` (`ck_path/2`). A reference result is a borrow out (`'$ck_ret'`,
   `ck_no_escape/2`); a reference to a local is `borrow_escapes`, a parameter by value among them since 0.217 (`int
   &f(int n) { return n; }`, `test/cpp/byvalref.cpp`). (0.32, 0.44, 0.217)
+- A POINTER GIVEN THROUGH A REFERENCE TO ONE LANDS WHERE THE REFERENCE IS BOUND (1.6.214; [dcl.ref]/1; `ck_expr/3`'s
+  clause over `ck_where/3`): `void loc(const char *&r) { char b[4]; r = b; }` and `int *&r = g; r = &x;` over a global g
+  were built, a dead local's address left where the caller reads it, as the store was read through the pointer that the
+  reference names. A local pointer or a slot behind the reference holds what it is given; new memory given to a
+  parameter `char *&r` is the caller's, as before. `reflands1.cpp`; refused, `reflands_bad1.cpp` to `reflands_bad3.cpp`.
+  (1.6.214)
 - Every `delete` consumes as `free`: plain, `[]`, polymorphic, and past an array cookie -- `dealloc/3` after its
   destructor's walk (0.202). `new` is fresh. A new-expression's block is the allocation function's bytes
   (`ck_alloc_mode/2` on `alloc(Mode, _, _)`: `garbage` for a struct's own fields `unset`, a zeroed block `null`; the
@@ -19919,6 +20035,15 @@ in the first topic (The ccllib gate).
   generator's borrow in the range's container where its element holds pointers (1.6.155; the record of 0.238): `[&] {
   return &x; }` over a `vector<int *>` returned stored nothing (`test/cpp/held_generate.cpp`), and a generator of ints over
   a `vector<int>` stores none (`heldkept.cpp`).
+- ... AND THE ALGORITHMS THAT STORE BY THEIR FUNCTION, THE SWAPS OF RANGES AND `std::ranges` (1.6.214; [alg.transform],
+  [alg.foreach], [alg.swap], [range.utility]; `ck_lib_free_kind/2`, `ck_lib_closure_gives/3`, `ck_lib_swap_ends/2`,
+  `ck_lib_niebloid/2`, `ck_lib_range_kind/2`): `std::transform` puts in its destination what its function gives of the
+  source's elements or of its captures, `std::for_each` what its function stores through its parameter,
+  `std::swap_ranges` and `std::iter_swap` give each side what the other held, `std::ranges::copy` and
+  `std::ranges::fill` are the functions of their names, their ranges whole objects, and `std::tie(r.p, r.n) = ...`
+  stores into what it ties. Each handed out a dead local in the vector that it filled. `algstore_bad1.cpp` to
+  `algstore_bad4.cpp`. A bound function's call operator stores nothing that it is handed (`ck_lib_no_store/1`): `f(&x)`
+  over `std::bind(rd, a, _1)`, then f after x's block, was refused. `contkey2.cpp`. (1.6.214)
 - WHAT A FUNCTION OF THE PROGRAM STORES OF ITS PARAMETERS, ITS CALL STORES (0.217; `ck_flows/1`, `ck_flow_store/4`):
   before the walk, over the program's own functions, a store of a parameter's value that the function itself accepts --
   a library member's (`items.push_back(w)`), a library value's (`sv = v` over a view member) -- into an object or a slot
@@ -20002,6 +20127,9 @@ in the first topic (The ccllib gate).
   the check (`ck_static_value/1`, `ck_pointer_arg/1`; 0.138): `const time_zone *ny = locate_zone("America/New_York");`
   was fresh memory, `plain pointer not consumed`, where the zone lives in the database libc++ keeps for the whole run. A
   pointer to const cannot be freed, and what the function does is the library's discipline. `tzone.cpp`.
+- ... AND A POINTER TO ONE OF THE LIBRARY'S OBJECTS THAT A FUNCTION OF NO ARGUMENT ANSWERS (1.6.214; `ck_std_symbol/1`):
+  `std::pmr::new_delete_resource()`, `get_default_resource()`, `null_memory_resource()` were new memory. `libptr2.cpp`.
+  (1.6.214)
 - A class's TABLE POINTER, `$vptr`, is static storage, never memory the check follows (`ck_carries_/1`; 0.127). Why: `V v
   = V();` of a polymorphic class was refused `untied`, a struct by value carrying a pointer given a fresh value. A store
   into it is no assignment the check follows either (0.172; `ck_vptr_slot/1`, the first `assign` clause of `ck_expr/3`,
@@ -20011,6 +20139,13 @@ in the first topic (The ccllib gate).
   the object's root (`ck_borrows_from/3` -> `ck_borrow_of/3`), never loose: `std::array`'s iterators. A borrow of a
   library-class local may be consumed (`ck_library_root/1` in `ck_args_/5`): `delete u.release()`.
   `test/cpp/run/stduniqueptr.cpp`. (0.91, 0.94)
+- ... OF THE OBJECT THAT A CHAIN OF CALLS STARTS AT (1.6.214; `ck_lib_chain_root/3`, `ck_lib_callee_of/1`):
+  `&m.find(1)->second`, `n.find(1)->second.c_str()`, `v.front().data()`, `&v.back().a` and `&a[1].b` borrow m, n, v and
+  a, and a virtual member of a library class, called through its table, borrows its object: `e.what()` over a caught
+  `std::exception &`, `e.category().name()`. Each was `plain pointer not consumed`. A smart pointer's `release()` over
+  such a chain stays new memory. A member of what the program's own function gives by reference, `&ref().b`, is no new
+  memory either (`ck_ref_rooted/1`). `libptr1.cpp`; refused, `libptr_bad1.cpp`, such a pointer out of the map's
+  function. (1.6.214)
 - A library STATIC function's pointer result is a borrow of the object it takes by reference (`ck_borrows_from` on
   `call(id(F), [nullptr|As])`, the leading null being the static's `this`; `ck_ref_object/3`), an allocator's block
   aside (below). A library function's pointer result borrows what its pointer arguments borrow (`call(id(F), Args)`):
