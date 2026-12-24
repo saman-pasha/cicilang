@@ -1483,11 +1483,11 @@ cpp_with_params(Ps, B, Goal) :-
 %% for its words alone after the unit's text is written (ir_tdefs/0). What a dependent expression says of its own form is kept aside,
 %% x(Line, How, Expression): an operator's precedence and an assignment as a condition. A constructor, a lambda, a static local and a
 %% local class are not walked
-cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$cpp_tdef_now', none), findall(d(Ns, L, Ps, R, Body, Dep, Kd), ( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, Ns, L, Ps, R, Body, Dep, Kd) ), Ds), Ds \== [], !,
+cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$ir_tdef_errs', []), nb_setval('$cpp_tdef_now', none), findall(d(Ns, L, Ps, R, Body, Dep, Kd), ( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, Ns, L, Ps, R, Body, Dep, Kd) ), Ds), Ds \== [], !,
     ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), ( catch(cpp_tdefs_(Ds, 1), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_setval('$cpp_tdef_now', none), nb_getval('$cpp_tdefs', Fs), reverse(Fs, Fs1), findall(I, '$cpp_out'(_, I), Os), cpp_reset('$cpp_out'/2), nb_setval('$cpp_tdefs', Fs1), nb_setval('$cpp_tdef_items', Os).   % what their bodies made new is declared for them alone
 cpp_tdefs(_).
 cpp_tdefs_([], _).
-cpp_tdefs_([D|Ds], K) :- ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), ( catch(cpp_tdef_one(D, K), _, fail) -> true ; nb_setval('$cpp_warns', Ws0) ), K1 is K + 1, cpp_tdefs_(Ds, K1).
+cpp_tdefs_([D|Ds], K) :- ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), ( catch(cpp_tdef_one(D, K), E, ( ir_tdef_fault(E, D), fail )) -> true ; nb_setval('$cpp_warns', Ws0) ), K1 is K + 1, cpp_tdefs_(Ds, K1).
 cpp_tdef_one(d(Ns, L, Ps0, R0, Body, Dep0, Kd), K) :- cpp_tdef_params(Ps0, Dep0, Ps1, Dep1), ( ( cpp_tdef_dep(R0, Dep1) ; ck_sub_term(auto, R0) ) -> R = base([], [void]), W = void ; R = R0, W = own ),
     cpp_tdef_s(Body, k(W), Dep1, B1, _, Xs0, []), cpp_tdef_selfs(Xs0, Dep0, Ps0, Body, Xs), atom_concat('tdef.', K, N), append(Ps1, [param(base([], [bool]), '__tdef_b'), param(base([], [int]), '__tdef_i')], Ps),
     ( Kd = in(C) -> Nm = scoped([C], N) ; Nm = N ), cpp_tdef_in_ns(Ns, function(L, none, R, Nm, Ps, false, B1), I), nb_setval('$cpp_line', L), nb_setval('$cpp_tdef_now', N), cpp_isolated(cpp_items([I], Js)), cpp_tdef_out(Js, N, F), !, nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [t(Kd, F, Xs)|Fs]).

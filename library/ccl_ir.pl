@@ -111,7 +111,7 @@ ccl_ir_units(Units00, IR) :-
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
     ( ( ir_units(Units), ir_items(Drains) ) -> true ; ir_fail(phase(lowering)) ),
-    ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
+    ( ir_rc_on -> ir_tdef_errors, ir_rc_finish ; true ),                % the unit's errors, each said (1.6.196)
     ir_cpp_trace(phase(assemble)),
     ir_flush_vt_groups, ir_flush_tentatives, ir_assemble(IR), ( ccl_lang(cpp) -> ir_ce_file, ir_tdefs ; true ).
 
@@ -8276,10 +8276,22 @@ ir_ce_file_([ce(FL, K, W, L)|Cs], Pool0, Ws0, Ws, Cw0, Cw) :- ( ir_ce_take(W, L,
 %% variable and holds no conversion, `1 / 0' and `{3}' in a call, it does not build again. An instance said each of them
 ir_tdefs :- nb_current('$cpp_tdefs', Fs), Fs = [_|_], !, nb_setval('$cpp_tdefs', []), ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), nb_setval('$ir_tdef_said', []),
     ( nb_current('$cpp_tdef_items', Is) -> true ; Is = [] ), ( catch(ccl_items_note(Is), _, fail) -> true ; true ), ( catch(forall(member(F, Fs), ir_tdef_one(F)), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_getval('$ir_tdef_said', Ds),
-    ( Ds == [] -> true ; ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(Ws0, Ws1), ir_tdef_strip(Ws1, 0, Ds, Ws2), reverse(Ws2, Ws), nb_setval('$ir_warnings', Ws) ).
+    ( Ds == [] -> true ; ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), reverse(Ws0, Ws1), ir_tdef_strip(Ws1, 0, Ds, Ws2), reverse(Ws2, Ws), nb_setval('$ir_warnings', Ws) ), ( ir_rc_on, nb_current('$ir_tdef_errs', [_|_]) -> ir_tdef_errors, ( nb_current('$ir_errs', yes) -> throw(error(ir_errors, none)) ; true ) ; true ).
 ir_tdefs.
+%% AN ERROR OF A TEMPLATE'S DEFINITION (1.6.214; [temp.res.general]/6), of a statement that depends on no parameter, is said though no instance is made: `template <class T>
+%% int f(T) { int *p = 5; return 0; }' was built. A conversion's, an operator's and an assignment's words alone; a name, a type or a call that the walk of
+%% the definition does not find may be the dependent part's, which it left out. One that an instance's walk said at the line is said once
+ir_tdef_fault(_, F) :- ck_sub_term(X, F), compound(X), ( X = struct(_, Ms) ; X = union(_, Ms) ; X = class(_, _, _, Ms) ), is_list(Ms), !.   % a local class depends
+ir_tdef_fault(E, _) :- E = error(not_lowered(W), where(_, line(L))), compound(W), functor(W, F, _), integer(L), L > 0,
+    memberchk(F, [init_mismatch, return_mismatch, param_mismatch, binary_operands, unary_operand, pointer_operand, cpp_no_conversion, step_record, scalar_required, const_var]), !, ( nb_current('$ir_tdef_errs', Es) -> true ; Es = [] ), nb_setval('$ir_tdef_errs', [L-W|Es]).
+ir_tdef_fault(error(not_lowered(not_assignable), where(_, line(L))), _) :- integer(L), L > 0, !, ( nb_current('$ir_tdef_errs', Es) -> true ; Es = [] ), nb_setval('$ir_tdef_errs', [L-not_assignable|Es]).
+ir_tdef_fault(_, _).
+ir_tdef_errors :- nb_current('$ir_tdef_errs', Es0), Es0 = [_|_], !, nb_setval('$ir_tdef_errs', []), reverse(Es0, Es), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ),
+    findall(w(err(E, none), P, L1), ( member(L-W, Es), E = error(not_lowered(W), where(file, line(L))), ir_rc_place(E, P, L1), \+ ( member(w(err(error(not_lowered(W2), _), _), P2, L2), Ws0), L2 == L1, P2 == P, W2 == W ) ), Ns),
+    ( Ns == [] -> true ; nb_setval('$ir_errs', yes), reverse(Ws0, Ws1), ir_tdef_among(Ns, Ws1, Ws2), reverse(Ws2, Ws3), nb_setval('$ir_warnings', Ws3) ).
+ir_tdef_errors.
 ir_tdef_one(t(Kd, F, Xs)) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_tdef_words', []), F = function(_, _, _, N, _, _, _),
-    ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), _, fail) -> true ; nb_setval('$ir_tdef_words', []) ), nb_getval('$ir_tdef_words', New), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
+    ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), E, ( ir_tdef_fault(E, F), fail )) -> true ; nb_setval('$ir_tdef_words', []) ), nb_getval('$ir_tdef_words', New), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
     nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), findall(DN-DT, ( ck_sub_term(D, F), ( D = param(DT, DN) ; D = param(DT, DN, _) ; D = var(DN, DT, _) ), atom(DN) ), DTs), nb_setval('$ir_tdef_tys', DTs), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_setval('$ir_tdef_tys', none), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), append(Now1, Late, All), append(Now1, Late0, All0),
     findall(D, ( member(D, All0), D = w(W, _, WL), ( ir_tdef_only(W) -> true ; ir_tdef_const(W, WL, F) ) ), Ds), nb_getval('$ir_tdef_said', Ds0), append(Ds, Ds0, Ds1), nb_setval('$ir_tdef_said', Ds1),
     ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), reverse(Ws, F0), ir_warn_globals(All, Bs, F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
