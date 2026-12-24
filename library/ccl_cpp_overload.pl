@@ -381,7 +381,7 @@ cpp_own_assigns(C) :- \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail), cpp_
 %% writes its copy or move `operator=', that road chooses as before.
 cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> Mv = yes ; X = B1, Mv = no ), cpp_class_of_type_of(X, DC), DC \== C,
     cpp_class_fits(DC, C), \+ cpp_written_copy_assign(C), !,
-    Sub = deref(cast(ptr([], base([], [typedef(C)])), addr(X))), ( Mv == yes -> B = move(Sub) ; B = Sub ).
+    cpp_base_sub(DC, C, X, Sub), ( Mv == yes -> B = move(Sub) ; B = Sub ).
 cpp_assign_sliced(_, B, B).
 %% AN OVERLOADED ASSIGNMENT'S RIGHT OPERAND IS EVALUATED FIRST (C++17, [expr.ass]/1, [over.match.oper]/2: the operands of an
 %% operator function are sequenced as the built-in operator's; 0.197): the call `F(&a, b)' of `a = b' or `a += b' evaluates

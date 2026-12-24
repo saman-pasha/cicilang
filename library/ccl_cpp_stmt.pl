@@ -395,13 +395,13 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_ret_constructs(C),
         ( E1 = move(EL0), cpp_lvalue(EL0) -> How = move ; E1 = ccast(_, rref(_, _), EL0), cpp_lvalue(EL0) -> How = move ; nb_getval('$cpp_in_lib', no), E1 \= move(_), cpp_xvalue_object(E1) -> EL0 = E1, How = move ; cpp_lvalue(E1), EL0 = E1, ( cpp_implicitly_movable(E) -> How = move ; How = copy ) ),   % ... and any other xvalue, `return static_cast<T &&>(t);', `return std::forward<T>(t);' and a member of one (1.6.196; [dcl.init.general]/16.6.2): the bits were returned, no move constructor run, and the source and the result both destroyed
           % by value: `return std::move(x)' and an implicitly movable name move, any other lvalue is copied (0.197)
-        ( cpp_class_of_type_of(EL0, C1), C1 \== C, cpp_class_fits(C1, C) -> EL = deref(cast(ptr([], base([], [typedef(C)])), addr(EL0))) ; EL = EL0 )   % a DERIVED object's base sub-object, which the move constructor takes as its own class's (0.197: `M(const M &)' was chosen, the tie the first declared)
+        ( cpp_class_of_type_of(EL0, C1), C1 \== C, cpp_class_fits(C1, C) -> cpp_base_sub(C1, C, EL0, EL) ; EL = EL0 )   % a DERIVED object's base sub-object, which the move constructor takes as its own class's (0.197: `M(const M &)' was chosen, the tie the first declared)
     ->  cpp_copies_made(C, How), (   ( How == move, cpp_copy_ctor(C, rref) -> Arg = move(EL) ; cpp_copy_ctor(C, ref) -> Arg = EL )   % C++'s implicit move out of a local, else its copy
         ->  T = base([], [typedef(C)]), cpp_ctor(C, [Arg], CName), ccl_gensym('$ret', Tmp),
             E2 = stmt_expr(block([declaration(L, none, T, [var(Tmp, T, none)]), expr(L, call(id(CName), [addr(id(Tmp)), EL])), expr(L, id(Tmp))]))
         ;   cpp_refuse(L, return_of_a_class_with_destructor(C)) )
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_class_of_type_of(E1, C1), C1 \== C, cpp_class_fits(C1, C)   % A DERIVED OBJECT RETURNED AS ITS BASE is its base sub-object, sliced as an assignment slices it (0.197): `M h() { D d; return d; }' stored the D as an M, which LLVM refused
-    ->  E2 = deref(cast(ptr([], base([], [typedef(C)])), addr(E1)))
+    ->  cpp_base_sub(C1, C, E1, E2)
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps(Ctx, E, E0, Ts), ( cpp_class_of_type_of(E0, _), cpp_scalar_conv(E0, E9) -> true ; E9 = E0 ), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
@@ -2255,7 +2255,11 @@ cpp_own_class_value(T, E) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C),
 cpp_own_class_value(T, E) :- nonvar(T), catch(once(ccl_resolve_type(T, base(_, [struct(N, _)]))), _, fail), ( cpp_own_named(E, T1) -> true ; catch(ccl_type_of(E, T1), _, fail) ), T1 \== unknown, ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, base(_, [struct(N1, _)]))), _, fail), N1 == N.
 cpp_own_named(braced_temp(call(id(N), _)), base([], [typedef(N)])) :- atom(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % `R{ 3, 4 }', a type's name and braces
 %% A DERIVED OBJECT THAT A BASE WITH NO CONSTRUCTOR IS MADE FROM IS ITS BASE SUB-OBJECT ([dcl.init.ref]/5.1.1, [class.copy.ctor]; 1.6.196): `R r = rd;' of a plain base was `no viable conversion from 'RD' to 'R''
-cpp_sliced(T, E, deref(cast(ptr([], base([], [typedef(C)])), addr(E)))) :- nonvar(E), E \= init(_), cpp_class_of_type(T, C), cpp_class_of_type_of(E, D), D \== C, cpp_class_fits(D, C), !.
+cpp_sliced(T, E, X) :- nonvar(E), E \= init(_), cpp_class_of_type(T, C), cpp_class_of_type_of(E, D), D \== C, cpp_class_fits(D, C), !, cpp_base_sub(D, C, E, X).
+%% ... of a base that is not public, or of one of several, by a static_cast to the reference that a copy binds, whose access the lowering asks (1.6.214; ir_base_conv/4)
+cpp_base_sub(D, C, E, X) :- ( cpp_slice_asked(D, C, E, X) -> true ; X = deref(cast(ptr([], base([], [typedef(C)])), addr(E))) ).
+cpp_slice_asked(D, C, E, ccast(static, RT, E)) :- nb_getval('$cpp_in_lib', no), atom(D), atom(C), findall(P, ir_base_paths(D, C, P), Ps), ( Ps = [_, _|_] -> true ; Ps = [P1], member(h(X, Y), P1), cpp_base_access(X, Y, A), A \== (public) ), !,
+    ( cpp_arg_lvalue(E) -> RT = ref([], base([const], [typedef(C)])) ; RT = rref([], base([], [typedef(C)])) ).
 cpp_sliced(_, E, E).
 %% ... and those of a list's items, an array's elements' and a record's members', inside it: `R ar[2] = { { g }, g };', `Z z{ 1, { g } };'
 cpp_own_lists(T, I, I1) :- nonvar(I), I = init(Is), is_list(Is), member(item(_, V), Is), nonvar(V), V = init(_), !, cpp_own_list(T, I, I1), I1 \== I.
@@ -2645,6 +2649,7 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ->  (   A = compound_lit(_, init([])) -> A1 = compound_lit(base([], [typedef(C)]), init([]))
         ;   Hops == []                                                                        % ... AND WITH NO HOPS every base on the path is EMPTY (0.89's rule: such a base has no sub-object, so the object IS it): the value carries nothing but its TYPE must still be the base's, and the guard `Hops \== []' left `__priority_tag<1>' where `__priority_tag<0>' was wanted -- LLVM refused the store. The evaluation is kept beside the base's own empty aggregate, since A may have effects.
         ->  A1 = comma(A, compound_lit(base([], [typedef(C)]), init([])))
+        ;   cpp_slice_asked(D, C, A, A1) -> true
         ;   cpp_hops(A, Hops, A1) )
     ;   cpp_class_of_type(PT, C) -> cpp_byval_arg(C, A, A1)                                   % a prvalue IS the parameter, the caller's to destroy (0.207)
     ;   A1 = A ),
