@@ -1868,11 +1868,11 @@ ir_path_down_text([h(X, Y)|P], Pre, T) :- ir_type_key_word(X, KW), dr_class_spel
 ir_conv_texts(From, To, D, A, DS, AS) :- ir_conv_quals(To, QA), ir_conv_quals(From, QD0), ( ( To = ref(_, _) ; To = rref(_, _) ) -> append(QD0, QA, QD1), sort(QD1, QD) ; QD = QD0 ), ir_type_aka(base(QD, [typedef(D)]), DS), ir_type_aka(base(QA, [typedef(A)]), AS).
 ir_conv_quals(T0, Qs) :- ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = ptr(_, P0) -> ccl_resolve_type(P0, P) ; P = T2 ), P = base(Q, _), findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Qs), !.
 %% ... each path from D to A, and the subobject that it reaches: the path after its last virtual base
-ir_base_paths(D, A, [h(D, B)|P]) :- cpp_direct_bases(D, Bs), member(B, Bs), atom(B), ( B == A -> P = [] ; ir_base_paths(B, A, P) ).
+ir_base_paths(D, A, [h(D, B)|P]) :- cpp_bases_written(D, Bs), member(B-_, Bs), atom(B), ( B == A -> P = [] ; ir_base_paths(B, A, P) ).
 ir_path_object(P, K) :- ir_path_object(P, [], K).
 ir_path_object([], K, K).
 ir_path_object([h(X, Y)|P], K0, K) :- ( K0 == [] -> K1 = [X, Y] ; append(K0, [Y], K1) ), ( cpp_bases_written(X, Bs), memberchk(Y-Kd, Bs), Kd \== plain -> K2 = [v, Y] ; K2 = K1 ), ir_path_object(P, K2, K).
-ir_path_text([h(X, Y)|P], T) :- ir_type_key_word(X, KW), dr_class_spelled(X, XS), dr_class_spelled(Y, YS), findall([' -> ', ZS], ( member(h(_, Z), P), dr_class_spelled(Z, ZS) ), Zs0), append([[KW, ' ', XS, ' -> ', YS]|Zs0], Ps), atomic_list_concat(Ps, T).
+ir_path_text([h(X, Y)|P], T) :- ir_type_key_word(X, KW), dr_class_spelled(X, XS), dr_base_spelled(X, Y, YS), findall([' -> ', ZS], ( member(h(Z0, Z), P), dr_base_spelled(Z0, Z, ZS) ), Zs0), append([[KW, ' ', XS, ' -> ', YS]|Zs0], Ps), atomic_list_concat(Ps, T).
 ir_type_key_word(X, KW) :- ( catch('$cpp_class_kw'(X, K), _, fail) -> KW = K ; KW = struct ).
 %% ... the classes whose members the function is, and a hop that they or a friend may take
 ir_fn_scopes(F, Scopes) :- ( ir_fn_class(F, C) -> cpp_encl_chain(C, Scopes) ; Scopes = [] ).
@@ -4274,7 +4274,7 @@ ir_expr_(assign(_, E, _), _, _, _) :- ir_nn_given(E), fail.
 ir_expr_(assign('=', id(N), R), V, LT, LL) :- ir_autodropped(N, D), !,
     ir_expr(R, V0, RT, RL), ir_kept(V0, RT, H), ir_lval(id(N), Slot, LT, LL), ir_void_check(assigning, RT, LT), ir_kept_convert(H, RT, RL, LT, LL, H1),
     ir_expr(call(id(D), [addr(id(N))]), _, _, _), ir_kept_store(H1, RT, RL, Slot, LT, LL, V).
-ir_expr_(assign('=', '$init'(L), R), V, LT, LL) :- !, ir_assign('=', L, R, Slot, V0, LT, LL), ir_stored(Slot, LT, LL, V0, V).   % an initialization that the desugaring writes as a store (1.6.137, cpp_init_place/3): the store alone
+ir_expr_(assign('=', '$init'(L), R), V, LT, LL) :- !, ir_assign('=', '$init'(L), R, Slot, V0, LT, LL), ir_stored(Slot, LT, LL, V0, V).   % an initialization that the desugaring writes as a store (1.6.137, cpp_init_place/3): the store alone
 %% AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE'S OBJECT THROUGH A POINTER, A MEMBER OR AN ELEMENT DROPS THE OLD
 %% VALUE FIRST (1.6.137; the owner's decision of 2026-12-14): `*p = t', `s.v = t' and `a[i] = t' where the place's type
 %% has a drop -- an instance's, or a struct's that holds one (library(ccl_syntax)'s ccl_sdrop/4) -- make the right side's
@@ -4545,7 +4545,7 @@ ir_void_cast_kind(const, T, R, void_cast(const_kind, B)) :- \+ R = ptr(_, _), \+
 %% THE RIGHT OPERAND OF AN ASSIGNMENT IS EVALUATED FIRST (C++17 [expr.ass]/1: it is sequenced before the left one; C leaves
 %% the order unspecified, and clang takes the right first there too; 0.197): `a[i] = i = 2' stores into a[2], and
 %% `m[next()] = next()' gives the key the second call. The place was taken first, a[0] and the first call's key.
-ir_assign('=', L, R, Slot, V, LT, LL) :- !, ir_c_assignable(L), ir_warn_mark(M0),
+ir_assign('=', L0, R, Slot, V, LT, LL) :- !, ( L0 = '$init'(L) -> true ; L = L0, ir_c_assignable(L) ), ir_warn_mark(M0),   % a const object's own initialization is no assignment (1.6.214): `const vector<int> gv = {1, 2, 3};' at file scope in C
     ir_expr(R, V00, RT, RL), ( nb_current('$san', on) -> san_right ; true ), ( ir_taken(V00, H0) -> H = H0 ; H = V00 ), ir_warn_mark(M1), ir_lval(L, Slot, LT, LL), san_last_at(LK), ir_kept_value(H, RL, V0), ir_warn_mark(M2),   % a record's bytes are read after the place is found (1.6.196)
     ir_arr_target(LT, assign), ir_void_check(assigning, RT, LT), ir_int_ptr_check_to(L, R, RT, LT), ir_site(assigning(L), R, ir_convert(V0, RT, RL, LT, LL, V)), ( nb_current('$san', on) -> nb_setval('$san_rpos', none) ; true ), ir_bf_named(L, ir_bitfield_warn(Slot, LT, R, RT)), ir_ca_assign([M0, M1, M2]), ( nb_current('$san', on) -> san_last(LK, san_place(L, Slot, LT, 1)) ; true ), ir_store_slot(Slot, LT, LL, V).
 %% A COMPOUND ASSIGNMENT EVALUATES ITS LEFT OPERAND ONCE ([expr.ass]/6, C 6.5.16.2/3): the place is taken once and the
@@ -8745,7 +8745,7 @@ ir_inst_base(Name, F) :- '$cpp_fninst'(Name, F0, _, _, _, _, _), !, F = F0.
 ir_inst_base(Name, M) :- '$cpp_minst'(Name, _, M0, _, _, _, _, _, _), !, atom(M0), M = M0.
 ir_inst_base(Name, M) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZN', _, S), cpp_demangle(S, D), ir_inst_dname(D, N), !, atomic_list_concat(Ps, '::', N), last(Ps, M).
 ir_inst_text(Name, T) :- '$cpp_fninst'(Name, F, TPs, B, _, _, _), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).
-ir_inst_text(Name, T) :- '$cpp_inst_bad'(Name, F, TPs, B), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).   % one that an error stopped (1.6.214, cpp_inst_failed/5)
+ir_inst_text(Name, T) :- '$cpp_inst_bad'(Name, F, TPs, B, _), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).   % one that an error stopped (1.6.214, cpp_inst_failed/5)
 ir_inst_text(Name, T) :- '$cpp_minst'(Name, C, M, TPs, B, _, _, _, _), ir_inst_args(TPs, B, As), ( M = operator(O) -> atom_concat(operator, O, Mt) ; Mt = M ),
     ( sub_atom(C, 0, _, _, 'lambda.') -> ir_inst_closure(Name, Ct) ; ir_type_text(base([], [typedef(C)]), Ct) ), atomic_list_concat(['function template specialization ''', Ct, '::', Mt, '<', As, '>'''], T).
 ir_inst_text(Name, T) :- catch('$cpp_static_inst'(Name, _), _, fail), !, '$cpp_ita_sym'(Name, S), cpp_demangle(S, D), ir_inst_dname(D, N), atomic_list_concat(['static data member ''', N, ''''], T).
@@ -8770,9 +8770,11 @@ ir_inst_args(TPs, B, A) :- findall(T, ( member(tparam(_, P, _), TPs), memberchk(
 ir_inst_arg(X, T) :- ( compound(X), functor(X, F, 1), memberchk(F, [int, uint, long, ulong, llong, ullong]) -> arg(1, X, T) ; X = bool(V) -> ( V == 0 -> T = false ; T = true ) ; atomic(X) -> T = X ; ir_type_text(X, T), atom(T) ).
 %% ... the function that a closure is made in, by the closure's symbol, `_ZZ' and that function's before an `E', demangled: `gt(S &)', no
 %% result and no template's arguments
-ir_inst_closure(Name, T) :- '$cpp_inst_at'(Name, _, Q), Q \== none, '$cpp_fninst'(Q, F, _, B, _, Ps, _), !, cpp_subst(Ps, B, Ps1), findall(X, ( member(P, Ps1), arg(1, P, PT), ir_inst_ptext(PT, X) ), Xs), atomic_list_concat(Xs, ', ', A), atomic_list_concat([F, '(', A, ')::(lambda)'], T).   % made in a template's instance
+ir_inst_closure(Name, T) :- '$cpp_inst_at'(Name, _, Q), Q \== none, ( '$cpp_fninst'(Q, F, _, B, _, Ps, _) -> true ; '$cpp_inst_bad'(Q, F, _, B, Ps) ), !, cpp_subst(Ps, B, Ps1), findall(X, ( member(P, Ps1), arg(1, P, PT), ir_inst_ptext(PT, X) ), Xs), atomic_list_concat(Xs, ', ', A), atomic_list_concat([F, '(', A, ')::(lambda)'], T).   % made in a template's instance
 ir_inst_closure(Name, T) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZZ', R, S), sub_atom(R, B, 1, _, 'E'), sub_atom(R, 0, B, _, Fn), atom_concat('_Z', Fn, S1), cpp_demangle(S1, D), !,
     ( sub_atom(D, PB, 1, _, '(') -> sub_atom(D, 0, PB, _, H), sub_atom(D, PB, _, 0, Ps) ; H = D, Ps = '()' ), atom_codes(H, Hs0), ir_inst_plain(Hs0, 0, [], Hs), atom_codes(Ps, Cs0), ir_inst_spaced(Cs0, Cs), append(Hs, Cs, Fs), atom_codes(F, Fs), atom_concat(F, '::(lambda)', T).
+ir_inst_closure(Name, T) :- \+ '$cpp_ita_sym'(Name, _), '$cpp_minst'(Name, C, _, _, _, _, _, _, _), '$cpp_pf_closure'(C, none, _), !,   % one of file scope or of a namespace, of internal linkage (1.6.214): its scopes by its place
+    ( catch(( '$cpp_closure_at'(C, F, L), dr_en_toks(F, Ts), dr_en_first_scopes(Ts, L, Ns) ), _, fail) -> true ; Ns = [] ), append(Ns, ['(lambda)'], Ys), atomic_list_concat(Ys, '::', T).
 ir_inst_ptext(ref(Q, arr(N, E)), X) :- !, ir_type_text(arr(N, E), A), sub_atom(A, B, _, _, '['), !, sub_atom(A, 0, B, _, H0), sub_atom(A, B, _, 0, D), ( atom_concat(H, ' ', H0) -> true ; H = H0 ), Q = Q, atomic_list_concat([H, ' (&)', D], X).
 ir_inst_ptext(T, X) :- ir_type_text(T, X).
 ir_inst_plain([], _, A, Hs) :- reverse(A, Hs).

@@ -1,0 +1,1 @@
+struct T { T() {} T(T &&) noexcept; T &operator=(T &&); int k = 4; }; T::T(T &&) noexcept = default; T &T::operator=(T &&) = default; int main() { T a; T b = static_cast<T &&>(a); b = static_cast<T &&>(a); return b.k - 4; }

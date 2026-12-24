@@ -164,6 +164,9 @@ ccl_const_eval(chr(C), C) :- !.
 ccl_const_eval(index(Lit, I), V) :- ccl_lit_units(Lit, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, length(Us, Len), N =< Len,
     ( N =:= Len -> V0 = 0 ; nth0(N, Us, V0) ), ccl_type_of(index(Lit, int(0)), ET), ccl_w_cast(ET, V0, V).
 ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), last(P, E), atom(E), \+ ccl_tag(E, _), catch(cpp_enum_alias_value(P, N, V0), _, fail), !, V = V0.   % through an ALIAS of an enumeration, `Q::none' over `using Q = q::K;' (1.6.196)
+%% ... a class's nested enumerator, `K::e' of `struct K { enum { e = 8 }; };', by the class's own enumeration (1.6.214): the bare name was asked, the file's `e' where it has one
+ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), ccl_path_tag(P, C, Ms), ccl_nested_enum_of(C, Ms, Es), memberchk(enumerator(N, _), Es), !,
+    ( nb_current('$ccl_ebad', B0) -> true ; B0 = no ), nb_setval('$ccl_ebad', no), ( catch(ccl_collect_enumerators(Es, 0, [], Ps, []), _, fail) -> true ; Ps = [] ), nb_getval('$ccl_ebad', B), nb_setval('$ccl_ebad', B0), B == no, memberchk(N-V0, Ps), V = V0.
 ccl_const_eval(scoped(P, N), V) :- is_list(P), atom(N), ( ccl_lang(cpp), catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), ( catch(cpp_ns_only(P), _, fail), ccl_named_constant(K, _) -> true ; \+ ccl_scoped_enumerator(K), \+ ( last(P, Tg), ccl_scoped_enum(Tg) ) ), !, ccl_const_eval(id(K), V).   % a bare key that a scoped enumeration's enumerator holds is left to the desugaring's road (1.6.84, mended after chain87: `n::y' beside `enum class A { y }' was A::y)   % A NAMESPACE'S CONSTANT (1.6.84), by its key where two namespaces declare the name (cpp_ns_key/3): `case n::lo:' and `enum { X = n::hi };' were no constant
 ccl_const_eval(index(X, I), V) :- ( X = cast(_, _) ; X = bin('+', _, _) ), ccl_str_run(X, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, ( nth0(N, Us, V0) -> true ; length(Us, N), V0 = 0 ), ( ccl_type_of(X, T0), ccl_resolve_type(T0, ptr(_, ET)) -> ccl_w_cast(ET, V0, V) ; V = V0 ).   % ... of a literal's address (1.6.196)
 ccl_const_eval(id(N), V) :- !, nb_getval('$ccl_scope', Ls),   % a name is a constant only where no PLAIN local shadows it (0.94; the locals, ccl_frame_constant/3)
@@ -233,6 +236,13 @@ ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_ev
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% a class's enumerations that are not scoped, as its members have them or, once the desugaring has split them out, by their tags, `K.E' and `K.anon' (1.6.214)
+ccl_path_tag(P, C, Ms) :- \+ ( member(S, P), \+ atom(S) ), ( P = [global|P1] -> true ; P1 = P ), P1 \== [], ( P1 = [_, _|_], atomic_list_concat(P1, '.', C), ccl_tag(C, Ms) -> true ; P1 = [K|R], ccl_tag(K, Ms0), ccl_path_in(R, Ms0, Ms) -> atomic_list_concat(P1, '.', C) ; last(P1, C), ccl_tag(C, Ms) ), is_list(Ms), !.
+ccl_path_in([], Ms, Ms).
+ccl_path_in([N|R], Ms0, Ms) :- is_list(Ms0), member(nested(base(_, [S])), Ms0), ( S = class(_, N, _, Ms1) ; S = struct(N, Ms1) ; S = union(N, Ms1) ; S = enum(N, Ms1) ), !, ccl_path_in(R, Ms1, Ms).
+ccl_nested_enum_of(_, Ms, Ms) :- \+ ( member(M, Ms), \+ M = enumerator(_, _), \+ M = enum_base(_) ).   % the path's last names the enumeration, `K::E::y'
+ccl_nested_enum_of(_, Ms, Es) :- member(nested(base(_, [enum(_, Es)])), Ms), is_list(Es).
+ccl_nested_enum_of(C, _, Es) :- atom_concat(C, '.', Pre), catch('$cpp_nested_out'(T), _, fail), atom(T), sub_atom(T, 0, K, A, Pre), sub_atom(T, K, A, _, R), \+ sub_atom(R, _, _, _, '.'), ccl_tag(T, Es), is_list(Es), member(enumerator(_, _), Es).
 %% ... C'S ARRAY TYPE WHOSE BOUND IS NO INTEGER CONSTANT EXPRESSION (1.6.185; C17 6.5.3.4/2, 6.6/6): a variable length array's
 %% type, at any level that no pointer stands above -- `sizeof(int[(1, 2)])', `sizeof(int[k])' of a const object --, whose size
 %% the run time computes, so that sizeof over it is no constant: a static object's initializer is `initializer element is not a
