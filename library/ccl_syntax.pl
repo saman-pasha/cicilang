@@ -8793,7 +8793,7 @@ ccl_tt_name([X|T], Pre0, Pre, N, Args) :- ccl_tt_name(T, [X|Pre0], Pre, N, Args)
 ccl_tt_commas([], _, A, [As]) :- reverse(A, As).
 ccl_tt_commas([tok(p, ',', _)|T], 0, A, [As|R]) :- !, reverse(A, As), ccl_tt_commas(T, 0, [], R).
 ccl_tt_commas([X|T], D, A, R) :- ( X = tok(p, V, _) -> ( memberchk(V, ['(', '[', '{', '<']) -> D1 is D + 1 ; memberchk(V, [')', ']', '}', '>']) -> D1 is D - 1 ; V == '>>' -> D1 is D - 2 ; D1 = D ) ; D1 = D ), ccl_tt_commas(T, D1, [X|A], R).
-ccl_tt_names_macro(Ts, Ps) :- append(_, [tok(id, M, _), tok(p, '<', _)|T], Ts), ccl_type_macro(M, _), ccl_unread_targs(T, 1, In, _), member(tok(id, P, _), In), memberchk(P, Ps), !.
+ccl_tt_names_macro(Ts, Ps) :- append(_, [tok(PK, PV, _), tok(id, M, _), tok(p, '<', _)|T], [tok(p, ';', 0)|Ts]), \+ ( PK == p, PV == '::' ), ccl_type_macro(M, _), ccl_unread_targs(T, 1, In, _), member(tok(id, P, _), In), memberchk(P, Ps), !.
 %% ccl_tt_call(+Name, +Types, +Args, -Call): fails where no template of the name takes the arguments
 ccl_tt_call(N, Xs, As, call(id(F), Bs)) :- ccl_lang(cpp), nb_current('$ccl_tts', Es), member(tt(N, _, _, _, _, _), Es), \+ ( Xs == [], As = [A|As1], ccl_iop_inst(A, TN), ccl_inst_call_own(N, TN, As1) ), !,
     (   member(K, [only, also]), nth1(I, Es, tt(N, Ps, Ars, Ts, At, K)), ccl_tt_given(Xs, Ps, B0), ccl_tt_deduce(Ars, As, Ps, B0, B), forall(member(P, Ps), memberchk(P-_, B)), ( K == only -> true ; member(_-HT, B), HT \= int(_), ccl_holds_inst(HT) ), !
