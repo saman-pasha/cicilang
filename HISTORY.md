@@ -530,6 +530,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.211 | the pass of forms said by others (1.6.195) off, by the owner's word, and what it had hidden: a call by a path in the initializer of a local of the function's name, a reference bound to such a call, an enumerator's value that names an earlier one | 493 programs against clang 23, the pass on and off: right 173 and 332, built wrong with no word 234 and 38, invalid ones taken 16 and 0; GREEN over this commit: lists 1,269, 29 checks of the driver gate by name; over the change on 1.6.209: the 1131 run fixtures of the C++ gate, the flow gate but for its own file; THE OTHER GATES DID NOT RUN over it, and those over 1.6.208 to 1.6.210 ran with the pass on |
 | 1.6.212 | the Mac's job builds ZiguratIP 1.2.3 again: `<ios>` given to a header that names std::streamsize and includes it not | no gate of the box asks `test/ci.sh`; the Mac's job is started over this commit; the chain over 1.6.210 goes on: cross 400 and the Mac's gate on this box 53 GREEN |
 | 1.6.213 | the chain over 1.6.210 is GREEN but for its flow gate, which runs over this commit; cocolog 4.8.0 and ZiguratIP 1.2.4, the latest masters | GREEN over 1.6.210 on cocolog 4.2.1: cross 400, the Mac's gate here 53, C++ 2462, ccllib 806, the library read 24; GREEN over this commit on 4.8.0: toolchain 17, reader 193, compile 749, objects 29, proof; the flow gate runs |
+| 1.6.214 | cocolog 4.9.0, which a Mac compiles again, for the mac job; the flow gate over 1.6.213 is GREEN, and the areas' work goes on | GREEN over 1.6.213 on cocolog 4.8.0: the flow gate, 63 checks, 0 findings, in 1564 s; GREEN over this commit on 4.9.0: toolchain 17, reader 193, objects 29, proof |
 
 ## M5 — the C++ mode
 
@@ -40535,3 +40536,25 @@ schema, the modules and this repository's two modules.
 STATE AT THE COMMIT: over it, on the new neighbours, the toolchain, reader (193), compile (749), objects (29) and proof gates are GREEN, and the
 flow gate runs. The rest of the chain runs on them once, over the finished Not done list; the areas' work, paused at the owner's word on
 2026-12-23, goes on after this step, also at the owner's word ("Resume the paused works after the gates finish").
+
+## 1.6.214 — cocolog 4.9.0, which a Mac compiles again
+
+THE FLOW GATE OVER 1.6.213, on cocolog 4.8.0: GREEN, 63 checks, 0 findings, 1564 s, alone on the box. So of the chain that the owner asked for
+("Fix test/c/run/stringizevo.c problem then gates and chains on main") each gate has a GREEN line: the large ones over 1.6.209 and 1.6.210 on
+4.2.1, the quick ones and the flow gate over 1.6.213 on 4.8.0.
+
+THE MAC JOB OVER 1.6.213 (run 51552465752) stopped in its setup: ZiguratIP 1.2.4 builds on the Mac, and cocolog 4.8.0 did not compile there,
+`embed.cpp:22199:143: error: expected ';' after expression', the end of `ce_parent_of`'s Mac part, wrong since 4.4.0. Told to its owner, who
+mended it in 4.9.0 (`16b401b`; "Fixed cocolog, pull repos and rebuild"), with a check of its own that compiles the Mac's parts over stand-ins
+on any box (`tools/cc/mac-parts.sh`, run here: exit 0). Cicili and ZiguratIP had nothing new, and `parsi/` is the same, so the schema stays.
+cocolog was built beside the one in use and put in its place while the areas' probes waited, some 24 s, with this repository's two modules
+built again over its SDK.
+
+FOUND BESIDE IT, each an item of its area: `test/c/group193/en4.cpp`, twenty lines, takes 75 s of the processor and 1.3 GB -- cut down to
+four: a block's `typedef E T;` of its enumeration, then a template with a parameter T and `enum E : T' in its body, then an enumerator over
+another block's (area E); and five lines over <format> at C++20 cost 61 s warm where 1.6.195 took 43 s, beside other builds (area P).
+
+STATE AT THE COMMIT: over it, on cocolog 4.9.0, the toolchain (17), reader (193), objects (29) and proof gates are GREEN. The areas' work on the Not done list goes on since 09:37 UTC of 2026-12-24 at the owner's
+word ("Resume the paused works after the gates finish"), twelve areas in rounds, then a review of each. A RULE OF THE RESUMED WORK CARRIES THE
+NUMBER 1.6.214 in RULES.md and in the library, the number that its first round was given, whichever stage brings it to main, as those before
+the pause carry 1.6.196. The chain runs once, over the finished list, on cocolog's latest master.
