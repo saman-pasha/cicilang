@@ -871,11 +871,11 @@ dr_en(_, inc(N, P), F) :- !, dr_en_toks(F, Ts), member(K, [struct, class, union]
 dr_en(_, mcands(Ws), F) :- !, forall(member(c(L, T), Ws), ( ( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), dr_note_line(F, L, Tx) )).
 dr_en(_, tcands(N, L, CN, Ws), F) :- !, findall(LT, member(c(at(LT), _), Ws), LTs), dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), dr_en_all(Rs, N, [], Ls0), findall(X, ( member(X, Ls0), \+ memberchk(X, LTs) ), Ls1), length(LTs, NT), length(Ls1, NP), ( NP =:= CN - NT -> Ls = Ls1 ; Ls = [] ), forall(member(c(P, T), Ws), ( ( P = at(L0) ; P = nth(I), nth1(I, Ls, L0) ) -> ( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), dr_note_line(F, L0, Tx) ; true )).
 dr_en(_, cands_at(Ws), F) :- !, forall(member(c(L0, T), Ws), dr_note_line(F, L0, ['candidate function not viable: ', T])).
-dr_en(_, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in instantiation of template class \'', S, '\' requested here']).
+dr_en(E, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in instantiation of template class \'', S, '\' requested here']).
 dr_en(_, gone(Ns), F) :- !, forall(member(N, Ns), dr_en_gone(N, F)).
 dr_en(_, ambig(N, L, CN), F) :- !, dr_en_fn_lines(F, N, L, CN, Ls), forall(member(L0, Ls), dr_note_line(F, L0, ['candidate function'])).   % (1.6.196, cpp_joined_tie/3)
 dr_en(_, ctors(C, Ws), F) :- !, dr_en_class_line(F, C, CL), forall(member(c(L0, K, T), Ws), ( ( L0 == class -> L = CL ; L = L0 ), ( K == copy -> Kw = ' (the implicit copy constructor)' ; K == move -> Kw = ' (the implicit move constructor)' ; K == default -> Kw = ' (the implicit default constructor)' ; Kw = '' ), ( K == whole -> dr_note_line(F, L, [T]) ; dr_note_line(F, L, ['candidate constructor', Kw, ' not viable: ', T]) ) )).
-dr_en(E, insts(Cs, Nt, _), F) :- !, dr_ci_notes(Cs, F), dr_en(E, Nt, F).   % an error of a class template's instance (1.6.214, cpp_instance_faults/4)
+dr_en(E, insts(Cs, Nt, _), F) :- !, dr_ci_notes(Cs, F), ( E = error(not_lowered(W), _), cpp_pure_word(W, C1), cpp_pure_term(C1, P) -> dr_en(E, P, F) ; dr_en(E, Nt, F) ).   % an error of a class template's instance (1.6.214, cpp_instance_faults/4)
 dr_en(_, gnotes(Ns), F) :- !, forall(member(n(At, Ps), Ns), ( dr_en_part_line(At, F, L) -> dr_note_line(F, L, Ps) ; true )).
 dr_en(_, math_using(N, TL, H), F) :- !, ccl_resolve_include(system(H), F, P), atom_concat(V, H, P), atomic_list_concat([V, '__math'], D), directory_files(D, Fs0), atom_concat(N, '(', NP), atomic_list_concat(['::', N, ';'], UN),
     member(F0, Fs0), sub_atom(F0, _, 2, 0, '.h'), atomic_list_concat([D, '/', F0], TF), dr_file_lines(TF, Ss), nth1(TL, Ss, S0), dr_en_holds(S0, NP), !, dr_file_lines(P, Us), nth1(UL, Us, S1), dr_en_holds(S1, 'using std::__math'), dr_en_holds(S1, UN), !,
@@ -1369,7 +1369,7 @@ cpp_rc_auto_poison(S) :- nb_getval('$cpp_poison', Ps), ( Ps \== [], S = declarat
 cpp_rc_walk(R, G, E) :- ( nb_current('$cpp_rc_loose', Lo) -> true ; Lo = no ), nb_setval('$cpp_rc_loose', yes), ( catch(cpp_rc_walk_(R, G, E), X, ( nb_setval('$cpp_rc_loose', Lo), throw(X) )) -> nb_setval('$cpp_rc_loose', Lo) ; nb_setval('$cpp_rc_loose', Lo), fail ).
 %% a body whose first return's value has no type, `auto l = [=] { return nosuch; };' (1.6.214): under the recovery its result is an int, so that the body
 %% is walked and says its own errors, and the refusal is the unit's where it has none; it was `not lowered yet: lambda_result_type'
-cpp_rc_no_result(Ps, Body, Ret) :- ( ( nb_current('$cpp_rc_loose', yes) -> true ; nb_current('$cpp_rec', item), \+ nb_current('$cpp_uneval', yes) ), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), cpp_rc_undecls(none, Ps, Body, Ns), cpp_rc_lost_result(Body, Ns, Ret) ; cpp_refuse(0, lambda_result_type) ).
+cpp_rc_no_result(Ps, Body, Ret) :- ( ( nb_current('$cpp_rc_loose', yes) -> true ; nb_current('$cpp_rec', item), \+ nb_current('$cpp_uneval', yes) ), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), cpp_rc_undecls(none, Ps, Body, Ns), cpp_rc_lost_result(Body, Ns, Ret) ; nb_getval('$cpp_in_lib', no), nb_current('$cpp_ret_fault', E), E = error(_, _) -> throw(E) ; cpp_refuse(0, lambda_result_type) ).
 %% ... AND A MEMBER FUNCTION'S, deduced as its class is registered (1.6.214): where the body names what nothing declares the function is walked still, and `struct S { auto m() { return zz; }
 %% };' has the name's word; it was `not lowered yet: auto_result(S)' at no line, and the unit's other errors were lost
 cpp_rc_no_method_result(C, Ps, Body, Ret) :- ( cpp_rc_on, \+ nb_current('$cpp_uneval', yes), \+ catch('$cpp_friends_pending'(C), _, fail), cpp_rc_undecls(C, Ps, Body, Ns), Ns \== [] -> ir_rc_keep_first(error(not_lowered(auto_result(C)), where(file, line(0)))), cpp_rc_lost_result(Body, Ns, Ret) ; cpp_refuse(0, auto_result(C)) ).
@@ -1534,7 +1534,6 @@ cpp_rc_cands(error(not_lowered(W), _), _, X) :- functor(W, WF, _), memberchk(WF,
 %% ... a const object's member that is not const: its declaration (1.6.76's words)
 %% ... why an implicit default constructor is defined as deleted ([class.default.ctor]/2), clang++'s note of the part at its line, and that part's own
 cpp_rc_cands(error(not_lowered(deleted_call(implicit_default, A0, none)), _), _, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), cpp_rc_gone(A, 0, Ns), !, nb_setval('$ir_fail_note', gone(Ns)).
-cpp_rc_cands(error(not_lowered(deleted_call(ctor, A0, _)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), \+ ck_sub_term(ctor([_|_]), X), !, nb_setval('$ir_fail_note', gone([del(A, ctor)])).
 %% ... and the one instance of a class template whose body's fault it is, where the statement asked it complete
 cpp_rc_cands(E, L, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), integer(L), L > 0, findall(Nm, ( catch('$cpp_inst_fault'(Nm, E1), _, fail), E1 == E ), [Nm]), atom(Nm), \+ catch('$cpp_lib'(Nm), _, fail), !, nb_setval('$ir_fail_note', inst(Nm, L)).
 cpp_rc_cands(error(not_lowered(W), _), _, _) :- ( W = const_this(M, _) ; W = const_this_as(M, _) ; W = vol_this(M, _) ), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(M), nb_setval('$cpp_rc_cls', none), cpp_rc_methods(M, [c(L, _, _)]), !, nb_setval('$ir_fail_note', member_at(M, L)).
@@ -1557,7 +1556,6 @@ cpp_rc_gone(ctor_init_base(_, B), [N]) :- cpp_rc_declared(B, N).
 cpp_rc_gone(ctor_init_member(C, M), [n(member(C, M), ['member is declared here'])|Ns]) :- ( cpp_rc_data(C, M, T), cpp_part_class(T, MC), cpp_rc_declared(MC, N) -> Ns = [N] ; Ns = [] ).
 cpp_rc_gone(W, [n(member(C, M), ['declared here'])]) :- ( W = ctor_init_ref(C, M) ; W = ctor_init_const(C, M) ).
 cpp_rc_gone(deleted_call(implicit_default, A, _), Ns) :- cpp_rc_object_class(A, C), cpp_rc_gone_chain(C, Ns).
-cpp_rc_gone(deleted_call(ctor, A, _), [N]) :- cpp_rc_object_class(A, C), cpp_rc_marked(ctor, C, N).
 cpp_rc_declared(B, n(class(B), ['\'', S, '\' declared here'])) :- dr_class_spelled(B, S).
 cpp_rc_marked(K, C, n(gone(K, C), ['\'', P, S, '\' has been explicitly marked deleted here'])) :- dr_class_spelled(C, S), ( K == dtor -> P = '~' ; P = '' ).
 cpp_rc_data(C, M, T) :- ( catch(cpp_class(C, cls(_, Data, _, _, _, _)), _, fail) -> true ; ccl_tag(C, Data), is_list(Data) ), member(member(T, M, _), Data), !.
@@ -1610,7 +1608,7 @@ cpp_rc_callee_of(id(F0), F) :- F0 == F, !.
 cpp_rc_callee_of(Z, F) :- ( Z = tmpl(F0, _) ; Z = id(tmpl(F0, _)) ; Z = scoped(_, tmpl(N, _)), atom(N), F0 = N ), cpp_rc_callee_of(id(F0), F), !.   % with its arguments written (1.6.214)
 cpp_rc_callee_of(scoped(_, N), F) :- atom(N), ( N == F -> true ; atom_concat('.', N, N1), sub_atom(F, _, _, 0, N1) ).
 %% ... a call's written arguments, `id<4>(o)': the parameters that they bind are gone from the pattern (1.6.214)
-cpp_rc_given(tmpl(_, As), TPs0, Ps0, TPs, Ps) :- As \== [], !, catch(( cpp_call_targs(As, As1), cpp_bind_explicit(TPs0, As1, B), cpp_subst(Ps0, B, Ps) ), _, fail), findall(P, ( member(P, TPs0), \+ ( P = tparam(_, N, _), memberchk(N-_, B) ) ), TPs).
+cpp_rc_given(tmpl(_, As), TPs0, Ps0, TPs, Ps) :- As \== [], catch(( cpp_call_targs(As, As1), cpp_bind_explicit(TPs0, As1, B), cpp_subst(Ps0, B, Ps) ), _, fail), \+ ( member(tparam(K, KN, _), TPs0), K \== type, memberchk(KN-V, B), \+ cpp_is_type(V), \+ catch(ccl_const_eval(V, _), _, fail) ), findall(P, ( member(P, TPs0), \+ ( P = tparam(_, N, _), memberchk(N-_, B) ) ), TPs), !.
 cpp_rc_given(_, TPs, Ps, TPs, Ps).
 %% why a template of parameters TPs and Ps takes not the arguments
 %% ... whose written arguments it does not take (1.6.214, cpp_explicit_misfits/4)

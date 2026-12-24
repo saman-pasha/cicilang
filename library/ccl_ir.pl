@@ -6139,6 +6139,7 @@ ir_binary_v(Op, VA, TA, LA, VB, TB, LB, V, T, LL) :-
 %% reader types `auto d = p - f()', whose f's result is `auto', as p's pointer (ccl_type_of/2), and libc++ 22's
 %% `__to_buffer' adds such a `d' to a pointer: the rule refused programs over <format> that 1.6.0 built and ran as
 %% clang++ does
+ir_binary_operands(_, _, T1, _, _, T2, _) :- ( T = T1 ; T = T2 ), nonvar(T), T = base(Q, _), is_list(Q), memberchk(noresult, Q), ir_rc_on, !, ir_fail(undeclared_use('$rc')).   % a call of a function whose result nothing deduced has its error there (1.6.214, cpp_rc_lost_result/3)
 ir_binary_operands(_, SA, TA, LA, SB, TB, LB) :- ( ir_void_operand(TA, LA) ; ir_void_operand(TB, LB) ), !, ir_type_text(SA, A), ir_type_text(SB, B), ir_fail(binary_operands(A, B)).   % a void operand, C's and C++'s (1.6.14)
 ir_binary_operands(Op, SA, TA, LA, SB, TB, LB) :- \+ ccl_lang(c), !,   % C++'s pairs that no guess of the reader's makes (1.6.28)
     ( ir_operand_kind(TA, LA, KA), ir_operand_kind(TB, LB, KB), ir_cpp_operands_bad(Op, KA, KB) -> ir_type_text(SA, A), ir_type_text(SB, B), ir_fail(binary_operands(A, B)) ; true ).
