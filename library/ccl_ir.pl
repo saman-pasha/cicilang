@@ -2074,10 +2074,10 @@ ir_member_index_([_|Ms], N, I0, I, MT) :- I1 is I0 + 1, ir_member_index_(Ms, N, 
 ir_no_member(N, T) :- ir_member_words(N, T, W), !, ir_fail(W).
 ir_no_member(N, T) :- ir_fail(no_member(N, T)).
 ir_member_words(N, T, W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ccl_resolve_type(T, R), _, fail), ir_type_text(T, TT), atom(TT),
-    (   R = ptr(_, E1) -> ( catch(ir_type_aka(T, TT1), _, fail), atom(TT1) -> true ; TT1 = TT ), ( catch(ccl_resolve_type(E1, ptr(_, _)), _, fail) -> W = member_ref_base(TT1) ; W = member_ref_ptr(TT1) )   % ... a pointer to a pointer has no `->' either (1.6.196)
+    (   R = ptr(_, E1) -> ( catch(ir_type_aka(T, TT1), _, fail), atom(TT1) -> true ; TT1 = TT ), ( catch(( ccl_resolve_type(E1, R1), ( R1 = base(_, Ss1) -> \+ ( member(S1, Ss1), compound(S1), \+ functor(S1, enum, _), \+ functor(S1, enum_class, _) ) ; true ) ), _, fail) -> W = member_ref_base(TT1) ; W = member_ref_ptr(TT1) )   % ... a pointer to what is no record has no `->' either (1.6.196, 1.6.214)
     ;   ( R = arr(_, _) ; R = fn(_, _, _) ) -> W = member_ref_base(TT)   % an array's and a function's (1.6.196)
     ;   R = base(_, Ss), member(S, Ss), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> ( catch(ir_record_name(S, RN), _, fail), atom(RN) -> true ; RN = TT ), W = member_ref_none(N, RN)
-    ;   R = base(_, Ss), \+ ( member(S, Ss), compound(S) ) -> W = member_ref_base(TT) ).   % a scalar's specifiers are words
+    ;   R = base(_, Ss), \+ ( member(S, Ss), compound(S), \+ functor(S, enum, _), \+ functor(S, enum_class, _) ) -> W = member_ref_base(TT) ).   % a scalar's specifiers are words
 
 %% ... the record's own name (1.6.196; clang names the record, not the typedef through which the object has it): its tag, `struct pt' in C, `pt' in C++, and one of no tag by the typedef that names it
 ir_record_name(S, Text) :- arg(1, S, anon), !, ccl_tab_list('$ccl_typedefs', L), member(N-T0, L), atom(N), nonvar(T0), T0 = base([], [S1]), S1 == S, !, Text = N.
@@ -2548,7 +2548,7 @@ ir_union_tag(T, A) :- nonvar(T), catch(ccl_resolve_type(T, base(_, [S])), _, fai
 %% and `f(&t)' over a struct parameter, and `return p;' from a function whose result is a struct, went to LLVM's parser)
 ir_record_mismatch(L0, LL) :- L0 \== LL, ir_named_ll(LL), ( ir_named_ll(L0) ; ir_bits(L0, _) ; ir_fp_ll(L0) ; L0 == ptr ).
 ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(Lv) -> S = assigning ; S = S0 ), ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % the place by its own typedef (1.6.196)
-    ( ir_site_hint(E, F1, To, H) -> true ; H = none ),
+    ir_fix_hint(E, F1, To, H),
     ir_fail(site_conversion(S, A, B, H)).
 %% ... AND IN C++, clang++'s words of the site (1.6.59): an initialization's `no viable conversion from 'S' to 'int *'', an
 %% assignment's to a scalar `assigning to 'int *' from incompatible type 'S'' and to a class `no viable overloaded '=''', a
@@ -2556,16 +2556,21 @@ ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, 
 %% `(lambda at FILE:LINE:COLUMN)' (cpp_closure_spelled/2). A call's site, whose words name the callee, and a cast keep the
 %% plain words below
 ir_no_conversion(From, To) :- ccl_lang(cpp), nb_current('$ir_conv_site', site(S0, _)), ( S0 = assigning(_) -> S = assigning ; S = S0 ), memberchk(S, [initializing, assigning, returning]), !,
-    ir_cpp_type_words(From, A), ir_cpp_type_words(To, B),
-    ( S == assigning, ( catch(( ir_type(To, TL), ir_named_ll(TL) ), _, fail) ; ir_union_tag(To, _) ) -> ir_assign_notes(A, To, Ns0), ( Ns0 == [] -> ir_fail(no_viable_assign) ; ir_fail(with_notes(no_viable_assign, Ns0)) ) ; ( S == assigning -> Ns = [] ; ir_conv_notes(From, To, Ns) ), ( Ns == [] -> ir_fail(cpp_no_conversion(S, A, B)) ; ir_fail(with_notes(cpp_no_conversion(S, A, B), Ns)) ) ).
+    nb_getval('$ir_conv_site', site(_, E)), ( S == assigning, catch(( ccl_type_of(E, ET), ET \== unknown, ccl_unref(ET, ET1), ir_has_typedef(ET1) ), _, fail) -> ir_cpp_type_words(ET1, A) ; catch(cpp_string_literal(E, ET2), _, fail) -> ir_type_aka(ET2, A) ; ir_cpp_type_words(From, A) ), ir_cpp_type_words(To, B),
+    ( S == assigning, ( catch(( ir_type(To, TL), ir_named_ll(TL) ), _, fail) ; ir_union_tag(To, _) ) -> ir_assign_notes(E, From, A, To, Ns0), ( Ns0 == [] -> ir_fail(no_viable_assign) ; ir_fail(with_notes(no_viable_assign, Ns0)) ) ; ( S == assigning -> Ns = [], ir_fix_hint(E, From, To, H) ; ir_conv_notes(From, To, Ns), H = none ), ( H \== none -> ir_fail(hinted(cpp_no_conversion(S, A, B), H)) ; Ns == [] -> ir_fail(cpp_no_conversion(S, A, B)) ; ir_fail(with_notes(cpp_no_conversion(S, A, B), Ns)) ) ).
 ir_no_conversion(From, To) :- ir_type_text(From, A), ir_type_text(To, B), ir_fail(no_conversion(A, B)).
 %% ... an assignment's with the implicit operators of a plain struct or union (1.6.196)
-ir_assign_notes(A, To, [n(P, ['candidate function (the implicit copy assignment operator) not viable: no known conversion from ''', A, ''' to ''const ', S, ''' for 1st argument']), n(P, ['candidate function (the implicit move assignment operator) not viable: no known conversion from ''', A, ''' to ''', S, ''' for 1st argument'])]) :-
-    catch(( cpp_rec_tag(To, C), \+ cpp_lib_class(C), \+ catch(cpp_class_l(C, _), _, fail) ), _, fail), atom(C), C \== anon, ir_type_aka(base([], [typedef(C)]), S), !, P = class(C).
-ir_assign_notes(_, _, []).
+ir_assign_notes(E, From, A, To, Ns) :- catch(( cpp_rec_tag(To, C), \+ cpp_lib_class(C) ), _, fail), atom(C), C \== anon, ir_type_aka(base([], [typedef(C)]), S), !, P = class(C),
+    ir_fix_hint(E, From, base([const], [typedef(C)]), H), ( H == deref -> HT = ['; dereference the argument with *'] ; H == remove_amp -> HT = ['; remove &'] ; HT = [] ),
+    N1 = n(P, ['candidate function (the implicit copy assignment operator) not viable: no known conversion from ''', A, ''' to ''const ', S, ''' for 1st argument'|HT]),
+    ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), ( memberchk(method(_, _, _, operator('='), _, _, _), Ms) -> cpp_member_notes(C, operator('='), [E], Ns0) ; Ns0 = [] ), append(Ns0, Ns1, Ns),
+    ( member(method(_, _, _, operator('='), [Pm], _, _), Ms), cpp_rc_copies(Pm, C, _) -> Ns1 = []
+    ;   member(X, Ms), nonvar(X), ( X = dtor(_, _, _) ; X = ctor(_, _, [Pc], _, _), cpp_rc_copies(Pc, C, _) ) -> Ns1 = [N1]   % no move one beside a written destructor or copy ([class.copy.assign]/4)
+    ;   Ns1 = [N1, n(P, ['candidate function (the implicit move assignment operator) not viable: no known conversion from ''', A, ''' to ''', S, ''' for 1st argument'|HT])] ).
+ir_assign_notes(_, _, _, _, []).
 %% ... with a note a constructor of the class, the implicit ones of a plain struct (1.6.196, cpp_ctor_notes/4)
 ir_conv_notes(From, To, Ns) :- \+ catch(cpp_rec_tag(To, _), _, fail), catch(cpp_class_of_type(From, C), _, fail), !, ( catch(ir_conv_fn_notes(C, To, Ns0), _, fail) -> Ns = Ns0 ; Ns = [] ).   % a class's value for what is no class: each conversion function (1.6.196), its bases' too, and after them the explicit ones that give the very type (1.6.214)
-ir_conv_notes(From, To, Ns) :- catch(( cpp_rec_tag(To, C), cpp_ctor_notes(copy, C, [ccast(static, From, int(0))], Ns) ), _, fail), !.
+ir_conv_notes(From, To, Ns) :- catch(( cpp_rec_tag(To, C), cpp_ctor_notes(copy, C, [ccast(static, From, id('$from'))], Ns) ), _, fail), !.
 ir_conv_notes(_, _, []).
 ir_conv_fn_notes(C, _, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !, cpp_class_l(C, cls(_, Data, _, _, _)), \+ member(member(_, _, _), Data), \+ '$cpp_mt'(C, operator('()'), _, _),   % a closure's with no capture, at its place
     cpp_closure_spelled(C, A), atomic_list_concat(Ps, ':', A), append(_, [L0, _], Ps), atom_number(L0, L), integer(L).
@@ -2574,9 +2579,6 @@ ir_conv_fn_notes(C, To, Ns) :- ir_conv_fns(C, Fs), ccl_resolve_type(To, RT0), ir
 ir_conv_fns(C, Fs) :- \+ cpp_lib_class(C), \+ '$cpp_mt'(C, operator(conv(_)), _, _), cpp_class(C, cls(_, _, Ms, _, _, _)),
     findall(f(L, X, CT), ( member(method(L, Qs, _, operator(conv(CT)), _, _, _), Ms), integer(L), L > 0, ( cpp_is_explicit(C, Qs) -> X = yes ; X = no ) ), F1),
     ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ), findall(F2, ( member(B, Bs), ir_conv_fns(B, F2) ), Fss), append([F1|Fss], Fs).
-%% ... the hint of a value that is the place's type but for a `*' or a `&' (1.6.196; clang's ConversionFixItGenerator)
-ir_site_hint(E, From, To, H) :- catch(( ccl_type_canon(To, KT), ( E = addr(X) -> ccl_type_of(X, XT), ccl_type_canon(XT, KT), H = remove_amp
-    ;   ccl_type_canon(ptr([], From), KT) -> ( E = deref(_) -> H = remove_star ; ir_c_lvalue(E), H = addr ) ; ccl_resolve_type(From, ptr(_, P)), ccl_type_canon(P, KT), H = deref ) ), _, fail), !.
 ir_cpp_type_words(T, W) :- ( nonvar(T), T = base(_, [typedef(C)]) -> true ; catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail) ), atom(C), catch(cpp_closure_spelled(C, W0), _, fail), !, W = W0.
 ir_cpp_type_words(T, W) :- ir_type_aka(T, W).   % a typedef's name with its (aka ...) (1.6.61)
 %% ... AT A SITE OF C'S, CLANG'S WORDS OF THE SITE (1.6.26; C17 6.5.16.1/1, which an argument and a return take as by
@@ -2816,8 +2818,8 @@ ir_int_ptr_check(Site, E, ET, T) :- ir_ptr_site_check(Site, E, ET, T), ir_site_c
 ir_ptr_site_check(_, E, _, T) :- ir_is_bool(T), ir_never_null(E, K, N), !, ir_warn(ptr_bool(K, N)).   % ... an address for a truth value (1.6.196): `_Bool b = &x;', an array and a function too, always true
 ir_ptr_site_check(Site, E, ET, T) :-
     (   nb_current('$ir_seg', S), S \== no, catch(ir_ptr_warn_kind(E, ET, T, K0), _, fail), K0 == address -> ir_ptr_warn(Site, E, ET, T)   % clang's address spaces come first (1.6.196)
-    ;   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R00), _, fail), ( R00 = arr(_, _) ; R00 = fn(_, _, _) ) -> ir_type_aka(ET0, A), H = none ; ir_src_aka(E, ET, A), ir_int_conv_hint(Dir, E, ET, T, H) ), ir_type_aka(T, B), ir_fail_on(c_int_conversion(Dir, Site, A, B, H), E)   % an array by its own type, a hint, C's flag (1.6.77)
-    ;   ir_ptr_clash(E, ET, T, K) -> ( ir_str_arr_text(E, A) -> true ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A) ; ir_src_aka(E, ET, A) ), ir_type_aka(T, B0), ( E = addr(X0), catch(ccl_type_of(X0, X1), _, fail), catch(ccl_type_canon(X1, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2 -> B = amp(B0) ; B = B0 ), ir_fail_on(ptr_conversion(K, Site, A, B), E)   % an array by its own type, `'char[4]''
+    ;   ir_int_ptr_clash(E, ET, T, Dir) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R00), _, fail), ( R00 = arr(_, _) ; R00 = fn(_, _, _) ) -> ir_type_aka(ET0, A), H = none ; ir_src_aka(E, ET, A), ir_fix_hint(E, ET, T, H) ), ir_type_aka(T, B), ir_fail_on(c_int_conversion(Dir, Site, A, B, H), E)   % an array by its own type, a hint, C's flag (1.6.77)
+    ;   ir_ptr_clash(E, ET, T, K) -> ( ir_str_arr_text(E, A) -> H = none ; catch(ccl_type_of(E, ET0), _, fail), catch(ccl_resolve_type(ET0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) -> ir_type_aka(ET0, A), H = none ; ir_src_aka(E, ET, A), ir_fix_hint(E, ET, T, H) ), ir_type_aka(T, B0), ( H == none -> B = B0 ; B = fix(B0, H) ), ir_fail_on(ptr_conversion(K, Site, A, B), E)   % an array by its own type, `'char[4]''
     ;   ir_ptr_warn(Site, E, ET, T) ).
 %% ... an error that clang makes of a warning's group leaves the expression whole (1.6.196; -Wint-conversion, -Wincompatible-pointer-types): in the build that goes on
 %% the value is converted as a cast converts it, and what stands around it has its words, `strlen(5);' the unused result's, `{ "a", 2, 3 }' the excess item's
@@ -3186,11 +3188,15 @@ ir_null_ptr_const(E) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_ty
 %% C'S WORDS OF AN INTEGER FOR A POINTER AND OF A POINTER FOR AN INTEGER (1.6.77) are clang's whole: `... with an expression of
 %% type 'int *'; dereference with * [-Wint-conversion]' where the pointee is the target's type, `...; take the address with &'
 %% where the source is an lvalue whose address the target's type takes, an array by its own type, and C's flag after them
-ir_int_conv_hint(ptr_int, addr(_), ET, T, remove_amp) :- catch(ccl_resolve_type(ET, ptr(_, P)), _, fail), catch(ccl_type_canon(P, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.   % `return &n;' of an int (1.6.196)
-ir_int_conv_hint(ptr_int, _, ET, T, deref) :- catch(ccl_resolve_type(ET, ptr(_, P)), _, fail), catch(ccl_type_canon(P, K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
-ir_int_conv_hint(int_ptr, deref(_), ET, T, remove_star) :- catch(ccl_type_canon(ptr([], ET), K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
-ir_int_conv_hint(int_ptr, E, ET, T, addr) :- ir_c_lvalue(E), catch(ccl_type_canon(ptr([], ET), K1), _, fail), catch(ccl_type_canon(T, K2), _, fail), K1 == K2, !.
-ir_int_conv_hint(_, _, _, _, none).
+%% THE FIX OF A CONVERSION, ONE RULE FOR C AND C++ (1.6.214; clang's ConversionFixItGenerator::tryToFixConversion): a pointer whose pointee is the target's type is to be
+%% dereferenced, or its written `&' to go, and an lvalue whose address the target takes is to give it, or its `*' to go. The types are compared with the qualifiers that the
+%% target may add, two pointers by their pointees; no null pointer constant is dereferenced. `p = s;', `q = &q;' and `qq = q;' named none
+ir_fix_hint(E, F, T, H) :- catch(ir_fix_hint_(E, F, T, H), _, fail), !.
+ir_fix_hint(_, _, _, none).
+ir_fix_hint_(E, F, T, H) :- ccl_resolve_type(F, ptr(_, P)), ir_fix_fits(P, T), \+ ir_null_ptr_const(E), !, ( E = addr(_) -> H = remove_amp ; H = deref ).
+ir_fix_hint_(E, F, T, H) :- ccl_resolve_type(T, ptr(_, _)), ir_c_lvalue(E), ir_fix_fits(ptr([], F), T), ( E = deref(_) -> H = remove_star ; H = addr ).
+ir_fix_fits(X, Y) :- ir_fix_quals(X, Y, X1, Y1), ( X1 = ptr(_, X2), Y1 = ptr(_, Y2) -> ir_fix_quals(X2, Y2, X3, Y3) ; X3 = X1, Y3 = Y1 ), ( ccl_type_canon(X3, K1), ccl_type_canon(Y3, K2), K1 == K2 -> true ; ccl_lang(cpp), cpp_rec_tag(X3, C1), cpp_rec_tag(Y3, C2), cpp_derives(C1, C2) ), !.
+ir_fix_quals(X, Y, X1, Y1) :- ccl_resolve_type(X, RX), ccl_resolve_type(Y, RY), arg(1, RX, QX), arg(1, RY, QY), \+ ( member(Q, [const, volatile]), is_list(QX), memberchk(Q, QX), \+ ( is_list(QY), memberchk(Q, QY) ) ), ccl_strip_quals(RX, X1), ccl_strip_quals(RY, Y1).
 %% ... a string literal by its array's type, `'char[4]'' for "str", as clang names it (1.6.86): it was `'char *''
 ir_str_arr_text(str(Cs), A) :- is_list(Cs), length(Cs, N), N1 is N + 1, atomic_list_concat(['char[', N1, ']'], A).
 ir_str_arr_text(wstr(S), A) :- ccl_lang(c), catch(ccl_utf8_count(S, N), _, fail), N1 is N + 1, ir_wchar_words(Ws), ir_type_text(arr(int(N1), base([], Ws)), A).   % a wide one's (1.6.214)
@@ -4462,7 +4468,7 @@ ir_assign(Op, L, R, Slot, V, LT, LL) :-
 %% ... AND ITS RESULT GOES BACK TO ITS PLACE AS BY ASSIGNMENT (1.6.196; C17 6.5.16.2/1, a constraint): `s += p' of an integer and a pointer, whose sum is a
 %% pointer, and `p -= q' of two pointers, whose difference is an integer, are clang's conversions; each was stored with no word
 ir_compound_back(Op, L, LT, LL, R, RT, RL) :- ccl_lang(c), memberchk(Op, ['+', '-']), RL == ptr, !,
-    ( LL \== ptr, Op == '+', ir_int_ll(LL) -> ir_src_aka(R, RT, A), ir_src_aka(L, LT, B), ir_int_conv_hint(ptr_int, R, RT, LT, H), ir_fail(c_int_conversion(ptr_int, assigning, A, B, H))
+    ( LL \== ptr, Op == '+', ir_int_ll(LL) -> ir_src_aka(R, RT, A), ir_src_aka(L, LT, B), ir_fix_hint(R, RT, LT, H), ir_fail(c_int_conversion(ptr_int, assigning, A, B, H))
     ;   LL == ptr, Op == '-' -> ir_src_aka(L, LT, B), char_code(K, 1), atomic_list_concat(['__ptrdiff_t\'', ' (aka \'long', K], A), ir_fail(c_int_conversion(int_ptr, assigning, A, B, none))
     ;   true ).
 ir_compound_back(_, _, _, _, _, _, _).

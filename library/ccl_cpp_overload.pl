@@ -705,10 +705,19 @@ cpp_null_to_pointer(PT, A) :- cpp_null_constant(A), ccl_unref(PT, PT1), ccl_reso
 %% ... AND THROUGH THE CLASS'S OWN WORDS: a parameter type is written there (`__rep(__long __r)' names two of
 %% `basic_string''s nested classes by their short names), and the fit test resolves with the INFERENCE, which knows
 %% typedefs and tags but no class scope. cpp_type/2 is the door that does, and the caller has put us in the class.
+%% A REFERENCE TO A CONST NUMBER, OR AN RVALUE REFERENCE TO ONE, TAKES NO POINTER, AND ONE TO A POINTER NO NUMBER AND NO POINTER OF ANOTHER TYPE (1.6.214; [dcl.init.ref]/5.4.2: the
+%% temporary that it binds to is made by an implicit conversion): `f(p)' over a `f(const int &)' and an `int *p', a member's, a constructor's and `const int &r = p;' were built, the
+%% pointer's bits the number's
+cpp_cref_unmet(PT, A) :- catch(( ( PT = ref(_, X0), K = lref ; PT = rref(_, X0), K = rref ), once(ccl_resolve_type(X0, X)), compound(X), arg(1, X, Q), ( K == rref -> true ; is_list(Q), memberchk(const, Q) ),
+    ( cpp_string_literal(A, RA) -> true ; A \== nullptr, \+ A = init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)) ), cpp_cref_apart(X, RA, A) ), _, fail), !.
+cpp_cref_apart(X, RA, _) :- ( ccl_is_integer(X) ; ccl_is_float(X) ), \+ ir_bool_type(X), !, ( RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ), !.
+cpp_cref_apart(ptr(_, P), RA, A) :- \+ cpp_null_arg(A), ( ccl_is_arith(RA) -> true ; A \= str(_), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) ) ), !.
+cpp_cref_words(PT, A, W) :- ccl_unref(PT, X), ir_type_aka(X, RS), cpp_arg_words(A, AS), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> W = ref_lvalue_bind(RS, AS) ; W = ref_rvalue_bind(RS, AS) ).
 cpp_param_ref(T0, T) :- ( catch(cpp_type(T0, T1), _, fail) -> true ; T1 = T0 ), cpp_param_ref_(T1, T).
 cpp_param_ref_(T0, T) :- \+ ( T0 = ref(_, _) ; T0 = rref(_, _) ), ccl_resolve_type(T0, R), ( R = ref(_, _) ; R = rref(_, _) ), !, T = R.
 cpp_param_ref_(T, T).
 cpp_arg_fit_(PT, A, 0) :- cpp_category_mismatch(PT, A), !.                                    % an rvalue reference binds no lvalue, a plain one no rvalue
+cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), cpp_cref_unmet(PT, A), !.   % ... and a reference to a const number no pointer (1.6.214)
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), cpp_scoped_unmet(PT, A), !.   % ... and a number's parameter no scoped enumeration (1.6.214; [conv.integral]/1): `g(EC::A)' over a `g(int)' was called
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), ( catch(cpp_rvalue_lref_pair(PT, A), _, fail) ; catch(cpp_lvalue_lref_pair(PT, A), _, fail) ), !.   % ... a non-const lvalue reference no rvalue, and an lvalue reference no lvalue of another type or of more qualifiers (1.6.51): `f(a)' over a `const int a' took `f(int &)' before `f(long)', and `f(0)' `f(int *&)'
 cpp_arg_fit_(PT, A, S) :- cpp_fn_template_ref(A, F), !, ( cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT) -> S = 3 ; S = 0 ).   % a template's name: exact where the parameter's target type deduces it, no fit otherwise
@@ -812,9 +821,15 @@ cpp_ref_args_(_, [], []).
 cpp_ref_args_([P|Ps], [A|As], [id(Inst)|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_fn_template_ref(A, F), cpp_fn_target(PT, FnT), cpp_deduce_target(F, FnT, Inst), !, cpp_ref_args_(Ps, As, Bs).   % A TEMPLATE'S NAME TAKES ITS INSTANCE from the parameter's target type, here where the candidate is chosen
 cpp_ref_args_([P|Ps], [A|As], [cast(PT1, A)|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ),   % ... and ACCEPTING a null pointer constant is not CONVERTING it: bound to a `const _T1 &' the literal materialized an INT temporary whose address went out as the pointer, so `pair<int *, ptrdiff_t> p(0, 0)' held a non-null first
     ( PT = ref(_, _) ; PT = rref(_, _) ), \+ cpp_nullptr_param(PT), cpp_null_to_pointer(PT, A), ccl_unref(PT, PT1), !, cpp_ref_args_(Ps, As, Bs).
+cpp_ref_args_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_ref_made(PT, A, A1), !, cpp_ref_args_(Ps, As, Bs).
 cpp_ref_args_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_conv_to(A, PT, A1), A1 \== A, !, cpp_ref_args_(Ps, As, Bs).   % a class value through its conversion operator
 cpp_ref_args_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( ( PT = rref(_, _) ; PT = ref(_, _) ), A = move(X) -> A1 = X ; A1 = A ), cpp_ref_args_(Ps, As, Bs).
 cpp_ref_args_([_|Ps], [A|As], [A|Bs]) :- cpp_ref_args_(Ps, As, Bs).
+%% A REFERENCE TO A CONST POINTER BINDS THE POINTER THAT AN ARRAY BECOMES, AND ONE TO A CONST BOOL A POINTER'S TRUTH VALUE (1.6.214; [dcl.init.ref]/5.4.2, [conv.array], [conv.bool]): the
+%% temporary is the converted value's; `f(arr)' over a `const int *const &' handed the array's own address as the pointer's, a segmentation fault, and `f(p)' over a `const bool &'
+%% read the pointer's first byte, with no word
+cpp_ref_made(PT, A, cast(X1, A)) :- catch(( ( PT = ref(_, X0) ; PT = rref(_, X0) ), ccl_strip_quals(X0, X1), ccl_resolve_type(X1, X), ( X = ptr(_, _) -> \+ cpp_string_literal(A, _), W = arr ; ir_bool_type(X), W = any ),
+    ( cpp_string_literal(A, RA) -> true ; A \= init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), ccl_resolve_type(AT, RA) ), ( RA = arr(_, _) ; W == any, ( RA = ptr(_, _) ; RA = fn(_, _, _) ) ) ), _, fail), !.
 %% THE PARAMETERS OF A CALL'S CALLEE WHERE IT IS NO NAME OF A FUNCTION BUT AN EXPRESSION OF FUNCTION TYPE (0.117): a pointer to function, a
 %% reference to one (libc++'s `__invoke' writes `static_cast<_Fp &&>(__f)(static_cast<_Args &&>(__args)...)' with `_Fp' a function
 %% reference), a function pointer member or element. Its arguments take the passes a call by name gives them -- the reference
@@ -1148,12 +1163,13 @@ cpp_cand_arg(Mode, _, PT, A, W, F) :- cpp_arg_words(A, AS), ( cpp_string_literal
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, Cat, AS, W, 9) :- PC \== none, AC \== none, ( AC == PC -> true ; cpp_derives(AC, PC) ), !,   % the class's own value, or a derived one: its reference alone may not bind
     ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none, AC == PC -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Q \== none -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == lvalue, W = rvalue ), PT = PT.
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, _, AS, baseo(AS, BS), 9) :- PC \== none, AC \== none, ( RP = ref(_, _) ; RP = rref(_, _) ), cpp_derives(PC, AC), cpp_cv_missing(B, AT, none), !, ir_type_aka(PT, BS).
-cpp_cand_arg_(copy, _, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( PC == none -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).
+cpp_cand_arg_(copy, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( ( PC == none ; AC == none, \+ RP = rref(_, _) ) -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).
 cpp_cand_arg_(_, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- PC \== none, !, ( RP = ref(_, B1), cpp_ref_keeps(B1) -> true ; \+ ( cpp_class(PC, _), cpp_converting_ctor(PC, A), \+ cpp_ctor_none(copy, PC, [A]) ), \+ ( cpp_class(PC, _), cpp_class_ctor_any(PC) ) ),   % (a constructor's temporary binds to no lvalue reference to what is not const, 1.6.214)
     \+ ( AC \== none, ( catch(cpp_conv_result(AC, base([], [typedef(PC)]), _), _, fail) -> true ; cpp_cand_converts(RP, A, AC, B) ) ), ( RP = ref(_, B0), cpp_ref_keeps(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ), cpp_cand_fix(B, A, PT, Fix, F).
 cpp_cand_arg_(_, RP, PT, B, _, _, A, _, AC, _, AS, known(AS, BS, Fix), F) :- AC \== none, !, cpp_arg_fit(PT, A, S), S =:= 0, \+ cpp_cand_converts(RP, A, AC, B), ( RP = ref(_, B0), cpp_ref_keeps(B0) -> ir_type_aka(PT, BS) ; ir_type_aka(B, BS) ), cpp_cand_fix(B, A, PT, Fix, F).   % ... a class's value too, whose address the parameter takes (1.6.196)
 cpp_cand_arg_(_, RP, PT, B, RB, _, A, AT, _, Cat, AS, W, F) :-
-    (   RP = ref(_, _), cpp_string_literal(A, _), cpp_lit_ref_misfit(PT, B, RB, AT, AS, W0) -> W = W0, F = 9
+    (   cpp_cref_unmet(PT, A) -> ir_type_aka(B, BS), W = known(AS, BS, Fix), cpp_cand_fix(B, A, PT, Fix, F)
+    ;   RP = ref(_, _), cpp_string_literal(A, _), cpp_lit_ref_misfit(PT, B, RB, AT, AS, W0) -> W = W0, F = 9
     ;   RP = ref(_, _), cpp_lvalue_lref_kind(PT, A, K), \+ cpp_string_literal(A, _) -> ( K = drops(Q) -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N), F = 9 ; ir_type_aka(PT, BS), W = known(AS, BS, Fix), cpp_cand_fix(B, A, PT, Fix, F) )
     ;   RP = ref(_, _), Cat == rvalue, cpp_rvalue_lref_pair(PT, A) -> F = 9, ( catch(( ccl_resolve_type(AT, RA), cpp_lref_related(RB, RA) ), _, fail) -> W = lvalue ; ir_type_aka(PT, BS), W = known(AS, BS, '') )
     ;   RP = rref(_, _), Cat == lvalue, catch(( ccl_resolve_type(AT, RA), cpp_lref_related(RB, RA) ), _, fail) -> F = 9, W = rvalue
@@ -1174,7 +1190,7 @@ cpp_scalar_value_misfit(PT, _, _, A, _) :- catch(cpp_type_misfit_pair(PT, A), _,
 cpp_scalar_value_misfit(_, _, RB, A, _) :- cpp_string_literal(A, arr(_, E0)), !, RB = ptr(_, BP0), catch(( ccl_resolve_type(BP0, BP), ccl_resolve_type(E0, E), ccl_strip_quals(BP, BU), ccl_strip_quals(E, EU) ), _, fail),
     \+ cpp_same_type(BU, EU), \+ ( ccl_void_typed(BU), cpp_type_const(BP0) ).
 cpp_scalar_value_misfit(_, _, RB, _, AT) :- RB = ptr(_, BP0), catch(( ccl_resolve_type(AT, RA), ( RA = ptr(_, AP0) ; RA = arr(_, AP0) ), ccl_resolve_type(BP0, BP), ccl_resolve_type(AP0, AP) ), _, fail), cpp_pointee_depth(BP, N), cpp_pointee_depth(AP, K), N \== K, \+ ccl_void_typed(BP), !.
-cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> RA \== RB ; true ).
+cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> ccl_strip_quals(RA, UA), ccl_strip_quals(RB, UB), UA \== UB ; true ).   % (a `const F &' takes an F, 1.6.214: a valid call was refused)
 cpp_pointee_depth(T, N) :- ( catch(ccl_resolve_type(T, ptr(_, P)), _, fail) -> cpp_pointee_depth(P, K), N is K + 1 ; N = 0 ).
 %% a pointer to void or to a class that is declared only
 cpp_cand_incomplete(A) :- catch(( cpp_arg_type(A, AT), ccl_unref(AT, AU), ccl_resolve_type(AU, ptr(_, P0)), ccl_resolve_type(P0, P) ), _, fail), ( ccl_void_typed(P) -> true ; cpp_inc_side(P, inc(_)) -> true ; cpp_rec_tag(P, C), \+ catch(cpp_class_l(C, _), _, fail), \+ ( catch(ccl_tag(C, Ms), _, fail), Ms \== none ) ).
@@ -1185,11 +1201,12 @@ cpp_lose_words([X], X, qualifier) :- !.
 cpp_lose_words(_, 'const and volatile', qualifiers).
 %% what clang proposes: `*' for a pointer to the parameter's type, `&' for an lvalue of the pointee's, the two taken off where written
 cpp_cand_fix(B, A, _, Fix, F) :- \+ cpp_string_literal(A, _), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(once(ccl_resolve_type(AT, RA)), _, fail), catch(once(ccl_resolve_type(B, RB)), _, fail),
-    (   RA = ptr(_, AP), \+ cpp_null_arg(A), cpp_fix_fits(AP, B) -> ( A = addr(_) -> Fix = '; remove &' ; Fix = '; dereference the argument with *' )
+    (   RA = ptr(_, AP), \+ cpp_null_arg(A), ( cpp_fix_fits(AP, B) -> true ; cpp_fix_arith(AP), cpp_fix_arith(RB) ) -> ( A = addr(_) -> Fix = '; remove &' ; Fix = '; dereference the argument with *' )
     ;   RB = ptr(_, BP), cpp_fix_fits(AT, BP), cpp_arg_lvalue(A) -> ( A = deref(_) -> Fix = '; remove *' ; Fix = '; take the address of the argument with &' ) ), !, F = 1.
 cpp_cand_fix(_, _, _, '', 9).
 cpp_fix_fits(X, Y) :- cpp_cv_missing(Y, X, none), catch(( ccl_strip_quals(X, X1), ccl_strip_quals(Y, Y1), ccl_resolve_type(X1, X2), ccl_resolve_type(Y1, Y2) ), _, fail),
     ( cpp_same_type(X2, Y2) ; X2 = ptr(_, XP), Y2 = ptr(_, YP), ccl_strip_quals(XP, XP1), ccl_strip_quals(YP, YP1), cpp_same_type(XP1, YP1) ; cpp_rec_tag(X2, CX), cpp_rec_tag(Y2, CY), cpp_derives(CX, CY) ), !.
+cpp_fix_arith(T0) :- ccl_resolve_type(T0, T), ( ccl_is_arith(T) ; ir_bool_type(T) ), !.   % a number for another, which an implicit conversion makes (1.6.214)
 %% A CLASS'S CONSTRUCTORS, THE IMPLICIT ONES FIRST, which stand at the class's name: a default one where the class writes no constructor, a
 %% copy one unless it writes its own, and a move one where it writes none of the five. A constructor declared deleted or defaulted has left
 %% the record: the class then has no notes. A library's class has none
@@ -1216,7 +1233,7 @@ cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
 cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), L2 > L ).
 cpp_member_notes(C, M, As, Ns) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), findall(cand(in(C, L), 'candidate function', Ps, V, fn), ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, _, _, M, Ps, V0, _), Ms), integer(L), L > 0, ( ( V0 == true ; nonvar(V0), V0 = q(true, _) ) -> V = true ; V = false ) ), Cs), Cs \== []
-    -> cpp_cand_notes(call, C, Cs, As, Ns) ; Ns = [] ).
+    -> ( M = operator(_) -> findall(Ns1, ( member(Cd, Cs), cpp_cand_notes(call, C, [Cd], As, Ns1) ), Nss), append(Nss, Ns) ; cpp_cand_notes(call, C, Cs, As, Ns) ) ; Ns = [] ).   % (an operator's in the class's order, 1.6.214)
 %% THE OVERLOADS OF A CALL THAT NONE IS BETTER THAN, IN CLANG++'S WORDS (1.6.196; [over.match.best]/2; clang's BestViableFunction and
 %% CompareConversions): the error has a note of each overload that the best one does not beat, and of each that such a one does not. The
 %% order is by the first argument whose conversions differ, a standard one before a user-defined, the better rank first, then the file's. A

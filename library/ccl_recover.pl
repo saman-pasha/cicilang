@@ -96,7 +96,16 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 %% the first of the compiler's own is thrown, the words as they stood when it was met
 ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current('$ir_rc_cut', yes) -> Tn = [] ; nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn) ),   % a unit that ends at a missing header has no end (dr_words_before/3)
     forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ir_rc_failed -> ( ccl_lang(cpp), nb_current('$wx_caps', _), wx_lam_place -> true ; true ), ( ccl_lang(cpp), nb_current('$dr_wextra', yes), wx_timed_back -> true ; true ),   % the lambdas' words at their places (1.6.214): a mark of one was printed for them
-     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+%% ... AN ERROR OF A STATEMENT THAT DEPENDS ON NO PARAMETER OF ITS TEMPLATE IS THE TEMPLATE'S OWN TEXT'S (1.6.214; [temp.res.general]/6; cpp_rc_ndst/4): `return s->zz;'
+%% of a class template's member said it under each instance, with the note of what asked it; clang++ says it once, where the text stands, with none
+ir_rc_ndst_out(Ws0, Ws) :- ( ccl_lang(cpp), catch('$cpp_ndst'(_, _, _), _, fail) -> ir_rc_ndst_walk(Ws0, 0, [], Ws1, Os), ( Os == [] -> Ws = Ws0 ; ir_tdef_among(Os, Ws1, Ws) ) ; Ws = Ws0 ).
+ir_rc_ndst_walk([], _, Os, [], Rs) :- reverse(Os, Rs).
+ir_rc_ndst_walk([W|Ws], D, Os0, Out, Os) :-
+    (   W = w('$inst'(X), _, _) -> ( X == off -> D1 is D - 1 ; D1 is D + 1 ), Out = [W|Out1], Os1 = Os0
+    ;   D1 = D, D > 0, W = w(err(error(not_lowered(N), _), _), P, L), ir_rc_ndst_names(N, L) -> Out = Out1, ( member(w(err(error(not_lowered(N1), _), _), P1, L1), Os0), N1 == N, P1 == P, L1 == L -> Os1 = Os0 ; Os1 = [W|Os0] )
+    ;   D1 = D, Out = [W|Out1], Os1 = Os0 ), ir_rc_ndst_walk(Ws, D1, Os1, Out1, Os).
+ir_rc_ndst_names(member_ref_none(N, _), L) :- atom(N), '$cpp_ndst'(L, X, _), ck_sub_term(Y, X), compound(Y), ( Y = member(_, M) ; Y = arrow(_, M) ), M == N, !.
 ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ), !.
 
 %% the words of a unit with an error, those of the program's own headers, by their lines, before the file's of a later line than
@@ -252,7 +261,8 @@ ir_rc_of_header(I) :- ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _
 %% those of the program's file whose lines come before the line NL, in their order
 ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ( ir_rc_pnote(E, Nt), ir_rc_put(w(err(E, Nt), P, L)) )) ).
 ir_rc_pnote(E, N) :- ( nb_getval('$ir_pnotes', Ps), member(n(E0, N0), Ps), E0 == E -> N = N0 ; N = none ).
-ir_rc_before(NL, IL, pe(P, _, L0, _, E, _)) :- ( NL == all -> true ; integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
+ir_rc_before(NL, IL, pe(P, Fn, L0, _, E, K)) :- ( NL == all -> true ; K == safe, Fn == '$cpp_ginit' -> fail ;   % ... the safe part's word of a global's initializer waits for the function that runs it, whose errors drop it (1.6.214)
+          integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
          L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
@@ -418,7 +428,7 @@ ir_rc_text(bin(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- ir_r
 ir_rc_text(assign(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- ir_rc_pair(A, B, TA, TB).
 ir_rc_text(assign(_, A, _), arr_assign(_), arr_assign(T)) :- ir_rc_src(A, T).
 ir_rc_text(assign(_, A, _), c_int_conversion(D, assigning, S, _, H), c_int_conversion(D, assigning, S, T, H)) :- ir_rc_src(A, T).
-ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(K, assigning, S, T)) :- ir_rc_src(A, T1), ( T0 = amp(_) -> T = amp(T1) ; T = T1 ).
+ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(K, assigning, S, T)) :- ir_rc_src(A, T1), ( T0 = fix(_, H) -> T = fix(T1, H) ; T = T1 ).
 ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, scalar_required(_), scalar_required(T)) :- X = cond(A, _, _), ir_rc_src(A, T).
@@ -1248,7 +1258,8 @@ cpp_rc_root(X, X) :- cpp_rc_xkids(X, _).
 cpp_rc_parts_of(_, _, X, [], ok) :- \+ compound(X), !.
 cpp_rc_parts_of(_, _, id(N), Ks, Q) :- atom(N), !, nb_getval('$cpp_poison', Ps), ( memberchk(N, Ps) -> Ks = [], Q = bad ; cpp_rc_known(N) -> Ks = [], Q = ok ; Ks = [id(N)], Q = bad ).
 cpp_rc_parts_of(Ctx, L, X, Ks, Q) :- ( cpp_rc_xkids(X, Xs) -> true ; Xs = [] ), cpp_rc_parts_all(Xs, Ctx, L, Ks0, Q0),
-    (   Q0 == bad -> Ks = Ks0, Q = bad
+    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, no_member_in, _) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214)
+    ;   Q0 == bad -> Ks = Ks0, Q = bad
     ;   ( functor(X, '$args', _) ; functor(X, init, _) ) -> Ks = Ks0, Q = ok
     ;   nb_setval('$cpp_temps', []), nb_setval('$ir_fail_note', none), catch(( cpp_expr(Ctx, X, X1) -> true ; X1 = none ), E, true),
         (   var(E) -> Q = ok, ( cpp_rc_quiet_part(X1) -> Ks = [] ; Ks = [X1] )
@@ -1472,8 +1483,9 @@ cpp_rc_plain_misfit(P, A, cpp_no_conversion(initializing, AS, RS)) :- cpp_param_
 cpp_rc_const_lost(B, R) :- atom_concat('const ', B1, B), B1 == R, sub_atom(R, _, 1, 0, '*').
 cpp_rc_fix_word(addr(_), B, R, '; remove &') :- cpp_rc_pointee(B, R), !.
 cpp_rc_fix_word(A, B, R, '; take the address of the argument with &') :- cpp_rc_pointee(R, B), catch(cpp_lvalue(A), _, fail), !.
-cpp_rc_fix_word(_, B, R, '; dereference the argument with *') :- cpp_rc_pointee(B, R), !.
+cpp_rc_fix_word(_, B, R, '; dereference the argument with *') :- ( cpp_rc_pointee(B, R) ; cpp_rc_pointee(B, P0), ( atom_concat('const ', P, P0) -> true ; P = P0 ), cpp_rc_number(P), cpp_rc_number(R) ), !.   % ... to a number that converts (1.6.214)
 cpp_rc_fix_word(_, _, _, '').
+cpp_rc_number(W) :- memberchk(W, [int, char, 'signed char', 'unsigned char', short, 'unsigned short', 'unsigned int', long, 'unsigned long', 'long long', 'unsigned long long', float, double, 'long double', bool, wchar_t, char8_t, char16_t, char32_t]).
 cpp_rc_pointee(P, T) :- ( atom_concat(T, ' *', P) ; atom_concat(T, '*', P) ), !.
 cpp_rc_ordinal(I, O) :- ( I mod 100 =\= 11, I mod 10 =:= 1 -> S = st ; I mod 100 =\= 12, I mod 10 =:= 2 -> S = nd ; I mod 100 =\= 13, I mod 10 =:= 3 -> S = rd ; S = th ), atom_concat(I, S, O).
 %% ... the first `template < ... > struct C' of the file, its head's tokens and the line of its name (1.6.214)

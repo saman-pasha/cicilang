@@ -224,3 +224,11 @@ binding|r|bindbase1.cpp|
 redeclare|w|redeclare1.cpp|-ferror-limit=0
 redeclare|w|captures1.cpp|-std=c++20 -ferror-limit=0
 redeclare|r|rangelit1.cpp|-w -std=c++20
+crefconv|r|crefkept1.cpp|-w
+crefconv|r|crefkept2.cpp|-w
+crefconv|w|crefmisfit1.cpp|-ferror-limit=0
+crefconv|w|opmisfit1.cpp|-ferror-limit=0
+convfix|w|convfix1.cpp|-ferror-limit=0
+convfix|w|convfix2.c|-ferror-limit=0
+stmterrs|w|memberbase1.cpp|-ferror-limit=0
+stmterrs|w|ginitmember1.cpp|-ferror-limit=0

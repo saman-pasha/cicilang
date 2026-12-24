@@ -1439,6 +1439,7 @@ cpp_ret_constructs(C) :- cpp_dtor(C, _), !.
 cpp_ret_constructs(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P], I, _), Ms), I \= memberwise(_, _), ( cpp_special_param(P, C, ref) ; cpp_special_param(P, C, rref) ), !.
 cpp_ret_constructs(C) :- cpp_deep_copied(C).   % ... or holds one whose copy is a function's (1.6.196)
 cpp_decl_pieces(_, _, _, _, [], []).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Ps) :- nb_getval('$cpp_in_lib', no), Sto \== static, ( T = ref(_, _) ; T = rref(_, _) ), nonvar(I), I \== none, cpp_ref_made(T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Ps).   % `const bool &r = p;' and `int *const &r = arr;' (1.6.214, cpp_ref_made/3)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- cpp_own_lists(T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- cpp_own_braces(T, I, E), !, ( cpp_class_of_type(T, C), cpp_has_ctors(C) -> I1 = ctor([E]) ; I1 = E ), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
 %% A PATH IN A DECLARATOR'S OWN INITIALIZER NAMES THE NAMESPACE'S OBJECT, NEVER THE NAME DECLARED (1.6.196; [basic.scope.pdecl]/1,
@@ -1983,6 +1984,7 @@ cpp_ref_place(Ctx, deref(X), deref(E)) :- cpp_ref_place(Ctx, X, E).
 cpp_ref_place(Ctx, deref(bin(Op, X, I)), deref(bin(Op, E, I))) :- cpp_ref_place(Ctx, X, E).
 %% ... as a reference's initializer: its name, or where a class's member has the name the unit's own reference to it (cpp_glob_alias/3)
 cpp_ref_object(Ctx, P, N, id(G)) :- cpp_ns_object(P, N, K), ( Ctx \== none, catch(cpp_data_member(Ctx, K, _), _, fail) -> ccl_gdeclared(K, T), \+ cpp_glob_through(T), cpp_glob_alias(K, T, G) ; G = K ).
+cpp_ref_init_check(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = ctor([I1]) -> true ; I \= ctor(_), I \= init(_), I1 = I ), \+ cpp_generated_init(I), cpp_cref_unmet(T, I1), !, cpp_cref_words(T, I1, W), cpp_refuse_prog(W).   % `const int &r = p;' (1.6.214)
 cpp_ref_init_check(T, I) :-
     (   nb_getval('$cpp_in_lib', no), I \== none, cpp_ref_init_asked(T), \+ cpp_generated_init(I)
     ->  ccl_global('$cpp_temps', Ts, none),   % the typing of the initializer makes no temporary of the declaration's (cpp_deduce_type/2 has the same care)
@@ -2229,6 +2231,7 @@ cpp_elide_raw([], Is, Rs, [], Is, Rs).
 cpp_elide_raw([item(_, W)|Es], [item(D, V)|Is0], [R|Rs0], [R1|Out], Is, Rs) :- ( W == V -> R1 = R, Is1 = Is0, Rs1 = Rs0 ; W = init(Sub), cpp_elide_raw(Sub, [item(D, V)|Is0], [R|Rs0], Sub1, Is1, Rs1), R1 = item([], init(Sub1)) ),
     cpp_elide_raw(Es, Is1, Rs1, Out, Is, Rs).
 cpp_item_whole(Is) :- member(item(_, V), Is), V \= init(_), \+ ccl_string_item(V), catch(( ccl_type_of(V, T0), ccl_unref(T0, T), ccl_resolve_type(T, R) ), _, fail), R = arr(_, _), !.
+cpp_init_convs_([MT|MTs], [item(D, V0)|Is], T, K, Rs, Is1) :- nb_getval('$cpp_in_lib', no), cpp_ref_made(MT, V0, V), !, cpp_init_convs_([MT|MTs], [item(D, V)|Is], T, K, Rs, Is1).   % a reference member's array (1.6.214)
 cpp_init_convs_([MT|MTs], [item(D, V)|Is], T, K, Rs, [item(D, V1)|Is1]) :- !, cpp_item_at(V, ( cpp_ref_init_check(MT, V), cpp_item_int_ptr(MT, V), cpp_narrow_item(MT, V) )),   % at the item's own line (1.6.122); a reference member's item judged as a declaration's initializer is (1.6.133, cpp_ref_init_check/2)
     ( V = init(_), catch(ccl_resolve_type(MT, arr(_, _)), _, fail) -> once(cpp_agg_written_call(T, K, cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1)))) ; once(cpp_raw_sub(K, Rs, cpp_init_conv(MT, V, V1))) ),
     K1 is K + 1, cpp_init_convs_(MTs, Is, T, K1, Rs, Is1).
