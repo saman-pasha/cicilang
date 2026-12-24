@@ -731,7 +731,7 @@ cpp_item_check(_).
 %% ... and those of a block's declaration (cpp_stmt/3)
 cpp_block_check(S) :- compound(S), functor(S, F, _), memberchk(F, [using, declare, declaration]), nb_getval('$cpp_in_lib', no), !, ( cpp_auto_storage(S, _) -> cpp_auto_storage_warn ; true ), cpp_vexing_warn(S), findall(L-(W-Nt), ( cpp_block_fault(S, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), ( Fs0 == [] -> true ; keysort(Fs0, [L1-(W1-N1)|_]), nb_setval('$ir_fail_note', N1), cpp_refuse(L1, W1) ).
 cpp_block_check(_).
-cpp_block_fault(S, L, W, Nt) :- ( S = using(_, _) ; S = declare(_, base(_, [E])), compound(E), ( E = enum_class(_, _) ; E = enum(_, _) ) ; S = declaration(_, explicit, _, _) ), cpp_item_fault(S, L, W, Nt).
+cpp_block_fault(S, L, W, Nt) :- ( S = using(_, _) ; S = declare(_, base(_, [E])), compound(E), ( E = enum_class(_, _) ; E = enum(_, _) ) ; S = declaration(_, K, _, _), memberchk(K, [explicit, mutable, virtual, friend]) ), cpp_item_fault(S, L, W, Nt).
 cpp_block_fault(S, L, W, none) :- S = declaration(_, _, _, [_|_]), cpp_item_fault(S, L, W, none), W = said([X|_]), ( sub_atom(X, 0, _, _, 'missing default argument') -> true ; sub_atom(X, 0, _, _, 'overloaded ') ), !.   % a block's prototype's (1.6.214)
 cpp_block_fault(declare(L, base(_, [class(_, C, Bs, _)])), L1, W, Nt) :- is_list(Bs), Bs \== [], cpp_class_fault_(L, C, Bs, [], L1, W, Nt).   % ... and a class's bases
 cpp_block_fault(S, L, incomplete_field(W), none) :- S = declare(_, base(_, [K])), compound(K), memberchk(K, [struct(_, _), union(_, _)]), cpp_item_fault(S, L, incomplete_field(W), none).
@@ -760,6 +760,7 @@ cpp_item_fault(I, ML, W, Nt) :- ( I = declare(_, B) ; I = declaration(_, _, B, _
     nb_setval('$ir_fail_note', none), catch(( cpp_at_line(ML, cpp_narrow_list(T, X)), fail ), error(not_lowered(W), _), true), nb_current('$ir_fail_note', Nt).
 cpp_item_fault(concept(L, _, _), L, said(['unknown type name \'concept\'']), none) :- \+ ccl_std_at_least(20).
 cpp_item_fault(declaration(L, explicit, _, _), L, said(['\'explicit\' can only appear on non-static member functions']), none).
+cpp_item_fault(declaration(L, K, _, Vs), L, said([W]), none) :- memberchk(K-W, [mutable-'\'mutable\' can only be applied to member variables', virtual-'\'virtual\' can only appear on non-static member functions', friend-'\'friend\' used outside of class']), \+ ( K == friend, member(var(_, fn(_, _, _), _), Vs) ).   % (1.6.214)
 cpp_item_fault(declaration(L, _, base(_, Sp), [var(_, T, _)|_]), L, said(['illegal storage class on file-scoped variable']), none) :- \+ T = fn(_, _, _), Sp = [auto, S|_], atom(S).
 cpp_item_fault(I, L, W, Nt) :- ( I = function(L, _, _, N, Ps, _, _) ; I = declaration(L, _, _, Vs), member(var(N, fn(_, Ps, _), _), Vs) ; I = template(_, TPs, function(L, _, _, N, Ps, _, _)), TPs \== [] ), is_list(Ps), cpp_params_fault(N, Ps, L, W, Nt), \+ ( W = said([WM|_]), sub_atom(WM, 0, _, _, 'missing default'), cpp_default_given(N, Ps) ), ( I = template(_, _, _) -> \+ W = said(['overloaded'|_]) ; true ).
 cpp_item_fault(I, L, said(['static declaration of \'', N, '\' follows non-static declaration']), gnotes([n(line(L0), ['previous declaration is here'])])) :- cpp_item_declares(I, L, static, N, K, _), atom(N), cpp_decl_seen(d(N, K, S0, L0, _)), S0 \== static, !.
@@ -817,6 +818,8 @@ cpp_operator_count(Op, C, ['overloaded \'operator', Op, '\' must be a ', W, ' op
 %% its argument by value ([class.copy.ctor]/5) and a friend by a bare name that names no type ([class.friend]/3)
 cpp_class_fault(L, C, Bs, Ms, Lx, W, Nt) :- cpp_class_fault_(L, C, Bs, Ms, Lx, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ).
 cpp_class_fault_(_, C, _, Ms, Lc, W, Nt) :- member(ctor(Lc, _, _, Inits, _), Ms), cpp_twice_init(C, Inits, Lc, W, Nt).
+cpp_class_fault_(_, _, _, Ms, Lm, said(['non-const static data member must be initialized out of line']), none) :- member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), \+ ( member(K, [const, constexpr, inline, constinit]), memberchk(K, Q) ), memberchk(default_init(N, _), Ms), memberchk(dmi_line(N, Lm), Ms), integer(Lm), catch(cpp_static_written(N, Lm), _, fail).   % (1.6.214)
+cpp_class_fault_(_, _, Bs, Ms, Lm, override_hides, gnotes([n(line(L1), [Nw])])) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), atom(M), is_list(Sp), memberchk(override, Sp), catch(cpp_override_quals(Bs, M, Ps, Sp, L1, Nw), _, fail).   % ... an override that is const where the base's is not, or the reverse
 cpp_class_fault_(_, C, Bs, Ms, Lm, W, Nt) :- member(method(Lm, Sp, R, M, Ps, V, _), Ms), atom(M), \+ memberchk(static, Sp), cpp_override_result(C, Bs, M, Ps, V, R, W, Nt).
 cpp_class_fault_(L, _, Bs, _, L, said(['base class \'', S, '\' specified more than once as a direct base class']), none) :- append(_, [base(_, B)|R], Bs), atom(B), memberchk(base(_, B), R), !, ( catch(dr_class_spelled(B, S), _, fail) -> true ; S = B ).
 cpp_class_fault_(_, _, _, Ms, Lm, W, none) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), is_list(Ps), ( M = operator(Op), atom(Op), \+ memberchk(static, Sp), \+ memberchk(explicit_this(_, _), Sp) -> length(Ps, C0), C is C0 + 1, cpp_operator_count(Op, C, Ws), W = said(Ws) ; cpp_default_missing(Ps, Ws), W = said(Ws) ; cpp_default_undeclared(Ps, W) ).
@@ -846,6 +849,11 @@ cpp_method_spec_fault(Bs, _, M, _, overrides_final(M)) :- member(base(_, B0), Bs
 cpp_override_hides(Bs, M, Ps) :- catch(cpp_plain_params(Ps, Ps1), _, fail),
     findall(SPs, ( member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), cpp_virtual_slot(B, M, SPs, []) ), L),
     L \== [], forall(member(SPs, L), \+ cpp_params_agree(Ps1, SPs)).
+%% ... whose text says no `inline', which the tree of a member with an initializer does not keep
+cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St).
+cpp_override_quals(Bs, M, Ps, Sp, L1, Nw) :- cpp_plain_params(Ps, Ps1), ( memberchk(const, Sp) -> K = const ; K = none ), findall(BK-L-B, ( member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B1), cpp_override_near(B1, M, Ps1, BK, L, B) ), Fs), Fs = [K1-L1-B2|_], \+ memberchk(K-_-_, Fs), integer(L1), dr_class_spelled(B2, S),
+    ( K1 == const -> D = '\'const\' vs unqualified' ; D = 'unqualified vs \'const\'' ), atomic_list_concat(['hidden overloaded virtual function \'', S, '::', M, '\' declared here: different qualifiers (', D, ')'], Nw).
+cpp_override_near(B, M, Ps, K, L, C) :- cpp_class(B, cls(_, _, Ms, _, _, _)), ( member(method(_, _, _, M, _, _, _), Ms) -> member(method(L, Qs, _, M, Ps0, _, _), Ms), cpp_base_virtual([base(public, B)], M), cpp_plain_params(Ps0, Ps1), cpp_params_agree(Ps, Ps1), ( memberchk(const, Qs) -> K = const ; K = none ), C = B ; cpp_direct_bases(B, As), member(A, As), atom(A), cpp_override_near(A, M, Ps, K, L, C) ).
 cpp_base_key(B0, B) :- ( catch(cpp_class_item_name(B0, B1), _, fail) -> B = B1 ; B = B0 ).
 %% ... a base's virtual of the name is in its table or in a table of a base of it, a secondary and a virtual base's among them
 %% (1.6.77, mended after its chain: `int c() override' in `struct D : virtual V' over `struct V : P, Q', Q's `c', was refused

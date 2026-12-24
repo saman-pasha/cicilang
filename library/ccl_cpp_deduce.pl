@@ -740,6 +740,10 @@ cpp_deduced_differ(Bound, AT) :-
     catch(( cpp_deduced_form(Bound, B1), cpp_deduced_form(AT, A1), B1 \== A1,
             ( cpp_class_of_type(B1, _) ; cpp_class_of_type(A1, _) ),
             \+ cpp_same_type(B1, A1) ), _, fail), !.
+%% ... AND TWO NUMBERS' TYPES, OR A NUMBER'S AND A POINTER'S, IN A CALL OF THE PROGRAM'S (1.6.214; [temp.deduct.type]/2): `s + 1' over a std::string deduced `_CharT' as char and as int, and
+%% was built, the 1 a char
+cpp_deduced_differ(Bound, AT) :- nb_getval('$cpp_in_lib', no), catch(( cpp_deduced_form(Bound, B1), cpp_deduced_form(AT, A1), cpp_deduced_kind(B1, KB), cpp_deduced_kind(A1, KA) ), _, fail), KB \== KA, !.
+cpp_deduced_kind(T, K) :- once(ccl_resolve_type(T, R)), ( R = ptr(_, _) -> K = pointer ; R = base(_, S), \+ ( member(X, S), compound(X) ), ccl_is_arith(R), ir_type_text(base([], S), K) ).
 cpp_deduced_form(T, T2) :- T \== unknown, ccl_unref(T, T1), cpp_decayed(T1, T2), \+ cpp_raw_type(T2).
 %% ... AND A FUNCTION TYPE DECAYS TO A POINTER TO FUNCTION ([conv.func], as an array does to a pointer to its
 %% element): `std::function<int(int)> f = twice' hands `twice' to `function(_Fp)', whose _Fp is `int (*)(int)' --

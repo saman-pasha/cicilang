@@ -2726,6 +2726,7 @@ dr_value_text(static_const, ['static member function cannot have ''const'' quali
 dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
 dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructor or conversion function']).
 dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
+dr_value_text(reference_unbound(N), ['declaration of reference variable \'', N, '\' requires an initializer']) :- atom(N), !.   % (1.6.214)
 dr_value_text(override_hides, ['non-virtual member function marked ''override'' hides virtual member function']).
 dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).

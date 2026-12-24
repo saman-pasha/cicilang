@@ -455,6 +455,7 @@ cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp
 cpp_paren_value_fault(F, W) :- cpp_value_called_type(F, T), ( catch(once(ccl_resolve_type(T, arr(_, _))), _, fail) -> W = array_value_init ; cpp_default_ctor_fault(T, paren, W) ).
 cpp_value_called_type(id(N), base([], [typedef(N)])) :- atom(N), \+ cpp_local(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(cpp_class_l(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % a plain struct's or union's tag, which C++ names as its type
 cpp_value_called_type(F, base([], [typedef(F)])) :- ( F = scoped(P, N), is_list(P), atom(N) ; F = tmpl(N, _), atom(N), catch(( cpp_class_template(N, _, Item), cpp_template_class_def(Item) ), _, fail) ), cpp_object_class(base([], [typedef(F)]), _, _, _), !.   % ... a class by its qualified name or its template-id (1.6.65): `n::P()', `B<int>()'
+cpp_assignable(A) :- nb_getval('$cpp_in_lib', no), compound(A), functor(A, F, N), memberchk(F/N, [int/1, uint/1, long/1, ulong/1, float/1, chr/1, bool/1, bin/3, neg/1, pos/1, bitnot/1, not/1, postinc/1, postdec/1, sizeof/1, sizeof_type/1, addr/1]), !, cpp_refuse_prog(not_assignable).   % an operator's value and a literal (1.6.214): `5 = 1;' was `not lowered yet: lvalue(int(5))'
 cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W) -> cpp_refuse_stmt(W) ; true ).
 cpp_complit_addr_words(T, W) :- once(ccl_resolve_type(T, R)),
     (   ( R = arr(_, _) ; cpp_record_type(R) ) -> ( cpp_written_tag(T) -> ck_c_type_text(T, B) ; ir_type_aka(T, B) ), W = address_of_temporary(B)
@@ -2416,6 +2417,14 @@ cpp_found_type_misfit(C, M, Name, As, Obj, W) :- nb_getval('$cpp_in_lib', no), a
     catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_arg_misfit_words(Ps, As, W0), length(As, K),
     findall(Ps1-V1, ( cpp_class_method(C, M, _, _, Ps1, V1), cpp_count_takes(Ps1, V1, K) ), L), \+ ( member(Ps2-_, L), \+ cpp_arg_misfit_words(Ps2, As, _) ),
     ( L = [_, _|_] -> ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ; W = W0 ).
+%% ... A LIBRARY CLASS'S MEMBER TOO (1.6.214), where a pointer stands for a number's parameter of the member that the call found, or a number for a pointer's: `v.push_back("a")'
+%% over a std::vector<int> was built, the text's address an int
+cpp_found_type_misfit(C, M, Name, As, yes, no_matching_member(M)) :- nb_getval('$cpp_in_lib', no), atom(M), atom(C), cpp_lib_class(C), cpp_lib_misfit(Name, As), nb_setval('$ir_fail_note', gnotes([])).   % (no note of the library's candidates)
+cpp_lib_misfit(Name, As) :- catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), nth0(I, As, A), nonvar(A), nth0(I, Ps, P), cpp_lib_misfit_one(P, A), !.
+cpp_lib_misfit_one(P, A) :- cpp_param_type_of(P, PT0), catch(( ccl_unref(PT0, PT), once(ccl_resolve_type(PT, RT)), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)) ), _, fail),
+    (   ( ccl_is_integer(RT) ; ccl_is_float(RT) ), \+ ir_bool_type(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ) -> true
+    ;   RT = ptr(_, _), ( ccl_is_integer(RA) ; ccl_is_float(RA) ), \+ cpp_null_constant_arg(A) ).
+cpp_null_constant_arg(A) :- ( A == nullptr -> true ; catch(ccl_const_eval(A, V), _, fail), V == 0 ), !.
 %% ... AND WHERE IT FOUND NONE, the class's own members of the name: one is its count's words where the count does not take the
 %% call (1.6.26's, `too many arguments to function call, expected single argument 'p', have 2 arguments'), else its argument's
 cpp_member_type_misfit(C, M, As, Obj, W) :- nb_getval('$cpp_in_lib', no), atom(M), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, M, _, _), _, fail),
@@ -3213,7 +3222,8 @@ cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
-    ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
+    ->  ( nb_getval('$cpp_in_lib', no), cpp_lib_class(C), cpp_lib_misfit(Name, Args), cpp_plain_operand_text(A, AT, _) -> ( Op == '[]' -> cpp_refuse_stmt(no_viable_subscript(AT)) ; cpp_builtin_op_words(Op, A, Args, MW) -> cpp_refuse_stmt(MW) ; true ) ; true ),   % `m["a"]' over a std::map<int, int> (1.6.214)
+        cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
         (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
@@ -3265,6 +3275,7 @@ cpp_assign_op(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=
 %% ... AND OVER A CLASS OF THE PROGRAM'S (1.6.214): `-k', `~k', `*k', `k++' and `k + 1' that no operator of the class, no free one and no conversion takes were
 %% `not lowered yet: no_operator(-)', and `!k' built
 cpp_plain_operand_text(X, Text, record) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, C), \+ cpp_lib_class(C), \+ sub_atom(C, 0, _, _, 'lambda.'), catch(dr_class_spelled(C, Text), _, fail), atom(Text), !.
+cpp_plain_operand_text(X, Text, record) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, C), cpp_lib_class(C), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), ir_unqual(T1, T), ir_type_aka(T, Text) ), _, fail), atom(Text), !.   % a library class's too
 cpp_plain_operand_text(X, Text, K) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ catch(cpp_class_of_type(T, _), _, fail),
     catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> K = record ; K = scalar ),
     ( K == record, catch(ir_type_aka(T, Text), _, fail), atom(Text) -> true ; catch(ir_type_text(T, Text), _, fail) ).   % ... a record's with its typedef's `(aka 'struct pt')' (1.6.196)
