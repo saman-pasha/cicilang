@@ -4823,7 +4823,8 @@ dr_lit_mag_type(ldbl(double), 'long double', '1.7976931348623157E+308', '4.94065
 %% the line of a declaration's I-th parameter, by the first `Name (' at or after the declaration's line in its file: the
 %% parameter's name where it has one -- the declaration's own, the one the call's type gives where it stands there, else the last
 %% name before `[' or the segment's end --, else its first token
-dr_param_line(F, N, DL, I, PN, PL, PN1) :- dr_file_tokens(F, Ts), append(_, [tok(id, N, L1), tok(p, '(', _)|Rest], Ts), integer(L1), L1 >= DL, !,
+dr_param_line(F, N0, DL, I, PN, PL, PN1) :- ( ccl_lang(c), nb_current('$ccl_ovl', Os), member(o(N, N0, _), Os) -> true ; N = N0 ), dr_file_tokens(F, Ts),   % clang's overloadable by its name (1.6.214)
+    append(_, [tok(id, N, L1), tok(p, '(', _)|Rest], Ts), integer(L1), L1 >= DL, !,
     dr_param_segs(Rest, 0, [], [], Segs), nth0(I, Segs, Seg), Seg = [tok(_, _, L0)|_],
     (   atom(PN), member(tok(id, PN, L2), Seg) -> PL = L2, PN1 = PN
     ;   Seg = [_, _|_], findall(X-LX, ( append(_, [tok(id, X, LX)|After], Seg), ( After == [] ; After = [tok(p, '[', _)|_] ) ), Ns), last(Ns, PN1-PL) -> true

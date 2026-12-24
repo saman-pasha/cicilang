@@ -87,6 +87,7 @@ hasattr|w|has2.cpp
 hasattr|r|has2.cpp
 overload|w|overl4.c
 overload|r|overl5.c
+overload|w|overl6.c
 addrspace|r|space5.c
 attrsubj|w|subj13.c
 attrsubj|w|subj14.cpp
@@ -261,3 +262,7 @@ conststr|r|conststr2.cpp
 conststr|w|conststr3.cpp
 constaddr|r|constaddr1.cpp
 constaddr|r|constaddr2.cpp
+overload|w|overl7.c
+macnote|w|macnote5.c
+macnote|w|macnote6.c
+libdecl|w|libdecl8.c|-std=c17
