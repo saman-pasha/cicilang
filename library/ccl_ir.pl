@@ -10455,8 +10455,9 @@ ir_dep_refused_call(F, I) :- ir_fn_result_quals(F, Q), memberchk(unavailable(_, 
 ir_dep_vars([], _, _, _).
 ir_dep_vars([var(N, T, Init)|Vs], Base, First, Mode) :-
     (   ir_dep_own(N, T) -> true
-    ;   ( ir_dep_any -> ir_dep_params(T), ( First == first -> ir_dep_base(Base, typedefs) ; true ), ir_dep_base(Base, tags), ir_dep_base(Base, defined) ; true ),
-        ( Mode == init -> ir_dep_expr(Init) ; true ),
+    ;   ( First == first, Mode == init, nb_current('$ir_fn', file) -> Late = yes ; Late = no ),   % a file's object says its type once its initializer is read, `Td a = sizeof(Td2);' Td2 first (1.6.214)
+        ( ir_dep_any -> ir_dep_params(T), ( First == first, Late == no -> ir_dep_base(Base, typedefs) ; true ), ir_dep_base(Base, tags), ir_dep_base(Base, defined) ; true ),
+        ( Mode == init -> ir_dep_expr(Init) ; true ), ( Late == yes, ir_dep_any -> ir_dep_base(Base, typedefs) ; true ),
         ( Mode == init -> ir_dep_init(T, Init, [n(N)]) ; true ) ),   % a list's members after its values, as clang says them; a local's after its lowering (ir_dep_inits/1)
     ir_dep_vars(Vs, Base, rest, Mode).
 ir_dep_own(N, T) :- ( nonvar(T), ccl_gattr_of(T, deprecated(_, _)) -> true ; atom(N), nb_current('$ir_fn', file), ir_name_index(N, deprecated(_, _)) ).

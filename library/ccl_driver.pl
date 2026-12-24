@@ -3794,12 +3794,16 @@ dr_dt_ends([T|Ts], I, I0, D, E) :- I1 is I + 1, ( I =< I0 -> dr_dt_ends(Ts, I1, 
 dr_deprecated_place(F, Ws0, Ws) :- member(w(W0, _, _), Ws0), ( W0 = deprecated(_, _, _) ; W0 = fold_lead(_, W1), nonvar(W1), W1 = deprecated(_, _, _) ; W0 = fold_now(W1, _), nonvar(W1), W1 = deprecated(_, _, _) ), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs1), ( ccl_lang(c), nb_current('$dr_dep_pos', Ps0) -> reverse(Ps0, Ps), dr_dep_runs(Rs1, Ps, Rs2), dr_dep_aligned(Rs2, F, Rs) ; Rs = Rs1 ), reverse(Rs, Ws).
 dr_deprecated_place(_, Ws0, Ws) :- ( memberchk(w(dep_other(_), _, _), Ws0) -> findall(W, ( member(W, Ws0), W \= w(dep_other(_), _, _) ), Ws) ; Ws = Ws0 ).
 %% ... C'S NAMES OF ONE STATEMENT IN THE ORDER THAT THEY ARE WRITTEN (1.6.214): clang says each where it parses the name, `old = new1;' old's first, and the lowering
-%% meets an assignment's right operand before its left one, `*p = q' and `a[i] = f(j)' too
+%% meets an assignment's right operand before its left one, `*p = q' and `a[i] = f(j)' too. A declaration at file scope keeps the lowering's order (1.6.214), a
+%% parameter's type before the result's and an initializer's before the object's, `Td g(Td2 x);' and `Td a = sizeof(Td2);', which clang says once the declarator is read
 dr_dep_runs([], _, []).
-dr_dep_runs([W|Ws], Ps0, Out) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St, I), Ps0, Ps1), !, dr_dep_run(Ws, St, Ps1, Ps2, Ks, Rest), keysort([I-W|Ks], Ks1), findall(X, member(_-X, Ks1), Xs), dr_dep_runs(Rest, Ps2, Out1), append(Xs, Out1, Out).
+dr_dep_runs([W|Ws], Ps0, Out) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St, I), Ps0, Ps1), !, dr_dep_run(Ws, St, Ps1, Ps2, Ks0, Rest), dr_dep_opens(St, Op), findall(J-X, ( member(I1-X, [I-W|Ks0]), ( I1 < Op -> J = 0 ; J = I1 ) ), Ks), keysort(Ks, Ks1), findall(X, member(_-X, Ks1), Xs), dr_dep_runs(Rest, Ps2, Out1), append(Xs, Out1, Out).
 dr_dep_runs([W|Ws], Ps, [W|Out]) :- dr_dep_runs(Ws, Ps, Out).
 dr_dep_run([W|Ws], St, Ps0, Ps, [I-W|Ks], Rest) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St1, I), Ps0, Ps1), St1 == St, !, dr_dep_run(Ws, St, Ps1, Ps, Ks, Rest).
 dr_dep_run(Ws, _, Ps, Ps, [], Ws).
+%% ... the place of the brace that opens a function's body in a declaration of file scope, past its end where it has none, 0 for a body's statement
+dr_dep_opens(s(F, L), Op) :- dr_tok_file(F, Ts), \+ ( append(_, [tok(p, ')', _), tok(p, '{', Lo)|R], Ts), Lo < L, dr_span_close(R, 1, Lc, _), L =< Lc ), !, dr_dep_stmt(F, L, Span), ( catch(dr_xtoks(Span, [], Xs), _, fail) -> true ; Xs = Span ), ( append(Pre, [tok(p, ')', _), tok(p, '{', _)|_], Xs) -> length(Pre, Op) ; length(Xs, N), Op is N + 1 ).
+dr_dep_opens(_, 0).
 %% ... and `_Alignof(old)' says its operand's names before its own word (1.6.214): clang's word is the whole operator's
 dr_dep_aligned([W|Ws0], F0, Out) :- W = w(alignof_gnu(J, Tot, Form), P, L), integer(J), Ws0 = [w(D, _, _)|_], functor(D, deprecated, 4), !, ( P == none -> F = F0 ; F = P ),
     ( catch(dr_sizeof_names(F, L, J, Tot, Form, Ns), _, fail) -> true ; Ns = [] ), dr_dep_leading(Ws0, Ns, Ds, Ws1), dr_dep_aligned(Ws1, F0, Out1), append(Ds, [W|Out1], Out).
