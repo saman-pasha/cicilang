@@ -1789,6 +1789,7 @@ cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_value
 cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), cpp_fn_twin(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % a function before a template of the same parameters
+cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_std_unseen(F, As), cpp_fn_best(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % the program's own function beside std's template of its name, which no using and no argument brings (1.6.214)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !,
     nb_setval('$cpp_fn_refusal', none),
     (   catch(cpp_instantiate_function(F, [], As, Name), error(not_lowered(W), H), ( nb_setval('$cpp_fn_refusal', W), nb_setval('$cpp_fn_refusal_at', H), nb_setval('$cpp_fn_refusal_of', F), fail ))
@@ -2750,6 +2751,10 @@ cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ catch(cpp_temp
     \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ), !.
 %% ... AND WHERE THE BARE NAME HAS A TEMPLATE TOO, THE TWO SETS ARE RANKED AS ONE (1.6.214; [over.match.best]/2.5): `gen(p)' of an `N::P' beside the file's
 %% `template <class T> int gen(T *)' was `no matching function', and N's `f(const Box<T> &)' lost to the file's `f(const T &)', with no word
+%% A TEMPLATE OF std THAT THE CALL DOES NOT SEE ([basic.lookup.unqual], [basic.lookup.argdep]; 1.6.214): `apply([](int k) { return k; }, 4)' over the program's `int
+%% apply(int (*)(int), int)' in a file of <tuple> took std::apply, `not lowered yet: ... tuple_size_v', since the lambda is no exact match. The program's functions
+%% alone where the file writes no using and no argument is of a library's class
+cpp_std_unseen(F, As) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$ccl_prog_using', yes), once(catch(cpp_template(F, _, _), _, fail)), cpp_lib_origin(F, yes), cpp_fn_of_program(F), \+ ( member(A, As), catch(cpp_class_of_type_of(A, C), _, fail), cpp_lib_class(C) ).
 cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ \+ catch(cpp_template(F, _, _), _, fail), \+ cpp_lib_origin(F, yes), length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, F, K0), K0 \== F, \+ \+ catch(cpp_template(K0, _, _), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],
     \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ),
