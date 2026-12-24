@@ -1299,6 +1299,7 @@ pp_text_builtin(N) :- memberchk(N, ['__has_cpp_attribute', '__has_c_attribute', 
 %% ... A FILE THAT -include OR -imacros NAMES BY A RELATIVE PATH IS `./' AND THAT PATH (1.6.193; clang's), and a header that it finds beside
 %% it by that directory: `-include sub/w.h' gives `./sub/w.h', where its absolute path, by which it is read, was the answer
 pp_file_shown(F0, F) :- nb_current('$ccl_pre_display', PDs), PDs = [_|_], atom(F0), pp_file_shown_(PDs, F0, F), !.
+pp_file_shown(F0, F) :- ccl_lang(cpp), dr_dep_libcxx(F0, F), !.   % libc++'s own header as clang++ finds it, through the directory of its binary (1.6.214): the assertion of libc++ 18 to 22 prints it
 pp_file_shown(F, F).
 pp_file_shown_(PDs, F0, F) :- memberchk(F0-F, PDs), !.
 pp_file_shown_(PDs, F0, F) :- member(A-D, PDs), pp_dir_part(A, AD), atom_concat(AD, R, F0), \+ ( ccl_user_dirs(Us), member(U, Us), atom(U), atom_concat(U, '/', AD) ), !, pp_dir_part(D, DD), atom_concat(DD, R, F).

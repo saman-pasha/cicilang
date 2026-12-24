@@ -8415,6 +8415,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   library's: a name that the path holds anywhere is not asked there, an `#include_next`'s neither. It is found by its place
   with no clang run, -nostdinc and -nobuiltininc leave it out, and one that is not there changes nothing. Fixture topic
   `resdir`. (1.6.214)
+- CLANG'S INTRINSICS HEADERS ARE READ AS FAR AS THE PROGRAM NAMES THEM (1.6.214; `ccl_need_tokens/2`, `ccl_intrin_path/1`): a header of
+  clang's resource directory, and a library header whose run pulled one, is flattened by one run and never read raw nor its inner
+  headers apart -- <ia32intrin.h> alone is an `#error` by its guard, and <x86intrin.h> had lost `__rdtsc` --, and of its tokens each
+  `static` or `inline` function whose name nothing asks is left out before the parse: what the program's files name (the file, its own
+  headers, -include's files, -D's texts), what a macro of the header that they name holds, what the declarations and the functions kept
+  hold, and a name that `##` makes of the program's words. <immintrin.h>, 1.7 MB once preprocessed, took minutes and passed the memory
+  cap; it takes 9 s of a processor, six of them the preprocessor's. The read is the compiled file's: the process keeps it for that file
+  alone (`ccl_lazy_forget/0`), the store and the C++ summaries never. Fixture topics `ia` and `neon`. (1.6.214)
 
 ## Classes
 
@@ -23786,6 +23794,25 @@ in the first topic (The ccllib gate).
   release, `__sync_synchronize` a fence; `__sync_val_compare_and_swap` and `__sync_bool_compare_and_swap` are one
   `cmpxchg`, the old value or whether it held the expected one. Each answers its pointer's element type, the boolean one
   a bool. Each was `call to undeclared function`. `gnusync.c`, `syncnand.c`. (1.6.84, 1.6.88)
+- CLANG'S BUILTINS OF THE MACHINE BY A TABLE (1.6.214; library/ccl_tbuiltin.pl over library/ccl_ia32.pl, ccl_ia32x.pl and ccl_neon.pl,
+  written by `module/gen-tbuiltins.pl`): each `__builtin_ia32_*` and `_mm_pause`'s kin on x86-64, each `__builtin_neon_*` and
+  `__builtin_arm_*` on aarch64 is a row of its prototype, the target features that it needs, the values that its constant arguments
+  take and the LLVM IR that clang writes for it, as clang itself answered for every such value: a line with `%aI` for an operand, `%tJ`
+  for a value and `{C,B,W,...}` for a number that the bits of the constants give, so that 256 shuffles are one line. No instruction has
+  a rule of its own (`ir_tb_call/5`). An argument that is no constant is clang's `argument to 'B' must be a constant integer`, one that
+  the instruction does not take `argument value N is outside the valid range [Lo, Hi] [-Wargument-outside-range]`. A table is loaded at
+  a run's first name of it. Fixture topics `ia`, `iaconst`, `neon`; under qemu NEON's program prints as clang's. (1.6.214)
+- THE FEATURES THAT A CALL NEEDS (1.6.214; clang's CodeGenFunction::checkTargetFeatures and x86-64's checkFunctionCallABI;
+  `ir_tb_needs/2`, `ir_target_call/4`): a builtin whose features the function has not, the build's flags with its own `target`
+  attribute's, is `'B' needs target feature avx2`; a call of an `always_inline` function with a target attribute from one that lacks a
+  feature of it `always_inline function 'F' requires target feature 'avx2', but would be inlined into function 'G' that is compiled
+  without support for 'avx2'`; and a vector wider than 128 bits handed or returned where the caller or the callee alone has AVX is an
+  error, `AVX vector argument of type 'T' without 'avx' enabled changes the ABI`, and where neither has and the callee is seen
+  elsewhere the warning [-Wpsabi]. The first function with a feature's error is the last whose errors of this kind are said, as
+  clang's code generation stops there; an ABI word stops nothing. Fixture topic `iafeat`. (1.6.214)
+- THREE BUILTINS THAT CLANG'S HEADERS ARE WRITTEN WITH (1.6.214): `__builtin_nondeterministic_value(x)` is LLVM's `freeze` of a poison of
+  x's type, which is not evaluated; `__builtin_nontemporal_store` and `_load` a store and a load under `!nontemporal`; a saturating sum
+  of vectors is named by its lanes, `llvm.sadd.sat.v8i16`; and <arm_neon.h>'s `neon_vector_type(N)` is N elements.
 - CLANG'S CPU BUILTINS (1.6.96; clang's CGBuiltin, `EmitX86CpuInit`, `EmitX86CpuSupports`, `EmitX86CpuIs`,
   `EmitAArch64CpuSupports`; lowering 260; `ir_cpu_supports/3`, `ir_cpu_is_value/2`): on x86-64 `__builtin_cpu_init()`
   calls `__cpu_indicator_init`; `__builtin_cpu_supports("F")` is a bit of `__cpu_model`'s fourth word or of a word of
@@ -24849,6 +24876,18 @@ in the first topic (The ccllib gate).
   `ir_asm_tpl/3`): `xchg{q|} {%%|}rbx` in an asm with operands is LLVM's `$(q$|$)`, AT&T's spelling the one that is
   assembled, and `%{` a brace; the braces went to the assembler as written, `unknown token in expression', so <cpuid.h> did
   not build. Fixture topic `resdir`. (1.6.214)
+
+- THE WARNINGS THAT CLANG KEEPS OFF UNTIL A FLAG ASKS (1.6.214; library/ccl_wextra.pl, C's alone; `wx_on/1`: the last flag that covers the
+  group, -Wall, -Wextra, -Wunused, -Weverything or its own, over an ignored start), each by clang's Sema's own rule, in its order and at
+  the name's own line: a variable that nothing names, `unused variable 'x'`, or that only assignments thrown away name, `variable 'x'
+  set but not used`, where its block ends; a label that no goto names, a parameter unused or only assigned at the function's end; a
+  static function, variable or constant that nothing uses, a function that only its own body or an operand that is not evaluated names
+  (`is not needed and will not be emitted`), a static variable only assigned, and a block's typedef at the unit's end; `comparison of
+  integers of different signs: 'int' and 'unsigned int'`, by the range of the signed operand (`wx_range/2`, clang's GetExprRange) and
+  held to the function's end; `missing field 'y' initializer` at the list's closing brace and `suggest braces around initialization of
+  subobject`; `x = x`; and an index of type char. A declaration whose lines hold `unused`, `maybe_unused` or `used`, a macro's too, says
+  none (`wx_note_attrs/1`), and such a file is not kept in the store. A list whose braces a macro writes, a compound literal's list and
+  C++ say none of these yet. Fixture topics `wunused`, `wsign`, `winit`, `wself`. (1.6.214)
 
 ## Time and memory
 
@@ -27587,11 +27626,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   each later new and delete of the unit -- are not said, the run stopping at the first;
   the words where `<new>` is read, `std::size_t` and `std::align_val_t`, are taken from libc++'s guard and held by no check, as
   no Darwin SDK is on the gates' box.
-- THE INTRINSICS HEADERS (found by 1.6.165's probes): `<immintrin.h>`, `<arm_neon.h>` and their kin, clang's own, are found in its
-  resource directory since 1.6.214, and their 40,000 to 100,000 lines are read whole, 11 s and more of a cold read. The intrinsics
-  that clang writes with vector operators and `__builtin_shufflevector` build and run as clang's -- `_mm_add_epi32`, `_mm_mul_ps`,
-  `_mm_cmpeq_epi8`, `_mm_shuffle_epi32`, `_mm_sad_epu8` --; one that clang writes over an x86 builtin, `_mm_max_ps`'s
-  `__builtin_ia32_maxps`, is `use of unknown builtin`, as no `__builtin_ia32_*` is lowered.
+- THE INTRINSICS HEADERS, WHAT 1.6.214 LEAVES: 21 of x86-64's builtins -- AMX's tile products, the key locker's, `extrqi`, `insertqi`, FP16's
+  512 bit comparison and the flags register's -- and 20 of aarch64's have no row (`module/gen-tbuiltins.pl` names each and why), and a
+  call of one is `use of unknown builtin`; <arm_sve.h> and <arm_sme.h>, whose types no size has, are not read; a feature that an
+  aarch64 builtin needs and the build has not is LLVM's word, not clang's; the note of clang's own macro that writes a builtin in error
+  is not said; and C++'s symbol of a NEON vector's type is the GNU vector's, not `11__Int8x16_t`.
 - ARM64E'S POINTER AUTHENTICATION (found by 1.6.164's probes): an `arm64e` triple's object signs its return addresses and its
   pointers to functions, and clang predefines `__PTRAUTH__`, `__PTRAUTH_INTRINSICS__` and `__arm64e__` for it; this compiler's
   object signs none (the macros are predefined since 1.6.176).

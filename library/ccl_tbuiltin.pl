@@ -37,7 +37,10 @@ ir_tb_call(B, tb(R, Ps, F, Cs, Bs), Args, V, T) :-
     ccl_tb_ctypes(Ps, Ts), ccl_tb_params(Ts, Fps), ir_arg_count(callee(B), Fps, false, Args),
     ir_tb_consts(Cs, Args, B, 0, 0, Key), ir_tb_args(Args, Ts, Cs, 0, Vs),
     ( member(b(Ns, Ls), Bs), ccl_tb_in(Key, Ns) -> true ; ir_fail(builtin_const_arg(B)) ),
-    ccl_tb_ctype(R, T), ir_tb_needs(B, F), ir_tb_lines(Ls, Key, Vs, [], Vr), ( R == void -> V = 0 ; ir_type(T, TL), atom_concat(TL, ' ', TP), atom_concat(TP, V, Vr) ).
+    ccl_tb_ctype(R, T), ir_tb_needs(B, F), ir_tb_lines(Ls, Key, Vs, [], Vr), ( R == void -> V = 0 ; ir_type(T, TL), ir_tb_result(Vr, TL, V) ).
+%% ... the result, whose LLVM type NEON's `_v' builtins have by their type code and not by their C type
+ir_tb_result(Vr, TL, V) :- atom_concat(TL, ' ', TP), atom_concat(TP, V, Vr), !.
+ir_tb_result(Vr, TL, V) :- atomic_list_concat(Ws, ' ', Vr), append(Ts, [V0], Ws), !, atomic_list_concat(Ts, ' ', T0), ir_fresh(V), ir_ins([V, ' = bitcast ', T0, ' ', V0, ' to ', TL]).
 ccl_tb_ctypes([], []).
 ccl_tb_ctypes([P|Ps], [T|Ts]) :- ccl_tb_ctype(P, T), ccl_tb_ctypes(Ps, Ts).
 ccl_tb_params([], []).
