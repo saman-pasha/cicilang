@@ -1,0 +1,22 @@
+#define ONE 1
+enum { E1 = 1, E9 = 9 };
+int (*p)(const char *, ...) __attribute__((format(printf, 1)));
+int f1(const char *, ...) __attribute__((format(printf, 1)));
+int f2(const char *, ...) __attribute__((format(printf, ONE, E9)));
+int f3(const char *, ...) __attribute__((format(prinft, 1, 2)));
+int f4(const char *, ...) __attribute__((format(printf, E1, 2)));
+int x1 __attribute__((format(printf, 1)));
+int f5(int a) __attribute__((regparm(E9)));
+int f6(int a) __attribute__((regparm(ONE + 8)));
+void *f7(int a) __attribute__((alloc_size(E9)));
+void *f8(int a) __attribute__((alloc_size(sizeof(int))));
+void f9(void *a) __attribute__((nonnull(E9)));
+int *f10(int a) __attribute__((assume_aligned(E9)));
+int *f11(int a) __attribute__((assume_aligned(ONE + 2)));
+int f12(int a) __attribute__((visibility(ONE)));
+int f13(int a) __attribute__((visibility(hidden)));
+int f14(int a) __attribute__((section(ONE)));
+int y2 __attribute__((address_space(E1 - 2)));
+int f15(int a) __attribute__((sentinel(E1 - 2)));
+int f16(int a) __attribute__((deprecated(ONE)));
+int f17(int a) __attribute__((tls_model(ONE)));

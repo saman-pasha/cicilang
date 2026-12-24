@@ -183,11 +183,11 @@ cpp_type_spelled(T, S) :- ( catch(ir_type_text(T, S0), _, fail), atom(S0) -> S =
 %% refused, as clang++ -fno-rtti refuses them (`use of typeid requires -frtti'); a cast to a base and `dynamic_cast<void
 %% *>' need none. A header's code is refused alike: libc++'s no-RTTI configuration guards its own typeids, and leaves
 %% `std::dynamic_pointer_cast' unguarded, which clang++ -fno-rtti refuses where a program calls it
-cpp_rtti_needed(What) :- ( nb_current('$ccl_rtti', no) -> cpp_refuse(0, What) ; true ).
+cpp_rtti_needed(What) :- ( nb_current('$ccl_rtti', no) -> cpp_refuse_stmt(What) ; true ).
 %% -fno-exceptions (0.193): the program's own `throw' and `try' are refused, as clang++ -fno-exceptions refuses them
 %% (`cannot use 'throw' with exceptions disabled'); libc++'s no-exceptions configuration guards its own, and the
 %% desugaring's terminate guard of a noexcept function (cpp_nx_wrap) is none of the program's
-cpp_eh_needed(What) :- ( nb_current('$ccl_exceptions', no), nb_getval('$cpp_in_lib', no) -> cpp_refuse(0, What) ; true ).
+cpp_eh_needed(What) :- ( nb_current('$ccl_exceptions', no), nb_getval('$cpp_in_lib', no) -> cpp_refuse_stmt(What) ; true ).
 
 %% the store of the table's address, first thing after the base was constructed
 cpp_vptr_store(L, C, [expr(L, assign('=', arrow(this, '$vptr'), cast(ptr([], base([], [struct(VT, none)])), addr(member(id(Table), '$vt')))))|Secs]) :-
@@ -356,7 +356,7 @@ cpp_vtt_type(ptr([], ptr([], base([const], [void])))).
 %% the parameters of a constructor or a destructor: a base variant's take its part of the VTT after `this'
 cpp_vtt_params(C, [This|Ps], Out) :- ( cpp_nv_body(C) -> cpp_vtt_type(T), Out = [This, param(T, '$vtt')|Ps] ; Out = [This|Ps] ).
 %% the polymorphic virtual bases of X, in X's order; X's base-variant bases, the first one's slot `$base'
-cpp_vtt_vbs(X, Vs) :- cpp_vbases_of(X, Vs0), cpp_first_each(Vs0, Vs1), findall(V, ( member(V, Vs1), cpp_polymorphic(V), \+ cpp_empty_class(V) ), Vs).
+cpp_vtt_vbs(X, Vs) :- cpp_vbases_of(X, Vs0), cpp_first_each(Vs0, Vs1), findall(V, ( member(V, Vs1), cpp_data_member(V, '$vptr', _), \+ cpp_empty_class(V) ), Vs).   % ... with a table pointer, whether a virtual function or a virtual base gives it (1.6.196): the VTT named a construction table that nothing made, `undeclared('E.ctvtable$vp$vb')'
 cpp_vtt_children(X, Cs) :- cpp_class_l(X, cls(B, _, _, _, _)), ( B \== none, '$cpp_nv_base'(X, B), \+ '$cpp_vbase'(X) -> C0 = [B-'$base'] ; C0 = [] ),
     findall(E-S, ( '$cpp_base_slot'(X, E, S), '$cpp_nv_base'(X, E) ), C1), append(C0, C1, Cs).
 %% THE SECONDARY VIRTUAL POINTERS OF X (1.6.151; the Itanium ABI 2.6.2, clang's VTTBuilder::LayoutSecondaryVirtualPointers): a
@@ -535,7 +535,8 @@ cpp_primary_vbase(N, V) :- cpp_class_l(N, cls(B, _, _, _, _)), B \== none, \+ '$
 %% where a class lays a virtual base V, statically: through its first base, or a later base embedded whole (never a `.nv' one)
 cpp_vbase_loc(C, V, H) :- '$cpp_vb_claim'(C, V, H), !.   % a virtual base a base sub-object takes as its primary lies at that sub-object (0.174)
 cpp_vbase_loc(C, V, []) :- '$cpp_vprim'(C, V), !.        % ... and a class's own nearly empty primary virtual base at the class's own address
-cpp_vbase_loc(C, V, []) :- '$cpp_vprim'(C, P), cpp_vbases_of(P, PVs), memberchk(V, PVs), cpp_vbase_loc(P, V, PH), PH == [], !.   % ... and the virtual bases inside it, at its own address (0.175; cpp_vprim_inside/1) -- the others the class holds (0.178)
+cpp_vbase_loc(C, V, []) :- '$cpp_vb_self'(C, V), !.      % ... and one that a base at that address takes as its own primary (cpp_note_claims/1; 1.6.196)
+cpp_vbase_loc(C, V, []) :- '$cpp_vprim'(C, P), \+ '$cpp_vb_holder'(C, V), cpp_vbases_of(P, PVs), memberchk(V, PVs), !.   % ... and the virtual bases inside it, at its own address (0.175; cpp_vprim_inside/1) -- the others the class holds (0.178)
 cpp_vbase_loc(C, V, [N]) :- '$cpp_vb_holder'(C, V), !, cpp_vb_name(C, V, N).
 cpp_vbase_loc(C, V, ['$base']) :- '$cpp_vbase'(C), cpp_class_l(C, cls(V, _, _, _, _)), !.
 cpp_vbase_loc(C, V, ['$base'|H]) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, \+ cpp_empty_class(B), \+ '$cpp_nv_base'(C, B), cpp_vbase_loc(B, V, H), !.
@@ -565,7 +566,7 @@ cpp_vbase_entries([], _, _, _, []).
 cpp_vbase_entries([V|Vs], C, Off, Dyn, [E|Es]) :- cpp_vbase_entry(C, V, Off, Dyn, E), cpp_vbase_entries(Vs, C, Off, Dyn, Es).
 cpp_vbase_entry(C, vcn(T, I, M, K, SH), Off, Dyn, E) :- !, cpp_vcalln_entry(C, T, I, M, K, SH, Off, Dyn, E).   % ... and a later non-virtual base's, where its own primary chain defines the function at its place in the virtual base T (0.175)
 cpp_vbase_entry(C, vc(I, M, K), Off, Dyn, E) :- !, cpp_vcall_hops(C, I, M, K, Dyn, Hops), cpp_hops_offset(C, Hops, Off, E).   % A VCALL OFFSET (0.174): from the table's sub-object to the final overrider's -- the dynamic class's (the complete object's, or the one being built for a construction table)
-cpp_vbase_entry(C, V, Off, _, E) :- cpp_empty_class(V), \+ cpp_empty_held(C, V), !, ( Off == none -> E = int(0) ; E = neg(Off) ).   % an empty one the class holds where its member lies (0.235), below
+cpp_vbase_entry(C, V, Off, _, E) :- cpp_empty_class(V), \+ cpp_empty_held(C, V), !, ( catch('$cpp_abi_rec'(C, abi(_, _, _, _, _, _, VBs, _)), _, fail), memberchk(V-O, VBs) -> true ; O = 0 ), ( Off == none -> E = int(O) ; O =:= 0 -> E = neg(Off) ; E = bin('-', int(O), Off) ).   % at the ABI's place (1.6.196, cpp_abi_rec/2)   % an empty one the class holds where its member lies (0.235), below
 cpp_vbase_entry(C, V, Off, _, E) :- cpp_vbase_loc(C, V, Hops), !, cpp_hops_offset(C, Hops, Off, E).
 cpp_empty_held(C, V) :- '$cpp_vb_holder'(C, V), cpp_empty_class(V), \+ '$cpp_vb_claim'(C, V, _), \+ cpp_vb_at_self(C, V).
 cpp_hops_offset(_, [], Off, E) :- !, ( Off == none -> E = int(0) ; E = neg(Off) ).
@@ -635,7 +636,7 @@ cpp_dtor_body(L, C, block(Body), block(Body1)) :-
     reverse(Data, RData),
     (   '$cpp_union'(C) -> MemberDtors = []   % A UNION'S DESTRUCTOR DESTROYS NO MEMBER (0.121; [class.dtor]/16): the members share their storage, and which one is alive is the program's to say -- libc++'s `__union' writes `~__union() {}' and std::variant's own destructor destroys the active alternative; every member destroyed here freed a string twice
     ;   findall(S, ( member(member(MT, N, _), RData), cpp_member_dtor(MT, arrow(this, N), L, Ss), member(S, Ss) ), MemberDtors) ),
-    findall(G, ( '$cpp_base_slot'(C, E, Slot), findall(expr(L, call(id(EName), EArgs)), ( \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, EName0), cpp_nv_dtor(C, E, EName0, EName), EName \== '$no_dtor', cpp_vtt_pass(C, E, EName, [addr(arrow(this, Slot))], EArgs) ), G) ), ExtraDtors0),   % one group per later base, empty where it has no destructor -- or is virtual, destroyed with the held ones (0.172)
+    cpp_extra_slots(C, ESs), findall(G, ( member(E-Slot, ESs), findall(expr(L, call(id(EName), EArgs)), ( \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, EName0), cpp_nv_dtor(C, E, EName0, EName), EName \== '$no_dtor', cpp_extra_place(C, E, Slot, EPl), cpp_vtt_pass(C, E, EName, [EPl], EArgs) ), G) ), ExtraDtors0),   % one group per later base, empty where it has no destructor -- or is virtual, destroyed with the held ones (0.172)
     ( B \== none, \+ ( cpp_nv_body(C), '$cpp_vbase'(C) ), cpp_dtor(B, BName0), cpp_nv_dtor(C, B, BName0, BName), BName \== '$no_dtor' -> cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace], BArgs), FirstDtor = [expr(L, call(id(BName), BArgs))] ; FirstDtor = [] ),
     ( '$cpp_vbase'(C), '$cpp_vb_holder'(C, _) -> BaseDtor0 = [], LastDtor = FirstDtor ; BaseDtor0 = FirstDtor, LastDtor = [] ),   % a virtual first base beside later virtual bases is destroyed LAST, as it was built first (0.172)
     cpp_bases_in_order(C, BaseDtor0, ExtraDtors0, Written), reverse(Written, BasesDtors),   % the bases in the reverse of the order WRITTEN (a moved primary base among them; one call per base, so the reverse of the calls is the reverse of the bases)
