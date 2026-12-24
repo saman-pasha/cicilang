@@ -272,7 +272,7 @@ ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true
 ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(return(_, X), E0, _) :- !, ( nb_current('$ir_ret', RT), compound(RT) -> ir_rc_inc_site(returning, X, RT, E0, E) ; RT = none, E = E0 ), ir_rc_head(E, [X]),
     ( E == E0, ccl_lang(c), RT \== none, ccl_void_typed(RT), ir_inc_value(X, _), nb_getval('$ir_fn', Fn) -> ir_where(Wh), ir_rc_note(error(not_lowered(ret_value(Fn)), Wh)) ; true ).
-ir_rc_redo(igoto(_, X), E, _) :- !, ir_rc_head(E, [X]), ( E \= error(not_lowered(igoto_nolabels), _), nb_getval('$ir_addr_labels', []) -> ir_where(Wh), ir_rc_note(error(not_lowered(igoto_nolabels), Wh)) ; true ).
+ir_rc_redo(igoto(_, X), E, _) :- !, ir_rc_head(E, [X]), ( ccl_lang(c), E \= error(not_lowered(igoto_nolabels), _), nb_getval('$ir_addr_labels', []) -> ir_where(Wh), ir_rc_note(error(not_lowered(igoto_nolabels), Wh)) ; true ).
 ir_rc_redo(_, E, _) :- ir_rc_note(E).
 ir_rc_bounds(arr(B, T), init([item([], B)|Bs])) :- !, ir_rc_bounds(T, init(Bs)).
 ir_rc_bounds(_, init([])).
