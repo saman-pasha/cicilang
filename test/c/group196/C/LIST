@@ -379,3 +379,14 @@ fnspec|r|fnspec2.cpp|
 enumcall|r|enumcall1.cpp|
 enumcall|r|enumcall2.cpp|
 undefhdr|w|undefhdr1.c|
+complitw|w|complitw1.c|
+complitw|w|complitw2.c|
+complitw|w|complitw3.c|
+complitadr|r|complitadr1.c|
+complitadr|r|complitadr2.c|
+complitval|r|complitval1.c|
+complitval|w|complitval2.c|
+ginitptr|w|ginitptr1.c|
+initlive|w|initlive1.c|
+charlist|r|charlist1.c|
+charlist|r|charlist2.c|

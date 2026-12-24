@@ -4505,6 +4505,8 @@ dr_value_occs([T|Ts], D, V, Os) :- dr_tok_depth(T, D, D1), ( dr_value_tok(T, V),
 %% that holds it; an initializer's brace is the statement's own (after `=', `,', an opening bracket, `return' or a declarator's
 %% name, C++'s `P p{'). A statement that ends on its first line holds no later line, and the next statement's values are none of it
 dr_value_stmt([], _, _, _, [], []).
+dr_value_stmt([T|Ts], D, P1, P2, St, Rest) :- D =:= 0, T = tok(p, '(', _), dr_lit_before(P1, P2), dr_unseq_paren(Ts, 1, _, R), R = [tok(p, '{', _)|_], !,
+    append(Grp, R, Ts), append([T|Grp], St1, St), dr_value_stmt(R, D, tok(p, '=', 0), none, St1, Rest).
 dr_value_stmt([T|Ts], D, P1, P2, St, Rest) :-
     (   D =:= 0, T = tok(p, X, _), ( X == ';' ; X == '}' ; X == '{', \+ dr_init_brace(P1, P2) ) -> St = [], Rest = Ts
     ;   St = [T|St1], dr_tok_depth(T, D, D1), dr_value_stmt(Ts, D1, T, P1, St1, Rest) ).
@@ -4512,6 +4514,10 @@ dr_value_stmt([T|Ts], D, P1, P2, St, Rest) :-
 %% words' one: the first of them that holds a token of the value
 dr_line_stmts(Run, _, [St]) :- Run = [tok(id, M, _), tok(p, '(', _)|Ts], catch(dr_macro_body(M, Ps, _), _, fail), is_list(Ps), dr_unseq_paren(Ts, 1, _, Rest), append(St, Rest, Run), last(St, tok(_, _, LE)), ( Rest = [tok(_, _, L2)|_] -> L2 \== LE ; true ), !.   % a macro's call that is the whole declaration, `W(char c = 300;)' (1.6.196): the next line's was the same statement's
 dr_line_stmts(Run, L, [St|Sts]) :- dr_value_head(Run, Run1), dr_value_stmt(Run1, 0, none, none, St, Rest), ( Rest = [tok(_, _, L2)|_], L2 == L -> dr_line_stmts(Rest, L, Sts) ; Sts = [] ).
+%% ... A COMPOUND LITERAL'S BRACE ENDS NO STATEMENT (1.6.214): `sizeof (int){k++}' and `return (struct P){1, 2}.a' were two at the `{' after the type's
+%% `)', which a function's body and a head's have too; what stands before the type's `(' tells them
+dr_lit_before(tok(kw, K, _), _) :- memberchk(K, [return, sizeof, '_Alignof', '__alignof__', '__alignof', alignof]).
+dr_lit_before(tok(p, X, _), P2) :- \+ memberchk(X, [')', ']', '}', ';', '...']), ( X == '*' -> ( P2 = tok(p, Y, _), Y \== '*' ; P2 = tok(kw, return, _) ) ; true ), !.
 dr_value_pick(Sts, V, St) :- member(St, Sts), dr_value_occs(St, 0, V, [_|_]), !.
 dr_init_brace(tok(p, X, _), _) :- memberchk(X, ['=', ',', '(', '{', '[']), !.
 dr_init_brace(tok(kw, return, _), _) :- !.

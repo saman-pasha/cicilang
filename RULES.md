@@ -23063,7 +23063,16 @@ in the first topic (The ccllib gate).
   (int[]){3, 4};`, an array's address, one inside a struct's initializer and an array of pointers' are each
   `@.compoundliteral.K`, clang's name with the unit's count of such texts, its constant the one a global of its type
   would have, and the pointer's constant its address; they were `not lowered yet: global_init(addr(compound_lit(...)))`.
-  `test/c/run/complitglobals.c` holds them. (1.6.94)
+  An address into one is its global's with an offset (1.6.214; `ir_glval/4`): `&((int[]){1, 2, 3})[1]`, `(int[]){7, 8} + 1`,
+  `&(struct P){'x'}.a` and `(struct P){1, {2, 3}}.b` were `not lowered yet`. A BLOCK'S LITERAL IS OF AUTOMATIC STORAGE, and no static
+  local's initializer holds its address (6.6/9): `static int *p = (int[]){1};` in a function was a global of its own where clang says
+  `initializer element is not a compile-time constant`. THE VALUE OF A SCALAR LITERAL AND A MEMBER'S OF A RECORD'S ARE CONSTANTS, as
+  clang folds them (`ir_glit_fold/2`): `int x = (int){5} + 1;`, `(struct P){1, 2, {3, 4}}.in.y`, a member that no item gives zero;
+  an array literal's element is none. `test/c/run/complitglobals.c`; the lists' topics `complitadr` and `complitval`. (1.6.94, 1.6.214)
+- ... AND ITS ITEMS ARE CHECKED AND CONVERTED AS AN OBJECT'S OF ITS TYPE (1.6.214; `ir_glit_checks/1`, `ir_ginit_lits/1`): `char *p =
+  (char[]){300, 1};`, `&(struct P){300, 2.5}` in a table's item, `pa = (struct P){301, 2}` said no word of the conversions, nor of a
+  pointer for an integer, of braces and of an overridden item: the inner literal's checks before its outer one's, both before the object's
+  own items, and the conversions from the right, the list's order. Topic `complitw`. (1.6.214)
 - AN INTEGER OPERATION IN A FLOATING GLOBAL'S FOLD IS AN INTEGER OPERATION (C 6.3.1.8; 0.154): an operand whose type is an
   integer type is the integer evaluator's value of the whole operand (`ccl_const_eval/2`: its type's arithmetic, its
   wrap, its unsigned rules), exact, maybe big(_), and converted once where a floating operand meets it or the global's
@@ -23147,7 +23156,11 @@ in the first topic (The ccllib gate).
   and said by the driver after the lowering, an own header's after the include that brought it, once for warnings of one
   file; `-w` says none, and a unit whose lowering said one is not kept in the IR store, so that each build says it. A
   designator out of the bound stays an error, and C++ refuses each in clang++'s words, as before.
-  `test/c/run/excessinits.c`; the driver gate's checks of 0.302 and 0.310 hold clang's warnings now. (1.6.104)
+  ITEMS AFTER A STRING LITERAL IN THE BRACES OF AN ARRAY OF CHARACTERS are excess too (1.6.214; clang's
+  warn_excess_initializers_in_char_array_initializer; `ir_char_list/3`, `ccl_sized_by_init/3`): `char a[] = {"abc", 1};` is the literal,
+  its bound the literal's, `excess elements in char array initializer`, for an object, a member, an element and a compound literal, a wide
+  one too; it was the literal's address in a character, refused. The lists' topic `charlist`.
+  `test/c/run/excessinits.c`; the driver gate's checks of 0.302 and 0.310 hold clang's warnings now. (1.6.104, 1.6.214)
 - ... AT THE FIRST EXCESS ITEM'S LINE (1.6.157; clang's caret is the first excess item's; `ir_excess_of/3`, `ir_excess_rest_of/2`,
   `dr_excess_line/5`): the words carry the items from the excess one on in their list, `excess_at(K, d(Shape, Lit), R)` -- R of
   them, the first a braced list or a scalar, and its first literal, a number or a string --, and the driver splits each braced
@@ -23206,8 +23219,11 @@ in the first topic (The ccllib gate).
   note, outer first (1.6.117, `dr_io_pos/3`, `dr_mnote_one/1`); a count that is not the lowering's says the words at the
   declaration's line. A positional item that brace elision places is given, for the walk alone, the designators of the
   leaf that it fills (1.6.117, `ir_io_elide/3`): `{ 1, 2, 3, .p.x = 4 }` and `{ 1, 2, 3, 4, [0].y = 7 }` over records
-  said nothing; one that the walk does not place says nothing. Fixtures `initoverrides.c` and `heldplaces.c`. (1.6.115,
-  1.6.117)
+  said nothing; one that the walk does not place says nothing. EVERY OVERRIDDEN VALUE TAKES THE ZERO SINCE 1.6.214 (`ir_io_walk/5`,
+  `ir_io_live/3`), which was those with side effects alone: clang's conversion words are of the items that the list keeps, and `{ .b =
+  1.5, .a = 1, .b = 2.5 }` said the conversion of 1.5 in a block and at file scope; and a file's array takes its items by their
+  places, a designated one's conversion said (`ir_ginit_places/4`). Topic `initlive`. Fixtures `initoverrides.c` and `heldplaces.c`.
+  (1.6.115, 1.6.117, 1.6.214)
 - A POSITIONAL ITEM AFTER A DESIGNATOR OF TWO STEPS OR MORE TAKES THE PLACE AFTER THE DESIGNATED ONE AT ITS OWN DEPTH
   (1.6.115; C17 6.7.9/17; `ir_io_deep/3`, `ir_io_next/3`, `ir_io_descend/4`, `ir_io_desig/3`): `{ .x.a = 1, 2, 3 }` is
   x.a 1, x.b 2 and c 3, a scalar for an aggregate in its first scalar; the lowering put 2 in c and called 3 an excess
@@ -23700,7 +23716,8 @@ in the first topic (The ccllib gate).
   line stays there. THE STATEMENT IS ITS OWN TOKENS ALONE: from its first token to the `;` at its own depth, to a
   block's brace or to the end of the block that holds it, an initializer's brace being its own (after `=`, `,`, an
   opening bracket, `return` or a declarator's name, C++'s `P p{`), and the body of a type that the declaration defines
-  first, `struct C2 { ... } c2 = {`, no part of it; of the statements that begin on the word's line, the first that
+  first, `struct C2 { ... } c2 = {`, no part of it, nor does a compound literal's brace end it (1.6.214; `dr_lit_before/2`), as after
+  `return (int)` and `sizeof (int)`; of the statements that begin on the word's line, the first that
   holds a token of the value is the word's, `if (a) { signed char b =` over `700; }`. A first form of the search read on
   from the end of the word's line to the next `;`, so that a statement that ended on its line took the next statement's
   values: `struct S t1 = { 900, 1 };` before `struct S t2 = { 900, 2 };` said t1's word at t2's line, which eight
@@ -25190,7 +25207,10 @@ in the first topic (The ccllib gate).
   `int *ip = "x";`, `int k = "abc";`, a table's item `{ "a", 7 }` over `char *a[2]` and a record's `&d` of a double for its
   `int *`, at file scope and in a static local, were taken with no word where clang refuses each, and a pointer to const for a
   pointer to int and a char pointer of the other sign said nothing. Each item to its place's type in the list's order
-  (`ir_ginit_rec/4`), at the declaration's line. `test/c/group196/A/gp1.c` to `gp5.c`. (1.6.196)
+  (`ir_ginit_rec/4`), at the declaration's line. EACH ITEM'S ERROR IS SAID (1.6.214; `ir_rc_again/3` walks such an initializer again):
+  `struct P x = { "p", 3 };` is two, where the first alone was, and an address in an integer that does not hold it is then no
+  constant either, `initializer element is not a compile-time constant` once an object and once a compound literal, which a scalar's
+  alone had. `test/c/group196/A/gp1.c` to `gp5.c`; the lists' topic `ginitptr`. (1.6.196, 1.6.214)
 - A STATIC INITIALIZER'S CONDITIONAL AND ITS TRUTH VALUES OF FLOATING CONSTANTS ARE FOLDED (1.6.196; C17 6.6/6 and /9, as
   clang's evaluator folds them; [expr.const]; `ir_gfold/2`, `ir_gtruth/2`, `ir_gfp_cmp/3`): `static const char *a = 2 == 2 ?
   "two" : "other";`, `static int *p = 1 ? &x : &y;`, `int y = 1.5 > 1;`, `2.0 == 2.0 && 1`, `!0.5`, `0.5 ? 3 : 4` and `_Bool b
@@ -26592,9 +26612,10 @@ in the first topic (The ccllib gate).
   backslash continues; and an outer frame's builtin. A name that _Generic holds is used, though the read has taken its choice
   (`wx_in_generic/1`). Fixture topics `wquals`, `wnull`, `wmisc`, `wtaut`, `wprag`, `wcomment`. (1.6.214)
 - THE WORDS OF THE UNIT'S END (1.6.214; `w(uend(W), File, Line)`): the unused names of the file and of its own headers -- a header's variables and
-  inline functions none, as clang has it --, and, on by default, A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (`ir_undef_internals/1`,
+  inline functions none, as clang has it --, and, on by default, A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (`ir_undef_internals/2`,
   clang's checkUndefinedButUsed): `function 'f' has internal linkage but is not defined` at its first declaration with the note `used here`, by
-  the order of the first uses that are evaluated. After an error none of them is said. The link's error alone told of it. Fixture topic
+  the order of the first uses that are evaluated; one that a library header defines, `<byteswap.h>`'s `__bswap_16` declared again, is
+  defined (topic `undefhdr`). After an error none of them is said. The link's error alone told of it. Fixture topic
   `wundef`. (1.6.214)
 
 ## Time and memory

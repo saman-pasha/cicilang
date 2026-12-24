@@ -5776,7 +5776,7 @@ ir_ginit_term_warn(cast(base(_, [float]), float(F))) :- !, ir_lit_mag_float(F).
 ir_ginit_term_warn(float(F)) :- !, ir_lit_mag_double(F).
 ir_ginit_term_warn(ldbl(A)) :- !, ir_ldbl_mag_warn(A).
 ir_ginit_term_warn(_).
-ir_ginit_conv(T1, Init) :- ir_ginit_cv(T1, Init, no).
+ir_ginit_conv(T1, Init0) :- ir_io_live(T1, Init0, Init), ir_ginit_cv(T1, Init, no).
 %% BRACES AROUND A SCALAR'S INITIALIZER (1.6.122; C17 6.7.9/11, [dcl.init.aggr]; clang's InitListChecker, warn_braces_around_init
 %% and warn_many_braces_around_init): a scalar SUB-OBJECT's item in braces of its own -- `struct S s = {{1}, 2};', an element's
 %% `{{1}, 2}', a designated `.a = {1}' and C++20's `.a{1}', a pointer's `{"x"}' -- is `braces around scalar initializer
@@ -5787,7 +5787,7 @@ ir_ginit_conv(T1, Init) :- ir_ginit_cv(T1, Init, no).
 %% (ir_ginit_rec/4 places a record's items); the words are said at once, as clang's parse says them. Each said none
 ir_gbraced_warns(T, Init) :- ( catch(ir_gbraced(T, Init, top), _, fail) -> true ; true ).
 ir_gbraced(T1, Init, Lv) :- nonvar(Init), Init = init(Items), !,
-    (   catch(ccl_resolve_type(T1, arr(_, E)), _, fail) -> ( Items = [item([], S)], catch(ir_char_array_lit(T1, S), _, fail) -> true ; forall(member(item(_, X), Items), ir_gbraced(E, X, sub)) )
+    (   catch(ccl_resolve_type(T1, arr(_, E)), _, fail) -> ( Items = [item([], S)|_], catch(ir_char_array_lit(T1, S), _, fail) -> true ; forall(member(item(_, X), Items), ir_gbraced(E, X, sub)) )
     ;   catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S0]), ( S0 = struct(_, _) ; S0 = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail)
     ->  ( catch(ir_ginit_rec(Items, Ms, 0, Ps0), _, fail) -> msort(Ps0, Ps), forall(member(p(_, _, MT, X, _), Ps), ir_gbraced(MT, X, sub)) ; true )
     ;   Items = [item([], X)], ir_braced_scalar(T1)
@@ -5799,15 +5799,22 @@ ir_gbraced(_, _, _).
 %% of a double for its `int *' at file scope and in a static local were taken with no word, where clang refuses each, and a pointer
 %% to const for one to a plain int, a char pointer's sign, said nothing. Each item to its place's type, in the list's order
 %% (ir_ginit_rec/4, ir_ptr_site_check/4); in C, C++'s conversions the desugaring's
-ir_ginit_ptrs(T, Init) :- ccl_lang(c), Init \== none, !, ( nb_current('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_ginit_ptr(T, Init).
+ir_ginit_ptrs(T, Init) :- ccl_lang(c), Init \== none, !, ( nb_current('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_setval('$ir_gptr_bad', no), ir_ginit_ptr(T, Init),
+    ( nb_getval('$ir_gptr_bad', yes), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W), ir_rc_note(error(not_lowered(not_constant_init), W)) ; true ).   % ... after the errors, an address in an integer that does not hold it is no constant either (1.6.214): `int x = "a";' has both words in clang
 ir_ginit_ptrs(_, _).
+%% ... A COMPOUND LITERAL'S ITEMS IN A FILE'S INITIALIZER ARE CHECKED AS AN OBJECT'S (1.6.214), the inner literal before its outer one and both before the
+%% object's own items, as clang's parse builds them: `{ &(struct P){ "x", 1 } }' and `&(struct P){ .b = 1, .b = 2 }' said nothing
+ir_glit_checks(E) :- ( \+ compound(E) ; ir_sizeof_like(E) ), !.
+ir_glit_checks(compound_lit(CT, I)) :- !, ir_glit_checks(I), ( ccl_lang(c) -> ir_io_check(none, CT, I, _) ; true ), ir_gbraced_warns(CT, I), ir_ginit_ptrs(CT, I).
+ir_glit_checks(E) :- E =.. [_|As], forall(member(A, As), ir_glit_checks(A)).
 ir_ginit_ptr(T1, Init) :-
-    (   Init = init([item([], S)]), catch(ir_char_array_lit(T1, S), _, fail) -> true   % a literal in braces for an array of characters (1.6.214): `uint8_t two[][4] = { { "abc" } };' was refused
+    (   Init = init([item([], S)|_]), catch(ir_char_array_lit(T1, S), _, fail) -> true   % a literal in braces for an array of characters (1.6.214): `uint8_t two[][4] = { { "abc" } };' was refused
     ;   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail) -> forall(( member(item(Ds, X), Items), ( Ds == [] -> true ; Ds = [D], D \= field(_) ) ), ir_ginit_ptr(E, X))
     ;   Init = init(Items), catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail)
     ->  ir_ginit_rec(Items, Ms, 0, Ps0), msort(Ps0, Ps), forall(member(p(_, _, MT, X, _), Ps), ir_ginit_ptr(MT, X))
     ;   Init = init([item([], X)|_]) -> ir_ginit_ptr(T1, X)
-    ;   Init \= init(_), catch(ccl_resolve_type(T1, R), _, fail), ( R = ptr(_, _) ; ccl_is_integer(R) ), catch(ccl_type_of(Init, ET), _, fail) -> ir_ptr_site_check(initializing, Init, ET, T1)
+    ;   Init \= init(_), catch(ccl_resolve_type(T1, R), _, fail), ( R = ptr(_, _) ; ccl_is_integer(R) ), catch(ccl_type_of(Init, ET), _, fail)
+    ->  ( \+ R = ptr(_, _), \+ ir_is_bool(R), catch(( ccl_size_of(R, Sz), Sz < 8, ir_int_ptr_clash(Init, ET, T1, ptr_int), \+ catch(ccl_const_eval(Init, _), _, fail) ), _, fail) -> nb_setval('$ir_gptr_bad', yes) ; true ), ir_ptr_site_check(initializing, Init, ET, T1)
     ;   true ).
 ir_braced_scalar(T) :- catch(ccl_resolve_type(T, R), _, fail), \+ R = arr(_, _), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = base(_, [vec(_, _, _)]), \+ ( R = base(_, S), catch(ccl_members_of(base([], S), _), _, fail) ), \+ catch(ccl_is_complex(R), _, fail), !.
 %% ... A FILE'S constexpr OBJECT'S INITIALIZER IS A CONSTANT-EVALUATED CONTEXT (1.6.122; [expr.const]/14, clang's DiagRuntimeBehavior,
@@ -5823,13 +5830,22 @@ ir_ginit_conv_cx(T, Init) :- ir_ginit_conv(T, Init).
 %% elided member's items taken from the list (ir_ginit_rec/4); a character array's own list (not an elided one) says no word of a
 %% value that the character's width holds signed or unsigned (ir_char_item_ok/2)
 ir_ginit_cv(T1, Init, Eli) :-
-    (   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail)
-    ->  reverse(Items, RI), forall(( member(item([], X), RI), \+ ( Eli == no, X \= init(_), ir_char_item_ok(E, X) ) ), ir_ginit_cv(E, X, no))
+    (   Init = init([item([], S)|_]), catch(ir_char_array_lit(T1, S), _, fail) -> true
+    ;   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail)
+    ->  ir_ginit_places(Items, 0, 0, Ps0), msort(Ps0, Ps), reverse(Ps, RI), forall(( member(p(_, _, X), RI), \+ ( Eli == no, X \= init(_), ir_char_item_ok(E, X) ) ), ir_ginit_cv(E, X, no))
     ;   Init = init(Items), catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail)
     ->  ir_ginit_rec(Items, Ms, 0, Ps0), msort(Ps0, Ps), reverse(Ps, RPs), forall(member(p(_, _, MT, X, E1), RPs), ir_ginit_cv(MT, X, E1))
     ;   Init = init([item([], X)]) -> ir_ginit_cv(T1, X, Eli)
-    ;   Init \= init(_), Init \== none, catch(ccl_type_of(Init, ET), _, fail) -> ir_const_conv_warn(Init, ET, T1)
+    ;   Init = compound_lit(CT, I) -> ir_ginit_conv(CT, I)
+    ;   Init \= init(_), Init \== none, catch(ccl_type_of(Init, ET), _, fail) -> ir_const_conv_warn(Init, ET, T1), ir_ginit_lits(Init)
     ;   true ).
+%% ... A COMPOUND LITERAL'S ITEMS TO ITS OWN PLACES' TYPES (1.6.214): `char *p = (char[]){300, 1};', `&(struct P){300, 2.5}' and `pa = (struct P){301, 2}' at
+%% file scope said no word of the items
+ir_ginit_places([], _, _, []).   % ... an array's items by their places, a designated one's by its index
+ir_ginit_places([item(Ds, X)|Is], I, K, Ps) :- ( Ds = [D|_], ( D = at(E) ; D = at_range(E, _) ), catch(ccl_const_eval(E, I0), _, fail), integer(I0) -> true ; I0 = I ), ( Ds = [_, _|_] -> Ps = Ps1 ; Ps = [p(I0, K, X)|Ps1] ), I1 is I0 + 1, K1 is K + 1, ir_ginit_places(Is, I1, K1, Ps1).
+ir_ginit_lits(E) :- ( \+ compound(E) ; ir_sizeof_like(E) ), !.
+ir_ginit_lits(compound_lit(CT, I)) :- !, ir_ginit_conv(CT, I).
+ir_ginit_lits(E) :- E =.. [_|As], forall(member(A, As), ir_ginit_lits(A)).
 ir_ginit_rec([], _, _, []).
 ir_ginit_rec([item([], X)|Is], Ms, I, Ps) :- ccl_init_at(Ms, I, I1), I1 > I, !, ir_ginit_rec([item([], X)|Is], Ms, I1, Ps).
 ir_ginit_rec([item(Ds, X)|Is], Ms, I, Ps) :- length(Is, Back),   % each pair by its member's place, then its item's
@@ -8076,7 +8092,7 @@ ir_init(Slot, T, init(Items)) :- once(ccl_resolve_type(T, T1)), \+ T1 = arr(_, _
 %% enclosed in braces"; [dcl.init.string]/1; 0.302): `char s[4] = {"abc"}' was an array's list of one item, and the literal's
 %% address went into s[0] -- the program printed nothing
 ir_init(Slot, T, init([item([], E)])) :- ir_own_brace(T, E), !, ir_init(Slot, T, E).   % C++'s braces around one value of the record itself, `P q{p};' (1.6.196; [dcl.init.list]/3.2, CWG 1467): its copy, where the value was the first member's item
-ir_init(Slot, T, init([item([], E)])) :- ir_char_array_lit(T, E), !, ir_init(Slot, T, E).
+ir_init(Slot, T, init([item([], E)|Xs])) :- ir_char_list(T, E, Xs), !, ir_init(Slot, T, E).
 ir_init(Slot, T, init(Items)) :- !,
     ir_slot_addr(Slot, Addr), ir_type(T, LL), ir_null_const(T, LL, Z), ir_store_slot(Addr, T, LL, Z), ir_init_list(Items, Addr, T).   % through the slot's store (0.135): a base's zero is its data size; a pointer to a data member's is -1 (0.161)
 %% A FRESH TEMPORARY THAT INITIALIZES AN OBJECT OF ITS OWN CLASS IS CONSTRUCTED IN THAT OBJECT (C++17, [class.copy.elision]/1; 0.121): the desugaring hands such an initializer on as the statement expression that
@@ -8134,6 +8150,9 @@ ir_string_bound(T1, Cs0, Cs) :- T1 = arr(NE, _), ir_arr_count(NE, K), !, length(
 ir_string_bound(_, Cs0, Cs) :- append(Cs0, [0], Cs).
 %% an array of characters that a string literal initializes: a narrow literal's elements are of a byte, a wide one's of its
 %% unit (C17 6.7.9/14-15) -- never an array of pointers, whose list of one literal is its first element
+%% ... with C's items after it, which are excess (1.6.214; clang's warn_excess_initializers_in_char_array_initializer): `char a[] = { "abc", 1 };' was the
+%% address of the literal in a character, refused; C++ refuses the item
+ir_char_list(T, E, Xs) :- ir_char_array_lit(T, E), ( Xs == [] -> true ; ccl_lang(c), ir_excess_of('char array', Xs, W), ir_excess_warn(W) ).
 ir_char_array_lit(T, E) :- ir_string_lit_unit(E, U), once(ccl_resolve_type(T, T1)), T1 = arr(_, El), ccl_resolve_type(El, R), ccl_is_integer(R), ccl_size_of(R, U), !.
 ir_string_lit_unit(str(_), 1).
 ir_string_lit_unit(u8str(_), 1).
@@ -8240,11 +8259,15 @@ ir_excess_warn(What) :- ir_warn(What).
 %% opens, upd(Ref, Drops, Kids) a whole value that later items update; Ref is v(K), the K-th item's value, or i(K), its first
 %% token, the driver's lines (dr_io_lines/5). Brace elision, a positional item after a designator of two steps, and anything else
 %% that the walk does not follow, say nothing (ir_io_stop). C alone: C++20's designators are in order, refused by the reader
-ir_io_check(N, T, init(Items0), Init1) :- ccl_lang(c), ir_io_designated(Items0), once(ccl_resolve_type(T, T1)), ir_io_ranges_all(Items0, Items), ir_io_deep(T1, Items, ItemsD), ir_io_elide(T1, ItemsD, ItemsW),
-    catch(ir_io_items(ItemsW, T1, 0, list(v(0), []), _, 0, _, [], Ws0, [], Bs), ir_io_stop, fail), Ws0 \== [], !,
-    ir_io_count(Items, 0, Total), reverse(Ws0, Ws), forall(member(ov(K, NR, OR, SE), Ws), ir_warn(init_over(K, NR, OR, SE, N, Total))),
-    ( Bs == [] -> Init1 = init(Items0) ; Items \== Items0 -> Init1 = init(Items0) ; ir_io_blank(Items0, Bs, 0, _, Items1), Init1 = init(Items1) ).   % a range that a side effect keeps whole is refused below
+%% ... EVERY OVERRIDDEN VALUE TAKES THE ZERO (1.6.214), which was those with side effects alone: clang's checks of a list walk the items that it keeps, and
+%% `{ .b = 1.5, .a = 1, .b = 2.5 }' said the conversion of 1.5, in a block and at file scope
+ir_io_check(N, T, init(Items0), Init1) :- ir_io_walk(T, Items0, Ws0, Total, Init1), !, reverse(Ws0, Ws), forall(member(ov(K, NR, OR, SE), Ws), ir_warn(init_over(K, NR, OR, SE, N, Total))).
 ir_io_check(_, _, Init, Init).
+ir_io_live(T, init(Items0), Init1) :- ir_io_walk(T, Items0, _, _, Init1), !.
+ir_io_live(_, Init, Init).
+ir_io_walk(T, Items0, Ws0, Total, Init1) :- ccl_lang(c), ir_io_designated(Items0), once(ccl_resolve_type(T, T1)), ir_io_ranges_all(Items0, Items), ir_io_deep(T1, Items, ItemsD), ir_io_elide(T1, ItemsD, ItemsW),
+    catch(ir_io_items(ItemsW, T1, 0, list(v(0), []), _, 0, _, [], Ws0, [], Bs), ir_io_stop, fail), Ws0 \== [], !, ir_io_count(Items, 0, Total),
+    ( Items \== Items0 -> Init1 = init(Items0) ; findall(K-Z, member(K-Z-_, Bs), Zs), ir_io_blank(Items0, Zs, 0, _, Items1), Init1 = init(Items1) ).   % a range that a side effect keeps whole is refused below
 %% GNU's range that the reader kept whole, its value's side effects (ccl_range_effects/1): a local's list refuses it as clang's code
 %% generation does, after the function's other words (ir_cg_fail_now/0), -fsyntax-only's takes its places, and a global's -- no
 %% constant -- takes them for its own refusal
@@ -8266,7 +8289,7 @@ ir_io_items([item(Ds, V)|Is], T, Cur, N0, N, O0, O, W0, W, B0, B) :- O1 is O0 + 
     ( Path = [I0] -> Cur1 is I0 + 1 ; Cur1 = deep ), ir_io_type_path(Path, T, TT),
     (   V = init(Sub0) -> ( ir_io_aggr(TT) -> true ; throw(ir_io_stop) ), ir_io_deep(TT, Sub0, SubD), ir_io_elide(TT, SubD, Sub),   % a braced list replaces what the place held, its items walked after
         ir_io_items(Sub, TT, 0, list(v(O1), []), New, O1, O2, [], WS, B0, B1)
-    ;   O2 = O1, B1 = B0, WS = [], ( ir_io_effects(V) -> ir_io_zero(TT, Z), D = [O1-Z] ; D = [] ),
+    ;   O2 = O1, B1 = B0, WS = [], ir_io_zero(TT, Z), ( ir_io_effects(V) -> D = [O1-Z-yes] ; D = [O1-Z-no] ),
         ( ir_io_aggr(TT) -> ( ir_io_whole(V, TT) -> New = whole(v(O1), D) ; throw(ir_io_stop) ) ; New = leaf(v(O1), D) ) ),
     ir_io_put(Path, T, N0, New, O1, N1, W0, W1, B1, B2), append(WS, W1, W2),
     ir_io_items(Is, T, Cur1, N1, N, O2, O, W2, W, B2, B).
@@ -8274,7 +8297,7 @@ ir_io_items([item(Ds, V)|Is], T, Cur, N0, N, O0, O, W0, W, B0, B) :- O1 is O0 + 
 %% in part, each time, before its own place's word (ir_io_open/6). A place that no item had is told by one native walk (1.6.196):
 %% the search in clauses went over every place of the list at each item, 5 million steps for 3,200 `[i] = v'
 ir_io_put([I], T, N0, New, O1, N, W0, W, B0, B) :- !, ir_io_open(N0, Ks0, Mk, O1, W0, Wa), ir_io_switch(T, I, Ks0, O1, Ks1, Wa, W1, B0, B1),
-    (   memberchk(I-_, Ks1), select(I-E, Ks1, Ks2) -> ir_io_ref(E, ER), ir_io_drops(E, ED), ( ED == [] -> SE = no ; SE = yes ), W = [ov(overrides, v(O1), ER, SE)|W1], append(ED, B1, B)
+    (   memberchk(I-_, Ks1), select(I-E, Ks1, Ks2) -> ir_io_ref(E, ER), ir_io_drops(E, ED), ( member(_-_-yes, ED) -> SE = yes ; SE = no ), W = [ov(overrides, v(O1), ER, SE)|W1], append(ED, B1, B)
     ;   Ks2 = Ks1, W = W1, B = B1 ),
     call(Mk, [I-New|Ks2], N).
 ir_io_put([I|Rest], T, N0, New, O1, N, W0, W, B0, B) :- ir_io_open(N0, Ks0, Mk, O1, W0, Wa), ir_io_switch(T, I, Ks0, O1, Ks1, Wa, W1, B0, B1),
@@ -8286,7 +8309,7 @@ ir_io_open(whole(R, D), [], ir_io_mk(upd, R, D), O1, W, [ov(partially, i(O1), R,
 ir_io_mk(list, R, _, Ks, list(R, Ks)).
 ir_io_mk(upd, R, D, Ks, upd(R, D, Ks)).
 ir_io_switch(T, I, Ks0, O1, Ks, W0, W, B0, B) :- T = base(_, [union(_, _)]), select(J-E, Ks0, Ks), J \== I, !,   % a union's other member
-    ir_io_ref(E, ER), ir_io_drops(E, ED), ( ED == [] -> SE = no ; SE = yes ), W = [ov(overrides, i(O1), ER, SE)|W0], append(ED, B0, B).
+    ir_io_ref(E, ER), ir_io_drops(E, ED), ( member(_-_-yes, ED) -> SE = yes ; SE = no ), W = [ov(overrides, i(O1), ER, SE)|W0], append(ED, B0, B).
 ir_io_switch(_, _, Ks, _, Ks, W, W, B, B).
 ir_io_ref(leaf(R, _), R).
 ir_io_ref(whole(R, _), R).
@@ -11034,7 +11057,7 @@ ir_globals([var(N, T, Init)|Vs], Sto) :-
     ;   ccl_gattr_of(T1, alias(Tg)), Sto \== typedef -> ir_alias_def(N, T, T1, Tg)   % GCC's alias (1.6.40): the declaration names the target's symbol, used or not
     ;   ( T1 = fn(_, _, _) ; Sto == extern, Init == none ; Sto == typedef ; ccl_gattr_of(T1, weakref(_)) ) -> true   % AN `extern' OBJECT WITH AN INITIALIZER IS ITS DEFINITION (1.6.7; C17 6.9.2/1, [basic.def]/2): `extern int w = 4;' was an undefined symbol at the link
     ;   ( Sto == extern, Init \== none, ( ccl_lang(c) -> true ; \+ ir_const_object_type(T1) ) -> ir_warn(extern_init) ; true ),   % clang's `'extern' variable has an initializer' (1.6.123, -Wextern-initializer): C's each, C++'s that is not const
-        ir_sized_type(T, T1, Init, GT0), ir_tent_one(Sto, T1, Init, GT0, GT), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_conv_cx(T, Init), ir_ginit_ptrs(T, Init), ( ir_gconst_typed(Init, GT, LL, C) -> true ; ir_cpp_trace(global_failed(N, GT, Init)), fail ), ir_galign(GT, Al),
+        ir_sized_type(T, T1, Init, GT0), ir_tent_one(Sto, T1, Init, GT0, GT), ir_glit_checks(Init), ir_io_check(N, GT, Init, _), ir_gbraced_warns(T, Init), ir_ginit_warns(Init), ir_ginit_conv_cx(T, Init), ir_ginit_ptrs(T, Init), ( ir_gconst_typed(Init, GT, LL, C) -> true ; ir_cpp_trace(global_failed(N, GT, Init)), fail ), ir_galign(GT, Al),
         ( ( Sto == static ; ir_gattr_any(N, T, internal_linkage) ) -> Link0 = 'internal global' ; Sto == linkonce -> ir_odr_link(N, Odr), atom_concat(Odr, ' global', Link0) ; ir_gattr_any(N, T, weak) -> Link0 = 'weak global' ; ir_common(N, T, Init) -> Link0 = 'common global' ; Init == none, ir_gattr_any(N, T, llob(common)), \+ ir_tls(T) -> Link0 = 'common global' ; Link0 = 'global' ),   % linkonce: a class's static with its initializer, the same in every unit; GCC's weak (1.6.40)
         ir_vis_word(def, N, T, Link0, Vis), ( ir_tls(T) -> ir_tls_word(N, T, Tls) ; Tls = '' ),   % _Thread_local, thread_local: one per thread
         ( Vis == '', Tls == '' -> Link1 = Link0 ; sub_atom(Link0, B, _, 0, global), sub_atom(Link0, 0, B, _, Pre), atomic_list_concat([Pre, Vis, Tls, global], Link1) ),
@@ -11195,7 +11218,7 @@ ir_gconst(u8str(S), T, C) :- !, ir_gconst(str(S), T, C).   % C23's and C++20's u
 ir_gconst(str(S), T, C) :- !,
     ccl_resolve_type(T, T1),
     ( T1 = arr(K, _) -> ir_string_bound(T1, S, S0), ir_string_cut(S, S0, S1), ir_escape(S1, Esc), ir_str_tail(K, S1, Tail), atomic_list_concat(['c"', Esc, Tail, '"'], C) ; ir_string(S, C) ).   % no longer than the bound (0.302): a constant longer than its type, which LLVM refused
-ir_gconst(init([item([], E)]), T, C) :- ir_char_array_lit(T, E), !, ir_gconst(E, T, C).   % a literal in braces (0.302): the literal's constant
+ir_gconst(init([item([], E)|Xs]), T, C) :- ir_char_list(T, E, Xs), !, ir_gconst(E, T, C).   % a literal in braces (0.302): the literal's constant
 ir_gconst(rtti(Ch), _, C) :- !, ir_rtti_emit(Ch, Sym), atom_concat('@', Sym, C).   % the table's prefix names its class's type_info (0.108)
 ir_gconst(init(Items), T, C) :- nonvar(T), ccl_resolve_type(T, T1), T1 = base(_, [vec(_, _, _)]), !, ir_vec_gconst(Items, T1, C).   % a vector global (0.162)
 ir_gconst(compound_lit(_, init(Items)), T, C) :- !, ir_gconst(init(Items), T, C).   % C++: a global of an EMPTY class made by its type's name, `inline constexpr piecewise_construct_t piecewise_construct = piecewise_construct_t();' (the desugaring's temporary of a class with nothing to construct is a compound literal)
@@ -11224,12 +11247,23 @@ ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_getval('$ir_fn', file),
 %% function, a division or a remainder by zero -- is clang's `initializer element is not a compile-time constant' at the
 %% declaration's line, a global's or a static local's, the declaration's own warnings said after it, as clang says them
 %% ('$ir_late_warns'); it was `not lowered yet: global_init(...)' at no line
+%% ... A SCALAR COMPOUND LITERAL'S VALUE AND A MEMBER'S OF A RECORD'S ARE CONSTANTS TO CLANG (1.6.214): `int x = (int){5} + 1;' and `int y = (struct P){1, 2}.b;'
+%% at file scope and in a static local were `not lowered yet: global_init(...)'; an element's of an array literal is none, `((int[]){1, 2})[1]'
+ir_gconst(E, T, C) :- ccl_lang(c), compound(E), E \= init(_), catch(ir_glit_fold(E, E1), _, fail), E1 \== E, !, ir_gconst(E1, T, C).
 ir_gconst(E, _, _) :- ir_gconst_refuse(E).
 ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
     ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_getval('$ir_line', L), ir_late_warns(L), ir_fail(not_constant_init).
 ir_gconst_refuse(E) :- ir_fail(global_init(E)).
+ir_glit_fold(E, E) :- ( \+ compound(E) ; E = addr(_) ; ir_sizeof_like(E) ), !.
+ir_glit_fold(member(E0, F), E) :- atom(F), ir_glit_fold(E0, compound_lit(T, init(Is))), catch(( ccl_resolve_type(T, R), ccl_members_of(R, Ms) ), _, fail), ccl_member_pos(Ms, F, 0, I), I1 is I + 1, ccl_nth(I1, Ms, member(MT, _, _)), !,
+    ir_ginit_rec(Is, Ms, 0, Ps0), ( findall(X, member(p(I, _, _, X, _), Ps0), Xs), last(Xs, V) -> true ; V = int(0) ),
+    ( catch(ccl_members_of(MT, _), _, fail) -> ( V = init(_) -> V1 = V ; V = compound_lit(_, V1) -> true ; V1 = init([]) ), E = compound_lit(MT, V1) ; ir_gscalar(MT), ( V = init([item([], V1)|_]) -> true ; V1 = V ), ir_glit_fold(V1, V2), E = cast(MT, V2) ).
+ir_glit_fold(compound_lit(T, init([item([], V0)|_])), cast(T, V)) :- catch(ccl_resolve_type(T, R), _, fail), ir_gscalar(R), !, ir_glit_fold(V0, V).
+ir_glit_fold(compound_lit(T, I), compound_lit(T, I)) :- !.
+ir_glit_fold(E0, E) :- E0 =.. [F|As0], findall(A, ( member(A0, As0), ir_glit_fold(A0, A) ), As), E =.. [F|As].
 ir_gnot_constant(E) :- ck_sub_term(X, E), compound(X), ir_gnot_constant_(X), !.
 ir_gnot_constant_(bin(Op, _, B)) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V == 0.
+ir_gnot_constant_(index(compound_lit(_, _), _)).
 ir_gnot_constant_(sizeof_type(T)) :- ccl_c_vla_type(T).   % sizeof of a variable length array's type (1.6.185)
 ir_gnot_constant_(call(id(N), _)) :- atom(N), \+ sub_atom(N, 0, _, _, '__builtin_'), catch(ir_lookup(N, loc(_, T)), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).
 ir_gnot_constant_(id(N)) :- atom(N), \+ ccl_enum_value(N, _), catch(ir_lookup(N, loc(_, T)), _, fail), catch(ccl_resolve_type(T, R), _, fail), \+ R = fn(_, _, _), \+ R = arr(_, _).
@@ -11385,7 +11419,8 @@ ir_gtruth(E0, V) :- ( ir_gfold(E0, E) -> true ; E = E0 ),
     (   catch(ccl_const_eval(E, N), _, fail), ( integer(N) ; N = big(_) ) -> ( N == 0 -> V = 0 ; V = 1 )
     ;   ir_gfloating(E), catch(( ir_fp_value(E, F), ir_gfp_cmp(F, 0.0, C) ), _, fail) -> ( C == (=) -> V = 0 ; V = 1 )
     ;   ir_gaddr_true(E), V = 1 ).
-ir_gaddr_true(E) :- ( ir_str_lit(E, _) -> true ; catch(ir_never_null(E, _, _), _, fail) ), !.
+ir_gaddr_true(cast(T, E)) :- ir_gptr_type(T), !, ir_gaddr_true(E).
+ir_gaddr_true(E) :- ( ir_str_lit(E, _) -> true ; ( E = addr(compound_lit(_, _)) ; E = compound_lit(CT, _), catch(ccl_resolve_type(CT, arr(_, _)), _, fail) ) -> true ; catch(ir_never_null(E, _, _), _, fail) ), !.
 ir_gscalar(T1) :- \+ T1 = base(_, [struct(_, _)]), \+ T1 = base(_, [union(_, _)]), \+ T1 = arr(_, _), \+ T1 = base(_, [vec(_, _, _)]), \+ T1 = memptr(_, _, _), \+ ccl_is_complex(T1).
 %% AN ADDRESS CONSTANT (C17 6.6/9, [expr.const]; 0.208): a pointer to a static object made by an array's name or a member array's,
 %% decayed, by an element's or a member's address, and by an integer constant added or taken -- its object's symbol and a byte
@@ -11403,6 +11438,7 @@ ir_gaddr_elem(A, Ref, Off, ES) :- ir_gaddr(A, Ref, Off), catch(ccl_type_of(A, AT
 ir_glval(id(N), Ref, 0, T) :- ir_static_local_sym(N, T, Ref), !.
 ir_glval(id(N), Ref, Off, T) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ir_glval(E, Ref, Off, T).   % ... a reference's object, `&rn + 1' (1.6.196)
 ir_glval(id(N), Ref, 0, T) :- ccl_declared(N, T), \+ ccl_resolve_type(T, fn(_, _, _)), ir_gname(N, T, S), atom_concat('@', S, Ref).
+ir_glval(compound_lit(CT, I), Ref, 0, CT) :- ccl_lang(c), I = init(_), !, ir_complit_global(CT, I, Ref).   % ... a compound literal's, `&((int[]){1, 2})[1]', `&(struct P){1}.b' (1.6.214): each was `not lowered yet'
 ir_glval(index(E, I), Ref, Off, ET) :- ir_glval(E, Ref, Off0, AT), ccl_resolve_type(AT, arr(_, ET)), ir_gint_const(I, V), ccl_size_of(ET, ES), Off is Off0 + V * ES.
 ir_glval(member(E, F), Ref, Off, FT) :- ir_glval(E, Ref, Off0, T), ccl_resolve_type(T, R), ccl_offset_member_of(R, F, FT, MO), Off is Off0 + MO.
 ir_static_local_sym(N, T, Ref) :- atom(N), ir_local_loc(N, loc(Ref, T)), atom(Ref), sub_atom(Ref, 0, 1, _, '@'), !.
@@ -11449,7 +11485,7 @@ ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_ty
 %% is (ir_ref_temp_global/3); it was `@lit = global ptr 42', which LLVM's parser refused
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, OT) ; RT = rref(_, OT) ),
     V \= addr(_), V \= init(_), catch(ccl_resolve_type(OT, OR), _, fail), OR = base(_, _), \+ ir_named_type(OR), !, ir_ref_temp_global(OT, V, C).
-ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), V = init([item([], E)]), ir_char_array_lit(T, E), !, ir_gconst(E, T, C).   % a literal in braces is the literal (0.302): its bytes went to the array's first element as an address
+ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), V = init([item([], E)|Xs]), ir_char_list(T, E, Xs), !, ir_gconst(E, T, C).   % a literal in braces is the literal (0.302): its bytes went to the array's first element as an address
 ir_gconst_t(V0, T, LL0, LL, C) :- ( nonvar(V0), V0 = compound_lit(_, V) -> true ; V = V0 ), nonvar(V), V = init(Items0), ccl_resolve_type(T, T1), ir_gconst_aggregate(T1), !,
     ( ccl_lang(c) -> ir_io_ranges(global, Items0, ItemsR), ir_io_deep(T1, ItemsR, Items1) ; Items1 = Items0 ), ir_gconst_agg(T1, Items1, LL0, LL, C).   % a positional item after a deep designator in its place (1.6.115, ir_io_deep/3)
 %% A FLEXIBLE ARRAY MEMBER'S INITIALIZER (1.6.25; GNU's extension, which clang takes): its items, or a literal's bytes and
@@ -11468,6 +11504,9 @@ ir_gref_object(member(E, M)) :- atom(M), ir_gref_object(E).
 ir_gref_object(index(E, I)) :- ir_gref_object(E), catch(once(ccl_const_eval(I, K)), _, fail), integer(K).
 %% A COMPOUND LITERAL AT FILE SCOPE (1.6.94; C17 6.5.2.5/5, static storage): an internal global of its own, its constant the one
 %% a global of its type would have; its name is clang's, `.compoundliteral', with the unit's count of such texts
+%% ... BUT A BLOCK'S IS OF AUTOMATIC STORAGE, whose address no static local's initializer has (1.6.214; 6.5.2.5/5, 6.6/9): `static int *p = (int[]){1};' in a
+%% function was a global of its own, where clang refuses it
+ir_complit_global(_, _, _) :- ccl_lang(c), nb_getval('$ir_fn', Fn), Fn \== file, !, ir_fail(not_constant_init).
 ir_complit_global(CT, I, Ref) :- ir_type(CT, LL0), ccl_braced_string(CT, I, I1), ( I1 == I -> V = compound_lit(CT, I) ; V = I1 ), ir_gconst_t(V, CT, LL0, LL, C), nb_getval('$ir_strings', K),
     atomic_list_concat(['@.compoundliteral.', K], Ref), atomic_list_concat([Ref, ' = internal global ', LL, ' ', C], Def), ccl_log_add('$ir_strings', Def).
 ir_flex_count(init(Items), K) :- Items \== [], forall(member(I, Items), I = item([], _)), length(Items, K).

@@ -134,6 +134,10 @@ ir_rc_again(I, _, W0) :- I = function(FL, _, _, Name, _, _, Body), Body \== none
     nb_setval('$ir_rec', yes), ( catch(\+ \+ ir_item(I), E1, true) -> true ; E1 = none ), nb_setval('$ir_rec', no),
     ( var(E1) -> true ; E1 == none -> true ; ir_rc_through(E1) -> throw(E1) ; ir_rc_note(E1) ).
 ir_rc_again(declaration(L, Sto, B, Vs), _, W0) :- Vs = [_, _|_], !, ir_rc_words_back(W0), nb_setval('$ir_fail_file', none), ir_rc_gvars(Vs, L, Sto, B).
+%% ... C's initializer that has a conversion's error is walked again to its end (1.6.214): each item's error is said, `struct P x = { "p", 3 };' two, and then
+%% that an address in a narrow integer is no constant (ir_ginit_ptrs/2); the first item's alone was
+ir_rc_again(I, error(not_lowered(X), _), W0) :- I = declaration(_, _, _, [var(_, _, Init)]), compound(Init), ( Init = init(_) ; ck_sub_term(Y, Init), compound(Y), Y = compound_lit(_, _) ), ccl_lang(c), compound(X), functor(X, F, _), memberchk(F, [c_int_conversion, ptr_conversion]), !, ir_rc_words_back(W0),
+    nb_setval('$ir_rec', yes), ( catch(\+ \+ ir_item(I), E1, true) -> true ; E1 = none ), nb_setval('$ir_rec', no), ( var(E1) -> true ; E1 == none -> true ; ir_rc_through(E1) -> throw(E1) ; E1 = error(not_lowered(W1), _), W1 \= global_init(_) -> ir_rc_note(E1) ; true ).
 ir_rc_again(I, E, _) :- I = declaration(_, _, _, [var(N, T, Init)]), !, ( E = error(_, W) -> ir_item_hfile(I, W) ; true ), ( compound(Init) -> ir_rc_ginit(E, Init), ir_rc_ginit_addr(E, T, Init) ; ir_rc_note(E), ir_rc_gpoison(N) ).
 ir_rc_again(_, E, _) :- ir_rc_note(E).
 ir_rc_gvars([], _, _, _).
