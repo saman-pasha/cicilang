@@ -474,7 +474,7 @@ cpp_empty_data_member(member(T, _, W)) :- W == no_unique_address,
 %% every class a name is looked up in: the base sub-object first, then the empty bases
 cpp_base_scope(C, B) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, \+ '$cpp_vprim'(C, B).
 cpp_base_scope(C, B) :- '$cpp_extra'(C, Bs), member(B, Bs).
-cpp_base_scope(C, B) :- nb_current('$cpp_reg_base', C-B), B \== none.   % ... of the class whose members are split, which has no record yet (1.6.196; cpp_register_class_/5): `struct B : A { int b[n]; };' over A's `static const int n = 5;' gave the array no element, with no word
+cpp_base_scope(C, B) :- nb_current('$cpp_reg_base', [R|Rs]), memberchk(C-B, [R|Rs]), B \== none.   % ... of the class whose members are split, which has no record yet (1.6.196; cpp_register_class_/5): `struct B : A { int b[n]; };' over A's `static const int n = 5;' gave the array no element, with no word
 cpp_base_scope(C, B) :- '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B).   % a primary virtual base moved first after the bases written after it, which may hide its names; one no base wrote, found through them (0.176)
 %% a base named by a template-id is its instance
 cpp_base_name(B, B) :- atom(B), cpp_class_l(B, _), !.                 % a class's own name

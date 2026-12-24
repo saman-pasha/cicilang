@@ -4156,7 +4156,22 @@ ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atom
 ck_c_ptr_quals(Q, G, P) :- findall(W, ( member(W, [const, volatile, restrict]), memberchk(W, Q) ), Ws0), ( ck_c_as_text(Q, AT) -> append(Ws0, [AT], Ws) ; Ws = Ws0 ), atomic_list_concat(Ws, ' ', WT), atom_concat(G, WT, P).
 ck_c_as_text(Q, T) :- is_list(Q), member(gattr(as(N)), Q), !, atomic_list_concat(['__attribute__((address_space(', N, ')))'], T).   % clang's address_space (1.6.196, ccl_as_take/2)
 ck_c_bound_text(int(K), K) :- !.
+ck_c_bound_text(vla(V), K) :- !, ( nb_current('$ir_vla_src', L), memberchk(V-B, L) -> ck_c_bound_text(B, K) ; K = '' ).
+ck_c_bound_text(E, K) :- ck_c_expr_text(E, 0, K), !.
 ck_c_bound_text(_, '').
+%% ... A VARIABLE LENGTH ARRAY'S BOUND AS IT IS WRITTEN (1.6.214; clang's type printer), `int[n]', `int (*)[n + 1]', from the expression that
+%% the lowering keeps beside the register that holds its value ('$ir_vla_src', ir_vla_values/2); a form that is not written here gives `[]',
+%% as every one did
+ck_c_expr_text(id(N), _, N) :- atom(N), \+ sub_atom(N, 0, 1, _, '$').
+ck_c_expr_text(int(K), _, K) :- integer(K).
+ck_c_expr_text(call(F, As), _, T) :- ck_c_expr_text(F, 20, FT), findall(AT, ( member(A, As), ck_c_expr_text(A, 0, AT) ), Ts), length(As, N), length(Ts, N), atomic_list_concat(Ts, ', ', AT1), atomic_list_concat([FT, '(', AT1, ')'], T).
+ck_c_expr_text(index(A, I), _, T) :- ck_c_expr_text(A, 20, AT), ck_c_expr_text(I, 0, IT), atomic_list_concat([AT, '[', IT, ']'], T).
+ck_c_expr_text(arrow(A, M), _, T) :- atom(M), ck_c_expr_text(A, 20, AT), atomic_list_concat([AT, '->', M], T).
+ck_c_expr_text(member(A, M), _, T) :- atom(M), ck_c_expr_text(A, 20, AT), atomic_list_concat([AT, '.', M], T).
+ck_c_expr_text(E, _, T) :- member(E-Op, [postinc(A)-'++', postdec(A)-'--']), !, ck_c_expr_text(A, 20, AT), atom_concat(AT, Op, T).
+ck_c_expr_text(E, P, T) :- member(E-Op, [preinc(A)-'++', predec(A)-'--', deref(A)-'*', neg(A)-'-']), !, ck_c_expr_text(A, 15, AT), ( P > 15 -> atomic_list_concat(['(', Op, AT, ')'], T) ; atom_concat(Op, AT, T) ).
+ck_c_expr_text(bin(Op, A, B), P, T) :- member(P1-Ops, [13-['*', '/', '%'], 12-['+', '-'], 11-['<<', '>>']]), memberchk(Op, Ops), !, P2 is P1 + 1, ck_c_expr_text(A, P1, AT), ck_c_expr_text(B, P2, BT),
+    ( P > P1 -> atomic_list_concat(['(', AT, ' ', Op, ' ', BT, ')'], T) ; atomic_list_concat([AT, ' ', Op, ' ', BT], T) ).
 %% ... a pointer's declarator and its glyph: `*', and `^' of Apple's block pointer, `void (^)(void)' as clang spells it (1.6.14),
 %% where its term was printed; an array or a function under one takes the parentheses, `int (*)[2]'
 ck_c_ptr_glyph(ptr(Q, T), Q, T, '*').
