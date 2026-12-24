@@ -39,6 +39,10 @@ cpp_defined_first(Hs, Best) :- findall(H, ( member(H, Hs), H = h(_, _, function(
 %% choice per parameter: 4^k + 1 comparisons for k parameters, MEASURED at 1025 for a two-candidate `search' and 1029
 %% for a four-candidate `__uninitialized_allocator_copy_impl' -- 125 of stdalgorithm2's first 135 s, and the whole of
 %% the two-range family's cost (0.92's finding, read there as breadth: it was this)
+%% ... and a constructor template's (1.6.214): `A(1, 2)' over `template <class T> A(T, T)' and `template <class... U> A(int, int, U...)' is the second's
+cpp_most_special_ctor(C, [H|Hs], B) :- Hs \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C),
+    findall(F, ( nth0(K, [H|Hs], h(_, TPs, ctor(L, Qs, Ps, _, Bd), Bn, Cv)), F = h(K, TPs, function(L, Qs, none, ctor, Ps, false, Bd), Bn, Cv) ), Fs), cpp_most_special_fn(Fs, Fs, h(K1, _, _, _, _)), !, nth0(K1, [H|Hs], B).
+cpp_most_special_ctor(_, [B|_], B).
 %% ... a member template's too, the program's own class's (1.6.196; [temp.func.order]): `s.k(&s)' of `template <class T> int k(T)' beside `k(T *)' took the first declared
 cpp_most_special_member(C, [H|Hs], B) :- ( Hs \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> findall(K-F, ( nth0(K, [H|Hs], h(Z, TPs, method(L, Qs, R, M, Ps, V, Bd), Bn, Cv)), F = h(Z, TPs, function(L, Qs, R, M, Ps, V, Bd), Bn, Cv) ), KFs), findall(F, member(_-F, KFs), Fs),
         ( cpp_most_special_fn(Fs, Fs, F1) -> once(( member(K1-F2, KFs), F2 == F1 )), nth0(K1, [H|Hs], B) ; B = H ) ; B = H ).
@@ -1227,7 +1231,7 @@ cpp_member_template_ctor(C, As, Name) :-
     cpp_try_ctor(Cands, C, As, Name).
 cpp_try_ctor(Cands, C, As, Name) :-
     cpp_ctor_holding(Cands, C, As, Hs), Hs \== [],
-    cpp_fewest_conversions(Hs, [h(_, _, ctor(L, Qs, Ps, Inits, Body), B, _)|_]), cpp_deleted_body_check(Body, ctor, C),   % the fewest conversions, the first declared among equals
+    cpp_fewest_conversions(Hs, Hs1), cpp_most_special_ctor(C, Hs1, h(_, _, ctor(L, Qs, Ps, Inits, Body), B, _)), cpp_deleted_body_check(Body, ctor, C),   % the fewest conversions, the first declared among equals
     cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(_, _, Ps1, Inits1, Body1)), cpp_mangle(C, C, Ps1, Name), cpp_trace(ctor_holds(Name)),
         (   cpp_instance_done(Name) -> true
         ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
@@ -1243,6 +1247,7 @@ cpp_try_ctor(Cands, C, As, Name) :-
 %% first held through the string's converting constructor, where the second is exact, and `emplace("one", 1)' on a
 %% map of strings built its node from the pointer's bytes.
 cpp_ctor_holding([], _, _, []).
+cpp_ctor_holding([_-ctor(_, Qs, _, _, _)|Cs], C, As, Hs) :- \+ cpp_ctor_usable(C, Qs), !, cpp_ctor_holding(Cs, C, As, Hs).
 cpp_ctor_holding([TPs-ctor(L, Qs, Ps, Inits, Body)|Cs], C, As, Hs) :-
     length(Ps, NP), cpp_trace(ctor_candidate(C, NP, As)), cpp_conv_enter(Saved),
     (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, cpp_signature_holds(C, TPs, Ps, [], As, B))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)

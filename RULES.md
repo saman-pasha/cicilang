@@ -9969,6 +9969,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   word; an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count from the instantiation:
   `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two. Fixtures `arrbound1.cpp`, `arrbound2.cpp`,
   `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
+- A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]; `ir_gtruth/2` in `ir_gconst/3`,
+  `ir_gpack/4`): `_Bool b = 5;` at file scope or static, an array's element, a member and a bit-field of a `_Bool` held
+  the number written, so that `printf("%d", b)` gave 5, with no word, in C and in C++; a local's was right. Fixtures
+  `boolconst1.c`, `boolconst2.cpp` of `test/c/group196/E`. (1.6.214)
+- AN AGGREGATE'S DEFAULT MEMBER INITIALIZERS, WHERE THE LIST LEAVES THEIR MEMBERS (1.6.214; [dcl.init.aggr]/5,
+  [class.mem.general]/12): (a) a global's or a static's that names a member before it takes that member's item, a
+  constant (`cpp_dmi_known/3`): `struct A { int a = 1; int b = a * 2; }; A g{100};` gave b and every member after it
+  zero, with no word; (b) one that the run time makes, `int a = two();`, is made before main, or under a block's guard,
+  with the whole object (`cpp_fill_late/2`, `'$cpp_fill'`), where an item does not give the member; it was `not lowered
+  yet` or zero; (c) a default is walked with `this` declared as its own class's (`cpp_with_this/2`), so that `int k =
+  p.sz();` calls a member's function, and in another class's member function names no member of that one; (d) a nested
+  aggregate of a base or of such defaults is initialized as an object of it is (`cpp_sub_agg/2`), and an array member's
+  elements past the items are made of `{}` (`cpp_elems_filled/4`): the default was walked in no class, the base's item
+  given to no one, the elements zero; (e) a temporary of a default ends with that member's initializer
+  (`cpp_dmi_ends/4`), and one of a default that no member takes is none (`cpp_dmi_unused/3`, whose test had its
+  arguments the wrong way round until this version). Fixtures `aggdflt1.cpp` to `aggdflt8.cpp`. (1.6.214)
 - A LOCAL `std::initializer_list<E>` FROM A BRACED LIST ([dcl.init.list]/6: the backing array lives as long as the list;
   0.206; a `cpp_decl_pieces` clause): the array is a local of its own, `$ila`, built by the declaration's roads (an array
   of objects in place, destroyed at the scope's end), and the list is the class's two-argument constructor over it, as
@@ -11525,6 +11541,26 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - `const T *` TAKES NO FUNCTION (1.6.214; [temp.deduct.type]/18; `cpp_match_pointee/5`): a function type has no const,
   so `kc(add3)` over `kc(const T *)` beside `kc(T *)` is the second's; the first was called, with no word. Fixture
   `fnconst1.cpp`. (1.6.214)
+- A PARAMETER'S TYPE THROUGH AN ALIAS TEMPLATE IS THE ALIAS'S OWN (1.6.214; [temp.alias]/2, [temp.deduct.type]/8;
+  `cpp_alias_note/3`, `cpp_item_opened/2`, `cpp_alias_opened/2`): over `template <class T> using P = T *;`, an array's,
+  a reference's, a function pointer's, a `const T` and an alias of one of them, the program's function templates, member
+  templates and constructor templates hold their parameters' types opened as they are registered; `f(&s)` of `int
+  f(P<T>)` had `no matching function`, since an alias that is no template's name was a non-deduced context. Fixtures
+  `aliasparam1.cpp`, `aliasparam2.cpp`. (1.6.214)
+- THE FILE'S TEMPLATES AND THE ARGUMENT'S NAMESPACE'S ARE RANKED AS ONE SET (1.6.214; [over.match.best]/2.5,
+  [basic.lookup.argdep]; `cpp_adl_joined_tmpl/3`, `cpp_held_quietly/3`): `gen(p)` of an `N::P` beside the file's
+  `template <class T> int gen(T *)` was `no matching function`, and N's `f(const Box<T> &)` lost to the file's `f(const
+  T &)`, with no word; the namespace's plain function that converts the arguments comes after the file's template that
+  deduces them. Two that rank alike are the file's still, where clang++ says that the call is ambiguous. Fixtures
+  `adltmpl1.cpp`, `adltmpl2.cpp`. (1.6.214)
+- A CONSTRUCTOR TEMPLATE WHOSE INSTANCE TAKES THE ARGUMENTS EXACTLY IS BETTER THAN A CONSTRUCTOR THAT CONVERTS THEM
+  (1.6.214; [over.match.best]/2.1; `cpp_ctor/3`): `Bx<double> d = b;` of a `Bx<int>` over `Bx(T)` and `template <class
+  U> Bx(const Bx<U> &)` was made of b's conversion to int, 4 for 5, with no word; two templates that hold are ranked by
+  their specialization (`cpp_most_special_ctor/3`). A COPY-INITIALIZATION AND AN IMPLICIT CONVERSION CHOOSE AMONG THE
+  CONSTRUCTORS THAT ARE NOT EXPLICIT ([over.match.copy]/1.1; `cpp_implicitly/2`, `cpp_ctor_usable/2`, `'$cpp_copy'/2`):
+  `S s = 1;` over `explicit S(int)` and `S(double)`, an argument, a result, an element, a member's default and an
+  assignment took the explicit one, with no word. The program's classes alone. Fixtures `ctorrank1.cpp` to
+  `ctorrank3.cpp`. (1.6.214)
 - A FUNCTION OR AN ARRAY GIVEN TO A PARAMETER OF POINTER TYPE IS THE POINTER IT DECAYS TO ([temp.deduct.call]/2: P is
   no reference; 0.201; `cpp_ptr_decay/3` in `cpp_deduce_one/5`'s last clause): `template <class R, class... A> int
   arity(R (*)(A...))` called with a function's name, and libc++'s guide `function(_Rp (*)(_Ap...)) -> function<_Rp(_Ap...)>`
