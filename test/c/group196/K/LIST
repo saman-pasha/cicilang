@@ -206,3 +206,23 @@ wsign|l|wsign3.c|-Wall -Wextra
 instorder|l|instorder1.cpp|
 instorder|l|instorder2.cpp|
 bindinit|r|bindinit1.cpp|
+trunkreg|l|trunkreg1.cpp|
+trunkreg|l|trunkreg2.cpp|
+trunkreg|l|trunkreg3.cpp|
+trunkreg|l|trunkreg4.cpp|
+trunkreg|l|trunkreg5.cpp|
+trunkreg|l|trunkreg6.cpp|
+vexing|l|vexing1.cpp|
+wcxx|l|wcxx23.cpp|-Wall -Wextra
+wcxx|l|wcxx24.cpp|-Wall -Wextra
+wcxx|l|wcxx25.cpp|-Wall -Wextra
+wcxx|l|wcxx26.cpp|-Wall -Wextra
+wcxx|l|wcxx27.cpp|-Wall -Wextra
+wcxx|l|wcxx28.cpp|-Wall -Wextra
+wcxx|l|wcxx29.cpp|-Wall -Wextra
+wcxx|l|wcxx30.cpp|-Wall -Wextra
+wcxx|l|wcxx31.cpp|-Wall -Wextra
+wcxx|l|wcxx32.cpp|-Wall -Wextra
+wcxx|l|wcxx33.cpp|-Wall -Wextra
+wcxx|l|wcxx34.cpp|-Wall -Wextra
+wcxx|l|wcxx35.cpp|-Wall -Wextra

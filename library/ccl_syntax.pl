@@ -1381,9 +1381,11 @@ ccl_dsg_walk([], T, Nm, _, T, Nm, ok).
 ccl_dsg_walk([D|Ds], T, Nm, L, MT, MN, W) :- catch(ccl_resolve_type(T, R), _, fail), ccl_dsg_known(R, K),
     (   D = field(F) -> ( K \== record -> ccl_dsg_text(T, Nm, A), ( ccl_lang(cpp) -> Kd = 'non-class' ; Kd = 'non-struct, non-union' ), ccl_dsg_say(L, Nm, F, ['field designator cannot initialize a ', Kd, ' type \'', A, '\''], []), W = fault, MT = unknown, MN = none
         ; catch(ccl_members_of(R, Ms), _, fail), ( memberchk(member(T1, F, _), Ms) -> ccl_dsg_walk(Ds, T1, F, L, MT, MN, W) ; ccl_anon_route(R, F, _, AT) -> ccl_dsg_walk([D|Ds], AT, F, L, MT, MN, W)
+            ; ccl_dsg_anon(R, F, AT) -> ccl_dsg_walk([D|Ds], AT, F, L, MT, MN, W)   % a class's anonymous union, `.s_ = ...' (1.6.214), was no field of it
             ; ccl_dsg_text(T, Nm, A), ccl_dsg_near(F, R, C, Ns), ccl_dsg_say(L, Nm, F, ['field designator \'', F, '\' does not refer to any field in type \'', A, '\''|C], Ns), W = fault, MT = unknown, MN = none ) )
     ;   K == array -> R = arr(_, E), ccl_dsg_walk(Ds, E, Nm, L, MT, MN, W)
     ;   ccl_dsg_text(T, Nm, A), ccl_dsg_say(L, Nm, none, ['array designator cannot initialize non-array type \'', A, '\''], []), W = fault, MT = unknown, MN = none ).
+ccl_dsg_anon(base(_, [class(_, _, _, Ms)]), F, AT) :- is_list(Ms), member(nested(AT), Ms), AT = base(_, [S]), compound(S), S =.. [K, anon, Ms1], memberchk(K, [struct, union]), is_list(Ms1), ( memberchk(member(_, F, _), Ms1) -> true ; ccl_anon_route(AT, F, _, _) -> true ; ccl_dsg_anon(base([], [class(K, anon, [], Ms1)]), F, _) ), !.
 %% ... the nearest member (clang's FieldInitializerValidatorCCC), with its declaration's line
 ccl_dsg_near(F, R, ['; did you mean \'', C, '\'?'], Ns) :- findall(M-m, ccl_dsg_member(R, M), Cs), catch(dr_typo_nearest(F, Cs, C, _), _, fail), !, ccl_here(P, L), ( catch(( dr_tok_file(P, Ts), findall(L0, ( append(_, [tok(id, C, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '[', ':']), integer(L0), L0 =< L ), [L1|_]) ), _, fail) -> atomic_list_concat(['\'', C, '\' declared here'], W), Ns = [n(P, L1, [W])] ; Ns = [] ).
 ccl_dsg_near(_, _, [], []).

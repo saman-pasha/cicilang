@@ -1157,10 +1157,10 @@ cpp_fix_fits(X, Y) :- cpp_cv_missing(Y, X, none), catch(( ccl_strip_quals(X, X1)
 %% A CLASS'S CONSTRUCTORS, THE IMPLICIT ONES FIRST, which stand at the class's name: a default one where the class writes no constructor, a
 %% copy one unless it writes its own, and a move one where it writes none of the five. A constructor declared deleted or defaulted has left
 %% the record: the class then has no notes. A library's class has none
-cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, ctor, _, K), memberchk(K, [default, delete]) ), \+ catch('$cpp_mem_del'(C, '$ctor', _, _, _), _, fail),
+cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, ctor, P0, K), P0 \= dflt(_), memberchk(K, [default, delete]) ), \+ catch('$cpp_mem_del'(C, '$ctor', _, _, _), _, fail),
     ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), findall(c(L, Qs, Ps), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), L > 0 ), Cs0),
     T = base([], [typedef(C)]), P = class(C),
-    ( Cs0 == [], \+ catch('$cpp_mt'(C, ctor, _, _), _, fail) -> I0 = [cand(P, 'candidate constructor (the implicit default constructor)', [], false, ctor)] ; I0 = [] ),
+    ( '$cpp_sdecl'(C, ctor, dflt(DL), _) -> I0 = [cand(in(C, DL), 'candidate constructor', [], false, ctor)] ; Cs0 == [], \+ catch('$cpp_mt'(C, ctor, _, _), _, fail) -> I0 = [cand(P, 'candidate constructor (the implicit default constructor)', [], false, ctor)] ; I0 = [] ),
     ( cpp_sdecl(C, copy_ctor, _) -> I1 = [] ; I1 = [cand(P, 'candidate constructor (the implicit copy constructor)', [param(ref([], base([const], [typedef(C)])), none)], false, ctor)] ),
     ( member(X, [copy_ctor, move_ctor, copy_assign, move_assign, dtor]), cpp_sdecl(C, X, _) -> I2 = [] ; I2 = [cand(P, 'candidate constructor (the implicit move constructor)', [param(rref([], T), none)], false, ctor)] ),
     findall(cand(in(C, L), 'candidate constructor', Ps, V, K), ( member(c(L, Qs, Ps), Cs0), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ), ( cpp_is_explicit(C, Qs) -> K = explicit ; K = ctor ) ), I3),
