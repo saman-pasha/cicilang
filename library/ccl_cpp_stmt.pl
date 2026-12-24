@@ -107,11 +107,14 @@ cpp_opt_expr_once(Ctx, L, E, E1) :- cpp_expr_temps(cpp_discarded(Ctx), E, E0, Ts
 cpp_opt_cond_once(_, _, none, none) :- !.
 cpp_opt_cond_once(Ctx, L, E, E1) :- cpp_cond_once(Ctx, L, E, E1).
 cpp_expr_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, '$dropped'(E), E0, Ts), ( Ts == [] -> E1 = E0 ; cpp_temps_around(L, Ts, E0, none, E1) ).
-cpp_cond_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, E, E0, Ts), cpp_cond_bool(E0, Eb), ( Ts == [] -> E1 = Eb ; cpp_temps_around(L, Ts, Eb, value, E1) ).
+cpp_cond_once(Ctx, L, E, E1) :- cpp_expr_temps('$cond'(Ctx), E, Eb, Ts), ( Ts == [] -> E1 = Eb ; cpp_temps_around(L, Ts, Eb, value, E1) ).
 cpp_expr_temps(Ctx, E, E0, Ts) :- nb_getval('$cpp_temps', B), nb_setval('$cpp_temps', []),
-    (   catch(cpp_full_expr(Ctx, E, E0), X, (nb_setval('$cpp_temps', B), throw(X)))
+    (   catch(cpp_expr_or_cond(Ctx, E, E0), X, (nb_setval('$cpp_temps', B), throw(X)))
     ->  nb_getval('$cpp_temps', Ts0), nb_setval('$cpp_temps', B), cpp_temps_named(Ts0, E0, Ts)
     ;   nb_setval('$cpp_temps', B), fail ).
+cpp_expr_or_cond('$cond'(Ctx), E, Eb) :- !, cpp_full_expr(Ctx, E, E0), cpp_cond_bool(E0, Eb).   % a condition's conversion to bool is of its full-expression (1.6.214)
+cpp_expr_or_cond('$switch'(Ctx), E, E1) :- !, cpp_full_expr(Ctx, E, E0), ( cpp_class_of_type_of(E0, _), cpp_scalar_conv(E0, E1) -> true ; E1 = E0 ).   % ... and a switch's to its integer
+cpp_expr_or_cond(Ctx, E, E0) :- cpp_full_expr(Ctx, E, E0).
 cpp_temps_around(L, Ts, E0, How, stmt_expr(block(Ss))) :-
     reverse(Ts, Order), cpp_temp_decls(Order, Ds), findall(C, (member(X, Ts), cpp_temp_dtor(X, C)), Cs),
     (   How == value
@@ -121,7 +124,7 @@ cpp_temps_around(L, Ts, E0, How, stmt_expr(block(Ss))) :-
 %% THE CONDITION OF AN `if' IS A FULL-EXPRESSION ([intro.execution]/5, [stmt.pre]; 0.201): its temporaries die when its
 %% evaluation ends, before a branch runs, as a loop's condition's do (cpp_cond_once); they were the whole statement's,
 %% destroyed after the branch. A value the inference cannot type leaves them the statement's, as before.
-cpp_if_cond(Ctx, L, C, C2) :- cpp_expr_temps(Ctx, C, C0, Ts), cpp_cond_bool(C0, Cb),
+cpp_if_cond(Ctx, L, C, C2) :- cpp_expr_temps('$cond'(Ctx), C, Cb, Ts),
     (   Ts == [] -> C2 = Cb
     ;   catch(ccl_type_of(Cb, VT), _, fail), VT \== unknown -> cpp_temps_around(L, Ts, Cb, value, C2)
     ;   cpp_temps_back(Ts), C2 = Cb ).
@@ -404,7 +407,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ->  cpp_base_sub(C1, C, E1, E2)
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
-cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps(Ctx, E, E0, Ts), ( cpp_class_of_type_of(E0, _), cpp_scalar_conv(E0, E9) -> true ; E9 = E0 ), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
+cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps('$switch'(Ctx), E, E9, Ts), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
     cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw

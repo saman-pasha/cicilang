@@ -1315,10 +1315,10 @@ cpp_ool_default(ctor_def(L, C0, Qs, Ps, _, default), ctor_def(L, C0, Qs, Ps1, Is
 cpp_ool_default(dtor_def(L, C0, Qs, default), dtor_def(L, C0, Qs, block([]))) :- !, cpp_class_item_name(C0, C), cpp_class_l(C, _), cpp_ool_gone(L, C, dtor).
 cpp_ool_default(function(L, Sto, R, scoped(Path, Op), Ps, V, default), function(L, Sto, R1, scoped([C], Op), Ps1, V, Body)) :- !, ( cpp_member_path_class(Path, C) -> true ; Path = [C] ), cpp_class_l(C, cls(Base, Data, _, _, _)),
     (   Op == operator('='), Ps = [param(T, _)], cpp_ref_kind(T, Kd) -> ( Kd == copy -> K = assign ; K = massign ), cpp_ool_gone(L, C, K), R1 = R, Ps1 = [param(T, '$src')],
-        ( '$cpp_union'(C) -> Stmts = [expr(L, call(id('__builtin_memcpy'), [id(this), addr(id('$src')), sizeof_type(base([], [typedef(C)]))]))] ; cpp_in_class(C, cpp_assign_stmts(C, Base, Data, Kd, Stmts)) ), append(Stmts, [return(L, deref(id(this)))], Ss), Body = block(Ss)
+        ( '$cpp_union'(C) -> Stmts = [expr(L, call(id(memcpy), [cast(ptr([], base([], [void])), id(this)), addr(id('$src')), sizeof_type(base([], [typedef(C)]))]))] ; cpp_in_class(C, cpp_assign_stmts(C, Base, Data, Kd, Stmts)) ), append(Stmts, [return(L, deref(id(this)))], Ss), Body = block(Ss)
     ;   Op = operator(O), memberchk(O, ['==', '<=>']), '$cpp_cmp_parts'(C, Bs, All) -> nb_setval('$cpp_norm_bases', Bs), cpp_in_class(C, cpp_defaulted_cmp(O, L, [], R, Ps, V, All, method(_, _, R1, _, Ps1, _, Body)))
     ;   cpp_ool_only(L) ).
-cpp_ool_default(function(L, _, R, operator(O), Ps, V, default), I) :- !, ( O == '==', Ps = [param(T, _), param(_, _)], catch(cpp_type(T, T1), _, fail), cpp_class_of_type(T1, C), '$cpp_cmp_parts'(C, _, All) -> cpp_friend_item(method(L, [], R, operator(O), Ps, V, default), All, I) ; cpp_ool_only(L) ).
+cpp_ool_default(function(L, _, R, operator(O), Ps, V, default), I) :- !, ( O == '==', Ps = [param(T, _), param(_, _)], catch(cpp_type(T, T1), _, fail), ccl_unref(T1, T2), cpp_class_of_type(T2, C), '$cpp_cmp_parts'(C, Bs, All) -> nb_setval('$cpp_norm_bases', Bs), cpp_friend_item(method(L, [], R, operator(O), Ps, V, default), All, I) ; cpp_ool_only(L) ).
 cpp_ool_default(declaration(L, _, _, [var(_, fn(_, _, _), D)]), _) :- D == default, cpp_ool_only(L).
 cpp_ool_ctor([], default, [], []).
 cpp_ool_ctor([param(T, S0)], K, [param(T, S)], memberwise(S, K)) :- cpp_ref_kind(T, K), ( S0 == anon -> S = '$src' ; S = S0 ).
