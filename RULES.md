@@ -2025,6 +2025,65 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_rc_undeclared/3`, `ir_rc_nameless/1`: every other error gives the expression a value, and its `;` is asked
   for). A `}` that ends a subscript or a call ends an initializer past it and a return before it. (`group196/D`
   stopfile, stopblock, stopmember, stopenum, stopconv, stopvalue, stopreturn.)
+- THE STOP'S WALK FINDS NO STOP IN VALID TEXT (1.6.214; `dr_syn_stop/4`, the walk of the stopped item's tokens up to
+  the fault). The walk says the first place that its forms take for a fault, so a form that takes valid text for one
+  gave every later error of the function the words of a place that is none, `for (size_t i = 0; ...)` and `return n
+  +;` on the next line being `expected ';' in 'for' statement specifier`, and the read that goes on left the valid
+  line out. Run over the items that the parse takes, it stopped in 50 of 200 of the C run fixtures and in 33 of 160 of
+  C++'s. What a value's end is not: a cast's and a compound literal's parenthesis, by its first token where no name,
+  bracket or `sizeof` stands before it (`dr_syn_type_paren/0`), the `]` of `[[...]]` (`dr_syn_attr_close/2`), a word
+  of GNU's or of cicilang's that goes on, `__real__ z`, `own char *p`, a handler's `defer(n) {`, a type's name of a
+  header or of a template (`dr_syn_type_name/1`), C++'s `A::N n;`. What is no fault: a conditional's `:` after a call
+  or a subscript, `c ? a[0] : b` (`dr_syn_open_choice/1` counted the bracket), `case 0 ... 9:`, `_Generic`'s
+  `default`, ccllib's `[int; 1, 2]`, and in C++ `for (T x : v)`, `if (int k = 2; k)`, `auto [a, b]`, `new int[3]`,
+  `delete[] p`, `A &&>`, `f(A &&)`. (`group196/D` walkvalid1 to 6, walkvalidcpp1, walkinit1.)
+- THE STOPS IN C++ (1.6.214). The forms of C's walk hold in C++, whose word of a declarator with no name and of a
+  member access with none is `expected unqualified-id`; and C++ has its own. IN A CLASS any token that begins no
+  member, and a type's word alone before the `}`, is `expected member name or ';' after declaration specifiers` and no
+  more; the last member with no `;`, `int a };`, `int f() const };`, `s() };`, is `expected ';' at end of declaration
+  list` (`dr_syn_proto_next/5`); `public int a;` is `expected ':'`. AT FILE SCOPE a function's declarator before a
+  declaration's word wants its `;` and before any other token its body, `expected function body after function
+  declarator`, in C too, where `int f()` before the next function was not read (clang's ParseDeclGroup). `using n::x`,
+  `using namespace n`, a namespace's alias and an assertion have words of their own of the `;` (`dr_syn_semi_word/2`),
+  and clang skips to the next one. IN AN EXPRESSION `x = ::;`, `new;`, `delete;`, and `while (x y)`, a declaration of
+  a type that nothing declares and `variable declaration in condition must have an initializer`. IN BOTH LANGUAGES `x
+  ? 1 2` is `expected ':'` with its note, `case 1;` `expected ':' after 'case'` (clang takes the `;` for it), `int[3]
+  y;` `brackets are not allowed here`, `do x--; }` skips the brace with what follows; in C `x = {1, 2};`, `f({1, 2})`
+  and `return {1};` are `expected expression` at the brace. (stopcpprec, stopcppproto, stopcppexpr, stopnext,
+  stopfile2.)
+- A DECLARATION THAT NAMES NO TYPE GOES ON WITH AN int (1.6.214; C99 6.7.2/2, [dcl.type]/2; `dr_no_type/6`,
+  `ccl_rc_at/4`): `static x = 3;`, `f(void) { ... }`, `g(a) int a; { ... }` and `*p;` are read with the type that
+  clang gives them, so that a function's body is walked and its errors said; in C++ `a type specifier is required for
+  all declarations` at file scope, in a namespace, a class and a template, each of which was `could not read this
+  item`. C++'s object of it is an invalid declaration: its initializer meets no type and its uses are silent.
+  (typeless1, stopcpptype1.)
+- A STOP IN CLANG'S WORDS THAT NO FORM OF THE READ THAT GOES ON TELLS LEAVES OUT ITS STATEMENT (1.6.214; clang's
+  SkipUntil; `ccl_rc_fix/4`), up to the `;`, a parenthesis passed whole; it left out the whole body, and with it every
+  later error of the function. An item that stops with no words of clang's after an error is left out, and the read
+  goes on with the next one. A NAME THAT NOTHING DECLARES, BEFORE THE STOP, is said, and before it: `x = zq + ;` is
+  `use of undeclared identifier 'zq'` and `expected expression`, `zq(1;` the call's word and `expected ')'`; the names
+  of a statement that is left out stay in the text as statements of their own (`ccl_rc_keep_names/5`,
+  `ccl_rc_pre_mark/4`, `ir_rc_named_before/3`). C++ says no callee's name there, whose call is not whole. AN OPERATOR
+  WITH NO RIGHT SIDE before a `;` leaves an expression, and each group, condition and subscript that is open round it
+  wants its bracket, up to a call's: `x = ((3 + ;` has `expected ')'` twice, `f(3 + ;` none (`ccl_rc_open_groups/2`);
+  before a `)` or a `,` a value that says nothing is put in, and the rest of the statement is asked. A CALL whose
+  arguments name what nothing declares has no word of its `)`. After `f(zq) 4;` the `;` is asked, the call being an
+  expression whatever its arguments; so it is after a name that clang corrects. A `break` in no loop asks none. An
+  error past a function's `}` stands after the function's own words, `-Wreturn-type` among them (`ir_rc_fn_past/3`). A
+  block that has an error says no word of its unused objects (`wx_erred/1`, clang's
+  Scope::hasUnrecoverableErrorOccurred). (stopname1 to 4, stopgroup1 and 2, stopnext2, fnafter1 and 2, unusederr1.)
+- A BASE THAT NO CLASS IS (1.6.214; [class.derived]/1; clang's ParseBaseSpecifier; `ccl_bases//2`): `struct C : D`
+  where nothing declares D, or an object is it, is `expected class name`, `D<int>` of no template `no template named
+  'D'`, and the class goes on with the bases that are left. The first was `not lowered yet:
+  base_not_registered('D','C')`, and a later base, `struct C : A, D`, and a class template's were TAKEN WITH NO WORD.
+  Asked at file scope alone, and of a bare name: in a class or a block a name may be a type of a base's, which the
+  read does not know. AND A LOCAL CLASS OVER A PLAIN STRUCT, `struct L { int l; }; struct M : L { }; M m;` in a
+  function, valid C++, was refused, `variable has incomplete type 'M'`: the struct is a class from there
+  (`cpp_promote_plain_bases/1`, as an instance's base is). (nobase1, nobase2, localbase1.)
+- AN OBJECT OF A C++ CLASS THAT IS DECLARED ONLY IS A PLACE (1.6.214; [basic.lval], [dcl.init.ref]; `ir_place_ll/2`):
+  `class P; int val(P &); int k(P *z) { P &r = *z; return val(r); }`, valid C++, was `not lowered yet: typedef(P)`:
+  the address alone goes on, and a use that wants the type whole has clang++'s words, `member access into incomplete
+  type 'n::N'`, with the note of its declaration (`ir_inc_type/2`). (incref1, incref2.)
 - C2Y'S NAMED `break` AND `continue` (1.6.214; N3355; clang's ParseBreakOrContinueStatement; `ccl_jump_end//3`,
   `ccl_loop_named//2`): `break x;` is `named 'break' is only supported in C2y`, in C and in C++, a name that labels no
   loop or switch around it `'break' label does not name an enclosing loop or 'switch'` too, and a `continue` of a
@@ -29837,7 +29896,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   errors of the same words on one line of file scope in two items; `case }`; the words of `-Wc23-extensions` of a
   parameter with no name before a one-line body's errors; the value unused of a statement that no path reaches in a
   function that has a syntax error; and an undeclared name of a line's later statement before a stop of its line.
-  C++'s stops have none of these rules.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; an
