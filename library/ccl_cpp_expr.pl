@@ -74,6 +74,7 @@ cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
 cpp_expr(_, this, id(this)) :- !.
 cpp_expr(_, E, E) :- \+ compound(E), !.
+cpp_expr(Ctx, id(N), E) :- cpp_block_used(Ctx, N), !, cpp_expr(none, id(N), E).
 cpp_expr(Ctx, id(N), E) :- !,
     (   cpp_local(N) -> E = id(N)
     ;   ccl_func_name(N) -> cpp_fsig_literal(N, E)                                             % `__func__', `__FUNCTION__', `__PRETTY_FUNCTION__': the function's own name, as clang spells it (0.166, below)
@@ -350,7 +351,7 @@ cpp_expr(Ctx, '$dropped'(E), E1) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1)
 cpp_expr(Ctx, comma(A, B), E) :- !, cpp_expr(Ctx, A, A0), cpp_comma_last(A0, L), cpp_comma_two(Ctx, A0, L, B, E).
 cpp_expr(_, lambda(Caps, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), findall(TN, ( is_list(Caps), member(tparams(TPs), Caps), member(TP, TPs), arg(2, TP, TN) ), Ex), member(P, Ps), compound(P), arg(1, P, PT), cpp_type_unknown_(PT, Ex, W), !, cpp_refuse_prog(W).   % ... a lambda's parameter's, at the statement that makes it (1.6.63), where its call operator was refused at the function's end
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- nb_current('$cpp_anon_bits', yes), cpp_lambda_anon_bits(Ps, Body0, Body), Body \== Body0, !, cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E).   % a block's static anonymous union's bit-field in a lambda's body (1.6.134, cpp_lambda_anon_bits/3)
-cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E) :- !, cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
+cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- !, cpp_lambda_uses(Ctx, Body0, Body), cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
 cpp_expr(_, str(S), str(S)) :- !.
 cpp_expr(_, u8str(S), u8str(S)) :- !.   % C++20's u8 literal (0.196)
 %% C++: A VECTOR AS A CONDITION, UNDER ! AND BETWEEN && AND || IS TAKEN LANE BY LANE (1.6.196; clang's vector extensions, GCC's in
@@ -1428,6 +1429,7 @@ cpp_delete_array(G, X, E) :- cpp_delete_pointee(X, T), cpp_delete_operand(X, Pre
 cpp_array_cookie(T, Ck) :- cpp_class_of_type(T, C), ( cpp_dtor(C, _) -> true ; cpp_usual_delete(no, 'delete[]', T, nullptr, int(0), _, cls(Sh)), memberchk(size, Sh) ), !,
     ( ccl_resolve_type(T, RT), ccl_size_align(RT, _, Al) -> true ; Al = 8 ), Ck is max(8, Al).
 cpp_array_cookie(_, 0).
+cpp_block_used(Ctx, N) :- Ctx \== none, atom(N), nb_getval('$ccl_scope', S), S \== [], ccl_fr_find('$ccl_scope', '$use'(N), _), \+ cpp_local(N).
 cpp_local(N) :- ccl_fr_find('$ccl_scope', N, _), \+ cpp_qualified_hides(N), !.
 %% A QUALIFIED NAME FINDS NO LOCAL ([basic.lookup.qual]; 1.6.27): `n::g(2)' beside `double g' is flattened to a call of the
 %% bare name, whose roads asked the local -- a template's took none of them, and the call was `call(id(g))'. The name is
@@ -1544,6 +1546,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_refuse(0, no_member(M, XT))   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
     ;   cpp_callee_count_wrong(arrow(X, M), As, W) -> cpp_refuse_prog(W)   % a pointer member called with another count of arguments than its type's (0.302)
     ;   E = call(arrow(X, M), As) ).
+cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.204)
 cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp_method_on_ptr(id(this), Ctx, M, As, Name, Hops), !,
     cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> cpp_refuse_prog(nonstatic_no_object) ; true ), cpp_fill_defaults(Name, As, As1), cpp_member_lref_check(Ctx, M, Name, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
     (   cpp_slot_call(Ctx, M, N, Name, Slot) -> cpp_dispatch(Name, id(this), Ctx, Slot, As1, E)

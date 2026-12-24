@@ -644,7 +644,7 @@ cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_
 %% where a block's built; a function's name is its pointer first. The declarators of one `auto' that deduce two pointees are
 %% clang++'s `'auto' deduced as 'int' in declaration of 'p' and deduced as 'double' in declaration of 'q'' (cpp_auto_ptrs_same/3); and so
 %% are a plain declarator's and a pointer's, a reference's and a closure's (1.6.196: `auto a = k, *p = &d;' built), at file scope and in a
-%% block (cpp_autos_same/2), and a pointee of other qualifiers, `auto *p = &g, *q = &cg;'
+%% block (cpp_autos_same/2, asked once the declaration's pieces are made, 1.6.209), and a pointee of other qualifiers, `auto *p = &g, *q = &cg;'
 cpp_auto_early(T1, I, Iw, T) :- T1 = ptr(_, _), cpp_has_auto(T1), I \== none, catch(ccl_type_of(Iw, IT0), _, fail), IT0 \== unknown,
     ( catch(ccl_resolve_type(IT0, fn(_, _, _)), _, fail) -> IT = ptr([], IT0) ; IT = IT0 ), catch(cpp_auto_deduce(T1, IT, T), _, fail), !.
 cpp_auto_early(T1, _, _, T1).
