@@ -1548,7 +1548,7 @@ cpp_ns_typedef_class(N, K) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), ca
 %% default-constructing the rest would both overwrite it and demand a constructor none of them need. libc++'s
 %% `__rep(__short __r) : __s(__r) {}' names one of two.
 cpp_union_inits(Ds, Inits, Defaults, Ds1) :-
-    findall(member(T, N, I), ( member(member(T, N, I), Ds), ( memberchk(init(N, _), Inits) ; memberchk(N-_, Defaults) ) ), Ds1).
+    findall(member(T, N, I), ( member(member(T, N, I), Ds), ( memberchk(init(N, _), Inits) -> true ; memberchk(N-_, Defaults) -> true ; cpp_anon_parts(T, Ns), ( cpp_anon_named(Ns, Inits) -> true ; \+ ( member(member(_, N1, _), Ds), memberchk(init(N1, _), Inits) ), cpp_anon_dmi(Ns) ) ) ), Ds1).   % ... and an anonymous struct's (1.6.214)
 %% an initializer naming a base by its template-id names the instance
 cpp_norm_inits([], []).
 cpp_norm_inits([init(N0, As0)|Is], [init(N, As)|Js]) :- ( atom(N0) -> N = N0 ; cpp_base_name(N0, N) ), cpp_braced_args(N, As0, As), cpp_norm_inits(Is, Js).
@@ -1759,6 +1759,11 @@ cpp_member_inits([member(MT, A, _)|Ds], Inits, Defaults, L, [expr(L, call(id(mem
 cpp_member_inits([member(base(_, [union(anon, Ns)]), A, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     member(member(MT, N, _), Ns), memberchk(init(N, Args), Inits), !,
     cpp_union_member_init(L, member(arrow(this, A), N), MT, Args, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
+%% ... AND A MEMBER OF AN ANONYMOUS STRUCT, IN AN ANONYMOUS UNION OR IN A UNION THAT IS A CLASS (1.6.214): `union W { struct { float x, y; }; float v[2]; W() : x(1), y(2) {} };'
+%% and `struct S { union { int i; struct { short a, b; }; }; S() : a(3), b(4) {} };' dropped each initializer, with no word; the struct's members in their order, one that no
+%% initializer names by its default
+cpp_member_inits([member(T, A, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_anon_parts(T, Ns), T = base(_, [U]), ( cpp_anon_named(Ns, Inits) -> true ; U = struct(_, _) -> cpp_anon_dmi(Ns) ; \+ memberchk(default_init(_, _), Ns), cpp_anon_dmi(Ns) ), !,
+    cpp_anon_member_inits(Ns, U, Ns, arrow(this, A), Inits, L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 %% ... AND BY ITS DEFAULT MEMBER INITIALIZER where no initializer names one of its members (1.6.55; [class.base.init]/9.1, [class.union.anon]):
 %% `struct S { union { int a = 9; float f; }; };' left `a' as its storage held it -- the holder's defaults are its own members' alone
 cpp_member_inits([member(base(_, [union(anon, Ns)]), A, _)|Ds], Inits, Defaults, L, Pre, Body) :-
@@ -1851,6 +1856,18 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :-
     ;   ccl_holds_instance(MT) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)   % A MEMBER THAT HOLDS AN INSTANCE'S OBJECT, named by no initializer, is born zero (0.297, ccl_holds_instance/1), as a block's object is: `H() : n(7) {}' over `vector<int> items;' left its garbage
     ;   Pre = Pre1 ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
+cpp_anon_parts(base(_, [U]), Ns) :- ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), !.
+cpp_anon_named(Ns, Inits) :- member(member(T, N, _), Ns), ( memberchk(init(N, _), Inits) -> true ; cpp_anon_parts(T, Ms), cpp_anon_named(Ms, Inits) ), !.
+%% ... a default member initializer of its own or of an anonymous one's in it
+cpp_anon_dmi(Ns) :- ( memberchk(default_init(_, _), Ns) -> true ; member(member(T, _, _), Ns), cpp_anon_parts(T, Ms), cpp_anon_dmi(Ms) ), !.
+cpp_anon_member_inits([], _, _, _, _, _, Rest, Rest).
+cpp_anon_member_inits([member(T, N, _)|Ms], U, Ns, Place, Inits, L, Pre, Rest) :- atom(N),
+    (   memberchk(init(N, Args), Inits) -> cpp_union_member_init(L, member(Place, N), T, Args, Pre, Pre1)
+    ;   cpp_anon_parts(T, Ns2), cpp_anon_named(Ns2, Inits) -> T = base(_, [U2]), cpp_anon_member_inits(Ns2, U2, Ns2, member(Place, N), Inits, L, Pre, Pre1)
+    ;   U = struct(_, _), memberchk(default_init(N, E), Ns) -> cpp_union_member_init(L, member(Place, N), T, [E], Pre, Pre1)
+    ;   cpp_anon_parts(T, Ns3), cpp_anon_dmi(Ns3), ( U = struct(_, _) -> true ; \+ cpp_anon_named(Ns, Inits) ) -> T = base(_, [U3]), cpp_anon_member_inits(Ns3, U3, Ns3, member(Place, N), Inits, L, Pre, Pre1) ), !,
+    cpp_anon_member_inits(Ms, U, Ns, Place, Inits, L, Pre1, Rest).
+cpp_anon_member_inits([_|Ms], U, Ns, Place, Inits, L, Pre, Rest) :- cpp_anon_member_inits(Ms, U, Ns, Place, Inits, L, Pre, Rest).
 cpp_designated_items(Items) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, !.   % a braced list with a designator (0.201)
 cpp_union_member_init(L, Place, MT, Args, Pre, Pre1) :- ( ccl_std_at_least(20) -> true ; Args = [_, _|_] ), cpp_paren_aggregate(MT, Args), !,   % AN AGGREGATE FROM VALUES (cpp_paren_aggregate/2, 0.197): `std::optional<P> o(std::in_place, 1, 2)' builds `__val_(std::forward<_Args>(__args)...)' over a plain struct
     findall(item([], A), member(A, Args), Items), cpp_member_from(MT, Place, init(Items), L, Pre, Pre1).

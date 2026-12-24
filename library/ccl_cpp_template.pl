@@ -1147,7 +1147,7 @@ cpp_most_special([_|Ms], All, M) :- cpp_most_special(Ms, All, M).
 %% list has no argument for, so both deduce; CWG 1432's tie-breaker, as clang and gcc order them): libc++'s
 %% `__scoped_allocator_storage<_OuterAlloc>' over `<_OuterAlloc, _InnerAllocs...>' -- the first declared stood, and
 %% `scoped_allocator_adaptor<allocator<string>>' was built on a storage with an inner adaptor of no allocator
-cpp_spec_better(Y, M) :- once(cpp_more_special(Y, M)), ( \+ cpp_more_special(M, Y) -> true ; cpp_pack_tie(Y, M) ).
+cpp_spec_better(Y, M) :- once(cpp_more_special(Y, M)), ( \+ cpp_more_special(M, Y) -> true ; cpp_pack_tie(Y, M) -> true ; nb_getval('$cpp_in_lib', no), arg(1, Y, TPsY), memberchk(requires(_), TPsY), arg(1, M, TPsM), catch(cpp_more_constrained(c(TPsY, []), c(TPsM, [])), _, fail) ).
 cpp_pack_tie(m(_, PY, _, _), m(_, PM, _, _)) :- last(PM, LM), LM = pack(_), \+ ( last(PY, LY), LY = pack(_) ).
 cpp_more_special(m(TPsX, PatX, _, _), m(TPsY, PatY, _, _)) :- cpp_pattern_as_args(PatX, TPsX, ArgsX), cpp_match_pattern(PatY, ArgsX, TPsY, [], _).
 cpp_pattern_as_args([], _, []).
@@ -1158,7 +1158,18 @@ cpp_pattern_as_args([P|Ps], TPs, [P|As]) :- cpp_pattern_as_args(Ps, TPs, As).
 %% substituted, resolved and compared with its argument; a refusal in that resolution is no match, which is the
 %% SFINAE of the detection idiom: `__detector<_Default, __void_t<_Op<_Args...>>, _Op, _Args...>' is chosen only
 %% where `_Op<_Args...>' has a type
-cpp_match_pattern(Ps, As, TPs, B0, B) :- cpp_match_deducible(Ps, As, TPs, B0, B1, Later), cpp_match_later(Later, TPs, B1), B = B1.
+cpp_match_pattern(Ps, As, TPs, B0, B) :- cpp_match_deducible(Ps, As, TPs, B0, B00, Later), cpp_match_value_types(TPs, B00, B1), cpp_match_later(Later, TPs, B1), B = B1.
+%% ... AND A TYPE PARAMETER THAT ONLY A VALUE PARAMETER'S TYPE NAMES IS DEDUCED FROM THE VALUE'S TYPE ([temp.deduct.type]/14; 1.6.214): `template <auto Key> struct KeyLess;
+%% template <class T, class K, K T::*Key> struct KeyLess<Key>' over `&Emp::id' was chosen with no T, `unknown type name 'T'' in its body
+cpp_match_value_types(TPs, B0, B) :- member(tparam(type, P, _), TPs), atom(P), \+ memberchk(P-_, B0), !, cpp_match_value_types_(TPs, TPs, B0, B).
+cpp_match_value_types(_, B, B).
+cpp_match_value_types_([], _, B, B).
+cpp_match_value_types_([tparam(K, V, _)|Rs], TPs, B0, B) :- compound(K), K \= vpack(_), atom(V), memberchk(V-A, B0), member(tparam(type, P, _), TPs), atom(P), \+ memberchk(P-_, B0), cpp_names_in(K, P), !,
+    catch(( cpp_value_type_of(A, T), cpp_match(K, T, TPs, B0, B1) ), error(not_lowered(_), _), fail), memberchk(P-_, B1), !, ( K = memptr(_, _, _) -> true ; T \= memptr(_, _, _) ), cpp_match_value_types_(Rs, TPs, B1, B).
+cpp_match_value_types_([_|Rs], TPs, B0, B) :- cpp_match_value_types_(Rs, TPs, B0, B).
+cpp_value_type_of(cast(T, _), T) :- !.
+cpp_value_type_of(bool(_), base([], [bool])) :- !.
+cpp_value_type_of(A, T) :- ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T).
 cpp_match_deducible([], [], _, B, B, []).
 cpp_match_deducible([pack(base(_, [typedef(P)]))], Args, TPs, B0, [P-pack(Args)|B0], []) :- memberchk(tparam(pack, P, _), TPs), !.
 cpp_match_deducible([pack(id(P))], Args, TPs, B0, [P-pack(Args)|B0], []) :- memberchk(tparam(vpack(_), P, _), TPs), !.
@@ -1396,12 +1407,13 @@ cpp_tmpl_tied(Who, As, H0, Hs0) :-
         cpp_tied_word(Who, As, W1), cpp_noted(W1, Ns, W0), cpp_refuse_prog(W0)
     ;   true ).
 cpp_tie_fn(h(Z, TPs, F, B, Cv), h(Z, TPs, G, B, Cv)) :- ( F = function(_, _, _, _, _, _, _) -> G = F ; F = method(L, Q, R, M, Ps, V, Bd) -> G = function(L, Q, R, M, Ps, V, Bd) ; F = ctor(L, Q, Ps, _, Bd), G = function(L, Q, none, ctor, Ps, false, Bd) ).
-cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, false, _), B, _), Ps) :- TPs = [_|_], \+ ( member(P, TPs), \+ ( P = tparam(type, N, none), memberchk(N-_, B) ) ), \+ ( member(P, Ps), \+ P = param(_, _) ), \+ ( ck_sub_term(X, Ps), compound(X), functor(X, G, _), memberchk(G, [scoped, tmpl, pack, decltype, gattr]) ).
+cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, false, _), B, _), Ps) :- TPs = [_|_], \+ ( member(P, TPs), \+ ( P = requires(_) -> true ; P = tparam(type, N, none), memberchk(N-_, B), \+ ( memberchk(requires(_), TPs), sub_atom(N, 0, _, _, '$') ) ) ), \+ ( member(P, Ps), \+ P = param(_, _) ), \+ ( ck_sub_term(X, Ps), compound(X), functor(X, G, _), memberchk(G, [scoped, tmpl, pack, decltype, gattr]) ).
 cpp_tie_types(h(_, _, function(_, SQ, _, _, Ps, _, _), B, _), h(_, _, function(_, SQ2, _, _, Qs, _, _), B2, _)) :- ( is_list(SQ) -> SQ == SQ2 ; true ), length(Ps, K), length(Qs, K), \+ ( nth1(I, Ps, P), nth1(I, Qs, Q), cpp_param_type_of(P, T0), cpp_param_type_of(Q, U0), cpp_subst(T0, B, T), cpp_subst(U0, B2, U), \+ cpp_tie_type(T, U) ).
 cpp_tie_type(T, U) :- cpp_same_type(T, U), !.
 cpp_tie_type(ref(_, T), U) :- \+ U = ref(_, _), \+ U = rref(_, _), cpp_rc_unqual_top(T, T1), cpp_rc_unqual_top(U, U1), cpp_same_type(T1, U1), !.
 cpp_tie_type(T, ref(Q, U)) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_tie_type(ref(Q, U), T).
-cpp_tie_orders(X, Y) :- ( once(cpp_fn_more_special(X, Y)) -> \+ cpp_fn_more_special(Y, X) ; once(cpp_fn_more_special(Y, X)) ).
+cpp_tie_orders(X, Y) :- ( once(cpp_fn_more_special(X, Y)) -> \+ cpp_fn_more_special(Y, X) ; once(cpp_fn_more_special(Y, X)) ), !.
+cpp_tie_orders(X, Y) :- ( cpp_fn_beats(X, Y) -> true ; cpp_fn_beats(Y, X) ).   % ... or one more constrained than the other (1.6.214); neither, over two constraints that do not subsume each other, is a tie
 %% ... and not a chance for the plain overloads of the name (cpp_call's template road, cpp_free_operator_call): the
 %% getline<char, ...> that held and whose body refused `auto &' fell through to C's getline(char **, size_t *, FILE *),
 %% three arguments alike, and the stream and the string went to it as pointers

@@ -11867,6 +11867,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - AN INSTANCE'S LATE BOUND IS SETTLED WHERE THE INSTANCE IS PUT OUT (1.6.214; `cpp_late_bounds/1`): `template <class X> struct Q { static constexpr C w{sizeof(X)}; char b[w]; };` over a class with a
   conversion function was `not lowered yet: array_member_bound(id(w))`. The lists' topic `instbound`; and `new G{mk(1L)}` of a reference member is judged by the function that the call chooses
   (`cpp_new_fault/2`; `newrefitem`). (1.6.214)
+- OF TWO TEMPLATES OF ONE SIGNATURE THE MORE CONSTRAINED IS THE BETTER ([temp.constr.order], [temp.func.order]/6.4, [over.match.best.general]/2.6; 1.6.214; `cpp_more_constrained/2`, `cpp_fn_beats/2`,
+  `cpp_spec_better/2`, `cpp_constr_weight/2`): `int pick(auto)`, `int pick(Integral auto)` and `int pick(Signed auto)` answered the first declared, with no word, and so did two partial
+  specializations of one pattern and a class's members. A constraint is compared in its normal form ([temp.constr.normal]): the conjunctions and the disjunctions of its atoms, each concept-id its
+  concept's expression, an atom told by the concept, its place there and its arguments, the template's parameters by their places. Two of which neither subsumes the other are clang++'s `call to 'f'
+  is ambiguous`; its note `similar constraint expressions not considered equivalent` is not written. The lists' topic `constrord`. (1.6.214)
+- A UNION THAT IS A CLASS KEEPS AN ANONYMOUS STRUCT AS ONE MEMBER ([class.union.anon]; 1.6.214; `cpp_norm_members/4`): `union V { int i; struct { unsigned char lo, hi; }; V(int x) : i(x) {} };` laid lo and hi at
+  one offset, with no word. A constructor's initializer of such a struct's member, in an anonymous union too, and its default member initializers were dropped (`cpp_anon_member_inits/8`,
+  `cpp_anon_dmi/1`); `&V::hi` ended the desugaring with no word (`cpp_anon_member_type/3`). Not done: a braced list that names some of the struct's members where another has a default member
+  initializer (it is zero), and a class's anonymous struct, which is flattened into it, from a list with braces of its own. The lists' topic `unionanon`. (1.6.214)
+- A TYPE PARAMETER THAT ONLY A VALUE PARAMETER'S TYPE NAMES IS DEDUCED FROM THE VALUE'S TYPE ([temp.deduct.type]/14; 1.6.214; `cpp_match_value_types/3`): `template <auto Key> struct KeyLess; template <class T, class K,
+  K T::*Key> struct KeyLess<Key>` over `&Emp::id` had no T, `unknown type name 'T'`; a value whose type the parameter's does not match chooses no such specialization. The lists' topic `valtype`. (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

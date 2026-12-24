@@ -51,8 +51,11 @@ cpp_most_special_ctor(_, [B|_], B).
 %% ... a member template's too, the program's own class's (1.6.196; [temp.func.order]): `s.k(&s)' of `template <class T> int k(T)' beside `k(T *)' took the first declared
 cpp_most_special_member(C, [H|Hs], B) :- ( Hs \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> findall(K-F, ( nth0(K, [H|Hs], h(Z, TPs, method(L, Qs, R, M, Ps, V, Bd), Bn, Cv)), F = h(Z, TPs, function(L, Qs, R, M, Ps, V, Bd), Bn, Cv) ), KFs), findall(F, member(_-F, KFs), Fs),
         ( cpp_most_special_fn(Fs, Fs, F1) -> once(( member(K1-F2, KFs), F2 == F1 )), nth0(K1, [H|Hs], B) ; B = H ) ; B = H ).
-cpp_most_special_fn([H|_], All, H) :- \+ ( member(Y, All), Y \== H, once(cpp_fn_more_special(Y, H)), \+ cpp_fn_more_special(H, Y) ), !.
+cpp_most_special_fn([H|_], All, H) :- \+ ( member(Y, All), Y \== H, cpp_fn_beats(Y, H) ), !.
 cpp_most_special_fn([_|Hs], All, H) :- cpp_most_special_fn(Hs, All, H).
+%% ... the more specialized, else of two that are as special as each other the more constrained (1.6.214, cpp_more_constrained/2)
+cpp_fn_beats(Y, H) :- once(cpp_fn_more_special(Y, H)), ( \+ cpp_fn_more_special(H, Y) -> true ; nb_getval('$cpp_in_lib', no), cpp_fn_constr(Y, CY), cpp_fn_constr(H, CH), CY = c(TPs, Qs), once(( memberchk(requires(_), TPs) ; is_list(Qs), memberchk(requires(_), Qs) )), catch(cpp_more_constrained(CY, CH), _, fail) ), !.
+cpp_fn_constr(h(_, TPs, function(_, Qs, _, _, _, _, _), _, _), c(TPs, Qs)).
 cpp_fn_more_special(h(_, TPsX, function(_, _, _, _, PsX, _, _), _, _), h(_, TPsY, function(_, _, _, _, PsY, _, _), _, _)) :-
     \+ ( cpp_has_pack_param(PsX), \+ cpp_has_pack_param(PsY) ),   % A FUNCTION PARAMETER PACK IS LESS SPECIALIZED than a parameter that is none ([temp.deduct.partial]/8; 0.99): `f(F &&, A0 &&)' beats `f(F &&, Args &&...)' for two arguments, where the pack's overload had won libc++'s `__invoke' for a pointer to data member
     once(( cpp_opaque_bindings(TPsX, BX), cpp_subst(PsX, BX, PsX1), cpp_param_types(PsX1, TsX0), cpp_opaque_types(TsX0, TsX1), cpp_param_types(PsY, TsY1) )), cpp_partial_packs(TPsY, TsX1, TsY1, TsX, TsY),   % ONE way of spelling the opaque types: a comparison that FAILS is asked under `\+', which exhausts every alternative of what came before -- 127,000 deductions for one choice among four candidates (0.99, the sort probe: 484 s of a 570 s build)

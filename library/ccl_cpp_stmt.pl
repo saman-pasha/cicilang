@@ -2569,7 +2569,7 @@ cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(
     cpp_val_elided(MT, E), findall(item([], X), member(X, [E|Es]), Its),
     catch(ccl_elide_record(MT, Its, Sub, Rest0), _, fail), !, findall(X, member(item(_, X), Rest0), Rest),
     cpp_member_from(MT, member(Obj, M), init(Sub), L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Rest, Defs, Obj, L, Inits1).
-cpp_agg_inits_([member(MT, M, _)|Ds], [init([])|Es], Defs, Obj, L, Inits) :- MT = base(_, [union(anon, Ns)]), memberchk(default_init(_, _), Ns), !,   % an ANONYMOUS UNION'S EMPTY BRACES are its member's default member initializer, as no item is (1.6.55)
+cpp_agg_inits_([member(MT, M, _)|Ds], [init([])|Es], Defs, Obj, L, Inits) :- cpp_anon_parts(MT, Ns), cpp_anon_dmi(Ns), !,   % an ANONYMOUS UNION'S EMPTY BRACES are its member's default member initializer, as no item is (1.6.55)
     cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits1).
 cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- cpp_member_from(MT, member(Obj, M), E, L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits1).
 cpp_elem_value(ET, E) :- cpp_class_of_type(ET, C), catch(cpp_class_of_type_of(E, D), _, fail), ( D == C -> true ; cpp_derives(D, C) ), !.
@@ -2581,6 +2581,7 @@ cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1) :-
     (   memberchk(M-D0, Defs) -> ccl_global('$cpp_temps', Tb, none), ( D0 = '$dmi_of'(C, O, D1) -> cpp_agg_dmi(C, O, D1, D) ; D = D0 ), ccl_global('$cpp_temps', Ta, none), cpp_agg_dmi_line(Obj, M, L, L1), cpp_member_from(MT, member(Obj, M), D, L1, Is0, []), ( is_list(Tb), Ta \== Tb -> cpp_dmi_ends(Tb, Ta, Is0, Is) ; Is = Is0 ), append(Is, Inits1, Inits)   % its words at the member's own line (1.6.196)
     ;   MT = base(_, [union(anon, Ns)]), member(default_init(F, D), Ns), cpp_anon_field(MT, F, FT)   % AN ANONYMOUS UNION BY ITS MEMBER'S DEFAULT MEMBER INITIALIZER (1.6.55): `S t{}' zeroed it
     ->  cpp_member_from(FT, member(member(Obj, M), F), D, L, Inits, Inits1)
+    ;   cpp_anon_parts(MT, Ns0), cpp_anon_dmi(Ns0) -> MT = base(_, [U0]), cpp_value_init(MT, member(Obj, M), L, Inits, Inits2), cpp_anon_member_inits(Ns0, U0, Ns0, member(Obj, M), [], L, Inits2, Inits1)   % ... and by an anonymous struct's in it (1.6.214)
     ;   cpp_agg_member_fault(MT, W) -> cpp_refuse(L, W)
     ;   cpp_value_init(MT, member(Obj, M), L, Inits, Inits1) ).
 %% ... A MEMBER OF CLASS TYPE IS COPY-INITIALIZED FROM `{}' THERE ([dcl.init.aggr]/5.2; 1.6.56): a class that is no aggregate

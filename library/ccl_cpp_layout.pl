@@ -561,9 +561,12 @@ cpp_path_class(scoped(_, Last), C) :- cpp_path_class(Last, C).
 %% C++23: a method's explicit object parameter (`this Self &self', read as param(this(T), N) first among
 %% the parameters) becomes the qualifier explicit_this(N, T), so the parameters are the ones a caller passes
 cpp_norm_members(Ms, Ms1) :- cpp_norm_members(Ms, [], Ms1).
-cpp_norm_members(Ms, Bases, Ms1) :-
+%% ... A UNION THAT IS A CLASS, one with a constructor or a member function, keeps an anonymous struct among its members as one member (1.6.214; [class.union.anon]):
+%% `union V { int i; struct { unsigned char lo, hi; }; V(int x) : i(x) {} };' had lo and hi at one offset, the union's, with no word
+cpp_norm_members(Ms, Bases, Ms1) :- cpp_norm_members(no, Ms, Bases, Ms1).
+cpp_norm_members(Un, Ms, Bases, Ms1) :-
     ( member(method(_, _, _, operator(Op), _, _, default), Ms), memberchk(Op, ['==', '<=>']) -> nb_setval('$cpp_norm_all', Ms), nb_setval('$cpp_norm_bases', Bases) ; true ),   % the defaulted comparisons below need the data members and the bases: kept only where one is there (nb_setval copies)
-    cpp_trailing_rets(Ms, MsT), cpp_auto_members(MsT, Ms00), cpp_alloc_members(Ms00, Ms01), cpp_default_vdtor(Ms01, Bases, Ms0), cpp_norm_members_(Ms0, 0, Ms1).
+    cpp_trailing_rets(Ms, MsT), cpp_auto_members(MsT, Ms00), cpp_alloc_members(Ms00, Ms01), cpp_default_vdtor(Ms01, Bases, Ms0), ( Un == yes -> cpp_norm_union_members(Ms0, 0, Ms1) ; cpp_norm_members_(Ms0, 0, Ms1) ).
 %% A DEFAULTED VIRTUAL DESTRUCTOR IS A DESTRUCTOR OF ITS OWN (0.177): `virtual ~B() = default;', `~D() override = default;' and `~D() =
 %% default;' over a base whose destructor is virtual are written with an empty body, which cpp_dtor_body completes as it completes the
 %% implicit one, so the table has its slots at its place. Dropped as the implicit destructor, a class whose one virtual function it was
