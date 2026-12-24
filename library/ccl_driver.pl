@@ -2758,7 +2758,7 @@ dr_value_text(fn_assign(T), ['non-object type ''', T, ''' is not assignable']). 
 dr_value_text(arr_assign(T), ['array type ''', T, ''' is not assignable']).   % an array assigned (1.6.76)
 dr_value_text(member_ref_ptr(T), ['member reference type ''', T, ''' is a pointer; did you mean to use ''->''?']).   % a member that its object's type does not have (1.6.76)
 dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is not a structure or union']).
-dr_value_text(member_ref_none(N, T), ['no member named ''', N, ''' in ''', T, '''']).
+dr_value_text(member_ref_none(N, T0), ['no member named ''', N, ''' in ''', T, '''']) :- ( catch(ir_std_sugar(T0, T, _), _, fail) -> true ; T = T0 ).
 dr_value_text(redef(N), ['redefinition of ''', N, '''']).   % a for's declaration declared again in its body's own block (1.6.76)
 dr_value_text(case_float(A), ['integer constant expression must have integer type, not ''', A, '''']).   % a case value of no constant (1.6.77)
 dr_value_text(case_float_cpp(A, P), ['conversion from ''', A, ''' to ''', P, ''' is not allowed in a converted constant expression']).

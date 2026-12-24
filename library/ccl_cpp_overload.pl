@@ -265,9 +265,13 @@ cpp_void_ctor_check(C, Args, At) :- ( member(A, Args), cpp_void_value(A) -> ( At
 %% constructor of a count that takes the arguments misfits them so; it was the lowering's `no conversion from 'int' to 'S''. A
 %% constructor template is asked not
 cpp_plain_ctor_check(C, Args) :- ( cpp_plain_ctors_misfit(C, Args) -> cpp_refuse_prog(no_matching_ctor(C)) ; true ).
+%% ... AND EACH MISFIT OF A FUNCTION'S ARGUMENT (1.6.214; cpp_int_ptr_misfit/2), a reference that its argument does not bind among them: `K k(cs);' of `K(S &)'
+%% over a `const S cs' and `K g(3);' of `K(int &)' built, the reference bound to the const object or to a temporary. The class's own object, a derived one
+%% and one that converts are the implicit copy's and the conversion's
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N),
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
-    forall(member(Ps, PsL), cpp_plain_class_misfit(Ps, Args, _, _)).
+    forall(member(Ps, PsL), ( cpp_plain_class_misfit(Ps, Args, _, _) -> true ; \+ cpp_ctor_arg_own(C, Args), catch(cpp_in_class(C, cpp_int_ptr_misfit(Ps, Args)), _, fail) )).
+cpp_ctor_arg_own(C, [A]) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_static_class(AT, D), ( D == C -> true ; cpp_derives(D, C) -> true ; cpp_converts_out(D) ), !.
 %% A DELETED CONSTRUCTOR OF THE PROGRAM'S CLASS IS ASKED IN THE LIBRARY'S BODY TOO (0.258): `v.push_back(a)' over a std::vector<NC>
 %% whose element's copy is deleted copied a's bytes through std::__construct_at, where clang++ refuses the call (`no matching function
 %% for call to __construct_at', its SFINAE over the construction). A library class's own deleted members steer libc++'s lookups, and
@@ -651,7 +655,7 @@ cpp_arg_fit_(PT, A, S) :-
     (   cpp_arg_type(A, AT)
     ->  ccl_unref(PT, PT1), ccl_unref(AT, AT1),
         (   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, C) -> ( PT = rref(_, _), \+ cpp_arg_lvalue(A) -> S = 4 ; S = 3 )   % an rvalue takes the move constructor first; so does a member of an xvalue (0.121)
-        ;   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, AC), AC \== C, cpp_derives(AC, C) -> S = 2                % A DERIVED OBJECT for a base's reference or value ([over.ics.ref]/1, [over.best.ics]/6; 0.112): a derived-to-base Conversion, worse than the class itself. Scored 0, libc++'s `__save_flags<_CharT, _Traits> __sf(__is)' over an istream took the PRIVATE copy constructor, declared and never defined, where `explicit __save_flags(basic_ios &)' is meant -- the link named it
+        ;   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, AC), AC \== C, cpp_derives(AC, C) -> ( PT = rref(_, _), \+ cpp_arg_lvalue(A) -> S = 2.2 ; S = 2 )   % (an rvalue's rvalue reference before its const one, a derived class's too: [over.ics.rank]/3.2.3, 1.6.214)               % A DERIVED OBJECT for a base's reference or value ([over.ics.ref]/1, [over.best.ics]/6; 0.112): a derived-to-base Conversion, worse than the class itself. Scored 0, libc++'s `__save_flags<_CharT, _Traits> __sf(__is)' over an istream took the PRIVATE copy constructor, declared and never defined, where `explicit __save_flags(basic_ios &)' is meant -- the link named it
         ;   cpp_class_of_type(PT1, C), cpp_class_of_type(AT1, AC), AC \== C, cpp_conv_result(AC, PT1, _) -> S = 1.5              % a class with a conversion operator to the parameter's class: a USER-DEFINED conversion, below every standard one ([over.ics.rank]/2.2; 1.6.114)
         ;   ccl_resolve_type(PT1, RT1), ccl_resolve_type(AT1, RT20), cpp_arr_decay(RT1, RT20, RT2), cpp_bare_type(RT1, BT), cpp_bare_type(RT2, BT) -> ( PT = rref(_, _), \+ cpp_arg_lvalue(A) -> S = 4 ; S = 3 )   % the SAME type, registered class or not, in one spelling (`unsigned' is `unsigned int'): two plain structs alike fit each other
         ;   cpp_class_of_type(AT1, AC), \+ cpp_class_of_type(PT1, _), cpp_conv_result(AC, PT1, RCT)   % a class with a conversion operator to the parameter's kind

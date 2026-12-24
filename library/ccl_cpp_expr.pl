@@ -184,7 +184,7 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_array_named(F, T0), !, findall
 cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([], [decltype(D)]), T),
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
-cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
+cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, ( F = id(C), atom(C), As \== [], nb_getval('$cpp_in_lib', no), \+ cpp_local(C), cpp_class_l(C, _) -> cpp_unevaluated(cpp_exprs(Ctx, As, As1)), cpp_plain_ctor_check(C, As1) ; true ), cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
 %% A PARENTHESIZED `T()' VALUE-INITIALIZES ([dcl.init]/9, [expr.type.conv]/2; 1.6.62): a class by its default constructor,
 %% whatever its braces would do -- C++17's aggregate `struct X { X() = delete; int a; }' is `call to deleted constructor of
@@ -244,7 +244,7 @@ cpp_expr(Ctx, preinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_
 cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), cpp_operator('--', A1, [], predec(A1), E).
 cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( cpp_class_of_type_of(A1, _) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
 cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( cpp_class_of_type_of(A1, _) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
-cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E) ).
+cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E), ( A2 == A1, E == not(A1), cpp_no_bool(A1, _, UT) -> cpp_refuse_stmt(unary_operand(UT)) ; true ) ).
 cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('-', A1, [], neg(A1), E).
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
@@ -271,7 +271,7 @@ cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A
     ;   ccl_type_of(A1, AT), AT \== unknown, ccl_resolve_type(AT, arr(_, _)) -> ( B1 = move(B0) -> true ; B0 = B1 ), E = call(id(memcpy), [addr(A1), addr(B0), sizeof_type(AT)])   % an array assigned (the memberwise assignment's): its bytes
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), cpp_class_of_type_of(B1, C), cpp_implicit_assign(C, B1, Name)   % THE IMPLICIT MEMBERWISE ASSIGNMENT, where no operator= is written
     ->  cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E)
-    ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ B1 = move(_) -> cpp_refuse(0, assignment_to_a_class_with_destructor(C))   % the old value would never be destroyed, the new freed twice; a move into a fresh slot is the holder's business
+    ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ B1 = move(_) -> ( nb_getval('$cpp_in_lib', no), cpp_assign_apart(C, B1) -> cpp_refuse_stmt(no_viable_assign('=')) ; cpp_refuse(0, assignment_to_a_class_with_destructor(C)) )   % the old value would never be destroyed, the new freed twice; a move into a fresh slot is the holder's business
     ;   cpp_overload_marker(B1), ccl_type_of(A1, AT), AT \== unknown, cpp_conv_to(B1, AT, B2), B2 \== B1 -> E = assign('=', A1, B2)   % AN OVERLOAD SET ASSIGNED, or a member initialized from one (0.126): the target chooses ([over.over]; cpp_conv_to), as an argument's and a declaration's already did
     ;   \+ cpp_class_of_type_of(A1, _), cpp_class_of_type_of(B1, _), ccl_type_of(A1, AT), AT \== unknown   % A CLASS VALUE ASSIGNED TO A SCALAR converts through its conversion operator (0.112), as a declaration's and an argument's have since 0.78: a member of function-pointer type initialized from a captureless lambda
     ->  cpp_conv_to(B1, AT, B2), E = assign('=', A1, B2)
@@ -1990,6 +1990,8 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), no
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
     (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)
     ->  ir_type_aka(AT, AS), cpp_written_class_words(Wr, RT, B), W = class_cast_no_ctor(K, AS, B)
+    ;   cpp_class_of_type(RT, CT), cpp_plain_ctors_misfit(CT, [A])   % ... and one whose every constructor misfits the value (1.6.214): `(K)cs' of `K(S &)' over a `const S cs' built
+    ->  ir_type_aka(AT, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), W = class_cast_no_ctor(K, AS, B)
     ;   cpp_scalar_kind(RT), \+ ccl_void_typed(T), \+ ( cpp_class_of_type(AT, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ) ),
         cpp_written_words(Wr, T, B), ir_cpp_type_words(AT, A1), ir_cpp_record_cast_word(K, T, A1, B, W) ).
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
@@ -2093,6 +2095,18 @@ cpp_lvalue_lref_kind(PT0, A, K) :- ccl_resolve_type(PT0, ref(_, T0)), ccl_resolv
     (   cpp_record_type(T) -> \+ cpp_binds_rvalue(T), K = unrelated
     ;   cpp_lref_related(T, U) -> cpp_lref_dropped(T, U, Ds), Ds \== [], ( T = arr(_, _), cpp_binds_rvalue(T) -> K = lvalue ; K = drops(Ds) )
     ;   \+ cpp_binds_rvalue(T), ( cpp_lref_similar(T, U) -> K = incompatible ; K = unrelated ) ), !.
+%% ... A CLASS'S OBJECT OF MORE QUALIFIERS (1.6.214; [dcl.init.ref]/5.1): `tr(r)' of `void tr(S &)' over a `const S &r', a member of a const object, `*this' of a const
+%% member function and a derived class's const object built, and the function wrote through it. The program's code alone
+cpp_lvalue_lref_kind(PT0, A, drops(Ds)) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), cpp_record_type(T),
+    cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_arg_lvalue(A), cpp_static_class(T, CT), cpp_static_class(U, CU), ( CT == CU -> true ; catch(cpp_derives(CU, CT), _, fail) ),
+    cpp_lref_dropped(T, U, Ds), Ds \== [], !.
+%% ... A CLASS'S PRVALUE, `tr(mks());' and `tr(S(1));', AND AN OBJECT OF ANOTHER CLASS that neither derives from the parameter's nor has a conversion
+%% function to an lvalue reference (1.6.214; [dcl.init.ref]/5.1): the initialization's rules of 1.6.133 and 1.6.134, which a call's argument was not asked; the
+%% function wrote into the temporary, or into the other object's bytes
+cpp_lvalue_lref_kind(PT0, A, K) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), ccl_resolve_type(T0, T), cpp_record_type(T), \+ cpp_binds_rvalue(T), cpp_static_class(T, CT),
+    ( cpp_class_temp_arg(A) -> V = temporary ; cpp_arg_lvalue(A), V = unrelated ), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_static_class(U, CU),
+    ( ( CT == CU ; catch(cpp_derives(CU, CT), _, fail) ) -> V == temporary, K = V ; \+ cpp_conv_to_lref(CU), K = unrelated ), !.
+cpp_class_temp_arg(A) :- ( A = compound_lit(_, _) ; A = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), ( sub_atom(T, 0, _, _, '$tmp_') ; sub_atom(T, 0, _, _, '$tmpv') ) ; cpp_prvalue_call(A) ; catch(cpp_prvalue_class(A, _, _), _, fail) ), !.
 cpp_lref_related(arr(N, E0), arr(M, F0)) :- !, N == M, ccl_resolve_type(E0, E), ccl_resolve_type(F0, F), cpp_lref_related(E, F).
 cpp_lref_related(T, U) :- ir_unqual(T, UT), ir_unqual(U, UU), cpp_same_type(UT, UU), !.
 %% two pointers that differ only in the qualifiers of a lower level, `const int *' and `int *' ([conv.qual]/2), are clang++'s
@@ -3169,7 +3183,7 @@ cpp_operator(Op, A, Args, Plain, E) :-
     ;   Plain \== none, cpp_builtin_via_conv(A, Args, Plain, E0)
     ->  E = E0
     ;   Plain \== none, \+ memberchk(Op, ['!', '&&', '||']), ( cpp_op_operand(A) ; Args = [B], cpp_op_operand(B) )   % ... never for `!', `&&' and `||', whose class operand converts contextually through its operator bool AFTER this road (0.72's rule 19, cpp_to_bool): `return !__f;' is how std::function compares with nullptr
-    ->  ( cpp_deleted_operator(Op, [A|Args], Why) -> cpp_refuse_stmt(deleted_call(operator(Op), Op, Why)) ; cpp_builtin_op_words(Op, A, Args, W) -> cpp_refuse_stmt(W) ; cpp_refuse(0, no_operator(Op)) )   % AN OPERATOR OVER A CLASS OPERAND THAT NO ROAD ANSWERS IS ILL-FORMED (0.94): kept as the raw form it read as an `int' in a `decltype', so libc++ 18's constraint on `operator==(const optional<_Tp> &, const _Up &)', `is_convertible_v<decltype(declval<const _Tp &>() == declval<const _Up &>()), bool>', HELD for `int == nullopt_t' and that generic candidate beat the `nullopt_t' one, whose body then met the same `int == nullopt_t' (stdoptional2: `type(unknown)' in the lowering); refused, a constraint's decltype is the substitution failure C++ has there, and elsewhere the defect is named
+    ->  ( cpp_deleted_operator(Op, [A|Args], Why) -> cpp_refuse_stmt(deleted_call(operator(Op), Op, Why)) ; cpp_builtin_op_words(Op, A, Args, W) -> cpp_refuse_stmt(W) ; cpp_class_lone_words(Op, A, Args, W) -> cpp_refuse_stmt(W) ; cpp_refuse(0, no_operator(Op)) )   % AN OPERATOR OVER A CLASS OPERAND THAT NO ROAD ANSWERS IS ILL-FORMED (0.94): kept as the raw form it read as an `int' in a `decltype', so libc++ 18's constraint on `operator==(const optional<_Tp> &, const _Up &)', `is_convertible_v<decltype(declval<const _Tp &>() == declval<const _Up &>()), bool>', HELD for `int == nullopt_t' and that generic candidate beat the `nullopt_t' one, whose body then met the same `int == nullopt_t' (stdoptional2: `type(unknown)' in the lowering); refused, a constraint's decltype is the substitution failure C++ has there, and elsewhere the defect is named
     ;   Op == '!', Plain \== none, cpp_builtin_op_words('!', A, Args, W) -> cpp_refuse_stmt(W)
     ;   E = Plain ).
 %% A BUILT-IN OPERATOR OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS REFUSED IN CLANG++'S WORDS (1.6.22;
@@ -3183,6 +3197,14 @@ cpp_builtin_op_words(Op, A, Args, W) :- \+ nb_current('$cpp_in_lib', yes), cpp_p
     ;   Args = [B], cpp_plain_operand_text(B, TB, RB), ( RA == record ; RB == record ),
         ( RA == record, cpp_assign_op(Op) -> W = no_viable_assign(Op) ; Op == '[]' -> cpp_subscript_words(A, TA, W) ; W = binary_operands(TA, TB) ) ), !,
     ( Args == [] -> RA == record ; true ).
+%% ... an assignment's value that is no object of the class, of one derived from it nor of a class with a conversion function (1.6.214)
+cpp_assign_apart(C, B) :- cpp_arg_type(B, BT), BT \== unknown, \+ ( cpp_class_of_type_of(B, D), ( D == C ; cpp_derives(D, C) ; cpp_converts_out(D) ) ), \+ B = init(_), \+ catch(cpp_converting_ctor(C, B), _, fail).
+%% ... A CLASS'S UNARY OPERATOR, STEP, SUBSCRIPT AND COMPOUND ASSIGNMENT THAT NO operator TAKES (1.6.214): `-v', `v++', `*v', `v[1]' and `v += 1' over a class with
+%% constructors have a plain struct's words, which were `not lowered yet: no_operator(-)'
+cpp_class_lone_words(Op, A, Args, W) :- \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(A, C), atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), catch(( ccl_type_of(A, T0), ccl_unref(T0, T1), ir_type_aka(T1, T) ), _, fail),
+    (   Op == '++' -> W = step_record(add, T) ; Op == '--' -> W = step_record(sub, T)
+    ;   Args == [] -> ( Op == '*' -> W = pointer_operand(indirection, T) ; memberchk(Op, ['-', '+', '~']), W = unary_operand(T) )
+    ;   Args = [_], ( cpp_assign_op(Op) -> W = no_viable_assign(Op) ; Op == '[]', W = no_subscript(T) ) ), !.
 %% ... A SUBSCRIPT'S IS ITS LEFT OPERAND'S (1.6.26): `type 'S' does not provide a subscript operator', and over a pointer or an
 %% array `no viable overloaded operator[] for type 'int *''; they were named as a binary operator's operands, `invalid
 %% operands to binary expression ('set_int' and 'int')', which 1.6.25's net found in the ccllib gate

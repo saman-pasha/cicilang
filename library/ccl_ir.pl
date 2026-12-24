@@ -2473,8 +2473,13 @@ ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, 
 %% plain words below
 ir_no_conversion(From, To) :- ccl_lang(cpp), nb_current('$ir_conv_site', site(S0, _)), ( S0 = assigning(_) -> S = assigning ; S = S0 ), memberchk(S, [initializing, assigning, returning]), !,
     ir_cpp_type_words(From, A), ir_cpp_type_words(To, B),
-    ( S == assigning, catch(( ir_type(To, TL), ir_named_ll(TL) ), _, fail) -> ir_fail(no_viable_assign) ; ir_fail(cpp_no_conversion(S, A, B)) ).
+    ( S == assigning, catch(( ir_type(To, TL), ir_named_ll(TL) ), _, fail) -> ir_fail(no_viable_assign) ; S == initializing, catch(ir_conv_cands(From, To, Ws), _, fail) -> ir_fail_noted(cpp_no_conversion(S, A, B), mcands(Ws)) ; ir_fail(cpp_no_conversion(S, A, B)) ).
 ir_no_conversion(From, To) :- ir_type_text(From, A), ir_type_text(To, B), ir_fail(no_conversion(A, B)).
+%% ... with clang++'s note of each conversion function of the class and of its bases (1.6.214), the explicit ones that give the very type after them
+ir_conv_cands(From, To, Ws) :- cpp_class_of_type(From, C), \+ cpp_lib_class(C), ir_conv_fns(C, 20, Fs), ccl_resolve_type(To, RT0), ir_unqual(RT0, RT),
+    findall(c(L, 'candidate function'), member(f(L, no, _), Fs), W1), findall(c(L, 'explicit conversion function is not a candidate'), ( member(f(L, yes, CT), Fs), ccl_resolve_type(CT, RC0), ir_unqual(RC0, RC), RC =@= RT ), W2), append(W1, W2, Ws), Ws \== [].
+ir_conv_fns(C, D, Fs) :- D > 0, cpp_class(C, cls(_, _, Ms, _, _, _)), findall(f(L, X, CT), ( member(M, Ms), nonvar(M), M = method(L, Qs, _, operator(conv(CT)), _, _, _), integer(L), ( cpp_is_explicit(C, Qs) -> X = yes ; X = no ) ), F1),
+    D1 is D - 1, findall(F, ( cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ir_conv_fns(B, D1, F2), member(F, F2) ), F3), append(F1, F3, Fs).
 %% ... the hint of a value that is the place's type but for a `*' or a `&' (1.6.196; clang's ConversionFixItGenerator)
 ir_site_hint(E, From, To, H) :- catch(( ccl_type_canon(To, KT), ( E = addr(X) -> ccl_type_of(X, XT), ccl_type_canon(XT, KT), H = remove_amp
     ;   ccl_type_canon(ptr([], From), KT) -> ( E = deref(_) -> H = remove_star ; ir_c_lvalue(E), H = addr ) ; ccl_resolve_type(From, ptr(_, P)), ccl_type_canon(P, KT), H = deref ) ), _, fail), !.
@@ -2535,7 +2540,23 @@ ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Te
 %% typedef (1.6.25: the two guards for them were dead, their broken copies caught by nothing). The words of cicilang's
 %% own, `no conversion from', keep the type as written
 ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T = T0 ), ir_type_text(T, Text0),
-    ( atom(Text0), catch(ir_aka_text(T, Text0, A), _, fail) -> char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text) ; Text = Text0 ).   % the driver closes it at the mark, code 1 (dr_aka_close/2)
+    (   atom(Text0), catch(ir_aka_text(T, Text0, A0), _, fail) -> ( catch(ir_std_sugar(A0, _, A), _, fail) -> true ; A = A0 ), char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text)   % the driver closes it at the mark, code 1 (dr_aka_close/2)
+    ;   atom(Text0), catch(ir_std_sugar(Text0, S, A), _, fail) -> char_code(K, 1), atomic_list_concat([S, ''' (aka ''', A, K], Text)
+    ;   Text = Text0 ).
+%% THE LIBRARY'S OWN TYPEDEFS OF ITS `basic_' TEMPLATES (1.6.214; [string.syn], [iosfwd.syn]): the desugaring takes `std::string' for its instance, and a
+%% value's type was `'std::basic_string<char>'' where clang++ says `'std::string' (aka 'basic_string<char>')'; the class of a char, a wide or a Unicode
+%% character goes by the typedef that [string.syn] and [iosfwd.syn] give it, in a template's argument too, `std::vector<std::string>', but in a program that
+%% writes the template's own name
+ir_std_sugar(T, S, A) :- sub_atom(T, _, _, _, 'std::basic_'), !, ir_std_split(T, S, A), S \== T.
+ir_std_aka(T, Text) :- ( atom(T), catch(ir_std_sugar(T, S, A), _, fail) -> char_code(K, 1), atomic_list_concat([S, ''' (aka ''', A, K], Text) ; Text = T ).
+ir_std_split(T, S, A) :- (   sub_atom(T, B, 11, _, 'std::basic_'), !, B1 is B + 11, sub_atom(T, 0, B, _, P), sub_atom(T, B1, _, 0, R), ir_std_split(R, SR, AR0),
+        (   sub_atom(R, C, 1, _, '<'), !, sub_atom(R, 0, C, _, N), C1 is C + 1, sub_atom(R, C1, _, 0, R1), member(Ch-Pre, [char-'', wchar_t-w, char8_t-u8, char16_t-u16, char32_t-u32]), atom_concat(Ch, '>', ChE), sub_atom(R1, 0, L, _, ChE), ir_std_basic(N, Pre), \+ ir_prog_writes(N)
+        ->  sub_atom(R1, L, _, 0, R2), ir_std_split(R2, S2, A2), atomic_list_concat([P, 'std::', Pre, N, S2], S), atomic_list_concat([P, 'basic_', N, '<', Ch, '>', A2], A)
+        ;   atomic_list_concat([P, 'std::basic_', SR], S), atomic_list_concat([P, 'std::basic_', AR0], A) )
+    ;   S = T, A = T ).
+ir_std_basic(N, Pre) :- memberchk(N, [string, string_view]), !, atom(Pre).
+ir_std_basic(N, Pre) :- memberchk(Pre, ['', w]), memberchk(N, [ios, streambuf, istream, ostream, iostream, stringbuf, istringstream, ostringstream, stringstream, filebuf, ifstream, ofstream, fstream, regex]).
+ir_prog_writes(N) :- atom_concat('basic_', N, W), nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail), member(tok(id, W1, _), Ts), W1 == W, !.
 %% ... A QUALIFIED UNNAMED RECORD BY ITS TYPEDEF (1.6.157): `&v' of `typedef volatile struct { int a; } VS; VS v;' is clang's `'VS *' (aka
 %% 'volatile struct (unnamed at a7f.c:1:18) *')': the value's type keeps the record, the typedef resolved away, and the typedef of that
 %% very record and qualifiers names it again. It was printed as the raw term
@@ -3128,6 +3149,7 @@ ir_to_bool(V, From, FL, V1) :-
     ;   ir_data_memptr(From) -> ir_ins([C, ' = icmp ne i64 ', V, ', -1'])   % a pointer to a data member is null at -1 (0.161)
     ;   ir_fp_ll(FL) -> ir_zero(FL, Z0), ir_ins([C, ' = fcmp une ', FL, ' ', V, ', ', Z0])   % the type's own zero: x86_fp80 takes no `0.0'
     ;   ( FL == ptr ; ir_isfn(From) ) -> ir_ins([C, ' = icmp ne ptr ', V, ', null'])
+    ;   ccl_lang(cpp), ir_named_ll(FL) -> ir_no_conversion(From, base([], [bool]))   % `bool b = v;' of a class that converts to nothing (1.6.214): LLVM's parser met it
     ;   ir_ins([C, ' = icmp ne ', FL, ' ', V, ', 0']) ),
     ir_fresh(V1), ir_ins([V1, ' = zext i1 ', C, ' to i8']).
 ir_data_memptr(T) :- ccl_resolve_type(T, memptr(_, _, F)), \+ ccl_resolve_type(F, fn(_, _, _)), !.   % a pointer to a data member, an i64 offset
@@ -9226,7 +9248,7 @@ ir_sub_stmt(X, T) :- compound(T), T =.. [_|As], member(A, As), ir_sub_stmt(X, A)
 %% converted a class): a void value, a record, a floating value, a pointer, a complex or a vector one is refused in clang's
 %% words, `statement requires expression of integer type ('double' invalid)'. Through 1.6.13 a floating value and a pointer
 %% were switched over by the integer of their conversion, a record was `no conversion from', and a void value reached LLVM
-ir_switch_operand(T, LL) :- ( ir_bits(LL, _), \+ catch(ccl_decimal_kind(T, _), _, fail) -> true ; ir_rvalue_text(T, A), ir_fail(switch_operand(A)) ).
+ir_switch_operand(T, LL) :- ( ir_bits(LL, _), \+ catch(ccl_decimal_kind(T, _), _, fail) -> true ; ir_rvalue_text(T, A0), ir_std_aka(A0, A), ir_fail(switch_operand(A)) ).
 %% GNU'S INLINE ASSEMBLY (0.215), lowered as clang lowers it. A file-scope asm is the module's, a `module asm' line for
 %% each of its lines (ir_module_asm/1, '$ir_masm', ir_assemble/1). A statement is a call of an inline asm: basic asm (no
 %% colon after its template) its text with `$' doubled, a side effect; extended asm's template takes `%N' and `%[name]'

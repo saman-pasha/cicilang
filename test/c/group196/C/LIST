@@ -309,3 +309,16 @@ libnd|w|libnd1.cpp
 libnd|w|libnd2.cpp
 libnd|w|libnd3.cpp
 libnd|w|libnd4.cpp
+clsref|w|clsref1.cpp
+clsref|w|clsref2.cpp|-ferror-limit=0
+clsref|w|clsref3.cpp
+clsref|w|clsref4.cpp
+clsref|w|clsref5.cpp
+clsref|r|clsref6.cpp
+clsref|r|clsref7.cpp
+clsref|r|clsref8.cpp
+clsbool|r|clsbool1.cpp
+clsbool|w|clsbool2.cpp
+clsops|w|clsops1.cpp
+stdsugar|w|stdsugar1.cpp
+convnote|w|convnote1.cpp
