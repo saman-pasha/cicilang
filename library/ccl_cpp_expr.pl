@@ -17,7 +17,7 @@ cpp_expr(_, X, _) :- cpp_cast_type_of(X, K, T0), nb_getval('$cpp_in_lib', no), c
 %% AN ELEMENT OF A GLOBAL ARRAY OF AGGREGATES FROM ITS BRACES, member by member as a local's (1.6.196; [dcl.init.aggr]; cpp_global_decl/5): `A ga[2] =
 %% {{3}, {4, 5}};' over `struct A { W w; int k = 4; }' and a W with a constructor left the default of k, 0, with no word, and `{"x", 5}' over
 %% `W(const char *)' was LLVM's parser's error
-cpp_expr(Ctx, '$agg_at'(Place, C, Items), stmt_expr(block(Ss))) :- !, cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_values(Data, Items, Es), cpp_exprs(Ctx, Es, Es1), cpp_aggregate_inits(Data, Es1, Place, 0, Ss0), append(Ss0, [expr(0, cast(base([], [void]), int(0)))], Ss).
+cpp_expr(Ctx, '$agg_at'(Place, C, Items), stmt_expr(block(Ss))) :- !, cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_values(Data, Items, Es), cpp_exprs(Ctx, Es, Es1), cpp_aggregate_inits(Data, Es1, Place, 0, Ss0), append(Ss0, [expr(0, int(0))], Ss).
 cpp_expr(Ctx, ccast(dynamic, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_dynamic_cast(T, X1, E).
 cpp_expr(_, throw(none), eh_rethrow) :- !, cpp_eh_needed(throw_requires_exceptions), nb_setval('$cpp_eh_used', yes).
 cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh_alloc(sizeof_type(T)))]), expr(0, NewE), expr(0, eh_throw(id(X), R, D))]))) :- !,
