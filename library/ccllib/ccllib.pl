@@ -149,6 +149,11 @@ ccllib_once_read(stmts, T, Hs, S) :- ccl_c_stmts(T, Hs, S).
 %% an operand with no effect of its own: a name, a constant, a string, sizeof, alignof and offsetof, and a member, an
 %% element, a dereference, an address, a cast or an operator over such -- not a call, an assignment, `++' or `--', a
 %% statement expression, a compound literal, a lambda, a move, va_arg, new or delete
+%% A FUNCTION THAT A TYPE NAMES, WHOSE PARAMETERS ARE POINTERS TO THE ELEMENT (1.6.214): `map<pt, int, pt_less>' over `int
+%% pt_less(const pt *, const pt *)', C's own form for a struct, is handed the elements' addresses; each such name was handed
+%% two values, clang's `passing 'pt' to parameter of incompatible type'. A key that owns takes such a function alone
+ccllib_takes_pointer(F, T) :- atom(F), F \== none, catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, [P|_], _)), _, fail), ( P = param(PT, _) -> true ; P = param(PT, _, _) ),
+    catch(ccl_resolve_type(PT, ptr(_, E)), _, fail), catch(ccl_resolve_type(E, base(_, S1)), _, fail), catch(ccl_resolve_type(T, base(_, S2)), _, fail), S1 = S2, !.
 ccllib_pure(E) :- var(E), !, fail.
 ccllib_pure(E) :- atomic(E), !.
 ccllib_pure(E) :- functor(E, F, _), memberchk(F, [id, int, long, uint, ulong, chr, wchr, str, wstr, float, ldbl, bool, wb, uwb,
@@ -224,6 +229,7 @@ ccllib_alg_kind(vector, [T], T).
 ccllib_alg_kind(array, [T, _], T).
 ccllib_alg_kind(deque, [T], T).
 ccllib_alg_kind(span, [T], T).
+ccllib_alg_kind(span, [T, _], T).
 ccllib_alg_kind(basic_string, [base([], [char])], base([], [char])).
 ccllib_alg_kind(basic_string_view, [base([], [char])], base([], [char])).
 %% a kind whose elements a mutating algorithm may write: all but the view
@@ -267,3 +273,56 @@ ccllib_hash_text(T, X, Text) :- catch(ccl_is_float(T), _, fail), !,
     atomic_list_concat(['({ double __ccl_hd = (double)(', X, '); unsigned long long __ccl_hb = 0; ',
                         'if (__ccl_hd != 0) __builtin_memcpy(&__ccl_hb, &__ccl_hd, sizeof __ccl_hb); ',
                         '(__ccl_hb ^ 2166136261ULL) * 16777619ULL; })'], Text).
+
+%% THE CHARACTER TYPES OF A STRING AND OF A VIEW (1.6.214; [char.traits], the types whose traits C++ has): char, wchar_t, char8_t,
+%% char16_t and char32_t, any other refused where the type is written. The texts of <basic_string.pl> and <basic_string_view.pl>
+%% are written for char, and an instance of another of them has each text with its own type in it: `char' the type, a function's
+%% word at its name's end the type's -- C's wide literal is an array of the target's __WCHAR_TYPE__, so its word is int's or uint's
+%% there --, and the C library's functions over bytes the instance's own over characters (ccllib_char_helper/2). The numbers of a
+%% text are char's alone
+ccllib_char_element(_, T, W) :- ccl_arg_words([T], [W]), memberchk(W, [char, wchar_t, char8_t, char16_t, char32_t]), !.
+ccllib_char_element(What, _, _) :- atomic_list_concat([What, '''s element is char, wchar_t, char8_t, char16_t or char32_t'], M), ccl_macro_error(M).
+%% ccllib_char_text(+T, +Table, +Name, -Text): the text of the function Name of an instance over T, Table the module's own
+ccllib_char_text(T, Table, Name, Text) :- ccl_arg_words([T], [char]), !, call(Table, Name, Text).
+ccllib_char_text(T, Table, Name, Text) :- ccl_arg_words([T], [W]),
+    ( W == wchar_t, ccl_type_of(wchr(0), WT), ccl_type_word(WT, W1) -> true ; W == char8_t, \+ ccl_lang(cpp) -> W1 = uchar ; W1 = W ),
+    ( member(S0, [W, W1]), atom_concat('_', S0, E), atom_concat(P, E, Name) -> S = S0, atom_concat(P, '_char', Name0) ; S = W1, Name0 = Name ),
+    \+ sub_atom(Name0, 0, _, _, to_string), \+ sub_atom(Name0, 0, _, _, sto),
+    ( ccllib_char_helper(Name0, Text0) -> true ; call(Table, Name0, Text0) ), ccllib_char_subst(Text0, W, S, Text).
+ccllib_char_helper('_slen', "static size_t @{N}__slen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }").
+ccllib_char_helper('_cpy', "static void @{N}__cpy(char *a, const char *b, size_t n) { for (size_t i = 0; i < n; i++) a[i] = b[i]; }").
+ccllib_char_helper('_move', "static void @{N}__move(char *a, const char *b, size_t n) {
+    if (a <= b) for (size_t i = 0; i < n; i++) a[i] = b[i];
+    else for (size_t i = n; i > 0; i--) a[i - 1] = b[i - 1];
+}").
+ccllib_char_helper('_set', "static void @{N}__set(char *a, char c, size_t n) { for (size_t i = 0; i < n; i++) a[i] = c; }").
+ccllib_char_helper('_has', "static int @{N}__has(const char *s, char c, size_t n) {
+    for (size_t i = 0; i < n; i++) if (s[i] == c) return 1;
+    return 0;
+}").
+ccllib_char_helper('_diff', "static int @{N}__diff(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+    return 0;
+}").
+%% ccllib_char_subst(+Text0, +W, +S, -Text): W the type's word, S a function's word of it
+ccllib_char_subst([], _, _, []).
+ccllib_char_subst([0'", 0'"|Cs0], W, S, [0'0|Cs]) :- !, ccllib_char_subst(Cs0, W, S, Cs).
+ccllib_char_subst([C|Cs0], W, S, Cs) :- ccllib_char_first(C), !, ccllib_char_ident(Cs0, I0, Rest0), atom_codes(I, [C|I0]),
+    (   I == unsigned, append(" char", Rest1, Rest0) -> O = 'unsigned long long', Rest = Rest1
+    ;   ccllib_char_word(I, W, S, O) -> Rest = Rest0
+    ;   O = I, Rest = Rest0 ),
+    atom_codes(O, Os), append(Os, Cs1, Cs), ccllib_char_subst(Rest, W, S, Cs1).
+ccllib_char_subst([C|Cs0], W, S, [C|Cs]) :- ccllib_char_subst(Cs0, W, S, Cs).
+ccllib_char_first(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C =:= 0'_ ), !.
+ccllib_char_ident([C|Cs], [C|I], Rest) :- ( ccllib_char_first(C) -> true ; C >= 0'0, C =< 0'9 ), !, ccllib_char_ident(Cs, I, Rest).
+ccllib_char_ident(Cs, [], Cs).
+ccllib_char_word(char, _, _, '@C').
+ccllib_char_word(strlen, _, _, '@{N}__slen').
+ccllib_char_word(memcpy, _, _, '@{N}__cpy').
+ccllib_char_word(memmove, _, _, '@{N}__move').
+ccllib_char_word(memset, _, _, '@{N}__set').
+ccllib_char_word(memchr, _, _, '@{N}__has').
+ccllib_char_word(memcmp, _, _, '@{N}__diff').
+ccllib_char_word(basic_string_char, W, _, O) :- atom_concat(basic_string_, W, O).
+ccllib_char_word(basic_string_view_char, W, _, O) :- atom_concat(basic_string_view_, W, O).
+ccllib_char_word(I, W, S, O) :- atom_concat(P, '_char', I), !, ( ( sub_atom(P, _, _, 0, basic_string) ; sub_atom(P, _, _, 0, basic_string_view) ) -> E = W ; E = S ), atomic_list_concat([P, '_', E], O).

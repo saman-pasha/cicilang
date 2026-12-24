@@ -17,7 +17,7 @@
 %%     no forward_as_tuple, no tuple_cat, no apply, and no tuple made of a tuple of other types;
 %%   get<I> past the end, and get<T> of a type that the tuple holds twice or not at all, make no function, and the reader
 %%     refuses the call by the name of the function that the module has not, where C++ fails a static assertion;
-%%   tuple_size and tuple_element have no form: the count and the types are the instance's own;
+%%   tuple_element<I, T> names an element's type (1.6.214); tuple_size has no form: the count is the instance's own;
 %%   the relations are C++20's: `==' of each element, and `<', `<=', `>' and `>=' by the elements' order, where an
 %%     element that is unordered with the other's (a NaN) ends the comparison, all four false;
 %%   hash comes with phase 1b's hash.
@@ -76,3 +76,6 @@ ccllib_tuple_order([I|Is], K, E) :- ccllib_tuple_order(Is, K, E1),
     atomic_list_concat(['(a->_', I, ' < b->_', I, ') | ((a->_', I, ' == b->_', I, ') & (', E1, '))'], E).
 %% `get<I>(t)' and `get<T>(t)' are the element's place: the reader dereferences the call (ccl_typed_place/2)
 place_tuple_get.
+%% tuple_element<I, T> (1.6.214; [tuple.helper]): the type of the element, no instance of its own
+type_tuple_element([int(I), V], T, []) :- ( ccl_inst_args(V, tuple, Ts), nth0(I, Ts, T0) -> T = T0 ; ccl_macro_error('tuple_element<I, T> takes an index within the elements of a tuple') ).
+alias_tuple_element.

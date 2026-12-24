@@ -1,0 +1,146 @@
+-- 8 0
+make ua
+make ub
+make pa
+make pb
+make qa
+make qb
+8
+drop qb
+drop qa
+drop pb
+drop pa
+drop ub
+drop ua
+-- 8 1
+make ua
+make ub
+make na
+make nb
+drop ub
+drop ua
+8
+drop nb
+drop na
+-- 8 2
+make ua
+make ub
+make ea
+make eb
+4
+drop eb
+drop ea
+drop ub
+drop ua
+-- 8 3
+make ua
+make ub
+make ra
+make rb
+drop rb
+drop ra
+9
+drop ub
+drop ua
+-- 8 4
+make ua
+make ub
+make sa
+make sb
+drop sb
+drop sa
+9
+drop ub
+drop ua
+-- 8 5
+make ua
+make ub
+make c
+1 2
+make c
+make box
+drop c
+5
+drop box
+drop c
+drop ub
+drop ua
+-- 8 6
+make ua
+make ub
+make fa
+make fb
+make fc
+7
+drop fc
+drop fb
+drop fa
+drop ub
+drop ua
+-- 9 0
+make ua
+make ub
+make pa
+make pb
+make qa
+make qb
+drop qa
+drop pb
+drop pa
+drop ub
+drop ua
+caught 9 7
+-- 9 1
+make ua
+make ub
+make na
+make nb
+drop na
+drop ub
+drop ua
+caught 9 7
+-- 9 2
+make ua
+make ub
+make ea
+make eb
+drop ea
+drop ub
+drop ua
+caught 9 7
+-- 9 3
+make ua
+make ub
+make ra
+make rb
+drop ra
+drop ub
+drop ua
+caught 9 7
+-- 9 4
+make ua
+make ub
+make sa
+make sb
+drop sa
+drop ub
+drop ua
+caught 9 7
+-- 9 5
+make ua
+make ub
+make c
+drop ub
+drop ua
+caught 9 8
+-- 9 6
+make ua
+make ub
+make fa
+make fb
+make fc
+drop fb
+drop fa
+drop ub
+drop ua
+caught 9 9

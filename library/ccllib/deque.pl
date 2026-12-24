@@ -27,6 +27,7 @@ type_deque([T], base([], [typedef(N)]), Items) :-
     ;   atomic_list_concat(['void @{N}_drop(@N *v) { if (v->data) for (size_t i = 0; i < v->len; i++) ', D, ' free(v->data); }'], Drop) ),
     atomic_list_concat(['typedef struct @N { size_t len, cap, head; @B data; } @N; ', Drop], Text),
     ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
+fn_deque(Name, [T], Items) :- ccl_instance_name(deque, [T], N), ccllib_reverse_fn(Name, ring, N, T, Items), !.   % rbegin, rend (1.6.214)
 fn_deque(Name, [T], Items) :-
     (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_deque_own_fn(Name, Text) ) -> true
     ;   ccllib_deque_fn(Name, Text) ),
@@ -124,6 +125,10 @@ ccllib_deque_own_fn(Name, Text) :- \+ memberchk(Name, [at, front, back, clear, i
 %% a function's C text by its name
 %% -- the capacity. __grow makes room for n more elements: the ring grows in its place (realloc), and the part of it
 %%    that went round the old end is put after it
+% C++'s `deque<int> v(3)' and `v(3, 7)' (1.6.214; the reader's counted `_of', ccl_ctor_value/4): so many elements, zero or a copy of
+% the one given
+ccllib_deque_fn(of1, "@N @{N}_of1(size_t n) { @N r = {0}; @{N}_resize(&r, n); return r; }").
+ccllib_deque_fn(of2, "@N @{N}_of2(size_t n, @T x) { @N r = {0}; @{N}_resize3(&r, n, x); return r; }").
 ccllib_deque_fn(len, "size_t @{N}_len(const @N *v) { return v->len; }").
 ccllib_deque_fn(empty, "int @{N}_empty(const @N *v) { return v->len == 0; }").
 ccllib_deque_fn(max_size, "size_t @{N}_max_size(const @N *v) { return (size_t)-1 / 2 / sizeof(@T); }").
@@ -289,3 +294,6 @@ ccllib_deque_fn(le, "int @{N}_le(const @N *a, const @N *b) {
     return a->len <= b->len;
 }").
 ccllib_deque_fn(ge, "int @{N}_ge(const @N *a, const @N *b) { return @{N}_le(b, a); }").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_deque.

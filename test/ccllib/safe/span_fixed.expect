@@ -1,1 +1,1 @@
-a span has one type argument: its count is its object's, and a fixed extent (span<T, N>) waits
+a span_int_4 is not made of an array of 3: its count is 4
