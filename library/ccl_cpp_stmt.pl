@@ -616,17 +616,34 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% `operator bool' (explicit or not: these are the contextual conversions C++ allows it), which is how a stream's
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
 cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
+%% ... AND THROUGH ANOTHER CONVERSION FUNCTION, ITS SCALAR THE TRUTH VALUE (1.6.214; [conv]/4, [over.match.conv]): `if (i)' over a class with `operator int()', `!p' over
+%% one with `operator int *()', an enumeration's and a reference's; one that is not explicit. The condition reached LLVM's parser, and `(bool) p' was refused
+cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), cpp_scalar_conv_result(C, RCT), catch(cpp_conv_to(E, RCT, E1), _, fail), E1 \== E, !.
 cpp_to_bool(E, E).
+cpp_scalar_conv_result(C, RCT) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
+    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_unref(CT, CT1), ccl_resolve_type(CT1, RCT), ( ccl_is_arith(RCT) ; RCT = ptr(_, _) ; cpp_enum_type(RCT, _) ), !.
+cpp_scalar_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_scalar_conv_result(B, RCT), !.
 %% A CONDITION OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS REFUSED IN CLANG++'S WORDS (1.6.22; [conv]/4,
 %% [stmt.pre]/4): `if (s)', a loop's condition and `s ? a : b' are `value of type 'S' is not contextually convertible to
 %% 'bool'', where the condition reached LLVM's parser; `!s', `s && t' and `s || t' have the operators' own words
 %% (cpp_builtin_op_words/4), and a library's body keeps its road
 cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_plain_operand_text(E, T, record), !, cpp_refuse_stmt(not_contextually_bool(T)).
-cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1).
+cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1), ( E1 == E -> cpp_no_bool_check(E) ; true ).
+%% ... AND OVER A CLASS WITH CONSTRUCTORS THAT CONVERTS TO NOTHING (1.6.214): `if (v)', `while (s)' over a std::string and `v ? 1 : 2' built, the object's bytes the
+%% condition; a class that converts to another class alone is `no viable conversion from 'S' to 'bool''. A closure and a class with a conversion template are asked not
+cpp_no_bool_check(E) :- ( cpp_no_bool(E, K, T) -> ( K == none -> cpp_refuse_stmt(not_contextually_bool(T)) ; cpp_refuse_stmt(cpp_no_conversion(initializing, T, bool)) ) ; true ).
+cpp_no_bool(E, K, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, C), atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), \+ cpp_generic_closure(C), catch(cpp_class(C, _), _, fail), \+ cpp_conv_any(C, scalar),
+    ( cpp_conv_any(C, class) -> K = class ; K = none ), catch(( ccl_type_of(E, T0), ccl_unref(T0, T1), ir_type_aka(T1, T) ), _, fail).
+%% ... whether a class or a base of it has a conversion function to a scalar, or one that is not known, a template's (scalar), or to a class (class)
+cpp_conv_any(C, K) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), nonvar(M),
+    ( M = method(_, _, _, operator(conv(CT0)), _, _, _) -> ( catch(( cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_unref(CT, CT1), cpp_record_type(CT1) ), _, fail) -> K = class ; K = scalar ) ; M = template(_, _, M1), nonvar(M1), M1 = method(_, _, _, operator(conv(_)), _, _, _), K = scalar ), !.
+cpp_conv_any(C, K) :- cpp_base_scope(C, B), cpp_conv_any(B, K), !.
 %% ... and so are `&&' and `||' over one, where no free operator of the program takes the two operands ([expr.log.and]/1)
 cpp_logic_bool(Op, A, B, A2, B2) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_plain_operand_text(A, _, record) ; cpp_plain_operand_text(B, _, record) ),
     \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_cond_bool(A, A2), cpp_cond_bool(B, B2).
-cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
+cpp_logic_bool(Op, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2), ( A2 == A, B2 == B, \+ nb_current('$cpp_in_lib', yes), ( cpp_no_bool(A, _, _) ; cpp_no_bool(B, _, _) ), \+ cpp_logic_operator(Op, A, B) -> cpp_no_bool_check(A), cpp_no_bool_check(B) ; true ).
+%% ... and no `operator&&' of the program's takes the two
+cpp_logic_operator(Op, A, B) :- ( cpp_class_of_type_of(A, C), cpp_method(C, operator(Op), [B], _, _) ; cpp_free_operator_call(Op, A, [B], _) ), !.
 %% A CLASS VALUE WHERE A SCALAR IS WANTED converts through its CONVERSION OPERATOR -- fpos's `operator streamoff()',
 %% which is what `streamoff off = cin.tellg()' and `cout << cout.tellp()' are; an explicit one converts only where
 %% the context does (cpp_to_bool). In a declaration, an argument (cpp_ref_args_), a cast; scored as exact after
@@ -636,6 +653,8 @@ cpp_conv_to(E, T, E1) :- cpp_conv_to(implicit, E, T, E1).
 cpp_conv_to(How, cond(C, A, B), T0, cond(C, A1, B1)) :- nb_getval('$cpp_in_lib', no),   % A CONDITIONAL'S VALUE CONVERTED ARM BY ARM (1.6.114), each arm's temporaries its own (cpp_conv_arm/4):
     cpp_conv_arm(How, A, T0, A1), cpp_conv_arm(How, B, T0, B1), !.   % `int n = b ? Tag{4} : Tag{5};' calls the chosen arm's `operator int()'; the operator took the conditional's address, `not lowered yet: lvalue(cond(...))'
 cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, C, T, Name, Hops), !, cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_conv_wrap(Pre, call(id(Name), [Obj]), E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
+%% ... A BOOL FROM A CLASS WHOSE CONVERSION FUNCTION GIVES A POINTER (1.6.214; [conv.bool], [over.match.conv]): `bool b = p;', the pointer's truth value
+cpp_conv_to(_, E, T0, E1) :- cpp_conv_target(T0, T), ccl_resolve_type(T, base(_, [bool])), cpp_class_of_type_of(E, C), \+ cpp_conv_op(implicit, C, T, _, _), cpp_scalar_conv_result(C, RCT), RCT = ptr(_, _), cpp_conv_to(implicit, E, RCT, E0), E0 \== E, !, E1 = cast(base([], [bool]), E0).
 %% ... AND A REFERENCE TARGET IS LOOKED THROUGH, ITS TOP-LEVEL QUALIFIERS WITH IT ([dcl.init.ref]/5,
 %% [over.ics.user]: the operator makes a PRVALUE and the reference binds to it, so neither the reference
 %% nor the `const' on it is the conversion's business). THE SCORER AND THE EMITTER DISAGREED: `cpp_arg_fit_'
@@ -707,7 +726,7 @@ cpp_generic_invoker(C, R, Ps1, V, Inv) :-
 cpp_conv_target(T0, T) :- cpp_unref_all(T0, T1), cpp_strip_quals(T1, _, T).
 %% a CAST is direct-initialization: an explicit conversion operator applies, and a cast to bool is the contextual one
 %% (`(bool) cin' is basic_ios's `explicit operator bool()')
-cpp_cast_to(E, T, E1) :- ccl_resolve_type(T, base(_, [bool])), cpp_class_of_type_of(E, _), !, cpp_to_bool(E, E1).
+cpp_cast_to(E, T, E1) :- ccl_resolve_type(T, base(_, [bool])), cpp_class_of_type_of(E, _), !, cpp_to_bool(E, E0), ( E0 == E -> E1 = E ; E0 = call(id(N), _), catch(ccl_declared(N, fn(base(_, [bool]), _, _)), _, fail) -> E1 = E0 ; E1 = cast(base([], [bool]), E0) ).
 cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_class_of_type_of(E, C), ccl_type_of(E, AT), AT \== unknown, cpp_converting_ctor(C, E), !, cpp_temporary(T, C, [E], E1).   % A CAST TO A CLASS IS ITS CONVERTING CONSTRUCTOR ([expr.static.cast]/4, direct-initialization): optional's `value_or' returns `static_cast<value_type>(std::forward<_Up>(__v))', a string from a `const char *', which the lowering met as a pointer cast to a struct
 %% A CAST OF A GLVALUE TO ITS OWN CLASS, OR TO A BASE, IS A TEMPORARY DIRECT-INITIALIZED FROM IT ([expr.static.cast]/4; 0.201): `static_cast<R>(
 %% std::forward<A>(a))', `static_cast<R>(std::move(s))', `(R) r' -- the move constructor for an xvalue, the copy one for an lvalue --, where

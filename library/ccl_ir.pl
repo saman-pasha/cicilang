@@ -2535,7 +2535,22 @@ ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Te
 %% typedef (1.6.25: the two guards for them were dead, their broken copies caught by nothing). The words of cicilang's
 %% own, `no conversion from', keep the type as written
 ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T = T0 ), ir_type_text(T, Text0),
-    ( atom(Text0), catch(ir_aka_text(T, Text0, A), _, fail) -> char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text) ; Text = Text0 ).   % the driver closes it at the mark, code 1 (dr_aka_close/2)
+    (   atom(Text0), catch(ir_aka_text(T, Text0, A0), _, fail) -> ( catch(ir_std_sugar(A0, _, A), _, fail) -> true ; A = A0 ), char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text)   % the driver closes it at the mark, code 1 (dr_aka_close/2)
+    ;   atom(Text0), catch(ir_std_sugar(Text0, S, A), _, fail) -> char_code(K, 1), atomic_list_concat([S, ''' (aka ''', A, K], Text)
+    ;   Text = Text0 ).
+%% THE LIBRARY'S OWN TYPEDEFS OF ITS `basic_' TEMPLATES (1.6.214; [string.syn], [iosfwd.syn]): the desugaring takes `std::string' for its instance, and a
+%% value's type was `'std::basic_string<char>'' where clang++ says `'std::string' (aka 'basic_string<char>')'; the class of a char, a wide or a Unicode
+%% character goes by the typedef that [string.syn] and [iosfwd.syn] give it, in a template's argument too, `std::vector<std::string>', but in a program that
+%% writes the template's own name
+ir_std_sugar(T, S, A) :- sub_atom(T, _, _, _, 'std::basic_'), !, ir_std_split(T, S, A), S \== T.
+ir_std_split(T, S, A) :- (   sub_atom(T, B, 11, _, 'std::basic_'), !, B1 is B + 11, sub_atom(T, 0, B, _, P), sub_atom(T, B1, _, 0, R), ir_std_split(R, SR, AR0),
+        (   sub_atom(R, C, 1, _, '<'), !, sub_atom(R, 0, C, _, N), C1 is C + 1, sub_atom(R, C1, _, 0, R1), member(Ch-Pre, [char-'', wchar_t-w, char8_t-u8, char16_t-u16, char32_t-u32]), atom_concat(Ch, '>', ChE), sub_atom(R1, 0, L, _, ChE), ir_std_basic(N, Pre), \+ ir_prog_writes(N)
+        ->  sub_atom(R1, L, _, 0, R2), ir_std_split(R2, S2, A2), atomic_list_concat([P, 'std::', Pre, N, S2], S), atomic_list_concat([P, 'basic_', N, '<', Ch, '>', A2], A)
+        ;   atomic_list_concat([P, 'std::basic_', SR], S), atomic_list_concat([P, 'std::basic_', AR0], A) )
+    ;   S = T, A = T ).
+ir_std_basic(N, Pre) :- memberchk(N, [string, string_view]), !, atom(Pre).
+ir_std_basic(N, Pre) :- memberchk(Pre, ['', w]), memberchk(N, [ios, streambuf, istream, ostream, iostream, stringbuf, istringstream, ostringstream, stringstream, filebuf, ifstream, ofstream, fstream, regex]).
+ir_prog_writes(N) :- atom_concat('basic_', N, W), nb_current('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail), member(tok(id, W1, _), Ts), W1 == W, !.
 %% ... A QUALIFIED UNNAMED RECORD BY ITS TYPEDEF (1.6.157): `&v' of `typedef volatile struct { int a; } VS; VS v;' is clang's `'VS *' (aka
 %% 'volatile struct (unnamed at a7f.c:1:18) *')': the value's type keeps the record, the typedef resolved away, and the typedef of that
 %% very record and qualifiers names it again. It was printed as the raw term
@@ -3128,6 +3143,7 @@ ir_to_bool(V, From, FL, V1) :-
     ;   ir_data_memptr(From) -> ir_ins([C, ' = icmp ne i64 ', V, ', -1'])   % a pointer to a data member is null at -1 (0.161)
     ;   ir_fp_ll(FL) -> ir_zero(FL, Z0), ir_ins([C, ' = fcmp une ', FL, ' ', V, ', ', Z0])   % the type's own zero: x86_fp80 takes no `0.0'
     ;   ( FL == ptr ; ir_isfn(From) ) -> ir_ins([C, ' = icmp ne ptr ', V, ', null'])
+    ;   ccl_lang(cpp), ir_named_ll(FL) -> ir_no_conversion(From, base([], [bool]))   % `bool b = v;' of a class that converts to nothing (1.6.214): LLVM's parser met it
     ;   ir_ins([C, ' = icmp ne ', FL, ' ', V, ', 0']) ),
     ir_fresh(V1), ir_ins([V1, ' = zext i1 ', C, ' to i8']).
 ir_data_memptr(T) :- ccl_resolve_type(T, memptr(_, _, F)), \+ ccl_resolve_type(F, fn(_, _, _)), !.   % a pointer to a data member, an i64 offset
