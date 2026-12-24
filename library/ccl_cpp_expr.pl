@@ -791,7 +791,7 @@ cpp_set_beside(Y) :- catch(ccl_type_of(Y, T0), _, fail), T0 \== unknown, ccl_unr
 cpp_set_arm(A) :- ( compound(A), cpp_cxx_strict, cpp_overload_marker(A), cpp_set_named(A, F), cpp_set_unresolved(F, W) -> cpp_refuse_stmt(W) ; true ).
 cpp_set_named(X0, F) :- ( X0 = addr(X) -> true ; X = X0 ), ( X = id(F) ; X = scoped(P, F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ) ), !.
 cpp_ptr_operands(Op, A, B) :-
-    (   memberchk(Op, ['+', '-', '==', '!=', '<', '>', '<=', '>=']), cpp_cxx_strict, \+ cpp_overload_marker(A), \+ cpp_overload_marker(B), cpp_sure_operand(A), cpp_sure_operand(B),   % (a set beside an enumeration is its operator's to take, 1.6.214)
+    (   memberchk(Op, ['+', '-', '==', '!=', '<', '>', '<=', '>=']), cpp_cxx_strict, cpp_sure_operand(A), cpp_sure_operand(B),
         catch(cpp_ptr_pair_word(Op, A, B, W), _, fail), \+ ( ( cpp_enum_operand(A) ; cpp_enum_operand(B) ), catch(cpp_enum_operator_call(Op, A, [B], _), _, fail) )
     ->  cpp_refuse_stmt(W)
     ;   true ).

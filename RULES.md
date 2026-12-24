@@ -8247,6 +8247,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   enumeration's. The inference, `decltype` and the constant evaluation read the reference as the object. `using n::t;` in a
   block is the namespace's from there on. A GLOBAL'S INITIALIZER THAT NAMES SUCH AN OBJECT, `int cy = n::x;`, is made at run
   time as the bare name's is (`cpp_rt_node/1`). `test/c/group193/qh1.cpp` to `qh5.cpp`, `qa1.cpp`, `qf1.cpp`. (1.6.193)
+- A BLOCK'S `extern int id;` INSIDE THE SCOPE OF A LOCAL id IS THE FILE'S (1.6.214; [basic.link]/6; `cpp_stmts/3`'s clause of it): the
+  statements after it name the file's object through the same reference; they named the local, with no word. Fixture
+  `blkextern1.cpp`. (1.6.214)
 - C++'S BLOCK ENUMERATION THAT HIDES A NAME IS ONE OF ITS OWN (1.6.193; [basic.scope.block]; `cpp_enum_hides/4`,
   `cpp_hid_list/3`): one whose tag or enumerator another enumeration, an enumerator, a type or an object of the unit has is
   renamed for its block, `E.local_N_tag` and `A.local_N_tag`, its uses with it up to a declaration that hides it in turn, a `try`
@@ -9483,6 +9486,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `undeclared('S.N')`, the static member `use of undeclared identifier 'this'`, the width `no member named 't'`, and the
   array of one element, with no word, in every version. The members are those read so far, a base's among them; in a
   member's body the walk of the body has them. Fixtures `membersize1.cpp`, `membersize2.cpp`. (1.6.214)
+- AN ARRAY WHOSE BOUND DOES NOT FOLD YET HAS NO SIZE IN C++ (1.6.214; [expr.sizeof]/5; `ccl_open_bound/1`): `static
+  const int n = 3; int c[n]; enum { b = sizeof(c) };` waits for the desugaring's walk, which knows n; the size of an
+  array of no bound, 0, was given. A class's static array takes its bound from its initializer there
+  (`ccl_cls_note_types/1`). Fixtures `boundsize1.cpp`, `statstr1.cpp`. (1.6.214)
+- A CLASS'S STATIC CHARACTER ARRAY MADE OF A STRING LITERAL IS DEFINED ([dcl.init.string]/1, [class.static.data]/3;
+  1.6.214; `cpp_static_aggregate/3`): `struct D { static constexpr char tag[] = "abc"; };`, one with a bound, an inline
+  one, a wide one and an instance's were defined nowhere, `undefined reference to 'D::tag'`, in every version. An array
+  of arrays, `static constexpr char two[][3] = {"a", "bc"};`, was a flexible array member (`ccl_mf_static/1`). Fixture
+  `statstr1.cpp`. (1.6.214)
 - ONE USING-DECLARATION NAMES SEVERAL ([namespace.udecl]/1, C++17; 1.6.214; `ccl_using_many//4`), at file scope, in a
   namespace, a block and a class: `using a::f, b::g;` was a syntax error at each. Fixture `usingmany1.cpp`. (1.6.214)
 - AN ENUMERATION WITH A NAME THAT A MEMBER'S DECLARATION DEFINES IS THE NESTED ENUMERATION, THEN THE MEMBER (1.6.214;
@@ -9647,6 +9659,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_local_class/6`): `int main() { struct B { int a; }; struct D : B { int z; }; D d; }`, and a local class over the
   file's plain struct, were refused in every version, `base_not_registered`, then `variable has incomplete type 'D'`.
   Fixture `localbase1.cpp`. (1.6.214)
+- A LOCAL CLASS IS IN THE CLASS WHOSE MEMBER FUNCTION IT IS WRITTEN IN (1.6.214; [class.local]/1,
+  [basic.lookup.unqual]/7; `'$cpp_encl'/2` noted by `cpp_local_class/6`, as a closure's is, and
+  `cpp_local_decltypes/2`): `struct A { In i; int g() { return i.w; } };`, `struct M : Re<int> { };` and its use of the
+  class's enumerators, typedefs and static members in a member function of a class with a member class In and a member
+  template Re, a class template's instance too, were `field has incomplete type 'In'`, `template_without_body('Re')` or
+  no base. In the program's code. Fixtures `localencl1.cpp`, `localencl2.cpp`, the net `localnet1.cpp`. (1.6.214)
+- A NESTED AND A LOCAL CLASS'S BASE IS LOOKED UP IN THE CLASS AROUND IT FIRST (1.6.214; [basic.lookup.unqual]/7;
+  `cpp_bases_in/3`): `struct G { struct In { ... }; struct L : In { }; };` beside a file's In that has constructors or
+  member functions made the file's In the base, with no word, and `using In::In;` and `using In::f;` in L name the
+  nested one by its bare name (`cpp_own_name/2`). `::In` there, as a base and as a type, is the file's, by its record
+  (`cpp_type/2`'s clause of a global path), where it was the class's own, with no word. In the program's code. Fixtures
+  `nestbase1.cpp` to `nestbase3.cpp`, `globpath1.cpp`, `globpath2.cpp`. (1.6.214)
+- A CLASS OF THE CLASS AROUND IS COMPLETE FOR A MEMBER OF A MEMBER CLASS TEMPLATE'S INSTANCE (1.6.214;
+  [class.mem.general]/7; `cpp_around_complete/2`): `struct Outer { struct Inner { ... }; template <class T> struct TI {
+  T t; Inner i; }; };` was `field has incomplete type 'Inner'`. Fixture `namesnet4.cpp`. (1.6.214)
 
 ### Methods and calls
 
@@ -10726,6 +10753,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `i.v` was no constant. An implicit copy or move is a constexpr function where its members' are ([class.copy.ctor]/12;
   the mark `implicit` in `cpp_note_nce/4`): `constexpr H h(i0);` whose constructor copies its argument into a member was
   no constant. Fixtures `globarg1.cpp`, `constobj5.cpp` to `constobj7.cpp`. (1.6.214)
+- ... AND SO IS A GLOBAL'S VALUE THAT HOLDS A TEMPORARY (1.6.214; `cpp_fold_ctor_value/4`): `Pt far = org + Pt(3, 4);`,
+  `constexpr Pt k = mk(org, Pt(3, 4));` and `Pt g = org.add(Pt(1, 2));` at file scope, over a class with no default
+  constructor, were `no matching constructor for initialization of 'Pt'`, the temporary's declaration walked again with
+  no initializer. Fixture `globtemp1.cpp`, the net `constnet2.cpp`. (1.6.214)
 - A LOCAL `std::initializer_list<E>` FROM A BRACED LIST ([dcl.init.list]/6: the backing array lives as long as the list;
   0.206; a `cpp_decl_pieces` clause): the array is a local of its own, `$ila`, built by the declaration's roads (an array
   of objects in place, destroyed at the scope's end), and the list is the class's two-argument constructor over it, as

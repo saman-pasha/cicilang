@@ -1906,11 +1906,11 @@ ccl_nc_root(arrow(id(N), M), N) :- ( ccl_declared(N, T), ccl_resolve_type(T, arr
 ccl_nc_root(call(X, _), N) :- compound(X), ( X = arrow(id(N), _) ; X = member(deref(id(N)), _) ), !.
 %% A MEMBER NAMED THROUGH A POINTER THAT IS NO CONSTANT IS NONE, A STATIC ONE AND AN ENUMERATOR TOO (1.6.214; [expr.const]/5.9, [expr.ref]/1: the pointer is
 %% read): `static_assert(p->k == 3);' of a `static constexpr int k' was taken, a constexpr object's and a case's value too. Asked where the expression goes
-%% through a pointer's name, which no `constexpr' and no `auto' declares
+%% through a pointer's name, which no `constexpr' declares, nor a macro's name that may be one
 ccl_nc_pointed(L, E, F, Ns) :- ccl_nc_through(E), ccl_nc_why(L, E, F, Ns), Ns = [n(_, _, [_, P|_])|_], ccl_nc_pointer(P, F, L).
 ccl_nc_through(E) :- ccl_lang(cpp), ck_sub_term(X, E), compound(X), ( X = arrow(Y, _), ( Y = id(_) ; Y = call(id(_), _) ) ; X = member(deref(id(_)), _) ), !.
 ccl_nc_pointer(P, _, _) :- atom(P), ccl_declared(P, fn(_, _, _)), !.
-ccl_nc_pointer(P, F, L) :- atom(P), P \== this, ccl_declared(P, T), ccl_resolve_type(T, ptr(_, _)), dr_en_any(F, P, L, DL), dr_en_toks(F, Ts), append(Pre, [tok(id, P, DL)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), \+ ( member(tok(_, K, _), St), memberchk(K, [constexpr, auto]) ).
+ccl_nc_pointer(P, F, L) :- atom(P), P \== this, ccl_declared(P, T), ccl_resolve_type(T, ptr(_, _)), dr_en_any(F, P, L, DL), dr_en_toks(F, Ts), append(Pre, [tok(id, P, DL)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), \+ ( member(tok(Kd, K, _), St), ( K == constexpr ; Kd == id, \+ ir_tname_known(K) ) ).
 %% ... a data member, which reads its object: `t.v' of a static one or of an enumerator is a constant of any object ([expr.const]/5; 1.6.214)
 ccl_nc_data(X, M) :- atom(M), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, C), ccl_tag(C, Ms), is_list(Ms), member(member(MT, M, _), Ms), \+ ( ck_sub_term(B, MT), B = base(Q, _), is_list(Q), memberchk(static, Q) ), !.
 %% ... a declaration's place: a parameter's name stands before a `,' or a `)' in parentheses, an extern one has no initializer
@@ -6153,7 +6153,7 @@ ccl_cls_typed_path(E, L, Ts) :- ( ccl_cls_find('$ccl_cls_typed', E, L, QK) -> cc
 ccl_cls_typed_of(K, Ts) :- atom(K), nb_current('$ccl_cls_typed', L), memberchk(K-Ts, L), !.
 ccl_cls_types_keep :- ( nb_current('$ccl_cls_types', f(K, Ts)), atom(K), K \== anon -> ( nb_current('$ccl_cls_typed', L0) -> true ; L0 = [] ), ( select(K-_, L0, L1) -> true ; L1 = L0 ),
     ( atomic_list_concat(Parts, '::', K), last(Parts, B), B \== K, B \== '' -> ( select(B-_, L1, L2) -> true ; L2 = L1 ), nb_setval('$ccl_cls_typed', [K-Ts, B-Ts|L2]) ; nb_setval('$ccl_cls_typed', [K-Ts|L1]) ) ; true ).   % by its bare name too (1.6.74)
-ccl_cls_note_types(M) :- ccl_scd_joint_note(M), ( nb_current('$ccl_cls_types', f(K, Ts0)) -> findall(N-T, ( member(member(T, N, _), M), atom(N) ), New), append(New, Ts0, Ts), nb_setval('$ccl_cls_types', f(K, Ts)) ; true ).
+ccl_cls_note_types(M) :- ccl_scd_joint_note(M), ( nb_current('$ccl_cls_types', f(K, Ts0)) -> findall(N-T, ( member(member(T0, N, _), M), atom(N), ( T0 = arr(none, _), member(default_init(N, E), M), catch(ccl_sized_by_init(T0, E, T1), _, fail) -> T = T1 ; T = T0 ) ), New), append(New, Ts0, Ts), nb_setval('$ccl_cls_types', f(K, Ts)) ; true ).
 ccl_cls_member_type(N, T) :- nb_current('$ccl_fmt_cls', yes), nb_current('$ccl_cls_types', f(_, Ts)), memberchk(N-T, Ts), !.
 ccl_cls_member_type(N, T) :- nb_current('$ccl_fmt_cls', yes), atom(N), \+ nb_current('$ccl_cls_late', yes), nb_current('$ccl_cls_body', [R|_]), R \== none,   % ... AND ONE DECLARED FURTHER DOWN (1.6.74)
     nb_setval('$ccl_cls_late', yes), ( catch(ccl_cls_late_type(R, N, T0), _, fail) -> nb_setval('$ccl_cls_late', no), T = T0 ; nb_setval('$ccl_cls_late', no), fail ).
@@ -6497,7 +6497,7 @@ ccl_mf_fault(arr(B, E), N, _, W) :- ( catch(ccl_const_eval(B, V), _, fail), inte
     ;   ccl_lang(cpp), compound(E), ( E = ref(_, _) ; E = rref(_, _) ) -> ccl_mf_text(E, A), W = ['''', N, ''' declared as array of references of type ''', A, '''']
     ;   ccl_lang(c), ccl_mf_incomplete(E) -> ccl_mf_text(E, A), W = ['array has incomplete element type ''', A, ''''] ), !.
 ccl_mf_void(T) :- compound(T), T = base(_, _), catch(ccl_resolve_type(T, base(_, [void])), _, fail).
-ccl_mf_static(E) :- compound(E), E = base(Q, _), is_list(Q), memberchk(static, Q).
+ccl_mf_static(E) :- compound(E), ( E = arr(_, X) -> ccl_mf_static(X) ; E = base(Q, _), is_list(Q), memberchk(static, Q) ).   % ... an array of arrays (1.6.214): `static constexpr char tag[][3] = {"a", "bc"};' was a flexible member
 %% ... a member's bound of no constant (1.6.90): it does not fold and it names an object that the reader types as no const one, or a call,
 %% outside sizeof and alignof; a name that the reader cannot type is taken
 ccl_mf_vla_bound(B) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ccl_mf_runtime(B), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ck_sub_term(X, B), X = id(N), atom(N), memberchk(N, Fs), \+ ccl_mf_file_call(N, B) ),
@@ -8614,7 +8614,7 @@ ccl_unary_(_, _, E)            --> ccl_postfix(E).
 ccl_cls_sized(X0, X) :- ccl_lang(cpp), nb_current('$ccl_cls_deps', [D|_]), nb_getval('$ccl_scope', Sc), length(Sc, D), nb_current('$ccl_cls_types', f(_, Ts)), Ts = [_|_], ck_sub_term(Y, X0), compound(Y), Y = id(N), atom(N), memberchk(N-_, Ts), !, ccl_cls_sized_(X0, Ts, X).
 ccl_cls_sized(X, X).
 ccl_cls_sized_(T, _, T) :- \+ compound(T), !.
-ccl_cls_sized_(id(N), Ts, X) :- !, ( atom(N), memberchk(N-T0, Ts), nonvar(T0) -> ( ( T0 = ref(_, T) ; T0 = rref(_, T) ) -> true ; T = T0 ), X = deref(cast(ptr([], T), int(0))) ; X = id(N) ).
+ccl_cls_sized_(id(N), Ts, X) :- !, ( atom(N), memberchk(N-T0, Ts), nonvar(T0) -> X = deref(cast(ptr([], T0), int(0))) ; X = id(N) ).
 ccl_cls_sized_(T, Ts, T1) :- T =.. [F|As], ccl_cls_sized_l(As, Ts, Bs), T1 =.. [F|Bs].
 ccl_cls_sized_l([], _, []).
 ccl_cls_sized_l([A|As], Ts, [B|Bs]) :- ccl_cls_sized_(A, Ts, B), ccl_cls_sized_l(As, Ts, Bs).

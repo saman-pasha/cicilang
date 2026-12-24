@@ -420,7 +420,7 @@ cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_b
 cpp_inherit_ctors(L0, [B1, B2|Bs], Ms0, Ms) :- member(using(_, name(_)), Ms0), !, cpp_inherit_ctors(L0, [B1], Ms0, Ms1), ( Bs == [] -> cpp_inherit_ctors(L0, [B2], Ms1, Ms) ; cpp_inherit_ctors(L0, [B2|Bs], Ms1, Ms) ).   % of each base that one names (1.6.214): `struct D : A, B { using A::A; };' inherited none
 cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
     member(using(UL, name(U)), Ms0), ( integer(UL), UL > 0 -> L = UL ; L = L0 ),   % each at the using-declaration's line (1.6.214)
-    cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( ( N == '$inherit' -> U = scoped([BX], _), catch(cpp_base_name(BX, Base1), _, fail), Base1 == Base ; cpp_own_name(Base, N) ) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
+    cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( ( N == '$inherit' -> U = scoped([BX], _), ( catch(cpp_base_name(BX, Base1), _, fail), Base1 == Base -> true ; cpp_own_name(Base, BX) ) ; cpp_own_name(Base, N) ) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
             ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
@@ -475,7 +475,7 @@ cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
     append(Ms0, Fs, Ms), length(Fs, K), cpp_trace(inherit_methods(C, K)).
 cpp_inherit_methods(_, _, _, Ms, Ms).
 cpp_fwd_name(N) :- ( atom(N) ; N = operator(Op), Op \= conv(_) ), !.
-cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), Base == QB, !.
+cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), ( Base == QB -> true ; cpp_own_name(Base, Q) ), !.
 cpp_fwd_member(Base, N, Ms0, L, F) :-
     cpp_class(Base, cls(_, _, BMs, _, _, _)), \+ ( cpp_class_l(Base, cls(_, _, _, _, Slots)), member(slot(N, _, _, _, _), Slots) ),
     (   member(method(_, Qs0, Ret, N, Ps0, V, Body0), BMs), TPs = none, TNs = []
@@ -517,6 +517,7 @@ cpp_using_last(N, N) :- atom(N).
 %% `a class named as a base' clause of cpp_init_known and was dropped: every std::function was constructed empty
 cpp_own_name(Base, N) :- Base == N, !.
 cpp_own_name(Base, N) :- '$cpp_inst'(Base, inst(N0, _)), N0 == N.
+cpp_own_name(Base, N) :- nb_getval('$cpp_in_lib', no), atom(Base), atom(N), atomic_list_concat(Ps, '.', Base), Ps = [_, _|_], last(Ps, N), !.   % a nested class's own name (1.6.214): `struct L : In { using In::In; };' in the class that holds In
 cpp_copy_or_move(Base, [P]) :- ( P = param(T, _) ; P = param(T, _, _) ), ( T = ref(_, base(_, [typedef(Base)])) ; T = rref(_, base(_, [typedef(Base)])) ), !.
 cpp_copy_or_move(Base, [P]) :- cpp_named_self(Base, P, _), !.   % ... or one that names the class otherwise, `S(const S<T> &)' (0.198, cpp_named_self/3)
 cpp_named_params([], _, [], []).
@@ -690,7 +691,7 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atom
 cpp_nested_class(L, C, N, NMs, M) :-
     atomic_list_concat([C, '.', N], Name), cpp_trace(nested(Name)),
     (   cpp_class_l(Name, _) -> true
-    ;   ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, Bases = Bs0 ; K = struct, Bases = [] ),
+    ;   ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, ( nb_getval('$cpp_in_lib', no) -> cpp_bases_in(C, Bs0, Bases) ; Bases = Bs0 ) ; K = struct, Bases = [] ),
         cpp_encloses(Name, C),
         ( '$cpp_lazy_c'(C) -> cpp_lazy_instance(yes, Name) ; '$cpp_lazy_p'(C) -> cpp_lazy_instance(prog, Name) ; true ),   % A NESTED CLASS OF A LAZY CLASS IS LAZY: its members come as they are used. Registered eagerly, basic_ostream's `sentry' walked its constructor, which calls flush(), whose body declares a sentry -- the class still mid-registration, so the ask failed and the local was initialized as a plain value
         \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items) ) )),   % inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind

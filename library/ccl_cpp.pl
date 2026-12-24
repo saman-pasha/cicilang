@@ -715,14 +715,17 @@ cpp_abstract_members_check(_, _).
 %% ... AND A MEMBER OF A CLASS THAT IS NOT COMPLETE THERE (1.6.90; [class.mem]/7, [basic.types]/5): a class that the program
 %% declares and has not defined yet, its own record's among them (ir_cpp_incomplete_name/1), is clang++'s `field has incomplete
 %% type 'I'' at the member's line, an array of one too; a static member is no field, nor a class that the record nests. It was taken
-cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),
-    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(C)]), \+ memberchk(static, Q), \+ cpp_nests_class(Ms, C), catch(ir_cpp_incomplete_name(C), _, fail), !,
+cpp_incomplete_members_check(L, Ms) :- cpp_incomplete_members_check(L, none, Ms).
+cpp_incomplete_members_check(L, C0, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),
+    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(C)]), \+ memberchk(static, Q), \+ cpp_nests_class(Ms, C), catch(ir_cpp_incomplete_name(C), _, fail), \+ cpp_around_complete(C0, C), !,
     ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ), cpp_member_line(L, N, T, ML),
     cpp_refuse(ML, incomplete_field(A)).
-cpp_incomplete_members_check(L, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... a class named with its scope, `q::I i;' (1.6.95)
+cpp_incomplete_members_check(L, _, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... a class named with its scope, `q::I i;' (1.6.95)
     ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(scoped(Qs, C0))]), \+ memberchk(static, Q), is_list(Qs), atom(C0), \+ cpp_nested_complete(Qs, C0),
     append(Qs, [C0], Ps), atomic_list_concat(Ps, '::', C), \+ cpp_ns_def(C, L), ( \+ catch(cpp_class_l(C, _), _, fail), catch(ir_cpp_incomplete_name(C0), _, fail) ; cpp_ns_fwd(C) ), !, cpp_member_line(L, N, T, ML), cpp_refuse(ML, incomplete_field(C)).   % the tags are spelled bare
-cpp_incomplete_members_check(_, _).
+cpp_incomplete_members_check(_, _, _).
+%% ... nor is a class of the class around, by its bare name in a member class template's instance (1.6.214): `struct Outer { struct Inner { ... }; template <class T> struct TI { T t; Inner i; }; };'
+cpp_around_complete(C0, C) :- atom(C0), C0 \== none, cpp_enclosing(C0, E), catch(cpp_class_typedef(E, C, T), _, fail), T = base(_, [typedef(N)]), atom(N), catch(cpp_class_l(N, _), _, fail), !.
 %% ... A CLASS'S NESTED CLASS, COMPLETE, IS NONE (1.6.102): `A::B' and `q::A::B' name the class `A.B' of the class that its scope names,
 %% so a member `A::B b;' over `struct A { struct B { int x; }; };' was `field has incomplete type 'A::B'' where clang++ builds it
 cpp_nested_complete(Qs, C0) :- append(Q0, [Last], Qs), ( Q0 == [] -> T0 = base([], [typedef(Last)]) ; T0 = base([], [typedef(scoped(Q0, Last))]) ),
@@ -1755,7 +1758,7 @@ cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item
     cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0),
     (   nb_current('$cpp_reg_open', [_|_]), catch('$cpp_inst'(C, _), _, fail) -> assertz('$cpp_friends_wait'(C, Fs)), Items = Items0   % an instance's that a class being registered asked for (cpp_registering/2)
     ;   cpp_friends_waiting(C, Fs, Fs1), cpp_in_class(C, cpp_friend_items(Fs1, FItems)), cpp_note_inline_defs(FItems), append(Items0, FItems, Items) ).   % their bodies walked in the class (0.115)
-cpp_item(declare(L, base(Q, [class(Kc, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_bases_check(L, Kc, C0, Bs0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), cpp_ref_default_members_check(L, Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ), cpp_late_bounds(C),   % ... each member's bound that waited for the functions before the class (1.6.214)
+cpp_item(declare(L, base(Q, [class(Kc, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, C0, Ms0), cpp_abstract_members_check(L, Ms0), cpp_bases_check(L, Kc, C0, Bs0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), cpp_ref_default_members_check(L, Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ), cpp_late_bounds(C),   % ... each member's bound that waited for the functions before the class (1.6.214)
     ( cpp_class(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) -> true ; cpp_trace(item_no_class(C)), fail ),
     cpp_base_layout(C, Base, Data, Data1), cpp_dmi_note(C, Base, Data, Ms0, Defaults),
     (   cpp_is_lazy(C) -> Fns0 = []                                                                  % a LAZY class's statics come as they are named (cpp_use_static, 0.112)

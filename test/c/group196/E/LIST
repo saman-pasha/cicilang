@@ -399,6 +399,7 @@ aggdflt|r|aggdflt8.cpp|
 classnet|r|classnet3.cpp|
 tmplnet|r|tmplnet2.cpp|
 adltmpl|r|adltmpl1.cpp|
+adltmpl|r|adltmpl3.cpp|
 adltmpl|r|adltmpl2.cpp|
 aliasparam|r|aliasparam1.cpp|
 aliasparam|r|aliasparam2.cpp|
@@ -485,3 +486,21 @@ ptr-static|r|ptrstatic2.cpp|-w
 member-size|r|membersize1.cpp|-w
 member-size|r|membersize2.cpp|-w
 local-base|r|localbase1.cpp|-w
+net-local|r|localnet1.cpp|-w -std=c++20
+net-const|r|constnet2.cpp|-w -std=c++20
+net-names|r|namesnet4.cpp|-w -std=c++20
+net-init|r|initnet1.cpp|-w -std=c++20
+net-tmpl|r|tmplnet5.cpp|-w -std=c++20
+net-lambda|r|lambdanet1.cpp|-w -std=c++20
+net-ctl|r|ctlnet1.cpp|-w -std=c++20
+local-encl|r|localencl1.cpp|-w
+local-encl|r|localencl2.cpp|-w
+nest-base|r|nestbase1.cpp|-w
+nest-base|r|nestbase2.cpp|-w
+nest-base|r|nestbase3.cpp|-w
+glob-path|r|globpath1.cpp|-w
+glob-path|r|globpath2.cpp|-w
+blk-extern|r|blkextern1.cpp|-w
+glob-temp|r|globtemp1.cpp|-w
+stat-str|r|statstr1.cpp|-w
+bound-size|r|boundsize1.cpp|-w

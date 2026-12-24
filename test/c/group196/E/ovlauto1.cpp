@@ -3,6 +3,9 @@ int g(double x) { return x * 10; }
 template <class T> T h(T x) { return x; }
 template <class T, class U> T k(T x, U y) { return x; }
 int k(double x) { return x; }
+int kk(int x) { return x; }
+template <class T> T kk(T x, T y) { return x; }
+int kk(double x) { return x; }
 struct S { static int s(int); static int s(char); int m(int); int m(char); template <class T> static int t(T); };
 int c;
 auto q1 = g;
@@ -22,6 +25,7 @@ int f1() {
   g + 1;
   1 + h;
   k - 1;
+  kk - 1;
   g == g;
   h;
   return 0;
