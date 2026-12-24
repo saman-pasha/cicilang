@@ -634,8 +634,8 @@ cpp_nullptr_misfit(R) :- ( R = base(_, S), is_list(S), ( ccl_is_integer(R) ; ccl
 cpp_nullptr_words(assigning, TA, incompatible_assign(SA, 'std::nullptr_t')) :- !, ir_type_aka(TA, SA).
 cpp_nullptr_words(Site, TA, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, rvalue, 'std::nullptr_t'), returning-return_mismatch(SA, rvalue, 'std::nullptr_t'), member_init-member_init_mismatch(SA, rvalue, 'std::nullptr_t'), element-elem_mismatch(SA, rvalue, 'std::nullptr_t')]), !, ir_type_aka(TA, SA).
 %% ... the words: an lvalue's address that would be the place's type is named, `; take the address with &', as clang++ does
-cpp_int_ptr_term(Site, fntype(D), _, TA, B, TB, fn_mismatch(Site, SA, Cat, SB, DW)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ), cpp_fntype_words(D, DW).   % `...: type mismatch at 1st parameter ('int' vs 'double')' (1.6.73)
-cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
+cpp_int_ptr_term(Site, fntype(D), _, TA, B, TB, fn_mismatch(Site, SA, Cat, SB, DW)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ), cpp_fntype_words(D, DW).   % `...: type mismatch at 1st parameter ('int' vs 'double')' (1.6.73)
+cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
 cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer' (1.6.66)
 cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB),
     ( Dir == int_ptr, cpp_lvalue(B), catch(ccl_type_canon(ptr([], TB), K1), _, fail), catch(ccl_type_canon(TA, K2), _, fail), K1 == K2 -> W = int_conversion_amp(Dir, assigning, SB, SA) ; W = int_conversion(Dir, assigning, SB, SA) ).
@@ -643,7 +643,7 @@ cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :-
 cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
-cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; ir_type_aka(TB, SB), ( ( cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
+cpp_int_ptr_term(Site, _, _, TA, B, TB, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, Cat, SB), returning-return_mismatch(SA, Cat, SB), member_init-member_init_mismatch(SA, Cat, SB), element-elem_mismatch(SA, Cat, SB)]), !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0, Cat = rvalue ; ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ) ).   % a return's object, clang++'s `cannot initialize return object of type' (1.6.25)
 %% ... AN ENUMERATOR OF AN ENUMERATION OF NO NAME BY ITS KEY'S PLACE (1.6.159; clang++'s `(unnamed enum at F:L:C)'): `E e = N::A;' of
 %% `namespace N { enum { A, B }; }' is `... with an rvalue of type 'N::(unnamed enum at c23a.cpp:2:3)'', where the words said
 %% `'int'' -- the desugaring folds the enumerator to its value, and the value's form as written ('$cpp_enum_raw') names it. The
@@ -1896,8 +1896,10 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% whose result is a Box, are clang++'s `no viable conversion from 'Tag' to 'Box<int>'' and `no viable conversion from returned
 %% value of type 'Tag' to function return type 'Box''. Each built, the value converted twice. A class with a constructor
 %% template, whose deduction takes the value as it is, is never asked
-cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_misfit(C, A), !,
-    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_refuse(L, cpp_no_conversion(K, AS, CS)).
+%% ... AND ONE THAT NO CONSTRUCTOR TAKES (1.6.214, cpp_class_arg_none/2): `K k = 1;' over `K(int, int)' was direct-initialization's `no matching
+%% constructor for initialization of 'K''
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), ( cpp_copy_init_misfit(C, A) -> true ; cpp_class_arg_none(T, A) ), !,
+    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), nb_setval('$cpp_copy_note', n(AS, CS, C, A)), cpp_refuse(L, cpp_no_conversion(K, AS, CS)).
 cpp_copy_init_users(_, _, _, _).
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
 %% value by a standard conversion, the value's conversion function to the class is the candidate, its result the object, elided:
@@ -2010,6 +2012,7 @@ cpp_type_misfit_pair(PT0, A) :- A \= str(_), \+ cpp_void_null(A), cpp_param_ref(
     ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_strict_misfit(P, A1, _), !.
 cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1),   % ... A VOID POINTER AND A FUNCTION, AND NO noexcept (1.6.66):
     ccl_resolve_type(AT1, RA), ccl_resolve_type(P0, P), cpp_fnptr_misfit(P, RA, A, _), !.                                                  % `h(v)' of `int h(void (*)())'
+cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_class_arg_none(PT0, A), !.   % ... A CLASS THAT NONE OF ITS CONSTRUCTORS MAKES OF THE ARGUMENT (1.6.214, cpp_class_arg_none/2)
 cpp_misfit_kinds(RT, RA, AT) :- cpp_scalar_kind(RT), cpp_record_type(AT), \+ ( cpp_class_of_type(AT, C), cpp_converts_out(C) ), !.
 cpp_misfit_kinds(ptr(_, _), RA, _) :- ccl_is_float(RA), !.
 cpp_misfit_kinds(RT, RA, _) :- ccl_is_float(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ), !.
@@ -2024,7 +2027,7 @@ cpp_scalar_kind(R) :- ( R = ptr(_, _) -> true ; R = base(_, S), ( ccl_is_integer
 %% argument's own words (cpp_member_lref_check/4). A class with a constructor is its constructors' business
 %% ... and a class's name called with one such scalar is clang++'s functional cast's words, `no matching conversion for
 %% functional-style cast from 'int' to 'K'' (1.6.59), where a declaration's are `no matching constructor' (cpp_plain_ctor_check/2)
-cpp_functional_misfit_check(C, [A]) :- cpp_plain_ctors_misfit(C, [A]), !, cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ( dr_class_spelled(C, B) -> true ; B = C ),
+cpp_functional_misfit_check(C, [A]) :- ( cpp_plain_ctors_misfit(C, [A]) -> true ; nb_getval('$cpp_in_lib', no), atom(C), cpp_class_arg_none(base([], [typedef(C)]), A, cast) ), !, cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ( dr_class_spelled(C, B) -> true ; B = C ),
     cpp_refuse_prog(class_cast_no_ctor(functional, AS, B)).
 cpp_functional_misfit_check(_, _).
 cpp_value_for_plain_class(RT, RA) :- cpp_scalar_for_plain_class(RT, RA), !.
@@ -2038,6 +2041,17 @@ cpp_class_for_plain_class(RT0, RA0) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) 
     \+ ( cpp_class_of_type(RA, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ; cpp_class_of_type(RT, CT), cpp_derives(CA, CT) ) ).
 cpp_scalar_for_plain_class(RT0, RA) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) -> catch(ccl_resolve_type(X, RT), _, fail) ; RT = RT0 ), RT = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ),
     cpp_scalar_kind(RA), \+ ( cpp_class_of_type(RT, C), ( cpp_has_ctors(C) ; cpp_lib_class(C) ) ).
+%% ... AND A CLASS OF THE PROGRAM'S WITH CONSTRUCTORS THAT NONE MAKES OF THE ARGUMENT (1.6.214; [over.best.ics]/4, [class.conv.ctor]/1): `f(t)' of
+%% `void f(S)' over `S(int)' and a T was the lowering's `no conversion from 'T' to 'S'', where clang++ says `no matching function for call to
+%% 'f''. The argument is a scalar or another class, no base's and with no conversion function; a constructor takes it where its one parameter
+%% does by the pairs' rules, or is the argument's class or a base of it: a second conversion of a user's is none. A constructor template and
+%% one with an ellipsis are asked not
+cpp_class_arg_none(PT0, A) :- cpp_class_arg_none(PT0, A, copy).
+cpp_class_arg_none(PT0, A, How) :- nonvar(A), A \= init(_), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_class_of_type(PT, C), cpp_has_ctors(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT),
+    ( cpp_record_type(AT) -> cpp_other_class(PT, AT) ; catch(ccl_resolve_type(AT, RA), _, fail), ( cpp_scalar_kind(RA) -> true ; RA = arr(_, _) ) ),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, Qs, Ps, _, _), Ms), \+ ( How == copy, memberchk(explicit, Qs) ), ( cpp_ctor_va_q(Qs) -> true ; Ps = [P|_], cpp_arity_fits(Ps, 1), cpp_param_type_of(P, PT2), \+ cpp_ctor_param_none(PT2, P, A, AT) ) ).
+cpp_ctor_param_none(PT0, P, A, AT) :- ( cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_record_type(PT) -> \+ ( cpp_record_type(AT), \+ cpp_other_class(PT, AT) ) ; cpp_int_ptr_misfit([P], [A]) ).
+cpp_other_class(PT, AT) :- cpp_pointee_kind(PT, class(C)), cpp_pointee_kind(AT, class(D)), D \== C, \+ catch(cpp_derives(D, C), _, fail), \+ cpp_lib_class(D), \+ cpp_converts_out(D).
 %% ... AND AN RVALUE FOR A NON-CONST LVALUE REFERENCE (1.6.49; [dcl.init.ref]/5: an lvalue reference to a type that is not const,
 %% or const and volatile, binds an lvalue alone): `r(0)' and `r(g())' of `void r(int &)' over `int g()', `r(std::move(a))', `r(0)'
 %% of `void r(int *&)' and of `void r(int (&)[3])' and of `void r(const volatile int &)' -- a prvalue or an xvalue of a scalar, a

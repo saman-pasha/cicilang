@@ -718,6 +718,7 @@ cpp_fold_items(V, V).
 cpp_resolved_type(T0, T) :- ( catch(cpp_type(T0, T1), error(not_lowered(_), _), fail) -> T = T1 ; T = T0 ).
 %% the members that are functions
 cpp_member_fns([], _, _, _, []).
+cpp_member_fns([M|Ms], C, B, Ds, Fs) :- nb_current('$cpp_rec', item), \+ nb_current('$cpp_rc_mfn', yes), !, cpp_rc_member_fn(M, C, B, Ds, Fs0), cpp_member_fns(Ms, C, B, Ds, Fs1), append(Fs0, Fs1, Fs).   % each member function a unit of recovery (1.6.214)
 cpp_member_fns([method(_, Qs, _, _, Ps, _, _)|Ms], C, B, Ds, Fs) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, Ps), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % its constraints unmet: not instantiated
 cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- memberchk(explicit_this(N, T0), Qs), !,     % C++23: the object parameter as declared; the body has no implicit this
     cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_self_param(L, C, N, T0, Self), Params = [Self|Ps1],
@@ -832,20 +833,20 @@ cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [i
     ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body])) :-   % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
-    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits), cpp_inits_known(L, C, B, Inits), cpp_ctor_parts_check(L, C, B, Inits),
+    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits), cpp_inits_known(L, C, B, Inits), cpp_rc_parts(L, C, B, Inits, PEnd),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
     ->  cpp_vb_build_all(C, B, Vs), cpp_vb_calls_all(Vs, L, C, B, Inits, VCall),   % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
         cpp_vptr_store(L, C, VStore), append(VCall, VStore, VPre), append(VPre, Pre00, Pre)
     ;   Pre = Pre00 ),
     (   B \== none, \+ ( cpp_nv_body(C), '$cpp_vbase'(C) ), \+ ( '$cpp_vbase'(C), '$cpp_vb_holder'(C, _) )   % the base variant builds no virtual base, nor does the complete object here that built it first (above)
-    ->  cpp_first_base_call(L, C, B, Inits, FirstCall0), cpp_first_base_cleanup(L, C, B, FCl), append(FirstCall0, FCl, FirstCall)   % ... and the base destroyed if what follows throws (0.201)
+    ->  cpp_rc_member_init(member(none, B, none), Inits, L, cpp_first_base_call(L, C, B, Inits, FirstCall0), FirstCall0, []), cpp_first_base_cleanup(L, C, B, FCl), append(FirstCall0, FCl, FirstCall)   % ... and the base destroyed if what follows throws (0.201)
     ;   FirstCall = [] ),
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
     cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
-    ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
+    ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, PEnd) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% A CONSTRUCTOR THAT THROWS DESTROYS WHAT IT HAS BUILT ([except.ctor]/3; 0.201): each base and each member with a destructor, once
 %% built, is followed by a cleanup that only an exception's unwinding runs, `eh_cleanup(L, Body)' (the lowering's eh_only defer,
 %% ir_stmt_(eh_cleanup)), so a throw from a later member's initializer or from the body destroys the built ones in the reverse of
@@ -853,7 +854,7 @@ cpp_ctor_body(L, C, B, Defaults, Inits0, block(Body), block(['$inits'(Pre)|Body]
 %% The destructor called is the one the class's own destructor calls for that sub-object (cpp_dtor_body/4); a virtual base the
 %% complete object built alike (cpp_vb_cleanup/4), and a delegating constructor's completed object by the class's destructor.
 cpp_member_inits_cl([], _, _, _, Body, Body).
-cpp_member_inits_cl([M|Ds], Inits, Defaults, L, Pre, Body) :- cpp_dmi_line_of(M, Inits, Defaults, L, LM), cpp_dmi_at(M, Inits, Defaults, cpp_member_inits([M], Inits, Defaults, LM, Pre, Pre1)), cpp_member_cleanup(M, L, Pre1, Pre2),
+cpp_member_inits_cl([M|Ds], Inits, Defaults, L, Pre, Body) :- cpp_dmi_line_of(M, Inits, Defaults, L, LM), cpp_rc_member_init(M, Inits, LM, cpp_dmi_at(M, Inits, Defaults, cpp_member_inits([M], Inits, Defaults, LM, Pre, Pre1)), Pre, Pre1), cpp_member_cleanup(M, L, Pre1, Pre2),
     cpp_member_inits_cl(Ds, Inits, Defaults, L, Pre2, Body).
 %% A DEFAULT MEMBER INITIALIZER OF TWO USER CONVERSIONS ([class.mem.general]/11, [over.best.ics]/4; 1.6.114): `struct M { Plain p =
 %% Tag{1}; };' over `Plain(int)' and `Tag::operator int()' is clang++'s `no viable conversion from 'Tag' to 'Plain'' at the member's

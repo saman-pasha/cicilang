@@ -352,7 +352,7 @@ cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(c
 %% lvalue of type 'int'', as clang++ 23 has each
 cpp_stmt_(_, return(_, E), _) :- nb_getval('$cpp_in_lib', no), nonvar(E), E \== none, nb_getval('$cpp_ret', Ret), Ret \== none, cpp_return_ref_check(Ret, E), fail.
 cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_getval('$cpp_ret', Ret0), Ret0 \== none -> cpp_ref_call_value_check(Ret0, E0) ; true ),   % a call's class value for a reference result (1.6.134)
-    cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), cpp_temp_elide(E0, E1),
+    cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), cpp_temp_elide(E0, E1), ( nb_getval('$cpp_ret', Ret9), Ret9 \== none, cpp_class_of_type(Ret9, _) -> cpp_copy_init_users(returning, Ret9, E1, L) ; true ),   % (a value that no constructor takes, 1.6.214)
     (   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_copy_init_conv(returning, Ret, C, [E1], [E2a]), E2a \== E1   % A RETURN IS A COPY-INITIALIZATION (1.6.114; [over.match.copy]/1.2):
     ->  E2 = E2a                                                                                   % the value's conversion function to the class where no constructor takes its class as it is (cpp_copy_init_conv/5)
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1),

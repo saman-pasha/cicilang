@@ -267,7 +267,7 @@ cpp_void_ctor_check(C, Args, At) :- ( member(A, Args), cpp_void_value(A) -> ( At
 cpp_plain_ctor_check(C, Args) :- ( cpp_plain_ctors_misfit(C, Args) -> cpp_refuse_prog(no_matching_ctor(C)) ; true ).
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N),
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
-    forall(member(Ps, PsL), cpp_plain_class_misfit(Ps, Args, _, _)).
+    forall(member(Ps, PsL), ( cpp_plain_class_misfit(Ps, Args, _, _) -> true ; Args = [_], cpp_int_ptr_misfit(Ps, Args) )).
 %% A DELETED CONSTRUCTOR OF THE PROGRAM'S CLASS IS ASKED IN THE LIBRARY'S BODY TOO (0.258): `v.push_back(a)' over a std::vector<NC>
 %% whose element's copy is deleted copied a's bytes through std::__construct_at, where clang++ refuses the call (`no matching function
 %% for call to __construct_at', its SFINAE over the construction). A library class's own deleted members steer libc++'s lookups, and
