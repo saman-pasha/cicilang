@@ -2607,7 +2607,7 @@ pp_own_include(Path, L) :-
 %% first #include that they reach, past which the macros are not known here; an #error met before it is the build's, at its line
 pp_lib_error(Path) :- ( nb_current('$pp_lerr_seen', Ps0) -> true ; Ps0 = [] ), \+ memberchk(Path, Ps0), \+ pp_guarded(Path), nb_setval('$pp_lerr_seen', [Path|Ps0]),
     catch(read_file_to_codes(Path, Cs), _, fail), atom_codes(A, Cs), atomic_list_concat(Ps, error, A), once(( append(_, [P, _|_], Ps), pp_lerr_hash(P) )), catch(pp_source(Path, Lines), _, fail), pp_lerr(Lines, [], L, M), !,
-    throw(error(refusal(M, here(Path, L)), _)).
+    ( ccl_rc_on -> pp_warn(Path, L, [M], error) ; throw(error(refusal(M, here(Path, L)), _)) ).
 pp_lib_error(_).
 pp_lerr_hash(P) :- ( ( sub_atom(P, _, 1, 0, ' ') ; sub_atom(P, _, 1, 0, '\t') ) -> sub_atom(P, 0, _, 1, P1), pp_lerr_hash(P1) ; sub_atom(P, _, 1, 0, '#') ).
 pp_lerr([line(L, d(A))|Ls], Ds, EL, M) :- !, atom_codes(A, Cs), pp_ws(Cs, C1), pp_hash_intro(C1, C2), pp_ws(C2, C3), pp_word(C3, W, R), atom_codes(D, W), pp_lerr_dir(D, R, L, Ls, Ds, EL, M).
