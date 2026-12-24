@@ -182,7 +182,17 @@ cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setv
 %% A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4): `static inline int count = 5;' and a
 %% class template's `template <class T> int Box<T>::count = 0;' folded to their initializers, and `++count' was `not lowered yet:
 %% lvalue(int(5))'; a scalar one of no such word is its global
-cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
+cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(T, N, _), Ms), cpp_static_top(T, Q, B), is_list(Q), is_list(B), memberchk(static, B), \+ memberchk(const, Q), \+ memberchk(constexpr, B), !.
+%% ... a pointer's too, `static T *w;' (1.6.214): `B<int>::w = &x;' was `expression is not assignable', its first value 0 read at each use; the qualifiers of the object and those of the declaration's base
+cpp_static_top(base(Q, _), Q, Q).
+cpp_static_top(ptr(Q, T), Q, B) :- cpp_static_base_quals(T, B).
+cpp_static_top(arr(_, T), Q, B) :- cpp_static_top(T, Q, B).
+cpp_static_top(memptr(_, Q, T), Q, B) :- cpp_static_base_quals(T, B).
+cpp_static_base_quals(base(Q, _), Q).
+cpp_static_base_quals(ptr(_, T), Q) :- cpp_static_base_quals(T, Q).
+cpp_static_base_quals(arr(_, T), Q) :- cpp_static_base_quals(T, Q).
+cpp_static_base_quals(fn(T, _, _), Q) :- cpp_static_base_quals(T, Q).
+cpp_static_base_quals(memptr(_, _, T), Q) :- cpp_static_base_quals(T, Q).
 cpp_elem_type(T0, T) :- ( T0 = arr(_, T1) -> cpp_elem_type(T1, T) ; T = T0 ).
 %% ... AND THE CONSTANT KEEPS THE MEMBER'S TYPE where it stands in an expression (0.117): `static const long long v = -3;' named `A::v' was the
 %% INT literal -3, passed to a variadic call as an int -- `printf("%lld", A::v)' read the upper half of the slot as zero and printed
@@ -1168,12 +1178,12 @@ cpp_ctor_va_twin(_, _, _).
 cpp_note_static_abi(Qs, Name) :- memberchk(static, Qs), atom(Name), \+ '$cpp_static_abi'(Name), !, assertz('$cpp_static_abi'(Name)).
 cpp_note_static_abi(_, _).
 %% `auto f()': the first return's expression, desugared (an instance's call has a type only then), typed
-cpp_method_ret(C, base(Q, [auto]), Params, Body0, Ret) :- Body0 \== none, memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(C, Params, Body0, Ret0), ( Ret0 == none -> cpp_rc_no_method_result(C, Body0, Ret) ; Ret = Ret0 ).
-cpp_method_ret(C, base(_, [auto]), Params, Body0, Ret) :- Body0 \== none, !, catch(cpp_in_frame(cpp_method_auto_ret(C, Params, Body0, Ret1)), error(not_lowered(lambda_result_type), _), Ret1 = none), ( Ret1 == none -> cpp_rc_no_method_result(C, Body0, Ret) ; Ret = Ret1 ),
+cpp_method_ret(C, base(Q, [auto]), Params, Body0, Ret) :- Body0 \== none, memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(C, Params, Body0, Ret0), ( Ret0 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret0 ).
+cpp_method_ret(C, base(_, [auto]), Params, Body0, Ret) :- Body0 \== none, !, catch(cpp_in_frame(cpp_method_auto_ret(C, Params, Body0, Ret1)), error(not_lowered(lambda_result_type), _), Ret1 = none), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ),
     ( nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), atom(M), \+ '$cpp_auto_member'(C, M) -> assertz('$cpp_auto_member'(C, M)) ; true ).   % a plain `auto' member, its returns asked alike (1.6.78, cpp_auto_fn_now/1)
 %% ... `auto &', `const auto &' and `auto &&' (0.121): the first return's type under the reference its form says (cpp_ref_auto_result), as a plain function's is
 cpp_method_ret(C, Ret0, Params, Body0, Ret) :- Body0 \== none, Ret0 =.. [K, Q, base(QA, [auto])], memberchk(K, [ref, rref]), !,
-    cpp_in_frame(cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret1)), ( Ret1 == none -> cpp_rc_no_method_result(C, Body0, Ret) ; Ret = Ret1 ).
+    cpp_in_frame(cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret1)), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ).
 cpp_method_ret(_, Ret0, Params, _, Ret) :- ( cpp_has_decltype(Ret0) -> cpp_with_params(Params, [], cpp_type(Ret0, Ret)) ; cpp_type(Ret0, Ret) ).   % a trailing decltype over the parameters (0.100)
 %% ... the deductions in a frame of their own (cpp_in_frame, 0.133): THE PARAMETERS DECLARED BEFORE THE BLOCK TYPEDEFS ARE RESOLVED (0.121): `using alt_type =
 %% remove_cvref_t<decltype(__alt)>;' names a parameter, and resolved outside its scope it was untyped; the locals before the return declared on the way, a
@@ -1264,10 +1274,14 @@ cpp_use_static(C, N) :-
         nb_getval('$cpp_making', M0), ( nb_getval('$cpp_in_lib', no), catch(cpp_static_name(C, N, Nm), _, fail) -> cpp_inst_asked(Nm, M0) ; true ), nb_setval('$cpp_making', [static(C, N)|M0]),   % what asked it, for clang's note (1.6.196)
         cpp_lazy_lib(C, Lib),
         (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_static_decls(0, C, [N-T], Ds))), cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) )),
-                  E, ( nb_setval('$cpp_making', M0), throw(E) ))
+                  E, ( nb_setval('$cpp_making', M0), cpp_static_said(C, N, E) ))   % (an instance's own error, once: 1.6.214)
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(static(C, N), C)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, static_not_emitted(C, N)) )
     ;   true ).
+%% ... an instance's static data member whose initializer is refused is said once, at its definition's line, and what named it goes on (1.6.214)
+cpp_static_said(C, N, E) :- E = error(not_lowered(_), where(_, line(L))), integer(L), L > 0, nb_getval('$cpp_in_lib', no), ir_rc_on, \+ nb_current('$cpp_uneval', yes), \+ cpp_lib_class(C), catch(cpp_static_name(C, N, Nm), _, fail), !, ( cpp_inst_erred(E, Nm) -> true ; true ), cpp_rc_inst_say(L, E),
+    ( cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), catch(cpp_in_class(C, cpp_resolved_type(T0, T)), _, fail) -> Ds = [declaration(L, linkonce, T, [var(Nm, T, none)])], cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) ; true ).
+cpp_static_said(_, _, E) :- throw(E).
 %% ... ITS GLOBAL DECLARED UNDER ITS NAME, its type resolved (0.202): a library class's statics are declared at its registration under the
 %% compiler's own name with the table's raw type, and a shipped one's global is its Itanium symbol, so `__f->id.__get()' in libc++'s
 %% `locale(const locale &, _Facet *)' had an object of no type and stayed a raw member call (`type(unknown)': every program facet)

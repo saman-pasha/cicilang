@@ -20,7 +20,7 @@
 
 %% ---- the state -----------------------------------------------------------------------------------------------------------
 ir_rc_on :- nb_current('$ir_goon', yes).
-ir_rc_begin :- nb_setval('$dr_abs_said', []), nb_setval('$cpp_rc_splitting', no),  nb_setval('$dr_typo_scopes', []), nb_setval('$ir_rc_tmpl', []), nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_gimplicit', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
+ir_rc_begin :- nb_setval('$dr_inst_last', []), nb_setval('$dr_abs_said', []), nb_setval('$cpp_rc_splitting', no),  nb_setval('$dr_typo_scopes', []), nb_setval('$ir_rc_tmpl', []), nb_setval('$ir_rc_nl', none), nb_setval('$cpp_rc_outs', []), nb_setval('$ir_rc_tents', []), nb_setval('$ir_rc_end', no), nb_setval('$ir_pnotes', []), nb_setval('$ir_pend', []), nb_setval('$ir_errs', no), nb_setval('$ir_rc_first', none), nb_setval('$ir_rec', no), nb_setval('$ir_gpoison', []), nb_setval('$ir_gimplicit', []), nb_setval('$ir_ut_names', []), ir_rc_soft.
 %% an error that the recovery hands on: a run's end, a resource's, the driver's own stops
 ir_rc_through(E) :- \+ E = error(_, _), !.
 ir_rc_through(error(resource_error(_), _)).
@@ -1159,7 +1159,7 @@ cpp_rc_variant_(declare(L0, base(Q, [class(Ky, N, Bs, Ms)])), _, K, [], ['$refus
     findall(X, ( member(X, Bs), \+ ( X = base(_, B0), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( B1 == B ; catch(cpp_base_name(B1, B), _, fail) ) ) ), Bs1), Bs1 \== Bs, !.
 cpp_rc_variant_(I, _, K, Ns, ['$refused'(L0, K)]) :- arg(1, I, L0), cpp_rc_item_names(I, Ns).
 cpp_rc_item(I, Js) :- \+ cpp_rc_on, !, cpp_item_check(I), cpp_item_seen(I), cpp_item(I, Js).
-cpp_rc_item(I, ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K).   % a definition out of no scope, with nothing of it said or made
+cpp_rc_item(I, ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_rc_lined(error(not_lowered(W), where(file, line(L))), L, E), cpp_rc_err(E, [], K).   % a definition out of no scope, with nothing of it said or made
 cpp_rc_item(declaration(L, _, _, Vs), ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), is_list(Vs), Vs = [var(_, T0, _)|_], T0 \= fn(_, _, _), cpp_type_unknown(T0, W), !,   % objects of a type that nothing declares, whatever their initializers name
     findall(L-undeclared_use(M), ( member(var(_, _, I), Vs), I \== none, cpp_rc_free_names(I, Ms, []), member(M, Ms), \+ cpp_rc_known(M), \+ ( nb_getval('$cpp_poison', Ps), memberchk(M, Ps) ) ), Xs), findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns),
     ( Xs == [] -> W1 = W ; W1 = faults([L-W|Xs]) ), cpp_rc_lined(error(not_lowered(W1), where(file, line(L))), L, E), cpp_rc_err(E, Ns, K), cpp_rc_poison(Ns), ( Ns == [] -> true ; findall(N1-base([], [int]), member(N1, Ns), Ds), ccl_gdeclare(Ds) ).
@@ -1275,6 +1275,8 @@ cpp_rc_inst(Of, G) :- nb_current('$cpp_rc_loose', yes), ir_rc_on, \+ nb_current(
     ( catch(G, E, true) -> true ; E = fail ), nb_setval('$cpp_rc_splitting', Sp0), nb_getval('$cpp_rc_errs', Es1), nb_setval('$cpp_rc_base', B0), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), nb_setval('$cpp_rec', R0),
     (   var(E) -> nb_setval('$ir_fail_note', Nt), ( nb_current('$cpp_rc_ierrs', Is0) -> true ; Is0 = [] ), append(Es1, Is0, Is1), nb_setval('$cpp_rc_ierrs', Is1) ; E == fail -> fail ; throw(E) ).
 cpp_rc_inst(_, G) :- call(G).
+%% ... a specialization that an item defines among them, which no statement asks: its errors are its own functions'
+cpp_rc_loosely(G) :- ( nb_current('$cpp_rc_loose', Lo) -> true ; Lo = no ), nb_setval('$cpp_rc_loose', yes), ( catch(G, E, ( nb_setval('$cpp_rc_loose', Lo), throw(E) )) -> nb_setval('$cpp_rc_loose', Lo) ; nb_setval('$cpp_rc_loose', Lo), fail ).
 %% ... AND A CLASS TEMPLATE'S INSTANCE WHOSE STATIC ASSERTION IS FALSE IS A CLASS STILL (1.6.214; [dcl.pre]/10, [temp.inst]): each such assertion is said, once an
 %% instance, and what names the class goes on; the assertion threw out of the statement or of the unit's own walk, whose second run left the template
 %% out: `no template named 'B'' at each later use, and the assertions of the unit's other instances were lost
@@ -1365,12 +1367,24 @@ cpp_rc_auto_poison(S) :- nb_getval('$cpp_poison', Ps), ( Ps \== [], S = declarat
 cpp_rc_walk(R, G, E) :- ( nb_current('$cpp_rc_loose', Lo) -> true ; Lo = no ), nb_setval('$cpp_rc_loose', yes), ( catch(cpp_rc_walk_(R, G, E), X, ( nb_setval('$cpp_rc_loose', Lo), throw(X) )) -> nb_setval('$cpp_rc_loose', Lo) ; nb_setval('$cpp_rc_loose', Lo), fail ).
 %% a body whose first return's value has no type, `auto l = [=] { return nosuch; };' (1.6.214): under the recovery its result is an int, so that the body
 %% is walked and says its own errors, and the refusal is the unit's where it has none; it was `not lowered yet: lambda_result_type'
-cpp_rc_no_result(Ret) :- ( ( nb_current('$cpp_rc_loose', yes) -> true ; nb_current('$cpp_rec', item), \+ nb_current('$cpp_uneval', yes) ), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), Ret = base([noresult], [int]) ; cpp_refuse(0, lambda_result_type) ).
+cpp_rc_no_result(Ps, Body, Ret) :- ( ( nb_current('$cpp_rc_loose', yes) -> true ; nb_current('$cpp_rec', item), \+ nb_current('$cpp_uneval', yes) ), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), cpp_rc_undecls(none, Ps, Body, Ns), cpp_rc_lost_result(Body, Ns, Ret) ; cpp_refuse(0, lambda_result_type) ).
 %% ... AND A MEMBER FUNCTION'S, deduced as its class is registered (1.6.214): where the body names what nothing declares the function is walked still, and `struct S { auto m() { return zz; }
 %% };' has the name's word; it was `not lowered yet: auto_result(S)' at no line, and the unit's other errors were lost
-cpp_rc_no_method_result(C, Body, Ret) :- ( cpp_rc_on, \+ nb_current('$cpp_uneval', yes), \+ catch('$cpp_friends_pending'(C), _, fail), cpp_rc_unnamed(C, Body) -> ir_rc_keep_first(error(not_lowered(auto_result(C)), where(file, line(0)))), Ret = base([noresult], [int]) ; cpp_refuse(0, auto_result(C)) ).
-cpp_rc_unnamed(C, Body) :- findall(N, ( ck_sub_term(X, Body), compound(X), X = id(N), atom(N) ), Ns0), sort(Ns0, Ns), member(N1, Ns), \+ cpp_rc_known(N1), \+ catch('$cpp_acc'(C, N1, _), _, fail), \+ catch(cpp_has_member(C, N1), _, fail),
-    \+ ( ck_sub_term(D, Body), compound(D), ( D = var(N1, _, _) ; D = param(_, N1) ; D = param(_, N1, _) ; D = cap(_, N1, _) ; D = enumerator(N1, _) ; D =.. [F|As], sub_atom(F, _, _, _, bind), member(A, As), is_list(A), memberchk(N1, A) ) ), !.
+cpp_rc_no_method_result(C, Ps, Body, Ret) :- ( cpp_rc_on, \+ nb_current('$cpp_uneval', yes), \+ catch('$cpp_friends_pending'(C), _, fail), cpp_rc_undecls(C, Ps, Body, Ns), Ns \== [] -> ir_rc_keep_first(error(not_lowered(auto_result(C)), where(file, line(0)))), cpp_rc_lost_result(Body, Ns, Ret) ; cpp_refuse(0, auto_result(C)) ).
+%% ... the names of the body that nothing declares
+cpp_rc_undecls(C, Ps, Body, Ns) :- findall(N, ( ck_sub_term(X, Body), compound(X), X = id(N), atom(N) ), Ns0), sort(Ns0, Ns1), findall(N1, ( member(N1, Ns1), \+ cpp_rc_known(N1), \+ catch('$cpp_acc'(C, N1, _), _, fail), \+ catch(cpp_has_member(C, N1), _, fail),
+    \+ ( ck_sub_term(D, b(Ps, Body)), compound(D), ( D = var(N1, _, _) ; D = param(_, N1) ; D = param(_, N1, _) ; D = cap(_, N1, _) ; D = enumerator(N1, _) ; D =.. [F|As], sub_atom(F, _, _, _, bind), member(A, As), is_list(A), memberchk(N1, A) ) ) ), Ns).
+%% ... AND WHERE EACH RETURN'S VALUE IS LOST BY SUCH A NAME THE RESULT IS void, as clang has it: `auto f() { return zz; } int g() { return f(); }' says `cannot initialize return object of
+%% type 'int' with an rvalue of type 'void'' too; a call keeps its form, the name its callee or in an argument, and nothing is said of the use
+cpp_rc_lost_result(Body, Ns, base([noresult], [T])) :- cpp_rc_returns(Body, Es, []), ( Es \== [], \+ ( member(E, Es), \+ cpp_rc_lost(E, Ns) ) -> T = void ; T = int ).
+cpp_rc_returns(T, Es, Es) :- ( \+ compound(T) ; T = str(_) ; T = lambda(_, _, _, _) ; T = declare(_, _) ), !.
+cpp_rc_returns(return(_, E), [E|Es], Es) :- !.
+cpp_rc_returns(T, Es0, Es) :- T =.. [_|As], cpp_rc_returns_l(As, Es0, Es).
+cpp_rc_returns_l([], Es, Es).
+cpp_rc_returns_l([A|As], Es0, Es) :- cpp_rc_returns(A, Es0, Es1), cpp_rc_returns_l(As, Es1, Es).
+cpp_rc_lost(id(N), Ns) :- !, memberchk(N, Ns).
+cpp_rc_lost(call(F, _), Ns) :- !, F \= id(_), cpp_rc_lost(F, Ns).
+cpp_rc_lost(E, Ns) :- compound(E), \+ E = str(_), \+ E = lambda(_, _, _, _), E =.. [_|As], member(A, As), cpp_rc_lost(A, Ns), !.
 cpp_rc_walk_(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), cpp_rc_warns(Ws), nb_setval('$cpp_rec', R),
     ( catch(G, E, true) -> true ; E = error(not_lowered(statement), where(none, line(0))) ), nb_setval('$cpp_rec', yes),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( R == one -> nb_setval('$cpp_warns', Ws) ; true ), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), ir_rc_scope_to(D) ).

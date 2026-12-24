@@ -364,7 +364,7 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member), ( Member = static_def(SDN, _), nb_getval('$cpp_in_lib', no), arg(1, Item, SDL), integer(SDL) -> assertz('$cpp_sdef_line'(C, SDN, SDL)) ; true )                                           % a member DEFINED out of its class, by the class's name
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_static_noinit_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)   % the PROGRAM's static data member of a class template defined out of it with no initializer (0.218, cpp_static_noinit_item/4)
     ;   TPs == [], cpp_fspec_item(Item, FN, FArgs) -> assertz('$cpp_fspec'(FN, FArgs, Item))                                      % an EXPLICIT SPECIALIZATION of a function template (0.129): no candidate, the body of the instance it matches (cpp_fspec_for)
-    ;   cpp_spec_name(Item, N, Pattern) -> cpp_spec_put(N, TPs, Pattern, Item)                                                     % a partial or full specialization, by its pattern
+    ;   cpp_spec_name(Item, N, Pattern) -> ( TPs == [], catch('$cpp_spec'(N, [], Pattern, Item1), _, fail), Item1 == Item -> true ; cpp_spec_put(N, TPs, Pattern, Item) )                                                     % a partial or full specialization, by its pattern
     ;   cpp_template_name(Item, N) -> cpp_template_put(N, TPs, Item)
     ;   true ),
     cpp_register_(Is).
@@ -670,7 +670,7 @@ cpp_use_member(C, Name) :-
 %% `std::vector<std::string>' lost `basic_string''s move constructor exactly so.
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
-    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
+    nb_getval('$cpp_making', M0), ( cpp_class_spec_own(C) -> nb_setval('$cpp_spec_own', yes) ; true ), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
     cpp_lazy_lib(C, Lib),
     (   catch(\+ \+ cpp_rc_inst(lib(Lib), cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) ))),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
               E, ( nb_setval('$cpp_making', M0), throw(E) ))

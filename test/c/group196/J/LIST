@@ -261,3 +261,7 @@ validkept|r|validkept2.cpp|
 cppstop|w|cppstop9.cpp|-ferror-limit=0
 cppstop|w|cppstop10.cpp|
 stop|w|stop8.c|-ferror-limit=0
+noresult|w|noresult1.cpp|
+specargs|w|specargs1.cpp|-ferror-limit=0
+specorder|w|specorder1.cpp|-ferror-limit=0
+specorder|r|specorder2.cpp|

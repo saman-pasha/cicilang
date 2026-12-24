@@ -1752,12 +1752,14 @@ cpp_tdef_item(function(L, _, R, N, Ps, _, Body), Us, Dep0, t(In), L, Ps, R, Body
     ;   Dep = Dep0, Kd = own ).
 cpp_tdef_item(declaration(L, _, _, [var(scoped(Path, N), T, E)]), Us, Dep0, t(none), L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, own) :- E \== none, atom(N), last(Path, tmpl(C, _)), cpp_tdef_class(Us, C, Ms),
     append(Ms, [C, this|Dep0], Dep1), exclude(==(N), Dep1, Dep), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep).   % a static data member's definition, `template <class T> int A<T>::cnt = 4.5;'
+cpp_tdef_item(declaration(L, S, _, [var(N, T, E)]), _, Dep, t(none), L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, own) :- S \== extern, E \== none, atom(N), \+ T = fn(_, _, _), \+ cpp_has_auto(T), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep).   % a variable template's (1.6.214)
 cpp_tdef_item(method(L, _, R, M, Ps, _, Body), _, Dep, In, L, Ps, R, Body, Dep, Kd) :- Body = block(_), M \= operator(conv(_)), ( In = c(tmpl) -> Kd = held ; In = t(c(tmpl)) -> Kd = own ; In = t(c(C)), Kd = in(C) ).
 cpp_tdef_item(declare(_, base(_, Ss)), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- member(class(_, C, Bs, Ms), Ss), !,
     ( In == none -> Dep1 = Dep0, In1 = c(C) ; Bs == [], member(default_init(N, E), Ms), memberchk(dmi_line(N, L), Ms), cpp_tdef_dmi(N, E, Ms, Dep0, C, L, Ps, R, Body, Dep, Kd), Now = yes ; Now = no, Bs == [], cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), In1 = c(tmpl) ), ( Now == yes -> true ; member(M, Ms), cpp_tdef_item(M, Us, Dep1, In1, L, Ps, R, Body, Dep, Kd) ).
 %% ... a default member initializer, a declaration of its own at its line
 cpp_tdef_dmi(N, E, Ms, Dep0, C, L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, own) :- member(member(T, N0, _), Ms), N0 == N, !, cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), exclude(==(N), Dep1, Dep), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep).
 cpp_tdef_class(Us, C, Ns) :- ck_sub_term(class(_, C, Bs, Ms), Us), Bs == [], !, cpp_tdef_members(Ms, Ns).
+cpp_tdef_class(Us, C, Ns) :- ck_sub_term(struct(C, Ms), Us), is_list(Ms), !, cpp_tdef_members(Ms, Ns).   % ... of data members alone (1.6.214)
 cpp_tdef_members(Ms, Ns) :- findall(N, ( member(M, Ms), cpp_tdef_mname(M, N), atom(N) ), Ns).
 cpp_tdef_mname(template(_, _, M), N) :- !, cpp_tdef_mname(M, N).
 cpp_tdef_mname(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).
