@@ -83,8 +83,13 @@ cpp_partial_ptr_ok([], []).
 cpp_partial_ptr_ok([P|Ps], [A|As]) :- cpp_partial_ptr_ok_(P, A), cpp_partial_ptr_ok(Ps, As).
 cpp_partial_ptr_ok_(ptr(_, P), ptr(_, A)) :- !, cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
     \+ ( member(Q, [const, volatile]), memberchk(Q, QP), \+ memberchk(Q, QA) ), cpp_partial_ptr_ok_(P, A).
+cpp_partial_ptr_ok_(ptr(_, _), A) :- nb_getval('$cpp_in_lib', no), \+ A = ref(_, _), \+ A = rref(_, _), catch(ccl_resolve_type(A, R), _, fail), \+ memberchk(R, [ptr(_, _), arr(_, _), fn(_, _, _)]), !, fail.   % ... and no pointer is deduced of a type that is none (1.6.214): `o(T *, T)' beside `o(T, U)' was no more specialized than it is less, and `o(&x, 1)' `ambiguous'
 cpp_partial_ptr_ok_(_, _).
-cpp_params_consistent(TsY, TsX, TPs) :- findall(P-T, ( nth1(I, TsY, PY), nth1(I, TsX, TX), cpp_bare_param(PY, TX, TPs, P, T) ), Bs), \+ ( member(P-T1, Bs), member(P-T2, Bs), \+ catch(cpp_same_type(T1, T2), _, fail) ).
+cpp_params_consistent(TsY, TsX, TPs) :- findall(P-T, ( nth1(I, TsY, PY0), nth1(I, TsX, TX0), cpp_partial_unref(PY0, TX0, PY, TX), cpp_bare_param(PY, TX, TPs, P, T) ), Bs), \+ ( member(P-T1, Bs), member(P-T2, Bs), \+ catch(cpp_same_type(T1, T2), _, fail) ).
+%% ... a reference beside a type that is none is the type it refers to, its own qualifiers off ([temp.deduct.partial]/5, /7; 1.6.214): `k(const T &, const T &)' beside `k(const T &, U)' deduced
+%% each from the other, and `k(1, 2)' was `call to 'k' is ambiguous'
+cpp_partial_unref(PY0, TX0, PY, TX) :- nb_getval('$cpp_in_lib', no), ( ( PY0 = ref(_, PY1) ; PY0 = rref(_, PY1) ) -> \+ TX0 = ref(_, _), \+ TX0 = rref(_, _), TX1 = TX0 ; ( TX0 = ref(_, TX1) ; TX0 = rref(_, TX1) ), PY1 = PY0 ), !, cpp_rc_unqual_top(PY1, PY), cpp_rc_unqual_top(TX1, TX).
+cpp_partial_unref(PY, TX, PY, TX).
 cpp_bare_param(PY, TX, TPs, P, T) :- ( PY = ref(_, PY1), TX = ref(_, TX1) ; PY = rref(_, PY1), TX = rref(_, TX1) ; PY = ptr(_, PY1), TX = ptr(_, TX1) ), !, cpp_bare_param(PY1, TX1, TPs, P, T).
 cpp_bare_param(base(QP, [typedef(P)]), TX, TPs, P, T) :- atom(P), memberchk(tparam(type, P, _), TPs),
     ( TX = base(QX, S) -> findall(Q, ( member(Q, QX), \+ memberchk(Q, QP) ), QT), T = base(QT, S) ; T = TX ).   % THE PATTERN'S OWN QUALIFIERS ARE NO PART OF WHAT IT DEDUCES (0.134): `const C *' against `const X *' is C = X, as the deduction strips them (cpp_pattern_quals); compared with the `const' kept, `pad(obi<C, T>, const C *, ..., C)' had C both `const X' and `X', was no more specialized than `pad(O, const C *, ..., C)', and libc++'s ostreambuf_iterator overload of `__pad_and_output' lost to the generic one again (since 0.125)
