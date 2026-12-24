@@ -1445,6 +1445,18 @@ cpp_new_scalars(Ctx, Spec, T, N1, Items, E) :-
 cpp_new_narrow(T, As) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C), !, cpp_list_ctor(init(As), C).
 cpp_new_narrow(T, As) :- nb_getval('$cpp_in_lib', no), !, nb_setval('$cpp_list_ctor', none), findall(item([], V), member(V, As), Items), nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), _).
 cpp_new_narrow(_, _).
+%% AN ARRAY OF OBJECTS THAT HAVE A DROP, `new vector<int>[3]' (1.6.214; [expr.new]/15, [expr.delete]/7): the elements are zero, the empty objects,
+%% the items of a braced list stored in them, and their count stands in a cookie before the first, as a class's with a destructor does;
+%% `delete[]' drops each, the last first (cpp_delete_array/3). It was refused by name, the reader's `is no new-expression's'
+cpp_new_dropped(Ctx, Spec, T, N1, Items, E) :-
+    PT = ptr([], T), SizeT = base([], [unsigned, long]), CharT = base([], [char]), cpp_array_cookie(T, Ck), CkOff is Ck - 8,
+    ccl_gensym('$an', Nv), ccl_gensym('$araw', Raw), ccl_gensym('$ap', P), Size = bin('+', int(Ck), bin('*', id(Nv), sizeof_type(T))), cpp_alloc_call(Spec, T, Size, Raw, Call, _, NT),
+    findall(V, ( member(V0, Items), ( V0 = item(_, V) -> true ; V = V0 ) ), Vs), cpp_new_fill_all(Vs, T, P, 0, Sets), ( NT == yes -> M = nzeroed(Size) ; M = zeroed(Size) ),
+    Built = [expr(0, assign('=', deref(cast(ptr([], SizeT), bin('+', id(Raw), int(CkOff)))), id(Nv)))|Sets], ( NT == yes -> Body = [if(0, id(Raw), block(Built), none)] ; Body = Built ),
+    append([declaration(0, none, SizeT, [var(Nv, SizeT, '$cpp_walked'(N1))]), declaration(0, none, CharT, [var(Raw, ptr([], CharT), alloc(M, CharT, Call))]), declaration(0, none, PT, [var(P, PT, cast(PT, bin('+', id(Raw), int(Ck))))])|Body],
+           [expr(0, id(P))], Stmts), cpp_expr(Ctx, stmt_expr(block(Stmts)), E).
+cpp_dropped_elem(T) :- nb_getval('$cpp_in_lib', no), ccl_inst_any, \+ ( cpp_elem_type(T, ET), cpp_class_of_type(ET, C), cpp_dtor(C, _) ), catch(ccl_drop_elems(T, id(x), 0, 1, _), _, fail), !.   % an instance's object, a struct's that holds one or an array of such
+cpp_elem_type(T, ET) :- ( catch(ccl_resolve_type(T, arr(_, E)), _, fail) -> cpp_elem_type(E, ET) ; ET = T ).
 %% ... an item that the walk may read twice: names, literals and operators, the desugared one naming its constant's value
 cpp_new_plain(V) :- compound(V), functor(V, F, _), memberchk(F, [id, int, uint, long, ulong, llong, ullong, chr, float, floatf, neg, not, compl, bin, cast, ccast, enum_const, bool]), V =.. [_|As], forall(( member(A, As), compound(A), \+ functor(A, base, _), \+ functor(A, ptr, _), \+ is_list(A) ), cpp_new_plain(A)).
 cpp_new_narrow_elems(T, Vs) :- nb_getval('$cpp_in_lib', no), !, forall(member(V, Vs), ( nonvar(V), V = init(Sub) -> findall(X, ( member(X0, Sub), ( X0 = item(_, X) -> true ; X = X0 ) ), Xs), cpp_new_narrow(T, Xs) ; cpp_item_at(V, cpp_narrow_item(T, V)) )).
@@ -1490,10 +1502,11 @@ cpp_nested_pending(C) :- nb_current('$cpp_nested', L), memberchk(C-_, L).
 %% element, each element destroyed in the reverse order of its construction, then the block given back from the cookie's start --
 %% to the class's own array deallocation function unless `::delete[]', else the global one, a sized one told the block's size
 %% ([expr.delete]/10); of any other, its deallocation function over p. Nothing where p is null (dealloc/3).
-cpp_delete_array(G, X, E) :- cpp_pointee_class_of(X, C), T = base([], [typedef(C)]), cpp_array_cookie(T, Ck), Ck > 0, !,
+cpp_delete_array(G, X, E) :- ( cpp_delete_pointee(X, T), cpp_dropped_elem(T) -> C = '$inst' ; cpp_pointee_class_of(X, C), T = base([], [typedef(C)]) ), cpp_array_cookie(T, Ck), Ck > 0, !,
     SizeT = base([], [unsigned, long]), CharP = ptr([], base([], [char])),
     ccl_gensym('$dn', Nv), ccl_gensym('$dn0', N0), cpp_delete_operand(X, Pre, Q),
-    ( cpp_dtor(C, DName) -> cpp_destroy(addr(index(Q, id(Nv))), C, DName, D), Loop = [while(0, id(Nv), block([expr(0, predec(id(Nv))), expr(0, D)]))] ; Loop = [] ),
+    (   C == '$inst' -> ccl_drop_elems(T, index(Q, id(Nv)), 0, 1, DSs), Loop = [while(0, id(Nv), block([expr(0, predec(id(Nv)))|DSs]))]
+    ;   cpp_dtor(C, DName) -> cpp_destroy(addr(index(Q, id(Nv))), C, DName, D), Loop = [while(0, id(Nv), block([expr(0, predec(id(Nv))), expr(0, D)]))] ; Loop = [] ),
     Raw = bin('-', cast(CharP, Q), int(Ck)), Size = bin('+', int(Ck), bin('*', id(N0), sizeof_type(T))),
     cpp_usual_delete(G, 'delete[]', T, Raw, Size, Free, _),
     append(Pre, [declaration(0, none, SizeT, [var(N0, SizeT, int(0))]),
@@ -1503,7 +1516,7 @@ cpp_delete_array(G, X, E) :- cpp_pointee_class_of(X, C), T = base([], [typedef(C
 cpp_delete_array(G, X, E) :- cpp_delete_pointee(X, T), cpp_delete_operand(X, Pre, Q), cpp_usual_delete(G, 'delete[]', T, Q, int(0), Free, _), cpp_delete_expr(Pre, dealloc(none, Free, Q), E).
 %% THE ARRAY COOKIE ([expr.new]/15, the Itanium ABI 2.7): a class with a destructor, or whose array deallocation function is a sized one, keeps
 %% the count of its elements before the first, in max(8, alignof(T)) bytes
-cpp_array_cookie(T, Ck) :- cpp_class_of_type(T, C), ( cpp_dtor(C, _) -> true ; cpp_usual_delete(no, 'delete[]', T, nullptr, int(0), _, cls(Sh)), memberchk(size, Sh) ), !,
+cpp_array_cookie(T, Ck) :- ( cpp_dropped_elem(T) -> true ; cpp_class_of_type(T, C) ), ( var(C) -> true ; cpp_dtor(C, _) -> true ; cpp_usual_delete(no, 'delete[]', T, nullptr, int(0), _, cls(Sh)), memberchk(size, Sh) ), !,
     ( ccl_resolve_type(T, RT), ccl_size_align(RT, _, Al) -> true ; Al = 8 ), Ck is max(8, Al).
 cpp_array_cookie(_, 0).
 cpp_block_used(Ctx, N) :- Ctx \== none, atom(N), nb_getval('$ccl_scope', S), S \== [], ccl_fr_find('$ccl_scope', '$use'(N), _), \+ cpp_local(N).
@@ -3774,6 +3787,7 @@ cpp_new_expr(Ctx, G, Ps, new_default(T0), E) :- !, cpp_type(T0, T), ( cpp_class_
 %% `new T[n]' of a class that constructs or destroys, or that keeps a cookie (cpp_new_objects); `new T[n]()' AND `new T[n]{}'
 %% VALUE-INITIALIZE every element ([expr.new]/24), which for a scalar and for a class with nothing to run is its zero bytes
 %% (cpp_new_scalars); libc++'s `make_unique<_Tp[]>(__n)' is `unique_ptr<_Tp>(new _Up[__n]())'
+cpp_new_expr(Ctx, G, Ps, new_array_init(T0, N, Items), E) :- cpp_type(T0, T), cpp_dropped_elem(T), !, cpp_expr(Ctx, N, N1), cpp_new_dropped(Ctx, aspec('new[]', G, Ps), T, N1, Items, E).
 cpp_new_expr(Ctx, G, Ps, new_array_init(T0, N, Items), E) :- cpp_type(T0, T), cpp_class_of_type(T, C), ( \+ cpp_trivial_class(C) ; cpp_agg_member_constructs(C) ; cpp_has_dmi(C) ; cpp_array_cookie(T, Ck), Ck > 0 ), !, cpp_expr(Ctx, N, N1), cpp_new_objects(Ctx, aspec('new[]', G, Ps), T, C, N1, Items, E).
 cpp_new_expr(Ctx, G, Ps, new_array_init(T0, N, Items), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, N, N1), cpp_new_scalars(Ctx, aspec('new[]', G, Ps), T, N1, Items, E).   % `new int[n]{a, b}': the items, the rest zero
 cpp_new_expr(Ctx, G, Ps, new_array(T0, N), E) :- cpp_type(T0, T), cpp_class_of_type(T, C), ( \+ cpp_trivial_class(C) ; cpp_has_dmi(C) ; cpp_array_cookie(T, Ck), Ck > 0 ), !, cpp_expr(Ctx, N, N1), cpp_new_objects(Ctx, aspec('new[]', G, Ps), T, C, N1, [], E).
