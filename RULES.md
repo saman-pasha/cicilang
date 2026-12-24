@@ -10614,9 +10614,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   own address, and `p->j` read B1's member, with no word; a local's was right. A virtual base's is asked of the object's
   table before main (`cpp_vbase_items/2`). Fixtures `ptrbase1.cpp`, `ptrbase2.cpp`. (1.6.214)
 - AN ARRAY'S BOUND BY ITS DEFINITION AND BY ITS ELEMENTS (1.6.214; [dcl.array]/8, [dcl.init.aggr]/13;
-  `ccl_sized_first/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): the table's first declaration of a name was the
-  lookup's, so that `extern int w[]; int w[] = {1, 2, 3};` and `int H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no
-  word; an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count from the instantiation:
+  `cpp_array_completed/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): `extern int w[]; int w[] = {1, 2, 3};` and
+  `int H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no word, and each use has the bound of its place (the rule of
+  C++'s arrays of no bound, above); an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count from the instantiation:
   `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two. Fixtures `arrbound1.cpp`, `arrbound2.cpp`,
   `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
 - A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]; `ir_gtruth/2` in `ir_gconst/3`,

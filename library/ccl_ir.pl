@@ -5854,9 +5854,10 @@ ir_scalar_braced :- ( ccl_lang(cpp), nb_current('$ir_fn', F), atom(F), catch('$c
 %% ... by its element's, its member's or its designator's type, the items that elided braces take with them, each before the constants' own
 %% words, as clang's Sema says them; a pointer for a floating object and a floating value for a pointer too; and an address in an integer of
 %% fewer bits, which is no constant either, both words
-ir_ginit_ptrs(T, Init) :- Init \== none, catch(ir_gitems(T, Init, Ps), _, fail), !, ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), forall(member(X-XT, Ps), ir_gitem_type(X, XT)).
+ir_ginit_ptrs(T, Init) :- Init \== none, catch(ir_gitems(T, Init, Ps), _, fail), !, ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_setval('$ir_gptr_bad', no), forall(member(X-XT, Ps), ir_gitem_type(X, XT)),
+    ( nb_getval('$ir_gptr_bad', yes), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W), ir_rc_note(error(not_lowered(not_constant_init), W)) ; true ).   % ... after the errors, an address in an integer that does not hold it is no constant either (1.6.214): `int x = "a";' has both words in clang
 ir_ginit_ptrs(_, _).
-ir_gitems(T, init([item([], S)]), []) :- ir_char_array_lit(T, S), !.
+ir_gitems(T, init([item([], S)|_]), []) :- ir_char_array_lit(T, S), !.   % items past the literal are excess ones
 ir_gitems(T, init(Items), Ps) :- ccl_resolve_type(T, arr(_, E)), !, ir_gitems_arr(Items, E, Ps).
 ir_gitems(T, init(Items), Ps) :- ccl_resolve_type(T, R), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), !, ccl_members_of(R, Ms), ir_ginit_rec(Items, Ms, 0, Rs), findall(P, ( member(p(_, _, MT, X, _), Rs), ir_gitems(MT, X, Qs), member(P, Qs) ), Ps).
 ir_gitems(T, init([item([], X)|_]), Ps) :- !, ir_gitems(T, X, Ps).
@@ -5871,7 +5872,7 @@ ir_gitems_arr([item(D, X)|Is], E, Ps) :-
 ir_gitem_type(X, T) :- catch(ccl_type_of(X, ET0), _, fail), ET0 \== unknown, ccl_decay(ET0, ET), ccl_resolve_type(T, R), ccl_resolve_type(ET, ER), ( ER = ptr(_, _) -> EP = yes ; EP = no ), !,
     (   ( R = ptr(_, _), ccl_is_float(ER) ; ccl_is_float(R), EP == yes ) -> ( ir_str_arr_text(X, A) -> true ; ir_type_aka(ET0, A) ), ir_type_aka(T, B), ( ir_int_conv_hint(ptr_int, X, ET, T, remove_amp) -> H = remove_amp ; H = none ), ir_fail(site_conversion(initializing, A, B, H))
     ;   ( R = ptr(_, _) ; EP == yes )
-    ->  ir_ptr_site_check(initializing, X, ET, T)   % (the word of the constant is said where the build goes on, 1.6.214)
+    ->  ( ccl_lang(c), \+ R = ptr(_, _), ccl_is_integer(R), \+ ir_is_bool(R), catch(( ccl_size_of(R, Sz), Sz < 8, ir_int_ptr_clash(X, ET, T, ptr_int), \+ catch(ccl_const_eval(X, _), _, fail) ), _, fail) -> nb_setval('$ir_gptr_bad', yes) ; true ), ir_ptr_site_check(initializing, X, ET, T)
     ;   true ).
 ir_gitem_type(_, _).
 %% ... A COMPOUND LITERAL'S ITEMS IN A FILE'S INITIALIZER ARE CHECKED AS AN OBJECT'S (1.6.214), the inner literal before its outer one and both before the

@@ -1233,17 +1233,12 @@ ccl_items_note(Is) :-
     nb_setval('$ccl_eretry', []), nb_setval('$ccl_blk_enums_acc', []), nb_setval('$ccl_scoped_acc', []),
     ccl_own_first(Is, Own, Incs), append(Own, Incs, Ordered),                              % THE UNIT'S OWN ITEMS FIRST, its includes' after: a name the unit DEFINES shadows a header's declaration of it (the lookup takes the first), and the C++ desugaring emits a header's inline function with its types resolved where the summary declares it raw
     ccl_collect_items(Ordered, D, [], T, [], G, [], E, []),
-    ccl_sized_first(D, D1), ccl_scope_add(D1),
+    ccl_scope_add(D),
     ccl_tab_add('$ccl_typedefs', T),
     ccl_tab_add('$ccl_tags', G), ccl_tables_changed,
     nb_getval('$ccl_blk_enums_acc', Bl), nb_setval('$ccl_blk_enums_acc', []), append(E, Bl, EBl), ( nb_current('$ccl_eretry', ER), memberchk(blk(_), ER) -> findall(N, ( member(N-_, E), atom(N) ), EFs), nb_setval('$ccl_efile', EFs) ; true ),   % a C block's enumerators after the file's (1.6.30)
     ccl_en_add(EBl), nb_getval('$ccl_scoped_acc', Sc), nb_setval('$ccl_scoped_acc', []), ( Sc == [] -> true ; ccl_scoped_kept(Sc, Sc1), ccl_tab_add_last('$ccl_enums', Sc1) ),   % a scoped enumeration's after all of them (1.6.194, ccl_collect_spec/5)
     ccl_enum_retries.
-%% ... AN ARRAY DECLARED WITH NO BOUND BEFORE ITS DEFINITION HAS THE DEFINITION'S (1.6.214; [dcl.array]/8, C17 6.2.7/3): the lookup takes the first of a
-%% name's declarations, so that C++'s `extern int w[]; int w[] = {1, 2, 3};' and `struct H { static int w[]; }; int H::w[] = {1, 2, 3};' gave 0 for sizeof
-%% of either, with no word
-ccl_sized_first(D, D1) :- findall(N, member(N-arr(none, _), D), Ns), Ns \== [], findall(N-T, ( member(N-T, D), T = arr(B, _), B \== none, memberchk(N, Ns) ), S), S \== [], !, append(S, D, D1).
-ccl_sized_first(D, D).
 %% ... A UNIT OF THE PROGRAM, its named constants with it (0.195, ccl_note_own_constants/1): the passes' table (ccl_ir_units,
 %% the check's own, the desugaring's after a namespace collision), never an included unit's scope, which a library header's is;
 %% and the enums that name one folded again (ccl_enum_retries/0)
