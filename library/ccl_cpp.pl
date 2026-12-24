@@ -777,6 +777,7 @@ cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _
 %% enumeration over no integer ([dcl.enum]/2), a concept below C++20, `explicit' on no member ([dcl.fct.spec]/3), C's `auto' at file scope ([dcl.stc]),
 %% an operator of too many operands or of no class's ([over.oper.general]/7, /8), a parameter with no default after one that has ([dcl.fct.default]/4)
 %% and a static object after an extern one ([dcl.stc]/5)
+cpp_item_check(I) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_refuse(L, W).
 cpp_item_check(template(_, TPs, J)) :- TPs \== [], nb_getval('$cpp_in_lib', no), ( J = function(_, _, _, _, _, _, B) ; J = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), member(method(_, _, _, _, _, _, B), Ms) ), compound(B),
     ck_sub_term(D, B), compound(D), D = declaration(_, none, _, _), cpp_vexing_warn(D), fail.
 cpp_item_check(I) :- nb_getval('$cpp_in_lib', no), ( cpp_auto_storage(I, La) -> ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', La), cpp_auto_storage_warn, nb_setval('$cpp_line', L0) ; true ), findall(L-(W-Nt), ( cpp_item_fault(I, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), Fs0 \== [], !, keysort(Fs0, Fs), cpp_rc_softs(Fs).
@@ -849,6 +850,15 @@ cpp_item_declares(declaration(L, S, _, Vs), L, S, N, K, Ds) :- member(var(N, T, 
 cpp_item_declares(function(L, S, _, N0, Ps, _, _), L, S, N, K, Ds) :- ( N0 = scoped([C], M) -> N = C-M ; N = N0 ), cpp_decl_key(Ps, K, Ds).
 cpp_item_declares(declare(_, base(_, [class(_, C, _, Ms)])), L, none, C-M, K, Ds) :- atom(C), is_list(Ms), member(method(L, _, _, M, Ps, _, _), Ms), cpp_decl_key(Ps, K, Ds).
 cpp_decl_key(Ps, K, Ds) :- is_list(Ps), catch(( cpp_plain_params(Ps, Ps1), cpp_params_key(Ps1, K) ), _, fail), findall(I, ( nth1(I, Ps, P), P = param(_, _, D), D \== none ), Ds).
+%% A DEFINITION OUT OF A CLASS OR A NAMESPACE THAT NOTHING DECLARES (1.6.214; [class.mfct]/1, [basic.lookup.qual]): `int nosuch::f() { return 1; }', `int nosuch::x = 1;', `nosuch::nosuch() { }' and
+%% `int nosuch<int>::g() { return 1; }' were built with no word, or ended the item in a `type_error'. The path's first part that names nothing is said, and the item is no more
+cpp_def_scope_fault(I, L, W) :- cpp_def_path(I, L, P), ( P = [T|_], compound(T), T = tmpl(N, _) -> atom(N), cpp_names_nothing(N), \+ cpp_known_scope(N), W = fault(['no template named \'', N, '\'']) ; cpp_qual_fault(P, W) ), !.
+cpp_def_path(function(L, _, _, scoped(P, _), _, _, _), L, P).
+cpp_def_path(declaration(L, _, _, Vs), L, P) :- member(var(scoped(P, _), _, _), Vs).
+cpp_def_path(ctor_def(L, C, _, _, _, _), L, P) :- cpp_def_class(C, P).
+cpp_def_path(dtor_def(L, C, _, _), L, P) :- cpp_def_class(C, P).
+cpp_def_path(template(_, _, I), L, P) :- compound(I), cpp_def_path(I, L, P).
+cpp_def_class(C, P) :- ( C = scoped(Q, N) -> append(Q, [N], P) ; P = [C] ).
 cpp_using_fault(name(N), ['using declaration requires a qualified name']) :- atom(N).
 cpp_using_fault(name(scoped([Q|_], N)), ['use of undeclared identifier \'', Q, '\'']) :- atom(Q), atom(N), Q \== global, \+ cpp_known_scope(Q).
 cpp_using_fault(U, ['expected namespace name']) :- ( U = namespace(Q) ; U = namespace_alias(_, Q) ), ( atom(Q) -> N = Q ; Q = scoped(_, N), atom(N) ), \+ cpp_known_namespace(N).
@@ -968,7 +978,7 @@ cpp_member_type(member(T, _, _), T).
 cpp_member_type(method(_, _, R, _, Ps, V, _), fn(R, Ps, V)).
 cpp_member_type(ctor(_, _, Ps, _, _), fn(base([], [void]), Ps, false)).
 cpp_members_own_names(Ms, Ns) :- findall(N, ( member(M, Ms), cpp_member_own_name(M, N) ), Ns).
-cpp_member_own_name(nested(base(_, [S])), N) :- ( S = class(_, N, _, _) ; S = struct(N, _) ; S = union(N, _) ; S = enum(N, _) ), atom(N).
+cpp_member_own_name(M, N) :- ( M = nested(base(_, [S])) ; M = member(base(_, [S]), _, _) ), ( S = class(_, N, _, _) ; S = class(_, N) ; S = struct(N, _) ; S = union(N, _) ; S = enum(N, _) ; S = enum_class(N, _) ), atom(N).   % (a scoped enumeration, a class declared alone and one that a member's declaration defines, 1.6.214)
 cpp_member_own_name(typedef(_, Vs), N) :- member(var(N, _, _), Vs), atom(N).
 cpp_member_own_name(template(_, _, M), N) :- ( M = [I|_] -> true ; I = M ), cpp_member_own_name(I, N).
 cpp_type_unknown(T, W) :- cpp_type_unknown_(T, [], W).

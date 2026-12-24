@@ -874,7 +874,7 @@ dr_en(error(not_lowered(redef_type(redefinition, N, _, _)), where(Fn, line(L))),
 dr_en(error(ownership(redefinition_param, N, _), where(_, line(L0))), _, F) :- !, ( catch(dr_dup_lines(F, L0, N, _, L), _, fail) -> true ; L = L0 ),   % (its note is the error's own, dr_dup_param/3)
     ( ccl_lang(c), \+ ccl_c_at_least(23) -> dr_ir_warnings_([w(tokw('omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]'), none, L)], F, F) ; true ).   % ... whose second name clang drops
 dr_en(error(not_lowered(goto_into_vla(N)), where(_, line(L))), _, F) :- !, dr_en_vla(F, N, L, L0), dr_note_line(F, L0, ['jump bypasses initialization of variable length array']).
-dr_en(error(not_lowered(jump_bypass(_)), _), jumps(Ns), F) :- !, forall(member(n(L, K), Ns), ( dr_en_jump_line(K, L, F, L1), memberchk(K-W, [init-'jump bypasses variable initialization', dtor-'jump bypasses variable with a non-trivial destructor', cleanup-'jump bypasses initialization of variable with __attribute__((cleanup))', try-'jump bypasses initialization of try block', catch-'jump bypasses initialization of catch block', stmt_expr-'jump enters a statement expression']) -> dr_note_line(F, L1, [W]) ; true )).
+dr_en(error(not_lowered(jump_bypass(_)), _), jumps(Ns), F) :- !, forall(member(n(L, K), Ns), ( dr_en_jump_line(K, L, F, L1), memberchk(K-W, [target-'possible target of indirect goto statement', init-'jump bypasses variable initialization', dtor-'jump bypasses variable with a non-trivial destructor', cleanup-'jump bypasses initialization of variable with __attribute__((cleanup))', try-'jump bypasses initialization of try block', catch-'jump bypasses initialization of catch block', stmt_expr-'jump enters a statement expression']) -> dr_note_line(F, L1, [W]) ; true )).
 dr_en(error(not_lowered(jump_bypass(goto)), where(_, line(L))), _, F) :- !, dr_en_vla(F, _, L, L0), dr_note_line(F, L0, ['jump bypasses initialization of variable length array']).
 dr_en(error(ownership(multi_default, _, _), where(_, line(_))), default(L0), F) :- !, dr_note_line(F, L0, ['previous case defined here']).
 dr_en(error(ownership(label_twice, N, _), where(_, line(L))), _, F) :- !, dr_en_label(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
@@ -1083,7 +1083,41 @@ cpp_rc_variant_(declare(L0, base(Q, [class(Ky, N, Bs, Ms)])), _, K, [], ['$refus
     findall(X, ( member(X, Bs), \+ ( X = base(_, B0), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( B1 == B ; catch(cpp_base_name(B1, B), _, fail) ) ) ), Bs1), Bs1 \== Bs, !.
 cpp_rc_variant_(I, _, K, Ns, ['$refused'(L0, K)]) :- arg(1, I, L0), cpp_rc_item_names(I, Ns).
 cpp_rc_item(I, Js) :- \+ cpp_rc_on, !, cpp_item_check(I), cpp_item_seen(I), cpp_item(I, Js).
+cpp_rc_item(I, ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K).   % a definition out of no scope, with nothing of it said or made
+cpp_rc_item(I, Js) :- cpp_rc_unk(I, [], I1, Fs, Ns), Fs \== [], !, findall('$refused'(L, K), ( member(L-W, Fs), cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K) ), Rs),
+    cpp_rc_unk_registry(I, I1), nb_getval('$cpp_poison', Ps0), cpp_rc_poison(Ns), cpp_rc_item(I1, Js1), nb_getval('$cpp_poison', Ps1), subtract(Ns, Ps0, Nw), subtract(Ps1, Nw, Ps2), nb_setval('$cpp_poison', Ps2), append(Rs, Js1, Js).
 cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(( cpp_item_check(I), cpp_item(I, Js0) ), E, true), ( var(E) -> true ; nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js), cpp_item_seen(I).
+%% EACH TYPE NAME THAT NOTHING DECLARES IN AN ITEM'S SIGNATURES (1.6.214; [basic.lookup.unqual], clang's ParseImplicitInt): `int f(nosuch a, nosuch2 b)' and `struct S { nosuch a; nosuch2 *b; }' said
+%% the first alone, and a template that no use instantiates none. Each is said at its line and is an int from there on, as clang++ has it; a parameter of one is a name that its function asks nothing of
+cpp_rc_unk(I, _, I, [], []) :- ( nb_getval('$cpp_in_lib', yes) ; \+ compound(I) ), !.
+cpp_rc_unk(function(L, Sto, R0, N, Ps0, V, B), Ex, function(L, Sto, R, N, Ps, V, B), Fs, Ns) :- atom(N), !, cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, Ns).
+cpp_rc_unk(declaration(L, Sto, B, [var(N, fn(R0, Ps0, V), I)]), Ex, declaration(L, Sto, B, [var(N, fn(R, Ps, V), I)]), Fs, []) :- atom(N), !, cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, _).
+cpp_rc_unk(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs, []) :- is_list(Ms0), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs).
+cpp_rc_unk(declare(L, base(Q, [struct(C, Ms0)])), Ex0, declare(L, base(Q, [struct(C, Ms)])), Fs, []) :- is_list(Ms0), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs).
+cpp_rc_unk(template(L, TPs, I0), Ex0, template(L, TPs, I), Fs, Ns) :- is_list(TPs), compound(I0), !, findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ex1), append(Ex1, Ex0, Ex), cpp_rc_unk(I0, Ex, I, Fs, Ns).
+cpp_rc_unk(I, _, I, [], []).
+%% ... the class's record and the template's text too, whose members are made from them
+cpp_rc_unk_registry(I0, I) :-
+    (   I0 = template(_, _, J0), I = template(_, _, J), '$cpp_tmpl'(N, TPs, It), It == J0 -> retract('$cpp_tmpl'(N, TPs, It)), assertz('$cpp_tmpl'(N, TPs, J))
+    ;   I = declare(L, base(_, [class(_, C, _, Ms)])), catch('$cpp_cls'(C, cls(B, Ds0, Ms0, Ss, Df, Tr)), _, fail) -> cpp_members_own_names(Ms, Ex), cpp_rc_unk_ms(Ds0, L, [C|Ex], Ds, _), cpp_rc_unk_ms(Ms0, L, [C|Ex], Ms1, _), retract('$cpp_cls'(C, _)), assertz('$cpp_cls'(C, cls(B, Ds, Ms1, Ss, Df, Tr))), ( retract('$cpp_clsl'(C, cls(B, Ds0, Ss, Df, Tr))) -> assertz('$cpp_clsl'(C, cls(B, Ds, Ss, Df, Tr))) ; true )
+    ;   true ), ccl_tables_changed.
+cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, Ns) :- cpp_rc_unk_t(R0, Ex, L, R, Fr), cpp_rc_unk_ps(Ps0, Ex, L, Ps, Fp, Ns), append(Fr, Fp, Fs).
+cpp_rc_unk_ps([], _, _, [], [], []).
+cpp_rc_unk_ps([P0|Ps0], Ex, L, [P|Ps], Fs, Ns) :- ( compound(P0), P0 =.. [param, T0, N|As] -> cpp_rc_unk_t(T0, Ex, L, T, F), P =.. [param, T, N|As] ; P = P0, F = [], N = anon ), cpp_rc_unk_ps(Ps0, Ex, L, Ps, Fs1, Ns1), append(F, Fs1, Fs), ( F \== [], atom(N), N \== anon -> Ns = [N|Ns1] ; Ns = Ns1 ).
+cpp_rc_unk_ms([], _, _, [], []).
+cpp_rc_unk_ms([M0|Ms0], L, Ex, [M|Ms], Fs) :- ( compound(M0), cpp_unknown_member_line(L, M0, ML), cpp_rc_unk_m(M0, ML, Ex, M, F) -> true ; M = M0, F = [] ), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs1), append(F, Fs1, Fs).
+cpp_rc_unk_m(member(T0, N, W), L, Ex, member(T, N, W), F) :- cpp_rc_unk_t(T0, Ex, L, T, F).
+cpp_rc_unk_m(method(ML, Qs, R0, N, Ps0, V, B), L, Ex, method(ML, Qs, R, N, Ps, V, B), F) :- cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, F, _).
+cpp_rc_unk_m(ctor(ML, Qs, Ps0, Is, B), L, Ex, ctor(ML, Qs, Ps, Is, B), F) :- cpp_rc_unk_ps(Ps0, Ex, L, Ps, F, _).
+cpp_rc_unk_m(template(TL, TPs, M0), L, Ex0, template(TL, TPs, M), F) :- is_list(TPs), findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ex1), append(Ex1, Ex0, Ex), ( cpp_unknown_member_line(L, M0, ML) -> true ; ML = L ), cpp_rc_unk_m(M0, ML, Ex, M, F).
+cpp_rc_unk_t(T, _, _, T, []) :- \+ compound(T), !.
+cpp_rc_unk_t(base(Q, [typedef(N)]), Ex, L, base(Q, [int]), [L-unknown_type(N)]) :- atom(N), \+ memberchk(N, Ex), cpp_names_no_type(N), !.
+cpp_rc_unk_t(ptr(Q, T0), Ex, L, ptr(Q, T), F) :- !, cpp_rc_unk_t(T0, Ex, L, T, F).
+cpp_rc_unk_t(ref(Q, T0), Ex, L, ref(Q, T), F) :- !, cpp_rc_unk_t(T0, Ex, L, T, F).
+cpp_rc_unk_t(rref(Q, T0), Ex, L, rref(Q, T), F) :- !, cpp_rc_unk_t(T0, Ex, L, T, F).
+cpp_rc_unk_t(arr(N, T0), Ex, L, arr(N, T), F) :- !, cpp_rc_unk_t(T0, Ex, L, T, F).
+cpp_rc_unk_t(fn(R0, Ps0, V), Ex, L, fn(R, Ps, V), F) :- is_list(Ps0), !, cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, F, _).
+cpp_rc_unk_t(T, _, _, T, []).
 cpp_rc_warns(Ws) :- ( nb_current('$cpp_warns', Ws0) -> Ws = Ws0 ; Ws = [] ).
 cpp_rc_item_(E, _, Js, Js) :- var(E), !.
 cpp_rc_item_(E, _, _, _) :- cpp_rc_note_fits(E), fail.
@@ -1145,7 +1179,7 @@ cpp_rc_ndst(Ps, R, Body, Dep0) :- cpp_tdef_params(Ps, Dep0, _, Dep), ( ( cpp_tde
     forall(( ck_sub_term(S1, Body), compound(S1), ( S1 = expr(L1, X1) ; S1 = return(L1, X1) ; S1 = declaration(L1, _, _, X1) ), integer(L1), ck_sub_term(Y, X1), compound(Y), ( Y = member(O, M) ; Y = arrow(O, M) ), atom(M), O \== this, O \== id(this), \+ cpp_tdef_dep(O, Dep) ), assertz('$cpp_ndst'(L1, Y, sub))).   % ... and a member's object that does not, in one that does (1.6.214)
 cpp_rc_ndst_of(expr(L, cast(base([], [void]), E)), L, E, Rd, Rd).
 cpp_rc_ndst_of(expr(L, E), L, expr(L, E), _, no).
-cpp_rc_ndst_of(declaration(L, _, _, Vs), L, V, _, no) :- member(V, Vs), V = var(_, _, I), I \== none.
+cpp_rc_ndst_of(declaration(L, _, _, Vs), L, V, _, no) :- member(V, Vs), V = var(_, T, I), ( I \== none -> true ; catch(cpp_type_unknown(T, _), _, fail) ).
 cpp_rc_ndst_of(S, L, C, _, no) :- ( S = if(L, C, _, _) ; S = while(L, C, _) ; S = do(L, _, C) ; S = switch(L, C, _) ), nonvar(C), \+ C = id(_).
 cpp_rc_def_mark(L, X, K) :- nb_current('$cpp_rc_base', B), B > 0, nb_getval('$cpp_rc_errs', [r(K, E, Nt, Ns)|Es]), E \== silent, compound(X), '$cpp_ndst'(L, X0, D), X0 == X, \+ ( D == yes, cpp_rc_converts(E) ), \+ ( E = error(not_lowered(Rw), _), compound(Rw), functor(Rw, RF, _), memberchk(RF, [ret_novalue, ret_value]) ), !,   % a return's own is the instance's again
    

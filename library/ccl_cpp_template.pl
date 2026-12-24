@@ -766,7 +766,10 @@ cpp_inst_member_line(L, M, _, ML) :- M =.. [F, L1|_], ( memberchk(F, [method, ct
 cpp_inst_base_fault(base(_, Q0), B, base(_, Q1), W) :- ( atom(Q0), Q1 == Q0 -> memberchk(Q0-T0, B), compound(T0) ; Q0 \=@= Q1, T0 = base([], [typedef(Q1)]) ), cpp_inst_made(T0, T, W0),
     ( nonvar(W0) -> W = W0 ; cpp_inst_no_base(T, W) ), !.
 %% a type of the instance made, or the word of what makes it none
+%% ... one over the class that is being made is asked where that has its typedefs: `Args<Ctx> args;' in `Ctx' of an `Args' that reads `typename X::char_type' was `no type named 'char_type' in 'Ctx<int, char>''
+cpp_inst_made(T0, _, _) :- cpp_inst_own_arg(T0), !, fail.
 cpp_inst_made(T0, T, W) :- catch(cpp_type(T0, T), error(not_lowered(W0), _), true), ( nonvar(W0) -> ( W0 = no_type_in_class(_, _) -> W = W0 ; W0 = no_member_type(T1, _), compound(T1), cpp_inst_prior(T1, W) ) ; true ), !.
+cpp_inst_own_arg(T) :- nb_current('$cpp_reg_open', [C|_]), ck_sub_term(S, T), compound(S), S = tmpl(_, As), ck_sub_term(X, As), X == C, !.
 cpp_inst_prior(T, fault(['type \'', A, '\' cannot be used prior to \'::\' because it has no members'])) :- ir_type_aka(T, A).
 cpp_inst_no_base(T, W) :- catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_base(X) ).
 cpp_inst_no_base(T, final_base(X)) :- catch(cpp_class_of_type(T, X), _, fail), !, '$cpp_final'(X).

@@ -185,6 +185,9 @@ cpp_expr(Ctx, scoped(Path, N), E) :- cpp_scope_class(Path, C), !, cpp_check_acce
 %% ... an enumerator that its enumeration has not, `E::B' (1.6.214)
 cpp_expr(_, scoped(Path, N), _) :- atom(N), nb_getval('$cpp_in_lib', no), last(Path, Q), atom(Q), \+ catch(cpp_scope_class(Path, _), _, fail), \+ cpp_known_namespace(Q), catch(ccl_resolve_type(base([], [typedef(Q)]), base(_, [En])), _, fail), nonvar(En), ( En = enum(T, Es) ; En = enum_class(T, Es) ), atom(T), is_list(Es),
     \+ ( member(Y, Es), compound(Y), arg(1, Y, N0), N0 == N ), \+ catch(ccl_enum_value(N, _), _, fail), !, cpp_refuse_prog(fault(['no member named \'', N, '\' in \'', T, '\''])).
+%% A QUALIFIED NAME WHOSE PATH NAMES NOTHING, OR WHOSE NAMESPACE HAS NOT THE NAME (1.6.214; [basic.lookup.qual]): `n::y' of no such member was `use of undeclared identifier 'y'', the bare name's
+%% words, and `nosuch::x' too, where clang++ says the first part of the path that is not there; `s::a' over an object names what is no scope (cpp_qual_fault/2)
+cpp_expr(_, scoped(Path, N), _) :- atom(N), nb_getval('$cpp_in_lib', no), ( cpp_qual_fault(Path, W) -> true ; cpp_ns_only(Path), cpp_declared_nowhere(Path, N), cpp_ns_words(Path, NS), W = no_member_in(N, NS) ), !, cpp_refuse_prog(W).
 cpp_expr(_, base(_, [typedef(X)]), E) :- cpp_template_id(X, N, Args0), cpp_variable_template(N), !,   % a variable template READ AS A TYPE in an expression: `!__has_max_size_v<const _Ap>' -- the reader cannot tell, and unevaluated it made the negation false
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E).
 cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !,               % a variable template: its instance's value
@@ -1727,6 +1730,7 @@ cpp_call(Ctx, scoped([std], move), [X0], E) :- !, ( X0 = stmt_expr(block([D|_]))
 %% ... AND ONE THAT NAMES A DELETED FUNCTION, the one declaration of its name (1.6.55; [dcl.fct.def.delete]/2): `::h()' and `n::h()' over
 %% `void h() = delete;' are clang++'s `attempt to use a deleted function', no overload resolved -- the deleted declaration is none of
 %% the table's, and the call was the words above
+cpp_call(_, scoped(Path, F), _, _) :- ( atom(F) ; F = tmpl(_, _) ), nb_getval('$cpp_in_lib', no), cpp_qual_fault(Path, W), !, cpp_refuse_prog(W).   % ... whose path names nothing (1.6.214)
 cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), cpp_qualified_deleted_alone(Path, F), !, cpp_refuse_prog(deleted_use).
 cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), cpp_declared_nowhere(Path, F), !,
     cpp_ns_words(Path, NS), cpp_refuse_prog(no_member_in(F, NS)).
@@ -2742,6 +2746,21 @@ cpp_declared_nowhere(Path, F) :- \+ catch(cpp_ns_key(Path, F, _), _, fail), \+ c
     \+ catch(ccl_enum_value(F, _), _, fail), \+ catch(ccl_tag(F, _), _, fail), \+ catch('$cpp_tmplh'(F, _, _, _), _, fail).
 cpp_qualified_deleted_alone(Path, F) :- ( catch(cpp_ns_key(Path, F, K), _, fail) -> true ; K = F ),
     findall(Key, '$cpp_fn_del'(K, Key, _), [_]), \+ catch(ccl_declared(K, fn(_, _, _)), _, fail), \+ catch(cpp_template(K, _, _), _, fail), !.
+%% the first part of a path that is no scope: undeclared at the path's head, no member of the namespace before it, or an object or a function, with its declaration's place. A part that
+%% a type of any name is, or that a header of another library may declare, is asked nothing
+cpp_qual_fault(Path, W) :- is_list(Path), \+ ( member(X, Path), \+ atom(X) ), ( Path = [global|P] -> H = no ; P = Path, H = yes ), cpp_path_walk(P, H, [], W).
+cpp_path_walk([Q|R], H, Pre, W) :-
+    (   ( catch('$cpp_ns_names'(Ns), _, fail), memberchk(Q, Ns) ; catch('$cpp_ns_alias'(As), _, fail), memberchk(Q, As) ) -> append(Pre, [Q], Pre1), cpp_path_walk(R, no, Pre1, W)
+    ;   Q == std, Pre == [], cpp_std_absent -> ( H == yes -> W = undeclared_use(Q) ; W = no_member_in(Q, global) )
+    ;   cpp_known_namespace(Q) -> fail
+    ;   \+ cpp_names_no_type(Q) -> fail
+    ;   ( cpp_local(Q), Pre == [], H == yes ; catch(ccl_declared(Q, _), _, fail) ) -> ( nb_current('$cpp_line', L) -> true ; L = 0 ),
+        W = with_notes(fault(['\'', Q, '\' is not a class, namespace, or enumeration']), [n(near(Q, L), ['\'', Q, '\' declared here'])])
+    ;   cpp_known_scope(Q) -> fail
+    ;   H == yes, Pre == [] -> W = undeclared_use(Q)
+    ;   cpp_ns_words(Pre, NS), W = no_member_in(Q, NS) ).
+%% no header of the C++ library that declares its namespace is read: its <stdio.h> does not
+cpp_std_absent :- nb_current('$dr_inc_chains', Cs), is_list(Cs), \+ ( member(P-_, Cs), atom(P), sub_atom(P, _, _, _, '/c++/'), \+ sub_atom(P, _, _, 0, '/stdio.h') ).
 cpp_ns_words(Path, global) :- \+ ( member(S, Path), atom(S), S \== global ), !.
 cpp_ns_words(Path, ns(T)) :- findall(S, ( member(S, Path), atom(S), S \== global ), Ss), atomic_list_concat(Ss, '::', T).
 %% one function of the name, no overload and no template: its parameters and its ellipsis -- one key with the ellipsis and
