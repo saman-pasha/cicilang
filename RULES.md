@@ -1655,6 +1655,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `dr_driver_warn/2`): `warning: treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated [-Wdeprecated]`, an
   input each, under `-W` and `-w` as clang++ says it; `-x c++` or `-xc++` before the input says none, and `-x c` makes the build
   C's. It said nothing. The driver gate's check of eight commands. (1.6.186)
+- A FUNCTION OF SEVERAL VERSIONS (1.6.214; GCC's manual, Function Multiversioning; clang's target, target_clones and target_version; the Arm C
+  Language Extensions; `library(ccl_mv)`, `ir_mv_units/2`): the units are given a function a version, a resolver and an ifunc, by the forms
+  that the lowering has, before anything asks them. On x86-64 two declarations of one function -- in C++ of one list of parameters -- with two
+  target() strings are its versions: `f` the default's symbol, `f.avx2` and `f.arch_haswell_bmi` the others', the CPU first and the features by
+  clang's priorities (`ccl_mv_ranks/2`, out of clang 23's own resolver of them all), and each call takes `f.ifunc`, weak_odr or the file's own, whose
+  resolver asks `__builtin_cpu_supports` and `__builtin_cpu_is` from the highest priority down; C++'s symbols are the function's Itanium name with
+  the same suffixes (`cpp_program_ita/5`, `'$ccl_mv_names'`), the ifunc one of the name's overloads. target_clones makes the versions of one
+  definition, `f.avx2.0` and the default's the last, `f` itself the ifunc; the clones share its static locals (`ir_mv_place/2`), and __func__ is
+  the function's name. On aarch64 target_version's are `f._Mbf16Msve2` and `f.default` with `f` the ifunc under compiler-rt (`pp_fmv/0`), and else
+  the default alone is made (`ccl_mv_drop/1`, the read's). With no default a call is `no matching function for call to 'f'`; target_clones' strings
+  have clang's words (`ccl_mv_clone_word/3`). `target(...)` on aarch64 -- `+sve`, `arch=armv8.2-a+sve`, `cpu=neoverse-v1` -- gives the function its
+  features too (`ir_target_arm/2`). Two versions were `redefinition of 'f'`, and target_clones was dropped. Fixture topic `mv`. (1.6.214)
+- THE SYMBOL OF AN alias AND AN ifunc OF ONE OVERLOAD is that overload's (1.6.214; `ir_decl_gname/3`): `int al(int, int) __attribute__((alias("_Z1fii")))` beside
+  another `al` was `@al`. Fixture topic `aliasovl`. (1.6.214)
 - THE RUNTIME LIBRARY, `-rtlib=` AND `--rtlib` (1.6.185; clang's ToolChain::GetRuntimeLibType; `dr_rtlib_flags/1`,
   `dr_rtlib_link/2`, `pp_fmv/0`): libgcc, compiler-rt or platform, the last the build's. aarch64 reads it at compile time: another
   name is `invalid runtime library name in argument '-rtlib=foo'`, libgcc on a Darwin target `unsupported runtime library 'libgcc'
@@ -2870,6 +2884,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-dumpversion`, `-print-resource-dir` and the other questions answer and exit; `-Wp,` and `-Xpreprocessor` hand their words
   to the command, `-Wp,-D_FORTIFY_SOURCE=2` a macro where it did nothing; GNU's long spellings and `@FILE`, an argument file,
   are read. Fixture topics `drvlink`, `fwords`. (1.6.214)
+- -H, -E's -dD AND -dI, AND -save-temps (1.6.214): `-H` lists each header that the run enters on the standard error, its depth in dots before the name
+  that its lookup made, `.. ./inc/c.h` (`dr_hier/2`, `pp_hier_note/5`: a run of -E's ahead of the build, so that the list stands before the
+  words; -include's files say none); `-dD` leaves the #define and #undef lines in -E's text, the predefined macros ahead in the order of
+  clang's <built-in> buffer and the command line's after them, and `-dI` the #include lines (`pp_dd/5`, `pp_dd_predef/1`); `-save-temps`,
+  `=cwd` and `=obj` keep the build's steps, `m.i` (`m.ii`), `m.s` and `m.o`, the IR as LLVM's text `m.ll` where clang keeps its bitcode
+  `m.bc` (`dr_save_temps/5`). Each was refused by name. Fixture topics `savet`, `hier`. (1.6.214)
 - A HEADER GIVEN AS THE INPUT IS CHECKED AND PREPROCESSED (1.6.214; `dr_header_ext/1`): `-fsyntax-only x.h`, `-E`, `-MM` and
   `-ast-dump` read it as a file of the command's language, clang's c-header, with no `#pragma once in main file`; it was
   `unknown kind of file`. A build of one is a precompiled header, refused by name. Fixture topic `hdrin`. (1.6.214)
@@ -3339,6 +3359,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   read (`pp_cond_word`; `pp_defined_body/3` spells `defined(X)`). (0.43)
 - A header that is one `#ifndef X ... #endif` is guarded (`pp_note_guard/2`): included again with X defined, it is
   nothing. `#pragma once` likewise; nesting past 120 is nothing. Why: the SDK includes `sys/cdefs.h` ten times. (M5)
+- ... FOUND PAST THE COMMENTS AND THE BLANK LINES AROUND IT (1.6.214; clang's MultipleIncludeOpt): the first directive `#ifndef X` or `#if !defined(X)`, its
+  #endif the last thing of the file and no #else at its depth, the file by its absolute path. A file's text ends in a newline, an empty
+  line after the #endif, and no guard was found: each guarded header was run again, its text all skipped. (1.6.214)
 - In a header's run an `#include` (literal, or through the macros) is preprocessed in place; a `.pl` is passed on as
   `tok(pp, ...)`; one found nowhere is nothing. `#include_next` searches past the includer's directory. `#pragma` is
   nothing but `once`, GCC's `pack`, clang's `push_macro` and `pop_macro` and GCC's `error` (1.6.82, below);
@@ -3907,9 +3930,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macros, and a program that prints one did not build. The two lists are equal but for these two (1.6.126); since 1.6.160
   on Apple's arm64 and x86-64 triples too, which the gates' box measures with `--target`: no `_FORTIFY_SOURCE`, which this
   compiler defined 0 (the fortify topic), `__clang_literal_encoding__` and `__clang_wide_literal_encoding__` every target's,
-  no `__HAVE_FUNCTION_MULTI_VERSIONING` on arm64 -- clang defines it where its runtime library is compiler-rt, a Mac's own
-  clang on arm64 among them, and this compiler, which has no function multi-versioning, does not (Not done; the gates leave it
-  out, 1.6.161) --, and THE DEPLOYMENT TARGET OF A DARWIN TRIPLE,
+  `__HAVE_FUNCTION_MULTI_VERSIONING` on arm64 where the runtime library is compiler-rt, a Mac's own clang on arm64 among
+  them (1.6.214; the gates left it out from 1.6.161 on) --, and THE DEPLOYMENT TARGET OF A DARWIN TRIPLE,
   `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__` and `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__`, by clang's
   Triple::getMacOSXVersion (`pp_macos_min/1`, the facts' text `'$macos_min'`): `darwinN` is macOS 10.(N-4) to Darwin 19 and
   N-9 from Darwin 20, `macosxX.Y` and `macosX.Y` X.Y, no version the host's own on a Mac (1.6.166, `pp_host_macos/1`, by
@@ -4327,8 +4349,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-mno-fmv` and where the runtime library is not compiler-rt, and AArch64TargetInfo `__HAVE_FUNCTION_MULTI_VERSIONING 1` where it
   is on): the runtime library is the build's default, and the Mac's clang takes the platform's, compiler-rt on Apple's systems,
   where Linux's clang takes libgcc on every target; so clang's buffer has the line on a Mac under an arm64 Darwin target, after
-  `__ARM_FEATURE_RCPC` and the extensions' macros, and not on Linux or under `-mno-fmv`. The compiler has no function
-  multi-versioning and defines no such macro (Not done), but the line of a predefined macro's note counts clang's line of it
+  `__ARM_FEATURE_RCPC` and the extensions' macros, and not on Linux or under `-mno-fmv`. The macro is defined with
+  the versions since 1.6.214 (`library(ccl_mv)`), and the line of a predefined macro's note counted clang's line of it before
   (`pp_fmv/0`, `'$ccl_no_fmv'`, `pp_predef_line/2`): the mac job over 1.6.180 found the note of `__APPLE__` defined again at
   `<built-in>:459` where the Mac's clang, Homebrew's 23.1.7, says 460. `-mno-fmv` is the object's flag and no flag of the link,
   and on an x86-64 target clang's `argument unused during compilation`, a word an occurrence (`dr_cpu_other_flags/1`): it went to
@@ -22512,6 +22534,12 @@ in the first topic (The ccllib gate).
 - A static local is `@fn.name.K = internal global` (`ir_static_locals/1`), or `internal thread_local global`. A
   `thread_local` global is `thread_local global` (`ir_tls/1`). `linkonce` storage is `linkonce_odr global` for a
   global and `define linkonce_odr` for a function. (M2b, 0.35, 0.93)
+- AN OBJECT IS IN SCOPE IN ITS OWN INITIALIZER (1.6.214; C17 6.2.1/7, [basic.scope.pdecl]/1): a static local is bound to its symbol before its
+  initializer is lowered (`ir_static_locals/1`), so that `static int n = sizeof n;` and `static void *p = &p;` build, which were `use of
+  undeclared identifier`; and C++'s declaration whose initializer names it is declared before the initializer is asked for a narrowing
+  (`N b = { &b, sizeof b };`, whose size no type gave). Fixture topic `selfname`. (1.6.214)
+- A FLOATING LITERAL OF A SUFFIX UNDER A CAST TO AN INTEGER TYPE is a constant expression as one of none is (C17 6.6/6;
+  `ccl_nonice_operand/1`): `static char b[(int) 3.5L];` had the word of a fold. Fixture topic `foldcast`. (1.6.214)
 - AN `extern` OBJECT WITH AN INITIALIZER AT FILE SCOPE IS ITS DEFINITION (1.6.7; C17 6.9.2/1, [basic.def]/2;
   `ir_globals/2`): `extern int w = 4;` is `@w = global i32 4`, as clang has it -- it was no global, and a use of it an
   undefined symbol at the link; an `extern` declaration with no initializer names another unit's object still.
@@ -26042,6 +26070,22 @@ in the first topic (The ccllib gate).
   no branch, as in clang, and a function with a label or a setjmp says none. A declaration whose lines hold `unused`, `maybe_unused` or `used`, a macro's too, says
   none (`wx_note_attrs/1`), and such a file is not kept in the store. A list whose braces a macro writes, a compound literal's list and
   C++ say none of these yet. Fixture topics `wunused`, `wsign`, `winit`, `wself`, `wuninit`, `wprec`, `wstrz`. (1.6.214)
+- ... AND THE SMALLER WORDS OF -Wall AND -Wextra IN C (1.6.214; library/ccl_wextra.pl): `'const' type qualifier on return type has no effect` of
+  each function type that the program writes, but one that a typedef gives (`wx_item/1`, `wx_quals/3`); arithmetic on a null pointer, a
+  char pointer's plus an integer GNU's idiom, and a subtraction with one, held to the function's end; a cast between function types that do
+  not fit, by checkCastFunctionType's rule (`wx_fn_fits/2`); `use of bitwise '&' with boolean operands` where both have effects; a shift as a
+  truth value; `for` whose condition's locals nothing in it changes (`wx_loop/4`); a function each of whose paths calls it, by the walk of
+  the paths of `wx_uninit/1` over a name that the call stores in (`wx_recursion/2`); a statement under a body with no braces that stands at its
+  column (`wx_indents/1`, over the file's tokens and its lines' indentation, found as the function's lowering begins); comparisons that
+  together fix their answer, `x > 5 && x < 3` and `(x & 4) == 3`, the function's from the last to the first and before the words that it
+  holds (`wx_tauts/1`, `wx_fn_first/2`); a #pragma or a _Pragma that clang has no handler of (`pp_unknown_pragma/3`); a line comment that a
+  backslash continues; and an outer frame's builtin. A name that _Generic holds is used, though the read has taken its choice
+  (`wx_in_generic/1`). Fixture topics `wquals`, `wnull`, `wmisc`, `wtaut`, `wprag`, `wcomment`. (1.6.214)
+- THE WORDS OF THE UNIT'S END (1.6.214; `w(uend(W), File, Line)`): the unused names of the file and of its own headers -- a header's variables and
+  inline functions none, as clang has it --, and, on by default, A STATIC OR INLINE FUNCTION THAT IS USED AND NOT DEFINED (`ir_undef_internals/1`,
+  clang's checkUndefinedButUsed): `function 'f' has internal linkage but is not defined` at its first declaration with the note `used here`, by
+  the order of the first uses that are evaluated. After an error none of them is said. The link's error alone told of it. Fixture topic
+  `wundef`. (1.6.214)
 
 ## Time and memory
 
@@ -28915,7 +28959,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)
 - A `-f` or `-m` flag that changes nothing here and `-pedantic` are accepted and ignored (owner's rule: clang's arguments, no
   new flags); what is refused by name is -m32's kin, the sanitizers, -fno-elide-constructors, -fms-compatibility, a precompiled
-  header, -save-temps, -###, -H, -dD and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
+  header, --coverage, -### and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
   run with any of them keeps no C store.
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
   container of borrows): a result tie names one parameter, so a function that returns a container of two parameters'
@@ -29099,8 +29143,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
   s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
   stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.
-- FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
-  `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
+- WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
+  `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
+  a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
+- APPLE'S BLOCKS (found by the mac job, 1.6.160): on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
 - WHAT THE MAC JOBS SHOWED AND 1.6.168 LEAVES (the run over 1.6.167, 50195993767; its log is the step's record. Of its
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's
@@ -29117,7 +29163,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `_Z6wcschrB9...Ua9enable_ifILb1EEPKww`, are called since 1.6.196, by names of this compiler's.) The C++ math calls'
   check, whose output is empty on a Mac; `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an
   alias, mended in 1.6.171, the mac job to say); (`__has_constexpr_builtin` is done in 1.6.196.) AN ATTRIBUTE THAT THE
-  COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `target`, `target_clones`, `interrupt`, `trivial_abi` and the
+  COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `cpu_dispatch`, `interrupt`, `trivial_abi` and the
   rest of `pp_attr_unmet/1`; a library header's question is answered by the names that the compiler was proved to take
   of one, so that Apple's headers may take another branch than clang's. A `__STDC_WANT_*` name that one library header
   defines and that only a header included by another asks is read as undefined there (the header that asks it in its

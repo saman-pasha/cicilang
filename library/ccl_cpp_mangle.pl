@@ -15,8 +15,11 @@
 %% occurrence of a component as S_, S0_ ... and a straight re-encoding would be a different symbol.
 %% THE PROGRAM'S OWN FUNCTION'S ITANIUM NAME (1.6.140, cpp_note_itas/2): at file scope `_Z' and the unscoped name, in a
 %% namespace `_ZN', the path, the name and `E'; then the parameters, as the library's names are spelled
-cpp_program_ita([], F, Ps, V, Name) :- !, cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], PText, _), atomic_list_concat(['_Z', MText, PText], Name).
-cpp_program_ita(Path, F, Ps, V, Name) :- Path \= [std|_], cpp_ita_function(Path, [], F, [], Ps, V, Name).
+cpp_program_ita(Path, F, Ps, V, Name) :- atom(F), nb_current('$ccl_mv_names', Ms), Ms \== [], member(F-mv(B, Sfx, Of), Ms),   % a version's, `_Z1fv.avx2' (1.6.214, library(ccl_mv))
+    ( Of == same -> cpp_program_ita_(Path, B, Ps, V, N0) ; Of = of(Ps1, V1) -> cpp_program_ita_(Path, B, Ps1, V1, N0) ; Of = sig(Ps1, V1), cpp_program_ita_(Path, B, Ps, V, N0), cpp_program_ita_(Path, B, Ps1, V1, N1), N1 == N0 ), !, atom_concat(N0, Sfx, Name).
+cpp_program_ita(Path, F, Ps, V, Name) :- cpp_program_ita_(Path, F, Ps, V, Name).
+cpp_program_ita_([], F, Ps, V, Name) :- !, cpp_ita_member_text(F, Ps, MText), cpp_ita_params(Ps, V, [], PText, _), atomic_list_concat(['_Z', MText, PText], Name).
+cpp_program_ita_(Path, F, Ps, V, Name) :- Path \= [std|_], cpp_ita_function(Path, [], F, [], Ps, V, Name).
 cpp_mangled_name(F, Ps, Name) :-
     atom(F), \+ cpp_c_name(F), \+ cpp_header_c_name(F), '$cpp_fn'(F, _, Ps, no, decl(_, V)),   % ... NOR A NAME THE C LIBRARY DECLARES (0.117): the index lists a name's paths in the order the headers were read, `remove' as `[std, __1]' (the algorithm's template) before `c' (stdio.h's) when <fstream> comes before <cstdio>, and the plain declaration -- stdio's -- was called as `std::remove(const char *)', a symbol no library has
     cpp_hdr_ns(F, Path), Path = [_|_],
