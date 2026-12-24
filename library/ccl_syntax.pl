@@ -1063,7 +1063,7 @@ ccl_note_items([I|Is]) :- ccl_note_item(I), ccl_note_items(Is).
 %% declared or looked up must not copy them (the check declared 250 locals
 %% and asked 600 names of the B-tree: 0.14 ms each)
 ccl_declare(N, T) :- ccl_kept_proto(N, T), !.
-ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_lib_over(N), ccl_gdeclare([N-T]), ccl_prog_note(N), ( T = fn(RT, _, _) -> ccl_ns_fn_note(N, RT) ; ccl_ns_fn_note(N, T) ) ; N = operator(Op), ccl_lang(cpp), ccl_inst_any -> nb_getval('$ccl_instances', Is), nb_setval('$ccl_instances', [op(Op, T)|Is]) ; true ).   % a free operator beside the unit's instances (1.6.214, ccl_iop_program/3)
+ccl_declare(N, T) :- ( ccl_in_block -> ccl_fr_add('$ccl_scope', N-T) ; atom(N) -> ccl_lib_over(N), ccl_gdeclare([N-T]), ccl_prog_note(N), ( T = fn(RT, _, _) -> ccl_ns_fn_note(N, RT) ; true ) ; N = operator(Op), ccl_lang(cpp), ccl_inst_any -> nb_getval('$ccl_instances', Is), nb_setval('$ccl_instances', [op(Op, T)|Is]) ; true ).   % a free operator beside the unit's instances (1.6.214, ccl_iop_program/3)
 %% ... a name of C's file scope that the program's file declares after a library header did (ccl_redef_storage/5's question)
 ccl_lib_over(N) :- ( ccl_lang(c), ccl_prog_text, \+ ccl_nm_get('$ccl_prog_names', N, _), ccl_tab_find('$ccl_gscope', N, _) -> ccl_nm_put('$ccl_prog_over', N, yes) ; true ).
 %% A FUNCTION DECLARED AGAIN WITH NO PROTOTYPE KEEPS THE PROTOTYPE BEFORE IT (C17 6.2.7/3, the composite type; 0.302):
@@ -2217,7 +2217,7 @@ ccl_declare_vars([]).
 ccl_declare_vars([var(N, _, _)|Ds]) :- \+ atom(N), !, ccl_declare_vars(Ds).
 ccl_declare_vars([var(_, fn(_, _, _), delete)|Ds]) :- !, ccl_declare_vars(Ds).   % a deleted function types no call of its name (0.201), as the bulk noter has it (ccl_collect_vars/7)
 ccl_declare_vars([var(_, fn(_, _, _), deleted(_))|Ds]) :- !, ccl_declare_vars(Ds).   % ... and one deleted with its reason (0.257)
-ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ccl_declare_vars(Ds).
+ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_declare(N, T), ( ccl_in_block -> true ; T = fn(_, _, _) -> true ; ccl_ns_fn_note(N, T) ), ccl_declare_vars(Ds).
 %% A C++ BLOCK'S STATIC OBJECT IS MARKED IN ITS FRAME (1.6.132), as the desugaring marks it in its own (0.197): `'$sl'(N)' beside
 %% the name, which a lambda's capture list asks (ccl_lambda_capture_fault/3). The innermost frame that declares the name says
 %% whether it is the static one (ccl_static_local/2)
@@ -4422,13 +4422,13 @@ ccl_ns_canon(T0, T) :- compound(T0), T0 =.. [F, Q, E0], memberchk(F, [ptr, ref, 
 ccl_ns_canon(base(Q, [typedef(X)]), base(Q, [typedef(scoped(P, N))])) :- ccl_ns_held_name(X, W, N), nb_getval('$ccl_ns_types', Ds), findall(P1-P1, member(P1-N, Ds), Cs), Cs \== [],
     ( ccl_ns_held_pick(Cs, W, P) -> true ; W == bare, nb_current('$ccl_prog_using', yes), Cs = [P-_], ccl_ns_path_now([]) ), P \== [].
 %% ... and a function of a namespace whose result is an instance is typed by its path, `a::mk(7)' beside b's `mk' (1.6.214): the table of names has the last one alone
-ccl_ns_fn_note(N, T) :- ( ccl_lang(cpp), atom(N), ccl_inst_any, \+ nb_current('$ccl_lib_unit', yes), ccl_ns_path_now(P), ( nb_current('$ccl_ns_held', L0) -> true ; L0 = [] ), ( T = ref(_, T1) -> true ; T1 = T ), ( catch(ccl_iop_inst_type(T1, _), _, fail) -> true ; memberchk(fnr(_, N, _), L0) ), \+ memberchk(fnr(P, N, T), L0) -> ccl_ns_held_add(fnr(P, N, T)) ; true ).
+ccl_ns_fn_note(N, T) :- ( ccl_ns_prog, atom(N), ccl_inst_any, ccl_ns_path_now(P), ( nb_current('$ccl_ns_held', L0) -> true ; L0 = [] ), ( T = ref(_, T1) -> true ; T1 = T ), ( catch(ccl_iop_inst_type(T1, _), _, fail) -> true ; memberchk(fnr(_, N, _), L0) ), \+ memberchk(fnr(P, N, T), L0) -> ccl_ns_held_add(fnr(P, N, T)) ; true ).
 ccl_ns_fn_result(F, T) :- nb_current('$ccl_ns_held', L), ( F = id(X) -> atom(X), W = bare, N = X ; F = scoped(_, _), ccl_ns_held_name(F, W, N) ), findall(P-T1, member(fnr(P, N, T1), L), Cs), Cs \== [], ccl_ns_held_pick(Cs, W, T), \+ ( member(P1-T, Cs), member(P1-T2, Cs), T2 \== T ).
 %% ... an object's too, `nr::w' beside nq's `w'; a bare name where two of its kind have two types and no local or member hides them
 ccl_ns_obj_type(scoped(P, N), T) :- ccl_ns_fn_result(scoped(P, N), T).
 ccl_ns_obj_type(id(N), T) :- atom(N), nb_current('$ccl_ns_held', L), memberchk(fnr(_, N, T1), L), member(fnr(_, N, T2), L), T2 \== T1, !, \+ ccl_fr_find('$ccl_scope', N, _), \+ catch(ccl_cls_member_type(N, _), _, fail), ccl_ns_fn_result(id(N), T).
 %% ... '$ccl_ns_types' has the path of each type that a namespace of the program declares
-ccl_ns_type_note(N) :- ( ccl_lang(cpp), atom(N), \+ nb_current('$ccl_lib_unit', yes), ccl_ns_path_now(P), P \== [], ( nb_current('$ccl_ns_types', L) -> true ; L = [] ), \+ memberchk(P-N, L) -> nb_setval('$ccl_ns_types', [P-N|L]) ; true ).
+ccl_ns_type_note(N) :- ( ccl_ns_prog, atom(N), ccl_ns_path_now(P), P \== [], ( nb_current('$ccl_ns_types', L) -> true ; L = [] ), \+ memberchk(P-N, L) -> nb_setval('$ccl_ns_types', [P-N|L]) ; true ).
 ccl_tmacro_instance(N, P, As0, L, T) :- ccl_ns_canons(As0, As), ccl_tmacro_instance_(N, P, As, L, T).
 ccl_tmacro_instance_(N, P, As, L, T) :-
     ccl_inst_touch, ccl_global('$ccl_instances', Is, []), ccl_global('$ccl_inst_making', Mk, []),
@@ -4857,7 +4857,7 @@ ccl_held_members(Bs, Ms, Ms1) :- findall(M, ( member(base(_, B), Bs), atom(B), c
 %% `owner used before it was given anything'. '$ccl_ns_held' has held(Path, Name, Members) of each such class and alias(Path, Name, Type) of
 %% each typedef of an instance's type there, `n::ints'. One of data alone is a class with an implicit destructor, no struct whose drop
 %% the read makes (ccl_sdrop/4), whose name would hold no path: an empty typedef among its members says it
-ccl_ns_held_note(N, Bs, Ms0, Ms) :- ccl_lang(cpp), ccl_inst_any, atom(N), N \== anon, \+ nb_current('$ccl_lib_unit', yes), ccl_ns_held_path(P), append(P, [N], PN),
+ccl_ns_held_note(N, Bs, Ms0, Ms) :- ccl_ns_prog, ccl_inst_any, atom(N), N \== anon, ccl_ns_held_path(P), append(P, [N], PN),
     forall(( member(typedef(_, Ds), Ms0), member(var(X, XT, _), Ds), atom(X), ( catch(ccl_iop_inst_type(XT, _), _, fail) -> true ; ccl_ns_held(XT, _) ) ), ccl_ns_held_add(alias(PN, X, XT))), ccl_ns_held_quals(Ms0, PN, MsQ), ( P \== [] -> true ; member(member(HT, _, _), MsQ), ccl_ns_held_in(HT) -> true ; member(base(_, HB), Bs), \+ atom(HB) -> true ),
     findall(M, ( member(base(_, B), Bs), BT = base([], [typedef(B)]), ( ccl_ns_held(BT, BMs) -> true ; atom(B), ccl_holds_inst(BT), catch(ccl_tag(B, BMs), _, fail) ), member(M, BMs), M = member(_, _, _) ), Hs),
     ( Hs \== [] -> true ; member(member(T, _, _), MsQ), ccl_holds_inst(T) -> true ), !,
@@ -4872,8 +4872,10 @@ ccl_ns_held_qual(base(Q, [typedef(H)]), P, base(Q, [typedef(scoped(P1, H))])) :-
 ccl_ns_held_qual(T0, P, T) :- compound(T0), T0 =.. [F, Q, E0], memberchk(F, [ptr, ref, rref, arr]), !, ccl_ns_held_qual(E0, P, E), T =.. [F, Q, E].
 ccl_ns_held_qual(T, _, T).
 %% ... an alias of an instance's type, or of such a class
-ccl_ns_alias_note(N, T) :- ( ccl_lang(cpp), atom(N), \+ nb_current('$ccl_lib_unit', yes), ccl_inst_any, ccl_ns_held_path(P), P \== [], ( catch(ccl_iop_inst_type(T, _), _, fail) ; ccl_ns_held(T, _) ) -> ccl_ns_held_add(alias(P, N, T)) ; true ).
+ccl_ns_alias_note(N, T) :- ( ccl_ns_prog, atom(N), ccl_inst_any, ccl_ns_held_path(P), P \== [], ( catch(ccl_iop_inst_type(T, _), _, fail) ; ccl_ns_held(T, _) ) -> ccl_ns_held_add(alias(P, N, T)) ; true ).
 ccl_ns_alias(X, T) :- nb_current('$ccl_ns_held', L), ccl_ns_held_name(X, P, N), findall(Q-T1, member(alias(Q, N, T1), L), Cs), Cs \== [], ccl_ns_held_pick(Cs, P, T).
+%% ... in the program's own text alone: an instance first named in a class's body or in a namespace is neither's
+ccl_ns_prog :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ catch(b_getval('$ccl_in_ctext', yes), _, fail).
 ccl_ns_held_add(X) :- ( nb_current('$ccl_ns_held', L) -> true ; L = [] ), nb_setval('$ccl_ns_held', [X|L]).
 %% the path of what is declared here: its enclosing class's key, or its namespaces'
 ccl_ns_held_path(P) :- ( nb_current('$ccl_cls_keys', [K|_]), atom(K), K \== none -> atomic_list_concat(P0, '::', K), ( P0 = [''|P1] -> P = P1 ; P = P0 ) ; ccl_ns_path_now(P) ).

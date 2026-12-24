@@ -4159,6 +4159,9 @@ ck_ccl_made(_, _, St, St).
 %% reaches, `*index(&vv, 0)', or one through a local pointer that the state holds as a borrow -- a pointer parameter
 %% among them, the caller's object. move() of such a place is refused too: it empties no owner that the check follows
 ck_borrowed_owner(move(E), St) :- !, ck_borrowed_owner(E, St).
+%% ... and the value of a statement expression that reads one through its own block's pointer, `({ vector<int> *q = &a; *q; })', which was built and freed twice
+%% in every version (1.6.214)
+ck_borrowed_owner(stmt_expr(block(Is)), St) :- ccl_lang(c), !, append(Js, [expr(_, E)], Is), ck_borrowed_place(E, id(Q)), atom(Q), \+ sub_atom(Q, 0, 1, _, '$'), member(declaration(_, _, _, Vs), Js), member(var(Q, ptr(_, T), I), Vs), I \== none, ck_owner_in_type(T), ck_borrowed_ptr(I, St).
 ck_borrowed_owner(E, St) :- ck_borrowed_place(E, X), catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_is_pointer_type(T), ck_owner_in_type(T), ck_borrowed_ptr(X, St), !.   % an object by value; a pointer's value read out is a borrow
 %% the argument's name in the words: its path, else its place by the callee's name and its number
 ck_arg_words(A, _, _, N) :- ck_path(A, N), !.
@@ -4167,6 +4170,7 @@ ck_borrowed_place(deref(X), X).
 ck_borrowed_place(index(X, _), X) :- catch(ccl_type_of(X, T), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
 ck_borrowed_place(arrow(X, _), X).
 ck_borrowed_place(member(E, _), X) :- ck_borrowed_place(E, X).
+ck_borrowed_ptr(addr(_), _) :- !.   % `*&a' and `(&a)[0]' (1.6.214): a's own bytes, a second owner, built with no word in every version
 ck_borrowed_ptr(call(F, Args), St) :- !, ck_call_tie(call(F, Args), St, _).
 ck_borrowed_ptr(bin(Op, A, _), St) :- memberchk(Op, ['+', '-']), !, ck_borrowed_ptr(A, St).
 ck_borrowed_ptr(cast(_, A), St) :- !, ck_borrowed_ptr(A, St).
