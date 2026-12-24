@@ -311,3 +311,6 @@ stdname|r|stdname1.cpp|
 libcand|f|libcand1.cpp|
 memcand|w|memcand5.cpp|
 aliasdef|w|aliasdef1.cpp|
+globdiv|r|globdiv3.c|
+shiftbool|w|shiftbool2.c|
+shiftbool|w|shiftbool3.cpp|

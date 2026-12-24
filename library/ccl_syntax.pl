@@ -1831,7 +1831,7 @@ ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X
 %% noted once (ccl_comma_once/3). A Scope is `file' where no block holds it, said before the words of its line, as clang says it
 %% where it reads it, or `block', said after them, at the function's end (DiagRuntimeBehavior). They said nothing
 ccl_comma_notes(L, E) :- ccl_comma_at(L, E, none).
-ccl_comma_at(L, E, S) :- ccl_uneval_at(L, E, S), ccl_ovf_at(L, E, S), ccl_comma_at(L, E, S, all).
+ccl_comma_at(L, E, S) :- ccl_uneval_at(L, E, S), ccl_ovf_at(L, E, S), ccl_comma_at(L, E, S, all), ( ccl_lang(c) -> ccl_shift_bools(L, E, S, [cond], 4100) ; true ).
 %% ... AND ITS OVERFLOW (1.6.196; clang's CheckForIntOverflow over each constant expression that it completes, ir_ovf_top/3): an
 %% enumerator's, a static assertion's, a bound's, a width's, a case's and an alignment's `overflow in expression; result is ...', and a
 %% signed left shift's `signed shift result (0x180000000) requires 34 bits to represent' there; a file's object's initializer says its own
@@ -7243,7 +7243,11 @@ ccl_member_default(_, _, []) --> [].
 %% none where it is not inline (ccl_comma_reach/2); a member's own is its constructor's
 ccl_member_static(Base, St) :- ( nb_current('$ccl_sto_words', Ws), is_list(Ws), memberchk(static, Ws), \+ ccl_use_in_tmpl -> ( memberchk(inline, Ws) -> ccl_init_mode(Base, St) ; St = const ) ; St = no ),
     ( St == no -> b_setval('$ccl_dmi_static', no) ; b_setval('$ccl_dmi_static', yes) ).
-ccl_member_notes(St, L, E) :- b_setval('$ccl_dmi_static', no), ( St == no -> true ; ( E = init(_) -> true ; ccl_ovf_full_at(L, E, none), ( St == file -> ccl_cfg_at(L, E, none) ; true ) ), ccl_init_words(L, [var(none, none, E)], St), ccl_init_notes(St, [var(none, none, E)]) ).
+ccl_member_notes(St, L, E) :- b_setval('$ccl_dmi_static', no), ( St == no -> true ; ( E = init(_) -> true ; ccl_ovf_full_at(L, E, none), ( St == file -> ccl_cfg_at(L, E, none) ; true ) ), ccl_init_words(L, [var(none, none, E)], St), ccl_init_notes(St, [var(none, none, E)]), ( E = init(_) -> true ; ccl_shift_bools(L, E, none, [ops, cond], 4100) ) ).
+%% ... A SHIFT AS A TRUTH VALUE IN A CONSTANT THAT THE READ FOLDS (1.6.214; ir_shift_bools/3): a static member's, a default argument's, a case's and an assertion's, whose own
+%% value is one too, every operand that is a condition; in C the condition of a conditional in each constant, which clang asks as it builds the conditional (ccl_comma_at/3)
+ccl_shift_bools(L, E, S, Ks, I) :- \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !, findall(W, ir_shift_bools(E, Ks, W), Ws), ccl_word_put(Ws, F, L, S, I).
+ccl_shift_bools(_, _, _, _, _).
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
 ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00), ccl_undecl_bounds(T00), ccl_bb(ML, T00) }, ccl_attrs, { ccl_member_nn(T00, T0n), ccl_vec_take(T0n, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_const_cond(Bits00), { ccl_cf(Bits00, Bits0a), ( ccl_c_const_fault(WL, Bits0a) -> Bits0 = int(1) ; Bits0 = Bits00 ), ccl_comma_at(WL, Bits0, WS), ccl_dep_at(WL, Bits0, WS), ccl_cpp_ub_check(WL, Bits0, ['expression is not an integral constant expression']), ( ccl_lang(c) -> ccl_undecl_attr(Bits0) ; ccl_cpp_width(WL, Bits0) ) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_folds_here(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_note(N, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_const_cond(Bits).
@@ -7789,7 +7793,7 @@ ccl_auto_shape(base(_, [auto])).
 ccl_auto_shape(ref(_, base(_, [auto]))).
 ccl_auto_shape(rref(_, base(_, [auto]))).
 %% static_assert(e, "msg") and static_assert(e): an item, a member, a statement -- static_assert(L, E, Msg | none)
-ccl_static_assert(L, E, M) --> ccl_p('('), ccl_const_mark(O), ccl_assign_expr(E0), { b_setval('$ccl_in_const', O) }, ( ccl_p(','), !, ccl_assign_expr(M) ; { M = none } ), ccl_p(')'), ccl_p(';'), { ( ccl_cpp_undecl(E0, UN) -> ccl_here(UF, _), ccl_refuse_on(UF, L, ['use of undeclared identifier \'', UN, '\'']), E = int(1) ; ccl_cpp_sure(L, E0, ['static assertion expression is not an integral constant expression']) -> E = int(1) ; ccl_cf(E0, E), ccl_c_const_note(L, E, ['static assertion expression is not an integral constant expression']) ), ccl_comma_notes(L, E), ccl_cpp_ub_check(L, E, ['static assertion expression is not an integral constant expression']), ccl_assert_holds(L, E, M) }.
+ccl_static_assert(L, E, M) --> ccl_p('('), ccl_const_mark(O), ccl_assign_expr(E0), { b_setval('$ccl_in_const', O) }, ( ccl_p(','), !, ccl_assign_expr(M) ; { M = none } ), ccl_p(')'), ccl_p(';'), { ( ccl_cpp_undecl(E0, UN) -> ccl_here(UF, _), ccl_refuse_on(UF, L, ['use of undeclared identifier \'', UN, '\'']), E = int(1) ; ccl_cpp_sure(L, E0, ['static assertion expression is not an integral constant expression']) -> E = int(1) ; ccl_cf(E0, E), ccl_c_const_note(L, E, ['static assertion expression is not an integral constant expression']) ), ccl_comma_notes(L, E), ( ccl_lang(c) -> Kb = [top, ops] ; Kb = [top, ops, cond] ), ccl_shift_bools(L, E, none, Kb, 4150), ccl_cpp_ub_check(L, E, ['static assertion expression is not an integral constant expression']), ccl_assert_holds(L, E, M) }.
 %% A STATIC ASSERTION IS CHECKED WHERE IT FOLDS: the item was read and dropped by every pass, so a false one
 %% passed. What does not fold is not checked (a template's `is_x<T>::value' before its instantiation), and
 %% nothing here says it was -- the constants a C23 `constexpr' declares fold, and so do the enumerators.
@@ -8116,7 +8120,7 @@ ccl_param_default(T, N, param(T, N)) --> [].
 ccl_dflt_notes(_, _, init(_), _) :- !.
 ccl_dflt_notes(L, T, E, S) :- compound(E),
     ( \+ ( nb_current('$ccl_cls_body', [B|_]), B \== none ), ccl_dflt_conv(T, E, W), nb_current('$ccl_file', F), atom(F), \+ nb_current('$ccl_lib_unit', yes) -> ccl_word_put([W], F, L, S, 4000) ; true ),
-    ( cpp_dflt_folded(E, _) -> ccl_uneval_at(L, E, S), ccl_ovf_at(L, E, S), ccl_cfg_at(L, E, S), ccl_comma_at(L, E, S, file) ; true ), !.
+    ( cpp_dflt_folded(E, _) -> ccl_uneval_at(L, E, S), ccl_ovf_at(L, E, S), ccl_cfg_at(L, E, S), ccl_comma_at(L, E, S, file), ccl_shift_bools(L, E, S, [ops, cond], 4100) ; true ), !.
 ccl_dflt_notes(_, _, _, _).
 ccl_dflt_conv(T, E, W) :- catch(( ccl_resolve_type(T, RT), ccl_is_arith(RT), ccl_type_of(E, ET), ET \== unknown, ir_const_conv_word(E, ET, T, W) ), _, fail), nonvar(W), !.
 %% A PARAMETER OF FUNCTION TYPE IS A POINTER TO THE FUNCTION (1.6.171, reader 299; C17 6.7.6.3/8, "a declaration of a parameter
@@ -8618,7 +8622,7 @@ ccl_statement_(Env, block([D, switch(L, id(N), S)])) --> ccl_cpp, ccl_line(L), c
 ccl_statement_(Env, switch(L, E, S)) --> ccl_line(L), ccl_kw(switch), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_substmt(Env, S).
 %% A LABEL'S BODY MAY BE A DECLARATION, which is a statement in C++ ([stmt.label], and C23's rule too):
 %% libc++'s sort writes `case 2: __destruct_n __d(0); ...' and the read of `<algorithm>' stopped there.
-ccl_statement_(Env, case(L, E, S)) --> ccl_line(L), ccl_kw(case), !, ccl_comma_here(CS), { b_setval('$ccl_in_case', yes) }, ccl_const_cond(E0), ( ccl_p('...') -> ccl_const_cond(E1), { E2 = gnu_range(E0, E1) } ; { E2 = E0 } ), ccl_p(':'), { b_setval('$ccl_in_case', no), ccl_uneval_at(L, E2, CS), ccl_ovf_full_at(L, E2, CS), ccl_comma_at(L, E2, CS, all), ccl_cpp_ub_check(L, E2, ['case value is not a constant expression']), ccl_cf(E2, E), ccl_c_const_note(L, E, ['expression is not an integer constant expression']), ccl_undecl_operand(E) }, ccl_label_body(Env, S).   % its commas (1.6.184)   % GNU'S CASE RANGE, `case 1 ... 3:' (1.6.79), its bounds the lowering's (ir_case_ranges/2)
+ccl_statement_(Env, case(L, E, S)) --> ccl_line(L), ccl_kw(case), !, ccl_comma_here(CS), { b_setval('$ccl_in_case', yes) }, ccl_const_cond(E0), ( ccl_p('...') -> ccl_const_cond(E1), { E2 = gnu_range(E0, E1) } ; { E2 = E0 } ), ccl_p(':'), { b_setval('$ccl_in_case', no), ccl_uneval_at(L, E2, CS), ccl_ovf_full_at(L, E2, CS), ccl_comma_at(L, E2, CS, all), ccl_shift_bools(L, E2, CS, [ops, cond], 4100), ccl_cpp_ub_check(L, E2, ['case value is not a constant expression']), ccl_cf(E2, E), ccl_c_const_note(L, E, ['expression is not an integer constant expression']), ccl_undecl_operand(E) }, ccl_label_body(Env, S).   % its commas (1.6.184)   % GNU'S CASE RANGE, `case 1 ... 3:' (1.6.79), its bounds the lowering's (ir_case_ranges/2)
 ccl_statement_(Env, default(L, S)) --> ccl_line(L), ccl_kw(default), !, ccl_p(':'), ccl_label_body(Env, S).
 %% defer(a, b) { body }  runs body at every exit of the enclosing scope, last
 %% registered first, over the named variables as they then are (owner's rule:

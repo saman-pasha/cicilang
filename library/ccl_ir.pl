@@ -5050,12 +5050,14 @@ ir_lit_bool_warn(E) :- ( catch(ir_lit_conv(E, base([], ['_Bool']), W), _, fail) 
 %% [-Wtautological-constant-compare] and said at once. A literal is a whole number's, a minus before it passed
 ir_int_bool_warn(E) :- var(E), !.
 ir_int_bool_warn(bin('<<', A, B)) :- nb_current('$dr_wextra', yes), \+ ( ir_lit_abs(A, KA, _), ( KA =:= 0 -> true ; ir_cfg_num(B, _) ) ), !, ir_wx(wx_shl_bool(bin('<<', A, B))).   % (1.6.214)
-ir_int_bool_warn(bin('<<', A, B)) :- !, ir_lit_abs(A, KA, FA),
-    (   KA =:= 0 -> ir_warn(int_bool(shift, false))
-    ;   ir_cfg_num(B, KB) -> ( memberchk(FA, [int, uint]) -> W = 32 ; W = 64 ), Low is W - min(KB, W - 1),   % the value as clang's evaluator has it, the count held to the width less one: `1 << 51' is no zero. What is left of the literal is its low bits
-        ( ( Low >= 62 -> KA =\= 0 ; KA /\ ((1 << Low) - 1) =\= 0 ) -> R = true ; R = false ), ir_warn(int_bool(shift, R))
-    ;   true ).
+ir_int_bool_warn(bin('<<', A, B)) :- !, ( ir_shift_bool(A, B, W) -> ir_warn(W) ; true ).
 ir_int_bool_warn(cond(_, A, B)) :- ir_lit_abs(A, KA, FA), ir_lit_abs(B, KB, FB), FA == FB, \+ ( memberchk(KA, [0, 1]), memberchk(KB, [0, 1]) ), KA =\= 0, KB =\= 0, !, ir_warn(int_bool(cond, true)).   % two literals of one type: the usual conversions put a cast on the narrower, and clang's test meets no literal
+ir_shift_bool(A, B, int_bool(shift, R)) :- ir_lit_abs(A, KA, FA),
+    (   KA =:= 0 -> R = false
+    ;   ir_cfg_num(B, KB), ( memberchk(FA, [int, uint]) -> W = 32 ; W = 64 ), Low is W - min(KB, W - 1),   % the value as clang's evaluator has it, the count held to the width less one: `1 << 51' is no zero. What is left of the literal is its low bits
+        ( ( Low >= 62 -> KA =\= 0 ; KA /\ ((1 << Low) - 1) =\= 0 ) -> R = true ; R = false ) ).
+%% ... each that a constant which the read folds holds (1.6.214): the operand of `!', of `&&' and `||', a conditional's condition
+ir_shift_bools(E, Ks, W) :- ( member(top, Ks), Y = E ; ck_sub_term(X, E), compound(X), ( member(ops, Ks), ( X = bin(Op, A, B), memberchk(Op, ['&&', '||']), ( Y = A ; Y = B ) ; X = not(Y) ) ; member(cond, Ks), X = cond(Y, _, _) ) ), nonvar(Y), Y = bin('<<', C, D), ir_shift_bool(C, D, W).
 ir_lit_abs(E, K) :- ir_lit_abs(E, K, _).
 ir_lit_abs(E, K, F) :- ( ir_cfg_num(E, K) -> functor(E, F, _) ; nonvar(E), E = neg(X), ir_cfg_num(X, K), functor(X, F, _) ).
 %% two lowered operands compared, the answer an i1

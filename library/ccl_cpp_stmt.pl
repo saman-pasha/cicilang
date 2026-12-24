@@ -486,7 +486,7 @@ cpp_for_redef(Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), member(declaration
 cpp_for_redef(_, _).
 %% A CASE OF ANOTHER ENUMERATION THAN THE SWITCH'S (1.6.214; clang's checkEnumTypesInSwitchStmt), said nowhere: `comparison of different enumeration types in switch
 %% statement ('C' and 'D')', of two that have a name for linkage; C's enumerator is an int
-cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_enum_side(E, K, S), !, forall(( member(L-CE, Rs), ir_enum_side(CE, K1, S1), K1 \== K ), cpp_at_line(L, cpp_warn(enum_switch(S, S1)))).
+cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_enum_side(E, K, S), !, forall(( member(L-CE, Rs), CE \= scoped(_, _), ir_enum_side(CE, K1, S1), K1 \== K ), cpp_at_line(L, cpp_warn(enum_switch(S, S1)))).
 cpp_switch_enums(_, _).
 %% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
