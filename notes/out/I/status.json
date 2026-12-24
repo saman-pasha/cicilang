@@ -21,11 +21,11 @@
  },
  "I107": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I108": {
   "s": "done",
-  "why": "function templates over an instance's type made by the reader; tmplinst.cpp, tmplinst2.cpp, tmplspec.cpp, tmplno.cpp. class and alias templates too: ctmpl.cpp, ctmpl2.cpp, ctmplno.cpp; a partial specialization and one in a namespace are refused by name"
+  "why": "function, class and alias templates over an instance's type, in namespaces too, partial specializations, a member that nothing uses not made; tmplinst.cpp, tmplinst2.cpp, tmplspec.cpp, tmplno.cpp, ctmpl.cpp, ctmpl2.cpp, ctmplno.cpp, nstmpl.cpp, twotmpl.cpp, partial.cpp, explno.cpp"
  },
  "I109": {
   "s": "done",
@@ -37,7 +37,7 @@
  },
  "I110": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I111": {
   "s": "done",
@@ -53,7 +53,7 @@
  },
  "I114": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I115": {
   "s": "done",
@@ -65,7 +65,7 @@
  },
  "I121": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I122": {
   "s": "done",
@@ -133,7 +133,7 @@
  },
  "I21": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I22": {
   "s": "done",
@@ -165,7 +165,7 @@
  },
  "I29": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I30": {
   "s": "stays",
@@ -197,7 +197,7 @@
  },
  "I37": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I38": {
   "s": "done",
@@ -293,7 +293,7 @@
  },
  "I59": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I6": {
   "s": "done",
@@ -301,7 +301,7 @@
  },
  "I60": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I61": {
   "s": "done",
@@ -361,7 +361,7 @@
  },
  "I75": {
   "s": "done",
-  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+  "why": "cppinst.cpp; arrays of objects that own in a new-expression too, newarr.cpp, newtrack.cpp"
  },
  "I76": {
   "s": "stays",

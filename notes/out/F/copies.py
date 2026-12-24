@@ -255,7 +255,7 @@ COPIES += [
 ("F100", "library/ccl_check.pl", "( ck_cl_default(Is) -> true ; ck_cl_covered(E, Is) )", "ck_cl_default(Is)", ["enumcover1.c", "enumcover2.cpp"], "a switch over every enumerator"),
 ("F101", "library/ccl_include.pl", "ccl_plain_term(n(C, Ws), n(at(P, L), Ws)) :- ccl_line_plain(C, P, L), !.", "", ["cxplace1.cpp", "cxlib1.cpp"], "a note at a header's line"),
 ("F102", "library/ccl_driver.pl", "member(lf(P, _, _, _), Fs), P \\== F, catch(dr_note_place(L0, P, L), _, fail)", "fail, member(lf(P, _, _, _), Fs), P \\== F, catch(dr_note_place(L0, P, L), _, fail)", ["candnote16.cpp"], "a class's note in the program's own header"),
-("F103", "library/ccl_cpp_expr.pl", "( A = init(_) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),", "Ns2 = [n(in(C, L), Ws)],", ["enumlist1.cpp"], "a braced argument's note said twice"),
+("F103", "library/ccl_cpp_expr.pl", "( A = init(_), \\+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),", "Ns2 = [n(in(C, L), Ws)],", ["enumlist1.cpp"], "a braced argument's note said twice"),
 ]
 
 COPIES += [
@@ -316,7 +316,7 @@ COPIES += [
 ("F314", "library/ccl_cpp_namespace.pl", "cpp_ns_lacks([global], N, Q) :- nb_current('$cpp_in_lib', no),", "cpp_ns_lacks([global], N, Q) :- fail, nb_current('$cpp_in_lib', no),", ["nslack5.cpp"], "a name that the global namespace has not"),
 ]
 COPIES += [
-("F315", "library/ccl_cpp_deduce.pl", "( nb_setval('$cpp_making', M0), cpp_inst_failed(E, Name, F, TPs, B), throw(E) )", "( nb_setval('$cpp_making', M0), throw(E) )", ["instnote1.cpp", "instnote3.cpp", "instnote5.cpp"], "an error of an instance's body has the note of what asked it"),
+("F315", "library/ccl_cpp_deduce.pl", "( cpp_typed_only(Name, M0, E) -> true ; cpp_inst_failed(E, Name, F, TPs, B), throw(E) )", "( cpp_typed_only(Name, M0, E) -> true ; throw(E) )", ["instnote1.cpp", "instnote3.cpp", "instnote5.cpp"], "an error of an instance's body has the note of what asked it"),
 ("F316", "library/ccl_driver.pl", "atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(", "atom(Name), fail -> true ; catch('$cpp_inst_err'(", ["instnote2.cpp", "instnote4.cpp"], "... by the function that the error stands in"),
 ("F317", "library/ccl_driver.pl", "( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ) ), !,", "true ), !,", ["instnote3.cpp"], "... of the error's line"),
 ("F318", "library/ccl_driver.pl", "( dr_wr_rparam(R2, P1) -> dr_wr_bound(P1, B1), atomic_list_concat([B1|Ps1], '::', N2) ; N2 = N )", "N2 = N", ["instnote1.cpp", "instnote2.cpp"], "a template's parameter by the instance"),
@@ -441,4 +441,25 @@ COPIES += [
 ("F420", "library/ccl_cpp_expr.pl", "compound(X), X = typedef(N), compound(N) )), cpp_type_or_self(T1, U1),", "compound(X), X = typedef(N), compound(N) )), fail, cpp_type_or_self(T1, U1),", ["pathfn1.cpp"], "a function whose parameter's type is named by a path"),
 ("F421", "library/ccl_cpp_stmt.pl", "\\+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ),\n", "\\+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ), fail,\n", ["selfinit1.cpp"], "a local in its own initializer"),
 ("F422", "library/ccl_cpp_expr.pl", "T2 = fn(_, _, _) -> T3 = ptr([], T2) ; T3 = T2 ), cpp_strip_top(T3, T), Args = [E1] ),", "T3 = T2 ), cpp_strip_top(T3, T), Args = [E1] ),", ["throwfn1.cpp"], "a function thrown"),
+]
+COPIES += [
+("F423", "library/ccl_cpp_overload.pl", "    -> cpp_del_note(K, S, [n(in(C, L), ['''', S, ''' has been explicitly marked deleted here'])]) ; true ).", "    -> true ; true ).", ["delnote1.cpp", "delnote5.cpp"], "`'N' has been explicitly marked deleted here'"),
+("F424", "library/ccl_cpp_overload.pl", "cpp_del_note(K, N, [n(D, ['candidate function has been explicitly deleted'])|N3]).", "true.", ["delnote1.cpp", "delnote2.cpp"], "the notes of a deleted function that a call chose"),
+("F425", "library/ccl_cpp_overload.pl", "( nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail) -> cpp_del_note(K0, S, Ns) ; true ).", "true.", ["delnote3.cpp", "delnote4.cpp", "delnote7.cpp"], "why a special member is implicitly deleted"),
+("F426", "library/ccl_driver.pl", "dr_note_place(base(C0, B0), F, L) :- dr_class_plain(C0, C),", "dr_note_place(base(C0, B0), F, L) :- fail, dr_class_plain(C0, C),", ["delnote3.cpp", "delnote4.cpp", "delnote7.cpp"], "a base's place in its class's head"),
+("F427", "library/ccl_cpp_overload.pl", "cpp_del_dtor(C) :- ( cpp_dtor_fault(C, F) -> (", "cpp_del_dtor(C) :- ( cpp_dtor_fault(C, F), fail -> (", ["delnote7.cpp"], "a destructor's notes"),
+("F428", "library/ccl_cpp_init.pl", "cpp_del_field(member(C, N, _)) :- nb_current(", "cpp_del_field(member(C, N, _)) :- fail, nb_current(", ["delnote5.cpp"], "`default constructed field'"),
+("F429", "library/ccl_cpp_overload.pl", "\\+ '$cpp_del_line'(C, '$ctor', [P], _), '$cpp_sdecl_line'(C, ctor, P, L) ; '$cpp_sdecl_line'(C, ctor0, none, L), Ps = [] ), Cs2),", "fail ), Cs2),", ["delnote6.cpp", "delnote8.cpp"], "a defaulted constructor among the candidates"),
+("F430", "library/ccl_cpp_init.pl", "nb_setval('$cpp_line', L), ( cpp_ctor_part_fault(C, B, Inits, W) -> true", "( cpp_ctor_part_fault(C, B, Inits, W) -> true", ["delnote5.cpp", "delnote10.cpp"], "the constructor's line of a part's notes"),
+]
+COPIES += [
+("F431", "library/ccl_cpp_deduce.pl", "cpp_typed_only(Name, M0, E) :- nonvar(E),", "cpp_typed_only(Name, M0, E) :- fail, nonvar(E),", ["uneval1.cpp", "uneval4.cpp"], "an instance typed alone in an unevaluated operand"),
+("F432", "library/ccl_cpp_library.pl", "cpp_lazy_typed(Name, M0, M, E) :- nonvar(E),", "cpp_lazy_typed(Name, M0, M, E) :- fail, nonvar(E),", ["uneval1.cpp"], "a lazy member typed alone"),
+("F433", "library/ccl_cpp_deduce.pl", "cpp_unev_units(Us, Us) :- \\+ '$cpp_unev'(_), !.", "cpp_unev_units(Us, Us) :- !.", ["uneval1.cpp", "uneval2.cpp", "uneval3.cpp"], "the instances that unevaluated operands alone ask"),
+("F434", "library/ccl_cpp_deduce.pl", "cpp_unev_off(Name) :- ( '$cpp_unev'(Name), \\+", "cpp_unev_off(Name) :- ( '$cpp_unev'(Name), fail, \\+", ["uneval2.cpp", "uneval3.cpp", "uneval6.cpp"], "an evaluated ask of an instance that an operand made"),
+("F435", "library/ccl_cpp_expr.pl", "cpp_expr(Ctx, sizeof(X), E) :- \\+ cpp_uneval_now, \\+ \\+", "cpp_expr(Ctx, sizeof(X), E) :- fail, \\+ \\+", ["uneval5.cpp", "uneval7.cpp"], "a call under sizeof"),
+("F436", "library/ccl_cpp_expr.pl", "cpp_rtti_needed(typeid_requires_rtti), cpp_unevaluated(cpp_expr(Ctx, X, X1)),", "cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),", ["uneval5.cpp", "uneval7.cpp"], "typeid's operand"),
+("F437", "library/ccl_syntax.pl", "( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) )", "ccl_uneval_cpp(E, L, S0)", ["uneval8.cpp"], "typeid's words of a class"),
+("F438", "library/ccl_cpp.pl", "cpp_note_after(W0, N, W) :- ( W0", "cpp_note_after(W0, _, W0) :- !.\ncpp_note_after(W0, N, W) :- ( W0", ["aggnote1.cpp"], "`in implicit initialization of field'"),
+("F439", "library/ccl_cpp.pl", "W = with_notes(ref_member_uninit(A), [n(member(C, N), ['uninitialized reference member is here'])]), Rest = []", "W = ref_member_uninit(A), Rest = []", ["aggnote1.cpp"], "`uninitialized reference member is here'"),
 ]

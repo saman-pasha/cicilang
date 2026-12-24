@@ -1,430 +1,434 @@
 {
- "F50": {
-  "s": "done",
-  "why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
- },
- "F50b": {
-  "s": "done",
-  "why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
- },
- "F70": {
-  "s": "done",
-  "why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
- },
- "F70b": {
-  "s": "done",
-  "why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
- },
- "F70c": {
-  "s": "done",
-  "why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
- },
- "F12": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F12b": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F12c": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F12d": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F13": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F14": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F16": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F20": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F20b": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F57": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F57e": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F60": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F63": {
-  "s": "done",
-  "why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
- },
- "F15": {
-  "s": "stale",
-  "why": "right in 1.6.195 already, by the triage's probe and this round's"
- },
- "F22": {
-  "s": "stale",
-  "why": "right in 1.6.195 already, by the triage's probe and this round's"
- },
- "F5": {
-  "s": "stale",
-  "why": "right in 1.6.195 already, by the triage's probe and this round's"
- },
- "F6": {
-  "s": "stale",
-  "why": "right in 1.6.195 already, by the triage's probe and this round's"
- },
- "F21b": {
-  "s": "done",
-  "why": "done; the four files same as clang 23; fixture constsign1"
- },
- "F33": {
-  "s": "done",
-  "why": "done; the fixtures candnote1-15, same as clang 23"
- },
- "F33b": {
-  "s": "done",
-  "why": "done; the fixtures candnote1-15, same as clang 23"
- },
- "F33c": {
-  "s": "done",
-  "why": "done; the fixtures candnote1-15, same as clang 23"
- },
- "F33d": {
-  "s": "done",
-  "why": "done; the fixtures candnote1-15, same as clang 23"
- },
- "F54": {
-  "s": "done",
-  "why": "done; the fixtures candnote1-15, same as clang 23"
- },
- "F75": {
-  "s": "done",
-  "why": "done; the fixtures commaop, convop, same as clang 23"
- },
- "F84": {
-  "s": "done",
-  "why": "done; the fixtures commaop, convop, same as clang 23"
- },
- "F84k": {
-  "s": "done",
-  "why": "done; the fixtures commaop, convop, same as clang 23"
- },
- "F77": {
-  "s": "done",
-  "why": "done; the fixtures lamcopy, deepcopy, same as clang 23"
- },
- "F77b": {
-  "s": "done",
-  "why": "done; the fixtures lamcopy, deepcopy, same as clang 23"
- },
- "F80": {
-  "s": "done",
-  "why": "done; the fixtures arrcap, lamdefault, same as clang 23"
- },
- "F85": {
-  "s": "done",
-  "why": "done; the fixtures arrcap, lamdefault, same as clang 23"
- },
- "F82": {
-  "s": "done",
-  "why": "done; the fixtures rangemake, same as clang 23"
- },
- "F52": {
-  "s": "done",
-  "why": "done; the fixtures classref, convinit, same as clang 23"
- },
- "F86": {
-  "s": "done",
-  "why": "done; the fixtures classref, convinit, same as clang 23"
- },
- "F94": {
-  "s": "done",
-  "why": "done; the fixtures classref, convinit, same as clang 23"
- },
- "F88": {
-  "s": "done",
-  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
- },
- "F89": {
-  "s": "done",
-  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
- },
- "F90": {
-  "s": "done",
-  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
- },
- "F91": {
-  "s": "done",
-  "why": "done; the fixtures xvalmove, commaop3, same as clang 23"
- },
- "F93": {
-  "s": "done",
-  "why": "done; the fixtures memptrbase1, same as clang 23"
- },
- "F35": {
-  "s": "done",
-  "why": "done; the fixtures lamstatic, lamconst, same as clang 23"
- },
- "F36": {
-  "s": "done",
-  "why": "done; the fixtures lamstatic, lamconst, same as clang 23"
- },
- "F36b": {
-  "s": "done",
-  "why": "done; the fixtures lamstatic, lamconst, same as clang 23"
- },
- "F83": {
-  "s": "done",
-  "why": "done by area E (cpp_member_from/6); its reductions are the same as clang 23"
- },
- "F34": {
-  "s": "done",
-  "why": "done; the fixtures candnote4,5, refsite3, same as clang 23"
- },
- "F37": {
-  "s": "done",
-  "why": "done; the fixtures refsite, same as clang 23"
- },
- "F38": {
-  "s": "done",
-  "why": "done; the fixtures refsite, same as clang 23"
- },
- "F39": {
-  "s": "done",
-  "why": "done; the fixtures refsite, same as clang 23"
- },
- "F39b": {
-  "s": "done",
-  "why": "done; the fixtures refsite, same as clang 23"
- },
- "F41": {
-  "s": "done",
-  "why": "done; the fixtures reftemp, same as clang 23"
- },
- "F41b": {
-  "s": "done",
-  "why": "done; the fixtures reftemp, same as clang 23"
- },
- "F42": {
-  "s": "done",
-  "why": "done; the fixtures enumlist, same as clang 23"
- },
- "F42b": {
-  "s": "done",
-  "why": "done; the fixtures enumlist, same as clang 23"
- },
- "F42c": {
-  "s": "done",
-  "why": "the errors are clang 23's (enumlist1); clang's warning of the constant beside a narrowing error is said of no narrowing (area J's order of words)"
- },
- "F65": {
-  "s": "done",
-  "why": "basetwice1.cpp"
- },
- "F48": {
-  "s": "done",
-  "why": "basetwice2.cpp, basetwice3.cpp"
- },
- "F31": {
-  "s": "stays",
-  "why": "by design: the list is made afresh at each file's read, and the command of two inputs holds it"
- },
- "F78": {
-  "s": "done",
-  "why": "ambigconv1.cpp to ambigconv6.cpp"
- },
- "F32": {
-  "s": "done",
-  "why": "null0l1.cpp, null0l2.cpp"
- },
- "F44": {
-  "s": "done",
-  "why": "elide1.cpp to elide3.cpp"
- },
- "F40e": {
-  "s": "done",
-  "why": "ownbind1.cpp to ownbind3.cpp"
- },
- "F18": {
-  "s": "done",
-  "why": "autosure1.cpp"
- },
- "F19": {
-  "s": "done",
-  "why": "autosure1.cpp"
- },
- "F17": {
-  "s": "done",
-  "why": "done; the fixtures srctype1-10 same as clang 23; F17_toaddr differs by clang's spelling correction alone (did you mean ...), which is no typedef's name"
- },
- "F43": {
-  "s": "done",
-  "why": "anonenum1.cpp, anonenum2.cpp"
- },
- "F43b": {
-  "s": "done",
-  "why": "anonenum1.cpp"
- },
- "F43c": {
-  "s": "done",
-  "why": "anonenum1.cpp"
- },
- "F53": {
-  "s": "done",
-  "why": "unionval1.c, unionval2.cpp"
- },
- "F11": {
-  "s": "done",
-  "why": "libcopy2.cpp"
- },
- "F7b": {
-  "s": "done",
-  "why": "layempty1.cpp, layempty2.cpp"
- },
- "F47": {
-  "s": "done",
-  "why": "onebit1.c"
- },
- "F1": {
-  "s": "done",
-  "why": "libva1.cpp; a member that its header only declares, and a member template, keep the refusal by name"
- },
- "F23": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F23b": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F24": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F25": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F26": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F26b": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F28b": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F45": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F45b": {
-  "s": "done",
-  "why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
- },
- "F3": {
-  "s": "done",
-  "why": "constev1.cpp to constev7.cpp; a library format string over a run-time pointer (std::format_string<int> f(s)) still builds"
- },
- "F27": {
-  "s": "done",
-  "why": "typename1.cpp; the note of what asked a template's instance is F21b"
- },
- "F30": {
-  "s": "done",
-  "why": "written7.cpp; two statements of one line that disagree keep the old words"
- },
- "F40": {
-  "s": "done",
-  "why": "tupname1.cpp"
- },
- "F79": {
-  "s": "done",
-  "why": "unset1.cpp to unset3.cpp; the sequence word is area D's; a template's instance, an anonymous member and a base's member say nothing"
- },
- "F9": {
-  "s": "done",
-  "why": "ctorvt1.cpp to ctorvt6.cpp; of the list's layouts h01230, h01450 and h01477 are clang's, h01335 is an empty virtual base's place (F7)"
- },
- "F7": {
-  "s": "done",
-  "why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
- },
- "F7c": {
-  "s": "done",
-  "why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
- },
- "F8": {
-  "s": "done",
-  "why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
- },
- "F4": {
-  "s": "done",
-  "why": "no hierarchy reaches them: 0.235's 1,818 and this round's 1,000 and 172; the refusals stay by name"
- },
- "F201": {
-  "s": "done",
-  "why": ""
- },
- "F202": {
-  "s": "done",
-  "why": ""
- },
- "F203": {
-  "s": "done",
-  "why": ""
- },
- "F204": {
-  "s": "done",
-  "why": ""
- },
- "F205": {
-  "s": "done",
-  "why": ""
- },
- "F206": {
-  "s": "done",
-  "why": ""
- },
- "F207": {
-  "s": "done",
-  "why": ""
- },
- "F208": {
-  "s": "done",
-  "why": ""
- },
- "F209": {
-  "s": "done",
-  "why": ""
- },
- "F210": {
-  "s": "done",
-  "why": ""
- },
- "F211": {
-  "s": "done",
-  "why": ""
- },
- "F28": {
-  "s": "done",
-  "why": "a class template's member and a parameter in a candidate's note still name the target alone (RULES.md, Not done)"
- }
+"F50": {
+"s": "done",
+"why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
+},
+"F50b": {
+"s": "done",
+"why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
+},
+"F70": {
+"s": "done",
+"why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
+},
+"F70b": {
+"s": "done",
+"why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
+},
+"F70c": {
+"s": "done",
+"why": "done; the fixtures enumalias1-6, cxarith1-5, same as clang 23"
+},
+"F12": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F12b": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F12c": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F12d": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F13": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F14": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F16": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F20": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F20b": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F57": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F57e": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F60": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F63": {
+"s": "done",
+"why": "done; fixtures cxfault, cxuninit, cxliteral, cxplain, cxlib, cxstatic, cxplace, cxvalue, cxfold, trapstr same as clang 23"
+},
+"F15": {
+"s": "stale",
+"why": "right in 1.6.195 already, by the triage's probe and this round's"
+},
+"F22": {
+"s": "stale",
+"why": "right in 1.6.195 already, by the triage's probe and this round's"
+},
+"F5": {
+"s": "stale",
+"why": "right in 1.6.195 already, by the triage's probe and this round's"
+},
+"F6": {
+"s": "stale",
+"why": "right in 1.6.195 already, by the triage's probe and this round's"
+},
+"F21b": {
+"s": "done",
+"why": "done; the four files same as clang 23; fixture constsign1"
+},
+"F33": {
+"s": "done",
+"why": "done; the fixtures candnote1-15, same as clang 23"
+},
+"F33b": {
+"s": "done",
+"why": "done; the fixtures candnote1-15, same as clang 23"
+},
+"F33c": {
+"s": "done",
+"why": "done; the fixtures candnote1-15, same as clang 23"
+},
+"F33d": {
+"s": "done",
+"why": "done; the fixtures candnote1-15, same as clang 23"
+},
+"F54": {
+"s": "done",
+"why": "done; the fixtures candnote1-15, same as clang 23"
+},
+"F75": {
+"s": "done",
+"why": "done; the fixtures commaop, convop, same as clang 23"
+},
+"F84": {
+"s": "done",
+"why": "done; the fixtures commaop, convop, same as clang 23"
+},
+"F84k": {
+"s": "done",
+"why": "done; the fixtures commaop, convop, same as clang 23"
+},
+"F77": {
+"s": "done",
+"why": "done; the fixtures lamcopy, deepcopy, same as clang 23"
+},
+"F77b": {
+"s": "done",
+"why": "done; the fixtures lamcopy, deepcopy, same as clang 23"
+},
+"F80": {
+"s": "done",
+"why": "done; the fixtures arrcap, lamdefault, same as clang 23"
+},
+"F85": {
+"s": "done",
+"why": "done; the fixtures arrcap, lamdefault, same as clang 23"
+},
+"F82": {
+"s": "done",
+"why": "done; the fixtures rangemake, same as clang 23"
+},
+"F52": {
+"s": "done",
+"why": "done; the fixtures classref, convinit, same as clang 23"
+},
+"F86": {
+"s": "done",
+"why": "done; the fixtures classref, convinit, same as clang 23"
+},
+"F94": {
+"s": "done",
+"why": "done; the fixtures classref, convinit, same as clang 23"
+},
+"F88": {
+"s": "done",
+"why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+},
+"F89": {
+"s": "done",
+"why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+},
+"F90": {
+"s": "done",
+"why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+},
+"F91": {
+"s": "done",
+"why": "done; the fixtures xvalmove, commaop3, same as clang 23"
+},
+"F93": {
+"s": "done",
+"why": "done; the fixtures memptrbase1, same as clang 23"
+},
+"F35": {
+"s": "done",
+"why": "done; the fixtures lamstatic, lamconst, same as clang 23"
+},
+"F36": {
+"s": "done",
+"why": "done; the fixtures lamstatic, lamconst, same as clang 23"
+},
+"F36b": {
+"s": "done",
+"why": "done; the fixtures lamstatic, lamconst, same as clang 23"
+},
+"F83": {
+"s": "done",
+"why": "done by area E (cpp_member_from/6); its reductions are the same as clang 23"
+},
+"F34": {
+"s": "done",
+"why": "done; the fixtures candnote4,5, refsite3, same as clang 23"
+},
+"F37": {
+"s": "done",
+"why": "done; the fixtures refsite, same as clang 23"
+},
+"F38": {
+"s": "done",
+"why": "done; the fixtures refsite, same as clang 23"
+},
+"F39": {
+"s": "done",
+"why": "done; the fixtures refsite, same as clang 23"
+},
+"F39b": {
+"s": "done",
+"why": "done; the fixtures refsite, same as clang 23"
+},
+"F41": {
+"s": "done",
+"why": "done; the fixtures reftemp, same as clang 23"
+},
+"F41b": {
+"s": "done",
+"why": "done; the fixtures reftemp, same as clang 23"
+},
+"F42": {
+"s": "done",
+"why": "done; the fixtures enumlist, same as clang 23"
+},
+"F42b": {
+"s": "done",
+"why": "done; the fixtures enumlist, same as clang 23"
+},
+"F42c": {
+"s": "done",
+"why": "the errors are clang 23's (enumlist1); clang's warning of the constant beside a narrowing error is said of no narrowing (area J's order of words)"
+},
+"F65": {
+"s": "done",
+"why": "basetwice1.cpp"
+},
+"F48": {
+"s": "done",
+"why": "basetwice2.cpp, basetwice3.cpp"
+},
+"F31": {
+"s": "stays",
+"why": "by design: the list is made afresh at each file's read, and the command of two inputs holds it"
+},
+"F78": {
+"s": "done",
+"why": "ambigconv1.cpp to ambigconv6.cpp"
+},
+"F32": {
+"s": "done",
+"why": "null0l1.cpp, null0l2.cpp"
+},
+"F44": {
+"s": "done",
+"why": "elide1.cpp to elide3.cpp"
+},
+"F40e": {
+"s": "done",
+"why": "ownbind1.cpp to ownbind3.cpp"
+},
+"F18": {
+"s": "done",
+"why": "autosure1.cpp"
+},
+"F19": {
+"s": "done",
+"why": "autosure1.cpp"
+},
+"F17": {
+"s": "done",
+"why": "done; the fixtures srctype1-10 same as clang 23; F17_toaddr differs by clang's spelling correction alone (did you mean ...), which is no typedef's name"
+},
+"F43": {
+"s": "done",
+"why": "anonenum1.cpp, anonenum2.cpp"
+},
+"F43b": {
+"s": "done",
+"why": "anonenum1.cpp"
+},
+"F43c": {
+"s": "done",
+"why": "anonenum1.cpp"
+},
+"F53": {
+"s": "done",
+"why": "unionval1.c, unionval2.cpp"
+},
+"F11": {
+"s": "done",
+"why": "libcopy2.cpp"
+},
+"F7b": {
+"s": "done",
+"why": "layempty1.cpp, layempty2.cpp"
+},
+"F47": {
+"s": "done",
+"why": "onebit1.c"
+},
+"F1": {
+"s": "done",
+"why": "libva1.cpp; a member that its header only declares, and a member template, keep the refusal by name"
+},
+"F23": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F23b": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F24": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F25": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F26": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F26b": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F28b": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F45": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F45b": {
+"s": "done",
+"why": "written1.cpp, written2.c (dr_wr_words/4); several statements of one line that fit the word and disagree keep the old words"
+},
+"F3": {
+"s": "done",
+"why": "constev1.cpp to constev7.cpp; a library format string over a run-time pointer (std::format_string<int> f(s)) still builds"
+},
+"F27": {
+"s": "done",
+"why": "typename1.cpp; the note of what asked a template's instance is F21b"
+},
+"F30": {
+"s": "done",
+"why": "written7.cpp; two statements of one line that disagree keep the old words"
+},
+"F40": {
+"s": "done",
+"why": "tupname1.cpp"
+},
+"F79": {
+"s": "done",
+"why": "unset1.cpp to unset3.cpp; the sequence word is area D's; a template's instance, an anonymous member and a base's member say nothing"
+},
+"F9": {
+"s": "done",
+"why": "ctorvt1.cpp to ctorvt6.cpp; of the list's layouts h01230, h01450 and h01477 are clang's, h01335 is an empty virtual base's place (F7)"
+},
+"F7": {
+"s": "done",
+"why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
+},
+"F7c": {
+"s": "done",
+"why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
+},
+"F8": {
+"s": "done",
+"why": "vblay1.cpp to vblay19.cpp; clang's record layouts over 858 random classes the same"
+},
+"F4": {
+"s": "done",
+"why": "no hierarchy reaches them: 0.235's 1,818 and this round's 1,000 and 172; the refusals stay by name"
+},
+"F201": {
+"s": "done",
+"why": ""
+},
+"F202": {
+"s": "done",
+"why": ""
+},
+"F203": {
+"s": "done",
+"why": ""
+},
+"F204": {
+"s": "done",
+"why": ""
+},
+"F205": {
+"s": "done",
+"why": ""
+},
+"F206": {
+"s": "done",
+"why": ""
+},
+"F207": {
+"s": "done",
+"why": ""
+},
+"F208": {
+"s": "done",
+"why": ""
+},
+"F209": {
+"s": "done",
+"why": ""
+},
+"F210": {
+"s": "done",
+"why": ""
+},
+"F211": {
+"s": "done",
+"why": ""
+},
+"F28": {
+"s": "done",
+"why": "a class template's member and a parameter in a candidate's note still name the target alone (RULES.md, Not done)"
+},
+"F213": {
+"s": "done",
+"why": ""
+}
 }

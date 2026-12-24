@@ -119,6 +119,17 @@ with an own array held by value`. All in 1.6.212 too, but the range-for, which i
 *Templates.* Function, class and alias templates over an instance in namespaces, partial specializations, and a member function that nothing uses, which refused the
 program where its body did not compile over the arguments.
 
+*Types by their paths.* `vector<n::P>` from outside n was `in the expansion of macro 'vector': expected a text, got scoped([n],'P')`, and `vector<P>` in n would have been
+another instance than `vector<n::P>`: the argument is written with its whole path first, and the instance is `vector_n__P`. `a::mk(7)` beside b's `mk`, and
+`nr::w` beside nq's `w`, had the last declared one's type in the reader's table of names. Two class templates of one name in two namespaces were refused by name
+in this round's first form; the first two fixtures put into one file met it at once, so that each has a key of its own now.
+
+*A fault of plain C++ behind it.* `typedef struct nd { int k; n::P val; } nd;` and any use of `val`: `no member named 'val' in 'nd'`, in 1.6.212 too, with no ccllib in the
+file. The typedef's struct kept the member's type as it was written.
+
+*A program's own tool.* scratch/I/z/tw.sh rewrites a ccllib program to its twin over std:: by a header of shims and four sed rules and compares the two outputs; thirty-odd
+programs went through it. It is what found the faults with no word above; a fixture's .expect was written from cicilang's output only where the twin's was the same.
+
 **Found and left to their areas.** Area F: a nested class's bare name as a data member's type in a class derived from its owner, `class T { public: struct H { int v; }; }; struct U : T { H k; };`, is
 `field has incomplete type 'H'` in 1.6.212 and on the trunk, where clang++ builds it. On the trunk, not area I's: test/c/group207/R/hdrbody.c under -Wall says `unused variable` twice where
 clang says none after a body's error (from area K's 83c94b10); test/c/run/libredefok.c says `function '__bswap_16' has internal linkage but is not defined`, test/c/folds.c lost the

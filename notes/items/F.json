@@ -1758,5 +1758,17 @@
   "code": "ccl_cpp_init.pl cpp_set_notes/3 (cpp_c_decl/3 gives the header's), cpp_set_misfit/3's ir_type_aka",
   "cluster": "sets",
   "note": "Probe python3 pr.py TREE items/F/F213.cpp"
+ },
+ {
+  "id": "F214",
+  "line": 0,
+  "title": "the old fixtures of test/cpp whose notes are half clang's since 1.6.214: a set's second candidate note is lost where the first is said (adltie, usingtie, va_ambiguous, va_few_qualified), 'declared here' notes of a template's instance (constthis_tmpl*, tmplconst_local, tmplconst_param, delspec, valueinit_template), a default argument's 'passing argument to parameter' at the declaration's line where clang names the definition's (refbind_ctordefarg, refbind_memberdefarg, refbind_memberdefargdecl) and twice (defpart_bracemember), aggmember_none's omitted initializer, dmitemp_member's local class by its inner name 'W.local_1_oizeo3', complit_static's second word",
+  "state": "confirmed",
+  "cls": "words",
+  "effort": "M",
+  "files": [],
+  "code": "the notes' writers: grep 'candidate function' and 'declared here' in ccl_cpp_overload.pl, ccl_cpp_expr.pl",
+  "cluster": "notes",
+  "note": "items/F/F214.log has each file's difference (- clang, + cicilang) over the merged trunk; probe: python3 pr.py TREE test/cpp/adltie.cpp ... The rule: a note that clang says beside the ones that we say, not one alone; the fixtures over 'own' and the constant evaluation's are not of it. Do adltie, va_ambiguous, constthis_*, tmplconst_*, refbind_* and dmitemp_member first"
  }
 ]

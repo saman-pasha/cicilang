@@ -475,4 +475,7 @@ COPIES = [
  ('C559', 'library/ccl_ir.pl', 'ir_inc_node(va_arg(_, T), W) :- ir_inc_type(T, N), !,', 'ir_inc_node(va_arg(_, T), W) :- fail, ir_inc_type(T, N), !,', ['vafault1.c'], '... of an incomplete type'),
  ('C560', 'library/ccl_ir.pl', '( ir_str_arr_text(A, SA) -> true ; ir_type_text(TA0, SA) ),', 'ir_type_text(TA0, SA),', ['ovlstr1.c'], "a string literal in an overload's note"),
  ('C561', 'library/ccl_syntax.pl', "ccl_here(CF, _), ccl_refuse_on(CF, L, ['\\'__builtin_choose_expr\\' requires a constant expression']), X = A },", "ccl_refuse_line(L, ['\\'__builtin_choose_expr\\' requires a constant expression']), X = A },", ['btargs2.c'], '__builtin_choose_expr over no constant'),
+ ('C562', 'library/ccl_cpp_template.pl', '( NC =:= 1, \\+ cpp_instance_clash(F, TPs, B) -> FN = F ;', '( NC =:= 1 -> FN = F ;', ['ovltmpl1.cpp', 'ovltmpl2.cpp'], "a template's instance beside an overload of its name"),
+ ('C563', 'library/ccl_cpp_expr.pl', '( ccl_is_arith(T) ; T = ptr(_, _) ; T = memptr(_, _, _) ; T = base(_, [enum(_, _)]) ; T = base(_, [enum_class(_, _)]) ), \\+ cpp_binds_rvalue(T),', '\\+ cpp_record_type(T), \\+ T = fn(_, _, _), \\+ cpp_binds_rvalue(T),', ['tmplref1.cpp'], "a reference to a template's instance is no scalar's"),
+ ('C564', 'library/ccl_cpp_expr.pl', 'cpp_lref_target(T0, T) :- cpp_type_or_self(T0, T1), ccl_resolve_type(T1, T),', 'cpp_lref_target(T0, T) :- T1 = T0, ccl_resolve_type(T1, T),', ['tmplref1.cpp'], '... the instance asked'),
 ]
