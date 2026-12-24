@@ -11844,6 +11844,20 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   length of a text of 40 characters, Newton's steps -- was no constant, and one in a conditional was tried again at each level, a build with no end. Past the limit the whole evaluation is at
   fault, `constexpr evaluation exceeded maximum depth of 512 calls`, and a backtrace of more than ten calls has the first five and the last (`cpp_eval_ten_frames/2`). The library's own
   stays at 32. The lists' topic `constdepth`. (1.6.214)
+- A DIRECT INITIALIZATION TAKES THE VALUE'S EXPLICIT CONVERSION FUNCTIONS, WHATEVER IS INITIALIZED ([over.match.conv]/1.1, [over.match.copy]/1.2; 1.6.214; `cpp_value_from/4`, `cpp_member_value/4`,
+  `cpp_direct_value/5`, `cpp_conv_by_any_/3`): a member's `: i(s)` and `int i{s};`, `new int(s)`, a global's and a static's `int g(s)`, a plain struct's and a class's `P p(c)` and `static_cast<P>(c)`,
+  through a conversion function template too, `template <class U> explicit operator W<U>() const` -- each was `no viable conversion`, `assigning to 'int' from incompatible type 'S'`,
+  or `no matching constructor`. A copy initialization takes none and notes each that gives the target, `explicit conversion function is not a candidate`; an assignment to a scalar has no note.
+  The lists' topic `convexpl`. (1.6.214)
+- AN EXPLICIT CONVERSION FUNCTION GIVES ITS OWN TYPE ALONE ([over.match.conv]/1.1; 1.6.214; `cpp_conv_explicit_other/4`): `long l(s);`, `double f{s};`, `bool e(s);` and `static_cast<long>(s)` over
+  `explicit operator int() const` built; a pointer's own type may gain a qualifier. `if (s)`, `s ? a : b` and `static_assert(s)` over it are `value of type 'S' is not contextually convertible to 'bool'`
+  (`cpp_conv_any/2`): the condition was the object's bytes. The lists' topic `convexpl`. (1.6.214)
+- A SWITCH OVER A CLASS'S VALUE TAKES THE ONE INTEGRAL OR ENUMERATION TYPE THAT ITS CONVERSION FUNCTIONS GIVE ([conv]/5; 1.6.214; `cpp_switch_value/4`): of two it is `multiple conversions from switch
+  condition type 'U' to an integral or enumeration type`, where the first declared served with no word, and of an explicit one alone `switch condition type 'X' requires explicit conversion to 'E'`,
+  with the functions' notes. `new int[s]` of a value that nothing converts is `converting 'S' to incompatible type '__size_t'` (`cpp_new_count/3`), and `a[s]` `no viable overloaded operator[]`
+  (`cpp_index_no_int/3`). The lists' topic `convexpl`. (1.6.214)
+- TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
+  `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`
   was refused as a write of the outer closure's n. A write of a capture by copy has clang++'s words, `cannot assign to a variable captured by copy in a non-mutable lambda`, of a member or an
   element of one `read-only variable is not assignable`; and one whose value a generic lambda's own parameter gives is the instance's to say (`cpp_lambda_dep_writes/5`), none where nothing
