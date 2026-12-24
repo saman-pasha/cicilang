@@ -3963,7 +3963,7 @@ dr_stmt_end_word(W) :- functor(W, N, _), memberchk(N, [unused_cmp, unused_voidpt
 %% directive's line came before it. The end is the first token past the expression: the `;', an init-declarator's `,', the `)'
 %% of a condition, which a statement follows, and the line's own place where the expression ends on it
 dr_full_expr_word(W) :- ( W = noted(W1, _) ; W = pc(W1, _) ; W = mb(_, W1) ; W = ca_done(W1) ; W = bfi(W1) ), !, dr_full_expr_word(W1).
-dr_full_expr_word(W) :- functor(W, N, _), memberchk(N, [lit_conv, const_conv, bitfield_trunc, bitfield_one, ptr_bool]), !.
+dr_full_expr_word(W) :- functor(W, N, _), memberchk(N, [null_conv, lit_conv, const_conv, bitfield_trunc, bitfield_one, ptr_bool]), !.
 dr_full_expr_key(F, P, L, K) :- dr_tok_file(P, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
     ( Run = [tok(kw, W, _)|_], memberchk(W, [int, char, short, long, unsigned, signed, float, double, '_Bool', bool, const, static, struct, union, enum, volatile, register, auto]) -> De = yes ; Run = [tok(kw, W1, _)|_], memberchk(W1, [if, while, switch]) -> De = cond ; De = no ),
     dr_full_expr_end(Run, 0, De, Le), Le > L, dr_pos_key(F, P, Le, K).
@@ -4632,6 +4632,10 @@ dr_value_place(F, L, Mode, V, LT) :- dr_vp_slots(F, L, Mode, Sls), dr_value_num(
 %% ... an operand of an operator, which an integer beside a floating one is (ir_int_fp_operands/5)
 dr_operand_place(F, L, V, LT) :- dr_vp_tokens(F, L, Xs), dr_value_num(V, V0), findall(LT1, ( dr_op_all(Xs, [], none, o(_, _, A, B)), ( S = A ; S = B ), dr_vp_value(S, arms, X), dr_vp_same(X, V0), dr_vp_loc(S, arms, LT1) ), LTs), dr_vl_next(F, L, od(V), K), nth1(K, LTs, LT).
 dr_vp_same(X, V) :- number(X), number(V), X =:= V.
+%% ... the place that a NULL's conversion is held to: a declared object's name, else the token before it
+dr_null_at(tok(p, '=', _), Pre, LP) :- append(_, [T, tok(id, _, LP0)], Pre), ( T = tok(kw, _, _) ; T = tok(id, _, _) ; T = tok(p, P, _), memberchk(P, ['*', '&', ',']) ), !, LP = LP0.
+dr_null_at(tok(_, _, LP), _, LP).
+dr_line_macros(LT, Ms) :- dr_line_norm(LT, T), dr_line_levels(T, Ls), findall(K-M, ( member(X, Ls), arg(1, X, K), arg(2, X, M) ), Ms).
 %% the statement's slots, kept for its other words: sl(Key, Value, LineTerm), the Key the order of the words -- a token's place
 %% in each group that holds it, a list's elements counted down
 dr_vp_slots(F, L, Mode, Sls) :- nb_current('$dr_vp', m(F0, L0, M0, S0)), F0 == F, L0 == L, M0 == Mode, !, Sls = S0.
@@ -4729,7 +4733,12 @@ dr_vp_spelled(Sl, q(V, said)) :- dr_norm_toks(Sl, Sl1), dr_vp_number(Sl1, V).
 %% ... the mode of a word: a null pointer's takes the parentheses for its place, a conversion's the arms of a conditional, each a
 %% value; a bit-field's word is its item's (dr_item_other/4)
 dr_vp_word(null_expr(_), null, 0) :- !.
+dr_vp_word(null_conv(K, _), null, K) :- !.
 dr_vp_word(W, arms, V) :- functor(W, F, _), memberchk(F, [const_conv, lit_conv, int_fp_conv]), dr_valued(W, V).
+dr_word_place(null_conv(K, _), F, L, L1, Ns) :- !, dr_vp_tokens(F, L, Xs), findall(LT-LP, ( append(Pre, [T0, tok(_, N, LT)|_], Xs), ( K == nullptr -> N == nullptr ; N == '__null' ), dr_null_at(T0, Pre, LP) ), Ps0), Ps0 \== [],
+    ( K == 'NULL', catch(dr_vp_slots(F, L, arms, Sls), _, fail), findall(Key-(LT1-LP1), ( member(sl(Key, _, Pl), Sls), ( Pl = at(LT1, _) -> true ; LT1 = Pl ), memberchk(LT1-LP1, Ps0) ), Ks), length(Ks, N1), length(Ps0, N1) -> sort(Ks, Ks1), findall(P1, member(_-P1, Ks1), Ps) ; Ps = Ps0 ),
+    dr_vl_next(F, L, nullc(K), I), ( nth1(I, Ps, LT0-LP0) -> true ; last(Ps, LT0-LP0) ), ( LT0 = b(U, 'NULL', _) -> true ; U = LT0 ),
+    ( integer(U) -> L1 = U, Ns = [] ; dr_line_macros(U, Ms), dr_line_macros(LP0, Ms) -> dr_line_file(U, L1), dr_arg_notes(U, plain, Ns) ; L1 = none, Ns = [] ).   % a NULL that another macro's body writes says none, where the converted place is not of the same body
 dr_word_place(W, F, L, L1, Ns) :- dr_vp_word(W, Mode, V), ( W = const_conv(_, _, _, _, now), catch(dr_same_width_quiet(F, L, V), _, fail) -> L1 = none, Ns = [] ; dr_word_place_(W, Mode, V, F, L, L1, Ns) ).
 dr_word_place_(W, Mode, V, F, L, L1, Ns) :- ( dr_value_place(F, L, Mode, V, Pl) -> true ; W = int_fp_conv(_, _, _, _), dr_operand_place(F, L, V, Pl) ), ( Pl = at(LT, LN) -> dr_line_file(LT, L1), dr_line_notes_(LN, Ns) ; dr_line_file(Pl, L1), dr_line_notes(Pl, Ns) ).
 %% THE PLACE OF A WORD THAT A BINARY OPERATOR SAYS (1.6.196; clang's caret of a shift's, a division's, an overflow's and a
@@ -4752,6 +4761,8 @@ dr_op_word(bool_cmp(K, _, _), rc(K)).
 dr_op_word(self_cmp(_), sc).
 dr_op_word(null_cmp(_, N, _, _), nc(N)).
 dr_op_word(str_cmp, st).
+dr_op_word(null_arith, na).
+dr_op_word(null_compare(_, _), nn).
 dr_op_word(ptr_distinct(_, _), only).
 dr_op_word(ptr_int_cmp(_, _, _), only).
 dr_op_word(enum_cmp(_, _), only).
@@ -4766,6 +4777,7 @@ dr_op_place(excess_at(_, d(Shape, X), Rn), F, L, at(L1, Ns)) :- !, dr_vp_tokens(
 dr_op_place(W, F, L, R) :- dr_op_word(W, Key), dr_vp_tokens(F, L, Xs), findall(o(LT, A, B), ( dr_op_all(Xs, [], none, o(X, LT, A, B)), dr_op_fits(Key, X, A, B) ), Os), Os \== [], length(Os, N),
     ( Key == only -> N =:= 1, K = 1 ; dr_vl_next(F, L, opw(Key), K), K =< N ), nth1(K, Os, o(LT0, A0, B0)), dr_op_answer(Key, LT0, A0, B0, R), !.
 dr_op_answer(lc(_), LT, _, _, drop) :- \+ integer(LT), !.
+dr_op_answer(lc(_), _, _, B, drop) :- ccl_lang(cpp), \+ ( member(tok(_, _, LB), B), integer(LB) ), dr_op_const(B, V), ( V =:= 0 ; V =:= 1 ), !.   % C++'s constant of a macro: `a || NULL', `a && ONE' (1.6.214; clang asks the operand's place)
 dr_op_answer(sc, _, [tok(_, _, LA)|_], _, drop) :- \+ integer(LA), !.
 dr_op_answer(nc(N), LT, A, B, R) :- !, ( dr_op_names(A, N) -> A = [tok(_, _, LA)|_] ; B = [tok(_, _, LA)|_] ),
     ( LA = b(_, _, _) -> R = drop ; dr_line_file(LA, L1), ( LA = a(_, M, BL), LT = a(_, M, BL) -> dr_arg_notes(LA, plain, Ns) ; dr_line_notes(LA, Ns) ), R = at(L1, Ns) ).
@@ -4780,9 +4792,12 @@ dr_op_fits(rc(K), X, A, B) :- dr_op_cmp(X), dr_value_num(K, K0), ( dr_op_const(B
 dr_op_fits(sc, X, A, B) :- dr_op_cmp(X), dr_op_same(A, B).
 dr_op_fits(nc(N), X, A, B) :- memberchk(X, ['==', '!=']), ( dr_op_names(A, N), dr_op_null(B) ; dr_op_names(B, N), dr_op_null(A) ), !.
 dr_op_fits(st, X, A, B) :- dr_op_cmp(X), ( member(tok(K, _, _), A) ; member(tok(K, _, _), B) ), memberchk(K, [str, wstr, u8str, u16str, u32str]), !.
+dr_op_fits(na, X, A, B) :- memberchk(X, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']), ( dr_op_gnull(A) ; dr_op_gnull(B) ), !.
+dr_op_fits(nn, X, A, B) :- dr_op_cmp(X), ( dr_op_gnull(A) ; dr_op_gnull(B) ), !.
 dr_op_fits(only, X, _, _) :- dr_op_cmp(X).
 dr_op_fits(zc, X, A, B) :- dr_op_cmp(X), ( A = [tok(chr, 0, _)] ; B = [tok(chr, 0, _)] ), !.
 dr_op_fits(lc(Op), X, _, B) :- X == Op, dr_op_const(B, _).
+dr_op_gnull(Ts0) :- dr_vp_bare(Ts0, [tok(id, '__null', _)]).
 dr_op_shift(X) :- memberchk(X, ['<<', '>>', '<<=', '>>=']).
 dr_op_cmp(X) :- memberchk(X, ['==', '!=', '<', '>', '<=', '>=']).
 dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), ( dr_split_top(Ts, ',', Ps), Ps = [_, _|_] -> last(Ps, R), dr_op_const(R, V) ; dr_vp_number(Ts, V), integer(V) ).   % a comma's value is its right operand's, `3 && (4, 5)' (1.6.196)
@@ -7385,6 +7400,9 @@ dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, ato
 dr_warn_words(paren_eq(_, _), 'equality comparison with extraneous parentheses', ' [-Wparentheses-equality]') :- !.   % 1.6.196, ir_cond_word/3
 dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> M = 'range-based for loop has empty body' ; memberchk(K, [for, while]) -> atomic_list_concat([K, ' loop has empty body'], M) ; atomic_list_concat([K, ' statement has empty body'], M) ).   % 1.6.107
 dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
+dr_warn_words(null_conv(K, B), M, ' [-Wnull-conversion]') :- !, atomic_list_concat(['implicit conversion of ', K, ' constant to \'', B, '\''], M).   % (1.6.214, ir_null_conv_word/3)
+dr_warn_words(null_arith, 'use of NULL in arithmetic operation', ' [-Wnull-arithmetic]') :- !.
+dr_warn_words(null_compare(Sd, A), M, ' [-Wnull-arithmetic]') :- !, ( Sd == left -> Ps = ['(NULL and \'', A, '\')'] ; Ps = ['(\'', A, '\' and NULL)'] ), atomic_list_concat(['comparison between NULL and non-pointer '|Ps], M).
 dr_warn_words(null_expr(B), M, ' [-Wnon-literal-null-conversion]') :- !, atomic_list_concat(['expression which evaluates to zero treated as a null pointer constant of type \'', B, '\''], M).   % (1.6.196, ir_null_expr/3)
 dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, ( Site == assigning, memberchk(K, [address, address_nested]) -> Ps = ['assigning ''', A, ''' to ''', B, ''''] ; dr_int_conv_site(Site, A, B, Ps) ), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
 %% ... a base's name as a class of the same scope writes it, `E' in e4::X

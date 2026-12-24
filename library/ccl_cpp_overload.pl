@@ -669,8 +669,7 @@ cpp_arg_fit(PT0, A, S) :- cpp_param_ref(PT0, PT), cpp_arg_fit_(PT, A, S).
 cpp_nullptr_param(base(_, [typedef(nullptr_t)])).
 cpp_nullptr_param(base(_, [typedef(scoped(_, nullptr_t))])).
 cpp_nullptr_param(base(_, [nullptr_t])).   % ... and the type resolved, a template parameter bound to it (0.206)
-cpp_null_constant(nullptr).
-cpp_null_constant(int(0)).
+cpp_null_constant(E) :- ( E == nullptr -> true ; ccl_null_constant(E) ).   % `0L' and `__null' too (1.6.214): `g(0L)' of `int g(int *)' was `no matching function'
 %% A NULL POINTER VALUE AS AN ARGUMENT: a null pointer constant, or a value of `std::nullptr_t' (0.206; [conv.ptr]/1: a prvalue of
 %% the type is one, and an lvalue converts to it) -- `std::nullptr_t n; f(n)' took no `f(std::nullptr_t)'
 cpp_null_arg(A) :- cpp_null_constant(A), !.
