@@ -456,3 +456,7 @@ tmpl-order|r|partorder1.cpp|-w
 tmpl-order|w|tmpltie2.cpp|
 tmpl-order|w|optie1.cpp|
 tmpl-order|r|partorder2.cpp|-w
+ns-scope|r|nsscope10.cpp|-w
+ns-scope|r|nsscope11.cpp|-w
+ns-scope|r|nsscope12.cpp|-w
+nest-deep|r|nestdeep1.cpp|-w

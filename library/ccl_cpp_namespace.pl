@@ -526,11 +526,16 @@ cpp_qualify_body(_, _, I, I).
 %% the name wins, the outermost (bare) one included. cpp_ns_key then finds the key by the path's suffixes, longest
 %% first. Only a collided name is looked at; anything else keeps the qualifier as written.
 cpp_qualify_paths(T, _, _, T) :- \+ compound(T), !.
+cpp_qualify_paths(scoped(P, X), NP, Qs, scoped([S1|P1], X1)) :- is_list(P), append(Pre, [S|P0], P), Pre = [_|_], Pre \== [global], ( S = tmpl(N, As) -> true ; atom(S), N = S ), cpp_path_key(Pre, N, NP, Qs, K), !,   % A PATH THROUGH A CLASS OF A NAMESPACE (1.6.214)
+    ( S = tmpl(_, _) -> cpp_qualify_paths_l(As, NP, Qs, Bs), S1 = tmpl(K, Bs) ; S1 = K ), cpp_qualify_paths_l(P0, NP, Qs, P1), cpp_qualify_paths(X, NP, Qs, X1).
 cpp_qualify_paths(scoped(P, X), NP, Qs, scoped(P1, X1)) :- !, cpp_qualify_paths(X, NP, Qs, X1),
     ( cpp_scoped_last(X, N), cpp_abs_ns_path(P, N, NP, Qs, P2) -> P1 = P2 ; P1 = P ).
 cpp_qualify_paths(T, NP, Qs, T2) :- T =.. [F|As], cpp_qualify_paths_l(As, NP, Qs, As1), T2 =.. [F|As1].
 cpp_qualify_paths_l([], _, _, []).
 cpp_qualify_paths_l([A|As], NP, Qs, [A1|As1]) :- cpp_qualify_paths(A, NP, Qs, A1), cpp_qualify_paths_l(As, NP, Qs, As1).
+%% ... the key of the class N that a path's namespaces have: `core::Tr<int>::id()', `typename core::Tr<T>::Ty' and `core::Cl::E' beside another Tr and Cl of the file were
+%% the file's, with no word, since a path's last name alone was looked for in its namespace
+cpp_path_key(Pre, N, NP, Qs, K) :- forall(member(S, Pre), atom(S)), ( cpp_abs_ns_path(Pre, N, NP, Qs, Cand) -> true ; findall(C, ( member(q(_, N, C), Qs), append(_, Pre, C) ), [Cand]) ), memberchk(q(Ns, N, Cand), Qs), Ns \== bare, atomic_list_concat([Ns, '.', N], K).
 cpp_scoped_last(N, N) :- atom(N), !.
 cpp_scoped_last(tmpl(N, _), N) :- atom(N).
 cpp_abs_ns_path([global|P], N, _, Qs, Cand) :- !, forall(member(S, P), atom(S)), ( P \== [], memberchk(q(_, N, P), Qs) -> Cand = P ; cpp_anon_in(P, N, Qs, Cand) ).
@@ -549,6 +554,7 @@ cpp_ns_canon_([S|Ss], Pre, C) :- append(Pre, [S], P1), ( '$cpp_inline_ns'(P1) ->
 cpp_anon_in(P, N, Qs, Cand) :- cpp_named_segs(P, Nm), member(q(_, N, Cand), Qs), cpp_anon_ns_path(Cand), cpp_named_segs(Cand, Nm), !.
 cpp_named_segs(P, Nm) :- findall(S, ( member(S, P), \+ cpp_anon_seg(S) ), Nm).
 cpp_rename_names(T, _, T) :- \+ compound(T), !.
+cpp_rename_names(tparam(template, P, D), Map, tparam(template, P, K)) :- atom(D), memberchk(D-K, Map), !.   % a template parameter's default template (1.6.214)
 cpp_rename_names(scoped([S0|P], X), Map, scoped([S|P], X)) :- cpp_rename_qualifier(S0, Map, S), !.   % THE FIRST SEGMENT of a qualified name is looked up in the item's own scope ([basic.lookup.qual]/1): `__base::__visit_alt(...)' inside `namespace visitation' is visitation's class
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- memberchk('$deep'-yes, Map), !, cpp_rename_path(P, Map, P1), cpp_rename_last(X, Map, X1).   % a LOCAL CLASS's name (0.121) is renamed in the template arguments of a qualified name too: `std::vector<P>' (cpp_stmts)
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- is_list(P), cpp_anon_map(Map, AMap), AMap \== [], !, cpp_rename_path(P, AMap, P1), cpp_rename_last(X, AMap, X1).   % ... and an UNNAMED NAMESPACE's name (1.6.165): it is keyed by its path with no bare entry (cpp_anon_quals/3), so no later read finds it -- `T<X>::get()' and `T<&an>::get()' over an unnamed namespace's class and object made an instance over the bare name, `variable has incomplete type 'X'' and `use of undeclared identifier 'an''
@@ -571,9 +577,10 @@ cpp_rename_names(T, Map, T2) :- T =.. [F|As], cpp_rename_list(As, Map, As1), T2 
 %% member v, in a namespace with a v beside another scope's, read the namespace's, and `int M::m() { return v; }' too, with no word
 cpp_rename_class_names(T, Map, Cs) :- nb_current('$cpp_nsrw_at', at(NP)), !,
     (   T = class(_, _, Bs, _), is_list(Bs), Bs \== [] -> ( memberchk('$tps'-Ps, Map) -> true ; Ps = [] ), cpp_ns_bases(Bs, Ps, Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
-    ;   ( T = function(_, _, _, scoped(P, _), _, _, _) -> true ; T = ctor_def(_, C, _, _, _, _), P = [C] ; T = dtor_def(_, C, _, _), P = [C] ) -> findall(N, ( member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N) ), Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
+    ;   ( T = function(_, _, _, scoped(P, _), _, _, _) -> true ; T = ctor_def(_, C, _, _, _, _), cpp_def_path(C, P) ; T = dtor_def(_, C, _, _), cpp_def_path(C, P) ) -> findall(N, ( member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N) ), Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
     ;   Cs = [] ).
 cpp_rename_class_names(_, _, []).
+cpp_def_path(C, P) :- ( C = scoped(Fr, N) -> append(Fr, [N], P) ; P = [C] ).
 %% ... each class of the program's namespaces with its members' names and the names of its bases, '$cpp_ns_cls'(Name, NsPath, Names, Bases)
 cpp_ns_classes_note(Flat) :- cpp_reset('$cpp_ns_cls'/4), forall(( member(in(P, I), Flat), P \== c, cpp_ns_named_path(P, NP) ), cpp_ns_class_note(I, [], NP)).
 cpp_ns_class_note(template(_, TPs, I), Ps0, NP) :- is_list(TPs), !, findall(P, member(tparam(_, P, _), TPs), Ps1), append(Ps1, Ps0, Ps), cpp_ns_class_note(I, Ps, NP).

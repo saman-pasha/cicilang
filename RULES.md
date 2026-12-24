@@ -9446,6 +9446,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ::v;` in o gave o's too, with no word. A name that the using brings bare is `$bare.N` until the namespace's own names
   are written. A using-declaration in an inner block hides the outer block's (`cpp_hid_declares/2`). Fixtures
   `nsscope1.cpp`, `nsscope2.cpp`, `nsscope5.cpp`. (1.6.214)
+- A PATH THROUGH A NAMESPACE'S CLASS NAMES THAT CLASS (1.6.214; [basic.lookup.qual]/1; `cpp_qualify_paths/4`,
+  `cpp_path_key/5`): `core::Tr<int>::id()`, `typename core::Tr<T>::Ty`, `core::Cl::E` and `app::core::Tr<char>::k`
+  beside another Tr and Cl of the file were the file's, with no word: a path's last name alone was looked for in its
+  namespace, and `Tr` stood bare in the middle. The class's name in the path is its key now. A template parameter's
+  default template, `template <class> class P = Pol` in a namespace that has a Pol of its own, is the namespace's.
+  Fixtures `nsscope10.cpp` to `nsscope12.cpp`. (1.6.214)
 - A MEMBER'S BOUND THAT NAMES A TEMPLATE'S PARAMETER IS NO VARIABLE'S (1.6.214; `ccl_mf_vla_bound/1`): `int total = 7;
   template <class T, int total = 4> struct P { T a[total]; };` was refused in every version, `fields must have a
   constant size`, the file's object taken for the parameter. Fixture `tparamhide1.cpp`. (1.6.214)
@@ -12972,6 +12978,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ARGUMENTS IN A SYMBOL (`cpp_class_scope_/3`): `Out::In<int>::h` and `Out::Jn<int>::h` were both `_ZN3Out3int1hEv`, by
   the last word of the instance's own name, two functions of one symbol. Fixtures `membertmpl1.cpp`, `membertmpl2.cpp`,
   `friendset2.cpp`. (1.6.214)
+- A NESTED CLASS'S MEMBERS DEFINED OUT OF THEIR CLASS TEMPLATE, AT ANY DEPTH (1.6.214; [class.nest]/2;
+  `cpp_mdef_deep/4`, `cpp_nest_wrap/3`, `cpp_nested_defs/6`): `template <class T> A<T>::B::C::C() : y(2) {}`, a
+  destructor, a method, a conversion and a static data member's `int A<T>::B::C::s = 7;` are kept by the template's name
+  under their whole path, `in_nested(B, in_nested(C, M))`, and each level takes its own as the instance is made. One
+  level was taken, and no static member: a second level was an undefined symbol at the link. Fixture `nestdeep1.cpp`.
+  (1.6.214)
 - A MEMBER TEMPLATE of a PLAIN class defined out of it (`template <class F> T::T(F f, int x) : v(f(x)) {}`, 0.117) is
   kept as a member template of the class (`cpp_register_` on a `template` item whose member `cpp_mdef_item/4` names with
   no pattern: `cpp_mdef_put/4`, then `cpp_refresh_mts/1`): the declaration, registered with the class and bodyless

@@ -769,12 +769,17 @@ cpp_mdef_item(declaration(_, _, _, [var(scoped(Path, N), T, Init)]), C, Pat, sta
 %% _CharT, _Traits>::sentry::sentry(basic_ostream &)': kept by the enclosing class's name under the key
 %% nested_member(sentry, ...), bound by its template-id's pattern as any member's is, and merged into the nested
 %% class's own members when the instance's are (cpp_nested_defs) -- so the nested class registers with its bodies.
-cpp_mdef_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), C, Pat, in_nested(N, method(L, Qs, Ret, M, Ps, V, Body))) :-
-    Body \== none, append(Front, [N], Path), atom(N), ccl_last(Front, tmpl(C, Pat)), cpp_mdef_name(M), cpp_sto_quals(Sto, Qs), !.
+%% ... AT ANY DEPTH, A STATIC DATA MEMBER AMONG THEM (1.6.214; [class.nest]/2): `template <class T> A<T>::B::C::C() : y(2) {}' and `int A<T>::B::s = 7;' reached no
+%% instance, an undefined symbol at the link, or a zero with no word
+cpp_mdef_item(function(L, Sto, Ret, scoped(Path, M), Ps, V, Body), C, Pat, W) :-
+    Body \== none, cpp_mdef_deep(Path, C, Pat, Ns), cpp_mdef_name(M), cpp_sto_quals(Sto, Qs), cpp_nest_wrap(Ns, method(L, Qs, Ret, M, Ps, V, Body), W), !.
+cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, W) :- atom(N), Body \== none, cpp_mdef_deep(Path, C, Pat, Ns), !, cpp_take_pattern(Qs0, _, Qs), append(Ns, [N], Ns1), cpp_nest_wrap(Ns1, ctor(L, Qs, Ps, Inits, Body), W).
+cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, W) :- atom(N), Body \== none, cpp_mdef_deep(Path, C, Pat, Ns), !, cpp_take_pattern(Qs0, _, Qs), append(Ns, [N], Ns1), cpp_nest_wrap(Ns1, dtor(L, Qs, Body), W).
+cpp_mdef_item(declaration(_, _, _, [var(scoped(Path, N), T, Init)]), C, Pat, W) :- atom(N), \+ T = fn(_, _, _), nb_getval('$cpp_in_lib', no), cpp_mdef_deep(Path, C, Pat, Ns), !, cpp_nest_wrap(Ns, static_def(N, Init), W).
 cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, ctor(L, Qs, Ps, Inits, Body)) :- atom(N), Body \== none, memberchk(pattern(_), Qs0), cpp_mdef_nested_of(Path, N, C), !, cpp_take_pattern(Qs0, Pat, Qs).   % (1.6.214)
 cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, dtor(L, Qs, Body)) :- atom(N), Body \== none, memberchk(pattern(_), Qs0), cpp_mdef_nested_of(Path, N, C), !, cpp_take_pattern(Qs0, Pat, Qs).
-cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, in_nested(N, ctor(L, Qs, Ps, Inits, Body))) :- atom(N), Body \== none, cpp_mdef_class(Path, C, Pat), cpp_take_pattern(Qs0, _, Qs).
-cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, in_nested(N, dtor(L, Qs, Body))) :- atom(N), Body \== none, cpp_mdef_class(Path, C, Pat), cpp_take_pattern(Qs0, _, Qs).
+cpp_mdef_item(ctor_def(L, scoped(Path, N), Qs0, Ps, Inits, Body), C, Pat, in_nested(N, ctor(L, Qs, Ps, Inits, Body))) :- atom(N), Body \== none, \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat), cpp_take_pattern(Qs0, _, Qs).
+cpp_mdef_item(dtor_def(L, scoped(Path, N), Qs0, Body), C, Pat, in_nested(N, dtor(L, Qs, Body))) :- atom(N), Body \== none, \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat), cpp_take_pattern(Qs0, _, Qs).
 cpp_mdef_item(ctor_def(L, C, Qs0, Ps, Inits, Body), C, Pat, ctor(L, Qs, Ps, Inits, Body)) :- atom(C), Body \== none, cpp_take_pattern(Qs0, Pat, Qs).
 cpp_mdef_item(dtor_def(L, C, Qs0, Body), C, Pat, dtor(L, Qs, Body)) :- atom(C), Body \== none, cpp_take_pattern(Qs0, Pat, Qs).
 %% ... AND A NESTED CLASS DEFINED OUT OF ITS CLASS TEMPLATE: `template <class _CharT, class _Traits> class
@@ -805,7 +810,10 @@ cpp_mdef_class(Path, C, Pat) :- ccl_last(Path, S), ( S = tmpl(C, Pat) -> true ; 
 %% A PATH THAT NAMES A NESTED CLASS OF A CLASS TEMPLATE'S, `A<T>::B' (1.6.102): a member defined out of its class there is the nested
 %% class's (in_nested, above); the first clause took `B' for the class, with no pattern, and `template <class T> T A<T>::B::f() const'
 %% reached no instance -- a link that named `A<int>::B::f'
-cpp_mdef_nested_path(Path) :- append(Front, [N], Path), atom(N), Front \== [], ccl_last(Front, tmpl(_, _)), !.
+cpp_mdef_nested_path(Path) :- cpp_mdef_deep(Path, _, _, _).
+cpp_mdef_deep(Path, C, Pat, [N|Ns]) :- append(_, [tmpl(C, Pat), N|Ns], Path), \+ ( member(X, [N|Ns]), \+ atom(X) ), !.
+cpp_nest_wrap([], M, M).
+cpp_nest_wrap([N|Ns], M0, in_nested(N, M)) :- cpp_nest_wrap(Ns, M0, M).
 cpp_mdef_nested_of(Front, N, C) :- nb_getval('$cpp_in_lib', no), \+ ( member(S, Front), \+ atom(S) ), catch(cpp_scope_class(Front, E), _, fail), '$cpp_nested_tmpl'(E, N, C), !.
 cpp_mdefn_item(template(_, TPs, I), H, N, HPat, TPs, Pat, M) :- TPs = [_|_],
     (   I = ctor_def(L, scoped(Fr, N), Qs0, Ps, Is, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = ctor(L, Qs, Ps, Is, B)
@@ -869,7 +877,7 @@ cpp_static_noinit_defs(Bare, Ms0, Ms) :-
 %% the class's own typedefs AS ITS MEMBER LIST HAS THEM, substituted with the instance's arguments: the merge runs before
 %% the instance is registered, so the registry knows none of them yet, and the kinds are compared against these
 cpp_mdef_types(Ms, Map0, Map) :- findall(A-T, ( member(typedef(_, Vs), Ms), member(var(A, T, _), Vs) ), Own), append(Own, Map0, Map).
-cpp_member_def(N, Name, Args, M0, M) :- cpp_member_def_key(N, Name, Args, plain, M0, M1), cpp_nested_defs(N, Name, Args, M1, M).
+cpp_member_def(N, Name, Args, M0, M) :- cpp_member_def_key(N, Name, Args, plain, M0, M1), cpp_nested_defs(N, Name, Args, [], M1, M).
 cpp_member_def_key(N, Name, Args, Where, M0, M) :-
     (   '$cpp_mdecl'(N, _, _, _, _), cpp_mdecl_fits(N, Name, Args, Where, M0), \+ cpp_mdef_match(special, N, Name, Args, Where, M0, _, _, _) -> cpp_bodiless(M0, M)   % its explicit specialization is declared and another unit defines it (1.6.214)
     ;   cpp_mdef_match(agree, N, Name, Args, Where, M0, Ps, Ps1, M1) -> cpp_mdef_take(Name, M0, Ps, Ps1, M1, M)
@@ -1053,17 +1061,20 @@ cpp_special_pattern(Pat) :- is_list(Pat), Pat \== [], \+ cpp_identity_pattern(Pa
 cpp_identity_pattern([], _).
 cpp_identity_pattern([A|As], Seen) :- ( A = base([], [typedef(P)]) ; A = id(P) ; A = pack(base([], [typedef(P)])) ; A = pack(id(P)) ), atom(P), \+ memberchk(P, Seen), cpp_identity_pattern(As, [P|Seen]).
 cpp_mdef_key(plain, K, K).
-cpp_mdef_key(nested(Nested), K, nested_member(Nested, K)).
-cpp_mdef_inner(in_nested(_, Item), Item) :- !.
-cpp_mdef_inner(template(L, TPs, in_nested(_, Item)), template(L, TPs, Item)) :- !.
+cpp_mdef_key(nested([]), K, K).
+cpp_mdef_key(nested([N|Ns]), K, nested_member(N, K1)) :- cpp_mdef_key(nested(Ns), K, K1).
+cpp_mdef_inner(in_nested(_, Item0), Item) :- !, cpp_mdef_inner(Item0, Item).
+cpp_mdef_inner(template(L, TPs, in_nested(_, Item0)), template(L, TPs, Item)) :- !, cpp_mdef_inner(Item0, Item).
 cpp_mdef_inner(Item, Item).
 %% a nested class's members, once the class itself is whole: each bodyless one takes its definition from the
 %% enclosing class's records, keyed nested_member(Nested, K)
-cpp_nested_defs(N, Name, Args, nested(base(Q, [class(K, Nested, Bases, NMs0)])), nested(base(Q, [class(K, Nested, Bases, NMs)]))) :-
-    is_list(NMs0), atom(Nested), '$cpp_mdef'(N, nested_member(Nested, _), _, _, _), !,
+cpp_nested_defs(N, Name, Args, Pre, nested(base(Q, [class(K, Nested, Bases, NMs0)])), nested(base(Q, [class(K, Nested, Bases, NMs)]))) :-
+    is_list(NMs0), atom(Nested), append(Pre, [Nested], Pth), cpp_mdef_key(nested(Pth), _, Key), '$cpp_mdef'(N, Key, _, _, _), !,
     ( nb_current('$cpp_mdef_types', Map0) -> true ; Map0 = [] ), cpp_mdef_types(NMs0, Map0, Map), nb_setval('$cpp_mdef_types', Map),
-    findall(M, ( member(M0, NMs0), cpp_member_def_key(N, Name, Args, nested(Nested), M0, M) ), NMs), nb_setval('$cpp_mdef_types', Map0).
-cpp_nested_defs(_, _, _, M, M).
+    findall(M, ( member(M0, NMs0), cpp_member_def_key(N, Name, Args, nested(Pth), M0, M1), cpp_nested_defs(N, Name, Args, Pth, M1, M) ), NMs1), nb_setval('$cpp_mdef_types', Map0),
+    findall(default_init(SN, Init), ( cpp_mdef_key(nested(Pth), static_def(SN), SK), '$cpp_mdef'(N, SK, TPs, Pat, Item), cpp_mdef_inner(Item, static_def(_, Init0)), Init0 \== none, member(member(MT, SN, _), NMs1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), NMs1),
+        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds), append(NMs1, Ds, NMs).
+cpp_nested_defs(_, _, _, _, M, M).
 %% A DEFAULT ARGUMENT BELONGS TO THE DECLARATION, and C++ forbids repeating it on an out-of-class definition -- so
 %% taking the definition whole threw the defaults away, and libc++'s `__grow_by_without_replace(a, b, c, d, 0)',
 %% five arguments to six parameters, found no member of that arity at all.
