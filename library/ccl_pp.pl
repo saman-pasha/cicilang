@@ -2604,11 +2604,9 @@ pp_depth_word(id).
 %% the fence with no item begun is a header whole
 pp_streaming :- nb_getval('$pp_top', yes), \+ nb_current('$pp_prologue', yes).
 pp_streams_reset :- nb_setval('$pp_splice_at', []), nb_setval('$pp_own_ents', []), nb_setval('$pp_sent', 0), nb_setval('$pp_sents', []), nb_setval('$pp_hskipped', []), nb_setval('$pp_diags', []), nb_setval('$pp_packs', no), nb_setval('$pp_weaks', no), nb_setval('$pp_dsts', no).
-pp_stream_include(_, L, _, Out, Out) :- ccl_rc_on, nb_getval('$pp_stack', St0), length(St0, D0), D0 >= 200, !, pp_dir_refuse(L, ['#include nested too deeply']).   % the run goes on past the directive (1.6.196, ccl_rc_on/0)
+pp_stream_include(_, L, _, Out, Out) :- nb_getval('$pp_stack', St0), length(St0, D0), D0 >= 200, !, pp_dir_refuse(L, ['#include nested too deeply']).   % clang's depth, its MaxAllowedIncludeStackDepth; the run goes on past the directive (1.6.196)
 pp_stream_include(Path, L, Text, Out0, Out) :-
-    nb_getval('$pp_stack', St), pp_current_file(From), length(St, Depth),
-    ( Depth >= 200 -> pp_dir_refuse(L, ['#include nested too deeply']) ; true ),   % clang's depth, its MaxAllowedIncludeStackDepth
-    ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
+    pp_current_file(From), ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
     ( nb_current('$pp_entered_own', En0) -> true ; En0 = [] ), nb_setval('$pp_entered_own', [Path-[From-L|Ch0]|En0]),   % each entry of a header by its #includes, the innermost first (1.6.196, dr_uattr_own/2, dr_note_includes/2)
     ( nb_current('$pp_packst', P0) -> true ; P0 = pk(none, []) ),
     ( nb_current('$pp_snum', E0) -> true ; E0 = 0 ), E is E0 + 1, nb_setval('$pp_snum', E), nb_getval('$pp_sents', Es), nb_setval('$pp_sents', [E|Es]),
