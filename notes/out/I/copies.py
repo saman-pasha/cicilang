@@ -780,4 +780,8 @@ COPIES = [
      'ccl_strip_quals(KT0, KT1), ccl_range_add_const(KT1, KT2),',
      'ccl_strip_quals(KT0, KT2),',
      ['pairconst.cpp'], '... its key const always'),
+    ('I196', 'library/ccl_ir.pl',
+     "( L0 = '$init'(L) -> true ; L = L0, ir_c_assignable(L) )",
+     "( L0 = '$init'(L) -> true ; L = L0 ), ir_c_assignable(L)",
+     ['constglobal.c'], "a const object's own initialization is no assignment"),
 ]

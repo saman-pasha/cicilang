@@ -610,4 +610,6 @@ COPIES = [
  ('C705', 'library/ccl_cpp_class.pl', 'cpp_isolated(cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).', 'cpp_isolated(cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)), cpp_add_instance_items(Items) )).', ['friendwait1.cpp', 'friendwait2.cpp'], "a nested class walked later in its holder's words"),
  ('C706', 'library/ccl_syntax.pl', '-> true ; ccl_tmpl_enumerator(A), ccl_tmpl_enumerator(B) ), N = logic(Op) ).', '-> true ), N = logic(Op) ).', ['logicenum1.cpp'], "a class template's enumerators"),
  ('C707', 'library/ccl_cpp_overload.pl', '( Obj == no -> W0 = no_matching_call(M) ; W0 = no_matching_member(M) )', 'W0 = no_matching_member(M)', ['litref2.cpp'], "a static member's set named with its class"),
+ ('C708', 'library/ccl_cpp_eval.pl', "cpp_eval_depth_ok(D) :- nb_current('$cpp_in_lib', no), ( D < 512 -> true ; cpp_eval_fault(depth) ).", 'cpp_eval_depth_ok(D) :- fail, D < 512.', ['constdepth1.cpp', 'constdepth2.cpp'], 'a constexpr recursion past 32 calls'),
+ ('C709', 'library/ccl_cpp_init.pl', 'cpp_eval_ten_frames(FNs0, FNs), append(', 'FNs = FNs0, append(', ['constdepth2.cpp'], 'the calls of a long backtrace'),
 ]

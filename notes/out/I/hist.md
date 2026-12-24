@@ -156,6 +156,9 @@ C++'s functional cast over an instance's type is read since this round, and `pri
 `for (auto &[k, v] : m)` over a map<string, int>, which was `a borrow handed to a call that may replace its owner`: the range-for read the value by the map's own `[]`. And `for (const auto &x : v)
 x = 5;` was taken with no word. rangemap.cpp, rangeconst.cpp. `for (const auto &kv : m) kv.second`, refused by name until then, and `const string &s = "abc";` are read too (pairfor.cpp).
 
+*Area E's fixture vecglobal1.c* expected the refusal of `const vector<int> gv = {1, 2, 3};` in C; the list makes the object at file scope since this round, and the store of its own initialization was then refused as a
+write of a const variable. An initialization is no assignment, and the fixture runs now, `3 2` (constglobal.c).
+
 *A rule of area E met.* c53a96e7's walk of a class's value that is thrown away (`$tmpv`) left the temporary's own fields with no value, and `mk(1);` over a class that holds a vector was `owner used before it was
 given anything` on the trunk; such a class is given its value (promoted.cpp).
 

@@ -262,10 +262,11 @@ COPIES = [
  ('H262', 'library/ccl_ir.pl', "ck_owner_in_type(MT1), ir_hs_nulls(MT1, member(E, F), Js), member(I, Js) )", "fail )", g('heapslot3.c'), "... a record inside the struct"),
  ('H263', 'library/ccl_cpp_expr.pl', "-> X1 = move(X) ; X1 = X ).", "-> X1 = X ; X1 = X ).", g('heapslotp1.cpp'), "`delete v[i].p' is a borrow stored"),
  ('H267', C, "( RDs == [] -> true ; ccl_nm_put('$ck_lv_roads', F, RDs) )", "true", g('fillroad1.c'), "the road where a function filled nothing holds what it may have filled"),
- ('H268', C, "ck_lv_two(E, E, int(1), int(0)) :- (", "ck_lv_two(E, E, int(1), int(0)) :- fail, (", g('fillroad1.c'), "`return t->v != NULL;' says nothing of the field"),
  ('H269', C, "( ck_out_handed(F, I, A, P1) -> true ; ck_lv_road_arg(F, I, A, P1) ), P1 == P ), Ks)", "ck_out_handed(F, I, A, P1), P1 == P ), Ks)", g('fillroad1.c'), "a result kept in a local says nothing of it"),
  ('H270', C, "\\+ memberchk(K-null, E), memberchk('$rc'-C, E) ), Cs0)", "memberchk('$rc'-C, E), C == pos ), Cs0)", g('fillroad1.c', 'fillroad_bad3.c'), "a failure comes with an empty field"),
  ('H271', C, "St0, St) :- R = compound_lit(_, _), !, catch(ccl_type_of(L, T), _, fail), ck_var_fields('$whole', T, Fs), ck_states(Fs, unset, FOs), ck_push(St0, St1), ck_declare_all(St1, FOs, St2), ck_fill('$whole', T, R, Form,", "St0, St) :- fail, R = compound_lit(_, _), !, catch(ccl_type_of(L, T), _, fail), ck_var_fields('$whole', T, Fs), ck_states(Fs, unset, FOs), ck_push(St0, St1), ck_declare_all(St1, FOs, St2), ck_fill('$whole', T, R, Form,", g('heapslot5.c', 'heapslot_bad29.c'), "a compound literal's owner stored into an element is a borrow stored"),
  ('H272', C, "ck_kind(assign('=', _, R), _, null) :- ck_chained_null(R), !.", "ck_kind(assign('=', _, R), _, null) :- fail, ck_chained_null(R), !.", g('nullchain1.c'), "`r.a = r.b = NULL;' stores a borrow"),
  ('H273', C, "ck_hs_once(V), ck_hs_same_type(V, P), ck_hs_steady(", "ck_hs_once(V), ck_hs_steady(", g('same1.c'), "a pointer cast to another struct's type reads its source's own field"),
+ ('H274', C, "( RDs0 == [], member(E0, Es), memberchk('$rc'-other, E0),", "( fail, member(E0, Es), memberchk('$rc'-other, E0),", g('fillroad1.c'), "a result that a local keeps says nothing of the fields"),
+ ('H275', C, "ck_split_dead(env(_, Cs, _)) :- memberchk(_-[], Cs).", "ck_split_dead(_) :- fail.", g('fillroad1.c'), "a road that the local's class rules out is one"),
 ]

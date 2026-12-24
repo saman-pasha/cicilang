@@ -535,4 +535,8 @@ COPIES = [
 ("F564", "library/ccl_driver.pl", "( K1 == id ; K1 == kw, \\+ memberchk(P1, [return, case, sizeof, else]) ; memberchk(P1, ['*', '&', '>']) )", "true", ["notevalued1.cpp"], "`= &v;' declares nothing"),
 ("F565", "library/ccl_recover.pl", "dr_en_after(Nx), \\+ dr_en_valued(Rs), dr_en_declares(Rs)", "dr_en_after(Nx), dr_en_declares(Rs)", ["notevalued1.cpp"], "... nor in an enumerator's note"),
 ("F566", "library/ccl_cpp_layout.pl", "nb_current('$cpp_in_lib', no), cpp_static_enum_type(C, N, T), !.", "nb_current('$cpp_in_lib', no), fail, cpp_static_enum_type(C, N, T), !.", ["statenum1.cpp"], "a static constant of an enumeration's type keeps it"),
+("F567", "library/ccl_ir.pl", "( ir_fn_designator(ET) ; ir_array_designator(ET) ), ir_ref_pointee(RefT, PT)", "ir_fn_designator(ET), ir_ref_pointee(RefT, PT)", ["refarr1.cpp"], "an array bound to a reference to a pointer"),
+("F568", "library/ccl_cpp_init.pl", "( cpp_ref_temp_arg(A) ; cpp_ref_decayed(RT, A) ; cpp_ref_scalar_temp(RT, A) )", "( cpp_ref_temp_arg(A) ; cpp_ref_scalar_temp(RT, A) )", ["refmemtemp1.cpp"], "... a member's"),
+("F569", "library/ccl_cpp_init.pl", "( cpp_ref_temp_arg(A) ; cpp_ref_decayed(RT, A) ; cpp_ref_scalar_temp(RT, A) )", "( cpp_ref_temp_arg(A) ; cpp_ref_decayed(RT, A) )", ["refmemtemp1.cpp"], "a member bound to a scalar's temporary"),
+("F570", "library/ccl_cpp_init.pl", "( ( A = cast(T, _) ; A = ccast(_, T, _) ) -> T \\= ref(_, _), T \\= rref(_, _) ;", "(", ["refmemtemp1.cpp"], "... no cast to a reference"),
 ]

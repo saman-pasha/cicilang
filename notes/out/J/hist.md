@@ -122,3 +122,16 @@ enumeration (`enumscope'). Each is mended and one fixture, `validkept1.cpp', hol
 
 A NAME THAT IS NO VALUE (1.6.214). `return S;', `T + 1;' and `s.f;' of a member function were `use of undeclared identifier' and `no member named 'f' in 'S'': clang++ says what the name is. A static member function through an
 object, `int (*q)() = s.h;', a valid program, was refused beside them.
+
+MAIN'S OWN RULES, A BLOCK'S DECLARATION OF ANOTHER KIND, AND THE ERRORS THAT WERE LOST BESIDE THEM (1.6.214). `void main() { }', `static int main()', `int main(char a, char **v)', `int main(int, char **, char **, int)', `inline
+int main()' and a global `int main;' were each BUILT WITH NO WORD in C++, and the parameters' in C; clang's Sema::CheckMain is written once for both (`ccl_main_errs/3'), the warnings of -Wmain and -Wmain-return-type in the
+lowering's walk of the items (`ir_main_warn/4'). Of 78 one-line programs over `main' 67 have clang++'s words, 17 before; of 62 in C 55. `int g(void) { extern int g; }' and `int x; int f(void) { int x(void); }', found beside them,
+were built too. `g(a b)' in a statement was `syntax error: could not read this item', the item's other errors lost.
+
+A FALSE STATIC ASSERTION OF AN INSTANCE (1.6.214). `M<int, 3> x; H<No> h;' over two templates with false assertions said the second alone, and with a third use `no template named 'B'': the assertion threw out of the unit's walk, and
+the walk that comes after leaves out the item of the error's line, the template. Each instance's is an error of the instance now and its class stands; one that a pointer names waits for the use that asks it complete.
+
+VALID PROGRAMS THAT WERE REFUSED (1.6.214), found by the whole net and by the 396 light programs of test/cpp/run: `out::v2::f(3)' through an inline namespace, `G<N - 1>::v' of an enumeration (both rules of this step), `[&xs...]' (no
+version read it), `struct O { struct P { struct N { int a; }; P::N m; }; };' and `class K { K(); ~K(); }; struct D : K { };' (the trunk's), `elem<int>(vtag())' beside a constructor template (the trunk's 1.6.216).
+THE MERGES had left two rules for one fault, -Wvexing-parse's, each warning said twice, a second road for a plain struct made of a derived object that asked no access, and an elaborated enumeration's key lost in every word;
+one rule each now.
