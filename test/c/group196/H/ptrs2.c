@@ -9,5 +9,5 @@ static void append(struct N *h, own struct N *x) { struct N *q = h; while (q->n)
 static void drop(own struct N *h) { while (h) { own struct N *x = move(h->n); free(h->t); free(h); h = move(x); } }
 int main(void) {
     own struct N *h = node("a"); append(h, node("b")); struct N *q = h; while (q->n) q = q->n; q->n = node("c"); for (q = h; q; q = q->n) puts(q->t); drop(move(h));
-    struct S s = {0}, t = {0}; struct S *p = &s; p->a = strdup("s"); p = &t; p->a = strdup("t"); p->c = strdup("c"); p = &s; puts(p->a); free(s.a); s.a = NULL; p->a = strdup("s2"); puts(s.a); free(s.a); free(t.a); free(t.c); return 0;
+    struct S s = {0}, t = {0}; struct S *p = &s; p->a = strdup("s"); p = &t; p->a = strdup("t"); p->c = strdup("c"); p = &s; puts(p->a); free(s.a); s.a = NULL; p->a = strdup("s2"); puts(s.a); p = &t; free(t.c); p->c = strdup("c2"); puts(t.c); free(s.a); free(t.a); free(t.c); return 0;
 }

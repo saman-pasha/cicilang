@@ -29589,6 +29589,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   use that the walk does not read whole -- an element copied whole, a `memmove` over the elements, an address stored or
   handed to another unit, a jump past the declaration -- has no own slots, and its field's free by its name is refused,
   `a borrow consumed`.
+- THE OWN FIELDS OF A STRUCT THAT NO NAME IS NEAR (found at 1.6.214; the safe part's rules of the own fields through a
+  pointer): an own field more than one pointer away from a name, `p.in->a = strdup("x"); free(p.in);`, and one of an
+  element of a heap array, `v[1].a`, are not followed, so memory that they hold is lost with no word where the struct
+  around it is freed; a plain local pointer to a new struct that is returned, stored, indexed or handed to an own
+  parameter has no own fields in the state; a store through a pointer that may name a struct or a place that the check
+  does not know overwrites a live field of the struct with no word, as the end of a list by a walking pointer is written
+  so; and a function of external linkage that fills a struct with zeros or stores it whole is taken for an initializer,
+  whose calls in another unit are not held to it. A pointer rule of one value, the fresh struct's and the whole struct's
+  by `free(q->a)` through a second name are C's alone.
 
 ### Tools and performance
 
