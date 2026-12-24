@@ -436,3 +436,9 @@ COPIES += [
 ("F417", "library/ccl_check.pl", "memberchk(G, ['*', '^', '&']).", "memberchk(G, ['*', '^']).", ["setmisfit5.cpp"], "a reference to a function in the words, `double (&)(int)'"),
 ("F418", "library/ccl_driver.pl", "narrow_const/2, param_mismatch/3, ref_temp_bind/3, ref_unrelated_bind/3, too_few_args/2, too_few_args_at_least/2, too_many_args/2, too_many_args_at_most/2]), !.", "narrow_const/2]), !.", ["callptr3.cpp"], "a call's words in a template's instance at the body's line"),
 ]
+COPIES += [
+("F419", "library/ccl_cpp_deduce.pl", "( select(P-pack(Xs), B0, B1) -> true ; Xs = [], B1 = B0 ), cpp_drop_as(Xs, ATs, ATs1),", "Xs = [], B1 = B0, ATs1 = ATs,", ["packexpl1.cpp", "packexpl2.cpp"], "a pack's given elements"),
+("F420", "library/ccl_cpp_expr.pl", "compound(X), X = typedef(N), compound(N) )), cpp_type_or_self(T1, U1),", "compound(X), X = typedef(N), compound(N) )), fail, cpp_type_or_self(T1, U1),", ["pathfn1.cpp"], "a function whose parameter's type is named by a path"),
+("F421", "library/ccl_cpp_stmt.pl", "\\+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ),\n", "\\+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ), fail,\n", ["selfinit1.cpp"], "a local in its own initializer"),
+("F422", "library/ccl_cpp_expr.pl", "T2 = fn(_, _, _) -> T3 = ptr([], T2) ; T3 = T2 ), cpp_strip_top(T3, T), Args = [E1] ),", "T3 = T2 ), cpp_strip_top(T3, T), Args = [E1] ),", ["throwfn1.cpp"], "a function thrown"),
+]

@@ -45,13 +45,25 @@ def tree(pid):   # kills a run and what it started: a C++ build's processes for 
     for q in L:
         try: os.kill(q, 9)
         except OSError: pass
+def cpu(pid):   # the processor seconds of a run and of all that it started
+    r = {}; c = {}; hz = os.sysconf('SC_CLK_TCK')
+    for q in os.listdir('/proc'):
+        if not q.isdigit(): continue
+        try: f = open('/proc/%s/stat' % q).read().rsplit(')', 1)[1].split()
+        except (OSError, IndexError): continue
+        r.setdefault(int(f[1]), []).append(int(q)); c[int(q)] = sum(map(int, f[11:15])) / hz
+    L = [pid]
+    for q in L: L += r.get(q, [])
+    return sum(c.get(q, 0) for q in L)
 def run(cmd, cwd, e, t, limited=True):
     f = slot()
     try:
         p = subprocess.Popen(cmd, cwd=cwd, env=e, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, preexec_fn=lim if limited else os.setsid)
-        try: o, _ = p.communicate(timeout=t); return p.returncode, o.decode('utf-8', 'replace')
-        except subprocess.TimeoutExpired:
-            tree(p.pid); o, _ = p.communicate(); return 'TIMEOUT %ss' % t, o.decode('utf-8', 'replace')
+        for i in range(6):   # t seconds of the run's own processor time, and six times t on the clock: under a load of 35 on four processors a build of 25 s took 120 s and its line said a difference that was none (24 December)
+            try: o, _ = p.communicate(timeout=t); return p.returncode, o.decode('utf-8', 'replace')
+            except subprocess.TimeoutExpired:
+                if i == 5 or cpu(p.pid) >= t: break
+        tree(p.pid); o, _ = p.communicate(); return 'TIMEOUT %ss' % t, o.decode('utf-8', 'replace')
     finally: f.close()
 def words(o):
     r = []

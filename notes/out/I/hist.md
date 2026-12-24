@@ -93,3 +93,33 @@ q1 a; q2 b; }; hq m;` over two classes that hold a vector.
 
 **Found and left to area F.** `typedef A TA; template <> int r<TA>(const TA &)` beside the primary `template <class T> int r(const T &)`: `r(a)` calls the
 primary where clang++ calls the specialization, with no word, in 1.6.212 too.
+
+**The residues that the round's own rules had left in Not done, done after its list (1.6.214).** Every item of the list was done or judged when these were begun; each
+reduction's twin over std:: by clang++ 23 was built and its output compared (the C++ fixtures by a header of a dozen shims, the C and the drops' order by hand).
+
+*Threads.* `_Thread_local vector<int> v;` at file scope in C WAS BUILT WITH NO WORD, dropped after main for the main thread alone: every other thread leaked its buffer, and
+`= [int; 7, 8]` made the main thread's alone, the others found it empty. A block's was refused by name. Each use goes through the object's own function now, which at a
+thread's first one registers the drop and makes the value. The use of an array of them, `u[0]`, goes by another road of the lowering (the value of a name) and leaked until
+valgrind showed it; a tentative `static _Thread_local` lost its definition, since the note of its linkage stood in the table of the symbols defined.
+
+*Static locals in C++.* `static bag b;` over a class that holds a vector, or an own pointer that its destructor frees, was `owner live where a call may throw, and no
+defer frees it: 'b.v.data' in call('__cxa_atexit')`, in 1.6.212 too. One of an inline function was refused by name: a byte of the object's linkage says that a unit dropped it.
+
+*Arrays in a new-expression.* `new vector<int>[3]` was refused by name. Beside it, BUILT WRONG WITH NO WORD: `new (b) vector<int>[2]` held what the storage held, and the first push
+reallocated it (valgrind: `Invalid free() / delete / delete[] / realloc()`, then an abort), and `new vector<int>[2][3]`, whose rows were garbage and which no delete[] dropped. `delete[] p` of an own
+parameter over a class with a destructor was `owner leaked: 'p->p''`.
+
+*Namespaces.* Found by probing the last item, the class templates in a namespace: ccllib in C++ had been probed at file scope alone. `for (int x : v)` over a parameter `const vector<int>
+&` was `cannot initialize a variable of type 'vector_int *'`, a fault of the round's own range-for, which no fixture had over a const range; `n::H h; push(h.v, 3)` was `owner used
+before it was given anything`; `n::C c, d(4);` over constructors `C()` and `C(int)` WAS BUILT WITH NO WORD AS `C(0)`, since the object that holds an instance was born `{0}`;
+`push(n::v, 4)` pushed into a copy; `n::ints a` of a namespace's typedef was no instance; a nested class's were the same. `vector<int> &get() { return v; }` was
+refused, and `push(d.get(), 10)` over one defined otherwise WAS BUILT OVER A COPY OF THE VECTOR'S BYTES, a double free at the end of main. `bag g; add(g, 1)` over a `bag &` was `a struct
+with an own array held by value`. All in 1.6.212 too, but the range-for, which it refused as not_checked.
+
+*Templates.* Function, class and alias templates over an instance in namespaces, partial specializations, and a member function that nothing uses, which refused the
+program where its body did not compile over the arguments.
+
+**Found and left to their areas.** Area F: a nested class's bare name as a data member's type in a class derived from its owner, `class T { public: struct H { int v; }; }; struct U : T { H k; };`, is
+`field has incomplete type 'H'` in 1.6.212 and on the trunk, where clang++ builds it. On the trunk, not area I's: test/c/group207/R/hdrbody.c under -Wall says `unused variable` twice where
+clang says none after a body's error (from area K's 83c94b10); test/c/run/libredefok.c says `function '__bswap_16' has internal linkage but is not defined`, test/c/folds.c lost the
+word of its line 42.
