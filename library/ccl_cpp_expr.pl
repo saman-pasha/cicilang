@@ -1476,6 +1476,8 @@ cpp_hops(move(X), Hs, move(B)) :- !, cpp_hops(X, Hs, B).
 cpp_hops(X, [H|Hs], B) :- cpp_hops(member(X, H), Hs, B).
 cpp_access(P, N, [], arrow(P, N)) :- !.
 cpp_access(P, N, Hops, member(B, N)) :- cpp_hops(deref(P), Hops, B).
+%% A PLAIN STRUCT BY SEVERAL VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)' makes no aggregate there; it was built
+cpp_call(_, id(N), As, _) :- As = [_, _|_], nb_getval('$cpp_in_lib', no), atom(N), \+ ccl_std_at_least(20), \+ cpp_local(N), \+ cpp_class_known(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_tag(N, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), M \= member(_, _, _) ), !, cpp_refuse_prog(no_matching_ctor(N)).
 %% calls: a method through its object, a method of this, a constructor as a temporary, a free function with its defaults
 %% `abs(u)' OF AN UNSIGNED OVER libc++'S <stdlib.h> IS AMBIGUOUS ([over.best.ics], five conversions of one rank; 1.6.196): the C library's
 %% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program

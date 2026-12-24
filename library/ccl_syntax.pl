@@ -1294,6 +1294,10 @@ ccl_block_folds(L, Ds) :- ccl_fold_notes(L, Ds).
 %% C++'S OPERANDS THAT ARE NOT EVALUATED (1.6.196; clang++'s -Wunevaluated-expression at each of sizeof, alignof, noexcept, decltype and typeid): a step or an
 %% assignment of a scalar, a new, a delete or a throw in one is `expression with side effects has no effect in an unevaluated context' at the read; a
 %% class's operator is a call, which may have none, an operand that a template's parameter types says nothing, and an inner such operand its own word alone
+%% A NAME THAT NOTHING DECLARES IN AN OPERAND THAT IS NOT EVALUATED, A NOEXCEPT-SPECIFIER OR AN INIT-CAPTURE (1.6.214; [basic.lookup]/1): `noexcept(nosuch)',
+%% `decltype(nosuch) x;' and `[x = nosuch] { ... }' were read with no word, the first a constant
+ccl_undecl_operand(E, L) :- ( ccl_cpp_undecl(E, N) -> ccl_here(F, _), ccl_refuse_on(F, L, ['use of undeclared identifier \'', N, '\'']) ; true ).
+ccl_uneval_cpp(E, L, _) :- ccl_undecl_operand(E, L), fail.
 ccl_uneval_cpp(E, L, S) :- ( ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', yes), integer(L), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_cpp_effect(E), \+ ( ccl_use_in_tmpl, ccl_cpp_unknown_in(E) ) -> ccl_word_put([uneval_side(none, none, none)], F, L, S, 6000) ; true ).
 ccl_cpp_effect(E) :- compound(E), \+ is_list(E), functor(E, K, A), \+ memberchk(K, [sizeof, sizeof_type, sizeof_pack, alignof_expr, alignof_type, noexcept_expr, decltype_expr, decltype, typeid, lambda, base, ptr, arr, ref, rref, fn, str]),
     (   memberchk(K, [new, new_brace, new_array, new_at, new_default, delete, delete_array, throw]) -> true
@@ -3787,6 +3791,7 @@ ccl_anon_base(T, T).
 %% A STATIC LOCAL IN A CAPTURE LIST IS REFUSED IN CLANG++'S WORDS TOO (1.6.132; [expr.prim.lambda.capture]/7: a capture names a
 %% variable of automatic storage): `static int s; auto f = [s] { ... };' and `[&s]' are `'s' cannot be captured because it does
 %% not have automatic storage duration'; the capture was dropped and the program built
+ccl_lambda_capture_fault(Caps, _, _) :- member(C, Caps), ( C = cap(init, _, E) ; C = cap(init_ref, _, E) ), ccl_here(_, L), ccl_undecl_operand(E, L), fail.   % (1.6.214)
 ccl_lambda_capture_fault(Caps, Ps, Body) :-
     (   member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), ccl_anon_union_name(N)
     ->  ccl_refuse(['''', N, ''' in capture list does not name a variable'])
@@ -6690,7 +6695,7 @@ ccl_suffix_quals --> { nb_setval('$ccl_nx', no) }.
 %% cannot read is yes, as every condition was until 0.199. A function TYPE's condition is yes (ccl_suffix).
 ccl_nx_arg(no) --> ccl_kw(false), ccl_peek(p, ')'), !.
 ccl_nx_arg(yes) --> ccl_kw(true), ccl_peek(p, ')'), !.
-ccl_nx_arg(cond(E)) --> { ccl_targ_save(D) }, ( ccl_expr(E), ccl_peek(p, ')'), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ).
+ccl_nx_arg(cond(E)) --> { ccl_targ_save(D) }, ccl_line(L), ( ccl_expr(E), ccl_peek(p, ')'), !, { ccl_targ_restore(D), ccl_undecl_operand(E, L) } ; { ccl_targ_restore(D), fail } ).
 ccl_nx_arg(yes) --> ccl_balanced.
 ccl_friend_types([F|Fs]) --> ( ccl_kw(class) ; ccl_kw(struct) ; ccl_kw(union) ; [] ), { Env = genv }, ccl_qname(Env, type, Q), ( ccl_p('...') -> { F = friend_class(pack(Q)) } ; { F = friend_class(Q) } ), ( ccl_p(',') -> ccl_friend_types(Fs) ; { Fs = [] } ).
 ccl_nx_flag(Y) :- nb_current('$ccl_nx', Y0), !, Y = Y0.

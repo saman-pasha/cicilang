@@ -724,16 +724,30 @@ cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _
 %% enumeration over no integer ([dcl.enum]/2), a concept below C++20, `explicit' on no member ([dcl.fct.spec]/3), C's `auto' at file scope ([dcl.stc]),
 %% an operator of too many operands or of no class's ([over.oper.general]/7, /8), a parameter with no default after one that has ([dcl.fct.default]/4)
 %% and a static object after an extern one ([dcl.stc]/5)
+cpp_item_check(template(_, TPs, J)) :- TPs \== [], nb_getval('$cpp_in_lib', no), ( J = function(_, _, _, _, _, _, B) ; J = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), member(method(_, _, _, _, _, _, B), Ms) ), compound(B),
+    ck_sub_term(D, B), compound(D), D = declaration(_, none, _, _), cpp_vexing_warn(D), fail.
 cpp_item_check(I) :- nb_getval('$cpp_in_lib', no), ( cpp_auto_storage(I, La) -> ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', La), cpp_auto_storage_warn, nb_setval('$cpp_line', L0) ; true ), findall(L-(W-Nt), ( cpp_item_fault(I, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), Fs0 \== [], !, keysort(Fs0, Fs), cpp_rc_softs(Fs).
 cpp_item_check(_).
 %% ... and those of a block's declaration (cpp_stmt/3)
-cpp_block_check(S) :- compound(S), functor(S, F, _), memberchk(F, [using, declare, declaration]), nb_getval('$cpp_in_lib', no), !, ( cpp_auto_storage(S, _) -> cpp_auto_storage_warn ; true ), findall(L-(W-Nt), ( cpp_block_fault(S, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), ( Fs0 == [] -> true ; keysort(Fs0, [L1-(W1-N1)|_]), nb_setval('$ir_fail_note', N1), cpp_refuse(L1, W1) ).
+cpp_block_check(S) :- compound(S), functor(S, F, _), memberchk(F, [using, declare, declaration]), nb_getval('$cpp_in_lib', no), !, ( cpp_auto_storage(S, _) -> cpp_auto_storage_warn ; true ), cpp_vexing_warn(S), findall(L-(W-Nt), ( cpp_block_fault(S, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), ( Fs0 == [] -> true ; keysort(Fs0, [L1-(W1-N1)|_]), nb_setval('$ir_fail_note', N1), cpp_refuse(L1, W1) ).
 cpp_block_check(_).
 cpp_block_fault(S, L, W, Nt) :- ( S = using(_, _) ; S = declare(_, base(_, [E])), compound(E), ( E = enum_class(_, _) ; E = enum(_, _) ) ; S = declaration(_, explicit, _, _) ), cpp_item_fault(S, L, W, Nt).
-cpp_block_fault(S, L, W, none) :- S = declaration(_, _, _, [_|_]), cpp_item_fault(S, L, W, none), W = said([X|_]), sub_atom(X, 0, _, _, 'missing default argument').   % a block's prototype's (1.6.214)
+cpp_block_fault(S, L, W, none) :- S = declaration(_, _, _, [_|_]), cpp_item_fault(S, L, W, none), W = said([X|_]), ( sub_atom(X, 0, _, _, 'missing default argument') -> true ; sub_atom(X, 0, _, _, 'overloaded ') ), !.   % a block's prototype's (1.6.214)
+cpp_block_fault(declare(L, base(_, [class(_, C, Bs, _)])), L1, W, Nt) :- is_list(Bs), Bs \== [], cpp_class_fault_(L, C, Bs, [], L1, W, Nt).   % ... and a class's bases
 cpp_block_fault(S, L, incomplete_field(W), none) :- S = declare(_, base(_, [K])), compound(K), memberchk(K, [struct(_, _), union(_, _)]), cpp_item_fault(S, L, incomplete_field(W), none).
 cpp_block_fault(S, ML, W, none) :- ( S = declare(_, B) ; S = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), cpp_dflt_member(Ms, ML, T, X), cpp_dflt_fault(T, X, W).
 cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- is_list(Bs), is_list(Ms), atom(C), member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ), Nt = none, W = said(['static data member \'', N, '\' not allowed in local ', K, ' \'', C, '\'']).
+%% A BLOCK'S `T x();' DECLARES A FUNCTION (1.6.214; [dcl.ambig.res]/1; clang's -Wvexing-parse): the warning, with the note of what makes it a variable -- the
+%% parentheses gone where the class is empty or its default constructor is the user's, else an initializer in their place. None of a void function, an
+%% extern one or one with noexcept; a template's is said once, at its definition
+cpp_vexing_warn(declaration(L, none, _, Vs)) :- is_list(Vs), \+ cpp_vexing_inst, \+ ( nb_current('$cpp_warns', Ws), is_list(Ws), member(w(say(_, ' [-Wvexing-parse]', [n(L, _)]), _, _), Ws) ), !, forall(( member(var(N, fn(R, [], false), none), Vs), atom(N) ), cpp_vexing_say(L, R)).
+cpp_vexing_warn(_).
+cpp_vexing_inst :- cpp_fsig_now(fsig(_, C, F, _, _, _, _, TA)), ( TA \== none -> true ; atom(F), sub_atom(F, 0, _, _, 'tdef.') -> true ; atom(C), C \== none, '$cpp_inst'(C, _) ), !.
+cpp_vexing_say(L, R) :- ( catch(ccl_resolve_type(R, base(_, [void])), _, fail) -> true
+    ; ( catch(cpp_vexing_default(R), _, fail) -> H = 'remove parentheses to declare a variable' ; H = 'replace parentheses with an initializer to declare a variable' ),
+      ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L), cpp_warn(say('empty parentheses interpreted as a function declaration', ' [-Wvexing-parse]', [n(L, H)])), nb_setval('$cpp_line', L0) ).
+cpp_vexing_default(R0) :- cpp_type(R0, R), ( cpp_class_of_type(R, C) -> ( cpp_lib_class(C) -> true ; cpp_class(C, cls(B, Data, Ms, _, _, _)), ( B == none, Data == [], \+ cpp_has_table(C) -> true ; member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 0) ) )
+    ; ccl_resolve_type(R, base(_, [struct(T, _)])), ccl_tag(T, []) ), !.
 cpp_auto_storage_warn :- cpp_warn(tokw('\'auto\' storage class specifier is not permitted in C++11, and will not be supported in future releases', ' [-Wauto-storage-class]')).
 cpp_auto_storage(declaration(L, _, base(_, [auto, S|_]), Vs), L) :- atom(S), Vs \== [].   % C's storage class, and no placeholder ([diff.cpp14.dcl.dcl])
 cpp_item_fault(using(L, U), L, said(Ps), none) :- cpp_using_fault(U, Ps).
