@@ -290,3 +290,8 @@ wzero|w|wzero1.cpp|-Wzero-as-null-pointer-constant
 wmore|w|wsemi1.cpp|-Wextra-semi
 wmore|w|wsemi2.c|-Wextra-semi
 wconvpp|w|wconvpp4.cpp|-Wconversion
+wconvpp|w|wconvpp5.cpp|-Wconversion
+bsd|l|bsd1.c|--target=x86_64-unknown-freebsd14
+bsd|l|bsd1.c|--target=aarch64-unknown-freebsd14.1 -O2
+bsd|l|bsd2.c|--target=x86_64-unknown-netbsd10
+bsd|l|bsd3.cpp|--target=x86_64-unknown-freebsd14

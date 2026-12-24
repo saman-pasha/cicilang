@@ -234,7 +234,7 @@ dr_cpu_outline(Xs, Fs0, Fs) :-
         ;   append(Fs0, ['--features=+outline-atomics'], Fs) )
     ;   Fs = Fs0 ).
 dr_cpu_outline_on(Xs) :- reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']), !, X == '-moutline-atomics'.
-dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux, dr_gcc_has_outline.
+dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux, ( nb_current('$ccl_target', target(_, _, T)), dr_bsd(T, arm64, freebsd, _) -> true ; dr_gcc_has_outline ).
 %% ... WHERE THE GCC INSTALLATION OF THE TARGET HAS THE HELPERS (1.6.166; clang's Linux::IsAArch64OutlineAtomicsDefault: libgcc has
 %% them since 9.3.1): clang turns the feature on by default where the GCC installation that it finds for the triple is 9.3.1 or
 %% later -- `/usr/lib/gcc-cross/aarch64-linux-gnu/13' on an x86-64 Debian box, `/usr/lib/gcc/aarch64-linux-gnu/N' on an aarch64
@@ -751,7 +751,7 @@ dr_set_target(T) :-
     (   ( sub_atom(T, 0, _, _, aarch64) ; sub_atom(T, 0, _, _, arm64) ) -> A = arm64
     ;   sub_atom(T, 0, _, _, x86_64) -> A = x86_64
     ;   A = unknown ),
-    (   sub_atom(T, _, _, _, linux) -> O = linux
+    (   ( sub_atom(T, _, _, _, linux) ; dr_bsd(T, A, _, _) ) -> O = linux
     ;   ( sub_atom(T, _, _, _, apple) ; sub_atom(T, _, _, _, darwin) ; sub_atom(T, _, _, _, macos) ; dr_apple_triple(T, _, _, _, _) ) -> O = darwin   % an Apple system of any vendor, `x86_64-unknown-ios15' (1.6.178)
     ;   O = unknown ),
     (   A \== unknown, O \== unknown
@@ -761,6 +761,9 @@ dr_set_target(T) :-
     ;   nb_current('$dr_arch_unsup', yes) -> true   % `unsupported option '-arch'' alone, as clang's driver stops at it: `x86_64-pc-windows-msvc' (1.6.188)
     ;   A \== unknown -> dr_report(T, error(target_not_done(T), cicilang))   % a system that is none of Linux's and Apple's: clang takes any
     ;   dr_report(T, error(unknown_target(T), cicilang)) ).
+%% ... FreeBSD, and NetBSD ON x86-64 (1.6.214): ELF systems whose code is that of a Linux target with no PIE by default, under their own triple and macros
+%% (ccl_target_settings/3)
+dr_bsd(T, A, S, V) :- A \== unknown, atom(T), atomic_list_concat(Ps, '-', T), member(P, Ps), member(S, [freebsd, netbsd]), atom_concat(S, V0, P), \+ ( S == netbsd, A == arm64 ), ( atomic_list_concat([V1|_], '.', V0), catch(atom_number(V1, V), _, fail), integer(V) -> true ; V = 0 ), !.
 dr_arch_not_done(A) :- memberchk(A, [aarch64_be, aarch64_32, arm64_32, arm64ec, arm64_be, thumb, x86, amd64_x32]), !.
 dr_arch_not_done(A) :- member(P, [i386, i486, i586, i686, arm, thumb, riscv, mips, powerpc, ppc, sparc, s390, systemz, wasm, loongarch, hexagon, avr, msp430, bpf, amdgcn, r600, nvptx, lanai, ve, xcore, m68k, csky, arc, spir, dxil, xtensa]),
     sub_atom(A, 0, _, _, P), \+ sub_atom(A, 0, _, _, arm64), !.
