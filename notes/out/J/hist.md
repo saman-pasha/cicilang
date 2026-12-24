@@ -109,3 +109,16 @@ WHAT THE PROBES FOUND BESIDE. `f(p)` over a `f(const int &)` and an `int *p` was
 forms beside the rule then failed on three of them: an array for a `const int *const &` handed its own address, a segmentation fault, a pointer for a `const bool &` had its first byte read, and a `const F &` of an
 `enum class F` took no F, a valid call refused. `auto [a, b] = d;` over a class whose members are its base's was refused, and so were `for (char c : "ab")` and `if (int a = 1; int b = f(a))`; each was met by a probe of a
 fault beside it. A warm HOME served a kept IR of the library before the edit for three probes of this step: a probe that builds runs with CICILANG_NO_IR_CACHE set.
+
+EACH TYPE NAME THAT NOTHING DECLARES, AND THE PATHS AND TEMPLATES THAT NOTHING DECLARES (1.6.214). `int f(nosuch a, nosuch2 b) { nosuch3 c; }' said the first type alone, `void f(const nosuch &a)' was `syntax error: could not
+read this item' with every other error of the item lost, `nosuch<int> a;' and `int nosuch::f() { return 1; }' were BUILT with no word, a class with a `std::vector<int>' member in a file with no header ended the whole
+unit (`template_without_body(vector)', no line), and `n::y' was `use of undeclared identifier 'y''. The signatures of an item are walked before it, each name said at its line and an int from there on; the reader takes
+the name for a type where C++ can have nothing else; a path is asked part by part. `std::vector<int> v;' in a block is clang's expression, three errors and `v' undeclared from then on. 118 programs of one fault a line,
+in lists asked in one command each, were the reductions: 97 of them have clang's words now, 31 had them before.
+
+WHAT THE PROBES FOUND BESIDE. The 396 light programs of test/cpp/run read by one command found five valid programs that rules of this step's earlier commits refused, which no line of the lists held: a class template's member
+over the class itself (`inprogscope'), a computed goto (`gnulabelscpp'), a default argument that names the class's enumerator (`usekept'), an override of an unavailable function (`unavailkept') and a template's own scoped
+enumeration (`enumscope'). Each is mended and one fixture, `validkept1.cpp', holds the five. `for (s 3; s < n; s++)' lost the errors after it in C (`stopblock4.c'), a rule of this step for C++ that C reached.
+
+A NAME THAT IS NO VALUE (1.6.214). `return S;', `T + 1;' and `s.f;' of a member function were `use of undeclared identifier' and `no member named 'f' in 'S'': clang++ says what the name is. A static member function through an
+object, `int (*q)() = s.h;', a valid program, was refused beside them.

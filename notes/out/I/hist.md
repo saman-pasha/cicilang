@@ -134,8 +134,20 @@ is right, valgrind says). The fixture asks `*&a` now, refused as owner_copied.
 *A braced list whose later item throws.* `struct row r = { mk(1), mk(2) };` in C++, where the second call throws with the first one's vector in hand, leaked the first; and once the safe part
 followed the calls of a list, test/ccllib/owners2.c as C++ was refused, `owner live where a call may throw` over its rows: the round's own earlier rule, met by the last run over
 test/ccllib. The items that are made by calls are objects of their own now, in their order, each with its drop, and the list moves them in (`ccl_held_items/5`, braceitems.cpp, its two halves held to
-the twin and to valgrind). `t[1] = {mk(1), 2};` and `r = {...};` over a record that holds instances were refused; they are assignments of a compound literal. What is left is Not done's
-bullet: the list of an assignment, of a return and of an argument, and of a declaration's several declarators, leaks where a later item throws.
+the twin and to valgrind). `t[1] = {mk(1), 2};` and `r = {...};` over a record that holds instances were refused; they are assignments of a compound literal. The list of an assignment, of a
+return, of an argument and of a constructor's initializer, and a declaration's several declarators, leaked alike, and are made the same way by the desugaring (throwlists.cpp).
+
+*What the lists' probe found beside them: temporaries.* The probe of `ref({word("a"), row(9, 5)});` under valgrind leaked in the pass that throws nothing. `rt(mk(7));` over `int rt(const two &)`,
+WHERE two HOLDS A VECTOR, LEAKED THE OBJECT IN EVERY CASE, with no word: ccllib's own type at such a parameter was right since this round, a struct of the program was not, nor was a template's `const
+T &` over either. So were `const two &r = mk(2);` and `vector<int> &&q = row(1, 5);`. `const auto &r = v; r[1]` was refused, though it is what a C++ programmer writes first. The desugaring's own
+register of temporaries takes them now, with its cleanup flags, which the safe part reads as drops.
+
+*Plain C++ behind it.* The temporaries of a condition, `if (f(T(1)))` and `while (g(T(i)) < k)`, were not destroyed where f throws: no ccllib in the file, and no word (condtemps.cpp, held
+to clang++).
+
+*Two double frees.* `same(u).v[1]` over `const cnt &same(const cnt &)` copied u's bytes into a temporary and dropped it, and `push(pick(u, w).v, 11)` pushed into such a copy. And a struct with
+both a vector<int> and a member of a class of C++, `struct pm { P p; vector<int> v; };`, or one that a class derives from, was dropped by the read's drop and by the desugaring's implicit destructor:
+every object of it was freed twice. Both came from a probe of a guard's broken copy, which needed a struct with a class's member, not from a list.
 
 *What the merged lists caught.* The first form of the namespace rule took an instance that is first named in a class's body, `struct keep { optional<string> o; ... };`, for a class
 nested in it, and `*o` was `indirection requires pointer operand`: ctmpl2.cpp. The rule reads the program's own text alone now.
