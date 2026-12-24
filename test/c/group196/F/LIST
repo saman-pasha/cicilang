@@ -661,3 +661,4 @@ constlist|w|constlist1.cpp|
 memptrarg|r|memptrarg1.cpp|
 cerange|w|cerange3.cpp|-Wno-literal-conversion
 arrorder|r|arrorder1.cpp|
+opconv|r|opconv1.cpp|

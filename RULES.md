@@ -15737,13 +15737,11 @@ is in `test/cpp/run/`.
   in each object (`cpp_static_type/2`). SO IS A POINTER TO MEMBER'S (`cpp_static_memptr/4`), whose read keeps its type
   (`cpp_typed_const/4`): `static inline int (A::*pg)() = &A::f;` was the link's error, and a data member's at offset 0
   a null pointer. Fixtures `statref1.cpp`, `statmemptr1.cpp`, `statmemptr2.cpp`. (1.6.214)
-- THE SIZE AND THE ALIGNMENT OF A REFERENCE TYPE ARE ITS REFERENT'S ([expr.sizeof]/2, [expr.alignof]/3;
-  `ccl_sizeof_value/2`, `ccl_refers/2`): `sizeof(int (&)[3])`, `sizeof(char &)` and the `sizeof(T)` of a `T &&` over
-  an lvalue were a pointer's, 8 for 12, with no word. Fixtures `sizeofref1.cpp`, `sizeofref2.cpp`. A STRING LITERAL
-  UNDER AN AUTO REFERENCE KEEPS ITS ARRAY ([dcl.type.auto.deduct]/4; `cpp_auto_init_of/3`): `const auto &t = "abc";`
-  was a reference to a pointer, `sizeof t` 8 for 4. Fixture `strlitref1.cpp`. A MEMBER OF A PLAIN STRUCT'S PRVALUE IS
-  AN XVALUE, as a class's is ([expr.ref]/6.2; `cpp_plain_prvalue/1`): `int &&m = mk(5).a;` was refused, and
-  `over(mk(1).a)` called `over(const int &)` beside `over(int &&)`, with no word. Fixture `plainprv1.cpp`. (1.6.214)
+- A STRING LITERAL UNDER AN AUTO REFERENCE KEEPS ITS ARRAY ([dcl.type.auto.deduct]/4; `cpp_auto_init_of/3`): `const
+  auto &t = "abc";` was a reference to a pointer, `sizeof t` 8 for 4. Fixture `strlitref1.cpp`. A MEMBER OF A PLAIN
+  STRUCT'S PRVALUE IS AN XVALUE, as a class's is ([expr.ref]/6.2; `cpp_plain_prvalue/1`): `int &&m = mk(5).a;` was
+  refused, and `over(mk(1).a)` called `over(const int &)` beside `over(int &&)`, with no word. Fixture
+  `plainprv1.cpp`. (1.6.214)
 - A CONSTANT OF THE FUNCTION THAT A LAMBDA READS WITH NO CAPTURE KEEPS ITS TYPE ([expr.prim.lambda.capture]/7;
   `cpp_lconst_typed/3`): `f(c)` in a lambda over a `const long c = 5;` called `f(int)`, with no word, and a const
   enumeration's was refused, `no matching function`; an argument by value of a named scalar type is a read of the

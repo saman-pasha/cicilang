@@ -3681,7 +3681,8 @@ cpp_operator(Op, A, Args, Plain, E) :-
 %% ... A MEMBER OPERATOR OF THE CLASS THAT CONVERTS THE ARITHMETIC OPERAND IS NO BETTER THAN THE BUILT-IN ONE THAT CONVERTS THE OBJECT (1.6.214; [over.match.best]/2,
 %% [over.built]): `c + 3' over `C operator+(const C &)', `C(int)' and `operator bool()' is clang++'s `use of overloaded operator '+' is ambiguous'; the member was called
 cpp_member_op_beaten(Op, A, [B], Plain, Name) :- nb_getval('$cpp_in_lib', no), Plain \== none, cpp_arith_operand(B), cpp_class_of_type_of(A, C), \+ cpp_lib_class(C), ccl_declared(Name, fn(_, [_, P], _)), cpp_param_t(P, T0), ccl_unref(T0, T1),
-    catch(( ccl_type_of(B, TB0), ccl_unref(TB0, TB1), once(ccl_resolve_type(TB1, TB)), ir_unqual(TB, TU), cpp_promoted_arith(TU), once(ccl_resolve_type(T1, TP)), ir_unqual(TP, TQ) ), _, fail), \+ cpp_same_type(TQ, TU), cpp_builtin_via_conv(A, [B], Plain, _), !,
+    catch(( ccl_type_of(B, TB0), ccl_unref(TB0, TB1), once(ccl_resolve_type(TB1, TB)), ir_unqual(TB, TU), cpp_promoted_arith(TU), once(ccl_resolve_type(T1, TP)), ir_unqual(TP, TQ) ), _, fail), \+ cpp_same_type(TQ, TU), cpp_builtin_via_conv(A, [B], Plain, _),
+    ( \+ cpp_arith_conv_result(C, _), catch(cpp_ptr_conv_result(C, _), _, fail) -> TU = base(_, [long]) ; true ), !,   % beside a pointer the built-in one takes a ptrdiff_t, a conversion of its own: `k[1]' over `operator[](unsigned long) const' is the member's
     ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, SA), ir_type_aka(TB1, SB), cpp_refuse_stmt(ambiguous_operator(Op, SA, SB)).
 cpp_member_op_beaten(_, _, _, _, _).
 cpp_promoted_arith(T) :- ccl_is_arith(T), \+ ir_bool_type(T), ( ccl_is_float(T) -> true ; ccl_size_align(T, N, _), N >= 4 ).
@@ -3855,7 +3856,7 @@ cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, po
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
 cpp_builtin_via_conv(A, [], deref(_), deref(A1)) :- cpp_pointer_conv(A, A1).   % `*r', `r[2]' and `r + 1' over a class that converts to a pointer (1.6.214; [over.built]/7, /13)
 cpp_builtin_via_conv(A, [I], index(_, _), index(A1, I1)) :- cpp_pointer_conv(A, A1), ( cpp_scalar_conv(I, I1) -> true ; \+ cpp_op_operand(I), I1 = I ).
-cpp_place_conv(E, call(id(Name), [Obj])) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_place_conv_of(C, CT0), \+ cpp_obj_const(E, const), cpp_method_on(E, C, operator(conv(CT0)), [], Name, Hops), cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj), !.
+cpp_place_conv(E, call(id(Name), [Obj])) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_place_conv_of(C, CT0), cpp_method_on(E, C, operator(conv(CT0)), [], Name, Hops), cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj), !.
 cpp_place_conv_of(C, CT0) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, ref(_, X)), ccl_resolve_type(X, RX), \+ cpp_type_const(RX), ( RX = ptr(_, _) -> true ; ccl_is_arith(RX) ).
 cpp_place_conv_of(C, CT0) :- cpp_base_scope(C, B), cpp_place_conv_of(B, CT0).
 cpp_pointer_conv(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_ptr_conv_result(C, PT), cpp_conv_to(E, PT, E1), E1 \== E.
