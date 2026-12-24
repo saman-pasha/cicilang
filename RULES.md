@@ -26480,10 +26480,18 @@ in the first topic (The ccllib gate).
   since clang walks no paths there. The lowering lowers it for its words alone after the unit's text is written (`ir_tdef_one/1`), and
   they stand where the template does. What a dependent expression says of its own form, an operator's precedence and an assignment as a
   condition, is kept aside, x(Line, How, Expression). A class template's member function holds to its end what clang never says there,
-  its instance's alone. An error of the text ends its words with none said. NOT EACH WORD IS SAID TWICE: an instance builds a binary
+  its instance's alone. An error of the text ends its words with none said, its own but the error (below). NOT EACH WORD IS SAID TWICE: an instance builds a binary
   operator again with no word of its precedence, and what names no variable and holds no conversion, `1 / 0`, not at all
   (`ir_tdef_only/1`, `ir_tdef_const/3`); a comparison's constant answer, `t == 400` over a signed char, and a logical operator's
   constant are never an instance's (`ir_inst_never/1`, clang's inTemplateInstantiation()). `tmpldef1.cpp` to `tmpldef5.cpp`. (1.6.196)
+- ... AND AN ERROR OF THE TEXT THAT NO TEMPLATE PARAMETER TOUCHES IS THE PROGRAM'S, WHETHER AN INSTANCE IS MADE OR NOT (1.6.214; [temp.res.general]/6.1;
+  `cpp_tdef_fault/2`, `cpp_tdef_sure/1`, `ir_tdef_forms/1`, `ir_tdef_err/3`): `template <class T> int f(T t) { int x = "a"; return x; }`, `s.nope = 1`, `g(1, 2)`,
+  `k = 2` of a const k, a `break` in no loop, a name declared twice and a label that is not there were taken where nothing made the template; a name that nothing declares
+  alone was refused. The text is the one that the words are asked of, `tdef.K`, whose statements that depend are gone; its first error is said at its line with its notes,
+  where it is one of those that the walk is sure of -- a value's conversion, a call that no function takes, a member that is not there or not to be reached, a const
+  object written, an operand's type, a case twice --, and the names, the jumps and the labels by the check's own rule (`ck_form_errors/4`). An instance that has said the
+  same at the same line says it alone. The templates' texts are asked beside another error of the unit too (`ir_tdefs/0` before `ir_rc_finish/0`). `test/c/group196/B/tmplerr1.cpp`
+  to `tmplerr3.cpp`; `tmplkept1.cpp`, valid texts of many forms with no instance. (1.6.214)
 - ... A CLASS TEMPLATE'S DEFAULT MEMBER INITIALIZERS AND STATIC DATA MEMBERS (1.6.196; `dr_ctor_words/8`, `ir_dmi_twice/3`,
   `cpp_static_inst_note/5`, `ir_static_words/3`): an initializer's word stands at the class, then where an instance's implicit default
   constructor is first used with `in evaluation of exception specification for 'A<int>::A' needed here` and again with `in implicit
@@ -30835,8 +30843,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   clang names its own header's line (the `<built-in>` line after it is clang's since 1.6.179); in C++, a library's function's candidates and those of an ambiguous call have no notes, and a word of the desugaring stands before another that clang says at once on its line; in C++, the conversion of an
   argument of an overloaded name's or a lambda's call in an operand that nothing evaluates says none, nor does a template's default argument in its instance, nor a default
   argument's division by zero until a call takes it; of a template's own text (1.6.196), a constructor's, a
-  lambda's, a local class's and a variable template's words at the definition, and every word of a text that holds an error, which is
-  no error here where nothing instantiates it (a name that nothing declares is); a const static data member's that its definition
+  lambda's, a local class's and a variable template's words at the definition, and every word of a text that holds an error, whose first error alone is said; a const static data member's that its definition
   initializes says none in its instance, and a class template's friend function that the class defines says its words where it stands,
   with no note; an `auto` or a constexpr function template's instance is made at its call in clang and says its words before the
   later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line; clang's
