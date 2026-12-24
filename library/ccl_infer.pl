@@ -1118,6 +1118,18 @@ ccl_atomic_result(B) :- ( ccl_sync_builtin(B, _, _) ; sub_atom(B, 0, _, _, '__at
 %% arguments to function call, expected N, have M', `... expected at most N' (the lowering's ir_call/4 reads this table); such
 %% a call was `call to undeclared function', or taken with a word too many
 ccl_builtin_count(B, Lo, Hi, F) :- atom(B), sub_atom(B, 0, 10, _, '__builtin_'), ccl_builtin_count_(B, Lo, Hi, F), !.
+ccl_builtin_count(B, N, N, exact) :- atom(B), ( atom_concat('__atomic_', R, B) -> K = gnu ; atom_concat('__c11_atomic_', R, B), K = c11 ), ccl_atomic_count(R, K, N), !.   % the atomic ones (1.6.214)
+ccl_builtin_count('__sync_synchronize', 0, 0, exact).
+ccl_atomic_count(R, _, 1) :- memberchk(R, [thread_fence, signal_fence]).
+ccl_atomic_count(R, _, 2) :- memberchk(R, [load_n, test_and_set, clear, init, always_lock_free]).
+ccl_atomic_count(is_lock_free, K, N) :- ( K == gnu -> N = 2 ; N = 1 ).
+ccl_atomic_count(load, K, N) :- ( K == gnu -> N = 3 ; N = 2 ).
+ccl_atomic_count(R, _, 3) :- memberchk(R, [store_n, store, exchange_n]).
+ccl_atomic_count(exchange, K, N) :- ( K == gnu -> N = 4 ; N = 3 ).
+ccl_atomic_count(R, K, N) :- sub_atom(R, 0, _, _, compare_exchange), ( K == gnu -> N = 6 ; N = 5 ).
+ccl_atomic_count(R, _, 3) :- ( sub_atom(R, 0, _, _, fetch_) ; sub_atom(R, _, _, 0, '_fetch') ).
+%% ... the names of the compiler's own that no declaration gives, `__atomic_*' and `__sync_*'
+ccl_atomic_name(B) :- atom(B), ( ccl_builtin_count(B, _, _, exact), \+ sub_atom(B, 0, 10, _, '__builtin_') ; ccl_sync_builtin(B, _, _) ; memberchk(B, ['__sync_val_compare_and_swap', '__sync_bool_compare_and_swap', '__sync_lock_release', '__sync_synchronize']) ), !.
 ccl_builtin_count_('__builtin_prefetch', 1, 3, at_least).
 ccl_builtin_count_('__builtin_assume_aligned', 2, 3, exact).
 ccl_builtin_count_(B, 1, 2, exact) :- memberchk(B, ['__builtin_clzg', '__builtin_ctzg', '__builtin_elementwise_clzg', '__builtin_elementwise_ctzg']).

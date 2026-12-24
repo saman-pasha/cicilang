@@ -1,0 +1,16 @@
+volatile struct A;
+const struct B;
+restrict struct C;
+inline struct D;
+static struct E { int a; };
+extern enum F { Fa };
+_Thread_local struct G { int a; };
+typedef struct H { int a; };
+static volatile struct I { int a; };
+typedef static int J1;
+typedef inline int J2;
+typedef register int J3;
+_Noreturn struct K;
+register struct L;
+auto struct M;
+typedef volatile struct N;
