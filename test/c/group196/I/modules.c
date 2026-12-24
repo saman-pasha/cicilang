@@ -35,7 +35,7 @@ int main(void) {
     unordered_set<int> u = [1, 2, 3]; int k = extract(u, 1); printf("%d %zu\n", k, len(u)); insert(u, end(u), 8); max_load_factor(u, 0.5); printf("%zu %g\n", len(u), max_load_factor(u));
     unordered_map<int, double> n; insert(n, 1, 2.5); double z = extract(n, 1); printf("%g %zu\n", z, len(n));
     unique_ptr<int[]> p = make_unique<int[]>(4); p[1] = 3; printf("%d %d %zu %d\n", p[0], p[1], len(p), p ? 1 : 0); unique_ptr<string[]> ps = make_unique<string[]>(2); ps[1] = "long enough to be on the heap"; printf("%zu\n", len(ps[1]));
-    { own(del) int *raw = malloc(sizeof(int)); if (!raw) return 1; *raw = 7; unique_ptr<int, del> h = move(raw); printf("%d %d\n", *h, get_deleter(h) == del); } printf("%d\n", dels);
+    { own(del) int *raw = (int *)malloc(sizeof(int)); if (!raw) return 1; *raw = 7; unique_ptr<int, del> h = move(raw); printf("%d %d\n", *h, get_deleter(h) == del); } printf("%d\n", dels);
     own(fclose) FILE *fp = fopen("/dev/null", "r"); unique_ptr<FILE, fclose> file = move(fp); printf("%d\n", file ? 1 : 0); reset(file); printf("%d\n", file ? 1 : 0);
     variant<int, double> i = 1, j = 2.5; printf("%d %d %d %d\n", visit<sh>(i, i), visit<sh>(i, j), visit<sh>(j, i), visit<sh>(j, j));
     variant<int, int> o = in_place_index<1>(4); printf("%zu %d\n", index(o), get<1>(o)); emplace<0>(o, 6); printf("%zu\n", index(o)); o = in_place_index<1>(5); printf("%zu\n", index(o));

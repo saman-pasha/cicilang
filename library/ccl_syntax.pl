@@ -2212,7 +2212,11 @@ ccl_call_or_macro(id(N), [A|As], R) :- ccl_inst_ensure(N), \+ ccl_inst_made(N), 
 ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N), ccl_undecl_call(N, As) ; true ), ccl_lit_args(F, As, Bs).
 ccl_visit_calls(I, K, N, V, G, E) :- atomic_list_concat([N, '_get_', I], F), ccl_iop_declared(F, _), C = call(G, [deref(call(id(F), [addr(V)]))]), I1 is I + 1,
     ( I1 =:= K -> E = C ; atom_concat(N, '_index', FI), ccl_iop_declared(FI, _), E = cond(bin('==', call(id(FI), [addr(V)]), int(I)), C, E1), ccl_visit_calls(I1, K, N, V, G, E1) ).
-ccl_undecl_call(N, As) :- ( ccl_lang(cpp), atom(N), As = [A|_], ccl_inst_any, \+ ( nb_current('$ccl_cls_body', [B|_]), B \== none ), ccl_iop_inst(A, _), \+ catch(ccl_declared(N, _), _, fail) -> ( nb_current('$ccl_undecl_calls', Us) -> true ; Us = [] ), nb_setval('$ccl_undecl_calls', [N|Us]) ; true ).
+%% A CALL OVER AN INSTANCE'S OBJECT OF A NAME THAT NOTHING DECLARES, IN C++ (1.6.214): clang++'s word at the call -- the
+%% desugaring's came after the check's, and `push_front(v, 3); len(v)' was `use after move' at the second line, no word of the
+%% first. A class's body, a template's and a unit with a using-directive keep the desugaring's lookup
+ccl_undecl_call(N, As) :- ( ccl_lang(cpp), atom(N), As = [A|_], ccl_inst_any, \+ ( nb_current('$ccl_cls_body', [B|_]), B \== none ), \+ nb_current('$ccl_prog_using', yes), \+ ccl_use_in_tmpl, \+ sub_atom(N, 0, _, _, '__'),
+      ccl_iop_inst(A, _), \+ catch(ccl_declared(N, _), _, fail), \+ catch(ccl_typedef_of(N, _), _, fail), \+ catch(ccl_tag(N, _), _, fail), \+ ccl_known_template(N), \+ ccl_macro_name(N) -> ccl_refuse(['use of undeclared identifier \'', N, '\'']) ; true ).
 %% A NAME THAT THE PROGRAM DECLARES IS NO MACRO'S (1.6.2; the review of 1.1.3 to 1.6.0, its first item): a macro file's
 %% macro -- ccllib's `hash' and `less', a `.pl' of the program's own -- is a name of that file, as C++'s std::hash is
 %% std's, and C++ calls the program's own `hash' where the program declares one. Through 1.6.0 `static unsigned
@@ -4729,9 +4733,10 @@ ccl_itmp_stmt([], []) :- !.
 ccl_itmp_stmt([I0|Is0], [I|Is]) :- !, ccl_itmp_stmt(I0, I), ccl_itmp_stmt(Is0, Is).
 ccl_itmp_stmt(block(Is0), block(Is)) :- !, ccl_itmp_stmt(Is0, Is).
 ccl_itmp_stmt(expr(L, E0), S) :- !, ( ccl_itmp_dropped(E0, E1) -> true ; E1 = E0 ), ccl_itmp_full(E1, E, Ds), ( Ds == [] -> S = expr(L, E) ; append(Ds, [expr(L, E)], Is), S = block(Is) ).
-ccl_itmp_stmt(declaration(L, Sto, Base, Vs0), declaration(L, Sto, Base, Vs)) :- !, ccl_itmp_vars(Vs0, Vs).
+ccl_itmp_stmt(declaration(L, Sto, Base, Vs0), declaration(L, Sto, Base, Vs)) :- !, b_setval('$ccl_itmp_line', L), ccl_itmp_vars(Vs0, Vs).
 ccl_itmp_stmt(decl(Base, Vs0), decl(Base, Vs)) :- !, ccl_itmp_vars(Vs0, Vs).
 ccl_itmp_stmt(return(L, init(Is0)), return(L, init(Is))) :- !, ccl_itmp_items(Is0, Is).
+ccl_itmp_stmt(return(L, E0), return(L, E)) :- !, ccl_itmp_kept(E0, L, E).
 ccl_itmp_stmt(S0, S) :- S0 =.. [F|As0], ccl_itmp_args(As0, As), S =.. [F|As].
 ccl_itmp_args([], []).
 ccl_itmp_args([A0|As0], [A|As]) :- ( \+ compound(A0) -> A = A0 ; ccl_itmp_is_stmt(A0) -> ccl_itmp_stmt(A0, A) ; ccl_itmp_value(A0, A) ), ccl_itmp_args(As0, As).
@@ -4740,7 +4745,7 @@ ccl_itmp_is_stmt([_|_]) :- !.
 ccl_itmp_is_stmt(decl(_, _)) :- !.
 ccl_itmp_is_stmt(T) :- functor(T, F, _), memberchk(F, [block, expr, declaration, if, while, do, for, for_each, return, switch, case, default, label, defer, try, catch, '$splice', typedef, declare]).
 ccl_itmp_vars([], []).
-ccl_itmp_vars([var(N, T, I0)|Vs0], [var(N, T, I)|Vs]) :- !, ( I0 = init(Is0) -> ccl_itmp_items(Is0, Is), I = init(Is) ; I0 = ctor(As0) -> ccl_itmp_each(As0, As), I = ctor(As) ; compound(I0) -> ccl_itmp_value(I0, I) ; I = I0 ), ccl_itmp_vars(Vs0, Vs).
+ccl_itmp_vars([var(N, T, I0)|Vs0], [var(N, T, I)|Vs]) :- !, ( I0 = init(Is0) -> ccl_itmp_items(Is0, Is), I = init(Is) ; I0 = ctor(As0) -> ccl_itmp_each(As0, As), I = ctor(As) ; compound(I0) -> ( nb_current('$ccl_itmp_line', L) -> true ; L = 0 ), ccl_itmp_kept(I0, L, I) ; I = I0 ), ccl_itmp_vars(Vs0, Vs).
 ccl_itmp_vars([V|Vs0], [V|Vs]) :- ccl_itmp_vars(Vs0, Vs).
 %% a braced list's items, each its own expression here: a temporary's end is its item's, where C++ has the whole list's
 ccl_itmp_items([], []).
@@ -4748,6 +4753,14 @@ ccl_itmp_items([item(D, V0)|Is0], [item(D, V)|Is]) :- !, ( V0 = init(Js0) -> ccl
 ccl_itmp_items([I|Is0], [I|Is]) :- ccl_itmp_items(Is0, Is).
 ccl_itmp_each([], []).
 ccl_itmp_each([A0|As0], [A|As]) :- ( compound(A0) -> ccl_itmp_value(A0, A) ; A = A0 ), ccl_itmp_each(As0, As).
+%% ... AND A VALUE THAT IS KEPT -- an initializer's, a return's -- IS NO BORROW OF A TEMPORARY OF ITS EXPRESSION, which ends there:
+%% `const char *p = c_str(a + "z");' and `string_view v = a + "z";' are refused by name, clang's -Wdangling
+ccl_itmp_kept(E0, L, E) :- ccl_itmp_full(E0, E1, Ds), ( Ds == [] -> E = E1 ; ccl_itmp_borrows(E1) -> ccl_here(F, _), ccl_refuse_at(F, L, ['the value borrows a temporary object, which ends with this expression: name the object first']) ; append(Ds, [expr(0, E1)], Is), E = stmt_expr(block(Is)) ).
+ccl_itmp_borrows(cast(_, E)) :- !, ccl_itmp_borrows(E).
+ccl_itmp_borrows(cond(_, A, B)) :- !, ( ccl_itmp_borrows(A) -> true ; ccl_itmp_borrows(B) ).
+ccl_itmp_borrows(comma(_, B)) :- !, ccl_itmp_borrows(B).
+ccl_itmp_borrows(call(id(F), As)) :- atom(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(R, Ps, _)), _, fail), ccl_tie_of(R, Y), nth1(I, Ps, P), ( P = param(_, Y) ; P = param(_, Y, _) ), nth1(I, As, A), !,
+    ( A = comma(assign('=', '$init'(id(_)), _), addr(id(_))) -> true ; ccl_itmp_borrows(A) ).
 ccl_itmp_value(E0, E) :- ccl_itmp_full(E0, E1, Ds), ( Ds == [] -> E = E1 ; append(Ds, [expr(0, E1)], Is), E = stmt_expr(block(Is)) ).
 %% a full expression: its temporaries' declarations and drops, an inner one's first, and the expression that makes them
 ccl_itmp_full(E0, E, Ds) :- ( ccl_itmp_in(E0) -> ccl_itmp_expr(E0, E, Ds, []) ; E = E0, Ds = [] ).
@@ -4824,7 +4837,7 @@ ccl_amv_expr(id(V), value, S, move(id(V))) :- memberchk(V, S), !.
 ccl_amv_expr(E, _, _, E) :- \+ compound(E), !.
 ccl_amv_expr(move(E), _, _, move(E)) :- !.
 ccl_amv_expr(assign(Op, A0, B0), _, S, assign(Op, A, B)) :- !, ccl_amv_expr(A0, plain, S, A), ( Op == '=' -> C = value ; C = plain ), ccl_amv_expr(B0, C, S, B).
-ccl_amv_expr(call(F0, As0), _, S, call(F, As)) :- !, ccl_amv_expr(F0, plain, S, F), ( F0 = id(N), nb_current('$ccl_undecl_calls', Us), memberchk(N, Us) -> As = As0 ; ccl_amv_list(As0, value, S, As) ).   % a call of a name that nothing declares moves nothing (1.6.214): `push_front(v, 3); len(v)' as C++ was `use after move' at the second, no word of the first
+ccl_amv_expr(call(F0, As0), _, S, call(F, As)) :- !, ccl_amv_expr(F0, plain, S, F), ccl_amv_list(As0, value, S, As).
 ccl_amv_expr(cond(C0, A0, B0), X, S, cond(C, A, B)) :- !, ccl_amv_expr(C0, plain, S, C), ccl_amv_expr(A0, X, S, A), ccl_amv_expr(B0, X, S, B).
 ccl_amv_expr(comma(A0, B0), X, S, comma(A, B)) :- !, ccl_amv_expr(A0, plain, S, A), ccl_amv_expr(B0, X, S, B).
 ccl_amv_expr(init(Is0), _, S, init(Is)) :- !, ccl_amv_init_items(Is0, S, Is).

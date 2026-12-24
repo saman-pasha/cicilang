@@ -78,7 +78,7 @@ ccllib_table_opts(Kind, Base, Multi, Ts, Fs, table(Kind, Multi, Hash, Eq, N, K, 
     ccl_instance_name(Base, Ts, N0), atomic_list_concat([N0|Suffix], N),
     ( ccllib_owning(K, drop(_)) -> ccllib_key_element(WK, K, N) ; ccl_holds_pointer(K) -> ccllib_trust(N), ccllib_borrows(N) ; true ),   % a key that borrows ties its instance to its sources (1.6.153)
     (   V == none -> true ; atomic_list_concat(['an ', Base, '''s value'], WV), ccllib_element(WV, V, N) ).
-ccllib_table_fns(Base, K, Fs, _, _, _) :- Fs \== [], ccllib_owning(K, drop(_)), !,
+ccllib_table_fns(Base, K, Fs, _, _, _) :- Fs \== [], ccllib_owning(K, drop(_)), member(id(PF), Fs), \+ ccllib_takes_pointer(PF, K), !,
     (   Base == unordered_set -> Noun = elements ; Base == unordered_multiset -> Noun = elements ; Noun = keys ),
     atomic_list_concat(['an ', Base, ' of ', Noun, ' that own hashes them by their type''s hash and compares them by its ',
                         '`=='': a function''s name takes them by value'], M),
@@ -106,8 +106,8 @@ ccllib_table_text(Name, table(_, _, _, _, _, K, _), [Line]) :- ccllib_key_fn(Nam
 %% -- __h: the hash of the key's entry i (i is 0 in a unique table): the key as a number, mixed (the last step of
 %%    MurmurHash3), and never 0 or 1. A floating key goes by its value as a double, so 0.0 and -0.0, which are equal,
 %%    have one hash; a function's result is mixed too, so a hash that gives the key itself is good enough
-ccllib_table_text('_h', table(_, _, Hash, _, _, _, _), Lines) :-
-    ccllib_table_number(Hash, Start),
+ccllib_table_text('_h', table(_, _, Hash, _, _, HK, _), Lines) :-
+    (   Hash = fn(HF), ccllib_takes_pointer(HF, HK) -> atom_codes(HF, HFs), append(["    unsigned long long x = (unsigned long long)", HFs, "((const @K *)&k@E);"], HLine), Start = [HLine] ; ccllib_table_number(Hash, Start) ),
     append([["static unsigned @{N}__h(@J k, unsigned i) {"], Start, [
         "    x += (unsigned long long)i * 0x9e3779b97f4a7c15ULL;",
         "    x ^= x >> 33;",
@@ -119,6 +119,8 @@ ccllib_table_text('_h', table(_, _, Hash, _, _, _, _), Lines) :-
         "}"]], Lines).
 %% -- whether two keys are equal: `==', or the function that the type names
 ccllib_table_text('_eq', table(_, _, _, none, _, _, _), ["static int @{N}__eq(@J a, @J b) { return a@E == b@E; }"]) :- !.
+ccllib_table_text('_eq', table(_, _, _, F, _, K, _), [Line]) :- ccllib_takes_pointer(F, K), !,
+    atom_codes(F, Fs), append(["static int @{N}__eq(@J a, @J b) { return ", Fs, "((const @K *)&a@E, (const @K *)&b@E); }"], Line).
 ccllib_table_text('_eq', table(_, _, _, F, _, _, _), [Line]) :-
     atom_codes(F, Fs), append(["static int @{N}__eq(@K a, @K b) { return ", Fs, "(a, b); }"], Line).
 %% -- __no: the number of an entry among its key's entries, of its `dup'

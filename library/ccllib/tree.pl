@@ -63,7 +63,7 @@ ccllib_tree_entry_drop(K, V, D) :-
 %% A COMPARISON'S NAME OVER KEYS THAT OWN (1.6.144): __lt would hand the function two keys by value, and its parameters'
 %% autodrop would drop them; a key that owns is ordered by its type's `<', as a priority queue's element is
 ccllib_tree_cmp_owner(Base, Noun, tree(_, _, F, _, K, _)) :-
-    (   F \== none, ccllib_owning(K, _)
+    (   F \== none, ccllib_owning(K, _), \+ ccllib_takes_pointer(F, K)
     ->  atomic_list_concat(['a ', Base, ' of ', Noun, ' that own orders them by their `<'': a comparison''s name takes them by value'], M),
         ccl_macro_error(M)
     ;   true ).
@@ -80,6 +80,8 @@ ccllib_tree_text(Name, tree(_, _, _, _, _, V), [Line]) :- ccllib_value_fn(Name, 
 ccllib_tree_text(Name, tree(_, _, _, _, K, _), [Line]) :- ccllib_key_fn(Name, K, Line), !.
 %% -- the order of two keys: `<', or the function that the type names
 ccllib_tree_text('_lt', tree(_, _, none, _, _, _), ["static int @{N}__lt(@J a, @J b) { return a@E < b@E; }"]) :- !.
+ccllib_tree_text('_lt', tree(_, _, F, _, K, _), [Line]) :- ccllib_takes_pointer(F, K), !,
+    atom_codes(F, Fs), append(["static int @{N}__lt(@J a, @J b) { return ", Fs, "((const @K *)&a@E, (const @K *)&b@E); }"], Line).
 ccllib_tree_text('_lt', tree(_, _, F, _, _, _), [Line]) :-
     atom_codes(F, Fs), append(["static int @{N}__lt(@K a, @K b) { return ", Fs, "(a, b); }"], Line).
 %% -- an entry against (k, s): __eb, the entry of the slot i of the node x comes before it; __be, it comes before the

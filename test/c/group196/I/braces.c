@@ -25,6 +25,6 @@ int main(void) {
     string t[] = {"one", "three", "x"}; printf("%zu %zu\n", sizeof t / sizeof t[0], len(t[1])); printf("%d %zu\n", *(optional<int>){8}, len((vector<int>){1, 2, 3}));
     vector<string> w = ["a", "bb"]; map<int, optional<int> > mo = [1: 5, 2: 6]; vector<optional<int> > vo = [1, 2]; map<string, int> ms = ["k": 1, "l": 2]; printf("%zu %d %d %d\n", len(w[1]), *mo[2], *vo[1], ms["l"]);
     variant<int, string> z = {"v"}; r = (struct rec){1, 2, "again"}; printf("%zu %s %d\n", index(z), c_str(r.name), *r.o);
-    own vector<int> *h = malloc(sizeof *h); if (!h) return 1; printf("%zu\n", len(*h)); push(*h, 1); vector_int_drop(h); free(h);
+    own vector<int> *h = (vector<int> *)malloc(sizeof *h); if (!h) return 1; printf("%zu\n", len(*h)); push(*h, 1); vector_int_drop(h); free(h);
     return 0;
 }

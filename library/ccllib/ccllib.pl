@@ -149,6 +149,11 @@ ccllib_once_read(stmts, T, Hs, S) :- ccl_c_stmts(T, Hs, S).
 %% an operand with no effect of its own: a name, a constant, a string, sizeof, alignof and offsetof, and a member, an
 %% element, a dereference, an address, a cast or an operator over such -- not a call, an assignment, `++' or `--', a
 %% statement expression, a compound literal, a lambda, a move, va_arg, new or delete
+%% A FUNCTION THAT A TYPE NAMES, WHOSE PARAMETERS ARE POINTERS TO THE ELEMENT (1.6.214): `map<pt, int, pt_less>' over `int
+%% pt_less(const pt *, const pt *)', C's own form for a struct, is handed the elements' addresses; each such name was handed
+%% two values, clang's `passing 'pt' to parameter of incompatible type'. A key that owns takes such a function alone
+ccllib_takes_pointer(F, T) :- atom(F), F \== none, catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, [P|_], _)), _, fail), ( P = param(PT, _) -> true ; P = param(PT, _, _) ),
+    catch(ccl_resolve_type(PT, ptr(_, E)), _, fail), catch(ccl_resolve_type(E, base(_, S1)), _, fail), catch(ccl_resolve_type(T, base(_, S2)), _, fail), S1 = S2, !.
 ccllib_pure(E) :- var(E), !, fail.
 ccllib_pure(E) :- atomic(E), !.
 ccllib_pure(E) :- functor(E, F, _), memberchk(F, [id, int, long, uint, ulong, chr, wchr, str, wstr, float, ldbl, bool, wb, uwb,
