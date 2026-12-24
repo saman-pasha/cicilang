@@ -7449,7 +7449,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and C++'s [stmt.dcl]/3 this), and its object is the program's: it is dropped after `main` as a global is
   (`ir_drop_place/1`), an array of them from the last element, and the safe part holds its fields to the rules of a
   global's (`ck_slot_static/3`, `ck_global_name/1`). It was `owner leaked: v.data` at the function's return, and an array of static
-  storage `array_of_objects_with_a_drop`. `braces.c`. (1.6.214)
+  storage `array_of_objects_with_a_drop`. A CONST ONE is made so too, `const vector<int> gv = {1, 2, 3};` (`ir_assign/7`'s `'$init'`), which was `cannot assign to variable
+  'gv' with const-qualified type` in C. `braces.c`, `constglobal.c`. (1.6.214)
 - **IN C++ THE ITEMS OF A BRACED LIST THAT OWN ARE OBJECTS OF THEIR OWN UNTIL THE LAST ONE IS MADE** (1.6.214; [except.ctor]/3; `ccl_held_items/5`,
   `ccl_held_item/5`): `pair<string, vector<int>> p = {word("a"), row(1, 2)};` leaked the first item where `row` throws, with no word, since p's drop
   is registered after p is whole, and once the check saw the first item's fields as p's it was `owner live where a call may throw`. Where a block's

@@ -100,3 +100,4 @@ rangemap|e|rangemap.cpp|
 rangemap|f|rangeconst.cpp|
 rangemap|e|pairfor.cpp|
 rangemap|f|pairconst.cpp|
+reftemps|e|constglobal.c|
