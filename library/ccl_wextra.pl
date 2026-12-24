@@ -23,6 +23,7 @@ wx_groups(['logical-op-parentheses', 'bitwise-op-parentheses', 'unterminated-str
     shadow, 'implicit-fallthrough', 'strict-prototypes', 'missing-prototypes', 'missing-variable-declarations', 'declaration-after-statement', vla, 'switch-enum', 'switch-default',
     'cast-qual', 'cast-align', 'gnu-pointer-arith', 'float-equal', undef, 'format-nonliteral',
     'reorder-ctor', 'unused-lambda-capture', 'unused-private-field', 'overloaded-virtual', 'non-virtual-dtor', 'suggest-override', 'suggest-destructor-override', 'pessimizing-move', 'redundant-move', 'self-move', 'self-assign-overloaded', 'old-style-cast', 'range-loop-construct', 'mismatched-tags', 'delete-non-abstract-non-virtual-dtor',
+    'implicit-int-conversion', 'implicit-int-conversion-on-negation', 'shorten-64-to-32', 'sign-conversion', 'implicit-float-conversion', 'float-conversion', 'implicit-int-float-conversion', 'double-promotion',
     'shadow-uncaptured-local', 'shadow-field-in-constructor', 'shadow-field-in-constructor-modified']).
 %% ---- the attributes' lines of the program's text
 wx_note_attrs(Ts) :- ( nb_current('$ccl_file', F) -> true ; F = none ), ( nb_current('$ccl_unused_at', U0) -> true ; U0 = [] ), wx_attr_lines(Ts, F, U0, U), nb_setval('$ccl_unused_at', U).
@@ -642,8 +643,10 @@ wx_annotated(L0, L) :- wx_file_toks(Ts), append(_, [tok(_, C0, L0)|R0], Ts), mem
     ( memberchk(W, [fallthrough, '__fallthrough__']) -> true ; catch(pp_macro(W, _, T), _, fail), format(atom(A), '~q', [T]), sub_atom(A, _, _, _, fallthrough) ), !.
 %% ... at a statement: the word of its line, once
 wx_at_stmt(S) :- ccl_lang(cpp), ( compound(S), arg(1, S, TL), integer(TL) -> wx_timed_say(TL) ; true ), wx_src_say(S), fail.
-wx_at_stmt(S) :- nb_current('$wx_mis', Ms), Ms \== [], compound(S), arg(1, S, L), integer(L), Ms = [m(ML, SL, K)|Ms1], ML =< L, !, nb_setval('$wx_mis', Ms1), wx_mis_say(ML, SL, K), wx_at_stmt(S).
-wx_at_stmt(_).
+wx_at_stmt(S) :- ccl_lang(c), wx_cv_on, once(wx_cv_stmt(S)), fail.
+wx_at_stmt(S) :- wx_mis_at(S).
+wx_mis_at(S) :- nb_current('$wx_mis', Ms), Ms \== [], compound(S), arg(1, S, L), integer(L), Ms = [m(ML, SL, K)|Ms1], ML =< L, !, nb_setval('$wx_mis', Ms1), wx_mis_say(ML, SL, K), wx_mis_at(S).
+wx_mis_at(_).
 wx_mis_end :- ( nb_current('$wx_mis', Ms), Ms \== [] -> nb_setval('$wx_mis', []), forall(member(m(L, S, K), Ms), wx_mis_say(L, S, K)) ; true ).
 wx_mis_say(L, x(W, Fl, Ns), _) :- !, ir_warn_at(L, say(W, Fl, Ns)).
 wx_mis_say(L, SL, K) :- atomic_list_concat(['misleading indentation; statement is not part of the previous \'', K, '\''], W), ir_warn_at(L, say(W, ' [-Wmisleading-indentation]', [n(SL, 'previous statement is here')])).
@@ -1108,3 +1111,129 @@ wx_shc_fl([_|Ts], D, N, L) :- wx_shc_fl(Ts, D, N, L).
 %% ... an assignment or a step of a constructor's parameter that a field has the name of, said once
 wx_shc_mod(id(N), L, E) :- atom(N), member(X, E), ( X = v(N0, L1, K), N0 == N ), !, ( K = cpar(C, L0) -> nb_getval('$wx_shw', Ws), atomic_list_concat(['modifying constructor parameter \'', N, '\' that shadows a field of \'', C, '\''], T), wx_shc_note(L0, N1), atomic_list_concat(['variable \'', N, '\' is declared here'], T1), Nts = [n(L1, T1), N1], ( member(tw(_, _, T, Nts), Ws) -> true ; wx_shc_say(L, 'shadow-field-in-constructor-modified', T, Nts) ) ; true ).
 wx_shc_mod(_, _, _).
+%% ---- THE IMPLICIT CONVERSIONS OF C (1.6.214; clang's AnalyzeImplicitConversions and CheckImplicitConversion: -Wconversion's groups and
+%% -Wdouble-promotion): each full expression is walked as clang's worklist walks it, a node's own conversion first and then its operands, the last one
+%% first, and a conversion is judged by the range of the value (GetExprRange, approximate), which wx_cr/3 gives, r(Bits, nn) of a value that is not
+%% negative, r(Bits, neg) else. A constant's own words are the lowering's (ir_const_conv_word/4)
+wx_cv_on :- ( wx_on('implicit-int-conversion') -> true ; wx_on('sign-conversion') -> true ; wx_on('shorten-64-to-32') -> true ; wx_on('float-conversion') -> true ; wx_on('implicit-float-conversion') -> true ; wx_on('implicit-int-float-conversion') -> true ; wx_on('double-promotion') -> true ; wx_on('implicit-int-conversion-on-negation') ).
+wx_cv_stmt(expr(L, E)) :- !, wx_cv_full(L, E, none).
+wx_cv_stmt(return(L, E)) :- !, E \== none, nb_getval('$ir_fn', F), ccl_type_of(id(F), T0), ccl_resolve_type(T0, fn(R, _, _)), wx_cv_full(L, E, R).
+wx_cv_stmt(declaration(L, _, _, Vs)) :- !, wx_cv_vars(Vs, L).
+wx_cv_stmt(if(L, C, _, _)) :- !, wx_cv_cond_of(L, C).
+wx_cv_stmt(while(L, C, _)) :- !, wx_cv_cond_of(L, C).
+wx_cv_stmt(switch(L, E, _)) :- !, wx_cv_full(L, E, none).
+wx_cv_stmt(for(L, I, C0, S0, _)) :- !, ( nonvar(I), I = decl(_, Vs) -> wx_cv_vars(Vs, L), wx_cv_named(Vs, C0, C), wx_cv_named(Vs, S0, S) ; C = C0, S = S0, ( I == none -> true ; wx_cv_full(L, I, none) ) ), ( C == none -> true ; wx_cv_cond_of(L, C) ), ( S == none -> true ; wx_cv_full(L, S, none) ).
+wx_cv_stmt(_).
+%% ... a for's own names, which are in no scope yet, by their types
+wx_cv_named([], E, E).
+wx_cv_named([V|Vs], E0, E) :- ( V = var(N, T, _), atom(N) -> ccl_term_subst(id(N), cast(T, id(N)), E0, E1) ; E1 = E0 ), wx_cv_named(Vs, E1, E).
+wx_cv_vars([], _).
+wx_cv_vars([var(_, T, I)|Vs], L) :- ( I == none -> true ; wx_cv_full(L, I, T) ), wx_cv_vars(Vs, L).
+wx_cv_vars([_|Vs], L) :- wx_cv_vars(Vs, L).
+wx_cv_full(L, E, T) :- nb_setval('$wx_cvl', L), ( catch(wx_cvx(E, T), error(_, _), true) -> true ; true ).
+wx_cv_cond_of(L, C) :- wx_cv_full(L, C, none), wx_cv_bool(C).
+%% ... a floating value where C asks a truth value
+wx_cv_bool(C) :- ( ccl_lang(c), wx_cv_type(C, T), wx_cv_fp(T, _), \+ catch(ir_fp_value(C, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(C, T), ' to \'_Bool\''], C) ; true ).
+%% ---- one expression, and the type that its place gives it, or none
+wx_cvx(E, _) :- ( var(E) ; atomic(E) ), !.
+wx_cvx(init(Is), T) :- !, wx_cv_items(Is, T, Ps), reverse(Ps, Rs), wx_cv_all(Rs).
+wx_cvx(cond(C, A, B), T) :- !, ( ( T = lv(Lv, T1) ; T = lib(T1), Lv = lib ) -> true ; T1 = T, Lv = none ), nb_setval('$wx_cvto', Lv), wx_cv_cond(C, A, B, T1), nb_setval('$wx_cvto', none).
+wx_cvx(E, T0) :- ( T0 == none -> true ; T0 = lv(Lv, T) -> nb_setval('$wx_cvto', Lv), wx_cv_conv(E, T, no), nb_setval('$wx_cvto', none) ; T0 = lib(T) -> nb_setval('$wx_cvto', lib), wx_cv_conv(E, T, no), nb_setval('$wx_cvto', none) ; wx_cv_conv(E, T0, no) ), wx_cv_in(E).
+wx_cv_all([]).
+wx_cv_all([p(E, T)|Ps]) :- wx_cvx(E, T), wx_cv_all(Ps).
+wx_cv_in(cast(_, X)) :- !, wx_cvx(X, none).
+wx_cv_in(compound_lit(T, I)) :- !, wx_cvx(I, T).
+wx_cv_in(E) :- functor(E, F, _), memberchk(F, [stmt_expr, sizeof, sizeof_type, alignof, alignof_type, generic, offsetof, str, int, uint, long, ulong, float, chr, id, label_addr, lambda, block_lit]), !.
+wx_cv_in(assign('=', A, B)) :- !, wx_cvx(A, none), ( wx_cv_type(A, TA) -> wx_cvx(B, lv(A, TA)) ; wx_cvx(B, none) ).
+wx_cv_in(assign(Op, A, B)) :- !, wx_cvx(A, none), ( wx_cv_type(A, TA), wx_cv_type(B, TB), ccl_is_arith(TA), ccl_is_arith(TB), \+ memberchk(Op, ['<<=', '>>=']) -> ccl_usual(TA, TB, CT0), wx_cv_sugar(CT0, TA, TB, CT), wx_cvx(B, CT), wx_cv_compound(A, B, TA, CT) ; wx_cvx(B, none) ).
+wx_cv_in(bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, wx_cv_bool(A), wx_cv_bool(B), wx_cvx(B, none), wx_cvx(A, none).
+wx_cv_in(not(A)) :- !, wx_cv_bool(A), wx_cvx(A, none).
+wx_cv_in(bin(Op, A, B)) :- wx_cv_type(A, TA), wx_cv_type(B, TB), ccl_is_arith(TA), ccl_is_arith(TB), !,
+    (   memberchk(Op, ['<<', '>>']) -> wx_cvx(B, none), wx_cvx(A, none)
+    ;   ccl_usual(TA, TB, CT0), wx_cv_sugar(CT0, TA, TB, CT1), ( ( wx_cv_madet(A, size) ; wx_cv_madet(B, size) ), wx_ct(CT1, r(64, nn)), wx_cv_madet(bin('+', A, B), size) -> CT = lib(CT1) ; CT = CT1 ), ( memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']) -> ( wx_cv_mixed(TA, TB, CT1) -> wx_cvx(A, none), wx_cvx(B, none) ; wx_cvx(A, CT), wx_cvx(B, CT) ) ; wx_cvx(B, CT), wx_cvx(A, CT) ) ).
+wx_cv_in(call(F, As)) :- !, ( wx_cv_type(F, FT0), ( ccl_resolve_type(FT0, ptr(_, FT1)) -> true ; FT1 = FT0 ), ccl_resolve_type(FT1, fn(_, Ps, _)) -> true ; Ps = [] ), wx_cv_args(As, Ps, Qs0), ( wx_cv_libfn(F) -> wx_cv_lib(Qs0, Qs) ; Qs = Qs0 ), reverse(Qs, Rs), wx_cv_all(Rs), wx_cvx(F, none).
+wx_cv_in(E) :- E =.. [_|As0], findall(p(A, none), ( member(A, As0), compound(A) ), Ps), reverse(Ps, Rs), wx_cv_all(Rs).
+%% ... a library builtin's size_t is clang's own `__size_t'
+wx_cv_libfn(id(N)) :- atom(N), catch(dr_lib_fn(N, _, _), _, fail), !.
+wx_cv_lib([], []).
+wx_cv_lib([p(E, T)|Ps], [p(E, T1)|Qs]) :- ( T = base(_, [typedef(size_t)]) -> T1 = lib(T) ; T1 = T ), wx_cv_lib(Ps, Qs).
+wx_cv_args([], _, []).
+wx_cv_args([A|As], Ps0, [p(A, T)|Qs]) :- ( Ps0 = [P|Ps], P \= param(base([], [void]), anon), arg(1, P, T0) -> T = T0 ; Ps = [], wx_cv_type(A, TA), wx_cv_fp(TA, K), K < 53 -> T = base([], [double]) ; Ps = [], T = none ), wx_cv_args(As, Ps, Qs).
+%% ... the type of a usual conversion's result keeps the typedef of the operand that has the type, where both have it the one that they share
+wx_cv_sugar(CT, TA, TB, T) :- ( wx_cv_same(TA, TB) -> ( wx_cv_unqual(TA, UA), wx_cv_unqual(TB, UB), UA == UB -> T = UA ; ccl_resolve_type(CT, T) ) ; wx_cv_same(TA, CT) -> wx_cv_unqual(TA, T) ; wx_cv_same(TB, CT) -> wx_cv_unqual(TB, T) ; T = CT ).
+wx_cv_unqual(T0, T) :- ( ir_unqual(T0, T1) -> T = T1 ; T = T0 ).
+wx_cv_mixed(TA, TB, CT) :- ccl_is_integer(CT), \+ wx_cv_signed(CT), ( wx_cv_signed(TA) -> \+ wx_cv_signed(TB) ; wx_cv_signed(TB) ), !.
+wx_cv_signed(T) :- ccl_resolve_type(T, R), ir_signed(R).
+wx_cv_type(bin(Op, A, B), T) :- memberchk(Op, ['+', '-', '*', '/', '%', '&', '|', '^']), wx_cv_type(A, TA), wx_cv_type(B, TB), ccl_is_arith(TA), ccl_is_arith(TB), !, ccl_usual(TA, TB, CT), wx_cv_sugar(CT, TA, TB, T).
+wx_cv_type(E, T) :- catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_unref(T0, T).
+%% ... the items of an initializer's list with their places' types; where a brace is left out no more is said
+wx_cv_items(Is, T0, Ps) :- ( T0 \== none, ccl_resolve_type(T0, T) -> true ; T = none ), ( T = arr(_, ET) -> wx_cv_elems(Is, ET, Ps) ; T = base(_, [S]), compound(S), S =.. [K, _, _|_], memberchk(K, [struct, union]), ccl_members_of(T, Ms) -> wx_cv_membs(Is, Ms, Ms, Ps) ; Is = [item([], E)] -> Ps = [p(E, T0)] ; Ps = [] ).
+wx_cv_elems([item(Ds, E)|Is], ET, [p(E, ET)|Ps]) :- ( Ds == [] -> true ; Ds = [D], functor(D, at, 1) ), wx_cv_fits(E, ET), !, wx_cv_elems(Is, ET, Ps).
+wx_cv_elems(_, _, []).
+wx_cv_membs([item(Ds, E)|Is], Ms0, All, [p(E, T)|Ps]) :- ( Ds == [] -> Ms0 = [member(T, _, _)|Ms1] ; Ds = [D], ( D = name(N) ; D = field(N) ; D = N ), atom(N), append(_, [member(T, N, _)|Ms1], All) ), wx_cv_fits(E, T), !, wx_cv_membs(Is, Ms1, All, Ps).
+wx_cv_membs(_, _, _, []).
+wx_cv_fits(E, T) :- ( E = init(_) ; E = str(_) ; E = compound_lit(_, _) ; ccl_resolve_type(T, R), \+ R = arr(_, _), \+ ( R = base(_, [S]), compound(S), functor(S, F, _), memberchk(F, [struct, union]), \+ ( wx_cv_type(E, ET), ccl_resolve_type(ET, base(_, [S1])), compound(S1) ) ) ), !.
+%% ---- a conditional's arms as if each stood in its place
+wx_cv_cond(C, A, B, T) :- wx_cv_bool(C), wx_cvx(C, none), nb_setval('$wx_cvs', no), wx_cv_arm(A, T), wx_cv_arm(B, T).
+wx_cv_arm(cond(C, A, B), T) :- !, wx_cv_cond(C, A, B, T).
+wx_cv_arm(E, T) :- wx_cvx(E, none), ( T == none -> true ; wx_cv_conv(E, T, yes) ).
+wx_cv_compound(A, _, TA, CT) :- wx_cv_fp(CT, KC), !, ( wx_cv_fp(TA, KA) -> ( KA < KC -> wx_cv_say('implicit-float-conversion', ['implicit conversion when assigning computation result loses floating-point precision: ', ty(CT), ' to ', to(A, TA)], A) ; true ) ; ccl_is_integer(TA) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', ty(CT), ' to ', to(A, TA)], A) ; true ).
+wx_cv_compound(_, _, _, _).
+%% ---- one conversion (CheckImplicitConversion)
+wx_cv_conv(E, T, Arm) :- wx_cv_type(E, S), ( wx_cv_same(S, T) -> true ; wx_cv_judge(E, S, T, Arm) ), !.
+wx_cv_conv(_, _, _).
+wx_cv_same(S, T) :- ccl_type_canon(S, K1), ccl_type_canon(T, K2), K1 == K2.
+wx_cv_judge(E, S, T, _) :- wx_cv_fp(S, KS), !,
+    (   wx_cv_fp(T, KT) -> ( KS > KT -> ( catch(ir_fp_value(E, V), _, fail), wx_cv_exact(V, KT) -> true ; wx_cv_say('implicit-float-conversion', ['implicit conversion loses floating-point precision: ', from(E, S), ' to ', to(T)], E) ) ; KS < KT -> wx_cv_say('double-promotion', ['implicit conversion increases floating-point precision: ', from(E, S), ' to ', to(T)], E) ; true )
+    ;   ccl_is_integer(T), \+ catch(ir_fp_value(E, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(E, S), ' to ', to(T)], E) ; true ).
+wx_cv_judge(E, S, T, _) :- wx_cv_fp(T, KT), !, ccl_is_integer(S), ( wx_cfold(E, _) -> true ; wx_ct(S, r(SW, _)), wx_cr(E, SW, r(W, _)), W > KT -> wx_cv_say('implicit-int-float-conversion', ['implicit conversion from ', from(E, S), ' to ', to(T), ' may lose precision'], E) ; true ).
+wx_cv_judge(E, S, T, Arm) :- ccl_is_integer(S), ccl_is_integer(T), ccl_resolve_type(T, RT), \+ ( RT = base(_, Ss), ( memberchk('_Bool', Ss) ; memberchk(bool, Ss) ) ), wx_ct(S, r(SW, SK)), wx_cr(E, SW, r(LW, LK)), wx_ct(T, r(TW, TK)),
+    (   LW > TW -> ( wx_cfold(E, _) -> true ; E = neg(_) -> wx_cv_say('implicit-int-conversion-on-negation', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T), ' on negation'], E) ; TW =:= 32, SW =:= 64 -> wx_cv_say('shorten-64-to-32', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T)], E) ; wx_cv_say('implicit-int-conversion', ['implicit conversion loses integer precision: ', from(E, S), ' to ', to(T)], E) )
+    ;   TW > SW, E = neg(_), SK == nn -> ( TK == nn -> wx_cv_say('implicit-int-conversion', ['higher order bits are zeroes after implicit conversion'], E) ; wx_cv_say('sign-conversion', ['the resulting value is always non-negative after implicit conversion'], E) )
+    ;   TW =:= LW, TK == neg, LK == nn, SK == neg, wx_cfold(E, _) -> true
+    ;   ( TK == nn, LK == neg ; TK == neg, LK == nn, LW =:= TW ), \+ ( SK == TK, \+ wx_cv_enum(S), \+ wx_cv_enum(T) ), \+ ( wx_cv_enum(S), wx_cv_enum(T) ) -> ( Arm == yes -> W1 = 'operand of ? changes signedness: ' ; W1 = 'implicit conversion changes signedness: ' ), wx_cv_say('sign-conversion', [W1, from(E, S), ' to ', to(T)], E)
+    ;   true ).
+wx_cv_enum(T) :- ccl_resolve_type(T, base(_, [E])), compound(E), functor(E, enum, _).
+%% a floating type's precision, and whether a constant is the same in it
+wx_cv_fp(T, K) :- ccl_resolve_type(T, base(_, S)), \+ ccl_decimal_kind(T, _), ( memberchk('_Complex', S) -> fail ; memberchk('_Float16', S) -> K = 11 ; memberchk(float, S) -> K = 24 ; memberchk(double, S) -> ( memberchk(long, S) -> ( ccl_size_of(T, 8) -> K = 53 ; pp_arch(arm64) -> K = 113 ; K = 64 ) ; K = 53 ) ; memberchk('__float128', S) -> K = 113 ), !.
+wx_cv_exact(V, K) :- number(V), X is abs(float(V)), ( X =:= 0.0 -> true ; K >= 53 -> true ; ( K =:= 24 -> Hi = 3.4028235677973366e38, Lo = 1.1754943508222875e-38 ; Hi = 65520.0, Lo = 6.103515625e-05 ), X < Hi, X >= Lo, wx_cv_scaled(X, K, Y), Y =:= float(truncate(Y)) ).
+wx_cv_scaled(X, K, Y) :- Top is 2.0 ** K, Low is 2.0 ** (K - 1), wx_cv_scale(X, Low, Top, Y).
+wx_cv_scale(X, Low, Top, Y) :- ( X >= Top -> X1 is X / 2.0, wx_cv_scale(X1, Low, Top, Y) ; X < Low -> X1 is X * 2.0, wx_cv_scale(X1, Low, Top, Y) ; Y = X ).
+%% ---- the range of a value (GetExprRange)
+wx_cfold(E, V) :- ( catch(ccl_const_eval(E, V0), _, fail) -> true ; ir_cobj_any, catch(( ir_cobj_fold(E, 4, E1), E1 \== E, ccl_const_eval(E1, V0) ), _, fail) ), integer(V0), !, V = V0.
+wx_ct(T0, r(W, K)) :- ccl_resolve_type(T0, T), ( T = base(_, S), ( memberchk('_Bool', S) ; memberchk(bool, S) ) -> W = 1, K = nn ; ccl_size_of(T, Z), W is Z * 8, ( ir_signed(T) -> K = neg ; K = nn ) ).
+wx_cr(E, M, R) :- wx_cfold(E, V), !, wx_bits(V, r(W0, K)), W is min(W0, M), R = r(W, K).
+wx_cr(E, M, R) :- wx_cr_(E, M, R0), !, R = R0.
+wx_cr(E, _, r(W, K)) :- wx_bitfield(E, W, S), !, ( S == s -> K = neg ; K = nn ).
+wx_cr(E, _, R) :- wx_cv_type(E, T), wx_ct(T, R).
+wx_cr_(cond(C, A, B), M, R) :- ( wx_cfold(C, V) -> ( V =\= 0 -> wx_cr(A, M, R) ; wx_cr(B, M, R) ) ; wx_cv_type(cond(C, A, B), T), wx_crc(A, T, M, RA), wx_crc(B, T, M, RB), wx_cjoin(RA, RB, R) ).
+wx_cr_(comma(_, B), M, R) :- wx_cr(B, M, R).
+wx_cr_(assign('=', A, B), M, R) :- wx_cv_type(A, T), wx_crc(B, T, M, R).
+wx_cr_(not(_), _, r(1, nn)).
+wx_cr_(bin(Op, _, _), _, r(1, nn)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '&&', '||']).
+wx_cr_(bin('<<', A, _), M, R) :- ( A == int(1) -> wx_cv_type(A, T), wx_ct(T, r(W, _)), R = r(W, nn) ; ccl_type_of(A, T0), ccl_promote(T0, T), wx_ct(T, r(W, K)), W1 is min(W, M), R = r(W1, K) ).
+wx_cr_(bin('>>', A, B), M, r(W, K)) :- ccl_type_of(A, T0), ccl_promote(T0, T), wx_crc(A, T, M, r(W0, K)), ( wx_cfold(B, N), N >= 0 -> ( N >= W0 -> ( K == nn -> W = 0 ; W = 1 ) ; W is W0 - N ) ; W = W0 ).
+wx_cr_(bin(Op, A, B), M, r(W, K)) :- memberchk(Op, ['+', '-', '*', '/', '%', '&', '|', '^']), wx_cv_type(A, TA), wx_cv_type(B, TB), ccl_is_integer(TA), ccl_is_integer(TB), ccl_usual(TA, TB, CT), wx_ct(CT, r(OW, OK)), wx_crc(A, CT, OW, RA),
+    (   Op == '/', wx_cfold(B, D), D > 0 -> RA = r(LW, LK), wx_width(D, 0, LD0), LD is LD0 - 1, ( LD >= LW -> ( LK == nn -> W = 0 ; W = 1 ) ; W is min(LW - LD, M) ), K = LK
+    ;   wx_crc(B, CT, OW, RB), ( Op == '/' -> RA = r(LW, LK), RB = r(_, RK), ( LK == nn, RK == nn -> K = nn ; K = neg ), W = LW ; wx_cop(Op, RA, RB, r(W0, K0)), ( OK == nn -> K = nn ; K = K0 ), W is min(W0, M) ) ).
+wx_cr_(neg(A), M, r(W, K)) :- wx_cv_type(neg(A), T), wx_ct(T, r(_, TK)), wx_crc(A, T, M, r(W0, K0)), ( TK == nn -> W = W0, K = K0 ; W is min(W0 + 1, M), K = neg ).
+wx_cr_(bitnot(A), M, r(W, K)) :- wx_cv_type(bitnot(A), T), wx_ct(T, r(_, TK)), wx_crc(A, T, M, r(W0, K0)), ( TK == nn -> W = W0, K = K0 ; ( K0 == nn -> W is min(W0 + 1, M) ; W = W0 ), K = neg ).
+wx_cr_(T, M, R) :- functor(T, F, 1), memberchk(F, [pos, preinc, predec, postinc, postdec, paren]), arg(1, T, A), wx_cr(A, M, R).
+%% ... an operand through its implicit conversion
+wx_crc(A, CT, M, R) :- wx_ct(CT, r(OW, OK)), ( wx_cfold(A, V0) -> ( ( OW >= 60 ; V0 >= 0, OW > 31 ) -> ( V0 < 0, OK == nn -> R = r(OW, nn) ; wx_bits(V0, r(W0, K0)), W2 is min(W0, M), R = r(W2, K0) ) ; V1 is V0 mod (1 << OW), ( OK == neg, V1 >= (1 << (OW - 1)) -> V is V1 - (1 << OW) ; V = V1 ), wx_bits(V, r(W0, K0)), W2 is min(W0, M), R = r(W2, K0) ) ; wx_cv_type(A, TA), wx_cv_same(TA, CT) -> wx_cr(A, M, R) ; wx_cv_type(A, TA), \+ ccl_is_integer(TA) -> R = r(OW, OK) ; M1 is min(M, OW), wx_cr(A, M1, r(W, K)), ( W >= OW -> R = r(OW, OK) ; ( K == nn -> true ; OK == nn ) -> R = r(W, nn) ; R = r(W, neg) ) ).
+wx_cjoin(r(WA, KA), r(WB, KB), r(W, K)) :- ( KA == nn -> VA = WA ; VA is WA - 1 ), ( KB == nn -> VB = WB ; VB is WB - 1 ), ( KA == nn, KB == nn -> K = nn, W is max(VA, VB) ; K = neg, W is max(VA, VB) + 1 ).
+wx_cop('&', r(WA, KA), r(WB, KB), r(W, K)) :- !, W0 is max(WA, WB), ( KA == nn -> W1 is min(W0, WA) ; W1 = W0 ), ( KB == nn -> W is min(W1, WB) ; W = W1 ), ( ( KA == nn ; KB == nn ) -> K = nn ; K = neg ).
+wx_cop('%', r(WA, KA), r(WB, KB), r(W, KA)) :- !, ( KA == nn -> VA = WA ; VA is WA - 1 ), ( KB == nn -> VB = WB ; VB is WB - 1 ), ( KA == nn -> W is min(VA, VB) ; W is min(VA, VB) + 1 ).
+wx_cop(_, A, B, R) :- wx_cjoin(A, B, R).
+%% ---- the words: the types in clang's, at the line of the value's name in its statement
+wx_cv_say(G, _, _) :- \+ wx_on(G), !.
+wx_cv_say(G, Ps0, E) :- wx_cv_parts(Ps0, Ps), atomic_list_concat(Ps, W), atomic_list_concat([' [-W', G, ']'], Fl), nb_getval('$wx_cvl', L0), ( wx_cv_name(E, N) -> wx_line(L0, N, L) ; L = L0 ), ir_warn_at(L, say(W, Fl, [])).
+wx_cv_parts([], []).
+wx_cv_parts([P|Ps], Qs) :- ( P = from(E, T) -> ( wx_cv_made(E, T, A) -> true ; E = bin(_, _, _) -> ir_type_aka(T, A) ; ir_src_aka(E, T, A) ), Qs = ['\'', A, '\''|Qs1] ; P = ty(T) -> ir_type_aka(T, A), Qs = ['\'', A, '\''|Qs1] ; P = to(T) -> ( nb_current('$wx_cvto', Lv), Lv \== none -> ( Lv == lib -> ir_fmt_tx('$size_t', A) ; ir_src_aka(Lv, T, A) ) ; ( ir_unqual(T, U) -> true ; U = T ), ir_type_aka(U, A) ), Qs = ['\'', A, '\''|Qs1] ; P = to(Lv, T) -> ir_src_aka(Lv, T, A), Qs = ['\'', A, '\''|Qs1] ; Qs = [P|Qs1] ), wx_cv_parts(Ps, Qs1).
+%% ... sizeof's and a pointer difference's type by clang's own names, through the arithmetic
+wx_cv_made(E, T, A) :- wx_cv_madet(E, K), wx_ct(T, r(64, S)), ( K == size, S == nn -> ir_fmt_tx('$size_t', A) ; K == diff, S == neg -> char_code(C, 1), atom_concat('__ptrdiff_t\' (aka \'long', C, A) ).
+wx_cv_madet(E, size) :- ( functor(E, F, 1), memberchk(F, [sizeof, sizeof_type, alignof, alignof_type]) ; E = call(F, _), ( F == id('__builtin_strlen') ; wx_cv_libfn(F), wx_cv_type(E, base(_, [typedef(size_t)])) ) ), !.
+wx_cv_madet(bin('-', A, B), diff) :- wx_cv_type(A, TA), \+ ccl_is_arith(TA), wx_cv_type(B, TB), \+ ccl_is_arith(TB), !.
+wx_cv_madet(bin(Op, A, B), K) :- memberchk(Op, ['+', '-', '*', '/', '%', '&', '|', '^']), ( wx_cv_madet(A, K) ; wx_cv_madet(B, K) ), !, \+ ( member(X, [A, B]), \+ wx_cv_madet(X, _), wx_cv_type(X, T), wx_ct(T, r(64, _)) ).
+wx_cv_name(id(N), N) :- !, atom(N).
+wx_cv_name(E, N) :- compound(E), E =.. [_|As], member(A, As), wx_cv_name(A, N), !.
