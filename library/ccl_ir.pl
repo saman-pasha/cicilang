@@ -9917,12 +9917,13 @@ ir_macho_stub(S) :- atom_codes(S, Cs),   % LLVM's getAsInteger(0, unsigned): 0x 
     Ds \== [], ir_macho_digits(Ds, R, 0, V), V =< 4294967295.
 ir_macho_digits([], _, V, V).
 ir_macho_digits([C|Cs], R, V0, V) :- ( C >= 0'0, C =< 0'9 -> W is C - 0'0 ; C >= 0'a, C =< 0'f -> W is C - 0'a + 10 ; C >= 0'A, C =< 0'F -> W is C - 0'A + 10 ), W < R, !, V1 is V0 * R + W, ir_macho_digits(Cs, R, V1, V).
-ir_dep_gdecl(_, Vs) :- ccl_lang(cpp), !, ( Vs = [var(G, _, _)|_], atom(G) -> true ; G = none ), nb_setval('$ir_gname', G), ( ( ir_dep_lib(G) ; sub_atom(G, _, _, _, '.vtable') ; sub_atom(G, _, _, _, '.ctvtable') ) -> true ; forall(( member(var(_, _, I), Vs), nonvar(I), ck_sub_term(S, I), nonvar(S), S = id(F), atom(F) ), ir_dep_address(F)) ).   % C++'s constant address of a deprecated or unavailable function (1.6.196)
+ir_dep_gdecl(_, Vs) :- ccl_lang(cpp), !, ( Vs = [var(G, _, _)|_], atom(G) -> true ; G = none ), nb_setval('$ir_gname', G), ( ( ir_dep_lib(G) ; sub_atom(G, _, _, _, '.vtable') ; sub_atom(G, _, _, _, '.ctvtable') ) -> true ; forall(( member(var(_, _, I), Vs), nonvar(I), ck_sub_term(S, I), nonvar(S), S = id(F), atom(F), \+ ir_dep_refused_call(F, I) ), ir_dep_address(F)) ).   % C++'s constant address of a deprecated or unavailable function (1.6.196)
 ir_dep_gdecl(Base, Vs) :- ( Vs = [var(N, _, _)|_], atom(N) -> G = N ; G = none ), nb_setval('$ir_gname', G),   % a definition of the program's own header: its words the header's ('$ir_hfile'/2 by the name); a library's says none
     ( ir_dep_lib(G) -> true ; ir_dep_decl(Base, Vs, init) ).
 ir_dep_lib(N) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), ir_hdr_lib_path(P).
 ir_dep_address(F) :- catch(ccl_gdeclared(F, T), _, fail), nonvar(T), T = fn(_, _, _), ir_warn_mark(N0), ( ir_fn_result_quals(F, Q), memberchk(unavailable(L, M, B), Q) -> ir_warn(deprecated(B, una(M), L)) ; ir_deprecated_use(F, none, T) ), ir_warn_mark(N1), N1 > N0, !, nb_getval('$ir_warnings', [w(_, P, LW)|_]), ( nb_current('$ir_file_words', FWs) -> true ; FWs = [] ), nb_setval('$ir_file_words', [P-LW|FWs]).   % ... before which a run-time global's word of an earlier line goes (ir_warn_globals/4)
 ir_dep_address(_).
+ir_dep_refused_call(F, I) :- ir_fn_result_quals(F, Q), memberchk(unavailable(_, _, _), Q), ck_sub_term(S, I), compound(S), S = call(id(F1), _), F1 == F, !.   % a call of an unavailable one: the lowering refuses it itself (ir_unavailable_call/1, 1.6.214)
 ir_dep_vars([], _, _, _).
 ir_dep_vars([var(N, T, Init)|Vs], Base, First, Mode) :-
     (   ir_dep_own(N, T) -> true

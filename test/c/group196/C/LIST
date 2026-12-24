@@ -286,3 +286,5 @@ incptr|w|incptr2.cpp
 incptr|w|incptr3.cpp
 incptr|r|incptr4.cpp
 newnest|r|newnest1.cpp
+cppdep|w|cppdep19.cpp
+unavtype|w|unavtype4.cpp

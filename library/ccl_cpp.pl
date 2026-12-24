@@ -1371,7 +1371,7 @@ cpp_swap_one([X|Xs], A, B, [Y|Ys]) :- ( X == A -> Y = B, Ys = Xs ; Y = X, cpp_sw
 %% (cpp_deleted_call/3). It is a candidate as any declaration is ([over.match]/2: a deleted function takes part in overload
 %% resolution), and chosen it was called by a name nothing defines: `undeclared(g)'
 %% the names that some deprecated function has, whose other functions the lowering's count passes (ir_deprecated_use/3)
-cpp_dep_base(N, Ret) :- ( ccl_gattr_of(Ret, deprecated(_, _)), atom(N), \+ '$cpp_dep_base'(N) -> assertz('$cpp_dep_base'(N)) ; true ).
+cpp_dep_base(N, Ret) :- ( ( ccl_gattr_of(Ret, deprecated(_, _)) -> true ; Ret = base(Q, _), is_list(Q), memberchk(unavailable(_, _, _), Q) ), atom(N), \+ '$cpp_dep_base'(N) -> assertz('$cpp_dep_base'(N)) ; true ).
 %% a prototype's `deprecated' and `nodiscard' are its overload's, whose definition may have none (1.6.196; [dcl.attr.grammar], an attribute of an earlier
 %% declaration stays): by the name that the overload's function takes (ir_deprecated_use/3, ir_call_fattr/2)
 cpp_note_fn_attrs(N, Ps, Ret) :- cpp_dep_base(N, Ret), ( member(G, [deprecated(_, _), fattr(nodiscard(_)), fattr(wur), fattr(wur(_))]), ccl_gattr_of(Ret, G) -> cpp_params_key(Ps, K), atomic_list_concat([N, '.', K], NK), ( '$cpp_fattr'(NK, G) -> true ; assertz('$cpp_fattr'(NK, G)) ) ; true ).

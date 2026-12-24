@@ -136,6 +136,7 @@ cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx,
 %% __add_lvalue_reference_t<typename add_const<_Tp>::type>)', compared a name with a type and answered 0 for every
 %% pointer and every plain struct, and `__unwrap_iter' (guarded by is_copy_constructible of the iterator) held for nothing
 cpp_expr(_, type(T0), type(T)) :- !, cpp_type(T0, T).
+cpp_expr(Ctx, sizeof(X), sizeof(X1)) :- cpp_dep_operand(X), nb_current('$cpp_cur_fn', F), atom(F), F \== none, !, cpp_unevaluated(cpp_expr(Ctx, X, X1)), cpp_dep_uneval(X1).   % ... a call of a deprecated or an unavailable function under it, said as decltype's is (1.6.214): the lowering has no code of it
 cpp_expr(Ctx, sizeof(X), E) :- ( cpp_static_body_now(Ctx) ; cpp_closure_uncaptured(Ctx, _, _) ), !, cpp_unevaluated(cpp_expr(Ctx, sizeof(X), E)).   % ... sizeof's operand unevaluated there and in a lambda that captured no `this' (1.6.29), a member that is not static named in it ([expr.prim.id.general]/4)
 cpp_expr(_, sizeof(scoped(Path, N)), sizeof_type(T)) :- atom(N), \+ memberchk(nonclass(_), Path), catch(cpp_scope_class(Path, C), _, fail), catch(cpp_class_typedef(C, N, _), _, fail), !,   % `sizeof(C::type)' OF A MEMBER TYPE IS A TYPE'S SIZE ([expr.sizeof]/1; 0.201): `sizeof(decltype(v)::value_type)' was the size of a static `vector.int.allocator.int.value_type' that is no object
     cpp_type(base([], [typedef(scoped(Path, N))]), T).
@@ -225,7 +226,7 @@ cpp_expr(Ctx, bin('<=>', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, 
 cpp_expr(_, X, bool(V)) :- ( X = id(tmpl(C, Args)) ; X = tmpl(C, Args) ; X = scoped(_, tmpl(C, Args)) ; X = id(scoped(_, tmpl(C, Args))) ), atom(C), cpp_concept_known(C), !,
     ( catch(cpp_concept_holds(C, Args), error(not_lowered(_), _), fail) -> V = true ; V = false ).
 cpp_expr(_, requires_expr(Ps, Rs), bool(V)) :- !, ( catch(cpp_satisfied(requires_expr(Ps, Rs)), error(not_lowered(_), _), fail) -> V = true ; V = false ).   % A REQUIRES-EXPRESSION IS A bool PRVALUE ([expr.prim.req]/1; 0.110): `enable_view = derived_from<T, view_base> || requires { ... }', taken apart as code it folded to nothing
-cpp_expr(Ctx, noexcept_expr(E), bool(V)) :- !, ( cpp_nx_throws(Ctx, E) -> V = false ; V = true ).
+cpp_expr(Ctx, noexcept_expr(E), bool(V)) :- !, ( cpp_dep_operand(E), catch(cpp_isolated(cpp_expr(Ctx, E, E1)), _, fail) -> cpp_dep_uneval(E1) ; true ), ( cpp_nx_throws(Ctx, E) -> V = false ; V = true ).
 cpp_expr(Ctx, co_await(E), X) :- !, cpp_coro_operand(E, Op0), cpp_coro_awaiter(Ctx, Op0, Op), cpp_expr(Ctx, co_await_raw(Op, normal), X).
 cpp_expr(Ctx, co_yield(E), X) :- !, cpp_expr(Ctx, co_await_raw(call(member(id('$promise'), yield_value), [E]), normal), X).
 cpp_expr(Ctx, co_await_raw(Op, Kind), X) :- !, ( ccl_declared('$promise', PT) -> true ; cpp_refuse(0, co_await_outside_a_coroutine) ),
@@ -2894,13 +2895,16 @@ cpp_unavailable_use(_).
 %% A DEPRECATED FUNCTION'S USE OF WHICH THE LOWERING HAS NO CODE (1.6.196): a virtual one's call through the table, a call in an unevaluated operand,
 %% `decltype(f(1))', and one in a default argument, at the argument's declaration. The desugaring keeps it, d(Name, Words, the attribute's line, the use's
 %% line), and the driver puts it among the lowering's by its line (dr_dep_pre/2)
-cpp_dep_use(N) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_dep_mark(N, M, L), \+ ( nonvar(M), M = una(_) ), nb_current('$cpp_line', LN), integer(LN), LN > 0, \+ ( nb_current('$cpp_cur_fn', F), atom(F), F \== none, cpp_dep_mark(F, _, _) ), !,
+cpp_dep_use(N) :- nb_getval('$cpp_in_lib', no), atom(N), cpp_dep_mark(N, M, L), nb_current('$cpp_line', LN), integer(LN), LN > 0, \+ ( nb_current('$cpp_cur_fn', F), atom(F), F \== none, cpp_dep_mark(F, _, _) ), !,
     ( nb_current('$cpp_dep_uses', Us) -> true ; Us = [] ), nb_setval('$cpp_dep_uses', [d(N, M, L, LN)|Us]).
 cpp_dep_use(_).
-cpp_dep_mark(N, M, L) :- ( catch(ccl_declared(N, T), _, fail), nonvar(T), ccl_gattr_of(T, deprecated(L, M)) -> true ; catch('$cpp_fattr'(N, deprecated(L, M)), _, fail) ), !.
+cpp_dep_mark(N, M, L) :- ( catch(ccl_declared(N, T), _, fail), nonvar(T), ( ccl_gattr_of(T, deprecated(L, M)) -> true ; T = fn(base(Q, _), _, _), is_list(Q), memberchk(unavailable(L, M0, _), Q), M = una(M0) ) -> true ;   % ... and clang's unavailable, an error (1.6.214)
+    catch('$cpp_fattr'(N, deprecated(L, M)), _, fail) ), !.
 cpp_dep_uneval(E) :- nb_getval('$cpp_in_lib', no), catch('$cpp_dep_base'(_), _, fail), !, forall(( ck_sub_term(S, E), compound(S), S = call(id(N), _) ), cpp_dep_use(N)).
 cpp_dep_uneval(_).
-cpp_dep_default(D) :- ( ck_sub_term(S, D), compound(S), S = id(B), atom(B), catch('$cpp_dep_base'(B), _, fail), catch(cpp_isolated(cpp_expr([], D, E)), _, fail) -> cpp_dep_uneval(E) ; true ).
+%% ... an operand that calls a name with the attribute, which alone is walked for it
+cpp_dep_operand(D) :- nb_getval('$cpp_in_lib', no), catch('$cpp_dep_base'(_), _, fail), ck_sub_term(S, D), compound(S), S = call(C, _), ( C = id(B) ; C = member(_, B) ; C = arrow(_, B) ; C = scoped(_, B) ; C = id(scoped(_, B)) ), atom(B), catch('$cpp_dep_base'(B), _, fail), !.
+cpp_dep_default(D) :- ( cpp_dep_operand(D), catch(cpp_isolated(cpp_expr([], D, E)), _, fail) -> cpp_dep_uneval(E) ; true ).
 %% p->$vptr->slot(p, args), the pointer to the table found through the base sub-objects
 %% A DISPATCH READS THE OBJECT'S OWN CLASS'S TABLE: the pointer member is typed by the class that INTRODUCED the
 %% table (`__shared_count.vt' under every libc++ facet), whose struct has that class's slots and none of the ones
