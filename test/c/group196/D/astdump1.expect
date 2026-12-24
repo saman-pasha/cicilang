@@ -1,0 +1,3 @@
+astdump1.c:3: error: expected identifier or '('
+astdump1.c:4: error: expected ';' at end of declaration
+astdump1.c:5: error: use of undeclared identifier 'missing'

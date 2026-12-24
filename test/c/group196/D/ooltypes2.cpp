@@ -24,11 +24,12 @@ template <class... Ts> struct V { static int n(); }; template <class... Us> int 
 typedef struct TD { int t(); static int s; int v; TD(); ~TD(); } TD_t; int TD_t::t() { return v; } int TD_t::s = 7; TD_t::TD() : v(6) { } TD_t::~TD() { printf("d\n"); }
 struct N { struct I { int f(); static int z; }; }; typedef N::I NI; int NI::f() { return 9; } int NI::z = NI().f() + 1;
 int two(int x) { return x * 2; }
+struct RS { static int &r; static const int *const p; static int *q[2]; }; int rv = 4; int &RS::r = rv; const int *const RS::p = &rv; int *RS::q[2] = { &rv, 0 };
 struct VA { int o(int a); int o(int a, ...); }; int VA::o(int a) { return a + 70; } int VA::o(int a, ...) { return a + 80; }   // two overloads by the ellipsis
 int main() {
   S a; char c = 'c'; int ar[3] = {1, 2, 3}; D<int, 3> d; D<int, 3>::I i; int five = 5; D<char, 1> dc; TD_t t; NI n;
   printf("%d %u %ld %d %d %d %d %d %d %d\n", S::s, S::u, S::c, S::arr[2], S::col, a.m(1), a.k(1, 2), a.o(3), a.o(&c), a.p(1, "a"));
   printf("%d %d %d %zu %s %u %d %d %d\n", a.q(4), a.r(ar), a.fp(two), a.z(), a.w("xy"), a.x(6), a.self().def(), a.va(8, 1), d.q);
   printf("%d %d %d %d %d %d %d %d %d\n", d.tt, d.f(4), d.g(5), i.z(6), d.mt(1.5, 2), d.h(&five), dc.g(2), D<char, 2>::q, V<int, char>::n());
-  printf("%d %d %d %d\n", t.t(), TD_t::s, n.f(), NI::z); VA va; printf("%d\n", va.o(1, 2)); return 0;
+  printf("%d %d %d %d\n", t.t(), TD_t::s, n.f(), NI::z); VA va; printf("%d %d %d\n", va.o(1, 2), RS::r, *RS::q[0] + *RS::p); return 0;
 }

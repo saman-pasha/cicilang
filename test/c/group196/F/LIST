@@ -552,3 +552,4 @@ mtarget|r|mtarget2.cpp|
 mtarget|w|mtarget3.cpp|
 mtarget|w|mtarget4.cpp|-ferror-limit=0
 mtarget|r|mtarget5.cpp|
+rangeconst|r|rangeconst1.cpp|

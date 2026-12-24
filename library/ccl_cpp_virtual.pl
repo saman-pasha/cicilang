@@ -183,11 +183,11 @@ cpp_type_spelled(T, S) :- ( catch(ir_type_text(T, S0), _, fail), atom(S0) -> S =
 %% refused, as clang++ -fno-rtti refuses them (`use of typeid requires -frtti'); a cast to a base and `dynamic_cast<void
 %% *>' need none. A header's code is refused alike: libc++'s no-RTTI configuration guards its own typeids, and leaves
 %% `std::dynamic_pointer_cast' unguarded, which clang++ -fno-rtti refuses where a program calls it
-cpp_rtti_needed(What) :- ( nb_current('$ccl_rtti', no) -> cpp_refuse(0, What) ; true ).
+cpp_rtti_needed(What) :- ( nb_current('$ccl_rtti', no) -> cpp_refuse_stmt(What) ; true ).
 %% -fno-exceptions (0.193): the program's own `throw' and `try' are refused, as clang++ -fno-exceptions refuses them
 %% (`cannot use 'throw' with exceptions disabled'); libc++'s no-exceptions configuration guards its own, and the
 %% desugaring's terminate guard of a noexcept function (cpp_nx_wrap) is none of the program's
-cpp_eh_needed(What) :- ( nb_current('$ccl_exceptions', no), nb_getval('$cpp_in_lib', no) -> cpp_refuse(0, What) ; true ).
+cpp_eh_needed(What) :- ( nb_current('$ccl_exceptions', no), nb_getval('$cpp_in_lib', no) -> cpp_refuse_stmt(What) ; true ).
 
 %% the store of the table's address, first thing after the base was constructed
 cpp_vptr_store(L, C, [expr(L, assign('=', arrow(this, '$vptr'), cast(ptr([], base([], [struct(VT, none)])), addr(member(id(Table), '$vt')))))|Secs]) :-

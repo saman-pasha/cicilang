@@ -28,14 +28,26 @@ ccl_note_libatomic(_).
 %% quadratic in the atom's length (2.11.6: 5.5 s over 100 KB), and the build of a C++ fixture's IR of megabytes did not end
 ccl_ir_has(IR, S) :- ( atom(IR) -> A = IR ; string(IR) -> atom_string(A, IR) ), atomic_list_concat(Ps, S, A), Ps = [_, _|_], !.
 
-ccl_link(Objects, Flags0, Out) :-
+ccl_link(Objects, Flags00, Out) :-
+    ( select('-nostdlib++', Flags00, Flags0) -> NoCxx = yes ; Flags0 = Flags00, NoCxx = no ),   % -nostdlib++ (1.6.214): the link of a C program, with no C++ library
     ccl_link_flags(Flags0, Flags),
     ccl_words(Objects, Os), ccl_words(Flags, F),
-    ccl_linker(Ld),
-    ccl_link_libs(Libs0), ccl_libatomic_lib(Libs0, Libs),
-    atomic_list_concat([Ld, ' ', Os, ' ', F, Libs, ' -o \'', Out, '\' 2>&1'], Cmd),
+    ( NoCxx == yes, \+ ccl_cross_target(_, _) -> Ld = cc ; ccl_linker(Ld) ),
+    ( ccl_link_bare(Flags0) -> Libs = '' ; NoCxx == yes -> Libs = ' -lm' ; ccl_link_libs(Libs0), ccl_libatomic_lib(Libs0, Libs) ),
+    ( nb_current('$san_libs', SLs), SLs = [_|_] -> ccl_san_link(SLs, SL) ; SL = '' ),
+    atomic_list_concat([Ld, ' ', Os, ' ', F, SL, Libs, ' -o \'', Out, '\' 2>&1'], Cmd),
     ccl_sh(Cmd, O, Exit),
     ( Exit =:= 0 -> true ; atom_codes(Msg, O), throw(error(link_failed(Msg), cicilang_link(Out))) ).
+%% THE SANITIZERS' RUNTIMES (1.6.214; clang's addSanitizerRuntimes): the archives of the installed clang's own, `libclang_rt.ubsan_standalone-x86_64.a',
+%% whole, with the names that they show; where no clang is installed, and on a Mac, whose cc is clang, the linker's own -fsanitize=
+ccl_san_link(Ls, T) :- ( ccl_host_os(linux) ; ccl_cross_target(_, linux) ), ( ccl_cross_target(arm64, _) -> A = aarch64 ; ccl_cross_target(_, _) -> A = x86_64 ; ccl_host_arch(arm64) -> A = aarch64 ; A = x86_64 ), catch(ccl_resource_dir(D0), _, fail), atom_concat(D, '/include', D0),
+    findall(X, ( member(L, Ls), member(P0, ['/lib/linux/libclang_rt.', '/lib/aarch64-unknown-linux-gnu/libclang_rt.']), atomic_list_concat([D, P0, L, '-', A, '.a'], P), exists_file(P), atom_concat(P, '.syms', Sy),
+        ( exists_file(Sy) -> atomic_list_concat([' -Wl,--whole-archive \'', P, '\' -Wl,--no-whole-archive -Wl,--dynamic-list=\'', Sy, '\''], X) ; L == safestack -> atomic_list_concat([' \'', P, '\' -Wl,--export-dynamic'], X) ; atomic_list_concat([' -Wl,--whole-archive \'', P, '\' -Wl,--no-whole-archive -Wl,--export-dynamic'], X) ) ), Xs),
+    length(Ls, N), length(Xs, N), !, append(Xs, [' -lpthread -lrt -lm -ldl -lresolv'], Ys), atomic_list_concat(Ys, T).
+ccl_san_link(Ls, T) :- findall(N, ( member(L, Ls), memberchk(L-N, [ubsan_standalone-undefined, ubsan_minimal-undefined, lsan-leak, safestack-'safe-stack']) ), Ns), atomic_list_concat(Ns, ',', NT), ( memberchk(ubsan_minimal, Ls) -> M = ' -fsanitize-minimal-runtime' ; M = '' ), atomic_list_concat([' -fsanitize=', NT, M], T).
+%% A LINK THAT NAMES NO LIBRARY OF ITS OWN (1.6.214; clang's Gnu toolchain): under -nostdlib, -nodefaultlibs and -r, whose output is an
+%% object, the C++ library and libm are not added
+ccl_link_bare(Fs) :- member(F, Fs), memberchk(F, ['-nostdlib', '-nodefaultlibs', '-r']), !.
 %% ... `-latomic' on Linux, this machine's or another's, once for the objects compiled since the last link
 ccl_libatomic_lib(Libs0, Libs) :- nb_current('$ccl_latomic', yes), nb_setval('$ccl_latomic', no), ( ccl_cross_target(_, linux) ; \+ ccl_cross_target(_, _), ccl_host_os(linux) ), !, atom_concat(Libs0, ' -latomic', Libs).
 ccl_libatomic_lib(Libs, Libs).

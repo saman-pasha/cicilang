@@ -1,0 +1,1 @@
+algstore_bad1.cpp:6: error: a borrow leaves the function: 'xs' in id(v) (function make)

@@ -1,0 +1,2 @@
+sstat_bad7.cpp:6: error: not lowered yet: static_local_with_a_drop_in_an_inline_function (function count)
+sstat_bad7.cpp:6: note: expanded from macro 'track' on int
