@@ -1,0 +1,1 @@
+flows_bad2.c:6: error: a borrow leaves the function: 'b' in id(c) (function g)

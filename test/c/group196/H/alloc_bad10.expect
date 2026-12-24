@@ -1,0 +1,1 @@
+alloc_bad10.c:6: error: plain pointer not consumed: 'q' in return(int(1)) (function main)

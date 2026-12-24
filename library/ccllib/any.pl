@@ -13,10 +13,9 @@
 %% `<...>', and std::any takes none, so the empty list is its. The birth from a value is `any_of_<type>', made at its
 %% first use; `any_cast<T>(a)' is the instance's `any_any_cast_<type>', by the reader's typed call by name; the two are
 %% made for the type that the call names, and no table of types is the module's. What differs from C++:
-%%   the object is a value with no pointer in it, or an instance's object that owns (CCLLIB.md's decision 2, 1.6.143):
-%%     a pointer, an array and a function are refused where the value is made, with `a type 'ptr_int': an any holds a
-%%     value with no pointer in it, and that type is a pointer, an array or a function', and so is a struct of the
-%%     program that holds instances, which has no clone;
+%%   the object is a value, a pointer or a struct with one among them, whose sources the any borrows (1.6.214), or an instance's object that owns
+%%     (CCLLIB.md's decision 2, 1.6.143): an array is refused where the value is made, `a type 'arr_2_int': an any holds a value, and that type is an array', and so is a
+%%     struct of the program that holds instances, which has no clone;
 %%   an any is moved by an assignment and by a call, as every object of an instance's type is moved; clone(a) copies it;
 %%   `make_any<T>(x)' is not there: `any<> a = x;' is its birth, since the maker's list names the any and not the value's
 %%     type; `any_cast<T>(&a)' the pointer form waits, since a function has one result type;
@@ -45,9 +44,11 @@ any @F(@T x) { any a = {0}; a.p = malloc(sizeof x); if (!a.p) abort(); *(@T *)a.
     ;   atom_concat(any_cast_, _, Name)
     ->  atomic_list_concat(['@T @F(const any *a) { if (!a->p || a->tag != ', K, ') abort(); return ', EN, '_clone((const @T *)a->p); }'], Text)
     ;   fail ).
-ccllib_any_text(Name, _F, Text) :- ccllib_any_word(Name, W, T), W \== none, !, ccllib_any_type_tag(T, W, K),
+%% A VALUE THAT HOLDS A POINTER IT DOES NOT OWN (1.6.214; the owner's decision of 1.6.153 for the other modules): the any is a borrow of each
+%% source that it is given, refused where a source ends, is freed or is moved before the any's next use
+ccllib_any_text(Name, _F, Text) :- ccllib_any_word(Name, W, T), W \== none, !, ccllib_any_type_tag(T, W, K), ( ccl_holds_pointer(T) -> ccllib_trust(any), ccllib_borrows(any), Tie = 'tie x ' ; Tie = '' ),
     (   atom_concat(of_, _, Name)
-    ->  atomic_list_concat(['any @F(@T x) { any a = {0}; a.p = malloc(sizeof x); if (!a.p) abort(); *(@T *)a.p = x; a.size = sizeof x; a.tag = ', K, '; return a; }'], Text)
+    ->  atomic_list_concat(['any @F(@T x) ', Tie, '{ any a = {0}; a.p = malloc(sizeof x); if (!a.p) abort(); *(@T *)a.p = x; a.size = sizeof x; a.tag = ', K, '; return a; }'], Text)
     ;   atom_concat(any_cast_, _, Name)
     ->  atomic_list_concat(['@T @F(const any *a) { if (!a->p || a->tag != ', K, ') abort(); return *(@T *)a->p; }'], Text)
     ;   fail ).
@@ -64,13 +65,17 @@ ccllib_any_owning(T, W, EN) :- ccllib_owning(T, drop(_)), !,
     (   catch(ccl_iop_inst_type(T, EN), _, fail) -> ccllib_trust(any)
     ;   ccl_macro_error_words(W, 'an any''s value that owns is an instance''s object, whose clone the any calls, and a struct that holds instances has none') ).
 %% the type a word names: the words of ccl_type_word/2 for the C types, and a name the program declares for the rest;
-%% a pointer, an array, a function or a void is refused, as no object of any holds one
+%% an array is refused
 ccllib_any_word(Name, W, T) :-
     ( atom_concat(of_, W, Name) ; atom_concat(any_cast_, W, Name) ), !, ccllib_any_word_type(W, T).
 ccllib_any_word_type(W, T) :- ccllib_any_builtin(W, T), !.
-ccllib_any_word_type(W, _) :- ( atom_concat(ptr_, _, W) ; atom_concat(arr_, _, W) ), !,
-    ccl_macro_error_words(W, 'an any holds a value with no pointer in it, and that type is a pointer or an array').
+ccllib_any_word_type(W, ptr([], T)) :- atom_concat(ptr_, W1, W), !, ccllib_any_pointee(W1, T).
+ccllib_any_word_type(W, _) :- atom_concat(arr_, _, W), !, ccl_macro_error_words(W, 'an any holds a value, and that type is an array').
 ccllib_any_word_type(W, base([], [typedef(W)])) :- atom(W).
+ccllib_any_pointee(W, base([const|Q], S)) :- atom_concat(const_, W1, W), ccllib_any_pointee(W1, base(Q, S)), !.
+ccllib_any_pointee(void, base([], [void])) :- !.
+ccllib_any_pointee(W, base([], [struct(W, none)])) :- \+ ccllib_any_builtin(W, _), \+ catch(ccl_typedef_of(W, _), _, fail), catch(ccl_tag(W, _), _, fail), !.
+ccllib_any_pointee(W, T) :- ccllib_any_word_type(W, T).
 %% THE TAG IS THE RESOLVED TYPE'S (1.6.143): `any<> a = s;' over a string names the value's type `basic_string_char', and
 %% `any_cast<string>(a)' names it `string', its typedef; both are tagged by the word of the type that they resolve to
 ccllib_any_type_tag(T, W, K) :- ( catch(ccl_resolve_type(T, R), _, fail), catch(ccl_type_word(R, CW), _, fail) -> true ; CW = W ), ccllib_any_tag(CW, K).

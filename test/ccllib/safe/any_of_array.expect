@@ -1,1 +1,1 @@
-a type 'arr_2_int': an any holds a value with no pointer in it, and that type is a pointer or an array
+a type 'arr_2_int': an any holds a value, and that type is an array

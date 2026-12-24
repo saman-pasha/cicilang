@@ -28,14 +28,18 @@ ccl_note_libatomic(_).
 %% quadratic in the atom's length (2.11.6: 5.5 s over 100 KB), and the build of a C++ fixture's IR of megabytes did not end
 ccl_ir_has(IR, S) :- ( atom(IR) -> A = IR ; string(IR) -> atom_string(A, IR) ), atomic_list_concat(Ps, S, A), Ps = [_, _|_], !.
 
-ccl_link(Objects, Flags0, Out) :-
+ccl_link(Objects, Flags00, Out) :-
+    ( select('-nostdlib++', Flags00, Flags0) -> NoCxx = yes ; Flags0 = Flags00, NoCxx = no ),   % -nostdlib++ (1.6.214): the link of a C program, with no C++ library
     ccl_link_flags(Flags0, Flags),
     ccl_words(Objects, Os), ccl_words(Flags, F),
-    ccl_linker(Ld),
-    ccl_link_libs(Libs0), ccl_libatomic_lib(Libs0, Libs),
+    ( NoCxx == yes, \+ ccl_cross_target(_, _) -> Ld = cc ; ccl_linker(Ld) ),
+    ( ccl_link_bare(Flags0) -> Libs = '' ; NoCxx == yes -> Libs = ' -lm' ; ccl_link_libs(Libs0), ccl_libatomic_lib(Libs0, Libs) ),
     atomic_list_concat([Ld, ' ', Os, ' ', F, Libs, ' -o \'', Out, '\' 2>&1'], Cmd),
     ccl_sh(Cmd, O, Exit),
     ( Exit =:= 0 -> true ; atom_codes(Msg, O), throw(error(link_failed(Msg), cicilang_link(Out))) ).
+%% A LINK THAT NAMES NO LIBRARY OF ITS OWN (1.6.214; clang's Gnu toolchain): under -nostdlib, -nodefaultlibs and -r, whose output is an
+%% object, the C++ library and libm are not added
+ccl_link_bare(Fs) :- member(F, Fs), memberchk(F, ['-nostdlib', '-nodefaultlibs', '-r']), !.
 %% ... `-latomic' on Linux, this machine's or another's, once for the objects compiled since the last link
 ccl_libatomic_lib(Libs0, Libs) :- nb_current('$ccl_latomic', yes), nb_setval('$ccl_latomic', no), ( ccl_cross_target(_, linux) ; \+ ccl_cross_target(_, _), ccl_host_os(linux) ), !, atom_concat(Libs0, ' -latomic', Libs).
 ccl_libatomic_lib(Libs, Libs).
