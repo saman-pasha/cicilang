@@ -2337,7 +2337,7 @@ dr_syn_fn_body(File, Ts, L) :- dr_syn_file_types(File, Tys), dr_lex_strip(Ts, Ts
     append(Pfx, [tok(id, _, _), tok(p, '(', L0)|R], D0), forall(member(T, Pfx), dr_lex_prefix_tok(T)), dr_syn_params_like(R, Tys), dr_lex_group([tok(p, '(', L0)|R], 0, After), !,
     After = [V|_], dr_syn_fn_value(V), V = tok(_, _, L), integer(L).
 dr_syn_fn_value(tok(K, _, _)) :- dr_syn_lit(K), !.
-dr_syn_fn_value(tok(id, W, _)) :- \+ dr_syn_attr_name(W).
+dr_syn_fn_value(tok(id, W, _)) :- W \== tie, \+ dr_syn_attr_name(W).   % (a result's `tie x' in cicilang's C, 1.6.214)
 %% the file's typedef names for the walk of a stopped read (1.6.92): its own, its directives' lines aside; a header's are not known
 %% ... another file's token among those that the read reached, and the tokens with a number a stretch (1.6.199, dr_diag/3)
 dr_two_files([tok(_, _, L)|Ts], N, I0) :- integer(L), I is L >> 26, ( I =\= I0 -> true ; L > N, N >> 26 =:= I -> fail ; dr_two_files(Ts, N, I0) ).
