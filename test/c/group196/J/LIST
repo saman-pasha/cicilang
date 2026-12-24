@@ -127,3 +127,9 @@ voidind|w|voidind2.c|
 asmops|w|asmops1.c|-ferror-limit=0
 asmops|w|asmops2.c|-ferror-limit=0
 asmops|w|asmops3.c|
+rangeclass|r|rangeclass1.cpp|
+slice|r|slice1.cpp|
+refmade|r|refmade1.cpp|
+refmade|w|refmade2.cpp|
+refmade|r|refmade3.cpp|
+protos|w|protos2.cpp|
