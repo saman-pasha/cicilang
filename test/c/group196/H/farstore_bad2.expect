@@ -1,0 +1,1 @@
+farstore_bad2.c:6: error: a borrow leaves the function: 'x' in id(s) (function make)

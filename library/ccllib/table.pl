@@ -91,10 +91,14 @@ ccllib_table_own(Base, K, Hash) :-
     (   ccllib_owning(K, drop(_)), catch(ccl_iop_inst_type(K, EN), _, fail) -> Hash = inst(EN)
     ;   catch(ccl_is_integer(K), _, fail) -> Hash = int
     ;   catch(ccl_is_float(K), _, fail) -> Hash = float
+    ;   ccllib_table_address(K) -> Hash = int
     ;   ccl_arg_words([K], [W]),
         atomic_list_concat(['an ', Base, ' of ', W, ' takes the names of two functions after its types: one that ',
                             'hashes a key, and one that tells whether two keys are equal'], M),
         ccl_macro_error(M) ).
+%% A POINTER IS HASHED BY ITS ADDRESS AND COMPARED BY `==', as std::hash<T *> does (1.6.214; [unord.hash]); but one to characters, which C programs take for its text:
+%% such a key still names its two functions
+ccllib_table_address(K) :- catch(ccl_resolve_type(K, ptr(_, T)), _, fail), catch(ccl_resolve_type(T, T1), _, fail), \+ ( T1 = base(_, Ws), memberchk(char, Ws) ), T1 \= fn(_, _, _).
 %% ---- the texts, by the function's name -----------------------------------------------------------------------------
 %% -- A MAP OF OWNING VALUES (1.6.141; CCLLIB.md's decision 2): the value helpers of library(ccllib/ccllib)
 ccllib_table_text(Name, table(_, _, _, _, _, _, V), [Line]) :- ccllib_value_fn(Name, V, Line), !.

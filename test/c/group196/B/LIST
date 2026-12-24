@@ -268,3 +268,6 @@ nodiscard|w|nodiscard3.cpp|
 blockfold|w|blockfold2.c|
 enumconst|w|enumconst2.c|
 enumconst|r|enumconst3.c|
+va-opt-hash|r|vaopthash1.c|
+va-opt-hash|w|vaopthash2.c|
+va-opt-hash|r|vaopthash3.cpp|-std=c++20

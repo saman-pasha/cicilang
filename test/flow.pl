@@ -64,7 +64,7 @@ fg_root_file(F, Dir, RS, Ps) :-
     fg_max_arity(Ps, 0, N),
     fg_base_name(F, Base),
     atomic_list_concat([Dir, '/', Base], Out),
-    read_file_to_codes(F, Codes),
+    read_file_to_codes(F, Codes0), fg_ascii(Codes0, Codes),
     open(Out, write, S),
     format(S, "~s", [Codes]),
     (   append(_, [0'\n], Codes) -> true ; nl(S) ),
@@ -78,6 +78,13 @@ fg_root_file(F, Dir, RS, Ps) :-
     close(S),
     length(Ps, K),
     format(RS, "~w ~w ~w~n", [Base, N, K]).
+
+%% A COPY HOLDS ASCII ALONE (1.6.207), an `x' for each character past it, so each column stays: the chart cuts a clause's text out of
+%% the file by stream_position/2, which counts bytes, and the file's codes are characters, so that after a comment with an accent
+%% each text began that much late, and a clause that did not fit its text was dropped with no word (cocolog 4.2.1's flow_read_terms/9).
+%% `ccl_pointers([]) --> [].' was one, and the chart held that no declarator is ever read
+fg_ascii([], []).
+fg_ascii([C|Cs], [D|Ds]) :- ( C > 127 -> D = 0'x ; D = C ), fg_ascii(Cs, Ds).
 
 fg_base_name(F, Base) :-
     atomic_list_concat(Parts, '/', F),
@@ -109,7 +116,7 @@ fg_join_parts([], _, _, _, Ps, Ps).
 fg_join_parts([F|Fs], S, JS, First, Acc0, Ps) :-
     fg_defined(F, FPs),
     fg_add_new(FPs, Acc0, Acc1),
-    read_file_to_codes(F, Codes),
+    read_file_to_codes(F, Codes0), fg_ascii(Codes0, Codes),
     format(S, "~s", [Codes]),
     (   append(_, [0'\n], Codes) -> true ; nl(S) ),
     fg_newlines(Codes, 0, NL0),
@@ -195,11 +202,57 @@ fg_library_file(F) :- atomic_list_concat(Parts, '/', F), append(_, [library, _],
 
 fg_findings_main(Src, N, Loads, Mods, Out) :-
     flow_graph('$fg_all'/N, G, [source(Src), load(Loads), modules(Mods)]),
-    flow_findings(G, Fs),
+    once(fg_findings(G, Fs)),   % this file's own chart loads its copy beside it, so each clause here stands twice, and each walk answered twice a panel (1.6.210)
     open(Out, write, S),
     forall(( member(F, Fs), F = finding(_, _, _, _, In, _, _, _), In \== '$fg_all'/N ),
            fg_finding_line(S, F)),
     close(S).
+
+%% library(flow/findings)'s flow_findings/2 with no copy of the graph (1.6.207): each findall/3 there copies its goal, the panels
+%% in it, and the largest charts -- ccl_ir.pl's and the desugaring's, each some 1.4 GB since the library doubled -- passed the
+%% stack limit of 2 GB in the first of them. The same steps over the same helpers: a walk of the panels that keeps the terms it
+%% stands on, and one panel in each findall/3
+fg_findings(graph(_, Src, Panels, Ids, Docs), Fs) :-
+    fg_panels(Panels, own, Own0),
+    (   flow_graph_lanes(Ids, []) -> Own = Own0
+    ;   empty_assoc(Seen0), flow_first_pairs(Own0, Seen0, Own) ),
+    fg_panels(Panels, root, Roots),
+    fg_panel_findings(Own, Src, Docs, KFs0),
+    fg_goal_findings(Roots, KFsR),
+    fg_left_recursion(Own, Ids, KFs1),
+    (   flow_graph_lanes(Ids, []), flow_graph_link_rows(Ids, []) -> KFs2 = []   % no thread, nothing to ask of one
+    ;   append(Own, Roots, Mine), flow_thread_findings(Mine, Panels, Ids, KFs2) ),
+    fg_discontiguous(Own, Src, KFsD),
+    append([KFs0, KFsR, KFs1, KFs2, KFsD], KFs3),
+    keysort(KFs3, KFs),
+    flow_number_findings(KFs, 1, Fs).
+fg_panels([], _, []).
+fg_panels([P|Ps], K, Out) :- ( fg_panel(K, P) -> Out = [P|Out1] ; Out = Out1 ), fg_panels(Ps, K, Out1).
+fg_panel(own, panel(I, _, K, _, _, rows(_), _, _)) :- I > 0, memberchk(K, [user, dynamic]).
+fg_panel(root, panel(_, _, lane(_, _), _, _, rows(_), _, _)).
+fg_panel_findings([], _, _, []).
+fg_panel_findings([P|Ps], Src, Docs, KFs) :- findall(Key-F, flow_panel_finding(P, Src, Docs, Key, F), New), append(New, KFs1, KFs), fg_panel_findings(Ps, Src, Docs, KFs1).
+%% ... a recursion that never reads input: an edge a row, without its clause's text, and each cycle asked of the panels where they stand
+fg_left_recursion(Own, Ids, KFs) :- fg_left_edges(Own, Ids, PEs0), keysort(PEs0, PEs), flow_group(PEs, Grouped), list_to_assoc(Grouped, Es), fg_cycles(Own, Es, Own, KFs).
+fg_left_edges([], _, []).
+fg_left_edges([P|Ps], Ids, PEs) :- P = panel(I, K, X, CM, Y, rows(Rows), Z, W), fg_row_edges(Rows, panel(I, K, X, CM, Y, Z, W), Ids, PEs, PEs1), fg_left_edges(Ps, Ids, PEs1).
+fg_row_edges([], _, _, Es, Es).
+fg_row_edges([R|Rs], P, Ids, Es0, Es) :- P = panel(I, K, X, CM, Y, Z, W),
+    (   flow_left_edge(panel(I, K, X, CM, Y, rows([R]), Z, W), Ids, I, Q, Map, GId, CI0) -> exclude(fg_text, CI0, CI), Es0 = [I-e(I, Q, Map, GId, CI)|Es1] ; Es0 = Es1 ), fg_row_edges(Rs, P, Ids, Es1, Es).
+fg_text(text(_)).
+fg_cycles([], _, _, []).
+fg_cycles([panel(P, _, _, _, _, _, _, _)|Ps], Es, Own, KFs) :- ( get_assoc(P, Es, _), flow_lr_cycle(P, Es, Own, K, F) -> KFs = [K-F|KFs1] ; KFs = KFs1 ), fg_cycles(Ps, Es, Own, KFs1).
+%% ... and the clauses that are not together
+fg_discontiguous(Own, Src, KFs) :- fg_keys(Own, KIs0), keysort(KIs0, KIs), flow_first_panels(KIs, Firsts),
+    ( Firsts == [] -> KFs = [] ; flow_clause_seq(Src, Seq, Decl), flow_clause_index(Seq, Ix), fg_splits(Firsts, Ix, Decl, Own, KFs) ).
+fg_keys([], []).
+fg_keys([panel(I, K, _, _, _, _, _, _)|Ps], [K-I|KIs]) :- fg_keys(Ps, KIs).
+fg_splits([], _, _, _, []).
+fg_splits([K-I|KIs], Ix, Decl, Own, KFs) :-
+    (   get_assoc(K, Ix, Cls), flow_disc_runs(K, Cls, Runs), Runs = [_, _|_], ( flow_twice_finding(K, I, Own, Cls, Runs, J, F) -> true ; \+ memberchk(K, Decl), flow_disc_finding(K, I, Own, Runs, J, F) )
+    ->  KFs = [k(I, J, 0)-F|KFs1] ; KFs = KFs1 ), fg_splits(KIs, Ix, Decl, Own, KFs1).
+fg_goal_findings([], []).
+fg_goal_findings([P|Ps], KFs) :- findall(Key-F, flow_goal_findings(P, Key, F), New), append(New, KFs1, KFs), fg_goal_findings(Ps, KFs1).
 
 fg_finding_line(S, finding(_, Kind, Sev, _, In, Where, Text, _)) :-
     (   Where = where(_, L, C) -> true ; L = 0, C = 0 ),

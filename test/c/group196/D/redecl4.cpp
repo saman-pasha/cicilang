@@ -17,10 +17,10 @@ struct D : S { using S::a; int a(long) { return 8; } int a(int) { return 10; } i
 int ov(int) { return 1; } int ov(long) { return 2; } int ov(int); int ov(int);
 int main() {
   S s(4); const S cs(5); D d; typedef int T; { typedef long T; enum { X1 = 7 }; T q = X1; struct L { int a; } l = { 1 }; { struct L { int b; } l2 = { 2 }; q += l2.b; } std::printf("%ld %d\n", q, l.a); }
-  struct stat { int k; }; stat stat = { 3 }; char buf[2] = "x";
+  struct stat { int k; }; stat st = { 3 }; char buf[2] = "x";
   std::printf("%d %d %d %d %d %d %d\n", s.a(), cs.a(), s.a(1), s.a("x"), s.a(buf), s.r(), S(1).r());
   std::printf("%d %d %d %d %d\n", s.m('x'), s.m(&s), s.m<int, 3>(), s.m<4>(), s.m(1));
   std::printf("%d %d %d %d %d %d %d\n", P<char>::n(), P<int>::n(), P<char *>::n(), t(1), t(&s), t(1, 2), t<6>());
   std::printf("%d %d %d %d %d %d %d\n", (int)a::X1, (int)X1, (int)X2, an, b::an, d.a(1), d.a(1L));
-  std::printf("%d %d %d %d %d\n", s[0], cs[0], fr(s), fr(&s), stat.k + (int)sizeof(struct stat) + (int)sizeof(T)); return 0;
+  std::printf("%d %d %d %d %d\n", s[0], cs[0], fr(s), fr(&s), st.k + (int)sizeof(struct stat) + (int)sizeof(T)); return 0;
 }

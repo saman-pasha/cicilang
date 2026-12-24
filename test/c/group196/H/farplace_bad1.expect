@@ -1,0 +1,1 @@
+farplace_bad1.c:11: error: a borrow handed to a call that may replace its owner: '(*pp)->data' in call(growb) (function two)

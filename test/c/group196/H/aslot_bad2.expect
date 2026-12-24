@@ -1,0 +1,1 @@
+aslot_bad2.c:6: error: use of a borrow after a call that may replace its owner: 'p' in borrowed_from('t[].data') (function main)

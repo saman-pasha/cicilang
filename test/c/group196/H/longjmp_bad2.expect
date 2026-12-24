@@ -1,0 +1,1 @@
+longjmp_bad2.c:12: error: plain pointer not consumed: 'p' in longjmp (function inner)

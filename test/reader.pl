@@ -981,6 +981,10 @@ k184b :- check('an unused static function and object of the program\'s own heade
 k184c :- check('headers of a library path: a cap that one leaves is its includer\'s, once where a guard holds the header, a guarded header gives its macros once, and the note of a macro defined again names the header that gives its value',
     once(( c('group196/A/lib1.c', P), cicilang_ast(P, U), nb_getval('$pp_warnings', Ws), term_to_atom(Ws, WA), sub_atom(WA, _, _, _, 'lk_l2.h'), \+ sub_atom(WA, _, _, _, 'lk_l1.h'),
       cicilang_ir([U], IR), sub_atom(IR, _, _, _, '[i32 5, i32 5, i32 8, i32 10, i32 8, i32 2]') ))).
+%% ... AND A __STDC_WANT_* NAME THAT ONE OF THEM DEFINES AND THE NEXT ASKS IN ITS OWN TEXT (1.6.214, group196/C/libwant1.c over lk_want.h and
+%% lk_ask1.h; the preprocessor's pp_ftm_asked/2): the second is read with the name defined, `typedef long', as clang reads it
+k184d :- check('headers of a library path: a __STDC_WANT_* name that one defines and the next asks in its own text is defined there',
+    once(( c('group196/C/libwant1.c', P), cicilang_ast(P, U), cicilang_ir([U], IR), sub_atom(IR, _, _, _, '[i32 8, i32 1]') ))).
 %% A LIBRARY HEADER'S READ IS RAW WHERE THE RAW READ IS ITS TEXT, AND PREPROCESSED WHERE IT IS NOT (1.6.166, ccl_read_unit/3): the
 %% raw read runs no directive and expands no macro, so it is the header's text where the include guard is its one conditional and
 %% no item names a macro (lk_guard.h, and lk_want.h, whose conditionals hold directives alone) -- a rule that sent every guarded
@@ -1403,6 +1407,7 @@ t_checks :-
     k184,
     k184b,
     k184c,
+    k184d,
     k185,
     k186,
     k187,

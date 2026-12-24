@@ -22,6 +22,6 @@ int main() {
   std::printf("%d %d %d %d %d\n", cs.r(1), cs.r(1L), S::s('x'), S::s(1), s.w(1L, 2));
   std::printf("%d %d %d %d %d\n", s + 'x', s + 1, s[buf], s["z"], s.inner());
   T2 t; std::printf("%d %d %d %d %d %d\n", fr(s), fr(&s), fr(1, s), fr(t), one(s), one(t));
-  { struct stat { int k; }; stat stat = { 3 }; std::printf("%d %d %d\n", fr(s), stat.k, (int)sizeof(struct stat)); }
+  { struct stat { int k; }; stat st = { 3 }; std::printf("%d %d %d\n", fr(s), st.k, (int)sizeof(struct stat)); }
   return 0;
 }

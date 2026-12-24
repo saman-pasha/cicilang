@@ -1,0 +1,1 @@
+union_bad2.c:7: error: owner leaked: 'x.u.o' in return(int(0)) (function main)
