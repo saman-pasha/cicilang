@@ -107,3 +107,10 @@ gone|w|gone1.cpp|
 ginit|w|ginit3.c|
 dotfix|w|dotfix1.c|
 fns|w|fns5.c|
+decls|w|decls1.cpp|
+decls|w|decls2.cpp|
+decls|w|decls3.cpp|
+usings|w|usings1.cpp|
+tspec|w|tspec1.cpp|
+lamconst|w|lamconst1.cpp|
+incfield|w|incfield1.cpp|

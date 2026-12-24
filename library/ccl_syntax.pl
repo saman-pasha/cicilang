@@ -1478,9 +1478,24 @@ ccl_cdep_own([_|S]) :- ccl_cdep_own(S).
 %% typedef, a library's -- is asked nothing, and a function's parameters are compared by their count alone
 ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []) -> ccl_ool_walk(Is, [], File, [], _), ccl_nm_open('$ccl_crs'), ccl_cr_items(Is, [], File) ; true ).
 ccl_ool_walk([], _, _, Db, Db).
-ccl_ool_walk([I|Is], P, F, Db0, Db) :- ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_walk(Is, P, F, Db1, Db).
+ccl_ool_walk([I|Is], P, F, Db0, Db) :- ccl_ool_usings(I, P, F, Db0), ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_item_names(I, P, Db1, Db2), ccl_ool_walk(Is, P, F, Db2, Db).
+%% ... A USING-DECLARATION OF A NAME THAT ITS NAMESPACE HAS NOT (1.6.214; [namespace.udecl]/1), at file scope, in a namespace and in a function's body: `using N::zz;' was taken
+ccl_ool_usings(I, P, F, Db) :- ( ( I = using(_, name(_)) ; I = function(_, _, _, _, _, _, B), compound(B) ; I = template(_, _, function(_, _, _, _, _, _, B1)), compound(B1) ) ->
+    forall(( ck_sub_term(X, I), compound(X), X = using(L, name(scoped(Q, N))), atom(N), is_list(Q), ccl_ool_whole(P, Q, Db, S), \+ member(name(S, N), Db) ), ( atomic_list_concat(S, '::', SA), ccl_refuse_on(F, L, ['no member named \'', N, '\' in namespace \'', SA, '\'']) )) ; true ).
+ccl_ool_whole(P, Q, Db, S) :- \+ ( member(X, Q), \+ atom(X) ), Q = [Q1|_], \+ memberchk(Q1, [std, global]), findall(Pre, append(Pre, _, P), Pres0), reverse(Pres0, Pres), member(Pre, Pres), append(Pre, Q, S), member(space(S), Db), !, \+ member(opaque(S), Db).
+%% ... every name that an item gives its namespace: the tags, the enumerators and the templates too; a form that is not known may give any
+ccl_ool_item_names(I, P, Db0, Db) :- ( ccl_ool_gives(I, Ns) -> findall(name(P, N), member(N, Ns), Xs), append(Xs, Db0, Db) ; Db = [opaque(P)|Db0] ).
+ccl_ool_gives(I, []) :- functor(I, F, _), memberchk(F, [include, static_assert, function, declaration, using, explicit_instantiation, extern_template, ctor_def, dtor_def, pragma, empty, pp]), \+ ( I = declaration(_, _, _, _) ; I = function(_, _, _, _, _, _, _) ), !.
+ccl_ool_gives(namespace(_, N, _), [N]) :- atom(N), !.
+ccl_ool_gives(function(_, _, _, N, _, _, _), Ns) :- !, ( atom(N) -> Ns = [N] ; Ns = [] ).
+ccl_ool_gives(typedef(_, Vs), Ns) :- !, findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns).
+ccl_ool_gives(declaration(_, _, B, Vs), Ns) :- !, ccl_ool_gives(declare(0, B), Ns0), findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns1), append(Ns0, Ns1, Ns).
+ccl_ool_gives(declare(_, base(_, Ss)), Ns) :- !, findall(N, ( member(S, Ss), compound(S), ( S =.. [K, N0|_], ( K == class -> arg(2, S, N) ; memberchk(K, [struct, union, enum, enum_class]), N = N0 ) ; S = enum(_, Es), is_list(Es), member(enumerator(N, _), Es) ), atom(N) ), Ns).
+ccl_ool_gives(template(_, _, I), Ns) :- !, ccl_ool_gives(I, Ns).
+ccl_ool_gives(concept(_, N, _), [N]) :- atom(N), !.
 ccl_ool_item(include(_, _, file(F1, raw, unit(Js))), P, _, Db0, Db) :- !, ccl_ool_walk(Js, P, F1, Db0, Db).
 ccl_ool_item(namespace(_, N, Js), P, F, Db0, Db) :- !, atom(N), ( N == anon -> P1 = P ; append(P, [N], P1) ), ccl_ool_walk(Js, P1, F, [space(P1)|Db0], Db).
+ccl_ool_item(using(_, name(scoped(_, N))), P, _, Db, [name(P, N)|Db]) :- atom(N), !.   % (1.6.214)
 ccl_ool_item(using(_, _), P, _, Db, [opaque(P)|Db]) :- !.
 ccl_ool_item(declare(L, base(_, Ss)), P, F, Db0, Db) :- !, ccl_ool_classes(Ss, P, F, L, Db0, Db).
 ccl_ool_item(typedef(_, Vs), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
@@ -4533,7 +4548,7 @@ ccl_gnu_word('__int128', '__int128').   % GNU's and clang's 128-bit integer (0.1
 %% name -- typedef(scoped(Path, N)), typedef(tmpl(N, Args)); a plain name is
 %% left to the C heuristics, and in a block the name must be followed by what
 %% a declarator starts with (`std::cout << x' is an expression)
-ccl_cpp_type(Env, _, typedef(Q)) --> ccl_kw(typename), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), { ccl_cdep_path(Q, S0) }.
+ccl_cpp_type(Env, _, typedef(Q)) --> ccl_kw(typename), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), { atom(Q), ccl_rc_on -> ccl_rc_typename(S0) ; true }, { ccl_cdep_path(Q, S0) }.
 ccl_cpp_type(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_line(L), ccl_comma_here(S0), ccl_p('('), ccl_decltype_operand(E), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.
 ccl_cpp_type(Env, Sc, builtin_type(N, As)) --> ccl_id(N), { ccl_builtin_type_name(N) }, ccl_p('('), ccl_builtin_args(Env, As), ccl_p(')'), ccl_type_follows(Sc), !.   % __remove_cv(T): a type from the compiler's trait
 ccl_cpp_type(Env, Sc, typedef(Q)) --> ccl_qname_ahead(compound), ccl_comma_here(S0), ccl_qname(Env, type, Q), { compound(Q) }, ( { ccl_qname_typish(Env, Q), \+ ccl_param_no_type(Sc, Env, Q) }, ccl_type_follows(Sc) ; ccl_declarator_follows ), !, { ccl_cdep_path(Q, S0) }.
@@ -5858,7 +5873,7 @@ ccl_member_decl(_, Ms) --> ccl_line(L), ( ccl_kw('_Static_assert') ; ccl_c_or_cp
     { ccl_lang(c) -> Ms = [], ccl_dep_at(L, E, SS) ; Ms = [static_assert(L, E, M)] }.
 ccl_member_decl(_, [access(A)]) --> ccl_cpp, ccl_kw(A), { memberchk(A, [public, private, protected]) }, ccl_p(':'), !.
 ccl_member_decl(_, [friend(L, Fs)]) --> ccl_cpp, ccl_line(L), ccl_kw(friend), ccl_friend_types(Fs), ccl_p(';'), { ( Fs = [_, _|_] ; memberchk(friend_class(pack(_)), Fs) ) }, !.   % C++26's VARIADIC FRIEND, `friend Ts...;' and `friend A, Bs...;' (P2893; reader 150): each a friend class, a pack expanded with its class's bindings (cpp_subst_elems); it was `friend(L, [])', the class open to every name
-ccl_member_decl(_, [friend(L, [friend_class(Q)])]) --> ccl_cpp, ccl_line(L), ccl_kw(friend), ( ccl_kw(class) ; ccl_kw(struct) ; ccl_kw(union) ; [] ), { Env = genv }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), !, { atom(Q) -> ccl_cdep_type(Q, S0) ; ccl_cdep_path(Q, S0) }.   % `friend class X;', `friend struct ns::X<T>;', `friend X;' (0.117): the friend's name kept, for the access control
+ccl_member_decl(_, [friend(L, [friend_class(Q)])]) --> ccl_cpp, ccl_line(L), ccl_kw(friend), ( ccl_kw(class) ; ccl_kw(struct) ; ccl_kw(union) ; { Bare = yes } ), { Env = genv }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), !, { ( Bare == yes, atom(Q), ccl_rc_on -> ccl_rc_bare_friend(L, Q) ; true ), atom(Q) -> ccl_cdep_type(Q, S0) ; ccl_cdep_path(Q, S0) }.   % `friend class X;', `friend struct ns::X<T>;', `friend X;' (0.117): the friend's name kept, for the access control
 %% ... AND THE DECLARATION-SPECIFIERS MAY COME BEFORE `friend' (reader version 113): libc++ 18 writes `_LIBCPP_CONSTEXPR_SINCE_CXX20 friend
 %% difference_type operator-(const __bit_iterator &, const __bit_iterator &)', and at C++20 (`constexpr friend ...') the word `friend'
 %% was no first word of anything, the operator was never registered, and `std::bitset<N>::count()' met no_operator(-)
@@ -5888,7 +5903,7 @@ ccl_member_decl(Env, [method(L, Qs, T, operator(conv(T)), [], false, Body)|As]) 
     ccl_method_quals(Qs1), ccl_fn_body(Env, [], Body), { append(Qs0, Qs1, Qs), ccl_ctor_attrs(conv(T), As) }.
 ccl_member_decl(Env, [ctor(L, Qs, Ps, Inits, Body)|As]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_id(N), { ccl_current_class(N) }, ccl_p('('), !,
     ccl_params(Env, Ps, V), ccl_p(')'), ccl_method_quals(Qs1a), { ccl_nothrow_prefix(Qs1a, Qs1) }, ccl_ctor_rest(Env, Ps, Inits, Body), { append(Qs0, Qs1, Qs2), ( V == true -> Qs = [ctor_va|Qs2] ; Qs = Qs2 ), ccl_ctor_attrs(Ps, As) }.   % a constructor's ellipsis, `ctor_va' (1.6.152)
-ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(_), ccl_p('('), ccl_p(')'), ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
+ccl_member_decl(Env, [dtor(L, Qs, Body)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), ccl_p('~'), !, ccl_id(DN), ccl_p('('), ccl_p(')'), { ccl_rc_on, \+ ccl_current_class(DN) -> ccl_rc_dtor_name(L, DN) ; true }, ccl_method_quals(Qs1), ccl_dtor_body(Env, Body), { append(Qs0, Qs1, Qs) }.
 ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl_line(L), { ccl_dep_mark(PG0) }, ccl_member_prefix(Qs0), { ccl_dep_mark(PG1) }, ccl_decl_specs(Env, member, Sto, Base), { ccl_prefix_gattrs(PG0, PG1) }, ccl_declarator(Env, Base, Name, Type00), ( { Type00 = fn(_, _, _) } -> { ccl_fn_inner_quals(Type00, Type0, AQs) } ; { ccl_fn_typedef(Type00, Type0, AQs) }, ccl_peek(p, ';') ), { ccl_init_take(Type0, TypeA0), ccl_gattr_take(TypeA0, TypeA) }, !, { ccl_tn_defines(Base, L, 'the result type of a function') },   % a member function's marks, `[[noreturn]]' (1.6.15), and GCC's attributes (1.6.111)
     ccl_method_quals(Qs11), ccl_tie(TypeA, TypeA1), { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
       ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10n), ccl_nothrow_qual(L, Name, Ps, Ret, Qs10n, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs) }, ccl_fn_body(Env, Ps, Body0), { ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs3), append(Qs3, AQs, Qs) }.   % a typedef's abominable qualifiers its own (1.6.152)
