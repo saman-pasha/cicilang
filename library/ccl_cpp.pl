@@ -1097,6 +1097,7 @@ cpp_instance_note(Name, What) :- assertz('$cpp_inst'(Name, What)).
 cpp_nd_enums(Units) :- forall(( ir_ut_own_item(Units, none, _, I), cpp_nd_sub(I, N, A) ), ( '$cpp_attr'(N, tag, A) -> true ; assertz('$cpp_attr'(N, tag, A)) )).
 cpp_nd_sub(I, N, A) :- compound(I), ( I = gattr(tagnd(N, A)) -> true ; functor(I, F, _), \+ memberchk(F, [function, method, ctor, dtor, block]), arg(_, I, X), cpp_nd_sub(X, N, A) ).
 cpp_register_units(Units) :-
+    nb_setval('$cpp_vex_said', []),
     ( nb_current('$cpp_run_gen', RG0), integer(RG0) -> RG is RG0 + 1 ; RG = 1 ), nb_setval('$cpp_run_gen', RG),   % the run's number, which a memo kept in a global by a name holds (cpp_fn_candidates/2, 1.6.165): a command's files are a run each in one process
     cpp_reset('$cpp_assert_failed'/2),
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_abi_rec'/2), cpp_reset('$cpp_tup_name'/4), cpp_reset('$cpp_consteval_of'/2), cpp_reset('$cpp_fn_at'/5), cpp_reset('$cpp_deepc'/2), cpp_reset('$cpp_slk_used'/1), cpp_reset('$cpp_dbs'/2), cpp_reset('$cpp_slk_id'/3), cpp_reset('$ir_slk'/3), cpp_reset('$cpp_ncew'/3), cpp_reset('$cpp_bicall'/2), cpp_reset('$cpp_biname'/1), cpp_reset('$cpp_cxaddr'/1), nb_setval('$cpp_cx_seen', no), nb_setval('$cpp_cx_asked', no), cpp_reset('$cpp_ncl'/1), cpp_reset('$cpp_nclw'/4), cpp_reset('$cpp_ncel'/2), nb_setval('$cpp_eval_said_none', no), abolish('$cpp_hdr_plain'/3), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
@@ -1115,7 +1116,7 @@ cpp_register_units(Units) :-
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
-    nb_setval('$cpp_dep_uses', []), cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), cpp_reset('$cpp_clink'/3), cpp_reset('$cpp_ckeyed'/3), cpp_reset('$cpp_attr'/3), cpp_reset('$cpp_fattr'/2), cpp_reset('$cpp_init_use'/2), cpp_reset('$cpp_dep_base'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
+    nb_setval('$cpp_dep_uses', []), cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_wret'/2), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_default_ctor_at'/3), cpp_reset('$cpp_class_kw'/2), cpp_reset('$cpp_friends_wait'/2), nb_setval('$cpp_reg_open', []), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), cpp_reset('$cpp_clink'/3), cpp_reset('$cpp_ckeyed'/3), cpp_reset('$cpp_attr'/3), cpp_reset('$cpp_fattr'/2), cpp_reset('$cpp_init_use'/2), cpp_reset('$cpp_dep_base'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
     cpp_reset('$cpp_extern_var'/1), cpp_reset('$cpp_rt_ref'/2), forall(member(unit(Is), Units), cpp_note_extern_vars(Is)),   % the variables declared `extern', whose definitions keep external linkage (cpp_inline_storage/3, 0.192)
     cpp_reset('$cpp_ita_lref'/1), cpp_reset('$cpp_internal_name'/2), forall(member(unit(Is), Units), cpp_note_internal_names(Is, [])),   % the names of internal linkage, after the extern ones (cpp_ita_extname/2, 1.6.165), before a symbol names one (1.6.196)
@@ -1629,7 +1630,9 @@ cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), ccl_std_a
     nb_setval('$cpp_line', L0), fail.
 cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item_name(C0, C) -> true ; C = C0 ), '$cpp_friends'(C, Fs), Fs \== [], !,   % the program's hidden friends, emitted with their class
     retract('$cpp_friends'(C, Fs)), assertz('$cpp_friends'(C, [])),
-    cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0), cpp_in_class(C, cpp_friend_items(Fs, FItems)), cpp_note_inline_defs(FItems), append(Items0, FItems, Items).   % their bodies walked in the class (0.115)
+    cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0),
+    (   nb_current('$cpp_reg_open', [_|_]), catch('$cpp_inst'(C, _), _, fail) -> assertz('$cpp_friends_wait'(C, Fs)), Items = Items0   % an instance's that a class being registered asked for (cpp_registering/2)
+    ;   cpp_in_class(C, cpp_friend_items(Fs, FItems)), cpp_note_inline_defs(FItems), append(Items0, FItems, Items) ).   % their bodies walked in the class (0.115)
 cpp_item(declare(L, base(Q, [class(Kc, C0, Bs0, Ms0)])), Items) :- !, cpp_unknown_members_check(L, Ms0), cpp_incomplete_members_check(L, Ms0), cpp_abstract_members_check(L, Ms0), cpp_bases_check(L, Kc, C0, Bs0), cpp_member_specs_check(L, C0, Bs0, Ms0), cpp_members_defaults_check(Ms0), cpp_ref_default_members_check(L, Ms0), ( cpp_class_item_name(C0, C) -> true ; C = C0 ), cpp_late_bounds(C),   % ... each member's bound that waited for the functions before the class (1.6.214)
     ( cpp_class(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) -> true ; cpp_trace(item_no_class(C)), fail ),
     cpp_base_layout(C, Base, Data, Data1), cpp_dmi_note(C, Base, Data, Ms0, Defaults),
@@ -1694,9 +1697,6 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L
     cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2a), cpp_set_items(Init2a, T, Init2),                                    % a class-typed one constructed (0.186)
     cpp_dynamic_scalars(L, C, Sto, B, [var(Name, T, Init)], [var(Name, T, Init2)], Vs1), cpp_global_plain_dtors(Sto, [var(Name, T0, Init)], [var(Name, T, Init1)]), cpp_static_array_dtor(Sto, Name, T0, T),   % one of a class with a destructor that no constructor makes is destroyed at exit, and an array of objects (1.6.172)
     ( Sto == inline -> Sto1 = linkonce ; Sto1 = Sto ).   % an inline one linkonce (0.192); a const one keeps its class's external linkage
-%% ... AN ARRAY OF NO BOUND HAS A LATER DECLARATION'S AFTER IT (1.6.214; [dcl.array]/8): `int S::q[] = { 1, 2 };' of a class's `static int q[];' and `int
-%% a[3];' after `extern int a[];', whose `sizeof' and range-for were refused, valid programs
-cpp_array_completed(N, T) :- ( T = arr(B, _), B \== none, catch(( ccl_gdeclared(N, T1), ccl_resolve_type(T1, arr(none, _)) ), _, fail) -> ccl_gdeclare([N-T]) ; true ).
 %% ... ITS NAMES ARE LOOKED UP IN ITS CLASS ([basic.lookup.unqual]/8 -- the result's after the declarator-id too, [dcl.fct]/1;
 %% 1.6.63): its result, its parameters and its body run in the class's context (cpp_in_class/2), as an in-class one does --
 %% `int O::h() { N n{1}; }' over O's nested `struct N' was 1.6.60's `variable has incomplete type 'N'', `I i = 3;' over its
@@ -1765,7 +1765,7 @@ cpp_item(declare(L, base(Q, [E0])), Out) :- compound(E0), ( E0 = enum(Tag, Es0) 
     Es0 = [enum_base(B0)|Rest], B0 = base(_, [typedef(scoped(_, _))]), catch(cpp_type(B0, B), error(not_lowered(_), _), fail), B \== B0, !,
     functor(E0, F, 2), Es1 = [enum_base(B)|Rest], E1 =.. [F, Tag, Es1], ( atom(Tag) -> ccl_note_tag(Tag, Es1) ; true ), cpp_item(declare(L, base(Q, [E1])), Out).
 cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0), ( E0 = enum(Tag, Es0) ; E0 = enum_class(Tag, Es0) ), is_list(Es0),
-    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), cpp_fold_enumerators(L, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_folded(Tag, Es).
+    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), cpp_fold_enumerators(L, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
 %% THE MEMBERS OF A TYPEDEF'S STRUCT OF DATA ALONE NAME THEIR TYPES IN THEIR SCOPES (1.6.214; [basic.lookup.qual]): `typedef struct nd { int k; n::P val; } nd;' kept
@@ -1774,6 +1774,9 @@ cpp_td_members([], []).
 cpp_td_members([V0|Vs0], [V|Vs]) :- ( V0 = var(N, base(Q, [S0]), I), compound(S0), S0 =.. [K, Tag, Ms0], memberchk(K, [struct, union]), is_list(Ms0), cpp_has_scoped(Ms0) -> cpp_td_scoped(Ms0, Ms), S =.. [K, Tag, Ms], V = var(N, base(Q, [S]), I) ; V = V0 ), cpp_td_members(Vs0, Vs).
 cpp_td_scoped([], []).
 cpp_td_scoped([M0|Ms0], [M|Ms]) :- ( M0 = member(T0, F, B), cpp_has_scoped(T0), catch(cpp_type(T0, T), error(not_lowered(_), _), fail) -> M = member(T, F, B) ; M = M0 ), cpp_td_scoped(Ms0, Ms).
+%% ... AN ARRAY OF NO BOUND HAS A LATER DECLARATION'S AFTER IT (1.6.214; [dcl.array]/8): `int S::q[] = { 1, 2 };' of a class's `static int q[];' and `int
+%% a[3];' after `extern int a[];', whose `sizeof' and range-for were refused, valid programs
+cpp_array_completed(N, T) :- ( T = arr(B, _), B \== none, catch(( ccl_gdeclared(N, T1), ccl_resolve_type(T1, arr(none, _)) ), _, fail) -> ccl_gdeclare([N-T]) ; true ).
 cpp_ns_item_in(L, N, Is, [namespace(L, N, Js)]) :- cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
 cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( cpp_ref_place(none, I, E) ; cpp_ref_braced(T, I, E) ), !.
 %% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on

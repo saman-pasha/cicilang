@@ -2959,7 +2959,7 @@ pp_ev_val(lit, A, R, L, _, V, R) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, 0'
 pp_ev_val(K, N, Ts, L, Lv, V, R) :- ( K == id ; K == kw ), !,
     (   N == defined -> ( Ts = [P0|Ts1], pp_ev_tok(P0, p, '(') -> true ; Ts1 = Ts ), ( Ts1 = [tok(K1, _, _)|_], \+ memberchk(K1, [id, kw]) -> pp_ev_fail(L, ['macro name must be an identifier']) ; Ts1 == [] -> pp_ev_fail(L, ['macro name missing']) ; pp_ev_unmatched(L, ['missing \')\' after \'defined\''], '(') )
     ;   memberchk(N, [true, false]), ( ccl_lang(cpp) -> true ; ccl_c_at_least(23) ) -> ( N == true -> X = 1 ; X = 0 ), V = v(X, no, none), R = Ts
-    ;   ( N == true -> pp_ev_warn(Lv, L, ['\'true\' is not defined, evaluates to 0'], ' [-Wundef-true]') ; true ), V = v(0, no, N), R = Ts ).
+    ;   ( N == true -> pp_ev_warn(Lv, L, ['\'true\' is not defined, evaluates to 0'], ' [-Wundef-true]') ; nb_current('$dr_wextra', yes), wx_on(undef) -> atomic_list_concat(['\'', N, '\' is not defined, evaluates to 0'], UM), pp_ev_warn(Lv, L, [UM], ' [-Wundef]') ; true ), V = v(0, no, N), R = Ts ).   % -Wundef's (1.6.214)
 pp_ev_val(_, _, _, L, _, _, _) :- pp_ev_fail(L, ['invalid token at start of a preprocessor expression']).
 %% a number: its fault, a floating or an imaginary constant, a digit separator before C23 -- the constant ends there --, its value modulo
 %% 2^64, unsigned by its suffix or where only an unsigned type holds it
@@ -3107,6 +3107,7 @@ pp_builtin_answer('__has_attribute', Args, V) :- !, ( pp_attr_name(Args, N), ato
 %% (the plainest path)
 %% ... AND C'S OWN FEATURES (1.6.82; clang's Features.def): `__has_feature(c_static_assert)' and the five beside it are 1 in C
 %% from C11, and `__has_extension' of each is 1 at every level of both languages, as clang answers them; they were 0
+pp_builtin_answer(B, [tok(_, F, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), pp_san_feature(F), !.   % the sanitizers that the command turns on (1.6.214, library(ccl_san))
 pp_builtin_answer('__has_feature', [tok(_, F, _)], V) :- pp_c_feature(F), !, ( ccl_lang(c), ccl_c_at_least(11) -> V = 1 ; V = 0 ).
 pp_builtin_answer('__has_extension', [tok(_, F, _)], 1) :- pp_c_feature(F), !.
 pp_builtin_answer('__has_extension', [tok(_, c_atomic, _)], 1) :- !.
@@ -3126,6 +3127,7 @@ pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__ha
 %% <sys/cdefs.h> took a compiler's branches with none, and the Mac gate's macros of 78 headers differed from clang's. `blocks'
 %% stays 0 (libc++'s blocks runtime), and so do `overloadable', `internal_linkage', `visibility' and `weak_import', whose meaning
 %% the compiler has not (RULES.md's Not done)
+pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, blocks), !, ccl_blocks_on.   % clang's blocks, by the flag or by Apple's targets (1.6.214)
 pp_builtin_answer(B, [tok(_, F0, _)], 1) :- memberchk(B, ['__has_feature', '__has_extension']), atom(F0), pp_attr_plain(F0, F), pp_apple_feature(B, F), !.
 %% CLANG'S `__has_constexpr_builtin(X)' (1.6.196; clang's Language Extensions): 1 for a builtin that a constant expression may call --
 %% clang 23's answer for each name of its own library, the same on x86-64 and aarch64 --, a name of the preprocessor in C and C++,
@@ -3140,6 +3142,8 @@ pp_builtin_answer('__is_target_vendor', [tok(_, V0, _)], V) :- !, pp_os(O), ( O 
 pp_builtin_answer('__is_target_environment', [tok(_, E, _)], V) :- !, pp_os(O), ( O == linux, E == gnu -> V = 1 ; V = 0 ).
 pp_builtin_answer('__is_target_os', [tok(_, OS, _)], V) :- !, pp_os(O), ( O == darwin, memberchk(OS, [macos, darwin, macosx]) -> V = 1 ; O == linux, OS == linux -> V = 1 ; V = 0 ).
 pp_builtin_answer(_, _, 0).                                                       % features, attributes, warnings, modules: the plainest path
+pp_san_feature(undefined_behavior_sanitizer_finegrained_feature_checks).
+pp_san_feature(F) :- nb_current('$san_marks', On), On \== [], ( F == undefined_behavior_sanitizer -> san_group(undefined, Us), member(K, Us), memberchk(K, On) ; F == shift_sanitizer -> member(K, ['shift-base', 'shift-exponent']), memberchk(K, On) ; F == safe_stack -> memberchk('safe-stack', On) ; memberchk(F, [memory_sanitizer, leak_sanitizer]) -> atom_concat(K, '_sanitizer', F), memberchk(K, On) ; san_group(undefined, Us), member(K, On), memberchk(K, Us), atomic_list_concat(Ps, '-', K), atomic_list_concat(Ps, '_', K1), atom_concat(K1, '_sanitizer', F) ), !.
 pp_c_feature(F) :- memberchk(F, [c_alignas, c_alignof, c_atomic, c_generic_selections, c_static_assert, c_thread_local]).
 pp_gnu_attribute(N) :- pp_vendor_attribute(gnu, N), !.
 pp_gnu_attribute(N) :- pp_vendor_attribute(clang, N), !.   % clang's own, which `__attribute__((NAME))' spells too (1.6.166): `disable_tail_calls' and `unsafe_buffer_usage' of Apple's <sys/cdefs.h> among them
