@@ -708,6 +708,7 @@ cpp_wanted(N, N).
 %% so `T *' against `const int *' is T = const int, and `const T *' against it T = int -- deduced through the
 %% decaying clause, libc++'s `__to_address(_Tp *)' gave `int *' for a `const int *' and ranges' __unwrap_range built
 %% a pair<int *, int *> from two `const int *'
+cpp_match_pointee(base(Q, [typedef(P)]), Y, TPs, _, _) :- ( memberchk(const, Q) ; memberchk(volatile, Q) ), memberchk(tparam(type, P, _), TPs), catch(ccl_resolve_type(Y, fn(_, _, _)), _, fail), !, fail.   % `const T *' TAKES NO FUNCTION (1.6.214; [temp.deduct.type]/18, [dcl.fct]/7: a function type has no const): `kc(add3)' over kc(const T *) beside kc(T *) called the first
 cpp_match_pointee(base(Q, [typedef(P)]), Y, TPs, B0, B) :- memberchk(tparam(type, P, _), TPs), !,
     ( memberchk(P-Bound, B0) -> cpp_deduced_agree(P, Bound, Y, B0), B = B0 ; cpp_less_quals(Q, Y, Y1), B = [P-Y1|B0] ).
 cpp_match_pointee(X, Y, TPs, B0, B) :- cpp_match(X, Y, TPs, B0, B).

@@ -448,7 +448,11 @@ cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :- cp
     '$cpp_fspec'(F, Args, declaration(L, Sto, _, [var(N, fn(Ret, Ps, V), none)])), length(Ps, NP),
     catch(( cpp_fspec_args_match(Args, TPs, B), cpp_fspec_params_match(Ps1, Ps), cpp_fspec_ret_match(Ret1, Ret) ), _, fail), !.
 cpp_fspec_args_match(none, _, _) :- !.
-cpp_fspec_args_match(Args, TPs, B) :- findall(P, member(tparam(_, P, _), TPs), Names), cpp_fspec_args_(Args, Names, B).
+cpp_fspec_args_match(Args, TPs, B) :- findall(P, member(tparam(_, P, _), TPs), Names), cpp_fspec_args_(Args, Names, B), length(Args, NA), cpp_fspec_rest(TPs, NA, B).
+%% ... AND A PARAMETER THAT THE SPECIALIZATION'S LIST LEAVES IS ITS DEFAULT, where no parameter of the function deduces it (1.6.214): `template <> int f<int>()'
+%% of `template <class T, class U = T> int f()' was the body of f<int, char> too, with no word
+cpp_fspec_rest(TPs, NA, B) :- \+ ( nth1(I, TPs, tparam(_, P, D)), I > NA, atom(P), D \== none, memberchk(P-V, B), catch(( cpp_subst(D, B, D1), cpp_type_or_value(D1, E) ), _, fail), \+ cpp_fspec_arg_same(E, V),
+    \+ ( '$cpp_tmpl'(_, TPs, I0), cpp_fn_item(I0, function(_, _, _, _, Ps, _, _)), cpp_term_mentions(Ps, P) ) ).
 cpp_fspec_args_([], _, _).
 cpp_fspec_args_([A|As], [P|Ps], B) :- memberchk(P-V, B), cpp_fspec_arg_same(A, V), cpp_fspec_args_(As, Ps, B).
 cpp_fspec_arg_same(A, V) :- ( cpp_targ_value(A, AV) -> true ; AV = A ), ( AV == V -> true ; cpp_fspec_same(AV, V) ), !.

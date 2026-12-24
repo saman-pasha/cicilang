@@ -648,9 +648,15 @@ cpp_instantiate_class_(N, Args, Name) :-
     ;   \+ \+ ( cpp_spend(instance(Name)), cpp_full_args(TPs, B, FullArgs), cpp_instance_note(Name, inst(N, FullArgs)),
                 Self = N-base([], [typedef(Name)]),                                                                % the injected class name: inside its body, `vector' is this instance
                 ( '$cpp_nested_tmpl'(_, Short, N), Short \== N -> Selves = [Self, Short-base([], [typedef(Name)])] ; Selves = [Self] ),   % ... and a MEMBER class template's SHORT name too (0.112): `friend bool operator==(const iterator_t<_Base> &, const __sentinel &)' inside take_while_view's `__sentinel<_Const>' named `V.S' to nobody, and the friend reached the lowering as typedef('__sentinel')
-                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
-                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
+                (   cpp_pick_spec(N, FullArgs, SB, SItem0), cpp_template_defined(SItem0) -> cpp_ctor_usings(SItem0, SB, SItem), append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
+                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_ctor_usings(Item, B, Item2), cpp_subst(Item2, B1, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
                 ;   cpp_incomplete_instance(N, Name) ) ) ).
+%% `using B::B;' OVER A PARAMETER NAMES THE BASE'S CONSTRUCTORS WHATEVER THE PARAMETER IS ([class.qual]/2.2, [namespace.udecl]/3; 1.6.214): `template <class
+%% B> struct Der : B { using B::B; };' inherits those of the instance's base; the last name stood for a member `B' of it, and `Der<Bs> d(21);' had
+%% no constructor
+cpp_ctor_usings(declare(L, base(Q, [class(K, N, Bs, Ms0)])), B, declare(L, base(Q, [class(K, N, Bs, Ms)]))) :- is_list(Ms0), member(using(_, name(scoped([P], P))), Ms0), memberchk(P-_, B), !,
+    findall(M, ( member(M0, Ms0), ( M0 = using(L1, name(scoped([P1], P2))), P1 == P2, memberchk(P1-_, B) -> M = using(L1, name(scoped([P1], '$inherit'))) ; M = M0 ) ), Ms).
+cpp_ctor_usings(I, _, I).
 %% A FREE RESERVED NAME IS NO TEMPLATE ARGUMENT (0.136): `_Rep', `_Tp' -- an underscore and a capital, a name only the
 %% implementation writes ([lex.name]/3) -- that no table holds is a library template's own parameter met outside its
 %% template, never a type. Instantiated, `duration<_Rep, _Period>' (the chrono formatter's walk) made ratio's
@@ -1067,7 +1073,7 @@ cpp_full_args([tparam(_, P, _)|TPs], B, As) :- memberchk(P-A, B), ( cpp_pack_lis
 %% the specialization whose pattern matches, the most specialized of those that do (X is more specialized than Y when
 %% X's pattern, taken as arguments, matches Y's)
 cpp_pick_spec(N, Args, SB, Item) :-
-    findall(m(TPs, Pat1, It), ( '$cpp_spec'(N, TPs, Pat, It), cpp_spec_pattern(N, Pat, Args, Pat1) ), Cands), Cands \== [],
+    findall(m(TPs, Pat1, It), ( '$cpp_spec'(N, TPs, Pat, It), cpp_spec_pattern(N, Pat, Args, TPs, Pat1) ), Cands), Cands \== [],
     findall(m(TPs, Pat, It, B), ( member(m(TPs, Pat, It), Cands), cpp_match_pattern(Pat, Args, TPs, [], B),
                                   catch(cpp_constraints_hold(N, TPs, B), error(not_lowered(_), _), fail) ), Ms00), Ms00 \== [],   % A CONSTRAINED PARTIAL SPECIALIZATION is a candidate only where its constraints hold ([temp.spec.partial.match]; 0.109): libc++'s `indirectly_readable_traits<_Ip> requires is_array_v<_Ip>' took every iterator, its value_type the iterator itself
     cpp_by_constraints(Ms00, Ms0),   % ... and of two with one pattern the MORE CONSTRAINED is tried first ([temp.constr.order], by the count of its conjuncts)
@@ -1084,14 +1090,23 @@ cpp_pick_spec(N, Args, SB, Item) :-
 %% length never matched and `__is_trivially_equality_comparable_v<int, int>' was FALSE for everything, which sent
 %% `std::find' to the overload guarded by its negation, whose body calls __find again: a stack overflow on
 %% `std::find(v.begin(), v.end(), 5)'.
-cpp_spec_pattern(N, Pat, Args, Pat1) :-
+cpp_spec_pattern(N, Pat, Args, STPs, Pat1) :-
     length(Pat, LP), length(Args, LA),
     (   LP >= LA -> Pat1 = Pat
     ;   K is LA - LP,
         cpp_template(N, TPs0, _), cpp_plain_tparams(TPs0, TPs), length(TPs, LT), LT >= LA,
-        cpp_nth_tail(LP, TPs, Rest), cpp_default_args(K, Rest, Extra)
+        cpp_nth_tail(LP, TPs, Rest), cpp_default_args(K, Rest, Extra0), cpp_spec_extra(Extra0, Rest, TPs, Pat, STPs, Extra)
     ->  append(Pat, Extra, Pat1)
     ;   Pat1 = Pat ).
+%% ... EACH DEFAULT OVER THE PATTERN'S OWN ARGUMENTS (1.6.214; [temp.param]/14, [temp.class.spec]): `template <class T, class U = T, int N = sizeof(T)> struct
+%% A' specialized `template <> struct A<char>' is A<char, char, 1>, and `template <class T> struct A<T *>' A<T *, T *, sizeof(T *)>; the defaults stood in
+%% the primary's words, so no such specialization was ever chosen, with no word. A value over the specialization's own parameters waits for them
+cpp_spec_extra(Ds, _, _, _, _, Ds) :- \+ ( member(D, Ds), compound(D) ), !.
+cpp_spec_extra(Ds, Rest, TPs, Pat, STPs, Es) :- findall(P-A, ( nth1(I, TPs, tparam(_, P, _)), atom(P), nth1(I, Pat, A) ), B), cpp_spec_extra_(Ds, Rest, B, STPs, Es).
+cpp_spec_extra_([], _, _, _, []).
+cpp_spec_extra_([D|Ds], [tparam(_, P, _)|Rest], B, STPs, [E|Es]) :- cpp_subst(D, B, D1),
+    ( \+ ( member(tparam(_, S, _), STPs), atom(S), cpp_term_mentions(D1, S) ), catch(cpp_type_or_value(D1, E0), error(not_lowered(_), _), fail) -> E = E0 ; E = D1 ),
+    ( atom(P) -> B1 = [P-E|B] ; B1 = B ), cpp_spec_extra_(Ds, Rest, B1, STPs, Es).
 cpp_plain_tparams([], []).
 cpp_plain_tparams([requires(_)|Ts], Us) :- !, cpp_plain_tparams(Ts, Us).
 cpp_plain_tparams([ttp(_, _)|Ts], Us) :- !, cpp_plain_tparams(Ts, Us).

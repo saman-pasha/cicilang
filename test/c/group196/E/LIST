@@ -356,3 +356,10 @@ memberenum|r|memberenum3.cpp|
 nestedbody|r|nestedbody1.cpp|
 nestedbody|r|nestedbody2.cpp|
 namesnet|r|namesnet1.cpp|
+tmplnet|r|tmplnet1.cpp|
+classnet|r|classnet1.cpp|
+inhctor|r|inhctor1.cpp|
+inhctor|r|inhctor2.cpp|
+specdflt|r|specdflt1.cpp|
+fnconst|r|fnconst1.cpp|
+livesnet|r|livesnet2.cpp|
