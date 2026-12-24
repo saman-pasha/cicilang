@@ -4703,15 +4703,16 @@ ccl_drop_elems(T, X, L, K, [for(L, decl(base([], [long]), [var(I, base([], [long
 ccl_global_inits(declaration(L, Sto, Base, Ds0), I) :- memberchk(Sto, [none, static]), ccl_inst_any, !,
     forall(member(var(_, T, _), Ds0), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))),
     ccl_lit_vars(Ds0, Ds1), ccl_of_vars(Ds1, Ds2),
-    (   ccl_lang(cpp) -> ccl_itmp_moved(Ds2, Ds), I = declaration(L, Sto, Base, Ds)
-    ;   ccl_global_makes(Ds2, L, Ds, Fs), ( Fs == [] -> I = declaration(L, Sto, Base, Ds) ; I = '$splice'([declaration(L, Sto, Base, Ds)|Fs]) ) ).
+    (   ccl_lang(cpp), \+ ccl_thread_base(Base) -> ccl_itmp_moved(Ds2, Ds), I = declaration(L, Sto, Base, Ds)
+    ;   ccl_global_makes(Ds2, Base, L, Ds, Fs), ( Fs == [] -> I = declaration(L, Sto, Base, Ds) ; I = '$splice'([declaration(L, Sto, Base, Ds)|Fs]) ) ).
 ccl_global_inits(I, I).
-ccl_global_makes([], _, [], []).
-ccl_global_makes([V|Vs], L, [var(N, T, none)|Ws], [F|Fs]) :- V = var(N, T, _), ccl_dynamic_var(V), !,
-    ccl_dynamic_stores(V, L, Ss), atom_concat('__ccl_ginit_', N, FN), ccl_autodrop_fn(L, [], block(Ss), B),
-    F = function(L, static, base([gnu_init(ctor, 65535)], [void]), FN, [], false, B),
-    ccl_global_makes(Vs, L, Ws, Fs).
-ccl_global_makes([X|Vs], L, [X|Ws], Fs) :- ccl_global_makes(Vs, L, Ws, Fs).
+ccl_global_makes([], _, _, [], []).
+ccl_global_makes([V|Vs], Base, L, [var(N, T, none)|Ws], [F|Fs]) :- V = var(N, T, _), ccl_dynamic_var(V), !,
+    ccl_dynamic_stores(V, L, Ss), ( ccl_thread_base(Base) -> P = '$ccl_tinit_', Q = [] ; P = '__ccl_ginit_', Q = [gnu_init(ctor, 65535)] ), atom_concat(P, N, FN), ccl_autodrop_fn(L, [], block(Ss), B),
+    F = function(L, static, base(Q, [void]), FN, [], false, B),   % a thread's object is made where its thread first names it (library(ccl_ir)'s ir_tls_first/4)
+    ccl_global_makes(Vs, Base, L, Ws, Fs).
+ccl_global_makes([X|Vs], Base, L, [X|Ws], Fs) :- ccl_global_makes(Vs, Base, L, Ws, Fs).
+ccl_thread_base(base(Q, _)) :- memberchk(thread_local, Q).
 %% an object of static storage whose initializer calls what makes an instance: C has no such initializer
 ccl_dynamic_var(var(N, T, I)) :- atom(N), I \== none, ccl_holds_inst(T), ccl_range_sub(X, I), nonvar(X), X = call(id(F), _), atom(F), ccl_inst_named_fn(F), !.
 ccl_inst_named_fn(F) :- nb_current('$ccl_instances', Is), member(inst(_, _, IT, _), Is), ccl_inst_type_name(IT, N), member(W, ['_of', '_from']), atom_concat(N, W, P), sub_atom(F, 0, _, _, P), !.
@@ -4732,7 +4733,10 @@ ccl_static_once(declaration(L, static, Base, Ds0), '$splice'(Is)) :- \+ ccl_lang
 ccl_static_once(I, I).
 ccl_static_each([], _, _, []).
 ccl_static_each([V|Vs], L, Base, Is) :-
-    (   ccl_dynamic_var(V)
+    (   ccl_dynamic_var(V), ccl_thread_base(Base)   % a thread's, once in each thread (1.6.214)
+    ->  V = var(N, T, _), ccl_dynamic_stores(V, L, Ss), ccl_gensym('$once', O), Int = base([thread_local], [int]),
+        Is = [declaration(L, static, Base, [var(N, T, none)]), declaration(L, static, Int, [var(O, Int, none)]), if(L, not(id(O)), block([expr(L, assign('=', id(O), int(1)))|Ss]), none)|Is1]
+    ;   ccl_dynamic_var(V)
     ->  V = var(N, T, _), ccl_dynamic_stores(V, L, Ss), ccl_gensym('$once', O), ccl_gensym('$once', Z), Int = base([], [int]), P = addr(id(O)),
         Is = [declaration(L, static, Base, [var(N, T, none)]), declaration(L, static, Int, [var(O, Int, none)]),
               while(L, bin('!=', call(id('__atomic_load_n'), [P, int(2)]), int(2)),
@@ -4756,7 +4760,7 @@ ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     (   ccl_inst_any_drop, ccl_autodrop_vars(Ds, L, Ds1, Fs), Fs \== []
     ->  ( Ds1 = [_] -> Is = [declaration(L, Sto, Base, Ds1)|Fs] ; ccl_autodrop_split(Ds1, Fs, L, Sto, Base, Is) ), I = '$splice'(Is)
     ;   Ds \== Ds0, I = declaration(L, Sto, Base, Ds) ), !.
-ccl_autodrop_decl(declaration(_, Sto, _, Ds), _) :- Sto == static, ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
+ccl_autodrop_decl(declaration(_, Sto, Base, Ds), _) :- once(( Sto == static ; ccl_thread_base(Base) )), ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
 ccl_autodrop_decl(I, I).
 %% A DECLARATION OF SEVERAL OBJECTS IS ONE A DECLARATOR (1.6.144): each declarator stands in a declaration of its own,
 %% and its object's drop right after it, so that the next declarator's initializer runs where that object's drop is
@@ -8214,7 +8218,7 @@ ccl_range_inst(L, Decl, R0, plan(Pre, Is, C, St, D)) :- ccl_inst_any, ( ccl_lit_
     nb_getval('$ccl_instances', Insts), member(inst(M, _, IT, _), Insts), ccl_inst_type_name(IT, N1), N1 == N, !, ccl_strip_quals(IT, T),
     (   ccl_iop_lvalue(R) -> Pre0 = [], O = R
     ;   ccl_gensym('$rg', G), ccl_note_item(declaration(L, none, T, [var(G, T, R)])), ccl_autodrop_decl(declaration(L, none, T, [var(G, T, R)]), GD), Pre0 = [GD], O = id(G) ),
-    ccl_gensym('$rp', P), PT = ptr([], T), PD = declaration(L, none, T, [var(P, PT, addr(O))]), ccl_note_item(PD), append(Pre0, [PD], Pre),
+    ccl_gensym('$rp', P), PT = ptr([], T), ccl_note_item(declaration(L, none, T, [var(P, PT, addr(O))])), Au = base([], [auto]), PD = declaration(L, none, Au, [var(P, ptr([], Au), addr(O))]), append(Pre0, [PD], Pre),   % `auto *', since a parameter `const vector<int> &' and a const member function's member are const
     ccl_gensym('$ri', I), ccl_size_type(ST), ccl_note_item(declaration(L, none, ST, [var(I, ST, int(0))])),
     (   memberchk(M, [vector, array, deque, span, basic_string, basic_string_view])
     ->  ccl_inst_call(len, id(P), [], LE), Is = decl(ST, [var(I, ST, int(0))]), C = bin('<', id(I), LE), St = preinc(id(I)), ccl_iop_index(deref(id(P)), id(I), E), Es = [E]
@@ -8235,7 +8239,7 @@ ccl_range_elem(L, X, DT, E0, D) :- ccl_type_of(E0, ET0), ccl_strip_quals(ET0, ET
     (   ( DT = ref(_, _) ; DT = rref(_, _) ), ccl_iop_lvalue(E0) -> ( DT = ref(_, base(_, [auto])) -> T = ref([], ET) ; DT = rref(_, base(_, [auto])) -> T = ref([], ET) ; T = DT ), E = E0
     ;   ( DT = ref(_, DT1) -> true ; DT = rref(_, DT1) -> true ; DT1 = DT ), ( DT1 = base(_, [auto]) -> T = ET ; T = DT1 ),
         ( ccl_iop_inst(E0, EN), ccl_iop_inst_type(T, TN), TN == EN, ccl_autodrop_type(T, _), ccl_iop_lvalue(E0), ccl_inst_call(clone, E0, [], CE) -> E = CE ; ccl_of_vars([var(X, T, E0)], [var(_, _, E)]) ) ),
-    ( T = ref(_, B0) -> true ; B0 = T ), ccl_base_of(B0, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0), ( T = ref(_, _) -> D = D0 ; ccl_autodrop_decl(D0, D) ).
+    ( T = ref(_, B0) -> true ; B0 = T ), ccl_base_of(B0, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0), ( T = ref(_, _), DT = ref(_, base(_, [auto])) -> D = declaration(L, none, base([], [auto]), [var(X, DT, E)]) ; T = ref(_, _) -> D = D0 ; ccl_autodrop_decl(D0, D) ).
 ccl_range_inst_stmt(L, plan(Pre, Is, C, St, Ds), S, block(Is1)) :- append(Ds, [S], Body), append(Pre, [for(L, Is, C, St, block(Body))], Is1).
 ccl_range_expr(R) --> ccl_peek(p, '{'), !, ccl_initializer(R).
 ccl_range_expr(R) --> ccl_expr(R).
@@ -8665,6 +8669,7 @@ ccl_iop_arg(A, P, Op, N, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) 
     ;   X = A ).
 ccl_iop_step_word('++').   ccl_iop_step_word('--').
 ccl_iop_lvalue(compound_lit(T, _)) :- !, \+ ccl_lang(cpp), \+ catch(ccl_autodrop_type(T, _), _, fail).   % C's compound literal is an lvalue, C++'s a temporary (1.6.214; [expr.type.conv]): `p == (pair<double, long>){1, 2}' was refused as C++ in the words of the reader's own `&'
+ccl_iop_lvalue(scoped(_, N)) :- !, atom(N), \+ catch(ccl_enum_value(N, _), _, fail).   % a namespace's or a class's object, `push(n::v, 4)' (1.6.214; [expr.prim.id.qual]/3): it was copied into a temporary, whose push the object never saw, and refused
 ccl_iop_lvalue(A) :- functor(A, F, K), memberchk(F/K, [id/1, member/2, arrow/2, index/2, deref/1, '$itmp'/2, '$mv'/1]).
 ccl_iop_fail(Parts) :- atomic_list_concat(Parts, M), ccl_here(F, L), throw(error(macro_error(M, here(F, L)), _)).
 %% a form of the program that the reader refuses by name, at the line that it reached (0.290): printed as it is, with no
@@ -8741,7 +8746,7 @@ ccl_unary_('__real__', id, real_part(E)) --> ccl_id('__real__'), !, ccl_cast_exp
 ccl_unary_('__imag__', id, imag_part(E)) --> ccl_id('__imag__'), !, ccl_cast_expr(E).
 ccl_unary_(new, kw, E) --> ccl_cpp, !, ccl_kw(new), ccl_new_expr(E).
 ccl_unary_('::', p, global(E)) --> ccl_cpp, ccl_p('::'), ( ccl_kw(new), !, ccl_new_expr(E) ; ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { E = delete(X) } ) ), !.   % `::new', `::delete': marked, since only the global allocation and deallocation functions are looked up for them ([expr.new]/12, [expr.delete]/9; 0.202)
-ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { ccl_delete_inst(X, E) } ).
+ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X), ccl_deleted_drop(X) } ; ccl_cast_expr(X), { ccl_delete_inst(X, E) } ).
 ccl_unary_(co_await, kw, co_await(E)) --> ccl_cpp, !, ccl_kw(co_await), ccl_cast_expr(E).                  % C++20 coroutines: read, refused later
 ccl_unary_(noexcept, kw, noexcept_expr(E)) --> ccl_cpp, !, ccl_kw(noexcept), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.   % noexcept(e): a bool
 ccl_unary_(alignof, kw, A) --> ccl_cpp, !, ccl_line(L), ccl_comma_here(S0), ccl_kw(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }.
@@ -8791,15 +8796,16 @@ ccl_new_node(Ps, N0, E) :- ccl_new_inst(N0, N), ( Ps == [] -> E = N ; E = new_at
 %% A NEW-EXPRESSION OF AN INSTANCE'S TYPE, OR OF A DATA-ONLY STRUCT THAT HOLDS ONE (1.6.214): `new vector<int>' is the empty
 %% object, `new T()''s zero, as a declared one is born; one of a value is made of it as a declaration's is, `new string("abc")',
 %% `new vector<int>{1, 2}'. `delete p' drops the object before it gives the storage back (ccl_delete_inst/2): it was `owner
-%% leaked: 'p->data''. An array of them has no count for a delete[] to ask, and is refused by the name of what has
+%% leaked: 'p->data''. An array of them is the desugaring's (cpp_new_dropped/6), its braced items made as a declaration's are
 ccl_new_inst(new_default(T), new(T, [])) :- ccl_lang(cpp), ccl_inst_any, ccl_holds_inst(T), !.
 ccl_new_inst(new(T, As), new(T, [V])) :- As \== [], ccl_new_holds(T), ccl_iop_inst_type(T, N), ccl_ctor_value(T, N, As, V), !.
 ccl_new_inst(new_brace(T, As), new(T, [V])) :- As \== [], ccl_new_holds(T), ccl_iop_inst_type(T, _), findall(item([], A), member(A, As), Is), ccl_of_init(T, init(Is), V), V \= init(_), !.
-ccl_new_inst(new_array(T, _), _) :- ccl_new_holds(T), ccl_autodrop_type(T, _), !, ccl_new_array_refused(T).
-ccl_new_inst(new_array_init(T, _, _), _) :- ccl_new_holds(T), ccl_autodrop_type(T, _), !, ccl_new_array_refused(T).
+ccl_new_inst(new_array(T, N), new_array_init(T, N, [])) :- ccl_lang(cpp), ccl_inst_any, ccl_holds_inst(T), !, ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _)).   % each element is born zero, `new (p) vector<int>[2]' among them, and a struct's drop is made here
+ccl_new_inst(new_array_init(T, N, As), new_array_init(T, N, Vs)) :- As \== [], ccl_new_holds(T), findall(item([], A), member(A, As), Is), ccl_of_init(arr(N, T), init(Is), init(Js)), !, findall(V, member(item(_, V), Js), Vs).
 ccl_new_inst(N, N).
 ccl_new_holds(T) :- ccl_lang(cpp), ccl_inst_any, ccl_holds_inst(T), ( ccl_iop_inst_type(T, _) -> true ; ccl_sdrop_key(T, _, _, _) ), !.
-ccl_new_array_refused(T) :- ccl_lit_word(T, W), ccl_iop_fail(['an array of ', W, ' is no new-expression''s, whose delete[] would drop none of its objects: a vector of them drops each']).
+%% a struct's drop that `delete[]' runs is made where the reader meets it
+ccl_deleted_drop(X) :- ( ccl_inst_any, catch(ccl_iop_type_of(X, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, PT)), _, fail), ccl_drop_elems(PT, id('__ccl_g'), 0, 1, _) -> true ; true ).
 ccl_delete_inst(X, E) :- ccl_inst_any, catch(ccl_iop_type_of(X, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, PT)), _, fail), ccl_autodrop_type(PT, D), !,
     (   ccl_iop_lvalue(X), \+ ccl_range_effects(X) -> E = stmt_expr(block([if(0, X, expr(0, call(id(D), [X])), none), expr(0, delete(X))]))
     ;   ccl_iop_fail(['delete over an object that owns names its pointer: declare it first']) ).

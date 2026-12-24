@@ -826,7 +826,12 @@ ck_slot_elem(X, Y, int(0)) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, 
 %% array's one state. No fields of a class that destroys them, of a type that has a drop or beside an own array
 ck_local_slots(N, T, St0, St) :- ck_slot_keys_of(N, T, Ks), Ks \== [], !, ck_states(Ks, array, Ps), ck_declare_all(St0, Ps, St), forall(member(K, Ks), ( ck_note_array(K), ck_note_local_slot(K) )).
 ck_local_slots(_, _, St, St).
-ck_slot_keys_of(N, T, Ks) :- atom(N), ( ck_is_static(N), ck_dropped_elem(T) -> true ; ck_slot_type(T) ), ( ck_is_static(N) -> ck_static_slot_keys(N, T, Ks0), Ks0 \== [N], Ks = Ks0 ; nb_current('$ck_fn', F), ck_aslots_of(F, Ns, _), memberchk(N, Ns), ck_static_slot_keys(N, T, Ks0), findall(K, ( member(K, Ks0), sub_atom(K, _, _, _, '[]') ), Ks) ).
+ck_slot_keys_of(N, T, Ks) :- atom(N), ( ck_is_static(N), ck_static_ended(T) -> true ; ck_slot_type(T) ), ( ck_is_static(N) -> ck_static_slot_keys(N, T, Ks0), Ks0 \== [N], Ks = Ks0 ; nb_current('$ck_fn', F), ck_aslots_of(F, Ns, _), memberchk(N, Ns), ck_static_slot_keys(N, T, Ks0), findall(K, ( member(K, Ks0), sub_atom(K, _, _, _, '[]') ), Ks) ).
+%% ... A STATIC LOCAL OF A TYPE WHOSE DROP OR DESTRUCTOR FREES ITS FIELDS HAS ITS SLOTS TOO ([basic.stc.static]/1; 1.6.214): `static bag b;' over a class
+%% that holds a vector, or an own pointer that its destructor frees, was `owner live where a call may throw, and no defer frees it' at the
+%% registration of its destructor: no exit of the function ends the object, and no road of it owns the fields
+ck_static_ended(T) :- ck_dropped_elem(T), !.
+ck_static_ended(T) :- catch(ccl_resolve_type(T, T1), _, fail), ck_fields_destroyed(T1).
 ck_slot_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) ; T1 = base(_, [struct(_, _)]) ), !, ck_owner_in_type(T1), \+ ck_own_array_in(T1), \+ ck_fields_destroyed(T1).
 %% an own field in an element of an array that the type holds by value
 ck_slots_in(T) :- catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) -> true ; T1 = base(_, [struct(_, _)]), ccl_members_of(T1, Ms), member(member(MT, _, _), Ms), ck_owner_in_type(MT), \+ ck_own_type(MT), ck_slots_in(MT) ), !.
@@ -1080,17 +1085,13 @@ ck_static_replaced(_, St, St).
 ck_type_rules(N, T, Form) :-
     ck_bounds_ok(T, N, Form), ck_release_known(T, N, Form),
     ccl_resolve_type(T, T1),
-    ck_no_dropped_array(N, T1),
     (   T1 = ptr(_, PT) -> ck_array_struct_ok(PT, N, Form)
     ;   T1 = base(_, [struct(_, _)]) -> ( ck_has_own_array(T1) -> ck_fail(own_array_by_value, N, Form) ; true )
     ;   true ).
 %% AN ARRAY OF OBJECTS THAT HAVE A DROP (0.262): a block's automatic one is dropped element by element, the last first,
 %% where its scope ends (1.6.137; library(ccl_syntax)'s ccl_autodrop_vars/4), and a struct's array member by the struct's
-%% drop; a static local's, an array's or one object's, after `main' (1.6.214, library(ccl_ir)'s ir_sdrops_note/3). A thread's
-%% has no drop, as its thread's end runs none: refused by name
-ck_no_dropped_array(N, T) :- ck_is_static(N), ck_dropped_elem(T), catch(ir_tls(T), _, fail), !,
-    nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(thread_local_object_with_a_drop), where(Fn, line(L)))).
-ck_no_dropped_array(_, _).
+%% drop; a static local's, an array's or one object's, after `main' (1.6.214, library(ccl_ir)'s ir_sdrops_note/3); a thread's, where
+%% its thread ends (1.6.214, ir_tls_first/4)
 ck_dropped_elem(T) :- ck_type_drop(T, _), !.
 ck_dropped_elem(T) :- catch(ccl_resolve_type(T, R), _, fail), R = arr(_, ET), ck_dropped_elem(ET).
 %% the drop of a type, as the program's symbol table has it: <tag>_drop, its one parameter a dying pointer (0.262); a
