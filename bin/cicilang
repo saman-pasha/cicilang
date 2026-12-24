@@ -167,6 +167,8 @@ while [ $# -gt 0 ]; do
     -fsyntax-only) opts="$opts syntax_only," ;;
     -E) opts="$opts preprocess," ;;
     -P) ;;   # no line markers in -E's text: it holds none (1.6.126: it was `unknown argument')
+    -H) opts="$opts hier," ;;   # the headers that a run enters, each with its depth (1.6.214, dr_hier/2)
+    -dD) opts="$opts defs," ;; -dI) opts="$opts incs," ;;   # with -E: the #define and #undef lines, and the #include lines, in the text (1.6.214, pp_dd/5)
     -dM) opts="$opts dump_macros," ;;   # with -E: the macros defined at the file's end, a #define a line, as clang's (1.6.126: it was `unknown argument')
     # MAKE'S RULE OF EACH FILE (1.6.183; clang's -M family, ccl_driver's dr_deps_text/5): -M and -MM write it where -E writes its
     # text, -MD and -MMD write a file beside the build; -MM and -MMD leave out the system's headers. Each was `unknown argument'
@@ -440,8 +442,8 @@ case "$store" in --embed*) mkdir -p "${KB%/*}"; kb_lock "$KB"; kb_prepare "$KB" 
 res=$("$C" $store query "use_module(library(cicilang)), ccl_drive($inputs, $opts)" 2>&1)
 # one pass over the answer: diagnostics on stderr, as clang; `cicilang: ...' and `unit(...)' lines on stdout
 case "$opts" in
-  *preprocess*) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
-  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: |^error: |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
+  *preprocess*) printf '%s\n' "$res" | awk 'sub(/^cicilang: H /, "") { print > "/dev/stderr"; next } /: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
+  *) printf '%s\n' "$res" | awk 'sub(/^cicilang: H /, "") { print > "/dev/stderr"; next } /: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: |^error: |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
 esac
 # THE VERDICT IS THE DRIVER'S OWN LINE (0.302): a line that ends with it, and no line of cocolog's ERROR report, whose
 # trace lists the goals that were left to run -- `write('cicilang: ok')' among them, so an error raised past the inputs

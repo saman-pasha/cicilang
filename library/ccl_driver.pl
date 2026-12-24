@@ -773,7 +773,7 @@ dr_c(F, Options, _, Objs, Objs) :- memberchk(preprocess, Options), !,           
     dr_say(['preprocess ', F]), nb_setval('$dr_expansions', []), dr_wunknown_say, dr_ignored_say,   % no expansion to note under an error of the run (1.6.24)
     (   dr_catch(dr_preprocess(F, Options), E, (dr_report(F, E), fail)) -> true ; true ).   % -E's file kept to its error's words, whose `<built-in>:1' asks it (1.6.180)
 dr_c(F, Options, Flags, Objs, Objs1) :-
-    dr_say(['read ', F]), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
+    dr_say(['read ', F]), dr_hier(F, Options), nb_setval('$dr_expansions', []), dr_macro_trace(F, Options), nb_getval('$dr_werrors', WE0), dr_wunknown_say, dr_ignored_say,   % the -W flags that name no group, at each input's start (1.6.120), and a CPU flag that the target ignores (1.6.164)
     nb_setval('$ccl_scope_ends', []), ( ( memberchk(debug, Options) ; memberchk(debug(lines), Options) ) -> nb_setval('$ccl_scope_ends_for', F) ; nb_setval('$ccl_scope_ends_for', none) ),   % -g: the read records where each scope closes (0.139)
     nb_setval('$ccl_top_missing', none), nb_setval('$ccl_macro_file', no),
     ccl_rc_begin, ( ( nb_current('$ccl_why', yes) ; memberchk(ast, Options) ) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
@@ -915,16 +915,17 @@ dr_macro_trace(F, Options) :-
 %% the file through the preprocessor standalone -- its includes pulled in, every macro
 %% expanded -- spelled back as text (ccl_pp_spell/2): to -o FILE, else the answer itself
 dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alternative tokens as written (0.228, pp_norm_toks/2)
-    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []),
+    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []), ( memberchk(hier, Options) -> dr_hier_begin ; true ),
     ( memberchk(deps(_, print), Options) -> dr_deps_begin(F, Options) ; nb_setval('$pp_deps', none) ),   % -M and -MM: the files that the run reads (1.6.183)
-    (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), dr_deps_end(_), dr_pp_thrown(F, E) ))
-    ->  nb_setval('$pp_spelled_out', no)
-    ;   nb_setval('$pp_spelled_out', no), dr_deps_end(_), fail ),
-    dr_deps_end(Deps),
+    findall(D, ( member(D, [defs, incs]), memberchk(D, Options) ), DDs), nb_setval('$pp_dd', DDs),   % -dD and -dI (1.6.214, pp_dd/5)
+    (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), dr_pp_thrown(F, E) ))
+    ->  nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', [])
+    ;   nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), fail ),
+    dr_deps_end(Deps), ( memberchk(hier, Options) -> dr_hier_say ; true ),
     nb_getval('$pp_e_fatal', Stop),   % an #include that found no file: the text, then its error (1.6.180, pp_e_stop/1)
     (   memberchk(deps(K, print), Options) -> dr_deps_text(F, K, Deps, Options, Codes)   % -M and -MM: make's rule of the file, not its text (1.6.183)
     ;   memberchk(dump_macros, Options) -> catch(pp_dump_macros(Codes), _, Codes = [])   % -dM: the macros at the file's end (1.6.126)
-    ;   ccl_pp_spell(Tokens, Codes) ),
+    ;   ccl_pp_spell(Tokens, Codes1), ( memberchk(defs, DDs) -> pp_dd_predef(Codes0), append(Codes0, Codes1, Codes) ; Codes = Codes1 ) ),
     ( memberchk(deps(_, print), Options) -> nb_setval('$pp_warnings', []) ; catch(pp_cmdline_warns, _, true), nb_getval('$pp_e_chains', ECs), nb_setval('$dr_inc_chains', ECs), nb_setval('$dr_e_lead', last(F)), dr_pp_warnings, nb_setval('$dr_e_lead', none) ),   % -E's #warning and pragma messages, as clang's -E says them, and -M's none (1.6.184)
     (   memberchk(deps(_, print), Options), memberchk(dep_file(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )   % ... to -MF's file
     ;   memberchk(out(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )
@@ -967,6 +968,13 @@ dr_deps_pass(F, Options, Deps) :-
     dr_deps_end(Deps), nb_getval('$pp_e_fatal', Stop),
     nb_setval('$pp_spelled_out', no), nb_setval('$pp_e_top', T0), nb_setval('$pp_e_fatal', none), nb_setval('$pp_warnings', W0),
     var(E), Stop == none.
+%% -H (1.6.214; clang's HeaderIncludeGen): each header that the file's run enters, on the standard error, its depth in dots before its name
+%% as the lookup made it, `.. ./inc/c.h', the includer's `.' written; a header that a guard or `#pragma once' keeps out is not entered, and
+%% -include's files say none. The run is -E's, before the build, so that the list stands before the build's words. It was refused by name
+dr_hier(F, Options) :- memberchk(hier, Options), !, dr_hier_begin, ( dr_deps_pass(F, Options, _) -> true ; true ), dr_hier_say.
+dr_hier(_, _).
+dr_hier_begin :- nb_setval('$pp_hier', []), nb_setval('$pp_hier_name', none), nb_setval('$pp_hier_names', []).
+dr_hier_say :- ( nb_current('$pp_hier', Hs0), is_list(Hs0) -> reverse(Hs0, Hs) ; Hs = [] ), nb_setval('$pp_hier', none), forall(member(D-N, Hs), ( write('cicilang: H '), forall(between(1, D, _), write('.')), write(' '), write(N), nl )).
 dr_deps_file(_, Options, DF) :- memberchk(dep_file(DF), Options), !.
 dr_deps_file(_, Options, DF) :- memberchk(out(O), Options), !, dr_deps_ext(O, d, DF).
 dr_deps_file(F, _, DF) :- file_base_name(F, B), dr_deps_ext(B, '', S), atom_concat(S, '.d', DF).

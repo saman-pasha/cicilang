@@ -418,18 +418,20 @@ pp_predef_cands(Ps) :- findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _,
     findall(N, ( nb_current('$ccl_cpu_flags', Fl), member(F, Fl), pp_cpu_flag_line(F, N, _) ), Fn),
     ( pp_fflag_macros(FMs) -> findall(N, member(N-_, FMs), FN) ; FN = [] ),   % ... and the -f flags' (1.6.214)
     append([Ps0, Cn, An, Fn, FN], Ps).
-pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !,
-    ( C = codes(Cs0) -> pp_dump_body(Cs0, Cs) ; Cs = [] ),
+pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !, ( C = codes(Cs) -> true ; Cs = [] ), pp_dump_text(N, Ps, Cs, L).
+pp_dump_text(N, Ps, Cs0, L) :- pp_dump_body(Cs0, Cs),
     atom_codes(N, NC), ( is_list(Ps) -> pp_dump_params(Ps, PC0), append([0'(|PC0], [0')], PC) ; PC = [] ),
     append([32|Cs], [10], Tail), append(["#define ", NC, PC, Tail], L).   % a space after the name where the body is empty too, as clang writes it
 pp_dump_params([], []).
 pp_dump_params([P], Cs) :- !, pp_dump_param(P, Cs).
 pp_dump_params([P|Ps], Cs) :- pp_dump_param(P, C1), pp_dump_params(Ps, C2), append(C1, [0',|C2], Cs).
 pp_dump_param(P, Cs) :- ( P == va('__VA_ARGS__') -> Cs = "..." ; P = va(N) -> atom_codes(N, C0), append(C0, "...", Cs) ; atom(P) -> atom_codes(P, Cs) ; is_list(P) -> Cs = P ; format(codes(Cs), '~w', [P]) ).
-%% a body's text: its white space runs one space each, none at its ends
+%% a body's text: its white space runs one space each, none at its ends, and a literal's own as written (1.6.214: `"s  t"' lost a blank)
 pp_dump_body(Cs0, Cs) :- pp_dump_ws(Cs0, start, Cs1), ( append(Cs2, [32], Cs1) -> Cs = Cs2 ; Cs = Cs1 ).
 pp_dump_ws([], _, []).
-pp_dump_ws([C|Cs], S, Out) :- ( memberchk(C, [32, 9, 10, 13]) -> ( S == text -> Out = [32|Out1], pp_dump_ws(Cs, space, Out1) ; pp_dump_ws(Cs, S, Out) ) ; Out = [C|Out1], pp_dump_ws(Cs, text, Out1) ).
+pp_dump_ws([C|Cs], S, Out) :- memberchk(C, [32, 9, 10, 13]), !, ( S = after(_) -> Out = [32|Out1], pp_dump_ws(Cs, space, Out1) ; pp_dump_ws(Cs, S, Out) ).
+pp_dump_ws([Q|Cs], S, [Q|Out]) :- ( Q =:= 0'" ; Q =:= 0'', \+ ( S = after(D), D >= 0'0, D =< 0'9 ) ), pp_mt_quoted(Cs, Q, Ls, Rs), !, append(Ls, Out1, Out), pp_dump_ws(Rs, after(Q), Out1).   % a digit's `'' is its separator
+pp_dump_ws([C|Cs], _, [C|Out]) :- pp_dump_ws(Cs, after(C), Out).
 pp_set_macro(N, Ps, Cs) :- nb_getval('$pp_gen', G), pp_key(N, K), nb_setval(K, mac(G, Ps, codes(Cs), none)).
 pp_undefine(N) :- nb_getval('$pp_gen', G), pp_key(N, K), nb_setval(K, undef(G)).
 %% a name's macro: this run's, or, in the user's file, one of its headers'
@@ -748,8 +750,8 @@ pp_guard_warn(P) :- ( pp_says(_), ( nb_current('$pp_hg_said', Ps) -> true ; Ps =
     -> last(Lines, line(EL, _)), atomic_list_concat(['\'', D, '\' is defined here; did you mean \'', G, '\'?'], NT),
        pp_warn_note(P, GL, ['\'', G, '\' is used as a header guard here, followed by #define of a different macro'], ' [-Wheader-guard]', at(EL, note(P, DL, NT)))
     ;   true ).
-pp_guard_head(Ls0, G, GL, D, DL, Ls) :- pp_guard_next(Ls0, GL, W, R, Ls1), ( W == ifndef -> pp_ws(R, R1), pp_word(R1, Gc, _), Gc \== [], atom_codes(G, Gc) ; W == if, pp_lex_body(R, Ts), pp_ndef_cond(Ts, G) ),
-    pp_guard_next(Ls1, DL, define, R2, Ls), pp_ws(R2, R3), pp_word(R3, Dc, _), Dc \== [], atom_codes(D, Dc).
+pp_guard_head(Ls0, G, GL, D, DL, Ls) :- pp_guard_open(Ls0, G, GL, Ls1), pp_guard_next(Ls1, DL, define, R2, Ls), pp_ws(R2, R3), pp_word(R3, Dc, _), Dc \== [], atom_codes(D, Dc).
+pp_guard_open(Ls0, G, GL, Ls) :- pp_guard_next(Ls0, GL, W, R, Ls), ( W == ifndef -> pp_ws(R, R1), pp_word(R1, Gc, _), Gc \== [], atom_codes(G, Gc) ; W == if, pp_lex_body(R, Ts), pp_ndef_cond(Ts, G) ).
 pp_guard_next([line(L, A)|Ls0], N, W, R, Ls) :- ( pp_directive_line(A, B) -> pp_ws(B, B1), pp_word(B1, Wc, R), atom_codes(W, Wc), N = L, Ls = Ls0 ; pp_blank_line(A), pp_guard_next(Ls0, N, W, R, Ls) ).
 pp_blank_line(A) :- atom(A), atom_codes(A, Cs), pp_ws(Cs, []).
 pp_guard_rest([line(_, A)|Ls], D) :- ( pp_directive_line(A, B) -> pp_ws(B, B1), pp_word(B1, Wc, _), atom_codes(W, Wc),
@@ -1033,7 +1035,7 @@ pp_include_file(Path, Out0, Out) :-
     (   Depth > 120 -> Out0 = Out
     ;   pp_guarded(Path) -> Out0 = Out
     ;   St \== [], catch(ccl_reading(Path), _, fail) -> pp_own_text(Path), Out0 = Out   % a header that the reader has open: its directives alone (1.6.189, below)
-    ;   ( St \== [], \+ catch(ccl_own_header(Path), _, fail) -> nb_setval('$pp_scratch', none) ; true ), nb_setval('$pp_stack', [Path|St]), pp_out_key(K), atom_concat('$pp_of:', K, KF), nb_setval(KF, Path),
+    ;   ( nb_current('$pp_hier', Hr), is_list(Hr), nb_getval('$pp_hier_name', HN), HN \== none -> nb_setval('$pp_hier', [Depth-HN|Hr]) ; true ), ( St \== [], \+ catch(ccl_own_header(Path), _, fail) -> nb_setval('$pp_scratch', none) ; true ), nb_setval('$pp_stack', [Path|St]), pp_out_key(K), atom_concat('$pp_of:', K, KF), nb_setval(KF, Path),
         ( pp_mt_on -> nb_getval('$pp_mt_line', IL), pp_mt_note(enter(IL, Path)) ; true ),
         ( nb_current('$pp_conds', C0) -> true ; C0 = [] ), nb_setval('$pp_conds', []),   % the file's open conditionals, its own (1.6.85, pp_cond_open/1)
         \+ \+ ( pp_source(Path, Lines), pp_run(Lines, OutF, []), pp_cond_end, nb_setval(K, OutF), pp_note_guard(Path, Lines) ),   % EACH FILE IN A SCOPE THAT BACKTRACKS (below)
@@ -1054,17 +1056,13 @@ pp_include_file(Path, Out0, Out) :-
 %% its output survives, copied once into a global under a fresh key; the stream carries pp_out(K) where the file's
 %% tokens go, and pp_finish splices them in. The macro table, the guards, the file list are globals and survive alike.
 pp_out_key(K) :- nb_getval('$pp_outs', N), N1 is N + 1, nb_setval('$pp_outs', N1), atom_concat('$pp_out:', N1, K).
-pp_guarded(Path) :- atom_concat('$pp_guard:', Path, K), nb_current(K, G), G \== none, pp_defined(G).
-pp_note_guard(Path, Lines) :-
-    atom_concat('$pp_guard:', Path, K),
-    (   nb_current(K, _) -> true
-    ;   Lines = [line(_, First)|_], pp_directive_line(First, B), pp_ws(B, B1), pp_word(B1, W, R), atom_codes(ifndef, W),
-        pp_ws(R, R1), pp_word(R1, GW, _), GW \== [], atom_codes(G, GW), pp_defined(G),
-        pp_last(Lines, line(_, Last)), pp_directive_line(Last, LB), pp_ws(LB, LB1), pp_word(LB1, LW, _), atom_codes(endif, LW)
-    ->  nb_setval(K, G)
-    ;   nb_setval(K, none) ).
-pp_last([X], X) :- !.
-pp_last([_|Xs], X) :- pp_last(Xs, X).
+pp_guarded(Path) :- pp_guard_key(Path, K), nb_current(K, G), G \== none, pp_defined(G).
+%% ... THE GUARD IS FOUND PAST THE COMMENTS AND THE BLANK LINES AROUND IT (1.6.214; clang's MultipleIncludeOpt): the file's first line that
+%% holds something is `#ifndef X', `#if !defined X' or `#if !defined(X)', its #endif is the last, and no #else stands at its depth. A file's
+%% text ends in a newline, an empty line after the #endif, so that no guard was found at all: each was run again, its text all skipped,
+%% which -H showed and which <stdio.h> paid seven times over <bits/types.h>
+pp_guard_key(Path, K) :- pp_once_key(Path, A), atom_concat('$pp_guard:', A, K).
+pp_note_guard(Path, Lines) :- pp_guard_key(Path, K), ( nb_current(K, _) -> true ; pp_guard_open(Lines, G, _, Ls), pp_guard_rest(Ls, 1) -> nb_setval(K, G) ; nb_setval(K, none) ).
 pp_current_file(F) :- nb_getval('$pp_stack', [F|_]), !.
 pp_current_file(none).
 pp_run([], Out, Out).
@@ -1597,11 +1595,11 @@ pp_dir_poison(D, Rest, L) :- nb_current('$pp_poison', Pz), Pz \== [], memberchk(
     catch(pp_lex_body(Rest, Ts), _, fail), member(tok(K, N, _), Ts), memberchk(K, [id, kw]), memberchk(N, Pz), pp_poison_use(L), !.
 pp_dir_poison(_, _, _).
 pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_define_fault(Rest, Ws), !, pp_define_refuse(Ws, L), pp_pass(Body, L, Out0, Out).   % a macro whose text is none's is not defined (1.6.196)
-pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_define_warn(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_define_warn(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_dd(define, Rest, L, Out0, Out1), pp_pass(Body, L, Out1, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_name_fault(Rest, Ws), !, pp_dir_refuse(L, Ws), pp_pass(Body, L, Out0, Out).
-pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_pass(Body, L, Out0, Out).
-pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, plain, Body, L, Out0, Out).
-pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_include(Rest, next, Body, L, Out0, Out).
+pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_dd(undef, Rest, L, Out0, Out1), pp_pass(Body, L, Out1, Out).
+pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_dd(include, Rest, L, Out0, Out1), pp_do_include(Rest, plain, Body, L, Out1, Out).
+pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_dd(include_next, Rest, L, Out0, Out1), pp_do_include(Rest, next, Body, L, Out1, Out).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
 pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( pp_eval(Ts, L) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
@@ -2267,6 +2265,19 @@ pp_pack_item(Cs, A, Rest) :- pp_word(Cs, W, Rest), W \== [], atom_codes(A, W).
 pp_pack_digits([C|Cs], [C|Ds], Rest) :- C >= 0'0, C =< 0'9, !, pp_pack_digits(Cs, Ds, Rest).
 pp_pack_digits(Cs, [], Cs).
 %% in the user's file a directive is kept as the token the reader has always read
+%% -E's -dD AND -dI (1.6.214; clang's PrintPPOutputPPCallbacks): the #define and #undef lines of the file and of its headers stand in the text at
+%% their places, a macro's as -dM writes it, and under -dI each #include with clang's comment; they were refused by name
+pp_dd(W, Rest, L, [tok(pragma, line(A), L)|Out], Out) :- nb_current('$pp_dd', Fs), is_list(Fs), pp_dd_line(W, Rest, Fs, Cs), !, atom_codes(A, Cs).
+pp_dd(_, _, _, Out, Out).
+pp_dd_line(define, Rest, Fs, Cs) :- !, memberchk(defs, Fs), pp_ws(Rest, R1), pp_word(R1, W, _), W \== [], atom_codes(N, W), pp_dump_line(N, Cs0), append(Cs, [10], Cs0).
+pp_dd_line(undef, Rest, Fs, Cs) :- !, memberchk(defs, Fs), pp_ws(Rest, R1), pp_word(R1, W, _), W \== [], append("#undef ", W, Cs).
+pp_dd_line(I, Rest, Fs, Cs) :- memberchk(incs, Fs), pp_ws(Rest, R1), ( pp_inc_name(R1, S) -> true ; pp_computed_codes(R1, R2), pp_inc_name(R2, S) ), ( S = system(N) -> Q = '<', E = '>' ; S = local(N), Q = '"', E = '"' ),
+    atomic_list_concat(['#', I, ' ', Q, N, E, ' /* clang -E -dI */'], A), atom_codes(A, Cs).
+%% ... the predefined macros ahead of the text, in the order of clang's <built-in> buffer (ccl_predef_rank/3), then the command line's -D's
+%% and -U's in theirs
+pp_dd_predef(Codes) :- pp_arch(A), pp_predef_cands(Ps0), sort(Ps0, Ps), ( catch(ensure_loaded(library(ccl_predeforder)), _, fail) -> true ; true ),
+    findall(R-L, ( member(N, Ps), atom(N), N \== '__FLT_EVAL_METHOD__', catch(pp_predef_macro(N, Qs, B), _, fail), ( catch(ccl_predef_rank(A, N, R0), _, fail) -> R = R0 ; R = 100000 ), pp_dump_text(N, Qs, B, L) ), RLs0), keysort(RLs0, RLs),
+    findall(L, ( member(_-L, RLs) ; nb_current('$pp_cmdline_ops', Os), member(op(_, N, K), Os), ( K = define(def(Qs, B)) -> pp_dump_text(N, Qs, B, L) ; atom_codes(N, NC), append(["#undef ", NC, "\n"], L) ) ), Ls), append(Ls, Codes).
 pp_pass(Body, L, Out0, Out) :- ( nb_getval('$pp_top', yes) -> atom_codes(Text, [35|Body]), Out0 = [tok(pp, Text, L)|Out] ; Out0 = Out ).
 %% #cocolog ... #end in the user's file: the raw lines between, one token
 pp_cocolog_block(Ls, L, Ls1, [tok(cocolog, Text, L)|Out], Out) :-
@@ -2375,7 +2386,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
     ( pp_angle_beside(Spec1, From, L, N0) -> Spec = local(N0), Cmp = yes ; Spec = Spec1, Cmp = Cmp0 ),   % ... and one that only the file's own directory holds, after its error (1.6.187)
     ( nb_getval('$pp_top', yes), pp_spec_system(Spec) -> pp_ftm_at_include(Spec) ; true ),   % the program's configuration at each system #include (0.214, 0.215)
     (   ccl_resolve_include(Spec, From, Path)
-    ->  pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)
+    ->  pp_hier_note(Spec0, Spec, From, L, Path), pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)
         ( nb_current('$pp_deps', DD), DD \== none -> pp_dep_path(Spec0, Spec, From, Path, DP), pp_dep_note(DP) ; true ),   % the files of -M and its kin (1.6.183)
         (   sub_atom(Path, _, 3, 0, '.pl') -> pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]
         ;   nb_getval('$pp_top', yes), pp_top_inner -> pp_splice_include(Path, L, Out0, Out)   % inside an item: its file's text in place (0.310)
@@ -2433,6 +2444,16 @@ pp_dep_slashes(P, P).
 %% ccl_angle_local/3) by its absolute path
 pp_dep_path(system(N), local(_), From, _, DP) :- ccl_resolve_include(system(N), From, DP), !.
 pp_dep_path(_, _, _, P, P).
+%% ... AND FOR -H (1.6.214, dr_hier/2): the name of a header as its lookup made it, `./b.h' beside the file `a.c' and `sub/b.h' beside
+%% `sub/a.c', the includer's own such name before it; none for -include's file and for what it includes, as clang says none of them
+pp_hier_note(Spec0, Spec, From, L, Path) :- nb_current('$pp_hier', Hs), is_list(Hs), !, nb_getval('$pp_hier_names', Ns),
+    (   memberchk(From-FN, Ns) -> true ; FN = From ),
+    (   ( FN == none ; L == 0 ) -> N = none
+    ;   pp_spec_name(Spec0, W), file_directory_name(From, D0), atomic_list_concat([D0, '/', W], P1), Spec0 \= system(_), Spec0 \= next(_), catch(absolute_file_name(P1, A), _, fail), catch(absolute_file_name(Path, A), _, fail)
+    ->  file_directory_name(FN, D), atomic_list_concat([D, '/', W], N)
+    ;   pp_dep_path(Spec0, Spec, From, Path, N) ),
+    nb_setval('$pp_hier_name', N), nb_setval('$pp_hier_names', [Path-N|Ns]).
+pp_hier_note(_, _, _, _, _).
 %% ... AND -MG (clang's -MG, with -M or -MM alone): a file that no directory holds is named as the directive writes it, a file that
 %% the build makes, and the run goes on with no word
 pp_dep_missing(Spec) :- nb_current('$pp_dep_gen', yes), nb_current('$pp_deps', D0), D0 \== none, pp_spec_name(Spec, N),
@@ -4173,6 +4194,7 @@ ccl_pp_spell_tok(pragma, pack(As), Out, Rest) :- !, atomic_list_concat(As, ', ',
 ccl_pp_spell_tok(pragma, msg(K, M), Out, Rest) :- !, atom_codes(M, Cs), pp_msg_escape(Cs, Es), atom_codes(E, Es),   % a message's pragma, as clang's printer (1.6.184)
     ( K == message -> atomic_list_concat(['#pragma message("', E, '")'], P) ; atomic_list_concat(['#pragma GCC warning "', E, '"'], P) ), atom_codes(P, PCs), append(PCs, Rest, Out).
 ccl_pp_spell_tok(pragma, raw(A), Out, Rest) :- !, atom_concat('#pragma ', A, P), atom_codes(P, Cs), append(Cs, Rest, Out).   % another pragma's line (1.6.184)
+ccl_pp_spell_tok(pragma, line(A), Out, Rest) :- !, atom_codes(A, Cs), append(Cs, Rest, Out).   % -dD's and -dI's (1.6.214, pp_dd/5)
 ccl_pp_spell_tok(pragma, weak(N), Out, Rest) :- !, atom_concat('#pragma weak ', N, P), atom_codes(P, Cs), append(Cs, Rest, Out).
 ccl_pp_spell_tok(pragma, weak(N, Tg), Out, Rest) :- !, atomic_list_concat(['#pragma weak ', N, ' = ', Tg], P), atom_codes(P, Cs), append(Cs, Rest, Out).   % ... and its alias (1.6.88)   % GCC's #pragma weak (1.6.84)
 ccl_pp_spell_tok(cocolog, A, Out, Rest) :- !, atom_codes('#cocolog', H), atom_codes(A, Cs), atom_codes('#end', E), append(H, [10|Cs], O1), append(O1, [10|E], O2), append(O2, Rest, Out).
