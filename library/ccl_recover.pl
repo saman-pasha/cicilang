@@ -457,7 +457,7 @@ ccl_rc_parse_(Ts0, G) :- nb_getval('$ccl_soft', Es0), length(Es0, N0), nb_setval
 ccl_rc_takes(error(refusal(_, here(_, _)), _)).
 ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
 %% ... C++'s item that holds items, whose own fault ends the read as before: clang's parser goes on inside it
-ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), ( memberchk(W, [namespace, export, module, import]) -> true ; W == extern, Ts = [tok(str, _, _), tok(p, '{', _)|_] -> true ; W == inline, Ts = [tok(_, namespace, _)|_] ), !.
+ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), ( W == namespace -> \+ Ts = [_, tok(p, '=', _)|_] ; memberchk(W, [export, module, import]) -> true ; W == extern, Ts = [tok(str, _, _), tok(p, '{', _)|_] -> true ; W == inline, Ts = [tok(_, namespace, _)|_] ), !.
 %% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
 %% ... A NUMBER THAT IS NO CONSTANT WHERE A NAME IS WANTED, `int 3x;' (1.6.214; C17 6.4.8): clang's parser asks a number's own words where it reads its value alone, so the stop's
 %% words stand, `expected identifier or '('', and the number's go; `invalid suffix 'x' on integer constant' was said, and the declaration was taken
@@ -753,8 +753,7 @@ ccl_rc_at(M, [_, T|R], Pre, Ts) :- M == 'expected \'}\'', reverse(Pre, Rs), ccl_
     ;   St = [T0|_], \+ ccl_rc_declares(St), ccl_rc_block([T|R], K, R1), ccl_rc_to_semi(R1, [tok(p, ';', L)|R2]), ( T0 = tok(kw, return, _) -> S = [tok(id, '__builtin_unreachable', L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|R2] ; S = [tok(p, ';', L)|R2] ), append(P0, S, Ts) ), !.
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'}\'', ccl_rc_to_brace([T|R], R1), !, append(Pre, [V|R1], Ts).   % ... and one of two values, which goes on at its `}'
 ccl_rc_at(M, [tok(kw, catch, L)|R], Pre, Ts) :- M == 'expected \'(\'', !, append(Pre, [tok(kw, catch, L), tok(p, '(', L), tok(p, '...', L), tok(p, ')', L)|R], Ts), ccl_rc_past_at(R).   % `catch { }', whose block clang reads
-ccl_rc_at(M, [T|R], Pre, Ts) :- M == 'expected namespace name', !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_past_semi([T|R], R1), append(Pre1, R1, Ts), ccl_rc_past_at(R1).   % (1.6.214)
-ccl_rc_at(M, [_|R], Pre, Ts) :- atom(M), ( sub_atom(M, 0, _, _, 'expected \'(\' after \'') -> true ; sub_atom(M, 0, _, _, 'expected \'<\' after \'') ), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).   % `if n > 2 ...;', a statement that is none
+ccl_rc_at(M, [_|R], Pre, Ts) :- atom(M), sub_atom(M, 0, _, _, 'expected \'(\' after \''), !, ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts).   % `if n > 2 ...;', a statement that is none
 ccl_rc_at(M, [_|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, St), St = [tok(kw, W, L)|_], memberchk(W, [if, while, switch]), !, ccl_rc_to_semi(R, R1), append(Pre1, [tok(p, ';', L)|R2], Ts), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ).
 %% an expression that is missing: an enumerator's, whose name stands with the value after the last; an initializer's is left out with
 %% its `=', a statement's with the statement up to its `;'

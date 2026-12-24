@@ -6,4 +6,5 @@ int (*fp)(q);
 struct s { int (*m)(w); };
 typedef int T; int foo5(T); int foo6(T x); int foo7(T, g1);
 int foo8(a, b) int a, b; { return a + b; }
+void h2(int a) { int foo9(a); foo9(1); }
 int last(void) { return u1; }

@@ -608,3 +608,4 @@ unusedwide|w|unusedwide1.c|
 unusedwide|w|unusedwide2.cpp|
 semiclose|w|semiclose3.c|
 semiclose|w|semiclose4.cpp|
+stopmore|w|stopmore4.cpp|-ferror-limit=0

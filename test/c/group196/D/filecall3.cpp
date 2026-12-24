@@ -11,4 +11,5 @@ int main() {
   if (g1) foo(2);
   return 0;
 }
+bar(-1);
 int last() { return u1; }
