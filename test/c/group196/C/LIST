@@ -520,7 +520,7 @@ clsenum|r|clsenum2.cpp|
 clsenum|r|clsenum3.cpp|
 clsenum|r|clsenum4.cpp|
 gonenote|w|gonenote4.cpp|
-defhid|r|defhid1.cpp|
+defhid|l|defhid1.cpp|
 constaddr|r|constaddr3.cpp|
 nestsib|r|nestsib1.cpp|
 nestsib|w|nestsib2.cpp|
@@ -555,3 +555,9 @@ oolconst|r|oolconst1.cpp|-std=c++20
 oolconst|w|oolconst2.cpp|-std=c++20
 dmitemp|w|dmitemp1.cpp|-std=c++20
 dmitemp|w|dmitemp2.cpp|
+ctadpack|r|ctadpack1.cpp|
+ctadpack|w|ctadpack2.cpp|
+elemval|r|elemval1.cpp|-std=c++20
+tortcpp|r|tortcpp26.cpp|-std=c++20
+friendwait|r|friendwait2.cpp|
+logicenum|w|logicenum1.cpp|

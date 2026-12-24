@@ -1349,6 +1349,6 @@ cpp_ambig_assign(_, _, G) :- call(G).
 %% ... and the refusals that carry them
 cpp_refuse_nofn(F, _) :- atom(F), catch('$cpp_tmpl'(F, _, _), _, fail), \+ catch('$cpp_lib'(F), _, fail), !, cpp_refuse_prog(no_matching_call(F)).   % a set with a template: its notes are the recovery's, which knows both kinds (1.6.214, cpp_rc_cands/3)
 cpp_refuse_nofn(F, As) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W), cpp_refuse_prog(W).
-cpp_refuse_nomember(C, M, As) :- cpp_member_notes(C, M, As, Ns), cpp_noted(no_matching_member(M), Ns, W), cpp_refuse_prog(W).
+cpp_refuse_nomember(C, M, As, Obj) :- cpp_member_notes(C, M, As, Ns), ( Obj == no -> W0 = no_matching_call(M) ; W0 = no_matching_member(M) ), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).   % a static one's set named with its class, no object at hand (1.6.214)
 cpp_refuse_noctor(C, As, _) :- As = [A], nb_current('$cpp_noctor_how', copy(C, T, A1)), A1 == A, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_stmt(W).   % a global's `= E' (1.6.196): it had a direct initialization's words, `no matching constructor for initialization of 'A''
 cpp_refuse_noctor(C, As, N) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, N), Ns, W), cpp_refuse_stmt(W).

@@ -11521,6 +11521,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   not an integral constant expression` in every version. A template's member, whose definition clang++ takes for no constant before its instance, is taken. The lists' topic `oolconst`. (1.6.214)
 - A TEMPORARY MADE MEMBER BY MEMBER HAS NO EFFECT BUT ITS OWN ([expr.const]; 1.6.214; `cpp_eval_inert/1`): `V{1}.cmp(V{2}).v` over a class with a default member initializer and a result of class
   type was no constant. The lists' topic `dmitemp`. (1.6.214)
+- A PACK'S PARAMETER DEDUCES NOTHING FROM A BRACED LIST ([temp.deduct.call]/1; 1.6.214; `cpp_pack_takes_list/2` in `cpp_ctad_guide_args/6`): `P p{I{1, 5}, I{2}};` over `template <class... J> P(J...) ->
+  P<sizeof...(J)>;` was a P<1>, the whole list taken for the pack's one argument, an object of one element with no word, in every version. The lists' topic `ctadpack`. (1.6.214)
+- ONE VALUE OF THE ELEMENTS' CLASS IS AN ARRAY MEMBER'S FIRST ELEMENT ([dcl.init.aggr]/15; 1.6.214; `cpp_elem_value/2` in `cpp_agg_inits/6`): `P<1> p{I{0}};` over `struct P { I code[N]; }` was
+  read as the array's own value, `not lowered yet: member_not_constructed('I',1)`. The lists' topic `elemval`. (1.6.214)
+- A NESTED CLASS THAT WAITS FOR ITS HOLDER IS WALKED IN THE HOLDER'S WORDS (1.6.214; `cpp_nested_walk_later/0`, `cpp_nested_class/5`): `struct Holder { struct In : Eq<In> { ... } in; };` made an Eq of an In that is no
+  class beside the right one, whose friend found nothing. The lists' topic `friendwait`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`
   was refused as a write of the outer closure's n. A write of a capture by copy has clang++'s words, `cannot assign to a variable captured by copy in a non-mutable lambda`, of a member or an
   element of one `read-only variable is not assignable`; and one whose value a generic lambda's own parameter gives is the instance's to say (`cpp_lambda_dep_writes/5`), none where nothing
