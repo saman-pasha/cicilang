@@ -26574,7 +26574,8 @@ in the first topic (The ccllib gate).
   initializer at file scope and a static local's in the list's order, each item to its element, its member or its
   designator (`ir_gitems/3`), and asks `ir_int_ptr_check/4`, a local's test, of each: `int *p = 4;`, `int *p = &c;` of a
   char, `int n = "abc";`, `double e = &d;` and `struct V g = {1, 2, 3};` whose first member is a pointer built with no
-  word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted. An address in an
+  word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted (it is
+  made of its list now, 1.6.214, `constglobal.c`). An address in an
   integer of fewer bits is `initializer element is not a compile-time constant` too, as clang says both; an address in
   an integer that holds it, `long a = (long) &x;`, is a constant, `ptrtoint` (`ir_gconst/3`). Fixtures:
   `test/c/group196/E/ginit1.c` to `ginit11.c`, `vecglobal1.c`, `vecglobal2.c`.
