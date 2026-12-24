@@ -295,3 +295,18 @@ bsd|l|bsd1.c|--target=x86_64-unknown-freebsd14
 bsd|l|bsd1.c|--target=aarch64-unknown-freebsd14.1 -O2
 bsd|l|bsd2.c|--target=x86_64-unknown-netbsd10
 bsd|l|bsd3.cpp|--target=x86_64-unknown-freebsd14
+wcxx|w|wcxx41.cpp|-Wall -Wextra
+blocks|r|blockscpp8.cpp|-fblocks
+wcxx|w|wcxx42.cpp|-Wall -Wextra
+wcxx|w|wcxx43.cpp|-Wall -Wextra
+wmore|w|wdepcopy1.cpp|-Wextra
+wmore|w|wdepcopy1.cpp|-Wdeprecated-copy-with-dtor
+wmore|w|wdepcopy2.cpp|-Wextra
+wsign|w|wsign4.cpp|-Wall -Wextra
+basename|w|basename1.cpp|
+wsign|w|wsign5.c|-Wextra
+wsign|w|wsign6.cpp|-Wextra
+wvlapp|w|wvlapp1.cpp|-Wall
+wvlapp|w|wvlapp1.cpp|-Wvla
+wvlapp|w|wvlapp1.cpp|
+wvlapp|w|wvlapp2.cpp|-Wall

@@ -2703,8 +2703,8 @@ dr_diag(F, cannot_infer(N, E), here(_, L)) :- !, dr_error(F, L, ['cannot infer t
 dr_diag(F, pp_fatal(M), here(H, L)) :- !, ( H == '<built-in>' -> F1 = H ; F1 = F ), dr_fatal(F1, L, [M]), dr_fw_missing_note_m(F, L, M).   % ... -include's and -imacros's at <built-in> (1.6.178)                      % -E's #include that finds no file (1.6.24)
 dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]), dr_fw_missing_note_m(H, L, M) ; dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M) ).   % ... and an own header's, at the header's line (1.6.170)
 dr_diag(F, pp_error(M), here(_, L)) :- !, dr_error(F, L, [M]).                      % the file's own #error, its text; an #embed of nothing
-dr_diag(F, static_assert_failed(T), here(_, L)) :- nb_current('$dr_assert_notes', As), member(a(L, T, Rq, Nt), As), !, ( T == '' -> Tx = '' ; atom_concat(': ', T, Tx) ), dr_error(F, L, ['static assertion failed due to requirement ''', Rq, '''', Tx]), ( Nt == none -> true ; dr_note_line(F, L, ['expression evaluates to ''', Nt, '''']) ).   % (1.6.196, dr_assert_note/3)
-dr_diag(F, static_assert_failed(T), here(_, L)) :- !, ( T == '' -> dr_error(F, L, ['static assertion failed']) ; dr_error(F, L, ['static assertion failed: ', T]) ).
+dr_diag(F, static_assert_failed(T), here(_, L)) :- nb_current('$dr_assert_notes', As), member(a(L, T, Rq, Nt), As), !, ( T == '' -> Tx = '' ; T == '$empty' -> Tx = ': ' ; atom_concat(': ', T, Tx) ), dr_error(F, L, ['static assertion failed due to requirement ''', Rq, '''', Tx]), ( Nt == none -> true ; dr_note_line(F, L, ['expression evaluates to ''', Nt, '''']) ).   % (1.6.196, dr_assert_note/3)
+dr_diag(F, static_assert_failed(T), here(_, L)) :- !, ( T == '' -> dr_error(F, L, ['static assertion failed']) ; T == '$empty' -> dr_error(F, L, ['static assertion failed: ']) ; dr_error(F, L, ['static assertion failed: ', T]) ).
 dr_diag(F, list_literal(M), here(_, L)) :- !, dr_error(F, L, [M]).   % a list or map literal refused at its read (0.263)
 dr_diag(F, static_assert_unfolded(Ns), here(X, L)) :- !, dr_diag(F, static_assert_unfolded, here(X, L)), ( dr_ref_noted('static assertion expression is not an integral constant expression', L) -> true ; dr_eval_notes(Ns, F) ).   % ... with clang++'s notes of the evaluation (1.6.196)
 dr_diag(F, static_assert_unfolded, here(_, L)) :- !, dr_error(F, L, ['static assertion expression is not an integral constant expression']), dr_refusal_notes('static assertion expression is not an integral constant expression', F, L).   % a condition that does not fold, in clang's words (0.257)
@@ -2784,8 +2784,6 @@ dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- a
 dr_diag(F, not_lowered(lvalue_cast), where(_, line(L))) :- !, dr_error(F, L, ['assignment to cast is illegal, lvalue casts are not supported']).   % C: a cast as the left operand (1.6.22), clang's own words for it
 dr_diag(F, not_lowered(W0), where(_, line(L))) :- ( W0 = member_ambiguous_types(N, Xs) ; W0 = member_ambiguous_objects(N, X0, _), Xs = [X0] ), !, dr_value_text(W0, Ps), dr_error(F, L, Ps),
     forall(member(X, Xs), ( catch(dr_member_line(F, X, N, PL), _, fail) -> dr_note_line(F, PL, ['member found by ambiguous name lookup']) ; true )).
-dr_diag(F, not_lowered(access(A, C, N)), where(_, line(L))) :- atom(A), dr_value_text(access(A, C, N), Ps), !, dr_error(F, L, Ps), ( atom(N), catch(dr_decl_class(C, N, D), _, fail) -> true ; D = C ), ( D \== C, catch(( dr_base_spec(F, C, D, BL, BI), dr_member_line(F, D, N, ML) ), _, fail) -> atomic_list_concat(['constrained by ', BI, A, ' inheritance here'], W), dr_note_line(F, BL, [W]), dr_note_line(F, ML, ['member is declared here'])   % a base's name that the inheritance bars
-    ; catch(dr_member_spec(F, D, N, A, PL, Im), _, fail) -> atomic_list_concat([Im, 'declared ', A, ' here'], W), dr_note_line(F, PL, [W]) ; true ).   % ... with where it is declared so (1.6.214, dr_member_spec/6)
 dr_diag(F, not_lowered(W0), where(_, line(L))) :- ( W0 = base_barred(Acc, _, _, X, Y) ; W0 = base_down_barred(Acc, _, _, X, Y) ), !, dr_value_text(W0, Ps), dr_error(F, L, Ps), ( catch(dr_base_spec(F, X, Y, PL, Im), _, fail) -> atomic_list_concat([Im, 'declared ', Acc, ' here'], W), dr_note_line(F, PL, [W]) ; true ).
 dr_diag(F, not_lowered(with_notes(W, Ns)), Where) :- !, ( member(n(P9, ['passing argument to parameter'|_]), Ns) -> true ; member(n(P9, ['passing argument to parameter here']), Ns) -> true ; P9 = none ), nb_setval('$dr_wr_place', P9), dr_diag(F, not_lowered(W), Where), nb_setval('$dr_wr_place', none), ( Where = where(_, line(L)) -> true ; L = 0 ), ( dr_ref_text(W, M), L \== 0, dr_ref_noted(M, L) -> true ; ( catch(dr_wr_notes(Ns, F, L, Ns1), _, fail) -> true ; Ns1 = Ns ), dr_eval_notes(Ns1, F) ).   % an error's own notes, n(Line, Words) each (1.6.196)
 dr_diag(F, not_lowered(nonliteral_type(A)), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable cannot have non-literal type ''', A, '''']).   % 1.6.196, cpp_literal_fault/3
@@ -2956,6 +2954,10 @@ dr_call_text(verbose_trap_arg(string), ['argument to __builtin_verbose_trap must
 dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must not contain $']).
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
+dr_value_text(using_conflict, ['declaration conflicts with target of using declaration already in scope']).   % (1.6.196, cpp_math_target/3)
+dr_value_text(tls_target, ['thread-local storage is not supported for the current target']).   % (1.6.196, ir_tls_target/1)
+dr_value_text(static_local(N, K, C), ['static data member ''', N, ''' not allowed in local ', K, ' ''', C, '''']).   % (1.6.196)
+dr_value_text(static_unnamed(N, K), ['static data member ''', N, ''' not allowed in anonymous ', K]).
 dr_value_text(abstract_param(C), ['parameter type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % (1.6.78)
 dr_value_text(ret_only(_), ['functions that differ only in their return type cannot be overloaded']).
 %% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's
@@ -2971,6 +2973,7 @@ dr_value_text(override_hides, ['non-virtual member function marked ''override'' 
 dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
 dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).
+dr_value_text(part_ctor_access(K, A, C), [KT, S, ''' has ', A, ' constructor']) :- !, dr_class_spelled(C, S), ( K == base -> KT = 'base class ''' ; KT = 'field of type ''' ).   % 1.6.214
 dr_value_text(access(A, C, '$ctor'), ['calling a ', A, ' constructor of class ''', S, '''']) :- !, atom(A), dr_class_spelled(C, S).   % a constructor's and a destructor's own words, an operator by its spelling (1.6.102)
 dr_value_text(access(A, C, '$dtor'), ['variable of type ''', S, ''' has ', A, ' destructor']) :- !, atom(A), dr_class_spelled(C, S).
 dr_value_text(access(A, C, operator(Op)), ['''operator', Op, ''' is a ', A, ' member of ''', S, '''']) :- !, atom(A), atom(Op), dr_class_spelled(C, S).
@@ -2988,9 +2991,9 @@ dr_value_text(register_cpp17, ['ISO C++17 does not allow ''register'' storage cl
 dr_value_text(nonmember_quals(Q), ['non-member function cannot have ''', Q, ''' qualifier']).   % its ref-qualifier too (1.6.146)
 dr_value_text(no_member_type(T, _), ['type ''', S, ''' cannot be used prior to ''::'' because it has no members']) :- T = base(_, _), \+ T = base(_, [typedef(_)]), catch(ck_c_type_text(T, S), _, fail).   % `typename T::type' over a T that is no class (1.6.172)
 dr_value_text(template_without_body(initializer_list), ['cannot deduce type of initializer list because std::initializer_list was not found; include <initializer_list>']).   % (1.6.214)
-dr_value_text(ool_no_match(C, M), ['out-of-line definition of ''', M, ''' does not match any declaration in ''', S, '''']) :- dr_class_spelled(C, S).   % an explicit specialization's member (1.6.214)
 dr_value_text(explicit_not_instance(C, M), ['explicit instantiation refers to member function ''', S, '::', M, ''' that is not an instantiation']) :- dr_class_spelled(C, S).   % `template int S::plain(int);' over a member function of a class that is no template's (1.6.172)
 dr_value_text(explicit_names_none(F), ['explicit instantiation of ''', F, ''' does not refer to a function template, variable template, member function, member class, or static data member']).   % an explicit instantiation that no template's instance fits (1.6.148)
+dr_value_text(ctad_differs(S1, N1, S2, N2), ['template arguments deduced as ''', S1, ''' in declaration of ''', N1, ''' and deduced as ''', S2, ''' in declaration of ''', N2, '''']).   % 1.6.214, cpp_ctad_one/5
 dr_value_text(auto_differs(S1, N1, S2, N2), ['''auto'' deduced as ''', S1, ''' in declaration of ''', N1, ''' and deduced as ''', S2, ''' in declaration of ''', N2, '''']).   % the pointers of one auto at namespace scope (1.6.172, cpp_auto_ptrs_same/3)
 dr_value_text(auto_twice(H, R), ['''auto'' in return type deduced as ''', H, ''' here but deduced as ''', R, ''' in earlier return statement']).   % an auto result deduced twice (1.6.76)
 dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of type bool [-Wincrement-bool]']).   % a step of a bool (1.6.76)
@@ -3203,6 +3206,7 @@ dr_value_text(ctor_init_member(C, N), ['constructor for ''', S, ''' must explici
 dr_value_text(ctor_init_ref(C, N), ['constructor for ''', S, ''' must explicitly initialize the reference member ''', N, '''']) :- dr_class_spelled(C, S).
 dr_value_text(ctor_init_const(C, N), ['constructor for ''', S, ''' must explicitly initialize the const member ''', N, '''']) :- dr_class_spelled(C, S).
 dr_value_text(inherited_ctor_deleted(C, B), ['constructor inherited by ''', S, ''' from base class ''', SB, ''' is implicitly deleted']) :- dr_class_spelled(C, S), dr_class_spelled(B, SB).   % C++: an inherited constructor that a part deletes (1.6.65)
+dr_value_text(auto_misfit(N, T, W), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''', W, '''']).
 dr_value_text(void_auto(N, T), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''void''']).
 dr_value_text(switch_operand(A), ['statement requires expression of integer type (''', A, ''' invalid)']).
 dr_value_text(pointer_operand(indirection, A), ['indirection requires pointer operand (''', A, ''' invalid)']).
@@ -5170,7 +5174,7 @@ dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union]), dr_class_body_next(Rest), !.
 dr_note_place(in(C, L), F, L) :- dr_note_place(class(C), F, _).   % a line of a class that the file itself defines
-dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts).
+dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) -> true ; sub_atom(N, 0, _, _, 'op.'), memberchk(tok(_, operator, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
@@ -5197,11 +5201,7 @@ dr_eval_args([P|Ps], [A|As], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _)
 %% a base as its class's head writes it (1.6.214): with no scope that the class stands in itself, `struct n::RR -> R1 -> B'
 dr_base_spelled(X, Y, S) :- dr_class_spelled(Y, YS), dr_after_scope(YS, L), ( L \== YS, sub_atom(YS, 0, B, A, _), atom_length(L, A), !, sub_atom(YS, 0, B, _, Pre), dr_class_spelled(X, XS), sub_atom(XS, 0, _, _, Pre) -> S = L ; S = YS ).
 dr_after_scope(A, L) :- ( sub_atom(A, B0, 1, _, '<') -> true ; atom_length(A, B0) ), findall(B, ( sub_atom(A, B, 2, _, '::'), B < B0 ), Bs), ( last(Bs, BL) -> B1 is BL + 2, sub_atom(A, B1, _, 0, L) ; L = A ).
-%% WHY A CLASS HAS NO DEFAULT CONSTRUCTOR (1.6.214; Sema::ShouldDeleteSpecialMember), clang++'s notes of `call to implicitly-deleted default constructor of 'G'': the first base or
-%% field that deletes it, at the base's place or the field's -- `base class 'A' has no default constructor', `has a deleted default constructor' with what deletes that one in its turn,
-%% `has a deleted destructor', a const or a reference field that `would not be initialized' -- and where the class writes it `= default', that place first
-dr_gone_notes(implicit_default, F, S, Ns) :- !, dr_gone_class(S, C), ( atom(C), catch('$cpp_default_ctor'(C), _, fail), dr_defaulted_line(F, C, DL) -> Ns = [n(DL, ['explicitly defaulted function was implicitly deleted here'])|Ns1] ; Ns = Ns1 ), dr_gone_part(F, C, 'default constructor of \'', Ns1).
-%% ... of a copy and a copy assignment that a part deletes, or a move that the class declares; and of a deleted constructor and operator= called, where each is written deleted
+%% WHY A COPY AND A COPY ASSIGNMENT ARE DELETED (1.6.214; Sema::ShouldDeleteSpecialMember), the first base or field that deletes them or a move that the class declares; and of a deleted constructor and operator= called, where each is written deleted
 dr_gone_notes(implicit_copy, F, C, Ns) :- !, dr_copy_gone(F, C, copy, Ns).
 dr_gone_notes(implicit_assign, F, C, Ns) :- !, dr_copy_gone(F, C, assign, Ns).
 dr_gone_notes(ctor, F, C, [n(L, ['\'', S, '\' has been explicitly marked deleted here'])]) :- dr_class_body(F, C, _, N, R), findall(L0, dr_ctor_deleted_at(R, N, L0), [L]), dr_class_spelled(C, S).
@@ -5223,49 +5223,10 @@ dr_copy_why(F, C, K, Ns) :- dr_copy_words(K, _, CK), ( cpp_sdecl(C, CK, delete) 
 dr_special_line(F, C, K, L) :- dr_class_body(F, C, _, N, R), findall(L0-P, ( ( memberchk(K, [copy_ctor, move_ctor]) -> append(_, [tok(id, N, L0), tok(p, '(', _)|R1], R) ; append(_, [tok(kw, operator, L0), tok(p, '=', _), tok(p, '(', _)|R1], R) ), once(append(P, [tok(p, ')', _)|_], R1)) ), LPs), member(L-P1, LPs), dr_special_param(P1, K), !.
 dr_special_param(P, K) :- \+ memberchk(tok(p, ',', _), P), ( memberchk(K, [move_ctor, move_assign]) -> memberchk(tok(p, '&&', _), P) ; memberchk(tok(p, '&', _), P) ).
 dr_ctor_deleted_at(R, C, L) :- append(_, [tok(id, C, L), tok(p, '(', _)|R1], R), once(( append(H, [tok(p, '=', _), tok(kw, delete, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ) )).
-dr_gone_class(S, C) :- catch('$cpp_cls'(C, _), _, fail), atom(C), \+ catch('$cpp_lib'(C), _, fail), dr_class_spelled(C, S), !.
-dr_gone_class(S, struct(S, Ms)) :- atom(S), ccl_tag(S, Ms), is_list(Ms).
-dr_gone_part(F, C, Hd, [n(L, Nt)|Ns]) :-
-    (   C = struct(S, Ms) -> member(member(MT, N, _), Ms), atom(N), \+ memberchk(default_init(N, _), Ms), cpp_part_default_gone(MT, N, W), !
-    ;   cpp_default_gone(C, W), dr_class_spelled(C, S), cpp_class(C, cls(_, Data, _, _, _, _)), ( arg(1, W, N), member(member(MT, N, _), Data) -> true ; MT = none ) ),
-    ( C = struct(X, _) -> true ; X = C ), atomic_list_concat([Hd, S, '\' is implicitly deleted because '], H),
-    (   W = base(B) -> dr_base_spec(F, X, B, L, _), dr_class_spelled(B, BS), dr_gone_reason(F, B, R, Ns), Nt = [H, 'base class \'', BS, '\' ', R]
-    ;   dr_member_line(F, X, N, L),
-        (   W = const(_), \+ ( cpp_part_class(MT, PC0), cpp_default_fault(PC0, _) ) -> ir_type_aka(MT, TS), Nt = [H, 'field \'', N, '\' of const-qualified type \'', TS, '\' would not be initialized'], Ns = []
-        ;   W = ref(_) -> ir_type_aka(MT, TS), Nt = [H, 'field \'', N, '\' of reference type \'', TS, '\' would not be initialized'], Ns = []
-        ;   ( cpp_part_class(MT, PC) -> true ; cpp_part_struct(MT, PMs), dr_part_tag(MT, PS), PC = struct(PS, PMs) ), dr_gone_reason(F, PC, R, Ns), Nt = [H, 'field \'', N, '\' ', R] ) ), !.
-dr_part_tag(MT, S) :- ccl_resolve_type(MT, R0), ( R0 = arr(_, E) -> ccl_resolve_type(E, R) ; R = R0 ), R = base(_, Ss), member(struct(S, _), Ss), !.
-dr_gone_reason(F, struct(S, Ms), 'has a deleted default constructor', Ns) :- !, dr_gone_part(F, struct(S, Ms), 'default constructor of \'', Ns).
-dr_gone_reason(F, B, R, Ns) :- cpp_default_fault(B, W), !,
-    (   W == none -> R = 'has no default constructor', Ns = []
-    ;   R = 'has a deleted default constructor', ( W = deleted(_) -> dr_class_spelled(B, S), ( dr_deleted_line(F, B, L) -> Ns = [n(L, ['\'', S, '\' has been explicitly marked deleted here'])] ; Ns = [] ) ; dr_gone_part(F, B, 'default constructor of \'', Ns) -> true ; Ns = [] ) ).
-dr_gone_reason(F, B, 'has a deleted destructor', Ns) :- ( dr_member_spec(F, B, '$dtor', _, L, _), dr_class_spelled(B, S) -> Ns = [n(L, ['\'~', S, '\' has been explicitly marked deleted here'])] ; Ns = [] ).
-dr_deleted_line(F, B, L) :- dr_class_body(F, B, _, C, R), dr_ctor_ends(R, C, delete, L).
-dr_defaulted_line(F, B, L) :- dr_class_body(F, B, _, C, R), dr_ctor_ends(R, C, default, L).
-dr_ctor_ends(R, C, W, L) :- append(_, [tok(id, C, L), tok(p, '(', _), tok(p, ')', _)|R1], R), append(H, [tok(p, '=', _), tok(kw, W, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ), !.
 %% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
 dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
 dr_class_body(F, X, K, C, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),
     append(_, [tok(kw, K, _), tok(id, C, _)|R0], Ts), memberchk(K, [class, struct]), append(H, [tok(p, '{', _)|R], R0), \+ memberchk(tok(p, ';', _), H), !.
-%% ... AND THE ACCESS THAT IT IS DECLARED UNDER (1.6.214), for the note of a member that is not public, `declared private here' or `implicitly declared private here' where no label
-%% stands before it: a data member, a function, an operator, a type, an enumerator, and the class's constructor or destructor where it writes one alone
-dr_member_spec(F, X, N, A, PL, Im) :- dr_class_body(F, X, K, C, R), ( K == class -> A0 = private ; A0 = public ), dr_member_target(N, C, W), findall(s(L, B, I), dr_spec_walk(R, 0, A0, 'implicitly ', W, s(L, B, I)), Ss0),
-    ( memberchk(W, [ctor(_), dtor(_)]) -> Ss0 = [s(PL, A, Im)] ; memberchk(s(PL, A, Im), Ss0) ), !.
-dr_member_target('$ctor', C, ctor(C)) :- !.
-dr_member_target('$dtor', C, dtor(C)) :- !.
-dr_member_target(operator(Op), _, op(Op)) :- !, atom(Op).
-dr_member_target(N, _, name(N)) :- atom(N).
-dr_spec_walk([tok(kw, A, _), tok(p, ':', _)|R], 0, _, _, W, S) :- memberchk(A, [(public), private, protected]), !, dr_spec_walk(R, 0, A, '', W, S).
-dr_spec_walk([tok(kw, enum, _)|R0], 0, A, I, W, S) :- append(H, [tok(p, T, _)|R], R0), memberchk(T, ['{', ';']), !, ( W = name(N), member(tok(id, N, L), H), S = s(L, A, I) ; T == '{', append(Es, [tok(p, '}', _)|R1], R), !, ( W = name(N), member(tok(id, N, L), Es), S = s(L, A, I) ; dr_spec_walk(R1, 0, A, I, W, S) ) ; T == ';', dr_spec_walk(R, 0, A, I, W, S) ).
-dr_spec_walk(Ts, 0, A, I, W, s(L, A, I)) :- dr_spec_here(W, Ts, L).
-dr_spec_walk([tok(p, T, _)|R], D, A, I, W, S) :- ( memberchk(T, ['{', '(', '[']) -> D1 is D + 1 ; memberchk(T, ['}', ')', ']']) -> D1 is D - 1 ; D1 = D ), !, D1 >= 0, dr_spec_walk(R, D1, A, I, W, S).
-dr_spec_walk([_|R], D, A, I, W, S) :- dr_spec_walk(R, D, A, I, W, S).
-dr_spec_here(name(N), [tok(id, N, L), tok(p, P, _)|_], L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']).
-dr_spec_here(ctor(C), [tok(p, T, _), tok(id, C, L), tok(p, '(', _)|_], L) :- T \== '~'.
-dr_spec_here(ctor(C), [tok(kw, _, _), tok(id, C, L), tok(p, '(', _)|_], L).
-dr_spec_here(dtor(C), [tok(p, '~', L), tok(id, C, _), tok(p, '(', _)|_], L).
-dr_spec_here(op(Op), [tok(kw, operator, L), tok(p, Op, _)|_], L) :- !.
-dr_spec_here(op(Op), [tok(kw, operator, L), tok(p, P, _), tok(p, Q, _)|_], L) :- atom_concat(P, Q, Op).
 dr_name_at([tok(id, N, L), tok(p, P, _)|_], 0, N, L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']), !.
 dr_name_at([tok(p, T, _)|R], D, N, L) :- ( memberchk(T, ['{', '(', '[']) -> D1 is D + 1 ; memberchk(T, ['}', ')', ']']) -> D1 is D - 1 ; D1 = D ), !, D1 >= 0, dr_name_at(R, D1, N, L).
 dr_name_at([_|R], D, N, L) :- dr_name_at(R, D, N, L).
@@ -5891,10 +5852,12 @@ dr_an_member([tok(kw, static_assert, _)|_], _, _, []) :- !.
 dr_an_member([tok(kw, W, L)|_], k(K, _), _, [W1]) :- memberchk(W, [friend, template]), !, dr_an_w(['anonymous ', K, ' can only contain non-static data members'], L, W1).
 dr_an_member(M, k(K, K0), A, Ws) :- ( M = [tok(kw, W0, L0)|M1] -> true ; W0 = none, M1 = M ), ( memberchk(W0, [struct, union, class, enum]), M1 = [tok(id, _, _)|M2], ( M2 == [] ; M2 = [tok(p, X0, _)|_], memberchk(X0, ['{', ':']) ) ; W0 == enum, M1 = [tok(p, '{', _)|_], M2 = M1 ; W0 == using ), !,   % a type that it declares, with its objects or none
     dr_an_type(K, L0, W1), ( W0 \== using, append(_, [tok(p, '}', _)|M3], M2) -> dr_an_member(M3, k(K, K0), A, Ws1) ; Ws1 = [] ), Ws = [W1|Ws1].
-dr_an_member(M, k(K, K0), A, Ws) :- ( M = [tok(kw, S, _)|_] -> true ; S = none ), dr_ar_parts(M, 0, [], Ps),
+dr_an_member(M0, k(K, K0), A, Ws) :- dr_an_outer(M0, M), ( M = [tok(kw, S, _)|_] -> true ; S = none ), dr_ar_parts(M, 0, [], Ps),
     findall(W, ( member(P, Ps), once(( append(_, [tok(id, N, L)|R], P), ( R == [] ; R = [tok(p, X, _)|_], memberchk(X, ['(', '[', '=', ':']) ) )), N \== '__attribute__',
         ( S == typedef -> dr_an_type(K, L, W) ; R = [tok(p, '(', _)|_] -> dr_an_w(['functions cannot be declared in an anonymous ', K], L, W) ; S == static -> dr_an_w(['static data member \'', N, '\' not allowed in anonymous ', K0], L, W)
         ; memberchk(A, [private, protected]), dr_an_w(['anonymous ', K, ' cannot contain a ', A, ' data member'], L, W) ) ), Ws).
+%% ... the member's own tokens, what a record of no name holds between its braces left out: `struct { int a; int f() { return a; } } in;'
+dr_an_outer(Ts, Out) :- ( append(A, [T|B], Ts), T = tok(p, '{', _) -> ( dr_group_braces(B, 0, _, R) -> dr_an_outer(R, R1) ; R1 = [] ), append(A, [T|R1], Out) ; Out = Ts ).
 dr_an_static(w(tokw(T, _), _, _)) :- sub_atom(T, 0, _, _, 'static data member ').
 dr_an_type(K, L, W) :- dr_an_w(['types cannot be declared in an anonymous ', K], L, W).
 dr_an_w(Ps, L, w(tokw(T, error), none, L)) :- atomic_list_concat(Ps, T).
@@ -7276,6 +7239,7 @@ dr_warn_words(noproto_args(none), 'passing arguments to a function without a pro
 dr_warn_words(noproto_args(Fn), M, ' [-Wdeprecated-non-prototype]') :- !, atomic_list_concat(['passing arguments to \'', Fn, '\' without a prototype is deprecated in all versions of C and is not supported in C23'], M).
 dr_warn_words(noproto_conflict(D, K, _), M, ' [-Wdeprecated-non-prototype]') :- !,
     atomic_list_concat(['a function declaration without a prototype is deprecated in all versions of C and is treated as a zero-parameter prototype in C23, conflicting with a ', D, ' ', K], M).
+dr_warn_words(cxx20_using(K), M, ' [-Wc++20-extensions]') :- !, ( K == enum -> M = 'using enum declaration is a C++20 extension' ; M = 'using declaration naming a scoped enumerator is a C++20 extension' ).   % 1.6.196, cpp_using_words/1
 dr_warn_words(alignof_gnu(Sp), M, ' [-Wgnu-alignof-expression]') :- !, atomic_list_concat(['\'', Sp, '\' applied to an expression is a GNU extension'], M).   % 1.6.168
 dr_warn_words(uneval_side(_, _, _), 'expression with side effects has no effect in an unevaluated context', ' [-Wunevaluated-expression]') :- !.   % 1.6.168 (ir_uneval_stmt/1)
 dr_warn_words(unseq(modmod, N, _, _, _), M, ' [-Wunsequenced]') :- !, atomic_list_concat(['multiple unsequenced modifications to \'', N, '\''], M).   % 1.6.168 (ir_unseq_stmt/1)
@@ -7354,6 +7318,7 @@ dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
 dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
+dr_warn_words(range_init, 'range-based for loop initialization statements are a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214
 dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
 dr_warn_words(param_unnamed, 'omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(chained_cmp(A, B), M, hard(' [-Wparentheses]')) :- !, atomic_list_concat(['chained comparison \'X ', A, ' Y ', B, ' Z\' does not behave the same as a mathematical expression'], M).   % 1.6.196 (ccl_chained_cmp//4)

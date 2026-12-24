@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+namespace a { struct X { int k; }; int f(X x) { return x.k; } int sw(X &x, X &y) { return 1; } namespace b { int f(int) { return 100; } int sw(int &, int &) { return 2; } struct Y : X { Y() : X{8} {} }; int g(Y y, int i) { return f(y) * 1000 + f(i); } int h() { X p{1}, q{2}; int m, n; return sw(p, q) * 10 + sw(m, n); } } } namespace c { int f(long) { return 7; } int t(a::X x) { return f(x) + f(5) * 100; } struct Z {}; int f(Z) { return 9; } int u() { Z z; return f(z) * 10 + f(1); } }
+int main() { printf("%d %d %d %d\n", a::b::g({}, 1), a::b::h(), c::t({3}), c::u()); }
