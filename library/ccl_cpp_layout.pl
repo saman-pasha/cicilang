@@ -55,7 +55,7 @@ cpp_late_data(C, Enc, Ds, none) :- catch('$cpp_encl'(C, Enc), _, fail), catch(cc
 cpp_late_settle(C) :- cpp_late_data(C, Cx, Ds0, Cls), cpp_in_class(Cx, cpp_late_members(Ds0, Ds)), Ds \== Ds0,
     ( Cls = cls(B, _, Ms, St, Df, Sl) -> retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(B, Ds, Ms, St, Df, Sl)), cpp_nv_tag(C, NV), cpp_late_tag(NV, Ds) ; true ),
     cpp_late_tag(C, Ds), cpp_late_out(C, Ds).
-cpp_late_bounds(C) :- nb_current('$cpp_fns_walked', yes), nb_getval('$cpp_late', Ls), member(D, Ls), cpp_late_within(D, C), cpp_late_data(D, _, Ds, _), !, delete(Ls, D, Ls1), nb_setval('$cpp_late', Ls1), cpp_bound_refused(D, Ds).
+cpp_late_bounds(C) :- nb_current('$cpp_fns_walked', yes), nb_getval('$cpp_late', Ls), member(D, Ls), cpp_late_within(D, C), cpp_late_data(D, _, _, _), !, ( cpp_late_settle(D) -> true ; true ), cpp_late_data(D, _, Ds, _), delete(Ls, D, Ls1), nb_setval('$cpp_late', Ls1), cpp_bound_refused(D, Ds).   % ... an instance's, which is made and put out in one item, settled here: `template <class X> struct Q { static constexpr C w{8}; char b[w]; };'
 cpp_late_bounds(_).
 cpp_late_within(D, C) :- ( D == C -> true ; catch('$cpp_encl'(D, E), _, fail), cpp_late_within(E, C) ).
 cpp_late_end :- nb_getval('$cpp_late', Ls), forall(( member(C, Ls), cpp_late_data(C, _, Ds, _) ), cpp_bound_refused(C, Ds)).

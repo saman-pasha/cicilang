@@ -11856,6 +11856,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   condition type 'U' to an integral or enumeration type`, where the first declared served with no word, and of an explicit one alone `switch condition type 'X' requires explicit conversion to 'E'`,
   with the functions' notes. `new int[s]` of a value that nothing converts is `converting 'S' to incompatible type '__size_t'` (`cpp_new_count/3`), and `a[s]` `no viable overloaded operator[]`
   (`cpp_index_no_int/3`). The lists' topic `convexpl`. (1.6.214)
+- A CONSTRUCTOR TEMPLATE'S TRAILING REQUIRES-CLAUSE IS ASKED OF ITS CANDIDATE AND HELD BY ITS INSTANCE ([temp.constr.decl]/3; 1.6.214; `cpp_ctor_holding/4`, `cpp_try_ctor/5`):
+  `template <class P2> Q(const Q<P2> &o) requires(P2::den == 1)` was taken unasked, and its instance never put out, `not lowered yet: undeclared('Q.Q.int')`. The lists' topic `ctorreq`. (1.6.214)
+- A CALL IN AN ARM THAT A CONDITION WITH NO VALUE LEAVES IS NOT EVALUATED INSIDE A CALL (1.6.214; `cpp_eval_open_calls/1`, `cpp_const_reduce/2`): `return b ? gcd(b, a % b) : a;` over a template's values
+  that its walk does not know yet called itself 512 deep, the terms doubling, a build with no end. (1.6.214)
+- A BRACED LIST FOR A REFERENCE TO AN ARRAY IS AN ARRAY'S VALUE IN A CONSTANT EVALUATION ([dcl.init.ref]/5; 1.6.214; `cpp_eval_arg/4`): `constexpr Mat m({{1, 2}, {3, 4}});` over `Mat(const T (&)[R][C])` was no
+  constant. The lists' topic `evalarrlist`. (1.6.214)
+- AN ARRAY'S ITEM OF A CLASS OF CONSTRUCTORS IS NEVER ELIDED INTO THE CLASS'S MEMBERS (1.6.214; `ccl_record_elided/2`): `S s[2] = {Circle{1}, Rect{2, 3}};` over `S(Circle)` and `S(Rect)` gave
+  the constructor the Rect's two items. The lists' topic `arrofcls`. (1.6.214)
+- AN INSTANCE'S LATE BOUND IS SETTLED WHERE THE INSTANCE IS PUT OUT (1.6.214; `cpp_late_bounds/1`): `template <class X> struct Q { static constexpr C w{sizeof(X)}; char b[w]; };` over a class with a
+  conversion function was `not lowered yet: array_member_bound(id(w))`. The lists' topic `instbound`; and `new G{mk(1L)}` of a reference member is judged by the function that the call chooses
+  (`cpp_new_fault/2`; `newrefitem`). (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

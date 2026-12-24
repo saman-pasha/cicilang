@@ -581,3 +581,11 @@ convexpl|w|convexpl7.cpp|-std=c++20
 convexpl|r|convexpl8.cpp|-std=c++20
 convexpl|r|convexpl9.cpp|-std=c++20
 convexpl|w|convexplA.cpp|-std=c++20
+tortcpp|r|tortcpp34.cpp|-std=c++20
+tortcpp|r|tortcpp35.cpp|-std=c++20
+tortcpp|r|tortcpp36.cpp|-std=c++23
+ctorreq|r|ctorreq1.cpp|-std=c++20
+instbound|r|instbound1.cpp|
+arrofcls|r|arrofcls1.cpp|
+evalarrlist|r|evalarrlist1.cpp|
+newrefitem|w|newrefitem1.cpp|
