@@ -23082,6 +23082,16 @@ in the first topic (The ccllib gate).
   (`ir_ref_of/2`, `ir_ref_to/3`, `ir_lval/4`, a reference result's `return`): `static_cast<int &&>(x) + 1` was the
   address, `not_a_pointer`, a condition over one tested the address, and an ellipsis argument passed it. `xvcast.cpp`.
   (0.61, 0.90, 0.201)
+- AN ARRAY BOUND TO A REFERENCE TO A POINTER CONVERTS FIRST AS WELL ([conv.array], [dcl.init.ref]/5.4): `const char *const &r
+  = b` over `char b[4]`, a conditional of arrays and a string of any length bind a temporary pointer (`ir_ref_to/3` over
+  `ir_array_operand/1`), for a reference that may bind one, a `T &&` or a `T *const &`; `(char *&)b` reinterprets the array's
+  bytes as before. The reference was bound to the array itself, so `std::vector<const char *>::push_back(b)` stored its
+  characters as the pointer. `refarr1.cpp`. (1.6.214)
+- THE VALUE OF A CAST TO A REFERENCE THAT REINTERPRETS ITS OPERAND IS READ FROM THE OPERAND'S BYTES ([expr.reinterpret.cast]/11,
+  [expr.cast]/4): `reinterpret_cast<int &>(f)` and `(int &)f` over a float, `*(int *&)u.c` over an array, `(int &)d` over a
+  class (`ir_reint_value/3`); each was the operand's value converted. A C-style cast to a non-const lvalue reference is a
+  static_cast only over an lvalue of the type itself, and a conversion function that gives no reference takes no part in
+  one (`cpp_cast_to/3`), nor any in a reinterpret_cast. `reintval1.cpp`. (1.6.214)
 - A function bound to a reference to a pointer converts first, and the reference binds the temporary pointer
   ([conv.func]; `ir_ref_to/3`). Else libc++'s `__tuple_leaf` loaded code bytes. `test/cpp/run/fnrefptr.cpp`. (0.100)
 - A POINTER OPERAND THAT IS A REFERENCE TO A POINTER IS READ THROUGH (`ir_ptr_operand/3`, asked by the lvalue forms of `*e`,
