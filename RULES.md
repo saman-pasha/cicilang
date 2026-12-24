@@ -5557,7 +5557,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   static data member's own initializer says the read's words as a file's object's does, with its overflow and, an inline one, its shift's count (`ccl_member_notes/3`, `ccl_init_words/3`,
   `ccl_cfg_at/2`); it said none. A comma stands after its declaration's at-once words (`ccl_init_when/4`, the driver's `dr_fold_after/2`), and a logical not on a comparison's left is said in each
   constant that the read folds, `enum { A = !K == 2 };` (`ir_lnot_form/4`). `test/c/group196/B/initreach1.c`, `initreach2.cpp`, `commaorder1.c`, `commaorder1.cpp`, `lnotconst1.c`, `lnotconst1.cpp`,
-  `shiftbool1.cpp`. (1.6.196)
+  `shiftbool1.cpp`. A SHIFT AS A TRUTH VALUE IN THE OTHER CONSTANTS THAT THE READ FOLDS (1.6.214; `ccl_shift_bools/5`, `ir_shift_bools/3`): a case's, a static
+  assertion's, whose own value is one too, a default argument's and C++'s static member's say each, `converting the result of '<<' to a boolean always evaluates to true`,
+  and C's enumerator, width, bound and alignment that of a conditional's condition alone, which clang asks as it builds the conditional. `shiftbool2.c`, `shiftbool3.cpp`. (1.6.196)
 - A LOGICAL OPERATOR'S CONSTANT, A COMPARISON IN PARENTHESES AND C'S `_Alignof` IN A CONSTANT THAT THE READ FOLDS ARE NOTED
   (1.6.185; clang's CheckLogicalOperands, DiagnoseUnusedComparison and its GNU extension word of `_Alignof`): at each place of
   1.6.184's commas, `&&` and `||` whose right operand is a constant that is no truth value -- C's other than 0 and 1, C++'s any
@@ -30740,7 +30742,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. A braced list's narrowings after the first are said in a declaration alone, not in a call's, a new's or a
   return's list. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
-  its declaration's error, clang's after it, and before a shift's count of its own operand; a static data member's shift as a truth value, `static const int a = 0 && (1 << 4);`, and the comma of a class
+  its declaration's error, clang's after it, and before a shift's count of its own operand; a static bool member's shift, `static const bool b = 1 << 3;`, and the comma of a class
   template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
   functions stand before those of the constants of its later members on other lines. A class's words beside an error of the unit
   stand by their lines.
