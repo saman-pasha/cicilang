@@ -98,7 +98,7 @@ cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$c
 cpp_twin_ambiguous(_, _, _, _).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
-cpp_twin_core(T, K) :- catch(once(ccl_resolve_type(T, R)), _, fail),
+cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
     (   R = ref(_, X0) -> catch(once(ccl_resolve_type(X0, X)), _, fail), cpp_cv_quals(X, Qs), Qs == [const], cpp_param_core(X, K)
     ;   R \= rref(_, _), cpp_param_core(R, K) ).
 %% ... AND TWO WHOSE ARITHMETIC CONVERSIONS OF AN ARGUMENT ARE OF ONE RANK, OR EACH BETTER AT ANOTHER ARGUMENT, RANK ALIKE TOO
@@ -312,7 +312,7 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
     (   TPs = [_|_], cpp_mct_def(Item, C, L1, K, N0, Bs, NMs) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
     ;   TPs = [_|_], cpp_mdef_item(Item, C, none, Member) -> cpp_mdef_put(C, [], none, template(L, TPs, Member)), cpp_refresh_mts(C)   % a MEMBER TEMPLATE of a PLAIN class, defined out of it (0.117): `template <class F> T::T(F f, int x) : v(f(x)) {}' -- kept as a member template of the class, its body given to the declaration already registered
-    ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)                                           % a member DEFINED out of its class, by the class's name
+    ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member), ( Member = static_def(SDN, _), nb_getval('$cpp_in_lib', no), arg(1, Item, SDL), integer(SDL) -> assertz('$cpp_sdef_line'(C, SDN, SDL)) ; true )                                           % a member DEFINED out of its class, by the class's name
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_static_noinit_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)   % the PROGRAM's static data member of a class template defined out of it with no initializer (0.218, cpp_static_noinit_item/4)
     ;   TPs == [], cpp_fspec_item(Item, FN, FArgs) -> assertz('$cpp_fspec'(FN, FArgs, Item))                                      % an EXPLICIT SPECIALIZATION of a function template (0.129): no candidate, the body of the instance it matches (cpp_fspec_for)
     ;   cpp_spec_name(Item, N, Pattern) -> cpp_spec_put(N, TPs, Pattern, Item)                                                     % a partial or full specialization, by its pattern
@@ -585,7 +585,7 @@ cpp_use_member(C, Name) :-
 %% `std::vector<std::string>' lost `basic_string''s move constructor exactly so.
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
-    nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),
+    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
     cpp_lazy_lib(C, Lib),
     (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) )),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
               E, ( nb_setval('$cpp_making', M0), throw(E) ))

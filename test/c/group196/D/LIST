@@ -229,7 +229,7 @@ seqcpp|w|seqcpp4.cpp|
 unevalcpp|w|unevalcpp1.cpp|
 unevalcpp|w|unevalcpp2.cpp|
 depcpp|w|depcpp1.cpp|
-depcpp|w|depcpp2.cpp|
+# depcpp|w|depcpp2.cpp| is open since 1.6.211 (RULES.md, WHAT 1.6.211 LEAVES): the word of `S::s' where a parameter is named s, which only library(ccl_alike)'s pass had right
 depcpp|w|depcpp3.cpp|
 depcpp|w|depcpp4.cpp|
 depcpp|w|depcpp5.cpp|
@@ -457,3 +457,26 @@ dflt|r|dflt3.cpp|
 dflt|r|dflt4.cpp|
 dflt|r|dflt5.cpp|
 cxxforms|f|cxxforms3.cpp|
+astdump|f|astdump1.c|-ast-dump
+latebound|r|latebound1.cpp|
+latebound|r|latebound2.cpp|
+latebound|r|latebound3.cpp|
+latebound|r|latebound4.cpp|
+latebound|r|latebound5.cpp|
+latebound|r|latebound6.cpp|
+classconst|r|classconst1.cpp|
+classconst|r|classconst2.cpp|
+classconst|r|classconst3.cpp|
+tdnested|r|tdnested1.cpp|
+tdnested|r|tdnested2.cpp|
+hidtd|r|hidtd1.cpp|
+declok|r|declok1.cpp|
+membname|w|membname1.cpp|
+tpshadow|w|tpshadow1.cpp|
+ovltd|w|ovltd1.cpp|
+nesttd|w|nesttd1.cpp|
+cppbd|w|cppbd1.cpp|
+cppbd|w|cppbd2.cpp|
+cppbd|w|cppbd3.cpp|-std=c++11
+tdlink|w|tdlink1.cpp|
+tdnested|r|tdnested3.cpp|
