@@ -664,11 +664,15 @@ cpp_fold_enumerators(L, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es])
     ;   cpp_replace_ids(X0, Seen, X1), catch(ccl_const_eval(X1, V0), _, fail) -> V = V0, X = X0
     ;   cpp_replace_ids(X0, Seen, X1), cpp_ub_during(L, catch(( cpp_expr(none, X1, X2), ( cpp_watched_value(X2, V0) -> true ; cpp_const_int(X2, V0) -> true ; cpp_eval_asked(X2), fail ) ), _, fail), Rd, U), ( cpp_ub_refused(U, L, ['expression is not an integral constant expression']) -> fail ; Rd == yes ), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
+    ;   ck_sub_term(Y, X0), nonvar(Y), Y = call(id('__builtin_offsetof'), YAs), catch(cpp_trait('__builtin_offsetof', YAs, _), YE, true), nonvar(YE), YE = error(not_lowered(YW), _) -> cpp_refuse(L, YW)   % (1.6.214)
     ;   nb_current('$cpp_eval_why', why(_, _, _)), cpp_eval_said(L, ENs) -> cpp_refuse(L, with_notes(enumerator_not_constant(M), ENs))
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),
     ccl_en_add([M-V]),
     ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, Es0, K1, [M-int(V)|Seen], Es).
 cpp_fold_enumerators(L, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, Es0, K, Seen, Es).
+%% ... each value the enumeration's own (1.6.214): `enum class H { u = four() }; enum class M { u = four() + 1 };' had the last one's u for both, with no word, the
+%% values of an enumeration that a walk had asked before standing as the table's
+cpp_enum_values_own(Tag, Es) :- ( atom(Tag), Tag \== anon, catch(cpp_enum_walk(Es, 0, [], Pairs), _, fail) -> retractall('$cpp_enumv'(Tag, _, _)), cpp_enum_remember(Pairs, Tag), assertz('$cpp_enumv'(Tag, '$walked', 0)) ; true ).
 %% A FREE FUNCTION IS DECLARED UNDER ITS RESOLVED RESULT TYPE (0.132), as an `auto' one has been since 0.100: the table
 %% held the reader's `std::string &', a scoped name the inference resolved to the bare C struct, so `get(s).size()' over
 %% `std::string &get(std::string &)' found no member, and `std::string t = take(s);' over `std::string &&take(...)' typed
@@ -1681,6 +1685,11 @@ cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = r
 %% line, in the program's code (1.6.89; it was `not lowered yet: expr(ctor(...))'); a copy from the class's own value is a
 %% constructor's, as cpp_paren_aggregate/2 has it
 cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ As = [init(_)], \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse(L, W).
+%% ... AND A BRACED LIST FOR A CLASS THAT IS NO AGGREGATE, one with a data member or a base that is not public, or from C++20 with a constructor that it declares
+%% ([dcl.init.aggr]/1, [dcl.init.list]/3; 1.6.214): `struct B { int a; private: int b; }; B b{1, 2};' was the list of an aggregate and wrote b, where clang++ says that no
+%% constructor takes it; `B b{}' and a list of one value of the class itself are constructors'
+cpp_braces_barred(L, T0, init(Is)) :- Is = [_|_], nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), cpp_sl_class(R, C), \+ cpp_lib_class(C), ( cpp_class_of_type(R, C) -> cpp_aggregate_class(C) ; true ), cpp_agg_barred(C, R),
+    findall(A, member(item([], A), Is), As), length(As, N), length(Is, N), \+ ( As = [A1], ( A1 = init(_) ; cpp_derived_value(As, C) ; \+ cpp_aggregate_args(As, T) ) ), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( L == prog -> cpp_refuse_prog(W) ; cpp_refuse(L, W) ).
 cpp_paren_list_vars([var(N, T0, ctor([init(Is)]))|Vs], [var(N, T0, init(Is))|Vs]) :- cpp_paren_list_agg(T0), !.
 cpp_paren_list_vars([V|Vs], [V|Ws]) :- cpp_paren_list_vars(Vs, Ws).
 cpp_paren_list_agg(T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), !.
@@ -1689,6 +1698,7 @@ cpp_agg_name(T, C) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), compoun
 cpp_paren_agg_vars([], []).
 cpp_paren_agg_vars([var(N, T0, ctor(As))|Vs], [var(N, T0, init(Items))|Ws]) :- As = [_|_], catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_paren_aggregate(T, As), !,
     cpp_paren_items(T, As, Items), cpp_paren_agg_vars(Vs, Ws).
+cpp_paren_agg_vars([var(N, T0, ctor([A]))|Vs], [var(N, T0, cast(T, A))|Ws]) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T1), error(not_lowered(_), _), fail), ir_unqual(T1, T), cpp_agg_value(A, T), !, cpp_paren_agg_vars(Vs, Ws).   % the conversion's value
 cpp_paren_agg_vars([V|Vs], [V|Ws]) :- cpp_paren_agg_vars(Vs, Ws).
 %% ... ITS ITEMS NARROW NOT ([dcl.init.general]/16.6.2.2: each element copy-initialized from its value, no list-initialization;
 %% 1.6.75, mended after its chain): an arithmetic value for an arithmetic element of a plain struct, a union or an array is
@@ -1703,8 +1713,12 @@ cpp_paren_elem_types(T, As, MTs) :- once(ccl_resolve_type(T, R)), ( R = arr(_, E
 cpp_paren_arith(MT, A) :- catch(( ccl_resolve_type(MT, base(_, [K|_])), atom(K), K \== void, ccl_basic_type(K), cpp_arg_type(A, AT), AT \== unknown, ccl_resolve_type(AT, base(_, [K2|_])), atom(K2), K2 \== void, ccl_basic_type(K2) ), _, fail), !.
 cpp_derived_value([E], C) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_class_of_type(AT1, D) ), _, fail), cpp_derives(D, C), !.
 cpp_aggregate_args([_, _|_], _).                                                          % several values: the list of an aggregate
-cpp_aggregate_args([E], MT) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), \+ cpp_same_type(AT, MT) ), _, fail).   % ... one value of ANOTHER type, known (a value of the member's own type is its copy)
+cpp_aggregate_args([E], MT) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), \+ cpp_same_type(AT, MT), \+ cpp_agg_converts(AT, MT) ), _, fail).   % ... one value of ANOTHER type, known (a value of the member's own type is its copy)
 cpp_aggregate_args([E], _) :- nonvar(E), E = init(_).   % ... and ONE BRACED LIST (1.6.132): the first member's own list, never a copy -- `new V{ { 6, 7 } }' over a union whose first member is a struct was `not lowered yet: expr(init(...))', the list stored as a value
+%% ... NOR ONE THAT CONVERTS TO THE AGGREGATE (1.6.214; [dcl.init.general]/16.6.2.1: its copy constructor takes the conversion's value): `S s(b);' and `S(b)' of a plain
+%% S and a class with `operator S', its own or its base's, were `no matching constructor for initialization of 'S'', a valid program
+cpp_agg_converts(AT, MT) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(AT, D), cpp_plain_aggregate(MT), cpp_conv_op(explicit, ccast(static, AT, int(0)), D, MT, _, _), !.
+cpp_agg_value(A, T) :- catch(( cpp_aggregate_arg_type(A, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), cpp_agg_converts(AT, T) ), _, fail), !.
 cpp_aggregate_arg_type(E, T) :- cpp_arg_type(E, T), T \== unknown, !.
 cpp_aggregate_arg_type(E, T) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, E, E1), E1 \== E, ccl_type_of(E1, T), T \== unknown.   % IN THE CLASS BEING BUILT, as cpp_init_arg_class asks: `__rep_(__short())' names a type nested in the class, which the raw form cannot tell
 %% a SCALAR member, its type resolved first (0.112): libc++'s basic_format_args writes `size_t __size_{0};', and the type

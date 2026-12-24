@@ -499,7 +499,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% The condition is MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20), so it folds with std::is_constant_evaluated() true (cpp_with_ce/1):
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
-cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> true ; \+ nb_current('$cpp_uneval', yes) ),
+cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
     cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( cpp_with_ce(( cpp_const_bool(E1, V0) -> true ; cpp_float_operand_in(E1), cpp_const_bool(bin('!=', E1, int(0)), V0) )) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U),
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
@@ -666,17 +666,35 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
 cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(E, C, operator(conv(base(_, [bool]))), [], Name, Hops) ; cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops) ), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
 cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), ( catch(cpp_arith_conv_result(C, R), _, fail) ; catch(cpp_ptr_conv_result(C, R), _, fail) ), cpp_conv_to(E, R, E1), E1 \== E, !.   % ... and by its conversion to another scalar where it has none to bool (1.6.196; [conv.general]/4): `if (x)' and `while (x)' over `operator int()' reached LLVM's parser, a struct compared with zero
+%% ... AND THROUGH ANOTHER CONVERSION FUNCTION, ITS SCALAR THE TRUTH VALUE (1.6.214; [conv]/4, [over.match.conv]): `if (i)' over a class with `operator int()', `!p' over
+%% one with `operator int *()', an enumeration's and a reference's; one that is not explicit. The condition reached LLVM's parser, and `(bool) p' was refused
+cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), cpp_scalar_conv_result(C, RCT), catch(cpp_conv_to(E, RCT, E1), _, fail), E1 \== E, !.
+cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), cpp_conv_any(C, scalar), catch(cpp_conv_to(E, base([], [bool]), E1), _, fail), E1 \== E, !.   % a conversion template's
 cpp_to_bool(E, E).
+cpp_scalar_conv_result(C, RCT) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
+    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_unref(CT, CT1), ccl_resolve_type(CT1, RCT), ( ccl_is_arith(RCT) ; RCT = ptr(_, _) ; cpp_enum_type(RCT, _) ), !.
+cpp_scalar_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_scalar_conv_result(B, RCT), !.
 %% A CONDITION OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS REFUSED IN CLANG++'S WORDS (1.6.22; [conv]/4,
 %% [stmt.pre]/4): `if (s)', a loop's condition and `s ? a : b' are `value of type 'S' is not contextually convertible to
 %% 'bool'', where the condition reached LLVM's parser; `!s', `s && t' and `s || t' have the operators' own words
 %% (cpp_builtin_op_words/4), and a library's body keeps its road
 cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_plain_operand_text(E, T, record), !, cpp_refuse_stmt(not_contextually_bool(T)).
-cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1).
+cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1), ( E1 == E -> cpp_no_bool_check(E) ; true ).
+%% ... AND OVER A CLASS WITH CONSTRUCTORS THAT CONVERTS TO NOTHING (1.6.214): `if (v)', `while (s)' over a std::string and `v ? 1 : 2' built, the object's bytes the
+%% condition; a class that converts to another class alone is `no viable conversion from 'S' to 'bool''. A closure and a class with a conversion template are asked not
+cpp_no_bool_check(E) :- ( cpp_no_bool(E, K, T) -> ( K == none -> cpp_refuse_stmt(not_contextually_bool(T)) ; cpp_refuse_stmt(cpp_no_conversion(initializing, T, bool)) ) ; true ).
+cpp_no_bool(E, K, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, C), atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), \+ cpp_generic_closure(C), catch(cpp_class(C, _), _, fail), \+ cpp_conv_any(C, scalar),
+    ( cpp_conv_any(C, class) -> K = class ; K = none ), catch(( ccl_type_of(E, T0), ccl_unref(T0, T1), ir_type_aka(T1, T) ), _, fail).
+%% ... whether a class or a base of it has a conversion function to a scalar, or one that is not known, a template's (scalar), or to a class (class)
+cpp_conv_any(C, K) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), nonvar(M),
+    ( M = method(_, _, _, operator(conv(CT0)), _, _, _) -> ( catch(( cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_unref(CT, CT1), cpp_record_type(CT1) ), _, fail) -> K = class ; K = scalar ) ; M = template(_, _, M1), nonvar(M1), M1 = method(_, _, _, operator(conv(_)), _, _, _), K = scalar ), !.
+cpp_conv_any(C, K) :- cpp_base_scope(C, B), cpp_conv_any(B, K), !.
 %% ... and so are `&&' and `||' over one, where no free operator of the program takes the two operands ([expr.log.and]/1)
 cpp_logic_bool(Op, A, B, A2, B2) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_plain_operand_text(A, _, record) ; cpp_plain_operand_text(B, _, record) ),
     \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_cond_bool(A, A2), cpp_cond_bool(B, B2).
-cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
+cpp_logic_bool(Op, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2), ( A2 == A, B2 == B, \+ nb_current('$cpp_in_lib', yes), ( cpp_no_bool(A, _, _) ; cpp_no_bool(B, _, _) ), \+ cpp_logic_operator(Op, A, B) -> cpp_no_bool_check(A), cpp_no_bool_check(B) ; true ).
+%% ... and no `operator&&' of the program's takes the two
+cpp_logic_operator(Op, A, B) :- ( cpp_class_of_type_of(A, C), cpp_method(C, operator(Op), [B], _, _) ; cpp_free_operator_call(Op, A, [B], _) ), !.
 %% A CLASS VALUE WHERE A SCALAR IS WANTED converts through its CONVERSION OPERATOR -- fpos's `operator streamoff()',
 %% which is what `streamoff off = cin.tellg()' and `cout << cout.tellp()' are; an explicit one converts only where
 %% the context does (cpp_to_bool). In a declaration, an argument (cpp_ref_args_), a cast; scored as exact after
@@ -765,7 +783,7 @@ cpp_generic_invoker(C, R, Ps1, V, Inv) :-
 cpp_conv_target(T0, T) :- cpp_unref_all(T0, T1), cpp_strip_quals(T1, _, T).
 %% a CAST is direct-initialization: an explicit conversion operator applies, and a cast to bool is the contextual one
 %% (`(bool) cin' is basic_ios's `explicit operator bool()')
-cpp_cast_to(E, T, E1) :- ccl_resolve_type(T, base(_, [bool])), cpp_class_of_type_of(E, _), !, cpp_to_bool(E, E1).
+cpp_cast_to(E, T, E1) :- ccl_resolve_type(T, base(_, [bool])), cpp_class_of_type_of(E, _), !, cpp_to_bool(E, E0), ( E0 == E -> E1 = E ; E0 = call(id(N), _), catch(ccl_declared(N, fn(base(_, [bool]), _, _)), _, fail) -> E1 = E0 ; E1 = cast(base([], [bool]), E0) ).
 cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_class_of_type_of(E, C), ccl_type_of(E, AT), AT \== unknown, cpp_converting_ctor(C, E), !, cpp_temporary(T, C, [E], E1).   % A CAST TO A CLASS IS ITS CONVERTING CONSTRUCTOR ([expr.static.cast]/4, direct-initialization): optional's `value_or' returns `static_cast<value_type>(std::forward<_Up>(__v))', a string from a `const char *', which the lowering met as a pointer cast to a struct
 cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_class_of_type_of(E, C), nb_getval('$cpp_in_lib', no), ccl_type_of(E, AT), AT \== unknown, cpp_explicit_takes(C, E), !, cpp_temporary(T, C, [E], E1).   % ... AND ITS EXPLICIT ONE, a cast a direct-initialization ([expr.static.cast]/4; 1.6.196): `static_cast<X>(i)' and `(X)5' over `explicit X(int)' alone were `not lowered yet: lvalue(cast(...))'
 %% A CAST OF A GLVALUE TO ITS OWN CLASS, OR TO A BASE, IS A TEMPORARY DIRECT-INITIALIZED FROM IT ([expr.static.cast]/4; 0.201): `static_cast<R>(
@@ -779,6 +797,7 @@ cpp_glvalue_arg(move(_)) :- !.
 cpp_glvalue_arg(E) :- cpp_xvalue_object(E), !.
 cpp_glvalue_arg(E) :- cpp_arg_lvalue(E).
 cpp_cast_made(T, X1, X2) :- X2 == X1, cpp_class_of_type(T, C), cpp_own_prvalue(X1, C), !.   % ... AND A PRVALUE CAST TO ITS OWN CLASS IS THE PRVALUE (1.6.196, cpp_own_prvalue/2): `f(static_cast<R>(get(3)))' over a reference never destroyed it, with no word, in every version
+cpp_cast_made(T, X1, X2) :- X2 \== X1, nonvar(X2), X2 = call(id(F), _), atom(F), nb_getval('$cpp_in_lib', no), catch(( ccl_declared(F, fn(R, _, _)), ccl_resolve_type(T, RT), cpp_record_type(RT), ccl_resolve_type(R, RR), ir_unqual(RT, U1), ir_unqual(RR, U2), cpp_same_type(U1, U2) ), _, fail), !.   % ... and a conversion function's value of the plain struct is it: `static_cast<S>(d).v' was no lvalue (1.6.214)
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = stmt_expr(_), cpp_class_of_type(T, _).   % a cast to a class that MADE its prvalue is that prvalue, which the elisions see (0.201)
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T, C), cpp_class_of_type_of(X2, C), \+ cpp_arg_lvalue(X2).   % ... and the value of a conversion function to the class (1.6.196): `static_cast<A>(c).v' was `not lowered yet: lvalue(cast(...))'
 %% THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST AND VALUE CATEGORY ([over.match.conv]/1, [over.match.funcs]/4; 1.6.214): `operator
@@ -791,6 +810,8 @@ cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resol
     member(CT-_, Cs2), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
+cpp_conv_op(How, _, C, T, Name, Hops) :- \+ cpp_lib_class(C), ccl_resolve_type(T, RT), cpp_conv_base(C, B), cpp_conv_template(How, B, RT, Name), catch(cpp_base_hops(C, B, Hops), _, fail), !.   % ... AND A BASE'S (1.6.214; [class.conv.fct]/5): `f(d)' of a derived class handed the object's own bytes
+cpp_conv_base(C, B) :- cpp_base_scope(C, B0), ( B = B0 ; cpp_conv_base(B0, B) ).
 %% A CONVERSION FUNCTION TEMPLATE ([temp.deduct.conv]/1, [over.match.conv]; 1.6.21): its template arguments are deduced
 %% from the target type, its result type the parameter and the target the argument, and the instance is the one an
 %% explicit template-id would name (cpp_member_explicit_instance/4: the arguments bound, the defaults, the constraints);
@@ -823,7 +844,7 @@ cpp_conv_result_type(T0, T) :- ( ( T0 = ref(_, X) ; T0 = rref(_, X) ) -> ccl_res
 cpp_conv_mode(exact, RT, RCT) :- catch(( cpp_bare_type(RT, B1), cpp_bare_type(RCT, B2) ), _, fail), B1 == B2.
 cpp_conv_mode(fits, RT, RCT) :- cpp_conv_fits(RT, RCT).
 cpp_conv_fits(RT, RCT) :- ( RT = base(_, [bool]), ( RCT = ptr(_, _) ; RCT = memptr(_, _, _) ) -> true   % a pointer's truth value after the conversion function ([over.best.ics]/6, [conv.bool]; 1.6.196): `k(x)' of a `bool' over `operator T *() const' was `no matching function'
-    ; ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, _), RCT = ptr(_, _) -> true ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
+    ; ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, P0), RCT = ptr(_, A0) -> \+ ( nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(P0, P), ccl_resolve_type(A0, A), cpp_pointees_misfit(P, A) ), _, fail) ) ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
 %% ... AN ARITHMETIC RESULT FITS AN ENUMERATION OF ITS OWN TYPE ALONE, AND A SCOPED ENUMERATION FITS NO OTHER TYPE
 %% ([conv.integral]/1 converts to an integer type, never to an enumeration; [dcl.enum]/10; 1.6.1): `operator double()'
 %% fitted a parameter of a scoped enum, so `+m' beside a free `int operator+(E)' called it over the double made an E
@@ -1429,6 +1450,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, init(Items))|Vs], Pieces) :- Sto \=
 cpp_decl_pieces(Ctx, L, Sto, B, [V0|Vs], Pieces) :- Sto \== extern, cpp_set_vars([V0], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % an overload set or a function template as the one value (1.6.214)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init([I]))|Vs], Pieces) :- Sto \== extern, cpp_own_brace_vars(Ctx, [var(N, T0, init([I]))], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % `B q{p};' (1.6.196)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([init(Items)]))|Vs], Pieces) :- cpp_paren_list_agg(T0), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces).   % `N q({S{9}, 1});' over an aggregate class: its move constructor's parameter is the object (1.6.196; [dcl.init.general]/16.6.1)
+cpp_decl_pieces(_, L, _, _, [var(_, T0, I)|_], _) :- compound(I), I = init(_), cpp_braces_barred(L, T0, I), !.
 cpp_decl_pieces(_, L, _, _, [var(_, T0, ctor(As))|_], _) :- cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor(As))|Vs], Pieces) :- As = [_|_], ccl_std_at_least(20),
     cpp_type(T0, T), cpp_paren_aggregate(T, As), !,
@@ -1937,8 +1959,12 @@ cpp_ref_class_unrelated(T, I, ref_unrelated_bind('non-const', RS, AS)) :-
     \+ cpp_conv_to_lref(C1), !,
     ir_type_aka(X, RS), ir_type_aka(U, AS).
 %% a class with a conversion function to an lvalue reference, written so or through the class's own alias of a reference type
+%% ... its own, a base's ([class.conv.fct]/1; [class.member.lookup]) or a conversion template of either, which may give one (1.6.214): `S &r = d;' over a D
+%% whose base has `operator S &' was refused, a valid program
 cpp_conv_to_lref(C1) :- catch(cpp_class(C1, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, _, _, operator(conv(CT)), _, _, _), Ms), nonvar(CT),
     ( CT = ref(_, _) -> true ; catch(cpp_in_class(C1, cpp_type(CT, CT1)), _, fail), catch(ccl_resolve_type(CT1, ref(_, _)), _, fail) ), !.
+cpp_conv_to_lref(C1) :- catch('$cpp_mt'(C1, operator(conv(CT)), _, _), _, fail), nonvar(CT), \+ CT = ptr(_, _), !.
+cpp_conv_to_lref(C1) :- catch(( cpp_base_scope(C1, B) ; '$cpp_base_slot'(C1, B, _) ), _, fail), B \== C1, cpp_conv_to_lref(B), !.
 %% A CALL'S VALUE OF A CLASS FOR A NON-CONST LVALUE REFERENCE, BY THE FUNCTION THAT THE CALL CHOSE (1.6.134; [dcl.init.ref]/5.1,
 %% [expr.call]/14): the desugared call names its one function -- an overload's, a member function's, an operator's --, whose
 %% declared result says the value's category, so `S &r = pick(1.5);' over `S &pick(int)' and `S pick(double)', `S &r =

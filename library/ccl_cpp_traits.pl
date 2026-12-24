@@ -9,7 +9,7 @@ cpp_trait(N, _, bool(false)) :- memberchk(N, ['__builtin_lt_synthesizes_from_spa
 %% offsetof: the byte offset the layout already computes (libc++ finds a type's data size with it -- the offset of a
 %% char member placed after it), a size_t as C++ has it (1.6.110; it was an int, so that `auto' of it was one and printf's
 %% `%zu' of it was said)
-cpp_trait('__builtin_offsetof', [A, M], cast(ST, int(Off))) :- !, cpp_trait_type(A, T), cpp_offset_path(M, Path), cpp_offsetof(T, Path, 0, Off), ccl_size_type(ST).   % a size_t (1.6.110)
+cpp_trait('__builtin_offsetof', [A, M], cast(ST, int(Off))) :- !, cpp_trait_type(A, T), cpp_offset_path(M, Path), ( nb_getval('$cpp_in_lib', no) -> cpp_offset_words(T), cpp_offset_ask(Path, T) ; true ), cpp_offsetof(T, Path, 0, Off), ccl_size_type(ST).   % a size_t (1.6.110)
 %% `__builtin_bit_cast(T, e)' ([bit.cast]; 0.117): the object representation of e read as a T -- a local of T filled by `memcpy' from a local copy of
 %% e, the value of the statement expression. <bit>'s `std::bit_cast' is `return __builtin_bit_cast(_ToType, __from);'. It was `trait_unknown'.
 cpp_trait('__builtin_bit_cast', [type(T0), X], stmt_expr(block([declaration(0, none, T, [var(R, T, none)]), declaration(0, none, ST, [var(S, ST, X)]),
@@ -44,7 +44,29 @@ cpp_offsetof(T, [i(E)|Ns], Acc, Off) :- !, ccl_resolve_type(T, arr(_, ET)), catc
 cpp_offsetof(T, [N|Ns], Acc, Off) :-
     ccl_members_of(T, Ms1), ( ccl_members_of_(T, Ms) -> true ; Ms = Ms1 ), ccl_members_layout(Ms, Lays, _, _), memberchk(lay(N, MT, MOff, _), Lays), !,   % the layout over the tag's own list, its markers in (0.199: an empty base's place)
     Acc1 is Acc + MOff, cpp_offsetof(MT, Ns, Acc1, Off).
+cpp_offsetof(T, [N|Ns], Acc, Off) :- cpp_offset_in(T, N, MT, MOff), !, Acc1 is Acc + MOff, cpp_offsetof(MT, Ns, Acc1, Off).   % an anonymous union's member, a base's (1.6.214)
 cpp_offsetof(T, [N|_], _, _) :- cpp_refuse(0, no_member(N, T)).
+%% THE WORDS OF AN offsetof IN THE PROGRAM'S CODE (1.6.214; clang's Sema::BuildBuiltinOffsetOf): a member that the class has not, a bit-field, a type that is no
+%% class or no array, each an error, and the class that is of no standard layout clang++'s -Winvalid-offsetof ([support.types.layout]/1). It was `use of undeclared
+%% identifier' at the member's name, and a base's member and an anonymous union's were refused too
+cpp_offset_in(T, N, MT, Off) :- catch(ccl_offset_member_of(T, N, MT, Off), _, fail), !.
+cpp_offset_in(T, N, MT, Off) :- cpp_offset_lays(T, Lays), member(lay(B, BT, O1, _), Lays), atom(B), sub_atom(B, 0, _, _, '$base'), cpp_offset_in(BT, N, MT, O2), !, Off is O1 + O2.
+cpp_offset_lays(T, Lays) :- catch(( ccl_members_of(T, Ms1), ( ccl_members_of_(T, Ms) -> true ; Ms = Ms1 ), ccl_members_layout(Ms, Lays, _, _) ), _, fail).
+cpp_offset_ask([], _).
+cpp_offset_ask([i(_)|Ns], T) :- !, ( catch(ccl_resolve_type(T, arr(_, E)), _, fail) -> cpp_offset_ask(Ns, E) ; ir_type_aka(T, A), cpp_offset_refuse(offsetof_kind(array, A), []) ).
+cpp_offset_ask([N|Ns], T) :- catch(ccl_resolve_type(T, R), _, fail), R \== unknown,
+    (   cpp_offset_in(T, N, MT, _) -> ( cpp_offset_bits(T, N) -> cpp_offset_bit_note(R, N, BNs), cpp_offset_refuse(offsetof_bits(N), BNs) ; cpp_offset_ask(Ns, MT) )
+    ;   R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ; cpp_class_of_type(T, _) ), cpp_offset_lays(T, _) -> ir_type_aka(T, A), cpp_offset_refuse(member_ref_none(N, A), [])
+    ;   ( ir_inc_type(T, n(A, K, Tag)) ; R = base(_, [typedef(Tag)]), atom(Tag), A = Tag, K = class ) -> cpp_refuse_prog(incomplete_use(offsetof, n(A, K, Tag)))
+    ;   ir_type_aka(T, A), cpp_offset_refuse(offsetof_kind(record, A), []) ), !.
+cpp_offset_ask(_, _).
+cpp_offset_bit_note(R, N, [n(L, ['bit-field is declared here'])]) :- nb_getval('$ccl_src_file', F), ( R = base(_, [S]), S =.. [_, Tg|_] -> true ; Tg = anon ), catch(dr_tok_file(F, Ts0), _, fail), ( atom(Tg), append(_, [tok(id, Tg, _), tok(p, X, _)|Ts1], Ts0), memberchk(X, ['{', ':']) -> Ts = Ts1 ; Ts = Ts0 ), append(_, [tok(id, N, L), tok(p, ':', _)|_], Ts), integer(L), !.
+cpp_offset_bit_note(_, _, []).
+cpp_offset_bits(T, N) :- cpp_offset_lays(T, Lays), ( member(lay(N, _, _, B), Lays) -> B = bits(_, _, _) ; member(lay(X, XT, _, _), Lays), atom(X), ( ccl_anon_member(X) ; sub_atom(X, 0, _, _, '$base') ), cpp_offset_in(XT, N, _, _) -> cpp_offset_bits(XT, N) ).
+cpp_offset_words(T) :- ( catch(( ccl_resolve_type(T, R), cpp_sl_class(R, _), cpp_offset_lays(T, _), \+ cpp_standard_layout(T), ir_type_aka(T, A) ), _, fail) -> atomic_list_concat(['\'offsetof\' on non-standard-layout type \'', A, '\''], W), cpp_offset_macros(Ms), findall(n(F, L, X), ( member(n(F, L, M), Ms), atomic_list_concat(['expanded from macro \'', M, '\''], X) ), Ns), cpp_warn(say(W, ' [-Winvalid-offsetof]', Ns)) ; true ).
+%% ... the notes of the macro that writes it, `#define OFF(t, m) __builtin_offsetof(t, m)'
+cpp_offset_refuse(W, Ns0) :- cpp_offset_macros(Ms), nb_getval('$ccl_src_file', F), findall(n(L, ['expanded from macro \'', M, '\'']), member(n(F, L, M), Ms), Ns1), append(Ns1, Ns0, Ns), cpp_noted(W, Ns, W1), cpp_refuse_prog(W1).
+cpp_offset_macros(Ms) :- ( nb_current('$cpp_line', L), integer(L), L > 0, catch(( nb_getval('$ccl_src_file', F), dr_word_notes(F, L, '__builtin_offsetof', Ms) ), _, fail) -> true ; Ms = [] ).
 cpp_trait_types([], []).
 cpp_trait_types([A|As], [T|Ts]) :- cpp_trait_type(A, T), cpp_trait_types(As, Ts).
 %% the traits over two or more types, decided over the registry: a scalar constructs from and converts to what
@@ -473,10 +495,12 @@ cpp_trait_of('__is_member_function_pointer', R, V) :- !, ( R = memptr(_, _, T), 
 cpp_trait_of('__is_member_object_pointer', R, V) :- !, ( R = memptr(_, _, T), \+ ccl_resolve_type(T, fn(_, _, _)) -> V = true ; V = false ).
 cpp_trait_of('__is_final', R, V) :- ( cpp_class_of_type(R, C), '$cpp_final'(C) -> V = true ; V = false ).   % a class declared `final' (0.206; [meta.unary.prop]): it was false for every class
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_null_pointer', '__is_nullptr']), ( R = base(_, [nullptr_t]) -> V = true ; V = false ).   % `std::nullptr_t', a type of its own (0.206): it was false
+cpp_trait_of(N, base(_, [void]), false) :- memberchk(N, ['__is_trivially_copyable', '__is_trivial', '__is_pod']), !.   % no object type (1.6.214)
 cpp_trait_of('__is_trivially_copyable', R, V) :- !, ( cpp_trivially_copyable(R) -> V = true ; V = false ).
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_trivially_copyable(R), cpp_special_triv(default, R) -> V = true ; V = false ).
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_trivially_copyable(R), \+ ( \+ ccl_std_at_least(20), cpp_class_of_type(R, C), cpp_closure_class(C) ), catch(cpp_special(default, R, RD), error(not_lowered(_), _), fail), RD \== user, ( N == '__is_pod' -> cpp_standard_layout(R) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N-Op, ['__is_trivially_copy_constructible'-copy, '__is_trivially_move_constructible'-move]), !, ( cpp_special_triv(dtor, R), cpp_special_triv(Op, R) -> V = true ; V = false ).
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_standard_layout', '__is_literal_type']), ( cpp_trivial_type(R) -> V = true ; V = false ).
+cpp_trait_of('__is_standard_layout', R, V) :- !, ( cpp_standard_layout(R) -> V = true ; V = false ).
+cpp_trait_of('__is_literal_type', R, V) :- ( cpp_trivial_type(R) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
@@ -485,10 +509,44 @@ cpp_trait_of('__is_empty', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cl
     ;   catch(ccl_resolve_type(R, base(_, [struct(_, Ms)])), _, fail), Ms \== none, ccl_no_data_members(Ms) -> V = true   % ... and a plain struct, no registered class, by the layout's test (0.198)
     ;   V = false ).
 cpp_trait_of('__is_trivially_equality_comparable', R, V) :- ( ( ccl_is_arith(R), R = base(_, S), \+ memberchk(float, S), \+ memberchk(double, S), \+ cpp_enum_type(R) ; R = ptr(_, _) ) -> V = true ; V = false ).   % `a == b' is `memcmp(&a, &b, sizeof(T))': the integral types and pointers, never a FLOAT (0.0 == -0.0 with different bits) and never an ENUM, for which a program may write its own `==' (0.112: std::find over an enum used memcmp and missed the program's operator==; test/cpp/run/enumeq.cpp)
+cpp_trait_of('__is_aggregate', R, V) :- cpp_sl_class(R, C0), cpp_agg_barred(C0, R), !, V = false.   % (1.6.214)
 cpp_trait_of('__is_aggregate', R, V) :- ( ( R = arr(_, _) ; cpp_class_of_type(R, C), cpp_aggregate_class(C) ; \+ cpp_class_of_type(R, _), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) ) -> V = true ; V = false ).   % a plain struct or union too (0.206): `std::is_aggregate_v<P>' of `struct P { int x; double y; };' was 0
 cpp_trait_of('__has_unique_object_representations', R, V) :- ( cpp_unique_repr(R) -> V = true ; V = false ).   % (0.206, cpp_unique_repr/1)
 cpp_trait_of('__is_scoped_enum', R, V) :- ( cpp_scoped_enum_value(R) -> V = true ; V = false ).   % C++23's `is_scoped_enum', which libc++ 21 asks the compiler (0.206): it was trait_unknown
 cpp_trait_of(N, R, V) :- memberchk(N, ['__builtin_is_implicit_lifetime', '__is_implicit_lifetime']), ( cpp_implicit_lifetime(R) -> V = true ; V = false ).   % (0.206, cpp_implicit_lifetime/1)
+%% A STANDARD-LAYOUT TYPE ([class.prop]/3, [basic.types.general]/9; 1.6.214): a scalar, an array of one, and a class with no virtual function and no virtual base,
+%% whose data members are of such types and none a reference, under one access, all of them of one class of its hierarchy, whose bases are such classes, each type
+%% once, and none of them the type of its first member, of that one's first and so on. The trait answered for a trivial class: `struct A { A(); int x; }' was none,
+%% and a class of two accesses, of a reference or of a base and a member of one type was one
+cpp_standard_layout(T) :- catch(ccl_resolve_type(T, R), _, fail), cpp_sl(R).
+cpp_sl(arr(_, E)) :- !, cpp_standard_layout(E).
+cpp_sl(R) :- cpp_sl_class(R, C), !, cpp_sl_parts(C, R, Data, Bs), \+ cpp_polymorphic(C), \+ '$cpp_vbase'(C), \+ '$cpp_lvb'(C, _, _),
+    findall(A, ( member(member(_, N, _), Data), atom(N), ( '$cpp_acc'(C, N, A0) -> A = A0 ; A = (public) ) ), As0), sort(As0, As), \+ As = [_, _|_],
+    \+ ( member(member(MT, _, _), Data), \+ cpp_sl_member(MT) ), \+ ( member(B, Bs), \+ cpp_standard_layout(base([], [typedef(B)])) ),
+    findall(X, cpp_sl_holder(C, R, X), Hs), \+ Hs = [_, _|_], findall(X, cpp_sl_base(C, R, X), Xs), msort(Xs, Ys), sort(Xs, Zs), length(Ys, NY), length(Zs, NZ), NY =:= NZ,
+    \+ ( cpp_sl_first(R, 0, F), cpp_sl_class(F, FC), memberchk(FC, Zs) ).
+cpp_sl(R) :- cpp_trait_of('__is_scalar', R, true).
+cpp_sl_member(MT) :- MT \= ref(_, _), MT \= rref(_, _), cpp_standard_layout(MT).
+cpp_sl_class(R, C) :- cpp_class_of_type(R, C), atom(C), !.
+cpp_sl_class(R, C) :- catch(ccl_resolve_type(R, base(_, [S])), _, fail), compound(S), S =.. [K, C, _], memberchk(K, [struct, union]), atom(C).
+%% ... a class's own data members and its direct bases
+cpp_sl_parts(C, _, Data, Bs) :- cpp_class_l(C, cls(_, Data0, _, _, _)), !, findall(M, ( member(M, Data0), M = member(_, N, _), \+ ( atom(N), sub_atom(N, 0, 1, _, '$'), \+ ccl_anon_member(N) ) ), Data), cpp_direct_bases(C, Bs).
+cpp_sl_parts(_, R, Data, []) :- catch(ccl_members_of(R, Ms), _, fail), ccl_data_members(Ms, Data).
+%% ... each class of the hierarchy that has data members, each base of it, and the types of its first members
+cpp_sl_holder(C, R, C) :- cpp_sl_parts(C, R, [_|_], _).
+cpp_sl_holder(C, R, X) :- cpp_sl_base(C, R, X), cpp_sl_parts(X, base([], [typedef(X)]), [_|_], _).
+cpp_sl_base(C, R, X) :- cpp_sl_parts(C, R, _, Bs), member(B, Bs), ( X = B ; cpp_sl_base(B, base([], [typedef(B)]), X) ).
+cpp_sl_first(T, D, F) :- D < 64, D1 is D + 1, catch(ccl_resolve_type(T, R), _, fail),
+    (   R = arr(_, E) -> ( F = E ; cpp_sl_first(E, D1, F) )
+    ;   cpp_sl_class(R, C), cpp_sl_parts(C, R, Data, Bs), ( Data = [_|_] -> ( cpp_sl_union(C, R) -> member(member(MT, _, _), Data) ; Data = [member(MT, _, _)|_] ), ( F = MT ; cpp_sl_first(MT, D1, F) ) ; member(B, Bs), cpp_sl_first(base([], [typedef(B)]), D1, F) ) ).
+cpp_sl_union(C, R) :- ( '$cpp_union'(C) -> true ; catch(ccl_resolve_type(R, base(_, [union(_, _)])), _, fail) ), !.
+%% AN AGGREGATE HAS NO DATA MEMBER AND NO BASE THAT IS NOT PUBLIC, and from C++20 no constructor that the class declares ([dcl.init.aggr]/1; 1.6.214): the trait
+%% was true of `struct B { int a; private: int b; }'
+cpp_agg_barred(C, R) :- cpp_sl_parts(C, R, Data, _), member(member(_, N, _), Data), atom(N), '$cpp_acc'(C, N, A), A \== (public), !.
+cpp_agg_barred(C, _) :- '$cpp_bacc'(C, _, A), A \== (public), !.
+cpp_agg_barred(C, _) :- cpp_closure_class(C), !.   % a closure's type is none ([expr.prim.lambda.closure]/1)
+cpp_agg_barred(C, _) :- cpp_direct_bases(C, Bs), member(B, Bs), atom(B), '$cpp_acc'(C, B, _), !.   % `using B::B;', whose name the access of the class holds
+cpp_agg_barred(C, R) :- cpp_class_of_type(R, C), cpp_aggregate_class(C), \+ cpp_agg_at_level(C).
 %% A TYPE WHOSE VALUE IS ITS BYTES ([meta.unary.prop]: `has_unique_object_representations', C++17; 0.206), as clang 21 answers it:
 %% an integral or enumeration type whose bits fill its bytes (a `_BitInt' with padding bits is none), a pointer and a pointer to
 %% member; an array of one; a trivially copyable class with no table whose data members and bases each are one and whose bits,
