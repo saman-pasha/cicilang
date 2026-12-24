@@ -5211,7 +5211,7 @@ dr_after_scope(A, L) :- ( sub_atom(A, B0, 1, _, '<') -> true ; atom_length(A, B0
 %% WHY A COPY AND A COPY ASSIGNMENT ARE DELETED (1.6.214; Sema::ShouldDeleteSpecialMember), the first base or field that deletes them or a move that the class declares; and of a deleted constructor and operator= called, where each is written deleted
 dr_gone_notes(implicit_copy, F, C, Ns) :- !, dr_copy_gone(F, C, copy, Ns).
 dr_gone_notes(implicit_assign, F, C, Ns) :- !, dr_copy_gone(F, C, assign, Ns).
-dr_gone_notes(ctor, F, C, [n(L, ['\'', S, '\' has been explicitly marked deleted here'])]) :- dr_class_body(F, C, _, N, R), findall(L0, dr_ctor_deleted_at(R, N, L0), [L]), dr_class_spelled(C, S).
+dr_gone_notes(ctor, F, C0, [n(L, ['\'', S, '\' has been explicitly marked deleted here'])]) :- cpp_rc_bare_class(C0, C), dr_class_body(F, C, _, N, R), findall(L0, dr_ctor_deleted_at(R, N, L0), Ls), sort(Ls, [L]), dr_class_spelled(C, S).
 dr_copy_words(copy, 'copy constructor', copy_ctor).
 dr_copy_words(assign, 'copy assignment operator', copy_assign).
 dr_copy_there(copy, C) :- cpp_special_there(C, copy).

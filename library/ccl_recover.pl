@@ -1169,7 +1169,6 @@ cpp_rc_cands(error(not_lowered(W), _), _, X) :- functor(W, WF, _), memberchk(WF,
 %% ... a const object's member that is not const: its declaration (1.6.76's words)
 %% ... why an implicit default constructor is defined as deleted ([class.default.ctor]/2), clang++'s note of the part at its line, and that part's own
 cpp_rc_cands(error(not_lowered(deleted_call(implicit_default, A0, none)), _), _, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), cpp_rc_gone(A, 0, Ns), !, nb_setval('$ir_fail_note', gone(Ns)).
-cpp_rc_cands(error(not_lowered(deleted_call(ctor, A0, _)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), \+ ck_sub_term(ctor([_|_]), X), !, nb_setval('$ir_fail_note', gone([del(A, ctor)])).
 %% ... and the one instance of a class template whose body's fault it is, where the statement asked it complete
 cpp_rc_cands(E, L, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), integer(L), L > 0, findall(Nm, ( catch('$cpp_inst_fault'(Nm, E1), _, fail), E1 == E ), [Nm]), atom(Nm), \+ catch('$cpp_lib'(Nm), _, fail), !, nb_setval('$ir_fail_note', inst(Nm, L)).
 cpp_rc_cands(error(not_lowered(W), _), _, _) :- ( W = const_this(M, _) ; W = const_this_as(M, _) ; W = vol_this(M, _) ), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(M), nb_setval('$cpp_rc_cls', none), cpp_rc_methods(M, [c(L, _, _)]), !, nb_setval('$ir_fail_note', member_at(M, L)).

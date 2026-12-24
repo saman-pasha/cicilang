@@ -545,7 +545,7 @@ cpp_using_last(N, N) :- atom(N).
 %% `a class named as a base' clause of cpp_init_known and was dropped: every std::function was constructed empty
 cpp_own_name(Base, N) :- Base == N, !.
 cpp_own_name(Base, N) :- '$cpp_inst'(Base, inst(N0, _)), N0 == N.
-cpp_own_name(Base, N) :- nb_getval('$cpp_in_lib', no), atom(Base), atom(N), atomic_list_concat(Ps, '.', Base), Ps = [_, _|_], last(Ps, N), !.   % a nested class's own name (1.6.214): `struct L : In { using In::In; };' in the class that holds In
+cpp_own_name(Base, N) :- nb_getval('$cpp_in_lib', no), atom(Base), atom(N), atomic_list_concat(Ps, '.', Base), Ps = [_, _|_], last(Ps, N), \+ catch('$cpp_inst'(Base, _), _, fail), !.   % a nested class's own name (1.6.214): `struct L : In { using In::In; };' in the class that holds In
 cpp_copy_or_move(Base, [P]) :- ( P = param(T, _) ; P = param(T, _, _) ), ( T = ref(_, base(_, [typedef(Base)])) ; T = rref(_, base(_, [typedef(Base)])) ), !.
 cpp_copy_or_move(Base, [P]) :- cpp_named_self(Base, P, _), !.   % ... or one that names the class otherwise, `S(const S<T> &)' (0.198, cpp_named_self/3)
 cpp_named_params([], _, [], []).

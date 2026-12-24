@@ -145,6 +145,7 @@ ref-conv|r|refconv1.cpp|
 dtor-body|w|dtorbody1.cpp|
 gone-notes|w|gonenotes1.cpp|
 gone-notes|w|gonenotes2.cpp|
+gone-notes|w|gonenotes3.cpp|
 narrow-new|w|narrownew1.cpp|
 narrow-new|r|narrownew2.cpp|-lc++abi
 inst-size|w|instsize1.cpp|

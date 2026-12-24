@@ -9974,9 +9974,6 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   nested one by its bare name (`cpp_own_name/2`). `::In` there, as a base and as a type, is the file's, by its record
   (`cpp_type/2`'s clause of a global path), where it was the class's own, with no word. In the program's code. Fixtures
   `nestbase1.cpp` to `nestbase3.cpp`, `globpath1.cpp`, `globpath2.cpp`. (1.6.214)
-- A CLASS OF THE CLASS AROUND IS COMPLETE FOR A MEMBER OF A MEMBER CLASS TEMPLATE'S INSTANCE (1.6.214;
-  [class.mem.general]/7; `cpp_around_complete/2`): `struct Outer { struct Inner { ... }; template <class T> struct TI {
-  T t; Inner i; }; };` was `field has incomplete type 'Inner'`. Fixture `namesnet4.cpp`. (1.6.214)
 
 ### Methods and calls
 
@@ -11871,13 +11868,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A NESTED CLASS HOLDS ANOTHER CLASS OF ITS HOLDER ([class.mem.general]/6, [basic.lookup.unqual]/8; 1.6.214; `cpp_holder_complete/2` in `cpp_incomplete_members_check/3`): `struct Map {
   struct Entry { int key; }; struct Node { Node *next; Entry e; }; };` was `field has incomplete type 'Entry'`, a valid program refused since 1.6.90; the name is looked up from the record
   out through its holders and their bases. One declared alone there is incomplete, the note by its whole name, `forward declaration of 'Out::In'` (`dr_en_scoped_tag/5`); an elaborated
-  member, `struct Y y;`, and a member of a class that a body holds are asked too (`cpp_tag_step/4`), which built. The lists' topics `nestsib`, `localinc`. (1.6.214)
+  member, `struct Y y;`, and a member of a class that a body holds are asked too (`cpp_tag_step/4`), which built. The lists' topics `nestsib`, `localinc`; a member class template's
+  instance over a class of the class around it, `namesnet4.cpp`. (1.6.214)
 - THE PURE FUNCTIONS THAT MAKE A CLASS ABSTRACT, AND A LATER BASE'S AMONG THEM ([class.abstract]/4; 1.6.214; `cpp_virtuals/3`, `cpp_abstract_class/1`'s second clause): `struct D : X, Y { };
   D d;` over a pure function of Y, and one of a virtual base, built with no word, the place in the table null. Each error of an abstract class has clang++'s notes, once a class, `unimplemented
   pure virtual method 'f' in 'A'`, a function a line, the bases' first (`cpp_pure_note/1` where it is refused, `dr_en/3` where it is said); an array at file scope is `array of abstract
   class type`, and a member of a nested class's type is at its own line. The lists' topic `abspure`. (1.6.214)
 - AN ELEMENT AND A MEMBER THROUGH ANY POINTER ARE PLACES IN A CONSTANT EVALUATION ([expr.sub]/2, [expr.ref]/2; 1.6.214; `cpp_eval_placeish/1`): `m[i][j] += 1` over a class whose operator[] gives a
-  row's address, `at(v, 0)[0]++` and `self()->n = 4` were no assignments, and the function no constant. The lists' topic `evalidx`. (1.6.214)
+  row's address, `at(v, 0)[0]++` and `self()->n = 4` were no assignments, and the function no constant. The lists' topic `evalidx`, and
+  `evalplace1.cpp`, a constexpr matrix's transpose. (1.6.214)
 - A STATIC DATA MEMBER DEFINED OUT OF ITS CLASS IS A CONSTANT FROM THERE ON ([expr.const]/4, [class.static.data]/4; 1.6.214; `cpp_static_def_const/8`): `const int S::k = 5;` and `constexpr O
   O::less{-1};` -- a class's constants of its own type, std::strong_ordering's idiom -- in a static assertion, a bound, a case and a template's argument were `static assertion expression is
   not an integral constant expression` in every version. A template's member, whose definition clang++ takes for no constant before its instance, is taken. The lists' topic `oolconst`. (1.6.214)
@@ -16452,11 +16451,6 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   through it is no constant. `static int a[3]; constexpr S s(a, 3), u(a + 1, 2), t(&a[1], 2);` over a constexpr
   constructor of a pointer and a count were made at run time, and `static_assert(s.n == 3)` refused. Fixture
   `cxaddr1.cpp`. (1.6.214)
-- AN ELEMENT OF A POINTER'S VALUE AND A MEMBER THROUGH ONE ARE PLACES OF A CONSTANT EVALUATION (1.6.214; [expr.sub]/2,
-  [expr.ref]/2; `cpp_eval_placeish/1`): `r[i][j] = m[j][i];` through a class's `constexpr int *operator[](int)`,
-  `s.self()->v = 5;`, `s.arr()[2]++` and `(p + 1)[-1] = 20;` stored nowhere, and their function was no constant: `static
-  assertion expression is not an integral constant expression` over a constexpr matrix's transpose. Fixture
-  `evalplace1.cpp`. (1.6.214)
 - A CONSTANT OVER AN OBJECT THAT IS NONE READS A DATA MEMBER ALONE (1.6.214; [expr.const]/5; `ccl_nc/4`,
   `ccl_nc_data/2`): the read refused `static_assert(t.v == 7);` of a static constexpr member, and of an enumerator,
   through an object that is not constexpr, and `auto c = Em(); static_assert(c == 5);` over a constexpr conversion that

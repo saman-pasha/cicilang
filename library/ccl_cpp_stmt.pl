@@ -1051,7 +1051,7 @@ cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- cpp_self_named(S), ( S =.. [F, L|_], integer(
 %% gives it, the statements after it with it: one step for the body's walk (cpp_stmts/3, whose comments say each) and for the walk that
 %% deduces a result (cpp_first_return_in_/3; 1.6.196) -- a lambda that returned an object of its body's own struct, or whose
 %% body defined an `enum class' before its return, was `lambda_result_type' or `unknown type name'
-cpp_tag_step(plain, declare(L, base(Q, [S0])), Ss, Ss2) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !, cpp_incomplete_members_check(L, none, Ms0), cpp_abstract_members_check(L, none, Ms0),   % (1.6.214)
+cpp_tag_step(plain, declare(L, base(Q, [S0])), Ss, Ss2) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !, ( cpp_class_ctx(Hc) -> true ; Hc = none ), cpp_incomplete_members_check(L, Hc, Ms0), cpp_abstract_members_check(L, none, Ms0),   % (1.6.214)
     (   K == struct, cpp_struct_promotes(N, Ms0)
     ->  Ss2 = [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss]
     ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_class_scoped(Ss, N, Name, Ss1),
