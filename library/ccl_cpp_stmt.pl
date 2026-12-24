@@ -1493,11 +1493,11 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :- Sto \==
 %% array a local of its own, `$ila', built by the roads above (an array of objects in place, destroyed at the scope's end), and the
 %% list over it by the class's two-argument constructor, as cpp_init_list/4 makes it -- `std::initializer_list<int> il{1, 2, 3};' was
 %% `no_constructor(initializer_list.int, 3)'
+cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, init(Items))|Vs], Pieces) :- Items \== [], atom(N), cpp_il_written(T0), nb_getval('$cpp_in_lib', no), !,   % a static local's (1.6.214, cpp_il_array/7)
+    cpp_type(T0, T), cpp_class_of_type(T, C), cpp_il_array(local(Ctx, static), L, B, C, Items, As, P0), cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, ctor(As))|Vs], P1), append(P0, P1, Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :- Items \== [], Sto \== static, Sto \== extern, atom(N),
-    cpp_il_written(T0), cpp_type(T0, T), cpp_class_of_type(T, C), '$cpp_inst'(C, inst(initializer_list, [ET])), !,   % the WRITTEN type asked first: a type caught here was every braced declaration's, and a refusal of its instance (a static assertion's) was swallowed, the class then unknown
-    length(Items, K), ccl_gensym('$ila', Arr), AT = arr(int(K), ET),
-    cpp_decl_pieces(Ctx, L, Sto, ET, [var(Arr, AT, init(Items))], P0),
-    cpp_temporary(T, C, [id(Arr), int(K)], ILE), ccl_declare(N, T),
+    cpp_il_written(T0), cpp_type(T0, T), cpp_class_of_type(T, C), '$cpp_inst'(C, inst(initializer_list, _)), !,   % the WRITTEN type asked first: a type caught here was every braced declaration's, and a refusal of its instance (a static assertion's) was swallowed, the class then unknown
+    cpp_il_array(local(Ctx, Sto), L, B, C, Items, As, P0), cpp_temporary(T, C, As, ILE), ccl_declare(N, T),
     append(P0, [declaration(L, Sto, B, [var(N, T, ILE)])|P1], Pieces), cpp_decl_pieces(Ctx, L, Sto, B, Vs, P1).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :- cpp_has_auto(T0), !,      % auto the reader could not infer: a lambda, a call of a method or a template
     cpp_where(auto(N), cpp_expr(Ctx, I0, I)), ( catch(cpp_sure_operand(I), _, fail) -> KS = sure ; KS = unsure ), cpp_note_auto_local(N, KS),   % ... its type no operand rule asks (1.6.68, cpp_sure_operand/1), but where the walked initializer's is the program's words, an overload's chosen among them (1.6.196)
@@ -2577,6 +2577,7 @@ cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT,
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), !,   % A CLASS OF NO CONSTRUCTOR THAT IS NO AGGREGATE (1.6.196), a private member's: `{}' its bytes zero ([dcl.init]/8), one item a copy
     ( Items == [] -> cpp_zero_fill(MT, Place, L, Inits, Rest) ; Items = [item(_, V)], cpp_member_from(MT, Place, V, L, Inits, Rest) ).
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_trivial_default(MC), !, cpp_zero_fill(MT, Place, L, Inits, Rest).   % `m{}' OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED AND HAS NOTHING TO DO is value-initialized, its bytes zero ([dcl.init.list]/3.5, [dcl.init]/8; 0.201): the constructor road named an implicit constructor that is never made -- <mdspan>'s `__extents_{}' -- and an empty class's byte is no byte to write (cpp_zero_fill)
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), '$cpp_inst'(MC, inst(initializer_list, [_])), \+ ( Items = [item(_, V1)], cpp_class_of_type_of(V1, MC) ), !, cpp_il_item(MT, init(Items), E1), cpp_member_from(MT, Place, E1, L, Inits, Rest).   % A LIST OF LISTS' ELEMENT, a list with an array of its own (1.6.214; [dcl.init.list]/3.6): `std::initializer_list<std::initializer_list<int>> b = {{1, 2}, {3}};' was `not lowered yet: member_not_constructed(...)'
 cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
     ( cpp_il_ctor_for(MC, Items, ET) -> cpp_init_list(ET, Items, IL), Args = [IL] ; findall(V, member(item(_, V), Items), Args) ),
     length(Args, NA), ( cpp_ctor(MC, Args, CName) -> true ; cpp_refuse(L, member_not_constructed(MC, NA)) ), cpp_fill_defaults(CName, Args, Args1), S = expr(L, call(id(CName), [addr(Place)|Args1])).

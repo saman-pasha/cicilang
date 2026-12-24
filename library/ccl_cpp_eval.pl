@@ -221,8 +221,11 @@ cpp_eval_arg(_, A, Env, V) :- cpp_eval_reduce(A, Env, V).
 %% bound and never read -- clang++ takes it, and the evaluator found no address for the caller's plain local, and failed. The cell
 %% holds `'$unseen'(E)': a read of it or a store into it fails (cpp_eval_load/2, cpp_eval_store_ptr/2), as clang++ refuses them
 cpp_eval_unseen(id(N), Env) :- atom(N), \+ memberchk(N-_, Env), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail),
-    \+ ( catch(cpp_eval_reduce(id(N), Env, R), _, fail), R \== id(N), cpp_eval_value(R, _) ).   % AN OBJECT WHOSE VALUE THE EVALUATOR KNOWS IS SEEN: a constexpr local's, a constant's -- its address a cell of that value, as before 0.258 (`none.has_value()' over `constexpr OptBool none' read an unseen object, and std::is_within_lifetime answered false)
+    \+ ( catch(cpp_eval_reduce(id(N), Env, R), _, fail), R \== id(N), cpp_eval_value(R, V), \+ ( V = ptr(cell(Id), _), cpp_ec_get(Id, '$unseen'(_)) ) ).   % AN OBJECT WHOSE VALUE THE EVALUATOR KNOWS IS SEEN: a constexpr local's, a constant's -- its address a cell of that value, as before 0.258 (`none.has_value()' over `constexpr OptBool none' read an unseen object, and std::is_within_lifetime answered false)
 cpp_eval_unseen_cell(id(N), Id) :- atom_concat('$cpp_unseen:', N, K), ( nb_current(K, Id0), catch(cpp_ec_get(Id0, '$unseen'(_)), _, fail) -> Id = Id0 ; cpp_ec_new('$unseen'(id(N)), Id), nb_setval(K, Id) ).   % one cell a name: `&x == &x' holds
+%% ... A STATIC ARRAY WHOSE ITEMS ARE NO CONSTANTS IS ITS ADDRESS STILL (1.6.214; [expr.const]/5.9): `static int a[3]; constexpr S s(a, 3);' over a
+%% constexpr constructor of a pointer and a count, `S u(a + 1, 2)' and `S t(&a[1], 2)' were made at run time, and `static_assert(s.n == 3)' refused
+cpp_eval_unseen_array(N, Env, Id) :- atom(N), \+ memberchk(N-_, Env), catch(ccl_declared(N, T), _, fail), nonvar(T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), cpp_eval_unseen_cell(id(N), Id).
 cpp_eval_step :- ( nb_current('$cpp_eval_steps', K) -> true ; K = 0 ), K < 200000, K1 is K + 1, nb_setval('$cpp_eval_steps', K1).   % unset where the evaluator is entered below 0.72's road (a fold's depth above 0): the count starts here
 %% the statements of a block: the outcome is `next' (fell through), `ret(V)', `break' or `continue'
 cpp_eval_stmts([], Env, Env, next).
@@ -362,7 +365,7 @@ cpp_eval_reduce('$val'(V), _, '$val'(V)) :- !.
 cpp_eval_reduce(id(G), _, R) :- atom(G), atom_concat('$glob.', N, G), !, cpp_eval_reduce(id(N), [], R).   % `::tab' beside a parameter tab: the object that the reference of the unit's own names, no parameter in sight (1.6.193, cpp_glob_alias/3)
 cpp_eval_reduce(id(N), Env, '$val'(F)) :- atom(N), nb_current('$cpp_flt_seen', yes), \+ memberchk(N-_, Env), cpp_eval_flt_const(N, F), !.   % a constexpr floating object's value (0.258, cpp_note_const/5)
 cpp_eval_reduce(id(N), Env, '$val'(V)) :- atom(N), nb_current('$cpp_ptr_seen', yes), \+ memberchk(N-_, Env), cpp_eval_ptr_const(N, ptr, I), !, cpp_eval_expr(I, [], V).   % a constexpr pointer's value (1.6.196)
-cpp_eval_reduce(id(N), Env, R) :- !, ( cpp_eval_addr(id(N), Env, A), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R) ; memberchk(N-'$cell'(Id), Env), cpp_ec_get(Id, '$undef'(_, _)) -> fail ; cpp_eval_function(N) -> R = '$val'(fn(N)) ; R = id(N) ).   % a name: its cell's value, an array DECAYED to a pointer to its first element
+cpp_eval_reduce(id(N), Env, R) :- !, ( cpp_eval_addr(id(N), Env, A), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R) ; memberchk(N-'$cell'(Id), Env), cpp_ec_get(Id, '$undef'(_, _)) -> fail ; cpp_eval_function(N) -> R = '$val'(fn(N)) ; cpp_eval_unseen_array(N, Env, Id) -> R = '$val'(ptr(cell(Id), [0])) ; R = id(N) ).   % a name: its cell's value, an array DECAYED to a pointer to its first element, one that the evaluation does not see too (1.6.214)
 cpp_eval_reduce(W, _, '$val'(ptr(cell(Id), [0]))) :- ( W = str(Cs0) ; W = u8str(Cs0) ), !, ( member(C, Cs0), C > 127, catch(ccl_type_of(index(W, int(0)), ET), _, fail), ET \== unknown -> cpp_eval_text_units(Cs0, ET, Cs) ; Cs = Cs0 ), append(Cs, [0], L), cpp_ec_new(arr(L), Id), atom_concat('$cpp_ecs:', Id, SK), nb_setval(SK, yes).   % the cell is a literal's: a pointer into it may be a global's constant
 %% ... A WIDE LITERAL is its code units (0.115): `L"true"' and `U"..."' the code points, `u"..."' UTF-16 units
 %% (ir_utf8_decode, ir_wide_units: the lowering's own doors), the cell marked with its kind so a pointer into it spells
@@ -670,6 +673,7 @@ cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_lit(Id, W), W \=
 %% ... AN ADDRESS WITHIN A NAMED OBJECT OF STATIC STORAGE is written by the object's name (1.6.196): `big(k, k + 3)' over a constexpr array k is
 %% `k + 1', and a member's or an element's the path to it; a local's object is no constant's address. A function pointer is its function
 cpp_eval_init_term(ptr(cell(Id), Path), T) :- atom_concat('$cpp_gcell_of:', Id, OK), nb_current(OK, ON), ( ON = local(N) -> ccl_locals_hold(N) ; N = ON, \+ ccl_locals_hold(N) ), !, ( append(P0, [K], Path), integer(K) -> cpp_eval_path_term(P0, id(N), B), ( K =:= 0 -> T = B ; T = bin('+', B, int(K)) ) ; cpp_eval_path_term(Path, id(N), B), T = addr(B) ).
+cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_get(Id, '$unseen'(id(N))), \+ ccl_locals_hold(N), !, ( K =:= 0 -> T = id(N) ; T = bin('+', id(N), int(K)) ).   % ... within an array of static storage that the evaluation does not see (1.6.214)
 cpp_eval_init_term(fn(F), id(F)) :- !.
 %% every value is spelled, or the whole fails: a value it cannot spell -- a pointer to a local's cell -- had been DROPPED,
 %% and the items after it moved up a member (`{ ptr 4, i64 0 }' for a string_view whose size is 4)

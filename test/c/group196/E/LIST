@@ -436,3 +436,6 @@ using-set|w|usingset4.cpp|
 using-set|r|usingmany1.cpp|
 friendset|r|friendns1.cpp|
 ctad-one|w|ctadone1.cpp|
+list-list|r|listlist2.cpp|
+list-list|r|ilstatic1.cpp|
+constexpr-addr|r|cxaddr1.cpp|

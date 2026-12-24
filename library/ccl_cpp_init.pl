@@ -762,6 +762,16 @@ cpp_init_call(E) :- compound(E), functor(E, F, _), memberchk(F, [bin, neg, not, 
 %% refused, `static assertion expression is not an integral constant expression'
 cpp_init_folds(_, _, I, I) :- cpp_init_call(I), !.
 cpp_init_folds(yes, T, I, I1) :- compound(I), nb_current('$cpp_in_lib', no), I \= init(_), \+ cpp_eval_lit_term(I), \+ catch(ccl_const_eval(I, _), _, fail), catch(cpp_dyn_scalar_type(T), _, fail), cpp_cx_value(T, I, I1).
+%% THE ARRAY BEHIND AN OBJECT OF std::initializer_list ([dcl.init.list]/6; 1.6.214): an object of the list's own scope and storage beside it, `$ila', and the
+%% list over it by the class's two-argument constructor; an inner list's array one more of them, so that the objects of `std::initializer_list<std::
+%% initializer_list<P>> q = {{1, 2}, {3}};' live as long as q. `static std::initializer_list<int> g = {1, 2};' at file scope and in a function was `no
+%% matching constructor for initialization of 'std::initializer_list<int>'' in every version, and a list of lists `not lowered yet'
+cpp_il_array(How, L, B0, C, Items0, [id(Arr), int(K)], Ps) :- '$cpp_inst'(C, inst(initializer_list, [ET])), length(Items0, K), cpp_il_inner(Items0, How, L, B0, ET, Items, P0), ccl_gensym('$ila', Arr),
+    V = var(Arr, arr(int(K), ET), init(Items)), ( B0 = base(Q, _), memberchk(constexpr, Q) -> B = B0 ; B = ET ),
+    ( How = local(Ctx, Sto) -> cpp_decl_pieces(Ctx, L, Sto, B, [V], P1) ; cpp_item(declaration(L, static, B, [V]), P1) ), append(P0, P1, Ps).
+cpp_il_inner([], _, _, _, _, [], []).
+cpp_il_inner([item(D, init([I|Is]))|Xs], How, L, B, ET, [item(D, call(id(C), As))|Ys], Ps) :- cpp_class_of_type(ET, C), '$cpp_inst'(C, inst(initializer_list, _)), !, cpp_il_array(How, L, B, C, [I|Is], As, P0), append(P0, P1, Ps), cpp_il_inner(Xs, How, L, B, ET, Ys, P1).
+cpp_il_inner([X|Xs], How, L, B, ET, [X|Ys], Ps) :- cpp_il_inner(Xs, How, L, B, ET, Ys, Ps).
 %% auto parameters become invented type parameters, in order: `$A1', `$A2' ...
 cpp_auto_params(Ps, K, Ps1, TPs) :-
     cpp_auto_params_(Ps, K, Ps1, TPs0, Rs),
@@ -904,7 +914,8 @@ cpp_static_decls(L, C, [N-T0|Ss], Ds) :- nb_setval('$cpp_static_refused', []), c
 cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_type(T0, T1), cpp_static_auto(C, N, T1, T2), cpp_static_sized(C, N, Name, T2, T),
     ( cpp_static_inst_note(C, N, Name, T0, IL) -> L = IL, Inst = yes ; L = L0, Inst = no ),
     ( cpp_sinit(C, N, E), ( catch('$cpp_dmi_line'(C, N, ML), _, fail) -> true ; ML = L ) -> cpp_static_enum_check(ML, T0, Name, T, E, E), cpp_static_narrow(ML, C, T, E), ( Inst == yes -> cpp_static_inst_warn(Name, ML, T0, E) ; cpp_static_conv_warn(ML, T0, E) ) ; true ),   % a literal for its enumeration (1.6.121); its constant's conversion (1.6.122)
-    (   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
+    (   cpp_il_written(T), \+ cpp_lib_class(C), cpp_sinit(C, N, init([I9|Is9])), cpp_class_of_type(T, C9) -> ( catch('$cpp_sinline'(C, N), _, fail) -> B9 = T ; B9 = base([constexpr, const], [int]) ), cpp_in_class(C, ( cpp_il_array(file, L, B9, C9, [I9|Is9], As9, Ds9), cpp_fold_ctor_init(N, T, C9, ctor(As9), I0) )), nb_setval('$cpp_static_refused', Ds9), D = declaration(L, linkonce, T, [var(Name, T, I0)])   % `static constexpr std::initializer_list<int> u = {8, 9};' (1.6.214, cpp_il_array/7)
+    ;   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   cpp_static_scalar_const(C, N, T, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   cpp_static_elem_items(C, N, T, I0), cpp_static_elems(L, linkonce, T, C, Name, T, I0, Out), append(_, [D], Out) -> true   % an array of a class with constructors, of an instance or inline (1.6.214)
     ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
