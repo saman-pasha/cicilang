@@ -471,3 +471,6 @@ conv-tmpl|r|convtmpl2.cpp|-w
 const-obj|r|constauto1.cpp|-w
 const-obj|r|constauto2.cpp|-w
 const-obj|r|constauto3.cpp|-w
+net-tmpl|r|tmplnet3.cpp|-w
+net-scalar|r|scalarnet1.cpp|-w
+net-exc|r|excnet1.cpp|-w

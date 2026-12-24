@@ -12688,8 +12688,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
-  called the first declared, the pack's and the forwarding one, with no word. A scalar's prvalue binds `T &&` better
-  than `const T &`, as a class's does (`cpp_ref_rank/2`). Asked in the program's code. Fixtures `partorder1.cpp`,
+  called the first declared, the pack's and the forwarding one, with no word. The references that an argument binds
+  are ranked before it, so that `s(1)` is the forwarding one's (`cpp_refs_better/3`; [over.ics.rank]/3.2.3). Asked in the
+  program's code. Fixtures `partorder1.cpp`,
   `partorder2.cpp`. (1.6.214)
 - AN ABBREVIATED TEMPLATE IS NO FUNCTION OF ITS NAME'S SET (1.6.214; [dcl.fct]/22; `cpp_fn_put/4`): `int k(Num auto x);`
   beside `int k(...);` was noted as a function of an `auto` parameter too, and `k("s")` was `undeclared('k.auto')`, or
