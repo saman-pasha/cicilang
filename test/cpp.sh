@@ -410,7 +410,8 @@ case "$got" in *"use of undeclared identifier 'hidden'"*"exit 1"*) echo "ok   mo
 echo "-- and four refusals of the earlier steps, in clang++'s words since 1.6.76 (the enumerator's since 1.6.94): a promise with none of its members (its initial_suspend since 1.6.91), an abstract class's variable, a non-const member called in a lambda over a const object, an enumerator whose initializer folds nowhere"
 for pair in "coro:coro.cpp:3: error: no member named 'initial_suspend' in 'Task::promise_type'" "abstract:abstract.cpp:5: error: variable type 'Shape' is an abstract class" "lambda_method:lambda_method.cpp:4: error: 'this' argument to member function 'bump' has type 'const Counter', but function is not marked const" "enumnotconst:enumnotconst.cpp:4: error: expression is not an integral constant expression"; do
   n=${pair%%:*}; what=${pair#*:}
-  got=$("$ROOT/bin/cicilang++" -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
+  flags=$(cat "$ROOT/test/cpp/$n.flags" 2>/dev/null)   # co_return is a keyword at C++20 alone (1.6.217)
+  got=$("$ROOT/bin/cicilang++" $flags -c "$ROOT/test/cpp/$n.cpp" -o "$n.o" 2>&1; echo "exit $?")
   case "$got" in *"$what"*"exit 1"*) echo "ok   $n.cpp is refused: $what" ;; *) echo "FAIL $n.cpp should be refused with '$what'"; echo "     got  $got" | head -3; failures=$((failures + 1)) ;; esac
 done
 echo "-- and the access faults, in clang++'s words since 1.6.102: a private and a protected member, a constructor, a destructor, an operator, a public member of a private base, a member pointer, a nested class, a friend of another instance"

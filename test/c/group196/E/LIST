@@ -60,3 +60,417 @@ ns-enum|r|nsenum1.cpp|
 ns-enum|r|nsenum2.cpp|
 ns-macro|e|nsmacro1.cpp|
 global-path|r|gpath1.cpp|
+thread-objects|r|thrfile1.cpp|-lc++abi
+thread-objects|r|thrfile2.cpp|-lc++abi -pthread
+thread-objects|r|thrunit1.cpp|thrunit1b.cpp -lc++abi
+thread-objects|r|exttls1.c|exttls1b.c
+agg-place|r|aggplace1.cpp|-lc++abi -Wno-c99-designator
+agg-place|r|aggplace2.cpp|-lc++abi -Wno-c99-designator
+static-types|w|ginit1.c|
+static-types|w|ginit2.c|
+static-types|w|ginit3.c|
+static-types|w|ginit4.c|
+static-types|w|ginit5.c|
+static-types|w|ginit6.c|
+static-types|w|ginit7.c|
+static-types|w|ginit8.c|
+static-types|w|ginit9.c|
+static-types|r|ginit10.c|
+static-types|r|ginit11.c|
+static-types|r|elidestr1.c|
+static-types|r|boolptr1.cpp|
+static-types|f|vecglobal1.c|
+static-types|e|vecglobal2.c|
+lib-macro|r|libmacro1.cpp|-isystem sysm
+lib-macro|e|libmacro2.cpp|
+lib-macro|e|libmacro3.cpp|
+lib-macro|r|libmacro4.cpp|
+adl-macro|r|adlmacro1.cpp|
+unit-types|r|unnamed1.cpp|unnamed1b.cpp
+key-dtor|r|keyd0a.cpp|keyd0b.cpp keyd0c.cpp -lc++abi
+member-arg|r|memarg1.cpp|-lc++abi
+member-arg|r|memarg2.cpp|-lc++abi
+member-arg|r|memarg3.cpp|
+member-arg|r|memarg4.cpp|
+unit-types|r|unnamed2.cpp|
+member-arg|r|memarg5.cpp|
+assert-bool|w|assertbool1.cpp|
+lambda-types|r|lamtype1.cpp|
+unnamed-holder|r|tdunnamed1.cpp|-Wno-non-c-typedef-for-linkage
+auto-enum|r|autoenum1.cpp|
+wide-case|r|widecase1.cpp|
+weak-dead|r|weakdead1.c|
+weak-dead|r|weakdead2.cpp|
+union-static|r|unionstat1.cpp|
+cref-const|r|crefconst1.cpp|
+enum-qual|r|enumqual1.cpp|
+enum-qual|r|enumqual2.cpp|
+enum-qual|r|enumqual3.cpp|
+enum-qual|r|enumqual4.cpp|
+td-name|r|tdname1.cpp|
+td-name|r|tdname2.cpp|
+ns-arg|r|nsarg1.cpp|
+ns-arg|r|nsarg2.cpp|
+tag-member|r|tagmember1.cpp|
+static-local|w|staticlocal1.cpp|
+auto-same|w|autosame1.cpp|
+auto-same|r|autosame2.cpp|
+auto-same|r|autosame3.cpp|
+ref-const|w|refconst1.cpp|
+ref-const|r|refconst2.cpp|
+adl-enum|r|adlenum1.cpp|
+adl-enum|r|adlenum2.cpp|
+adl-enum|w|adlenum3.cpp|
+adl-enum|w|adlenum4.cpp|
+op-name|r|opname1.cpp|
+op-hide|r|ophide1.cpp|
+op-hide|r|ophide2.cpp|
+priv-agg|r|privagg1.cpp|-lc++abi
+priv-agg|r|privagg2.cpp|
+priv-agg|w|privagg3.cpp|
+glob-line|w|globline1.cpp|
+ns-enum-name|w|nsenumname1.cpp|
+tls-target|w|tlstarget1.c|--target=arm64-apple-macos
+tls-target|w|tlstarget1.c|--target=x86_64-apple-macos10.6
+tls-target|w|tlstarget1.c|--target=x86_64-apple-darwin10
+tls-target|w|tlstarget1.c|--target=arm64-apple-ios
+tls-target|w|tlstarget1.c|--target=arm64-apple-ios8
+tls-target|w|tlstarget1.c|--target=arm64-apple-macos11
+tls-target|w|tlstarget1.cpp|--target=arm64-apple-macos
+lib-part|r|libpart1.cpp|
+lib-part|w|libpart2.cpp|
+dtor-trait|r|dtortrait1.cpp|
+dtor-trait|r|dtorhidden1.cpp|
+ref-conv|r|refconv1.cpp|
+dtor-body|w|dtorbody1.cpp|
+gone-notes|w|gonenotes1.cpp|
+gone-notes|w|gonenotes2.cpp|
+narrow-new|w|narrownew1.cpp|
+narrow-new|r|narrownew2.cpp|-lc++abi
+inst-size|w|instsize1.cpp|
+inst-size|w|instsize2.cpp|
+inst-size|r|instsize3.cpp|
+sys-redef|w|sysredef1.c|-isystem sysm
+sys-redef|w|sysredef1.cpp|-isystem sysm
+sys-redef|w|sysredef2.c|-isystem sysm
+sys-redef|w|sysredef2.cpp|-isystem sysm
+cond-conv|w|condconv1.c|
+cond-conv|w|condconv1.cpp|
+using-ext|w|usingext1.cpp|
+using-ext|w|usingext1.cpp|-std=c++20
+field-uninit|w|fielduninit1.cpp|
+macro-redef|f|macredef1.c|
+macro-redef|f|macredef1.cpp|
+macro-redef|e|macredef2.c|
+macro-redef|e|macredef2.cpp|
+nx-overload|w|nxoverload1.cpp|
+ti-key|r|tikey1.cpp|tikey1b.cpp -lc++abi
+unn-place|w|unnplace1.c|
+unn-place|w|unnplace2.cpp|
+unn-place|w|unnplace3.cpp|
+unn-place|w|unnplace4.cpp|
+unn-place|w|unnplace5.cpp|
+unn-place|w|unnplace6.cpp|
+unn-place|w|unnplace7.c|
+unn-place|w|unnplace8.cpp|
+clos-place|w|closplace1.cpp|
+unn-place|w|unnplace9.c|
+non-compat|w|noncompat1.cpp|
+non-compat|w|noncompat1.cpp|-Wno-non-c-typedef-for-linkage
+unn-base|r|unnbase1.cpp|-lc++abi
+anon-sym|r|anonsym1.cpp|-w anonsym1b.cpp
+inst-file|e|instfile1.c|instfile1b.c instfile1c.c
+ns-dir|r|nsdir1.cpp|
+ns-dir|r|nsdir2.cpp|
+ns-dir|r|nsdir3.cpp|
+ns-dir|r|nsdir4.cpp|
+anon-inline|r|inlanon1.cpp|
+vb-init|r|vbinit1.cpp|
+vb-init|r|vbinit2.cpp|
+anon-sym|r|anonop1.cpp|
+using-fn|w|usingfn1.cpp|
+using-fn|w|usingfn2.cpp|
+using-fn|w|usingfn3.cpp|
+const-obj|r|constobj1.cpp|
+const-obj|r|constobj2.cpp|
+const-obj|r|constobj3.cpp|
+const-obj|w|constobj4.cpp|
+dead-def|r|deaddef1.cpp|
+dead-def|r|deaddef1.c|
+op-cand|w|opcand1.cpp|
+op-cand|w|opcand2.cpp|
+op-cand|w|opcand3.cpp|
+birth|r|birth9.cpp|
+drop-value|r|dropval1.cpp|-Wno-unused-value
+drop-value|r|dropval2.cpp|-Wno-unused-value
+drop-value|r|dropval3.cpp|-Wno-unused-value
+drop-value|r|dropval4.cpp|-Wno-unused-value
+drop-value|w|unusedcall1.c|
+drop-value|w|unusedcall2.cpp|
+comma-op|r|commaop1.cpp|-w
+comma-op|r|commaop2.cpp|-w
+comma-op|r|commaop3.cpp|-w
+comma-op|r|commaop4.cpp|-w
+op-cand|w|tmplrec1.cpp|
+drop-value|r|dropval5.cpp|-w
+const-call|w|constcall1.cpp|
+const-call|w|constcall2.cpp|
+const-call|w|constcall3.cpp|
+const-body|w|constbody1.cpp|-std=c++20
+const-body|w|constbody2.cpp|-std=c++20
+const-body|r|constbody3.cpp|-std=c++20 -Wno-unused-value
+range-lit|r|rangelit1.cpp|-std=c++20 -w
+range-lit|r|rangelit2.cpp|-std=c++20 -w
+range-lit|w|rangelit3.cpp|-w
+arr-made|r|arrmade1.cpp|-std=c++20 -w
+arr-made|r|arrmade2.cpp|-std=c++20 -w
+static-ref|r|gref8.cpp|-w
+var-tmpl|r|vartmpl1.cpp|-std=c++20 -w
+var-tmpl|r|vartmpl2.cpp|-std=c++20 -w
+var-tmpl|r|vartmpl3.cpp|-std=c++20 -w
+var-tmpl|w|vartmpl4.cpp|-w
+var-tmpl|w|vartmpl5.cpp|-w
+var-tmpl|r|vartmpl6.cpp|-std=c++20 -w
+var-tmpl|r|vartmpl7.cpp|-std=c++20 -w
+new-nested|r|newnest1.cpp|
+spec-qual|r|specqual1.cpp|-std=c++20 -w
+spec-qual|w|specqual2.cpp|
+spec-qual|w|specqual3.cpp|-std=c++20
+var-tmpl|r|vartmpl8.cpp|-std=c++20 -w
+cpp-net|r|friendlater1.cpp|-std=c++20 -w
+cpp-net|r|usingdir1.cpp|-std=c++20 -w
+cpp-net|r|usingdir2.cpp|-std=c++20 -w
+cpp-net|r|usingdir3.cpp|-std=c++20 -w
+cpp-net|r|aggbase1.cpp|-std=c++20 -w
+cpp-net|r|packinit1.cpp|-std=c++20 -w
+cpp-net|r|adlkey1.cpp|-std=c++20 -w
+cpp-net|r|cppnet1.cpp|-std=c++20 -w
+cpp-net|r|cppnet2.cpp|-std=c++20 -w
+agg-copy|r|aggcopy1.cpp|-std=c++20 -w
+agg-copy|r|aggcopy2.cpp|-std=c++20 -w
+agg-copy|r|aggcopy3.cpp|-std=c++20 -w
+agg-copy|r|aggcopy4.cpp|-std=c++20 -w
+agg-copy|r|onetemp1.cpp|-std=c++20 -w
+agg-copy|r|lifenet1.cpp|-std=c++20 -w
+agg-copy|r|lifenet2.cpp|-std=c++20 -w
+leaves|r|leaves1.cpp|
+leaves|r|leaves2.cpp|
+leaves|r|leaves3.cpp|
+leaves|r|leaves4.cpp|
+leaves|r|leaves5.cpp|
+leaves|r|leaves6.cpp|
+leaves|r|leaves7.cpp|
+leaves|r|leaves8.cpp|
+leaves|r|leaves9.cpp|
+leaves|r|leaves10.cpp|
+leaves|r|leaves11.cpp|
+leaves|r|leaves12.cpp|
+leaves|r|leaves13.cpp|
+leaves|r|leaves14.cpp|
+defobj|r|defobj1.cpp|
+defobj|r|defobj2.cpp|
+defobj|r|defobj3.cpp|
+defobj|r|defobj4.cpp|
+defobj|r|defobj5.cpp|
+elabns|r|elabns1.cpp|
+elabns|r|elabns2.cpp|
+unnauto|r|unnauto1.cpp|
+unionholds|r|unionholds1.cpp|
+unnnest|r|unnnest1.cpp|
+lclagain|r|lclagain1.cpp|
+lclagain|r|lclagain2.cpp|
+lclagain|r|lclagain3.cpp|
+nsownname|r|nsownname1.cpp|
+nsunion|r|nsunion1.cpp|
+nsunion|r|nsunion2.cpp|
+nsunion|r|nsunion3.cpp|
+elabglobal|r|elabglobal1.cpp|
+elabglobal|r|elabglobal2.cpp|
+fnhides|r|fnhides1.cpp|
+enumcall|r|enumcall1.cpp|
+enumcall|r|enumcall2.cpp|
+enumcall|r|enumcall3.cpp|
+clinkover|r|clinkover1.cpp|
+clinkover|r|clinkover2.cpp|
+clinkover|r|clinkover3.cpp|
+enumouter|r|enumouter1.cpp|
+enumouter|r|enumouter2.cpp|
+enumouter|w|enumouter3.cpp|
+enumouter|w|enumouter4.cpp|
+enumouter|w|enumouter5.cpp|
+aggtemp|r|aggtemp1.cpp|
+aggtemp|r|aggtemp2.cpp|
+aggtemp|r|aggtemp3.cpp|
+arrelide|r|arrelide1.cpp|
+arrelide|r|arrelide2.cpp|
+arrelide|r|arrelide3.cpp|
+arrelide|r|arrelide4.cpp|
+arrelide|r|arrelide5.cpp|
+slice|r|slice1.cpp|
+lrefword|w|lrefword1.cpp|
+lrefword|w|lrefword2.cpp|
+lrefword|w|lrefword3.cpp|
+nested-case|f|nest12.c|
+nested-case|l|nest13.c|
+nested-case|w|nest14.c|
+birth|r|birth10.cpp|
+lrefword|w|lrefword4.cpp|
+aggtemp|r|aggtemp4.cpp|-Wno-c99-extensions
+friendlib|r|friendlib1.cpp|-w
+friendlib|r|friendlib2.cpp|-w
+friendlib|r|friendlib3.cpp|-w
+arrdeduce|r|arrdeduce1.cpp|
+arrdeduce|w|arrdeduce2.cpp|
+rangearr|r|rangearr1.cpp|
+rangearr|r|rangearr2.cpp|
+rangearr|w|rangearr3.cpp|
+rangearr|r|rangearr4.cpp|
+rangearr|w|rangearr5.cpp|
+expspec|r|expspec1.cpp|
+expspec|r|expspec2.cpp|
+expspec|r|expspec3.cpp|
+expspec|r|expspec4.cpp|
+expspec|r|expspec5.cpp|expspec5b.cpp
+expspec|r|expspec5.cpp|expspec5b.cpp -O2
+expspec|r|expspec6.cpp|expspec6b.cpp
+expspec|r|expspec6.cpp|expspec6b.cpp -O2
+expspec|r|expspec7.cpp|
+membertmpl|r|membertmpl1.cpp|
+membertmpl|r|membertmpl2.cpp|
+friendset|r|friendset1.cpp|
+friendset|r|friendset2.cpp|
+friendset|r|friendset3.cpp|
+friendset|w|friendset4.cpp|
+friendset|r|friendset5.cpp|
+access|w|access1.cpp|
+access|w|access2.cpp|
+access|w|access3.cpp|
+access|r|access4.cpp|
+access|r|access5.cpp|
+friendset|r|friendsym1.cpp|
+listlist|r|listlist1.cpp|
+usingblk|r|usingblk1.cpp|
+innertype|r|innertype1.cpp|
+innertype|r|innertype1.c|
+memberenum|r|memberenum1.cpp|
+memberenum|r|memberenum2.cpp|
+memberenum|r|memberenum3.cpp|
+nestedbody|r|nestedbody1.cpp|
+nestedbody|r|nestedbody2.cpp|
+namesnet|r|namesnet1.cpp|
+tmplnet|r|tmplnet1.cpp|
+classnet|r|classnet1.cpp|
+inhctor|r|inhctor1.cpp|
+inhctor|r|inhctor2.cpp|
+specdflt|r|specdflt1.cpp|
+fnconst|r|fnconst1.cpp|
+livesnet|r|livesnet2.cpp|
+namesnet|r|namesnet2.cpp|
+classnet|r|classnet2.cpp|
+expspec|w|expspec8.cpp|
+staticarr|r|staticarr1.cpp|
+staticarr|r|staticarr2.cpp|
+staticarr|r|staticarr3.cpp|
+staticarr|r|staticarr4.cpp|
+arrbound|r|arrbound1.cpp|
+arrbound|r|arrbound2.cpp|
+runarr|r|runarr1.cpp|
+runarr|r|runarr2.cpp|
+ptrbase|r|ptrbase1.cpp|
+ptrbase|r|ptrbase2.cpp|
+staticdyn|r|staticdyn1.cpp|
+constaddr|r|constaddr1.cpp|
+deparr|r|deparr1.cpp|
+deparr|r|deparr2.cpp|
+deparr|w|deparr3.cpp|
+boolconst|r|boolconst1.c|
+boolconst|r|boolconst2.cpp|
+aggdflt|r|aggdflt1.cpp|
+aggdflt|r|aggdflt2.cpp|
+aggdflt|r|aggdflt3.cpp|
+aggdflt|r|aggdflt4.cpp|
+globalsnet|r|globalsnet1.cpp|
+exprnet|r|exprnet1.cpp|
+livesnet|r|livesnet3.cpp|
+aggdflt|r|aggdflt5.cpp|
+aggdflt|r|aggdflt6.cpp|
+aggdflt|r|aggdflt7.cpp|
+aggdflt|r|aggdflt8.cpp|
+classnet|r|classnet3.cpp|
+tmplnet|r|tmplnet2.cpp|
+adltmpl|r|adltmpl1.cpp|
+adltmpl|r|adltmpl2.cpp|
+aliasparam|r|aliasparam1.cpp|
+aliasparam|r|aliasparam2.cpp|
+ctorrank|r|ctorrank1.cpp|
+ctorrank|r|ctorrank2.cpp|
+ctorrank|r|ctorrank3.cpp|
+constnet|r|constnet1.cpp|
+namesnet|r|namesnet3.cpp|
+const-obj|r|constobj5.cpp|
+const-obj|r|constobj6.cpp|
+const-obj|r|constobj7.cpp|
+globarg|r|globarg1.cpp|
+agginit|r|agginit1.cpp|
+agginit|r|agginit2.cpp|
+agginit|r|agginit3.cpp|
+ptrnet|r|ptrnet1.cpp|
+unaryops|r|unaryops1.cpp|
+unaryops|r|unaryops2.cpp|
+refcastaddr|r|refcastaddr1.cpp|
+defctor|r|defctor1.cpp|
+defctor|w|defctor2.cpp|
+memberset|r|memberset1.cpp|
+ownset|r|ownset1.cpp|
+nestsym|r|nestsym1.cpp|
+parenref|r|parenref1.cpp|
+aggtemp|r|aggtemp9.cpp|-w
+enum-round|r|enumround1.cpp|-w
+comma-op|r|commaop5.cpp|-w
+using-enum|w|uenum9.cpp|
+nesttmpl|r|nesttmpl1.cpp|-w
+using-set|r|usingset1.cpp|-w
+using-set|r|usingset2.cpp|-w
+using-set|r|usingset3.cpp|-w
+using-set|w|usingset4.cpp|
+using-set|r|usingmany1.cpp|
+friendset|r|friendns1.cpp|
+ctad-one|w|ctadone1.cpp|
+list-list|r|listlist2.cpp|
+list-list|r|ilstatic1.cpp|
+constexpr-addr|r|cxaddr1.cpp|
+ns-scope|r|nsscope1.cpp|-w
+ns-scope|r|nsscope2.cpp|-w
+ns-scope|r|nsscope3.cpp|-w
+ns-scope|r|nsscope4.cpp|-w
+ns-scope|r|nsscope5.cpp|-w
+ns-scope|r|nsscope6.cpp|-w
+ns-scope|r|tparamhide1.cpp|
+ns-scope|r|nsscope7.cpp|-w
+ns-scope|r|nsscope8.cpp|-w
+ns-scope|r|nsscope9.cpp|-w
+abbrev-tmpl|r|abbrell1.cpp|-w -std=c++20
+net-cxx20|r|cxx20net1.cpp|-w -std=c++20
+tmpl-order|w|tmpltie1.cpp|
+tmpl-order|r|partorder1.cpp|-w
+tmpl-order|w|tmpltie2.cpp|
+tmpl-order|w|optie1.cpp|
+tmpl-order|r|partorder2.cpp|-w
+ns-scope|r|nsscope10.cpp|-w
+ns-scope|r|nsscope11.cpp|-w
+ns-scope|r|nsscope12.cpp|-w
+nest-deep|r|nestdeep1.cpp|-w
+array-ref|r|arrref1.cpp|-w
+array-ref|w|arrref2.cpp|
+injected|r|injbase1.cpp|-w
+dep-base|r|depbase1.cpp|-w
+net-class|r|classnet4.cpp|-w -std=c++20
+net-class|r|classnet5.cpp|-w -std=c++20
+conv-tmpl|r|convtmpl1.cpp|-w
+conv-tmpl|r|convtmpl2.cpp|-w
+const-obj|w|constauto1.cpp|-w
+const-obj|r|constauto2.cpp|-w
+const-obj|r|constauto3.cpp|-w
+net-tmpl|r|tmplnet3.cpp|-w
+net-scalar|r|scalarnet1.cpp|-w
+net-exc|r|excnet1.cpp|-w
