@@ -54,3 +54,9 @@ bitcast|w|bitcast2.c|
 tgattr|r|tgattr1.c|
 tgattr|r|tgattr1.c|-mfma -O2
 tgattr|w|tgattr2.c|
+mmalloc|r|mmalloc1.c|
+mmalloc|f|mmalloc2.c|
+liberr|r|liberr1.c|
+liberr|w|liberr2.c|
+liberr|w|liberr3.c|
+liberr|w|liberr4.c|

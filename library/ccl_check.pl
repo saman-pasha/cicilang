@@ -2772,7 +2772,7 @@ ck_new_memory_call(new(_, _)) :- !.
 ck_new_memory_call(new_array(_, _)) :- !.
 ck_new_memory_call(alloc(_, _, call(id(F), _))) :- atom(F), ck_lib_allocation(F).
 ck_allocator(F) :- atom_concat('__builtin_', G, F), !, ck_allocator(G).
-ck_allocator(F) :- memberchk(F, [malloc, calloc, realloc, aligned_alloc, strdup, strndup]), \+ ( ccl_lang(c), \+ catch(ccl_declared(F, _), _, fail) ).   % in C ONE THAT SOMETHING DECLARES (1.6.73): `malloc();' that nothing declares was the safe part's `new memory given no owner', where clang names the library function -- the lowering's words come first
+ck_allocator(F) :- memberchk(F, [malloc, calloc, realloc, aligned_alloc, strdup, strndup, '_mm_malloc']), \+ ( ccl_lang(c), \+ catch(ccl_declared(F, _), _, fail) ).   % in C ONE THAT SOMETHING DECLARES (1.6.73): `malloc();' that nothing declares was the safe part's `new memory given no owner', where clang names the library function -- the lowering's words come first
 %% C++'s new-expression is new memory where its allocation function is the library's global one ([new.delete.single],
 %% [new.delete.array]): `_Znwm', `_Znam' and their nothrow and aligned forms, the placement forms of a pointer (`...Pv')
 %% apart. The program's own placement function and a class's own operator new give a block that may be its arena's or its
@@ -4460,10 +4460,12 @@ ck_consumes(id(realloc), 1) :- !.                                    % the old b
 ck_consumes(id(F), I) :- ccl_lang(cpp), ck_lib_deallocate(F, J), !, I == J.   % an allocator's block given back (0.238)
 ck_consumes(id(F), I) :- ccl_declared(F, T), ck_fn_params(T, Ps), ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 ck_consumes(params(Ps), I) :- ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
+%% (<mm_malloc.h>'s _mm_malloc is new memory and _mm_free frees it, 1.6.214: `plain pointer not consumed' was said of a program
+%% that frees it)
 %% A C LIBRARY FUNCTION THAT CLOSES WHAT ITS FIRST ARGUMENT HOLDS FREES IT (C17 7.21.5.1; POSIX's closedir, pclose, dlclose,
 %% freelocale and iconv_close; 1.6.83): `fclose' alone did, and `DIR *d = opendir("."); ... closedir(d);' was `plain
 %% pointer not consumed: 'd'', as was each handle that dlopen, popen, newlocale and iconv_open answer and its closer took
-ck_lib_closer(F) :- memberchk(F, [fclose, closedir, pclose, dlclose, freelocale, iconv_close, endmntent, munmap, shmdt, freeaddrinfo, freeifaddrs, regfree, globfree, globfree64, wordfree]).   % freeaddrinfo, freeifaddrs, regfree, globfree and wordfree (1.6.128)   % munmap and shmdt (1.6.97)
+ck_lib_closer(F) :- memberchk(F, ['_mm_free', fclose, closedir, pclose, dlclose, freelocale, iconv_close, endmntent, munmap, shmdt, freeaddrinfo, freeifaddrs, regfree, globfree, globfree64, wordfree]).   % freeaddrinfo, freeifaddrs, regfree, globfree and wordfree (1.6.128)   % munmap and shmdt (1.6.97)
 %% `own(fn)' AT AN OWNER'S DECLARATION NAMES ITS RELEASE (1.6.138; the owner's decision of 2026-12-14): the owner's type
 %% holds `release(fn)' beside `own' (library(ccl_syntax)'s ccl_specs/10). A call of fn consumes the owner as free does
 %% (ck_consumes_arg/3), and the lowering's store over an element, its drain and its drop call fn where they called free

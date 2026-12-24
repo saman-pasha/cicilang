@@ -390,7 +390,7 @@ pp_reset :-
     ccl_log_open('$pp_names'), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_poison_at', none), nb_setval('$pp_hg_said', []), nb_setval('$pp_lm_open', []), nb_setval('$pp_arg_macro', none), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_hpacks', []), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_dst', dst([])), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
     nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), ccl_log_open('$pp_yield'), ccl_nm_open('$pp_yields'), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), ccl_log_open('$pp_sguard_no'),
-    nb_setval('$pp_else_taken', []).   % the open conditionals whose #else a false group took, File-Line (1.6.189, pp_else_taken/1)   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
+    nb_setval('$pp_lerr_seen', []), nb_setval('$pp_else_taken', []).   % the open conditionals whose #else a false group took, File-Line (1.6.189, pp_else_taken/1)   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
 pp_key(N, K) :- atom_concat('$pp:', N, K).
 %% a macro: its parameters (obj for an object-like one; va(N) the variadic
 %% one) and its body -- the codes as defined, the tokens once used
@@ -2601,7 +2601,34 @@ pp_own_include(Path, L) :-
     pp_own_text(Path), nb_setval('$pp_own_chain', Ch0).
 %% A LIBRARY HEADER AT AN #include OF THE TOP RUN: its table under the configuration at the #include (0.239), the newest
 %% first (pp_header_macro/3), or the file run again with it made ready ('$pp_late')
-pp_lib_include(Spec, Path, L, Cmp, Out0, Out) :- nb_setval('$pp_scratch', none),   % what its expansions put in clang's scratch space is not known here (1.6.196)
+%% A LIBRARY HEADER'S #error THAT THE FILE'S MACROS MEET (1.6.214; C17 6.10.5): the header is read alone, where an #error of its text may
+%% be another includer's to avoid -- <bits/byteswap.h> asks that <byteswap.h> includes it --, so none was said, and `#include
+%% <varargs.h>' and `#include <ia32intrin.h>' built. Its directives are walked at the #include under the macros in force there, to the
+%% first #include that they reach, past which the macros are not known here; an #error met before it is the build's, at its line
+pp_lib_error(Path) :- ( nb_current('$pp_lerr_seen', Ps0) -> true ; Ps0 = [] ), \+ memberchk(Path, Ps0), \+ pp_guarded(Path), nb_setval('$pp_lerr_seen', [Path|Ps0]),
+    catch(read_file_to_codes(Path, Cs), _, fail), atom_codes(A, Cs), atomic_list_concat(Ps, error, A), once(( append(_, [P, _|_], Ps), pp_lerr_hash(P) )), catch(pp_source(Path, Lines), _, fail), pp_lerr(Lines, [], L, M), !,
+    throw(error(refusal(M, here(Path, L)), _)).
+pp_lib_error(_).
+pp_lerr_hash(P) :- ( ( sub_atom(P, _, 1, 0, ' ') ; sub_atom(P, _, 1, 0, '\t') ) -> sub_atom(P, 0, _, 1, P1), pp_lerr_hash(P1) ; sub_atom(P, _, 1, 0, '#') ).
+pp_lerr([line(L, d(A))|Ls], Ds, EL, M) :- !, atom_codes(A, Cs), pp_ws(Cs, C1), pp_hash_intro(C1, C2), pp_ws(C2, C3), pp_word(C3, W, R), atom_codes(D, W), pp_lerr_dir(D, R, L, Ls, Ds, EL, M).
+pp_lerr([_|Ls], Ds, EL, M) :- pp_lerr(Ls, Ds, EL, M).
+pp_lerr_dir(error, R, L, _, _, L, M) :- !, pp_ws(R, R1), atom_codes(M, R1).
+pp_lerr_dir(D, _, _, _, _, _, _) :- memberchk(D, [include, include_next, import]), !, fail.
+pp_lerr_dir(define, R, _, Ls, Ds, EL, M) :- !, pp_ws(R, R1), pp_word(R1, W, _), atom_codes(N, W), pp_lerr(Ls, [N|Ds], EL, M).
+pp_lerr_dir(D, R, _, Ls, Ds, EL, M) :- memberchk(D, [if, ifdef, ifndef]), !, ( pp_lerr_cond(D, R, Ds) -> pp_lerr(Ls, Ds, EL, M) ; pp_lerr_skip(Ls, 0, no, Ds, Ls1), pp_lerr(Ls1, Ds, EL, M) ).
+pp_lerr_dir(D, _, _, Ls, Ds, EL, M) :- memberchk(D, [else, elif, elifdef, elifndef]), !, pp_lerr_skip(Ls, 0, yes, Ds, Ls1), pp_lerr(Ls1, Ds, EL, M).
+pp_lerr_dir(_, _, _, Ls, Ds, EL, M) :- pp_lerr(Ls, Ds, EL, M).
+pp_lerr_cond(if, R, Ds) :- pp_lex_body(R, Ts), \+ ( member(tok(_, N, _), Ts), memberchk(N, Ds) ), pp_eval(Ts, 0).
+pp_lerr_cond(ifdef, R, Ds) :- pp_ws(R, R1), pp_word(R1, W, _), atom_codes(N, W), ( memberchk(N, Ds) -> true ; pp_defined(N) ).
+pp_lerr_cond(ifndef, R, Ds) :- \+ pp_lerr_cond(ifdef, R, Ds).
+%% the lines after the group's end: to its #endif, or, where no group of it was taken, to an #else or an #elif that holds
+pp_lerr_skip([line(_, d(A))|Ls], K, Done, Ds, Rest) :- !, atom_codes(A, Cs), pp_ws(Cs, C1), pp_hash_intro(C1, C2), pp_ws(C2, C3), pp_word(C3, W, R), atom_codes(D, W),
+    (   memberchk(D, [if, ifdef, ifndef]) -> K1 is K + 1, pp_lerr_skip(Ls, K1, Done, Ds, Rest)
+    ;   D == endif -> ( K =:= 0 -> Rest = Ls ; K1 is K - 1, pp_lerr_skip(Ls, K1, Done, Ds, Rest) )
+    ;   K =:= 0, Done == no, ( D == else ; memberchk(D-C, [elif-if, elifdef-ifdef, elifndef-ifndef]), pp_lerr_cond(C, R, Ds) ) -> Rest = Ls
+    ;   pp_lerr_skip(Ls, K, Done, Ds, Rest) ).
+pp_lerr_skip([_|Ls], K, Done, Ds, Rest) :- pp_lerr_skip(Ls, K, Done, Ds, Rest).
+pp_lib_include(Spec, Path, L, Cmp, Out0, Out) :- ( atom(Path), ( nb_getval('$pp_top', yes) ; nb_current('$pp_own_text', yes) ) -> pp_lib_error(Path) ; true ), nb_setval('$pp_scratch', none),   % what its expansions put in clang's scratch space is not known here (1.6.196)
     pp_inc_config(Spec, Cfg), ( nb_current('$pp_own_text', yes) -> ( pp_streaming, nb_getval('$pp_sent', E), E > 0 -> pp_current_file(IF), ccl_line_code(IF, L, IC), pp_note_inc_cfg(E-IC, Cfg) ; true ) ; nb_getval('$pp_stack', [IF, _|_]) -> ccl_line_code(IF, L, IC), pp_note_inc_cfg(IC, Cfg) ; pp_note_inc_cfg(L, Cfg) ),   % an own header's, by its entry and its line (1.6.196)
     ( nb_current('$pp_ftm', C0) -> true ; C0 = [] ), ( Cfg == C0 -> H = Path ; H = Path-Cfg ),
     (   pp_hdr_known(H, HP, HK) -> nb_getval('$pp_hdrs', Hs), nb_setval('$pp_hdrs', [hk(H, HP, HK)|Hs]), nb_getval('$pp_ninc', I0), I1 is I0 + 1, nb_setval('$pp_ninc', I1),
