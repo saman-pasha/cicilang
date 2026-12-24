@@ -379,6 +379,7 @@ ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(
 ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, scalar_required(_), scalar_required(T)) :- X = cond(A, _, _), ir_rc_src(A, T).
+ir_rc_src(E, A) :- ccl_lang(c), E = deref(_), ccl_type_of(E, T), T = base([_|_], [void]), !, ck_c_type_text(T, A), atom(A).   % ... `*v' of a `const void *' keeps its const, no value being read (1.6.214)
 ir_rc_src(E, A) :- ccl_type_of(E, T0), T0 \== unknown, ( ir_unqual(T0, T) -> true ; T = T0 ), ( ir_has_typedef(T) -> ir_type_aka(T, A) ; \+ ir_anon_in(T), ck_c_type_text(T, A) ), atom(A).
 ir_rc_pair(A, B, TA, TB) :- ir_rc_operand(A, TA), ir_rc_operand(B, TB0), ( TB0 == TA, ccl_type_of(B, T), ir_has_typedef(T) -> ir_type_text(T, TB) ; TB = TB0 ).
 ir_rc_operand(E, A) :- ccl_type_of(E, T), T \== unknown, ( ir_has_typedef(T) -> ir_type_aka(T, A) ; \+ ir_anon_in(T), ck_c_type_text(T, A) ), atom(A).

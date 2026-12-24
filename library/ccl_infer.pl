@@ -230,6 +230,16 @@ ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_ev
 ccl_const_eval(bin(Op, A, B), V) :- nb_current('$ccl_cv_ub', none), memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% ... `0 && 1 / 0' and `1 || 1 / 0' are the constants 0 and 1, the division by zero never evaluated (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.6/3): an
+%% enumerator, a bound, a case and a static assertion over one were refused, `expression is not an integer constant expression'. An operand that
+%% is no constant but for such a division alone is meant; a call's, `0 && f()', is no integer constant expression as before
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ), X1 =:= Z, ccl_cv_undivided(B, B1), B1 \== B, catch(ccl_const_eval(B1, _), _, fail), !, V = Z.
+%% ... a term with each division by a constant zero in it made a 1 (1.6.214)
+ccl_cv_undivided(bin(Op, _, B), int(1)) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V =:= 0, !.
+ccl_cv_undivided(X, Y) :- compound(X), \+ is_list(X), X =.. [F|As], !, ccl_cv_undivided_(As, Bs), Y =.. [F|Bs].
+ccl_cv_undivided(X, X).
+ccl_cv_undivided_([], []).
+ccl_cv_undivided_([A|As], [B|Bs]) :- ccl_cv_undivided(A, B), ccl_cv_undivided_(As, Bs).
 %% ... C'S ARRAY TYPE WHOSE BOUND IS NO INTEGER CONSTANT EXPRESSION (1.6.185; C17 6.5.3.4/2, 6.6/6): a variable length array's
 %% type, at any level that no pointer stands above -- `sizeof(int[(1, 2)])', `sizeof(int[k])' of a const object --, whose size
 %% the run time computes, so that sizeof over it is no constant: a static object's initializer is `initializer element is not a
@@ -1538,7 +1548,7 @@ ccl_type_canon_(base(Q, S), base(Q1, K)) :- !, ccl_layout_free(Q, Q0), msort(Q0,
     ( ( memberchk(short, S2) ; memberchk(long, S2) ) -> delete(S2, int, S3) ; S2 == [unsigned] -> S3 = [int, unsigned] ; S2 == [] -> S3 = [int] ; S3 = S2 ), ccl_canon_specs(S3, K).   % `signed' alone an int (1.6.24)
 ccl_type_canon_(ptr(_, T), ptr(K)) :- !, ccl_type_canon(T, K).
 ccl_type_canon_(arr(N, T), arr(V, K)) :- !, ( ccl_const_eval(N, V) -> true ; V = N ), ccl_type_canon(T, K).
-ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK) ), PKs).
+ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK), findall(PK, ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_type_canon(PT, PK) ), PKs).   % ... C++'s parameter with a default argument among them, which was no parameter of the type (1.6.214)
 ccl_type_canon_(T, T).
 %% the qualifiers that say where an object lies, not what it is -- GCC's `packed' and `aligned', a typedef's `aligned', a place's
 %% alignment (0.203) -- are no part of a type's identity: `_Generic(&p.i, int *: 1, default: 0)' over a packed member is 1, as clang has it

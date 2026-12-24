@@ -6367,6 +6367,7 @@ dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_c
 dr_warn_words(attr_ignored(gnu_inline), '\'gnu_inline\' attribute requires function to be marked \'inline\', attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.125
 dr_warn_words(noplace(M, Fl), M, Fl) :- !.
 dr_warn_words(macho_section(M), W, error) :- !, atomic_list_concat(['argument to \'section\' attribute is not valid for this target: ', M], W).   % 1.6.173 (ir_darwin_word/2)
+dr_warn_words(void_indirect(A), W, ' [-Wvoid-ptr-dereference]') :- !, atomic_list_concat(['ISO C does not allow indirection on operand of type \'', A, '\''], W).   % (1.6.214, ir_void_indirect/2)
 dr_warn_words(say(W, Fl, _), W, Fl) :- !.   % the lowering's own words (1.6.196, ir_say/2)
 dr_warn_words(undeclared_fn(N), W, error) :- !, ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared function \'', N, '\'', Tl], W).   % 1.6.173 (ir_call/4)
 dr_warn_words(undeclared_lib(N), W, error) :- !, dr_lib_fn(N, Ty, _), ccl_implicit_tail(Tl), atomic_list_concat(['call to undeclared library function \'', N, '\' with type ', Ty, Tl], W).   % 1.6.170 (ir_call/4): an error that the lowering goes on from

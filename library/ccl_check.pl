@@ -193,7 +193,7 @@ ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
-ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K).   % each declarator's (1.6.214)
 ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
 ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
@@ -234,6 +234,7 @@ ck_decl_fail(float_ptr(A, B)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L
 %% (Cs), which clang folds as GCC does, nor a const floating object of the file's (fconst, 1.6.90 after its chain), which clang folds as
 %% GNU's extension -- or a call, outside sizeof and alignof (ck_vla_bound/2). Each was taken
 ck_vla_kind(arr(B, _), Cs, vla) :- ck_vla_bound(B, Cs), !.
+ck_vla_kind(arr(_, E), Cs, vla) :- ck_vla_kind(E, Cs, vla), !.   % an array of them is one, `int b[3][n];' (1.6.214)
 ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(X, _, _) ), ck_vla_inner(X, Cs), !.
 ck_vla_inner(arr(B, E), Cs) :- !, ( ck_vla_bound(B, Cs) -> true ; ck_vla_inner(E, Cs) ).
 ck_vla_inner(ptr(_, X), Cs) :- ck_vla_inner(X, Cs).
@@ -241,6 +242,7 @@ ck_vla_bound(B, Cs) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _
 ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ccl_consts_float(N, _).
 ck_runtime_term(call(id(F), As), _) :- atom(F), ( catch(ccl_bit_builtin(F, _), _, fail) ; catch(ccl_bit_builtin2(F, _, _), _, fail) ), catch(ccl_const_eval(call(id(F), As), _), _, fail), !, fail.   % a bit count that folds, as clang folds it, is no run time (1.6.92); a count of zero, undefined, folds not
 ck_runtime_term(call(_, _), _) :- !.
+ck_runtime_term(bin(Op, _, B), _) :- ccl_lang(c), ccl_div_by_zero(Op, B), !.   % `int a[1 / 0];' (1.6.214)
 ck_runtime_term(sizeof_type(T), _) :- !, catch(ccl_c_vla_type(T), _, fail).   % sizeof of a variable length array's type is the run time's (1.6.185, ccl_c_vla_type/1)
 ck_runtime_term(X, Cs) :- compound(X), functor(X, F, _), \+ memberchk(F, [sizeof, sizeof_type, alignof, alignof_type, '_Alignof']), X =.. [_|As], member(A, As), ck_runtime_term(A, Cs), !.
 ck_const_locals(Body, Cs) :- findall(N, ( ck_sub_term(D, Body), compound(D), D = declaration(_, _, base(Q, _), Vs), is_list(Q), memberchk(const, Q), member(var(N, _, _), Vs), atom(N) ), Cs).

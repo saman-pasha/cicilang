@@ -114,3 +114,16 @@ usings|w|usings1.cpp|
 tspec|w|tspec1.cpp|
 lamconst|w|lamconst1.cpp|
 incfield|w|incfield1.cpp|
+blkfn|w|blkfn1.cpp|
+blkfn|w|blkfn2.c|
+protos|w|protos1.c|
+zerobound|w|zerobound1.c|
+zerobound|w|zerobound2.cpp|
+zerobound|r|zerobound3.c|
+noname|w|noname1.c|
+noname|w|noname2.cpp|
+voidind|w|voidind1.c|-ferror-limit=0
+voidind|w|voidind2.c|
+asmops|w|asmops1.c|-ferror-limit=0
+asmops|w|asmops2.c|-ferror-limit=0
+asmops|w|asmops3.c|
