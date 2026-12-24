@@ -3705,15 +3705,20 @@ ccl_atomic_bad(T, R, K, A) :- ( R = base(_, [void]) -> K = incomplete ; R = arr(
 %% `_Noreturn int x;' `'inline' can only appear on functions', a parameter's `static' `invalid storage class specifier in function declarator', a C member's `type name does not allow storage class to
 %% be specified'. Each was taken, one of the words deciding. The words are read off the specifiers' own tokens, and the declarators' kinds off those after them; the declaration goes on without the word
 ccl_sto_check(_, _, _, _) :- ( nb_current('$ccl_lib_unit', yes) ; catch(b_getval('$ccl_in_ctext', yes), _, fail) ), !.
-ccl_sto_check(Scope, T0, T1, Specs) :- ccl_sto_words_of(T0, T1, Ws), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws), ccl_sto_declarators(T1, Ds0), ccl_sto_typed(Specs, T1, Ds0, Ds),
-    findall(M-L-N, ( ( Cs = [C|_], X = C ; member(X, Ws), X = w(W, _, _), \+ ccl_sto_class(W) ), ccl_sto_fault(Scope, X, Cs, Ds, M, L, N) ), Es), ccl_here(F, _), forall(member(M-L-N, Es), ccl_refuse_on(F, L, [M], left(N))).
+%% ... A WORD'S PLACE is the count of the tokens after it, from the specifiers' end while the words are held to each other, the rest of the file's added
+%% where one is said (1.6.196, ccl_sto_left/3): the file's rest was counted at each storage word, so 8,000 typedefs took 17 s
+ccl_sto_check(Scope, T0, T1, Specs) :- ccl_sto_words_of(T0, T1, Ws, _), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws, T1), ccl_sto_declarators(T1, Ds0), ccl_sto_typed(Specs, T1, Ds0, Ds),
+    findall(M-L-N, ( ( Cs = [C|_], X = C ; member(X, Ws), X = w(W, _, _), \+ ccl_sto_class(W) ), ccl_sto_fault(Scope, X, Cs, Ds, M, L, N) ), Es), ccl_here(F, _), forall(member(M-L-N, Es), ( ccl_sto_left(N, T1, N1), ccl_refuse_on(F, L, [M], left(N1)) )).
+ccl_sto_left(d(N, I), T1, d(N1, I)) :- !, ccl_sto_left(N, T1, N1).
+ccl_sto_left(N, T1, N1) :- length(T1, B), N1 is N + B.
 %% ... a plain name of a typedef of a function type is a function, `typedef int F(void); inline F f;'
 ccl_sto_typed([typedef(N)], [tok(id, _, _)|_], [d(var, X, L)|Ds], [d(fn, X, L)|Ds]) :- catch(ccl_resolve_type(base([], [typedef(N)]), fn(_, _, _)), _, fail), !.
 ccl_sto_typed(_, _, Ds, Ds).
 ccl_sto_class(W) :- memberchk(W, [typedef, extern, static, auto, register, mutable]).
-ccl_sto_words_of(T0, T1, []) :- ( T0 = [] ; T0 == T1 ), !.
-ccl_sto_words_of([tok(p, O, _)|T], T1, Ws) :- memberchk(O, ['(', '[', '{']), !, ccl_scan_group(T, 1, R), ccl_sto_words_of(R, T1, Ws).
-ccl_sto_words_of([tok(_, W0, L)|T], T1, Ws) :- ( ccl_sto_word_of(W0, W) -> length(T, N), Ws = [w(W, L, N)|Ws1] ; Ws = Ws1 ), ccl_sto_words_of(T, T1, Ws1).
+ccl_sto_words_of(T0, T1, [], 0) :- ( T0 = [] ; T0 == T1 ), !.
+ccl_sto_words_of([tok(p, O, _)|T], T1, Ws, K) :- memberchk(O, ['(', '[', '{']), !, ccl_scan_group(T, 1, R), ccl_sto_words_of(R, T1, Ws, K1), ccl_sto_span(T, R, 1, G), K is K1 + G.
+ccl_sto_words_of([tok(_, W0, L)|T], T1, Ws, K) :- ccl_sto_words_of(T, T1, Ws1, K1), ( ccl_sto_word_of(W0, W) -> Ws = [w(W, L, K1)|Ws1] ; Ws = Ws1 ), K is K1 + 1.
+ccl_sto_span(T, R, G0, G) :- ( ( T == [] ; T == R ) -> G = G0 ; T = [_|T1], G1 is G0 + 1, ccl_sto_span(T1, R, G1, G) ).
 ccl_sto_word_of(W, W) :- memberchk(W, [typedef, extern, static, register, mutable, inline, '_Noreturn', '_Thread_local', '__thread', constexpr]), !.
 ccl_sto_word_of(auto, auto) :- ccl_lang(c), \+ ccl_c_at_least(23).
 ccl_sto_word_of(thread_local, W) :- ( ccl_lang(cpp) -> W = 'thread_local' ; W = '_Thread_local' ).
@@ -3724,9 +3729,9 @@ ccl_scan_group([tok(p, O, _)|T], D, R) :- memberchk(O, ['(', '[', '{']), !, D1 i
 ccl_scan_group([tok(p, O, _)|T], D, R) :- memberchk(O, [')', ']', '}']), !, ( D =:= 1 -> R = T ; D1 is D - 1, ccl_scan_group(T, D1, R) ).
 ccl_scan_group([_|T], D, R) :- ccl_scan_group(T, D, R).
 %% two storage classes, and a thread's object that is typedef's, auto's or register's
-ccl_sto_combos([w(A, LA, NA)|Cs], Ws) :- !, ccl_here(F, _), forall(( member(w(B, L0, N0), Ws), ( memberchk(w(B, L0, N0), Cs), B \== A, P = A, L = L0, N = N0 ; memberchk(B, ['_Thread_local', '__thread', thread_local]), memberchk(A, [typedef, auto, register]), ( N0 > NA -> P = B, L = LA, N = NA ; P = A, L = L0, N = N0 ) ) ),   % at the later of the two
-    ccl_refuse_on(F, L, ['cannot combine with previous \'', P, '\' declaration specifier'], left(N))).
-ccl_sto_combos(_, _).
+ccl_sto_combos([w(A, LA, NA)|Cs], Ws, T1) :- !, ccl_here(F, _), forall(( member(w(B, L0, N0), Ws), ( memberchk(w(B, L0, N0), Cs), B \== A, P = A, L = L0, N = N0 ; memberchk(B, ['_Thread_local', '__thread', thread_local]), memberchk(A, [typedef, auto, register]), ( N0 > NA -> P = B, L = LA, N = NA ; P = A, L = L0, N = N0 ) ) ),   % at the later of the two
+    ( ccl_sto_left(N, T1, N1), ccl_refuse_on(F, L, ['cannot combine with previous \'', P, '\' declaration specifier'], left(N1)) )).
+ccl_sto_combos(_, _, _).
 %% each declarator's kind, fn or var, its name and its line; d(none, _, _) where the specifiers stand alone. A name bound to a register by GNU's asm is asm
 ccl_sto_declarators([tok(p, ';', L)|_], [d(none, none, L)]) :- !.
 ccl_sto_declarators(T, Ds) :- ccl_sto_declarator(T, K, N, L, R), ( ccl_sto_next(R, As, R1) -> true ; As = no, R1 = [] ), ( As == yes -> D = d(asm, N, L) ; D = d(K, N, L) ), Ds = [D|Ds1], ( R1 = [_|_] -> ccl_sto_declarators(R1, Ds1) ; Ds1 = [] ).
