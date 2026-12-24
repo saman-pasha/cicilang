@@ -11,7 +11,7 @@ namespace n {
 struct A { };
 typedef int B;
 int f(A a, B b, nosuch c);
-struct D { A x; B y; nosuch z; E w; };
+struct D { A x; B y; nosuch z; E9 w; };
 }
 using n::A;
 void g5(A);

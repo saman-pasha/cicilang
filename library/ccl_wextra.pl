@@ -433,7 +433,7 @@ wx_no_extern(N, P, L, How) :- nb_getval('$wx_globals', Gs), reverse(Gs, Rs), ( a
 wx_tentatives(Ps) :- ( wx_on('missing-variable-declarations') -> findall(N-t(P, L), ( member(it(P, declaration(L, none, _, Vs)), Ps), member(var(N, T, none), Vs), atom(N), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), \+ ( member(it(_, declaration(_, _, _, Vs2)), Ps), member(var(N, _, I2), Vs2), I2 \== none ) ), Ts), wx_firsts(Ts, [], Ns), forall(member(N, Ns), ( findall(X, member(N-X, Ts), Xs), last(Xs, t(P, L)), nb_setval('$wx_in', P), wx_no_extern(N, P, L, end) )), nb_setval('$wx_in', none) ; true ).
 wx_firsts([], _, []).
 wx_firsts([N-_|Ts], Seen, Ns) :- ( memberchk(N, Seen) -> Ns = Ns1 ; Ns = [N|Ns1] ), wx_firsts(Ts, [N|Seen], Ns1).
-wx_quals(L, B, Vs) :- ( wx_on('ignored-qualifiers') -> true ; wx_on('strict-prototypes') ; wx_on(vla) ), !, forall(member(var(VN, VT, _), Vs), wx_vla_words(L, VN, VT)), ( B = base(_, _), ck_sub_term(member(_, _, _), B) -> findall(MT, ( ck_sub_term(M, B), compound(M), M = member(MT, _, _) ), MTs), forall(member(MT, MTs), wx_type_quals(L, MT)) ; true ), forall(member(var(N, T, _), Vs), ( ( atom(N) -> wx_line(L, N, L1) ; L1 = L ), nb_setval('$wx_nl', L1), wx_type_quals(L, T) )), nb_setval('$wx_nl', none).
+wx_quals(L, B, Vs) :- ( wx_on('ignored-qualifiers') -> true ; wx_on('strict-prototypes') -> true ; wx_on(vla) -> true ; ccl_lang(cpp), wx_on('vla-cxx-extension') ), !, forall(member(var(VN, VT, _), Vs), wx_vla_words(L, VN, VT)), ( B = base(_, _), ck_sub_term(member(_, _, _), B) -> findall(MT, ( ck_sub_term(M, B), compound(M), M = member(MT, _, _) ), MTs), forall(member(MT, MTs), wx_type_quals(L, MT)) ; true ), forall(member(var(N, T, _), Vs), ( ( atom(N) -> wx_line(L, N, L1) ; L1 = L ), nb_setval('$wx_nl', L1), wx_type_quals(L, T) )), nb_setval('$wx_nl', none).
 wx_quals(_, _, _).
 wx_type_quals(_, T) :- ( var(T) ; atomic(T) ), !.
 wx_type_quals(L, fn(RT, Ps, V)) :- !, ( V == q(false, [noproto]) -> ( nb_current('$wx_nl', L1), integer(L1) -> true ; L1 = L ), wx_say(L1, 'strict-prototypes', ['a function declaration without a prototype is deprecated in all versions of C']) ; true ), wx_ret_quals(L, RT), wx_type_quals(L, Ps).
@@ -668,8 +668,21 @@ wx_known_pragma(['STDC'|_]).
 wx_known_pragma(['GCC', W]) :- memberchk(W, [unroll, dependency, visibility, warning, error, poison, system_header, diagnostic]), !.
 wx_known_pragma([clang, W]) :- memberchk(W, [loop, section, optimize, fp, attribute, assume_nonnull, arc_cf_code_audited, deprecated, restrict_expansion, final, max_tokens_here, max_tokens_total, unsafe_buffer_usage, '__debug', poison, dependency, system_header, diagnostic]).
 %% ---- a variable length array, each bound that no constant gives
-wx_vla_words(L, _, fn(_, Ps, _)) :- !, forall(( member(P, Ps), arg(1, P, PT), arg(2, P, PN) ), ( PN == anon -> wx_vla_words(L, none, PT) ; wx_vla_words(L, PN, PT) )).
+wx_vla_words(L, _, fn(_, Ps, _)) :- !, nb_setval('$wx_vps', v(Ps, L)), forall(( member(P, Ps), arg(1, P, PT), arg(2, P, PN) ), ( PN == anon -> wx_vla_words(L, none, PT) ; wx_vla_words(L, PN, PT) )), nb_setval('$wx_vps', none).
+wx_vla_words(L, _, T) :- ccl_lang(cpp), !, ( wx_on('vla-cxx-extension') -> findall(B, wx_vla_bound(T, B), Bs), forall(member(B, Bs), wx_vla_cpp(L, B)) ; true ).
 wx_vla_words(L, N, T) :- ( wx_on(vla), wx_vla_count(T, K), K > 0 -> ( atom(N) -> wx_line(L, N, L1) ; L1 = L ), forall(between(1, K, _), wx_say(L1, vla, ['variable length array used'])) ; true ).
+%% ... C++'s, an extension of clang's (-Wvla-cxx-extension of -Wall): each variable bound, the inner first, with the evaluator's note of the first name that is no
+%% constant and of its declaration; a sizeof's type is read twice, and says two
+wx_vla_bound(arr(B, E), X) :- ( wx_vla_bound(E, X) ; B \== none, \+ wx_const_val(B, _), X = B ).
+wx_vla_bound(ptr(_, E), X) :- wx_vla_bound(E, X).
+wx_vla_cpp(L, B) :- ( wx_vla_why(B, L, Ns) -> true ; Ns = [] ), ir_warn_at(L, say('variable length arrays in C++ are a Clang extension', ' [-Wvla-cxx-extension]', Ns)).
+wx_vla_why(B, L, [n(L, W), n(DL, 'declared here')]) :- wx_vla_leaf(B, X), ( X = fn(S) -> nb_getval('$wx_items', Is), member(I, Is), ( I = function(DL0, _, _, F, _, _, _) ; I = declaration(DL0, _, _, Vs), member(var(F, _, _), Vs) ), atom(F), ( F == S -> true ; atom_length(F, K), atomic_list_concat(['_Z', K, F], P), sub_atom(S, 0, _, _, P) ), !, wx_line(DL0, F, DL), atomic_list_concat(['non-constexpr function \'', F, '\' cannot be used in a constant expression'], W)
+    ; X = N, ( ( nb_current('$wx_vps', v(Ps, FL)), wx_param(Ps, N, _) -> true ; nb_current('$wx_outer', o(_, Ps, _)), wx_param(Ps, N, _), nb_getval('$ir_fn_line', FL) ) -> wx_line(FL, N, DL), atomic_list_concat(['function parameter \'', N, '\' with unknown value cannot be used in a constant expression'], W)
+      ; ir_decl_line(N, DL0), wx_line(DL0, N, DL), ( ccl_type_of(id(N), T), ck_sub_term(const, T) -> atomic_list_concat(['initializer of \'', N, '\' is not a constant expression'], W) ; atomic_list_concat(['read of non-const variable \'', N, '\' is not allowed in a constant expression'], W) ) ) ).
+wx_vla_leaf(id(N), N) :- !, atom(N), \+ wx_const_val(id(N), _).
+wx_vla_leaf(call(id(F), _), fn(F)) :- !, atom(F).
+wx_vla_leaf(E, X) :- compound(E), E =.. [_|As], member(A, As), wx_vla_leaf(A, X), !.
+wx_vla_sizes(S) :- wx_on('vla-cxx-extension'), compound(S), functor(S, F, _), memberchk(F, [expr, return, declaration]), arg(1, S, L), integer(L), forall(( ck_sub_term(X, S), compound(X), X = sizeof_type(T), wx_vla_bound(T, B) ), ( wx_vla_cpp(L, B), wx_vla_cpp(L, B) )).
 wx_vla_count(arr(B, E), K) :- !, wx_vla_count(E, K0), ( ( K0 > 0 ; B \== none, \+ wx_const_val(B, _) ) -> K is K0 + 1 ; K = K0 ).
 wx_vla_count(ptr(_, E), K) :- !, wx_vla_count(E, K).
 wx_vla_count(_, 0).
@@ -1150,7 +1163,7 @@ wx_cv_full(L0, E, T) :- ( integer(L0), L0 =:= 0, nb_current('$ir_line_seen', L1)
 wx_cv_cond_of(L, C) :- ( ccl_lang(cpp) -> wx_cv_full(L, C, base([], [bool])) ; wx_cv_full(L, C, none), wx_cv_bool(C) ).
 %% ... a floating value where C asks a truth value
 wx_cv_bool(C) :- ( ccl_lang(c), wx_cv_type(C, T), wx_cv_fp(T, _), \+ catch(ir_fp_value(C, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(C, T), ' to \'_Bool\''], C) ; true ).
-wx_cv_at(S) :- wx_fx(S), ( ccl_lang(cpp), wx_dc_stmt(S) -> true ; true ), ( wx_cv_on, wx_cv_stmt(S) -> true ; true ).
+wx_cv_at(S) :- wx_fx(S), ( ccl_lang(cpp), wx_vla_sizes(S) -> true ; true ), ( ccl_lang(cpp), wx_dc_stmt(S) -> true ; true ), ( wx_cv_on, wx_cv_stmt(S) -> true ; true ).
 %% ---- one expression, and the type that its place gives it, or none
 wx_cvx(E, _) :- ( var(E) ; atomic(E) ), !.
 wx_cvx(init(Is), T0) :- !, ( T0 = keep(T) -> true ; T0 = lv(_, T) -> true ; T = T0 ), wx_cv_items(Is, T, Ps), reverse(Ps, Rs), wx_cv_all(Rs).
