@@ -426,3 +426,7 @@ heapslot|f|heapslot_bad26.c|
 heapslot|f|heapslot_bad27.c|
 ownrealloc|f|ownrealloc_bad4.c|
 heapslot|e|heapslot3.c|
+heapslot|f|heapslot_bad28.c|
+ownrealloc|f|ownrealloc_bad5.c|
+ownrealloc|f|ownrealloc_bad6.c|
+heapslot|e|heapslot4.c|

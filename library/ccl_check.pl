@@ -4088,9 +4088,9 @@ ck_hs_drop([K-Hs|T], St0, St) :- ( Hs == [] -> S = none ; S = hs(Hs) ), ck_set(S
 %% ... that a free, a move or an own parameter may empty
 ck_hs_taken(E, St, H) :- ck_hs_place(E, St, H), ck_hs_split(E, Y, _, _), \+ ( catch(ccl_type_of(Y, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, T2), _, fail), ( T2 = ptr(_, PT) -> true ; PT = T2 ), ck_const_type(PT) ).
 %% the field given away: the same field by its own key, where the pointer may name that object, holds a value too or the free is of nothing; what was read out of either ends
-ck_hs_give(h(R, I, F), E, Form, St0, St) :- ( ck_hs_source(E, St0, Y, R1), R1 \== R -> KHs = [h(R, I, F), h(R1, none, F)], ( Y = id(_) -> Hs = KHs ; Hs = [h(R, I, F)] ) ; Hs = [h(R, I, F)], KHs = Hs ), findall(KS, ( member(H, KHs), ck_hs_keys(H, St0, L), member(KS, L) ), KSs0), ( ck_tg_keys(E, St0, Ys) -> findall(Y-YS, ( member(Y, Ys), ck_state(St0, Y, YS) ), KSs1), append(KSs1, KSs0, KSs2) ; KSs2 = KSs0 ), ( ck_hs_certain(R, St0) -> KSs = KSs2 ; ck_hs_like(F, St0, KSs3), append(KSs2, KSs3, KSs) ),
+ck_hs_give(h(R, I, F), E, Form, St0, St) :- ( ck_hs_source(E, St0, R1), R1 \== R -> Hs = [h(R, I, F), h(R1, none, F)] ; Hs = [h(R, I, F)] ), findall(KS, ( member(H, Hs), ck_hs_keys(H, St0, L), member(KS, L) ), KSs0), ( ck_tg_keys(E, St0, Ys) -> findall(Y-YS, ( member(Y, Ys), ck_state(St0, Y, YS) ), KSs1), append(KSs1, KSs0, KSs2) ; KSs2 = KSs0 ), ( ck_hs_certain(R, St0) -> KSs = KSs2 ; ck_hs_like(F, St0, KSs3), append(KSs2, KSs3, KSs) ),
     ( member(K-S, KSs), memberchk(S, [moved, partial]) -> ck_fail(use_after_move, K, Form) ; member(K-unset, KSs) -> ck_fail(owner_unset, K, Form) ; ck_gv_raw(h(R, I, F), Form, St0), ck_gv_gone(R, Form, St0) ),
-    findall(K, member(K-_, KSs), Ks), ck_dangle_all(St0, Ks, St1), ck_hs_end_all(Hs, St1, St1f), ck_hs_far_end(R, F, St1f, St2), ck_gv_put(h(R, I, F), freed, St2, St),
+    findall(K, member(K-_, KSs), Ks), ck_dangle_all(St0, Ks, St1), ck_hs_end_all(Hs, St1, St2), ck_gv_put(h(R, I, F), freed, St2, St),
     nb_getval('$ck_hs_fns', Fs), nb_getval('$ck_fn', Fn), ( memberchk(Fn, Fs) -> true ; nb_setval('$ck_hs_fns', [Fn|Fs]) ).
 %% ... a pointer that is no owner, no new memory and no object of the function may name any of the structs whose field of that name the state holds: `p->in = s; free(s->a); free(p->in->a);'
 ck_hs_certain(R, St) :- ck_state(St, R, S), ( ck_owner_state(S) ; memberchk(S, [loose, anchor, array]) ), !.
@@ -4128,13 +4128,10 @@ ck_hs_inside(index(A, _), St, Hs) :- !, ck_hs_of(A, St, Hs).
 ck_hs_inside(deref(A), St, Hs) :- !, ck_hs_of(A, St, Hs).
 ck_hs_inside(arrow(A, _), St, Hs) :- !, ck_hs_of(A, St, Hs).
 ck_hs_inside(member(A, _), St, Hs) :- ck_hs_inside(A, St, Hs).
-%% ... and one that holds it by its text (ck_far_note/4)
-ck_hs_far_end(R, F, St0, St) :- St0 = st(Frs), findall(N-T, ( member(fr(Os, _), Frs), member(K-far(Ts), Os), atom_concat(N, '.$far', K), member(T, Ts), ( R == '$any' -> member(S, ['->', '.']), atom_concat(S, F, E), atom_concat(_, E, T) ; member(S, ['->', '.']), atomic_list_concat([R, S, F], T1), T1 == T ) ), NTs), ( NTs == [] -> St = St0 ; ck_hs_ended(NTs, St0, St) ).
 ck_hs_end_all([], St, St).
 ck_hs_end_all([H|Hs], St0, St) :- ck_hs_end(H, St0, St1), ck_hs_end_all(Hs, St1, St).
-%% ... and what the pointer's borrow comes from, whatever its value is now: a free through a local pointer may be of any object that is reached from there, one through a pointer that a record
-%% holds is asked that object's own key alone
-ck_hs_source(E, St, Y, R) :- nonvar(E), ck_hs_osplit(E, Y0, _, _), ck_strip_casts(Y0, Y), ck_borrows_from(Y, St, P), ( P = static(N) -> true ; N = P ), atom(N), R = N.
+%% ... and what a local pointer's borrow comes from, whatever its value is now: a free through it may be of any object that is reached from there
+ck_hs_source(E, St, R) :- ck_hs_osplit(E, Y, _, _), ck_strip_casts(Y, id(V)), ck_borrows_from(id(V), St, P), ( P = static(N) -> true ; N = P ), atom(N), R = N.
 %% each local that holds the value of a place of H
 ck_hs_end(H, St0, St) :- ( nb_getval('$ck_hs_any', yes), ck_hs_holders(H, St0, NTs), NTs \== [] -> ck_hs_ended(NTs, St0, St) ; St = St0 ).
 ck_hs_holders(H, st(Frs), NTs) :- findall(N-T, ( member(fr(Os, _), Frs), member(K-hs(Hs), Os), member(H1, Hs), ck_hs_same(H, H1), atom_concat(N, '.$hs', K), ck_hs_text(H1, T) ), NTs).
@@ -4193,7 +4190,7 @@ ck_gv_merge(A, B, C) :- append(A, B, AB), findall(X, ( member(X, AB), ( X == raw
 ck_gv_gone(R, Form, St) :- ( atom_concat(R, '.$gv', K), ck_state(St, K, gv(L)), memberchk(gone, L) -> ck_fail(use_after_move, R, Form) ; true ).
 ck_gv_copied(F, [D, S0|_], St0, St) :- memberchk(F, [memcpy, memmove, memset]), ccl_lang(c), !, ( F == memset -> ck_strip_casts(D, S) ; ck_strip_casts(S0, S) ), ( ck_pointer_operand(S), catch(ccl_type_of(deref(S), T), _, fail), T \== unknown, ck_owner_in_type(T), ck_hs_root(S, St0, R), ck_is_owner(St0, R), ( F == memset -> L = [] ; ck_strip_casts(D, D1), \+ ( ck_hs_root(D1, St0, RD), RD == R ), L = [gone] ) -> atom_concat(R, '.$gv', K), ck_key_root(R, V), ck_put_key(V, K, gv(L), St0, St) ; St = St0 ).
 ck_gv_copied(_, _, St, St).
-ck_gv_moved(P, Key, St0, St) :- ( atom(Key), Key \== none, atom_concat(P, '.$gv', KP), atom_concat(Key, '.$gv', KK), ( ck_state(St0, KP, gv(L)) -> true ; ck_state(St0, KK, gv(_)), L = [] ) -> ck_key_root(Key, V), ck_put_key(V, KK, gv(L), St0, St) ; St = St0 ).
+ck_gv_moved(P, Key, St0, St) :- ( atom(Key), Key \== none, atom_concat(P, '.$gv', KP), atom_concat(Key, '.$gv', KK), ( ck_state(St0, KP, gv(L0)) -> ( ck_gv_plain(P) -> L = L0 ; L = [] ) ; ck_state(St0, KK, gv(_)), L = [] ) -> ck_key_root(Key, V), ck_put_key(V, KK, gv(L), St0, St) ; St = St0 ).
 %% a slot found null by a test: no road is known to have given the array's elements memory
 ck_gv_null(E, St0, St) :- ( ck_hs_place(E, St0, h(R, I, F)), atom_concat(R, '.$gv', K), ck_state(St0, K, gv(_)) -> ck_gv_put(h(R, I, F), freed, St0, St) ; St = St0 ).
 %% every use of the owner in the function's body, where a value is read (no) and where it is a base, a test, a place that is written or what free takes (yes)
@@ -4207,7 +4204,8 @@ ck_gv_other(member(Y, _), _, R) :- !, ck_gv_other(Y, yes, R).
 ck_gv_other(addr(X), _, R) :- !, ck_sub_term(Y, X), nonvar(Y), ck_path(Y, K), ( K == R -> true ; ck_lv_overlap(K, R), atom_concat(K, _, R) ), !.
 ck_gv_other(cast(_, X), C, R) :- !, ck_gv_other(X, C, R).
 ck_gv_other(call(F, [A]), _, R) :- F == id(free), !, ck_gv_other(A, yes, R).
-ck_gv_other(assign(Op, L, V), _, R) :- !, ( Op == '=' -> C = yes ; C = no ), ( ck_gv_other(L, C, R) ; ck_gv_other(V, no, R) ).
+ck_gv_other(assign(Op, L, V), _, R) :- !, ( Op == '=' -> C = yes ; C = no ), ( ck_gv_other(L, C, R) ; ( ck_hs_owned(L) -> C1 = yes ; C1 = no ), ck_gv_other(V, C1, R) ).
+ck_gv_other(var(_, T, V), _, R) :- nonvar(T), ck_own_type(T), !, ck_gv_other(V, yes, R).   % given to another owner, which has what the elements hold (ck_gv_moved/4)
 ck_gv_other(not(X), _, R) :- !, ck_gv_other(X, yes, R).
 ck_gv_other(bin(Op, X, Y), _, R) :- memberchk(Op, ['==', '!=', '&&', '||']), !, ( ck_gv_other(X, yes, R) ; ck_gv_other(Y, yes, R) ).
 ck_gv_other(cond(X, Y, Z), _, R) :- !, ( ck_gv_other(X, yes, R) ; ck_gv_other(Y, no, R) ; ck_gv_other(Z, no, R) ).
@@ -4462,10 +4460,10 @@ ck_into_own(Key, R, Form, St0, St, Kind) :-
         ck_expr(R, St0, St3a), New = live,
         ( Key == none -> St3 = St3a ; ck_alloc_mode(E, Mode), ck_set_fields(St3a, Key, Mode, Form, St3g), ck_gv_born(Key, E, St3g, St3h), ck_ra_note(Key, E, St0, St3h, St3) ) ),   % its fields: complete, zeroed, or garbage
     (   Key == none -> St = St3
-    ;   ck_ra_end(Key, St3, St3e), ck_state(St3e, Key, Cur) -> ( Cur == live -> ( ck_kept_old(St3e, Key, O) -> ck_set(St3e, O, loose, St4), ck_set(St4, Key, New, St5) ; ck_fail(owner_overwritten, Key, Form) ) ; ck_set(St3e, Key, New, St5) ), ck_io_stored(Key, St5, St)
+    ;   ck_state(St3, Key, Cur) -> ( Cur == live -> ( ck_kept_old(St3, Key, O) -> ck_set(St3, O, loose, St4), ck_set(St4, Key, New, St5) ; ck_fail(owner_overwritten, Key, Form) ) ; ck_set(St3, Key, New, St5) ), ck_io_stored(Key, St5, St)
     ;   St = St3 ).
 %% THE BLOCK OF AN OWNER THAT REALLOC COULD NOT GROW IS THE OWNER'S STILL (1.6.214; C17 7.22.3.5/4): `own int *w = realloc(b->d, n); if (!w) return; b->d = w;' was `borrowed struct
-%% left incomplete' over b->d, C's own way to grow a buffer. The result keeps the owner's name beside its state, `w.$ra' ra(K), until K is given a value or given away again, and its
+%% left incomplete' over b->d, C's own way to grow a buffer. The result keeps the owner's name beside its state, `w.$ra' ra(K), until K is given away again, and its
 %% null test finds K whole; and what the block's own fields held they hold in the new one, `w->a' where `h->a' was live
 ck_ra_note(Key, E0, StP, St0, St) :- atom_concat(Key, '.$ra', KR), ck_strip_casts(E0, E),
     (   E = call(id(realloc), [A0|_]), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_path(A, K), ck_state(StP, K, live) -> ck_under_states(StP, K, Src), ( ck_own_keys(Src, []) -> ck_own_under(St0, Key, Fs), ck_set_all(St0, Fs, live, St1) ; ck_transfer(St0, Src, K, Key, St1) ), ck_gv_moved(K, Key, St1, St2), ( K == Key -> St = St2 ; ck_key_root(Key, V), ck_put_key(V, KR, ra(K), St2, St), nb_setval('$ck_ra_any', yes) )

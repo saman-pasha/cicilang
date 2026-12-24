@@ -20395,6 +20395,55 @@ in the first topic (The ccllib gate).
   frees that were built. `*d = *s` and `return *s` of a parameter's pointee copy an owner, `owner_copied`, as `struct S t =
   *s;` has since 1.6.141; and a memcpy or a memmove of one such struct is its assignment. `whole1.c`; refused,
   `whole_bad1.c` to `whole_bad8.c`. (1.6.214)
+- **THE OWN FIELDS OF THE ELEMENTS THAT A POINTER REACHES ARE SLOTS OF THEIR OWN** (1.6.214; C17 6.5.2.1/2; `ck_hs_place/3`,
+  `ck_hs_taken/3`, `ck_hs_give/5`): over `own struct S *v = calloc(n, sizeof *v);` the state has no key of `v[i].a`, `(v +
+  1)->a`, `t->v[i].a`, `p.in->a` and `s->a` with `s = &v[i]`. `free(v[i].a)` was `a borrow consumed: 'v'`, so the table of
+  records of every C program had to free its fields through a function of one element; over a plain `struct S *v` it was
+  taken, and a second free of it, and `char *b = v[1].a; free(v[1].a); puts(b);`, were built with no word. A free, a
+  releaser, `realloc`, an own parameter and `move()` take such a field now, but behind a pointer to const, and leave it
+  null, as they leave an own array's element: the check notes the function (`'$ck_hs_fns'`), and in it the lowering stores
+  the null into each own field behind a pointer that is given away (`ir_hs_slot/2`, a cast around it or none), so a second
+  free frees nothing.
+  - A LOCAL THAT HOLDS THE FIELD'S VALUE, a place in it or a copy keeps the place beside its state, `b.$hs`: the pointer
+    that the element is reached from, the index, the field (`ck_hs_note/4`). It ends, `borrow_after_call`, where a free or
+    a move reaches the place, by any of its forms, and where a call that is handed the element or what holds it may
+    replace the field, by the callee's own facts (`ck_hs_end/3`, `ck_hs_replaced/5`); beside such an argument it is
+    `borrow_into_call` (`ck_hs_alias/3`). Two indexes are two elements where their numbers differ, `v[i - 1]` and `v[i]`
+    too (`ck_hs_index/3`), and a callee is given one element where its body names no other (`'$ck_lv_one'`). A local
+    pointer of several values, `q = q->next`, has places of its own, which end with its value (`ck_hs_moved/3`).
+  - A POINTER THAT A RECORD HOLDS, OR THAT COMES FROM ANYWHERE ELSE, MAY NAME ANY STRUCT whose field of that name the state
+    follows: such a field that was freed refuses the free, and its borrows end (`ck_hs_certain/2`, `ck_hs_like/3`).
+  - A FUNCTION THAT GIVES AWAY THE FIELDS OF A POINTER'S ELEMENTS BY AN INDEX HAS NO KEY OF ITS `v->a`, which is `v[0].a`:
+    each field is a slot there, in the callers that hand the array on and under each name that takes it
+    (`ck_arr_note/1`, `ck_arr_ptr/1`); each such function was refused before. A struct whose field was freed is not
+    handed to one.
+  - AN ELEMENT WHOLE: `struct S t = move(v[i]);` and `return move(t->v[n]);` give the struct with its owners and leave the
+    element's own fields null (`ck_hs_object/3`, `ir_hs_moved/2`), so a swap is three moves; with no `move()` it is
+    `owner_copied` in a function that frees elements. `v[i] = t;` and `v[i] = make();` move t's fields in
+    (`ck_hs_fill/8`): t's were t's still, `owner leaked` or two frees of one block.
+  `heapslot1.c` to `heapslot4.c`, `heapslotp1.cpp`; refused, `heapslot_bad5.c` to `heapslot_bad12.c`, `heapslot_bad14.c`,
+  `heapslot_bad15.c`, `heapslot_bad18.c` to `heapslot_bad23.c`, `heapslot_bad25.c` to `heapslot_bad28.c`,
+  `heapslotp_bad1.cpp` to `heapslotp_bad3.cpp`. (1.6.214)
+- **WHAT THE ELEMENTS OF A HEAP ARRAY HOLD WHERE THE ARRAY IS FREED** (1.6.214; `ck_gv_put/4`, `ck_gv_left/3`; in C): `v[1].a =
+  strdup("x"); free(v);`, the same in a loop, and `p.in->a = strdup("x"); free(p.in);` were built and lost the memory. An
+  owner's `v.$gv` holds each field that a road gave memory, by its index where that is a number, and what was freed since;
+  a free of the owner over a given one is `owner leaked: 'v[1].a'`, a second value by the same number `owner overwritten
+  while live`, a free of a field of malloc's bytes that no road gave a value `owner used before it was given anything`,
+  and one after `memcpy(w, v, n * sizeof *v)`, which gives the elements to the other block, `use after move`. It is asked
+  of an owner that the function names only to reach its elements' members, to test it, to give it a value or to another
+  owner, and to free it (`ck_gv_plain/1`): what a function is handed, or another name has, is not followed.
+  `heapslot_bad1.c` to `heapslot_bad4.c`, `heapslot_bad13.c`, `heapslot_bad16.c`, `heapslot_bad17.c`, `heapslot_bad24.c`.
+  (1.6.214)
+- THE BLOCK OF AN OWNER THAT REALLOC COULD NOT GROW IS THE OWNER'S STILL (1.6.214; C17 7.22.3.5/4; `ck_ra_note/5`): `own int
+  *w = realloc(b->d, n); if (!w) return; b->d = w;` was `a borrowed struct's own field not whole: 'b->d'`, C's own way to
+  grow a buffer that a struct owns. The result keeps the owner's name beside its state, `w.$ra`, until that owner is given
+  away again, and its null test finds the owner whole; a result that is not tested on the road of failure leaves it lost,
+  `owner leaked`. The fields of the new block are those that the old one had, `w->a` live where `h->a` was: they held
+  nothing, so `h`'s memory was lost with no word where `w` was freed. `ownrealloc1.c`; refused, `ownrealloc_bad1.c` to
+  `ownrealloc_bad6.c`. (1.6.214)
+- `delete v[i].p` OF AN OWN FIELD OR AN OWN ARRAY'S ELEMENT GIVES THE PLACE'S POINTER AWAY (1.6.214; `cpp_delete_operand/3`):
+  the pointer that the delete-expression names first took it with no move, `a borrow stored where it cannot be followed`.
+  `heapslotp1.cpp`. (1.6.214)
 - A NEW-EXPRESSION WITH NO CONSTRUCTOR TO CALL GIVES THE ALLOCATION'S BYTES (1.6.214; [expr.new]/19; a clause of
   `ck_alloc_mode/2`): `own S *h = new S{}; h->a = strdup("x");` was `owner overwritten while live: 'h->a'`, each own field
   live after it; `new S()` and `new S{}` leave nulls, `new S` nothing, and `new S{nullptr, 2}` a null where the list gives
@@ -29756,14 +29805,17 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   handed to another unit, a jump past the declaration -- has no own slots, and its field's free by its name is refused,
   `a borrow consumed`.
 - THE OWN FIELDS OF A STRUCT THAT NO NAME IS NEAR (found at 1.6.214; the safe part's rules of the own fields through a
-  pointer): an own field more than one pointer away from a name, `p.in->a = strdup("x"); free(p.in);`, and one of an
-  element of a heap array, `v[1].a`, are not followed, so memory that they hold is lost with no word where the struct
-  around it is freed; a plain local pointer to a new struct that is returned, stored, indexed or handed to an own
-  parameter has no own fields in the state; a store through a pointer that may name a struct or a place that the check
-  does not know overwrites a live field of the struct with no word, as the end of a list by a walking pointer is written
-  so; and a function of external linkage that fills a struct with zeros or stores it whole is taken for an initializer,
-  whose calls in another unit are not held to it. A pointer rule of one value, the fresh struct's and the whole struct's
-  by `free(q->a)` through a second name are C's alone.
+  pointer and of a heap array's elements): memory that an element holds is lost with no word where a loop overwrites it,
+  `v[i].a = s;` twice by a variable index, and where the array was handed to a function, copied or had an element's
+  address taken before it is freed; a memmove inside one array and a qsort leave the check's word of its elements as it
+  was, so an element that the move doubled may be freed twice; a struct whole copied out of an element with no `move()`,
+  in a function that frees no element, leaves both with the owners; a plain local pointer to a new struct that is
+  returned, stored, indexed or handed to an own parameter has no own fields in the state; a store through a pointer that
+  may name a struct or a place that the check does not know overwrites a live field of the struct with no word, as the
+  end of a list by a walking pointer is written so; and a function of external linkage that fills a struct with zeros or
+  stores it whole is taken for an initializer, whose calls in another unit are not held to it. A pointer rule of one
+  value, the fresh struct's, the whole struct's by `free(q->a)` through a second name and what a freed array's elements
+  hold are C's alone.
 
 ### Tools and performance
 

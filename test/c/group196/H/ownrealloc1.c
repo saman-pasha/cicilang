@@ -10,4 +10,5 @@ static void push_q3(struct T *t) { if (t->n == t->cap) { own struct S *w = reall
 static int q3(void) { struct T t = {0}; push_q3(&t); free(t.v); return 0; }
 static int r3(void) { own int *p = malloc(8); if (!p) return 1; p[0] = 3; own int *q = realloc(p, 32); if (!q) { free(p); return 1; } q[1] = 4; printf("%d\n", q[0] + q[1]); free(q); return 0; }
 static int r5(void) { own struct S *h = calloc(1, sizeof *h); if (!h) return 1; h->a = strdup("h"); own struct S *g = realloc(h, 2 * sizeof *g); if (!g) { free(h->a); free(h); return 1; } puts(g->a); free(g->a); free(g); return 0; }
-int main(void) { return q1() | q3() | r3() | r5(); }
+static int roads(int c) { own char *a = malloc(4); own char *b = malloc(4); if (!a || !b) { free(a); free(b); return 1; } own char *q; if (c) { q = realloc(a, 8); if (!q) { free(a); free(b); return 1; } free(b); } else { q = realloc(b, 8); if (!q) { free(a); free(b); return 1; } free(a); } strcpy(q, c ? "a" : "b"); puts(q); free(q); return 0; }
+int main(void) { return roads(0) | roads(1) | q1() | q3() | r3() | r5(); }

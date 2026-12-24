@@ -16,4 +16,6 @@ static void walk(void) { struct L *p = head; const char *b = p->k; p = p->next; 
 static void all(void) { const char *last = "-"; for (struct L *p = head; p; p = p->next) { puts(last); last = p->k; } puts(last); }
 static int moveson(void) { one.next = &two; one.k = strdup("one"); two.k = strdup("two"); all(); walk(); return 0; }
 static int beside(void) { own struct S *v = calloc(3, sizeof *v); if (!v) return 1; v[0].a = strdup("b0"); for (int i = 1; i < 3; i++) set(&v[i], v[i - 1].a); puts(v[2].a); for (int i = 0; i < 3; i++) free(v[i].a); free(v); return 0; }
-int main(void) { return byaddr() | bycast() | cleared() | empty() | nested() | moveson() | beside(); }
+static void clear(struct S *v, int n) { for (int i = 0; i < n; i++) free(v[i].a); }
+static int renamed(void) { own struct S *v = calloc(2, sizeof *v); if (!v) return 1; v[1].a = strdup("r"); for (int i = 0; i < 2; i++) free(v[i].a); own struct S *w = v; free(w); own struct S *x = calloc(2, sizeof *x); if (!x) return 1; x->a = strdup("s"); clear(x, 2); own struct S *y = x; free(y); return 0; }
+int main(void) { return renamed() | byaddr() | bycast() | cleared() | empty() | nested() | moveson() | beside(); }
