@@ -72,7 +72,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `llvm@N`, libc++'s library under the keg's `lib/c++`, the hints are `brew install`, the SDK is a line of its own (the
   first of `ccl_sdk_dirs/1`'s directories with a `stdio.h`, with macOS's version and the SDK's for Apple's clang), and
   the cross gate is a skip line. (0.223, 0.224)
-- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 4.8.0 `db9ea55`,
+- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 4.9.0 `16b401b`,
   Cicili 3.3.0 `3ba2ca4`, ZiguratIP 1.2.4 `0d458ad` -- the embedded LLVM's major version, which is the C gates' clang's
   too (23 since 1.6.21, 18 before), and the libc++ trees the C++ gates read (18, 21, 22 and 23; the third since 0.227,
   the fourth since 1.6.21). A pin moves in the step that runs the chain over it, and since
@@ -25683,7 +25683,11 @@ in the first topic (The ccllib gate).
   `flow_source_clause/7` is left out by its `catch(..., _, fail)`, with no word. `ccl_pointers([]) --> [].` of `library/ccl_syntax.pl`
   was left out so (four of the file's lines hold such a character), the chart held that no declarator is ever read, and seven false
   findings of free arguments followed. The gate's copies hold ASCII alone (`fg_ascii/2`).
-- cocolog is at 4.8.0 since 1.6.213 (`db9ea55`), beside ZiguratIP 1.2.4 (`0d458ad`), whose `StreamIO/storejournal.hpp` includes `<ios>` at
+- cocolog is at 4.9.0 since 1.6.214 (`16b401b`), which a Mac compiles again: `ce_parent_of` of its `embed/embed.cicili` had no `;' at the
+  end of its Mac part from 4.4.0 to 4.8.1, this repository's finding (the mac job over 1.6.213). 4.8.1 keeps a suspended call's place in a
+  predicate that another session wrote, and 4.9.0 gives cocolog as a C library (`libcocolog`) and ends the report of a term past counting;
+  `parsi/` is the same, so the schema stays, and both modules are built again over the SDK.
+- cocolog was at 4.8.0 from 1.6.213 (`db9ea55`), beside ZiguratIP 1.2.4 (`0d458ad`), whose `StreamIO/storejournal.hpp` includes `<ios>` at
   this repository's finding: 1.2.3 did not compile on a Mac, and 1.6.212's workaround in `test/ci.sh` is out again. cocolog 4.3.0 to 4.8.0 are
   the store's beside other sessions: a commit writes the rows of the clauses that it took and made, not the predicate whole, so two that
   add clauses at one moment both keep them, and one that takes a clause which another took first is refused; an emptied or cut store
