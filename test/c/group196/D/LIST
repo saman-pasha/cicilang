@@ -598,3 +598,6 @@ listproto|w|listproto1.c|
 litpair|w|litpair1.c|
 litpair|w|litpair2.cpp|
 stopcppexpr|w|stopcppexpr2.cpp|
+filecall|w|filecall5.c|
+filecall|w|filecall6.cpp|
+walkvalid|w|walkvalid7.c|
