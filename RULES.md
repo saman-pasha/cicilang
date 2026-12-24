@@ -23778,13 +23778,15 @@ in the first topic (The ccllib gate).
   objects, `int f(int), v;`, whose specifiers' list has each one's words (`mix(Subjects)`, `dr_uattr_subj_words/5`).
   Each said nothing. `subj1.cpp` to `subj12.cpp`.
 - ... `packed` BY THE SAME WALK (1.6.196; `dr_uattr_packed/5`): `'packed' attribute ignored` of each declarator of
-  objects, functions, typedefs and parameters; a walk of its own (1.6.124) knew no declarators and said it once. `used`
-  AND `retain` OF AN OBJECT THAT THE DECLARATION DOES NOT DEFINE (`dr_uattr_undef/5`; clang's
+  objects, functions, typedefs and parameters; a walk of its own (1.6.124) knew no declarators and said it once.
+  `used` AND `retain` OF AN OBJECT THAT THE DECLARATION DOES NOT DEFINE (`dr_uattr_undef/5`; clang's
   checkAttributesAfterMerging, after the declaration's other words, the time `z`): `'used' attribute ignored on a
   non-definition declaration`, of `extern int x;` and of a class's static member that is not inline. `NSObject`
   (`dr_uattr_nsobject/5`; clang's handleObjCNSObject): `'NSObject' attribute is for pointer types only`, an error of a
   typedef of another type than a pointer to a record or to void, and `... may be put on a typedef only; attribute is
-  ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`.
+  ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`. Before a declaration of a tag
+  alone, `__attribute__((packed)) struct B { char c; };`, or of a type and nothing, it has the declaration's own word
+  alone, where it had both (`dr_uattr_alone/1`, 1.6.214; `group196/D` packedlead).
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
   argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_iwords/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
   `ccl_attr_msg/5`): `__attribute__((noreturn(1)))` is `'noreturn' attribute takes no arguments`,

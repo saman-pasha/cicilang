@@ -1,0 +1,10 @@
+__attribute__((packed)) struct B1 { char c; int i; };
+__attribute__((packed)) enum E1 { A1 };
+__attribute__((packed)) struct B1;
+__attribute__((packed)) int x1;
+__attribute__((packed)) int;
+__attribute__((packed)) struct { int a; };
+struct B2 { int a; } __attribute__((packed));
+struct __attribute__((packed)) B3 { char c; int i; };
+__attribute__((packed)) struct B1 v1;
+struct O { char x; __attribute__((packed)) struct I { char c; int i; } m; char y; __attribute__((packed)) struct I2 { char c; int i; }; };

@@ -5804,7 +5804,7 @@ dr_uattr_scan_([], _, _, _, []) :- !.
 dr_uattr_scan_([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Tagged)|Es]) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, In, Rest), !,
     ( Marks = [In0-m(Sub0, Id0, K0, I0, G0)|Marks1], In0 == In -> Sub = Sub0, Id = Id0, K = K0, I = I0, G = G0 ; Sub = none, Id = none, K = 1, I = 0, G = no, Marks1 = Marks ),   % the list of a declaration whose subject the walk told
     dr_uattr_kept_in(Kept0, Id, I, Ks0),                                                                                                                                   % ... and the attributes that its earlier lists gave it
-    dr_uattr_cur(Sub, Id, I),
+    dr_uattr_cur(Sub, Id, I), ( Rest = [_|Rest1], dr_uattr_alone(Rest1) -> nb_setval('$dr_uattr_alone', yes) ; nb_setval('$dr_uattr_alone', no) ),
     dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Items), dr_uattr_subj_words(Sub, dr_uattr_item_words(Items, G), Ks0, Ks, Tagged),
     dr_uattr_kept_out(Kept0, Id, I, Ks, Kept), dr_uattr_scan_(Rest, Local, Marks1, Kept, Es).
 dr_uattr_scan_([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Ws0)|Es]) :- dr_uattr_close(Ts, 0, In, Rest), !,
@@ -6205,10 +6205,13 @@ dr_target_feature(F) :- F \== '', \+ memberchk(F, ['apx-inline-asm-use-gpr32', '
 %% ('$dr_uattr_after', '$dr_uattr_depth'). It was one walk's of its own that knew no declarators (dr_ign_scan/3)
 dr_uattr_packed(Sub, W, b, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, packed), \+ sub_atom(W, 0, _, _, 'gnu::'),
     (   Sub = fptr(member, _) -> Ts = []
-    ;   Sub == none -> ( nb_current('$dr_uattr_after', yes) -> Ts = [] ; nb_current('$dr_uattr_depth', [rec|_]) -> Ts = [] ; dr_uattr_packed_w(W, LT, X), Ts = [s(X)] )
+    ;   Sub == none -> ( nb_current('$dr_uattr_after', yes) -> Ts = [] ; nb_current('$dr_uattr_depth', [rec|_]) -> Ts = [] ; nb_current('$dr_uattr_alone', yes) -> Ts = [] ; dr_uattr_packed_w(W, LT, X), Ts = [s(X)] )
     ;   memberchk(Sub, [record, enum]) -> Ts = []
     ;   memberchk(Sub, [member, bitfield]) -> Ts = []
     ;   dr_uattr_packed_w(W, LT, X), Ts = [s(X)] ).
+%% ... before a declaration of a tag alone or of a type and nothing it has the declaration's own word (dr_ign_scan/3) and none of an object's (1.6.214): `__attribute__((packed)) struct B { char c; };' had both
+dr_uattr_alone([tok(kw, K, _)|Ts]) :- memberchk(K, [struct, union, class, enum]), !, ( Ts = [tok(id, _, _)|Ts1] -> true ; Ts1 = Ts ), ( Ts1 = [tok(p, '{', _)|Ts2] -> dr_skip_braces(Ts2, 1, Ts3) ; Ts3 = Ts1 ), Ts3 = [tok(p, ';', _)|_].
+dr_uattr_alone([tok(kw, W, _), tok(p, ';', _)|_]) :- dr_syn_type_word(W).
 dr_uattr_packed_w(W, LT, X) :- atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X).
 %% ... clang's nomerge OF AN OBJECT THAT IS NO POINTER TO A FUNCTION (1.6.196; its handleNoMergeAttr): `'nomerge' attribute is ignored
 %% because 'a' is not a function pointer', of each declarator by its name ('$dr_uattr_names', a parameter's too, '' of one with none)
