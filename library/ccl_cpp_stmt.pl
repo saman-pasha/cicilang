@@ -378,7 +378,7 @@ cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E10), cpp_switch_value(E10, E1), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
-    ( catch(cpp_const_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
+    ( catch(cpp_const_integer(E1, K), _, fail) -> E2 = int(K) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
@@ -836,6 +836,12 @@ cpp_stmts(_, [], []).
 %% other function's body sees it; a call and a use of the name after it look in no class (cpp_block_used/2)
 cpp_stmts(Ctx, [U|Ss], Ts) :- U = using(_, name(scoped(P, N))), atom(N), Ctx \== none, ccl_in_block, \+ ccl_fr_find('$ccl_scope', '$use'(N), _), !, ccl_declare('$use'(N), P), cpp_stmts(Ctx, [U|Ss], Ts).
 cpp_stmts(Ctx, Ss, Out) :- cpp_rc_walks, Ss = [_|_], !, cpp_rc_stmts(Ctx, Ss, Out).
+%% A PLAIN RECORD'S MEMBERS IN A BLOCK (1.6.214): `struct Q { nosuch a; };' in a body was laid out with no word, where at file scope it is
+%% `unknown type name 'nosuch''; each member that names none is said, at its line
+cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, L, Ms), cpp_members_own_names(Ms, Ex), cpp_decl_unknowns(L, Ms, Ex, Fs), Fs = [f(L1, W, _)|_], !,
+    (   cpp_rc_on, nb_current('$cpp_rec', yes) -> findall(M, member(f(_, _, M), Fs), Bad), subtract(Ms, Bad, Ms1), cpp_subst_term(Ms, Ms1, S, S1),
+        findall(expr(L2, '$refused'(K)), ( member(f(L2, W2, _), Fs), cpp_rc_err(error(not_lowered(W2), where(file, line(L2))), [], K) ), Rs), append(Rs, Ts1, Ts), cpp_stmts(Ctx, [S1|Ss], Ts1)
+    ;   cpp_refuse(L1, W) ).
 %% A TYPEDEF IN A BLOCK IS SUBSTITUTED INTO THE STATEMENTS THAT FOLLOW IT, as a template's parameter already is.
 %% libc++ writes `using _ValueType = typename iterator_traits<_ContiguousIterator>::value_type;' inside
 %% __uninitialized_allocator_relocate and names _ValueType in the lines below -- and the typedef TABLE is one per
@@ -1076,6 +1082,10 @@ cpp_local_decltypes([M|Ms], [M|Ns]) :- cpp_local_decltypes(Ms, Ns).
 %% lambda in a closure's body is; the library's stay one per text
 cpp_local_key(_, lib) :- nb_current('$cpp_in_lib', yes), !.
 cpp_local_key(L, at(L, R)) :- cpp_fsig_now(F0), cpp_fsig_root(F0, R).
+cpp_block_record(declare(L, base(_, [S])), L, Ms) :- !, cpp_plain_local(S, _, _, Ms).
+cpp_block_record(declaration(L, _, B, _), L, Ms) :- !, cpp_decl_record_members(B, Ms).
+cpp_block_record(typedef(L, Vs), L, Ms) :- member(var(_, T, _), Vs), cpp_decl_record_members(T, Ms), !.
+cpp_decl_unknowns(L, Ms, Ex, Fs) :- findall(f(ML, W, M), ( member(M, Ms), cpp_member_type(M, T), cpp_type_unknown_(T, Ex, W), cpp_unknown_member_line(L, M, ML) ), Fs).
 cpp_plain_local(struct(N, Ms), struct, N, Ms) :- atom(N), N \== anon, is_list(Ms).   % a plain local struct or union's definition (0.201; cpp_stmts)
 cpp_plain_local(union(N, Ms), union, N, Ms) :- atom(N), N \== anon, is_list(Ms).
 cpp_plain_local_name(L, K, N, Ms0, Name, Ms) :- cpp_local_key(L, LK), '$cpp_localst'(LK-K-N-Ms1, Name), Ms1 == Ms0, !, cpp_plain_local_ms(N, Name, Ms0, Ms).   % ONCE per text, place and function, as a local class is
@@ -2159,7 +2169,8 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 %% constructor's `s("xyz")' and a default member initializer `char s[6] = "ab";' beside it
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
-cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !, cpp_own_zero(Place),
+cpp_member_from(MT, Place, init(Items0), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !, ( \+ ( member(item(Ds, _), Items0), Ds \== [] ), \+ cpp_elem_class(ET, _), catch(ccl_arr_elide(Items0, ET, Items1), _, fail) -> Items = Items1 ; Items = Items0 ),   % `int m[2][2] = {1, 2, 3, 4};' of a member, its elements' braces elided (1.6.214): it was refused
+    cpp_own_zero(Place),
     findall(V, member(item(_, V), Items), Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)

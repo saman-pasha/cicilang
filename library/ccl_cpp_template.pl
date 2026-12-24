@@ -500,7 +500,15 @@ cpp_array_bound(none, N) :- !, N = none.
 cpp_array_bound(int(K), int(K)) :- !.
 cpp_array_bound(E0, N) :- ( cpp_class_ctx(C) -> true ; C = none ),
     ( catch(cpp_expr(C, E0, E1), error(not_lowered(_), _), fail) -> true ; E1 = E0 ),
-    ( cpp_const_value(E1, V), integer(V) -> N = int(V) ; N = E1 ).   % through the constexpr evaluator too (0.99): `int arr[sq(3)]' with sq the program's own constexpr function was a VLA
+    ( cpp_const_integer(E1, V) -> N = int(V) ; cpp_bound_class(E1) ; N = E1 ).   % through the constexpr evaluator too (0.99): `int arr[sq(3)]' with sq the program's own constexpr function was a VLA
+%% ... a class's value that nothing converts to an integer (1.6.214), in clang++'s words
+cpp_bound_class(E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R) ), _, fail), R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ), ( cpp_switch_value(E, E1) -> E1 == E ; true ),
+    ( T = base(_, Ss) -> T1 = base([], Ss) ; T1 = T ), catch(ir_type_aka(T1, A), _, fail), atom(A), ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), !,
+    cpp_refuse(L, fault(['value of type \'', A, '\' is not implicitly convertible to \'__size_t\' (aka \'unsigned long\')'])).
+%% AN INTEGER CONSTANT, OR A CLASS'S CONSTANT THAT CONVERTS TO ONE (1.6.214; [expr.const]/10): `int a[cn];', `case cn:' and `enum { A = cn };' of a
+%% constexpr object with a constexpr `operator int' were a variable length array, `case value is not a constant expression' and no integral constant
+cpp_const_integer(E, V) :- cpp_const_value(E, V), integer(V), !.
+cpp_const_integer(E, V) :- cpp_switch_value(E, E1), E1 \== E, cpp_const_value(E1, V), integer(V).
 %% A PLAIN UNION'S MEMBER TYPE (1.6.132; [class.nest]/1): a union of data members alone stays C's union (1.6.131), and a named
 %% class that its member's declaration defines is the file's tag of that name, as C has it; `V::In' names that tag -- `union V {
 %% struct In { int a, b; } in; long l; }; V::In x;' was `not lowered yet: no_member_type('V','In')'

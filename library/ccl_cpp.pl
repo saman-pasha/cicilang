@@ -673,6 +673,25 @@ cpp_self_alias_target(typedef(TN), Ns, D, C) :- D > 0, nb_current('$cpp_self_tds
 %% A RECORD DEFINED IN AN OBJECT'S OR A TYPEDEF'S DECLARATION (1.6.92): `struct M { I i; } m;' and `typedef struct { I i; } T;' -- a plain
 %% struct, a union, a class with members of its own, an unnamed one -- are asked for their members as a record's own declaration is:
 %% an unknown type, an incomplete class, an abstract one. They were not asked, and built
+%% A MEMBER'S INITIALIZER THAT DOES NOT FIT ITS AGGREGATE (1.6.214; [dcl.init.aggr]/7, [dcl.init.list]/3): more items than a member array's
+%% elements in its default member initializer or a constructor's braces, two for a scalar, and an array given a value of no
+%% list are clang++'s errors at the member's line; `struct R { int a[2] = {1, 2, 3}; };' was built and wrote past the array. A list whose braces are
+%% elided is not counted, nor one with a designator. The error said, the member stands with no initializer (cpp_dflt_mend/2)
+cpp_dflt_member(Ms, L, T, X) :- member(default_init(N, X), Ms), memberchk(member(T, N, _), Ms), memberchk(dmi_line(N, L), Ms), integer(L).
+cpp_dflt_member(Ms, L, T, init(Is)) :- member(ctor(L, _, _, Ins, _), Ms), is_list(Ins), member(init(N, As), Ins), atom(N), is_list(As), memberchk(member(T, N, _), Ms), T = arr(_, _), findall(item([], A), member(A, As), Is).
+cpp_dflt_fault(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_fault_(R, X, W), !.
+cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_fault(E, V, W) ).
+cpp_dflt_fault_(arr(_, E), X, said([W])) :- !, compound(X), functor(X, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, member, index, addr, deref]), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ).
+cpp_dflt_fault_(R, init([_, _|_]), said(['excess elements in scalar initializer'])) :- ( R = ptr(_, _) -> true ; ccl_is_arith(R) ).
+cpp_dflt_mend(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declaration(L, Sto, B, Vs), I1 = declaration(L, Sto, B1, Vs) ), B = base(Q, [class(K, N, Bs, Ms)]), is_list(Ms),
+    findall(T-X, ( cpp_dflt_member(Ms, _, T, X), cpp_dflt_fault(T, X, _) ), Fs), Fs \== [], !, B1 = base(Q, [class(K, N, Bs, Ms1)]), cpp_dflt_drop(Ms, Ms, Fs, Ms1),
+    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(DT, DN, _), Data), member(DT1-_, Fs), DT1 == DT, cpp_dflt_fault(DT, DX, _) ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
+cpp_dflt_mend(I, I).
+cpp_dflt_drop([], _, _, []).
+cpp_dflt_drop([default_init(N, X)|Ms], All, Fs, Ns) :- memberchk(member(T, N, _), All), member(T1-X1, Fs), T1 == T, X1 == X, !, cpp_dflt_drop(Ms, All, Fs, Ns).
+cpp_dflt_drop([M|Ms], All, Fs, [M1|Ns]) :- ( M = ctor(L, E, Ps, Ins, S), is_list(Ins) -> findall(In, ( member(In, Ins), \+ ( In = init(N, As), is_list(As), memberchk(member(T, N, _), All), findall(item([], A), member(A, As), Is), member(T1-X1, Fs), T1 == T, X1 == init(Is) ) ), Ins1), M1 = ctor(L, E, Ps, Ins1, S) ; M1 = M ), cpp_dflt_drop(Ms, All, Fs, Ns).
+%% ... each item its element's whole: a list, or a scalar's value
+cpp_dflt_whole(E, Is) :- \+ ( member(item(_, V), Is), V \= init(_), \+ ( catch(ccl_resolve_type(E, R), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ) ) ).
 cpp_decl_record_members(base(_, [R]), Ms) :- compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ; R = class(_, _, _, Ms) ), is_list(Ms), !.
 cpp_decl_record_checks(L, Ms) :- cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, Ms), cpp_abstract_members_check(L, Ms).
 cpp_nests_class(Ms, C) :- member(nested(base(_, [X])), Ms), compound(X), ( X = class(_, C0, _, _) ; X =.. [K, C0|_], memberchk(K, [struct, union, class]) ), C0 == C, !.
@@ -710,6 +729,7 @@ cpp_block_check(S) :- compound(S), functor(S, F, _), memberchk(F, [using, declar
 cpp_block_check(_).
 cpp_block_fault(S, L, W, Nt) :- ( S = using(_, _) ; S = declare(_, base(_, [E])), compound(E), ( E = enum_class(_, _) ; E = enum(_, _) ) ; S = declaration(_, explicit, _, _) ), cpp_item_fault(S, L, W, Nt).
 cpp_block_fault(S, L, incomplete_field(W), none) :- S = declare(_, base(_, [K])), compound(K), memberchk(K, [struct(_, _), union(_, _)]), cpp_item_fault(S, L, incomplete_field(W), none).
+cpp_block_fault(S, ML, W, none) :- ( S = declare(_, B) ; S = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), cpp_dflt_member(Ms, ML, T, X), cpp_dflt_fault(T, X, W).
 cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- is_list(Bs), is_list(Ms), atom(C), member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ), Nt = none, W = said(['static data member \'', N, '\' not allowed in local ', K, ' \'', C, '\'']).
 cpp_auto_storage_warn :- cpp_warn(tokw('\'auto\' storage class specifier is not permitted in C++11, and will not be supported in future releases', ' [-Wauto-storage-class]')).
 cpp_auto_storage(declaration(L, _, base(_, [auto, S|_]), Vs), L) :- atom(S), Vs \== [].   % C's storage class, and no placeholder ([diff.cpp14.dcl.dcl])
@@ -718,6 +738,9 @@ cpp_item_fault(declare(L, base(_, [E])), L, said(['non-integral type \'', S, '\'
 cpp_item_fault(declare(L, base(_, [E])), ML, incomplete_field(S), none) :- compound(E), ( E = struct(_, Ms) ; E = union(_, Ms) ; E = class(_, _, _, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ( T = arr(_, T1) -> true ; T1 = T ), T1 = base(Q, [K]), \+ memberchk(static, Q), ( K = struct(C, none), P = 'struct ' ; K = union(C, none), P = 'union ' ), atom(C), \+ cpp_nests_class(Ms, C), catch(ir_cpp_incomplete_name(C), _, fail), !,
     atom_concat(P, C, S), cpp_member_line(L, N, T, ML).   % a member of an elaborated type's name, `struct I i;'
 cpp_item_fault(declaration(L, _, B, _), ML, W, none) :- B = base(_, [K]), compound(K), memberchk(K, [struct(_, _), union(_, _), class(_, _, _, _)]), cpp_item_fault(declare(L, B), ML, W, none), W = incomplete_field(_).
+cpp_item_fault(I, ML, W, none) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), cpp_dflt_member(Ms, ML, T, X), cpp_dflt_fault(T, X, W).
+cpp_item_fault(I, ML, W, Nt) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), member(default_init(N, X), Ms), X = init(_), memberchk(member(T, N, _), Ms), T = arr(_, _), memberchk(dmi_line(N, ML), Ms), \+ cpp_dflt_fault(T, X, _),   % ... nor narrows (1.6.214)
+    nb_setval('$ir_fail_note', none), catch(( cpp_at_line(ML, cpp_narrow_list(T, X)), fail ), error(not_lowered(W), _), true), nb_current('$ir_fail_note', Nt).
 cpp_item_fault(concept(L, _, _), L, said(['unknown type name \'concept\'']), none) :- \+ ccl_std_at_least(20).
 cpp_item_fault(declaration(L, explicit, _, _), L, said(['\'explicit\' can only appear on non-static member functions']), none).
 cpp_item_fault(declaration(L, _, base(_, Sp), [var(_, T, _)|_]), L, said(['illegal storage class on file-scoped variable']), none) :- \+ T = fn(_, _, _), Sp = [auto, S|_], atom(S).

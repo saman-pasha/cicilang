@@ -156,3 +156,8 @@ arrcmp|w|arrcmp1.cpp|
 arrcmp|w|arrcmp1.cpp|-std=c++20
 arrcmp|w|arrcmp2.cpp|-std=c++26
 nonnull|w|nonnull1.c|
+bound|w|bound1.cpp|-ferror-limit=0
+bound|r|bound2.cpp|
+localrec|w|localrec1.cpp|
+dflt|w|dflt1.cpp|-w
+dflt|r|dflt2.cpp|
