@@ -1298,7 +1298,7 @@ ck_static_value(call(id(F), As)) :- atom(F), ck_lib_place_arg(F, I, static), ccl
 ck_static_value(call(id(F), As)) :- atom(F), ck_library_place(F, As, A), !, ck_static_value(A).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3): static where that is
 ck_static_value(call(id(F), _)) :- atom(F), nb_current('$ck_static_fns', Fs), Fs \== [], memberchk(F, Fs), !.
 ck_static_value(call(id(F), As)) :- ccl_lang(cpp), atom(F), ( cpp_library_function(F) -> true ; ck_std_symbol(F) ),   % A POINTER TO CONST THAT A C++ LIBRARY FUNCTION RETURNS FROM NO POINTER ARGUMENT is the library's storage (0.138): libc++'s `locate_zone' answers a zone of the database it keeps for the whole run; a pointer to const cannot be freed, and what the function does is the library's discipline (its functions are not checked)
-    catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, Sp))), _, fail), ( memberchk(const, Q) -> true ; As == [], Sp = [struct(CN, _)], ck_library_class(CN) ),   % ... and one to an object of a library class that a function of no argument answers (1.6.214): `std::pmr::new_delete_resource()'
+    catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, Sp))), _, fail), ( memberchk(const, Q) -> true ; As == [], ( ck_std_symbol(F) -> true ; Sp = [struct(CN, _)], ck_library_class(CN) ) ),   % ... and one to an object of a library class that a function of no argument answers (1.6.214): `std::pmr::new_delete_resource()'
     ( sub_atom(F, _, _, _, 'type_info.name.') -> true ; \+ ( member(A, As), A \== nullptr, ck_pointer_arg(A) ) ), !.
 ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STATEMENT EXPRESSION WHOSE VALUE IS A PLACE OF ITS OWN STATIC LOCAL (1.6.36, below)
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
@@ -3475,6 +3475,7 @@ ck_frame_holds(Os, R) :- member(K-_, Os), atom(K), ck_key_of(K, R), !.
 %% member read off it, it would leak, since nothing drops a temporary yet: refused, `dropped_temporary'
 ck_dropped_value(cast(_, E)) :- !, ck_dropped_value(E).
 ck_dropped_value(call(F, As)) :- catch(ccl_type_of(call(F, As), T), _, fail), T \== unknown, ck_type_drop(T, _).
+ck_dropped_value(compound_lit(T, _)) :- ck_type_drop(T, _).   % ... and a compound literal's object (1.6.214), which its block's end does not drop
 %% NEW MEMORY THROWN AWAY (0.309; found by the probes of <memory.pl>, whose `release(p);' leaked its object): a call that
 %% gives new memory for certain -- an allocator of the C library by its name, C++'s new through the library's allocation
 %% function (ck_lib_allocation/1), a call whose declared result is
@@ -3841,6 +3842,7 @@ ck_il_slot(Name) :- atom(Name), atom_concat('$il', _, Name).
 ck_local_slot(local(E1)) :- ck_held_key(E1, _, _), ck_root(E1, _, _), !.   % a place that a key holds; another is refused as before
 ck_local_slot(key(_, _, _)).
 ck_local_slot(temp).
+ck_local_slot(handed).
 %% THE ADDRESS OF A LOCAL STORED IN A PLAIN SLOT (0.217): held where the slot is a local's own storage (ck_hold_key/6),
 %% so the local that holds it may not leave with it and dangles with it; `borrow_stored' where the slot outlives the
 %% function -- `void put(struct S *s) { int x; s->p = &x; }', `g = &x' over a global, `*pp = &x' over a parameter, each
@@ -3999,8 +4001,11 @@ ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     (   F == '$this' -> ck_expr(V, St0, St1)                                            % A CLOSURE'S CAPTURED OBJECT: `[this]' keeps the enclosing this, which outlives the
     ;   F == none, Base \== none, T = arr(_, _), SlotT \== unknown, \+ ck_owner_in_type(SlotT) -> I0 is I1 - 1, atomic_list_concat([Base, '.[', I0, ']'], EK),   % an element's own key (1.6.214, ck_elem_key/2)
         ( V = init(Sub) -> ck_init_slots(Sub, SlotT, EK, St0, St1) ; ck_init_where(Base, EK, W), ck_init_slot(V, SlotT, none, Name, W, St0, St1) )
+    ;   F == none, Base \== none, V = init(Sub), SlotT \== unknown, ck_dropped_elem(SlotT) -> ck_owned_slots(Sub, SlotT, St0, St1)
     ;   ck_init_where(Base, Key, W), ck_init_slot(V, SlotT, Key, Name, W, St0, St1) ),   % closure -- a lambda is scope-bound here, as a reference capture already is
     ck_init_slots_(Is, T, Base, I1, St1, St).
+ck_owned_slots(Items, T, St0, St) :- ( nb_current('$ck_lit_own', O) -> true ; O = no ), nb_setval('$ck_lit_own', yes),
+    ( catch(ck_init_slots(Items, T, none, St0, St1), E, ( nb_setval('$ck_lit_own', O), throw(E) )) -> nb_setval('$ck_lit_own', O), St = St1 ; nb_setval('$ck_lit_own', O), fail ).
 %% ... AND A RECORD'S MEMBERS THAT ARE RECORDS OR ARRAYS, GIVEN ITEMS THAT ARE NO BRACED LIST (1.6.69; C17 6.7.9/20,
 %% [dcl.init.aggr]/16), braced as the lowering takes them (ccl_elide_record/4): `struct O o = { 1, &i, 2 };' over `struct O {
 %% struct R a; int z; }' and `struct R { int k; int *p; }' was `no owner behind: 'o.a' in init(int(1))', where clang builds it
@@ -4026,6 +4031,9 @@ ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
     ;   SlotT \== unknown, ck_carries_type(SlotT) -> ck_into_plain(Name, V, init(V), W, St0, St)
     ;   ck_expr(V, St0, St) ).
 %% where an initializer's slot lands (0.217): in the variable it initializes, a static outliving the function
+%% ... but a literal's whose type has a drop, and an array's element's in braces, is the slot of an object that its new owner drops (1.6.214): the
+%% parameter, the variable, the array. `first((pair2){ make(5), 1 })' and `pair2 a[2] = { { make(6), 7 }, { make(8), 9 } };' were `no owner behind: 'a''
+ck_init_where(none, _, handed) :- nb_current('$ck_lit_own', yes), !.
 ck_init_where(none, _, temp) :- !.   % a compound literal's or a braced temporary's own slot (1.6.127): its value carries what it is given (ck_borrows_from/3 of a compound literal)
 ck_init_where(Base, Key, W) :- ck_key_root(Base, R),
     (   ( ck_is_static(R) ; \+ ck_is_local(R) ) -> W = out
@@ -4499,6 +4507,7 @@ ck_read(K, S) :- ( memberchk(S, [live, null, none, anchor, loose, array]) -> tru
 ck_expr(_, dead, dead) :- !.
 ck_expr(E, St, St) :- \+ compound(E), !.                                          % an operator, a number, a name as a field
 ck_expr(member(C, F), _, _) :- ck_dropped_value(C), !, ck_fail(dropped_temporary, temporary, member(C, F)).   % a member of a call's value that has a drop (0.262)
+ck_expr(addr(C), _, _) :- nonvar(C), C = compound_lit(T, _), ck_dropped_elem(T), !, ck_fail(dropped_temporary, temporary, addr(C)).   % (1.6.214)
 ck_expr(comma(A, _), _, _) :- ck_dropped_memory(A, D), !, ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % a comma's left operand is thrown away wherever it stands (0.309)
 ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ck_c_type_text(T0, A0), _, fail) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
 ck_expr(list_lit(L, _, _), _, _) :- !, nb_getval('$ck_fn', Fn), throw(error(not_lowered(list_literal_with_no_type_given), where(Fn, line(L)))).   % a literal where no place gives it a type (0.263)
@@ -4580,6 +4589,13 @@ ck_expr(assign(Op, L, R), St0, St) :- nb_getval('$ck_tops', Ts), Ts = [_|_], non
 ck_expr(assign('=', L, R), St0, St) :- ck_vptr_slot(L), !, ck_expr(R, St0, St1), ck_lval_use(L, St1, St).   % A TABLE POINTER is static storage, never memory the check follows (ck_carries_, 0.127): a base-variant constructor stores the construction tables its `$vtt' names (0.172)
 ck_expr(assign('=', id(G), R0), St0, St) :- ck_frame_slot(G), ck_state(St0, G, SG), !, ck_frame_place(R0, St0, R), ck_expr(R, St0, St1),
     ( ck_borrows_from(R, St1, P), \+ ( ck_state(St1, P, SP), memberchk(SP, [null, none]) ) -> ( ( P = '$sh'(_) -> true ; ck_state(St1, P, anchor), ck_short_lived(P) ) -> S = slot(P) ; ck_fail(borrow_stored, P, assign('=', id(G), R0)) ) ; S = none ), ( S == SG -> St = St1 ; ck_set(St1, G, S, St) ).
+%% C++: A POINTER GIVEN THROUGH A REFERENCE TO ONE (1.6.214; [dcl.ref]/1): `void loc(const char *&r) { char b[4]; r = b; }' and `int *&r = g; r = &x;' over a
+%% global g were built, a dead local's address left where the caller reads it: the store was read as one through the pointer that the
+%% reference names. An address of a local is stored where the reference is bound (ck_where/3), and a local pointer or slot behind it holds what it is
+%% given, as `*r = b' in C does; new memory given to a parameter `char *&r' is the caller's, as before
+ck_expr(assign('=', id(N), R), St0, St) :- ck_is_ref(N), \+ ck_released(N), ck_local_type(N, RT), catch(ccl_resolve_type(RT, ptr(_, T)), _, fail), \+ ck_own_type(T), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), ck_carries_type(T), ck_where(id(N), St0, W),
+    ck_kind(R, St0, K), ( K = borrow(P), P \= static(_), \+ ck_state(St0, P, loose), ( W = local(_) -> true ; ck_state(St0, P, anchor) ) -> true ; ( K == null ; K = borrow(static(_)) ), W = local(_) ), !,
+    ck_into_plain(N, R, assign('=', id(N), R), W, St0, St).
 ck_expr(assign(Op, id(N), R), St0, St) :- ck_is_ref(N), !, ck_expr(assign(Op, deref(id(N)), R), St0, St).   % C++: through the reference
 %% THE RIGHT SIDE IS WALKED FIRST, as the lowering evaluates it (C++17 [expr.ass]/1; 0.197), then the place: `p->next =
 %% take(p)' over an own parameter of take frees p before p->next is written, a use after the move
@@ -4654,7 +4670,8 @@ ck_expr(stmt_expr(block(Is)), St0, St) :- append(Init, [expr(L, E)], Is), !,
     ck_scope_end(St3, St), ck_bpath_pop, ccl_scope_pop.
 ck_expr(stmt_expr(B), St0, St) :- !, ck_stmt(B, St0, St).
 ck_expr(compound_lit(T, init(Items)), St0, St) :- ck_view_type(T), !, ck_view_items(Items, St0, St).   % a view's: its items read, no slot stored (0.295)
-ck_expr(compound_lit(T, init(Items)), St0, St) :- !, ck_init_slots(Items, T, none, St0, St).
+ck_expr(compound_lit(T, init(Items)), St0, St) :- ck_dropped_elem(T), !, ck_owned_slots(Items, T, St0, St).   % (1.6.214)
+ck_expr(compound_lit(T, init(Items)), St0, St) :- !, ( nb_current('$ck_lit_own', yes) -> nb_setval('$ck_lit_own', no), ck_init_slots(Items, T, none, St0, St), nb_setval('$ck_lit_own', yes) ; ck_init_slots(Items, T, none, St0, St) ).
 ck_expr(E, St0, St) :- compound(E), !, E =.. [_|Args], ck_exprs(Args, St0, St).
 ck_expr(_, St, St).
 %% a store into a union's member, a call that consumes one, a pointer read out of a union whose memory was freed
