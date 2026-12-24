@@ -1508,8 +1508,9 @@ ccl_ool_item(template(_, TPs, function(L, S, R, scoped(Q0, N), Ps, V, B)), P, F,
 ccl_ool_item(template(_, _, function(L, S, R, scoped(Q, N), Ps, V, B)), P, F, Db, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, template, Db).
 ccl_ool_item(template(_, _, function(_, _, _, N, _, _, _)), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, _, declaration(_, _, _, Vs)), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
-ccl_ool_item(ctor_def(L, K, _, Ps, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(Q, Ms, CF, CL)), findall(N, ( member(M, Ms), ccl_ool_ctor(M, N) ), Ns), \+ memberchk(any, Ns), length(Ps, N0), \+ memberchk(N0, Ns), !, ccl_ool_refuse(F, L, Q, K, CF, CL, []).
-ccl_ool_item(dtor_def(L, K, _, _), P, F, Db, Db) :- !, atom(K), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), \+ ( member(M, Ms), ccl_ool_dtor(M) ), !, ccl_refuse_on(F, L, ['definition of implicitly declared destructor']).
+ccl_ool_item(ctor_def(L, K, Qs, Ps, _, _), P, F, Db, Db) :- !, atom(K), \+ memberchk(pattern(_), Qs), ccl_ool_class(P, [K], Db, cls(Q, Ms, CF, CL)), findall(N, ( member(M, Ms), ccl_ool_ctor(M, N) ), Ns), \+ memberchk(any, Ns), length(Ps, N0), \+ memberchk(N0, Ns), !, ccl_ool_refuse(F, L, Q, K, CF, CL, []).
+ccl_ool_item(dtor_def(L, K, Qs, _), P, F, Db, Db) :- !, atom(K), \+ memberchk(pattern(_), Qs),   % (an explicit specialization's, `V<int>::V() {}', is asked nothing, 1.6.214)
+    ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), \+ ( member(M, Ms), ccl_ool_dtor(M) ), !, ccl_refuse_on(F, L, ['definition of implicitly declared destructor']).
 ccl_ool_ctor(ctor(_, _, Ps, _, _), N) :- !, ( member(P, Ps), ccl_ool_pack(P) -> N = any ; length(Ps, N) ).
 ccl_ool_ctor(M, any) :- compound(M), ( M = template(_, _, _) ; M = using(_, _) ; ccl_ool_vary(M) ), !.
 ccl_ool_vary(M) :- ck_sub_term(X, M), compound(X), functor(X, ctor, A), A \== 5, !.
@@ -2406,7 +2407,7 @@ ccl_use_nearest(_, _, _, M, M, _).
 %% ... each such use where the build goes on (1.6.196): a value's every time, a call's once a name
 ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
 ccl_uses_rest(_, _, _).
-ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; K == call, ccl_friend_named(N) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
+ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; K == call, ccl_friend_named(N) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ), \+ ( K == call, ccl_friend_defined(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
 %% ... BUT NOT A CALL OF A FRIEND DECLARED ONLY IN A CLASS (1.6.148; [class.friend]/7, [basic.lookup.argdep]/4): `struct H { friend
 %% int peek(const H &); };' and `peek(a)' before the definition of `peek' was `use of undeclared identifier 'peek'', where
 %% argument-dependent lookup finds the friend; the read's own classes name them (ccl_friend_fns/2), a value's use stays refused
@@ -2416,13 +2417,19 @@ ccl_friend_named(N) :- nb_current('$ccl_friend_fns', f(Fs)), memberchk(N-_, Fs),
 %% over `friend int peek(const H &)' with no declaration of `peek' before it, the friend found only through the conversion, is clang++'s
 %% `use of undeclared identifier 'peek'', where it was taken and failed at the link
 ccl_friend_adl(N, L) :- nb_current('$ccl_adl_seen', As), member(N-L-Cs, As), member(C, Cs), nb_current('$ccl_friend_fns', f(Fs)), memberchk(N-C, Fs), !.
-ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
+%% ... and one that its class defines (1.6.214), a class template's and a nested class's too, beside a free function of its name further on:
+%% `int h(B<int> b) { return fr(b); }' before `int fr(double)' was `use of undeclared identifier 'fr''. An argument whose class is not read here
+%% leaves the call to the desugaring; one of literals alone finds no friend
+ccl_friend_defined(N, L) :- nb_current('$ccl_friend_fns', f(Fs)), memberchk(def(N)-_, Fs), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), ( memberchk('$any', Cs) -> true ; member(C, Cs), memberchk(def(N)-C, Fs) ), !.
+ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
 ccl_adl_class(id(V), C) :- atom(V), catch(ccl_declared(V, T), _, fail), ccl_adl_type_class(T, C).
 ccl_adl_class(call(id(C), _), C) :- atom(C), catch(ccl_tab_find('$ccl_tags', C, _), _, fail).
 ccl_adl_class(addr(E), C) :- ccl_adl_class(E, C).
 ccl_adl_type_class(T, _) :- var(T), !, fail.
 ccl_adl_type_class(base(_, [typedef(C)]), C) :- atom(C), !.
 ccl_adl_type_class(base(_, [typedef(scoped(_, C))]), C) :- atom(C), !.   % a class of a namespace, `geo::G g' (itadecls.cpp)
+ccl_adl_type_class(base(_, [typedef(tmpl(C, _))]), C) :- atom(C), !.   % a class template's instance (1.6.214)
+ccl_adl_type_class(base(_, [typedef(scoped(_, tmpl(C, _)))]), C) :- atom(C), !.
 ccl_adl_type_class(base(_, [class(_, C, _, _)]), C) :- atom(C), !.
 ccl_adl_type_class(ref(_, T), C) :- !, ccl_adl_type_class(T, C).
 ccl_adl_type_class(rref(_, T), C) :- !, ccl_adl_type_class(T, C).
@@ -2430,6 +2437,10 @@ ccl_adl_type_class(ptr(_, T), C) :- ccl_adl_type_class(T, C).
 ccl_friend_fns(AST, Ns) :- ( AST = unit(Is) -> true ; Is = AST ), findall(N, ccl_friend_fn_in(Is, N), Ns0), sort(Ns0, Ns).   % Name-Class (1.6.152)
 ccl_friend_fn_in(Is, N) :- is_list(Is), member(I, Is), ccl_friend_fn_item(I, N).
 ccl_friend_fn_item(declare(_, base(_, [class(_, C, _, Ms)])), N-C) :- is_list(Ms), member(friend(_, Fs), Ms), is_list(Fs), member(method(_, _, _, N, _, _, none), Fs), atom(N).
+ccl_friend_fn_item(I, def(N)-C) :- ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ; I = template(_, _, declare(_, base(_, Ss))) ), ccl_friend_def_in(Ss, N, C).
+ccl_friend_def_in(Ss, N, C) :- member(class(_, C0, _, Ms), Ss), is_list(Ms), member(M, Ms),
+    (   M = friend(_, Fs), is_list(Fs), member(method(_, _, _, N, _, _, B), Fs), atom(N), B \== none, ( C0 = tmpl(C, _) -> true ; C = C0 )
+    ;   ( M = nested(base(_, Ss1)) ; M = template(_, _, nested(base(_, Ss1))) ), ccl_friend_def_in(Ss1, N, C) ).
 ccl_friend_fn_item(namespace(_, _, Js), N) :- ccl_friend_fn_in(Js, N).
 ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in(Js, N).
 %% A MACRO'S CALL BY A NAME THAT THE PROGRAM'S OWN TEXT DECLARES FURTHER ON (1.6.9): the program's own function, which C
@@ -3581,7 +3592,7 @@ ccl_dtor_class(_, C, C).
 %% pattern(Args) of a class named by its bare name: `__bitset<1, _Size>::__bitset()' is the one-word specialization's constructor, and
 %% `__bitset<_N_words, _Size>::__bitset()' the primary's -- both were `ctor_def(L, __bitset, ...)', every definition applied to every
 %% instance, and `std::bitset<16>' ran the constructor of `__bitset<0, 0>' (an empty body) over its one word
-ccl_def_pattern(CName, C, P, Qs0, Qs) :- ( CName == C, nonvar(P), P = tmpl(_, Args) -> append(Qs0, [pattern(Args)], Qs) ; Qs = Qs0 ).
+ccl_def_pattern(CName, C, P, Qs0, Qs) :- ( ( CName == C ; CName = scoped(_, C0), C0 == C ), nonvar(P), P = tmpl(_, Args) -> append(Qs0, [pattern(Args)], Qs) ; Qs = Qs0 ).   % ... of a class named through its namespaces too (1.6.214): `app::Conv<int>::Conv(int p) : n(p) {}' was the primary's
 ccl_last_seg(scoped(_, L), L) :- !.
 ccl_last_seg(Q, Q).
 ccl_class_base(C, C) :- atom(C), !.
@@ -7405,7 +7416,7 @@ ccl_var_name(var(N, _, _), N) :- atom(N), !.
 ccl_var_name(T, N) :- compound(T), \+ T = init(_), arg(_, T, X), ccl_var_name(X, N).
 ccl_cond_decl(Env, L, N, declaration(L, none, Base, [var(N, Ty, Init)])) --> ccl_decl_specs(Env, block, _, Base), ccl_init_declarator(Env, Base, var(N, Ty, Init)), { atom(N), Init \== none, ccl_note_item(declaration(L, none, Base, [var(N, Ty, Init)])) }.
 %% C++: for (decl : range) S is for_each(L, var(N, T, none), Range, S); `auto', `auto &', `auto &&', `auto *' read as such
-ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_range_stmt(L, Decl, R, S, Out) }.   % C++20: for (init; x : xs)
+ccl_for_rest(Env, L, block([Init1, Out])) --> ccl_cpp, ccl_line(L1), ccl_comma_here(S0), ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), { ccl_std_at_least(20) -> true ; ccl_ext_word(range_init, L1, S0, 5100) }, ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ccl_range_stmt(L, Decl, R, S, Out) }.   % C++20: for (init; x : xs)
 ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), ccl_substmt(Env, S), { ccl_var_names(Decl, Ns), forall(member(N, Ns), ccl_cond_redef(N, S)), ccl_range_stmt(L, Decl, R, S, Out) }.
 ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_for_init(Env, Init), ccl_cond_decl(Env, L, N, D), ccl_p(';'), !, ccl_opt_expr(Step), ccl_p(')'), ccl_substmt(Env, S),   % for (init; T x = e; step): x made and tested in each pass (1.6.78)
     { ccl_cond_redef(N, S), ( Step \== none, ccl_names_id(N, Step) -> ccl_gensym('$fstep', Lab), ccl_cont_goto(S, Lab, S1), ccl_cleanup_for(L, Init, none, none, block([D, if(L, not(id(N)), break(L), none), S1, label(L, Lab, expr(L, Step))]), Out) ; ccl_cleanup_for(L, Init, none, Step, block([D, if(L, not(id(N)), break(L), none), S]), Out) ) }.
@@ -7439,8 +7450,12 @@ ccl_range_stmt(L, Decl, init(Items), S, block([declaration(L, none, Base, [var(T
     ccl_decay(T0, T1), ccl_strip_quals(T1, ET), ccl_base_of(ET, Base), ccl_gensym('$rg', Tmp).
 ccl_range_stmt(L, Decl, R, S, for_each(L, Decl, R, S)).
 ccl_range_decl(_, bindings(Ref, Ns)) --> ccl_line(L), ccl_binding_head(Ref), ccl_p('['), !, ccl_pattern(Ps), ccl_p(']'), { ccl_own_bound(L, Ps), ccl_bind_names(Ps, Ns), ccl_declare_autos(Ns) }.   % `for (auto &[k, v] : m)': a structured binding as the declaration, deferred to the desugaring as bindings/4 (the element's type is the iterator's)
-ccl_range_decl(_, var(N, T, none)) --> ( ccl_kw(const) ; [] ), ccl_kw(auto), !, ( ccl_p('&&'), !, { T = rref([], base([], [auto])) } ; ccl_p('&'), !, { T = ref([], base([], [auto])) } ; ccl_p('*'), !, { T = ptr([], base([], [auto])) } ; { T = base([], [auto]) } ), ccl_id(N).
+%% ... its `auto' with the words that stand about it ([stmt.ranged]/1, [dcl.spec.auto]; 1.6.214): `for (auto const &x : v)' was a syntax error,
+%% and `const auto &x' was read as `auto &x', so x.f() called the member that is not const and a write of x was taken
+ccl_range_decl(_, var(N, T, none)) --> ccl_bind_cv([], Q0), ccl_kw(auto), !, ccl_bind_cv(Q0, Q), ccl_range_ptrs(base(Q, [auto]), T1), ( ccl_p('&&'), !, { T = rref([], T1) } ; ccl_p('&'), !, { T = ref([], T1) } ; { T = T1 } ), ccl_id(N).
 ccl_range_decl(Env, var(N, T, none)) --> ccl_decl_specs(Env, block, _, Base), ccl_declarator(Env, Base, N, T).
+ccl_range_ptrs(T0, T) --> ccl_p('*'), !, ccl_bind_cv([], Q), ccl_range_ptrs(ptr(Q, T0), T).
+ccl_range_ptrs(T, T) --> [].
 ccl_catches(Env, [catch(P, B)|Cs]) --> ccl_kw(catch), !, ccl_p('('), ( ccl_p('...'), !, { P = any } ; ccl_param(Env, P) ), ccl_p(')'), ccl_compound(Env, B), ccl_catches(Env, Cs).
 ccl_catches(_, []) --> [].
 ccl_label_body(_, empty) --> ccl_peek(p, '}'), !, ccl_line(L), ccl_comma_here(S0), { ( ccl_lang(cpp) -> \+ ccl_std_at_least(23) ; \+ ccl_c23_ ) -> ccl_ext_word(label_end, L, S0, 5100) ; true }.                                              % C++23 (and C23): a label at the end of a block

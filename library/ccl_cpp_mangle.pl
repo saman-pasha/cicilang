@@ -240,6 +240,7 @@ cpp_ita_vtypes([requires(_)|TPs], VTs) :- !, cpp_ita_vtypes(TPs, VTs).
 cpp_ita_vtypes([ttp(_, _)|TPs], VTs) :- !, cpp_ita_vtypes(TPs, VTs).
 cpp_ita_vtypes([tparam(K, _, _)|TPs], [VT|VTs]) :- ( memberchk(K, [type, pack, template]) -> VT = none ; K = vpack(_) -> VT = vpack ; cpp_has_auto(K) -> VT = none ; VT = K ), cpp_ita_vtypes(TPs, VTs).   % a placeholder's value by the literal's own type (0.199)
 cpp_ita_targs_v([], _, Subs, '', '', Subs).
+cpp_ita_targs_v([pack(Es)|As], VTs, Subs0, Canon, Text, Subs) :- !, ( VTs = [VT|VTs1] -> true ; VT = none, VTs1 = [] ), cpp_ita_targs_v(Es, [VT], Subs0, C1, T1, Subs1), cpp_ita_targs_v(As, VTs1, Subs1, C2, T2, Subs), atomic_list_concat(['J', C1, 'E', C2], Canon), atomic_list_concat(['J', T1, 'E', T2], Text).   % (1.6.214, cpp_ita_packed/3)
 cpp_ita_targs_v([A|As], VTs, Subs0, Canon, Text, Subs) :- ( VTs = [VT|VTs1] -> true ; VT = none, VTs1 = [] ),
     ( cpp_ita_value(A, VT, Subs0, C1, T1, Subs1) -> true ; A = tname(TN) -> cpp_ita_tname(TN, Subs0, C1, T1, Subs1) ; cpp_ita_type(A, Subs0, C1, T1, Subs1) ),
     ( VT == vpack -> VTs2 = VTs ; VTs2 = VTs1 ), cpp_ita_targs_v(As, VTs2, Subs1, C2, T2, Subs), atom_concat(C1, C2, Canon), atom_concat(T1, T2, Text).
@@ -528,13 +529,22 @@ cpp_ita_note(Key, Subs0, Subs) :- ( memberchk(Key, Subs0) -> Subs = Subs0 ; appe
 %% WHERE A LIBRARY CLASS LIVES: its namespace path and its chain of classes from the outermost -- a plain class, a
 %% nested one (through '$cpp_enclosing'), a template's instance or specialization by its template and arguments
 cpp_class_scope(C, Path, Chain) :- atom(C), cpp_class_scope_(C, Path, Chain).
-cpp_class_scope_(C, Path, Chain) :- cpp_enclosing(C, Enc), !, cpp_class_scope_(Enc, Path, Chain0), cpp_last_segment(C, Last), cpp_ita_plain(C, Last, Lv), append(Chain0, [Lv], Chain).
+cpp_class_scope_(C, Path, Chain) :- cpp_enclosing(C, Enc), !, cpp_class_scope_(Enc, Path, Chain0),
+    (   '$cpp_inst'(C, inst(N, Args)), '$cpp_nested_tmpl'(_, Short, N) -> cpp_ita_packed(N, Args, Args1), Lv = inst(Short, Args1)   % AN INSTANCE OF A MEMBER CLASS TEMPLATE by the template's name and its arguments (1.6.214): `Out::In<int>::h' and `Out::Jn<int>::h' were both `_ZN3Out3int1hEv', by the last word of the instance's own name
+    ;   cpp_last_segment(C, Last), cpp_ita_plain(C, Last, Lv) ), append(Chain0, [Lv], Chain).
 cpp_class_scope_(C, Path, Chain) :- ccl_tag(C, Ms), ccl_is_enum_tag(Ms), once('$cpp_ctype'(Enc, Last, base([], [typedef(C)]))), cpp_last_segment(C, Last), !,   % ... THE HOLDER'S TYPE OF THAT NAME (0.117): an alias is no holder -- `typedef _Tp value_type' of `__split_buffer<std::byte, ...>' made std::byte "__split_buffer<byte, ...>::value_type", and the mangler walked it for ever (`vector<std::byte>': 4 GB in ten seconds)   % a NESTED ENUM (0.94): recorded as a type of its holder (cpp_nested_names), never in '$cpp_enclosing'
     cpp_class_scope_(Enc, Path, Chain0), append(Chain0, [plain(Last)], Chain).
-cpp_class_scope_(C, Path, [Lv]) :- '$cpp_inst'(C, inst(N, Args)), !, ( cpp_hdr_ns(N, P0) -> P0 = [_|_], Path = P0, L = N ; cpp_prog_scope(N, Path), cpp_last_segment(N, L) ),
+cpp_class_scope_(C, Path, [Lv]) :- '$cpp_inst'(C, inst(N, Args0)), !, cpp_ita_packed(N, Args0, Args), ( cpp_hdr_ns(N, P0) -> P0 = [_|_], Path = P0, L = N ; cpp_prog_scope(N, Path), cpp_last_segment(N, L) ),
     ( cpp_abi_tags(N, Ts), Ts \== [] -> Lv = inst(L, Args, Ts) ; Lv = inst(L, Args) ).   % its template's ABI tags (0.236)
 cpp_class_scope_(C, Path, [Lv]) :- cpp_hdr_ns(C, Path), Path = [_|_], cpp_ita_plain(C, C, Lv).
 cpp_class_scope_(C, Path, [Lv]) :- \+ catch(cpp_hdr_ns(C, _), _, fail), ( catch('$cpp_type_ns'(C, _), _, fail) -> true ; cpp_class_known(C), \+ cpp_lib_class(C) ), cpp_prog_scope(C, Path), cpp_last_segment(C, L), cpp_ita_plain(C, L, Lv).
+%% A CLASS TEMPLATE'S ARGUMENTS FOR ITS PARAMETER PACK ARE ONE ARGUMENT, `J ... E' (Itanium 5.1.5.4; 1.6.214): `R<int, char>' of
+%% `template <class... U> struct R' is `1RIJicEE' and std::tuple<int, char> `NSt3__15tupleIJicEEE'; each was `1RIicE', so a function
+%% over one, or a member of one, that a unit of clang++ defines was an undefined symbol at the link. The instance keeps the
+%% arguments in a row; the template's own list says where the pack begins
+cpp_ita_packed(N, As0, As) :- atom(N), catch('$cpp_tmplh'(N, TPs0, _, _), _, fail), !, findall(K, member(tparam(K, _, _), TPs0), Ks),
+    ( nth0(I, Ks, K1), ( K1 == pack ; K1 = vpack(_) ) -> length(Fs, I), ( append(Fs, Rs, As0), Rs \= [pack(_)] -> append(Fs, [pack(Rs)], As) ; As = As0 ) ; As = As0 ).
+cpp_ita_packed(_, As, As).
 %% A TYPE OF THE PROGRAM (0.180), for the type information's names, which clang spells: at file scope or in a namespace of
 %% its own (`1A', `N2ns1AE', a plain struct's too, `N2ns1PE'), its template's instance (`3BoxIiE'), nested (above:
 %% `N5Outer5InnerE'); a local class's or a closure's name, which has a dot, none; the program's functions keep this
@@ -572,6 +582,7 @@ cpp_mangle_basic(S, d) :- memberchk(double, S), !.
 cpp_mangle_basic(S, C) :- ( memberchk(int, S) ; memberchk(signed, S) ; memberchk(unsigned, S) ), !,
     ( memberchk(unsigned, S) -> C = j ; C = i ).
 cpp_fn_overloaded(F) :- atom(F), atomic_list_concat([op, _, K], '.', F), atom_number(K, _), !.   % A FREE OPERATOR SET'S NAME, `op.eq.2' exactly (an instance of one, `op.lt.2.c21.char...', is one function under its own name), IS ALWAYS AN OVERLOAD SET: every class's hidden friend `operator==' is `op.eq.2', and the first registered -- __tree_iterator's, alone at that moment -- was declared under the bare name, so once the others arrived the call's `op.eq.2.<keys>' named nothing and `__i == end()' stayed a comparison of two structs
+cpp_fn_overloaded(F) :- atom(F), '$cpp_fset'(F), '$cpp_fn'(F, _, _, yes, _), !.   % ... and so is a hidden friend's of a class template or of a nested class (1.6.214, cpp_friend_sets/1)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, _, yes, _), '$cpp_fn'(F, K2, _, yes, _), K1 \== K2, !.
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K, _, yes, O1), cpp_fn_variadic(O1), '$cpp_fn'(F, K, _, yes, O2), \+ cpp_fn_variadic(O2), !.   % one key with the ellipsis and without it (1.6.38, cpp_fn_name_va/5)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, Ps1, yes, _), '$cpp_fn'(F, K2, Ps2, no, _), K1 \== K2, cpp_params_surely_differ(Ps1, Ps2), !.   % ONE DEFINITION BESIDE A DECLARATION OF OTHER PARAMETERS (0.181, below)

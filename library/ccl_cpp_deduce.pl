@@ -565,6 +565,14 @@ cpp_deduce_one(ref(_, base(_, [typedef(P)])), A, TPs, B0, [P-AT1|B0]) :-        
     memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), cpp_deduce_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, fn(_, _, _)), !.
 cpp_deduce_one(ref(_, base(Q, [typedef(P)])), A, TPs, B0, [P-AT1|B0]) :-                       % `T &' GIVEN A CONST LVALUE DEDUCES T WITH ITS CONST ([temp.deduct.call]/2: the top-level qualifiers decay only for a by-value P; 0.99): `std::addressof(_Tp &)' over a `const int &' is `addressof<const int>', where `_Tp := int' made a `T &' that no const lvalue binds
     memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), \+ memberchk(const, Q), cpp_deduce_type(A, AT), ccl_unref(AT, AT1), ( cpp_top_const(AT1) ; AT1 = arr(_, _) ), !.   % ... and AN ARRAY STAYS AN ARRAY (0.112, [temp.deduct.call]/2: no array-to-pointer conversion for a reference P): ranges::begin's `_Tp &' over libc++'s `__entries[1496]' deduced a pointer, `is_array_v<_Tp>' was false and ranges::upper_bound had no candidate
+%% `const T &' GIVEN AN ARRAY DEDUCES T AS THE ARRAY, the reference's own qualifiers off its element ([temp.deduct.call]/2, /3: only a
+%% parameter that is no reference takes the pointer; 1.6.214): `template <class T> int size(const T &) { return sizeof(T); }' over an
+%% `int[3]' said 8 for 12, and `Name<T[N]>', a partial specialization, was never chosen for it -- both with no word
+cpp_deduce_one(ref(_, base(Q, [typedef(P)])), A, TPs, B0, B) :-
+    Q \== [], memberchk(tparam(type, P, _), TPs), cpp_deduce_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, arr(K, E0)), !,
+    cpp_strip_quals(E0, EQ, E1), subtract(EQ, Q, EQ1), cpp_with_quals(EQ1, E1, E),
+    (   memberchk(P-Bound, B0) -> \+ ( K = int(_), ccl_resolve_type(Bound, arr(int(K1), _)), K \== int(K1) ), cpp_deduced_agree(P, Bound, arr(K, E), B0), B = B0
+    ;   B = [P-arr(K, E)|B0] ).
 cpp_deduce_one(PT, A, TPs, B0, B) :- ( cpp_deduce_type(A, AT0) -> cpp_ptr_decay(PT, AT0, AT), cpp_match(PT, AT, TPs, B0, B) ; B = B0 ).
 %% A FUNCTION OR AN ARRAY GIVEN TO A PARAMETER OF POINTER TYPE IS THE POINTER IT DECAYS TO ([temp.deduct.call]/2: P is no reference;
 %% 0.201): `template <class R, class... A> int arity(R (*)(A...))' called with a function's name, and libc++'s guide `function(_Rp
@@ -1135,7 +1143,10 @@ cpp_member_instance_of(C, M, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, Name) :
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
-    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).
+    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_mfspec_or(C, M, TPs, B, Qs1, L, Ret1, Ps1, V, Body1, L2, Ret2, Ps2, V2, Body2), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L2, Qs1, Ret2, MName, Ps2, V2, Body2)) ).
+%% ... its explicit specialization's body, parameters and line where the program gives one (1.6.214, cpp_mfspec_for/8)
+cpp_mfspec_or(C, M, TPs, B, Qs1, _, Ret1, Ps1, _, _, L, Ret, Ps, V, Body) :- cpp_mfspec_for(C, M, TPs, B, Ret1, Ps1, Qs1, method(L, _, Ret, _, Ps, V, Body)), !, cpp_deleted_body_check(Body, member, M).
+cpp_mfspec_or(_, _, _, _, _, L, Ret, Ps, V, Body, L, Ret, Ps, V, Body).
 cpp_member_explicit_candidate([TPs-Mem|Cs], C, M, Explicit, TPs1, Mem1, B) :-
     (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_bind_explicit(TPs, Explicit, B0), cpp_bind_defaults(TPs, B0, B),
                 \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ), cpp_constraints_hold(M, TPs, B) ))),
@@ -1182,7 +1193,7 @@ cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
-    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
+    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_mfspec_or(C, M, TPs, B, Qs1, L, Ret1, Ps1, V, Body1, L2, Ret2, Ps2, V2, Body2), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L2, Qs1, Ret2, MName, Ps2, V2, Body2)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
 %% ... and the instance of a member template of the program's class is kept with what its Itanium name is made of (1.6.171,
 %% cpp_ita_member_instance/10 in cpp_member_itas/0): its class, the template's name, the parameters' bindings, its result and
 %% its parameters as the template writes them, its qualifiers

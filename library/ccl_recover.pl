@@ -685,10 +685,46 @@ dr_en(error(ownership(multi_default, _, _), where(_, line(_))), default(L0), F) 
 dr_en(error(ownership(label_twice, N, _), where(_, line(L))), _, F) :- !, dr_en_label(F, N, L, L0), dr_note_line(F, L0, ['previous definition is here']).
 dr_en(error(not_lowered(const_var(N, _)), where(_, line(L))), _, F) :- !, dr_en_const(N, L, F).
 dr_en(error(ownership(assign_to_const, N, const_type(_)), where(_, line(L))), _, F) :- !, dr_en_const(N, L, F).
+dr_en(error(not_lowered(W), _), Nt, F) :- ( W = access(A, C, N) ; W = part_ctor_access(_, A, C), N = '$ctor' ), !, dr_en_toks(F, Ts), dr_acc_note(Ts, A, C, N, Nt, F).
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
     \+ integer(L0), dr_en_first_tag(Ts, Key, Tag, L, L0), ( ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+%% WHERE A MEMBER'S ACCESS IS DECLARED (1.6.214; clang's DiagnoseBadAccess): `note: declared private here' at the member's own line where an
+%% access label stands before it in its class, `implicitly declared private here' where the class's key gives it; a member that a base's
+%% own access closes is `constrained by private inheritance here' at the base's and `member is declared here' at its own; and a protected
+%% one named through an object of another class says of which class one could be. Read off the class's own tokens: a data member's line is
+%% in no tree. No note where the file has not the class's body, or where two constructors of one access stand on two lines
+dr_acc_note(Ts, A, C, N, Nt, F) :- ( catch(dr_decl_class(C, N, D), _, fail) -> true ; D = C ),
+    (   Nt = acc_on(S) -> dr_acc_at(Ts, D, N, _, L, _), dr_class_spelled(S, T), dr_note_line(F, L, ['can only access this member on an object of type ''', T, ''''])
+    ;   D \== C -> dr_acc_at(Ts, D, N, _, L, _), dr_acc_head(Ts, C, Key, Bs, _), dr_acc_base(Bs, Key, none, A, BL, Hb), dr_note_line(F, BL, ['constrained by ', Hb, A, ' inheritance here']), dr_note_line(F, L, ['member is declared here'])
+    ;   findall(L1-H1, dr_acc_at(Ts, C, N, A, L1, H1), Ls), sort(Ls, [L-H]), ( H == implicit -> W = 'implicitly declared ' ; W = 'declared ' ), dr_note_line(F, L, [W, A, ' here']) ).
+dr_acc_name(C, N) :- ( catch('$cpp_inst'(C, inst(T, _)), _, fail) -> true ; T = C ), cpp_last_segment(T, N).
+dr_acc_head(Ts, C, Key, Bs, Body) :- dr_acc_name(C, Nm), append(_, [tok(kw, Key, _), tok(id, Nm, _)|R0], Ts), memberchk(Key, [class, struct, union]), ( R0 = [tok(id, final, _)|R1] -> true ; R1 = R0 ),
+    ( R1 = [tok(p, '{', _)|Body] -> Bs = [] ; R1 = [tok(p, ':', _)|R2], append(Bs, [tok(p, '{', _)|Body], R2) ), !.
+dr_acc_base([], _, _, _, _, _) :- !, fail.
+dr_acc_base([tok(kw, K, _)|Ts], Key, _, A, L, H) :- memberchk(K, [(public), protected, private]), !, dr_acc_base(Ts, Key, K, A, L, H).
+dr_acc_base([tok(kw, virtual, _)|Ts], Key, W, A, L, H) :- !, dr_acc_base(Ts, Key, W, A, L, H).
+dr_acc_base([tok(_, _, L0)|Ts], Key, W, A, L, H) :- ( ( W == A -> H = '' ; W == none, Key == class, A == private -> H = 'implicitly ' ) -> L = L0 ; append(_, [tok(p, ',', _)|R], Ts), dr_acc_base(R, Key, none, A, L, H) ), !.
+%% each declaration of N of the access A in the class's body: its line, and whether a label gave the access
+dr_acc_at(Ts, C, N, A, L, H) :- dr_acc_head(Ts, C, Key, _, Body), dr_acc_name(C, Nm), ( Key == class -> D = private ; D = (public) ), dr_acc_walk(Body, [], implicit(D), none, none, N, Nm, A0, L, H), ( var(A) -> true ; A == A0 ).
+dr_acc_walk([tok(p, '}', _)|_], [], _, _, _, _, _, _, _, _) :- !, fail.
+dr_acc_walk([T|Ts], St, Cur, Md, Pv, N, Nm, A, L, H) :- \+ member(block, St), Md == none, dr_acc_decl([T|Ts], Pv, N, Nm, L), Cur =.. [H, A].
+dr_acc_walk([tok(kw, W, _), tok(p, ':', _)|Ts], [], _, _, _, N, Nm, A, L, H) :- memberchk(W, [(public), protected, private]), !, dr_acc_walk(Ts, [], explicit(W), none, none, N, Nm, A, L, H).
+dr_acc_walk([tok(K, X, _)|Ts], St, Cur, Md, Pv, N, Nm, A, L, H) :- dr_acc_step(K, X, St, Md, Pv, St1, Md1), dr_acc_walk(Ts, St1, Cur, Md1, X, N, Nm, A, L, H).
+dr_acc_step(p, '{', St, Md, Pv, St1, Md1) :- !, ( Md == enum -> St1 = [enum|St], Md1 = none ; Md == init, \+ memberchk(Pv, [')', '}']) -> St1 = [block|St], Md1 = init ; St1 = [block|St], ( Md == init -> Md1 = none ; Md1 = Md ) ).
+dr_acc_step(p, X, St, Md, _, [block|St], Md) :- memberchk(X, ['(', '[']), !.
+dr_acc_step(p, X, St, Md, _, St1, Md) :- memberchk(X, ['}', ')', ']']), !, ( St = [_|St1] -> true ; St1 = St ).
+dr_acc_step(p, ':', [], _, ')', [], init) :- !.   % a constructor's initializers
+dr_acc_step(p, '=', St, none, Pv, St, value) :- \+ member(block, St), Pv \== operator, !.   % a default member initializer, an enumerator's value
+dr_acc_step(p, X, St, value, _, St, none) :- memberchk(X, [';', ',']), \+ member(block, St), !.
+dr_acc_step(kw, enum, St, none, _, St, enum) :- !.
+dr_acc_step(p, ';', St, enum, _, St, none) :- !.
+dr_acc_step(_, _, St, Md, _, St, Md).
+dr_acc_decl([tok(id, Nm, L), tok(p, '(', _)|_], Pv, '$ctor', Nm, L) :- !, Pv \== (~).
+dr_acc_decl([tok(p, '~', _), tok(id, Nm, L)|_], _, '$dtor', Nm, L) :- !.
+dr_acc_decl([tok(kw, operator, L), tok(_, Op, _)|_], _, operator(Op), _, L) :- !.
+dr_acc_decl([tok(id, N, L), tok(p, X, _)|_], Pv, N, _, L) :- memberchk(X, [';', ',', '=', '{', '[', '(', ':', '}']), \+ memberchk(Pv, ['.', '->', '::', '~', friend]).
 %% the line where the header P declares the function C
 dr_en_holds(S, A) :- string_codes(S, Cs), atom_codes(L, Cs), sub_atom(L, _, _, _, A), !.
 dr_en_lib(P, C, DL) :- dr_file_lines(P, Ss), nth1(DL, Ss, S), string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, B, _, Af, C), Af > 0, sub_atom(A, _, Af, 0, R0), ( sub_atom(R0, 0, 2, _, ' (') ; sub_atom(R0, 0, 1, _, '(') ), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), memberchk(Ch, [' ', '*', '\t']) ), \+ sub_atom(A, 0, _, _, '#'), !.
@@ -1004,14 +1040,16 @@ cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 0), T) :- cpp_rc_deduced(TPs, Ps, As,
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced
 cpp_rc_deduced(TPs, [], [], B, none(P)) :- member(tparam(_, P, none), TPs), atom(P), \+ memberchk(P-_, B), !.
-cpp_rc_deduced(TPs, [P|Ps], [A|As], B0, R) :- cpp_param_type_of(P, PT0), ( ( PT0 = ref(_, PT1), Rf = yes ; PT0 = rref(_, _), !, fail ) -> true ; PT1 = PT0, Rf = no ), catch(( cpp_arg_type(A, AT0), ccl_unref(AT0, AT1) ), _, fail), ( Rf == no, catch(ccl_resolve_type(AT1, arr(_, E)), _, fail) -> AT = ptr([], E) ; AT = AT1 ),
+cpp_rc_deduced(TPs, [P|Ps], [A|As], B0, R) :- cpp_param_type_of(P, PT0), ( ( PT0 = ref(_, PT1), Rf = yes ; PT0 = rref(_, _), !, fail ) -> true ; PT1 = PT0, Rf = no ), catch(( ( cpp_string_literal(A, AT0) -> true ; cpp_arg_type(A, AT0) ), ccl_unref(AT0, AT1) ), _, fail), ( Rf == no, catch(ccl_resolve_type(AT1, arr(_, E)), _, fail) -> AT = ptr([], E) ; AT = AT1 ),
     cpp_rc_deduce1(TPs, PT1, AT, B0, B, R0), ( nonvar(R0) -> R = R0, ( R0 = shape(_, _) -> true ; true ) ; cpp_rc_deduced(TPs, Ps, As, B, R) ).
 cpp_rc_deduce1(TPs, PT, AT, B0, B, R) :-
-    (   PT = base(Q, [typedef(T)]), memberchk(tparam(_, T, _), TPs) -> ( is_list(Q), \+ ( member(W, Q), W \== const ) ), cpp_rc_plain_text(AT, TA),
-        (   memberchk(T-TB, B0) -> B = B0, ( TA == TB -> true ; cpp_rc_arith_text(TA), cpp_rc_arith_text(TB), R = conflict(T, TB, TA) ) ; B = [T-TA|B0] )
+    (   PT = base(Q, [typedef(T)]), memberchk(tparam(_, T, _), TPs) -> ( is_list(Q), \+ ( member(W, Q), W \== const ) ), ( Q = [_|_], AT = arr(_, _) -> cpp_strip_quals(AT, _, AT9) ; AT9 = AT ), cpp_rc_plain_text(AT9, TA),
+        (   memberchk(T-TB, B0) -> B = B0, ( TA == TB -> true ; ( cpp_rc_arith_text(TA), cpp_rc_arith_text(TB) ; cpp_rc_bounds(TA, NA), cpp_rc_bounds(TB, NB), NA \== NB ) -> R = conflict(T, TB, TA) ) ; B = [T-TA|B0] )
     ;   PT = ptr(_, P1), cpp_rc_names_param(P1, TPs) -> catch(ccl_resolve_type(AT, RA), _, fail),
         (   RA = ptr(_, A1) -> cpp_rc_deduce1(TPs, P1, A1, B0, B, R), ( nonvar(R), R = shape(_, _) -> fail ; true ) ; ( ccl_is_arith(RA) ; RA = base(_, [_]) ), B = B0, ir_type_text(PT, TP), ir_type_aka(AT, TA0), cpp_ctx_short(TA0, TA), R = shape(TP, TA) )
     ;   \+ cpp_rc_names_param(PT, TPs), B = B0 ).
+%% ... and two arrays of other bounds, or an array and what is none, for a reference parameter: `same("ab", "abc")' (1.6.214)
+cpp_rc_bounds(T, S) :- ( sub_atom(T, I, 1, _, '[') -> sub_atom(T, I, _, 0, S) ; S = '' ).
 cpp_rc_names_param(T, TPs) :- ck_sub_term(X, T), nonvar(X), X = typedef(P), memberchk(tparam(_, P, _), TPs), !.
 cpp_rc_plain_text(T0, S) :- cpp_rc_unqual_top(T0, T1), ( T1 = base(_, _), catch(ccl_resolve_type(T1, R), _, fail), ccl_is_arith(R), \+ R = base(_, [enum(_, _)]) -> cpp_rc_unqual_top(R, T) ; T = T1 ), ir_type_text(T, S).
 cpp_rc_unqual_top(base(Q, S), base(Q1, S)) :- is_list(Q), !, findall(W, ( member(W, Q), \+ memberchk(W, [const, volatile, constexpr, static, extern, inline]), \+ W = gattr(_) ), Q1).

@@ -91,7 +91,7 @@ cpp_nested_template_put(C, L, TPs, K, N0, Bs, NMs) :-
     ( N0 = tmpl(N, Pattern) -> true ; N = N0 ), atomic_list_concat([C, '.', N], MN),
     ( '$cpp_nested_tmpl'(C, N, MN) -> true ; assertz('$cpp_nested_tmpl'(C, N, MN)) ), cpp_trace(nested_template(C, N0)),
     (   N0 = tmpl(_, _) -> cpp_spec_put(MN, TPs, Pattern, declare(L, base([], [class(K, tmpl(MN, Pattern), Bs, NMs)])))
-    ;   cpp_template_put(MN, TPs, declare(L, base([], [class(K, MN, Bs, NMs)]))) ).
+    ;   cpp_template_put(MN, TPs, declare(L, base([], [class(K, MN, Bs, NMs)]))), cpp_nested_mdefs(C, N, MN) ).   % ... with the members defined out of it (1.6.214)
 %% ... A MEMBER VARIABLE TEMPLATE, `template <int N> static constexpr int twice = N * 2;' ([temp.pre]/1; 1.6.196), is a variable template under the
 %% class's name, `C.twice', whose instances are made in the class's scope (cpp_vt_in_class/2): `P::twice<4>', `twice<4>' in a member, `p.twice<4>'
 %% were a type_error or no constant

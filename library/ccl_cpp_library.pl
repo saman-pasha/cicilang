@@ -300,6 +300,11 @@ cpp_c_decl_seen(F, T) :- ( cpp_block_object(F) -> ccl_gdeclared(F, T) ; ccl_decl
 cpp_c_decl_put(F, T) :- ( cpp_block_object(F) -> ccl_gdeclare([F-T]) ; ccl_declare(F, T) ).
 cpp_register_([template(_, TPs, concept(_, N, E))|Is]) :- !, asserta('$cpp_concept'(N, concept(TPs, E))), cpp_register_(Is).   % C++20
 cpp_register_([concept(_, N, E)|Is]) :- !, asserta('$cpp_concept'(N, concept([], E))), cpp_register_(Is).
+%% A MEMBER OF AN EXPLICIT SPECIALIZATION OF A CLASS TEMPLATE DEFINED OUT OF ITS CLASS (1.6.214; [temp.expl.spec]/5: such a definition
+%% has no `template <>'): `int V<int>::a() { return 55; }', `V<int>::V() : n(1) {}', `int V<int>::s = 56;' -- kept by the class template's
+%% name with its arguments, as a member of the template defined out of it is, and the instance takes it (cpp_mdef_match/9). Each was
+%% `not lowered yet: member_of_class(...)'
+cpp_register_([I|Is]) :- compound(I), nb_getval('$cpp_in_lib', no), cpp_spec_member(I, C, Pat, Member), !, cpp_mdef_put(C, [], Pat, Member), cpp_register_(Is).
 %% A FUNCTION TEMPLATE WITH AN `auto' PARAMETER BESIDE ITS WRITTEN HEAD ([dcl.fct]/22: the invented parameters follow
 %% the written ones): libc++ 18's `template <contiguous_iterator _Iterator> ... __parse_arg_id(_Iterator, _Iterator, auto
 %% &__parse_ctx)' kept its `auto' as a type, and std::format's replacement-field parser had no candidate (0.112;
@@ -309,7 +314,10 @@ cpp_register_([template(L, TPs0, function(FL, Sto, Ret, N, Ps, V, Body))|Is]) :-
 cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
     (   TPs = [_|_], cpp_mct_def(Item, C, L1, K, N0, Bs, NMs) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
+    ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_mdefn_item(Item, H, NN, HPat, TPs2, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, TPs, HPat, TPs2, Pat2, Mm))   % a member of a class template's member class template (1.6.214, cpp_mdefn_item/7)
     ;   TPs = [_|_], cpp_mdef_item(Item, C, none, Member) -> cpp_mdef_put(C, [], none, template(L, TPs, Member)), cpp_refresh_mts(C)   % a MEMBER TEMPLATE of a PLAIN class, defined out of it (0.117): `template <class F> T::T(F f, int x) : v(f(x)) {}' -- kept as a member template of the class, its body given to the declaration already registered
+    ;   TPs == [], cpp_mfspec_item(Item, C, Pattern, M, MArgs, MI) -> assertz('$cpp_mfspec'(C, M, Pattern, MArgs, MI))   % an explicit specialization of a MEMBER TEMPLATE (1.6.214, cpp_mfspec_for/8)
+    ;   TPs == [], cpp_mdecl_item(Item, C, Pattern, K, Ps, CK) -> assertz('$cpp_mdecl'(C, K, Pattern, Ps, CK))   % ... of a member, declared alone: another unit defines it (1.6.214)
     ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member), ( Member = static_def(SDN, _), nb_getval('$cpp_in_lib', no), arg(1, Item, SDL), integer(SDL) -> assertz('$cpp_sdef_line'(C, SDN, SDL)) ; true )                                           % a member DEFINED out of its class, by the class's name
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_static_noinit_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)   % the PROGRAM's static data member of a class template defined out of it with no initializer (0.218, cpp_static_noinit_item/4)
     ;   TPs == [], cpp_fspec_item(Item, FN, FArgs) -> assertz('$cpp_fspec'(FN, FArgs, Item))                                      % an EXPLICIT SPECIALIZATION of a function template (0.129): no candidate, the body of the instance it matches (cpp_fspec_for)
@@ -398,6 +406,27 @@ cpp_refresh_mts(C) :-
 %% nothing. Every explicit specialization of a function was silently ignored: libc++'s `__to_chars_itoa(char *, char *,
 %% __uint128_t, false_type)', its 128-bit road, printed `42' as twenty digits. Kept apart, '$cpp_fspec'(Template, Args | none,
 %% Item), by the name it specializes, its explicit template arguments where it writes them.
+%% AN EXPLICIT SPECIALIZATION OF A MEMBER TEMPLATE ([temp.expl.spec]/1, /15; 1.6.214): `template <> int P::conv(double u) { ... }',
+%% `template <> int P::st<int>() { ... }' of a plain class, and `template <> template <> int Q<int>::conv(double u) { ... }' of a class
+%% template's instance -- '$cpp_mfspec'(Class, Member, Pattern | none, Args | none, method(L, Qs, Ret, M, Ps, V, Body)), its body none
+%% where it is declared alone. The instance that a call or a template-id makes of the member template takes its body
+%% (cpp_mfspec_for/8); each was passed over with no word, and the template's own body ran
+cpp_mfspec_item(template(_, [], I), C, Pat, M, Args, MI) :- !, cpp_mfspec_scoped(I, Path, M, Args, MI), \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat).
+cpp_mfspec_item(I, C, Pat, M, Args, MI) :- cpp_mfspec_scoped(I, Path, M, Args, MI), \+ cpp_mdef_nested_path(Path), cpp_mdef_class(Path, C, Pat), ( Args \== none -> true ; Pat == none ), !.
+cpp_mfspec_scoped(function(L, Sto, Ret, scoped(Path, N), Ps, V, Body), Path, M, Args, method(L, Qs, Ret, M, Ps, V, Body)) :- cpp_mfspec_name(N, M, Args), cpp_sto_quals(Sto, Qs).
+cpp_mfspec_scoped(declaration(L, Sto, _, [var(scoped(Path, N), fn(Ret, Ps, V), none)]), Path, M, Args, method(L, Qs, Ret, M, Ps, V, none)) :- cpp_mfspec_name(N, M, Args), cpp_sto_quals(Sto, Qs).
+cpp_mfspec_name(tmpl(M, Args), M, Args) :- cpp_mdef_name(M), !.
+cpp_mfspec_name(M, M, none) :- cpp_mdef_name(M).
+cpp_mfspec_for(C, M, TPs, B, Ret1, Ps1, Qs1, method(L, Qs2, Ret, M, Ps, V, Body)) :-
+    ( '$cpp_mfspec'(C, M, _, _, _) -> N = C, CArgs = none ; '$cpp_iname'(N, CArgs, C), '$cpp_mfspec'(N, M, _, _, _) -> true ),
+    length(Ps1, NP), findall(Q-I, ( '$cpp_mfspec'(N, M, Pat, Args, I), ( Pat == none -> CArgs == none ; CArgs \== none, cpp_mdef_bind(Pat, CArgs, [], _) ),
+        I = method(_, Qs, Ret0, _, Ps0, _, B0), ( memberchk(const, Qs1) -> memberchk(const, Qs) ; \+ memberchk(const, Qs) ), length(Ps0, NP),
+        catch(cpp_in_class(C, ( cpp_fspec_args_match(Args, TPs, B), cpp_fspec_params_match(Ps1, Ps0), cpp_fspec_ret_match(Ret1, Ret0) )), _, fail), ( B0 == none -> Q = 1 ; Q = 0 ) ), Is),
+    keysort(Is, [_-method(L, Qs2, Ret, _, Ps, V, Body)|_]), !.
+%% ... AND OF A MEMBER THAT IS NO TEMPLATE, DECLARED ALONE ([temp.expl.spec]/14): `template <> int N<int>::id();', whose definition is
+%% another unit's: the instance's member has no body (cpp_member_def_key/6), and a call names its symbol; the generic body ran
+cpp_mdecl_item(declaration(_, Sto, _, [var(scoped(Path, M), fn(_, Ps, _), none)]), C, Pat, M, Ps, CK) :- cpp_mdef_name(M), cpp_sto_quals(Sto, Qs), ( memberchk(const, Qs) -> CK = const ; CK = nonconst ), cpp_mdef_class(Path, C, Pat), Pat \== none, !.
+cpp_mdecl_item(declaration(_, _, _, [var(scoped(Path, M), _, none)]), C, Pat, static_def(M), [], any) :- atom(M), cpp_mdef_class(Path, C, Pat), Pat \== none.
 cpp_fspec_item(function(_, _, _, N, _, _, _), N, none) :- atom(N), !.
 cpp_fspec_item(function(_, _, _, tmpl(N, Args), _, _, _), N, Args) :- atom(N), !.
 cpp_fspec_item(function(_, _, _, operator(Op), Ps, _, _), N, none) :- cpp_free_operator(Op, Ps, N), !.
@@ -413,6 +442,11 @@ cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, Body)) :-
     catch(cpp_fspec_args_match(Args, TPs, B), _, fail),
     catch(cpp_fspec_params_match(Ps1, Ps), _, fail),
     catch(cpp_fspec_ret_match(Ret1, Ret), _, fail), !.
+%% ... AND ONE THAT THE PROGRAM DECLARES ALONE, `template <> int f<int>(int);', is another unit's ([temp.expl.spec]/14; 1.6.214): the instance
+%% is declared, and a call names its symbol; the template's own body ran
+cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :- cpp_lib_origin(F, no), length(Ps1, NP),
+    '$cpp_fspec'(F, Args, declaration(L, Sto, _, [var(N, fn(Ret, Ps, V), none)])), length(Ps, NP),
+    catch(( cpp_fspec_args_match(Args, TPs, B), cpp_fspec_params_match(Ps1, Ps), cpp_fspec_ret_match(Ret1, Ret) ), _, fail), !.
 cpp_fspec_args_match(none, _, _) :- !.
 cpp_fspec_args_match(Args, TPs, B) :- findall(P, member(tparam(_, P, _), TPs), Names), cpp_fspec_args_(Args, Names, B).
 cpp_fspec_args_([], _, _).

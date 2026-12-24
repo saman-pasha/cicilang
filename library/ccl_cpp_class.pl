@@ -118,7 +118,7 @@ cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(O
 cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A), ( S = enum(_, Es), is_list(Es) -> forall(( member(enumerator(E, _), Es), atom(E) ), cpp_acc_put(C, E, A)) ; true ).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
 cpp_access_decl(typedef(_, Vs), C, A) :- !, forall(( member(var(N, _, _), Vs), atom(N) ), cpp_acc_put(C, N, A)).   % ... a member typedef's and alias's too
 cpp_access_decl(method(_, _, _, _, _, _, _), _, _) :- !.
-cpp_access_decl(ctor(_, _, _, _, _), C, A) :- !, cpp_acc_put(C, '$ctor', A).
+cpp_access_decl(ctor(_, _, Ps, _, _), C, A) :- !, cpp_acc_put(C, '$ctor', A), ( A \== (public), nb_getval('$cpp_in_lib', no) -> assertz('$cpp_ctor_acc'(C, Ps, A)) ; true ).   % each constructor's own (cpp_ctor_open/2)
 cpp_access_decl(dtor(_, _, _), C, A) :- !, cpp_acc_put(C, '$dtor', A).
 cpp_access_decl(template(_, _, M), C, A) :- !, cpp_access_decl(M, C, A).
 cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( atom(N), N \== C -> cpp_acc_put(C, N, A) ; true ).
@@ -161,7 +161,7 @@ cpp_check_access(Ctx, C, N) :- cpp_check_access(Ctx, C, N, none).
 cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
 cpp_check_access(Ctx, C, N, Obj) :-
     (   nb_getval('$cpp_in_lib', no), atom(C), ( atom(N) ; N = operator(_) ), cpp_acc_owner(C, N, Owner, A), A \== (public), \+ cpp_may_access(Ctx, Owner, A, N, Obj)
-    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, access(A, Owner, N))
+    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( A == protected, cpp_access_scopes(Ctx, Ss), member(S, Ss), cpp_derives(S, Owner) -> nb_setval('$ir_fail_note', acc_on(S)) ; true ), cpp_refuse(L, access(A, Owner, N))   % (dr_acc_note/6)
     ;   true ).
 %% the class on C's way down through its bases that declares N, and the access it has AS A MEMBER OF C: a base's private member stays
 %% the base's; a public or protected one reached through a protected or private base is C's own protected or private one (0.127,
@@ -180,6 +180,19 @@ cpp_acc_base(C, B, N, Owner, A) :-
     ;   Owner = Owner0, A = A1 ).
 %% ... a PROTECTED non-static member named through an object, from a class S derived from its owner, only on an object of S or of a class
 %% derived from S ([class.protected]; 0.127): `b.secret' of a Base inside Derived's member is refused, `o.secret' of an OwnType is not
+%% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED FOR ITS OWN ACCESS (1.6.214; [class.access.general]/4, [over.match.general]/3): `K k(1);' over
+%% `class K { K(int); public: K(); };' was built, since a name's access was the most open of its overloads; clang++ says `calling a private
+%% constructor of class 'K'', and of a base `base class 'K' has private constructor'. The code's class is any that the walk is in
+cpp_ctor_open(C, Ps) :-
+    (   nb_getval('$cpp_in_lib', no), atom(C), '$cpp_ctor_acc'(C, _, _), catch(cpp_params_key(Ps, K), _, fail), '$cpp_ctor_acc'(C, Ps0, A), catch(cpp_params_key(Ps0, K0), _, fail), K0 == K,
+        \+ ( member(G, ['$cpp_acc_scope', '$cpp_class_ctx', '$cpp_body_ctx']), nb_current(G, Cx), atom(Cx), Cx \== none, cpp_may_access(Cx, C, A, '$ctor', none) ), \+ cpp_may_access(none, C, A, '$ctor', none)
+    ->  ( nb_current('$cpp_base_ctor', yes) -> W = part_ctor_access(base, A, C) ; nb_current('$cpp_base_ctor', field) -> W = part_ctor_access(field, A, C) ; W = access(A, C, '$ctor') ), cpp_refuse(0, W)
+    ;   true ).
+%% AN OBJECT MADE OF ONE OF ITS OWN CLASS ASKS NOT THE OTHER CONSTRUCTORS' ACCESS (1.6.214; [dcl.init.general]/16.6.1, [class.copy.ctor]/6): `Key k =
+%% Key::make(1);' over a class whose constructors are private is the prvalue itself, and `Key c = k;' calls the implicit copy constructor, which
+%% is public; each was `calling a private constructor of class 'Key''. A copy constructor that the class declares is asked still
+cpp_ctor_copies(C, [A]) :- catch(cpp_class_of_type_of(A, D), _, fail), ( D == C -> true ; cpp_derives(D, C) ),
+    ( D == C, \+ cpp_lvalue(A), \+ cpp_xvalue_object(A), \+ catch(cpp_arg_type(A, ref(_, _)), _, fail) -> true ; cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, [P|_], _, _), Ms), cpp_rc_copies(P, C, _) ) ), !.
 cpp_may_access(Ctx, Owner, A, N, Obj) :-
     cpp_access_scopes(Ctx, Scopes),
     (   memberchk(Owner, Scopes) -> true
@@ -241,7 +254,20 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        cpp_register_(Friends1), cpp_note_friend_fns(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+        cpp_note_friend_fns(Friends1), cpp_register_(Friends1), cpp_declare_friends(Friends1), cpp_friend_itas(C, Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+%% ... AND ITS NAME HAS ITS TYPE IN THE FILE'S TABLE (1.6.214): the reader declares a free function's name, a friend's in its class it does not,
+%% and `St s = name(a);' over `friend St name(const B &b) { ... }' had a value of no known type: `no conversion from 'St' to 'int'', and a
+%% std::string that `friend std::string to_string(const B &)' returns printed nothing
+%% ... and an instance's or a nested class's friend its Itanium symbol, a function of the namespace that holds the outermost class (1.6.214): `_Z2fr1BIiE',
+%% `_ZeqRK1BIiES2_', spelled at the walk's end as a function over a template's instance is (cpp_member_itas/0); a plain class's is noted before the walk
+cpp_friend_itas(C, Fs) :- ( catch('$cpp_inst'(C, inst(_, _)), _, fail) ; cpp_enclosing(C, _) ), catch(cpp_class_scope(C, P, _), _, fail), !,
+    forall(( member(function(_, Sto, _, M, Ps, V, _), Fs), is_list(Ps), ( atom(M) -> N = M, cpp_ita_short(M, P, F) ; M = operator(Op), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), F = free_op(Op) ),
+             Sto \== static, \+ cpp_c_linked(N, Ps), cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ), \+ '$cpp_ita'(N, K, _), \+ catch('$cpp_ita_late'(N, K, _, _, _, _), _, fail) ), assertz('$cpp_ita_late'(N, K, F, Ps, V, P))).
+cpp_friend_itas(_, _).
+cpp_declare_friends([]).
+cpp_declare_friends([F|Fs]) :-
+    (   F = function(_, _, Ret, N, Ps, V, _), atom(N), \+ '$cpp_fset'(N), \+ catch(ccl_declared(N, _), _, fail), \+ catch('$cpp_tmpl'(N, _, _), _, fail)
+    ->  cpp_plain_params(Ps, Ps1), ccl_gdeclare([N-fn(Ret, Ps1, V)]) ; true ), cpp_declare_friends(Fs).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
 %% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
@@ -249,10 +275,30 @@ cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
 cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), cpp_note_friend_name(N, Fs)).
 %% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
 cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
-    (   catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) -> cpp_note_fns(Fs1)
+    (   ( catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) ; '$cpp_fset'(N) ) -> cpp_note_fns(Fs1)
     ;   ( catch('$cpp_tmpl'(N, _, _), _, fail) -> true ; catch(cpp_hdr_item(N, _), _, fail) ) -> cpp_note_fns(Fs1)   % ... and beside a function template, the program's or a library header's (1.6.214): `friend void swap(R &a, R &b) { ... std::swap(a.n, b.n); }' was never called, `swap(r, q)' the library's template with no word
     ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
 cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
+%% A CLASS TEMPLATE'S AND A NESTED CLASS'S HIDDEN FRIEND NAMES AN OVERLOAD SET FROM THE START (1.6.214; [class.friend]/7, [temp.friend]/1): each
+%% instance of `template <class T> struct B { friend int fr(B b) { ... } };' defines an `fr' of its own as it is made, after others were
+%% emitted, so the first one had the bare name and the second none: `fr(a) + fr(b)' over B<int> and B<char> was `no conversion from
+%% 'B<char>' to 'B<int>'', and beside a free `int fr(double)' the calls named a function that nothing defined. The names are read off the
+%% program's items before any is registered, '$cpp_fset'(Name), and each function of the name carries its parameters' key (cpp_fn_overloaded/1)
+cpp_friend_sets([]).
+cpp_friend_sets([unit(Is)|Us]) :- !, cpp_fset_items(Is), cpp_friend_sets(Us).
+cpp_friend_sets([_|Us]) :- cpp_friend_sets(Us).
+cpp_fset_items([]).
+cpp_fset_items([I|Is]) :- ( cpp_fset_item(I) -> true ; true ), cpp_fset_items(Is).
+cpp_fset_item(namespace(_, _, Js)) :- !, is_list(Js), cpp_fset_items(Js).
+cpp_fset_item(include(_, _, file(_, raw, unit(Js)))) :- !, is_list(Js), cpp_fset_items(Js).
+cpp_fset_item(template(_, _, declare(_, base(_, Ss)))) :- !, cpp_fset_classes(Ss).
+cpp_fset_item(declare(_, base(_, Ss))) :- !, cpp_fset_classes(Ss).
+cpp_fset_item(declaration(_, _, base(_, Ss), _)) :- cpp_fset_classes(Ss).
+cpp_fset_classes(Ss) :- forall(( member(class(_, _, _, Ms), Ss), is_list(Ms), member(M, Ms) ), cpp_fset_member(M)).
+cpp_fset_member(friend(_, Fs)) :- !, forall(( member(method(_, _, _, N, _, _, B), Fs), atom(N), B \== none, \+ '$cpp_fset'(N) ), assertz('$cpp_fset'(N))).
+cpp_fset_member(nested(base(_, Ss))) :- !, cpp_fset_classes(Ss).
+cpp_fset_member(template(_, _, nested(base(_, Ss)))) :- !, cpp_fset_classes(Ss).
+cpp_fset_member(_).
 cpp_friends_resolved(_, [], []).
 cpp_friends_resolved(C, [function(L, Sto, Ret0, M, Ps0, V, Body)|Fs], [function(L, Sto, Ret, M, Ps, V, Body)|Rs]) :- !,
     ( catch(cpp_in_class(C, ( cpp_type_or_self(Ret0, Ret), cpp_resolved_params(Ps0, Ps) )), error(not_lowered(_), _), fail) -> true ; Ret = Ret0, Ps = Ps0 ),
