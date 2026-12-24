@@ -2701,7 +2701,7 @@ cpp_discard(E, E).
 cpp_discard_(comma(A, B0), comma(A, B)) :- !, cpp_discard_(B0, B).
 cpp_discard_(cast(T, X0), cast(T, X)) :- !, ccl_void_typed(T), cpp_discard_(X0, X).
 cpp_discard_(ccast(K, T, X0), ccast(K, T, X)) :- !, ccl_void_typed(T), cpp_discard_(X0, X).
-cpp_discard_(X, assign('=', id(Tmp), X)) :- cpp_member_prvalue(X, T, Dtor), !, ccl_gensym('$tmpd', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
+cpp_discard_(X, assign('=', id(Tmp), X)) :- catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !, ccl_gensym('$tmpd', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
 cpp_discard_(cond(C, A0, B0), cond(C, A, B)) :- cpp_discard(A0, A), cpp_discard(B0, B), \+ ( A == A0, B == B0 ).
 %% an expression that a full expression is, or one whose value a for's part throws away
 cpp_full_expr(cpp_discarded(Ctx), E, E1) :- !, cpp_expr(Ctx, E, E0), cpp_discard(E0, E1).
