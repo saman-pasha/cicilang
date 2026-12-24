@@ -9434,7 +9434,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   that takes the arguments nowhere is `no matching function` with each one's note, two that take them alike an ambiguous
   call by the bare name (`cpp_joined_tie/3`, by the keys, since two functions of one parameter list tie too), and
   `c::f(1)` names what c's own using-declarations brought. `using a::f; using b::f; f(1); f(1.5);` called a's alone,
-  with no word. A use that is no call is the first one's still. Fixtures `usingset1.cpp` to `usingset4.cpp`. (1.6.214)
+  with no word. A use that is no call is the set's name, whose function its target chooses among the keys', a plain one
+  before a template's instance (`cpp_uj_pick/3`; [over.over]/5), and a template-id is the set's template that takes its
+  arguments. Fixtures `usingset1.cpp` to `usingset6.cpp`. (1.6.214)
 - A NAME THAT A NAMESPACE KEYS IS RENAMED SCOPE BY SCOPE, AND A CLASS'S OWN NAMES COME BEFORE IT (1.6.214;
   [basic.scope.block]/1, [basic.lookup.unqual]/8, [temp.dep]/3; `cpp_rename_names/3`, `cpp_rename_class_names/3`,
   `'$cpp_ns_cls'/4`): where the file and a namespace, or two namespaces, declare one name, the bare uses in the
@@ -9475,6 +9477,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A MEMBER'S BOUND THAT NAMES A TEMPLATE'S PARAMETER IS NO VARIABLE'S (1.6.214; `ccl_mf_vla_bound/1`): `int total = 7;
   template <class T, int total = 4> struct P { T a[total]; };` was refused in every version, `fields must have a
   constant size`, the file's object taken for the parameter. Fixture `tparamhide1.cpp`. (1.6.214)
+- A DATA MEMBER NAMED IN sizeof IN ITS CLASS'S BODY IS AN OBJECT OF ITS TYPE ([expr.prim.id.general]/4.3; 1.6.214;
+  `ccl_cls_sized/2`, at the read): `struct S { int q[5]; enum { N = sizeof(q) }; char a[sizeof(q)]; int b : sizeof(t.k);
+  static constexpr int z = sizeof(tp->v); };`, a local class's and a template's too. The enumerator was
+  `undeclared('S.N')`, the static member `use of undeclared identifier 'this'`, the width `no member named 't'`, and the
+  array of one element, with no word, in every version. The members are those read so far, a base's among them; in a
+  member's body the walk of the body has them. Fixtures `membersize1.cpp`, `membersize2.cpp`. (1.6.214)
 - ONE USING-DECLARATION NAMES SEVERAL ([namespace.udecl]/1, C++17; 1.6.214; `ccl_using_many//4`), at file scope, in a
   namespace, a block and a class: `using a::f, b::g;` was a syntax error at each. Fixture `usingmany1.cpp`. (1.6.214)
 - AN ENUMERATION WITH A NAME THAT A MEMBER'S DECLARATION DEFINES IS THE NESTED ENUMERATION, THEN THE MEMBER (1.6.214;
@@ -9635,6 +9643,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   file's is, since the build goes on after an error (`cpp_incomplete_members_check/2`). An unnamed record's bit-field in
   the program's header names the record by the header, `(unnamed struct at ./h.h:1:12)` (`ir_anon_member_loc/3`).
   (`group196/D` memberclass, memberbits.)
+- A LOCAL CLASS OVER A PLAIN STRUCT PROMOTES IT (1.6.214; [class.local], [class.derived]; `cpp_promote_plain_bases/1` in
+  `cpp_local_class/6`): `int main() { struct B { int a; }; struct D : B { int z; }; D d; }`, and a local class over the
+  file's plain struct, were refused in every version, `base_not_registered`, then `variable has incomplete type 'D'`.
+  Fixture `localbase1.cpp`. (1.6.214)
 
 ### Methods and calls
 
@@ -14757,6 +14769,25 @@ is in `test/cpp/run/`.
   namespace's key's, or its bare name's -- `int (*p)(int) = n::h` beside `n::h(double)` reached the lowering as
   `scoped([n], h)`, `use of undeclared identifier 'h'`; in a block, at namespace scope, as an argument and through its
   address (`test/cpp/run/nsvalues.cpp`, as clang++ 23 prints it). (0.99, 0.181, 1.6.39)
+- WHERE NOTHING CHOOSES AMONG A SET'S FUNCTIONS, ITS NAME IS REFUSED (1.6.214; [over.over]/1, [dcl.type.auto.deduct]/4;
+  `cpp_auto_var_fault/4`, `cpp_set_operands/2`, `cpp_set_arm/1`): `auto q = g;`, `auto *r = &g;`, `auto w = S::s;` and
+  `auto q = h;` of a template are `variable 'q' with type 'auto' has incompatible initializer of type '<overloaded
+  function type>'`, where each built as its first function's address; `g + 1`, `g == g`, `1 + h` and `c ? g : g` are
+  `reference to overloaded function could not be resolved` with a note of each function and template, the last one
+  first, where they had a pointer's words or built. An operand of a class or an enumeration keeps the operator that
+  takes the set, `m << e` and `g - a`, whose parameter chooses (`cpp_operand_misfit/2`). Asked in the program's code.
+  Fixtures `ovlauto1.cpp`, `ovlauto2.cpp`. (1.6.214)
+- C++'S TYPE'S NAME WHERE A VALUE STANDS HAS CLANG++'S WORDS (1.6.214; [expr.prim.id]; `ir_type_no_value/2`): `int x =
+  P;` of a class or an enumeration is `'P' does not refer to a value` with the note of its declaration, of a typedef or
+  an alias `unexpected type name 'I': expected expression`, of a class template `use of class template 'Q' requires
+  template arguments`; `C::V` and `Q<int>` ask the `(` of a cast, `C::m` of a data member is `invalid use of non-static
+  data member 'm'`. They were `use of undeclared identifier` or `not lowered yet`. Fixture `typevalue1.cpp`. (1.6.214)
+- A MEMBER FUNCTION TEMPLATE'S NAME AS A VALUE IS ITS SPECIALIZATION FOR THE TARGET (1.6.214; [over.over]/1,
+  [temp.deduct.funcaddr]; `cpp_mt_target/6`, `cpp_static_mt_class/3`): `FP p = J::h;`, `&J::h`, the bare `h` in a
+  member's body, a base's through the derived class, `int (J::*m)(int) = &J::n;` of one that is not static, and a
+  template beside a plain function of its name, which the target tries first. They were `not lowered yet:
+  undeclared('J.h')`, and beside a plain function the target took that one alone. In the program's code. Fixture
+  `mtvalue1.cpp`. (1.6.214)
 - A function template's name is `tmplfn(F)` (`cpp_fn_template_ref/2`). A function-pointer, -reference or -type parameter
   deduces it from its target ([temp.deduct.funcaddr]; `cpp_target_deduces/2`) and scores it exact; no other parameter
   takes it. The argument pass makes it the instance (`cpp_deduce_target/3`). Why: `cout << std::endl`. (0.74)
@@ -15976,6 +16007,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   through an object that is not constexpr, and `auto c = Em(); static_assert(c == 5);` over a constexpr conversion that
   reads nothing, the `auto` that it has not deduced taken for an arithmetic type: `read of non-constexpr variable 't' is
   not allowed in a constant expression`. Fixtures `constauto1.cpp` to `constauto3.cpp`. (1.6.214)
+- A MEMBER NAMED THROUGH A POINTER READS THE POINTER, A STATIC ONE AND AN ENUMERATOR TOO (1.6.214; [expr.const]/5.9,
+  [expr.ref]/1; `ccl_nc_pointed/4`, `ccl_nc_pointer/3`): `static_assert(p->k == 3);`, `constexpr int c = p->E;`, `enum {
+  X = p->k };`, `int a[p->k];` at file scope, `p->f()`, `(*p).k` and `mk()->k` over a `static constexpr int k` and a p
+  that is no constant were taken, with no word: `read of non-constexpr variable 'p' is not allowed in a constant
+  expression`. A pointer that `constexpr` or `auto` declares is not refused by the read, whose `constexpr T *q = &t;
+  static_assert(q->k == 3);` was an error; an array's `arr->k` reads nothing; and the right operand of `true ||` is not
+  asked. A declaration `T *p` over a class's name is one for the notes (`dr_en_declares/1`). Fixtures `ptrstatic1.cpp`,
+  `ptrstatic2.cpp`. (1.6.214)
 - FLOATING ARITHMETIC IN A CONSTANT EVALUATION (0.258; [expr.const], [conv.fpint], [expr.arith.conv]): a `float` or a
   `double` value is `flt(Kind, X)`, X the double it is, a float's rounded to its 24 bits (`cpp_eval_round/3`). A
   literal, a cast, a parameter, a local, a return and a store of a floating type make one (`cpp_eval_fconst/3`,
@@ -30752,10 +30791,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   it. (1.6.193, 1.6.196)
 - WHAT 1.6.194 LEAVES: a class that a namespace's object was declared with by its bare name is spelled with its
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
-- C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): a class's static member
-  function template named as a value, `FP p = J::h;`, is refused, `not lowered yet: undeclared('J.h')`; a conditional
-  whose arms are one set, `p = 1 ? g : g;`, is taken, where clang++ says `reference to overloaded function could not
-  be resolved`, and `g + 1` over a set has the words of a function's pointer; the notes of a template that the target
+- C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): the words of a set where a
+  return, an assignment, an argument or a cast has no function's type: `return g;` and `c = g;` over an int have a
+  function's words for `address of overloaded function 'g' does not match required type 'int'` and `assigning to 'int'
+  from incompatible type '<overloaded function type>'`; the notes of a template that the target
   does not deduce are said where its types conflict alone; a call by a path through a using-declaration that
   initializes a reference of the function's name, `const T &f = u::f(3);`, is `not lowered yet: call(global_fn(f))`;
   `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
@@ -30767,10 +30806,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   returns on each road, a nested label's too, says its held words, and `for (;;) { switch (x) { default: return 1; {
   case 2: x++; } } break; }` has not clang's `non-void function does not return a value in all control paths`. (1.6.214)
 - WHAT 1.6.214'S NETS OF ORDINARY C++ LEAVE, each against clang 23: a variable template's explicit specialization that
-  its unit uses not is no definition for the other units (`_Z2vaIiE`); two using-declarations of one function's name
-  named as a value, `int (*p)(double) = f;`, are the first's function alone, refused where the second's fits; `n::n`
-  after `using namespace n;` over an n in n is not ambiguous; a class's name used as a value is no word but
-  `undeclared`, where clang++ says `'P' does not refer to a value`; a read through a constexpr pointer into an array
+  its unit uses not is no definition for the other units (`_Z2vaIiE`); `n::n`
+  after `using namespace n;` over an n in n is not ambiguous; a local enumeration's name used as a value and a member
+  type's bare name in its class are `use of undeclared identifier`; a name that failed is silent in `S::s` too; a read through a constexpr pointer into an array
   that is no constant has no note of the array, `read of non-constexpr variable 'b'`; `U u{};` over a struct with a
   std::reference_wrapper member is taken. (1.6.214)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES

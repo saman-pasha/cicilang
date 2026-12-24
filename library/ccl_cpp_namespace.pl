@@ -218,7 +218,7 @@ cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = namespac
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(scoped(P0, N)), atom(N), cpp_ns_named_path(P, NP), cpp_using_fn_key(P0, N, NP, Qs, K),
     ( retract('$cpp_using_had'(NP, N, Ks0)) -> true ; Ks0 = [] ), ( memberchk(K, Ks0) -> Ks = Ks0 ; append(Ks0, [K], Ks) ), assertz('$cpp_using_had'(NP, N, Ks)),
     ( append(Is2, [I2|Is3], Is), I2 = using(_, name(scoped(_, N2))), N2 == N -> true ; Is2 = Is, Is3 = none ), ( Ks = [_, _|_] -> true ; Is3 \== none ), !,
-    (   Ks = [K1, _|_] -> cpp_uj_name(Ks, N, SN), cpp_using_rename(Is2, [N-SN], P, Qs, Is4), cpp_uj_calls(Is4, SN, K1, Is5) ; Ks = [K1], ( K1 == N -> Is5 = Is2 ; cpp_using_rename(Is2, [N-K1], P, Qs, Is5) ) ),
+    (   Ks = [K1, _|_] -> cpp_uj_name(Ks, N, SN), cpp_using_rename(Is2, [N-SN], P, Qs, Is5) ; Ks = [K1], ( K1 == N -> Is5 = Is2 ; cpp_using_rename(Is2, [N-K1], P, Qs, Is5) ) ),
     ( Is3 == none -> Is6 = Is5 ; append(Is5, [I2|Is3], Is6) ), cpp_ns_rewrite_items(Is6, P, Qs, Is1).
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
     cpp_ns_using_seen(U, NP, Qs), cpp_using_rename(Is, Map, P, Qs, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
@@ -343,14 +343,14 @@ cpp_using_stmts([S|Ss], Ls, NP, Qs, [S1|Ss1]) :-
     cpp_using_blocks(S, Ls1, NP, Qs, S1), cpp_using_stmts(Ss0, Ls1, NP, Qs, Ss1).
 %% TWO USING-DECLARATIONS OF ONE FUNCTION'S NAME IN A BLOCK ARE ONE SET ([namespace.udecl]/1, [over.match]/1; 1.6.214): `using a::f; using b::f; f(1); f(1.5);' called a's
 %% alone, with no word, since the first had renamed the uses. The uses after the second are calls of a name of their own, `$uj.N.f', whose functions are the two
-%% keys' ('$cpp_using_join'/2, ranked by cpp_adl_joined/4); Us holds each name's keys so far
-%% and the name of its uses; a use that is no call is the first one's
+%% keys' ('$cpp_using_join'/2, ranked by cpp_adl_joined/4); Us holds each name's keys so far and the name of its uses; a use that is no call,
+%% `int (*p)(double) = f;', is an overload set's name, whose function its target chooses among the keys' (cpp_uj_pick/3)
 cpp_using_sets(Ss, NP, Qs, Ss1) :- findall(N, ( member(using(_, name(scoped(_, N))), Ss), atom(N) ), Ns), ( append(_, [N|R], Ns), memberchk(N, R) -> cpp_using_sets_(Ss, [], NP, Qs, Ss1) ; Ss1 = Ss ).
 cpp_using_sets_([], _, _, _, []).
 cpp_using_sets_([S|Ss], Us, NP, Qs, [S|Ss2]) :- S = using(_, U), U = name(scoped(P0, N)), atom(N), cpp_using_fn_key(P0, N, NP, Qs, K), !,
     ( selectchk(N-u(Ks0, Cur), Us, Us0) -> true ; Ks0 = [], Cur = N, Us0 = Us ), ( memberchk(K, Ks0) -> Ks = Ks0 ; append(Ks0, [K], Ks) ),
     (   Ks = [_, _|_], Ks \== Ks0 -> cpp_uj_name(Ks, N, SN),
-        ( Cur == N -> M = [N-SN] ; M = [Cur-SN, N-SN] ), cpp_hid_list(Ss, M, Ss0), cpp_uj_calls(Ss0, SN, N, Ss1)
+        ( Cur == N -> M = [N-SN, utag(N)-SN] ; M = [Cur-SN, N-SN, utag(Cur)-SN, utag(N)-SN] ), cpp_hid_list(Ss, M, Ss1)
     ;   SN = Cur, Ss1 = Ss ),
     cpp_using_sets_(Ss1, [N-u(Ks, SN)|Us0], NP, Qs, Ss2).
 cpp_using_sets_([S|Ss], Us, NP, Qs, [S|Ss1]) :- cpp_using_sets_(Ss, Us, NP, Qs, Ss1).
@@ -358,12 +358,6 @@ cpp_uj_name(Ks, N, SN) :- atomic_list_concat(['$uj'|Ks], '+', X), atomic_list_co
 %% ... the key of a function that a using names: the file's by its bare name
 cpp_using_fn_key([global], N, _, Qs, N) :- !, memberchk(q(bare, N, []), Qs).
 cpp_using_fn_key(P0, N, NP, Qs, K) :- cpp_abs_ns_path(P0, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), ( Ns == bare -> K = N ; atomic_list_concat([Ns, '.', N], K) ).
-cpp_uj_calls(T, _, _, T) :- \+ compound(T), !.
-cpp_uj_calls(call(id(F), As), SN, N, call(id(F), Bs)) :- F == SN, !, cpp_uj_calls(As, SN, N, Bs).
-cpp_uj_calls(id(F), SN, N, id(N)) :- F == SN, !.
-cpp_uj_calls(T, SN, N, T1) :- T =.. [F|As], cpp_uj_calls_l(As, SN, N, Bs), T1 =.. [F|Bs].
-cpp_uj_calls_l([], _, _, []).
-cpp_uj_calls_l([A|As], SN, N, [B|Bs]) :- cpp_uj_calls(A, SN, N, B), cpp_uj_calls_l(As, SN, N, Bs).
 cpp_using_scope(T, Ds) :- functor(T, F, _),
     (   memberchk(F, [function, method, ctor, ctor_def, lambda]) -> T =.. [_|As], findall(D, ( member(A, As), is_list(A), cpp_hid_param_names(A, Ds0), member(D, Ds0) ), Ds)
     ;   T = class(_, _, _, Ms), is_list(Ms) -> cpp_hid_member_names(Ms, Ds0), findall(D, ( member(D0, Ds0), ( D0 = tag(D) -> true ; D = D0 ) ), Ds)

@@ -884,7 +884,7 @@ cpp_set_misfit(E, T, W) :- nonvar(T), \+ cpp_has_auto(T), catch(once(ccl_resolve
     ( R = ptr(_, X) -> true ; R = ref(_, X) -> true ; R = rref(_, X) -> true ; X = R ), ( E = addr(E1) -> true ; E1 = E ), ( E1 = id(F) ; E1 = scoped(P, F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ) ), \+ cpp_set_c_fit(F, T), !,
     ir_type_aka(X, TS), ( catch(once(ccl_resolve_type(X, X1)), _, fail) -> true ; X1 = X ), cpp_set_notes(F, X1, Ns), cpp_noted(overload_address(F, TS), Ns, W).
 cpp_set_c_fit(F, T) :- atom(F), cpp_c_any(F), cpp_fn_target(T, fn(_, Ps, _)), cpp_params_key(Ps, K), cpp_c_decl(F, Ps1, _), cpp_params_key(Ps1, K), \+ cpp_set_ret_other(id(F), T), !.   % the set's function of C linkage, whose name is the set's own: `size_t (*p)(const char *) = strlen;' beside a `strlen(const S &)' (1.6.214)
-cpp_set_notes(F, X, Ns) :- findall(n(fn(F, L), [N]), ( cpp_fn_cand(F, L, Ps, V), cpp_set_note(F, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns1),
+cpp_set_notes(F, X, Ns) :- findall(n(fn(K0, L), [N]), ( cpp_set_cand(F, K0, L, Ps, V), cpp_set_note(K0, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns1),
     findall(n(fn(F, L2), [N2]), ( X = fn(R, Ts, _), catch('$cpp_tmpl'(F, TPs, I2), _, fail), cpp_fn_item(I2, function(L2, _, base([], [typedef(P)]), _, Qs, _, _)), memberchk(tparam(type, P, _), TPs), length(Qs, K), length(Ts, K),   % a template whose result and parameters bind its one name to two types
         nth1(I, Qs, Q), cpp_param_type_of(Q, base([], [typedef(P)])), nth1(I, Ts, T), cpp_param_type_of(T, TT), \+ cpp_same_type(R, TT), ir_type_aka(R, RS), ir_type_aka(TT, TS), atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter ''', P, ''' (''', RS, ''' vs. ''', TS, ''')'], N2) ), Ns2), append(Ns1, Ns2, Ns).
 cpp_set_note(F, fn(R, Ts, V), Ps, V1, N) :- !, length(Ts, K), length(Ps, K1),
@@ -895,7 +895,11 @@ cpp_set_note(F, fn(R, Ts, V), Ps, V1, N) :- !, length(Ts, K), length(Ps, K1),
 cpp_set_note(_, _, _, _, 'candidate function').
 %% an overload set's name where nothing chooses among its functions, `g;', `!g', `g + 1' and `auto x = 1 ? g : f;' ([over.over]/1; 1.6.214)
 cpp_set_unresolved(F, W) :- atom(F), \+ cpp_local(F), ( cpp_fn_overloaded(F) ; cpp_fn_template(F) ), !,
-    findall(n(fn(F, L), ['possible target for call']), cpp_fn_cand(F, L, _, _), Ns0), Ns0 \== [], reverse(Ns0, Ns), cpp_noted(overload_unresolved, Ns, W).
+    findall(n(fn(K, L), ['possible target for call']), cpp_set_cand(F, K, L, _, _), Ns0), reverse(Ns0, Ns1),
+    findall(NL-n(fn(K, L), ['possible target for call']), ( ( cpp_uj_keys(F, Ks) -> member(K, Ks) ; K = F ), catch('$cpp_tmpl'(K, _, I), _, fail), cpp_fn_item(I, function(L, _, _, _, _, _, _)), integer(L), NL is -L ), Ts0), sort(Ts0, Ts),   % ... and its templates, the last first
+    ( Ts == [] -> Ns = Ns1 ; findall(NL1-N1, ( member(N1, Ns1), N1 = n(fn(_, L1), _), NL1 is -L1 ), Fs1), append(Fs1, Ts, As1), msort(As1, As2), findall(N2, member(_-N2, As2), Ns) ), Ns \== [], cpp_noted(overload_unresolved, Ns, W).
+%% ... each function of the set, by its own key where two using-declarations brought it (1.6.214)
+cpp_set_cand(F, K, L, Ps, V) :- ( cpp_uj_keys(F, Ks) -> member(K, Ks) ; K = F ), cpp_fn_cand(K, L, Ps, V).
 %% ... the items of a static data member's list, defined out of its class (1.6.214)
 cpp_set_items(init(Items), T, I) :- nb_getval('$cpp_in_lib', no), member(item(_, V), Items), cpp_overload_marker(V), !, nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), I).
 cpp_set_items(I, _, I).

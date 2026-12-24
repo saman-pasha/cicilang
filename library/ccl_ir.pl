@@ -1463,12 +1463,27 @@ ir_cpu_is('meteorlake', 2, 25). ir_cpu_is('gracemont', 2, 25). ir_cpu_is('lunarl
 ir_type_lead(E) :- ir_lead_name(E, N), \+ ir_lookup(N, _), catch(ccl_typedef_of(N, _), _, fail).
 ir_lead_name(E, N) :- compound(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [assign, bin, member, arrow, index, postinc, postdec, cond, comma]), ( F == assign -> arg(2, E, X) ; F == bin -> arg(2, E, X) ; arg(1, E, X) ), ir_lead_name(X, N) ).
 ir_undeclared(N) :- ccl_lang(cpp), catch(cpp_set_unresolved(N, W), _, fail), !, ir_fail(W).   % an overload set's name with no target (1.6.214)
+ir_undeclared(N) :- ccl_lang(cpp), ir_type_no_value(N, W), !, ir_fail(W).   % a type's name where a value stands (1.6.214)
 ir_undeclared(N) :- atom(N), ( ccl_trap_builtin(N, _, _, _) ; N == '__builtin_unreachable' ; ccl_lib_builtin(N, _, _) ), !, ir_fail(builtin_value(N)).   % a builtin that is only called, taken as a value: clang's words (1.6.10; a library builtin, 1.6.47)
 ir_undeclared(N) :- ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !, ir_fail(type_name_value(N)).   % a type's name where a value stands (1.6.196)
 ir_undeclared(N) :- ccl_lang(c), atom(N), !, ir_fail(undeclared_use(N)).
 ir_undeclared(N) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), !, ir_fail(undeclared_use(N)).   % C++: a builtin's name that clang++ does not know (1.6.96)
 ir_undeclared(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), !, ir_fail(undeclared_use(N)).
 ir_undeclared(N) :- ir_fail(undeclared(N)).
+%% C++: A TYPE'S NAME WHERE A VALUE STANDS, IN CLANG++'S WORDS (1.6.214; [expr.prim.id]): `int x = P;' of a class or an enumeration is `'P' does not refer to a
+%% value' with the note of its declaration, of a typedef or an alias `unexpected type name 'I': expected expression', of a class template `use of class
+%% template 'Q' requires template arguments'; `C::V' and `Q<int>' ask the `(' of a cast, and `C::m' of a data member is no use of one. They were `use of
+%% undeclared identifier' or `not lowered yet: undeclared('C.V')'
+ir_type_no_value(N, W) :- atom(N), ( ir_type_no_value_(N, W0) -> W = W0 ; atomic_list_concat(Ps, '.', N), append(Cs, [M], Ps), Cs \== [], atomic_list_concat(Cs, '.', C), ir_class_member_value(C, M, W) ), !.
+ir_type_no_value_(N, type_wants_paren) :- ir_tname_path(N), catch(cpp_class_l(N, _), _, fail), !.   % `C::N', named by its path
+ir_type_no_value_(N, W) :- catch(cpp_class_l(N, _), _, fail), !, ir_tname_text(N, S), W = with_notes(type_no_value(S), [n(class(S), ['declared here'])]).
+ir_type_no_value_(N, type_name_value(S)) :- catch(ccl_typedef_of(N, _), _, fail), !, ir_tname_text(N, S).
+ir_type_no_value_(N, W) :- catch(cpp_class_template(N, _, _), _, fail), !, ir_tname_text(N, S), W = with_notes(template_no_args(S), [n(class(S), ['template is declared here'])]).
+ir_type_no_value_(N, W) :- ( catch(ccl_tag(N, _), _, fail) -> true ; catch(ccl_tab_member('$ccl_tags', N, _), _, fail) ), !, ir_tname_text(N, S), W = with_notes(type_no_value(S), [n(class(S), ['declared here'])]).
+ir_tname_path(N) :- atomic_list_concat([_, _|_], '.', N), \+ sub_atom(N, _, _, _, '.local_'), \+ catch('$cpp_type_ns'(N, _), _, fail).
+ir_tname_text(N, S) :- ( member(X, ['.local_', '.blktd_']), sub_atom(N, B, _, _, X), B > 0 -> sub_atom(N, 0, B, _, N1) ; N1 = N ), atomic_list_concat(Ps, '.', N1), last(Ps, S).   % the name as it was written
+ir_class_member_value(C, M, type_wants_paren) :- catch(cpp_class_typedef(C, M, _), _, fail), !.
+ir_class_member_value(C, M, nonstatic_use(M)) :- catch(cpp_data_member(C, M, _), _, fail), !.
 
 
 %% ---- the environment: locals in frames, then the globals, then the table ------------
@@ -4449,6 +4464,8 @@ ir_expr_(stmt_expr(block(Is)), V, T, LL) :- !,
     ir_run_defers(1), ir_env_pop, ( var(H) -> true ; ir_kept_value(H, LL, V) ).
 ir_expr_(generic(C, _), _, _, _) :- !, catch(( ccl_type_of(C, T0), ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ir_type_aka(T2, S) ), _, fail), ir_fail(generic_none(S)).   % _GENERIC WHOSE TYPE NO ASSOCIATION TAKES (1.6.112; C17 6.5.1.1/2), in clang's words: it was `not lowered yet: expr(generic(...))'
 ir_expr_(generic_dup(T2, T1), _, _, _) :- !, ir_type_aka(T2, S2), ir_type_aka(T1, S1), ir_fail(generic_dup(S2, S1)).   % ... AND TWO ASSOCIATIONS OF COMPATIBLE TYPES (ccl_generic_dup/3)
+ir_expr_(base(_, [typedef(N)]), _, _, _) :- ccl_lang(cpp), ir_type_no_value(N, W), !, ir_fail(W).
+ir_expr_(tmpl(N, _), _, _, _) :- ccl_lang(cpp), atom(N), catch(cpp_class_template(N, _, _), _, fail), !, ir_fail(type_wants_paren).
 ir_expr_(E, _, _, _) :- ir_fail(expr(E)).
 %% ... A WIDE RECORD'S CONDITIONAL JOINS ITS ARMS' PLACES (1.6.196): the address of the arm that was taken, as clang copies one of the two
 ir_arm_place(no, V, _, _, V, none).

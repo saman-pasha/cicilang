@@ -468,9 +468,20 @@ net-class|r|classnet4.cpp|-w -std=c++20
 net-class|r|classnet5.cpp|-w -std=c++20
 conv-tmpl|r|convtmpl1.cpp|-w
 conv-tmpl|r|convtmpl2.cpp|-w
-const-obj|r|constauto1.cpp|-w
+const-obj|w|constauto1.cpp|-w
 const-obj|r|constauto2.cpp|-w
 const-obj|r|constauto3.cpp|-w
 net-tmpl|r|tmplnet3.cpp|-w
 net-scalar|r|scalarnet1.cpp|-w
 net-exc|r|excnet1.cpp|-w
+using-set|r|usingset5.cpp|-w
+using-set|w|usingset6.cpp|
+over-auto|w|ovlauto1.cpp|
+over-auto|r|ovlauto2.cpp|-w
+member-tmpl|r|mtvalue1.cpp|-w
+type-value|w|typevalue1.cpp|
+ptr-static|w|ptrstatic1.cpp|-Wno-unused-value
+ptr-static|r|ptrstatic2.cpp|-w
+member-size|r|membersize1.cpp|-w
+member-size|r|membersize2.cpp|-w
+local-base|r|localbase1.cpp|-w

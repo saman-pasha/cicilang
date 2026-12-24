@@ -628,6 +628,7 @@ cpp_mangle_basic(S, d) :- memberchk(double, S), !.
 cpp_mangle_basic(S, C) :- ( memberchk(int, S) ; memberchk(signed, S) ; memberchk(unsigned, S) ), !,
     ( memberchk(unsigned, S) -> C = j ; C = i ).
 cpp_fn_overloaded(F) :- atom(F), atomic_list_concat([op, _, K], '.', F), atom_number(K, _), !.   % A FREE OPERATOR SET'S NAME, `op.eq.2' exactly (an instance of one, `op.lt.2.c21.char...', is one function under its own name), IS ALWAYS AN OVERLOAD SET: every class's hidden friend `operator==' is `op.eq.2', and the first registered -- __tree_iterator's, alone at that moment -- was declared under the bare name, so once the others arrived the call's `op.eq.2.<keys>' named nothing and `__i == end()' stayed a comparison of two structs
+cpp_fn_overloaded(F) :- cpp_uj_keys(F, _), !.   % two using-declarations' functions (1.6.214)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, _, yes, _), '$cpp_fn'(F, K2, _, yes, _), K1 \== K2, !.
 cpp_fn_overloaded(F) :- catch('$cpp_friend_set'(F), _, fail), !.   % several classes' hidden friends of one name (1.6.196, cpp_note_friend_sets/1)
 cpp_fn_overloaded(F) :- cpp_c_any(F), '$cpp_fn'(F, _, Ps, _, _), \+ cpp_c_keeps(F, Ps, any), !.   % beside a function of C linkage (1.6.196, cpp_c_any/1)

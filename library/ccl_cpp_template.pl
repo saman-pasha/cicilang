@@ -1502,6 +1502,7 @@ cpp_deduce_target_(F, FnT, Name) :-
 %% whose defaults fill the rest, whose parameters are ALL bound and whose constraints hold -- no arguments, no target type
 cpp_fn_template_id(tmpl(F0, TArgs), F, TArgs) :- atom(F0), \+ cpp_local(F0), cpp_using_key(F0, F), cpp_fn_template(F), !.   % a header's keyed function template, named through a using of its namespace (0.161): `&abs<long long, ratio<1>>' under `using namespace std::chrono;'
 cpp_fn_template_id(tmpl(F, TArgs), F, TArgs) :- atom(F), cpp_fn_template(F), !.
+cpp_fn_template_id(tmpl(F0, TArgs), F, TArgs) :- cpp_uj_keys(F0, Ks), member(F, Ks), cpp_fn_template(F), cpp_fn_candidates(F, Cs), \+ \+ ( cpp_call_targs(TArgs, TArgs1), cpp_explicit_candidate(Cs, 1, F, TArgs1, _, _, _) ), !.   % ... of two using-declarations' templates, the one that takes the arguments (1.6.214)
 cpp_fn_template_id(scoped(Path, tmpl(F0, TArgs)), F, TArgs) :- atom(F0), \+ cpp_scope_class(Path, _), ( cpp_ns_key(Path, F0, K) -> F = K ; F = F0 ), cpp_fn_template(F), !.
 cpp_explicit_instance(F, Explicit, Name) :- cpp_where(fn(F), cpp_explicit_instance_(F, Explicit, Name)).
 cpp_explicit_instance_(F, Explicit, Name) :-
