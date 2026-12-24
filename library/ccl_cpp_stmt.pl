@@ -632,7 +632,7 @@ cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_no_bool(E, T), !, 
 cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1).
 %% ... and so are `&&' and `||' over one, where no free operator of the program takes the two operands ([expr.log.and]/1)
 cpp_logic_bool(Op, A, B, _, _) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_no_bool(A, T) -> true ; cpp_no_bool(B, T) ), \+ cpp_free_operator_call(Op, A, [B], _), \+ ( cpp_class_of_type_of(A, CA), cpp_method_on(A, CA, operator(Op), [B], _, _) ), !,
-    ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( cpp_logic_text(A, TA), cpp_logic_text(B, TB) -> cpp_refuse(L, faults([L-not_contextually_bool(T), L-binary_operands(TA, TB)])) ; cpp_refuse(L, not_contextually_bool(T)) ).   % clang++ says both (1.6.214)
+    ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( cpp_logic_text(A, TA), cpp_logic_text(B, TB) -> cpp_scoped_notes(Op, A, B), cpp_refuse(L, faults([L-not_contextually_bool(T), L-binary_operands(TA, TB)])) ; cpp_refuse(L, not_contextually_bool(T)) ).   % clang++ says both (1.6.214)
 cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
 cpp_no_bool(E, T) :- nb_getval('$cpp_in_lib', no), cpp_scoped_operand(E, []), !, cpp_scalar_text(E, T).   % ... a scoped enumeration too
 cpp_no_bool(E, T) :- \+ ( cpp_class_of_type_of(E, C), cpp_converts_out(C) ), cpp_plain_operand_text(E, T, record).

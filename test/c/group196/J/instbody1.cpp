@@ -13,6 +13,6 @@ int *h2() { return g2<int>(3); }
 template<class T> struct Y { T v; void set(const char *s) { v = s; int k = s; } T get() { T w = v; return &w; } static int st(T a) { return a.x; } };
 void u3(Y<int> &y) { y.set("a"); y.get(); }
 int u4() { return Y<double>::st(1.0); }
-template<class T> int twice(T a) { return a * 2 + (a ? a : "x"); }
+template<class T> int twice(T a) { T b = a; b *= 2; T c = 0.5; return 1; }
 template<class T> int outer(T a) { return twice(a) + twice(&a); }
 int u5() { return outer(3); }
