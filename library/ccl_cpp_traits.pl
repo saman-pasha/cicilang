@@ -50,6 +50,10 @@ cpp_trait_types([A|As], [T|Ts]) :- cpp_trait_type(A, T), cpp_trait_types(As, Ts)
 %% the traits over two or more types, decided over the registry: a scalar constructs from and converts to what
 %% C++ converts, a class through its constructors, its conversion operators, its bases; the trivial ones ask for no
 %% user-written special member, and the NOTHROW ones answer the declarations (0.193, below)
+%% A CLASS OF THE PROGRAM WHOSE DEFAULT CONSTRUCTOR OR DESTRUCTOR IS NOT THERE ([meta.unary.prop]/8: the variable definition `T t(...)' is
+%% ill-formed; 1.6.196): `std::is_default_constructible<H>' over `struct H { NC n; };' and `NC(int)', a reference member's, `~ND() = delete' and
+%% std::is_destructible of it were true, with no word
+cpp_trait_n('__is_constructible', T, Args, false) :- ( Args == [], ( T = ref(_, _) ; T = rref(_, _) ) -> true ; Args == [], catch(cpp_default_ctor_fault(T, paren, _), error(not_lowered(_), _), fail) -> true ; cpp_trait_no_dtor(T) ), !.
 cpp_trait_n('__is_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_nothrow_q(cpp_nothrow_ctor(T, Args)) -> V = true ; V = false ).
 cpp_trait_n('__is_trivially_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_trivially_made(T, Args) -> V = true ; V = false ).
@@ -478,6 +482,7 @@ cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_tr
 cpp_trait_of(N, R, V) :- memberchk(N-Op, ['__is_trivially_copy_constructible'-copy, '__is_trivially_move_constructible'-move]), !, ( cpp_special_triv(dtor, R), cpp_special_triv(Op, R) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_standard_layout', '__is_literal_type']), ( cpp_trivial_type(R) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; true ) -> V = true ; V = false ).
+cpp_trait_of(N, T, false) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']), ( T = base(_, S), memberchk(void, S) -> true ; T = fn(_, _, _) -> true ; T = arr(none, _) -> true ; cpp_trait_no_dtor(T) ), !.   % (1.6.196)
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
 cpp_trait_of('__is_polymorphic', R, V) :- ( cpp_class_of_type(R, C), cpp_polymorphic(C) -> V = true ; V = false ).
@@ -489,6 +494,7 @@ cpp_trait_of('__is_aggregate', R, V) :- ( ( R = arr(_, _) ; cpp_class_of_type(R,
 cpp_trait_of('__has_unique_object_representations', R, V) :- ( cpp_unique_repr(R) -> V = true ; V = false ).   % (0.206, cpp_unique_repr/1)
 cpp_trait_of('__is_scoped_enum', R, V) :- ( cpp_scoped_enum_value(R) -> V = true ; V = false ).   % C++23's `is_scoped_enum', which libc++ 21 asks the compiler (0.206): it was trait_unknown
 cpp_trait_of(N, R, V) :- memberchk(N, ['__builtin_is_implicit_lifetime', '__is_implicit_lifetime']), ( cpp_implicit_lifetime(R) -> V = true ; V = false ).   % (0.206, cpp_implicit_lifetime/1)
+cpp_trait_no_dtor(T) :- T \= ref(_, _), T \= rref(_, _), catch(cpp_object_class(T, _, _, Cls), error(not_lowered(_), _), fail), ( Cls = class(C) -> cpp_part_dtor_gone(C) ; catch(cpp_object_dtor_gone(Cls), error(not_lowered(_), _), fail) ), !.   % a private or protected one is no more there for the trait
 %% A TYPE WHOSE VALUE IS ITS BYTES ([meta.unary.prop]: `has_unique_object_representations', C++17; 0.206), as clang 21 answers it:
 %% an integral or enumeration type whose bits fill its bytes (a `_BitInt' with padding bits is none), a pointer and a pointer to
 %% member; an array of one; a trivially copyable class with no table whose data members and bases each are one and whose bits,
