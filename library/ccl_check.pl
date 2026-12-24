@@ -213,7 +213,7 @@ ck_cp_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B
 %% A PLAIN LOCAL POINTER THAT HOLDS A NEW STRUCT FROM ITS DECLARATION TO ITS free IS THE STRUCT'S OWNER (1.6.214): `struct S *h = calloc(1, sizeof *h); h->a =
 %% strdup("x"); free(h);' lost the memory of h->a with no word, where `own struct S *h' was refused, as a plain pointer has no own fields in the
 %% state. One whose one value is a call that gives new memory, and which is only read through, tested, handed to a plain parameter and freed by its
-%% name, is declared `own' for the check, which follows the fields then
+%% name, or handed on by it, is declared `own' for the check, which follows the fields then
 ck_cp_fresh(B0, Ps, B) :- findall(P, ( ck_sub_term(D, B0), nonvar(D), D = declaration(_, Sto, _, Vs), Sto \== static, Sto \== extern, is_list(Vs), member(V, Vs), nonvar(V), V = var(P, T, I), atom(P), nonvar(I), ck_strip_casts(I, C), C = call(id(F), _), atom(F),
         \+ ck_own_type(T), catch(ck_pointee_fields(P, T, _), _, fail), ( memberchk(F, [malloc, calloc]) -> true ; ck_callee_sig(id(F), fn(RT, _, _)), ck_own_type(RT) ),
         \+ ck_param_pos(Ps, P, 1, _), ck_cp_once(B0, P), findall(x, ck_ptr_write(B0, P, _), [_]), once(( ck_sub_term(X, B0), nonvar(X), X = call(id(free), [A]), ck_strip_casts(A, A1), A1 == id(P) )), ck_fr(B0, P) ), Fs),
@@ -228,7 +228,7 @@ ck_fr(bin(Op, A, B), P) :- memberchk(Op, ['==', '!=', '&&', '||']), !, ck_fr_tes
 ck_fr(if(_, C, A, B), P) :- !, ck_fr_test(C, P), ck_fr(A, P), ck_fr(B, P).
 ck_fr(while(_, C, B), P) :- !, ck_fr_test(C, P), ck_fr(B, P).
 ck_fr(cond(C, A, B), P) :- !, ck_fr_test(C, P), ck_fr(A, P), ck_fr(B, P).
-ck_fr(call(F, As), P) :- !, ck_fr(F, P), \+ ( nth1(I, As, A), ck_strip_casts(A, A1), ( A1 == id(P) -> \+ ( F = id(free) -> true ; ck_callee_sig(F, fn(_, _, _)), \+ ck_consumes(F, I) ) ; \+ ck_fr(A, P) ) ).
+ck_fr(call(F, As), P) :- !, ck_fr(F, P), \+ ( member(A, As), ck_strip_casts(A, A1), ( A1 == id(P) -> \+ ( F = id(free) -> true ; ck_callee_sig(F, fn(_, _, _)) ) ; \+ ck_fr(A, P) ) ).
 ck_fr(T, P) :- T =.. [_|As], \+ ( member(A, As), \+ ck_fr(A, P) ).
 ck_fr_test(E, P) :- ( E == id(P) -> true ; ck_fr(E, P) ).
 ck_fr_own(T, _, T) :- \+ compound(T), !.
@@ -2097,17 +2097,18 @@ ck_ptr_write(Body, N, W) :- ck_sub_term(X, Body), nonvar(X),
 %% stored in each of them, or in none (ck_weak_store/4, ck_weak_arg/5): a null field may hold memory after it
 ck_note_targets(B, Ps) :- findall(P, ( ( ck_sub_term(V, B), nonvar(V), V = var(P, T, _) ; member(param(T, P), Ps) ), atom(P), ck_tg_ptr(P, T) ), Ns0), sort(Ns0, Ns), nb_setval('$ck_targets', Ns).
 ck_tg_ptr(P, T0) :- ck_ref_as_ptr(T0, T), \+ ck_own_type(T), catch(ck_pointee_fields(P, T, _), _, fail).
-ck_tg_note(N, R, St0, St) :- nb_getval('$ck_targets', Ns), Ns \== [], memberchk(N, Ns), !, findall(X, ck_tg_value(R, St0, X), Xs0), sort(Xs0, Xs), ck_tg_moved(N, St0, St1),
+ck_tg_note(N, R, St0, St) :- nb_getval('$ck_targets', Ns), Ns \== [], memberchk(N, Ns), !, ck_tg_pointee(id(N), PT), findall(X, ck_tg_value(R, PT, St0, X), Xs0), sort(Xs0, Xs), ck_tg_moved(N, St0, St1),
     atom_concat(N, '.$tg', K), ( ck_state(St1, K, _) -> ck_set(St1, K, tg(Xs), St) ; ck_declare_under(St1, N, K, tg(Xs), St) ).
 ck_tg_note(_, _, St, St).
-ck_tg_value(W0, St, X) :- ck_strip_casts(W0, W),
-    (   W = id(H), atom(H) -> ( ck_tg_of(H, St, Rs) -> member(X, Rs) ; X = v(H) )
-    ;   W = addr(E), nonvar(E), E = cond(_, A, B) -> ( ck_tg_value(addr(A), St, X) ; ck_tg_value(addr(B), St, X) )
-    ;   W = addr(E), nonvar(E), E = deref(P) -> ck_tg_value(P, St, X)
-    ;   W = addr(E), nonvar(E), catch(ck_path(E, K), _, fail) -> X = s(K)
+ck_tg_value(W0, PT, St, X) :- ck_strip_casts(W0, W),
+    (   W = id(H), atom(H) -> ( ck_tg_of(H, St, Rs) -> member(X, Rs) ; ck_tg_pointee(W, HT), ck_same_type(HT, PT) -> X = v(H) ; X = other )   % a pointer of another type, by a cast, is another value
+    ;   W = addr(E), nonvar(E), E = cond(_, A, B) -> ( ck_tg_value(addr(A), PT, St, X) ; ck_tg_value(addr(B), PT, St, X) )
+    ;   W = addr(E), nonvar(E), E = deref(P) -> ck_tg_value(P, PT, St, X)
+    ;   W = addr(E), nonvar(E), catch(ck_path(E, K), _, fail), catch(ccl_type_of(E, ET), _, fail), ck_same_type(ET, PT) -> X = s(K)
     ;   ck_null(W) -> fail
-    ;   W = cond(_, A, B) -> ( ck_tg_value(A, St, X) ; ck_tg_value(B, St, X) )
-    ;   W = comma(_, B) -> ck_tg_value(B, St, X) ; W = assign('=', _, B) -> ck_tg_value(B, St, X) ; X = other ).
+    ;   W = cond(_, A, B) -> ( ck_tg_value(A, PT, St, X) ; ck_tg_value(B, PT, St, X) )
+    ;   W = comma(_, B) -> ck_tg_value(B, PT, St, X) ; W = assign('=', _, B) -> ck_tg_value(B, PT, St, X) ; X = other ).
+ck_tg_pointee(E, PT) :- ( catch(ccl_type_of(E, T0), _, fail), catch(ccl_resolve_type(T0, ptr(_, PT0)), _, fail) -> PT = PT0 ; PT = none ).
 ck_tg_of(P, St, Rs) :- atom(P), nb_getval('$ck_targets', Ns), Ns \== [], memberchk(P, Ns), atom_concat(P, '.$tg', K), ck_state(St, K, tg(Rs)).
 %% a place behind a pointer that the function moves on, `b = &p->v; p = p->next;', is another place after it
 ck_tg_moved(N, st(Frs0), st(Frs)) :- atom_concat(N, '->', N1), findall(fr(Os, D), ( member(fr(Os0, D), Frs0), findall(K-S, ( member(K-S0, Os0), ( S0 = tg(Rs0) -> findall(R, ( member(Q, Rs0), ( ( Q = v(N) ; Q = s(K1), sub_atom(K1, 0, _, _, N1) ) -> R = other ; R = Q ) ), Rs1), sort(Rs1, Rs), S = tg(Rs) ; S = S0 ) ), Os) ), Frs).
@@ -5094,7 +5095,7 @@ ck_expr(assign('=', L, R), St0, St) :- ( L = id(N0) -> ck_global_name(N0) ; L \=
 %% field was built, and lost it, `*d = *s' copied an owner, a double free, each with no word, and `free(s->a); *s = t;' was refused, `owner leaked: 't.a''
 ck_expr(assign('=', L, R), St0, St) :- ck_whole_ptr(L, St0, P, Ks), !, catch(ccl_type_of(L, T), _, fail), ( ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, P, assign('=', L, R)) ; true ),
     ck_var_fields('$whole', T, Fs), ck_states(Fs, unset, FOs), ck_push(St0, St1), ck_declare_all(St1, FOs, St2), ck_fill('$whole', T, R, assign('=', L, R), St2, St3), St3 = st([fr(Os, _)|_]),
-    ( member(_-borrow(X), Os), ck_short_lived(X) -> ck_fail(borrow_stored, X, assign('=', L, R)) ; true ), St3 = st([_|Frs]), ck_whole_set(Ks, P, Os, assign('=', L, R), st(Frs), St).
+    ( \+ R = compound_lit(_, _), ck_strip_move(R, R1), ck_borrows_from(R1, St0, X), X \= static(_), \+ ck_struct_path(R1, St0, X), ck_short_lived(X) -> ck_fail(borrow_stored, X, assign('=', L, R)) ; true ), St3 = st([_|Frs]), ck_whole_set(Ks, P, Os, assign('=', L, R), st(Frs), St).
 ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_by_value(L), ck_own_under(St0, K, [_|_]), !,
     ( ccl_type_of(L, T) -> true ; T = unknown ),
     ( L = id(V), ck_autodropped(St0, V) -> Over = over ; ck_place_over(L, T) -> Over = over ; Over = new ),   % an object that its scope drops, named by its name: its old value is dropped first (0.287); a place of the program's code (1.6.137)
@@ -6236,7 +6237,7 @@ ck_dropped_arg(addr(E), Callee, I, Form, St0, St) :- \+ ck_dying_param(Callee, I
 %% object are their own rules
 %% ... AND HANDED BY A POINTER'S OWN NAME (1.6.214): `free(h->a); show(h);' over an owner h, `free(s->a); show(s);' over a parameter and a pointer that may name such a struct handed the
 %% callee the freed block, each with no word. A callee whose body the units have is asked what it reads (ck_lv_needs/5): one that never reads the field is given the struct as it is
-ck_dropped_arg(A, Callee, I, Form, St, St) :- \+ ck_dying_param(Callee, I), \+ ck_fresh_param(Callee, I), \+ ck_init_param(Callee, I), \+ ck_consumes(Callee, I), ( ck_by_value(A) -> \+ ck_param_by_value(Callee, I) ; true ), ck_handed_base(A, St, K),
+ck_dropped_arg(A, Callee, I, Form, St, St) :- \+ ck_dying_param(Callee, I), \+ ck_fresh_param(Callee, I), \+ ck_consumes(Callee, I), ( ck_by_value(A) -> \+ ck_param_by_value(Callee, I) ; true ), ck_handed_base(A, St, K),
     ck_own_under(St, K, Fs), member(F, Fs), ck_state(St, F, S), memberchk(S, [moved, partial]), \+ ck_lv_unread(Callee, I, K, F), !, ck_fail(use_after_move, F, Form).
 ck_dropped_arg(_, _, _, _, St, St).
 %% A DROP BY HAND (0.262; in C++ too, 0.267): of an object that its scope drops it is refused, `dropped_by_hand' -- the

@@ -1,1 +1,1 @@
-whole_bad8.c:6: error: a borrow stored where it cannot be followed: 'b' in init(id(b)) (function put)
+whole_bad8.c:6: error: a borrow stored where it cannot be followed: 'b' in assign(=,deref(id(s)),id(t)) (function put)
