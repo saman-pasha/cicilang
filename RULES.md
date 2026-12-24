@@ -2591,7 +2591,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   with it. A literal whose escape or characters are none is a value with its own words (`pp_lit_words/2`, `pp_lit_bad/3`). The driver's raw
   reads of the file go on past such a character and end such a literal at its line (`dr_raw_tokens/2`, `dr_file_codes/2`): the raw lexer
   took the lines up to the next quote as its text. Two values in a subscript, `a[1 2]`, are `expected ']'` with its note. `sc1.c` to `sc16.c`. (1.6.204) THE TOKEN IS ONE OF THE STOPPED ITEM'S OWN
-  (1.6.214; `dr_item_after/2`): `int g(void) { return 0 }` before a function that holds `char q[3 @;` lost its own word to that one's; and a bound that nothing closes
+  (1.6.214): `int g(void) { return 0 }` before a function that holds `char q[3 @;` lost its own word to that one's; and a bound that nothing closes
   is closed before the `;` (`ccl_rc_bracket/3`), where the whole function was left out. (`group196/D` strayitem8 and 9.)
 - FIVE SYNTAX STOPS MORE (1.6.196, `dr_syn_walk/7`): `{ 1, 2, 3;` is `expected '}'` with the note of the list's own
   brace, `f(1, );` `expected expression`, `int if = 3;` and `mytype * ;` `expected identifier or '('` (C++'s `expected

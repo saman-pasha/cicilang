@@ -2561,7 +2561,8 @@ ir_type_text(base(Q, [union(Tag, Ms)]), Text) :- ccl_lang(cpp), atom(Tag), Tag \
 ir_type_text(base(_, [struct(anon, _)]), 'struct <unnamed>') :- !.   % a struct with no tag, which a typedef names (0.288: the term was printed)
 ir_type_text(base(_, [union(anon, _)]), 'union <unnamed>') :- !.
 ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Text0 ; Text = T ).
-ir_records_bare(base(Q, [S]), base(Q, [typedef(Tag)])) :- compound(S), ( S = struct(Tag, _) ; S = union(Tag, _) ), atom(Tag), Tag \== anon, catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [S1])), _, fail), compound(S1), arg(1, S1, Tag1), Tag1 == Tag, !.
+ir_records_bare(base(Q, [S]), base(Q, [typedef(Tag)])) :- compound(S), ( S = struct(Tag, Ms) ; S = union(Tag, Ms) ), Ms \== none, atom(Tag),   % one that the program writes `struct pt *' keeps its word
+    Tag \== anon, catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [S1])), _, fail), compound(S1), arg(1, S1, Tag1), Tag1 == Tag, !.
 ir_records_bare(ptr(Q, X), ptr(Q, Y)) :- !, ir_records_bare(X, Y).
 ir_records_bare(ref(Q, X), ref(Q, Y)) :- !, ir_records_bare(X, Y).
 ir_records_bare(rref(Q, X), rref(Q, Y)) :- !, ir_records_bare(X, Y).

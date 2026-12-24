@@ -2400,7 +2400,7 @@ dr_lex_lambda_brace([tok(p, '(', L0)|Ts], L, R) :- dr_lex_group([tok(p, '(', L0)
 dr_lex_directive(tok(pp, _, _)).   % a directive's line, one token of the raw lexer's
 %% ... AND AN ITEM'S STOP AT SUCH A TOKEN, in a build that goes on (1.6.204, pp_stray/4): the item's tokens up to it are walked as the
 %% file's were, the names of the file's lines before it known, and the read goes on from there (ccl_rc_stray/4)
-dr_stray_stop(File, Ts, N, L, Ws) :- memberchk(tok(other, _, _), Ts), \+ ( dr_item_after(Ts, After), memberchk(tok(other, C0, L0), After), once(( member(X0, Ts), X0 = tok(other, _, _) )), X0 == tok(other, C0, L0) ),   % ... one of the stopped item's own (1.6.214): `int g(void) { return 0 }' lost its word to `char q[3 @;' of the next function
+dr_stray_stop(File, Ts, N, L, Ws) :- memberchk(tok(other, _, _), Ts),
     append(Pre, [tok(other, C, L)|R], Ts), !, integer(N), N =< L,
     ( Pre = [tok(_, _, L0)|_] -> true ; L0 = L ), dr_raw_tokens(File, All), dr_toks_before(All, L0, Bf0), ( memberchk(tok(pp, _, _), All) -> nb_setval('$dr_lex_alone', no) ; nb_setval('$dr_lex_alone', yes) ),
     exclude(dr_lex_directive, Bf0, Bf1), ( ccl_lang(cpp) -> dr_lex_cpp_plain(Pre, none, P2), dr_lex_cpp_plain(Bf1, none, Bf2) ; P2 = Pre, Bf2 = Bf1 ), append(Bf2, P2, Bfs),
@@ -2410,8 +2410,6 @@ dr_stray_stop(File, Ts, N, L, Ws) :- memberchk(tok(other, _, _), Ts), \+ ( dr_it
     ;   dr_stray_choice(St, LQ), dr_lex_ends_value(St, Tys) -> Ws = ['expected '':'''], nb_setval('$dr_syn_open_q', LQ), nb_setval('$dr_syn_left', Kl), nb_setval('$dr_stray', Kl)
     ;   dr_lex_words(K, St, Bfs, Tys, Ws0), !, dr_lex_lang_words(Ws0, St, K, Ws1), nb_setval('$dr_syn_left', Kl), ( Ws1 = [undeclared(G)] -> atomic_list_concat(['use of undeclared identifier \'', G, '\''], W), Ws = [W], nb_setval('$dr_stray', name) ; Ws = Ws1, nb_setval('$dr_stray', Kl) ) ),
     ( nonvar(G) -> Ms = ['expected expression'] ; dr_stray_more(Ws, K, St, Ms) -> true ; Ms = [] ), nb_setval('$dr_stray_ms', Ms), nb_setval('$dr_syn_rest', [tok(other, C, L)|R]).
-%% ... what follows an item: a function's body at its `}', another item at its `;'; none where the braces do not close
-dr_item_after(Ts, R) :- ( ccl_rc_head(Ts, 0, Hd, [tok(p, '{', _)|R0]), ccl_rc_fn_head(Hd) -> ccl_rc_block(R0, 1, R) ; ccl_rc_item_end(Ts, 0, _, R) ).
 %% ... a conditional's `?' whose `:' has not come
 dr_stray_choice(St, L) :- append(_, [tok(p, '?', L)|R], St), \+ ( member(tok(p, P, _), R), memberchk(P, ['?', ':', '(', ')', '[', ']', '{', '}', ',']) ), !.
 %% ... and what clang's parser says after some words, the token still there: a parameter list's `)', a member's name and its `;', the end of a
