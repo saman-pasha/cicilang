@@ -30,6 +30,14 @@ cpp_redeclare_globals([var(N, T0, _)|Vs], [var(_, T, _)|Ws]) :-
 %% ... an object of an unnamed class, whose type the read's table holds with no name (1.6.193, cpp_sco_items/2)
 cpp_anon_class_in(base(_, [C])) :- !, compound(C), ( C = class(_, anon, _, _) -> true ; C = union(_, Ms), is_list(Ms), cpp_union_class_decl(Ms) ).   % ... and a union's with a member function, named or not
 cpp_anon_class_in(T) :- compound(T), ( T = arr(_, X) ; T = ptr(_, X) ), !, cpp_anon_class_in(X).
+%% ... AND A STATIC DATA MEMBER'S DEFINITION OUT OF ITS CLASS (1.6.214; [expr.const]/4, [class.static.data]/4): after `const int S::k = 5;' and
+%% `constexpr O O::less{-1};' the member is a constant as a namespace's object is; `static_assert(S::k == 5)', a bound and a case over one were `static
+%% assertion expression is not an integral constant expression' in every version, the idiom of a class's constants of its own type
+cpp_static_def_const(L, C, Sto, B, N, T, I0, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), I0 \== none, B = base(Q, _), memberchk(const, Q), !,
+    (   cpp_class_of_type(T, TC), cpp_has_ctors(TC)
+    ->  I = I0, ( cpp_agg_usable(B), nb_current('$cpp_ctor_av', av(AV)) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, '$value'(AV), global)), nb_setval('$cpp_cx_seen', yes) ; true )
+    ;   cpp_fold_const_inits(B, Sto, [var(N, T, I0)], [var(N, T, I0)], [var(_, _, I)]), ccl_note_own_constant(declaration(L, Sto, B, [var(N, T, I)])) ).
+cpp_static_def_const(_, _, _, _, _, _, I, I).
 %% A FILE-SCOPE `const' OBJECT INITIALIZED BY A CONSTEXPR CALL TAKES ITS VALUE ([expr.const]; 0.95): `constexpr int N =
 %% twice(21);' reached the lowering as a call in a global's initializer (0.88's cpp_global_const folds such a name
 %% where a CONSTANT is asked for, and the lowering never asks). Only where the fold answers: any other initializer
@@ -381,8 +389,12 @@ cpp_eval_lit_term(I) :- functor(I, F, 1), memberchk(F, [int, uint, long, ulong, 
 %% ... and a constexpr object's constructor that stopped at a fault
 cpp_object_faulted(N) :- ( cpp_eval_said(0, Ns) -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; true ).
 cpp_eval_said(L0, Ns) :- nb_setval('$cpp_eval_said_none', no), nb_getval('$cpp_eval_why', why(K, L1, Fs)), nb_setval('$cpp_eval_why', none), ( L0 == 0, nb_current('$cpp_line', L), integer(L) -> true ; L = L0 ), ( L1 == 0 -> L2 = L ; L2 = L1 ),
-    nb_setval('$cpp_eval_said_none', yes), ( K = no_return(RF), cpp_eval_fn_line(RF, RL) -> L3 = close(RL), Ws = ['control reached end of constexpr function'], Tail = [] ; cpp_eval_said_word(K, L2, Ws, Tail), L3 = L2 ), findall(n(FL, FWs), ( member(fr(F, Ps, As, Vs, FL0), Fs), ( FL0 == 0 -> FL = L ; FL = FL0 ), catch(cpp_eval_frame_word(F, Ps, As, Vs, FWs), _, fail) ), FNs), append([n(L3, Ws)|FNs], Tail, Ns), !, nb_setval('$cpp_eval_said_none', no).
+    nb_setval('$cpp_eval_said_none', yes), ( K = no_return(RF), cpp_eval_fn_line(RF, RL) -> L3 = close(RL), Ws = ['control reached end of constexpr function'], Tail = [] ; cpp_eval_said_word(K, L2, Ws, Tail), L3 = L2 ), findall(n(FL, FWs), ( member(fr(F, Ps, As, Vs, FL0), Fs), ( FL0 == 0 -> FL = L ; FL = FL0 ), catch(cpp_eval_frame_word(F, Ps, As, Vs, FWs), _, fail) ), FNs0), cpp_eval_ten_frames(FNs0, FNs), append([n(L3, Ws)|FNs], Tail, Ns), !, nb_setval('$cpp_eval_said_none', no).
 cpp_eval_said(_, []) :- nb_current('$cpp_eval_said_none', yes), nb_setval('$cpp_eval_said_none', no).   % an error whose cause has no text here: a library function's instance
+%% ... of more than ten calls the first five and the last (1.6.214; clang's -fconstexpr-backtrace-limit)
+cpp_eval_ten_frames(Fs0, Fs) :- length(Fs0, N), N > 10, !, length(A, 5), append(A, R, Fs0), K is N - 10, length(M, K), append(M, B, R), M = [n(L, _)|_], ( K =:= 1 -> Cw = ' call in backtrace;' ; Cw = ' calls in backtrace;' ), append(A, [n(L, ['(skipping ', K, Cw, ' use -fconstexpr-backtrace-limit=0 to see all)'])|B], Fs).
+cpp_eval_ten_frames(Fs, Fs).
+cpp_eval_said_word(depth, _, ['constexpr evaluation exceeded maximum depth of 512 calls'], []).
 cpp_eval_said_word(div, _, ['division by zero'], []).
 cpp_eval_said_word(overflow(V0, T), _, ['value ', V, ' is outside the range of representable values of type ''', S, ''''], []) :- ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(T, S).
 cpp_eval_said_word(shift(V0, T, W), _, ['shift count ', V, ' >= width of type ''', S, ''' (', W, ' bits)'], []) :- ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(T, S).
@@ -1357,8 +1369,12 @@ cpp_first_base_call(L, C, B, Inits, FirstCall) :-
     ( cpp_class_base_place(C, B, BPl0), cpp_base_agg(L, B, deref(BPl0), BArgs, Inits, FirstCall) -> true
     ; BArgs == [], cpp_abstract_vbase(C, B), cpp_no_default_ctor(B) -> FirstCall = []   % AN ABSTRACT CLASS'S COMPLETE CONSTRUCTOR NEVER RUNS ([class.abstract]/3; 1.6.62): its virtual base is the derived object's to build -- asked before the base's constructor, whose misfit is an error (1.6.214)
     ; cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace|BArgs1], CArgs), FirstCall = [expr(L, call(id(BName), CArgs))]
+    ; cpp_base_born(B, BArgs) -> cpp_class_base_place(C, B, BPl1), ( BPl1 = addr(BP) -> true ; BP = deref(BPl1) ), cpp_zero_fill(base([], [typedef(B)]), BP, L, FirstCall, [])
     ; BArgs == [], \+ cpp_no_default_ctor(B) -> FirstCall = []
     ; cpp_refuse(L, base_constructor(B)) ).
+%% A BASE THAT NO CONSTRUCTOR MAKES AND THAT HOLDS AN INSTANCE'S OBJECT IS BORN ZERO, as such a member is (0.297; 1.6.214): `struct d : b {
+%% int k; d() { k = 1; } };' over `struct b { vector<int> v; };' left its garbage
+cpp_base_born(B, BArgs) :- BArgs == [], \+ nb_current('$cpp_memberwise', yes), ccl_holds_instance(base([], [typedef(B)])), \+ cpp_no_default_ctor(B).
 %% THE VIRTUAL BASES IN THE ORDER THE STANDARD BUILDS THEM, the class's virtual first base among them (0.175): a nearly empty primary
 %% written after another virtual base -- `XJ2 : virtual K, virtual I' -- is built after K and destroyed before it, though it lies first
 cpp_vb_build_all(C, B, Vs) :- findall(V, '$cpp_vb_holder'(C, V), Hs0), ( '$cpp_vbase'(C), B \== none -> Hs = [B|Hs0] ; Hs = Hs0 ),
@@ -1380,7 +1396,8 @@ cpp_vb_dtors([V|Vs], L, C, B, FirstDtor, Out) :-
 cpp_vb_calls([], _, _, _, []).
 cpp_vb_calls([V|Vs], L, C, Inits, Calls) :- cpp_vb_place(C, V, VPl),
     ( memberchk(init(V, VArgs), Inits) -> true ; VArgs = [] ),
-    (   cpp_base_agg(L, V, deref(VPl), VArgs, Inits, Call) -> true
+    (   VArgs == [], cpp_abstract_class(C), catch(cpp_ctor_none(call, V, []), _, fail) -> Call = []   % ... a held one alike (1.6.214)
+    ;   cpp_base_agg(L, V, deref(VPl), VArgs, Inits, Call) -> true
     ;   cpp_at_line(L, cpp_base_ctor(V, VArgs, VName0)) -> cpp_fill_defaults(VName0, VArgs, VArgs1),
         ( cpp_vb_nv(V) -> atom_concat(VName0, '.nv', VName), cpp_vtt_vpass(C, V, VName, [VPl|VArgs1], CArgs) ; VName = VName0, CArgs = [VPl|VArgs1] ),   % one with virtual bases of its own by its base variant and its part of the VTT (0.173)
         Call = [expr(L, call(id(VName), CArgs))]
@@ -1433,6 +1450,7 @@ cpp_extra_inits_([B-Slot|BSs], L, C, Inits, Ss) :-
     ( '$cpp_nv_base'(C, B), \+ cpp_nv_body(C) -> cpp_sec_store(L, C, Slot, St) ; St = [] ),   % a diamond's later path: this class's table for it first, so its base-variant constructor reaches the shared base -- in the base variant the complete object's, stored already (0.163)
     (   cpp_base_agg(L, B, arrow(this, Slot), BArgs, Inits, As) -> append(St, As, St1), append(St1, Ss1, Ss)
     ;   cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_vtt_pass(C, B, BName, [addr(arrow(this, Slot))|BArgs1], CArgs), append(St, [expr(L, call(id(BName), CArgs))|Ss1], Ss)
+    ;   cpp_base_born(B, BArgs) -> cpp_zero_fill(base([], [typedef(B)]), arrow(this, Slot), L, Zs, Ss1), append(St, Zs, Ss)
     ;   BArgs == [], \+ cpp_no_default_ctor(B) -> append(St, Ss1, Ss)
     ;   cpp_refuse(L, base_constructor(B)) ),
     cpp_extra_inits_(BSs, L, C, Inits, Ss1).

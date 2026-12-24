@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <reverse_iterator.pl>
 static inline long long ccllib_sto_signed_(const char *s, size_t *pos, int base, long long lo, long long hi) {
     char *end;
     int saved = errno;

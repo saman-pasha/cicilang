@@ -522,6 +522,12 @@ cpp_spec_name(declare(_, base(_, [union(tmpl(N, P), _)])), N, P).
 cpp_spec_name(declaration(_, _, _, [var(tmpl(N, P), _, _)]), N, P).
 cpp_spec_name(declaration(_, _, _, [var(scoped(_, tmpl(N, P)), _, _)]), N, P).   % ... a VARIABLE template's, named with its namespace: libc++'s `__format::__enable_insertable<basic_string<_CharT>>' (0.112)
 cpp_spec_name(function(_, _, _, tmpl(N, P), _, _, _), N, P).
+%% ... the member of an explicit specialization is kept by the specialization's own arguments, where the definition leaves one by default or names one by a typedef: `long
+%% Q<char *>::k = 9;' of `template <> struct Q<char *, 3> { ... };' (1.6.214)
+cpp_spec_member_pat(C, Pat, Pat1) :- '$cpp_spec'(C, [], Pat1, It), cpp_template_class_def(It), ( Pat == Pat1 -> true ; catch(cpp_spec_pattern(C, Pat, Pat1, [], Pat2), _, fail), length(Pat2, K), length(Pat1, K), catch(cpp_fspec_all_same(Pat2, Pat1), _, fail) ), !.
+cpp_spec_member_pat(_, Pat, Pat).
+cpp_fspec_all_same([], []).
+cpp_fspec_all_same([A|As], [B|Bs]) :- cpp_fspec_arg_same(A, B), cpp_fspec_all_same(As, Bs).
 %% the out-of-class definitions of the batch, noted BEFORE any class of it registers (the class item comes first in
 %% the header, its members' bodies after it), so the class takes them as its members' bodies (cpp_lazy_class)
 cpp_note_hdr_mdefs([]).

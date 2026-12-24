@@ -79,7 +79,7 @@ static-types|r|ginit10.c|
 static-types|r|ginit11.c|
 static-types|r|elidestr1.c|
 static-types|r|boolptr1.cpp|
-static-types|f|vecglobal1.c|
+static-types|e|vecglobal1.c|
 static-types|e|vecglobal2.c|
 lib-macro|r|libmacro1.cpp|-isystem sysm
 lib-macro|e|libmacro2.cpp|
@@ -468,7 +468,7 @@ net-class|r|classnet4.cpp|-w -std=c++20
 net-class|r|classnet5.cpp|-w -std=c++20
 conv-tmpl|r|convtmpl1.cpp|-w
 conv-tmpl|r|convtmpl2.cpp|-w
-const-obj|r|constauto1.cpp|-w
+const-obj|w|constauto1.cpp|-w
 const-obj|r|constauto2.cpp|-w
 const-obj|r|constauto3.cpp|-w
 net-tmpl|r|tmplnet3.cpp|-w

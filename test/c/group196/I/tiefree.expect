@@ -1,0 +1,1 @@
+tiefree.c:5: error: use of a borrow after its owner was consumed: 'p' in borrowed_from('t.b') (function main)

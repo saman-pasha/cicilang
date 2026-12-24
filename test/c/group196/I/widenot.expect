@@ -1,0 +1,1 @@
+widenot.c:3: error: macro: a basic_string's element is char, wchar_t, char8_t, char16_t or char32_t

@@ -1,0 +1,1 @@
+struct T { T(); virtual ~T(); int k = 4; }; inline T::T() = default; inline T::~T() = default; template <class X> struct U { U(); ~U(); X x; }; template <class X> U<X>::U() = default; template <class X> U<X>::~U() = default; namespace n { struct V { V(); int q = 2; }; } n::V::V() = default; int main() { T a; U<T> u; n::V v; return a.k + u.x.k + v.q - 10; }
