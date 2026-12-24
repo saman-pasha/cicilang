@@ -603,6 +603,31 @@ ccllib_tree_text(insert_range, tree(set, _, _, _, _, _), [
     kplain-"    for (size_t j = 0; j < n; j++) @{N}_insert(v, a[j]);",
     kown-"    for (size_t j = 0; j < n; j++) @{N}_insert(v, @{N}__kclone(&a[j]));",
     "}"]).
+%% -- extract(m, k) takes the entry of the key out (1.6.214; C++'s node handle's value): a set's gives the element that the
+%%    set held, a map's the value, moved where it owns; the program stops where no entry has the key, where C++'s handle is
+%%    empty. A set whose element owns gives it by a clone of key(s, p) and an erase
+ccllib_tree_text(extract, tree(set, _, _, _, _, _), [
+    kplain-"@K @{N}_extract(@N *v, @K k) {",
+    kown-"@K @{N}_extract(@N *v, const @K *k) {",
+    "    size_t p = @{N}_find(v, k);",
+    "    if (p == @{N}_end(v)) abort();",
+    kplain-"    @K r = @{N}_key(v, p);",
+    kown-"    @K r = @{N}__kclone(@{N}_key(v, p));",
+    "    @{N}_erase_at(v, p);",
+    "    return r;",
+    "}"]).
+ccllib_tree_text(extract, tree(map, _, _, _, _, _), [
+    kplain-"@V @{N}_extract(@N *v, @K k) {",
+    kown-"@V @{N}_extract(@N *v, const @K *k) {",
+    "    size_t p = @{N}_find(v, k);",
+    "    if (p == @{N}_end(v)) abort();",
+    "    @V r = @{N}_value(v, p);",
+    "    @{N}_erase_at(v, p);",
+    "    return r;",
+    "}"]).
+%% -- an insert with a hint (1.6.214): the place is where C++ begins its search, which nothing here needs
+ccllib_tree_text(insert3, tree(set, _, _, _, _, _), ["int @{N}_insert3(@N *v, size_t p, @K k) { (void)p; return @{N}_insert(v, k); }"]).
+ccllib_tree_text(insert4, tree(map, _, _, _, _, _), ["int @{N}_insert4(@N *v, size_t p, @K k, @V y) { (void)p; return @{N}_insert(v, k, y); }"]).
 ccllib_tree_text(erase, _, [
     kplain-"size_t @{N}_erase(@N *v, @K k) {",
     kown-"size_t @{N}_erase(@N *v, const @K *kp) {",

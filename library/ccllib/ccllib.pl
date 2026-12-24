@@ -224,6 +224,7 @@ ccllib_alg_kind(vector, [T], T).
 ccllib_alg_kind(array, [T, _], T).
 ccllib_alg_kind(deque, [T], T).
 ccllib_alg_kind(span, [T], T).
+ccllib_alg_kind(span, [T, _], T).
 ccllib_alg_kind(basic_string, [base([], [char])], base([], [char])).
 ccllib_alg_kind(basic_string_view, [base([], [char])], base([], [char])).
 %% a kind whose elements a mutating algorithm may write: all but the view

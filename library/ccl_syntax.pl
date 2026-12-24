@@ -4110,7 +4110,9 @@ ccl_tmacro_spec(Env, Spec) --> [tok(id, N, L)], ccl_peek(p, '<'), { ccl_type_mac
 %% A CONSTANT EXPRESSION AMONG THE ARGUMENTS IS ITS VALUE (1.6.214; [temp.arg.nontype]/2): `array<int, (3 > 2) + 3>' and `array<int,
 %% N>' over an enumerator are array<int, 4>'s instance, where the type macro was handed the expression's term
 ccl_tmacro_consts([], []).
+ccl_tmacro_consts([A0|As0], [A|As]) :- nb_current('$ccl_in_ctext', yes), ccl_term_holed(A0), !, ( catch(ccl_unhole(A0, A1), _, fail) -> A = A1 ; A = A0 ), ccl_tmacro_consts(As0, As).   % a C text's `span<@T>' is the instance of the hole's type (1.6.214)
 ccl_tmacro_consts([A0|As0], [A|As]) :- ( compound(A0), functor(A0, F, _), memberchk(F, [bin, cond, neg, pos, bitnot, not, cast, id, chr, sizeof, sizeof_type, alignof_type, alignof_expr, uint, long, ulong]), \+ ( A0 = id(N), \+ ccl_constant_name(N) ), catch(ccl_const_eval(A0, V), _, fail), integer(V) -> A = int(V) ; A = A0 ), ccl_tmacro_consts(As0, As).
+ccl_term_holed(T) :- compound(T), ( T = typedef(H) -> atom(H), sub_atom(H, 0, _, _, ccl_hole_) ; T =.. [_|As], member(A, As), ccl_term_holed(A) ), !.
 ccl_constant_name(N) :- atom(N), ( ccl_tab_member('$ccl_enums', N, _) -> true ; ccl_fr_find('$ccl_scope', '$cv'(N), _) -> true ; ccl_lang(cpp) ).
 ccl_type_macro(N, P) :- atom(N), atom_concat(type_, N, C), nb_getval('$ccl_macros', Ms), memberchk(macro(C, P, 3), Ms).
 ccl_tmacro_instance(N, P, As, L, T) :-

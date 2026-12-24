@@ -51,6 +51,9 @@ ccllib_table_fn(O, Name, Items) :-
 ccllib_table_holes(N, K, none, ['N' = name(N), 'K' = type(K)|Ks]) :- !, ccllib_key_holes(N, K, Ks).
 ccllib_table_holes(N, K, V, ['N' = name(N), 'K' = type(K), 'V' = type(V), 'W' = type(W)|Ks]) :-
     ccllib_slot_type(V, W), ccllib_key_holes(N, K, Ks).
+ccllib_table_lacks(equal_range, 'the equal keys of an unordered container do not stand side by side, so no two places bound them: count(m, k) is their number, and find(m, k, i) the place of the one of the number i').
+ccllib_table_lacks(Name, 'the table has no buckets, its entries stand in one buffer: begin(m), next(m, p) and end(m) walk it') :- memberchk(Name, [bucket, bucket_count, bucket_size, begin_bucket, end_bucket, max_bucket_count]).
+ccllib_table_lacks(Name, 'the hash and the comparison of the table are its type\'s, the names of functions after the element\'s') :- memberchk(Name, [hash_function, key_eq]).
 %% the statements that drop the entry's key and value of the slot j, nothing for a plain entry (1.6.144: a key that owns
 %% stands in a union, library(ccllib/ccllib)'s ccllib_key_holes/3)
 ccllib_table_entry_drop(K, V, D) :-
@@ -260,6 +263,10 @@ ccllib_table_text(load_factor, _, [
     "    return v->cap ? (double)(long long)v->len / (double)(long long)v->cap : 0.0;",
     "}"]).
 ccllib_table_text(max_load_factor, _, ["double @{N}_max_load_factor(const @N *v) { return 0.75; }"]).
+%% -- a set one is a hint ([unord.req]), which the table does not take (1.6.214): it is 0.75 after it
+ccllib_table_text(max_load_factor2, _, ["void @{N}_max_load_factor2(@N *v, double z) { (void)v; if (!(z > 0)) abort(); }"]).
+%% -- what a table of open addressing has not, refused by the name of what it has (1.6.214)
+ccllib_table_text(Name, _, _) :- ccllib_table_lacks(Name, Why), !, ccl_macro_error(Why).
 ccllib_table_text(reserve, _, [
     "void @{N}_reserve(@N *v, size_t n) {",
     "    size_t c = 8;",
@@ -396,6 +403,31 @@ ccllib_table_text(insert_range, table(set, _, _, _, _, _, _), [
     kplain-"    for (size_t j = 0; j < n; j++) @{N}_insert(v, a[j]);",
     kown-"    for (size_t j = 0; j < n; j++) @{N}_insert(v, @{N}__kclone(&a[j]));",
     "}"]).
+%% -- extract(m, k) takes the entry of the key out (1.6.214; C++'s node handle's value): a set's gives the element that the
+%%    set held, a map's the value, moved where it owns; the program stops where no entry has the key, where C++'s handle is
+%%    empty. A set whose element owns gives it by a clone of key(s, p) and an erase
+ccllib_table_text(extract, table(set, _, _, _, _, _, _), [
+    kplain-"@K @{N}_extract(@N *v, @K k) {",
+    kown-"@K @{N}_extract(@N *v, const @K *k) {",
+    "    size_t p = @{N}_find(v, k);",
+    "    if (p == @{N}_end(v)) abort();",
+    kplain-"    @K r = @{N}_key(v, p);",
+    kown-"    @K r = @{N}__kclone(@{N}_key(v, p));",
+    "    @{N}_erase_at(v, p);",
+    "    return r;",
+    "}"]).
+ccllib_table_text(extract, table(map, _, _, _, _, _, _), [
+    kplain-"@V @{N}_extract(@N *v, @K k) {",
+    kown-"@V @{N}_extract(@N *v, const @K *k) {",
+    "    size_t p = @{N}_find(v, k);",
+    "    if (p == @{N}_end(v)) abort();",
+    "    @V r = @{N}_value(v, p);",
+    "    @{N}_erase_at(v, p);",
+    "    return r;",
+    "}"]).
+%% -- an insert with a hint (1.6.214): the place is where C++ begins its search, which nothing here needs
+ccllib_table_text(insert3, table(set, _, _, _, _, _, _), ["int @{N}_insert3(@N *v, size_t p, @K k) { (void)p; return @{N}_insert(v, k); }"]).
+ccllib_table_text(insert4, table(map, _, _, _, _, _, _), ["int @{N}_insert4(@N *v, size_t p, @K k, @V y) { (void)p; return @{N}_insert(v, k, y); }"]).
 ccllib_table_text(erase, _, [
     kplain-"size_t @{N}_erase(@N *v, @K k) {",
     kown-"size_t @{N}_erase(@N *v, const @K *kp) {",
