@@ -4813,7 +4813,7 @@ ccl_of_vars(Ds, Ds) :- \+ ccl_inst_any, !.
 ccl_of_vars([], []).
 ccl_of_vars([var(V, T, I0)|Vs], [var(V, T, I)|Ws]) :- !, ccl_of_init(T, I0, I), ccl_of_vars(Vs, Ws).
 ccl_of_vars([X|Vs], [X|Ws]) :- ccl_of_vars(Vs, Ws).
-ccl_of_init(_, I0, I) :- ccl_chain_value(I0, I), !.   % `string t = (b = c);' (1.6.214)
+ccl_of_init(T, I0, I) :- nonvar(I0), I0 = assign('=', L, _), ccl_iop_inst(L, N), ccl_iop_inst_type(T, N1), N1 == N, ccl_chain_value(I0, I), !.   % `string t = (b = c);' (1.6.214); another instance's, `bitset<8> d = a = "1110";' over a string, converts below
 ccl_of_init(T, I0, I) :- nonvar(I0), ccl_in_place(I0, Ws, As), ccl_iop_inst_type(T, N), !, atomic_list_concat([N, in_place|Ws], '_', F),
     ( ccl_iop_declared(F, Ps), length(Ps, K), length(As, K) -> true ; ccl_iop_fail(['a ', N, ' has no alternative of that place, or takes one value for it: its type macro defines no ', F]) ), ccl_ctor_args(As, Ps, N, Bs), I = call(id(F), Bs).
 ccl_of_init(T, init(Is), I) :- !, ( ccl_braced(T, init(Is), E) -> I = E ; I = init(Is) ).
@@ -8594,7 +8594,7 @@ ccl_iop_assign(Op, call(id(G), [O, I]), R, X) :- Op \== '=', atom(G), atom_conca
 ccl_iop_assign(Op, A, R, X) :- ccl_iop_assign_word(Op, W), ccl_iop_inst(A, N), atom_concat(W, '_assign', Fw),
     ( ccl_iop_pick(Fw, ab, N, R, F, Ps, _) -> true ; \+ ccl_lang(cpp), ccl_iop_undefined(Op, N, Fw) ), !,
     ccl_iop_args([A, R], Ps, Op, N, Args), X = call(id(F), Args).
-ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_chain_value(R, X), !.
+ccl_iop_assign('=', A, R, assign('=', A, X)) :- nonvar(R), R = assign('=', L, _), ccl_iop_inst(L, N), ccl_iop_inst(A, N1), N1 == N, ccl_chain_value(R, X), !.
 ccl_iop_assign('=', A, '$in_place'(Ws, As), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_of_init(T, '$in_place'(Ws, As), X), !.
 ccl_iop_assign('=', A, init(Is), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_braced(T, init(Is), X), !.   % C++'s `o = {5}' (1.6.214)
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_iop_inst(A, N), ccl_of_value(N, R, X), !.      % a = x, x of another type: a = <name>_of(x) (0.285)
