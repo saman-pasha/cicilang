@@ -258,3 +258,8 @@ fmttype|w|fmttd1.c|
 fmttype|w|fmttd2.cpp|
 fmttype|w|fmttd3.c|
 hdrstop|w|sm5.c|
+dirinside|r|dirin1.c|
+dirinside|r|dirin2.cpp|
+dirinside|r|dirin3.c|
+extsa|r|extsa1.c|
+extsa|r|extsa2.cpp|

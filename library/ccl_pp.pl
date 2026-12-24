@@ -1597,10 +1597,10 @@ pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
 pp_dir_poison(D, Rest, L) :- nb_current('$pp_poison', Pz), Pz \== [], memberchk(D, [define, undef, ifdef, ifndef, if, elif, elifdef, elifndef]), pp_current_file(PF), nb_setval('$pp_poison_at', PF-L),
     catch(pp_lex_body(Rest, Ts), _, fail), member(tok(K, N, _), Ts), memberchk(K, [id, kw]), memberchk(N, Pz), pp_poison_use(L), !.
 pp_dir_poison(_, _, _).
-pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_define_fault(Rest, Ws), !, pp_define_refuse(Ws, L), pp_pass(Body, L, Out0, Out).   % a macro whose text is none's is not defined (1.6.196)
-pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_define_warn(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_dd(define, Rest, L, Out0, Out1), pp_pass(Body, L, Out1, Out).
-pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_name_fault(Rest, Ws), !, pp_dir_refuse(L, Ws), pp_pass(Body, L, Out0, Out).
-pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_dd(undef, Rest, L, Out0, Out1), pp_pass(Body, L, Out1, Out).
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_define_fault(Rest, Ws), !, pp_define_refuse(Ws, L), pp_pass(Body, L, Ls, Out0, Out).   % a macro whose text is none's is not defined (1.6.196)
+pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_define_warn(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_dd(define, Rest, L, Out0, Out1), pp_pass(Body, L, Ls, Out1, Out).
+pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_name_fault(Rest, Ws), !, pp_dir_refuse(L, Ws), pp_pass(Body, L, Ls, Out0, Out).
+pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_dd(undef, Rest, L, Out0, Out1), pp_pass(Body, L, Ls, Out1, Out).
 pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_dd(include, Rest, L, Out0, Out1), pp_do_include(Rest, plain, Body, L, Out1, Out).
 pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_dd(include_next, Rest, L, Out0, Out1), pp_do_include(Rest, next, Body, L, Out1, Out).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
@@ -2294,7 +2294,16 @@ pp_dd_line(I, Rest, Fs, Cs) :- memberchk(incs, Fs), pp_ws(Rest, R1), ( pp_inc_na
 pp_dd_predef(Codes) :- pp_arch(A), pp_predef_cands(Ps0), sort(Ps0, Ps), ( catch(ensure_loaded(library(ccl_predeforder)), _, fail) -> true ; true ),
     findall(R-L, ( member(N, Ps), atom(N), N \== '__FLT_EVAL_METHOD__', catch(pp_predef_macro(N, Qs, B), _, fail), ( catch(ccl_predef_rank(A, N, R0), _, fail) -> R = R0 ; R = 100000 ), pp_dump_text(N, Qs, B, L) ), RLs0), keysort(RLs0, RLs),
     findall(L, ( member(_-L, RLs) ; nb_current('$pp_cmdline_ops', Os), member(op(_, N, K), Os), ( K = define(def(Qs, B)) -> pp_dump_text(N, Qs, B, L) ; atom_codes(N, NC), append(["#undef ", NC, "\n"], L) ) ), Ls), append(Ls, Codes).
-pp_pass(Body, L, Out0, Out) :- ( nb_getval('$pp_top', yes) -> atom_codes(Text, [35|Body]), Out0 = [tok(pp, Text, L)|Out] ; Out0 = Out ).
+pp_pass(Body, L, Ls, Out0, Out) :- ( nb_getval('$pp_top', yes), \+ pp_mid_item(Ls) -> atom_codes(Text, [35|Body]), Out0 = [tok(pp, Text, L)|Out] ; Out0 = Out ).
+%% A #define OR A #undef INSIDE AN ITEM IS NO TOKEN OF IT (1.6.218; C17 6.10/2, a directive is no part of the text): `enum { A, B', then
+%% `#define B B', then `};' -- the idiom of glibc's and libuv's headers -- was `expected '= constant-expression' or end of enumerator
+%% definition', and one between a parameter list's lines, a member's declarators or an expression's `could not read this item': its token, which
+%% the reader takes between two items, stood inside one. An item has begun where the run's depth holds a token since the last `;', `{' or `}',
+%% or a parenthesis or a bracket is open; and a statement goes on where the next line begins with `else', a do's `while' or `catch'
+pp_mid_item(_) :- \+ nb_current('$pp_spelled_out', yes), nb_current('$pp_depth', d(O, R, _)), ( R = [_|_] ; O = [X|_], ( X == p ; X == s ) ), !.
+pp_mid_item(Ls) :- \+ nb_current('$pp_spelled_out', yes), nb_current('$pp_depth', d([_|_], _, _)), pp_next_word(Ls, W), memberchk(W, [else, while, catch]), !.
+pp_next_word([line(_, d(_))|Ls], W) :- !, pp_next_word(Ls, W).
+pp_next_word([line(_, A)|Ls], W) :- atom(A), atom_codes(A, Cs), pp_ws(Cs, C1), ( C1 == [] -> pp_next_word(Ls, W) ; C1 = [0'}|C2] -> pp_ws(C2, C3), pp_word(C3, W0, _), atom_codes(W, W0) ; pp_word(C1, W0, _), atom_codes(W, W0) ).
 %% #cocolog ... #end in the user's file: the raw lines between, one token
 pp_cocolog_block(Ls, L, Ls1, [tok(cocolog, Text, L)|Out], Out) :-
     pp_block_end(Ls, L, EndN, Ls1), pp_current_file(F), pp_raw_lines(F, Raw), From is L + 1, To is EndN - 1,
