@@ -125,13 +125,15 @@ cpp_concept_of(scoped(_, X), T) :- cpp_concept_of(X, T).   % a QUALIFIED type-co
 cpp_const_bool(E, V) :- ccl_const_eval(E, N), !, ( N =\= 0 -> V = true ; V = false ).
 cpp_const_bool(bool(B), B) :- !.
 cpp_const_bool(tmpl(C, Args), V) :- atom(C), '$cpp_concept'(C, _), !, ( cpp_concept_holds(C, Args) -> V = true ; V = false ).
-cpp_const_bool(E, V) :- compound(E), ( cpp_has_call(E) -> true ; cpp_reads_member(E) -> true ; cpp_has_float_cmp(E) -> true ; cpp_has_float_truth(E) ), catch(cpp_const_value(E, K), _, fail), !, ( K = bool(V0) -> V = V0 ; integer(K), K =\= 0 -> V = true ; K = big(_) -> V = true ; V = false ).   % A CONSTEXPR CALL decides it too, through the evaluator (0.112): libc++ 18's `if constexpr (__format::__use_packed_format_arg_store(sizeof...(_Args)))' kept both branches, and the other one named a member the store does not have
+cpp_const_bool(E, V) :- compound(E), ( cpp_has_call(E) -> true ; cpp_reads_member(E) -> true ; cpp_reads_place(E) -> true ; cpp_has_float_cmp(E) -> true ; cpp_has_float_truth(E) ), catch(cpp_const_value(E, K), _, fail), !, ( K = bool(V0) -> V = V0 ; integer(K), K =\= 0 -> V = true ; K = big(_) -> V = true ; V = false ).   % A CONSTEXPR CALL decides it too, through the evaluator (0.112): libc++ 18's `if constexpr (__format::__use_packed_format_arg_store(sizeof...(_Args)))' kept both branches, and the other one named a member the store does not have
 %% ... AND ONE INSIDE THE CONDITION (0.197): cpp_const_value/2 folds each call where it sits; libc++ 21's pair writes `explicit(!_CheckArgs::template __is_implicit<_U1 const &, _U2 const &>())', and `!f()' was no constant, so the converting constructor was never explicit
 %% ... AND A MEMBER OF A CONSTANT OBJECT, with no call (0.257): `static_assert(q.a + q.b == 7)' over `constexpr Q q{3, 4}' -- the evaluator
 %% folds it (cpp_const_fold/2 of a member), but it was asked only where the condition held a call, so the assertion passed unasked,
 %% and was refused once a condition that does not fold was (cpp_static_assert/4)
 cpp_reads_member(member(_, F)) :- atom(F), !.
 cpp_reads_member(T) :- compound(T), T =.. [_|As], member(A, As), cpp_reads_member(A), !.
+%% ... AND A PLACE THAT AN INDEX, A `*' OR AN ARROW NAMES (1.6.196): `static_assert(arr[1] == 'b')' over `constexpr char arr[] = "abc";' was no constant
+cpp_reads_place(E) :- compound(E), ( cpp_const_ptrs(E) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E =.. [_|As], member(A, As), cpp_reads_place(A) ), !.
 %% a plain struct or union (no registered class) value that an lvalue names: the type of `std::move(x)'s cast, `S &&'
 cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
 cpp_scalar_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !.   % an lvalue of arithmetic, enumeration or pointer type (0.201)
@@ -215,12 +217,12 @@ cpp_dbg_op_spell(W, S) :- atom_concat('operator_', W, S).
 %% name is used. A type is spelled as written; a template's bound argument as clang prints a canonical type, through its
 %% namespaces (an inline one left out) and with its class template's defaulted arguments left out.
 cpp_with_fsig(S, Goal) :- ( nb_current('$cpp_fsig', S0) -> true ; S0 = none ), ( nb_current('$cpp_dflt_site', D0) -> true ; D0 = none ),
-    cpp_lconsts_now(LC0),
+    cpp_lconsts_now(LC0), ( nb_current('$cpp_slk_n', SK0) -> true ; SK0 = [] ), nb_setval('$cpp_slk_n', []),   % the walk's static locals, counted from its first (cpp_static_id/4)
     nb_setval('$cpp_fsig', S), nb_setval('$cpp_dflt_site', none),                   % a body's own calls are their own places
-    ( catch(Goal, E, ( cpp_fsig_back(S0, D0, LC0), throw(E) )) -> cpp_fsig_back(S0, D0, LC0)
-    ; cpp_fsig_back(S0, D0, LC0), fail ).
+    ( catch(Goal, E, ( cpp_fsig_back(S0, D0, LC0, SK0), throw(E) )) -> cpp_fsig_back(S0, D0, LC0, SK0)
+    ; cpp_fsig_back(S0, D0, LC0, SK0), fail ).
 %% ... and its local constants are its own (0.195, cpp_lconst_push/1)
-cpp_fsig_back(S0, D0, LC0) :- nb_setval('$cpp_fsig', S0), nb_setval('$cpp_dflt_site', D0), nb_setval('$cpp_lconsts', LC0).
+cpp_fsig_back(S0, D0, LC0, SK0) :- nb_setval('$cpp_fsig', S0), nb_setval('$cpp_dflt_site', D0), nb_setval('$cpp_lconsts', LC0), nb_setval('$cpp_slk_n', SK0).
 %% an instance's road names the description its body is walked under, `inst(Name, Sig)': its pattern's, with its arguments
 cpp_fsig_own(Name, Default, Sig) :- ( nb_current('$cpp_fsig', inst(N0, S)), N0 == Name -> Sig = S ; Sig = Default ).
 cpp_fsig_now(S) :- ( nb_current('$cpp_fsig', S0) -> cpp_fsig_unwrap(S0, S) ; S = none ).

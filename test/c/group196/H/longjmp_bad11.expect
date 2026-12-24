@@ -1,0 +1,1 @@
+longjmp_bad11.c:5: error: plain pointer not consumed: 'p' in assign(=,id(p),call(id(malloc),[int(4)])) (function main)

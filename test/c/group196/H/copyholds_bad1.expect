@@ -1,0 +1,1 @@
+copyholds_bad1.cpp:4: error: a borrow leaves the function: 'x' in id(c) (function make)

@@ -1,0 +1,1 @@
+viewflow_bad2.c:5: error: a borrow stored where it cannot be followed: 'b' in call(id(put),[id(to),id(b)]) (function bad)

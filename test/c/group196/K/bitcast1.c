@@ -1,0 +1,2 @@
+struct S { int a, b; }; typedef struct { long l; } L; int g; float ff[2] = { 1, 2 };
+int main(void) { struct S s = { 1, 2 }; L l = __builtin_bit_cast(L, s); int a = __builtin_bit_cast(float, 3); int b = __builtin_bit_cast(int, g++); long c = __builtin_bit_cast(long, ff); int *p = &g; long d = __builtin_bit_cast(long, p); __builtin_printf("%ld %d %d %ld %d\n", l.l, a, b, c, (int *)d == p); return 0; }
