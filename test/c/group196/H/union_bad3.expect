@@ -1,0 +1,1 @@
+union_bad3.c:5: error: use after free of 'v.p' in member(id(v),p) (function main)
