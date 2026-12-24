@@ -1119,6 +1119,30 @@ value, an index with an effect read once -- a form of the language's own, which 
 `test/cpp/run/ccllibnullptr.cpp` hold them; 19 copies of the reader and of the modules broken on purpose are each
 caught.
 
+### 1, what 1.6.214 took away of the limits
+
+- THE LIMITS THAT THE MODULES' SECTIONS ABOVE NAME ARE THOSE OF THEIR STEPS; 1.6.214 took these away, and `RULES.md`'s
+  ccllib section says what holds now. A value that has no name -- `a + b + c`, `stoi(to_string(42))`, `contains(s,
+  word())`, `mk(2);` -- is a temporary of its full expression. A value of another type is made an instance at an
+  argument, a return, a member and a literal's element, as at a declaration: `push(v, "abc")` over a `vector<string>`.
+  A braced list over an instance makes the object of its values, `vector<int> v = {1, 2, 3}`, and in cicilang++
+  `string t("abc", 2)` and `vector<int>{1, 2}` too. An instance stands at file scope and in a static local with a
+  value.
+- THE NUMBERS: an operand's own word first, the promoted type's next, then the one function that a conversion finds:
+  `b - 1L`, `o == 5` over an `optional<double>`.
+- THE MODULES: `*o` and `o->m` of an optional; `set`, `reset` and `flip` of a bitset give the set, `~b[i]` the other
+  bit, and `set_text` a set of a part of a text; a span of a fixed extent, `as_bytes`; `visit` of several variants,
+  `in_place_index`, `variant_alternative` and `tuple_element`; `unique_ptr<int[]>`, `unique_ptr<FILE, fclose>` and
+  `get_deleter`; `extract` and an insert with a hint of the trees and the tables; strings and views of the five
+  character types; `rbegin` and `rend` of every container that has an order (`reverse_iterator.pl`).
+- IN CICILANG++: `auto v = mk();`, a class's members and their initializers, a range-based `for`, `<=>`, `new` and
+  `delete` of an instance, a lambda for `visit`, the program's own `operator==` before the macro's, and a function
+  template, a class template and an alias template over an instance's type; a class that derives from one that holds an
+  instance's object.
+- THE FACTS THAT A MODULE MAY PUT BESIDE ITS TYPE MACRO, with `view_`, `pointer_`, `place_`, `maker_` and `item_bit_`:
+  `made_<macro>`, the fields are the macro's own, so that a braced list makes the object; `alias_<macro>`, the macro
+  names a type that is there and makes no instance.
+
 ### The parts of phase 1
 
 - 1a. Containers and strings: `vector`, `array`, `deque`, `list`, `forward_list`, `map`, `set`, `multimap`,
