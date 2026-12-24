@@ -6960,9 +6960,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   still; `take(S(a))` over a struct with an own pointer and a destructor, and a copy of `struct P { vector<int> vs[2];
   };`, were built as copies of the bytes and ended in a double free. A STRUCT OF C THAT HOLDS ONE IS MOVED WHOLE, in C++
   too, as an instance's own object is: it has neither a member function nor a constructor. The safe part takes the
-  assignment as a call that may replace what the object owns, its other members assigned as a struct's
-  (`ck_cloned_members/2`), and trusts the move's body (`ck_trusted_fn/1`). `test/c/group196/H/classcopy1.cpp` to
-  `classcopy10.cpp`; refused, `classcopy_bad1.cpp` to `classcopy_bad3.cpp`. (1.6.214)
+  copy and the assignment as calls that may replace what the object owns, its other members assigned as a struct's
+  (`ck_cloned_members/2`), and trusts the implicit members' bodies (`ck_trusted_fn/1`).
+  `test/c/group196/H/classcopy1.cpp` to `classcopy11.cpp`; refused, `classcopy_bad1.cpp` to `classcopy_bad5.cpp`.
+  (1.6.214)
 - **A LIST OR MAP LITERAL** (0.263; `CCLLIB.md`'s phase 0.6, the owner's decision: "a literal gives its types before a
   `;`", and "Use : in map literal type section"): in C, `[int; 5, 3, 9]`, `[int:double; 5: 1.25, 3: 2.5]`, and with no
   types `[1, 2.5]` and `[5: 1.25]`, a trailing comma taken; `[` begins a primary, read as `list_lit(L, Types, Items)`
@@ -10017,7 +10018,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   move of 0.197, where clang runs no constructor: `S make() { S s(3); s.v = 4; return s; }` printed `move 4` and a second
   destructor. Two locals that two returns name keep the implicit move, as clang does. `nrvo.cpp`.
 - A CLASS WHOSE DESTRUCTOR ALONE IS WRITTEN IS RETURNED BY ITS IMPLICIT COPY (1.6.214; [class.copy.ctor]/6;
-  `cpp_stmt_`'s `return`): `T two(int k) { T b(k); if (k == 5) { T c(9); return c; } return b; }` names two objects, so
+  `cpp_copies_made/2`): `T two(int k) { T b(k); if (k == 5) { T c(9); return c; } return b; }` names two objects, so
   neither is the result object, and was `not lowered yet: return_of_a_class_with_destructor`.
   `test/c/group196/H/retcopy1.cpp`. AND AN OBJECT OF THE CLASS IS NO MISFIT OF ITS CONSTRUCTORS' PARAMETERS (1.6.214;
   [over.best.ics]/4, `cpp_plain_ctors_misfit/2`): `Q b = a;` over `struct Q { P p; Q(const P &x); ~Q(); };`, P a class
