@@ -1162,9 +1162,13 @@ cpp_first_base_call(L, C, B, Inits, FirstCall) :-
     ( memberchk(init(B, BArgs), Inits) -> true ; cpp_alias_base_init(C, B, Inits, BArgs) -> true ; BArgs = [] ),   % the base named through an ALIAS: `using __base = __optional_iterator_base<_Tp>; ... : __base(in_place, ...)' -- dropped, the base was default-constructed and the optional never engaged
     ( cpp_class_base_place(C, B, BPl0), cpp_base_agg(L, B, deref(BPl0), BArgs, Inits, FirstCall) -> true
     ; cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace|BArgs1], CArgs), FirstCall = [expr(L, call(id(BName), CArgs))]
+    ; cpp_base_born(B, BArgs) -> cpp_class_base_place(C, B, BPl1), ( BPl1 = addr(BP) -> true ; BP = deref(BPl1) ), cpp_zero_fill(base([], [typedef(B)]), BP, L, FirstCall, [])
     ; BArgs == [], \+ cpp_no_default_ctor(B) -> FirstCall = []
     ; BArgs == [], cpp_abstract_vbase(C, B) -> FirstCall = []   % AN ABSTRACT CLASS'S COMPLETE CONSTRUCTOR NEVER RUNS ([class.abstract]/3; 1.6.62): its virtual base is the derived object's to build
     ; cpp_refuse(L, base_constructor(B)) ).
+%% A BASE THAT NO CONSTRUCTOR MAKES AND THAT HOLDS AN INSTANCE'S OBJECT IS BORN ZERO, as such a member is (0.297; 1.6.214): `struct d : b {
+%% int k; d() { k = 1; } };' over `struct b { vector<int> v; };' left its garbage
+cpp_base_born(B, BArgs) :- BArgs == [], \+ nb_current('$cpp_memberwise', yes), ccl_holds_instance(base([], [typedef(B)])), \+ cpp_no_default_ctor(B).
 %% THE VIRTUAL BASES IN THE ORDER THE STANDARD BUILDS THEM, the class's virtual first base among them (0.175): a nearly empty primary
 %% written after another virtual base -- `XJ2 : virtual K, virtual I' -- is built after K and destroyed before it, though it lies first
 cpp_vb_build_all(C, B, Vs) :- findall(V, '$cpp_vb_holder'(C, V), Hs0), ( '$cpp_vbase'(C), B \== none -> Hs = [B|Hs0] ; Hs = Hs0 ),
@@ -1239,6 +1243,7 @@ cpp_extra_inits_([B-Slot|BSs], L, C, Inits, Ss) :-
     ( '$cpp_nv_base'(C, B), \+ cpp_nv_body(C) -> cpp_sec_store(L, C, Slot, St) ; St = [] ),   % a diamond's later path: this class's table for it first, so its base-variant constructor reaches the shared base -- in the base variant the complete object's, stored already (0.163)
     (   cpp_base_agg(L, B, arrow(this, Slot), BArgs, Inits, As) -> append(St, As, St1), append(St1, Ss1, Ss)
     ;   cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_vtt_pass(C, B, BName, [addr(arrow(this, Slot))|BArgs1], CArgs), append(St, [expr(L, call(id(BName), CArgs))|Ss1], Ss)
+    ;   cpp_base_born(B, BArgs) -> cpp_zero_fill(base([], [typedef(B)]), arrow(this, Slot), L, Zs, Ss1), append(St, Zs, Ss)
     ;   BArgs == [], \+ cpp_no_default_ctor(B) -> append(St, Ss1, Ss)
     ;   cpp_refuse(L, base_constructor(B)) ),
     cpp_extra_inits_(BSs, L, C, Inits, Ss1).

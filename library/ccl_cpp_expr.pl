@@ -1519,6 +1519,10 @@ cpp_hops(move(X), Hs, move(B)) :- !, cpp_hops(X, Hs, B).
 cpp_hops(X, [H|Hs], B) :- cpp_hops(member(X, H), Hs, B).
 cpp_access(P, N, [], arrow(P, N)) :- !.
 cpp_access(P, N, Hops, member(B, N)) :- cpp_hops(deref(P), Hops, B).
+%% AN ALLOCATION FUNCTION CALLED BY ITS BARE NAME (1.6.214; [over.oper.general]/5, [basic.stc.dynamic.allocation]): `operator new(64)' and `operator
+%% delete(p)' are the class's own where the class of the body has one, else the global one, as `::operator new(64)' is; each was an internal
+%% error, `type_error(atomic, operator(new))'
+cpp_call(Ctx, id(operator(O)), As, E) :- atom(O), memberchk(O, [new, 'new[]', delete, 'delete[]']), !, ( nb_current('$cpp_class_ctx', C), atom(C), catch(cpp_alloc_owner(C, O, _), _, fail) -> P = [C] ; P = [global] ), cpp_call(Ctx, scoped(P, operator(O)), As, E).
 %% calls: a method through its object, a method of this, a constructor as a temporary, a free function with its defaults
 %% `abs(u)' OF AN UNSIGNED OVER libc++'S <stdlib.h> IS AMBIGUOUS ([over.best.ics], five conversions of one rank; 1.6.196): the C library's
 %% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program
@@ -3480,6 +3484,9 @@ cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), 
 cpp_new(Spec, T, As, E) :- \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), cpp_paren_aggregate(T, As), !, cpp_new_line(NL),
     findall(item([], A), member(A, As), Items), ccl_gensym('$new', P), PT = ptr([], T), ccl_declare(P, PT),
     cpp_init_place(T, deref(id(P)), Pl), cpp_new_block(Spec, T, garbage, P, [expr(NL, assign('=', Pl, compound_lit(T, init(Items))))], E).
+%% ... A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED BESIDE OTHERS AND HAS NOTHING TO DO (1.6.214; [dcl.init.general]/9): `new S()', `new S{}' and `new
+%% (p) S{}' of `struct S { int k; S() = default; S(int); };' were `no matching constructor', and `S s{};' left what the stack held
+cpp_new(Spec, T, [], E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_trivial_default(C), !, cpp_new_zeroed(Spec, T, E).
 cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, ( As == [], cpp_value_zeroes(C) -> M = zeroed ; M = garbage ), cpp_new_ctor(Spec, M, T, C, As, E).
 cpp_new(Spec, T, [], E) :- !, cpp_new_zeroed(Spec, T, E).
 cpp_new(Spec, T, [V], E) :- cpp_class_of_type(T, C), cpp_dtor(C, _), ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; cpp_class_of_type_of(V, C), cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % a prvalue of a class with a destructor and no constructor is the object too (1.6.196)
@@ -3500,7 +3507,7 @@ cpp_new_nested(T) :- catch(cpp_type(T, T1), _, fail), T1 = base(_, [S]), compoun
 %% user-provided zeroed BEFORE that constructor runs. `new T' alone, the reader's `new_default(T)', default-initializes: the
 %% constructor, or the block's bytes as they are. Both were malloc's bytes: `new int()' over reused memory was garbage, as was the
 %% member of `new R()' that R's implicit constructor leaves alone.
-cpp_new_default(Spec, T, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), !, cpp_new_ctor(Spec, garbage, T, C, [], E).
+cpp_new_default(Spec, T, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_trivial_default(C), !, cpp_new_ctor(Spec, garbage, T, C, [], E).
 cpp_new_default(Spec, T, E) :- ccl_gensym('$new', P), cpp_new_block(Spec, T, garbage, P, [], E).
 cpp_new_ctor(Spec, _, T, C, [V], E) :- ccl_gensym('$new', P), ( cpp_born_elided(V, C, V1) -> S = expr(0, born(deref(id(P)), V1)) ; cpp_class_of_type_of(V, VC), VC == C, cpp_prvalue_in_place(V, deref(id(P)), S) ), !, cpp_new_block(Spec, T, garbage, P, [S], E).   % `new S(mk(6))', `new S(S(9))': the prvalue is the new object (1.6.196, cpp_born_value/2), where a copy constructor ran and the value's destructor
 cpp_new_ctor(Spec, Mode, T, C, As00, E) :- cpp_copy_init_conv(ctor(As00), T, C, As00, As), As \== As00, !, cpp_new_ctor(Spec, Mode, T, C, As, E).   % ... and what it gives is the object, elided (1.6.196)
@@ -3529,7 +3536,7 @@ cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, 
 cpp_new_at(_, [P], T, [V], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, born(deref(id(N)), V1)), expr(0, id(N))]))) :-   % ... nor over a call's prvalue of the class, which is the object (1.6.196, cpp_born_value/2)
     cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_born_elided(V, C, V1), !, ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT).
 cpp_new_at(Init, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-
-    cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_trivial_copy_init(C, As), !,
+    cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_trivial_copy_init(C, As), \+ ( As == [], cpp_trivial_default(C) ), !,
     length(As, K), ( cpp_ctor(C, As, CName) -> true ; cpp_refuse_noctor(C, As, K) ), cpp_fill_defaults(CName, As, As0), cpp_ref_args_of(CName, As0, As1), cpp_copies(call(id(CName), [id(N)|As1]), Call),   % ... and converted (1.6.113)   % the copy pass, as a temporary's constructor call has it (0.83): a converting constructor's argument
     ccl_gensym('$at', N), PT = ptr([], T),
     ( Init == value, As == [], cpp_value_zeroes(C) -> ( cpp_zero_not_null(T, deref(id(N)), Nl) -> Ns = [Nl] ; Ns = [] ), append([expr(0, call(id(memset), [id(N), int(0), sizeof_type(T)]))|Ns], [expr(0, Call), expr(0, id(N))], Ss) ; Ss = [expr(0, Call), expr(0, id(N))] ).   % `new (p) T()' zeroes a class whose default constructor is not user-provided (0.127); a pointer to a data member's zero is -1 (0.161)

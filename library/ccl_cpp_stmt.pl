@@ -1545,6 +1545,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
             (   I == init([]), cpp_value_zeroes(C)   % `T t{}' VALUE-INITIALIZES ([dcl.init.list]/3.5; 0.127): zeroed before a constructor that is not user-provided
             ->  Pieces = [declaration(L, Sto, B, [var(N, T, none)])|Zs], cpp_zero_stmts(L, T, id(N), Zs, [expr(L, Call)|P1])
             ;   Pieces = [declaration(L, Sto, B, [var(N, T, none)]), expr(L, Call)|P1] )
+        ;   I == init([]), cpp_trivial_default(C), cpp_value_zeroes(C) -> Pieces = [declaration(L, Sto, B, [var(N, T, none)])|Zs], cpp_zero_stmts(L, T, id(N), Zs, P1)   % `S s{};' of a defaulted default constructor beside others: its bytes zero (1.6.214)
         ;   Args == [], cpp_trivial_default(C) -> Pieces = [declaration(L, Sto, B, [var(N, T, none)])|P1]        % nothing to construct
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_no_init_ctor(L, I, T, C, Args, NA) )

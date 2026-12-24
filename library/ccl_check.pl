@@ -3625,7 +3625,11 @@ ck_ending_keys([K-S|Os], Frs, Ks) :-
     ;   Ks = [K|Ks1] ),
     ck_ending_keys(Os, Frs, Ks1).
 ck_run_defers([], St, St).
-ck_run_defers([B|Bs], St0, St) :- ck_stmt(B, St0, St1), ck_run_defers(Bs, St1, St).
+ck_run_defers([B|Bs], St0, St) :- ( nb_current('$ck_unwinding', yes), ck_nrvo_defer(B, D) -> true ; D = B ), ck_stmt(D, St0, St1), ck_run_defers(Bs, St1, St).
+%% THE NAMED RETURN VALUE'S DESTRUCTOR RUNS WHERE AN EXCEPTION LEAVES (1.6.214; [class.copy.elision]/1.1, cpp_nrvo_pieces/4): its defer asks the flag
+%% that the return alone sets, so on the unwinding road it frees the object. `bag r; r.add(x); return r;' over a class that holds an
+%% instance's object was `owner live where a call may throw, and no defer frees it'
+ck_nrvo_defer('$jumpless'(block([if(_, not(id(F)), D, none)])), '$jumpless'(D)) :- atom(F), sub_atom(F, 0, _, _, '$nrvo.').
 %% a return: every frame's defers run, innermost first, then no owner may be live
 ck_exit_all(St0, Form) :- ck_exit_frames(St0, Form).
 ck_exit_frames(dead, _) :- !.
