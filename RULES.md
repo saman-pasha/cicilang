@@ -4827,7 +4827,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   are -- an object's, a typedef's, a member's, an enumerator's, a tag's --, clang's error `'v' is unavailable: M` with
   its note, the build going on; a function that is unavailable itself may use what is, and a deprecated one may not.
   Each but a function's call built with no word, and that call ended the build. A PARAMETER'S `deprecated` AND
-  `unavailable` (`ccl_param_dep/2`) are its uses' in the body. In C++ a member's, an enumerator's, a typedef's and a
+  `unavailable` (`ccl_param_dep/2`) are its uses' in the body, and the `warn_unused_result` of a parameter that is a
+  pointer to a function is its call's, its text too (1.6.214, `wurparam1.c`). C'S DEPRECATED NAMES OF ONE STATEMENT
+  ARE SAID IN THE ORDER THAT THEY ARE WRITTEN (1.6.214, `dr_dep_runs/3`, `deporder1.c`): `old = new1;` says old's
+  first, where the lowering meets an assignment's right operand before its left one. In C++ a member's, an enumerator's, a typedef's and a
   class's are not said yet (Not done). `unavail1.c`, `unavail2.cpp`.
 - A VECTOR'S ATTRIBUTE AMONG THE SPECIFIERS IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's
   distributeTypeAttrs; `ccl_vec_specs/2`): `int __attribute__((vector_size(16))) *p` is a pointer to a vector and `int
@@ -12514,8 +12517,19 @@ is in `test/cpp/run/`.
   member function for call to 'm'` where it has more. A `const volatile` reference binds no rvalue either: `r(0)` of
   `void r(const volatile int &)` took the exact road and built. The exact road took an object of more qualifiers, the
   bare types alike, and the ranking took `f(int &)` before `f(long)` for a `const int` and `f(int *&)` before `f(long)`
-  for `f(0)`. A class of the argument is not asked: a derived class binds its base's reference, and a class converts by
-  its functions. A CLASS OF THE PARAMETER IS ASKED SINCE 1.6.56, ITS ARGUMENT NO CLASS (the first branch of
+  for `f(0)`. A CLASS OF THE ARGUMENT IS ASKED SINCE 1.6.214 ([dcl.init.ref]/5.1; the second and third clauses of
+  `cpp_lvalue_lref_kind/3`, `cpp_class_temp_arg/1`; the program's code alone): `f(cs)` of `void f(S &)` over a `const S
+  cs`, a member of a const object, `*this` of a const member function and a derived class's const object; a class's
+  prvalue, `f(mks())`, `f(S(1))` and `f(Ag{1, 2})`; and an object of another class that neither derives from S nor has
+  a conversion function to an lvalue reference. Each built, and the function wrote through the const object, into the
+  temporary or into the other object's bytes. A CONSTRUCTOR'S ARGUMENTS ARE ASKED AS A FUNCTION'S
+  (`cpp_plain_ctors_misfit/2` over `cpp_int_ptr_misfit/2`): `K k(cs)` of `K(S &)`, `K g(3)` of `K(int &)`, in
+  parentheses, in braces, in a new-expression and in each cast, built. Each candidate's note says why, `1st argument
+  ('const S') would lose const qualifier`, `expects an lvalue for 1st argument`, `no known conversion from 'U' to 'S &'
+  for 1st argument` (`cpp_rc_lref_text/6`), a constructor's in each form that a construction is written
+  (`cpp_rc_made/3`). A PRVALUE OF A DERIVED CLASS takes its base's `&&` before its `const &` ([over.ics.rank]/3.2.3),
+  where it took the const one, with no word. `test/c/group196/C/clsref1.cpp` to `clsref8.cpp`. A CLASS OF THE PARAMETER IS
+  ASKED SINCE 1.6.56, ITS ARGUMENT NO CLASS (the first branch of
   `cpp_lvalue_lref_kind/3`): an lvalue of a scalar, a pointer or an enumeration is no object of the class, and the
   class's constructors make a temporary, which a non-const lvalue reference does not bind -- `f(x)` of `void f(S &)`
   over an `int x` built and wrote the int's bytes as an S; clang++'s `no matching function for call to 'f'`, and a
@@ -12801,7 +12815,18 @@ is in `test/cpp/run/`.
   operand of `&&` and `||` are clang++'s `value of type 'S' is not contextually convertible to 'bool'`, where the
   condition reached LLVM's parser (`icmp ne %struct.S`); `!s` has the unary operator's words, and `s && 1` calls a free
   `operator&&` of the program that takes the two operands. A class's operand takes its `operator bool`, and a library's
-  body keeps its road. The driver gate's nine bodies. (1.6.22)
+  body keeps its road. The driver gate's nine bodies. A CLASS WITH CONSTRUCTORS TOO (1.6.214; `cpp_no_bool/3`,
+  `cpp_conv_any/2`): `if (v)` over one that converts to nothing, `while (s)` over a std::string, `v ? 1 : 2`, `!v` and
+  `bool b = v;` built, the object's bytes the truth value; the words are the plain struct's, and of a class that
+  converts to another class alone `no viable conversion from 'std::string' (aka 'basic_string<char>') to 'bool'`. AND A
+  CONVERSION FUNCTION TO ANOTHER SCALAR IS THE TRUTH VALUE ([conv]/4; `cpp_scalar_conv_result/2` in `cpp_to_bool/2`):
+  `if (i)` over `operator int()`, `!p` over `operator int *()`, an enumeration's, a reference's and a conversion
+  template's, one that is not explicit, and `bool b = p;` -- valid programs that LLVM's parser refused, `icmp ne
+  %struct.I`, or `cannot convert 'Pt' to 'bool'`. A class's unary operator, step, subscript and compound assignment that
+  no operator takes, `-v`, `v++`, `*v`, `v[1]`, `v += 1` and `v = q`, have clang++'s words (`cpp_class_lone_words/4`,
+  `cpp_assign_apart/2`), which were `not lowered yet: no_operator(-)`; a class's value that converts to nothing for a
+  scalar has the note of each conversion function (`ir_conv_cands/3`), and `operator N *` gives no `int *`.
+  `test/c/group196/C/clsbool1.cpp`, `clsbool2.cpp`, `clsops1.cpp`, `convnote1.cpp`. (1.6.22, 1.6.214)
 - A SCALAR PRVALUE HAS NO ADDRESS AND IS NO PLACE IN C++ (1.6.22; [expr.unary.op]/3, [expr.ass]/1, [expr.pre.incr]/1;
   `cpp_scalar_prvalue_call/2`, `cpp_assignable/1`): `&h()`, `h() = 4`, `h() += 1` and a step of `h()` over `int h()` are
   refused in clang++'s words at the statement's line, `cannot take the address of an rvalue of type 'int'` and
@@ -20441,6 +20466,13 @@ in the first topic (The ccllib gate).
   driver gate's sixteen bodies and ten more, each against clang 23, and the ccllib gate's seven C refusals, whose C++
   words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225, 227, 232. (0.286, 0.288, 0.291, 1.6.26,
   1.6.59, 1.6.61, 1.6.66)
+- C++: THE LIBRARY'S CLASS BY ITS OWN TYPEDEF (1.6.214; [string.syn], [iosfwd.syn]; `ir_std_sugar/3` in `ir_type_aka/2`):
+  the desugaring takes `std::string` for its instance, and a value's type was `'std::basic_string<char>'` where clang++
+  says `'std::string' (aka 'basic_string<char>')`; the `basic_` class of a char, a wide or a Unicode character goes by
+  the typedef that the standard gives it -- the strings, the views, the streams and their buffers, regex --, in a
+  template's argument too, `'std::vector<std::string>' (aka 'std::vector<basic_string<char>>')`, but in a program that
+  writes the template's own name; `no member named 'foo' in 'std::string'` has no aka. An alias of the program's own,
+  `using Str = std::string;`, is lost in the instance. `test/c/group196/C/stdsugar1.cpp`. (1.6.214)
 - AN UNNAMED RECORD BY ITS TYPEDEF (1.6.157; [dcl.typedef]/9, C17 6.7.8; clang's TypePrinter): a typedef of the record itself
   gives it its name, `typedef struct { int b; } NP;` -- `&n` of an `NP n` is `'NP *'`, its type the record's, the typedef resolved
   away (`ck_anon_typedef/3` in `ck_c_spec_text/2`); a typedef of a qualified one does not, and clang names the record by its key's
@@ -27876,14 +27908,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct redeclares 'a'`) is not
   said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a deprecated class template's instance that a
   template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a static
-  data member; a library's `deprecated` says none in C++; a value thrown away in a template whose type depends on no parameter is said at
-  each instance and not at the template's own definition; a deprecated function's use in a template that depends on
+  data member; a library's `deprecated` says none in C++; a value thrown away in a generic lambda whose type depends on no parameter is
+  said at each call and not at the lambda's own definition; a deprecated function's use in a template that depends on
   no parameter is said once, at its line (1.6.214, `ir_inst_indep/1`), and one that depends at each instance; `static_cast<E>(3);` of a nodiscard class with a destructor is clang++'s
-  `expression result unused`; C's `warn_unused_result` on a parameter that is a pointer to a function says none at its
-  call, and a deprecated name on the left of an assignment is said after the names on its right. `volatile` alone on a
+  `expression result unused`. `volatile` alone on a
   tag's declaration in an own header is not said there. A memory function's size says no `-Wstrlcpy-strlcat-size`; a
-  word that names `std::string` says `'std::basic_string<char>'` where clang++ says `'std::string' (aka
-  'basic_string<char>')`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture. Clang's
+  word that names the program's alias of `std::string` says `'std::string'`; a library class's candidates have no note,
+  `string:1130: note: candidate function`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture. Clang's
   default warnings that have no rule here: `-Wvisibility` of a block's own prototype, of one in an expression's type,
   `(int (*)(struct S *))p`, and of an enumeration of no name in a parameter list, and `-Wknr-promoted-parameter` of a
   definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).

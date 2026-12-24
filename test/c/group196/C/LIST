@@ -322,3 +322,6 @@ clsbool|w|clsbool2.cpp
 clsops|w|clsops1.cpp
 stdsugar|w|stdsugar1.cpp
 convnote|w|convnote1.cpp
+cppdep|w|depline1.cpp
+deporder|w|deporder1.c
+wurparam|w|wurparam1.c

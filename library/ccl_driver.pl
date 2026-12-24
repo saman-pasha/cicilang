@@ -3473,8 +3473,15 @@ dr_dt_held(Ts, Ids, w(deprecated(Sh, _, _, _), _, _)) :- dr_dt_bare(Sh, N), memb
 dr_dt_past([], _, _, _, Ks, Ks).
 dr_dt_past([W|Ws], Ts, Ids, J, Ks0, Ks) :- W = w(deprecated(Sh, _, _, _), _, _), dr_dt_bare(Sh, N), ( memberchk(I0-N, Ids), dr_dt_ends(Ts, 1, I0, 0, E) -> I is E * 10 - J ; I = J ), J1 is max(1, J - 1), dr_dt_past(Ws, Ts, Ids, J1, [I-W|Ks0], Ks).
 dr_dt_ends([T|Ts], I, I0, D, E) :- I1 is I + 1, ( I =< I0 -> dr_dt_ends(Ts, I1, I0, D, E) ; D =< 0, T = tok(p, P, _), memberchk(P, [',', ';', '{']) -> E = I ; T = tok(p, P1, _), memberchk(P1, ['(', '[', '{']) -> D1 is D + 1, dr_dt_ends(Ts, I1, I0, D1, E) ; T = tok(p, P2, _), memberchk(P2, [')', ']', '}']) -> D1 is D - 1, dr_dt_ends(Ts, I1, I0, D1, E) ; dr_dt_ends(Ts, I1, I0, D, E) ).
-dr_deprecated_place(F, Ws0, Ws) :- member(w(W0, _, _), Ws0), ( W0 = deprecated(_, _, _) ; W0 = fold_lead(_, W1), nonvar(W1), W1 = deprecated(_, _, _) ; W0 = fold_now(W1, _), nonvar(W1), W1 = deprecated(_, _, _) ), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs), reverse(Rs, Ws).
+dr_deprecated_place(F, Ws0, Ws) :- member(w(W0, _, _), Ws0), ( W0 = deprecated(_, _, _) ; W0 = fold_lead(_, W1), nonvar(W1), W1 = deprecated(_, _, _) ; W0 = fold_now(W1, _), nonvar(W1), W1 = deprecated(_, _, _) ), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs1), ( ccl_lang(c), nb_current('$dr_dep_pos', Ps0) -> reverse(Ps0, Ps), dr_dep_runs(Rs1, Ps, Rs) ; Rs = Rs1 ), reverse(Rs, Ws).
 dr_deprecated_place(_, Ws0, Ws) :- ( memberchk(w(dep_other(_), _, _), Ws0) -> findall(W, ( member(W, Ws0), W \= w(dep_other(_), _, _) ), Ws) ; Ws = Ws0 ).
+%% ... C'S NAMES OF ONE STATEMENT IN THE ORDER THAT THEY ARE WRITTEN (1.6.214): clang says each where it parses the name, `old = new1;' old's first, and the lowering
+%% meets an assignment's right operand before its left one, `*p = q' and `a[i] = f(j)' too
+dr_dep_runs([], _, []).
+dr_dep_runs([W|Ws], Ps0, Out) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St, I), Ps0, Ps1), !, dr_dep_run(Ws, St, Ps1, Ps2, Ks, Rest), keysort([I-W|Ks], Ks1), findall(X, member(_-X, Ks1), Xs), dr_dep_runs(Rest, Ps2, Out1), append(Xs, Out1, Out).
+dr_dep_runs([W|Ws], Ps, [W|Out]) :- dr_dep_runs(Ws, Ps, Out).
+dr_dep_run([W|Ws], St, Ps0, Ps, [I-W|Ks], Rest) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St1, I), Ps0, Ps1), St1 == St, !, dr_dep_run(Ws, St, Ps1, Ps, Ks, Rest).
+dr_dep_run(Ws, _, Ps, Ps, [], Ws).
 dr_deprecated_place_([], _, _, []).
 dr_deprecated_place_([w(dep_other(N), P, L)|Ws0], F, Seen, Out) :- !, ( P == none -> FW = F ; FW = P ), dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out).
 dr_deprecated_place_([w(deprecated(N0, _, _), P, L)|Ws0], F, Seen, Out) :- ccl_lang(cpp), ( N0 = cpp(_, N) -> true ; N = N0 ), dr_dep_unwritten(N, P, F, L), !, dr_deprecated_place_(Ws0, F, Seen, Out).
