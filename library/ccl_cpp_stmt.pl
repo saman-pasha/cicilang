@@ -2343,7 +2343,6 @@ cpp_init_convs(_, I, I).
 %% that clang++ builds
 cpp_sliced(T, V, V1) :- cpp_class_of_type(T, TC), nonvar(V), ( V = move(X) -> Mv = yes ; X = V, Mv = no ), cpp_class_of_type_of(X, C), C \== TC, cpp_class_fits(C, TC),
     cpp_base_sub(C, TC, X, Sub), ( Mv == yes, \+ Sub = ccast(_, _, _) -> V1 = move(Sub) ; V1 = Sub ).
-cpp_sliced(_, E, E).
 %% THE ITEMS OF A LIST THAT ELIDES BRACES, EACH AT ITS MEMBER OR ELEMENT (1.6.196; [dcl.init.aggr]/14 to 16; ccl_elide_record/4, ccl_arr_elide/3): over `struct
 %% V { Dir d[2]; int n; }', `V b = {l, 1, 2};' and `V a[2] = {l, r, 3, 1, 2, 3};' built, an int for a Dir, since such a list was asked nothing; and
 %% the written list goes with it, its items at their new places. A list that holds an array's own value is left as it is
