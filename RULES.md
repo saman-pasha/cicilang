@@ -2924,6 +2924,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A HEADER GIVEN AS THE INPUT IS CHECKED AND PREPROCESSED (1.6.214; `dr_header_ext/1`): `-fsyntax-only x.h`, `-E`, `-MM` and
   `-ast-dump` read it as a file of the command's language, clang's c-header, with no `#pragma once in main file`; it was
   `unknown kind of file`. A build of one is a precompiled header, refused by name. Fixture topic `hdrin`. (1.6.214)
+- FREEBSD, AND NetBSD ON x86-64, ARE TARGETS (1.6.214; `dr_bsd/4`, `ccl_target_settings/3`): `--target=x86_64-unknown-freebsd14` and `aarch64-unknown-freebsd14.1` build
+  the code of a Linux target with no PIE by default, under their own triple, and predefine clang's macros of the system -- `__FreeBSD__` with the triple's
+  version, 8 with none, `__FreeBSD_cc_version`, a signed wint_t, no `__linux__` and no C++ `_GNU_SOURCE` --; their headers are the sysroot's `/usr/include` and no
+  multiarch directory. They were refused by name. NetBSD on aarch64, OpenBSD, whose int64_t is a long long, mingw and riscv64 are still. Fixture topic `bsd`.
+  (1.6.214)
 - A TRIPLE THAT CLANG KNOWS AND THIS COMPILER DOES NOT BUILD FOR IS REFUSED BY NAME (1.6.214; `dr_arch_not_done/1`): `not
   lowered yet: the target 'riscv64-linux-gnu''`. `aarch64_be-linux-gnu` and `arm64_32-apple-watchos` passed by their first
   letters and built a little-endian program of 64-bit pointers with no word. Fixture topic `fwords`. (1.6.214)
@@ -26755,15 +26760,21 @@ in the first topic (The ccllib gate).
 - A UNIT WITH AN ERROR SAYS THE WORDS THAT WAIT TOO (1.6.214; `wx_timed_back/0`, `wx_lam_place/0`): a lambda's words stand at a mark among the function's until
   the unit's end, and one that an error stopped printed the mark, `atomic_list_concat/3: Type error`; the words that wait for their line were lost with
   the function that the error dropped. Fixture topic `wcxxsh`. (1.6.214)
-- THE IMPLICIT CONVERSIONS OF C, -Wconversion AND -Wdouble-promotion (1.6.214; library/ccl_wextra.pl, `wx_cv_stmt/1`; clang's AnalyzeImplicitConversions,
+- THE IMPLICIT CONVERSIONS, -Wconversion AND -Wdouble-promotion (1.6.214; library/ccl_wextra.pl, `wx_cv_at/1`, `wx_cv_stmt/1`; clang's AnalyzeImplicitConversions,
   CheckImplicitConversion and GetExprRange): each full expression is walked as clang's worklist walks it -- a node's conversion to the type of its place
   first, then its operands, the last one first --, the places being an initializer and its lists' items, an assignment, a parameter, a result and an
   operand of the usual conversions. A conversion is judged by the range of the VALUE, a width and whether it may be negative (`wx_cr/3`), so that
   `c = i & 0x7f`, `uc = uc >> 1` and `c = c + c` say none and `c = i` `implicit conversion loses integer precision: 'int' to 'char'`; a 64-bit value
   for 32 bits is -Wshorten-64-to-32's and is held to the function's end. A conditional's arms are judged each at its place (`operand of ? changes
   signedness`), a comparison of mixed signs keeps its operands out, since -Wsign-compare's word is of them, and a constant's words are the lowering's as
-  before. The type of a usual conversion keeps the typedef of the operand that has it, and sizeof's is clang's `'__size_t'`. Fixture topic `wconv`.
-  (1.6.214)
+  before. The type of a usual conversion keeps the typedef of the operand that has it, and sizeof's is clang's `'__size_t'`. IN C++ the same walk goes over the
+  desugared function: a condition and an operand of `!`, `&&` and `||` convert to bool, an enumeration's range is its values', an initializer's
+  type keeps its const, and a template says the conversions of its own text and each instance those of its types. -Wzero-as-null-pointer-constant is C++'s
+  literal zero for a pointer, no more of them in a line than the line has zeros, since a default argument's stands elsewhere. Fixture topics `wconv`,
+  `wconvpp`, `wzero`. (1.6.214)
+- ... AND -Warray-parameter IN C AND -Wextra-semi (1.6.214; library/ccl_wextra.pl): an array parameter with another bound than the declaration before it gave,
+  a pointer none (`wx_ap/1`); and a `;` that ends nothing, in a class after a member function's definition or not, in a C struct and outside of a function, off
+  the file's tokens, a brace's kind by the tokens before it (`wx_xs/5`). Fixture topic `wmore`. (1.6.214)
 - CLANG'S BLOCKS (1.6.214; library/ccl_blocks.pl over the tree as it was read, before the desugaring and the check; Clang's Block Language Specification and
   Block Implementation Specification), under -fblocks and on Apple's targets, where `__has_feature(blocks)`, `__has_extension(blocks)` and `__BLOCKS__` say
   so (`ccl_blocks_on/0`; -fno-blocks turns them off, and a `^` with neither is clang's error). The reader takes `^(int x) { ... }`, `^{ ... }`, `^T(...) { ... }`,
@@ -29788,9 +29799,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT BLOCKS LEAVE (1.6.214, library(ccl_blocks)): in C++, a literal that names a member of its class or `this`, captures an object of a class, holds a
   lambda, stands in a template or whose result type only the classes give, each refused by name; an error of a `^` without -fblocks is said once a line;
   and the names of the helper functions are not clang's, which no other unit asks.
-- WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): in C -Warray-parameter and -Wunused-macros; in C++ -Wconversion's groups,
-  -Wdeprecated-copy, -Wextra-semi, -Wzero-as-null-pointer-constant, -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
-  program's own headers and in an explicit specialization, and -Wshadow-field; a captured name that `is not required to be captured for this use`; and the order
+- WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): -Wunused-macros; in C++
+  -Wdeprecated-copy, -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
+  program's own headers and in an explicit specialization, and -Wshadow-field; a type that the program writes with its
+  scope, `'std::size_t'`, and a library member's parameter by its class's typedef in -Wconversion's words, `'size_t'` here; a value converted for a reference; a captured name that `is not required to be captured for this use`; and the order
   of words of several kinds on one line.
 - WHAT THE MAC JOBS SHOWED AND 1.6.168 LEAVES (the run over 1.6.167, 50195993767; its log is the step's record. Of its
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's

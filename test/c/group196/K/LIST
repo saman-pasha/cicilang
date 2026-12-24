@@ -281,3 +281,17 @@ wconv|w|wconv5.c|-Wconversion
 wconv|w|wconv6.c|-Wconversion -Wdouble-promotion
 wconv|w|wconv6.c|-Wsign-conversion
 wconv|l|wconv7.c|-Wconversion -Wdouble-promotion
+wmore|w|warrparam1.c|-Warray-parameter
+wconvpp|w|wconvpp1.cpp|-Wconversion
+wconvpp|w|wconvpp2.cpp|-Wconversion
+wconvpp|w|wconvpp3.cpp|-Wconversion
+wconv|w|wconv8.c|-Wconversion
+wzero|w|wzero1.cpp|-Wzero-as-null-pointer-constant
+wmore|w|wsemi1.cpp|-Wextra-semi
+wmore|w|wsemi2.c|-Wextra-semi
+wconvpp|w|wconvpp4.cpp|-Wconversion
+wconvpp|w|wconvpp5.cpp|-Wconversion
+bsd|l|bsd1.c|--target=x86_64-unknown-freebsd14
+bsd|l|bsd1.c|--target=aarch64-unknown-freebsd14.1 -O2
+bsd|l|bsd2.c|--target=x86_64-unknown-netbsd10
+bsd|l|bsd3.cpp|--target=x86_64-unknown-freebsd14
