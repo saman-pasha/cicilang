@@ -157,7 +157,7 @@ cpp_born_value(E, C) :- nonvar(E), ( E = call(_, _), \+ E = call(id('__cxa_throw
 cpp_own_prvalue(E, C) :- nonvar(E), ( cpp_born_value(E, C) -> true ; E = stmt_expr(_), cpp_class_of_type_of(E, C1), C1 == C ).
 %% ... E taken out of the statement's temporaries, as the elision takes it: its temporary, `$tmp = f()', is the object's place (E1)
 cpp_born_elided(E, C, E1) :- ccl_global('$cpp_temps', Ts, none), ( cpp_temp_elide(E, E1), cpp_born_value(E1, C) -> true ; nb_setval('$cpp_temps', Ts), fail ).
-cpp_born_arm(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(_), cpp_class_of_type_of(E, C1), C1 == C, cpp_elidable_arm(E) ).
+cpp_born_arm(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(block(Is)), cpp_class_of_type_of(E, C1), C1 == C, ( Is = [declaration(0, none, _, [var(N, _, none)])|Is1], last(Is1, expr(_, id(N1))), N1 == N -> true ; cpp_elidable_arm(E) ) ).   % ... one that the elision has made already (1.6.214): `S e = {c ? Q{4} : mk(5), 6};' destroyed both
 cpp_dynamic_init(Cx, Sto, N, T0, C, init(Items)) :- cpp_own_item(Items, C), !, Items = [item(_, A)], cpp_dynamic_init(Cx, Sto, N, T0, C, ctor([A])).   % `N g{N{S{3}}};': the one item of the class itself is the object (1.6.196; [dcl.init.list]/3.2)
 cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
     ( I0 == none -> As = [] ; I0 = init(Items0), cpp_il_ctor_for(C, Items0, _) -> As = [I0] ; cpp_init_args(I0, As) ),   % a braced list for a class with an initializer_list constructor is ONE argument, the list (`std::vector<int> v = {1, 2, 3}')
@@ -1183,7 +1183,7 @@ cpp_unset_stmts([S|Ss], Ds, Us, L, C, Is) :-
         findall(P-K, ( member(P-K, Us), \+ ( memberchk(P-K, Pre), ( K = class(_) ; K = arr(class(_)) ) ), \+ ( Deep == yes, P == F ) ), Us1), cpp_unset_as(Vs, Ts, Us1, Hs, []), cpp_unset_say(Hs, L, C, Is, F, []),
         findall(P-K, ( member(P-K, Us1), P \== F, \+ memberchk(set(P), Hs) ), Us2)
     ;   S = eh_cleanup(_, _) -> Ds1 = Ds, Us2 = Us
-    ;   S = expr(_, call(id(_), [addr(_)|As])) -> Ds1 = Ds, cpp_unset_vs(As, Us, Hs, []), cpp_unset_say(Hs, L, C, Is, none, []), Us2 = Us   % a base's
+    ;   S = expr(_, call(id(_), [A0|As])), ( A0 = addr(_) ; A0 == id(this) ; A0 = cast(_, _) ) -> Ds1 = Ds, cpp_unset_vs(As, Us, Hs, []), cpp_unset_say(Hs, L, C, Is, none, []), Us2 = Us   % a base's, an empty and a virtual one among them (1.6.214)
     ;   Ds1 = Ds, Us2 = Us ),
     cpp_unset_stmts(Ss, Ds1, Us2, L, C, Is).
 cpp_unset_target(assign('=', P, V), F, D, [V], [val]) :- cpp_unset_root(P, F, D).
@@ -1267,7 +1267,7 @@ cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [i
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(Pre)|Body])) :- cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
       % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
-    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), cpp_il_inits(C, Inits2, Inits), cpp_inits_known(L, C, B, Inits), cpp_ctor_parts_check(L, C, B, Inits), cpp_ctor_uninit_warn(L, C, Inits),
+    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), cpp_il_inits(C, Inits2, Inits), cpp_inits_known(L, C, B, Inits), cpp_ctor_parts_check(L, C, B, Inits),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
     ->  cpp_vb_build_all(C, B, Vs), cpp_vb_calls_all(Vs, L, C, B, Inits, VCall),   % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
         cpp_vptr_store(L, C, VStore), append(VCall, VStore, VPre), append(VPre, Pre00, Pre)
@@ -1445,22 +1445,6 @@ cpp_ctor_parts_check(L, C, B, Inits) :-
         cpp_ctor_part_fault(C, B, Inits, W)
     ->  cpp_refuse(L, W)
     ;   true ).
-%% A FIELD READ IN A CONSTRUCTOR'S INITIALIZERS BEFORE ITS OWN (1.6.196; [class.base.init]/13; clang's DiagnoseUninitializedFields): `S() : b(1), a(b) {}'
-%% over `int a; int b;' initializes a first, `a(a)' reads itself, and a base's initializer reads a field of no value yet -- clang++'s `field 'b' is
-%% uninitialized when used here [-Wuninitialized]', at the constructor's line; nothing was said. The scalar fields alone, read as a value
-%% (cpp_field_read/2): a call's argument, an address and a parameter of the name are none
-cpp_ctor_uninit_warn(L, C, Inits) :-
-    (   nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_implicit_ctor', yes), \+ nb_current('$cpp_memberwise', yes), Inits \== [], atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), catch(cpp_class(C, cls(_, Data, _, _, Ds, _)), _, fail)
-    ->  findall(N, ( member(member(T, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(( ccl_resolve_type(T, RT), cpp_scalar_kind(RT) ), _, fail) ), U),
-        forall(( member(init(X, As), Inits), \+ memberchk(member(_, X, _), Data) ), cpp_uninit_reads(L, As, U)), cpp_ctor_uninit_walk(Data, Ds, Inits, L, U)
-    ;   true ).
-cpp_ctor_uninit_walk([], _, _, _, _).
-cpp_ctor_uninit_walk([member(_, N, _)|Data], Ds, Inits, L, U) :- !, ( memberchk(init(N, As), Inits) -> cpp_uninit_reads(L, As, U), Set = yes ; memberchk(N-_, Ds) -> Set = yes ; Set = no ), ( Set == yes, selectchk(N, U, U1) -> true ; U1 = U ), cpp_ctor_uninit_walk(Data, Ds, Inits, L, U1).
-cpp_ctor_uninit_walk([_|Data], Ds, Inits, L, U) :- cpp_ctor_uninit_walk(Data, Ds, Inits, L, U).
-cpp_uninit_reads(L, As, U) :- forall(( is_list(As), member(A, As), cpp_field_read(A, F), memberchk(F, U) ), cpp_at_line(L, cpp_warn(field_uninit(F)))).
-cpp_field_read(id(F), F) :- atom(F), \+ cpp_local(F).
-cpp_field_read(arrow(this, F), F).
-cpp_field_read(T, F) :- compound(T), T =.. [K|As], memberchk(K, [bin, neg, bitnot, not, cast, paren, cond, deref, index, comma, and, or]), member(A, As), compound(A), cpp_field_read(A, F).
 cpp_ctor_part_fault(C, B, Inits, W) :- cpp_direct_bases(C, Bs), member(Base, Bs), atom(Base), cpp_base_named(C, Base, B, Inits, Named),
     (   Named \== args, cpp_default_fault(Base, F) -> cpp_part_fault_words(F, Named, base(C, Base), W)
     ;   cpp_dtor_fault(Base, _) -> W = deleted_use ), !.
