@@ -269,6 +269,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (42331812343) GREEN on the three machines -- Linux (setup 11:12, gates 3:49), Apple silicon (11:42, 5:36), the Intel
   Mac (19:35, 12:51); no job of the night had run at the commit when 0.259 was written. (0.224, 0.225, 0.226, 0.246,
   0.247, 0.248, 0.249, 0.250, 0.251, 0.252, 0.253, 0.255, 0.256, 0.257, 0.258, 0.259, 0.271)
+- ZIGURATIP 1.2.3 DOES NOT COMPILE ON A MAC BY ITSELF (1.6.212, to be raised with its repository's owner): `StreamIO/storejournal.hpp` names
+  `std::streamsize` and includes no `<ios>`; Linux's builds have the name from the files that include the header, Apple's libc++ gives it
+  through none of them, and the Mac's job ended in its setup, `INSTALL RED: ZiguratIP incomplete`. The header alone has 17 errors over
+  libc++ 18, 21, 22 and 23 too, and none with `<ios>`. Its makefile takes `CXXFLAGS` from the environment: `test/ci.sh` gives `-include ios`
+  on a Mac while the header has no such include, and the neighbour is not edited. (1.6.212)
 
 ### The chain
 

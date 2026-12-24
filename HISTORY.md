@@ -528,6 +528,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.209 | the end of the C++ gate over 1.6.206 and the first findings over 1.6.208: an error of a declaration whole that was lost, a static bound, the ends of a header's bodies | GREEN over 1.6.208: toolchain 17, reader 193, compile 749, objects 29, proof; RED over 1.6.206 and mended: the C++ gate (40 of 2462 checks); RED over 1.6.208 and mended: two checks of the driver gate; the C++ gate runs over this library, the flow, driver, lists, ccllib and cross gates after it |
 | 1.6.210 | what the ccllib, cross and flow gates found: a type's second aka in C++, trigraphs in the driver's own tokens, the flow gate's own file | GREEN over 1.6.209: toolchain 17, reader 193, compile 749, objects 29, proof, driver 816, lists 1268 lines; RED and mended: the C++ gate (2 of 2462, expected texts), ccllib (8 of 806), cross (1 of 400; 30 builds more were killed for the flow gate's memory beside it), flow (1 file of 62); GREEN over this commit: cross 400 in 610 s, alone; the other four run again over it, their numbers are the next one's; the areas' broken copies: 565 caught, 55 not |
 | 1.6.211 | the pass of forms said by others (1.6.195) off, by the owner's word, and what it had hidden: a call by a path in the initializer of a local of the function's name, a reference bound to such a call, an enumerator's value that names an earlier one | 493 programs against clang 23, the pass on and off: right 173 and 332, built wrong with no word 234 and 38, invalid ones taken 16 and 0; GREEN over this commit: lists 1,269, 29 checks of the driver gate by name; over the change on 1.6.209: the 1131 run fixtures of the C++ gate, the flow gate but for its own file; THE OTHER GATES DID NOT RUN over it, and those over 1.6.208 to 1.6.210 ran with the pass on |
+| 1.6.212 | the Mac's job builds ZiguratIP 1.2.3 again: `<ios>` given to a header that names std::streamsize and includes it not | no gate of the box asks `test/ci.sh`; the Mac's job is started over this commit; the chain over 1.6.210 goes on: cross 400 and the Mac's gate on this box 53 GREEN |
 
 ## M5 — the C++ mode
 
@@ -40508,3 +40509,11 @@ of the C++ gate, each as its `.expect` says; the flow gate, 0 findings in each c
 
 STATE AT THE COMMIT: THE OTHER GATES AND THE CHAIN DID NOT RUN OVER IT, and nothing is claimed GREEN but what is said above. The
 gates over 1.6.208 to 1.6.210 ran with the pass on.
+
+## 1.6.212 — the Mac's job builds ZiguratIP 1.2.3 again
+
+The Mac's job over 1.6.210, asked for the 62 driver checks whose titles name Darwin, Apple or macOS, did not reach them: the first run was given
+no machine in 15 minutes, and the second stopped in its setup, `RED: ci: cocolog's installer`. ZiguratIP 1.2.3, the pin since 1.6.206, names
+`std::streamsize` in `StreamIO/storejournal.hpp` and includes no `<ios>`; on Linux the files that include the header have it before.
+`test/ci.sh` gives `-include ios` by `CXXFLAGS` on a Mac while the header has none of its own (the CI job's topic in `RULES.md`), a finding for
+ZiguratIP's owner: one line, `#include <ios>`. Seen here: the header alone has 17 errors over libc++ 18, 21, 22 and 23, and none with the flag.
