@@ -1282,7 +1282,7 @@ cpp_fix_fits(X, Y) :- cpp_cv_missing(Y, X, none), catch(( ccl_strip_quals(X, X1)
 %% program. A library's class has none
 cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, ctor, P0, K), P0 \= dflt(_), memberchk(K, [default, delete]), \+ '$cpp_sdecl_line'(C, ctor, _, _) ), \+ ( catch('$cpp_mem_del'(C, '$ctor', _, _, _), _, fail), \+ '$cpp_del_line'(C, '$ctor', _, _) ),
     ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), findall(c(L, Qs, Ps), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), L > 0 ), Cs1),
-    findall(c(L, [], Ps), ( '$cpp_del_line'(C, '$ctor', Ps, L) ; '$cpp_sdecl'(C, ctor, P, default), P \= dflt(_), Ps = [P], \+ '$cpp_del_line'(C, '$ctor', [P], _), '$cpp_sdecl_line'(C, ctor, P, L) ), Cs2),   % ... one declared deleted or defaulted at its line, which the class's record drops (1.6.214)
+    findall(c(L, [], Ps), '$cpp_del_line'(C, '$ctor', Ps, L), Cs2),   % ... one declared deleted at its line, which the class's record drops (1.6.214)
     findall(X, ( member(X, Cs2), \+ ( X = c(_, _, Ps9), cpp_params_key(Ps9, K9), member(c(_, _, Ps8), Cs1), cpp_params_key(Ps8, K8), K8 == K9 ) ), Cs3), append(Cs1, Cs3, Cs4),
     ( catch('$cpp_default_ctor_at'(C, DL, DK), _, fail) -> cpp_ctor_put_default(DK, DL, Cs4, Cs5) ; Cs5 = Cs4 ), findall(L-c(L, Qs, Ps), member(c(L, Qs, Ps), Cs5), LCs0), keysort(LCs0, LCs), findall(X, member(_-X, LCs), Cs0),
     T = base([], [typedef(C)]), P = class(C),
