@@ -694,7 +694,7 @@ ck_carries_type(T) :- ccl_resolve_type(T, T1), ck_carries_(T1).
 ck_carries_(memptr(_, _, _)) :- !, fail.
 ck_carries_(ptr(_, F)) :- ccl_resolve_type(F, fn(_, _, _)), !, fail.                    % nor a pointer to a function                                            % a pointer to member is a code address or an offset, never an owner or a borrow (0.100: the ABI's `{ ptr, adj }' has a pointer field, which is not memory)
 ck_carries_(ptr(_, _)) :- !.
-ck_carries_(block(_, _)) :- !.
+ck_carries_(block(_, _)) :- !, fail.   % nor a block pointer (1.6.214): its record is the runtime's to copy and to release, `Block_copy(b)', and its captures are values of their own
 ck_carries_(arr(_, E)) :- !, ck_carries_type(E).
 ck_carries_(base(_, [struct(N, _)])) :- ccl_lang(cpp), ck_library_class(N), !, fail.   % A LIBRARY CLASS'S VALUE IS OPAQUE: its pointers are libc++'s own discipline, as its functions' bodies are (0.45) -- a map's iterator, `auto it = m.find(3)', holds a node pointer the safe part cannot follow and need not, since nothing here frees it
 ck_carries_(T) :- ccl_members_of(T, Ms), member(member(MT, MN, _), Ms), MN \== '$vptr', ck_carries_type(MT), !.   % a class's TABLE POINTER is static storage, never memory the check follows (0.127): `V v = V();' of a polymorphic class was refused `untied'

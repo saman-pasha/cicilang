@@ -5288,6 +5288,7 @@ ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_aligned_word(W), phras
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_aligned_word(W), \+ R = [tok(p, '(', _)|_], !, nb_setval('$ccl_galign', int(16)), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R]) :- ccl_abi_tag_word(W), phrase(ccl_abi_tags(Ts), R, [tok(p, ')', _)|R1]), !, ccl_abi_tag_note(Ts), ccl_layout_scan(R1).
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- ccl_cleanup_word(W), ccl_attr_args(R0, Ts, R), !, b_setval('$ccl_cleanup', cl(c(Ts, L))), ccl_layout_scan(R).   % GCC's cleanup (1.6.8, ccl_cleanup_take/1)
+ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(id, X, _), tok(p, ')', _)|R]) :- memberchk(W, ['__blocks__', blocks]), memberchk(X, [byref, '__byref__']), !, nb_setval('$ccl_byref', yes), ccl_layout_scan(R).   % `__block'
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_cleanup_word(W), \+ R = [tok(p, '(', _)|_], !, b_setval('$ccl_cleanup', cl(c(none, L))), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _)|R0]) :- ccl_init_word(W, K), ccl_attr_args(R0, Ts, R), !, ccl_init_note(K, Ts, L), ccl_layout_scan(R).   % GCC's constructor and destructor (1.6.8, ccl_init_take/2)
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_init_word(W, K), \+ R = [tok(p, '(', _)|_], !, ccl_init_note(K, [], L), ccl_layout_scan(R).
@@ -7105,7 +7106,7 @@ ccl_pointers([rref(Qs)|Ps]) --> ccl_cpp, ccl_p('&&'), !, ccl_quals(Qs), ccl_poin
 %% program that writes one is refused by name, and a specialization's pattern over one matches nothing a program has.
 ccl_pointers([memptr(C, Qs)|Ps]) --> ccl_cpp, { Env = genv }, ccl_comma_here(S0), ccl_qname(Env, type, C), ccl_p('::'), ccl_p('*'), !, { ccl_cdep_ns(C, S0) }, ccl_quals(Qs), ccl_pointers(Ps).
 ccl_pointers([ptr(Qs)|Ps]) --> ccl_p('*'), !, ccl_quals(Qs), ccl_pointers(Ps).
-ccl_pointers([block(Qs)|Ps]) --> ccl_p('^'), !, ccl_quals(Qs), ccl_pointers(Ps).   % Apple's block pointer, (^f)(int)
+ccl_pointers([block(Qs)|Ps]) --> ccl_line(L), ccl_p('^'), !, { ccl_blocks_here(L) }, ccl_quals(Qs), ccl_pointers(Ps).   % Apple's block pointer, (^f)(int)
 ccl_pointers([]) --> [].
 ccl_quals([Q|Qs]) --> ccl_kw(Q), { ccl_qualifier(Q) }, !, ccl_quals(Qs).
 ccl_quals(_, [tok(id, own, L), tok(p, P, _)|T], _) :- ( memberchk(P, ['=', ';', '[', ':']) ; P == '(', T \= [tok(p, '*', _)|_] ), !, ccl_own_named(L).   % `int *own = p': a name (0.306)
@@ -7563,6 +7564,7 @@ ccl_block_tag_split(I, I).
 %% unwinds; C++'s destructor runs after it, as the desugaring's own defer is the declaration's. A later piece names the
 %% struct that the first defines by its tag; with an unnamed struct's definition the declaration stays one, its defers
 %% after it. A static, an extern, a thread's object keeps none, as clang drops the attribute there with a warning
+ccl_cleanup_decl(declaration(L, Sto, base(Q, S), Vs), declaration(L, Sto, base(['$byref'|Q], S), Vs)) :- nb_current('$ccl_byref', yes), !, nb_setval('$ccl_byref', no), nb_setval('$ccl_blocks_used', yes).   % a __block variable (1.6.214, library(ccl_blocks))
 ccl_cleanup_decl(I0, I) :- nb_current('$ccl_cleanups', cs(Cs)), member(_-c(_, _), Cs), ccl_cleanup_decl_(I0, Cs, I), !.
 ccl_cleanup_decl(I0, I) :- ccl_autodrop_decl(I0, I).
 ccl_cleanup_decl_(declaration(L, Sto, Base, Ds), Cs, '$splice'(Ps)) :- ccl_cleanup_sto(Sto, Base), !, ccl_cleanup_pieces(Ds, Cs, L, Sto, Base, Ps).
@@ -7776,8 +7778,8 @@ ccl_statement_(Env, S) --> ccl_line(L), ccl_kw(for), !, ccl_p('('), ccl_push_sco
 ccl_statement_(Env, try(L, Body, Catches)) --> ccl_cpp, ccl_line(L), ccl_kw(try), !, ccl_compound(Env, Body), ccl_catches(Env, Catches).
 ccl_statement_(_, return(L, I)) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_peek(p, '{'), !, ccl_initializer(I), ccl_p(';').   % return { a, b };
 ccl_statement_(_, return(L, paren(E))) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_peek(p, ';'), { ccl_paren_matters(E) }, !, ccl_p(';').   % `return (x);' (0.197): a parenthesized name's parentheses kept, which decltype(auto) makes a reference to it ([dcl.type.auto.deduct]/5)
-ccl_statement_(_, return(L, E)) --> ccl_line(L), ccl_kw(return), ccl_expr(E0), !, ccl_p(';'), { ccl_lit_return(E0, E) }.
-ccl_statement_(_, return(L)) --> ccl_line(L), ccl_kw(return), !, ccl_p(';').
+ccl_statement_(_, return(L, E)) --> ccl_line(L), ccl_kw(return), ccl_expr(E0), !, ccl_p(';'), { ccl_lit_return(E0, E), ccl_block_ret(E) }.
+ccl_statement_(_, return(L)) --> ccl_line(L), ccl_kw(return), !, ccl_p(';'), { ccl_block_ret(none) }.
 ccl_statement_(_, S) --> ccl_line(L), ccl_kw(break), !, ccl_jump_end(break, break(L), S).
 ccl_statement_(_, S) --> ccl_line(L), ccl_kw(continue), !, ccl_jump_end(continue, continue(L), S).
 ccl_statement_(_, igoto(L, E)) --> ccl_line(L), ccl_kw(goto), ccl_p('*'), !, ccl_expr(E), ccl_p(';').   % GNU'S COMPUTED GOTO, `goto *p;' (1.6.79)
@@ -8301,6 +8303,7 @@ ccl_unary_('*', p, D)          --> !, ccl_p('*'), ccl_cast_expr(E), { ccl_iop_de
 ccl_unary_('+', p, pos(E))     --> !, ccl_p('+'), ccl_cast_expr(E).
 ccl_unary_('-', p, E)          --> !, ccl_p('-'), ccl_cast_expr(X), { ccl_iop_unary('-', X, neg(X), E) }.
 ccl_unary_('~', p, E)          --> !, ccl_p('~'), ccl_cast_expr(X), { ccl_iop_unary('~', X, bitnot(X), E) }.
+ccl_unary_('^', p, E)          --> !, ccl_line(L), ccl_p('^'), { ccl_blocks_here(L) }, ccl_block_literal(L, E0), ccl_postfix_(E0, E).   % CLANG'S BLOCK LITERAL, `^(int x) { return x + k; }' (1.6.214, library(ccl_blocks))
 ccl_unary_('!', p, E)          --> !, ccl_p('!'), ccl_cast_expr(X), { ccl_iop_not(X, E) }.
 ccl_unary_('_Alignof', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('_Alignof'), ccl_alignof_operand(A), { ccl_alignof_mark('_Alignof', A, L, S0) }.           % C11's spelling; C23's `alignof' is the same word made the language's
 ccl_unary_(alignof, id, A) --> ccl_c23, !, ccl_line(L), ccl_comma_here(S0), ccl_id(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }.   % the spelling of an expression's marked (1.6.185, ccl_mark/2)
@@ -8365,6 +8368,18 @@ ccl_generic_compat(T1, T2) :- ccl_redef_ptr_quals(T1, Q1), ccl_redef_ptr_quals(T
 ccl_generic_compat(T1, T2) :- catch(( ccl_type_canon(T1, K1), ccl_type_canon(T2, K2) ), _, fail), K1 == K2, !.
 ccl_generic_compat(T1, T2) :- ccl_lang(c), catch(( ccl_generic_under(T1, K1, E1), ccl_generic_under(T2, K2, E2) ), _, fail), K1 == K2, E1 \== E2.
 
+%% A BLOCK LITERAL ([Block Language Specification]; 1.6.214): `^', a result's type and parameters, each left out at will, and a body. The result
+%% that is not written is the first return's, none's `void'; the body is a function's own, whose returns are not the enclosing one's
+ccl_block_literal(L, block_lit(L, R, Ps, V, Body)) --> ccl_push_scope, ccl_block_sig(R0, Ps, V), { ccl_declare_params(Ps), ( nb_current('$ccl_block_rets', Rs) -> true ; Rs = [] ), nb_setval('$ccl_block_rets', [none|Rs]) }, ccl_compound(genv, Body), ccl_pop_scope,
+    { nb_getval('$ccl_block_rets', [R1|Rs1]), nb_setval('$ccl_block_rets', Rs1), ( R0 \== none -> R = R0 ; R1 == none -> R = base([], [void]) ; R = R1 ) }.
+ccl_block_sig(none, [], false) --> ccl_peek(p, '{'), !.
+ccl_block_sig(none, Ps, V) --> ccl_p('('), !, ccl_params(genv, Ps, V), ccl_p(')').
+ccl_block_sig(R, Ps, V) --> ccl_decl_specs(genv, block, _, B), ccl_pointers(Pt), { ccl_apply_pointers(Pt, B, R) }, ( ccl_p('('), !, ccl_params(genv, Ps, V), ccl_p(')') ; { Ps = [], V = false } ).
+%% ... the type of the first return of the literal that is read
+ccl_block_ret(E) :- ( nb_current('$ccl_block_rets', [none|Rs]) -> ( E == none -> T = base([], [void]) ; catch(ccl_type_of(E, T0), _, fail), T0 \== unknown -> ccl_unref(T0, T1), ccl_decay(T1, T2), ccl_strip_quals(T2, T) ; T = unknown ), nb_setval('$ccl_block_rets', [T|Rs]) ; true ).
+%% ... where the flags or the target have them; elsewhere clang's error
+ccl_blocks_on :- ( ccl_fopt(blocks, V), memberchk(V, [yes, no]) -> V == yes ; catch(pp_os(darwin), _, fail) ).
+ccl_blocks_here(L) :- ( ccl_blocks_on -> nb_setval('$ccl_blocks_used', yes) ; nb_current('$ccl_lib_unit', yes) -> true ; nb_setval('$ccl_blocks_used', yes), ccl_here(F, _), ccl_refuse_on(F, L, ['blocks support disabled - compile with -fblocks or pick a deployment target that supports them']) ).
 ccl_postfix(E) --> ccl_primary(P), ccl_postfix_(P, E).
 %% the postfix operators, chosen by the punctuator that follows
 ccl_postfix_(A, E) --> ccl_peek(p, V), !, ccl_postfix_p(V, A, E).

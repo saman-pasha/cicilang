@@ -1331,6 +1331,7 @@ ccl_type_of(call(F, _), T) :- !,
     (   F = id(N), ccl_declared(N, fn(R, _, _)) -> ccl_unref(R, T)
     ;   ccl_type_of(F, FT), ccl_resolve_type(FT, FT1),
         ( FT1 = fn(R, _, _) -> ccl_unref(R, T) ; FT1 = ptr(_, fn(R, _, _)) -> ccl_unref(R, T) ; FT1 = block(_, fn(R, _, _)) -> ccl_unref(R, T) ; T = unknown ) ).
+ccl_type_of(block_lit(_, R, Ps, V, _), block([], fn(R, Ps, V))) :- !.   % clang's block literal (1.6.214)
 ccl_type_of(member(E, N), T) :- !, ccl_type_of(E, ET), ( ccl_member_type(ET, N, T0) -> ccl_unref(T0, T) ; T = unknown ).
 ccl_type_of(arrow(X, N), T) :- X == this, atom(N), ccl_cls_member_type(N, T0), !, ccl_unref(T0, T).   % `this->n' in a member's body, for the format macros alone (1.6.73)
 ccl_type_of(arrow(E, N), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1),
@@ -2008,6 +2009,7 @@ ccl_add_asm(_, _, T, T).
 ccl_add_gattr(cc(K), T0, T) :- !, ( ccl_add_cc(K, T0, T1) -> T = T1 ; T = T0 ).   % a calling convention is the function type's (1.6.196)
 ccl_add_gattr(G, base(Q, B), base([gattr(G)|Q], B)) :- !.
 ccl_add_gattr(G, ptr(Q, T), ptr([gattr(G)|Q], T)) :- !.
+ccl_add_gattr(G, block(Q, T), block([gattr(G)|Q], T)) :- !.   % clang's block (1.6.214)
 ccl_add_gattr(G, arr(K, T0), arr(K, T)) :- !, ccl_add_gattr(G, T0, T).
 ccl_add_gattr(G, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_gattr(G, R0, R).
 ccl_add_gattr(G, T0, T) :- ( T0 = ref(Q, T1), T = ref([gattr(G)|Q], T1) ; T0 = rref(Q, T1), T = rref([gattr(G)|Q], T1) ), is_list(Q), \+ \+ memberchk(G, [fattr(_), deprecated(_, _), nnull(_, _), rnnull(_), sentinel(_, _), enif(_, _, _)]), !.   % a function's that gives a reference (1.6.196)
@@ -2043,6 +2045,7 @@ ccl_spell_operands([], []).
 ccl_spell_operands([A|As], [S|Ss]) :- ccl_spell_operand(A, S), ccl_spell_operands(As, Ss).
 ccl_gattr_of(base(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(ptr(Q, _), G) :- memberchk(gattr(G), Q), !.
+ccl_gattr_of(block(Q, _), G) :- memberchk(gattr(G), Q), !.
 ccl_gattr_of(ref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_gattr_of(rref(Q, _), G) :- is_list(Q), memberchk(gattr(G), Q), !.
 ccl_gattr_of(arr(_, T), G) :- !, ccl_gattr_of(T, G).

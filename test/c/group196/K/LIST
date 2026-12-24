@@ -240,3 +240,29 @@ rangeauto|r|rangeauto5.cpp|
 rangeauto|r|rangeauto6.cpp|
 movetemp|r|movetemp1.cpp|
 movetemp|r|movetemp2.cpp|
+blocks|w|blocks1.c|-fblocks
+blocks|w|blocks12.c|
+blocks|r|blocks2.c|-fblocks
+blocks|r|blocks2.c|-fblocks -O2
+blocks|l|blocks3.c|-fblocks
+blocks|r|blocks4.c|-fblocks
+blocks|l|blocks5.c|-fblocks
+blocks|l|blocks6.c|-fblocks -ferror-limit=0
+blocks|l|blocks7.c|-fblocks
+blocks|r|blocks8.c|-fblocks
+blocks|l|blocks9.c|--target=arm64-apple-macos15
+blocks|w|blocks9.c|-fblocks
+blocks|w|blocks10.c|--target=arm64-apple-macos15
+blocks|w|blocks10.c|--target=x86_64-apple-macos15 -fno-blocks
+blocks|w|blocks10.c|-fblocks
+blocks|k|blocks11.c|-fblocks
+blocks|r|blockscpp1.cpp|-fblocks
+blocks|l|blockscpp2.cpp|-fblocks
+blocks|f|blockscpp3.cpp|-fblocks
+blocks|f|blockscpp4.cpp|-fblocks
+blocks|f|blockscpp5.cpp|-fblocks
+blocks|f|blockscpp6.cpp|-fblocks
+blocks|f|blockscpp7.cpp|-fblocks
+externaddr|l|externaddr1.cpp|
+externaddr|l|externaddr2.cpp|
+fndesig|l|fndesig1.c|
