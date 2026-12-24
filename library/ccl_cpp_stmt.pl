@@ -771,7 +771,11 @@ cpp_conv_member_(Mode, How, C, RT, CT0, RCT) :- cpp_base_scope(C, B), cpp_conv_m
 cpp_conv_result_type(T0, T) :- ( ( T0 = ref(_, X) ; T0 = rref(_, X) ) -> ccl_resolve_type(X, T) ; T = T0 ).
 cpp_conv_mode(exact, RT, RCT) :- catch(( cpp_bare_type(RT, B1), cpp_bare_type(RCT, B2) ), _, fail), B1 == B2.
 cpp_conv_mode(fits, RT, RCT) :- cpp_conv_fits(RT, RCT).
-cpp_conv_fits(RT, RCT) :- ( ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; ir_bool_type(RT), RCT = ptr(_, _) -> true ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, _), RCT = ptr(_, _) -> true ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
+cpp_conv_fits(RT, RCT) :- ( ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; ir_bool_type(RT), RCT = ptr(_, _) -> true ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, PA), RCT = ptr(_, PB) -> cpp_conv_pointee(PA, PB) ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
+%% ... to a pointer to the same type, to void or to a base (1.6.214; [conv.ptr]): `double *y = E();' over an `operator int *()' was built
+cpp_conv_pointee(_, _) :- nb_getval('$cpp_in_lib', yes), !.
+cpp_conv_pointee(A, B) :- ( cpp_class_of_type(A, C1), cpp_class_of_type(B, C2) -> ( C1 == C2 -> true ; cpp_derives(C2, C1) ) ; cpp_conv_bare(A, A1), cpp_conv_bare(B, B1), ( A1 = base(_, [void]) -> true ; catch(( ccl_type_canon(A1, K), ccl_type_canon(B1, K) ), _, fail) ) ), !.
+cpp_conv_bare(T, T1) :- ccl_resolve_type(T, R), ( R = base(_, S) -> T1 = base([], S) ; R = ptr(_, X) -> T1 = ptr([], X) ; T1 = R ).
 %% ... AN ARITHMETIC RESULT FITS AN ENUMERATION OF ITS OWN TYPE ALONE, AND A SCOPED ENUMERATION FITS NO OTHER TYPE
 %% ([conv.integral]/1 converts to an integer type, never to an enumeration; [dcl.enum]/10; 1.6.1): `operator double()'
 %% fitted a parameter of a scoped enum, so `+m' beside a free `int operator+(E)' called it over the double made an E

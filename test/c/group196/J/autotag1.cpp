@@ -18,6 +18,7 @@ int main() {
   printf("%d %d %d %d %d\n", x.a, b.a, z->a, q.a, x2.a);
   printf("%d %d %d %d %d\n", d.get(), d2.get(), d3.v, u.i, k.k);
   printf("%d %d %d %d %d\n", g, (int)h, (int)m, (int)sizeof h, over(g));
+  enum E ge = B; const enum E *pe = &ge; printf("%d %d %d\n", over(ge), over(*pe), over(e));
   printf("%d %d %d %d\n", ga(a), size(c), size(e), size(f));
   class U { public: U() {} int b = 3; } l; auto l2 = l; class U l3; enum G { R = 5 } o = R; auto o2 = o;
   printf("%d %d %d\n", l2.b, l3.b, o2);

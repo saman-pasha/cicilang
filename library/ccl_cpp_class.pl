@@ -111,11 +111,11 @@ cpp_note_access(_, _, _).
 %% ... AND WHERE EACH MEMBER HAS ITS ACCESS (1.6.214): clang++'s note of a member named where its access forbids it, `declared private here' at the
 %% member's line, `implicitly' where no access specifier stands before it, '$cpp_acc_at'(Class, Name, Access, Implicit, Line); and each
 %% constructor's own access, '$cpp_ctor_acc', since an overloaded name's is its most open one: `P q(1.5);' over a public P(int) and a private P(double)
-cpp_note_access_at(K, L, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), is_list(Ms), !, ( K == class -> A0 = private ; A0 = public ), retractall('$cpp_ctor_acc'(C, _, _, _, _)), cpp_note_access_at_(Ms, L, C, A0, implicitly).
+cpp_note_access_at(K, L, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), is_list(Ms), !, ( K == class -> A0 = private ; A0 = public ), retractall('$cpp_ctor_acc'(C, _, _, _, _)), retractall('$cpp_conv_at'(C, _, _)), cpp_note_access_at_(Ms, L, C, A0, implicitly).
 cpp_note_access_at(_, _, _, _).
 cpp_note_access_at_([], _, _, _, _).
 cpp_note_access_at_([M|Ms], L, C, A0, I0) :- ( M = access(A) -> A1 = A, I1 = explicitly ; A1 = A0, I1 = I0, ( A0 \== (public), cpp_acc_line(M, L, N, ML) -> assertz('$cpp_acc_at'(C, N, A0, I0, ML)) ; true ),
-        ( M = ctor(CL, _, Ps, _, _) -> assertz('$cpp_ctor_acc'(C, CL, Ps, A0, I0)) ; true ) ), cpp_note_access_at_(Ms, L, C, A1, I1).
+        ( M = ctor(CL, _, Ps, _, _) -> assertz('$cpp_ctor_acc'(C, CL, Ps, A0, I0)) ; M = method(VL, VQs, _, operator(conv(VT)), _, _, _), integer(VL) -> ( cpp_is_explicit(C, VQs) -> VW = explicit(VT) ; VW = 'candidate function' ), assertz('$cpp_conv_at'(C, VL, VW)) ; true ) ), cpp_note_access_at_(Ms, L, C, A1, I1).
 cpp_acc_line(member(T, N, _), L, N, ML) :- atom(N), !, cpp_member_line(L, N, T, ML).
 cpp_acc_line(method(ML, _, _, N, _, _, _), _, N, ML) :- ( atom(N) ; N = operator(_) ), !.
 cpp_acc_line(ctor(ML, _, _, _, _), _, '$ctor', ML) :- !.

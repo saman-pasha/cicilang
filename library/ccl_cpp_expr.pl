@@ -3275,6 +3275,7 @@ cpp_builtin_via_conv(A, Args, Plain, E) :- Plain =.. [F, Op, _, _], memberchk(F,
     E =.. [F, Op, A1, B1].
 cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, pos, bitnot]), cpp_scalar_conv(A, A1), E =.. [F, A1].
 cpp_builtin_via_conv(A, [], deref(_), deref(E)) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `*p' over an `operator int *()' ([over.built]/6; 1.6.214)
+cpp_builtin_via_conv(A, [I], index(_, _), index(E, I)) :- cpp_class_of_type_of(A, C), \+ cpp_class_of_type_of(I, _), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % ... and `p[1]' ([over.built]/6; 1.6.214)
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
 cpp_arith_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),

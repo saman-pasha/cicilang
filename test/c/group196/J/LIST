@@ -164,3 +164,6 @@ dflt|r|dflt2.cpp|
 access|w|access1.cpp|
 access|r|access2.cpp|
 autotag|r|autotag1.cpp|
+capture|w|capture1.cpp|
+convfn|w|convfn1.cpp|
+convfn|r|convfn2.cpp|

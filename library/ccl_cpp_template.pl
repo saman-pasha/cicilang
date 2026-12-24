@@ -304,6 +304,7 @@ cpp_type(base(Q, [typedef(scoped(Path, N))]), T) :- atom(N), !,
 cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, X), X = scoped(_, N), atom(N), E =.. [Tag, _, none], memberchk(Tag, [struct, class, union]),
     cpp_type(base(Q, [typedef(X)]), base(Q1, [typedef(K)])), atom(K), !, E1 =.. [Tag, K, none], T = base(Q1, [E1]).
 cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, X), \+ atom(X), !, cpp_type(base(Q, [typedef(X)]), T).
+cpp_type(base(Q, [enum(N, none)]), T) :- atom(N), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [E])), _, fail), nonvar(E), ( E = enum(N1, _) ; E = enum_class(N1, _) ), N1 == N, !, T = base(Q, [typedef(N)]).   % `enum E g; f(g);' chose f(int) over f(E) (1.6.214)
 cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, N), atom(N), cpp_class_ctx(C), cpp_class_typedef(C, N, _, _), !, cpp_type(base(Q, [typedef(N)]), T).
 %% A NESTED TYPE NAMED AS A TYPE is registered on the first ask, whatever its kind: its tag must be in the table
 %% before anything resolves a member of that type or lays its holder out, and a LAZY library instance never runs

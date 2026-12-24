@@ -2100,7 +2100,7 @@ ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ( ccl_lang(cpp), ccl_cl
 %% ... a class that its objects' declaration defines is named in their types (1.6.214): `struct T { int a = 4; } a; ... auto c = a;' took the
 %% definition itself for the type, `no viable conversion from 'base(...)' to 'T'', and decltype(a) was no class
 ccl_class_by_name(base(Q, [class(_, N, _, _)]), base(Q, [typedef(N)])) :- !, atom(N), N \== anon.
-ccl_class_by_name(base(Q, [E]), base(Q, [enum(N, none)])) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), !, atom(N), N \== anon, is_list(Es).   % `enum E { A } e = A; ... auto z = e;' made a second E in the block
+ccl_class_by_name(base(Q, [E]), base(Q, [typedef(N)])) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), !, atom(N), N \== anon, is_list(Es).   % `enum E { A } e = A; ... auto z = e;' made a second E in the block
 ccl_class_by_name(ptr(Q, T), ptr(Q, T1)) :- !, ccl_class_by_name(T, T1).
 ccl_class_by_name(arr(B, T), arr(B, T1)) :- ccl_class_by_name(T, T1).
 %% A C++ BLOCK'S STATIC OBJECT IS MARKED IN ITS FRAME (1.6.132), as the desugaring marks it in its own (0.197): `'$sl'(N)' beside
@@ -3791,11 +3791,15 @@ ccl_lambda_capture_fault(Caps, Ps, Body) :-
     (   member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), ccl_anon_union_name(N)
     ->  ccl_refuse(['''', N, ''' in capture list does not name a variable'])
     ;   member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), ccl_static_local(N)
-    ->  ccl_refuse(['''', N, ''' cannot be captured because it does not have automatic storage duration'])
+    ->  ccl_here(F, L), ( catch(dr_en_any(F, N, L, DL), _, fail) -> Ns = [n(F, DL, ['\'', N, '\' declared here'])] ; Ns = [] ), ccl_refuse_noted_on(F, L, ['''', N, ''' cannot be captured because it does not have automatic storage duration'], Ns)   % ... with its note (1.6.214)
+    ;   ccl_prog_text, \+ ccl_use_in_tmpl, member(C, Caps), ( C = cap(val, N) ; C = cap(ref, N) ), atom(N), \+ ccl_fr_find('$ccl_scope', N, _), ccl_capture_words(N, Ws)   % ... A FILE'S OBJECT, OR WHAT NOTHING DECLARES (1.6.214)
+    ->  ccl_here(F, L), ( Ws = ['\''|_], catch(dr_en_any(F, N, L, DL), _, fail) -> Ns = [n(F, DL, ['\'', N, '\' declared here'])] ; Ns = [] ), ccl_refuse_noted_on(F, L, Ws, Ns)
     ;   ccl_used_names(Body, [], Ns), member(N, Ns), ccl_anon_union_name(N), \+ ccl_lambda_own_name(N, Caps, Ps, Body)
     ->  ( ccl_name_line(Body, N, L0) -> ccl_anon_use_line(N, L0, L), ccl_refuse_line(L, ['unnamed variable cannot be implicitly captured in a lambda expression'])
         ; ccl_refuse(['unnamed variable cannot be implicitly captured in a lambda expression']) )
     ;   true ).
+ccl_capture_words(N, ['use of undeclared identifier \'', N, '\'']) :- \+ ccl_use_known(N), !, dr_tok_undeclared(N).
+ccl_capture_words(N, ['\'', N, '\' cannot be captured because it does not have automatic storage duration']) :- catch(ccl_declared(N, T), _, fail), \+ T = fn(_, _, _), \+ ( nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) ).
 %% ... AT THE NAME'S OWN LINE (1.6.152): a use of a member of a block's anonymous union is noted with its line as it is read, and the
 %% refusal takes the first one at or after its statement's first line -- clang++'s line where the statement is written over several
 ccl_anon_line_note(N, L) :- ( ccl_lang(cpp), integer(L), ccl_use_here(_), ccl_anon_union_name(N)

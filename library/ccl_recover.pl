@@ -687,7 +687,8 @@ ir_rc_the_note(_, none).
 ir_rc_the_lib(W, lib(C, I)) :- ir_rc_passing(W), nb_current('$ir_arg_note', lib(C, I)).
 ir_rc_passing(W) :- W =.. [F|As], memberchk(F, [c_int_conversion, ptr_conversion, site_conversion]), memberchk(passing, As), !.
 %% the note of the error E said in the file F, of its own note N, else of its kind
-dr_error_note(F0, E, N0) :- E = error(_, W), ( E = error(not_lowered(access(A, C, M)), _), catch(cpp_acc_noted(C, M, A, N1), _, fail) -> N = N1 ; N = N0 ),   % where a member has its access (1.6.214)
+dr_error_note(F0, E, N0) :- E = error(_, W), ( E = error(not_lowered(access(A, C, M)), _), catch(cpp_acc_noted(C, M, A, N1), _, fail) -> N = N1   % where a member has its access (1.6.214)
+    ; N0 == none, E = error(not_lowered(Cv), _), ( Cv = cpp_no_conversion(CS, CA, CB), CS \== assigning ; Cv = no_viable_conversion(CA, CB) ), catch(cpp_conv_notes(CA, CB, N1), _, fail) -> N = N1 ; N = N0 ),
     dr_where_file(F0, W, F), ignore(catch(dr_en(E, N, F), _, fail)), nb_setval('$ir_fail_note', none).
 dr_en(E, param(C, DL, I, PN), F) :- !, dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
 dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
@@ -1114,6 +1115,8 @@ cpp_rc_cands(error(not_lowered(W), _), _, X) :- functor(W, WF, _), memberchk(WF,
 %% ... a const object's member that is not const: its declaration (1.6.76's words)
 cpp_rc_cands(error(not_lowered(W), _), _, _) :- ( W = const_this(M, _) ; W = const_this_as(M, _) ; W = vol_this(M, _) ), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(M), cpp_rc_methods(M, [c(L, _, _)]), !, nb_setval('$ir_fail_note', member_at(M, L)).
 cpp_rc_cands(_, _, _).
+%% ... a class's value that none of its conversion functions makes the type of (1.6.214): each is `candidate function', an explicit one of the type itself no candidate
+cpp_conv_notes(A, B, gnotes(Ns)) :- atom(A), atom(B), ( atom_concat('const ', C, A) -> true ; C = A ), \+ cpp_class_known(B), findall(n(line(L), [W]), ( catch('$cpp_conv_at'(C, L, W0), _, fail), ( W0 = explicit(T) -> catch(ir_type_aka(T, B), _, fail), W = 'explicit conversion function is not a candidate' ; W = W0 ) ), Ns), Ns \== [].
 %% the one member call of a statement's expression: its member's name and its arguments
 cpp_rc_member_call(X, M, As) :- findall(M1-As1, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, As1), nonvar(Z), ( Z = member(_, M1) ; Z = arrow(_, M1) ; Z = scoped(_, M1) ), atom(M1) ), Cs), ( Cs = [M-As] -> true ; Cs == [], findall(M2-As2, ( ck_sub_term(Y2, X), nonvar(Y2), Y2 = call(id(M2), As2), atom(M2) ), [M-As]), \+ catch('$cpp_fn'(M, _, _, _, _), _, fail) ), is_list(As).   % ... a member function's own, `k("b")', where no function has the name
 %% the program's class that declares member functions of the name, each with its line, its parameters and its ellipsis; none where two
