@@ -151,6 +151,7 @@ cpp_dynamic_init(Cx, Sto, N, T0, C, I0) :-
 %% initialization function of their priority, `$cpp_ginit.P', an entry of `llvm.global_ctors' at P of its own, which runs before
 %% the unit's `$cpp_ginit' (65535) and the lower priority first, as clang orders them (cpp_ginit_items/2, ir_item/1). The
 %% attribute was dropped, and the globals were constructed in the order of their definitions
+cpp_ginit_put(Sto, N, T0, Ss0) :- nb_current('$cpp_ginit_class', C), atom(C), C \== none, !, nb_setval('$cpp_ginit_class', none), findall('$in_class'(C, S), member(S, Ss0), Ss), cpp_ginit_put(Sto, N, T0, Ss).
 cpp_ginit_put(_, N, T0, Ss) :- cpp_thread_typed(T0), !, cpp_tinit_add(N, Ss).   % a thread's object (1.6.196, below)
 cpp_ginit_put(Sto, N, T0, Ss) :- \+ cpp_once_storage(Sto), catch(ccl_gattr_of(T0, init_priority(P)), _, fail), integer(P), !,
     ( nb_current('$cpp_ginit_prio', Ps0) -> true ; Ps0 = [] ), append(Ps0, [P-Ss], Ps1), nb_setval('$cpp_ginit_prio', Ps1), cpp_trace(init_priority(N, P)).

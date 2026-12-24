@@ -363,3 +363,6 @@ inhctor|r|inhctor2.cpp|
 specdflt|r|specdflt1.cpp|
 fnconst|r|fnconst1.cpp|
 livesnet|r|livesnet2.cpp|
+namesnet|r|namesnet2.cpp|
+classnet|r|classnet2.cpp|
+expspec|w|expspec8.cpp|
