@@ -250,6 +250,7 @@ cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ),
 %% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
 cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
     (   catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) -> cpp_note_fns(Fs1)
+    ;   ( catch('$cpp_tmpl'(N, _, _), _, fail) -> true ; catch(cpp_hdr_item(N, _), _, fail) ) -> cpp_note_fns(Fs1)   % ... and beside a function template, the program's or a library header's (1.6.214): `friend void swap(R &a, R &b) { ... std::swap(a.n, b.n); }' was never called, `swap(r, q)' the library's template with no word
     ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
 cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
 cpp_friends_resolved(_, [], []).

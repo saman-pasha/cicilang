@@ -315,3 +315,4 @@ nested-case|l|nest13.c|
 nested-case|w|nest14.c|
 birth|r|birth10.cpp|
 lrefword|w|lrefword4.cpp|
+aggtemp|r|aggtemp4.cpp|-Wno-c99-extensions
