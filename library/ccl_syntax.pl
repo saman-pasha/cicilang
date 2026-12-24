@@ -6191,11 +6191,9 @@ ccl_cr_shadow(N, F, L, TL) :- ( catch(( dr_en_toks(F, Ts), member(tok(id, N, L1)
 %% ... a data member of the class's name beside a constructor, told where the class ends
 ccl_cr_ctor_data(Ms) :- ( ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is_list(Ms), nb_current('$ccl_class', [C|_]), ccl_class_bare(C, N), atom(N), member(member(T, N, _), Ms), \+ ccl_mf_static(T), ( memberchk(ctor(_, _, _, _, _), Ms) -> true ; member(template(_, _, ctor(_, _, _, _, _)), Ms) ),
     nb_current('$ccl_mlines', Ls), member(m(N, _, L), Ls) -> ccl_here(F, _), ccl_cr_own_words(N, W), ccl_refuse_on(F, L, W) ; true ).
-%% ... the form of one member: an operator's count, a default that is missing, a member or a base that a constructor initializes twice
+%% ... the form of one member: an operator's count, a default that is missing
 ccl_cr_member_form(method(_, Qs, _, N, Ps, V, _), Sp) :- ( N = operator(Op) -> Sp = s(L, _, _), ( memberchk(static, Qs) -> K = 0 ; K = 1 ), ccl_op_form(Op, Ps, V, K, L) ; Sp = s(L, _, _), ccl_defaults_form(Ps, L) ).
-ccl_cr_member_form(ctor(_, _, Ps, Is, _), s(L, _, _)) :- ccl_defaults_form(Ps, L), is_list(Is), ccl_inits_twice(Is, L).
-ccl_inits_twice(Is, L) :- findall(N, ( member(I, Is), compound(I), arg(1, I, N), atom(N) ), Ns), append(_, [N|R], Ns), memberchk(N, R), !, ccl_here(F, _), ( nb_current('$ccl_cr_ms', Ms), member(m(N, data, _), Ms) -> Wd = 'non-static member \'' ; Wd = 'base \'' ),
-    ccl_refuse_noted_on(F, L, ['multiple initializations given for ', Wd, N, '\''], [n(F, L, ['previous initialization is here'])]).
+ccl_cr_member_form(ctor(_, _, Ps, _, _), s(L, _, _)) :- ccl_defaults_form(Ps, L).
 %% AN OPERATOR'S PARAMETERS (1.6.196; [over.oper.general]/7, [over.binary], [over.unary]): their count, a member's object among them, and of a function that is no member one of a class or an
 %% enumeration; `=', `[]', `->' and `()' are members. K is 1 for a member of an object, 0 for a static one and a free function
 ccl_op_form(Op, Ps, V, K, L) :- \+ ( member(P, Ps), ( ccl_ool_pack(P) ; P = param(this(_), _) ) ), V == false, ccl_op_arity(Op, Ns, Wd), length(Ps, N0), N is N0 + K, \+ memberchk(N, Ns), !,

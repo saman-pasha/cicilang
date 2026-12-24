@@ -11186,7 +11186,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   *` and to a base's; `double *y = E();` over an `operator int *()` was built. `p[1]` and `*p` take the function to a
   pointer, `if (v)`, `switch (v)`, `bool b(v)` and `int n{v}` the one that their context asks, an explicit one in a
   direct initialization (`cpp_builtin_via_conv/4`, `cpp_scalar_conv/2`, `cpp_direct_conv/4`), and each function that
-  makes no value of the target is noted, `candidate function` (`cpp_conv_notes/3`). (`J/convfn1.cpp`, `J/convfn2.cpp`,
+  makes no value of the target is noted, `candidate function` (`ir_conv_fn_notes/3`). (`J/convfn1.cpp`, `J/convfn2.cpp`,
   `J/classvalue1.cpp`, `J/classvalue2.cpp`; 1.6.214)
 - A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS BINDS THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES
   ([dcl.init.ref]/5.4.1; `cpp_ref_made/4`): `const K &k = x;` over a `K(int)` read K's members out of the int's bytes,
@@ -14046,7 +14046,7 @@ is in `test/cpp/run/`.
   &&>(__args)...)` calls the parameter `__f` by the local object's road, cast a std::string to the std::string_view of a
   transparent hash: the unordered containers' static assertion `__check_hash_requirements` (asked since 0.221) makes
   that instance in every program over such a hash (`ftm20.cpp`). `memconvarg.cpp`, `invokeconv.cpp`. (0.221)
-- A SCOPED ENUMERATION CONVERTS TO NO NUMBER ([conv.integral]/1; `cpp_scoped_misfit/2`, `cpp_scoped_op_words/4`): an
+- A SCOPED ENUMERATION CONVERTS TO NO NUMBER ([conv.integral]/1; `cpp_scoped_unmet/2`, `cpp_scoped_op_words/4`): an
   argument, an initializer, an operand, a subscript, a condition and a step of one are clang++'s errors, with its note
   of the type; each used the value. (`J/scoped1.cpp` to `J/scoped4.cpp`; 1.6.214)
 - A reinterpret_cast AND A const_cast CONVERT WHAT THEIR KIND CONVERTS ([expr.reinterpret.cast], [expr.const.cast];

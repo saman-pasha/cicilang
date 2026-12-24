@@ -176,3 +176,6 @@ blockdecls|w|blockdecls1.cpp|
 scoped|w|scoped5.cpp|
 decls|w|decls4.cpp|
 tdef|w|tdef1.cpp|
+convnote|w|convnote1.cpp|
+constexprv|w|constexpr2.cpp|
+forstop|w|forstop1.c|
