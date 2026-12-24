@@ -393,3 +393,4 @@ instnote|w|instnote4.cpp|
 instnote|w|instnote5.cpp|
 ctornote|w|ctornote1.cpp|
 constsign|r|constsign1.cpp|-std=c++20
+rangeconst|r|rangeconst1.cpp|

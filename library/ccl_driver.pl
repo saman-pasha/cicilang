@@ -234,7 +234,7 @@ dr_cpu_outline(Xs, Fs0, Fs) :-
         ;   append(Fs0, ['--features=+outline-atomics'], Fs) )
     ;   Fs = Fs0 ).
 dr_cpu_outline_on(Xs) :- reverse(Xs, Rs), member(X, Rs), memberchk(X, ['-moutline-atomics', '-mno-outline-atomics']), !, X == '-moutline-atomics'.
-dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux, dr_gcc_has_outline.
+dr_cpu_outline_on(_) :- ( nb_current('$ccl_target', target(_, O, _)) -> true ; catch(ccl_host_os(O), _, fail) ), O == linux, ( nb_current('$ccl_target', target(_, _, T)), dr_bsd(T, arm64, freebsd, _) -> true ; dr_gcc_has_outline ).
 %% ... WHERE THE GCC INSTALLATION OF THE TARGET HAS THE HELPERS (1.6.166; clang's Linux::IsAArch64OutlineAtomicsDefault: libgcc has
 %% them since 9.3.1): clang turns the feature on by default where the GCC installation that it finds for the triple is 9.3.1 or
 %% later -- `/usr/lib/gcc-cross/aarch64-linux-gnu/13' on an x86-64 Debian box, `/usr/lib/gcc/aarch64-linux-gnu/N' on an aarch64
@@ -308,9 +308,9 @@ dr_cpu_other_flags(_).
 %% one letter from it, `; did you mean '-fwrapv'?'; a value that its flag does not take is `unsupported argument'; and one of another
 %% machine's `unsupported option'. Every -f flag was accepted, a misspelled one among them, and none but a few did a thing
 dr_fflags(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> true ; nb_current('$ccl_target', target(_, linux, T)), \+ sub_atom(T, _, _, _, gnu), Fs = [] ), catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
-    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none).
-dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none).
-dr_fflag_words(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> forall(member(F, Fs), ( dr_fflag_word(F) -> true ; true )), dr_fflag_sanitize(Fs) ; true ).
+    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none), dr_san_read(Fs).
+dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none), dr_san_read([]).
+dr_fflag_words(Options) :- ( memberchk(flags(Fs), Options), Fs \== [] -> forall(member(F, Fs), ( dr_fflag_word(F) -> true ; true )), dr_fflag_sanitize(Fs) ; dr_fflag_sanitize([]) ).
 dr_fflag_word(F) :- ccl_fflag_unused(F), !, dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', F, '\'']).
 dr_fflag_word(F) :- ccl_fflag_refused(F, W), !, dr_report(cicilang, error(flag_not_done(F, W), cicilang)).
 dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), \+ dr_x86_flag(F, _), catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, N, Form), Form \== sep, dr_flag_foreign(F, N), !.
@@ -335,10 +335,25 @@ dr_link_words(Options) :- dr_no_link(Options), \+ memberchk(qunused, Options), !
     forall(member(lkflag(unused, T), Options), dr_driver_warn('unused-command-line-argument', ['argument unused during compilation: \'', T, '\''])).
 dr_link_words(_).
 dr_error_silent :- nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1).
-%% ... the sanitizers that the flags leave on, refused by name: a program that asks for the check is not built without it
-dr_fflag_sanitize(Fs) :- findall(S, ( member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), \+ ccl_sanitizer(S) ), Bad),
-    forall(member(S, Bad), dr_report(cicilang, error(unsupported_argument(S, '-fsanitize='), cicilang))),
-    (   Bad == [], ccl_sanitizers(Fs, Ss), Ss \== [] -> atomic_list_concat(Ss, ',', T), atom_concat('-fsanitize=', T, F), dr_report(cicilang, error(flag_not_done(F, 'a check at run time'), cicilang)) ; true ).
+%% THE SANITIZERS (1.6.214; clang's SanitizerArgs, library(ccl_san)): the checks of -fsanitize=undefined and of its kin are written into the
+%% IR, and the runtime that clang has beside it is linked; -fsanitize=leak is the link's alone and -fsanitize=safe-stack a mark of each
+%% function. One that asks a pass over the module -- address, thread, memory -- is refused by name: the flag was taken and the
+%% program built without it. A name that is no sanitizer is `unsupported argument'
+dr_san_read(Fs) :- nb_setval('$san_set', []), nb_setval('$san', no), nb_setval('$san_libs', none), nb_setval('$san_marks', []), nb_setval('$san_bad', []), \+ ( member(F, Fs), sub_atom(F, _, _, _, sanitize) ), !.
+dr_san_read(Fs) :- ensure_loaded(library(ccl_san)), ccl_san_flags(Fs, s(On0, Fatal0, Trap0, Min)), findall(K, ( member(K, On0), K \== all, ccl_sanitizer(K) ), On1),
+    ( nb_current('$ccl_opt', '-O0') -> subtract(On1, ['object-size'], On2) ; On2 = On1 ), ( ccl_fopt(wrap, yes) -> subtract(On2, ['signed-integer-overflow'], On) ; On = On2 ),
+    findall(K, ( member(K, On), \+ san_done(K) ), Bad), nb_setval('$san_bad', Bad), ( memberchk(all, Fatal0) -> Fatal = On ; Fatal = Fatal0 ), ( memberchk(all, Trap0) -> Trap = On ; Trap = Trap0 ),
+    findall(K, ( member(K, On), san_ub(K) ), Us), nb_setval('$san_set', Us), nb_setval('$san_fatal', Fatal), nb_setval('$san_trap', Trap), nb_setval('$san_minimal', Min), nb_setval('$san_off', []), nb_setval('$san_marks', On), ( Us == [] -> nb_setval('$san', no) ; nb_setval('$san', on) ),
+    findall(L, dr_san_lib(On, Us, Trap, Min, L), Ls), nb_setval('$san_libs', Ls).
+dr_fflag_sanitize(Fs) :-
+    forall(( member(F, Fs), member(O, ['-fsanitize=', '-fno-sanitize=', '-fsanitize-recover=', '-fno-sanitize-recover=', '-fsanitize-trap=', '-fno-sanitize-trap=']), atom_concat(O, V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), ( S == all -> O == '-fsanitize=' ; \+ ccl_sanitizer(S) ) ), dr_report(cicilang, error(unsupported_argument(S, O), cicilang))),
+    ( nb_current('$san_bad', Bad), Bad \== [] -> atomic_list_concat(Bad, ',', T), atom_concat('-fsanitize=', T, FT), dr_report(cicilang, error(flag_not_done(FT, 'a check at run time'), cicilang)) ; true ),
+    ( nb_current('$ccl_opt', '-O0'), dr_san_named(Fs, 'object-size') -> dr_driver_warn('invalid-command-line-argument', ['the object size sanitizer has no effect at -O0, but is explicitly enabled: -fsanitize=object-size']) ; true ).
+dr_san_named(Fs, K) :- member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), memberchk(K, Ns), !.
+%% ... the runtimes that the link takes: none where each check traps
+dr_san_lib(_, Us, Trap, Min, L) :- member(K, Us), \+ memberchk(K, Trap), !, ( Min == yes -> L = ubsan_minimal ; L = ubsan_standalone ).
+dr_san_lib(On, _, _, _, lsan) :- memberchk(leak, On).
+dr_san_lib(On, _, _, _, safestack) :- memberchk('safe-stack', On).
 %% ... a -m flag of another machine's
 dr_flag_foreign(F, N) :- catch(ccl_flag_not_for(N, Ss), _, fail), dr_flag_system(S), memberchk(S, Ss), !, ( dr_flag_said(F) -> true ; dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option(N, T), cicilang)) ).
 %% a flag of clang's by its name, or by the start of one that takes its value in the same word
@@ -736,7 +751,7 @@ dr_set_target(T) :-
     (   ( sub_atom(T, 0, _, _, aarch64) ; sub_atom(T, 0, _, _, arm64) ) -> A = arm64
     ;   sub_atom(T, 0, _, _, x86_64) -> A = x86_64
     ;   A = unknown ),
-    (   sub_atom(T, _, _, _, linux) -> O = linux
+    (   ( sub_atom(T, _, _, _, linux) ; dr_bsd(T, A, _, _) ) -> O = linux
     ;   ( sub_atom(T, _, _, _, apple) ; sub_atom(T, _, _, _, darwin) ; sub_atom(T, _, _, _, macos) ; dr_apple_triple(T, _, _, _, _) ) -> O = darwin   % an Apple system of any vendor, `x86_64-unknown-ios15' (1.6.178)
     ;   O = unknown ),
     (   A \== unknown, O \== unknown
@@ -746,6 +761,9 @@ dr_set_target(T) :-
     ;   nb_current('$dr_arch_unsup', yes) -> true   % `unsupported option '-arch'' alone, as clang's driver stops at it: `x86_64-pc-windows-msvc' (1.6.188)
     ;   A \== unknown -> dr_report(T, error(target_not_done(T), cicilang))   % a system that is none of Linux's and Apple's: clang takes any
     ;   dr_report(T, error(unknown_target(T), cicilang)) ).
+%% ... FreeBSD, and NetBSD ON x86-64 (1.6.214): ELF systems whose code is that of a Linux target with no PIE by default, under their own triple and macros
+%% (ccl_target_settings/3)
+dr_bsd(T, A, S, V) :- A \== unknown, atom(T), atomic_list_concat(Ps, '-', T), member(P, Ps), member(S, [freebsd, netbsd]), atom_concat(S, V0, P), \+ ( S == netbsd, A == arm64 ), ( atomic_list_concat([V1|_], '.', V0), catch(atom_number(V1, V), _, fail), integer(V) -> true ; V = 0 ), !.
 dr_arch_not_done(A) :- memberchk(A, [aarch64_be, aarch64_32, arm64_32, arm64ec, arm64_be, thumb, x86, amd64_x32]), !.
 dr_arch_not_done(A) :- member(P, [i386, i486, i586, i686, arm, thumb, riscv, mips, powerpc, ppc, sparc, s390, systemz, wasm, loongarch, hexagon, avr, msp430, bpf, amdgcn, r600, nvptx, lanai, ve, xcore, m68k, csky, arc, spir, dxil, xtensa]),
     sub_atom(A, 0, _, _, P), \+ sub_atom(A, 0, _, _, arm64), !.
@@ -784,6 +802,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
         ;   memberchk(ast, Options), \+ dr_read_faulty -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162); a file with errors has -fsyntax-only's words and no tree (1.6.214, dr_read_faulty/0)
         ;   (   memberchk(debug, Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', full)   % -g (0.128): the lowering's line tables name the file
             ;   memberchk(debug(lines), Options) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', lines)   % -gline-tables-only, -g1 (0.130): no variable and no type
+            ;   nb_current('$san', on) -> dr_abs_path(F, AF), nb_setval('$ccl_debug', file(AF)), nb_setval('$ccl_debug_kind', columns), nb_setval('$san_main', AF)   % a check's own column, found as -g finds it (1.6.214, san_loc/1)
             ;   nb_setval('$ccl_debug', none), nb_setval('$ccl_debug_kind', none) ),
             (   dr_ir_run(F, AST, IR)
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
@@ -2974,6 +2993,7 @@ dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_value_text(W, Ps), !, dr_err
 dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B0)), where(_, line(L))) :- !, ( B0 = amp(B) -> dr_int_conv_site(Site, A, B, Ps0), append(Ps0, ['; remove &'], Ps) ; B = B0, dr_int_conv_site(Site, A, B, Ps) ),   % `n = &n' (1.6.196)
     ( K == function -> W = 'incompatible function pointer types ', Fl = ' [-Wincompatible-function-pointer-types]' ; W = 'incompatible pointer types ', Fl = ' [-Wincompatible-pointer-types]' ), append([W|Ps], [Fl], Ps1), dr_error(F, L, Ps1).   % C: pointers of incompatible types, in clang's words (1.6.23, ir_ptr_clash/4), with clang's flag of an error that a warning's group makes (1.6.104)
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
+dr_diag(F, not_lowered(block_conversion(S, A, B)), where(_, line(L))) :- !, dr_int_conv_site(S, A, B, Ps), dr_error(F, L, ['invalid block pointer conversion '|Ps]).   % C: an integer for a block (1.6.214)
 dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C: a value of another type at a site, in clang's words (1.6.26)
 dr_diag(F, not_lowered(incompatible_ptr_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['incompatible pointer types assigning to ''', A, ''' from ''', B, '''']).   % C++: a pointer to another type (1.6.28)
 dr_diag(F, not_lowered(assign_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers']).   % C++: a pointer that drops a qualifier (1.6.64)
@@ -4181,7 +4201,7 @@ dr_co_rest([W|Ws], D, Cl, In, Post) :- dr_co_depth(W, D, D1),
     ;   W = w(ctor_use(_), _, _) -> In = [], Post = [W|Ws]
     ;   Post = [W|Post1], dr_co_rest(Ws, D1, Cl, In, Post1) ).
 dr_co_depth(w(X, _, _), D, D1) :- ( X = '$inst'(on(_)) -> D1 is D + 1 ; X = '$inst'(off) -> D1 is D - 1 ; D1 = D ).
-dr_co_own(w(X, P, L), r(A, B, Ts)) :- P == none, integer(L), \+ X = ctor_use(_), dr_co_within(X, L, A, B, Ts).
+dr_co_own(w(X, P, L), r(A, B, Ts)) :- P == none, integer(L), \+ X = ctor_use(_), \+ X = uend(_), dr_co_within(X, L, A, B, Ts).
 dr_co_group(X, L, Gs, Ts, G) :- findall(k(G1, C1), ( member(g(C1, C2, G1), Gs), L >= C1 >> 24, L =< C2 >> 24 ), Gs0), sort(Gs0, Gs1),
     (   Gs1 == [] -> G = k(0, 0)
     ;   dr_co_attr(X), Gs1 = [k(_, C0)|_], C0 >> 24 =:= L -> G = k(0, 0)   % an attribute's word on the line where a member's body or value begins is its declaration's (1.6.214)
