@@ -3826,7 +3826,7 @@ ccl_free_name(typedef(N)) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _),
 ccl_sto_quals(Sto, MQs, Sto2) :- ( memberchk(const, MQs) -> Sto0 = const(Sto) ; Sto0 = Sto ), ( memberchk(volatile, MQs) -> Sto1 = vol(Sto0) ; Sto1 = Sto0 ), ( memberchk(refq(K), MQs) -> Sto2 = refq(K, Sto1) ; Sto2 = Sto1 ).   % ITS VOLATILE (1.6.152): `int A::cv() const volatile { ... }' defines the volatile overload, `vol(Sto)'   % ITS REF-QUALIFIER TOO (1.6.146; [dcl.fct]/6): `int A::lv() & { ... }' defined the member's plain overload, of another name than the class's `lv() &', and a free function's `&' was dropped with no word
 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
-    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_pa_apply(function), ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i, MQs0), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
+    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), \+ ( Name == anon, ccl_lang(c), ccl_prog_text ), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_pa_apply(function), ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i, MQs0), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
@@ -7612,8 +7612,8 @@ ccl_statement_(_, return(L, I)) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_pe
 ccl_statement_(_, return(L, paren(E))) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_peek(p, ';'), { ccl_paren_matters(E) }, !, ccl_p(';').   % `return (x);' (0.197): a parenthesized name's parentheses kept, which decltype(auto) makes a reference to it ([dcl.type.auto.deduct]/5)
 ccl_statement_(_, return(L, E)) --> ccl_line(L), ccl_kw(return), ccl_expr(E0), !, ccl_p(';'), { ccl_lit_return(E0, E) }.
 ccl_statement_(_, return(L)) --> ccl_line(L), ccl_kw(return), !, ccl_p(';').
-ccl_statement_(_, break(L)) --> ccl_line(L), ccl_kw(break), !, ccl_p(';').
-ccl_statement_(_, continue(L)) --> ccl_line(L), ccl_kw(continue), !, ccl_p(';').
+ccl_statement_(_, S) --> ccl_line(L), ccl_kw(break), !, ccl_jump_end(break, break(L), S).
+ccl_statement_(_, S) --> ccl_line(L), ccl_kw(continue), !, ccl_jump_end(continue, continue(L), S).
 ccl_statement_(_, igoto(L, E)) --> ccl_line(L), ccl_kw(goto), ccl_p('*'), !, ccl_expr(E), ccl_p(';').   % GNU'S COMPUTED GOTO, `goto *p;' (1.6.79)
 ccl_statement_(_, goto(L, N)) --> ccl_line(L), ccl_kw(goto), !, ccl_id(N), ccl_p(';').
 ccl_statement_(Env, block([Init1, switch(L, E, S)])) --> ccl_cpp, ccl_line(L), ccl_kw(switch), ccl_p('('), ccl_for_init(Env, Init), !,                % C++17: switch (init; e)
@@ -7628,10 +7628,20 @@ ccl_statement_(Env, default(L, S)) --> ccl_line(L), ccl_kw(default), !, ccl_p(':
 %% registered first, over the named variables as they then are (owner's rule:
 %% scope-bound, like Cicili's cleanup); a call is never followed by a block
 ccl_statement_(Env, defer(L, Vars, Body)) --> ccl_line(L), ccl_id(defer), ccl_p('('), ccl_defer_vars(Vars), ccl_p(')'), ccl_peek(p, '{'), !, ccl_compound(Env, Body).
-ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_label_body(Env, S).   % GNU's attributes of the label first (1.6.167, ccl_label_attrs//0)
+ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_loop_named(N, O), ccl_label_body(Env, S), { b_setval('$ccl_loop_names', O) }.   % GNU's attributes of the label first (1.6.167, ccl_label_attrs//0)
 ccl_statement_(Env, label(L, N, S)) --> ccl_line(L), ccl_label_lead, ccl_id(N), ccl_p(':'), !, ccl_label_attrs, ccl_label_body(Env, S).   % ... and before the label, `__attribute__((unused)) out: ;' (1.6.169, ccl_label_lead//0)
 ccl_statement_(_, empty) --> ccl_p(';'), !.
 ccl_statement_(_, S) --> ccl_line(L), ccl_expr(E), ccl_p(';'), { ccl_stmt_of(L, E, S) }.   % a macro's result may be a statement
+%% C2Y'S NAMED `break' AND `continue' ARE AN ERROR BEFORE C2Y, WHICH IS NO LEVEL HERE (1.6.214; N3355; clang's ParseBreakOrContinueStatement and FindLabeledBreakContinueScope):
+%% `break x;' is `named 'break' is only supported in C2y', and a name that labels no loop or switch around it `'break' label does not name an enclosing loop or 'switch'' too, a `continue' of a
+%% switch's `label of 'continue' refers to a switch statement'. It was `expected ';' after break statement'. The names of the loops around are kept as each label is read, `ccl_loop_named//2'
+ccl_jump_end(_, J, J) --> ccl_p(';'), !.
+ccl_jump_end(K, J, S) --> ccl_line(L), ccl_id(N), { atomic_list_concat(['named ''', K, ''' is only supported in C2y'], W), ccl_say_note(L, W, error, []), ( nb_current('$ccl_loop_names', Ns) -> true ; Ns = [] ) },
+    (   { memberchk(N-Of, Ns) } -> { ( Of == switch, K == continue -> ccl_say_note(L, 'label of ''continue'' refers to a switch statement', error, []) ; true ), S = J }, ccl_p(';')
+    ;   { S = empty, ( K == break -> T = ' or ''switch''' ; T = '' ), atomic_list_concat(['''', K, ''' label does not name an enclosing loop', T], W1), ccl_say_note(L, W1, error, []) }, ( ccl_p(';') -> [] ; [] ) ).
+ccl_loop_named(N, O, S, S) :- ( nb_current('$ccl_loop_names', O) -> true ; O = [] ), ( ccl_loop_ahead(S, K) -> b_setval('$ccl_loop_names', [N-K|O]) ; true ).
+ccl_loop_ahead([tok(kw, K0, _)|_], K) :- ( memberchk(K0, [while, do, for]) -> K = loop ; K0 == switch, K = switch ).
+ccl_loop_ahead([tok(id, _, _), tok(p, ':', _)|S], K) :- ccl_loop_ahead(S, K).
 %% GNU'S ATTRIBUTES OF A LABEL (1.6.167; GCC's manual, Label Attributes; clang's ParseLabeledStatement): `out: __attribute__((unused));'
 %% -- in C every `__attribute__' after the colon is the label's, in C++ only one that a `;' follows, a labeled declaration's
 %% else. Read and dropped, with no note for a later declarator; it was read as a call of a function `__attribute__'
