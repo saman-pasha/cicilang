@@ -1,0 +1,1 @@
+farstore_bad1.c:6: error: a borrow stored where it cannot be followed: 'x' in assign(=,arrow(call(id(get),[]),p),addr(id(x))) (function put)

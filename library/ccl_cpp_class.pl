@@ -619,7 +619,7 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_
     atomic_list_concat([C, '.', N], Name),
     (   '$cpp_nested_out'(Name) -> true
     ;   assertz('$cpp_nested_out'(Name)), cpp_trace(nested_union(Name)), cpp_encloses(Name, C),
-        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
+        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1), cpp_note_late(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
                        cpp_item(declare(L, base([], [union(Name, NMs1)])), Items) ))),
         cpp_add_instance_items(Items) ).
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atomic_list_concat([C, '.', N], Name),
@@ -647,9 +647,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     ;   Bases = [base(_, B0)] -> cpp_base_name(B0, Base), cpp_path_holder(C, Bases, Base)
     ;   cpp_extra_bases(L, C, Bases, Base) ),
 
-    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = none ), nb_setval('$cpp_reg_base', C-Base),
-    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ), nb_setval('$cpp_reg_base', RB0),
-    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below)
+    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = [] ), nb_setval('$cpp_reg_base', [C-Base|RB0]),
+    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ),
+    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ), nb_setval('$cpp_reg_base', RB0),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below) (the base in scope till then, 1.6.214: `struct D : B { T<bk> t; };' over a constant of B)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _) -> cpp_slots(none, Base, Ms, C, Slots) ; cpp_slots(Base, none, Ms, C, Slots) ),   % over a VIRTUAL base the table is the class's own: the shared base keeps its own pointer inside its sub-object, and an override of its functions is a slot of the class's own table (0.177) -- but a NEARLY EMPTY one is the primary, its slots the table's first (0.174)
     (   ( Slots \== [], ( '$cpp_vbase'(C) ; \+ cpp_has_table(Base) ) ; '$cpp_vbase'(C) ; '$cpp_lvb'(C, _, _), \+ cpp_has_table(Base) )      % the class introduces the table: its pointer is a member of its own -- and a class over a VIRTUAL base always has one (0.160): its table carries the base's offset
     ->  cpp_vt_tag(C, VT), VPtr = [member(ptr([], base([], [struct(VT, none)])), '$vptr', none)]
@@ -657,8 +657,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     append(VPtr, Data0a, DataA), cpp_class_put(C, cls(Base, DataA, Ms, Statics, Defaults, Slots)),
     (   Later == no -> Data = DataA
     ;   cpp_declare_members(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
-        ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), append(VPtr, Data0, Data),
+        ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), cpp_keep_unfolded(Data0a, Data0, Data0k), append(VPtr, Data0k, Data),
         retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) ),   % the record REPLACED
+    cpp_note_late(C, Data),   % a member's bound that waits for the functions (1.6.214)
     cpp_note_claims(C),   % the virtual bases a base sub-object takes as its primary (0.174)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _), Base \== none, cpp_has_table(Base), \+ cpp_empty_class(Base), \+ '$cpp_poly_extra'(C, Base, '$base') -> assertz('$cpp_poly_extra'(C, Base, '$base')) ; true ),   % ... one with a table and no virtual function too, a table of virtual bases' offsets (0.235): it kept its own, whose offsets are its complete object's
     cpp_inherit_poly_extras(C, Base),   % A POLYMORPHIC VIRTUAL BASE is a sub-object with a table of its own (0.110): this class's SECONDARY table goes in it, the base's slots with this class's overriders behind thunks, the offset to the complete object and this class's type_info -- it had kept the base's own table, so `pa->f()' through the base called the base's f and typeid named the base

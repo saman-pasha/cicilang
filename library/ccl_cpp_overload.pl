@@ -605,7 +605,9 @@ cpp_with_obj_const(K, Goal) :- cpp_obj_const_now(K0), nb_setval('$cpp_obj_const'
     ( catch(Goal, E, (nb_setval('$cpp_obj_const', K0), throw(E))) -> nb_setval('$cpp_obj_const', K0) ; nb_setval('$cpp_obj_const', K0), fail ).
 cpp_obj_const(arrow(P, M), K) :- cpp_ptr_const(P, K0), K0 \== none, cpp_member_own_const(ptr(P), M, K1), !, ( K1 == inherit -> K = K0 ; K = K1 ).   % A MEMBER OF A CONST OBJECT IS CONST ([dcl.type.cv]): `__table_.begin()' inside `unordered_map::begin() const' is the const begin, where the member's own type -- no const of its own -- chose the non-const one and a `__hash_iterator' was stored as a const one
 cpp_obj_const(member(O, M), K) :- cpp_obj_const(O, K0), K0 \== none, cpp_member_own_const(obj(O), M, K1), !, ( K1 == inherit -> K = K0 ; K = K1 ).
+cpp_obj_const(index(A, _), K) :- cpp_array_place(A), cpp_obj_const(A, K), K == const, !.   % AN ELEMENT OF A CONST OBJECT'S ARRAY MEMBER IS CONST (1.6.214; [basic.type.qualifier]/5): `f[0].m()' in a const member function, `h.f[1]()' over a const h
 cpp_obj_const(Obj, K) :- ( ccl_type_of(Obj, T), T \== unknown -> ( cpp_type_const(T) -> K = const ; K = nonconst ) ; K = none ).
+cpp_array_place(A) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
 %% ... unless the member is a REFERENCE, whose referent keeps its own constness; a member the class's own list does not hold (a base's) inherits
 cpp_member_own_const(ptr(P), M, K) :- !, ( ccl_type_of(P, T), T \== unknown, ccl_resolve_type(T, ptr(_, PT)), cpp_class_of_type(PT, C) -> cpp_member_own_const_(C, M, K) ; cpp_ref_member_of(deref(P), M, X) -> ( cpp_type_const(X) -> K = const ; K = nonconst ) ; K = inherit ).
 cpp_member_own_const(obj(O), M, K) :- ( cpp_class_of_type_of(O, C) -> cpp_member_own_const_(C, M, K) ; cpp_ref_member_of(O, M, X) -> ( cpp_type_const(X) -> K = const ; K = nonconst ) ; K = inherit ).
@@ -614,13 +616,18 @@ cpp_member_own_const(obj(O), M, K) :- ( cpp_class_of_type_of(O, C) -> cpp_member
 %% const-qualified type 'const R'', and `auto &a = cr.r;' the rule of a const lvalue's; clang++ builds both
 cpp_ref_member_of(O, M, X) :- atom(M), catch(( ccl_type_of(O, OT), OT \== unknown, ccl_unref(OT, OT1), ccl_members_of(OT1, Ms) ), _, fail), memberchk(member(MT, M, _), Ms), nonvar(MT), ( MT = ref(_, X) ; MT = rref(_, X) ), !.
 cpp_member_own_const_(C, M, nonconst) :- nb_getval('$cpp_in_lib', no), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), memberchk(mutable(M), Ms), !.   % a MUTABLE member is no const object's ([dcl.stc]/10; 1.6.51): 1.6.51's rule refused `r(p.v)' of `void r(int &)' over a `const P p' and a `mutable int v'
-cpp_member_own_const_(C, M, const) :- nb_getval('$cpp_in_lib', no), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), T \= ref(_, _), T \= rref(_, _), cpp_type_const(T), !.   % A CONST MEMBER IS CONST IN ANY OBJECT ([dcl.type.cv]; 1.6.83): `t.m.get()' over `const S m;' in a T that is no const took the non-const get, where clang++ refuses it
+cpp_member_own_const_(C, M, const) :- cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), T \= ref(_, _), T \= rref(_, _), ( nb_getval('$cpp_in_lib', no) -> true ; T = base(_, [typedef(TN)]), atom(TN), cpp_const_td(TN) ), cpp_type_const(T), !.   % A CONST MEMBER IS CONST IN ANY OBJECT ([dcl.type.cv]; 1.6.83): `t.m.get()' over `const S m;' in a T that is no const took the non-const get, where clang++ refuses it
 cpp_member_own_const_(C, M, K) :- ( cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, M, _), Data), ( T = ref(_, _) ; T = rref(_, _) ) -> ( cpp_type_const(T) -> K = const ; K = nonconst ) ; K = inherit ).
 cpp_ptr_const(P, K) :- ( ccl_type_of(P, T), T \== unknown, ccl_resolve_type(T, ptr(_, PT)) -> ( cpp_type_const(PT) -> K = const ; K = nonconst ) ; K = none ).
 cpp_type_const(base(Q, _)) :- memberchk(const, Q), !.
-cpp_type_const(base(Q, [typedef(N)])) :- nb_getval('$cpp_in_lib', no), atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), base(RQ, _)), _, fail), is_list(RQ), memberchk(const, RQ), !.   % A TYPEDEF'S OR AN ALIAS'S CONST (1.6.83): `CS s{}; s.get()' over `using CS = const S' took the non-const get, where clang++ refuses it
+cpp_type_const(base(Q, [typedef(N)])) :- atom(N), ( nb_getval('$cpp_in_lib', no) -> true ; cpp_const_td(N) ), catch(ccl_resolve_type(base(Q, [typedef(N)]), base(RQ, _)), _, fail), is_list(RQ), memberchk(const, RQ), !.   % A TYPEDEF'S OR AN ALIAS'S CONST (1.6.83): `CS s{}; s.get()' over `using CS = const S' took the non-const get, where clang++ refuses it
 cpp_type_const(ref(_, T)) :- !, cpp_type_const(T).
 cpp_type_const(rref(_, T)) :- !, cpp_type_const(T).
+%% ... A NAME THAT THE PROGRAM DECLARES IS SO IN THE LIBRARY'S BODIES TOO (1.6.214; [dcl.typedef]/1): over `typedef const F CF;' `std::invoke(cf)',
+%% `std::ref(cf)()', `std::apply(cf, ...)' and a pair's `p.first' over CF called F's first operator(), and `std::begin(v)' over `typedef const
+%% std::vector<int> CV;' gave an iterator, each with no word. The library's own typedefs are read in their classes' words, and are not asked
+cpp_note_const_td(N, T) :- ( atom(N), nonvar(T), \+ cpp_const_td(N), catch(ccl_resolve_type(T, base(Q, _)), _, fail), is_list(Q), memberchk(const, Q) -> assertz('$cpp_const_td'(N)) ; true ).
+cpp_const_td(N) :- catch('$cpp_const_td'(N), _, fail), !.
 cpp_pick([Ps], _, Ps) :- !.
 cpp_pick(Cands, Args, Ps) :- cpp_best(Cands, Args, none, -1, Ps).
 cpp_best([], _, Best, _, Best).
@@ -897,11 +904,13 @@ cpp_required([_|Ps], N) :- cpp_required(Ps, N0), N is N0 + 1.
 cpp_mangle_q(C, M, Qs, Ps, Name) :- select(ellipsis_twin, Qs, Qs1), !, cpp_mangle_q(C, M, Qs1, Ps, N0), atom_concat(N0, '.z', Name).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_mark_va_twins/2)
 cpp_mangle_q(C, M, Qs, Ps, Name) :- \+ M = operator(conv(_)), select(requires(R), Qs, Qs1), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle_q(C, M, Qs1, Ps, N0), cpp_req_key(R, K), atomic_list_concat([N0, '.rq', K], Name).
-cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ; memberchk(volatile, Qs), \+ cpp_lib_class(C) ), \+ M = operator(conv(_)), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
+cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ; memberchk(volatile, Qs), \+ cpp_lib_class(C) ), \+ ( M = operator(conv(CT)), \+ cpp_conv_twin(C, CT) ), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle(C, M, Ps, N0), ( memberchk(const, Qs) -> Cq0 = '.c' ; Cq0 = '' ), ( memberchk(volatile, Qs), \+ cpp_lib_class(C) -> atom_concat(Cq0, '.v', Cq) ; Cq = Cq0 ),   % a VOLATILE member of the program's is another function (1.6.152), `.v' after the `.c'
     ( memberchk(refq(lvalue), Qs) -> Rq = '.r' ; memberchk(refq(rvalue), Qs) -> Rq = '.rr' ; Rq = '' ),   % A REF-QUALIFIED MEMBER IS ANOTHER FUNCTION too ([over.match.funcs]): `.r' for `&', `.rr' for `&&', after the `.c' -- optional's storage writes `__get() &', `const &', `&&' and `const &&', and on one name the last declared won
     atomic_list_concat([N0, Cq, Rq], Name).
 cpp_mangle_q(C, M, _, Ps, Name) :- cpp_mangle(C, M, Ps, Name).
+%% a conversion function beside another of one type and other qualifiers, in the program's own class (1.6.214): each has its own name
+cpp_conv_twin(C, CT) :- atom(C), nonvar(CT), \+ cpp_lib_class(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Qs, ( member(method(_, Qs, _, operator(conv(CT1)), _, _, _), Ms), \+ CT1 \= CT ), [_, _|_]).
 cpp_shipped_member_q(C, M, Ps, Qs) :- cpp_shipped_member(C, M, Ps, Qs0, _), cpp_same_constness(Qs, Qs0).
 cpp_req_key(R, K) :- ground(R), term_to_atom(R, A), atom_codes(A, Cs), !, cpp_req_fold(Cs, 7, K0), K is K0 mod 1000003.
 cpp_req_key(_, v).   % a clause still holding a free variable is named alike wherever it is met, never by its variables' print names
@@ -997,13 +1006,25 @@ cpp_defaults_of([_|Ps], [none|Ds]) :- cpp_defaults_of(Ps, Ds).
 %% A DEFAULT ARGUMENT IS DESUGARED WHERE IT IS FILLED IN, which is where C++ evaluates it: it is kept raw from the
 %% declaration, and a default that BUILDS something -- libc++'s `const _Allocator & __a = _Allocator()' on the
 %% constructor template every `std::string s = "abc"' goes through -- reached the lowering as a call to a type.
-cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail0),
-    cpp_with_dflt_site(Name, Tail0, (   cpp_default_ctx(Name, C) -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
+cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_unhide(Tail00, DC, Tail0),
+    cpp_with_dflt_site(Name, Tail0, (   DC = C, C \== none -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
     cpp_braced_defaults(Name, N, Tail1, Tail),
     append(As, Tail, As1).
 cpp_fill_defaults(_, As, As).
+%% ... ITS NAMES THE DECLARATION'S, NOT THE CALLER'S ([dcl.fct.default]/5; 1.6.196): `int x = 5; int f(int a = x) { ... }' called beside a local `x' passed the local, and `s.m()' of `int m(int a = k)' a local `k' for
+%% the class's static member. A name that a local at the call has is the class's static member, the file's enumerator or the file's own object or function (cpp_hidden_global/3's roads); a lambda's body is not walked
+cpp_dflt_unhide(E, _, E) :- \+ compound(E), !.
+cpp_dflt_unhide(id(N), C, E) :- atom(N), !, ( cpp_local_object(N), \+ cpp_local_enumerator(N) -> ( C \== none, cpp_dflt_member(C, N, E0) -> E = E0 ; ccl_enum_value(N, V) -> E = int(V) ; catch(ccl_gdeclared(N, _), _, fail) -> E = scoped([global], N) ; E = id(N) ) ; E = id(N) ).
+cpp_dflt_unhide(E, _, E) :- functor(E, lambda, _), !.
+cpp_dflt_unhide(E0, C, E) :- E0 =.. [F|As0], cpp_dflt_unhide_all(As0, C, As), E =.. [F|As].
+%% ... an enumerator of a function's own enumeration is hidden by nothing: `enum G { AA = 11 }; struct L { G e; int f(G x = AA); };' (1.6.214)
+cpp_local_enumerator(N) :- ccl_fr_find('$ccl_scope', N, LT), catch(ccl_resolve_type(LT, base(_, [En])), _, fail), compound(En), arg(2, En, Es), is_list(Es), memberchk(enumerator(N, _), Es), !.
+%% ... the class's member of the name: a data member or a function is `this->N', a static one and an enumerator `C::N' (a default member initializer names each)
+cpp_dflt_member(C, N, E) :- ( catch(cpp_data_member(C, N, _), _, fail) -> E = arrow(this, N) ; catch(cpp_static_member(C, N, _), _, fail) -> E = scoped([C], N) ; catch('$cpp_sinit'(C, N, _), _, fail) -> E = scoped([C], N) ; catch(cpp_has_member(C, N), _, fail) -> E = arrow(this, N) ).
+cpp_dflt_unhide_all([], _, []).
+cpp_dflt_unhide_all([A0|As0], C, [A|As]) :- cpp_dflt_unhide(A0, C, A), cpp_dflt_unhide_all(As0, C, As).
 cpp_with_dflt_site(Name, Tail0, Goal) :-
     (   Tail0 == [] -> call(Goal)
     ;   nb_current('$cpp_dflt_site', site(_, _)) -> call(Goal)                                % the OUTERMOST call's: a default's own defaults are filled at it

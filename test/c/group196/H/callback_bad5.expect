@@ -1,0 +1,1 @@
+callback_bad5.c:7: error: plain pointer not consumed: 'p' in longjmp (function outer)

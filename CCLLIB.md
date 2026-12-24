@@ -56,8 +56,8 @@ The owner's decisions of 2026-12-14 (1.6.136; `RULES.md`'s Not done, its head, h
   pointers -- `vector<const char *> v; push(v, name);` -- is a borrow of each source that it is given, as a local record
   has been since 1.6.127, and is refused where a source ends, is freed or is moved before the container's last use; a
   string literal and a global always fit. Done in 1.6.153 for every module that takes an element that owns
-  (`RULES.md`, the ccllib topic's container of borrows); an unordered set or map of pointers names its hash and its
-  equality.
+  (`RULES.md`, the ccllib topic's container of borrows); an unordered set or map of pointers hashes them
+  by their address, and one of `const char *` names its hash and its equality; an `any` holds a pointer as a borrow (1.6.214).
 - Member calls (open decision 3): none in C; the generic call, `push(v, 3)`, alone.
 - A literal at file scope and a global of an instance type (open decision 4): made before `main` and dropped after it,
   in the reverse order, as C++'s globals are. Done in 1.6.137.
@@ -215,7 +215,7 @@ order. Today a macro's list result is spliced where the macro stands.
   clang's build of its hand expansion prints (a return, a break, a continue, a goto and a block's end, the last declared
   first, a moved object's drop printing nothing), and `tvector.c` frees nothing. Refused in `test/c/safe/`: a use after
   a move (`drop_moved.c`), a drop by hand (`drop_by_hand.c`), an owner taken out (`drop_field.c`), a copy that the
-  reader does not move (`drop_copied.c`), a temporary thrown away (`drop_temporary.c`), a new value over a full object
+  reader does not move (`drop_copied.c`), a temporary thrown away (`drop_temporary.c`, dropped since 1.6.214), a new value over a full object
   (`drop_overwritten.c`, taken since 1.6.137), a case label past a declaration (`drop_switch.c`), a member of a plain
   struct not dropped (`drop_member.c`, dropped by its struct's drop since 1.6.137) and a drop that frees nothing
   (`drop_leaks.c`).

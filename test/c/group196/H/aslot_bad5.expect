@@ -1,0 +1,1 @@
+aslot_bad5.c:7: error: a borrow handed to a call that may replace its owner: 't[].data' in call(set) (function main)
